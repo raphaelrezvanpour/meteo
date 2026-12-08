@@ -7,6 +7,8 @@ on:
     - cron: '23 */3 * * *'
 permissions:
   contents: write
+  pages: write
+  id-token: write
 concurrency:
   group: meteo
   cancel-in-progress: true
@@ -14,6 +16,9 @@ jobs:
   cartes:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,3 +34,8 @@ jobs:
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Cartes $(date -u +%FT%H:%MZ)"
           if [ -f previsions.json ]; then B=donnees; else B=erreur; fi
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" donnees:$B
+      - run: python outils/assemble.py
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: public }
+      - id: pages
+        uses: actions/deploy-pages@v4
