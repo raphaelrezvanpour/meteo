@@ -25,7 +25,7 @@ def dernier_run():
         run = (t - dt.timedelta(hours=3 * i)).strftime('%Y-%m-%dT%H:00:00Z'); ok = existe(chemin(run, '001', 'SP1', '48H')) and existe(chemin(run, '0025', 'SP2', GROUPES[-1]))
         print('run', run, 'complet' if ok else 'absent', flush=True)
         if ok: return run
-    sys.exit('Aucun run complet trouvé')
+    import runpy; runpy.run_path('sonde.py'); sys.exit('Aucun run complet trouvé')
 def telecharge(p):
     f = f'{TMP}/{os.path.basename(p)}'
     for essai in range(6):
