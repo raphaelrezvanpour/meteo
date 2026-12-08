@@ -1,3 +1,4 @@
 grib/
 sortie/
 journal.txt
+__pycache__/

@@ -8,24 +8,26 @@ import cv2
 
 BASE = ['https://files.data.gouv.fr/meteofrance-pnt/pnt', 'https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt']
 OUT, TMP = 'sortie', 'grib'; os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
-NH, SUB, W, H = 48, 2, 2000, 1250                       # 48 h, une image toutes les 30 minutes
-GROUPES = ['00H06H', '07H12H', '13H18H', '19H24H', '25H30H', '31H36H', '37H42H', '43H48H']
+SUB, W, H = 2, 2000, 1250                       # une image toutes les 30 minutes
 
 def chemin(run, res, pkg, ech): return f'{run}/arome/{res}/{pkg}/arome__{res}__{pkg}__{ech}__{run}.grib2'
 def existe(p):
-    for b in BASE:
+    for b in BASE[::-1]:
         try:
-            r = requests.get(f'{b}/{p}', stream=True, timeout=30, headers={'Range': 'bytes=0-3'})
-            if r.status_code in (200, 206) and r.raw.read(4) == b'GRIB': return True
+            r = requests.get(f'{b}/{p}', timeout=30, headers={'Range': 'bytes=0-3'})
+            if r.status_code == 206 and r.content == b'GRIB': return True
         except requests.RequestException: pass
     return False
 def dernier_run():
-    t = dt.datetime.now(dt.timezone.utc); t = t.replace(hour=t.hour // 3 * 3, minute=0, second=0, microsecond=0)
-    for i in range(9):
-        run = (t - dt.timedelta(hours=3 * i)).strftime('%Y-%m-%dT%H:00:00Z'); ok = existe(chemin(run, '001', 'SP1', '48H')) and existe(chemin(run, '0025', 'SP2', GROUPES[-1]))
-        print('run', run, 'complet' if ok else 'absent', flush=True)
-        if ok: return run
-    import runpy; runpy.run_path('sonde.py'); sys.exit('Aucun run complet trouvé')
+    """Le run le plus récent qui couvre encore au moins 30 heures à partir de maintenant, sans trou."""
+    now = dt.datetime.now(dt.timezone.utc); t = now.replace(hour=now.hour // 3 * 3, minute=0, second=0, microsecond=0)
+    with ThreadPoolExecutor(16) as ex:
+        for i in range(12):
+            d = t - dt.timedelta(hours=3 * i); run = d.strftime('%Y-%m-%dT%H:00:00Z')
+            ok = list(ex.map(lambda h: all(existe(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2')), range(1, 52))); nh = ok.index(False) if False in ok else 51
+            print('run', run, nh, 'heures', flush=True)
+            if d + dt.timedelta(hours=nh) >= now + dt.timedelta(hours=30): return run, nh
+    sys.exit('Aucun run assez complet trouvé')
 def telecharge(p):
     f = f'{TMP}/{os.path.basename(p)}'
     for essai in range(6):
@@ -76,49 +78,35 @@ def entre(a, b, f, u):
 def ecrire(dossier, i, rgba, q=78):
     os.makedirs(f'{OUT}/{dossier}', exist_ok=True); Image.fromarray(np.clip(rgba, 0, 255).astype('uint8'), 'RGBA').save(f'{OUT}/{dossier}/{i:03d}.webp', quality=q, method=4)
 
+NOMS = {'tp': 'tp', 'tirf': 'rain', 'tsnowp': 'snow', 'tgrp': 'grau', (1, 8, 'surface'): 'tp', (1, 65, 'surface'): 'rain', (1, 66, 'surface'): 'snow', (1, 29, 'surface'): 'snow', (1, 75, 'surface'): 'grau',
+        '2t': 't', '2r': 'rh', '10si': 'ws', '10wdir': 'wd', '10u': 'u', '10v': 'v', 'prmsl': 'p', 'fg10': 'g', '10fg': 'g', 'max_i10fg': 'g', 'i10fg': 'g', 'gust': 'g', '10efg': 'gu', '10nfg': 'gv', 'lcc': 'l', 'mcc': 'm', 'hcc': 'h', 'tcc': 'tc'}
 def main():
-    run = os.environ.get('RUN') or dernier_run(); t0 = time.time()
-    with ThreadPoolExecutor(6) as ex:
-        hd = list(ex.map(telecharge, [chemin(run, '001', 'SP1', f'{h:02d}H') for h in range(NH + 1)])); s1 = list(ex.map(telecharge, [chemin(run, '0025', 'SP1', g) for g in GROUPES])); s2 = list(ex.map(telecharge, [chemin(run, '0025', 'SP2', g) for g in GROUPES]))
-    print('téléchargé en', round(time.time() - t0), 's,', sum(os.path.getsize(f) for f in hd + s1 + s2) >> 20, 'Mo', flush=True)
-    C = {}
-    PLUIE = {'tp': 'tp', 'tirf': 'rain', 'tsnowp': 'snow', 'tgrp': 'grau', (1, 8, 'surface'): 'tp', (1, 65, 'surface'): 'rain', (1, 66, 'surface'): 'snow', (1, 75, 'surface'): 'grau'}
-    for f in hd: C.update({('hd_' + k, h): v for (k, h), v in lire(f, PLUIE).items()})
-    for f in s1 + s2: C.update(lire(f, {**PLUIE, '2t': 't', '2r': 'rh', '10si': 'ws', '10wdir': 'wd', '10u': 'u', '10v': 'v', 'prmsl': 'p', 'fg10': 'g', '10fg': 'g', 'max_i10fg': 'g', 'i10fg': 'g', '10efg': 'gu', '10nfg': 'gv', 'lcc': 'l', 'mcc': 'm', 'hcc': 'h'}))
-    noms = sorted({k for k, _ in C}); print('champs', {n: sum(1 for k, _ in C if k == n) for n in noms}, flush=True)
-    def cumul(pre, h):
-        if (pre + 'tp', h) in C: return C[pre + 'tp', h]
-        return sum(C[pre + n, h] for n in ('rain', 'snow', 'grau') if (pre + n, h) in C)
-    def horaire(pre, h): a = cumul(pre, h); return np.clip(a - cumul(pre, h - 1), 0, None) if h > 1 else np.clip(a, 0, None)
-    src = 'hd_' if any(n.startswith('hd_') for n in noms) else ''
-    # pluie : moyenne de l'heure, placée au milieu de l'heure
-    P = [carte(horaire(src, h)) for h in range(1, NH + 1)]; n = 0
-    for h in range(NH):
-        f = flux(P[h], P[min(NH - 1, h + 1)])
-        for s in range(SUB): ecrire('pluie', n, couleur(entre(P[h], P[min(NH - 1, h + 1)], f, s / SUB))); n += 1
-    # nuages : trois étages
-    N = []
-    for h in range(1, NH + 1):
-        e = [np.clip(carte(C[k, h]) / 100, 0, 1) for k in 'lmh']; op = 1 - (1 - .92 * e[0]) * (1 - .82 * e[1]) * (1 - .42 * e[2]); N.append(np.dstack([op, np.clip(.55 * e[0] + .85 * e[1] + e[2] * .7, 0, 1)]).astype('f4'))
-    n = 0
-    for h in range(NH):
-        b = N[min(NH - 1, h + 1)]; f = flux(N[h][..., 0] * 15, b[..., 0] * 15)
+    run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); la, lo = np.array([v['la'] for v in V]), np.array([v['lo'] for v in V])
+    P, N, S, prec = [], [], {k: [] for k in 'r n t h w g a p cl cm ch'.split()}, {}
+    def heure(h): return h, [telecharge(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2')]
+    with ThreadPoolExecutor(4) as ex:
+        for h, fs in ex.map(heure, range(1, NH + 1)):
+            C = {}
+            for f in fs: C.update({k: v for (k, _), v in lire(f, NOMS).items()}); os.remove(f)
+            if h == 1: print('champs', sorted(C), flush=True)
+            cum = C['tp'] if 'tp' in C else sum(C[k] for k in ('rain', 'snow', 'grau') if k in C); d = lambda k, v: np.clip(v - prec.get(k, 0), 0, None); r = d('r', cum); prec['r'] = cum
+            P.append(carte(r)); e = [np.clip(carte(C[k]) / 100, 0, 1) for k in 'lmh']; N.append(np.dstack([1 - (1 - .92 * e[0]) * (1 - .82 * e[1]) * (1 - .42 * e[2]), np.clip(.55 * e[0] + .85 * e[1] + .7 * e[2], 0, 1)]).astype('f4'))
+            u, v = C.get('u'), C.get('v'); vt = C['ws'] if 'ws' in C else np.hypot(u, v); gu = C['g'] if 'g' in C else np.hypot(C['gu'], C['gv'])
+            val = dict(r=r, t=C['t'] - 273.15, w=vt * 3.6, g=gu * 3.6, cl=C['l'], cm=C['m'], ch=C['h'])
+            if 'rh' in C: val['h'] = C['rh']
+            if 'p' in C: val['p'] = C['p'] / 100
+            if 'snow' in C: val['n'] = d('n', C['snow']); prec['n'] = C['snow']
+            for k, x in val.items(): S[k].append(en(x, la, lo))
+            S['a'].append(np.degrees(np.arctan2(-en(u, la, lo), -en(v, la, lo))) % 360 if u is not None else en(C['wd'], la, lo))
+    print('lu en', round(time.time() - t0), 's', flush=True); n = 0
+    # pluie : total de l'heure, placé au milieu de l'heure ; nuages : trois étages
+    for h in range(NH - 1):
+        f = flux(P[h], P[h + 1]); q = flux(N[h][..., 0] * 15, N[h + 1][..., 0] * 15)
         for s in range(SUB):
-            z = entre(N[h], b, f, s / SUB); rel = gaussian_filter(z[..., 0] * .6 + z[..., 1] * .4, 1.5); gy, gx = np.gradient(rel); l = np.clip(212 + 34 * z[..., 1] + (gx + gy) * -520, 150, 255)
+            ecrire('pluie', n, couleur(entre(P[h], P[h + 1], f, s / SUB)))
+            z = entre(N[h], N[h + 1], q, s / SUB); rel = gaussian_filter(z[..., 0] * .6 + z[..., 1] * .4, 1.5); gy, gx = np.gradient(rel); l = np.clip(212 + 34 * z[..., 1] - (gx + gy) * 520, 150, 255)
             ecrire('nuages', n, np.dstack([l, l + 2, l + 5, z[..., 0] * 250]), 74); n += 1
-    # villes
-    V = json.load(open('villes.json')); la, lo = np.array([v['la'] for v in V]), np.array([v['lo'] for v in V]); S = [dict(id=v['id']) for v in V]
-    def serie(nom, f, d=0):
-        a = np.array([en(f(h), la, lo) for h in range(1, NH + 1)])
-        for i, s in enumerate(S): s[nom] = [round(float(x), d) if d else int(round(float(x))) for x in a[:, i]]
-    serie('r', lambda h: horaire(src, h), 1)
-    if ('snow', 1) in C: serie('n', lambda h: np.clip(C['snow', h] - (C['snow', h - 1] if h > 1 else 0), 0, None), 1)
-    serie('t', lambda h: C['t', h] - 273.15, 1); serie('h', lambda h: C['rh', h])
-    vent = (lambda h: C['ws', h]) if ('ws', 1) in C else (lambda h: np.hypot(C['u', h], C['v', h])); raf = (lambda h: C['g', h]) if ('g', 1) in C else (lambda h: np.hypot(C['gu', h], C['gv', h]))
-    serie('w', lambda h: vent(h) * 3.6); serie('g', lambda h: raf(h) * 3.6)
-    if ('u', 1) in C: serie('a', lambda h: np.degrees(np.arctan2(-C['u', h], -C['v', h])) % 360)
-    if ('p', 1) in C: serie('p', lambda h: C['p', h] / 100)
-    for k in 'lmh': serie('c' + k, lambda h, k=k: C[k, h])
-    json.dump(dict(run=run, pas_minutes=60 // SUB, images=n, debut_heure=1, source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=S), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
+    arr = lambda k, i: [round(float(x[i]), 1) if k in 'rnt' else int(round(float(x[i]))) for x in S[k]]
+    json.dump(dict(run=run, heures=NH, pas_minutes=60 // SUB, images=n, source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k]}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
     print('fini en', round(time.time() - t0), 's', flush=True)
 if __name__ == '__main__': main()
