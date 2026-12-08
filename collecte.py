@@ -85,7 +85,7 @@ VENT = [(0, '1D4F72'), (20, '26788E'), (35, '2B9A98'), (50, '6CC27C'), (65, 'EAD
 class Bord:
     """Comble la zone hors du domaine AROME (coin ouest) et fond doucement vers elle."""
     def __init__(s, ch):
-        v = carte(np.isfinite(ch).astype('f4')) > .99; s.ok = v; s.i = distance_transform_edt(~v, return_distances=False, return_indices=True) if not v.all() else None; d = distance_transform_edt(v) if not v.all() else np.full(v.shape, 999.); s.f = np.clip(d / (1.6 * K), 0, 1) ** 1.3
+        v = carte(np.isfinite(ch).astype('f4')) > .99; s.ok = v; s.i = distance_transform_edt(~v, return_distances=False, return_indices=True) if not v.all() else None; d = distance_transform_edt(v) if not v.all() else np.full(v.shape, 999.); s.f = np.clip(d / (.8 * K), 0, 1) ** 1.3
     def plein(s, m): return m[tuple(s.i)] if s.i is not None else m
 MK = {}
 
@@ -113,9 +113,9 @@ def semaine(la, lo):
         raise RuntimeError('IFS ' + str(s))
     with ThreadPoolExecutor(5) as ex: R = list(ex.map(un, pas))
     print('IFS', f'{d:%Y-%m-%d}', z, 'h', sorted(R[0][1]), flush=True); F = lambda k, c: [[round(c(float(x)), 1) for x in o[k]] if k in o else None for _, o in R]; col = lambda a: [list(x) for x in zip(*a)] if a[0] is not None else None
-    w = [[round(float(np.hypot(a, b)) * 3.6) for a, b in zip(o['10u'], o['10v'])] for _, o in R]; gk = next((k for k in ('10fg', '10fg3', 'max_10fg3') if k in R[0][1]), None)
+    GN = ('10fg', '10fg3', 'max_10fg3', 'i10fg'); w = [[round(float(np.hypot(a, b)) * 3.6) for a, b in zip(o['10u'], o['10v'])] for _, o in R]; gs = [next((o[k] for k in GN if k in o), None) for _, o in R]
     tc = 1 if max(o['tcc'].max() for _, o in R) > 1.5 else 100
-    return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(x) for x in l] if l else None for l in F(gk, lambda x: x * 3.6)]) if gk and all(gk in o for _, o in R) else None, c=col(F('tcc', lambda x: x * tc)))
+    return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F('tcc', lambda x: x * tc)))
 def main():
     run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); la, lo = np.array([v['la'] for v in V]), np.array([v['lo'] for v in V])
     P, N, UV, bord, S, prec = [], [], [], None, {k: [] for k in 'r n t h w g a p cl cm ch'.split()}, {}
