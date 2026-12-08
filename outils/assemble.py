@@ -2,6 +2,9 @@
 import base64, collections, datetime as dt, glob, json, os, shutil
 shutil.copytree('site', 'public', dirs_exist_ok=True); os.makedirs('public/d', exist_ok=True)
 m = json.load(open('sortie/previsions.json')); now = dt.datetime.now(dt.timezone.utc); m['fait'] = now.strftime('%Y%m%d%H%M'); json.dump(m, open('public/d/previsions.json', 'w'), separators=(',', ':')); shutil.copy('sortie/flux.webp', 'public/d')
+if os.path.exists('sortie/montagne.json'): shutil.copy('sortie/montagne.json', 'public/d')
+else:     # en cas de panne, on garde la dernière prévision de neige publiée
+    import requests; q = requests.get('https://raphaelrezvanpour.github.io/meteo/d/montagne.json', timeout=60); q.ok and open('public/d/montagne.json', 'wb').write(q.content)
 off = max(1, int((now - dt.datetime.fromisoformat(m['run'].replace('Z', '+00:00'))).total_seconds() // 3600)); off = min(off, m['heures'] - 18)
 for k in ('pluie', 'nuages', 'temp', 'vent'):
     c = collections.defaultdict(dict)

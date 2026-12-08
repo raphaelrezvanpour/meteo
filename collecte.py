@@ -110,6 +110,7 @@ def semaine(la, lo):
 def main():
     run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); la, lo = np.array([v['la'] for v in V]), np.array([v['lo'] for v in V])
     bord, S, prec, av, zav, rav, gav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch'.split()}, {}, None, None, None, None, [], []
+    import montagne; mont, ntot = montagne.Arome(), 0
     def heure(h): return h, [telecharge(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2', 'SP3')]
     with ThreadPoolExecutor(4) as ex:
         for h, fs in ex.map(heure, range(1, NH + 1)):
@@ -130,6 +131,7 @@ def main():
             if zav is not None and Z is not None: FP.append(flux(zav * 1.4, Z * 1.4))
             if av is not None: FN.append(flux(av, ci))
             av, zav = ci, Z
+            nn = C['snow'] + C.get('grau', 0); mont.heure(dict(t=C['t'] - 273.15, r=r, n=np.clip(nn - ntot, 0, None), g=gu * 3.6, c=1 - (1 - C['l'] / 100) * (1 - C['m'] / 100) * (1 - .45 * C['h'] / 100)), en); ntot = nn
             val = dict(r=r, t=C['t'] - 273.15, w=vt * 3.6, g=gu * 3.6, cl=C['l'], cm=C['m'], ch=C['h'])
             if 'rh' in C: val['h'] = C['rh']
             if 'snow' in C: val['n'] = d('n', C['snow']); prec['n'] = C['snow']
@@ -139,6 +141,8 @@ def main():
     Image.fromarray(np.clip(np.vstack(FX) + 128, 0, 255).round().astype('uint8')).convert('RGB').save(f'{OUT}/flux.webp', lossless=True, quality=80)
     print('cartes en', round(time.time() - t0), 's', flush=True)
     arr = lambda k, i: [round(float(x[i]), 1) if k in 'rnt' else int(round(float(x[i]))) for x in S[k]]
+    try: json.dump(montagne.calcule(run, NH, mont), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
+    except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: jours = semaine(la, lo)
     except Exception as e: print('7 jours indisponibles :', repr(e), flush=True); jours = None
     json.dump(dict(run=run, heures=NH, jours=jours, source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k]}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))

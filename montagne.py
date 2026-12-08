@@ -1,0 +1,97 @@
+"""Prévision de neige par station : AROME (1 km) sur 2 jours, IFS ensuite ; neige au sol vue par satellite (NASA VIIRS)."""
+import io, json, math, time, datetime as dt, numpy as np, requests, eccodes as ec
+from concurrent.futures import ThreadPoolExecutor
+from PIL import Image
+ST = json.load(open('stations3d.json')); GR = json.load(open('grilles.json')); R = requests.Session()
+NIV = lambda s: [s['h'], round((s['h'] + s['b']) / 2 / 50) * 50, s['b']]
+def tw(t, rh):   # température du thermomètre mouillé (Stull)
+    rh = np.clip(rh, 5, 100); return t * np.arctan(.151977 * np.sqrt(rh + 8.313659)) + np.arctan(t + rh) - np.arctan(rh - 1.676331) + .00391838 * rh ** 1.5 * np.arctan(.023101 * rh) - 4.686035
+class Arome:
+    """Accumule, heure par heure, les valeurs d'AROME autour de chaque station, classées par altitude."""
+    def __init__(s): s.p = {k: np.array(v) for k, v in GR.items()}; s.o = {k: [] for k in GR}
+    def heure(s, champs, en):
+        for k, p in s.p.items(): s.o[k].append({n: en(c, p[:, 0], p[:, 1]) for n, c in champs.items()})
+def sol(jours=9):
+    """Altitude de la limite de la neige au sol, d'après les images claires les plus récentes."""
+    z = 8; n = 2 ** z * 256; px = lambda lo: (lo + 180) / 360 * n; py = lambda la: (1 - np.arcsinh(np.tan(np.radians(la))) / math.pi) / 2 * n; C = {}
+    def tuile(d, x, y):
+        for e in range(3):
+            try:
+                q = R.get(f'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_NDSI_Snow_Cover/default/{d}/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png', timeout=40)
+                return np.asarray(Image.open(io.BytesIO(q.content)).convert('RGBA')) if q.status_code == 200 else None
+            except Exception: time.sleep(2)
+    J = [(dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=i)).isoformat() for i in range(1, jours + 1)]; T = sorted({(int(px(a)) // 256, int(py(b)) // 256) for p in GR.values() for b, a, _ in p})
+    with ThreadPoolExecutor(6) as ex: I = dict(zip([(d, *t) for d in J for t in T], ex.map(lambda a: tuile(*a), [(d, *t) for d in J for t in T])))
+    o = {}
+    for k, p in GR.items():
+        h, v, dd = [], [], []
+        for la, lo, al in p:
+            x, y = int(px(lo)), int(py(la))
+            for d in J:
+                m = I.get((d, x // 256, y // 256))
+                if m is None: continue
+                r, g, b, a = m[y % 256, x % 256].astype(int)
+                if a > 0 and r > 200: s = 1. if g < 185 else .4 if g < 215 else .15
+                elif (r, g, b) == (0, 255, 0): s = 0.
+                else: continue
+                h.append(al); v.append(s); dd.append(d); break
+        if len(h) < 30: o[k] = None; continue
+        h, v = np.array(h), np.array(v); Z = np.arange(400, 3600, 25); err = [((v - 1 / (1 + np.exp(-(h - q) / 120))) ** 2).sum() for q in Z]; o[k] = dict(z=int(Z[int(np.argmin(err))]), part=round(float(v.mean()), 2), date=max(set(dd), key=dd.count), min=int(h.min()), max=int(h.max()))
+    return o
+def ifs(la, lo, fin=144):
+    """Profils verticaux IFS : 0 °C, limite pluie-neige, et surface."""
+    B = 'https://data.ecmwf.int/forecasts'; now = dt.datetime.now(dt.timezone.utc); pas = list(range(3, fin + 1, 3)); from scipy.ndimage import map_coordinates
+    for i in range(8):
+        d = now - dt.timedelta(hours=6 * i); z = d.hour // 12 * 12; u = lambda s, e: f'{B}/{d:%Y%m%d}/{z:02d}z/ifs/0p25/oper/{d:%Y%m%d}{z:02d}0000-{s}h-oper-fc.{e}'
+        if R.get(u(pas[-1], 'index'), timeout=30).status_code == 200: break
+    N = ['1000', '925', '850', '700', '600', '500']
+    def un(s):
+        for e in range(5):
+            try:
+                o = {}
+                for q in map(json.loads, R.get(u(s, 'index'), timeout=60).text.splitlines()):
+                    if (q['levtype'] == 'pl' and q['param'] in ('t', 'r', 'gh') and q['levelist'] in N) or (q['levtype'] == 'sfc' and q['param'] in ('tp', 'tcc', '10fg', '10fg3', 'max_10fg3')):
+                        b = R.get(u(s, 'grib2'), headers={'Range': f"bytes={q['_offset']}-{q['_offset'] + q['_length'] - 1}"}, timeout=60); assert b.status_code == 206; g = ec.codes_new_from_message(b.content); v = ec.codes_get_values(g).reshape(721, 1440); ec.codes_release(g); o[q['param'] + q.get('levelist', '')] = map_coordinates(v, [(90 - la) / .25, ((lo + 180) % 360) / .25], order=1, mode='grid-wrap')
+                T, H, G = (np.array([o[k + n] for n in N]) for k in ('t', 'r', 'gh')); T = T - 273.15; W = tw(T, H)
+                def haut(X, seuil):   # plus haute altitude où X dépasse encore le seuil
+                    r = []
+                    for j in range(X.shape[1]):
+                        x, g = X[:, j], G[:, j]; k = np.where(x > seuil)[0]
+                        if not len(k): r.append(max(0, g[0] + (x[0] - seuil) / .0065)); continue
+                        k = k[-1]; r.append(g[k] if k == len(x) - 1 else g[k] + (x[k] - seuil) / (x[k] - x[k + 1]) * (g[k + 1] - g[k]))
+                    return np.array(r)
+                return dict(iso=haut(T, 0), lim=haut(W, .7), T=T, G=G, tp=o['tp'] * 1000, c=o['tcc'], g=next((o[k] for k in ('10fg', '10fg3', 'max_10fg3') if k in o), np.zeros(len(la))) * 3.6, w7=None)
+            except Exception as x: print('  IFS montagne', s, repr(x)[:80], flush=True); time.sleep(4 * (e + 1))
+        raise RuntimeError('IFS')
+    with ThreadPoolExecutor(5) as ex: return f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas, list(ex.map(un, pas))
+def noyau(al, v, z, l=170): w = np.exp(-((al - z) / l) ** 2) + 1e-6; return float((w * v).sum() / w.sum())
+cmmm = lambda t: float(np.interp(t, [-15, -8, -3, 0, 1], [1.5, 1.25, 1.0, .75, .6]))     # cm de neige par mm d'eau
+def calcule(run, NH, A):
+    la, lo = np.array([s['la'] for s in ST]), np.array([s['lo'] for s in ST]); ir, pas, I = ifs(la, lo); t0 = dt.datetime.fromisoformat(run.replace('Z', '+00:00')); i0 = dt.datetime.fromisoformat(ir.replace('Z', '+00:00')); X = [(i0 + dt.timedelta(hours=p) - t0).total_seconds() / 3600 for p in pas]
+    H = list(range(1, int(X[-1]) + 1)); S = sol(); out = []
+    for j, s in enumerate(ST):
+        ip = lambda f: np.interp(H, X, [f(r) for r in I]); iso, lim = ip(lambda r: r['iso'][j]), ip(lambda r: r['lim'][j]); tp = np.diff(np.r_[0, np.interp(H, X, [r['tp'][j] for r in I])]).clip(0); tp[0] = 0; cc = ip(lambda r: r['c'][j]); cc = cc / 100 if cc.max() > 1.5 else cc; al = A.p[s['id']][:, 2]; Z = NIV(s); lev = {k: [[], [], []] for k in 'tgr'}; src = []
+        for h in H:
+            if h <= NH:
+                o = A.o[s['id']][h - 1]; tot, nei = o['r'], o['n']
+                ok = tot >= .1
+                if ok.sum() >= 25:     # limite lue dans AROME : altitude où la neige fait la moitié des précipitations
+                    f = np.clip(nei[ok] / tot[ok], 0, 1); a = al[ok]; q = np.arange(200, 3800, 50); e = [((f - 1 / (1 + np.exp(-(a - k) / 90))) ** 2).sum() for k in q]; z50 = float(q[int(np.argmin(e))]); lim[h - 1] = min(lim[h - 1], a.min()) if f.mean() > .97 else max(lim[h - 1], a.max()) if f.mean() < .03 else z50; src.append(h)
+                for i, z in enumerate(Z): lev['t'][i].append(noyau(al, o['t'], z)); lev['g'][i].append(noyau(al, o['g'], z)); lev['r'][i].append(noyau(al, tot, z, 260))
+                cc[h - 1] = noyau(al, o['c'], Z[1])
+            else:
+                k = int(np.clip(np.searchsorted(X, h), 0, len(X) - 1)); r = I[k]
+                for i, z in enumerate(Z): lev['t'][i].append(float(np.interp(z, r['G'][:, j], r['T'][:, j]))); lev['g'][i].append(float(r['g'][j] * (1.0 + .35 * (2 - i)))); lev['r'][i].append(float(tp[h - 1]))
+        lm = np.convolve(np.pad(lim, 1, mode='edge'), [.25, .5, .25], 'valid'); n = [[round(lev['r'][i][k] * (1 / (1 + math.exp(-(z - lm[k]) / 70))) * cmmm(lev['t'][i][k]), 2) for k in range(len(H))] for i, z in enumerate(Z)]
+        out.append(dict(id=s['id'], n=s['n'], m=s['m'], la=s['la'], lo=s['lo'], z=Z, iso=[int(round(x / 10) * 10) for x in iso], lim=[int(round(x / 10) * 10) for x in lm], r=[[round(x, 2) for x in l] for l in lev['r']], t=[[round(x, 1) for x in l] for l in lev['t']], g=[[int(round(x)) for x in l] for l in lev['g']], nei=n, c=[round(float(x), 2) for x in cc], sol=S.get(s['id']), lues=len(src)))
+    return dict(run=run, ifs=ir, heures=len(H), arome=NH, stations=out)
+if __name__ == '__main__':
+    import collecte as C, os
+    run, NH = C.dernier_run(); A = Arome(); prec = {}; t0 = time.time()
+    with ThreadPoolExecutor(4) as ex:
+        for h, fs in ex.map(lambda h: (h, [C.telecharge(C.chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2')]), range(1, NH + 1)):
+            c = {}
+            for f in fs: c.update({k: v for (k, _), v in C.lire(f, C.NOMS).items()}); os.remove(f)
+            tot = sum(c[k] for k in ('rain', 'snow', 'grau')); nei = c['snow'] + c['grau']; A.heure(dict(t=c['t'] - 273.15, r=np.clip(tot - prec.get('r', 0), 0, None), n=np.clip(nei - prec.get('n', 0), 0, None), g=np.hypot(c['gu'], c['gv']) * 3.6, c=(1 - (1 - c['l'] / 100) * (1 - c['m'] / 100) * (1 - .45 * c['h'] / 100))), C.en); prec = dict(r=tot, n=nei)
+    os.makedirs('sortie', exist_ok=True); M = calcule(run, NH, A); json.dump(M, open('sortie/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne en', round(time.time() - t0), 's')
+    for s in M['stations']: print(s['n'], s['z'], 'neige 48 h', [round(sum(l[6:54])) for l in s['nei']], '5 j', [round(sum(l[6:126])) for l in s['nei']], 'limite', s['lim'][6:126:12], 'iso', s['iso'][6:126:24], 'sol', s['sol'] and (s['sol']['z'], s['sol']['part'], s['sol']['date']), 'lues', s['lues'])
