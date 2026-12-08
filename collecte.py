@@ -79,7 +79,7 @@ def ecrire(dossier, i, rgba, q=78):
     os.makedirs(f'{OUT}/{dossier}', exist_ok=True); Image.fromarray(np.clip(rgba, 0, 255).astype('uint8'), 'RGBA').save(f'{OUT}/{dossier}/{i:03d}.webp', quality=q, method=4)
 
 NOMS = {'tp': 'tp', 'tirf': 'rain', 'tsnowp': 'snow', 'tgrp': 'grau', (1, 8, 'surface'): 'tp', (1, 65, 'surface'): 'rain', (1, 66, 'surface'): 'snow', (1, 29, 'surface'): 'snow', (1, 75, 'surface'): 'grau',
-        '2t': 't', '2r': 'rh', '10si': 'ws', '10wdir': 'wd', '10u': 'u', '10v': 'v', 'prmsl': 'p', 'fg10': 'g', '10fg': 'g', 'max_i10fg': 'g', 'i10fg': 'g', 'gust': 'g', '10efg': 'gu', '10nfg': 'gv', 'lcc': 'l', 'mcc': 'm', 'hcc': 'h', 'tcc': 'tc'}
+        '2t': 't', '2r': 'rh', '10si': 'ws', '10wdir': 'wd', '10u': 'u', '10v': 'v', 'prmsl': 'p', 'fg10': 'g', '10fg': 'g', 'max_i10fg': 'g', 'i10fg': 'g', 'gust': 'g', 'max_10efg': 'gu', 'max_10nfg': 'gv', '10efg': 'gu', '10nfg': 'gv', 'lcc': 'l', 'mcc': 'm', 'hcc': 'h', 'tcc': 'tc'}
 def main():
     run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); la, lo = np.array([v['la'] for v in V]), np.array([v['lo'] for v in V])
     P, N, S, prec = [], [], {k: [] for k in 'r n t h w g a p cl cm ch'.split()}, {}
