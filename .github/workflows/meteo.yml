@@ -1,0 +1,31 @@
+name: Cartes Météo-France
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 */3 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: meteo
+  cancel-in-progress: true
+jobs:
+  cartes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - run: python collecte.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Publier les cartes (branche donnees, sans historique)
+        if: always()
+        run: |
+          mkdir -p sortie && cp journal.txt sortie/
+          cd sortie && git init -q -b donnees && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Cartes $(date -u +%FT%H:%MZ)"
+          if [ -f previsions.json ]; then B=donnees; else B=erreur; fi
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" donnees:$B
