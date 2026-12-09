@@ -4,11 +4,11 @@ import io, json, math, time, numpy as np, requests
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 BB = '(41.2,-5.6,51.4,9.9)'
-QS = [f'node["natural"~"^(peak|volcano)$"]["name"]["ele"]{BB};', f'node["mountain_pass"="yes"]["name"]{BB};node["natural"="saddle"]["name"]["ele"]{BB};', f'way["landuse"="winter_sports"]["name"]{BB};relation["landuse"="winter_sports"]["name"]{BB};']
+QS = [f'node["natural"~"^(peak|volcano)$"]["name"]["ele"]{BB};', f'node["mountain_pass"="yes"]["name"]{BB};', f'node["natural"="saddle"]["name"]["ele"]{BB};', f'way["landuse"="winter_sports"]["name"]{BB};relation["landuse"="winter_sports"]["name"]{BB};']
 E = []
 for q in QS:
-    for essai in range(4):
-        u = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'][essai % 3]
+    for essai in range(6):
+        u = ['https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'][essai % 3]
         try:
             r = requests.post(u, data={'data': f'[out:json][timeout:500];({q});out center tags;'}, timeout=700); j = r.json()
             if 'elements' not in j or j.get('remark'): raise RuntimeError(str(j.get('remark'))[:200])
@@ -24,7 +24,8 @@ for e in E:
     if not (41.2 < la < 51.4 and -5.6 < lo < 9.9): continue
     ty = 'station' if t.get('landuse') == 'winter_sports' or t.get('tourism') == 'ski_resort' else 'col' if t.get('mountain_pass') == 'yes' or t.get('natural') == 'saddle' else 'sommet'
     z = num(t.get('ele'))
-    if ty == 'sommet' and (z is None or z < 1000): continue
+    if ty == 'sommet' and (z is None or z < 1500): continue
+    if ty == 'col' and z is not None and z < 300: continue
     P.append([t['name'], ty, z, round(la, 4), round(lo, 4)])
 # relief : tuiles Terrarium (AWS Open Data, Mapzen) au zoom 10 autour de chaque point
 Z = 10; T = {}
@@ -50,7 +51,9 @@ for i, (nom, ty, z, la, lo) in enumerate(P):
     b = bloc(la, lo, int(1600 / m) + 2); c = b.shape[0] // 2; z0 = float(b[c, c])
     k = gaussian_filter(b, 1300 / 2.2 / m)[c, c]                         # relief lissé comme le voit AROME (~1,3 km)
     if z is None: z = z0
-    d = cdep[int(np.argmin((cla - la) ** 2 + ((clo - lo) * math.cos(math.radians(la))) ** 2))]
+    dd = (cla - la) ** 2 + ((clo - lo) * math.cos(math.radians(la))) ** 2; ic = int(np.argmin(dd))
+    if dd[ic] ** .5 * 111 > 9: continue                                  # hors de France
+    d = cdep[ic]
     S.append([nom, ty, int(round(z)), la, lo, d, int(round(k)), None])
     if i % 2000 == 0: print(i, len(P), round(time.time() - t0), 's', len(T), 'tuiles', flush=True)
 # relief vu par IFS (~15 km) : tuiles au zoom 7, moyenne large
@@ -65,4 +68,4 @@ for s in S:
     V.append(s)
 json.dump(V, open('sortie/sommets.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 import collections; print(len(V), 'points', collections.Counter(s[1] for s in V), 'en', round(time.time() - t0), 's')
-for n in ['Chamrousse', 'Croix de Chamrousse', 'Col du Galibier', "Col de l'Iseran", 'Mont Blanc', 'Pic du Midi de Bigorre']: print(n, [s for s in V if s[0] == n][:3])
+for n in ['Chamrousse', 'Croix de Chamrousse', 'Col du Galibier', "Col de l'Iseran", 'Mont Blanc / Monte Bianco', 'Pic du Midi de Bigorre', 'Dent Blanche']: print(n, [s for s in V if s[0] == n][:3])
