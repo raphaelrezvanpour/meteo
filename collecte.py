@@ -108,7 +108,7 @@ def semaine(la, lo):
     tc = 1 if max(o['tcc'].max() for _, o in R) > 1.5 else 100
     return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F('tcc', lambda x: x * tc)))
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
-CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch'], ['t', 'tp', 'w', 'g', 'c', 'u'], ['t', 's', 'p']   # TC : tendances GEFS (moyenne, dispersion, pluie sur 6 h)
+CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch'], ['t', 'tp', 'w', 'g', 'c', 'u'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
 def octet(k, x, jour=False):
     x = np.nan_to_num(np.asarray(x, 'f4'))
     if k == 't' or k == 'tt': y = (x + 40) * 3
@@ -141,8 +141,8 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
             sm = np.where(H['r'] > .05, np.clip(H['n'] / np.maximum(H['r'], 1e-3), 0, 1), 0.); fT = np.clip((2.5 - H['t']) / 3., 0, 1)
             H['n'] = H['r'] * np.where(ze >= zm, np.maximum(sm, fT), np.minimum(sm, fT))
             if J: J['t'] = J['t'] + .0065 * ((zm if jours.get('u') is not None else zi) - ze)   # jours mélangés : déjà à l'altitude AROME
-        if TT is not None and dos == 's': TT['t'] = TT['t'] + .0065 * (zm - ze)
-        X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else []) + ([octet('t' + {'t': 't', 's': 's', 'p': 'q'}[k], TT[k]) for k in TC] if TT else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
+        if TT is not None and dos == 's': TT['t'] = TT['t'] + .0065 * (zm - ze); TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * (zm - ze), -40.)
+        X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else []) + ([octet({'t': 'tt', 'o': 'tt', 'p': 'tq', 'q': 'tq', 's': 'ts'}[k], TT[k]) for k in TC] if TT else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
         for d in sorted(set(dep)):
             Image.fromarray(X[dep == d]).save(f'{OUT}/{dos}/{d}.webp', lossless=True, quality=100, method=4); n += 1
         print(dos, ':', len(L), 'points en', n, 'départements,', round(sum(os.path.getsize(f'{OUT}/{dos}/{f}') for f in os.listdir(f'{OUT}/{dos}')) / 1e6, 1), 'Mo', flush=True)
