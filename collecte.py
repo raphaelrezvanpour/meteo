@@ -119,7 +119,7 @@ def octet(k, x, jour=False):
     elif k in ('cl', 'cm', 'ch', 'c'): y = x * 2.55
     else: y = x
     return np.clip(np.round(y), 0, 255).astype('uint8')
-def communes(S, jours, CO, nV, NH, SO=()):
+def communes(S, jours, CO, nV, NH, SO=(), run=None):
     t0 = time.time(); nC = len(CO)
     for dos, a, b, L in [('c', nV, nV + nC, CO), ('s', nV + nC, nV + nC + len(SO), SO)]:
         if not len(L): continue
@@ -127,7 +127,16 @@ def communes(S, jours, CO, nV, NH, SO=()):
         J = {k: np.array(jours[k][a:b], 'f4') for k in JC} if jours else None
         if dos == 's':   # sommets : le modèle voit un relief lissé ; on ramène la température à l'altitude vraie (-0,65° / 100 m) et on refait pluie ou neige
             ze, zm, zi = (np.array([p[i] or p[2] for p in L], 'f4')[:, None] for i in (2, 6, 7))
-            H['t'] = H['t'] + .0065 * (zm - ze); H['n'] = H['r'] * np.clip((2.5 - H['t']) / 3., 0, 1)
+            try:   # relief réel du modèle AROME (champ « h » du paquet SP2 à 0,025°), à défaut le relief lissé calculé à part
+                o = lire(telecharge(chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'}); oro = next(iter(o.values())); za = en(oro, np.array([p[3] for p in L]), np.array([p[4] for p in L]))[:, None]
+                print('relief AROME : max', round(float(np.nanmax(oro))), 'm ; Croix de Chamrousse', [round(float(za[i, 0])) for i, p in enumerate(L) if p[0] == 'Croix de Chamrousse'], 'contre', [p[6] for p in L if p[0] == 'Croix de Chamrousse'], flush=True)
+                if np.nanmax(oro) > 2500: zm = za
+            except Exception as e: print('relief AROME indisponible :', repr(e)[:120], flush=True)
+            H['t'] = H['t'] + .0065 * (zm - ze)
+            # pluie ou neige : on part du partage fait par le modèle lui-même (pluie, neige, grésil, qui tient compte de l'iso 0),
+            # corrigé seulement pour l'écart d'altitude : plus haut que le relief du modèle, jamais moins de neige ; plus bas, jamais plus
+            sm = np.where(H['r'] > .05, np.clip(H['n'] / np.maximum(H['r'], 1e-3), 0, 1), 0.); fT = np.clip((2.5 - H['t']) / 3., 0, 1)
+            H['n'] = H['r'] * np.where(ze >= zm, np.maximum(sm, fT), np.minimum(sm, fT))
             if J: J['t'] = J['t'] + .0065 * (zi - ze)
         X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
         for d in sorted(set(dep)):
@@ -176,7 +185,7 @@ def main():
     except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: jours = semaine(la, lo)
     except Exception as e: print('7 jours indisponibles :', repr(e), flush=True); jours = None
-    try: communes(S, jours, CO, nV, NH, SO)
+    try: communes(S, jours, CO, nV, NH, SO, run)
     except Exception as e: print('communes indisponibles :', repr(e), flush=True)
     if jours: jours = {k: (v[:nV] if k in JC and v is not None else v) for k, v in jours.items()}
     json.dump(dict(run=run, heures=NH, jours=jours, communes=dict(cles=CC, jcles=JC), source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k]}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
