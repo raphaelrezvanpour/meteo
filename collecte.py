@@ -108,10 +108,12 @@ def semaine(la, lo):
     tc = 1 if max(o['tcc'].max() for _, o in R) > 1.5 else 100
     return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F('tcc', lambda x: x * tc)))
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
-CC, JC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch'], ['t', 'tp', 'w', 'g', 'c']
+CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch'], ['t', 'tp', 'w', 'g', 'c', 'u'], ['t', 's', 'p']   # TC : tendances GEFS (moyenne, dispersion, pluie sur 6 h)
 def octet(k, x, jour=False):
     x = np.nan_to_num(np.asarray(x, 'f4'))
-    if k == 't': y = (x + 40) * 3
+    if k == 't' or k == 'tt': y = (x + 40) * 3
+    elif k in ('u', 'ts'): y = x * 20
+    elif k == 'tq': y = np.log1p(np.clip(x, 0, None) * 10) / np.log(2001) * 255
     elif k in ('r', 'n'): y = np.log1p(np.clip(x, 0, None) * 10) / np.log(501) * 255
     elif k == 'tp': y = np.log1p(np.clip(x, 0, None) * 10) / np.log(2001) * 255
     elif k == 'h': y = x * 2.5
@@ -119,12 +121,13 @@ def octet(k, x, jour=False):
     elif k in ('cl', 'cm', 'ch', 'c'): y = x * 2.55
     else: y = x
     return np.clip(np.round(y), 0, 255).astype('uint8')
-def communes(S, jours, CO, nV, NH, SO=(), run=None):
+def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
     t0 = time.time(); nC = len(CO)
     for dos, a, b, L in [('c', nV, nV + nC, CO), ('s', nV + nC, nV + nC + len(SO), SO)]:
         if not len(L): continue
         os.makedirs(f'{OUT}/{dos}', exist_ok=True); H = {k: np.array(S[k])[:, a:b].T.astype('f4') for k in CC}
-        J = {k: np.array(jours[k][a:b], 'f4') for k in JC} if jours else None
+        J = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.zeros((b - a, len(jours['pas'])), 'f4')) for k in JC} if jours else None
+        TT = {k: np.array(tend[k][a:b], 'f4') for k in TC} if tend else None
         if dos == 's':   # sommets : le modèle voit un relief lissé ; on ramène la température à l'altitude vraie (-0,65° / 100 m) et on refait pluie ou neige
             ze, zm, zi = (np.array([p[i] or p[2] for p in L], 'f4')[:, None] for i in (2, 6, 7))
             try:   # relief réel du modèle AROME (champ « h » du paquet SP2 à 0,025°), à défaut le relief lissé calculé à part
@@ -137,8 +140,9 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None):
             # corrigé seulement pour l'écart d'altitude : plus haut que le relief du modèle, jamais moins de neige ; plus bas, jamais plus
             sm = np.where(H['r'] > .05, np.clip(H['n'] / np.maximum(H['r'], 1e-3), 0, 1), 0.); fT = np.clip((2.5 - H['t']) / 3., 0, 1)
             H['n'] = H['r'] * np.where(ze >= zm, np.maximum(sm, fT), np.minimum(sm, fT))
-            if J: J['t'] = J['t'] + .0065 * (zi - ze)
-        X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
+            if J: J['t'] = J['t'] + .0065 * ((zm if jours.get('u') is not None else zi) - ze)   # jours mélangés : déjà à l'altitude AROME
+        if TT is not None and dos == 's': TT['t'] = TT['t'] + .0065 * (zm - ze)
+        X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else []) + ([octet('t' + {'t': 't', 's': 's', 'p': 'q'}[k], TT[k]) for k in TC] if TT else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
         for d in sorted(set(dep)):
             Image.fromarray(X[dep == d]).save(f'{OUT}/{dos}/{d}.webp', lossless=True, quality=100, method=4); n += 1
         print(dos, ':', len(L), 'points en', n, 'départements,', round(sum(os.path.getsize(f'{OUT}/{dos}/{f}') for f in os.listdir(f'{OUT}/{dos}')) / 1e6, 1), 'Mo', flush=True)
@@ -185,9 +189,12 @@ def main():
     except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: jours = semaine(la, lo)
     except Exception as e: print('7 jours indisponibles :', repr(e), flush=True); jours = None
-    try: communes(S, jours, CO, nV, NH, SO, run)
+    try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo)
+    except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None
+    try: communes(S, jours, CO, nV, NH, SO, run, tend)
     except Exception as e: print('communes indisponibles :', repr(e), flush=True)
     if jours: jours = {k: (v[:nV] if k in JC and v is not None else v) for k, v in jours.items()}
-    json.dump(dict(run=run, heures=NH, jours=jours, communes=dict(cles=CC, jcles=JC), source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k]}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
+    if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
+    json.dump(dict(run=run, heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k]}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
     print('fini en', round(time.time() - t0), 's', flush=True)
 if __name__ == '__main__': main()
