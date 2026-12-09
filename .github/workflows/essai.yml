@@ -1,0 +1,21 @@
+name: Essai
+on:
+  push:
+    branches: [essai]
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - run: bash outils/essai.sh 2>&1 | tee journal.txt
+      - if: always()
+        run: |
+          mkdir -p sortie && cp journal.txt sortie/ && cd sortie && git init -q -b r && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm essai
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:resultat

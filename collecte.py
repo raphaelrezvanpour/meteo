@@ -81,7 +81,7 @@ class Bord:
     def plein(s, m): return m[tuple(s.i)] if s.i is not None else m
 
 NOMS = {'tp': 'tp', 'tirf': 'rain', 'tsnowp': 'snow', 'tgrp': 'grau', (1, 8, 'surface'): 'tp', (1, 65, 'surface'): 'rain', (1, 66, 'surface'): 'snow', (1, 29, 'surface'): 'snow', (1, 75, 'surface'): 'grau',
-        '2t': 't', '2r': 'rh', '10si': 'ws', '10wdir': 'wd', '10u': 'u', '10v': 'v', 'prmsl': 'p', 'fg10': 'g', '10fg': 'g', 'max_i10fg': 'g', 'i10fg': 'g', 'gust': 'g', 'max_10efg': 'gu', 'max_10nfg': 'gv', '10efg': 'gu', '10nfg': 'gv', (16, 193, 'surface'): 'z', (5, 7, 'satellite'): 'bt', 'lcc': 'l', 'mcc': 'm', 'hcc': 'h', 'tcc': 'tc'}
+        '2t': 't', '2r': 'rh', '10si': 'ws', '10wdir': 'wd', '10u': 'u', '10v': 'v', 'prmsl': 'p', 'fg10': 'g', '10fg': 'g', 'max_i10fg': 'g', 'i10fg': 'g', 'gust': 'g', 'max_10efg': 'gu', 'max_10nfg': 'gv', '10efg': 'gu', '10nfg': 'gv', (16, 193, 'surface'): 'z', 'CAPE_INS': 'cape', (7, 6, 'unknown'): 'cape', (5, 7, 'satellite'): 'bt', 'lcc': 'l', 'mcc': 'm', 'hcc': 'h', 'tcc': 'tc'}
 def semaine(la, lo):
     """Jours 3 à 8 : modèle européen IFS du CEPMMT (données ouvertes, CC BY 4.0), un point tous les 25 km."""
     B = 'https://data.ecmwf.int/forecasts'; now = dt.datetime.now(dt.timezone.utc); pas = list(range(3, 145, 3)) + list(range(150, 217, 6))
@@ -109,7 +109,7 @@ def semaine(la, lo):
     return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F('tcc', lambda x: x * tc)))
 def main():
     run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); la, lo = np.array([v['la'] for v in V]), np.array([v['lo'] for v in V])
-    bord, S, prec, av, zav, rav, gav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch'.split()}, {}, None, None, None, None, [], []
+    bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch'.split()}, {}, None, None, None, None, None, [], []
     import montagne; mont, ntot = montagne.Arome(), 0
     def heure(h): return h, [telecharge(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2', 'SP3')]
     with ThreadPoolExecutor(4) as ex:
@@ -121,10 +121,14 @@ def main():
             if bord is None: bord = Bord(C['t'])
             u, v = C['u'], C['v']; gu = C['g'] if 'g' in C else np.hypot(C['gu'], C['gv']); vt = np.hypot(u, v); pl = lambda x: bord.plein(carte(x))
             # pluie à l'instant h : total des deux heures voisines, redistribué selon la structure fine instantanée du modèle (diagnostic de particules dans la colonne)
-            def pluie(hh, r0, r1, g):
+            # risque d'éclairs : du grésil (graupel) dans une masse d'air instable, c'est le moteur de l'électricité des orages
+            gr = d('gr', C.get('grau', 0)); prec['gr'] = C.get('grau', 0); ca = np.nan_to_num(C.get('cape', np.zeros_like(r)))
+            orx = np.sqrt(np.clip(np.nan_to_num(gr) / .6, 0, 1) * np.clip((ca - 20) / 400, 0, 1)); orx[np.nan_to_num(gr) < .03] = 0; orx = cv2.GaussianBlur(orx.astype('f4'), (0, 0), 4) * 1.6
+            if h % 6 == 1 or orx.max() > .2: print('  orage', h, 'grésil max', round(float(np.nanmax(gr)), 2), 'cape max', round(float(ca.max())), 'risque max', round(float(orx.max()), 2), 'points >.2', int((orx > .2).sum()), flush=True)
+            def pluie(hh, r0, r1, g, o0=None, o1=None):
                 m = (np.nan_to_num(r0) + np.nan_to_num(r1)) / 2; fl = lambda x: cv2.GaussianBlur(x.astype('f4'), (0, 0), 13); gs = fl(g); p = np.clip(gs / .12, 0, 1) * .75; x = m * (1 - p) + p * fl(m) * np.clip(g / (gs + .03), 0, 5); x[cv2.dilate(m.astype('f4'), np.ones((7, 7), 'uint8')) < .04] = 0
-                Z = np.clip(np.log(np.maximum(carte(x), .01) / .06) / np.log(1000), 0, 1) * bord.ok; ecrire('pluie', hh, [np.round(Z * 63) * 4], (W, H), None); return Z
-            g = np.nan_to_num(C['z']); Z = pluie(h - 1, rav, r, gav) if h > 1 else None; rav, gav = r, g
+                Z = np.clip(np.log(np.maximum(carte(x), .01) / .06) / np.log(1000), 0, 1) * bord.ok; o = (np.nan_to_num(o0) + np.nan_to_num(o1)) / 2 if o0 is not None else np.zeros_like(m); ecrire('pluie', hh, [np.round(Z * 63) * 4, np.clip(carte(o), 0, 1) * 255 * bord.ok], (W, H), None); return Z
+            g = np.nan_to_num(C['z']); Z = pluie(h - 1, rav, r, gav, oav, orx) if h > 1 else None; rav, gav, oav = r, g, orx
             e = [np.clip(pl(C[k]), 0, 100) * 2.55 for k in 'lmh']; BT = np.clip((295 - pl(C['bt'])) * 3, 0, 255); ecrire('nuages', h, [e[0], 255 - (255 - e[1]) * (255 - .6 * e[2]) / 255, BT, bord.f * 255], (1500, 938), 80)
             ecrire('temp', h, [(pl(C['t'] - 273.15) + 25) * 3.6], (1500, 938), 88); ecrire('vent', h, [pl(gu * 3.6) * 1.25, pl(gaussian_filter(np.nan_to_num(u), 2)) * 3.6 + 128, pl(gaussian_filter(np.nan_to_num(v), 2)) * 3.6 + 128], (1200, 750), 85)
             ci = (e[0] * .45 + e[1] * .25 + BT * .5) / 255
@@ -137,7 +141,7 @@ def main():
             if 'snow' in C: val['n'] = d('n', C['snow']); prec['n'] = C['snow']
             for k, x in val.items(): S[k].append(en(x, la, lo))
             S['a'].append(np.degrees(np.arctan2(-en(u, la, lo), -en(v, la, lo))) % 360 if u is not None else en(C['wd'], la, lo))
-    Z = pluie(NH, rav, rav, gav); FP.append(flux(zav * 1.4, Z * 1.4)); FX = [np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in (a, b)]) for a, b in zip(FP, FN)]
+    Z = pluie(NH, rav, rav, gav, oav, oav); FP.append(flux(zav * 1.4, Z * 1.4)); FX = [np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in (a, b)]) for a, b in zip(FP, FN)]
     Image.fromarray(np.clip(np.vstack(FX) + 128, 0, 255).round().astype('uint8')).convert('RGB').save(f'{OUT}/flux.webp', lossless=True, quality=80)
     print('cartes en', round(time.time() - t0), 's', flush=True)
     arr = lambda k, i: [round(float(x[i]), 1) if k in 'rnt' else int(round(float(x[i]))) for x in S[k]]
