@@ -1,0 +1,63 @@
+"""Sommets, cols et stations de ski (OpenStreetMap, ODbL) -> site/sommets.json
+[nom, type, altitude, lat, lon, département, altitude du relief vu par AROME (lissé ~1,3 km), altitude vue par IFS (lissé ~15 km)]"""
+import io, json, math, time, numpy as np, requests
+from PIL import Image
+from scipy.ndimage import gaussian_filter
+Q = """[out:json][timeout:600];area["ISO3166-1"="FR"][admin_level=2]->.fr;
+(node["natural"="peak"]["name"]["ele"](area.fr);node["natural"="volcano"]["name"]["ele"](area.fr);node["mountain_pass"="yes"]["name"](area.fr);node["natural"="saddle"]["name"]["ele"](area.fr);
+ way["landuse"="winter_sports"]["name"](area.fr);relation["landuse"="winter_sports"]["name"](area.fr);node["place"]["name"]["ele"]["tourism"="ski_resort"](area.fr););out center tags;"""
+for u in ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']:
+    try: r = requests.post(u, data={'data': Q}, timeout=900); r.raise_for_status(); E = r.json()['elements']; break
+    except Exception as e: print('overpass', u, repr(e)[:150])
+print(len(E), 'objets OSM')
+def num(s):
+    try: return float(str(s).replace(',', '.').split()[0].rstrip('m'))
+    except Exception: return None
+P = []
+for e in E:
+    t = e.get('tags', {}); la, lo = (e['lat'], e['lon']) if 'lat' in e else (e['center']['lat'], e['center']['lon'])
+    if not (41.2 < la < 51.4 and -5.6 < lo < 9.9): continue
+    ty = 'station' if t.get('landuse') == 'winter_sports' or t.get('tourism') == 'ski_resort' else 'col' if t.get('mountain_pass') == 'yes' or t.get('natural') == 'saddle' else 'sommet'
+    z = num(t.get('ele'))
+    if ty == 'sommet' and (z is None or z < 1000): continue
+    P.append([t['name'], ty, z, round(la, 4), round(lo, 4)])
+# relief : tuiles Terrarium (AWS Open Data, Mapzen) au zoom 10 autour de chaque point
+Z = 10; T = {}
+def tuile(x, y):
+    if (x, y) not in T:
+        for k in range(3):
+            try: b = requests.get(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{Z}/{x}/{y}.png', timeout=60).content; a = np.asarray(Image.open(io.BytesIO(b)).convert('RGB'), 'f4'); T[(x, y)] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768; break
+            except Exception: time.sleep(2)
+        else: T[(x, y)] = np.zeros((256, 256), 'f4')
+    return T[(x, y)]
+def px(la, lo): n = 2 ** Z * 256; return (lo + 180) / 360 * n, (1 - math.log(math.tan(math.radians(la)) + 1 / math.cos(math.radians(la))) / math.pi) / 2 * n
+def bloc(la, lo, R):  # morceau de relief de R pixels de rayon autour du point
+    X, Y = px(la, lo); x0, y0 = int(X) - R, int(Y) - R; out = np.zeros((2 * R + 1, 2 * R + 1), 'f4')
+    for ty in range(y0 // 256, (y0 + 2 * R) // 256 + 1):
+        for tx in range(x0 // 256, (x0 + 2 * R) // 256 + 1):
+            a = tuile(tx, ty); ys, xs = max(y0, ty * 256), max(x0, tx * 256); ye, xe = min(y0 + 2 * R + 1, ty * 256 + 256), min(x0 + 2 * R + 1, tx * 256 + 256)
+            out[ys - y0:ye - y0, xs - x0:xe - x0] = a[ys - ty * 256:ye - ty * 256, xs - tx * 256:xe - tx * 256]
+    return out
+CO = json.load(open('site/communes.json')); cla, clo, cdep = np.array([c[3] for c in CO]), np.array([c[4] for c in CO]), [c[2] for c in CO]
+S = []; t0 = time.time()
+for i, (nom, ty, z, la, lo) in enumerate(P):
+    m = 40075016 * math.cos(math.radians(la)) / 2 ** Z / 256              # mètres par pixel
+    b = bloc(la, lo, int(1600 / m) + 2); c = b.shape[0] // 2; z0 = float(b[c, c])
+    k = gaussian_filter(b, 1300 / 2.2 / m)[c, c]                         # relief lissé comme le voit AROME (~1,3 km)
+    if z is None: z = z0
+    d = cdep[int(np.argmin((cla - la) ** 2 + ((clo - lo) * math.cos(math.radians(la))) ** 2))]
+    S.append([nom, ty, int(round(z)), la, lo, d, int(round(k)), None])
+    if i % 2000 == 0: print(i, len(P), round(time.time() - t0), 's', len(T), 'tuiles', flush=True)
+# relief vu par IFS (~15 km) : tuiles au zoom 7, moyenne large
+Z = 7; T.clear()
+for s in S:
+    m = 40075016 * math.cos(math.radians(s[3])) / 2 ** Z / 256; b = bloc(s[3], s[4], int(15000 / m) + 2); c = b.shape[0] // 2
+    s[7] = int(round(gaussian_filter(b, 15000 / 2.2 / m)[c, c]))
+# doublons : même nom et même type à moins de 1 km
+S.sort(key=lambda s: ({'station': 0, 'sommet': 1, 'col': 2}[s[1]], -s[2])); V = []
+for s in S:
+    if any(v[0] == s[0] and v[1] == s[1] and abs(v[3] - s[3]) < .01 and abs(v[4] - s[4]) < .014 for v in V[-400:]): continue
+    V.append(s)
+json.dump(V, open('sortie/sommets.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+import collections; print(len(V), 'points', collections.Counter(s[1] for s in V), 'en', round(time.time() - t0), 's')
+for n in ['Chamrousse', 'Croix de Chamrousse', 'Col du Galibier', "Col de l'Iseran", 'Mont Blanc', 'Pic du Midi de Bigorre']: print(n, [s for s in V if s[0] == n][:3])

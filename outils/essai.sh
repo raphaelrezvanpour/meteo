@@ -1,1 +1,1 @@
-PYTHONPATH=. python outils/sonde.py
+mkdir -p sortie && PYTHONPATH=. python outils/sommets.py
