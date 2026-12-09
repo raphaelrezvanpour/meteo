@@ -1,1 +1,1 @@
-PYTHONPATH=. python outils/sonde.py
+python collecte.py
