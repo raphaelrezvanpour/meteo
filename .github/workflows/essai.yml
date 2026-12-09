@@ -14,6 +14,9 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
       - run: bash outils/essai.sh 2>&1 | tee journal.txt
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+          VIG_BRUT: '1'
       - if: always()
         run: |
           mkdir -p sortie && cp journal.txt sortie/ && cd sortie && git init -q -b r && git add -A
