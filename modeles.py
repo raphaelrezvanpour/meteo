@@ -139,14 +139,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True):
     if jours:
         RI = heure(jours['run']); pas = jours['pas']; tI = np.array(jours['t'], 'f4').T; tpI = np.array(jours['tp'], 'f4').T; wI = np.array(jours['w'], 'f4').T; gI = np.array(jours['g'], 'f4').T; cI = np.array(jours['c'], 'f4').T
         if zI is not None: tI = tI + GR * (zI - zA)[None, :]
-        T2, P2, W2, G2, C2, U2 = [], [], [], [], [], []; prev = None
+        T2, P2, W2, G2, C2, U2, MT, MP = [], [], [], [], [], [], [], []; prev = None
         for j, s in enumerate(pas):
             T = RI + dt.timedelta(hours=s); Tp = RI + dt.timedelta(hours=pas[j - 1] if j else 0)
-            temps = [(.4 if A and vers(A, 't', T) is not None else .55, tI[j])]; pl = [(temps[0][0], tpI[j] - (tpI[j - 1] if j else 0))]; vw = [(temps[0][0], wI[j])]; vg = [(temps[0][0], gI[j])]; vc = [(.6, cI[j])]
+            mt = {'ifs': tI[j]}; temps = [(.4 if A and vers(A, 't', T) is not None else .55, tI[j])]; pl = [(temps[0][0], tpI[j] - (tpI[j - 1] if j else 0))]; vw = [(temps[0][0], wI[j])]; vg = [(temps[0][0], gI[j])]; vc = [(.6, cI[j])]
             for src, wt in ((A, .3), (G, .3 if A and vers(A, 't', T) is not None else .45)):
                 ts = vers(src, 't', T)
                 if ts is None: continue
-                temps.append((wt, ts)); c1, c0 = cumul(src, T), cumul(src, Tp)
+                temps.append((wt, ts)); mt['arp' if src is A else 'gfs'] = ts; c1, c0 = cumul(src, T), cumul(src, Tp)
                 if c1 is not None and c0 is not None: pl.append((wt, np.clip(c1 - c0, 0, None)))
                 for L, k in ((vw, 'w'), (vg, 'g')):
                     v = vers(src, k, T)
@@ -155,8 +155,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True):
             moy = lambda L: sum(w * v for w, v in L) / sum(w for w, _ in L)
             T2.append(moy(temps)); P2.append(moy(pl)); W2.append(moy(vw)); G2.append(moy(vg)); C2.append(moy(vc))
             # dispersion : écart entre modèles (température) et désaccord sur la pluie, ramenés à « degrés d'incertitude »
-            ec_t = np.std([v for _, v in temps], axis=0) if len(temps) > 1 else np.zeros(len(la)); ec_p = np.std([v for _, v in pl], axis=0) if len(pl) > 1 else np.zeros(len(la))
-            U2.append(ec_t + .5 * np.minimum(ec_p, 6))
+            MT.append(mt); MP.append(np.std([v for _, v in pl], axis=0) if len(pl) > 1 else np.zeros(len(la)))
+        # incertitude : on retire d'abord l'écart constant de chaque modèle (relief, biais de résolution), puis on mesure ce qui varie d'un modèle à l'autre
+        off = {}
+        for k in ('ifs', 'arp', 'gfs'):
+            d = [mt[k] - T2[j] for j, mt in enumerate(MT) if k in mt]
+            if d: off[k] = np.mean(d, axis=0)
+        for j, mt in enumerate(MT):
+            v = [mt[k] - off[k] for k in mt]; ec_t = np.std(v, axis=0) if len(v) > 1 else np.zeros(len(la)); U2.append(ec_t + .5 * np.minimum(MP[j], 6))
         P2 = np.cumsum(np.array(P2), axis=0); col = lambda X, d=1: [[round(float(x), d) for x in r] for r in np.array(X).T]
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), GFS (NOAA)')
         print('mélange des jours :', 'IFS', '+ ARPEGE' if A else '', '+ GFS' if G else '', flush=True)
