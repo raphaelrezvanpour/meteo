@@ -119,16 +119,23 @@ def octet(k, x, jour=False):
     elif k in ('cl', 'cm', 'ch', 'c'): y = x * 2.55
     else: y = x
     return np.clip(np.round(y), 0, 255).astype('uint8')
-def communes(S, jours, CO, nV, NH):
-    t0 = time.time(); os.makedirs(f'{OUT}/c', exist_ok=True)
-    B = [octet(k, np.array(S[k])[:, nV:].T) for k in CC]                                        # (communes, heures) par clé
-    if jours: B += [octet(k, np.array(jours[k][nV:])) for k in JC]
-    X = np.hstack(B); dep = np.array([c[2] for c in CO]); n = 0
-    for d in sorted(set(dep)):
-        Image.fromarray(X[dep == d]).save(f'{OUT}/c/{d}.webp', lossless=True, quality=100, method=4); n += 1
-    print('communes :', len(CO), 'en', n, 'départements,', X.shape[1], 'octets chacune,', round(sum(os.path.getsize(f'{OUT}/c/{f}') for f in os.listdir(f'{OUT}/c')) / 1e6, 1), 'Mo, en', round(time.time() - t0), 's', flush=True)
+def communes(S, jours, CO, nV, NH, SO=()):
+    t0 = time.time(); nC = len(CO)
+    for dos, a, b, L in [('c', nV, nV + nC, CO), ('s', nV + nC, nV + nC + len(SO), SO)]:
+        if not len(L): continue
+        os.makedirs(f'{OUT}/{dos}', exist_ok=True); H = {k: np.array(S[k])[:, a:b].T.astype('f4') for k in CC}
+        J = {k: np.array(jours[k][a:b], 'f4') for k in JC} if jours else None
+        if dos == 's':   # sommets : le modèle voit un relief lissé ; on ramène la température à l'altitude vraie (-0,65° / 100 m) et on refait pluie ou neige
+            ze, zm, zi = (np.array([p[i] or p[2] for p in L], 'f4')[:, None] for i in (2, 6, 7))
+            H['t'] = H['t'] + .0065 * (zm - ze); H['n'] = H['r'] * np.clip((1. - H['t']) / 2., 0, 1)
+            if J: J['t'] = J['t'] + .0065 * (zi - ze)
+        X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
+        for d in sorted(set(dep)):
+            Image.fromarray(X[dep == d]).save(f'{OUT}/{dos}/{d}.webp', lossless=True, quality=100, method=4); n += 1
+        print(dos, ':', len(L), 'points en', n, 'départements,', round(sum(os.path.getsize(f'{OUT}/{dos}/{f}') for f in os.listdir(f'{OUT}/{dos}')) / 1e6, 1), 'Mo', flush=True)
+    print('communes et sommets en', round(time.time() - t0), 's', flush=True)
 def main():
-    run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); CO = json.load(open('site/communes.json')); nV = len(V); la, lo = np.array([v['la'] for v in V] + [c[3] for c in CO]), np.array([v['lo'] for v in V] + [c[4] for c in CO])
+    run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); CO = json.load(open('site/communes.json')); SO = json.load(open('site/sommets.json')) if os.path.exists('site/sommets.json') else []; nV = len(V); la, lo = np.array([v['la'] for v in V] + [c[3] for c in CO] + [p[3] for p in SO]), np.array([v['lo'] for v in V] + [c[4] for c in CO] + [p[4] for p in SO])
     bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch'.split()}, {}, None, None, None, None, None, [], []
     import montagne; mont, ntot = montagne.Arome(), 0
     def heure(h): return h, [telecharge(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2', 'SP3')]
@@ -169,7 +176,7 @@ def main():
     except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: jours = semaine(la, lo)
     except Exception as e: print('7 jours indisponibles :', repr(e), flush=True); jours = None
-    try: communes(S, jours, CO, nV, NH)
+    try: communes(S, jours, CO, nV, NH, SO)
     except Exception as e: print('communes indisponibles :', repr(e), flush=True)
     if jours: jours = {k: (v[:nV] if k in JC and v is not None else v) for k, v in jours.items()}
     json.dump(dict(run=run, heures=NH, jours=jours, communes=dict(cles=CC, jcles=JC), source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k]}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))

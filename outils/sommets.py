@@ -3,12 +3,17 @@
 import io, json, math, time, numpy as np, requests
 from PIL import Image
 from scipy.ndimage import gaussian_filter
-Q = """[out:json][timeout:600];area["ISO3166-1"="FR"][admin_level=2]->.fr;
-(node["natural"="peak"]["name"]["ele"](area.fr);node["natural"="volcano"]["name"]["ele"](area.fr);node["mountain_pass"="yes"]["name"](area.fr);node["natural"="saddle"]["name"]["ele"](area.fr);
- way["landuse"="winter_sports"]["name"](area.fr);relation["landuse"="winter_sports"]["name"](area.fr);node["place"]["name"]["ele"]["tourism"="ski_resort"](area.fr););out center tags;"""
-for u in ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']:
-    try: r = requests.post(u, data={'data': Q}, timeout=900); r.raise_for_status(); E = r.json()['elements']; break
-    except Exception as e: print('overpass', u, repr(e)[:150])
+BB = '(41.2,-5.6,51.4,9.9)'
+QS = [f'node["natural"~"^(peak|volcano)$"]["name"]["ele"]{BB};', f'node["mountain_pass"="yes"]["name"]{BB};node["natural"="saddle"]["name"]["ele"]{BB};', f'way["landuse"="winter_sports"]["name"]{BB};relation["landuse"="winter_sports"]["name"]{BB};']
+E = []
+for q in QS:
+    for essai in range(4):
+        u = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'][essai % 3]
+        try:
+            r = requests.post(u, data={'data': f'[out:json][timeout:500];({q});out center tags;'}, timeout=700); j = r.json()
+            if 'elements' not in j or j.get('remark'): raise RuntimeError(str(j.get('remark'))[:200])
+            E += j['elements']; print(q[:40], len(j['elements']), 'via', u, flush=True); break
+        except Exception as e: print('overpass', u, repr(e)[:200], flush=True); time.sleep(20)
 print(len(E), 'objets OSM')
 def num(s):
     try: return float(str(s).replace(',', '.').split()[0].rstrip('m'))
