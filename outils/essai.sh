@@ -1,1 +1,1 @@
-mkdir -p sortie && python vigilance.py
+PYTHONPATH=. python outils/sonde.py

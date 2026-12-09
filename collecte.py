@@ -127,7 +127,7 @@ def communes(S, jours, CO, nV, NH, SO=()):
         J = {k: np.array(jours[k][a:b], 'f4') for k in JC} if jours else None
         if dos == 's':   # sommets : le modèle voit un relief lissé ; on ramène la température à l'altitude vraie (-0,65° / 100 m) et on refait pluie ou neige
             ze, zm, zi = (np.array([p[i] or p[2] for p in L], 'f4')[:, None] for i in (2, 6, 7))
-            H['t'] = H['t'] + .0065 * (zm - ze); H['n'] = H['r'] * np.clip((1. - H['t']) / 2., 0, 1)
+            H['t'] = H['t'] + .0065 * (zm - ze); H['n'] = H['r'] * np.clip((2.5 - H['t']) / 3., 0, 1)
             if J: J['t'] = J['t'] + .0065 * (zi - ze)
         X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
         for d in sorted(set(dep)):
