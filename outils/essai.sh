@@ -1,1 +1,1 @@
-python vigilance.py
+mkdir -p sortie && python outils/communes.py
