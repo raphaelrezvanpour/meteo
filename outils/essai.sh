@@ -1,1 +1,1 @@
-python collecte.py
+python outils/sonde.py
