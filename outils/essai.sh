@@ -1,1 +1,1 @@
-python collecte.py
+mkdir -p sortie && python vigilance.py
