@@ -23,11 +23,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
-      - run: python collecte.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
+      - if: github.event_name != 'push'
+        run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      # une modification du site seul : on reprend les dernières cartes au lieu de tout retélécharger (1 à 2 min au lieu de 7 ou plus)
+      - name: Reprendre les dernières cartes
+        if: github.event_name == 'push'
+        run: git fetch -q --depth 1 origin donnees && mkdir -p sortie && git archive FETCH_HEAD | tar -x -C sortie
+      - if: github.event_name != 'push'
+        run: python collecte.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
         shell: bash
       - name: Publier les cartes (branche donnees, sans historique)
-        if: always()
+        if: always() && github.event_name != 'push'
         run: |
           mkdir -p sortie && cp journal.txt sortie/
           cd sortie && git init -q -b donnees && git add -A
