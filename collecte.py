@@ -107,8 +107,28 @@ def semaine(la, lo):
     GN = ('10fg', '10fg3', 'max_10fg3', 'i10fg'); w = [[round(float(np.hypot(a, b)) * 3.6) for a, b in zip(o['10u'], o['10v'])] for _, o in R]; gs = [next((o[k] for k in GN if k in o), None) for _, o in R]
     tc = 1 if max(o['tcc'].max() for _, o in R) > 1.5 else 100
     return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F('tcc', lambda x: x * tc)))
+# prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
+CC, JC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch'], ['t', 'tp', 'w', 'g', 'c']
+def octet(k, x, jour=False):
+    x = np.nan_to_num(np.asarray(x, 'f4'))
+    if k == 't': y = (x + 40) * 3
+    elif k in ('r', 'n'): y = np.log1p(np.clip(x, 0, None) * 10) / np.log(501) * 255
+    elif k == 'tp': y = np.log1p(np.clip(x, 0, None) * 10) / np.log(2001) * 255
+    elif k == 'h': y = x * 2.5
+    elif k == 'a': y = (x % 360) / 360 * 255
+    elif k in ('cl', 'cm', 'ch', 'c'): y = x * 2.55
+    else: y = x
+    return np.clip(np.round(y), 0, 255).astype('uint8')
+def communes(S, jours, CO, nV, NH):
+    t0 = time.time(); os.makedirs(f'{OUT}/c', exist_ok=True)
+    B = [octet(k, np.array(S[k])[:, nV:].T) for k in CC]                                        # (communes, heures) par clé
+    if jours: B += [octet(k, np.array(jours[k][nV:])) for k in JC]
+    X = np.hstack(B); dep = np.array([c[2] for c in CO]); n = 0
+    for d in sorted(set(dep)):
+        Image.fromarray(X[dep == d]).save(f'{OUT}/c/{d}.webp', lossless=True, quality=100, method=4); n += 1
+    print('communes :', len(CO), 'en', n, 'départements,', X.shape[1], 'octets chacune,', round(sum(os.path.getsize(f'{OUT}/c/{f}') for f in os.listdir(f'{OUT}/c')) / 1e6, 1), 'Mo, en', round(time.time() - t0), 's', flush=True)
 def main():
-    run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); la, lo = np.array([v['la'] for v in V]), np.array([v['lo'] for v in V])
+    run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); CO = json.load(open('site/communes.json')); nV = len(V); la, lo = np.array([v['la'] for v in V] + [c[3] for c in CO]), np.array([v['lo'] for v in V] + [c[4] for c in CO])
     bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch'.split()}, {}, None, None, None, None, None, [], []
     import montagne; mont, ntot = montagne.Arome(), 0
     def heure(h): return h, [telecharge(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2', 'SP3')]
@@ -149,6 +169,9 @@ def main():
     except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: jours = semaine(la, lo)
     except Exception as e: print('7 jours indisponibles :', repr(e), flush=True); jours = None
-    json.dump(dict(run=run, heures=NH, jours=jours, source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k]}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
+    try: communes(S, jours, CO, nV, NH)
+    except Exception as e: print('communes indisponibles :', repr(e), flush=True)
+    if jours: jours = {k: (v[:nV] if k in JC and v is not None else v) for k, v in jours.items()}
+    json.dump(dict(run=run, heures=NH, jours=jours, communes=dict(cles=CC, jcles=JC), source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k]}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
     print('fini en', round(time.time() - t0), 's', flush=True)
 if __name__ == '__main__': main()
