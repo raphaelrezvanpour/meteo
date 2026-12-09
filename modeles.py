@@ -68,7 +68,8 @@ def gfs(la, lo, fin=384):
     else: print('GFS : aucun run', flush=True); return None
     V = {'t': lambda l: ':TMP:2 m above ground:' in l and 'fcst' in l, 'p': lambda l: ':APCP:surface:' in l and 'hour acc' in l, 'g': lambda l: ':GUST:surface:' in l,
          'u': lambda l: ':UGRD:10 m above ground:' in l, 'v': lambda l: ':VGRD:10 m above ground:' in l, 'c': lambda l: ':TCDC:entire atmosphere:' in l}
-    pas = list(range(3, 241, 3)) + list(range(252, fin + 1, 12))
+    pas = list(range(3, 241, 3)) + list(range(243 if requests.head(u(243) + '.idx', timeout=30).status_code == 200 else 252, fin + 1, 3 if requests.head(u(243) + '.idx', timeout=30).status_code == 200 else 12))
+    print('GFS : pas de', pas[-1] - pas[-2], 'h après 10 jours', flush=True)
     def un(s):
         o = morceaux(u(s), {**V, **({'z': lambda l: ':HGT:surface:' in l} if s == 3 else {})})
         return s, {k: (mondial(v, la, lo, .5) if not k.startswith('_') else v) for k, v in o.items()}
