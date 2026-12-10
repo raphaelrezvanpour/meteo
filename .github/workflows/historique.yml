@@ -26,6 +26,11 @@ jobs:
         run: python outils/observations.py
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Biais (réappris une fois par jour, sinon repris de la branche historique)
+        continue-on-error: true
+        run: |
+          mkdir -p biais; git fetch -q --depth 1 origin historique && git show FETCH_HEAD:biais/biais.json > biais/biais.json || rm -f biais/biais.json
+          if [ $(date -u +%H) -lt 3 ] || [ ! -s biais/biais.json ]; then python outils/apprendre.py; fi
       - run: git fetch -q --depth 1 origin donnees && mkdir -p precedent && git archive FETCH_HEAD | tar -x -C precedent || true
       - run: python collecte.py 2>&1 | tail -40
         env:
@@ -33,9 +38,9 @@ jobs:
       - name: Archiver
         if: always()
         run: |
-          ls archive obs 2>/dev/null || exit 0
+          ls archive obs biais 2>/dev/null || exit 0
           D=$(mktemp -d); cd $D && git init -q -b historique
           git fetch -q --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" historique && git reset -q --hard FETCH_HEAD || true
-          mkdir -p prev obs && cp $GITHUB_WORKSPACE/archive/*.npz prev/ 2>/dev/null; cp $GITHUB_WORKSPACE/obs/* obs/ 2>/dev/null; git add -A
+          mkdir -p prev obs biais && cp $GITHUB_WORKSPACE/archive/*.npz prev/ 2>/dev/null; cp $GITHUB_WORKSPACE/obs/* obs/ 2>/dev/null; cp $GITHUB_WORKSPACE/biais/* biais/ 2>/dev/null; git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Historique $(date -u +%FT%H:%MZ)" || exit 0
           for i in 1 2 3; do git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" historique:historique && break; sleep 5; done
