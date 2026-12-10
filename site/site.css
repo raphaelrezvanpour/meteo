@@ -229,3 +229,6 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 @media(max-width:900px){.lgb{display:block;right:12px;top:12px;height:32px;padding:0 12px;border:0;border-radius:9px;font:inherit;font-size:13px;font-weight:600;color:#fff;pointer-events:auto;cursor:pointer}
 .lg.on{display:block;left:auto;right:12px;top:50px;bottom:auto;padding:10px 12px 8px}.lg.on i{width:220px}}
 @media(max-width:900px){.lg.on div{gap:8px}}
+
+.tdc .tpl{display:flex;flex-direction:column;align-items:center;line-height:1.2}.tdc .jq{font-size:11px;font-weight:500;line-height:1.1}
+@media(max-width:900px){.tdc .tpl{font-size:12px}.tdc .jq{font-size:10px}}
