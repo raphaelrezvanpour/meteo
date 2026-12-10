@@ -35,6 +35,17 @@ jobs:
       - run: python collecte.py 2>&1 | tail -40
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Derniers relevés des stations (obs.json)
+        if: always()
+        continue-on-error: true
+        run: python outils/obs_export.py
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: UV et qualité de l'air (plus.json, Open-Meteo)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python outils/plus.py
       - name: Prévisions d'essai (branche donnees-essai, pour la version /essai/ du site)
         if: always()
         run: |
