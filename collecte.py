@@ -227,7 +227,7 @@ def main():
             # pluie à l'instant h : total des deux heures voisines, redistribué selon la structure fine instantanée du modèle (diagnostic de particules dans la colonne)
             # risque d'éclairs : du grésil (graupel) dans une masse d'air instable, c'est le moteur de l'électricité des orages
             gr = d('gr', C.get('grau', 0)); prec['gr'] = C.get('grau', 0); ca = np.nan_to_num(C.get('cape', np.zeros_like(r)))
-            orx = np.sqrt(np.clip(np.nan_to_num(gr) / .6, 0, 1) * np.clip((ca - 20) / 400, 0, 1)); orx[np.nan_to_num(gr) < .03] = 0; orx = cv2.GaussianBlur(orx.astype('f4'), (0, 0), 4) * 1.6
+            orx = np.sqrt(np.clip(np.nan_to_num(gr) / .6, 0, 1) * np.clip((ca - 150) / 500, 0, 1));   # en hiver, la neige contient souvent du grésil sans orage : il faut une vraie instabilité orx[np.nan_to_num(gr) < .03] = 0; orx = cv2.GaussianBlur(orx.astype('f4'), (0, 0), 4) * 1.6
             if h % 6 == 1 or orx.max() > .2: print('  orage', h, 'grésil max', round(float(np.nanmax(gr)), 2), 'cape max', round(float(ca.max())), 'risque max', round(float(orx.max()), 2), 'points >.2', int((orx > .2).sum()), flush=True)
             def pluie(hh, r0, r1, g, o0=None, o1=None):
                 m = (np.nan_to_num(r0) + np.nan_to_num(r1)) / 2; fl = lambda x: cv2.GaussianBlur(x.astype('f4'), (0, 0), 13); gs = fl(g); p = np.clip(gs / .12, 0, 1) * .75; x = m * (1 - p) + p * fl(m) * np.clip(g / (gs + .03), 0, 5); x[cv2.dilate(m.astype('f4'), np.ones((7, 7), 'uint8')) < .04] = 0

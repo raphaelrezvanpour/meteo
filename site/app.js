@@ -24,7 +24,7 @@ function prepare(d) { D = d; const run = Date.parse(d.run), now = Math.round(Dat
 const quand = k => { const a = paris(Date.now()), b = P(k), dm = paris(Date.now() + 864e5), h = b.h === 0 ? 'minuit' : b.h + NB + 'h'; return b.k === a.k ? h : b.k === dm.k ? (b.h === 0 ? 'minuit' : b.h < 6 ? h + ' cette nuit' : 'demain ' + h) : b.j + ' ' + h; };
 const jour = (c, t) => { const d = new Date(t), n = (t - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5, de = -23.44 * Math.cos(2 * Math.PI * (n + 10) / 365) * Math.PI / 180, la = c.la * Math.PI / 180, ha = ((d.getUTCHours() + d.getUTCMinutes() / 60 - 12) * 15 + c.lo) * Math.PI / 180; return Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha) > -.01; };
 // x : risque d'orage (o, %), grésil (gl, mm/h), humidité (h, %), vent (w, km/h), nuages bas (cl, %)
-const ico = (r, n, cc, j, f = 1, x = {}) => r >= .1 * f ? ((x.o || 0) >= 40 ? ((x.gl || 0) >= 1.5 && x.o >= 60 ? 'grele' : 'orage')
+const ico = (r, n, cc, j, f = 1, x = {}) => r >= .1 * f ? ((x.o || 0) >= (n >= r * .5 ? 75 : 40) ? ((x.gl || 0) >= 1.5 && x.o >= 60 ? 'grele' : 'orage')
     : n >= r * .7 ? (cc < .8 ? (j ? 'averseneige' : 'nuitneige') : n >= 2 * f ? 'neige3' : n >= .5 * f ? 'neige' : 'neige1')   // la lune seulement si le ciel se découvre (averses)
     : n > r * .3 ? 'mele'
     : cc < .8 ? (j ? 'averse' : 'nuitpluie')   // ciel qui se découvre entre deux passages : averses
@@ -229,8 +229,8 @@ const proche = (la, lo, pm = 0, dmax = 30) => { let b = null, bd = dmax; for (co
 const zde = c => c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z ?? null : null;
 // noms de stations Météo-France souvent en capitales : « NANTES-BOUGUENAIS » → « Nantes-Bouguenais »
 const joli = s => /[a-zà-ÿ]/.test(s) ? s : s.toLowerCase().replace(/(^|[\s\-'’])([a-zà-ÿ])/g, (m, p, l) => p + l.toUpperCase()).replace(/([\s\-])(De|Du|Des|La|Le|Les|Sur|Sous|En|Et|Aux|Au)(?=[\s\-])/g, (m, p, w) => p + w.toLowerCase()).replace(/\bSt(e?)(?=[\s\-])/g, (m, e) => e ? 'Sainte' : 'Saint');
-const releve = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5); let b = null, bd = 20;
-  for (const s of OBS.s) { if (!s || s[4] == null || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd) continue; if (z != null && s[3] != null && Math.abs(s[3] - z) >= 250) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 108e5)) continue; b = s; bd = d; }
+const releve = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), dz = z != null && z > 800 ? 150 : 250; let b = null, bd = 12;
+  for (const s of OBS.s) { if (!s || s[4] == null || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd) continue; if (z != null && s[3] != null && Math.abs(s[3] - z) >= dz) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 108e5)) continue; b = s; bd = d; }
   if (!b) return null; const m = Math.max(0, Math.round((now - Date.parse(b[5])) / 6e4)); return { m, t: b[4], n: joli(b[0]), il: m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}` }; };
 /* lever et coucher du soleil (calcul astronomique simple, à la minute près) */
 const HMN = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }), hmn = ms => HMN.format(ms).replace(':00', NB + 'h').replace(':', NB + 'h' + NB);
