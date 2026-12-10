@@ -187,6 +187,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     #    Pluie : AROME décide de l'heure. Les autres ne font que confirmer (même averse à ±2 h près) et ajuster la quantité.
     #    'pq' = part des modèles qui voient de la pluie dans la fenêtre de ±2 h (sert au « risque d'averse » et à la confiance).
     nH = len(S['t']); TS = [R0 + dt.timedelta(hours=i + 1) for i in range(nH)]; NAN = np.full(len(la), np.nan)
+    T0 = [np.array(x, 'f4').copy() for x in S['t']]   # températures AROME d'origine (pour garder pluie et neige cohérentes)
     AR = {}   # historique (premiers nA points : les villes) pour apprendre plus tard les erreurs de chaque modèle
     if nA: AR.update(aro_t=np.array(S['t'], 'f4')[:, :nA], aro_r=np.array(S['r'], 'f4')[:, :nA])
     def pluie_h(s, T):
@@ -215,6 +216,10 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         S['r'][i] = S['r'][i] * f[i]; S['n'][i] = S['r'][i] * fr
     S['pq'] = [np.round(100 * vu[i] / nb[i]) for i in range(nH)]
     if obs: recale(S, TS, obs, zA, la, lo)
+    # la température a pu bouger (mélange, recalage) : on garde le partage pluie / neige d'AROME, ajusté seulement dans le sens du changement
+    for i in range(nH):
+        r_, t_ = np.asarray(S['r'][i]), np.asarray(S['t'][i]); sm = np.where(r_ > .05, np.clip(np.asarray(S['n'][i]) / np.maximum(r_, 1e-3), 0, 1), 0); fT = np.clip((2.5 - t_) / 3, 0, 1); dt_ = t_ - T0[i]
+        S['n'][i] = r_ * np.where(dt_ < -.3, np.maximum(sm, fT), np.where(dt_ > .3, np.minimum(sm, fT), sm))
     if nA:
         for s, nom in ((A, 'arp'), (I, 'icon')):
             if s is not None:

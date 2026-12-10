@@ -228,7 +228,7 @@ def main():
             nn = C['snow'] + C.get('grau', 0); mont.heure(dict(t=C['t'] - 273.15, r=r, n=np.clip(nn - ntot, 0, None), g=gu * 3.6, c=1 - (1 - C['l'] / 100) * (1 - C['m'] / 100) * (1 - .45 * C['h'] / 100)), en); ntot = nn
             val = dict(r=r, t=C['t'] - 273.15, w=vt * 3.6, g=gu * 3.6, cl=C['l'], cm=C['m'], ch=C['h'])
             if 'rh' in C: val['h'] = C['rh']
-            if 'snow' in C: val['n'] = d('n', C['snow']); prec['n'] = C['snow']
+            if 'snow' in C: sg = C['snow'] + C.get('grau', 0); val['n'] = d('n', sg); prec['n'] = sg   # neige + grésil : tous deux tombent « blancs »
             for k, x in val.items(): S[k].append(en(x, la, lo))
             S['a'].append(np.degrees(np.arctan2(-en(u, la, lo), -en(v, la, lo))) % 360 if u is not None else en(C['wd'], la, lo))
     Z = pluie(NH, rav, rav, gav, oav, oav); FP.append(flux(zav * 1.4, Z * 1.4)); FX = [np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in (a, b)]) for a, b in zip(FP, FN)]
