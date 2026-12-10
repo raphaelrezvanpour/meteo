@@ -1,2 +1,1 @@
-python outils/altitudes.py
-mkdir -p sortie && cp site/communes.json sortie/
+echo rien
