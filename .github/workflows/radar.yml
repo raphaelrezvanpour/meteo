@@ -8,13 +8,14 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  actions: write
 concurrency:
   group: radar
   cancel-in-progress: false
 jobs:
   radar:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     environment:
       name: github-pages
     steps:
@@ -53,3 +54,9 @@ jobs:
       - if: steps.essai1.outcome == 'failure'
         continue-on-error: true
         uses: actions/deploy-pages@v4
+      # GitHub lance mal les tâches programmées toutes les 15 min : chaque passage relance donc le suivant lui-même, 10 min plus tard
+      - name: Relancer dans 10 minutes
+        if: always()
+        run: sleep 600 && gh workflow run radar.yml --ref main --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
