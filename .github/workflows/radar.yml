@@ -1,0 +1,31 @@
+name: Radar
+# Toutes les 15 min : dernières images du radar Météo-France (pluie observée), gardées 1 h sur la branche radar.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: radar
+  cancel-in-progress: false
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12', cache: pip }
+      - run: pip install -q numpy h5py pyproj pillow opencv-python-headless requests
+      - name: Reprendre les images déjà gardées
+        run: mkdir -p radar && (git fetch -q --depth 1 origin radar && git archive FETCH_HEAD | tar -x -C radar) || true
+      - run: python outils/radar.py
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Publier sur la branche radar
+        run: |
+          cd radar && git init -q -b radar && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Radar $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" radar:radar
