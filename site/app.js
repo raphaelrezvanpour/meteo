@@ -28,10 +28,10 @@ const ico = (r, n, cc, j, f = 1, x = {}) => r >= .1 * f ? ((x.o || 0) >= 40 ? ((
     : n >= r * .7 ? (cc < .8 ? (j ? 'averseneige' : 'nuitneige') : n >= 2 * f ? 'neige3' : n >= .5 * f ? 'neige' : 'neige1')   // la lune seulement si le ciel se découvre (averses)
     : n > r * .3 ? 'mele'
     : cc < .8 ? (j ? 'averse' : 'nuitpluie')   // ciel qui se découvre entre deux passages : averses
-    : r >= 2 * f ? 'pluie3' : r >= .6 * f ? 'pluie2' : 'pluie1')
+    : r >= 4 * f ? 'pluie3' : r >= 1 * f ? 'pluie2' : 'pluie1')   // barème Météo-France : faible < 1 mm/h, modérée 1 à 4, forte au-delà
   : (x.h || 0) >= 97 && (x.w ?? 99) <= 10 && (x.cl || 0) >= 90 ? 'brouillard'
   : cc > .68 ? (j ? 'nuages' : 'nuitnuages') : cc > .28 ? (j ? 'eclaircies' : 'nuitnuages') : j ? 'soleil' : 'nuit';
-const CIEL = { soleil: 'Soleil', eclaircies: 'Éclaircies', nuages: 'Ciel gris', nuit: 'Ciel dégagé', nuitnuages: 'Nuageux', pluie1: 'Un peu de pluie', pluie2: 'Pluie', pluie3: 'Forte pluie', neige: 'Neige',
+const CIEL = { soleil: 'Soleil', eclaircies: 'Éclaircies', nuages: 'Ciel gris', nuit: 'Ciel dégagé', nuitnuages: 'Nuageux', pluie1: 'Pluie faible', pluie2: 'Pluie modérée', pluie3: 'Pluie forte', neige: 'Neige',
   neige1: 'Un peu de neige', neige3: 'Forte neige', nuitneige: 'Averses de neige', averseneige: 'Averses de neige', mele: 'Pluie et neige', averse: 'Averses', nuitpluie: 'Averses', orage: 'Orage', grele: 'Orage, risque de grêle', brouillard: 'Brouillard' };
 const moy = a => sum(a) / a.length, r1 = x => Math.round(x * 10) / 10;
 function serie(c) {
@@ -259,14 +259,14 @@ const ixc = c => { if (c.id in IXC) return IXC[c.id]; if (!CI) return null; let 
 const pluie1h = (c, S, k0) => { if (!P1H) return null; const t0 = Date.parse(P1H.t), now = MAINT(P1H.t, 9e5), pas = (P1H.pas || 5) * 6e4, n = P1H.n || 12, i = ixc(c); if (!(now - t0 < 3e6 && now - t0 > -6e5) || i == null || (i + 1) * n > P1H.u.length) return null;
   const d0 = (P1H.debut ?? 0) * 6e4, o = Math.max(0, Math.ceil((now - t0 - d0) / pas - .5)), v = Array.from(P1H.u.subarray(i * n + o, i * n + n), x => x / 10), deb = t0 + d0 + o * pas, ne = S.n[k0] > S.r[k0] * .5 || S.tt[k0] <= .5, mot = ne ? 'Neige' : 'Pluie', w = v.map(x => x >= .2), a = w.indexOf(true);
   if (v.length < 4) return null; if (a < 0) return { sec: true, ne, fin: v.length >= 11 ? '' : hmn(deb + (v.length - 1) * pas) };
-  const f = w.indexOf(false, a), mx = Math.max(...v.slice(a, f < 0 ? undefined : f)), it = mx < 2.5 ? 'faible' : mx < 7.6 ? 'modérée' : 'forte';
+  const f = w.indexOf(false, a), ep = v.slice(a, f < 0 ? undefined : f), mx = ep.reduce((s, x) => s + x, 0) / ep.length, it = mx < 1 ? 'faible' : mx < 4 ? 'modérée' : 'forte';
   return { v, ne, deb, pas, txt: a === 0 ? html`<strong>${mot} ${it}</strong>${f < 0 ? '' : ' '}${f < 0 ? ', sans arrêt en vue' : `jusqu’à ${hmn(deb + f * pas)}`}` : html`<strong>${mot} ${it}</strong> dans ${Math.max(5, Math.round((deb + a * pas - now) / 3e5) * 5)}${NB}min` }; };
 const GOUTTE = 'M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z';
 const PH = ({ c, S, k0 }) => { const p = pluie1h(c, S, k0); if (!p) return null;
   if (p.sec) return null;
   const L = p.v.length * 5, c1 = p.ne ? '#7C63E2' : '#1F74F0', c2 = p.ne ? '#B3A4F0' : '#79AEF5';
   return html`<div class=${'ph' + (p.ne ? ' ne' : '')}><p><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d=${GOUTTE} fill=${c1}/></svg>${p.txt}</p>
-    <div class="phg"><div class="phb" role="img" aria-label=${`Intensité ${p.ne ? 'de la neige' : 'de la pluie'} par tranches de 5 minutes sur ${L} minutes`}>${p.v.map(x => html`<i style=${`height:${x >= .2 ? Math.max(6, Math.min(100, Math.log(1 + x) / Math.log(11) * 100)) : 0}%;background:${x >= 2.5 ? c1 : c2}`}/>`)}</div></div>
+    <div class="phg"><div class="phb" role="img" aria-label=${`Intensité ${p.ne ? 'de la neige' : 'de la pluie'} par tranches de 5 minutes sur ${L} minutes`}>${p.v.map(x => html`<i style=${`height:${x >= .2 ? Math.max(6, Math.min(100, Math.log(1 + x) / Math.log(11) * 100)) : 0}%;background:${x >= 1 ? c1 : c2}`}/>`)}</div></div>
     <div class="phl"><span>maint.</span><span>${hmn(p.deb + Math.floor((p.v.length - 1) / 2) * p.pas)}</span><span>${hmn(p.deb + (p.v.length - 1) * p.pas)}</span></div></div>`; };
 const SVL = { lev: html`<svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a7 7 0 0 1 14 0" fill="#F5B53D"/><path d="M2 20h20M12 3v6M9 6l3-3 3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   cou: html`<svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a7 7 0 0 1 14 0" fill="#F08A3C"/><path d="M2 20h20M12 3v6M9 6l3 3 3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
