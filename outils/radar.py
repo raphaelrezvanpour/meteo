@@ -1,5 +1,5 @@
 """Radar Météo-France (mosaïque métropole, lame d'eau 5 min à 500 m) -> images de pluie pour la carte, au même format que la prévision.
-Garde la dernière heure (12 images) dans radar/ ; écrit radar/radar.json {t: [heures ISO], i: [images webp en base64]}."""
+Garde les deux dernières heures (24 images) dans radar/ ; écrit radar/radar.json {t: [heures ISO], i: [images webp en base64]}."""
 import base64, datetime as dt, glob, gzip, io, json, os, tarfile, time, requests
 import numpy as np, h5py, cv2
 from PIL import Image
@@ -73,10 +73,9 @@ def main():
         t, w, part = image(b); f = f'{D}/{t:%Y%m%d%H%M}.webp'
         if not os.path.exists(f): open(f, 'wb').write(w); print('radar', t.isoformat(), round(len(w) / 1e3), 'ko, pluie sur', round(100 * part, 1), '% de la carte', flush=True)
     L = sorted(glob.glob(f'{D}/2*.webp'))
-    for f in L[:-12]: os.remove(f)
-    L = L[-12:]; ts = [dt.datetime.strptime(os.path.basename(f)[:12], '%Y%m%d%H%M').strftime('%Y-%m-%dT%H:%MZ') for f in L]; im = [base64.b64encode(open(f, 'rb').read()).decode() for f in L]
-    try: P = prolonge(L)
-    except Exception as e: print('pluie dans l’heure indisponible :', repr(e)[:150]); P = []
+    for f in L[:-24]: os.remove(f)
+    L = L[-24:]; ts = [dt.datetime.strptime(os.path.basename(f)[:12], '%Y%m%d%H%M').strftime('%Y-%m-%dT%H:%MZ') for f in L]; im = [base64.b64encode(open(f, 'rb').read()).decode() for f in L]
+    P = []   # radar prolongé : mis de côté (la carte radar montre seulement ce qui a été observé)
     json.dump(dict(t=ts + [t.strftime('%Y-%m-%dT%H:%MZ') for t, _ in P], obs=len(ts), i=im + [base64.b64encode(b).decode() for _, b in P]), open(f'{D}/radar.json', 'w'), separators=(',', ':'))
     print('radar :', len(L), 'images, de', ts[0], 'à', ts[-1], 'en', round(time.time() - t0), 's', flush=True)
 
