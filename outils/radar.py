@@ -37,6 +37,36 @@ def image(b):
     w = f['dataset1/what'].attrs; t = dt.datetime.strptime((w['enddate'] + w['endtime']).decode(), '%Y%m%d%H%M%S').replace(tzinfo=dt.timezone.utc)
     return t, o.getvalue(), float((x > .1).mean())
 
+Z2R = lambda Z: np.where(Z > 0, .06 * 1000 ** Z, 0.)                                  # niveau d'image (0-1) -> mm/h
+R2Z = lambda x: np.clip(np.log(np.maximum(x, .01) / .06) / np.log(1000), 0, 1) * (x >= .1)
+def lit(f): return np.array(Image.open(f))[:H, :, 0].astype('f4') / 252
+
+def modele(T):
+    """Pluie prévue par le mélange Embellie à l'instant T (interpolée entre deux heures), lue dans la dernière prévision publiée (dossier prevision/)."""
+    try:
+        m = json.load(open('prevision/previsions.json')); R0 = dt.datetime.fromisoformat(m['run'].replace('Z', '+00:00')); h = (T - R0).total_seconds() / 3600
+        a, u = int(h), h - int(h); f = lambda n: f'prevision/pluie/{n:02d}.webp'
+        if not (os.path.exists(f(a)) and os.path.exists(f(a + 1))): return None
+        return (1 - u) * Z2R(lit(f(a))) + u * Z2R(lit(f(a + 1)))
+    except Exception as e: print('prévision indisponible :', repr(e)[:100]); return None
+
+def prolonge(L):
+    """Pluie dans l'heure : la dernière image radar est déplacée selon le mouvement des 10 dernières minutes, puis mélangée peu à peu
+    à la prévision (75 % radar à +15 min, 50 % à +30, 25 % à +45). Au-delà, c'est la prévision seule."""
+    if len(L) < 3: return []
+    a, b = lit(L[-3]), lit(L[-1]); T = dt.datetime.strptime(os.path.basename(L[-1])[:12], '%Y%m%d%H%M').replace(tzinfo=dt.timezone.utc)
+    q = lambda z: cv2.GaussianBlur(cv2.resize((z * 255).astype('uint8'), (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 2)
+    fl = cv2.calcOpticalFlowFarneback(q(a), q(b), None, .5, 4, 25, 3, 7, 1.5, 0) / 2 * 4     # pixels pleine résolution par 5 min
+    fl = cv2.resize(cv2.GaussianBlur(fl, (0, 0), 6), (W, H))
+    gx, gy = np.meshgrid(np.arange(W, dtype='f4'), np.arange(H, dtype='f4')); x0 = Z2R(b); o = []
+    for k, w in ((1, .75), (2, .5), (3, .25)):
+        n = 3 * k; x = cv2.remap(x0, gx - fl[..., 0] * n, gy - fl[..., 1] * n, cv2.INTER_LINEAR, borderValue=0)
+        Tk = T + dt.timedelta(minutes=15 * k); m = modele(Tk); y = w * x + (1 - w) * m if m is not None else x * (1 - .15 * k)
+        Z = R2Z(cv2.GaussianBlur(y.astype('f4'), (0, 0), .6 + .4 * k)); im = np.vstack([np.round(Z * 63) * 4, np.zeros_like(Z)]).astype('uint8')
+        f = io.BytesIO(); Image.fromarray(im).convert('RGB').save(f, 'webp', lossless=True, quality=70, method=4); o.append((Tk, f.getvalue()))
+    print('pluie dans l’heure :', len(o), 'images,', 'mélangées à la prévision' if modele(T) is not None else 'sans prévision', '; déplacement moyen', round(float(np.hypot(*fl.reshape(-1, 2).T).mean()) * 12, 1), 'px/h', flush=True)
+    return o
+
 def main():
     t0 = time.time(); P = paquet()
     for n, b in sorted(P.items()):
@@ -44,8 +74,10 @@ def main():
         if not os.path.exists(f): open(f, 'wb').write(w); print('radar', t.isoformat(), round(len(w) / 1e3), 'ko, pluie sur', round(100 * part, 1), '% de la carte', flush=True)
     L = sorted(glob.glob(f'{D}/2*.webp'))
     for f in L[:-12]: os.remove(f)
-    L = L[-12:]; ts = [dt.datetime.strptime(os.path.basename(f)[:12], '%Y%m%d%H%M').strftime('%Y-%m-%dT%H:%MZ') for f in L]
-    json.dump(dict(t=ts, i=[base64.b64encode(open(f, 'rb').read()).decode() for f in L]), open(f'{D}/radar.json', 'w'), separators=(',', ':'))
+    L = L[-12:]; ts = [dt.datetime.strptime(os.path.basename(f)[:12], '%Y%m%d%H%M').strftime('%Y-%m-%dT%H:%MZ') for f in L]; im = [base64.b64encode(open(f, 'rb').read()).decode() for f in L]
+    try: P = prolonge(L)
+    except Exception as e: print('pluie dans l’heure indisponible :', repr(e)[:150]); P = []
+    json.dump(dict(t=ts + [t.strftime('%Y-%m-%dT%H:%MZ') for t, _ in P], obs=len(ts), i=im + [base64.b64encode(b).decode() for _, b in P]), open(f'{D}/radar.json', 'w'), separators=(',', ':'))
     print('radar :', len(L), 'images, de', ts[0], 'à', ts[-1], 'en', round(time.time() - t0), 's', flush=True)
 
 if __name__ == '__main__': main()
