@@ -45,5 +45,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v3
         with: { path: public }
-      - uses: actions/deploy-pages@v4
+      - id: essai1
         continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.essai1.outcome == 'failure'
+        run: sleep 60
+      - if: steps.essai1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
