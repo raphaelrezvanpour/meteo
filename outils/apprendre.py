@@ -33,11 +33,12 @@ def mesures(st, d0, d1):
     q = requests.get('https://www.data.gouv.fr/api/1/datasets/donnees-climatologiques-de-base-horaires/', timeout=60); q.raise_for_status()
     R = q.json()['resources']; print('data.gouv :', len(R), 'fichiers ; exemples', [x['title'] for x in R if '38' in x['title']][:6], [x['url'] for x in R if '38' in x['title']][:2], flush=True); deps = sorted({s[0][:2] for s in st}); ids = {s[0] for s in st}; O = {}
     for dep in deps:
-        rs = [x for x in R if x['title'].startswith(f'H_{dep}_') and 'latest' in x['title'] and x['url'].endswith('.csv.gz')]
+        rs = sorted([x for x in R if x['title'].startswith(f'HOR_departement_{dep}_periode_')], key=lambda x: x['title'])[-2:]   # les deux périodes les plus récentes
+        print('  ', dep, [(x['title'], x['url'][-60:]) for x in rs], flush=True)
         for x in rs:
             try: b = requests.get(x['url'], timeout=300).content
             except Exception as e: print('mesures', dep, repr(e)[:80], flush=True); continue
-            f = io.TextIOWrapper(gzip.GzipFile(fileobj=io.BytesIO(b)), encoding='latin-1'); rd = csv.reader(f, delimiter=';'); h = next(rd); iN, iD, iT = h.index('NUM_POSTE'), h.index('AAAAMMJJHH'), h.index('T')
+            f = io.TextIOWrapper(gzip.GzipFile(fileobj=io.BytesIO(b)) if b[:2] == b'\x1f\x8b' else io.BytesIO(b), encoding='latin-1'); rd = csv.reader(f, delimiter=';'); h = next(rd); iN, iD, iT = h.index('NUM_POSTE'), h.index('AAAAMMJJHH'), h.index('T')
             for r in rd:
                 if r[iN] in ids and d0 <= r[iD] <= d1 and r[iT]:
                     try: O.setdefault(r[iN], {})[r[iD]] = float(r[iT])

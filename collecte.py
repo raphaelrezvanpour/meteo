@@ -108,17 +108,17 @@ def semaine(la, lo):
     tc = 1 if max(o['tcc'].max() for _, o in R) > 1.5 else 100
     return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F('tcc', lambda x: x * tc)))
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
-CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
+CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq', 'or', 'gl'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
 def octet(k, x, jour=False):
     x = np.nan_to_num(np.asarray(x, 'f4'))
     if k == 't' or k == 'tt': y = (x + 40) * 3
     elif k in ('u', 'ts'): y = x * 20
     elif k == 'tq': y = np.log1p(np.clip(x, 0, None) * 10) / np.log(2001) * 255
-    elif k in ('r', 'n'): y = np.log1p(np.clip(x, 0, None) * 10) / np.log(501) * 255
+    elif k in ('r', 'n', 'gl'): y = np.log1p(np.clip(x, 0, None) * 10) / np.log(501) * 255
     elif k == 'tp': y = np.log1p(np.clip(x, 0, None) * 10) / np.log(2001) * 255
     elif k == 'h': y = x * 2.5
     elif k == 'a': y = (x % 360) / 360 * 255
-    elif k in ('cl', 'cm', 'ch', 'c', 'pq'): y = x * 2.55
+    elif k in ('cl', 'cm', 'ch', 'c', 'pq', 'or'): y = x * 2.55
     else: y = x
     return np.clip(np.round(y), 0, 255).astype('uint8')
 def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
@@ -213,7 +213,7 @@ def main():
     try: OB = stations_obs()
     except Exception as e: print('mesures indisponibles :', repr(e)[:150], flush=True); OB = None
     if OB: OB['i0'] = len(la); la, lo = np.r_[la, OB['la']], np.r_[lo, OB['lo']]   # les stations, en fin de liste (jamais publiées)
-    bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch'.split()}, {}, None, None, None, None, None, [], []
+    bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch or gl'.split()}, {}, None, None, None, None, None, [], []
     import montagne; mont, ntot = montagne.Arome(), 0
     def heure(h): return h, [telecharge(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2', 'SP3')]
     with ThreadPoolExecutor(4) as ex:
@@ -240,7 +240,8 @@ def main():
             if av is not None: FN.append(flux(av, ci))
             av, zav = ci, Z
             nn = C['snow'] + C.get('grau', 0); mont.heure(dict(t=C['t'] - 273.15, r=r, n=np.clip(nn - ntot, 0, None), g=gu * 3.6, c=1 - (1 - C['l'] / 100) * (1 - C['m'] / 100) * (1 - .45 * C['h'] / 100)), en); ntot = nn
-            val = dict(r=r, t=C['t'] - 273.15, w=vt * 3.6, g=gu * 3.6, cl=C['l'], cm=C['m'], ch=C['h'])
+            val = dict(r=r, t=C['t'] - 273.15, w=vt * 3.6, g=gu * 3.6, cl=C['l'], cm=C['m'], ch=C['h'], gl=np.nan_to_num(gr))
+            val['or'] = np.clip(orx, 0, 1) * 100   # risque d'orage (%) : grésil dans un air instable, comme pour la carte
             if 'rh' in C: val['h'] = C['rh']
             if 'snow' in C: sg = C['snow'] + C.get('grau', 0); val['n'] = d('n', sg); prec['n'] = sg   # neige + grésil : tous deux tombent « blancs »
             for k, x in val.items(): S[k].append(en(x, la, lo))
@@ -248,7 +249,7 @@ def main():
     Z = pluie(NH, rav, rav, gav, oav, oav); FP.append(flux(zav * 1.4, Z * 1.4)); FX = [np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in (a, b)]) for a, b in zip(FP, FN)]
     Image.fromarray(np.clip(np.vstack(FX) + 128, 0, 255).round().astype('uint8')).convert('RGB').save(f'{OUT}/flux.webp', lossless=True, quality=80)
     print('cartes en', round(time.time() - t0), 's', flush=True)
-    arr = lambda k, i: [round(float(x[i]), 1) if k in 'rnt' else int(round(float(x[i]))) for x in S[k]]
+    arr = lambda k, i: [round(float(x[i]), 1) if k in ('r', 'n', 't', 'gl') else int(round(float(x[i]))) for x in S[k]]
     try: json.dump(montagne.calcule(run, NH, mont), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
     except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: jours = semaine(la, lo)
