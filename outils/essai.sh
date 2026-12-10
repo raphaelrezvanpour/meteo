@@ -1,1 +1,2 @@
-PYTHONPATH=. python outils/sonde.py
+python outils/altitudes.py
+mkdir -p sortie && cp site/communes.json sortie/

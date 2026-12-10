@@ -184,3 +184,12 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .clk .bas button{flex:1;padding:4px 10px;border:0;border-radius:6px;background:none;color:#C6D5DD;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .clk .bas button[aria-pressed=true]{background:#fff;color:#0E1C2A;font-weight:600}
 .clk .bas button:focus-visible{outline:2px solid #8EC5FF;outline-offset:1px}
+
+/* résultats de recherche : picto, nom, puis où et à quelle altitude */
+.res{left:auto;right:0;width:max(100%,340px);max-width:calc(100vw - 24px);z-index:30}
+.res button{justify-content:flex-start;gap:12px;min-height:54px;padding:8px 14px;cursor:pointer}
+.res .ri{flex:none;color:#5B6B7C}
+.res .rt{display:flex;flex-direction:column;gap:1px;line-height:1.25}
+.res .rt strong{font-weight:600;color:#0C1522}
+.res .rt .mu{font-size:13px}
+.apm{top:auto;bottom:16px}
