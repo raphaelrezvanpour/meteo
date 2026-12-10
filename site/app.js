@@ -131,7 +131,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free }) {
 }
 
 /* ---------- courbes 48 h ---------- */
-const DH = 12, XU = x => x <= DH ? x * 3 : DH * 3 + (x - DH), XI = u => u <= DH * 3 ? u / 3 : DH + u - DH * 3, XP = x => XU(x) / XU(N) * 100, pc = k => XP(k + .5) + '%', M3 = () => Array.from({ length: N }, (_, k) => k).filter(k => HN(k) % 3 === 0), MH = () => Array.from({ length: N }, (_, k) => k).filter(k => k < DH || (k > DH && HN(k) % 3 === 0)), titre = k => HN(k) ? HN(k) + NB + 'h' : court(P(k));
+const DH = 99, XU = x => x <= DH ? x * 3 : DH * 3 + (x - DH), XI = u => u <= DH * 3 ? u / 3 : DH + u - DH * 3, XP = x => XU(x) / XU(N) * 100, pc = k => XP(k + .5) + '%', M3 = () => Array.from({ length: N }, (_, k) => k).filter(k => HN(k) % 3 === 0), MH = () => Array.from({ length: N }, (_, k) => k).filter(k => k < DH || (k > DH && HN(k) % 3 === 0)), titre = k => HN(k) ? HN(k) + NB + 'h' : court(P(k));
 const Heures = ({ S, t, setT, c }) => { const ks = MH(), nu = [], VW = XU(N) * 10; for (let k = 1, a = 0, j = 0; k <= N; k++) if (k === N || HN(k) === 0) { if (j % 2) nu.push([a, k]); a = k; j++; } return html`<div class="ch"><div class="lab"><span style="top:47px">Ciel</span><span style="top:122px">Temp.</span><span style="top:206px">Pluie<i><b class="lp">mm</b> · <b class="ln2">neige cm</b></i></span><span style="top:268px">Vent<i>km/h, rafales</i></span></div>
   <div class="sx"><div class="plot">
   ${nu.map(([a, b]) => html`<span style=${`top:0;bottom:0;left:${XP(a)}%;width:${XP(b) - XP(a)}%;background:#F0F3F7`}/>`)}${ks.filter(k => !HN(k)).map(x => html`<span style=${`top:24px;bottom:0;left:${pc(x)};width:1px;background:#C3CCD5`}/>`)}
