@@ -1,0 +1,40 @@
+name: Historique des prévisions
+# Fait tourner la version en cours de mise au point (branche essai) toutes les 3 h, sans toucher au site,
+# et garde ses prévisions pour les villes : il faut un historique pour mesurer puis corriger les erreurs des modèles.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 */3 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: historique
+  cancel-in-progress: false
+jobs:
+  archiver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - run: python collecte.py 2>&1 | tail -40
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Observations des stations (si l'accès est ouvert)
+        if: always() && hashFiles('outils/observations.py') != ''
+        continue-on-error: true
+        run: python outils/observations.py
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Archiver
+        if: always()
+        run: |
+          ls archive obs 2>/dev/null || exit 0
+          D=$(mktemp -d); cd $D && git init -q -b historique
+          git fetch -q --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" historique && git reset -q --hard FETCH_HEAD || true
+          mkdir -p prev obs && cp $GITHUB_WORKSPACE/archive/*.npz prev/ 2>/dev/null; cp $GITHUB_WORKSPACE/obs/* obs/ 2>/dev/null; git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Historique $(date -u +%FT%H:%MZ)" || exit 0
+          for i in 1 2 3; do git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" historique:historique && break; sleep 5; done
