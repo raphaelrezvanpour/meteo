@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: essai }
       - uses: actions/setup-python@v5
-        with: { python-version: '3.12', cache: pip }
+        with: { python-version: '3.12' }
       - run: pip install -q numpy h5py pyproj pillow opencv-python-headless requests
       - name: Reprendre les images déjà gardées
         run: mkdir -p radar && (git fetch -q --depth 1 origin radar && git archive FETCH_HEAD | tar -x -C radar) || true
