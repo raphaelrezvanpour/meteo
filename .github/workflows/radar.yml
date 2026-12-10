@@ -54,7 +54,7 @@ jobs:
       - if: steps.essai1.outcome == 'failure'
         continue-on-error: true
         uses: actions/deploy-pages@v4
-      - name: Prévisions d'essai trop vieilles (plus de 3 h) : relancer la collecte
+      - name: "Prévisions d'essai trop vieilles (plus de 3 h), relancer la collecte"
         if: always()
         run: |
           git fetch -q --depth 1 origin donnees-essai && T=$(git log -1 --format=%ct FETCH_HEAD) || T=0
