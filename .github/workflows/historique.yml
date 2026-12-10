@@ -48,6 +48,6 @@ jobs:
           ls archive obs biais 2>/dev/null || exit 0
           D=$(mktemp -d); cd $D && git init -q -b historique
           git fetch -q --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" historique && git reset -q --hard FETCH_HEAD || true
-          mkdir -p prev obs biais && cp $GITHUB_WORKSPACE/archive/*.npz prev/ 2>/dev/null; cp $GITHUB_WORKSPACE/obs/* obs/ 2>/dev/null; cp $GITHUB_WORKSPACE/biais/* biais/ 2>/dev/null; git add -A
+          mkdir -p prev obs biais; cp $GITHUB_WORKSPACE/archive/*.npz prev/ 2>/dev/null || true; cp $GITHUB_WORKSPACE/obs/* obs/ 2>/dev/null || true; cp $GITHUB_WORKSPACE/biais/* biais/ 2>/dev/null || true; git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Historique $(date -u +%FT%H:%MZ)" || exit 0
           for i in 1 2 3; do git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" historique:historique && break; sleep 5; done
