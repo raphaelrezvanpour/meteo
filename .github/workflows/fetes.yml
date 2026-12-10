@@ -1,0 +1,22 @@
+name: Fêtes du jour
+# Calendrier des saints (data.gouv.fr) + fichier des prénoms (Insee) → site/fetes.json sur la branche essai. À relancer à la main si besoin (le calendrier ne change pas).
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q requests
+      - run: python outils/fetes.py
+      - run: |
+          [ -f sortie/fetes.json ] || exit 1
+          cp sortie/fetes.json site/fetes.json
+          git config user.name meteo; git config user.email meteo@users.noreply.github.com
+          git add site/fetes.json && git commit -qm "Fêtes du jour (data.gouv + Insee)" && git pull -q --rebase origin essai && git push -q origin essai || echo "rien de neuf"
