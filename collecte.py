@@ -108,7 +108,7 @@ def semaine(la, lo):
     tc = 1 if max(o['tcc'].max() for _, o in R) > 1.5 else 100
     return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F('tcc', lambda x: x * tc)))
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
-CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch'], ['t', 'tp', 'w', 'g', 'c', 'u'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
+CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
 def octet(k, x, jour=False):
     x = np.nan_to_num(np.asarray(x, 'f4'))
     if k == 't' or k == 'tt': y = (x + 40) * 3
@@ -118,14 +118,14 @@ def octet(k, x, jour=False):
     elif k == 'tp': y = np.log1p(np.clip(x, 0, None) * 10) / np.log(2001) * 255
     elif k == 'h': y = x * 2.5
     elif k == 'a': y = (x % 360) / 360 * 255
-    elif k in ('cl', 'cm', 'ch', 'c'): y = x * 2.55
+    elif k in ('cl', 'cm', 'ch', 'c', 'pq'): y = x * 2.55
     else: y = x
     return np.clip(np.round(y), 0, 255).astype('uint8')
 def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
     t0 = time.time(); nC = len(CO)
     for dos, a, b, L in [('c', nV, nV + nC, CO), ('s', nV + nC, nV + nC + len(SO), SO)]:
         if not len(L): continue
-        os.makedirs(f'{OUT}/{dos}', exist_ok=True); H = {k: np.array(S[k])[:, a:b].T.astype('f4') for k in CC}
+        os.makedirs(f'{OUT}/{dos}', exist_ok=True); H = {k: (np.array(S[k])[:, a:b].T.astype('f4') if S.get(k) else np.zeros((b - a, len(S['t'])), 'f4')) for k in CC}
         J = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.zeros((b - a, len(jours['pas'])), 'f4')) for k in JC} if jours else None
         TT = {k: np.array(tend[k][a:b], 'f4') for k in TC} if tend else None
         if dos == 's':   # sommets : le modèle voit un relief lissé ; on ramène la température à l'altitude vraie (-0,65° / 100 m) et on refait pluie ou neige

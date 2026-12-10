@@ -153,42 +153,57 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True):
     def cumul(src, T):
         if src is None: return None
         h = int(round((T - src['run']).total_seconds() / 3600)); return src['tp'].get(h) if h > 0 else (np.zeros(len(la)) if h == 0 else None)
-    # 1) heures AROME : AROME 50 %, ARPEGE et ICON-EU 25 % chacun (pluie : 60 / 20 / 20) ; poids renormalisés si une source manque
+    # 1) heures AROME. Température et vent : moyenne (AROME 50 %, ARPEGE et ICON-EU 25 %).
+    #    Pluie : AROME décide de l'heure. Les autres ne font que confirmer (même averse à ±2 h près) et ajuster la quantité.
+    #    'pq' = part des modèles qui voient de la pluie dans la fenêtre de ±2 h (sert au « risque d'averse » et à la confiance).
+    nH = len(S['t']); TS = [R0 + dt.timedelta(hours=i + 1) for i in range(nH)]; NAN = np.full(len(la), np.nan)
+    def pluie_h(s, T):
+        c1, c0 = cumul(s, T), cumul(s, T - dt.timedelta(hours=1))
+        return np.clip(c1 - c0, 0, None) if (c1 is not None and c0 is not None) else NAN
+    AU = [(s, w) for s, w in ((A, .2), (I, .2)) if s is not None]
+    O = {id(s): np.array([pluie_h(s, T) for T in TS]) for s, _ in AU}   # heures x points, NaN si pas de valeur
+    RA = np.array(S['r'], 'f4'); fen = lambda X: np.array([np.nansum(X[max(0, i - 2): i + 3], axis=0) for i in range(nH)])
+    WA = fen(RA); SEUIL = .2; vu = (WA >= SEUIL).astype('f4'); nb = np.ones_like(WA)
+    num, den = .6 * WA, np.full_like(WA, .6)
+    for s, w in AU:
+        X = O[id(s)]; W = fen(np.nan_to_num(X)); dispo = ~np.isnan(X)
+        nb += dispo; vu += dispo & (W >= SEUIL); d = dispo & (W >= SEUIL) & (WA >= SEUIL)   # d'accord : même averse dans la fenêtre
+        num += np.where(d, w * W, 0); den += np.where(d, w, 0)
+    f = np.clip(np.where(WA > 0, num / np.maximum(den * WA, 1e-6), 1), .5, 2)   # facteur appliqué aux pluies d'AROME, sans en changer l'heure
     n = 0
-    for i in range(len(S['t'])):
-        T = R0 + dt.timedelta(hours=i + 1); autres = [(s, wt) for s, wt in ((A, .25), (I, .25)) if vers(s, 't', T) is not None]
-        if not autres: continue
-        wa = 1 - sum(w for _, w in autres); S['t'][i] = wa * S['t'][i] + sum(w * vers(s, 't', T) for s, w in autres)
-        pl = []
-        for s, w in autres:
-            c1, c0 = cumul(s, T), cumul(s, T - dt.timedelta(hours=1))
-            if c1 is not None and c0 is not None: pl.append((w * .8, np.clip(c1 - c0, 0, None)))
-        if pl:
-            fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), np.clip((2.5 - S['t'][i]) / 3, 0, 1))
-            S['r'][i] = (1 - sum(w for w, _ in pl)) * S['r'][i] + sum(w * v for w, v in pl); S['n'][i] = S['r'][i] * fr
-        for k in ('w', 'g'):
-            L = [(w, vers(s, k, T)) for s, w in autres if vers(s, k, T) is not None]
-            if L: S[k][i] = (1 - sum(w for w, _ in L)) * S[k][i] + sum(w * np.nan_to_num(v, nan=0) for w, v in L)
-        n += 1
+    for i, T in enumerate(TS):
+        autres = [(s, wt) for s, wt in ((A, .25), (I, .25)) if vers(s, 't', T) is not None]
+        if autres:
+            wa = 1 - sum(w for _, w in autres); S['t'][i] = wa * S['t'][i] + sum(w * vers(s, 't', T) for s, w in autres)
+            for k in ('w', 'g'):
+                L = [(w, vers(s, k, T)) for s, w in autres if vers(s, k, T) is not None]
+                if L: S[k][i] = (1 - sum(w for w, _ in L)) * S[k][i] + sum(w * np.nan_to_num(v, nan=0) for w, v in L)
+            n += 1
+        fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), 0)
+        S['r'][i] = S['r'][i] * f[i]; S['n'][i] = S['r'][i] * fr
+    S['pq'] = [np.round(100 * vu[i] / nb[i]) for i in range(nH)]
     print('mélange horaire AROME', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', ':', n, 'heures', flush=True)
     # 2) jours (échéances IFS) : IFS, ARPEGE et GFS, températures à l'altitude AROME, plus la dispersion entre modèles
     if jours:
         RI = heure(jours['run']); pas = jours['pas']; tI = np.array(jours['t'], 'f4').T; tpI = np.array(jours['tp'], 'f4').T; wI = np.array(jours['w'], 'f4').T; gI = np.array(jours['g'], 'f4').T; cI = np.array(jours['c'], 'f4').T
         if zI is not None: tI = tI + GR * (zI - zA)[None, :]
-        T2, P2, W2, G2, C2, U2, MT, MP = [], [], [], [], [], [], [], []; prev = None
+        T2, P2, W2, G2, C2, U2, MT, MP, PL, CD = [], [], [], [], [], [], [], [], [], []; prev = None
         for j, s in enumerate(pas):
             T = RI + dt.timedelta(hours=s); Tp = RI + dt.timedelta(hours=pas[j - 1] if j else 0)
             mt = {'ifs': tI[j]}; srcs = [(s, n, w) for s, n, w in ((A, 'arp', .2), (I, 'icon', .2), (G, 'gfs', .25)) if vers(s, 't', T) is not None]; wi = .35
-            temps = [(wi, tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.6, cI[j])]
+            temps = [(wi, tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.6, cI[j])]
             for src, nom, wt in srcs:
                 ts = vers(src, 't', T); temps.append((wt, ts)); mt[nom] = ts; c1, c0 = cumul(src, T), cumul(src, Tp)
-                if c1 is not None and c0 is not None: pl.append((wt, np.clip(c1 - c0, 0, None)))
+                if c1 is not None and c0 is not None: pl.append((wt, np.clip(c1 - c0, 0, None))); pd[nom] = pl[-1][1]
                 for L, k in ((vw, 'w'), (vg, 'g')):
                     v = vers(src, k, T)
                     if v is not None: L.append((wt, np.nan_to_num(v, nan=0)))
                 if src is G and vers(G, 'c', T) is not None: vc.append((.4, np.nan_to_num(G['c'][int(round((T - G['run']).total_seconds() / 3600))])))
             moy = lambda L: sum(w * v for w, v in L) / sum(w for w, _ in L)
-            T2.append(moy(temps)); P2.append(moy(pl)); W2.append(moy(vw)); G2.append(moy(vg)); C2.append(moy(vc))
+            T2.append(moy(temps)); PL.append(pd); W2.append(moy(vw)); G2.append(moy(vg))
+            # nuages : si le modèle européen et GFS sont très en désaccord, on ne fabrique pas un ciel « moyen » : on suit le modèle européen
+            if len(vc) > 1: ec = np.abs(vc[0][1] - vc[1][1]); C2.append(np.where(ec > 50, vc[0][1], moy(vc))); CD.append(ec > 50)
+            else: C2.append(vc[0][1]); CD.append(np.zeros(len(la), bool))
             # dispersion : écart entre modèles (température) et désaccord sur la pluie, ramenés à « degrés d'incertitude »
             MT.append(mt); MP.append(np.std([v for _, v in pl], axis=0) if len(pl) > 1 else np.zeros(len(la)))
         # incertitude : on retire d'abord l'écart constant de chaque modèle (relief, biais de résolution), puis on mesure ce qui varie d'un modèle à l'autre
@@ -197,9 +212,17 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True):
             d = [mt[k] - T2[j] for j, mt in enumerate(MT) if k in mt]
             if d: off[k] = np.mean(d, axis=0)
         for j, mt in enumerate(MT):
-            v = [mt[k] - off[k] for k in mt]; ec_t = np.std(v, axis=0) if len(v) > 1 else np.zeros(len(la)); U2.append(ec_t + .5 * np.minimum(MP[j], 6))
+            v = [mt[k] - off[k] for k in mt]; ec_t = np.std(v, axis=0) if len(v) > 1 else np.zeros(len(la)); U2.append(ec_t + .5 * np.minimum(MP[j], 6) + .8 * CD[j])
+        # pluie : pour chaque modèle, la pluie du pas et celle de la fenêtre ±1 pas (même perturbation un peu décalée) ;
+        # au moins la moitié des modèles la voient -> médiane des quantités de ceux qui la voient ; sinon 0 (mais la part 'pq' le signale)
+        NN = np.full(len(la), np.nan); X = np.array([[x.get(k, NN) for x in PL] for k in ('ifs', 'arp', 'icon', 'gfs')])   # modèles x pas x points (NaN : pas de valeur)
+        dispo = ~np.isnan(X); Wf = np.stack([np.nansum(X[:, max(0, j - 1): j + 2], axis=1) for j in range(X.shape[1])], axis=1)
+        vu = (Wf >= .3) & dispo; part = vu.sum(axis=0) / np.maximum(dispo.sum(axis=0), 1); Xv = np.where(vu, X, np.nan)
+        with np.errstate(all='ignore'): med = np.nan_to_num(np.nanmedian(Xv, axis=0)); med_tous = np.nan_to_num(np.nanmedian(X, axis=0))
+        # majorité -> médiane de ceux qui la voient ; moitié pile -> médiane de tous (les modèles secs comptent) ; minorité -> sec
+        P2 = np.where(part > .5, med, np.where(part == .5, med_tous, 0)); PQ = np.round(100 * part)
         P2 = np.cumsum(np.array(P2), axis=0); col = lambda X, d=1: [[round(float(x), d) for x in r] for r in np.array(X).T]
-        jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
+        jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
         print('mélange des jours :', 'IFS', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', '+ GFS' if G else '', flush=True)
     # 3) tendances au-delà : GFS (toutes les 12 h après 240 h) et run de contrôle GEFS (toutes les 6 h), températures à l'altitude AROME
     tend = None
