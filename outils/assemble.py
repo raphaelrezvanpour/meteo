@@ -3,6 +3,8 @@ import base64, collections, datetime as dt, glob, json, os, shutil
 shutil.copytree('site', 'public', dirs_exist_ok=True); os.makedirs('public/d', exist_ok=True)
 m = json.load(open('sortie/previsions.json')); now = dt.datetime.now(dt.timezone.utc); m['fait'] = now.strftime('%Y%m%d%H%M'); json.dump(m, open('public/d/previsions.json', 'w'), separators=(',', ':')); shutil.copy('sortie/flux.webp', 'public/d')
 if os.path.exists('sortie/vigilance.json'): shutil.copy('sortie/vigilance.json', 'public/d')
+for f in ('obs.json', 'plus.json'):   # relevés des stations, UV et qualité de l'air (version d'essai)
+    if os.path.exists(f'sortie/{f}'): shutil.copy(f'sortie/{f}', 'public/d')
 if os.path.isdir('sortie/c'): shutil.copytree('sortie/c', 'public/d/c', dirs_exist_ok=True)
 if os.path.isdir('sortie/s'): shutil.copytree('sortie/s', 'public/d/s', dirs_exist_ok=True)
 if os.path.exists('sortie/montagne.json'): shutil.copy('sortie/montagne.json', 'public/d')
