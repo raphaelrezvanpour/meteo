@@ -31,7 +31,7 @@ def stations():
 def mesures(st, d0, d1):
     """Températures horaires mesurées (°C), {station: {AAAAMMJJHH: t}}."""
     q = requests.get('https://www.data.gouv.fr/api/1/datasets/donnees-climatologiques-de-base-horaires/', timeout=60); q.raise_for_status()
-    R = q.json()['resources']; deps = sorted({s[0][:2] for s in st}); ids = {s[0] for s in st}; O = {}
+    R = q.json()['resources']; print('data.gouv :', len(R), 'fichiers ; exemples', [x['title'] for x in R if '38' in x['title']][:6], [x['url'] for x in R if '38' in x['title']][:2], flush=True); deps = sorted({s[0][:2] for s in st}); ids = {s[0] for s in st}; O = {}
     for dep in deps:
         rs = [x for x in R if x['title'].startswith(f'H_{dep}_') and 'latest' in x['title'] and x['url'].endswith('.csv.gz')]
         for x in rs:

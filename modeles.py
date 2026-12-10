@@ -197,10 +197,14 @@ def recale(S, TS, ob, zA, la, lo):
 def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None):
     """Modifie S (horaire AROME) et jours (IFS) en place. Renvoie les tendances GEFS (ou None)."""
     t0 = time.time(); R0 = heure(run); zA = None; info = {}
-    for nom, f in [('za', lambda: relief_arome(run, la, lo)), ('arp', lambda: arpege(la, lo)), ('icon', lambda: icon_eu(la, lo)), ('gfs', lambda: gfs(la, lo)), ('gefs', lambda: gefs(la, lo)),
-                   ('zi', lambda: relief_ifs(jours['run'], la, lo) if jours else None)]:
+    if os.environ.get('REJOUER'):   # test local : on reprend les modèles déjà téléchargés (instantané) au lieu de tout retélécharger
+        import pickle, gzip; info = pickle.load(gzip.open(os.environ['REJOUER']))['info']
+    for nom, f in ([] if info else  [('za', lambda: relief_arome(run, la, lo)), ('arp', lambda: arpege(la, lo)), ('icon', lambda: icon_eu(la, lo)), ('gfs', lambda: gfs(la, lo)), ('gefs', lambda: gefs(la, lo)),
+                   ('zi', lambda: relief_ifs(jours['run'], la, lo) if jours else None)]):
         try: info[nom] = f()
         except Exception as e: print(nom, 'indisponible :', repr(e)[:160], flush=True); info[nom] = None
+    if os.environ.get('INSTANTANE'):
+        import pickle, gzip, copy; pickle.dump(dict(run=run, NH=NH, S=copy.deepcopy(S), jours=copy.deepcopy(jours), la=la, lo=lo, nA=nA, obs=obs, info=info), gzip.open(os.environ['INSTANTANE'], 'wb')); print('instantané :', os.environ['INSTANTANE'], round(os.path.getsize(os.environ['INSTANTANE']) / 1e6, 1), 'Mo', flush=True)
     zA, A, I, G, E, zI = info['za'], info['arp'], info['icon'], info['gfs'], info['gefs'], info['zi']
     if zA is None: return None
     def vers(src, k, T, oro=None):   # valeur d'une source à l'instant T (heure entière UTC), ramenée à l'altitude AROME pour la température
