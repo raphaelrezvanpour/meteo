@@ -14,13 +14,14 @@ import requests
 
 JOURS = int(os.environ.get('JOURS_APPRENTISSAGE', 60)); MAXST = int(os.environ.get('STATIONS_APPRENTISSAGE', 300))
 BUDGET = float(os.environ.get('APPR_MAX_MIN', 16)) * 60          # temps maximal d'un passage (s)
-PAQ_ST, PAQ_J = int(os.environ.get('APPR_PAQUET_STATIONS', 10)), int(os.environ.get('APPR_PAQUET_JOURS', 10))
+PAQ_ST, PAQ_J = int(os.environ.get('APPR_PAQUET_STATIONS', 5)), int(os.environ.get('APPR_PAQUET_JOURS', 7))
 CACHE = os.environ.get('APPR_CACHE', 'appr')
 MOD = {'aro': 'meteofrance_arome_france_hd', 'arp': 'meteofrance_arpege_europe', 'icon': 'icon_eu', 'ifs': 'ecmwf_ifs025', 'gfs': 'gfs_global'}
 SER = [(k, d) for k in MOD for d in range(1, 6)]                # 25 séries : modèle × délai
 # poids du mélange Embellie selon le délai (mêmes que modeles.py) : jours 1-2 horaire AROME/ARPEGE/ICON, ensuite IFS/ARPEGE/ICON/GFS
 POIDS = {1: dict(aro=.5, arp=.25, icon=.25), 2: dict(aro=.5, arp=.25, icon=.25), 3: dict(ifs=.35, arp=.2, icon=.2, gfs=.25), 4: dict(ifs=.35, arp=.2, icon=.2, gfs=.25), 5: dict(ifs=.35, arp=.2, icon=.2, gfs=.25)}
 VIDE = -32768
+LECT = float(os.environ.get('APPR_DELAI_LECTURE', 100))   # délai de lecture d'une réponse (s)
 T0 = time.time()
 reste = lambda: BUDGET - (time.time() - T0)
 log = lambda *a: print(*a, flush=True)
@@ -73,7 +74,7 @@ def get(u, essais=3, **kw):
     for k in range(essais):
         if reste() < 30: return None
         try:
-            r = requests.get(u, timeout=(20, min(240, max(30, reste() - 10))), **kw)
+            r = requests.get(u, timeout=(20, min(LECT, max(30, reste() - 10))), **kw)
             if r.status_code == 429: log('  trop de demandes, pause 70 s'); time.sleep(min(70, max(0, reste() - 20))); continue
             if r.status_code >= 500: raise IOError(f'HTTP {r.status_code}')
             return r
@@ -127,14 +128,14 @@ def previsions(st, C, jours):
             while k < len(manque) and (dt.datetime.strptime(str(manque[k]), '%Y%m%d') - dt.datetime.strptime(str(j0), '%Y%m%d')).days < PAQ_J: j1 = manque[k]; k += 1
             a_faire.append((lot, j0, j1))
     log(f'prévisions : {len(a_faire)} requêtes à faire ({PAQ_ST} stations × {PAQ_J} jours au plus chacune)')
-    faites = rates = suite = 0
+    faites = rates = suite = 0; dur = []
     for lot, j0, j1 in a_faire:
         if reste() < 60: log('prévisions : temps écoulé, la suite au prochain passage'); break
         if suite >= 3: log('prévisions : Open-Meteo ne répond plus, on s\'arrête pour ce passage'); break
         f = lambda j: f'{str(j)[:4]}-{str(j)[4:6]}-{str(j)[6:]}'
         p = dict(latitude=','.join(f'{s[1]:.4f}' for s in lot), longitude=','.join(f'{s[2]:.4f}' for s in lot), elevation=','.join(f'{s[3]:.0f}' for s in lot),
                  hourly=','.join(V), models=','.join(MOD.values()), start_date=f(j0), end_date=f(j1), timezone='GMT')
-        r = get(u, params=p)
+        t1 = time.time(); r = get(u, params=p); dur.append(time.time() - t1)
         if r is None or not r.ok:
             rates += 1; suite += 1; log('  Open-Meteo', None if r is None else r.status_code, '' if r is None else r.text[:120]); continue
         suite = 0; faites += 1
@@ -155,7 +156,7 @@ def previsions(st, C, jours):
                     mel[d - 1] = np.where(sw >= .6, np.round(m), VIDE).astype(np.int16)
                 ajoute(C[s[0]], 'pj', 'pv', jr, mel)
         time.sleep(min(6, max(0, reste() - 60)))   # reste bien sous la limite gratuite de 600 appels par minute
-    log(f'prévisions : {faites} requêtes réussies, {rates} échouées, {len(a_faire) - faites - rates} remises au prochain passage')
+    log(f'prévisions : {faites} requêtes réussies, {rates} échouées, {len(a_faire) - faites - rates} remises au prochain passage' + (f' ; {np.median(dur):.0f} s par requête en médiane' if dur else ''))
     return len(a_faire) - faites
 
 # ---------- calcul du biais à partir du cache ----------
