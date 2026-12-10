@@ -16,8 +16,8 @@ vec3 pal(float x){ return texture(P, vec2(clamp(x,.002,.998),.5)).rgb; }
 float jour(){ float lon = radians(-12.6+p.x*22.5), lat = 2.*atan(exp(radians(60.2789-p.y*14.0625)))-1.5708, ha = radians((sol.x-12.)*15.)+lon; float e = sin(lat)*sin(sol.y)+cos(lat)*cos(sol.y)*cos(ha); return smoothstep(-.15,.06,e); }
 // nuages : couleur, opacité ; ils restent blancs la nuit, seul le sol s'assombrit
 vec4 nuage(vec2 d){ float l = v(d,p,0.), m = v(d,p,1.), k = v(d,p,2.), bord = g(A,p,3.); k = smoothstep(.16,.9,k);
-  vec2 z = vec2(.00062,.001); float h1 = v(d,p-z,0.)*.22+v(d,p-z,1.)*.25+v(d,p-z,2.)*1.5, h2 = v(d,p+z,0.)*.22+v(d,p+z,1.)*.25+v(d,p+z,2.)*1.5, w = clamp((h2-h1)*2.4,-.3,.22);
-  float op = (1.-(1.-.95*smoothstep(.05,.95,l))*(1.-.72*smoothstep(.1,1.,m)*(.45+.55*smoothstep(.0,.35,k)))*(1.-.6*k))*smoothstep(.0,.8,bord); return vec4(mix(vec3(.80,.835,.87), vec3(.985,.99,1.), clamp(k*1.3+.25*m,0.,1.)) + w, op); }
+  vec2 z = vec2(.00062,.001); float h1 = v(d,p-z,0.)*.22+v(d,p-z,1.)*.25+v(d,p-z,2.)*1.5, h2 = v(d,p+z,0.)*.22+v(d,p+z,1.)*.25+v(d,p+z,2.)*1.5, w = clamp((h2-h1)*.9,-.08,.06);
+  float op = (1.-(1.-.95*smoothstep(.05,.95,l))*(1.-.72*smoothstep(.1,1.,m)*(.45+.55*smoothstep(.0,.35,k)))*(1.-.6*k))*smoothstep(.0,.8,bord)*.8; return vec4(mix(vec3(.80,.835,.87), vec3(.985,.99,1.), clamp(k*1.3+.25*m,0.,1.)) + w, op); }
 vec3 sol_(){ float jo = jour(); vec3 b = texture(J,p).rgb; float lum = pow(texture(N,p).r,1.15); return mix(b*vec3(.10,.14,.24)+vec3(.006,.012,.03)+vec3(1.,.78,.46)*lum*1.15, b, jo); }
 // risque d'éclairs : petites croix posées sur une grille fixe à l'écran
 vec3 croix(vec3 c, sampler2D a, sampler2D b, float m){ if (m < 1.5 || ox < .5) return c; vec2 fc = gl_FragCoord.xy; float ro = floor(fc.y/cs), of = mod(ro,2.)*.5; vec2 mi = vec2((floor(fc.x/cs-of)+of+.5)*cs, (ro+.5)*cs), l = fc - mi, q = p + dFdx(p)*(mi.x-fc.x) + dFdy(p)*(mi.y-fc.y);
