@@ -9,5 +9,16 @@ if git fetch -q --depth 1 "$R" donnees-essai; then git archive FETCH_HEAD | tar 
 (cd "$T" && python outils/assemble.py)
 git fetch -q --depth 1 "$R" radar && git show FETCH_HEAD:radar.json > "$T/public/d/radar.json" || echo "pas de radar"
 git show FETCH_HEAD:pluie1h.json > "$T/public/d/pluie1h.json" 2>/dev/null || { rm -f "$T/public/d/pluie1h.json"; echo "pas de pluie dans l’heure"; }
+# relevés frais (toutes les 15 min, branche radar) : remplacent ceux du pipeline 3 h s'ils sont plus récents
+if git show FETCH_HEAD:obs.json > "$T/obs_frais.json" 2>/dev/null; then python3 - "$T/obs_frais.json" "$T/public/d/obs.json" <<'PY' || true
+import json, sys
+a = json.load(open(sys.argv[1], encoding='utf-8'))
+try: b = json.load(open(sys.argv[2], encoding='utf-8')).get('t', '')
+except Exception: b = ''
+if a.get('t', '') > b and len(a.get('s', [])) >= 50:
+    json.dump(a, open(sys.argv[2], 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('relevés frais :', a['t'])
+else: print('relevés frais non retenus :', a.get('t'), '<=', b)
+PY
+fi
 rm -rf public/essai && mkdir -p public && cp -r "$T/public" public/essai
 echo "version d'essai : $(du -sh public/essai | cut -f1)"

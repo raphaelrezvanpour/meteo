@@ -31,6 +31,14 @@ jobs:
       - run: python outils/radar.py
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Relevés frais des stations (pas de 6 min)
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          mkdir -p obs && (git fetch -q --depth 1 origin donnees-essai && git show FETCH_HEAD:stations.csv > obs/stations.csv) || true
+          python outils/obs_frais.py
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
       - name: Publier sur la branche radar
         run: |
           cd radar && git init -q -b radar && git add -A
