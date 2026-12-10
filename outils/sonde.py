@@ -13,12 +13,17 @@ for p in ['/mosaique/paquet', '/mosaique/paquet?maille=500', '/mosaique/paquet?m
         try:
             t = tarfile.open(fileobj=io.BytesIO(b))
             for m in t.getmembers()[:40]: print('    ', m.name, m.size)
-            m = [x for x in t.getmembers() if x.isfile()][0]; d = t.extractfile(m).read(); print('   premier fichier', m.name, d[:16])
+            m = [x for x in t.getmembers() if x.isfile() and 'IPRN20' in x.name][-1]; d = t.extractfile(m).read(); print('   premier fichier', m.name, d[:16])
             open('/tmp/radar1', 'wb').write(d)
             try:
                 import h5py; f = h5py.File(io.BytesIO(d)); 
                 def vis(n, o): print('      h5', n, getattr(o, 'shape', ''), getattr(o, 'dtype', ''), dict(list(o.attrs.items())[:12]) if hasattr(o, 'attrs') else '')
-                f.visititems(vis); print('      racine', dict(f.attrs)); [print('      ', g, dict(f[g].attrs)) for g in ('where', 'what', 'how') if g in f]
+                f.visititems(vis); import numpy as np; ds = [k for k in f.keys()]; print('      clés', ds)
+                for g in f:
+                    for sg in f[g]:
+                        o = f[g][sg]
+                        if hasattr(o, 'keys') and 'data' in o: a = o['data'][()]; print('      DONNÉES', g, sg, a.shape, a.dtype, 'min', a.min(), 'max', a.max(), 'valeurs fréquentes', np.unique(a, return_counts=True)[0][:8], dict(o['what'].attrs) if 'what' in o else '')
+                print('      racine', dict(f.attrs)); [print('      ', g, dict(f[g].attrs)) for g in ('where', 'what', 'how') if g in f]
             except Exception as e: print('   pas du HDF5 :', repr(e)[:150])
         except Exception as e: print('   pas un tar :', repr(e)[:150])
         break
