@@ -32,6 +32,9 @@ jobs:
       - name: Reprendre la prévision précédente (pour mesurer la stabilité d'un run à l'autre)
         if: github.event_name != 'push'
         run: git fetch -q --depth 1 origin donnees && mkdir -p precedent && git archive FETCH_HEAD | tar -x -C precedent || true
+      - name: Biais appris (branche historique)
+        if: github.event_name != 'push'
+        run: mkdir -p biais && git fetch -q --depth 1 origin historique && git show FETCH_HEAD:biais/biais.json > biais/biais.json || rm -f biais/biais.json
       - name: Mesures des stations (recalage des premières heures)
         if: github.event_name != 'push'
         continue-on-error: true

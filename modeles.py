@@ -136,6 +136,33 @@ def relief_ifs(run_ifs, la, lo):
 
 # ---------------- le mélange
 GR = .0065   # baisse de température avec l'altitude, °C par mètre
+def poids_stations(sla, slo, sz, la, lo, zA, rayon=25):
+    """Matrice creuse points x stations : stations à moins de 25 km et d'altitude proche, poids rétrécis (peu de stations -> correction réduite)."""
+    from scipy.spatial import cKDTree; from scipy.sparse import csr_matrix
+    X = lambda a, o: np.c_[np.radians(a) * 6371, np.radians(o) * 6371 * np.cos(np.radians(46.5))]
+    sx = X(sla, slo); P = X(la, lo); L = cKDTree(sx).query_ball_point(P, rayon); I, J, V = [], [], []
+    for p, vs in enumerate(L):
+        if not vs: continue
+        vs = np.array(vs); w = np.exp(-np.hypot(*(sx[vs] - P[p]).T) / 10) * np.exp(-np.abs(sz[vs] - zA[p]) / 150); w = w / (w.sum() + .3)
+        I += [p] * len(vs); J += list(vs); V += list(w)
+    return csr_matrix((V, (I, J)), shape=(len(la), len(sla)))
+
+def debiaise(S, TS, jours, zA, la, lo, f='biais/biais.json'):
+    """Retire l'erreur habituelle du mélange (apprise station par station sur les semaines passées), selon le délai et l'heure."""
+    if not os.path.exists(f): return
+    b = json.load(open(f)); st = np.array(b['stations'], 'f8'); B = np.array(b['biais'], 'f4')   # stations x délai (1..5 j) x tranche de 3 h
+    if len(st) < 20: return
+    W = poids_stations(st[:, 0], st[:, 1], st[:, 2], la, lo, zA); m = [0]
+    for i, T in enumerate(TS if S else []):
+        R0 = TS[0] - dt.timedelta(hours=1)
+        d = min(5, max(1, int((T - R0).total_seconds() // 86400) + 1)); c = W @ B[:, d - 1, T.hour // 3]; S['t'][i] = S['t'][i] + c; m.append(np.abs(c).mean())
+    if jours:
+        RI = heure(jours['run']); T2 = np.array(jours['t'], 'f4')
+        for j, s in enumerate(jours['pas']):
+            T = RI + dt.timedelta(hours=s); d = min(5, max(1, s // 24 + 1)); T2[:, j] += W @ B[:, d - 1, T.hour // 3]
+        jours['t'] = [[round(float(x), 1) for x in r] for r in T2]
+    print('biais corrigés', 'heures' if S else 'jours', ':', len(st), 'stations apprises le', b['fait'], '; correction moyenne', round(float(np.mean(m)), 2), '°C', flush=True)
+
 def recale(S, TS, ob, zA, la, lo):
     """Recalage des premières heures sur la dernière mesure : écart mesure - prévision aux stations, étendu aux points voisins
     (moins de 25 km, altitude proche), effacé progressivement en 6 h environ."""
@@ -215,6 +242,8 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), 0)
         S['r'][i] = S['r'][i] * f[i]; S['n'][i] = S['r'][i] * fr
     S['pq'] = [np.round(100 * vu[i] / nb[i]) for i in range(nH)]
+    try: debiaise(S, TS, None, zA, la, lo)
+    except Exception as e: print('biais non corrigés :', repr(e)[:150], flush=True)
     if obs: recale(S, TS, obs, zA, la, lo)
     # la température a pu bouger (mélange, recalage) : on garde le partage pluie / neige d'AROME, ajusté seulement dans le sens du changement
     for i in range(nH):
@@ -271,6 +300,8 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             AR['j_mix_t'] = np.array(T2, 'f4')[:, :nA]; AR['j_mix_p'] = np.array(P2, 'f4')[:, :nA]; AR['j_run'] = np.array(jours['run'])
         P2 = np.cumsum(np.array(P2), axis=0); col = lambda X, d=1: [[round(float(x), d) for x in r] for r in np.array(X).T]
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
+        try: debiaise(None, None, jours, zA, la, lo)
+        except Exception as e: print('biais des jours non corrigés :', repr(e)[:150], flush=True)
         print('mélange des jours :', 'IFS', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', '+ GFS' if G else '', flush=True)
     # 3) tendances au-delà : GFS (toutes les 12 h après 240 h) et run de contrôle GEFS (toutes les 6 h), températures à l'altitude AROME
     tend = None
