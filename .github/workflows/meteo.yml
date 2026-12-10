@@ -29,6 +29,9 @@ jobs:
       - name: Reprendre les dernières cartes
         if: github.event_name == 'push'
         run: git fetch -q --depth 1 origin donnees && mkdir -p sortie && git archive FETCH_HEAD | tar -x -C sortie
+      - name: Reprendre la prévision précédente (pour mesurer la stabilité d'un run à l'autre)
+        if: github.event_name != 'push'
+        run: git fetch -q --depth 1 origin donnees && mkdir -p precedent && git archive FETCH_HEAD | tar -x -C precedent || true
       - if: github.event_name != 'push'
         run: python collecte.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
         shell: bash
@@ -40,6 +43,15 @@ jobs:
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Cartes $(date -u +%FT%H:%MZ)"
           if [ -f previsions.json ]; then B=donnees; else B=erreur; fi
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" donnees:$B
+      # historique des prévisions (villes) : sert à mesurer et corriger les erreurs des modèles
+      - name: Archiver les prévisions
+        if: github.event_name != 'push' && hashFiles('archive/*.npz') != ''
+        run: |
+          D=$(mktemp -d); cd $D && git init -q -b historique
+          git fetch -q --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" historique && git reset -q --hard FETCH_HEAD || true
+          mkdir -p prev && cp $GITHUB_WORKSPACE/archive/*.npz prev/ && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Prévisions $(date -u +%FT%H:%MZ)"
+          for i in 1 2 3; do git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" historique:historique && break; sleep 5; done || true
       - run: python outils/assemble.py
       - uses: actions/upload-pages-artifact@v3
         with: { path: public }

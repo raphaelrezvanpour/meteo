@@ -136,7 +136,7 @@ def relief_ifs(run_ifs, la, lo):
 
 # ---------------- le mélange
 GR = .0065   # baisse de température avec l'altitude, °C par mètre
-def melange(run, NH, S, jours, la, lo, ifs_ok=True):
+def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None):
     """Modifie S (horaire AROME) et jours (IFS) en place. Renvoie les tendances GEFS (ou None)."""
     t0 = time.time(); R0 = heure(run); zA = None; info = {}
     for nom, f in [('za', lambda: relief_arome(run, la, lo)), ('arp', lambda: arpege(la, lo)), ('icon', lambda: icon_eu(la, lo)), ('gfs', lambda: gfs(la, lo)), ('gefs', lambda: gefs(la, lo)),
@@ -157,6 +157,8 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True):
     #    Pluie : AROME décide de l'heure. Les autres ne font que confirmer (même averse à ±2 h près) et ajuster la quantité.
     #    'pq' = part des modèles qui voient de la pluie dans la fenêtre de ±2 h (sert au « risque d'averse » et à la confiance).
     nH = len(S['t']); TS = [R0 + dt.timedelta(hours=i + 1) for i in range(nH)]; NAN = np.full(len(la), np.nan)
+    AR = {}   # historique (premiers nA points : les villes) pour apprendre plus tard les erreurs de chaque modèle
+    if nA: AR.update(aro_t=np.array(S['t'], 'f4')[:, :nA], aro_r=np.array(S['r'], 'f4')[:, :nA])
     def pluie_h(s, T):
         c1, c0 = cumul(s, T), cumul(s, T - dt.timedelta(hours=1))
         return np.clip(c1 - c0, 0, None) if (c1 is not None and c0 is not None) else NAN
@@ -182,6 +184,11 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True):
         fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), 0)
         S['r'][i] = S['r'][i] * f[i]; S['n'][i] = S['r'][i] * fr
     S['pq'] = [np.round(100 * vu[i] / nb[i]) for i in range(nH)]
+    if nA:
+        for s, nom in ((A, 'arp'), (I, 'icon')):
+            if s is not None:
+                AR[nom + '_t'] = np.array([(vers(s, 't', T) if vers(s, 't', T) is not None else NAN)[:nA] for T in TS], 'f4'); AR[nom + '_r'] = O[id(s)][:, :nA].astype('f4')
+        AR.update(mix_t=np.array(S['t'], 'f4')[:, :nA], mix_r=np.array(S['r'], 'f4')[:, :nA], mix_w=np.array(S['w'], 'f4')[:, :nA], mix_g=np.array(S['g'], 'f4')[:, :nA])
     print('mélange horaire AROME', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', ':', n, 'heures', flush=True)
     # 2) jours (échéances IFS) : IFS, ARPEGE et GFS, températures à l'altitude AROME, plus la dispersion entre modèles
     if jours:
@@ -221,6 +228,11 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True):
         with np.errstate(all='ignore'): med = np.nan_to_num(np.nanmedian(Xv, axis=0)); med_tous = np.nan_to_num(np.nanmedian(X, axis=0))
         # majorité -> médiane de ceux qui la voient ; moitié pile -> médiane de tous (les modèles secs comptent) ; minorité -> sec
         P2 = np.where(part > .5, med, np.where(part == .5, med_tous, 0)); PQ = np.round(100 * part)
+        if nA:
+            NN2 = np.full(len(la), np.nan); AR['j_pas'] = np.array(pas)
+            for k in ('ifs', 'arp', 'icon', 'gfs'):
+                AR['j_' + k + '_t'] = np.array([mt.get(k, NN2)[:nA] for mt in MT], 'f4'); AR['j_' + k + '_p'] = np.array([x.get(k, NN2)[:nA] for x in PL], 'f4')
+            AR['j_mix_t'] = np.array(T2, 'f4')[:, :nA]; AR['j_mix_p'] = np.array(P2, 'f4')[:, :nA]; AR['j_run'] = np.array(jours['run'])
         P2 = np.cumsum(np.array(P2), axis=0); col = lambda X, d=1: [[round(float(x), d) for x in r] for r in np.array(X).T]
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
         print('mélange des jours :', 'IFS', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', '+ GFS' if G else '', flush=True)
@@ -234,5 +246,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True):
             c1, c0 = cumul(G, T), cumul(G, T - dt.timedelta(hours=12)); PO.append(np.clip(c1 - c0, 0, None) / 2 if (to is not None and c1 is not None and c0 is not None) else np.zeros(len(la)))
         R1 = lambda X: [[round(float(x), 1) for x in r] for r in np.array(X).T]
         tend = dict(run=iso(E['run']), pas=E['h'], t=R1(TT), o=R1(TO), p=R1(PC), q=R1(PO), s=R1(SS), source='NOAA : GFS et run de contrôle de l’ensemble GEFS')
+    if nA and archive:
+        os.makedirs(os.path.dirname(archive), exist_ok=True); np.savez_compressed(archive, run=np.array(run), **AR); print('historique :', archive, round(os.path.getsize(archive) / 1e3), 'ko', flush=True)
     print('mélange en', round(time.time() - t0), 's', flush=True)
     return tend

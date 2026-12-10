@@ -147,6 +147,33 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
             Image.fromarray(X[dep == d]).save(f'{OUT}/{dos}/{d}.webp', lossless=True, quality=100, method=4); n += 1
         print(dos, ':', len(L), 'points en', n, 'départements,', round(sum(os.path.getsize(f'{OUT}/{dos}/{f}') for f in os.listdir(f'{OUT}/{dos}')) / 1e6, 1), 'Mo', flush=True)
     print('communes et sommets en', round(time.time() - t0), 's', flush=True)
+def stabilite(jours, CO, SO, nV):
+    """Compare avec la prévision précédente (dossier precedent/, la dernière publiée) : si chaque nouveau run change d'avis, la confiance baisse."""
+    P = 'precedent'
+    if not jours or jours.get('u') is None or not os.path.exists(f'{P}/previsions.json'): return
+    m = json.load(open(f'{P}/previsions.json')); pj = m.get('jours') or {}; jc = (m.get('communes') or {}).get('jcles') or []
+    if 't' not in jc or 'tp' not in jc or not pj.get('pas'): return
+    nh, pp = m['heures'], pj['pas']; cc = (m.get('communes') or {}).get('cles') or []; n = len(pp); off = len(cc) * nh
+    def dec(X, k): b = X[:, off + jc.index(k) * n: off + (jc.index(k) + 1) * n].astype('f4'); return b / 3 - 40 if k == 't' else (np.exp(b / 255 * np.log(2001)) - 1) / 10
+    N = nV + len(CO) + len(SO); Tp, Pp = np.full((N, n), np.nan, 'f4'), np.full((N, n), np.nan, 'f4')
+    Tp[:nV], Pp[:nV] = np.array(pj['t'], 'f4')[:nV], np.array(pj['tp'], 'f4')[:nV]
+    for dos, a, L in (('c', nV, CO), ('s', nV + len(CO), SO)):
+        if not len(L): continue
+        dep = np.array([x[2] if dos == 'c' else x[5] for x in L])
+        for d in sorted(set(dep)):
+            f = f'{P}/{dos}/{d}.webp'
+            if not os.path.exists(f): continue
+            X = np.array(Image.open(f)); ix = a + np.nonzero(dep == d)[0]
+            if X.shape[0] != len(ix) or X.shape[1] < off + len(jc) * n: continue
+            Tp[ix], Pp[ix] = dec(X, 't'), dec(X, 'tp')
+    r0, r1 = dt.datetime.fromisoformat(pj['run'].replace('Z', '+00:00')), dt.datetime.fromisoformat(jours['run'].replace('Z', '+00:00'))
+    vp = {r0 + dt.timedelta(hours=s): i for i, s in enumerate(pp)}; T, Pc, U = np.array(jours['t'], 'f4'), np.array(jours['tp'], 'f4'), np.array(jours['u'], 'f4'); k = 0
+    for j, s in enumerate(jours['pas']):
+        v = r1 + dt.timedelta(hours=s); i = vp.get(v); i0 = vp.get(r1 + dt.timedelta(hours=jours['pas'][j - 1])) if j else None
+        if i is None or s < 48: continue
+        dT = np.abs(T[:, j] - Tp[:, i]); dP = np.abs((Pc[:, j] - (Pc[:, j - 1] if j else 0)) - (Pp[:, i] - (Pp[:, i0] if i0 is not None else 0))) if (not j or i0 is not None) else 0
+        ch = np.nan_to_num(np.minimum(dT, 6) + .3 * np.minimum(dP, 10)); U[:, j] += .4 * np.maximum(ch - 1, 0); k += 1   # 1° de flottement normal d'un run à l'autre
+    jours['u'] = [[round(float(x), 1) for x in r] for r in U]; print('stabilité : comparé au run', pj['run'], 'sur', k, 'échéances', flush=True)
 def main():
     run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); CO = json.load(open('site/communes.json')); SO = json.load(open('site/sommets.json')) if os.path.exists('site/sommets.json') else []; nV = len(V); la, lo = np.array([v['la'] for v in V] + [c[3] for c in CO] + [p[3] for p in SO]), np.array([v['lo'] for v in V] + [c[4] for c in CO] + [p[4] for p in SO])
     bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch'.split()}, {}, None, None, None, None, None, [], []
@@ -189,8 +216,10 @@ def main():
     except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: jours = semaine(la, lo)
     except Exception as e: print('7 jours indisponibles :', repr(e), flush=True); jours = None
-    try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo)
+    try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz')
     except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None
+    try: stabilite(jours, CO, SO, nV)
+    except Exception as e: print('stabilité indisponible :', repr(e)[:200], flush=True)
     try: communes(S, jours, CO, nV, NH, SO, run, tend)
     except Exception as e: print('communes indisponibles :', repr(e), flush=True)
     if jours: jours = {k: (v[:nV] if k in JC and v is not None else v) for k, v in jours.items()}
