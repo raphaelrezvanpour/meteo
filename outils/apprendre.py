@@ -1,95 +1,209 @@
-"""Apprend les erreurs habituelles des modèles (biais de température) station par station.
+"""Apprend les erreurs habituelles des modèles (biais de température) station par station, petit à petit.
 
 - Anciennes prévisions : Open-Meteo « Previous Runs » (prévisions faites 1 à 5 jours avant, ramenées à l'altitude de la station).
 - Mesures : fichiers horaires de Météo-France sur data.gouv (Licence Ouverte).
+- Cache : appr/<station>.npz (gardé dans la branche historique ; la prévision y est déjà mélangée, une série par délai) ; à chaque passage on ne demande que les jours manquants,
+  par petits paquets, avec un temps maximal : ce qui n'est pas fini reprend au passage suivant.
 - Résultat : biais/biais.json = pour chaque station, l'écart moyen mesure - prévision du mélange Embellie,
   par délai de prévision (1 à 5 jours) et par tranche de 3 h (heure UTC), rétréci vers 0 quand il y a peu de cas.
+  Si rien d'utilisable n'est appris, l'ancien biais.json est gardé tel quel.
 """
-import csv, datetime as dt, gzip, io, json, os, sys, time, requests
+import csv, datetime as dt, gzip, io, json, os, re, sys, time
 import numpy as np
+import requests
 
 JOURS = int(os.environ.get('JOURS_APPRENTISSAGE', 60)); MAXST = int(os.environ.get('STATIONS_APPRENTISSAGE', 300))
+BUDGET = float(os.environ.get('APPR_MAX_MIN', 16)) * 60          # temps maximal d'un passage (s)
+PAQ_ST, PAQ_J = int(os.environ.get('APPR_PAQUET_STATIONS', 10)), int(os.environ.get('APPR_PAQUET_JOURS', 10))
+CACHE = os.environ.get('APPR_CACHE', 'appr')
 MOD = {'aro': 'meteofrance_arome_france_hd', 'arp': 'meteofrance_arpege_europe', 'icon': 'icon_eu', 'ifs': 'ecmwf_ifs025', 'gfs': 'gfs_global'}
+SER = [(k, d) for k in MOD for d in range(1, 6)]                # 25 séries : modèle × délai
 # poids du mélange Embellie selon le délai (mêmes que modeles.py) : jours 1-2 horaire AROME/ARPEGE/ICON, ensuite IFS/ARPEGE/ICON/GFS
 POIDS = {1: dict(aro=.5, arp=.25, icon=.25), 2: dict(aro=.5, arp=.25, icon=.25), 3: dict(ifs=.35, arp=.2, icon=.2, gfs=.25), 4: dict(ifs=.35, arp=.2, icon=.2, gfs=.25), 5: dict(ifs=.35, arp=.2, icon=.2, gfs=.25)}
+VIDE = -32768
+T0 = time.time()
+reste = lambda: BUDGET - (time.time() - T0)
+log = lambda *a: print(*a, flush=True)
 
+# ---------- cache par station : jours de prévisions (pj, pv) et de mesures (mj, mv), en dixièmes de degré ----------
+def lit(sid):
+    f = os.path.join(CACHE, f'{sid}.npz')
+    if os.path.exists(f):
+        try:
+            z = np.load(f); return {k: z[k] for k in ('pj', 'pv', 'mj', 'mv')}
+        except Exception as e: log('cache illisible', sid, repr(e)[:80])
+    return {'pj': np.zeros(0, np.int32), 'pv': np.zeros((0, 5, 24), np.int16), 'mj': np.zeros(0, np.int32), 'mv': np.zeros((0, 24), np.int16)}
+
+def ecrit(sid, c, garder):
+    for j, v in (('pj', 'pv'), ('mj', 'mv')):
+        k = c[j] >= garder; c[j], c[v] = c[j][k], c[v][k]
+    os.makedirs(CACHE, exist_ok=True); np.savez_compressed(os.path.join(CACHE, f'{sid}.npz'), **c)
+
+def ajoute(c, j, v, jour, val):
+    """Ajoute ou remplace un jour ; val : tableau int16 déjà au bon format."""
+    i = np.where(c[j] == jour)[0]
+    if len(i): c[v][i[0]] = np.where(val != VIDE, val, c[v][i[0]])
+    else: c[j] = np.append(c[j], np.int32(jour)); c[v] = np.concatenate([c[v], val[None]])
+
+# ---------- stations ----------
 def stations():
-    alt, pack = {}, {}
-    for r in csv.reader(open('obs/stations.csv', encoding='latin-1'), delimiter=';'):
-        try: alt[r[0]] = (float(r[3]), float(r[4]), float(r[5])); pack[r[0]] = r[7]
-        except (ValueError, IndexError): pass
-    vues = {x['geo_id_insee'] for x in json.load(gzip.open('obs/dernieres.json.gz', 'rt')) if x.get('t') is not None}
-    S = [(k, *alt[k]) for k in vues if k in alt and 41 < alt[k][0] < 51.5 and -5.5 < alt[k][1] < 10]
+    f = os.path.join(CACHE, '_stations.json')
+    try:
+        alt, pack = {}, {}
+        for r in csv.reader(open('obs/stations.csv', encoding='latin-1'), delimiter=';'):
+            try: alt[r[0]] = (float(r[3]), float(r[4]), float(r[5])); pack[r[0]] = r[7]
+            except (ValueError, IndexError): pass
+        vues = {x['geo_id_insee'] for x in json.load(gzip.open('obs/dernieres.json.gz', 'rt')) if x.get('t') is not None}
+        S = [(k, *alt[k]) for k in vues if k in alt and 41 < alt[k][0] < 51.5 and -5.5 < alt[k][1] < 10]
+        if len(S) < 50: raise ValueError(f'trop peu de stations lues ({len(S)})')
+    except Exception as e:
+        if os.path.exists(f): log('liste des stations reprise du cache :', repr(e)[:100]); return [tuple(s) for s in json.load(open(f))]
+        raise
     Z = [d for d in os.environ.get('OBS_DEPS', '').split(',') if d]
     if Z: S = [s for s in S if s[0][:2] in Z]
     S.sort(key=lambda s: (pack.get(s[0]) != 'RADOME', s[0])); choix, cases = [], set()   # une station par case de ~35 km, réseau principal d'abord
     for s in S:
         c = (round(s[1] / .32), round(s[2] / .45))
         if c not in cases: cases.add(c); choix.append(s)
-    print('stations retenues :', len(choix[:MAXST]), 'sur', len(S), flush=True); return choix[:MAXST]
+    choix = choix[:MAXST]; os.makedirs(CACHE, exist_ok=True); json.dump(choix, open(f, 'w'))
+    log('stations retenues :', len(choix), 'sur', len(S)); return choix
 
-def mesures(st, d0, d1):
-    """Températures horaires mesurées (°C), {station: {AAAAMMJJHH: t}}."""
-    q = requests.get('https://www.data.gouv.fr/api/1/datasets/donnees-climatologiques-de-base-horaires/', timeout=60); q.raise_for_status()
-    R = q.json()['resources']; print('data.gouv :', len(R), 'fichiers ; exemples', [x['title'] for x in R if '38' in x['title']][:6], [x['url'] for x in R if '38' in x['title']][:2], flush=True); deps = sorted({s[0][:2] for s in st}); ids = {s[0] for s in st}; O = {}
+def get(u, essais=3, **kw):
+    """GET avec délai long, reprises et attente croissante ; None si échec."""
+    for k in range(essais):
+        if reste() < 30: return None
+        try:
+            r = requests.get(u, timeout=(20, min(240, max(30, reste() - 10))), **kw)
+            if r.status_code == 429: log('  trop de demandes, pause 70 s'); time.sleep(min(70, max(0, reste() - 20))); continue
+            if r.status_code >= 500: raise IOError(f'HTTP {r.status_code}')
+            return r
+        except Exception as e:
+            p = 15 * 2 ** k; log(f'  échec ({repr(e)[:90]}), nouvel essai dans {p} s'); time.sleep(min(p, max(0, reste() - 20)))
+    return None
+
+# ---------- mesures (data.gouv), une fois par jour et par département au plus ----------
+def mesures(st, C, jours, budget):
+    etat_f = os.path.join(CACHE, '_mesures.json'); etat = json.load(open(etat_f)) if os.path.exists(etat_f) else {}
+    now = time.time(); fin_m = now + budget
+    besoin = {}
+    for s in st:
+        if set(jours) - set(C[s[0]]['mj'].tolist()): besoin.setdefault(s[0][:2], []).append(s[0])
+    deps = [d for d in sorted(besoin) if now - etat.get(d, 0) > 20 * 3600]
+    if not deps: log('mesures : rien à télécharger'); return
+    q = get('https://www.data.gouv.fr/api/1/datasets/donnees-climatologiques-de-base-horaires/')
+    if q is None or not q.ok: log('mesures : liste data.gouv indisponible'); return
+    R = q.json()['resources']; d0, d1 = str(jours[0]), str(jours[-1]); nf = nh = 0
     for dep in deps:
-        rs = sorted([x for x in R if x['title'].startswith(f'HOR_departement_{dep}_periode_')], key=lambda x: x['title'])[-2:]   # les deux périodes les plus récentes
-        print('  ', dep, [(x['title'], x['url'][-60:]) for x in rs], flush=True)
+        if time.time() > fin_m or reste() < 60: log('mesures : temps écoulé, la suite au prochain passage'); break
+        rs = sorted([x for x in R if x['title'].startswith(f'HOR_departement_{dep}_periode_')], key=lambda x: x['title'])
+        an = [int(re.search(r'periode_(\d{4})', x['title']).group(1)) if re.search(r'periode_(\d{4})', x['title']) else 0 for x in rs]
+        if not rs: continue
+        rs = [rs[-1]] + ([rs[-2]] if len(rs) > 1 and int(d0[:4]) < an[-1] else [])   # la période la plus récente, et la précédente seulement si nos jours débordent dessus
+        ids = set(besoin[dep]); ok = True
         for x in rs:
-            try: b = requests.get(x['url'], timeout=300).content
-            except Exception as e: print('mesures', dep, repr(e)[:80], flush=True); continue
+            r = get(x['url'])
+            if r is None or not r.ok: ok = False; continue
+            b = r.content; nf += 1
             f = io.TextIOWrapper(gzip.GzipFile(fileobj=io.BytesIO(b)) if b[:2] == b'\x1f\x8b' else io.BytesIO(b), encoding='latin-1'); rd = csv.reader(f, delimiter=';'); h = next(rd); iN, iD, iT = h.index('NUM_POSTE'), h.index('AAAAMMJJHH'), h.index('T')
-            for r in rd:
-                if r[iN] in ids and d0 <= r[iD] <= d1 and r[iT]:
-                    try: O.setdefault(r[iN], {})[r[iD]] = float(r[iT])
+            M = {}
+            for row in rd:
+                if row[iN] in ids and d0 <= row[iD][:8] <= d1 and row[iT]:
+                    try: M.setdefault(row[iN], {}).setdefault(int(row[iD][:8]), np.full(24, VIDE, np.int16))[int(row[iD][8:10])] = round(float(row[iT].replace(',', '.')) * 10)
                     except ValueError: pass
-    print('mesures :', sum(len(v) for v in O.values()), 'heures pour', len(O), 'stations', flush=True); return O
+            for sid, J in M.items():
+                for jour, v in J.items(): ajoute(C[sid], 'mj', 'mv', jour, v); nh += int((v != VIDE).sum())
+        if ok: etat[dep] = now
+    json.dump(etat, open(etat_f, 'w')); log(f'mesures : {nf} fichiers, {nh} heures ajoutées')
 
-def previsions(st, j0, j1):
-    """Anciennes prévisions de température : {station: {(modèle, délai): {AAAAMMJJHH: t}}}."""
-    P = {}; V = [f'temperature_2m_previous_day{d}' for d in range(1, 6)]
-    for i in range(0, len(st), 25):
-        lot = st[i:i + 25]
-        u = 'https://previous-runs-api.open-meteo.com/v1/forecast'
+# ---------- anciennes prévisions (Open-Meteo Previous Runs), par petits paquets ----------
+def previsions(st, C, jours):
+    u = 'https://previous-runs-api.open-meteo.com/v1/forecast'; V = [f'temperature_2m_previous_day{d}' for d in range(1, 6)]
+    tous = set(jours); a_faire = []
+    for i in range(0, len(st), PAQ_ST):
+        lot = st[i:i + PAQ_ST]; manque = sorted(set().union(*[tous - set(C[s[0]]['pj'].tolist()) for s in lot]))
+        k = 0
+        while k < len(manque):   # tranches de jours consécutifs, PAQ_J jours au plus
+            j0 = manque[k]; j1 = j0; k += 1
+            while k < len(manque) and (dt.datetime.strptime(str(manque[k]), '%Y%m%d') - dt.datetime.strptime(str(j0), '%Y%m%d')).days < PAQ_J: j1 = manque[k]; k += 1
+            a_faire.append((lot, j0, j1))
+    log(f'prévisions : {len(a_faire)} requêtes à faire ({PAQ_ST} stations × {PAQ_J} jours au plus chacune)')
+    faites = rates = suite = 0
+    for lot, j0, j1 in a_faire:
+        if reste() < 60: log('prévisions : temps écoulé, la suite au prochain passage'); break
+        if suite >= 3: log('prévisions : Open-Meteo ne répond plus, on s\'arrête pour ce passage'); break
+        f = lambda j: f'{str(j)[:4]}-{str(j)[4:6]}-{str(j)[6:]}'
         p = dict(latitude=','.join(f'{s[1]:.4f}' for s in lot), longitude=','.join(f'{s[2]:.4f}' for s in lot), elevation=','.join(f'{s[3]:.0f}' for s in lot),
-                 hourly=','.join(V), models=','.join(MOD.values()), start_date=j0, end_date=j1, timezone='GMT')
-        for essai in range(4):
-            r = requests.get(u, params=p, timeout=180)
-            if r.status_code == 429: time.sleep(70); continue
-            break
-        if not r.ok: print('Open-Meteo', r.status_code, r.text[:200], flush=True); continue
+                 hourly=','.join(V), models=','.join(MOD.values()), start_date=f(j0), end_date=f(j1), timezone='GMT')
+        r = get(u, params=p)
+        if r is None or not r.ok:
+            rates += 1; suite += 1; log('  Open-Meteo', None if r is None else r.status_code, '' if r is None else r.text[:120]); continue
+        suite = 0; faites += 1
         J = r.json(); J = J if isinstance(J, list) else [J]
         for s, j in zip(lot, J):
-            hh = [t.replace('-', '').replace('T', '')[:10] for t in j['hourly']['time']]
-            for k, m in MOD.items():
-                for d in range(1, 6):
-                    v = j['hourly'].get(f'temperature_2m_previous_day{d}_{m}')
-                    if v: P.setdefault(s[0], {})[(k, d)] = {h: x for h, x in zip(hh, v) if x is not None}
-        time.sleep(35)   # limite Open-Meteo gratuite : 600 appels par minute (une requête de 25 stations sur 60 jours en compte plusieurs centaines)
-    print('prévisions :', len(P), 'stations', flush=True); return P
+            hh = j['hourly']['time']; par = {}
+            for n, (k, d) in enumerate(SER):
+                v = j['hourly'].get(f'temperature_2m_previous_day{d}_{MOD[k]}') or []
+                for t, x in zip(hh, v):
+                    if x is None: continue
+                    jr = int(t[:10].replace('-', '')); par.setdefault(jr, np.full((len(SER), 24), VIDE, np.int16))[n, int(t[11:13])] = round(x * 10)
+            for jr in range(j0, j1 + 1):
+                if jr not in par: continue
+                x = par[jr].astype(float); x[x == VIDE] = np.nan; mel = np.full((5, 24), VIDE, np.int16)
+                for d in range(1, 6):   # prévision du mélange Embellie pour ce délai, si assez de modèles sont là
+                    w = np.array([POIDS[d].get(k, 0) if k in POIDS[d] else 0 for k, dd in SER if dd == d]); v = np.array([x[n] for n, (k, dd) in enumerate(SER) if dd == d])
+                    ok = ~np.isnan(v); sw = (w[:, None] * ok).sum(0); m = (np.nan_to_num(v) * w[:, None]).sum(0) / np.where(sw > 0, sw, 1)
+                    mel[d - 1] = np.where(sw >= .6, np.round(m), VIDE).astype(np.int16)
+                ajoute(C[s[0]], 'pj', 'pv', jr, mel)
+        time.sleep(min(6, max(0, reste() - 60)))   # reste bien sous la limite gratuite de 600 appels par minute
+    log(f'prévisions : {faites} requêtes réussies, {rates} échouées, {len(a_faire) - faites - rates} remises au prochain passage')
+    return len(a_faire) - faites
 
-def main():
-    st = stations(); fin = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=2); deb = fin - dt.timedelta(days=JOURS)
-    O = mesures(st, deb.strftime('%Y%m%d00'), fin.strftime('%Y%m%d23')); P = previsions(st, deb.strftime('%Y-%m-%d'), fin.strftime('%Y-%m-%d'))
-    B, N, Lst, avant, apres = [], [], [], [], []
+# ---------- calcul du biais à partir du cache ----------
+def calcule(st, C, jours):
+    J = set(jours); B, N, Lst, avant, apres = [], [], [], [], []
     for s in st:
-        if s[0] not in O or s[0] not in P: continue
+        c = C[s[0]]
+        if not len(c['pj']) or not len(c['mj']): continue
+        P = {int(j): c['pv'][i] for i, j in enumerate(c['pj']) if int(j) in J}; M = {int(j): c['mv'][i] for i, j in enumerate(c['mj']) if int(j) in J}
         b = np.zeros((5, 8)); n = np.zeros((5, 8))
         for d in range(1, 6):
             for k in range(8):
                 e = []
-                for h, t in O[s[0]].items():
-                    if int(h[8:]) // 3 != k: continue
-                    w = [(wt, P[s[0]].get((m, d), {}).get(h)) for m, wt in POIDS[d].items()]; w = [(a, v) for a, v in w if v is not None]
-                    if sum(a for a, _ in w) >= .6: e.append(t - sum(a * v for a, v in w) / sum(a for a, _ in w))
+                for jr in sorted(set(P) & set(M)):
+                    for h in range(3 * k, 3 * k + 3):
+                        t, f = M[jr][h], P[jr][d - 1, h]
+                        if t != VIDE and f != VIDE: e.append((t - f) / 10)
                 if len(e) >= 8:
                     e = np.array(e); n[d - 1, k] = len(e); b[d - 1, k] = np.median(e) * len(e) / (len(e) + 15)   # rétréci vers 0 si peu de cas
                     # contrôle : erreur moyenne sur la seconde moitié de la période, corrigée avec le biais appris sur la première
                     h1 = len(e) // 2; bb = np.median(e[:h1]) * h1 / (h1 + 15); avant.append(np.mean(np.abs(e[h1:]))); apres.append(np.mean(np.abs(e[h1:] - bb)))
         if n.sum(): B.append(np.round(b, 2).tolist()); N.append(n.astype(int).tolist()); Lst.append([s[1], s[2], s[3]])
-    os.makedirs('biais', exist_ok=True)
-    json.dump(dict(fait=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), jours=JOURS, stations=Lst, biais=B, n=N), open('biais/biais.json', 'w'), separators=(',', ':'))
-    if avant: print(f'biais appris pour {len(B)} stations ; erreur moyenne (seconde moitié de la période) {np.mean(avant):.2f} °C -> {np.mean(apres):.2f} °C après correction', flush=True)
-    else: print('aucun biais appris', flush=True)
+    return B, N, Lst, avant, apres
+
+def main():
+    fin = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=2); deb = fin - dt.timedelta(days=JOURS)
+    jours = [int((deb + dt.timedelta(days=i)).strftime('%Y%m%d')) for i in range(JOURS + 1)]
+    try: st = stations()
+    except Exception as e: log('pas de liste de stations, biais inchangé :', repr(e)[:120]); return
+    C = {s[0]: lit(s[0]) for s in st}
+    log(f'cache : {sum(len(set(c["pj"].tolist()) & set(jours)) for c in C.values())} jours de prévisions et {sum(len(set(c["mj"].tolist()) & set(jours)) for c in C.values())} jours de mesures déjà là (sur {len(jours) * len(st)} visés)')
+    try: mesures(st, C, jours, BUDGET * .4)
+    except Exception as e: log('mesures : erreur', repr(e)[:150])
+    restant = None
+    try: restant = previsions(st, C, jours)
+    except Exception as e: log('prévisions : erreur', repr(e)[:150])
+    garder = int((deb - dt.timedelta(days=5)).strftime('%Y%m%d'))
+    for s in st: ecrit(s[0], C[s[0]], garder)
+    np_ok = sum(len(set(C[s[0]]['pj'].tolist()) & set(jours)) for s in st); nm_ok = sum(len(set(C[s[0]]['mj'].tolist()) & set(jours)) for s in st)
+    log(f'cache après ce passage : {np_ok} jours de prévisions, {nm_ok} jours de mesures (sur {len(jours) * len(st)} visés)' + (f' ; {restant} requêtes restent à faire' if restant else ''))
+    B, N, Lst, avant, apres = calcule(st, C, jours)
+    vieux = os.path.exists('biais/biais.json') and os.path.getsize('biais/biais.json') > 10
+    if len(B) < 20 and vieux: log(f'seulement {len(B)} stations exploitables : ancien biais.json gardé'); return
+    if not B: log('aucun biais appris (pas encore assez de données en cache)'); return
+    os.makedirs('biais', exist_ok=True); tmp = 'biais/biais.json.tmp'
+    json.dump(dict(fait=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), jours=JOURS, stations=Lst, biais=B, n=N), open(tmp, 'w'), separators=(',', ':')); os.replace(tmp, 'biais/biais.json')
+    log(f'biais appris pour {len(B)} stations sur {len(st)} ; erreur moyenne (seconde moitié de la période) {np.mean(avant):.2f} °C -> {np.mean(apres):.2f} °C après correction'
+        if avant else f'biais écrit pour {len(B)} stations')
+    log(f'durée : {(time.time() - T0) / 60:.1f} min')
 
 if __name__ == '__main__': main()
