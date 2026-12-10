@@ -13,11 +13,12 @@ DEPS = [f'{i:02d}' for i in range(1, 96) if i != 20] + ['2A', '2B']
 def un(dep):
     for v in ('v2', 'v1'):
         for essai in range(3):
-            r = requests.get(f'{B}/{v}/paquet/horaire', params={'id-departement': dep, 'format': 'json'}, headers=H, timeout=60)
+            try: r = requests.get(f'{B}/{v}/paquet/horaire', params={'id-departement': dep, 'format': 'json'}, headers=H, timeout=60)
+            except requests.RequestException: time.sleep(10); continue
             if r.status_code == 429: time.sleep(20); continue
             if r.status_code == 200: return v, r.json()
             break
-    return None, r.status_code
+    return None, getattr(locals().get('r'), 'status_code', 'réseau')
 
 def main():
     t0 = time.time(); L, vers, err = [], set(), {}

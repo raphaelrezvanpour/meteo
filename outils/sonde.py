@@ -1,16 +1,19 @@
-import os, requests
-K = os.environ.get('METEOFRANCE_CLE', ''); print('clé présente :', bool(K))
-H = {'apikey': K, 'accept': '*/*'}
-for u in ['https://public-api.meteofrance.fr/public/DPObs/v1/liste-stations',
-          'https://public-api.meteofrance.fr/public/DPPaquetObs/v1/paquet/horaire?id-departement=38&format=json',
-          'https://public-api.meteofrance.fr/public/DPPaquetObs/v1/paquet/infrahoraire-6m?id-departement=38&format=json',
-          'https://public-api.meteofrance.fr/public/DPRadar/v1/mosaiques/METROPOLE/observations/LAME_D_EAU/produit?maille=500',
-          'https://public-api.meteofrance.fr/public/DPRadar/v1/mosaiques/METROPOLE/observations/REFLECTIVITE/produit?maille=500',
-          'https://public-api.meteofrance.fr/public/arome-pi/1.0/wcs/MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WCS/GetCapabilities?service=WCS&version=2.0.1&language=fre',
-          'https://public-api.meteofrance.fr/public/pe-arome/1.0/wcs/MF-NWP-HIGHRES-PEAROME-001-FRANCE-WCS/GetCapabilities?service=WCS&version=2.0.1&language=fre',
-          'https://public-api.meteofrance.fr/public/DPVigilance/v1/cartevigilance/encours']:
-    try: r = requests.get(u, headers=H, timeout=60); print(r.status_code, len(r.content), r.headers.get('content-type'), u.split('/public/')[1][:70], r.text[:160].replace('\n', ' ') if r.status_code != 200 or 'json' in r.headers.get('content-type', '') else '')
-    except Exception as e: print('ERR', u[:80], repr(e)[:100])
-for u in ['https://object.files.data.gouv.fr/meteofrance/data/synchro_ftp/BASE/HOR/', 'https://meteo.data.gouv.fr/api/1/datasets/', 'https://www.data.gouv.fr/api/1/datasets/?q=observations%20synop%20meteo-france&page_size=5']:
-    try: r = requests.get(u, timeout=60); print(r.status_code, u, r.text[:300].replace('\n', ' '))
-    except Exception as e: print('ERR', u, repr(e)[:100])
+import os, re, requests
+K = os.environ.get('METEOFRANCE_CLE', ''); H = {'apikey': K, 'accept': '*/*'}; B = 'https://public-api.meteofrance.fr/public'
+def get(u, n=300):
+    for i in range(3):
+        try: r = requests.get(u, headers=H, timeout=90); break
+        except Exception as e: r = None; err = repr(e)[:80]
+    if r is None: print('ERR', u[len(B):][:90], err); return None
+    t = r.headers.get('content-type', ''); print(r.status_code, len(r.content), t[:30], u[len(B):][:110]); 
+    if 'json' in t or 'xml' in t or 'text' in t or 'csv' in t: print('   ', r.text[:n].replace('\n', ' '))
+    return r
+get(f'{B}/DPObs/v2/liste-stations', 400)
+get(f'{B}/DPPaquetObs/v2/paquet/horaire?id-departement=38&format=json', 600)
+get(f'{B}/DPPaquetRadar/v1/liste-stations', 300)
+r = get(f'{B}/DPPaquetRadar/v1/mosaique/paquet')
+if r is not None and r.status_code == 200: open('/tmp/radar.bin', 'wb').write(r.content); import zipfile, tarfile, io; 
+for ap, w in (('aromepi', 'MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WCS'), ('aromepi', 'MF-NWP-HIGHRES-AROMEPI-0025-FRANCE-WCS'), ('pearome', 'MF-NWP-HIGHRES-PEAROME-0025-FRANCE-WCS'), ('pearome', 'MF-NWP-HIGHRES-PEARO-0025-FRANCE-WCS')):
+    r = get(f'{B}/{ap}/1.0/wcs/{w}/GetCapabilities?service=WCS&version=2.0.1&language=fre', 200)
+    if r is not None and r.status_code == 200:
+        ids = re.findall(r'<wcs:CoverageId>([^<]+)</wcs:CoverageId>', r.text); print('    couvertures :', len(ids), sorted({re.sub(r'___.*', '', i) for i in ids})[:40]); print('    exemple :', [i for i in ids if 'PRECIP' in i or 'TOTAL_PRECIPITATION' in i][:3])
