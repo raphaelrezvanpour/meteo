@@ -14,6 +14,10 @@ CONNUS = {'LUXEMBOURG': 'jardin du Luxembourg', 'MONTSOURIS': 'parc Montsouris'}
 # arrondissements : le code INSEE de la station est celui de l'arrondissement
 ARR = [(r'^751\d\d$', 'Paris'), (r'^6938\d$', 'Lyon'), (r'^132\d\d$', 'Marseille')]
 
+EXCLUS = {'TOUR EIFFEL'}   # capteurs en hauteur : pas représentatifs du temps au sol
+
+def exclue(brut): return any(e in (brut or '').upper().replace('_', ' ').replace('-', ' ') for e in EXCLUS)
+
 def plat(s):
     return re.sub(r'[^a-z]', '', unicodedata.normalize('NFD', s.lower()).encode('ascii', 'ignore').decode())
 

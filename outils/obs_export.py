@@ -63,6 +63,7 @@ def main():
         v = dt.datetime.fromisoformat(x['validity_time'].replace('Z', '+00:00'))
         if (now - v).total_seconds() > 3 * 3600: continue
         brut, alt = S.get(k, (None, None))
+        if nomsta.exclue(brut): continue
         nom = nomsta.nom_station(brut, k, C) if brut else nomsta.commune_de(k, C)   # l'identifiant commence par le code INSEE de la commune
         if not nom: continue
         out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')])
