@@ -99,7 +99,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free }) {
   useEffect(() => { const m = () => box.current && setSz([box.current.clientWidth, box.current.clientHeight - 48]); m(); const ro = new ResizeObserver(m); ro.observe(box.current); return () => ro.disconnect(); }, []);
   useEffect(() => setPan([0, 0]), [city.id]);
   // le radar arrive : la frise remonte jusqu'à lui, et on ouvre sur la dernière image observée (ce qui tombe vraiment)
-  const [, majR] = useState(0); useEffect(() => MOTEUR.surRadar(() => { majR(n => n + 1); const r = MOTEUR.radar(), tl = Math.round((r.t[r.t.length - 1] - T0) / 3e5) / 12; if (!TM.on && Math.abs(t) < .01 && tl > -1) setT(tl); }), []);
+  const [, majR] = useState(0); useEffect(() => MOTEUR.surRadar(() => { majR(n => n + 1); const r = MOTEUR.radar(), tl = Math.round((r.t[r.obs - 1] - T0) / 3e5) / 12; if (!TM.on && Math.abs(t) < .01 && tl > -1) setT(tl); }), []);
   const CW = .185, base = Math.max(1500, sz[0] / (1 - CW), sz[1] * 1.6), w = base * Math.pow(1.45, z), h = w * .625, ox = sz[0] * (sz[0] < 700 ? .42 : .4) - city.x * w, oy = sz[1] * .48 - city.y * h, px = cl(ox + pan[0], sz[0] - w, -CW * w), py = cl(oy + pan[1], sz[1] - h, 0);
   live.current = { w, h, px, py, t, L, sz, drag, free };
   useEffect(() => { const G = new MOTEUR.Carte(gl.current), calme = matchMedia('(prefers-reduced-motion: reduce)').matches; if (G.mort) { setMort(true); return; } let id, dirty = false, V = null;
