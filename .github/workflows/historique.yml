@@ -20,6 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - run: git fetch -q --depth 1 origin donnees && mkdir -p precedent && git archive FETCH_HEAD | tar -x -C precedent || true
       - run: python collecte.py 2>&1 | tail -40
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
