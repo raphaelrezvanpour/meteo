@@ -246,7 +246,7 @@ const lune = () => { const p = (((Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 8
     n = p < .03 || p > .97 ? 'Nouvelle lune' : p < .22 ? 'Premier croissant' : p < .28 ? 'Premier quartier' : p < .47 ? 'Gibbeuse croissante' : p < .53 ? 'Pleine lune' : p < .72 ? 'Gibbeuse décroissante' : p < .78 ? 'Dernier quartier' : 'Dernier croissant';
   const r = 9, k = Math.cos(2 * Math.PI * p) * r, cr = p < .5, d = `M12 ${12 - r}A${r} ${r} 0 0 ${cr ? 1 : 0} 12 ${12 + r}A${Math.abs(k)} ${r} 0 0 ${(k > 0) === cr ? 0 : 1} 12 ${12 - r}z`;
   return { n, f: Math.round(f * 100), svg: html`<svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r=${r} fill="#D7DEE6"/><path d=${d} fill="#F2C84B"/><circle cx="12" cy="12" r=${r} fill="none" stroke="#B5C0CC" stroke-width="1"/></svg>` }; };
-// fête du jour : d/fetes.json = { "MM-JJ": "Prénom" } (calendrier des saints, data.gouv.fr, Licence Ouverte)
+// fête du jour : fetes.json = { "MM-JJ": "Prénom" } (calendrier des Postes, dépôt gladys-fete-du-jour, Apache-2.0, recoupé)
 const fete = () => FETES && FETES[new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', month: '2-digit', day: '2-digit' }).format(new Date())] || null;
 // UV et qualité de l'air : point de grille le plus proche
 const plus = c => { if (!PLUS) return {}; let b = null, bd = .5; for (const p of PLUS.p) { const d = (p[0] - c.la) ** 2 + ((p[1] - c.lo) * Math.cos(c.la * Math.PI / 180)) ** 2; if (d < bd) { bd = d; b = p; } } if (!b) return {};
