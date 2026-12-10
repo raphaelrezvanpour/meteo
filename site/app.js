@@ -235,14 +235,14 @@ const plus = c => { if (!PLUS) return {}; let b = null, bd = .5; for (const p of
 const ixc = c => { if (c.id in IXC) return IXC[c.id]; if (!CI) return null; let i = -1;
   if (c.com && c.com.k === 'c') i = CI.findIndex(x => x.id === c.com.id); if (i < 0 && !c.com) i = CI.findIndex(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)); if (i < 0) { const o = proche(c.la, c.lo, 0, 15); i = o ? CI.indexOf(o) : -1; }
   return (IXC[c.id] = i < 0 ? null : i); };
-const pluie1h = (c, S, k0) => { if (!P1H) return null; const t0 = Date.parse(P1H.t), now = Date.now(), pas = (P1H.pas || 5) * 6e4, n = P1H.n || 12, i = ixc(c); if (!(now - t0 < 18e5 && now - t0 > -6e5) || i == null || (i + 1) * n > P1H.u.length) return null;
-  const o = Math.max(0, Math.floor((now - t0) / pas)), v = Array.from(P1H.u.subarray(i * n + o, i * n + n), x => x / 10), deb = t0 + o * pas, ne = S.n[k0] > S.r[k0] * .5 || S.tt[k0] <= .5, mot = ne ? 'Neige' : 'Pluie', w = v.map(x => x >= .2), a = w.indexOf(true);
-  if (v.length < 6) return null; if (a < 0) return { sec: true, ne };
+const pluie1h = (c, S, k0) => { if (!P1H) return null; const t0 = Date.parse(P1H.t), now = Date.now(), pas = (P1H.pas || 5) * 6e4, n = P1H.n || 12, i = ixc(c); if (!(now - t0 < 3e6 && now - t0 > -6e5) || i == null || (i + 1) * n > P1H.u.length) return null;
+  const d0 = (P1H.debut ?? 0) * 6e4, o = Math.max(0, Math.ceil((now - t0 - d0) / pas - .5)), v = Array.from(P1H.u.subarray(i * n + o, i * n + n), x => x / 10), deb = t0 + d0 + o * pas, ne = S.n[k0] > S.r[k0] * .5 || S.tt[k0] <= .5, mot = ne ? 'Neige' : 'Pluie', w = v.map(x => x >= .2), a = w.indexOf(true);
+  if (v.length < 4) return null; if (a < 0) return { sec: true, ne, fin: v.length >= 11 ? '' : hmn(deb + (v.length - 1) * pas) };
   const f = w.indexOf(false, a), mx = Math.max(...v.slice(a, f < 0 ? undefined : f)), it = mx < 2.5 ? 'faible' : mx < 7.6 ? 'modérée' : 'forte';
-  return { v, ne, txt: a === 0 ? html`<strong>${mot} en cours</strong>, ${it}${f < 0 ? ', toute l’heure' : html`, jusqu’à ${hmn(deb + f * pas)}`}` : html`<strong>${mot} dans ${Math.max(5, Math.round((deb + a * pas - now) / 3e5) * 5)}${NB}min</strong>, ${it}` }; };
+  return { v, ne, txt: a === 0 ? html`<strong>${mot} en cours</strong>, ${it}${f < 0 ? (v.length >= 11 ? ', toute l’heure' : `, au moins jusqu’à ${hmn(deb + (v.length - 1) * pas)}`) : html`, jusqu’à ${hmn(deb + f * pas)}`}` : html`<strong>${mot} dans ${Math.max(5, Math.round((deb + a * pas - now) / 3e5) * 5)}${NB}min</strong>, ${it}` }; };
 const GOUTTE = 'M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z';
 const PH = ({ c, S, k0 }) => { const p = pluie1h(c, S, k0); if (!p) return null;
-  if (p.sec) return html`<p class="ph0"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d=${GOUTTE} fill="none" stroke="currentColor" stroke-width="2"/></svg>Pas de ${p.ne ? 'neige' : 'pluie'} dans l’heure</p>`;
+  if (p.sec) return html`<p class="ph0"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d=${GOUTTE} fill="none" stroke="currentColor" stroke-width="2"/></svg>Pas de ${p.ne ? 'neige' : 'pluie'} ${p.fin ? 'd’ici ' + p.fin : 'dans l’heure'}</p>`;
   const L = p.v.length * 5, c1 = p.ne ? '#7C63E2' : '#1F74F0', c2 = p.ne ? '#B3A4F0' : '#79AEF5';
   return html`<div class=${'ph' + (p.ne ? ' ne' : '')}><p><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d=${GOUTTE} fill=${c1}/></svg>${p.txt}</p>
     <div class="phb" role="img" aria-label=${`Intensité ${p.ne ? 'de la neige' : 'de la pluie'} par tranches de 5 minutes sur ${L} minutes`}>${p.v.map(x => html`<i style=${`height:${x >= .2 ? Math.max(3, Math.min(30, Math.log(1 + x) / Math.log(11) * 30)) : 2}px;background:${x >= .2 ? (x >= 2.5 ? c1 : c2) : '#DCE3EA'}`}/>`)}</div><div class="phl"><span>maint.</span><span>+${Math.round(L / 10) * 5}</span><span>+${L}${NB}min</span></div></div>`; };
