@@ -21,6 +21,8 @@ jobs:
       - run: pip install -q numpy h5py pyproj pillow opencv-python-headless requests
       - name: Reprendre les images déjà gardées
         run: mkdir -p radar && (git fetch -q --depth 1 origin radar && git archive FETCH_HEAD | tar -x -C radar) || true
+      - name: Dernière prévision publiée (pour enchaîner radar et prévision)
+        run: mkdir -p prevision && (git fetch -q --depth 1 origin donnees && git archive FETCH_HEAD previsions.json pluie | tar -x -C prevision) || true
       - run: python outils/radar.py
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
