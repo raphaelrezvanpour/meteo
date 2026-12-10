@@ -75,7 +75,7 @@ function serie(c) {
         return { ne: ph === 'neige' || (ph === 'mele' && hi <= 2.5), mx: ph === 'mele' && hi <= 2.5, im: R >= 3 ? (ph === 'neige' ? 'neige1' : ph === 'mele' ? 'mele' : 'pluie1') : R >= 1 ? 'nuages' : 'eclaircies', x: R >= 6 ? mot + ' probable' : R >= 3 ? mot + ' possible' : R >= 1 ? (ph === 'neige' ? 'Quelques flocons possibles' : ph === 'mele' ? 'Averses de pluie ou neige possibles' : 'Averses possibles') : 'Plutôt sec' }; })() }); } }
   // « pas de pluie avant … » : on cherche le prochain jour vraiment pluvieux au-delà de l'heure par heure (7 jours puis tendance)
   if (s.say.includes('§SEC§')) { const L = [...s.week, ...s.tend].filter(x => x.p), fin = P(N - 1).k, i0 = L.findIndex(x => x.p.k === fin), i = L.findIndex((x, j) => j > i0 && x.R >= 1);
-    s.say = s.say.replace('§SEC§', i >= 0 ? `pas de pluie avant ${i >= 6 ? 'le ' + L[i].p.j + ' ' + L[i].p.d : L[i].p.j}` : 'pas de pluie en vue'); }
+    s.say = s.say.replace('§SEC§', i < 0 ? 'pas de pluie en vue' : i + 1 <= 4 ? `pas de pluie avant ${L[i].p.j}` : 'sec pour plusieurs jours'); }
   return (CACHE[c.id] = s);
 }
 const clock = t => { const m = RADV(t) ? Math.round(t * 12) * 3e5 : Math.round(t * 2) * 18e5, q = new Date(T0 + m), p = paris(+q); return [MAJ(p.j), p.h + NB + 'h' + NB + String(q.getUTCMinutes()).padStart(2, '0')]; };
