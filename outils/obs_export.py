@@ -2,6 +2,8 @@
 Format : {"t": iso du relevé le plus récent, "s": [[nom, lat, lon, alt, t °C, iso du relevé], ...]}
 Ne fait jamais échouer le workflow : en cas de souci, on reprend le fichier précédent."""
 import csv, datetime as dt, gzip, io, json, os, re, shutil, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nomsta
 
 OUT, PREC = 'sortie', 'precedent'
 PETITS = {'de', 'du', 'des', 'la', 'le', 'les', 'sur', 'sous', 'en', 'et', 'aux', 'au', 'lès', 'les'}
@@ -40,14 +42,12 @@ def stations():
         S = {}
         for x in r[1:]:
             if len(x) < 6: continue
-            try: S[x[0].strip()] = (joli(x[2]), float(x[5]) if x[5].strip() else None)
+            try: S[x[0].strip()] = (x[2], float(x[5]) if x[5].strip() else None)
             except ValueError: pass
         return S
     return {}
 
-def communes():
-    try: return {c[1]: c[0] for c in json.load(open('site/communes.json'))}
-    except Exception: return {}
+def communes(): return nomsta.communes()
 
 def main():
     now = dt.datetime.now(dt.timezone.utc)
@@ -62,8 +62,8 @@ def main():
     for k, x in der.items():
         v = dt.datetime.fromisoformat(x['validity_time'].replace('Z', '+00:00'))
         if (now - v).total_seconds() > 3 * 3600: continue
-        nom, alt = S.get(k, (None, None))
-        if not nom: nom = C.get(k[:5])   # l'identifiant commence par le code INSEE de la commune
+        brut, alt = S.get(k, (None, None))
+        nom = nomsta.nom_station(brut, k, C) if brut else nomsta.commune_de(k, C)   # l'identifiant commence par le code INSEE de la commune
         if not nom: continue
         out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')])
         tmax = max(tmax or v, v)

@@ -1,0 +1,100 @@
+"""Relevés frais (pas de 6 min) de toutes les stations Météo-France -> radar/obs.json, à chaque passage du radar.
+Même format que outils/obs_export.py : {"t": iso du relevé le plus récent, "s": [[nom, lat, lon, alt, t °C, iso], ...]}.
+
+Coût en requêtes (limite du portail : 100 par minute pour l'API Package Observations) :
+- d'abord la route nationale « toutes les stations à une date » : 1 à 4 requêtes par passage ;
+- si elle ne répond pas, la route par département (environ 100 requêtes, une toutes les 0,7 s),
+  mais au plus une fois toutes les 25 min (un passage sur deux), pour ne pas charger le quota.
+Ne fait jamais échouer le passage du radar : en cas de souci, l'ancien fichier reste."""
+import csv, datetime as dt, io, json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nomsta
+
+K = os.environ.get('METEOFRANCE_CLE', '')
+H = {'apikey': K, 'accept': '*/*'}
+B = 'https://public-api.meteofrance.fr/public/DPPaquetObs'
+D = os.environ.get('RADAR_DIR', 'radar')
+OUT = f'{D}/obs.json'
+DEPS = [f'{i:02d}' for i in range(1, 96) if i != 20] + ['2A', '2B']
+LOG = []
+
+def get(route, params):
+    import requests
+    for v in ('v2', 'v1'):
+        for essai in range(3):
+            try: r = requests.get(f'{B}/{v}/{route}', params={**params, 'format': 'json'}, headers=H, timeout=40)
+            except requests.RequestException: time.sleep(5); continue
+            if r.status_code == 429: time.sleep(15); continue
+            LOG.append(f'{v}/{route} {r.status_code}')
+            if r.status_code == 200:
+                try: return r.json()
+                except ValueError: return None
+            break
+    return None
+
+def national(now):
+    """Toutes les stations à une date donnée (multiple de 6 min), en remontant jusqu'à 30 min en arrière."""
+    m = now.replace(second=0, microsecond=0); m -= dt.timedelta(minutes=m.minute % 6)
+    for k in range(1, 6):
+        d = get('paquet/stations/infrahoraire-6m', {'date': (m - dt.timedelta(minutes=6 * k)).strftime('%Y-%m-%dT%H:%M:00Z')})
+        if isinstance(d, list) and len(d) > 300: return d
+    return None
+
+def par_departement():
+    L = []
+    for dep in DEPS:
+        d = get('paquet/infrahoraire-6m', {'id-departement': dep})
+        if isinstance(d, list): L += d
+        time.sleep(.7)   # 100 requêtes par minute au plus
+    return L
+
+def stations():
+    for f in ('obs/stations.csv', f'{D}/stations.csv'):
+        if os.path.exists(f) and os.path.getsize(f) > 1000:
+            r = list(csv.reader(io.StringIO(open(f, 'rb').read().decode('utf-8', 'replace')), delimiter=';'))
+            if len(r) < 100: continue
+            if f != f'{D}/stations.csv': os.makedirs(D, exist_ok=True); open(f'{D}/stations.csv', 'w', encoding='utf-8').write(open(f, 'rb').read().decode('utf-8', 'replace'))
+            S = {}
+            for x in r[1:]:
+                if len(x) < 6: continue
+                try: S[x[0].strip()] = (x[2], float(x[5]) if x[5].strip() else None)
+                except ValueError: pass
+            return S
+    return {}
+
+def age_actuel(now):
+    try: return (now - dt.datetime.fromisoformat(json.load(open(OUT))['t'].replace('Z', '+00:00'))).total_seconds()
+    except Exception: return 1e9
+
+def main():
+    if not K: print('relevés frais : pas de clé'); return
+    now = dt.datetime.now(dt.timezone.utc); t0 = time.time()
+    L = national(now)
+    if not L:
+        if age_actuel(now) < 25 * 60: print('relevés frais : route nationale indisponible, fichier encore récent, on attend le prochain passage', LOG[-3:]); return
+        L = par_departement()
+    if not L: print('relevés frais : aucune donnée', sorted(set(LOG))[:6]); return
+    der = {}
+    for x in L:
+        if x.get('t') is None or x.get('lat') is None or not x.get('validity_time'): continue
+        k = str(x.get('geo_id_insee'))
+        if k not in der or x['validity_time'] > der[k]['validity_time']: der[k] = x
+    S, C = stations(), nomsta.communes()
+    out, tmax = [], None
+    for k, x in der.items():
+        v = dt.datetime.fromisoformat(x['validity_time'].replace('Z', '+00:00'))
+        if (now - v).total_seconds() > 3 * 3600: continue
+        brut, alt = S.get(k, (None, None))
+        nom = nomsta.nom_station(brut, k, C) if brut else nomsta.commune_de(k, C)
+        if not nom: continue
+        out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')])
+        tmax = max(tmax or v, v)
+    if len(out) < 50: print('relevés frais : trop peu de stations', len(out), sorted(set(LOG))[:6]); return
+    out.sort(key=lambda s: s[0]); os.makedirs(D, exist_ok=True)
+    json.dump({'t': tmax.strftime('%Y-%m-%dT%H:%MZ'), 's': out}, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    print('relevés frais :', len(out), 'stations, dernier', tmax, ', âge', round((now - tmax).total_seconds() / 60), 'min,', len(LOG), 'requêtes en', round(time.time() - t0), 's', sorted(set(LOG))[:4])
+
+if __name__ == '__main__':
+    try: main()
+    except Exception as e: print('relevés frais non mis à jour :', repr(e)[:200])
+    sys.exit(0)
