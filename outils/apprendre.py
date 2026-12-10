@@ -20,6 +20,8 @@ def stations():
         except (ValueError, IndexError): pass
     vues = {x['geo_id_insee'] for x in json.load(gzip.open('obs/dernieres.json.gz', 'rt')) if x.get('t') is not None}
     S = [(k, *alt[k]) for k in vues if k in alt and 41 < alt[k][0] < 51.5 and -5.5 < alt[k][1] < 10]
+    Z = [d for d in os.environ.get('OBS_DEPS', '').split(',') if d]
+    if Z: S = [s for s in S if s[0][:2] in Z]
     S.sort(key=lambda s: (pack.get(s[0]) != 'RADOME', s[0])); choix, cases = [], set()   # une station par case de ~35 km, réseau principal d'abord
     for s in S:
         c = (round(s[1] / .32), round(s[2] / .45))

@@ -118,6 +118,7 @@ def icon_eu(la, lo):
         _, idx = cKDTree(X(cla, clo)).query(X(la, lo)); pt = lambda v: v[idx]
     else: raise RuntimeError('ICON-EU grille ' + typ)
     pas = list(range(1, 79)) + list(range(81, 121, 3))
+    if os.environ.get('HEURES'): pas = [h for h in pas if h <= int(os.environ['HEURES']) + 6]   # mode rapide
     def un(h): return h, {k: pt(champ(p, h)[0]) for k, p in (('t', 'T_2M'), ('tp', 'TOT_PREC'), ('g', 'VMAX_10M'), ('u', 'U_10M'), ('v', 'V_10M'))}
     with ThreadPoolExecutor(10) as ex: R = dict(ex.map(un, pas))
     try: oro = pt(champ('HSURF', 0)[0])

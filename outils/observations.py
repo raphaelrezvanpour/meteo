@@ -8,7 +8,7 @@ if not K: sys.exit('pas de clé')
 H = {'apikey': K, 'accept': '*/*'}
 B = 'https://public-api.meteofrance.fr/public/DPPaquetObs'
 GARDE = ('geo_id_insee', 'lat', 'lon', 'validity_time', 't', 'rr1', 'ff', 'fxi', 'dd', 'u', 'n', 'vv')
-DEPS = [f'{i:02d}' for i in range(1, 96) if i != 20] + ['2A', '2B']
+DEPS = [d for d in os.environ.get('OBS_DEPS', '').split(',') if d] or [f'{i:02d}' for i in range(1, 96) if i != 20] + ['2A', '2B']
 
 def un(dep):
     for v in ('v2', 'v1'):

@@ -183,7 +183,7 @@ def stabilite(jours, CO, SO, nV):
         for d in sorted(set(dep)):
             f = f'{P}/{dos}/{d}.webp'
             if not os.path.exists(f): continue
-            X = np.array(Image.open(f)); ix = a + np.nonzero(dep == d)[0]
+            X = np.array(Image.open(f)); X = X[..., 0] if X.ndim == 3 else X; ix = a + np.nonzero(dep == d)[0]
             if X.shape[0] != len(ix) or X.shape[1] < off + len(jc) * n: continue
             Tp[ix], Pp[ix] = dec(X, 't'), dec(X, 'tp')
     r0, r1 = dt.datetime.fromisoformat(pj['run'].replace('Z', '+00:00')), dt.datetime.fromisoformat(jours['run'].replace('Z', '+00:00'))
@@ -195,7 +195,10 @@ def stabilite(jours, CO, SO, nV):
         ch = np.nan_to_num(np.minimum(dT, 6) + .3 * np.minimum(dP, 10)); U[:, j] += .4 * np.maximum(ch - 1, 0); k += 1   # 1° de flottement normal d'un run à l'autre
     jours['u'] = [[round(float(x), 1) for x in r] for r in U]; print('stabilité : comparé au run', pj['run'], 'sur', k, 'échéances', flush=True)
 def main():
-    run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); CO = json.load(open('site/communes.json')); SO = json.load(open('site/sommets.json')) if os.path.exists('site/sommets.json') else []; nV = len(V); la, lo = np.array([v['la'] for v in V] + [c[3] for c in CO] + [p[3] for p in SO]), np.array([v['lo'] for v in V] + [c[4] for c in CO] + [p[4] for p in SO])
+    run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); CO = json.load(open('site/communes.json')); SO = json.load(open('site/sommets.json')) if os.path.exists('site/sommets.json') else []
+    ZONE = [z for z in os.environ.get('ZONE', '').split(',') if z]   # mode test rapide : quelques départements seulement
+    if ZONE: CO = [x for x in CO if x[2] in ZONE]; SO = [x for x in SO if x[5] in ZONE]; print('mode rapide : départements', ZONE, '-', len(CO), 'communes,', len(SO), 'sommets', flush=True)
+    nV = len(V); la, lo = np.array([v['la'] for v in V] + [c[3] for c in CO] + [p[3] for p in SO]), np.array([v['lo'] for v in V] + [c[4] for c in CO] + [p[4] for p in SO])
     try: OB = stations_obs()
     except Exception as e: print('mesures indisponibles :', repr(e)[:150], flush=True); OB = None
     if OB: OB['i0'] = len(la); la, lo = np.r_[la, OB['la']], np.r_[lo, OB['lo']]   # les stations, en fin de liste (jamais publiées)
