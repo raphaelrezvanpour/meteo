@@ -17,11 +17,15 @@ def popularite():
 COUPE = re.compile(r"\s(de|du|des|d'|le|la|l'|les|et|ou|aux?|en|mère|père|pape|abbé|évêque|martyr)\b|\s\(|\s\d|\s[IVX]+\b|\s1er\b", re.I)
 def prenom(s):
     """« St-Daniel le Stylite » → « Daniel » ; « Ste-Jeanne-Françoise de Chantal » → « Jeanne-Françoise » ; None si ce n'est pas un saint."""
-    m = re.match(r"^\s*(?:st|ste|saint|sainte|bx|bse|bienheureux|bienheureuse)[\s\-.]+(.+)$", s, re.I)
+    m = re.search(r"(?:^|\s)(?:st|ste|saint|sainte|bx|bse|bienheureux|bienheureuse)[\s\-.]+(.+)$", s, re.I)
     if not m: return None
     n = COUPE.split(m[1])[0].strip().split(' ')[0].strip(" ,.-'")
     return n or None
+FETES = [('noël', 'Noël'), ('nativité du christ', 'Noël'), ('assomption', 'Assomption'), ('toussaint', 'Toussaint'), ('tous les saints', 'Toussaint'), ('immaculée', None)]
 def choix(liste, P):
+    for x in liste:   # grandes fêtes : on affiche la fête elle-même
+        for k, v in FETES:
+            if v and k in x.lower(): return v
     c = [n for n in (prenom(x) for x in liste) if n]
     if not c: return None
     return max(c, key=lambda n: (P.get(sans(n), 0) or P.get(sans(n.split('-')[0]), 0) * .5, -c.index(n)))
