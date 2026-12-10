@@ -22,6 +22,14 @@ def joli(n):
 
 def stations():
     """Nom et altitude par identifiant de station (liste DPObs, ou la copie gardée au run précédent)."""
+    if not os.path.exists('obs/stations.csv') and os.environ.get('METEOFRANCE_CLE'):   # la liste n'a pas pu être lue pendant la collecte : on réessaie
+        import requests, time
+        for essai in range(3):
+            try:
+                r = requests.get('https://public-api.meteofrance.fr/public/DPObs/v2/liste-stations', headers={'apikey': os.environ['METEOFRANCE_CLE'], 'accept': '*/*'}, timeout=60)
+                if r.ok and len(r.content) > 1000: os.makedirs('obs', exist_ok=True); open('obs/stations.csv', 'wb').write(r.content); break
+            except Exception: pass
+            time.sleep(15)
     for f in ('obs/stations.csv', f'{PREC}/stations.csv'):
         if not os.path.exists(f) or os.path.getsize(f) < 1000: continue
         txt = open(f, 'rb').read().decode('utf-8', 'replace')
