@@ -90,6 +90,14 @@ def main():
         if not nom: continue
         out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')])
         tmax = max(tmax or v, v)
+    # stations qui ne donnent qu'un relevé par heure (stations de neige « Nivose » comme le Col de Porte…) : absentes du paquet 6 min, reprises du dernier export horaire
+    try:
+        vus = {(round(s[1], 2), round(s[2], 2)) for s in out}; nh = 0
+        for s in json.load(open('obs/horaire.json', encoding='utf-8'))['s']:
+            v = dt.datetime.fromisoformat(s[5].replace('Z', '+00:00'))
+            if (now - v).total_seconds() <= 3 * 3600 and (round(s[1], 2), round(s[2], 2)) not in vus: out.append(s); nh += 1
+        print('relevés frais : + ', nh, 'stations horaires')
+    except Exception as e: print('relevés frais : pas de relevés horaires à ajouter', repr(e)[:80])
     if len(out) < 50: print('relevés frais : trop peu de stations', len(out), sorted(set(LOG))[:6]); return
     out.sort(key=lambda s: s[0]); os.makedirs(D, exist_ok=True)
     json.dump({'t': tmax.strftime('%Y-%m-%dT%H:%MZ'), 's': out}, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
