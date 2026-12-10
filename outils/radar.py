@@ -67,6 +67,36 @@ def prolonge(L):
     print('pluie dans l’heure :', len(o), 'images,', 'mélangées à la prévision' if modele(T) is not None else 'sans prévision', '; déplacement moyen', round(float(np.hypot(*fl.reshape(-1, 2).T).mean()) * 12, 1), 'px/h', flush=True)
     return o
 
+def pluie1h(L, f_com='site/communes.json'):
+    """Pluie dans l'heure par commune : la dernière image radar est déplacée selon le mouvement observé (flot optique entre les images
+    d'il y a ~10 min et la dernière), sur 12 pas de 5 min. Écrit pluie1h.json : valeur i = intensité (mm/h x 10, max 255) à t + 5*(i+1) min,
+    communes dans l'ordre de site/communes.json."""
+    if len(L) < 3 or not os.path.exists(f_com): print('pluie dans l’heure : pas assez d’images ou pas de communes'); return
+    tt = lambda f: dt.datetime.strptime(os.path.basename(f)[:12], '%Y%m%d%H%M').replace(tzinfo=dt.timezone.utc)
+    T = tt(L[-1]); a_ = next((f for f in reversed(L[:-1]) if 8 <= (T - tt(f)).total_seconds() / 60 <= 20), None)
+    if a_ is None: print('pluie dans l’heure : pas d’image 10 à 20 min avant'); return
+    dm = (T - tt(a_)).total_seconds() / 60; a, b = lit(a_), lit(L[-1])
+    q = lambda z: cv2.GaussianBlur(cv2.resize((z * 255).astype('uint8'), (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 2)
+    fl = cv2.calcOpticalFlowFarneback(q(a), q(b), None, .5, 4, 25, 3, 7, 1.5, 0) * 4 * 5 / dm          # pixels pleine résolution par 5 min
+    # le mouvement n'est fiable que là où il pleut : on l'étend autour (moyenne pondérée par la pluie, ~60 km), sinon mouvement moyen de la carte
+    w = cv2.resize(np.maximum(a, b), (W // 4, H // 4), interpolation=cv2.INTER_AREA).astype('f4'); w = (w > .02) * (.2 + w)
+    if w.sum() < 50: fl[:] = 0
+    else:
+        g = (fl * w[..., None]).reshape(-1, 2).sum(0) / w.sum(); sw = cv2.GaussianBlur(w, (0, 0), 20)
+        fl = (cv2.GaussianBlur(fl * w[..., None], (0, 0), 20) + 1e-3 * g) / (sw + 1e-3)[..., None]
+    fl = cv2.resize(fl, (W, H))
+    C = json.load(open(f_com)); la = np.array([c[3] for c in C], 'f8'); lo = np.array([c[4] for c in C], 'f8')
+    xs = np.round((lo + 12.6) * K - .5).astype(int); ys = np.round((my(51.5) - my(la)) * K - .5).astype(int); ok = (xs >= 0) & (xs < W) & (ys >= 0) & (ys < H)
+    xs, ys = np.clip(xs, 0, W - 1), np.clip(ys, 0, H - 1)
+    gx, gy = np.meshgrid(np.arange(W, dtype='f4'), np.arange(H, dtype='f4')); x0 = Z2R(b).astype('f4'); o = np.zeros((len(C), 12), 'uint8')
+    for k in range(1, 13):
+        x = cv2.remap(x0, gx - fl[..., 0] * k, gy - fl[..., 1] * k, cv2.INTER_LINEAR, borderValue=0)
+        x = cv2.GaussianBlur(x, (0, 0), .6 + .15 * k) * (1 - .015 * k)                      # plus flou et un peu plus faible avec l'échéance
+        x = cv2.dilate(x, np.ones((5, 5), np.uint8))                                          # maximum à ~1,5 km autour de la mairie
+        v = np.where(ok, x[ys, xs], 0); v[v < .1] = 0; o[:, k - 1] = np.clip(np.round(v * 10), 0, 255)
+    json.dump(dict(t=T.strftime('%Y-%m-%dT%H:%MZ'), pas=5, n=12, debut=5, b64=base64.b64encode(o.tobytes()).decode()), open(f'{D}/pluie1h.json', 'w'), separators=(',', ':'))
+    print('pluie dans l’heure :', len(C), 'communes ; pluie dans l’heure pour', round(100 * float((o.max(1) > 0).mean()), 1), '% ; max', o.max() / 10, 'mm/h ; déplacement', round(float(np.hypot(*fl.reshape(-1, 2).T).mean()) * 12, 1), 'px/h', flush=True)
+
 def main():
     t0 = time.time(); P = paquet()
     for n, b in sorted(P.items()):
@@ -77,6 +107,8 @@ def main():
     L = L[-36:]; ts = [dt.datetime.strptime(os.path.basename(f)[:12], '%Y%m%d%H%M').strftime('%Y-%m-%dT%H:%MZ') for f in L]; im = [base64.b64encode(open(f, 'rb').read()).decode() for f in L]
     P = []   # radar prolongé : mis de côté (la carte radar montre seulement ce qui a été observé)
     json.dump(dict(t=ts + [t.strftime('%Y-%m-%dT%H:%MZ') for t, _ in P], obs=len(ts), i=im + [base64.b64encode(b).decode() for _, b in P]), open(f'{D}/radar.json', 'w'), separators=(',', ':'))
+    try: pluie1h(L)
+    except Exception as e: print('pluie dans l’heure : échec', repr(e)[:200])
     print('radar :', len(L), 'images, de', ts[0], 'à', ts[-1], 'en', round(time.time() - t0), 's', flush=True)
 
 if __name__ == '__main__': main()
