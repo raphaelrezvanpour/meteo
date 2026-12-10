@@ -252,6 +252,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     try: debiaise(S, TS, None, zA, la, lo)
     except Exception as e: print('biais non corrigés :', repr(e)[:150], flush=True)
     if obs: recale(S, TS, obs, zA, la, lo)
+    if obs:   # prévision finale aux stations, ramenée à leur altitude : la page compare au relevé frais et reporte l'écart sur les lieux à moins de 7 km
+        try:
+            i0 = obs['i0']; n = len(obs['t']); zs = np.asarray(zA[i0:i0 + n], 'f8'); H = [k for k, T in enumerate(TS) if T <= R0 + dt.timedelta(hours=13)]
+            V = np.array([np.asarray(S['t'][k][i0:i0 + n], 'f8') + GR * (np.nan_to_num(zs, nan=0) - obs['z']) * np.isfinite(zs) for k in H])
+            json.dump(dict(t0=iso(TS[H[0]]), s=[[round(float(obs['la'][j]), 4), round(float(obs['lo'][j]), 4), round(float(obs['z'][j])), [round(float(x), 1) for x in V[:, j]]] for j in range(n)]),
+                      open('sortie/stmod.json', 'w'), separators=(',', ':'))
+            print('prévision aux stations :', n, 'stations,', len(H), 'heures', flush=True)
+        except Exception as e: print('prévision aux stations non écrite :', repr(e)[:150], flush=True)
     # la température a pu bouger (mélange, recalage) : on garde le partage pluie / neige d'AROME, ajusté seulement dans le sens du changement
     for i in range(nH):
         r_, t_ = np.asarray(S['r'][i]), np.asarray(S['t'][i]); sm = np.where(r_ > .05, np.clip(np.asarray(S['n'][i]) / np.maximum(r_, 1e-3), 0, 1), 0); fT = np.clip((2.5 - t_) / 3, 0, 1); dt_ = t_ - T0[i]
