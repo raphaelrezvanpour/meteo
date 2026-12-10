@@ -31,10 +31,17 @@ jobs:
         run: |
           mkdir -p biais; git fetch -q --depth 1 origin historique && git show FETCH_HEAD:biais/biais.json > biais/biais.json || rm -f biais/biais.json
           if [ $(date -u +%H) -lt 3 ] || [ ! -s biais/biais.json ]; then python outils/apprendre.py; fi
-      - run: git fetch -q --depth 1 origin donnees && mkdir -p precedent && git archive FETCH_HEAD | tar -x -C precedent || true
+      - run: (git fetch -q --depth 1 origin donnees-essai || git fetch -q --depth 1 origin donnees) && mkdir -p precedent && git archive FETCH_HEAD | tar -x -C precedent || true
       - run: python collecte.py 2>&1 | tail -40
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Prévisions d'essai (branche donnees-essai, pour la version /essai/ du site)
+        if: always()
+        run: |
+          [ -f sortie/previsions.json ] || exit 0
+          cd sortie && rm -f instantane.pkl.gz && git init -q -b donnees-essai && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Essai $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" donnees-essai:donnees-essai
       - name: Archiver
         if: always()
         run: |

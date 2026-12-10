@@ -41,6 +41,11 @@ jobs:
           if [ -f previsions.json ]; then B=donnees; else B=erreur; fi
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" donnees:$B
       - run: python outils/assemble.py
+      - name: Version d'essai (à part, dans /essai/)
+        continue-on-error: true
+        run: bash outils/essai_site.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v3
         with: { path: public }
       - id: essai1

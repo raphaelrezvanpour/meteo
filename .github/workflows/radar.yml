@@ -6,13 +6,17 @@ on:
     - cron: '*/15 * * * *'
 permissions:
   contents: write
+  pages: write
+  id-token: write
 concurrency:
   group: radar
   cancel-in-progress: false
 jobs:
   radar:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    environment:
+      name: github-pages
     steps:
       - uses: actions/checkout@v4
         with: { ref: essai }
@@ -31,3 +35,15 @@ jobs:
           cd radar && git init -q -b radar && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Radar $(date -u +%FT%H:%MZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" radar:radar
+      # republier le site (page principale inchangée + version d'essai avec le radar frais)
+      - name: Reconstruire le site
+        run: |
+          rm -rf radar prevision; git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- site outils
+          git fetch -q --depth 1 origin donnees && mkdir -p sortie && git archive FETCH_HEAD | tar -x -C sortie
+          python outils/assemble.py && bash outils/essai_site.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: public }
+      - uses: actions/deploy-pages@v4
+        continue-on-error: true
