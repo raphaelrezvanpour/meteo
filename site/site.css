@@ -336,3 +336,5 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 @media(min-width:1181px){.hero{grid-template-columns:minmax(470px,540px) minmax(0,1fr)}}
 @media(min-width:901px) and (max-width:1180px){.hero{grid-template-columns:460px minmax(0,1fr)}}
 .hh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.hh .mj2{font-size:14px;font-weight:400;color:var(--mu,#5B6675);white-space:nowrap}
+/* fête du jour : simple ligne sous les cartes (ordinateur) */
+@media(min-width:901px){.auj .aj.fe{grid-column:1/-1;display:flex!important;flex-direction:row!important;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:0;background:none;border:0;padding:2px 2px 0;box-shadow:none}.auj .aj.fe>*{display:inline!important;margin:0!important}.auj .aj.fe strong{font-size:15px}.auj .aj.fe .ajs::before{content:"· "}}
