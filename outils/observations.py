@@ -26,7 +26,7 @@ def main():
         v, d = un(dep)
         if v is None: err[dep] = d; continue
         vers.add(v); L += [{k: x.get(k) for k in GARDE} for x in d]
-        time.sleep(1.3)   # 50 requêtes par minute au plus
+        time.sleep(.7)   # 100 requêtes par minute au plus
     if not L: sys.exit(f'aucune mesure (codes : {sorted(set(err.values()))})')
     os.makedirs('obs', exist_ok=True); f = f"obs/{dt.datetime.now(dt.timezone.utc):%Y%m%d%H}.json.gz"
     with gzip.open(f, 'wt') as o: json.dump(L, o, separators=(',', ':'))
