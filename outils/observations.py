@@ -1,7 +1,7 @@
 """Mesures des stations Météo-France (dernières 24 h, toutes les heures) -> obs/AAAAMMJJHH.json.gz.
 Sert à mesurer l'erreur de chaque modèle, à corriger ses biais et à recaler les premières heures.
 Nécessite que la clé METEOFRANCE_CLE soit abonnée à « API Package Observations »."""
-import datetime as dt, gzip, json, os, sys, time, requests
+import datetime as dt, gzip, json, os, shutil, sys, time, requests
 
 K = os.environ.get('METEOFRANCE_CLE', '')
 if not K: sys.exit('pas de clé')
@@ -30,6 +30,10 @@ def main():
     if not L: sys.exit(f'aucune mesure (codes : {sorted(set(err.values()))})')
     os.makedirs('obs', exist_ok=True); f = f"obs/{dt.datetime.now(dt.timezone.utc):%Y%m%d%H}.json.gz"
     with gzip.open(f, 'wt') as o: json.dump(L, o, separators=(',', ':'))
+    shutil.copy(f, 'obs/dernieres.json.gz')
+    try:   # liste des stations (altitude), API « Données d'observation »
+        r = requests.get('https://public-api.meteofrance.fr/public/DPObs/v2/liste-stations', headers=H, timeout=60); r.raise_for_status(); open('obs/stations.csv', 'wb').write(r.content)
+    except Exception as e: print('liste des stations indisponible :', repr(e)[:120])
     print('observations :', len(L), 'mesures,', len({x['geo_id_insee'] for x in L}), 'stations, API', vers, 'en', round(time.time() - t0), 's ;', len(err), 'départements en erreur', flush=True)
 
 if __name__ == '__main__': main()

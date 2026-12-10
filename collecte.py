@@ -147,6 +147,26 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
             Image.fromarray(X[dep == d]).save(f'{OUT}/{dos}/{d}.webp', lossless=True, quality=100, method=4); n += 1
         print(dos, ':', len(L), 'points en', n, 'départements,', round(sum(os.path.getsize(f'{OUT}/{dos}/{f}') for f in os.listdir(f'{OUT}/{dos}')) / 1e6, 1), 'Mo', flush=True)
     print('communes et sommets en', round(time.time() - t0), 's', flush=True)
+def stations_obs():
+    """Dernières mesures des stations Météo-France (obs/dernieres.json.gz, moins de 3 h) -> points supplémentaires pour recaler les premières heures."""
+    import gzip, csv
+    f = 'obs/dernieres.json.gz'
+    if not os.path.exists(f) or time.time() - os.path.getmtime(f) > 3 * 3600: return None
+    alt = {}
+    if os.path.exists('obs/stations.csv'):
+        for r in csv.reader(open('obs/stations.csv', encoding='latin-1'), delimiter=';'):
+            try: alt[r[0]] = float(r[5])
+            except (ValueError, IndexError): pass
+    last = {}
+    for x in json.load(gzip.open(f, 'rt')):
+        if x.get('t') is None or x.get('lat') is None or x['geo_id_insee'] not in alt: continue
+        v = x['validity_time']
+        if x['geo_id_insee'] not in last or v > last[x['geo_id_insee']]['validity_time']: last[x['geo_id_insee']] = x
+    L = [x for x in last.values() if 41 < x['lat'] < 51.5 and -5.5 < x['lon'] < 10]
+    if not L: return None
+    print('stations mesurées :', len(L), flush=True)
+    return dict(la=np.array([x['lat'] for x in L]), lo=np.array([x['lon'] for x in L]), z=np.array([alt[x['geo_id_insee']] for x in L]),
+                T=[dt.datetime.fromisoformat(x['validity_time'].replace('Z', '+00:00')) for x in L], t=np.array([x['t'] - 273.15 for x in L]))
 def stabilite(jours, CO, SO, nV):
     """Compare avec la prévision précédente (dossier precedent/, la dernière publiée) : si chaque nouveau run change d'avis, la confiance baisse."""
     P = 'precedent'
@@ -155,7 +175,7 @@ def stabilite(jours, CO, SO, nV):
     if 't' not in jc or 'tp' not in jc or not pj.get('pas'): return
     nh, pp = m['heures'], pj['pas']; cc = (m.get('communes') or {}).get('cles') or []; n = len(pp); off = len(cc) * nh
     def dec(X, k): b = X[:, off + jc.index(k) * n: off + (jc.index(k) + 1) * n].astype('f4'); return b / 3 - 40 if k == 't' else (np.exp(b / 255 * np.log(2001)) - 1) / 10
-    N = nV + len(CO) + len(SO); Tp, Pp = np.full((N, n), np.nan, 'f4'), np.full((N, n), np.nan, 'f4')
+    N = len(jours['t']); Tp, Pp = np.full((N, n), np.nan, 'f4'), np.full((N, n), np.nan, 'f4')
     Tp[:nV], Pp[:nV] = np.array(pj['t'], 'f4')[:nV], np.array(pj['tp'], 'f4')[:nV]
     for dos, a, L in (('c', nV, CO), ('s', nV + len(CO), SO)):
         if not len(L): continue
@@ -176,6 +196,9 @@ def stabilite(jours, CO, SO, nV):
     jours['u'] = [[round(float(x), 1) for x in r] for r in U]; print('stabilité : comparé au run', pj['run'], 'sur', k, 'échéances', flush=True)
 def main():
     run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); CO = json.load(open('site/communes.json')); SO = json.load(open('site/sommets.json')) if os.path.exists('site/sommets.json') else []; nV = len(V); la, lo = np.array([v['la'] for v in V] + [c[3] for c in CO] + [p[3] for p in SO]), np.array([v['lo'] for v in V] + [c[4] for c in CO] + [p[4] for p in SO])
+    try: OB = stations_obs()
+    except Exception as e: print('mesures indisponibles :', repr(e)[:150], flush=True); OB = None
+    if OB: OB['i0'] = len(la); la, lo = np.r_[la, OB['la']], np.r_[lo, OB['lo']]   # les stations, en fin de liste (jamais publiées)
     bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch'.split()}, {}, None, None, None, None, None, [], []
     import montagne; mont, ntot = montagne.Arome(), 0
     def heure(h): return h, [telecharge(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2', 'SP3')]
@@ -216,7 +239,7 @@ def main():
     except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: jours = semaine(la, lo)
     except Exception as e: print('7 jours indisponibles :', repr(e), flush=True); jours = None
-    try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz')
+    try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, obs=OB, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz')
     except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None
     try: stabilite(jours, CO, SO, nV)
     except Exception as e: print('stabilité indisponible :', repr(e)[:200], flush=True)

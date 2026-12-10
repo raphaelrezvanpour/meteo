@@ -32,6 +32,12 @@ jobs:
       - name: Reprendre la prévision précédente (pour mesurer la stabilité d'un run à l'autre)
         if: github.event_name != 'push'
         run: git fetch -q --depth 1 origin donnees && mkdir -p precedent && git archive FETCH_HEAD | tar -x -C precedent || true
+      - name: Mesures des stations (recalage des premières heures)
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: python outils/observations.py
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
       - if: github.event_name != 'push'
         run: python collecte.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
         shell: bash

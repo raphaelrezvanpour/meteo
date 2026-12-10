@@ -136,7 +136,37 @@ def relief_ifs(run_ifs, la, lo):
 
 # ---------------- le mélange
 GR = .0065   # baisse de température avec l'altitude, °C par mètre
-def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None):
+def recale(S, TS, ob, zA, la, lo):
+    """Recalage des premières heures sur la dernière mesure : écart mesure - prévision aux stations, étendu aux points voisins
+    (moins de 25 km, altitude proche), effacé progressivement en 6 h environ."""
+    from scipy.spatial import cKDTree
+    i0 = ob['i0']; n = len(ob['t']); idx = np.arange(i0, i0 + n); R0 = TS[0] - dt.timedelta(hours=1); e = np.full(n, np.nan); To = max(ob['T'])
+    for k in range(n):
+        h = int(round((ob['T'][k] - R0).total_seconds() / 3600)) - 1
+        if 0 <= h < len(TS) and (To - ob['T'][k]).total_seconds() <= 3 * 3600:
+            f = S['t'][h][idx[k]] + GR * (zA[idx[k]] - ob['z'][k])   # prévision ramenée à l'altitude de la station
+            if abs(zA[idx[k]] - ob['z'][k]) < 250: e[k] = ob['t'][k] - f
+    ok = np.isfinite(e) & (np.abs(e) < 8)
+    if ok.sum() < 20: print('recalage : trop peu de stations', int(ok.sum()), flush=True); return
+    X = lambda a, o: np.c_[np.radians(a) * 6371, np.radians(o) * 6371 * np.cos(np.radians(46.5))]
+    sx, se, sz = X(ob['la'][ok], ob['lo'][ok]), e[ok], ob['z'][ok]; arb = cKDTree(sx)
+    P = X(la, lo); L = arb.query_ball_point(P, 25); E = np.zeros(len(la))
+    for p, vs in enumerate(L):
+        if not vs: continue
+        vs = np.array(vs); d = np.hypot(*(sx[vs] - P[p]).T); w = np.exp(-d / 10) * np.exp(-np.abs(sz[vs] - zA[p]) / 150)
+        E[p] = (w * se[vs]).sum() / (w.sum() + .3)   # peu de stations proches ou lointaines : correction réduite
+    # contrôle honnête : chaque station corrigée sans elle-même (laisser-un-dehors)
+    loo = []
+    for k, x in enumerate(sx):
+        vs = [v for v in arb.query_ball_point(x, 25) if v != k]
+        if vs: vs = np.array(vs); d = np.hypot(*(sx[vs] - x).T); w = np.exp(-d / 10) * np.exp(-np.abs(sz[vs] - sz[k]) / 150); loo.append(abs(se[k] - (w * se[vs]).sum() / (w.sum() + .3)))
+    print('recalage :', int(ok.sum()), 'stations, écart moyen mesure-prévision', round(float(np.mean(np.abs(se))), 2), '°C ->', round(float(np.mean(loo)), 2), '°C après recalage (stations voisines seules)', flush=True)
+    for i, T in enumerate(TS):
+        dh = (T - To).total_seconds() / 3600; f = 1 if dh <= 0 else np.exp(-dh / 3)
+        if f < .03: break
+        S['t'][i] = S['t'][i] + f * E
+
+def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None):
     """Modifie S (horaire AROME) et jours (IFS) en place. Renvoie les tendances GEFS (ou None)."""
     t0 = time.time(); R0 = heure(run); zA = None; info = {}
     for nom, f in [('za', lambda: relief_arome(run, la, lo)), ('arp', lambda: arpege(la, lo)), ('icon', lambda: icon_eu(la, lo)), ('gfs', lambda: gfs(la, lo)), ('gefs', lambda: gefs(la, lo)),
@@ -184,6 +214,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None):
         fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), 0)
         S['r'][i] = S['r'][i] * f[i]; S['n'][i] = S['r'][i] * fr
     S['pq'] = [np.round(100 * vu[i] / nb[i]) for i in range(nH)]
+    if obs: recale(S, TS, obs, zA, la, lo)
     if nA:
         for s, nom in ((A, 'arp'), (I, 'icon')):
             if s is not None:
