@@ -255,7 +255,7 @@ const pluie1h = (c, S, k0) => { if (!P1H) return null; const t0 = Date.parse(P1H
   const d0 = (P1H.debut ?? 0) * 6e4, o = Math.max(0, Math.ceil((now - t0 - d0) / pas - .5)), v = Array.from(P1H.u.subarray(i * n + o, i * n + n), x => x / 10), deb = t0 + d0 + o * pas, ne = S.n[k0] > S.r[k0] * .5 || S.tt[k0] <= .5, mot = ne ? 'Neige' : 'Pluie', w = v.map(x => x >= .2), a = w.indexOf(true);
   if (v.length < 4) return null; if (a < 0) return { sec: true, ne, fin: v.length >= 11 ? '' : hmn(deb + (v.length - 1) * pas) };
   const f = w.indexOf(false, a), mx = Math.max(...v.slice(a, f < 0 ? undefined : f)), it = mx < 2.5 ? 'faible' : mx < 7.6 ? 'modérée' : 'forte';
-  return { v, ne, deb, pas, txt: a === 0 ? html`<strong>${mot} en cours</strong>, ${it}${f < 0 ? (v.length >= 11 ? ', toute l’heure' : `, au moins jusqu’à ${hmn(deb + (v.length - 1) * pas)}`) : html`, jusqu’à ${hmn(deb + f * pas)}`}` : html`<strong>${mot} dans ${Math.max(5, Math.round((deb + a * pas - now) / 3e5) * 5)}${NB}min</strong>, ${it}` }; };
+  return { v, ne, deb, pas, txt: a === 0 ? html`<strong>${mot} ${it}</strong> ${f < 0 ? (v.length >= 11 ? 'toute l’heure' : `jusqu’à ${hmn(deb + (v.length - 1) * pas)}`) : `jusqu’à ${hmn(deb + f * pas)}`}` : html`<strong>${mot} ${it}</strong> dans ${Math.max(5, Math.round((deb + a * pas - now) / 3e5) * 5)}${NB}min` }; };
 const GOUTTE = 'M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z';
 const PH = ({ c, S, k0 }) => { const p = pluie1h(c, S, k0); if (!p) return null;
   if (p.sec) return null;

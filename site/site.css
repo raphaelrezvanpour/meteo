@@ -325,3 +325,4 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 /* grosse température : °C petit, en haut ; détails sur une ligne */
 .big b .dg{font-size:.32em;font-weight:500;letter-spacing:0;vertical-align:top;position:relative;top:.25em;margin-left:.08em;color:#3E4B5A}
 .dt{display:flex;flex-wrap:wrap;gap:4px 12px!important;margin:12px 0 4px!important}.dt div{display:flex;align-items:baseline;gap:4px}.dt dt{font-size:12.5px}.dt dd{font-size:14.5px!important;gap:2px!important}.dt small{font-size:12px!important}
+.ph p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
