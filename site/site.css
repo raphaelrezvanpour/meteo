@@ -167,7 +167,7 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 
 .per{padding-top:6px}.per>div:first-child{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .pr{display:flex;flex-direction:column;align-items:center;gap:1px;padding:10px 2px;border:0;border-radius:10px;background:#F2F5F8;text-align:center;line-height:1.25}
-.pr>span:first-of-type{order:1;min-height:36px;display:flex;align-items:center}.pr>span:first-of-type strong{font-size:13.5px;font-weight:600;letter-spacing:-.01em}.pr>span:first-of-type .mu{display:none}
+.pr>.pl{order:1;min-height:36px;display:flex;align-items:center}.pr>.pl strong{font-size:13.5px;font-weight:600;letter-spacing:-.01em}.pr>.pl .mu{display:none}
 .pr img{order:2;width:38px;height:38px;margin:2px 0}.pr .t{order:3;text-align:center;font-size:25px}.pr .m{order:4;text-align:center;font-size:12.5px;white-space:normal}
 @media(max-width:900px){.per{padding-top:10px}.pr:first-child{border:0}}
 /* sur ordinateur, les tuiles prennent la hauteur libre à côté de la carte */
@@ -307,3 +307,5 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .ph .phl span{color:#536070;font-size:11.5px}
 
 .plus2 .pw0{margin-right:4px}
+
+.pr .icv{order:2;margin:2px 0}.pr .icv img{margin:0}.pr .icv img+img{width:17px;height:17px}
