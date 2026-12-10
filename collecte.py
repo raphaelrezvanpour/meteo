@@ -131,6 +131,7 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
         if dos == 's':   # sommets : le modèle voit un relief lissé ; on ramène la température à l'altitude vraie (-0,65° / 100 m) et on refait pluie ou neige
             ze, zm, zi = (np.array([p[i] or p[2] for p in L], 'f4')[:, None] for i in (2, 6, 7))
             try:   # relief réel du modèle AROME (champ « h » du paquet SP2 à 0,025°), à défaut le relief lissé calculé à part
+                if os.environ.get('REJOUER'): raise RuntimeError('rejeu local : relief lissé')
                 o = lire(telecharge(chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'}); oro = next(iter(o.values())); za = en(oro, np.array([p[3] for p in L]), np.array([p[4] for p in L]))[:, None]
                 print('relief AROME : max', round(float(np.nanmax(oro))), 'm ; Croix de Chamrousse', [round(float(za[i, 0])) for i, p in enumerate(L) if p[0] == 'Croix de Chamrousse'], 'contre', [p[6] for p in L if p[0] == 'Croix de Chamrousse'], flush=True)
                 if np.nanmax(oro) > 2500: zm = za
