@@ -53,6 +53,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         run: python outils/plus.py
+      - name: Fête du jour (calendrier des saints, data.gouv.fr)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python outils/fetes.py
       - name: Prévisions d'essai (branche donnees-essai, pour la version /essai/ du site)
         if: always()
         run: |
