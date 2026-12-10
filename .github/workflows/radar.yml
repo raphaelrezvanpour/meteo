@@ -35,7 +35,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 4
         run: |
-          mkdir -p obs && (git fetch -q --depth 1 origin donnees-essai && git show FETCH_HEAD:stations.csv > obs/stations.csv) || true
+          mkdir -p obs && (git fetch -q --depth 1 origin donnees-essai && git show FETCH_HEAD:stations.csv > obs/stations.csv && git show FETCH_HEAD:obs.json > obs/horaire.json) || true
           python outils/obs_frais.py
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
