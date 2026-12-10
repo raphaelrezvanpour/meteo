@@ -128,6 +128,16 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
         os.makedirs(f'{OUT}/{dos}', exist_ok=True); H = {k: (np.array(S[k])[:, a:b].T.astype('f4') if S.get(k) else np.zeros((b - a, len(S['t'])), 'f4')) for k in CC}
         J = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.zeros((b - a, len(jours['pas'])), 'f4')) for k in JC} if jours else None
         TT = {k: np.array(tend[k][a:b], 'f4') for k in TC} if tend else None
+        if dos == 'c' and len(L[0]) > 6:   # communes : prévision ramenée à l'altitude du village (le relief du modèle peut être bien plus haut ou plus bas)
+            try:
+                import modeles; za = np.asarray(modeles.ZA, 'f4')[a:b, None]; zv = np.array([x[6] if len(x) > 6 and x[6] is not None else np.nan for x in L], 'f4')[:, None]
+                dz = np.nan_to_num(np.clip(za - zv, -800, 800)); H['t'] = H['t'] + .0065 * dz
+                sm = np.where(H['r'] > .05, np.clip(H['n'] / np.maximum(H['r'], 1e-3), 0, 1), 0.); fT = np.clip((2.5 - H['t']) / 3., 0, 1)
+                H['n'] = H['r'] * np.where(dz < -30, np.maximum(sm, fT), np.where(dz > 30, np.minimum(sm, fT), sm))   # village plus haut : plus de neige ; plus bas : moins
+                if J: J['t'] = J['t'] + .0065 * dz
+                if TT is not None: TT['t'] = TT['t'] + .0065 * dz; TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * dz, -40.)
+                print('communes ramenées à l\'altitude du village : écart moyen', round(float(np.mean(np.abs(dz))), 0), 'm, max', round(float(np.max(np.abs(dz))), 0), 'm', flush=True)
+            except Exception as e: print('altitude des villages non prise en compte :', repr(e)[:120], flush=True)
         if dos == 's':   # sommets : le modèle voit un relief lissé ; on ramène la température à l'altitude vraie (-0,65° / 100 m) et on refait pluie ou neige
             ze, zm, zi = (np.array([p[i] or p[2] for p in L], 'f4')[:, None] for i in (2, 6, 7))
             try:   # relief réel du modèle AROME (champ « h » du paquet SP2 à 0,025°), à défaut le relief lissé calculé à part

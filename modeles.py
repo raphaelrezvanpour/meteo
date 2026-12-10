@@ -136,6 +136,7 @@ def relief_ifs(run_ifs, la, lo):
             return map_coordinates(v, [(90 - la) / .25, ((lo + 180) % 360) / .25], order=1, mode='grid-wrap')
 
 # ---------------- le mélange
+ZA = None
 GR = .0065   # baisse de température avec l'altitude, °C par mètre
 def poids_stations(sla, slo, sz, la, lo, zA, rayon=25):
     """Matrice creuse points x stations : stations à moins de 25 km et d'altitude proche, poids rétrécis (peu de stations -> correction réduite)."""
@@ -205,6 +206,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         except Exception as e: print(nom, 'indisponible :', repr(e)[:160], flush=True); info[nom] = None
     if os.environ.get('INSTANTANE'):
         import pickle, gzip, copy; pickle.dump(dict(run=run, NH=NH, S=copy.deepcopy(S), jours=copy.deepcopy(jours), la=la, lo=lo, nA=nA, obs=obs, info=info), gzip.open(os.environ['INSTANTANE'], 'wb')); print('instantané :', os.environ['INSTANTANE'], round(os.path.getsize(os.environ['INSTANTANE']) / 1e6, 1), 'Mo', flush=True)
+    global ZA; ZA = info.get('za')   # relief AROME aux points, repris pour ramener chaque commune à l'altitude de son village
     zA, A, I, G, E, zI = info['za'], info['arp'], info['icon'], info['gfs'], info['gefs'], info['zi']
     if zA is None: return None
     def vers(src, k, T, oro=None):   # valeur d'une source à l'instant T (heure entière UTC), ramenée à l'altitude AROME pour la température
