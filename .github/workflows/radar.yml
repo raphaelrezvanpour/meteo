@@ -54,6 +54,13 @@ jobs:
       - if: steps.essai1.outcome == 'failure'
         continue-on-error: true
         uses: actions/deploy-pages@v4
+      - name: Prévisions d'essai trop vieilles (plus de 3 h) : relancer la collecte
+        if: always()
+        run: |
+          git fetch -q --depth 1 origin donnees-essai && T=$(git log -1 --format=%ct FETCH_HEAD) || T=0
+          if [ $(( $(date +%s) - T )) -gt 10800 ] && [ -z "$(gh run list --workflow historique.yml --status in_progress --json databaseId --jq '.[0].databaseId' --repo ${{ github.repository }})" ]; then gh workflow run historique.yml --ref main --repo ${{ github.repository }}; echo "collecte relancée"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
       # GitHub lance mal les tâches programmées toutes les 15 min : chaque passage relance donc le suivant lui-même, 10 min plus tard
       - name: Relancer dans 10 minutes
         if: always()
