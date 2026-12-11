@@ -204,7 +204,7 @@ def grille(dep):
 def meteo(pts, passes, jours=8):
     """{date: (T, Hr, W, pluie sur 24 h)} à 12 h UTC, tableaux alignés sur pts"""
     if SYNTH: return meteo_synth(pts, passes, jours)
-    lots = [pts[i:i + 90] for i in range(0, len(pts), 90)]
+    lots = [pts[i:i + 45] for i in range(0, len(pts), 45)]     # petits lots : les gros restent parfois bloqués 2 min chez Open-Meteo
     poids = max(1, math.ceil((passes + jours) / 14))
     pause = max(6, 60 * len(lots[0]) * poids / 500)       # reste sous 600 « appels » par minute (limite d'Open-Meteo)
     Ts, Hs, Ws, Ps, temps = [], [], [], [], None
@@ -212,7 +212,7 @@ def meteo(pts, passes, jours=8):
         if k: time.sleep(pause)
         u = ('https://api.open-meteo.com/v1/forecast?latitude=' + ','.join(str(p[0]) for p in lot) + '&longitude=' + ','.join(str(p[1]) for p in lot)
              + f'&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&past_days={passes}&forecast_days={jours}&timezone=UTC')
-        r = get(u, timeout=120, essais=4, attente=20)
+        r = get(u, timeout=45, essais=4, attente=10)
         if r is None or r.status_code != 200: raise RuntimeError(f'Open-Meteo : {None if r is None else r.status_code} {None if r is None else r.text[:200]}')
         js = r.json(); js = js if isinstance(js, list) else [js]
         for j in js:
