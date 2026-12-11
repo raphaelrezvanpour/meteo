@@ -10,7 +10,7 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
    "N": {
      "nom": "Hémisphère Nord",
      "date": "2026-12-10",
-     "v": 37.52,                       // surface enneigée des terres, millions de km² (Groenland exclu, échelle Rutgers)
+     "v": 37.52,                       // surface enneigée des terres, millions de km² (échelle Rutgers : Groenland compris ; `base` dit lequel)
      "d": 150000,                      // évolution depuis hier, km² (signé)
      "s": 416000,                      // évolution sur 7 jours, km² (signé)
      "a": -0.21,                       // écart à d'habitude (moyenne 1991-2020 de Rutgers pour la date), millions de km² (signé)
@@ -36,7 +36,8 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
                 "y": [jusqu'à aujourd'hui, une valeur par jour, millions de km²],
                 "ans": {"1967": [122 valeurs], "…": []},
                 "src": "Rutgers Global Snow Lab (hebdomadaire, interpolé au jour)"},
-     "coef": 0.93                       // coefficient IMS → Rutgers (diagnostic)
+     "coef": 1.05,                      // coefficient IMS → Rutgers (diagnostic)
+     "base": "avec le Groenland"        // ce que couvre `v`
    },
    "S": null                            // pas de données quotidiennes fiables pour l'hémisphère Sud
  },

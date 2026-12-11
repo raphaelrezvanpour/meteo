@@ -7,7 +7,7 @@ Sources (sans clé) :
   - Rutgers University Global Snow Lab : surface enneigée hebdomadaire de l'hémisphère Nord depuis fin 1966 (pour les courbes de
     toutes les années et la normale 1991-2020).
 Choix :
-  - la surface du jour vient d'IMS (terres enneigées, hors Groenland, comme Rutgers), ramenée à l'échelle de Rutgers par un
+  - la surface du jour vient d'IMS (terres enneigées, hors Groenland, ou avec, selon ce qui colle à Rutgers), ramenée à l'échelle de Rutgers par un
     coefficient calculé sur les semaines communes de l'année ; « d'habitude » = moyenne 1991-2020 de Rutgers pour la date,
     le rang compare au même jour de chaque année Rutgers (interpolée entre deux semaines) ;
   - pour les régions et le « bord habituel » de la carte : même jour des années IMS 1998 → l'an dernier ;
@@ -232,8 +232,11 @@ def rendu(n, a, G, freq=None, lw=2.0):
     img = img * (1 - s[..., None]) + C_NEIGE * s[..., None]
     # bord habituel (neige présente au moins une année sur deux ce jour-là)
     if freq is not None:
-        f = echant(freq, r, c); M = (f >= .5) & terre
-        M = ndimage.binary_opening(M, iterations=1)
+        f = echant(ndimage.gaussian_filter(freq.astype(np.float32), 1.0), r, c); M = (f >= .5) & terre
+        M = ndimage.binary_fill_holes(ndimage.binary_opening(M, iterations=1))
+        lab, nl = ndimage.label(M)
+        if nl:
+            t_ = ndimage.sum(M, lab, range(1, nl + 1)); petit = np.isin(lab, 1 + np.where(t_ < (n / 60) ** 2)[0]); M &= ~petit
         e = M ^ ndimage.binary_erosion(M, iterations=max(1, int(round(lw))))
         e &= ndimage.binary_erosion(terre, iterations=int(round(lw)) + 2)   # pas le long des côtes
         img[e] = C_BORD
@@ -504,7 +507,7 @@ def main():
     # --- textes
     hab = None if a_ is None else ('plus que d’habitude' if a_ > .3 else 'moins que d’habitude' if a_ < -.3 else 'comme d’habitude')
     tend = None if d_s is None else ('gagne du terrain' if d_s > 3e5 else 'recule' if d_s < -3e5 else 'bouge peu')
-    phr = f'La neige couvre {fr(v)} millions de km² de terres dans l’hémisphère Nord'
+    phr = f'La neige couvre {fr(v)} millions de km² de terres dans l’hémisphère Nord' + (', Groenland compris' if base_k == 'nh_gl' else '')
     if hab: phr += f', {"à peu près " if hab == "comme d’habitude" else ""}{hab} pour un {jm(d0)}' if hab != 'comme d’habitude' else ', à peu près comme d’habitude pour la saison'
     if tend: phr += f'. Sur une semaine, elle {tend}' + (f' ({"+" if d_s > 0 else "−"}{fr(abs(d_s) / 1e6)} million{"s" if abs(d_s) >= 2e6 else ""} de km²)' if abs(d_s) >= 3e5 else '')
     phr += '.'
@@ -535,7 +538,7 @@ def main():
              a=r2(a_, 2), france=r2(abs(a_) * 1e6 / FRANCE, 1) if a_ is not None else None, rang=[rang, nb_ans] if rang else None, sens=sens,
              phrase=phr, une=une, date=d0.isoformat(), carte=None, carte_hd=None, anim=[], note=note, neuf=neuf, regions=REG,
              etiq=[dict(nom=k, x=pos(la, lo)[0], y=pos(la, lo)[1], type=t) for k, (la, lo, t) in ETIQ.items()],
-             points=[], courbe=None, coef=r2(coef, 3))
+             points=[], courbe=None, coef=r2(coef, 3), base='avec le Groenland' if base_k == 'nh_gl' else 'sans le Groenland')
     # points : les régions qui bougent le plus (avec leur état)
     for r in REG:
         if r['id'] in ('alpes', 'france') or r['d'] is None or abs(r['d']) < 50000: continue
@@ -576,7 +579,7 @@ def main():
     JOUR['hemis']['N'] = o; JOUR['date'] = d0.isoformat()
     JOUR['sources'] = ('Neige : NOAA/NSIDC IMS (Interactive Multisensor Snow and Ice Mapping System, G02156), carte quotidienne de l’hémisphère Nord à 24 km, '
                        'établie par des analystes à partir de satellites et de stations. Courbes et « d’habitude » (moyenne 1991-2020) : Rutgers University Global Snow Lab, '
-                       'surface enneigée hebdomadaire depuis 1966 (Groenland exclu). Régions et bord habituel de la carte : même jour des années 1998 à ' + str(an - 1) + ' (IMS). Terres : global-land-mask.')
+                       'surface enneigée hebdomadaire de l’hémisphère Nord depuis 1966 (Groenland compris). Régions et bord habituel de la carte : même jour des années 1998 à ' + str(an - 1) + ' (IMS). Terres : global-land-mask.')
     for f in glob.glob(os.path.join(SORTIE, '*.webp')):
         if os.path.basename(f) not in FICH: os.remove(f)
     json.dump(JOUR, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), default=lambda x: x.item() if hasattr(x, 'item') else str(x))
