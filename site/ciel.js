@@ -229,7 +229,7 @@
       d += 'L' + f1(pts[pts.length - 1][0]) + ' 0Z';
       return '<clipPath id="' + id + '"><path d="' + chemin(pts, false) + '"/></clipPath><path d="' + d + '" fill="' + col + '" opacity="' + op + '" clip-path="url(#' + id + ')"/>';
     }
-    var L1 = crete(hp * .42, hp * .5, Math.round(w / 130), true, 1.6, 7), L2 = crete(hp * .58, hp * .42, Math.round(w / 170), true, 1.2, 8),
+    var L1 = crete(hp * .42, hp * .5, Math.round(w / 240), true, 1.6, 7), L2 = crete(hp * .58, hp * .42, Math.round(w / 330), true, 1.2, 8),
       L3 = crete(hp * .74, hp * .2, Math.round(w / 260), false, .5, 12), L4 = crete(hp * .9, hp * .1, Math.round(w / 300), false, .3, 14);
     var s = '<svg width="' + w + '" height="' + hp + '" viewBox="0 0 ' + w + ' ' + hp + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + hp + 'px;display:block;overflow:hidden"><defs>';
     s += '<filter id="' + gid + 'M" x="-5%" y="-200%" width="110%" height="500%"><feGaussianBlur stdDeviation="9"/></filter>';
