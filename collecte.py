@@ -215,6 +215,10 @@ def main():
     if OB: OB['i0'] = len(la); la, lo = np.r_[la, OB['la']], np.r_[lo, OB['lo']]   # les stations, en fin de liste (jamais publiées)
     bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch or gl'.split()}, {}, None, None, None, None, None, [], []
     import montagne; mont, ntot = montagne.Arome(), 0
+    try:   # limite pluie-neige locale : relief du modèle en grille (0,025°)
+        oro = lire(telecharge(chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'}); Zo = next(iter(oro.values())); g0a, g0b, gdj, gdi, gsg = GRILLE[Zo.shape]
+        import lpn; LP = lpn.LPN(Zo, g0a + gsg * gdj * np.arange(Zo.shape[0]), g0b + gdi * np.arange(Zo.shape[1]), en); print('limite pluie-neige : relief', Zo.shape, flush=True)
+    except Exception as e: print('limite pluie-neige : relief indisponible', repr(e)[:150], flush=True); LP = None
     def heure(h): return h, [telecharge(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2', 'SP3')]
     with ThreadPoolExecutor(4) as ex:
         for h, fs in ex.map(heure, range(1, NH + 1)):
@@ -244,11 +248,15 @@ def main():
             val['or'] = np.clip(orx, 0, 1) * 100   # risque d'orage (%) : grésil dans un air instable, comme pour la carte
             if 'rh' in C: val['h'] = C['rh']
             if 'snow' in C: sg = C['snow'] + C.get('grau', 0); val['n'] = d('n', sg); prec['n'] = sg   # neige + grésil : tous deux tombent « blancs »
+            if LP is not None: LP.heure(r, val['n']) if 'n' in val else LP.vide()
             for k, x in val.items(): S[k].append(en(x, la, lo))
             S['a'].append(np.degrees(np.arctan2(-en(u, la, lo), -en(v, la, lo))) % 360 if u is not None else en(C['wd'], la, lo))
     Z = pluie(NH, rav, rav, gav, oav, oav); FP.append(flux(zav * 1.4, Z * 1.4)); FX = [np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in (a, b)]) for a, b in zip(FP, FN)]
     Image.fromarray(np.clip(np.vstack(FX) + 128, 0, 255).round().astype('uint8')).convert('RGB').save(f'{OUT}/flux.webp', lossless=True, quality=80)
     print('cartes en', round(time.time() - t0), 's', flush=True)
+    if LP is not None:
+        try: LP.ecrit(f'{OUT}/lpn.json', (dt.datetime.fromisoformat(run.replace('Z', '+00:00')) + dt.timedelta(hours=1)).strftime('%Y-%m-%dT%H:00:00Z'))
+        except Exception as e: print('limite pluie-neige : écriture impossible', repr(e)[:150], flush=True)
     arr = lambda k, i: [round(float(x[i]), 1) if k in ('r', 'n', 't', 'gl') else int(round(float(x[i]))) for x in S[k]]
     try: json.dump(montagne.calcule(run, NH, mont), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
     except Exception as e: print('montagne indisponible :', repr(e), flush=True)
