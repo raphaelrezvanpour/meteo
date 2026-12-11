@@ -45,7 +45,7 @@ def compact(t, S):
     return {'t': t, 's': out}
 
 def main():
-    dest = sys.argv[2] if len(sys.argv) > 2 else 'sortie/skiradar.json'
+    dest = sys.argv[2] if len(sys.argv) > 2 else os.environ.get('SKIRADAR_SORTIE', 'sortie/skiradar.json')
     try:
         if len(sys.argv) > 1:
             j = json.load(open(sys.argv[1], encoding='utf-8')); S = j if isinstance(j, list) else j.get('stations') or []; t = None if isinstance(j, list) else j.get('generatedAt')
