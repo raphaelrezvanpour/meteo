@@ -25,6 +25,8 @@ jobs:
       - name: Reprendre la branche sable (historique, résumés de la veille, frontières)
         run: |
           mkdir -p sortie_sable && (git fetch -q --depth 1 origin sable && git archive FETCH_HEAD | tar -x -C sortie_sable) || echo "première fois, pas encore de branche sable"
+      - name: Prévisions de pluie d'Embellie (branche donnees)
+        run: (git fetch -q --depth 1 origin donnees && git show FETCH_HEAD:previsions.json > previsions_meteo.json) || echo "pas de prévisions Embellie"
       - run: python outils/sable.py 2>&1 | tee journal_sable.txt; exit ${PIPESTATUS[0]}
         shell: bash
         env:
