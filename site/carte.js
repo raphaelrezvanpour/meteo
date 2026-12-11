@@ -5,7 +5,7 @@ in vec2 a; uniform vec4 vue; out vec2 p; void main(){ p = vue.xy + (a*.5+.5)*vec
 const FS = `#version 300 es
 precision highp float; in vec2 p; out vec4 o;
 uniform sampler2D A,B,F,T,J,N,P,C,D,Q,TA,TB; uniform float u,n,n2,cs,ox,ut,nt,tm,px; uniform int L; uniform vec2 fl,sol;
-#define VAR 2
+#define VAR 1
 
 float hs(vec2 q){ return fract(sin(dot(q, vec2(127.1,311.7)))*43758.5453); }
 vec2 hs2(vec2 q){ return vec2(hs(q), hs(q+17.3)); }
