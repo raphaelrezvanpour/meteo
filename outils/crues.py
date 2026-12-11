@@ -141,8 +141,9 @@ def vigilance():
             pr = f.get('properties') or {}; L = lignes_geom(f.get('geometry'))
             n = niveau_de(pr)
             if not L or n is None: continue
-            nom = pr.get('LbEntVigiCru') or pr.get('libelle') or pr.get('nom') or pr.get('LbTronVigiCru') or ''
-            T.append(dict(nom=nom, niv=n, lignes=L, code=pr.get('CdEntVigiCru')))
+            nom = pr.get('lbentcru') or pr.get('LbEntCru') or pr.get('LbEntVigiCru') or pr.get('libelle') or pr.get('nom') or pr.get('LbTronVigiCru') or ''
+            if n >= 2 and not any(t['niv'] >= 2 for t in T): log('  vigicrues : premier tronçon en couleur :', {k: v for k, v in pr.items()})
+            T.append(dict(nom=nom, niv=n, lignes=L, code=pr.get('CdEntCru') or pr.get('CdEntVigiCru')))
         if T: return T
         log('  vigicrues : pas de niveau lisible dans', u)
     return None
@@ -183,21 +184,20 @@ def du(art, nom): return f'de l’{nom}' if art.endswith('’') else ('du ' + no
 
 def hub(chemin, params, ver='v2', **k):
     return get(f'{HUB}/{ver}/hydrometrie/{chemin}', params, **k)
-def obs_tr(code, grandeur, jours=31):
-    """séries temps réel (Hub'Eau) : [(datetime, valeur)] triées, hauteur en m, débit en m³/s"""
-    deb = (NOW - dt.timedelta(days=jours)).strftime('%Y-%m-%dT%H:%M:%SZ')
-    for ver in ('v2', 'v1'):
-        p = dict(code_entite=code, grandeur_hydro=grandeur, date_debut_obs=deb, size=20000, fields='date_obs,resultat_obs', sort='asc')
-        if ver == 'v2': p['timestep'] = 60
-        j = hub('observations_tr', p, ver=ver, timeout=90, essais=2)
+def obs_tr(code, grandeur, jours=29):
+    """séries temps réel (Hub'Eau v2, un mois au plus) : [(datetime, valeur)] triées, hauteur en m, débit en m³/s"""
+    deb = (NOW - dt.timedelta(days=min(jours, 29))).strftime('%Y-%m-%dT%H:%M:%SZ')
+    for pas in (60, None):
+        p = dict(code_entite=code, grandeur_hydro=grandeur, date_debut_obs=deb, size=20000, fields='date_obs,resultat_obs')
+        if pas: p['timestep'] = pas
+        j = hub('observations_tr', p, timeout=90, essais=2, bavard=pas is None)
         if j and j.get('data'):
             out = []
             for o in j['data']:
-                try: out.append((dt.datetime.fromisoformat(o['date_obs'].replace('Z', '+00:00')), float(o['resultat_obs'])))
+                try: out.append((dt.datetime.fromisoformat(o['date_obs'].replace('Z', '+00:00')), float(o['resultat_obs']) / 1000.0))   # mm → m ; L/s → m³/s
                 except Exception: pass
-            out.sort()
-            k = 1000.0   # hauteur en mm → m ; débit en L/s → m³/s
-            return [(t, v / k) for t, v in out]
+            out.sort(); return out
+        if j is not None: return []   # réponse valide mais vide : la station ne mesure pas cette grandeur
     return []
 def choisir_station(r):
     """code de station hydrométrique pour (rivière, ville) : code connu, sinon recherche dans un carré autour de la ville"""
@@ -230,7 +230,7 @@ def debit_habituel(code, mois):
     if not e or (NOW - dt.datetime.fromisoformat(e['le'])).days > 30:
         vals = None
         for ent in (code, code[:8]):
-            for ver in ('v2', 'v1'):
+            for ver in ('v2',):
                 j = hub('obs_elab', dict(code_entite=ent, grandeur_hydro_elab='QmM', date_debut_obs_elab='1960-01-01', size=20000, fields='date_obs_elab,resultat_obs_elab'), ver=ver, timeout=90, essais=2)
                 if j and j.get('data'):
                     vals = {}
@@ -262,7 +262,7 @@ def rivieres():
     out = []
     for r in RIVIERES:
         rid, riv, art, ville, lo, la, code, crues = r
-        if time.time() - T0 > 420: log('  rivières : temps écoulé, on s’arrête là'); break
+        if time.time() - T0 > 360: log('  rivières : temps écoulé, on s’arrête là'); break
         try:
             if SYNTH:
                 R = random.Random(rid); base = R.uniform(1, 4); amp = R.uniform(.2, 1.5)
@@ -305,27 +305,31 @@ def nappes(deps):
             if c: p = min(.99, max(.01, R.betavariate(2, 2.6))); pts.append(dict(dep=f['properties']['code'], lo=c[0], la=c[1], p=p, cl=classe(p)))
         return pts
     choix = lit('nappes_stations.json', {})
-    if not choix.get('le') or (NOW - dt.datetime.fromisoformat(choix['le'])).days > 30:
-        st = {}
-        for f in deps['features']:
+    if not choix.get('le') or (NOW - dt.datetime.fromisoformat(choix['le'])).days > 30: choix = dict(le=NOW.isoformat(), st={}, fait=[])
+    reste = [f for f in deps['features'] if f['properties']['code'] not in choix.get('fait', [])]
+    if reste:
+        st = choix.setdefault('st', {}); fait = choix.setdefault('fait', [])
+        for f in reste:
+            if time.time() - T0 > 720: log('  nappes : choix des stations interrompu (temps), suite au prochain passage'); break
             cd = f['properties']['code']
             j = get(f'{NAP}/stations', dict(code_departement=cd, size=500, format='json', fields='code_bss,date_debut_mesure,date_fin_mesure,nb_mesures_piezo,x,y,libelle_pe'), timeout=60, essais=2)
+            if j is None: continue
             best = None
-            for s in (j or {}).get('data', []):
+            for s_ in j.get('data', []):
                 try:
-                    d0, d1 = s.get('date_debut_mesure') or '9999', s.get('date_fin_mesure') or '0000'
+                    d0, d1 = s_.get('date_debut_mesure') or '9999', s_.get('date_fin_mesure') or '0000'
                     if d0 > '2000-01-01' or d1 < (NOW - dt.timedelta(days=75)).strftime('%Y-%m-%d'): continue
-                    sc = (s.get('nb_mesures_piezo') or 0)
-                    if best is None or sc > best[0]: best = (sc, s)
+                    sc = (s_.get('nb_mesures_piezo') or 0)
+                    if best is None or sc > best[0]: best = (sc, s_)
                 except Exception: pass
             if best: st[cd] = dict(code=best[1]['code_bss'], lo=best[1].get('x'), la=best[1].get('y'), nom=best[1].get('libelle_pe'))
-            if time.time() - T0 > 300: break
-        if st: choix = dict(le=NOW.isoformat(), st=st); ecrit('nappes_stations.json', choix)
-        log(f'  nappes : {len(st)} stations choisies (une par département)')
+            fait.append(cd)
+        ecrit('nappes_stations.json', choix)
+        log(f'  nappes : {len(st)} stations choisies ({len(fait)} départements examinés sur {len(deps["features"])})')
     stats = lit('nappes_stats.json', {})
     pts = []
     for cd, s in (choix.get('st') or {}).items():
-        if time.time() - T0 > 540: log('  nappes : temps écoulé'); break
+        if time.time() - T0 > 1080: log('  nappes : temps écoulé'); break
         try:
             e = stats.get(s['code'])
             if not e or (NOW - dt.datetime.fromisoformat(e['le'])).days > 30:
