@@ -238,8 +238,7 @@
       s += '<linearGradient id="' + gid + g[0] + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + top + '"/><stop offset="1" stop-color="' + g[1] + '"/></linearGradient>';
     });
     s += '</defs>';
-    s += '<path d="' + chemin(L1, false) + '" fill="url(#' + gid + 'a)"/>' + neige(L1, hp * .3, gid + 'n1', C.snow, .55);
-    s += '<path d="' + ligne(L1) + '" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1"/>';
+    // (plus de chaîne lointaine en arrière-plan : seulement la chaîne principale et les collines)
     var bru = lum === 'nuit' ? .25 : 1;
     s += '<rect x="0" y="' + f0(hp * .5) + '" width="' + w + '" height="' + f0(hp * .16) + '" fill="' + C.mist + '" opacity="' + f2(.35 * bru) + '" filter="url(#' + gid + 'M)"/>';
     s += '<path d="' + chemin(L2, false) + '" fill="url(#' + gid + 'b)"/>' + neige(L2, hp * .44, gid + 'n2', C.snow, .85);
