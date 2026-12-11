@@ -1,0 +1,593 @@
+"""Banquise : données du jour pour la page « Suivi de la banquise » d'Embellie (Arctique et Antarctique).
+
+Source : NSIDC Sea Ice Index (G02135), mis à jour chaque jour :
+  - étendue quotidienne de chaque pôle (CSV, depuis fin 1978) ;
+  - étendues quotidiennes par région (classeurs « Regional Daily Data ») ;
+  - concentration quotidienne en grille polaire stéréographique de 25 km (GeoTIFF) pour les cartes ;
+  - bord médian 1981-2010 du mois (polyligne) pour le « bord habituel de la glace ».
+Choix : la surface affichée est la moyenne glissante sur 5 jours (comme les graphiques du NSIDC), l'évolution « depuis hier »
+est la différence de cette moyenne d'un jour à l'autre. « D'habitude » = moyenne des mêmes jours de 1981 à 2010.
+
+Sortie : jour.json + cartes .webp dans le dossier BANQUISE_SORTIE (défaut sortie_banquise).
+Usage : python outils/banquise.py [--synthetique]   (fausses données, pour tester sans réseau)
+Variables : BANQUISE_SORTIE, BANQUISE_DATE (AAAA-MM-JJ, pour forcer le jour).
+"""
+import datetime as dt, glob, io, json, math, os, re, sys, time, traceback, zipfile
+import numpy as np
+from scipy import ndimage
+from PIL import Image, ImageDraw
+
+SYNTH = '--synthetique' in sys.argv
+SORTIE = os.environ.get('BANQUISE_SORTIE', 'sortie_banquise')
+os.makedirs(SORTIE, exist_ok=True)
+T0 = time.time()
+def log(*a): print(f'[{time.time() - T0:6.1f} s]', *a, flush=True)
+
+BASE = 'https://noaadata.apps.nsidc.org/NOAA/G02135'
+MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+MOISC = ['01_Jan', '02_Feb', '03_Mar', '04_Apr', '05_May', '06_Jun', '07_Jul', '08_Aug', '09_Sep', '10_Oct', '11_Nov', '12_Dec']
+NB = ' '
+FRANCE = 551695.0   # km², France métropolitaine
+def fr(v, n=2): return f'{v:.{n}f}'.replace('.', ',').replace('-', '−')
+def kmc(v):   # 51 000 km²
+    v = int(round(abs(v) / 1000.0) * 1000); return f'{v:,}'.replace(',', NB) + NB + 'km²'
+def jm(d): return f'{d.day if d.day > 1 else "1er"} {MOIS[d.month - 1]}'
+def r2(v, n=2):
+    try: return None if v is None or not np.isfinite(v) else round(float(v), n) + 0.0
+    except Exception: return None
+
+# ====================================================================== accès aux données
+import requests
+SES = requests.Session(); SES.headers['User-Agent'] = 'Embellie-banquise (github.com/raphaelrezvanpour/meteo)'
+def get(url, timeout=180, essais=4):
+    err = None
+    for i in range(essais):
+        try:
+            r = SES.get(url, timeout=timeout)
+            if r.status_code == 200: return r
+            err = f'HTTP {r.status_code}'
+            if r.status_code in (403, 404): break
+        except Exception as e: err = repr(e)[:300]
+        time.sleep(3 * (i + 1))
+    raise RuntimeError(f'{url} : {err}')
+
+_LIST = {}
+def liste(url):
+    """noms des fichiers et dossiers d'une page d'index HTTP"""
+    if url not in _LIST:
+        t = get(url.rstrip('/') + '/', 60).text
+        _LIST[url] = sorted({h.rstrip('/').split('/')[-1] for h in re.findall(r'href="([^"?#]+)"', t) if not h.startswith('..') and not h.startswith('http')})
+    return _LIST[url]
+
+def cherche(url, motif):
+    """dernier fichier d'un dossier dont le nom correspond au motif (la version la plus récente gagne : v4.0 > v3.0)"""
+    c = [f for f in liste(url) if re.fullmatch(motif, f)]
+    if not c: raise RuntimeError(f'rien qui corresponde à {motif} dans {url} ({", ".join(liste(url)[:30])})')
+    return url.rstrip('/') + '/' + sorted(c, key=lambda f: [int(x) for x in re.findall(r'v(\d+)\.(\d+)', f)[-1]] if re.search(r'v\d+\.\d+', f) else [0, 0])[-1]
+
+HEMI = {'N': 'north', 'S': 'south'}
+
+# ---------------------------------------------------------------------- étendue quotidienne (CSV)
+def etendue_csv(h):
+    url = cherche(f'{BASE}/{HEMI[h]}/daily/data', rf'{h}_seaice_extent_daily_v[\d.]+\.csv')
+    log('étendue', h, ':', url)
+    lignes = get(url).text.splitlines()
+    out = {}
+    for l in lignes:
+        p = [x.strip() for x in l.split(',')]
+        if len(p) < 4 or not p[0].isdigit(): continue
+        try:
+            d = dt.date(int(p[0]), int(p[1]), int(p[2])); v = float(p[3])
+            if v > 0: out[d] = v
+        except Exception: pass
+    log(f'  {len(out)} jours, du {min(out)} au {max(out)}')
+    return out, url.split('/')[-1]
+
+def jour365(d):
+    """numéro du jour sur 365 (le 29 février est confondu avec le 28)"""
+    n = d.timetuple().tm_yday
+    if d.year % 4 == 0 and (d.year % 100 or d.year % 400 == 0) and d.month > 2: n -= 1
+    return min(n, 365) - 1   # 0..364
+
+def series(brut):
+    """{année: tableau de 365 valeurs en millions de km² (moyenne 5 jours, NaN si inconnu)} ; trous de ≤ 12 jours bouchés"""
+    if not brut: return {}, None
+    d0, d1 = min(brut), max(brut)
+    n = (d1 - d0).days + 1; v = np.full(n, np.nan)
+    for d, x in brut.items(): v[(d - d0).days] = x
+    ok = np.isfinite(v); idx = np.arange(n)
+    # boucher les trous courts (un jour sur deux avant 1987)
+    lab, nl = ndimage.label(~ok)
+    w = np.interp(idx, idx[ok], v[ok])
+    for i in range(1, nl + 1):
+        m = lab == i
+        if m.sum() > 12: w[m] = np.nan
+    w[:np.argmax(ok)] = np.nan
+    m5 = np.full(n, np.nan)
+    for i in range(4, n):
+        s = w[i - 4:i + 1]
+        if np.isfinite(s).all(): m5[i] = s.mean()
+    m5[:4] = w[:4]
+    S = {}
+    for i in range(n):
+        d = d0 + dt.timedelta(days=i)
+        if d.month == 2 and d.day == 29: continue
+        S.setdefault(d.year, np.full(365, np.nan))[jour365(d)] = m5[i]
+    return S, d1
+
+# ---------------------------------------------------------------------- régions (classeurs Excel)
+REG = {
+ 'N': [  # identifiant, nom, mots-clés de la feuille, lon, lat (cœur), zoom
+   ('barents', 'Mer de Barents', ['barents'], 42, 74.5, 2.4), ('hudson', 'Baie d’Hudson', ['hudson'], -84, 60, 2.6),
+   ('bering', 'Mer de Béring', ['bering'], -178, 59, 2.6), ('okhotsk', 'Mer d’Okhotsk', ['okhotsk'], 149, 54, 2.6),
+   ('groenland', 'Mer du Groenland', ['greenland'], -8, 75, 2.6), ('baffin', 'Baie de Baffin', ['baffin'], -62, 70, 2.6),
+   ('kara', 'Mer de Kara', ['kara'], 70, 76, 2.6), ('laptev', 'Mer de Laptev', ['laptev'], 125, 76.5, 2.6),
+   ('sibest', 'Mer de Sibérie orientale', ['east sib', 'e. sib', 'east_sib', 'esib'], 162, 74, 2.6),
+   ('tchouktches', 'Mer des Tchouktches', ['chukchi'], -168, 70, 2.6), ('beaufort', 'Mer de Beaufort', ['beaufort'], -142, 72.5, 2.6),
+   ('archipel', 'Archipel canadien', ['canadian', 'archipelago'], -100, 75, 2.6), ('central', 'Arctique central', ['central'], 0, 86, 1.8),
+   ('stlaurent', 'Golfe du Saint-Laurent', ['lawrence'], -62, 47.5, 3)],
+ 'S': [
+   ('weddell', 'Mer de Weddell', ['weddell'], -40, -68, 2.2), ('ross', 'Mer de Ross', ['ross'], -178, -72, 2.2),
+   ('bellingshausen', 'Mers de Bellingshausen et d’Amundsen', ['bell', 'amundsen'], -100, -69, 2.2),
+   ('indien', 'Océan Indien austral', ['indian'], 70, -63, 2.2), ('pacifique', 'Pacifique ouest austral', ['pacific'], 135, -64, 2.2)]}
+CHIPS = {'N': ['barents', 'hudson', 'bering', 'okhotsk', 'groenland'], 'S': ['weddell', 'ross', 'bellingshausen', 'indien', 'pacifique']}
+
+def regions_xlsx(h):
+    """{id: {année: 365 valeurs (millions de km², moyenne 5 jours)}} depuis le classeur des régions du NSIDC"""
+    import openpyxl
+    base = f'{BASE}/seaice_analysis'
+    try: url = cherche(base, rf'{h}_Sea_Ice_Index_Regional_Daily_Data_G02135_v[\d.]+\.xlsx')
+    except Exception as e:
+        log('  régions : classeur introuvable :', str(e)[:300]); return {}
+    log('régions', h, ':', url)
+    wb = openpyxl.load_workbook(io.BytesIO(get(url, 300).content), read_only=True, data_only=True)
+    log('  feuilles :', ' | '.join(wb.sheetnames))
+    out = {}
+    for rid, nom, mots, *_ in REG[h]:
+        fe = [s for s in wb.sheetnames if any(m in s.lower() for m in mots) and 'extent' in s.lower()]
+        if rid == 'central': fe = [s for s in fe if 'central' in s.lower()]
+        if not fe: log('  pas de feuille pour', rid); continue
+        ws = wb[fe[0]]; rows = list(ws.iter_rows(values_only=True))
+        # repérer la ligne d'en-tête (mois, jour, années…)
+        hi = next((i for i, r in enumerate(rows[:10]) if r and sum(1 for x in r if isinstance(x, (int, float)) and 1978 <= x <= 2100 or (isinstance(x, str) and re.fullmatch(r'\d{4}', x.strip()))) >= 5), None)
+        if hi is None: log('  en-tête introuvable', fe[0], rows[:3]); continue
+        hd = rows[hi]; cols = {}
+        for j, x in enumerate(hd):
+            try:
+                y = int(str(x).strip()[:4])
+                if 1978 <= y <= 2100: cols[j] = y
+            except Exception: pass
+        brut = {}
+        for r in rows[hi + 1:]:
+            if not r or r[0] is None or r[1] is None: continue
+            try: mo, jo = int(r[0]), int(r[1])
+            except Exception: continue
+            for j, y in cols.items():
+                x = r[j] if j < len(r) else None
+                if isinstance(x, (int, float)) and np.isfinite(x) and x >= 0:
+                    try: brut[dt.date(y, mo, jo)] = float(x)
+                    except ValueError: pass
+        if not brut: log('  feuille vide', fe[0]); continue
+        unite = 1e6 if max(brut.values()) > 1e3 else 1.0   # km² ou millions de km²
+        S, dmax = series({d: v / unite for d, v in brut.items()})
+        out[rid] = {'S': S, 'fin': dmax, 'feuille': fe[0]}
+    log('  régions lues :', ', '.join(f'{k} (→{v["fin"]})' for k, v in out.items()))
+    return out
+
+# ---------------------------------------------------------------------- concentration (GeoTIFF) et bord médian
+def tif_url(h, d):
+    base = f'{BASE}/{HEMI[h]}/daily/geotiff/{d.year}/{MOISC[d.month - 1]}'
+    return cherche(base, rf'{h}_{d:%Y%m%d}_concentration_v[\d.]+\.tif')
+
+def lit_tif(b):
+    import tifffile
+    with tifffile.TiffFile(io.BytesIO(b)) as t:
+        p = t.pages[0]; a = p.asarray()
+        tags = {x.name: x.value for x in p.tags.values()}
+    sc = tags.get('ModelPixelScaleTag'); tp = tags.get('ModelTiepointTag')
+    if not sc or not tp: raise RuntimeError('GeoTIFF sans géoréférencement')
+    x0, y0 = tp[3] - tp[0] * sc[0], tp[4] + tp[1] * sc[1]
+    return a, (x0, y0, sc[0], sc[1])   # coin haut-gauche, taille de pixel
+
+def concentration(h, d):
+    if SYNTH: return synth_conc(h, d)
+    a, geo = lit_tif(get(tif_url(h, d), 120).content)
+    return a, geo
+
+def bord_median(h, mois):
+    """polylignes du bord médian 1981-2010 pour le mois (coordonnées projetées NSIDC), ou None"""
+    if SYNTH: return None
+    import shapefile
+    base = f'{BASE}/{HEMI[h]}/monthly/shapefiles/shp_median'
+    try: url = cherche(base, rf'median_extent_{h}_{mois:02d}_1981-2010_polyline_v[\d.]+\.zip')
+    except Exception as e:
+        log('  bord médian introuvable :', str(e)[:300]); return None
+    z = zipfile.ZipFile(io.BytesIO(get(url).content))
+    n = lambda e: next(f for f in z.namelist() if f.lower().endswith(e))
+    sf = shapefile.Reader(shp=io.BytesIO(z.read(n('.shp'))), shx=io.BytesIO(z.read(n('.shx'))), dbf=io.BytesIO(z.read(n('.dbf'))))
+    prj = z.read(n('.prj')).decode('utf-8', 'replace') if any(f.lower().endswith('.prj') for f in z.namelist()) else None
+    lignes = []
+    for s in sf.shapes():
+        pts = np.array(s.points, float); parts = list(s.parts) + [len(pts)]
+        for i in range(len(parts) - 1):
+            if parts[i + 1] - parts[i] > 1: lignes.append(pts[parts[i]:parts[i + 1]])
+    log(f'  bord médian {h} mois {mois} : {len(lignes)} lignes ({url.split("/")[-1]})')
+    return lignes, prj
+
+# ====================================================================== projections et rendu des cartes
+from pyproj import CRS, Transformer
+# projection d'affichage : la même que la maquette (Europe en bas pour l'Arctique)
+AFF = {'N': '+proj=stere +lat_0=90 +lat_ts=70 +lon_0=0 +R=6371000', 'S': '+proj=stere +lat_0=-90 +lat_ts=-71 +lon_0=0 +R=6371000'}
+DOM = {'N': 4000e3, 'S': 3900e3}
+# grille NSIDC (EPSG 3411 / 3412, ellipsoïde Hughes 1980)
+NSIDC = {'N': '+proj=stere +lat_0=90 +lat_ts=70 +lon_0=-45 +k=1 +x_0=0 +y_0=0 +a=6378273 +b=6356889.449 +units=m +no_defs',
+         'S': '+proj=stere +lat_0=-90 +lat_ts=-70 +lon_0=0 +k=1 +x_0=0 +y_0=0 +a=6378273 +b=6356889.449 +units=m +no_defs'}
+ETIQ = {
+ 'N': {'Pôle Nord': (0, 90, 'pole'), 'Groenland': (-42, 71.5, 'terre'), 'Canada': (-105, 63, 'terre'), 'Alaska': (-153, 65.5, 'terre'),
+       'Sibérie': (110, 66.5, 'terre'), 'Europe': (18, 63, 'terre'), 'Svalbard': (22, 80.6, 'terre'), 'Islande': (-19, 64.9, 'terre')},
+ 'S': {'Pôle Sud': (0, -90, 'pole'), 'Antarctique': (60, -80, 'terre'), 'Amérique du Sud': (-68, -52, 'terre'), 'Afrique': (22, -33.5, 'terre'),
+       'Australie': (134, -40, 'terre'), 'Nouvelle-Zélande': (172, -44, 'terre')}}
+
+def tr(a, b): return Transformer.from_crs(CRS.from_proj4(a) if a.startswith('+') else CRS.from_user_input(a), CRS.from_proj4(b) if b.startswith('+') else CRS.from_user_input(b), always_xy=True)
+LL = '+proj=longlat +datum=WGS84 +no_defs'
+def pos(h, lo, la):
+    x, y = tr(LL, AFF[h]).transform(lo, la); D = DOM[h]
+    return round(50 + 50 * x / D, 2), round(50 - 50 * y / D, 2)
+
+_GEOM = {}
+def geometrie(h, n):
+    """pour une image n×n : lon/lat de chaque pixel, terres, et coordonnées dans la projection NSIDC"""
+    k = (h, n)
+    if k in _GEOM: return _GEOM[k]
+    D = DOM[h]; xs = (np.arange(n) + .5) / n * 2 * D - D
+    X, Y = np.meshgrid(xs, -xs)
+    lon, lat = tr(AFF[h], LL).transform(X, Y)
+    from global_land_mask import globe
+    terre = globe.is_land(np.clip(lat, -89.99, 89.99), ((lon + 180) % 360) - 180)
+    nx, ny = tr(AFF[h], NSIDC[h]).transform(X, Y)
+    g = dict(lon=lon, lat=lat, terre=terre, nx=nx, ny=ny, r=np.hypot(X, Y) / D)
+    _GEOM[k] = g; return g
+
+def conc_sur(h, n, a, geo):
+    """concentration (0-100, NaN hors glace possible) et drapeau « terre NSIDC » aux pixels de l'image"""
+    g = geometrie(h, n); x0, y0, sx, sy = geo
+    col = (g['nx'] - x0) / sx - .5; lig = (y0 - g['ny']) / sy - .5
+    a = a.astype(np.float64)
+    vmax = 1000 if np.nanmax(np.where(a <= 1000, a, 0)) > 100 else 100
+    ocean = a <= vmax; pole = a == (251 if vmax == 100 else 2510)
+    c = np.where(ocean, a / vmax * 100, np.nan); c[pole] = 100
+    # pôle et cases spéciales : valeurs voisines pour une interpolation propre
+    terre_ns = ~ocean & ~pole
+    idx = ndimage.distance_transform_edt(~np.isfinite(c), return_distances=False, return_indices=True)
+    cf = c[tuple(idx)]
+    ci = ndimage.map_coordinates(cf, [lig, col], order=1, mode='nearest')
+    tn = ndimage.map_coordinates(terre_ns.astype(float), [lig, col], order=0, mode='nearest') > .5
+    hors = (col < -.5) | (lig < -.5) | (col > a.shape[1] - .5) | (lig > a.shape[0] - .5)
+    ci[hors] = 0
+    return ci, tn & ~hors
+
+def rgb(hx): hx = hx.lstrip('#'); return np.array([int(hx[i:i + 2], 16) for i in (0, 2, 4)], float) / 255
+GLACE = [(0, '#2F5F93'), (.25, '#4F86BC'), (.5, '#86B5DE'), (.75, '#CFE3F4'), (1, '#FFFFFF')]
+def degrade(t):
+    t = np.clip(t, 0, 1); xs = [p for p, _ in GLACE]; cs = np.array([rgb(c) for _, c in GLACE])
+    return np.stack([np.interp(t, xs, cs[:, i]) for i in range(3)], -1)
+
+def rendu(h, n, a, geo, med=None, lw=2.0, q=82):
+    g = geometrie(h, n)
+    c, tn = conc_sur(h, n, a, geo)
+    terre = g['terre'] | (tn if h == 'S' else np.zeros_like(tn))   # plateformes de glace antarctiques : terre pour le NSIDC
+    r = g['r']; t = np.clip(r / 1.02, 0, 1)[..., None]
+    img = rgb('#163763') * (1 - t) + rgb('#0A1A35') * t
+    ice = (c >= 15) & ~terre
+    cc = degrade((c - 15) / 85)
+    grain = ndimage.gaussian_filter(np.random.default_rng(5).standard_normal((n, n)), 1.2)
+    cc = cc * (1 - .035 * grain[..., None])
+    halo = ndimage.gaussian_filter(ice.astype(float), n / 260)
+    img = img + (rgb('#2A5E99') - img) * (np.clip(halo * 1.4, 0, .55)[..., None] * (~ice)[..., None])
+    img = np.where(ice[..., None], cc, img)
+    m = ndimage.gaussian_filter(terre.astype(float), n / 300)
+    sh = -ndimage.sobel(m, 1) + ndimage.sobel(m, 0)
+    land = rgb('#323B4D') + np.clip(sh, -1, 1)[..., None] * .08
+    inner = ndimage.gaussian_filter(terre.astype(float), n / 60)
+    land = land + (rgb('#414B60') - rgb('#323B4D')) * np.clip((inner - .5) * 2, 0, 1)[..., None] * .6
+    img = np.where(terre[..., None], land, img)
+    # trait de côte discret
+    cote = terre & ~ndimage.binary_erosion(terre)
+    img = np.where(cote[..., None], img * .6 + rgb('#8C9AB5') * .4, img)
+    img = img * (1 - .18 * np.clip((r - .45 * 2 ** .5) / .3, 0, 1))[..., None]
+    im = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), 'RGB')
+    # graticule et bord médian, dessinés à 2× puis réduits (traits lissés)
+    k = 2; big = im.resize((n * k, n * k), Image.BILINEAR); dr = ImageDraw.Draw(big, 'RGBA')
+    D = DOM[h]; P = tr(LL, AFF[h]); sg = 1 if h == 'N' else -1
+    px = lambda x, y: ((x + D) / (2 * D) * n * k, (D - y) / (2 * D) * n * k)
+    for la in (50, 60, 70, 80):
+        lo = np.linspace(-180, 180, 361); x, y = P.transform(lo, np.full_like(lo, sg * la))
+        dr.line([px(a_, b_) for a_, b_ in zip(x, y)], fill=(255, 255, 255, 30), width=max(1, int(lw * .5 * k)))
+    for lo in range(-180, 180, 30):
+        la = np.linspace(sg * 40, sg * 89.5, 120); x, y = P.transform(np.full_like(la, lo), la)
+        dr.line([px(a_, b_) for a_, b_ in zip(x, y)], fill=(255, 255, 255, 24), width=max(1, int(lw * .5 * k)))
+    if med:
+        lignes, prj = med
+        T = tr(prj if prj else NSIDC[h], AFF[h])
+        tt = terre_big = None
+        for L in lignes:
+            x, y = T.transform(L[:, 0], L[:, 1])
+            pts = [px(a_, b_) for a_, b_ in zip(x, y)]
+            # couper sur les terres
+            seg = []
+            for (u, v) in pts:
+                i_, j_ = int(v / k), int(u / k)
+                sur_terre = 0 <= i_ < n and 0 <= j_ < n and terre[i_, j_]
+                if sur_terre or not (0 <= i_ < n and 0 <= j_ < n):
+                    if len(seg) > 1: _trait(dr, seg, lw * k)
+                    seg = []
+                else: seg.append((u, v))
+            if len(seg) > 1: _trait(dr, seg, lw * k)
+    im = big.resize((n, n), Image.LANCZOS)
+    return im, c, terre
+
+def _trait(dr, seg, w):
+    dr.line(seg, fill=(10, 26, 53, 140), width=int(round(w * 2.4)), joint='curve')
+    dr.line(seg, fill=(245, 184, 65, 255), width=max(1, int(round(w))), joint='curve')
+
+def sauve(im, nom, q=82, taille=None):
+    if taille: im = im.resize((taille, taille), Image.LANCZOS)
+    p = os.path.join(SORTIE, nom); im.save(p, 'WEBP', quality=q, method=6)
+    return os.path.getsize(p)
+
+# ====================================================================== données synthétiques (tests sans réseau)
+def synth_series(h):
+    r = np.random.default_rng(1 if h == 'N' else 2)
+    d0, d1 = dt.date(1978, 10, 26), dt.date.fromisoformat(os.environ.get('BANQUISE_DATE', '2026-12-11'))
+    out = {}; d = d0
+    while d <= d1:
+        j = jour365(d); s = math.cos(2 * math.pi * (j - (64 if h == 'N' else 260)) / 365)
+        base = (11.0 + 4.5 * s) if h == 'N' else (10.5 + 8.0 * s)
+        tend = -(d.year - 1979) * (.05 if h == 'N' else .01)
+        if h == 'S' and d.year >= 2016: tend -= 1.0
+        if (d.year < 1987 and (d - d0).days % 2) or (dt.date(1987, 12, 3) <= d <= dt.date(1988, 1, 12)): d += dt.timedelta(days=1); continue
+        out[d] = max(.5, base + tend + r.normal(0, .08)); d += dt.timedelta(days=1)
+    return out, f'{h}_seaice_extent_daily_v4.0.csv'
+
+def synth_regions(h):
+    out = {}
+    for i, (rid, nom, mots, lo, la, z) in enumerate(REG[h]):
+        r = np.random.default_rng(10 + i); cap = r.uniform(.3, 1.2); brut = {}
+        d = dt.date(1979, 1, 1); d1 = dt.date.fromisoformat(os.environ.get('BANQUISE_DATE', '2026-12-11'))
+        while d <= d1:
+            j = jour365(d); s = math.cos(2 * math.pi * (j - (64 if h == 'N' else 260)) / 365)
+            v = cap * np.clip(.55 + .7 * s + r.normal(0, .03) - (d.year - 1979) * .004, 0, 1)
+            brut[d] = v; d += dt.timedelta(days=1)
+        S, fin = series(brut); out[rid] = {'S': S, 'fin': fin, 'feuille': nom}
+    return out
+
+def synth_conc(h, d):
+    g = (448, 304) if h == 'N' else (332, 316)
+    x0, y0 = (-3850000, 5850000) if h == 'N' else (-3950000, 4350000)
+    ny, nx = g; xs = x0 + (np.arange(nx) + .5) * 25000; ys = y0 - (np.arange(ny) + .5) * 25000
+    X, Y = np.meshgrid(xs, ys)
+    lon, lat = tr(NSIDC[h], LL).transform(X, Y)
+    from global_land_mask import globe
+    terre = globe.is_land(np.clip(lat, -89.99, 89.99), lon)
+    j = jour365(d); s = math.cos(2 * math.pi * (j - (64 if h == 'N' else 260)) / 365)
+    edge = (70 - 8 * s + 4 * np.sin(np.radians(lon) * 3)) if h == 'N' else (-63 - 3 * s + 2 * np.sin(np.radians(lon) * 2))
+    dist = (np.abs(lat) - np.abs(edge))
+    c = np.clip(15 + dist * 30, 0, 100); c[dist < 0] = 0
+    a = (c * 10).astype(np.uint16); a[terre] = 2540
+    a[np.hypot(X, Y) < 100000] = 2510 if h == 'N' else a[np.hypot(X, Y) < 100000]
+    return a, (x0, y0, 25000, 25000)
+
+# ====================================================================== calculs
+def calc_pole(h):
+    brut, fichier = synth_series(h) if SYNTH else etendue_csv(h)
+    S, dfin = series(brut)
+    if os.environ.get('BANQUISE_DATE'): dfin = min(dfin, dt.date.fromisoformat(os.environ['BANQUISE_DATE']))
+    j = jour365(dfin); an = dfin.year
+    y = S[an][:j + 1]
+    v = float(y[j]); vh = float(S[an][j - 1]) if j > 0 else float(S[an - 1][364])
+    clim_ans = [S[a] for a in range(1981, 2011) if a in S]
+    clim = np.nanmean(clim_ans, 0); med = np.nanmedian(clim_ans, 0)
+    passees = {a: S[a] for a in S if 1979 <= a < an}
+    tab = np.array([passees[a] for a in sorted(passees)])
+    rec = np.nanmin(tab, 0); rec_an = sorted(passees)[int(np.nanargmin(tab[:, j]))]
+    vals = {a: S[a][j] for a in S if 1979 <= a <= an and np.isfinite(S[a][j])}
+    ordre = sorted(vals, key=lambda a: vals[a]); rang = ordre.index(an) + 1
+    rec_jour = (rang == 1)
+    # même jour l'an dernier
+    v_an1 = float(S[an - 1][j]) if an - 1 in S else None
+    return dict(h=h, date=dfin, j=j, an=an, S=S, v=v, d=(v - vh) * 1e6, a=v - float(clim[j]), clim=clim, med=med, rec=rec, rec_an=rec_an,
+                rang=[rang, len(vals)], vals=vals, ordre=ordre, v_an1=v_an1, fichier=fichier)
+
+def calc_regions(h, P):
+    try: R = synth_regions(h) if SYNTH else regions_xlsx(h)
+    except Exception as e:
+        log('régions', h, ': échec', e); traceback.print_exc(); R = {}
+    out = []
+    for rid, nom, mots, lo, la, z in REG[h]:
+        q = R.get(rid)
+        x, y = pos(h, lo, la)
+        o = dict(id=rid, nom=nom, x=x, y=y, k=z, v=None, a=None, d=None, etat=None, cap=None)
+        if q:
+            S = q['S']; an, j = P['an'], P['j']
+            if an in S and np.isfinite(S[an][j]):
+                v = float(S[an][j]); vh = float(S[an][j - 1]) if j > 0 and np.isfinite(S[an][j - 1]) else np.nan
+                clim = np.nanmean([S[a] for a in range(1981, 2011) if a in S], 0)
+                cap = float(np.nanmax([np.nanmax(S[a]) for a in S]))
+                o.update(v=v, vh=vh, a=v - float(clim[j]), n=float(clim[j]), d=(v - vh) * 1e6 if np.isfinite(vh) else None, cap=cap, S=S, clim=clim)
+            else: log(f'  région {rid} : pas de valeur pour {P["date"]} (dernière : {q["fin"]})')
+        out.append(o)
+    return out
+
+# ====================================================================== textes
+CHIF = {2: 'deux', 3: 'trois', 4: 'quatre', 5: 'cinq', 6: 'six', 7: 'sept', 8: 'huit', 9: 'neuf', 10: 'dix'}
+def france(a_mkm2):
+    x = abs(a_mkm2) * 1e6 / FRANCE
+    if x < .3: return 'un quart de la France'
+    if x < .45: return 'un tiers de la France'
+    if x < .65: return 'la moitié de la France'
+    if x < .9: return 'presque la France'
+    if x < 1.25: return 'environ la France'
+    n = math.floor(x); f = x - n
+    if f >= .7: return f'presque {CHIF.get(n + 1, n + 1)} fois la France'
+    if f <= .3: return f'environ {CHIF.get(n, n)} fois la France'
+    return f'plus de {CHIF.get(n, n)} fois la France'
+
+def saison_gel(h, date):
+    """True si la glace grandit normalement à cette date"""
+    m = date.month
+    return (m >= 9 or m <= 2) if h == 'N' else (3 <= m <= 8)
+
+def nom_pole(h): return 'l’Arctique' if h == 'N' else 'l’Antarctique'
+def Nom(h): return 'L’Arctique' if h == 'N' else 'L’Antarctique'
+
+def phrase(P):
+    h, d, a = P['h'], P['d'], P['a']; gel = saison_gel(h, P['date'])
+    if d > 0: p = 'La glace regagne du terrain chaque jour' + (', comme chaque hiver' if gel else ', alors qu’elle devrait plutôt fondre à cette saison')
+    elif d < 0: p = 'La glace fond' + (', comme chaque été' if not gel else ', alors qu’elle devrait grandir à cette saison')
+    else: p = 'La glace ne bouge presque plus'
+    if a <= -.9: p += f', mais <em>elle part de très bas</em> : il manque {france(a)}.'
+    elif a <= -.35: p += f', un peu en dessous d’habitude : il manque {france(a)}.'
+    elif a < .35: p += ', à peu près comme d’habitude.'
+    else: p += f', et <em>elle est plus étendue que d’habitude</em> : {france(a)} de plus.'
+    if P['rang'][0] == 1: p += ' Jamais il n’y en a eu aussi peu à cette date.'
+    return p
+
+def evenements(P, R):
+    """liste d'événements (score, objet) du plus marquant au moins marquant"""
+    h, date, an, j = P['h'], P['date'], P['an'], P['j']; gel = saison_gel(h, date); ev = []
+    def compare_an_dernier(r, seuil, monte):
+        """date à laquelle la région avait franchi le même seuil l'an dernier → « N jours plus tôt/tard que l'an dernier »"""
+        try:
+            s = r['S'][an - 1]
+            for k in range(365):
+                if (s[k] >= seuil) if monte else (s[k] <= seuil):
+                    if abs(k - j) > 120: continue
+                    dd = k - j
+                    if dd == 0: return 'Le même jour que l’an dernier'
+                    return f'{abs(dd)} jour{"s" if abs(dd) > 1 else ""} plus {"tôt" if dd > 0 else "tard"} que l’an dernier'
+        except Exception: pass
+        return None
+    # record du jour pour le pôle
+    if P['rang'][0] == 1:
+        ev.append((100, dict(t=f'{Nom(h)} : record de faiblesse pour un {jm(date)}', x=f'{fr(P["v"])} millions de km², le précédent datait de {P["ordre"][1]}',
+                             note=f'Record : jamais si peu de glace un {jm(date)}', une=f'record de faiblesse pour un {jm(date)}', c='#D9472B', reg=None)))
+    elif P['rang'][0] <= 3:
+        ev.append((30, dict(t=f'{Nom(h)} : {P["rang"][0]}ᵉ plus petite banquise pour un {jm(date)}', x=f'sur {P["rang"][1]} ans de mesures', note=None,
+                            une=f'{P["rang"][0]}ᵉ plus petite banquise pour un {jm(date)}', c='#D9472B', reg=None)))
+    elif P['rang'][0] >= P['rang'][1] - 2:
+        ev.append((30, dict(t=f'{Nom(h)} : l’une des plus grandes banquises pour un {jm(date)}', x=f'{P["rang"][1] - P["rang"][0] + 1}ᵉ plus grande sur {P["rang"][1]} ans', note=None,
+                            une=f'banquise plus étendue que d’habitude', c='#2563C9', reg=None)))
+    for r in R:
+        if r['v'] is None or not r['cap']: continue
+        cap, v, vh, n = r['cap'], r['v'], r.get('vh'), r.get('n') or 0
+        f, fh = v / cap, (vh / cap if vh is not None and np.isfinite(vh) else None)
+        if fh is not None:
+            if f >= .95 and fh < .95 and gel:
+                ev.append((80, dict(t=f'{r["nom"]} : entièrement gelée', x=compare_an_dernier(r, .95 * cap, True) or 'La glace couvre toute la mer',
+                                    note=f'Nouveau aujourd’hui : {r["nom"][0].lower() + r["nom"][1:]} est entièrement gelée', une=f'{r["nom"][0].lower() + r["nom"][1:]} est entièrement gelée',
+                                    c='#3BB273', reg=r, etat='gelée')))
+            elif f >= .03 and fh < .03 and gel and cap > .05:
+                ev.append((60, dict(t=f'{r["nom"]} : la glace apparaît', x='Les premières plaques de la saison', note=f'Nouveau aujourd’hui : la glace apparaît en {r["nom"][0].lower() + r["nom"][1:]}',
+                                    une=f'la glace apparaît en {r["nom"][0].lower() + r["nom"][1:]}', c='#F08A3C', reg=r, etat='commence à geler')))
+            elif f <= .02 and fh > .02 and not gel and cap > .05:
+                ev.append((70, dict(t=f'{r["nom"]} : libre de glace', x=compare_an_dernier(r, .02 * cap, False) or 'La dernière glace a fondu', note=f'Nouveau aujourd’hui : {r["nom"][0].lower() + r["nom"][1:]} est libre de glace',
+                                    une=f'{r["nom"][0].lower() + r["nom"][1:]} est libre de glace', c='#2563C9', reg=r, etat='libre de glace')))
+        if n > .05 * cap and r['a'] is not None:
+            q = r['a'] / n
+            if q <= -.3:
+                km = int(round(abs(r['a']) * 1e6 / 1000) * 1000)
+                ev.append((40 + min(20, abs(q) * 20), dict(t=f'{r["nom"]} : toujours très en retard', x=f'{kmc(r["a"] * 1e6)} de glace de moins que d’habitude', note=None,
+                                                          une=None, c='#D9472B', reg=r, etat='en retard')))
+            elif q >= .3:
+                ev.append((35 + min(15, q * 15), dict(t=f'{r["nom"]} : en avance', x=f'{kmc(r["a"] * 1e6)} de glace de plus que d’habitude', note=None, une=None, c='#2563C9', reg=r, etat='en avance')))
+    if abs(P['d']) >= 100000:
+        ev.append((25, dict(t=f'{Nom(h)} : {"+" if P["d"] > 0 else "−"}{kmc(P["d"])} en un jour', x='Une variation forte pour une seule journée', note=None,
+                            une=f'{"gagne" if P["d"] > 0 else "perd"} {kmc(P["d"])} de glace en un jour', c='#2563C9' if P['d'] > 0 else '#D9472B', reg=None)))
+    ev.sort(key=lambda e: -e[0])
+    return [e[1] for e in ev]
+
+def une_defaut(P):
+    return f'{nom_pole(P["h"])} {"gagne" if P["d"] > 0 else "perd"} {kmc(P["d"])} de glace' if abs(P['d']) >= 1000 else f'{nom_pole(P["h"])} ne bouge presque pas'
+
+# ====================================================================== principal
+JOUR = {'date': None, 'maj': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), 'poles': {}, 'sources': None}
+FICHIERS = []
+for h in 'NS':
+    try:
+        P = calc_pole(h)
+        log(f'{h} : {P["date"]} v={P["v"]:.3f} d={P["d"]:.0f} a={P["a"]:+.3f} rang={P["rang"]} record {P["rec_an"]}')
+    except Exception as e:
+        log('pôle', h, ': échec', e); traceback.print_exc(); JOUR['poles'][h] = None; continue
+    JOUR['date'] = max(JOUR['date'] or '', P['date'].isoformat())
+    R = calc_regions(h, P)
+    o = dict(nom=Nom(h), v=r2(P['v'], 3), d=int(round(P['d'], -2)), a=r2(P['a']), france=r2(abs(P['a']) * 1e6 / FRANCE, 1), rang=P['rang'],
+             phrase=None, une=None, carte=None, carte_hd=None, anim=[], etiq=[], points=[], note=None, neuf=[], regions=[], courbe=None, date=P['date'].isoformat())
+    # --- textes
+    try:
+        o['phrase'] = phrase(P)
+        ev = evenements(P, R)
+        o['neuf'] = [dict(t=e['t'], x=e['x'], c=e['c']) for e in ev[:3]] or [dict(t=f'{Nom(h)} : {"+" if P["d"] >= 0 else "−"}{kmc(P["d"])} depuis hier', x=f'{fr(P["v"])} millions de km² de glace', c='#2563C9')]
+        un = next((e['une'] for e in ev if e.get('une')), None) or une_defaut(P)
+        o['une'] = un[0].upper() + un[1:]
+        nt = next((e for e in ev if e.get('note') and e.get('reg')), None)
+        if nt: o['note'] = dict(txt=nt['note'], x=nt['reg']['x'], y=nt['reg']['y'])
+        elif ev and ev[0].get('note'):
+            rg = min((r for r in R if r['a'] is not None and r.get('n')), key=lambda r: r['a'] / r['n'], default=None)
+            o['note'] = dict(txt=ev[0]['note'], x=rg['x'] if rg else 50, y=rg['y'] if rg else 50)
+        pts = []
+        for e in ev:
+            if e.get('reg') and e.get('etat') and e['reg']['id'] not in [p_['id'] for p_ in pts]:
+                pts.append(dict(id=e['reg']['id'], nom=e['reg']['nom'], x=e['reg']['x'], y=e['reg']['y'], txt=e['etat'], c=e['c']))
+        o['points'] = [{k: v for k, v in p_.items() if k != 'id'} for p_ in pts[:3]]
+        etat_reg = {p_['id']: p_ for p_ in pts}
+        for r in R:
+            if r['id'] not in CHIPS[h] and r['id'] not in etat_reg: continue
+            o['regions'].append(dict(id=r['id'], nom=r['nom'], v=r2(r['v'], 3), a=r2(r['a'], 3), d=int(round(r['d'], -2)) if r['d'] is not None else None,
+                                     c=etat_reg[r['id']]['c'] if r['id'] in etat_reg else '#9AA3B5', etat=etat_reg[r['id']]['txt'] if r['id'] in etat_reg else None,
+                                     zoom=dict(x=r['x'], y=r['y'], k=r['k'])))
+        o['regions'].sort(key=lambda r: (r['id'] not in CHIPS[h], CHIPS[h].index(r['id']) if r['id'] in CHIPS[h] else 99))
+    except Exception as e: log('textes', h, ': échec', e); traceback.print_exc()
+    # --- courbes
+    try:
+        S, an, j = P['S'], P['an'], P['j']
+        L = lambda arr, n=2: [r2(x, n) for x in arr]
+        o['courbe'] = dict(pas=2, clim=L(P['clim']), med=L(P['med']), rec=L(P['rec']), rec_an=P['rec_an'], y=L(S[an][:j + 1]),
+                           ans={str(a): L(S[a][::2]) for a in sorted(S) if 1979 <= a < an})
+    except Exception as e: log('courbes', h, ': échec', e); traceback.print_exc()
+    # --- étiquettes
+    o['etiq'] = [dict(nom=k, x=pos(h, lo, la)[0], y=pos(h, lo, la)[1], type=ty) for k, (lo, la, ty) in ETIQ[h].items()]
+    # --- cartes
+    try:
+        med = None
+        try: med = bord_median(h, P['date'].month)
+        except Exception as e: log('bord médian', h, ': échec', e)
+        a, geo = concentration(h, P['date'])
+        im, c, terre = rendu(h, 1400, a, geo, med, lw=3.2)
+        t1 = sauve(im, f'{h}_hd.webp', 80); t2 = sauve(im, f'{h}.webp', 84, 760)
+        o['carte'], o['carte_hd'] = f'{h}.webp', f'{h}_hd.webp'; FICHIERS += [o['carte'], o['carte_hd']]
+        log(f'  cartes {h} : {t2 / 1e3:.0f} Ko et {t1 / 1e3:.0f} Ko')
+        # animation des 30 derniers jours (petites images)
+        tot = 0
+        for k in range(29, -1, -1):
+            d = P['date'] - dt.timedelta(days=k)
+            nom = f'{h}_{d:%Y%m%d}.webp'
+            try:
+                if k == 0: im_ = im
+                else:
+                    a_, g_ = concentration(h, d); im_, _, _ = rendu(h, 680, a_, g_, med, lw=1.6)
+                tot += sauve(im_, nom, 58, 340); o['anim'].append(nom); FICHIERS.append(nom)
+            except Exception as e: log('  animation', d, ':', str(e)[:200])
+        log(f'  animation {h} : {len(o["anim"])} images, {tot / 1e3:.0f} Ko')
+    except Exception as e: log('cartes', h, ': échec', e); traceback.print_exc()
+    JOUR['poles'][h] = o
+
+JOUR['sources'] = ('Glace de mer : NSIDC Sea Ice Index, version 4 (G02135), Fetterer et al., National Snow and Ice Data Center, Boulder (Colorado), données quotidiennes '
+                   'mesurées par satellite depuis 1979 ; surface = étendue (cases couvertes à au moins 15 %), moyenne sur 5 jours. « D’habitude » = moyenne 1981-2010 ; '
+                   'bord habituel = médiane 1981-2010 du mois (NSIDC). Terres : global-land-mask.')
+# ménage : images d'animation qui ne servent plus
+for f in glob.glob(os.path.join(SORTIE, '*.webp')):
+    if os.path.basename(f) not in FICHIERS: os.remove(f)
+json.dump(JOUR, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+ok = [h for h in 'NS' if JOUR['poles'].get(h)]
+log(f'jour.json écrit ({os.path.getsize(os.path.join(SORTIE, "jour.json")) / 1e3:.0f} Ko), pôles : {", ".join(ok) or "aucun"}')
+sys.exit(0 if ok else 1)

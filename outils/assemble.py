@@ -41,4 +41,28 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 g_ = subprocess.run(['gh', 'workflow', 'run', 'oceans.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('océans : calcul relancé' if g_.returncode == 0 else 'océans : relance impossible ' + g_.stderr[:200])
     except Exception as e_: print('océans :', e_)
+# banquise (Arctique et Antarctique) : branche « banquise », mise à jour une fois par jour par le workflow Banquise (outils/banquise.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        Tb = tempfile.mkdtemp(); Ub = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        rb = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'banquise', Ub, Tb + '/b'], capture_output=True, timeout=180)
+        ageb = 99
+        if rb.returncode == 0 and os.path.exists(Tb + '/b/jour.json'):
+            os.makedirs('public/d/banquise', exist_ok=True)
+            for fb in os.listdir(Tb + '/b'):
+                if fb == 'jour.json' or fb.endswith('.webp'): shutil.copy(f'{Tb}/b/{fb}', 'public/d/banquise/')
+            majb = json.load(open(Tb + '/b/jour.json', encoding='utf-8')).get('maj', '')
+            ageb = (now - dt.datetime.strptime(majb, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'banquise : données du {majb} ({ageb:.0f} h)')
+        else: print('banquise : pas encore de données')
+        # même relance que pour les océans : calcul de plus de 20 h, pas plus d'une fois toutes les 3 h
+        if ageb > 20:
+            qb = subprocess.run(['gh', 'run', 'list', '--workflow', 'banquise.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            Lb = json.loads(qb.stdout or '[]') if qb.returncode == 0 else None
+            recb = Lb and (Lb[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Lb[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 3 * 3600)
+            if Lb is not None and not recb:
+                gb = subprocess.run(['gh', 'workflow', 'run', 'banquise.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('banquise : calcul relancé' if gb.returncode == 0 else 'banquise : relance impossible ' + gb.stderr[:200])
+    except Exception as eb: print('banquise :', eb)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
