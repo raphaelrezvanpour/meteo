@@ -341,7 +341,7 @@ def normale(reg, d):
         if not a: continue
         k = j365(d)
         v += [a[(k + i) % 365] for i in range(-15, 16) if a[(k + i) % 365] is not None]
-    if len(v) < 200: return None, None, 0
+    if len(v) < 120: return None, None, 0
     return float(np.median(v)), float(np.percentile(v, 90)), len({y for y, R in CLIM['ans'].items() if R.get(reg)})
 try:
     if not SYNTH: normales_morceau(6)
@@ -410,11 +410,11 @@ if REG:
             'habitude': r['habitude'], 'rapport': r2(r['max5j'] / r['habitude'], 2) if r['habitude'] else None}
 
 # ---------------------------------------------------------------------- spots : maintenant, note, meilleur moment, 3 jours
-def note(h, raf):
+def note(h, raf, p=None):
     if h is None or not np.isfinite(h): return None, None
     if h >= 4.5 or (raf is not None and np.isfinite(raf) and raf >= 75): return 'dangereux', 3
     if h >= 2.5: return 'grosse mer', 2
-    if h >= .6: return 'belle houle', 1
+    if h >= .6: return ('belle houle', 1) if p is None or not np.isfinite(p) or p >= 7 else ('mer agitée', 1)
     return 'calme', 0
 def ecart_angle(a, b): return abs(((a - b) + 180) % 360 - 180)
 def score_surf(h, p, v, vd, cote):
@@ -435,7 +435,7 @@ for sid, nom, ou, typ, la, lo, cote in SPOTS:
     g = lambda k, i: r2(o[k][i], 1) if i is not None and i < len(o[k]) and np.isfinite(o[k][i]) else None
     mn = {'t': iso(t[kt]), 'h': g('h', kt), 'p': g('p', kt), 'dir': g('d', kt), 'dir_txt': dir_txt(o['d'][kt]), 'houle_h': g('sh', kt), 'houle_p': g('sp', kt),
           'houle_dir': g('sd', kt), 'vent': g('v', kt), 'vent_dir': g('vd', kt), 'vent_dir_txt': dir_txt(o['vd'][kt]), 'raf': g('raf', kt)}
-    nt, nn = note(mn['h'], mn['raf'])
+    nt, nn = note(mn['h'], mn['raf'], mn['p'])
     # 3 prochains jours, toutes les 3 h
     fin = NOW + dt.timedelta(hours=72)
     idx = [i for i, x in enumerate(t) if NOW - dt.timedelta(hours=1) <= x <= fin and x.hour % 3 == 0]
@@ -528,20 +528,26 @@ def nomr(rid): return {'manche': 'la Manche', 'bretagne': 'la Bretagne', 'gascog
 def sur(rid): return {'manche': 'en Manche', 'bretagne': 'en Bretagne', 'gascogne': 'de la Vendée à la Gironde', 'basque': 'sur les Landes et le Pays basque',
                       'lion': 'dans le golfe du Lion', 'azur': 'sur la Côte d’Azur', 'corse': 'autour de la Corse'}.get(rid, rid)
 cands = []   # (poids, clé, titre, texte, carte, la, lo, note)
-# a. grosse mer ou houle remarquable près de nos côtes
+# a. mer forte près de nos côtes d'ici demain
+for r in REG.values():
+    if (r['max24'] or 0) >= 2.5:
+        hab = f' C’est {fr(r["rapport"], 1)} fois plus que d’habitude à cette saison.' if r['rapport'] and r['rapport'] >= 1.5 else ''
+        k24 = max([k for k in FUT if TT[k] <= TT[K0] + dt.timedelta(hours=24)], key=lambda k: REG[r['id']]['serie'][k - K0] or 0) if r['serie'] else K0
+        q = moment(TT[k24]) if k24 != K0 else 'en ce moment'
+        cands.append((72 + 10 * r['max24'] + (15 if r['rapport'] and r['rapport'] >= 1.8 else 0), f'fort-{r["id"]}-{AUJ}', f'Mer forte {sur(r["id"])} : jusqu’à {m(r["max24"])} {q}',
+                      f'Les vagues les plus hautes de nos côtes d’ici demain sont {sur(r["id"])}.{hab}', 'france', r['la'], r['lo'], f'{m(r["max24"])} {q}'))
+# b. plus forte vague prévue près des côtes sur 5 jours
 if COTE and COTE['hs'] and COTE['hs'] >= 3:
-    rap = COTE['rapport']
-    p = 60 + 8 * COTE['hs'] + (25 if rap and rap >= 1.8 else 0)
+    rap = COTE['rapport']; jours_ = max(0, (dt.datetime.fromisoformat(COTE['t'].replace('Z', '+00:00')) - NOW).total_seconds() / 86400)
     hab = f' C’est {fr(rap, 1)} fois plus que d’habitude à cette saison.' if rap and rap >= 1.5 else ''
-    t = f'Grosse mer {sur(COTE["region"])} : jusqu’à {m(COTE["hs"])} {COTE["quand"]}'
-    cands.append((p, f'cote-{COTE["region"]}-{round(COTE["hs"])}', t, f'Les vagues les plus hautes près de nos côtes sont attendues {sur(COTE["region"])}, {COTE["quand"]}.{hab}',
-                  'france', COTE['la'], COTE['lo'], f'Jusqu’à {m(COTE["hs"])} {COTE["quand"]}'))
-# b. tempête au large
+    cands.append((55 + 8 * COTE['hs'] - 3 * jours_ + (25 if rap and rap >= 1.8 else 0), f'cote-{COTE["region"]}-{round(COTE["hs"])}', f'Grosse mer {sur(COTE["region"])} : jusqu’à {m(COTE["hs"])} {COTE["quand"]}',
+                  f'Les vagues les plus hautes près de nos côtes sont attendues {sur(COTE["region"])}, {COTE["quand"]}.{hab}', 'france', COTE['la'], COTE['lo'], f'Jusqu’à {m(COTE["hs"])} {COTE["quand"]}'))
+# b2. tempête au large
 if TEMP:
-    T1 = TEMP[0]; p = 45 + 4 * T1['hs'] + (20 if T1['dist_france_km'] < 1500 else 0)
-    t = f'Tempête {T1["ou"]} : des vagues de {m(T1["hs"])} {T1["quand"]}'
-    suite = ' Sa houle devrait atteindre nos côtes atlantiques dans les jours suivants.' if T1['mer'] == 'atl' and T1['lo'] > -45 and T1['la'] < 62 else ''
-    cands.append((p, f'tempete-{T1["ou"]}-{T1["t"][:10]}', t, f'Le creux le plus fort de la semaine se forme {T1["ou"]}, {T1["quand"]}.{suite}', 'atlantique', T1['la'], T1['lo'], f'{m(T1["hs"])} {T1["quand"]}'))
+    T1 = TEMP[0]; vers = T1['mer'] == 'atl' and T1['lo'] > -50 and T1['la'] < 62
+    suite = ' Sa houle devrait atteindre nos côtes atlantiques dans les jours suivants.' if vers else ''
+    cands.append((40 + 3 * T1['hs'] + (15 if vers else 0), f'tempete-{T1["ou"]}-{T1["t"][:10]}', f'Tempête {T1["ou"]} : des vagues de {m(T1["hs"])} {T1["quand"]}',
+                  f'Le creux le plus fort de la semaine se forme {T1["ou"]}, {T1["quand"]}.{suite}', 'atlantique', T1['la'], T1['lo'], f'{m(T1["hs"])} {T1["quand"]}'))
 # c. belle houle pour surfer
 surf = [s for s in SPOTS_J if s['type'] == 'surf' and s['meilleur'] and s['meilleur']['t']]
 if surf:
@@ -552,14 +558,10 @@ if surf:
 # d. calme plat
 if REG and max((r['max24'] or 0) for r in REG.values()) < 1.2:
     cands.append((40, f'calme-{AUJ}', 'Mer calme sur toutes nos côtes', 'Moins d’un mètre de vagues partout d’ici demain, de la Manche à la Corse. Idéal pour sortir en mer.', 'france', 46.5, 1.5, None))
-# e. la Méditerranée s'agite
-if 'lion' in REG and (REG['lion']['max5j'] or 0) >= 2.5:
-    cands.append((55 + 6 * REG['lion']['max5j'], f'lion-{round(REG["lion"]["max5j"])}', f'La Méditerranée s’agite : {m(REG["lion"]["max5j"])} dans le golfe du Lion {REG["lion"]["quand"]}',
-                  'Le vent de terre et le mistral lèvent une mer courte et creusée au large du Languedoc.', 'france', REG['lion']['la'], REG['lion']['lo'], f'{m(REG["lion"]["max5j"])} {REG["lion"]["quand"]}'))
 if not cands and REG:
     r = max(REG.values(), key=lambda r: r['max5j'] or 0)
     cands.append((30, f'max-{r["id"]}', f'Les plus belles vagues {sur(r["id"])} {r["quand"]}', f'Jusqu’à {m(r["max5j"])} attendus {sur(r["id"])}. Ailleurs, la mer reste peu agitée.', 'france', r['la'], r['lo'], f'{m(r["max5j"])} {r["quand"]}'))
-recents = {t['cle'] for t in TITRES[-3:]}
+recents = {t['cle'] for t in [t for t in TITRES if t.get('date') != AUJ.isoformat()][-3:]}   # les titres des jours précédents (pas celui du run précédent du même jour)
 cands = [(p - (35 if c in recents else 0), c, *rest) for p, c, *rest in cands]
 cands.sort(key=lambda c: -c[0])
 UNE = None

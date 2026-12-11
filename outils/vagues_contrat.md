@@ -52,7 +52,7 @@ Positions sur les cartes : `x`, `y` en fractions (0–1) de l'image, projection 
     {"id": "hossegor", "nom": "Hossegor", "ou": "Landes", "type": "surf|plage|port", "la": 43.67, "lo": -1.48, "x": …, "y": …, "region": "basque",
      "maintenant": {"t": "…", "h": 1.7, "p": 11, "dir": 285, "dir_txt": "O", "houle_h": 1.4, "houle_p": 12, "houle_dir": 290,
                     "vent": 22, "vent_dir": 260, "vent_dir_txt": "O", "raf": 35},
-     "note": "calme|belle houle|grosse mer|dangereux", "note_niv": 0,   // 0 à 3
+     "note": "calme|belle houle|mer agitée|grosse mer|dangereux", "note_niv": 0,   // 0 calme, 1 belle houle ou mer agitée (houle courte, période < 7 s), 2 grosse mer, 3 dangereux
      "meilleur": {"t": "…", "txt": "demain matin", "h": 1.6, "p": 12, "pourquoi": "1,6 m, vagues bien rangées, vent de terre", "genre": "surf|calme"},
                  // surf : meilleur créneau pour surfer (8 h-18 h, 3 jours) ; sinon : mer la plus calme. t/txt null si aucun bon créneau.
      "max24": 3.1, "habitude": 3.5, "rapport": 0.88,      // habitude = celle de la région (point au large), à prendre comme ordre de grandeur
