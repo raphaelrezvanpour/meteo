@@ -1,0 +1,34 @@
+name: Planète
+# Une fois par jour : température mondiale de l'air (Copernicus Climate Pulse, ERA5), carte de l'écart du jour (NCEP/NCAR, NOAA PSL) et CO₂ de Mauna Loa (NOAA GML) → branche planete (sans historique).
+# Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 20 h.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 10 * * *'
+    - cron: '41 17 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: planete
+  cancel-in-progress: false
+jobs:
+  planete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests h5py global-land-mask
+      - name: Reprendre la branche planete (cache, cartes de l'animation)
+        run: |
+          mkdir -p sortie_planete && (git fetch -q --depth 1 origin planete && git archive FETCH_HEAD | tar -x -C sortie_planete) || echo "première fois, pas encore de branche planete"
+      - run: python outils/planete.py 2>&1 | tee journal_planete.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Publier sur la branche planete
+        run: |
+          cp journal_planete.txt sortie_planete/journal.txt
+          cd sortie_planete && git init -q -b planete && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Planète $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" planete:planete
