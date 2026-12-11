@@ -70,18 +70,36 @@ jobs:
         continue-on-error: true
         uses: actions/deploy-pages@v4
       # GitHub ne lance presque jamais les tâches programmées de ce dépôt : c'est cette boucle qui relance les collectes
-      - name: "Prévisions trop vieilles (plus de 2 h 30), relancer les collectes"
+      - name: "Nouveau run AROME publié (ou prévisions de plus de 2 h 30) : relancer les collectes"
         if: always()
         run: |
           relance() { # $1 = branche de données, $2 = workflow
             git fetch -q --depth 1 origin "$1" && T=$(git log -1 --format=%ct FETCH_HEAD) || T=0
             EN_COURS=$(gh run list --workflow "$2" --json status --jq '[.[]|select(.status=="in_progress" or .status=="queued" or .status=="waiting")]|length' --repo ${{ github.repository }})
-            if [ $(( $(date +%s) - T )) -gt 9000 ] && [ "${EN_COURS:-0}" = "0" ]; then gh workflow run "$2" --ref main --repo ${{ github.repository }}; echo "$2 relancé ($1 date de $(( ($(date +%s) - T) / 60 )) min)"; else echo "$2 : rien à faire"; fi
+            # un run AROME plus récent que celui des données est-il déjà publié en entier (assez d'heures, comme dans collecte.py) ?
+            NV=$(git show FETCH_HEAD:previsions.json 2>/dev/null | python3 -c "$NOUVEAU" 2>/dev/null || true)
+            if [ "${EN_COURS:-0}" = "0" ] && { [ -n "$NV" ] || [ $(( $(date +%s) - T )) -gt 9000 ]; }; then gh workflow run "$2" --ref main --repo ${{ github.repository }}; echo "$2 relancé ($1 date de $(( ($(date +%s) - T) / 60 )) min${NV:+, nouveau run AROME $NV})"; else echo "$2 : rien à faire"; fi
           }
           relance donnees-essai historique.yml
           relance donnees meteo.yml
         env:
           GH_TOKEN: ${{ github.token }}
+          NOUVEAU: |
+            import json, sys, math, datetime as dt, requests
+            B = ['https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt', 'https://files.data.gouv.fr/meteofrance-pnt/pnt']
+            def ok(p):
+                for b in B:
+                    try:
+                        r = requests.get(f'{b}/{p}', timeout=20, headers={'Range': 'bytes=0-3'})
+                        if r.status_code == 206 and r.content == b'GRIB': return True
+                    except requests.RequestException: pass
+                return False
+            R = dt.datetime.fromisoformat(json.load(sys.stdin)['run'].replace('Z', '+00:00')); now = dt.datetime.now(dt.timezone.utc)
+            for k in (3, 2, 1):
+                d = R + dt.timedelta(hours=3 * k)
+                if d > now: continue
+                h = min(51, math.ceil((now - d).total_seconds() / 3600) + 30); run = d.strftime('%Y-%m-%dT%H:00:00Z')
+                if all(ok(f'{run}/arome/001/{q}/arome__001__{q}__{h:02d}H__{run}.grib2') for q in ('SP1', 'SP2', 'SP3')): print(run); break
       # GitHub lance mal les tâches programmées toutes les 15 min : chaque passage relance donc le suivant lui-même, 10 min plus tard
       - name: Relancer dans 10 minutes
         if: always()
