@@ -10,7 +10,7 @@ while True:
     S += L; print('  total', j.get('total'), 'pages', j.get('totalPages'), 'généré', j.get('generatedAt'))
     if p >= (j.get('totalPages') or 1): break
     p += 1; time.sleep(3)
-print('stations :', len(S))
+print('stations :', len(S)); json.dump(S, open('skiradar.json', 'w'), ensure_ascii=False)
 if S: print('champs :', sorted(S[0].keys())); print('exemple neige :', json.dumps(S[0].get('neige'), ensure_ascii=False)[:600]); print('exemple pistes :', json.dumps(S[0].get('pistes'), ensure_ascii=False)[:400]); print('exemple neigeObservee :', json.dumps(S[0].get('neigeObservee'), ensure_ascii=False)[:400]); print('exemple webcams :', json.dumps(S[0].get('webcams'), ensure_ascii=False)[:300])
 now = dt.datetime.now(dt.timezone.utc); age = collections.Counter(); avec = 0; pist = 0; obs = 0; ouv = 0; cam = 0
 def date(x):
