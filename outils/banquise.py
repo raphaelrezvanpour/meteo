@@ -40,6 +40,7 @@ def r2(v, n=2):
 import requests
 SES = requests.Session(); SES.headers['User-Agent'] = 'Embellie-banquise (github.com/raphaelrezvanpour/meteo)'
 def get(url, timeout=180, essais=4):
+    if not isinstance(timeout, tuple): timeout = (20, timeout)
     err = None
     for i in range(essais):
         try:
@@ -157,11 +158,19 @@ def regions_xlsx(h):
                 y = int(str(x).strip()[:4])
                 if 1978 <= y <= 2100: cols[j] = y
             except Exception: pass
-        brut = {}
+        brut = {}; mo = None
+        MN = {m: i + 1 for i, m in enumerate(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'])}
+        if rid == REG[h][0][0]: log('  aperçu', fe[0], ':', [list(x)[:6] for x in rows[hi:hi + 4]])
         for r in rows[hi + 1:]:
-            if not r or r[0] is None or r[1] is None: continue
-            try: mo, jo = int(r[0]), int(r[1])
+            if not r or len(r) < 2: continue
+            m0 = r[0]
+            if isinstance(m0, dt.datetime) or isinstance(m0, dt.date): mo = m0.month
+            elif isinstance(m0, (int, float)) and 1 <= m0 <= 12: mo = int(m0)
+            elif isinstance(m0, str) and m0.strip()[:3].lower() in MN: mo = MN[m0.strip()[:3].lower()]
+            elif isinstance(m0, str) and m0.strip().isdigit() and 1 <= int(m0) <= 12: mo = int(m0)
+            try: jo = int(r[1])
             except Exception: continue
+            if mo is None or not 1 <= jo <= 31: continue
             for j, y in cols.items():
                 x = r[j] if j < len(r) else None
                 if isinstance(x, (int, float)) and np.isfinite(x) and x >= 0:
@@ -189,9 +198,9 @@ def lit_tif(b):
     x0, y0 = tp[3] - tp[0] * sc[0], tp[4] + tp[1] * sc[1]
     return a, (x0, y0, sc[0], sc[1])   # coin haut-gauche, taille de pixel
 
-def concentration(h, d):
+def concentration(h, d, essais=4):
     if SYNTH: return synth_conc(h, d)
-    a, geo = lit_tif(get(tif_url(h, d), 120).content)
+    a, geo = lit_tif(get(tif_url(h, d), 120, essais).content)
     return a, geo
 
 def bord_median(h, mois):
@@ -261,7 +270,7 @@ def conc_sur(h, n, a, geo):
     idx = ndimage.distance_transform_edt(~np.isfinite(c), return_distances=False, return_indices=True)
     cf = c[tuple(idx)]
     ci = ndimage.map_coordinates(cf, [lig, col], order=1, mode='nearest')
-    tn = ndimage.map_coordinates(terre_ns.astype(float), [lig, col], order=0, mode='nearest') > .5
+    tn = ndimage.gaussian_filter(ndimage.map_coordinates(terre_ns.astype(float), [lig, col], order=1, mode='nearest'), max(.6, n / 900)) > .5
     hors = (col < -.5) | (lig < -.5) | (col > a.shape[1] - .5) | (lig > a.shape[0] - .5)
     ci[hors] = 0
     return ci, tn & ~hors
@@ -574,7 +583,7 @@ for h in 'NS':
             try:
                 if k == 0: im_ = im
                 else:
-                    a_, g_ = concentration(h, d); im_, _, _ = rendu(h, 680, a_, g_, med, lw=1.6)
+                    a_, g_ = concentration(h, d, essais=2); im_, _, _ = rendu(h, 680, a_, g_, med, lw=1.6)
                 tot += sauve(im_, nom, 58, 340); o['anim'].append(nom); FICHIERS.append(nom)
             except Exception as e: log('  animation', d, ':', str(e)[:200])
         log(f'  animation {h} : {len(o["anim"])} images, {tot / 1e3:.0f} Ko')
