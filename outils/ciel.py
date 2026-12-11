@@ -282,7 +282,7 @@ def open_meteo(points, heures=48):
         for essai in range(4):
             try:
                 r = requests.get('https://api.open-meteo.com/v1/forecast', params=dict(latitude=','.join(f'{p[0]:.3f}' for p in P), longitude=','.join(f'{p[1]:.3f}' for p in P),
-                                 hourly='cloud_cover', forecast_days=2, timezone='UTC'), headers=UA, timeout=150)
+                                 hourly='cloud_cover', forecast_days=2, timezone='UTC'), headers=UA, timeout=60)
                 if r.status_code == 429:
                     log('Open-Meteo : trop de demandes, attente 65 s'); time.sleep(65); continue
                 r.raise_for_status(); j = r.json(); out += j if isinstance(j, list) else [j]; break
