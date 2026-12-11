@@ -665,3 +665,5 @@ body.cield .find input:focus{background:rgba(14,24,42,.85)}
 
 .vm-row>.vm-hr:hover,.vm-ic:hover{color:#13224A}
 .vm-hh .vm-scr{cursor:grab}
+
+.vm-moins{display:inline-block;transform:scaleX(.7);margin-right:-.08em;font-weight:500}
