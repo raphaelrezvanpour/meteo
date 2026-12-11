@@ -1,0 +1,15 @@
+{
+  "name": "Embellie",
+  "short_name": "Embellie",
+  "description": "La météo de ta commune, heure par heure, avec la pluie, la neige et le vent.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "img/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "img/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

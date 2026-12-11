@@ -21,4 +21,8 @@ else: print('relevés frais non retenus :', a.get('t'), '<=', b)
 PY
 fi
 rm -rf public/essai && mkdir -p public && cp -r "$T/public" public/essai
+# fusion (11 décembre) : la page principale est la même que la page d'essai (même interface, mêmes prévisions, relevés et radar)
+find public -mindepth 1 -maxdepth 1 ! -name essai -exec rm -rf {} +
+cp -r "$T/public/." public/
+echo "page principale = version d'essai"
 echo "version d'essai : $(du -sh public/essai | cut -f1)"
