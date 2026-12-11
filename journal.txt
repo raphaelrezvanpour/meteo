@@ -1,0 +1,28 @@
+[marées]   Dunkerque ← gesla.refmar (0.1 km, 06/06/1956→01/01/2021)
+[marées]   Calais ← gesla.noaa (0.0 km, 03/05/1941→01/01/2021)
+[marées]   Boulogne-sur-Mer ← gesla.noaa (0.1 km, 20/11/1941→01/01/2021)
+[marées]   Dieppe ← gesla.usgs (0.0 km, 31/12/1953→01/01/2021)
+[marées]   Le Havre ← gesla.noaa (0.7 km, 30/06/2019→10/09/2020)
+[marées]   Ouistreham ← gesla.uhslc (0.4 km, 13/03/1980→01/01/2021)
+[marées]   Cherbourg ← gesla.cmems (0.1 km, 30/03/1943→26/10/2020)
+[marées]   Granville : aucun marégraphe à moins de 15 km, port retiré
+[marées]   Saint-Malo ← gesla.bodc (0.0 km, 09/04/1986→01/01/2021)
+[marées]   Roscoff ← gesla.cmems (0.0 km, 06/04/1973→31/12/2020)
+[marées]   Le Conquet ← gesla.noaa (0.0 km, 21/12/1970→31/12/2020)
+[marées]   Brest ← gesla.uhslc (0.0 km, 04/01/1846→01/01/2021)
+[marées]   Concarneau ← gesla.bom (0.1 km, 28/06/1999→01/01/2021)
+[marées]   Port-Tudy (Groix) ← gesla.jodc_jma (0.0 km, 10/08/1966→01/01/2021)
+[marées]   Quiberon : aucun marégraphe à moins de 15 km, port retiré
+[marées]   Le Crouesty : aucun marégraphe à moins de 15 km, port retiré
+[marées]   Saint-Nazaire ← gesla.noaa (0.0 km, 25/05/1821→13/02/2020)
+[marées]   Les Sables-d’Olonne : aucun marégraphe à moins de 15 km, port retiré
+[marées]   La Rochelle : aucun marégraphe à moins de 15 km, port retiré
+[marées]   Île-d’Aix (près de La Rochelle) ← gesla.noaa (0.0 km, 08/01/1973→01/10/2020)
+[marées]   Royan – Le Verdon ← gesla.noaa (0.1 km, 18/04/1959→01/01/2021)
+[marées]   Arcachon ← gesla.uhslc (0.1 km, 27/11/1967→01/10/2020)
+[marées]   Bayonne – Boucau ← gesla.meds (0.0 km, 22/05/1967→01/01/2021)
+[marées]   Saint-Jean-de-Luz ← gesla.nwfwmd (0.8 km, 20/11/1942→01/10/2020)
+[marées] 19 ports, 40 composantes
+[marées] contrôle coefficients : 2015-03-20T04:48 112, 2015-03-20T17:10 116, 2015-03-21T05:32 119, 2015-03-21T17:54 120, 2015-03-22T06:15 119, 2015-03-22T18:36 116 — attendu 118-119 les 20-21 mars 2015 (SHOM)
+[marées] contrôle coefficients : 2015-09-27T04:58 99, 2015-09-27T17:21 106, 2015-09-28T05:43 112, 2015-09-28T18:06 116, 2015-09-29T06:28 118, 2015-09-29T18:49 118 — attendu 117 les 28-29 septembre 2015 (SHOM)
+[marées] jour.json écrit : Coefficient 69 aujourd’hui, en baisse | 19 ports | coef [69, 67] | grandes [('2026-12-25', 100)]
