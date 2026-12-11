@@ -60,6 +60,8 @@ VILLES_NOMS = {'nantes': 'Nantes', 'paris': 'Paris', 'lyon': 'Lyon', 'brest': 'B
 # grands quarts de la France, pour dire « dans le Sud-Ouest » plutôt qu'une liste de villes
 def quart(la, lo):
     if lo > 8: return 'en Corse'
+    if la >= 48 and .5 <= lo < 4.5: return 'dans le Nord'
+    if 45.6 <= la < 48 and .5 <= lo < 4: return 'dans le Centre'
     ns = 'Nord' if la >= 46.6 else 'Sud'
     eo = 'Ouest' if lo < 1.5 else 'Est'
     if ns == 'Sud' and eo == 'Est' and la < 44.2: return 'sur le pourtour méditerranéen'
@@ -181,6 +183,7 @@ try:
     K0 = int(np.argmin([abs((t - NOW).total_seconds()) for t in H]))
     # dernière heure où CAMS a vraiment des valeurs (la fin de la prévision peut être vide)
     ok_h = np.where(np.isfinite(VD).any(0))[0]; KF = int(ok_h[-1]) if len(ok_h) else len(H) - 1
+    log(f'cases sans valeur sur la grille : {np.mean(~np.isfinite(DUST)) * 100:.1f} %')
     log(f'{len(H)} heures, maintenant = {H[K0]:%d/%m %H h} UTC (indice {K0}), prévision utile jusqu’au {H[KF]:%d/%m %H h}')
 except Exception as e:
     log('ÉCHEC des données CAMS :', e); traceback.print_exc(); sys.exit(1)
@@ -369,8 +372,12 @@ def fond(W):
 def carte(champ, nom, W=W_CARTE, q=82, villes_=True):
     rgb, LA, LO, terre = fond(W); Hh = rgb.shape[0]
     yi = (LA - LATS[0]) / PAS; xi = (LO - LONS[0]) / PAS
-    v = ndimage.map_coordinates(np.nan_to_num(champ), [yi, xi], order=3, mode='nearest')
-    v = np.clip(v, 0, None)
+    f = np.array(champ, float); trou = ~np.isfinite(f)
+    if trou.all(): f = np.zeros_like(f)
+    elif trou.any():   # cases sans valeur : on reprend la plus proche (sinon des « trous » blancs au milieu du nuage)
+        f = f[tuple(ndimage.distance_transform_edt(trou, return_distances=False, return_indices=True))]
+    f = ndimage.gaussian_filter(np.log1p(np.clip(f, 0, None)), .7)   # lissage léger, en logarithme pour garder les cœurs
+    v = np.expm1(ndimage.map_coordinates(f, [yi, xi], order=1, mode='nearest'))
     c, a = colorise_sable(v)
     img = rgb * (1 - a[..., None]) + c * a[..., None]
     im = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
