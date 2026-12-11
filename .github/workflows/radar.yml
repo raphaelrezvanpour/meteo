@@ -39,6 +39,13 @@ jobs:
           python outils/obs_frais.py
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Hauteurs de neige (SkiRadar, une fois par heure)
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          if [ "$(date -u +%M)" -lt 15 ] || [ ! -f radar/skiradar.json ]; then python outils/skiradar.py || true; else echo "SkiRadar : pas cette fois (une fois par heure)"; fi
+        env:
+          SKIRADAR_SORTIE: radar/skiradar.json
       - name: Publier sur la branche radar
         run: |
           cd radar && git init -q -b radar && git add -A

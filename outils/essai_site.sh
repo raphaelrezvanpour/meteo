@@ -20,6 +20,16 @@ if a.get('t', '') > b and len(a.get('s', [])) >= 50:
 else: print('relevés frais non retenus :', a.get('t'), '<=', b)
 PY
 fi
+# hauteurs de neige SkiRadar (une fois par heure, branche radar) : remplacent celles de la collecte 3 h si plus récentes
+if git show FETCH_HEAD:skiradar.json > "$T/skr.json" 2>/dev/null; then python3 - "$T/skr.json" "$T/public/d/skiradar.json" <<'PY' || true
+import json, sys
+a = json.load(open(sys.argv[1], encoding='utf-8'))
+try: b = json.load(open(sys.argv[2], encoding='utf-8')).get('t') or ''
+except Exception: b = ''
+if (a.get('t') or '') > b and len(a.get('s', [])) >= 100:
+    json.dump(a, open(sys.argv[2], 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('SkiRadar frais :', a['t'])
+PY
+fi
 rm -rf public/essai && mkdir -p public && cp -r "$T/public" public/essai
 # fusion (11 décembre) : la page principale est la même que la page d'essai (même interface, mêmes prévisions, relevés et radar)
 find public -mindepth 1 -maxdepth 1 ! -name essai -exec rm -rf {} +
