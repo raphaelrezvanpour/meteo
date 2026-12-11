@@ -33,11 +33,11 @@ Températures en °C, écarts en °C (« d'habitude » = moyenne du même jour 1
               "ans": { "1940": [122 valeurs, 1 jour sur 3], …, "2025": […] },
               "rec": [365], "rec_an": [365] },             // record de chaque date (hors année en cours) et son année
   "ruban": { "ans": [1940, …, 2026], "a": […], "a_pi": […], "dernier_partiel": true },   // moyennes annuelles (dernière = depuis le 1er janvier)
-  "france": { "date": "2026-12-11", "a": -1.0, "d": -1.2, "a7": -0.8, "approche": true },  // écart en France (grille ≈ 1,9°, indicatif) ; a7 = moyenne 7 jours
+  "france": { "date": "2026-12-11", "a": -1.0, "d": -1.2, "a7": -0.8, "approche": true },  // écart en France (grille 1,5°, indicatif) ; a7 = moyenne 7 jours
   "carte": { "fichier": "monde.webp", "taille": [1800, 900], "hd": "monde_hd.webp", "taille_hd": [2800, 1400],
              "bbox": [-180, -90, 180, 90], "proj": "equirectangulaire",
-             "date": "2026-12-11",                         // jour de la carte (NCEP, en général J−1)
-             "source": "NCEP/NCAR (NOAA PSL), écart à 1991-2020",
+             "date": "2026-12-11",                         // jour de la carte (la veille, GFS)
+             "source": "GFS (NOAA) moins la normale ERA5 1990-2019 (WeatherBench 2)",
              "echelle": [[-12, "#0E2C66"], …, [16, "#6E0B33"]],   // palette (°C → couleur), pour la légende
              "anim": ["monde_20261112.webp", …], "anim_dates": ["2026-11-12", …],   // 30 cartes 900×450 pour la lecture
              "points": [ { "nom": "le Canada", "la": 60.0, "lo": -101.2, "a": 12.8, "x": 0.22, "y": 0.17 } ],  // écarts les plus forts, du plus fort au moins fort
@@ -55,6 +55,6 @@ Températures en °C, écarts en °C (« d'habitude » = moyenne du même jour 1
 ```
 
 Remarques
-- Deux réanalyses : ERA5 (Copernicus) pour les chiffres mondiaux et les courbes, NCEP/NCAR (NOAA) pour la carte et la France. Elles ne donnent pas exactement les mêmes valeurs ; la carte sert à voir où il fait plus chaud ou plus froid que d'habitude.
+- Deux sources : ERA5 (Copernicus) pour les chiffres mondiaux et les courbes ; pour la carte et la France, le modèle GFS de la NOAA (la veille) moins la normale ERA5 1990-2019 de WeatherBench 2. La carte est indicative (biais modèle de quelques dixièmes à 1-2 °C localement, surtout en montagne et aux pôles). Elles ne donnent pas exactement les mêmes valeurs ; la carte sert à voir où il fait plus chaud ou plus froid que d'habitude.
 - Les derniers jours d'ERA5 sont « préliminaires » (ils peuvent bouger de quelques centièmes).
 - Le CO₂ quotidien de Mauna Loa est ponctuellement absent (maintenance) : utiliser `co2.mois` en priorité.

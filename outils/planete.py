@@ -4,7 +4,8 @@ Sources (sans clé) :
 - Copernicus Climate Change Service, Climate Pulse : température moyenne mondiale de l'air à 2 m, quotidienne, réanalyse ERA5,
   depuis 1940, écart à 1991-2020 (CSV sur sites.ecmwf.int). Écart au préindustriel (1850-1900) = écart 1991-2020 + 0,88 °C
   (valeur retenue par Copernicus), sauf si le fichier fournit lui-même la colonne.
-- NOAA PSL, réanalyse NCEP/NCAR (grille ≈ 1,9°) : carte mondiale de l'écart du jour à 1991-2020 et « en France » (approché).
+- Carte de l'écart d'hier : température à 2 m du modèle GFS de la NOAA (moyenne des échéances du jour, via ERDDAP) moins la normale ERA5
+  1990-2019 (WeatherBench 2, Google Research, données publiques) ; « en France » approché sur la même grille de 1,5°.
 - NOAA GML, observatoire de Mauna Loa : CO₂ quotidien, mensuel et annuel.
 Entrées : le dossier de cache (branche « planete » reprise par le workflow) ; sortie : jour.json + cartes .webp.
 Usage : python outils/planete.py [--synthetique]   (fausses données pour tester sans réseau)
@@ -170,92 +171,115 @@ if CP:
         log(f'monde : {dj} {T[-1]:.2f} °C, écart {A[-1]:+.2f} (préindustriel {P[-1]:+.2f}), rang {rang_}/{len(vals)}, année {ANNEE["a_pi"]:+.2f} rang {rang_ytd}')
     except Exception as e: note('calculs température :', e); traceback.print_exc()
 
-# ====================================================================== 2. carte de l'écart du jour (NCEP/NCAR)
-PSL = ['https://downloads.psl.noaa.gov/Datasets/ncep.reanalysis/Dailies/surface_gauss/',
-       'https://downloads.psl.noaa.gov/Datasets/ncep.reanalysis.dailyavgs/surface_gauss/']
+# ====================================================================== 2. carte de l'écart d'hier (GFS − normale ERA5)
+ERDDAP = ['https://coastwatch.pfeg.noaa.gov/erddap', 'https://upwell.pfeg.noaa.gov/erddap']
+GFS_DS = ['NCEP_Global_Best', 'ncep_global']
+WB2 = 'https://storage.googleapis.com/weatherbench2/'
 def lit_nc(b):
-    """netCDF3 (scipy) ou netCDF4/HDF5 (h5py) → dict de tableaux, échelles appliquées."""
-    out = {}
-    try:
-        from scipy.io import netcdf_file
-        f = netcdf_file(io.BytesIO(b), mmap=False)
-        for k, v in f.variables.items():
-            a = np.array(v.data, dtype=np.float64); att = v._attributes
-            for fk in ('_FillValue', 'missing_value'):
-                if fk in att: a[a == np.asarray(att[fk]).astype(np.float64).ravel()[0]] = np.nan
-            if 'scale_factor' in att: a = a * float(att['scale_factor'])
-            if 'add_offset' in att: a = a + float(att['add_offset'])
-            out[k] = a
-        return out
-    except Exception: pass
-    import h5py
-    with h5py.File(io.BytesIO(b), 'r') as f:
-        for k in f.keys():
-            v = f[k]
-            if not hasattr(v, 'shape'): continue
-            a = np.array(v[()], dtype=np.float64); att = dict(v.attrs)
-            for fk in ('_FillValue', 'missing_value'):
-                if fk in att: a[a == np.asarray(att[fk]).astype(np.float64).ravel()[0]] = np.nan
-            if 'scale_factor' in att: a = a * float(np.asarray(att['scale_factor']).ravel()[0])
-            if 'add_offset' in att: a = a + float(np.asarray(att['add_offset']).ravel()[0])
-            out[k] = a
-            if k == 'time': out['_time_units'] = att.get('units', b'')
+    from scipy.io import netcdf_file
+    f = netcdf_file(io.BytesIO(b), mmap=False); out = {}
+    for k, v in f.variables.items():
+        a = np.array(v.data, dtype=np.float64); att = v._attributes
+        for fk in ('_FillValue', 'missing_value'):
+            if fk in att: a[a == np.asarray(att[fk]).astype(np.float64).ravel()[0]] = np.nan
+        if 'scale_factor' in att: a = a * float(att['scale_factor'])
+        if 'add_offset' in att: a = a + float(att['add_offset'])
+        out[k] = a
     return out
 
-def sonde():
-    """diagnostic : quelles cartes Climate Pulse sont publiées ?"""
-    import re as _re
-    for q in ('air.2m.gauss', 'air.2m.gauss 2026', 'air.2m.gauss.day.ltm', 'air.2m 1991-2020 ltm daily'):
-        for base in ('https://coastwatch.pfeg.noaa.gov/erddap', 'https://upwell.pfeg.noaa.gov/erddap'):
+def gfs_jour(jour):
+    """Moyenne de la température à 2 m du GFS (analyses et prévisions courtes) sur un jour UTC, grille 1° → (lat, lon 0..359, champ °C)."""
+    for base in ERDDAP:
+        for ds in GFS_DS:
             try:
-                r = SES.get(f'{base}/search/index.json', params={'searchFor': q, 'page': 1, 'itemsPerPage': 40}, timeout=60)
-                rows = r.json()['table']['rows'] if r.status_code == 200 else []
-                cols = r.json()['table']['columnNames'] if rows else []
-                ic, it = (cols.index('Dataset ID'), cols.index('Title')) if rows else (0, 0)
-                log(f'SONDE ERDDAP {base} « {q} » → HTTP {r.status_code} : {[(x[ic], x[it][:90]) for x in rows if '2m' in x[it] or 'gauss' in x[it]]}')
-            except Exception as e: log('SONDE ERDDAP', base, q, e)
-    for u in ():
-        try:
-            r = SES.get(u, timeout=60)
-            liens = sorted(set(_re.findall(r'href="([^"?#]+)"', r.text)))
-            log(f'SONDE {u} → HTTP {r.status_code}, {len(r.text)} o, liens : {liens[:80]}')
-        except Exception as e: log('SONDE', u, e)
+                info = _get(f'{base}/info/{ds}/index.json', timeout=120).json()['table']['rows']
+                var = [r for r in info if r[0] == 'variable' and r[1].lower().startswith('temperature_height_above_ground') and 'max' not in r[1].lower() and 'min' not in r[1].lower()]
+                if not var: continue
+                nom, dims = var[0][1], [d.strip() for d in var[0][4].split(',')]
+                sel = []
+                for dname in dims:
+                    if dname == 'time': sel.append(f'[({jour:%Y-%m-%d}T00:00:00Z):1:({jour:%Y-%m-%d}T18:00:00Z)]')
+                    elif 'lat' in dname: sel.append('[(-90.0):2:(90.0)]')
+                    elif 'lon' in dname: sel.append('[(0.0):2:(359.5)]')
+                    else: sel.append('[(2.0)]')
+                url = f'{base}/griddap/{ds}.nc?{nom}' + ''.join(sel)
+                d = lit_nc(_get(url, timeout=600).content)
+                v = d[nom]; v = v.reshape(-1, v.shape[-2], v.shape[-1])
+                lat = d.get('latitude', d.get('lat')); lon = d.get('longitude', d.get('lon'))
+                c = np.nanmean(v, 0); c = c - 273.15 if np.nanmean(c) > 150 else c
+                log(f'GFS {ds} ({base.split("/")[2]}) {jour} : {v.shape[0]} échéances, grille {c.shape}, moyenne {np.nanmean(c):.1f} °C')
+                return np.asarray(lat), np.asarray(lon), c
+            except Exception as e: note('GFS indisponible', ds, base.split('/')[2], e)
+    raise RuntimeError(f'pas de GFS pour le {jour}')
 
-def ncep():
-    """Renvoie (dates, champs d'écart [n,lat,lon], lat, lon) pour les 31 derniers jours disponibles."""
+_WB = {}
+def clim_jour(d):
+    """Normale ERA5 (WeatherBench 2, 1990-2019) de la température à 2 m pour le jour de l'année de d → (lat, lon, champ °C), avec cache."""
+    k = j365(d) + 1
+    f = os.path.join(CACHE, f'clim_{k:03d}.npz')
+    if os.path.exists(f):
+        z = np.load(f); return z['lat'], z['lon'], z['t'].astype(np.float64)
+    import zarr, fsspec
+    if 'url' not in _WB:
+        L = _get(f'https://storage.googleapis.com/storage/v1/b/weatherbench2/o?prefix=datasets/era5-hourly-climatology/&delimiter=/', timeout=60).json()
+        noms = [p_.rstrip('/').split('/')[-1] for p_ in L.get('prefixes', [])]
+        log('WeatherBench 2, normales disponibles :', noms)
+        pref = [n for n in noms if '240x121' in n and '1990-2019' in n] or [n for n in noms if '1990-2019' in n and '1440x721' not in n] or noms
+        _WB['url'] = WB2 + 'datasets/era5-hourly-climatology/' + sorted(pref)[0]
+        _WB['z'] = zarr.open_consolidated(fsspec.get_mapper(_WB['url']), mode='r')
+        log('normale :', _WB['url'], list(_WB['z'].array_keys())[:20])
+    z = _WB['z']; t = z['2m_temperature']; dims = t.attrs.get('_ARRAY_DIMENSIONS', [])
+    lat = np.asarray(z['latitude'][:]); lon = np.asarray(z['longitude'][:])
+    idx = []
+    for dn in dims:
+        if dn == 'dayofyear': doy = np.asarray(z['dayofyear'][:]); idx.append(int(np.argmin(np.abs(doy - k))))
+        else: idx.append(slice(None))
+    c = np.asarray(t[tuple(idx)], dtype=np.float64)
+    rest = [dn for dn in dims if dn != 'dayofyear']
+    if 'hour' in rest: c = c.mean(axis=rest.index('hour')); rest.remove('hour')
+    if rest == ['longitude', 'latitude']: c = c.T
+    c = c - 273.15 if np.nanmean(c) > 150 else c
+    if lat[0] < lat[-1]: lat, c = lat[::-1], c[::-1]
+    np.savez_compressed(f, lat=lat, lon=lon, t=c.astype(np.float16))
+    log(f'normale du jour {k} : grille {c.shape}, moyenne {np.nanmean(c):.1f} °C')
+    return lat, lon, c
+
+def regrille(lat0, lon0, c, lat1, lon1):
+    """interpolation bilinéaire d'une grille régulière (lon 0..360) vers une autre."""
+    lat0 = np.asarray(lat0); c = np.asarray(c)
+    if lat0[0] < lat0[-1]: lat0, c = lat0[::-1], c[::-1]
+    LA, LO = np.meshgrid(lat1, lon1, indexing='ij')
+    yi = np.interp(-LA, -lat0, np.arange(len(lat0)))
+    xi = (LO % 360 - lon0[0]) / (lon0[1] - lon0[0])
+    cp = np.concatenate([c, c[:, :1]], 1)
+    return ndimage.map_coordinates(cp, [yi, xi], order=1, mode='nearest')
+
+def ncep():   # (nom gardé : champ d'écart du jour) → (dates, écarts [n,lat,lon], lat, lon) ; les jours passés viennent du cache
     if SYNTH:
-        lat = np.linspace(88.5, -88.5, 94); lon = np.arange(192) * 1.875
+        lat = np.linspace(90, -90, 121); lon = np.arange(240) * 1.5
         R = np.random.default_rng(5); fin = dt.date.today() - dt.timedelta(days=1); dates = [fin - dt.timedelta(days=30 - i) for i in range(31)]
-        base = ndimage.gaussian_filter(R.normal(0, 6, (94, 192)), (3, 6), mode='wrap') * 3
-        F = [base + ndimage.gaussian_filter(R.normal(0, 4, (94, 192)), (2, 4), mode='wrap') * 2 * (i / 30) + .6 * np.cos(np.radians(lat))[:, None] for i in range(31)]
-        F[-1][8:20, 120:150] += 9   # « Sibérie » très douce
+        base = ndimage.gaussian_filter(R.normal(0, 6, (121, 240)), (3, 6), mode='wrap') * 3
+        F = [base + ndimage.gaussian_filter(R.normal(0, 4, (121, 240)), (2, 4), mode='wrap') * 2 * (i / 30) + .6 * np.cos(np.radians(lat))[:, None] for i in range(31)]
+        F[-1][15:30, 150:180] += 9
         return dates, np.array(F), lat, lon
-    an = dt.date.today().year; ltm = None; cur = []
-    for base in PSL:
+    hier = dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=1)
+    os.makedirs(os.path.join(CACHE, 'ano'), exist_ok=True)
+    lat1 = np.arange(90, -90.1, -1.5); lon1 = np.arange(0, 360, 1.5)
+    for d in (hier - dt.timedelta(days=1), hier):
+        f = os.path.join(CACHE, 'ano', f'{d:%Y%m%d}.npz')
+        if os.path.exists(f) and d != hier: continue
         try:
-            ltm = lit_nc(_get(base + 'air.2m.gauss.day.ltm.1991-2020.nc', timeout=600).content); note('normale NCEP :', base); break
-        except Exception as e: note('normale NCEP indisponible', base, e)
-    if ltm is None:
-        sonde()
-        raise RuntimeError('pas de normale NCEP')
-    for y in (an - 1, an):
-        for base in PSL:
-            try: cur.append((y, lit_nc(_get(base + f'air.2m.gauss.{y}.nc', timeout=600).content))); break
-            except Exception as e: note('année NCEP indisponible', y, base, e)
-    if not cur: raise RuntimeError('pas de données NCEP de l’année')
-    lat, lon = cur[-1][1]['lat'], cur[-1][1]['lon']
-    dates, champs = [], []
-    for y, f in cur:
-        air = f['air']; air = air.reshape(air.shape[0], *air.shape[-2:])
-        for i in range(air.shape[0]):
-            if not np.isfinite(air[i]).any(): continue
-            d = dt.date(y, 1, 1) + dt.timedelta(days=i)
-            dates.append(d); champs.append(air[i])
-    dates, champs = dates[-31:], champs[-31:]
-    L = ltm['air'].reshape(ltm['air'].shape[0], *ltm['air'].shape[-2:])
-    anos = np.array([c - L[min(j365(d), L.shape[0] - 1)] for d, c in zip(dates, champs)])
-    log(f'NCEP : {len(dates)} jours, dernier {dates[-1]}, grille {anos.shape[1:]}')
-    return dates, anos, lat, lon
+            la_g, lo_g, g = gfs_jour(d); la_c, lo_c, c = clim_jour(d)
+            a = regrille(la_g, lo_g, g, lat1, lon1) - regrille(la_c, lo_c, c, lat1, lon1)
+            np.savez_compressed(f, a=a.astype(np.float16)); log(f'écart du {d} : moyenne {np.average(a, weights=np.repeat(np.cos(np.radians(lat1))[:, None], len(lon1), 1)):+.2f} °C')
+        except Exception as e: note('écart du', d, ':', e); traceback.print_exc()
+    fichiers = sorted(glob.glob(os.path.join(CACHE, 'ano', '*.npz')))
+    for f in fichiers[:-31]: os.remove(f)
+    fichiers = fichiers[-31:]
+    if not fichiers: raise RuntimeError('aucun champ d’écart')
+    dates = [dt.datetime.strptime(os.path.basename(f)[:8], '%Y%m%d').date() for f in fichiers]
+    anos = np.array([np.load(f)['a'].astype(np.float64) for f in fichiers])
+    return dates, anos, lat1, lon1
 
 # palette de l'écart de l'air (°C) : bleu → crème → rouge → prune
 ANO_P = [(-12, '#0E2C66'), (-7, '#2563C9'), (-3.5, '#6EA6E8'), (-1, '#D6E4F2'), (0, '#F2EFE8'), (1, '#F6E2BE'), (3.5, '#F6B24C'), (7, '#E5612A'), (12, '#B3172F'), (16, '#6E0B33')]
@@ -342,7 +366,7 @@ try:
             dlat = np.abs(LAg - la) < 15; dlon = np.abs(((LOg - lo) + 180) % 360 - 180) < 25
             S_[dlat & dlon] = -99
     EXTREMES.sort(key=lambda e: -abs(e['a']))
-    # « en France » (approché, grille ≈ 1,9°) : cases terrestres de la boîte France
+    # « en France » (approché, grille 1,5°) : cases terrestres de la boîte France
     try:
         mb = (LAg > 42.3) & (LAg < 51.2) & (LOg > -4.8) & (LOg < 8.3)
         tl = terre(LAg, LOg) if True else mb
@@ -353,7 +377,7 @@ try:
         FRANCE = {'date': dates[-1].isoformat(), 'a': r2(fa, 1), 'd': r2(fa - fh, 1), 'a7': r2(f7, 1), 'approche': True}
     except Exception as e: note('France :', e)
     CARTE = {'fichier': 'monde.webp', 'taille': taille, 'hd': 'monde_hd.webp', 'taille_hd': taille_hd, 'bbox': BBOX, 'proj': 'equirectangulaire',
-             'date': dates[-1].isoformat(), 'source': 'NCEP/NCAR (NOAA PSL), écart à 1991-2020', 'echelle': [[v, c] for v, c in ANO_P],
+             'date': dates[-1].isoformat(), 'source': 'GFS (NOAA) moins la normale ERA5 1990-2019 (WeatherBench 2)', 'echelle': [[v, c] for v, c in ANO_P],
              'anim': anim, 'anim_dates': [d.isoformat() for d in dates[-30:]], 'points': EXTREMES[:6],
              'etiq': [{'nom': n, 'x': xy(a, o)[0], 'y': xy(a, o)[1]}
                       for n, a, o in [('Europe', 52, 15), ('Afrique', 5, 20), ('Asie', 50, 95), ('Amérique du Nord', 48, -100), ('Amérique du Sud', -15, -60), ('Australie', -25, 134), ('Antarctique', -80, 30)]]}
@@ -459,7 +483,7 @@ jour = {'date': MONDE['date'] if MONDE else None, 'maj': maj, 'une': UNE, 'phras
         'seuil_15': {'txt': 'L’accord de Paris vise à limiter le réchauffement à +1,5 °C par rapport à 1850-1900, en moyenne sur une vingtaine d’années : un jour ou une année au-dessus ne signifie pas que le seuil est franchi.'},
         'sources': ('Température mondiale de l’air à 2 m : Copernicus Climate Change Service / ECMWF, Climate Pulse (réanalyse ERA5, données préliminaires les derniers jours). '
                     '« D’habitude » = moyenne du même jour 1991-2020 ; préindustriel = 1850-1900 (écart 1991-2020 + 0,88 °C). '
-                    'Carte : réanalyse NCEP/NCAR, NOAA PSL (grille ≈ 1,9°), écart à 1991-2020. CO₂ : NOAA Global Monitoring Laboratory, observatoire de Mauna Loa.'),
+                    'Carte : modèle GFS (NOAA, via ERDDAP) comparé à la normale ERA5 1990-2019 (WeatherBench 2, Google Research) ; indicative, grille 1,5°. CO₂ : NOAA Global Monitoring Laboratory, observatoire de Mauna Loa.'),
         'journal': JOURNAL[-10:]}
 ecrit_json(os.path.join(SORTIE, 'jour.json'), jour)
 log('jour.json écrit :', 'titre =', UNE and UNE['titre'])
