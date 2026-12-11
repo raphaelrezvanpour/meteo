@@ -20,7 +20,7 @@ jobs:
         with: { ref: essai }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy scipy pillow requests h5py global-land-mask
+      - run: pip install -q numpy scipy pillow requests global-land-mask "zarr<3" fsspec aiohttp
       - name: Reprendre la branche planete (cache, cartes de l'animation)
         run: |
           mkdir -p sortie_planete && (git fetch -q --depth 1 origin planete && git archive FETCH_HEAD | tar -x -C sortie_planete) || echo "première fois, pas encore de branche planete"
