@@ -31,13 +31,8 @@ if (a.get('t') or '') > b and len(a.get('s', [])) >= 100:
 PY
 fi
 rm -rf public/essai && mkdir -p public && cp -r "$T/public" public/essai
-# page principale : même construction, mais avec le site de la branche « valide » (mise à jour seulement quand Raph a validé l'essai)
-V=$(mktemp -d); mkdir -p "$V/sortie"; cp -r "$T/sortie/." "$V/sortie/"
-if git fetch -q --depth 1 "$R" valide; then
-  git archive FETCH_HEAD site outils/assemble.py | tar -x -C "$V" && (cd "$V" && python outils/assemble.py)
-  for f in radar.json pluie1h.json obs.json skiradar.json; do [ -f "$T/public/d/$f" ] && cp "$T/public/d/$f" "$V/public/d/$f"; done
-  find public -mindepth 1 -maxdepth 1 ! -name essai -exec rm -rf {} +
-  cp -r "$V/public/." public/
-  echo "page principale = branche valide ($(git rev-parse --short FETCH_HEAD))"
-else echo "pas de branche valide : page principale inchangée"; fi
+# page principale = version d'essai (choix de Raph : le site n'est pas encore lancé officiellement)
+find public -mindepth 1 -maxdepth 1 ! -name essai -exec rm -rf {} +
+cp -r "$T/public/." public/
+echo "page principale = version d'essai"
 echo "version d'essai : $(du -sh public/essai | cut -f1)"
