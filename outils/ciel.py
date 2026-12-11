@@ -313,21 +313,33 @@ def police(t, gras=False):
     return ImageFont.load_default()
 
 def etoiles():
-    from skyfield.data import hipparcos
-    f = os.path.join(DATA, 'hip_main.dat')
+    """étoiles jusqu'à la magnitude 4,6 : catalogue Hipparcos (I/239) interrogé sur VizieR (CDS Strasbourg, miroir Harvard)"""
+    import pandas as pd
+    f = os.path.join(DATA, 'hip_brillantes.tsv')
     if not os.path.exists(f):
-        for url in ('https://cdsarc.cds.unistra.fr/ftp/catj/I/239/hip_main.dat', 'https://cdsarc.u-strasbg.fr/ftp/catj/I/239/hip_main.dat', 'https://cdsarc.cds.unistra.fr/ftp/I/239/hip_main.dat', 'https://cdsarc.u-strasbg.fr/ftp/I/239/hip_main.dat',
-                    'https://cdsarc.cds.unistra.fr/ftp/cats/I/239/hip_main.dat', 'https://cdsarc.cds.unistra.fr/viz-bin/nph-Cat/txt?I/239/hip_main.dat'):
+        q = '-source=I/239/hip_main&-out=HIP&-out=RAICRS&-out=DEICRS&-out=Vmag&Vmag=%3C4.6&-out.max=5000'
+        for base in ('https://vizier.cds.unistra.fr/viz-bin/asu-tsv', 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv', 'https://vizier.u-strasbg.fr/viz-bin/asu-tsv'):
             try:
-                r = requests.get(url, headers=UA, timeout=180); r.raise_for_status()
-                if len(r.content) < 1e6: raise ValueError(f'fichier trop petit ({len(r.content)} octets)')
-                open(f, 'wb').write(r.content); log('Hipparcos :', url); break
-            except Exception as e: log('Hipparcos', url, str(e)[:100])
+                r = requests.get(f'{base}?{q}', headers=UA, timeout=120); r.raise_for_status()
+                if r.text.count('\n') < 500: raise ValueError('réponse trop courte')
+                open(f, 'w').write(r.text); log('étoiles : VizieR', base); break
+            except Exception as e: log('VizieR', base, str(e)[:100])
     try:
-        with open(f, 'rb') as fh: df = hipparcos.load_dataframe(fh)
-        return df[df['magnitude'] <= 4.6]
+        L = []
+        for ligne in open(f):
+            if not ligne.strip() or ligne.startswith('#'): continue
+            p = ligne.rstrip('\n').split('\t')
+            if len(p) < 4: continue
+            try: L.append((int(p[0]), float(p[1]), float(p[2]), float(p[3])))
+            except ValueError: continue
+        df = pd.DataFrame(L, columns=['hip', 'ra_degrees', 'dec_degrees', 'magnitude']).set_index('hip')
+        df['ra_hours'] = df['ra_degrees'] / 15.0
+        for c_ in ('ra_mas_per_year', 'dec_mas_per_year', 'parallax_mas', 'radial_km_per_s'): df[c_] = 0.0
+        df['epoch_year'] = 1991.25
+        log('étoiles :', len(df))
+        return df
     except Exception as e:
-        log('Hipparcos indisponible :', e); return None
+        log('étoiles indisponibles :', e); return None
 
 def lignes_constellations():
     for url in ('https://raw.githubusercontent.com/Stellarium/stellarium/v0.22.2/skycultures/western/constellationship.fab',
@@ -364,7 +376,7 @@ def carte_ciel(lieu, t, pl, lun):
                         (z1, a1), (z2, a2) = pos[h1], pos[h2]
                         if a1 < 0 or a2 < 0 or not (AZ0 - 10 < z1 < AZ1 + 10 and AZ0 - 10 < z2 < AZ1 + 10) or abs(z1 - z2) > 60: continue
                         d.line([xy(z1, a1), xy(z2, a2)], fill=(70, 88, 140), width=2)
-        for (z, a), mg in zip(zip(az, alt), df['magnitude']):
+        for (z, a), mg in zip(zip(az, alt), df['magnitude'].values):
             if a < 0 or not (AZ0 <= z <= AZ1): continue
             x, y = xy(z, a); r = max(1.2, (5.2 - mg) * 1.25) * S / 2
             c = int(max(120, min(255, 300 - mg * 35)))
