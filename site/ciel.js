@@ -254,6 +254,110 @@
     return s + '</svg>';
   }
 
+
+
+  // ---------- arbres méditerranéens dessinés ----------
+  function pinParasol(R, x, y, sc, col) {
+    var h = 20 * sc, lean = R.u(-3, 3) * sc, cx = x + lean, cy = y - h, r = 13 * sc, o = '';
+    o += '<path d="M' + f1(x - 1.2 * sc) + ' ' + f1(y) + 'Q' + f1(x + lean * .3) + ' ' + f1(y - h * .55) + ' ' + f1(cx - .8 * sc) + ' ' + f1(cy + 2 * sc) + 'L' + f1(cx + .9 * sc) + ' ' + f1(cy + 2 * sc) + 'Q' + f1(x + lean * .3 + 1.6 * sc) + ' ' + f1(y - h * .55) + ' ' + f1(x + 1.2 * sc) + ' ' + f1(y) + 'Z" fill="' + col + '"/>';
+    o += '<path d="M' + f1(cx) + ' ' + f1(cy + 3 * sc) + 'l' + f1(-r * .45) + ' ' + f1(-2.5 * sc) + 'M' + f1(cx) + ' ' + f1(cy + 3 * sc) + 'l' + f1(r * .5) + ' ' + f1(-2.2 * sc) + '" stroke="' + col + '" stroke-width="' + f1(1.1 * sc) + '" stroke-linecap="round"/>';
+    var n = 7, i, b = '';
+    for (i = 0; i < n; i++) { var t = i / (n - 1), bx = cx + (t - .5) * r * 1.9 + R.u(-1.5, 1.5) * sc, by = cy - Math.sin(t * Math.PI) * r * .32 + R.u(-1, 1) * sc, br = r * R.u(.32, .45) * (1 - Math.abs(t - .5) * .5);
+      b += '<ellipse cx="' + f1(bx) + '" cy="' + f1(by) + '" rx="' + f1(br * 1.25) + '" ry="' + f1(br * .78) + '"/>'; }
+    return o + '<g fill="' + col + '">' + b + '</g>';
+  }
+  function cypres(R, x, y, sc, col) {
+    var h = 34 * sc, l = 4.2 * sc, pts = [], i, n = 9;
+    for (i = 0; i <= n; i++) { var t = i / n, wd = l * Math.sin(Math.pow(t, .8) * Math.PI) * (t < .5 ? 1 : 1.05) + R.u(-.4, .4) * sc; pts.push([x + wd, y - h * (1 - t)]); }
+    var d = 'M' + f1(x) + ' ' + f1(y - h); pts.forEach(function (p) { d += 'L' + f1(p[0]) + ' ' + f1(p[1]); });
+    for (i = n; i >= 0; i--) { var t2 = i / n, wd2 = l * Math.sin(Math.pow(t2, .8) * Math.PI) + R.u(-.4, .4) * sc; d += 'L' + f1(x - wd2) + ' ' + f1(y - h * (1 - t2)); }
+    return '<path d="' + d + 'Z" fill="' + col + '"/>';
+  }
+  // ---------- bord de mer : cap rocheux en relief, île au loin, pins parasols et cyprès, voilier, reflets qui scintillent ----------
+  function panoMer(kind, lum0, w, hp, gid) {
+    var lum = cielLum(kind, lum0), P = palette(kind, lum), a = Math.min(.92, voile(kind, lum) * 1.1);
+    var tc = lum === 'aube' ? [40, 22, 52] : [10, 22, 46], C = {};
+    ['far', 'mid', 'front', 'snow', 'mist'].forEach(function (x) { C[x] = mixA(rgb(P[x]), tc, a); });
+    var sky = rgb(P.sky[2]), R = rng('mer'), big = w > W, nuit = lum === 'nuit';
+    var mer1 = mixA(rgb(nuit ? '#1B2C55' : lum === 'aube' ? '#5D5A86' : '#2F6EA8'), tc, a * .8), mer2 = mixA(rgb(mer1), [8, 16, 36], .28);
+    var reflet = lum === 'aube' ? '#FFD3A8' : nuit ? '#C9D6F2' : '#FFFFFF';
+    var roc = C.mid, rocL = mixA(rgb(C.mid), [236, 232, 220], nuit ? .12 : lum === 'aube' ? .3 : .42), rocO = mixA(rgb(C.mid), [10, 18, 40], .3), arbre = mixA(rgb(C.front), [6, 12, 24], .25);
+    var MT = 48, hz = Math.round(hp * .52), s = '<svg width="' + w + '" height="' + (hp + MT) + '" viewBox="0 0 ' + w + ' ' + (hp + MT) + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + (hp + MT) + 'px;display:block;overflow:hidden"><g transform="translate(0,' + MT + ')">';
+    function poly(pts) { return 'M' + pts.map(function (p) { return f1(p[0]) + ' ' + f1(p[1]); }).join('L') + 'Z'; }
+    s += '<rect x="0" y="' + hz + '" width="' + w + '" height="' + (hp - hz) + '" fill="' + mer1 + '"/>';
+    s += '<rect x="0" y="' + Math.round(hz + (hp - hz) * .45) + '" width="' + w + '" height="' + hp + '" fill="' + mer2 + '"/>';
+    // l'île au loin : profil rocheux irrégulier (un sommet, une falaise côté large), face éclairée
+    var ix = w * (big ? .56 : .52), iw = w * (big ? .15 : .34), ih = hp * .27, far = mixA(rgb(C.far), sky, .3), farL = mixA(rgb(far), [240, 236, 226], nuit ? .08 : .28);
+    var ile = [[ix, hz], [ix + iw * .06, hz - ih * .2], [ix + iw * .14, hz - ih * .3], [ix + iw * .2, hz - ih * .55], [ix + iw * .27, hz - ih * .62], [ix + iw * .33, hz - ih * .95], [ix + iw * .38, hz - ih], [ix + iw * .45, hz - ih * .8], [ix + iw * .52, hz - ih * .74], [ix + iw * .6, hz - ih * .52], [ix + iw * .7, hz - ih * .48], [ix + iw * .78, hz - ih * .3], [ix + iw * .86, hz - ih * .26], [ix + iw * .9, hz - ih * .05], [ix + iw, hz]];
+    s += '<path d="' + poly(ile) + '" fill="' + far + '"/>';
+    s += '<path d="' + poly([[ix + iw * .38, hz - ih], [ix + iw * .45, hz - ih * .8], [ix + iw * .52, hz - ih * .74], [ix + iw * .6, hz - ih * .52], [ix + iw * .7, hz - ih * .48], [ix + iw * .78, hz - ih * .3], [ix + iw * .86, hz - ih * .26], [ix + iw * .9, hz - ih * .05], [ix + iw * .93, hz], [ix + iw * .7, hz], [ix + iw * .58, hz - ih * .25], [ix + iw * .46, hz - ih * .5]]) + '" fill="' + farL + '"/>';
+    // un îlot à côté
+    s += '<path d="' + poly([[ix + iw * 1.06, hz], [ix + iw * 1.1, hz - ih * .22], [ix + iw * 1.16, hz - ih * .28], [ix + iw * 1.22, hz - ih * .12], [ix + iw * 1.26, hz]]) + '" fill="' + far + '"/>';
+    // phare sur l'île
+    var lx = ix + iw * .66, ly = hz - ih * .48;
+    s += '<path d="M' + f1(lx - 1.6) + ' ' + f1(ly) + 'l1 -9h1.2l1 9z" fill="' + farL + '"/><circle class="ph1" cx="' + f1(lx) + '" cy="' + f1(ly - 9.5) + '" r="1.6" fill="#FFE3A0" opacity="' + (nuit ? 1 : .6) + '"/>';
+    // reflets
+    var tr = '', i, n = Math.round(w / (big ? 9 : 7));
+    for (i = 0; i < n; i++) { var y = R.u(hz + 3, hp - 4), x = R.u(0, w), l = R.u(6, 22) * (.5 + (y - hz) / (hp - hz)); tr += '<path class="' + ['vg1', 'vg2', 'vg3'][i % 3] + '" d="M' + f1(x) + ' ' + f1(y) + 'h' + f1(l) + '" stroke="' + reflet + '" stroke-opacity="' + f2(R.u(.15, nuit ? .35 : .5)) + '" stroke-width="' + (y > hz + (hp - hz) * .5 ? 1.4 : 1) + '" stroke-linecap="round"/>'; }
+    s += tr;
+    // voilier
+    var bx = w * (big ? .8 : .76), by = hz + 4;
+    s += '<g fill="' + mixA(rgb(C.front), sky, .2) + '"><path d="M' + f1(bx) + ' ' + f1(by - 3) + 'h16l-3 3h-11z"/><path d="M' + f1(bx + 7) + ' ' + f1(by - 4) + 'v-15l7 14z"/><path d="M' + f1(bx + 6) + ' ' + f1(by - 5) + 'l-5 0 5-10z" opacity=".85"/></g>';
+    // le cap : un massif de calcaire au sommet arrondi, qui tombe dans la mer par une falaise claire
+    var cw = w * (big ? .36 : .5), top = [], k;
+    var prof = [[0, .3], [.08, .21], [.16, .15], [.24, .12], [.32, .13], [.4, .16], [.48, .21], [.56, .28], [.63, .38], [.7, .5], [.77, .6], [.84, .7], [.9, .85], [.93, 1]];
+    prof.forEach(function (p, j) { top.push([p[0] * cw, p[1] * hp + (j > 0 && j < 7 ? R.u(-1.2, 1.2) : 0)]); });
+    s += '<path d="M0 ' + hp + 'L' + top.map(function (p) { return f1(p[0]) + ' ' + f1(p[1]); }).join('L') + 'Z" fill="' + roc + '"/>';
+    // le versant tourné vers la mer, juste un peu plus sombre (pas de falaise blanche : on ne la comprenait pas)
+    s += '<path d="' + poly([top[7], top[8], top[9], top[10], top[11], top[12], top[13], [cw * .62, hp], [cw * .5, hp * .5], [cw * .44, hp * .24]]) + '" fill="' + mixA(rgb(roc), [10, 18, 40], .12) + '"/>';
+    // pins parasols et cyprès sur la crête
+    function y_sur(x) { for (var j = 1; j < top.length; j++) if (top[j][0] >= x) { var q = (x - top[j - 1][0]) / (top[j][0] - top[j - 1][0]); return top[j - 1][1] + q * (top[j][1] - top[j - 1][1]); } return hp; }
+    var ar = '';
+    function pin(x, sc) { ar += pinParasol(R, x, y_sur(x) + 2, sc, arbre); }
+    function cyp(x, sc) { ar += cypres(R, x, y_sur(x) + 2, sc, arbre); }
+    var places = big ? [.05, .13, .2, .28, .36, .44] : [.07, .18, .29, .4];
+    places.forEach(function (f, j) { var x = cw * f + R.u(-6, 6); if (j % 3 === 2) cyp(x, R.u(.95, 1.15)); else pin(x, R.u(1, 1.3)); });
+    s += ar;
+    // colline boisée à droite
+    var cx0 = w * (big ? .86 : .8), col = 'M' + f1(cx0) + ' ' + hp + 'C' + f1(cx0 + (w - cx0) * .3) + ' ' + f1(hp * .5) + ' ' + f1(cx0 + (w - cx0) * .65) + ' ' + f1(hp * .36) + ' ' + w + ' ' + f1(hp * .34) + 'V' + hp + 'Z';
+    s += '<path d="' + col + '" fill="' + C.front + '"/>';
+    ar = ''; top = [[cx0, hp], [cx0 + (w - cx0) * .3, hp * .62], [cx0 + (w - cx0) * .65, hp * .4], [w, hp * .34]];
+    [.42, .62, .8].forEach(function (f, j) { var x = cx0 + (w - cx0) * f; if (j === 1) cyp(x, 1); else pin(x, 1.1); });
+    s += ar;
+    return s + '</g></svg>';
+  }
+
+
+  // ---------- bord de mer, téléphone : cap simple et sa falaise, île, voilier, reflets ; pins et cyprès bien dressés ----------
+  function panoMerM(kind, lum0, w, hp, gid) {
+    var lum = cielLum(kind, lum0), P = palette(kind, lum), a = Math.min(.92, voile(kind, lum) * 1.1);
+    var tc = lum === 'aube' ? [40, 22, 52] : [10, 22, 46], C = {};
+    ['far', 'mid', 'front', 'snow', 'mist'].forEach(function (x) { C[x] = mixA(rgb(P[x]), tc, a); });
+    var sky = rgb(P.sky[2]), R = rng('mer'), nuit = lum === 'nuit', MT = 0;
+    var mer1 = mixA(rgb(nuit ? '#1B2C55' : lum === 'aube' ? '#5D5A86' : '#2F6EA8'), tc, a * .8), mer2 = mixA(rgb(mer1), [8, 16, 36], .28);
+    var reflet = lum === 'aube' ? '#FFD3A8' : nuit ? '#C9D6F2' : '#FFFFFF', arbre = mixA(rgb(C.front), [6, 12, 24], .25);
+    var hz = Math.round(hp * .5), s = '<svg width="' + w + '" height="' + (hp + MT) + '" viewBox="0 0 ' + w + ' ' + (hp + MT) + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + (hp + MT) + 'px;display:block;overflow:hidden"><g transform="translate(0,' + MT + ')">';
+    s += '<rect x="0" y="' + hz + '" width="' + w + '" height="' + (hp - hz) + '" fill="' + mer1 + '"/><rect x="0" y="' + Math.round(hz + (hp - hz) * .45) + '" width="' + w + '" height="' + hp + '" fill="' + mer2 + '"/>';
+    var ix = w * .58, iw = w * .2;
+    s += '<path d="M' + f1(ix) + ' ' + hz + 'c' + f1(iw * .15) + ' -6 ' + f1(iw * .3) + ' -11 ' + f1(iw * .45) + ' -10c' + f1(iw * .2) + ' 1 ' + f1(iw * .3) + ' 6 ' + f1(iw * .55) + ' 10z" fill="' + mixA(rgb(C.far), sky, .35) + '"/>';
+    var tr = '', i, n = Math.round(w / 7);
+    for (i = 0; i < n; i++) { var y = R.u(hz + 3, hp - 4), x = R.u(0, w), l = R.u(6, 22) * (.5 + (y - hz) / (hp - hz)); tr += '<path class="' + ['vg1', 'vg2', 'vg3'][i % 3] + '" d="M' + f1(x) + ' ' + f1(y) + 'h' + f1(l) + '" stroke="' + reflet + '" stroke-opacity="' + f2(R.u(.15, nuit ? .35 : .5)) + '" stroke-width="' + (y > hz + (hp - hz) * .5 ? 1.4 : 1) + '" stroke-linecap="round"/>'; }
+    s += tr;
+    var bx = w * .74, by = hz + 4;
+    s += '<g fill="' + mixA(rgb(C.front), sky, .2) + '"><path d="M' + f1(bx) + ' ' + f1(by - 3) + 'h16l-3 3h-11z"/><path d="M' + f1(bx + 7) + ' ' + f1(by - 4) + 'v-15l7 14z"/><path d="M' + f1(bx + 6) + ' ' + f1(by - 5) + 'l-5 0 5-10z" opacity=".85"/></g>';
+    var cw = w * .42, P2 = [[0, .3], [.08, .22], [.2, .27], [.32, .2], [.45, .3], [.58, .36], [.66, .5], [.78, .62], [.86, .78], [1, .86], [1.05, 1]].map(function (p) { return [p[0] * cw, (.4 + p[1] * .6) * hp]; }); // cap bas : les arbres ne touchent pas la ligne vent / rafales
+    s += '<path d="M0 ' + hp + 'L' + P2.map(function (p) { return f1(p[0]) + ' ' + f1(p[1]); }).join('L') + 'Z" fill="' + C.mid + '"/>';
+    var Y = function (v) { return f1((.4 + v * .6) * hp); };
+    s += '<path d="M' + f1(cw * .58) + ' ' + Y(.36) + 'L' + f1(cw * .66) + ' ' + Y(.5) + 'L' + f1(cw * .78) + ' ' + Y(.62) + 'L' + f1(cw * .86) + ' ' + Y(.78) + 'L' + f1(cw * .7) + ' ' + Y(.8) + 'L' + f1(cw * .6) + ' ' + Y(.55) + 'Z" fill="' + mixA(rgb(C.mid), sky, nuit ? .15 : .35) + '"/>';
+    function ys(x) { for (var j = 1; j < P2.length; j++) if (P2[j][0] >= x) { var q = (x - P2[j - 1][0]) / (P2[j][0] - P2[j - 1][0]); return P2[j - 1][1] + q * (P2[j][1] - P2[j - 1][1]); } return hp; }
+    var ar = '';
+    [[.06, 'p', .85], [.17, 'c', .75], [.27, 'p', .9], [.4, 'p', .8], [.49, 'c', .7]].forEach(function (t) { var x = cw * t[0]; ar += t[1] === 'p' ? pinParasol(R, x, ys(x) + 2, t[2], arbre) : cypres(R, x, ys(x) + 2, t[2], arbre); });
+    s += ar;
+    var x0 = w * .8;
+    s += '<path d="M' + f1(x0) + ' ' + hp + 'C' + f1(w * .9) + ' ' + f1(hp * .66) + ' ' + f1(w * .95) + ' ' + f1(hp * .6) + ' ' + w + ' ' + f1(hp * .58) + 'V' + hp + 'Z" fill="' + C.front + '"/>';
+    s += pinParasol(R, w * .93, hp * .61, .75, arbre);
+    return s + '</g></svg>';
+  }
   // ---------- brume (brouillard) : texture en deux couches qui dérivent ----------
   function brume(kind, lum) {
     if (kind !== 'brouillard') return '';
@@ -307,6 +411,7 @@
       pf.push('.pl-' + k, '.fl-' + k);
     }
     o += '.sw{animation:cv-sw 5s ease-in-out infinite alternate}.sw2{animation:cv-sw 7s ease-in-out infinite alternate -3s}@keyframes cv-sw{from{transform:translateX(-5px)}to{transform:translateX(5px)}}';pf.push('.sw', '.sw2');
+    o += '.vg1{animation:cv-vg 4s ease-in-out infinite}.vg2{animation:cv-vg 5.5s ease-in-out infinite 1.5s}.vg3{animation:cv-vg 7s ease-in-out infinite 3s}@keyframes cv-vg{0%,100%{opacity:1;transform:translateX(0)}50%{opacity:.25;transform:translateX(6px)}}';pf.push('.vg1','.vg2','.vg3');o += '.ph1{animation:cv-phare 3s ease-in-out infinite}@keyframes cv-phare{0%,100%{opacity:.25}50%{opacity:1}}';pf.push('.ph1');
     o += '.ray0{animation:cv-ray 11s ease-in-out infinite}.ray1{animation:cv-ray 14s ease-in-out infinite 4s}@keyframes cv-ray{0%,100%{opacity:.04}50%{opacity:.2}}';
     o += '.lu2{animation:cv-lueur 9s ease-in-out infinite}@keyframes cv-lueur{0%,100%{opacity:.35}50%{opacity:.6}}';
     o += '.averse{opacity:0;animation:cv-averse 20s ease-in-out infinite 1s}@keyframes cv-averse{0%{opacity:0}8%,34%{opacity:1}44%,100%{opacity:0}}';
@@ -330,9 +435,10 @@
     kind = okKind(kind); lum = okLum(lum);
     var h = Math.max(120, Math.round((opt && opt.h) || 470));
     var gid = 'cv' + Math.random().toString(36).slice(2, 8), w = Math.max(W, Math.round((opt && opt.w) || W));
-    if (w === W) return ciel(kind, lum, W, h, gid) + montagnes(kind, lum, W, MH, gid + 'm') + brume(kind, lum);
+    if (w === W) return ciel(kind, lum, W, h, gid) + ((opt && opt.decor) === 'mer' || new URLSearchParams(location.search).get('decor') === 'mer' ? panoMerM(kind, lum, W, 96, gid + 'm') : montagnes(kind, lum, W, MH, gid + 'm')) + brume(kind, lum);
     // grand écran : ciel dessiné à la vraie largeur, massifs répétés (le 2ᵉ retourné) sans étirer leurs silhouettes
-    return ciel(kind, lum, w, h, gid) + panorama(kind, lum, w, Math.round((opt && opt.hp) || 130), gid + 'p') + brume(kind, lum);
+    var dec = (opt && opt.decor) || new URLSearchParams(location.search).get('decor');
+    return ciel(kind, lum, w, h, gid) + (dec === 'mer' ? panoMer(kind, lum, w, 140, gid + 'p') : panorama(kind, lum, w, Math.round((opt && opt.hp) || 130), gid + 'p')) + brume(kind, lum);
   }
   function kindOf(icon, cc) {
     switch (icon) {

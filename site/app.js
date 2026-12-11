@@ -597,10 +597,14 @@ const PHM = ({ c, S, k0, kind }) => { const p = DBG.ph ? fauxPH(DBG.ph === 'neig
   return html`<div class="vm-phm"><p><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z" fill=${col}/></svg><b>${p.mot} ${p.it}</b> <i>${quand}</i></p>
     <div class="vm-phb" style=${`grid-template-columns:repeat(${p.v.length},minmax(0,1fr))`} role="img" aria-label=${`Intensité ${p.ne ? 'de la neige' : 'de la pluie'} par tranches de ${p.pas / 6e4} minutes sur ${L} minutes`}>${p.v.map(x => { const k = x >= .1 ? Math.min(1, Math.log(1 + x) / Math.log(11)) : 0; return html`<span style=${`height:${k ? Math.max(4, Math.round(4 + k * 18)) : 2}px;background:${col};opacity:${k ? 1 : .35}`}/>`; })}</div>
     <div class="vm-phl"><span>Maintenant</span><span>+ ${L / 2}${NB}min</span><span>${fin}</span></div></div>`; };
+// communes du littoral (à moins de 5 km de la mer et sous 200 m) : cases de 0,04°, calculées une fois pour toutes
+let LITT = null; const LITTP = fetch((window.DATA_BASE || '') + 'littoral.json').then(r => r.ok ? r.json() : []).then(a => (LITT = new Set(a))).catch(() => (LITT = new Set()));
+const surMer = c => !!(LITT && c && c.la != null && LITT.has(`${Math.round(c.la / .04)}_${Math.round(c.lo / .04)}`));
 function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
+  const [, setL] = useState(0); useEffect(() => { if (!LITT) LITTP.then(() => setL(1)); }, []);
   const ic = S.i[k0], so = soleil(c), dk = DBG.ciel && DBG.ciel.split('-'), kind = dk ? dk[0] : window.CIELV ? CIELV.kind(ic, S.c[k0]) : 'couvert', lum = dk ? dk[1] : window.CIELV && so && so.ms ? CIELV.lum(Date.now(), so.ms[0], so.ms[1]) : 'jour';
   const pluie = DBG.ph || (() => { const p = pluie1h(c, S, k0); return p && !p.sec; })(), haut = large ? 640 : pluie ? 470 : 415, lw = large ? Math.min(2400, Math.max(1200, Math.ceil(innerWidth / 240) * 240)) : 0;
-  const fond = useMemo(() => window.CIELV ? CIELV.html(kind, lum, { h: haut, w: lw || undefined }) : '', [kind, lum, haut, lw]);
+  const mer = surMer(c), fond = useMemo(() => window.CIELV ? CIELV.html(kind, lum, { h: haut, w: lw || undefined, decor: mer ? 'mer' : undefined }) : '', [kind, lum, haut, lw, mer]);
   const o = S.rec ? S.rec.o : releve(c), lp = lpn(c, S, k0);
   const temp = !VIVE ? html`<b class="att" aria-label="Chargement"><i/></b>` : S.rec && S.rec.o.m <= 45 ? (v => html`${v < 0 ? html`<span class="vm-moins">−</span>` : ''}${Math.abs(Math.trunc(v))}<small class="vm-dec">,${Math.abs(Math.round(v * 10)) % 10}</small>`)(Math.round((S.rec.o.tr ? S.tt[k0] : S.rec.o.t) * 10) / 10) : fr(S.t[k0]);
   return html`<div class=${'vm-ciel vm-' + kind + (large ? ' vd-ciel' : '')}><div class="vm-fond" dangerouslySetInnerHTML=${{ __html: fond }}/>
