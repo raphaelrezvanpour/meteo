@@ -305,4 +305,33 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 gf = subprocess.run(['gh', 'workflow', 'run', 'feux.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('feux : calcul relancé' if gf.returncode == 0 else 'feux : relance impossible ' + gf.stderr[:200])
     except Exception as ef: print('feux :', ef)
+# marées et ciel de nuit : branches « marees » et « ciel », mises à jour une fois par jour par le workflow Marées et ciel de nuit (outils/marees.py, outils/ciel.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    agemc = 0
+    for bmc in ('marees', 'ciel'):
+        try:
+            Tmc = tempfile.mkdtemp(); Umc = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+            rmc = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', bmc, Umc, Tmc + '/m'], capture_output=True, timeout=180)
+            a_ = 99
+            if rmc.returncode == 0 and os.path.exists(Tmc + '/m/jour.json'):
+                os.makedirs(f'public/d/{bmc}', exist_ok=True)
+                for fmc in os.listdir(Tmc + '/m'):
+                    if fmc == 'jour.json' or fmc.endswith('.webp'): shutil.copy(f'{Tmc}/m/{fmc}', f'public/d/{bmc}/')
+                majmc = json.load(open(Tmc + '/m/jour.json', encoding='utf-8')).get('maj', '')
+                a_ = (now - dt.datetime.strptime(majmc, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+                print(f'{bmc} : données du {majmc} ({a_:.0f} h)')
+            else: print(f'{bmc} : pas encore de données')
+            agemc = max(agemc, a_)
+        except Exception as emc: print(bmc, ':', emc)
+    try:
+        # calcul de plus de 20 h : on le relance (pas plus d'une fois toutes les 3 h)
+        if agemc > 20:
+            qmc = subprocess.run(['gh', 'run', 'list', '--workflow', 'marees-ciel.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            Lmc = json.loads(qmc.stdout or '[]') if qmc.returncode == 0 else None
+            recmc = Lmc and (Lmc[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Lmc[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 3 * 3600)
+            if Lmc is not None and not recmc:
+                gmc = subprocess.run(['gh', 'workflow', 'run', 'marees-ciel.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('marées et ciel : calcul relancé' if gmc.returncode == 0 else 'marées et ciel : relance impossible ' + gmc.stderr[:200])
+    except Exception as emc: print('marées et ciel :', emc)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
