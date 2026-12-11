@@ -65,4 +65,28 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 gb = subprocess.run(['gh', 'workflow', 'run', 'banquise.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('banquise : calcul relancé' if gb.returncode == 0 else 'banquise : relance impossible ' + gb.stderr[:200])
     except Exception as eb: print('banquise :', eb)
+# sable du Sahara : branche « sable », mise à jour toutes les 6 h par le workflow Sable (outils/sable.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        Ts = tempfile.mkdtemp(); Us = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        rs = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'sable', Us, Ts + '/s'], capture_output=True, timeout=180)
+        ages = 99
+        if rs.returncode == 0 and os.path.exists(Ts + '/s/jour.json'):
+            os.makedirs('public/d/sable', exist_ok=True)
+            for fs in os.listdir(Ts + '/s'):
+                if fs == 'jour.json' or fs.endswith('.webp'): shutil.copy(f'{Ts}/s/{fs}', 'public/d/sable/')
+            majs = json.load(open(Ts + '/s/jour.json', encoding='utf-8')).get('maj', '')
+            ages = (now - dt.datetime.strptime(majs, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'sable : données du {majs} ({ages:.0f} h)')
+        else: print('sable : pas encore de données')
+        # prévision CAMS renouvelée deux fois par jour : on relance quand le calcul a plus de 8 h (pas plus d'une fois toutes les 2 h)
+        if ages > 8:
+            qs = subprocess.run(['gh', 'run', 'list', '--workflow', 'sable.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            Ls = json.loads(qs.stdout or '[]') if qs.returncode == 0 else None
+            recs = Ls and (Ls[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Ls[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 2 * 3600)
+            if Ls is not None and not recs:
+                gs = subprocess.run(['gh', 'workflow', 'run', 'sable.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('sable : calcul relancé' if gs.returncode == 0 else 'sable : relance impossible ' + gs.stderr[:200])
+    except Exception as es: print('sable :', es)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
