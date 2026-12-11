@@ -26,22 +26,42 @@ float g(sampler2D s, vec2 q, float k, float m){ q = clamp(q, vec2(.0006), vec2(.
 float g(sampler2D s, vec2 q, float k){ return g(s,q,k,n); }
 vec2 f(float s){ vec2 q = vec2(p.x*.5, (s+p.y)*.5), m = vec2(.5/224.,.5/140.); q = vec2(clamp(q.x,m.x,.5-m.x), clamp(q.y, s*.5+m.y, s*.5+.5-m.y)); return (vec2(texture(F,q).r, texture(F,q+vec2(.5,0.)).r)*255.-128.)/vec2(2250.,1406.)*fl.y; }
 float v(vec2 d, vec2 q, float k){ return mix(g(A,q-d*u,k), g(B,q+d*(1.-u),k), u); }
+float rr(vec2 e, vec2 q){ return mix(g(C,q-e*u,0.,n2), g(D,q+e*(1.-u),0.,n2), u); }
 // lisse les paliers de compression sans toucher aux vrais contrastes
 float doux(sampler2D s, float seuil){ float c = g(s,p,0.), m = c*2.; vec2 e = vec2(1./1500.,1./938.)*3.2; for(int i=0;i<8;i++){ float a = float(i)*.7854, q = i%2==0?1.:2.; m += g(s,p+vec2(cos(a),sin(a))*e*q,0.); } m/=10.; return mix(m,c,smoothstep(seuil*.6,seuil*1.6,abs(c-m))); }
 vec3 pal(float x){ return texture(P, vec2(clamp(x,.002,.998),.5)).rgb; }
 // jour ou nuit, point par point : hauteur réelle du soleil, la nuit avance d'est en ouest
 float jour(){ float lon = radians(-12.6+p.x*22.5), lat = 2.*atan(exp(radians(60.2789-p.y*14.0625)))-1.5708, ha = radians((sol.x-12.)*15.)+lon; float e = sin(lat)*sin(sol.y)+cos(lat)*cos(sol.y)*cos(ha); return smoothstep(-.15,.06,e); }
-// nuages : couleur, opacité ; ils restent blancs la nuit, seul le sol s'assombrit
-vec4 nuage(vec2 d){ float l = v(d,p,0.), m = v(d,p,1.), k = v(d,p,2.), bord = g(A,p,3.); k = smoothstep(.16,.9,k);
-  vec2 z = vec2(.00062,.001); float h1 = v(d,p-z,0.)*.22+v(d,p-z,1.)*.25+v(d,p-z,2.)*1.5, h2 = v(d,p+z,0.)*.22+v(d,p+z,1.)*.25+v(d,p+z,2.)*1.5, w = clamp((h2-h1)*.9,-.08,.06);
-  float op = (1.-(1.-.95*smoothstep(.05,.95,l))*(1.-.72*smoothstep(.1,1.,m)*(.45+.55*smoothstep(.0,.35,k)))*(1.-.6*k))*smoothstep(.0,.8,bord)*.8; vec3 cl = mix(vec3(.80,.835,.87), vec3(.985,.99,1.), clamp(k*1.3+.25*m,0.,1.)) + w; if (VAR>=1) { float ep = clamp(l*.6+m*.5+k*.4,0.,1.); cl = mix(cl, cl*vec3(.84,.87,.94), smoothstep(.6,1.,ep)*.4) + w*.35; cl = mix(cl, vec3(.96,.975,1.), .12); op = pow(op/.8, 1.35)*.80; } return vec4(cl, op); }
+// nuages vus de l'espace : blancs, en volume (lumière du nord-ouest), bords cotonneux, voiles d'altitude fibreux ; translucides pour laisser deviner le sol
+float hc(vec2 q){ vec3 r = fract(q.xyx*.1031); r += dot(r, r.yzx+33.33); return fract((r.x+r.y)*r.z); }
+float vn(vec2 q){ vec2 i = floor(q), w = fract(q); w = w*w*(3.-2.*w); return mix(mix(hc(i),hc(i+vec2(1.,0.)),w.x), mix(hc(i+vec2(0.,1.)),hc(i+vec2(1.,1.)),w.x), w.y); }
+float fb(vec2 q){ return vn(q)*.62 + vn(q*2.17+vec2(7.3,1.9))*.38 - .5; }
+vec3 cl3(vec2 d, vec2 q){ return vec3(v(d,q,0.), v(d,q,1.), v(d,q,2.)); }
+float cv(vec3 c){ return 1.-(1.-.95*smoothstep(.16,.5,c.x))*(1.-.86*smoothstep(.16,.58,c.y)); }
+// épaisseur : bas + moyens + sommets froids (infrarouge) là où il y a des nuages
+float ep(vec3 c){ float cov = 1.-(1.-c.x)*(1.-c.y); return clamp(.45*c.x + .3*c.y + .5*smoothstep(.22,.6,c.z)*cov, 0., 1.); }
+vec4 nuage(vec2 d, float jo){ vec2 e = vec2(1./1500.,1./938.)*3.4; vec3 c0 = cl3(d,p), x1 = cl3(d,p+vec2(e.x,0.)), x2 = cl3(d,p-vec2(e.x,0.)), y1 = cl3(d,p+vec2(0.,e.y)), y2 = cl3(d,p-vec2(0.,e.y)), m3 = (c0*2.+x1+x2+y1+y2)/6.;
+  float bord = smoothstep(0.,.8,g(A,p,3.)); vec2 qn = (p-d*u)*vec2(1500.,938.); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
+  float E = ep(m3), En = E + nz*.16*(1.-.6*E), x = clamp((En-.03)/.97, 0., 1.);
+  // opacité progressive : fins ~0,15-0,3, moyens ~0,6-0,65, épais ~0,9
+  float cov = 1.-(1.-m3.x)*(1.-m3.y), sh = smoothstep(.12,.42, cov+nz*.3), Ex = E+nz*.12, ab = sh*(.15+.42*smoothstep(.05,.4,Ex)+.4*smoothstep(.38,.78,Ex)), body = smoothstep(.12,.6,E), th = smoothstep(.35,.85,E);
+  // modelé : plus bombé sur les épais
+  float gx = ep(x1)-ep(x2), gy = ep(y1)-ep(y2); vec3 nr = normalize(vec3(-gx*3.5, -gy*3.5, 1.)); float sd = clamp(dot(nr, normalize(vec3(-1.,-1.,1.2)))/.647-1., -.8, .6)*mix(.5,1.8,th)*body*mix(.35,1.,jo);
+  vec3 c = mix(vec3(.965,.975,.99), vec3(1.), smoothstep(.1,.45,E)) + (sd > 0. ? vec3(.1)*sd : vec3(.12,.11,.085)*sd*mix(.5,1.,th)) + ne*.15*body*mix(.3,1.,jo);
+  c = mix(c, vec3(.85,.88,.93), smoothstep(.75,1.,E)*.3);   // ombre légère au cœur des nuages les plus épais
+  // hauts : voiles en filaments étirés dans le sens du vent, nacrés
+  float cold = smoothstep(.3,.58,m3.z); vec2 dr = normalize(d+vec2(2e-4,6e-5)), qh = qn; float al = dot(qh,dr), ac = dot(qh,vec2(-dr.y,dr.x));
+  float fz = vn(vec2(al*.05, ac*.55)+vec2(fb(qh*.12)*1.6, 0.)), ri = pow(1.-abs(fz*2.-1.), 3.), fz2 = vn(vec2(al*.09, ac*1.1)+vec2(3.7,9.1)), ri2 = pow(1.-abs(fz2*2.-1.), 4.), fi = clamp(ri*.85+ri2*.55,0.,1.);
+  float vt = smoothstep(.08,.45, m3.y)*cold*(1.-smoothstep(.3,.7,m3.x)), ah = .45*vt*(.2+.8*fi)*(1.-.6*body);
+  float a = (1.-(1.-ab)*(1.-ah))*bord; vec3 ch = mix(vec3(.86,.9,.99), vec3(.97,.975,1.), fi); c = mix(ch, c, ab/max(1.-(1.-ab)*(1.-ah),.001));
+  return vec4(clamp(c,0.,1.), a); }
 vec3 sol_(){ float jo = jour(); vec3 b = texture(J,p).rgb; float lum = pow(texture(N,p).r,1.15); vec3 nu = b*vec3(.10,.14,.24)+vec3(.006,.012,.03)+vec3(1.,.78,.46)*lum*1.15; if (VAR>=1) { float hb = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; hb += texture(N,p+vec2(cos(an),sin(an))*px*9.).r; } nu += vec3(1.,.62,.32)*pow(hb/6.,1.4)*.55; nu = mix(nu, nu*vec3(.85,.95,1.25), .5); }
   vec3 cj = mix(nu, b, jo); if (VAR==2) { float tb = exp(-pow((jo-.45)/.2,2.)); cj += vec3(.55,.28,.10)*tb*.35*(.4+.6*b.r); cj = mix(cj, cj*vec3(1.05,.92,.85), tb*.5); } return cj; }
 // risque d'éclairs : petites croix posées sur une grille fixe à l'écran
 vec3 croix(vec3 c, sampler2D a, sampler2D b, float m){ if (m < 1.5 || ox < .5) return c; vec2 fc = gl_FragCoord.xy; float ro = floor(fc.y/cs), of = mod(ro,2.)*.5; vec2 mi = vec2((floor(fc.x/cs-of)+of+.5)*cs, (ro+.5)*cs), l = fc - mi, q = p + dFdx(p)*(mi.x-fc.x) + dFdy(p)*(mi.y-fc.y);
   float x = mix(g(a,q,1.,m), g(b,q,1.,m), u); if (x < .1) return c; float k = smoothstep(.1,.35,x), s = cs*mix(.17,.26,k), d = min(abs(l.x+l.y), abs(l.x-l.y))*.7071, inb = step(max(abs(l.x),abs(l.y)), s);
   c = mix(c, vec3(.05,.06,.09), (1.-smoothstep(1.4,2.4,d))*step(max(abs(l.x),abs(l.y)), s+1.2)*.75); return mix(c, mix(vec3(1.,.87,.42), vec3(1.,.96,.2), k), (1.-smoothstep(.55,1.25,d))*inb); }
-vec4 ciel(vec2 d){ vec4 c = nuage(d); float jo = jour(); vec3 k = mix(c.rgb*vec3(.83,.86,.93), c.rgb, jo); if (VAR==2) { float tb = exp(-pow((jo-.45)/.2,2.)); k = mix(k, k*vec3(1.12,.86,.72)+vec3(.10,.03,0.), tb*.75); k = mix(k, k*vec3(.55,.62,.85), (1.-jo)*.35); } return vec4(k, c.a); }
+vec4 ciel(vec2 d){ float jo = jour(); vec4 c = nuage(d, jo); vec3 k = mix(c.rgb*vec3(.83,.86,.93), c.rgb, jo); if (VAR==2) { float tb = exp(-pow((jo-.45)/.2,2.)); k = mix(k, k*vec3(1.12,.86,.72)+vec3(.10,.03,0.), tb*.75); k = mix(k, k*vec3(.55,.62,.85), (1.-jo)*.35); } return vec4(k, c.a); }
 void main(){
   vec3 t = texture(T,p).rgb; float sh = t.r*2., terre = smoothstep(.2,.35,t.b), fr = smoothstep(.6,.85,t.b); vec2 d = f(L==0?0.:1.);
   if (L==0) { vec3 oc = mix(vec3(.010,.040,.075), vec3(.020,.075,.120), smoothstep(0.,1.,p.y)); vec3 c = mix(oc, mix(vec3(.070,.120,.150), vec3(.110,.200,.255), fr), terre); float shd = pow(clamp(sh,0.,1.6), 1.35); c *= mix(1., .28+.86*shd, terre); c += vec3(.05,.07,.09)*smoothstep(1.,1.5,sh)*terre;
@@ -56,10 +76,11 @@ void main(){
       cc += vec3(.97,.98,1.)*flocons()*smoothstep(.45,.85,sf)*smoothstep(.085,.15,x)*.85; }
     o = vec4(croix(cc, A, B, n),1.); }
   else if (L==1 || L==4) { vec4 c = ciel(d); vec3 fo = sol_(); float tr = smoothstep(.2,.35,texture(T,p).b), sh2 = texture(T,p).r*2.; fo *= mix(1., .55+.55*pow(clamp(sh2,0.,1.6),1.2), tr*.9);
-    { vec2 so = vec2(-.0022,.0016); float co = smoothstep(.08,.9, v(d,p+so,0.))*.55 + smoothstep(.15,1.,v(d,p+so,1.))*.3; fo *= 1. - .38*clamp(co,0.,1.)*(1.-c.a*.7); }
-    fo = mix(fo, c.rgb, c.a); if (L==4) { vec2 e = f(0.); float x = mix(g(C,p-e*u,0.,n2), g(D,p+e*(1.-u),0.,n2), u), ee = fwidth(x)*.7+.004, s2 = (floor(x*14.)+.5)/14.; vec3 r = mix(texture(Q, vec2(clamp(x,.002,.998),.5)).rgb, texture(Q, vec2(clamp(s2,.002,.998),.5)).rgb, .55);
-      float sf = neigeF(tr); r = mix(r, mix(palN(x), palN(s2), .35), smoothstep(.25,.75,sf)); float a = smoothstep(.085-ee,.085+ee+.03,x)*mix(mix(.26,.72,sf),.95,smoothstep(.17,.27,x));
-      fo = mix(fo, r, a); float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75); fo += paillette()*smoothstep(.5,.9,sf)*a*.5; fo = mix(fo, vec3(1.), grain()*smoothstep(.5,.9,sf)*a*.5);
+    { vec2 so = vec2(-1./1500.,-1./938.)*4.; float co = smoothstep(.1,.7,max(v(d,p+so,0.),v(d,p+so,1.)*.85)) - smoothstep(.1,.7,max(v(d,p,0.),v(d,p,1.)*.85))*.8; fo *= 1.-.3*max(co,0.)*jour()*vec3(1.,.95,.86); }
+    { float ca = min(c.a*1.4,1.)*jour(); fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.95,.98,1.04), .6)*.88, .6*ca); } fo = mix(fo, c.rgb, c.a); if (L==4) { vec2 e = f(0.), r1 = vec2(1./2250.,1./1406.); float x0 = rr(e,p), xb = x0*2., xw = 0.; for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 q = vec2(cos(an),sin(an))*r1; xb += rr(e,p+q*1.4); xw += rr(e,p+q*3.6); } xb /= 6.; xw /= 4.;
+      float x = mix(xb, x0, .4), s2 = x; vec3 r = texture(Q, vec2(clamp(x,.002,.998),.5)).rgb;
+      float sf = neigeF(tr); r = mix(r, mix(palN(x), palN(s2), .35), smoothstep(.25,.75,sf)); float a = smoothstep(.065,.105,xb)*mix(mix(.38,.72,sf),.95,smoothstep(.15,.27,xb)), rim = smoothstep(.06,.08,xb)*(1.-smoothstep(.085,.11,xb));
+      fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = mix(fo, r, a); fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.36,.17,.74), smoothstep(.25,.75,sf)), rim*.24); float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75); fo += paillette()*smoothstep(.5,.9,sf)*a*.5; fo = mix(fo, vec3(1.), grain()*smoothstep(.5,.9,sf)*a*.5);
       if (VAR>=1) { vec2 e2 = px*vec2(7.,7.); float gw = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; gw += smoothstep(.5,.85, mix(g(C,p+vec2(cos(an),sin(an))*e2-e*u,0.,n2), g(D,p+vec2(cos(an),sin(an))*e2+e*(1.-u),0.,n2), u)); } gw /= 6.; fo += texture(Q, vec2(.72,.5)).rgb*gw*.2*(1.-a*.5);
         float og = mix(g(C,p,1.,n2), g(D,p,1.,n2), u); if (n2 > 1.5) fo += vec3(.95,.25,.85)*smoothstep(.15,.6,og)*.35; fo += vec3(.97,.98,1.)*flocons()*smoothstep(.45,.85,sf)*smoothstep(.085,.15,x)*.8; }
       fo = croix(fo, C, D, n2); } o = vec4(fo,1.); }
