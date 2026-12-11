@@ -667,3 +667,11 @@ body.cield .find input:focus{background:rgba(14,24,42,.85)}
 .vm-hh .vm-scr{cursor:grab}
 
 .vm-moins{display:inline-block;transform:scaleX(.7);margin-right:-.08em;font-weight:500}
+@media(min-width:901px){
+body.cield .top{max-width:1320px}
+.vd-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:44px;align-items:stretch;max-width:1320px}
+.vd-c{width:auto;margin-top:4px;display:block;min-width:0}
+.vd-c .vd-carte{height:100%!important;min-height:440px}
+.vd-corps{max-width:1320px}
+}
+@media(min-width:901px) and (max-width:1380px){.vd-in{padding-left:28px;padding-right:28px}body.cield .top{padding-left:28px;padding-right:28px;box-sizing:border-box}.vd-corps{padding-left:28px;padding-right:28px}}
