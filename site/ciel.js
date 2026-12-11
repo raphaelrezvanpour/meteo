@@ -194,6 +194,68 @@
     return s + '</svg>';
   }
 
+
+  // ---------- grand écran : panorama dessiné (plans successifs, du lointain bleuté au premier plan sombre) ----------
+  function panorama(kind, lum0, w, hp, gid) {
+    var lum = cielLum(kind, lum0), P = palette(kind, lum), a = Math.min(.92, voile(kind, lum) * 1.1);
+    var tc = lum === 'aube' ? [40, 22, 52] : [10, 22, 46], C = {};
+    ['far', 'mid', 'front', 'snow', 'mist'].forEach(function (x) { C[x] = mixA(rgb(P[x]), tc, a); });
+    var sky = rgb(P.sky[2]), R = rng('panorama'), far2 = mixA(rgb(C.far), sky, .45), mid2 = mixA(rgb(C.far), rgb(C.mid), .5);
+    // une ligne de crête : ondulations lentes + pics (aigus au loin, arrondis devant) + dentelure
+    function crete(base, amp, pics, aigu, dent, pas) {
+      var ph = [R.u(0, 6.3), R.u(0, 6.3), R.u(0, 6.3)], pk = [], i, x, pts = [];
+      for (i = 0; i < pics; i++) pk.push([R.u(-.05, 1.05) * w, R.u(.45, 1) * amp, R.u(.035, .09) * w * (aigu ? .7 : 1.4)]);
+      for (x = -pas; x <= w + pas; x += pas) {
+        var y = base - amp * .22 * (Math.sin(x / w * 5.1 + ph[0]) + .6 * Math.sin(x / w * 11.3 + ph[1]) + .35 * Math.sin(x / w * 23 + ph[2]));
+        pk.forEach(function (p) { var d = Math.abs(x - p[0]) / p[2]; y -= p[1] * (aigu ? Math.max(0, 1 - d) * Math.max(0, 1 - d) * (1 + .15 * Math.max(0, 1 - d)) : Math.exp(-d * d * 1.6)); });
+        y += (R.u(-1, 1) * dent);
+        pts.push([x, y]);
+      }
+      return pts;
+    }
+    function chemin(pts, doux) {
+      var d = 'M' + f1(pts[0][0]) + ' ' + hp + 'L' + f1(pts[0][0]) + ' ' + f1(pts[0][1]), i;
+      for (i = 1; i < pts.length; i++) {
+        if (doux) { var mx = (pts[i - 1][0] + pts[i][0]) / 2, my = (pts[i - 1][1] + pts[i][1]) / 2; d += 'Q' + f1(pts[i - 1][0]) + ' ' + f1(pts[i - 1][1]) + ' ' + f1(mx) + ' ' + f1(my); }
+        else d += 'L' + f1(pts[i][0]) + ' ' + f1(pts[i][1]);
+      }
+      return d + 'L' + f1(pts[pts.length - 1][0]) + ' ' + hp + 'Z';
+    }
+    function ligne(pts) { return 'M' + pts.map(function (p) { return f1(p[0]) + ' ' + f1(p[1]); }).join('L'); }
+    // neige sur les sommets : tout ce qui dépasse un seuil, avec un bord inférieur dentelé
+    function neige(pts, seuil, id, col, op) {
+      var d = 'M' + f1(pts[0][0]) + ' 0', i;
+      for (i = 0; i < pts.length; i++) d += 'L' + f1(pts[i][0]) + ' ' + f1(seuil + (i % 2 ? 4 : -2) + R.u(-3, 3));
+      d += 'L' + f1(pts[pts.length - 1][0]) + ' 0Z';
+      return '<clipPath id="' + id + '"><path d="' + chemin(pts, false) + '"/></clipPath><path d="' + d + '" fill="' + col + '" opacity="' + op + '" clip-path="url(#' + id + ')"/>';
+    }
+    var L1 = crete(hp * .42, hp * .5, Math.round(w / 130), true, 1.6, 7), L2 = crete(hp * .58, hp * .42, Math.round(w / 170), true, 1.2, 8),
+      L3 = crete(hp * .74, hp * .2, Math.round(w / 260), false, .5, 12), L4 = crete(hp * .9, hp * .1, Math.round(w / 300), false, .3, 14);
+    var s = '<svg width="' + w + '" height="' + hp + '" viewBox="0 0 ' + w + ' ' + hp + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + hp + 'px;display:block;overflow:hidden"><defs>';
+    s += '<filter id="' + gid + 'M" x="-5%" y="-200%" width="110%" height="500%"><feGaussianBlur stdDeviation="9"/></filter>';
+    [['a', far2], ['b', C.far], ['c', mid2], ['d', C.front]].forEach(function (g, j) {
+      var top = mixA(rgb(g[1]), sky, [.18, .12, .08, .04][j]);
+      s += '<linearGradient id="' + gid + g[0] + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + top + '"/><stop offset="1" stop-color="' + g[1] + '"/></linearGradient>';
+    });
+    s += '</defs>';
+    s += '<path d="' + chemin(L1, false) + '" fill="url(#' + gid + 'a)"/>' + neige(L1, hp * .3, gid + 'n1', C.snow, .55);
+    s += '<path d="' + ligne(L1) + '" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1"/>';
+    s += '<rect x="0" y="' + f0(hp * .5) + '" width="' + w + '" height="' + f0(hp * .16) + '" fill="' + C.mist + '" opacity=".35" filter="url(#' + gid + 'M)"/>';
+    s += '<path d="' + chemin(L2, false) + '" fill="url(#' + gid + 'b)"/>' + neige(L2, hp * .44, gid + 'n2', C.snow, .85);
+    s += '<path d="' + ligne(L2) + '" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1"/>';
+    s += '<rect x="0" y="' + f0(hp * .66) + '" width="' + w + '" height="' + f0(hp * .14) + '" fill="' + C.mist + '" opacity=".4" filter="url(#' + gid + 'M)"/>';
+    s += '<path d="' + chemin(L3, true) + '" fill="url(#' + gid + 'c)"/>';
+    // petits sapins dessinés sur les collines de devant
+    var arb = '', i;
+    for (i = 0; i < w / 26; i++) {
+      var x = R.u(0, w), j = Math.max(0, Math.min(L4.length - 1, Math.round((x + 14) / 14))), y = L4[j][1] + 1.5, t = R.u(4, 8);
+      arb += 'M' + f1(x) + ' ' + f1(y - t * 1.9) + 'l' + f1(t * .55) + ' ' + f1(t * 1.9) + 'h-' + f1(t * 1.1) + 'z';
+    }
+    s += '<path d="' + chemin(L4, true) + '" fill="url(#' + gid + 'd)"/><path d="' + arb + '" fill="' + C.front + '"/>';
+    s += '<path d="' + ligne(L4) + '" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="1"/>';
+    return s + '</svg>';
+  }
+
   // ---------- brume (brouillard) : texture en deux couches qui dérivent ----------
   function brume(kind, lum) {
     if (kind !== 'brouillard') return '';
@@ -272,9 +334,7 @@
     var gid = 'cv' + Math.random().toString(36).slice(2, 8), w = Math.max(W, Math.round((opt && opt.w) || W));
     if (w === W) return ciel(kind, lum, W, h, gid) + montagnes(kind, lum, W, MH, gid + 'm') + brume(kind, lum);
     // grand écran : ciel dessiné à la vraie largeur, massifs répétés (le 2ᵉ retourné) sans étirer leurs silhouettes
-    var n = Math.max(1, Math.ceil(w / 480)), tw = w / n, hp = Math.round(MH * tw / W * .8), m = '', i;
-    for (i = 0; i < n; i++) m += '<div aria-hidden="true" style="position:absolute;bottom:0;left:' + (100 * i / n).toFixed(3) + '%;width:' + (100 / n).toFixed(3) + '%;height:' + hp + 'px' + (i % 2 ? ';transform:scaleX(-1)' : '') + '">' + montagnes(kind, lum, Math.round(tw), hp, gid + 'm' + i) + '</div>';
-    return ciel(kind, lum, w, h, gid) + m + brume(kind, lum);
+    return ciel(kind, lum, w, h, gid) + panorama(kind, lum, w, Math.round((opt && opt.hp) || 130), gid + 'p') + brume(kind, lum);
   }
   function kindOf(icon, cc) {
     switch (icon) {
