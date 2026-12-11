@@ -1,0 +1,14 @@
+[   1.8 s] Climate Pulse : colonnes ['date', '2t', 'clim_91-20', 'ano_91-20', 'status'] ; 31755 jours, du 1940-01-01 au 2026-12-09
+[   1.9 s] température mondiale : https://sites.ecmwf.int/data/climatepulse/data/series/era5_daily_series_2t_global.csv
+[   2.4 s] monde : 2026-12-09 13.67 °C, écart +0.92 (préindustriel +1.80), rang 1/87, année +1.58 rang 2
+[   6.3 s] GFS NCEP_Global_Best (coastwatch.pfeg.noaa.gov) 2026-12-09 : 7 échéances, grille (181, 360), moyenne 5.5 °C
+[   6.7 s] WeatherBench 2, normales disponibles : ['1990-2017_6h_128x64_equiangular_with_poles_conservative.zarr', '1990-2017_6h_1440x721.zarr', '1990-2017_6h_240x121_equiangular_with_poles_conservative.zarr', '1990-2017_6h_512x256_equiangular_conservative.zarr', '1990-2017_6h_64x32_equiangular_conservative.zarr', '1990-2017_6h_64x32_equiangular_with_poles_conservative.zarr', '1990-2019_6h_128x64_equiangular_with_poles_conservative.zarr', '1990-2019_6h_1440x721.zarr', '1990-2019_6h_240x121_equiangular_with_poles_conservative.zarr', '1990-2019_6h_512x256_equiangular_conservative.zarr', '1990-2019_6h_64x32_equiangular_conservative.zarr', '1990-2019_6h_64x32_equiangular_with_poles_conservative.zarr']
+[   7.0 s] normale : https://storage.googleapis.com/weatherbench2/datasets/era5-hourly-climatology/1990-2019_6h_240x121_equiangular_with_poles_conservative.zarr ['10m_u_component_of_wind', '10m_v_component_of_wind', '10m_wind_speed', '2m_dewpoint_temperature', '2m_temperature', 'above_ground', 'ageostrophic_wind_speed', 'boundary_layer_height', 'dayofyear', 'divergence', 'eddy_kinetic_energy', 'geopotential', 'geostrophic_wind_speed', 'hour', 'integrated_vapor_transport', 'lapse_rate', 'latitude', 'leaf_area_index_high_vegetation', 'leaf_area_index_low_vegetation', 'level']
+[   7.6 s] normale du jour 343 : grille (121, 240), moyenne 4.0 °C
+[   7.6 s] écart du 2026-12-09 : moyenne +0.89 °C
+[  10.6 s] GFS NCEP_Global_Best (coastwatch.pfeg.noaa.gov) 2026-12-10 : 7 échéances, grille (181, 360), moyenne 5.4 °C
+[  10.7 s] normale du jour 344 : grille (121, 240), moyenne 4.0 °C
+[  10.7 s] écart du 2026-12-10 : moyenne +0.87 °C
+[  14.4 s] carte : 2026-12-10, extrêmes [('le Canada', 16.8), ('le Groenland', 13.2), ('la Sibérie', -11.5), ('le Moyen-Orient', -4.6)], France {'date': '2026-12-10', 'a': 3.1, 'd': 3.0, 'a7': 1.6, 'approche': True}
+[  15.0 s] CO₂ : {'nom': 'octobre 2026', 'ppm': 426.69, 'il_y_a_un_an': 424.87, 'hausse': 1.82}, jour {'date': '2026-12-10', 'ppm': 429.75}, hausse/an 2.634000000000003
+[  15.0 s] jour.json écrit : titre = La planète bat un record de chaleur pour un 9 décembre
