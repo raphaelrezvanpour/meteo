@@ -573,29 +573,18 @@ def volcans():
         except Exception: deb = None
         if nom and la is not None and (nom not in erup or (deb or '') > (erup[nom][4] or '')):
             erup[nom] = (nom, ref[1], float(la), float(lo), deb, vn)
-    # cette semaine : rapport hebdomadaire (page « Weekly Reports » : « New Activity/Unrest » puis « Ongoing Activity »)
+    # cette semaine : flux RSS du rapport hebdomadaire (titre « Nom (Pays) - Report for … - New Eruptive Activity | New Activity/Unrest | Continuing Activity »)
     sem = {}
-    try:
-        h = _get('https://volcano.si.edu/reports_weekly.cfm', timeout=60).text
-        i_on = h.lower().find('ongoing activity')
-        nouv = set(re.findall(r'vn=(\d{6})', h[:i_on])) if i_on > 0 else set()
-        suite = set(re.findall(r'vn=(\d{6})', h[i_on:])) if i_on > 0 else set()
-        for vn in suite: sem[vn] = 'suite'
-        for vn in nouv: sem[vn] = 'nouvelle'
-        log(f'  GVP semaine : {len(nouv)} nouvelles activités, {len(suite)} en cours')
-    except Exception as e:
-        log('  GVP rapport hebdomadaire :', e)
-    if not sem:   # repli : le flux RSS du rapport hebdomadaire (titre « Nom (Pays) »)
+    if True:
         try:
             x = ET.fromstring(_get(GVP_RSS, timeout=60).content)
             items = list(x.iter('item'))
-            if items: log('  GVP RSS, premier élément :', ET.tostring(items[0], encoding='unicode')[:700].replace('\n', ' '))
             parnom = {norm(v[0]): vn for vn, v in REF.items() if v[0]}
             for it in items:
                 ti = (it.findtext('title') or '').strip(); de = (it.findtext('description') or '')
                 cat = ' '.join(c.text or '' for c in it.findall('category'))
                 nom = re.sub(r'\s*\(.*', '', ti).strip(); vn = parnom.get(norm(nom))
-                if vn: sem[vn] = 'nouvelle' if re.search(r'new activity|new unrest', (ti + ' ' + cat + ' ' + de[:200]).lower()) else 'suite'
+                if vn: sem[vn] = 'nouvelle' if re.search(r'-\s*new\b', ti.lower()) or 'new activity' in cat.lower() else 'suite'
             log('  GVP RSS :', len(items), 'éléments,', len(sem), 'volcans reconnus,', sum(v == 'nouvelle' for v in sem.values()), 'nouveaux')
         except Exception as e: log('  GVP RSS :', e)
     semn = {}
