@@ -585,24 +585,24 @@ const PHM = ({ c, S, k0, kind }) => { const p = DBG.ph ? fauxPH(DBG.ph === 'neig
   return html`<div class="vm-phm"><p><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z" fill=${col}/></svg><b>${p.mot} ${p.it}</b> <i>${quand}</i></p>
     <div class="vm-phb" style=${`grid-template-columns:repeat(${p.v.length},minmax(0,1fr))`} role="img" aria-label=${`Intensité ${p.ne ? 'de la neige' : 'de la pluie'} par tranches de ${p.pas / 6e4} minutes sur ${L} minutes`}>${p.v.map(x => { const k = x >= .1 ? Math.min(1, Math.log(1 + x) / Math.log(11)) : 0; return html`<span style=${`height:${k ? Math.max(4, Math.round(4 + k * 18)) : 2}px;background:${col};opacity:${k ? 1 : .35}`}/>`; })}</div>
     <div class="vm-phl"><span>Maintenant</span><span>+ ${L / 2}${NB}min</span><span>${fin}</span></div></div>`; };
-function CielM({ c, S, k0, fav, setFavs, favs, setCity }) {
+function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
   const ic = S.i[k0], so = soleil(c), dk = DBG.ciel && DBG.ciel.split('-'), kind = dk ? dk[0] : window.CIELV ? CIELV.kind(ic, S.c[k0]) : 'couvert', lum = dk ? dk[1] : window.CIELV && so && so.ms ? CIELV.lum(Date.now(), so.ms[0], so.ms[1]) : 'jour';
-  const pluie = DBG.ph || (() => { const p = pluie1h(c, S, k0); return p && !p.sec; })(), haut = pluie ? 470 : 415;
-  const fond = useMemo(() => window.CIELV ? CIELV.html(kind, lum, { h: haut }) : '', [kind, lum, haut]);
+  const pluie = DBG.ph || (() => { const p = pluie1h(c, S, k0); return p && !p.sec; })(), haut = large ? 640 : pluie ? 470 : 415, lw = large ? Math.min(2400, Math.max(1200, Math.ceil(innerWidth / 240) * 240)) : 0;
+  const fond = useMemo(() => window.CIELV ? CIELV.html(kind, lum, { h: haut, w: lw || undefined }) : '', [kind, lum, haut, lw]);
   const o = S.rec ? S.rec.o : releve(c), lp = lpn(c, S, k0);
   const temp = !VIVE ? html`<b class="att" aria-label="Chargement"><i/></b>` : S.rec && S.rec.o.m <= 45 ? (v => html`${v < 0 ? '−' : ''}${Math.abs(Math.trunc(v))}<small class="vm-dec">,${Math.abs(Math.round(v * 10)) % 10}</small>`)(Math.round((S.rec.o.tr ? S.tt[k0] : S.rec.o.t) * 10) / 10) : fr(S.t[k0]);
-  return html`<div class=${'vm-ciel vm-' + kind}><div class="vm-fond" dangerouslySetInnerHTML=${{ __html: fond }}/>
-    <div class="vm-in">
+  return html`<div class=${'vm-ciel vm-' + kind + (large ? ' vd-ciel' : '')}><div class="vm-fond" dangerouslySetInnerHTML=${{ __html: fond }}/>
+    <div class=${large ? 'vd-in' : ''}><div class="vm-in">
       <div class=${'vm-lieu' + (c.n.length > 22 ? ' vm-l3' : c.n.length > 14 ? ' vm-l2' : '')}><svg class="vm-pin" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="#fff"/><circle cx="12" cy="10" r="2.6" fill="rgba(40,60,100,.55)"/></svg><${Lieu} c=${c} favs=${favs} setCity=${setCity} suivie=${fav}/><button type="button" class="star" aria-pressed=${fav} aria-label=${fav ? `Retirer ${c.n} de mes villes` : `Ajouter ${c.n} à mes villes`} onClick=${() => setFavs(fav ? favs.filter(i => i !== c.id) : [...favs, c.id])}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill=${fav ? '#FFC85A' : 'none'} stroke=${fav ? '#FFC85A' : '#fff'} stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>
       <div class="vm-now"><p class="vm-t">${temp}<span class="vm-dg">°C</span></p><div class="vm-c">${window.CIELV && html`<${Brut} s=${CIELV.picto(kind, lum)} cls="vm-pic"/>`}<p class="vm-cl">${dk ? kind : CIEL[ic]}${S.g[k0] >= VF ? ', vent fort' : ''}</p>${Math.abs(S.f[k0] - S.tt[k0]) >= 1 && html`<p class="vm-res">Ressenti ${fr(S.f[k0])}${NB}°C</p>`}</div></div>
       ${o && html`<p class="vm-obs"><i></i>${o.tr ? `Ajusté sur le relevé de ${o.n} il y a ${o.il}` : o.m <= 45 ? `Relevé à ${o.n} il y a ${o.il}` : `${fr(Math.round(o.t * 10) / 10)}° relevés à ${o.n} il y a ${o.il}`}</p>`}
       <h1 class="vm-h1"><${Phrase} s=${sayR(S, c, k0)}/></h1>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
       <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}<b>${S.h[k0]}${NB}%</b></span>${lp && html`<i/><span>${LI(P_NEI)}Neige <b class="vm-lp">${lp.replace(/^Neige\s*/, '').replace(/^dès\s*/, '')}</b></span>`}</div>
-    </div></div>`;
+    </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
 }
 
-function TrioM({ c }) {
+function TrioM({ c, quatre }) {
   const s = soleil(c), x = plus(c), l = lune(), g = gain(c), f = fete(), f1 = fete(1);
   const nv = x.air ? (x.aq <= 20 ? 0 : x.aq <= 40 ? 1 : x.aq <= 60 ? 2 : x.aq <= 80 ? 3 : x.aq <= 100 ? 4 : 5) : -1;
   return html`<div class="vm-trio">
@@ -610,11 +610,12 @@ function TrioM({ c }) {
     <div class="vm-k"><p class="vm-kt">${l.svg}Lune</p><strong class="nw">${l.n.replace('Premier croissant', '1er croissant').replace('Dernier croissant', 'Dernier crois.')}</strong><span>Éclairée à ${l.f}${NB}%</span></div>
     ${nv >= 0 ? html`<div class="vm-k"><p class="vm-kt">${SVL.air}Air</p><strong>${MAJ(x.air)}</strong><span class="vm-air" role="img" aria-label=${`Qualité de l’air : ${x.air}`}>${AIR6.map((k, i) => html`<u class=${i === nv ? 'on' : ''} style=${`background:${i === nv ? k[0] : k[1]};${i === nv ? 'outline-color:' + k[0] : ''}`}/>`)}</span></div>`
       : x.uv ? html`<div class="vm-k"><p class="vm-kt">${SVL.uv}UV</p><strong>${x.uv.v}</strong><span>${x.uv.m}</span></div>` : ''}
-  </div>${f && html`<p class="vm-fete">${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 15)}Fête du jour : <b>${f}</b>${f1 ? ` · demain ${f1}` : ''}</p>`}`;
+    ${quatre && html`<div class="vm-k"><p class="vm-kt">${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 18)}Fête du jour</p><strong>${f || '—'}</strong>${f1 && html`<span>Demain ${f1}</span>`}</div>`}
+  </div>${!quatre && f && html`<p class="vm-fete">${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 15)}Fête du jour : <b>${f}</b>${f1 ? ` · demain ${f1}` : ''}</p>`}`;
 }
 
-function HeuresV({ S, c }) {
-  const k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), ks = []; for (let k = k0; k < Math.min(N, k0 + 36); k++) ks.push(k);
+function HeuresV({ S, c, n = 36 }) {
+  const k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), ks = []; for (let k = k0; k < Math.min(N, k0 + n); k++) ks.push(k);
   const CW = 46, W = ks.length * CW, H = 70, ts = ks.map(k => S.tt[k]), lo = Math.min(...ts), hi = Math.max(...ts), sp = Math.max(4, hi - lo), Y = t => 26 + (H - 34) * (hi - t) / sp;
   const pts = ks.map((k, i) => [CW * (i + .5), Y(S.tt[k])]), d = curve(pts), rmax = Math.max(1.5, ...ks.map(k => (S.r[k] || 0)));
   return html`<section class="vm-hh"><div class="vm-sh"><h2>Heure par heure</h2>${majL(D.run)}</div>
@@ -654,6 +655,16 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
     <div class="vm-corps"><${HeuresV} S=${S} c=${c}/><${SeptM} S=${S} c=${c}/><${ExplorerM} setL=${setL}/></div>`;
 }
 
+// accueil sur ordinateur : le même ciel vivant, la carte posée dedans à droite (version A validée)
+function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
+  const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
+  useEffect(() => { document.body.classList.add('cield'); return () => document.body.classList.remove('cield'); }, []);
+  return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} cls="mapa vd-carte"/></${CielM}>
+    <div class="vd-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${TrioM} c=${c} quatre/>
+      <${HeuresV} S=${S} c=${c} n=${26}/>
+      <div class="vd-bas"><${SeptM} S=${S} c=${c}/><${ExplorerM} setL=${setL}/></div></div>`;
+}
+
 // les 14 jours en détail (page à part depuis l'accueil téléphone)
 function Jours14({ c }) {
   const S = serie(c), tous = [...S.week, ...S.tend], lo = Math.min(...tous.map(d => d.lo)), hi = Math.max(...tous.map(d => d.hi)), SC = [lo - 1, hi + 1], Q = v => (v - SC[0]) / (SC[1] - SC[0]) * 100;
@@ -681,7 +692,7 @@ function App() {
       () => setGm({ msg: 'Position non disponible. Cherche ta ville en haut.' }), { timeout: 12000, maximumAge: 6e5 }); };
   const geo = { aff: !cho && !URL0, loc, ...gm };
   const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes'].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
-  const page = mjo ? html`<${Jours14} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? html`<${MontAccueil} c=${c}/>` : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${Ville} ...${PR}/>`;
+  const page = mjo ? html`<${Jours14} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? html`<${MontAccueil} c=${c}/>` : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
   return html`<header class="top"><a class="logo" href=${'#ville-' + c.id} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie<span class="lgp">.</span></span></a><nav class="nav" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || 'ville-' + c.id)} aria-current=${(base === n[0] || (!n[0] && (base === 'jour'))) ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
   ${base !== 'carte' && html`<footer class="dem"><p class="sm"><strong>Prototype.</strong> Vraies prévisions : Météo-France (AROME, Licence Ouverte), calculées ${P(Math.round((Date.parse(D.run) - T0) / 36e5)).j} à ${paris(Date.parse(D.run)).h}${NB}h, puis CEPMMT (IFS, CC BY 4.0). Fond : <a href="https://s2maps.eu">Sentinel-2 cloudless 2016</a> par EOX (CC BY 4.0), Terrain Tiles, NASA.${ANC ? html` <strong>Ces cartes datent, une mise à jour est nécessaire.</strong>` : ''} Voir l’accueil un jour de :</p>${[['pluie', 'Aujourd’hui'], ['neige', 'Neige'], ['tempete', 'Tempête']].map(m => html`<button type="button" aria-pressed=${mode === m[0]} onClick=${() => { setMode(m[0]); go('ville-' + c.id); scrollTo(0, 0); }}>${m[1]}</button>`)}</footer>`}`;
 }

@@ -153,14 +153,14 @@
     }
     // nuages : dessinés deux fois, décalés d'une largeur, pour tourner en boucle sans saut
     var hautn = (kind === 'couvert' || kind === 'orage' || kind === 'neige' || kind === 'mele' || kind === 'pluie') ? .45 : .3, amas = '';
-    for (var k = 0; k < B.nc; k++) {
+    for (var k = 0, nc = Math.round(B.nc * w / W); k < nc; k++) {
       var cx = R0.u(0, w), cy = R0.u(-10, h * hautn), col = P.cloud[k % 3];
       var op = R0.u(.45, .85) * (lum === 'nuit' ? .75 : 1), rr = R0.u(B.cr[0], B.cr[1]);
       [0, -w].forEach(function (dx) {
         amas += '<g filter="url(#' + gid + 'b)" opacity="' + f2(op) + '"><circle cx="' + f0(cx + dx) + '" cy="' + f0(cy) + '" r="' + f0(rr) + '" fill="' + col + '"/><circle cx="' + f0(cx + dx + rr * .8) + '" cy="' + f0(cy + 6) + '" r="' + f0(rr * .75) + '" fill="' + col + '"/><circle cx="' + f0(cx + dx - rr * .7) + '" cy="' + f0(cy + 8) + '" r="' + f0(rr * .6) + '" fill="' + col + '"/></g>';
       });
     }
-    s += '<g class="nu-' + kind + '">' + amas + '</g>';
+    s += '<g class="nu-' + kind + '"' + (w !== W ? ' style="--cw:' + w + 'px;animation-duration:' + Math.round((VIT[kind] || 120) * w / W) + 's"' : '') + '>' + amas + '</g>';
     var pc = lum !== 'nuit' ? '#E6ECF5' : '#B9C6DA', po = lum !== 'nuit' ? 1 : .8;
     if (kind === 'pluie' || kind === 'mele') s += pluieVent(R0, w, h, pc, .28 * po, 26, kind);
     if (kind === 'averses') s += '<g class="averse">' + pluieVent(R0, w, h, pc, .38 * po, 24, 'averses') + '</g>';
@@ -233,7 +233,7 @@
     if (CSS) return CSS;
     var k, o = '', nu = [], pf = [];
     for (k in VIT) { o += '.nu-' + k + '{animation:cv-nu ' + VIT[k] + 's linear infinite}'; nu.push('.nu-' + k); }
-    o += '@keyframes cv-nu{from{transform:translateX(0)}to{transform:translateX(390px)}}';
+    o += '@keyframes cv-nu{from{transform:translateX(0)}to{transform:translateX(var(--cw,390px))}}';
     // pluie / neige : le déplacement d'un cycle = exactement le décalage entre deux rangées (sinon saut)
     for (k in VENT) {
       var dx = (60 * VENT[k][0]).toFixed(1), d = VENT[k][1], df = (k === 'neige' || k === 'averses_neige') ? d : 3.4;
@@ -264,8 +264,12 @@
     injecte();
     kind = okKind(kind); lum = okLum(lum);
     var h = Math.max(120, Math.round((opt && opt.h) || 470));
-    var gid = 'cv' + Math.random().toString(36).slice(2, 8);
-    return ciel(kind, lum, W, h, gid) + montagnes(kind, lum, W, MH, gid + 'm') + brume(kind, lum);
+    var gid = 'cv' + Math.random().toString(36).slice(2, 8), w = Math.max(W, Math.round((opt && opt.w) || W));
+    if (w === W) return ciel(kind, lum, W, h, gid) + montagnes(kind, lum, W, MH, gid + 'm') + brume(kind, lum);
+    // grand écran : ciel dessiné à la vraie largeur, massifs répétés (le 2ᵉ retourné) sans étirer leurs silhouettes
+    var n = Math.max(1, Math.ceil(w / 480)), tw = w / n, hp = Math.round(MH * tw / W * .8), m = '', i;
+    for (i = 0; i < n; i++) m += '<div aria-hidden="true" style="position:absolute;bottom:0;left:' + (100 * i / n).toFixed(3) + '%;width:' + (100 / n).toFixed(3) + '%;height:' + hp + 'px' + (i % 2 ? ';transform:scaleX(-1)' : '') + '">' + montagnes(kind, lum, Math.round(tw), hp, gid + 'm' + i) + '</div>';
+    return ciel(kind, lum, w, h, gid) + m + brume(kind, lum);
   }
   function kindOf(icon, cc) {
     switch (icon) {
