@@ -41,14 +41,13 @@ PORTS = [
     ('le-conquet', 'Le Conquet', 48.359, -4.781, 'Finistère', 'Bretagne Sud'),
     ('brest', 'Brest', 48.383, -4.495, 'Finistère', 'Bretagne Sud'),
     ('concarneau', 'Concarneau', 47.874, -3.907, 'Finistère', 'Bretagne Sud'),
-    ('lorient', 'Lorient', 47.711, -3.354, 'Morbihan', 'Bretagne Sud'),
     ('groix', 'Port-Tudy (Groix)', 47.644, -3.446, 'Morbihan', 'Bretagne Sud'),
     ('quiberon', 'Quiberon', 47.488, -3.099, 'Morbihan', 'Bretagne Sud'),
     ('le-crouesty', 'Le Crouesty', 47.543, -2.896, 'Morbihan', 'Bretagne Sud'),
     ('saint-nazaire', 'Saint-Nazaire', 47.267, -2.202, 'Loire-Atlantique', 'Atlantique'),
     ('les-sables', 'Les Sables-d’Olonne', 46.494, -1.794, 'Vendée', 'Atlantique'),
     ('la-rochelle', 'La Rochelle', 46.158, -1.221, 'Charente-Maritime', 'Atlantique'),
-    ('ile-d-aix', 'Île-d’Aix', 46.007, -1.174, 'Charente-Maritime', 'Atlantique'),
+    ('ile-d-aix', 'Île-d’Aix (près de La Rochelle)', 46.007, -1.174, 'Charente-Maritime', 'Atlantique'),
     ('royan', 'Royan – Le Verdon', 45.568, -1.062, 'Gironde', 'Atlantique'),
     ('arcachon', 'Arcachon', 44.665, -1.164, 'Gironde', 'Atlantique'),
     ('bayonne', 'Bayonne – Boucau', 43.527, -1.515, 'Pyrénées-Atlantiques', 'Pays basque'),
@@ -57,7 +56,8 @@ PORTS = [
 RAYON_KM = 15.0
 
 # noms TICON → noms pyTMD
-SPECIAUX = {'lam2': 'lambda2', 'lda2': 'lambda2', 'sig1': 'sigma1', 'the1': 'theta1', 'alp1': 'alpha1', 'bet1': 'beta1',
+SPECIAUX = {'mi2': 'mu2', 'ni2': 'nu2', 'ep2': 'eps2', 'lm2': 'lambda2', 'mks': 'mks2', 'msq': 'msqm',
+            'lam2': 'lambda2', 'lda2': 'lambda2', 'sig1': 'sigma1', 'the1': 'theta1', 'alp1': 'alpha1', 'bet1': 'beta1',
             'eps2': 'eps2', 'ups1': 'upsilon1', 'tau1': 'tau1', 'chi1': 'chi1', 'phi1': 'phi1', 'psi1': 'psi1', 'rho1': 'rho1'}
 def nom_pytmd(n):
     n = n.strip().lower()
@@ -397,7 +397,9 @@ def main():
                       'des marégraphes (dont ceux du réseau REFMAR/SHOM). Coefficients : référence Brest, définition du SHOM (unité 3,05 m). '
                       'Hauteurs au-dessus de la plus basse mer astronomique (proche du zéro hydrographique des cartes). '
                       'Effet de la pression : Open-Meteo. Ce ne sont pas les prédictions officielles du SHOM : pour la navigation, utilisez les annuaires officiels.')
-    res['precision'] = 'Heures à quelques minutes près et hauteurs à environ 10 à 20 cm près par temps calme ; le vent et la pression peuvent ajouter ou retirer plusieurs dizaines de centimètres.'
+    res['precision'] = ('Prédictions maison : heures à quelques minutes près par temps calme. Coefficients vérifiés sur les grandes marées de mars et septembre 2015 '
+                        '(1 à 2 points d’écart avec le SHOM). Hauteurs comptées depuis la plus basse mer astronomique : elles peuvent différer de 10 à 50 cm '
+                        'des annuaires officiels, dont le zéro des cartes est un peu différent selon les ports. Le vent et la pression ajoutent ou retirent souvent plusieurs dizaines de centimètres.')
     json.dump(dict(date=auj.isoformat(), c=cj, prev=hier), open(fh, 'w'))
     json.dump(res, open(os.path.join(OUT, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     log('jour.json écrit :', titre, '|', len(ports), 'ports |', 'coef', jours[0]['c'], '| grandes', [(g['pic'], g['c']) for g in gm])
