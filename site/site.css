@@ -476,4 +476,9 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 @media(max-width:700px){.mtn .leg .dk,.mtn .mtabs .dk{display:none}}
 
 /* légende : neige (lavande, comme sur la carte) */
-.lg .lgn{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:13px}.lg .lgn i{display:inline-block;width:46px;height:8px;border-radius:4px;background:linear-gradient(90deg,#E6E0FF,#B7A6F4,#7C63E2)}
+
+
+/* légende pluie + neige (seulement quand la neige descend sous 1 000 m quelque part) */
+.lg .lgr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:6px;align-items:center}
+.lg .lgr i{display:block;width:auto;height:7px;border-radius:2px}.lg .lgr i.nsw{background:linear-gradient(90deg,rgba(230,224,255,.35),#E6E0FF 20%,#C9BCF8 45%,#A48FF0 70%,#7C63E2)}
+.lg .lgr>div{margin-top:0}
