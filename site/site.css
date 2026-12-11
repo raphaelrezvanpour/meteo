@@ -353,3 +353,4 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .ot button{white-space:nowrap}
 @media(min-width:901px){.per.pt>div:first-child{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
 .wk.wt .pq2{white-space:nowrap;overflow:visible}.wk.wt .pq2 .jq{display:inline;font-size:12px}
+.wk.wt .pq2{display:block}.wk.wt .pq2 small.jq{display:inline!important;margin-right:3px}
