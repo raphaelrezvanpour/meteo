@@ -183,11 +183,20 @@ KP_NOW = KP1M if KP1M is not None else (KP_OBS[-1][1] if KP_OBS else None)
 log('Kp : maintenant', KP_NOW, '| observés', len(KP_OBS), '| prévus', len([p for p in KP_PREV if p[2] == 'predicted']))
 
 # ====================================================================== 2. vent solaire
+def premier(nom, urls):
+    err = None
+    for u in urls:
+        try: return lignes(source(nom, u))
+        except Exception as e: err = e; log(f'{nom} :', e)
+    raise RuntimeError(err)
 def charge_vent():
-    pl = lignes(source('plasma', f'{SWPC}/products/solar-wind/plasma-1-day.json'))
-    mg = lignes(source('mag', f'{SWPC}/products/solar-wind/mag-1-day.json'))
-    P = [(t_utc(l['time_tag']), num(l.get('speed')), num(l.get('density'))) for l in pl]
-    M = [(t_utc(l['time_tag']), num(l.get('bz_gsm')), num(l.get('bt'))) for l in mg]
+    # la NOAA a déplacé ces fichiers : on essaie l'ancien chemin puis le flux « temps réel » (RTSW, une mesure par minute, 7 jours)
+    pl = premier('plasma', [f'{SWPC}/products/solar-wind/plasma-1-day.json', f'{SWPC}/json/rtsw/rtsw_wind_1m.json'])
+    mg = premier('mag', [f'{SWPC}/products/solar-wind/mag-1-day.json', f'{SWPC}/json/rtsw/rtsw_mag_1m.json'])
+    lim = NOW - dt.timedelta(hours=25)
+    P = [(t, num(l.get('speed', l.get('proton_speed'))), num(l.get('density', l.get('proton_density')))) for l in pl if (t := t_utc(l['time_tag'])) > lim]
+    M = [(t, num(l.get('bz_gsm')), num(l.get('bt'))) for l in mg if (t := t_utc(l['time_tag'])) > lim]
+    if not P and not M: raise RuntimeError('vent solaire : aucune mesure récente')
     return P, M
 VENT = essai('vent_solaire', charge_vent)
 def moy_fenetre(serie, i, t1, minutes):
@@ -411,7 +420,8 @@ NUAGES = essai('nuages', charge_nuages)
 
 def kp_nuit():
     """Kp prévu (ou observé) par tranche de 3 h pendant la nuit qui vient"""
-    pts = [(t, kp) for t, kp, _ in KP_PREV if NUIT[0] - dt.timedelta(hours=2) <= t < NUIT[1]]
+    deb = max(NUIT[0] - dt.timedelta(hours=1), NOW - dt.timedelta(hours=3))   # tranches de 3 h : on garde celle en cours
+    pts = [(t, kp) for t, kp, _ in KP_PREV if deb <= t < NUIT[1]]
     if not pts and KP_NOW is not None: pts = [(NOW, KP_NOW)]
     return pts
 KPN = kp_nuit()
@@ -430,7 +440,7 @@ try:
             par_h = {}
             for i in ids:
                 for t, c in NUAGES.get(i, []):
-                    if NUIT[0] <= t < NUIT[1] and c is not None: par_h.setdefault(t, []).append(c)
+                    if max(NUIT[0], NOW - dt.timedelta(hours=1)) <= t < NUIT[1] and c is not None: par_h.setdefault(t, []).append(c)
             if par_h:
                 hm = {t: float(np.mean(c)) for t, c in par_h.items()}
                 coeur = [c for t, c in hm.items() if 20 <= paris(t).hour or paris(t).hour < 3]   # le cœur de la nuit compte le plus
@@ -508,7 +518,7 @@ try:
         cur = par_an.get(an, [0] * 5)
         prec = [a for a in annees if a['an'] < an and a['complet']]
         rang = 1 + sum(a['tempete_a_date'] > cur[3] for a in prec)
-        moy = float(np.mean([a['tempete_a_date'] for a in prec if a['an'] >= 1991])) if prec else None
+        moy = float(np.mean([a['tempete_a_date'] for a in prec if 1991 <= a['an'] <= 2020])) if prec else None
         grandes = sorted([(k, v[0]) for k, v in J.items() if v[0] >= 7.67], reverse=True)
         der_g = grandes[0] if grandes else None
         g_an = [(k, v[0]) for k, v in J.items() if k.startswith(str(an)) and v[0] >= 6.67]
