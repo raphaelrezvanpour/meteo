@@ -205,14 +205,14 @@ def lit_nc(b):
 def sonde():
     """diagnostic : quelles cartes Climate Pulse sont publiées ?"""
     import re as _re
-    for q in ('ncep reanalysis air temperature daily', 'air temperature 2m daily global', 'gfs 2m temperature', 'era5 2m temperature'):
+    for q in ('air.2m.gauss', 'air.2m.gauss 2026', 'air.2m.gauss.day.ltm', 'air.2m 1991-2020 ltm daily'):
         for base in ('https://coastwatch.pfeg.noaa.gov/erddap', 'https://upwell.pfeg.noaa.gov/erddap'):
             try:
-                r = SES.get(f'{base}/search/index.json', params={'searchFor': q, 'page': 1, 'itemsPerPage': 15}, timeout=60)
+                r = SES.get(f'{base}/search/index.json', params={'searchFor': q, 'page': 1, 'itemsPerPage': 40}, timeout=60)
                 rows = r.json()['table']['rows'] if r.status_code == 200 else []
                 cols = r.json()['table']['columnNames'] if rows else []
                 ic, it = (cols.index('Dataset ID'), cols.index('Title')) if rows else (0, 0)
-                log(f'SONDE ERDDAP {base} « {q} » → HTTP {r.status_code} : {[(x[ic], x[it][:70]) for x in rows]}')
+                log(f'SONDE ERDDAP {base} « {q} » → HTTP {r.status_code} : {[(x[ic], x[it][:90]) for x in rows if '2m' in x[it] or 'gauss' in x[it]]}')
             except Exception as e: log('SONDE ERDDAP', base, q, e)
     for u in ():
         try:
