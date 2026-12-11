@@ -233,4 +233,28 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 gp = subprocess.run(['gh', 'workflow', 'run', 'planete.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('planète : calcul relancé' if gp.returncode == 0 else 'planète : relance impossible ' + gp.stderr[:200])
     except Exception as ep: print('planète :', ep)
+# séismes et volcans : branche « seismes », mise à jour toutes les heures par le workflow Séismes (outils/seismes.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        Tq = tempfile.mkdtemp(); Uq = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        rq = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'seismes', Uq, Tq + '/q'], capture_output=True, timeout=180)
+        ageq = 99
+        if rq.returncode == 0 and os.path.exists(Tq + '/q/jour.json'):
+            os.makedirs('public/d/seismes', exist_ok=True)
+            for fq in os.listdir(Tq + '/q'):
+                if fq == 'jour.json' or fq.endswith('.webp'): shutil.copy(f'{Tq}/q/{fq}', 'public/d/seismes/')
+            majq = json.load(open(Tq + '/q/jour.json', encoding='utf-8')).get('maj', '')
+            ageq = (now - dt.datetime.strptime(majq, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'séismes : données du {majq} ({ageq:.1f} h)')
+        else: print('séismes : pas encore de données')
+        # calcul de plus de 2 h : on le relance (pas plus d'une fois par heure)
+        if ageq > 2:
+            qq = subprocess.run(['gh', 'run', 'list', '--workflow', 'seismes.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            Lq = json.loads(qq.stdout or '[]') if qq.returncode == 0 else None
+            recq = Lq and (Lq[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Lq[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 3600)
+            if Lq is not None and not recq:
+                gq = subprocess.run(['gh', 'workflow', 'run', 'seismes.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('séismes : calcul relancé' if gq.returncode == 0 else 'séismes : relance impossible ' + gq.stderr[:200])
+    except Exception as eq: print('séismes :', eq)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
