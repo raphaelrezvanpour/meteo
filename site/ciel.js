@@ -136,7 +136,7 @@
     s += '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'c)"/>';
     // la nuit : étoiles (moins nombreuses quand le ciel se couvre) et parfois une étoile filante
     if (lum === 'nuit' && c < .9) {
-      var ns = Math.floor(46 * Math.pow(1 - c, 1.5)), cls = ['sc', 'sc2', ''];
+      var ns = Math.floor(46 * (w / W) * Math.pow(1 - c, 1.5)), cls = ['sc', 'sc2', ''];
       for (i = 0; i < ns; i++) {
         var sx = R0.u(0, w), sy = R0.u(0, h * .55), sr = R0.c([.5, .7, .9, 1.2]);
         s += '<circle' + (cls[i % 3] ? ' class="' + cls[i % 3] + '"' : '') + ' cx="' + f0(sx) + '" cy="' + f0(sy) + '" r="' + sr + '" fill="#fff" opacity="' + f2(R0.u(.5, .95) * (1 - c * .7)) + '"/>';
