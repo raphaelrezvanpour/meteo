@@ -1,0 +1,33 @@
+name: Pollens
+# Toutes les 6 h : pollens en France (CAMS Europe via Open-Meteo), niveaux par ville, cartes, calendrier → branche pollens (sans historique).
+# Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 8 h.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 */6 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: pollens
+  cancel-in-progress: false
+jobs:
+  pollens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests global-land-mask
+      - name: Reprendre la branche pollens (historique)
+        run: |
+          mkdir -p sortie_pollens && (git fetch -q --depth 1 origin pollens && git archive FETCH_HEAD | tar -x -C sortie_pollens) || echo "première fois, pas encore de branche pollens"
+      - run: python outils/pollens.py 2>&1 | tee journal_pollens.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Publier sur la branche pollens
+        run: |
+          cp journal_pollens.txt sortie_pollens/journal.txt
+          cd sortie_pollens && git init -q -b pollens && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Pollens $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pollens:pollens
