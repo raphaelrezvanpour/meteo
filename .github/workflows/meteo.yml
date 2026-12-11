@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: ['.github/workflows/oceans.yml', '.github/workflows/banquise.yml']
+    paths-ignore: ['.github/workflows/oceans.yml', '.github/workflows/banquise.yml', '.github/workflows/sable.yml']
   schedule:
     - cron: '23 */3 * * *'
 permissions:

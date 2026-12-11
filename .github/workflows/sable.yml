@@ -1,0 +1,37 @@
+name: Sable
+# Toutes les 6 h : poussières du Sahara (prévisions CAMS via Open-Meteo), cartes, animation, épisodes sur la France → branche sable (sans historique).
+# Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 8 h.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 1,7,13,19 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: sable
+  cancel-in-progress: false
+jobs:
+  sable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests global-land-mask
+      - name: Client CAMS (ne sert que si le secret CAMS_ADS_CLE existe)
+        run: pip install -q cdsapi || true
+      - name: Reprendre la branche sable (historique, résumés de la veille, frontières)
+        run: |
+          mkdir -p sortie_sable && (git fetch -q --depth 1 origin sable && git archive FETCH_HEAD | tar -x -C sortie_sable) || echo "première fois, pas encore de branche sable"
+      - run: python outils/sable.py 2>&1 | tee journal_sable.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+        env:
+          CAMS_ADS_CLE: ${{ secrets.CAMS_ADS_CLE }}
+      - name: Publier sur la branche sable
+        run: |
+          cp journal_sable.txt sortie_sable/journal.txt
+          cd sortie_sable && git init -q -b sable && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Sable $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sable:sable
