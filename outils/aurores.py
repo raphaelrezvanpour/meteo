@@ -217,8 +217,11 @@ if VENT:
                                      else 'neutre' if bz < 3 else 'tourné vers le nord : peu favorable aux aurores')
     ph = None
     if v is not None and bz is not None:
-        ph = (f'Le vent solaire souffle à {fr(v, 0)}{NB}km/s ({vtxt}). Son champ magnétique est {bztxt}' + (
-            ' : quand il pointe vers le sud, il ouvre la porte aux particules et les aurores s’allument.' if bz <= -3 else '.'))
+        ph = f'Le vent solaire souffle à {fr(v, 0)}{NB}km/s ({vtxt}). ' + (
+            'Son champ magnétique pointe nettement vers le sud : il ouvre grand la porte aux particules, les aurores s’allument.' if bz <= -10 else
+            'Son champ magnétique pointe vers le sud : il entrouvre la porte aux particules, c’est bon pour les aurores.' if bz <= -3 else
+            'Son champ magnétique est neutre : rien de spécial pour les aurores.' if bz < 3 else
+            'Son champ magnétique pointe vers le nord : la porte reste fermée, peu d’aurores.')
     VENT_J = {'vitesse': r2(v, 0), 'vitesse_txt': vtxt, 'densite': r2(n, 1), 'bz': r2(bz, 1), 'bz_txt': bztxt, 'bt': r2(bt, 1),
               'maj': (max(filter(None, [tP, tM])).strftime('%Y-%m-%dT%H:%MZ') if (tP or tM) else None), 'serie': serie, 'phrase': ph}
     log('vent solaire :', VENT_J['vitesse'], 'km/s, Bz', VENT_J['bz'])
