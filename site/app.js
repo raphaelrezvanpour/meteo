@@ -294,9 +294,12 @@ const pluie1h = (c, S, k0) => { if (!P1H) return null; const t0 = Date.parse(P1H
   return { v, ne, deb, pas, a, f, it, mot, fin: f < 0 ? null : deb + f * pas, at: deb + a * pas, txt: a === 0 ? html`<strong>${mot} ${it}</strong>${f < 0 ? '' : ' '}${f < 0 ? ', sans arrêt en vue' : `jusqu’à ${hmn(deb + f * pas)}`}` : html`<strong>${mot} ${it}</strong> dans ${Math.max(5, Math.round((deb + a * pas - now) / 3e5) * 5)}${NB}min` }; };
 // la phrase du jour vient du modèle : si le radar voit de la pluie ou de la neige maintenant ou dans l'heure, elle passe en premier
 const sayR = (S, c, k0) => { const p = pluie1h(c, S, k0), s = S.say; if (!p || p.sec || /^(Pluie|Neige|Quelques|Averse|Orage)/.test(s)) return s;
-  const reste = s.includes(', ') ? s.slice(s.indexOf(', ') + 2) : s.charAt(0).toLowerCase() + s.slice(1), dbt = `${p.mot} ${p.it}`;
-  if (p.a === 0) return p.fin == null ? `${dbt} en ce moment` : `${dbt} jusqu’à ${hmn(p.fin)}, puis ${reste}`;
-  return `${dbt} vers ${hmn(p.at)}` + (p.fin == null ? '' : `, puis ${reste}`); };
+  // la suite de la phrase du jour, sans « puis » en double ni « neige… puis neige »
+  const reste = (s.includes(', ') ? s.slice(s.indexOf(', ') + 2) : s.charAt(0).toLowerCase() + s.slice(1)).replace(/^puis\s+/i, ''), dbt = `${p.mot} ${p.it}`;
+  const seul = /^(de la |la )?(neige|pluie|averses?|flocons?|bruine|orages?)$/i.test(reste.trim()), meme = /^(de la |la |quelques )?(neige|pluie|averse|flocon|bruine|orage)/i.test(reste);
+  const suite = seul ? '' : meme ? `, ${reste}` : `, puis ${reste}`, duree = p.fin != null && p.f > p.a ? `, pendant ${(p.f - p.a) * p.pas / 6e4}${NB}min` : '';
+  if (p.a === 0) return p.fin == null ? `${dbt} en ce moment` : `${dbt} jusqu’à ${hmn(p.fin)}` + (seul ? '' : suite);
+  return `${dbt} vers ${hmn(p.at)}` + (seul || p.fin == null ? (seul ? duree : '') : suite); };
 // « Actualisé à 13 h 10 · modèle de 6 h UTC » : l'heure de notre collecte, et celle du calcul AROME (en heure universelle, comme Météociel)
 const majL = run => { const f = D && D.fait, m = D && D.collecte ? Date.parse(D.collecte) : f ? Date.UTC(+f.slice(0, 4), +f.slice(4, 6) - 1, +f.slice(6, 8), +f.slice(8, 10), +f.slice(10, 12)) : null, r = Date.parse(run);
   return m && m >= r ? html`<span class="mj2">Actualisé à ${hmn(m)}<span class="mod"><span class="sep"> · </span>modèle de ${new Date(r).getUTCHours()}${NB}h UTC</span></span>` : html`<span class="mj2">Actualisé à ${paris(r).h}${NB}h</span>`; };

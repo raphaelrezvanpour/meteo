@@ -234,16 +234,14 @@
     var s = '<svg width="' + w + '" height="' + hp + '" viewBox="0 0 ' + w + ' ' + hp + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + hp + 'px;display:block;overflow:hidden"><defs>';
     s += '<filter id="' + gid + 'M" x="-5%" y="-200%" width="110%" height="500%"><feGaussianBlur stdDeviation="9"/></filter>';
     [['a', far2], ['b', C.far], ['c', mid2], ['d', C.front]].forEach(function (g, j) {
-      var top = mixA(rgb(g[1]), sky, [.18, .12, .08, .04][j] * (lum === 'nuit' ? .25 : 1));
+      var top = g[1]; // aplats unis : pas de dégradé qui ferait des bandes
       s += '<linearGradient id="' + gid + g[0] + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + top + '"/><stop offset="1" stop-color="' + g[1] + '"/></linearGradient>';
     });
     s += '</defs>';
     // (plus de chaîne lointaine en arrière-plan : seulement la chaîne principale et les collines)
-    var bru = lum === 'nuit' ? .25 : 1;
-    s += '<rect x="0" y="' + f0(hp * .5) + '" width="' + w + '" height="' + f0(hp * .16) + '" fill="' + C.mist + '" opacity="' + f2(.35 * bru) + '" filter="url(#' + gid + 'M)"/>';
+    // (pas de voile de brume entre les plans : il dessinait des bandes)
     s += '<path d="' + chemin(L2, false) + '" fill="url(#' + gid + 'b)"/>' + neige(L2, hp * .44, gid + 'n2', C.snow, .85);
     s += '<path d="' + ligne(L2) + '" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1"/>';
-    s += '<rect x="0" y="' + f0(hp * .66) + '" width="' + w + '" height="' + f0(hp * .14) + '" fill="' + C.mist + '" opacity="' + f2(.4 * bru) + '" filter="url(#' + gid + 'M)"/>';
     s += '<path d="' + chemin(L3, true) + '" fill="url(#' + gid + 'c)"/>';
     // petits sapins dessinés sur les collines de devant
     var arb = '', i;
