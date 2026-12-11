@@ -112,6 +112,21 @@ def le_type(kt, b, article=True):
     if not article: return m
     return ('l’' if m[0] in 'oaeiu' else 'la ' if m in ('dépression tropicale', 'tempête tropicale') else 'le ') + m
 
+PAYS = {'Mauritius': 'Maurice', 'Reunion': 'La Réunion', 'Réunion': 'La Réunion', 'Australia': 'Australie', 'Japan': 'Japon', 'China': 'Chine', 'Viet Nam': 'Viêt Nam', 'Vietnam': 'Viêt Nam',
+        'India': 'Inde', 'Mexico': 'Mexique', 'United States': 'États-Unis', 'Fiji': 'Fidji', 'New Caledonia': 'Nouvelle-Calédonie', 'French Polynesia': 'Polynésie française',
+        'Comoros': 'Comores', 'Haiti': 'Haïti', 'Dominican Republic': 'République dominicaine', 'Jamaica': 'Jamaïque', 'Puerto Rico': 'Porto Rico', 'Korea, Republic of': 'Corée du Sud',
+        'South Korea': 'Corée du Sud', 'Taiwan, Province of China': 'Taïwan', 'Taiwan': 'Taïwan', 'Mozambique': 'Mozambique', 'Indonesia': 'Indonésie', 'Malaysia': 'Malaisie',
+        'Thailand': 'Thaïlande', 'Cambodia': 'Cambodge', 'Bahamas': 'Bahamas', 'Cuba': 'Cuba', 'Northern Mariana Islands': 'Mariannes du Nord', 'Guam': 'Guam',
+        'Solomon Islands': 'Îles Salomon', 'Papua New Guinea': 'Papouasie-Nouvelle-Guinée', 'Wallis and Futuna': 'Wallis-et-Futuna', 'Seychelles': 'Seychelles',
+        'Somalia': 'Somalie', 'Yemen': 'Yémen', 'Pakistan': 'Pakistan', 'Sri Lanka': 'Sri Lanka', 'Myanmar': 'Birmanie', 'Bangladesh': 'Bangladesh', 'Oman': 'Oman',
+        'Saint Martin': 'Saint-Martin', 'Saint Barthelemy': 'Saint-Barthélemy', 'Saint Pierre and Miquelon': 'Saint-Pierre-et-Miquelon', 'Canada': 'Canada', 'Bermuda': 'Bermudes',
+        'Honduras': 'Honduras', 'Nicaragua': 'Nicaragua', 'Guatemala': 'Guatemala', 'Belize': 'Belize', 'Philippines': 'Philippines', 'Madagascar': 'Madagascar', 'Vanuatu': 'Vanuatu',
+        'Tonga': 'Tonga', 'Samoa': 'Samoa', 'Cook Islands': 'Îles Cook', 'Niue': 'Niue', 'Hong Kong': 'Hong Kong', 'Macao': 'Macao', 'Lao People\'s Democratic Republic': 'Laos'}
+def pays_fr(s):
+    if not s: return None
+    return ', '.join(PAYS.get(x.strip(), x.strip()) for x in re.split(r'[,;]', str(s)) if x.strip())
+def vers(d): return ('l’' if d[0] in 'eo' else 'le ') + d
+def loin(d, de=None): return ('tout près' + (f' de {de}' if de else '')) if d < 50 else (f'à environ {fr(d)}{NB}km' + (f' de {de}' if de else ''))
 DIRS = ['nord', 'nord-nord-est', 'nord-est', 'est-nord-est', 'est', 'est-sud-est', 'sud-est', 'sud-sud-est', 'sud', 'sud-sud-ouest', 'sud-ouest', 'ouest-sud-ouest', 'ouest', 'ouest-nord-ouest', 'nord-ouest', 'nord-nord-ouest']
 DIRS8 = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest']
 def cap(la1, lo1, la2, lo2):
@@ -702,21 +717,6 @@ def etat_hier():
     return min(anciens, key=lambda e: abs((dt.datetime.strptime(e['t'], '%Y-%m-%dT%H:%MZ').replace(tzinfo=UTC) - cible).total_seconds()))
 HIER = etat_hier()
 
-PAYS = {'Mauritius': 'Maurice', 'Reunion': 'La Réunion', 'Réunion': 'La Réunion', 'Australia': 'Australie', 'Japan': 'Japon', 'China': 'Chine', 'Viet Nam': 'Viêt Nam', 'Vietnam': 'Viêt Nam',
-        'India': 'Inde', 'Mexico': 'Mexique', 'United States': 'États-Unis', 'Fiji': 'Fidji', 'New Caledonia': 'Nouvelle-Calédonie', 'French Polynesia': 'Polynésie française',
-        'Comoros': 'Comores', 'Haiti': 'Haïti', 'Dominican Republic': 'République dominicaine', 'Jamaica': 'Jamaïque', 'Puerto Rico': 'Porto Rico', 'Korea, Republic of': 'Corée du Sud',
-        'South Korea': 'Corée du Sud', 'Taiwan, Province of China': 'Taïwan', 'Taiwan': 'Taïwan', 'Mozambique': 'Mozambique', 'Indonesia': 'Indonésie', 'Malaysia': 'Malaisie',
-        'Thailand': 'Thaïlande', 'Cambodia': 'Cambodge', 'Bahamas': 'Bahamas', 'Cuba': 'Cuba', 'Northern Mariana Islands': 'Mariannes du Nord', 'Guam': 'Guam',
-        'Solomon Islands': 'Îles Salomon', 'Papua New Guinea': 'Papouasie-Nouvelle-Guinée', 'Wallis and Futuna': 'Wallis-et-Futuna', 'Seychelles': 'Seychelles',
-        'Somalia': 'Somalie', 'Yemen': 'Yémen', 'Pakistan': 'Pakistan', 'Sri Lanka': 'Sri Lanka', 'Myanmar': 'Birmanie', 'Bangladesh': 'Bangladesh', 'Oman': 'Oman',
-        'Saint Martin': 'Saint-Martin', 'Saint Barthelemy': 'Saint-Barthélemy', 'Saint Pierre and Miquelon': 'Saint-Pierre-et-Miquelon', 'Canada': 'Canada', 'Bermuda': 'Bermudes',
-        'Honduras': 'Honduras', 'Nicaragua': 'Nicaragua', 'Guatemala': 'Guatemala', 'Belize': 'Belize', 'Philippines': 'Philippines', 'Madagascar': 'Madagascar', 'Vanuatu': 'Vanuatu',
-        'Tonga': 'Tonga', 'Samoa': 'Samoa', 'Cook Islands': 'Îles Cook', 'Niue': 'Niue', 'Hong Kong': 'Hong Kong', 'Macao': 'Macao', 'Lao People\'s Democratic Republic': 'Laos'}
-def pays_fr(s):
-    if not s: return None
-    return ', '.join(PAYS.get(x.strip(), x.strip()) for x in re.split(r'[,;]', str(s)) if x.strip())
-def vers(d): return ('l’' if d[0] in 'eo' else 'le ') + d
-def loin(d, de=None): return ('tout près' + (f' de {de}' if de else '')) if d < 50 else (f'à environ {fr(d)}{NB}km' + (f' de {de}' if de else ''))
 def nom_court(a): return a['nom'] or 'Un système sans nom'
 def ou(a):
     if a.get('menaces'): m = a['menaces'][0]; return loin(m['dist_km'], m['territoire'])
