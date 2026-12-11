@@ -113,4 +113,28 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 ga = subprocess.run(['gh', 'workflow', 'run', 'aurores.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('aurores : calcul relancé' if ga.returncode == 0 else 'aurores : relance impossible ' + ga.stderr[:200])
     except Exception as ea: print('aurores :', ea)
+# vagues et houle : branche « vagues », mise à jour toutes les 6 h par le workflow Vagues (outils/vagues.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        Tv = tempfile.mkdtemp(); Uv = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        rv = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'vagues', Uv, Tv + '/v'], capture_output=True, timeout=180)
+        agev = 99
+        if rv.returncode == 0 and os.path.exists(Tv + '/v/jour.json'):
+            os.makedirs('public/d/vagues', exist_ok=True)
+            for fv in os.listdir(Tv + '/v'):
+                if fv == 'jour.json' or fv.endswith('.webp'): shutil.copy(f'{Tv}/v/{fv}', 'public/d/vagues/')
+            majv = json.load(open(Tv + '/v/jour.json', encoding='utf-8')).get('maj', '')
+            agev = (now - dt.datetime.strptime(majv, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'vagues : données du {majv} ({agev:.0f} h)')
+        else: print('vagues : pas encore de données')
+        # nouveau run GFS-Wave toutes les 6 h : on relance quand le calcul a plus de 7 h (pas plus d'une fois toutes les 2 h)
+        if agev > 7:
+            qv = subprocess.run(['gh', 'run', 'list', '--workflow', 'vagues.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            Lv = json.loads(qv.stdout or '[]') if qv.returncode == 0 else None
+            recv = Lv and (Lv[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Lv[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 2 * 3600)
+            if Lv is not None and not recv:
+                gv = subprocess.run(['gh', 'workflow', 'run', 'vagues.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('vagues : calcul relancé' if gv.returncode == 0 else 'vagues : relance impossible ' + gv.stderr[:200])
+    except Exception as ev: print('vagues :', ev)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
