@@ -209,4 +209,28 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 gp = subprocess.run(['gh', 'workflow', 'run', 'pollens.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('pollens : calcul relancé' if gp.returncode == 0 else 'pollens : relance impossible ' + gp.stderr[:200])
     except Exception as ep: print('pollens :', ep)
+# température de la planète (air, CO₂) : branche « planete », mise à jour une fois par jour par le workflow Planète (outils/planete.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        Tp = tempfile.mkdtemp(); Up = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        rp = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'planete', Up, Tp + '/p'], capture_output=True, timeout=180)
+        agep = 99
+        if rp.returncode == 0 and os.path.exists(Tp + '/p/jour.json'):
+            os.makedirs('public/d/planete', exist_ok=True)
+            for fp in os.listdir(Tp + '/p'):
+                if fp == 'jour.json' or fp.endswith('.webp'): shutil.copy(f'{Tp}/p/{fp}', 'public/d/planete/')
+            majp = json.load(open(Tp + '/p/jour.json', encoding='utf-8')).get('maj', '')
+            agep = (now - dt.datetime.strptime(majp, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'planète : données du {majp} ({agep:.0f} h)')
+        else: print('planète : pas encore de données')
+        # même relance que pour les océans : calcul de plus de 20 h, pas plus d'une fois toutes les 3 h
+        if agep > 20:
+            qp = subprocess.run(['gh', 'run', 'list', '--workflow', 'planete.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            Lp = json.loads(qp.stdout or '[]') if qp.returncode == 0 else None
+            recp = Lp and (Lp[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Lp[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 3 * 3600)
+            if Lp is not None and not recp:
+                gp = subprocess.run(['gh', 'workflow', 'run', 'planete.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('planète : calcul relancé' if gp.returncode == 0 else 'planète : relance impossible ' + gp.stderr[:200])
+    except Exception as ep: print('planète :', ep)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
