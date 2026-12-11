@@ -1,0 +1,295 @@
+/* Embellie : « ciel vivant » du haut de page (port JS du générateur Python gen7/gen5).
+   window.CIELV = { html(kind, lum, {h}), picto(kind, lum), css(), kind(icon, cc), lum(now, lever, coucher) } */
+(function () {
+  'use strict';
+  var W = 390, MH = 84, AM = '#F2A21C';
+  var KINDS = ['soleil', 'eclaircies', 'averses', 'averses_neige', 'couvert', 'brouillard', 'pluie', 'orage', 'neige', 'mele'];
+
+  // couverture nuageuse (0 = ciel bleu, 1 = tout gris)
+  var CL = { soleil: 0, eclaircies: .35, averses: .45, averses_neige: .45, couvert: .95, brouillard: .8, pluie: .85, orage: 1, neige: .85, mele: .9 };
+  // secondes pour un tour de nuages
+  var VIT = { soleil: 150, eclaircies: 130, averses: 95, averses_neige: 110, couvert: 210, brouillard: 260, pluie: 170, orage: 80, neige: 190, mele: 160 };
+  // inclinaison (dx par dy), durée d'un cycle (s)
+  var VENT = { pluie: [.3, .9], averses: [.5, .8], orage: [.75, .55], mele: [.4, .85], neige: [.35, 3.4], averses_neige: [.3, 3.0] };
+  // voile de lisibilité (voile2.json, puis voile.json pour le jour)
+  var VOILE2 = { 'soleil/jour': .227, 'pluie/aube': .075, 'neige/aube': .075, 'mele/aube': .073, 'eclaircies/aube': .167, 'soleil/aube': .261, 'averses/jour': .305, 'averses/aube': .167, 'averses_neige/jour': .376, 'averses_neige/aube': .167, 'brouillard/aube': .148 };
+  var VOILE = { pluie: .157, averses: .262, orage: 0, neige: .304, mele: .174, couvert: .251, brouillard: .452, eclaircies: .385, soleil: .155, aube: .174, nuit: 0 };
+
+  function pal(sky, far, mid, front, snow, mist, cloud, nc, cr) { return { sky: sky, far: far, mid: mid, front: front, snow: snow, mist: mist, cloud: cloud, nc: nc, cr: cr }; }
+  var PAL = {
+    pluie: pal(['#465668', '#6F8095', '#A3B0C0'], '#8794A6', '#5D6C80', '#45546A', '#DDE4EC', '#C9D2DD', ['#5B6A7E', '#7A899C', '#9AA7B7'], 30, [22, 48]),
+    soleil: pal(['#1456AE', '#3A80D4', '#A6CBF0'], '#8CAED7', '#4D79AE', '#386294', '#FFFFFF', '#D8E8F7', ['#FFFFFF', '#F3F8FD', '#E6EFF9'], 4, [12, 22]),
+    eclaircies: pal(['#2462B8', '#5A93D8', '#B2D0F0'], '#93B1D6', '#5A80B0', '#456B98', '#FFFFFF', '#DDEAF7', ['#FFFFFF', '#EEF3F9', '#D9E2EC'], 13, [18, 36]),
+    couvert: pal(['#5C6775', '#7F8996', '#ABB3BE'], '#6F7A88', '#4F5A68', '#3C4654', '#E4E8ED', '#C7CDD4', ['#7C8796', '#959FAC', '#ACB4BF'], 34, [26, 52]),
+    brouillard: pal(['#929BA6', '#B6BDC5', '#D5D9DE'], '#B9BFC7', '#A4ABB4', '#929AA4', '#EEF0F3', '#EEF1F4', ['#C2C8CF', '#CDD2D8', '#D8DCE0'], 10, [30, 56]),
+    averses: pal(['#1456AE', '#3A80D4', '#A6CBF0'], '#8CAED7', '#4D79AE', '#386294', '#EEF3F8', '#C9D6E4', ['#FFFFFF', '#E9EEF5', '#8E9DB2'], 12, [24, 44]),
+    averses_neige: pal(['#1456AE', '#3A80D4', '#A6CBF0'], '#8CAED7', '#4D79AE', '#386294', '#FFFFFF', '#DCE7F4', ['#FFFFFF', '#E9EEF5', '#9FAEC2'], 12, [24, 44]),
+    orage: pal(['#1C2230', '#363E4F', '#596273'], '#5A6372', '#3D4554', '#2C3341', '#9AA3B1', '#5D6676', ['#272E3C', '#353D4D', '#465062'], 34, [26, 52]),
+    neige: pal(['#7A869C', '#9FAABC', '#C9D1DC'], '#C3CBD7', '#9DA8B8', '#8794A7', '#FFFFFF', '#DFE4EB', ['#959FB1', '#ABB4C3', '#C2CAD5'], 30, [24, 48]),
+    mele: pal(['#5A6679', '#7F8B9C', '#AEB8C5'], '#99A3B1', '#6C7889', '#566275', '#F1F4F7', '#CDD3DB', ['#6A7688', '#8591A1', '#A2ACB9'], 30, [22, 48])
+  };
+  var PAL_AUBE = { far: '#6E5B82', mid: '#473D66', front: '#30284C', snow: '#F5C6B2', mist: '#E0A08E' };
+  var PAL_NUIT = { far: '#263A66', mid: '#18284C', front: '#0F1B37', snow: '#93A4C4', mist: '#3A5288' };
+  var AUBE_C = ['#1F2B5A', '#7E5A86', '#F0A57C'], AUBE_G = ['#3A3A55', '#6E6175', '#A88C86'];
+  var NUIT_C = ['#061230', '#102356', '#203B74'], NUIT_G = ['#1B2231', '#283041', '#3B4353'];
+
+  // massifs de Grenoble dans une zone de 390 × 200
+  var BELLEDONNE = 'M140 200L140 124L160 112L174 101L186 106L200 80L208 88L220 64L229 76L238 70L247 60L257 78L270 72L282 88L296 80L310 94L326 86L344 100L362 94L378 104L390 100L390 200Z';
+  var NEIGE = 'M200 80L208 88L203 92L197 86ZM220 64L229 76L224 79L218 72L214 74ZM247 60L257 78L251 76L246 70L241 73ZM270 72L282 88L276 86L268 79ZM296 80L306 90L300 90Z';
+  var CHARTREUSE = 'M0 200L0 120C16 116 30 110 44 106C50 104 54 100 58 94L64 80C66 77 70 76 76 76L108 74C113 74 116 77 118 82L122 96C126 104 136 108 150 112C172 118 196 126 222 134C252 142 290 150 330 154C356 156 376 158 390 160L390 200Z';
+  var BASTILLE = 'M0 200L0 162C26 156 52 152 80 156C104 159 124 150 146 148C168 146 186 156 210 156C238 156 262 148 292 150C322 152 350 160 390 156L390 200Z';
+
+  // ---------- outils ----------
+  // arrondi « au pair » comme round() de Python, pour retrouver exactement les mêmes couleurs
+  function rnd(x) { var f = Math.floor(x); var d = x - f; if (d === .5) return f % 2 === 0 ? f : f + 1; return Math.round(x); }
+  function rgb(c) { return [parseInt(c.substr(1, 2), 16), parseInt(c.substr(3, 2), 16), parseInt(c.substr(5, 2), 16)]; }
+  function hex2(n) { var s = n.toString(16).toUpperCase(); return s.length < 2 ? '0' + s : s; }
+  function mixA(a, b, t) { var o = '#'; for (var i = 0; i < 3; i++) o += hex2(rnd(a[i] * (1 - t) + b[i] * t)); return o; }
+  function mix(a, b, t) { return mixA(rgb(a), rgb(b), t); }
+  function f0(x) { return String(rnd(x)); }
+  function f1(x) { return x.toFixed(1); }
+  function f2(x) { return x.toFixed(2); }
+  function f3(x) { return x.toFixed(3); }
+  // pseudo-hasard déterministe (mulberry32), seedé par le nom du temps
+  function rng(name) {
+    var a = 2166136261;
+    for (var i = 0; i < name.length; i++) { a ^= name.charCodeAt(i); a = Math.imul(a, 16777619); }
+    a >>>= 0;
+    var r = function () {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    r.u = function (lo, hi) { return lo + (hi - lo) * r(); };
+    r.c = function (arr) { return arr[Math.floor(r() * arr.length)]; };
+    return r;
+  }
+
+  function okKind(k) { return PAL[k] ? k : 'couvert'; }
+  function okLum(l) { return l === 'aube' || l === 'nuit' ? l : 'jour'; }
+  // ciel entièrement couvert : l'aube ne se voit pas (ciel de jour), mais la nuit si (palette de nuit mélangée selon la couverture)
+  var COUVERTS = { couvert: 1, pluie: 1, orage: 1, neige: 1, mele: 1 };
+  function cielLum(kind, lum) { return (lum === 'aube' && COUVERTS[kind]) ? 'jour' : lum; }
+
+  function palette(kind, lum) {
+    var B = PAL[kind], c = CL[kind], P = {}, k;
+    for (k in B) P[k] = B[k];
+    if (lum === 'jour') return P;
+    var i, sky = [], cloud = [];
+    if (lum === 'aube') {
+      for (i = 0; i < 3; i++) sky.push(mix(AUBE_C[i], AUBE_G[i], c));
+      for (i = 0; i < 3; i++) cloud.push(mix(mix(B.cloud[i], '#E7A493', .55), '#6E5A70', c * .55));
+      ['far', 'mid', 'front', 'mist'].forEach(function (x) { P[x] = mix(PAL_AUBE[x], B[x], .25); });
+      P.snow = mix(PAL_AUBE.snow, B.snow, .4);
+    } else {
+      for (i = 0; i < 3; i++) sky.push(mix(NUIT_C[i], NUIT_G[i], c));
+      for (i = 0; i < 3; i++) cloud.push(mix(B.cloud[i], '#1E2840', .78));
+      ['far', 'mid', 'front', 'mist'].forEach(function (x) { P[x] = mix(PAL_NUIT[x], B[x], .15); });
+      P.snow = mix(PAL_NUIT.snow, '#C9D3E6', (kind === 'neige' || kind === 'mele' || kind === 'averses_neige') ? .3 : 0);
+    }
+    P.sky = sky; P.cloud = cloud;
+    return P;
+  }
+
+  function voile(kind, lum) {
+    lum = cielLum(kind, lum);
+    var v = VOILE2[kind + '/' + lum];
+    if (v !== undefined) return v;
+    return lum === 'jour' ? (VOILE[kind] || 0) : 0;
+  }
+
+  // ---------- pluie et neige inclinées par le vent (rangées de 60 px décalées de dx : cycle sans couture) ----------
+  function pluieVent(R0, w, h, col, op, n, kind) {
+    var sl = (VENT[kind] || [.3, .9])[0], dx = 60 * sl, R = Math.floor(h / 60) + 2, m = n + Math.floor(n * R / 6), band = [], i, k, s = '';
+    for (i = 0; i < m; i++) band.push([R0.u(0, w + 40 + dx * R), R0.u(0, 60), R0.u(9, 16)]);
+    for (k = -1; k < R; k++) for (i = 0; i < m; i++) {
+      var x = band[i][0] - dx * k, y = band[i][1], l = band[i][2];
+      if (x > -30 && x < w + 30) s += '<path d="M' + (rnd(band[i][0]) - dx * k) + ' ' + (rnd(y) + k * 60) + 'l-' + f1(sl * l) + ' ' + f0(l) + '"/>';
+    }
+    return '<g class="pl-' + kind + '" stroke="' + col + '" stroke-width="1" stroke-linecap="round" opacity="' + +op.toFixed(3) + '">' + s + '</g>';
+  }
+  // neige : un motif haut de 540 px (aucune trame visible), deux plans (proches / lointains, plus lents) et un léger balancement
+  function floconsVent(R0, w, h, op, n, big, kind) {
+    var sl = (VENT[kind] || [.15, 3.4])[0], dx = 60 * sl, R = Math.floor(h / 60) + 2, m = n + Math.floor(n * R / 6);
+    var vis = m * (w + 20) / (w + 30 + dx * R), DX = 540 * sl, W2 = w + 20 + 2 * DX, nb = Math.round(vis / ((w + 20) * 60) * W2 * 540), out = '', p;
+    for (p = 0; p < 2; p++) {
+      var loin = p === 1, cnt = Math.round(nb * (loin ? .45 : .55)), s = '', i, k;
+      for (i = 0; i < cnt; i++) {
+        var x = R0.u(-10 - 2 * DX, w + 10), y = R0.u(0, 540), r = R0.u(1.1, big ? 2.6 : 1.9) * (loin ? .65 : 1);
+        for (k = 0; k < 2; k++) s += '<circle cx="' + f0(x + DX * k) + '" cy="' + f0(y + 540 * k) + '" r="' + f1(r) + '"/>';
+      }
+      out += '<g class="' + (loin ? 'sw2' : 'sw') + '"><g class="fl-' + kind + (loin ? ' fl-l' : '') + '" fill="#fff" opacity="' + +(op * (loin ? .65 : 1)).toFixed(3) + '">' + s + '</g></g>';
+    }
+    return out;
+  }
+
+  // ---------- le ciel ----------
+  function ciel(kind, lum0, w, h, gid) {
+    var lum = cielLum(kind, lum0), P = palette(kind, lum), c = CL[kind], B = PAL[kind];
+    var R0 = rng(kind === 'averses_neige' ? 'averses' : kind), i, s;
+    s = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;display:block"><defs>';
+    s += '<linearGradient id="' + gid + 'c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + P.sky[0] + '"/><stop offset=".55" stop-color="' + P.sky[1] + '"/><stop offset="1" stop-color="' + P.sky[2] + '"/></linearGradient>';
+    s += '<filter id="' + gid + 'b" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="9"/></filter>';
+    s += '<linearGradient id="' + gid + 'r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFF6DA" stop-opacity="0"/><stop offset=".5" stop-color="#FFF6DA" stop-opacity="1"/><stop offset="1" stop-color="#FFF6DA" stop-opacity="0"/></linearGradient>';
+    s += '<linearGradient id="' + gid + 'v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".18"/><stop offset=".45" stop-color="#000" stop-opacity="0"/></linearGradient></defs>';
+    s += '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'c)"/>';
+    // la nuit : étoiles (moins nombreuses quand le ciel se couvre) et parfois une étoile filante
+    if (lum === 'nuit' && c < .9) {
+      var ns = Math.floor(46 * Math.pow(1 - c, 1.5)), cls = ['sc', 'sc2', ''];
+      for (i = 0; i < ns; i++) {
+        var sx = R0.u(0, w), sy = R0.u(0, h * .55), sr = R0.c([.5, .7, .9, 1.2]);
+        s += '<circle' + (cls[i % 3] ? ' class="' + cls[i % 3] + '"' : '') + ' cx="' + f0(sx) + '" cy="' + f0(sy) + '" r="' + sr + '" fill="#fff" opacity="' + f2(R0.u(.5, .95) * (1 - c * .7)) + '"/>';
+      }
+      if (c < .4) s += '<path class="et" d="M' + f0(w * .2) + ' ' + f0(h * .08) + 'l60 18" stroke="url(#' + gid + 'r)" stroke-width="1.6" stroke-linecap="round"/>';
+    }
+    // l'aube : une lueur à l'horizon qui respire
+    if (lum === 'aube') s += '<ellipse class="lu2" cx="' + f0(w * .68) + '" cy="' + f0(h * .88) + '" rx="' + f0(w * .75) + '" ry="' + f0(h * .25) + '" fill="#FFC88A" opacity="' + f2(.5 * (1 - c * .65)) + '" filter="url(#' + gid + 'b)"/>';
+    // le jour, quand le soleil perce : deux rais de lumière
+    if (lum === 'jour' && c < .6) {
+      [[.62, 24], [.8, 30]].forEach(function (r, j) {
+        s += '<rect class="ray' + j + '" x="' + f0(w * r[0]) + '" y="-' + f0(h * .2) + '" width="' + f0(w * .12) + '" height="' + f0(h * 1.3) + '" fill="url(#' + gid + 'r)" opacity="' + f2(.16 * (1 - c)) + '" transform="rotate(' + r[1] + ' ' + f0(w * r[0]) + ' 0)"/>';
+      });
+    }
+    // nuages : dessinés deux fois, décalés d'une largeur, pour tourner en boucle sans saut
+    var hautn = (kind === 'couvert' || kind === 'orage' || kind === 'neige' || kind === 'mele' || kind === 'pluie') ? .45 : .3, amas = '';
+    for (var k = 0; k < B.nc; k++) {
+      var cx = R0.u(0, w), cy = R0.u(-10, h * hautn), col = P.cloud[k % 3];
+      var op = R0.u(.45, .85) * (lum === 'nuit' ? .75 : 1), rr = R0.u(B.cr[0], B.cr[1]);
+      [0, -w].forEach(function (dx) {
+        amas += '<g filter="url(#' + gid + 'b)" opacity="' + f2(op) + '"><circle cx="' + f0(cx + dx) + '" cy="' + f0(cy) + '" r="' + f0(rr) + '" fill="' + col + '"/><circle cx="' + f0(cx + dx + rr * .8) + '" cy="' + f0(cy + 6) + '" r="' + f0(rr * .75) + '" fill="' + col + '"/><circle cx="' + f0(cx + dx - rr * .7) + '" cy="' + f0(cy + 8) + '" r="' + f0(rr * .6) + '" fill="' + col + '"/></g>';
+      });
+    }
+    s += '<g class="nu-' + kind + '">' + amas + '</g>';
+    var pc = lum !== 'nuit' ? '#E6ECF5' : '#B9C6DA', po = lum !== 'nuit' ? 1 : .8;
+    if (kind === 'pluie' || kind === 'mele') s += pluieVent(R0, w, h, pc, .28 * po, 26, kind);
+    if (kind === 'averses') s += '<g class="averse">' + pluieVent(R0, w, h, pc, .38 * po, 24, 'averses') + '</g>';
+    if (kind === 'averses_neige') s += '<g class="averse">' + floconsVent(R0, w, h, lum === 'jour' ? .6 : .4, 8, false, 'averses_neige') + '</g>';
+    if (kind === 'orage') {
+      s += pluieVent(R0, w, h, '#C9D3E2', .4 * po, 34, 'orage');
+      s += '<path class="ec2" d="M' + f0(w * .66) + ' ' + f0(h * .08) + 'l-14 34h12l-10 30 28-40h-13l10-24z" fill="#FFE9A8"/><rect class="ec" width="' + w + '" height="' + h + '" fill="#DCE6FF"/>';
+    }
+    if (kind === 'neige' || kind === 'mele') s += floconsVent(R0, w, h, lum === 'nuit' ? .28 : .9, kind === 'neige' ? 26 : 14, kind === 'neige', kind);
+    s += '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'v)"/>';
+    var a = voile(kind, lum);
+    if (a > 0) {
+      var tc = lum === 'aube' ? '40,22,52' : '10,22,46';
+      s += '<defs><linearGradient id="' + gid + 'w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgb(' + tc + ')" stop-opacity="' + f3(a * .75) + '"/><stop offset="1" stop-color="rgb(' + tc + ')" stop-opacity="' + f3(Math.min(.92, a * 1.15)) + '"/></linearGradient></defs><rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'w)"/>';
+    }
+    return s + '</svg>';
+  }
+
+  // ---------- les massifs, bande fixe en bas (voile fondu dans leurs couleurs) ----------
+  function montagnes(kind, lum0, w, hp, gid) {
+    var lum = cielLum(kind, lum0), P = palette(kind, lum), a = Math.min(.92, voile(kind, lum) * 1.1);
+    var tc = lum === 'aube' ? [40, 22, 52] : [10, 22, 46], C = {};
+    ['far', 'mid', 'front', 'snow', 'mist'].forEach(function (x) { C[x] = mixA(rgb(P[x]), tc, a); });
+    var s = '<svg width="' + w + '" height="' + hp + '" viewBox="0 0 ' + w + ' ' + hp + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + hp + 'px;display:block;overflow:hidden"><defs><filter id="' + gid + 'M" x="-10%" y="-200%" width="120%" height="500%"><feGaussianBlur stdDeviation="7"/></filter></defs>';
+    s += '<g transform="translate(0,' + f1(-hp * .25) + ') scale(' + (w / 390).toFixed(4) + ',' + (hp * 1.25 / 200).toFixed(4) + ')"><path d="' + BELLEDONNE + '" fill="' + C.far + '"/><path d="' + NEIGE + '" fill="' + C.snow + '" opacity=".9"/><rect x="-20" y="118" width="430" height="20" fill="' + C.mist + '" opacity=".45" filter="url(#' + gid + 'M)"/><path d="' + CHARTREUSE + '" fill="' + C.mid + '"/><rect x="-20" y="146" width="430" height="16" fill="' + C.mist + '" opacity=".35" filter="url(#' + gid + 'M)"/><path d="' + BASTILLE + '" fill="' + C.front + '"/></g>';
+    return s + '</svg>';
+  }
+
+  // ---------- brume (brouillard) : texture en deux couches qui dérivent ----------
+  function brume(kind, lum) {
+    if (kind !== 'brouillard') return '';
+    var f = 'filter:brightness(' + ({ jour: '1', aube: '.85', nuit: '.45' })[lum] + ')';
+    return '<div aria-hidden="true" class="bm1" style="position:absolute;left:0;right:0;bottom:0;height:105px;background:url(\'img/brume.webp\') repeat-x 0 100%/780px 105px;opacity:.95;pointer-events:none;' + f + '"></div>' +
+      '<div aria-hidden="true" class="bm2" style="position:absolute;left:0;right:0;bottom:-10px;height:88px;background:url(\'img/brume.webp\') repeat-x 0 100%/620px 88px;opacity:.85;transform:scaleX(-1);pointer-events:none;' + f + '"></div>';
+  }
+
+  // ---------- pictos (blancs, pour fond de ciel) ----------
+  var NUAGE = '<path d="M6.6 15.2a4 4 0 0 1-.3-8 5.4 5.4 0 0 1 10.2 1.4 3.3 3.3 0 0 1 .6 6.6z" fill="#F4F7FB"/>';
+  function svg24(sz, body) { return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>'; }
+  function gout(xs) { return xs.map(function (x) { return '<path d="M' + x + ' 17.6l-1.2 3" stroke="#9CC8FF" stroke-width="1.9" stroke-linecap="round"/>'; }).join(''); }
+  function floc(xs) { return xs.map(function (x) { return '<g stroke="#fff" stroke-width="1.3" stroke-linecap="round"><path d="M' + x + ' 17.3v3.6M' + +(x - 1.6).toFixed(1) + ' 18.2l3.2 1.8M' + +(x - 1.6).toFixed(1) + ' 20l3.2-1.8"/></g>'; }).join(''); }
+  function nb(extra, astre) {
+    var lune = astre === 'lune' ? '<path d="M10.6 4.2A4.2 4.2 0 0 1 5 9.8a4.2 4.2 0 1 0 5.6-5.6z" fill="#F4ECD3"/>' : '';
+    var sol = astre === 'soleil' ? '<circle cx="8" cy="8" r="3.6" fill="' + AM + '"/><g stroke="' + AM + '" stroke-width="1.5" stroke-linecap="round"><path d="M8 1.8v1.5M1.8 8h1.5M3.6 3.6l1 1M12.4 3.6l-1 1"/></g>' : '';
+    return svg24(52, sol + lune + NUAGE + (extra || ''));
+  }
+  function picto(kind, lum) {
+    kind = okKind(kind); lum = okLum(lum);
+    var astre = lum === 'nuit' ? 'lune' : 'soleil';
+    switch (kind) {
+      case 'soleil':
+        if (lum === 'nuit') return svg24(44, '<path d="M19 14.8A7.6 7.6 0 0 1 9.2 5a7.6 7.6 0 1 0 9.8 9.8z" fill="#F4ECD3"/>');
+        if (lum === 'aube') return svg24(48, '<path d="M5.5 16a6.5 6.5 0 0 1 13 0z" fill="' + AM + '"/><path d="M2.5 19h19M12 4v3.5M5 8.5l1.7 1.7M19 8.5l-1.7 1.7" stroke="' + AM + '" stroke-width="1.7" stroke-linecap="round"/>');
+        return svg24(50, '<circle cx="12" cy="12" r="4.4" fill="' + AM + '"/><g stroke="' + AM + '" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.8v2.2M12 19v2.2M2.8 12h2.2M19 12h2.2M5.5 5.5l1.5 1.5M17 17l1.5 1.5M5.5 18.5L7 17M17 7l1.5-1.5"/></g>');
+      case 'eclaircies': return nb('', astre);
+      case 'averses': return nb(gout([9.6, 14.2]), astre);
+      case 'averses_neige': return nb(floc([10, 15]), astre);
+      case 'pluie': return svg24(50, NUAGE + '<path d="M8.6 17.6l-1.2 3M12.8 17.6l-1.2 3M17 17.6l-1.2 3" stroke="#9CC8FF" stroke-width="1.9" stroke-linecap="round"/>');
+      case 'couvert': return svg24(52, '<path d="M9 11.5a3.4 3.4 0 0 1 .2-6.8 4.6 4.6 0 0 1 8.6 1.2 2.8 2.8 0 0 1 .5 5.6z" fill="#C9D2DE"/><path d="M5.6 18.2a4 4 0 0 1-.3-8 5.4 5.4 0 0 1 10.2 1.4 3.3 3.3 0 0 1 .6 6.6z" fill="#F4F7FB"/>');
+      case 'brouillard': return svg24(52, '<g stroke="#F4F7FB" stroke-width="2" stroke-linecap="round"><path d="M4 9h16M6 13h13M3.5 17h14"/></g>');
+      case 'orage': return nb('<path d="M12.6 15.5l-2.6 4h2.4l-1.6 3.6 4.2-5h-2.5l1.4-2.6z" fill="' + AM + '"/>', '');
+      case 'neige': return nb(floc([8.5, 12.5, 16.5]), '');
+      default: return nb(gout([9]) + floc([13.5, 17]), ''); // mele
+    }
+  }
+
+  // ---------- animations ----------
+  var CSS = null;
+  function css() {
+    if (CSS) return CSS;
+    var k, o = '', nu = [], pf = [];
+    for (k in VIT) { o += '.nu-' + k + '{animation:cv-nu ' + VIT[k] + 's linear infinite}'; nu.push('.nu-' + k); }
+    o += '@keyframes cv-nu{from{transform:translateX(0)}to{transform:translateX(390px)}}';
+    // pluie / neige : le déplacement d'un cycle = exactement le décalage entre deux rangées (sinon saut)
+    for (k in VENT) {
+      var dx = (60 * VENT[k][0]).toFixed(1), d = VENT[k][1], df = (k === 'neige' || k === 'averses_neige') ? d : 3.4;
+      o += '.pl-' + k + '{animation:cv-t-' + k + ' ' + d + 's linear infinite}@keyframes cv-t-' + k + '{from{transform:translate(0,-60px)}to{transform:translate(-' + dx + 'px,0)}}';
+      o += '.fl-' + k + '{animation:cv-f-' + k + ' ' + +(df * 9).toFixed(1) + 's linear infinite}.fl-' + k + '.fl-l{animation-duration:' + +(df * 9 * 1.7).toFixed(1) + 's}@keyframes cv-f-' + k + '{from{transform:translate(0,-540px)}to{transform:translate(' + (9 * dx).toFixed(1) + 'px,0)}}';
+      pf.push('.pl-' + k, '.fl-' + k);
+    }
+    o += '.sw{animation:cv-sw 5s ease-in-out infinite alternate}.sw2{animation:cv-sw 7s ease-in-out infinite alternate -3s}@keyframes cv-sw{from{transform:translateX(-5px)}to{transform:translateX(5px)}}';pf.push('.sw', '.sw2');
+    o += '.ray0{animation:cv-ray 11s ease-in-out infinite}.ray1{animation:cv-ray 14s ease-in-out infinite 4s}@keyframes cv-ray{0%,100%{opacity:.04}50%{opacity:.2}}';
+    o += '.lu2{animation:cv-lueur 9s ease-in-out infinite}@keyframes cv-lueur{0%,100%{opacity:.35}50%{opacity:.6}}';
+    o += '.averse{opacity:0;animation:cv-averse 20s ease-in-out infinite 1s}@keyframes cv-averse{0%{opacity:0}8%,34%{opacity:1}44%,100%{opacity:0}}';
+    o += '.et{opacity:0;animation:cv-filante 13s ease-out infinite 3s}@keyframes cv-filante{0%,90%{opacity:0;transform:translate(0,0)}92%{opacity:.9}97%{opacity:0;transform:translate(70px,21px)}100%{opacity:0}}';
+    o += '.sc{animation:cv-scint 3.2s ease-in-out infinite}.sc2{animation:cv-scint 4.4s ease-in-out infinite 1.3s}@keyframes cv-scint{0%,100%{opacity:.9}50%{opacity:.25}}';
+    o += '.ec,.ec2{opacity:0;animation:cv-eclair 7s infinite}@keyframes cv-eclair{0%,88%,100%{opacity:0}89%{opacity:.5}90%{opacity:.08}91.5%{opacity:.38}93%{opacity:0}}';
+    o += '.bm1{animation:cv-brume1 70s linear infinite}.bm2{animation:cv-brume2 48s linear infinite}';
+    o += '@keyframes cv-brume1{from{background-position:0 100%}to{background-position:780px 100%}}@keyframes cv-brume2{from{background-position:0 100%}to{background-position:620px 100%}}';
+    o += '@media (prefers-reduced-motion:reduce){' + nu.concat(pf).join(',') + ',.ray0,.ray1,.lu2,.et,.sc,.sc2,.ec,.ec2,.bm1,.bm2{animation:none}.averse{opacity:1;animation:none}}';
+    return (CSS = o);
+  }
+  function injecte() {
+    if (typeof document === 'undefined' || document.getElementById('cielv-css')) return;
+    var st = document.createElement('style'); st.id = 'cielv-css'; st.textContent = css();
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  // ---------- API ----------
+  function html(kind, lum, opt) {
+    injecte();
+    kind = okKind(kind); lum = okLum(lum);
+    var h = Math.max(120, Math.round((opt && opt.h) || 470));
+    var gid = 'cv' + Math.random().toString(36).slice(2, 8);
+    return ciel(kind, lum, W, h, gid) + montagnes(kind, lum, W, MH, gid + 'm') + brume(kind, lum);
+  }
+  function kindOf(icon, cc) {
+    switch (icon) {
+      case 'soleil': case 'nuit': return 'soleil';
+      case 'eclaircies': return 'eclaircies';
+      case 'nuitnuages': return cc > .68 ? 'couvert' : 'eclaircies';
+      case 'nuages': return 'couvert';
+      case 'pluie1': case 'pluie2': case 'pluie3': return 'pluie';
+      case 'averse': case 'nuitpluie': return 'averses';
+      case 'neige1': case 'neige': case 'neige3': return 'neige';
+      case 'averseneige': case 'nuitneige': return 'averses_neige';
+      case 'mele': return 'mele';
+      case 'orage': case 'grele': return 'orage';
+      case 'brouillard': return 'brouillard';
+      default: return 'couvert';
+    }
+  }
+  function lumOf(now, lever, coucher) {
+    var M = 60000;
+    if (now < lever - 40 * M || now > coucher + 40 * M) return 'nuit';
+    if (Math.abs(now - lever) < 50 * M || Math.abs(now - coucher) < 50 * M) return 'aube';
+    return 'jour';
+  }
+
+  injecte();
+  window.CIELV = { html: html, picto: picto, css: css, kind: kindOf, lum: lumOf, KINDS: KINDS.slice() };
+})();
