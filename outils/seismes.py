@@ -584,7 +584,12 @@ def volcans():
                 ti = (it.findtext('title') or '').strip(); de = (it.findtext('description') or '')
                 cat = ' '.join(c.text or '' for c in it.findall('category'))
                 nom = re.sub(r'\s*\(.*', '', ti).strip(); vn = parnom.get(norm(nom))
-                if vn: sem[vn] = 'nouvelle' if re.search(r'-\s*new\b', ti.lower()) or 'new activity' in cat.lower() else 'suite'
+                fin_ = None
+                mm = re.search(r'report for .*?-\s*(\d{1,2})\s+([a-z]+)\s+(\d{4})', ti.lower())
+                if mm:
+                    try: fin_ = dt.datetime.strptime(f'{mm.group(1)} {mm.group(2)} {mm.group(3)}', '%d %B %Y').date().isoformat()
+                    except Exception: fin_ = None
+                if vn: sem[vn] = ('nouvelle' if re.search(r'-\s*new\b', ti.lower()) or 'new activity' in cat.lower() else 'suite', fin_)
             log('  GVP RSS :', len(items), 'éléments,', len(sem), 'volcans reconnus,', sum(v == 'nouvelle' for v in sem.values()), 'nouveaux')
         except Exception as e: log('  GVP RSS :', e)
     semn = {}
@@ -606,10 +611,11 @@ if VOLC:
     for e_ in VOLC['eruptions']:
         nom, pays, la, lo, deb = e_[:5]; agit = len(e_) > 6
         x, y = bboxxy(BBOX['monde'], la, lo)
-        etat = sem.get(nom)
+        etat = sem.get(nom); rap = None
+        if isinstance(etat, (tuple, list)): etat, rap = etat
         f_ = vfr(nom)
         o = {'nom': f_[0] if f_ else nom, 'pays': f_[1] if f_ else pays_fr(pays), 'la': r2(la, 3), 'lo': r2(lo, 3), 'x': x, 'y': y, 'depuis': deb,
-             'nouveau': etat == 'nouvelle', 'semaine': etat is not None, 'fr': bool(f_)}
+             'nouveau': etat == 'nouvelle', 'semaine': etat is not None, 'fr': bool(f_), 'rapport': rap}
         if agit: o['agitation'] = True
         VL.append(o)
     VL.sort(key=lambda v: (not v['fr'], not v['nouveau'], not v['semaine'], v['nom']))
@@ -751,6 +757,9 @@ grand = SMJ[0] if SMJ and SMJ[0]['m'] >= 6.5 else None
 fr_fort = max([s for s in SF_IN if s['age'] == 0 and s['ressenti']], key=lambda s: s['m'], default=None)
 dom_fort = max([s for s in SA + SR if s['age'] == 0 and s['ressenti']], key=lambda s: s['m'], default=None)
 vnouv = [v for v in VL if v['nouveau']]
+def recent(v, j=4):   # rapport hebdomadaire de moins de j jours (il paraît le mercredi pour la semaine finie la veille)
+    try: return (NOW.date() - dt.date.fromisoformat(v['rapport'])).days <= j
+    except Exception: return SYNTH
 if grand:
     une = {'titre': f'Fort séisme de magnitude {fm(grand["m"])} {grand["lieu"]}',
            'texte': f'Il s’est produit {grand["quand"]} (heure de Paris), à {int(grand["prof"] or 0)}{NB}km de profondeur. {phrase_mag(grand["m"])}' +
@@ -764,8 +773,8 @@ elif fr_fort:
 elif dom_fort:
     une = {'titre': f'Un séisme de magnitude {fm(dom_fort["m"])} {dom_fort["lieu"]}', 'texte': f'Il s’est produit {dom_fort["quand"]} (heure de Paris). {phrase_mag(dom_fort["m"])}',
            'carte': 'antilles' if dom_fort in SA else 'reunion', 'x': dom_fort['x'], 'y': dom_fort['y'], 'note': 'Ressenti aujourd’hui', 'id': dom_fort['id']}
-elif vnouv:
-    v = vnouv[0]
+elif [v for v in vnouv if recent(v) or v['fr']]:
+    v = [v for v in vnouv if recent(v) or v['fr']][0]
     une = {'titre': f'{v["nom"]} : nouvelle activité volcanique' + (f' ({v["pays"]})' if v.get('pays') else ''),
            'texte': 'Le rapport hebdomadaire des volcanologues signale une nouvelle éruption ou un regain d’activité cette semaine.',
            'carte': 'monde', 'x': v['x'], 'y': v['y'], 'note': 'Volcan à suivre'}
@@ -788,7 +797,7 @@ if SF_J:
 else:
     neuf.append({'t': 'France : aucun séisme de magnitude 2 ou plus en 24 h', 'x': 'les petits séismes de magnitude 1 à 2 ne se sentent pas', 'm': None})
 for v in vnouv[:2]:
-    neuf.append({'t': f'{v["nom"]} : regain d’activité', 'x': f'{v.get("pays") or ""} — signalé cette semaine par le Smithsonian'.strip(' —'), 'm': None})
+    neuf.append({'t': f'{v["nom"]} : nouvelle activité volcanique', 'x': f'{v.get("pays") or ""} — signalée dans le dernier rapport hebdomadaire du Smithsonian'.strip(' —'), 'm': None})
 if grand and grand.get('tsunami'):
     neuf.insert(1, {'t': 'Alerte au tsunami émise', 'x': 'suivez les consignes des autorités locales', 'm': None})
 neuf = neuf[:4]

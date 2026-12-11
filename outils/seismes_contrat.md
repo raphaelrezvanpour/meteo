@@ -22,7 +22,7 @@ Couleur des cercles = âge (`pedago.couleurs`) : 0 = dernières 24 h `#FF5A36`, 
         "carte":"monde|france|antilles|reunion", "x":0.897, "y":0.295, "note":"Le séisme du jour", "id":"us7000…"},
  "monde":{…}, "france":{…}, "volcans":{…}, "histoire":[…], "pedago":{…}, "sources":"…", "avertissements":null}
 ```
-Choix du titre du jour : séisme M ≥ 6,5 dans le monde (24 h) › séisme probablement ressenti en France › ressenti aux Antilles/à La Réunion › volcan avec activité nouvelle cette semaine › le plus fort séisme du jour dans le monde.
+Choix du titre du jour : séisme M ≥ 6,5 dans le monde (24 h) › séisme probablement ressenti en France › ressenti aux Antilles/à La Réunion › volcan avec activité nouvelle (rapport de moins de 4 jours, ou volcan français) › le plus fort séisme du jour dans le monde.
 
 ## Objet « séisme »
 ```json
@@ -52,7 +52,7 @@ Choix du titre du jour : séisme M ≥ 6,5 dans le monde (24 h) › séisme prob
 
 ## `volcans`
 `txt` (phrase), `liste` [{`nom`, `pays` (français), `la`, `lo`, `x`, `y` (sur `monde.webp`), `depuis` (début de l’éruption), `nouveau` (activité nouvelle cette semaine),
-`semaine` (cité dans le rapport hebdomadaire), `fr` (volcan français), `agitation` (cité cette semaine mais pas en éruption au catalogue)}] — volcans français d’abord, puis nouveaux ;
+`semaine` (cité dans le rapport hebdomadaire), `rapport` (fin de la semaine du rapport, AAAA-MM-JJ), `fr` (volcan français), `agitation` (cité cette semaine mais pas en éruption au catalogue)}] — volcans français d’abord, puis nouveaux ;
 `france` [{`nom`, `ou`, `etat`: « en éruption » | « agité cette semaine » | « calme »}] (Piton de la Fournaise, Soufrière, Pelée, Fani Maoré).
 
 ## Contenus fixes
