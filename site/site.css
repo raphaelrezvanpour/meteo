@@ -474,3 +474,6 @@ body{padding-bottom:58px}.favs{padding:0 18px}
  .mtn .duo{grid-template-columns:1fr}
 }
 @media(max-width:700px){.mtn .leg .dk,.mtn .mtabs .dk{display:none}}
+
+/* légende : neige (lavande, comme sur la carte) */
+.lg .lgn{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:13px}.lg .lgn i{display:inline-block;width:46px;height:8px;border-radius:4px;background:linear-gradient(90deg,#E6E0FF,#B7A6F4,#7C63E2)}
