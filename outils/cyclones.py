@@ -297,10 +297,10 @@ def gdacs_geometrie(a, G):
         classes = {}
         for f in feats: classes.setdefault(((f.get('geometry') or {}).get('type'), (f.get('properties') or {}).get('Class')), []).append(f)
         log('  GDACS géométrie : ' + ', '.join(f'{k[0]}/{k[1]}×{len(v)}' for k, v in classes.items()))
-        for k, v in list(classes.items())[:14]:
+        for k, v in [kv for kv in classes.items() if 'Point_Polygon' in str(kv[0][1]) or 'Cone' in str(kv[0][1])][:4]:
             pr = {kk: vv for kk, vv in (v[0].get('properties') or {}).items() if kk not in commun}
             co = (v[0].get('geometry') or {}).get('coordinates')
-            log('   ', k, json.dumps(pr, ensure_ascii=False)[:400], '| coord', json.dumps(co)[:120])
+            log('   ', k, json.dumps(pr, ensure_ascii=False)[:900], '| coord', json.dumps(co)[:160])
     for f in feats:
         g = f.get('geometry') or {}; pr = f.get('properties') or {}
         cls = str(pr.get('Class', '')) + ' ' + str(pr.get('polygonlabel', '')) + ' ' + str(pr.get('name', ''))
