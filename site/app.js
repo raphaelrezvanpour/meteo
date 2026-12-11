@@ -635,24 +635,36 @@ function phrase(S, c, k0) {
   if (ko != null) return `${ko === k0 ? 'L’orage gronde' : 'Ambiance orageuse ' + MOM(ko, k0)}, mieux vaut rester à l’abri`;
   // 3. vent fort
   if (rafale >= VF) return `Ça va souffler fort ${MOM(kr, k0)}, rafales jusqu’à ${rafale}${NB}km/h`;
-  // 4. il pleut en ce moment
-  if (enCours) { let z = k0; while (z < N && (wet(z) || wet(z + 1))) z++;
-    if (z >= N2) return 'Pluie tenace, pas d’accalmie en vue';
-    const apres = moy(S.c.slice(z, z + 6)); return `Encore un peu de pluie, ${apres <= .5 ? 'le soleil revient' : 'ça se calme'} ${MOM(z, k0)}`; }
-  // 5. la pluie arrive bientôt (moins de 6 h) — le radar affine
-  if (radar) return `Sec pour l’instant, la pluie arrive dans ${Math.max(5, Math.round((p1.at - Date.now()) / 3e5) * 5)}${NB}min`;
-  if (A != null && A - k0 < 6) return `${maintenant()}, la pluie arrive ${MOM(A, k0)}`;
-  // 6. gel marqué cette nuit
-  const mn = Math.min(...S.tt.slice(k0, k0 + 16)), km = k0 + S.tt.slice(k0, k0 + 16).indexOf(mn);
-  if (mn <= -3 && (A == null || A - k0 > 16)) return `Nuit glaciale, ${fr(Math.round(mn))}° au petit matin`;
-  // 7. pluie dans 6 à 36 h
-  if (A != null && A - k0 <= 36) return `${maintenant()}, ${/^Quelques/.test(maintenant()) ? 'la vraie pluie arrive' : 'la pluie s’invite'} ${MOM(A, k0)}`;
-  // 8. pluie plus tard
-  const cj = jourSuivant(k0 + 1), dem = cj == null ? '' : cj <= .3 ? 'et du soleil demain' : cj <= .68 ? 'avec quelques éclaircies demain' : 'mais le soleil reste timide';
-  if (A != null) return `Pas une goutte avant ${JOUR(A)}${dem ? ', ' + dem : ''}`;
-  // 9. rien en vue
-  const ensuite = cj == null ? 'pas de pluie en vue' : cj <= .3 ? 'du soleil demain et pas de pluie en vue' : cj <= .68 ? 'soleil et nuages demain, toujours au sec' : 'pas de pluie en vue';
-  return `${maintenant()}, ${ensuite}`.replace('Temps gris mais sec, pas de pluie en vue', 'Gris mais sec, pas de pluie en vue');
+  // 4. la pluie arrive dans l'heure : le radar le voit
+  if (radar && !enCours) return `Sec pour l’instant, la pluie arrive dans ${Math.max(5, Math.round((p1.at - Date.now()) / 3e5) * 5)}${NB}min`;
+  // 5. sinon : maintenant, puis la journée à venir (le reste d'aujourd'hui avant 16 h, demain ensuite)
+  const hNow = paris(Date.now()).h, demain = hNow >= 16 || hNow < 4;
+  const kj = ks.filter(k => { const h = HN(k); return demain ? P(k).k !== P(k0).k && h >= 7 && h <= 21 && k - k0 < 40 : P(k).k === P(k0).k && h <= 21; });
+  const mn = Math.min(...S.tt.slice(k0, k0 + 12));
+  const avant = enCours ? (ne(k0) ? 'Quelques flocons pour l’instant' : (S.r[k0] || 0) >= 1 ? 'Il pleut pour l’instant' : 'Quelques gouttes pour l’instant')
+    : demain && mn <= -3 ? `Nuit glaciale, ${fr(Math.round(mn))}° au petit matin` : maintenant();
+  if (!kj.length) return `${avant}, ${A == null ? 'pas de pluie en vue' : 'la pluie arrive ' + MOM(A, k0)}`;
+  const part = k => { const h = HN(k); return h < 12 ? 'le matin' : h < 18 ? 'l’après-midi' : 'en soirée'; };
+  const ciel = v => v <= .3 ? 'du soleil' : v <= .68 ? 'soleil et nuages' : 'un ciel gris';
+  const jourC = kj.filter(k => HN(k) >= 9 && HN(k) <= 17), cm = moy((jourC.length ? jourC : kj).map(k => S.c[k]));
+  const pl = kj.filter(wet), tx = Math.round(Math.max(...kj.map(k => S.tt[k])));
+  // en journée : on part de maintenant et on dit ce qui change d'ici le soir
+  if (!demain && hNow >= 8) { const fin = `, ${fr(tx)}° au plus chaud`, mt = maintenant().replace(' pour l’instant', '').replace(/^Brouillard$/, hNow < 12 ? 'Brouillard ce matin' : 'Brouillard'), cat = v => v <= .28 ? 0 : v <= .68 ? 1 : 2;
+    if (!pl.length) { const tard = kj.filter(k => HN(k) >= Math.max(hNow + 2, 12) && HN(k) <= 17), ct = tard.length ? moy(tard.map(k => S.c[k])) : cc;
+      return cat(ct) === cat(cc) && !/Brouillard/.test(mt) ? `${mt} jusqu’au soir${fin}` : `${mt}${/Brouillard/.test(mt) ? '' : ' pour l’instant'}, ${ct <= .28 ? 'grand soleil' : ct <= .68 ? 'des éclaircies' : /Brouillard/.test(mt) ? 'un ciel gris' : 'ça se couvre'} ${hNow < 12 ? 'cet après-midi' : 'en fin de journée'}${fin}`; }
+    const a1 = pl[0], b1 = pl[pl.length - 1];
+    if (pl.length >= kj.length * .6) return `${enCours ? avant : mt + (/Brouillard/.test(mt) ? '' : ' pour l’instant')}, ${enCours ? 'de la pluie jusqu’au soir' : 'la pluie arrive ' + MOM(a1, k0) + ' et s’installe'}${fin}`;
+    if (enCours && b1 < kj[kj.length - 1]) return `${avant}, ${moy(kj.filter(k => k > b1).map(k => S.c[k])) <= .6 ? 'le soleil revient' : 'ça se calme'} ${MOM(b1 + 1, k0)}${fin}`;
+    return `${mt}, ${pl.length <= 2 ? 'une averse possible' : 'la pluie arrive'} ${MOM(a1, k0)}${fin}`; }
+  let d;
+  if (!pl.length) d = cm <= .3 ? 'grand soleil' : cm <= .68 ? 'soleil et nuages, au sec' : 'ciel gris mais sec';
+  else if (pl.length >= kj.length * .6) d = pl.some(ne) ? 'de la neige presque toute la journée' : 'de la pluie presque toute la journée';
+  else { const a1 = pl[0], b1 = pl[pl.length - 1], av = kj.filter(k => k < a1), ap = kj.filter(k => k > b1), mot = pl.some(ne) ? 'de la neige' : pl.length <= 2 && Math.max(...pl.map(k => S.r[k] || 0)) < 1 ? 'quelques averses' : 'de la pluie';
+    if ((av.length < 3 || (demain && HN(a1) < 12)) && ap.length >= 3) d = `${mot} ${part(a1)}, puis ${moy(ap.map(k => S.c[k])) <= .6 ? 'des éclaircies' : 'ça se calme'}`;
+    else if (av.length >= 3 && ap.length < 3 && (!demain || HN(a1) >= 12)) d = `${ciel(moy(av.map(k => S.c[k])))} puis ${mot} ${part(a1)}`;
+    else d = `${ciel(cm)} avec ${mot === 'de la pluie' ? 'un passage pluvieux' : mot} ${part(a1)}`; }
+  const quand = demain ? 'demain' : hNow >= 12 ? 'cet après-midi' : 'aujourd’hui';
+  return `${avant}, ${quand} ${d}, jusqu’à ${fr(tx)}°`.replace(' cet après-midi', ' cet après-midi').replace('aujourd’hui de la pluie cet après-midi', 'de la pluie cet après-midi');
 }
 window.PHRASE_TEST = () => V.map(c => { try { const S = serie(c), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1); return [c.n, CIEL[S.i[k0]], phrase(S, c, k0), S.say]; } catch (e) { return [c.n, 'err', String(e)]; } });
 
