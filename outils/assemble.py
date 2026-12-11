@@ -185,4 +185,28 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 gc = subprocess.run(['gh', 'workflow', 'run', 'crues.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('crues : calcul relancé' if gc.returncode == 0 else 'crues : relance impossible ' + gc.stderr[:200])
     except Exception as ec: print('crues :', ec)
+# pollens : branche « pollens », mise à jour toutes les 6 h par le workflow Pollens (outils/pollens.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        Tp = tempfile.mkdtemp(); Up = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        rp = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'pollens', Up, Tp + '/p'], capture_output=True, timeout=180)
+        agep = 99
+        if rp.returncode == 0 and os.path.exists(Tp + '/p/jour.json'):
+            os.makedirs('public/d/pollens', exist_ok=True)
+            for fp in os.listdir(Tp + '/p'):
+                if fp == 'jour.json' or fp.endswith('.webp'): shutil.copy(f'{Tp}/p/{fp}', 'public/d/pollens/')
+            majp = json.load(open(Tp + '/p/jour.json', encoding='utf-8')).get('maj', '')
+            agep = (now - dt.datetime.strptime(majp, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'pollens : données du {majp} ({agep:.0f} h)')
+        else: print('pollens : pas encore de données')
+        # prévision CAMS renouvelée chaque jour : on relance quand le calcul a plus de 8 h (pas plus d'une fois toutes les 2 h)
+        if agep > 8:
+            qp = subprocess.run(['gh', 'run', 'list', '--workflow', 'pollens.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            Lp = json.loads(qp.stdout or '[]') if qp.returncode == 0 else None
+            recp = Lp and (Lp[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Lp[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 2 * 3600)
+            if Lp is not None and not recp:
+                gp = subprocess.run(['gh', 'workflow', 'run', 'pollens.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('pollens : calcul relancé' if gp.returncode == 0 else 'pollens : relance impossible ' + gp.stderr[:200])
+    except Exception as ep: print('pollens :', ep)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
