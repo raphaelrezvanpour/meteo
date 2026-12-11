@@ -294,6 +294,9 @@ def centres(dep):
     return out
 
 # ======================================================================= FEUX ACTIFS (FIRMS)
+FIXES_FR = [(43.44, 4.88, 'Fos-sur-Mer'), (43.40, 5.02, 'Lavéra'), (43.47, 5.16, 'Berre'), (43.48, 4.97, 'Fos (aciérie)'), (47.31, -2.07, 'Donges'),
+            (49.48, 0.20, 'Gonfreville'), (49.47, 0.55, 'Port-Jérôme'), (45.67, 4.84, 'Feyzin'), (51.03, 2.25, 'Dunkerque'), (43.41, -0.63, 'Lacq'),
+            (49.17, 6.72, 'Carling'), (48.60, 2.95, 'Grandpuits'), (43.36, 5.30, 'Marseille Nord'), (49.12, 6.15, 'Florange'), (45.35, 5.95, 'Grenoble Sud')]
 FIRMS = ['https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv',
          'https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-21-viirs-c2/csv/J2_VIIRS_C2_Global_24h.csv',
          'https://firms.modaps.eosdis.nasa.gov/data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_24h.csv']
@@ -350,20 +353,24 @@ def lieu(la, lo):
     except Exception as e:
         log('lieu :', e); return '', '', ''
 
-def amas(la, lo, frp, pas=.1, mini=25):
-    """grands feux : détections voisines regroupées (cases de 0,1° qui se touchent)"""
+def amas(la, lo, frp, pas=.25, mini=25, ecart=2.0):
+    """grands foyers : fenêtres de 0,75° (3 × 3 cases de 0,25°) les plus puissantes, éloignées d'au moins 2° les unes des autres
+    (les feux de savane couvrent des régions entières : on ne cherche pas des « feux » isolés, mais les points chauds du jour)"""
     from scipy import ndimage
-    i = np.clip(((90 - la) / pas).astype(int), 0, int(180 / pas) - 1); j = np.clip(((lo + 180) / pas).astype(int), 0, int(360 / pas) - 1)
-    G = np.zeros((int(180 / pas), int(360 / pas)), bool); G[i, j] = True
-    lab, n = ndimage.label(ndimage.binary_dilation(G, iterations=1), structure=np.ones((3, 3)))
-    if not n: return []
-    idx = lab[i, j]
-    cnt = np.bincount(idx, minlength=n + 1); fs = np.bincount(idx, weights=frp, minlength=n + 1)
-    sla = np.bincount(idx, weights=la, minlength=n + 1); slo = np.bincount(idx, weights=lo, minlength=n + 1)
+    ny, nx = int(180 / pas), int(360 / pas)
+    i = np.clip(((90 - la) / pas).astype(int), 0, ny - 1); j = np.clip(((lo + 180) / pas).astype(int), 0, nx - 1)
+    N = np.zeros((ny, nx)); np.add.at(N, (i, j), 1); F = np.zeros((ny, nx)); np.add.at(F, (i, j), frp)
+    N3 = ndimage.uniform_filter(N, 3, mode='wrap') * 9; F3 = ndimage.uniform_filter(F, 3, mode='wrap') * 9
+    cand = np.argwhere(N3 >= mini)
+    if not len(cand): return []
+    ordre = cand[np.argsort(-F3[cand[:, 0], cand[:, 1]])]
     out = []
-    for k in np.argsort(-fs):
-        if k == 0 or cnt[k] < mini: continue
-        out.append(dict(n=int(cnt[k]), frp=float(fs[k]), la=float(sla[k] / cnt[k]), lo=float(slo[k] / cnt[k]), km2=round(float(cnt[k]) * .14, 1)))
+    for ci, cj in ordre[:5000]:
+        cla, clo = 90 - (ci + .5) * pas, -180 + (cj + .5) * pas
+        if any(abs(cla - o['la']) < ecart and abs(((clo - o['lo'] + 180) % 360) - 180) < ecart for o in out): continue
+        m = (np.abs(i - ci) <= 1) & (np.abs(((j - cj + nx // 2) % nx) - nx // 2) <= 1)
+        n = int(m.sum())
+        out.append(dict(n=n, frp=float(frp[m].sum()), la=float(la[m].mean()), lo=float(lo[m].mean()), km2=round(n * .14, 1)))
         if len(out) >= 40: break
     return out
 
@@ -380,7 +387,8 @@ def carte_feux(geo, pr, la, lo, frp, nom, pas, rmin=1.2):
         cla = la1 - (u // 100000 + .5) * pas; clo = lo0 + (u % 100000 + .5) * pas
         x, y = pr.xy(clo, cla)
         for k in np.argsort(fs):
-            r = (rmin + 1.3 * math.sqrt(cnt[k])) * sc * pr.W / 1800
+            cpx = pas / (pr.b[2] - pr.b[0]) * pr.W
+            r = min(rmin * pr.W / 1800 + .45 * math.sqrt(cnt[k]), max(1.6, 1.6 * cpx)) * sc
             t = min(1, math.log10(1 + fs[k]) / 3.2)
             c = (255, int(228 - 168 * t), int(130 - 115 * t))
             dr.ellipse([x[k] * sc - r, y[k] * sc - r, x[k] * sc + r, y[k] * sc + r], fill=c)
@@ -443,9 +451,9 @@ def surfaces(rapport):
     if ue.get(an):
         s = sum(ue[an][:sem]); meme = {a: sum(t[:sem]) for a, t in ue.items()}
         passes = [a for a in ue if a != an]
-        out['europe'] = {'annee': an, 'ha': round(s), 'moy_ha': round(float(np.mean([meme[a] for a in passes]))) if passes else None,
-                         'rang': [1 + sum(1 for a, t in meme.items() if a != an and t > s), len(meme)],
-                         'cumul': cumul(ue[an][:sem]), 'moy': cumul(np.mean([ue[a] for a in passes], axis=0)) if passes else None,
+        out['europe'] = {'annee': an, 'ha': round(s), 'moy_ha': round(float(np.mean([meme[a] for a in passes]))) if len(passes) >= 10 else None,
+                         'rang': [1 + sum(1 for a, t in meme.items() if a != an and t > s), len(meme)] if len(passes) >= 10 else None,
+                         'cumul': cumul(ue[an][:sem]), 'moy': cumul(np.mean([ue[a] for a in passes], axis=0)) if len(passes) >= 10 else None,
                          'ans': {str(a): cumul(ue[a]) for a in passes}, 'pays_ue': 27}
     rapport['surfaces'] = {'france_ans': sorted(ans), 'ue_ans': sorted(ue), 'sud': len(sud), 'nouvelles_requetes': nouveaux[0]}
     return out
@@ -550,6 +558,8 @@ def textes(J):
 # ======================================================================= ASSEMBLAGE
 def main():
     rapport = {}
+    for f in os.listdir(OUT):
+        if f.endswith(('.webp', '.json')) and f != 'jour.json': os.remove(f'{OUT}/{f}')
     J = {'date': AUJ.isoformat(), 'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'version': VERSION,
          'classes': [{'niv': i, 'nom': n, 'fwi_max': (s if s < 1e8 else None), 'c': c} for i, (s, n, c) in enumerate(CLASSES)]}
     dep, ne50, ne110 = contours()
@@ -598,6 +608,7 @@ def main():
         for v in Hc.values():
             for c in v: vu[c] = vu.get(c, 0) + 1
         fixe = zone & np.array([vu.get(c, 0) >= 8 for c in cle_c], bool)
+        for fa, fo, _ in FIXES_FR: fixe |= (np.abs(la - fa) < .035) & (np.abs(lo - fo) < .05)
         frm = (la > 41.2) & (la < 51.3) & (lo > -5.6) & (lo < 10) & np.array([p > 0 and nom_pays(NOMS[p - 1]) == 'France' for p in pidx], bool)
         prf = Proj(*FR_BOX, 900, 46.5); fr_feux = []
         for k in np.nonzero(frm & ~fixe)[0][:80]:
