@@ -601,6 +601,58 @@ const PHM = ({ c, S, k0, kind }) => { const p = DBG.ph ? fauxPH(DBG.ph === 'neig
 // communes du littoral (à moins de 5 km de la mer et sous 200 m) : cases de 0,04°, calculées une fois pour toutes
 let LITT = null; const LITTP = fetch((window.DATA_BASE || '') + 'littoral.json').then(r => r.ok ? r.json() : []).then(a => (LITT = new Set(a))).catch(() => (LITT = new Set()));
 const surMer = c => !!(LITT && c && c.la != null && LITT.has(`${Math.round(c.la / .04)}_${Math.round(c.lo / .04)}`));
+
+// ---------- la phrase du jour, version chaleureuse ----------
+// règles : partir du temps actuel (le même que le picto) ; heure exacte seulement dans les 12 h ; au-delà, des moments de la journée.
+const MOM = (k, k0) => { const p = P(k), a = paris(Date.now()), dm = paris(Date.now() + 864e5), h = p.h;
+  if (k - k0 <= 12) { const vh = h === 0 ? 'vers minuit' : `vers ${h}${NB}h`; return p.k === a.k || h === 0 ? vh : h < 6 ? `cette nuit ${vh}` : `demain ${vh}`; }
+  const quoi = h < 6 ? 'nuit' : h < 12 ? 'matin' : h < 18 ? 'après-midi' : 'soir';
+  if (p.k === a.k) return quoi === 'soir' ? 'ce soir' : quoi === 'après-midi' ? 'cet après-midi' : 'ce matin';
+  if (p.k === dm.k) return quoi === 'nuit' ? 'cette nuit' : 'demain ' + quoi;
+  if (quoi === 'nuit') { const v = paris(ms(k) - 864e5); return v.k === a.k ? 'cette nuit' : `dans la nuit de ${v.j} à ${p.j}`; }
+  return `${p.j} ${quoi}`; };
+const JOUR = k => { const p = P(k), a = paris(Date.now()), dm = paris(Date.now() + 864e5); return p.k === a.k ? 'ce soir' : p.k === dm.k ? 'demain' : p.j; };
+function phrase(S, c, k0) {
+  const N2 = Math.min(N, k0 + 120), ks = []; for (let k = k0; k < N2; k++) ks.push(k);
+  const ne = k => (S.n[k] || 0) > (S.r[k] || 0) * .5, wet = k => (S.r[k] || 0) >= .2 || ((S.r[k] || 0) >= .1 && (S.r[k + 1] || 0) >= .2);
+  const ic = S.i[k0], nuit = /^nuit|^nuitnuages/.test(ic) || ic === 'nuit', cc = S.c[k0];
+  const p1 = typeof pluie1h === 'function' ? pluie1h(c, S, k0) : null, radar = p1 && !p1.sec;
+  // ce qu'on voit maintenant (doit coller au picto)
+  const maintenant = () => /pluie|averse/.test(ic) ? 'Quelques gouttes pour l’instant' : /neige/.test(ic) ? 'Quelques flocons pour l’instant' : /brouillard/.test(ic) ? 'Brouillard pour l’instant' : /orage|grele/.test(ic) ? 'Ciel d’orage' : cc <= .28 ? (nuit ? 'Belle nuit étoilée' : 'Beau soleil') : cc <= .68 ? (nuit ? 'Nuit entre nuages et étoiles' : 'Soleil et nuages') : (nuit ? 'Nuit grise mais sèche' : 'Temps gris mais sec');
+  // le ciel de la prochaine journée (9 h–17 h)
+  const jourSuivant = k1 => { const d = []; for (let k = k1; k < Math.min(N, k1 + 30); k++) { const h = HN(k); if (h >= 9 && h <= 17 && P(k).k !== P(k0).k) d.push(S.c[k]); } return d.length ? moy(d) : null; };
+  const rafale = Math.max(...S.g.slice(k0, k0 + 24)), kr = k0 + S.g.slice(k0, k0 + 24).indexOf(rafale);
+  const A = ks.find(wet), enCours = wet(k0) || (radar && p1.a === 0);
+  // 1. neige
+  const kn = ks.slice(0, 36).find(k => wet(k) && ne(k));
+  if (kn != null) { let cm = 0, k = kn; while (k < N && (wet(k) || wet(k + 1))) { cm += (S.n[k] || 0); k++; } cm = Math.round(cm);
+    return kn === k0 ? `Il neige${cm >= 1 ? `, ${cm}${NB}cm attendus` : ''}, ça se calme ${MOM(k, k0)}` : `La neige arrive ${MOM(kn, k0)}, ${cm >= 2 ? `environ ${cm}${NB}cm au sol` : 'quelques flocons au programme'}`; }
+  // 2. orage
+  const ko = ks.slice(0, 24).find(k => (S.or[k] || 0) >= 50 && wet(k));
+  if (ko != null) return `${ko === k0 ? 'L’orage gronde' : 'Ambiance orageuse ' + MOM(ko, k0)}, mieux vaut rester à l’abri`;
+  // 3. vent fort
+  if (rafale >= VF) return `Ça va souffler fort ${MOM(kr, k0)}, rafales jusqu’à ${rafale}${NB}km/h`;
+  // 4. il pleut en ce moment
+  if (enCours) { let z = k0; while (z < N && (wet(z) || wet(z + 1))) z++;
+    if (z >= N2) return 'Pluie tenace, pas d’accalmie en vue';
+    const apres = moy(S.c.slice(z, z + 6)); return `Encore un peu de pluie, ${apres <= .5 ? 'le soleil revient' : 'ça se calme'} ${MOM(z, k0)}`; }
+  // 5. la pluie arrive bientôt (moins de 6 h) — le radar affine
+  if (radar) return `Sec pour l’instant, la pluie arrive dans ${Math.max(5, Math.round((p1.at - Date.now()) / 3e5) * 5)}${NB}min`;
+  if (A != null && A - k0 < 6) return `${maintenant()}, la pluie arrive ${MOM(A, k0)}`;
+  // 6. gel marqué cette nuit
+  const mn = Math.min(...S.tt.slice(k0, k0 + 16)), km = k0 + S.tt.slice(k0, k0 + 16).indexOf(mn);
+  if (mn <= -3 && (A == null || A - k0 > 16)) return `Nuit glaciale, ${fr(Math.round(mn))}° au petit matin`;
+  // 7. pluie dans 6 à 36 h
+  if (A != null && A - k0 <= 36) return `${maintenant()}, ${/^Quelques/.test(maintenant()) ? 'la vraie pluie arrive' : 'la pluie s’invite'} ${MOM(A, k0)}`;
+  // 8. pluie plus tard
+  const cj = jourSuivant(k0 + 1), dem = cj == null ? '' : cj <= .3 ? 'et du soleil demain' : cj <= .68 ? 'avec quelques éclaircies demain' : 'mais le soleil reste timide';
+  if (A != null) return `Pas une goutte avant ${JOUR(A)}${dem ? ', ' + dem : ''}`;
+  // 9. rien en vue
+  const ensuite = cj == null ? 'pas de pluie en vue' : cj <= .3 ? 'du soleil demain et pas de pluie en vue' : cj <= .68 ? 'soleil et nuages demain, toujours au sec' : 'pas de pluie en vue';
+  return `${maintenant()}, ${ensuite}`.replace('Temps gris mais sec, pas de pluie en vue', 'Gris mais sec, pas de pluie en vue');
+}
+window.PHRASE_TEST = () => V.map(c => { try { const S = serie(c), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1); return [c.n, CIEL[S.i[k0]], phrase(S, c, k0), S.say]; } catch (e) { return [c.n, 'err', String(e)]; } });
+
 function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
   const [, setL] = useState(0); useEffect(() => { if (!LITT) LITTP.then(() => setL(1)); }, []);
   const ic = S.i[k0], so = soleil(c), dk = DBG.ciel && DBG.ciel.split('-'), kind = dk ? dk[0] : window.CIELV ? CIELV.kind(ic, S.c[k0]) : 'couvert', lum = dk ? dk[1] : window.CIELV && so && so.ms ? CIELV.lum(Date.now(), so.ms[0], so.ms[1]) : 'jour';
@@ -613,7 +665,7 @@ function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
       <div class=${'vm-lieu' + (c.n.length > 22 ? ' vm-l3' : c.n.length > 14 ? ' vm-l2' : '')}><svg class="vm-pin" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="#fff"/><circle cx="12" cy="10" r="2.6" fill="rgba(40,60,100,.55)"/></svg><${Lieu} c=${c} favs=${favs} setCity=${setCity} suivie=${fav}/><button type="button" class="star" aria-pressed=${fav} aria-label=${fav ? `Retirer ${c.n} de mes villes` : `Ajouter ${c.n} à mes villes`} onClick=${() => setFavs(fav ? favs.filter(i => i !== c.id) : [...favs, c.id])}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill=${fav ? '#FFC85A' : 'none'} stroke=${fav ? '#FFC85A' : '#fff'} stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>
       <div class="vm-now"><p class="vm-t">${temp}<span class="vm-dg">°C</span></p><div class="vm-c">${window.CIELV && html`<${Brut} s=${CIELV.picto(kind, lum)} cls="vm-pic"/>`}<p class="vm-cl">${dk ? kind : CIEL[ic]}${S.g[k0] >= VF ? ', vent fort' : ''}</p>${Math.abs(S.f[k0] - S.tt[k0]) >= 1 && html`<p class="vm-res">Ressenti ${fr(S.f[k0])}${NB}°C</p>`}</div></div>
       ${o && html`<p class="vm-obs"><i></i>${o.tr ? `Ajusté sur le relevé de ${o.n} il y a ${o.il}` : o.m <= 45 ? `Relevé à ${o.n} il y a ${o.il}` : `${fr(Math.round(o.t * 10) / 10)}° relevés à ${o.n} il y a ${o.il}`}</p>`}
-      <h1 class="vm-h1"><${Phrase} s=${sayR(S, c, k0)}/></h1>
+      <h1 class="vm-h1"><${Phrase} s=${phrase(S, c, k0)}/></h1>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
       <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}<b>${S.h[k0]}${NB}%</b></span>${lp && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
