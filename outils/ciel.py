@@ -57,6 +57,8 @@ def date_txt(d, auj):
     if 1 < n < 7: return JOURS[d.weekday()]
     return f'{JOURS[d.weekday()]} {d.day}{"er" if d.day == 1 else ""} {MOIS[d.month - 1]}' + (f' {d.year}' if d.year != auj.year else '')
 def fr1(x, n=1): return f'{x:.{n}f}'.replace('.', ',')
+def de_dir(n): return ('de l’' if n[0] in 'eo' else 'du ') + n
+def vers_dir(n): return ('vers l’' if n[0] in 'eo' else 'vers le ') + n
 def boussole(az):
     noms = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest']
     return noms[int((az % 360 + 22.5) // 45) % 8]
@@ -260,7 +262,7 @@ def iss(lieu, auj):
             tm = cur[1]
             sun_alt = obs.at(tm).observe(SOL).apparent().altaz()[0].degrees
             eclaire = bool(sat.at(tm).is_sunlit(eph))
-            if sun_alt < -6 and eclaire:
+            if sun_alt < -6 and eclaire and cur[1] is not None:
                 topo = (sat - lieu)
                 alt_m, az_m, dist = topo.at(tm).altaz()
                 _, az_d, _ = topo.at(cur[0]).altaz(); _, az_f, _ = topo.at(ti).altaz()
@@ -273,18 +275,21 @@ def iss(lieu, auj):
 
 # ---------------------------------------------------------------- nuages de la nuit (Open-Meteo)
 def open_meteo(points, heures=48):
+    """nuages horaires, par paquets de 100 points (l'offre gratuite compte un appel par point : ≤ 600 par minute)"""
     out = []
     for i in range(0, len(points), 100):
         P = points[i:i + 100]
-        for essai in range(3):
+        for essai in range(4):
             try:
                 r = requests.get('https://api.open-meteo.com/v1/forecast', params=dict(latitude=','.join(f'{p[0]:.3f}' for p in P), longitude=','.join(f'{p[1]:.3f}' for p in P),
                                  hourly='cloud_cover,cloud_cover_low', forecast_days=3, timezone='UTC'), headers=UA, timeout=90)
+                if r.status_code == 429:
+                    log('Open-Meteo : trop de demandes, attente 65 s'); time.sleep(65); continue
                 r.raise_for_status(); j = r.json(); out += j if isinstance(j, list) else [j]; break
             except Exception as e:
-                log('Open-Meteo', i, essai, e); time.sleep(5 * (essai + 1))
+                log('Open-Meteo', i, essai, str(e)[:120]); time.sleep(10 * (essai + 1))
         else: out += [None] * len(P)
-        time.sleep(1.2)
+        time.sleep(12)
     return out
 
 def nuit_moyenne(x, a_unix, b_unix):
@@ -308,11 +313,19 @@ def police(t, gras=False):
     return ImageFont.load_default()
 
 def etoiles():
+    from skyfield.data import hipparcos
+    f = os.path.join(DATA, 'hip_main.dat')
+    if not os.path.exists(f):
+        for url in ('https://cdsarc.cds.unistra.fr/ftp/I/239/hip_main.dat', 'https://cdsarc.u-strasbg.fr/ftp/I/239/hip_main.dat',
+                    'https://cdsarc.cds.unistra.fr/ftp/cats/I/239/hip_main.dat', 'https://cdsarc.cds.unistra.fr/viz-bin/nph-Cat/txt?I/239/hip_main.dat'):
+            try:
+                r = requests.get(url, headers=UA, timeout=180); r.raise_for_status()
+                if len(r.content) < 1e6: raise ValueError(f'fichier trop petit ({len(r.content)} octets)')
+                open(f, 'wb').write(r.content); log('Hipparcos :', url); break
+            except Exception as e: log('Hipparcos', url, str(e)[:100])
     try:
-        from skyfield.data import hipparcos
-        with ld.open(hipparcos.URL) as f: df = hipparcos.load_dataframe(f)
-        df = df[df['magnitude'] <= 4.6]
-        return df
+        with open(f, 'rb') as fh: df = hipparcos.load_dataframe(fh)
+        return df[df['magnitude'] <= 4.6]
     except Exception as e:
         log('Hipparcos indisponible :', e); return None
 
@@ -416,15 +429,15 @@ def carte_nuages(grille, valeurs, vil):
         terre = globe.is_land(LA, LO)
     except Exception as e:
         log('masque terre/mer :', e); terre = np.ones((H, W), bool)
-    mer = np.array([14, 26, 52], float); sol = np.array([38, 52, 84], float); blanc = np.array([226, 232, 242], float)
+    mer = np.array([12, 22, 46], float); sol = np.array([44, 60, 96], float); blanc = np.array([236, 240, 248], float)
     base = np.where(terre[..., None], sol, mer)
-    a = (nuage ** 1.1 * 0.88)[..., None]
+    a = (np.clip((nuage - 0.12) / 0.8, 0, 1) ** 1.2 * 0.82)[..., None]
     img = base * (1 - a) + blanc * a
     im = Image.fromarray(img.astype(np.uint8)); d = ImageDraw.Draw(im)
     # contour des côtes
     t8 = terre.astype(np.uint8)
     bord = (t8 != np.roll(t8, 1, 0)) | (t8 != np.roll(t8, 1, 1))
-    arr = np.array(im); arr[bord] = [120, 140, 178]; im = Image.fromarray(arr); d = ImageDraw.Draw(im)
+    arr = np.array(im); arr[bord] = [255, 200, 90]; im = Image.fromarray(arr); d = ImageDraw.Draw(im)
     f = police(13, True)
     lab = []
     for v in vil:
@@ -469,7 +482,7 @@ def main():
     vil = villes()
     a_unix = (loc(s['nuit_noire']) if s['nuit_noire'] is not None else soir).timestamp(); b_unix = dt.datetime(auj.year, auj.month, auj.day, 5, tzinfo=PARIS).timestamp() + 86400
     lo0, la0, lo1, la1 = BBOX
-    grille = [(round(la, 2), round(lo, 2)) for la in np.arange(la0, la1 + 0.01, 0.5) for lo in np.arange(lo0, lo1 + 0.01, 0.5)]
+    grille = [(round(la, 2), round(lo, 2)) for la in np.arange(la0, la1 + 0.01, 0.75) for lo in np.arange(lo0, lo1 + 0.01, 0.75)]
     om = open_meteo([(v['la'], v['lo']) for v in vil] + grille)
     ov, og = om[:len(vil)], om[len(vil):]
     for v, x in zip(vil, ov):
@@ -507,7 +520,7 @@ def main():
     if bons:
         p = bons[0]
         cands.append((70, f'La Station spatiale passe au-dessus de Paris à {hm_dt(dt.datetime.fromisoformat(p["max"]))}',
-                      f'Un point brillant qui traverse le ciel en {p["duree_min"]} minutes, de l’{p["de"]} vers l’{p["vers"]}'.replace('l’nord', 'le nord').replace('l’sud', 'le sud') + f', jusqu’à {p["haut"]}° de hauteur.'))
+                      f'Un point brillant qui traverse le ciel en {p["duree_min"]} minutes, {de_dir(p["de"])} {vers_dir(p["vers"])}, jusqu’à {p["haut"]}° de hauteur.'))
     if L.get('phase') == 'Pleine lune' or (L.get('illum') or 0) > 0.985:
         sup = (L.get('distance_km') or 400000) < 362000
         cands.append((65, 'Super pleine lune ce soir' if sup else 'Pleine lune ce soir', f'Lever de la Lune à {hm_dt(dt.datetime.fromisoformat(L["lever"]))}.' if L.get('lever') else ''))
@@ -543,9 +556,10 @@ def main():
     if L.get('prochaines'):
         p0 = L['prochaines'][0]; dp = dt.datetime.fromisoformat(p0['h'])
         neuf.append(dict(t=f'{p0["nom"]} {date_txt(dp.date(), auj)}', x=f'La Lune est éclairée à {round(100 * L["illum"])} % ce soir ({L["phase"].lower()})'))
-    if ip:
-        p = ip[0]; dp = dt.datetime.fromisoformat(p['max'])
-        neuf.append(dict(t=f'Prochain passage visible de la Station spatiale : {date_txt(dp.date(), auj)} à {hm_dt(dp)}', x=f'Jusqu’à {p["haut"]}° de hauteur, de l’{p["de"]} vers l’{p["vers"]}'.replace('l’nord', 'le nord').replace('l’sud', 'le sud')))
+    ipb = [p for p in ip if p['haut'] >= 25]
+    if ipb:
+        p = ipb[0]; dp = dt.datetime.fromisoformat(p['max'])
+        neuf.append(dict(t=f'Prochain passage visible de la Station spatiale : {date_txt(dp.date(), auj)} à {hm_dt(dp)}', x=f'Jusqu’à {p["haut"]}° de hauteur, {de_dir(p["de"])} {vers_dir(p["vers"])}'))
     sh = next((x for x in (res['essaims'] or []) if x['jours_avant_pic'] >= 0 and x['thz'] >= 15), None)
     if sh and len(neuf) < 3:
         neuf.append(dict(t=f'Prochaine pluie d’étoiles filantes : {sh["nom"]}', x=f'Pic {date_txt(dt.date.fromisoformat(sh["pic"]), auj)}, jusqu’à {sh["thz"]} par heure. {sh["conseil"]}.'))
