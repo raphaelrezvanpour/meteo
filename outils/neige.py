@@ -338,7 +338,11 @@ def main():
         a = ims(d)
         if a is not None: a0, d0 = a, d; break
         log('pas encore d’IMS pour le', d)
-    if a0 is None: raise RuntimeError('aucune carte IMS sur les 7 derniers jours')
+    if a0 is None:
+        for u in (BASE, BASE + '/24km', f'{BASE}/24km/{aujourdhui.year}'):
+            try: L_ = liste(u); log('diagnostic', u, ':', len(L_), 'entrées :', L_[:8], '…', L_[-8:])
+            except Exception as e: log('diagnostic', u, ':', str(e)[:300])
+        raise RuntimeError('aucune carte IMS sur les 7 derniers jours')
     log('dernier jour IMS :', d0, 'classes', {int(k): int(v) for k, v in zip(*np.unique(a0, return_counts=True))})
     # --- géométrie (gardée en cache)
     pg = os.path.join(CACHE, 'grille.json')
