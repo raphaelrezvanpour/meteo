@@ -205,7 +205,16 @@ def lit_nc(b):
 def sonde():
     """diagnostic : quelles cartes Climate Pulse sont publiées ?"""
     import re as _re
-    for u in ('https://sites.ecmwf.int/data/climatepulse/data/', 'https://sites.ecmwf.int/data/climatepulse/data/maps/', 'https://sites.ecmwf.int/data/climatepulse/'):
+    for q in ('ncep reanalysis air temperature daily', 'air temperature 2m daily global', 'gfs 2m temperature', 'era5 2m temperature'):
+        for base in ('https://coastwatch.pfeg.noaa.gov/erddap', 'https://upwell.pfeg.noaa.gov/erddap'):
+            try:
+                r = SES.get(f'{base}/search/index.json', params={'searchFor': q, 'page': 1, 'itemsPerPage': 15}, timeout=60)
+                rows = r.json()['table']['rows'] if r.status_code == 200 else []
+                cols = r.json()['table']['columnNames'] if rows else []
+                ic, it = (cols.index('Dataset ID'), cols.index('Title')) if rows else (0, 0)
+                log(f'SONDE ERDDAP {base} « {q} » → HTTP {r.status_code} : {[(x[ic], x[it][:70]) for x in rows]}')
+            except Exception as e: log('SONDE ERDDAP', base, q, e)
+    for u in ():
         try:
             r = SES.get(u, timeout=60)
             liens = sorted(set(_re.findall(r'href="([^"?#]+)"', r.text)))
