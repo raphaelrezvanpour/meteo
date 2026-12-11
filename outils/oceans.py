@@ -352,9 +352,9 @@ def lisse_trous(a, s=1.2):
 def ecart(sst, anom, M):
     if anom is None or not np.isfinite(anom).any():
         up = ndimage.zoom(lisse_trous(M, .6), 4, order=1); return sst - up
-    off = lisse_trous((sst - anom)[::4, ::4] - M)
+    off = lisse_trous((sst - anom)[::4, ::4] - M)   # normale officielle − normale 1991-2020
     up = ndimage.zoom(off, 4, order=1)
-    return anom - up
+    return anom + up
 A = ecart(SST, ANOM, M_j); A_h = ecart(SST_h, ANOM_h, M_h)
 log(f'écart du jour : moyenne mondiale {moyenne(A, lat, lon, "monde"):+.2f} °C')
 
@@ -374,7 +374,7 @@ for z in list(ZONES) + ['arct', 'aust']:
         t, th = moyenne(SST, lat, lon, z), moyenne(SST_h, lat, lon, z)
         a = moyenne(A, lat, lon, z); a_h = moyenne(A_h, lat, lon, z)
         rg, prec, vals = rang(z, moyenne(SST[::4, ::4], lat1, lon1, z))
-        Z[z] = dict(t=t, a=a, d=t - th, da=a - a_h, rang=rg, prec=prec, vals=vals)
+        Z[z] = dict(t=t, a=a, d=t - th, da=a - a_h, rang=rg, prec=prec, vals=vals, depuis=min(y for v, y in vals))
         log(f'  {z:7s} {t:6.2f} °C  écart {a:+.2f}  depuis hier {t - th:+.2f}  rang {rg}')
     except Exception as e: log('  zone', z, ':', e); traceback.print_exc()
 
@@ -431,7 +431,8 @@ try:
     for i in ids:
         m = lab == i; aire = float(AIRE[m].sum())
         if aire < 350_000: continue
-        w = AIRE[m]; la = float((LA1[m] * w).sum() / w.sum()); ang = np.radians(LO1[m]); lo = float(np.degrees(np.arctan2((np.sin(ang) * w).sum(), (np.cos(ang) * w).sum())))
+        fo = np.where(m, ndimage.uniform_filter(np.nan_to_num(HJ[D] - M_j), 3, mode=['nearest', 'wrap']), -99)
+        i_, j_ = np.unravel_index(np.argmax(fo), fo.shape); la, lo = float(lat1[i_]), float(lon1[j_])   # le cœur de la vague
         c = mhw['cat'][-1][m]; niv = max(k for k in range(1, 5) if (c >= k).mean() >= .15)
         an = (HJ[D] - M_j)[m]; a90 = float(np.nanpercentile(an, 90))
         jours = int(np.percentile(mhw['duree'][m], 75))
@@ -538,8 +539,14 @@ def courbe_maison(z):
     return {'clim': [r2(q, 2) for q in clim] if clim is not None else None, 'y': [r2(q, 2) for q in y_] if y_ is not None else None, 'ans': ans, 'pas': 3}
 
 def courbe_cr(fichier):
-    try: data = synth_cr(fichier) if SYNTH else _get(CR + fichier, 120).json()
-    except Exception as e: log('  Climate Reanalyzer', fichier, ':', str(e)[:160]); return None
+    try:
+        if SYNTH: data = synth_cr(fichier)
+        else:
+            rr = _get(CR + fichier, 120, 2)
+            try: data = rr.json()
+            except Exception: log('  Climate Reanalyzer', fichier, ': pas du JSON', rr.headers.get('content-type'), repr(rr.text[:300])); return None
+    except Exception as e: log('  Climate Reanalyzer', fichier, ':', str(e)[:300]); return None
+    log('  Climate Reanalyzer', fichier, ':', type(data).__name__, (list(data)[:8] if isinstance(data, dict) else [str(e.get('name')) if isinstance(e, dict) else type(e).__name__ for e in data[:3]] + [str(e.get('name')) if isinstance(e, dict) else '' for e in data[-6:]]))
     if isinstance(data, dict): data = data.get('data') or list(data.values())[0]
     def j365l(y, v):
         v = [np.nan if q is None else float(q) for q in v]
@@ -687,8 +694,8 @@ def phrase_zone(z):
     sj = ZONES[z][0]; est = verbe(z, 'est', 'sont'); a = q['a']
     s = f'{sj} {est} {chaud_mot(z, a)} que d’habitude' if abs(a) >= .15 else f'{sj} {est} proche{"s" if ZONES[z][2] == "p" else ""} de {"leurs" if ZONES[z][2] == "p" else "ses"} valeurs habituelles'
     r, n = q['rang']
-    if r == 1: s += f', du jamais vu un {jm(D)} depuis {Y - n + 1}'
-    elif r <= 3 and a > 0: s += f', au {r}ᵉ rang des {jm(D)} les plus chauds depuis {Y - n + 1}'
+    if r == 1: s += f', du jamais vu un {jm(D)} depuis {q["depuis"]}'
+    elif r <= 3 and a > 0: s += f', au {r}ᵉ rang des {jm(D)} les plus chauds depuis {q["depuis"]}'
     pt = plus_chaud_pt(z)
     if pt and pt[1] > a + .6 and z != 'monde': s += f', surtout {ICI.get(pt[0], pt[0].lower())}'
     s += '.'
@@ -743,7 +750,7 @@ for z, q in Z.items():
         la, lo = chaud_max(z)
         cands.append(dict(cle=f'record-{z}', score=POIDS[z], zone=z, la=la, lo=lo, note='Le record du jour',
                           titre=f'{sj} {verbe(z, "bat", "battent")} un record pour un {jm(D)}',
-                          texte=f'{fr(q["t"])}{NB}°C en moyenne : jamais vu à cette date depuis le début des mesures satellites, en {Y - q["rang"][1] + 1}.' + (f' Le précédent record datait de {q["prec"]}.' if q['prec'] else '')))
+                          texte=f'{fr(q["t"])}{NB}°C en moyenne : jamais vu à cette date depuis le début des mesures satellites, en {q["depuis"]}.' + (f' Le précédent record datait de {q["prec"]}.' if q['prec'] else '')))
     elif r == 2 and q['a'] > 0:
         la, lo = chaud_max(z)
         cands.append(dict(cle=f'presque-{z}', score=POIDS[z] * .6, zone=z, la=la, lo=lo, note='Presque un record',
@@ -795,8 +802,8 @@ try:
         elif UNE and not UNE['cle'].startswith('mer-'):
             m = max(MERS_J, key=lambda m: abs(m.get('a') or 0))
             if abs(m['a'] or 0) >= .3:
-                sj = m['nom'][0].lower() + m['nom'][1:]
-                UNE['texte'] += f' Chez nous, {sj} reste {fr(abs(m["a"]))}{NB}°C plus {"chaude" if m["a"] > 0 else "froide"} que d’habitude ({fr(m["t"])}{NB}°C).'
+                sj = m['nom'][0].lower() + m['nom'][1:]; e_ = '' if m['id'] == 'gasc' else 'e'
+                UNE['texte'] += f' Chez nous, {sj} reste {fr(abs(m["a"]))}{NB}°C plus {"chaud" if m["a"] > 0 else "froid"}{e_} que d’habitude ({fr(m["t"])}{NB}°C).'
             else: UNE['texte'] += ' Chez nous, nos trois mers sont proches de leurs valeurs habituelles.'
 except Exception as e: log('chez nous :', e)
 if UNE: log('UNE :', UNE['titre'], '|', UNE['texte'])
