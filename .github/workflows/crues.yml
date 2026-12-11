@@ -1,0 +1,33 @@
+name: Crues
+# Toutes les 3 h : rivières, vigilance crues, nappes et restrictions d'eau (Vigicrues, Hub'Eau, VigiEau) → branche crues (sans historique).
+# Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 3 h.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 */3 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: crues
+  cancel-in-progress: false
+jobs:
+  crues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy pillow requests
+      - name: Reprendre la branche crues (cache des stations, statistiques, jours précédents)
+        run: |
+          mkdir -p sortie_crues && (git fetch -q --depth 1 origin crues && git archive FETCH_HEAD | tar -x -C sortie_crues) || echo "première fois, pas encore de branche crues"
+      - run: python outils/crues.py 2>&1 | tee journal_crues.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Publier sur la branche crues
+        run: |
+          cp journal_crues.txt sortie_crues/journal.txt
+          cd sortie_crues && git init -q -b crues && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Crues $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" crues:crues
