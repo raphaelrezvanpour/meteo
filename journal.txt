@@ -1,0 +1,22 @@
+[   0.3 s] étendue N : https://noaadata.apps.nsidc.org/NOAA/G02135/north/daily/data/N_seaice_extent_daily_v4.0.csv
+[   0.6 s]   15927 jours, du 1978-10-26 au 2026-12-10
+[   0.7 s] N : 2026-12-10 v=10.417 d=89600 a=-1.970 rang=[1, 47] record 2025
+[   0.9 s] régions N : https://noaadata.apps.nsidc.org/NOAA/G02135/seaice_analysis/N_Sea_Ice_Index_Regional_Daily_Data_G02135_v4.0.xlsx
+[   1.0 s]   feuilles : Baffin-Area-km^2 | Baffin-Extent-km^2 | Barents-Area-km^2 | Barents-Extent-km^2 | Beaufort-Area-km^2 | Beaufort-Extent-km^2 | Bering-Area-km^2 | Bering-Extent-km^2 | CanadianArchipelago-Area-km^2 | CanadianArchipelago-Extent-km^2 | Central-Arctic-Area-km^2 | Central-Arctic-Extent-km^2 | Chukchi-Area-km^2 | Chukchi-Extent-km^2 | East-Siberian-Area-km^2 | East-Siberian-Extent-km^2 | Greenland-Area-km^2 | Greenland-Extent-km^2 | Hudson-Area-km^2 | Hudson-Extent-km^2 | Kara-Area-km^2 | Kara-Extent-km^2 | Laptev-Area-km^2 | Laptev-Extent-km^2 | Okhotsk-Area-km^2 | Okhotsk-Extent-km^2 | St-Lawrence-Area-km^2 | St-Lawrence-Extent-km^2 | Documentation
+[   1.1 s]   aperçu Barents-Extent-km^2 : [['month', 'day', 1978, 1979, 1980, 1981], ['January', 1, None, 1076583.172, 813813.263, 914965.143], [None, 2, None, 1086276.958, 833183.993, 893627.841], [None, 3, None, 1102333.627, 834397.924, 919508.201]]
+[   3.0 s]   pas de feuille pour sibest
+[   4.2 s]   régions lues : barents (→2026-12-10), hudson (→2026-12-10), bering (→2026-12-10), okhotsk (→2026-12-10), groenland (→2026-12-10), baffin (→2026-12-10), kara (→2026-12-10), laptev (→2026-12-10), tchouktches (→2026-12-10), beaufort (→2026-12-10), archipel (→2026-12-10), central (→2026-12-10), stlaurent (→2026-12-10)
+[   4.5 s]   bord médian N mois 12 : 18 lignes (median_extent_N_12_1981-2010_polyline_v4.0.zip)
+[   9.3 s]   cartes N : 43 Ko et 85 Ko
+[  20.6 s]   animation N : 30 images, 221 Ko
+[  20.7 s] étendue S : https://noaadata.apps.nsidc.org/NOAA/G02135/south/daily/data/S_seaice_extent_daily_v4.0.csv
+[  20.8 s]   15927 jours, du 1978-10-26 au 2026-12-10
+[  21.0 s] S : 2026-12-10 v=10.659 d=-215800 a=-1.574 rang=[3, 47] record 2023
+[  21.0 s] régions S : https://noaadata.apps.nsidc.org/NOAA/G02135/seaice_analysis/S_Sea_Ice_Index_Regional_Daily_Data_G02135_v4.0.xlsx
+[  21.1 s]   feuilles : Bell-Amundsen-Area-km^2 | Bell-Amundsen-Extent-km^2 | Indian-Area-km^2 | Indian-Extent-km^2 | Pacific-Area-km^2 | Pacific-Extent-km^2 | Ross-Area-km^2 | Ross-Extent-km^2 | Weddell-Area-km^2 | Weddell-Extent-km^2 | Documentation
+[  21.2 s]   aperçu Weddell-Extent-km^2 : [['month', 'day', 1978, 1979, 1980, 1981], ['January', 1, None, 2973133.799, 2600882.694, 2411552.289], [None, 2, None, 2906838.628, 2565799.176, 2271480.892], [None, 3, None, 2846975.618, 2516552.86, 2121746.051]]
+[  22.3 s]   régions lues : weddell (→2026-12-10), ross (→2026-12-10), bellingshausen (→2026-12-10), indien (→2026-12-10), pacifique (→2026-12-10)
+[  22.4 s]   bord médian S mois 12 : 15 lignes (median_extent_S_12_1981-2010_polyline_v4.0.zip)
+[  24.8 s]   cartes S : 35 Ko et 66 Ko
+[  35.8 s]   animation S : 30 images, 169 Ko
+[  35.8 s] jour.json écrit (118 Ko), pôles : N, S
