@@ -1,6 +1,6 @@
 """Température des océans : données du jour pour la page « Océans » d'Embellie.
 
-Source : NOAA OISST v2.1 (grille 0,25°, quotidienne) via ERDDAP ; courbes du monde et de l'Atlantique Nord : Climate Reanalyzer
+Source : NOAA OISST v2.1 (grille 0,25°, quotidienne) via ERDDAP ; courbes de l'année calculées ici sur une grille de 2° (un jour sur trois pour les années passées).
 (Université du Maine, même jeu OISST). « D'habitude » = moyenne du même jour de 1991 à 2020.
 
 Entrées : le dossier de cache (branche « oceans » reprise par le workflow) ; sortie : jour.json + cartes .webp + cache mis à jour.
@@ -296,7 +296,8 @@ D = dernier_jour(); Y = D.year
 log('jour traité :', D)
 etat = lit_json('etat.json', {})
 dernier = dt.date.fromisoformat(etat['date']) if etat.get('date') else None
-a_cache = os.path.exists(os.path.join(CACHE, 'vagues.npz'))
+VERSION = 2   # à augmenter quand le calcul des vagues change : tout est refait sur 30 jours
+a_cache = os.path.exists(os.path.join(CACHE, 'vagues.npz')) and etat.get('v') == VERSION
 manque = 30 if dernier is None or not a_cache or (D - dernier).days > 30 or (D - dernier).days < 0 else max(1, (D - dernier).days)
 if dernier == D and a_cache: manque = 1   # rejoué le même jour : on recalcule seulement le jour
 log('jours à rattraper pour les vagues de chaleur :', manque)
@@ -392,12 +393,13 @@ if not mhw or mhw['duree'].shape != LA1.shape:
     mhw = {'duree': np.zeros(LA1.shape, np.int16), 'trou': np.zeros(LA1.shape, np.int8), 'cat': np.zeros((30,) + LA1.shape, np.int8),
            'lab': np.zeros(LA1.shape, np.int16)}
     if manque < 30: log('  pas d’état de la veille : les durées repartent de zéro (le prochain passage complet les reconstruira)')
-VEILLE = {('h_' + k): v.copy() for k, v in mhw.items()}
+VEILLE = {('h_' + k): v.copy() for k, v in mhw.items()}   # état avant le jour traité (pour pouvoir rejouer le même jour)
 jours_a_faire = [D - dt.timedelta(days=k) for k in range(manque - 1, -1, -1)]
 if len(jours_a_faire) > 1:
     H = champ(['sst'], jours_a_faire[0], D, 1, 4); HJ = dict(zip(H['dates'], H['sst']))
 else: HJ = {D: SST[::4, ::4]}
 for d in jours_a_faire:
+    if d == D: VEILLE = {('h_' + k): v.copy() for k, v in mhw.items()}
     if d not in HJ: log('  jour manquant pour les vagues :', d); continue
     T = HJ[d]; M, P90 = (M_j, P90_j) if d == D else normale(d)
     dep = T > P90
@@ -572,8 +574,7 @@ def courbe_cr(fichier):
 COURBES = {}
 for z in ZONES:
     c = None
-    if z == 'monde': c = courbe_cr('oisst2.1_world2_sst_day.json')
-    if z == 'natl': c = courbe_cr('oisst2.1_natl_sst_day.json') or courbe_cr('oisst2.1_natl1_sst_day.json')
+    # Climate Reanalyzer (oisst2.1_world2_sst_day.json) s'arrête en 2024 et n'a plus la normale 1991-2020 : on garde nos propres séries (grille de 2°)
     COURBES[z] = c or courbe_maison(z)
     COURBES[z]['source'] = 'cr' if c else 'maison'
 
@@ -863,6 +864,6 @@ try:
     ecrit_json('vagues.json', REG); ecrit_json('series.json', SER)
     TITRES = [t for t in TITRES if t.get('date') != D.isoformat()]
     if UNE: TITRES.append({'date': D.isoformat(), 'cle': UNE['cle'], 'titre': UNE['titre']})
-    ecrit_json('titres.json', TITRES[-20:]); ecrit_json('etat.json', {'date': D.isoformat()})
+    ecrit_json('titres.json', TITRES[-20:]); ecrit_json('etat.json', {'date': D.isoformat(), 'v': VERSION})
 except Exception as e: log('cache :', e); traceback.print_exc()
 log('fini')
