@@ -1,5 +1,7 @@
 name: Sonde ponctuelle
 on: workflow_dispatch
+permissions:
+  contents: write
 jobs:
   sonde:
     runs-on: ubuntu-latest
@@ -8,5 +10,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q requests && python outils/sonde_skiradar.py
-      - uses: actions/upload-artifact@v4
-        with: { name: skiradar, path: skiradar.json }
+      - name: Garder le flux dans la branche sonde
+        run: |
+          mkdir -p /tmp/s && mv skiradar.json /tmp/s/ && cd /tmp/s && git init -q -b sonde && git add skiradar.json
+          git -c user.name=embellie -c user.email=embellie@users.noreply.github.com commit -qm "flux SkiRadar"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sonde
