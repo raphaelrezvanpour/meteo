@@ -1,0 +1,33 @@
+name: Cyclones
+# Toutes les 3 h : cyclones tropicaux en cours (GDACS, NHC), saisons et historique (IBTrACS), cartes et menaces sur l'outre-mer → branche cyclones (sans historique).
+# Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 6 h.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 */3 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: cyclones
+  cancel-in-progress: false
+jobs:
+  cyclones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests pandas pyshp global-land-mask
+      - name: Reprendre la branche cyclones (historique résumé, relevés des systèmes, états précédents)
+        run: |
+          mkdir -p sortie_cyclones && (git fetch -q --depth 1 origin cyclones && git archive FETCH_HEAD | tar -x -C sortie_cyclones) || echo "première fois, pas encore de branche cyclones"
+      - run: python outils/cyclones.py 2>&1 | tee journal_cyclones.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Publier sur la branche cyclones
+        run: |
+          cp journal_cyclones.txt sortie_cyclones/journal.txt
+          cd sortie_cyclones && git init -q -b cyclones && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Cyclones $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" cyclones:cyclones
