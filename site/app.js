@@ -219,7 +219,11 @@ let FETES = null, SM = null, LPN = null, VIVE = false;   // VIVE : relevés char
    z30 : la neige se mêle à la pluie (≥ 30 %), z80 : neige seule (≥ 80 %) ; recalée par l'écart mesuré aux stations proches (≈ 150 m par degré) */
 const lpnZ = (c, k) => { const L = LPN; if (!L) return null; const h = Math.round((ms(k) - L.t) / 36e5); if (h < 0 || h >= L.n) return null;
   const j = Math.round((L.la0 - c.la) / L.pas), i = Math.round((c.lo - L.lo0) / L.pas); if (j < 0 || i < 0 || j >= L.nj || i >= L.ni) return null;
-  const o = (h * 2) * L.nj * L.ni + j * L.ni + i, a = L.b[o], b = L.b[o + L.nj * L.ni]; if (a === 255) return null; return [a, b]; };
+  const P = L.nj * L.ni, o = (h * 2) * P + j * L.ni + i, a = L.b[o]; let b = L.b[o + P]; if (a === 255) return null;
+  // relief local trop bas pour voir la neige seule (sommets lissés par le modèle) : écart « pluie et neige » → « neige seule » des cellules voisines (≈ 30 km), 300 m à défaut
+  if (b === 254 && a < 254) { const g = []; for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const jj = j + dj, ii = i + di; if (jj < 0 || ii < 0 || jj >= L.nj || ii >= L.ni) continue; const q = (h * 2) * P + jj * L.ni + ii, x = L.b[q], y = L.b[q + P]; if (x < 254 && y < 254 && y >= x) g.push(y - x); }
+    g.sort((x, y) => x - y); b = Math.min(253, a + (g.length >= 3 ? g[g.length >> 1] : 15)); }
+  return [a, b]; };
 const lpnMG = (c, S, k0) => { if (!MG || !MG.stations || !S.r.slice(k0, k0 + 3).some(r => r >= .1)) return null; let b = null, bd = 30;
   for (const s of MG.stations) { const d = dkm(c.la, c.lo, s.la, s.lo); if (d < bd) { bd = d; b = s; } } if (!b || !b.lim) return null;
   const h = cl(Math.round((Date.now() - Date.parse(MG.run)) / 36e5) - 1, 0, b.lim.length - 1), L = Math.round(b.lim[h] / 50) * 50, z = zde(c) ?? b.z[b.z.length - 1];
