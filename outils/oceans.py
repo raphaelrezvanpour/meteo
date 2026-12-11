@@ -1,0 +1,858 @@
+"""Température des océans : données du jour pour la page « Océans » d'Embellie.
+
+Source : NOAA OISST v2.1 (grille 0,25°, quotidienne) via ERDDAP ; courbes du monde et de l'Atlantique Nord : Climate Reanalyzer
+(Université du Maine, même jeu OISST). « D'habitude » = moyenne du même jour de 1991 à 2020.
+
+Entrées : le dossier de cache (branche « oceans » reprise par le workflow) ; sortie : jour.json + cartes .webp + cache mis à jour.
+Usage : python outils/oceans.py [--synthetique]   (le mode synthétique fabrique de fausses données pour tester sans réseau)
+Variables : OCEANS_SORTIE (défaut sortie_oceans), OCEANS_CACHE (défaut <sortie>/cache), OCEANS_DATE (AAAA-MM-JJ, pour forcer le jour).
+"""
+import datetime as dt, io, json, math, os, sys, time, traceback, urllib.parse
+import numpy as np
+from scipy import ndimage
+from PIL import Image
+
+SYNTH = '--synthetique' in sys.argv
+SORTIE = os.environ.get('OCEANS_SORTIE', 'sortie_oceans')
+CACHE = os.environ.get('OCEANS_CACHE', os.path.join(SORTIE, 'cache'))
+os.makedirs(SORTIE, exist_ok=True); os.makedirs(CACHE, exist_ok=True)
+T0 = time.time()
+def log(*a): print(f'[{time.time() - T0:6.1f} s]', *a, flush=True)
+
+ERDDAP = ['https://coastwatch.pfeg.noaa.gov/erddap', 'https://upwell.pfeg.noaa.gov/erddap']
+DS = {'nrt': ['ncdcOisst21NrtAgg_LonPM180', 'ncdcOisst21NrtAgg'], 'fin': ['ncdcOisst21Agg_LonPM180', 'ncdcOisst21Agg']}
+CR = 'https://climatereanalyzer.org/clim/sst_daily/json/'
+MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
+NB = ' '
+def fr(v, n=1): return f'{v:.{n}f}'.replace('.', ',').replace('-', '−')
+def sg(v, n=1): return ('+' if round(v, n) > 0 else '') + fr(v, n) if round(v, n) != 0 else fr(0, n)
+def r2(v, n=2): return None if v is None or not np.isfinite(v) else round(float(v), n) + 0.0
+def jm(d): return f'{d.day if d.day > 1 else "1er"} {MOIS[d.month - 1]}'
+
+# ====================================================================== accès aux données
+import requests
+SES = requests.Session(); SES.headers['User-Agent'] = 'Embellie-oceans (github.com/raphaelrezvanpour/meteo)'
+_DSOK = {}
+def _get(url, timeout=300, essais=4):
+    err = None
+    for i in range(essais):
+        try:
+            r = SES.get(url, timeout=timeout)
+            if r.status_code == 200: return r
+            err = f'HTTP {r.status_code} {r.text[:200]!r}'
+            if r.status_code in (400, 404): break
+        except Exception as e: err = repr(e)
+        time.sleep(4 * (i + 1))
+    raise RuntimeError(f'{url[:160]} : {err}')
+
+def _lit_nc(b):
+    from scipy.io import netcdf_file
+    f = netcdf_file(io.BytesIO(b), mmap=False); out = {}
+    for k, v in f.variables.items():
+        a = np.array(v.data, dtype=np.float64)
+        att = v._attributes
+        for fk in ('_FillValue', 'missing_value'):
+            if fk in att: a[a == np.asarray(att[fk]).astype(np.float64).ravel()[0]] = np.nan
+        if 'scale_factor' in att: a = a * float(att['scale_factor'])
+        if 'add_offset' in att: a = a + float(att['add_offset'])
+        out[k] = a
+    return out
+
+def ds_id(kind):
+    """identifiant ERDDAP qui répond, et si ses longitudes vont de −180 à 180"""
+    if kind in _DSOK: return _DSOK[kind]
+    for base in ERDDAP:
+        for d in DS[kind]:
+            try:
+                r = _get(f'{base}/griddap/{d}.json?' + urllib.parse.quote('time[0],time[last]', safe=','), 60, 2)
+                rows = r.json()['table']['rows']
+                t = [dt.date.fromisoformat(x[0][:10]) for x in (rows if len(rows) > 1 else rows)]
+                _DSOK[kind] = (base, d, d.endswith('PM180'), t[0], t[-1])
+                log(f'ERDDAP {kind} : {base} {d} du {t[0]} au {t[-1]}')
+                return _DSOK[kind]
+            except Exception as e: log('  pas', d, 'sur', base, ':', str(e)[:160])
+    raise RuntimeError(f'aucun jeu ERDDAP {kind}')
+
+def _premier_dernier(kind):
+    base, d, pm, t0, t1 = ds_id(kind); return t0, t1
+
+def erddap(kind, vars_, d0, d1, tpas=1, pas=1, box=None):
+    """champ (temps, lat, lon) ; lat croissantes, lon de −180 à 180 ; box = (lat0, lat1, lon0, lon1) en degrés"""
+    if SYNTH: return synth_champ(vars_, d0, d1, tpas, pas, box)
+    base, d, pm, _, _ = ds_id(kind)
+    la0, la1, lo0, lo1 = box or (-89.875, 89.875, -179.875, 179.875)
+    if not pm: lo0, lo1 = (0.125, 359.875)   # grille 0-360 : on prend tout et on découpe après
+    sel = f'[({d0.isoformat()}T12:00:00Z):{tpas}:({d1.isoformat()}T12:00:00Z)][(0.0)][({la0}):{pas}:({la1})][({lo0}):{pas}:({lo1})]'
+    q = ','.join(v + sel for v in vars_)
+    url = f'{base}/griddap/{d}.nc?' + urllib.parse.quote(q, safe=',')
+    t = time.time(); r = _get(url, 600)
+    o = _lit_nc(r.content)
+    lat, lon = o['latitude'], o['longitude']
+    tt = [dt.date(1970, 1, 1) + dt.timedelta(seconds=float(s)) for s in np.atleast_1d(o['time'])]
+    res = {'dates': tt, 'lat': lat, 'lon': lon}
+    for v in vars_: res[v] = o[v][:, 0] if o[v].ndim == 4 else o[v]
+    if not pm:
+        lon2 = np.where(lon > 180, lon - 360, lon); k = np.argsort(lon2); res['lon'] = lon2[k]
+        for v in vars_: res[v] = res[v][..., k]
+        if box:
+            m = (res['lon'] >= box[2] - 1e-6) & (res['lon'] <= box[3] + 1e-6); res['lon'] = res['lon'][m]
+            for v in vars_: res[v] = res[v][..., m]
+    log(f'  {d} {",".join(vars_)} {d0}→{d1} pas {pas} : {len(r.content) / 1e6:.1f} Mo en {time.time() - t:.0f} s')
+    return res
+
+def champ(vars_, d0, d1, tpas=1, pas=1, box=None):
+    """découpe la période entre le jeu définitif et le jeu « temps quasi réel » et recolle"""
+    if SYNTH: return synth_champ(vars_, d0, d1, tpas, pas, box)
+    f0, f1 = _premier_dernier('fin')
+    parts = []
+    if d0 <= f1: parts.append(erddap('fin', vars_, d0, min(d1, f1), tpas, pas, box))
+    if d1 > f1:
+        s = max(d0, f1 + dt.timedelta(days=1))
+        if tpas > 1 and d0 <= f1:   # garder le même rythme d'échantillonnage
+            n = (s - d0).days; s = d0 + dt.timedelta(days=math.ceil(n / tpas) * tpas)
+        if s <= d1:
+            n0, n1 = _premier_dernier('nrt'); s = max(s, n0)
+            if s <= min(d1, n1): parts.append(erddap('nrt', vars_, s, min(d1, n1), tpas, pas, box))
+    if not parts: raise RuntimeError(f'pas de données du {d0} au {d1}')
+    if len(parts) == 1: return parts[0]
+    res = {'dates': parts[0]['dates'] + parts[1]['dates'], 'lat': parts[0]['lat'], 'lon': parts[0]['lon']}
+    for v in vars_:
+        if all(v in p for p in parts): res[v] = np.concatenate([p[v] for p in parts], 0)
+    return res
+
+def dernier_jour():
+    if SYNTH: return dt.date.fromisoformat(os.environ.get('OCEANS_DATE', '2026-12-10'))
+    if os.environ.get('OCEANS_DATE'): return dt.date.fromisoformat(os.environ['OCEANS_DATE'])
+    n0, n1 = _premier_dernier('nrt'); return n1
+
+# ---------------------------------------------------------------------- données synthétiques (tests hors ligne)
+_GLM = None
+def terre_cases(lat, lon):
+    global _GLM
+    try:
+        if _GLM is None:
+            from global_land_mask import globe; _GLM = globe
+        LA, LO = np.meshgrid(lat, lon, indexing='ij'); return _GLM.is_land(np.clip(LA, -89.99, 89.99), np.clip(LO, -179.999, 179.999))
+    except Exception:
+        return np.zeros((len(lat), len(lon)), bool)
+def synth_champ(vars_, d0, d1, tpas, pas, box):
+    la0, la1, lo0, lo1 = box or (-89.875, 89.875, -179.875, 179.875)
+    lat = np.arange(-89.875, 90, .25)[::pas]; lon = np.arange(-179.875, 180, .25)[::pas]
+    lat = lat[(lat >= la0 - 1e-6) & (lat <= la1 + 1e-6)]; lon = lon[(lon >= lo0 - 1e-6) & (lon <= lo1 + 1e-6)]
+    dates = []; d = d0
+    while d <= d1: dates.append(d); d += dt.timedelta(days=tpas)
+    LA, LO = np.meshgrid(lat, lon, indexing='ij'); land = terre_cases(lat, lon)
+    res = {'dates': dates, 'lat': lat, 'lon': lon}
+    S, A, I = [], [], []
+    for d in dates:
+        doy = d.timetuple().tm_yday; ph = np.cos(2 * np.pi * (doy - 45) / 365.25)
+        base = 28 * np.cos(np.radians(LA)) ** 1.6 - 1.8 + 3.5 * ph * np.sign(LA) * np.sin(np.radians(np.abs(LA))) ** .7
+        rnd = np.random.default_rng(d.toordinal())
+        tend = .018 * (d.year - 2005) + .6 * np.exp(-((LA - 40) ** 2 / 60 + (LO + 62) ** 2 / 120)) * (d.year >= 2026) * min(1, max(0, (doy - 300) / 20))
+        bruit = ndimage.gaussian_filter(rnd.normal(0, 1, LA.shape), 3 / pas) * 2.2
+        s = np.maximum(base + tend + bruit * .3, -1.8); s[land] = np.nan
+        S.append(s); A.append(s - (base - .15)); I.append(np.where(LA > 72, .9, np.where(LA < -66, .8, 0.)) * ~land)
+    if 'sst' in vars_: res['sst'] = np.array(S)
+    if 'anom' in vars_: res['anom'] = np.array(A)
+    if 'ice' in vars_: res['ice'] = np.array(I)
+    return res
+def synth_cr(nom):
+    out = []
+    for y in range(1982, 2027):
+        k = np.arange(366 if y % 4 == 0 else 365); b = (20.4 if 'world' in nom else 22.3) + (.35 if 'world' in nom else 1.8) * np.cos(2 * np.pi * (k - 70) / 365) + .015 * (y - 2005)
+        if y == 2026: b = b[:343]
+        out.append({'name': str(y), 'data': [round(float(x), 2) for x in b]})
+    out.append({'name': '1991-2020 mean', 'data': [round(float(20.4 + .35 * np.cos(2 * np.pi * (k - 70) / 365)), 2) for k in range(366)]})
+    return out
+
+# ====================================================================== grilles, zones, masques
+LAT4 = np.arange(-89.875, 90, .25); LON4 = np.arange(-179.875, 180, .25)
+def cosw(lat): return np.cos(np.radians(lat))[:, None]
+def lon360(lo): return np.where(lo < 0, lo + 360, lo)
+
+def masque(z, LA, LO):
+    L3 = lon360(LO)
+    if z == 'monde': return (LA >= -60) & (LA <= 60)
+    if z == 'natl': return (LA >= 0) & (LA <= 60) & (LO >= -80) & (LO <= 0) & ~((LA < 30) & (LO < -78) & (LA > 7))   # 0-60° N, 80° O-0° (comme Climate Reanalyzer)
+    if z == 'med': return (LA >= 30) & (LA <= 46) & (LO >= -5.5) & (LO <= 36.5) & ~((LO < 3) & (LA > 43.3)) & ~((LO > 26.5) & (LA > 40.3))
+    if z == 'manche': return (LA >= 48.4) & (LA <= 61) & (LO >= -6) & (LO <= 9.8) & ~((LO < -2) & (LA > 52)) & ~((LO > 7.5) & (LA > 56.8))   # Manche et mer du Nord
+    if z == 'paci': return (LA >= -60) & (LA <= 60) & (L3 >= 120) & (L3 <= 290) & ~((LA > 8) & (L3 > 262)) & ~((LA > -6) & (LA < 25) & (L3 < 128) & (L3 > 120) & False)
+    if z == 'indien': return (LA >= -60) & (LA <= 30) & (LO >= 20) & (LO <= 120) & ~((LA > 12) & (LO < 44)) & ~((LA > 23) & (LO < 58)) & ~((LA > -8) & (LO > 100))
+    if z == 'poles': return (LA >= 66.5) | (LA <= -60)
+    if z == 'arct': return LA >= 66.5
+    if z == 'aust': return LA <= -50
+    if z == 'mer_manche': return (LA >= 48.3) & (LA <= 51.2) & (LO >= -5.7) & (LO <= 2.6) & ~((LA > 50.3) & (LO < -4))
+    if z == 'mer_gasc': return (LA >= 43.3) & (LA <= 48.2) & (LO >= -6.5) & (LO <= -1)
+    if z == 'mer_med': return masque('med', LA, LO)
+    raise KeyError(z)
+def moyenne(f, lat, lon, z, w=None):
+    LA, LO = np.meshgrid(lat, lon, indexing='ij'); m = masque(z, LA, LO) & np.isfinite(f)
+    if not m.any(): return np.nan
+    ww = np.broadcast_to(cosw(lat), f.shape)[m]; return float((f[m] * ww).sum() / ww.sum())
+
+ZONES = {  # sujet, genre (m/f), nombre (s/p), sous-titre, nom court pour les étiquettes
+    'monde': ('Les océans', 'm', 'p', 'Tous les océans, entre 60° S et 60° N', 'Le monde'),
+    'natl': ('L’Atlantique Nord', 'm', 's', 'De l’équateur au sud du Groenland', 'Atlantique Nord'),
+    'med': ('La Méditerranée', 'f', 's', 'De Gibraltar au Levant', 'Méditerranée'),
+    'manche': ('La Manche et la mer du Nord', 'f', 'p', 'De Brest à la Norvège', 'Manche et mer du Nord'),
+    'paci': ('Le Pacifique', 'm', 's', 'Le plus grand océan, entre 60° S et 60° N', 'Pacifique'),
+    'indien': ('L’océan Indien', 'm', 's', 'De l’Afrique à l’Australie', 'Océan Indien'),
+    'poles': ('Les eaux polaires', 'f', 'p', 'Océan Arctique et océan Austral', 'Pôles')}
+BBOX = {'monde': [-180, -70, 180, 75], 'natl': [-98, 0, 12, 68], 'med': [-7, 29.5, 37.5, 46.5], 'manche': [-16, 45, 20, 61],
+        'paci': [120, -60, 290, 62], 'indien': [18, -55, 122, 30]}   # [lon0, lat0, lon1, lat1] ; paci en longitudes 0-360
+ETIQ = [('Pacifique', -12, -100, 'paci'), ('Atlantique Nord', 24, -40, 'natl'), ('Océan Indien', -22, 72, 'indien'), ('Méditerranée', 35, 19, 'med'),
+        ('Manche et mer du Nord', 51, 0, 'manche'), ('Océan Austral', -48, 40, 'aust')]
+POINTS = {
+    'monde': [],
+    'natl': [('Au large de New York', 40.5, -64), ('Sud du Groenland', 57, -38), ('Açores', 38, -28), ('Mer des Caraïbes', 16, -70), ('Golfe de Gascogne', 45.5, -5)],
+    'med': [('Mer d’Alboran', 36, -3.5), ('Golfe du Lion', 42.8, 4.2), ('Baléares', 39.3, 2.5), ('Mer Tyrrhénienne', 40, 12), ('Mer Ionienne', 37, 18.5), ('Mer Égée', 38, 25)],
+    'manche': [('Mer d’Iroise', 48.4, -5.3), ('Manche centrale', 50, -2), ('Pas de Calais', 51, 1.6), ('Mer du Nord', 55, 3), ('Côte norvégienne', 58.5, 5)],
+    'paci': [('Au large du Japon', 37, 146), ('Golfe d’Alaska', 56, -145), ('Pacifique équatorial', 0, -140), ('Au large du Pérou', -10, -82), ('Mer de Corail', -17, 155)],
+    'indien': [('Mer d’Arabie', 15, 64), ('Golfe du Bengale', 14, 88), ('Au large de Madagascar', -20, 52), ('Océan Indien central', -10, 75), ('Ouest de l’Australie', -26, 108)],
+    'poles': [('Mer de Barents', 74, 40), ('Mer de Beaufort', 73, -140), ('Mer de Weddell', -66, -40), ('Mer de Ross', -72, -175)]}
+MERS = [('manche', 'La Manche', 'de Brest à Dunkerque', 'mer_manche', (49.8, -2.5)), ('gasc', 'L’Atlantique', 'golfe de Gascogne', 'mer_gasc', (45.8, -3.5)),
+        ('med', 'La Méditerranée', 'toute la mer', 'mer_med', (41.5, 6))]
+PLAGES = [('Dunkerque', 'Nord', 51.06, 2.35), ('Boulogne-sur-Mer', 'Pas-de-Calais', 50.73, 1.58), ('Le Touquet', 'Pas-de-Calais', 50.52, 1.56), ('Dieppe', 'Seine-Maritime', 49.94, 1.06),
+          ('Le Havre', 'Seine-Maritime', 49.49, 0.07), ('Deauville', 'Calvados', 49.37, 0.06), ('Cherbourg', 'Manche', 49.66, -1.62), ('Granville', 'Manche', 48.84, -1.62),
+          ('Saint-Malo', 'Ille-et-Vilaine', 48.66, -2.04), ('Perros-Guirec', 'Côtes-d’Armor', 48.83, -3.47), ('Roscoff', 'Finistère', 48.73, -3.99), ('Brest', 'Finistère', 48.36, -4.6),
+          ('Douarnenez', 'Finistère', 48.1, -4.37), ('Concarneau', 'Finistère', 47.86, -3.93), ('Lorient', 'Morbihan', 47.7, -3.42), ('Quiberon', 'Morbihan', 47.47, -3.13),
+          ('La Baule', 'Loire-Atlantique', 47.27, -2.43), ('Les Sables-d’Olonne', 'Vendée', 46.49, -1.8), ('Île de Ré', 'Charente-Maritime', 46.2, -1.5), ('La Rochelle', 'Charente-Maritime', 46.15, -1.25),
+          ('Royan', 'Charente-Maritime', 45.61, -1.05), ('Lacanau', 'Gironde', 45.0, -1.22), ('Arcachon', 'Gironde', 44.64, -1.26), ('Hossegor', 'Landes', 43.66, -1.46),
+          ('Biarritz', 'Pays basque', 43.48, -1.58), ('Hendaye', 'Pays basque', 43.38, -1.8), ('Argelès-sur-Mer', 'Pyrénées-Orientales', 42.55, 3.06), ('Collioure', 'Pyrénées-Orientales', 42.52, 3.11),
+          ('Narbonne-Plage', 'Aude', 43.16, 3.2), ('Sète', 'Hérault', 43.39, 3.7), ('La Grande-Motte', 'Hérault', 43.55, 4.08), ('Marseille', 'Provence', 43.28, 5.33),
+          ('La Ciotat', 'Provence', 43.17, 5.6), ('Toulon', 'Var', 43.09, 5.93), ('Hyères', 'Var', 43.07, 6.15), ('Saint-Tropez', 'Var', 43.27, 6.66),
+          ('Cannes', 'Côte d’Azur', 43.54, 7.02), ('Nice', 'Côte d’Azur', 43.68, 7.27), ('Menton', 'Côte d’Azur', 43.77, 7.51), ('Ajaccio', 'Corse', 41.91, 8.72),
+          ('Calvi', 'Corse', 42.57, 8.74), ('Bastia', 'Corse', 42.7, 9.47), ('Porto-Vecchio', 'Corse', 41.58, 9.32), ('Bonifacio', 'Corse', 41.38, 9.16)]
+# mers nommées pour baptiser les vagues de chaleur : nom, lat, lon, « où », locatif
+NOMMEES = [('Atlantique Nord-Ouest', 40, -62, 'au large de New York et de la Nouvelle-Écosse', 'dans l’Atlantique Nord-Ouest'),
+           ('Mer du Labrador', 58, -54, 'entre le Canada et le Groenland', 'en mer du Labrador'),
+           ('Atlantique Nord-Est', 50, -20, 'au large de l’Irlande et de la Bretagne', 'dans l’Atlantique Nord-Est'),
+           ('Golfe de Gascogne', 45.5, -4, 'de la Bretagne au Pays basque', 'dans le golfe de Gascogne'),
+           ('Méditerranée occidentale', 40, 5, 'des Baléares à la Corse', 'en Méditerranée occidentale'),
+           ('Méditerranée orientale', 34, 25, 'de la Grèce au Levant', 'en Méditerranée orientale'),
+           ('Mer du Nord', 56, 3, 'entre la Grande-Bretagne et la Norvège', 'en mer du Nord'),
+           ('Mer de Norvège', 68, 5, 'au large de la Norvège', 'en mer de Norvège'),
+           ('Mer de Barents', 74, 40, 'au nord de la Scandinavie et de la Russie', 'en mer de Barents'),
+           ('Golfe du Mexique', 25, -90, 'entre le Mexique et la Floride', 'dans le golfe du Mexique'),
+           ('Mer des Caraïbes', 15, -75, 'des Antilles à l’Amérique centrale', 'en mer des Caraïbes'),
+           ('Atlantique tropical', 12, -35, 'entre l’Afrique et le Brésil', 'dans l’Atlantique tropical'),
+           ('Golfe de Guinée', 0, 3, 'au large de l’Afrique de l’Ouest', 'dans le golfe de Guinée'),
+           ('Atlantique Sud', -30, -20, 'entre l’Amérique du Sud et l’Afrique', 'dans l’Atlantique Sud'),
+           ('Au large de l’Argentine', -45, -55, 'de l’Uruguay à la Patagonie', 'au large de l’Argentine'),
+           ('Au large de l’Afrique du Sud', -37, 20, 'autour du cap de Bonne-Espérance', 'au large de l’Afrique du Sud'),
+           ('Pacifique Nord-Est', 35, -130, 'au large de la Californie', 'dans le Pacifique Nord-Est'),
+           ('Golfe d’Alaska', 54, -145, 'au sud de l’Alaska', 'dans le golfe d’Alaska'),
+           ('Mer de Béring', 58, -178, 'entre la Sibérie et l’Alaska', 'en mer de Béring'),
+           ('Pacifique Nord', 40, -170, 'au milieu du Pacifique Nord', 'dans le Pacifique Nord'),
+           ('Pacifique Nord-Ouest', 37, 150, 'au large du Japon', 'au large du Japon'),
+           ('Mer du Japon', 40, 135, 'entre le Japon et la Corée', 'en mer du Japon'),
+           ('Mer de Chine', 15, 114, 'du Viêt Nam aux Philippines', 'en mer de Chine'),
+           ('Pacifique équatorial', 0, -140, 'le long de l’équateur', 'dans le Pacifique équatorial'),
+           ('Pacifique tropical Ouest', 5, 160, 'de l’Indonésie à la Micronésie', 'dans le Pacifique tropical Ouest'),
+           ('Pacifique Sud-Est', -25, -90, 'au large du Pérou et du Chili', 'dans le Pacifique Sud-Est'),
+           ('Polynésie', -18, -145, 'autour de Tahiti', 'en Polynésie'),
+           ('Pacifique Sud', -40, -140, 'au milieu du Pacifique Sud', 'dans le Pacifique Sud'),
+           ('Mer de Tasman', -38, 160, 'entre l’Australie et la Nouvelle-Zélande', 'en mer de Tasman'),
+           ('Mer de Corail', -16, 155, 'au large du nord-est de l’Australie', 'en mer de Corail'),
+           ('Mer d’Arabie', 15, 63, 'entre l’Afrique et l’Inde', 'en mer d’Arabie'),
+           ('Golfe du Bengale', 14, 88, 'entre l’Inde et la Birmanie', 'dans le golfe du Bengale'),
+           ('Océan Indien central', -10, 78, 'au sud de l’Inde', 'au centre de l’océan Indien'),
+           ('Au large de Madagascar', -22, 52, 'autour de Madagascar et de La Réunion', 'au large de Madagascar'),
+           ('Ouest de l’Australie', -28, 108, 'au large de Perth', 'à l’ouest de l’Australie'),
+           ('Océan Indien Sud', -38, 80, 'entre l’Afrique du Sud et l’Australie', 'dans le sud de l’océan Indien'),
+           ('Océan Austral', -58, 30, 'autour de l’Antarctique', 'dans l’océan Austral'),
+           ('Mer de Ross', -70, -175, 'au sud de la Nouvelle-Zélande', 'en mer de Ross'),
+           ('Mer de Weddell', -68, -40, 'au sud de l’Atlantique', 'en mer de Weddell'),
+           ('Océan Arctique', 80, 0, 'autour du pôle Nord', 'dans l’océan Arctique')]
+NIV = ['', 'Modérée', 'Forte', 'Sévère', 'Extrême']
+
+def accord(z, adj):   # adj « chaud »/« froid »
+    _, g, n, _, _ = ZONES[z] if z in ZONES else (None, 'f', 's', None, None)
+    return adj + ('e' if g == 'f' else '') + ('s' if n == 'p' else '')
+def verbe(z, s, p): return p if ZONES.get(z, (0, 'f', 's'))[2] == 'p' else s
+
+# ====================================================================== JSON-cache
+def lit_json(f, defaut):
+    try: return json.load(open(os.path.join(CACHE, f), encoding='utf-8'))
+    except Exception: return defaut
+def ecrit_json(f, o):
+    json.dump(o, open(os.path.join(CACHE, f), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+
+def date_annee(d, y):
+    try: return d.replace(year=y)
+    except ValueError: return d.replace(year=y, day=28)
+def j365(d):
+    """indice 0..364 du jour dans une année de 365 jours (le 29 février compte comme le 28)"""
+    k = d.timetuple().tm_yday - 1
+    if d.month > 2 and d.year % 4 == 0 and (d.year % 100 or d.year % 400 == 0): k -= 1
+    return min(k, 364)
+
+# ====================================================================== 1. le jour à traiter et l'état gardé
+D = dernier_jour(); Y = D.year
+log('jour traité :', D)
+etat = lit_json('etat.json', {})
+dernier = dt.date.fromisoformat(etat['date']) if etat.get('date') else None
+a_cache = os.path.exists(os.path.join(CACHE, 'vagues.npz'))
+manque = 30 if dernier is None or not a_cache or (D - dernier).days > 30 or (D - dernier).days < 0 else max(1, (D - dernier).days)
+if dernier == D and a_cache: manque = 1   # rejoué le même jour : on recalcule seulement le jour
+log('jours à rattraper pour les vagues de chaleur :', manque)
+
+# ====================================================================== 2. champs du jour et de la veille (0,25°)
+try: J = champ(['sst', 'anom', 'ice'], D - dt.timedelta(days=1), D)
+except Exception as e:
+    log('sans écart officiel ni glace :', str(e)[:200]); J = champ(['sst'], D - dt.timedelta(days=1), D)
+    J['anom'] = np.full_like(J['sst'], np.nan); J['ice'] = np.zeros_like(J['sst'])
+if len(J['dates']) < 2: raise SystemExit('pas de données pour la veille et le jour')
+lat, lon = J['lat'], J['lon']
+SST, SST_h = J['sst'][-1], J['sst'][-2]
+ANOM, ANOM_h = J['anom'][-1], J['anom'][-2]
+ICE = np.nan_to_num(J['ice'][-1])
+log('champ du jour :', SST.shape, f'{np.nanmin(SST):.1f} à {np.nanmax(SST):.1f} °C')
+
+# ====================================================================== 3. le même jour de 1982 à l'an dernier (1°) : normale 1991-2020, 90e centile, classement
+FEN = 5
+d_debut = manque + FEN
+ANS_CLIM = range(1991, 2021)
+CLIM = {}   # année -> (dates, champs (jours, lat1, lon1))
+JOUR_ANS = {}   # année -> champ 1° du jour D
+for y in range(1982, Y):
+    dd = date_annee(D, y)
+    try:
+        if y in ANS_CLIM:
+            r = champ(['sst'], dd - dt.timedelta(days=d_debut), dd + dt.timedelta(days=FEN), 1, 4)
+            CLIM[y] = (r['dates'], r['sst'].astype(np.float32)); lat1, lon1 = r['lat'], r['lon']
+            k = [i for i, x in enumerate(r['dates']) if x == dd]
+            if k: JOUR_ANS[y] = r['sst'][k[0]]
+        else:
+            r = champ(['sst'], dd, dd, 1, 4); JOUR_ANS[y] = r['sst'][0]; lat1, lon1 = r['lat'], r['lon']
+    except Exception as e: log('  année', y, 'manquante :', str(e)[:200])
+log(f'normale : {len(CLIM)} années, classement : {len(JOUR_ANS)} années')
+
+def normale(d):
+    """moyenne et 90e centile 1991-2020 du jour d (fenêtre ±5 jours), grille 1°"""
+    pile = []
+    for y, (dates, f) in CLIM.items():
+        c = date_annee(d, y)
+        k = [i for i, x in enumerate(dates) if abs((x - c).days) <= FEN]
+        if k: pile.append(f[k])
+    P = np.concatenate(pile, 0)
+    return np.nanmean(P, 0), np.nanpercentile(P, 90, axis=0)
+
+M_j, P90_j = normale(D); M_h, _ = normale(D - dt.timedelta(days=1))
+# écart à 1991-2020 en 0,25° : l'écart officiel (autre période de référence) corrigé d'un décalage lisse calculé en 1°
+def lisse_trous(a, s=1.2):
+    m = np.isfinite(a)
+    if not m.any(): return np.zeros_like(a)
+    idx = ndimage.distance_transform_edt(~m, return_distances=False, return_indices=True)
+    b = a[tuple(idx)]; return ndimage.gaussian_filter(b, s, mode=['nearest', 'wrap'])
+def ecart(sst, anom, M):
+    if anom is None or not np.isfinite(anom).any():
+        up = ndimage.zoom(lisse_trous(M, .6), 4, order=1); return sst - up
+    off = lisse_trous((sst - anom)[::4, ::4] - M)
+    up = ndimage.zoom(off, 4, order=1)
+    return anom - up
+A = ecart(SST, ANOM, M_j); A_h = ecart(SST_h, ANOM_h, M_h)
+log(f'écart du jour : moyenne mondiale {moyenne(A, lat, lon, "monde"):+.2f} °C')
+
+# ====================================================================== 4. zones : valeur du jour, veille, classement
+def rang(z, val_sous_ech):
+    vals = []
+    for y, f in JOUR_ANS.items():
+        v = moyenne(f, lat1, lon1, z)
+        if np.isfinite(v): vals.append((v, y))
+    vals.append((val_sous_ech, Y)); vals.sort(reverse=True)
+    r = [i for i, (v, y) in enumerate(vals) if y == Y][0] + 1
+    prec = [y for v, y in vals if y != Y][:1]
+    return [r, len(vals)], (prec[0] if prec else None), vals
+Z = {}
+for z in list(ZONES) + ['arct', 'aust']:
+    try:
+        t, th = moyenne(SST, lat, lon, z), moyenne(SST_h, lat, lon, z)
+        a = moyenne(A, lat, lon, z); a_h = moyenne(A_h, lat, lon, z)
+        rg, prec, vals = rang(z, moyenne(SST[::4, ::4], lat1, lon1, z))
+        Z[z] = dict(t=t, a=a, d=t - th, da=a - a_h, rang=rg, prec=prec, vals=vals)
+        log(f'  {z:7s} {t:6.2f} °C  écart {a:+.2f}  depuis hier {t - th:+.2f}  rang {rg}')
+    except Exception as e: log('  zone', z, ':', e); traceback.print_exc()
+
+# ====================================================================== 5. vagues de chaleur marines (1°)
+LA1, LO1 = np.meshgrid(lat1, lon1, indexing='ij')
+mhw = {}
+try:
+    p = os.path.join(CACHE, 'vagues.npz')
+    if os.path.exists(p) and manque < 30:
+        q = np.load(p); mhw = {k: q[k] for k in q.files}
+        if dernier == D:   # même jour rejoué : repartir de l'état de la veille
+            mhw = {k: q['h_' + k] for k in ('duree', 'trou', 'cat', 'lab')} if 'h_duree' in q.files else {}
+except Exception as e: log('état des vagues illisible :', e)
+if not mhw or mhw['duree'].shape != LA1.shape:
+    mhw = {'duree': np.zeros(LA1.shape, np.int16), 'trou': np.zeros(LA1.shape, np.int8), 'cat': np.zeros((30,) + LA1.shape, np.int8),
+           'lab': np.zeros(LA1.shape, np.int16)}
+    if manque < 30: log('  pas d’état de la veille : les durées repartent de zéro (le prochain passage complet les reconstruira)')
+VEILLE = {('h_' + k): v.copy() for k, v in mhw.items()}
+jours_a_faire = [D - dt.timedelta(days=k) for k in range(manque - 1, -1, -1)]
+if len(jours_a_faire) > 1:
+    H = champ(['sst'], jours_a_faire[0], D, 1, 4); HJ = dict(zip(H['dates'], H['sst']))
+else: HJ = {D: SST[::4, ::4]}
+for d in jours_a_faire:
+    if d not in HJ: log('  jour manquant pour les vagues :', d); continue
+    T = HJ[d]; M, P90 = (M_j, P90_j) if d == D else normale(d)
+    dep = T > P90
+    mhw['duree'] = np.where(dep, mhw['duree'] + 1, np.where(mhw['trou'] < 2, mhw['duree'], 0)).astype(np.int16)
+    mhw['trou'] = np.where(dep, 0, np.minimum(mhw['trou'] + 1, 9)).astype(np.int8)
+    ratio = (T - M) / np.maximum(P90 - M, .05)
+    cat = np.where(dep & (mhw['duree'] >= 5), np.clip(np.floor(ratio), 1, 4), 0).astype(np.int8)
+    mhw['cat'] = np.concatenate([mhw['cat'][1:], cat[None]], 0)
+ACT = mhw['cat'][-1] > 0
+AIRE = 12364 * np.cos(np.radians(LA1))   # km² d'une case de 1°
+
+def etiquettes_vagues(act):
+    lab, n = ndimage.label(act, structure=np.ones((3, 3)))
+    # recoller les zones qui traversent la ligne de changement de date
+    for i in range(lab.shape[0]):
+        a, b = lab[i, 0], lab[i, -1]
+        if a and b and a != b: lab[lab == b] = a
+    return lab
+def nomme(la, lo, deja):
+    dist = [((la - y) ** 2 + (((lo - x + 180) % 360 - 180) * np.cos(np.radians(la))) ** 2, i) for i, (_, y, x, _, _) in enumerate(NOMMEES)]
+    for _, i in sorted(dist):
+        if NOMMEES[i][0] not in deja: return NOMMEES[i]
+    return NOMMEES[sorted(dist)[0][1]]
+VAGUES, LISTE_V, REG = [], [], lit_json('vagues.json', {})
+if dernier == D and isinstance(REG.get('h'), dict): REG = REG['h']   # même jour rejoué : comparer à la veille
+REG_OLD = {k: v for k, v in REG.items() if k != 'h'}
+try:
+    lab = etiquettes_vagues(ACT); ids = [i for i in np.unique(lab) if i]
+    hier_lab = mhw.get('lab', np.zeros_like(lab)); reg_h = REG.get('liste', [])
+    amas = []
+    for i in ids:
+        m = lab == i; aire = float(AIRE[m].sum())
+        if aire < 350_000: continue
+        w = AIRE[m]; la = float((LA1[m] * w).sum() / w.sum()); ang = np.radians(LO1[m]); lo = float(np.degrees(np.arctan2((np.sin(ang) * w).sum(), (np.cos(ang) * w).sum())))
+        c = mhw['cat'][-1][m]; niv = max(k for k in range(1, 5) if (c >= k).mean() >= .15)
+        an = (HJ[D] - M_j)[m]; a90 = float(np.nanpercentile(an, 90))
+        jours = int(np.percentile(mhw['duree'][m], 75))
+        s30 = [int(round(np.percentile(mhw['cat'][k][m], 75))) for k in range(30)]
+        ov = hier_lab[m]; ov = ov[ov > 0]; idh = int(np.bincount(ov).argmax()) if len(ov) else 0
+        amas.append(dict(m=m, aire=aire, la=la, lo=lo, niv=niv, a=a90, jours=jours, s30=s30, idh=idh, score=aire * (1 + niv)))
+    amas.sort(key=lambda x: -x['score'])
+    pris, nouv_lab, nouv_reg = set(), np.zeros_like(lab), []
+    for k, x in enumerate(amas):
+        prev = next((r for r in reg_h if r['id'] == x['idh']), None) if x['idh'] else None
+        if prev and prev['nom'] not in pris: nom = next(n for n in NOMMEES if n[0] == prev['nom']) if any(n[0] == prev['nom'] for n in NOMMEES) else nomme(x['la'], x['lo'], pris)
+        else: nom = nomme(x['la'], x['lo'], pris)
+        pris.add(nom[0]); idn = k + 1; nouv_lab[x['m']] = idn
+        if x['jours'] <= 7 and not prev: et = 'commence'
+        elif prev and x['aire'] > prev['aire'] * 1.08: et = 's’étend'
+        elif prev and (x['aire'] < prev['aire'] * .92 or x['a'] < prev.get('a', x['a']) - .15): et = 'faiblit'
+        elif x['jours'] <= 7: et = 'commence'
+        else: et = 'se maintient'
+        x.update(id=idn, nom=nom[0], ou=nom[3], loc=nom[4], etat=et, nouveau=not prev, niv_h=prev['niv'] if prev else 0)
+        nouv_reg.append(dict(id=idn, nom=nom[0], aire=x['aire'], a=x['a'], niv=x['niv']))
+    finies = [r for r in reg_h if r.get('affiche') and not any(x['idh'] == r['id'] for x in amas)]
+    VAGUES = amas
+    for x in amas[:4]:
+        LISTE_V.append({'nom': x['nom'], 'ou': x['ou'], 'niv': NIV[x['niv']], 'jours': x['jours'], 'etat': x['etat'], 'a': r2(x['a'], 1), 's30': x['s30'], 'la': round(x['la'], 1), 'lo': round(x['lo'], 1)})
+        next(r for r in nouv_reg if r['id'] == x['id'])['affiche'] = True
+    for r in finies[:2]:
+        loc = next((n[4] for n in NOMMEES if n[0] == r['nom']), '')
+        LISTE_V.append({'nom': r['nom'], 'ou': next((n[3] for n in NOMMEES if n[0] == r['nom']), ''), 'niv': NIV[r.get('niv', 1)], 'jours': None, 'etat': 'terminée hier', 'a': r2(r.get('a'), 1), 's30': None})
+    n_h = sum(1 for r in reg_h if r.get('affiche'))
+    REG = {'date': D.isoformat(), 'liste': nouv_reg, 'n': len(amas), 'n_h': REG.get('n'), 'finies': [r['nom'] for r in finies], 'h': REG_OLD}
+    mhw['lab'] = nouv_lab.astype(np.int16)
+    log(f'vagues de chaleur : {len(amas)} zones notables ; {", ".join(x["nom"] + " (" + NIV[x["niv"]] + ", " + str(x["jours"]) + " j)" for x in amas[:6])}')
+except Exception as e: log('vagues :', e); traceback.print_exc()
+
+# ====================================================================== 6. mers françaises et plages (0,25°, 31 jours)
+BOX = (30, 62, -12, 37)
+MERS_J, PLAGES_J = [], []
+try:
+    E = champ(['sst'], D - dt.timedelta(days=30), D, 1, 1, BOX); la_e, lo_e = E['lat'], E['lon']
+    late = E['sst']
+    for mid, nom, sous, mz, _ in MERS:
+        s = [moyenne(late[k], la_e, lo_e, mz) for k in range(late.shape[0])]
+        a = moyenne(A, lat, lon, mz)
+        MERS_J.append({'id': mid, 'nom': nom, 'sous': sous, 't': r2(s[-1], 1), 'a': r2(a, 1), 'd': r2(s[-1] - s[-2], 1), 'd3': r2(s[-1] - s[-4], 1), 's30': [r2(v, 2) for v in s[-30:]]})
+    ok = np.isfinite(late[-1])
+    for nom, ou, pla, plo in PLAGES:
+        i0, j0 = int(np.argmin(np.abs(la_e - pla))), int(np.argmin(np.abs(lo_e - plo)))
+        best = None
+        for rr in range(0, 5):
+            for i in range(i0 - rr, i0 + rr + 1):
+                for j in range(j0 - rr, j0 + rr + 1):
+                    if 0 <= i < len(la_e) and 0 <= j < len(lo_e) and ok[i, j]:
+                        dd = (la_e[i] - pla) ** 2 + ((lo_e[j] - plo) * .7) ** 2
+                        if best is None or dd < best[0]: best = (dd, i, j)
+            if best: break
+        if not best: log('  pas de mer près de', nom); continue
+        _, i, j = best; s = late[:, i, j]
+        gi, gj = int(np.argmin(np.abs(lat - la_e[i]))), int(np.argmin(np.abs(lon - lo_e[j])))
+        t = float(s[-1]); a = float(A[gi, gj])
+        mot = 'eau glaciale' if t < 10 else 'eau très froide' if t < 13 else 'eau fraîche' if t < 17 else 'eau un peu fraîche' if t < 20 else 'eau agréable' if t < 24 else 'eau chaude'
+        PLAGES_J.append({'nom': nom, 'ou': ou, 'la': pla, 'lo': plo, 't': r2(t, 1), 'a': r2(a, 1), 'd': r2(s[-1] - s[-2], 1), 's30': [r2(v, 2) for v in s[-30:]], 'mot': mot})
+    log(f'mers françaises : {", ".join(m["nom"] + " " + str(m["t"]) for m in MERS_J)} ; plages : {len(PLAGES_J)}')
+except Exception as e: log('mers et plages :', e); traceback.print_exc()
+
+# ====================================================================== 7. courbes de l'année
+SER = lit_json('series.json', {})   # zone -> année -> 365 valeurs (null si inconnu), calculées sur une grille de 2°
+def stocke(z, d, v):
+    a = SER.setdefault(z, {}).setdefault(str(d.year), [None] * 365); a[j365(d)] = r2(v, 3)
+def remplit_annee(y, d1=None):
+    d0 = dt.date(y, 1, 1); d1 = d1 or dt.date(y, 12, 31)
+    r = champ(['sst'], d0, d1, 3, 8)
+    for k, d in enumerate(r['dates']):
+        for z in ZONES: stocke(z, d, moyenne(r['sst'][k], r['lat'], r['lon'], z))
+try:
+    for y in range(1982, Y + 1):
+        if all(str(y) in SER.get(z, {}) and sum(v is not None for v in SER[z][str(y)]) >= (100 if y < Y else 1) for z in ZONES): continue
+        log('  courbe : année', y)
+        try: remplit_annee(y, D if y == Y else None)
+        except Exception as e: log('   année', y, ':', str(e)[:200])
+        if time.time() - T0 > 2400: log('  temps limite : on finira au prochain passage'); break
+    lat8, lon8 = lat[::8], lon[::8]
+    for k, d in enumerate([D - dt.timedelta(days=1), D]):
+        f = (SST_h if k == 0 else SST)[::8, ::8]
+        for z in ZONES: stocke(z, d, moyenne(f, lat8, lon8, z))
+except Exception as e: log('courbes :', e); traceback.print_exc()
+
+def courbe_maison(z):
+    s = SER.get(z, {})
+    def rempli(a):
+        a = np.array([np.nan if v is None else v for v in a], float); k = np.isfinite(a)
+        if k.sum() < 3: return None
+        x = np.arange(365); return np.interp(x, x[k], a[k])
+    ans = {}
+    for y in range(1982, Y):
+        v = rempli(s.get(str(y), []) or [None] * 365)
+        if v is not None: ans[str(y)] = [r2(q, 2) for q in v[::3]]
+    cl = [rempli(s[str(y)]) for y in ANS_CLIM if str(y) in s]; cl = [c for c in cl if c is not None]
+    clim = np.mean(cl, 0) if cl else None
+    cur = s.get(str(Y))
+    y_ = None
+    if cur:
+        a = np.array([np.nan if v is None else v for v in cur[:j365(D) + 1]], float); k = np.isfinite(a)
+        if k.sum() >= 2: x = np.arange(len(a)); y_ = np.interp(x, x[k], a[k]); y_[:np.argmax(k)] = np.nan
+    return {'clim': [r2(q, 2) for q in clim] if clim is not None else None, 'y': [r2(q, 2) for q in y_] if y_ is not None else None, 'ans': ans, 'pas': 3}
+
+def courbe_cr(fichier):
+    try: data = synth_cr(fichier) if SYNTH else _get(CR + fichier, 120).json()
+    except Exception as e: log('  Climate Reanalyzer', fichier, ':', str(e)[:160]); return None
+    if isinstance(data, dict): data = data.get('data') or list(data.values())[0]
+    def j365l(y, v):
+        v = [np.nan if q is None else float(q) for q in v]
+        if len(v) == 366: v = v[:59] + v[60:] if (y % 4 == 0 or not np.isfinite(v[59])) else v[:365]
+        return np.array(v[:365] + [np.nan] * (365 - len(v[:365])))
+    ans, clim, cur = {}, None, None
+    for e in data:
+        n = str(e.get('name', ''))
+        if n.isdigit():
+            y = int(n); v = j365l(y, e['data'])
+            if y == Y: cur = v
+            elif y >= 1982: ans[n] = v
+        elif '1991-2020' in n: clim = j365l(2000, e['data'])
+    if clim is None or not ans: log('  Climate Reanalyzer', fichier, ': format inattendu'); return None
+    log(f'  Climate Reanalyzer {fichier} : {len(ans)} années, dernière valeur {np.nanmax(np.where(np.isfinite(cur), np.arange(365), -1)) if cur is not None else None}')
+    out = {'clim': [r2(q, 2) for q in clim], 'y': None, 'ans': {k: [r2(q, 2) for q in v[::3]] for k, v in ans.items()}, 'pas': 3}
+    if cur is not None:
+        k = np.isfinite(cur); n = int(np.max(np.where(k, np.arange(365), -1))) + 1
+        out['y'] = [r2(q, 2) for q in cur[:n]]
+    out['_ans_complets'] = ans; out['_clim'] = clim
+    return out
+
+COURBES = {}
+for z in ZONES:
+    c = None
+    if z == 'monde': c = courbe_cr('oisst2.1_world2_sst_day.json')
+    if z == 'natl': c = courbe_cr('oisst2.1_natl_sst_day.json') or courbe_cr('oisst2.1_natl1_sst_day.json')
+    COURBES[z] = c or courbe_maison(z)
+    COURBES[z]['source'] = 'cr' if c else 'maison'
+
+# ruban : écart annuel du monde à 1991-2020
+RUBAN = None
+try:
+    cm = COURBES['monde']
+    if cm.get('_ans_complets'):
+        moy = {int(y): float(np.nanmean(v)) for y, v in cm['_ans_complets'].items() if np.isfinite(v).sum() > 300}
+        cur = cm['y'];
+        if cur: moy[Y] = float(np.nanmean(np.array(cur, float) - np.array(cm['clim'][:len(cur)], float)) + np.nanmean(cm['_clim']))
+    else:
+        s = SER.get('monde', {}); moy = {}
+        for y in range(1982, Y + 1):
+            v = np.array([np.nan if q is None else q for q in s.get(str(y), [None])], float)
+            if np.isfinite(v).sum() > (100 if y < Y else 10): moy[y] = float(np.nanmean(v))
+        if Y in moy and str(Y) in s:   # année en cours : comparer aux mêmes jours de la normale
+            v = np.array([np.nan if q is None else q for q in s[str(Y)]], float); k = np.isfinite(v)
+            cl = np.nanmean([np.array([np.nan if q is None else q for q in s[str(y)]], float) for y in ANS_CLIM if str(y) in s], 0)
+            moy[Y] = float(np.nanmean(v[k] - cl[k]) + np.nanmean(cl))
+    base = np.mean([moy[y] for y in ANS_CLIM if y in moy])
+    ans = sorted(moy); RUBAN = {'ans': ans, 'a': [r2(moy[y] - base, 2) for y in ans]}
+except Exception as e: log('ruban :', e); traceback.print_exc()
+
+# ====================================================================== 8. cartes
+def hexrgb(h): return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float) / 255
+ANO_P = [(-4, '#123A7A'), (-2.5, '#2563C9'), (-1.2, '#6EA6E8'), (-.35, '#D6E4F2'), (0, '#F2EFE8'), (.35, '#F6E2BE'), (1.2, '#F6B24C'), (2.5, '#E5612A'), (4, '#B3172F'), (5, '#6E0B33')]
+def colorise(v):
+    xs = [p[0] for p in ANO_P]; cs = np.array([hexrgb(p[1]) for p in ANO_P])
+    v = np.clip(np.nan_to_num(v), xs[0], xs[-1]); return np.stack([np.interp(v, xs, cs[:, i]) for i in range(3)], -1)
+TERRE, GLACE, COTE = hexrgb('#1E2A44'), hexrgb('#DDE7F1'), hexrgb('#8A97AE')
+A_plein = lisse_trous(A, .01)   # comble les trous (terre) pour l'interpolation
+def echant(champ_, LA, LO):
+    yi = (LA - lat[0]) / .25; xi = ((LO + 180) % 360 - 180 - lon[0]) / .25
+    return ndimage.map_coordinates(champ_, [yi, xi % champ_.shape[1]], order=1, mode='nearest')
+def peint(LA, LO):
+    v = echant(A_plein, LA, LO)
+    rgb = colorise(v)
+    ice = echant(ICE, LA, LO); g = ice > .5; rgb[g] = rgb[g] * .3 + GLACE * .7
+    try:
+        from global_land_mask import globe
+        terre = globe.is_land(np.clip(LA, -89.99, 89.99), (LO + 180) % 360 - 180)
+    except Exception:
+        terre = echant(np.isnan(SST).astype(float), LA, LO) > .5
+    dist = ndimage.gaussian_filter(terre.astype(float), 2.5)
+    land = TERRE[None, None] * (1 + .22 * (1 - dist[..., None]))
+    rgb = np.where(terre[..., None], land, rgb)
+    cote = terre & ndimage.binary_dilation(~terre)
+    rgb[cote] = COTE
+    return (np.clip(rgb, 0, 1) * 255).astype(np.uint8)
+def carte_eqr(nom, bbox, W, aspect=True):
+    lo0, la0, lo1, la1 = bbox
+    k = math.cos(math.radians((la0 + la1) / 2)) if aspect else 1
+    H = int(round(W * (la1 - la0) / ((lo1 - lo0) * k)))
+    LO = lo0 + (np.arange(W) + .5) / W * (lo1 - lo0); LA = la1 - (np.arange(H) + .5) / H * (la1 - la0)
+    LA, LO = np.meshgrid(LA, LO, indexing='ij')
+    Image.fromarray(peint(LA, LO)).save(os.path.join(SORTIE, nom), 'WEBP', quality=84, method=5)
+    log(f'  carte {nom} {W}×{H}')
+    return W, H
+def xy_eqr(bbox, la, lo):
+    lo0, la0, lo1, la1 = bbox
+    if lo1 > 180 and lo < lo0: lo += 360
+    return r2((lo - lo0) / (lo1 - lo0), 4), r2((la1 - la) / (la1 - la0), 4)
+def carte_poles(nom, W=1200):
+    """deux disques en projection polaire stéréographique : Arctique à gauche, Antarctique à droite (jusqu'à 55°)"""
+    R = W // 4; img = np.full((2 * R, W, 3), np.array([0x0D, 0x1B, 0x2E], np.uint8))
+    yy, xx = np.mgrid[0:2 * R, 0:2 * R]; u = (xx + .5 - R) / R; v = (yy + .5 - R) / R; rr = np.hypot(u, v)
+    t = np.tan(np.radians(90 - 55) / 2); co = np.degrees(2 * np.arctan(rr * t))
+    for k, sud in enumerate([False, True]):
+        LA = (-1 if sud else 1) * (90 - co); LO = np.degrees(np.arctan2(u, v if not sud else -v))   # Arctique : Greenwich en bas ; Antarctique : en haut
+        p = peint(LA, LO)
+        disque = np.where((rr <= 1)[..., None], p, img[:, :2 * R])
+        img[:, k * (W // 2) + (W // 2 - 2 * R) // 2: k * (W // 2) + (W // 2 - 2 * R) // 2 + 2 * R] = disque
+    Image.fromarray(img).save(os.path.join(SORTIE, nom), 'WEBP', quality=84, method=5); log(f'  carte {nom} {W}×{2 * R}')
+    def xy(la, lo):
+        sud = la < 0; c = np.radians(90 - abs(la)); r = np.tan(c / 2) / t; a = np.radians(lo)
+        x = r * np.sin(a); y = r * np.cos(a) if not sud else -r * np.cos(a)
+        x0 = (W // 2) * (1 if sud else 0) + (W // 2 - 2 * R) // 2 + R
+        return r2((x0 + x * R) / W, 4), r2((R + y * R) / (2 * R), 4)
+    return xy
+TAILLES = {}
+XY = {}
+try:
+    TAILLES['monde'] = carte_eqr('monde.webp', BBOX['monde'], 1860, aspect=False)
+    XY['monde'] = lambda la, lo: xy_eqr(BBOX['monde'], la, lo)
+    for z in ('natl', 'med', 'manche', 'paci', 'indien'):
+        TAILLES[z] = carte_eqr(f'{z}.webp', BBOX[z], 1200, aspect=z not in ('paci', 'indien'))
+        XY[z] = (lambda b: (lambda la, lo: xy_eqr(b, la, lo)))(BBOX[z])
+    XY['poles'] = carte_poles('poles.webp'); TAILLES['poles'] = (1200, 600)
+except Exception as e: log('cartes :', e); traceback.print_exc()
+
+# ====================================================================== 9. textes
+def point_val(la, lo, r=.5):
+    m = (np.abs(lat - la)[:, None] <= r) & (np.abs(((lon - lo + 180) % 360) - 180)[None] <= r)
+    t, a = SST[m], A[m]; th = SST_h[m]; k = np.isfinite(t)
+    if not k.any(): return None
+    return float(np.mean(t[k])), float(np.mean(a[k])), float(np.mean(t[k]) - np.nanmean(th[k]))
+def chaud_mot(z, a):
+    x = abs(a); adj = accord(z, 'chaud' if a > 0 else 'froid')
+    if x < .15: return 'comme d’habitude'
+    return f'{"un peu " if x < .4 else "nettement " if x < 1.5 and x >= .8 else "beaucoup " if x >= 1.5 else ""}{"plus " + adj}'
+def plus_chaud_pt(z):
+    best = None
+    for nom, la, lo in POINTS.get(z, []):
+        v = point_val(la, lo)
+        if v and (best is None or v[1] > best[1]): best = (nom, v[1])
+    return best
+ICI = {'Au large de New York': 'au large de New York', 'Sud du Groenland': 'au sud du Groenland', 'Açores': 'autour des Açores', 'Mer des Caraïbes': 'en mer des Caraïbes',
+       'Golfe de Gascogne': 'dans le golfe de Gascogne', 'Mer d’Alboran': 'en mer d’Alboran', 'Golfe du Lion': 'dans le golfe du Lion', 'Baléares': 'autour des Baléares',
+       'Mer Tyrrhénienne': 'en mer Tyrrhénienne', 'Mer Ionienne': 'en mer Ionienne', 'Mer Égée': 'en mer Égée', 'Mer d’Iroise': 'en mer d’Iroise', 'Manche centrale': 'au milieu de la Manche',
+       'Pas de Calais': 'dans le pas de Calais', 'Mer du Nord': 'en mer du Nord', 'Côte norvégienne': 'le long de la Norvège', 'Au large du Japon': 'au large du Japon',
+       'Golfe d’Alaska': 'dans le golfe d’Alaska', 'Pacifique équatorial': 'le long de l’équateur', 'Au large du Pérou': 'au large du Pérou', 'Mer de Corail': 'en mer de Corail',
+       'Mer d’Arabie': 'en mer d’Arabie', 'Golfe du Bengale': 'dans le golfe du Bengale', 'Au large de Madagascar': 'autour de Madagascar', 'Océan Indien central': 'au centre de l’océan',
+       'Ouest de l’Australie': 'à l’ouest de l’Australie', 'Mer de Barents': 'en mer de Barents', 'Mer de Beaufort': 'en mer de Beaufort', 'Mer de Weddell': 'en mer de Weddell', 'Mer de Ross': 'en mer de Ross'}
+def phrase_zone(z):
+    q = Z.get(z)
+    if not q: return None
+    sj = ZONES[z][0]; est = verbe(z, 'est', 'sont'); a = q['a']
+    s = f'{sj} {est} {chaud_mot(z, a)} que d’habitude' if abs(a) >= .15 else f'{sj} {est} proche{"s" if ZONES[z][2] == "p" else ""} de {"leurs" if ZONES[z][2] == "p" else "ses"} valeurs habituelles'
+    r, n = q['rang']
+    if r == 1: s += f', du jamais vu un {jm(D)} depuis {Y - n + 1}'
+    elif r <= 3 and a > 0: s += f', au {r}ᵉ rang des {jm(D)} les plus chauds depuis {Y - n + 1}'
+    pt = plus_chaud_pt(z)
+    if pt and pt[1] > a + .6 and z != 'monde': s += f', surtout {ICI.get(pt[0], pt[0].lower())}'
+    s += '.'
+    if z == 'monde' and r > 1:
+        rec = q['vals'][0]
+        if rec[1] != Y: s += f' Le record pour un {jm(D)} reste {rec[1]} ({fr(rec[0])}{NB}°C).'
+    return s
+
+def neuf_zone(z):
+    q = Z.get(z); out = []
+    if not q: return out
+    r, n = q['rang']; nm = ZONES[z][4]
+    if r == 1: out.append((10, {'t': f'{nm} : record pour un {jm(D)}', 'x': f'{fr(q["t"])}{NB}°C' + (f', le précédent datait de {q["prec"]}' if q['prec'] else ''), 'a': r2(q['a'], 1)}))
+    elif r == 2: out.append((7, {'t': f'{nm} : à un cheveu du record pour un {jm(D)}', 'x': f'{fr(q["t"])}{NB}°C, juste derrière {q["vals"][0][1]}', 'a': r2(q['a'], 1)}))
+    if abs(q['d']) >= (.04 if z == 'monde' else .15):
+        out.append((4 + abs(q['d']) * 3, {'t': f'{nm} : {"l’eau gagne" if q["d"] > 0 else "l’eau perd"} {fr(abs(q["d"]), 2 if abs(q["d"]) < .1 else 1)}{NB}°C en un jour', 'x': f'{fr(q["t"])}{NB}°C en moyenne, {sg(q["a"])}{NB}°C par rapport à d’habitude', 'a': r2(q['a'], 1)}))
+    for x in VAGUES:
+        LA_, LO_ = x['la'], x['lo']
+        if z != 'monde' and not masque(z, np.array([LA_]), np.array([LO_]))[0]: continue
+        if x['etat'] == 'commence' and x['nouveau']: out.append((8, {'t': f'{x["nom"]} : une vague de chaleur commence', 'x': f'{x["ou"].capitalize()}, {sg(x["a"])}{NB}°C', 'a': r2(x['a'], 1)}))
+        elif x['niv'] > x['niv_h'] and x['niv'] >= 2 and not x['nouveau']: out.append((7, {'t': f'{x["nom"]} : la vague de chaleur devient {NIV[x["niv"]].lower()}', 'x': f'Depuis {x["jours"]} jours, {sg(x["a"])}{NB}°C', 'a': r2(x['a'], 1)}))
+        elif x['etat'] == 'faiblit': out.append((3, {'t': f'{x["nom"]} : la vague de chaleur faiblit', 'x': f'Après {x["jours"]} jours au-dessus des seuils', 'a': r2(x['a'], 1)}))
+    for nm_ in REG.get('finies', []):
+        n_ = next((n for n in NOMMEES if n[0] == nm_), None)
+        if n_ and (z == 'monde' or masque(z, np.array([n_[1]]), np.array([n_[2]]))[0]): out.append((6, {'t': f'{nm_} : la vague de chaleur est terminée', 'x': 'La mer est revenue sous les seuils', 'a': None}))
+    return out
+
+def points_zone(z):
+    out = []
+    for nom, la, lo in POINTS.get(z, []):
+        v = point_val(la, lo)
+        if not v: continue
+        x, y = XY[z](la, lo) if z in XY else (None, None)
+        out.append({'nom': nom, 'la': la, 'lo': lo, 't': r2(v[0], 1), 'a': r2(v[1], 1), 'd': r2(v[2], 1), 'x': x, 'y': y})
+    return out
+
+def chaud_max(z):
+    """là où l'eau est la plus chaude par rapport à d'habitude dans la zone (lissé à ~2°)"""
+    f = ndimage.uniform_filter(np.nan_to_num(A[::4, ::4], nan=-9), 3, mode=['nearest', 'wrap'])
+    m = masque(z, LA1, LO1) & np.isfinite(A[::4, ::4]) & (LA1 > -60) & (LA1 < 66)
+    f[~m] = -9; i, j = np.unravel_index(np.argmax(f), f.shape); return float(lat1[i]), float(lon1[j])
+
+# ---------------------------------------------------------------------- le gros titre du jour
+TITRES = lit_json('titres.json', [])
+recents = [t.get('cle') for t in TITRES if t.get('date') != D.isoformat()][-3:]
+cands = []
+POIDS = {'monde': 110, 'natl': 100, 'med': 98, 'paci': 92, 'indien': 90, 'manche': 88, 'poles': 70}
+for z, q in Z.items():
+    if z not in ZONES: continue
+    sj = ZONES[z][0]; r = q['rang'][0]
+    if r == 1:
+        la, lo = chaud_max(z)
+        cands.append(dict(cle=f'record-{z}', score=POIDS[z], zone=z, la=la, lo=lo, note='Le record du jour',
+                          titre=f'{sj} {verbe(z, "bat", "battent")} un record pour un {jm(D)}',
+                          texte=f'{fr(q["t"])}{NB}°C en moyenne : jamais vu à cette date depuis le début des mesures satellites, en {Y - q["rang"][1] + 1}.' + (f' Le précédent record datait de {q["prec"]}.' if q['prec'] else '')))
+    elif r == 2 and q['a'] > 0:
+        la, lo = chaud_max(z)
+        cands.append(dict(cle=f'presque-{z}', score=POIDS[z] * .6, zone=z, la=la, lo=lo, note='Presque un record',
+                          titre=f'{sj} {verbe(z, "frôle", "frôlent")} {"son" if ZONES[z][2] == "s" else "leur"} record pour un {jm(D)}',
+                          texte=f'{fr(q["t"])}{NB}°C en moyenne, juste derrière {q["vals"][0][1]} ({fr(q["vals"][0][0])}{NB}°C).'))
+for x in VAGUES[:6]:
+    zx = next((z for z in ('med', 'manche', 'natl', 'paci', 'indien', 'poles') if masque(z, np.array([x['la']]), np.array([x['lo']]))[0]), 'monde')
+    if x['nouveau'] and x['etat'] == 'commence':
+        cands.append(dict(cle=f'vague-{x["nom"]}', score=70 + 8 * x['niv'], zone=zx, la=x['la'], lo=x['lo'], note='Nouvelle vague de chaleur',
+                          titre=f'Une vague de chaleur marine commence {x["loc"]}',
+                          texte=f'{x["ou"].capitalize()}, la mer est {sg(x["a"])}{NB}°C plus chaude que d’habitude depuis {x["jours"]} jours. Niveau : {NIV[x["niv"]].lower()}.'))
+    elif x['niv'] > x['niv_h'] >= 1 and x['niv'] >= 3:
+        cands.append(dict(cle=f'vague-niv-{x["nom"]}', score=80 + 5 * x['niv'], zone=zx, la=x['la'], lo=x['lo'], note='La vague s’intensifie',
+                          titre=f'La vague de chaleur {x["loc"]} devient {NIV[x["niv"]].lower()}',
+                          texte=f'{x["ou"].capitalize()}, la mer est {sg(x["a"])}{NB}°C plus chaude que d’habitude, depuis {x["jours"]} jours.'))
+for nm_ in REG.get('finies', [])[:1]:
+    n_ = next((n for n in NOMMEES if n[0] == nm_), None)
+    if n_: cands.append(dict(cle=f'fin-{nm_}', score=66, zone='monde', la=n_[1], lo=n_[2], note='Vague terminée', titre=f'Fin de la vague de chaleur {n_[4]}', texte=f'{n_[3].capitalize()}, la mer est repassée sous les seuils d’une vague de chaleur.'))
+for m in MERS_J:
+    if m.get('d3') is not None and abs(m['d3']) >= .7:
+        _, nom, sous, mz, (la, lo) = next(x for x in MERS if x[0] == m['id'])
+        sj = nom if m['id'] != 'gasc' else 'Le golfe de Gascogne'
+        cands.append(dict(cle=f'mer-{m["id"]}', score=74 + 10 * abs(m['d3']), zone='manche' if m['id'] != 'med' else 'med', la=la, lo=lo, note='Chez nous',
+                          titre=f'{sj} {"gagne" if m["d3"] > 0 else "perd"} {fr(abs(m["d3"]))}{NB}°C en trois jours',
+                          texte=f'{fr(m["t"])}{NB}°C le {jm(D)}, contre {fr(m["s30"][-4])}{NB}°C trois jours plus tôt.'))
+for z in ('med', 'natl', 'paci', 'indien'):
+    q = Z.get(z)
+    if q and q['a'] >= .5:
+        la, lo = chaud_max(z)
+        cands.append(dict(cle=f'chaud-{z}', score=30 + 10 * q['a'], zone=z, la=la, lo=lo, note='Le plus chaud du jour',
+                          titre=f'{ZONES[z][0]} {verbe(z, "reste", "restent")} {fr(q["a"])}{NB}°C plus {accord(z, "chaud")} que d’habitude',
+                          texte=f'{fr(q["t"])}{NB}°C en moyenne ce {jm(D)}.'))
+if 'monde' in Z:
+    q = Z['monde']; la, lo = chaud_max('monde')
+    cands.append(dict(cle='monde', score=25, zone='monde', la=la, lo=lo, note='Le plus chaud du jour',
+                      titre=f'Les océans restent {fr(abs(q["a"]))}{NB}°C plus {"chauds" if q["a"] > 0 else "froids"} que d’habitude', texte=f'{fr(q["t"], 2)}{NB}°C en moyenne entre 60° S et 60° N.'))
+for c in cands:   # varier d'un jour à l'autre : une nouvelle déjà en une hier ou avant-hier passe derrière
+    if recents and c['cle'] == recents[-1]: c['score'] -= 15 if c['cle'].startswith('record') else 45
+    elif c['cle'] in recents: c['score'] -= 30
+cands.sort(key=lambda c: -c['score'])
+UNE = cands[0] if cands else None
+# deuxième phrase : chez nous
+try:
+    if MERS_J:
+        bouge = max(MERS_J, key=lambda m: abs(m.get('d3') or 0))
+        if UNE and not UNE['cle'].startswith('mer-') and abs(bouge.get('d3') or 0) >= .3:
+            sj = bouge['nom'] if bouge['id'] != 'gasc' else 'le golfe de Gascogne'
+            UNE['texte'] += f' Chez nous, {sj[0].lower() + sj[1:]} {"gagne" if bouge["d3"] > 0 else "perd"} {fr(abs(bouge["d3"]))}{NB}°C en trois jours.'
+        elif UNE and not UNE['cle'].startswith('mer-'):
+            m = max(MERS_J, key=lambda m: abs(m.get('a') or 0))
+            if abs(m['a'] or 0) >= .3:
+                sj = m['nom'][0].lower() + m['nom'][1:]
+                UNE['texte'] += f' Chez nous, {sj} reste {fr(abs(m["a"]))}{NB}°C plus {"chaude" if m["a"] > 0 else "froide"} que d’habitude ({fr(m["t"])}{NB}°C).'
+            else: UNE['texte'] += ' Chez nous, nos trois mers sont proches de leurs valeurs habituelles.'
+except Exception as e: log('chez nous :', e)
+if UNE: log('UNE :', UNE['titre'], '|', UNE['texte'])
+
+# ====================================================================== 10. jour.json
+def bloc_zone(z):
+    q = Z.get(z)
+    if not q: return None
+    neuf = sorted(neuf_zone(z), key=lambda x: -x[0])
+    if z == 'monde':   # le monde : les nouvelles de toutes les zones
+        tout = []
+        for zz in ZONES: tout += neuf_zone(zz) if zz != 'monde' else [x for x in neuf_zone('monde') if 'vague' not in x[1]['t'] and 'terminée' not in x[1]['t']]
+        vu, neuf = set(), []
+        for s, x in sorted(tout, key=lambda x: -x[0]):
+            if x['t'] not in vu: vu.add(x['t']); neuf.append((s, x))
+    cb = {k: v for k, v in COURBES.get(z, {}).items() if not k.startswith('_')}
+    etiq = []
+    if z == 'monde':
+        for nom, la, lo, zz in ETIQ:
+            if zz in Z:
+                x, y = XY['monde'](la, lo) if 'monde' in XY else (None, None)
+                etiq.append({'nom': nom, 'la': la, 'lo': lo, 'a': r2(Z[zz]['a'], 1), 'd': r2(Z[zz]['d'], 2 if abs(Z[zz]['d']) < .1 else 1), 'x': x, 'y': y})
+    o = {'nom': ZONES[z][0] if z != 'monde' else 'Le monde', 'sous': ZONES[z][3], 't': r2(q['t'], 2 if z == 'monde' else 1), 'a': r2(q['a'], 2 if z == 'monde' else 1),
+         'd': r2(q['d'], 2), 'rang': q['rang'], 'phrase': phrase_zone(z), 'carte': f'{z}.webp' if z in TAILLES else None,
+         'bbox': BBOX.get(z), 'taille': TAILLES.get(z), 'etiq': etiq, 'courbe': cb, 'points': points_zone(z), 'neuf': [x for _, x in neuf[:3]]}
+    if z == 'poles':
+        a1, a2 = Z.get('arct', {}).get('a'), Z.get('aust', {}).get('a')
+        if a1 is not None and a2 is not None: o['txt'] = f'{sg(min(a1, a2))} à {sg(max(a1, a2))}'
+        o['proj'] = 'polaire'; o['bbox'] = None
+    if z == 'paci': o['lon360'] = True
+    return o
+
+vag_txt = None
+try:
+    n, nh = REG.get('n'), REG.get('n_h')
+    comp = '' if nh is None else ', autant qu’hier' if n == nh else f', {"une" if abs(n - nh) == 1 else abs(n - nh)} de {"plus" if n > nh else "moins"} qu’hier'
+    vag_txt = f'Quand la mer reste nettement plus chaude que d’habitude pendant au moins cinq jours. {n if n > 1 else "Une"} {"en cours" if n != 1 else "seule en cours"} aujourd’hui dans le monde{comp}.' if n else 'Quand la mer reste nettement plus chaude que d’habitude pendant au moins cinq jours. Aucune en cours aujourd’hui.'
+except Exception as e: log('texte des vagues :', e)
+
+une = None
+if UNE:
+    x, y = XY['monde'](UNE['la'], UNE['lo']) if 'monde' in XY else (None, None)
+    une = {'titre': UNE['titre'], 'texte': UNE['texte'], 'zone': UNE['zone'], 'note': UNE['note'], 'la': r2(UNE['la'], 1), 'lo': r2(UNE['lo'], 1), 'x': x, 'y': y}
+    if UNE['zone'] in XY and UNE['zone'] != 'monde':
+        une['xz'], une['yz'] = XY[UNE['zone']](UNE['la'], UNE['lo'])
+JOUR = {'date': D.isoformat(), 'jour': f'{JOURS[D.weekday()]} {jm(D)} {Y}', 'maj': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),
+        'une': une, 'zones': {z: bloc_zone(z) for z in ZONES}, 'mers': MERS_J, 'vagues': {'txt': vag_txt, 'liste': LISTE_V}, 'plages': PLAGES_J, 'ruban': RUBAN,
+        'sources': 'Température de la mer : NOAA OISST v2.1 (0,25°, satellites, bouées et navires ; domaine public), via ERDDAP. « D’habitude » = moyenne du même jour de 1991 à 2020. '
+                   'Courbes du monde et de l’Atlantique Nord : Climate Reanalyzer (Université du Maine). Vagues de chaleur marines : méthode de Hobday et al. (2016), au-dessus du 90ᵉ centile '
+                   'pendant au moins 5 jours, calculée sur une grille de 1°. Les données ont 1 à 2 jours de décalage.'}
+json.dump(JOUR, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+log('jour.json :', os.path.getsize(os.path.join(SORTIE, 'jour.json')) // 1024, 'Ko')
+
+# ====================================================================== 11. cache
+try:
+    np.savez_compressed(os.path.join(CACHE, 'vagues.npz'), **mhw, **VEILLE)
+    ecrit_json('vagues.json', REG); ecrit_json('series.json', SER)
+    TITRES = [t for t in TITRES if t.get('date') != D.isoformat()]
+    if UNE: TITRES.append({'date': D.isoformat(), 'cle': UNE['cle'], 'titre': UNE['titre']})
+    ecrit_json('titres.json', TITRES[-20:]); ecrit_json('etat.json', {'date': D.isoformat()})
+except Exception as e: log('cache :', e); traceback.print_exc()
+log('fini')

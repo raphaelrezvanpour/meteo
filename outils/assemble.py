@@ -17,4 +17,28 @@ for k in ('pluie', 'nuages', 'temp', 'vent'):
         n = int(f[-7:-5]); i = (n - 1) // 6
         if n and i >= (off - 1) // 6: c[i][n] = base64.b64encode(open(f, 'rb').read()).decode()
     for i, o in c.items(): json.dump(o, open(f'public/d/{k}-{i:02d}.json', 'w'), separators=(',', ':'))
+# températures des océans : branche « oceans », mise à jour une fois par jour par le workflow Océans (outils/oceans.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        T_ = tempfile.mkdtemp(); U_ = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        r_ = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'oceans', U_, T_ + '/o'], capture_output=True, timeout=180)
+        age_ = 99
+        if r_.returncode == 0 and os.path.exists(T_ + '/o/jour.json'):
+            os.makedirs('public/d/oceans', exist_ok=True)
+            for f_ in os.listdir(T_ + '/o'):
+                if f_ == 'jour.json' or f_.endswith('.webp'): shutil.copy(f'{T_}/o/{f_}', 'public/d/oceans/')
+            maj_ = json.load(open(T_ + '/o/jour.json', encoding='utf-8')).get('maj', '')
+            age_ = (now - dt.datetime.strptime(maj_, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'océans : données du {maj_} ({age_:.0f} h)')
+        else: print('océans : pas encore de données')
+        # les tâches programmées de GitHub ne partent presque jamais : on relance le calcul quand il a plus de 20 h (pas plus d'une fois toutes les 3 h)
+        if age_ > 20:
+            q_ = subprocess.run(['gh', 'run', 'list', '--workflow', 'oceans.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            L_ = json.loads(q_.stdout or '[]') if q_.returncode == 0 else None
+            recent_ = L_ and (L_[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(L_[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 3 * 3600)
+            if L_ is not None and not recent_:
+                g_ = subprocess.run(['gh', 'workflow', 'run', 'oceans.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('océans : calcul relancé' if g_.returncode == 0 else 'océans : relance impossible ' + g_.stderr[:200])
+    except Exception as e_: print('océans :', e_)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
