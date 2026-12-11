@@ -158,7 +158,7 @@ def lieu_monde(place, la, lo, mer):
     for k in sorted(REGIONS, key=len, reverse=True):
         if k in p:
             nom, art, force = REGIONS[k]; mer_ = mer if force is None else force
-            if art is None: return nom, nom.replace('au sud des ', '')
+            if art is None: return nom, maj1(nom.replace('au sud des ', ''))
             if k == 'alaska' and 'aleutian' in p: continue
             if nom.startswith(('dorsale', 'zone')): return 'sur la ' + nom, maj1(nom)
             if nom.startswith(('mer ', 'golfe', 'passage')): return ('dans la ' if art == 'la' else 'dans le ') + nom, maj1(nom)
@@ -202,8 +202,14 @@ def lieu_france(la, lo):
         cand = np.where((d < 25) & (POP >= 1000))[0]
         i = int(cand[np.argmin(d[cand])]) if len(cand) else i0
     dist = float(d[i]); dep = DEPN.get(DEP[i], DEP[i])
-    pres = 'à' if dist < 4 else 'près de' if dist < 15 else f'à {int(round(dist / 5) * 5)}{NB}km de'
-    return f'{pres} {NOM[i]} ({dep})', NOM[i], dist
+    nom = NOM[i]
+    pres = f'à {nom}' if dist < 4 else 'près ' + de_ville(nom) if dist < 15 else f'à {int(round(dist / 5) * 5)}{NB}km ' + de_ville(nom)
+    return f'{pres} ({dep})', nom, dist
+def de_ville(n):
+    """« de Grenoble », « d’Annecy », « du Teil », « des Saintes-Maries »"""
+    if n.startswith('Le '): return 'du ' + n[3:]
+    if n.startswith('Les '): return 'des ' + n[4:]
+    return ('d’' if n[:1].lower() in 'aeiouyéèêâîôûœh' and not n.lower().startswith(('hau', 'hon', 'hou', 'héricourt', 'hy')) else 'de ') + n
 
 ILES = {'antilles': [('Guadeloupe', 'la', 16.25, -61.58), ('Basse-Terre', '', 16.03, -61.68), ('Grande-Terre', '', 16.32, -61.4), ('Marie-Galante', '', 15.93, -61.27),
                     ('Les Saintes', '', 15.86, -61.6), ('La Désirade', '', 16.32, -61.07), ('Martinique', 'la', 14.65, -61.02), ('Dominique', 'la', 15.42, -61.35),
@@ -300,19 +306,34 @@ def fdsn(base, src, t0, t1=None, minmag=None, box=None, limite=4000):
     if t1: q['endtime'] = t1.strftime('%Y-%m-%dT%H:%M:%S')
     if minmag is not None: q['minmagnitude'] = str(minmag)
     if box: q.update(minlatitude=str(box[1]), maxlatitude=str(box[3]), minlongitude=str(box[0]), maxlongitude=str(box[2]))
+    err = None; vide = False
     for fmt in ('text', 'json'):
         try:
-            r = _get(f'{base}/fdsnws/event/1/query?' + urllib.parse.urlencode({**q, 'format': fmt}), timeout=120, ok204=True)
-            if r.status_code == 204 or not r.text.strip(): return []
+            u = f'{base}/fdsnws/event/1/query?' + urllib.parse.urlencode({**q, 'format': fmt})
+            r = _get(u, timeout=120, ok204=True)
+            if r.status_code == 204 or not r.text.strip(): vide = True; continue
             t = r.text.lstrip()
             ev = fdsn_json(r.json(), src) if t.startswith('{') else fdsn_texte(r.text, src)
+            if not ev: log(f'  {src} ({fmt}) : réponse sans séisme lisible, début : {t[:300]!r}'); vide = True; continue
             return ev
         except Exception as e:
             log(f'  {src} ({fmt}) :', str(e)[:300]); err = e
+    if vide or err is None: return []
     raise err
+def renass(t0, t1=None, minmag=None, limite=4000):
+    """catalogue BCSF-RéNaSS : on essaie les deux adresses connues de son service FDSN"""
+    global RENASS
+    for b in [RENASS] + [x for x in RENASS_BASES if x != RENASS]:
+        try:
+            ev = fdsn(b, 'RéNaSS', t0, t1, minmag=minmag, box=BOX_FR, limite=limite)
+            if ev: RENASS = b; return ev
+            log(f'  RéNaSS : rien à {b}')
+        except Exception as e: log(f'  RéNaSS {b} :', str(e)[:300])
+    return []
 
 USGS = 'https://earthquake.usgs.gov'
-RENASS = 'https://api.franceseisme.fr'
+RENASS_BASES = ['https://api.franceseisme.fr', 'https://renass.unistra.fr']
+RENASS = RENASS_BASES[0]
 EMSC = 'https://www.seismicportal.eu'
 BOX_FR = [-5.8, 41.0, 10.2, 51.6]        # France métropolitaine et ses voisins (carte « France »)
 BOX_ANT = [-63.6, 14.0, -60.4, 18.6]     # Guadeloupe, Martinique et alentours
@@ -372,7 +393,7 @@ t30 = NOW - dt.timedelta(days=30)
 if SYNTH:
     FR = synth_fr(BOX_FR, 420, 'RéNaSS'); VOIS = synth_fr(BOX_FR, 60, 'EMSC'); ANT = synth_fr(BOX_ANT, 70, 'EMSC'); REU = synth_fr(BOX_REU, 40, 'EMSC')
 else:
-    FR = essai('RéNaSS 30 jours', fdsn, RENASS, 'RéNaSS', t30, box=BOX_FR)
+    FR = essai('RéNaSS 30 jours', renass, t30)
     VOIS = essai('EMSC 30 jours (France et voisins, M2+)', fdsn, EMSC, 'EMSC', t30, minmag=2.0, box=BOX_FR)
     if FR is None: FR = []
     if VOIS is None: VOIS = []
@@ -391,7 +412,7 @@ FRV = fusion(FR, VOIS)   # RéNaSS d'abord (référence en France), puis l'EMSC 
 
 # ====================================================================== 2. « d'habitude »
 HAB = lit_json('habitude.json', {})
-if not HAB.get('fait') or (NOW - dt.datetime.fromisoformat(HAB['fait'])).days > 30 or SYNTH:
+if not HAB.get('fait') or (NOW - dt.datetime.fromisoformat(HAB['fait'])).days > 30 or not HAB.get('fr_m2_semaine') or SYNTH:
     try:
         a0, a1 = dt.date(2001, 1, 1), dt.date(2026, 1, 1); nj = (a1 - a0).days; na = 25
         h = {'fait': NOW.isoformat(timespec='minutes')}
@@ -399,25 +420,28 @@ if not HAB.get('fait') or (NOW - dt.datetime.fromisoformat(HAB['fait'])).days > 
         h['m6_an'] = r2(usgs_count(a0, a1, 6) / na, 1); h['m7_an'] = r2(usgs_count(a0, a1, 7) / na, 1)
         log('habitude monde :', h)
         # France : séismes de magnitude 2 et plus par semaine, sur les trois dernières années (RéNaSS)
-        if SYNTH: n3 = 3 * 52 * 9.5; n3_3 = 3 * 52 * .9
+        if SYNTH: n3 = 3 * 52 * 9.5; n3_3 = 3 * 52 * .9; src3 = 'RéNaSS'
         else:
-            e3 = fdsn(RENASS, 'RéNaSS', dt.datetime(NOW.year - 3, NOW.month, 1, tzinfo=UTC), dt.datetime(NOW.year, NOW.month, 1, tzinfo=UTC), minmag=2.0, box=BOX_FR, limite=20000)
+            a3, b3 = dt.datetime(NOW.year - 3, NOW.month, 1, tzinfo=UTC), dt.datetime(NOW.year, NOW.month, 1, tzinfo=UTC)
+            e3 = renass(a3, b3, minmag=2.0, limite=20000); src3 = 'RéNaSS'
+            if not e3: e3 = fdsn(EMSC, 'EMSC', a3, b3, minmag=2.0, box=BOX_FR, limite=20000); src3 = 'EMSC'
             e3 = [e for e in e3 if lieu_france(e['la'], e['lo'])]
             n3 = len(e3); n3_3 = len([e for e in e3 if e['m'] >= 3])
-        h['fr_m2_semaine'] = r2(n3 / (3 * 52.18), 1); h['fr_m3_an'] = r2(n3_3 / 3, 1)
+        if n3 > 0: h['fr_m2_semaine'] = r2(n3 / (3 * 52.18), 1); h['fr_m3_an'] = r2(n3_3 / 3, 1); h['fr_src'] = src3
         HAB = h; ecrit_json('habitude.json', HAB)
     except Exception as e:
         log('habitude :', e); traceback.print_exc(); avert.append('habitude')
 log('habitude :', HAB)
 ANNEE = lit_json('annee.json', {})
-if ANNEE.get('jour') != NOW.date().isoformat() or SYNTH:
+if ANNEE.get('jour') != NOW.date().isoformat() or ANNEE.get('fr3') in (None, 0) or SYNTH:
     try:
         a0 = dt.date(NOW.year, 1, 1); a1 = NOW.date() + dt.timedelta(days=1)
         ANNEE = {'jour': NOW.date().isoformat(), 'm6': usgs_count(a0, a1, 6), 'm7': usgs_count(a0, a1, 7)}
         if SYNTH: ANNEE['fr3'] = 11
         else:
-            ef = fdsn(RENASS, 'RéNaSS', dt.datetime(NOW.year, 1, 1, tzinfo=UTC), minmag=3.0, box=BOX_FR, limite=2000)
-            ANNEE['fr3'] = len([e for e in ef if lieu_france(e['la'], e['lo'])])
+            ef = renass(dt.datetime(NOW.year, 1, 1, tzinfo=UTC), minmag=3.0, limite=2000) or \
+                fdsn(EMSC, 'EMSC', dt.datetime(NOW.year, 1, 1, tzinfo=UTC), minmag=3.0, box=BOX_FR, limite=2000)
+            ANNEE['fr3'] = len([e for e in ef if lieu_france(e['la'], e['lo'])]) if ef else None
         ecrit_json('annee.json', ANNEE)
     except Exception as e:
         log('année :', e); avert.append('année')
@@ -438,7 +462,8 @@ def objet(e, carte, bbox):
     fr_ = lieu_france(e['la'], e['lo']) if carte in ('france', 'antilles', 'reunion') else None
     if fr_ and carte != 'france' and fr_[2] > 25: fr_ = None
     if fr_:
-        lieu = fr_[0] if not mer else f'en mer, {fr_[0].replace("à ", "au large de ", 1) if fr_[0].startswith("à ") else fr_[0]}'
+        lieu = fr_[0]
+        if mer: lieu = ('au large ' + de_ville(fr_[1]) + fr_[0][len('à ' + fr_[1]):]) if fr_[0].startswith('à ' + fr_[1]) else 'en mer, ' + fr_[0]
         court = fr_[1]; pays = 'France'
     elif carte in ('antilles', 'reunion'):
         lieu, court = lieu_ile(e['la'], e['lo'], mer, carte); pays = None
@@ -496,6 +521,10 @@ GVP_WFS = 'https://webservices.volcano.si.edu/geoserver/GVP-VOTW/ows'
 GVP_RSS = 'https://volcano.si.edu/news/WeeklyVolcanoRSS.xml'
 VOLC_FR = {'Piton de la Fournaise': 'La Réunion', 'Soufrière Guadeloupe': 'Guadeloupe', 'Pelée': 'Martinique', 'Karthala': 'Comores, près de Mayotte',
            'Fani Maoré': 'Mayotte'}
+import unicodedata
+def norm(n): return ''.join(c for c in unicodedata.normalize('NFD', (n or '').lower()) if unicodedata.category(c) != 'Mn').replace('-', ' ').strip()
+VOLC_FR_N = {norm(k): (k, v) for k, v in VOLC_FR.items()}
+def vfr(nom): return VOLC_FR_N.get(norm(nom)) or (VOLC_FR_N.get('piton de la fournaise') if 'fournaise' in norm(nom) else None)
 def wfs(couche, filtre=None, n=5000):
     q = {'service': 'WFS', 'version': '1.0.0', 'request': 'GetFeature', 'typeName': f'GVP-VOTW:{couche}', 'outputFormat': 'application/json', 'maxFeatures': str(n)}
     if filtre: q['CQL_FILTER'] = filtre
@@ -511,34 +540,66 @@ def volcans():
                               ('Popocatépetl', 'Mexico', 19.02, -98.62, '2005-01-09'), ('Merapi', 'Indonesia', -7.54, 110.45, '1768-01-01'),
                               ('Fuego', 'Guatemala', 14.47, -90.88, '2002-01-04'), ('Reykjanes', 'Iceland', 63.85, -22.57, '2023-12-18')],
                 'semaine': {'Piton de la Fournaise': 'nouvelle', 'Etna': 'suite', 'Kīlauea': 'suite', 'Sakurajima': 'suite'}}
-    # éruptions en cours : catalogue des éruptions depuis 1960 (date de fin vide ou « continuing »)
+
+    # référence des volcans (nom, pays) : catalogue des volcans de l'Holocène, gardé en cache
+    REF = lit_json('volcans_ref.json', None)
+    if not REF:
+        REF = {}
+        for f in wfs('Smithsonian_VOTW_Holocene_Volcanoes', n=3000):
+            p = f.get('properties', {}); g = (f.get('geometry') or {}).get('coordinates') or [None, None]
+            vn = _champ(p, 'Volcano_Number', 'VolcanoNumber')
+            if vn is None: continue
+            REF[str(vn)] = [_champ(p, 'Volcano_Name', 'VolcanoName'), _champ(p, 'Country') or '', _champ(p, 'Latitude') or g[1], _champ(p, 'Longitude') or g[0]]
+        log('  GVP volcans de référence :', len(REF))
+        if REF: ecrit_json('volcans_ref.json', REF)
+    # éruptions en cours : catalogue des éruptions depuis 1960, drapeau « ContinuingEruption »
     feats = wfs('E3WebApp_Eruptions1960', n=20000)
-    if feats: log('  GVP éruptions : champs', sorted(feats[0].get('properties', {}).keys())[:30])
+    vals = {}
+    for f in feats: c_ = str(f.get('properties', {}).get('ContinuingEruption')); vals[c_] = vals.get(c_, 0) + 1
+    log('  GVP éruptions :', len(feats), '; ContinuingEruption :', vals)
     erup = {}
     for f in feats:
         p = f.get('properties', {})
-        fin = _champ(p, 'EndDate', 'EruptionEndDate', 'End_Date', 'EndDateYear')
-        cont = _champ(p, 'ContinuingEruption', 'Continuing', 'IsContinuing')
-        if not ((fin in (None, '', 'null') and _champ(p, 'StartDate', 'StartDateYear', 'Start_Date') not in (None, '')) or str(cont).lower() in ('true', '1', 'yes', 'continuing')):
-            continue
-        nom = _champ(p, 'VolcanoName', 'Volcano_Name'); g = (f.get('geometry') or {}).get('coordinates') or [None, None]
-        la = _champ(p, 'LatitudeDecimal', 'Latitude') or g[1]; lo = _champ(p, 'LongitudeDecimal', 'Longitude') or g[0]
-        deb = _champ(p, 'StartDate', 'Start_Date') or _champ(p, 'StartDateYear')
-        pays = _champ(p, 'Country', 'Countries') or ''
-        if nom and la is not None: erup[nom] = (nom, pays, float(la), float(lo), str(deb)[:10] if deb else None)
-    # cette semaine : rapport hebdomadaire (« New Activity/Unrest » ou « Ongoing Activity »)
+        cont = str(_champ(p, 'ContinuingEruption')).strip().lower()
+        if cont not in ('true', '1', 'yes', 'y', 'continuing'): continue
+        vn = str(_champ(p, 'VolcanoNumber', 'Volcano_Number')); ref = REF.get(vn) or [None, '', None, None]
+        nom = _champ(p, 'VolcanoName') or ref[0]
+        la = _champ(p, 'LatitudeDecimal') or ref[2]; lo = _champ(p, 'LongitudeDecimal') or ref[3]
+        y, m_, d_ = _champ(p, 'StartDateYear'), _champ(p, 'StartDateMonth'), _champ(p, 'StartDateDay')
+        try: deb = f'{int(y):04d}-{int(m_ or 1):02d}-{int(d_ or 1):02d}' if y not in (None, '') and int(y) > 0 else None
+        except Exception: deb = None
+        if nom and la is not None and (nom not in erup or (deb or '') > (erup[nom][4] or '')):
+            erup[nom] = (nom, ref[1], float(la), float(lo), deb, vn)
+    # cette semaine : rapport hebdomadaire (page « Weekly Reports » : « New Activity/Unrest » puis « Ongoing Activity »)
     sem = {}
     try:
-        x = ET.fromstring(_get(GVP_RSS, timeout=60).content)
-        for it in x.iter('item'):
-            ti = (it.findtext('title') or '').strip(); de = (it.findtext('description') or '')
-            nom = re.sub(r'\s*\(.*', '', ti).strip()
-            nouveau = 'new activity' in (ti + de).lower() or 'new activity' in ' '.join(c.text or '' for c in it.findall('category')).lower()
-            if nom: sem[nom] = 'nouvelle' if nouveau else 'suite'
-        log('  GVP semaine :', list(sem.items())[:12])
+        h = _get('https://volcano.si.edu/reports_weekly.cfm', timeout=60).text
+        i_on = h.lower().find('ongoing activity')
+        nouv = set(re.findall(r'vn=(\d{6})', h[:i_on])) if i_on > 0 else set()
+        suite = set(re.findall(r'vn=(\d{6})', h[i_on:])) if i_on > 0 else set()
+        for vn in suite: sem[vn] = 'suite'
+        for vn in nouv: sem[vn] = 'nouvelle'
+        log(f'  GVP semaine : {len(nouv)} nouvelles activités, {len(suite)} en cours')
     except Exception as e:
-        log('  GVP RSS :', e)
-    return {'eruptions': list(erup.values()), 'semaine': sem}
+        log('  GVP rapport hebdomadaire :', e)
+    if not sem:
+        try:
+            x = ET.fromstring(_get(GVP_RSS, timeout=60).content)
+            for it in x.iter('item'):
+                lk = (it.findtext('link') or '') + (it.findtext('guid') or '')
+                m = re.search(r'vn=(\d{6})', lk)
+                if m: sem[m.group(1)] = 'suite'
+            log('  GVP RSS :', len(sem))
+        except Exception as e: log('  GVP RSS :', e)
+    semn = {}
+    for vn, st in sem.items():
+        r_ = REF.get(vn)
+        if r_: semn[r_[0]] = st
+    # les volcans du rapport absents des éruptions en cours (regain d'activité) : ajoutés depuis la référence
+    for vn, st in sem.items():
+        r_ = REF.get(vn)
+        if r_ and r_[0] not in erup and r_[2] is not None: erup[r_[0]] = (r_[0], r_[1], float(r_[2]), float(r_[3]), None, vn, True)
+    return {'eruptions': list(erup.values()), 'semaine': semn}
 VOLC = essai('volcans (GVP)', volcans)
 def pays_fr(p):
     k = _cle(p.split(',')[0].split('-')[0] if p else '')
@@ -546,24 +607,15 @@ def pays_fr(p):
 VL = []
 if VOLC:
     sem = VOLC['semaine']
-    for nom, pays, la, lo, deb in VOLC['eruptions']:
+    for e_ in VOLC['eruptions']:
+        nom, pays, la, lo, deb = e_[:5]; agit = len(e_) > 6
         x, y = bboxxy(BBOX['monde'], la, lo)
         etat = sem.get(nom)
-        VL.append({'nom': nom, 'pays': VOLC_FR.get(nom) or pays_fr(pays), 'la': r2(la, 3), 'lo': r2(lo, 3), 'x': x, 'y': y, 'depuis': deb,
-                   'nouveau': etat == 'nouvelle', 'semaine': etat is not None, 'fr': nom in VOLC_FR})
-    # les volcans signalés cette semaine mais absents du catalogue (nouvelles éruptions, regains d'activité) : position par le catalogue des volcans
-    manquants = [n for n in sem if not any(v['nom'] == n for v in VL)]
-    if manquants and not SYNTH:
-        try:
-            for f in wfs('Smithsonian_VOTW_Holocene_Volcanoes', n=2000):
-                p = f.get('properties', {}); n = _champ(p, 'Volcano_Name', 'VolcanoName')
-                if n in manquants:
-                    g = (f.get('geometry') or {}).get('coordinates') or [None, None]
-                    la = _champ(p, 'Latitude') or g[1]; lo = _champ(p, 'Longitude') or g[0]
-                    x, y = bboxxy(BBOX['monde'], float(la), float(lo))
-                    VL.append({'nom': n, 'pays': VOLC_FR.get(n) or pays_fr(_champ(p, 'Country') or ''), 'la': r2(float(la), 3), 'lo': r2(float(lo), 3), 'x': x, 'y': y,
-                               'depuis': None, 'nouveau': sem[n] == 'nouvelle', 'semaine': True, 'fr': n in VOLC_FR, 'agitation': True})
-        except Exception as e: log('  volcans manquants :', e)
+        f_ = vfr(nom)
+        o = {'nom': f_[0] if f_ else nom, 'pays': f_[1] if f_ else pays_fr(pays), 'la': r2(la, 3), 'lo': r2(lo, 3), 'x': x, 'y': y, 'depuis': deb,
+             'nouveau': etat == 'nouvelle', 'semaine': etat is not None, 'fr': bool(f_)}
+        if agit: o['agitation'] = True
+        VL.append(o)
     VL.sort(key=lambda v: (not v['fr'], not v['nouveau'], not v['semaine'], v['nom']))
 VFR = [{'nom': n, 'ou': ou, 'etat': ('en éruption' if any(v['nom'] == n and not v.get('agitation') for v in VL) else
                                      'agité cette semaine' if any(v['nom'] == n for v in VL) else 'calme')} for n, ou in VOLC_FR.items() if n in ('Piton de la Fournaise', 'Soufrière Guadeloupe', 'Pelée', 'Fani Maoré')]
