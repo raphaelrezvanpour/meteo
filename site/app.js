@@ -182,7 +182,7 @@ const NEI = t => Math.min(1, Math.max(0, (2.5 - t) / 3));
 const DEC = { t: b => Math.round((b / 3 - 40) * 10) / 10, r: b => Math.round(Math.exp(b / 255 * Math.log(501)) - 1) / 10, tp: b => Math.round(Math.exp(b / 255 * Math.log(2001)) - 1) / 10, h: b => Math.round(b / 2.5), pq: b => Math.round(b / 2.55), or: b => Math.round(b / 2.55), a: b => Math.round(b / 255 * 360), w: b => b, g: b => b };
 DEC.n = DEC.gl = DEC.r; DEC.cl = DEC.cm = DEC.ch = DEC.c = b => Math.round(b / 2.55); DEC.u = DEC.ts = b => b / 20; DEC.tt = DEC.t; DEC.tq = DEC.tp;
 function commune(o) { if (Array.isArray(o)) o = lieu(o, 'c'); const v0 = enVille(o) || V.find(v => v.id === o.id); if (v0) return Promise.resolve(v0);
-  const dos = o.k === 's' ? 's' : 'c', ck = dos + o.dep, im = CS[ck] || (CS[ck] = new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete CS[ck]; ko(new Error('fichier ' + ck)); }; i.src = `d/${dos}/${o.dep}.webp${VQ}`; }));
+  const dos = o.k === 's' ? 's' : 'c', ck = dos + o.dep, im = CS[ck] || (CS[ck] = new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete CS[ck]; ko(new Error('fichier ' + ck)); }; i.crossOrigin = 'anonymous'; i.src = (window.DATA_BASE || '') + `d/${dos}/${o.dep}.webp${VQ}`; }));
   return Promise.all([im, index()]).then(([im]) => { const v1 = V.find(v => v.id === o.id); if (v1) return v1; const f = CI.find(x => x.id === o.id); if (!f) throw new Error('lieu inconnu'); const row = f.row;
     const cv = document.createElement('canvas'); cv.width = im.width; cv.height = 1; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, -row); const px = g.getImageData(0, 0, im.width, 1).data, b = k => px[k * 4];
     const NH = D.heures, CC = D.communes.cles, JC = D.communes.jcles, q = { id: o.id }; let p = 0;
@@ -244,7 +244,7 @@ const lpn = (c, S, k0) => { if (!LPN) return lpnMG(c, S, k0); const ks = [k0, k0
 const charge = () => Promise.all(['d/obs', 'd/plus', 'd/pluie1h', 'fetes', 'd/stmod', 'd/lpn'].map(f => fetch(`${f}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null))).then(([o, p, q, fe, sm, lp]) => { SM = sm && Array.isArray(sm.s) ? sm : null; try { LPN = lp && lp.m ? { ...lp, t: Date.parse(lp.t0), b: Uint8Array.from(atob(lp.m), x => x.charCodeAt(0)) } : null; } catch { LPN = null; } FETES = fe && typeof fe === 'object' && !Array.isArray(fe) ? fe : FETES; if (!MG) fetch('d/montagne.json').then(r => r.ok ? r.json() : null).then(m => { if (m && !MG) MG = m; }).catch(() => {});
   OBS = o && Array.isArray(o.s) ? o : null; for (const id in CACHE) delete CACHE[id]; PLUS = p && Array.isArray(p.p) ? p : null; P1H = null;
   if (q && q.b64) { try { const s = atob(q.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); q.u = u; P1H = q; } catch {} } });
-const DEMO = !/github\.io$/.test(location.hostname), MAINT = (src, d) => DEMO && src ? Date.parse(src) + d : Date.now();
+const DEMO = !(window.DATA_BASE || /github\.io$/.test(location.hostname)), MAINT = (src, d) => DEMO && src ? Date.parse(src) + d : Date.now();
 const dkm = (a1, o1, a2, o2) => Math.hypot((o2 - o1) * Math.cos((a1 + a2) * Math.PI / 360), a2 - a1) * 111.2;
 // commune la plus proche (pop mini, distance maxi en km) ; CI doit être chargé
 const proche = (la, lo, pm = 0, dmax = 30) => { let b = null, bd = dmax; for (const x of CI || []) { if (x.k !== 'c' || (x.pop || 0) < pm) continue; const d = dkm(la, lo, x.la, x.lo); if (d < bd) { bd = d; b = x; } } return b; };
