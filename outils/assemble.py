@@ -281,4 +281,28 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 gcy = subprocess.run(['gh', 'workflow', 'run', 'cyclones.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('cyclones : calcul relancé' if gcy.returncode == 0 else 'cyclones : relance impossible ' + gcy.stderr[:200])
     except Exception as ecy: print('cyclones :', ecy)
+# feux de forêt : branche « feux », mise à jour toutes les 6 h par le workflow Feux (outils/feux.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        Tf = tempfile.mkdtemp(); Uf = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        rf_ = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'feux', Uf, Tf + '/f'], capture_output=True, timeout=180)
+        agef = 99
+        if rf_.returncode == 0 and os.path.exists(Tf + '/f/jour.json'):
+            os.makedirs('public/d/feux', exist_ok=True)
+            for ff in os.listdir(Tf + '/f'):
+                if ff == 'jour.json' or ff.endswith('.webp'): shutil.copy(f'{Tf}/f/{ff}', 'public/d/feux/')
+            majf = json.load(open(Tf + '/f/jour.json', encoding='utf-8')).get('maj', '')
+            agef = (now - dt.datetime.strptime(majf, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'feux : données du {majf} ({agef:.0f} h)')
+        else: print('feux : pas encore de données')
+        # calcul de plus de 8 h (prévu toutes les 6 h) : on le relance, pas plus d'une fois toutes les 3 h
+        if agef > 8:
+            qf = subprocess.run(['gh', 'run', 'list', '--workflow', 'feux.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            Lf = json.loads(qf.stdout or '[]') if qf.returncode == 0 else None
+            recf = Lf and (Lf[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Lf[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 3 * 3600)
+            if Lf is not None and not recf:
+                gf = subprocess.run(['gh', 'workflow', 'run', 'feux.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('feux : calcul relancé' if gf.returncode == 0 else 'feux : relance impossible ' + gf.stderr[:200])
+    except Exception as ef: print('feux :', ef)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
