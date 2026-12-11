@@ -301,22 +301,59 @@ def gdacs_geometrie(a, G):
             pr = {kk: vv for kk, vv in (v[0].get('properties') or {}).items() if kk not in commun}
             co = (v[0].get('geometry') or {}).get('coordinates')
             log('   ', k, json.dumps(pr, ensure_ascii=False)[:900], '| coord', json.dumps(co)[:160])
+    tcur = None
     for f in feats:
         g = f.get('geometry') or {}; pr = f.get('properties') or {}
-        cls = str(pr.get('Class', '')) + ' ' + str(pr.get('polygonlabel', '')) + ' ' + str(pr.get('name', ''))
-        if g.get('type') == 'Point':
-            lo, la = g['coordinates'][:2]
-            t = parse_t(pr.get('trackdate') or pr.get('polygondate') or pr.get('todate') or pr.get('date'))
-            v = _num(pr.get('windspeed') or pr.get('wind_speed') or pr.get('maxwind'))
-            if v is not None and v > 0:
-                v = v / 1.852 if v > 0 and ('km' in str(pr.get('windunit', 'km/h')).lower() or v > 200) else v
-            prevu = 'forecast' in cls.lower() or str(pr.get('forecast', '')).lower() in ('true', '1') or (t is not None and t > MAINT + dt.timedelta(hours=1))
-            if t is not None: pts.append(dict(t=t, la=float(la), lo=float(lo), v=v, prevu=prevu))
-        elif g.get('type') in ('Polygon', 'MultiPolygon') and ('cone' in cls.lower() or 'uncertainty' in cls.lower()):
+        cls = str(pr.get('Class', ''))
+        if pr.get('polygondate') and tcur is None: tcur = parse_t(pr.get('polygondate'))
+        if cls.startswith('Point_Polygon_Point') and g.get('type') == 'Polygon':
+            # petit cercle autour d'un point de la trajectoire ; « key » = MMJJHHMM
+            ring = g['coordinates'][0][:-1] or g['coordinates'][0]
+            lo = float(np.mean([c[0] for c in ring])); la = float(np.mean([c[1] for c in ring]))
+            if max(c[0] for c in ring) - min(c[0] for c in ring) > 180: lo = float(np.mean([c[0] % 360 for c in ring])); lo = lo - 360 if lo > 180 else lo
+            k = str(pr.get('key', ''))
+            t = None
+            if re.fullmatch(r'\d{8}', k):
+                mo, jo, hh, mi = int(k[:2]), int(k[2:4]), int(k[4:6]), int(k[6:8]); y = MAINT.year
+                if mo > MAINT.month + 1: y -= 1
+                if mo < MAINT.month - 10: y += 1
+                try: t = dt.datetime(y, mo, jo, hh, mi, tzinfo=UTC)
+                except ValueError: t = None
+            if t is not None: pts.append(dict(t=t, la=la, lo=lo, v=None, prevu=None))
+        elif g.get('type') == 'Point' and cls != 'Point_Centroid':
+            lo, la = g['coordinates'][:2]; t = parse_t(pr.get('trackdate') or pr.get('polygondate'))
+            v = _num(pr.get('windspeed'))
+            if t is not None: pts.append(dict(t=t, la=float(la), lo=float(lo), v=None if v is None else v / 1.852, prevu=None))
+        elif g.get('type') in ('Polygon', 'MultiPolygon') and 'cone' in cls.lower():
             cones.append(g)
+    tcur = tcur or a['t']
+    for x in pts: x['prevu'] = x['t'] > tcur + dt.timedelta(minutes=30)
     pts.sort(key=lambda x: x['t'])
+    a['t'] = tcur
     a['passe'] = [x for x in pts if not x['prevu']]; a['prevu'] = [x for x in pts if x['prevu']]
+    if a['passe']: a['la'], a['lo'] = a['passe'][-1]['la'], a['passe'][-1]['lo']
     if cones: a['cone'] = cones[0]
+    log(f'  {a["nom"]} : {len(a["passe"])} points passés, {len(a["prevu"])} prévus, cône {"oui" if cones else "non"}, à jour du {tcur}')
+
+def vents_ibtracs(a):
+    """vents de la trajectoire passée (GDACS ne les donne pas dans sa géométrie) : IBTrACS ACTIVE/last3years, puis nos propres relevés"""
+    if not a.get('nom'): return
+    nomu = a['nom'].upper(); cand = []
+    for sid, s in T3.items():
+        if s['nom'] == nomu and (MAINT - s['pts'][-1][0]).days < 10: cand.append(s)
+    vt = {}
+    for s in cand:
+        for t, v, p, la, lo, trop, ib in s['pts']:
+            if v is not None and (dist_km(la, lo, a['la'], a['lo']) < 3000): vt[t] = v
+    pi = PISTES.get(a['id'], {}).get('pts', {})
+    for k, (la, lo, v) in pi.items(): vt.setdefault(dt.datetime.strptime(k, '%Y-%m-%dT%H:%MZ').replace(tzinfo=UTC), v)
+    if not vt: return
+    ts = sorted(vt)
+    for x in a['passe']:
+        if x.get('v') is None:
+            t = min(ts, key=lambda u: abs((u - x['t']).total_seconds()))
+            if abs((t - x['t']).total_seconds()) <= 4 * 3600: x['v'] = vt[t]
+    if a['passe'] and a['passe'][-1].get('v') is None and a.get('vkt'): a['passe'][-1]['v'] = a['vkt']
 
 def nhc_actifs():
     """NHC (Atlantique et Pacifique nord-est) : valeurs officielles, prévision et cône"""
@@ -471,6 +508,9 @@ except Exception as e: log('actifs :', e); traceback.print_exc()
 
 # relevés maison : chaque système actif, gardé 400 jours (complète IBTrACS, mis à jour avec retard)
 PISTES = lit_json('pistes.json', {})
+for a in ACT:
+    try: vents_ibtracs(a)
+    except Exception as e: log('vents', a.get('nom'), ':', e)
 for a in ACT:
     p = PISTES.setdefault(a['id'], dict(nom=a['nom'], b=a['b'], pts={}))
     p['nom'] = a['nom'] or p['nom']; p['b'] = a['b'] or p['b']
