@@ -501,3 +501,4 @@ body{padding-bottom:58px}.favs{padding:0 18px}
   .mapa .lays button[aria-pressed=true]{background:#fff;color:var(--k)}
   .mapa .lays button[aria-pressed=true]::after{box-shadow:none}}
 @media(min-width:901px){.hero .mapa{min-height:480px}}
+.per.pt .pr .gs.g1,.per.pt .pr .gs.g2{display:table;margin:4px auto 0}
