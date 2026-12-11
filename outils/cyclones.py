@@ -812,17 +812,18 @@ def compare(n, m):
     if n <= m * .8 - .5: return 'moins que d’habitude'
     return 'comme d’habitude'
 
-def note_ace(S):
-    r = S.get('rang_ace')
+def note_ace(S, fin=False):
+    r = S.get('rang_ace'); q = 'sur une saison' if fin else 'à cette date'
     if not r or S['compte']['ace'] is None or S['compte']['ace'] < 1: return ''
-    if r[0] == 1: return ' Énergie cumulée record pour cette date depuis 1980.'
-    if r[0] <= 3: return f' Énergie cumulée parmi les 3 plus fortes depuis 1980 à cette date.'
-    if r[0] >= r[1] - 2: return f' Énergie cumulée parmi les 3 plus faibles depuis 1980 à cette date.'
+    if r[0] == 1: return f' Énergie cumulée record {q} depuis 1980.' if fin else ' Énergie cumulée record pour cette date depuis 1980.'
+    if r[0] <= 3: return f' Énergie cumulée parmi les 3 plus fortes depuis 1980 {q}.'
+    if r[0] >= r[1] - 2: return f' Énergie cumulée parmi les 3 plus faibles depuis 1980 {q}.'
     return ''
 def phrase_bassin(b):
     S = STATS.get(b)
     if not S: return None
-    return _phrase_bassin(b, S) + (note_ace(S) if MAINT.month in BASSINS[b]['mois'] or S['compte']['tempetes'] else '')
+    en = MAINT.month in BASSINS[b]['mois']
+    return _phrase_bassin(b, S) + (note_ace(S, not en) if en or S['compte']['tempetes'] else '')
 def _phrase_bassin(b, S):
     B = BASSINS[b]; c = S['compte']; n = c['tempetes']; nd = S['normale_a_date']; ns = S['normale_saison']
     pl = lambda k, s_, p_: f'{fr(k)} {s_ if k <= 1 else p_}'
