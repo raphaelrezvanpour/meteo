@@ -354,3 +354,12 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 @media(min-width:901px){.per.pt>div:first-child{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
 .wk.wt .pq2{white-space:nowrap;overflow:visible}.wk.wt .pq2 .jq{display:inline;font-size:12px}
 .wk.wt .pq2{display:block}.wk.wt .pq2 small.jq{display:inline!important;margin-right:3px}
+/* bloc « Par période / Heure par heure » : une seule carte (onglets dedans) */
+.ongb .ong{background:#F1F4F7;border-radius:14px 14px 0 0;margin:0;padding:8px 10px 4px}
+.ongb .ot{background:none;padding:0}.ongb .ot button[aria-selected=false]{color:#5B6675}.ongb .ot button[aria-selected=true]{background:#fff;box-shadow:0 1px 3px rgba(20,27,36,.12)}
+.per.pt>div.pgr{background:#F1F4F7;border-radius:0 0 14px 14px;gap:0;padding:0 0 4px}
+.per.pt .pr{background:none!important;border-radius:0!important;box-shadow:none!important;border:0!important;border-left:1px solid #DCE2E9!important;padding-top:8px!important;padding-bottom:8px!important;row-gap:2px!important;justify-content:flex-start!important;align-content:start!important}
+.per.pt .pr:first-child{border-left:0!important}
+.per.pt .pr .icv svg{width:32px!important;height:32px!important}.per.pt .pr .m{line-height:1.25}
+.per.pt .pr .m br:last-of-type{display:none}.per.pt .pr .gs:not(.g1):not(.g2){display:none}
+.ongb .ch,.ongb .hm{background:#F1F4F7;border-radius:0 0 14px 14px}
