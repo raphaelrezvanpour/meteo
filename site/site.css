@@ -372,3 +372,8 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .ongb .ch,.ongb .hm{background:#fff;border:1px solid #DCE2E9;border-top:0}
 @media(min-width:901px){.hero .mapa{min-height:400px}}
 .ongb .ch{padding-left:14px;padding-bottom:6px}
+
+/* chargement du radar */
+@keyframes tourne{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:tourne .8s linear infinite;margin-left:6px;vertical-align:-1px}
+.rchg{white-space:nowrap;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:flex;align-items:center;gap:8px;background:rgba(14,22,32,.86);color:#fff;font-size:15px;font-weight:600;padding:10px 16px;border-radius:999px;pointer-events:none}.rchg .spin{margin:0}
