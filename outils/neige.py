@@ -70,7 +70,7 @@ def ims_url(d):
     """fichier IMS 24 km (ASCII compressé) du jour d ; la version la plus récente gagne"""
     base = f'{BASE}/24km/{d.year}'
     doy = d.timetuple().tm_yday
-    c = [f for f in liste(base) if re.fullmatch(rf'ims{d.year}{doy:03d}_24km_v[\d.]+\.asc(\.gz)?', f)]
+    c = [f for f in liste(base) if re.fullmatch(rf'ims{d.year}{doy:03d}(_\d\dUTC)?_24km_v[\d.]+\.asc(\.gz)?', f)]
     if not c: raise FileNotFoundError(f'pas de fichier IMS pour le {d} dans {base}')
     return base + '/' + sorted(c, key=lambda f: [int(x) for x in re.findall(r'v(\d+)\.(\d+)', f)[-1]])[-1]
 
