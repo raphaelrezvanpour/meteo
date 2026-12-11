@@ -1,0 +1,521 @@
+"""Suivi des rivières, des crues et de la sécheresse en France → dossier sortie_crues/ (jour.json + cartes webp).
+
+Sources (sans clé) :
+- Vigicrues (vigilance crues par tronçon) : www.vigicrues.gouv.fr/services
+- Hub'Eau Hydrométrie (hauteurs et débits en temps réel, débits mensuels historiques) : hubeau.eaufrance.fr/api/v2/hydrometrie
+- Hub'Eau Piézométrie (niveau des nappes, ADES/BRGM) : hubeau.eaufrance.fr/api/v1/niveaux_nappes
+- VigiEau (restrictions d'eau en vigueur) : api.vigieau.gouv.fr, sinon jeu « Donnée sécheresse VigiEau » de data.gouv.fr
+- Contours des départements : france-geojson (G. David, d'après IGN/Insee)
+Le dossier de sortie garde un cache (cache/) : choix des stations, statistiques mensuelles, instantanés des jours précédents.
+Variables : CRUES_SORTIE (dossier, défaut sortie_crues), CRUES_SYNTH=1 (données inventées, pour tester sans réseau).
+"""
+import datetime as dt, json, math, os, random, sys, time, traceback, unicodedata
+import numpy as np
+from PIL import Image, ImageDraw
+
+OUT = os.environ.get('CRUES_SORTIE', 'sortie_crues')
+CACHE = os.path.join(OUT, 'cache')
+SYNTH = bool(os.environ.get('CRUES_SYNTH'))
+os.makedirs(CACHE, exist_ok=True)
+NOW = dt.datetime.now(dt.timezone.utc)
+AUJ = NOW.astimezone(dt.timezone(dt.timedelta(hours=1))).date()   # jour à Paris (heure d'hiver suffit pour nommer le jour)
+HUB = 'https://hubeau.eaufrance.fr/api'
+NB = ' '
+T0 = time.time()
+
+def log(*a): print(*a, flush=True)
+def fr(v, n=1): return f'{v:.{n}f}'.replace('.', ',').replace('-', '−')
+def entier(v): return f'{int(round(v)):,}'.replace(',', NB)
+def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', str(s).lower()) if unicodedata.category(c) != 'Mn')
+def lit(nom, defaut=None):
+    try: return json.load(open(os.path.join(CACHE, nom), encoding='utf-8'))
+    except Exception: return defaut
+def ecrit(nom, obj, dossier=CACHE):
+    json.dump(obj, open(os.path.join(dossier, nom), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+
+# ---------------------------------------------------------------- réseau
+if not SYNTH:
+    import requests
+    SES = requests.Session(); SES.headers['User-Agent'] = 'Embellie/1.0 (site meteo ; github.com/raphaelrezvanpour/meteo)'
+def get(url, params=None, timeout=60, essais=3, quoi='json', bavard=False):
+    """GET robuste : renvoie le JSON (ou le texte), None en cas d'échec ; 206 (page partielle Hub'Eau) accepté."""
+    for i in range(essais):
+        try:
+            r = SES.get(url, params=params, timeout=timeout)
+            if r.status_code in (200, 206):
+                return r.json() if quoi == 'json' else r.text
+            if bavard or i == essais - 1: log(f'  {r.status_code} {r.url[:160]} {r.text[:160]!r}')
+            if r.status_code in (400, 404): return None
+        except Exception as e:
+            if bavard or i == essais - 1: log(f'  échec {url[:120]} : {str(e)[:160]}')
+        time.sleep(2 + 3 * i)
+    return None
+
+# ---------------------------------------------------------------- géographie : France métropolitaine + Corse
+LON0, LON1, LAT0, LAT1 = -5.4, 9.8, 41.2, 51.25
+KX = math.cos(math.radians(46.3))
+WU, HU = (LON1 - LON0) * KX, LAT1 - LAT0
+def taille(w): return w, round(w * HU / WU)
+def xy(lon, lat, w):
+    W_, H_ = taille(w)
+    return (lon - LON0) * KX / WU * W_, (LAT1 - lat) / HU * H_
+def frac(lon, lat): x, y = xy(lon, lat, 1000); W_, H_ = taille(1000); return round(x / W_, 4), round(y / H_, 4)
+
+def departements():
+    g = lit('departements.geojson')
+    if g: return g
+    if SYNTH:
+        p = '/tmp/crues_test/departements.geojson'
+        if os.path.exists(p): g = json.load(open(p))
+    else:
+        g = get('https://raw.githubusercontent.com/gregoiredavid/france-geojson/master/departements-version-simplifiee.geojson', timeout=90)
+    if g: ecrit('departements.geojson', g)
+    return g
+def anneaux(geom):
+    if not geom: return []
+    if geom['type'] == 'Polygon': return [geom['coordinates']]
+    if geom['type'] == 'MultiPolygon': return geom['coordinates']
+    return []
+def centre_dep(f):
+    pts = [p for poly in anneaux(f.get('geometry')) for p in poly[0]]
+    if not pts: return None
+    a = np.array(pts); return float(a[:, 0].mean()), float(a[:, 1].mean())
+
+# ---------------------------------------------------------------- rendu des cartes (fond bleu nuit, terres, départements)
+FOND, TERRE, BORD = (13, 27, 46), (30, 42, 68), (52, 68, 102)
+NIVC = {1: (91, 143, 209), 2: (246, 195, 90), 3: (240, 138, 60), 4: (217, 71, 43)}   # vert dessiné en bleu « rivière », puis jaune, orange, rouge
+def carte(w, deps, remplir=None, lignes=(), points=(), ss=3):
+    W_, H_ = taille(w); im = Image.new('RGB', (W_ * ss, H_ * ss), FOND); d = ImageDraw.Draw(im)
+    P = lambda lo, la: tuple(v * ss for v in xy(lo, la, w))
+    for f in (deps or {}).get('features', []):
+        c = (remplir or {}).get(f['properties'].get('code'), TERRE)
+        for poly in anneaux(f.get('geometry')):
+            d.polygon([P(*p) for p in poly[0]], fill=c, outline=BORD, width=max(1, round(.8 * ss * w / 900)))
+    for pts, col, ep in lignes:
+        if len(pts) > 1: d.line([P(*p) for p in pts], fill=col, width=max(1, round(ep * ss * w / 900)), joint='curve')
+    for lo, la, col, r, bord in points:
+        x, y = P(lo, la); R = r * ss * w / 900
+        if bord: d.ellipse([x - R - 2 * ss, y - R - 2 * ss, x + R + 2 * ss, y + R + 2 * ss], fill=bord)
+        d.ellipse([x - R, y - R, x + R, y + R], fill=col)
+    return im.resize((W_, H_), Image.LANCZOS)
+def sauve(im, nom, q=82): im.save(os.path.join(OUT, nom), 'WEBP', quality=q, method=5); return nom
+
+# ---------------------------------------------------------------- 1. vigilance crues (Vigicrues)
+def lignes_geom(g):
+    if not g: return []
+    t = g.get('type'); c = g.get('coordinates')
+    if t == 'LineString': return [c]
+    if t == 'MultiLineString': return c
+    if t == 'GeometryCollection': return [l for x in g.get('geometries', []) for l in lignes_geom(x)]
+    return []
+def niveau_de(props):
+    for k in ('NivInfViCr', 'NivSituVigiCruEnt', 'NivSituVigiCru', 'niveau', 'NivVigiCru', 'nivInfViCr'):
+        v = props.get(k)
+        if v not in (None, ''):
+            try: return max(1, min(4, int(v)))
+            except Exception:
+                s = norm(v); return 4 if 'rouge' in s else 3 if 'orange' in s else 2 if 'jaune' in s else 1
+    for k, v in props.items():
+        if 'niv' in k.lower():
+            try: return max(1, min(4, int(v)))
+            except Exception: pass
+    return None
+def vigilance():
+    if SYNTH:
+        R = random.Random(3); T = []
+        for nom, pts, niv in [('Seine moyenne-Yonne-Loing', [(2.3, 48.85), (2.6, 48.6), (3.0, 48.4), (3.4, 48.3)], 2), ('Oise aval', [(2.1, 49.0), (2.5, 49.3), (2.85, 49.42)], 3),
+                              ('Loire tourangelle', [(0.2, 47.25), (0.7, 47.4), (1.3, 47.6), (1.9, 47.9)], 1), ('Garonne marmandaise', [(-0.3, 44.6), (0.17, 44.5), (0.6, 44.2)], 2),
+                              ('Rhône aval', [(4.8, 45.75), (4.8, 45.0), (4.7, 44.2), (4.64, 43.8)], 1), ('Meuse ardennaise', [(4.7, 49.8), (4.9, 49.5), (5.3, 49.2)], 2)]:
+            T.append(dict(nom=nom, niv=niv, lignes=[pts]))
+        return T
+    essais = ['https://www.vigicrues.gouv.fr/services/1/InfoVigiCru.geojson',
+              'https://www.vigicrues.gouv.fr/services/1/InfoVigiCru.geojson/?TypEntVigiCru=8',
+              'https://www.vigicrues.gouv.fr/services/v1.1/InfoVigiCru.geojson/?TypEntVigiCru=8']
+    for u in essais:
+        g = get(u, timeout=90, essais=2, bavard=True)
+        if not g or not isinstance(g, dict) or not g.get('features'):
+            log('  vigicrues : rien d’utilisable à', u, '→', (str(g)[:200] if g else g)); continue
+        f0 = g['features'][0]; log('  vigicrues :', u, len(g['features']), 'objets ; propriétés :', list(f0.get('properties', {}).items())[:12], '; géométrie :', (f0.get('geometry') or {}).get('type'))
+        T = []
+        for f in g['features']:
+            pr = f.get('properties') or {}; L = lignes_geom(f.get('geometry'))
+            n = niveau_de(pr)
+            if not L or n is None: continue
+            nom = pr.get('LbEntVigiCru') or pr.get('libelle') or pr.get('nom') or pr.get('LbTronVigiCru') or ''
+            T.append(dict(nom=nom, niv=n, lignes=L, code=pr.get('CdEntVigiCru')))
+        if T: return T
+        log('  vigicrues : pas de niveau lisible dans', u)
+    return None
+
+# ---------------------------------------------------------------- 2. grandes rivières (Hub'Eau Hydrométrie)
+# (id, rivière, article, ville, lon, lat, code connu ou None, grandes crues connues [(année, hauteur m)])
+RIVIERES = [
+    ('seine-paris', 'Seine', 'la', 'Paris', 2.366, 48.844, 'F700000103', [(1910, 8.62), (2016, 6.10), (2018, 5.88)]),
+    ('marne-gournay', 'Marne', 'la', 'Gournay-sur-Marne', 2.58, 48.86, None, []),
+    ('oise-compiegne', 'Oise', 'l’', 'Compiègne', 2.83, 49.42, None, []),
+    ('somme-abbeville', 'Somme', 'la', 'Abbeville', 1.83, 50.10, None, []),
+    ('meuse-charleville', 'Meuse', 'la', 'Charleville-Mézières', 4.72, 49.77, None, []),
+    ('moselle-metz', 'Moselle', 'la', 'Metz', 6.18, 49.12, None, []),
+    ('rhin-strasbourg', 'Rhin', 'le', 'Strasbourg', 7.80, 48.57, None, []),
+    ('doubs-besancon', 'Doubs', 'le', 'Besançon', 6.02, 47.24, None, []),
+    ('saone-macon', 'Saône', 'la', 'Mâcon', 4.83, 46.30, None, []),
+    ('rhone-lyon', 'Rhône', 'le', 'Lyon', 4.83, 45.76, None, []),
+    ('isere-grenoble', 'Isère', 'l’', 'Grenoble', 5.72, 45.19, None, []),
+    ('rhone-beaucaire', 'Rhône', 'le', 'Beaucaire', 4.64, 43.81, None, []),
+    ('aude-carcassonne', 'Aude', 'l’', 'Carcassonne', 2.35, 43.21, None, []),
+    ('garonne-toulouse', 'Garonne', 'la', 'Toulouse', 1.43, 43.60, None, []),
+    ('tarn-albi', 'Tarn', 'le', 'Albi', 2.15, 43.93, None, []),
+    ('lot-cahors', 'Lot', 'le', 'Cahors', 1.44, 44.45, None, []),
+    ('garonne-marmande', 'Garonne', 'la', 'Marmande', 0.17, 44.50, None, []),
+    ('dordogne-bergerac', 'Dordogne', 'la', 'Bergerac', 0.48, 44.85, None, []),
+    ('adour-dax', 'Adour', 'l’', 'Dax', -1.05, 43.71, None, []),
+    ('charente-saintes', 'Charente', 'la', 'Saintes', -0.63, 45.75, None, []),
+    ('vienne-chatellerault', 'Vienne', 'la', 'Châtellerault', 0.55, 46.82, None, []),
+    ('allier-moulins', 'Allier', 'l’', 'Moulins', 3.33, 46.56, None, []),
+    ('loire-orleans', 'Loire', 'la', 'Orléans', 1.905, 47.896, None, []),
+    ('loire-tours', 'Loire', 'la', 'Tours', 0.69, 47.40, None, []),
+    ('loire-saumur', 'Loire', 'la', 'Saumur', -0.07, 47.26, None, []),
+    ('vilaine-rennes', 'Vilaine', 'la', 'Rennes', -1.68, 48.11, None, []),
+    ('orne-caen', 'Orne', 'l’', 'Caen', -0.36, 49.18, None, []),
+]
+def de(art, nom): return f'{art}{nom}' if art.endswith('’') else f'{art} {nom}'
+def du(art, nom): return f'de l’{nom}' if art.endswith('’') else ('du ' + nom if art == 'le' else f'de la {nom}')
+
+def hub(chemin, params, ver='v2', **k):
+    return get(f'{HUB}/{ver}/hydrometrie/{chemin}', params, **k)
+def obs_tr(code, grandeur, jours=31):
+    """séries temps réel (Hub'Eau) : [(datetime, valeur)] triées, hauteur en m, débit en m³/s"""
+    deb = (NOW - dt.timedelta(days=jours)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    for ver in ('v2', 'v1'):
+        p = dict(code_entite=code, grandeur_hydro=grandeur, date_debut_obs=deb, size=20000, fields='date_obs,resultat_obs', sort='asc')
+        if ver == 'v2': p['timestep'] = 60
+        j = hub('observations_tr', p, ver=ver, timeout=90, essais=2)
+        if j and j.get('data'):
+            out = []
+            for o in j['data']:
+                try: out.append((dt.datetime.fromisoformat(o['date_obs'].replace('Z', '+00:00')), float(o['resultat_obs'])))
+                except Exception: pass
+            out.sort()
+            k = 1000.0   # hauteur en mm → m ; débit en L/s → m³/s
+            return [(t, v / k) for t, v in out]
+    return []
+def choisir_station(r):
+    """code de station hydrométrique pour (rivière, ville) : code connu, sinon recherche dans un carré autour de la ville"""
+    rid, riv, art, ville, lo, la, code, _ = r
+    cache = lit('stations.json', {})
+    if rid in cache and (NOW - dt.datetime.fromisoformat(cache[rid]['le'])).days < 30: return cache[rid]
+    cands = []
+    if code: cands.append(dict(code=code, nom=f'{riv} à {ville}', lo=lo, la=la, d=0))
+    for dd in (.12, .3):
+        j = hub('referentiel/stations', dict(bbox=f'{lo - dd},{la - dd},{lo + dd},{la + dd}', size=200, format='json'), timeout=60, essais=2)
+        for s in (j or {}).get('data', []):
+            lib = s.get('libelle_station') or ''
+            if norm(riv) not in norm(lib) and norm(riv) not in norm(s.get('libelle_cours_eau') or ''): continue
+            if s.get('en_service') is False: continue
+            slo, sla = s.get('longitude_station'), s.get('latitude_station')
+            if slo is None or sla is None: continue
+            cands.append(dict(code=s['code_station'], nom=lib, lo=slo, la=sla, d=math.hypot((slo - lo) * KX, sla - la)))
+        if len(cands) > (1 if code else 0): break
+    vus = set(); cands = [c for c in sorted(cands, key=lambda c: c['d']) if not (c['code'] in vus or vus.add(c['code']))]
+    for c in cands[:6]:
+        h = obs_tr(c['code'], 'H', jours=3)
+        if len(h) >= 3:
+            c['le'] = NOW.isoformat(); cache[rid] = c; ecrit('stations.json', cache); log(f'  station {rid} : {c["code"]} {c["nom"]}'); return c
+    log(f'  station {rid} : aucune station avec des hauteurs récentes ({len(cands)} candidates)')
+    return None
+def debit_habituel(code, mois):
+    """médiane des débits moyens mensuels (Hub'Eau obs_elab QmM) pour ce mois, toutes années ; en m³/s ; mis en cache 30 j"""
+    cache = lit('debits_mensuels.json', {})
+    e = cache.get(code)
+    if not e or (NOW - dt.datetime.fromisoformat(e['le'])).days > 30:
+        vals = None
+        for ent in (code, code[:8]):
+            for ver in ('v2', 'v1'):
+                j = hub('obs_elab', dict(code_entite=ent, grandeur_hydro_elab='QmM', date_debut_obs_elab='1960-01-01', size=20000, fields='date_obs_elab,resultat_obs_elab'), ver=ver, timeout=90, essais=2)
+                if j and j.get('data'):
+                    vals = {}
+                    for o in j['data']:
+                        try: vals.setdefault(int(o['date_obs_elab'][5:7]), []).append(float(o['resultat_obs_elab']) / 1000)
+                        except Exception: pass
+                    break
+            if vals: break
+        e = dict(le=NOW.isoformat(), m={str(k): [round(float(np.median(v)), 3), len(v)] for k, v in (vals or {}).items()})
+        cache[code] = e; ecrit('debits_mensuels.json', cache)
+    m = e['m'].get(str(mois))
+    return (m[0], m[1]) if m and m[1] >= 8 else (None, m[1] if m else 0)
+def mot_debit(ratio):
+    if ratio is None: return None
+    return ('très peu d’eau pour la saison' if ratio < .35 else 'moins d’eau que d’habitude' if ratio < .75 else 'comme d’habitude' if ratio < 1.4
+            else 'plus d’eau que d’habitude' if ratio < 2.5 else 'beaucoup plus d’eau que d’habitude')
+def series_jour(s, f):
+    """30 valeurs quotidiennes (heure de Paris) : f = max ou moyenne ; None pour un jour sans mesure"""
+    par = {}
+    for t, v in s: par.setdefault((t + dt.timedelta(hours=1)).date(), []).append(v)
+    return [round(f(par[d]), 3) if d in par else None for d in (AUJ - dt.timedelta(days=29 - i) for i in range(30))]
+def proche(s, t, tol=3 * 3600):
+    best = None
+    for tt, v in s:
+        dd = abs((tt - t).total_seconds())
+        if dd <= tol and (best is None or dd < best[0]): best = (dd, v)
+    return best[1] if best else None
+def rivieres():
+    out = []
+    for r in RIVIERES:
+        rid, riv, art, ville, lo, la, code, crues = r
+        if time.time() - T0 > 420: log('  rivières : temps écoulé, on s’arrête là'); break
+        try:
+            if SYNTH:
+                R = random.Random(rid); base = R.uniform(1, 4); amp = R.uniform(.2, 1.5)
+                h = [(NOW - dt.timedelta(hours=k), base + amp * math.sin(k / 50) + (.8 if rid == 'oise-compiegne' and k < 30 else 0)) for k in range(720, -1, -1)]
+                q = [(t, 50 * v ** 1.8) for t, v in h]; st = dict(code='X' + rid[:9], nom=f'{riv} à {ville}', lo=lo, la=la); qh = (40 * base ** 1.8, 30)
+            else:
+                st = choisir_station(r)
+                if not st: out.append(dict(id=rid, riviere=riv, art=art, ville=ville, x=frac(lo, la)[0], y=frac(lo, la)[1], h=None)); continue
+                h = obs_tr(st['code'], 'H'); q = obs_tr(st['code'], 'Q')
+                qh = debit_habituel(st['code'], AUJ.month)
+            hn = h[-1][1] if h else None; tn = h[-1][0] if h else None
+            h24 = proche(h, tn - dt.timedelta(hours=24)) if h else None
+            qn = float(np.mean([v for t, v in q if t >= q[-1][0] - dt.timedelta(hours=24)])) if q else None
+            q24 = proche(q, q[-1][0] - dt.timedelta(hours=24)) if q else None
+            ratio = (qn / qh[0]) if (qn is not None and qh and qh[0]) else None
+            x, y = frac(st.get('lo', lo), st.get('la', la))
+            e = dict(id=rid, riviere=riv, art=art, ville=ville, station=st.get('nom'), code=st.get('code'), x=x, y=y,
+                     h=round(hn, 2) if hn is not None else None, h24=round(hn - h24, 2) if (hn is not None and h24 is not None) else None,
+                     q=round(qn, 1) if qn is not None else None, q24=round(100 * (q[-1][1] - q24) / q24) if (q and q24) else None,
+                     q_hab=round(qh[0], 1) if qh and qh[0] else None, ans_hab=qh[1] if qh else 0,
+                     ratio=round(ratio, 2) if ratio is not None else None, mot=mot_debit(ratio),
+                     crues=[dict(an=a, h=v) for a, v in crues], s30=series_jour(h, max) if h else None, s30q=series_jour(q, lambda a: float(np.mean(a))) if q else None,
+                     maj=tn.strftime('%Y-%m-%dT%H:%MZ') if tn else None)
+            out.append(e)
+            log(f'  {rid} : h {e["h"]} m ({e["h24"]} en 24 h), q {e["q"]} m³/s, habituel {e["q_hab"]} → {e["mot"]}')
+        except Exception as ex:
+            log(f'  {rid} : erreur {ex}'); traceback.print_exc()
+    return out
+
+# ---------------------------------------------------------------- 3. nappes (Hub'Eau Piézométrie, une station longue par département)
+CLASSES = [('tres_bas', 'très bas', (196, 86, 31)), ('bas', 'bas', (246, 165, 76)), ('normal', 'comme d’habitude', (207, 227, 244)),
+           ('haut', 'haut', (110, 166, 232)), ('tres_haut', 'très haut', (37, 99, 201))]
+def classe(p): return 'tres_bas' if p < .1 else 'bas' if p < .25 else 'normal' if p <= .75 else 'haut' if p <= .9 else 'tres_haut'
+def nappes(deps):
+    NAP = f'{HUB}/v1/niveaux_nappes'
+    if SYNTH:
+        R = random.Random(9); pts = []
+        for f in deps['features']:
+            c = centre_dep(f)
+            if c: p = min(.99, max(.01, R.betavariate(2, 2.6))); pts.append(dict(dep=f['properties']['code'], lo=c[0], la=c[1], p=p, cl=classe(p)))
+        return pts
+    choix = lit('nappes_stations.json', {})
+    if not choix.get('le') or (NOW - dt.datetime.fromisoformat(choix['le'])).days > 30:
+        st = {}
+        for f in deps['features']:
+            cd = f['properties']['code']
+            j = get(f'{NAP}/stations', dict(code_departement=cd, size=500, format='json', fields='code_bss,date_debut_mesure,date_fin_mesure,nb_mesures_piezo,x,y,libelle_pe'), timeout=60, essais=2)
+            best = None
+            for s in (j or {}).get('data', []):
+                try:
+                    d0, d1 = s.get('date_debut_mesure') or '9999', s.get('date_fin_mesure') or '0000'
+                    if d0 > '2000-01-01' or d1 < (NOW - dt.timedelta(days=75)).strftime('%Y-%m-%d'): continue
+                    sc = (s.get('nb_mesures_piezo') or 0)
+                    if best is None or sc > best[0]: best = (sc, s)
+                except Exception: pass
+            if best: st[cd] = dict(code=best[1]['code_bss'], lo=best[1].get('x'), la=best[1].get('y'), nom=best[1].get('libelle_pe'))
+            if time.time() - T0 > 300: break
+        if st: choix = dict(le=NOW.isoformat(), st=st); ecrit('nappes_stations.json', choix)
+        log(f'  nappes : {len(st)} stations choisies (une par département)')
+    stats = lit('nappes_stats.json', {})
+    pts = []
+    for cd, s in (choix.get('st') or {}).items():
+        if time.time() - T0 > 540: log('  nappes : temps écoulé'); break
+        try:
+            e = stats.get(s['code'])
+            if not e or (NOW - dt.datetime.fromisoformat(e['le'])).days > 30:
+                j = get(f'{NAP}/chroniques', dict(code_bss=s['code'], date_debut_mesure='1990-01-01', size=20000, fields='date_mesure,niveau_nappe_eau'), timeout=90, essais=2)
+                mm = {}
+                for o in (j or {}).get('data', []):
+                    if o.get('niveau_nappe_eau') is None: continue
+                    mm.setdefault(o['date_mesure'][:7], []).append(float(o['niveau_nappe_eau']))
+                parmois = {}
+                for k, v in mm.items(): parmois.setdefault(k[5:7], {})[k[:4]] = round(float(np.mean(v)), 3)
+                e = dict(le=NOW.isoformat(), m=parmois); stats[s['code']] = e
+            j = get(f'{NAP}/chroniques', dict(code_bss=s['code'], date_debut_mesure=(NOW - dt.timedelta(days=45)).strftime('%Y-%m-%d'), size=200, fields='date_mesure,niveau_nappe_eau'), timeout=60, essais=2)
+            rec = [(o['date_mesure'], float(o['niveau_nappe_eau'])) for o in (j or {}).get('data', []) if o.get('niveau_nappe_eau') is not None]
+            if not rec:
+                j = get(f'{NAP}/chroniques_tr', dict(code_bss=s['code'], date_debut_mesure=(NOW - dt.timedelta(days=20)).strftime('%Y-%m-%d'), size=2000, fields='date_mesure,niveau_eau_ngf'), timeout=60, essais=1)
+                rec = [(o['date_mesure'][:10], float(o['niveau_eau_ngf'])) for o in (j or {}).get('data', []) if o.get('niveau_eau_ngf') is not None]
+            if not rec: continue
+            rec.sort(); der = rec[-1][0]; recents = [v for d, v in rec if d >= (dt.date.fromisoformat(der[:10]) - dt.timedelta(days=15)).isoformat()]
+            v = float(np.mean(recents)); mois = der[5:7]; ref = [x for an, x in (e['m'].get(mois) or {}).items() if an < der[:4]]
+            if len(ref) < 10: continue
+            p = float(np.mean(np.array(ref) < v))
+            lo, la = s.get('lo'), s.get('la')
+            if lo is None:
+                f = next((f for f in deps['features'] if f['properties']['code'] == cd), None); c = centre_dep(f) if f else None
+                if not c: continue
+                lo, la = c
+            pts.append(dict(dep=cd, code=s['code'], lo=float(lo), la=float(la), p=round(p, 2), cl=classe(p), der=der[:10], ans=len(ref)))
+        except Exception as ex: log(f'  nappe {cd} : {ex}')
+    ecrit('nappes_stats.json', stats)
+    return pts
+
+# ---------------------------------------------------------------- 4. restrictions d'eau (VigiEau)
+NIVR = {'vigilance': 1, 'alerte': 2, 'alerte_renforcee': 3, 'alerte renforcée': 3, 'alerte_renforcée': 3, 'crise': 4}
+NOMR = {1: 'vigilance', 2: 'alerte', 3: 'alerte renforcée', 4: 'crise'}
+COLR = {1: (238, 222, 160), 2: (246, 195, 90), 3: (240, 138, 60), 4: (217, 71, 43)}
+def niv_r(v):
+    if v is None: return 0
+    if isinstance(v, (int, float)): return int(v)
+    return NIVR.get(norm(v).replace('-', '_').strip(), 0)
+def restrictions():
+    """{code département: niveau max 1-4} pour les arrêtés en vigueur"""
+    if SYNTH: return {'13': 1, '83': 2, '66': 3, '11': 2, '34': 1, '2A': 1}
+    j = get('https://api.vigieau.gouv.fr/api/departements', timeout=60, essais=2, bavard=True)
+    if isinstance(j, list) and j:
+        log('  vigieau départements :', str(j[0])[:300])
+        out = {}
+        for d in j:
+            cd = d.get('code') or d.get('codeDepartement') or d.get('departement')
+            n = max([niv_r(d.get(k)) for k in ('niveauGraviteMax', 'niveauGraviteSupMax', 'niveauGraviteSouMax', 'niveauGraviteAepMax', 'niveauGravite') if k in d] or [0])
+            if cd and n: out[str(cd).zfill(2) if str(cd).isdigit() else str(cd)] = n
+        return out
+    # repli : jeu data.gouv « Donnée sécheresse VigiEau »
+    ds = get('https://www.data.gouv.fr/api/1/datasets/donnee-secheresse-vigieau/', timeout=60, essais=2, bavard=True)
+    for res in (ds or {}).get('resources', []):
+        t = norm(res.get('title', '')); u = res.get('url', '')
+        if 'zones_arretes_en_vigueur' in t.replace(' ', '_') or ('zones' in t and 'vigueur' in t and u.endswith('json')):
+            log('  vigieau (data.gouv) :', res.get('title'), u)
+            g = get(u, timeout=180, essais=2)
+            out = {}
+            for f in (g or {}).get('features', []):
+                pr = f.get('properties') or {}
+                cd = pr.get('departement') or pr.get('code_departement') or pr.get('codeDepartement')
+                n = niv_r(pr.get('niveauGravite') or pr.get('niveau_gravite'))
+                if cd and n: out[str(cd)] = max(out.get(str(cd), 0), n)
+            if out: return out
+    log('  restrictions : aucune source lisible')
+    return None
+
+# ---------------------------------------------------------------- textes
+NIVN = {2: 'jaune', 3: 'orange', 4: 'rouge'}
+def liste(xs):
+    xs = list(dict.fromkeys(xs))
+    return xs[0] if len(xs) == 1 else ', '.join(xs[:-1]) + ' et ' + xs[-1] if xs else ''
+def textes(vig, riv, nap, rst, hier):
+    une = None; neuf = []
+    cpt = {n: sum(1 for t in (vig or []) if t['niv'] == n) for n in (1, 2, 3, 4)}
+    fortes = sorted([t for t in (vig or []) if t['niv'] >= 3], key=lambda t: -t['niv'])
+    def lieu_tr(t):
+        pts = [p for l in t['lignes'] for p in l]; a = np.array(pts); return frac(float(a[:, 0].mean()), float(a[:, 1].mean()))
+    montee = sorted([r for r in riv if r.get('h24') is not None], key=lambda r: -r['h24'])
+    if fortes:
+        n = fortes[0]['niv']; noms = [t['nom'] for t in fortes if t['niv'] == n]
+        x, y = lieu_tr(fortes[0])
+        une = dict(titre=f'Vigilance {NIVN[n]} crues : {liste(noms[:3])}' + (f' et {len(noms) - 3} autres tronçons' if len(noms) > 3 else ''),
+                   texte=f'{len(noms)} tronçon{"s" if len(noms) > 1 else ""} de rivière en vigilance {NIVN[n]} ce matin. ' + ('Des débordements importants sont possibles : suivez les consignes des autorités.' if n >= 3 else ''),
+                   note=f'Vigilance {NIVN[n]}', x=x, y=y)
+    elif montee and montee[0]['h24'] >= .5:
+        r = montee[0]; une = dict(titre=f'{de(r["art"], r["riviere"]).capitalize()} monte de {fr(r["h24"])} m en 24 h à {r["ville"]}',
+                                  texte=f'{de(r["art"], r["riviere"]).capitalize()} est à {fr(r["h"], 2)} m à {r["ville"]}' + (f', avec {r["mot"]} pour un mois de {MOIS[AUJ.month - 1]}.' if r.get('mot') else '.'),
+                                  note=f'+{fr(r["h24"])} m en 24 h', x=r['x'], y=r['y'])
+    if une is None and nap:
+        bas = sum(1 for p in nap if p['cl'] in ('tres_bas', 'bas')); haut = sum(1 for p in nap if p['cl'] in ('haut', 'tres_haut')); n = len(nap)
+        if bas / n >= .5: une = dict(titre=f'Plus de la moitié des nappes sont plus basses que d’habitude', texte=f'{bas} nappes suivies sur {n} sont basses ou très basses pour un mois de {MOIS[AUJ.month - 1]}.', note=None, x=None, y=None)
+        elif haut / n >= .5: une = dict(titre=f'Les nappes sont bien remplies : {haut} sur {n} au-dessus d’habitude', texte='Les pluies des derniers mois ont rechargé les réserves souterraines.', note=None, x=None, y=None)
+    if une is None:
+        ja = cpt[2]
+        une = dict(titre=('Rivières sous surveillance : ' + f'{ja} tronçon{"s" if ja > 1 else ""} en vigilance jaune') if ja else 'Rivières calmes : aucune vigilance crues en France',
+                   texte=(f'Les rivières à surveiller : {liste([t["nom"] for t in vig if t["niv"] == 2][:4])}.' if ja else 'Toutes les rivières suivies par Vigicrues sont en vert ce matin.') if vig is not None else 'La carte de vigilance crues n’est pas disponible pour l’instant.',
+                   note=None, x=None, y=None)
+    # quoi de neuf depuis hier
+    hv = {t['nom']: t['niv'] for t in (hier or {}).get('vigilance', {}).get('troncons', [])}
+    for t in sorted([t for t in (vig or []) if t['niv'] >= 2], key=lambda t: -t['niv']):
+        av = hv.get(t['nom'], 1)
+        if t['niv'] > av: neuf.append(dict(t=f'{t["nom"]} : passe en vigilance {NIVN[t["niv"]]}', x='Nouveau depuis hier', c='#%02X%02X%02X' % NIVC[t['niv']]))
+    for nom, av in hv.items():
+        if av >= 2 and nom not in {t['nom']: 1 for t in (vig or []) if t['niv'] >= 2} and vig is not None:
+            neuf.append(dict(t=f'{nom} : retour au vert', x=f'Était en vigilance {NIVN[av]} hier', c='#3BB273'))
+    for r in montee[:2]:
+        if r['h24'] >= .3: neuf.append(dict(t=f'{de(r["art"], r["riviere"]).capitalize()} à {r["ville"]} : +{fr(r["h24"])} m en 24 h', x=f'{fr(r["h"], 2)} m ce matin' + (f', {r["mot"]}' if r.get('mot') else ''), c='#2563C9'))
+    baisse = sorted([r for r in riv if r.get('h24') is not None and r['h24'] <= -.3], key=lambda r: r['h24'])
+    for r in baisse[:1]: neuf.append(dict(t=f'{de(r["art"], r["riviere"]).capitalize()} à {r["ville"]} : {fr(r["h24"])} m en 24 h', x='La décrue se poursuit', c='#3BB273'))
+    hr = (hier or {}).get('restrictions') or {}
+    if rst is not None and hr.get('departements') is not None:
+        dn = len(rst) - hr['departements']
+        if dn: neuf.append(dict(t=f'Restrictions d’eau : {len(rst)} départements' , x=f'{"+" if dn > 0 else "−"}{abs(dn)} depuis hier', c='#F08A3C' if dn > 0 else '#3BB273'))
+    if not neuf: neuf.append(dict(t='Peu de changements depuis hier', x='Les rivières suivies évoluent peu', c='#9AA3B5'))
+    return une, neuf[:4]
+MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+
+# ---------------------------------------------------------------- assemblage
+def bloc(nom, f, *a):
+    try: v = f(*a); log(f'{nom} : ok ({time.time() - T0:.0f} s)'); return v
+    except Exception as e: log(f'{nom} : ERREUR {e}'); traceback.print_exc(); return None
+
+def main():
+    log('crues : début', NOW.isoformat(), '(synthétique)' if SYNTH else '')
+    deps = bloc('départements', departements)
+    vig = bloc('vigilance crues', vigilance)
+    riv = bloc('rivières', rivieres) or []
+    nap = bloc('nappes', nappes, deps) if deps else None
+    rst = bloc('restrictions', restrictions)
+    jours = sorted(f for f in os.listdir(CACHE) if f.startswith('jour_') and f.endswith('.json'))
+    hier_f = [f for f in jours if f < f'jour_{AUJ.isoformat()}.json']
+    hier = lit(hier_f[-1]) if hier_f else None
+    une, neuf = textes(vig, riv, nap, rst, hier)
+    J = dict(date=AUJ.isoformat(), maj=NOW.strftime('%Y-%m-%dT%H:%MZ'), une=une, neuf=neuf, taille=list(taille(900)), taille_hd=list(taille(1800)), bbox=[LON0, LAT0, LON1, LAT1],
+             proj='lon·cos(46,3°), lat (équirectangulaire corrigée)')
+    # vigilance
+    if vig is not None:
+        cpt = {NOMV[n]: sum(1 for t in vig if t['niv'] == n) for n in (1, 2, 3, 4)}
+        lig = sorted([(l, NIVC[t['niv']], 1.4 if t['niv'] == 1 else 3.4) for t in vig for l in t['lignes']], key=lambda z: z[2])
+        pts = [(r_lo(r), r_la(r), (255, 255, 255), 4.2, (13, 27, 46)) for r in riv if r.get('h') is not None]
+        for w, nom in ((900, 'vigilance.webp'), (1800, 'vigilance_hd.webp')):
+            bloc('carte ' + nom, lambda: sauve(carte(w, deps, lignes=lig, points=pts), nom))
+        maxn = max([t['niv'] for t in vig] or [1])
+        J['vigilance'] = dict(carte='vigilance.webp', carte_hd='vigilance_hd.webp', compte=cpt, niveau_max=NOMV[maxn],
+                              troncons=[dict(nom=t['nom'], niv=t['niv'], couleur=NOMV[t['niv']], x=centre_tr(t)[0], y=centre_tr(t)[1]) for t in sorted(vig, key=lambda t: -t['niv']) if t['niv'] >= 2],
+                              phrase=phrase_vig(cpt))
+    else: J['vigilance'] = None
+    J['rivieres'] = riv or None
+    # nappes
+    if nap:
+        n = len(nap); parts = {k: sum(1 for p in nap if p['cl'] == k) for k, _, _ in CLASSES}
+        pts = [(p['lo'], p['la'], dict((k, c) for k, _, c in CLASSES)[p['cl']], 7, (13, 27, 46)) for p in nap]
+        for w, nom in ((900, 'nappes.webp'), (1800, 'nappes_hd.webp')): bloc('carte ' + nom, lambda: sauve(carte(w, deps, points=pts), nom))
+        bas = parts['tres_bas'] + parts['bas']; haut = parts['haut'] + parts['tres_haut']
+        J['nappes'] = dict(n=n, parts=parts, carte='nappes.webp', carte_hd='nappes_hd.webp', libelles={k: l for k, l, _ in CLASSES},
+                           couleurs={k: '#%02X%02X%02X' % c for k, _, c in CLASSES},
+                           points=[dict(dep=p['dep'], x=frac(p['lo'], p['la'])[0], y=frac(p['lo'], p['la'])[1], cl=p['cl'], p=p['p']) for p in nap],
+                           phrase=(f'{bas} nappes sur {n} sont plus basses que d’habitude pour la saison, {haut} plus hautes.' if bas >= haut else f'{haut} nappes sur {n} sont plus hautes que d’habitude pour la saison, {bas} plus basses.'))
+    else: J['nappes'] = None
+    # restrictions
+    if rst is not None:
+        rem = {cd: COLR[n] for cd, n in rst.items() if n in COLR}
+        for w, nom in ((900, 'restrictions.webp'), (1800, 'restrictions_hd.webp')): bloc('carte ' + nom, lambda: sauve(carte(w, deps, remplir=rem), nom))
+        pn = {NOMR[k]: sum(1 for v in rst.values() if v == k) for k in (1, 2, 3, 4)}
+        J['restrictions'] = dict(departements=len(rst), par_niveau=pn, carte='restrictions.webp', carte_hd='restrictions_hd.webp', liste=rst,
+                                 couleurs={NOMR[k]: '#%02X%02X%02X' % c for k, c in COLR.items()},
+                                 phrase=(f'{len(rst)} département{"s" if len(rst) > 1 else ""} {"ont" if len(rst) > 1 else "a"} des restrictions d’eau en vigueur' + (f', dont {pn["crise"]} en crise.' if pn['crise'] else '.')) if rst else 'Aucune restriction d’eau en vigueur en France.')
+    else: J['restrictions'] = None
+    J['sources'] = ('Vigilance crues : Vigicrues (ministère de la Transition écologique). Hauteurs et débits : Hub’Eau Hydrométrie (SCHAPI, réseau des DREAL). '
+                    'Nappes : Hub’Eau Piézométrie (ADES, BRGM) — une station de longue durée par département, comparée aux mêmes mois depuis 1990. '
+                    'Restrictions d’eau : VigiEau. Départements : france-geojson (IGN, Insee). « D’habitude » = médiane des débits mensuels connus pour ce mois.')
+    ecrit('jour.json', J, OUT); ecrit(f'jour_{AUJ.isoformat()}.json', J)
+    for f in jours[:-4]:
+        try: os.remove(os.path.join(CACHE, f))
+        except Exception: pass
+    log('titre du jour :', une['titre'])
+    log(f'crues : fini en {time.time() - T0:.0f} s')
+
+NOMV = {1: 'vert', 2: 'jaune', 3: 'orange', 4: 'rouge'}
+def r_lo(r): return LON0 + r['x'] * WU / KX
+def r_la(r): return LAT1 - r['y'] * HU
+def centre_tr(t):
+    a = np.array([p for l in t['lignes'] for p in l]); return frac(float(a[:, 0].mean()), float(a[:, 1].mean()))
+def phrase_vig(c):
+    if c['rouge']: return f'{c["rouge"]} tronçon{"s" if c["rouge"] > 1 else ""} en vigilance rouge : danger de crue majeure.'
+    if c['orange']: return f'{c["orange"]} tronçon{"s" if c["orange"] > 1 else ""} en vigilance orange, {c["jaune"]} en jaune.'
+    if c['jaune']: return f'{c["jaune"]} tronçon{"s" if c["jaune"] > 1 else ""} en vigilance jaune, le reste en vert.'
+    return 'Toutes les rivières suivies sont en vert.'
+
+if __name__ == '__main__':
+    main()

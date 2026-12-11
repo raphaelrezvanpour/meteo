@@ -161,4 +161,28 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 gn = subprocess.run(['gh', 'workflow', 'run', 'neige.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('neige : calcul relancé' if gn.returncode == 0 else 'neige : relance impossible ' + gn.stderr[:200])
     except Exception as en: print('neige :', en)
+# rivières, crues et sécheresse : branche « crues », mise à jour toutes les 3 h par le workflow Crues (outils/crues.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        Tc = tempfile.mkdtemp(); Uc = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        rc = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'crues', Uc, Tc + '/c'], capture_output=True, timeout=180)
+        agec = 99
+        if rc.returncode == 0 and os.path.exists(Tc + '/c/jour.json'):
+            os.makedirs('public/d/crues', exist_ok=True)
+            for fc in os.listdir(Tc + '/c'):
+                if fc == 'jour.json' or fc.endswith('.webp'): shutil.copy(f'{Tc}/c/{fc}', 'public/d/crues/')
+            majc = json.load(open(Tc + '/c/jour.json', encoding='utf-8')).get('maj', '')
+            agec = (now - dt.datetime.strptime(majc, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'crues : données du {majc} ({agec:.1f} h)')
+        else: print('crues : pas encore de données')
+        # calcul de plus de 3 h : on le relance (pas plus d'une fois toutes les 2 h)
+        if agec > 3:
+            qc = subprocess.run(['gh', 'run', 'list', '--workflow', 'crues.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            Lc = json.loads(qc.stdout or '[]') if qc.returncode == 0 else None
+            recc = Lc and (Lc[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Lc[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 2 * 3600)
+            if Lc is not None and not recc:
+                gc = subprocess.run(['gh', 'workflow', 'run', 'crues.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('crues : calcul relancé' if gc.returncode == 0 else 'crues : relance impossible ' + gc.stderr[:200])
+    except Exception as ec: print('crues :', ec)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
