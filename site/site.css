@@ -101,7 +101,7 @@ h2{font-weight:600;font-size:22px;line-height:1.15;letter-spacing:-.025em}
 .lec .rng::-webkit-slider-runnable-track{background:linear-gradient(90deg,#4C8DFF var(--p),#3B4D59 var(--p))}.lec .rng::-moz-range-track{background:linear-gradient(90deg,#4C8DFF var(--p),#3B4D59 var(--p))}
 .vit{display:flex;border-radius:6px;overflow:hidden;background:#1A2D39}.vit button{width:40px;height:32px;padding:0;border:0;background:none;color:#C6D5DD;font-weight:600;font-size:15px}.vit button[aria-pressed=true]{background:#fff;color:#0C1522}
 .mapa .lg,.full .lg,.mapa .lays,.full .lays{bottom:62px}.mapa{min-height:560px}
-@media(max-width:1180px){.une{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.une a:last-child{display:none}.nav{gap:18px}.find{width:220px}.hero{grid-template-columns:360px minmax(0,1fr)}.lays button{width:80px;height:60px}.lays span{font-size:13px}.lg i{width:170px}.town{font-size:14px}.big b{font-size:80px}.big img{width:64px;height:64px}}
+@media(max-width:1180px){.une{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.une a:last-child{display:none}.nav{gap:18px}.find{width:220px}.hero{grid-template-columns:400px minmax(0,1fr)}.lays button{width:80px;height:60px}.lays span{font-size:13px}.lg i{width:170px}.town{font-size:14px}.big b{font-size:80px}.big img{width:64px;height:64px}}
 @media(max-width:900px){
 .top{padding:8px 18px;flex-wrap:nowrap;gap:14px}.find{flex:1;width:auto}.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;gap:0;background:#fff;border-top:1px solid var(--li);padding-bottom:env(safe-area-inset-bottom)}.nav a{flex:1;height:58px;flex-direction:column;justify-content:center;gap:3px;font-size:13px;line-height:1.1}.nav a svg{display:block}.nav a[aria-current]{box-shadow:inset 0 3px 0 var(--bl)}
 body{padding-bottom:58px}.favs{padding:0 18px}
@@ -165,13 +165,13 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 @media(max-width:900px){.vig{padding:8px 18px;font-size:14px}.vig .v2{display:none}}
 /* bloc « maintenant » teinté selon le ciel, moments de la journée en tuiles */
 
-.per{padding-top:6px}.per>div:first-child{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.per{padding-top:6px}.per>div.pgr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .pr{display:flex;flex-direction:column;align-items:center;gap:1px;padding:10px 2px;border:0;border-radius:10px;background:#F2F5F8;text-align:center;line-height:1.25}
-.pr>span:first-of-type{order:1;min-height:36px;display:flex;align-items:center}.pr>span:first-of-type strong{font-size:13.5px;font-weight:600;letter-spacing:-.01em}.pr>span:first-of-type .mu{display:none}
+.pr>.pl{order:1;min-height:36px;display:flex;align-items:center}.pr>.pl strong{font-size:13.5px;font-weight:600;letter-spacing:-.01em}.pr>.pl .mu{display:none}
 .pr img{order:2;width:38px;height:38px;margin:2px 0}.pr .t{order:3;text-align:center;font-size:25px}.pr .m{order:4;text-align:center;font-size:12.5px;white-space:normal}
 @media(max-width:900px){.per{padding-top:10px}.pr:first-child{border:0}}
 /* sur ordinateur, les tuiles prennent la hauteur libre à côté de la carte */
-@media(min-width:901px){.per{justify-content:flex-start;gap:12px}.per>div:first-child{flex:1;max-height:260px;align-items:stretch}.per>p{margin-top:auto}.pr{justify-content:center}}
+@media(min-width:901px){.per{justify-content:flex-start;gap:12px}.per>div.pgr{flex:1;max-height:260px;align-items:stretch}.per>p{margin-top:auto}.pr{justify-content:center}}
 .ch .lab i b{font-weight:500}.ch .lab .lp{color:#0A4BC4}.ch .lab .ln2{color:#5B3FC4}
 .plot .vt{display:flex;align-items:center;gap:3px;font-size:14px;font-weight:600;line-height:18px;color:var(--k)}.plot .rf{font-size:13px;line-height:18px;color:var(--mu);padding:0 4px;border-radius:4px}.plot .rf.r1{background:#FFE3B8;color:#8A4B00;font-weight:600}.plot .rf.r2{background:#FFC9C2;color:#A5180B;font-weight:700}
 .plot .zero{left:0;right:0;height:0;border-top:1.5px dashed #6C8EC9;opacity:.75}.plot .zero i{position:absolute;left:4px;top:-17px;font-style:normal;font-size:12px;font-weight:600;color:#3F67AD}
@@ -294,3 +294,91 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 /* déjà installée : plus d'encart d'installation */
 @media(display-mode:standalone){.inst{display:none}}
 .plus2{justify-content:flex-start;gap:18px}.plus2:has(> :nth-child(3)){justify-content:space-between;gap:6px}
+
+/* relevé en grand, pluie dans l'heure plus lisible, jauges UV / air */
+.big b small{font-size:.55em;letter-spacing:0}
+.phg{position:relative;margin-top:8px}.ph .phb{display:flex;gap:3px;height:40px;align-items:flex-end;border-bottom:1px solid #C9D3DD}.ph .phb i{flex:1}
+.phg .py1,.phg .py2{position:absolute;right:0;font-size:10.5px;line-height:12px;color:#5A6776;background:#EEF4FF;padding:0 0 0 4px}.phg .py1{top:calc(34% - 13px)}.phg .py2{top:calc(1% - 13px)}.ne .phg .py1,.ne .phg .py2{background:#F3F0FD}
+.ph .phl{display:flex;justify-content:space-between;margin:3px 0 0;font-size:11.5px;color:#536070;white-space:nowrap}
+
+.plus2{display:flex;flex-wrap:wrap;justify-content:flex-start!important;gap:6px 18px!important}
+.plus2 .jg{display:inline-flex;gap:2px;margin:0 6px 0 7px;align-items:center}.plus2 .jg u{display:block;width:6px;height:10px;border-radius:2px}
+
+.ph .phl span{color:#536070;font-size:11.5px}
+
+.plus2 .pw0{margin-right:4px}
+
+.pr .icv{order:2;margin:2px 0}.pr .icv img{margin:0}.pr .icv img+img{width:17px;height:17px}
+
+/* bandeau « Aujourd'hui » */
+.auj{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:12px -18px 0;padding:0 18px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}.auj::-webkit-scrollbar{display:none}
+.aj{flex:0 0 auto;min-width:104px;display:flex;flex-direction:column;gap:1px;padding:8px 11px 9px;border-radius:10px;background:#F2F5F8;line-height:1.25;white-space:nowrap}
+.ajt{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mu)}.ajt .pi{width:16px;height:16px}.aj strong{font-size:14.5px;font-weight:600;color:var(--k);display:flex;align-items:center;gap:6px}.ajs{font-size:12px;color:#536070}
+.aj .jg{display:inline-flex;gap:2px;margin:0}.aj .jg u{display:block;width:6px;height:10px;border-radius:2px}.vd{display:inline-block;width:8px;height:8px;border-radius:50%;background:#1E9E57}
+.now h1{margin-top:10px}
+@media(min-width:901px){.auj{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;margin:12px 0 0;padding:0;-webkit-mask-image:none;mask-image:none}.aj{min-width:0}}
+.now h1+.dt,.now .ph+.dt{margin-top:14px}
+@media(min-width:901px){.aj{white-space:normal}.aj strong{font-size:14px}}
+
+.lg div{gap:8px}@media(min-width:901px) and (max-width:1180px){.lg i{width:100%}.lg{min-width:250px}}
+
+/* grosse température : °C petit, en haut ; détails sur une ligne */
+.big b .dg{font-size:.32em;font-weight:500;letter-spacing:0;vertical-align:top;position:relative;top:.25em;margin-left:.08em;color:#3E4B5A}
+.dt{display:flex;flex-wrap:wrap;gap:4px 12px!important;margin:12px 0 4px!important}.dt div{display:flex;align-items:baseline;gap:4px}.dt dt{font-size:12.5px}.dt dd{font-size:14.5px!important;gap:2px!important}.dt small{font-size:12px!important}
+.ph p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.big .lpn{display:inline-block;margin-top:3px;font-size:13px;font-weight:600;color:#5B3FC4;white-space:nowrap}
+/* bloc pluie dans l'heure plus bas */
+.ph{padding:7px 11px 6px!important;margin:6px 0 8px!important}.ph p{margin:0 0 5px!important;font-size:14.5px!important}.ph .phb{height:24px!important;gap:2px!important}.ph .phl{margin-top:2px!important;font-size:11px!important}.ph .phl span{font-size:11px!important}
+.ph .phg{margin-top:2px!important}
+
+/* carte d'accueil plus étroite ; « mise à jour » à droite du titre heure par heure */
+@media(min-width:1181px){.hero{grid-template-columns:minmax(470px,540px) minmax(0,1fr)}}
+@media(min-width:901px) and (max-width:1180px){.hero{grid-template-columns:460px minmax(0,1fr)}}
+.hh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.hh .mj2{font-size:14px;font-weight:400;color:var(--mu,#5B6675);white-space:nowrap}
+/* fête du jour : simple ligne sous les cartes (ordinateur) */
+@media(min-width:901px){.auj .aj.fe{grid-column:1/-1;display:flex!important;flex-direction:row!important;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:0;background:none;border:0;padding:2px 2px 0;box-shadow:none}.auj .aj.fe>*{display:inline!important;margin:0!important}.auj .aj.fe strong{font-size:15px}.auj .aj.fe .ajs::before{content:"· "}}
+
+/* maquette : onglets et 14 jours */
+.ong{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}.ong .mj2{font-size:14px;color:var(--mu,#5B6675);white-space:nowrap}
+.ot{display:inline-flex;background:#EEF2F6;border-radius:999px;padding:3px}.ot button{border:0;background:none;font:inherit;font-size:16px;font-weight:600;color:#3E4B5A;padding:7px 16px;border-radius:999px;cursor:pointer}.ot button[aria-selected=true]{background:#fff;color:var(--ink,#141B24);box-shadow:0 1px 3px rgba(20,27,36,.14)}
+.per.pt{padding:0}.per.pt>div:first-child{grid-template-columns:repeat(6,minmax(0,1fr));max-height:none}
+@media(max-width:900px){.per.pt>div:first-child{grid-template-columns:repeat(4,minmax(0,1fr))}.per.pt .pr:nth-child(n+5){display:none}.ot button{font-size:15px;padding:6px 12px}.ong .mj2{font-size:12px}}
+.tsep{margin:18px 0 4px;padding-top:12px;border-top:1px solid var(--li);font-size:15px;color:#3E4B5A}
+.wk.wt{cursor:default}@media(min-width:901px){.wk.wt{height:46px}}.wk.wt strong,.wk.wt .r{color:#5B6675;font-weight:500}.wk.wt svg,.wk.wt img{opacity:.8}
+
+.hero{grid-template-areas:"now map" "per map" "ong ong"}.ongb{grid-area:ong;padding:28px 32px 0}
+@media(min-width:1181px){.ongb{padding-left:max(32px,calc((100% - 1200px)/2))}}
+@media(max-width:900px){.hero{grid-template-areas:"now" "ong" "per" "map"}.ongb{padding:10px 18px 6px}.ot button{white-space:nowrap}}
+.ot button{white-space:nowrap}
+@media(min-width:901px){.per.pt>div:first-child{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
+.wk.wt .pq2{white-space:nowrap;overflow:visible}.wk.wt .pq2 .jq{display:inline;font-size:12px}
+.wk.wt .pq2{display:block}.wk.wt .pq2 small.jq{display:inline!important;margin-right:3px}
+/* bloc « Par période / Heure par heure » : une seule carte (onglets dedans) */
+.ongb .ong{background:#F1F4F7;border-radius:14px 14px 0 0;margin:0;padding:8px 10px 4px}
+.ongb .ot{background:none;padding:0}.ongb .ot button[aria-selected=false]{color:#5B6675}.ongb .ot button[aria-selected=true]{background:#fff;box-shadow:0 1px 3px rgba(20,27,36,.12)}
+.per.pt>div.pgr{background:#F1F4F7;border-radius:0 0 14px 14px;gap:0;padding:0 0 4px}
+.per.pt .pr{background:none!important;border-radius:0!important;box-shadow:none!important;border:0!important;border-left:1px solid #DCE2E9!important;padding-top:8px!important;padding-bottom:8px!important;row-gap:2px!important;justify-content:flex-start!important;align-content:start!important}
+.per.pt .pr:first-child{border-left:0!important}
+.per.pt .pr .icv svg{width:32px!important;height:32px!important}.per.pt .pr .m{line-height:1.25}
+.per.pt .pr .m br:last-of-type{display:none}.per.pt .pr .gs:not(.g1):not(.g2){display:none}
+.ongb .ch,.ongb .hm{background:#F1F4F7;border-radius:0 0 14px 14px}
+/* variante 3 : carte blanche à contour fin, onglet actif souligné */
+.ongb .ong{background:#fff;border:1px solid #DCE2E9;border-bottom:1px solid #E6EAF0;padding:4px 14px 0}
+.ongb .ot{background:none;padding:0;gap:18px}
+.ongb .ot button,.ongb .ot button[aria-selected=true]{border-radius:0;box-shadow:none;background:none;padding:10px 0;border-bottom:3px solid transparent}
+.ongb .ot button[aria-selected=true]{border-bottom-color:#1E6FD9;color:#141B24}
+.per.pt>div.pgr{background:#fff;border:1px solid #DCE2E9;border-top:0;padding-top:4px}
+.ongb .ch,.ongb .hm{background:#fff;border:1px solid #DCE2E9;border-top:0}
+@media(min-width:901px){.hero .mapa{min-height:400px}}
+.ongb .ch{padding-left:14px;padding-bottom:6px}
+
+/* chargement du radar */
+@keyframes tourne{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:tourne .8s linear infinite;margin-left:6px;vertical-align:-1px}
+.rchg{white-space:nowrap;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:flex;align-items:center;gap:8px;background:rgba(14,22,32,.86);color:#fff;font-size:15px;font-weight:600;padding:10px 16px;border-radius:999px;pointer-events:none}.rchg .spin{margin:0}
+
+/* en attendant les relevés : pas de chiffre qui changerait une seconde après */
+@keyframes pulse{50%{opacity:.45}}
+.big b.att i{display:inline-block;width:2.4em;height:.78em;border-radius:12px;background:#E6EBF1;animation:pulse 1.2s ease-in-out infinite;vertical-align:middle}
+.ongb.att2{opacity:.35;transition:opacity .25s}.ongb{transition:opacity .25s}
