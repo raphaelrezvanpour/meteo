@@ -230,10 +230,8 @@ const lpnMG = (c, S, k0) => { if (!MG || !MG.stations || !S.r.slice(k0, k0 + 3).
   if (z == null || Math.abs(L - z) > 1000) return null; return L > z ? `Neige dès ${NBm(L)}${NB}m` : `Neige jusqu’à ${NBm(L)}${NB}m`; };
 const lpn = (c, S, k0) => { if (!LPN) return lpnMG(c, S, k0); const ks = [k0, k0 + 1, k0 + 2].filter(k => (S.r[k] || 0) >= .1); if (!ks.length) return null; const v = lpnZ(c, ks[0]); if (!v) return null;
   const sh = S.rec && S.rec.o && S.rec.o.m <= 90 ? cl(S.rec.d, -3, 3) * 150 : 0, Z = x => x === 254 ? null : Math.max(0, Math.round((x * 20 + sh) / 100) * 100), z30 = Z(v[0]), z80 = Z(v[1]), z = zde(c);
-  if (z == null || z30 == null) return null; const m = x => `${NBm(x)}${NB}m`, pl = x => x <= 100;
-  if (z80 != null && z >= z80) return pl(z30) ? 'Neige jusqu’en plaine' : `Neige jusqu’à ${m(z80)}${z30 < z80 ? `, mêlée de pluie jusqu’à ${m(z30)}` : ''}`;
-  if (z >= z30) return z80 != null && z80 - z <= 1000 ? `Pluie et neige mêlées, neige seule dès ${m(z80)}` : 'Pluie et neige mêlées';
-  if (z30 - z > 1000) return null; return z80 != null && z80 > z30 && z80 - z <= 1500 ? `Pluie et neige dès ${m(z30)}, neige seule dès ${m(z80)}` : z80 == null ? `Pluie et neige dès ${m(z30)}` : `Neige dès ${m(z30)}`; };
+  if (z == null || z30 == null || Math.abs(z30 - z) > 1000) return null; const m = `${NBm(z30)}${NB}m`;   // on n'affiche que la limite pluie-neige (début de la neige)
+  return z >= z30 ? (z30 <= 100 ? 'Neige jusqu’en plaine' : `Neige jusqu’à ${m}`) : `Neige dès ${m}`; };
 const charge = () => Promise.all(['d/obs', 'd/plus', 'd/pluie1h', 'fetes', 'd/stmod', 'd/lpn'].map(f => fetch(`${f}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null))).then(([o, p, q, fe, sm, lp]) => { SM = sm && Array.isArray(sm.s) ? sm : null; try { LPN = lp && lp.m ? { ...lp, t: Date.parse(lp.t0), b: Uint8Array.from(atob(lp.m), x => x.charCodeAt(0)) } : null; } catch { LPN = null; } FETES = fe && typeof fe === 'object' && !Array.isArray(fe) ? fe : FETES; if (!MG) fetch('d/montagne.json').then(r => r.ok ? r.json() : null).then(m => { if (m && !MG) MG = m; }).catch(() => {});
   OBS = o && Array.isArray(o.s) ? o : null; for (const id in CACHE) delete CACHE[id]; PLUS = p && Array.isArray(p.p) ? p : null; P1H = null;
   if (q && q.b64) { try { const s = atob(q.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); q.u = u; P1H = q; } catch {} } });
