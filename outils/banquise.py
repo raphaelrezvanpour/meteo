@@ -479,13 +479,13 @@ def evenements(P, R):
     # record du jour pour le pôle
     if P['rang'][0] == 1:
         ev.append((100, dict(t=f'{Nom(h)} : record de faiblesse pour un {jm(date)}', x=f'{fr(P["v"])} millions de km², le précédent datait de {P["ordre"][1]}',
-                             note=f'Record : jamais si peu de glace un {jm(date)}', une=f'record de faiblesse pour un {jm(date)}', c='#D9472B', reg=None)))
+                             note=f'Record : jamais si peu de glace un {jm(date)}', une=f'Jamais {nom_pole(h)} n’a eu aussi peu de glace un {jm(date)}', c='#D9472B', reg=None)))
     elif P['rang'][0] <= 3:
         ev.append((30, dict(t=f'{Nom(h)} : {P["rang"][0]}ᵉ plus petite banquise pour un {jm(date)}', x=f'sur {P["rang"][1]} ans de mesures', note=None,
-                            une=f'{P["rang"][0]}ᵉ plus petite banquise pour un {jm(date)}', c='#D9472B', reg=None)))
+                            une=f'{Nom(h)} : {P["rang"][0]}ᵉ plus petite banquise pour un {jm(date)}', c='#D9472B', reg=None)))
     elif P['rang'][0] >= P['rang'][1] - 2:
         ev.append((30, dict(t=f'{Nom(h)} : l’une des plus grandes banquises pour un {jm(date)}', x=f'{P["rang"][1] - P["rang"][0] + 1}ᵉ plus grande sur {P["rang"][1]} ans', note=None,
-                            une=f'banquise plus étendue que d’habitude', c='#2563C9', reg=None)))
+                            une=f'{Nom(h)} : banquise plus étendue que d’habitude', c='#2563C9', reg=None)))
     for r in R:
         if r['v'] is None or not r['cap']: continue
         cap, v, vh, n = r['cap'], r['v'], r.get('vh'), r.get('n') or 0
@@ -505,13 +505,13 @@ def evenements(P, R):
             q = r['a'] / n
             if q <= -.3:
                 km = int(round(abs(r['a']) * 1e6 / 1000) * 1000)
-                ev.append((40 + min(20, abs(q) * 20), dict(t=f'{r["nom"]} : toujours très en retard', x=f'{kmc(r["a"] * 1e6)} de glace de moins que d’habitude', note=None,
+                ev.append((40 + min(20, abs(q) * 20), dict(t=f'{r["nom"]} : toujours très en retard', x=f'{kmc(r["a"] * 1e6)} de glace de moins que d’habitude', note=f'{r["nom"]} : il manque {kmc(r["a"] * 1e6)} de glace',
                                                           une=None, c='#D9472B', reg=r, etat='en retard')))
             elif q >= .3:
-                ev.append((35 + min(15, q * 15), dict(t=f'{r["nom"]} : en avance', x=f'{kmc(r["a"] * 1e6)} de glace de plus que d’habitude', note=None, une=None, c='#2563C9', reg=r, etat='en avance')))
+                ev.append((35 + min(15, q * 15), dict(t=f'{r["nom"]} : en avance', x=f'{kmc(r["a"] * 1e6)} de glace de plus que d’habitude', note=f'{r["nom"]} : {kmc(r["a"] * 1e6)} de glace en plus', une=None, c='#2563C9', reg=r, etat='en avance')))
     if abs(P['d']) >= 100000:
         ev.append((25, dict(t=f'{Nom(h)} : {"+" if P["d"] > 0 else "−"}{kmc(P["d"])} en un jour', x='Une variation forte pour une seule journée', note=None,
-                            une=f'{"gagne" if P["d"] > 0 else "perd"} {kmc(P["d"])} de glace en un jour', c='#2563C9' if P['d'] > 0 else '#D9472B', reg=None)))
+                            une=f'{Nom(h)} {"gagne" if P["d"] > 0 else "perd"} {kmc(P["d"])} de glace en un jour', c='#2563C9' if P['d'] > 0 else '#D9472B', reg=None)))
     ev.sort(key=lambda e: -e[0])
     return [e[1] for e in ev]
 
@@ -538,11 +538,11 @@ for h in 'NS':
         o['neuf'] = [dict(t=e['t'], x=e['x'], c=e['c']) for e in ev[:3]] or [dict(t=f'{Nom(h)} : {"+" if P["d"] >= 0 else "−"}{kmc(P["d"])} depuis hier', x=f'{fr(P["v"])} millions de km² de glace', c='#2563C9')]
         un = next((e['une'] for e in ev if e.get('une')), None) or une_defaut(P)
         o['une'] = un[0].upper() + un[1:]
-        nt = next((e for e in ev if e.get('note') and e.get('reg')), None)
-        if nt: o['note'] = dict(txt=nt['note'], x=nt['reg']['x'], y=nt['reg']['y'])
-        elif ev and ev[0].get('note'):
+        nt = next((e for e in ev if e.get('note')), None)
+        if nt and nt.get('reg'): o['note'] = dict(txt=nt['note'], x=nt['reg']['x'], y=nt['reg']['y'])
+        elif nt:
             rg = min((r for r in R if r['a'] is not None and r.get('n')), key=lambda r: r['a'] / r['n'], default=None)
-            o['note'] = dict(txt=ev[0]['note'], x=rg['x'] if rg else 50, y=rg['y'] if rg else 50)
+            o['note'] = dict(txt=nt['note'], x=rg['x'] if rg else 50, y=rg['y'] if rg else 50)
         pts = []
         for e in ev:
             if e.get('reg') and e.get('etat') and e['reg']['id'] not in [p_['id'] for p_ in pts]:
