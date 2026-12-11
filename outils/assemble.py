@@ -257,4 +257,28 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 gq = subprocess.run(['gh', 'workflow', 'run', 'seismes.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('séismes : calcul relancé' if gq.returncode == 0 else 'séismes : relance impossible ' + gq.stderr[:200])
     except Exception as eq: print('séismes :', eq)
+# cyclones tropicaux : branche « cyclones », mise à jour toutes les 3 h par le workflow Cyclones (outils/cyclones.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        Tcy = tempfile.mkdtemp(); Ucy = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        rcy = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'cyclones', Ucy, Tcy + '/c'], capture_output=True, timeout=180)
+        agecy = 99
+        if rcy.returncode == 0 and os.path.exists(Tcy + '/c/jour.json'):
+            os.makedirs('public/d/cyclones', exist_ok=True)
+            for fcy in os.listdir(Tcy + '/c'):
+                if fcy == 'jour.json' or fcy.endswith('.webp'): shutil.copy(f'{Tcy}/c/{fcy}', 'public/d/cyclones/')
+            majcy = json.load(open(Tcy + '/c/jour.json', encoding='utf-8')).get('maj', '')
+            agecy = (now - dt.datetime.strptime(majcy, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'cyclones : données du {majcy} ({agecy:.1f} h)')
+        else: print('cyclones : pas encore de données')
+        # calcul de plus de 6 h : on le relance (pas plus d'une fois toutes les 2 h)
+        if agecy > 6:
+            qcy = subprocess.run(['gh', 'run', 'list', '--workflow', 'cyclones.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            Lcy = json.loads(qcy.stdout or '[]') if qcy.returncode == 0 else None
+            reccy = Lcy and (Lcy[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Lcy[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 2 * 3600)
+            if Lcy is not None and not reccy:
+                gcy = subprocess.run(['gh', 'workflow', 'run', 'cyclones.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('cyclones : calcul relancé' if gcy.returncode == 0 else 'cyclones : relance impossible ' + gcy.stderr[:200])
+    except Exception as ecy: print('cyclones :', ecy)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
