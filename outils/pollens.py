@@ -329,7 +329,7 @@ def liste(noms):
 PICS = [o for o in VJ if o['pic']]
 p1 = ARRIVENT[0] if ARRIVENT else None
 ARTC = {'Cyprès': 'le cyprès', 'Noisetier': 'le noisetier', 'Aulne': 'l’aulne', 'Frêne': 'le frêne', 'Charme': 'le charme', 'Bouleau': 'le bouleau', 'Platane': 'le platane', 'Chêne': 'le chêne', 'Pariétaire': 'la pariétaire', 'Olivier': 'l’olivier', 'Graminées': 'les graminées', 'Plantain': 'le plantain', 'Tilleul': 'le tilleul', 'Armoise': 'l’armoise', 'Ambroisie': 'l’ambroisie'}
-prochains = [c for c in ARRIVENT if p1 and c['dans_jours'] - p1['dans_jours'] <= 12][:3]
+prochains = [c for c in ARRIVENT if p1 and c['dans_jours'] - p1['dans_jours'] <= 7][:3]
 
 une, phrase, note = None, None, None
 if FORT:
