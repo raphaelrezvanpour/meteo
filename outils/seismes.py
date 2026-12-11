@@ -262,7 +262,7 @@ def fdsn_texte(txt, src):
     out = []
     lignes = [l for l in txt.splitlines() if l.strip()]
     if not lignes: return out
-    tete = [h.strip().lstrip('#').lower() for h in lignes[0].split('|')] if lignes[0].startswith('#') else \
+    tete = [h.strip().lstrip('#').strip().lower() for h in lignes[0].split('|')] if lignes[0].startswith('#') else \
         ['eventid', 'time', 'latitude', 'longitude', 'depth/km', 'author', 'catalog', 'contributor', 'contributorid', 'magtype', 'magnitude', 'magauthor', 'eventlocationname', 'eventtype']
     ix = {k: i for i, k in enumerate(tete)}
     for l in lignes:
@@ -277,7 +277,7 @@ def fdsn_texte(txt, src):
                 continue   # tirs de carrière, explosions…
             out.append(dict(id=c[ix['eventid']].strip(), t=t, la=float(c[ix['latitude']]), lo=float(c[ix['longitude']]),
                             prof=float(c[ix['depth/km']]) if c[ix['depth/km']].strip() else None, m=round(m, 1),
-                            mt=c[ix['magtype']].strip() if 'magtype' in ix else '', nom=c[ix['eventlocationname']].strip() if 'eventlocationname' in ix else '',
+                            mt=c[ix.get('magtype', ix.get('magnitudetype', -1))].strip() if ('magtype' in ix or 'magnitudetype' in ix) else '', nom=c[ix['eventlocationname']].strip() if 'eventlocationname' in ix else '',
                             src=src))
         except Exception:
             continue
@@ -408,7 +408,10 @@ def fusion(a, b):
                if abs((e['t'] - f['t']).total_seconds()) < 40): continue
         out.append(e)
     return out
-FRV = fusion(FR, VOIS)   # RéNaSS d'abord (référence en France), puis l'EMSC (voisins et ce que le RéNaSS n'a pas)
+# RéNaSS d'abord (référence en France) ; l'EMSC seulement hors de France (pays voisins, en mer), ou partout si le RéNaSS est en panne
+def _hors_fr(e):
+    l = lieu_france(e['la'], e['lo']); return not l or l[2] > 15
+FRV = fusion(FR, [e for e in VOIS if _hors_fr(e)] if FR else VOIS)
 
 # ====================================================================== 2. « d'habitude »
 HAB = lit_json('habitude.json', {})
@@ -582,14 +585,18 @@ def volcans():
         log(f'  GVP semaine : {len(nouv)} nouvelles activités, {len(suite)} en cours')
     except Exception as e:
         log('  GVP rapport hebdomadaire :', e)
-    if not sem:
+    if not sem:   # repli : le flux RSS du rapport hebdomadaire (titre « Nom (Pays) »)
         try:
             x = ET.fromstring(_get(GVP_RSS, timeout=60).content)
-            for it in x.iter('item'):
-                lk = (it.findtext('link') or '') + (it.findtext('guid') or '')
-                m = re.search(r'vn=(\d{6})', lk)
-                if m: sem[m.group(1)] = 'suite'
-            log('  GVP RSS :', len(sem))
+            items = list(x.iter('item'))
+            if items: log('  GVP RSS, premier élément :', ET.tostring(items[0], encoding='unicode')[:700].replace('\n', ' '))
+            parnom = {norm(v[0]): vn for vn, v in REF.items() if v[0]}
+            for it in items:
+                ti = (it.findtext('title') or '').strip(); de = (it.findtext('description') or '')
+                cat = ' '.join(c.text or '' for c in it.findall('category'))
+                nom = re.sub(r'\s*\(.*', '', ti).strip(); vn = parnom.get(norm(nom))
+                if vn: sem[vn] = 'nouvelle' if re.search(r'new activity|new unrest', (ti + ' ' + cat + ' ' + de[:200]).lower()) else 'suite'
+            log('  GVP RSS :', len(items), 'éléments,', len(sem), 'volcans reconnus,', sum(v == 'nouvelle' for v in sem.values()), 'nouveaux')
         except Exception as e: log('  GVP RSS :', e)
     semn = {}
     for vn, st in sem.items():
