@@ -1,0 +1,33 @@
+name: Océans
+# Une fois par jour : température de la mer (NOAA OISST v2.1 via ERDDAP), cartes et vagues de chaleur → branche oceans (sans historique).
+# Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 20 h.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 9 * * *'
+    - cron: '17 15 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: oceans
+  cancel-in-progress: false
+jobs:
+  oceans:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests global-land-mask
+      - name: Reprendre la branche oceans (cache, séries, état des vagues de chaleur)
+        run: mkdir -p sortie_oceans && (git fetch -q --depth 1 origin oceans && git archive FETCH_HEAD | tar -x -C sortie_oceans) || echo "première fois : pas encore de branche oceans"
+      - run: python outils/oceans.py 2>&1 | tee journal_oceans.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Publier sur la branche oceans
+        run: |
+          cp journal_oceans.txt sortie_oceans/journal.txt
+          cd sortie_oceans && git init -q -b oceans && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Océans $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" oceans:oceans
