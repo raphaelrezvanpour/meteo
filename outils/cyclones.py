@@ -238,6 +238,8 @@ def historique():
 
 # ====================================================================== 2. systèmes actifs
 GDACS = 'https://www.gdacs.org/gdacsapi/api/'
+NOMBRES = {w: i + 1 for i, w in enumerate('ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN ELEVEN TWELVE THIRTEEN FOURTEEN FIFTEEN SIXTEEN SEVENTEEN EIGHTEEN NINETEEN TWENTY'.split())}
+NOMBRES.update({f'TWENTY-{w}': 21 + i for i, w in enumerate('ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE'.split())})
 def parse_t(s):
     if s is None: return None
     s = str(s).strip().replace('Z', '+00:00')
@@ -273,6 +275,7 @@ def gdacs_actifs():
             co = (f.get('geometry') or {}).get('coordinates') or [None, None]
             nom = str(p.get('eventname') or p.get('name') or '').strip()
             nom = re.sub(r'-\d{2}$', '', nom).strip().title() or None
+            if nom and nom.upper() in NOMBRES: nom = f'n° {NOMBRES[nom.upper()]}'
             a = dict(src='GDACS', id=f'gdacs{p.get("eventid")}', eid=p.get('eventid'), ep=p.get('episodeid'), nom=nom, vkt=vkt, p=None,
                      la=_num(co[1]), lo=_num(co[0]), t=parse_t(p.get('todate')) or MAINT, alerte=p.get('alertlevel'), pays=pays_fr(p.get('country')),
                      source=p.get('source'), url=(p.get('url') or {}).get('report'), passe=[], prevu=[], cone=None)
@@ -296,11 +299,9 @@ def gdacs_geometrie(a, G):
                   'affectedcountries', 'severitydata'}
         classes = {}
         for f in feats: classes.setdefault(((f.get('geometry') or {}).get('type'), (f.get('properties') or {}).get('Class')), []).append(f)
-        log('  GDACS géométrie : ' + ', '.join(f'{k[0]}/{k[1]}×{len(v)}' for k, v in classes.items()))
-        for k, v in [kv for kv in classes.items() if 'Point_Polygon' in str(kv[0][1]) or 'Cone' in str(kv[0][1])][:4]:
-            pr = {kk: vv for kk, vv in (v[0].get('properties') or {}).items() if kk not in commun}
-            co = (v[0].get('geometry') or {}).get('coordinates')
-            log('   ', k, json.dumps(pr, ensure_ascii=False)[:900], '| coord', json.dumps(co)[:160])
+        cl2 = {}
+        for (ty, c), v in classes.items(): cl2[(ty, re.sub(r'_\d+$', '_n', str(c)))] = cl2.get((ty, re.sub(r'_\d+$', '_n', str(c))), 0) + len(v)
+        log('  GDACS géométrie : ' + ', '.join(f'{k[0]}/{k[1]}×{n}' for k, n in cl2.items()))
     tcur = None
     for f in feats:
         g = f.get('geometry') or {}; pr = f.get('properties') or {}
@@ -704,11 +705,11 @@ def dessine(nom, bbox, W, aspect=True, q=84, ss=2):
                 d.polygon(pts, fill=(255, 255, 255, 46), outline=(255, 255, 255, 150))
             passe = [x for x in a['passe'] if x.get('la') is not None] + [dict(la=a['la'], lo=a['lo'], v=a['vkt'])]
             for p, q_ in zip(passe, passe[1:]):
-                c = CAT_COUL[categorie(q_['v'] if q_.get('v') is not None else a['vkt']) or 0]
+                c = CAT_COUL[categorie(q_['v'])] if q_.get('v') is not None else '#B8C4D6'   # vent inconnu : gris bleuté
                 d.line([P(p['la'], p['lo']), P(q_['la'], q_['lo'])], fill=c, width=int(3 * e))
             for x in passe[:-1:2]:
                 xx, yy = P(x['la'], x['lo']); r = 2.2 * e
-                d.ellipse([xx - r, yy - r, xx + r, yy + r], fill=CAT_COUL[categorie(x.get('v') or a['vkt']) or 0])
+                d.ellipse([xx - r, yy - r, xx + r, yy + r], fill=CAT_COUL[categorie(x['v'])] if x.get('v') is not None else '#B8C4D6')
             prev = [dict(la=a['la'], lo=a['lo'])] + [x for x in a['prevu'] if x.get('la') is not None]
             for p, q_ in zip(prev, prev[1:]):   # trait blanc en pointillés
                 x0, y0 = P(p['la'], p['lo']); x1, y1 = P(q_['la'], q_['lo']); L = math.hypot(x1 - x0, y1 - y0); n = max(1, int(L / (7 * e)))
@@ -775,7 +776,7 @@ def phrase_systeme(a):
     s += '.'
     vp = a.get('vmax_prevu') or 0
     if a['vkt'] and vp >= a['vkt'] + 15: s += ' Il devrait encore se renforcer.'
-    elif a['vkt'] and a['prevu'] and max([x['v'] or 0 for x in a['prevu'][:4]] or [a['vkt']]) <= a['vkt'] - 15: s += ' Il devrait faiblir.'
+    elif a['vkt'] and [x for x in a['prevu'][:4] if x.get('v')] and max(x['v'] for x in a['prevu'][:4] if x.get('v')) <= a['vkt'] - 15: s += ' Il devrait faiblir.'
     m = [x for x in a['menaces'] if x['niveau'] != 'surveiller']
     if m: s += (f' Il pourrait passer sur {m[0]["territoire"]} ou tout près {m[0]["quand"]} (heure locale).' if m[0]['dist_km'] < 50 else
                 f' Passage au plus près de {m[0]["territoire"]} {m[0]["quand"]} (heure locale), à environ {fr(m[0]["dist_km"])}{NB}km.')
@@ -807,13 +808,22 @@ except Exception as e: log('quoi de neuf :', e); traceback.print_exc()
 
 def compare(n, m):
     if m is None: return ''
-    if n >= m * 1.35 + .5: return 'plus que d’habitude'
-    if n <= m * .65 - .5: return 'moins que d’habitude'
+    if n >= m * 1.25 + .5: return 'plus que d’habitude'
+    if n <= m * .8 - .5: return 'moins que d’habitude'
     return 'comme d’habitude'
 
+def note_ace(S):
+    r = S.get('rang_ace')
+    if not r or S['compte']['ace'] is None or S['compte']['ace'] < 1: return ''
+    if r[0] == 1: return ' Énergie cumulée record pour cette date depuis 1980.'
+    if r[0] <= 3: return f' Énergie cumulée parmi les 3 plus fortes depuis 1980 à cette date.'
+    if r[0] >= r[1] - 2: return f' Énergie cumulée parmi les 3 plus faibles depuis 1980 à cette date.'
+    return ''
 def phrase_bassin(b):
     S = STATS.get(b)
     if not S: return None
+    return _phrase_bassin(b, S) + (note_ace(S) if MAINT.month in BASSINS[b]['mois'] or S['compte']['tempetes'] else '')
+def _phrase_bassin(b, S):
     B = BASSINS[b]; c = S['compte']; n = c['tempetes']; nd = S['normale_a_date']; ns = S['normale_saison']
     pl = lambda k, s_, p_: f'{fr(k)} {s_ if k <= 1 else p_}'
     moy_ = lambda m: fr(m, 1 if m < 10 else 0)
