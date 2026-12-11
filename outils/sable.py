@@ -83,7 +83,9 @@ def _get(url, params, timeout=180, essais=5):
             r = SES.get(url, params=params, timeout=timeout)
             if r.status_code == 200: return r.json()
             err = f'HTTP {r.status_code} {r.text[:300]!r}'
-            if r.status_code == 429: log('  limite d’usage atteinte, pause 65 s'); time.sleep(65); continue
+            if r.status_code == 429:
+                if 'Daily' in r.text or 'daily' in r.text: break   # limite du jour atteinte : inutile d'insister
+                log('  limite d’usage atteinte, pause 65 s'); time.sleep(65); continue
             if r.status_code == 400: break
         except Exception as e: err = repr(e)[:300]
         time.sleep(6 * (i + 1))
@@ -130,6 +132,30 @@ def synth_champ(H, pts):
         d = p + fond + 3; out[:, k, 0] = d; out[:, k, 1] = .08 + d / 420
     return out
 
+def pluie_embellie(H):
+    """pluie horaire (mm) des villes d'après les prévisions d'Embellie (branche donnees : AROME heure par heure sur 48 h, puis IFS cumulé)"""
+    f = os.environ.get('SABLE_PREVISIONS', 'previsions_meteo.json')
+    m = lit_json(f, None)
+    if not m: log('pluie : pas de prévisions Embellie'); return None
+    try:
+        idx = {v['id']: v for v in m.get('villes', [])}; j = m.get('jours') or {}
+        r0 = dt.datetime.fromisoformat(m['run'].replace('Z', '+00:00')); j0 = dt.datetime.fromisoformat(j['run'].replace('Z', '+00:00')) if j.get('run') else None
+        jid = [v['id'] for v in m.get('villes', [])]
+        out = np.full((len(VILLES), len(H), 1), np.nan)
+        for i, v in enumerate(VILLES):
+            a = idx.get(v['id']); horaire = {}
+            if j0 and v['id'] in jid and j.get('tp'):
+                tp = np.array(j['tp'][jid.index(v['id'])], float); pas = [0] + list(j['pas']); cum = np.concatenate([[0], tp])
+                for n in range(1, len(pas)):
+                    q = max(0., cum[n] - cum[n - 1]) / (pas[n] - pas[n - 1])
+                    for h in range(pas[n - 1], pas[n]): horaire[j0 + dt.timedelta(hours=h + 1)] = q
+            if a and a.get('r'):
+                for h, x in enumerate(a['r']): horaire[r0 + dt.timedelta(hours=h + 1)] = float(x)   # AROME prioritaire sur ses 48 h
+            out[i, :, 0] = [horaire.get(t, np.nan) for t in H]
+        log(f'pluie : prévisions Embellie (AROME {m["run"]}, IFS {j.get("run")}), {np.isfinite(out).mean() * 100:.0f} % des heures couvertes')
+        return out
+    except Exception as e: log('pluie Embellie :', e); return None
+
 H, AQV, PLUIE = None, None, None
 try:
     if SYNTH:
@@ -142,11 +168,13 @@ try:
         log('CAMS (Open-Meteo) : villes')
         Hv, V_ = open_meteo(AQ, [(v['la'], v['lo']) for v in VILLES], ['dust', 'aerosol_optical_depth'], {'forecast_days': JOURS_PREV, 'past_days': 1, 'domains': 'cams_global'})
         assert Hv == H, 'heures différentes entre grille et villes'
-        try:
-            log('pluie prévue (Open-Meteo Forecast) : villes')
-            Hp, PL = open_meteo(FC, [(v['la'], v['lo']) for v in VILLES], ['precipitation'], {'forecast_days': JOURS_PREV, 'past_days': 1})
-            ip = {t: i for i, t in enumerate(Hp)}; PL = np.stack([PL[:, ip[t], :] if t in ip else np.full((len(VILLES), 1), np.nan) for t in H], 1)
-        except Exception as e: log('pluie :', e); PL = np.full((len(VILLES), len(H), 1), np.nan)
+        PL = pluie_embellie(H)
+        if PL is None:
+            try:
+                log('pluie prévue (Open-Meteo Forecast, en secours) : villes')
+                Hp, PL = open_meteo(FC, [(v['la'], v['lo']) for v in VILLES], ['precipitation'], {'forecast_days': JOURS_PREV, 'past_days': 1})
+                ip = {t: i for i, t in enumerate(Hp)}; PL = np.stack([PL[:, ip[t], :] if t in ip else np.full((len(VILLES), 1), np.nan) for t in H], 1)
+            except Exception as e: log('pluie :', e); PL = np.full((len(VILLES), len(H), 1), np.nan)
     H = np.array(H)
     DUST = G[..., 0].reshape(len(LATS), len(LONS), -1); AOD = G[..., 1].reshape(len(LATS), len(LONS), -1)
     VD, VA, VP = V_[..., 0], V_[..., 1], PL[..., 0]
@@ -379,6 +407,7 @@ except Exception as e: log('cartes :', e); traceback.print_exc(); anim = []
 def liste(noms):
     noms = list(noms)
     return noms[0] if len(noms) == 1 else ', '.join(noms[:-1]) + ' et ' + noms[-1] if noms else ''
+AIL_CITE = None
 en_cours = [e for e in episodes if e['etat'] == 'en cours']; a_venir = [e for e in episodes if e['etat'] == 'à venir']
 boue = [v for v in villes if v['boue']]; jaunes = [v for v in villes if v['ciel_jaune']]
 top_ail = max(ailleurs, key=lambda a: (a['maintenant'] or 0) * (a['nom'] != 'Sahara')) if ailleurs else None
@@ -406,8 +435,8 @@ else:
         titre = f'Un peu de sable du Sahara {picF["txt"]}'; texte = f'Rien de marqué : au plus {fr(picF["v"])}{NB}µg/m³ vers {picF["ville"]}.'
     else:
         titre = 'Pas de sable du Sahara en vue sur la France'; texte = 'L’air reste propre de poussières désertiques pour les cinq prochains jours.'
-    if top_ail and (top_ail['maintenant'] or 0) >= SEUIL_NET:
-        texte += f' Ailleurs, un nuage de poussière passe {top_ail["ou"]} ({fr(top_ail["maintenant"])}{NB}µg/m³ en moyenne).'
+    AIL_CITE = top_ail if top_ail and (top_ail['maintenant'] or 0) >= SEUIL_NET else None
+    if AIL_CITE: texte += f' Ailleurs, un nuage de poussière passe {top_ail["ou"]} ({fr(top_ail["maintenant"])}{NB}µg/m³ en moyenne).'
 if boue and etat in ('episode', 'arrive'):
     b = sorted(boue, key=lambda v: v['boue']['t'])[0]
     texte += f' Pluie de boue possible {b["boue"]["txt"]} vers {liste([v["nom"] for v in boue[:3]])}.'
@@ -419,6 +448,8 @@ if en_cours or a_venir:
     iv = imax0 if en_cours else int(np.nanargmax(np.nan_to_num(VD[:, kmF])))
     nx, ny = xy(villes[iv]['la'], villes[iv]['lo'])
     note = 'Le sable du jour' if en_cours else f'Arrive {a_venir[0]["debut_txt"]}'
+elif AIL_CITE:
+    nx, ny = AIL_CITE['x'], AIL_CITE['y']; note = f'Nuage de poussière {AIL_CITE["ou"]}'
 else:
     dd = np.where(mk, np.nan_to_num(DUST[..., K0]), -1); ii = np.unravel_index(int(np.argmax(dd)), dd.shape)
     nx, ny = xy(LATS[ii[0]], LONS[ii[1]])
@@ -460,7 +491,7 @@ resumes = [r_ for r_ in resumes if (NOW - dt.datetime.fromisoformat(r_['t'])).to
 ecrit_json(RES_F, resumes)
 
 # ====================================================================== 7. jour.json
-classement = sorted([v for v in villes if v['pic']], key=lambda v: -(v['pic']['v'] or 0))[:10]
+classement = sorted([v for v in villes if v['pic'] and (v['pic']['v'] or 0) >= SEUIL_PEU], key=lambda v: -(v['pic']['v'] or 0))[:10]
 hj = sorted(hist['jours'].items())[-365:]
 jour = {
     'date': NOW.astimezone(PARIS).date().isoformat(), 'maj': dt.datetime.now(UTC).strftime('%Y-%m-%dT%H:%MZ'), 'maintenant': H[K0].strftime('%Y-%m-%dT%H:%MZ'),
