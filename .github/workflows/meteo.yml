@@ -3,7 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: ['.github/workflows/oceans.yml', '.github/workflows/banquise.yml', '.github/workflows/sable.yml', '.github/workflows/aurores.yml', '.github/workflows/vagues.yml'PLACEHOLDER:
+    paths-ignore: ['.github/workflows/oceans.yml', '.github/workflows/banquise.yml', '.github/workflows/sable.yml', '.github/workflows/aurores.yml', '.github/workflows/vagues.yml', '.github/workflows/feux.yml']
+  schedule:
     - cron: '23 */3 * * *'
 permissions:
   contents: write
