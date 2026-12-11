@@ -137,4 +137,28 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 gv = subprocess.run(['gh', 'workflow', 'run', 'vagues.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('vagues : calcul relancé' if gv.returncode == 0 else 'vagues : relance impossible ' + gv.stderr[:200])
     except Exception as ev: print('vagues :', ev)
+# enneigement de l'hémisphère Nord : branche « neige », mise à jour une fois par jour par le workflow Neige (outils/neige.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        Tn = tempfile.mkdtemp(); Un = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        rn = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'neige', Un, Tn + '/n'], capture_output=True, timeout=180)
+        agen = 99
+        if rn.returncode == 0 and os.path.exists(Tn + '/n/jour.json'):
+            os.makedirs('public/d/neige', exist_ok=True)
+            for fn in os.listdir(Tn + '/n'):
+                if fn == 'jour.json' or fn.endswith('.webp'): shutil.copy(f'{Tn}/n/{fn}', 'public/d/neige/')
+            majn = json.load(open(Tn + '/n/jour.json', encoding='utf-8')).get('maj', '')
+            agen = (now - dt.datetime.strptime(majn, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'neige : données du {majn} ({agen:.0f} h)')
+        else: print('neige : pas encore de données')
+        # même relance que pour les océans : calcul de plus de 20 h, pas plus d'une fois toutes les 3 h
+        if agen > 20:
+            qn = subprocess.run(['gh', 'run', 'list', '--workflow', 'neige.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            Ln = json.loads(qn.stdout or '[]') if qn.returncode == 0 else None
+            recn = Ln and (Ln[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Ln[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 3 * 3600)
+            if Ln is not None and not recn:
+                gn = subprocess.run(['gh', 'workflow', 'run', 'neige.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('neige : calcul relancé' if gn.returncode == 0 else 'neige : relance impossible ' + gn.stderr[:200])
+    except Exception as en: print('neige :', en)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
