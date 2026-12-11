@@ -253,6 +253,7 @@ NOMMEES = [('Atlantique Nord-Ouest', 40, -62, 'au large de New York et de la Nou
            ('Mer de Chine', 15, 114, 'du Viêt Nam aux Philippines', 'en mer de Chine'),
            ('Pacifique équatorial', 0, -140, 'le long de l’équateur', 'dans le Pacifique équatorial'),
            ('Pacifique tropical Ouest', 5, 160, 'de l’Indonésie à la Micronésie', 'dans le Pacifique tropical Ouest'),
+           ('Pacifique équatorial Est', -3, -92, 'au large de l’Équateur et du Pérou', 'dans le Pacifique équatorial Est'),
            ('Pacifique Sud-Est', -25, -90, 'au large du Pérou et du Chili', 'dans le Pacifique Sud-Est'),
            ('Polynésie', -18, -145, 'autour de Tahiti', 'en Polynésie'),
            ('Pacifique Sud', -40, -140, 'au milieu du Pacifique Sud', 'dans le Pacifique Sud'),
@@ -296,9 +297,9 @@ D = dernier_jour(); Y = D.year
 log('jour traité :', D)
 etat = lit_json('etat.json', {})
 dernier = dt.date.fromisoformat(etat['date']) if etat.get('date') else None
-VERSION = 2   # à augmenter quand le calcul des vagues change : tout est refait sur 30 jours
+VERSION = 3   # à augmenter quand le calcul des vagues change : tout est refait sur 30 jours
 a_cache = os.path.exists(os.path.join(CACHE, 'vagues.npz')) and etat.get('v') == VERSION
-manque = 30 if dernier is None or not a_cache or (D - dernier).days > 30 or (D - dernier).days < 0 else max(1, (D - dernier).days)
+manque = 34 if dernier is None or not a_cache or (D - dernier).days > 30 or (D - dernier).days < 0 else max(1, (D - dernier).days)
 if dernier == D and a_cache: manque = 1   # rejoué le même jour : on recalcule seulement le jour
 log('jours à rattraper pour les vagues de chaleur :', manque)
 
@@ -384,15 +385,16 @@ LA1, LO1 = np.meshgrid(lat1, lon1, indexing='ij')
 mhw = {}
 try:
     p = os.path.join(CACHE, 'vagues.npz')
-    if os.path.exists(p) and manque < 30:
+    if os.path.exists(p) and manque < 34:
         q = np.load(p); mhw = {k: q[k] for k in q.files}
         if dernier == D:   # même jour rejoué : repartir de l'état de la veille
             mhw = {k: q['h_' + k] for k in ('duree', 'trou', 'cat', 'lab')} if 'h_duree' in q.files else {}
 except Exception as e: log('état des vagues illisible :', e)
+if not a_cache: REG_REMISE = True
 if not mhw or mhw['duree'].shape != LA1.shape:
     mhw = {'duree': np.zeros(LA1.shape, np.int16), 'trou': np.zeros(LA1.shape, np.int8), 'cat': np.zeros((30,) + LA1.shape, np.int8),
            'lab': np.zeros(LA1.shape, np.int16)}
-    if manque < 30: log('  pas d’état de la veille : les durées repartent de zéro (le prochain passage complet les reconstruira)')
+    if manque < 34: log('  pas d’état de la veille : les durées repartent de zéro (le prochain passage complet les reconstruira)')
 VEILLE = {('h_' + k): v.copy() for k, v in mhw.items()}   # état avant le jour traité (pour pouvoir rejouer le même jour)
 jours_a_faire = [D - dt.timedelta(days=k) for k in range(manque - 1, -1, -1)]
 if len(jours_a_faire) > 1:
@@ -412,6 +414,7 @@ ACT = mhw['cat'][-1] > 0
 AIRE = 12364 * np.cos(np.radians(LA1))   # km² d'une case de 1°
 
 def etiquettes_vagues(act):
+    act = act & ~((LA1 >= 7) & (LA1 <= 10.5) & (LO1 >= -83) & (LO1 <= -76.5))   # l'isthme de Panama sépare Caraïbes et Pacifique
     lab, n = ndimage.label(act, structure=np.ones((3, 3)))
     # recoller les zones qui traversent la ligne de changement de date
     for i in range(lab.shape[0]):
@@ -423,7 +426,7 @@ def nomme(la, lo, deja):
     for _, i in sorted(dist):
         if NOMMEES[i][0] not in deja: return NOMMEES[i]
     return NOMMEES[sorted(dist)[0][1]]
-VAGUES, LISTE_V, REG = [], [], lit_json('vagues.json', {})
+VAGUES, LISTE_V, REG = [], [], ({} if globals().get('REG_REMISE') else lit_json('vagues.json', {}))
 if dernier == D and isinstance(REG.get('h'), dict): REG = REG['h']   # même jour rejoué : comparer à la veille
 REG_OLD = {k: v for k, v in REG.items() if k != 'h'}
 try:
@@ -607,13 +610,14 @@ def colorise(v):
     v = np.clip(np.nan_to_num(v), xs[0], xs[-1]); return np.stack([np.interp(v, xs, cs[:, i]) for i in range(3)], -1)
 TERRE, GLACE, COTE = hexrgb('#1E2A44'), hexrgb('#DDE7F1'), hexrgb('#8A97AE')
 A_plein = lisse_trous(A, .01)   # comble les trous (terre) pour l'interpolation
-def echant(champ_, LA, LO):
-    yi = (LA - lat[0]) / .25; xi = ((LO + 180) % 360 - 180 - lon[0]) / .25
+def echant(champ_, LA, LO, g=None):
+    la0, lo0, pas_ = g or (lat[0], lon[0], .25)
+    yi = (LA - la0) / pas_; xi = ((LO + 180) % 360 - 180 - lo0) / pas_
     return ndimage.map_coordinates(champ_, [yi, xi % champ_.shape[1]], order=1, mode='nearest')
-def peint(LA, LO):
-    v = echant(A_plein, LA, LO)
+def peint(LA, LO, Af=None, If=None, g=None):
+    v = echant(A_plein if Af is None else Af, LA, LO, g)
     rgb = colorise(v)
-    ice = echant(ICE, LA, LO); g = ice > .5; rgb[g] = rgb[g] * .3 + GLACE * .7
+    ice = echant(ICE if If is None else If, LA, LO, g); gl = ice > .5; rgb[gl] = rgb[gl] * .3 + GLACE * .7
     try:
         from global_land_mask import globe
         terre = globe.is_land(np.clip(LA, -89.99, 89.99), (LO + 180) % 360 - 180)
@@ -625,13 +629,13 @@ def peint(LA, LO):
     cote = terre & ndimage.binary_dilation(~terre)
     rgb[cote] = COTE
     return (np.clip(rgb, 0, 1) * 255).astype(np.uint8)
-def carte_eqr(nom, bbox, W, aspect=True):
+def carte_eqr(nom, bbox, W, aspect=True, Af=None, If=None, g=None, q=84):
     lo0, la0, lo1, la1 = bbox
     k = math.cos(math.radians((la0 + la1) / 2)) if aspect else 1
     H = int(round(W * (la1 - la0) / ((lo1 - lo0) * k)))
     LO = lo0 + (np.arange(W) + .5) / W * (lo1 - lo0); LA = la1 - (np.arange(H) + .5) / H * (la1 - la0)
     LA, LO = np.meshgrid(LA, LO, indexing='ij')
-    Image.fromarray(peint(LA, LO)).save(os.path.join(SORTIE, nom), 'WEBP', quality=84, method=5)
+    Image.fromarray(peint(LA, LO, Af, If, g)).save(os.path.join(SORTIE, nom), 'WEBP', quality=q, method=5)
     log(f'  carte {nom} {W}×{H}')
     return W, H
 def xy_eqr(bbox, la, lo):
@@ -664,7 +668,32 @@ try:
         TAILLES[z] = carte_eqr(f'{z}.webp', BBOX[z], 1200, aspect=z not in ('paci', 'indien'))
         XY[z] = (lambda b: (lambda la, lo: xy_eqr(b, la, lo)))(BBOX[z])
     XY['poles'] = carte_poles('poles.webp'); TAILLES['poles'] = (1200, 600)
+    TAILLES['monde_hd'] = carte_eqr('monde_hd.webp', BBOX['monde'], 2800, aspect=False, q=80)
 except Exception as e: log('cartes :', e); traceback.print_exc()
+
+# les 30 derniers jours en petites cartes (900 px) pour l'animation ; chaque carte est gardée d'un jour à l'autre sur la branche
+ANIM = []
+try:
+    import glob, re as _re
+    jours30 = [D - dt.timedelta(days=k) for k in range(29, -1, -1)]
+    nomj = lambda d: f'monde_{d:%Y%m%d}.webp'
+    for f in glob.glob(os.path.join(SORTIE, 'monde_2*.webp')):   # plus vieilles que 30 jours : supprimées
+        m_ = _re.search(r'monde_(\d{8})\.webp$', f)
+        if m_ and dt.datetime.strptime(m_.group(1), '%Y%m%d').date() < jours30[0]: os.remove(f)
+    carte_eqr(nomj(D), BBOX['monde'], 900, aspect=False, q=72)
+    manquent = [d for d in jours30[:-1] if not os.path.exists(os.path.join(SORTIE, nomj(d)))]
+    if manquent:
+        off_ = ndimage.zoom(lisse_trous((SST - ANOM)[::4, ::4] - M_j), 2, order=1) if np.isfinite(ANOM).any() else None   # décalage de normale du jour, sur la grille 0,5°
+        try: R_ = champ(['sst', 'anom', 'ice'], manquent[0], manquent[-1], 1, 2)
+        except Exception: R_ = champ(['sst'], manquent[0], manquent[-1], 1, 2)
+        g2 = (R_['lat'][0], R_['lon'][0], .5); M2 = ndimage.zoom(lisse_trous(M_j, .6), 2, order=1)
+        for k, d in enumerate(R_['dates']):
+            if d not in manquent: continue
+            an = R_['anom'][k] + off_ if ('anom' in R_ and off_ is not None and np.isfinite(R_['anom'][k]).any()) else R_['sst'][k] - M2
+            carte_eqr(nomj(d), BBOX['monde'], 900, aspect=False, Af=lisse_trous(an, .01), If=np.nan_to_num(R_['ice'][k]) if 'ice' in R_ else np.zeros_like(an), g=g2, q=72)
+    ANIM = [nomj(d) for d in jours30 if os.path.exists(os.path.join(SORTIE, nomj(d)))]
+    log(f'animation : {len(ANIM)} cartes, {sum(os.path.getsize(os.path.join(SORTIE, f)) for f in ANIM) // 1024} Ko')
+except Exception as e: log('animation :', e); traceback.print_exc()
 
 # ====================================================================== 9. textes
 def point_val(la, lo, r=.5):
@@ -835,6 +864,8 @@ def bloc_zone(z):
         if a1 is not None and a2 is not None: o['txt'] = f'{sg(min(a1, a2))} à {sg(max(a1, a2))}'
         o['proj'] = 'polaire'; o['bbox'] = None
     if z == 'paci': o['lon360'] = True
+    if z == 'monde':
+        o['anim'] = ANIM; o['carte_hd'] = 'monde_hd.webp' if 'monde_hd' in TAILLES else None; o['taille_hd'] = TAILLES.get('monde_hd')
     return o
 
 vag_txt = None
