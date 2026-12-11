@@ -500,3 +500,4 @@ body{padding-bottom:58px}.favs{padding:0 18px}
   .mapa .lays button::after{border-radius:17px}
   .mapa .lays button[aria-pressed=true]{background:#fff;color:var(--k)}
   .mapa .lays button[aria-pressed=true]::after{box-shadow:none}}
+@media(min-width:901px){.hero .mapa{min-height:480px}}
