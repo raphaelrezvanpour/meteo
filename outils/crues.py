@@ -415,7 +415,7 @@ def textes(vig, riv, nap, rst, hier):
         n = fortes[0]['niv']; noms = [t['nom'] for t in fortes if t['niv'] == n]
         x, y = lieu_tr(fortes[0])
         une = dict(titre=f'Vigilance {NIVN[n]} crues : {liste(noms[:3])}' + (f' et {len(noms) - 3} autres tronçons' if len(noms) > 3 else ''),
-                   texte=f'{len(noms)} tronçon{"s" if len(noms) > 1 else ""} de rivière en vigilance {NIVN[n]} ce matin. ' + ('Des débordements importants sont possibles : suivez les consignes des autorités.' if n >= 3 else ''),
+                   texte=f'{len(noms)} tronçon{"s" if len(noms) > 1 else ""} de rivière en vigilance {NIVN[n]} en ce moment. ' + ('Des débordements importants sont possibles : suivez les consignes des autorités.' if n >= 3 else ''),
                    note=f'Vigilance {NIVN[n]}', x=x, y=y)
     elif montee and montee[0]['h24'] >= .5:
         r = montee[0]; une = dict(titre=f'{cap(de(r["art"], r["riviere"]))} monte de {fr(r["h24"])} m en 24 h à {r["ville"]}',
@@ -428,7 +428,7 @@ def textes(vig, riv, nap, rst, hier):
     if une is None:
         ja = cpt[2]
         une = dict(titre=('Rivières sous surveillance : ' + f'{ja} tronçon{"s" if ja > 1 else ""} en vigilance jaune') if ja else 'Rivières calmes : aucune vigilance crues en France',
-                   texte=(f'Les rivières à surveiller : {liste([t["nom"] for t in vig if t["niv"] == 2][:4])}.' if ja else 'Toutes les rivières suivies par Vigicrues sont en vert ce matin.') if vig is not None else 'La carte de vigilance crues n’est pas disponible pour l’instant.',
+                   texte=(f'Les rivières à surveiller : {liste([t["nom"] for t in vig if t["niv"] == 2][:4])}.' if ja else 'Toutes les rivières suivies par Vigicrues sont en vert en ce moment.') if vig is not None else 'La carte de vigilance crues n’est pas disponible pour l’instant.',
                    note=None, x=None, y=None)
     # quoi de neuf depuis hier
     hv = {t['nom']: t['niv'] for t in (hier or {}).get('vigilance', {}).get('troncons', [])}
@@ -439,7 +439,7 @@ def textes(vig, riv, nap, rst, hier):
         if av >= 2 and nom not in {t['nom']: 1 for t in (vig or []) if t['niv'] >= 2} and vig is not None:
             neuf.append(dict(t=f'{nom} : retour au vert', x=f'Était en vigilance {NIVN[av]} hier', c='#3BB273'))
     for r in montee[:2]:
-        if r['h24'] >= .3: neuf.append(dict(t=f'{cap(de(r["art"], r["riviere"]))} à {r["ville"]} : +{fr(r["h24"])} m en 24 h', x=f'{fr(r["h"], 2)} m ce matin' + (f', {r["mot"]}' if r.get('mot') else ''), c='#2563C9'))
+        if r['h24'] >= .3: neuf.append(dict(t=f'{cap(de(r["art"], r["riviere"]))} à {r["ville"]} : +{fr(r["h24"])} m en 24 h', x=f'{fr(r["h"], 2)} m en ce moment' + (f', {r["mot"]}' if r.get('mot') else ''), c='#2563C9'))
     baisse = sorted([r for r in riv if r.get('h24') is not None and r['h24'] <= -.3], key=lambda r: r['h24'])
     for r in baisse[:1]: neuf.append(dict(t=f'{cap(de(r["art"], r["riviere"]))} à {r["ville"]} : {fr(r["h24"])} m en 24 h', x='La décrue se poursuit', c='#3BB273'))
     hr = (hier or {}).get('restrictions') or {}
