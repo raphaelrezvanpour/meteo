@@ -642,14 +642,14 @@ function phrase(S, c, k0) {
   const kj = ks.filter(k => { const h = HN(k); return demain ? P(k).k !== P(k0).k && h >= 7 && h <= 21 && k - k0 < 40 : P(k).k === P(k0).k && h <= 21; });
   const mn = Math.min(...S.tt.slice(k0, k0 + 12));
   const avant = enCours ? (ne(k0) ? 'Quelques flocons pour l’instant' : (S.r[k0] || 0) >= 1 ? 'Il pleut pour l’instant' : 'Quelques gouttes pour l’instant')
-    : demain && mn <= -3 ? `Nuit glaciale, ${fr(Math.round(mn))}° au petit matin` : maintenant();
+    : demain && mn <= -3 ? 'Nuit glaciale' : maintenant();
   if (!kj.length) return `${avant}, ${A == null ? 'pas de pluie en vue' : 'la pluie arrive ' + MOM(A, k0)}`;
   const part = k => { const h = HN(k); return h < 12 ? 'le matin' : h < 18 ? 'l’après-midi' : 'en soirée'; };
   const ciel = v => v <= .3 ? 'du soleil' : v <= .68 ? 'soleil et nuages' : 'un ciel gris';
   const jourC = kj.filter(k => HN(k) >= 9 && HN(k) <= 17), cm = moy((jourC.length ? jourC : kj).map(k => S.c[k]));
   const pl = kj.filter(wet), tx = Math.round(Math.max(...kj.map(k => S.tt[k])));
   // en journée : on part de maintenant et on dit ce qui change d'ici le soir
-  if (!demain && hNow >= 8) { const fin = `, ${fr(tx)}° au plus chaud`, mt = maintenant().replace(' pour l’instant', '').replace(/^Brouillard$/, hNow < 12 ? 'Brouillard ce matin' : 'Brouillard'), cat = v => v <= .28 ? 0 : v <= .68 ? 1 : 2;
+  if (!demain && hNow >= 8) { const fin = '', mt = maintenant().replace(' pour l’instant', '').replace(/^Brouillard$/, hNow < 12 ? 'Brouillard ce matin' : 'Brouillard'), cat = v => v <= .28 ? 0 : v <= .68 ? 1 : 2;
     if (!pl.length) { const tard = kj.filter(k => HN(k) >= Math.max(hNow + 2, 12) && HN(k) <= 17), ct = tard.length ? moy(tard.map(k => S.c[k])) : cc;
       return cat(ct) === cat(cc) && !/Brouillard/.test(mt) ? `${mt} jusqu’au soir${fin}` : `${mt}${/Brouillard/.test(mt) ? '' : ' pour l’instant'}, ${ct <= .28 ? 'grand soleil' : ct <= .68 ? 'des éclaircies' : /Brouillard/.test(mt) ? 'un ciel gris' : 'ça se couvre'} ${hNow < 12 ? 'cet après-midi' : 'en fin de journée'}${fin}`; }
     const a1 = pl[0], b1 = pl[pl.length - 1];
@@ -664,7 +664,7 @@ function phrase(S, c, k0) {
     else if (av.length >= 3 && ap.length < 3 && (!demain || HN(a1) >= 12)) d = `${ciel(moy(av.map(k => S.c[k])))} puis ${mot} ${part(a1)}`;
     else d = `${ciel(cm)} avec ${mot === 'de la pluie' ? 'un passage pluvieux' : mot} ${part(a1)}`; }
   const quand = demain ? 'demain' : hNow >= 12 ? 'cet après-midi' : 'aujourd’hui';
-  return `${avant}, ${quand} ${d}, jusqu’à ${fr(tx)}°`.replace(' cet après-midi', ' cet après-midi').replace('aujourd’hui de la pluie cet après-midi', 'de la pluie cet après-midi');
+  return `${avant}, ${quand} ${d}`.replace(' cet après-midi', ' cet après-midi').replace('aujourd’hui de la pluie cet après-midi', 'de la pluie cet après-midi');
 }
 window.PHRASE_TEST = () => V.map(c => { try { const S = serie(c), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1); return [c.n, CIEL[S.i[k0]], phrase(S, c, k0), S.say]; } catch (e) { return [c.n, 'err', String(e)]; } });
 
