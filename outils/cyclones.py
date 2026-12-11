@@ -291,11 +291,16 @@ def gdacs_geometrie(a, G):
     feats = G.get('features', [])
     if _GDACS_LOG[0] < 1:   # diagnostic : à quoi ressemblent les objets de la géométrie
         _GDACS_LOG[0] += 1
-        vus = {}
-        for f in feats:
-            k = (f.get('geometry') or {}).get('type'), (f.get('properties') or {}).get('Class')
-            vus.setdefault(k, f.get('properties'))
-        for k, pr in list(vus.items())[:8]: log('  GDACS géométrie', k, json.dumps(pr, ensure_ascii=False)[:500])
+        commun = {'eventtype', 'eventid', 'episodeid', 'eventname', 'glide', 'name', 'description', 'htmldescription', 'icon', 'iconoverall', 'url', 'alertlevel', 'alertscore',
+                  'episodealertlevel', 'episodealertscore', 'istemporary', 'iscurrent', 'country', 'fromdate', 'todate', 'datemodified', 'iso3', 'source', 'sourceid', 'polygonlabel',
+                  'affectedcountries', 'severitydata'}
+        classes = {}
+        for f in feats: classes.setdefault(((f.get('geometry') or {}).get('type'), (f.get('properties') or {}).get('Class')), []).append(f)
+        log('  GDACS géométrie : ' + ', '.join(f'{k[0]}/{k[1]}×{len(v)}' for k, v in classes.items()))
+        for k, v in list(classes.items())[:14]:
+            pr = {kk: vv for kk, vv in (v[0].get('properties') or {}).items() if kk not in commun}
+            co = (v[0].get('geometry') or {}).get('coordinates')
+            log('   ', k, json.dumps(pr, ensure_ascii=False)[:400], '| coord', json.dumps(co)[:120])
     for f in feats:
         g = f.get('geometry') or {}; pr = f.get('properties') or {}
         cls = str(pr.get('Class', '')) + ' ' + str(pr.get('polygonlabel', '')) + ' ' + str(pr.get('name', ''))
