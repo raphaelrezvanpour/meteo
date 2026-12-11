@@ -1,0 +1,33 @@
+name: Vagues
+# Toutes les 6 h : houle et mer du vent (NOAA GFS-Wave, Open-Meteo Marine), cartes, spots et tempêtes → branche vagues (sans historique).
+# Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 7 h.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 5,11,17,23 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: vagues
+  cancel-in-progress: false
+jobs:
+  vagues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests global-land-mask eccodes eccodeslib
+      - name: Reprendre la branche vagues (historique, normales, titres)
+        run: |
+          mkdir -p sortie_vagues && (git fetch -q --depth 1 origin vagues && git archive FETCH_HEAD | tar -x -C sortie_vagues) || echo "première fois, pas encore de branche vagues"
+      - run: python outils/vagues.py 2>&1 | tee journal_vagues.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Publier sur la branche vagues
+        run: |
+          cp journal_vagues.txt sortie_vagues/journal.txt
+          cd sortie_vagues && git init -q -b vagues && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Vagues $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vagues:vagues
