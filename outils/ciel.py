@@ -282,7 +282,7 @@ def open_meteo(points, heures=48):
         for essai in range(4):
             try:
                 r = requests.get('https://api.open-meteo.com/v1/forecast', params=dict(latitude=','.join(f'{p[0]:.3f}' for p in P), longitude=','.join(f'{p[1]:.3f}' for p in P),
-                                 hourly='cloud_cover,cloud_cover_low', forecast_days=3, timezone='UTC'), headers=UA, timeout=90)
+                                 hourly='cloud_cover', forecast_days=2, timezone='UTC'), headers=UA, timeout=150)
                 if r.status_code == 429:
                     log('Open-Meteo : trop de demandes, attente 65 s'); time.sleep(65); continue
                 r.raise_for_status(); j = r.json(); out += j if isinstance(j, list) else [j]; break
@@ -316,7 +316,7 @@ def etoiles():
     from skyfield.data import hipparcos
     f = os.path.join(DATA, 'hip_main.dat')
     if not os.path.exists(f):
-        for url in ('https://cdsarc.cds.unistra.fr/ftp/I/239/hip_main.dat', 'https://cdsarc.u-strasbg.fr/ftp/I/239/hip_main.dat',
+        for url in ('https://cdsarc.cds.unistra.fr/ftp/catj/I/239/hip_main.dat', 'https://cdsarc.u-strasbg.fr/ftp/catj/I/239/hip_main.dat', 'https://cdsarc.cds.unistra.fr/ftp/I/239/hip_main.dat', 'https://cdsarc.u-strasbg.fr/ftp/I/239/hip_main.dat',
                     'https://cdsarc.cds.unistra.fr/ftp/cats/I/239/hip_main.dat', 'https://cdsarc.cds.unistra.fr/viz-bin/nph-Cat/txt?I/239/hip_main.dat'):
             try:
                 r = requests.get(url, headers=UA, timeout=180); r.raise_for_status()
