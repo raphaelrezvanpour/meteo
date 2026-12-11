@@ -202,6 +202,16 @@ def lit_nc(b):
             if k == 'time': out['_time_units'] = att.get('units', b'')
     return out
 
+def sonde():
+    """diagnostic : quelles cartes Climate Pulse sont publiées ?"""
+    import re as _re
+    for u in ('https://sites.ecmwf.int/data/climatepulse/data/', 'https://sites.ecmwf.int/data/climatepulse/data/maps/', 'https://sites.ecmwf.int/data/climatepulse/'):
+        try:
+            r = SES.get(u, timeout=60)
+            liens = sorted(set(_re.findall(r'href="([^"?#]+)"', r.text)))
+            log(f'SONDE {u} → HTTP {r.status_code}, {len(r.text)} o, liens : {liens[:80]}')
+        except Exception as e: log('SONDE', u, e)
+
 def ncep():
     """Renvoie (dates, champs d'écart [n,lat,lon], lat, lon) pour les 31 derniers jours disponibles."""
     if SYNTH:
@@ -216,7 +226,9 @@ def ncep():
         try:
             ltm = lit_nc(_get(base + 'air.2m.gauss.day.ltm.1991-2020.nc', timeout=600).content); note('normale NCEP :', base); break
         except Exception as e: note('normale NCEP indisponible', base, e)
-    if ltm is None: raise RuntimeError('pas de normale NCEP')
+    if ltm is None:
+        sonde()
+        raise RuntimeError('pas de normale NCEP')
     for y in (an - 1, an):
         for base in PSL:
             try: cur.append((y, lit_nc(_get(base + f'air.2m.gauss.{y}.nc', timeout=600).content))); break
