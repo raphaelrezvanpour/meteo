@@ -838,7 +838,7 @@ def vtxt():
     n = len([v for v in VL if not v.get('agitation')])
     t = f'{n} volcans en éruption dans le monde en ce moment'
     nv = len(vnouv)
-    if nv: t += f', dont {nv} avec une activité nouvelle cette semaine'
+    if nv: t += f', dont {nv} avec une activité nouvelle dans le dernier rapport hebdomadaire'
     return t + '. Une éruption peut durer des jours… ou des décennies, comme au Stromboli.'
 
 # ====================================================================== 9. écriture de jour.json
