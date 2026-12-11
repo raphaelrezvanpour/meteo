@@ -614,21 +614,29 @@ function TrioM({ c, quatre }) {
   </div>${!quatre && f && html`<p class="vm-fete">${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 15)}Fête du jour : <b>${f}</b>${f1 ? ` · demain ${f1}` : ''}</p>`}`;
 }
 
-function HeuresV({ S, c, n = 36 }) {
-  const k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), ks = []; for (let k = k0; k < Math.min(N, k0 + n); k++) ks.push(k);
-  const CW = 46, W = ks.length * CW, H = 70, ts = ks.map(k => S.tt[k]), lo = Math.min(...ts), hi = Math.max(...ts), sp = Math.max(4, hi - lo), Y = t => 26 + (H - 34) * (hi - t) / sp;
-  const pts = ks.map((k, i) => [CW * (i + .5), Y(S.tt[k])]), d = curve(pts), rmax = Math.max(1.5, ...ks.map(k => (S.r[k] || 0)));
-  return html`<section class="vm-hh"><div class="vm-sh"><h2>Heure par heure</h2>${majL(D.run)}</div>
-    <div class="vm-scr"><div style=${`width:${W}px;position:relative`}><span class="vm-maint" style=${`width:${CW}px`}/>
-      <div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map((k, i) => { const p = paris(ms(k)); return html`<span class=${'vm-hr' + (i === 0 ? ' on' : '') + (p.h === 0 && i ? ' j' : '')}>${i === 0 ? 'Maint.' : p.h === 0 ? P(k).j.slice(0, 3) + '.' : p.h + NB + 'h'}</span>`; })}</div>
-      <div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span class="vm-ic"><${Ic} n=${S.i[k]} s=${28} v=${S.g[k] >= VF}/></span>`)}</div>
-      <svg width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} aria-hidden="true" class="vm-courbe"><defs><linearGradient id="vmhz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7C873" stop-opacity=".5"/><stop offset="1" stop-color="#F7C873" stop-opacity="0"/></linearGradient></defs>
-        <path d=${d + `L${W} ${pts[pts.length - 1][1]}L${W} ${H}L0 ${H}L0 ${pts[0][1]}Z`} fill="url(#vmhz)"/><path d=${d} fill="none" stroke="#E9940F" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-        ${pts.map((p, i) => html`<circle cx=${p[0]} cy=${p[1]} r="3" fill="#fff" stroke="#E9940F" stroke-width="2"/><text x=${p[0]} y=${p[1] - 9} text-anchor="middle" font-size="14" font-weight="700" fill="#13224A">${fr(S.t[ks[i]])}°</text>`)}</svg>
-      <div class="vm-row vm-pl" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => { const r = S.r[k] || 0, ne = (S.n[k] || 0) > r * .5; return html`<span>${r >= .1 && html`<b class=${ne ? 'ne' : ''}>${fr(Math.round(r * 10) / 10)}</b>`}<i class=${ne ? 'ne' : ''} style=${`height:${r >= .1 ? Math.max(3, Math.round(4 + 24 * Math.min(1, r / rmax))) : 2}px;${r >= .1 ? '' : 'background:#E3E8EF'}`}/></span>`; })}</div>
+// couleur de la température (même échelle que l'ancien graphique : chaud ambre → vert → turquoise → bleu → froid indigo)
+const TST = [[25, '#F0A818'], [16, '#7DBB3C'], [8, '#19B09A'], [0, '#2686F0'], [-5, '#4B62D8']];
+function HeuresV({ S, c, t, setT, grand }) {
+  const k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), ks = MH().filter(k => k >= k0), ref = useRef(null);
+  const CW = grand ? 50 : 46, W = ks.length * CW, H = 78, ts = ks.map(k => S.tt[k]), lo = Math.min(...ts), hi = Math.max(...ts), sp = Math.max(4, hi - lo), Y = v => 26 + (H - 34) * (hi - v) / sp;
+  const pts = ks.map((k, i) => [CW * (i + .5), Y(S.tt[k])]), d = curve(pts);
+  // pluie de chaque colonne : l'heure, ou le total des 3 h qui précèdent quand on passe en pas de 3 h
+  const pl = ks.map((k, i) => { let r = 0, n = 0; for (let x = i && ks[i - 1] >= k0 ? ks[i - 1] + 1 : k; x <= k; x++) { r += S.r[x] || 0; n += S.n[x] || 0; } return [r, n > r * .5]; }), rmax = Math.max(1.5, ...pl.map(p => p[0]));
+  const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) ? ks.indexOf(t) : 0;
+  const glisse = dx => ref.current && ref.current.scrollBy({ left: dx, behavior: 'smooth' });
+  const choisir = k => setT && setT(k);
+  return html`<section class="vm-hh"><div class="vm-sh"><h2>Heure par heure</h2><span class="vm-shr">${majL(D.run)}${grand && html`<button type="button" class="vm-fl" aria-label="Heures précédentes" onClick=${() => glisse(-CW * 12)}>‹</button><button type="button" class="vm-fl" aria-label="Heures suivantes" onClick=${() => glisse(CW * 12)}>›</button>`}</span></div>
+    <div class="vm-hw">
+    <div class="vm-scr" ref=${ref}><div style=${`width:${W}px;position:relative`}><span class="vm-maint" style=${`width:${CW}px;left:${sel * CW}px`}/>
+      <div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map((k, i) => { const p = paris(ms(k)); return html`<button type="button" class=${'vm-hr' + (i === sel ? ' on' : '') + (p.h === 0 && i ? ' j' : '')} onClick=${() => choisir(k)} aria-label=${`Voir la carte à ${titre(k)}`}>${i === 0 ? 'Maint.' : p.h === 0 ? P(k).j.slice(0, 3) + '.' : p.h + NB + 'h'}</button>`; })}</div>
+      <div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span class="vm-ic" onClick=${() => choisir(k)}><${Ic} n=${S.i[k]} s=${28} v=${S.g[k] >= VF}/></span>`)}</div>
+      <svg width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} aria-hidden="true" class="vm-courbe"><defs><linearGradient id="vmtg" gradientUnits="userSpaceOnUse" x1="0" y1=${y25} x2="0" y2=${y5}>${TST.map(([v, col]) => html`<stop offset=${(Y(v) - y25) / (y5 - y25)} stop-color=${col}/>`)}</linearGradient></defs>
+        <path d=${d + `L${W} ${pts[pts.length - 1][1]}L${W} ${H}L0 ${H}L0 ${pts[0][1]}Z`} fill="url(#vmtg)" fill-opacity=".16"/><path d=${d} fill="none" stroke="url(#vmtg)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+        ${pts.map((p, i) => html`<circle cx=${p[0]} cy=${p[1]} r="3" fill="#fff" stroke="url(#vmtg)" stroke-width="2"/><text x=${p[0]} y=${p[1] - 9} text-anchor="middle" font-size="14" font-weight="700" fill="#13224A">${fr(S.t[ks[i]])}°</text>`)}</svg>
+      <div class="vm-row vm-pl" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${pl.map(([r, ne]) => html`<span>${r >= .1 && html`<b class=${ne ? 'ne' : ''}>${fr(Math.round(r * 10) / 10)}</b>`}<i class=${ne ? 'ne' : ''} style=${`height:${r >= .1 ? Math.max(3, Math.round(4 + 24 * Math.min(1, r / rmax))) : 2}px;${r >= .1 ? '' : 'background:#E3E8EF'}`}/></span>`)}</div>
       <div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}>${S.g[k]}</b>` : html`<small>${S.g[k]}</small>`}</span>`)}</div>
-    </div></div>
-    <p class="vm-leg"><span>Pluie (mm) · vent et <b>rafales</b> (km/h)</span><span>Faites glisser →</span></p></section>`;
+    </div></div></div>
+    <p class="vm-leg"><span>Pluie (mm) · vent et <b>rafales</b> (km/h)${DH < N ? ` · toutes les 3 h au-delà de ${titre(DH)}` : ''}</span><span>${grand ? 'Touchez une heure pour la voir sur la carte' : 'Faites glisser →'}</span></p></section>`;
 }
 
 const FIA = d => d.conf === 'Incertain' ? ['#D9653B', 'incertain'] : d.conf ? ['#E9A21C', 'moyen'] : ['#2FA866', 'fiable'];
@@ -652,7 +660,7 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   return html`<${CielM} c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}/>
     <div class="vm-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${TrioM} c=${c}/></div>
     <${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} cls="mapa vm-carte"/>
-    <div class="vm-corps"><${HeuresV} S=${S} c=${c}/><${SeptM} S=${S} c=${c}/><${ExplorerM} setL=${setL}/></div>`;
+    <div class="vm-corps"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/><${SeptM} S=${S} c=${c}/><${ExplorerM} setL=${setL}/></div>`;
 }
 
 // accueil sur ordinateur : le même ciel vivant, la carte posée dedans à droite (version A validée)
@@ -661,7 +669,7 @@ function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   useEffect(() => { document.body.classList.add('cield'); return () => document.body.classList.remove('cield'); }, []);
   return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} cls="mapa vd-carte"/></${CielM}>
     <div class="vd-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${TrioM} c=${c} quatre/>
-      <${HeuresV} S=${S} c=${c} n=${26}/>
+      <${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
       <div class="vd-bas"><${SeptM} S=${S} c=${c}/><${ExplorerM} setL=${setL}/></div></div>`;
 }
 

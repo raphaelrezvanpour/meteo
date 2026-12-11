@@ -653,3 +653,12 @@ body.cield .find input:focus{background:rgba(14,24,42,.85)}
 .vd-bas .vm-ex{margin:0;padding-top:0;border-top:0}.vd-bas .vm-ex h2{font-size:28px}
 .vd-bas .vm-tg{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.vd-bas .vm-tu{height:112px}.vd-bas .vm-tl{font-size:16px}
 }
+
+.vm-hw{position:relative}
+.vm-hr{border:0;background:none;font:inherit;font-size:11.5px;color:#5D6578;padding:2px 0;cursor:pointer;text-align:center}
+.vm-hr.on{font-weight:800;color:#13224A}.vm-hr.j{font-weight:700;color:#13224A}
+.vm-ic{cursor:pointer}
+.vm-maint{transition:left .2s}
+.vm-shr{display:flex;align-items:center;gap:8px}.vm-fl{width:34px;height:34px;border-radius:50%;border:1px solid #E9E4DA;background:#fff;color:#13224A;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(10,20,45,.12)}
+.vd-corps .vm-scr{-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 36px),transparent);scroll-behavior:smooth}
+.vd-corps .vm-leg span:last-child{display:inline}
