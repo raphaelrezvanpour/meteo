@@ -1,0 +1,5 @@
+[ciel] Open-Meteo 200 0 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=150)
+[ciel] VizieR https://vizier.cds.unistra.fr/viz-bin/asu-tsv 404 Client Error: Not Found for url: https://vizier.cds.unistra.fr/viz-bin/asu-tsv?-source=I/239/hip
+[ciel] étoiles : VizieR https://vizier.cfa.harvard.edu/viz-bin/asu-tsv
+[ciel] étoiles : 1009
+[ciel] jour.json écrit : Ciel partagé cette nuit | Les meilleures chances : Nîmes, Montpellier, Toulon. | Lune éclairée à 7 % (premier croissant), à voir : Vénus, Mars, Jupiter, Saturne, nuit noire dès 18 h 49.
