@@ -53,6 +53,13 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         run: python outils/plus.py
+      - name: Hauteurs de neige (SkiRadar)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          python outils/skiradar.py || true
+          [ -f sortie/skiradar.json ] || cp precedent/skiradar.json sortie/ 2>/dev/null || true
       - name: Prévisions d'essai (branche donnees-essai, pour la version /essai/ du site)
         if: always()
         run: |
