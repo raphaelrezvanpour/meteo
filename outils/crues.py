@@ -179,6 +179,7 @@ RIVIERES = [
     ('vilaine-rennes', 'Vilaine', 'la', 'Rennes', -1.68, 48.11, None, []),
     ('orne-caen', 'Orne', 'l’', 'Caen', -0.36, 49.18, None, []),
 ]
+def cap(s): return s[:1].upper() + s[1:]
 def de(art, nom): return f'{art}{nom}' if art.endswith('’') else f'{art} {nom}'
 def du(art, nom): return f'de l’{nom}' if art.endswith('’') else ('du ' + nom if art == 'le' else f'de la {nom}')
 
@@ -202,7 +203,7 @@ def obs_tr(code, grandeur, jours=29):
 def choisir_station(r):
     """code de station hydrométrique pour (rivière, ville) : code connu, sinon recherche dans un carré autour de la ville"""
     rid, riv, art, ville, lo, la, code, _ = r
-    cache = lit('stations.json', {})
+    cache = {k: v for k, v in lit('stations.json', {}).items() if 'etiage' not in norm(v.get('nom', ''))}
     if rid in cache and (NOW - dt.datetime.fromisoformat(cache[rid]['le'])).days < 30: return cache[rid]
     cands = []
     if code: cands.append(dict(code=code, nom=f'{riv} à {ville}', lo=lo, la=la, d=0))
@@ -211,7 +212,7 @@ def choisir_station(r):
         for s in (j or {}).get('data', []):
             lib = s.get('libelle_station') or ''
             if norm(riv) not in norm(lib) and norm(riv) not in norm(s.get('libelle_cours_eau') or ''): continue
-            if s.get('en_service') is False: continue
+            if s.get('en_service') is False or 'etiage' in norm(lib): continue
             slo, sla = s.get('longitude_station'), s.get('latitude_station')
             if slo is None or sla is None: continue
             cands.append(dict(code=s['code_station'], nom=lib, lo=slo, la=sla, d=math.hypot((slo - lo) * KX, sla - la)))
@@ -417,8 +418,8 @@ def textes(vig, riv, nap, rst, hier):
                    texte=f'{len(noms)} tronçon{"s" if len(noms) > 1 else ""} de rivière en vigilance {NIVN[n]} ce matin. ' + ('Des débordements importants sont possibles : suivez les consignes des autorités.' if n >= 3 else ''),
                    note=f'Vigilance {NIVN[n]}', x=x, y=y)
     elif montee and montee[0]['h24'] >= .5:
-        r = montee[0]; une = dict(titre=f'{de(r["art"], r["riviere"]).capitalize()} monte de {fr(r["h24"])} m en 24 h à {r["ville"]}',
-                                  texte=f'{de(r["art"], r["riviere"]).capitalize()} est à {fr(r["h"], 2)} m à {r["ville"]}' + (f', avec {r["mot"]} pour un mois de {MOIS[AUJ.month - 1]}.' if r.get('mot') else '.'),
+        r = montee[0]; une = dict(titre=f'{cap(de(r["art"], r["riviere"]))} monte de {fr(r["h24"])} m en 24 h à {r["ville"]}',
+                                  texte=f'{cap(de(r["art"], r["riviere"]))} est à {fr(r["h"], 2)} m à {r["ville"]}' + (f', avec {r["mot"]} pour un mois de {MOIS[AUJ.month - 1]}.' if r.get('mot') else '.'),
                                   note=f'+{fr(r["h24"])} m en 24 h', x=r['x'], y=r['y'])
     if une is None and nap:
         bas = sum(1 for p in nap if p['cl'] in ('tres_bas', 'bas')); haut = sum(1 for p in nap if p['cl'] in ('haut', 'tres_haut')); n = len(nap)
@@ -431,16 +432,16 @@ def textes(vig, riv, nap, rst, hier):
                    note=None, x=None, y=None)
     # quoi de neuf depuis hier
     hv = {t['nom']: t['niv'] for t in (hier or {}).get('vigilance', {}).get('troncons', [])}
-    for t in sorted([t for t in (vig or []) if t['niv'] >= 2], key=lambda t: -t['niv']):
+    for t in (sorted([t for t in (vig or []) if t['niv'] >= 2], key=lambda t: -t['niv']) if hier else []):
         av = hv.get(t['nom'], 1)
         if t['niv'] > av: neuf.append(dict(t=f'{t["nom"]} : passe en vigilance {NIVN[t["niv"]]}', x='Nouveau depuis hier', c='#%02X%02X%02X' % NIVC[t['niv']]))
     for nom, av in hv.items():
         if av >= 2 and nom not in {t['nom']: 1 for t in (vig or []) if t['niv'] >= 2} and vig is not None:
             neuf.append(dict(t=f'{nom} : retour au vert', x=f'Était en vigilance {NIVN[av]} hier', c='#3BB273'))
     for r in montee[:2]:
-        if r['h24'] >= .3: neuf.append(dict(t=f'{de(r["art"], r["riviere"]).capitalize()} à {r["ville"]} : +{fr(r["h24"])} m en 24 h', x=f'{fr(r["h"], 2)} m ce matin' + (f', {r["mot"]}' if r.get('mot') else ''), c='#2563C9'))
+        if r['h24'] >= .3: neuf.append(dict(t=f'{cap(de(r["art"], r["riviere"]))} à {r["ville"]} : +{fr(r["h24"])} m en 24 h', x=f'{fr(r["h"], 2)} m ce matin' + (f', {r["mot"]}' if r.get('mot') else ''), c='#2563C9'))
     baisse = sorted([r for r in riv if r.get('h24') is not None and r['h24'] <= -.3], key=lambda r: r['h24'])
-    for r in baisse[:1]: neuf.append(dict(t=f'{de(r["art"], r["riviere"]).capitalize()} à {r["ville"]} : {fr(r["h24"])} m en 24 h', x='La décrue se poursuit', c='#3BB273'))
+    for r in baisse[:1]: neuf.append(dict(t=f'{cap(de(r["art"], r["riviere"]))} à {r["ville"]} : {fr(r["h24"])} m en 24 h', x='La décrue se poursuit', c='#3BB273'))
     hr = (hier or {}).get('restrictions') or {}
     if rst is not None and hr.get('departements') is not None:
         dn = len(rst) - hr['departements']
