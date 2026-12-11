@@ -1,0 +1,34 @@
+name: Neige
+# Une fois par jour : enneigement de l'hémisphère Nord (NOAA/NSIDC IMS 24 km + Rutgers Global Snow Lab), cartes et textes → branche neige (sans historique).
+# Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 20 h.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 11 * * *'
+    - cron: '47 17 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: neige
+  cancel-in-progress: false
+jobs:
+  neige:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests global-land-mask
+      - name: Reprendre la branche neige (cache, séries, masques récents)
+        run: |
+          mkdir -p sortie_neige && (git fetch -q --depth 1 origin neige && git archive FETCH_HEAD | tar -x -C sortie_neige) || echo "première fois, pas encore de branche neige"
+      - run: python outils/neige.py 2>&1 | tee journal_neige.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Publier sur la branche neige
+        run: |
+          cp journal_neige.txt sortie_neige/journal.txt
+          cd sortie_neige && git init -q -b neige && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Neige $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" neige:neige
