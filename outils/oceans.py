@@ -40,9 +40,9 @@ def _get(url, timeout=300, essais=4):
         try:
             r = SES.get(url, timeout=timeout)
             if r.status_code == 200: return r
-            err = f'HTTP {r.status_code} {r.text[:200]!r}'
+            err = f'HTTP {r.status_code} {r.text[:600]!r}'
             if r.status_code in (400, 404): break
-        except Exception as e: err = repr(e)
+        except Exception as e: err = repr(e)[:300]
         time.sleep(4 * (i + 1))
     raise RuntimeError(f'{url[:160]} : {err}')
 
@@ -65,13 +65,16 @@ def ds_id(kind):
     for base in ERDDAP:
         for d in DS[kind]:
             try:
-                r = _get(f'{base}/griddap/{d}.json?' + urllib.parse.quote('time[0],time[last]', safe=','), 60, 2)
-                rows = r.json()['table']['rows']
-                t = [dt.date.fromisoformat(x[0][:10]) for x in (rows if len(rows) > 1 else rows)]
+                t = [dt.date.fromisoformat(_get(f'{base}/griddap/{d}.json?' + urllib.parse.quote(f'time[{i}]'), 60, 2).json()['table']['rows'][0][0][:10]) for i in ('0', 'last')]
                 _DSOK[kind] = (base, d, d.endswith('PM180'), t[0], t[-1])
                 log(f'ERDDAP {kind} : {base} {d} du {t[0]} au {t[-1]}')
                 return _DSOK[kind]
             except Exception as e: log('  pas', d, 'sur', base, ':', str(e)[:160])
+    for base in ERDDAP:   # pour le diagnostic : les jeux OISST que propose le serveur
+        try:
+            r = _get(f'{base}/search/index.json?page=1&itemsPerPage=200&searchFor=oisst', 60, 1).json()['table']
+            k = r['columnNames'].index('Dataset ID'); log('  jeux OISST sur', base, ':', ', '.join(x[k] for x in r['rows']))
+        except Exception as e: log('  recherche impossible sur', base, str(e)[:300])
     raise RuntimeError(f'aucun jeu ERDDAP {kind}')
 
 def _premier_dernier(kind):
