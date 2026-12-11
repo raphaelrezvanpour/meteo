@@ -216,20 +216,22 @@ let OBS = null, PLUS = null, P1H = null; const IXC = {};
 let FETES = null, SM = null, LPN = null, VIVE = false;   // VIVE : relevés chargés (avant, on n'affiche pas une température qui va changer)
 // limite pluie-neige : celle de la station de ski la plus proche (page Montagne), quand il pleut ou neige et qu'elle est à moins de 1 000 m du lieu
 /* limite pluie-neige du lieu (collecte : modèle AROME autour du lieu, rayon ~10 km)
-   z30 : la neige se mêle à la pluie (≥ 30 %), z80 : neige seule (≥ 80 %) ; recalée par l'écart mesuré aux stations proches (≈ 150 m par degré) */
-const lpnZ = (c, k) => { const L = LPN; if (!L) return null; const h = Math.round((ms(k) - L.t) / 36e5); if (h < 0 || h >= L.n) return null;
-  const j = Math.round((L.la0 - c.la) / L.pas), i = Math.round((c.lo - L.lo0) / L.pas); if (j < 0 || i < 0 || j >= L.nj || i >= L.ni) return null;
-  const P = L.nj * L.ni, o = (h * 2) * P + j * L.ni + i, a = L.b[o]; let b = L.b[o + P]; if (a === 255) return null;
-  // relief local trop bas pour voir la neige seule (sommets lissés par le modèle) : écart « pluie et neige » → « neige seule » des cellules voisines (≈ 30 km), 300 m à défaut
-  if (b === 254 && a < 254) { const g = []; for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const jj = j + dj, ii = i + di; if (jj < 0 || ii < 0 || jj >= L.nj || ii >= L.ni) continue; const q = (h * 2) * P + jj * L.ni + ii, x = L.b[q], y = L.b[q + P]; if (x < 254 && y < 254 && y >= x) g.push(y - x); }
+   affichée : 50 % de neige ; recalée par l’écart mesuré aux stations proches (75 m par degré, 150 m au plus) */
+/* limite pluie-neige (lpn.json) : la neige fait 30 % (a) et 80 % (b) de ce qui tombe ; on affiche 50 % (interpolé entre les deux) */
+const lpnT = (la, lo, t) => { const L = LPN; if (!L) return null; const h = Math.round((t - L.t) / 36e5); if (h < 0 || h >= L.n) return null;
+  const j = Math.round((L.la0 - la) / L.pas), i = Math.round((lo - L.lo0) / L.pas); if (j < 0 || i < 0 || j >= L.nj || i >= L.ni) return null;
+  const P = L.nj * L.ni, o = (h * 2) * P + j * L.ni + i, a = L.b[o]; let b = L.b[o + P]; if (a >= 254) return null;
+  // relief local trop bas pour voir la neige seule (sommets lissés par le modèle) : écart a → b des cellules voisines (≈ 30 km), 300 m à défaut
+  if (b >= 254) { const g = []; for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const jj = j + dj, ii = i + di; if (jj < 0 || ii < 0 || jj >= L.nj || ii >= L.ni) continue; const q = (h * 2) * P + jj * L.ni + ii, x = L.b[q], y = L.b[q + P]; if (x < 254 && y < 254 && y >= x) g.push(y - x); }
     g.sort((x, y) => x - y); b = Math.min(253, a + (g.length >= 3 ? g[g.length >> 1] : 15)); }
-  return [a, b]; };
+  return (a + .4 * (b - a)) * 20; };
+const lpnZ = (c, k) => lpnT(c.la, c.lo, ms(k));
 const lpnMG = (c, S, k0) => { if (!MG || !MG.stations || !S.r.slice(k0, k0 + 3).some(r => r >= .1)) return null; let b = null, bd = 30;
   for (const s of MG.stations) { const d = dkm(c.la, c.lo, s.la, s.lo); if (d < bd) { bd = d; b = s; } } if (!b || !b.lim) return null;
   const h = cl(Math.round((Date.now() - Date.parse(MG.run)) / 36e5) - 1, 0, b.lim.length - 1), L = Math.round(b.lim[h] / 50) * 50, z = zde(c) ?? b.z[b.z.length - 1];
   if (z == null || Math.abs(L - z) > 1000) return null; return L > z ? `Neige dès ${NBm(L)}${NB}m` : `Neige jusqu’à ${NBm(L)}${NB}m`; };
-const lpn = (c, S, k0) => { if (!LPN) return lpnMG(c, S, k0); const ks = [k0, k0 + 1, k0 + 2].filter(k => (S.r[k] || 0) >= .1); if (!ks.length) return null; const v = lpnZ(c, ks[0]); if (!v) return null;
-  const sh = S.rec && S.rec.o && S.rec.o.m <= 90 ? cl(S.rec.d, -3, 3) * 150 : 0, Z = x => x === 254 ? null : Math.max(0, Math.round((x * 20 + sh) / 100) * 100), z30 = Z(v[0]), z80 = Z(v[1]), z = zde(c);
+const lpn = (c, S, k0) => { if (!LPN) return lpnMG(c, S, k0); const ks = [k0, k0 + 1, k0 + 2].filter(k => (S.r[k] || 0) >= .1); if (!ks.length) return null; const v = lpnZ(c, ks[0]); if (v == null) return null;
+  const sh = S.rec && S.rec.o && S.rec.o.m <= 90 ? cl(S.rec.d * 75, -150, 150) : 0, z30 = Math.max(0, Math.round((v + sh) / 100) * 100), z = zde(c);
   if (z == null || z30 == null || Math.abs(z30 - z) > 1000) return null; const m = `${NBm(z30)}${NB}m`;   // on n'affiche que la limite pluie-neige (début de la neige)
   return z >= z30 ? (z30 <= 100 ? 'Neige jusqu’en plaine' : `Neige jusqu’à ${m}`) : `Neige dès ${m}`; };
 const charge = () => Promise.all(['d/obs', 'd/plus', 'd/pluie1h', 'fetes', 'd/stmod', 'd/lpn'].map(f => fetch(`${f}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null))).then(([o, p, q, fe, sm, lp]) => { SM = sm && Array.isArray(sm.s) ? sm : null; try { LPN = lp && lp.m ? { ...lp, t: Date.parse(lp.t0), b: Uint8Array.from(atob(lp.m), x => x.charCodeAt(0)) } : null; } catch { LPN = null; } FETES = fe && typeof fe === 'object' && !Array.isArray(fe) ? fe : FETES; if (!MG) fetch('d/montagne.json').then(r => r.ok ? r.json() : null).then(m => { if (m && !MG) MG = m; }).catch(() => {});
@@ -350,8 +352,7 @@ function jours(s) { const run = Date.parse(MG.run), now = Math.floor(MNOW() / 36
 // note simple et expliquée : soleil, vent en haut, neige qui tombe pendant les pistes, neige fraîche de la veille
 const avis = (d, v) => { const f = v ? v.nei[1] : 0; if (d.g >= 80) return [0, 'Vent fort, remontées incertaines']; if (d.rj > 4) return [1, d.nei[1] > 2 ? 'Il neige, visibilité réduite' : 'Temps humide']; if (d.g >= 60) return [1, 'Venté en altitude']; if (d.c < .35) return [3, f > 5 ? 'Soleil et neige fraîche' : 'Grand soleil']; if (d.c < .7) return [2, f > 5 ? 'Éclaircies et neige fraîche' : 'Éclaircies']; return [d.rj > 1 ? 1 : 2, d.rj > 1 ? 'Quelques flocons' : 'Gris mais sec']; };
 // limite pluie-neige (début de la neige) à la station, à l'heure i de la prévision montagne : calcul local (lpn.json), sinon celle du modèle
-const limS = (s, i) => { const L = LPN, t = Date.parse(MG.run) + (i + 1) * 36e5; if (L) { const h = Math.round((t - L.t) / 36e5), j = Math.round((L.la0 - s.la) / L.pas), k = Math.round((s.lo - L.lo0) / L.pas);
-  if (h >= 0 && h < L.n && j >= 0 && k >= 0 && j < L.nj && k < L.ni) { const v = L.b[h * 2 * L.nj * L.ni + j * L.ni + k]; if (v < 254) return v * 20; } } return s.lim[i]; };
+const limS = (s, i) => { const v = lpnT(s.la, s.lo, Date.parse(MG.run) + (i + 1) * 36e5); return v != null ? v : s.lim[i]; };
 const MREG = { 'Alpes du Nord': ['Mont-Blanc', 'Chablais', 'Haut-Giffre', 'Aravis', 'Bauges', 'Beaufortain', 'Haute-Tarentaise', 'Vanoise', 'Maurienne', 'Haute-Maurienne', 'Belledonne', 'Chartreuse', 'Vercors', 'Grandes Rousses', 'Oisans'],
   'Alpes du Sud': ['Briançonnais', 'Queyras et Parpaillon', 'Queyras', 'Champsaur', 'Dévoluy', 'Ubaye', 'Mercantour', 'Haut-Var Haut-Verdon'], 'Pyrénées': ['Hautes-Pyrénées', 'Aure et Louron', 'Luchonnais', 'Haute-Ariège', 'Capcir', 'Cerdagne', 'Pays basque', 'Béarn', 'Couserans', 'Orlu-Saint-Barthélemy', 'Andorre'],
   'Massif central': ['Sancy', 'Cantal'], Jura: ['Jura'], Vosges: ['Vosges'] };
