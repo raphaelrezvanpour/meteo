@@ -138,7 +138,7 @@
     if (lum === 'nuit' && c < .9) {
       var ns = Math.floor(46 * (w / W) * (w > W ? 1.6 : 1) * Math.pow(1 - c, 1.5)), cls = ['sc', 'sc2', ''];
       for (i = 0; i < ns; i++) {
-        var sx = R0.u(0, w), sy = R0.u(0, h * .55), sr = R0.c([.5, .7, .9, 1.2]);
+        var sx = R0.u(0, w), sy = R0.u(0, h * (w > W ? .82 : .62)), sr = R0.c([.5, .7, .9, 1.2]);
         s += '<circle' + (cls[i % 3] ? ' class="' + cls[i % 3] + '"' : '') + ' cx="' + f0(sx) + '" cy="' + f0(sy) + '" r="' + sr + '" fill="#fff" opacity="' + f2(R0.u(.5, .95) * (1 - c * .7)) + '"/>';
       }
       // étoiles filantes : chacune son endroit, sa direction, sa longueur et son rythme (plus nombreuses sur grand écran)
@@ -234,16 +234,17 @@
     var s = '<svg width="' + w + '" height="' + hp + '" viewBox="0 0 ' + w + ' ' + hp + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + hp + 'px;display:block;overflow:hidden"><defs>';
     s += '<filter id="' + gid + 'M" x="-5%" y="-200%" width="110%" height="500%"><feGaussianBlur stdDeviation="9"/></filter>';
     [['a', far2], ['b', C.far], ['c', mid2], ['d', C.front]].forEach(function (g, j) {
-      var top = mixA(rgb(g[1]), sky, [.18, .12, .08, .04][j]);
+      var top = mixA(rgb(g[1]), sky, [.18, .12, .08, .04][j] * (lum === 'nuit' ? .25 : 1));
       s += '<linearGradient id="' + gid + g[0] + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + top + '"/><stop offset="1" stop-color="' + g[1] + '"/></linearGradient>';
     });
     s += '</defs>';
     s += '<path d="' + chemin(L1, false) + '" fill="url(#' + gid + 'a)"/>' + neige(L1, hp * .3, gid + 'n1', C.snow, .55);
     s += '<path d="' + ligne(L1) + '" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1"/>';
-    s += '<rect x="0" y="' + f0(hp * .5) + '" width="' + w + '" height="' + f0(hp * .16) + '" fill="' + C.mist + '" opacity=".35" filter="url(#' + gid + 'M)"/>';
+    var bru = lum === 'nuit' ? .25 : 1;
+    s += '<rect x="0" y="' + f0(hp * .5) + '" width="' + w + '" height="' + f0(hp * .16) + '" fill="' + C.mist + '" opacity="' + f2(.35 * bru) + '" filter="url(#' + gid + 'M)"/>';
     s += '<path d="' + chemin(L2, false) + '" fill="url(#' + gid + 'b)"/>' + neige(L2, hp * .44, gid + 'n2', C.snow, .85);
     s += '<path d="' + ligne(L2) + '" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1"/>';
-    s += '<rect x="0" y="' + f0(hp * .66) + '" width="' + w + '" height="' + f0(hp * .14) + '" fill="' + C.mist + '" opacity=".4" filter="url(#' + gid + 'M)"/>';
+    s += '<rect x="0" y="' + f0(hp * .66) + '" width="' + w + '" height="' + f0(hp * .14) + '" fill="' + C.mist + '" opacity="' + f2(.4 * bru) + '" filter="url(#' + gid + 'M)"/>';
     s += '<path d="' + chemin(L3, true) + '" fill="url(#' + gid + 'c)"/>';
     // petits sapins dessinés sur les collines de devant
     var arb = '', i;
