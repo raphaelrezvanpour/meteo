@@ -3,8 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: ['.github/workflows/oceans.yml', '.github/workflows/banquise.yml', '.github/workflows/sable.yml', '.github/workflows/aurores.yml', '.github/workflows/vagues.yml']
-  schedule:
+    paths-ignore: ['.github/workflows/oceans.yml', '.github/workflows/banquise.yml', '.github/workflows/sable.yml', '.github/workflows/aurores.yml', '.github/workflows/vagues.yml'PLACEHOLDER:
     - cron: '23 */3 * * *'
 permissions:
   contents: write
@@ -31,7 +30,7 @@ jobs:
         if: github.event_name == 'push'
         run: git fetch -q --depth 1 origin donnees && mkdir -p sortie && git archive FETCH_HEAD | tar -x -C sortie
       - if: github.event_name != 'push'
-        run: python collecte.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
+        run: python collecte.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0, '.github/workflows/feux.yml']}
         shell: bash
       - name: Publier les cartes (branche donnees, sans historique)
         if: always() && github.event_name != 'push'

@@ -1,0 +1,36 @@
+name: Feux
+# Toutes les 6 h : danger météo d'incendie (indice FWI calculé sur la France, prévisions Open-Meteo), feux actifs (NASA FIRMS), surfaces brûlées (EFFIS) → branche feux (sans historique).
+# Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 8 h.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 */6 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: feux
+  cancel-in-progress: false
+jobs:
+  feux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests reverse_geocoder
+      - name: Reprendre la branche feux (cache, état de l'indice, historique)
+        run: |
+          mkdir -p sortie_feux && (git fetch -q --depth 1 origin feux && git archive FETCH_HEAD | tar -x -C sortie_feux) || echo "première fois, pas encore de branche feux"
+      - run: python outils/feux.py 2>&1 | tee journal_feux.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+        env:
+          FIRMS_CLE: ${{ secrets.FIRMS_CLE }}
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Publier sur la branche feux
+        run: |
+          cp journal_feux.txt sortie_feux/journal.txt
+          cd sortie_feux && git init -q -b feux && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Feux $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" feux:feux
