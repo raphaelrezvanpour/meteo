@@ -358,6 +358,103 @@
     s += pinParasol(R, w * .93, hp * .61, .75, arbre);
     return s + '</g></svg>';
   }
+
+
+  // ---------- petits éléments poétiques communs ----------
+  function oiseaux(R, w, y0, n, col) { var o = '', i; for (i = 0; i < n; i++) { var x = R.u(.1, .9) * w, y = y0 + R.u(-14, 14), e = R.u(3.5, 6); o += '<path class="oi' + (i % 2) + '" d="M' + f1(x - e) + ' ' + f1(y - e * .4) + 'q' + f1(e * .5) + ' ' + f1(e * .1) + ' ' + f1(e) + ' ' + f1(e * .4) + 'q' + f1(e * .5) + ' ' + f1(-e * .3) + ' ' + f1(e) + ' ' + f1(-e * .4) + '" stroke="' + col + '" stroke-width="1.3" fill="none" stroke-linecap="round"/>'; } return o; }
+  function fumee(x, y, col) { return '<path class="fu" d="M' + f1(x) + ' ' + f1(y) + 'c-4 -6 4 -10 0 -16c-3 -5 3 -9 1 -14" stroke="' + col + '" stroke-width="3" stroke-linecap="round" fill="none" opacity=".45"/>'; }
+  function arbreRond(R, x, y, r, col) { var o = '<path d="M' + f1(x - .9) + ' ' + f1(y) + 'l.5 -' + f1(r * 1.1) + 'h.8l.5 ' + f1(r * 1.1) + 'z"/>', i; for (i = 0; i < 5; i++) o += '<circle cx="' + f1(x + R.u(-r * .55, r * .55)) + '" cy="' + f1(y - r * 1.25 + R.u(-r * .3, r * .3)) + '" r="' + f1(r * R.u(.45, .62)) + '"/>'; return '<g fill="' + col + '">' + o + '</g>'; }
+
+  // ---------- plaine : collines à la toscane, champs de blé et de lavande qui ondulent, allée de cyprès, ferme sur la crête, montgolfière ----------
+  function panoPlaine(kind, lum0, w, hp, gid) {
+    var lum = cielLum(kind, lum0), P = palette(kind, lum), a = Math.min(.92, voile(kind, lum) * 1.1);
+    var tc = lum === 'aube' ? [40, 22, 52] : [10, 22, 46], C = {};
+    ['far', 'mid', 'front', 'snow', 'mist'].forEach(function (x) { C[x] = mixA(rgb(P[x]), tc, a); });
+    var sky = rgb(P.sky[2]), R = rng('toscane'), big = w > W, nuit = lum === 'nuit', aube = lum === 'aube', MT = big ? 60 : 0, sc = big ? 1 : .7;
+    function m(hex, t) { return mixA(rgb(hex), tc, a * (t == null ? .75 : t)); }
+    var loin = mixA(rgb(C.far), sky, .35), vert = m(nuit ? '#2A3A5E' : aube ? '#6A5E7E' : '#5E8A6A'), vert2 = m(nuit ? '#223152' : aube ? '#5A4F70' : '#4C7558');
+    var ble = m(nuit ? '#3A4466' : aube ? '#C79A7A' : '#D8B868'), ble2 = m(nuit ? '#333D5E' : aube ? '#B6896F' : '#C9A452'), lav = m(nuit ? '#3A3866' : aube ? '#8E6E9A' : '#8C7BC0'), lav2 = m(nuit ? '#33325C' : aube ? '#7F6290' : '#7A69B0');
+    var sombre = mixA(rgb(C.front), [6, 12, 24], .3);
+    var s = '<svg width="' + w + '" height="' + (hp + MT) + '" viewBox="0 0 ' + w + ' ' + (hp + MT) + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + (hp + MT) + 'px;display:block;overflow:hidden"><g transform="translate(0,' + MT + ')">';
+    function col(base, bosses) { return function (x) { var y = base; bosses.forEach(function (b) { var d = (x - b[0] * w) / (b[2] * w); y -= b[1] * hp * Math.exp(-d * d); }); return y; }; }
+    function rempli(f, c, x0, x1) { x0 = x0 == null ? -10 : x0; x1 = x1 == null ? w + 10 : x1; var d = 'M' + f1(x0) + ' ' + hp, x; for (x = x0; x <= x1; x += 6) d += 'L' + f1(x) + ' ' + f1(f(x)); return '<path d="' + d + 'L' + f1(x1) + ' ' + hp + 'Z" fill="' + c + '"/>'; }
+    // montgolfière et oiseaux dans le ciel (de jour et à l'aube)
+    if (!nuit && big) { var bx = w * (big ? .4 : .62), by = -MT + (big ? 18 : 8), br = 9 * sc + 3;
+      s += '<g class="mg" fill="' + m(aube ? '#E79A6E' : '#E58A5A', .4) + '"><path d="M' + f1(bx) + ' ' + f1(by + br * 2.3) + 'c' + f1(-br * 1.25) + ' ' + f1(-br * .9) + ' ' + f1(-br * 1.15) + ' ' + f1(-br * 2.4) + ' 0 ' + f1(-br * 2.4) + 'c' + f1(br * 1.15) + ' 0 ' + f1(br * 1.25) + ' ' + f1(br * 1.5) + ' 0 ' + f1(br * 2.4) + 'z"/><path d="M' + f1(bx) + ' ' + f1(by + br * 2.3) + 'c' + f1(-br * .4) + ' ' + f1(-br * .9) + ' ' + f1(-br * .4) + ' ' + f1(-br * 2.4) + ' 0 ' + f1(-br * 2.4) + 'c' + f1(br * .4) + ' 0 ' + f1(br * .4) + ' ' + f1(br * 1.5) + ' 0 ' + f1(br * 2.4) + 'z" fill="' + m('#F6D27A', .4) + '"/><rect x="' + f1(bx - br * .22) + '" y="' + f1(by + br * 2.55) + '" width="' + f1(br * .44) + '" height="' + f1(br * .32) + '" fill="' + sombre + '"/></g>'; }
+    if (big) s += oiseaux(R, w, -MT * .4 + hp * .06, 5, mixA(rgb(C.front), sky, .2));
+    // collines du fond, très douces
+    var am = big ? 1 : .7, H1 = col(hp * .58, [[.1, .2 * am, .18], [.38, .14 * am, .2], [.7, .24 * am, .2], [1, .16 * am, .18]]), H2 = col(hp * .68, [[.22, .26 * am, .16], [.55, .2 * am, .2], [.9, .22 * am, .16]]);
+    s += rempli(H1, loin) + rempli(H2, mixA(rgb(vert), sky, .35));
+    // la colline des champs : bandes de blé et de lavande qui suivent la pente
+    var H3 = col(hp * .82, [[.38, .4 * am, .2], [.75, .16 * am, .22]]), i;
+    s += rempli(H3, vert);
+    // deux parcelles aux bords arrondis (pas de coupe nette) : rangs de lavande à gauche, blé doré à droite
+    function parcelle(x0, x1, id, cols, pas) {
+      var d = 'M' + f1(x0) + ' ' + f1(H3(x0) + 6), x;
+      for (x = x0; x <= x1; x += 6) d += 'L' + f1(x) + ' ' + f1(H3(x) + 2);
+      d += 'C' + f1(x1 + 10) + ' ' + f1(H3(x1) + 10) + ' ' + f1(x1 + 30) + ' ' + f1(hp * .92) + ' ' + f1(x1 + 18) + ' ' + f1(hp + 2) + 'L' + f1(x0 - 26) + ' ' + f1(hp + 2) + 'C' + f1(x0 - 34) + ' ' + f1(hp * .92) + ' ' + f1(x0 - 12) + ' ' + f1(H3(x0) + 14) + ' ' + f1(x0) + ' ' + f1(H3(x0) + 6) + 'Z';
+      var o = '<clipPath id="' + gid + id + '"><path d="' + d + '"/></clipPath><path d="' + d + '" fill="' + cols[0] + '"/><g clip-path="url(#' + gid + id + ')">';
+      for (var j = 0; j < 14; j++) { var off = 3 + j * pas * (1 + j * .12); o += '<path d="M-10 ' + hp + 'L-10 ' + f1(H3(-10) + off) + (function () { var t = ''; for (var xx = -10; xx <= w + 10; xx += 8) t += 'L' + xx + ' ' + f1(H3(xx) + off); return t; })() + 'L' + (w + 10) + ' ' + hp + 'Z" fill="' + cols[1 + (j % 2)] + '"/>'; }
+      return o + '</g>';
+    }
+    s += parcelle(w * (big ? .2 : .04), w * (big ? .36 : .44), 'l', [vert2, lav, lav2], big ? 3.4 : 3.2);
+    s += parcelle(w * (big ? .44 : .56), w * (big ? .66 : .9), 'b', [vert2, ble, ble2], big ? 3.8 : 3.6);
+    // allée de cyprès qui monte vers la ferme, ferme sur la crête
+    var fx = w * (big ? .38 : .38), fy = H3(fx) + 1, k = sc;
+    var cy_ = '';
+    for (i = 0; i < (big ? 7 : 4); i++) { var t = i / (big ? 6 : 3), x = fx + (1 - t) * w * (big ? .09 : .16) * -1 + t * 0 - 18 * k, y = H3(x) + (1 - t) * 12 * k; cy_ += cypres(R, x, y + 2, (.55 + t * .2) * k, sombre); }
+    s += cy_;
+    s += '<g fill="' + mixA(rgb(ble), [20, 14, 10], .45) + '"><path d="M' + f1(fx - 12 * k) + ' ' + f1(fy) + 'v' + f1(-9 * k) + 'l' + f1(12 * k) + ' ' + f1(-5 * k) + 'l' + f1(12 * k) + ' ' + f1(5 * k) + 'v' + f1(9 * k) + 'z"/><path d="M' + f1(fx + 8 * k) + ' ' + f1(fy) + 'v' + f1(-17 * k) + 'l' + f1(4 * k) + ' ' + f1(-3 * k) + 'l' + f1(4 * k) + ' ' + f1(3 * k) + 'v' + f1(17 * k) + 'z"/></g>';
+    s += fumee(fx - 6 * k, fy - 14 * k, nuit ? '#9FB2D8' : '#FFFFFF');
+    if (nuit || aube) s += '<rect class="fe0" x="' + f1(fx - 4 * k) + '" y="' + f1(fy - 6 * k) + '" width="' + f1(2.6 * k) + '" height="' + f1(2.6 * k) + '" fill="#FFD98A"/><rect class="fe1" x="' + f1(fx + 10.5 * k) + '" y="' + f1(fy - 12 * k) + '" width="' + f1(2 * k) + '" height="' + f1(2.6 * k) + '" fill="#FFD98A"/>';
+    // premier plan : la prairie et un grand arbre seul
+    var H4 = col(hp * 1.02, [[.15, .16, .16], [.85, .2, .14]]);
+    s += rempli(H4, vert2);
+    var ax = w * (big ? .86 : .88);
+    s += arbreRond(R, ax, H4(ax) + 2, (big ? 18 : 12), sombre);
+    if (big) s += cypres(R, w * .12, H4(w * .12) + 2, 1, sombre) + cypres(R, w * .14, H4(w * .14) + 2, .8, sombre);
+    return s + '</g></svg>';
+  }
+
+  // ---------- ville : toits de zinc au crépuscule, cheminées et leurs pots, antennes, un chat sur un toit, fenêtres dorées ----------
+  function panoVille(kind, lum0, w, hp, gid) {
+    var lum = cielLum(kind, lum0), P = palette(kind, lum), a = Math.min(.92, voile(kind, lum) * 1.1);
+    var tc = lum === 'aube' ? [40, 22, 52] : [10, 22, 46], C = {};
+    ['far', 'mid', 'front', 'snow', 'mist'].forEach(function (x) { C[x] = mixA(rgb(P[x]), tc, a); });
+    var sky = rgb(P.sky[2]), R = rng('toits'), big = w > W, nuit = lum === 'nuit', aube = lum === 'aube', MT = big ? 50 : 0, sc = big ? 1 : .75;
+    var plans = [mixA(rgb(C.far), sky, .4), mixA(rgb(C.mid), sky, .12), mixA(rgb(C.front), [8, 14, 30], .08)];
+    var s = '<svg width="' + w + '" height="' + (hp + MT) + '" viewBox="0 0 ' + w + ' ' + (hp + MT) + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + (hp + MT) + 'px;display:block;overflow:hidden"><g transform="translate(0,' + MT + ')">';
+    s += oiseaux(R, w, -MT * .3 + hp * .05, big ? 6 : 3, mixA(rgb(C.front), sky, .25));
+    var fen = '', fum = '', chat = null, lit = nuit ? .22 : aube ? .12 : 0;
+    function rang(j, base, hmin, hmax, wmin, wmax) {
+      var c = plans[j], zinc = mixA(rgb(c), [150, 170, 200], j === 0 ? .05 : .12), o = '', x = -10;
+      while (x < w + 10) { var bw = R.u(wmin, wmax) * sc, bh = R.u(hmin, hmax), y = base - bh, mh = Math.min(bh * .35, 14 * sc), pente = Math.min(bw * .14, 6 * sc);
+        o += '<rect x="' + f1(x) + '" y="' + f1(y) + '" width="' + f1(bw + .5) + '" height="' + f1(base - y + 2) + '" fill="' + c + '"/>';
+        o += '<path d="M' + f1(x) + ' ' + f1(y) + 'L' + f1(x + pente) + ' ' + f1(y - mh) + 'H' + f1(x + bw - pente) + 'L' + f1(x + bw) + ' ' + f1(y) + 'Z" fill="' + (j ? zinc : c) + '"/>';
+        if (j) { for (var lx = x + 7 * sc; lx < x + bw - 9 * sc; lx += 12 * sc) o += '<path d="M' + f1(lx) + ' ' + f1(y - mh * .15) + 'v' + f1(-mh * .5) + 'q' + f1(2.5 * sc) + ' ' + f1(-3 * sc) + ' ' + f1(5 * sc) + ' 0v' + f1(mh * .5) + 'z" fill="' + c + '"/>';
+          if (R.u(0, 1) < .7) { var sx = x + bw * R.u(.15, .7), sw = R.u(7, 12) * sc; o += '<rect x="' + f1(sx) + '" y="' + f1(y - mh - 9 * sc) + '" width="' + f1(sw) + '" height="' + f1(10 * sc) + '" fill="' + c + '"/>';
+            for (var q = 0; q < 3; q++) o += '<rect x="' + f1(sx + .8 + q * sw / 3) + '" y="' + f1(y - mh - 13 * sc) + '" width="' + f1(sw / 3 - 1.4) + '" height="' + f1(4.5 * sc) + '" fill="' + c + '"/>';
+            if (j === 1 && R.u(0, 1) < .4) fum += fumee(sx + sw / 2, y - mh - 14 * sc, nuit ? '#9FB2D8' : '#FFFFFF'); }
+          if (R.u(0, 1) < .15) { var ax = x + bw * R.u(.3, .8); o += '<path d="M' + f1(ax) + ' ' + f1(y - mh) + 'v' + f1(-12 * sc) + 'M' + f1(ax - 5 * sc) + ' ' + f1(y - mh - 9 * sc) + 'h' + f1(10 * sc) + 'M' + f1(ax - 3 * sc) + ' ' + f1(y - mh - 12 * sc) + 'h' + f1(6 * sc) + '" stroke="' + c + '" stroke-width="1"/>'; }
+          if (j === 2 && !chat && x > w * .55) chat = [x + bw * .5, y - mh]; }
+        if (j && lit) for (var fy = y + 5 * sc; fy < base - 4; fy += 8 * sc) for (var fx = x + 4 * sc; fx < x + bw - 5 * sc; fx += 8 * sc) if (R.u(0, 1) < lit) fen += '<rect class="fe' + ((fx | 0) % 2) + '" x="' + f1(fx) + '" y="' + f1(fy) + '" width="' + f1(2.6 * sc) + '" height="' + f1(3.8 * sc) + '" rx=".5" fill="#FFD98A"/>';
+        x += bw; }
+      return o;
+    }
+    s += rang(0, hp * .62, hp * .1, hp * .26, 24, 46);
+    // un clocher et un dôme, légers, au loin
+    var kx = w * (big ? .7 : .72), c0 = plans[0];
+    s += '<g fill="' + c0 + '"><rect x="' + f1(kx - 6) + '" y="' + f1(hp * .3) + '" width="12" height="' + f1(hp * .32) + '"/><path d="M' + f1(kx - 7) + ' ' + f1(hp * .31) + 'l7 -' + f1(hp * .2) + 'l7 ' + f1(hp * .2) + 'z"/></g>';
+    var dx = w * (big ? .3 : .26);
+    s += '<g fill="' + c0 + '"><path d="M' + f1(dx - 18) + ' ' + f1(hp * .48) + 'a18 17 0 0 1 36 0z"/><rect x="' + f1(dx - 2) + '" y="' + f1(hp * .48 - 24) + '" width="4" height="8"/><rect x="' + f1(dx - 21) + '" y="' + f1(hp * .48) + '" width="42" height="' + f1(hp * .16) + '"/></g>';
+    s += rang(1, hp * .82, hp * .14, hp * .3, 34, 58);
+    s += rang(2, hp * 1.04, hp * .14, hp * .26, 40, 70);
+    // le chat, assis sur le toit, la queue enroulée
+    if (chat) { var cx = chat[0], cy = chat[1], k = 1.1 * sc, cc = plans[2];
+      s += '<path d="M' + f1(cx) + ' ' + f1(cy) + 'c0 -' + f1(5 * k) + ' ' + f1(1 * k) + ' -' + f1(9 * k) + ' ' + f1(3 * k) + ' -' + f1(11 * k) + 'l' + f1(-.6 * k) + ' -' + f1(3 * k) + 'l' + f1(2 * k) + ' ' + f1(1.6 * k) + 'l' + f1(2 * k) + ' -' + f1(1.6 * k) + 'l' + f1(-.4 * k) + ' ' + f1(3 * k) + 'c' + f1(2 * k) + ' ' + f1(2 * k) + ' ' + f1(3 * k) + ' ' + f1(6 * k) + ' ' + f1(2 * k) + ' ' + f1(11 * k) + 'z" fill="' + cc + '"/><path d="M' + f1(cx + 7 * k) + ' ' + f1(cy - 1) + 'c' + f1(5 * k) + ' 0 ' + f1(6 * k) + ' -' + f1(4 * k) + ' ' + f1(3 * k) + ' -' + f1(6 * k) + '" stroke="' + cc + '" stroke-width="' + f1(1.6 * k) + '" fill="none" stroke-linecap="round"/>'; }
+    return s + fum + fen + '</g></svg>';
+  }
+
   // ---------- brume (brouillard) : texture en deux couches qui dérivent ----------
   function brume(kind, lum) {
     if (kind !== 'brouillard') return '';
@@ -411,7 +508,7 @@
       pf.push('.pl-' + k, '.fl-' + k);
     }
     o += '.sw{animation:cv-sw 5s ease-in-out infinite alternate}.sw2{animation:cv-sw 7s ease-in-out infinite alternate -3s}@keyframes cv-sw{from{transform:translateX(-5px)}to{transform:translateX(5px)}}';pf.push('.sw', '.sw2');
-    o += '.vg1{animation:cv-vg 4s ease-in-out infinite}.vg2{animation:cv-vg 5.5s ease-in-out infinite 1.5s}.vg3{animation:cv-vg 7s ease-in-out infinite 3s}@keyframes cv-vg{0%,100%{opacity:1;transform:translateX(0)}50%{opacity:.25;transform:translateX(6px)}}';pf.push('.vg1','.vg2','.vg3');o += '.ph1{animation:cv-phare 3s ease-in-out infinite}@keyframes cv-phare{0%,100%{opacity:.25}50%{opacity:1}}';pf.push('.ph1');
+    o += '.vg1{animation:cv-vg 4s ease-in-out infinite}.vg2{animation:cv-vg 5.5s ease-in-out infinite 1.5s}.vg3{animation:cv-vg 7s ease-in-out infinite 3s}@keyframes cv-vg{0%,100%{opacity:1;transform:translateX(0)}50%{opacity:.25;transform:translateX(6px)}}';pf.push('.vg1','.vg2','.vg3');o += '.ph1{animation:cv-phare 3s ease-in-out infinite}@keyframes cv-phare{0%,100%{opacity:.25}50%{opacity:1}}';pf.push('.ph1');o += '.fe0{animation:cv-fe 9s ease-in-out infinite}.fe1{animation:cv-fe 13s ease-in-out infinite 4s}@keyframes cv-fe{0%,100%{opacity:1}45%{opacity:1}50%{opacity:.2}55%{opacity:1}}';pf.push('.fe0','.fe1');o += '.fu{animation:cv-fu 6s ease-in-out infinite}@keyframes cv-fu{0%{opacity:0;transform:translateY(4px)}30%{opacity:.45}100%{opacity:0;transform:translateY(-8px)}}.oi0{animation:cv-oi 60s linear infinite}.oi1{animation:cv-oi 80s linear infinite -20s}@keyframes cv-oi{from{transform:translateX(-120px)}to{transform:translateX(120px)}}';pf.push('.fu','.oi0','.oi1');o += '.mg{animation:cv-mg 14s ease-in-out infinite alternate}@keyframes cv-mg{from{transform:translate(0,0)}to{transform:translate(30px,-6px)}}';pf.push('.mg');
     o += '.ray0{animation:cv-ray 11s ease-in-out infinite}.ray1{animation:cv-ray 14s ease-in-out infinite 4s}@keyframes cv-ray{0%,100%{opacity:.04}50%{opacity:.2}}';
     o += '.lu2{animation:cv-lueur 9s ease-in-out infinite}@keyframes cv-lueur{0%,100%{opacity:.35}50%{opacity:.6}}';
     o += '.averse{opacity:0;animation:cv-averse 20s ease-in-out infinite 1s}@keyframes cv-averse{0%{opacity:0}8%,34%{opacity:1}44%,100%{opacity:0}}';
@@ -435,10 +532,10 @@
     kind = okKind(kind); lum = okLum(lum);
     var h = Math.max(120, Math.round((opt && opt.h) || 470));
     var gid = 'cv' + Math.random().toString(36).slice(2, 8), w = Math.max(W, Math.round((opt && opt.w) || W));
-    if (w === W) return ciel(kind, lum, W, h, gid) + ((opt && opt.decor) === 'mer' || new URLSearchParams(location.search).get('decor') === 'mer' ? panoMerM(kind, lum, W, 96, gid + 'm') : montagnes(kind, lum, W, MH, gid + 'm')) + brume(kind, lum);
+    if (w === W) return ciel(kind, lum, W, h, gid) + (function (d) { return d === 'mer' ? panoMerM(kind, lum, W, 96, gid + 'm') : d === 'plaine' ? panoPlaine(kind, lum, W, 92, gid + 'm') : d === 'ville' ? panoVille(kind, lum, W, 92, gid + 'm') : montagnes(kind, lum, W, MH, gid + 'm'); })((opt && opt.decor) || new URLSearchParams(location.search).get('decor')) + brume(kind, lum);
     // grand écran : ciel dessiné à la vraie largeur, massifs répétés (le 2ᵉ retourné) sans étirer leurs silhouettes
     var dec = (opt && opt.decor) || new URLSearchParams(location.search).get('decor');
-    return ciel(kind, lum, w, h, gid) + (dec === 'mer' ? panoMer(kind, lum, w, 140, gid + 'p') : panorama(kind, lum, w, Math.round((opt && opt.hp) || 130), gid + 'p')) + brume(kind, lum);
+    return ciel(kind, lum, w, h, gid) + (dec === 'mer' ? panoMer(kind, lum, w, 140, gid + 'p') : dec === 'plaine' ? panoPlaine(kind, lum, w, 130, gid + 'p') : dec === 'ville' ? panoVille(kind, lum, w, 130, gid + 'p') : panorama(kind, lum, w, Math.round((opt && opt.hp) || 130), gid + 'p')) + brume(kind, lum);
   }
   function kindOf(icon, cc) {
     switch (icon) {
