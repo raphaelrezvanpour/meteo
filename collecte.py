@@ -270,6 +270,6 @@ def main():
     except Exception as e: print('communes indisponibles :', repr(e), flush=True)
     if jours: jours = {k: (v[:nV] if k in JC and v is not None else v) for k, v in jours.items()}
     if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
-    json.dump(dict(run=run, heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k]}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
+    json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k]}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
     print('fini en', round(time.time() - t0), 's', flush=True)
 if __name__ == '__main__': main()

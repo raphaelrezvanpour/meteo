@@ -502,3 +502,5 @@ body{padding-bottom:58px}.favs{padding:0 18px}
   .mapa .lays button[aria-pressed=true]::after{box-shadow:none}}
 @media(min-width:901px){.hero .mapa{min-height:480px}}
 .per.pt .pr .gs.g1,.per.pt .pr .gs.g2{display:table;margin:4px auto 0}
+
+.mj2 .mod{color:var(--mu,#5B6675)}@media(max-width:600px){.ong{flex-wrap:wrap;row-gap:4px}.ong .mj2{order:-1;width:100%;text-align:right;font-size:12px}}
