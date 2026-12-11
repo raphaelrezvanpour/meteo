@@ -370,3 +370,4 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .ongb .ot button[aria-selected=true]{border-bottom-color:#1E6FD9;color:#141B24}
 .per.pt>div.pgr{background:#fff;border:1px solid #DCE2E9;border-top:0;padding-top:4px}
 .ongb .ch,.ongb .hm{background:#fff;border:1px solid #DCE2E9;border-top:0}
+@media(min-width:901px){.hero .mapa{min-height:400px}}
