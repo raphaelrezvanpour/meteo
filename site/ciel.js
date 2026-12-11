@@ -136,12 +136,17 @@
     s += '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'c)"/>';
     // la nuit : étoiles (moins nombreuses quand le ciel se couvre) et parfois une étoile filante
     if (lum === 'nuit' && c < .9) {
-      var ns = Math.floor(46 * (w / W) * Math.pow(1 - c, 1.5)), cls = ['sc', 'sc2', ''];
+      var ns = Math.floor(46 * (w / W) * (w > W ? 1.6 : 1) * Math.pow(1 - c, 1.5)), cls = ['sc', 'sc2', ''];
       for (i = 0; i < ns; i++) {
         var sx = R0.u(0, w), sy = R0.u(0, h * .55), sr = R0.c([.5, .7, .9, 1.2]);
         s += '<circle' + (cls[i % 3] ? ' class="' + cls[i % 3] + '"' : '') + ' cx="' + f0(sx) + '" cy="' + f0(sy) + '" r="' + sr + '" fill="#fff" opacity="' + f2(R0.u(.5, .95) * (1 - c * .7)) + '"/>';
       }
-      if (c < .4) s += '<path class="et" d="M' + f0(w * .2) + ' ' + f0(h * .08) + 'l60 18" stroke="url(#' + gid + 'r)" stroke-width="1.6" stroke-linecap="round"/>';
+      // étoiles filantes : chacune son endroit, sa direction, sa longueur et son rythme (plus nombreuses sur grand écran)
+      if (c < .4) [[.2, .08, 62, 17, 13, 3, 1.6], [.66, .05, 92, 28, 19, 9, 1.9], [.45, .18, 38, 8, 23, 15, 1.2], [.82, .12, 72, 152, 29, 6, 1.5], [.1, .22, 115, 34, 41, 22, 2.2]]
+        .slice(0, w > W ? 5 : 3).forEach(function (e) {
+          var a = e[3] * Math.PI / 180, dx = Math.cos(a) * e[2], dy = Math.sin(a) * e[2];
+          s += '<path class="et" style="--tx:' + f0(dx * 1.2) + 'px;--ty:' + f0(dy * 1.2) + 'px;animation-duration:' + e[4] + 's;animation-delay:' + e[5] + 's" d="M' + f0(w * e[0]) + ' ' + f0(h * e[1]) + 'l' + f1(dx) + ' ' + f1(dy) + '" stroke="url(#' + gid + 'r)" stroke-width="' + e[6] + '" stroke-linecap="round"/>';
+        });
     }
     // l'aube : une lueur à l'horizon qui respire
     if (lum === 'aube') s += '<ellipse class="lu2" cx="' + f0(w * .68) + '" cy="' + f0(h * .88) + '" rx="' + f0(w * .75) + '" ry="' + f0(h * .25) + '" fill="#FFC88A" opacity="' + f2(.5 * (1 - c * .65)) + '" filter="url(#' + gid + 'b)"/>';
@@ -245,7 +250,7 @@
     o += '.ray0{animation:cv-ray 11s ease-in-out infinite}.ray1{animation:cv-ray 14s ease-in-out infinite 4s}@keyframes cv-ray{0%,100%{opacity:.04}50%{opacity:.2}}';
     o += '.lu2{animation:cv-lueur 9s ease-in-out infinite}@keyframes cv-lueur{0%,100%{opacity:.35}50%{opacity:.6}}';
     o += '.averse{opacity:0;animation:cv-averse 20s ease-in-out infinite 1s}@keyframes cv-averse{0%{opacity:0}8%,34%{opacity:1}44%,100%{opacity:0}}';
-    o += '.et{opacity:0;animation:cv-filante 13s ease-out infinite 3s}@keyframes cv-filante{0%,90%{opacity:0;transform:translate(0,0)}92%{opacity:.9}97%{opacity:0;transform:translate(70px,21px)}100%{opacity:0}}';
+    o += '.et{opacity:0;animation:cv-filante 13s ease-out infinite 3s}@keyframes cv-filante{0%,92%{opacity:0;transform:translate(0,0)}93.5%{opacity:.95}98%{opacity:0;transform:translate(var(--tx,70px),var(--ty,21px))}100%{opacity:0}}';
     o += '.sc{animation:cv-scint 3.2s ease-in-out infinite}.sc2{animation:cv-scint 4.4s ease-in-out infinite 1.3s}@keyframes cv-scint{0%,100%{opacity:.9}50%{opacity:.25}}';
     o += '.ec,.ec2{opacity:0;animation:cv-eclair 7s infinite}@keyframes cv-eclair{0%,88%,100%{opacity:0}89%{opacity:.5}90%{opacity:.08}91.5%{opacity:.38}93%{opacity:0}}';
     o += '.bm1{animation:cv-brume1 70s linear infinite}.bm2{animation:cv-brume2 48s linear infinite}';
