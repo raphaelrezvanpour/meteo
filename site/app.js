@@ -614,11 +614,12 @@ function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
 }
 
+const hm2 = t => t.replace(/^(\d+)\s*h\s*(\d*)$/, (_, h, m) => `${h}:${m || '00'}`);
 function TrioM({ c, quatre }) {
   const s = soleil(c), x = plus(c), l = lune(), g = gain(c), f = fete(), f1 = fete(1);
   const nv = x.air ? (x.aq <= 20 ? 0 : x.aq <= 40 ? 1 : x.aq <= 60 ? 2 : x.aq <= 80 ? 3 : x.aq <= 100 ? 4 : 5) : -1;
   return html`<div class="vm-trio">
-    ${s && html`<div class="vm-k"><p class="vm-kt">${SVL.lev}Soleil</p><strong class="nw">${s[0].replace(/\s*h\s*/, ':')} – ${s[1].replace(/\s*h\s*/, ':')}</strong>${g && html`<span>Jour ${g}</span>`}</div>`}
+    ${s && html`<div class="vm-k"><p class="vm-kt">${SVL.lev}Soleil</p><strong class="nw">${hm2(s[0])} – ${hm2(s[1])}</strong>${g && html`<span>Jour ${g}</span>`}</div>`}
     <div class="vm-k"><p class="vm-kt">${l.svg}Lune</p><strong class="nw">${l.n.replace('Premier croissant', '1er croissant').replace('Dernier croissant', 'Dernier crois.')}</strong><span>Éclairée à ${l.f}${NB}%</span></div>
     ${nv >= 0 ? html`<div class="vm-k"><p class="vm-kt">${SVL.air}Air</p><strong>${MAJ(x.air)}</strong><span class="vm-air" role="img" aria-label=${`Qualité de l’air : ${x.air}`}>${AIR6.map((k, i) => html`<u class=${i === nv ? 'on' : ''} style=${`background:${i === nv ? k[0] : k[1]};${i === nv ? 'outline-color:' + k[0] : ''}`}/>`)}</span></div>`
       : x.uv ? html`<div class="vm-k"><p class="vm-kt">${SVL.uv}UV</p><strong>${x.uv.v}</strong><span>${x.uv.m}</span></div>` : ''}
