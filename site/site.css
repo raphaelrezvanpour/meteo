@@ -601,3 +601,12 @@ body.cielm .nav a[aria-current]{color:#E58A0C;box-shadow:none}
 .vm-phl{display:flex;justify-content:space-between;font-size:10.5px;color:#D3DCEA;margin-top:3px}
 .vm-dl{text-shadow:none}.vm-dl svg{color:#E3EAF5;filter:none}.vm-dl>i{background:rgba(227,234,245,.33)}
 }
+@media(max-width:900px){
+.vm-lieu .lieu{min-width:0;flex-wrap:nowrap!important;margin-right:0}
+.vm-lieu .ln,.vm-lieu .ln:not(:disabled):hover,.vm-lieu .ln[aria-expanded=true]{background:transparent!important;white-space:nowrap!important;min-width:0;max-width:100%;overflow:hidden;height:32px}
+.vm-lieu .ln strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vm-lieu .ln svg{flex:none}
+.vm-l2 .ln{font-size:17px!important}.vm-l3 .ln{font-size:15px!important}
+.vm-lieu .lieu>.mu{flex:none}
+.vm-lieu .pop,.vm-md{text-shadow:none;color:#13224A}
+}
