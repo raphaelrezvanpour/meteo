@@ -363,3 +363,10 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .per.pt .pr .icv svg{width:32px!important;height:32px!important}.per.pt .pr .m{line-height:1.25}
 .per.pt .pr .m br:last-of-type{display:none}.per.pt .pr .gs:not(.g1):not(.g2){display:none}
 .ongb .ch,.ongb .hm{background:#F1F4F7;border-radius:0 0 14px 14px}
+/* variante 3 : carte blanche à contour fin, onglet actif souligné */
+.ongb .ong{background:#fff;border:1px solid #DCE2E9;border-bottom:1px solid #E6EAF0;padding:4px 14px 0}
+.ongb .ot{background:none;padding:0;gap:18px}
+.ongb .ot button,.ongb .ot button[aria-selected=true]{border-radius:0;box-shadow:none;background:none;padding:10px 0;border-bottom:3px solid transparent}
+.ongb .ot button[aria-selected=true]{border-bottom-color:#1E6FD9;color:#141B24}
+.per.pt>div.pgr{background:#fff;border:1px solid #DCE2E9;border-top:0;padding-top:4px}
+.ongb .ch,.ongb .hm{background:#fff;border:1px solid #DCE2E9;border-top:0}
