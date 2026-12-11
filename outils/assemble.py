@@ -89,4 +89,28 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 gs = subprocess.run(['gh', 'workflow', 'run', 'sable.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('sable : calcul relancé' if gs.returncode == 0 else 'sable : relance impossible ' + gs.stderr[:200])
     except Exception as es: print('sable :', es)
+# aurores et tempêtes solaires : branche « aurores », mise à jour toutes les heures par le workflow Aurores (outils/aurores.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        Ta = tempfile.mkdtemp(); Ua = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        ra = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'aurores', Ua, Ta + '/a'], capture_output=True, timeout=180)
+        agea = 99
+        if ra.returncode == 0 and os.path.exists(Ta + '/a/jour.json'):
+            os.makedirs('public/d/aurores', exist_ok=True)
+            for fa in os.listdir(Ta + '/a'):
+                if fa == 'jour.json' or fa.endswith('.webp'): shutil.copy(f'{Ta}/a/{fa}', 'public/d/aurores/')
+            maja = json.load(open(Ta + '/a/jour.json', encoding='utf-8')).get('maj', '')
+            agea = (now - dt.datetime.strptime(maja, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'aurores : données du {maja} ({agea:.1f} h)')
+        else: print('aurores : pas encore de données')
+        # calcul de plus de 2 h : on le relance (pas plus d'une fois par heure)
+        if agea > 2:
+            qa = subprocess.run(['gh', 'run', 'list', '--workflow', 'aurores.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            La = json.loads(qa.stdout or '[]') if qa.returncode == 0 else None
+            reca = La and (La[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(La[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 3600)
+            if La is not None and not reca:
+                ga = subprocess.run(['gh', 'workflow', 'run', 'aurores.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('aurores : calcul relancé' if ga.returncode == 0 else 'aurores : relance impossible ' + ga.stderr[:200])
+    except Exception as ea: print('aurores :', ea)
 print('site assemblé', len(os.listdir('public/d')), 'fichiers de données')
