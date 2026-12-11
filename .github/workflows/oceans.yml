@@ -22,7 +22,8 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy pillow requests global-land-mask
       - name: Reprendre la branche oceans (cache, séries, état des vagues de chaleur)
-        run: mkdir -p sortie_oceans && (git fetch -q --depth 1 origin oceans && git archive FETCH_HEAD | tar -x -C sortie_oceans) || echo "première fois : pas encore de branche oceans"
+        run: |
+          mkdir -p sortie_oceans && (git fetch -q --depth 1 origin oceans && git archive FETCH_HEAD | tar -x -C sortie_oceans) || echo "première fois, pas encore de branche oceans"
       - run: python outils/oceans.py 2>&1 | tee journal_oceans.txt; exit ${PIPESTATUS[0]}
         shell: bash
       - name: Publier sur la branche oceans
