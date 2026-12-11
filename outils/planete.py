@@ -193,9 +193,9 @@ def gfs_jour(jour):
         for ds in GFS_DS[:1]:
             try:
                 info = _get(f'{base}/info/{ds}/index.json', timeout=120).json()['table']['rows']
-                var = [r for r in info if r[0] == 'variable' and r[1].lower().startswith('temperature_height_above_ground') and 'max' not in r[1].lower() and 'min' not in r[1].lower()]
+                var = [r for r in info if r[0] == 'variable' and (r[1].lower().startswith('temperature_height_above_ground') or r[1].lower() in ('tmp2m', 't2m', 'tmp_2m', 'air_temperature_2m')) and 'max' not in r[1].lower() and 'min' not in r[1].lower()]
                 if not var:
-                    note('GFS', ds, ': variables', [(r[1], r[4]) for r in info if r[0] == 'variable' and 'temp' in r[1].lower()][:12]); continue
+                    note('GFS', ds, ': variables', [(r[1], r[4]) for r in info if r[0] == 'variable'][:80]); continue
                 nom, dims = var[0][1], [d.strip() for d in var[0][4].split(',')]
                 sel = []
                 for dname in dims:
