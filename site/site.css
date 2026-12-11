@@ -165,13 +165,13 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 @media(max-width:900px){.vig{padding:8px 18px;font-size:14px}.vig .v2{display:none}}
 /* bloc « maintenant » teinté selon le ciel, moments de la journée en tuiles */
 
-.per{padding-top:6px}.per>div:first-child{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.per{padding-top:6px}.per>div.pgr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .pr{display:flex;flex-direction:column;align-items:center;gap:1px;padding:10px 2px;border:0;border-radius:10px;background:#F2F5F8;text-align:center;line-height:1.25}
 .pr>.pl{order:1;min-height:36px;display:flex;align-items:center}.pr>.pl strong{font-size:13.5px;font-weight:600;letter-spacing:-.01em}.pr>.pl .mu{display:none}
 .pr img{order:2;width:38px;height:38px;margin:2px 0}.pr .t{order:3;text-align:center;font-size:25px}.pr .m{order:4;text-align:center;font-size:12.5px;white-space:normal}
 @media(max-width:900px){.per{padding-top:10px}.pr:first-child{border:0}}
 /* sur ordinateur, les tuiles prennent la hauteur libre à côté de la carte */
-@media(min-width:901px){.per{justify-content:flex-start;gap:12px}.per>div:first-child{flex:1;max-height:260px;align-items:stretch}.per>p{margin-top:auto}.pr{justify-content:center}}
+@media(min-width:901px){.per{justify-content:flex-start;gap:12px}.per>div.pgr{flex:1;max-height:260px;align-items:stretch}.per>p{margin-top:auto}.pr{justify-content:center}}
 .ch .lab i b{font-weight:500}.ch .lab .lp{color:#0A4BC4}.ch .lab .ln2{color:#5B3FC4}
 .plot .vt{display:flex;align-items:center;gap:3px;font-size:14px;font-weight:600;line-height:18px;color:var(--k)}.plot .rf{font-size:13px;line-height:18px;color:var(--mu);padding:0 4px;border-radius:4px}.plot .rf.r1{background:#FFE3B8;color:#8A4B00;font-weight:600}.plot .rf.r2{background:#FFC9C2;color:#A5180B;font-weight:700}
 .plot .zero{left:0;right:0;height:0;border-top:1.5px dashed #6C8EC9;opacity:.75}.plot .zero i{position:absolute;left:4px;top:-17px;font-style:normal;font-size:12px;font-weight:600;color:#3F67AD}
