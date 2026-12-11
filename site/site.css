@@ -482,3 +482,21 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .lg .lgr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:6px;align-items:center}
 .lg .lgr i{display:block;width:auto;height:7px;border-radius:2px}.lg .lgr i.nsw{background:linear-gradient(90deg,rgba(230,224,255,.35),#E6E0FF 20%,#C9BCF8 45%,#A48FF0 70%,#7C63E2)}
 .lg .lgr>div{margin-top:0}
+
+/* carte de l'accueil : les mêmes 5 couches que la page Carte ; légende repliée par défaut (bouton « Légende ») */
+@media(min-width:901px){.mapa .lgb{display:block;position:absolute;right:16px;top:76px;height:32px;padding:0 12px;border:0;border-radius:9px;font:inherit;font-size:13px;font-weight:600;color:#fff;pointer-events:auto;cursor:pointer}.mapa .lg{display:none}.mapa .lg.on{display:block}
+  .mapa .lays button{width:92px;height:62px}.mapa .lays span{font-size:12.5px}}
+@media(max-width:900px){.mapa .lays{gap:5px}.mapa .lays span{font-size:11px;padding:3px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:clip}}
+
+.lays span em{font-style:normal}.lays span .ls{display:none}
+@media(max-width:900px){.mapa .lays span .ll{display:none}.mapa .lays span .ls{display:inline;font-size:10.5px;letter-spacing:-.1px}}
+
+/* téléphone : carte de l'accueil avec les mêmes badges que la page Carte */
+@media(max-width:900px){.mapa .lays{left:0;right:0;bottom:58px;gap:6px;padding:0 12px;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
+  .mapa .lays::-webkit-scrollbar{display:none}
+  .mapa .lays button{flex:none;width:auto;height:34px;padding:0 13px;border-radius:17px;background:rgba(10,26,36,.88)}
+  .mapa .lays img,.mapa .lays span{display:none}
+  .mapa .lays .lc{display:block;font-size:13.5px;font-weight:600;white-space:nowrap}
+  .mapa .lays button::after{border-radius:17px}
+  .mapa .lays button[aria-pressed=true]{background:#fff;color:var(--k)}
+  .mapa .lays button[aria-pressed=true]::after{box-shadow:none}}

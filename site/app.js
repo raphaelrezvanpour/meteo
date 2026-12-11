@@ -90,7 +90,7 @@ const scrub = f => { const go = e => { const r = e.currentTarget.getBoundingClie
 function usePlay(step, ms) { const [on, set] = useState(false), f = useRef(step); f.current = step; useEffect(() => { if (!on) return; const i = setInterval(() => f.current(), ms); return () => clearInterval(i); }, [on]); return [on, set]; }
 
 /* ---------- la carte ---------- */
-const LAY = [['ciel', 'Pluie et nuages'], ['pluie', 'Pluie'], ['nuages', 'Nuages'], ['vent', 'Vent'], ['temp', 'Température']];
+const LAY = [['ciel', 'Pluie et nuages'], ['nuages', 'Nuages'], ['vent', 'Vent'], ['temp', 'Température']];   // la couche « pluie seule » est retirée (peu utile à côté de pluie + nuages)
 const LEG = { get ciel() { return this.pluie; }, pluie: ['rgba(43,111,168,.3),rgba(43,111,168,.38) 8%,#2F93D2 15%,#4DB6EA 24%,#93E3F2 34%,#FFE98F 45%,#FFB25C 56%,#FB6F5C 67%,#D9376E 78%,#9A1F86 91%,#5E1470', ['bruine', 'faible', 'modérée', 'forte', 'très forte']], vent: ['#1D4F72,#26788E 14%,#2B9A98 25%,#6CC27C 36%,#EAD45A 46%,#F28C3C 61%,#E4465E 79%,#A32A8E', ['0', '35', '70', '105', '140 km/h']], temp: ['#5B3C9E,#5566D6 20%,#3C8CEB 35%,#33B6CF 47.5%,#3FBF83 60%,#A3CF50 72.5%,#F2C640 85%,#F08A2C', ['−14', '−4', '6', '16', '26°']] };
 /* le temps de l'animation vit hors de l'interface : la carte le suit à chaque image, les chiffres 10 fois par seconde */
 const TM = { t: 0, on: false, v: mem('vitesse', 1) }, VIT = 1.6; let CT = null;
@@ -137,7 +137,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free }) {
     ${LEG[L] && html`<button type="button" class="pn lgb" aria-expanded=${lgo} onClick=${() => setLgo(!lgo)}>${lgo ? 'Fermer' : 'Légende'}</button>`}${LEG[L] && (() => { const pl = L === 'ciel' || L === 'pluie', bx = [-px / w, -py / h, (sz[0] - px) / w, (sz[1] - py) / h], ne = pl && neigeBas(OFF + t, bx), oq = pl && free ? MOTEUR.orage(OFF + t, bx) : false, or = oq === true; if (oq === null) setTimeout(() => rel(x => x + 1), 700);
       const ech = html`<div>${LEG[L][1].map(x => html`<span>${x}</span>`)}</div>`;
       return html`<div class=${'pn lg' + (lgo ? ' on' : '') + (ne ? ' lg2' : '')}>${ne ? html`<div class="lgr"><span>Pluie</span><i style=${`background:linear-gradient(90deg,${LEG[L][0]})`}/><span>Neige</span><i class="nsw"/><span/>${ech}</div>` : html`<i style=${`background:linear-gradient(90deg,${LEG[L][0]})`}/>${ech}`}${or && html`<p class="orx"><b aria-hidden="true">×</b>Risque d’orage</p>`}</div>`; })()}
-    <div class="lays">${LAY.filter(l => free || !['pluie', 'nuages'].includes(l[0])).map(l => html`<button type="button" aria-pressed=${L === l[0]} onClick=${() => setL(l[0])}><img src=${`img/th_${l[0]}.jpg`} alt=""/><span>${l[1]}</span><b class="lc">${({ ciel: 'Pluie + nuages' })[l[0]] || l[1]}</b></button>`)}</div><${Lecteur} t=${t} setT=${setT}/></section>`;
+    <div class="lays">${LAY.map(l => html`<button type="button" aria-pressed=${L === l[0]} onClick=${() => setL(l[0])}><img src=${`img/th_${l[0]}.jpg`} alt=""/><span><em class="ll">${l[1]}</em><em class="ls">${({ ciel: 'Pluie+nuages', temp: 'Temp.' })[l[0]] || l[1]}</em></span><b class="lc">${({ ciel: 'Pluie + nuages' })[l[0]] || l[1]}</b></button>`)}</div><${Lecteur} t=${t} setT=${setT}/></section>`;
 }
 
 /* ---------- courbes 48 h ---------- */
@@ -556,7 +556,7 @@ function Find({ pick }) { const [q, setQ] = useState(''), [i, setI] = useState(0
 const NAV = [['', 'Prévisions', 'M12 4v2M5.600 6.600l1.400 1.400M4 13h2M18 13h2M17 8l1.400-1.400M8.500 13a3.500 3.500 0 0 1 7 0M4 18h16'], ['carte', 'Carte', 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14'], ['montagne', 'Montagne', 'M3 19L10 6l4 7 2-3 5 9zM8 10l2 2 2-2'], ['tempete', 'Tempêtes', 'M4 9h10a2.500 2.500 0 1 0-2.500-2.500M4 13h14a2.500 2.500 0 1 1-2.500 2.500M4 17h6'], ['alertes', 'Alertes', 'M6 17V11a6 6 0 0 1 12 0v6l1.500 1h-15zM10.500 20.500h3']];
 const URL0 = /^#(ville|jour)-/.test(location.hash);
 function App() {
-  const [hash, setHash] = useState(location.hash.slice(1)), [cid, setCid] = useState(() => mem('ville', 'paris')), [cho, setCho] = useState(() => !!mem('choisie', false) || (!!mem('ville', '') && !mem('devinee', false))), [gm, setGm] = useState({}), [, bump] = useState(0), [t, setT] = useState(0), [L, setL0] = useState(() => mem('couche', 'ciel')), setL = v => { keep('couche', v); setL0(v); }, [favs, setF] = useState(() => mem('suivies', [])), [mode, setMode] = useState('pluie');
+  const [hash, setHash] = useState(location.hash.slice(1)), [cid, setCid] = useState(() => mem('ville', 'paris')), [cho, setCho] = useState(() => !!mem('choisie', false) || (!!mem('ville', '') && !mem('devinee', false))), [gm, setGm] = useState({}), [, bump] = useState(0), [t, setT] = useState(0), [L, setL0] = useState(() => (c => LAY.some(l => l[0] === c) ? c : 'ciel')(mem('couche', 'ciel'))), setL = v => { keep('couche', v); setL0(v); }, [favs, setF] = useState(() => mem('suivies', [])), [mode, setMode] = useState('pluie');
   useEffect(() => { const f = () => { setHash(location.hash.slice(1)); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const mj = /^jour-(.+)-([0-6])$/.exec(hash), mv = /^ville-(.+)$/.exec(hash), c = V.find(v => v.id === (mj ? mj[1] : mv ? mv[1] : cid)) || V[0];
   useEffect(() => { setCid(c.id); keep('ville', c.id); }, [c.id]);
