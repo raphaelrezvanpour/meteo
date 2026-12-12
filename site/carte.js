@@ -131,10 +131,12 @@ class Carte {
     if (this.derR && ok(this.derR[0]) && ok(this.derR[1])) return [this.derR[0], this.derR[1], -9, this.derR[2], 2];
     return [this.vide, this.vide, -9, 0, 2]; }
   // nuages observés à l'instant q (ms) : les deux images qui l'encadrent, fondu doux (voir nobsChoix) ; null si rien à moins de 40 min (le radar s'affiche seul)
-  nobs(q) { const c = nobsChoix(q); if (!c) return null; const A = this.donnee(NOB.dir, c.a + 1), B = c.b !== c.a ? this.donnee(NOB.dir, c.b + 1) : A;
-    if (c.b + 2 <= NOB.t.length) image(NOB.dir, c.b + 2); if (c.a > 0) image(NOB.dir, c.a);
-    if (A && B) { this.derN = [A, B, c.u]; return this.derN; } if (A || B) { this.derN = [A || B, A || B, 0]; return this.derN; }
-    return this.derN && this.g.isTexture(this.derN[0]) && this.g.isTexture(this.derN[1]) ? this.derN : null; }
+  nobs(q) { const c = nobsChoix(q); if (!c) return null; const g = this.g;
+    if (!NOB.px) return null;
+    if (this.nobDir !== NOB.dir) { (this.nobT || []).forEach(t => t && g.deleteTexture(t)); this.nobDir = NOB.dir;
+      this.nobT = NOB.px.map(r => { const t = g.createTexture(); g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.R8, NOB.W, NOB.H, 0, g.RED, g.UNSIGNED_BYTE, r);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); return t; }); }
+    const A = this.nobT[c.a], B = this.nobT[c.b] || A; return A ? [A, B, c.u] : null; }
   // satellite : images couleur (RGBA), au plus 4 textures gardées (les images décodées restent en cache)
   satTex(k) { const id = SAT.dir + k; if (this.tx[id]) { this.tx[id].vu = performance.now(); return this.tx[id].t; } const b = image(SAT.dir, k); if (!b) return null; this.tx[id] = { t: this.tex(b, false), vu: performance.now(), n: 1 };
     const L = Object.keys(this.tx).filter(x => x.startsWith('sat') && this.tx[x].vu); if (L.length > 4) { const o = L.sort((a, b) => this.tx[a].vu - this.tx[b].vu)[0]; this.g.deleteTexture(this.tx[o].t); delete this.tx[o]; } return this.tx[id].t; }
@@ -189,7 +191,12 @@ const nobsChoix = q => { if (!NOB) return null; const T = NOB.t, n = T.length; l
 let NOBG = 0; const chargeNuagesObs = L => { L = (L || []).filter(f => f && f.f && Date.parse(f.t)).sort((a, b) => Date.parse(a.t) - Date.parse(b.t)); L = L.filter(f => !f.estime || !L.some(r => !r.estime && Date.parse(r.t) === Date.parse(f.t))); if (!L.length) { NOB = null; dit(); return Promise.resolve(null); }
   const cle = L.map(f => f.t).join(); if (NOB && NOB.cle === cle) return Promise.resolve(NOB); if (DB.nob && DB.nob.cle === cle) return DB.nob.p; const dir = 'satn' + ++NOBG + '_';
   const p = Promise.all(L.map(f => fetch('d/' + f.f + '?t=' + f.t.replace(/\W/g, '')).then(r => r.ok ? r.blob() : null).catch(() => null))).then(B => { const ok = L.filter((f, k) => B[k]); if (!ok.length) { NOB = null; return null; }
-    B.filter(Boolean).forEach((b, k) => { brut[dir + (k + 1)] = new Blob([b], { type: 'image/webp' }); }); NOB = { t: ok.map(f => Date.parse(f.t)), f: ok, dir, cle }; dit(); return NOB; });
+    const Bs = B.filter(Boolean); Bs.forEach((b, k) => { brut[dir + (k + 1)] = new Blob([b], { type: 'image/webp' }); });
+    // toutes les images sont décodées d'avance (750 px de large, un seul canal) : l'animation ne décode plus rien en route, donc ni saccade ni trou
+    const W = 750, H = Math.round(W * 3752 / 1500), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d', { willReadFrequently: true });
+    const canal = b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: W, resizeHeight: H, resizeQuality: 'medium' }).then(im => { cx.clearRect(0, 0, W, H); cx.drawImage(im, 0, 0); im.close(); const d = cx.getImageData(0, 0, W, H).data, r = new Uint8Array(W * H); for (let i = 0; i < r.length; i++) r[i] = d[i * 4]; return r; });
+    const px = [], fil = async () => { for (let k; (k = px.length) < Bs.length;) { px[k] = null; px[k] = await canal(Bs[k]); } };   // 3 décodages en parallèle
+    return Promise.all([fil(), fil(), fil()]).then(() => { NOB = { t: ok.map(f => Date.parse(f.t)), f: ok, dir, cle, px, W, H }; dit(); return NOB; }); });
   DB.nob = { cle, p }; return p; };
 return { Carte, valeur, champ, progres, orage, radar: () => RAD, sat: () => SAT, chargeSat, nobs: () => NOB, nobsChoix, chargeNuagesObs, surRadar: f => { RCB.push(f); if (RAD) f(); }, chargeRadar() { if (DB.radar) return DB.radar; return (DB.radar = fetch('d/radar.json' + VER, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(o => { if (!o || !o.t || !o.t.length) return; o.i.forEach((b, k) => { brut['radar' + (k + 1)] = new Blob([Uint8Array.from(atob(b), x => x.charCodeAt(0))], { type: 'image/webp' }); }); RAD = { t: o.t.map(Date.parse), obs: o.obs || o.t.length }; const n = RAD.obs; return new Promise(res => { const t0 = performance.now(), go = () => (image('radar', n) && image('radar', Math.max(1, n - 1))) || performance.now() - t0 > 4000 ? res() : setTimeout(go, 40); go(); }).then(() => { dit(); RCB.forEach(f => f()); return RAD; }); }).catch(() => null)); }, init(nh, v) { DB.nh = nh; VER = v; fetch('d/flux.webp' + v).then(r => r.blob()).then(bmp).then(b => { FLX = b; dit(); }).catch(console.warn); }, lu: dir => Object.keys(brut).some(k => k.startsWith(dir)) };
 })();
