@@ -1,6 +1,6 @@
 """AROME-PI (prévision immédiate Météo-France, 0,01°, run horaire, 6 h au quart d'heure) -> pluie au quart d'heure pour la carte.
 Appelé par radar.yml (branche main) à chaque passage : ne fait rien tant qu'aucun run plus récent que celui déjà publié n'est COMPLET
-(25 échéances de l'intensité, 24 du grésil) ; sinon garde le précédent (fichiers repris de la branche radar). Clé : METEOFRANCE_CLE.
+(24 échéances du cumul 15 min, 24 du grésil) ; sinon garde le précédent (fichiers repris de la branche radar). Clé : METEOFRANCE_CLE.
 
 FORMAT PUBLIÉ (branche radar, copié par outils/essai_site.sh dans public/d/ ; le site en dépend) :
   pi.json = {
@@ -18,7 +18,7 @@ FORMAT PUBLIÉ (branche radar, copié par outils/essai_site.sh dans public/d/ ; 
   Image i[k] : webp sans perte 2250 x 2812, canal rouge = EXACTEMENT le format des cartes pluie de la prévision (collecte.py,
     ecrire('pluie', ...)) et des images radar : Mercator, emprise des cartes (long. -12,6 -> 9,9 ; lat. 51,5 en haut), un pixel = 1/100 de
     degré de longitude. Lignes 0-1405 : intensité, octet = round(Z * 63) * 4 avec Z = clip(log(max(x, .01) / .06) / log(1000), 0, 1),
-    x en mm/h (instantanée) ; retour en mm/h : x = .06 * 1000 ** (octet / 252) si octet > 0. Lignes 1406-2811 : risque d'orage 0-255,
+    x en mm/h (cumul AROME-PI du quart d'heure qui finit à l'instant x 4 ; pas l'intensité instantanée, qui surestime la pluie faible) ; retour en mm/h : x = .06 * 1000 ** (octet / 252) si octet > 0. Lignes 1406-2811 : risque d'orage 0-255,
     même calcul que la prévision (grésil dans un air instable). Hors du domaine AROME-PI (long. < -12) : 0.
     Lignes 0-1405, canal vert : part de neige 0-255 (neige / précipitation totale du quart d'heure qui finit à l'instant, champs AROME-PI ;
     sous 0,005 mm, codes du type de précipitation : 5 neige, 6 neige mouillée, 7 pluie et neige) ; canal bleu : 255 = pluie ou bruine verglaçante
@@ -116,9 +116,9 @@ def dernier_complet(apres):
     for i in range(4):
         run = now - dt.timedelta(hours=i)
         if apres and run <= apres: return None
-        e = echeances(cid(PLUIE, run))
+        e = echeances(cid(CUMUL, run, 'PT15M'))
         if not e: print('AROME-PI', iso(run), ': pas encore publié', flush=True); continue
-        if not set(ECH) <= set(e): print('AROME-PI', iso(run), ':', len(e), 'échéances sur 25, incomplet', flush=True); continue
+        if not set(ECH) <= set(e): print('AROME-PI', iso(run), ':', len(e), 'échéances du cumul 15 min sur 24, incomplet', flush=True); continue
         g = echeances(cid(GRESIL, run, 'PT15M'))
         if not set(ECH) <= set(g): print('AROME-PI', iso(run), ': grésil incomplet (', len(g), '), on attend', flush=True); continue
         return run
@@ -134,7 +134,9 @@ def fabrique(run):
         return capes[h]
     with ThreadPoolExecutor(7) as ex: list(ex.map(cape, range(7)))
     def une(k):
-        t = ECH[k]; v, *geo = grille(cid(PLUIE, run), t); x = carte(np.maximum(v, 0), *geo)
+        # pluie = cumul du quart d'heure qui finit à t, ramené en mm/h (x 4) : c'est ce que montre Météo-France (et Météociel) ; le champ
+        # « intensité instantanée » (TOTAL_PRECIPITATION_RATE) donnait 3 à 6 fois plus de pluie faible que le cumul et couvrait 4 à 7 fois plus de carte que le radar
+        t = ECH[k]; v, *geo = grille(cid(CUMUL, run, 'PT15M'), t); x = carte(np.maximum(np.nan_to_num(v), 0) * 4, *geo)
         Z = R2Z(x); o = np.zeros_like(Z)
         try:   # risque d'orage comme la prévision : grésil (cumul horaire, ici 4 x le quart d'heure) dans un air instable (CAPE)
             gr, *gg = grille(cid(GRESIL, run, 'PT15M'), t); ca = cape(min(6, round(t / 3600)))
