@@ -70,6 +70,8 @@ def main():
     for k, motif in (('t', 'NEBUL__'), ('l', 'LOW_CLOUD'), ('m', 'MEDIUM_CLOUD'), ('h', 'HIGH_CLOUD')):
         c = [n for n in noms if n.startswith(motif)] or [n for n in noms if motif in n]
         if c: nuage[k] = c[0]
+    noms1 = sorted({c.split('___')[0] for c in C1}); RES = {k: '0025' for k in nuage}
+    if 'l' not in nuage and 'LOW_CLOUD_COVER__GROUND_OR_WATER_SURFACE' in noms1: nuage['l'] = 'LOW_CLOUD_COVER__GROUND_OR_WATER_SURFACE'; RES['l'] = '001'
     nuage = {k: v for k, v in nuage.items() if k in os.environ.get('NUAGES', 'tlmh')}
     log('nuages :', nuage)
     pat = re.compile(re.escape(CUMUL) + r'___(\d{4}-\d\d-\d\dT\d\d)\.(\d\d)\.\d\dZ_PT15M$')
@@ -105,7 +107,7 @@ def main():
         for k, c in nuage.items():
             for h in range(1, 5):
                 try:
-                    v, *geo = grille('0025', f'{c}___{run:%Y-%m-%dT%H.%M.%SZ}', 3600 * h, BBN)
+                    v, *geo = grille(RES[k], f'{c}___{run:%Y-%m-%dT%H.%M.%SZ}', 3600 * h, BBN)
                     if h == 1: log('  nuages', iso(run), 'max', float(np.nanmax(v)), 'forme', v.shape, 'pas', geo[2:])
                     x = np.nan_to_num(v, nan=-1); sc = 100 if np.nanmax(v) <= 1.5 else 1
                     j, i, ok = idx(la, lo, geo, v.shape)
