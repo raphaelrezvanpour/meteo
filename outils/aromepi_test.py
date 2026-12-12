@@ -1,0 +1,119 @@
+"""Essai AROME-PI (prévision immédiate Météo-France : pluie au quart d'heure, 0,01°, run horaire, 6 h).
+Ne publie rien : affiche dans le journal ce qui est disponible (derniers runs, échéances, emprise, taille d'une image).
+Clé : secret METEOFRANCE_CLE (en-tête « apikey », comme outils/radar.py)."""
+import os, re, sys, time, datetime as dt, xml.etree.ElementTree as ET
+import requests
+
+K = os.environ.get('METEOFRANCE_CLE', '')
+HD = {'apikey': K} if K else {}
+API = 'https://public-api.meteofrance.fr/public/aromepi/1.0/wcs/'
+SERVICES = ['MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WCS', 'MF-NWP-HIGHRES-AROMEPI-0025-FRANCE-WCS']
+S3 = 'https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net'
+
+
+def get(url, params=None, hd=True, **kw):
+    t = time.time()
+    for i in range(3):
+        try:
+            r = requests.get(url, params=params, headers=HD if hd else {}, timeout=120, **kw)
+            if r.status_code == 429: time.sleep(15); continue
+            return r, time.time() - t
+        except requests.RequestException as e:
+            print('   erreur réseau', repr(e)[:150], flush=True); time.sleep(5)
+    return None, time.time() - t
+
+
+def bucket():
+    """Le dépôt ouvert des modèles (meteo.data.gouv.fr / data.gouv.fr) contient-il AROME-PI ?"""
+    print('== Dépôt ouvert', S3, flush=True)
+    now = dt.datetime.now(dt.timezone.utc).replace(minute=0, second=0, microsecond=0)
+    for i in range(1, 7):
+        run = (now - dt.timedelta(hours=i)).strftime('%Y-%m-%dT%H:00:00Z')
+        r, _ = get(S3, dict({'list-type': '2', 'prefix': f'pnt/{run}/', 'delimiter': '/'}), hd=False)
+        if r is None: continue
+        p = re.findall(r'<Prefix>([^<]+)</Prefix>', r.text)[1:]
+        print('  run', run, '->', [x.split('/')[-2] for x in p] or '(rien)', flush=True)
+    r, _ = get(S3, {'list-type': '2', 'prefix': 'pnt/', 'delimiter': '/', 'max-keys': '1000'}, hd=False)
+    if r is not None:
+        p = re.findall(r'<Prefix>pnt/([^<]+)/</Prefix>', r.text)
+        print('  dossiers pnt/ :', len(p), 'premiers', p[:3], 'derniers', p[-3:], flush=True)
+        if p:
+            r2, _ = get(S3, {'list-type': '2', 'prefix': f'pnt/{p[-1]}/', 'delimiter': '/'}, hd=False)
+            print('  modèles du dernier dossier', p[-1], ':', re.findall(r'<Prefix>pnt/[^/]+/([^<]+)/</Prefix>', r2.text) if r2 is not None else '?', flush=True)
+
+
+def wcs(service):
+    print('\n== WCS', service, flush=True)
+    base = API + service
+    r, s = get(base + '/GetCapabilities', {'service': 'WCS', 'version': '2.0.1', 'language': 'fre'})
+    if r is None: return
+    print('  GetCapabilities :', r.status_code, len(r.content), 'octets en', round(s, 1), 's', flush=True)
+    if r.status_code != 200:
+        print('  réponse :', r.text[:800], flush=True); return
+    ids = re.findall(r'<(?:wcs:)?CoverageId>([^<]+)</', r.text)
+    print('  couvertures :', len(ids), flush=True)
+    par = {}
+    for c in ids:
+        m = re.match(r'(.+?)___(\d{4}-\d\d-\d\dT\d\d\.\d\d\.\d\dZ)(?:_(PT\w+))?$', c)
+        if m: par.setdefault(m.group(1), {}).setdefault(m.group(2), set()).add(m.group(3) or '')
+    for k in sorted(par):
+        runs = sorted(par[k]); print(f'   {k:70s} {len(runs):3d} runs, dernier {runs[-1]} cumuls {sorted(par[k][runs[-1]])}', flush=True)
+    pl = [k for k in par if 'PRECIPITATION' in k or 'RAIN' in k or 'SNOW' in k or 'REFLECTIVITY' in k]
+    print('  champs pluie/neige :', pl, flush=True)
+    if not pl: return
+    k = next((x for x in pl if x.startswith('TOTAL_PRECIPITATION_RATE')), None) or next((x for x in pl if x.startswith('TOTAL_PRECIPITATION')), pl[0])
+    run = sorted(par[k])[-1]; acc = sorted(par[k][run]); cid = f'{k}___{run}' + (f'_{acc[0]}' if acc[0] else '')
+    t0 = dt.datetime.strptime(run, '%Y-%m-%dT%H.%M.%SZ').replace(tzinfo=dt.timezone.utc)
+    print('  dernier run', run, '- publié depuis au plus', round((dt.datetime.now(dt.timezone.utc) - t0).total_seconds() / 60), 'min après son heure nominale (borne haute)', flush=True)
+    r, s = get(base + '/DescribeCoverage', {'service': 'WCS', 'version': '2.0.1', 'coverageID': cid})
+    if r is None: return
+    print('  DescribeCoverage', cid, ':', r.status_code, round(s, 1), 's', flush=True)
+    if r.status_code != 200: print(r.text[:800], flush=True); return
+    x = r.text
+    for tag in ('lowerCorner', 'upperCorner', 'low', 'high', 'axisLabels', 'uomLabels', 'offsetVector'):
+        v = re.findall(rf'<[\w:]*{tag}>([^<]+)</', x)
+        if v: print(f'   {tag}: {v[:6]}', flush=True)
+    co = re.findall(r'<[\w:]*coefficients>([^<]+)</', x)
+    tps = co[0].split() if co else []
+    if not tps:
+        tps = re.findall(r'<[\w:]*timePosition>([^<]+)</', x)
+    print('   échéances :', len(tps), tps[:4], '...', tps[-3:], flush=True)
+    # une image entière (une échéance), en GRIB2 puis en GeoTIFF : taille et temps
+    ech = [t for t in tps if t] or []
+    if not ech: print('   pas d\'échéance lue, essai sans subset temps', flush=True)
+    sub = [f'time({ech[min(1, len(ech) - 1)]})'] if ech else []
+    for fmt in ('application/wmo-grib', 'image/tiff'):
+        p = [('service', 'WCS'), ('version', '2.0.1'), ('coverageid', cid), ('format', fmt)] + [('subset', z) for z in sub]
+        r, s = get(base + '/GetCoverage', p)
+        if r is None: continue
+        print(f'   GetCoverage {fmt} {sub} : {r.status_code} {len(r.content)} octets en {s:.1f} s, en-tête {r.content[:4]!r}', flush=True)
+        if r.status_code != 200: print('   ', r.text[:600], flush=True)
+        elif fmt == 'application/wmo-grib':
+            try:
+                import eccodes as ec, numpy as np
+                open('/tmp/pi.grib2', 'wb').write(r.content)
+                with open('/tmp/pi.grib2', 'rb') as fh:
+                    while (g := ec.codes_grib_new_from_file(fh)) is not None:
+                        k_ = lambda n: ec.codes_get(g, n); v = ec.codes_get_values(g)
+                        print('    GRIB', k_('shortName'), k_('name'), 'Ni x Nj', k_('Ni'), k_('Nj'), 'lat', k_('latitudeOfFirstGridPointInDegrees'), '->', k_('latitudeOfLastGridPointInDegrees'),
+                              'lon', k_('longitudeOfFirstGridPointInDegrees'), '->', k_('longitudeOfLastGridPointInDegrees'), 'pas', k_('iDirectionIncrementInDegrees'),
+                              'échéance', k_('stepRange'), k_('stepUnits'), 'max', round(float(np.max(v)), 3), 'points > 0.1 :', int((v > .1).sum()), flush=True)
+                        ec.codes_release(g)
+            except Exception as e: print('    lecture GRIB impossible', repr(e)[:200], flush=True)
+    # coût de toutes les échéances d'un run : on chronomètre 4 téléchargements
+    if len(ech) > 4:
+        t = time.time(); n = 0
+        for e in ech[2:6]:
+            r, _ = get(base + '/GetCoverage', [('service', 'WCS'), ('version', '2.0.1'), ('coverageid', cid), ('format', 'application/wmo-grib'), ('subset', f'time({e})')])
+            n += len(r.content) if r is not None and r.status_code == 200 else 0
+        d = (time.time() - t) / 4
+        print(f'   4 échéances : {n / 4 / 1e6:.2f} Mo et {d:.1f} s chacune en moyenne -> {len(ech)} échéances : {n / 4 * len(ech) / 1e6:.0f} Mo, ~{d * len(ech) / 60:.1f} min en série ({len(ech)} requêtes ; limite 100/min)', flush=True)
+
+
+if __name__ == '__main__':
+    print('clé présente :', bool(K), flush=True)
+    try: bucket()
+    except Exception as e: print('dépôt ouvert : erreur', repr(e)[:200], flush=True)
+    for s in SERVICES:
+        try: wcs(s)
+        except Exception as e: print('WCS', s, 'erreur', repr(e)[:300], flush=True)

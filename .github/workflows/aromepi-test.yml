@@ -1,0 +1,18 @@
+name: Essai AROME-PI
+# Manuel uniquement. Ne publie rien : affiche dans le journal ce que donne l'API AROME-PI (derniers runs, échéances, taille).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy requests eccodes eccodeslib
+      - run: python outils/aromepi_test.py
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
