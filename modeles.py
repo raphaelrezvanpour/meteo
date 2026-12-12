@@ -10,7 +10,7 @@ from scipy.ndimage import map_coordinates
 import collecte as C
 
 UTC = dt.timezone.utc
-NEB_AROME = NEB_MIX = JN_IFS = JN_MIX = JN_T = None   # nuages aux points avant / après mélange (repris par la page montagne)
+NEB_AROME = NEB_MIX = JN_IFS = JN_MIX = JN_T = REF = None   # REF : indice du point de référence (Grenoble) pour le journal   # nuages aux points avant / après mélange (repris par la page montagne)
 def heure(s): return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
 def iso(d): return d.strftime('%Y-%m-%dT%H:00:00Z')
 def pct(v):   # nébulosité en % (certaines sources la donnent de 0 à 1)
@@ -24,6 +24,14 @@ def wmed(V, W):
     i = np.argmax(c >= half - 1e-6, axis=0); j = np.minimum(i + 1, len(V) - 1); a = Vs[i, np.arange(V.shape[1])]; b = Vs[j, np.arange(V.shape[1])]
     egal = (np.abs(c[i, np.arange(V.shape[1])] - half) < 1e-6) & np.isfinite(b)
     return np.where(c[-1] > 0, np.where(egal, (a + b) / 2, a), np.nan)
+def avis(V, W, seuil=50, bas=.3, haut=.6):
+    """Nébulosité retenue d'après les modèles. p = part (pondérée) des modèles qui voient des nuages (>= seuil %).
+    Avis net (p < 0,3 ou p >= 0,6) : médiane pondérée, on suit le camp majoritaire. Avis partagé (entre les deux) : on ne tranche pas,
+    on prend le milieu entre les deux camps (ex. 0 % et 85 % -> 42 %), soit des éclaircies : le risque de nuages est affiché."""
+    V = np.asarray(V, 'f4'); W = np.asarray(W, 'f4'); ok = np.isfinite(V); Wm = np.where(ok, W[:, None], 0); vu = ok & (V >= seuil)
+    p = (Wm * vu).sum(0) / np.maximum(Wm.sum(0), 1e-6); med = wmed(V, W)
+    nu, cl_ = wmed(np.where(vu, V, np.nan), W), wmed(np.where(ok & ~vu, V, np.nan), W)
+    return np.where((p >= bas) & (p < haut) & np.isfinite(nu) & np.isfinite(cl_), (nu + cl_) / 2, med)
 def mondial(v, la, lo, pas):   # grille mondiale régulière, latitude 90 -> -90, longitude 0 -> 360
     return map_coordinates(np.nan_to_num(v), [(90 - la) / pas, (lo % 360) / pas], order=1, mode='grid-wrap')
 
@@ -291,14 +299,19 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         return None
     tot = lambda l, m, h: 1 - (1 - np.asarray(l) / 100) * (1 - np.asarray(m) / 100) * (1 - .45 * np.asarray(h) / 100)
     global NEB_AROME, NEB_MIX; NEB_AROME = [tot(S['cl'][i], S['cm'][i], S['ch'][i]) for i in range(nH)]; NEB_MIX = NEB_AROME
+    LOG_A = [float(np.asarray(S['cl'][i])[REF]) for i in range(nH)] if REF is not None else None
     try:
         nn = 0
         for i, T in enumerate(TS):
             for k in ('cl', 'cm', 'ch'):
                 L = [(np.asarray(S[k][i], 'f4'), .4)] + [(v, w) for s, w in ((A, .25), (I, .25), (G, .1)) if (v := neb(s, k, T)) is not None]
                 if len(L) > 1:
-                    m = wmed(np.array([v for v, _ in L]), [w for _, w in L]); m = np.where(np.isfinite(m), m, L[0][0]); S[k][i] = np.where(RA[i] >= .1, np.maximum(m, L[0][0]), m); nn += k == 'cl'   # là où AROME fait pleuvoir, jamais moins de nuages qu'AROME : pas de pluie sous un ciel clair
+                    m = avis(np.array([v for v, _ in L]), [w for _, w in L]); m = np.where(np.isfinite(m), m, L[0][0]); S[k][i] = np.where(RA[i] >= .1, np.maximum(m, L[0][0]), m); nn += k == 'cl'   # là où AROME fait pleuvoir, jamais moins de nuages qu'AROME : pas de pluie sous un ciel clair
         NEB_MIX = [tot(S['cl'][i], S['cm'][i], S['ch'][i]) for i in range(nH)]
+        if REF is not None:   # journal : nuages bas vus par chaque modèle au point de référence (Grenoble), pour contrôle
+            for i in range(0, min(nH, 24), 2):
+                T = TS[i]; L_ = [('AROME', LOG_A[i])] + [(n_, (neb(s_, 'cl', T)[REF] if neb(s_, 'cl', T) is not None else None)) for s_, n_ in ((A, 'ARPEGE'), (I, 'ICON'), (G, 'GFS'))]
+                print('  nuages bas', iso(T), ' '.join(f'{n_} {"-" if v is None else round(float(v))}' for n_, v in L_), '-> retenu', round(float(S['cl'][i][REF])), flush=True)
         print('nuages : avis de la majorité des modèles sur', nn, 'heures sur', nH, flush=True)
     except Exception as e: print('nuages non mélangés :', repr(e)[:150], flush=True)
     try: debiaise(S, TS, None, zA, la, lo)
@@ -344,7 +357,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             T2.append(moy(temps)); PL.append(pd); W2.append(moy(vw)); G2.append(moy(vg))
             # nuages : avis de la majorité pondérée (médiane : IFS 40 %, ARPEGE, ICON-EU et GFS 20 % chacun) ; un seul modèle qui voit le beau
             # face aux autres ne suffit plus pour annoncer un ciel dégagé. Un fort désaccord compte dans l'incertitude.
-            if len(vc) > 1: V_ = np.array([v for _, v in vc]); ec = np.nanmax(V_, axis=0) - np.nanmin(V_, axis=0); md = wmed(V_, [w for w, _ in vc]); C2.append(np.where(np.isfinite(md), md, vc[0][1])); CD.append(ec > 50)
+            if len(vc) > 1: V_ = np.array([v for _, v in vc]); ec = np.nanmax(V_, axis=0) - np.nanmin(V_, axis=0); md = avis(V_, [w for w, _ in vc]); C2.append(np.where(np.isfinite(md), md, vc[0][1])); CD.append(ec > 50)
             else: C2.append(vc[0][1]); CD.append(np.zeros(len(la), bool))
             # dispersion : écart entre modèles (température) et désaccord sur la pluie, ramenés à « degrés d'incertitude »
             MT.append(mt); MP.append(np.std([v for _, v in pl], axis=0) if len(pl) > 1 else np.zeros(len(la)))
