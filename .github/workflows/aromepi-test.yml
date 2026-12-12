@@ -1,10 +1,10 @@
 name: Essai AROME-PI
 # Manuel uniquement. Lance outils/aromepi.py (branche essai) en mode contrôle sur une copie de la branche radar, sans rien publier ;
-# les images produites et les images radar récentes sont jointes au run (artefact).
+# les images produites et l'image de contrôle sont poussées sur une branche jetable pi-controle-<n° du run>.
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   essai:
     runs-on: ubuntu-latest
@@ -32,10 +32,7 @@ jobs:
         run: time python outils/aromepi.py radar
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pi
-          path: |
-            radar/pi.json
-            radar/pi/
-            radar/2*.webp
+      - name: Branche jetable avec les images de contrôle
+        run: |
+          cd radar && rm -rf .git && git init -q -b c && git add pi.json pi pi_controle_tsol.png 2*.webp && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Contrôle AROME-PI"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" c:refs/heads/pi-controle-${{ github.run_id }}
