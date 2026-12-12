@@ -884,7 +884,7 @@ if UNE:
 JOUR = {'date': D.isoformat(), 'jour': f'{JOURS[D.weekday()]} {jm(D)} {Y}', 'maj': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),
         'une': une, 'zones': {z: bloc_zone(z) for z in ZONES}, 'mers': MERS_J, 'vagues': {'txt': vag_txt, 'liste': LISTE_V}, 'plages': PLAGES_J, 'ruban': RUBAN,
         'sources': 'Température de la mer : NOAA OISST v2.1 (0,25°, satellites, bouées et navires ; domaine public), via ERDDAP. « D’habitude » = moyenne du même jour de 1991 à 2020. '
-                   'Courbes du monde et de l’Atlantique Nord : Climate Reanalyzer (Université du Maine). Vagues de chaleur marines : méthode de Hobday et al. (2016), au-dessus du 90ᵉ centile '
+                   'Courbes : séries calculées par Embellie à partir d’OISST (grille de 2°). Vagues de chaleur marines : méthode de Hobday et al. (2016), au-dessus du 90ᵉ centile '
                    'pendant au moins 5 jours, calculée sur une grille de 1°. Les données ont 1 à 2 jours de décalage.'}
 json.dump(JOUR, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 log('jour.json :', os.path.getsize(os.path.join(SORTIE, 'jour.json')) // 1024, 'Ko')

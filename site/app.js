@@ -740,7 +740,7 @@ const ExplorerM = ({ setL }) => html`<section class="vm-ex"><h2>Explorer les car
 
 function MenuM({ c }) { const [o, set] = useState(false);
   return html`<div class="vm-menu" onFocusOut=${e => { if (!e.currentTarget.contains(e.relatedTarget)) set(false); }}><button type="button" class="vm-mb" aria-expanded=${o} aria-label="Menu" onClick=${() => set(!o)}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-    ${o && html`<nav class="vm-md" aria-label="Menu">${[['#jours-' + c.id, 'Les 14 prochains jours'], ['#carte', 'Carte et radar'], ['#montagne', 'Neige et ski'], ['#tempete', 'Tempêtes'], ['#alertes', 'Alertes pluie'], ['#oceans', 'Température des océans'], ['#banquise', 'Suivi de la banquise']].map(([h, t]) => html`<a href=${h} onClick=${() => set(false)}>${t}</a>`)}</nav>`}</div>`; }
+    ${o && html`<nav class="vm-md" aria-label="Menu">${[['#jours-' + c.id, 'Les 14 prochains jours'], ['#carte', 'Carte et radar'], ['#montagne', 'Neige et ski'], ['#tempete', 'Tempêtes'], ['#alertes', 'Alertes pluie'], ['#oceans', 'Température des océans'], ['#banquise', 'Banquise']].map(([h, t]) => html`<a href=${h} onClick=${() => set(false)}>${t}</a>`)}</nav>`}</div>`; }
 function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
   useEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);
@@ -770,7 +770,6 @@ function Jours14({ c }) {
 
 /* ---------- pages de suivi (océans, banquise) : bandeau dessiné, carte en grand, courbe de l'année, plein écran ---------- */
 const SV_AGR = '<path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6"/>', SV_X = '<path d="M6 6l12 12M18 6L6 18"/>';
-const SvTete = ({ img, titre, date, h, maj = 'mis à jour' }) => html`<div class="sv-tete"><img class="sv-bd" src=${img} alt="" aria-hidden="true"/><div class="sv-tt"><p class="sv-dt">${date}${h != null ? ` · ${maj} à ${h}${NB}h` : ''}</p><h1>${titre}</h1></div></div>`;
 const SvAgr = ({ onClick, t = 'Agrandir', cls = '' }) => html`<button type="button" class=${'sv-agr ' + cls} onClick=${onClick}>${LI(SV_AGR, 16)}${t}</button>`;
 function SvPlein({ titre, close, children }) {
   const r = useRef(null);
@@ -778,8 +777,9 @@ function SvPlein({ titre, close, children }) {
   return html`<div class="sv-pl" ref=${r} role="dialog" aria-modal="true" aria-label=${titre} onClick=${e => { if (e.target === e.currentTarget) close(); }}><div class="sv-plb"><div class="sv-plh"><b>${titre}</b><button type="button" class="sv-x" onClick=${close} aria-label="Fermer">${LI(SV_X, 20)}Fermer</button></div><div class="sv-plc">${children}</div></div></div>`;
 }
 // lecture des 30 derniers jours (sous la carte seulement)
-function SvLecture({ n, i, setI, lab }) {
+function SvLecture({ n, i, setI, lab, auto }) {
   const [on, setOn] = useState(false), [v, setV] = useState(1), ri = useRef(i); ri.current = i;
+  useEffect(() => { if (auto) { setI(0); setOn(true); } }, [auto]);
   useEffect(() => { if (!on) return; const t = setInterval(() => { const k = ri.current + 1; if (k >= n) { setOn(false); return; } setI(k); }, 420 / v); return () => clearInterval(t); }, [on, v, n]);
   if (n < 2) return null;
   const go = () => { if (!on && i >= n - 1) setI(0); setOn(!on); };
@@ -836,209 +836,181 @@ function SvAnnee({ c, an, fmt, unite, sous, comp, setComp, mob, noms }) {
     ${pl && html`<${SvPlein} titre="L’année jour par jour" close=${() => setPl(false)}>${sous && html`<p class="oc-mu sv-pls">${sous}</p>`}<${SvCourbe} c=${c} an=${an} fmt=${fmt} unite=${unite} comp=${comp} setComp=${setComp} big=${true} mob=${mob} noms=${noms}/></${SvPlein}>`}</div>`;
 }
 
-/* ---------- page Océans : température de la mer, chez toi d'abord puis le monde (données NOAA OISST, mises à jour chaque jour) ---------- */
+/* ---------- page Océans : outils communs (couleurs, formats, chargement) ---------- */
 const OC_ANO = [[-4, '#123A7A'], [-2.5, '#2563C9'], [-1.2, '#6EA6E8'], [-.35, '#D6E4F2'], [0, '#F2EFE8'], [.35, '#F6E2BE'], [1.2, '#F6B24C'], [2.5, '#E5612A'], [4, '#B3172F'], [5, '#6E0B33']];
 const OC_STR = [[-1, '#123A7A'], [-.7, '#2563C9'], [-.42, '#6EA6E8'], [-.16, '#C4D8EE'], [0, '#E8E1D4'], [.16, '#F6D3AE'], [.42, '#F6A54C'], [.72, '#E5612A'], [1, '#C3262F'], [1.25, '#7E0E2E']];
 const ocPal = (P, v) => { v = cl(v, P[0][0], P[P.length - 1][0]); let i = 0; while (i < P.length - 2 && v > P[i + 1][0]) i++; const [a, ca] = P[i], [b, cb] = P[i + 1], f = (v - a) / (b - a || 1), x = [1, 3, 5].map(k => parseInt(ca.slice(k, k + 2), 16)), y = [1, 3, 5].map(k => parseInt(cb.slice(k, k + 2), 16)); return `rgb(${x.map((u, k) => Math.round(u + (y[k] - u) * f)).join(',')})`; };
 const ocA = a => ocPal(OC_ANO, a), ocG = (P, lo, hi) => `linear-gradient(90deg,${P.map(([v, c]) => `${c} ${cl((v - lo) / (hi - lo) * 100, 0, 100).toFixed(1)}%`).join(',')})`;
 const oc1 = v => fr((+v).toFixed(1)), ocS = a => (a > 0.049 ? '+' : a < -0.049 ? '−' : '') + fr(Math.abs(+a).toFixed(1));
 const ocOk = v => v != null && isFinite(v);
-// écart à l'habitude : pastille colorée, et la phrase qui va avec
-const OcPu = ({ a, t, s = '' }) => ocOk(a) ? html`<span class=${'oc-pu ' + s} style=${`background:${ocA(a)};color:${Math.abs(a) >= 1.6 ? '#fff' : '#13224A'}`}>${t || ocS(a)}${NB}°C</span>` : null;
-const ocHab = a => a > .05 ? 'plus chaude que d’habitude' : a < -.05 ? 'plus froide que d’habitude' : 'comme d’habitude';
-// évolution depuis hier
-const OcD = ({ d, sombre }) => { if (!ocOk(d)) return null; const v = Math.abs(d) >= .05 ? fr(Math.abs(d).toFixed(1)) : fr(Math.abs(d).toFixed(2));
-  return Math.abs(d) < .005 ? html`<span class="oc-dt oc-d0">=${NB}stable</span>` : html`<span class=${'oc-dt ' + (d > 0 ? (sombre ? 'oc-dps' : 'oc-dp') : (sombre ? 'oc-dms' : 'oc-dm'))}>${d > 0 ? '▲' : '▼'}${NB}${v}</span>`; };
-const OcSpark = ({ v, w = 190, h = 34, c = '#13224A' }) => { v = (v || []).filter(ocOk); if (v.length < 2) return null; const lo = Math.min(...v) - .15, hi = Math.max(...v) + .15, n = v.length - 1, X = i => 3 + i / n * (w - 10), Y = t => 4 + (hi - t) / (hi - lo) * (h - 8);
-  return html`<svg class="oc-sp" viewBox=${`0 0 ${w} ${h}`} width=${w} height=${h} aria-hidden="true"><path d=${'M' + v.map((t, i) => `${X(i).toFixed(1)} ${Y(t).toFixed(1)}`).join(' L')} fill="none" stroke=${c} stroke-width="1.6" stroke-linejoin="round"/><circle cx=${X(n)} cy=${Y(v[n])} r="3.5" fill="#D9472B" stroke="#fff" stroke-width="1.5"/></svg>`; };
-const OC_ICO = { monde: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5z"/>', loupe: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', retour: '<path d="M15 6l-6 6 6 6"/>', bas: '<path d="M6 9l6 6 6-6"/>' };
 const ocUrl = (J, f) => (window.DATA_BASE || '') + 'd/oceans/' + f + (J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '');
 let OCJ = null; const ocCharge = () => OCJ || (OCJ = fetch((window.DATA_BASE || '') + 'd/oceans/jour.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('océans ' + r.status); return r.json(); }).catch(e => { OCJ = null; throw e; }));
 const ocJour = J => { const p = paris(Date.parse(J.date + 'T12:00:00Z')); return { long: `${MAJ(p.j)} ${p.d} ${p.m}`, dm: `${p.d} ${p.m}` }; };
 const useLarg = () => { const r = useRef(null), [w, setW] = useState(0); useEffect(() => { if (!r.current) return; const o = new ResizeObserver(e => setW(Math.round(e[0].contentRect.width))); o.observe(r.current); return () => o.disconnect(); }, []); return [r, w]; };
 
-// --- le monde, zone par zone : carte (projection simple, recadrée pour remplir le cadre) et panneau de la zone
-const OcLeg = ({ bas }) => html`<div class=${'oc-leg' + (bas ? ' oc-legb' : '')}><span class="oc-lgt"><span>Par rapport à d’habitude</span><span>°C</span></span><span class="oc-lgb" style=${`background:${ocG(OC_ANO, -4, 4)}`}></span>
-  ${!bas && html`<span class="oc-lgk">${[-3, -2, -1, 0, 1, 2, 3].map(v => html`<span style=${`left:${(v + 4) / 8 * 100}%`}>${v > 0 ? '+' + v : v < 0 ? '−' + -v : 0}</span>`)}</span>`}<span class="oc-lgs"><span>${bas ? '−3, plus froide' : 'plus froide'}</span><span>${bas ? 'plus chaude, +3' : 'plus chaude'}</span></span></div>`;
-function OcCarte({ J, z, id, mob, une, setZone, plein }) {
-  const [r, W] = useLarg(), [dim, setDim] = useState(z.taille || null), [H, setH] = useState(0), ri = useRef(null), [pl, setPl] = useState(false), an = plein ? [] : (z.anim || []).filter(Boolean), [ia, setIa] = useState(an.length ? an.length - 1 : 0);
-  const src = plein && z.carte_hd ? z.carte_hd : an.length > 1 && ia < an.length - 1 ? an[ia] : z.carte;
-  useEffect(() => { const i = ri.current; if (i && i.complete && i.naturalWidth && !z.taille) setDim([i.naturalWidth, i.naturalHeight]); }, [z.carte]);
-  useEffect(() => { const el = r.current && r.current.parentElement; if (!el) return; const o = new ResizeObserver(e => setH(Math.round(e[0].contentRect.height))); o.observe(el); return () => o.disconnect(); }, []);
-  const b = z.bbox || [-180, -90, 180, 90], [x0, y0, x1, y1] = b;
-  let s = 1, ox = 0, oy = 0, iw = 0, ih = 0;
-  const lon = lo => { let L = lo; while (L < x0) L += 360; while (L > x1 && L - 360 >= x0) L -= 360; return L; }, aXY = e => ocOk(e.x) && ocOk(e.y), tous = [...(z.etiq || []), ...(z.points || [])].filter(e => aXY(e) || (z.bbox && ocOk(e.la) && ocOk(e.lo)));
-  let Hc = 0;
-  if (dim && W) { iw = dim[0]; ih = dim[1]; Hc = plein ? Math.min(W * ih / iw, innerHeight - 150) : mob ? W * ih / iw : cl(W * ih / iw, 420, 620); s = Math.max(W / iw, Hc / ih); ox = (W - iw * s) / 2; oy = (Hc - ih * s) / 2;
-    // recadrage centré sur les lieux nommés, sans laisser de bord vide
-    if (tous.length) { const xs = tous.map(e => aXY(e) ? e.x * iw * s : (lon(e.lo) - x0) / (x1 - x0) * iw * s), ys = tous.map(e => aXY(e) ? e.y * ih * s : (y1 - e.la) / (y1 - y0) * ih * s);
-      ox = cl(W / 2 - (Math.min(...xs) + Math.max(...xs)) / 2, W - iw * s, 0); oy = cl(Hc / 2 - (Math.min(...ys) + Math.max(...ys)) / 2, Hc - ih * s, 0); } }
-  const pos = (la, lo, fx, fy) => { if (!dim || !W) return null; if (ocOk(fx) && ocOk(fy)) return [ox + fx * iw * s, oy + fy * ih * s]; if (!z.bbox || !ocOk(la) || !ocOk(lo)) return null; const L = lon(lo); if (L > x1 || la < y0 || la > y1) return null; return [ox + (L - x0) / (x1 - x0) * iw * s, oy + (y1 - la) / (y1 - y0) * ih * s]; };
-  const dans = p => p && p[0] > 6 && p[0] < W - 6 && p[1] > 6 && p[1] < Hc - 6;
-  const pn = une && une.note && (id === 'monde' ? pos(une.la, une.lo, une.x, une.y) : id === une.zone ? pos(une.la, une.lo, une.xz, une.yz) : null), note = dans(pn) ? pn : null, nx = mob && note && note[0] < W / 2 ? W - 150 : 14, ny = id !== 'monde' ? (mob ? 48 : 58) : (mob ? 10 : 14);
-  // étiquettes sans chevauchement : on garde les premières de la liste, on saute celles qui en recouvriraient une autre (ou la note du jour)
-  const pris = [], libre = b => !pris.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) && (pris.push(b), true), lh = mob ? 20 : 28;
-  if (note) pris.push([nx, ny, nx + (mob ? 140 : 250), ny + (mob ? 26 : 34)], [note[0] - 16, note[1] - 16, note[0] + 16, note[1] + 16]); if (id !== 'monde') pris.push([10, 10, mob ? 150 : 180, mob ? 40 : 50]); if (!mob && Hc) pris.push([10, Hc - 90, 290, Hc], [W - 150, 8, W, 50]);
-  const etiq = (z.etiq || []).map(e => [e, pos(e.la, e.lo, e.x, e.y)]).filter(([, p]) => dans(p)).filter(([e, p]) => { const w = (e.nom || '').length * (mob ? 6.2 : 7.6) + (mob ? 42 : 100), x = cl(p[0], mob ? 50 : 95, W - (mob ? 50 : 95)); p[0] = x; return libre([x - w / 2, p[1] - lh / 2, x + w / 2, p[1] + lh / 2]); });
-  const pts = (z.points || []).map(e => [e, pos(e.la, e.lo, e.x, e.y)]).filter(([, p]) => dans(p)).filter(([e, p]) => { const w = (e.nom || '').length * (mob ? 6 : 7.4) + (mob ? 60 : 110), g = p[0] > W - (mob ? 150 : 250); return libre(g ? [p[0] - w - 12, p[1] - lh / 2, p[0] + 6, p[1] + lh / 2] : [p[0] - 6, p[1] - lh / 2, p[0] + w + 12, p[1] + lh / 2]); });
-  return html`<div class="oc-cw"><div class="oc-cv" ref=${r} style=${Hc ? `height:${Math.round(Hc)}px` : ''}>
-    <img ref=${ri} src=${ocUrl(J, src)} alt=${`Carte : la mer plus chaude (orange) ou plus froide (bleu) que d’habitude, ${z.nom}`} onLoad=${e => { if (!dim || (plein && z.carte_hd)) setDim(plein && z.taille_hd && src === z.carte_hd ? z.taille_hd : z.taille || [e.target.naturalWidth, e.target.naturalHeight]); }} style=${dim && W ? `left:${ox}px;top:${oy}px;width:${iw * s}px;height:${ih * s}px` : 'opacity:0'}/>
-    ${etiq.map(([e, p]) => html`<span class="oc-et" style=${`left:${p[0]}px;top:${p[1]}px`}><i>${e.nom}</i>${ocOk(e.a) && html`<b class=${e.a >= 0 ? 'oc-ch' : 'oc-fr'}>${ocS(e.a)}${mob ? '°' : NB + '°C'}</b>`}${!mob && html`<${OcD} d=${e.d} sombre=${true}/>`}</span>`)}
-    ${pts.map(([e, p]) => html`<span class="oc-pt" style=${`left:${p[0]}px;top:${p[1]}px`}><span class="oc-pd" style=${`background:${ocOk(e.a) ? ocA(e.a) : '#fff'}`}></span><span class=${'oc-pl' + (p[0] > W - (mob ? 150 : 250) ? ' oc-plg' : '')}>${e.nom}${ocOk(e.a) && html` <b class=${e.a >= 0 ? 'oc-ch' : 'oc-fr'}>${ocS(e.a)}${NB}°C</b>`}${!mob && html` <${OcD} d=${e.d} sombre=${true}/>`}</span></span>`)}
-    ${note && html`<svg class="oc-nsv" width=${W} height=${Math.round(Hc)} aria-hidden="true"><circle cx=${note[0]} cy=${note[1]} r=${mob ? 14 : 28} fill="none" stroke="#FFC85A" stroke-width="2" stroke-dasharray="5 5"/>${(() => { const x1 = nx + (mob ? 60 : 110), y1 = ny + (mob ? 30 : 44), x2 = note[0] - (mob ? 10 : 20) * Math.sign(note[0] - x1 || 1), y2 = note[1] - (mob ? 12 : 24) * Math.sign(note[1] - y1 || 1), cx = (x1 + x2) / 2 - (y2 - y1) * .25, cy = (y1 + y2) / 2 + (x2 - x1) * .25, an = Math.atan2(y2 - cy, x2 - cx), t = 8;
-      return html`<path d=${`M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`} stroke="#FFC85A" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d=${`M${x2 - t * Math.cos(an - .45)} ${y2 - t * Math.sin(an - .45)}L${x2} ${y2}L${x2 - t * Math.cos(an + .45)} ${y2 - t * Math.sin(an + .45)}`} stroke="#FFC85A" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`; })()}</svg>
-      <span class="oc-note" style=${`left:${nx}px;top:${ny}px`}>${une.note}</span>`}
-    ${id !== 'monde' && !plein && html`<button type="button" class="oc-ret" onClick=${() => setZone('monde')}>${LI(OC_ICO.retour, 16)}Revenir au monde</button>`}
-    ${!plein && html`<${SvAgr} cls="sv-agrc" onClick=${() => setPl(true)}/>`}${!mob && html`<${OcLeg}/>`}
-    </div>${mob && html`<${OcLeg} bas=${true}/>`}
-    ${an.length > 1 && html`<${SvLecture} n=${an.length} i=${ia} setI=${setIa} lab=${k => bqDate(an[k])}/>`}
-    ${pl && html`<${SvPlein} titre=${z.nom + ' : la mer plus chaude ou plus froide que d’habitude'} close=${() => setPl(false)}><div class="oc-plc"><${OcCarte} J=${J} z=${z} id=${id} mob=${mob} une=${une} setZone=${() => {}} plein=${true}/></div></${SvPlein}>`}</div>`;
+// ---------- pages de stats (océans, banquise) : menu à gauche, carte nue (repères à activer), chiffres clés, courbe de l'année, tableaux, puis les explications
+const StTog = ({ lab, on, set }) => html`<button type="button" class="st-tog" role="switch" aria-checked=${on} onClick=${() => set(!on)}><span class="st-sw"><i></i></span>${lab}</button>`;
+// menu : colonne à gauche sur ordinateur, rangées de puces défilantes sur mobile
+const StMenu = ({ groupes, date, mob }) => mob
+  ? html`<div class="st-mm">${groupes.map(g => html`<div class="st-mr" role="group" aria-label=${g.t}>${g.items.map(it => html`<button type="button" class=${'st-ch' + (g.fort ? ' st-chf' : '')} aria-pressed=${it.on} onClick=${it.set}>${it.lab}</button>`)}</div>`)}${date}</div>`
+  : html`<aside class="st-menu">${groupes.map(g => html`<div class="st-g" role="group" aria-label=${g.t}><p class="st-gt">${g.t}</p>${g.items.map(it => html`<button type="button" class=${'st-it' + (g.fort ? ' st-itf' : '')} aria-pressed=${it.on} onClick=${it.set}>${it.lab}</button>`)}</div>`)}${date && html`<div class="st-g"><p class="st-gt">Date</p>${date}</div>`}</aside>`;
+const StDate = ({ lab, prev, next }) => html`<div class="st-date"><button type="button" aria-label="Jour précédent" disabled=${!prev} onClick=${prev}>‹</button><b>${lab}</b><button type="button" aria-label="Jour suivant" disabled=${!next} onClick=${next}>›</button></div>`;
+// la carte : image nue ; noms et repères du jour seulement si on les active ; plein écran ; lecture des jours dessous
+function StCarte({ src, srcHd, ratio, alt, toggles = [], noms = [], points = [], note, leg, anim, titre, mob, maxH = 620, plein }) {
+  const [r, W] = useLarg(), [pl, setPl] = useState(false);
+  const Wc = W || 0, w = Math.min(Wc, (plein ? innerHeight - 140 : mob ? 9e9 : maxH) / ratio), h = w * ratio;
+  return html`<div class=${'st-cw' + (plein ? ' st-cwp' : '')}><div class="st-cv" ref=${r} style=${h ? `height:${Math.round(h)}px` : ''}>
+    ${w > 0 && html`<div class="st-ci" style=${`width:${Math.round(w)}px;height:${Math.round(h)}px`}>
+      <img src=${plein && srcHd ? srcHd : src} alt=${alt}/>
+      ${noms.map(e => html`<span class=${'st-nom' + (e.type ? ' st-' + e.type : '')} style=${`left:${e.x}%;top:${e.y}%`}>${e.nom}</span>`)}
+      ${points.map(e => html`<span class="st-pt" style=${`left:${e.x}%;top:${e.y}%`}><span class="st-pd" style=${`background:${e.c}`}></span>${!(note && Math.hypot(note.x - e.x, note.y - e.y) < 4) && html`<span class=${'st-pl' + (e.x > 62 ? ' st-plg' : '')}>${e.nom}${e.txt && html` <b>${e.txt}</b>`}</span>`}</span>`)}
+      ${note && html`<span class="st-no" style=${`left:${note.x}%;top:${note.y}%`}><i></i><span class=${'st-nt' + (note.x > 60 ? ' st-ntg' : '') + (note.y > 70 ? ' st-nth' : '')}>${note.txt}</span></span>`}
+    </div>`}
+    ${!plein && toggles.length > 0 && html`<div class="st-tl">${toggles.map(t => html`<${StTog} ...${t}/>`)}</div>`}
+    ${!plein && html`<button type="button" class="st-fs" onClick=${() => setPl(true)}>${LI(SV_AGR, 15)}Plein écran</button>`}
+    ${leg && !mob && html`<div class="st-leg">${leg}</div>`}
+  </div>${leg && mob && html`<div class="st-legm">${leg}</div>`}
+  ${!plein && anim && anim.n > 1 && html`<${SvLecture} ...${anim}/>`}
+  ${pl && html`<${SvPlein} titre=${titre} close=${() => setPl(false)}><${StCarte} src=${srcHd || src} ratio=${ratio} alt=${alt} noms=${noms} points=${points} note=${note} leg=${leg} mob=${mob} plein=${true}/></${SvPlein}>`}</div>`;
 }
-const OcPanneau = ({ z, J, an, dm }) => { const neuf = z.neuf && z.neuf.length ? z.neuf : null, pts = !neuf && z.points && z.points.length ? z.points : null, rg = z.rang && z.rang[0] && z.rang[1] ? z.rang : null;
-  return html`<div class="oc-pan"><div class="oc-pc1">${z.sous && html`<p class="oc-mu oc-ps">${z.sous}</p>`}<div class="oc-pt1"><h3>${z.nom}</h3>${ocOk(z.t) && html`<b class="oc-pv">${oc1(z.t)}<sup>°C</sup></b>`}</div>
-  <div class="oc-ph">${z.txt ? html`<span class="oc-pu" style=${`background:linear-gradient(90deg,${ocA(-.1)} 50%,${ocA(.8)} 50%)`}>${z.txt}${NB}°C</span>` : html`<${OcPu} a=${z.a}/>`} <span class="oc-mu">${z.txt ? 'par rapport à d’habitude' : ocOk(z.a) ? ocHab(z.a) : ''}</span>${ocOk(z.d) && html`<span class="oc-pdh"><span class="oc-dot">· </span><${OcD} d=${z.d}/> <span class="oc-mu">depuis hier</span></span>`}</div>
-  ${z.phrase && html`<p class="oc-pp">${EMP(z.phrase)}</p>`}</div>
-  <div class="oc-pc2">${rg && html`<div class="bq-rg"><div class="bq-rgt"><b class="bq-rgn">${rg[0] <= rg[1] / 2 ? rg[0] : rg[1] - rg[0] + 1}<sup>${(rg[0] <= rg[1] / 2 ? rg[0] : rg[1] - rg[0] + 1) === 1 ? 're' : 'e'}</sup></b><b>${rg[0] <= rg[1] / 2 ? 'plus chaude' : 'plus fraîche'} pour un ${dm}</b></div><span class="oc-mu bq-rgs">sur ${rg[1]} ans de mesures satellites</span><${SvRang} r=${rg[0]} n=${rg[1]} g="la plus chaude" d="la plus fraîche"/></div>`}</div>
-  <div class="oc-pc3">${neuf && html`<p class="oc-pq">Quoi de neuf depuis hier</p><ul class="oc-neuf">${neuf.map(n => html`<li><span class="oc-nd" style=${`background:${ocOk(n.a) ? ocA(n.a) : '#F6B24C'}`}></span><span><b>${n.t}</b>${n.x && html`<br/><span class="oc-mu">${n.x}</span>`}</span></li>`)}</ul>`}
-  ${pts && html`<p class="oc-pq">Points marquants</p><ul class="oc-pts">${pts.map(p => html`<li><span class="oc-pn"><span class="oc-nd" style=${`background:${ocOk(p.a) ? ocA(p.a) : '#ccc'}`}></span>${p.nom}</span><b>${ocOk(p.t) ? oc1(p.t) + '°' : ''}</b><span><${OcPu} a=${p.a}/></span><span><${OcD} d=${p.d}/></span></li>`)}</ul>`}</div></div>`; };
+// chiffres clés : en colonne (banquise) ou en bandeau (océans)
+const StChiffres = ({ items, col }) => html`<div class=${col ? 'st-kc' : 'st-kb'}>${items.filter(Boolean).map(k => html`<div class="st-k"><span class="st-kl">${k.l}</span><b class="st-kv" style=${k.c ? `color:${k.c}` : ''}>${k.v}</b>${k.s && html`<span class="st-ks">${k.s}</span>`}</div>`)}</div>`;
+const StBloc = ({ titre, sous, droite, cls = '', children }) => html`<section class=${'st-bloc ' + cls}><div class="st-bh"><div><h2>${titre}</h2>${sous && html`<p class="st-mu">${sous}</p>`}</div>${droite}</div>${children}</section>`;
+const StTab = ({ tetes, lignes, al }) => { al = al || tetes.map((_, k) => k ? 'r' : 'l');
+  return html`<div class="st-tw"><table class="st-tab"><thead><tr>${tetes.map((t, k) => html`<th class=${'st-' + al[k]}>${t}</th>`)}</tr></thead><tbody>${lignes.map(l => html`<tr>${l.map((c, k) => html`<td class=${'st-' + al[k]}>${c}</td>`)}</tr>`)}</tbody></table></div>`; };
+// une barre par année
+function StBarres({ data, fmt, coul, lo, hi, pas, H = 190, mob }) {
+  const [r, W0] = useLarg(), [hv, setHv] = useState(null), W = Math.max(260, W0 || 0), L = 34, R = 16, T = 10, B = 22, n = data.length; if (!n) return null;
+  const bw = (W - L - R) / n, Y = v => T + (hi - v) / (hi - lo) * (H - T - B), y0 = Y(Math.max(lo, Math.min(hi, 0))), gr = []; for (let v = Math.ceil(lo / pas) * pas; v <= hi + 1e-9; v += pas) gr.push(+v.toFixed(2));
+  const pre = data[0][0], der = data[n - 1][0];
+  return html`<div class="st-bw" ref=${r}><svg viewBox=${`0 0 ${W} ${H}`} width=${W} height=${H} role="img" aria-label=${`Une barre par année, de ${pre} à ${der}`} onPointerLeave=${() => setHv(null)}>
+    ${gr.map(v => html`<line x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke=${v === 0 ? '#9AA1B0' : '#EEEAE3'}/><text x=${L - 5} y=${Y(v) + 4} text-anchor="end" font-size="10.5" fill="#5D6578">${fmt(v, true)}</text>`)}
+    ${data.map(([a, v], i) => { const x = L + i * bw, ya = Y(v), t = Math.min(ya, y0), hh = Math.max(1, Math.abs(ya - y0));
+      return html`<rect x=${x + .8} y=${t} width=${Math.max(1, bw - 1.6)} height=${hh} rx="1" fill=${coul(a, v, i)} opacity=${hv == null || hv === i ? 1 : .55} onPointerEnter=${() => setHv(i)}/>${(a % 10 === 0 && a - pre > 3) || a === pre || a === der ? html`<text x=${x + bw / 2} y=${H - 6} text-anchor="middle" font-size="10.5" fill="#5D6578">${mob && a !== pre && a !== der && a % 20 ? '' : a}</text>` : null}`; })}
+    ${hv != null && html`<g transform=${`translate(${Math.min(L + hv * bw, W - 128)} ${T})`}><rect width="122" height="40" rx="8" fill="#fff" stroke="#E6E2DA"/><text x="10" y="17" font-size="12" font-weight="700" fill="#13224A">${data[hv][0]}</text><text x="10" y="32" font-size="12" fill="#13224A">${fmt(data[hv][1])}</text></g>`}
+  </svg></div>`;
+}
+const StComp = ({ q }) => html`<${StBloc} titre="Comprendre">${q.map(([t, x], i) => html`<details class="st-q" open=${i === 0}><summary>${t}</summary><p>${x}</p></details>`)}</${StBloc}>`;
+// la valeur d'une année pour le jour affiché (les années passées sont gardées un jour sur « pas »)
+const stJourAns = c => { if (!c || !c.ans || !c.y) return []; const d = c.y.length - 1, p = c.pas || 1, k = d / p, i = Math.floor(k), f = k - i;
+  return Object.entries(c.ans).map(([y, v]) => [+y, v && ocOk(v[i]) ? (ocOk(v[i + 1]) ? v[i] + (v[i + 1] - v[i]) * f : f < .01 ? v[i] : null) : null]).filter(([, v]) => ocOk(v)); };
+const stOrd = n => n === 1 ? html`1<sup>re</sup>` : html`${n}<sup>e</sup>`;
+
+/* ---------- page Océans : température de la mer en surface (données NOAA OISST, mises à jour chaque jour) ---------- */
 const OC_COURT = { monde: 'Monde', natl: 'Atlantique Nord', med: 'Méditerranée', manche: 'Manche et mer du Nord', paci: 'Pacifique', indien: 'Océan Indien', poles: 'Pôles' };
-const OcPuces = ({ J, id, setZone }) => { const Z = J.zones || {}, ids = Object.keys(Z).filter(k => Z[k]);
-  return html`<div class="oc-chips sv-chips" role="tablist" aria-label="Zones">${ids.map(k => { const q = Z[k]; return html`<button type="button" role="tab" aria-selected=${k === id} class="oc-chip" onClick=${() => setZone(k)}>${k === 'monde' ? LI(OC_ICO.monde, 17) : html`<span class="oc-nd" style=${`background:${q.txt ? `linear-gradient(90deg,${ocA(-.1)} 50%,${ocA(.8)} 50%)` : ocOk(q.a) ? ocA(q.a) : '#ccc'}`}></span>`}${OC_COURT[k] || q.nom.replace(/^(L’|L'|La |Le |Les )/, '').replace(/^./, x => x.toUpperCase())}</button>`; })}</div>`; };
-const ocZone = (J, zone) => { const Z = J.zones || {}, ids = Object.keys(Z).filter(k => Z[k]); return Z[zone] ? zone : ids[0]; };
-function OcZones({ J, id, setZone, mob }) {
-  const Z = J.zones || {}, [comp, setComp] = useState(null); useEffect(() => setComp(null), [id]); if (!id) return null;
-  const z = Z[id], an = +J.date.slice(0, 4), dm = ocJour(J).dm, c = z.courbe, A = c && c.ans ? Object.entries(c.ans) : [], ys = A.map(([y]) => +y);
-  // par défaut : l'an dernier et l'année la plus chaude
-  const moyA = v => { const m = v.filter(ocOk); return m.reduce((x, y) => x + y, 0) / (m.length || 1); }, chaud = A.length ? +A.reduce((m, x) => moyA(x[1]) > moyA(m[1]) ? x : m)[0] : null;
-  const cmp = comp || [chaud, an - 1].filter((y, k, t) => y && ys.includes(y) && t.indexOf(y) === k), noms = chaud ? { [chaud]: 'la plus chaude' } : {};
-  const qui = id === 'monde' ? 'de tous les océans (entre 60° S et 60° N)' : id === 'poles' ? 'des mers polaires' : z.nom === 'Manche et mer du Nord' ? 'de la Manche et de la mer du Nord' : 'de ' + (/^[AEIOUÉÈ]/.test(z.nom) ? 'l’' : 'la ') + z.nom;
-  return html`<section class="sv-bloc oc-zones" id="oc-carte"><div class="sv-zc oc-zc oc-large"><${OcCarte} key=${id} J=${J} z=${z} id=${id} mob=${mob} une=${J.une} setZone=${setZone}/><${OcPanneau} z=${z} J=${J} an=${an} dm=${dm}/></div>
-    <${SvAnnee} c=${c} an=${an} fmt=${(v, ax) => ax ? fr(+(+v).toFixed(1)) + '°' : oc1(v) + NB + '°C'} unite="Température de l’eau" sous=${`La température moyenne de l’eau ${qui} chaque jour, face aux ${ys.length} années précédentes`} comp=${cmp} setComp=${setComp} mob=${mob} noms=${noms}/></section>`;
-}
-
-// --- vagues de chaleur marines
-const OC_NIV = { 'Modérée': '#F6C35A', 'Forte': '#F08A3C', 'Sévère': '#D9472B', 'Extrême': '#8E1B2E' }, OC_NIVK = ['#EDE7DC', '#F6C35A', '#F08A3C', '#D9472B', '#8E1B2E'];
-function OcVagues({ J }) { const v = J.vagues, [tout, setTout] = useState(false); if (!v || !v.liste) return null;
-  const NV = { 'Extrême': 4, 'Sévère': 3, 'Forte': 2, 'Modérée': 1 }, L = v.liste.filter(Boolean).map((w, i) => [w, i]).sort((a, b) => ((b[0].jours != null) - (a[0].jours != null)) || (NV[b[0].niv] || 0) - (NV[a[0].niv] || 0) || a[1] - b[1]).map(x => x[0]), vis = tout ? L : L.slice(0, 3), intro = v.txt && /^Quand/.test(v.txt) ? v.txt : 'Quand la mer reste nettement plus chaude que d’habitude pendant au moins cinq jours.' + (v.txt ? ' ' + v.txt : '');
-  return html`<section class="oc-sec oc-vag"><div class="oc-sh"><div><h2>Vagues de chaleur marines en cours</h2><p class="oc-mu">${intro}</p></div>
-    <div class="oc-niv">${Object.entries(OC_NIV).map(([n, c]) => html`<span><i style=${`background:${c}`}></i>${n}</span>`)}</div></div>
-    ${L.length ? html`<div class="oc-vgs">${vis.map(w => html`<article class="oc-vg"><div class="oc-vgh"><span><h3>${w.nom}</h3>${w.ou && html`<span class="oc-mu">${w.ou}</span>`}</span>${w.niv && html`<span class="oc-vn" style=${`background:${OC_NIV[w.niv] || '#F6C35A'};color:${/Sévère|Extrême/.test(w.niv) ? '#fff' : '#13224A'}`}>${w.niv}</span>`}</div>
-      <div class="oc-vgj">${ocOk(w.jours) && html`<b>${w.jours}<span>${w.jours > 1 ? 'jours' : 'jour'}</span></b>`}${w.etat && html`<span class=${/faibl|termin|recul/.test(w.etat) ? 'oc-dm' : 'oc-dp'}>${w.etat}</span>`}${ocOk(w.a) && html`<${OcPu} a=${w.a}/>`}</div>
-      ${w.s30 && w.s30.length ? html`<div class="oc-vgb">${w.s30.map(k => html`<span style=${`height:${k ? 14 : 8}px;background:${OC_NIVK[cl(k | 0, 0, 4)]}`}></span>`)}</div><div class="oc-vgl"><span>il y a ${w.s30.length} jours</span><span>aujourd’hui</span></div>` : null}</article>`)}</div>${L.length > 3 && html`<button type="button" class="oc-plus" aria-expanded=${tout} onClick=${() => setTout(!tout)}>${tout ? 'Voir moins de vagues' : `Voir les ${L.length} vagues`}</button>`}`
-      : html`<p class="oc-vide">Aucune vague de chaleur marine en cours aujourd’hui.</p>`}</section>`; }
-
-// --- l'eau sur nos plages : cartes postales, avec recherche
-const OC_VIG = { 'brest': 1, 'la-rochelle': 1, 'biarritz': 1, 'marseille': 1, 'nice': 1 };
-const ocVig = p => { const s = slug(p.nom || ''); return 'img/oceans/carte-' + (OC_VIG[s] ? s : (p.lo > 3 && p.la < 44.6) || (p.lo > 2.9 && p.la < 43.7) ? 'mediterranee' : 'atlantique') + '.svg'; };
-const OC_ROT = [-1.3, .9, -.6, 1.2, -1, .7, -.9, 1.1, -.5, .8];
-const OcPlages = ({ J, q, setQ, mob }) => { const L = J.plages; if (!L || !L.length) return null; const s = slug(q.trim()).replace(/^-|-$/g, ''), R = s ? L.filter(p => slug(p.nom + ' ' + (p.ou || '')).includes(s)) : (L.filter(p => OC_VIG[slug(p.nom || '')]).length >= 3 ? L.filter(p => OC_VIG[slug(p.nom || '')]) : L).slice(0, 5);
-  return html`<section class="oc-sec oc-pla"><div class="oc-sh"><div><h2>L’eau sur nos plages</h2><p class="oc-mu">La température au large de la plage, ce matin. Le timbre dit de combien elle est plus chaude (ou plus froide) que d’habitude.</p></div>
-    <label class="oc-find">${LI(OC_ICO.loupe, 18)}<input type="search" placeholder="Ta plage ou ton port" aria-label="Chercher une plage ou un port" value=${q} onInput=${e => setQ(e.target.value)}/></label></div>
-    ${R.length ? html`<div class="oc-cps">${R.map((p, i) => html`<article class="oc-cp" style=${`transform:rotate(${(mob ? .6 : 1) * OC_ROT[i % OC_ROT.length]}deg)`}><div class="oc-cpi"><img src=${ocVig(p)} alt=""/>${ocOk(p.a) && html`<span class="oc-tb"><span style=${`background:${ocA(p.a)};color:${Math.abs(p.a) >= 1.6 ? '#fff' : '#13224A'}`}>${Math.abs(p.a) < .05 ? '=' : ocS(p.a) + '°'}<small>${Math.abs(p.a) < .05 ? 'comme d’hab.' : p.a >= 0 ? 'en plus' : 'en moins'}</small></span></span>`}</div>
-      <div class="oc-cpc"><h3>${p.nom}</h3><div class="oc-cpt">${ocOk(p.t) && html`<b>${oc1(p.t)}<small>${NB}°C</small></b>`}<span class="oc-mu">${p.ou}${p.mot ? html`<br/>${p.mot}` : ''}</span></div>
-      ${p.s30 && p.s30.length > 1 && html`<div class="oc-cps30"><span>30 derniers jours</span><${OcSpark} v=${p.s30} w=${96} h=${28} c="#2E609F"/></div>`}</div></article>`)}</div>`
-      : html`<p class="oc-vide">Aucune plage ni aucun port de ce nom dans notre liste pour l’instant.</p>`}</section>`; };
-
-// --- quarante-cinq ans d'océans : une bande par année
-const OcRuban = ({ J, mob }) => { const r = J.ruban; if (!r || !r.ans || !r.a || r.ans.length < 5) return null; const n = r.ans.length, xs = y => (r.ans.indexOf(y) + .5) / n * 100, an = +J.date.slice(0, 4);
-  const pleins = r.ans.map((y, i) => [y, r.a[i]]).filter(([y, a]) => y < an && ocOk(a)), rec = pleins.length ? pleins.reduce((m, x) => x[1] > m[1] ? x : m)[0] : null;
-  const notes = [r.ans.includes(1998) && [1998, mob ? '1998, le grand<br/>El Niño' : '1998, le grand El Niño', 'g'], rec && rec !== 1998 && [rec, mob ? `${rec}, l’année<br/>record` : `${rec}, l’année record`, 'd']].filter(Boolean);
-  return html`<section class="oc-rub"><div class="oc-rbh"><h2>Quarante-cinq ans d’océans</h2><p class="oc-mu">Une bande par année, pour tous les océans : en bleu les années plus fraîches que d’habitude, en rouge les plus chaudes. La dernière se colore un peu plus chaque jour.</p>
-    <div class="oc-rbe"><span class="oc-rbg" style=${`background:${ocG(OC_STR.map(([v, c]) => [v * .45, c]), -.42, .5)}`}></span><span class="oc-rbs"><span>plus fraîche</span><span>comme d’habitude</span><span>plus chaude</span></span></div></div>
-    <div class="oc-rbw">${r.ans.includes(an) && html`<span class="oc-rbn oc-rbn1" style=${`right:${Math.max(1.5, 100 - xs(an) - 50 / n)}%`}>${mob ? 'cette année' : 'cette année, jusqu’à aujourd’hui'} ↘</span>`}
-      <svg class="oc-rb" viewBox=${`0 0 ${n} 1`} preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label=${`Une bande par année de ${r.ans[0]} à ${r.ans[n - 1]} : bleues au début, rouges à la fin`}>${r.a.map((a, i) => html`<rect x=${i} y="0" width="1.04" height="1" fill=${ocOk(a) ? ocPal(OC_STR, a / .45) : '#eee'}/>`)}</svg>
-      <div class="oc-rbt">${r.ans.filter(y => y % 10 === 0 || y === r.ans[0]).filter(y => !mob || y % 10 === 0).map(y => html`<span style=${`left:${xs(y)}%`}>${y}</span>`)}</div>
-      ${notes.map(([y, t, c]) => html`<span class=${'oc-rbn oc-rbn2 ' + c} style=${c === 'g' ? `left:${xs(y) - 1}%` : `right:${100 - xs(y) - 1}%`} dangerouslySetInnerHTML=${{ __html: (c === 'g' ? '↖ ' : '') + t + (c === 'd' ? ' ↗' : '') }}></span>`)}</div></section>`; };
-
-const OC_COMP = [['Plus chaude que d’habitude ?', 'On compare l’eau d’aujourd’hui à la moyenne du même jour entre 1991 et 2020. En orange, la mer est plus chaude que d’habitude ; en bleu, plus froide.'],
+const OC_NIV = { 'Modérée': '#F6C35A', 'Forte': '#F08A3C', 'Sévère': '#D9472B', 'Extrême': '#8E1B2E' };
+const OC_COMP = [['« Plus chaude que d’habitude », c’est-à-dire ?', 'On compare l’eau d’aujourd’hui à la moyenne du même jour entre 1991 et 2020. En orange, la mer est plus chaude que d’habitude ; en bleu, plus froide.'],
+  ['Qu’est-ce qu’une vague de chaleur marine ?', 'Quand la mer reste plus chaude que 90 % des années 1991-2020 pour la date pendant au moins cinq jours de suite.'],
   ['Pourquoi quelques dixièmes de degré, c’est beaucoup ?', 'À l’échelle de tous les océans, c’est une quantité de chaleur immense. Une mer plus chaude nourrit des pluies plus fortes et fatigue coraux, herbiers et poissons.'],
-  ['D’où viennent les mesures ?', 'Des satellites mesurent chaque jour la surface de la mer ; la NOAA (États-Unis) les combine avec des bouées et des navires. Les données ont un à deux jours de décalage.']];
-const OcComp = ({ mob }) => html`<section class="oc-comp"><h2>Pour comprendre</h2>${mob ? OC_COMP.map(([t, x], i) => html`<details open=${i === 0}><summary><span class="oc-cn">${i + 1}</span><span class="oc-ct">${t}</span>${LI(OC_ICO.bas, 18)}</summary><p>${x}</p></details>`)
-  : html`<div class="oc-cols">${OC_COMP.map(([t, x], i) => html`<div><span class="oc-cn">${i + 1}</span><h3>${t}</h3><p>${x}</p></div>`)}</div>`}</section>`;
-
+  ['D’où viennent les données ?', 'Des satellites mesurent chaque jour la surface de la mer ; la NOAA (États-Unis) les combine avec des bouées et des navires (OISST v2.1). Une journée de décalage.']];
+const ocCol = a => a >= .25 ? '#C4322B' : a <= -.25 ? '#2563C9' : '#5B6680';
+const ocEc = a => ocOk(a) ? html`<b style=${`color:${ocCol(a)}`}>${ocS(a)}${NB}°C</b>` : '—';
+const ocDj = d => ocOk(d) ? (Math.abs(d) < .005 ? '=' : (d > 0 ? '+' : '−') + fr(Math.abs(d).toFixed(2))) : '—';
+const OcLegSt = () => html`<span class="st-lgt">Par rapport à d’habitude</span><span class="st-lgb" style=${`background:${ocG(OC_ANO, -4, 4)}`}></span><span class="st-lgs"><span>−3${NB}°C</span><span>0</span><span>+3${NB}°C</span></span>`;
 function Oceans() {
-  const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [zone, setZone] = useState('monde'), [q, setQ] = useState('');
-  useEffect(() => { const t0 = document.title; document.title = 'Suivi des océans · Embellie'; document.body.classList.add('ocean'); ocCharge().then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
-  if (err) return html`<main class="oc sv"><p class="oc-err">Les températures des océans ne se chargent pas. Reviens dans un moment.</p></main>`;
-  if (!J) return html`<main class="oc"><p class="oc-err">Chargement des océans…</p></main>`;
-  const jr = ocJour(J), h = J.maj ? paris(Date.parse(J.maj)).h : null, id = ocZone(J, zone);
-  return html`<main class="oc sv"><${SvTete} img="img/oceans/bandeau.svg" titre="Suivi des océans" date=${'Mesures du ' + (J.jour ? J.jour.replace(/\s\d{4}$/, '') : jr.long.toLowerCase())} h=${h} maj="mises à jour"/><div class="oc-in"><${OcPuces} J=${J} id=${id} setZone=${setZone}/>
-    <${OcZones} J=${J} id=${id} setZone=${setZone} mob=${mob}/><${OcVagues} J=${J}/><${OcPlages} J=${J} q=${q} setQ=${setQ} mob=${mob}/></div>
-    <${OcRuban} J=${J} mob=${mob}/><div class="oc-in"><${OcComp} mob=${mob}/></div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
+  const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [zone, setZone] = useState('monde'), [q, setQ] = useState(''), [noms, setNoms] = useState(false), [rep, setRep] = useState(false);
+  const [i, setI] = useState(-1), [auto, setAuto] = useState(0), [comp, setComp] = useState(null), [tout, setTout] = useState(false);
+  useEffect(() => { const t0 = document.title; document.title = 'Température des océans · Embellie'; document.body.classList.add('ocean'); ocCharge().then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
+  useEffect(() => { setI(-1); setComp(null); }, [zone]);
+  if (err) return html`<main class="stp"><p class="oc-err">Les températures des océans ne se chargent pas. Reviens dans un moment.</p></main>`;
+  if (!J) return html`<main class="stp"><p class="oc-err">Chargement des océans…</p></main>`;
+  const Z = J.zones || {}, ids = Object.keys(Z).filter(k => Z[k]), id = Z[zone] ? zone : ids[0]; if (!id) return html`<main class="stp"><p class="oc-err">Pas de données des océans pour l’instant.</p></main>`;
+  const z = Z[id], jr = ocJour(J), an = +J.date.slice(0, 4), c = z.courbe, ys = c && c.ans ? Object.keys(c.ans).map(Number) : [];
+  const anims = (z.anim || []).filter(Boolean), na = anims.length, ia = i < 0 || i >= na ? na - 1 : i, src = na > 1 && ia < na - 1 ? anims[ia] : z.carte;
+  const ratio = z.taille ? z.taille[1] / z.taille[0] : .5, dateLab = na > 1 ? (ia === na - 1 ? `${jr.dm} ${an}` : bqDate(anims[ia]) + ' ' + an) : `${jr.dm} ${an}`;
+  // repères : noms (étiquettes) et points marquants + la note du jour, en % de l'image
+  const pc = e => ocOk(e.x) && ocOk(e.y) ? { x: e.x * 100, y: e.y * 100 } : null;
+  const nomsL = noms ? (z.etiq || []).map(e => pc(e) && { ...pc(e), nom: e.nom + (ocOk(e.a) ? ` ${ocS(e.a)}°` : '') }).filter(Boolean) : [];
+  const ptsL = rep ? (z.points || []).map(e => pc(e) && { ...pc(e), nom: e.nom, txt: ocOk(e.a) ? `${ocS(e.a)}${NB}°C` : '', c: ocOk(e.a) ? ocA(e.a) : '#fff' }).filter(Boolean) : [];
+  const u = J.une, nt = rep && u && u.note && (id === 'monde' && ocOk(u.x) ? { x: u.x * 100, y: u.y * 100, txt: u.note } : id === u.zone && ocOk(u.xz) ? { x: u.xz * 100, y: u.yz * 100, txt: u.note } : null);
+  // ancien record (ou record) pour la date, calculé sur les années passées
+  const va = stJourAns(c), rg = z.rang && z.rang[0] && z.rang[1] ? z.rang : null, chaud = !rg || rg[0] <= rg[1] / 2, best = va.length ? va.reduce((m, x) => (chaud ? x[1] > m[1] : x[1] < m[1]) ? x : m) : null;
+  const moyA = v => { const m = v.filter(ocOk); return m.reduce((x, y) => x + y, 0) / (m.length || 1); }, plusChaude = c && c.ans ? +Object.entries(c.ans).reduce((m, x) => moyA(x[1]) > moyA(m[1]) ? x : m)[0] : null;
+  const cmp = comp || [plusChaude, an - 1].filter((y, k, t) => y && ys.includes(y) && t.indexOf(y) === k);
+  const chiffres = [
+    { l: id === 'poles' ? 'Mers polaires' : 'Température moyenne', v: ocOk(z.t) && id !== 'poles' ? `${fr((+z.t).toFixed(2))}${NB}°C` : '—', s: z.sous },
+    { l: 'Par rapport à d’habitude', v: z.txt ? `${z.txt}${NB}°C` : ocOk(z.a) ? `${ocS(z.a)}${NB}°C` : '—', c: ocOk(z.a) ? ocCol(z.a) : null, s: 'moyenne 1991-2020' },
+    { l: 'Depuis hier', v: ocOk(z.d) ? `${ocDj(z.d)}${NB}°C` : '—', c: ocOk(z.d) ? (z.d > .005 ? '#C4322B' : z.d < -.005 ? '#2563C9' : null) : null },
+    rg && { l: `Rang pour un ${jr.dm}`, v: html`${stOrd(chaud ? rg[0] : rg[1] - rg[0] + 1)} plus ${chaud ? 'chaude' : 'froide'}`, c: (chaud ? rg[0] : rg[1] - rg[0] + 1) <= 3 ? (chaud ? '#C4322B' : '#2563C9') : null, s: `sur ${rg[1]} ans de mesures` },
+    best && id !== 'poles' && { l: rg && rg[0] === 1 ? 'Ancien record pour la date' : 'Record pour la date', v: `${fr(best[1].toFixed(2))}${NB}°C`, s: `en ${best[0]}` }];
+  const menu = html`<${StMenu} mob=${mob} groupes=${[{ t: 'Zone', items: ids.map(k => ({ lab: OC_COURT[k] || Z[k].nom, on: k === id, set: () => setZone(k) })) },
+    { t: 'Carte', fort: true, items: [{ lab: 'Écart à d’habitude', on: !(na > 1 && ia < na - 1), set: () => setI(-1) }, ...(na > 1 ? [{ lab: 'Animation 30 jours', on: na > 1 && ia < na - 1, set: () => setAuto(a => a + 1) }] : [])] }]}
+    date=${html`<${StDate} lab=${dateLab} prev=${na > 1 && ia > 0 ? () => setI(ia - 1) : null} next=${na > 1 && ia < na - 1 ? () => setI(ia + 1) : null}/>`}/>`;
+  const carte = html`<${StCarte} key=${id} src=${ocUrl(J, src)} srcHd=${id === 'monde' && z.carte_hd && ia === na - 1 ? ocUrl(J, z.carte_hd) : null} ratio=${ratio} mob=${mob} titre=${`${z.nom} : la mer par rapport à d’habitude`}
+    alt=${`Carte : la mer plus chaude (orange) ou plus froide (bleu) que d’habitude, ${z.nom}, ${dateLab}`} toggles=${[...((z.etiq || []).length ? [{ lab: 'Noms', on: noms, set: setNoms }] : []), { lab: 'Repères du jour', on: rep, set: setRep }]}
+    noms=${nomsL} points=${ptsL} note=${nt} leg=${html`<${OcLegSt}/>`} anim=${na > 1 ? { n: na, i: ia, setI, lab: k => bqDate(anims[k]), auto } : null}/>`;
+  // tableaux
+  const zl = ids.map(k => { const y = Z[k], r = y.rang && y.rang[0] && y.rang[1] ? y.rang : null, ch = !r || r[0] <= r[1] / 2, n = r ? (ch ? r[0] : r[1] - r[0] + 1) : null;
+    return [html`<button type="button" class="st-lk" onClick=${() => setZone(k)}>${OC_COURT[k] || y.nom}</button>`, ocOk(y.t) && k !== 'poles' ? `${oc1(y.t)}${NB}°C` : '—', y.txt ? html`<b>${y.txt}${NB}°C</b>` : ocEc(y.a), ocDj(y.d), r && n <= 10 ? html`${stOrd(n)} plus ${ch ? 'chaude' : 'froide'}` : '—', r && n <= 10 ? html`${stOrd(n)}${ch ? '' : ' (froide)'}` : '—']; });
+  const r = J.ruban, rb = r && r.ans && r.a ? r.ans.map((y, k) => [y, r.a[k]]).filter(([, v]) => ocOk(v)) : [];
+  const NV = { 'Extrême': 4, 'Sévère': 3, 'Forte': 2, 'Modérée': 1 }, VL = ((J.vagues && J.vagues.liste) || []).filter(Boolean).slice().sort((a, b) => ((b.jours != null) - (a.jours != null)) || (NV[b.niv] || 0) - (NV[a.niv] || 0)), nv = (J.vagues && /(\d+)\s+en cours/.exec(J.vagues.txt || '') || [])[1];
+  const vv = tout ? VL : VL.slice(0, mob ? 3 : 4);
+  const s = slug(q.trim()).replace(/^-|-$/g, ''), PL = (J.plages || []).filter(Boolean), pr = s ? PL.filter(p => slug(p.nom + ' ' + (p.ou || '')).includes(s)) : PL.slice(0, 8);
+  return html`<main class="stp"><div class="st-in">
+    <div class="st-hd"><h1>Température des océans</h1><p class="st-mu">Température de la mer en surface · données NOAA OISST du ${jr.long.replace(/^./, x => x.toLowerCase())} ${an}</p></div>
+    <div class="st-top st-topo">${menu}<div class="st-main"><div class="st-cbox">${carte}</div><${StChiffres} items=${chiffres}/></div></div>
+    ${c && c.clim && c.y && html`<section class="st-bloc st-an"><${SvAnnee} c=${c} an=${an} fmt=${(v, ax) => ax ? fr(+(+v).toFixed(1)) + '°' : oc1(v) + NB + '°C'} unite="Température de l’eau" sous=${`Température moyenne de la mer en surface, ${id === 'monde' ? 'tous les océans (60° S - 60° N)' : z.nom}, chaque année depuis ${ys[0] || 1982}`} comp=${cmp} setComp=${setComp} mob=${mob} noms=${plusChaude ? { [plusChaude]: 'la plus chaude' } : {}}/></section>`}
+    <div class="st-2"><${StBloc} titre="Par zone" sous="Aujourd’hui, température moyenne de la mer en surface"><${StTab} tetes=${mob ? ['Zone', 'Eau', 'vs habitude', 'Rang'] : ['Zone', 'Aujourd’hui', 'vs habitude', 'depuis hier (°C)', `pour un ${jr.dm}`]} lignes=${mob ? zl.map(l => [l[0], l[1], l[2], l[5]]) : zl.map(l => l.slice(0, 5))}/></${StBloc}>
+      ${rb.length > 4 && html`<${StBloc} titre=${`Chaque année depuis ${rb[0][0]}`} sous=${`Écart moyen de l’année à 1991-2020, tous les océans (${an} : jusqu’au ${jr.dm})`}><${StBarres} data=${rb} mob=${mob} lo=${Math.min(-.5, ...rb.map(x => x[1]))} hi=${Math.max(.7, ...rb.map(x => x[1]))} pas=${.4} fmt=${(v, ax) => (v > 0 ? '+' : v < 0 ? '−' : '') + fr(Math.abs(v).toFixed(ax ? 1 : 2)) + (ax ? '°' : NB + '°C')} coul=${(a, v) => a === an ? SV_26 : ocPal(OC_STR, v / .45 * .9)}/></${StBloc}>`}</div>
+    <div class="st-2">${VL.length ? html`<${StBloc} titre="Vagues de chaleur marines" sous=${nv ? `Les plus fortes des ${nv} en cours aujourd’hui dans le monde` : 'En cours aujourd’hui dans le monde'} droite=${VL.length > vv.length || tout ? html`<button type="button" class="st-lk st-voir" onClick=${() => setTout(!tout)}>${tout ? 'Voir moins' : `Voir les ${VL.length}`}</button>` : null}>
+        <${StTab} tetes=${mob ? ['Vague', 'Niveau', 'Durée'] : ['Vague', 'Niveau', 'Durée', 'Au plus chaud', 'Depuis hier']} lignes=${vv.map(w => { const l = [w.nom, w.niv ? html`<span class="st-niv" style=${`background:${OC_NIV[w.niv] || '#ccc'};color:${/Sévère|Extrême/.test(w.niv) ? '#fff' : '#13224A'}`}>${w.niv}</span>` : '—', ocOk(w.jours) ? `${w.jours}${NB}j` : '—', ocOk(w.a) ? `${ocS(w.a)}${NB}°C` : '—', w.etat || '—']; return mob ? l.slice(0, 3) : l; })}/></${StBloc}>` : null}
+      ${PL.length ? html`<${StBloc} titre="L’eau sur nos côtes" sous="Ce matin, au large de la plage ou du port" droite=${html`<label class="st-find">${LI('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', 16)}<input type="search" placeholder="Ta plage ou ton port" aria-label="Chercher une plage ou un port" value=${q} onInput=${e => setQ(e.target.value)}/></label>`}>
+        ${pr.length ? html`<${StTab} tetes=${['Plage ou port', 'Eau', 'vs habitude']} lignes=${pr.map(p => [html`${p.nom}${p.ou && html`<span class="st-mu st-ou"> · ${p.ou}</span>`}`, ocOk(p.t) ? `${oc1(p.t)}${NB}°C` : '—', ocEc(p.a)])}/>` : html`<p class="st-mu">Aucune plage ni aucun port de ce nom dans notre liste pour l’instant.</p>`}</${StBloc}>` : null}</div>
+    <${StComp} q=${OC_COMP}/></div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
 }
 
-/* ---------- page Banquise : suivi de la glace de mer aux deux pôles (données NSIDC, mises à jour chaque jour) ---------- */
+/* ---------- page Banquise : glace de mer aux deux pôles (données NSIDC, mises à jour chaque jour) ---------- */
 const bqBase = () => (window.DATA_BASE || '') + 'd/banquise/';
 const bqUrl = (J, f) => bqBase() + f + (J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '');
 let BQJ = null; const bqCharge = () => BQJ || (BQJ = fetch(bqBase() + 'jour.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('banquise ' + r.status); return r.json(); }).catch(e => { BQJ = null; throw e; }));
-const bqKm = n => { n = Math.abs(n); return n >= 1e6 ? fr((n / 1e6).toFixed(2)) + NB + 'M' + NB + 'km²' : NBm(Math.round(n / 1000) * 1000) + NB + 'km²'; };
+const bqKm = n => { n = Math.abs(n); return n >= 1e6 ? fr((n / 1e6).toFixed(2)) + NB + 'M' + NB + 'km²' : NBm(Math.round(n / 100) * 100) + NB + 'km²'; };
 const bqM = (v, k = 2) => fr((+v).toFixed(k));
-const BqD = ({ d }) => ocOk(d) ? (Math.abs(d) < 500 ? html`<span class="oc-dt oc-d0">=${NB}stable</span>` : html`<span class=${'oc-dt ' + (d > 0 ? 'bq-up' : 'bq-dn')}>${d > 0 ? '▲' : '▼'}${NB}${bqKm(d)}</span>`) : null;
-const BqA = ({ a, s = '' }) => ocOk(a) ? html`<span class=${'bq-pu ' + s} style=${a < 0 ? '' : 'background:#F6D3AE'}>${a < 0 ? '−' : '+'}${bqM(Math.abs(a))}${NB}M${NB}km²</span>` : null;
 const bqDate = f => { const m = /(\d{4})(\d{2})(\d{2})/.exec(f || ''); return m ? `${+m[3]} ${SV_MOIS[+m[2] - 1]}` : ''; };
-
-function BqOnglet({ P, h, on, set }) {
-  return html`<button type="button" role="tab" aria-selected=${on} class="bq-og" onClick=${set}><img src=${'img/banquise/scene-' + h + '.svg'} alt=""/>
-    <span class="bq-ogt"><b class="bq-ogn">${P.nom}</b>
-      <span class="bq-ogv">${ocOk(P.v) && html`<b>${bqM(P.v)}</b><span class="bq-u">millions de km²</span>`}${ocOk(P.d) && html`<span class="bq-ogd"><${BqD} d=${P.d}/> <span class="oc-mu">depuis hier</span></span>`}</span>
-      ${ocOk(P.a) && html`<span class="bq-oga"><${BqA} a=${P.a}/><span class="oc-mu">${P.a < 0 ? 'de moins' : 'de plus'} que d’habitude</span></span>`}</span></button>`;
-}
-// la carte du pôle : image carrée, étiquettes en %, zoom sur une région, note du jour, lecture des 30 derniers jours
-function BqCarte({ J, P, h, reg, setReg, mob, plein }) {
-  const [r, W] = useLarg(), [pl, setPl] = useState(false), an = (P.anim || []).filter(Boolean), [i, setI] = useState(an.length ? an.length - 1 : 0);
-  useEffect(() => { setI(an.length ? an.length - 1 : 0); }, [h]);
-  const img = plein && P.carte_hd ? P.carte_hd : an.length > 1 && i < an.length - 1 ? an[i] : P.carte, z = reg && reg.zoom, k = z ? z.k || 2 : 1, inv = 1 / k;
-  const S = W || 0, n = P.note, nb = n && ocOk(n.x) && ocOk(n.y), ny = nb ? (n.y > 45 ? .12 : .64) * S : 0, nx = mob ? 10 : 16, nw = mob ? 160 : 240, nh = n ? Math.ceil((n.txt || '').length / (mob ? 20 : 24)) * (mob ? 18 : 24) + 14 : 0;
-  const cx = nb ? n.x / 100 * S : 0, cy = nb ? n.y / 100 * S : 0, ax = nx + nw / 2, ay = ny > cy ? ny : ny + nh;
-  const fl = (() => { if (!nb || !S) return null; const x2 = cx - (cx > ax ? 1 : -1) * (mob ? 10 : 18) * .7, y2 = cy + (cy > ay ? -1 : 1) * (mob ? 10 : 18) * .7, qx = (ax + x2) / 2 - (y2 - ay) * .25, qy = (ay + y2) / 2 + (x2 - ax) * .25, t = Math.atan2(y2 - qy, x2 - qx), L = 8;
-    return html`<path d=${`M${ax} ${ay}Q${qx} ${qy} ${x2} ${y2}`} stroke="#FFC85A" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d=${`M${x2 - L * Math.cos(t - .45)} ${y2 - L * Math.sin(t - .45)}L${x2} ${y2}L${x2 - L * Math.cos(t + .45)} ${y2 - L * Math.sin(t + .45)}`} stroke="#FFC85A" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`; })();
-  // étiquettes : on saute celles qui passeraient sous la note du jour, son cercle ou un point marquant (carte entière seulement)
-  const fs = mob ? 6.2 : 7.6, bx = [], prend = b => !bx.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
-  if (S && !z) { if (nb) bx.push([nx, ny, nx + nw, ny + nh], [cx - 34, cy - 34, cx + 34, cy + 34]);
-    (P.points || []).filter(e => ocOk(e.x) && ocOk(e.y)).forEach(e => { const x = e.x / 100 * S, y = e.y / 100 * S, w = ((e.nom || '') + ' ' + (e.txt || '')).length * fs + 30; bx.push(e.x > 62 ? [x - w, y - 13, x + 8, y + 13] : [x - 8, y - 13, x + w, y + 13]); }); }
-  const etq = (P.etiq || []).filter(e => ocOk(e.x) && ocOk(e.y) && e.x > 2 && e.x < 98 && e.y > 2 && e.y < 98).filter(e => { if (!S || z) return true; const x = e.x / 100 * S, y = e.y / 100 * S, w = (e.nom || '').length * fs + 8, b = [x - w / 2, y - 10, x + w / 2, y + 10]; return prend(b) && (bx.push(b), true); });
-  return html`<div class=${'bq-cw' + (plein ? ' bq-cwp' : '')}><div class="bq-cv" ref=${r} style=${S ? `height:${S}px` : ''}>
-    <div class="bq-zm" style=${z ? `transform:scale(${k});transform-origin:${z.x}% ${z.y}%` : ''}>
-      <img src=${bqUrl(J, img)} alt=${h === 'N' ? 'Carte de la glace de mer autour du pôle Nord' : 'Carte de la glace de mer autour de l’Antarctique'}/>
-      ${etq.map(e => html`<span class=${'bq-et bq-' + (e.type || 'terre')} style=${`left:${e.x}%;top:${e.y}%;transform:translate(-50%,-50%) scale(${inv})`}>${e.type === 'pole' && html`<i></i>`}${e.nom}</span>`)}
-      ${(P.points || []).filter(e => ocOk(e.x) && ocOk(e.y)).map(e => html`<span class="bq-pt" style=${`left:${e.x}%;top:${e.y}%;transform:scale(${inv})`}><span class="oc-pd" style=${`background:${e.c || '#F08A3C'}`}></span><span class=${'oc-pl' + (e.x > 62 ? ' oc-plg' : '')}>${e.nom}${e.txt && html` <span class="oc-ch">${e.txt}</span>`}</span></span>`)}
-    </div>
-    ${nb && !z && S > 0 && html`<svg class="oc-nsv" width=${S} height=${S} aria-hidden="true"><circle cx=${cx} cy=${cy} r=${mob ? 16 : 30} fill="none" stroke="#FFC85A" stroke-width="2" stroke-dasharray="5 5"/>${fl}</svg><span class="oc-note bq-note" style=${`left:${nx}px;top:${ny}px;max-width:${nw}px`}>${n.txt}</span>`}
-    ${z ? html`<button type="button" class="oc-ret" onClick=${() => setReg(null)}>${LI(OC_ICO.retour, 16)}${h === 'N' ? 'Tout l’Arctique' : 'Tout l’Antarctique'}</button>` : null}
-    ${!plein && html`<${SvAgr} cls="sv-agrc" onClick=${() => setPl(true)}/>`}
-    ${!mob && html`<div class="bq-leg"><span><i class="bq-lg1"></i>Glace de mer</span><span><i class="bq-lg2"></i>Bord habituel de la glace</span></div>`}
-  </div>${mob && html`<div class="bq-legm"><span><i class="bq-lg1"></i>Glace de mer</span><span><i class="bq-lg2"></i>Bord habituel de la glace</span></div>`}
-  ${!plein && an.length > 1 && html`<${SvLecture} n=${an.length} i=${i} setI=${setI} lab=${k => bqDate(an[k])}/>`}
-  ${pl && html`<${SvPlein} titre=${P.nom + ' : la glace de mer aujourd’hui'} close=${() => setPl(false)}><div class="bq-plc"><${BqCarte} J=${J} P=${P} h=${h} reg=${null} setReg=${() => {}} mob=${mob} plein=${true}/></div></${SvPlein}>`}</div>`;
-}
-function BqPanneau({ P, reg, dm, h }) {
-  const rg = P.rang && P.rang[0] && P.rang[1] ? P.rang : null, petit = rg && rg[0] <= rg[1] / 2, neuf = P.neuf && P.neuf.length ? P.neuf : null;
-  return html`<div class="bq-pan">${reg && html`<div class="bq-reg"><span class="oc-nd" style=${`background:${reg.c || '#9AA3B5'}`}></span><span><b>${reg.nom}</b> : ${ocOk(reg.v) ? bqM(reg.v) + NB + 'million' + (reg.v >= 2 ? 's' : '') + ' de km²' : ''}<br/>
-      ${ocOk(reg.a) && html`<${BqA} a=${reg.a}/> <span class="oc-mu">${reg.a < 0 ? 'de moins' : 'de plus'} que d’habitude</span>`}${ocOk(reg.d) && html` · <${BqD} d=${reg.d}/> <span class="oc-mu">depuis hier</span>`}</span></div>`}
-    ${P.phrase && html`<p class="oc-pp bq-pp">${EMP(P.phrase)}</p>`}
-    ${rg && html`<div class="bq-rg"><div class="bq-rgt"><b class="bq-rgn">${petit ? rg[0] : rg[1] - rg[0] + 1}<sup>${(petit ? rg[0] : rg[1] - rg[0] + 1) === 1 ? 're' : 'e'}</sup></b><b>${petit ? 'plus petite' : 'plus grande'} banquise pour un ${dm}</b></div>
-      <span class="oc-mu bq-rgs">sur ${rg[1]} ans de mesures satellites, depuis ${(P.courbe && P.courbe.ans && Object.keys(P.courbe.ans)[0]) || 1979}</span><${SvRang} r=${rg[0]} n=${rg[1]}/></div>`}
-    ${neuf && html`<p class="oc-pq">Quoi de neuf depuis hier</p><ul class="oc-neuf">${neuf.map(x => html`<li><span class="oc-nd" style=${`background:${x.c || '#F6B24C'}`}></span><span><b>${x.t}</b>${x.x && html`<br/><span class="oc-mu">${x.x}</span>`}</span></li>`)}</ul>`}</div>`;
-}
-const BQ_NOMS = { 2012: 'record de septembre' };
+const BQ_COMP = { N: [['Qu’est-ce que la banquise ?', 'De l’eau de mer gelée, qui grandit en hiver et fond en été. On compte toutes les cases de 25 km couvertes de glace à au moins 15 %.'],
+    ['Pourquoi elle grandit en décembre ?', 'C’est l’hiver en Arctique : la nuit polaire refroidit la mer et la glace gagne chaque jour, jusqu’au maximum de mars. Le minimum arrive en septembre.'],
+    ['Que veut dire « d’habitude » ?', 'La moyenne du même jour entre 1981 et 2010. Le trait jaune de la carte montre où s’arrêtait la glace la moitié de ces années-là (médiane du mois).'],
+    ['D’où viennent les données ?', 'Des satellites, via le Sea Ice Index du NSIDC (Boulder, Colorado), depuis 1979. Moyenne sur 5 jours, une journée de décalage.']],
+  S: [['Qu’est-ce que la banquise ?', 'De l’eau de mer gelée, qui grandit en hiver et fond en été. On compte toutes les cases de 25 km couvertes de glace à au moins 15 %.'],
+    ['Pourquoi elle fond en décembre ?', 'C’est l’été austral : autour de l’Antarctique, la glace recule chaque jour jusqu’au minimum de février, puis regagne du terrain jusqu’en septembre.'],
+    ['Que veut dire « d’habitude » ?', 'La moyenne du même jour entre 1981 et 2010. Le trait jaune de la carte montre où s’arrêtait la glace la moitié de ces années-là (médiane du mois).'],
+    ['D’où viennent les données ?', 'Des satellites, via le Sea Ice Index du NSIDC (Boulder, Colorado), depuis 1979. Moyenne sur 5 jours, une journée de décalage.']] };
+const BqLegSt = () => html`<span class="st-lgr"><i class="st-lg1"></i>Glace de mer : 15 → 100 %</span><span class="st-lgr"><i class="st-lg2"></i>Bord habituel (médiane 1981-2010)</span>`;
 function Banquise() {
-  const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [h, setH] = useState('N'), [reg, setReg] = useState(null), [comp, setComp] = useState(null);
-  useEffect(() => { const t0 = document.title; document.title = 'Suivi de la banquise · Embellie'; document.body.classList.add('ocean'); bqCharge().then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
-  useEffect(() => { setReg(null); setComp(null); }, [h]);
-  if (err) return html`<main class="oc sv"><p class="oc-err">Les données de la banquise ne se chargent pas. Reviens dans un moment.</p></main>`;
-  if (!J) return html`<main class="oc sv"><p class="oc-err">Chargement de la banquise…</p></main>`;
-  const PS = J.poles || {}, ids = ['N', 'S'].filter(k => PS[k]), id = PS[h] ? h : ids[0];
-  const jr = ocJour(J), hm = J.maj ? paris(Date.parse(J.maj)).h : null, tete = html`<${SvTete} img="img/banquise/bandeau.svg" titre="Suivi de la banquise" date=${'Mesures du ' + jr.long.replace(/^./, x => x.toLowerCase())} h=${hm} maj="mises à jour"/>`;
-  if (!id) return html`<main class="oc sv">${tete}<p class="oc-err">Pas de données de banquise pour l’instant.</p></main>`;
-  const P = PS[id], an = +J.date.slice(0, 4), c = P.courbe, ys = c && c.ans ? Object.keys(c.ans).map(Number) : [];
-  const cmp = comp || [c && c.rec_an, an - 1].filter((y, k, a) => y && ys.includes(y) && a.indexOf(y) === k);
-  const noms = { ...BQ_NOMS, ...(c && c.rec_an ? { [c.rec_an]: c.rec_an === 2012 && id === 'N' ? 'record de septembre' : 'record bas' } : {}) };
-  return html`<main class="oc sv">${tete}<div class="oc-in">
-    <div class="bq-ogs" role="tablist" aria-label="Pôle">${ids.map(k => html`<${BqOnglet} P=${PS[k]} h=${k} on=${k === id} set=${() => setH(k)}/>`)}</div>
-    <section class="sv-bloc">${P.regions && P.regions.length ? html`<div class="bq-zr"><span class="oc-mu">Zoomer sur</span><div class="bq-zrc">${P.regions.map(g => html`<button type="button" class="oc-chip bq-chip" aria-pressed=${!!reg && reg.id === g.id} onClick=${() => setReg(reg && reg.id === g.id ? null : g)}><span class="oc-nd" style=${`background:${g.c || '#9AA3B5'}`}></span>${g.nom}</button>`)}</div></div>` : null}
-      <div class="sv-zc"><${BqCarte} key=${id} J=${J} P=${P} h=${id} reg=${reg} setReg=${setReg} mob=${mob}/><${BqPanneau} P=${P} reg=${reg} dm=${jr.dm} h=${id}/></div>
-      <${SvAnnee} c=${c} an=${an} fmt=${(v, ax) => ax ? fr(+(+v).toFixed(1)) : bqM(v) + NB + 'M km²'} unite="Surface de glace" sous=${`La surface de glace ${id === 'N' ? 'de l’Arctique' : 'autour de l’Antarctique'} chaque jour, en millions de km², face aux ${ys.length} années précédentes`} comp=${cmp} setComp=${setComp} mob=${mob} noms=${noms}/></section></div>
-    ${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
+  const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [h, setH] = useState('N'), [comp, setComp] = useState(null), [noms, setNoms] = useState(false), [rep, setRep] = useState(false), [i, setI] = useState(-1), [auto, setAuto] = useState(0);
+  useEffect(() => { const t0 = document.title; document.title = 'Banquise · Embellie'; document.body.classList.add('ocean'); bqCharge().then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
+  useEffect(() => { setComp(null); setI(-1); }, [h]);
+  if (err) return html`<main class="stp"><p class="oc-err">Les données de la banquise ne se chargent pas. Reviens dans un moment.</p></main>`;
+  if (!J) return html`<main class="stp"><p class="oc-err">Chargement de la banquise…</p></main>`;
+  const PS = J.poles || {}, ids = ['N', 'S'].filter(k => PS[k]), id = PS[h] ? h : ids[0]; if (!id) return html`<main class="stp"><p class="oc-err">Pas de données de banquise pour l’instant.</p></main>`;
+  const P = PS[id], jr = ocJour(J), an = +J.date.slice(0, 4), c = P.courbe, ys = c && c.ans ? Object.keys(c.ans).map(Number) : [];
+  const anims = (P.anim || []).filter(Boolean), na = anims.length, ia = i < 0 || i >= na ? na - 1 : i, src = na > 1 && ia < na - 1 ? anims[ia] : P.carte, dateLab = na > 1 && ia < na - 1 ? bqDate(anims[ia]) + ' ' + an : `${jr.dm} ${an}`;
+  const nomsL = noms ? (P.etiq || []).filter(e => ocOk(e.x) && ocOk(e.y) && e.x > 2 && e.x < 98 && e.y > 2 && e.y < 98) : [];
+  const ptsL = rep ? (P.points || []).filter(e => ocOk(e.x) && ocOk(e.y)).map(e => ({ ...e, c: e.c || '#F08A3C' })) : [], nt = rep && P.note && ocOk(P.note.x) ? P.note : null;
+  const rg = P.rang && P.rang[0] && P.rang[1] ? P.rang : null, petit = !rg || rg[0] <= rg[1] / 2, va = stJourAns(c), best = va.length ? va.reduce((m, x) => (petit ? x[1] < m[1] : x[1] > m[1]) ? x : m) : null;
+  const cmp = comp || [c && c.rec_an, an - 1].filter((y, k, a) => y && ys.includes(y) && a.indexOf(y) === k), nomsAn = c && c.rec_an ? { [c.rec_an]: 'record bas' } : {};
+  const chiffres = [{ l: 'Surface de glace', v: ocOk(P.v) ? `${bqM(P.v)}${NB}M${NB}km²` : '—', s: 'moyenne sur 5 jours' },
+    { l: 'Depuis hier', v: ocOk(P.d) ? `${P.d >= 0 ? '+' : '−'}${bqKm(P.d)}`.replace(/^\+0 km²/, '=') : '—', c: ocOk(P.d) ? (P.d >= 0 ? '#2563C9' : '#C4322B') : null, s: ocOk(P.d) ? (P.d >= 0 ? 'la glace grandit' : 'la glace fond') : '' },
+    { l: 'Par rapport à d’habitude', v: ocOk(P.a) ? `${P.a < 0 ? '−' : '+'}${bqM(Math.abs(P.a))}${NB}M${NB}km²` : '—', c: ocOk(P.a) ? (P.a < 0 ? '#C4322B' : '#2563C9') : null, s: ocOk(P.france) ? `${fr((+P.france).toFixed(1))} fois la France · moyenne 1981-2010` : 'moyenne 1981-2010' },
+    rg && { l: `Rang pour un ${jr.dm}`, v: html`${stOrd(petit ? rg[0] : rg[1] - rg[0] + 1)} plus ${petit ? 'petite' : 'grande'}`, c: petit && rg[0] <= 3 ? '#C4322B' : null, s: `sur ${rg[1]} ans, depuis ${ys[0] || 1979}` },
+    best && { l: rg && rg[0] === 1 ? 'Ancien record pour la date' : petit ? 'Record bas pour la date' : 'Record haut pour la date', v: `${bqM(best[1])}${NB}M${NB}km²`, s: `en ${best[0]}` }];
+  const menu = html`<${StMenu} mob=${mob} groupes=${[{ t: 'Pôle', items: ids.map(k => ({ lab: k === 'N' ? 'Arctique' : 'Antarctique', on: k === id, set: () => setH(k) })) },
+    { t: 'Carte', fort: true, items: [{ lab: 'Glace du jour', on: !(na > 1 && ia < na - 1), set: () => setI(-1) }, ...(na > 1 ? [{ lab: 'Animation 30 jours', on: ia < na - 1, set: () => setAuto(a => a + 1) }] : [])] }]}
+    date=${html`<${StDate} lab=${dateLab} prev=${na > 1 && ia > 0 ? () => setI(ia - 1) : null} next=${na > 1 && ia < na - 1 ? () => setI(ia + 1) : null}/>`}/>`;
+  const carte = html`<${StCarte} key=${id} src=${bqUrl(J, src)} srcHd=${P.carte_hd && ia === na - 1 ? bqUrl(J, P.carte_hd) : null} ratio=${1} mob=${mob} maxH=${760} titre=${`${P.nom} : la glace de mer`}
+    alt=${`Carte de la glace de mer ${id === 'N' ? 'autour du pôle Nord' : 'autour de l’Antarctique'}, ${dateLab}`} toggles=${[{ lab: 'Noms', on: noms, set: setNoms }, { lab: 'Repères du jour', on: rep, set: setRep }]}
+    noms=${nomsL} points=${ptsL} note=${nt} leg=${html`<${BqLegSt}/>`} anim=${na > 1 ? { n: na, i: ia, setI, lab: k => bqDate(anims[k]), auto } : null}/>`;
+  const rl = (P.regions || []).filter(Boolean).map(g => [g.nom, ocOk(g.v) ? bqM(g.v) : '—', ocOk(g.a) ? html`<b style=${`color:${g.a < -.05 ? '#C4322B' : g.a > .05 ? '#2563C9' : '#5B6680'}`}>${g.a < 0 ? '−' : '+'}${bqM(Math.abs(g.a))}</b>` : '—', ocOk(g.d) ? `${g.d >= 0 ? '+' : '−'}${NBm(Math.abs(Math.round(g.d / 100) * 100))}` : '—']);
+  // le minimum de chaque année (septembre au nord, février au sud)
+  const mins = c && c.ans ? Object.entries(c.ans).filter(([, v]) => v && v.filter(ocOk).length > v.length * .8).map(([y, v]) => [+y, Math.min(...v.filter(ocOk))]) : [];
+  const jmin = id === 'N' ? 243 : 31; if (c && c.y && c.y.length > jmin + 40) mins.push([an, Math.min(...c.y.filter(ocOk))]);
+  const rec = mins.length ? mins.reduce((m, x) => x[1] < m[1] ? x : m)[0] : null, hiM = mins.length ? Math.ceil(Math.max(...mins.map(x => x[1])) + .5) : 8;
+  return html`<main class="stp"><div class="st-in">
+    <div class="st-hd"><h1>${id === 'N' ? 'Banquise arctique' : 'Banquise antarctique'}</h1><p class="st-mu">Glace de mer · données NSIDC du ${jr.long.replace(/^./, x => x.toLowerCase())} ${an}</p></div>
+    <div class="st-top st-topb">${menu}<div class="st-cbox">${carte}</div><aside class="st-side"><${StChiffres} col=${!mob} items=${chiffres}/></aside></div>
+    ${c && c.clim && c.y && html`<section class="st-bloc st-an"><${SvAnnee} c=${c} an=${an} fmt=${(v, ax) => ax ? fr(+(+v).toFixed(1)) : bqM(v) + NB + 'M km²'} unite="Surface de glace" sous=${`Surface de glace ${id === 'N' ? 'de l’Arctique' : 'autour de l’Antarctique'} en millions de km², chaque année depuis ${ys[0] || 1979}`} comp=${cmp} setComp=${setComp} mob=${mob} noms=${nomsAn}/></section>`}
+    <div class="st-2">${rl.length ? html`<${StBloc} titre="Par région" sous="Aujourd’hui, en millions de km²"><${StTab} tetes=${mob ? ['Région', 'M km²', 'vs hab.', 'hier (km²)'] : ['Région', 'M km²', 'vs habitude', 'depuis hier (km²)']} lignes=${rl}/></${StBloc}>` : null}
+      ${mins.length > 4 && html`<${StBloc} titre=${id === 'N' ? 'Le minimum de chaque été' : 'Le minimum de chaque année'} sous=${`Plus petite surface de l’année (${id === 'N' ? 'en septembre' : 'en février'}), en millions de km²`}><${StBarres} data=${mins} mob=${mob} lo=${0} hi=${hiM} pas=${2} fmt=${(v, ax) => ax ? String(v) : bqM(v) + NB + 'M km²'} coul=${(a, v, k) => a === an ? SV_26 : a === rec ? '#C4322B' : svCoulAn(mins.length > 1 ? k / (mins.length - 1) : 1)}/></${StBloc}>`}</div>
+    <${StComp} q=${BQ_COMP[id]}/></div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
 }
 
 // mise en valeur venue des données : seul <em>…</em> est reconnu, le reste reste du texte
