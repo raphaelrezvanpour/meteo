@@ -166,6 +166,10 @@ def controle(run, R):
         m = np.isfinite(v) & np.isfinite(v0) & np.isfinite(c); i = (v0[m] + v[m]) / 2; c = c[m]; p = c > .05
         print(f'  +{t // 60} min : cumul 15 min / moyenne des intensités (t-15, t) : {c[p].sum() / max(i[p].sum(), 1e-6):.3f} (0,25 si mm/h) ; '
               f'corrélation {np.corrcoef(i, c)[0, 1]:.2f} ; max intensité {np.nanmax(v):.2f}, max cumul {c.max():.2f}', flush=True)
+    try:   # calage : température du sol (contraste terre / mer) sur la grille de la carte, pour la superposer aux contours du site
+        v, *geo = grille(cid('TEMPERATURE__GROUND_OR_WATER_SURFACE', run), 0); x = carte(v - 273.15, *geo)
+        Image.fromarray(np.clip((x + 5) * 12, 0, 255).astype('uint8')).save(f'{D}/pi_controle_tsol.png'); print('  température du sol écrite (pi_controle_tsol.png)', flush=True)
+    except Exception as e: print('  température du sol : échec', repr(e)[:150], flush=True)
     Z2R = lambda z: np.where(z > 0, .06 * 1000 ** z, 0.)
     L = {os.path.basename(f)[:12]: f for f in glob.glob(f'{D}/2*.webp')}
     for k, (Z, x) in enumerate(R):
