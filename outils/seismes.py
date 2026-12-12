@@ -123,7 +123,6 @@ REGIONS = {
     'jan mayen island': ('île Jan Mayen (Norvège)', 'l', None), 'greenland sea': ('mer du Groenland', 'la', True), 'norwegian sea': ('mer de Norvège', 'la', True),
     'ligurian sea': ('mer Ligure', 'la', True), 'tyrrhenian sea': ('mer Tyrrhénienne', 'la', True), 'adriatic sea': ('mer Adriatique', 'la', True),
     'ionian sea': ('mer Ionienne', 'la', True), 'aegean sea': ('mer Égée', 'la', True), 'alboran sea': ('mer d’Alboran', 'la', True), 'balearic islands': ('îles Baléares (Espagne)', 'les', None),
-    'western mediterranean sea': ('Méditerranée occidentale', 'la', True), 'central mediterranean sea': ('Méditerranée centrale', 'la', True), 'eastern mediterranean sea': ('Méditerranée orientale', 'la', True),
     'bay of biscay': ('golfe de Gascogne', 'le', True), 'english channel': ('Manche', 'la', True), 'north sea': ('mer du Nord', 'la', True),
     'central indian ridge': ('dorsale centrale indienne', 'la', True), 'carlsberg ridge': ('dorsale de Carlsberg', 'la', True),
     'owen fracture zone': ('zone de fracture d’Owen', 'la', True), 'easter island': ('île de Pâques', 'l', True), 'macquarie island': ('île Macquarie', 'l', True),
@@ -442,7 +441,7 @@ def fusion(a, b):
                if abs((e['t'] - f['t']).total_seconds()) < 40): continue
         out.append(e)
     return out
-# RéNaSS d'abord (référence en France) ; l'EMSC seulement hors de France (pays voisins, en mer), ou partout si le RéNaSS est en panne
+# RéNaSS d'abord (référence en France) ; l'EMSC seulement hors du territoire (pays voisins, en mer), ou partout si le RéNaSS est en panne
 from global_land_mask import globe
 def en_mer(la, lo):
     try: return not bool(globe.is_land(la, lo))
@@ -453,7 +452,9 @@ def dans_france(la, lo):
     l = lieu_france(la, lo)
     if not l: return False
     return l[3] <= (25 if en_mer(la, lo) else 6)
-def _hors_fr(e): return not dans_france(e['la'], e['lo'])
+def _hors_fr(e):
+    # l'EMSC ne sert pas sur le territoire français (le RéNaSS y fait foi), mais il complète en mer, eaux françaises comprises
+    return en_mer(e['la'], e['lo']) or not dans_france(e['la'], e['lo'])
 FRV = fusion(FR, [e for e in VOIS if _hors_fr(e)] if FR else VOIS)
 
 # ====================================================================== 2. « d'habitude »
