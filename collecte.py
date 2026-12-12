@@ -258,12 +258,25 @@ def main():
         try: LP.ecrit(f'{OUT}/lpn.json', (dt.datetime.fromisoformat(run.replace('Z', '+00:00')) + dt.timedelta(hours=1)).strftime('%Y-%m-%dT%H:00:00Z'))
         except Exception as e: print('limite pluie-neige : écriture impossible', repr(e)[:150], flush=True)
     arr = lambda k, i: [round(float(x[i]), 1) if k in ('r', 'n', 't', 'gl') else int(round(float(x[i]))) for x in S[k]]
-    try: json.dump(montagne.calcule(run, NH, mont), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
-    except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: jours = semaine(la, lo)
     except Exception as e: print('7 jours indisponibles :', repr(e), flush=True); jours = None
     try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, obs=OB, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz')
     except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None
+    # page montagne (après le mélange) : les nuages d'AROME autour de chaque station reçoivent la correction des autres modèles,
+    # lue au point publié le plus proche (écart entre nuages mélangés et nuages d'AROME, ou d'IFS au-delà d'AROME)
+    corr = None
+    try:
+        import modeles as MO
+        if MO.NEB_MIX is not None:
+            n0 = len(V) + len(CO) + len(SO); lp, op = np.radians(la[:n0]), np.radians(lo[:n0]); t0r = dt.datetime.fromisoformat(run.replace('Z', '+00:00'))
+            DH = np.array(MO.NEB_MIX) - np.array(MO.NEB_AROME)
+            DJ = (MO.JN_MIX - MO.JN_IFS, [(t - t0r).total_seconds() / 3600 for t in MO.JN_T]) if MO.JN_MIX is not None else None
+            def corr(sla, slo, H):
+                p = int(np.argmin((lp - np.radians(sla)) ** 2 + ((op - np.radians(slo)) * np.cos(np.radians(sla))) ** 2))
+                return np.array([DH[h - 1, p] if h <= len(DH) else (np.interp(h, DJ[1], DJ[0][:, p]) if DJ else 0) for h in H])
+    except Exception as e: print('montagne : correction des nuages indisponible', repr(e)[:150], flush=True)
+    try: json.dump(montagne.calcule(run, NH, mont, corr), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
+    except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: stabilite(jours, CO, SO, nV)
     except Exception as e: print('stabilité indisponible :', repr(e)[:200], flush=True)
     try: communes(S, jours, CO, nV, NH, SO, run, tend)

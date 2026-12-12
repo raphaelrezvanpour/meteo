@@ -66,7 +66,7 @@ def ifs(la, lo, fin=144):
     with ThreadPoolExecutor(5) as ex: return f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas, list(ex.map(un, pas))
 def noyau(al, v, z, l=170): w = np.exp(-((al - z) / l) ** 2) + 1e-6; return float((w * v).sum() / w.sum())
 cmmm = lambda t: float(np.interp(t, [-15, -8, -3, 0, 1], [1.5, 1.25, 1.0, .75, .6]))     # cm de neige par mm d'eau
-def calcule(run, NH, A):
+def calcule(run, NH, A, corr=None):
     la, lo = np.array([s['la'] for s in ST]), np.array([s['lo'] for s in ST]); ir, pas, I = ifs(la, lo); t0 = dt.datetime.fromisoformat(run.replace('Z', '+00:00')); i0 = dt.datetime.fromisoformat(ir.replace('Z', '+00:00')); X = [(i0 + dt.timedelta(hours=p) - t0).total_seconds() / 3600 for p in pas]
     H = list(range(1, int(X[-1]) + 1)); S = sol(); out = []
     for j, s in enumerate(ST):
@@ -82,6 +82,9 @@ def calcule(run, NH, A):
             else:
                 k = int(np.clip(np.searchsorted(X, h), 0, len(X) - 1)); r = I[k]
                 for i, z in enumerate(Z): lev['t'][i].append(float(np.interp(z, r['G'][:, j], r['T'][:, j]))); lev['g'][i].append(float(r['g'][j] * (1.0 + .35 * (2 - i)))); lev['r'][i].append(float(tp[h - 1]))
+        if corr:   # nuages : correction des autres modèles (ARPEGE, ICON-EU, GFS, IFS), voir collecte.py
+            try: cc = np.clip(np.asarray(cc, 'f8') + corr(s['la'], s['lo'], H), 0, 1)
+            except Exception: pass
         lm = np.convolve(np.pad(lim, 1, mode='edge'), [.25, .5, .25], 'valid'); n = [[round(lev['r'][i][k] * (1 / (1 + math.exp(-(z - lm[k]) / 70))) * cmmm(lev['t'][i][k]), 2) for k in range(len(H))] for i, z in enumerate(Z)]
         out.append(dict(id=s['id'], n=s['n'], m=s['m'], la=s['la'], lo=s['lo'], z=Z, iso=[int(round(x / 10) * 10) for x in iso], lim=[int(round(x / 10) * 10) for x in lm], r=[[round(x, 2) for x in l] for l in lev['r']], t=[[round(x, 1) for x in l] for l in lev['t']], g=[[int(round(x)) for x in l] for l in lev['g']], nei=n, c=[round(float(x), 2) for x in cc], sol=S.get(s['id']), lues=len(src)))
     return dict(run=run, ifs=ir, heures=len(H), arome=NH, stations=out)
