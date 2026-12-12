@@ -1,0 +1,22 @@
+[   0.1 s] historique IBTrACS : cache du 2026-12-11 (4169 tempêtes)
+[   2.0 s] IBTrACS ibtracs.last3years.list.v04r01.csv : 25463 lignes en 2 s, dernière date 2026-12-10 00:00:00
+[   2.2 s] IBTrACS ibtracs.ACTIVE.list.v04r01.csv : 87 lignes en 0 s, dernière date 2026-12-10 00:00:00
+[   2.5 s] NHC : 0 systèmes actifs
+[ 104.4 s] GDACS : 4 événements cyclones sur 12 jours
+[ 233.8 s]   géométrie GDACS Bertrand : https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001353&episodeid=41 : ReadTimeout(ReadTimeoutError("HTTPSConnectionPool(host='www.gdacs.org', port=443): Read timed out. (
+[ 363.7 s]   géométrie GDACS Yani : https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=2 : ReadTimeout(ReadTimeoutError("HTTPSConnectionPool(host='www.gdacs.org', port=443): Read timed out. (r
+[ 455.0 s]   GDACS géométrie : Point/Point_Centroid×1, Polygon/Poly_Green×4, Polygon/Poly_Orange×4, Polygon/Poly_Red×4, Polygon/Point_Polygon_Point_n×14, LineString/Line_Line_n×13, Polygon/Poly_Cones×1
+[ 455.0 s]   Kaani : 12 points passés, 2 prévus, cône oui, à jour du 2026-12-11 00:00:00+00:00
+[ 455.0 s] systèmes actifs : 3 — Bertrand (indien_so, 131 kt), Yani (pac_sud, 80 kt), Kaani (indien_nord, 65 kt)
+[ 455.0 s] saison complétée par nos relevés : 7 points synoptiques après IBTrACS (2026-12-10 00:00:00+00:00)
+[ 456.6 s]   carte monde.webp 1860×542
+[ 457.2 s]   carte monde_hd.webp 2800×817
+[ 457.5 s]   carte atl_nord.webp 1200×676
+[ 457.6 s]   carte pac_ne.webp 1200×518
+[ 457.8 s]   carte pac_no.webp 1200×731
+[ 458.0 s]   carte indien_nord.webp 1200×621
+[ 458.3 s]   carte indien_so.webp 1200×730
+[ 458.5 s]   carte australie.webp 1200×681
+[ 458.7 s]   carte pac_sud.webp 1200×601
+[ 458.7 s] une : Le cyclone Bertrand, catégorie 4, dans le Sud-Ouest de l’océan Indien — Cyclone Bertrand souffle à 245 km/h. 2 autres systèmes en cours dans le monde.
+[ 458.7 s] jour.json : 248 Ko — erreurs : aucune
