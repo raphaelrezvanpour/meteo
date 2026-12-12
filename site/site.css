@@ -1152,3 +1152,8 @@ body:not(.cield) .nd-pm{left:12px;right:12px}
 .ba-m .ba-ci{width:100%;height:auto;aspect-ratio:1;border:0;border-radius:16px;background:#2563C9}
 .ba-m .ba-ci i{position:absolute;left:6px;bottom:6px;width:28px;height:28px;border-radius:50%;background:rgba(10,25,50,.45)}
 .ba-m .ba-c{font-size:12.5px;font-weight:600}
+/* calque Satellite (carte, ?sat=1) : mention de la source à la place de la légende */
+.satsrc{right:12px;top:64px;margin:0;padding:5px 10px;font-size:12px;font-weight:500;color:#C6D5DD;pointer-events:none;white-space:nowrap}
+@media(min-width:901px){.satsrc{right:16px;top:76px}}
+/* trois choix (Prévision / Radar / Satellite) : sur téléphone, la bascule passe sous l'heure */
+@media(max-width:900px){.mapa .clk.clk3,.full .clk.clk3{display:block;padding:6px 6px 6px 10px}.mapa .clk.clk3 .bas,.full .clk.clk3 .bas{margin-top:5px}}

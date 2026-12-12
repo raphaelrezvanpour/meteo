@@ -4,7 +4,7 @@ const VS = `#version 300 es
 in vec2 a; uniform vec4 vue; out vec2 p; void main(){ p = vue.xy + (a*.5+.5)*vec2(1.,-1.)*vue.zw + vec2(0.,vue.w); gl_Position = vec4(a,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float; in vec2 p; out vec4 o;
-uniform sampler2D A,B,F,T,J,N,P,C,D,Q,TA,TB; uniform float u,n,n2,cs,ox,ut,nt,tm,px; uniform int L; uniform vec2 fl,sol;
+uniform sampler2D A,B,F,T,J,N,P,C,D,Q,TA,TB; uniform float u,uv,n,n2,cs,ox,ut,nt,tm,px; uniform int L; uniform vec2 fl,sol;
 #define VAR 1
 
 float hs(vec2 q){ return fract(sin(dot(q, vec2(127.1,311.7)))*43758.5453); }
@@ -25,7 +25,7 @@ float flocons(){ return 0.; float s = 0.; for (int i=0;i<2;i++){ float k = 18.+f
 float g(sampler2D s, vec2 q, float k, float m){ q = clamp(q, vec2(.0006), vec2(.9994)); return texture(s, vec2(q.x, (k+q.y)/m)).r; }
 float g(sampler2D s, vec2 q, float k){ return g(s,q,k,n); }
 vec2 f(float s){ vec2 q = vec2(p.x*.5, (s+p.y)*.5), m = vec2(.5/224.,.5/140.); q = vec2(clamp(q.x,m.x,.5-m.x), clamp(q.y, s*.5+m.y, s*.5+.5-m.y)); return (vec2(texture(F,q).r, texture(F,q+vec2(.5,0.)).r)*255.-128.)/vec2(2250.,1406.)*fl.y; }
-float v(vec2 d, vec2 q, float k){ return mix(g(A,q-d*u,k), g(B,q+d*(1.-u),k), u); }
+float v(vec2 d, vec2 q, float k){ return mix(g(A,q-d*uv,k), g(B,q+d*(1.-uv),k), uv); }
 float rr(vec2 e, vec2 q){ return mix(g(C,q-e*u,0.,n2), g(D,q+e*(1.-u),0.,n2), u); }
 // lisse les paliers de compression sans toucher aux vrais contrastes
 float doux(sampler2D s, float seuil){ float c = g(s,p,0.), m = c*2.; vec2 e = vec2(1./1500.,1./938.)*3.2; for(int i=0;i<8;i++){ float a = float(i)*.7854, q = i%2==0?1.:2.; m += g(s,p+vec2(cos(a),sin(a))*e*q,0.); } m/=10.; return mix(m,c,smoothstep(seuil*.6,seuil*1.6,abs(c-m))); }
@@ -41,7 +41,7 @@ float cv(vec3 c){ return 1.-(1.-.95*smoothstep(.16,.5,c.x))*(1.-.86*smoothstep(.
 // épaisseur : bas + moyens + sommets froids (infrarouge) là où il y a des nuages
 float ep(vec3 c){ float cov = 1.-(1.-c.x)*(1.-c.y); return clamp(.45*c.x + .3*c.y + .5*smoothstep(.22,.6,c.z)*cov, 0., 1.); }
 vec4 nuage(vec2 d, float jo){ vec2 e = vec2(1./1500.,1./938.)*3.4; vec3 c0 = cl3(d,p), x1 = cl3(d,p+vec2(e.x,0.)), x2 = cl3(d,p-vec2(e.x,0.)), y1 = cl3(d,p+vec2(0.,e.y)), y2 = cl3(d,p-vec2(0.,e.y)), m3 = (c0*2.+x1+x2+y1+y2)/6.;
-  float bord = smoothstep(0.,.8,g(A,p,3.)); vec2 qn = (p-d*u)*vec2(1500.,938.); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
+  float bord = smoothstep(0.,.8,mix(g(A,p,3.),g(B,p,3.),uv)); vec2 qn = (p-d*uv)*vec2(1500.,938.); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
   float E = ep(m3), En = E + nz*.16*(1.-.6*E), x = clamp((En-.03)/.97, 0., 1.);
   // opacité progressive : fins ~0,15-0,3, moyens ~0,6-0,65, épais ~0,9
   float cov = 1.-(1.-m3.x)*(1.-m3.y), sh = smoothstep(.12,.42, cov+nz*.3), Ex = E+nz*.12, ab = sh*(.15+.42*smoothstep(.05,.4,Ex)+.4*smoothstep(.38,.78,Ex)), body = smoothstep(.12,.6,E), th = smoothstep(.35,.85,E);
@@ -84,6 +84,7 @@ void main(){
       if (VAR>=1) { vec2 e2 = px*vec2(7.,7.); float gw = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; gw += smoothstep(.5,.85, mix(g(C,p+vec2(cos(an),sin(an))*e2-e*u,0.,n2), g(D,p+vec2(cos(an),sin(an))*e2+e*(1.-u),0.,n2), u)); } gw /= 6.; fo += texture(Q, vec2(.72,.5)).rgb*gw*.2*(1.-a*.5);
         float og = mix(g(C,p,1.,n2), g(D,p,1.,n2), u); if (n2 > 1.5) fo += vec3(.95,.25,.85)*smoothstep(.15,.6,og)*.35; fo += vec3(.97,.98,1.)*flocons()*smoothstep(.45,.85,sf)*smoothstep(.085,.15,x)*.8; }
       fo = croix(fo, C, D, n2); } o = vec4(fo,1.); }
+  else if (L==5) { vec2 q = clamp(p, vec2(.0006), vec2(.9994)); vec4 s = mix(texture(A,q), texture(B,q), u); o = vec4(mix(sol_(), s.rgb, s.a), 1.); }
   else if (L==2) { float x = mix(doux(A,.0075),doux(B,.0075),u)*255./3.6-25.; x -= (t.g*255.-128.)*6.*.0065*terre; vec3 c = pal((x+20.)/60.); c *= mix(1., .62+.38*sh, terre); o = vec4(c,1.); }
   else { float x = mix(doux(A,.016),doux(B,.016),u)*255./1.25; vec3 c = pal(x/180.); c *= mix(1., .7+.3*sh, terre);
     if (VAR==2) { vec2 q = p; float acc = 0., wsum = 0.; for (int i=0;i<14;i++){ vec2 w = vec2(mix(g(A,q,1.),g(B,q,1.),u)-.5, -(mix(g(A,q,2.),g(B,q,2.),u)-.5)); float sp = length(w); vec2 dir = sp > .001 ? w/sp : vec2(0.); vec2 cell = floor(q/(px*3.)); float ph = fract(hs(cell) - tm*.35*(.4+sp*4.) + float(i)/14.); float wt = 1.-float(i)/14.; acc += smoothstep(.82,1.,ph)*wt; wsum += wt; q -= dir*px*2.2; }
@@ -98,7 +99,7 @@ const rampe = S => { const a = new Uint8Array(256 * 4); for (let i = 0; i < 256;
 // ---- données partagées entre les cartes de la page
 let VER = ''; const DB = { im: {}, ask: {}, sub: new Set(), nh: 1 }, LOT = 6, bmp = b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), dit = () => DB.sub.forEach(f => f());
 const brut = {}; // images compressées, par nom d'heure
-let RAD = null; const RCB = [];   // radar observé ; RCB : à prévenir quand il arrive. : instants des images (ms), images dans brut.radar1, radar2…
+let RAD = null, SAT = null, NOB = null; const RCB = [];   // NOB : nuages observés (même format que les cartes nuages prévues), t : instants (ms), dir : préfixe dans brut   // SAT : images satellite observées (t : instants en ms, dir : préfixe des images dans brut)   // radar observé ; RCB : à prévenir quand il arrive. : instants des images (ms), images dans brut.radar1, radar2…
 // téléchargement suivi octet par octet, pour afficher l'avancement du premier chargement
 const PR = {}, suivi = u => fetch(u).then(async r => { if (!r.ok) throw r.status; const tot = +r.headers.get('content-length') || 0, rd = r.body && r.body.getReader(); if (!rd || !tot) { const b = await r.blob(); PR[u] = [1, 1]; return b; } PR[u] = [0, tot]; const L = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); n += value.length; PR[u][0] = n; } PR[u][0] = tot; return new Blob(L); });
 const progres = () => { let a = 0, b = 0; for (const k in PR) { a += Math.min(PR[k][0], PR[k][1]); b += PR[k][1]; } return b ? a / b : 0; };
@@ -129,19 +130,37 @@ class Carte {
     if (A || B) { this.derR = [A || B, B || A, A && B ? u : 0]; return [A || B, B || A, -9, A && B ? u : 0, 2]; }
     if (this.derR && ok(this.derR[0]) && ok(this.derR[1])) return [this.derR[0], this.derR[1], -9, this.derR[2], 2];
     return [this.vide, this.vide, -9, 0, 2]; }
+  // nuages observés à l'instant q (ms) : les deux images qui l'encadrent, fondu doux (voir nobsChoix) ; null si rien à moins de 40 min (le radar s'affiche seul)
+  nobs(q) { const c = nobsChoix(q); if (!c) return null; const A = this.donnee(NOB.dir, c.a + 1), B = c.b !== c.a ? this.donnee(NOB.dir, c.b + 1) : A;
+    if (c.b + 2 <= NOB.t.length) image(NOB.dir, c.b + 2); if (c.a > 0) image(NOB.dir, c.a);
+    if (A && B) { this.derN = [A, B, c.u]; return this.derN; } if (A || B) { this.derN = [A || B, A || B, 0]; return this.derN; }
+    return this.derN && this.g.isTexture(this.derN[0]) && this.g.isTexture(this.derN[1]) ? this.derN : null; }
+  // satellite : images couleur (RGBA), au plus 4 textures gardées (les images décodées restent en cache)
+  satTex(k) { const id = SAT.dir + k; if (this.tx[id]) { this.tx[id].vu = performance.now(); return this.tx[id].t; } const b = image(SAT.dir, k); if (!b) return null; this.tx[id] = { t: this.tex(b, false), vu: performance.now(), n: 1 };
+    const L = Object.keys(this.tx).filter(x => x.startsWith('sat') && this.tx[x].vu); if (L.length > 4) { const o = L.sort((a, b) => this.tx[a].vu - this.tx[b].vu)[0]; this.g.deleteTexture(this.tx[o].t); delete this.tx[o]; } return this.tx[id].t; }
+  // satellite : les deux images qui encadrent l'instant (ms), fondu de l'une à l'autre
+  sat(q) { const T = SAT.t; let k = 0; while (k < T.length - 1 && T[k + 1] <= q) k++; const u = k < T.length - 1 ? Math.max(0, Math.min(1, (q - T[k]) / (T[k + 1] - T[k]))) : 0, A = this.satTex(k + 1), B = k < T.length - 1 ? this.satTex(k + 2) : A;
+    if (k + 3 <= T.length) image(SAT.dir, k + 3); const ok = t => t && this.g.isTexture(t);
+    if (A || B) { this.derS = [A || B, B || A, A && B ? u : 0]; return [this.derS[0], this.derS[1], -9, this.derS[2], 1]; }
+    if (this.derS && ok(this.derS[0]) && ok(this.derS[1])) return [this.derS[0], this.derS[1], -9, this.derS[2], 1];
+    return [this.vide, this.vide, -9, 0, 1]; }
   // x : heure du modèle (1 = première), vue : [x0, y0, largeur, hauteur] en fractions du monde, quand : instant affiché (ms)
-  dessine(L, x, vue, quand, w, h, orx, rad) { if (this.mort) return; const g = this.g; let l = NOMS.indexOf(L); const dir = l === 4 ? 'nuages' : L, cle = [L, x.toFixed(3), vue.map(v => v.toFixed(6)), Math.round(quand / 6e4), w, h, !!orx, !!rad, !!RAD].join(); if (!this.neuf && cle === this.cle && !window.ANIM && !window.ANIMJEU) return; this.cle = cle; this.neuf = false;
-    x = Math.max(1, Math.min(DB.nh, x)); let [A, B, a, u, nA] = this.paire(dir, x), R = l === 4 ? this.paire('pluie', x) : [null, null, -9, 0, 1]; if (l === 4 && R[2] < 0) a = -9;
-    const rd = rad && (l === 0 || l === 4) && RAD ? this.radar(quand) : null;   // mode radar : la pluie observée remplace la prévision
-    if (rd) { [A, B, a, u, nA] = rd; l = 0; this.radarVu = true; } else this.radarVu = false;
-    const T = this.fond('terrain.webp'), nu = l === 1 || l === 4, J = nu ? this.fond('jour.jpg') : null, N = nu ? this.fond('lumieres.jpg') : null; if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; } g.viewport(0, 0, w, h); if (!T || (nu && !J)) { g.clearColor(.018, .066, .098, 1); g.clear(g.COLOR_BUFFER_BIT); return; } this.fondPret = true;
+  dessine(L, x, vue, quand, w, h, orx, rad) { if (this.mort) return; const g = this.g; let l = NOMS.indexOf(L); const dir = l === 4 ? 'nuages' : L, cle = [L, x.toFixed(3), vue.map(v => v.toFixed(6)), Math.round(quand / 6e4), w, h, !!orx, String(rad), !!RAD, SAT ? SAT.dir : '', NOB ? NOB.dir : ''].join(); if (!this.neuf && cle === this.cle && !window.ANIM && !window.ANIMJEU) return; this.cle = cle; this.neuf = false;
+    x = Math.max(1, Math.min(DB.nh, x)); const vs = rad === 'sat' && SAT;   // mode satellite : les images observées remplacent la prévision (rien d'autre n'est chargé)
+    let [A, B, a, u, nA] = vs ? this.sat(quand) : this.paire(dir, x), R = l === 4 && !vs ? this.paire('pluie', x) : [null, null, -9, 0, 1]; if (l === 4 && R[2] < 0) a = -9; if (vs) l = 5;
+    const rd = rad && rad !== 'sat' && (l === 0 || l === 4) && RAD ? this.radar(quand) : null;   // mode radar : la pluie observée remplace la prévision
+    // mode Observé (couche Pluie et nuages) : pluie du radar + nuages observés, dessinés comme les nuages prévus
+    const nb = rd && l === 4 && NOB ? this.nobs(quand) : null;
+    let uv = null; if (rd && nb) { R = rd; [A, B, uv] = nb; a = -9; u = rd[3]; nA = 4; } else if (rd) { [A, B, a, u, nA] = rd; l = 0; } this.radarVu = !!(rd || vs);
+    const T = this.fond('terrain.webp'), nu = l === 1 || l === 4 || l === 5, J = nu ? this.fond('jour.jpg') : null, N = nu ? this.fond('lumieres.jpg') : null; if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; } g.viewport(0, 0, w, h); if (!T || (nu && !J)) { g.clearColor(.018, .066, .098, 1); g.clear(g.COLOR_BUFFER_BIT); return; } this.fondPret = true;
     [A || this.vide, B || this.vide, a > 0 ? this.flux(a - 1) : this.vide, T, J || this.vide, N || this.vide, this.pal[l] || this.vide, R[0] || this.vide, R[1] || this.vide, this.pal[0]].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
     const TT = (l === 0 || l === 4) ? this.paire('temp', Math.max(1, Math.min(DB.nh, x))) : [null, null, -9, 0, 0]; [TT[0] || this.vide, TT[1] || this.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE10 + i); g.bindTexture(g.TEXTURE_2D, t); }); g.uniform1f(this.U('ut'), TT[3]); g.uniform1f(this.U('nt'), TT[0] ? TT[4] : 0); g.uniform1f(this.U('tm'), (window.ANIM_T != null ? window.ANIM_T : (window.ANIM || window.ANIMJEU) ? performance.now() / 1000 : quand / 6e4 % 1e4)); g.uniform1f(this.U('px'), vue[2] / w);
     const dt = new Date(quand), hu = dt.getUTCHours() + dt.getUTCMinutes() / 60, an = (quand - Date.UTC(dt.getUTCFullYear(), 0, 0)) / 864e5, de = -23.44 * Math.cos(2 * Math.PI * (an + 10) / 365) * Math.PI / 180;
-    g.uniform4f(this.U('vue'), ...vue); g.uniform1f(this.U('u'), u); g.uniform1f(this.U('n'), nA); g.uniform1f(this.U('n2'), R[4]); g.uniform1f(this.U('ox'), orx ? 1 : 0); g.uniform1f(this.U('cs'), Math.round(22 * Math.min(2, devicePixelRatio || 1))); g.uniform2f(this.U('sol'), hu, de); g.uniform1i(this.U('L'), l); g.uniform2f(this.U('fl'), 0, a > 0 && l !== 2 && l !== 3 && FLX ? 1 : 0); g.drawArrays(g.TRIANGLES, 0, 3); if (A && (a > -9 || this.radarVu)) this.pret = true; }
+    g.uniform4f(this.U('vue'), ...vue); g.uniform1f(this.U('u'), u); g.uniform1f(this.U('uv'), uv == null ? u : uv); g.uniform1f(this.U('n'), nA); g.uniform1f(this.U('n2'), R[4]); g.uniform1f(this.U('ox'), orx ? 1 : 0); g.uniform1f(this.U('cs'), Math.round(22 * Math.min(2, devicePixelRatio || 1))); g.uniform2f(this.U('sol'), hu, de); g.uniform1i(this.U('L'), l); g.uniform2f(this.U('fl'), 0, a > 0 && l !== 2 && l !== 3 && FLX ? 1 : 0); g.drawArrays(g.TRIANGLES, 0, 3); if (A && (a > -9 || this.radarVu)) this.pret = true; }
 }
 // valeur sous un point, dans l'unité de la couche
-function valeur(L, x, px, py, q) { const rk = RAD && q && (L === 'pluie') ? (() => { const T = RAD.t; let k = 0; while (k < T.length - 1 && Math.abs(T[k + 1] - q) < Math.abs(T[k] - q)) k++; return k + 1; })() : 0; const h = Math.max(1, Math.min(DB.nh, Math.round(x))), b = rk ? image('radar', rk) : image(L === 'risque' ? 'pluie' : L, h); if (!b) return null; const np = Math.max(1, Math.round(b.height / (b.width * .625))), v = (k, n) => pixel(b, px, py, k, n === 1 ? np : n)[0];
+function valeur(L, x, px, py, q) { if (L === 'nuages' && q && NOB) { const c = nobsChoix(q); if (c) { const b = image(NOB.dir, c.k + 1); if (!b) return null; const v = j => pixel(b, px, py, j, 4)[0]; return 100 * (1 - (1 - v(0) / 255) * (1 - v(1) / 255)); } }
+  const rk = RAD && q && (L === 'pluie') ? (() => { const T = RAD.t; let k = 0; while (k < T.length - 1 && Math.abs(T[k + 1] - q) < Math.abs(T[k] - q)) k++; return k + 1; })() : 0; const h = Math.max(1, Math.min(DB.nh, Math.round(x))), b = rk ? image('radar', rk) : image(L === 'risque' ? 'pluie' : L, h); if (!b) return null; const np = Math.max(1, Math.round(b.height / (b.width * .625))), v = (k, n) => pixel(b, px, py, k, n === 1 ? np : n)[0];
 
   if (L === 'temp') { let t = v(0, 1) / 3.6 - 25; if (TER) { const d = pixel(TER, px, py); if (d[2] > 70) t -= (d[1] - 128) * 6 * .0065; } return t; } if (L === 'vent') return [v(0, 3) / 1.25, (v(1, 3) - 128) / 3.6 * 3.6, (v(2, 3) - 128) / 3.6 * 3.6]; if (L === 'pluie') { const q = v(0, 1) / 252; return q < .08 ? 0 : .06 * Math.pow(1000, q); } if (L === 'risque') return np < 2 ? 0 : v(1, np) / 255; return 100 * (1 - (1 - v(0, 4) / 255) * (1 - v(1, 4) / 255)); }
 const CH = {}; // vent en grille légère, pour les filets
@@ -153,5 +172,24 @@ const ORC = {}; function orage(h, b) { h = Math.round(h); let o = ORC[h];
       const d = x.getImageData(0, H2, W, H - H2).data, r = new Uint8Array(W * (H - H2)); for (let k = 0; k < r.length; k++) r[k] = d[k * 4]; o = ORC[h] = { W, H: H - H2, r }; } catch (e) { return false; } }
   const X0 = Math.max(0, Math.floor((b ? b[0] : 0) * o.W)), X1 = Math.min(o.W, Math.ceil((b ? b[2] : 1) * o.W)), Y0 = Math.max(0, Math.floor((b ? b[1] : 0) * o.H)), Y1 = Math.min(o.H, Math.ceil((b ? b[3] : 1) * o.H));
   for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (o.r[y * o.W + x] > 64) return true; return false; }
-return { Carte, valeur, champ, progres, orage, radar: () => RAD, surRadar: f => { RCB.push(f); if (RAD) f(); }, chargeRadar() { if (DB.radar) return DB.radar; return (DB.radar = fetch('d/radar.json' + VER, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(o => { if (!o || !o.t || !o.t.length) return; o.i.forEach((b, k) => { brut['radar' + (k + 1)] = new Blob([Uint8Array.from(atob(b), x => x.charCodeAt(0))], { type: 'image/webp' }); }); RAD = { t: o.t.map(Date.parse), obs: o.obs || o.t.length }; const n = RAD.obs; return new Promise(res => { const t0 = performance.now(), go = () => (image('radar', n) && image('radar', Math.max(1, n - 1))) || performance.now() - t0 > 4000 ? res() : setTimeout(go, 40); go(); }).then(() => { dit(); RCB.forEach(f => f()); return RAD; }); }).catch(() => null)); }, init(nh, v) { DB.nh = nh; VER = v; fetch('d/flux.webp' + v).then(r => r.blob()).then(bmp).then(b => { FLX = b; dit(); }).catch(console.warn); }, lu: dir => Object.keys(brut).some(k => k.startsWith(dir)) };
+// satellite (d/sat.json) : 12 images des 3 dernières heures, rechargées au plus toutes les 10 min ; null si rien de récent
+let SATG = 0; const chargeSat = () => { if (DB.sat && Date.now() - DB.satT < 6e5) return DB.sat; DB.satT = Date.now();
+  return (DB.sat = fetch('d/sat.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(o => { const F = o && Array.isArray(o.frames) ? o.frames.filter(f => f && f.f && Date.parse(f.t)).sort((a, b) => Date.parse(a.t) - Date.parse(b.t)) : [];
+    if (!F.length || Date.now() - Date.parse(F[F.length - 1].t) > 108e5) return null; if (SAT && SAT.cle === F.map(f => f.t).join()) return SAT;
+    const dir = 'sat' + ++SATG + '_'; return Promise.all(F.map(f => fetch('d/' + f.f + '?t=' + f.t.replace(/\W/g, '')).then(r => r.ok ? r.blob() : null).catch(() => null))).then(L => { const ok = F.filter((f, k) => L[k]); if (!ok.length) return null; L.filter(Boolean).forEach((b, k) => { brut[dir + (k + 1)] = b; });
+      const S = { t: ok.map(f => Date.parse(f.t)), obs: ok.length, dir, cle: F.map(f => f.t).join() }, n = ok.length;
+      return new Promise(res => { const t0 = performance.now(), go = () => (image(dir, n) && image(dir, Math.max(1, n - 1))) || performance.now() - t0 > 4000 ? res() : setTimeout(go, 40); go(); }).then(() => { SAT = S; dit(); return SAT; }); }); }).catch(() => null)); };
+// nuages observés (liste « nuages » de sat.json) : images 4 panneaux comme les nuages prévus ; liste vide ou null = on les oublie
+// image(s) de nuages pour l'instant q (ms) : a, b = les deux images qui l'encadrent (écart ≤ 45 min), u = fondu doux de a vers b (0 près de a, 1 près de b),
+// k = celle qui domine (c'est son heure qu'on annonce) ; hors de la liste, la plus proche à moins de 40 min ; t, estime, base : de l'image k
+const nobsChoix = q => { if (!NOB) return null; const T = NOB.t, n = T.length; let a = 0; while (a < n - 1 && T[a + 1] <= q) a++; let b = a, u = 0;
+  if (q > T[a] && a < n - 1 && T[a + 1] - T[a] <= 27e5) { b = a + 1; const f = (q - T[a]) / (T[b] - T[a]), x = Math.max(0, Math.min(1, (f - .15) / .7)); u = x * x * (3 - 2 * x); }
+  else { if (a < n - 1 && Math.abs(T[a + 1] - q) < Math.abs(T[a] - q)) a = a + 1; b = a; if (Math.abs(T[a] - q) > 24e5) return null; }
+  const k = u < .5 ? a : b, e = NOB.f[k] || {}; return { a, b, u, k, t: T[k], estime: !!e.estime, base: e.estime && Date.parse(e.base) ? Date.parse(e.base) : null }; };
+let NOBG = 0; const chargeNuagesObs = L => { L = (L || []).filter(f => f && f.f && Date.parse(f.t)).sort((a, b) => Date.parse(a.t) - Date.parse(b.t)); L = L.filter(f => !f.estime || !L.some(r => !r.estime && Date.parse(r.t) === Date.parse(f.t))); if (!L.length) { NOB = null; dit(); return Promise.resolve(null); }
+  const cle = L.map(f => f.t).join(); if (NOB && NOB.cle === cle) return Promise.resolve(NOB); if (DB.nob && DB.nob.cle === cle) return DB.nob.p; const dir = 'satn' + ++NOBG + '_';
+  const p = Promise.all(L.map(f => fetch('d/' + f.f + '?t=' + f.t.replace(/\W/g, '')).then(r => r.ok ? r.blob() : null).catch(() => null))).then(B => { const ok = L.filter((f, k) => B[k]); if (!ok.length) { NOB = null; return null; }
+    B.filter(Boolean).forEach((b, k) => { brut[dir + (k + 1)] = new Blob([b], { type: 'image/webp' }); }); NOB = { t: ok.map(f => Date.parse(f.t)), f: ok, dir, cle }; dit(); return NOB; });
+  DB.nob = { cle, p }; return p; };
+return { Carte, valeur, champ, progres, orage, radar: () => RAD, sat: () => SAT, chargeSat, nobs: () => NOB, nobsChoix, chargeNuagesObs, surRadar: f => { RCB.push(f); if (RAD) f(); }, chargeRadar() { if (DB.radar) return DB.radar; return (DB.radar = fetch('d/radar.json' + VER, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(o => { if (!o || !o.t || !o.t.length) return; o.i.forEach((b, k) => { brut['radar' + (k + 1)] = new Blob([Uint8Array.from(atob(b), x => x.charCodeAt(0))], { type: 'image/webp' }); }); RAD = { t: o.t.map(Date.parse), obs: o.obs || o.t.length }; const n = RAD.obs; return new Promise(res => { const t0 = performance.now(), go = () => (image('radar', n) && image('radar', Math.max(1, n - 1))) || performance.now() - t0 > 4000 ? res() : setTimeout(go, 40); go(); }).then(() => { dit(); RCB.forEach(f => f()); return RAD; }); }).catch(() => null)); }, init(nh, v) { DB.nh = nh; VER = v; fetch('d/flux.webp' + v).then(r => r.blob()).then(bmp).then(b => { FLX = b; dit(); }).catch(console.warn); }, lu: dir => Object.keys(brut).some(k => k.startsWith(dir)) };
 })();

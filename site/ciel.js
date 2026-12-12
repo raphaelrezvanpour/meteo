@@ -3,22 +3,24 @@
 (function () {
   'use strict';
   var W = 390, MH = 84, AM = '#F2A21C';
-  var KINDS = ['soleil', 'eclaircies', 'averses', 'averses_neige', 'couvert', 'brouillard', 'pluie', 'orage', 'neige', 'mele'];
+  var KINDS = ['soleil', 'passages', 'eclaircies', 'averses', 'averses_neige', 'couvert', 'brouillard', 'pluie', 'orage', 'neige', 'mele'];
 
   // couverture nuageuse (0 = ciel bleu, 1 = tout gris)
-  var CL = { soleil: 0, eclaircies: .35, averses: .45, averses_neige: .45, couvert: .95, brouillard: .8, pluie: .85, orage: 1, neige: .85, mele: .9 };
+  var CL = { soleil: 0, passages: .17, eclaircies: .35, averses: .45, averses_neige: .45, couvert: .95, brouillard: .8, pluie: .85, orage: 1, neige: .85, mele: .9 };
   // secondes pour un tour de nuages
-  var VIT = { soleil: 150, eclaircies: 130, averses: 95, averses_neige: 110, couvert: 210, brouillard: 260, pluie: 170, orage: 80, neige: 190, mele: 160 };
+  var VIT = { soleil: 150, passages: 140, eclaircies: 130, averses: 95, averses_neige: 110, couvert: 210, brouillard: 260, pluie: 170, orage: 80, neige: 190, mele: 160 };
   // inclinaison (dx par dy), durée d'un cycle (s)
   var VENT = { pluie: [.3, .9], averses: [.5, .8], orage: [.75, .55], mele: [.4, .85], neige: [.35, 3.4], averses_neige: [.3, 3.0] };
   // voile de lisibilité (voile2.json, puis voile.json pour le jour)
-  var VOILE2 = { 'soleil/jour': .227, 'pluie/aube': .075, 'neige/aube': .075, 'mele/aube': .073, 'eclaircies/aube': .167, 'soleil/aube': .261, 'averses/jour': .305, 'averses/aube': .167, 'averses_neige/jour': .376, 'averses_neige/aube': .167, 'brouillard/aube': .148 };
+  var VOILE2 = { 'soleil/jour': .227, 'passages/jour': .3, 'passages/aube': .2, 'pluie/aube': .075, 'neige/aube': .075, 'mele/aube': .073, 'eclaircies/aube': .167, 'soleil/aube': .261, 'averses/jour': .305, 'averses/aube': .167, 'averses_neige/jour': .376, 'averses_neige/aube': .167, 'brouillard/aube': .148 };
   var VOILE = { pluie: .157, averses: .262, orage: 0, neige: .304, mele: .174, couvert: .251, brouillard: .452, eclaircies: .385, soleil: .155, aube: .174, nuit: 0 };
 
   function pal(sky, far, mid, front, snow, mist, cloud, nc, cr) { return { sky: sky, far: far, mid: mid, front: front, snow: snow, mist: mist, cloud: cloud, nc: nc, cr: cr }; }
   var PAL = {
     pluie: pal(['#465668', '#6F8095', '#A3B0C0'], '#8794A6', '#5D6C80', '#45546A', '#DDE4EC', '#C9D2DD', ['#5B6A7E', '#7A899C', '#9AA7B7'], 30, [22, 48]),
     soleil: pal(['#1456AE', '#3A80D4', '#A6CBF0'], '#8CAED7', '#4D79AE', '#386294', '#FFFFFF', '#D8E8F7', ['#FFFFFF', '#F3F8FD', '#E6EFF9'], 4, [12, 22]),
+    // passages nuageux : ciel du beau temps, quelques petits nuages
+    passages: pal(['#1A5CB2', '#4489D6', '#ACCDF0'], '#8FB0D7', '#5079AF', '#3B6596', '#FFFFFF', '#DAE9F7', ['#FFFFFF', '#F1F6FB', '#E1EAF4'], 7, [14, 28]),
     eclaircies: pal(['#2462B8', '#5A93D8', '#B2D0F0'], '#93B1D6', '#5A80B0', '#456B98', '#FFFFFF', '#DDEAF7', ['#FFFFFF', '#EEF3F9', '#D9E2EC'], 13, [18, 36]),
     couvert: pal(['#5C6775', '#7F8996', '#ABB3BE'], '#6F7A88', '#4F5A68', '#3C4654', '#E4E8ED', '#C7CDD4', ['#7C8796', '#959FAC', '#ACB4BF'], 34, [26, 52]),
     brouillard: pal(['#929BA6', '#B6BDC5', '#D5D9DE'], '#B9BFC7', '#A4ABB4', '#929AA4', '#EEF0F3', '#EEF1F4', ['#C2C8CF', '#CDD2D8', '#D8DCE0'], 10, [30, 56]),
@@ -481,6 +483,8 @@
         if (lum === 'nuit') return svg24(44, '<path d="M19 14.8A7.6 7.6 0 0 1 9.2 5a7.6 7.6 0 1 0 9.8 9.8z" fill="#F4ECD3"/>');
         if (lum === 'aube') return svg24(48, '<path d="M5.5 16a6.5 6.5 0 0 1 13 0z" fill="' + AM + '"/><path d="M2.5 19h19M12 4v3.5M5 8.5l1.7 1.7M19 8.5l-1.7 1.7" stroke="' + AM + '" stroke-width="1.7" stroke-linecap="round"/>');
         return svg24(50, '<circle cx="12" cy="12" r="4.4" fill="' + AM + '"/><g stroke="' + AM + '" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.8v2.2M12 19v2.2M2.8 12h2.2M19 12h2.2M5.5 5.5l1.5 1.5M17 17l1.5 1.5M5.5 18.5L7 17M17 7l1.5-1.5"/></g>');
+      case 'passages': // soleil (ou lune) bien visible, petit nuage devant
+        return svg24(52, (lum === 'nuit' ? '<path d="M15.6 12.4A6.4 6.4 0 0 1 7.6 4.4a6.4 6.4 0 1 0 8 8z" fill="#F4ECD3"/>' : '<circle cx="10" cy="9.6" r="4.2" fill="' + AM + '"/><g stroke="' + AM + '" stroke-width="1.6" stroke-linecap="round"><path d="M10 2.4v1.7M10 15.1v1.7M2.8 9.6h1.7M15.5 9.6h1.7M4.9 4.5l1.2 1.2M13.9 4.5l-1.2 1.2M4.9 14.7l1.2-1.2"/></g>') + '<path transform="translate(10.2 9.8) scale(.62)" d="M6.6 15.2a4 4 0 0 1-.3-8 5.4 5.4 0 0 1 10.2 1.4 3.3 3.3 0 0 1 .6 6.6z" fill="#F4F7FB"/>');
       case 'eclaircies': return nb('', astre);
       case 'averses': return nb(gout([9.6, 14.2]), astre);
       case 'averses_neige': return nb(floc([10, 15]), astre);
@@ -540,8 +544,9 @@
   function kindOf(icon, cc) {
     switch (icon) {
       case 'soleil': case 'nuit': return 'soleil';
+      case 'passages': case 'nuitpassages': return 'passages';
       case 'eclaircies': return 'eclaircies';
-      case 'nuitnuages': return cc > .68 ? 'couvert' : 'eclaircies';
+      case 'nuitnuages': return cc > .7 ? 'couvert' : 'eclaircies';
       case 'nuages': return 'couvert';
       case 'pluie1': case 'pluie2': case 'pluie3': return 'pluie';
       case 'averse': case 'nuitpluie': return 'averses';
