@@ -557,6 +557,10 @@ def main():
             o['courbe'] = dict(pas=3, clim=Lr(clim) if clim is not None else None, rec=Lr(rec), rec_an=rec_bas, max=Lr(recmax), max_an=rec_haut, y=y_,
                                ans={str(y): Lr(SR[y][::3]) for y in sorted(SR) if y < an and np.isfinite(SR[y]).sum() > 100},
                                src='Rutgers Global Snow Lab (hebdomadaire, interpolé au jour)')
+            # records pour la date du jour : année la plus enneigée et la moins enneigée à cette date
+            jj = min(j, Mh.shape[1] - 1); col = Mh[:, jj]
+            if np.isfinite(col).any():
+                o['courbe']['rec_haut_an'] = int(hist_y[int(np.nanargmax(col))]); o['courbe']['rec_bas_an'] = int(hist_y[int(np.nanargmin(col))])
     except Exception as e: log('courbes : échec', e); traceback.print_exc()
     # --- cartes
     FICH = ['jour.json']

@@ -32,7 +32,7 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
                   "pc": 77, "pc_hab": 74,       // % de la région sous la neige, aujourd'hui / d'habitude
                   "zoom": {"x": 56.4, "y": 74.6, "k": 2.0}}],   // centre (% de l'image) et facteur de zoom CSS
      "courbe": {"pas": 3,                       // ans[…] : une valeur tous les 3 jours (jour 0, 3, 6 …)
-                "clim": [365], "rec": [365], "rec_an": 2018, "max": [365], "max_an": 1978,
+                "clim": [365], "rec": [365], "rec_an": 2018, "max": [365], "max_an": 1978, "rec_haut_an": 1985, "rec_bas_an": 1980,   // année la plus / la moins enneigée à la date du jour
                 "y": [jusqu'à aujourd'hui, une valeur par jour, millions de km²],
                 "ans": {"1967": [122 valeurs], "…": []},
                 "src": "Rutgers Global Snow Lab (hebdomadaire, interpolé au jour)"},
