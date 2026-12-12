@@ -1,7 +1,7 @@
 """Nuages observés par satellite (EUMETSAT, EUMETView WMS, sans clé). Usage : python outils/satellite.py [dossier]  (défaut radar/, ou SAT_DIR)
 - sat.webp (sans perte), grille équirectangulaire BB au pas de 0,02° : R = nuages (toutes couches) 0-255, fraction lissée ~5 km ;
   G = nuages bas (sommet < 2 500 m) 0-255 ; B = 255 si donnée valide. Masque nuageux MSG (msg_fes:clm) + hauteur du sommet (msg_fes:cth) ;
-  la nuit (soleil sous -3° au point), les brouillards / nuages bas vus par le RGB « Fog / Low Clouds » (msg_fes:rgb_fog) s'ajoutent.
+  la nuit (soleil sous -5° au point), les brouillards / nuages bas vus par le RGB « Fog / Low Clouds » (msg_fes:rgb_fog) s'ajoutent.
 - satn/<HHMM>.webp : 12 dernières échéances (15 min, 3 h) au format des cartes nuages prévues (collecte.py, ecrire('nuages')) : 4 panneaux
   1500 x 938 empilés, Mercator sur l'emprise des cartes ; 0 = nuages bas, 1 = moyens/hauts combinés, 2 = clip((295 - BT) * 3) (IR 10,5 µm MTG),
   3 = 255 si donnée valide.
@@ -117,10 +117,14 @@ def decode_cth(a):
     z = CTH[proche(a[..., :3], CTH[:, :3]), 3].astype('f4'); z[a[..., 3] == 0] = np.nan; return z
 
 def brouillard_nuit(a):
-    """RGB Fog / Low Clouds (nuit) : brouillard et nuages bas d'eau en teintes aqua / vert pâle (G fort, R faible), cf. guide EUMETrain
-    (Night Microphysics RGB) ; le sol clair est rose ou bleu (G faible), les nuages de glace rouge brun ou bleu foncé."""
+    """RGB « Fog / Low Clouds » d'EUMETView, la nuit. Couleurs relevées le 12/12/2026 à 16 h UTC (classes clm + cth) :
+    nuages bas gris neutre ~(131-143, 133-136, 122-129), nuages moyens beige ~(153, 133, 105), sol clair rose ~(156, 103, 142),
+    mer claire bleue ~(116, 127, 217), nuages hauts violet sombre. Brouillard / nuage bas d'eau : vert au moins égal au rouge (à 5 près),
+    vert > 115 et bleu pas au-dessus du vert (+20) ; on ne garde que les plages cohérentes (au moins 70 % de pixels semblables
+    alentour, ~6 km), pour ne pas prendre des bords de nuages ou du sol pour du brouillard."""
     r, g, b = [a[..., i].astype('f4') for i in range(3)]
-    return (a[..., 3] > 0) & (g > 140) & (g > r + 40) & (b > 90)
+    d = (a[..., 3] > 0) & (g >= r - 5) & (g > 115) & (b < g + 20)
+    return d & (cv2.GaussianBlur(d.astype('f4'), (0, 0), 3) > .7)
 
 def lisse(x, v, s=1.2):
     """Fraction lissée en ignorant les pixels non valides (s : écart type en pixels)."""
@@ -142,7 +146,7 @@ def champs(t, g, nom=''):
     nuage, valide, mer = decode_clm(a)
     z = decode_cth(h) if h is not None else np.full(nuage.shape, np.nan, 'f4')
     bas = nuage & (z < BAS); haut = nuage & (z >= HAUT); moyen = nuage & ~bas & ~haut     # sommet inconnu : compté en nuage moyen
-    nuit = hauteur_soleil(t, g.lat[:, None], g.lon[None, :]) < -3; ajout = np.zeros_like(nuage); f = None
+    nuit = hauteur_soleil(t, g.lat[:, None], g.lon[None, :]) < -5     # 3,9 µm encore éclairé au crépuscule; ajout = np.zeros_like(nuage); f = None
     if nuit.any() and reste() > 15:
         try:
             f, bf = getmap('msg_fes:rgb_fog', t, g)
