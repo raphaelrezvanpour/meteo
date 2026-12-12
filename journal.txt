@@ -1,0 +1,18 @@
+/home/runner/work/meteo/meteo/outils/neige.py:336: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  aujourdhui = dt.date.fromisoformat(os.environ['NEIGE_DATE']) if os.environ.get('NEIGE_DATE') else dt.datetime.utcnow().date()
+[   2.4 s] pas encore d’IMS pour le 2026-12-12
+[   2.5 s] dernier jour IMS : 2026-12-11 classes {0: 258403, 1: 501049, 2: 190586, 3: 17421, 4: 81117}
+[   2.5 s] grille IMS (cache) : {'lon0': 100, 'fl': 0, 'mi': 1, 'cell': 23.684997, 'n': 1024}
+[   2.7 s] série : 406 jours gardés, 0 à calculer
+[   2.7 s] années passées (cache) : 28
+[   3.1 s] Rutgers (wkcov.nhland.txt) : 3102 semaines, (1966, 40) → (2026, 48) ; exemple de ligne : '1966  40  15187919'
+[   3.1 s] coefficients IMS → Rutgers : {'nh': 1.22, 'nh_gl': 1.046} {'nh': 56, 'nh_gl': 56}
+/home/runner/work/meteo/meteo/outils/neige.py:452: RuntimeWarning: Mean of empty slice
+  clim = np.nanmean(M, axis=0) if len(M) else None
+[   3.1 s] surface du 2026-12-11 : 44.56 M km² (brut 42.58, coef 1.046, base nh_gl) ; écart 1.1685725988552065 ; hier 339209.87961787457 ; semaine 5046846.399325798 ; rang 12/61 (grande)
+[   3.2 s] nouveauté : {'sens': 'gagne', 'aire': 200874.60183630366, 'la': 41.528154404026175, 'lo': 107.56375143228587, 'lieu': 'la Mongolie'}
+/home/runner/work/meteo/meteo/outils/neige.py:556: RuntimeWarning: All-NaN slice encountered
+  rec = np.nanmin(Mh, axis=0); recmax = np.nanmax(Mh, axis=0)
+[   4.9 s] cartes : 50 Ko et 98 Ko
+[   7.2 s] animation : 30 images, 432 Ko
+[   7.2 s] jour.json écrit (53 Ko)
