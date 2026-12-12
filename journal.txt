@@ -1,0 +1,29 @@
+[   0.1 s] maintenant (UTC) : 2026-12-12T16:00:00+00:00
+[   0.1 s] grille 34×47 = 1598 points au pas de 1.5° ; 49 villes
+[   0.1 s] CAMS (Open-Meteo) : grille
+[   1.1 s]   air-quality-api.open-meteo.com : 100/1598 points
+[  12.5 s]   air-quality-api.open-meteo.com : 200/1598 points
+[  24.0 s]   air-quality-api.open-meteo.com : 300/1598 points
+[  35.5 s]   air-quality-api.open-meteo.com : 400/1598 points
+[  46.9 s]   air-quality-api.open-meteo.com : 500/1598 points
+[  58.4 s]   air-quality-api.open-meteo.com : 600/1598 points
+[  69.7 s]   air-quality-api.open-meteo.com : 700/1598 points
+[  81.1 s]   air-quality-api.open-meteo.com : 800/1598 points
+[  92.4 s]   air-quality-api.open-meteo.com : 900/1598 points
+[ 103.7 s]   air-quality-api.open-meteo.com : 1000/1598 points
+[ 115.1 s]   air-quality-api.open-meteo.com : 1100/1598 points
+[ 126.4 s]   air-quality-api.open-meteo.com : 1200/1598 points
+[ 137.8 s]   air-quality-api.open-meteo.com : 1300/1598 points
+[ 149.1 s]   air-quality-api.open-meteo.com : 1400/1598 points
+[ 160.4 s]   air-quality-api.open-meteo.com : 1500/1598 points
+[ 171.8 s]   air-quality-api.open-meteo.com : 1598/1598 points
+[ 171.8 s] CAMS (Open-Meteo) : villes
+[ 171.9 s]   air-quality-api.open-meteo.com : 49/49 points
+[ 172.0 s] pluie : prévisions Embellie (AROME 2026-12-12T12:00:00Z, IFS 2026-12-12T00:00:00Z), 83 % des heures couvertes
+[ 172.0 s] cases sans valeur sur la grille : 0.0 %
+[ 172.0 s] 144 heures, maintenant = 12/12 16 h UTC (indice 40), prévision utile jusqu’au 16/12 23 h
+[ 172.0 s] France maintenant : moyenne 0, max 0 µg/m³ (Nantes), 0 villes ≥ 50 ; 0 épisode(s)
+[ 174.8 s] cartes « maintenant » : {'maintenant': (1000, 894), 'hd': (2000, 1789)}
+[ 177.2 s] animation : 35 images, 0.99 Mo
+[ 177.2 s] jour.json écrit : « Pas de sable du Sahara en vue sur la France » — état calme, 35 images, 49 villes, 0 épisode(s), jours de sable 2026 : 36
+[ 177.2 s] fini en 177 s
