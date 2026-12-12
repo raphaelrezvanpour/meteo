@@ -6,7 +6,7 @@
   1500 x 938 empilés, Mercator sur l'emprise des cartes ; 0 = nuages bas, 1 = moyens/hauts combinés, 2 = clip((295 - BT) * 3) (IR 10,5 µm MTG),
   3 = 255 si donnée valide.
 - sat/<HHMM>.webp : 12 images d'affichage brutes (le jour Geo Colour MTG, la nuit infrarouge 10,5 µm MTG en niveaux de gris).
-Chaque étape est protégée : un échec est journalisé et n'empêche pas le reste. Durée bornée (SAT_LIMITE, 100 s)."""
+Chaque étape est protégée : un échec est journalisé et n'empêche pas le reste. Durée bornée (SAT_LIMITE, 90 s)."""
 import datetime as dt, io, json, math, os, re, shutil, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, requests, cv2
@@ -24,8 +24,9 @@ BAS, HAUT = 2500, 6500         # sommet des nuages bas ; au-dessus de HAUT : nua
 NFR = 12                       # échéances gardées (3 h)
 TMIN, TMAX = 190., 301.        # IR 10,5 µm (style niveaux de gris) : valeur 1 (blanc) -> TMIN, 255 (noir) -> TMAX, linéaire (à recaler)
 BRUT = os.environ.get('SAT_BRUT', '1') == '1'     # garde des images brutes dans sat_brut/ (contrôle)
-T0 = time.time(); LIMITE = float(os.environ.get('SAT_LIMITE', 100))
+T0 = time.time(); LIMITE = float(os.environ.get('SAT_LIMITE', 90))
 S = requests.Session(); S.headers['User-Agent'] = 'Embellie-meteo/1.0 (site meteo non commercial)'
+S.mount('https://', requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=16))
 iso = lambda t: t.strftime('%Y-%m-%dT%H:%MZ')
 def log(*a): print('satellite :', *a, flush=True)
 def reste(): return LIMITE - (time.time() - T0)
@@ -121,9 +122,15 @@ def brouillard_nuit(a):
     return (a[..., 3] > 0) & (g > 140) & (g > r + 40) & (b > 90)
 
 def lisse(x, v, s=1.2):
-    """Fraction lissée (~5 km) en ignorant les pixels non valides."""
+    """Fraction lissée en ignorant les pixels non valides (s : écart type en pixels)."""
     x = (x * v).astype('f4'); v = v.astype('f4'); f = lambda z: cv2.GaussianBlur(z, (0, 0), s)
     return np.where(v > 0, f(x) / np.maximum(f(v), 1e-3), 0)
+
+def fractions(c, s1, s2):
+    """Nébulosité totale lissée finement (bords du masque nuageux, ~3-4 km) répartie entre bas / moyens / hauts selon leurs parts lissées
+    plus largement (la hauteur du sommet est calculée par blocs de ~3 x 3 pixels SEVIRI : sans ce lissage, des carrés de ~12 km)."""
+    v = c['valide']; tot = lisse(c['nuage'], v, s1); n2 = np.maximum(lisse(c['nuage'], v, s2), 1e-3)
+    return tot, {k: tot * np.clip(lisse(c[k], v, s2) / n2, 0, 1) for k in ('bas', 'moyen', 'haut')}
 
 def champs(t, g, nom=''):
     """clm + cth (+ RGB fog la nuit) à la date t sur la grille g -> dict de masques. Exception si le masque nuageux manque."""
@@ -150,9 +157,9 @@ def champs(t, g, nom=''):
                     f'valide {100 * valide.mean():.0f} %, nuit {100 * nuit.mean():.0f} % (brouillard ajouté {100 * ajout.sum() / nv:.1f} %)')
 
 def sat_webp(t):
-    c = champs(t, G4326, 'grille'); v = c['valide']
-    img = np.dstack([np.round(lisse(c['nuage'], v) * 255), np.round(lisse(c['bas'], v) * 255), v * 255]).astype('uint8')
-    Image.fromarray(img, 'RGB').save(f'{D}/sat.webp', 'webp', lossless=True, quality=100, method=4)
+    c = champs(t, G4326, 'grille'); v = c['valide']; tot, fr = fractions(c, 1.3, 3)      # pixel 0,02° ~ 1,5 x 2,2 km
+    img = np.dstack([np.round(tot * 255), np.round(fr['bas'] * 255), v * 255]).astype('uint8')
+    Image.fromarray(img, 'RGB').save(f'{D}/sat.webp.tmp', 'webp', lossless=True, quality=100, method=4)       # mis en place à la fin (avec sat.json)
     log('sat.webp', iso(t), ':', c['txt']); return dict(nuit_g=round(c['nuit_g'], 4), nuit=round(c['nuit'], 3))
 
 def ir_bt(t, mer=None):
@@ -169,12 +176,12 @@ def ir_bt(t, mer=None):
 def satn(t):
     """Une échéance observée au format des cartes nuages prévues -> satn/<HHMM>.webp."""
     c = champs(t, GMERC); v = c['valide']; up = lambda x: cv2.resize(x.astype('f4'), (FW, FH), interpolation=cv2.INTER_LINEAR)
-    lo, mo, hi = (up(lisse(c[k], v)) * 255 for k in ('bas', 'moyen', 'haut'))
+    _, fr = fractions(c, 1.5, 4); lo, mo, hi = (up(fr[k]) * 255 for k in ('bas', 'moyen', 'haut'))      # pixel ~2,3 km
     try: bt = ir_bt(t, c['mer']); BT = np.clip((295 - np.nan_to_num(bt, nan=295)) * 3, 0, 255)
     except Exception as e: log('IR', repr(e)[:200]); BT = np.zeros((FH, FW), 'f4')
     P = [lo, 255 - (255 - mo) * (255 - .6 * hi) / 255, BT, up(v) * 255]
     a = np.vstack([np.clip(p, 0, 255) for p in P]).round().astype('uint8'); f = f'satn/{t:%H%M}.webp'
-    Image.fromarray(a).convert('RGB').save(f'{D}/{f}', quality=80, method=5)
+    Image.fromarray(a).convert('RGB').save(f'{D}/{f}.tmp', 'webp', quality=80, method=5); os.replace(f'{D}/{f}.tmp', f'{D}/{f}')
     log('satn', iso(t), ':', c['txt']); return dict(t=iso(t), f=f)
 
 # ---------- images d'affichage brutes ----------
@@ -195,53 +202,69 @@ def images(deja):
             if reste() < 5: log('image', iso(t), ': plus le temps'); break
             try:
                 a, _ = getmap(couche, t, GMERC, style, FW, FH, lin=True)
-                Image.fromarray(a).convert('RGB').save(f'{D}/{f}', 'webp', quality=75, method=4)
+                Image.fromarray(a).convert('RGB').save(f'{D}/{f}.tmp', 'webp', quality=75, method=4); os.replace(f'{D}/{f}.tmp', f'{D}/{f}')
                 log('image', iso(t), ty, couche, f'{os.path.getsize(f"{D}/{f}") // 1000} ko'); return dict(t=iso(t), f=f, type=ty)
             except Exception as e: log('image', repr(e)[:200])
         return None
-    with ThreadPoolExecutor(4) as ex: return [x for x in ex.map(une, T) if x]
+    return T, une
 
 def main():
+    """Les téléchargements tournent dans des fils ; à l'échéance (LIMITE), on écrit sat.json avec ce qui est prêt et on sort (os._exit)."""
     if BRUT: os.makedirs(f'{D}/sat_brut', exist_ok=True)
     elif os.path.isdir(f'{D}/sat_brut'): shutil.rmtree(f'{D}/sat_brut', ignore_errors=True)
+    for dos in ('sat', 'satn'):
+        for n in os.listdir(f'{D}/{dos}'):
+            if n.endswith('.tmp'): os.remove(f'{D}/{dos}/{n}')
     try: ancien = json.load(open(f'{D}/sat.json'))
     except Exception: ancien = {}
-    # 1. dernière image du masque nuageux (repli sur les précédentes) -> sat.webp
-    try: tc, pas = derniere('msg_fes:clm')
+    fin = lambda: T0 + LIMITE
+    ex = ThreadPoolExecutor(6)
+    # 1. dernières dates disponibles (masque nuageux MSG, images MTG)
+    fc, fg = ex.submit(derniere, 'msg_fes:clm'), ex.submit(images, {x['f']: x for x in ancien.get('frames', [])})
+    try: tc, pas = fc.result(timeout=30)
     except Exception as e:
         log('GetCapabilities clm', repr(e)[:150]); pas = 15; tc = dt.datetime.now(dt.timezone.utc).replace(second=0, microsecond=0); tc -= dt.timedelta(minutes=tc.minute % 15 + 15)
-    rn = None
-    for k in range(3):
-        t = tc - dt.timedelta(minutes=pas * k)
-        if reste() < 40: break
-        try: rn = (t, sat_webp(t)); break
-        except Exception as e: log('nuages', iso(t), repr(e)[:200])
-    if rn: tc = rn[0]
-    # 2. 12 échéances observées au format des cartes nuages (seules les nouvelles sont calculées)
+    # 2. sat.webp : dernière image (repli sur les précédentes), en priorité
+    def nuages():
+        for k in range(3):
+            t = tc - dt.timedelta(minutes=pas * k)
+            if reste() < 20: break
+            try: return t, sat_webp(t)
+            except Exception as e: log('nuages', iso(t), repr(e)[:200])
+    fn = ex.submit(nuages)
+    # 3. 12 échéances observées au format des cartes nuages (seules les nouvelles sont calculées, les plus récentes d'abord)
     vieux = {x['f']: x for x in ancien.get('nuages', [])}
-    T = [tc - dt.timedelta(minutes=pas * k) for k in range(NFR)]
     def une(t):
         f = f'satn/{t:%H%M}.webp'
         if f in vieux and vieux[f].get('t') == iso(t) and os.path.exists(f'{D}/{f}'): return vieux[f]
-        if reste() < 25: return None
+        if reste() < 20: return None
         try: return satn(t)
         except Exception as e: log('satn', iso(t), repr(e)[:200])
-    with ThreadPoolExecutor(3) as ex: nu = sorted([x for x in ex.map(une, T) if x], key=lambda x: x['t'])
-    # 3. images d'affichage brutes
-    try: fr = images({x['f']: x for x in ancien.get('frames', [])})
-    except Exception as e: log('images', repr(e)[:200]); fr = []
+    FN = [ex.submit(une, tc - dt.timedelta(minutes=pas * k)) for k in range(NFR)]
+    # 4. images d'affichage brutes
+    try: TF, unef = fg.result(timeout=30); FF = [ex.submit(unef, t) for t in TF]
+    except Exception as e: log('images', repr(e)[:200]); FF = []
+    def pret(f, t=0):
+        try: return f.result(timeout=max(.01, min(t, fin() - time.time())) if t else max(.01, fin() - time.time()))
+        except Exception: return None
+    rn = pret(fn); nu = sorted([x for x in map(pret, FN) if x], key=lambda x: x['t']); fr = sorted([x for x in map(pret, FF) if x], key=lambda x: x['t'])
     if not fr: fr = [x for x in ancien.get('frames', []) if os.path.exists(f'{D}/{x["f"]}')]
-    fr.sort(key=lambda x: x['t'])
+    if not nu: nu = [x for x in ancien.get('nuages', []) if os.path.exists(f'{D}/{x["f"]}')]
     for dos, L in (('sat', fr), ('satn', nu)):
         g = {x['f'] for x in L}
         for n in os.listdir(f'{D}/{dos}'):
-            if f'{dos}/{n}' not in g: os.remove(f'{D}/{dos}/{n}')
-    if rn: t, inf = rn; o = dict(t=iso(t), bbox=list(BB), w=SW, h=SH, img='sat.webp')
+            if f'{dos}/{n}' not in g and not n.endswith('.tmp'): os.remove(f'{D}/{dos}/{n}')
+    if rn: t, inf = rn; os.replace(f'{D}/sat.webp.tmp', f'{D}/sat.webp'); o = dict(t=iso(t), bbox=list(BB), w=SW, h=SH, img='sat.webp')
     elif ancien.get('img') and os.path.exists(f'{D}/sat.webp'): inf = {k: ancien.get(k) for k in ('nuit_g', 'nuit')}; o = {k: ancien.get(k) for k in ('t', 'bbox', 'w', 'h', 'img')}; log('nuages : on garde', o['t'])
     else: inf = {}; o = dict(t=None, bbox=list(BB), w=SW, h=SH, img=None)
     o.update(frames=fr, nuages=nu, source='EUMETSAT (MSG/MTG), EUMETView', **inf)
-    json.dump(o, open(f'{D}/sat.json', 'w'), separators=(',', ':'))
+    json.dump(o, open(f'{D}/sat.json.tmp', 'w'), separators=(',', ':')); os.replace(f'{D}/sat.json.tmp', f'{D}/sat.json')
+    for dos in ('sat', 'satn'):                                                   # fichiers en cours d'écriture abandonnés
+        for n in os.listdir(f'{D}/{dos}'):
+            if n.endswith('.tmp'): os.remove(f'{D}/{dos}/{n}')
+    if os.path.exists(f'{D}/sat.webp.tmp'): os.remove(f'{D}/sat.webp.tmp')
     log(f'sat.json écrit : nuages {o["t"]}, {len(nu)} échéances satn, {len(fr)} images en {time.time() - T0:.0f} s')
+    sys.stdout.flush(); os._exit(0)                                               # sans attendre les téléchargements encore en cours
 
 if __name__ == '__main__':
     main()
