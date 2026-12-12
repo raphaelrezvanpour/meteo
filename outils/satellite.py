@@ -44,6 +44,7 @@ COUCHES = ['msg_fes:clm', 'msg_fes:cth', 'msg_fes:ir108', 'msg_fes:rgb_fog', 'mt
 DECAL = {'msg_fes': 11, 'mtg_fd': 8, 'msg_rss': 4}
 eff = lambda t, couche: t + DECAL.get(couche.split(':')[0], 0) * MIN
 IR, STY_IR = 'mtg_fd:ir105_hrfi', 'mtg_fd_ir105_hrfi_grayscale'
+fcal = None
 _VERROU = threading.Lock(); _MEMO = {}
 def memo(cle, fn, *a, **k):
     """Calcul partagé entre fils : le premier appelant calcule, les suivants attendent le même résultat (ou la même exception)."""
@@ -305,51 +306,105 @@ def seuil(bt, nuage, V, ts):
         else: m = acc > best; best = np.where(m, acc, best); bd = np.where(m, d, bd)
     return ts - bd, bd
 
-def avance(tc, tr, til):
-    """Nuages estimés à l'heure tr (dernier radar) à partir du masque nuageux tc et de l'IR MTG (dernière image til).
+RSS = 'msg_rss:rgb_microphysics_nrt'
+def rss_bt(t):
+    """Température de brillance (K) IR 10,8 µm du balayage rapide MSG (5 min, Europe) : canal bleu du RGB Day Microphysics
+    (recette EUMETSAT : IR10.8 de 203 à 323 K, gamma 1), grille 750 x 469 (pixel SEVIRI ~4-5 km sur la France)."""
+    def f():
+        a, _ = getmap(RSS, t, GMERC, lin=True)
+        bt = 203 + a[..., 2].astype('f4') / 255 * 120; bt[a[..., 3] == 0] = np.nan; return bt
+    return memo(('rss', iso(t)), f)
+SOURCES = {IR: dict(pas=10, bt=lambda t: ir_plein(t), nom='IR MTG'), RSS: dict(pas=5, bt=rss_bt, nom='IR MSG balayage rapide')}
+
+def avance(tc, tr, dern):
+    """Nuages estimés à l'heure tr (dernier radar) à partir du masque nuageux tc et de l'infrarouge le plus récent.
+    dern : {couche IR: dernière date}. On essaie les sources de la plus récente (France balayée le plus tard) à la plus ancienne.
     -> (entrée de la liste nuages, fractions totale / basse sur la grille 750 x 469 pour sat.webp, infos)."""
-    t0 = time.time(); ec, ei = eff(tc, 'msg_fes:clm'), eff(til, IR)
-    cand = [x for x in (lambda b: (b, b + 10 * MIN))(ec - 8 * MIN - ((ec - 8 * MIN).minute % 10) * MIN) if x <= til] or [til]
-    tcal = min(cand, key=lambda x: abs(eff(x, IR) - ec)); tp = til - 10 * MIN; TT = sorted({til, tp, tcal})
-    with ThreadPoolExecutor(4) as e:
-        fk = e.submit(base, tc); R = {t: e.submit(ir_plein, t) for t in TT}
-        K, V = fk.result(); BT = {}
-        for t in TT:
-            try: BT[t] = R[t].result()
-            except Exception as x: log('estimation : IR', iso(t), repr(x)[:150])
-    if til not in BT or tp not in BT: raise RuntimeError('pas assez d’images IR pour le déplacement')
+    t0 = time.time(); ec = eff(tc, 'msg_fes:clm'); fk = ThreadPoolExecutor(1).submit(base, tc); err = []
+    for src in sorted(dern, key=lambda c: (eff(dern[c], c), c == IR), reverse=True):
+        til, pas, BTf = dern[src], SOURCES[src]['pas'] * MIN, SOURCES[src]['bt']; ei = eff(til, src); d0 = ec - DECAL[src.split(':')[0]] * MIN
+        b0 = d0 - (d0.minute % (pas // MIN)) * MIN - d0.second * dt.timedelta(seconds=1)
+        tcal = min([x for x in (b0, b0 + pas) if x <= til] or [til], key=lambda x: abs(eff(x, src) - ec)); tp = til - 10 * MIN; TT = sorted({til, tp, tcal})
+        with ThreadPoolExecutor(3) as e:
+            R = {t: e.submit(BTf, t) for t in TT}; BT = {}
+            for t in TT:
+                try: BT[t] = R[t].result()
+                except Exception as x: log('estimation :', src, iso(t), repr(x)[:150])
+        if til in BT and tp in BT: break
+        err.append(src)
+    else: raise RuntimeError(f'pas assez d’images IR pour le déplacement ({", ".join(err)})')
+    K, V = fk.result(); nom = SOURCES[src]['nom']
     if tcal not in BT: tcal = til
     gw, gh = FW // 2, FH // 2; dn = lambda b: cv2.resize(np.nan_to_num(b, nan=290.), (gw, gh), interpolation=cv2.INTER_AREA)
     bt = {t: dn(BT[t]) for t in BT}; nuage = K > 0; Vc = V & np.isfinite(cv2.resize(BT[tcal], (gw, gh), interpolation=cv2.INTER_NEAREST))
     ts = surface(bt[tcal], Vc & ~nuage); thr, dd = seuil(bt[tcal], nuage, Vc, ts)
     acc = lambda b, th: 100 * float(((b < th) == nuage)[Vc].mean())
-    log('estimation : accord IR / masque', iso(tc), ':', ', '.join(f'IR {iso(t)} {acc(bt[t], ts - 6):.1f} %' for t in sorted(bt)), '(seuil fixe 6 K) ;',
-        f'IR {iso(tcal)} seuil calé {acc(bt[tcal], thr):.1f} % (écart médian {np.median(dd[Vc]):.0f} K)')
+    mer = Vc & ~nuage & (bt[tcal] > np.nanpercentile(bt[tcal], 90))
+    log(f'estimation : {nom} ({src}), accord avec le masque', iso(tc), ':', ', '.join(f'{iso(t)} {acc(bt[t], ts - 6):.1f} %' for t in sorted(bt)), '(seuil fixe 6 K) ;',
+        f'{iso(tcal)} seuil calé {acc(bt[tcal], thr):.1f} % (écart médian {np.median(dd[Vc]):.0f} K) ; BT p1/p50/p99 {np.percentile(bt[tcal][Vc], 1):.0f}/{np.percentile(bt[tcal][Vc], 50):.0f}/'
+        f'{np.percentile(bt[tcal][Vc], 99):.0f} K, surface claire la plus chaude (mer) {np.median(bt[tcal][mer]) if mer.any() else float("nan"):.1f} K')
     z = lambda b: np.clip((ts - b + 2) / 70, 0, 1); F = flot(z(bt[tp]), z(bt[til]))     # 0 = surface attendue, 1 = 68 K plus froid
     km = 22.5 / gw * 111.2 * math.cos(math.radians(46)); vit = np.hypot(F[..., 0], F[..., 1]) * km * 6
-    info = dict(base=iso(tc), ir=None, vitesse=round(float(np.median(vit[nuage & V])), 1) if (nuage & V).any() else None)
+    info = dict(base=iso(tc), ir=None, source=src, vitesse=round(float(np.median(vit[nuage & V])), 1) if (nuage & V).any() else None, F=F, K=K, V=V)
     tb = ec
     if ei - ec >= 4 * MIN and abs(ei - tr) < abs(ec - tr) - 3 * MIN:             # IR plus récent que le masque et plus proche du radar : mise à jour
         f1 = (ei - ec) / (10 * MIN); A = deplace(K, F, f1)
-        ccal = deplace((bt[tcal] < thr).astype('u1'), F, (ei - eff(tcal, IR)) / (10 * MIN)) > 0; cnew = bt[til] < thr
+        ccal = deplace((bt[tcal] < thr).astype('u1'), F, (ei - eff(tcal, src)) / (10 * MIN)) > 0; cnew = bt[til] < thr
         nett = lambda m: cv2.medianBlur(m.astype('u1'), 5) > 0                   # changements isolés ignorés
         ap, dis = nett(cnew & ~ccal) & V, nett(~cnew & ccal) & V; prof = ts - bt[til]
         kir = np.where(prof < 15, 1, np.where(prof > 40, 3, 2)).astype('u1')      # nuage peu froid = bas ; très froid = haut
         K2 = A.copy(); K2[dis] = 0; na = ap & (K2 == 0); K2[na] = kir[na]
         rc = (K2 == 1) & cnew & (prof > 30); K2[rc] = kir[rc]                     # nuage bas recouvert par un nuage froid
         nv = max(1, V.sum())
-        log('estimation : IR', iso(til), f'({(ei - ec) / MIN:.0f} min après le masque) : apparus {100 * na.sum() / nv:.1f} %, disparus {100 * (dis & (A > 0)).sum() / nv:.1f} %, '
+        log('estimation :', nom, iso(til), f'({(ei - ec) / MIN:.0f} min après le masque) : apparus {100 * na.sum() / nv:.1f} %, disparus {100 * (dis & (A > 0)).sum() / nv:.1f} %, '
             f'bas recouverts {100 * rc.sum() / nv:.1f} %, nuageux {100 * (A > 0)[V].mean():.0f} % -> {100 * (K2 > 0)[V].mean():.0f} %')
         K, tb, info['ir'] = K2, ei, iso(til)
     f2 = (tr - tb) / (10 * MIN); K = deplace(K, F, f2)
     c2 = dict(nuage=K > 0, bas=K == 1, moyen=K == 2, haut=K == 3, valide=V); up = lambda x: cv2.resize(x.astype('f4'), (FW, FH), interpolation=cv2.INTER_LINEAR)
     _, fr = fractions(c2, 1.5, 4); lo, mo, hi = (up(fr[k]) * 255 for k in ('bas', 'moyen', 'haut'))
-    BTe = deplace(np.nan_to_num(BT[til], nan=295.).astype('f4'), F, (tr - ei) / (10 * MIN), cv2.INTER_LINEAR)
+    BTe = deplace(cv2.resize(np.nan_to_num(BT[til], nan=295.).astype('f4'), (FW, FH), interpolation=cv2.INTER_LINEAR), F, (tr - ei) / (10 * MIN), cv2.INTER_LINEAR)
     f = f'satn/e{tr:%H%M}.webp'; ecrit_satn(f, [lo, 255 - (255 - mo) * (255 - .6 * hi) / 255, np.clip((295 - BTe) * 3, 0, 255), up(V) * 255])
     tot, frs = fractions(c2, 1., 2.5); info.update(dt=round((tr - tb) / MIN, 1))
-    log('estimation', iso(tr), f': base {iso(tc)}', f'+ IR {info["ir"]}' if info['ir'] else '(IR pas plus récent)', f', déplacement {info["dt"]:+.0f} min à',
+    log('estimation', iso(tr), f': base {iso(tc)}', f'+ {nom} {info["ir"]}' if info['ir'] else f'({nom} {iso(til)} pas plus utile)', f', déplacement {info["dt"]:+.0f} min à',
         f'{info["vitesse"]} km/h (médiane), nuageux {100 * c2["nuage"][V].mean():.0f} %, bas {100 * c2["bas"][V].mean():.0f} %, en {time.time() - t0:.0f} s')
-    return dict(t=iso(tr), f=f, estime=True, base=iso(tc), **({'ir': info['ir']} if info['ir'] else {})), (tot, frs['bas']), info
+    return dict(t=iso(tr), f=f, estime=True, base=iso(tc), **({'ir': info['ir'], 'source': src} if info['ir'] else {})), (tot, frs['bas']), info
+
+def calage(tc, dern, info):
+    """Contrôle des heures réelles (journal seulement) : (1) le masque nuageux tc comparé à l'IR 10,8 µm du même satellite MSG à tc - 15, tc, tc + 15
+    (même instrument : l'heure qui colle le mieux est celle du masque) ; (2) décalage réel entre deux images IR de satellites différents, par le
+    déplacement des nuages de l'une à l'autre rapporté à leur vitesse (flot entre les deux dernières images) : à comparer aux décalages supposés (DECAL)."""
+    K, V, F = info['K'], info['V'], info['F']; nuage = K > 0; gw, gh = FW // 2, FH // 2; o = []
+    def gris(c, t):
+        def f():
+            a, _ = getmap(c, t, GMERC); g = a[..., :3].astype('f4').mean(-1); g[a[..., 3] == 0] = np.nan; return g
+        return memo(('gris', c, iso(t)), f)
+    def accord(g):          # seuil global donnant la même fraction nuageuse que le masque, dans les deux sens (gris clair = froid ou l'inverse)
+        v = V & np.isfinite(g); q = np.nanpercentile(g[v], [100 * (1 - nuage[v].mean()), 100 * nuage[v].mean()])
+        return max(100 * float(((g > q[0]) == nuage)[v].mean()), 100 * float(((g < q[1]) == nuage)[v].mean()))
+    with ThreadPoolExecutor(3) as e:
+        G = {k: e.submit(gris, 'msg_fes:ir108', tc + k * MIN) for k in (-15, 0, 15)}
+        for k in G:
+            try: o.append(f'masque {iso(tc)} / IR MSG {iso(tc + k * MIN)} : {accord(G[k].result()):.1f} %')
+            except Exception as x: o.append(f'IR MSG {iso(tc + k * MIN)} : {repr(x)[:60]}')
+    v2 = (F[..., 0] ** 2 + F[..., 1] ** 2)
+    def decalage(a, b):     # minutes de a à b (a, b en K), d'après le déplacement des nuages
+        z = lambda x: np.clip((290 - cv2.resize(np.nan_to_num(x, nan=290.), (gw, gh), interpolation=cv2.INTER_AREA) + 2) / 70, 0, 1)
+        D = flot(z(a), z(b)); m = (v2 > 1) & nuage & V
+        return float(np.median((D[..., 0] * F[..., 0] + D[..., 1] * F[..., 1])[m] / v2[m]) * 10) if m.sum() > 500 else float('nan')
+    try:
+        tm = dern.get(IR); tr_ = dern.get(RSS)
+        if tm and tr_:
+            r = tm + 5 * MIN if tm + 5 * MIN <= tr_ else tm                       # même heure réelle supposée (MTG +8, RSS +4) : RSS 5 min après
+            d = decalage(rss_bt(r), ir_plein(tm)); o.append(f'IR MTG {iso(tm)} - RSS {iso(r)} : {d:+.1f} min réels (supposé {(eff(tm, IR) - eff(r, RSS)) / MIN:+.0f})')
+        if tm:
+            t8 = max([tc + k * MIN for k in (-15, 0, 15) if tc + k * MIN <= tm + 5 * MIN] or [tc]); g = gris('msg_fes:ir108', t8); b = ir_plein(tm)
+            bb = cv2.resize(np.nan_to_num(b, nan=290.), (gw, gh), interpolation=cv2.INTER_AREA); v = np.isfinite(g) & V
+            # gris MSG -> K par correspondance des quantiles avec l'image MTG (même scène à quelques minutes près ; sens choisi par corrélation)
+            qs = np.linspace(1, 99, 50); qg = np.nanpercentile(g[v], qs); qb = np.percentile(bb[v], qs)
+            sens = np.corrcoef(g[v], bb[v])[0, 1]; gk = np.interp(g, qg, qb) if sens > 0 else np.interp(-g, -qg[::-1], qb)
+            d = decalage(gk, b); o.append(f'IR MTG {iso(tm)} - IR MSG {iso(t8)} : {d:+.1f} min réels (supposé {(eff(tm, IR) - eff(t8, "msg_fes:ir108")) / MIN:+.0f}, corrélation {sens:+.2f})')
+    except Exception as x: o.append('décalage : ' + repr(x)[:150])
+    log('calage des heures :', ' ; '.join(o))
 
 def vers_4326(x):
     """Grille Mercator 750 x 469 -> grille de sat.webp (825 x 530) ; NaN hors de l'emprise des cartes."""
@@ -399,7 +454,7 @@ def main():
     # 1. dernières dates disponibles (masque nuageux MSG, images MTG) ; retards de tous les produits utiles
     maintenant = dt.datetime.now(dt.timezone.utc); FC = {c: exc.submit(cap, c) for c in COUCHES}
     fc, fg = ex.submit(plus_recent, 'msg_fes:clm'), ex.submit(images, {x['f']: x for x in ancien.get('frames', [])})
-    fir = exc.submit(plus_recent, IR, STY_IR)
+    fir, frs = exc.submit(plus_recent, IR, STY_IR), exc.submit(plus_recent, RSS)
     try: tr = heure_radar()
     except Exception as e: log('radar.json', repr(e)[:150]); tr = None
     try: tc, pas = fc.result(timeout=30)
@@ -426,9 +481,15 @@ def main():
     # 3 bis. nuages estimés à l'heure du dernier radar (masque + IR MTG plus récent, déplacés)
     def estime():
         if tr is None or not (tc < tr <= tc + 75 * MIN): log('estimation : rien à faire', f'(radar {iso(tr) if tr else "?"}, masque {iso(tc)})'); return None
-        til = fir.result(timeout=30)[0]
-        try: return avance(tc, tr, til)
-        except Exception as e: log('estimation', repr(e)[:300])
+        dern = {}
+        for c, f in ((IR, fir), (RSS, frs)):
+            try: dern[c] = f.result(timeout=30)[0]
+            except Exception as e: log('estimation : date', c, repr(e)[:150])
+        try: r = avance(tc, tr, dern)
+        except Exception as e: log('estimation', repr(e)[:300]); return None
+        global fcal
+        fcal = ThreadPoolExecutor(1).submit(lambda: calage(tc, dern, r[2]) if reste() > 25 else log('calage des heures : pas le temps'))
+        return r
     fa = ThreadPoolExecutor(1).submit(estime)
     # 4. images d'affichage brutes
     ex2 = ThreadPoolExecutor(4)                                                   # à part : les images MTG sont lentes à servir
@@ -460,7 +521,7 @@ def main():
     else: inf = {}; o = dict(t=None, bbox=list(BB), w=SW, h=SH, img=None)
     R = {}                                                                        # retards (min) au moment du passage
     for c, f in FC.items():
-        for g in ((fc, f) if c == 'msg_fes:clm' else (fir, f) if c == IR else (f,)):   # date sondée (un pas plus loin) si disponible
+        for g in ((fc, f) if c == 'msg_fes:clm' else (fir, f) if c == IR else (frs, f) if c == RSS else (f,)):   # date sondée (un pas plus loin) si disponible
             try:
                 if g.done(): R[c] = g.result()[0]; break
             except Exception: pass
@@ -468,7 +529,7 @@ def main():
     if tr: ret['radar'] = round((maintenant - tr) / MIN)
     log('retards (min) :', ', '.join(f'{c} {v}' + (f' (France vue il y a ~{v - DECAL[c.split(":")[0]]})' if c.split(':')[0] in DECAL else '') for c, v in sorted(ret.items(), key=lambda x: x[1])),
         '; absents :', ', '.join(c for c in COUCHES if c not in R) or 'aucun')
-    if ra: log('écart nuages / radar :', f'masque {nu[-2]["t"] if len(nu) > 1 else "?"} -> estimé {ra[0]["t"]} = radar {iso(tr)}', ra[2])
+    if ra: log('écart nuages / radar :', f'masque {nu[-2]["t"] if len(nu) > 1 else "?"} -> estimé {ra[0]["t"]} = radar {iso(tr)}', {k: v for k, v in ra[2].items() if k not in ('F', 'K', 'V')})
     o.update(frames=fr, nuages=nu, source='EUMETSAT (MSG/MTG), EUMETView', retards=ret, **inf)
     json.dump(o, open(f'{D}/sat.json.tmp', 'w'), separators=(',', ':')); os.replace(f'{D}/sat.json.tmp', f'{D}/sat.json')
     for dos in ('sat', 'satn'):                                                   # fichiers en cours d'écriture abandonnés
@@ -476,6 +537,9 @@ def main():
             if n.endswith('.tmp'): os.remove(f'{D}/{dos}/{n}')
     if os.path.exists(f'{D}/sat.webp.tmp'): os.remove(f'{D}/sat.webp.tmp')
     log(f'sat.json écrit : nuages {o["t"]}, {len(nu)} échéances satn, {len(fr)} images en {time.time() - T0:.0f} s')
+    if fcal is not None:                                                          # contrôle des heures : seulement s'il reste du temps
+        try: fcal.result(timeout=max(.01, min(20, T0 + LIMITE + 10 - time.time())))
+        except Exception as e: log('calage des heures :', repr(e)[:150])
     sys.stdout.flush(); os._exit(0)                                               # sans attendre les téléchargements encore en cours
 
 if __name__ == '__main__':
