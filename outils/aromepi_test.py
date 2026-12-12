@@ -140,10 +140,46 @@ def detail(service='MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WCS'):
             ec.codes_release(g)
 
 
+def mesure(service='MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WCS'):
+    """Gain attendu du quart d'heure : accord à mi-chemin (images déplacées par le flot) entre deux images à 60 min contre 15 min d'écart."""
+    import numpy as np, eccodes as ec, cv2
+    base = API + service
+    r, _ = get(base + '/GetCapabilities', {'service': 'WCS', 'version': '2.0.1', 'language': 'fre'}); ids = re.findall(r'<(?:wcs:)?CoverageId>([^<]+)</', r.text)
+    runs = sorted({m.group(1) for c in ids if (m := re.search(r'TOTAL_PRECIPITATION_RATE__GROUND_OR_WATER_SURFACE___(\d{4}-\d\d-\d\dT\d\d\.\d\d\.\d\dZ)$', c))})
+    run = runs[-2]; cid = f'TOTAL_PRECIPITATION_RATE__GROUND_OR_WATER_SURFACE___{run}'; print('\n== Mesure sur le run', run, flush=True)
+    def img(t):
+        r, _ = get(base + '/GetCoverage', [('service', 'WCS'), ('version', '2.0.1'), ('coverageid', cid), ('format', 'application/wmo-grib'), ('subset', f'time({t})'), ('subset', 'lat(41.8,51.6)'), ('subset', 'long(-12,10)')])
+        g = ec.codes_new_from_message(r.content); v = ec.codes_get_values(g).reshape(ec.codes_get(g, 'Nj'), ec.codes_get(g, 'Ni')); ec.codes_release(g)
+        v = np.where(v > 9000, 0, v); return np.clip(np.log(np.maximum(v, .01) / .06) / np.log(1000), 0, 1).astype('f4')
+    def dis(a, b):
+        qa, qb = [cv2.resize((np.clip(z * 1.4, 0, 1) * 255).astype('uint8'), (z.shape[1] // 2, z.shape[0] // 2), interpolation=cv2.INTER_AREA) for z in (a, b)]
+        f = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM).calc(qa, qb, None)
+        f = cv2.resize(cv2.resize(f, (112, 70), interpolation=cv2.INTER_AREA), (a.shape[1], a.shape[0]), interpolation=cv2.INTER_LINEAR) * 2; return f
+    GY, GX = np.mgrid[0:981, 0:2201].astype('f4')
+    def mi(a, b, f, u=.5):
+        A = cv2.remap(a, GX - u * f[..., 0], GY - u * f[..., 1], cv2.INTER_LINEAR); B = cv2.remap(b, GX + (1 - u) * f[..., 0], GY + (1 - u) * f[..., 1], cv2.INTER_LINEAR)
+        o = []
+        for t in (20 / 252, 104 / 252):
+            x, y = A > t, B > t; o.append((x & y).sum() / max(1, (x | y).sum()))
+        return o
+    T = {}
+    for h in (1, 3):
+        I = [img(3600 * h + 900 * i) for i in range(5)]
+        print(f'  échéance {h} h : pluie > 0,1 mm/h sur {(I[0] > 20 / 252).mean() * 100:.1f} % de la carte', flush=True)
+        if (I[0] > 20 / 252).mean() < .003: continue
+        z = np.zeros(I[0].shape + (2,), 'f4')
+        T.setdefault('60 min, sans flot', []).append(mi(I[0], I[4], z)); T.setdefault('60 min, flot DIS', []).append(mi(I[0], I[4], dis(I[0], I[4])))
+        for i in range(4):
+            T.setdefault('15 min, sans flot', []).append(mi(I[i], I[i + 1], z)); T.setdefault('15 min, flot DIS', []).append(mi(I[i], I[i + 1], dis(I[i], I[i + 1])))
+    for k, v in T.items(): v = np.mean(v, 0); print(f'   {k:22s} accord à mi-chemin  > 0,1 mm/h : {v[0]:.3f}   > 1 mm/h : {v[1]:.3f}', flush=True)
+
+
 if __name__ == '__main__':
     print('clé présente :', bool(K), flush=True)
     try: bucket()
     except Exception as e: print('dépôt ouvert : erreur', repr(e)[:200], flush=True)
+    if os.environ.get('DETAIL') == 'mesure':
+        mesure(); sys.exit()
     if os.environ.get('DETAIL'):
         detail(); sys.exit()
     for s in SERVICES:
