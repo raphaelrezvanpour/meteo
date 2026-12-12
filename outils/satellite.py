@@ -58,7 +58,8 @@ def getmap(couche, t, g=None, style='', w=None, h=None, lin=False):
     else: crs, bb = g.crs, g.bbox
     p = dict(service='WMS', version='1.3.0', request='GetMap', layers=couche, styles=style, crs=crs, bbox=','.join(f'{v:.6f}' for v in bb),
              width=w, height=h, format='image/png', transparent='true', time=iso(t).replace('Z', ':00Z'), interpolations='nearest neighbor')
-    r = S.get(f'{URL}/wms', params=p, timeout=min(40, max(5, reste())))
+    t0 = time.time(); r = S.get(f'{URL}/wms', params=p, timeout=min(40, max(5, reste())))
+    if time.time() - t0 > 15: log('lent :', couche, iso(t), f'{time.time() - t0:.0f} s')
     if r.status_code != 200 or not r.headers.get('content-type', '').startswith('image'): raise RuntimeError(f'{couche} {iso(t)} : HTTP {r.status_code} {r.text[:200]!r}')
     a = np.asarray(Image.open(io.BytesIO(r.content)).convert('RGBA'))
     if merc:
@@ -242,7 +243,8 @@ def main():
         except Exception as e: log('satn', iso(t), repr(e)[:200])
     FN = [ex.submit(une, tc - dt.timedelta(minutes=pas * k)) for k in range(NFR)]
     # 4. images d'affichage brutes
-    try: TF, unef = fg.result(timeout=30); FF = [ex.submit(unef, t) for t in TF]
+    ex2 = ThreadPoolExecutor(4)                                                   # à part : les images MTG sont lentes à servir
+    try: TF, unef = fg.result(timeout=30); FF = [ex2.submit(unef, t) for t in TF]
     except Exception as e: log('images', repr(e)[:200]); FF = []
     def pret(f, t=0):
         try: return f.result(timeout=max(.01, min(t, fin() - time.time())) if t else max(.01, fin() - time.time()))
