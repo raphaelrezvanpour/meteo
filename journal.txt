@@ -1,0 +1,16 @@
+[   0.3 s] Kp : maintenant 0.0 | observés 61 | prévus 17
+[   0.3 s] plasma : https://services.swpc.noaa.gov/products/solar-wind/plasma-1-day.json : HTTP 404
+[   0.4 s] mag : https://services.swpc.noaa.gov/products/solar-wind/mag-1-day.json : HTTP 404
+[   0.8 s] vent solaire : 390.0 km/s, Bz -0.7
+[   0.8 s] éruptions M/X sur 7 jours : 0
+[   3.6 s]   carte nord.webp 760×760 33 Ko
+[   4.8 s]   carte nord_hd.webp 1400×1400 70 Ko
+[   4.9 s]   carte nord_2026121217.webp 460×460 14 Ko
+[   5.3 s]   carte sud.webp 760×760 16 Ko
+[   6.4 s]   carte sud_hd.webp 1400×1400 34 Ko
+[   6.6 s]   carte sud_2026121217.webp 460×460 7 Ko
+[   6.6 s] bord de l’ovale au-dessus de l’Europe : 67.0
+[   6.7 s] ce soir : [('nord', 'nulle', 93.0), ('bretagne', 'nulle', 100.0), ('centre', 'nulle', 81.0), ('sud', 'nulle', 33.0)]
+[   6.7 s] historique Kp : cache du 2026-12-11T23:23Z
+[   6.8 s] historique : 44 jours de tempête en 2026 | rang 58
+[   6.9 s] jour.json écrit : « Calme sur le Soleil, pas d’aurore en vue en France » ; dossier 348 Ko ; sources : {'kp': 'ok', 'kp_1min': 'ok', 'vent_solaire': 'ok', 'echelles': 'ok', 'alertes': 'ok', 'eruptions': 'ok', 'ovation': 'ok', 'nuages': 'ok', 'historique_kp': 'ok', 'cycle_solaire': 'ok'}
