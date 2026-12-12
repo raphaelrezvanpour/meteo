@@ -1,0 +1,17 @@
+[   0.2 s] USGS 30 jours (M4,5+) : 495
+[   1.7 s] RéNaSS 30 jours : 529
+[   3.2 s] EMSC 30 jours (France et voisins, M2+) : 129
+[   3.3 s] EMSC 30 jours (Antilles) : 7
+[   3.6 s] EMSC 30 jours (La Réunion) : 0
+[   6.1 s] habitude : {'fait': '2026-12-11T23:33+00:00', 'm45_jour': 19.3, 'm6_an': 148.6, 'm7_an': 14.9, 'fr_m2_semaine': 4.6, 'fr_m3_an': 22.3, 'fr_src': 'RéNaSS'}
+[   6.1 s] année : {'jour': '2026-12-12', 'm6': 138, 'm7': 14, 'fr3': 17}
+[   7.2 s]   GVP éruptions : 2249 ; ContinuingEruption : {'True': 37, 'False': 2212}
+[   7.3 s]   GVP RSS : 23 éléments, 22 volcans reconnus, 0 nouveaux
+[   7.3 s] volcans (GVP) : 2
+[   8.3 s]   carte monde.webp 1860×765
+[   9.4 s]   carte monde_hd.webp 2800×1151
+[  10.6 s]   carte france.webp 1200×1151
+[  14.6 s]   carte france_hd.webp 2200×2110
+[  15.5 s]   carte antilles.webp 900×1348
+[  15.7 s]   carte reunion.webp 800×858
+[  15.9 s] jour.json écrit ; titre : Le plus fort séisme du jour : magnitude 5,4 au large de l’Indonésie ; avertissements : []
