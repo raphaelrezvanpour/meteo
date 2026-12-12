@@ -1,4 +1,9 @@
 {
+// animations du ciel : affichées figées, lancées seulement quand la page est chargée et que l'affichage est fluide (sinon saccades au démarrage)
+(() => { const h = document.documentElement; let ok = false; const go = () => { if (!ok) { ok = true; h.classList.add('anim-ok'); } };
+  const mesure = () => { let n = 0, a = performance.now(); const t0 = a; const f = t => { const dt = t - a; a = t; n = dt < 24 ? n + 1 : 0; if (n >= 24 || t - t0 > 6000) return go(); requestAnimationFrame(f); }; requestAnimationFrame(f); };
+  const pret = () => Promise.all([document.fonts ? document.fonts.ready.catch(() => {}) : 0, new Promise(r => document.readyState === 'complete' ? r() : addEventListener('load', r, { once: true }))]).then(() => (window.requestIdleCallback ? new Promise(r => requestIdleCallback(r, { timeout: 1500 })) : 0)).then(mesure);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; pret(); setTimeout(go, 12000); })();
 const { html, render, useState, useEffect, useRef, useMemo } = htmPreact;
 const NB = ' ', fr = n => String(n).replace('.', ',').replace('-', '−'), cl = (v, a, b) => Math.max(a, Math.min(b, v));
 const at = (a, t) => { t = cl(t, 0, a.length - 1); const k = Math.min(a.length - 2, Math.floor(t)), f = t - k; return a[k] * (1 - f) + a[k + 1] * f; };

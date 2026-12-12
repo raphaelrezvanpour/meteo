@@ -1041,3 +1041,6 @@ main.stp{background:#F6F5F2;color:#13224A;padding-bottom:30px}
 .vm-vlien{position:absolute;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:12px 14px;background:linear-gradient(transparent 55%,rgba(10,20,40,.65));color:#fff;text-decoration:none;font:600 15px Inter,sans-serif}
 .vm-vlien b{background:#fff;color:#13224A;border-radius:999px;padding:7px 13px;font-size:13.5px;white-space:nowrap}
 .cielm .vm-h1{font-size:25px;line-height:1.12}.vm-mm{margin:3px 0 0;font-size:13px;color:#E2E8F2}.vm-mm b{color:#fff}
+
+/* animations du ciel figées tant que la page n'est pas prête (classe anim-ok posée par app.js) */
+html:not(.anim-ok) .vm-fond *,html:not(.anim-ok) .vm-fond *::before,html:not(.anim-ok) .vm-fond *::after{animation-play-state:paused!important}
