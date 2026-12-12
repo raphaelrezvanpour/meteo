@@ -71,7 +71,7 @@ def flux(a, b):
     f = cv2.calcOpticalFlowFarneback(q(a), q(b), None, .5, 6, 45, 4, 7, 1.5, cv2.OPTFLOW_FARNEBACK_GAUSSIAN); p = cv2.resize(((q(a) > 8) | (q(b) > 8)).astype('f4'), (W // 4, H // 4)) + .004
     return np.dstack([cv2.resize(cv2.GaussianBlur(f[..., c] * p, (0, 0), 16) / cv2.GaussianBlur(p, (0, 0), 16), (112, 70), interpolation=cv2.INTER_AREA) * 4 for c in (0, 1)])
 def flux2(a, b, grille=(112, 70), sig=0):
-    """PRÉPARÉ, PAS ENCORE APPELÉ. Remplaçant de flux() : flot optique DIS (OpenCV) à demi-résolution, peu lissé, pondéré par l'intensité.
+    """Utilisé pour les cartes (validé par Raph le 12/12). Remplaçant de flux() : flot optique DIS (OpenCV) à demi-résolution, peu lissé, pondéré par l'intensité.
     Mesuré sur le run du 12/12 15 h (41 paires d'heures) : accord à mi-heure entre l'image h et h+1 déplacées (pluie > 0,1 mm/h)
     0,57 -> 0,64 (plus de 1 mm/h : 0,21 -> 0,26 ; nuages : 0,85 -> 0,87). Même format que flux() avec grille=(112, 70) :
     flux.webp inchangé, rien à toucher côté site. grille=(224, 140) : +1 point seulement, et il faut adapter carte.js (voir l'étude)."""
@@ -275,8 +275,8 @@ def main():
             e = [np.clip(pl(C[k]), 0, 100) * 2.55 for k in 'lmh']; BT = np.clip((295 - pl(C['bt'])) * 3, 0, 255); ecrire('nuages', h, [e[0], 255 - (255 - e[1]) * (255 - .6 * e[2]) / 255, BT, bord.f * 255], (1500, 938), 80)
             ecrire('temp', h, [(pl(C['t'] - 273.15) + 25) * 3.6], (1500, 938), 88); ecrire('vent', h, [pl(gu * 3.6) * 1.25, pl(gaussian_filter(np.nan_to_num(u), 2)) * 3.6 + 128, pl(gaussian_filter(np.nan_to_num(v), 2)) * 3.6 + 128], (1200, 750), 85)
             ci = (e[0] * .45 + e[1] * .25 + BT * .5) / 255
-            if zav is not None and Z is not None: FP.append(flux(zav * 1.4, Z * 1.4))
-            if av is not None: FN.append(flux(av, ci))
+            if zav is not None and Z is not None: FP.append(flux2(zav * 1.4, Z * 1.4))
+            if av is not None: FN.append(flux2(av, ci))
             av, zav = ci, Z
             nn = C['snow'] + C.get('grau', 0); mont.heure(dict(t=C['t'] - 273.15, r=r, n=np.clip(nn - ntot, 0, None), g=gu * 3.6, c=1 - (1 - C['l'] / 100) * (1 - C['m'] / 100) * (1 - .45 * C['h'] / 100)), en); ntot = nn
             val = dict(r=r, t=C['t'] - 273.15, w=vt * 3.6, g=gu * 3.6, cl=C['l'], cm=C['m'], ch=C['h'], gl=np.nan_to_num(gr))
@@ -286,7 +286,7 @@ def main():
             if LP is not None: LP.heure(r, val['n']) if 'n' in val else LP.vide()
             for k, x in val.items(): S[k].append(en(x, la, lo))
             S['a'].append(np.degrees(np.arctan2(-en(u, la, lo), -en(v, la, lo))) % 360 if u is not None else en(C['wd'], la, lo))
-    Z = pluie(NH, rav, rav, gav, oav, oav); FP.append(flux(zav * 1.4, Z * 1.4)); FX = [np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in (a, b)]) for a, b in zip(FP, FN)]
+    Z = pluie(NH, rav, rav, gav, oav, oav); FP.append(flux2(zav * 1.4, Z * 1.4)); FX = [np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in (a, b)]) for a, b in zip(FP, FN)]
     Image.fromarray(np.clip(np.vstack(FX) + 128, 0, 255).round().astype('uint8')).convert('RGB').save(f'{OUT}/flux.webp', lossless=True, quality=80)
     print('cartes en', round(time.time() - t0), 's', flush=True)
     if LP is not None:
