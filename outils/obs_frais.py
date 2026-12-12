@@ -35,10 +35,15 @@ def get(route, params):
 def national(now):
     """Toutes les stations à une date donnée (multiple de 6 min), en remontant jusqu'à 30 min en arrière."""
     m = now.replace(second=0, microsecond=0); m -= dt.timedelta(minutes=m.minute % 6)
-    for k in range(1, 6):
+    # plusieurs dates fusionnées : certaines stations (Dijon…) arrivent en retard et manquent dans le dernier paquet ;
+    # on garde ensuite le relevé le plus récent de chaque station (au plus 3 paquets complets, soit les 18 dernières minutes)
+    L, n = [], 0
+    for k in range(1, 8):
         d = get('paquet/stations/infrahoraire-6m', {'date': (m - dt.timedelta(minutes=6 * k)).strftime('%Y-%m-%dT%H:%M:00Z')})
-        if isinstance(d, list) and len(d) > 300: return d
-    return None
+        if isinstance(d, list) and len(d) > 300:
+            L += d; n += 1
+            if n >= 3: break
+    return L or None
 
 def par_departement():
     L = []
