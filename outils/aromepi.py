@@ -12,13 +12,17 @@ FORMAT PUBLIÉ (branche radar, copié par outils/essai_site.sh dans public/d/ ; 
     "i": ["pi/1221_2115.webp", ...],          une image par instant, chemin relatif à pi.json (nom = jour+heure du run _ HHMM de l'instant :
                                               unique par run, donc pas de souci de cache navigateur)
     "fl": "pi/1221_flux.webp",                mouvement de la pluie entre images consécutives (absent si le calcul a échoué)
-    "or": true                                false si le panneau orages n'a pas pu être calculé (il vaut alors 0 partout)
+    "or": true,                               false si le panneau orages n'a pas pu être calculé (il vaut alors 0 partout)
+    "ne": true                                true si le canal vert (part de neige) est rempli sur toutes les images
   }
-  Image i[k] : webp sans perte 2250 x 2812 (gris, R = G = B), EXACTEMENT le format des cartes pluie de la prévision (collecte.py,
+  Image i[k] : webp sans perte 2250 x 2812, canal rouge = EXACTEMENT le format des cartes pluie de la prévision (collecte.py,
     ecrire('pluie', ...)) et des images radar : Mercator, emprise des cartes (long. -12,6 -> 9,9 ; lat. 51,5 en haut), un pixel = 1/100 de
     degré de longitude. Lignes 0-1405 : intensité, octet = round(Z * 63) * 4 avec Z = clip(log(max(x, .01) / .06) / log(1000), 0, 1),
     x en mm/h (instantanée) ; retour en mm/h : x = .06 * 1000 ** (octet / 252) si octet > 0. Lignes 1406-2811 : risque d'orage 0-255,
     même calcul que la prévision (grésil dans un air instable). Hors du domaine AROME-PI (long. < -12) : 0.
+    Lignes 0-1405, canal vert : part de neige 0-255 (neige / précipitation totale du quart d'heure qui finit à l'instant, champs AROME-PI ;
+    sous 0,005 mm, codes du type de précipitation : 5 neige, 6 neige mouillée, 7 pluie et neige) ; canal bleu : 255 = pluie ou bruine verglaçante
+    (codes 3 et 12). Le site décide pluie ou neige avec ce canal, pas avec les températures (inversions). Lignes 1406-2811 : vert = bleu = rouge.
   Mouvement fl : webp sans perte 224 x (70 * 23) ; tuile k (lignes 70k à 70k+69) = déplacement de l'image k à l'image k+1 (15 min),
     colonnes 0-111 = dx, 112-223 = dy, en pixels de la grille pleine résolution 2250 x 1406, codé round(v + 128). Même tuile que
     flux.webp de la prévision (moitié pluie) et que radar.json « fl » ; calcul : flot optique DIS, comme collecte.flux2().
@@ -35,6 +39,7 @@ K_ = os.environ.get('METEOFRANCE_CLE', ''); HD = {'apikey': K_}
 API = 'https://public-api.meteofrance.fr/public/aromepi/1.0/wcs/MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WCS'
 PLUIE, GRESIL, CAPE = 'TOTAL_PRECIPITATION_RATE__GROUND_OR_WATER_SURFACE', 'GRAUPEL__GROUND_OR_WATER_SURFACE', 'CONVECTIVE_AVAILABLE_POTENTIAL_ENERGY__GROUND_OR_WATER_SURFACE'
 CUMUL = 'TOTAL_PRECIPITATION__GROUND_OR_WATER_SURFACE'
+NEIGE, PTYPE = 'TOTAL_SNOW_PRECIPITATION__GROUND_OR_WATER_SURFACE', 'PRECIPITATION_TYPE_15_MIN__GROUND_OR_WATER_SURFACE'
 ECH = [900 * k for k in range(1, 25)]                                  # +15 min ... +6 h (secondes)
 W, H = 2250, 1406; K = W / 22.5; my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
 _y = my(51.5) - (np.arange(H) + .5) / K; LAT = np.degrees(2 * np.arctan(np.exp(np.radians(_y))) - np.pi / 2); LON = -12.6 + (np.arange(W) + .5) / K
@@ -121,7 +126,7 @@ def dernier_complet(apres):
 
 def fabrique(run):
     t0 = time.time(); os.makedirs(f'{D}/pi', exist_ok=True); pre = f'pi/{run:%d%H}_'
-    capes, orage = {}, [True]
+    capes, orage, neig = {}, [True], [0]
     def cape(h):   # instabilité : une échéance par heure suffit (varie lentement)
         if h not in capes:
             try: capes[h] = grille(cid(CAPE, run), h * 3600)
@@ -137,14 +142,28 @@ def fabrique(run):
             orx = np.sqrt(np.clip(np.nan_to_num(gr) * 4 / .6, 0, 1) * np.clip((np.nan_to_num(ca[0]) - 150) / 500, 0, 1))
             o = np.clip(carte(orx, *gg), 0, 1)
         except Exception as e: orage[0] = False; print('  orage', t // 60, 'min :', repr(e)[:100], flush=True)
-        a = np.vstack([np.round(Z * 63) * 4, np.round(o * 255)]).astype('uint8')
-        open(f'{D}/{pre}{run + dt.timedelta(seconds=t):%H%M}.webp', 'wb').write(png(a))
+        a = np.vstack([np.round(Z * 63) * 4, np.round(o * 255)]).astype('uint8'); a3 = np.dstack([a, a, a])
+        try:   # type de précipitation donné par AROME-PI lui-même (pas de température : il voit les inversions) : canal vert = part de neige
+            ne, *gn = grille(cid(NEIGE, run, 'PT15M'), t); to, *gt = grille(cid(CUMUL, run, 'PT15M'), t)
+            if ne.shape != to.shape: raise RuntimeError('grilles différentes')
+            fr = np.where(np.nan_to_num(to) > .005, np.clip(np.nan_to_num(ne) / np.maximum(np.nan_to_num(to), 1e-6), 0, 1), 0.)
+            try:   # là où il tombe trop peu pour le cumul : les codes neige du type de précipitation (5 neige, 6 neige mouillée, 7 pluie et neige)
+                ty, *_ = grille(cid(PTYPE, run), t)
+                if ty.shape == fr.shape: fr = np.where(np.nan_to_num(to) > .005, fr, np.select([ty == 5, ty == 6, ty == 7], [1., .8, .5], 0.)); vg = np.isin(ty, (3, 12))
+                else: vg = None
+            except Exception: vg = None
+            a3[:H, :, 1] = np.round(np.clip(carte(fr.astype('f4'), *gn), 0, 1) * 255)
+            a3[:H, :, 2] = np.round(np.clip(carte(vg.astype('f4'), *gn), 0, 1) * 255) if vg is not None else 0   # canal bleu : pluie verglaçante
+            neig[0] += 1
+        except Exception as e: print('  neige', t // 60, 'min :', repr(e)[:100], flush=True)
+        o_ = io.BytesIO(); Image.fromarray(a3).save(o_, 'webp', lossless=True, quality=70, method=4)
+        open(f'{D}/{pre}{run + dt.timedelta(seconds=t):%H%M}.webp', 'wb').write(o_.getvalue())
         return Z, (float((x > .1).mean()), float(x.max()), float(o.max())), (x if CONTROLE else None)
     with ThreadPoolExecutor(6) as ex: R = list(ex.map(une, range(len(ECH))))
     Zs = [z for z, _, _ in R]; S = np.array([s for _, s, _ in R]); T = [run + dt.timedelta(seconds=t) for t in ECH]
     print('AROME-PI', iso(run), ':', len(Zs), 'images en', round(time.time() - t0), 's ; pluie > 0,1 mm/h sur', round(100 * S[:, 0].mean(), 1),
           '% de la carte en moyenne, max', round(S[:, 1].max(), 1), 'mm/h ; risque d\'orage max', round(S[:, 2].max(), 2), flush=True)
-    o = dict(v=1, run=iso(run), fait=iso(dt.datetime.now(dt.timezone.utc)), pas=15, t=[iso(t) for t in T], i=[f'{pre}{t:%H%M}.webp' for t in T], **{'or': orage[0]})
+    o = dict(v=1, run=iso(run), fait=iso(dt.datetime.now(dt.timezone.utc)), pas=15, t=[iso(t) for t in T], i=[f'{pre}{t:%H%M}.webp' for t in T], **{'or': orage[0]}, ne=neig[0] == len(ECH))
     try:
         t1 = time.time(); F = [flux2(Zs[k] * 1.4, Zs[k + 1] * 1.4) for k in range(len(Zs) - 1)]
         a = np.clip(np.round(np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in F]) + 128), 0, 255).astype('uint8')
