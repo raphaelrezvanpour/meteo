@@ -397,7 +397,7 @@ def restrictions():
         feats = (g or {}).get('features') or []
         if not feats: continue
         log('  vigieau : exemple de zone :', str({k: v for k, v in (feats[0].get('properties') or {}).items()})[:600])
-        out, toutes = {}, {}
+        out, toutes, aep = {}, {}, {}
         c = dict(zones=len(feats), expirees=0, a_venir=0, sans_date=0, hors_categorie=0, retenues=0)
         for f in feats:
             pr = {k: _js(v) for k, v in (f.get('properties') or {}).items()}
@@ -417,13 +417,14 @@ def restrictions():
             part = str(pr.get('type', '')).upper() == 'AEP' or any(isinstance(r, dict) and r.get('concerneParticulier') for r in rs)
             if not part: c['hors_categorie'] += 1; continue
             c['retenues'] += 1; out[cd] = max(out.get(cd, 0), n)
+            if str(pr.get('type', '')).upper() == 'AEP': aep[cd] = max(aep.get(cd, 0), n)
             dd = DETAIL_RST.setdefault(cd, {'zones': 0, 'types': {}, 'fin': None, 'debut': None})
             dd['zones'] += 1; ty = f'{pr.get("type")}:{NOMR.get(n)}'; dd['types'][ty] = dd['types'].get(ty, 0) + 1
             if fin and (dd['fin'] is None or str(fin) > dd['fin']): dd['fin'] = str(fin)
             if deb and (dd['debut'] is None or str(deb) < dd['debut']): dd['debut'] = str(deb)
         bonne = c['sans_date'] <= .1 * c['zones']
         RST_META.update(source='VigiEau, zones et arrêtés en vigueur (data.gouv.fr)', mise_a_jour=res.get('last_modified'), comptes=c,
-                        toutes_categories=len(toutes),
+                        toutes_categories=len(toutes), eau_potable_seule={'departements': len(aep), 'crise': sum(1 for v in aep.values() if v == 4)},
                         fiabilite='bonne' if bonne else 'moyenne',
                         fiabilite_txt=None if bonne else f'{c["sans_date"]} zones sur {c["zones"]} n’ont pas de date d’arrêté : elles sont comptées comme en vigueur.')
         log('  restrictions : comptes', c, '; départements, toutes catégories :', len(toutes), '; particuliers / eau potable :', len(out))
@@ -546,10 +547,13 @@ def main():
         if M.get('fiabilite') != 'bonne' and M.get('fiabilite_txt'): ph += ' Donnée approximative : ' + M['fiabilite_txt']
         # contrôle : départements avec restriction alors que la nappe suivie y est haute
         nh = sorted(p['dep'] for p in (nap or []) if p['cl'] in ('haut', 'tres_haut') and rst.get(p['dep'], 0) >= 3)
+        if nh:
+            nd = {f['properties']['code']: f['properties'].get('nom', f['properties']['code']) for f in (deps or {}).get('features', [])}
+            ph += f' À noter : {liste([nd.get(c, c) for c in nh])} gard{"ent" if len(nh) > 1 else "e"} des arrêtés d’alerte renforcée ou de crise alors que la nappe suivie y est haute (les arrêtés couvrent aussi les rivières, et durent souvent jusqu’à leur date de fin).'
         J['restrictions'] = dict(departements=len(rst), par_niveau=pn, carte='restrictions.webp', carte_hd='restrictions_hd.webp', liste=rst,
                                  couleurs={NOMR[k]: '#%02X%02X%02X' % c for k, c in COLR.items()},
                                  categorie=cat, fiabilite=M.get('fiabilite'), fiabilite_txt=M.get('fiabilite_txt'), source=M.get('source'),
-                                 mise_a_jour=M.get('mise_a_jour'), filtrage=M.get('comptes'), toutes_categories=M.get('toutes_categories'),
+                                 mise_a_jour=M.get('mise_a_jour'), filtrage=M.get('comptes'), toutes_categories=M.get('toutes_categories'), eau_potable_seule=M.get('eau_potable_seule'),
                                  nappe_haute_et_restriction_forte=nh, phrase=ph)
         for cd in ('09', '49', '35', '75'):
             log(f'  contrôle {cd} : restriction {NOMR.get(rst.get(cd), "aucune")}, nappe', next((p['cl'] for p in (nap or []) if p['dep'] == cd), 'non suivie'), DETAIL_RST.get(cd))

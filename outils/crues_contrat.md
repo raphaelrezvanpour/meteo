@@ -70,6 +70,7 @@ Toute clé peut valoir `null` si la source est indisponible : le front masque al
    "source": "VigiEau, zones et arrêtés en vigueur (data.gouv.fr)", "mise_a_jour": "…",
    "filtrage": {"zones": 0, "expirees": 0, "a_venir": 0, "sans_date": 0, "hors_categorie": 0, "retenues": 0},
    "toutes_categories": 0,        // départements avec un arrêté en vigueur, toutes catégories (agriculture, industrie…)
+   "eau_potable_seule": {"departements": 0, "crise": 0},   // comparaison : zones d’eau potable (AEP) seules
    "nappe_haute_et_restriction_forte": [],   // contrôle : départements en alerte renforcée ou crise alors que leur nappe est haute
    "phrase": "6 départements ont des restrictions d’eau en vigueur aujourd’hui (eau potable et usages des particuliers)."
  },
