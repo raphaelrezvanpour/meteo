@@ -1,0 +1,14 @@
+[   0.3 s]   run 2026-12-12 12Z : pas encore complet (404)
+[   0.4 s] GFS-Wave : run 2026-12-12 06Z
+[   8.5 s]   41 échéances sur 41
+[   8.5 s] maintenant ≈ échéance 2 (12/12 12Z)
+[   9.7 s] spots Open-Meteo : 45 sur 45
+[  11.5 s] régions : manche 1.1→3.0 m, bretagne 1.3→4.0 m, gascogne 1.3→3.0 m, basque 1.2→3.0 m, lion 2.6→2.6 m, azur 2.2→2.7 m, corse 2.5→3.3 m
+[  11.6 s] tempêtes : 12.9 m au milieu de l’Atlantique (demain matin); 10.4 m au large de l’Islande (lundi matin); 9.4 m au large des États-Unis (jeudi matin); 8.7 m au sud du Groenland (jeudi matin)
+[  11.6 s] spots : 45 (source open-meteo)
+[  15.2 s] carte france 1000×759, animation 39 images
+[  16.9 s] carte atlantique 1100×760, animation 20 images
+[  16.9 s] cartes : 1405 Ko au total
+[  16.9 s] jour.json : 115 Ko
+[  16.9 s] une : Mer forte dans le golfe du Lion : jusqu’à 2,6 m en ce moment
+[  16.9 s] fini
