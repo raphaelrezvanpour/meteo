@@ -285,13 +285,13 @@ const charge = () => Promise.all(['d/obs', 'd/plus', 'd/pluie1h', 'fetes', 'd/st
   OBS = o && Array.isArray(o.s) ? o : null; for (const id in CACHE) delete CACHE[id]; PLUS = p && Array.isArray(p.p) ? p : null; P1H = null;
   if (q && q.b64) { try { const s = atob(q.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); q.u = u; P1H = q; } catch {} } SATJ = st && st.t ? st : null; return satCharge(st); });
 /* nuages observés par satellite (d/sat.json + sat.webp, EUMETSAT) : grille équirectangulaire, R = nuages (toutes couches), G = nuages bas (sommet < 2 500 m), B = 255 si valide
-   correction : heure en cours = observé, puis poids exp(−dt / 2 h) jusqu'à +6 h, divisé par 2 la nuit ; rien si l’image a plus de 90 min (les images EUMETSAT arrivent avec 30 à 45 min de retard) ;
+   correction : heure en cours = observé, puis poids exp(−dt / 2 h) jusqu'à +6 h, divisé par 2 la nuit ; rien si l’image a plus de 60 min (le masque nuageux arrive 5 à 17 min après son heure) ;
    si sat.json donne t_estime (nuages avancés jusqu'à l'heure du radar), l'âge se compte depuis t_estime, sinon depuis t ; les heures de pluie prévue ne sont pas touchées */
 let SATG = null, SATJ = null;   // SATJ : sat.json (sa liste « nuages » sert au mode Observé de la carte)
-// nuages observés utilisables : sat.json de moins de 90 min avec une liste « nuages »
-const nobsOk = () => !!(SATJ && Array.isArray(SATJ.nuages) && SATJ.nuages.length && Date.now() - Date.parse(SATJ.t) < 54e5);
+// nuages observés utilisables : sat.json de moins de 60 min avec une liste « nuages »
+const nobsOk = () => !!(SATJ && Array.isArray(SATJ.nuages) && SATJ.nuages.length && Date.now() - Date.parse(SATJ.t) < 36e5);
 const satCharge = j => { if (!j || !j.t || !j.img || !Array.isArray(j.bbox) || j.bbox.length !== 4) { if (!j) SATG = null; return; } const cle = j.t + '|' + (j.t_estime || ''); if (SATG && SATG.cle === cle) return;
-  return Promise.race([fetch('d/' + j.img + '?v=' + j.t.replace(/\W/g, '')).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => {
+  return Promise.race([fetch('d/' + j.img + '?v=' + (j.t_estime || j.t).replace(/\W/g, '')).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => {
     const cv = document.createElement('canvas'); cv.width = b.width; cv.height = b.height; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0);
     const d = g.getImageData(0, 0, b.width, b.height).data; let gok = false; for (let o = 0; o < d.length && !gok; o += 4) gok = d[o + 2] >= 128 && d[o + 1] > 0;   // canal G vide partout : nuages bas inconnus
     SATG = { cle, t: Date.parse(j.t_estime) || Date.parse(j.t), t0: Date.parse(j.t), bb: j.bbox.map(Number), w: b.width, h: b.height, d, gok }; b.close && b.close(); for (const id in CACHE) delete CACHE[id]; }), new Promise(r => setTimeout(r, 8000))]).catch(() => {}); };
@@ -299,7 +299,7 @@ const satCharge = j => { if (!j || !j.t || !j.img || !Array.isArray(j.bbox) || j
 const satAt = (la, lo) => { const S = SATG; if (!S) return null; const [x0, y0, x1, y1] = S.bb, i = Math.round((lo - x0) / (x1 - x0) * S.w - .5), j = Math.round((y1 - la) / (y1 - y0) * S.h - .5); let n = 0, r = 0, b = 0;
   for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const x = i + di, y = j + dj; if (x < 0 || y < 0 || x >= S.w || y >= S.h) continue; const o = (y * S.w + x) * 4; if (S.d[o + 2] < 128) continue; n++; r += S.d[o]; b += S.d[o + 1]; }
   return n >= 5 ? { r: r / n / 255, b: b / n / 255 } : null; };
-const satCorr = (c, s) => { const S = SATG; if (!S) return null; const now = Date.now(), ag = now - S.t; if (!(ag < 54e5 && ag > -6e5)) return null; const o = satAt(c.la, c.lo); if (!o) return null;
+const satCorr = (c, s) => { const S = SATG; if (!S) return null; const now = Date.now(), ag = now - S.t; if (!(ag < 36e5 && ag > -6e5)) return null; const o = satAt(c.la, c.lo); if (!o) return null;
   // nébulosité observée, dans la même échelle que la prévision (les voiles d'altitude y comptent moins) : bas + 80 % des autres nuages
   // nuages bas inconnus (canal G vide) : 85 % des nuages vus, et on ne touche pas aux nuages bas de la prévision
   const bas = S.gok ? Math.min(o.b, o.r) : null, co = bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1), h0 = cl(Math.round((now - ms(0)) / 36e5), 0, N - 1);
