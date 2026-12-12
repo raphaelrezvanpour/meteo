@@ -9,7 +9,7 @@ Sources (sans clé) :
 Le dossier de sortie garde un cache (cache/) : choix des stations, statistiques mensuelles, instantanés des jours précédents.
 Variables : CRUES_SORTIE (dossier, défaut sortie_crues), CRUES_SYNTH=1 (données inventées, pour tester sans réseau).
 """
-import datetime as dt, json, math, os, random, sys, time, traceback, unicodedata
+import datetime as dt, json, math, os, random, re, sys, time, traceback, unicodedata
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -370,32 +370,70 @@ def niv_r(v):
     if v is None: return 0
     if isinstance(v, (int, float)): return int(v)
     return NIVR.get(norm(v).replace('-', '_').strip(), 0)
+RST_META = {}     # catégorie retenue, fiabilité, comptes du filtrage (écrits dans jour.json)
+CAT_RST = 'eau potable et usages des particuliers'
+def _js(v):
+    if isinstance(v, str) and v[:1] in '[{':
+        try: return json.loads(v)
+        except Exception: return v
+    return v
+def _date(v):
+    try: return dt.date.fromisoformat(str(v)[:10]) if v else None
+    except Exception: return None
 def restrictions():
-    """{code département: niveau max 1-4} pour les arrêtés en vigueur"""
-    if SYNTH: return {'13': 1, '83': 2, '66': 3, '11': 2, '34': 1, '2A': 1}
+    """{code département: niveau max 1-4} : arrêtés réellement en vigueur aujourd'hui (date de début passée, date de fin non dépassée),
+    zones d'eau potable (AEP) ou restrictions qui concernent les particuliers. RST_META dit la catégorie et la fiabilité."""
+    RST_META.clear(); RST_META['categorie'] = CAT_RST
+    if SYNTH:
+        RST_META.update(fiabilite='bonne', source='synthétique'); return {'13': 1, '83': 2, '66': 3, '11': 2, '34': 1, '2A': 1}
+    # 1. zones et arrêtés en vigueur (GeoJSON VigiEau publié sur data.gouv.fr) : dates de début et de fin, type de zone, usages
+    ds = get('https://www.data.gouv.fr/api/1/datasets/donnee-secheresse-vigieau/', timeout=60, essais=2, bavard=True)
+    for res in (ds or {}).get('resources', []):
+        t = norm(res.get('title', '')); u = res.get('url', '')
+        if not ('zones' in t and 'vigueur' in t and u.split('?')[0].endswith('json')) or re.search(r'20\d\d', t): continue
+        log('  vigieau (data.gouv) :', res.get('title'), u, 'modifié', res.get('last_modified'))
+        g = get(u, timeout=180, essais=2)
+        feats = (g or {}).get('features') or []
+        if not feats: continue
+        log('  vigieau : exemple de zone :', str({k: v for k, v in (feats[0].get('properties') or {}).items()})[:600])
+        out, toutes = {}, {}
+        c = dict(zones=len(feats), expirees=0, a_venir=0, sans_date=0, hors_categorie=0, retenues=0)
+        for f in feats:
+            pr = {k: _js(v) for k, v in (f.get('properties') or {}).items()}
+            ar = pr.get('arreteRestriction') or pr.get('arrete') or {}
+            if isinstance(ar, list): ar = ar[0] if ar else {}
+            deb = _date(ar.get('dateDebut') or pr.get('dateDebut')); fin = _date(ar.get('dateFin') or pr.get('dateFin'))
+            cd = pr.get('departement') or pr.get('code_departement') or pr.get('codeDepartement')
+            n = niv_r(pr.get('niveauGravite') or pr.get('niveau_gravite'))
+            if not cd or not n: continue
+            cd = str(cd).zfill(2) if str(cd).isdigit() else str(cd)
+            if deb is None: c['sans_date'] += 1
+            if deb and deb > AUJ: c['a_venir'] += 1; continue
+            if fin and fin < AUJ: c['expirees'] += 1; continue
+            toutes[cd] = max(toutes.get(cd, 0), n)
+            rs = pr.get('restrictions') or []
+            part = str(pr.get('type', '')).upper() == 'AEP' or any(isinstance(r, dict) and r.get('concerneParticulier') for r in rs)
+            if not part: c['hors_categorie'] += 1; continue
+            c['retenues'] += 1; out[cd] = max(out.get(cd, 0), n)
+        bonne = c['sans_date'] <= .1 * c['zones']
+        RST_META.update(source='VigiEau, zones et arrêtés en vigueur (data.gouv.fr)', mise_a_jour=res.get('last_modified'), comptes=c,
+                        toutes_categories=len(toutes),
+                        fiabilite='bonne' if bonne else 'moyenne',
+                        fiabilite_txt=None if bonne else f'{c["sans_date"]} zones sur {c["zones"]} n’ont pas de date d’arrêté : elles sont comptées comme en vigueur.')
+        log('  restrictions : comptes', c, '; départements, toutes catégories :', len(toutes), '; particuliers / eau potable :', len(out))
+        return out
+    # 2. repli : l'API VigiEau par département (niveau maximal, sans dates ni détail des arrêtés : impossible d'écarter les arrêtés expirés)
     j = get('https://api.vigieau.gouv.fr/api/departements', timeout=60, essais=2, bavard=True)
     if isinstance(j, list) and j:
         log('  vigieau départements :', str(j[0])[:300])
         out = {}
         for d in j:
             cd = d.get('code') or d.get('codeDepartement') or d.get('departement')
-            n = max([niv_r(d.get(k)) for k in ('niveauGraviteMax', 'niveauGraviteSupMax', 'niveauGraviteSouMax', 'niveauGraviteAepMax', 'niveauGravite') if k in d] or [0])
+            n = niv_r(d.get('niveauGraviteAepMax')) if 'niveauGraviteAepMax' in d else max([niv_r(d.get(k)) for k in ('niveauGraviteMax', 'niveauGravite') if k in d] or [0])
             if cd and n: out[str(cd).zfill(2) if str(cd).isdigit() else str(cd)] = n
+        RST_META.update(source='API VigiEau par département', categorie='eau potable (niveau maximal des zones AEP)', fiabilite='faible',
+                        fiabilite_txt='L’API VigiEau par département ne donne ni les dates des arrêtés ni le détail des usages : des arrêtés expirés peuvent être comptés.')
         return out
-    # repli : jeu data.gouv « Donnée sécheresse VigiEau »
-    ds = get('https://www.data.gouv.fr/api/1/datasets/donnee-secheresse-vigieau/', timeout=60, essais=2, bavard=True)
-    for res in (ds or {}).get('resources', []):
-        t = norm(res.get('title', '')); u = res.get('url', '')
-        if 'zones_arretes_en_vigueur' in t.replace(' ', '_') or ('zones' in t and 'vigueur' in t and u.endswith('json')):
-            log('  vigieau (data.gouv) :', res.get('title'), u)
-            g = get(u, timeout=180, essais=2)
-            out = {}
-            for f in (g or {}).get('features', []):
-                pr = f.get('properties') or {}
-                cd = pr.get('departement') or pr.get('code_departement') or pr.get('codeDepartement')
-                n = niv_r(pr.get('niveauGravite') or pr.get('niveau_gravite'))
-                if cd and n: out[str(cd)] = max(out.get(str(cd), 0), n)
-            if out: return out
     log('  restrictions : aucune source lisible')
     return None
 
@@ -497,9 +535,18 @@ def main():
         rem = {cd: COLR[n] for cd, n in rst.items() if n in COLR}
         for w, nom in ((900, 'restrictions.webp'), (1800, 'restrictions_hd.webp')): bloc('carte ' + nom, lambda: sauve(carte(w, deps, remplir=rem), nom))
         pn = {NOMR[k]: sum(1 for v in rst.values() if v == k) for k in (1, 2, 3, 4)}
+        M = RST_META; cat = M.get('categorie', CAT_RST)
+        ph = (f'{len(rst)} département{"s" if len(rst) > 1 else ""} {"ont" if len(rst) > 1 else "a"} des restrictions d’eau en vigueur aujourd’hui ({cat})' + (f', dont {pn["crise"]} en crise.' if pn['crise'] else '.')) if rst else f'Aucune restriction d’eau en vigueur aujourd’hui en France ({cat}).'
+        if M.get('fiabilite') != 'bonne' and M.get('fiabilite_txt'): ph += ' Donnée approximative : ' + M['fiabilite_txt']
+        # contrôle : départements avec restriction alors que la nappe suivie y est haute
+        nh = sorted(p['dep'] for p in (nap or []) if p['cl'] in ('haut', 'tres_haut') and rst.get(p['dep'], 0) >= 3)
         J['restrictions'] = dict(departements=len(rst), par_niveau=pn, carte='restrictions.webp', carte_hd='restrictions_hd.webp', liste=rst,
                                  couleurs={NOMR[k]: '#%02X%02X%02X' % c for k, c in COLR.items()},
-                                 phrase=(f'{len(rst)} département{"s" if len(rst) > 1 else ""} {"ont" if len(rst) > 1 else "a"} des restrictions d’eau en vigueur' + (f', dont {pn["crise"]} en crise.' if pn['crise'] else '.')) if rst else 'Aucune restriction d’eau en vigueur en France.')
+                                 categorie=cat, fiabilite=M.get('fiabilite'), fiabilite_txt=M.get('fiabilite_txt'), source=M.get('source'),
+                                 mise_a_jour=M.get('mise_a_jour'), filtrage=M.get('comptes'), toutes_categories=M.get('toutes_categories'),
+                                 nappe_haute_et_restriction_forte=nh, phrase=ph)
+        for cd in ('09', '49', '35', '75'):
+            log(f'  contrôle {cd} : restriction {NOMR.get(rst.get(cd), "aucune")}, nappe', next((p['cl'] for p in (nap or []) if p['dep'] == cd), 'non suivie'))
     else: J['restrictions'] = None
     J['sources'] = ('Vigilance crues : Vigicrues (ministère de la Transition écologique). Hauteurs et débits : Hub’Eau Hydrométrie (SCHAPI, réseau des DREAL). '
                     'Nappes : Hub’Eau Piézométrie (ADES, BRGM) — une station de longue durée par département, comparée aux mêmes mois depuis 1990. '

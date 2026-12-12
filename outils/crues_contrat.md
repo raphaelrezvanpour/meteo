@@ -64,7 +64,14 @@ Toute clé peut valoir `null` si la source est indisponible : le front masque al
    "liste": {"13": 1, "66": 3},        // département → niveau max (1 vigilance, 2 alerte, 3 alerte renforcée, 4 crise)
    "couleurs": {"vigilance": "#EEDEA0", "alerte": "#F6C35A", "alerte renforcée": "#F08A3C", "crise": "#D9472B"},
    "carte": "restrictions.webp", "carte_hd": "restrictions_hd.webp",
-   "phrase": "6 départements ont des restrictions d’eau en vigueur."
+   "categorie": "eau potable et usages des particuliers",   // zones AEP, ou restrictions qui concernent les particuliers
+   "fiabilite": "bonne",          // bonne : arrêtés filtrés par dates ; moyenne : zones sans date ; faible : API par département, sans dates
+   "fiabilite_txt": null,         // explication affichée quand la fiabilité n'est pas bonne (aussi ajoutée à la phrase)
+   "source": "VigiEau, zones et arrêtés en vigueur (data.gouv.fr)", "mise_a_jour": "…",
+   "filtrage": {"zones": 0, "expirees": 0, "a_venir": 0, "sans_date": 0, "hors_categorie": 0, "retenues": 0},
+   "toutes_categories": 0,        // départements avec un arrêté en vigueur, toutes catégories (agriculture, industrie…)
+   "nappe_haute_et_restriction_forte": [],   // contrôle : départements en alerte renforcée ou crise alors que leur nappe est haute
+   "phrase": "6 départements ont des restrictions d’eau en vigueur aujourd’hui (eau potable et usages des particuliers)."
  },
 
  "sources": "…"                        // texte à afficher en pied de page
