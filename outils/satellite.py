@@ -23,7 +23,7 @@ BB3857 = (M(LON0), M(my(51.5) - H / K), M(LON0 + W / K), M(my(51.5))); FW, FH = 
 BAS, HAUT = 2500, 6500         # sommet des nuages bas ; au-dessus de HAUT : nuages hauts (comptés à 60 % comme dans les cartes prévues)
 NFR = 12                       # échéances gardées (3 h)
 TMIN, TMAX = 190., 301.        # IR 10,5 µm (style niveaux de gris) : valeur 1 (blanc) -> TMIN, 255 (noir) -> TMAX, linéaire (à recaler)
-BRUT = os.environ.get('SAT_BRUT', '1') == '1'     # garde des images brutes dans sat_brut/ (contrôle)
+BRUT = os.environ.get('SAT_BRUT', '0') == '1'     # garde des images brutes dans sat_brut/ (contrôle)
 T0 = time.time(); LIMITE = float(os.environ.get('SAT_LIMITE', 90))
 S = requests.Session(); S.headers['User-Agent'] = 'Embellie-meteo/1.0 (site meteo non commercial)'
 S.mount('https://', requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=16))
@@ -145,7 +145,9 @@ def champs(t, g, nom=''):
     except Exception as e: log('cth', repr(e)[:200]); h = bh = None
     nuage, valide, mer = decode_clm(a)
     z = decode_cth(h) if h is not None else np.full(nuage.shape, np.nan, 'f4')
-    bas = nuage & (z < BAS); haut = nuage & (z >= HAUT); moyen = nuage & ~bas & ~haut     # sommet inconnu : compté en nuage moyen
+    sans = nuage & np.isnan(z) if h is not None else np.zeros_like(nuage)
+    nuage = nuage & ~sans          # « nuage » du masque sans hauteur de sommet : surtout du sol enneigé froid (Alpes, crépuscule) -> compté clair
+    bas = nuage & (z < BAS); haut = nuage & (z >= HAUT); moyen = nuage & ~bas & ~haut     # (sommet inconnu seulement si cth manque : moyen)
     nuit = hauteur_soleil(t, g.lat[:, None], g.lon[None, :]) < -5; ajout = np.zeros_like(nuage); f = None     # sous -5° : 3,9 µm plus éclairé
     if nuit.any() and reste() > 15:
         try:
@@ -159,7 +161,7 @@ def champs(t, g, nom=''):
     nv = max(1, valide.sum())
     return dict(nuage=nuage, bas=bas, moyen=moyen, haut=haut, valide=valide, mer=mer, z=z, nuit=float(nuit.mean()), nuit_g=float(ajout.sum() / nv),
                 txt=f'nuageux {100 * nuage.sum() / nv:.0f} %, bas {100 * bas.sum() / nv:.0f} %, moyens {100 * moyen.sum() / nv:.0f} %, hauts {100 * haut.sum() / nv:.0f} %, '
-                    f'valide {100 * valide.mean():.0f} %, nuit {100 * nuit.mean():.0f} % (brouillard ajouté {100 * ajout.sum() / nv:.1f} %)')
+                    f'nuage sans sommet écarté {100 * sans.sum() / nv:.1f} %, valide {100 * valide.mean():.0f} %, nuit {100 * nuit.mean():.0f} % (brouillard ajouté {100 * ajout.sum() / nv:.1f} %)')
 
 def sat_webp(t):
     c = champs(t, G4326, 'grille'); v = c['valide']; tot, fr = fractions(c, 1.3, 3)      # pixel 0,02° ~ 1,5 x 2,2 km
