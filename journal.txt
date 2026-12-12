@@ -1,0 +1,25 @@
+run 2026-12-12T15:00:00Z 0 heures
+run 2026-12-12T12:00:00Z 36 heures
+    arome__001__SP1__ 2t 0 0 heightAboveGround 2 1
+    arome__001__SP1__ 2r 1 1 heightAboveGround 2 1
+    arome__001__SP1__ 10u 2 2 heightAboveGround 10 1
+    arome__001__SP1__ 10v 2 3 heightAboveGround 10 1
+    arome__001__SP1__ max_10efg 2 23 heightAboveGround 10 0-1
+    arome__001__SP1__ max_10nfg 2 24 heightAboveGround 10 0-1
+    arome__001__SP2__ CAPE_INS 7 6 unknown 0 1
+    arome__001__SP2__ unknown 16 193 surface 0 1
+    arome__001__SP2__ tgrp 1 75 surface 0 0-1
+    arome__001__SP2__ sp 3 0 surface 0 1
+    arome__001__SP2__ lcc 6 3 surface 0 1
+    arome__001__SP2__ hcc 6 5 surface 0 1
+    arome__001__SP2__ mcc 6 4 surface 0 1
+    arome__001__SP2__ tirf 1 65 surface 0 0-1
+    arome__001__SP2__ tsnowp 1 66 surface 0 0-1
+    arome__001__SP3__ unknown 5 7 satellite 0 1
+champs 1 ['bt', 'grau', 'gu', 'gv', 'h', 'l', 'm', 'rain', 'rh', 'snow', 't', 'u', 'v', 'z']
+    cumul sur 0-10
+champs 36 ['bt', 'grau', 'gu', 'gv', 'h', 'l', 'm', 'rain', 'rh', 'snow', 't', 'u', 'v', 'z']
+cartes en 141 s
+montagne faite
+IFS 2026-12-12 0 h ['10fg', '10u', '10v', '2t', 'sf', 'tcc', 'tp']
+fini en 340 s
