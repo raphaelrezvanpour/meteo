@@ -23,6 +23,8 @@ FORMAT PUBLIÉ (branche radar, copié par outils/essai_site.sh dans public/d/ ; 
     colonnes 0-111 = dx, 112-223 = dy, en pixels de la grille pleine résolution 2250 x 1406, codé round(v + 128). Même tuile que
     flux.webp de la prévision (moitié pluie) et que radar.json « fl » ; calcul : flot optique DIS, comme collecte.flux2().
 
+Disponibilité : un run est complet ~35-45 min après son heure ; pi.json est alors remplacé au passage suivant de radar.yml (toutes les ~11 min).
+  t[-1] = run + 6 h : au moment de la lecture, AROME-PI couvre donc de ~4 h à ~5 h 15 après maintenant (le site doit borner le raccord à t[-1]).
 Unités vérifiées (mode PI_CONTROLE=1) : l'intensité du champ TOTAL_PRECIPITATION_RATE est en mm/h (comparée au cumul PT15M et au radar)."""
 import base64, datetime as dt, glob, io, json, os, re, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
