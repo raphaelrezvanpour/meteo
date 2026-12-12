@@ -9,6 +9,11 @@ if git fetch -q --depth 1 "$R" donnees-essai; then git archive FETCH_HEAD | tar 
 (cd "$T" && python outils/assemble.py)
 git fetch -q --depth 1 "$R" radar && git show FETCH_HEAD:radar.json > "$T/public/d/radar.json" || echo "pas de radar"
 git show FETCH_HEAD:pluie1h.json > "$T/public/d/pluie1h.json" 2>/dev/null || { rm -f "$T/public/d/pluie1h.json"; echo "pas de pluie dans l’heure"; }
+# nuages vus par satellite (EUMETSAT, branche radar) : sat.json, sat.webp et les images d'affichage sat/
+if git show FETCH_HEAD:sat.json > "$T/public/d/sat.json" 2>/dev/null; then
+  git show FETCH_HEAD:sat.webp > "$T/public/d/sat.webp" 2>/dev/null || rm -f "$T/public/d/sat.webp"
+  rm -rf "$T/public/d/sat"; git archive FETCH_HEAD sat 2>/dev/null | tar -x -C "$T/public/d" 2>/dev/null || echo "pas d’images satellite"
+else rm -f "$T/public/d/sat.json"; echo "pas de satellite"; fi
 # relevés frais (toutes les 15 min, branche radar) : remplacent ceux du pipeline 3 h s'ils sont plus récents
 if git show FETCH_HEAD:obs.json > "$T/obs_frais.json" 2>/dev/null; then python3 - "$T/obs_frais.json" "$T/public/d/obs.json" <<'PY' || true
 import json, sys

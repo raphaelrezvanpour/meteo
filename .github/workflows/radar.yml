@@ -46,6 +46,10 @@ jobs:
           if [ "$(date -u +%M)" -lt 15 ] || [ ! -f radar/skiradar.json ]; then python outils/skiradar.py || true; else echo "SkiRadar : pas cette fois (une fois par heure)"; fi
         env:
           SKIRADAR_SORTIE: radar/skiradar.json
+      - name: Nuages vus par satellite (EUMETSAT, EUMETView)
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python outils/satellite.py radar
       - name: Publier sur la branche radar
         run: |
           cd radar && git init -q -b radar && git add -A
