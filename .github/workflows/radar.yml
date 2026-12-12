@@ -50,6 +50,12 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: python outils/satellite.py radar
+      - name: Pluie au quart d'heure AROME-PI (seulement quand un nouveau run complet est publié ; sinon on garde le précédent)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: if python outils/aromepi.py radar --nouveau; then pip install -q eccodes eccodeslib && python outils/aromepi.py radar; fi
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
       - name: Publier sur la branche radar
         run: |
           cd radar && git init -q -b radar && git add -A
