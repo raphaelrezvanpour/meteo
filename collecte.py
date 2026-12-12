@@ -70,6 +70,17 @@ def flux(a, b):
     q = lambda z: cv2.GaussianBlur(cv2.resize((np.clip(z, 0, 1) * 255).astype('uint8'), (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 2.2)
     f = cv2.calcOpticalFlowFarneback(q(a), q(b), None, .5, 6, 45, 4, 7, 1.5, cv2.OPTFLOW_FARNEBACK_GAUSSIAN); p = cv2.resize(((q(a) > 8) | (q(b) > 8)).astype('f4'), (W // 4, H // 4)) + .004
     return np.dstack([cv2.resize(cv2.GaussianBlur(f[..., c] * p, (0, 0), 16) / cv2.GaussianBlur(p, (0, 0), 16), (112, 70), interpolation=cv2.INTER_AREA) * 4 for c in (0, 1)])
+def flux2(a, b, grille=(112, 70), sig=0):
+    """PRÉPARÉ, PAS ENCORE APPELÉ. Remplaçant de flux() : flot optique DIS (OpenCV) à demi-résolution, peu lissé, pondéré par l'intensité.
+    Mesuré sur le run du 12/12 15 h (41 paires d'heures) : accord à mi-heure entre l'image h et h+1 déplacées (pluie > 0,1 mm/h)
+    0,57 -> 0,64 (plus de 1 mm/h : 0,21 -> 0,26 ; nuages : 0,85 -> 0,87). Même format que flux() avec grille=(112, 70) :
+    flux.webp inchangé, rien à toucher côté site. grille=(224, 140) : +1 point seulement, et il faut adapter carte.js (voir l'étude)."""
+    w, h = W // 2, H // 2; qa, qb = [cv2.resize((np.clip(z, 0, 1) * 255).astype('uint8'), (w, h), interpolation=cv2.INTER_AREA) for z in (a, b)]
+    f = cv2.resize(cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM).calc(qa, qb, None), (W // 4, H // 4), interpolation=cv2.INTER_AREA) * 2
+    if sig:   # lissage facultatif, pondéré par l'intensité (les noyaux de pluie comptent plus que la bruine)
+        p = np.sqrt(cv2.resize(np.maximum(qa, qb), (W // 4, H // 4), interpolation=cv2.INTER_AREA).astype('f4') / 255) + .004
+        f = np.dstack([cv2.GaussianBlur(f[..., c] * p, (0, 0), sig) / cv2.GaussianBlur(p, (0, 0), sig) for c in (0, 1)])
+    return cv2.resize(f, grille, interpolation=cv2.INTER_AREA)
 def ecrire(dossier, h, panneaux, taille, q):
     """Valeurs brutes en niveaux de gris, un panneau sous l'autre ; q=None : sans perte."""
     os.makedirs(f'{OUT}/{dossier}', exist_ok=True); a = np.vstack([np.clip(cv2.resize(np.asarray(p, 'f4'), taille, interpolation=cv2.INTER_AREA) if taille != p.shape[::-1] else p, 0, 255) for p in panneaux]).round().astype('uint8')
