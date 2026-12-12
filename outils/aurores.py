@@ -494,6 +494,7 @@ try:
     note_kp = (f'Le Kp mesuré en ce moment ({kp_affiche(KP_NOW)}) dépasse la prévision pour {nuit_txt} ({kp_affiche(KPN_MAX)} au plus) : '
                f'le champ magnétique est plus agité que prévu, la nuit pourrait l’être aussi.') if depasse else None
     if depasse and KP_NOW < 6.33: ph = note_kp + f' Pas assez, toutefois, pour des aurores en France : il faut un Kp de {kp_affiche(6.33)} au moins.'
+    elif depasse and KPN_MAX < 6.33: ph = note_kp + ' À ce niveau, des aurores sont possibles dans le nord de la France si le ciel est dégagé : regardez vers l’horizon nord.'
     elif depasse: ph = note_kp + ' ' + ph
     CE_SOIR = {'nuit': NUIT_NOM, 'quand': nuit_txt, 'kp_max': r2(KPN_MAX, 2), 'kp_max_txt': kp_affiche(KPN_MAX), 'g': g_de_kp(KPN_MAX) if KPN_MAX is not None else None,
                'kp_mesure': r2(KP_NOW, 2), 'kp_mesure_txt': kp_affiche(KP_NOW), 'mesure_depasse_prevision': bool(depasse), 'note_kp': note_kp,
