@@ -673,16 +673,16 @@ function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
   const ic = S.i[k0], so = soleil(c), dk = DBG.ciel && DBG.ciel.split('-'), kind = dk ? dk[0] : window.CIELV ? CIELV.kind(ic, S.c[k0]) : 'couvert', lum = dk ? dk[1] : window.CIELV && so && so.ms ? CIELV.lum(Date.now(), so.ms[0], so.ms[1]) : 'jour';
   const pluie = DBG.ph || (() => { const p = pluie1h(c, S, k0); return p && !p.sec; })(), haut = large ? 640 : pluie ? 470 : 415, lw = large ? Math.min(2400, Math.max(1200, Math.ceil(innerWidth / 240) * 240)) : 0;
   const deco = decorDe(c), fond = useMemo(() => window.CIELV ? CIELV.html(kind, lum, { h: haut, w: lw || undefined, decor: deco }) : '', [kind, lum, haut, lw, deco]);
-  const o = S.rec ? S.rec.o : releve(c), lp = lpn(c, S, k0);
+  const o = S.rec ? S.rec.o : releve(c), lp = lpn(c, S, k0); const kt = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === P(k0).k), MM = { tx: Math.max(...kt.map(k => S.t[k])), tn: Math.min(...kt.map(k => S.t[k])), rr: kt.filter(k => k >= k0).reduce((a, k) => a + (S.r[k] || 0), 0) };
   const temp = !VIVE ? html`<b class="att" aria-label="Chargement"><i/></b>` : S.rec && S.rec.o.m <= 45 ? (v => html`${v < 0 ? html`<span class="vm-moins">−</span>` : ''}${Math.abs(Math.trunc(v))}<small class="vm-dec">,${Math.abs(Math.round(v * 10)) % 10}</small>`)(Math.round((S.rec.o.tr ? S.tt[k0] : S.rec.o.t) * 10) / 10) : fr(S.t[k0]);
   return html`<div class=${'vm-ciel vm-' + kind + (large ? ' vd-ciel' : '')}><div class="vm-fond" dangerouslySetInnerHTML=${{ __html: fond }}/>
     <div class=${large ? 'vd-in' : ''}><div class="vm-in">
       <div class=${'vm-lieu' + (c.n.length > 22 ? ' vm-l3' : c.n.length > 14 ? ' vm-l2' : '')}><svg class="vm-pin" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="#fff"/><circle cx="12" cy="10" r="2.6" fill="rgba(40,60,100,.55)"/></svg><${Lieu} c=${c} favs=${favs} setCity=${setCity} suivie=${fav}/><button type="button" class="star" aria-pressed=${fav} aria-label=${fav ? `Retirer ${c.n} de mes villes` : `Ajouter ${c.n} à mes villes`} onClick=${() => setFavs(fav ? favs.filter(i => i !== c.id) : [...favs, c.id])}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill=${fav ? '#FFC85A' : 'none'} stroke=${fav ? '#FFC85A' : '#fff'} stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>
-      <div class="vm-now"><p class="vm-t">${temp}<span class="vm-dg">°C</span></p><div class="vm-c">${window.CIELV && html`<${Brut} s=${CIELV.picto(kind, lum)} cls="vm-pic"/>`}<p class="vm-cl">${dk ? kind : CIEL[ic]}${S.g[k0] >= VF ? ', vent fort' : ''}</p>${Math.abs(S.f[k0] - S.tt[k0]) >= 1 && html`<p class="vm-res">Ressenti ${fr(S.f[k0])}${NB}°C</p>`}</div></div>
+      <div class="vm-now"><p class="vm-t">${temp}<span class="vm-dg">°C</span></p><div class="vm-c">${window.CIELV && html`<${Brut} s=${CIELV.picto(kind, lum)} cls="vm-pic"/>`}<p class="vm-cl">${dk ? kind : CIEL[ic]}${S.g[k0] >= VF ? ', vent fort' : ''}</p>${Math.abs(S.f[k0] - S.tt[k0]) >= 1 && html`<p class="vm-res">Ressenti ${fr(S.f[k0])}${NB}°C</p>`}${!large && html`<p class="vm-mm">Min <b>${fr(MM.tn)}°</b> · Max <b>${fr(MM.tx)}°</b></p>`}</div></div>
       ${o && html`<p class="vm-obs"><i></i>${o.tr ? `Ajusté sur le relevé de ${o.n} il y a ${o.il}` : o.m <= 45 ? `Relevé à ${o.n} il y a ${o.il}` : `${fr(Math.round(o.t * 10) / 10)}° relevés à ${o.n} il y a ${o.il}`}</p>`}
       <h1 class="vm-h1"><${Phrase} s=${phrase(S, c, k0)}/></h1>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
-      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}<b>${S.h[k0]}${NB}%</b></span>${lp && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
+      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${large ? html`<b>${S.h[k0]}${NB}%</b>` : MM.rr >= .2 ? html`Pluie <b>${cu(MM.rr)}</b>${NB}mm` : html`<b>Sec</b> d’ici ce soir`}</span>${lp && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
 }
 
@@ -745,9 +745,10 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
   useEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);
   return html`<${CielM} c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}/>
-    <div class="vm-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${TrioM} c=${c}/></div>
-    <${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} cls="mapa vm-carte"/>
-    <div class="vm-corps"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/><${SeptM} S=${S} c=${c}/><${ExplorerM} setL=${setL}/></div>`;
+    <div class="vm-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/></div>
+    <div class="vm-corps"><div class="vm-vignette"><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} cls="mapa vm-carte vm-vign"/>
+    <a href="#carte" class="vm-vlien"><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
+    <${SeptM} S=${S} c=${c}/><${TrioM} c=${c}/><${ExplorerM} setL=${setL}/></div>`;
 }
 
 // accueil sur ordinateur : le même ciel vivant, la carte posée dedans à droite (version A validée)
