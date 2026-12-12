@@ -1,0 +1,9 @@
+[   2.2 s] 49 villes, 686 points de grille (pas 0.45°)
+[ 106.5 s] données reçues : (735, 6, 120) heures 2026-12-11T00:00 → 2026-12-15T23:00 ; valeurs présentes 100%
+[ 123.7 s] cartes par plante : 30 1.20 Mo
+[ 129.8 s] toutes les cartes : 1.78 Mo
+[ 129.8 s] historique : 1 jours ; cette année, jours avec une ville à « élevé » : 0
+[ 129.8 s] jour.json écrit ; une : Pas de pollens dans l’air : le cyprès arrive dans 4 semaines
+[ 129.8 s] phrase : C’est la pause de l’hiver pour les allergiques. Les premiers pollens de l’année, ceux du cyprès (surtout dans le Sud), arrivent en général mi-janvier.
+[ 129.8 s] neuf : Rien de neuf : saison au repos — Prochaine plante : le cyprès, dans 4 semaines
+[ 129.8 s] terminé en 130 s ; dossier 1.78 Mo de cartes
