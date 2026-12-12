@@ -194,6 +194,7 @@ def images(deja):
     except Exception as e:
         log('GetCapabilities geocolour', repr(e)[:150]); tl = dt.datetime.now(dt.timezone.utc).replace(second=0, microsecond=0); tl -= dt.timedelta(minutes=tl.minute % 10 + 20); pas = 10
     T = []
+    tl -= dt.timedelta(minutes=tl.minute % 15)                                    # dates fixes (quarts d'heure ramenés au pas MTG) : réutilisables d'un passage à l'autre
     for k in range(NFR):
         t = tl - dt.timedelta(minutes=15 * k); t -= dt.timedelta(minutes=t.minute % pas)
         if t not in T: T.append(t)
