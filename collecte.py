@@ -74,6 +74,27 @@ def ecrire(dossier, h, panneaux, taille, q):
     """Valeurs brutes en niveaux de gris, un panneau sous l'autre ; q=None : sans perte."""
     os.makedirs(f'{OUT}/{dossier}', exist_ok=True); a = np.vstack([np.clip(cv2.resize(np.asarray(p, 'f4'), taille, interpolation=cv2.INTER_AREA) if taille != p.shape[::-1] else p, 0, 255) for p in panneaux]).round().astype('uint8')
     Image.fromarray(a).convert('RGB').save(f'{OUT}/{dossier}/{h:02d}.webp', **(dict(lossless=True, quality=70, method=4) if q is None else dict(quality=q, method=5)))
+def cartes_melangees(S, GA, g0, GRr, GRc, bord, sortie='_mix'):
+    """Cartes nuages et températures corrigées par les autres modèles, écrites à part (nuages_mix/, temp_mix/) tant qu'elles sont à l'essai.
+    Nuages : le détail d'AROME + l'écart lissé « avis de la majorité des modèles - AROME » ; là où AROME fait pleuvoir, jamais moins nuageux qu'AROME.
+    Températures : le détail d'AROME + l'écart lissé « mélange - AROME » (autres modèles et stations)."""
+    t0 = time.time(); n = len(S['t']); ok = bord.ok[np.ix_(GRr, GRc)].astype('f4'); sh = (len(GRr), len(GRc))
+    def champ(d, taille):   # écart sur la grille grossière -> carte lissée, nulle hors du domaine AROME
+        d = np.nan_to_num(np.asarray(d, 'f4').reshape(sh)) * ok; d = cv2.GaussianBlur(d, (0, 0), 1.2)
+        return cv2.resize(d, taille, interpolation=cv2.INTER_LINEAR)
+    lit = lambda p: np.asarray(Image.open(p).convert('L'), 'f4')
+    mh = lambda m, h: 255 - (255 - np.asarray(m) * 2.55) * (255 - .6 * np.asarray(h) * 2.55) / 255
+    for i in range(n):
+        h = i + 1; fn, ft, fp = f'{OUT}/nuages/{h:02d}.webp', f'{OUT}/temp/{h:02d}.webp', f'{OUT}/pluie/{h:02d}.webp'
+        if os.path.exists(fn):
+            A = lit(fn); P = A.reshape(4, -1, A.shape[1]); w, hh = P.shape[2], P.shape[1]
+            pl = lit(fp)[:H] if os.path.exists(fp) else None; pl = cv2.resize(pl, (w, hh), interpolation=cv2.INTER_AREA) > 0 if pl is not None else np.zeros((hh, w), bool)
+            dl = champ((S['cl'][i][g0:] - GA['cl'][i]) * 2.55, (w, hh)); dm = champ(mh(S['cm'][i][g0:], S['ch'][i][g0:]) - mh(GA['cm'][i], GA['ch'][i]), (w, hh))
+            n0, n1 = np.clip(P[0] + dl, 0, 255), np.clip(P[1] + dm, 0, 255); n0 = np.where(pl, np.maximum(n0, P[0]), n0); n1 = np.where(pl, np.maximum(n1, P[1]), n1)
+            ecrire('nuages' + sortie, h, [n0, n1, P[2], P[3]], (w, hh), 80)
+        if os.path.exists(ft):
+            T = lit(ft); hh, w = T.shape; dt_ = champ((np.asarray(S['t'][i][g0:]) - GA['t'][i]) * 3.6, (w, hh)); ecrire('temp' + sortie, h, [np.clip(T + dt_, 0, 255)], (w, hh), 88)
+    print('cartes mélangées :', n, 'heures en', round(time.time() - t0), 's', flush=True)
 class Bord:
     """Comble la zone hors du domaine AROME (coin ouest) et fond doucement vers elle."""
     def __init__(s, ch):
@@ -213,6 +234,9 @@ def main():
     try: OB = stations_obs()
     except Exception as e: print('mesures indisponibles :', repr(e)[:150], flush=True); OB = None
     if OB: OB['i0'] = len(la); la, lo = np.r_[la, OB['la']], np.r_[lo, OB['lo']]   # les stations, en fin de liste (jamais publiées)
+    # grille grossière des cartes (un point tous les 15 pixels), en toute fin de liste : les autres modèles y sont lus avec les points,
+    # puis l'écart « mélange - AROME » corrige les cartes nuages et températures (voir cartes_melangees)
+    GRr, GRc = np.arange(7, H, 15), np.arange(7, W, 15); g0 = len(la); la, lo = np.r_[la, np.repeat(LAT[GRr], len(GRc))], np.r_[lo, np.tile(LON[GRc], len(GRr))]
     bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch or gl'.split()}, {}, None, None, None, None, None, [], []
     import montagne; mont, ntot = montagne.Arome(), 0
     try:   # limite pluie-neige locale : relief du modèle en grille (0,025°)
@@ -260,8 +284,11 @@ def main():
     arr = lambda k, i: [round(float(x[i]), 1) if k in ('r', 'n', 't', 'gl') else int(round(float(x[i]))) for x in S[k]]
     try: jours = semaine(la, lo)
     except Exception as e: print('7 jours indisponibles :', repr(e), flush=True); jours = None
+    GA = {k: [np.array(x[g0:], 'f4') for x in S[k]] for k in ('cl', 'cm', 'ch', 't')}   # AROME seul sur la grille grossière, avant le mélange
     try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, obs=OB, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz')
     except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None
+    try: cartes_melangees(S, GA, g0, GRr, GRc, bord)
+    except Exception as e: print('cartes mélangées indisponibles :', repr(e)[:200], flush=True)
     # page montagne (après le mélange) : les nuages d'AROME autour de chaque station reçoivent la correction des autres modèles,
     # lue au point publié le plus proche (écart entre nuages mélangés et nuages d'AROME, ou d'IFS au-delà d'AROME)
     corr = None
