@@ -1,38 +1,13 @@
 name: Essai AROME-PI
-# Manuel uniquement. Lance outils/aromepi.py (branche essai) en mode contrôle sur une copie de la branche radar, sans rien publier ;
-# les images produites et l'image de contrôle sont poussées sur une branche jetable pi-controle-<n° du run>.
+# Dernier passage : supprime les branches jetables pi-controle-* (ce workflow est ensuite retiré).
 on:
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  essai:
+  menage:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-        with: { ref: essai }
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: pip install -q numpy requests pillow opencv-python-headless
-      - run: mkdir -p radar && (git fetch -q --depth 1 origin radar && git archive FETCH_HEAD | tar -x -C radar) || true
-      - name: Test rapide (nouveau run ?)
-        run: python outils/aromepi.py radar --nouveau || true
-        env:
-          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
-      - name: Fabrication complète chronométrée (mode contrôle)
-        run: |
-          pip install -q eccodes eccodeslib
-          time python outils/aromepi.py radar
-        env:
-          PI_FORCE: '1'
-          PI_CONTROLE: '1'
-          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
-      - name: Second passage (doit ne rien faire)
-        run: time python outils/aromepi.py radar
-        env:
-          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
-      - name: Branche jetable avec les images de contrôle
-        run: |
-          cd radar && rm -rf .git && git init -q -b c && git add pi.json pi pi_controle_tsol.png 2*.webp && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Contrôle AROME-PI"
-          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" c:refs/heads/pi-controle-${{ github.run_id }}
+      - run: for b in $(git ls-remote --heads origin 'pi-controle-*' | sed 's#.*refs/heads/##'); do git push -q origin --delete "$b" && echo "supprimée : $b"; done
