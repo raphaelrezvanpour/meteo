@@ -46,14 +46,25 @@ def derniere(couche):
     t = dt.datetime.strptime(fin.strip()[:16], '%Y-%m-%dT%H:%M').replace(tzinfo=dt.timezone.utc)
     p = re.match(r'PT(\d+)M', pas.strip()); return t, int(p.group(1)) if p else 15
 
-def getmap(couche, t, g=None, style='', w=None, h=None):
-    """Image RGBA (uint8) d'une couche à la date t sur la grille g (plus proche voisin : couleurs exactes), ou exception."""
-    g = g or G4326
-    p = dict(service='WMS', version='1.3.0', request='GetMap', layers=couche, styles=style, crs=g.crs, bbox=','.join(f'{v:.6f}' for v in g.bbox),
-             width=w or g.w, height=h or g.h, format='image/png', transparent='true', time=iso(t).replace('Z', ':00Z'), interpolations='nearest neighbor')
+def getmap(couche, t, g=None, style='', w=None, h=None, lin=False):
+    """Image RGBA (uint8) d'une couche à la date t sur la grille g (plus proche voisin : couleurs exactes), ou exception.
+    Grille Mercator : on demande la même emprise en EPSG:4326 (projection native des couches, bien plus rapide côté serveur)
+    puis on replace les lignes en Mercator (les colonnes sont déjà alignées : la longitude est linéaire dans les deux)."""
+    g = g or G4326; w = w or g.w; h = h or g.h; merc = g.crs == 'EPSG:3857'
+    if merc:
+        la0, la1 = (math.degrees(2 * math.atan(math.exp(v / RT)) - math.pi / 2) for v in (g.bbox[1], g.bbox[3]))
+        crs, bb = 'EPSG:4326', (la0, math.degrees(g.bbox[0] / RT), la1, math.degrees(g.bbox[2] / RT))
+    else: crs, bb = g.crs, g.bbox
+    p = dict(service='WMS', version='1.3.0', request='GetMap', layers=couche, styles=style, crs=crs, bbox=','.join(f'{v:.6f}' for v in bb),
+             width=w, height=h, format='image/png', transparent='true', time=iso(t).replace('Z', ':00Z'), interpolations='nearest neighbor')
     r = S.get(f'{URL}/wms', params=p, timeout=min(40, max(5, reste())))
     if r.status_code != 200 or not r.headers.get('content-type', '').startswith('image'): raise RuntimeError(f'{couche} {iso(t)} : HTTP {r.status_code} {r.text[:200]!r}')
     a = np.asarray(Image.open(io.BytesIO(r.content)).convert('RGBA'))
+    if merc:
+        ym = g.bbox[3] - (np.arange(h) + .5) * (g.bbox[3] - g.bbox[1]) / h                  # ordonnée Mercator (m) de chaque ligne de sortie
+        la = np.degrees(2 * np.arctan(np.exp(ym / RT)) - np.pi / 2); src = ((bb[2] - la) / (bb[2] - bb[0]) * h - .5).astype('f4')
+        my_, mx_ = np.meshgrid(src, np.arange(w, dtype='f4'), indexing='ij')
+        a = cv2.remap(np.ascontiguousarray(a), mx_, my_, cv2.INTER_LINEAR if lin else cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE)
     if not couche.endswith('cth'):                         # ces couches couvrent toute la France : sinon, image absente
         vis = a[..., 3] > 0
         if vis.mean() < .5 or (a[vis, :3].max(0) - a[vis, :3].min(0)).max() == 0: raise RuntimeError(f'{couche} {iso(t)} : image vide')
@@ -147,7 +158,7 @@ def sat_webp(t):
 def ir_bt(t, mer=None):
     """Température de brillance (K) IR 10,5 µm MTG sur l'emprise des cartes (1500 x 938) ; image MTG la plus proche (pas de 10 min)."""
     tm = t - dt.timedelta(minutes=t.minute % 10)
-    a, _ = getmap('mtg_fd:ir105_hrfi', tm, GMERC, 'mtg_fd_ir105_hrfi_grayscale', FW, FH)
+    a, _ = getmap('mtg_fd:ir105_hrfi', tm, GMERC, 'mtg_fd_ir105_hrfi_grayscale', FW, FH, lin=True)
     b = 255. - a[..., :3].astype('f4').mean(-1)                                  # gris : 1 -> blanc (#FEFEFE), 255 -> noir (#010101)
     bt = TMIN + (np.clip(b, 1, 255) - 1) / 254 * (TMAX - TMIN); bt[a[..., 3] == 0] = np.nan
     if mer is not None and mer.any():                                            # contrôle du recalage : mer claire en décembre ~ 285-290 K
@@ -183,7 +194,7 @@ def images(deja):
         for couche, style in (JOUR if ty == 'jour' else NUIT):
             if reste() < 5: log('image', iso(t), ': plus le temps'); break
             try:
-                a, _ = getmap(couche, t, GMERC, style, FW, FH)
+                a, _ = getmap(couche, t, GMERC, style, FW, FH, lin=True)
                 Image.fromarray(a).convert('RGB').save(f'{D}/{f}', 'webp', quality=75, method=4)
                 log('image', iso(t), ty, couche, f'{os.path.getsize(f"{D}/{f}") // 1000} ko'); return dict(t=iso(t), f=f, type=ty)
             except Exception as e: log('image', repr(e)[:200])
