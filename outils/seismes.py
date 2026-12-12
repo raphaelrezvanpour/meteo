@@ -443,6 +443,11 @@ def fusion(a, b):
         out.append(e)
     return out
 # RéNaSS d'abord (référence en France) ; l'EMSC seulement hors de France (pays voisins, en mer), ou partout si le RéNaSS est en panne
+from global_land_mask import globe
+def en_mer(la, lo):
+    try: return not bool(globe.is_land(la, lo))
+    except Exception: return False
+
 def dans_france(la, lo):
     # France = à terre tout près d'une commune française (moins de 6 km de son centre), ou en mer à moins de ~25 km des côtes
     l = lieu_france(la, lo)
@@ -489,11 +494,6 @@ if ANNEE.get('jour') != NOW.date().isoformat() or ANNEE.get('fr3') in (None, 0) 
 log('année :', ANNEE)
 
 # ====================================================================== 3. séismes : mise en forme
-from global_land_mask import globe
-def en_mer(la, lo):
-    try: return not bool(globe.is_land(la, lo))
-    except Exception: return False
-
 def bboxxy(bbox, la, lo):
     lo0, la0, lo1, la1 = bbox
     return r2((lo - lo0) / (lo1 - lo0), 4), r2((la1 - la) / (la1 - la0), 4)
