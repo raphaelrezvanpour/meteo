@@ -146,7 +146,7 @@ def champs(t, g, nom=''):
     nuage, valide, mer = decode_clm(a)
     z = decode_cth(h) if h is not None else np.full(nuage.shape, np.nan, 'f4')
     bas = nuage & (z < BAS); haut = nuage & (z >= HAUT); moyen = nuage & ~bas & ~haut     # sommet inconnu : compté en nuage moyen
-    nuit = hauteur_soleil(t, g.lat[:, None], g.lon[None, :]) < -5     # 3,9 µm encore éclairé au crépuscule; ajout = np.zeros_like(nuage); f = None
+    nuit = hauteur_soleil(t, g.lat[:, None], g.lon[None, :]) < -5; ajout = np.zeros_like(nuage); f = None     # sous -5° : 3,9 µm plus éclairé
     if nuit.any() and reste() > 15:
         try:
             f, bf = getmap('msg_fes:rgb_fog', t, g)
