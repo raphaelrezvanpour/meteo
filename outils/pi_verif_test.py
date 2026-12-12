@@ -65,21 +65,28 @@ def main():
     ids = sorted(S); la = np.array([S[i][0] for i in ids]); lo = np.array([S[i][1] for i in ids]); log('stations', len(ids))
     C1, C25 = couvertures('001'), couvertures('0025'); log('couvertures 0,01 :', len(C1), '; 0,025 :', len(C25))
     noms = sorted({c.split('___')[0] for c in C25}); log('champs 0,025 :', noms)
+    log('champs 0,01 :', sorted({c.split('___')[0] for c in C1}))
     nuage = {}
-    for k, motif in (('l', 'LOW_CLOUD'), ('m', 'MEDIUM_CLOUD'), ('h', 'HIGH_CLOUD')):
+    for k, motif in (('t', 'NEBUL__'), ('l', 'LOW_CLOUD'), ('m', 'MEDIUM_CLOUD'), ('h', 'HIGH_CLOUD')):
         c = [n for n in noms if n.startswith(motif)] or [n for n in noms if motif in n]
         if c: nuage[k] = c[0]
+    nuage = {k: v for k, v in nuage.items() if k in os.environ.get('NUAGES', 'tlmh')}
     log('nuages :', nuage)
     pat = re.compile(re.escape(CUMUL) + r'___(\d{4}-\d\d-\d\dT\d\d)\.(\d\d)\.\d\dZ_PT15M$')
     runs = sorted({dt.datetime.strptime(m.group(1) + m.group(2), '%Y-%m-%dT%H%M').replace(tzinfo=dt.timezone.utc) for c in C1 for m in [pat.match(c)] if m})
     log('runs pluie au WCS :', len(runs), runs and iso(runs[0]), runs and iso(runs[-1]))
     runs = [r for r in runs if r.minute == 0][-int(os.environ.get('NRUNS', 30)):]
+    lit = lambda v: dt.datetime.fromisoformat(v.replace('Z', '+00:00'))
+    if os.environ.get('DEBUT'): runs = [r for r in runs if r >= lit(os.environ['DEBUT'])]
+    if os.environ.get('FIN'): runs = [r for r in runs if r <= lit(os.environ['FIN'])]
+    SANS_PLUIE = os.environ.get('SANS_PLUIE') == '1'; log('runs lus :', len(runs), runs and iso(runs[0]), runs and iso(runs[-1]), '; pluie' if not SANS_PLUIE else '; sans pluie')
     BBP = (-6.2, 41.2, 10.2, 51.6); BBN = (-6.1, 40.9, 10.6, 51.7)
     G = dict(la=np.round(41 + .05 + .1 * np.arange(106), 3).tolist(), lo=np.round(-6 + .05 + .1 * np.arange(165), 3).tolist())
     OUT = dict(stations=[[i, *S[i]] for i in ids], grille_nuages=G, runs={}, log=LOG)
     def un_run(run):
         R = dict(pluie={}, pluie_v={}, frac={}, nuages={}, nuages_st={}); cid = f'{CUMUL}___{run:%Y-%m-%dT%H.%M.%SZ}_PT15M'
         try:
+            if SANS_PLUIE: raise StopIteration
             acc = {}
             for q in range(1, 17):
                 v, *geo = grille('001', cid, 900 * q, BBP); h = (q + 3) // 4
@@ -93,12 +100,13 @@ def main():
                 LA = geo[0] + geo[2] * np.arange(a.shape[0]); LO = geo[1] + geo[3] * np.arange(a.shape[1])
                 m = ((LA > 42.3) & (LA < 51.1))[:, None] & ((LO > -5.5) & (LO < 9.6))[None, :]
                 R['frac'][h] = [round(float((a[m] >= .2).mean()), 4), round(float((a[m] >= 1).mean()), 4), round(float((a[m] >= .1).mean()), 4)]
+        except StopIteration: pass
         except Exception as e: log('pluie', iso(run), repr(e)[:200])
         for k, c in nuage.items():
             for h in range(1, 5):
                 try:
                     v, *geo = grille('0025', f'{c}___{run:%Y-%m-%dT%H.%M.%SZ}', 3600 * h, BBN)
-                    if h == 1 and k == 'l': log('  nuages', iso(run), 'max', float(np.nanmax(v)), 'forme', v.shape, 'pas', geo[2:])
+                    if h == 1: log('  nuages', iso(run), 'max', float(np.nanmax(v)), 'forme', v.shape, 'pas', geo[2:])
                     x = np.nan_to_num(v, nan=-1); sc = 100 if np.nanmax(v) <= 1.5 else 1
                     j, i, ok = idx(la, lo, geo, v.shape)
                     R['nuages_st'].setdefault(h, {})[k] = [int(round(float(x[jj, ii]) * sc)) if o and x[jj, ii] >= 0 else -1 for jj, ii, o in zip(j, i, ok)]
