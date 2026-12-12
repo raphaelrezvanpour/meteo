@@ -3,6 +3,12 @@ name: Essai vérification AROME-PI
 # le fichier JSON produit est poussé sur une branche jetable pi-verif-<n° du run>, supprimée après lecture.
 on:
   workflow_dispatch:
+    inputs:
+      debut: { description: 'premier run (ISO, vide = 30 derniers)', required: false, default: '' }
+      fin: { description: 'dernier run (ISO)', required: false, default: '' }
+      nuages: { description: 'champs nuages (t l m h)', required: false, default: 'tmh' }
+      sans_pluie: { description: '1 = sans la pluie', required: false, default: '0' }
+      menage: { description: '1 = seulement supprimer les branches pi-verif-*', required: false, default: '0' }
 permissions:
   contents: write
 jobs:
@@ -12,15 +18,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: essai }
+      - name: Ménage des branches jetables précédentes
+        run: |
+          for b in $(git ls-remote --heads origin 'pi-verif-*' | sed 's#.*refs/heads/##'); do git push -q origin --delete "$b" && echo "supprimée : $b"; done
       - uses: actions/setup-python@v5
+        if: inputs.menage != '1'
         with: { python-version: '3.12' }
-      - run: pip install -q numpy scipy requests eccodes eccodeslib
-      - run: mkdir -p obs && git fetch -q --depth 1 origin historique && git show FETCH_HEAD:obs/dernieres.json.gz > obs/dernieres.json.gz
-      - run: mkdir -p v && python outils/pi_verif_test.py obs/dernieres.json.gz v/pi_verif.json
+      - if: inputs.menage != '1'
+        run: pip install -q numpy scipy requests eccodes eccodeslib
+      - if: inputs.menage != '1'
+        run: mkdir -p obs && git fetch -q --depth 1 origin historique && git show FETCH_HEAD:obs/dernieres.json.gz > obs/dernieres.json.gz
+      - if: inputs.menage != '1'
+        run: mkdir -p v && python outils/pi_verif_test.py obs/dernieres.json.gz v/pi_verif.json
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+          NRUNS: ${{ inputs.debut != '' && '200' || '30' }}
+          DEBUT: ${{ inputs.debut }}
+          FIN: ${{ inputs.fin }}
+          NUAGES: ${{ inputs.nuages }}
+          SANS_PLUIE: ${{ inputs.sans_pluie }}
       - name: Branche jetable avec le fichier JSON
-        if: always()
+        if: always() && inputs.menage != '1'
         run: |
           [ -f v/pi_verif.json ] || exit 0
           cd v && git init -q -b c && git add pi_verif.json && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Vérification AROME-PI"
