@@ -178,12 +178,13 @@ def satn(t):
     """Une échéance observée au format des cartes nuages prévues -> satn/<HHMM>.webp."""
     c = champs(t, GMERC); v = c['valide']; up = lambda x: cv2.resize(x.astype('f4'), (FW, FH), interpolation=cv2.INTER_LINEAR)
     _, fr = fractions(c, 1.5, 4); lo, mo, hi = (up(fr[k]) * 255 for k in ('bas', 'moyen', 'haut'))      # pixel ~2,3 km
+    ir = True
     try: bt = ir_bt(t, c['mer']); BT = np.clip((295 - np.nan_to_num(bt, nan=295)) * 3, 0, 255)
-    except Exception as e: log('IR', repr(e)[:200]); BT = np.zeros((FH, FW), 'f4')
+    except Exception as e: log('IR', repr(e)[:200]); BT = np.zeros((FH, FW), 'f4'); ir = False
     P = [lo, 255 - (255 - mo) * (255 - .6 * hi) / 255, BT, up(v) * 255]
     a = np.vstack([np.clip(p, 0, 255) for p in P]).round().astype('uint8'); f = f'satn/{t:%H%M}.webp'
     Image.fromarray(a).convert('RGB').save(f'{D}/{f}.tmp', 'webp', quality=80, method=5); os.replace(f'{D}/{f}.tmp', f'{D}/{f}')
-    log('satn', iso(t), ':', c['txt']); return dict(t=iso(t), f=f)
+    log('satn', iso(t), ':', c['txt']); return dict(t=iso(t), f=f, **({} if ir else dict(ir=False)))     # ir=False : texture absente, refaite au passage suivant
 
 # ---------- images d'affichage brutes ----------
 JOUR = [('mtg_fd:rgb_geocolour', ''), ('msg_fes:rgb_natural', '')]
@@ -239,8 +240,9 @@ def main():
     vieux = {x['f']: x for x in ancien.get('nuages', [])}
     def une(t):
         f = f'satn/{t:%H%M}.webp'
-        if f in vieux and vieux[f].get('t') == iso(t) and os.path.exists(f'{D}/{f}'): return vieux[f]
-        if reste() < 20: return None
+        ok = f in vieux and vieux[f].get('t') == iso(t) and os.path.exists(f'{D}/{f}')
+        if ok and vieux[f].get('ir', True): return vieux[f]
+        if reste() < 20: return vieux[f] if ok else None
         try: return satn(t)
         except Exception as e: log('satn', iso(t), repr(e)[:200])
     FN = [ex.submit(une, tc - dt.timedelta(minutes=pas * k)) for k in range(NFR)]
