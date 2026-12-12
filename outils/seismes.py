@@ -113,6 +113,18 @@ REGIONS = {
     'south georgia': ('Géorgie du Sud', 'la', True), 'kuril islands': ('îles Kouriles', 'les', True), 'kuril\'sk': ('îles Kouriles', 'les', True),
     'east pacific rise': ('dorsale du Pacifique Est', 'la', True), 'pacific-antarctic ridge': ('dorsale Pacifique-Antarctique', 'la', True),
     'southwest indian ridge': ('dorsale sud-ouest indienne', 'la', True), 'southeast indian ridge': ('dorsale sud-est indienne', 'la', True),
+    'western indian-antarctic ridge': ('dorsale Indien-Antarctique, au sud de l’Australie', 'la', True), 'eastern indian-antarctic ridge': ('dorsale Indien-Antarctique', 'la', True),
+    'indian-antarctic ridge': ('dorsale Indien-Antarctique', 'la', True), 'mid-indian ridge': ('dorsale centrale indienne', 'la', True),
+    'south of australia': ('au sud de l’Australie', None, True), 'west of australia': ('à l’ouest de l’Australie', None, True), 'south of africa': ('au sud de l’Afrique', None, True),
+    'south of panama': ('au sud du Panama', None, True), 'off the coast of central america': ('au large de l’Amérique centrale', None, True),
+    'southern east pacific rise': ('dorsale du Pacifique Est', 'la', True), 'northern east pacific rise': ('dorsale du Pacifique Est', 'la', True),
+    'chile rise': ('dorsale du Chili', 'la', True), 'galapagos triple junction': ('jonction des Galápagos', 'la', True), 'galapagos islands': ('îles Galápagos (Équateur)', 'les', None),
+    'mid-atlantic ridge': ('dorsale médio-atlantique', 'la', True), 'atlantic-indian ridge': ('dorsale Atlantique-Indien', 'la', True), 'knipovich ridge': ('dorsale de Knipovitch, à l’ouest du Svalbard', 'la', True),
+    'jan mayen island': ('île Jan Mayen (Norvège)', 'l', None), 'greenland sea': ('mer du Groenland', 'la', True), 'norwegian sea': ('mer de Norvège', 'la', True),
+    'ligurian sea': ('mer Ligure', 'la', True), 'tyrrhenian sea': ('mer Tyrrhénienne', 'la', True), 'adriatic sea': ('mer Adriatique', 'la', True),
+    'ionian sea': ('mer Ionienne', 'la', True), 'aegean sea': ('mer Égée', 'la', True), 'alboran sea': ('mer d’Alboran', 'la', True), 'balearic islands': ('îles Baléares (Espagne)', 'les', None),
+    'western mediterranean sea': ('Méditerranée occidentale', 'la', True), 'central mediterranean sea': ('Méditerranée centrale', 'la', True), 'eastern mediterranean sea': ('Méditerranée orientale', 'la', True),
+    'bay of biscay': ('golfe de Gascogne', 'le', True), 'english channel': ('Manche', 'la', True), 'north sea': ('mer du Nord', 'la', True),
     'central indian ridge': ('dorsale centrale indienne', 'la', True), 'carlsberg ridge': ('dorsale de Carlsberg', 'la', True),
     'owen fracture zone': ('zone de fracture d’Owen', 'la', True), 'easter island': ('île de Pâques', 'l', True), 'macquarie island': ('île Macquarie', 'l', True),
     'balleny islands': ('îles Balleny', 'les', True), 'prince edward islands': ('îles du Prince-Édouard', 'les', True), 'kermadec islands': ('îles Kermadec', 'les', True),
@@ -148,6 +160,11 @@ def _art_de(nom, art):
     return ('d’' if nom[:1].lower() in 'aeiouyéèêâîôûh' else 'de ') + nom
 def ocean(la, lo):
     if la < -55: return 'dans l’océan Austral'
+    if 42.4 < la < 44.5 and 6.9 < lo < 10.0: return 'dans la mer Ligure'
+    if 42.2 < la < 43.6 and 3.0 < lo < 5.3: return 'dans le golfe du Lion'
+    if 30 < la < 46 and -5.6 < lo < 36.5 and not (la > 41 and lo > 27 and lo < 30): return 'en Méditerranée'
+    if 51 < la < 61 and -4 < lo < 9: return 'dans la mer du Nord'
+    if 48.5 < la < 51 and -6 < lo < 2: return 'dans la Manche'
     if 20 < lo < 147 and la < 25 and not (100 < lo and la > -10): return 'dans l’océan Indien'
     if -70 < lo < 20 and la > -55: return 'dans l’Atlantique'
     if lo <= -70 and la > 8 and lo > -100: return 'dans l’Atlantique'
@@ -161,16 +178,33 @@ def lieu_monde(place, la, lo, mer):
             if art is None: return nom, maj1(nom.replace('au sud des ', ''))
             if k == 'alaska' and 'aleutian' in p: continue
             if nom.startswith(('dorsale', 'zone')): return 'sur la ' + nom, maj1(nom)
-            if nom.startswith(('mer ', 'golfe', 'passage')): return ('dans la ' if art == 'la' else 'dans le ') + nom, maj1(nom)
+            if nom.startswith(('mer ', 'golfe', 'passage', 'Manche')): return ('dans la ' if art == 'la' else 'dans le ') + nom, maj1(nom)
+            if nom.startswith('Méditerranée'): return 'en ' + nom, maj1(nom)
             return ('au large ' + _art_de(nom, art)) if mer_ else _art_dans(nom, art), maj1(nom)
     pays = p.split(',')[-1].strip() if ',' in p else p
     pays = re.sub(r'^\d+\s*km\s+[nsew]+\s+of\s+', '', pays).strip()
     for k in sorted(PAYS, key=len, reverse=True):
-        if pays == k or pays.endswith(' ' + k) or (k in p and len(k) > 4):
+        if pays == k or pays.endswith(' ' + k) or (len(k) > 4 and re.search(r'(?<![a-z])' + re.escape(k) + r'(?![a-z])', p)):
             nom, art = PAYS[k]
+            if 'ridge' in p or 'rise' in p: break      # dorsale non répertoriée : pas « au large de » un pays
             return ('au large ' + _art_de(nom, art)) if mer else _art_dans(nom, art), nom
+    if not mer:
+        v = voisin(la, lo)
+        if v: return _art_dans(*v), v[0]
     o = ocean(la, lo)
-    return (o if mer else 'loin des villes, ' + o.replace('dans ', 'près de ')), o.replace('dans l’', '').replace('dans le ', '')
+    court = o.replace('dans l’', '').replace('dans le ', '').replace('dans la ', '').replace('en Méditerranée', 'Méditerranée')
+    return (o if mer else 'loin des villes, ' + o.replace('dans le ', 'près du ').replace('dans ', 'près de ').replace('en Méditerranée', 'près de la Méditerranée')), maj1(court)
+
+# pays voisins de la France, par boîtes simples (l'ordre compte) : (nom, article)
+VOISINS = [((42.42, 42.66, 1.40, 1.79), ('Andorre', 'l')), ((43.72, 43.76, 7.40, 7.44), ('Monaco', '')),
+           ((49.44, 50.19, 5.73, 6.53), ('Luxembourg', 'le')), ((45.80, 47.82, 5.95, 10.50), ('Suisse', 'la')),
+           ((36.0, 43.8, -9.5, 3.35), ('Espagne', 'l')), ((36.0, 47.1, 6.6, 18.6), ('Italie', 'l')),
+           ((47.27, 55.1, 6.0, 15.1), ('Allemagne', 'l')), ((49.49, 51.51, 2.5, 6.41), ('Belgique', 'la')),
+           ((49.9, 59.0, -8.2, 1.8), ('Royaume-Uni', 'le'))]
+def voisin(la, lo):
+    for (a, b, c, d), v in VOISINS:
+        if a <= la <= b and c <= lo <= d: return v
+    return None
 
 # communes françaises (pour « près de Barcelonnette (Alpes-de-Haute-Provence) »)
 DEPN = dict((x[:2], x[2:]) for x in '01Ain,02Aisne,03Allier,04Alpes-de-Haute-Provence,05Hautes-Alpes,06Alpes-Maritimes,07Ardèche,08Ardennes,09Ariège,10Aube,11Aude,12Aveyron,13Bouches-du-Rhône,14Calvados,15Cantal,16Charente,17Charente-Maritime,18Cher,19Corrèze,2ACorse-du-Sud,2BHaute-Corse,21Côte-d’Or,22Côtes-d’Armor,23Creuse,24Dordogne,25Doubs,26Drôme,27Eure,28Eure-et-Loir,29Finistère,30Gard,31Haute-Garonne,32Gers,33Gironde,34Hérault,35Ille-et-Vilaine,36Indre,37Indre-et-Loire,38Isère,39Jura,40Landes,41Loir-et-Cher,42Loire,43Haute-Loire,44Loire-Atlantique,45Loiret,46Lot,47Lot-et-Garonne,48Lozère,49Maine-et-Loire,50Manche,51Marne,52Haute-Marne,53Mayenne,54Meurthe-et-Moselle,55Meuse,56Morbihan,57Moselle,58Nièvre,59Nord,60Oise,61Orne,62Pas-de-Calais,63Puy-de-Dôme,64Pyrénées-Atlantiques,65Hautes-Pyrénées,66Pyrénées-Orientales,67Bas-Rhin,68Haut-Rhin,69Rhône,70Haute-Saône,71Saône-et-Loire,72Sarthe,73Savoie,74Haute-Savoie,75Paris,76Seine-Maritime,77Seine-et-Marne,78Yvelines,79Deux-Sèvres,80Somme,81Tarn,82Tarn-et-Garonne,83Var,84Vaucluse,85Vendée,86Vienne,87Haute-Vienne,88Vosges,89Yonne,90Territoire de Belfort,91Essonne,92Hauts-de-Seine,93Seine-Saint-Denis,94Val-de-Marne,95Val-d’Oise'.split(','))
@@ -204,7 +238,7 @@ def lieu_france(la, lo):
     dist = float(d[i]); dep = DEPN.get(DEP[i], DEP[i])
     nom = NOM[i]
     pres = f'à {nom}' if dist < 4 else 'près ' + de_ville(nom) if dist < 15 else f'à {int(round(dist / 5) * 5)}{NB}km ' + de_ville(nom)
-    return f'{pres} ({dep})', nom, dist
+    return f'{pres} ({dep})', nom, dist, float(d[i0])     # d[i0] : distance à la commune la plus proche
 def de_ville(n):
     """« de Grenoble », « d’Annecy », « du Teil », « des Saintes-Maries »"""
     if n.startswith('Le '): return 'du ' + n[3:]
@@ -409,8 +443,12 @@ def fusion(a, b):
         out.append(e)
     return out
 # RéNaSS d'abord (référence en France) ; l'EMSC seulement hors de France (pays voisins, en mer), ou partout si le RéNaSS est en panne
-def _hors_fr(e):
-    l = lieu_france(e['la'], e['lo']); return not l or l[2] > 15
+def dans_france(la, lo):
+    # France = à terre tout près d'une commune française (moins de 6 km de son centre), ou en mer à moins de ~25 km des côtes
+    l = lieu_france(la, lo)
+    if not l: return False
+    return l[3] <= (25 if en_mer(la, lo) else 6)
+def _hors_fr(e): return not dans_france(e['la'], e['lo'])
 FRV = fusion(FR, [e for e in VOIS if _hors_fr(e)] if FR else VOIS)
 
 # ====================================================================== 2. « d'habitude »
@@ -428,7 +466,7 @@ if not HAB.get('fait') or (NOW - dt.datetime.fromisoformat(HAB['fait'])).days > 
             a3, b3 = dt.datetime(NOW.year - 3, NOW.month, 1, tzinfo=UTC), dt.datetime(NOW.year, NOW.month, 1, tzinfo=UTC)
             e3 = renass(a3, b3, minmag=2.0, limite=20000); src3 = 'RéNaSS'
             if not e3: e3 = fdsn(EMSC, 'EMSC', a3, b3, minmag=2.0, box=BOX_FR, limite=20000); src3 = 'EMSC'
-            e3 = [e for e in e3 if lieu_france(e['la'], e['lo'])]
+            e3 = [e for e in e3 if dans_france(e['la'], e['lo'])]
             n3 = len(e3); n3_3 = len([e for e in e3 if e['m'] >= 3])
         if n3 > 0: h['fr_m2_semaine'] = r2(n3 / (3 * 52.18), 1); h['fr_m3_an'] = r2(n3_3 / 3, 1); h['fr_src'] = src3
         HAB = h; ecrit_json('habitude.json', HAB)
@@ -444,7 +482,7 @@ if ANNEE.get('jour') != NOW.date().isoformat() or ANNEE.get('fr3') in (None, 0) 
         else:
             ef = renass(dt.datetime(NOW.year, 1, 1, tzinfo=UTC), minmag=3.0, limite=2000) or \
                 fdsn(EMSC, 'EMSC', dt.datetime(NOW.year, 1, 1, tzinfo=UTC), minmag=3.0, box=BOX_FR, limite=2000)
-            ANNEE['fr3'] = len([e for e in ef if lieu_france(e['la'], e['lo'])]) if ef else None
+            ANNEE['fr3'] = len([e for e in ef if dans_france(e['la'], e['lo'])]) if ef else None
         ecrit_json('annee.json', ANNEE)
     except Exception as e:
         log('année :', e); avert.append('année')
@@ -464,10 +502,15 @@ def objet(e, carte, bbox):
     mer = en_mer(e['la'], e['lo'])
     fr_ = lieu_france(e['la'], e['lo']) if carte in ('france', 'antilles', 'reunion') else None
     if fr_ and carte != 'france' and fr_[2] > 25: fr_ = None
-    if fr_:
-        lieu = fr_[0]
-        if mer: lieu = ('au large ' + de_ville(fr_[1]) + fr_[0][len('à ' + fr_[1]):]) if fr_[0].startswith('à ' + fr_[1]) else 'en mer, ' + fr_[0]
-        court = fr_[1]; pays = 'France'
+    dans_fr = bool(fr_ and fr_[3] <= (25 if mer else 6))
+    vois = voisin(e['la'], e['lo']) if (fr_ and not mer and not dans_fr) else None
+    if fr_ and vois:
+        lieu = f"{_art_dans(*vois)}, {fr_[0]}"
+        court = vois[0]; pays = vois[0]
+    elif fr_:
+        lieu = fr_[0] if (dans_fr or mer) else 'hors de France, ' + fr_[0]
+        if mer: lieu = ('en mer, au large ' + de_ville(fr_[1]) + fr_[0][len('à ' + fr_[1]):]) if fr_[0].startswith('à ' + fr_[1]) else 'en mer, ' + fr_[0]
+        court = fr_[1]; pays = 'France' if dans_fr else None
     elif carte in ('antilles', 'reunion'):
         lieu, court = lieu_ile(e['la'], e['lo'], mer, carte); pays = None
     else:
@@ -479,7 +522,7 @@ def objet(e, carte, bbox):
     if e.get('felt'): o['temoins'] = int(e['felt'])
     if e.get('tsunami'): o['tsunami'] = True
     if e.get('url'): o['url'] = e['url']
-    if carte == 'france': o['en_france'] = bool(fr_ and fr_[2] < 15)
+    if carte == 'france': o['en_france'] = dans_fr and not vois
     return o
 
 BBOX = {'monde': [-180, -66, 180, 82], 'france': BOX_FR, 'antilles': BOX_ANT, 'reunion': BOX_REU}
@@ -505,7 +548,7 @@ def garde_fr(e): return e['m'] >= 2 or (e['t'] >= h24 and e['m'] >= 1.5)
 fr7 = [e for e in FRV if e['t'] >= m7 and garde_fr(e)]
 SF = [objet(e, 'france', BOX_FR) for e in fr7[:400]]
 SF_IN = [s for s in SF if s.get('en_france')]
-def est_fr(e): return bool(lieu_france(e['la'], e['lo']))
+def est_fr(e): return dans_france(e['la'], e['lo'])
 fr30_in = [e for e in FRV if e['m'] >= 2 and est_fr(e)]
 SF_J = [s for s in SF_IN if s['age'] == 0]
 SF_MAX7 = max(SF_IN, key=lambda s: s['m'], default=None)
@@ -617,10 +660,11 @@ if VOLC:
         o = {'nom': f_[0] if f_ else nom, 'pays': f_[1] if f_ else pays_fr(pays), 'la': r2(la, 3), 'lo': r2(lo, 3), 'x': x, 'y': y, 'depuis': deb,
              'nouveau': etat == 'nouvelle', 'semaine': etat is not None, 'fr': bool(f_), 'rapport': rap}
         if agit: o['agitation'] = True
+        o['etat'] = 'en agitation' if agit else 'en éruption'
         VL.append(o)
     VL.sort(key=lambda v: (not v['fr'], not v['nouveau'], not v['semaine'], v['nom']))
 VFR = [{'nom': n, 'ou': ou, 'etat': ('en éruption' if any(v['nom'] == n and not v.get('agitation') for v in VL) else
-                                     'agité cette semaine' if any(v['nom'] == n for v in VL) else 'calme')} for n, ou in VOLC_FR.items() if n in ('Piton de la Fournaise', 'Soufrière Guadeloupe', 'Pelée', 'Fani Maoré')]
+                                     'en agitation' if any(v['nom'] == n for v in VL) else 'calme')} for n, ou in VOLC_FR.items() if n in ('Piton de la Fournaise', 'Soufrière Guadeloupe', 'Pelée', 'Fani Maoré')]
 
 # ====================================================================== 5. cartes
 FOND, TERRE, COTE, PLAQUE, TERRE_FR = (19, 33, 61), (43, 58, 92), (112, 128, 160), (231, 182, 99), (60, 78, 118)
@@ -835,11 +879,13 @@ PEDAGO = {
 }
 def vtxt():
     if not VL: return None
-    n = len([v for v in VL if not v.get('agitation')])
+    n = len([v for v in VL if not v.get('agitation')]); na = len(VL) - n
     t = f'{n} volcans en éruption dans le monde en ce moment'
-    nv = len(vnouv)
+    nv = len([v for v in vnouv if not v.get('agitation')])
     if nv: t += f', dont {nv} avec une activité nouvelle dans le dernier rapport hebdomadaire'
-    return t + '. Une éruption peut durer des jours… ou des décennies, comme au Stromboli.'
+    t += '.'
+    if na: t += f' {na} autre{"s" if na > 1 else ""} volcan{"s" if na > 1 else ""} {"sont" if na > 1 else "est"} en agitation (regain d’activité signalé cette semaine, sans éruption en cours) : ils sont sur la carte, mais pas comptés parmi les éruptions.'
+    return t + ' Une éruption peut durer des jours… ou des décennies, comme au Stromboli.'
 
 # ====================================================================== 9. écriture de jour.json
 def etiq_villes(bbox):
@@ -864,7 +910,7 @@ J = {
                                          'seismes': SA, 'ressentis': [s for s in SA if s['ressenti']]},
                             'reunion': {'nom': 'La Réunion', 'carte': 'reunion.webp' if 'reunion' in TAILLES else None, 'taille': TAILLES.get('reunion'), 'bbox': BOX_REU,
                                         'seismes': SR, 'ressentis': [s for s in SR if s['ressenti']]}}},
-    'volcans': {'txt': vtxt(), 'liste': VL, 'france': VFR} if VOLC is not None else None,
+    'volcans': {'txt': vtxt(), 'liste': VL, 'france': VFR, 'n_eruption': len([v for v in VL if not v.get('agitation')]), 'n_agitation': len([v for v in VL if v.get('agitation')])} if VOLC is not None else None,
     'histoire': HISTOIRE, 'pedago': PEDAGO,
     'sources': 'Séismes dans le monde : USGS (Institut d’études géologiques des États-Unis), magnitude 4,5 et plus. France métropolitaine : RéNaSS et BCSF '
                '(Réseau national de surveillance sismique, EOST, Université de Strasbourg / CNRS) ; pays voisins, Antilles et La Réunion : EMSC (Centre sismologique '

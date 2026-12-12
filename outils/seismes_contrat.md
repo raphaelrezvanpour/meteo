@@ -47,13 +47,13 @@ Choix du titre du jour : séisme M ≥ 6,5 dans le monde (24 h) › séisme prob
 ## `france`
 `carte`, `carte_hd`, `taille`, `taille_hd`, `bbox`, `etiq` [{`nom`, `x`, `y`}] (20 grandes villes, points blancs sur la carte),
 `jour` {`n`}, `semaine` {`n` M ≥ 2 en France, `hab` moyenne des 3 dernières années}, `plus_fort_jour`, `plus_fort_semaine`, `ressentis`,
-`phrase`, `seismes` (7 jours, France et voisins immédiats ; `en_france` distingue), `jours30`, `annee` {`m3`, `m3_hab`},
+`phrase`, `seismes` (7 jours, France et voisins immédiats ; `en_france` distingue : à terre à moins de 6 km du centre d’une commune française, ou en mer à moins de ~25 km des côtes ; à l’étranger, `lieu` nomme le pays voisin : « en Italie, à 30 km de Saint-Véran (Hautes-Alpes) »), `jours30`, `annee` {`m3`, `m3_hab`},
 `outremer` {`antilles`, `reunion`} : {`nom`, `carte`, `taille`, `bbox`, `seismes`, `ressentis`}.
 
 ## `volcans`
 `txt` (phrase), `liste` [{`nom`, `pays` (français), `la`, `lo`, `x`, `y` (sur `monde.webp`), `depuis` (début de l’éruption), `nouveau` (activité nouvelle cette semaine),
-`semaine` (cité dans le rapport hebdomadaire), `rapport` (fin de la semaine du rapport, AAAA-MM-JJ), `fr` (volcan français), `agitation` (cité cette semaine mais pas en éruption au catalogue)}] — volcans français d’abord, puis nouveaux ;
-`france` [{`nom`, `ou`, `etat`: « en éruption » | « agité cette semaine » | « calme »}] (Piton de la Fournaise, Soufrière, Pelée, Fani Maoré).
+`semaine` (cité dans le rapport hebdomadaire), `rapport` (fin de la semaine du rapport, AAAA-MM-JJ), `fr` (volcan français), `agitation` (cité cette semaine mais pas en éruption au catalogue), `etat` « en éruption » | « en agitation »}], `n_eruption` (le nombre annoncé dans `txt`), `n_agitation` — volcans français d’abord, puis nouveaux ;
+`france` [{`nom`, `ou`, `etat`: « en éruption » | « en agitation » | « calme »}] (Piton de la Fournaise, Soufrière, Pelée, Fani Maoré).
 
 ## Contenus fixes
 `histoire` [{`date`, `lieu`, `m`, `txt`}] : grands séismes français (Lambesc 1909, Ligure 1887, Arette 1967, Le Teil 2019, Bigorre 1660, Guadeloupe 1843, Martinique 2007, Les Saintes 2004, Mayotte 2018).
