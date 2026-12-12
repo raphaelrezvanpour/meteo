@@ -12,6 +12,8 @@ import collecte as C
 UTC = dt.timezone.utc
 def heure(s): return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
 def iso(d): return d.strftime('%Y-%m-%dT%H:00:00Z')
+def pct(v):   # nébulosité en % (certaines sources la donnent de 0 à 1)
+    v = np.asarray(v, 'f4'); return np.clip(v * 100 if np.nanmax(v) <= 1.01 else v, 0, 100)
 def mondial(v, la, lo, pas):   # grille mondiale régulière, latitude 90 -> -90, longitude 0 -> 360
     return map_coordinates(np.nan_to_num(v), [(90 - la) / pas, (lo % 360) / pas], order=1, mode='grid-wrap')
 
@@ -28,20 +30,28 @@ def arpege(la, lo):
         d = now - dt.timedelta(hours=6 * i - 2); z = d.hour // 6 * 6; run = f'{d:%Y-%m-%d}T{z:02d}:00:00Z'
         if C.existe(f'{run}/arpege/01/SP1/arpege__01__SP1__{GA[3]}__{run}.grib2'): break
     else: print('ARPEGE : aucun run', flush=True); return None
-    R0 = heure(run); out = {k: {} for k in ('t', 'tp', 'sn', 'g', 'w')}
+    R0 = heure(run); out = {k: {} for k in ('t', 'tp', 'sn', 'g', 'w', 'cl', 'cm', 'ch')}; NEB = {'lcc': 'cl', 'mcc': 'cm', 'hcc': 'ch'}; sp2 = False
     for gr in GA:
         p = f'{run}/arpege/01/SP1/arpege__01__SP1__{gr}__{run}.grib2'
         if not C.existe(p): break
-        f = C.telecharge(p); o = C.lire(f, {'2t': 't', 'tp': 'tp', 'tsnowp': 'sn', 'max_i10fg': 'g', '10si': 'w'})
+        f = C.telecharge(p); o = C.lire(f, {'2t': 't', 'tp': 'tp', 'tsnowp': 'sn', 'max_i10fg': 'g', '10si': 'w', **NEB})
         for (k, h), v in o.items(): out[k][h] = C.en(v, la, lo)
         try: os.remove(f)
         except Exception: pass
+        if gr == GA[0] and not out['cl']: sp2 = True   # nuages absents de SP1 : on les prend dans SP2
+        if sp2:
+            try:
+                f = C.telecharge(f'{run}/arpege/01/SP2/arpege__01__SP2__{gr}__{run}.grib2')
+                for (k, h), v in C.lire(f, NEB).items(): out[k][h] = C.en(v, la, lo)
+                os.remove(f)
+            except Exception as e: print('ARPEGE nuages', gr, 'indisponibles', repr(e)[:100], flush=True)
     try:
         o = C.lire(C.telecharge(f'{run}/arpege/01/SP2/arpege__01__SP2__000H012H__{run}.grib2'), {'h': 'oro'}); oro = C.en(next(iter(o.values())), la, lo)
     except Exception as e: print('ARPEGE relief indisponible', repr(e)[:100], flush=True); oro = None
     H = sorted(out['t']); print('ARPEGE', run, 'jusqu’à', H[-1] if H else 0, 'h en', round(time.time() - t0), 's', flush=True)
+    neb = {k: {h: pct(v) for h, v in out[k].items()} for k in ('cl', 'cm', 'ch')}; print('ARPEGE nuages :', len(neb['cl']), 'heures', '(SP2)' if sp2 else '', flush=True)
     return dict(run=R0, oro=oro, h=H, t={h: out['t'][h] - 273.15 for h in H}, tp={h: out['tp'].get(h, 0) for h in H}, sn={h: out['sn'].get(h, 0) for h in H},
-                g={h: out['g'].get(h, np.nan) * 3.6 for h in H}, w={h: out['w'].get(h, np.nan) * 3.6 for h in H})
+                g={h: out['g'].get(h, np.nan) * 3.6 for h in H}, w={h: out['w'].get(h, np.nan) * 3.6 for h in H}, **neb)
 
 # ---------------- NOAA : GFS et GEFS par morceaux (index .idx + requêtes partielles)
 def morceaux(url, voulu):
@@ -67,7 +77,8 @@ def gfs(la, lo, fin=384):
         if requests.head(u(fin) + '.idx', timeout=30).status_code == 200: break
     else: print('GFS : aucun run', flush=True); return None
     V = {'t': lambda l: ':TMP:2 m above ground:' in l and 'fcst' in l, 'p': lambda l: ':APCP:surface:' in l and 'hour acc' in l, 'g': lambda l: ':GUST:surface:' in l,
-         'u': lambda l: ':UGRD:10 m above ground:' in l, 'v': lambda l: ':VGRD:10 m above ground:' in l, 'c': lambda l: ':TCDC:entire atmosphere:' in l}
+         'u': lambda l: ':UGRD:10 m above ground:' in l, 'v': lambda l: ':VGRD:10 m above ground:' in l, 'c': lambda l: ':TCDC:entire atmosphere:' in l,
+         'cl': lambda l: ':LCDC:low cloud layer:' in l, 'cm': lambda l: ':MCDC:middle cloud layer:' in l, 'ch': lambda l: ':HCDC:high cloud layer:' in l}
     pas = list(range(3, 241, 3)) + list(range(243 if requests.head(u(243) + '.idx', timeout=30).status_code == 200 else 252, fin + 1, 3 if requests.head(u(243) + '.idx', timeout=30).status_code == 200 else 12))
     print('GFS : pas de', pas[-1] - pas[-2], 'h après 10 jours', flush=True)
     def un(s):
@@ -79,7 +90,8 @@ def gfs(la, lo, fin=384):
         a = (R[s].get('_p') or (s - 3, s))[0]; cum[s] = cum.get(a, cum[max(k for k in cum if k <= a)]) + np.clip(R[s].get('p', 0), 0, None)
     R0 = dt.datetime(d.year, d.month, d.day, z, tzinfo=UTC); print('GFS', iso(R0), 'jusqu’à', fin, 'h en', round(time.time() - t0), 's', flush=True)
     return dict(run=R0, oro=R[3].get('z'), h=pas, t={s: R[s]['t'] - 273.15 for s in pas}, tp={s: cum[s] for s in pas}, g={s: R[s].get('g', np.nan) * 3.6 for s in pas},
-                w={s: np.hypot(R[s]['u'], R[s]['v']) * 3.6 for s in pas}, c={s: R[s].get('c', np.nan) for s in pas})
+                w={s: np.hypot(R[s]['u'], R[s]['v']) * 3.6 for s in pas}, c={s: R[s].get('c', np.nan) for s in pas},
+                **{k: {s: pct(R[s][k]) for s in pas if k in R[s]} for k in ('cl', 'cm', 'ch')})
 
 def gefs(la, lo, de=210, fin=384):
     """Run de contrôle de l'ensemble GEFS (une vraie prévision, pas lissée) et dispersion de l'ensemble (pour la confiance)."""
@@ -121,10 +133,19 @@ def icon_eu(la, lo):
     if os.environ.get('HEURES'): pas = [h for h in pas if h <= int(os.environ['HEURES']) + 6]   # mode rapide
     def un(h): return h, {k: pt(champ(p, h)[0]) for k, p in (('t', 'T_2M'), ('tp', 'TOT_PREC'), ('g', 'VMAX_10M'), ('u', 'U_10M'), ('v', 'V_10M'))}
     with ThreadPoolExecutor(10) as ex: R = dict(ex.map(un, pas))
+    neb = {'cl': {}, 'cm': {}, 'ch': {}}
+    try:
+        hn = [h for h in pas if h <= 72]
+        def nb(h): return h, {k: pct(pt(champ(p, h)[0])) for k, p in (('cl', 'CLCL'), ('cm', 'CLCM'), ('ch', 'CLCH'))}
+        with ThreadPoolExecutor(10) as ex:
+            for h, d in ex.map(nb, hn):
+                for k in d: neb[k][h] = d[k]
+        print('ICON-EU nuages :', len(neb['cl']), 'heures', flush=True)
+    except Exception as e: print('ICON-EU nuages indisponibles :', repr(e)[:150], flush=True); neb = {}
     try: oro = pt(champ('HSURF', 0)[0])
     except Exception: oro = None
     R0 = dt.datetime.fromisoformat(run + ':00+00:00'); print('ICON-EU', run, 'jusqu’à 120 h en', round(time.time() - t0), 's', flush=True)
-    return dict(run=R0, oro=oro, h=pas, t={h: R[h]['t'] - 273.15 for h in pas}, tp={h: R[h]['tp'] for h in pas}, g={h: R[h]['g'] * 3.6 for h in pas}, w={h: np.hypot(R[h]['u'], R[h]['v']) * 3.6 for h in pas})
+    return dict(run=R0, oro=oro, h=pas, t={h: R[h]['t'] - 273.15 for h in pas}, tp={h: R[h]['tp'] for h in pas}, g={h: R[h]['g'] * 3.6 for h in pas}, w={h: np.hypot(R[h]['u'], R[h]['v']) * 3.6 for h in pas}, **neb)
 
 def relief_ifs(run_ifs, la, lo):
     d = heure(run_ifs); B = 'https://data.ecmwf.int/forecasts'; u = f'{B}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d%H}0000-0h-oper-fc'
@@ -249,6 +270,26 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), 0)
         S['r'][i] = S['r'][i] * f[i]; S['n'][i] = S['r'][i] * fr
     S['pq'] = [np.round(100 * vu[i] / nb[i]) for i in range(nH)]
+    # nuages : AROME n'est plus seul juge. Chaque étage (bas, moyen, haut) = moyenne pondérée AROME 40 %, ARPEGE 25 %, ICON-EU 25 %, GFS 10 % (grille grossière).
+    # Si AROME voit un ciel dégagé alors que les autres gardent des nuages bas, le ciel prévu reste partagé (nuages bas et éclaircies) au lieu de « grand beau ».
+    def neb(src, k, T):
+        if src is None or not src.get(k): return None
+        h = int(round((T - src['run']).total_seconds() / 3600))
+        for dh in (0, -1, 1, -2, 2):   # GFS : toutes les 3 h
+            if h + dh in src[k]: return np.asarray(src[k][h + dh], 'f4')
+        return None
+    try:
+        nn = 0
+        for i, T in enumerate(TS):
+            for k in ('cl', 'cm', 'ch'):
+                a = np.asarray(S[k][i], 'f4'); num = .4 * np.nan_to_num(a); den = np.where(np.isfinite(a), .4, 0).astype('f4'); autres = 0
+                for s, w in ((A, .25), (I, .25), (G, .1)):
+                    v = neb(s, k, T)
+                    if v is None: continue
+                    ok = np.isfinite(v); num = num + np.where(ok, w * np.nan_to_num(v), 0); den = den + np.where(ok, w, 0); autres += 1
+                if autres: S[k][i] = np.where(den > 0, num / np.maximum(den, 1e-6), a); nn += k == 'cl'
+        print('nuages mélangés (AROME + autres modèles) :', nn, 'heures sur', nH, flush=True)
+    except Exception as e: print('nuages non mélangés :', repr(e)[:150], flush=True)
     try: debiaise(S, TS, None, zA, la, lo)
     except Exception as e: print('biais non corrigés :', repr(e)[:150], flush=True)
     if obs: recale(S, TS, obs, zA, la, lo)
@@ -278,18 +319,21 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         for j, s in enumerate(pas):
             T = RI + dt.timedelta(hours=s); Tp = RI + dt.timedelta(hours=pas[j - 1] if j else 0)
             mt = {'ifs': tI[j]}; srcs = [(s, n, w) for s, n, w in ((A, 'arp', .2), (I, 'icon', .2), (G, 'gfs', .25)) if vers(s, 't', T) is not None]; wi = .35
-            temps = [(wi, tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.6, cI[j])]
+            temps = [(wi, tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.4, cI[j])]
             for src, nom, wt in srcs:
                 ts = vers(src, 't', T); temps.append((wt, ts)); mt[nom] = ts; c1, c0 = cumul(src, T), cumul(src, Tp)
                 if c1 is not None and c0 is not None: pl.append((wt, np.clip(c1 - c0, 0, None))); pd[nom] = pl[-1][1]
                 for L, k in ((vw, 'w'), (vg, 'g')):
                     v = vers(src, k, T)
                     if v is not None: L.append((wt, np.nan_to_num(v, nan=0)))
-                if src is G and vers(G, 'c', T) is not None: vc.append((.4, np.nan_to_num(G['c'][int(round((T - G['run']).total_seconds() / 3600))])))
+                if src is G and vers(G, 'c', T) is not None: vc.append((.2, np.nan_to_num(G['c'][int(round((T - G['run']).total_seconds() / 3600))])))
+                elif src is not G and src.get('cl') and all(vers(src, k, T) is not None for k in ('cl', 'cm', 'ch')):
+                    l_, m_, h_ = (np.nan_to_num(vers(src, k, T)) / 100 for k in ('cl', 'cm', 'ch')); vc.append((.2, 100 * (1 - (1 - l_) * (1 - m_) * (1 - .45 * h_))))
             moy = lambda L: sum(w * v for w, v in L) / sum(w for w, _ in L)
             T2.append(moy(temps)); PL.append(pd); W2.append(moy(vw)); G2.append(moy(vg))
-            # nuages : si le modèle européen et GFS sont très en désaccord, on ne fabrique pas un ciel « moyen » : on suit le modèle européen
-            if len(vc) > 1: ec = np.abs(vc[0][1] - vc[1][1]); C2.append(np.where(ec > 50, vc[0][1], moy(vc))); CD.append(ec > 50)
+            # nuages : moyenne des modèles disponibles (IFS 40 %, ARPEGE, ICON-EU et GFS 20 % chacun) ; un seul modèle qui voit le beau
+            # face aux autres ne suffit plus pour annoncer un ciel dégagé. Un fort désaccord compte dans l'incertitude.
+            if len(vc) > 1: V_ = np.array([v for _, v in vc]); ec = V_.max(axis=0) - V_.min(axis=0); C2.append(moy(vc)); CD.append(ec > 50)
             else: C2.append(vc[0][1]); CD.append(np.zeros(len(la), bool))
             # dispersion : écart entre modèles (température) et désaccord sur la pluie, ramenés à « degrés d'incertitude »
             MT.append(mt); MP.append(np.std([v for _, v in pl], axis=0) if len(pl) > 1 else np.zeros(len(la)))
