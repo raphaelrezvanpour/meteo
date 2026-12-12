@@ -1,9 +1,8 @@
 name: Essai AROME-PI
-# Manuel uniquement. Ne publie rien : affiche dans le journal ce que donne l'API AROME-PI (derniers runs, échéances, taille).
+# Manuel uniquement. Lance outils/aromepi.py (branche essai) en mode contrôle sur une copie de la branche radar, sans rien publier ;
+# les images produites et les images radar récentes sont jointes au run (artefact).
 on:
   workflow_dispatch:
-    inputs:
-      detail: { description: 'Détail du run précédent (1) ou survol (vide)', required: false, default: '' }
 permissions:
   contents: read
 jobs:
@@ -12,10 +11,31 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: { ref: essai }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy requests eccodes eccodeslib opencv-python-headless
-      - run: python outils/aromepi_test.py
+      - run: pip install -q numpy requests pillow opencv-python-headless
+      - run: mkdir -p radar && (git fetch -q --depth 1 origin radar && git archive FETCH_HEAD | tar -x -C radar) || true
+      - name: Test rapide (nouveau run ?)
+        run: python outils/aromepi.py radar --nouveau || true
         env:
-          DETAIL: ${{ inputs.detail }}
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Fabrication complète chronométrée (mode contrôle)
+        run: |
+          pip install -q eccodes eccodeslib
+          time python outils/aromepi.py radar
+        env:
+          PI_FORCE: '1'
+          PI_CONTROLE: '1'
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Second passage (doit ne rien faire)
+        run: time python outils/aromepi.py radar
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pi
+          path: |
+            radar/pi.json
+            radar/pi/
+            radar/2*.webp
