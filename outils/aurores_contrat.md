@@ -12,12 +12,13 @@ Toute valeur peut être `null` (source injoignable) : la page masque alors le bl
          "note": {"carte": "nord", "txt": "L’ovale descend jusqu’à 60° de latitude", "x": 0.55, "y": 0.80}},   x/y = fractions de l'image carrée
  "ce_soir": {"nuit": "nuit du vendredi 11 décembre au samedi 12 décembre", "quand": "cette nuit" | "ce soir",
              "kp_max": 4.0, "kp_max_txt": "4", "g": 0,          Kp prévu le plus fort de la nuit (18 h → 7 h, heure de Paris) ; g = niveau de tempête 0-5
+             "kp_mesure": 3.67, "kp_mesure_txt": "4−", "mesure_depasse_prevision": false, "note_kp": null,   si le Kp estimé en ce moment dépasse kp_max : note_kp le dit (« le Kp mesuré dépasse la prévision »), reprise en tête de phrase
              "meilleure_heure": "entre 23 h et 2 h",
              "regions": [{"id": "nord|bretagne|centre|sud", "nom": "Nord, Normandie et Île-de-France", "kp_requis": 6.33, "kp_requis_txt": "6+",
                           "chance_aurore": 0-4, "chance": 0-4, "chance_txt": "nulle|très faible|faible|possible|bonne",   chance = chance_aurore diminuée par les nuages
                           "nuages": 80, "ciel_txt": "dégagé|quelques nuages|nuageux|très nuageux|couvert", "heure_claire": "5 h", "villes": 11}],
              "phrase": "…", "bord_ovale_europe": 60.0},    latitude la plus basse de l'ovale (probabilité ≥ 10 %) entre 10° O et 30° E
- "kp": {"actuel": 2.33, "actuel_txt": "2+", "etat": "calme|un peu agité|agité|tempête faible…", "g": 0,
+ "kp": {"actuel": 2.33, "actuel_txt": "2+", "etat": "calme|un peu agité|agité|tempête faible…", "g": 0, "note": "phrase si le Kp mesuré dépasse la prévision, sinon null",
         "max24": 3.67, "max24_txt": "4−", "prevu_max": 4.67, "prevu_max_txt": "5−", "prevu_max_quand": "samedi 12 décembre vers 22 h",
         "obs":  [{"t", "jour", "heure", "kp", "kp_txt", "g", "type": "observé"}],          72 dernières heures, tranches de 3 h
         "prev": [{"t", "jour", "heure", "kp", "kp_txt", "g", "type": "estimé|prévu"}],     3 jours à venir
@@ -26,7 +27,7 @@ Toute valeur peut être `null` (source injoignable) : la page masque alors le bl
           "maj": "…Z", "serie": [{"t", "v", "bz"}] (24 h, pas de 30 min), "phrase": "…"},
  "echelles": {"G": {"niveau": 0, "txt": "aucune", "nom": "Tempête magnétique", "explication"}, "S": {…}, "R": {…},
               "jours": [{"jour": "2026-12-12", "jour_txt": "samedi 12 décembre", "G": 1, "G_txt": "faible", "eruption_moyenne": 25, "eruption_forte": 5, "particules": 1}]},   prévisions NOAA (probabilités en %)
- "alertes": [{"t", "type": "alerte|avertissement|veille|bilan|…", "titre": "traduit", "titre_en", "code"}],   48 dernières heures, 8 au plus
+ "alertes": [{"t", "type": "alerte|avertissement|veille|bilan|…", "titre": "en français simple (motifs connus, sinon résumé générique : jamais d’anglais)", "titre_en", "code", "echelle": "G1|S1|R2|null"}],   48 dernières heures, 8 au plus
  "eruptions": {"liste": [{"t", "classe": "M1.4", "force": "moyenne|forte|très forte|extrême", "jour", "heure"}], "n24": 1, "n7": 2, "explication"},   classes M et X sur 7 jours
  "cartes": {"nord": {"carte": "nord.webp", "carte_hd": "nord_hd.webp", "anim": ["nord_2026121123.webp", …],   12 dernières heures, une image par heure (460 px)
                      "taille": [760, 760], "taille_hd": [1400, 1400], "proj": "polaire", "lat_min": 40,

@@ -240,21 +240,35 @@ def charge_echelles():
 ECH = essai('echelles', charge_echelles) or {}
 S_TXT = {0: 'aucune', 1: 'faible', 2: 'modérée', 3: 'forte', 4: 'sévère', 5: 'extrême'}
 
-TRAD = [(r'Geomagnetic K-index of (\d) expected', lambda m: f'Agitation magnétique attendue (Kp {m.group(1)})'),
-        (r'Geomagnetic K-index of (\d) (?:reached|occurred)', lambda m: f'Agitation magnétique atteinte (Kp {m.group(1)})'),
-        (r'Geomagnetic Storm Category G(\d) Predicted', lambda m: f'Tempête magnétique G{m.group(1)} ({G_TXT[int(m.group(1))]}) annoncée'),
-        (r'Geomagnetic Sudden Impulse', lambda m: 'Choc dans le vent solaire : l’arrivée d’une bouffée de particules'),
-        (r'X-Ray Flux exceeded (M5|X\d*)', lambda m: f'Forte éruption sur le Soleil (rayons X au-delà de {m.group(1)})'),
-        (r'Type II Radio Emission', lambda m: 'Émission radio de type II, souvent signe d’une éjection de matière du Soleil'),
+# messages de la NOAA (SWPC) en français simple : motifs connus d'abord, puis résumé générique par thème ; jamais d'anglais dans « titre »
+KP_MOT = {4: 'agitation nette', 5: 'tempête faible (G1)', 6: 'tempête modérée (G2)', 7: 'forte tempête (G3)', 8: 'tempête sévère (G4)', 9: 'tempête extrême (G5)'}
+def _kpm(k): k = int(k); return KP_MOT.get(k, 'agitation')
+TRAD = [(r'Geomagnetic K-index of (\d)(?: or greater)? expected', lambda m: f'Champ magnétique : Kp {m.group(1)} attendu dans les heures qui viennent, {_kpm(m.group(1))}'),
+        (r'Geomagnetic K-index of (\d)(?: or greater)?(?: \w+)?$', lambda m: f'Champ magnétique : Kp {m.group(1)} atteint, {_kpm(m.group(1))}'),
+        (r'Geomagnetic Storm Category G(\d) Predicted', lambda m: f'Tempête magnétique G{m.group(1)} ({G_TXT[int(m.group(1))]}) annoncée pour les prochains jours'),
+        (r'Geomagnetic Storm Category G(\d)', lambda m: f'Tempête magnétique G{m.group(1)} ({G_TXT[int(m.group(1))]})'),
+        (r'Geomagnetic Sudden Impulse expected', lambda m: 'Choc attendu dans le vent solaire : une bouffée de particules du Soleil doit arriver'),
+        (r'Geomagnetic Sudden Impulse', lambda m: 'Choc dans le vent solaire : une bouffée de particules du Soleil est arrivée'),
+        (r'X-?Ray (?:Flux|Event) exceeded (M\d+|X\d*)', lambda m: f'Forte éruption sur le Soleil (rayons X au-delà de la classe {m.group(1)}) : coupures radio possibles côté jour'),
+        (r'Radio Blackout|R\d - ', lambda m: 'Coupures radio (ondes courtes) côté jour, à cause d’une éruption du Soleil'),
+        (r'Type II Radio Emission', lambda m: 'Émission radio de type II, souvent signe d’une éjection de matière du Soleil (CME)'),
         (r'Type IV Radio Emission', lambda m: 'Émission radio de type IV, signe d’une éruption importante'),
-        (r'Electron 2MeV Integral Flux', lambda m: 'Beaucoup d’électrons très énergétiques autour de la Terre (gênant pour les satellites)'),
-        (r'Proton Event 10MeV|Proton 10MeV Integral Flux', lambda m: 'Tempête de protons : particules rapides venues du Soleil'),
-        (r'10cm Radio Burst', lambda m: 'Sursaut radio du Soleil')]
+        (r'(?:245 ?MHz|10 ?cm) Radio Burst', lambda m: 'Sursaut radio du Soleil, lié à une éruption'),
+        (r'Electron 2 ?MeV Integral Flux', lambda m: 'Beaucoup d’électrons très énergétiques autour de la Terre (gênant pour les satellites, sans effet au sol)'),
+        (r'Proton (?:Event )?100 ?MeV', lambda m: 'Tempête de protons très énergétiques venus du Soleil (risque pour les satellites et les vols polaires)'),
+        (r'Proton (?:Event )?10 ?MeV Integral Flux (?:above \S+ )?expected', lambda m: 'Tempête de protons attendue : particules rapides venues du Soleil'),
+        (r'Proton (?:Event )?10 ?MeV', lambda m: 'Tempête de protons : particules rapides venues du Soleil'),
+        (r'Coronal Mass Ejection|\bCME\b', lambda m: 'Éjection de matière du Soleil (CME)')]
+GENERIQUE = [(r'Geomagnetic', 'Annonce sur le champ magnétique de la Terre'), (r'Proton|Radiation', 'Annonce sur les particules rapides venues du Soleil'),
+             (r'Electron', 'Annonce sur les électrons autour de la Terre'), (r'X-?Ray|Flare|Radio', 'Annonce sur une éruption du Soleil'),
+             (r'CME|Coronal|Solar Wind', 'Annonce sur le vent solaire')]
 def traduit(titre):
     for motif, f in TRAD:
         m = re.search(motif, titre, re.I)
         if m: return f(m)
-    return titre
+    for motif, t in GENERIQUE:
+        if re.search(motif, titre, re.I): return t + ' (message de la NOAA)'
+    return 'Message de la NOAA sur la météo de l’espace'
 def charge_alertes():
     out = []
     for a in source('alertes', f'{SWPC}/products/alerts.json'):
@@ -264,7 +278,10 @@ def charge_alertes():
         m = re.search(r'^(ALERT|WARNING|WATCH|SUMMARY|EXTENDED WARNING|CONTINUED ALERT|CANCEL[A-Z ]*):\s*(.+)$', msg, re.M)
         if not m: continue
         typ = {'ALERT': 'alerte', 'WARNING': 'avertissement', 'WATCH': 'veille', 'SUMMARY': 'bilan', 'EXTENDED WARNING': 'avertissement prolongé', 'CONTINUED ALERT': 'alerte prolongée'}.get(m.group(1), 'annulation')
-        out.append({'t': t.strftime('%Y-%m-%dT%H:%MZ'), 'type': typ, 'titre': traduit(m.group(2).strip()), 'titre_en': m.group(2).strip()[:120], 'code': a.get('product_id')})
+        ech = re.search(r'NOAA Scale:\s*([GSR]\d)', msg)
+        tr = traduit(m.group(2).strip())
+        if typ == 'annulation': tr = 'Annulé : ' + tr[:1].lower() + tr[1:]
+        out.append({'t': t.strftime('%Y-%m-%dT%H:%MZ'), 'type': typ, 'titre': tr, 'titre_en': m.group(2).strip()[:120], 'code': a.get('product_id'), 'echelle': ech.group(1) if ech else None})
     out.sort(key=lambda a: a['t'], reverse=True)
     vu, res = set(), []
     for a in out:   # une seule fois chaque message
@@ -472,7 +489,14 @@ try:
         ph = f'Une tempête magnétique est en cours ou attendue (Kp {kp_affiche(KPN_MAX)}), mais elle ne suffira pas pour voir des aurores en France : il faudrait un Kp de {kp_affiche(6.33)} au moins. Elles seront belles en Scandinavie et en Écosse.'
     else:
         ph = f'Pas d’aurore en vue en France {nuit_txt} : le champ magnétique de la Terre reste {kp_txt(KPN_MAX)} (Kp {kp_affiche(KPN_MAX)} au plus). Il faut en général un Kp de 7 pour en voir depuis le nord de la France.'
+    # cohérence : si le Kp estimé en ce moment dépasse déjà le maximum prévu pour la nuit, on le dit au lieu d'afficher deux chiffres contradictoires
+    depasse = KP_NOW is not None and KPN_MAX is not None and KP_NOW > KPN_MAX + .1
+    note_kp = (f'Le Kp mesuré en ce moment ({kp_affiche(KP_NOW)}) dépasse la prévision pour {nuit_txt} ({kp_affiche(KPN_MAX)} au plus) : '
+               f'le champ magnétique est plus agité que prévu, la nuit pourrait l’être aussi.') if depasse else None
+    if depasse and KP_NOW < 6.33: ph = note_kp + f' Pas assez, toutefois, pour des aurores en France : il faut un Kp de {kp_affiche(6.33)} au moins.'
+    elif depasse: ph = note_kp + ' ' + ph
     CE_SOIR = {'nuit': NUIT_NOM, 'quand': nuit_txt, 'kp_max': r2(KPN_MAX, 2), 'kp_max_txt': kp_affiche(KPN_MAX), 'g': g_de_kp(KPN_MAX) if KPN_MAX is not None else None,
+               'kp_mesure': r2(KP_NOW, 2), 'kp_mesure_txt': kp_affiche(KP_NOW), 'mesure_depasse_prevision': bool(depasse), 'note_kp': note_kp,
                'meilleure_heure': mh, 'regions': regs, 'phrase': ph, 'bord_ovale_europe': BORD_EUROPE}
     log('ce soir :', [(r['id'], r['chance_txt'], r['nuages']) for r in regs])
 except Exception as e: log('ce soir :', e); traceback.print_exc()
@@ -565,6 +589,8 @@ try:
     KP_J = {'actuel': r2(KP_NOW, 2), 'actuel_txt': kp_affiche(KP_NOW), 'etat': kp_txt(KP_NOW), 'g': g_de_kp(KP_NOW), 'max24': r2(max24, 2), 'max24_txt': kp_affiche(max24),
             'prevu_max': r2(max_prev, 2), 'prevu_max_txt': kp_affiche(max_prev), 'prevu_max_quand': f'{pmax["jour"]} vers {pmax["heure"]}' if pmax else None,
             'obs': obs3, 'prev': prev3,
+            'note': (CE_SOIR or {}).get('note_kp') or (f'Le Kp mesuré en ce moment ({kp_affiche(KP_NOW)}) dépasse le maximum prévu pour les 3 prochains jours ({kp_affiche(max_prev)}).'
+                     if KP_NOW is not None and max_prev is not None and KP_NOW > max_prev + .1 else None),
             'explication': 'L’indice Kp mesure l’agitation du champ magnétique de la Terre toutes les 3 heures, de 0 (calme plat) à 9 (tempête extrême). À partir de 5, on parle de tempête magnétique ; vers 7, des aurores peuvent se montrer dans le nord de la France.'}
 except Exception as e: log('Kp :', e); traceback.print_exc()
 
@@ -588,7 +614,7 @@ erup24 = [e for e in (ERUP or []) if NOW - t_utc(e['t']) <= dt.timedelta(hours=2
 erupX24 = [e for e in erup24 if e['classe'][0] == 'X']
 gprev = max([j['G'] for j in (ECH_J or {}).get('jours', [])] + [0])
 alerte_g = next((a for a in (ALERTES or []) if 'Tempête magnétique G' in a['titre'] and a['type'] in ('veille', 'avertissement')), None)
-choc = next((a for a in (ALERTES or []) if 'Choc' in a['titre'] and NOW - t_utc(a['t']) < dt.timedelta(hours=12)), None)
+choc = next((a for a in (ALERTES or []) if a['titre'].startswith('Choc dans') and NOW - t_utc(a['t']) < dt.timedelta(hours=12)), None)
 best = max((CE_SOIR or {}).get('regions', []), key=lambda r: r['chance'] or 0, default=None)
 
 titre = texte = None; note = None
