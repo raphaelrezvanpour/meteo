@@ -1,0 +1,18 @@
+name: Essai type précipitations AROME-PI
+# Manuel uniquement : écrit dans le journal les codes de type de précipitation d'AROME-PI (outils/pi_type_test.py, branche essai). Ne publie rien.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy requests eccodes eccodeslib opencv-python-headless pillow
+      - run: python outils/pi_type_test.py
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
