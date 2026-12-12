@@ -370,6 +370,7 @@ def niv_r(v):
     if v is None: return 0
     if isinstance(v, (int, float)): return int(v)
     return NIVR.get(norm(v).replace('-', '_').strip(), 0)
+DETAIL_RST = {}   # {département: zones retenues, types de zone et niveaux, dates des arrêtés} (contrôles, journal)
 RST_META = {}     # catégorie retenue, fiabilité, comptes du filtrage (écrits dans jour.json)
 CAT_RST = 'eau potable et usages des particuliers'
 def _js(v):
@@ -404,6 +405,7 @@ def restrictions():
             if isinstance(ar, list): ar = ar[0] if ar else {}
             deb = _date(ar.get('dateDebut') or pr.get('dateDebut')); fin = _date(ar.get('dateFin') or pr.get('dateFin'))
             cd = pr.get('departement') or pr.get('code_departement') or pr.get('codeDepartement')
+            if isinstance(cd, dict): cd = cd.get('code')                      # {'code': '91', 'nom': 'Essonne'}
             n = niv_r(pr.get('niveauGravite') or pr.get('niveau_gravite'))
             if not cd or not n: continue
             cd = str(cd).zfill(2) if str(cd).isdigit() else str(cd)
@@ -415,6 +417,10 @@ def restrictions():
             part = str(pr.get('type', '')).upper() == 'AEP' or any(isinstance(r, dict) and r.get('concerneParticulier') for r in rs)
             if not part: c['hors_categorie'] += 1; continue
             c['retenues'] += 1; out[cd] = max(out.get(cd, 0), n)
+            dd = DETAIL_RST.setdefault(cd, {'zones': 0, 'types': {}, 'fin': None, 'debut': None})
+            dd['zones'] += 1; ty = f'{pr.get("type")}:{NOMR.get(n)}'; dd['types'][ty] = dd['types'].get(ty, 0) + 1
+            if fin and (dd['fin'] is None or str(fin) > dd['fin']): dd['fin'] = str(fin)
+            if deb and (dd['debut'] is None or str(deb) < dd['debut']): dd['debut'] = str(deb)
         bonne = c['sans_date'] <= .1 * c['zones']
         RST_META.update(source='VigiEau, zones et arrêtés en vigueur (data.gouv.fr)', mise_a_jour=res.get('last_modified'), comptes=c,
                         toutes_categories=len(toutes),
@@ -546,7 +552,7 @@ def main():
                                  mise_a_jour=M.get('mise_a_jour'), filtrage=M.get('comptes'), toutes_categories=M.get('toutes_categories'),
                                  nappe_haute_et_restriction_forte=nh, phrase=ph)
         for cd in ('09', '49', '35', '75'):
-            log(f'  contrôle {cd} : restriction {NOMR.get(rst.get(cd), "aucune")}, nappe', next((p['cl'] for p in (nap or []) if p['dep'] == cd), 'non suivie'))
+            log(f'  contrôle {cd} : restriction {NOMR.get(rst.get(cd), "aucune")}, nappe', next((p['cl'] for p in (nap or []) if p['dep'] == cd), 'non suivie'), DETAIL_RST.get(cd))
     else: J['restrictions'] = None
     J['sources'] = ('Vigilance crues : Vigicrues (ministère de la Transition écologique). Hauteurs et débits : Hub’Eau Hydrométrie (SCHAPI, réseau des DREAL). '
                     'Nappes : Hub’Eau Piézométrie (ADES, BRGM) — une station de longue durée par département, comparée aux mêmes mois depuis 1990. '
