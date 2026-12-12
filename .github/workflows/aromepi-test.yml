@@ -10,4 +10,5 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: for b in $(git ls-remote --heads origin 'pi-controle-*' | sed 's#.*refs/heads/##'); do git push -q origin --delete "$b" && echo "supprimée : $b"; done
+      - run: |
+          for b in $(git ls-remote --heads origin 'pi-controle-*' | sed 's#.*refs/heads/##'); do git push -q origin --delete "$b" && echo "supprimée : $b"; done
