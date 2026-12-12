@@ -1,5 +1,6 @@
 """Radar Météo-France (mosaïque métropole, lame d'eau 5 min à 500 m) -> images de pluie pour la carte, au même format que la prévision.
-Garde les trois dernières heures (36 images) dans radar/ ; écrit radar/radar.json {t: [heures ISO], i: [images webp en base64]}."""
+Garde les trois dernières heures (36 images) dans radar/ ; écrit radar/radar.json {t: [heures ISO], i: [images webp en base64],
+fl: mouvement de la pluie entre images consécutives (tuiles au format de flux.webp de la prévision, outils/mouvement.py ; absent en cas d'échec)}."""
 import base64, datetime as dt, glob, gzip, io, json, os, tarfile, time, requests
 import numpy as np, h5py, cv2
 from PIL import Image
@@ -97,6 +98,16 @@ def pluie1h(L, f_com='site/communes.json'):
     json.dump(dict(t=T.strftime('%Y-%m-%dT%H:%MZ'), pas=5, n=12, debut=5, b64=base64.b64encode(o.tobytes()).decode()), open(f'{D}/pluie1h.json', 'w'), separators=(',', ':'))
     print('pluie dans l’heure :', len(C), 'communes ; pluie dans l’heure pour', round(100 * float((o.max(1) > 0).mean()), 1), '% ; max', o.max() / 10, 'mm/h ; déplacement', round(float(np.hypot(*fl.reshape(-1, 2).T).mean()) * 12, 1), 'px/h', flush=True)
 
+def flux_radar(B):
+    """Mouvement de la pluie entre images consécutives (observées et prolongées) : champ "fl" de radar.json (webp sans perte en base64,
+    len(t)-1 tuiles empilées, format de flux.webp, cf. mouvement.py), pondéré par la pluie (présence, plus forte où il pleut fort)."""
+    import mouvement
+    def champs(i):
+        z = np.array(Image.open(io.BytesIO(B[i])))[:H, :, 0].astype('f4') / 252
+        return z * 1.4, (z > .05) * (.3 + z)
+    t0 = time.time(); r = mouvement.b64(mouvement.tuiles(B, champs, f'{D}/fl_cache.npz', 'mouvement radar'))
+    print('mouvement radar en', round(time.time() - t0, 1), 's', flush=True); return r
+
 def main():
     t0 = time.time(); P = paquet()
     for n, b in sorted(P.items()):
@@ -104,9 +115,12 @@ def main():
         if not os.path.exists(f): open(f, 'wb').write(w); print('radar', t.isoformat(), round(len(w) / 1e3), 'ko, pluie sur', round(100 * part, 1), '% de la carte', flush=True)
     L = sorted(glob.glob(f'{D}/2*.webp'))
     for f in L[:-36]: os.remove(f)
-    L = L[-36:]; ts = [dt.datetime.strptime(os.path.basename(f)[:12], '%Y%m%d%H%M').strftime('%Y-%m-%dT%H:%MZ') for f in L]; im = [base64.b64encode(open(f, 'rb').read()).decode() for f in L]
+    L = L[-36:]; ts = [dt.datetime.strptime(os.path.basename(f)[:12], '%Y%m%d%H%M').strftime('%Y-%m-%dT%H:%MZ') for f in L]; B = [open(f, 'rb').read() for f in L]
     P = []   # radar prolongé : mis de côté (la carte radar montre seulement ce qui a été observé)
-    json.dump(dict(t=ts + [t.strftime('%Y-%m-%dT%H:%MZ') for t, _ in P], obs=len(ts), i=im + [base64.b64encode(b).decode() for _, b in P]), open(f'{D}/radar.json', 'w'), separators=(',', ':'))
+    B += [b for _, b in P]; o = dict(t=ts + [t.strftime('%Y-%m-%dT%H:%MZ') for t, _ in P], obs=len(ts), i=[base64.b64encode(b).decode() for b in B])
+    try: o['fl'] = flux_radar(B)
+    except Exception as e: print('mouvement radar : échec', repr(e)[:200], flush=True)
+    json.dump(o, open(f'{D}/radar.json', 'w'), separators=(',', ':'))
     try: pluie1h(L)
     except Exception as e: print('pluie dans l’heure : échec', repr(e)[:200])
     print('radar :', len(L), 'images, de', ts[0], 'à', ts[-1], 'en', round(time.time() - t0), 's', flush=True)

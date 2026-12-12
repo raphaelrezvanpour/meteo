@@ -4,7 +4,8 @@
   la nuit (soleil sous -5° au point), les brouillards / nuages bas vus par le RGB « Fog / Low Clouds » (msg_fes:rgb_fog) s'ajoutent.
 - satn/<HHMM>.webp : 12 dernières échéances (15 min, 3 h) au format des cartes nuages prévues (collecte.py, ecrire('nuages')) : 4 panneaux
   1500 x 938 empilés, Mercator sur l'emprise des cartes ; 0 = nuages bas, 1 = moyens/hauts combinés, 2 = clip((295 - BT) * 3) (IR 10,5 µm MTG),
-  3 = 255 si donnée valide.
+  3 = 255 si donnée valide. satn/flux.webp (sat.json « nuages_fl ») : mouvement des nuages entre échéances consécutives (estimée comprise),
+  une tuile par intervalle au format de flux.webp de la prévision (outils/mouvement.py).
 - sat/<HHMM>.webp : 12 images d'affichage brutes (le jour Geo Colour MTG, la nuit infrarouge 10,5 µm MTG en niveaux de gris).
 - Nuages « estimés » à l'heure de la dernière image radar (radar/radar.json, calculé juste avant) : le dernier masque nuageux MSG est
   mis à jour par l'infrarouge MTG s'il est plus récent (seuil nuage / clair calé pixel par pixel sur le masque), puis déplacé selon le
@@ -378,6 +379,25 @@ def avance(tc, tr, dern):
         f'{info["vitesse"]} km/h (médiane), nuageux {100 * c2["nuage"][V].mean():.0f} %, bas {100 * c2["bas"][V].mean():.0f} %, en {time.time() - t0:.0f} s')
     return dict(t=iso(tr), f=f, estime=True, base=iso(tc), **({'ir': info['ir'], 'source': src} if info['ir'] else {})), (tot, frs['bas']), info
 
+def flux_nuages(nu):
+    """Mouvement des nuages entre échéances consécutives de la liste nuages (estimée comprise) -> satn/flux.webp, len(nuages)-1 tuiles empilées
+    au format de flux.webp (cf. mouvement.py) ; flot optique sur les panneaux 0 et 1 (nuages bas, moyens/hauts), pondéré par eux là où la donnée
+    est valide. -> 'satn/flux.webp', ou None en cas d'échec (fichier retiré : jamais de tuiles décalées par rapport à la liste)."""
+    f = f'{D}/satn/flux.webp'
+    try:
+        if len(nu) < 2: raise ValueError(f'{len(nu)} échéance(s)')
+        import mouvement
+        B = [open(f'{D}/{x["f"]}', 'rb').read() for x in nu]
+        def champs(i):
+            A = np.asarray(Image.open(io.BytesIO(B[i])))[..., 0].astype('f4') / 255; P = A.reshape(4, -1, A.shape[1]); n = np.maximum(P[0], P[1])
+            return n, n * (P[3] > .5)
+        t0 = time.time(); w = mouvement.tuiles(B, champs, f'{D}/satn_fl_cache.npz', 'satellite : mouvement des nuages')
+        open(f + '.tmp', 'wb').write(w); os.replace(f + '.tmp', f); log(f'mouvement des nuages en {time.time() - t0:.1f} s'); return 'satn/flux.webp'
+    except Exception as e:
+        log('mouvement des nuages : échec', repr(e)[:200])
+        try: os.remove(f)
+        except OSError: pass
+
 def vers_4326(x):
     """Grille Mercator 750 x 469 -> grille de sat.webp (825 x 530) ; NaN hors de l'emprise des cartes."""
     gw, gh = FW // 2, FH // 2; col = (G4326.lon - LON0) / (W / K) * gw - .5
@@ -477,9 +497,10 @@ def main():
     if ra and nu and ra[0]['base'] == nu[-1]['t'] and os.path.exists(f'{D}/{ra[0]["f"]}'): nu.append(ra[0])
     elif ra: ra = None; log('estimation : pas ajoutée (masque de base absent de la liste)')
     for dos, L in (('sat', fr), ('satn', nu)):
-        g = {x['f'] for x in L}
+        g = {x['f'] for x in L} | {'satn/flux.webp'}
         for n in os.listdir(f'{D}/{dos}'):
             if f'{dos}/{n}' not in g and not n.endswith('.tmp'): os.remove(f'{D}/{dos}/{n}')
+    nfl = flux_nuages(nu)
     est = {}
     if rn and ra and ra[0]['base'] == iso(rn[0]):                                # sat.webp : nuages estimés à l'heure du radar (dans l'emprise des cartes)
         try:
@@ -502,7 +523,7 @@ def main():
     log('retards (min) :', ', '.join(f'{c} {v}' + (f' (France vue il y a ~{v - dec(c)})' if c != 'radar' else '') for c, v in sorted(ret.items(), key=lambda x: x[1])),
         '; absents :', ', '.join(c for c in COUCHES if c not in R) or 'aucun')
     if ra: log('écart nuages / radar :', f'masque {nu[-2]["t"] if len(nu) > 1 else "?"} -> estimé {ra[0]["t"]} = radar {iso(tr)}', ra[2])
-    o.update(frames=fr, nuages=nu, source='EUMETSAT (MSG/MTG), EUMETView', retards=ret, **inf)
+    o.update(frames=fr, nuages=nu, source='EUMETSAT (MSG/MTG), EUMETView', retards=ret, **inf, **({'nuages_fl': nfl} if nfl else {}))
     json.dump(o, open(f'{D}/sat.json.tmp', 'w'), separators=(',', ':')); os.replace(f'{D}/sat.json.tmp', f'{D}/sat.json')
     for dos in ('sat', 'satn'):                                                   # fichiers en cours d'écriture abandonnés
         for n in os.listdir(f'{D}/{dos}'):
