@@ -82,7 +82,8 @@ def petite(couche, t, style=''):
              format='image/png', transparent='true', time=iso(t).replace('Z', ':00Z'))
     r = S.get(f'{URL}/wms', params=p, timeout=min(15, max(3, reste()))); w = r.headers.get('Warning', '')
     if r.status_code != 200 or not r.headers.get('content-type', '').startswith('image') or 'earest' in w: return None
-    return r.content if np.asarray(Image.open(io.BytesIO(r.content)).convert('RGBA'))[..., 3].mean() > 128 else None
+    al = np.asarray(Image.open(io.BytesIO(r.content)).convert('RGBA'))[..., 3]
+    return r.content if (al.max() > 0 if couche.endswith('cth') else al.mean() > 128) else None     # cth : transparente là où il n'y a pas de nuage
 
 def plus_recent(couche, style=''):
     """Dernière date du GetCapabilities, avancée d'un pas si la date suivante est déjà servie (image différente de la dernière annoncée)."""
@@ -205,13 +206,13 @@ def champs(t, g, nom=''):
         try:
             f, bf = getmap('msg_fes:rgb_fog', t, g)
             fb = brouillard_nuit(f) & nuit & valide & ~(z >= BAS); ajout = fb & ~bas; bas |= fb; nuage |= fb; moyen &= ~fb
-        except Exception as e: log('rgb_fog', repr(e)[:200])
+        except Exception as e: log('rgb_fog', repr(e)[:200]); f = False
     if BRUT and nom:
         open(f'{D}/sat_brut/{nom}_clm.png', 'wb').write(bc); couleurs(a, f'{nom} clm', 6)
         if bh: open(f'{D}/sat_brut/{nom}_cth.png', 'wb').write(bh); couleurs(h, f'{nom} cth', 15)
-        if f is not None: Image.fromarray(f).save(f'{D}/sat_brut/{nom}_fog.png'); couleurs(f, f'{nom} fog', 15)
+        if f is not None and f is not False: Image.fromarray(f).save(f'{D}/sat_brut/{nom}_fog.png'); couleurs(f, f'{nom} fog', 15)
     nv = max(1, valide.sum())
-    return dict(nuage=nuage, bas=bas, moyen=moyen, haut=haut, valide=valide, mer=mer, z=z, nuit=float(nuit.mean()), nuit_g=float(ajout.sum() / nv),
+    return dict(nuage=nuage, bas=bas, moyen=moyen, haut=haut, valide=valide, mer=mer, z=z, nuit=float(nuit.mean()), nuit_g=float(ajout.sum() / nv), fog_ok=f is not False,
                 txt=f'nuageux {100 * nuage.sum() / nv:.0f} %, bas {100 * bas.sum() / nv:.0f} %, moyens {100 * moyen.sum() / nv:.0f} %, hauts {100 * haut.sum() / nv:.0f} %, '
                     f'nuage sans sommet écarté {100 * sans.sum() / nv:.1f} %, valide {100 * valide.mean():.0f} %, nuit {100 * nuit.mean():.0f} % (brouillard ajouté {100 * ajout.sum() / nv:.1f} %)')
 
@@ -253,7 +254,8 @@ def satn(t):
     try: bt = ir_bt(t, c['mer']); BT = np.clip((295 - np.nan_to_num(bt, nan=295)) * 3, 0, 255)
     except Exception as e: log('IR', repr(e)[:200]); BT = np.zeros((FH, FW), 'f4'); ir = False
     f = f'satn/{t:%H%M}.webp'; ecrit_satn(f, [lo, 255 - (255 - mo) * (255 - .6 * hi) / 255, BT, up(v) * 255])
-    log('satn', iso(t), ':', c['txt']); return dict(t=iso(t), f=f, **({} if ir else dict(ir=False)))     # ir=False : texture absente, refaite au passage suivant
+    log('satn', iso(t), ':', c['txt'])           # ir=False : texture absente ; brouillard=False : RGB Fog absent la nuit -> refaite au passage suivant
+    return dict(t=iso(t), f=f, **({} if ir else dict(ir=False)), **({} if c['fog_ok'] else dict(brouillard=False)))
 
 # ---------- nuages estimés à l'heure du dernier radar : masque MSG mis à jour par l'IR MTG, puis déplacé (flot optique IR) ----------
 def heure_radar():
@@ -272,7 +274,7 @@ def base(tc):
         if str(z['t']) == iso(tc): return z['k'], z['v'].astype(bool)
     except Exception: pass
     c = champs_merc(tc); k, v = classes(c), c['valide']
-    try: np.savez_compressed(f, t=iso(tc), k=k, v=v.astype('u1'))
+    try: np.savez_compressed(f, t=iso(tc) if c['fog_ok'] else '', k=k, v=v.astype('u1'))
     except Exception as e: log('sat_base', repr(e)[:150])
     return k, v
 
@@ -380,7 +382,12 @@ def calage(tc, dern, info):
     """Contrôle des heures réelles (journal seulement) : (1) le masque nuageux tc comparé à l'IR 10,8 µm du même satellite MSG à tc - 15, tc, tc + 15
     (même instrument : l'heure qui colle le mieux est celle du masque) ; (2) décalage réel entre deux images IR de satellites différents, par le
     déplacement des nuages de l'une à l'autre rapporté à leur vitesse (flot entre les deux dernières images) : à comparer aux décalages supposés (DECAL)."""
-    K, V, F = info['K'], info['V'], info['F']; nuage = K > 0; gw, gh = FW // 2, FH // 2; o = []
+    gw, gh = FW // 2, FH // 2; o = []
+    if info: K, V, F = info['K'], info['V'], info['F']
+    else:                                                                         # sans estimation : masque et mouvement recalculés (IR MTG)
+        K, V = base(tc); tm = dern[IR]; z = lambda b: np.clip((290 - cv2.resize(np.nan_to_num(b, nan=290.), (gw, gh), interpolation=cv2.INTER_AREA) + 2) / 70, 0, 1)
+        with ThreadPoolExecutor(2) as e: a, b = e.submit(ir_plein, tm - 10 * MIN), e.submit(ir_plein, tm); F = flot(z(a.result()), z(b.result()))
+    nuage = K > 0
     def gris(c, t):
         def f():
             a, _ = getmap(c, t, GMERC); g = a[..., :3].astype('f4').mean(-1); g[a[..., 3] == 0] = np.nan; return g
@@ -480,22 +487,24 @@ def main():
     def une(t):
         f = f'satn/{t:%H%M}.webp'
         ok = f in vieux and vieux[f].get('t') == iso(t) and os.path.exists(f'{D}/{f}')
-        if ok and vieux[f].get('ir', True): return vieux[f]
+        if ok and vieux[f].get('ir', True) and vieux[f].get('brouillard', True): return vieux[f]
         if reste() < 20: return vieux[f] if ok else None
         try: return satn(t)
         except Exception as e: log('satn', iso(t), repr(e)[:200])
     FN = [ex.submit(une, tc - dt.timedelta(minutes=pas * k)) for k in range(NFR)]
     # 3 bis. nuages estimés à l'heure du dernier radar (masque + IR MTG plus récent, déplacés)
     def estime():
-        if tr is None or not (tc < tr <= tc + 75 * MIN): log('estimation : rien à faire', f'(radar {iso(tr) if tr else "?"}, masque {iso(tc)})'); return None
+        global fcal
         dern = {}
         for c, f in ((IR, fir), (RSS, frs)):
             try: dern[c] = f.result(timeout=30)[0]
             except Exception as e: log('estimation : date', c, repr(e)[:150])
-        try: r = avance(tc, tr, dern)
-        except Exception as e: log('estimation', repr(e)[:300]); return None
-        global fcal
-        fcal = ThreadPoolExecutor(1).submit(lambda: calage(tc, dern, r[2]) if reste() > 25 else log('calage des heures : pas le temps'))
+        r = None
+        if tr is None or not (tc < tr <= tc + 75 * MIN): log('estimation : rien à faire', f'(radar {iso(tr) if tr else "?"}, masque {iso(tc)} : nuages au moins aussi récents)')
+        else:
+            try: r = avance(tc, tr, dern)
+            except Exception as e: log('estimation', repr(e)[:300])
+        if IR in dern: fcal = ThreadPoolExecutor(1).submit(lambda: calage(tc, dern, r[2] if r else None) if reste() > 25 else log('calage des heures : pas le temps'))
         return r
     fa = ThreadPoolExecutor(1).submit(estime)
     # 4. images d'affichage brutes
