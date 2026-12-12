@@ -1,0 +1,27 @@
+name: Essai vérification AROME-PI
+# Manuel uniquement. Relit les runs AROME-PI récents (outils/pi_verif_test.py, branche essai) sans rien publier sur le site ;
+# le fichier JSON produit est poussé sur une branche jetable pi-verif-<n° du run>, supprimée après lecture.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy requests eccodes eccodeslib
+      - run: mkdir -p obs && git fetch -q --depth 1 origin historique && git show FETCH_HEAD:obs/dernieres.json.gz > obs/dernieres.json.gz
+      - run: mkdir -p v && python outils/pi_verif_test.py obs/dernieres.json.gz v/pi_verif.json
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Branche jetable avec le fichier JSON
+        if: always()
+        run: |
+          [ -f v/pi_verif.json ] || exit 0
+          cd v && git init -q -b c && git add pi_verif.json && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Vérification AROME-PI"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" c:refs/heads/pi-verif-${{ github.run_id }}
