@@ -203,6 +203,8 @@ def images(deja):
             if reste() < 5: log('image', iso(t), ': plus le temps'); break
             try:
                 a, _ = getmap(couche, t, GMERC, style, FW, FH, lin=True)
+                if 'ir105' in couche:                                             # contraste : ~290 K (sol, mer) noir -> ~220 K (sommets froids) blanc
+                    g = np.clip((a[..., :3].astype('f4').mean(-1) - 25) / 160, 0, 1) ** .9 * 255; a = np.dstack([g, g, g]).astype('uint8')
                 Image.fromarray(a).convert('RGB').save(f'{D}/{f}.tmp', 'webp', quality=75, method=4); os.replace(f'{D}/{f}.tmp', f'{D}/{f}')
                 log('image', iso(t), ty, couche, f'{os.path.getsize(f"{D}/{f}") // 1000} ko'); return dict(t=iso(t), f=f, type=ty)
             except Exception as e: log('image', repr(e)[:200])
