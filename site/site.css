@@ -1158,3 +1158,8 @@ body:not(.cield) .nd-pm{left:12px;right:12px}
 @media(min-width:901px){.satsrc{right:16px;top:76px}}
 /* trois choix (Prévision / Radar / Satellite) : sur téléphone, la bascule passe sous l'heure */
 @media(max-width:900px){.mapa .clk.clk3,.full .clk.clk3{display:block;padding:6px 6px 6px 10px}.mapa .clk.clk3 .bas,.full .clk.clk3 .bas{margin-top:5px}}
+/* attente du chargement (relevés + nuages observés) : rien qui va changer ne s'affiche */
+.vm-att{display:block;opacity:0}
+.vm-attl{width:auto;height:auto}.vm-attl i{width:5.5em;height:.9em;background:rgba(255,255,255,.22)}
+.vm-skp{display:block}.vm-skp i{display:block;height:.78em;margin:.2em 0;border-radius:10px;background:rgba(255,255,255,.18);animation:pulse 1.2s ease-in-out infinite}.vm-skp i:first-child{width:80%}.vm-skp i:last-child{width:55%}
+.vm-fond>*{animation:vmfond .5s ease-out}@keyframes vmfond{from{opacity:0}to{opacity:1}}.vm-fond>.vm-fattente{animation:none}@media (prefers-reduced-motion:reduce){.vm-fond>*{animation:none}}
