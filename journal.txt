@@ -1,0 +1,23 @@
+[    0 s] contours : 96 départements, 75 pays (Europe), 177 pays (monde)
+[    0 s] grille France : 407 points
+[    0 s] état FWI au 2026-12-11 ; Open-Meteo : 2 jours passés + 8 à venir
+[    0 s] Open-Meteo : lot 1/10 (45 points)
+[    6 s] Open-Meteo : lot 2/10 (45 points)
+[   13 s] Open-Meteo : lot 3/10 (45 points)
+[   64 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=45.4,45.4,45.4,45.4,45.4,45.4,45.4,45.4,45.8,45.8,45 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[   74 s] Open-Meteo : lot 4/10 (45 points)
+[  125 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=46.2,46.2,46.2,46.6,46.6,46.6,46.6,46.6,46.6,46.6,46 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  135 s] Open-Meteo : lot 5/10 (45 points)
+[  186 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=47.4,47.4,47.4,47.4,47.4,47.4,47.4,47.4,47.4,47.4,47 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  196 s] Open-Meteo : lot 6/10 (45 points)
+[  202 s] Open-Meteo : lot 7/10 (45 points)
+[  253 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=48.6,48.6,48.6,48.6,48.6,48.6,48.6,48.6,48.6,48.6,48 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  264 s] Open-Meteo : lot 8/10 (45 points)
+[  270 s] Open-Meteo : lot 9/10 (45 points)
+[  321 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=48.92,48.78&longitude=2.473,2.462&hourly=temperature HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  331 s] Open-Meteo : lot 10/10 (2 points)
+[  332 s] danger : aujourd’hui élevé au plus fort ( Pyrénées-Orientales ) ; dans 3 jours : modéré
+[  333 s] FIRMS : 135586 détections (120674 de confiance nominale ou haute) — J1_VIIRS_C2_Global_24h.csv, J2_VIIRS_C2_Global_24h.csv
+[  335 s] feux : 120674 détections, 12 grands feux, France 18 (+38 sources fixes écartées)
+[  355 s] EFFIS, champs : ['agriareas', 'area_ha', 'artifsurf', 'broadlea', 'centroid', 'commune', 'conifer', 'country', 'countryful', 'firedate', 'id', 'lastfiredate', 'lastupdate', 'mixed', 'noneu', 'otherlc', 'othernatlc', 'percna2k', 'province', 'scleroph', 'transit']
+[  355 s] jour.json écrit : 31 Ko
