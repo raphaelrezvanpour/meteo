@@ -41,8 +41,11 @@ MIN = dt.timedelta(minutes=1)
 # produits dont on mesure le retard ; décalage (min) entre l'heure annoncée (début du balayage) et le passage du balayage sur la France
 COUCHES = ['msg_fes:clm', 'msg_fes:cth', 'msg_fes:ir108', 'msg_fes:rgb_fog', 'mtg_fd:ir105_hrfi', 'mtg_fd:vis06_hrfi', 'mtg_fd:rgb_geocolour',
            'mtg_fd:rgb_fog', 'mtg_fd:rgb_cloudtype', 'mtg_fd:rgb_cloudphase', 'msg_rss:rgb_microphysics_nrt']
-DECAL = {'msg_fes': 11, 'mtg_fd': 8, 'msg_rss': 4}
-eff = lambda t, couche: t + DECAL.get(couche.split(':')[0], 0) * MIN
+# images (niveau 1.5 / 1c) datées du début du cycle de balayage (sud -> nord : France vers la fin) ; produits MSG dérivés (masque nuageux,
+# hauteur du sommet) datés de la fin du cycle de 15 min (servis ~8 min après cette heure, alors que le GetCapabilities ne les annonce que 15 min plus tard)
+DECAL = {'msg_fes': 11, 'mtg_fd': 8, 'msg_rss': 4, 'msg_fes:clm': -4, 'msg_fes:cth': -4}
+dec = lambda couche: DECAL.get(couche, DECAL.get(couche.split(':')[0], 0))
+eff = lambda t, couche: t + dec(couche) * MIN
 IR, STY_IR = 'mtg_fd:ir105_hrfi', 'mtg_fd_ir105_hrfi_grayscale'
 fcal = None
 _VERROU = threading.Lock(); _MEMO = {}
@@ -84,10 +87,14 @@ def petite(couche, t, style=''):
 def plus_recent(couche, style=''):
     """Dernière date du GetCapabilities, avancée d'un pas si la date suivante est déjà servie (image différente de la dernière annoncée)."""
     def f():
-        t, pas = cap(couche); n = t + pas * MIN
+        t0, pas = cap(couche); t = t0
         try:
-            a = petite(couche, n, style)
-            if a is not None and a != petite(couche, t, style): log('déjà servi avant le GetCapabilities :', couche, iso(n)); return n, pas
+            ref = petite(couche, t0, style)
+            for k in (1, 2):                                                      # jusqu'à deux pas au-delà
+                n = t0 + k * pas * MIN; a = petite(couche, n, style)
+                if a is None or a == ref: break
+                t, ref = n, a
+            if t > t0: log('déjà servi avant le GetCapabilities :', couche, iso(t), f'(annoncé : {iso(t0)})')
         except Exception as e: log('sonde', couche, repr(e)[:150])
         return t, pas
     return memo(('pr', couche), f)
@@ -322,7 +329,7 @@ def avance(tc, tr, dern):
     -> (entrée de la liste nuages, fractions totale / basse sur la grille 750 x 469 pour sat.webp, infos)."""
     t0 = time.time(); ec = eff(tc, 'msg_fes:clm'); fk = ThreadPoolExecutor(1).submit(base, tc); err = []
     for src in sorted(dern, key=lambda c: (eff(dern[c], c), c == IR), reverse=True):
-        til, pas, BTf = dern[src], SOURCES[src]['pas'] * MIN, SOURCES[src]['bt']; ei = eff(til, src); d0 = ec - DECAL[src.split(':')[0]] * MIN
+        til, pas, BTf = dern[src], SOURCES[src]['pas'] * MIN, SOURCES[src]['bt']; ei = eff(til, src); d0 = ec - dec(src) * MIN
         b0 = d0 - (d0.minute % (pas // MIN)) * MIN - d0.second * dt.timedelta(seconds=1)
         tcal = min([x for x in (b0, b0 + pas) if x <= til] or [til], key=lambda x: abs(eff(x, src) - ec)); tp = til - 10 * MIN; TT = sorted({til, tp, tcal})
         with ThreadPoolExecutor(3) as e:
@@ -454,7 +461,7 @@ def main():
     # 1. dernières dates disponibles (masque nuageux MSG, images MTG) ; retards de tous les produits utiles
     maintenant = dt.datetime.now(dt.timezone.utc); FC = {c: exc.submit(cap, c) for c in COUCHES}
     fc, fg = ex.submit(plus_recent, 'msg_fes:clm'), ex.submit(images, {x['f']: x for x in ancien.get('frames', [])})
-    fir, frs = exc.submit(plus_recent, IR, STY_IR), exc.submit(plus_recent, RSS)
+    fir, frs, fth = exc.submit(plus_recent, IR, STY_IR), exc.submit(plus_recent, RSS), exc.submit(plus_recent, 'msg_fes:cth')
     try: tr = heure_radar()
     except Exception as e: log('radar.json', repr(e)[:150]); tr = None
     try: tc, pas = fc.result(timeout=30)
@@ -521,13 +528,13 @@ def main():
     else: inf = {}; o = dict(t=None, bbox=list(BB), w=SW, h=SH, img=None)
     R = {}                                                                        # retards (min) au moment du passage
     for c, f in FC.items():
-        for g in ((fc, f) if c == 'msg_fes:clm' else (fir, f) if c == IR else (frs, f) if c == RSS else (f,)):   # date sondée (un pas plus loin) si disponible
+        for g in ({'msg_fes:clm': fc, IR: fir, RSS: frs, 'msg_fes:cth': fth}.get(c, f), f):   # date sondée (un pas plus loin) si disponible
             try:
                 if g.done(): R[c] = g.result()[0]; break
             except Exception: pass
     ret = {c: round((maintenant - t) / MIN) for c, t in R.items()}
     if tr: ret['radar'] = round((maintenant - tr) / MIN)
-    log('retards (min) :', ', '.join(f'{c} {v}' + (f' (France vue il y a ~{v - DECAL[c.split(":")[0]]})' if c.split(':')[0] in DECAL else '') for c, v in sorted(ret.items(), key=lambda x: x[1])),
+    log('retards (min) :', ', '.join(f'{c} {v}' + (f' (France vue il y a ~{v - dec(c)})' if c != 'radar' else '') for c, v in sorted(ret.items(), key=lambda x: x[1])),
         '; absents :', ', '.join(c for c in COUCHES if c not in R) or 'aucun')
     if ra: log('écart nuages / radar :', f'masque {nu[-2]["t"] if len(nu) > 1 else "?"} -> estimé {ra[0]["t"]} = radar {iso(tr)}', {k: v for k, v in ra[2].items() if k not in ('F', 'K', 'V')})
     o.update(frames=fr, nuages=nu, source='EUMETSAT (MSG/MTG), EUMETView', retards=ret, **inf)
