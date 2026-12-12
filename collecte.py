@@ -75,7 +75,7 @@ def ecrire(dossier, h, panneaux, taille, q):
     os.makedirs(f'{OUT}/{dossier}', exist_ok=True); a = np.vstack([np.clip(cv2.resize(np.asarray(p, 'f4'), taille, interpolation=cv2.INTER_AREA) if taille != p.shape[::-1] else p, 0, 255) for p in panneaux]).round().astype('uint8')
     Image.fromarray(a).convert('RGB').save(f'{OUT}/{dossier}/{h:02d}.webp', **(dict(lossless=True, quality=70, method=4) if q is None else dict(quality=q, method=5)))
 def cartes_melangees(S, GA, g0, GRr, GRc, bord, sortie='_mix'):
-    """Cartes nuages et températures corrigées par les autres modèles, écrites à part (nuages_mix/, temp_mix/) tant qu'elles sont à l'essai.
+    """Cartes nuages et températures corrigées par les autres modèles (sortie='' : à la place des cartes AROME ; sortie='_mix' : à part, pour comparer).
     Nuages : le détail d'AROME + l'écart lissé « avis de la majorité des modèles - AROME » ; là où AROME fait pleuvoir, jamais moins nuageux qu'AROME.
     Températures : le détail d'AROME + l'écart lissé « mélange - AROME » (autres modèles et stations)."""
     t0 = time.time(); n = len(S['t']); ok = bord.ok[np.ix_(GRr, GRc)].astype('f4'); sh = (len(GRr), len(GRc))
@@ -287,7 +287,7 @@ def main():
     GA = {k: [np.array(x[g0:], 'f4') for x in S[k]] for k in ('cl', 'cm', 'ch', 't')}   # AROME seul sur la grille grossière, avant le mélange
     try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, obs=OB, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz')
     except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None
-    try: cartes_melangees(S, GA, g0, GRr, GRc, bord)
+    try: cartes_melangees(S, GA, g0, GRr, GRc, bord, sortie='')   # validé par Raph : les cartes mélangées remplacent celles d'AROME seul
     except Exception as e: print('cartes mélangées indisponibles :', repr(e)[:200], flush=True)
     # page montagne (après le mélange) : les nuages d'AROME autour de chaque station reçoivent la correction des autres modèles,
     # lue au point publié le plus proche (écart entre nuages mélangés et nuages d'AROME, ou d'IFS au-delà d'AROME)
