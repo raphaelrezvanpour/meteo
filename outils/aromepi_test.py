@@ -110,10 +110,42 @@ def wcs(service):
         print(f'   4 échéances : {n / 4 / 1e6:.2f} Mo et {d:.1f} s chacune en moyenne -> {len(ech)} échéances : {n / 4 * len(ech) / 1e6:.0f} Mo, ~{d * len(ech) / 60:.1f} min en série ({len(ech)} requêtes ; limite 100/min)', flush=True)
 
 
+def detail(service='MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WCS'):
+    """Run complet précédent : nombre d'échéances par champ, et une image découpée sur l'emprise de la carte du site."""
+    base = API + service; print('\n== Détail', service, flush=True)
+    r, _ = get(base + '/GetCapabilities', {'service': 'WCS', 'version': '2.0.1', 'language': 'fre'}); ids = re.findall(r'<(?:wcs:)?CoverageId>([^<]+)</', r.text)
+    runs = sorted({m.group(1) for c in ids if (m := re.search(r'___(\d{4}-\d\d-\d\dT\d\d\.\d\d\.\d\dZ)', c))}); print('  runs du', runs[0], 'au', runs[-1], '(', len(runs), ')', flush=True)
+    for run in runs[-3:]:
+        for k in ('TOTAL_PRECIPITATION_RATE__GROUND_OR_WATER_SURFACE', 'TOTAL_PRECIPITATION__GROUND_OR_WATER_SURFACE', 'LOW_CLOUD_COVER__GROUND_OR_WATER_SURFACE', 'REFLECTIVITY_MAX_DBZ__GROUND_OR_WATER_SURFACE'):
+            for acc in ([''] if 'PRECIPITATION__' not in k else ['_PT15M']):
+                cid = f'{k}___{run}{acc}'
+                if cid not in ids: continue
+                r, _ = get(base + '/DescribeCoverage', {'service': 'WCS', 'version': '2.0.1', 'coverageID': cid})
+                co = re.findall(r'<[\w:]*coefficients>([^<]+)</', r.text) if r is not None else []
+                t = co[0].split() if co else []
+                print(f'   {run} {k[:40]}{acc}: {len(t)} échéances, {t[:1]} -> {t[-1:]} s', flush=True)
+    run = runs[-2]; cid = f'TOTAL_PRECIPITATION_RATE__GROUND_OR_WATER_SURFACE___{run}'
+    import numpy as np, eccodes as ec
+    for nom, sub in (('entier', []), ('emprise carte (lat 41.8-51.6, long -12-10)', ['lat(41.8,51.6)', 'long(-12,10)'])):
+        p = [('service', 'WCS'), ('version', '2.0.1'), ('coverageid', cid), ('format', 'application/wmo-grib'), ('subset', 'time(3600)')] + [('subset', z) for z in sub]
+        r, s = get(base + '/GetCoverage', p)
+        print(f'   GetCoverage {nom}: {r.status_code} {len(r.content) / 1e6:.2f} Mo en {s:.1f} s', flush=True)
+        if r.status_code != 200: print(r.text[:400]); continue
+        open('/tmp/pi.grib2', 'wb').write(r.content)
+        with open('/tmp/pi.grib2', 'rb') as fh:
+            g = ec.codes_grib_new_from_file(fh); v = ec.codes_get_values(g); mv = ec.codes_get(g, 'missingValue'); bpv = ec.codes_get(g, 'bitsPerValue'); pk = ec.codes_get(g, 'packingType')
+            ok = v[v < mv - 1] if mv > 1000 else v
+            print(f'    {ec.codes_get(g, "Ni")}x{ec.codes_get(g, "Nj")} manquant={mv} ({(v >= mv - 1).mean() * 100:.1f} %) codage {pk} {bpv} bits ; valeurs : max {ok.max():.2f} ; > 0,1 : {(ok > .1).mean() * 100:.1f} % ; > 1 : {(ok > 1).mean() * 100:.2f} % ; centiles 99/99.9 {np.percentile(ok, 99):.2f}/{np.percentile(ok, 99.9):.2f}', flush=True)
+            print('    paramètre', ec.codes_get(g, 'discipline'), ec.codes_get(g, 'parameterCategory'), ec.codes_get(g, 'parameterNumber'), 'unités', ec.codes_get(g, 'parameterUnits'), flush=True)
+            ec.codes_release(g)
+
+
 if __name__ == '__main__':
     print('clé présente :', bool(K), flush=True)
     try: bucket()
     except Exception as e: print('dépôt ouvert : erreur', repr(e)[:200], flush=True)
+    if os.environ.get('DETAIL'):
+        detail(); sys.exit()
     for s in SERVICES:
         try: wcs(s)
         except Exception as e: print('WCS', s, 'erreur', repr(e)[:300], flush=True)
