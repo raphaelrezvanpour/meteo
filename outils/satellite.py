@@ -2,7 +2,7 @@
 - sat.webp (sans perte), grille équirectangulaire BB au pas de 0,02° : R = nuages (toutes couches) 0-255, fraction lissée ~5 km ;
   G = nuages bas (sommet < 2 500 m) 0-255 ; B = 255 si donnée valide. Masque nuageux MSG (msg_fes:clm) + hauteur du sommet (msg_fes:cth) ;
   la nuit (soleil sous -5° au point), les brouillards / nuages bas vus par le RGB « Fog / Low Clouds » (msg_fes:rgb_fog) s'ajoutent.
-- satn/<HHMM>.webp : 12 dernières échéances (15 min, 3 h) au format des cartes nuages prévues (collecte.py, ecrire('nuages')) : 4 panneaux
+- satn/<HHMM>.webp : 16 dernières échéances (15 min, 4 h) au format des cartes nuages prévues (collecte.py, ecrire('nuages')) : 4 panneaux
   1500 x 938 empilés, Mercator sur l'emprise des cartes ; 0 = nuages bas, 1 = moyens/hauts combinés, 2 = clip((295 - BT) * 3) (IR 10,5 µm MTG),
   3 = 255 si donnée valide. satn/flux.webp (sat.json « nuages_fl ») : mouvement des nuages entre échéances consécutives (estimée comprise),
   une tuile par intervalle au format de flux.webp de la prévision (outils/mouvement.py).
@@ -28,7 +28,7 @@ W, H = 2250, 1406; K = W / 22.5; LON0 = -12.6; my = lambda la: math.degrees(math
 RT = 6378137.0; M = lambda d: RT * math.radians(d)
 BB3857 = (M(LON0), M(my(51.5) - H / K), M(LON0 + W / K), M(my(51.5))); FW, FH = 1500, 938
 BAS, HAUT = 2500, 6500         # sommet des nuages bas ; au-dessus de HAUT : nuages hauts (comptés à 60 % comme dans les cartes prévues)
-NFR = 12                       # échéances gardées (3 h)
+NFR = 16                       # échéances gardées (4 h)
 TMIN, TMAX = 190., 301.        # IR 10,5 µm (style niveaux de gris) : valeur 1 (blanc) -> TMIN, 255 (noir) -> TMAX, linéaire (à recaler)
 BRUT = os.environ.get('SAT_BRUT', '0') == '1'     # garde des images brutes dans sat_brut/ (contrôle)
 T0 = time.time(); LIMITE = float(os.environ.get('SAT_LIMITE', 105))
