@@ -10,7 +10,25 @@
   const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'], D0 = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
   const jm = iso => { const p = paris(Date.parse(iso.slice(0, 10) + 'T12:00:00Z')); return `${p.d}${p.d === 1 ? 'er' : ''} ${p.m}`; };
   const jc = iso => { const m = /(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${+m[3]} ${MOIS[+m[2] - 1]}` : ''; };
-  const useW = () => { const r = useRef(null), [w, setW] = useState(0); useEffect(() => { if (!r.current) return; const o = new ResizeObserver(e => setW(Math.round(e[0].contentRect.width))); o.observe(r.current); return () => o.disconnect(); }, []); return [r, w]; };
+  // >>> kit mobile (copie identique dans planete, feux, vagues, sable) : s'appuie sur le kit d'EMB (useW, useLecture, Bulle, sansChevauchement) ; grille ronde, fiches, point de départ du recadrage
+  const { useLecture, Bulle, sansChevauchement } = E;
+  const useW = () => { const r = useRef(null); return [r, E.useW(r)]; };
+  const grille = (a, b, nMax = 5) => { const sp = (b - a) || 1; let p = Math.pow(10, Math.floor(Math.log10(sp / nMax))); for (let t = 0; t < 6; t++, p *= 10) for (const m of [1, 2, 2.5, 5]) { const st = m * p, lo = Math.floor(a / st + 1e-9) * st, hi = Math.ceil(b / st - 1e-9) * st, n = Math.round((hi - lo) / st) + 1; if (n <= nMax) return { lo, hi, st, v: Array.from({ length: n }, (_, k) => +(lo + k * st).toFixed(6)) }; } return { lo: a, hi: b, st: sp, v: [a, b] }; };
+  const xEti = (it, W, y, f = 12) => sansChevauchement(it.map(e => ({ ...e, y, f })), { gap: 8, W });
+  const lecI = (hx, L, R, W, n) => hx == null ? null : Math.max(0, Math.min(n - 1, Math.round((hx - L) / (W - L - R) * (n - 1))));
+  const recadre = (xc, ratio) => { const k = .9 / ratio; return k > 1 ? Math.max(0, Math.min(1, (xc * k - .5) / (k - 1))) : .5; }; // StCarte recadre = part du défilement, xc = point de l'image à mettre au centre
+  function Fiches({ items, max = 8 }) {
+    const [tout, setTout] = useState(false), vis = tout ? items : items.slice(0, max);
+    return html`<div class="st-fis">${vis.map(f => html`<div class="st-fi"><div class="st-fn p2-fn"><span>${f.nom}${f.ou ? html` <span class="p2-fo">${f.ou}</span>` : ''}</span>${f.droite ? html`<span class="p2-fd">${f.droite}</span>` : ''}</div>${f.vals && html`<div class="st-fv">${f.vals.filter(Boolean).map(([l, v]) => html`<span>${l && html`<i>${l}</i>`}<b>${v}</b></span>`)}</div>`}${f.bas ? html`<p class="p2-fb">${f.bas}</p>` : ''}</div>`)}
+      ${items.length > max && html`<button type="button" class="st-lk st-voir st-fvt" aria-expanded=${tout} onClick=${() => setTout(!tout)}>${tout ? 'Voir moins' : `Voir tout (${items.length})`}</button>`}</div>`;
+  }
+  if (!document.getElementById('p2-kit-css')) { const s = document.createElement('style'); s.id = 'p2-kit-css'; s.textContent = `
+.p2-g{position:relative}.p2-g svg{display:block;max-width:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.p2-lg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.p2-lg span{display:inline-flex;align-items:center;gap:6px;border:1px solid #E6E2DA;border-radius:999px;padding:3px 10px;font-size:13px;color:#13224A;background:#fff}.p2-lg i{width:12px;height:3px;border-radius:2px;flex:none}.p2-lg b{font-weight:700}
+.p2-fn{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.p2-fo{font-weight:400;color:#5B6680;font-size:13px}.p2-fd{flex:none;font-size:14.5px}
+.p2-fb{margin:3px 0 0;font-size:13px;line-height:1.4;color:#5B6680}
+@media (max-width:899px){.p2-full{margin-left:-10px;margin-right:-10px}}`; document.head.append(s); }
+  // <<< kit mobile
   const ICO = (p, s = 16) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: p }}/>`;
   const AGR = '<path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6"/>', XX = '<path d="M6 6l12 12M18 6L6 18"/>';
   if (!document.getElementById('pg-feux-css')) { const s = document.createElement('style'); s.id = 'pg-feux-css'; s.textContent = `
@@ -35,39 +53,44 @@
 .fx-ans{position:absolute;z-index:5;top:28px;left:0;background:#fff;border:1px solid #E6E2DA;border-radius:8px;padding:4px;display:grid;grid-template-columns:repeat(4,auto);gap:2px;box-shadow:0 6px 18px rgba(19,34,74,.12)}
 .fx-ans button{border:0;background:none;padding:4px 8px;border-radius:6px;font:13px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}.fx-ans button:hover{background:#F1EEE7}
 .fx-agr{display:inline-flex;align-items:center;gap:6px;border:1px solid #E6E2DA;background:#fff;color:#13224A;border-radius:8px;padding:6px 10px;font:600 12.5px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
-@media (max-width:899px){.fx-j{min-width:46px;font-size:11.5px;padding:7px 4px}.fx-j i{margin:5px 4px 0}.fx-c{width:20px}.st-legm .fx-lg{flex-direction:row;flex-wrap:wrap;gap:4px 12px}}`; document.head.append(s); }
+.fx-dg{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px}.fx-dh{padding-bottom:6px}.fx-dh span{text-align:center;font-size:12px;color:#5B6680}
+.fx-dr{padding:9px 0 10px;border-top:1px solid #E6E2DA}.fx-dr p{margin:0 0 6px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font:700 14.5px/1.3 Geist,system-ui,sans-serif;color:#13224A}.fx-dn{flex:none;font-size:12.5px;font-weight:500;color:#5B6680}.fx-dg i{display:block;height:16px;border-radius:4px;background:#EFEAE2}
+@media (max-width:899px){.fx-lgd,.fx-cmp{font-size:13px}.fx-j{min-width:46px;font-size:11.5px;padding:7px 4px}.fx-j i{margin:5px 4px 0}.fx-c{width:20px}.st-legm .fx-lg{flex-direction:row;flex-wrap:wrap;gap:4px 12px}}`; document.head.append(s); }
 
-  // surface cumulée semaine après semaine : l'année en cours face à chaque année passée
+  // surface cumulée semaine après semaine : l'année en cours face à chaque année passée ; mobile : haute, pleine largeur, axe dans le graphique, lecture au doigt
   function Cumul({ A, clim, y, an, comp, setComp, noms, mob, big }) {
-    const [r, W0] = useW(), [hv, setHv] = useState(null), [liste, setListe] = useState(false);
+    const [r, W0] = useW(), [hx, lec] = useLecture(), [liste, setListe] = useState(false);
     const ans = Object.entries(A || {}).filter(([, v]) => v && v.length).sort((a, b) => a[0] - b[0]), ys = ans.map(([k]) => +k), AA = Object.fromEntries(ans);
-    const n = Math.max(clim.length, ...ans.map(([, v]) => v.length)), W = Math.max(280, W0 || 0), H = big ? Math.max(360, Math.min(560, innerHeight - 260)) : mob ? 240 : 300, L = 40, R = mob ? 44 : 64, T = 12, B = 26;
-    const tout = [...clim, ...y, ...ans.flatMap(([, v]) => v)].filter(ok), pas = 25000, hi = Math.max(pas, Math.ceil(Math.max(...tout) * 1.04 / pas) * pas);
+    const n = Math.max(clim.length, ...ans.map(([, v]) => v.length)), W = Math.max(280, W0 || 0), H = big ? Math.max(360, Math.min(560, innerHeight - 260)) : mob ? Math.max(240, Math.round(W * .82)) : 300, L = mob ? 4 : 40, R = mob ? 8 : 64, T = mob ? 22 : 12, B = 26;
+    const tout = [...clim, ...y, ...ans.flatMap(([, v]) => v)].filter(ok), G = mob ? grille(0, Math.max(...tout) * 1.04, 5) : null, pas = G ? G.st : 25000, hi = G ? G.hi : Math.max(pas, Math.ceil(Math.max(...tout) * 1.04 / pas) * pas);
     const X = k => L + k / (n - 1) * (W - L - R), Y = v => T + (hi - v) / hi * (H - T - B);
     const path = v => 'M' + v.map((u, k) => ok(u) ? `${X(k).toFixed(1)} ${Y(u).toFixed(1)}` : null).filter(Boolean).join(' L');
-    const gr = []; for (let v = 0; v <= hi; v += pas) gr.push(v);
-    const cm = comp.filter(k => AA[k] && k !== an), ny = y.length - 1;
-    const sur = e => { const b = e.currentTarget.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W; setHv(Math.max(0, Math.min(n - 1, Math.round((x - L) / (W - L - R) * (n - 1))))); };
+    const gr = G ? G.v : []; if (!G) for (let v = 0; v <= hi; v += pas) gr.push(v);
+    const cm = comp.filter(k => AA[k] && k !== an), ny = y.length - 1, hv = lecI(hx, L, R, W, n);
     const lignes = hv == null ? [] : [[an, SV_26, y[hv]], ...cm.map((k, i) => [k, HL[i % HL.length], AA[k][hv]]), ['moyenne', INK, clim[hv]]].filter(l => ok(l[2]));
-    const bx = hv == null ? 0 : X(hv) > W - 236 ? X(hv) - 232 : X(hv) + 12;
-    const fin = (k, v) => { let j = v.length - 1; while (j > 0 && !ok(v[j])) j--; return [X(j), Y(v[j])]; };
+    const sem = k => { const d = new Date(Date.UTC(an, 0, 1 + k * 7 + 3)); return `${d.getUTCDate()} ${MOIS[d.getUTCMonth()]}`; };
+    const xl = MOIS.map((m, k) => ({ x: X((D0[k] + 15) / 7), t: m })).filter((_, k) => !mob || k % 3 === 0);
+    const fs = mob ? 12 : 11, py = ny >= 0 && ok(y[ny]) ? Y(y[ny]) : 0, finD = mob && X(ny) > W - 50;
     return html`<div class="fx-cb">
       <div class="fx-lgd"><span><i class="fx-i26"></i><b>${an}</b></span><span><i class="fx-ihab"></i>moyenne ${ys[0]}-${ys[ys.length - 1]}</span>${ys.length > 1 && html`<span class="fx-ramp">${ys[0]}<span>${Array.from({ length: 14 }, (_, k) => html`<i style=${`background:${coulAn(k / 13)}`}></i>`)}</span>${ys[ys.length - 1]} · une ligne par année</span>`}</div>
       <div class="fx-cmp"><span>Comparer</span>${cm.map((k, i) => html`<button type="button" class="fx-cy" style=${`--c:${HL[i % HL.length]}`} onClick=${() => setComp(comp.filter(z => z !== k))} aria-label=${`Retirer ${k} de la comparaison`}><b>${k}</b>${noms[k] ? html`<span>${noms[k]}</span>` : ''}${ICO(XX, 12)}</button>`)}
         ${cm.length < 4 && html`<span class="fx-plus"><button type="button" class="fx-cya" aria-expanded=${liste} onClick=${() => setListe(!liste)}>+ année</button>${liste && html`<div class="fx-ans" role="listbox">${ys.slice().reverse().filter(k => !cm.includes(k)).map(k => html`<button type="button" role="option" onClick=${() => { setComp([...cm, k]); setListe(false); }}>${k}</button>`)}</div>`}</span>`}</div>
-      <div ref=${r}><svg viewBox=${`0 0 ${W} ${H}`} width=${W} height=${H} role="img" aria-label=${`Surface brûlée cumulée en ${an}, semaine par semaine, comparée à chaque année depuis ${ys[0]}`} onPointerMove=${sur} onPointerLeave=${() => setHv(null)}>
-        ${gr.map(v => html`<line x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke="#E9E4DA"/><text x=${L - 6} y=${Y(v) + 4} text-anchor="end" font-size="11" fill="#5D6578">${ent(v / 1000)}</text>`)}
-        ${MOIS.map((m, k) => html`<text x=${X((D0[k] + 15) / 7)} y=${H - 7} text-anchor="middle" font-size="11" fill="#5D6578">${mob ? m[0].toUpperCase() : m}</text>`)}
+      <div class=${'p2-g' + (mob ? ' p2-full' : '')} ref=${r}><svg viewBox=${`0 0 ${W} ${H}`} width=${W} height=${H} role="img" aria-label=${`Surface brûlée cumulée en ${an}, semaine par semaine, comparée à chaque année depuis ${ys[0]}`} ...${lec}>
+        ${gr.map((v, k) => html`<line x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke="#E9E4DA"/>${mob ? html`<text x=${L + 2} y=${Y(v) - 5} font-size=${fs} fill="#5D6578" paint-order="stroke" stroke="#fff" stroke-width="3">${ent(v)}${k === gr.length - 1 ? `${NB}ha` : ''}</text>` : html`<text x=${L - 6} y=${Y(v) + 4} text-anchor="end" font-size=${fs} fill="#5D6578">${ent(v / 1000)}</text>`}`)}
+        ${xl.map(e => html`<text x=${e.x} y=${H - 7} text-anchor="middle" font-size=${fs} fill="#5D6578">${e.t}</text>`)}
         ${ans.map(([, v], i) => html`<path d=${path(v)} fill="none" stroke=${coulAn(ans.length > 1 ? i / (ans.length - 1) : 1)} stroke-width="1" stroke-opacity=".7"/>`)}
         <path d=${path(clim)} fill="none" stroke=${INK} stroke-opacity=".6" stroke-width="1.4" stroke-dasharray="4 3"/>
         ${cm.map((k, i) => { const c = HL[i % HL.length]; return html`<path d=${path(AA[k])} fill="none" stroke="#fff" stroke-width="4"/><path d=${path(AA[k])} fill="none" stroke=${c} stroke-width="2"/>`; })}
         <path d=${path(y)} fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><path d=${path(y)} fill="none" stroke=${SV_26} stroke-width="3" stroke-linejoin="round"/>
-        ${ny >= 0 && ok(y[ny]) && html`<circle cx=${X(ny)} cy=${Y(y[ny])} r="5" fill=${SV_26} stroke="#fff" stroke-width="2"/><text x=${X(ny) + 9} y=${Y(y[ny]) + 4} font-size="12.5" font-weight="800" fill=${INK} paint-order="stroke" stroke="#fff" stroke-width="3">${an}</text>`}
-        ${hv != null && html`<line x1=${X(hv)} x2=${X(hv)} y1=${T} y2=${H - B} stroke=${INK} stroke-opacity=".35" stroke-dasharray="2 3"/>${lignes.map(l => html`<circle cx=${X(hv)} cy=${Y(l[2])} r="3.5" fill=${l[1]} stroke="#fff" stroke-width="1.5"/>`)}
-          <g transform=${`translate(${bx} ${T + 4})`}><rect width="220" height=${26 + lignes.length * 19} rx="9" fill="#fff" stroke="#E9E4DA"/><text x="12" y="19" font-size="12.5" font-weight="700" fill=${INK}>Semaine ${hv + 1}</text>
-            ${lignes.map((l, k) => html`<g transform=${`translate(12 ${38 + k * 19})`}><rect y="-8" width="10" height="3" rx="1.5" fill=${l[1]}/><text x="16" y="-2" font-size="12" fill=${INK}>${l[0]}</text><text x="196" y="-2" text-anchor="end" font-size="12" font-weight="700" fill=${INK}>${ent(l[2])} ha</text></g>`)}</g>`}
+        ${ny >= 0 && ok(y[ny]) && html`<circle cx=${X(ny)} cy=${py} r="5" fill=${SV_26} stroke="#fff" stroke-width="2"/><text x=${finD ? X(ny) - 4 : X(ny) + 9} y=${finD ? py - 11 : py + 4} text-anchor=${finD ? 'end' : 'start'} font-size=${mob ? 13.5 : 12.5} font-weight="800" fill=${INK} paint-order="stroke" stroke="#fff" stroke-width="3">${an}</text>`}
+        ${hv != null && html`<${Bulle} x=${X(hv)} W=${W} T=${T} H=${H - B} titre=${`Semaine ${hv + 1} · ${sem(hv)}`} lignes=${lignes.map(l => [String(l[0]), l[1], `${ent(l[2])}${NB}ha`])}/>${lignes.map(l => html`<circle cx=${X(hv)} cy=${Y(l[2])} r="3.5" fill=${l[1]} stroke="#fff" stroke-width="1.5"/>`)}`}
       </svg></div></div>`;
   }
+  // une barre par année, haute sur mobile
+  function BarresAn(p) { const [r, W] = useW(); return html`<div class=${p.mob ? 'p2-full' : ''} ref=${r}><${StBarres} ...${p} H=${p.mob ? Math.max(220, Math.round((W || 360) * .68)) : 200}/></div>`; }
+  // les départements sur mobile : nom en gras, puis les jours en pastilles alignées sous une seule ligne de jours
+  const DepsMob = ({ deps, JS, NIV }) => html`<div class="fx-dm" style=${`--n:${JS.length}`}><div class="fx-dg fx-dh">${JS.map((d, k) => html`<span>${k === 0 ? 'Auj.' : k === 1 ? 'Dem.' : d.nom.slice(0, 3) + '.'}</span>`)}</div>
+    ${deps.map(d => { const c0 = NIV[d.niv && d.niv[0]]; return html`<div class="fx-dr"><p><span>${d.nom} <span class="fx-ou">(${d.code})</span></span>${c0 ? html`<span class="fx-dn">${MAJ(c0.nom)} auj.</span>` : ''}</p><div class="fx-dg">${JS.map((_, k) => { const c = NIV[d.niv && d.niv[k]]; return html`<i style=${c ? `background:${c.c}` : ''} title=${c ? `${MAJ(c.nom)}${ok(d.fwi[k]) ? ` · FWI ${fr((+d.fwi[k]).toFixed(1))}` : ''}` : ''}></i>`; })}</div></div>`; })}</div>`;
 
   return function Feux() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [zone, setZone] = useState('france'), [feux, setFeux] = useState(false), [rep, setRep] = useState(false), [jr, setJr] = useState(0), [comp, setComp] = useState(null), [pl, setPl] = useState(false);
@@ -95,7 +118,8 @@
       { t: 'Carte', fort: true, items: fr0 ? [{ lab: 'Danger d’incendie', on: !feux, set: () => setFeux(false) }, { lab: 'Feux repérés (24 h)', on: feux, set: () => setFeux(true) }] : [{ lab: 'Feux repérés (24 h)', on: true, set: () => {} }] }]}/>`;
     const jlab = JS[ij] ? JS[ij].nom.toLowerCase() : '';
     const alt = danger ? `Carte de France du danger d’incendie, ${jlab}` : `Carte des feux repérés par satellite en 24 h, ${NZ[id]}`;
-    const carte = html`<div class=${(danger && JS.length > 1 ? 'fx-cw' : '') + (fr0 && feux ? ' fx-feux' : '')}><${StCarte} key=${id} src=${url(src)} srcHd=${hd ? url(hd) : null} ratio=${ratio} mob=${mob} maxH=${id === 'monde' ? 520 : 680} titre=${danger ? 'Danger d’incendie' : 'Feux repérés en 24 h'}
+    const x0 = (Mo.grands || []).filter(pc).slice(0, 4).reduce((m, e, k, t) => m + e.x / t.length, 0) || .5; // le monde sur mobile : centré sur les grands feux du jour
+    const carte = html`<div class=${(danger && JS.length > 1 ? 'fx-cw' : '') + (fr0 && feux ? ' fx-feux' : '')}><${StCarte} key=${id} recadre=${recadre(id === 'monde' ? x0 : .5, ratio)} src=${url(src)} srcHd=${hd ? url(hd) : null} ratio=${ratio} mob=${mob} maxH=${id === 'monde' ? 520 : 680} titre=${danger ? 'Danger d’incendie' : 'Feux repérés en 24 h'}
         alt=${alt} toggles=${toggles} points=${pts} note=${nt} leg=${leg}/>
       ${danger && JS.length > 1 ? html`<div class="fx-js" role="group" aria-label="Jour affiché">${JS.map((d, k) => html`<button type="button" class="fx-j" aria-pressed=${k === ij} onClick=${() => setJr(k)}>${mob ? (k === 0 ? 'Auj.' : d.nom.slice(0, 3) + '.') : d.nom}<i style=${`background:${(NIV[d.niv_max] || {}).c || '#ccc'}`}></i></button>`)}</div>` : null}</div>`;
     const n0 = NIV[j0.niv_max] || {}, rg = sf.rang && sf.rang[0] ? sf.rang : null;
@@ -108,16 +132,19 @@
     const deps = (F.deps || []).filter(d => d.fwi && ok(d.fwi[0])).slice().sort((a, b) => b.fwi[0] - a.fwi[0]).slice(0, 8);
     const tj = ['Département', ...JS.map((d, k) => k > 1 ? d.nom.slice(0, 3) + '.' : mob && k === 0 ? 'Auj.' : d.nom)];
     const ld = deps.map(d => [mob ? d.nom : html`${d.nom} <span class="fx-ou">(${d.code})</span>`, ...JS.map((_, k) => { const n = d.niv && d.niv[k], c = NIV[n]; return c ? html`<i class="fx-c" style=${`background:${c.c}`} title=${`${MAJ(c.nom)}${ok(d.fwi[k]) ? ` · FWI ${fr((+d.fwi[k]).toFixed(1))}` : ''}`}></i>` : ''; })]);
+    const grF = (Mo.grands || []).slice(0, 6).map(x => ({ nom: x.pres, ou: `· ${x.pays}`, vals: [['En feu (env.)', html`<b>${ok(x.km2) ? `${ent(x.km2)}${NB}km²` : '—'}</b>`], ['Points chauds', ok(x.n) ? ent(x.n) : '—']] }));
     const gr = (Mo.grands || []).slice(0, 6).map(x => [html`${x.pres} <span class="fx-ou">· ${x.pays}</span>`, ok(x.km2) ? `${ent(x.km2)}${NB}km²` : '—', ok(x.n) ? ent(x.n) : '—']);
     // cumul
     const ys = sf.ans ? Object.keys(sf.ans).map(Number) : [], tot = sf.total_ans || {}, recA = Object.keys(tot).length ? +Object.entries(tot).reduce((m, x) => x[1] > m[1] ? x : m)[0] : null;
     const cmp = comp || [recA, 2019, an - 1].filter((y, k, t) => y && ys.includes(y) && t.indexOf(y) === k), nomsA = recA ? { [recA]: rg && rg[0] === 1 ? 'ancien record' : 'record' } : {};
     const okC = sf.cumul && sf.moy && sf.ans;
     const cum = b => html`<${Cumul} A=${sf.ans} clim=${sf.moy} y=${sf.cumul} an=${sf.annee || an} comp=${cmp} setComp=${setComp} noms=${nomsA} mob=${mob} big=${b}/>`;
-    const souC = 'Surface brûlée cumulée depuis le 1er janvier, en milliers d’hectares (EFFIS, Copernicus)';
+    const souC = mob ? 'Surface brûlée cumulée depuis le 1er janvier, en hectares (EFFIS, Copernicus)' : 'Surface brûlée cumulée depuis le 1er janvier, en milliers d’hectares (EFFIS, Copernicus)';
     const bars = Object.keys(tot).map(Number).sort((a, b) => a - b).map(a => [a, tot[a]]); if (ok(sf.ha) && !tot[sf.annee || an]) bars.push([sf.annee || an, sf.ha]);
     const hiB = bars.length ? Math.ceil(Math.max(...bars.map(b => b[1])) * 1.05 / 20000) * 20000 : 120000;
     const der = (J.derniers_feux_fr || []).slice(0, 6).map(x => [html`${x.commune} <span class="fx-ou">· ${x.dep}</span>`, x.date ? (mob ? jc(x.date) : jm(x.date)) : '—', ok(x.ha) ? `${ent(x.ha)}${NB}ha` : '—']);
+    const derF = (J.derniers_feux_fr || []).slice(0, 6).map(x => ({ nom: x.commune, ou: `· ${x.dep}`, vals: [['Le', x.date ? jm(x.date) : '—'], ['Surface', html`<b>${ok(x.ha) ? `${ent(x.ha)}${NB}ha` : '—'}</b>`]] }));
+    const sudF = (S.sud || []).map(x => ({ nom: x.pays, vals: [[`Brûlé en ${an}`, html`<b>${ok(x.ha) ? `${fr((x.ha / 1e6).toFixed(1))}${NB}M${NB}ha` : '—'}</b>`], ['Moyenne', ok(x.moy_ha) ? `${fr((x.moy_ha / 1e6).toFixed(1))}${NB}M${NB}ha` : '—']] }));
     const sud = (S.sud || []).map(x => [x.pays, ok(x.ha) ? `${fr((x.ha / 1e6).toFixed(1))}${NB}M${NB}ha` : '—', ok(x.moy_ha) ? `${fr((x.moy_ha / 1e6).toFixed(1))}${NB}M${NB}ha` : '—']);
     const mois = +(J.date || '').slice(5, 7), mn = J.date ? paris(Date.parse(J.date + 'T12:00:00Z')).m : '';
     const q = [['Comment est calculé le danger ?', 'Avec l’indice forêt-météo canadien (FWI), à partir de la température, de l’humidité, du vent et de la pluie prévus, puis classé comme le fait le service européen EFFIS.'],
@@ -128,14 +155,14 @@
     return html`<main class="stp"><div class="st-in">
       <div class="st-hd"><h1>Feux de forêt</h1><p class="st-mu">Danger d’incendie et feux en cours · calculé le ${jd ? `${jd.j} ${jm(J.date)} ${an}` : '—'}</p></div>
       <div class="st-top st-topb">${menu}<div class="st-cbox">${carte}</div><aside class="st-side"><${StChiffres} col=${!mob} items=${chiffres}/></aside></div>
-      <div class="st-2">${deps.length > 0 && html`<${StBloc} titre="Les départements les plus exposés" sous=${`Danger d’incendie prévu sur ${JS.length} jours (indice forêt-météo)`}><div class="fx-tab"><${StTab} tetes=${tj} lignes=${ld}/></div></${StBloc}>`}
-        ${gr.length > 0 && html`<${StBloc} titre="Les grands feux du monde" sous=${`Dernières ${Mo.periode || '24 h'}${ok(Mo.n) ? ` · ${ent(Mo.n)} feux repérés sur la planète` : ''}`}><${StTab} tetes=${['Près de', mob ? 'En feu (env.)' : 'Surface en feu (env.)', 'Points chauds']} lignes=${gr}/></${StBloc}>`}</div>
+      <div class="st-2">${deps.length > 0 && html`<${StBloc} titre="Les départements les plus exposés" sous=${`Danger d’incendie prévu sur ${JS.length} jours (indice forêt-météo)`}>${mob ? html`<${DepsMob} deps=${deps} JS=${JS} NIV=${NIV}/>` : html`<div class="fx-tab"><${StTab} tetes=${tj} lignes=${ld}/></div>`}</${StBloc}>`}
+        ${gr.length > 0 && html`<${StBloc} titre="Les grands feux du monde" sous=${`Dernières ${Mo.periode || '24 h'}${ok(Mo.n) ? ` · ${ent(Mo.n)} feux repérés sur la planète` : ''}`}>${mob ? html`<${Fiches} items=${grF}/>` : html`<${StTab} tetes=${['Près de', 'Surface en feu (env.)', 'Points chauds']} lignes=${gr}/>`}</${StBloc}>`}</div>
       ${okC && html`<${StBloc} titre="La surface brûlée en France, semaine après semaine" sous=${souC} droite=${html`<button type="button" class="fx-agr" onClick=${() => setPl(true)}>${ICO(AGR, 15)}${mob ? 'Agrandir' : 'Agrandir le graphique'}</button>`}>${cum(false)}</${StBloc}>`}
       ${okC && pl && html`<${SvPlein} titre="La surface brûlée en France, semaine après semaine" close=${() => setPl(false)}><p class="st-mu">${souC}</p>${cum(true)}</${SvPlein}>`}
       <div class="st-2">${bars.length > 3 && html`<${StBloc} titre=${`Chaque année depuis ${bars[0][0]}`} sous=${`Surface brûlée en France sur l’année, en milliers d’hectares${sf.semaine ? ` ; ${sf.annee || an} jusqu’à la semaine ${sf.semaine}` : ''}`}>
-          <${StBarres} data=${bars} mob=${mob} H=${200} lo=${0} hi=${hiB} pas=${20000} fmt=${(x, ax) => ax ? ent(x / 1000) : `${ent(x)}${NB}ha`} coul=${(a, x) => a === (sf.annee || an) ? SV_26 : pal(OC_STR, (-.42 + .9 * (x - 1e4) / 9e4) / .45)}/></${StBloc}>`}
-        ${der.length > 0 && html`<${StBloc} titre="Derniers feux cartographiés en France" sous="Feux d’au moins 1 ha relevés par EFFIS sur images satellites"><${StTab} tetes=${['Commune', 'Date', 'Surface']} lignes=${der}/></${StBloc}>`}</div>
-      <div class="st-2">${sud.length > 0 && html`<${StBloc} titre="Hémisphère Sud, la saison des feux" sous="Surfaces brûlées de l’année (GWIS, Copernicus)"><${StTab} tetes=${['Pays', `Brûlé en ${an}`, 'Moyenne']} lignes=${sud}/></${StBloc}>`}
+          <${BarresAn} data=${bars} mob=${mob} lo=${0} hi=${hiB} pas=${20000} fmt=${(x, ax) => ax ? ent(x / 1000) : `${ent(x)}${NB}ha`} coul=${(a, x) => a === (sf.annee || an) ? SV_26 : pal(OC_STR, (-.42 + .9 * (x - 1e4) / 9e4) / .45)}/></${StBloc}>`}
+        ${der.length > 0 && html`<${StBloc} titre="Derniers feux cartographiés en France" sous="Feux d’au moins 1 ha relevés par EFFIS sur images satellites">${mob ? html`<${Fiches} items=${derF}/>` : html`<${StTab} tetes=${['Commune', 'Date', 'Surface']} lignes=${der}/>`}</${StBloc}>`}</div>
+      <div class="st-2">${sud.length > 0 && html`<${StBloc} titre="Hémisphère Sud, la saison des feux" sous="Surfaces brûlées de l’année (GWIS, Copernicus)">${mob ? html`<${Fiches} items=${sudF}/>` : html`<${StTab} tetes=${['Pays', `Brûlé en ${an}`, 'Moyenne']} lignes=${sud}/>`}</${StBloc}>`}
         <${StComp} q=${q}/></div>
     </div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
   };

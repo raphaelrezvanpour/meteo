@@ -761,7 +761,7 @@ const SUIVIS = [['Risques et alertes', '#D9472B', [['alerte', 'Alertes pluie', '
   ['Climat', '#C4561F', [['planete', 'Température de la planète', 'planete']]]];
 const SUIVI_IDS = SUIVIS.flatMap(g => g[2].map(i => i[2]));
 const CHEV = html`<svg class="nd-ch" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const SvItem = ({ k, t, h, c, onClick }) => html`<a class="nd-it" href=${h} onClick=${onClick}><span class="nd-ic" style=${`background:${c}17;color:${c}`}>${SVG_I(k, 18, c)}</span><span>${t}</span></a>`;
+const SvItem = ({ k, t, h, c, onClick }) => html`<a class="nd-it" href=${h} onClick=${onClick} aria-current=${location.hash === h ? 'page' : undefined}><span class="nd-ic" style=${`background:${c}17;color:${c}`}>${SVG_I(k, 18, c)}</span><span>${t}</span></a>`;
 // menu ordinateur : Prévisions · Cartes ▾ · Suivis ▾ · Montagne · Alertes (au survol, au clic et au clavier)
 function NavD({ c, base, hash, setL }) {
   const [o, setO] = useState(null), ref = useRef(null), tm = useRef(0);
@@ -769,7 +769,7 @@ function NavD({ c, base, hash, setL }) {
   useEffect(() => { if (!o) return; const k = e => { if (e.key === 'Escape') { setO(null); const b = ref.current && ref.current.querySelector(`[data-m="${o}"]`); b && b.focus(); } }, d = e => { if (ref.current && !ref.current.contains(e.target)) setO(null); };
     document.addEventListener('keydown', k); document.addEventListener('mousedown', d); return () => { document.removeEventListener('keydown', k); document.removeEventListener('mousedown', d); }; }, [o]);
   const th = useRef(0), en = k => () => { clearTimeout(tm.current); if (o !== k) th.current = Date.now(); setO(k); }, lv = () => { clearTimeout(tm.current); tm.current = setTimeout(() => setO(null), 200); }, ferme = () => setO(null);
-  const suivi = SUIVI_IDS.includes(hash) && !['alertes', 'tempete'].includes(hash), cur = v => v ? 'page' : undefined;
+  const suivi = SUIVI_IDS.includes(hash) && hash !== 'alertes', cur = v => v ? 'page' : undefined;
   const fo = e => { if (!e.currentTarget.contains(e.relatedTarget)) setO(null); };
   const bt = (k, t, on) => html`<button type="button" class="nd-b" data-m=${k} aria-expanded=${o === k} aria-haspopup="true" aria-controls=${'nd-' + k} aria-current=${cur(on)} onClick=${() => setO(o === k && Date.now() - th.current > 600 ? null : k)}>${t}${CHEV}</button>`;
   return html`<nav class="nav navd" aria-label="Rubriques" ref=${ref}>
@@ -842,10 +842,10 @@ function Jours14({ c }) {
 /* ---------- pages de suivi (océans, banquise) : bandeau dessiné, carte en grand, courbe de l'année, plein écran ---------- */
 const SV_AGR = '<path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6"/>', SV_X = '<path d="M6 6l12 12M18 6L6 18"/>';
 const SvAgr = ({ onClick, t = 'Agrandir', cls = '' }) => html`<button type="button" class=${'sv-agr ' + cls} onClick=${onClick}>${LI(SV_AGR, 16)}${t}</button>`;
-function SvPlein({ titre, close, children }) {
+function SvPlein({ titre, close, children, cls = '' }) {
   const r = useRef(null);
   useEffect(() => { const k = e => { if (e.key === 'Escape') close(); }, o = document.body.style.overflow; addEventListener('keydown', k); document.body.style.overflow = 'hidden'; const b = r.current && r.current.querySelector('.sv-x'); b && b.focus(); return () => { removeEventListener('keydown', k); document.body.style.overflow = o; }; }, []);
-  return html`<div class="sv-pl" ref=${r} role="dialog" aria-modal="true" aria-label=${titre} onClick=${e => { if (e.target === e.currentTarget) close(); }}><div class="sv-plb"><div class="sv-plh"><b>${titre}</b><button type="button" class="sv-x" onClick=${close} aria-label="Fermer">${LI(SV_X, 20)}Fermer</button></div><div class="sv-plc">${children}</div></div></div>`;
+  return html`<div class=${'sv-pl ' + cls} ref=${r} role="dialog" aria-modal="true" aria-label=${titre} onClick=${e => { if (e.target === e.currentTarget) close(); }}><div class="sv-plb"><div class="sv-plh"><b>${titre}</b><button type="button" class="sv-x" onClick=${close} aria-label="Fermer">${LI(SV_X, 20)}Fermer</button></div><div class="sv-plc">${children}</div></div></div>`;
 }
 // lecture des 30 derniers jours (sous la carte seulement)
 function SvLecture({ n, i, setI, lab, auto }) {
@@ -860,51 +860,85 @@ function SvLecture({ n, i, setI, lab, auto }) {
 }
 // classement : une case par année, la nôtre en orange
 const SvRang = ({ r, n, g = 'la plus petite', d = 'la plus grande' }) => html`<div class="sv-rgb"><span class="sv-rgc">${Array.from({ length: n }, (_, k) => html`<i class=${k + 1 === r ? 'on' : k > n * .66 ? 'cl' : ''}></i>`)}</span><span class="sv-rgl"><span>${g}</span><span>${d}</span></span></div>`;
+// ---------- petit kit des graphiques (exposé aux pages dans EMB) ----------
+// largeur réelle d'un élément (le SVG est dessiné à cette largeur : texte à sa vraie taille)
+const useW = ref => { const [w, setW] = useState(0), o = useRef(null);
+  useEffect(() => { const el = ref.current; if (!el || (o.current && o.current.el === el)) return; o.current && o.current.disconnect(); const ob = new ResizeObserver(() => setW(Math.round(el.clientWidth))); ob.el = el; ob.observe(el); o.current = ob; setW(Math.round(el.clientWidth)); });
+  useEffect(() => () => o.current && o.current.disconnect(), []); return w; };
+const useLarg = () => { const r = useRef(null); return [r, useW(r)]; };
+// graduations « rondes » : environ n intervalles entre lo et hi
+const ticks = (n, lo, hi) => { const sp = hi - lo; if (!(sp > 0)) return [lo]; const q = sp / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(q))), m = q / p, st = (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p, o = [];
+  for (let v = Math.ceil(lo / st - 1e-9) * st; v <= hi + st * 1e-9; v += st) o.push(+v.toFixed(10)); return o; };
+// étiquettes sans chevauchement : {x, y, t (texte) ou w, f (taille), ancre start|middle|end, p (priorité), dys (décalages verticaux à essayer)} → celles qui tiennent, à leur place
+const twid = (t, f = 12) => String(t).length * f * .6;
+const sansChevauchement = (labels, { gap = 4, W = 1e9, haut = -1e9, bas = 1e9 } = {}) => { const pris = [], ok = new Map();
+  labels.map((l, k) => [l, k]).sort((a, b) => (b[0].p || 0) - (a[0].p || 0) || a[1] - b[1]).forEach(([l, k]) => { const f = l.f || 12, w = l.w || twid(l.t, f), h = l.h || f, an = l.ancre || 'middle';
+    let x0 = an === 'start' ? l.x : an === 'end' ? l.x - w : l.x - w / 2; x0 = cl(x0, 0, W - w);
+    for (const dy of l.dys || [0]) { const y = l.y + dy, bx = [x0 - gap / 2, y - h * .85, x0 + w + gap / 2, y + h * .25]; if (bx[1] < haut || bx[3] > bas) continue;
+      if (!pris.some(q => bx[0] < q[2] && bx[2] > q[0] && bx[1] < q[3] && bx[3] > q[1])) { pris.push(bx); ok.set(k, { ...l, y, x: an === 'start' ? x0 : an === 'end' ? x0 + w : x0 + w / 2 }); break; } } });
+  return labels.map((_, k) => ok.get(k)).filter(Boolean); };
+// lecture au doigt (et au survol) : [x en unités du SVG ou null, props à poser sur le <svg>] ; le doigt levé, la bulle reste jusqu'au prochain toucher ailleurs
+const useLecture = () => { const [x, setX] = useState(null), r = useRef(null);
+  useEffect(() => { if (x == null) return; const f = e => { if (r.current && !r.current.contains(e.target)) setX(null); }; document.addEventListener('pointerdown', f); return () => document.removeEventListener('pointerdown', f); }, [x != null]);
+  const go = e => { const s = e.currentTarget, b = s.getBoundingClientRect(), vb = s.viewBox && s.viewBox.baseVal, k = vb && vb.width ? vb.width / b.width : 1; setX((e.clientX - b.left) * k); };
+  return [x, { ref: r, style: 'touch-action:pan-y', onPointerDown: go, onPointerMove: e => { if (e.pointerType === 'mouse' || e.buttons) go(e); }, onPointerLeave: e => { if (e.pointerType === 'mouse') setX(null); }, onPointerCancel: () => setX(null) }]; };
+// la bulle (à poser dans le <svg>) : ligne verticale en x, date en titre, puis [libellé, couleur, valeur] en gros chiffres
+const Bulle = ({ x, W, T = 4, H, titre, lignes = [], trait = true }) => { const lw = Math.max(twid(titre, 13), ...lignes.map(l => (l[0] ? twid(l[0], 12) + 10 : 0) + twid(typeof l[2] === 'object' ? '00000000' : l[2], 14) + (l[1] ? 18 : 0))),
+    bw = Math.min(W - 8, Math.ceil(lw + 26)), bh = 30 + lignes.length * 21, bx = x + 12 + bw > W - 2 ? Math.max(2, x - 12 - bw) : x + 12;
+  return html`<g pointer-events="none">${trait && html`<line x1=${x} x2=${x} y1=${T} y2=${H} stroke="#13224A" stroke-opacity=".45" stroke-dasharray="3 3"/>`}<g transform=${`translate(${bx.toFixed(1)} ${T})`}><rect width=${bw} height=${bh} rx="9" fill="#fff" fill-opacity=".97" stroke="#DCD6CA"/><text x="12" y="20" font-size="13" font-weight="700" fill="#13224A">${titre}</text>
+    ${lignes.map((l, k) => html`<g transform=${`translate(12 ${41 + k * 21})`}>${l[1] && html`<rect y="-8" width="10" height="4" rx="2" fill=${l[1]}/>`}<text x=${l[1] ? 16 : 0} y="-2" font-size="12" fill="#5D6578">${l[0]}</text><text x=${bw - 24} y="-1" text-anchor="end" font-size="14" font-weight="700" fill="#13224A">${l[2]}</text></g>`)}</g></g>`; };
+
 // courbe de l'année, face à toutes les années précédentes
 const SV_MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'], SV_D0 = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365];
 const SV_HL = ['#7B3FA0', '#2E7D6B', '#1F6FB2', '#B5487A'], SV_26 = '#E0700F';
 const svJour = d => { let m = 0; while (m < 11 && d >= SV_D0[m + 1]) m++; return `${d - SV_D0[m] + 1}${d - SV_D0[m] === 0 ? 'er' : ''} ${SV_MOIS[m]}`; };
 const svCoulAn = (t) => ocPal(OC_STR, (-.42 + .9 * t) / .45);
-function SvCourbe({ c, an, fmt, unite, comp, setComp, big, mob, noms = {} }) {
-  const [r, W0] = useLarg(), [hv, setHv] = useState(null), [liste, setListe] = useState(false);
+function SvCourbe({ c, an, fmt, unite, comp = [], setComp, big, mob, noms = {}, couleurs = {} }) {
+  const [r, W0] = useLarg(), [hx, lec] = useLecture(), [liste, setListe] = useState(false);
   if (!c || !c.clim || !c.y) return null;
   const pas = c.pas || 1, ans = Object.entries(c.ans || {}).filter(([, v]) => v && v.length).sort((a, b) => a[0] - b[0]), A = Object.fromEntries(ans), ys = ans.map(([y]) => +y);
-  const W = Math.max(280, W0 || 0), H = big ? Math.max(360, Math.min(560, innerHeight - 260)) : mob ? 240 : 330, L = mob ? 38 : 44, R = mob ? 44 : 64, T = 12, B = 26;
-  const tout = [...c.clim, ...c.y, ...(c.rec || []), ...ans.flatMap(([, v]) => v)].filter(ocOk), lo0 = Math.min(...tout), hi0 = Math.max(...tout), m0 = (hi0 - lo0) * .04, lo = lo0 - m0, hi = hi0 + m0;
+  // sur mobile : graphique haut (≈ 0,8 × largeur), axe des valeurs posé dans le graphique, peu de graduations
+  const W = Math.max(280, W0 || 0), H = big ? Math.max(mob ? 320 : 360, Math.min(560, innerHeight - (mob ? 300 : 260))) : mob ? Math.round(cl(W * .8, 240, 360)) : 330, L = mob ? 4 : 44, R = mob ? 40 : 64, T = 12, B = mob ? 24 : 26;
+  const tout = [...c.clim, ...c.y, ...(c.rec || []), ...ans.flatMap(([, v]) => v)].filter(ocOk), lo0 = Math.min(...tout), hi0 = Math.max(...tout), m0 = (hi0 - lo0) * (mob ? .07 : .04), lo = lo0 - m0, hi = hi0 + m0;
   const X = d => L + d / 364 * (W - L - R), Y = v => T + (hi - v) / ((hi - lo) || 1) * (H - T - B);
-  const path = (v, st = 1) => 'M' + v.map((u, i) => ocOk(u) ? `${X(i * st).toFixed(1)} ${Y(u).toFixed(1)}` : null).filter(Boolean).join(' L');
-  const sp = hi - lo, pg = sp > 12 ? 3 : sp > 6 ? 2 : sp > 2.5 ? 1 : .5, gr = []; for (let v = Math.ceil(lo / pg) * pg; v <= hi; v += pg) gr.push(+v.toFixed(1));
+  // les trous (jours sans donnée) ne sont pas reliés
+  const path = (v, st = 1) => { let d = '', up = false; v.forEach((u, i) => { if (ocOk(u)) { d += (up ? 'L' : 'M') + X(i * st).toFixed(1) + ' ' + Y(u).toFixed(1); up = true; } else up = false; }); return d; };
+  const sp = hi - lo, pg = sp > 12 ? 3 : sp > 6 ? 2 : sp > 2.5 ? 1 : .5, gr = []; if (mob) gr.push(...ticks(4, lo, hi)); else { for (let v = Math.ceil(lo / pg) * pg; v <= hi; v += pg) gr.push(+v.toFixed(1)); if (gr.length > 9) gr.splice(0, gr.length, ...ticks(6, lo, hi)); }   // grandes valeurs (ex. neige en M km²) : pas plus de ~7 lignes
   const val = (y, d) => { const v = y === an ? c.y : A[y]; if (!v) return null; const st = y === an ? 1 : pas, k = Math.round(d / st); return ocOk(v[k]) ? v[k] : null; };
-  const ny = c.y.length - 1, ye = c.y[ny], cm = comp.filter(y => A[y] && y !== an);
+  const ny = c.y.length - 1, ye = c.y[ny], cm = comp.filter(y => A[y] && y !== an), c26 = couleurs[an] || SV_26, colC = (y, i) => couleurs[y] || SV_HL[i % SV_HL.length];
   const ext = y => { const v = A[y], st = pas; let k = 0, best = -1; v.forEach((u, i) => { const e = Math.abs(u - (c.clim[i * st] ?? u)); if (ocOk(u) && e > best) { best = e; k = i; } }); return [X(k * st), Y(v[k])]; };
-  const sur = e => { const b = e.currentTarget.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W, d = Math.round(cl((x - L) / (W - L - R) * 364, 0, 364)); setHv(d); };
-  const lignes = hv == null ? [] : [[an, SV_26, val(an, hv)], ...cm.map((y, i) => [y, SV_HL[i % SV_HL.length], val(y, hv)]), ['d’habitude', '#13224A', c.clim[hv]], ...(c.rec ? [[`record bas (${c.rec_an || '?'})`, '#A4304F', c.rec[hv]]] : [])].filter(l => ocOk(l[2]));
-  const bx = hv == null ? 0 : X(hv) > W - 236 ? X(hv) - 232 : X(hv) + 12;
+  const hv = hx == null ? null : Math.round(cl((hx - L) / (W - L - R) * 364, 0, 364));
+  const lignes = hv == null ? [] : [[an, c26, val(an, hv)], ...cm.map((y, i) => [y, colC(y, i), val(y, hv)]), ['d’habitude', '#13224A', c.clim[hv]], ...(c.rec ? [[`record bas (${c.rec_an || '?'})`, '#A4304F', c.rec[hv]]] : [])].filter(l => ocOk(l[2]));
+  // étiquettes : axe des valeurs (fixe), année en cours au bout de sa courbe, années comparées ; décalées ou cachées si elles se touchent
+  const fy = mob ? 12 : 11, eti = sansChevauchement([...gr.map(v => mob ? { k: 'y', v, x: L, y: Y(v) - 4, t: fmt(v, true), f: fy, ancre: 'start', p: 9 } : null).filter(l => l && l.y > T + 8),
+    ocOk(ye) && { k: 'an', x: X(ny) + 9, y: Y(ye) + 4, t: String(an), f: mob ? 13 : 12.5, ancre: 'start', p: 8, dys: [0, -15, 15, -28, 28], col: '#13224A' },
+    ...cm.map((y, i) => { const [x, yy] = ext(y), bas = yy > H / 2; return { k: 'c', x, y: yy + (bas ? 17 : -8), t: String(y), f: mob ? 12.5 : 11.5, col: colC(y, i), dys: bas ? [0, 14, -26, 28, -40, 42] : [0, -14, 26, -28, 40, -42] }; })].filter(Boolean), { W, haut: 0, bas: H - B + 4 });
+  const mx = mob ? [0, 2, 4, 6, 8, 10] : SV_MOIS.map((_, i) => i);
   return html`<div class="sv-cbw">
-    <div class="sv-cbl"><span><i class="sv-i26"></i><b>${an}</b></span><span><i class="sv-ihab"></i>d’habitude</span>${c.rec && html`<span><i class="sv-irec"></i>record bas</span>`}
+    <div class="sv-cbl"><span><i class="sv-i26" style=${`background:${c26}`}></i><b>${an}</b></span><span><i class="sv-ihab"></i>d’habitude</span>${c.rec && html`<span><i class="sv-irec"></i>record bas</span>`}
       ${ys.length > 1 && html`<span class="sv-ramp">${ys[0]}<span>${Array.from({ length: 14 }, (_, k) => html`<i style=${`background:${svCoulAn(k / 13)}`}></i>`)}</span>${ys[ys.length - 1]} · une ligne par année</span>`}</div>
-    ${setComp && ys.length > 0 && html`<div class="sv-cmp"><span class="oc-mu">Comparer avec</span>${cm.map((y, i) => html`<button type="button" class="sv-cy" style=${`--c:${SV_HL[i % SV_HL.length]}`} onClick=${() => setComp(comp.filter(z => z !== y))} aria-label=${`Retirer ${y} de la comparaison`}><b>${y}</b>${noms[y] ? html`<span>${noms[y]}</span>` : ''}${LI(SV_X, 13)}</button>`)}
+    ${setComp && ys.length > 0 && html`<div class="sv-cmp"><span class="oc-mu">Comparer avec</span>${cm.map((y, i) => html`<button type="button" class="sv-cy" style=${`--c:${colC(y, i)}`} onClick=${() => setComp(comp.filter(z => z !== y))} aria-label=${`Retirer ${y} de la comparaison`}><b>${y}</b>${noms[y] ? html`<span>${noms[y]}</span>` : ''}${LI(SV_X, 13)}</button>`)}
       ${cm.length < 4 && html`<span class="sv-plus"><button type="button" class="sv-cya" aria-expanded=${liste} onClick=${() => setListe(!liste)}>+ une année</button>${liste && html`<div class="sv-ans" role="listbox">${ys.slice().reverse().filter(y => !cm.includes(y)).map(y => html`<button type="button" role="option" onClick=${() => { setComp([...cm, y]); setListe(false); }}>${y}</button>`)}</div>`}</span>`}</div>`}
-    <div class="sv-cbz" ref=${r}><svg viewBox=${`0 0 ${W} ${H}`} width=${W} height=${H} class="sv-cb" role="img" aria-label=${`${unite} jour par jour en ${an}, comparé à chaque année depuis ${ys[0] || an}`} onPointerMove=${sur} onPointerLeave=${() => setHv(null)}>
-      ${gr.map(v => html`<line x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke="#E9E4DA"/><text x=${L - 6} y=${Y(v) + 4} text-anchor="end" font-size="11" fill="#5D6578">${fmt(v, true)}</text>`)}
-      ${SV_MOIS.map((m, i) => html`<text x=${X(SV_D0[i] + 15)} y=${H - 7} text-anchor="middle" font-size="11" fill="#5D6578">${mob ? m[0].toUpperCase() : m}</text>`)}
+    <div class="sv-cbz" ref=${r}><svg viewBox=${`0 0 ${W} ${H}`} width=${W} height=${H} class="sv-cb" role="img" aria-label=${`${unite} jour par jour en ${an}, comparé à chaque année depuis ${ys[0] || an}`} ...${lec}>
+      ${gr.map(v => html`<line x1=${mob ? 0 : L} x2=${mob ? W : W - R} y1=${Y(v)} y2=${Y(v)} stroke="#E9E4DA"/>${!mob && html`<text x=${L - 6} y=${Y(v) + 4} text-anchor="end" font-size="11" fill="#5D6578">${fmt(v, true)}</text>`}`)}
+      ${mx.map(i => html`<text x=${X(SV_D0[i] + 15)} y=${H - 7} text-anchor="middle" font-size=${mob ? 12 : 11} fill="#5D6578">${SV_MOIS[i]}</text>`)}
       ${ans.map(([y, v], i) => html`<path d=${path(v, pas)} fill="none" stroke=${svCoulAn(ans.length > 1 ? i / (ans.length - 1) : 1)} stroke-width="1" stroke-opacity=".7"/>`)}
       <path d=${path(c.clim)} fill="none" stroke="#13224A" stroke-opacity=".6" stroke-width="1.4" stroke-dasharray="4 3"/>
       ${c.rec && html`<path d=${path(c.rec)} fill="none" stroke="#A4304F" stroke-width="1.6" stroke-dasharray="1.5 3.5" stroke-linecap="round"/>`}
-      ${cm.map((y, i) => { const [x, yy] = ext(y), col = SV_HL[i % SV_HL.length]; return html`<path d=${path(A[y], pas)} fill="none" stroke="#fff" stroke-width="4"/><path d=${path(A[y], pas)} fill="none" stroke=${col} stroke-width="2"/><text x=${x} y=${yy + (yy > H / 2 ? 16 : -8)} text-anchor="middle" font-size="11.5" font-weight="700" fill=${col} paint-order="stroke" stroke="#fff" stroke-width="3">${y}</text>`; })}
-      <path d=${path(c.y)} fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><path d=${path(c.y)} fill="none" stroke=${SV_26} stroke-width="3" stroke-linejoin="round"/>
-      ${ocOk(ye) && html`<circle cx=${X(ny)} cy=${Y(ye)} r="5.5" fill=${SV_26} stroke="#fff" stroke-width="2"/><text x=${X(ny) + 9} y=${Y(ye) + 4} font-size="12.5" font-weight="800" fill="#13224A" paint-order="stroke" stroke="#fff" stroke-width="3">${an}</text>`}
-      ${hv != null && html`<line x1=${X(hv)} x2=${X(hv)} y1=${T} y2=${H - B} stroke="#13224A" stroke-opacity=".35" stroke-dasharray="2 3"/>${lignes.map(l => html`<circle cx=${X(hv)} cy=${Y(l[2])} r="3.5" fill=${l[1]} stroke="#fff" stroke-width="1.5"/>`)}
-        <g transform=${`translate(${bx} ${T + 4})`}><rect width="220" height=${26 + lignes.length * 19} rx="9" fill="#fff" stroke="#E9E4DA"/><text x="12" y="19" font-size="12.5" font-weight="700" fill="#13224A">${svJour(hv)}</text>
-          ${lignes.map((l, k) => html`<g transform=${`translate(12 ${38 + k * 19})`}><rect y="-8" width="10" height="3" rx="1.5" fill=${l[1]}/><text x="16" y="-2" font-size="12" fill="#13224A">${l[0]}</text><text x="196" y="-2" text-anchor="end" font-size="12" font-weight="700" fill="#13224A">${fmt(l[2])}</text></g>`)}</g>`}
+      ${cm.map((y, i) => html`<path d=${path(A[y], pas)} fill="none" stroke="#fff" stroke-width="4"/><path d=${path(A[y], pas)} fill="none" stroke=${colC(y, i)} stroke-width=${mob ? 2.2 : 2}/>`)}
+      <path d=${path(c.y)} fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><path d=${path(c.y)} fill="none" stroke=${c26} stroke-width="3" stroke-linejoin="round"/>
+      ${ocOk(ye) && html`<circle cx=${X(ny)} cy=${Y(ye)} r="5.5" fill=${c26} stroke="#fff" stroke-width="2"/>`}
+      ${eti.map(l => html`<text x=${l.x} y=${l.y} text-anchor=${l.ancre || 'middle'} font-size=${l.f} font-weight=${l.k === 'y' ? 400 : l.k === 'an' ? 800 : 700} fill=${l.col || '#5D6578'} paint-order="stroke" stroke="#fff" stroke-width="3">${l.t}</text>`)}
+      ${hv != null && html`${lignes.map(l => html`<circle cx=${X(hv)} cy=${Y(l[2])} r="4" fill=${l[1]} stroke="#fff" stroke-width="1.5"/>`)}<${Bulle} x=${X(hv)} W=${W} T=${T} H=${H - B} titre=${svJour(hv)} lignes=${lignes.map(l => [l[0], l[1], fmt(l[2])])}/>`}
     </svg></div></div>`;
 }
 // le bloc « l'année jour par jour », avec son bouton d'agrandissement
-function SvAnnee({ c, an, fmt, unite, sous, comp, setComp, mob, noms }) {
+function SvAnnee({ c, an, fmt, unite, sous, comp, setComp, mob, noms, titre = 'L’année jour par jour', couleurs }) {
   const [pl, setPl] = useState(false); if (!c || !c.clim || !c.y) return null;
-  return html`<div class="sv-an"><div class="sv-anh"><div><h2>L’année jour par jour</h2>${sous && html`<p class="oc-mu">${sous}</p>`}</div><${SvAgr} t=${mob ? 'Agrandir' : 'Agrandir le graphique'} onClick=${() => setPl(true)}/></div>
-    <${SvCourbe} c=${c} an=${an} fmt=${fmt} unite=${unite} comp=${comp} setComp=${setComp} mob=${mob} noms=${noms}/>
-    ${pl && html`<${SvPlein} titre="L’année jour par jour" close=${() => setPl(false)}>${sous && html`<p class="oc-mu sv-pls">${sous}</p>`}<${SvCourbe} c=${c} an=${an} fmt=${fmt} unite=${unite} comp=${comp} setComp=${setComp} big=${true} mob=${mob} noms=${noms}/></${SvPlein}>`}</div>`;
+  const P = { c, an, fmt, unite, comp, setComp, mob, noms, couleurs };
+  return html`<div class="sv-an"><div class="sv-anh"><div><h2>${titre}</h2>${sous && html`<p class="oc-mu">${sous}</p>`}</div><${SvAgr} t=${mob ? 'Agrandir' : 'Agrandir le graphique'} onClick=${() => setPl(true)}/></div>
+    <${SvCourbe} ...${P}/>
+    ${pl && html`<${SvPlein} titre=${titre} close=${() => setPl(false)}>${sous && html`<p class="oc-mu sv-pls">${sous}</p>`}<${SvCourbe} ...${P} big=${true}/></${SvPlein}>`}</div>`;
 }
 
 /* ---------- page Océans : outils communs (couleurs, formats, chargement) ---------- */
@@ -917,48 +951,63 @@ const ocOk = v => v != null && isFinite(v);
 const ocUrl = (J, f) => (window.DATA_BASE || '') + 'd/oceans/' + f + (J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '');
 let OCJ = null; const ocCharge = () => OCJ || (OCJ = fetch((window.DATA_BASE || '') + 'd/oceans/jour.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('océans ' + r.status); return r.json(); }).catch(e => { OCJ = null; throw e; }));
 const ocJour = J => { const p = paris(Date.parse(J.date + 'T12:00:00Z')); return { long: `${MAJ(p.j)} ${p.d} ${p.m}`, dm: `${p.d} ${p.m}` }; };
-const useLarg = () => { const r = useRef(null), [w, setW] = useState(0); useEffect(() => { if (!r.current) return; const o = new ResizeObserver(e => setW(Math.round(e[0].contentRect.width))); o.observe(r.current); return () => o.disconnect(); }, []); return [r, w]; };
 
 // ---------- pages de stats (océans, banquise) : menu à gauche, carte nue (repères à activer), chiffres clés, courbe de l'année, tableaux, puis les explications
 const StTog = ({ lab, on, set }) => html`<button type="button" class="st-tog" role="switch" aria-checked=${on} onClick=${() => set(!on)}><span class="st-sw"><i></i></span>${lab}</button>`;
-// menu : colonne à gauche sur ordinateur, rangées de puces défilantes sur mobile
-const StMenu = ({ groupes, date, mob }) => mob
-  ? html`<div class="st-mm">${groupes.map(g => html`<div class="st-mr" role="group" aria-label=${g.t}>${g.items.map(it => html`<button type="button" class=${'st-ch' + (g.fort ? ' st-chf' : '')} aria-pressed=${it.on} onClick=${it.set}>${it.lab}</button>`)}</div>`)}${date}</div>`
-  : html`<aside class="st-menu">${groupes.map(g => html`<div class="st-g" role="group" aria-label=${g.t}><p class="st-gt">${g.t}</p>${g.items.map(it => html`<button type="button" class=${'st-it' + (g.fort ? ' st-itf' : '')} aria-pressed=${it.on} onClick=${it.set}>${it.lab}</button>`)}</div>`)}${date && html`<div class="st-g"><p class="st-gt">Date</p>${date}</div>`}</aside>`;
+// menu : colonne à gauche sur ordinateur, rangées de puces défilantes sur mobile ; titre : nom du groupe de la date (« Date », « Heure », « Nuit »…)
+const StMenu = ({ groupes, date, mob, titre = 'Date' }) => mob
+  ? html`<div class="st-mm">${groupes.map(g => html`<div class="st-mr" role="group" aria-label=${g.t}>${g.items.map(it => html`<button type="button" class=${'st-ch' + (g.fort ? ' st-chf' : '')} aria-pressed=${it.on} onClick=${it.set}>${it.lab}</button>`)}</div>`)}${date && html`<div class="st-md" role="group" aria-label=${titre}>${date}</div>`}</div>`
+  : html`<aside class="st-menu">${groupes.map(g => html`<div class="st-g" role="group" aria-label=${g.t}><p class="st-gt">${g.t}</p>${g.items.map(it => html`<button type="button" class=${'st-it' + (g.fort ? ' st-itf' : '')} aria-pressed=${it.on} onClick=${it.set}>${it.lab}</button>`)}</div>`)}${date && html`<div class="st-g"><p class="st-gt">${titre}</p>${date}</div>`}</aside>`;
 const StDate = ({ lab, prev, next }) => html`<div class="st-date"><button type="button" aria-label="Jour précédent" disabled=${!prev} onClick=${prev}>‹</button><b>${lab}</b><button type="button" aria-label="Jour suivant" disabled=${!next} onClick=${next}>›</button></div>`;
-// la carte : image nue ; noms et repères du jour seulement si on les active ; plein écran ; lecture des jours dessous
-function StCarte({ src, srcHd, ratio, alt, toggles = [], noms = [], points = [], note, leg, anim, titre, mob, maxH = 620, plein }) {
-  const [r, W] = useLarg(), [pl, setPl] = useState(false);
-  const Wc = W || 0, w = Math.min(Wc, (plein ? innerHeight - 140 : mob ? 9e9 : maxH) / ratio), h = w * ratio;
-  return html`<div class=${'st-cw' + (plein ? ' st-cwp' : '')}><div class="st-cv" ref=${r} style=${h ? `height:${Math.round(h)}px` : ''}>
-    ${w > 0 && html`<div class="st-ci" style=${`width:${Math.round(w)}px;height:${Math.round(h)}px`}>
+// la carte : image nue ; noms et repères du jour seulement si on les active ; plein écran (avec la lecture et la légende) ; lecture des jours dessous
+// recadre (sur demande) : sur mobile, une carte plus large que haute n'est plus un bandeau : cadre presque carré, on fait glisser l'image (recadre = point de départ, 0 à 1, ou true)
+function StCarte({ src, srcHd, ratio, alt, toggles = [], noms = [], points = [], note, leg, anim, titre, mob, maxH = 620, plein, recadre }) {
+  const [r, W] = useLarg(), [pl, setPl] = useState(false), sc = useRef(null), x0 = useRef(-1), [vu, setVu] = useState(false);
+  const Wc = W || 0, lec = anim && anim.n > 1, gl = mob && recadre != null && recadre !== false && ratio < .9, cx = recadre === true ? .5 : +recadre || 0, hp = innerHeight - (plein && lec ? 200 : 140);
+  const h0 = gl ? Math.round(plein ? Math.min(hp, Wc * 1.15) : Wc * .9) : 0, w = gl ? Math.round(h0 / ratio) : Math.min(Wc, (plein ? hp : mob ? 9e9 : maxH) / ratio), h = gl ? h0 : w * ratio;
+  useEffect(() => { const s = sc.current; if (gl && s && w > Wc) { s.scrollLeft = (w - Wc) * cl(cx, 0, 1); x0.current = s.scrollLeft; } }, [gl, w > 0, cx]);
+  const img = w > 0 && html`<div class="st-ci" style=${`width:${Math.round(w)}px;height:${Math.round(h)}px`}>
       <img src=${plein && srcHd ? srcHd : src} alt=${alt}/>
       ${noms.map(e => html`<span class=${'st-nom' + (e.type ? ' st-' + e.type : '')} style=${`left:${e.x}%;top:${e.y}%`}>${e.nom}</span>`)}
       ${points.map(e => html`<span class="st-pt" style=${`left:${e.x}%;top:${e.y}%`}><span class="st-pd" style=${`background:${e.c}`}></span>${!(note && Math.hypot(note.x - e.x, note.y - e.y) < 4) && html`<span class=${'st-pl' + (e.x > 62 ? ' st-plg' : '')}>${e.nom}${e.txt && html` <b>${e.txt}</b>`}</span>`}</span>`)}
       ${note && html`<span class="st-no" style=${`left:${note.x}%;top:${note.y}%`}><i></i><span class=${'st-nt' + (note.x > 60 ? ' st-ntg' : '') + (note.y > 70 ? ' st-nth' : '')}>${note.txt}</span></span>`}
-    </div>`}
+    </div>`;
+  return html`<div class=${'st-cw' + (plein ? ' st-cwp' : '')}><div class="st-cv" ref=${r} style=${h ? `height:${Math.round(h)}px` : ''}>
+    ${gl ? html`<div class="st-cs" ref=${sc} onScroll=${e => vu || x0.current < 0 || Math.abs(e.currentTarget.scrollLeft - x0.current) < 12 || setVu(true)}>${img}</div>` : img}
+    ${gl && !vu && w > Wc + 20 && html`<span class="st-gls" aria-hidden="true">‹ Fais glisser la carte ›</span>`}
     ${!plein && toggles.length > 0 && html`<div class="st-tl">${toggles.map(t => html`<${StTog} ...${t}/>`)}</div>`}
     ${!plein && html`<button type="button" class="st-fs" onClick=${() => setPl(true)}>${LI(SV_AGR, 15)}Plein écran</button>`}
     ${leg && !mob && html`<div class="st-leg">${leg}</div>`}
   </div>${leg && mob && html`<div class="st-legm">${leg}</div>`}
-  ${!plein && anim && anim.n > 1 && html`<${SvLecture} ...${anim}/>`}
-  ${pl && html`<${SvPlein} titre=${titre} close=${() => setPl(false)}><${StCarte} src=${srcHd || src} ratio=${ratio} alt=${alt} noms=${noms} points=${points} note=${note} leg=${leg} mob=${mob} plein=${true}/></${SvPlein}>`}</div>`;
+  ${!plein && lec && html`<div class=${pl ? 'st-lecpl' : ''}><${SvLecture} ...${anim}/></div>`}
+  ${pl && html`<${SvPlein} titre=${titre} cls=${lec ? 'sv-plan' : ''} close=${() => setPl(false)}><${StCarte} src=${srcHd || src} ratio=${ratio} alt=${alt} noms=${noms} points=${points} note=${note} leg=${leg} mob=${mob} recadre=${recadre} anim=${anim} plein=${true}/></${SvPlein}>`}</div>`;
 }
-// chiffres clés : en colonne (banquise) ou en bandeau (océans)
+// chiffres clés : en colonne (banquise) ou en bandeau (océans) ; 2 colonnes sur mobile
 const StChiffres = ({ items, col }) => html`<div class=${col ? 'st-kc' : 'st-kb'}>${items.filter(Boolean).map(k => html`<div class="st-k"><span class="st-kl">${k.l}</span><b class="st-kv" style=${k.c ? `color:${k.c}` : ''}>${k.v}</b>${k.s && html`<span class="st-ks">${k.s}</span>`}</div>`)}</div>`;
 const StBloc = ({ titre, sous, droite, cls = '', children }) => html`<section class=${'st-bloc ' + cls}><div class="st-bh"><div><h2>${titre}</h2>${sous && html`<p class="st-mu">${sous}</p>`}</div>${droite}</div>${children}</section>`;
-const StTab = ({ tetes, lignes, al }) => { al = al || tetes.map((_, k) => k ? 'r' : 'l');
-  return html`<div class="st-tw"><table class="st-tab"><thead><tr>${tetes.map((t, k) => html`<th class=${'st-' + al[k]}>${t}</th>`)}</tr></thead><tbody>${lignes.map(l => html`<tr>${l.map((c, k) => html`<td class=${'st-' + al[k]}>${c}</td>`)}</tr>`)}</tbody></table></div>`; };
-// une barre par année
-function StBarres({ data, fmt, coul, lo, hi, pas, H = 190, mob }) {
-  const [r, W0] = useLarg(), [hv, setHv] = useState(null), W = Math.max(260, W0 || 0), L = 34, R = 16, T = 10, B = 22, n = data.length; if (!n) return null;
-  const bw = (W - L - R) / n, Y = v => T + (hi - v) / (hi - lo) * (H - T - B), y0 = Y(Math.max(lo, Math.min(hi, 0))), gr = []; for (let v = Math.ceil(lo / pas) * pas; v <= hi + 1e-9; v += pas) gr.push(+v.toFixed(2));
-  const pre = data[0][0], der = data[n - 1][0];
-  return html`<div class="st-bw" ref=${r}><svg viewBox=${`0 0 ${W} ${H}`} width=${W} height=${H} role="img" aria-label=${`Une barre par année, de ${pre} à ${der}`} onPointerLeave=${() => setHv(null)}>
-    ${gr.map(v => html`<line x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke=${v === 0 ? '#9AA1B0' : '#EEEAE3'}/><text x=${L - 5} y=${Y(v) + 4} text-anchor="end" font-size="10.5" fill="#5D6578">${fmt(v, true)}</text>`)}
+// tableau ; sur mobile (4 colonnes ou plus, ou fiche=true), chaque ligne devient une fiche : nom en gras, puis libellé gris + valeur ; 8 fiches puis « Voir tout »
+function StTab({ tetes, lignes, al, fiche }) { const mob = useMob(), [tout, setTout] = useState(false); al = al || tetes.map((_, k) => k ? 'r' : 'l');
+  if (mob && (fiche ?? tetes.length >= 4)) { const vus = tout ? lignes : lignes.slice(0, 8);
+    return html`<div class="st-fis">${vus.map(l => html`<div class="st-fi"><div class="st-fn">${l[0]}</div><div class="st-fv">${l.slice(1).map((c, k) => html`<span>${tetes[k + 1] && html`<i>${tetes[k + 1]}</i>`}<b>${c}</b></span>`)}</div></div>`)}
+      ${lignes.length > 8 && html`<button type="button" class="st-lk st-voir st-fvt" onClick=${() => setTout(!tout)}>${tout ? 'Voir moins' : `Voir tout (${lignes.length})`}</button>`}</div>`; }
+  return html`<div class="st-tw"><table class="st-tab"><thead><tr>${tetes.map((t, k) => html`<th class=${'st-' + al[k]}>${t}</th>`)}</tr></thead><tbody>${lignes.map(l => html`<tr>${l.map((c, k) => html`<td class=${'st-' + al[k]}>${c}</td>`)}</tr>`)}</tbody></table></div>`; }
+// une barre par année (ou par jour) ; ligne : {v, label, coul} = ligne de référence ; lecture au doigt
+function StBarres({ data, fmt, coul, lo, hi, pas, H = 190, mob, ligne }) {
+  const [r, W0] = useLarg(), [hx, lec] = useLecture(), n = data.length; if (!n) return null;
+  const W = Math.max(260, W0 || 0), Hh = mob ? Math.max(H, Math.round(cl(W * .65, 220, 300))) : H, L = mob ? (lo > 0 ? Math.max(...[lo, hi].map(v => twid(fmt(v, true), 12))) + 10 : 4) : 34, R = mob ? 4 : 16, T = 10, B = 22, f = mob ? 12 : 10.5;
+  const bw = (W - L - R) / n, Y = v => T + (hi - v) / (hi - lo) * (Hh - T - B), y0 = Y(Math.max(lo, Math.min(hi, 0))), gr = []; let st = pas; while (mob && (hi - lo) / st > 4.5) st *= 2;
+  for (let v = Math.ceil(lo / st - 1e-9) * st; v <= hi + 1e-9; v += st) gr.push(+v.toFixed(2));
+  const pre = data[0][0], der = data[n - 1][0], num = data.every(d => typeof d[0] === 'number'), sx = [1, 2, 5, 10, 20, 25, 50, 100].find(k => n / k <= (mob ? 5 : 9)) || 100;
+  const xl = sansChevauchement(data.map(([a], i) => ({ x: L + i * bw + bw / 2, y: Hh - 6, t: String(a), f, p: i === 0 || i === n - 1 ? 2 : (num ? (mob ? a % Math.max(10, sx) === 0 : a % 10 === 0 && a - pre > 3) : i % sx === 0) ? (num && a % 20 === 0 ? 1.5 : 1) : -1 })).filter(l => l.p >= 0), { gap: 8, W });
+  const hv = hx == null ? null : cl(Math.floor((hx - L) / bw), 0, n - 1), yl = ligne && ocOk(ligne.v) && ligne.v >= lo && ligne.v <= hi ? Y(ligne.v) : null, mo = a => moy(a.map(d => Math.abs(d[1] - ligne.v))), lg = yl != null && mo(data.slice(0, 5)) > mo(data.slice(-5));
+  return html`<div class="st-bw" ref=${r}><svg viewBox=${`0 0 ${W} ${Hh}`} width=${W} height=${Hh} role="img" aria-label=${`Une barre par année, de ${pre} à ${der}`} ...${lec}>
+    ${gr.map(v => html`<line x1=${mob ? 0 : L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke=${v === 0 ? '#9AA1B0' : '#EEEAE3'}/>`)}
     ${data.map(([a, v], i) => { const x = L + i * bw, ya = Y(v), t = Math.min(ya, y0), hh = Math.max(1, Math.abs(ya - y0));
-      return html`<rect x=${x + .8} y=${t} width=${Math.max(1, bw - 1.6)} height=${hh} rx="1" fill=${coul(a, v, i)} opacity=${hv == null || hv === i ? 1 : .55} onPointerEnter=${() => setHv(i)}/>${(a % 10 === 0 && a - pre > 3) || a === pre || a === der ? html`<text x=${x + bw / 2} y=${H - 6} text-anchor="middle" font-size="10.5" fill="#5D6578">${mob && a !== pre && a !== der && a % 20 ? '' : a}</text>` : null}`; })}
-    ${hv != null && html`<g transform=${`translate(${Math.min(L + hv * bw, W - 128)} ${T})`}><rect width="122" height="40" rx="8" fill="#fff" stroke="#E6E2DA"/><text x="10" y="17" font-size="12" font-weight="700" fill="#13224A">${data[hv][0]}</text><text x="10" y="32" font-size="12" fill="#13224A">${fmt(data[hv][1])}</text></g>`}
+      return html`<rect x=${x + (bw > 6 ? .8 : .3)} y=${t} width=${Math.max(1, bw - (bw > 6 ? 1.6 : .6))} height=${hh} rx="1" fill=${coul(a, v, i)} opacity=${hv == null || hv === i ? 1 : .55}/>`; })}
+    ${gr.map(v => mob && lo > 0 ? html`<text x=${L - 5} y=${Y(v) + 4} text-anchor="end" font-size=${f} fill="#5D6578">${fmt(v, true)}</text>` : mob ? (Y(v) - 4 > T + 6 && html`<rect x=${L - 2} y=${Y(v) - 16} width=${twid(fmt(v, true), f) + 6} height="14" rx="3" fill="#fff" fill-opacity=".85"/><text x=${L + 1} y=${Y(v) - 5} font-size=${f} fill="#5D6578">${fmt(v, true)}</text>`) : html`<text x=${L - 5} y=${Y(v) + 4} text-anchor="end" font-size=${f} fill="#5D6578">${fmt(v, true)}</text>`)}
+    ${yl != null && html`<line x1=${mob ? 0 : L} x2=${W - R} y1=${yl} y2=${yl} stroke=${ligne.coul || '#C4322B'} stroke-width="1.5" stroke-dasharray="5 4"/>${ligne.label && html`<text x=${lg ? (mob ? L + 2 : L + 6) : W - R - 2} y=${yl - 5} text-anchor=${lg ? 'start' : 'end'} font-size=${mob ? 12.5 : 12} font-weight="700" fill=${ligne.coul || '#C4322B'} paint-order="stroke" stroke="#fff" stroke-width="3">${ligne.label}</text>`}`}
+    ${xl.map(l => html`<text x=${l.x} y=${l.y} text-anchor="middle" font-size=${f} fill="#5D6578">${l.t}</text>`)}
+    ${hv != null && html`<${Bulle} x=${L + hv * bw + bw / 2} W=${W} T=${T} H=${Hh - B} titre=${String(data[hv][0])} lignes=${[['', coul(data[hv][0], data[hv][1], hv), fmt(data[hv][1])]]}/>`}
   </svg></div>`;
 }
 const StComp = ({ q }) => html`<${StBloc} titre="Comprendre">${q.map(([t, x], i) => html`<details class="st-q" open=${i === 0}><summary>${t}</summary><p>${x}</p></details>`)}</${StBloc}>`;
@@ -1007,7 +1056,7 @@ function Oceans() {
   const menu = html`<${StMenu} mob=${mob} groupes=${[{ t: 'Zone', items: ids.map(k => ({ lab: OC_COURT[k] || Z[k].nom, on: k === id, set: () => setZone(k) })) },
     { t: 'Carte', fort: true, items: [{ lab: 'Écart à d’habitude', on: !(na > 1 && ia < na - 1), set: () => setI(-1) }, ...(na > 1 ? [{ lab: 'Animation 30 jours', on: na > 1 && ia < na - 1, set: () => setAuto(a => a + 1) }] : [])] }]}
     date=${html`<${StDate} lab=${dateLab} prev=${na > 1 && ia > 0 ? () => setI(ia - 1) : null} next=${na > 1 && ia < na - 1 ? () => setI(ia + 1) : null}/>`}/>`;
-  const carte = html`<${StCarte} key=${id} src=${ocUrl(J, src)} srcHd=${id === 'monde' && z.carte_hd && ia === na - 1 ? ocUrl(J, z.carte_hd) : null} ratio=${ratio} mob=${mob} titre=${`${z.nom} : la mer par rapport à d’habitude`}
+  const carte = html`<${StCarte} key=${id} src=${ocUrl(J, src)} srcHd=${id === 'monde' && z.carte_hd && ia === na - 1 ? ocUrl(J, z.carte_hd) : null} ratio=${ratio} mob=${mob} recadre=${.5} titre=${`${z.nom} : la mer par rapport à d’habitude`}
     alt=${`Carte : la mer plus chaude (orange) ou plus froide (bleu) que d’habitude, ${z.nom}, ${dateLab}`} toggles=${[...((z.etiq || []).length ? [{ lab: 'Noms', on: noms, set: setNoms }] : []), { lab: 'Repères du jour', on: rep, set: setRep }]}
     noms=${nomsL} points=${ptsL} note=${nt} leg=${html`<${OcLegSt}/>`} anim=${na > 1 ? { n: na, i: ia, setI, lab: k => bqDate(anims[k]), auto } : null}/>`;
   // tableaux
@@ -1079,7 +1128,7 @@ function Banquise() {
     <div class="st-hd"><h1>${id === 'N' ? 'Banquise arctique' : 'Banquise antarctique'}</h1><p class="st-mu">Glace de mer · données NSIDC du ${jr.long.replace(/^./, x => x.toLowerCase())} ${an}</p></div>
     <div class="st-top st-topb">${menu}<div class="st-cbox">${carte}</div><aside class="st-side"><${StChiffres} col=${!mob} items=${chiffres}/></aside></div>
     ${c && c.clim && c.y && html`<section class="st-bloc st-an"><${SvAnnee} c=${c} an=${an} fmt=${(v, ax) => ax ? fr(+(+v).toFixed(1)) : bqM(v) + NB + 'M km²'} unite="Surface de glace" sous=${`Surface de glace ${id === 'N' ? 'de l’Arctique' : 'autour de l’Antarctique'} en millions de km², chaque année depuis ${ys[0] || 1979}`} comp=${cmp} setComp=${setComp} mob=${mob} noms=${nomsAn}/></section>`}
-    <div class="st-2">${rl.length ? html`<${StBloc} titre="Par région" sous="Aujourd’hui, en millions de km²"><${StTab} tetes=${mob ? ['Région', 'M km²', 'vs hab.', 'hier (km²)'] : ['Région', 'M km²', 'vs habitude', 'depuis hier (km²)']} lignes=${rl}/></${StBloc}>` : null}
+    <div class="st-2">${rl.length ? html`<${StBloc} titre="Par région" sous="Aujourd’hui, en millions de km²"><${StTab} tetes=${['Région', 'M km²', 'vs habitude', 'depuis hier (km²)']} lignes=${rl}/></${StBloc}>` : null}
       ${mins.length > 4 && html`<${StBloc} titre=${id === 'N' ? 'Le minimum de chaque été' : 'Le minimum de chaque année'} sous=${`Plus petite surface de l’année (${id === 'N' ? 'en septembre' : 'en février'}), en millions de km²`}><${StBarres} data=${mins} mob=${mob} lo=${0} hi=${hiM} pas=${2} fmt=${(v, ax) => ax ? String(v) : bqM(v) + NB + 'M km²'} coul=${(a, v, k) => a === an ? SV_26 : a === rec ? '#C4322B' : svCoulAn(mins.length > 1 ? k / (mins.length - 1) : 1)}/></${StBloc}>`}</div>
     <${StComp} q=${BQ_COMP[id]}/></div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
 }
@@ -1087,7 +1136,7 @@ function Banquise() {
 // mise en valeur venue des données : seul <em>…</em> est reconnu, le reste reste du texte
 const EMP = t => String(t).split(/<em>(.*?)<\/em>/).map((x, i) => i % 2 ? html`<span style="color:#C4561F">${x}</span>` : x);
 // pages de suivi branchées depuis site/pages/*.js : chaque fichier enregistre une fabrique window.EMB_PAGES[nom] = E => Composant
-const EMB = { html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris, useMob, StTog, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvAnnee, SvLecture, SvPlein, stJourAns, stOrd, bqDate, EMP,
+const EMB = { html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris, useMob, StTog, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvAnnee, SvCourbe, SvLecture, SvPlein, useW, useLecture, Bulle, ticks, sansChevauchement, svJour, SV_26, SV_HL, stJourAns, stOrd, bqDate, EMP,
   charge: nom => fetch((window.DATA_BASE || '') + 'd/' + nom + '/jour.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(nom + ' ' + r.status); return r.json(); }),
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f };
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
@@ -1111,7 +1160,7 @@ function App() {
   const geo = { aff: !cho && !URL0, loc, ...gm };
   const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes', 'oceans', 'banquise'].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
   const page = mjo ? html`<${Jours14} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? html`<${MontAccueil} c=${c}/>` : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : base === 'oceans' ? html`<${Oceans}/>` : base === 'banquise' ? html`<${Banquise}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
-  return html`<header class="top"><a class="logo" href=${'#ville-' + c.id} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie<span class="lgp">.</span></span></a><${NavD} c=${c} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || 'ville-' + c.id)} aria-current=${(base === n[0] || (!n[0] && (base === 'jour'))) ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
+  return html`<header class="top"><a class="logo" href=${'#ville-' + c.id} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie<span class="lgp">.</span></span></a><${NavD} c=${c} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || 'ville-' + c.id)} aria-current=${(n[0] ? base === n[0] : (!base || base === 'jour') && !SUIVI_IDS.includes(hash)) ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
   ${base !== 'carte' && html`<footer class="dem"><p class="sm"><strong>Prototype.</strong> Vraies prévisions : Météo-France (AROME, Licence Ouverte), calculées ${P(Math.round((Date.parse(D.run) - T0) / 36e5)).j} à ${paris(Date.parse(D.run)).h}${NB}h, puis CEPMMT (IFS, CC BY 4.0). Fond : <a href="https://s2maps.eu">Sentinel-2 cloudless 2016</a> par EOX (CC BY 4.0), Terrain Tiles, NASA.${ANC ? html` <strong>Ces cartes datent, une mise à jour est nécessaire.</strong>` : ''} Voir l’accueil un jour de :</p>${[['pluie', 'Aujourd’hui'], ['neige', 'Neige'], ['tempete', 'Tempête']].map(m => html`<button type="button" aria-pressed=${mode === m[0]} onClick=${() => { setMode(m[0]); go('ville-' + c.id); scrollTo(0, 0); }}>${m[1]}</button>`)}</footer>`}`;
 }
 const app = document.getElementById('app');

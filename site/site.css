@@ -857,7 +857,7 @@ body.ocean .dem{background:transparent}
 /* plein écran */
 .sv-pl{position:fixed;inset:0;z-index:1000;background:rgba(10,18,36,.72);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
 .sv-plb{background:#FFFCF6;border-radius:18px;width:min(1400px,100%);max-height:100%;overflow:auto;padding:16px 22px 22px;box-sizing:border-box}
-.sv-plh{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:10px}.sv-plh b{font-family:Fraunces,Georgia,serif;font-style:italic;font-size:22px;color:#13224A}
+.sv-plh{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:10px}.sv-plh b{font-family:inherit;font-style:normal;font-weight:700;font-size:20px;color:#13224A}
 .sv-x{display:inline-flex;align-items:center;gap:6px;flex:none;border:1px solid #DCD4C4;background:#fff;border-radius:9px;padding:6px 11px;font:600 13px Geist,system-ui,sans-serif;cursor:pointer;color:#13224A}
 .sv-pls{margin:0 0 4px;font-size:13.5px}
 .oc-plc .oc-cw{width:100%}
@@ -1033,6 +1033,27 @@ main.stp{background:#F6F5F2;color:#13224A;padding-bottom:30px}
   .st-tab{font-size:12.5px}
   .st-find input{width:100%}.st-find{width:100%}
   .st-nt{font-size:12.5px;max-width:150px}
+}
+/* pages de suivi : carte qu'on fait glisser, lecture en plein écran, fiches, graphiques mobiles */
+.st-cs{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}.st-cs::-webkit-scrollbar{display:none}
+.st-gls{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(11,26,51,.78);color:#fff;border-radius:999px;padding:5px 12px;font:600 12.5px Geist,system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.st-lecpl{position:fixed;left:0;right:0;bottom:0;z-index:1001}.st-lecpl .sv-lec{max-width:900px;margin:0 auto;border-radius:12px 12px 0 0;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.sv-plan .sv-plb{padding-bottom:70px}
+.sv-cb text,.st-bw text{user-select:none;-webkit-user-select:none}
+.nd-it[aria-current]{background:#F1EEE7}.vm-md .vm-mg .nd-it[aria-current]{background:none;color:#2563C9}
+@media (max-width:899px){
+  .stp .sv-cbz,.st-bloc>.st-bw{margin:0 -10px;width:auto}.sv-plc .sv-cbz{margin:0 -8px}
+  .sv-cbl{font-size:13px;gap:6px 14px}.sv-cmp{font-size:13px}.sv-cy,.sv-cya{font-size:13px;padding:5px 10px}
+  .st-md{display:flex;align-self:flex-start}.st-md .st-date{min-width:200px}
+  .st-kv{font-size:22px}.st-kl{font-size:13px}
+  .st-kb .st-k:last-child:nth-child(odd),.st-kc .st-k:last-child:nth-child(odd){grid-column:1/-1}
+  .st-fis{display:flex;flex-direction:column}
+  .st-fi{padding:9px 0;border-top:1px solid #E6E2DA}.st-fi:first-child{border-top:0;padding-top:2px}
+  .st-fn{font-weight:700;font-size:15px;color:#13224A;line-height:1.3}
+  .st-fv{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 16px;margin-top:3px;font-variant-numeric:tabular-nums}
+  .st-fv>span{display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
+  .st-fv sup{line-height:0}.st-fv i{font-style:normal;font-size:12px;color:#5B6680}.st-fv b{font-size:14px;font-weight:600;color:#13224A}
+  .st-fvt{margin-top:8px;align-self:flex-start;padding:6px 0}
 }
 
 /* accueil mobile : prévisions d'abord, carte en vignette, haut revu */

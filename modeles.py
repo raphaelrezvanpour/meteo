@@ -297,7 +297,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             for k in ('cl', 'cm', 'ch'):
                 L = [(np.asarray(S[k][i], 'f4'), .4)] + [(v, w) for s, w in ((A, .25), (I, .25), (G, .1)) if (v := neb(s, k, T)) is not None]
                 if len(L) > 1:
-                    m = wmed(np.array([v for v, _ in L]), [w for _, w in L]); S[k][i] = np.where(np.isfinite(m), m, L[0][0]); nn += k == 'cl'
+                    m = wmed(np.array([v for v, _ in L]), [w for _, w in L]); m = np.where(np.isfinite(m), m, L[0][0]); S[k][i] = np.where(RA[i] >= .1, np.maximum(m, L[0][0]), m); nn += k == 'cl'   # là où AROME fait pleuvoir, jamais moins de nuages qu'AROME : pas de pluie sous un ciel clair
         NEB_MIX = [tot(S['cl'][i], S['cm'][i], S['ch'][i]) for i in range(nH)]
         print('nuages : avis de la majorité des modèles sur', nn, 'heures sur', nH, flush=True)
     except Exception as e: print('nuages non mélangés :', repr(e)[:150], flush=True)
