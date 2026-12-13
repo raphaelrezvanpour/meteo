@@ -108,9 +108,9 @@ def calcule(run, NH, A, corr=None):
         if corr:   # nuages : correction des autres modèles (ARPEGE, ICON-EU, GFS, IFS), voir collecte.py
             try: cc = np.clip(np.asarray(cc, 'f8') + corr(s['la'], s['lo'], H), 0, 1)
             except Exception: pass
-        # nébulosité par altitude : la correction des autres modèles (milieu) + l'écart d'AROME entre les altitudes ; sous une mer de nuages, jamais
-        # moins que ce qu'AROME y met (un nuage bas ou un brouillard ne disparaît pas) ; au-delà d'AROME, la même pour les trois altitudes
-        cn = [[round(float(np.clip(cc[k] + lev['c'][i][k] - lev['c'][1][k], 0, 1) if k < len(mer) else cc[k]), 2) for k in range(len(H))] for i in range(3)]
+        # nébulosité par altitude (heures d'AROME seulement ; au-delà, le site reprend « c ») : la correction des autres modèles (milieu) + l'écart
+        # d'AROME entre les altitudes ; sous une mer de nuages, jamais moins que ce qu'AROME y met (un nuage bas ou un brouillard ne disparaît pas)
+        cn = [[round(float(np.clip(cc[k] + lev['c'][i][k] - lev['c'][1][k], 0, 1)), 2) for k in range(len(mer))] for i in range(3)]
         for k, m in enumerate(mer):
             for i, z in enumerate(Z):
                 if m and z < m: cn[i][k] = max(cn[i][k], round(lev['c'][i][k], 2))
