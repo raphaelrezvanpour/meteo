@@ -1,4 +1,5 @@
 // Page Cartes des modèles (#modeles) : la prévision brute d'AROME (pression au niveau de la mer + pluie, géopotentiel 500 hPa, température 850 hPa),
+const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return i; };   // les données peuvent venir d'un autre domaine (miroir embellie.lovable.app) : sans cela WebGL refuse les images
 // toutes les 3 h de +0 à +48 h. Fonds raster webp + isolignes vectorielles (SVG) calculés par outils/cartes_modeles_rendu.py (branche modeles → d/modeles/arome/).
 // Fond fixe : img/modeles-fond.json (côtes, frontières, départements, villes) et img/modeles-ombrage.webp (relief ombré).
 (window.EMB_PAGES = window.EMB_PAGES || {}).modeles = E => {
@@ -78,7 +79,7 @@
     // isolignes sont retracées à chaque image (marching squares), étiquettes comprises ; centres A/D et flèches du vent interpolés aussi.
     const VIT = 1.6, PCU = new Map(), PCP = {}, CB = { a: null, v: null }, LP = {}, VENT = {}, VP = {}, ISO = {}, IP = {}, IMG = new Map(), TEX = new Map(), FLX = {}, DEJA = new Set();
     let VB = null, K = 1, B0 = [], BV = [], tex = '', hPt = null, raf = 0, tPrec = 0, finT = 0, GL = null, ombOk = false; const stats = root.__stats = { images: 0, s: 0, ms: 0 };
-    const OMB = new Image(); OMB.src = 'img/modeles-ombrage.webp'; OMB.decode().then(() => { ombOk = true; if (GL) GL.omb = GL.tex(OMB); peins(); }).catch(() => {});
+    const OMB = imgX(); OMB.src = 'img/modeles-ombrage.webp'; OMB.decode().then(() => { ombOk = true; if (GL) GL.omb = GL.tex(OMB); peins(); }).catch(() => {});
     const TMAX = () => IX.echeances[IX.echeances.length - 1];
     const TMIN = () => Math.max(IX.echeances[0], Math.min(TMAX(), Math.ceil((Date.now() - Date.parse(IX.run)) / 9e5 - .02) / 4));   // quart d'heure suivant, comme la page Prévision
     const FLC = p => p === 'pmer' ? 'precip' : p, champs = () => [...new Set(PARS[S.p].lignes.map(l => l[0]))];
@@ -89,16 +90,16 @@
     const chargeV = h => VP[h] || (VP[h] = fetch(`${BASE}vent_h${pad(h)}.json${VQ}`).then(r => r.ok ? r.json() : []).catch(() => []).then(j => { VENT[h] = j; frais(h, 0); return j; }));
     const chargeI = (c, h) => IP[c + h] || (IP[c + h] = fetch(`${BASE}iso_${c}_h${pad(h)}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { const z = ISO[c + h] = new Int16Array(b); if (champs().includes(c)) frais(h, 1); return z; }).catch(e => { delete IP[c + h]; throw e; }));
     function chargeF(p) { const c = FLC(p); if (FLX[c] !== undefined || !(IX.flux && IX.flux.cartes.includes(c))) return; FLX[c] = null;   // un fichier par carte : toutes les paires d'heures
-      const im = new Image(); im.src = `${BASE}flux_${c}.webp${VQ}`; im.decode().then(() => { FLX[c] = im; peins(); }).catch(() => { delete FLX[c]; }); }
+      const im = imgX(); im.src = `${BASE}flux_${c}.webp${VQ}`; im.decode().then(() => { FLX[c] = im; peins(); }).catch(() => { delete FLX[c]; }); }
     function image(p, h) { const q = p + '|' + h; let o = IMG.get(q); if (o) return o;
-      const im = new Image(); im.decoding = 'async'; o = { im, ok: false, h }; IMG.set(q, o); im.src = img(p, h);
+      const im = imgX(); im.decoding = 'async'; o = { im, ok: false, h }; IMG.set(q, o); im.src = img(p, h);
       im.decode().then(() => { o.ok = true; if (p === S.p && Math.abs(h - S.t) < 2) peins(); }).catch(() => IMG.delete(q));
       if (IMG.size > 26) [...IMG.entries()].filter(([k2]) => !k2.startsWith(S.p + '|')).concat([...IMG.entries()].filter(([k2, v]) => k2.startsWith(S.p + '|') && Math.abs(v.h - S.t) > 6)).slice(0, IMG.size - 22).forEach(([k2]) => { IMG.delete(k2); const t = TEX.get(k2); if (t && GL) { GL.g.deleteTexture(t); TEX.delete(k2); } });
       return o; }
     // cumul « depuis maintenant » : pluie, neige et grésil de chaque heure (pcum_hXX.webp, codage log), additionnés ici depuis l'heure de départ S.t0
     const LH = Math.log(401) / 255, DEC = Float32Array.from({ length: 256 }, (_, v) => (Math.exp(v * LH) - 1) / 4);
     let NXC = 0, NYC = 0, FBI = null, FBok = false;
-    function chargeP(h) { if (PCU.has(h) || PCP[h]) return; const im = new Image(); PCP[h] = im; im.src = `${BASE}pcum_h${pad(h)}.webp${VQ}`;
+    function chargeP(h) { if (PCU.has(h) || PCP[h]) return; const im = imgX(); PCP[h] = im; im.src = `${BASE}pcum_h${pad(h)}.webp${VQ}`;
       im.decode().then(() => { const c = Object.assign(document.createElement('canvas'), { width: im.naturalWidth, height: im.naturalHeight }), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
         const d = x.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, a = new Uint8Array(n * 3); for (let i = 0; i < n; i++) { a[3 * i] = d[4 * i]; a[3 * i + 1] = d[4 * i + 1]; a[3 * i + 2] = d[4 * i + 2]; }
         NXC = c.width; NYC = c.height; PCU.set(h, a); delete PCP[h]; if (S.p === 'cumul') peins(); }).catch(() => { delete PCP[h]; }); }
@@ -111,7 +112,7 @@
     const pretC = h => FBok && Array.from({ length: Math.max(0, Math.min(TMAX(), h + 1) - h1() + 1) }, (_, i) => h1() + i).every(x => PCU.has(x));
     const pret = h => S.p === 'cumul' ? pretC(h) : !!(L[h] && (!PARS[S.p].fleches || VENT[h]) && champs().every(c => ISO[c + h]) && (IMG.get(S.p + '|' + h) || {}).ok);
     function precharge(t) { const a = Math.floor(t), P = PARS[S.p]; chargeF(S.p);
-      if (S.p === 'cumul') { if (!FBI) { FBI = new Image(); FBI.src = `${BASE}fond_base.webp${VQ}`; FBI.decode().then(() => { FBok = true; peins(); }).catch(() => { FBI = null; }); }
+      if (S.p === 'cumul') { if (!FBI) { FBI = imgX(); FBI.src = `${BASE}fond_base.webp${VQ}`; FBI.decode().then(() => { FBok = true; peins(); }).catch(() => { FBI = null; }); }
         for (let h = Math.max(h1(), a - 1); h <= TMAX(); h++) chargeP(h); for (let h = h1(); h < a; h++) chargeP(h); return; }
       for (const d of [0, 1, 2, -1, 3, 4, 5, 6, 7, 8, 9, 10]) { const h = a + d; if (h < IX.echeances[0] || h > TMAX()) continue; image(S.p, h); chargeL(h); if (P.fleches) chargeV(h); for (const c of champs()) chargeI(c, h); }
       if (DEJA.has(S.p)) return; DEJA.add(S.p);   // puis tout le reste du run, en douceur, dans le cache du navigateur
@@ -237,7 +238,7 @@
       if (GL) GL.g.uniform1f(GL.U('mode'), 0);
       const ok = h => (IMG.get(S.p + '|' + h) || {}).ok, ha = ok(a) ? a : proche(a, ok); if (ha == null) return;
       const P = PARS[S.p], hb = ha === a && u > .002 && ok(b) ? b : ha, uu = hb === ha ? 0 : u;
-      if (!GL) { const c = $('toile').getContext('2d'), tr = im => { const sx = im.naturalWidth / IX.W, sy = im.naturalHeight / IX.H; c.drawImage(im, VB[0] * sx, VB[1] * sy, VB[2] * sx, VB[3] * sy, 0, 0, c.canvas.width, c.canvas.height); };
+      if (!GL) { const c = $('toile').getContext('2d'); if (!c) return; const tr = im => { const sx = im.naturalWidth / IX.W, sy = im.naturalHeight / IX.H; c.drawImage(im, VB[0] * sx, VB[1] * sy, VB[2] * sx, VB[3] * sy, 0, 0, c.canvas.width, c.canvas.height); };
         c.globalAlpha = 1; tr(IMG.get(S.p + '|' + ha).im); if (uu) { c.globalAlpha = uu; tr(IMG.get(S.p + '|' + hb).im); } if (ombOk) { c.globalCompositeOperation = 'soft-light'; c.globalAlpha = P.fonce ? 1 : .9; tr(OMB); c.globalCompositeOperation = 'source-over'; } c.globalAlpha = 1; return; }
       const g = GL.g, ta = texture(S.p, ha), tb = texture(S.p, hb) || ta, tf = uu && P.flux !== 0 ? tuileFlux(S.p, ha) : null; if (!ta) return;
       [ta, tb, tf || GL.vide, GL.omb || GL.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
