@@ -1166,7 +1166,7 @@ function MenuM({ c }) { const [o, set] = useState(false);
       ${[['Cartes météo', '#2563C9', CARTES_M.map(([k, t, h]) => [k, t, h.slice(1)])], ...SUIVIS].map(([g, col, its]) => html`<div class="vm-mg"><p style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${f}/>`)}</div>`)}</nav>`}</div>`; }
 function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
-  useEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);
+  htmPreact.useLayoutEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}/>
     <div class="vm-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/></div>
     <div class="vm-corps"><div class="vm-vignette"><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
@@ -1177,7 +1177,7 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
 // accueil sur ordinateur : le même ciel vivant, la carte posée dedans à droite (version A validée)
 function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
-  useEffect(() => { document.body.classList.add('cield'); return () => document.body.classList.remove('cield'); }, []);
+  htmPreact.useLayoutEffect(() => { document.body.classList.add('cield'); return () => document.body.classList.remove('cield'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vd-carte"/></${CielM}>
     <div class="vd-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="vd-duo"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
       <${TrioM} c=${c} quatre/></div>
@@ -1519,7 +1519,7 @@ function App() {
 const app = document.getElementById('app');
 Promise.all(['previsions', 'vigilance'].map(f => fetch(`d/${f}.json`, { cache: 'no-cache' }).then(r => r.json()).catch(e => { if (f === 'previsions') throw e; return null; }))).then(([d, vg]) => { VIGI = vg; prepare(d); VQ = (window.DATA_BASE || location.hostname.endsWith('github.io')) ? '?v=' + (d.fait || d.run).replace(/\W/g, '') : ''; MOTEUR.init(d.heures, VQ); document.documentElement.style.setProperty('--n', N);
   const o = DEJA(), ids = [mem('ville', ''), ...mem('suivies', []), (/ville-([cp]\d\w+)|jour-([cp]\d\w+)-/.exec(location.hash) || []).slice(1).find(Boolean)].filter(x => x && /^[cp]\d/.test(x));
-  return Promise.all(ids.map(id => (o[id] ? Promise.resolve(o[id]) : index().then(() => CI.find(x => x.id === id))).then(c => c && commune(c)).catch(console.warn))); }).then(() => { app.textContent = ''; render(html`<${App}/>`, app); const ne = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ne > 36e5) location.reload(); }); }).catch(e => { console.error(e); app.innerHTML = '<p style="padding:24px 5vw">Les prévisions ne se chargent pas. Recharge la page dans un instant.</p>'; });
+  return Promise.all(ids.map(id => (o[id] ? Promise.resolve(o[id]) : index().then(() => CI.find(x => x.id === id))).then(c => c && commune(c)).catch(console.warn))); }).then(() => { app.textContent = ''; render(html`<${App}/>`, app); const ne = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ne > 36e5) location.reload(); }); }).catch(e => { console.error(e); if (window.chKo && document.getElementById('ch')) chKo(); else app.innerHTML = '<p style="padding:24px 5vw">Les prévisions ne se chargent pas. Recharge la page dans un instant.</p>'; });
 }
 
 /* carte : flocons et scintillement en mouvement continu, seulement sur ordinateur et quand la carte est à l'écran (économie de batterie sur téléphone : ils bougent pendant la lecture) */
