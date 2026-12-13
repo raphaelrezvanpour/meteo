@@ -219,7 +219,10 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         vec3 hach(vec3 c, float v, float a){ v *= a; if (v <= 0.) return c; float s = 1.-smoothstep(.7,1.6,abs(mod(gl_FragCoord.x+gl_FragCoord.y, 7.)-3.5)); return mix(c, vec3(.96,.27,.56), v*(.22+.55*s)); }
         float poin(){ vec2 f = mod(gl_FragCoord.xy, 5.)-2.5; return 1.-smoothstep(.6,1.3,length(f)); }
         void main(){ EP = fl(FP, af.x); EN = fl(FN, af.y); float jo = jour(q);
-          vec4 cn = nuage(jo); vec3 k = mix(cn.rgb*vec3(.83,.86,.93), cn.rgb, jo);
+          // de nuit, nuages gris-bleu sombres, éclairés par-dessous par les villes (halo des lumières) ; crépuscule doux selon la hauteur du soleil, teinte chaude au passage
+          vec4 cn = nuage(jo); float lu = texture2D(TR, q).g, hl = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; hl += texture2D(TR, q+vec2(cos(an),sin(an)*RWH)*px*14.).g; } hl /= 6.;
+          vec3 kn = cn.rgb*vec3(.25,.28,.36) + vec3(.035,.04,.055) + vec3(1.,.70,.42)*(pow(hl,1.1)*.42 + lu*.12)*cn.a; float tb = exp(-pow((jo-.5)/.22, 2.));
+          vec3 k = mix(kn, cn.rgb, smoothstep(0.,1.,jo)); k = mix(k, k*vec3(1.07,.93,.86), tb*.35);
           vec3 t = texture2D(TR, q).rgb; float tr = smoothstep(.2,.6,t.b); vec3 fo = sol_(jo); fo *= mix(1., .55+.55*pow(clamp(t.r*2.,0.,1.6),1.2), tr*.9);
           { vec2 so = vec2(-.002,-.002*RWH); vec3 a1 = nu(q+so), a0 = nu(q); float co = smoothstep(.1,.7,max(a1.x,a1.y*.85)) - smoothstep(.1,.7,max(a0.x,a0.y*.85))*.8; fo *= 1.-.3*max(co,0.)*jo*vec3(1.,.95,.86); }
           { float ca = min(cn.a*1.4,1.)*jo; fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.95,.98,1.04), .6)*.88, .6*ca); }
@@ -305,13 +308,21 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const dpr = Math.min(2, devicePixelRatio || 1); for (const c of [$('toile'), $('traits'), $('filets')]) { c.width = Math.round(m.clientWidth * dpr); c.height = Math.round(m.clientHeight * dpr); }
       if (GL) GL.g.viewport(0, 0, $('toile').width, $('toile').height);
       // fond vectoriel ; sur les nuages (fond clair), traits sombres fins avec un léger halo, au-dessus des nuages comme sur la page Prévision
-      const g = el('g', { fill: 'none', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, P.trait ? hs : svg), geo = fonce && !P.trait ? 'rgba(198,216,228,.55)' : 'rgba(12,21,34,.6)';
-      const trait = (c, st, w, da) => { if (P.trait) el('path', { d: pth(c), stroke: 'rgba(255,255,255,.55)', 'stroke-width': w + 1.6, ...ns }, g); el('path', { d: pth(c), stroke: st, 'stroke-width': w, ...(da ? { 'stroke-dasharray': da } : {}), ...ns }, g); };
-      for (const c of FD.dep || []) trait(c, P.trait ? 'rgba(12,21,34,.42)' : fonce ? 'rgba(198,216,228,.2)' : 'rgba(12,21,34,.2)', .6);
-      for (const c of FD.cotes) trait(c, geo, .9); for (const c of FD.lacs) trait(c, geo, .7);
-      for (const c of FD.frontieres) trait(c, P.trait ? 'rgba(12,21,34,.7)' : fonce ? 'rgba(198,216,228,.7)' : 'rgba(12,21,34,.65)', 1, '4 3');
+      // fond vectoriel ; carte « ciel » : deux jeux de traits, sombres avec un halo clair (jour), clairs et discrets (nuit), mêlés selon le soleil (voir jnTraits)
+      const dessine = (tr, fo, par) => { const g = el('g', { fill: 'none', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, par), geo = fo && !tr ? 'rgba(198,216,228,.55)' : 'rgba(12,21,34,.6)';
+        const trait = (c, st, w, da) => { if (tr) el('path', { d: pth(c), stroke: 'rgba(255,255,255,.55)', 'stroke-width': w + 1.6, ...ns }, g); el('path', { d: pth(c), stroke: st, 'stroke-width': w, ...(da ? { 'stroke-dasharray': da } : {}), ...ns }, g); };
+        for (const c of FD.dep || []) trait(c, tr ? 'rgba(12,21,34,.42)' : fo ? 'rgba(198,216,228,.2)' : 'rgba(12,21,34,.2)', .6);
+        for (const c of FD.cotes) trait(c, geo, .9); for (const c of FD.lacs) trait(c, geo, .7);
+        for (const c of FD.frontieres) trait(c, tr ? 'rgba(12,21,34,.7)' : fo ? 'rgba(198,216,228,.7)' : 'rgba(12,21,34,.65)', 1, '4 3'); return g; };
+      GJN = cielOn() ? [dessine(1, 0, hs), dessine(0, 1, hs)] : (dessine(!!P.trait, fonce, P.trait ? hs : svg), null); jnCle = -1;
       B0 = []; { const r0 = m.getBoundingClientRect(); for (const o of m.querySelectorAll('.pn,.tools,.mo-lgb')) { if (o === $('pt') || o.hidden || !o.offsetWidth) continue; const r = o.getBoundingClientRect(); B0.push([r.left - r0.left - 4, r.top - r0.top - 4, r.right - r0.left + 4, r.bottom - r0.top + 4]); } }
       villes0(); peins(); }
+    // jour/nuit des traits de la carte « ciel » : hauteur du soleil au centre de la vue (même formule que le shader), par paliers de 5 %
+    let GJN = null, jnCle = -1;
+    function jnTraits() { if (!GJN || !VB) return; const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), [hu, de] = soleil(Date.parse(IX.run) + S.t * 36e5);
+      const lon = lo0 + (VB[0] + VB[2] / 2) / sc, la = Math.atan(Math.sinh((my(la1) - (VB[1] + VB[3] / 2) / sc) * Math.PI / 180)), ha = ((hu - 12) * 15 + lon) * Math.PI / 180;
+      const e = Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha), x = Math.max(0, Math.min(1, (e + .15) / .21)), jo = S.jn ? x * x * (3 - 2 * x) : 1, k = Math.round(jo * 20);
+      if (k === jnCle) return; jnCle = k; GJN[0].style.opacity = k / 20; GJN[1].style.opacity = 1 - k / 20; }
     let gV0 = null; const villes0 = () => { if (gV0) gV0.remove(); gV0 = villes(); };
     // villes (selon le réglage) : fixes pendant la lecture, au-dessus de tout ; le nom évite les encarts et, si possible, les lignes de l'instant affiché
     function villes() {
@@ -438,7 +449,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         c.font = '600 11.5px Geist, system-ui, sans-serif'; c.lineWidth = 3; c.strokeStyle = 'rgba(4,18,27,.85)'; c.fillStyle = '#fff'; c.strokeText(v, x, y + 9); c.fillText(v, x, y + 9); c.globalAlpha = 1; } }
     function peins() {
       if (!IX || !VB || fini) return; const t0 = performance.now(), t = S.t, a = Math.floor(t + 1e-6), b = Math.min(TMAX(), a + 1), u = b > a ? t - a : 0;
-      fond(a, b, u); traits(t, a, b, u); stats.images++; stats.ms += performance.now() - t0;
+      fond(a, b, u); traits(t, a, b, u); jnTraits(); stats.images++; stats.ms += performance.now() - t0;
       const ms = Date.parse(IX.run) + Math.round(t * 4) * 9e5, q = Math.round(t * 4) / 4, cle = S.p + q;
       if (cle !== tex) { tex = cle; const hm = paris(ms, { hour: '2-digit', minute: '2-digit' }).split(/\D+/), hh = `${hm[0]} h${hm[1] !== '00' ? ' ' + hm[1] : ''}`, e = Math.floor(q);
         $('cv').textContent = `${paris(ms, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hh}`; $('cr').textContent = `AROME +${e} h · heure de Paris`;
