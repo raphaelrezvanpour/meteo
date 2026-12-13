@@ -328,8 +328,8 @@ const satCorr = (c, s) => { const S = SATG; if (!S) return null; const now = Dat
   const bas = S.gok ? Math.min(o.b, o.r) : null, co = bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1), h0 = cl(Math.round((now - ms(0)) / 36e5), 0, N - 1);
   for (let k = h0; k <= Math.min(N - 1, h0 + 6); k++) { if ((s.r[k] || 0) >= .1) continue;   // pluie prévue : on n'y touche pas
     // la nuit, le satellite rate une bonne partie des nuages bas (vérifié contre la nébulosité des stations) : il peut alors ajouter des nuages, jamais en retirer
-    // de jour, il rate aussi des couches basses (ex. Chartreuse couverte vue « claire » le 13/12) : il ajoute librement des nuages, mais n'en retire qu'un quart de l'écart
-    const jr = jour(c, ms(k)), p = Math.exp(-(k - h0) / 2) * (jr ? 1 : .5), pr = jr ? p * .25 : 0; s.c[k] += (co - s.c[k]) * (co > s.c[k] ? p : pr); if (bas != null) s.cl[k] += (bas * 100 - s.cl[k]) * (bas * 100 > s.cl[k] ? p : pr); }
+    // de jour, l'observation prime sur la prévision (la Chartreuse « claire » du 13/12 au matin venait d'un bug de traitement, corrigé) ; la nuit, le satellite rate des nuages bas : il peut seulement en ajouter
+    const jr = jour(c, ms(k)), p = Math.exp(-(k - h0) / 2) * (jr ? 1 : .5), pr = jr ? p : 0; s.c[k] += (co - s.c[k]) * (co > s.c[k] ? p : pr); if (bas != null) s.cl[k] += (bas * 100 - s.cl[k]) * (bas * 100 > s.cl[k] ? p : pr); }
   return { t: S.t, c: co, b: bas }; };
 const DEMO = !(window.DATA_BASE || /github\.io$/.test(location.hostname)), MAINT = (src, d) => DEMO && src ? Date.parse(src) + d : Date.now();
 const dkm = (a1, o1, a2, o2) => Math.hypot((o2 - o1) * Math.cos((a1 + a2) * Math.PI / 360), a2 - a1) * 111.2;
