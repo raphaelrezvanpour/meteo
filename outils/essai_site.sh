@@ -4,9 +4,11 @@
 set -e
 R="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"
 T=$(mktemp -d); mkdir -p "$T/sortie"
-git fetch -q --depth 1 "$R" essai && git archive FETCH_HEAD site outils/assemble.py | tar -x -C "$T"
+git fetch -q --depth 1 "$R" essai && git archive FETCH_HEAD site outils/assemble.py | tar -x -C "$T"; V=$(git rev-parse --short FETCH_HEAD)
 if git fetch -q --depth 1 "$R" donnees-essai; then git archive FETCH_HEAD | tar -x -C "$T/sortie"; else echo "pas encore de prévisions d'essai : on reprend celles de la page principale"; git fetch -q --depth 1 "$R" donnees && git archive FETCH_HEAD | tar -x -C "$T/sortie"; fi
 (cd "$T" && python outils/assemble.py)
+# version dans l'adresse des scripts et feuilles de style (le commit du site) : une mise à jour est prise tout de suite, sans attendre le cache du navigateur (10 min)
+sed -i -E "s#(src|href)=\"([a-z0-9/]+\.(js|css))\"#\1=\"\2?v=$V\"#g" "$T/public/index.html"
 git fetch -q --depth 1 "$R" +radar:refs/essai/radar && git show refs/essai/radar:radar.json > "$T/public/d/radar.json" || echo "pas de radar"
 # satellite et AROME-PI : leur propre boucle (branche satpi) ; à défaut, ceux encore gardés sur la branche radar
 SP=refs/essai/radar; git fetch -q --depth 1 "$R" +satpi:refs/essai/satpi 2>/dev/null && SP=refs/essai/satpi; echo "satellite et AROME-PI : $SP"
