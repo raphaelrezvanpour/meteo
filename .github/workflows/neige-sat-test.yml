@@ -1,0 +1,26 @@
+name: Essai neige sol / nuages (satellite)
+# Manuel : compare les règles pour les nuages sans altitude de sommet (outils/neige_sat_test.py) et pousse les images sur la branche jetable essai-neige-sat.
+on:
+  workflow_dispatch:
+    inputs:
+      heures: { description: 'heures UTC, séparées par des virgules', required: false, default: '' }
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy h5py pyproj pillow opencv-python-headless requests eccodes eccodeslib
+      - run: python outils/neige_sat_test.py
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+          HEURES: ${{ inputs.heures }}
+      - if: always()
+        run: |
+          cd /tmp/out && git init -q -b essai-neige-sat && git add . && git -c user.name=bot -c user.email=bot@example.com commit -qm essai \
+            && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" essai-neige-sat || true
