@@ -1,0 +1,26 @@
+name: Essai cartes modèles
+# Manuel uniquement : extrait d'un run AROME 0,025° la pression mer, le géopotentiel 500 hPa, T850, pluie et vent (outils/cartes_modeles_extrait.py
+# de la branche donnée) et pousse les champs sur la branche jetable essai-cartes-modeles. Ne publie rien sur le site.
+on:
+  workflow_dispatch:
+    inputs:
+      branche: { description: 'branche du code', default: 'agent-cartes-modeles' }
+      script: { description: 'script à lancer', default: 'outils/cartes_modeles_extrait.py' }
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.branche }}' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests matplotlib eccodes eccodeslib
+      - run: python ${{ inputs.script }} 2>&1 | tee journal.txt
+      - if: always()
+        run: |
+          mkdir -p cartes_modeles && cp journal.txt cartes_modeles/ && cd cartes_modeles && git init -q -b r && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm essai
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:essai-cartes-modeles
