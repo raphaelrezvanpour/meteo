@@ -1261,3 +1261,6 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
 /* ordinateur : heure par heure à gauche, soleil / lune / air / fête en colonne à droite */
 .vd-duo{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:20px;align-items:stretch;margin-top:28px}.vd-duo>.vm-hh{margin-top:0;min-width:0}.vd-corps .vd-duo .vm-trio{grid-template-columns:1fr;gap:8px;margin-top:0}.vd-corps .vd-duo .vm-k{padding:10px 14px 11px}.vd-corps .vd-duo .vm-k strong{margin-top:2px}
 @media (max-width:1100px){.vd-duo{grid-template-columns:minmax(0,1fr)}.vd-corps .vd-duo .vm-trio{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* ordinateur : badge pluie-neige à côté du temps, comme sur mobile */
+.vd-ciel .vm-cll{gap:6px 10px}.vd-ciel .vm-lpi{font-size:14px;padding:6px 11px;gap:5px}.vd-ciel .vm-lpi svg{width:15px;height:15px}
