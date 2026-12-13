@@ -2,7 +2,7 @@
    window.CIELV = { html(kind, lum, {h}), picto(kind, lum), css(), kind(icon, cc), lum(now, lever, coucher) } */
 (function () {
   'use strict';
-  var W = 390, MH = 84, AM = '#F2A21C';
+  var W = 390, MH = 84, PMH = 100, AM = '#F2A21C';
   var KINDS = ['soleil', 'passages', 'eclaircies', 'averses', 'averses_neige', 'couvert', 'brouillard', 'pluie', 'orage', 'neige', 'mele'];
 
   // couverture nuageuse (0 = ciel bleu, 1 = tout gris)
@@ -198,7 +198,9 @@
 
 
   // ---------- grand écran : panorama dessiné (plans successifs, du lointain bleuté au premier plan sombre) ----------
-  function panorama(kind, lum0, w, hp, gid) {
+  // wv : largeur affichée ; wd : largeur dessinée (petit écran : on dessine le panorama du grand écran et on n'en montre que le centre, pour garder les mêmes silhouettes)
+  function panorama(kind, lum0, wv, hp, gid, wd, xa) {
+    var w = Math.max(wv, wd || 0), x0 = xa != null ? Math.min(xa, w - wv) : (w - wv) / 2;
     var lum = cielLum(kind, lum0), P = palette(kind, lum), a = Math.min(.92, voile(kind, lum) * 1.1);
     var tc = lum === 'aube' ? [40, 22, 52] : [10, 22, 46], C = {};
     ['far', 'mid', 'front', 'snow', 'mist'].forEach(function (x) { C[x] = mixA(rgb(P[x]), tc, a); });
@@ -233,7 +235,7 @@
     }
     var L1 = crete(hp * .42, hp * .5, Math.round(w / 240), true, 1.6, 7), L2 = crete(hp * .58, hp * .42, Math.round(w / 330), true, 1.2, 8),
       L3 = crete(hp * .74, hp * .2, Math.round(w / 260), false, .5, 12), L4 = crete(hp * .9, hp * .1, Math.round(w / 300), false, .3, 14);
-    var s = '<svg width="' + w + '" height="' + hp + '" viewBox="0 0 ' + w + ' ' + hp + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + hp + 'px;display:block;overflow:hidden"><defs>';
+    var s = '<svg width="' + wv + '" height="' + hp + '" viewBox="' + f1(x0) + ' 0 ' + wv + ' ' + hp + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + hp + 'px;display:block;overflow:hidden"><defs>';
     s += '<filter id="' + gid + 'M" x="-5%" y="-200%" width="110%" height="500%"><feGaussianBlur stdDeviation="9"/></filter>';
     [['a', far2], ['b', C.far], ['c', mid2], ['d', C.front]].forEach(function (g, j) {
       var top = g[1]; // aplats unis : pas de dégradé qui ferait des bandes
@@ -536,7 +538,7 @@
     kind = okKind(kind); lum = okLum(lum);
     var h = Math.max(120, Math.round((opt && opt.h) || 470));
     var gid = 'cv' + Math.random().toString(36).slice(2, 8), w = Math.max(W, Math.round((opt && opt.w) || W));
-    if (w === W) return ciel(kind, lum, W, h, gid) + (function (d) { return d === 'mer' ? panoMerM(kind, lum, W, 96, gid + 'm') : d === 'plaine' ? panoPlaine(kind, lum, W, 92, gid + 'm') : d === 'ville' ? panoVille(kind, lum, W, 92, gid + 'm') : montagnes(kind, lum, W, MH, gid + 'm'); })((opt && opt.decor) || new URLSearchParams(location.search).get('decor')) + brume(kind, lum);
+    if (w === W) return ciel(kind, lum, W, h, gid) + (function (d) { return d === 'mer' ? panoMerM(kind, lum, W, 96, gid + 'm') : d === 'plaine' ? panoPlaine(kind, lum, W, 92, gid + 'm') : d === 'ville' ? panoVille(kind, lum, W, 92, gid + 'm') : panorama(kind, lum, W, PMH, gid + 'm', 1000, 590); })((opt && opt.decor) || new URLSearchParams(location.search).get('decor')) + brume(kind, lum);
     // grand écran : ciel dessiné à la vraie largeur, massifs répétés (le 2ᵉ retourné) sans étirer leurs silhouettes
     var dec = (opt && opt.decor) || new URLSearchParams(location.search).get('decor');
     return ciel(kind, lum, w, h, gid) + (dec === 'mer' ? panoMer(kind, lum, w, 140, gid + 'p') : dec === 'plaine' ? panoPlaine(kind, lum, w, 130, gid + 'p') : dec === 'ville' ? panoVille(kind, lum, w, 130, gid + 'p') : panorama(kind, lum, w, Math.round((opt && opt.hp) || 130), gid + 'p')) + brume(kind, lum);
