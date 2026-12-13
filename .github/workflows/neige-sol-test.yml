@@ -1,0 +1,25 @@
+name: Essai neige au sol (agent, jetable)
+# Manuel : lance un script d'essai de la branche agent-neige-sol (bulletins d'avalanche passés, météo passée, mélange de modèles) ; résultat en artefact, ne pousse rien.
+on:
+  workflow_dispatch:
+    inputs:
+      cmd: { description: 'commande à lancer', default: 'python outils/neige_sol_test.py' }
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: agent-neige-sol }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - run: mkdir -p neige_sol && (${{ inputs.cmd }}) 2>&1 | tee neige_sol/sortie.txt
+        shell: bash
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: neige-sol, path: neige_sol/ }
