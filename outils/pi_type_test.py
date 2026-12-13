@@ -1,34 +1,35 @@
-"""Essai (journal seulement) : champs « type de précipitation » d'AROME-PI. Pour chaque code de PRECIPITATION_TYPE_15_MIN :
-nombre de points, part de neige (neige / total sur 15 min), position moyenne ; + quelques villes. Ne publie rien."""
-import os, sys, datetime as dt, numpy as np
+"""Essai (journal seulement) : champs AROME-PI utiles au type de précipitation partout, même sans pluie prévue.
+TPW_27315 / 27415 / 27465 _HEIGHT = altitude de l'iso 0 / 1 / 1,5 °C du thermomètre mouillé (theta'w) ; WETB = thermomètre mouillé près du sol.
+Affiche, pour quelques villes et sommets, les valeurs à +15 min et +2 h, pour savoir si ces altitudes sont comptées depuis la mer ou depuis le sol. Ne publie rien."""
+import os, sys, numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 import aromepi as A
+def grille2(c, t, extra=()):
+    import eccodes as ec
+    r = A.get(('/GetCoverage', [('service', 'WCS'), ('version', '2.0.1'), ('coverageid', c), ('format', 'application/wmo-grib'),
+                              ('subset', f'time({t})'), ('subset', 'lat(41.8,51.6)'), ('subset', 'long(-12,10)'), *[('subset', x) for x in extra]]))
+    if r is None or r.status_code != 200 or r.content[:4] != b'GRIB': raise RuntimeError(f'{getattr(r, "status_code", "?")} {getattr(r, "text", "")[:160]}')
+    g = ec.codes_new_from_message(r.content); k = lambda n: ec.codes_get(g, n); ni, nj = k('Ni'), k('Nj')
+    v = ec.codes_get_values(g).reshape(nj, ni).astype('f4'); mv = k('missingValue'); v[v >= mv - 1] = np.nan
+    la0, lo0, dj, di = k('latitudeOfFirstGridPointInDegrees'), k('longitudeOfFirstGridPointInDegrees'), k('jDirectionIncrementInDegrees'), k('iDirectionIncrementInDegrees')
+    sj = 1 if k('jScansPositively') else -1; lo0 -= 360 * (lo0 > 180); ec.codes_release(g); return v, la0, lo0, dj * sj, di
 run = A.dernier_complet(None); print('run', A.iso(run), flush=True)
-V = {'Besançon': (47.25, 5.99), 'Dijon': (47.27, 5.09), 'Bourges': (47.06, 2.36), 'Pontarlier': (46.93, 6.32), 'Clermont': (45.79, 3.15), 'Paris': (48.85, 2.35), 'Mâcon': (46.29, 4.79)}
-for t in (3600, 7200, 10800, 18000):
+V = {'Paris (35 m)': (48.85, 2.35), 'Dijon (245 m)': (47.27, 5.09), 'Besançon (250 m)': (47.25, 5.99), 'Pontarlier (840 m)': (46.93, 6.32), 'Grenoble (210 m)': (45.19, 5.72),
+     'St-Pierre-de-Chartreuse (900 m)': (45.34, 5.81), 'Chamrousse (1700 m)': (45.11, 5.88), 'Clermont (330 m)': (45.79, 3.15), 'Puy de Dôme (1465 m)': (45.77, 2.96),
+     'Mont Blanc (4800 m)': (45.83, 6.86), 'Strasbourg (140 m)': (48.58, 7.75), 'Brest (40 m)': (48.39, -4.49)}
+for t in (900, 7200):
     print(f'\n== +{t // 60} min', flush=True)
     G = {}
-    for n, c in (('type', A.cid('PRECIPITATION_TYPE_15_MIN__GROUND_OR_WATER_SURFACE', run)), ('sev', A.cid('SEVERE_PRECIPITATION_TYPE_15_MIN__GROUND_OR_WATER_SURFACE', run)),
-                 ('fzn', A.cid('PRECIPITATION_FZN_GROUND__GROUND_OR_WATER_SUFACE', run)), ('neige', A.cid('TOTAL_SNOW_PRECIPITATION__GROUND_OR_WATER_SURFACE', run, 'PT15M')),
-                 ('solide', A.cid('SOLID_PRECIPITATION__GROUND_OR_WATER_SURFACE', run, 'PT15M')), ('tot', A.cid(A.CUMUL, run, 'PT15M'))):
-        try: G[n] = A.grille(c, t)
-        except Exception as e: print(' ', n, 'indisponible', repr(e)[:150], flush=True)
-    if 'type' not in G: continue
-    ty, la0, lo0, dj, di = G['type']; nj, ni = ty.shape
-    LA = la0 + dj * np.arange(nj)[:, None] + 0 * ty; LO = lo0 + di * np.arange(ni)[None, :] + 0 * ty
-    tot = G['tot'][0] if 'tot' in G and G['tot'][0].shape == ty.shape else None
-    ne = G['neige'][0] if 'neige' in G and G['neige'][0].shape == ty.shape else None
-    so = G['solide'][0] if 'solide' in G and G['solide'][0].shape == ty.shape else None
-    fz = G['fzn'][0] if 'fzn' in G and G['fzn'][0].shape == ty.shape else None
-    for k in np.unique(ty[np.isfinite(ty)]):
-        m = ty == k; s = f'  code {k:g} : {int(m.sum())} pts, lat {LA[m].mean():.2f} long {LO[m].mean():.2f}'
-        if tot is not None: s += f' ; total moyen {np.nanmean(tot[m]):.3f} mm'
-        if tot is not None and ne is not None: p = m & (tot > .02); s += f' ; part neige {np.nansum(ne[p]) / max(np.nansum(tot[p]), 1e-6):.2f}'
-        if tot is not None and so is not None: p = m & (tot > .02); s += f' ; part solide {np.nansum(so[p]) / max(np.nansum(tot[p]), 1e-6):.2f}'
-        if fz is not None: s += f' ; fzn moyen {np.nanmean(fz[m]):.3f} max {np.nanmax(fz[m]):.3f}'
+    for n, nom, ex in (('iso0', 'TPW_27315_HEIGHT__LEVEL_OF_ADIABATIC_CONDENSATION', ()), ('iso1', 'TPW_27415_HEIGHT__LEVEL_OF_ADIABATIC_CONDENSATION', ()),
+                   ('iso15', 'TPW_27465_HEIGHT__LEVEL_OF_ADIABATIC_CONDENSATION', ()), ('tw', 'WETB_TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND', ('height(2)',)),
+                   ('tpw850', 'TPW__ISOBARIC_SURFACE', ('pressure(850)',)), ('t2', 'TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND', ('height(2)',))):
+        try:
+            c = A.cid(nom, run); G[n] = grille2(c, t, ex)
+            v = G[n][0]; v = v - 273.15 * (np.nanmean(v) > 200); G[n] = (v, *G[n][1:]); print(f'  {n:6s} ok, forme {v.shape}, min {np.nanmin(v):.1f} max {np.nanmax(v):.1f} moyenne {np.nanmean(v):.1f} ; id {c[:120]}', flush=True)
+        except Exception as e: print(f'  {n:6s} indisponible : {repr(e)[:200]}', flush=True)
+    for nv, (la, lo) in V.items():
+        s = f'  {nv:32s}'
+        for n, g in G.items():
+            v, la0, lo0, dj, di = g; j, i = int(round((la - la0) / dj)), int(round((lo - lo0) / di))
+            if 0 <= j < v.shape[0] and 0 <= i < v.shape[1]: s += f' {n} {v[j, i]:8.1f}'
         print(s, flush=True)
-    if 'sev' in G: print('  codes « sévère » :', {float(k): int((G['sev'][0] == k).sum()) for k in np.unique(G['sev'][0][np.isfinite(G['sev'][0])])}, flush=True)
-    if fz is not None: print('  fzn : valeurs', np.unique(np.round(fz[np.isfinite(fz)], 3))[:20], flush=True)
-    for n, (la, lo) in V.items():
-        j, i = int(round((la - la0) / dj)), int(round((lo - lo0) / di))
-        print(f'  {n:11s} type {ty[j, i]:g}' + (f' tot {tot[j, i]:.2f}' if tot is not None else '') + (f' neige {ne[j, i]:.2f}' if ne is not None else '') + (f' fzn {fz[j, i]:.2f}' if fz is not None else ''), flush=True)
