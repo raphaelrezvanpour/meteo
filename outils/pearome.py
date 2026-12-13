@@ -32,20 +32,21 @@ GLA0, GLO0, GPAS, GNJ, GNI = 51.1, -5.1, .1, 99, 148   # même grille que pi/lpn
 iso = lambda t: t.strftime('%Y-%m-%dT%H:%MZ')
 ICI = os.path.dirname(os.path.abspath(__file__))
 
-_verrou, _dernier, NREQ = threading.Lock(), [0.], [0]
-def get(chemin, params, n=4):
-    """Une requête WCS, au plus ~85 par minute (limite de la clé : 100 / min, partagée avec les autres boucles)."""
+_verrou, _dernier, NREQ, ERR = threading.Lock(), [0.], [0], {}
+ECART = float(os.environ.get('PEAROME_ECART', '1.2'))   # s entre deux requêtes : ~50 / min, la clé (100 / min) sert aussi au radar et à AROME-PI
+def get(chemin, params, n=6):
+    """Une requête WCS ; réessaie sur 429 (trop de requêtes) et 5xx."""
     for e in range(n):
         with _verrou:
-            d = _dernier[0] + .7 - time.time()
+            d = _dernier[0] + ECART - time.time()
             if d > 0: time.sleep(d)
             _dernier[0] = time.time(); NREQ[0] += 1
         try:
             r = requests.get(API + chemin, params=params, headers=HD, timeout=90)
-            if r.status_code == 429: time.sleep(10 + 10 * e); continue
-            if r.status_code >= 500: time.sleep(3 + 3 * e); continue
+            if r.status_code == 429 or r.status_code >= 500:
+                ERR[r.status_code] = ERR.get(r.status_code, 0) + 1; time.sleep((10 if r.status_code == 429 else 3) * (e + 1)); continue
             return r
-        except requests.RequestException as x: print('  PE-AROME réseau :', repr(x)[:120], flush=True); time.sleep(3 + 3 * e)
+        except requests.RequestException as x: ERR['réseau'] = ERR.get('réseau', 0) + 1; print('  PE-AROME réseau :', repr(x)[:120], flush=True); time.sleep(3 + 3 * e)
     return None
 
 cid = lambda champ, run: f'{champ}___{run:%Y-%m-%dT%H.%M.%SZ}'
@@ -113,6 +114,11 @@ def dernier_run():
         if len(e1) >= 40: return run, e1, e2
     return None, [], []
 
+# points de contrôle (journal) : quelques villes et des sommets, pour vérifier pluie et neige séparément
+DPTS = [('Paris', 48.857, 2.352), ('Grenoble', 45.19, 5.72), ('Lyon', 45.764, 4.835), ('Strasbourg', 48.573, 7.75), ('Brest', 48.39, -4.486),
+        ('Chamonix', 45.924, 6.87), ('Val Thorens', 45.298, 6.58), ('Le Lautaret', 45.035, 6.405), ('Pic du Midi', 42.936, 0.142), ('Grand Ballon', 47.901, 7.098)]
+DLA, DLO, DIAG = np.array([x[1] for x in DPTS]), np.array([x[2] for x in DPTS]), {}
+
 def main():
     D = sys.argv[1] if len(sys.argv) > 1 else 'pearome'; os.makedirs(D, exist_ok=True); t0 = time.time()
     run, e1, e2 = dernier_run()
@@ -132,6 +138,7 @@ def main():
                 q, *gq = champ(cid(NEIGE, run), t)
                 if q.shape != p.shape: q = None
             except Exception as x: print('  neige', t // 3600, 'h :', repr(x)[:150], flush=True)
+        DIAG[t] = (echant(p, *g[:4], DLA, DLO), echant(q, *gq[:4], DLA, DLO) if q is not None else None, echant(lisse(p, 2.), *g[:4], DLA, DLO))
         stats.append((t // 3600, float(np.nanmax(p)), float(np.nanmean(p > 0)), float(np.nanmax(q)) if q is not None else -1))
         x = np.fmax(p, q) if q is not None else p
         s = lisse(x, 2.); V_[i] = echant(s, *g[:4], la, lo); G[i] = echant(s, *g[:4], gla, glo)
@@ -150,6 +157,12 @@ def main():
     taille = os.path.getsize(f'{D}/pearome.json'); import gzip; gz = len(gzip.compress(open(f'{D}/pearome.json', 'rb').read()))
     print(f'PE-AROME publié : run {iso(run)}, {n} fenêtres de 3 h ({o["t0"]} ...), {len(V)} villes, grille {GNJ}x{GNI} x {len(gh)} ; '
           f'{taille // 1024} Ko ({gz // 1024} Ko compressé) ; {NREQ[0]} requêtes en {round(time.time() - t0)} s', flush=True)
+    print('  erreurs (réessayées) :', ERR or 'aucune', flush=True)
+    for k, (nom, _, _) in enumerate(DPTS):
+        ts = sorted(DIAG); f = lambda a: '-' if a is None or not np.isfinite(a[k]) else str(int(round(a[k])))
+        print(f'  contrôle {nom:13s} pluie brute ' + ' '.join(f(DIAG[t][0]) for t in ts[::2]), flush=True)
+        print(f'  contrôle {nom:13s} pluie lissée' + ' '.join(f(DIAG[t][2]) for t in ts[::2]), flush=True)
+        print(f'  contrôle {nom:13s} neige brute ' + ' '.join(f(DIAG[t][1]) for t in ts[::2]), flush=True)
     for vid in ('paris', 'grenoble', 'brest', 'lyon', 'marseille', 'strasbourg'):
         if vid in o['villes']: print(' ', vid, o['villes'][vid], flush=True)
 
