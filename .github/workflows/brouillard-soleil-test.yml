@@ -1,0 +1,24 @@
+name: Essai brouillard et soleil (agent)
+# Manuel uniquement : lance un script d'essai (outils/<script>) de la branche donnée ; résultats dans le journal. Ne publie rien sur le site.
+on:
+  workflow_dispatch:
+    inputs:
+      branche: { description: 'branche du code', default: 'agent-brouillard-soleil' }
+      script: { description: 'script dans outils/', default: 'brouillard_decouverte.py' }
+      args: { description: 'arguments', required: false, default: '' }
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.branche }}' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - run: git fetch -q --depth 1 origin historique && git show origin/historique:obs/dernieres.json.gz > /tmp/obs.json.gz && git show origin/historique:obs/stations.csv > /tmp/stations.csv || true
+      - run: python outils/${{ inputs.script }} ${{ inputs.args }}
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
