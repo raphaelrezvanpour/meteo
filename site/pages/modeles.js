@@ -82,9 +82,12 @@
     const TMAX = () => IX.echeances[IX.echeances.length - 1];
     const TMIN = () => Math.max(IX.echeances[0], Math.min(TMAX(), Math.ceil((Date.now() - Date.parse(IX.run)) / 9e5 - .02) / 4));   // quart d'heure suivant, comme la page Prévision
     const FLC = p => p === 'pmer' ? 'precip' : p, champs = () => [...new Set(PARS[S.p].lignes.map(l => l[0]))];
-    const chargeL = h => LP[h] || (LP[h] = fetch(`${BASE}lignes_h${pad(h)}.json${VQ}`).then(r => r.json()).then(j => (L[h] = j)).catch(e => { delete LP[h]; throw e; }));
-    const chargeV = h => VP[h] || (VP[h] = fetch(`${BASE}vent_h${pad(h)}.json${VQ}`).then(r => r.ok ? r.json() : []).catch(() => []).then(j => (VENT[h] = j)));
-    const chargeI = (c, h) => IP[c + h] || (IP[c + h] = fetch(`${BASE}iso_${c}_h${pad(h)}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => (ISO[c + h] = new Int16Array(b))).catch(e => { delete IP[c + h]; throw e; }));
+    // une donnée de l'heure affichée arrive après l'image (lignes, centres A/D, flèches) : on repeint, et on replace les villes autour des nouvelles lignes
+    let rafF = 0, vilF = 0; const frais = (h, vil) => { if (fini || !IX || S.p === 'cumul' || Math.abs(h - S.t) >= 2) return; vilF |= vil; if (rafF) return;
+      rafF = requestAnimationFrame(() => { rafF = 0; if (vilF && !geste && VB) villes0(); vilF = 0; if (!S.play) peins(); }); };
+    const chargeL = h => LP[h] || (LP[h] = fetch(`${BASE}lignes_h${pad(h)}.json${VQ}`).then(r => r.json()).then(j => { L[h] = j; frais(h, 0); return j; }).catch(e => { delete LP[h]; throw e; }));
+    const chargeV = h => VP[h] || (VP[h] = fetch(`${BASE}vent_h${pad(h)}.json${VQ}`).then(r => r.ok ? r.json() : []).catch(() => []).then(j => { VENT[h] = j; frais(h, 0); return j; }));
+    const chargeI = (c, h) => IP[c + h] || (IP[c + h] = fetch(`${BASE}iso_${c}_h${pad(h)}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { const z = ISO[c + h] = new Int16Array(b); if (champs().includes(c)) frais(h, 1); return z; }).catch(e => { delete IP[c + h]; throw e; }));
     function chargeF(p) { const c = FLC(p); if (FLX[c] !== undefined || !(IX.flux && IX.flux.cartes.includes(c))) return; FLX[c] = null;   // un fichier par carte : toutes les paires d'heures
       const im = new Image(); im.src = `${BASE}flux_${c}.webp${VQ}`; im.decode().then(() => { FLX[c] = im; peins(); }).catch(() => { delete FLX[c]; }); }
     function image(p, h) { const q = p + '|' + h; let o = IMG.get(q); if (o) return o;
