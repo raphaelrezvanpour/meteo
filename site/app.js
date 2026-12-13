@@ -93,8 +93,8 @@ function serie(c) {
     s.say = s.say.replace('§SEC§', i < 0 ? 'pas de pluie en vue' : i + 1 <= 4 ? `pas de pluie avant ${L[i].p.j}` : 'sec pour plusieurs jours'); }
   return (CACHE[c.id] = s);
 }
-// TNOW : instant présent sur la frise (au quart d'heure inférieur) ; t = 0 est l'heure ronde la plus proche (T0), la carte de prévision démarre donc à l'heure qu'il est vraiment
-const TNOW = () => T0 == null ? 0 : cl(Math.floor((Date.now() - T0) / 9e5) / 4, -.75, .5);
+// TNOW : instant présent sur la frise (au quart d'heure suivant) ; t = 0 est l'heure ronde la plus proche (T0), la carte de prévision démarre donc à l'heure qu'il est vraiment
+const TNOW = () => T0 == null ? 0 : cl(Math.ceil((Date.now() - T0) / 9e5 - .02) / 4, -.75, .75);   // quart d'heure suivant (10 h 40 -> 10 h 45 ; choix de Raph)
 const clock = t => { const m = RADV(t) ? (RM.k === 'sat' ? satProche(t) - T0 : Math.round(t * 12) * 3e5) : PIQ(t) || t < 1 ? Math.round(t * 4) * 9e5 : Math.round(t * 2) * 18e5, q = new Date(T0 + m), p = paris(+q); return [MAJ(p.j), p.h + NB + 'h' + NB + String(q.getUTCMinutes()).padStart(2, '0')]; };
 
 /* ---------- petits outils ---------- */
@@ -157,7 +157,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto }) {
       if (!m.auto || A.user || !A.vis || TM.on || m.drag || m.rad || calme || sobre || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); majAuto(x => x + 1); } return null; }
       const t0 = m.t, t1 = Math.min(TMAX(), t0 + 12); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; }
       if (A.fin) { A.fin += dt; A.f = cl((A.fin - .9) / .35, 0, 1); if (A.fin >= 1.25) { A.t = t0; A.fin = 0; A.ret = 1e-6; } }
-      else { const r = piPret(A.t + dt * 2 * PIV(A.t)); A.t += dt * 2 * PIV(A.t) * (r === 2 ? 1 : r === 1 ? .5 : 0); if (A.t >= t1) { A.t = t1; A.fin = 1e-6; } if (A.ret) { A.ret += dt; A.f = 1 - cl(A.ret / .4, 0, 1); if (A.ret >= .4) A.ret = 0; } else A.f = 0; }
+      else { const r = piPret(A.t + dt * PIV(A.t)); A.t += dt * PIV(A.t) *   /* animation automatique de l'accueil : 1 h par seconde (2 fois moins vite qu'avant, choix de Raph) */ (r === 2 ? 1 : r === 1 ? .5 : 0); if (A.t >= t1) { A.t = t1; A.fin = 1e-6; } if (A.ret) { A.ret += dt; A.f = 1 - cl(A.ret / .4, 0, 1); if (A.ret >= .4) A.ret = 0; } else A.f = 0; }
       const hh = Math.round(A.t * 4); if (hh !== hAff) { hAff = hh; ecrit(clock(A.t).join(' '), A.t - t0 < .5 ? 'Maintenant, selon la prévision' : 'Prévision'); }
       return A.t; };
     const loop = () => { id = requestAnimationFrame(loop); const m = live.current, xa = enAuto(m, performance.now()), x = TM.on ? TM.t : xa != null ? xa : m.t, [W, H] = m.sz, dp = Math.min(TM.on || m.drag ? 1 : 1.5, devicePixelRatio || 1);
