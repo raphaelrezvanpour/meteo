@@ -1555,3 +1555,15 @@ body.accb .top .find{visibility:hidden}   /* la recherche est dans le choix de l
   .acc-C .acc-flot{flex:1;margin:0;padding:28px;box-shadow:0 14px 40px rgba(8,18,40,.12)}.acc-C h1{font-size:40px}
 }
 @media(min-width:901px) and (max-width:1300px){.acc-in,.acc-corps,.acc-C .acc-hero{padding-left:28px;padding-right:28px}}
+/* accord pour les cookies (embelliemeteo.com seulement) : carte en bas, sans bloquer la page ; au-dessus de la barre de navigation sur mobile */
+.ck{position:fixed;z-index:60;right:24px;bottom:24px;width:min(420px,calc(100vw - 48px));padding:18px 20px 14px;border-radius:14px;background:#fff;color:var(--k);border:1px solid var(--li);box-shadow:0 10px 34px rgba(12,21,34,.18);font-size:14px;line-height:1.45;outline:none}
+.ck-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px}.ck h2{font-size:17px;letter-spacing:-.01em}
+.ck-x{flex:none;width:36px;height:36px;margin:-8px -10px 0 0;border:0;border-radius:50%;background:none;color:var(--mu);font-size:16px}.ck-x:hover{background:#F2F5F8}
+.ck p{color:#3E4B5A}.ck-e{margin-top:6px}.ck-e b{color:var(--k)}
+.ck-b{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 8px}
+.ck-b button{height:44px;padding:0 12px;border:0;border-radius:10px;background:var(--bl);color:#fff;font-weight:600;font-size:15px;white-space:nowrap}.ck-b button:hover{background:#0A4FD0}
+.ck-p{display:inline-block;padding:4px 0;color:var(--bl);font-weight:600;text-decoration:none}.ck-p:hover{text-decoration:underline}
+.pd-ck{padding:5px 0;border:0;background:none;color:#D5DDEA;font-size:inherit;text-align:left}.pd-ck:hover{color:#fff;text-decoration:underline}
+.jur-ck{padding:0;border:0;background:none;color:var(--bl);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:900px){.ck{left:10px;right:10px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom));padding:14px 16px 10px}.ck h2{font-size:16px}.pd-ck{padding:8px 0}}
+@media print{.ck{display:none}}
