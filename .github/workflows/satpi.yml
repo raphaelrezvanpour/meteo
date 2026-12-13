@@ -1,0 +1,73 @@
+name: Satellite et AROME-PI
+# Boucle à part du radar (qui reste rapide) : nuages vus par satellite (EUMETSAT) et pluie au quart d'heure AROME-PI -> branche satpi ;
+# le site (outils/essai_site.sh) prend satellite et AROME-PI sur satpi. Chaque passage relance le suivant (toutes les 5 min).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+concurrency:
+  group: satpi
+  cancel-in-progress: false
+jobs:
+  satpi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy h5py pyproj pillow opencv-python-headless requests eccodes eccodeslib
+      - name: Reprendre le radar (pour caler les nuages sur ses images) et l'état précédent du satellite et d'AROME-PI
+        run: |
+          mkdir -p radar && (git fetch -q --depth 1 origin radar && git archive FETCH_HEAD | tar -x -C radar) || true
+          rm -rf radar/sat radar/satn radar/pi radar/sat.json radar/sat.webp radar/pi.json
+          if git fetch -q --depth 1 origin satpi; then git archive FETCH_HEAD | tar -x -C radar; else git fetch -q --depth 1 origin radar && git archive FETCH_HEAD sat satn pi sat.json sat.webp pi.json 2>/dev/null | tar -x -C radar || true; fi
+      - name: Nuages vus par satellite (EUMETSAT, EUMETView)
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python outils/satellite.py radar
+      - name: Pluie au quart d'heure AROME-PI (seulement quand un nouveau run complet est publié)
+        continue-on-error: true
+        timeout-minutes: 6
+        run: if python outils/aromepi.py radar --nouveau; then python outils/aromepi.py radar; fi
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Publier sur la branche satpi
+        run: |
+          mkdir -p /tmp/sp && cd radar && cp -a sat satn pi /tmp/sp/ 2>/dev/null || true
+          for f in sat.json sat.webp pi.json sat_base.npz satn_fl_cache.npz; do [ -f "$f" ] && cp "$f" /tmp/sp/; done
+          cd /tmp/sp && git init -q -b satpi && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Satellite et AROME-PI $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" satpi:satpi
+      - name: Reconstruire le site
+        run: |
+          rm -rf radar; git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- site outils
+          git fetch -q --depth 1 origin donnees && mkdir -p sortie && git archive FETCH_HEAD | tar -x -C sortie
+          python outils/assemble.py && bash outils/essai_site.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: public }
+      - id: dep
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.dep.outcome == 'failure'
+        run: sleep 45
+      - if: steps.dep.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Relancer dans 5 min
+        if: always()
+        run: |
+          s=$(python3 -c "import time; n=time.time(); c=300; o=90; t=(n//c)*c+o; t=t+c if t-n<45 else t; print(int(max(0,t-n-25)))")
+          echo "relance dans $s s"; sleep $s && gh workflow run satpi.yml --ref main --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}

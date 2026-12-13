@@ -7,16 +7,19 @@ T=$(mktemp -d); mkdir -p "$T/sortie"
 git fetch -q --depth 1 "$R" essai && git archive FETCH_HEAD site outils/assemble.py | tar -x -C "$T"
 if git fetch -q --depth 1 "$R" donnees-essai; then git archive FETCH_HEAD | tar -x -C "$T/sortie"; else echo "pas encore de prévisions d'essai : on reprend celles de la page principale"; git fetch -q --depth 1 "$R" donnees && git archive FETCH_HEAD | tar -x -C "$T/sortie"; fi
 (cd "$T" && python outils/assemble.py)
-git fetch -q --depth 1 "$R" radar && git show FETCH_HEAD:radar.json > "$T/public/d/radar.json" || echo "pas de radar"
+git fetch -q --depth 1 "$R" +radar:refs/essai/radar && git show refs/essai/radar:radar.json > "$T/public/d/radar.json" || echo "pas de radar"
+# satellite et AROME-PI : leur propre boucle (branche satpi) ; à défaut, ceux encore gardés sur la branche radar
+SP=refs/essai/radar; git fetch -q --depth 1 "$R" +satpi:refs/essai/satpi 2>/dev/null && SP=refs/essai/satpi; echo "satellite et AROME-PI : $SP"
+git fetch -q --depth 1 "$R" radar
 git show FETCH_HEAD:pluie1h.json > "$T/public/d/pluie1h.json" 2>/dev/null || { rm -f "$T/public/d/pluie1h.json"; echo "pas de pluie dans l’heure"; }
 # nuages vus par satellite (EUMETSAT, branche radar) : sat.json, sat.webp, images d'affichage sat/ et nuages observés au format des cartes satn/
-if git show FETCH_HEAD:sat.json > "$T/public/d/sat.json" 2>/dev/null; then
-  git show FETCH_HEAD:sat.webp > "$T/public/d/sat.webp" 2>/dev/null || rm -f "$T/public/d/sat.webp"
-  for x in sat satn; do rm -rf "$T/public/d/$x"; git archive FETCH_HEAD $x 2>/dev/null | tar -x -C "$T/public/d" 2>/dev/null || echo "pas de $x/"; done
+if git show $SP:sat.json > "$T/public/d/sat.json" 2>/dev/null; then
+  git show $SP:sat.webp > "$T/public/d/sat.webp" 2>/dev/null || rm -f "$T/public/d/sat.webp"
+  for x in sat satn; do rm -rf "$T/public/d/$x"; git archive $SP $x 2>/dev/null | tar -x -C "$T/public/d" 2>/dev/null || echo "pas de $x/"; done
 else rm -f "$T/public/d/sat.json"; echo "pas de satellite"; fi
 # pluie au quart d'heure AROME-PI (branche radar, outils/aromepi.py) : pi.json + images et mouvement pi/
 rm -rf "$T/public/d/pi" "$T/public/d/pi.json"
-if git show FETCH_HEAD:pi.json > "$T/public/d/pi.json" 2>/dev/null; then git archive FETCH_HEAD pi 2>/dev/null | tar -x -C "$T/public/d" 2>/dev/null || { rm -rf "$T/public/d/pi.json" "$T/public/d/pi"; echo "pas d'images AROME-PI"; }
+if git show $SP:pi.json > "$T/public/d/pi.json" 2>/dev/null; then git archive $SP pi 2>/dev/null | tar -x -C "$T/public/d" 2>/dev/null || { rm -rf "$T/public/d/pi.json" "$T/public/d/pi"; echo "pas d'images AROME-PI"; }
 else rm -f "$T/public/d/pi.json"; echo "pas d'AROME-PI"; fi
 # relevés frais (toutes les 15 min, branche radar) : remplacent ceux du pipeline 3 h s'ils sont plus récents
 if git show FETCH_HEAD:obs.json > "$T/obs_frais.json" 2>/dev/null; then python3 - "$T/obs_frais.json" "$T/public/d/obs.json" <<'PY' || true

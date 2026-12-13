@@ -46,36 +46,6 @@ jobs:
           if [ "$(date -u +%M)" -lt 15 ] || [ ! -f radar/skiradar.json ]; then python outils/skiradar.py || true; else echo "SkiRadar : pas cette fois (une fois par heure)"; fi
         env:
           SKIRADAR_SORTIE: radar/skiradar.json
-      # passe rapide : le radar en ligne tout de suite, sans attendre le satellite ni AROME-PI (qui peut prendre 2 à 3 min une fois par heure)
-      - name: Publier sur la branche radar (passe rapide)
-        run: |
-          rm -rf /tmp/rb && cp -a radar /tmp/rb && cd /tmp/rb && rm -rf .git && git init -q -b radar && git add -A
-          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Radar $(date -u +%FT%H:%MZ) (rapide)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" radar:radar
-      - name: Reconstruire le site (passe rapide)
-        run: |
-          rm -rf /tmp/sr && mkdir /tmp/sr && git archive HEAD | tar -x -C /tmp/sr && cp -a .git /tmp/sr/.git && cd /tmp/sr
-          rm -rf radar prevision; git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- site outils
-          git fetch -q --depth 1 origin donnees && mkdir -p sortie && git archive FETCH_HEAD | tar -x -C sortie
-          python outils/assemble.py && bash outils/essai_site.sh && mv public "$GITHUB_WORKSPACE/public_rapide"
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: public_rapide, name: rapide }
-      - id: rapide
-        continue-on-error: true
-        uses: actions/deploy-pages@v4
-        with: { artifact_name: rapide }
-      - name: Nuages vus par satellite (EUMETSAT, EUMETView)
-        continue-on-error: true
-        timeout-minutes: 3
-        run: python outils/satellite.py radar
-      - name: Pluie au quart d'heure AROME-PI (seulement quand un nouveau run complet est publié ; sinon on garde le précédent)
-        continue-on-error: true
-        timeout-minutes: 5
-        run: if python outils/aromepi.py radar --nouveau; then pip install -q eccodes eccodeslib && python outils/aromepi.py radar; fi
-        env:
-          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
       - name: Publier sur la branche radar
         run: |
           cd radar && git init -q -b radar && git add -A
