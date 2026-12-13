@@ -1079,8 +1079,8 @@ function HeuresV({ S, c, t, setT, grand }) {
       ${pp && ks.some(k => S.pp[k] != null && S.pp[k] >= 10 && Math.round(S.pp[k] / 10) * 10 <= 80) && html`<div class="vm-row vm-pp" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => { const p = S.pp[k]; return html`<span>${p == null || p < 10 || Math.round(p / 10) * 10 > 80 ? '' : html`<b class=${p >= 60 ? 'p3' : p >= 30 ? 'p2' : 'p1'}>${Math.round(p / 10) * 10}${NB}%</b>`}</span>`; })}</div>`}
       <div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}>${S.g[k]}</b>` : html`<small>${S.g[k]}</small>`}</span>`)}</div>
     </div></div></div>
-    <p class="vm-leg"><span>Pluie (mm)${pp ? ' · risque (%)' : ''} · vent et <b>rafales</b> (km/h)${DH < N ? ` · toutes les 3 h au-delà de ${titre(DH)}` : ''}</span><span>${grand ? 'Touchez une heure pour la voir sur la carte' : 'Faites glisser →'}</span></p>
-    ${cf && html`<p class="vm-conf"><i style=${`background:${cf[0]}`}/>Pluie sur 24${NB}h : prévision <b>${cf[1]}</b><span class="vm-confs" title="Risque de pluie : probabilité qu’il tombe au moins 1 mm en 3 h, d’après les prévisions d’ensemble PE-AROME de Météo-France ; affiché seulement quand il est incertain (10 à 80 %)">· risque : PE-AROME</span></p>`}</section>`;
+    <p class="vm-leg"><span>Pluie (mm)${pp ? ' · risque (%)' : ''} · vent et <b>rafales</b> (km/h)${DH < N ? ` · toutes les 3 h au-delà de ${titre(DH)}` : ''}</span>${!grand && html`<span>Faites glisser →</span>`}</p>
+    </section>`;
 }
 
 const FIA = d => d.conf === 'Incertain' ? ['#D9653B', 'incertain'] : d.conf ? ['#E9A21C', 'moyen'] : ['#2FA866', 'fiable'];
