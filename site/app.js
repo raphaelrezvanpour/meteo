@@ -1129,7 +1129,7 @@ function NavD({ c, base, hash, setL }) {
   return html`<nav class="nav navd" aria-label="Rubriques" ref=${ref}>
     <a href=${'#ville-' + c.id} aria-current=${cur((!base || base === 'jour') && !suivi && hash !== 'modeles')}>Prévisions</a>
     <div class="nd-w nd-wc" onMouseEnter=${en('cartes')} onMouseLeave=${lv} onFocusOut=${fo}>${bt('cartes', 'Cartes', base === 'carte' || hash === 'modeles')}
-      ${o === 'cartes' && html`<div class="nd-p nd-pc" id="nd-cartes">${CARTES_M.map(([k, t, h, l]) => html`<${SvItem} k=${k} t=${t} h=${h} c="#2563C9" onClick=${() => { l && setL(l); ferme(); }}/>`)}</div>`}</div>
+      ${o === 'cartes' && html`<div class="nd-p nd-pc" id="nd-cartes">${CARTES_M.map(([k, t, h, l]) => html`<${SvItem} k=${k} t=${t} h=${h} c="#2563C9" onClick=${() => { l && setL(l); ferme(); }}/>`)}<p class="nd-lg"><a href="#sources" onClick=${ferme}>Sources et crédits</a> · <a href="#mentions" onClick=${ferme}>Mentions légales</a></p></div>`}</div>
     <div class="nd-w" onMouseEnter=${en('suivis')} onMouseLeave=${lv} onFocusOut=${fo}>${bt('suivis', 'Suivis', suivi)}
       ${o === 'suivis' && html`<div class="nd-p nd-pm" id="nd-suivis">${SUIVIS.map(([g, col, its]) => html`<div class="nd-col"><p class="nd-g" style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${ferme}/>`)}</div>`)}</div>`}</div>
     <a href="#montagne" aria-current=${cur(base === 'montagne')}>Montagne</a>
@@ -1239,7 +1239,7 @@ function MenuM({ c }) { const [o, set] = useState(false);
   return html`<div class="vm-menu"><button type="button" class="vm-mb" aria-expanded=${o} aria-label="Menu" onClick=${() => set(!o)}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     ${o && html`<nav class="vm-md" aria-label="Menu" role="dialog" aria-modal="true"><div class="vm-mh"><b>Menu</b><button type="button" class="vm-mx" aria-label="Fermer le menu" onClick=${f} ref=${el => el && setTimeout(() => el.focus(), 0)}>✕</button></div>
       <div class="vm-mr">${[['#ville-' + c.id, 'Prévisions'], ['#jours-' + c.id, '14 jours'], ['#montagne', 'Montagne']].map(([h, t]) => html`<a href=${h} onClick=${f}>${t}</a>`)}</div>
-      ${[['Cartes météo', '#2563C9', CARTES_M.map(([k, t, h]) => [k, t, h.slice(1)])], ...SUIVIS].map(([g, col, its]) => html`<div class="vm-mg"><p style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${f}/>`)}</div>`)}</nav>`}</div>`; }
+      ${[['Cartes météo', '#2563C9', CARTES_M.map(([k, t, h]) => [k, t, h.slice(1)])], ...SUIVIS].map(([g, col, its]) => html`<div class="vm-mg"><p style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${f}/>`)}</div>`)}<div class="vm-ml">${LEGAL.map(([id, t]) => html`<a href=${'#' + id} onClick=${f} aria-current=${location.hash === '#' + id ? 'page' : undefined}>${t}</a>`)}</div></nav>`}</div>`; }
 function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
@@ -1569,8 +1569,93 @@ const EMB = { html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris
   charge: nom => fetch((window.DATA_BASE || '') + 'd/' + nom + '/jour.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(nom + ' ' + r.status); return r.json(); }),
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f };
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
+/* ---------- pied de page et pages légales (mentions légales, sources et crédits, confidentialité) ---------- */
+const CONTACT = 'raphael@encelademediagroup.com';   // adresse de contact d'Embellie : à changer ici seulement
+const SIEGE = 'Happy Tribe, 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France';
+const LOGO_E = html`<svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="currentColor" stroke-width="2.400"/></svg>`;
+const LEGAL = [['mentions', 'Mentions légales'], ['sources', 'Sources et crédits'], ['confidentialite', 'Confidentialité et cookies']];
+const LEGAL_IDS = LEGAL.map(x => x[0]);
+const LK = (h, t) => html`<a href=${h} target="_blank" rel="noopener">${t}</a>`;
+// crédits obligatoires (Météo-France, ECMWF, EUMETSAT, EOX) : une ligne discrète, visible sur chaque page qui a un pied
+const CREDITS = () => html`Prévisions Météo-France (Licence Ouverte) et CEPMMT/ECMWF (CC BY 4.0) · Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()} · Fond Sentinel-2 cloudless 2016 par EOX (CC BY 4.0), Terrain Tiles, NASA · <a href="#sources">Sources et crédits</a>`;
+function Pied({ c }) {
+  const col = (t, its, cls) => html`<nav class=${'pd-col' + (cls ? ' ' + cls : '')} aria-label=${t}><p>${t}</p>${its.map(([h, x]) => html`<a href=${h}>${x}</a>`)}</nav>`;
+  return html`<footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#ville-' + c.id} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de ta commune, heure par heure, avec les prévisions de Météo-France.</p></div>
+    ${col('Embellie', [['#ville-' + c.id, 'Prévisions'], ['#jours-' + c.id, '14 jours'], ['#carte', 'Carte'], ['#modeles', 'Cartes des modèles'], ['#montagne', 'Montagne et ski']])}
+    ${col('Suivis', [['#alertes', 'Alertes pluie'], ['#tempete', 'Tempêtes'], ['#crues', 'Crues et rivières'], ['#oceans', 'Température des océans'], ['#ciel', 'Ciel de nuit']], 'pd-sv')}
+    ${col('Légal', LEGAL.map(([k, t]) => ['#' + k, t]))}</div>
+    ${ANC && html`<p class="pd-anc">Ces prévisions datent du ${paris(Date.parse(D.run)).j} ${paris(Date.parse(D.run)).d} ${paris(Date.parse(D.run)).m} à ${paris(Date.parse(D.run)).h}${NB}h : la mise à jour a du retard.</p>`}
+    <p class="pd-cr">${CREDITS()}</p>
+    <div class="pd-b"><span>© ${new Date().getFullYear()} Embellie · édité par Happy Tribe</span><span>Les prévisions peuvent se tromper : en cas de danger, suis la <a href="https://vigilance.meteofrance.fr" target="_blank" rel="noopener">vigilance de Météo-France</a>.</span></div></div></footer>`;
+}
+// une section : titre + paragraphes (chaînes ou morceaux html) ; « • » en tête = élément de liste
+const JurS = ({ t, p }) => { const out = [], li = []; const vide = () => { if (li.length) { out.push(html`<ul>${li.splice(0).map(x => html`<li>${x}</li>`)}</ul>`); } };
+  p.forEach(x => { if (typeof x === 'string' && x.startsWith('• ')) li.push(x.slice(2)); else if (Array.isArray(x) && x[0] === '•') li.push(x.slice(1)); else { vide(); out.push(html`<p>${x}</p>`); } }); vide();
+  return html`<section class="jur-s">${t && html`<h2>${t}</h2>`}${out}</section>`; };
+const MAIL = html`<a href=${'mailto:' + CONTACT}>${CONTACT}</a>`;
+const JUR = {
+  mentions: () => [
+    ['Éditeur', ['Conformément aux articles 6-III et 19 de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l’économie numérique, Embellie (raphaelrezvanpour.github.io/meteo et embellie.lovable.app) est édité par :',
+      'Happy Tribe, siège social : 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France. SIREN : 827 959 115. TVA intracommunautaire : FR06827959115.', 'Directeur de la publication : Raphaël Rezvanpour.']],
+    ['Contact', [html`Par e-mail : ${MAIL}, ou par courrier à l’adresse du siège (${SIEGE}).`, html`Pour signaler un contenu ou une activité illicite : la même adresse e-mail, ou un courrier recommandé avec accusé de réception à l’adresse du siège.`]],
+    ['Hébergement', ['Le site est servi par GitHub Pages, service de GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis (github.com).',
+      'Il est aussi servi à l’adresse embellie.lovable.app par Lovable Labs Incorporated, 1 Lincoln St, Boston, MA 02111, États-Unis (lovable.dev). Représentant dans l’Union européenne : Lovable Labs AB, Regeringsgatan 25, 111 53 Stockholm, Suède.']],
+    ['Prévisions et responsabilité', [html`Les prévisions d’Embellie sont calculées automatiquement à partir des données publiques de Météo-France et d’autres services météorologiques (voir <a href="#sources">Sources et crédits</a>). Elles sont données à titre indicatif et peuvent se tromper. En cas de phénomène dangereux, seules font foi la <a href="https://vigilance.meteofrance.fr" target="_blank" rel="noopener">vigilance de Météo-France</a> et les consignes des autorités.`,
+      'Happy Tribe ne peut être tenu responsable d’une décision prise sur la seule foi de ces prévisions.']],
+    ['Accessibilité', ['Le site est accessible 24 h sur 24, 7 jours sur 7, sauf interruption, programmée ou non, pour maintenance ou en cas de force majeure. Happy Tribe fait son maximum pour rétablir l’accès et ne peut être tenu responsable d’une indisponibilité, ni d’un retard dans la mise à jour des données.']],
+    ['Propriété intellectuelle', [html`La marque, le logo, les textes, les calculs et le design d’Embellie sont protégés. Toute reproduction sans autorisation est interdite. Les données des sources citées restent soumises à leurs propres licences (voir <a href="#sources">Sources et crédits</a>).`]],
+    ['Loi applicable', ['Ces mentions sont régies par la loi française. À défaut d’accord amiable, tout litige sera porté devant les tribunaux français compétents.']]],
+  sources: () => [
+    ['', ['Embellie calcule ses prévisions et ses pages à partir de données publiques. Voici leurs sources et les mentions que leurs licences demandent. Chaque page de suivi rappelle aussi ses sources en bas de page.']],
+    ['Prévisions et observations', [
+      ['•', html`<b>Météo-France</b> : modèles AROME, AROME-PI (prévision immédiate), PE-AROME (prévision d’ensemble) et ARPÈGE, observations des stations, radar de pluie, vigilance météo et bulletins d’estimation du risque d’avalanche (BRA). Données publiques sous ${LK('https://www.etalab.gouv.fr/licence-ouverte-open-licence/', 'Licence Ouverte Etalab 2.0')}, modifiées par Embellie (mélange de modèles, corrections locales).`],
+      ['•', html`<b>CEPMMT / ECMWF</b> (Centre européen pour les prévisions météorologiques à moyen terme) : modèle IFS, données ouvertes sous licence ${LK('https://creativecommons.org/licenses/by/4.0/deed.fr', 'CC BY 4.0')}. Réanalyse ERA5 (Copernicus Climate Change Service) pour les normales.`],
+      ['•', html`<b>Deutscher Wetterdienst (DWD)</b> : modèle ICON-EU. Source : Deutscher Wetterdienst.`],
+      ['•', html`<b>NOAA</b> (États-Unis) : modèles GFS, GEFS et GFS-Wave, domaine public.`],
+      ['•', html`<b>Open-Meteo.com</b> : données complémentaires (indice UV, qualité de l’air du service Copernicus CAMS, page Tempêtes, pages de suivi), sous licence ${LK('https://creativecommons.org/licenses/by/4.0/deed.fr', 'CC BY 4.0')}.`]]],
+    ['Satellite et fonds de carte', [
+      ['•', html`<b>EUMETSAT</b> : nuages observés par les satellites Meteosat. Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()}.`],
+      ['•', html`<b>${LK('https://s2maps.eu', 'Sentinel-2 cloudless 2016')}</b> par EOX IT Services GmbH (contient des données Copernicus Sentinel modifiées 2016), licence CC BY 4.0.`],
+      ['•', html`<b>Terrain Tiles</b> (relief, Amazon Web Services Open Data), d’après SRTM et autres données de la NASA, GMTED2010 (USGS) et ETOPO1 (NOAA).`],
+      ['•', html`<b>NASA</b> : lumières des villes la nuit (Black Marble) et enneigement vu par satellite (VIIRS, via NASA GIBS), domaine public.`],
+      ['•', html`<b>Natural Earth</b> : frontières et fond des cartes des modèles, domaine public.`]]],
+    ['Montagne', [
+      ['•', html`Hauteurs de neige, pistes et remontées déclarées par les stations, relayées par ${LK('https://skiradar.fr', 'skiradar.fr')}.`],
+      ['•', html`Sommets et cols : © les contributeurs d’${LK('https://www.openstreetmap.org/copyright', 'OpenStreetMap')}, base de données sous licence ODbL.`],
+      ['•', 'Bulletins d’estimation du risque d’avalanche : Météo-France (Licence Ouverte).']]],
+    ['Pages de suivi', [
+      ['•', 'Crues et rivières : Vigicrues (ministère de la Transition écologique), Hub’Eau (SCHAPI, BRGM), VigiEau ; départements : france-geojson (IGN, Insee).'],
+      ['•', 'Feux de forêt : NASA FIRMS (VIIRS), EFFIS et GWIS (Copernicus, Commission européenne), danger calculé avec Open-Meteo.'],
+      ['•', 'Cyclones : GDACS (Commission européenne et ONU), NHC et IBTrACS (NOAA).'],
+      ['•', 'Séismes et volcans : USGS, RéNaSS et BCSF (EOST, Université de Strasbourg, CNRS), EMSC, Smithsonian Institution (Global Volcanism Program).'],
+      ['•', 'Océans : NOAA OISST v2.1, Climate Reanalyzer (Université du Maine). Vagues : NOAA GFS-Wave, Open-Meteo (Météo-France MFWAM, ECMWF WAM, DWD). Marées : constantes TICON-3 (DGFI-TUM, CC BY 4.0) d’après GESLA-3 et REFMAR/SHOM.'],
+      ['•', 'Banquise : NSIDC Sea Ice Index. Enneigement : NOAA/NSIDC IMS, Rutgers University Global Snow Lab.'],
+      ['•', 'Aurores : NOAA Space Weather Prediction Center, GFZ Potsdam (CC BY 4.0). Ciel de nuit : éphémérides JPL (NASA), catalogue Hipparcos (ESA), Stellarium, CelesTrak, International Meteor Organization.'],
+      ['•', 'Pollens et sable du Sahara : Copernicus Atmosphere Monitoring Service (CAMS), via Open-Meteo (CC BY 4.0).'],
+      ['•', 'Température de la planète : Copernicus Climate Change Service / ECMWF (Climate Pulse, ERA5), NOAA GFS, WeatherBench 2 (Google Research).']]],
+    ['Communes, photos et logiciels', [
+      ['•', html`Communes : ${LK('https://geo.api.gouv.fr', 'geo.api.gouv.fr')} (Licence Ouverte). Fête du jour : calendrier des Postes (gladys-fete-du-jour, Apache-2.0).`],
+      ['•', html`Photos : ${LK('https://unsplash.com', 'Unsplash')} (licence Unsplash).`],
+      ['•', 'Polices Geist, Fraunces, Poppins et Outfit (SIL Open Font License), servies par Google Fonts. Site construit avec Preact et htm (licence MIT).']]]],
+  confidentialite: () => [
+    ['En bref', ['Embellie n’a pas de compte ni d’inscription, n’affiche pas de publicité et n’utilise ni cookie, ni outil de mesure d’audience, ni traceur publicitaire. Tes réglages restent sur ton appareil.']],
+    ['Ce qui reste sur ton appareil', ['Le site enregistre dans la mémoire de ton navigateur (stockage local) : la ville choisie, les villes suivies, la couche de carte, les réglages des alertes et des cartes des modèles, et les dernières communes consultées. Ces informations ne sont pas envoyées à Embellie. Elles servent seulement à retrouver tes réglages ; tu peux les effacer en supprimant les données du site dans ton navigateur.',
+      'Pour s’afficher plus vite et hors connexion, le site garde aussi une copie de ses fichiers dans le navigateur.']],
+    ['Ta position', ['À ta première visite, pour te proposer la grande ville la plus proche, ton navigateur demande au service GeoJS (geojs.io) une position approximative déduite de ton adresse IP. Seule la ville retenue est gardée, sur ton appareil.',
+      'Le bouton « Me localiser » utilise la position de ton appareil, seulement si tu le touches et que tu l’autorises. Elle sert, dans ton navigateur, à trouver la commune la plus proche ; elle n’est ni envoyée à Embellie ni conservée.']],
+    ['Services contactés par ton navigateur', ['Comme pour toute page web, ces services reçoivent ton adresse IP pour te servir leurs fichiers :',
+      '• les hébergeurs du site, GitHub Pages (GitHub, Inc.) et Lovable (Lovable Labs), qui peuvent garder des journaux techniques ;',
+      '• Google Fonts (Google), pour les polices de caractères ;', '• Unsplash, pour les photos ;', '• GeoJS, pour la position approximative de la première visite.']],
+    ['Tes droits', [html`Responsable : Happy Tribe (voir les <a href="#mentions">mentions légales</a>). Pour toute question sur tes données ou pour exercer tes droits : ${MAIL}, ou par courrier à l’adresse du siège. Tu peux aussi adresser une réclamation à la CNIL (${LK('https://www.cnil.fr', 'cnil.fr')}).`]]]
+};
+function Legal({ k }) {
+  const [, t] = LEGAL.find(x => x[0] === k);
+  return html`<main class="jur"><div class="jur-in"><nav class="jur-t" aria-label="Informations légales">${LEGAL.map(([id, x]) => html`<a href=${'#' + id} aria-current=${id === k ? 'page' : undefined}>${x}</a>`)}</nav>
+    <h1>${t}</h1>${k === 'sources' && html`<p class="jur-cr">Prévisions Météo-France (Licence Ouverte Etalab 2.0) et CEPMMT/ECMWF (CC BY 4.0). Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()}.</p>`}
+    ${JUR[k]().map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}<p class="jur-maj">Dernière mise à jour : 13 décembre 2026.</p></div></main>`;
+}
 function App() {
-  const [hash, setHash] = useState(location.hash.slice(1)), [cid, setCid] = useState(() => mem('ville', 'paris')), [cho, setCho] = useState(() => !!mem('choisie', false) || (!!mem('ville', '') && !mem('devinee', false))), [gm, setGm] = useState({}), [, bump] = useState(0), [t, setT] = useState(TNOW), [L, setL0] = useState(() => (c => LAY.some(l => l[0] === c) ? c : 'ciel')(mem('couche', 'ciel'))), setL = v => { keep('couche', v); setL0(v); }, [favs, setF] = useState(() => mem('suivies', [])), [mode, setMode] = useState('pluie');
+  const [hash, setHash] = useState(location.hash.slice(1)), [cid, setCid] = useState(() => mem('ville', 'paris')), [cho, setCho] = useState(() => !!mem('choisie', false) || (!!mem('ville', '') && !mem('devinee', false))), [gm, setGm] = useState({}), [, bump] = useState(0), [t, setT] = useState(TNOW), [L, setL0] = useState(() => (c => LAY.some(l => l[0] === c) ? c : 'ciel')(mem('couche', 'ciel'))), setL = v => { keep('couche', v); setL0(v); }, [favs, setF] = useState(() => mem('suivies', [])), [mode, setMode] = useState(() => ({ neige: 'neige', tempete: 'tempete' })[QS.get('demo')] || 'pluie');   // accueil un jour de neige ou de tempête : ?demo=neige, ?demo=tempete (tests)
   useEffect(() => { const f = () => { setHash(location.hash.slice(1)); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const mob = useMob(), mj = /^jour-(.+)-([0-6])$/.exec(hash), mjo = /^jours-(.+)$/.exec(hash), mv = /^ville-(.+)$/.exec(hash), c = V.find(v => v.id === (mj ? mj[1] : mjo ? mjo[1] : mv ? mv[1] : cid)) || V[0];
   useEffect(() => { setCid(c.id); keep('ville', c.id); }, [c.id]);
@@ -1587,10 +1672,10 @@ function App() {
     navigator.geolocation.getCurrentPosition(p => index().then(() => { const o = proche(p.coords.latitude, p.coords.longitude, 0, 30); if (!o) throw 0; return commune(o); }).then(v => { retiens(v); choisir(); vers(v); setGm({}); }).catch(() => setGm({ msg: 'Aucune commune française trouvée près de toi. Cherche ta ville en haut.' })),
       () => setGm({ msg: 'Position non disponible. Cherche ta ville en haut.' }), { timeout: 12000, maximumAge: 6e5 }); };
   const geo = { aff: !cho && !URL0, loc, ...gm };
-  const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes', 'oceans', 'banquise'].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
-  const page = mjo ? html`<${Jours14} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? html`<${MontAccueil} c=${c}/>` : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : base === 'oceans' ? html`<${Oceans}/>` : base === 'banquise' ? html`<${Banquise}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
+  const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes', 'oceans', 'banquise', ...LEGAL_IDS].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
+  const page = mjo ? html`<${Jours14} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? html`<${MontAccueil} c=${c}/>` : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : base === 'oceans' ? html`<${Oceans}/>` : base === 'banquise' ? html`<${Banquise}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
   return html`<header class="top"><a class="logo" href=${'#ville-' + c.id} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || 'ville-' + c.id)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_IDS.includes(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
-  ${base !== 'carte' && html`<footer class="dem"><p class="sm"><strong>Prototype.</strong> Vraies prévisions : Météo-France (AROME, Licence Ouverte), calculées ${P(Math.round((Date.parse(D.run) - T0) / 36e5)).j} à ${paris(Date.parse(D.run)).h}${NB}h, puis CEPMMT (IFS, CC BY 4.0). Fond : <a href="https://s2maps.eu">Sentinel-2 cloudless 2016</a> par EOX (CC BY 4.0), Terrain Tiles, NASA. Contient des données Meteosat modifiées © EUMETSAT 2026.${ANC ? html` <strong>Ces cartes datent, une mise à jour est nécessaire.</strong>` : ''} Voir l’accueil un jour de :</p>${[['pluie', 'Aujourd’hui'], ['neige', 'Neige'], ['tempete', 'Tempête']].map(m => html`<button type="button" aria-pressed=${mode === m[0]} onClick=${() => { setMode(m[0]); go('ville-' + c.id); scrollTo(0, 0); }}>${m[1]}</button>`)}</footer>`}`;
+  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c}/>`}`;
 }
 const app = document.getElementById('app');
 Promise.all(['previsions', 'vigilance'].map(f => fetch(`d/${f}.json`, { cache: 'no-cache' }).then(r => r.json()).catch(e => { if (f === 'previsions') throw e; return null; }))).then(([d, vg]) => { VIGI = vg; prepare(d); VQ = (window.DATA_BASE || location.hostname.endsWith('github.io')) ? '?v=' + (d.fait || d.run).replace(/\W/g, '') : ''; MOTEUR.init(d.heures, VQ); document.documentElement.style.setProperty('--n', N);
