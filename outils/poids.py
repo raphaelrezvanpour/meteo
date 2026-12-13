@@ -98,6 +98,7 @@ def paires(P, O, sta, racine='.'):
     M = mesures(O, {s for c in cand for _, s in c} | st_arch)
     nT = {}
     for (s, _), v in M.items(): nT[s] = nT.get(s, 0) + np.isfinite(v[0])
+    MAXT = max((dt.datetime.strptime(k[1], '%Y-%m-%dT%H').replace(tzinfo=dt.timezone.utc) for k in M), default=dt.datetime(2000, 1, 1, tzinfo=dt.timezone.utc))
     choix = []
     for i, c in enumerate(cand):
         ok = [s for d, s in c if nT.get(s, 0) > 24 and abs(alt[s][2] - zc[i]) < 150]; choix.append(ok[0] if ok else None)
@@ -113,30 +114,35 @@ def paires(P, O, sta, racine='.'):
         if 'st_id' in z.files: sources.append(('st_', [(k, s, float(z['st_za'][k]), float(z['st_z'][k]), s) for k, s in enumerate(z['st_id'].tolist())]))
         for pre, L in sources:
             g = lambda k: z[pre + k] if pre + k in z.files else None
-            for h in range(nh):
-                T = r0 + dt.timedelta(hours=h + 1); j = int(T.strftime('%Y%m%d'))
-                for i, s, zf, zs, nom in L:
-                    o = M.get((s, cle(T)))
-                    if o is None: continue
-                    if np.isfinite(o[0]) and abs(zf - zs) < 400:
-                        v = [g(f'{m}_t') for m in ('aro', 'arp', 'icon')]
-                        if all(x is not None for x in v): R['horaire', 't'].append([j, h + 1, hash(nom) % 10 ** 8, zs, o[0], *(float(x[h, i]) + GR * (zf - zs) for x in v)])
-                    if np.isfinite(o[2]):
-                        v = [g(f'{m}_w') for m in ('aro', 'arp', 'icon')]
-                        if all(x is not None for x in v): R['horaire', 'w'].append([j, h + 1, hash(nom) % 10 ** 8, zs, o[2], *(float(x[h, i]) for x in v)])
+            idx = np.array([x[0] for x in L], int); sid = [x[1] for x in L]; zf = np.array([x[2] for x in L], float); zs = np.array([x[3] for x in L], float)
+            pid = np.array([hash(x[4]) % 10 ** 8 for x in L], float); np_ = len(L)
+            if not np_: continue
+            def obs(TT):   # mesures (heures x points x [t, rr1, ff])
+                return np.array([[M.get((s, cle(T)), (np.nan,) * 3) for s in sid] for T in TT], float)
+            def ajoute(cle_r, Y, mesure, X, corr):   # Y : heures x points (jour, échéance) ; X : liste de tableaux heures x points
+                ok = np.isfinite(mesure) & np.isfinite(np.stack(X, -1)).all(-1) & (np.abs(zf - zs) < 400)[None, :]
+                if not ok.any(): return
+                cols = [Y[0], Y[1], np.broadcast_to(pid, ok.shape), np.broadcast_to(zs, ok.shape), mesure] + [x + corr for x in X]
+                R[cle_r].append(np.stack([np.broadcast_to(c, ok.shape)[ok] for c in cols], -1))
+            TT = [r0 + dt.timedelta(hours=h + 1) for h in range(nh)]; Ob = obs(TT)
+            Y = (np.array([int(T.strftime('%Y%m%d')) for T in TT], float)[:, None] * np.ones(np_), np.arange(1, nh + 1, dtype=float)[:, None] * np.ones(np_))
+            v = [g(f'{m}_t') for m in ('aro', 'arp', 'icon')]
+            if all(x is not None for x in v): ajoute(('horaire', 't'), Y, Ob[..., 0], [np.asarray(x, float)[:, idx] for x in v], GR * (zf - zs)[None, :])
+            v = [g(f'{m}_w') for m in ('aro', 'arp', 'icon')]
+            if all(x is not None for x in v): ajoute(('horaire', 'w'), Y, Ob[..., 2], [np.asarray(x, float)[:, idx] for x in v], 0.)
             # jours (échéances IFS), comptées depuis le run IFS
             if 'j_pas' not in z.files: continue
             rj = dt.datetime.fromisoformat(str(z['j_run']).replace('Z', '+00:00'))
             nomj = (lambda k: f'j_{k}') if pre == '' else (lambda k: f'j_st_{k}')
             v = [z[nomj(f'{m}_t')] if nomj(f'{m}_t') in z.files else None for m in ('ifs', 'arp', 'icon', 'gfs')]
             if any(x is None for x in v): continue
-            for jj, p in enumerate(z['j_pas']):
-                T = rj + dt.timedelta(hours=int(p)); jo = int(T.strftime('%Y%m%d'))
-                for i, s, zf, zs, nom in L:
-                    o = M.get((s, cle(T)))
-                    if o is None or not np.isfinite(o[0]) or abs(zf - zs) >= 400: continue
-                    R['jours', 't'].append([jo, int(p), hash(nom) % 10 ** 8, zs, o[0], *(float(x[jj, i]) + GR * (zf - zs) for x in v)])
-    return {k: np.array(v, float) for k, v in R.items()}, sum(c is not None for c in choix), len(st_arch)
+            pas = [int(p) for p in z['j_pas']]; TJ = [rj + dt.timedelta(hours=p) for p in pas]
+            garde = [k for k, T in enumerate(TJ) if T <= MAXT]
+            if not garde: continue
+            TJ = [TJ[k] for k in garde]; Oj = obs(TJ)
+            Yj = (np.array([int(T.strftime('%Y%m%d')) for T in TJ], float)[:, None] * np.ones(np_), np.array([pas[k] for k in garde], float)[:, None] * np.ones(np_))
+            ajoute(('jours', 't'), Yj, Oj[..., 0], [np.asarray(x, float)[garde][:, idx] for x in v], GR * (zf - zs)[None, :])
+    return {k: (np.concatenate(v) if v else np.zeros((0, 8))) for k, v in R.items()}, sum(c is not None for c in choix), len(st_arch)
 
 # ---------------- apprentissage
 def grille(K):
