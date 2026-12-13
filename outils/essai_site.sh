@@ -17,6 +17,7 @@ if git show $SP:sat.json > "$T/public/d/sat.json" 2>/dev/null; then
   git show $SP:sat.webp > "$T/public/d/sat.webp" 2>/dev/null || rm -f "$T/public/d/sat.webp"
   for x in sat satn; do rm -rf "$T/public/d/$x"; git archive $SP $x 2>/dev/null | tar -x -C "$T/public/d" 2>/dev/null || echo "pas de $x/"; done
 else rm -f "$T/public/d/sat.json"; echo "pas de satellite"; fi
+git show $SP:bra.json > "$T/public/d/bra.json" 2>/dev/null || { rm -f "$T/public/d/bra.json"; echo "pas de bulletins avalanche"; }
 # pluie au quart d'heure AROME-PI (branche radar, outils/aromepi.py) : pi.json + images et mouvement pi/
 rm -rf "$T/public/d/pi" "$T/public/d/pi.json"
 if git show $SP:pi.json > "$T/public/d/pi.json" 2>/dev/null; then git archive $SP pi 2>/dev/null | tar -x -C "$T/public/d" 2>/dev/null || { rm -rf "$T/public/d/pi.json" "$T/public/d/pi"; echo "pas d'images AROME-PI"; }
