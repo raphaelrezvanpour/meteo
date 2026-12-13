@@ -69,6 +69,20 @@ jobs:
       - if: steps.essai1.outcome == 'failure'
         continue-on-error: true
         uses: actions/deploy-pages@v4
+      # contrôle de ce que GitHub Pages sert vraiment après la publication (fichiers vides signalés juste après les publications) : taille servie / taille publiée
+      - name: Contrôle du site en ligne
+        if: steps.essai1.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          for t in 10 30 45; do sleep $t
+            for p in "" index.html app.js site.css d/previsions.json d/sat.json d/pearome.json d/bra.json d/radar.json d/modeles/arome/index.json; do
+              L=$(stat -c %s "public/${p:-index.html}" 2>/dev/null || echo -)
+              R=$(curl -s -o /tmp/c -D /tmp/h -w '%{http_code}' --compressed "https://raphaelrezvanpour.github.io/meteo/$p"); N=$(stat -c %s /tmp/c)
+              X=$(grep -i '^x-cache:' /tmp/h | tr -d '\r' | cut -d' ' -f2); A=$(grep -i '^age:' /tmp/h | tr -d '\r' | cut -d' ' -f2)
+              [ "$N" = 0 ] && echo "::warning::VIDE en ligne : /${p} (HTTP $R, cache $X, âge ${A}s, publié $L octets)" || echo "ok /${p} : $N octets (publié $L, cache $X, âge ${A:-0}s)"
+            done; echo ---
+          done
       # GitHub ne lance presque jamais les tâches programmées de ce dépôt : c'est cette boucle qui relance les collectes
       - name: "Nouveau run AROME publié (ou prévisions de plus de 2 h 30) : relancer les collectes"
         if: always()

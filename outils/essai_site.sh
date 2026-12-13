@@ -4,26 +4,28 @@
 set -e
 R="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"
 T=$(mktemp -d); mkdir -p "$T/sortie"
+# copie d'un fichier d'une branche : jamais de fichier vide (« git show … > f » laisse f vide si la commande échoue)
+copie() { git show "$1" > "$2.tmp" 2>/dev/null && [ -s "$2.tmp" ] && mv "$2.tmp" "$2" || { rm -f "$2.tmp"; return 1; }; }
 git fetch -q --depth 1 "$R" essai && git archive FETCH_HEAD site outils/assemble.py | tar -x -C "$T"; V=$(git rev-parse --short FETCH_HEAD)
 if git fetch -q --depth 1 "$R" donnees-essai; then git archive FETCH_HEAD | tar -x -C "$T/sortie"; else echo "pas encore de prévisions d'essai : on reprend celles de la page principale"; git fetch -q --depth 1 "$R" donnees && git archive FETCH_HEAD | tar -x -C "$T/sortie"; fi
 (cd "$T" && python outils/assemble.py)
 # version dans l'adresse des scripts et feuilles de style (le commit du site) : une mise à jour est prise tout de suite, sans attendre le cache du navigateur (10 min)
 sed -i -E "s#(src|href)=\"([a-z0-9/]+\.(js|css))\"#\1=\"\2?v=$V\"#g" "$T/public/index.html"
-git fetch -q --depth 1 "$R" +radar:refs/essai/radar && git show refs/essai/radar:radar.json > "$T/public/d/radar.json" || echo "pas de radar"
+git fetch -q --depth 1 "$R" +radar:refs/essai/radar && copie refs/essai/radar:radar.json "$T/public/d/radar.json" || echo "pas de radar"
 # satellite et AROME-PI : leur propre boucle (branche satpi) ; à défaut, ceux encore gardés sur la branche radar
 SP=refs/essai/radar; git fetch -q --depth 1 "$R" +satpi:refs/essai/satpi 2>/dev/null && SP=refs/essai/satpi; echo "satellite et AROME-PI : $SP"
 git fetch -q --depth 1 "$R" radar
-git show FETCH_HEAD:pluie1h.json > "$T/public/d/pluie1h.json" 2>/dev/null || { rm -f "$T/public/d/pluie1h.json"; echo "pas de pluie dans l’heure"; }
+copie FETCH_HEAD:pluie1h.json "$T/public/d/pluie1h.json" || { rm -f "$T/public/d/pluie1h.json"; echo "pas de pluie dans l’heure"; }
 # nuages vus par satellite (EUMETSAT, branche radar) : sat.json, sat.webp, images d'affichage sat/ et nuages observés au format des cartes satn/
-if git show $SP:sat.json > "$T/public/d/sat.json" 2>/dev/null; then
-  git show $SP:sat.webp > "$T/public/d/sat.webp" 2>/dev/null || rm -f "$T/public/d/sat.webp"
+if copie $SP:sat.json "$T/public/d/sat.json"; then
+  copie $SP:sat.webp "$T/public/d/sat.webp" || rm -f "$T/public/d/sat.webp"
   for x in sat satn; do rm -rf "$T/public/d/$x"; git archive $SP $x 2>/dev/null | tar -x -C "$T/public/d" 2>/dev/null || echo "pas de $x/"; done
 else rm -f "$T/public/d/sat.json"; echo "pas de satellite"; fi
-git show $SP:bra.json > "$T/public/d/bra.json" 2>/dev/null || { rm -f "$T/public/d/bra.json"; echo "pas de bulletins avalanche"; }
-git show $SP:pearome.json > "$T/public/d/pearome.json" 2>/dev/null || { rm -f "$T/public/d/pearome.json"; echo "pas de risque de pluie PE-AROME"; }
+copie $SP:bra.json "$T/public/d/bra.json" || { rm -f "$T/public/d/bra.json"; echo "pas de bulletins avalanche"; }
+copie $SP:pearome.json "$T/public/d/pearome.json" || { rm -f "$T/public/d/pearome.json"; echo "pas de risque de pluie PE-AROME"; }
 # pluie au quart d'heure AROME-PI (branche radar, outils/aromepi.py) : pi.json + images et mouvement pi/
 rm -rf "$T/public/d/pi" "$T/public/d/pi.json"
-if git show $SP:pi.json > "$T/public/d/pi.json" 2>/dev/null; then git archive $SP pi 2>/dev/null | tar -x -C "$T/public/d" 2>/dev/null || { rm -rf "$T/public/d/pi.json" "$T/public/d/pi"; echo "pas d'images AROME-PI"; }
+if copie $SP:pi.json "$T/public/d/pi.json"; then git archive $SP pi 2>/dev/null | tar -x -C "$T/public/d" 2>/dev/null || { rm -rf "$T/public/d/pi.json" "$T/public/d/pi"; echo "pas d'images AROME-PI"; }
 else rm -f "$T/public/d/pi.json"; echo "pas d'AROME-PI"; fi
 # relevés frais (toutes les 15 min, branche radar) : remplacent ceux du pipeline 3 h s'ils sont plus récents
 if git show FETCH_HEAD:obs.json > "$T/obs_frais.json" 2>/dev/null; then python3 - "$T/obs_frais.json" "$T/public/d/obs.json" <<'PY' || true
@@ -51,6 +53,36 @@ rm -rf "$T/public/d/modeles"; mkdir -p "$T/public/d/modeles"
 if git fetch -q --depth 1 "$R" +modeles:refs/essai/modeles 2>/dev/null; then git archive refs/essai/modeles arome | tar -x -C "$T/public/d/modeles"; else echo "pas de cartes des modèles"; fi
 # plus de copie /essai/ : la page principale est la version d'essai (une seule copie, publication deux fois plus légère)
 # page principale = version d'essai (choix de Raph : le site n'est pas encore lancé officiellement)
+# contrôle avant publication : un fichier essentiel vide ou illisible -> échec, le site déjà en ligne reste tel quel
+python3 - "$T/public" <<'PY'
+import json, os, sys
+r = sys.argv[1]; vides = []; mauvais = []
+for d, _, F in os.walk(r):
+    for f in F:
+        p = os.path.join(d, f)
+        if os.path.getsize(p) == 0: vides.append(os.path.relpath(p, r))
+ess = lambda q: q in ('index.html', 'sw.js', 'site.css') or q.endswith('.js') and '/' not in q.replace('pages/', '') or q.startswith('d/') and q.count('/') == 1 and q.endswith('.json') or q == 'd/modeles/arome/index.json'
+for q in ('index.html', 'app.js', 'preact.js', 'carte.js', 'site.css', 'd/previsions.json'):
+    if not os.path.exists(os.path.join(r, q)): mauvais.append(q + ' (absent)')
+for d, _, F in os.walk(os.path.join(r, 'd')):
+    for f in F:
+        q = os.path.relpath(os.path.join(d, f), r)
+        if ess(q) and q not in vides:
+            try: json.load(open(os.path.join(r, q), encoding='utf-8'))
+            except Exception as e: mauvais.append(f'{q} (JSON illisible : {e})')
+if 'id="app"' not in open(os.path.join(r, 'index.html'), encoding='utf-8').read(): mauvais.append('index.html (sans #app)')
+mauvais += [q + ' (vide)' for q in vides if ess(q)]
+print(f'contrôle : {len(vides)} fichier(s) vide(s)' + (' : ' + ', '.join(vides[:20]) if vides else ''))
+# indispensables (page, scripts, styles, prévisions) défectueux : on ne publie pas ; autres données défectueuses : retirées (le site prend alors la copie brute du dépôt)
+crit = [m for m in mauvais if not m.startswith('d/') or m.startswith('d/previsions.json')]
+for m in mauvais:
+    if m not in crit:
+        q = m.split(' (')[0]; print(f'::warning::{m} : retiré de la publication')
+        try: os.remove(os.path.join(r, q))
+        except OSError: pass
+if crit: print('::error::publication annulée, fichiers indispensables défectueux : ' + ', '.join(crit[:20])); sys.exit(1)
+print('contrôle : fichiers indispensables sains')
+PY
 find public -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 cp -r "$T/public/." public/
 echo "page principale = version d'essai"
