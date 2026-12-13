@@ -1,0 +1,18 @@
+name: Relief de la carte (une fois)
+# Manuel : calcule outils/relief_carte.npz (altitude du terrain sur la grille des cartes) et le dépose comme artefact, sans rien publier.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  relief:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy requests pillow
+      - run: python outils/relief_carte.py
+      - uses: actions/upload-artifact@v4
+        with: { name: relief_carte, path: outils/relief_carte.npz }
