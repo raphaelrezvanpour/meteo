@@ -4,7 +4,7 @@ const VS = `#version 300 es
 in vec2 a; uniform vec4 vue; out vec2 p; void main(){ p = vue.xy + (a*.5+.5)*vec2(1.,-1.)*vue.zw + vec2(0.,vue.w); gl_Position = vec4(a,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float; in vec2 p; out vec4 o;
-uniform sampler2D A,B,F,T,J,N,P,C,D,Q,TA,TB,PA,PB,FP; uniform float u,uv,n,n2,cs,ox,ut,nt,tm,px,wp,up,fpo; uniform int L; uniform float rc, pn; uniform vec2 fl,sol;
+uniform sampler2D A,B,F,T,J,N,P,C,D,Q,TA,TB,PA,PB,FP; uniform float u,uv,n,n2,cs,ox,ut,nt,tm,px,wp,up,fpo; uniform int L; uniform float rc, pn, ty; uniform sampler2D TY; uniform vec2 fl,sol;
 #define VAR 1
 
 float hs(vec2 q){ return fract(sin(dot(q, vec2(127.1,311.7)))*43758.5453); }
@@ -31,7 +31,7 @@ vec2 EP; vec2 fpi(){ vec2 m = vec2(.5/224.,.5/70.), q = clamp(vec2(p.x*.5, p.y),
 float gp(sampler2D s, vec2 q){ return texture(s, clamp(q, vec2(.0006), vec2(.9994))).r; }
 float pis(vec2 q){ return mix(gp(PA,q-EP*up), gp(PB,q+EP*(1.-up)), up); }
 // part de neige donnée par AROME-PI (canal vert) : remplace la règle des températures, en proportion du poids d'AROME-PI
-float sfx(float terre){ float a = neigeF(terre); if (pn < .5 || wp <= 0.) return a; float b = mix(texture(PA, clamp(p-EP*up, vec2(.0006), vec2(.9994))).g, texture(PB, clamp(p+EP*(1.-up), vec2(.0006), vec2(.9994))).g, up); return mix(a, b, wp); }
+float sfx(float terre){ if (ty > .5) return texture(TY, clamp(p, vec2(.0006), vec2(.9994))).g; float a = neigeF(terre); if (pn < .5 || wp <= 0.) return a; float b = mix(texture(PA, clamp(p-EP*up, vec2(.0006), vec2(.9994))).g, texture(PB, clamp(p+EP*(1.-up), vec2(.0006), vec2(.9994))).g, up); return mix(a, b, wp); }
 float rr(vec2 e, vec2 q){ if (wp >= 1.) return pis(q); float c = mix(g(C,q-e*u,0.,n2), g(D,q+e*(1.-u),0.,n2), u); return wp > 0. ? mix(c, pis(q), wp) : c; }
 float vr(vec2 d, vec2 q){ if (wp >= 1.) return pis(q); float c = v(d,q,0.); return wp > 0. ? mix(c, pis(q), wp) : c; }
 // lisse les paliers de compression sans toucher aux vrais contrastes
@@ -131,6 +131,7 @@ const fluxObs = (b, n) => !b ? Promise.resolve(null) : createImageBitmap(b, { co
 // Images chargées à la demande (fenêtre glissante autour de la tête de lecture), décodées hors du fil principal recadrées sur le panneau pluie et réduites
 // comme le radar, puis téléversées en textures dédiées (Carte.pi) ; poids AROME-PI : 1 jusqu'à +3 h, puis décroissant jusqu'à 0 à min(+6 h, dernière échéance)
 let PI = null, PIG = 0, PENC = 0, PGET = 0, PATT = 0; const PDEC = {}, PBLOB = {}, PCARTES = new Set(), PAV = 8;
+const TYC = {};
 const piActif = () => PI && Date.now() - PI.run <= 108e5 && PI.run - Date.now() < 36e5 ? PI : null;   // run de moins de 3 h (et pas dans le futur : horloge de l'appareil fausse)
 const piPoids = q => { const P = piActif(); if (!P) return 0; const T = P.t, n = T.length; if (q < T[0] || q > T[n - 1]) return 0;
   // AROME-PI ne fait mieux que la prévision classique que sur ses 2 premières heures (vérifié contre les pluviomètres, déc. 2026) :
@@ -152,11 +153,11 @@ const chargePi = () => { if (DB.pi && Date.now() - DB.piT < 6e5) return DB.pi; D
     if (PI && PI.cle === o.run + o.fait) return PI;
     const fb = typeof o.fl === 'string' ? fetch('d/' + o.fl).then(r => r.ok ? r.blob() : null).catch(() => null) : Promise.resolve(null);
     return fb.then(b => fluxObs(b, T.length - 1)).then(fl => { for (const k in PDEC) { if (PDEC[k].b) PDEC[k].b.close(); delete PDEC[k]; } for (const k in PBLOB) delete PBLOB[k]; if (PI) for (const k in brut) if (k.startsWith('pi' + PI.g + '_')) delete brut[k];
-      PI = { t: T, i: o.i.map(f => 'd/' + f), fl, run, g: ++PIG, cle: o.run + o.fait, ne: o.ne === true }; const k = piK(PI, Date.now()); pDec(k + 1); pDec(k + 2); dit(); return PI; }); }).catch(() => null)); };
+      PI = { t: T, i: o.i.map(f => 'd/' + f), fl, run, g: ++PIG, cle: o.run + o.fait, ne: o.ne === true, ty: (Array.isArray(o.ty) ? o.ty : []).filter(x => x && typeof x.i === 'string' && Date.parse(x.t)).map(x => ({ t: Date.parse(x.t), i: 'd/' + x.i })).sort((a, b) => a.t - b.t) }; const k = piK(PI, Date.now()); pDec(k + 1); pDec(k + 2); dit(); return PI; }); }).catch(() => null)); };
 class Carte {
   constructor(cv) { this.cv = cv; const g = this.g = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!g) { this.mort = true; return; }
     const s = (t, c) => { const x = g.createShader(t); g.shaderSource(x, c); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(x)); return x; }, p = this.p = g.createProgram(); g.attachShader(p, s(g.VERTEX_SHADER, VS)); g.attachShader(p, s(g.FRAGMENT_SHADER, FS)); g.linkProgram(p); g.useProgram(p);
-    g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); const a = g.getAttribLocation(p, 'a'); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0); this.U = n => g.getUniformLocation(p, n); ['A', 'B', 'F', 'T', 'J', 'N', 'P', 'C', 'D', 'Q', 'TA', 'TB', 'PA', 'PB', 'FP'].forEach((n, i) => g.uniform1i(this.U(n), i));
+    g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); const a = g.getAttribLocation(p, 'a'); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0); this.U = n => g.getUniformLocation(p, n); ['A', 'B', 'F', 'T', 'J', 'N', 'P', 'C', 'D', 'Q', 'TA', 'TB', 'PA', 'PB', 'FP', 'TY'].forEach((n, i) => g.uniform1i(this.U(n), i));
     g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); this.tx = {}; this.neuf = true; this.vide = this.tex(null, 0, new Uint8Array([0, 128, 0, 255])); this.pal = [PL, null, TP, VT].map(S => S && this.tex(null, 0, rampe(S), 256)); this.f = () => { this.neuf = true; }; DB.sub.add(this.f); cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.mort = true; }); }
   fin() { DB.sub.delete(this.f); RCARTES.delete(this); if (this.g) { const e = this.g.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); } this.mort = true; }
   tex(b, mip, arr, w = 1) { const g = this.g, t = g.createTexture(); g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, t); if (b) { const un = mip === 'r' ? [g.R8, g.RED] : [g.RGBA8, g.RGBA]; g.texImage2D(g.TEXTURE_2D, 0, un[0], un[1], g.UNSIGNED_BYTE, b); } else g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, 1, 0, g.RGBA, g.UNSIGNED_BYTE, arr); const m = mip === true; if (m) g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, m ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); return t; }
@@ -186,6 +187,10 @@ class Carte {
   // AROME-PI : texture de l'image k (1 = première échéance) ; vient : la téléverser maintenant si elle est décodée
   pTex(k, vient) { const o = this.pT[k]; if (o) return o.t; const d = PDEC[k]; if (!d || !d.b) { pDec(k); return null; } if (!vient) return null;
     const t = this.tex(d.b, PI && PI.ne ? 'rgba' : 'r'); t._id = 'pi' + k; d.b.close(); delete PDEC[k]; this.pT[k] = { t }; return t; }
+  // mode Observé : part de neige partout (canal vert), d'après AROME-PI (theta'w au niveau du terrain) ; carte du run le plus proche de l'image radar
+  tyTex(q) { const L = PI && PI.ty; if (!L || !L.length) return null; let e = L[0]; for (const x of L) if (Math.abs(x.t - q) < Math.abs(e.t - q)) e = x; if (Math.abs(e.t - q) > 3 * 36e5) return null;
+    const c = TYC[e.i]; if (c && c.g === this.g && c.t) return c.t; if (c && c.g === this.g) return null;
+    const o = TYC[e.i] = { g: this.g, t: null }; fetch(e.i).then(r => r.ok ? r.blob() : null).then(b => b && bmp(b)).then(b => { if (!b || TYC[e.i] !== o) return; o.t = this.tex(b, 'rgba'); b.close(); dit(); }).catch(() => {}); return null; }
   piLibere() { if (!this.pT) return; for (const j in this.pT) this.g.deleteTexture(this.pT[j].t); this.pT = null; this.pG = null; PCARTES.delete(this); }
   // AROME-PI pour l'instant q (ms) : [A, B, fraction, tuile de mouvement (k) ou -1, poids] ou null (hors période, pas de données, ou images pas encore prêtes) ;
   // les PAV images qui suivent sont préparées d'avance ; hors période, la fenêtre reste calée sur le début de la lecture (maintenant)
@@ -241,10 +246,10 @@ class Carte {
     // mode Prévision, couches pluie : AROME-PI au quart d'heure sur les premières heures (voir Carte.pi), mêlé à la pluie de la prévision dans le shader (pm)
     const pp = !rd && !vs && !rad && (l === 0 || l === 4) ? (chargePi(), this.pi(quand)) : (this.piLibere(), null);
     [pp ? pp[0] : this.vide, pp ? pp[1] : this.vide, pp && pp[3] >= 0 ? this.fpTex(pp[3]) : this.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE12 + i); g.bindTexture(g.TEXTURE_2D, t); });
-    g.uniform1f(this.U('wp'), pp ? pp[4] : 0); g.uniform1f(this.U('pn'), pp && PI && PI.ne ? 1 : 0); g.uniform1f(this.U('up'), pp ? pp[2] : 0); g.uniform1f(this.U('fpo'), pp && pp[3] >= 0 ? 1 : 0); if (window.MESP && !rad) MESUREP(quand, pp);
+    g.uniform1f(this.U('wp'), pp ? pp[4] : 0); g.uniform1f(this.U('pn'), pp && PI && PI.ne ? 1 : 0); const tyT = rd && (l === 0 || l === 4) ? this.tyTex(quand) : null; g.uniform1f(this.U('ty'), tyT ? 1 : 0); g.uniform1f(this.U('up'), pp ? pp[2] : 0); g.uniform1f(this.U('fpo'), pp && pp[3] >= 0 ? 1 : 0); if (window.MESP && !rad) MESUREP(quand, pp);
     g.uniform1f(this.U('nt'), TT[0] ? TT[4] : 0); g.uniform1f(this.U('tm'), (window.ANIM_T != null ? window.ANIM_T : (window.ANIM || window.ANIMJEU) ? performance.now() / 1000 : quand / 6e4 % 1e4)); g.uniform1f(this.U('px'), vue[2] / w);
     const dt = new Date(quand), hu = dt.getUTCHours() + dt.getUTCMinutes() / 60, an = (quand - Date.UTC(dt.getUTCFullYear(), 0, 0)) / 864e5, de = -23.44 * Math.cos(2 * Math.PI * (an + 10) / 365) * Math.PI / 180;
-    g.uniform4f(this.U('vue'), ...vue); g.uniform1f(this.U('u'), u); g.uniform1f(this.U('uv'), uv == null ? u : uv); g.uniform1f(this.U('n'), nA); g.uniform1f(this.U('n2'), R[4]); g.uniform1f(this.U('ox'), orx ? 1 : 0); g.uniform1f(this.U('cs'), Math.round(22 * Math.min(2, devicePixelRatio || 1))); g.uniform2f(this.U('sol'), hu, de); g.uniform1i(this.U('L'), l); g.uniform1f(this.U('rc'), vs ? 0 : 1); /* aussi en mode Observé : la nuit le satellite rate des nuages bas, le radar voit la pluie qui en tombe */ g.uniform2f(this.U('fl'), 0, FO || (a > 0 && l !== 2 && l !== 3 && FLX) ? 1 : 0); g.drawArrays(g.TRIANGLES, 0, 3); if (A && (a > -9 || this.radarVu)) this.pret = true; if (window.MES && rd) MESURE(quand, rd[0], rd[1], nb, FO); }
+    g.uniform4f(this.U('vue'), ...vue); g.uniform1f(this.U('u'), u); g.uniform1f(this.U('uv'), uv == null ? u : uv); g.uniform1f(this.U('n'), nA); g.uniform1f(this.U('n2'), R[4]); g.uniform1f(this.U('ox'), orx ? 1 : 0); g.uniform1f(this.U('cs'), Math.round(22 * Math.min(2, devicePixelRatio || 1))); g.uniform2f(this.U('sol'), hu, de); g.uniform1i(this.U('L'), l); g.uniform1f(this.U('rc'), vs ? 0 : 1); /* aussi en mode Observé : la nuit le satellite rate des nuages bas, le radar voit la pluie qui en tombe */ g.uniform2f(this.U('fl'), 0, FO || (a > 0 && l !== 2 && l !== 3 && FLX) ? 1 : 0); g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, tyT || this.vide); g.drawArrays(g.TRIANGLES, 0, 3); if (A && (a > -9 || this.radarVu)) this.pret = true; if (window.MES && rd) MESURE(quand, rd[0], rd[1], nb, FO); }
 }
 // mesure (banc d'essai, window.MES = []) : pour chaque dessin en mode Observé, la paire radar affichée est-elle celle de l'instant ?
 const MESURE = (q, A, B, nb, FO) => { const T = RAD.t; let k = 0; while (k < T.length - 1 && T[k + 1] <= q) k++; const ea = 'radar' + (k + 1), eb = k < T.length - 1 ? 'radar' + (k + 2) : ea; window.MES.push({ n: performance.now(), q, ok: !!A && A._id === ea && !!B && B._id === eb, nb: !!nb, fo: !!FO, w: RATT }); RATT = 0; };
