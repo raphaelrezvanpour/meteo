@@ -1336,14 +1336,13 @@ body:not(.cielm) .vm-mb{color:var(--k);filter:none}
 .bx-h2{margin-top:26px}
 .bx-pg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
 .bx-d .bx-pg{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-.bx-ph{position:relative;display:flex;align-items:flex-end;height:104px;border-radius:14px;overflow:hidden;background:#2563C9;color:#fff;text-decoration:none}
+.bx-ph{position:relative;display:flex;align-items:flex-end;height:104px;border-radius:14px;overflow:hidden;background:#1B2A40;color:#fff;text-decoration:none;box-shadow:inset 0 0 0 1px rgba(15,27,48,.08)}
 .bx-d .bx-ph{height:120px}
-.bx-ph::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,20,40,.05) 20%,rgba(8,20,40,.75))}
+/* vignettes de fond de carte : juste le titre, blanc sur un dégradé sombre en bas */
+.bx-ph::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,20,40,0) 35%,rgba(8,20,40,.72))}
 .bx-ph>span{position:relative;z-index:1;display:flex;flex-direction:column;padding:10px 12px;line-height:1.25}
-.bx-ph b{font-size:14px}
-.bx-ph i{font-style:normal;font-size:12.5px;font-weight:600;opacity:.95}
-.bx-mod{background:linear-gradient(135deg,#1B3A6B,#2563C9)}
-.bx-mod::after{display:none}
+.bx-ph b{font-size:15px;text-shadow:0 1px 3px rgba(8,20,40,.6)}
+.bx-ph:hover .ba-ph{transform:scale(1.04)}
 /* ordinateur : les 7 jours dans une colonne principale, l'entour de la ville dans une colonne à droite */
 .vd-b7{display:grid;grid-template-columns:minmax(0,800px) minmax(300px,1fr);gap:40px;align-items:start;margin-top:30px}
 .vd-b7 .vm-7{margin:0}.vd-b7 .vm-7 h2{font-size:20px}
