@@ -3,9 +3,9 @@ import os, io, gzip, requests, numpy as np, h5py
 from pyproj import Transformer
 K_ = os.environ['METEOFRANCE_CLE']; B = 'https://public-api.meteofrance.fr/public/DPRadar/v1/mosaiques/METROPOLE/observations'
 LIEUX = [('Saint-Pierre-de-Chartreuse', 45.40, 5.81), ('Col de Porte', 45.293, 5.768), ('Grenoble', 45.188, 5.725), ('Chamrousse', 45.125, 5.876)]
-for prod in ['LAME_D_EAU', 'REFLECTIVITE']:
+for prod, ma in [('REFLECTIVITE', 1000), ('REFLECTIVITE', None)]:
     try:
-        r = requests.get(f'{B}/{prod}/produit', params={'maille': 500}, headers={'apikey': K_}, timeout=60); r.raise_for_status(); b = r.content
+        r = requests.get(f'{B}/{prod}/produit', params={'maille': ma} if ma else {}, headers={'apikey': K_}, timeout=60); print(prod, ma, r.status_code, r.text[:200] if r.status_code != 200 else ''); r.raise_for_status(); b = r.content
         if b[:2] == b'\x1f\x8b': b = gzip.decompress(b)
         f = h5py.File(io.BytesIO(b)); w = f['where'].attrs; q = dict(f['dataset1/data1/what'].attrs); d = f['dataset1/data1/data'][()].astype('f4')
         wt = f['dataset1/what'].attrs; print(f'\n== {prod} {wt["enddate"].decode()} {wt["endtime"].decode()} quantité={q.get("quantity")} gain={q["gain"]} offset={q["offset"]} nodata={q["nodata"]} undetect={q["undetect"]}')
