@@ -300,12 +300,18 @@ const piFr = (c, t) => { const L = LPI; if (!L || Date.now() - L.t > 108e5) retu
   const j = Math.round((L.la0 - c.la) / L.pas), i = Math.round((c.lo - L.lo0) / L.pas); if (j < 0 || i < 0 || j >= L.nj || i >= L.ni) return null; const z = zde(c); if (z == null) return null;
   const P = L.nj * L.ni, o = x * 2 * P + j * L.ni + i, a0 = L.b[o] * 25 - 1000, a15 = L.b[o + P] * 25 - 1000; if (a0 <= -1000) return null;
   const tp = 1.5 * (a0 - z) / Math.max(a0 - a15, 50); return cl(1.5 - tp, 0, 1); };
-const lpnMG = (c, S, k0) => { if (!MG || !MG.stations || !S.r.slice(k0, k0 + 3).some(r => r >= .1)) return null; let b = null, bd = 30;
+/* limite pluie-neige d'après AROME-PI (6 premières heures) : altitude où la neige fait la moitié de ce qui tombe (même règle que piFr), null hors de sa portée */
+const piLim = (c, t) => { const L = LPI; if (!L || Date.now() - L.t > 108e5) return null; const h = Math.round((t - L.t) / 36e5), x = L.h.indexOf(h); if (x < 0) return null;
+  const j = Math.round((L.la0 - c.la) / L.pas), i = Math.round((c.lo - L.lo0) / L.pas); if (j < 0 || i < 0 || j >= L.nj || i >= L.ni) return null;
+  const P = L.nj * L.ni, o = x * 2 * P + j * L.ni + i, a0 = L.b[o] * 25 - 1000, a15 = L.b[o + P] * 25 - 1000; if (a0 <= -1000) return null;
+  return Math.max(0, a0 - Math.max(a0 - a15, 50) / 1.5); };
+const lpnMG = (c, S, k0) => { if (!MG || !MG.stations || !((S.r[k0] || 0) >= .1)) return null; let b = null, bd = 30;
   for (const s of MG.stations) { const d = dkm(c.la, c.lo, s.la, s.lo); if (d < bd) { bd = d; b = s; } } if (!b || !b.lim) return null;
   const h = cl(Math.round((Date.now() - Date.parse(MG.run)) / 36e5) - 1, 0, b.lim.length - 1), L = Math.round(b.lim[h] / 50) * 50, z = zde(c) ?? b.z[b.z.length - 1];
   if (z == null || Math.abs(L - z) > 1000) return null; return L > z ? `Neige dès ${NBm(L)}${NB}m` : `Neige jusqu’à ${NBm(L)}${NB}m`; };
-const lpn = (c, S, k0) => { if (!LPN) return lpnMG(c, S, k0); const ks = [k0, k0 + 1, k0 + 2].filter(k => (S.r[k] || 0) >= .1); if (!ks.length) return null; const v = lpnZ(c, ks[0]); if (v == null) return null;
-  const sh = S.rec && S.rec.o && S.rec.o.m <= 90 ? cl(S.rec.d * 75, -150, 150) : 0, z = zde(c);
+const lpn = (c, S, k0) => { if (!((S.r[k0] || 0) >= .1)) return null; const ks = [k0], pv = piLim(c, ms(k0));  // seulement quand il tombe quelque chose maintenant
+  if (pv == null && !LPN) return lpnMG(c, S, k0); const v = pv != null ? pv : lpnZ(c, ks[0]); if (v == null) return null;
+  const sh = pv == null && S.rec && S.rec.o && S.rec.o.m <= 90 ? cl(S.rec.d * 75, -150, 150) : 0, z = zde(c);
   // s'il gèle presque sur place (relevé récent, sinon prévision), la neige tombe ici : la limite est forcément plus bas.
   // estimation : altitude où l'air passe à +1 °C (0,65 °C par 100 m)
   const tl = S.tt[ks[0]], vz = z != null && tl != null && tl <= 1 ? Math.min(v + sh, z + (tl - 1) / .0065) : v + sh, z30 = Math.max(0, Math.round(vz / 100) * 100);
@@ -812,7 +818,7 @@ function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
       ${o && html`<p class="vm-obs"><i></i>${o.tr ? `Ajusté sur le relevé de ${o.n} il y a ${o.il}` : o.m <= 45 ? `Relevé à ${o.n} il y a ${o.il}` : `${fr(Math.round(o.t * 10) / 10)}° relevés à ${o.n} il y a ${o.il}`}</p>`}
       <h1 class="vm-h1">${pret ? html`<${Phrase} s=${phrase(S, c, k0)}/>` : html`<span class="vm-skp" aria-label="Chargement"><i/><i/></span>`}</h1>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
-      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${large ? html`<b>${S.h[k0]}${NB}%</b>` : MM.rr >= .2 ? html`Pluie <b>${cu(MM.rr)}</b>${NB}mm` : html`<b>Sec</b> d’ici ce soir`}</span>${lp && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
+      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${large ? html`<b>${S.h[k0]}${NB}%</b>` : MM.rr >= .2 ? html`Pluie <b>${cu(MM.rr)}</b>${NB}mm` : html`<b>Sec</b> d’ici ce soir`}</span>${lp && large && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>${!large && lp && html`<p class="vm-lpb">${LI(P_NEI)}${lp}</p>`}
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
 }
 
