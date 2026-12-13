@@ -7,6 +7,7 @@
 - les champs de mouvement entre heures consécutives (flux_<carte>.webp : pluie et neige, nuages, rafales), pour faire glisser les images ;
 - pour le cumul « depuis maintenant » : la pluie, la neige et le grésil de chaque heure en valeurs (pcum_hXX.webp) et le fond terre/mer (fond_base.webp) ;
 - le vent à 10 m sur la grille des isolignes (iso_u10, iso_v10) pour les filets animés ;
+- les nuages bas, moyens, hauts et la pluie sur sol gelé en valeurs (ciel_hXX.webp), pour les cartes dessinées par le navigateur comme la carte Prévision ;
 - les valeurs au point de chaque carte (val_<carte>_hXX.bin, int16, grille de 0,25° sur la fenêtre) pour la lecture au survol.
 Les lignes et étiquettes sont dessinées par le navigateur. Usage : python outils/cartes_modeles_rendu.py <dossier des champs> <sortie>
 Entrées fixes (versionnées, faites une fois par cartes_modeles_fond.py) : outils/cartes_modeles_terre.png, outils/cartes_modeles_relief_h.npz."""
@@ -162,6 +163,14 @@ for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('
             img = sur(img, np.array([int(col[i:i + 2], 16) for i in (1, 3, 5)], 'f4'), gaussian_filter(ech(f32(k)), 1.1) / 100 * a)
         webp(img, f'nuages_h{h:02d}'); CARTES.add('nuages'); mouvement('nuages', h, np.maximum.reduce([gaussian_filter(ech(f32(k)), 1.1) / 100 * w for k, w in (('cl', 1), ('cm', .8), ('ch', .6))])); valeurs('nuages', h, [(f32(k), H2, 1) for k in ('cl', 'cm', 'ch')])
     else: J['manque'].append('nuages'); webp(FOND, f'nuages_h{h:02d}')
+    # « ciel » en valeurs, pour les cartes Nuages et Pluie et neige dessinées par le navigateur à la manière de la carte Prévision (nuages en volume,
+    # pluie et neige par-dessus, jour et nuit) : image sans perte, demi-résolution, deux panneaux l'un sous l'autre ;
+    # en haut R, G, B = nuages bas, moyens, hauts (0-255 = 0-100 %) ; en bas R = pluie sur sol gelé de l'heure (même codage log que pcum), G et B libres (0)
+    if 'cl' in d:
+        nu = [np.clip(gaussian_filter(ech(f32(k), 2), .6) * 2.55, 0, 255) for k in ('cl', 'cm', 'ch')]
+        vg = ech(np.clip(np.nan_to_num(vg1), 0, None), 2) if 'htp' in d else np.zeros_like(nu[0])
+        bas = np.dstack([np.round(255 * np.log1p(4 * np.clip(vg, 0, None)) / np.log(401)).clip(0, 255), np.zeros_like(vg), np.zeros_like(vg)])
+        Image.fromarray(np.vstack([np.dstack(nu), bas]).round().astype('u1')).save(f'{OUT}/ciel_h{h:02d}.webp', lossless=True, quality=70, method=4); CARTES.add('ciel')
     # limite pluie-neige (température humide 1 °C) + neige qui tombe dans l'heure ; altitude de l'isotherme 0 °C
     if 'lpn' in d:
         L = f32('lpn'); img = aplat(ALT(gaussian_filter(ech(comble(L, H2)), 1)))

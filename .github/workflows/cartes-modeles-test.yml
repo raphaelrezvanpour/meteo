@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       branche: { description: 'branche du code', default: 'agent-cartes-modeles' }
+      fond: { description: 'FOND=1 : fonds jour / nuit seulement', default: '0' }
       script: { description: 'script à lancer', default: 'outils/cartes_modeles_extrait.py' }
 permissions:
   contents: write
@@ -17,10 +18,11 @@ jobs:
         with: { ref: '${{ inputs.branche }}' }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy scipy pillow requests matplotlib eccodes eccodeslib
+      - run: pip install -q numpy scipy pillow requests matplotlib opencv-python-headless eccodes eccodeslib
       - run: python ${{ inputs.script }} 2>&1 | tee journal.txt
+        env: { FOND: '${{ inputs.fond }}' }
       - if: always()
         run: |
           mkdir -p cartes_modeles && cp journal.txt cartes_modeles/ && cd cartes_modeles && git init -q -b r && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm essai
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:essai-cartes-modeles
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:essai-modeles-v7${{ inputs.fond == '1' && '-fond' || '' }}
