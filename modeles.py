@@ -331,9 +331,10 @@ def fourchettes(FH, FJ, n, GS=None):
             P_ = np.clip(np.array(pk_), 0, None); V[:, d, 4] = pmx; V[:, d, 5] = np.minimum(pmx, np.nanmin(P_, 0)); V[:, d, 6] = np.maximum(pmx, np.nanmax(P_, 0))
     return dict(jours=J, v=V)
 
-def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None):
-    """Modifie S (horaire AROME) et jours (IFS) en place. Renvoie les tendances GEFS (ou None)."""
-    t0 = time.time(); R0 = heure(run); zA = None; info = {}
+def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None, info=None):
+    """Modifie S (horaire AROME) et jours (IFS) en place. Renvoie les tendances GEFS (ou None).
+    info : sources déjà lues aux points (collecte en parallèle : za, arp, icon, gfs, gefs, gsp, zi ; None = absente) ; sinon téléchargées ici."""
+    t0 = time.time(); R0 = heure(run); zA = None; info = {k: (info or {}).get(k) for k in ('za', 'arp', 'icon', 'gfs', 'gefs', 'gsp', 'zi')} if info is not None else {}
     if os.environ.get('REJOUER'):   # test local : on reprend les modèles déjà téléchargés (instantané) au lieu de tout retélécharger
         import pickle, gzip; info = pickle.load(gzip.open(os.environ['REJOUER']))['info']
     for nom, f in ([] if info else  [('za', lambda: relief_arome(run, la, lo)), ('arp', lambda: arpege(la, lo)), ('icon', lambda: icon_eu(la, lo)), ('gfs', lambda: gfs(la, lo)), ('gefs', lambda: gefs(la, lo)), ('gsp', lambda: gefs_dispersion(la, lo)),
