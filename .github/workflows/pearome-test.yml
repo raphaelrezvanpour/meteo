@@ -1,0 +1,32 @@
+name: Essai PE-AROME (probabilité de pluie)
+# Manuel uniquement. etape=decouverte : écrit dans le journal ce que propose l'API PE-AROME / PE-ARPEGE (outils/pearome_test.py).
+# etape=essai : fabrique pearome.json (outils/pearome.py) et le pousse sur la branche jetable essai-pearome. Ne publie rien sur le site.
+on:
+  workflow_dispatch:
+    inputs:
+      etape: { description: 'decouverte ou essai', default: 'decouverte' }
+      branche: { description: 'branche du code', default: 'agent-proba-pluie' }
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.branche }}' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy requests eccodes eccodeslib
+      - if: inputs.etape == 'decouverte'
+        run: python outils/pearome_test.py
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - if: inputs.etape == 'essai'
+        run: python outils/pearome.py /tmp/o
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - if: inputs.etape == 'essai'
+        run: |
+          cd /tmp/o && git init -q -b essai-pearome && git add . && git -c user.name=bot -c user.email=bot@example.com commit -qm essai \
+            && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" essai-pearome
