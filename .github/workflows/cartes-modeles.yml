@@ -1,7 +1,8 @@
 name: Cartes des modèles
-# AROME 0,025° (Météo-France, Licence Ouverte 2.0) : pression au niveau de la mer + pluie, géopotentiel 500 hPa, température 850 hPa,
-# toutes les 3 h de +0 à +48 h, pour les runs 00, 06, 12 et 18 UTC (ceux qui vont à +48 h).
-# Toutes les 2 h : si un run plus récent est complet, on le calcule (≈ 2 à 3 min) et on publie le rendu sur la branche « modeles »
+# AROME 0,025° (Météo-France, Licence Ouverte 2.0) : 11 cartes (cumul et pluie de l'heure par type, température 2 m, rafales et vent,
+# nuages, limite pluie-neige, CAPE, pression, isotherme 0 °C, géopotentiel 500 hPa, température 850 hPa), toutes les heures de +0 à +48 h,
+# pour les runs 00, 06, 12 et 18 UTC (ceux qui vont à +48 h). Paquets SP1 + SP2 + IP1 (≈ 4 Go par run).
+# Toutes les 2 h : si un run plus récent est complet, on le calcule (≈ 6 min : extraction 2,5 min, rendu 3 min) et on publie le rendu (≈ 32 Mo) sur la branche « modeles »
 # (sans historique) ; sinon on s'arrête tout de suite. outils/essai_site.sh copie ce rendu dans le site (d/modeles/arome/).
 on:
   workflow_dispatch:
@@ -15,7 +16,7 @@ concurrency:
 jobs:
   arome:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,10 +25,9 @@ jobs:
       - name: Run déjà publié
         run: |
           if git fetch -q --depth 1 origin modeles; then echo "DEJA=$(git show FETCH_HEAD:arome/index.json | python -c 'import json,sys; print(json.load(sys.stdin)["run"])')" >> $GITHUB_ENV; fi
-      - name: Extraction AROME (SP1 + IP1)
+      - name: Extraction AROME (SP1 + SP2 + IP1, toutes les heures)
         run: python outils/cartes_modeles_extrait.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
         shell: bash
-        env: { CARTES_PROD: '1' }
       - name: Rendu et publication (branche modeles)
         run: |
           if [ -f cartes_modeles/rien ]; then echo "rien de neuf ($DEJA)"; exit 0; fi
