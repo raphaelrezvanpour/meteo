@@ -1,11 +1,11 @@
 name: Essai neige au sol (agent, jetable)
-# Manuel : lance un script d'essai de la branche agent-neige-sol (bulletins d'avalanche passés, météo passée, mélange de modèles) ; résultat en artefact, ne pousse rien.
+# Manuel : lance un script d'essai de la branche agent-neige-sol (bulletins d'avalanche, mesures, météo passée, mélange de modèles) ; résultat poussé sur la branche jetable agent-neige-sol-resultat (rien sur le site).
 on:
   workflow_dispatch:
     inputs:
       cmd: { description: 'commande à lancer', default: 'python outils/neige_sol_test.py' }
 permissions:
-  contents: read
+  contents: write
 jobs:
   essai:
     runs-on: ubuntu-latest
@@ -21,5 +21,6 @@ jobs:
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: neige-sol, path: neige_sol/ }
+        run: |
+          cd neige_sol && git init -q -b r && git add -A && git -c user.name=bot -c user.email=bot@example.com commit -qm essai \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:agent-neige-sol-resultat
