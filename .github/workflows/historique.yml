@@ -13,7 +13,7 @@ concurrency:
 jobs:
   archiver:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with: { ref: essai }
@@ -39,9 +39,17 @@ jobs:
           fi
           python outils/apprendre.py
       - run: (git fetch -q --depth 1 origin donnees-essai || git fetch -q --depth 1 origin donnees) && mkdir -p precedent && git archive FETCH_HEAD | tar -x -C precedent || true
-      - run: python collecte.py 2>&1 | tail -40
+      - run: |
+          python collecte.py 2>&1 | tee journal.txt | tail -40
+          echo "--- lignes clés du journal complet ---"; grep -aE "^(run |cartes en|ensoleillement|iso 0|IFS|7 jours|mélange en|communes et sommets|fini en)|indisponible|Traceback|Error" journal.txt | cut -c1-300 || true
+          echo "nouveaux essais de téléchargement : $(grep -acE 'nouvel essai|^  IFS' journal.txt)"
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Journal complet de la collecte (gardé 7 jours dans les artefacts du passage)
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with: { name: journal-collecte, path: journal.txt, retention-days: 7, if-no-files-found: ignore }
       - name: Derniers relevés des stations (obs.json)
         if: always()
         continue-on-error: true
