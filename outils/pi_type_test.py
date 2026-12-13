@@ -17,12 +17,15 @@ run = A.dernier_complet(None); print('run', A.iso(run), flush=True)
 V = {'Paris (35 m)': (48.85, 2.35), 'Dijon (245 m)': (47.27, 5.09), 'Besançon (250 m)': (47.25, 5.99), 'Pontarlier (840 m)': (46.93, 6.32), 'Grenoble (210 m)': (45.19, 5.72),
      'St-Pierre-de-Chartreuse (900 m)': (45.34, 5.81), 'Chamrousse (1700 m)': (45.11, 5.88), 'Clermont (330 m)': (45.79, 3.15), 'Puy de Dôme (1465 m)': (45.77, 2.96),
      'Mont Blanc (4800 m)': (45.83, 6.86), 'Strasbourg (140 m)': (48.58, 7.75), 'Brest (40 m)': (48.39, -4.49)}
-for t in (900, 7200):
+for nom in ('TPW_27315_HEIGHT__LEVEL_OF_ADIABATIC_CONDESATION', 'TPW_27315_HEIGHT__LEVEL_OF_ADIABATIC_CONDENSATION', 'TPW__ISOBARIC_SURFACE'):
+    r = A.get(('/DescribeCoverage', {'service': 'WCS', 'version': '2.0.1', 'coverageID': A.cid(nom, run)}), n=2)
+    import re as _re; print('Describe', nom, getattr(r, 'status_code', '?'), _re.findall(r'<[\w:]*axisLabels>([^<]+)<', getattr(r, 'text', ''))[:2], _re.findall(r'<[\w:]*coefficients>([^<]{0,80})', getattr(r, 'text', ''))[:3], flush=True)
+for t in (900,):
     print(f'\n== +{t // 60} min', flush=True)
     G = {}
-    for n, nom, ex in (('iso0', 'TPW_27315_HEIGHT__LEVEL_OF_ADIABATIC_CONDENSATION', ()), ('iso1', 'TPW_27415_HEIGHT__LEVEL_OF_ADIABATIC_CONDENSATION', ()),
-                   ('iso15', 'TPW_27465_HEIGHT__LEVEL_OF_ADIABATIC_CONDENSATION', ()), ('tw', 'WETB_TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND', ('height(2)',)),
-                   ('tpw850', 'TPW__ISOBARIC_SURFACE', ('pressure(850)',)), ('t2', 'TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND', ('height(2)',))):
+    for n, nom, ex in (('iso0', 'TPW_27315_HEIGHT__LEVEL_OF_ADIABATIC_CONDESATION', ()), ('iso1', 'TPW_27415_HEIGHT__LEVEL_OF_ADIABATIC_CONDESATION', ()),
+                   ('iso15', 'TPW_27465_HEIGHT__LEVEL_OF_ADIABATIC_CONDESATION', ()), ('iso0b', 'TPW_27315_HEIGHT__LEVEL_OF_ADIABATIC_CONDENSATION', ('height(0)',)), ('tw', 'WETB_TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND', ('height(2)',)),
+                   ('tpw850', 'TPW__ISOBARIC_SURFACE', ('pressure(850)',)), ('tpw850b', 'TPW__ISOBARIC_SURFACE', ()), ('t2', 'TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND', ('height(2)',))):
         try:
             c = A.cid(nom, run); G[n] = grille2(c, t, ex)
             v = G[n][0]; v = v - 273.15 * (np.nanmean(v) > 200); G[n] = (v, *G[n][1:]); print(f'  {n:6s} ok, forme {v.shape}, min {np.nanmin(v):.1f} max {np.nanmax(v):.1f} moyenne {np.nanmean(v):.1f} ; id {c[:120]}', flush=True)
