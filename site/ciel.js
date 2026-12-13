@@ -546,7 +546,8 @@
       case 'soleil': case 'nuit': return 'soleil';
       case 'passages': case 'nuitpassages': return 'passages';
       case 'eclaircies': return 'eclaircies';
-      case 'nuitnuages': return cc > .7 ? 'couvert' : 'eclaircies';
+      case 'nuitnuages': return 'eclaircies';
+      case 'tresnuageux': case 'nuittresnuageux': return 'couvert';
       case 'nuages': return 'couvert';
       case 'pluie1': case 'pluie2': case 'pluie3': return 'pluie';
       case 'averse': case 'nuitpluie': return 'averses';
