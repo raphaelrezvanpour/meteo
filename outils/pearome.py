@@ -1,5 +1,6 @@
 """PE-AROME (prévision d'ensemble AROME de Météo-France) -> probabilité de pluie par heure, pour les villes et sur une grille grossière.
 Usage : python outils/pearome.py <dossier>   (écrit <dossier>/pearome.json ; clé : METEOFRANCE_CLE, en-tête apikey)
+  Ne refait rien si <dossier>/pearome.json porte déjà le dernier run (sauf PEAROME_FORCE=1) : ~1 à 4 requêtes par passage, ~53 quand un run sort.
 
 Ce qu'offre l'API (contexte /public/pearome/1.0, service MF-NWP-HIGHRES-PEAROME-0025-FRANCE-WCS, constaté le 13/12/2026) :
   uniquement des PROBABILITÉS déjà calculées par Météo-France sur l'ensemble (pas de membres) : 77 couvertures « N_PROBA_... » par run,
@@ -126,6 +127,9 @@ def main():
     D = sys.argv[1] if len(sys.argv) > 1 else 'pearome'; os.makedirs(D, exist_ok=True); t0 = time.time()
     run, e1 = dernier_run()
     if run is None: print('PE-AROME : aucun run complet'); sys.exit(1)
+    try: avant = json.load(open(f'{D}/pearome.json')).get('run')
+    except Exception: avant = None
+    if avant == iso(run) and os.environ.get('PEAROME_FORCE') != '1': print('PE-AROME : rien de neuf, on garde le run', avant, flush=True); return
     V = json.load(open(os.path.join(ICI, '..', 'villes.json')))
     la, lo = np.array([v['la'] for v in V]), np.array([v['lo'] for v in V])
     gla, glo = np.meshgrid(GLA0 - GPAS * np.arange(GNJ), GLO0 + GPAS * np.arange(GNI), indexing='ij')
