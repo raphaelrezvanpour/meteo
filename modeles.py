@@ -176,7 +176,11 @@ def relief_ifs(run_ifs, la, lo):
 
 # ---------------- le mélange
 ZA = None
-GR = .0065   # baisse de température avec l'altitude, °C par mètre
+GR = .0065   # baisse de température avec l'altitude, °C par mètre (standard : secours, et pour passer d'un modèle à l'autre)
+def gr(S, h, ix):
+    """Gradient vertical local d'AROME (même convention que GR) à l'heure h (indice) pour les points ix ; GR à défaut."""
+    G = S.get('gam') or []
+    return -np.asarray(G[h], 'f8')[ix] if h < len(G) else GR
 def poids_stations(sla, slo, sz, la, lo, zA, rayon=25):
     """Matrice creuse points x stations : stations à moins de 25 km et d'altitude proche, poids rétrécis (peu de stations -> correction réduite)."""
     from scipy.spatial import cKDTree; from scipy.sparse import csr_matrix
@@ -212,7 +216,7 @@ def recale(S, TS, ob, zA, la, lo):
     for k in range(n):
         h = int(round((ob['T'][k] - R0).total_seconds() / 3600)) - 1
         if 0 <= h < len(TS) and (To - ob['T'][k]).total_seconds() <= 3 * 3600:
-            f = S['t'][h][idx[k]] + GR * (zA[idx[k]] - ob['z'][k])   # prévision ramenée à l'altitude de la station
+            f = S['t'][h][idx[k]] + gr(S, h, idx[k]) * (zA[idx[k]] - ob['z'][k])   # prévision ramenée à l'altitude de la station (gradient local d'AROME)
             if abs(zA[idx[k]] - ob['z'][k]) < 250: e[k] = ob['t'][k] - f
     ok = np.isfinite(e) & (np.abs(e) < 8)
     if ok.sum() < 20: print('recalage : trop peu de stations', int(ok.sum()), flush=True); return
@@ -320,7 +324,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     if obs:   # prévision finale aux stations, ramenée à leur altitude : la page compare au relevé frais et reporte l'écart sur les lieux à moins de 7 km
         try:
             i0 = obs['i0']; n = len(obs['t']); zs = np.asarray(zA[i0:i0 + n], 'f8'); H = [k for k, T in enumerate(TS) if T <= R0 + dt.timedelta(hours=13)]
-            V = np.array([np.asarray(S['t'][k][i0:i0 + n], 'f8') + GR * (np.nan_to_num(zs, nan=0) - obs['z']) * np.isfinite(zs) for k in H])
+            V = np.array([np.asarray(S['t'][k][i0:i0 + n], 'f8') + gr(S, k, slice(i0, i0 + n)) * (np.nan_to_num(zs, nan=0) - obs['z']) * np.isfinite(zs) for k in H])
             json.dump(dict(t0=iso(TS[H[0]]), s=[[round(float(obs['la'][j]), 4), round(float(obs['lo'][j]), 4), round(float(obs['z'][j])), [round(float(x), 1) for x in V[:, j]]] for j in range(n)]),
                       open('sortie/stmod.json', 'w'), separators=(',', ':'))
             print('prévision aux stations :', n, 'stations,', len(H), 'heures', flush=True)
