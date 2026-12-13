@@ -1,0 +1,66 @@
+radar.json 200 3450418
+satellite.py (108 s, code 0)
+/260/283 K
+satellite : émissivité 2026-12-13T16:45Z : nuages moyens et hauts semi-transparents (e < 0,5) 12 % de la carte
+satellite : satn 2026-12-13T16:45Z : nuageux 86 %, bas 15 %, moyens 30 %, hauts 42 %, nuage sans sommet écarté 0.0 %, valide 100 %, nuit 50 % (brouillard ajouté 0.0 %)
+satellite : IR 2026-12-13T15:10Z gris médian mer claire 43 -> 282.2 K ; BT p1/p50/p99 222/264/283 K
+satellite : émissivité 2026-12-13T15:15Z : nuages moyens et hauts semi-transparents (e < 0,5) 9 % de la carte
+satellite : satn 2026-12-13T15:15Z : nuageux 84 %, bas 17 %, moyens 28 %, hauts 39 %, nuage sans sommet écarté 0.0 %, valide 100 %, nuit 0 % (brouillard ajouté 0.0 %)
+satellite : lent : mtg_fd:ir105_hrfi 2026-12-13T15:00Z 17 s
+satellite : IR 2026-12-13T15:00Z gris médian mer claire 43 -> 282.2 K ; BT p1/p50/p99 222/264/283 K
+satellite : émissivité 2026-12-13T15:00Z : nuages moyens et hauts semi-transparents (e < 0,5) 12 % de la carte
+satellite : satn 2026-12-13T15:00Z : nuageux 84 %, bas 17 %, moyens 27 %, hauts 39 %, nuage sans sommet écarté 0.0 %, valide 100 %, nuit 0 % (brouillard ajouté 0.0 %)
+satellite : IR 2026-12-13T14:40Z gris médian mer claire 43 -> 282.2 K ; BT p1/p50/p99 222/265/283 K
+satellite : émissivité 2026-12-13T14:45Z : nuages moyens et hauts semi-transparents (e < 0,5) 10 % de la carte
+satellite : satn 2026-12-13T14:45Z : nuageux 84 %, bas 18 %, moyens 27 %, hauts 39 %, nuage sans sommet écarté 0.0 %, valide 100 %, nuit 0 % (brouillard ajouté 0.0 %)
+satellite : IR 2026-12-13T14:30Z gris médian mer claire 43 -> 282.2 K ; BT p1/p50/p99 222/265/283 K
+satellite : émissivité 2026-12-13T14:30Z : nuages moyens et hauts semi-transparents (e < 0,5) 11 % de la carte
+satellite : satn 2026-12-13T14:30Z : nuageux 84 %, bas 18 %, moyens 26 %, hauts 40 %, nuage sans sommet écarté 0.0 %, valide 100 %, nuit 0 % (brouillard ajouté 0.0 %)
+satellite : IR 2026-12-13T14:00Z gris médian mer claire 43 -> 282.2 K ; BT p1/p50/p99 222/265/283 K
+satellite : émissivité 2026-12-13T14:00Z : nuages moyens et hauts semi-transparents (e < 0,5) 11 % de la carte
+satellite : satn 2026-12-13T14:00Z : nuageux 84 %, bas 18 %, moyens 27 %, hauts 39 %, nuage sans sommet écarté 0.0 %, valide 100 %, nuit 0 % (brouillard ajouté 0.0 %)
+satellite : lent : msg_fes:rgb_fog 2026-12-13T15:45Z 26 s
+satellite : IR 2026-12-13T15:40Z gris médian mer claire 43 -> 282.2 K ; BT p1/p50/p99 223/263/283 K
+satellite : émissivité 2026-12-13T15:45Z : nuages moyens et hauts semi-transparents (e < 0,5) 10 % de la carte
+satellite : satn 2026-12-13T15:45Z : nuageux 85 %, bas 16 %, moyens 29 %, hauts 39 %, nuage sans sommet écarté 0.0 %, valide 100 %, nuit 0 % (brouillard ajouté 0.0 %)
+satellite : IR 2026-12-13T14:10Z gris médian mer claire 43 -> 282.2 K ; BT p1/p50/p99 222/265/283 K
+satellite : émissivité 2026-12-13T14:15Z : nuages moyens et hauts semi-transparents (e < 0,5) 9 % de la carte
+satellite : satn 2026-12-13T14:15Z : nuageux 84 %, bas 18 %, moyens 27 %, hauts 39 %, nuage sans sommet écarté 0.0 %, valide 100 %, nuit 0 % (brouillard ajouté 0.0 %)
+satellite : IR 2026-12-13T13:30Z gris médian mer claire 43 -> 282.2 K ; BT p1/p50/p99 221/266/283 K
+satellite : émissivité 2026-12-13T13:30Z : nuages moyens et hauts semi-transparents (e < 0,5) 9 % de la carte
+satellite : satn 2026-12-13T13:30Z : nuageux 84 %, bas 19 %, moyens 25 %, hauts 40 %, nuage sans sommet écarté 0.0 %, valide 100 %, nuit 0 % (brouillard ajouté 0.0 %)
+satellite : IR 2026-12-13T13:10Z gris médian mer claire 43 -> 282.2 K ; BT p1/p50/p99 221/266/284 K
+satellite : émissivité 2026-12-13T13:15Z : nuages moyens et hauts semi-transparents (e < 0,5) 7 % de la carte
+satellite : satn 2026-12-13T13:15Z : nuageux 84 %, bas 19 %, moyens 25 %, hauts 40 %, nuage sans sommet écarté 0.0 %, valide 100 %, nuit 0 % (brouillard ajouté 0.0 %)
+satellite : lent : mtg_fd:ir105_hrfi 2026-12-13T13:40Z 23 s
+satellite : IR 2026-12-13T13:40Z gris médian mer claire 43 -> 282.2 K ; BT p1/p50/p99 222/266/283 K
+satellite : émissivité 2026-12-13T13:45Z : nuages moyens et hauts semi-transparents (e < 0,5) 7 % de la carte
+satellite : satn 2026-12-13T13:45Z : nuageux 84 %, bas 19 %, moyens 26 %, hauts 39 %, nuage sans sommet écarté 0.0 %, valide 100 %, nuit 0 % (brouillard ajouté 0.0 %)
+satellite : lent : mtg_fd:rgb_geocolour 2026-12-13T15:10Z 82 s
+satellite : image 2026-12-13T15:10Z jour mtg_fd:rgb_geocolour 96 ko
+satellite : lent : mtg_fd:rgb_geocolour 2026-12-13T15:00Z 87 s
+satellite : image 2026-12-13T15:00Z jour mtg_fd:rgb_geocolour 97 ko
+satellite : image 2026-12-13T14:00Z : plus le temps
+satellite : image 2026-12-13T13:40Z : plus le temps
+satellite : image 2026-12-13T13:30Z : plus le temps
+satellite : image 2026-12-13T13:10Z : plus le temps
+satellite : image 2026-12-13T13:00Z : plus le temps
+satellite : lent : mtg_fd:rgb_geocolour 2026-12-13T14:40Z 85 s
+satellite : image 2026-12-13T14:40Z jour mtg_fd:rgb_geocolour 93 ko
+satellite : mouvement des nuages : 16 tuiles dont 16 calculées ; déplacement moyen 11.2 px par intervalle, max 56.9 ; 47 ko
+satellite : mouvement des nuages en 2.7 s
+satellite : sat.webp estimé à 2026-12-13T17:10Z sur 87 % de la grille : nuageux 81 %
+satellite : retards (min) : msg_fes:cth 3 (France vue il y a ~7), radar 8, msg_rss:rgb_microphysics_nrt 13 (France vue il y a ~9), msg_fes:clm 18 (France vue il y a ~22), mtg_fd:rgb_cloudtype 18 (France vue il y a ~10), mtg_fd:rgb_cloudphase 18 (France vue il y a ~10), mtg_fd:ir105_hrfi 28 (France vue il y a ~20), mtg_fd:vis06_hrfi 28 (France vue il y a ~20), mtg_fd:rgb_geocolour 28 (France vue il y a ~20), mtg_fd:rgb_fog 28 (France vue il y a ~20), msg_fes:ir108 33 (France vue il y a ~22), msg_fes:rgb_fog 33 (France vue il y a ~22) ; absents : aucun
+satellite : écart nuages / radar : masque 2026-12-13T17:00Z -> estimé 2026-12-13T17:10Z = radar 2026-12-13T17:10Z {'base': '2026-12-13T17:00Z', 'source': 'mtg_fd:ir105_hrfi', 'vitesse': 45.9, 'dt': 14.0}
+satellite : sat.json écrit : nuages 2026-12-13T17:00Z, 17 échéances satn, 9 images en 108 s
+
+
+caps erreur RuntimeError('passage rapide')
+candidates : 0
+clm time 2020-09-01T00:00:00.000Z/2026-12-13T17:00:00.000Z/PT15M ... 2020-09-01T00:00:00.000Z/2026-12-13T17:00:00.000Z/PT15M
+heures ['2026-12-13T17:00Z', '2026-12-13T16:45Z', '2026-12-13T16:30Z', '2026-12-13T16:15Z']
+fait 131700 155 s
+fait 131645 217 s
+fait 131630 263 s
+fait 131615 296 s
+fin 296 s
