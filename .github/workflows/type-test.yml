@@ -1,0 +1,22 @@
+name: Essai type partout (dernier run AROME-PI)
+# Manuel, rapide : calcule la carte pluie/neige partout du dernier run (outils/type_test.py) et la pousse sur la branche jetable essai-type.
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy requests eccodes eccodeslib opencv-python-headless pillow
+      - run: python outils/type_test.py
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - run: |
+          mkdir /tmp/o && mv type_essai.webp type_essai.json /tmp/o/ && cd /tmp/o && git init -q -b essai-type && git add . \
+            && git -c user.name=bot -c user.email=bot@example.com commit -qm "essai type" \
+            && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" essai-type
