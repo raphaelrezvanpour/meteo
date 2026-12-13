@@ -1,0 +1,21 @@
+name: Essai bulletins avalanche
+# Manuel : fabrique bra.json (outils/bra.py) et le pousse sur la branche jetable essai-bra. Ne publie rien sur le site.
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q requests
+      - run: python outils/bra.py /tmp/o
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - run: |
+          cd /tmp/o && git init -q -b essai-bra && git add . && git -c user.name=bot -c user.email=bot@example.com commit -qm essai \
+            && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" essai-bra
