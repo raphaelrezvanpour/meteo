@@ -3,13 +3,17 @@ Usage : python outils/pearome.py <dossier>   (écrit <dossier>/pearome.json ; cl
 
 Ce qu'offre l'API (contexte /public/pearome/1.0, service MF-NWP-HIGHRES-PEAROME-0025-FRANCE-WCS, constaté le 13/12/2026) :
   uniquement des PROBABILITÉS déjà calculées par Météo-France sur l'ensemble (pas de membres) : 77 couvertures « N_PROBA_... » par run,
-  grille 0,025° (1121 x 717), runs à 03, 09, 15 et 21 UTC (17 runs gardés), échéances horaires jusqu'à +51 h (+47 h pour les cumuls 3 h ... ).
+  grille 0,025° (1121 x 717), runs à 03, 09, 15 et 21 UTC (17 runs gardés, ~4 jours), échéances horaires +1 à +51 h (cumuls 3 h : +3 à +51 h).
+  Le run de 09 UTC n'était pas encore publié à 12 h 02 UTC : délai de mise à disposition supérieur à 3 h (à mesurer). Une seule échéance par requête
+  (un intervalle de temps dans subset est refusé), ~0,7 Mo de GRIB par échéance sur la France.
   Pluie : N_PROBA_PRECI{01,03,06,12,24}_{seuil}  « N hours liquid precipitation more than X mm probability », plus bas seuil 1 mm ;
   neige : N_PROBA_SOLID{01,03,...}_{seuil} (seuil 05 = 0,5). Pas de seuil 0,1-0,2 mm/h : on prend le plus proche qui ait un sens heure par heure,
   « au moins 1 mm en 3 h » (~0,3 mm/h en moyenne), fenêtres glissantes de 3 h (une par heure).
 
-On publie   P = max(P(pluie >= 1 mm en 3 h), P(neige >= 0,5 en 3 h))   en %, valeur la plus probable de « il va tomber quelque chose » (borne basse :
-  la probabilité de l'union n'est pas disponible). Lissage gaussien ~5 km (la probabilité à la maille de 2,5 km est bruitée).
+On publie   P = P(précipitations >= 1 mm en 3 h)   en % (N_PROBA_PRECI03_1), lissé ~5 km (gaussien, la maille de 2,5 km est bruitée).
+  Vérifié à l'essai du 13/12/2026 (run 03 UTC) : malgré son nom (« liquid »), ce champ compte aussi la neige (79-85 % à Val Thorens, 2 300 m,
+  limite pluie-neige ~1 500 m ce jour-là). Le champ neige N_PROBA_SOLID03_05 n'est PAS utilisé : il monte puis reste figé (Chamonix 100 % de +6 h à +48 h,
+  Lyon ~35 % pendant 45 h alors que la pluie y retombe à 0) ; il se comporte comme un cumul depuis le début du run, pas comme une fenêtre de 3 h.
 
 FORMAT (pearome.json) :
   { "v": 1 (version), "run": "2026-12-13T03:00Z", "fait": ISO,
@@ -26,7 +30,7 @@ import numpy as np, requests
 
 K_ = os.environ.get('METEOFRANCE_CLE', ''); HD = {'apikey': K_}
 API = 'https://public-api.meteofrance.fr/public/pearome/1.0/wcs/MF-NWP-HIGHRES-PEAROME-0025-FRANCE-WCS'
-PLUIE, NEIGE = 'N_PROBA_PRECI03_1__GROUND_OR_WATER_SURFACE', 'N_PROBA_SOLID03_05__GROUND_OR_WATER_SURFACE'
+PLUIE = 'N_PROBA_PRECI03_1__GROUND_OR_WATER_SURFACE'
 EMPRISE = ('lat(41.2,51.3)', 'long(-5.3,9.8)')
 GLA0, GLO0, GPAS, GNJ, GNI = 51.1, -5.1, .1, 99, 148   # même grille que pi/lpn.json (aromepi.py)
 iso = lambda t: t.strftime('%Y-%m-%dT%H:%MZ')
@@ -103,16 +107,15 @@ def echant(v, la0, lo0, dj, di, la, lo):
     return np.where(ok, r, np.nan)
 
 def dernier_run():
-    """Run le plus récent (03, 09, 15, 21 UTC ; on essaie aussi les autres heures multiples de 3) dont les deux champs ont toutes leurs échéances."""
+    """Run le plus récent (03, 09, 15, 21 UTC ; on essaie aussi les autres heures multiples de 3) dont le champ a ses échéances (au moins 40)."""
     now = dt.datetime.now(dt.timezone.utc).replace(minute=0, second=0, microsecond=0)
     for i in range(0, 30, 3):
         run = now - dt.timedelta(hours=now.hour % 3 + i)
         e1, d1 = echeances(cid(PLUIE, run))
         if not e1: print('PE-AROME', iso(run), ': pas publié', flush=True); continue
-        e2, d2 = echeances(cid(NEIGE, run))
-        print('PE-AROME', iso(run), ':', len(e1), 'échéances pluie', f'({e1[0] // 3600}-{e1[-1] // 3600} h)', '«', d1, '» ;', len(e2), 'neige «', d2, '»', flush=True)
-        if len(e1) >= 40: return run, e1, e2
-    return None, [], []
+        print('PE-AROME', iso(run), ':', len(e1), 'échéances', f'({e1[0] // 3600}-{e1[-1] // 3600} h)', '«', d1, '»', flush=True)
+        if len(e1) >= 40: return run, e1
+    return None, []
 
 # points de contrôle (journal) : quelques villes et des sommets, pour vérifier pluie et neige séparément
 DPTS = [('Paris', 48.857, 2.352), ('Grenoble', 45.19, 5.72), ('Lyon', 45.764, 4.835), ('Strasbourg', 48.573, 7.75), ('Brest', 48.39, -4.486),
@@ -121,7 +124,7 @@ DLA, DLO, DIAG = np.array([x[1] for x in DPTS]), np.array([x[2] for x in DPTS]),
 
 def main():
     D = sys.argv[1] if len(sys.argv) > 1 else 'pearome'; os.makedirs(D, exist_ok=True); t0 = time.time()
-    run, e1, e2 = dernier_run()
+    run, e1 = dernier_run()
     if run is None: print('PE-AROME : aucun run complet'); sys.exit(1)
     V = json.load(open(os.path.join(ICI, '..', 'villes.json')))
     la, lo = np.array([v['la'] for v in V]), np.array([v['lo'] for v in V])
@@ -132,25 +135,20 @@ def main():
         t = T[i]
         try: p, *g = champ(cid(PLUIE, run), t)
         except Exception as x: print('  pluie', t // 3600, 'h :', repr(x)[:200], flush=True); return
-        q = None
-        if t in e2:
-            try:
-                q, *gq = champ(cid(NEIGE, run), t)
-                if q.shape != p.shape: q = None
-            except Exception as x: print('  neige', t // 3600, 'h :', repr(x)[:150], flush=True)
-        DIAG[t] = (echant(p, *g[:4], DLA, DLO), echant(q, *gq[:4], DLA, DLO) if q is not None else None, echant(lisse(p, 2.), *g[:4], DLA, DLO))
-        stats.append((t // 3600, float(np.nanmax(p)), float(np.nanmean(p > 0)), float(np.nanmax(q)) if q is not None else -1))
-        x = np.fmax(p, q) if q is not None else p
-        s = lisse(x, 2.); V_[i] = echant(s, *g[:4], la, lo); G[i] = echant(s, *g[:4], gla, glo)
+        s = lisse(p, 2.); DIAG[t] = (echant(p, *g[:4], DLA, DLO), echant(s, *g[:4], DLA, DLO))
+        stats.append((t // 3600, float(np.nanmax(p)), float(np.nanmean(p > 0)))); V_[i] = echant(s, *g[:4], la, lo); G[i] = echant(s, *g[:4], gla, glo)
     with ThreadPoolExecutor(3) as ex: list(ex.map(une, range(n)))
     mx = max([s[1] for s in stats] + [0]); fac = 100. if 0 < mx <= 1.0001 else 1.   # unité : % (attendu) ou fraction
     print('PE-AROME : max des probabilités pluie lues', round(mx, 3), '->', 'fraction, x 100' if fac == 100 else 'en %', flush=True)
-    for s in sorted(stats)[::6]: print(f'  +{s[0]} h : max pluie {s[1]:.3g}, part de la grille > 0 : {100 * s[2]:.1f} %, max neige {s[3]:.3g}', flush=True)
+    for s in sorted(stats)[::6]: print(f'  +{s[0]} h : max {s[1]:.3g} %, part de la grille > 0 : {100 * s[2]:.1f} %', flush=True)
+    manque = [T[i] // 3600 for i in range(n) if not np.isfinite(V_[i]).any()]
+    if manque: print('  échéances manquantes (null dans le fichier) :', manque, flush=True)
+    if len(manque) > n // 4: print('PE-AROME : trop d’échéances manquantes, on ne publie pas'); sys.exit(1)
     V_, G = V_ * fac, G * fac
     ent = lambda a: [None if not np.isfinite(x) else int(round(min(100, max(0, x)))) for x in a]
     gh = list(range(0, n, 3)); B = np.where(np.isfinite(G[gh]), np.clip(np.round(G[gh]), 0, 100), 255).astype('uint8')
     o = dict(v=1, run=iso(run), fait=iso(dt.datetime.now(dt.timezone.utc)), t0=iso(run + dt.timedelta(seconds=T[0])), n=n, fen=3,
-             seuil='max(P(pluie >= 1 mm en 3 h), P(neige >= 0,5 en 3 h)), PE-AROME (Météo-France), lissé ~5 km',
+             seuil='P(précipitations >= 1 mm en 3 h), N_PROBA_PRECI03_1 de PE-AROME (Météo-France), lissé ~5 km',
              villes={v['id']: ent(V_[:, k]) for k, v in enumerate(V)},
              la0=GLA0, lo0=GLO0, pas=GPAS, nj=GNJ, ni=GNI, gh=gh, m=base64.b64encode(B.tobytes()).decode())
     json.dump(o, open(f'{D}/pearome.json', 'w'), separators=(',', ':'))
@@ -160,9 +158,7 @@ def main():
     print('  erreurs (réessayées) :', ERR or 'aucune', flush=True)
     for k, (nom, _, _) in enumerate(DPTS):
         ts = sorted(DIAG); f = lambda a: '-' if a is None or not np.isfinite(a[k]) else str(int(round(a[k])))
-        print(f'  contrôle {nom:13s} pluie brute ' + ' '.join(f(DIAG[t][0]) for t in ts[::2]), flush=True)
-        print(f'  contrôle {nom:13s} pluie lissée' + ' '.join(f(DIAG[t][2]) for t in ts[::2]), flush=True)
-        print(f'  contrôle {nom:13s} neige brute ' + ' '.join(f(DIAG[t][1]) for t in ts[::2]), flush=True)
+        print(f'  contrôle {nom:13s} brut / lissé, une valeur sur 2 h : ' + ' '.join(f(DIAG[t][0]) + '/' + f(DIAG[t][1]) for t in ts[::2]), flush=True)
     for vid in ('paris', 'grenoble', 'brest', 'lyon', 'marseille', 'strasbourg'):
         if vid in o['villes']: print(' ', vid, o['villes'][vid], flush=True)
 
