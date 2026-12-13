@@ -111,11 +111,11 @@ jobs:
                 h = min(51, math.ceil((now - d).total_seconds() / 3600) + 30); run = d.strftime('%Y-%m-%dT%H:00:00Z')
                 if all(ok(f'{run}/arome/001/{q}/arome__001__{q}__{h:02d}H__{run}.grib2') for q in ('SP1', 'SP2', 'SP3')): print(run); break
       # GitHub lance mal les tâches programmées : chaque passage relance donc le suivant lui-même, calé sur les images radar
-      # (une toutes les 5 min, publiée par Météo-France environ 2 à 3 min après) : relance pour arriver ~3 min 20 après chaque image
+      # (une toutes les 5 min, publiée par Météo-France environ 2 à 3 min après) : relance pour arriver ~4 min 15 après chaque image (dernière image : API Ciblée Radar, ~4 min de retard)
       - name: Relancer pour la prochaine image radar
         if: always()
         run: |
-          s=$(python3 -c "import time; n=time.time(); c=300; o=200; t=(n//c)*c+o; t=t+c if t-n<45 else t; print(int(max(0,t-n-25)))")
+          s=$(python3 -c "import time; n=time.time(); c=300; o=255; t=(n//c)*c+o; t=t+c if t-n<45 else t; print(int(max(0,t-n-25)))")
           echo "relance dans $s s"; sleep $s && gh workflow run radar.yml --ref main --repo ${{ github.repository }}
         env:
           GH_TOKEN: ${{ github.token }}
