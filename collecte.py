@@ -303,10 +303,10 @@ def stations_obs():
     import gzip, csv
     f = 'obs/dernieres.json.gz'
     if not os.path.exists(f) or time.time() - os.path.getmtime(f) > 3 * 3600: return None
-    alt = {}
+    alt, pack = {}, {}
     if os.path.exists('obs/stations.csv'):
         for r in csv.reader(open('obs/stations.csv', encoding='latin-1'), delimiter=';'):
-            try: alt[r[0]] = float(r[5])
+            try: alt[r[0]] = float(r[5]); pack[r[0]] = r[7] if len(r) > 7 else ''
             except (ValueError, IndexError): pass
     last = {}
     for x in json.load(gzip.open(f, 'rt')):
@@ -316,7 +316,7 @@ def stations_obs():
     L = [x for x in last.values() if 41 < x['lat'] < 51.5 and -5.5 < x['lon'] < 10]
     if not L: return None
     print('stations mesurées :', len(L), flush=True)
-    return dict(la=np.array([x['lat'] for x in L]), lo=np.array([x['lon'] for x in L]), z=np.array([alt[x['geo_id_insee']] for x in L]),
+    return dict(id=[x['geo_id_insee'] for x in L], pack=[pack.get(x['geo_id_insee'], '') for x in L], la=np.array([x['lat'] for x in L]), lo=np.array([x['lon'] for x in L]), z=np.array([alt[x['geo_id_insee']] for x in L]),
                 T=[dt.datetime.fromisoformat(x['validity_time'].replace('Z', '+00:00')) for x in L], t=np.array([x['t'] - 273.15 for x in L]))
 def stabilite(jours, CO, SO, nV):
     """Compare avec la prévision précédente (dossier precedent/, la dernière publiée) : si chaque nouveau run change d'avis, la confiance baisse."""

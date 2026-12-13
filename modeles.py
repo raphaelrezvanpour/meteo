@@ -195,6 +195,37 @@ def gr(S, h, ix):
     """Gradient vertical local d'AROME (même convention que GR) à l'heure h (indice) pour les points ix ; GR à défaut."""
     G = S.get('gam') or []
     return -np.asarray(G[h], 'f8')[ix] if h < len(G) else GR
+# poids de départ (étude sur 61 jours, 100 stations : ARPEGE trop froid d'environ 0,5 °C, AROME le meilleur jusqu'à 24 h, ICON ensuite) ; le vent garde les anciens poids
+POIDS_FIXES = dict(h_t=dict(aro=.65, arp=.1, icon=.25), h_t2=dict(aro=.5, arp=.1, icon=.4), h_w=dict(aro=.5, arp=.25, icon=.25), j_t=dict(ifs=.3, arp=.15, icon=.4, gfs=.15))
+_POIDS = {}
+def poids_appris(partie, param, ech, zA, defaut, f=None):
+    """Poids des modèles appris sur les archives par outils/poids.py (biais/poids.json), pour une partie ('horaire' : échéance comptée depuis le run AROME ;
+    'jours' : depuis le run IFS), un paramètre et une échéance (h). Renvoie {modèle: poids}, un nombre ou un tableau par point
+    (poids propres à une zone d'altitude, d'après le relief AROME zA, quand ils ont été appris). Sans fichier, ou échéance non apprise : les poids fixes 'defaut'."""
+    f = f or os.environ.get('POIDS_MODELES', 'biais/poids.json')
+    if f not in _POIDS:
+        try: _POIDS[f] = json.load(open(f)) if os.path.exists(f) else None
+        except Exception as e: print('poids des modèles illisibles :', repr(e)[:120], flush=True); _POIDS[f] = None
+    P = _POIDS[f]; q = ((P or {}).get(partie) or {}).get(param)
+    if not q or sorted(q.get('modeles', [])) != sorted(defaut): return dict(defaut)
+    k = next((j for j, (a, b) in enumerate(q['echeances']) if a < ech <= b), None)
+    if k is None: return dict(defaut)
+    par = {z: v[k] for z, v in q['poids'].items() if v[k] is not None}   # zone -> poids (même ordre que q['modeles']) ; None : pas appris
+    if 'tous' not in par: return dict(defaut)
+    w = {m: float(par['tous'][j]) for j, m in enumerate(q['modeles'])}
+    Z = P.get('zones') or {}; lim, noms = Z.get('limites') or [], Z.get('noms') or []
+    if zA is not None and lim and len(noms) == len(lim) + 1 and any(n in par for n in noms):
+        iz = np.digitize(np.nan_to_num(np.asarray(zA, 'f4')), lim)
+        for j, m in enumerate(q['modeles']): w[m] = np.choose(iz, [par[n][j] if n in par else w[m] for n in noms]).astype('f4')
+    return {m: w[m] for m in defaut}
+def stations_archive(ob, n=200):
+    """Stations dont on archive les prévisions de chaque modèle (en plus des villes) : une par case de ~35 km, réseau principal d'abord, au plus n."""
+    if not ob or 'id' not in ob: return np.zeros(0, int)
+    o = sorted(range(len(ob['id'])), key=lambda k: (ob.get('pack', [''] * len(ob['id']))[k] != 'RADOME', ob['id'][k])); cases, choix = set(), []
+    for k in o:
+        c = (round(ob['la'][k] / .32), round(ob['lo'][k] / .45))
+        if c not in cases: cases.add(c); choix.append(k)
+    return np.array(sorted(choix[:n]), int)
 def poids_stations(sla, slo, sz, la, lo, zA, rayon=25):
     """Matrice creuse points x stations : stations à moins de 25 km et d'altitude proche, poids rétrécis (peu de stations -> correction réduite)."""
     from scipy.spatial import cKDTree; from scipy.sparse import csr_matrix
@@ -328,7 +359,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     nH = len(S['t']); TS = [R0 + dt.timedelta(hours=i + 1) for i in range(nH)]; NAN = np.full(len(la), np.nan)
     T0 = [np.array(x, 'f4').copy() for x in S['t']]   # températures AROME d'origine (pour garder pluie et neige cohérentes)
     AR = {}   # historique (premiers nA points : les villes) pour apprendre plus tard les erreurs de chaque modèle
-    if nA: AR.update(aro_t=np.array(S['t'], 'f4')[:, :nA], aro_r=np.array(S['r'], 'f4')[:, :nA])
+    # stations archivées en plus des villes (prévisions de chaque modèle au point de la station) : vérification sans appariement, zones d'altitude
+    SA = (obs['i0'] + stations_archive(obs, int(os.environ.get('ARCHIVE_STATIONS', 200)))) if (obs and nA and archive) else np.zeros(0, int)
+    ix = np.r_[np.arange(nA), SA].astype(int) if nA else np.zeros(0, int)   # villes puis stations archivées
+    if nA:
+        AR.update(aro_t=np.array(S['t'], 'f4')[:, :nA], aro_r=np.array(S['r'], 'f4')[:, :nA], aro_w=np.array(S['w'], 'f4')[:, :nA], aro_g=np.array(S['g'], 'f4')[:, :nA], za=np.asarray(zA, 'f4')[:nA])
+        if len(SA):
+            AR.update(st_id=np.array([obs['id'][k - obs['i0']] for k in SA]), st_z=np.asarray(obs['z'], 'f4')[SA - obs['i0']], st_za=np.asarray(zA, 'f4')[SA],
+                      **{f'st_aro_{k}': np.array(S[k], 'f4')[:, SA].astype('f2') for k in ('t', 'r', 'w')})
     def pluie_h(s, T):
         c1, c0 = cumul(s, T), cumul(s, T - dt.timedelta(hours=1))
         return np.clip(c1 - c0, 0, None) if (c1 is not None and c0 is not None) else NAN
@@ -344,11 +382,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     f = np.clip(np.where(WA > 0, num / np.maximum(den * WA, 1e-6), 1), .5, 2)   # facteur appliqué aux pluies d'AROME, sans en changer l'heure
     n = 0
     for i, T in enumerate(TS):
-        autres = [(s, wt) for s, wt in ((A, .25), (I, .25)) if vers(s, 't', T) is not None]
+        # poids : appris sur les archives par échéance (biais/poids.json, voir outils/poids.py), sinon fixes (AROME 50 %, ARPEGE et ICON-EU 25 %) ;
+        # un modèle absent laisse sa part à AROME
+        PT, PW = poids_appris('horaire', 't', i + 1, zA, POIDS_FIXES['h_t'] if i + 1 <= 24 else POIDS_FIXES['h_t2']), poids_appris('horaire', 'w', i + 1, zA, POIDS_FIXES['h_w'])
+        autres = [(s, nom) for s, nom in ((A, 'arp'), (I, 'icon')) if vers(s, 't', T) is not None]
         if autres:
-            wa = 1 - sum(w for _, w in autres); S['t'][i] = wa * S['t'][i] + sum(w * vers(s, 't', T) for s, w in autres)
+            wa = 1 - sum(PT[nm] for _, nm in autres); S['t'][i] = wa * S['t'][i] + sum(PT[nm] * vers(s, 't', T) for s, nm in autres)
             for k in ('w', 'g'):
-                L = [(w, vers(s, k, T)) for s, w in autres if vers(s, k, T) is not None]
+                L = [(PW[nm], vers(s, k, T)) for s, nm in autres if vers(s, k, T) is not None]
                 if L: S[k][i] = (1 - sum(w for w, _ in L)) * S[k][i] + sum(w * np.nan_to_num(v, nan=0) for w, v in L)
             n += 1
         fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), 0)
@@ -405,6 +446,19 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             if s is not None:
                 AR[nom + '_t'] = np.array([(vers(s, 't', T) if vers(s, 't', T) is not None else NAN)[:nA] for T in TS], 'f4'); AR[nom + '_r'] = O[id(s)][:, :nA].astype('f4')
         AR.update(mix_t=np.array(S['t'], 'f4')[:, :nA], mix_r=np.array(S['r'], 'f4')[:, :nA], mix_w=np.array(S['w'], 'f4')[:, :nA], mix_g=np.array(S['g'], 'f4')[:, :nA])
+        try:   # en plus (depuis le 13/12) : vent, rafales et nébulosité totale de chaque modèle, et les mêmes prévisions aux stations archivées
+            val = lambda s, k, T: (v if (v := vers(s, k, T)) is not None else NAN)
+            nebt = lambda s, T: tot(*(neb(s, k, T) for k in ('cl', 'cm', 'ch'))) * 100 if all(neb(s, k, T) is not None for k in ('cl', 'cm', 'ch')) else NAN
+            AR.update(aro_c=np.array(NEB_AROME, 'f4')[:, :nA] * 100, mix_c=np.array(NEB_MIX, 'f4')[:, :nA] * 100)
+            for s, nom in ((A, 'arp'), (I, 'icon')):
+                if s is None: continue
+                for k in ('w', 'g'): AR[f'{nom}_{k}'] = np.array([val(s, k, T)[:nA] for T in TS], 'f4')
+                if len(SA):
+                    AR[f'st_{nom}_t'] = np.array([val(s, 't', T)[SA] for T in TS], 'f2'); AR[f'st_{nom}_r'] = O[id(s)][:, SA].astype('f2'); AR[f'st_{nom}_w'] = np.array([val(s, 'w', T)[SA] for T in TS], 'f2')
+            for s, nom in ((A, 'arp'), (I, 'icon'), (G, 'gfs')):
+                if s is not None: AR[f'{nom}_c'] = np.array([nebt(s, T)[:nA] for T in TS], 'f4')
+            if len(SA): AR.update({f'st_mix_{k}': np.array(S[k], 'f4')[:, SA].astype('f2') for k in ('t', 'r', 'w')})
+        except Exception as e: print('historique : vent / nuages / stations non archivés :', repr(e)[:150], flush=True)
     print('mélange horaire AROME', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', ':', n, 'heures', flush=True)
     # 2) jours (échéances IFS) : IFS, ARPEGE et GFS, températures à l'altitude AROME, plus la dispersion entre modèles
     if jours:
@@ -414,9 +468,10 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         for j, s in enumerate(pas):
             T = RI + dt.timedelta(hours=s); Tp = RI + dt.timedelta(hours=pas[j - 1] if j else 0)
             mt = {'ifs': tI[j]}; srcs = [(s, n, w) for s, n, w in ((A, 'arp', .2), (I, 'icon', .2), (G, 'gfs', .25)) if vers(s, 't', T) is not None]; wi = .35
-            temps = [(wi, tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.4, cI[j])]
+            PJ = poids_appris('jours', 't', s, zA, POIDS_FIXES['j_t'])   # température : poids appris par échéance (biais/poids.json), sinon fixes
+            temps = [(PJ['ifs'], tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.4, cI[j])]
             for src, nom, wt in srcs:
-                ts = vers(src, 't', T); temps.append((wt, ts)); mt[nom] = ts; c1, c0 = cumul(src, T), cumul(src, Tp)
+                ts = vers(src, 't', T); temps.append((PJ[nom], ts)); mt[nom] = ts; c1, c0 = cumul(src, T), cumul(src, Tp)
                 if c1 is not None and c0 is not None: pl.append((wt, np.clip(c1 - c0, 0, None))); pd[nom] = pl[-1][1]
                 for L, k in ((vw, 'w'), (vg, 'g')):
                     v = vers(src, k, T)
@@ -451,6 +506,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             NN2 = np.full(len(la), np.nan); AR['j_pas'] = np.array(pas)
             for k in ('ifs', 'arp', 'icon', 'gfs'):
                 AR['j_' + k + '_t'] = np.array([mt.get(k, NN2)[:nA] for mt in MT], 'f4'); AR['j_' + k + '_p'] = np.array([x.get(k, NN2)[:nA] for x in PL], 'f4')
+            if len(SA): AR.update({f'j_st_{k}_t': np.array([mt.get(k, NN2)[SA] for mt in MT], 'f2') for k in ('ifs', 'arp', 'icon', 'gfs')}, j_st_mix_t=np.array(T2, 'f4')[:, SA].astype('f2'))
             AR['j_mix_t'] = np.array(T2, 'f4')[:, :nA]; AR['j_mix_p'] = np.array(P2, 'f4')[:, :nA]; AR['j_run'] = np.array(jours['run'])
         global JN_IFS, JN_MIX, JN_T; JN_IFS = cI / 100; JN_MIX = np.array(C2, 'f4') / 100; JN_T = [RI + dt.timedelta(hours=s) for s in pas]
         FJ = dict(T=[RI + dt.timedelta(hours=x) for x in pas], t={k: [mt.get(k) for mt in MT] for k in ('ifs', 'arp', 'icon', 'gfs')}, tm=T2, p={k: [x.get(k) for x in PL] for k in ('ifs', 'arp', 'icon', 'gfs')}, pm=np.array(P2), dt=np.diff([0] + list(pas)))

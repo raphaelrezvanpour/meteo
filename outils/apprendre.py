@@ -207,4 +207,8 @@ def main():
         if avant else f'biais écrit pour {len(B)} stations')
     log(f'durée : {(time.time() - T0) / 60:.1f} min')
 
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    main()
+    try:   # poids des modèles appris sur l'historique d'Embellie (biais/poids.json, lu par modeles.py) : voir outils/poids.py
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import poids; poids.main()
+    except Exception as e: log('poids des modèles : erreur, poids fixes gardés', repr(e)[:200])

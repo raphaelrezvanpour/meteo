@@ -34,7 +34,9 @@ jobs:
         run: git fetch -q --depth 1 origin donnees && mkdir -p precedent && git archive FETCH_HEAD | tar -x -C precedent || true
       - name: Biais appris (branche historique)
         if: github.event_name != 'push'
-        run: mkdir -p biais && git fetch -q --depth 1 origin historique && git show FETCH_HEAD:biais/biais.json > biais/biais.json || rm -f biais/biais.json
+        run: |
+          mkdir -p biais && git fetch -q --depth 1 origin historique && git show FETCH_HEAD:biais/biais.json > biais/biais.json || rm -f biais/biais.json
+          git show FETCH_HEAD:biais/poids.json > biais/poids.json 2>/dev/null || rm -f biais/poids.json
       - name: Mesures des stations (recalage des premières heures)
         if: github.event_name != 'push'
         continue-on-error: true
