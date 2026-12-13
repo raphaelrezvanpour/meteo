@@ -160,16 +160,18 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
         os.makedirs(f'{OUT}/{dos}', exist_ok=True); H = {k: (np.array(S[k])[:, a:b].T.astype('f4') if S.get(k) else np.zeros((b - a, len(S['t'])), 'f4')) for k in CC}
         J = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.zeros((b - a, len(jours['pas'])), 'f4')) for k in JC} if jours else None
         TT = {k: np.array(tend[k][a:b], 'f4') for k in TC} if tend else None
+        GH, GJ = gradients(S, a, b, H['t'].shape[1], run, jours)   # gradient vertical local d'AROME (°C/m, positif vers le bas), heure par heure ; -0,65 °C/100 m en secours
         if dos == 'c' and len(L[0]) > 6:   # communes : prévision ramenée à l'altitude du village (le relief du modèle peut être bien plus haut ou plus bas)
             try:
                 import modeles; za = np.asarray(modeles.ZA, 'f4')[a:b, None]; zv = np.array([x[6] if len(x) > 6 and x[6] is not None else np.nan for x in L], 'f4')[:, None]
-                dz = np.nan_to_num(np.clip(za - zv, -800, 800)); H['t'] = H['t'] + .0065 * dz
+                dz = np.nan_to_num(np.clip(za - zv, -800, 800)); H['t'] = H['t'] + GH * dz
                 sm = np.where(H['r'] > .05, np.clip(H['n'] / np.maximum(H['r'], 1e-3), 0, 1), 0.); fT = np.clip((2.5 - H['t']) / 3., 0, 1)
-                pv = (sm < .3) & (H['t'] - .0065 * dz <= 0) & (H['r'] > .05)   # pluie d'AROME par air gelé au sol (pluie verglaçante) : la garder telle quelle
+                pv = (sm < .3) & (H['t'] - GH * dz <= 0) & (H['r'] > .05)   # pluie d'AROME par air gelé au sol (pluie verglaçante) : la garder telle quelle
                 H['n'] = H['r'] * np.where(dz < -30, np.where(pv, sm, np.maximum(sm, fT)), np.where(dz > 30, np.minimum(sm, fT), sm))   # village plus haut : plus de neige ; plus bas : moins
-                if J: J['t'] = J['t'] + .0065 * dz
-                if TT is not None: TT['t'] = TT['t'] + .0065 * dz; TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * dz, -40.)
-                print('communes ramenées à l\'altitude du village : écart moyen', round(float(np.mean(np.abs(dz))), 0), 'm, max', round(float(np.max(np.abs(dz))), 0), 'm', flush=True)
+                if J: J['t'] = J['t'] + GJ * dz
+                if TT is not None: TT['t'] = TT['t'] + .0065 * dz; TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * dz, -40.)   # tendances (au-delà de 9 jours) : gradient standard
+                print('communes ramenées à l\'altitude du village : écart moyen', round(float(np.mean(np.abs(dz))), 0), 'm, max', round(float(np.max(np.abs(dz))), 0), 'm ; correction moyenne',
+                      round(float(np.mean(np.abs(GH * dz))), 2), '°C (gradient fixe :', round(float(np.mean(np.abs(.0065 * dz))), 2), '°C)', flush=True)
             except Exception as e: print('altitude des villages non prise en compte :', repr(e)[:120], flush=True)
         if dos == 's':   # sommets : le modèle voit un relief lissé ; on ramène la température à l'altitude vraie (-0,65° / 100 m) et on refait pluie ou neige
             ze, zm, zi = (np.array([p[i] or p[2] for p in L], 'f4')[:, None] for i in (2, 6, 7))
@@ -179,18 +181,57 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
                 print('relief AROME : max', round(float(np.nanmax(oro))), 'm ; Croix de Chamrousse', [round(float(za[i, 0])) for i, p in enumerate(L) if p[0] == 'Croix de Chamrousse'], 'contre', [p[6] for p in L if p[0] == 'Croix de Chamrousse'], flush=True)
                 if np.nanmax(oro) > 2500: zm = za
             except Exception as e: print('relief AROME indisponible :', repr(e)[:120], flush=True)
-            H['t'] = H['t'] + .0065 * (zm - ze)
+            H['t'] = H['t'] + GH * (zm - ze)
             # pluie ou neige : on part du partage fait par le modèle lui-même (pluie, neige, grésil, qui tient compte de l'iso 0),
             # corrigé seulement pour l'écart d'altitude : plus haut que le relief du modèle, jamais moins de neige ; plus bas, jamais plus
             sm = np.where(H['r'] > .05, np.clip(H['n'] / np.maximum(H['r'], 1e-3), 0, 1), 0.); fT = np.clip((2.5 - H['t']) / 3., 0, 1)
             H['n'] = H['r'] * np.where(ze >= zm, np.maximum(sm, fT), np.minimum(sm, fT))
-            if J: J['t'] = J['t'] + .0065 * ((zm if jours.get('u') is not None else zi) - ze)   # jours mélangés : déjà à l'altitude AROME
+            if J: J['t'] = J['t'] + GJ * ((zm if jours.get('u') is not None else zi) - ze)   # jours mélangés : déjà à l'altitude AROME
         if TT is not None and dos == 's': TT['t'] = TT['t'] + .0065 * (zm - ze); TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * (zm - ze), -40.)
         X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else []) + ([octet({'t': 'tt', 'o': 'tt', 'p': 'tq', 'q': 'tq', 's': 'ts'}[k], TT[k]) for k in TC] if TT else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
         for d in sorted(set(dep)):
             Image.fromarray(X[dep == d]).save(f'{OUT}/{dos}/{d}.webp', lossless=True, quality=100, method=4); n += 1
         print(dos, ':', len(L), 'points en', n, 'départements,', round(sum(os.path.getsize(f'{OUT}/{dos}/{f}') for f in os.listdir(f'{OUT}/{dos}')) / 1e6, 1), 'Mo', flush=True)
     print('communes et sommets en', round(time.time() - t0), 's', flush=True)
+def gradients(S, a, b, nh, run=None, jours=None):
+    """Gradients verticaux (°C/m, comptés positivement quand la température baisse en montant, comme l'ancien 0,0065) pour les points a:b :
+    GH (points x heures AROME) et GJ (points x échéances des jours). Heures : gradient local d'AROME (S['gam'], voir gradient.py).
+    Jours : à l'intérieur des heures AROME, le gradient de l'heure ; au-delà, le gradient moyen d'AROME à la même heure de la journée,
+    qui revient progressivement (sur ~2 jours) au gradient standard. Sans gradient AROME : 0,0065 partout (secours)."""
+    G = S.get('gam') or []
+    if len(G) < nh or run is None: GH = np.full((b - a, nh), .0065, 'f4')
+    else: GH = -np.array([np.asarray(g, 'f4')[a:b] for g in G[:nh]]).T
+    if not jours: return GH, None
+    pas = jours['pas']; GJ = np.full((b - a, len(pas)), .0065, 'f4')
+    if len(G) < nh or run is None: return GH, GJ
+    R0 = dt.datetime.fromisoformat(run.replace('Z', '+00:00')); RI = dt.datetime.fromisoformat(jours['run'].replace('Z', '+00:00')); TS = [R0 + dt.timedelta(hours=i + 1) for i in range(nh)]
+    for j, s in enumerate(pas):
+        T = RI + dt.timedelta(hours=s); h = int(round((T - R0).total_seconds() / 3600)) - 1
+        if 0 <= h < nh: GJ[:, j] = GH[:, h]; continue
+        if h < 0: continue
+        k = [i for i in range(max(0, nh - 24), nh) if TS[i].hour == T.hour] or [i for i in range(max(0, nh - 24), nh) if abs(TS[i].hour - T.hour) % 24 <= 1]
+        if not k: continue
+        f = np.exp(-(T - TS[-1]).total_seconds() / 3600 / 48); GJ[:, j] = .0065 + f * (GH[:, k].mean(1) - .0065)
+    return GH, GJ
+def villes_altitude(S, jours, V, nV, run):
+    """Grandes villes (villes.json) : prévision ramenée à l'altitude de la commune, comme les communes (elle restait à l'altitude du relief d'AROME)."""
+    try:
+        import modeles as MO
+        if MO.ZA is None or not S.get('gam'): return
+        zv = altitude_villes(V); dz = np.nan_to_num(np.clip(np.asarray(MO.ZA[:nV], 'f4') - zv, -800, 800)); GH, GJ = gradients(S, 0, nV, len(S['t']), run, jours)
+        for i in range(len(S['t'])): S['t'][i] = np.array(S['t'][i], 'f4'); S['t'][i][:nV] += GH[:, i] * dz
+        if jours and GJ is not None: T2 = np.array(jours['t'], 'f4'); T2[:nV] += GJ * dz[:, None]; jours['t'] = [[round(float(x), 1) for x in r] for r in T2]
+        print('villes ramenées à l\'altitude de la commune (relief AROME, commune, correction à la 1re heure) :', {v['id']: (round(float(MO.ZA[i])), None if np.isnan(zv[i]) else int(zv[i]), round(float(GH[i, 0] * dz[i]), 1)) for i, v in enumerate(V) if v['id'] in ('grenoble', 'lyon', 'paris', 'nice', 'clermont-ferrand')}, flush=True)
+    except Exception as e: print('villes non ramenées à leur altitude :', repr(e)[:150], flush=True)
+def altitude_villes(V):
+    """Altitude des grandes villes (villes.json n'en a pas) : celle de la commune la plus peuplée à moins de 4 km."""
+    try: CA = json.load(open('site/communes.json'))
+    except Exception: return np.full(len(V), np.nan)
+    o = []
+    for v in V:
+        L = [c for c in CA if len(c) > 6 and c[6] is not None and abs(c[3] - v['la']) < .04 and abs(c[4] - v['lo']) < .055 and math.hypot((c[3] - v['la']) * 111.2, (c[4] - v['lo']) * 78) < 4]
+        o.append(max(L, key=lambda c: c[5] or 0)[6] if L else np.nan)
+    return np.array(o, 'f4')
 def stations_obs():
     """Dernières mesures des stations Météo-France (obs/dernieres.json.gz, moins de 3 h) -> points supplémentaires pour recaler les premières heures."""
     import gzip, csv
@@ -249,7 +290,9 @@ def main():
     # grille grossière des cartes (un point tous les 15 pixels), en toute fin de liste : les autres modèles y sont lus avec les points,
     # puis l'écart « mélange - AROME » corrige les cartes nuages et températures (voir cartes_melangees)
     GRr, GRc = np.arange(7, H, 15), np.arange(7, W, 15); g0 = len(la); la, lo = np.r_[la, np.repeat(LAT[GRr], len(GRc))], np.r_[lo, np.tile(LON[GRc], len(GRr))]
-    bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch or gl'.split()}, {}, None, None, None, None, None, [], []
+    bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch or gl gam'.split()}, {}, None, None, None, None, None, [], []
+    # altitude vraie des points (villes : celle de la commune, communes : du village, sommets : du sommet, stations : de la station) -> gradient local
+    ZT = np.r_[altitude_villes(V), [c[6] if len(c) > 6 and c[6] is not None else np.nan for c in CO], [p[2] if p[2] is not None else np.nan for p in SO], OB['z'] if OB else []].astype('f4'); VG = None
     import montagne; mont, ntot = montagne.Arome(), 0
     try:   # limite pluie-neige locale : relief du modèle en grille (0,025°)
         oro = lire(telecharge(chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'}); Zo = next(iter(oro.values())); g0a, g0b, gdj, gdi, gsg = GRILLE[Zo.shape]
@@ -286,6 +329,14 @@ def main():
             if 'snow' in C: sg = C['snow'] + C.get('grau', 0); val['n'] = d('n', sg); prec['n'] = sg   # neige + grésil : tous deux tombent « blancs »
             if LP is not None: LP.heure(r, val['n']) if 'n' in val else LP.vide()
             for k, x in val.items(): S[k].append(en(x, la, lo))
+            if LP is not None and VG is not False and os.environ.get('GRADIENT') != 'fixe':   # gradient vertical local d'AROME aux points (pas sur la grille grossière)
+                try:
+                    if VG is None:
+                        import gradient; VG = gradient.Voisins(GRILLE[C['t'].shape], C['t'].shape, la[:g0], lo[:g0]); VG.relief(en(Zo, VG.gla, VG.glo)); ZAg = en(Zo, la[:g0], lo[:g0])
+                        print('gradient local : voisins', VG.idx.shape, flush=True)
+                    S['gam'].append(VG.effectif(C['t'] - 273.15, np.asarray(S['t'][-1][:g0], 'f4'), ZAg, ZT))   # gradient « effectif » : voir gradient.py
+                    if h % 6 == 1: print('  gradient', h, '(°C/100 m) quantiles 5/50/95 %', np.round(np.percentile(S['gam'][-1], [5, 50, 95]) * 100, 2), 'part en inversion', round(float(np.mean(S['gam'][-1] > 0)), 3), flush=True)
+                except Exception as e: print('gradient local indisponible :', repr(e)[:150], flush=True); S['gam'] = []; VG = False
             S['a'].append(np.degrees(np.arctan2(-en(u, la, lo), -en(v, la, lo))) % 360 if u is not None else en(C['wd'], la, lo))
     Z = pluie(NH, rav, rav, gav, oav, oav); FP.append(flux2(zav * 1.4, Z * 1.4)); FX = [np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in (a, b)]) for a, b in zip(FP, FN)]
     Image.fromarray(np.clip(np.vstack(FX) + 128, 0, 255).round().astype('uint8')).convert('RGB').save(f'{OUT}/flux.webp', lossless=True, quality=80)
@@ -321,10 +372,11 @@ def main():
     except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: stabilite(jours, CO, SO, nV)
     except Exception as e: print('stabilité indisponible :', repr(e)[:200], flush=True)
+    villes_altitude(S, jours, V, nV, run)
     try: communes(S, jours, CO, nV, NH, SO, run, tend)
     except Exception as e: print('communes indisponibles :', repr(e), flush=True)
     if jours: jours = {k: (v[:nV] if k in JC and v is not None else v) for k, v in jours.items()}
     if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
-    json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k]}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
+    json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
     print('fini en', round(time.time() - t0), 's', flush=True)
 if __name__ == '__main__': main()
