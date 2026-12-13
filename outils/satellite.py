@@ -212,10 +212,10 @@ def champs(t, g, nom=''):
     except Exception as e: log('cth', repr(e)[:200]); h = bh = None
     nuage, valide, mer = decode_clm(a)
     z = decode_cth(h) if h is not None else np.full(nuage.shape, np.nan, 'f4')
-    # « nuage » du masque sans hauteur de sommet : du sol enneigé froid au crépuscule (Alpes) -> compté clair, mais seulement soleil bas ;
-    # en plein jour ce sont de vrais nuages (Chartreuse couverte le 13/12 à 9 h 30, vue « claire » à cause de cette règle) -> gardés, comptés moyens
-    soleil_bas = hauteur_soleil(t, g.lat[:, None], g.lon[None, :]) < 6
-    sans = nuage & np.isnan(z) & soleil_bas & (relief(g) > 1200) if h is not None else np.zeros_like(nuage)
+    # « nuage » du masque sans hauteur de sommet : on le GARDE toujours (compté moyen). Essai du 13/12 : ~1 % de la carte, aux trois quarts sous
+    # 1 000 m, vu 6 à 13 °C plus froid que le sol -> de vrais nuages bas, pas de la neige au sol. Une règle plus fine (infrarouge = température
+    # du sol en montagne) pourra s'ajouter ; en attendant, ne jamais faire disparaître un brouillard ou un nuage bas passe avant tout.
+    sans = np.zeros_like(nuage)
     nuage = nuage & ~sans
     bas = nuage & (z < BAS); haut = nuage & (z >= HAUT); moyen = nuage & ~bas & ~haut     # (sommet inconnu seulement si cth manque : moyen)
     nuit = hauteur_soleil(t, g.lat[:, None], g.lon[None, :]) < -5; ajout = np.zeros_like(nuage); f = None     # sous -5° : 3,9 µm plus éclairé
@@ -269,7 +269,15 @@ def satn(t):
     _, fr = fractions(c, 1.5, 4); lo, mo, hi = (up(fr[k]) * 255 for k in ('bas', 'moyen', 'haut'))      # pixel ~2,3 km
     ir = True
     try: bt = ir_bt(t, c['mer']); BT = np.clip((295 - np.nan_to_num(bt, nan=295)) * 3, 0, 255)
-    except Exception as e: log('IR', repr(e)[:200]); BT = np.zeros((FH, FW), 'f4'); ir = False
+    except Exception as e:
+        # infrarouge pas encore publié (~20 min de retard) : on prend le plus récent des 30 min d'avant (le froid des sommets varie lentement) ;
+        # sans lui, l'épaisseur des nuages tomberait à zéro et la dernière image paraîtrait transparente
+        log('IR', repr(e)[:200]); BT = None
+        for k in (10, 20, 30):
+            try: bt = ir_bt(t - dt.timedelta(minutes=k), c['mer']); BT = np.clip((295 - np.nan_to_num(bt, nan=295)) * 3, 0, 255); log('IR : repris de', k, 'min avant'); break
+            except Exception: pass
+        if BT is None: BT = np.zeros((FH, FW), 'f4')
+        ir = False   # refaite au passage suivant avec l'infrarouge de la bonne heure
     f = f'satn/{t:%H%M}.webp'; ecrit_satn(f, [lo, 255 - (255 - mo) * (255 - .6 * hi) / 255, BT, up(v) * 255])
     log('satn', iso(t), ':', c['txt'])           # ir=False : texture absente ; brouillard=False : RGB Fog absent la nuit -> refaite au passage suivant
     return dict(t=iso(t), f=f, **({} if ir else dict(ir=False)), **({} if c['fog_ok'] else dict(brouillard=False)))
