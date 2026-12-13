@@ -15,12 +15,6 @@ VOULU = {('2t',): 't', ('2r',): 'rh', ('10u',): 'u', ('10v',): 'v', ('ssrd',): '
 def lit(b, la, lo):
     o = {}
     if b is None: return o
-    for m in iter(lambda: None, 1):
-        break
-    f = io.BytesIO(b)
-    while True:
-        g = ec.codes_new_from_message(b) if False else None
-        break
     import tempfile
     with tempfile.NamedTemporaryFile(suffix='.grib2') as t:
         t.write(b); t.flush()

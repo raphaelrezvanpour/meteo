@@ -69,10 +69,12 @@ function serie(c) {
   s.vo = s.c.map((_, k) => 1 - (1 - cl((s.cl[k] || 0) / 100, 0, 1)) * (1 - cl((q.cm[OFF - 1 + k] || 0) / 100, 0, 1)) < .15 && (q.ch[OFF - 1 + k] || 0) >= 50);
   s.c = s.c.map((v, k) => { const lm = 1 - (1 - cl((s.cl[k] || 0) / 100, 0, 1)) * (1 - cl((q.cm[OFF - 1 + k] || 0) / 100, 0, 1)); return lm >= .85 ? v : lm >= .35 ? Math.min(v, .94) : s.vo[k] ? Math.min(v, .35) : Math.min(v, .7); });
   s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k], t: s.tt[k], vo: s.vo[k] }));
-  // brouillard mesuré : une station proche (visibilité < 1 000 m, relevé de moins de 90 min) le voit maintenant -> brouillard pour l'heure en cours,
-  // et les heures suivantes tant que le modèle garde un air très humide (>= 95 %) et un vent faible (<= 15 km/h), 3 h au plus. N'ajoute que du brouillard.
+  // brouillard mesuré : une station proche (visibilité < 1 000 m, relevé de moins de 90 min) le voit maintenant -> brouillard pour l'heure en cours et les 2 suivantes,
+  // tant que le modèle garde ici un air très humide (>= 95 %) et un vent faible (<= 15 km/h). N'ajoute que du brouillard.
+  // Pourquoi ces garde-fous (stations de visibilité, 8-13/12) : le brouillard est très local (station voisine à moins de 30 km : aussi dans le brouillard 1 fois sur 5,
+  // 2 fois sur 5 si le modèle donne >= 97 % d'humidité) et il dure (encore là 1 h après : 69 %, 2 h : 55 %, 3 h : 46 %).
   { const bo = typeof brObs === 'function' ? brObs(c) : null, hB = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1);
-    if (bo) { s.bro = bo; for (let k = hB; k <= Math.min(N - 1, hB + 3); k++) { if ((s.r[k] || 0) >= .1) break; if (k > hB && !((s.h[k] || 0) >= 95 && (s.w[k] ?? 99) <= 15)) break; if (!/brouillard/.test(s.i[k])) s.i[k] = s.tt[k] < 0 ? 'brouillardg' : 'brouillard'; } } }
+    if (bo) { s.bro = bo; for (let k = hB; k <= Math.min(N - 1, hB + 2); k++) { if ((s.r[k] || 0) >= .1 || !((s.h[k] || 0) >= 95 && (s.w[k] ?? 99) <= 15)) break; if (!/brouillard/.test(s.i[k])) s.i[k] = s.tt[k] < 0 ? 'brouillardg' : 'brouillard'; } } }
   const tp = smooth(s.tt), mn = Math.min(...tp), mx = Math.max(...tp), hh = Math.max(3.5, mx - mn), TY = t => 94 - (t - mn) / hh * 70, gx = Math.max(70, ...s.g), GY = g => 59 - g / gx * 55;
   s.ty = tp.map(TY); s.tl = curve(tp.map((v, k) => [XU(k + .5) * 10, TY(v)])); s.gl = curve(smooth(s.g).map((v, k) => [XU(k + .5) * 10, GY(v)])); s.g1 = TY(16); s.g2 = TY(-3); s.rx = Math.max(2.5, ...s.r); s.gy1 = GY(90); s.gy2 = GY(20); s.zero = mn < 2.5 && mx > -2.5 ? TY(0) : null;
   // la phrase du jour
@@ -368,8 +370,8 @@ const zde = c => c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k ===
 // noms de stations Météo-France souvent en capitales : « NANTES-BOUGUENAIS » → « Nantes-Bouguenais »
 const lieuSt = s => { const m = /^(.+) \(((?:Col|Pic|Mont|Puy|Lac|Pointe|Plateau|Aiguille)\b[^)]*)\)$/i.exec(s); return m ? m[2].replace(/-/g, ' ').replace(/\b(De|Du|Des|La|Le|Les)\b/g, w => w.toLowerCase()) : s; };
 const joli = s => /[a-zà-ÿ]/.test(s) ? s : s.toLowerCase().replace(/(^|[\s\-'’])([a-zà-ÿ])/g, (m, p, l) => p + l.toUpperCase()).replace(/([\s\-])(De|Du|Des|La|Le|Les|Sur|Sous|En|Et|Aux|Au)(?=[\s\-])/g, (m, p, w) => p + w.toLowerCase()).replace(/\bSt(e?)(?=[\s\-])/g, (m, e) => e ? 'Sainte' : 'Saint');
-// brouillard mesuré : station à moins de 12 km (dénivelé < 150 m si l'altitude est connue) qui voit à moins de 1 000 m, relevé de moins de 90 min
-const brObs = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5); let b = null, bd = 12;
+// brouillard mesuré : station à moins de 10 km (dénivelé < 150 m si l'altitude est connue) qui voit à moins de 1 000 m, relevé de moins de 90 min
+const brObs = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5); let b = null, bd = 10;
   for (const s of OBS.s) { if (!s || s[6] == null || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd) continue; if (z != null && s[3] != null && Math.abs(s[3] - z) >= 150) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 54e5)) continue; b = s; bd = d; }
   return b && b[6] < 1000 ? { n: b[0], vv: b[6], d: bd, t: b[5] } : null; };
 const releve = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), dz = z != null && z > 800 ? 150 : 250; let b = null, bd = 7;
@@ -824,6 +826,8 @@ function phrase(S, c, k0) {
     else d = `${ciel(cm)} avec ${mot === 'de la pluie' ? 'un passage pluvieux' : mot} ${part(a1)}`; }
   const quand = demain ? 'demain' : hNow >= 12 ? 'cet après-midi' : 'aujourd’hui';
   if (brDem && !pl.length) d = `${brDem}, puis ${d}`;
+  // brouillard maintenant, tôt le matin : heure de dissipation, puis le reste de la journée
+  if (!demain && !enCours && /brouillard/.test(ic) && kDis != null && HN(kDis) <= 15 && hNow < 12) return `${ic === 'brouillardg' ? 'Brouillard givrant' : 'Brouillard'} ce matin, dissipation vers ${HN(kDis)}${NB}h, puis ${d}`;
   return `${avant}, ${quand} ${d}`.replace(' cet après-midi', ' cet après-midi').replace('aujourd’hui de la pluie cet après-midi', 'de la pluie cet après-midi');
 }
 window.PHRASE_TEST = () => V.map(c => { try { const S = serie(c), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1); return [c.n, CIEL[S.i[k0]], phrase(S, c, k0), S.say]; } catch (e) { return [c.n, 'err', String(e)]; } });
@@ -892,7 +896,7 @@ function SeptM({ S, c }) {
   const W7 = S.week.slice(0, 7), lo = Math.min(...W7.map(d => d.lo)) - 1, hi = Math.max(...W7.map(d => d.hi)) + 1, Q = v => (v - lo) / (hi - lo) * 100;
   return html`<section class="vm-7"><h2>Les 7 prochains jours</h2>${W7.map((d, i) => { const f = FIA(d); return html`<button type="button" class="vm-j" onClick=${() => go(`jour-${c.id}-${i}`)} aria-label=${`Détail du ${d.p.j} ${d.p.d}`}>
       <span class="vm-jd"><b class="nw">${d.d}</b><small><i style=${`background:${f[0]}`}/>${f[1]}</small></span><${Ic} n=${d.im} s=${30} v=${d.g >= VF}/>
-      <span class="vm-jx">${d.x}${d.so != null && d.so >= .5 && html`<small class="sol"> ${Math.round(d.so)}${NB}h de soleil</small>`}${d.rn >= .2 && html`<b class="qp"> ${cu(d.rn)}${NB}mm</b>`}${d.sn >= .2 && html`<b class="qn"> ${cu(d.sn)}${NB}cm</b>`}${d.g >= 50 && html`<small class=${d.g >= 70 ? 'g2' : 'g1'}>rafales ${d.g}</small>`}</span>
+      <span class="vm-jx">${d.x}${d.so != null && d.so >= .5 && html`<span class="sol"> · ${Math.round(d.so)}${NB}h de soleil</span>`}${d.rn >= .2 && html`<b class="qp"> ${cu(d.rn)}${NB}mm</b>`}${d.sn >= .2 && html`<b class="qn"> ${cu(d.sn)}${NB}cm</b>`}${d.g >= 50 && html`<small class=${d.g >= 70 ? 'g2' : 'g1'}>rafales ${d.g}</small>`}</span>
       <span class="vm-lo">${fr(d.lo)}°</span><span class="vm-bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(6, Q(d.hi) - Q(d.lo))}%`}/></span><b class="vm-hi">${fr(d.hi)}°</b></button>`; })}
     <a class="vm-btn" href=${'#jours-' + c.id}>Voir les 14 jours en détail ${FLE}</a></section>`;
 }
