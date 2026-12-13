@@ -3,7 +3,8 @@
   G = nuages bas (sommet < 2 500 m) 0-255 ; B = 255 si donnée valide. Masque nuageux MSG (msg_fes:clm) + hauteur du sommet (msg_fes:cth) ;
   la nuit (soleil sous -5° au point), les brouillards / nuages bas vus par le RGB « Fog / Low Clouds » (msg_fes:rgb_fog) s'ajoutent.
 - satn/<HHMM>.webp : 16 dernières échéances (15 min, 4 h) au format des cartes nuages prévues (collecte.py, ecrire('nuages')) : 4 panneaux
-  1500 x 938 empilés, Mercator sur l'emprise des cartes ; 0 = nuages bas, 1 = moyens/hauts combinés, 2 = clip((295 - BT) * 3) (IR 10,5 µm MTG),
+  1500 x 938 empilés, Mercator sur l'emprise des cartes ; 0 = nuages bas, ou part opaque des moyens/hauts si plus forte (émissivité
+  infrarouge, voir emissivite() ; entrées marquées « ep » dans sat.json), 1 = moyens/hauts combinés, 2 = clip((295 - BT) * 3) (IR 10,5 µm MTG),
   3 = 255 si donnée valide. satn/flux.webp (sat.json « nuages_fl ») : mouvement des nuages entre échéances consécutives (estimée comprise),
   une tuile par intervalle au format de flux.webp de la prévision (outils/mouvement.py).
 - sat/<HHMM>.webp : 12 images d'affichage brutes (le jour Geo Colour MTG, la nuit infrarouge 10,5 µm MTG en niveaux de gris).
@@ -303,24 +304,77 @@ def ecrit_satn(f, P):
     a = np.vstack([np.clip(p, 0, 255) for p in P]).round().astype('uint8')
     Image.fromarray(a).convert('RGB').save(f'{D}/{f}.tmp', 'webp', quality=80, method=5); os.replace(f'{D}/{f}.tmp', f'{D}/{f}')
 
+# ---------- épaisseur des nuages moyens et hauts vue en infrarouge (émissivité) ----------
+# Le satellite ne voit que le sommet : un nuage moyen ou haut opaque cache tout ce qui est dessous (la prévision y met souvent des nuages bas),
+# un voile de cirrus laisse voir le sol. Émissivité effective à 10,5 µm : e = (B(Ts) - B(BT)) / (B(Ts) - B(Tn)), B = loi de Planck,
+# Ts = surface sans nuage alentour (surface()), BT = température de brillance observée, Tn = température d'un nuage opaque dont le sommet
+# est à la hauteur donnée par msg_fes:cth (5e centile de BT par tranche de 500 m sur l'image : les plus froids à cette hauteur sont opaques).
+# Essai du 13/12/2026 (outils/nuages_obs_test.py, 18 heures de jour et de nuit) : e suit la brillance du visible (Geo Colour) sur les nuages
+# moyens et hauts (corrélation +0,4 à +0,7 ; e < 0,3 : visible 0,49-0,54, e > 0,85 : 0,62-0,72), bien mieux que l'écart IR 10,8 - 12,0 µm
+# (-0,25 à -0,4) ; EUMETView ne publie ni type de nuage ni épaisseur optique (GetCapabilities : 116 couches, aucune). Dans les cartes observées,
+# la part opaque 0,85 x (moyens + 0,6 hauts) x e s'ajoute au panneau 0 (épaisseur vue d'en haut, jamais moins que les nuages bas) :
+# rendu proche de la prévision (13/12, 12 h à 15 h UTC, AROME 09Z : opacité moyenne France 0,68 contre 0,65-0,67 en prévision et 0,71-0,72
+# avant ; opaque à plus de 95 % sur 30-33 % de la carte contre 36-37 % en prévision et 47-49 % avant ; corrélation au visible inchangée, 0,83-0,87).
+# Près des nuages bas (à moins de ~9 km, brouillard de nuit compris) rien ne change : sur 18 heures, aucun pixel de nuage bas moins opaque.
+BAS_E = .85                    # épaisseur donnée à un nuage moyen/haut opaque (ancienne règle du shader : nuages bas = 0,85 x panneau 1)
+def planck(T, lam=10.5e-6): return 1.191042e-16 / lam ** 5 / np.expm1(1.438777e-2 / (lam * np.asarray(T, 'f8')))
+def emissivite(c, bt):
+    """Émissivité (0-1, grille 750 x 469) des nuages moyens et hauts ; 1 ailleurs, et là où on ne peut pas trancher (nuage aussi chaud que
+    la surface, hauteur du sommet inconnue, trop peu de nuages pour caler Tn). bt : température de brillance (K) sur la même grille."""
+    v = c['valide'] & np.isfinite(bt); z = c['z']; mh = (c['moyen'] | c['haut']) & v & np.isfinite(z); e = np.ones(bt.shape, 'f4')
+    if mh.sum() < 500: return e
+    clair = v & ~c['nuage']; ts = surface(np.nan_to_num(bt, nan=280.), clair) if clair.sum() > 100 else np.full(bt.shape, float(np.nanpercentile(bt[v], 95)), 'f4')
+    zs = np.arange(0, 14000, 500); T = np.full(len(zs), np.nan)
+    for i, z0 in enumerate(zs):
+        q = mh & (z >= z0 - 500) & (z < z0 + 1000)
+        if q.sum() > 200: T[i] = np.percentile(bt[q], 5)
+    ok = np.isfinite(T)
+    if ok.sum() < 2: return e
+    T = np.minimum.accumulate(np.interp(zs, zs[ok], T[ok]))                 # plus haut, jamais plus chaud
+    Tn = np.interp(np.nan_to_num(z), zs, T); bs, bn = planck(ts), planck(Tn); den = bs - bn
+    x = np.where((den > .08 * bs) & mh, (bs - planck(np.nan_to_num(bt, nan=280.))) / np.where(den > 0, den, 1), 1)   # moins de ~4 K d'écart : opaque
+    e = lisse(np.clip(x, 0, 1).astype('f4'), mh, 2.)                     # moyenne locale (~5 km) sur les nuages moyens et hauts
+    pres = cv2.dilate(c['bas'].astype('u1'), np.ones((9, 9), 'u1')) > 0      # nuages bas (brouillard de nuit compris) à moins de ~9 km :
+    return np.where(mh & ~pres, e, 1).astype('f4')                          # épaisseur d'avant, jamais plus transparent
+
+def epaisseur(lo, mo, hi, e):
+    """Panneau 0 des cartes observées : nuages bas, ou part opaque des nuages moyens et hauts si elle est plus forte (0-255).
+    Là où il y a des nuages bas (dès 15 % du pixel), les moyens et hauts voisins restent comptés opaques comme avant : un brouillard ou un
+    nuage bas n'est jamais rendu plus transparent qu'avant (bords des plages de nuages bas, mélangés aux nuages plus hauts par le lissage)."""
+    e = np.maximum(e, np.clip(lo / (.15 * 255), 0, 1))
+    return np.maximum(lo, BAS_E * (255 - (255 - mo) * (255 - .6 * hi) / 255) * e)
+
+def ir_repli(t, mer=None):
+    """Température de brillance (K, 1500 x 938) de l'heure t ; infrarouge pas encore publié (~20 min de retard) : le plus récent des 30 min
+    d'avant (le froid des sommets varie lentement ; sans lui, l'épaisseur des nuages tomberait à zéro et la dernière image paraîtrait
+    transparente). -> (bt ou None, True si de la bonne heure)."""
+    try: return ir_bt(t, mer), True
+    except Exception as e: log('IR', repr(e)[:200])
+    for k in (10, 20, 30):
+        try: bt = ir_bt(t - dt.timedelta(minutes=k), mer); log('IR : repris de', k, 'min avant'); return bt, False
+        except Exception: pass
+    return None, False
+
+def emis_merc(t, bt=None):
+    """Émissivité (750 x 469) à l'heure du masque t, partagée entre les étapes ; None sans infrarouge. bt : infrarouge déjà lu (1500 x 938)."""
+    def f():
+        b = bt if bt is not None else ir_repli(t)[0]
+        if b is None: return None
+        e = emissivite(champs_merc(t), cv2.resize(np.nan_to_num(b, nan=280.).astype('f4'), (FW // 2, FH // 2), interpolation=cv2.INTER_AREA))
+        log('émissivité', iso(t), f': nuages moyens et hauts semi-transparents (e < 0,5) {100 * (e < .5).mean():.0f} % de la carte'); return e
+    return memo(('emis', iso(t)), f)
+
 def satn(t):
     """Une échéance observée au format des cartes nuages prévues -> satn/<HHMM>.webp."""
     c = champs_merc(t); v = c['valide']; up = lambda x: cv2.resize(x.astype('f4'), (FW, FH), interpolation=cv2.INTER_LINEAR)
     _, fr = fractions(c, 1.5, 4); lo, mo, hi = (up(fr[k]) * 255 for k in ('bas', 'moyen', 'haut'))      # pixel ~2,3 km
-    ir = True
-    try: bt = ir_bt(t, c['mer']); BT = np.clip((295 - np.nan_to_num(bt, nan=295)) * 3, 0, 255)
-    except Exception as e:
-        # infrarouge pas encore publié (~20 min de retard) : on prend le plus récent des 30 min d'avant (le froid des sommets varie lentement) ;
-        # sans lui, l'épaisseur des nuages tomberait à zéro et la dernière image paraîtrait transparente
-        log('IR', repr(e)[:200]); BT = None
-        for k in (10, 20, 30):
-            try: bt = ir_bt(t - dt.timedelta(minutes=k), c['mer']); BT = np.clip((295 - np.nan_to_num(bt, nan=295)) * 3, 0, 255); log('IR : repris de', k, 'min avant'); break
-            except Exception: pass
-        if BT is None: BT = np.zeros((FH, FW), 'f4')
-        ir = False   # refaite au passage suivant avec l'infrarouge de la bonne heure
-    f = f'satn/{t:%H%M}.webp'; ecrit_satn(f, [lo, 255 - (255 - mo) * (255 - .6 * hi) / 255, BT, up(v) * 255])
+    bt, ir = ir_repli(t, c['mer'])     # ir=False : refaite au passage suivant avec l'infrarouge de la bonne heure
+    BT = np.clip((295 - np.nan_to_num(bt, nan=295)) * 3, 0, 255) if bt is not None else np.zeros((FH, FW), 'f4')
+    e = emis_merc(t, bt) if bt is not None else None
+    E = up(e) if e is not None else np.ones((FH, FW), 'f4')                    # sans infrarouge : opaque (comme avant)
+    f = f'satn/{t:%H%M}.webp'; ecrit_satn(f, [epaisseur(lo, mo, hi, E), 255 - (255 - mo) * (255 - .6 * hi) / 255, BT, up(v) * 255])
     log('satn', iso(t), ':', c['txt'])           # ir=False : texture absente ; brouillard=False : RGB Fog absent la nuit -> refaite au passage suivant
-    return dict(t=iso(t), f=f, **({} if ir else dict(ir=False)), **({} if c['fog_ok'] else dict(brouillard=False)))
+    return dict(t=iso(t), f=f, ep=1, **({} if ir else dict(ir=False)), **({} if c['fog_ok'] else dict(brouillard=False)))
 
 # ---------- nuages estimés à l'heure du dernier radar : masque MSG mis à jour par l'IR MTG, puis déplacé (flot optique IR) ----------
 def heure_radar():
@@ -339,9 +393,21 @@ def base(tc):
         if str(z['t']) == iso(tc): return z['k'], z['v'].astype(bool)
     except Exception: pass
     c = champs_merc(tc); k, v = classes(c), c['valide']
-    try: np.savez_compressed(f, t=iso(tc) if c['fog_ok'] else '', k=k, v=v.astype('u1'))
+    try: e = emis_merc(tc)
+    except Exception as x: log('émissivité', repr(x)[:150]); e = None
+    try: np.savez_compressed(f, t=iso(tc) if c['fog_ok'] else '', k=k, v=v.astype('u1'), **({} if e is None else dict(e=np.round(e * 255).astype('u1'))))
     except Exception as e: log('sat_base', repr(e)[:150])
     return k, v
+
+def eps_base(tc):
+    """Émissivité du dernier masque nuageux (750 x 469) : du fichier sat_base.npz (écrit par base()), sinon calculée ; 1 partout à défaut."""
+    try:
+        z = np.load(f'{D}/sat_base.npz')
+        if str(z['t']) == iso(tc) and 'e' in z: return z['e'].astype('f4') / 255
+    except Exception: pass
+    try: e = emis_merc(tc)
+    except Exception as x: log('émissivité', repr(x)[:150]); e = None
+    return e if e is not None else np.ones((FH // 2, FW // 2), 'f4')
 
 def deplace(x, F, f, interp=cv2.INTER_NEAREST):
     """x déplacé de f fois le flot F (pixels par 10 min, grille 750 x 469 ; mis à l'échelle si x est plus fin) : x'(p) = x(p - f F)."""
@@ -435,11 +501,13 @@ def avance(tc, tr, dern):
     _, fr = fractions(c2, 1.5, 4); lo, mo, hi = (up(fr[k]) * 255 for k in ('bas', 'moyen', 'haut'))
     BTe = deplace(cv2.resize(np.nan_to_num(BT[til], nan=295.).astype('f4'), (FW, FH), interpolation=cv2.INTER_LINEAR), F, (tr - ei) / (10 * MIN), cv2.INTER_LINEAR)
     if DBG is not None: DBG.update(K0=K0, K=K, V=V, F=F, bt=bt, ts=ts, til=til, tcal=tcal, ei=ei, ec=ec, tb=tb, tr=tr, src=src)
-    f = f'satn/e{tr:%H%M}.webp'; ecrit_satn(f, [lo, 255 - (255 - mo) * (255 - .6 * hi) / 255, np.clip((295 - BTe) * 3, 0, 255), up(V) * 255])
+    e0 = eps_base(tc); e = np.where(montagne(), e0, deplace(e0, F, (tr - tb) / (10 * MIN), cv2.INTER_LINEAR))   # suit les nuages moyens/hauts
+    e[cv2.dilate((K == 1).astype('u1'), np.ones((9, 9), 'u1')) > 0] = 1                                      # près des nuages bas estimés : comme avant
+    f = f'satn/e{tr:%H%M}.webp'; ecrit_satn(f, [epaisseur(lo, mo, hi, up(e)), 255 - (255 - mo) * (255 - .6 * hi) / 255, np.clip((295 - BTe) * 3, 0, 255), up(V) * 255])
     tot, frs = fractions(c2, 1., 2.5); info.update(dt=round((tr - tb) / MIN, 1))
     log('estimation', iso(tr), f': base {iso(tc)}, flot {nom} {iso(tp)} -> {iso(til)}, déplacement {info["dt"]:+.0f} min à',
         f'{info["vitesse"]} km/h (médiane), nuageux {100 * c2["nuage"][V].mean():.0f} %, bas {100 * c2["bas"][V].mean():.0f} %, en {time.time() - t0:.0f} s')
-    return dict(t=iso(tr), f=f, estime=True, base=iso(tc)), (tot, frs['bas']), info
+    return dict(t=iso(tr), f=f, estime=True, base=iso(tc), ep=1), (tot, frs['bas']), info
 
 def flux_nuages(nu):
     """Mouvement des nuages entre échéances consécutives de la liste nuages (estimée comprise) -> satn/flux.webp, len(nuages)-1 tuiles empilées
