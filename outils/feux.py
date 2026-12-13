@@ -515,7 +515,7 @@ def textes(J):
                         + f"Le plus gros foyer vu par satellite ces dernières 24 heures s’étend sur environ {fr1(g['km2'], 0)} km²"
                         + (", dans l’hémisphère Sud, où c’est l’été." if g['hem'] == 'sud' and not ete else '.'),
                'carte': 'monde', 'x': g['x'], 'y': g['y'], 'note': 'Le plus gros feu du jour'}
-    if une is None and sf:
+    if une is None and sf and F:                            # « calme » seulement si le danger du jour en France est connu
         une = {'titre': f"Saison calme : {entier(sf['ha'])} hectares brûlés en France en {an}", 'texte': f"La moyenne à cette date est de {entier(sf['moy_ha'])} hectares.", 'carte': 'france'}
     if une is None: une = {'titre': 'Suivi des feux de forêt', 'texte': '', 'carte': 'france'}
     if une.get('carte') == 'france' and F:

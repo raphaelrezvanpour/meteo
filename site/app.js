@@ -1267,7 +1267,19 @@ function NavD({ c, vh = 'ville-' + c.id, base, hash, setL }) {
 // bas de l'accueil : raccourcis des cartes, puis la nouvelle du jour de chaque page de suivi (chargée quand on approche)
 const UNE_DE = (id, j) => { try { return id === 'banquise' ? j.poles.N.une : id === 'neige' ? j.hemis.N.une : id === 'marees' || id === 'ciel' ? j.titre : j.une && j.une.titre; } catch { return null; } };
 const UNE_ORDRE = ['crues', 'feux', 'cyclones', 'seismes', 'oceans', 'vagues', 'marees', 'banquise', 'neige', 'aurores', 'ciel', 'pollens', 'sable', 'planete'];
-let UNES = null; const chargeUnes = () => UNES || (UNES = Promise.all(UNE_ORDRE.map(id => fetch((window.DATA_BASE || '') + 'd/' + id + '/jour.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => j && UNE_DE(id, j)).catch(() => null))).then(t => Object.fromEntries(UNE_ORDRE.map((id, k) => [id, t[k]]))));
+/* jour.json des pages de suivi : UNE copie par page, partagée par la page elle-même, les nouvelles de l'accueil et le bas de la page ville
+   (même fichier, même instant : la une ne peut plus dire « aucun cyclone » quand la page en montre trois). Relu au bout de 10 min, et à chaque
+   ouverture d'une page de suivi ; quand le contenu change, l'évènement « emb-suivi » fait relire les nouvelles déjà affichées. */
+const JSD = {}; const chargeSuivi = (id, frais) => { const e = JSD[id]; if (e && !frais && Date.now() - e.t < 6e5) return e.p;
+  const p = fetch((window.DATA_BASE || '') + 'd/' + id + '/jour.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(id + ' ' + r.status); return r.json(); });
+  JSD[id] = { t: Date.now(), p, v: e && e.v };
+  p.then(j => { const v = JSON.stringify([j.maj, j.date, UNE_DE(id, j)]), x = JSD[id]; if (x && x.p === p) { const av = x.v; x.v = v; if (av && av !== v) window.dispatchEvent(new CustomEvent('emb-suivi', { detail: id })); } },
+         () => { if (JSD[id] && JSD[id].p === p) delete JSD[id]; });
+  return p; };
+const chargeJS = id => chargeSuivi(id).catch(() => null);
+const chargeUnes = () => Promise.all(UNE_ORDRE.map(id => chargeJS(id).then(j => j && UNE_DE(id, j)))).then(t => Object.fromEntries(UNE_ORDRE.map((id, k) => [id, t[k]])));
+// relit les nouvelles quand une page de suivi a reçu un jour.json plus récent que celui qui a servi à les écrire
+const useUnesFraiches = (pret, maj) => useEffect(() => { if (!pret) return; const f = () => maj(); addEventListener('emb-suivi', f); return () => removeEventListener('emb-suivi', f); }, [pret]);
 const SV_INFO = Object.fromEntries(SUIVIS.flatMap(([g, col, its]) => its.map(([k, t, id]) => [id, { k, t, col }])));
 // photos (Unsplash, licence libre) : une par carte météo et par page de suivi
 const PHOTO_B = { neige:'https://images.unsplash.com/photo-1508456939591-ff69e38c6dcb',planete:'https://images.unsplash.com/photo-1614730321146-b6fa6a46bcb4',feux:'https://images.unsplash.com/photo-1764639568022-e78a62df2851',sable:'https://images.unsplash.com/photo-1761530376307-bf87d053a1c7',pollens:'https://images.unsplash.com/reserve/yra1GBrGTB65qtZpFaly_day%202.jpg',cyclones:'https://images.unsplash.com/photo-1457327289196-f38b88d97147',seismes:'https://images.unsplash.com/photo-1619266465172-02a857c3556d',crues:'https://images.unsplash.com/photo-1612466012988-4f80ea3ea759',pluie:'https://images.unsplash.com/photo-1768984418057-fa55b2ddf4e1',vent:'https://images.unsplash.com/photo-1562519990-50eb51e282b2',temperatures:'https://images.unsplash.com/photo-1689275232185-957a6dbae87b',neigeski:'https://images.unsplash.com/photo-1641109735090-7ec0f42feeb3',aurores:'https://images.unsplash.com/photo-1531366936337-7c912a4589a7',banquise:'https://images.unsplash.com/photo-1770462988029-6950a763b21d',oceans:'https://images.unsplash.com/photo-1524946274118-e7680e33ccc5',vagues:'https://images.unsplash.com/photo-1498330177096-689e3fb901ca',marees:'https://images.unsplash.com/photo-1770738501451-42719fd82213',ciel:'https://images.unsplash.com/photo-1628800439977-80f25db1c1a2',meteores:'https://images.unsplash.com/photo-1628878029448-7bed840d6d22' };
@@ -1278,6 +1290,7 @@ const PHOTO_REPLI = { meteores: 'ciel' };   // photo de repli tant que la nouvel
 const Photo = ({ id, cls }) => { const u = PHOTO(id); return u ? html`<img class=${cls} src=${u} alt="" loading="lazy" decoding="async" onError=${e => { const i = e.currentTarget, r = PHOTO_REPLI[id]; if (r && !i.dataset.r) { i.dataset.r = 1; i.src = PHOTO(r); } else i.style.visibility = 'hidden'; }}/>` : null; };
 function BasAccueil({ setL, mob }) {
   const [u, setU] = useState(null), ref = useRef(null);
+  useUnesFraiches(!!u, () => chargeUnes().then(setU));
   useEffect(() => { const el = ref.current; if (!el) return; let fait = false; const go = () => { if (fait) return; fait = true; chargeUnes().then(setU); };
     if (!('IntersectionObserver' in window)) { go(); return; } const ob = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { go(); ob.disconnect(); } }, { rootMargin: '600px 0px' }); ob.observe(el); return () => ob.disconnect(); }, []);
   const cartes = CARTES_M.filter(c => PHOTO_C[c[0]]).map(([k, t, h, l]) => html`<a class="ba-c" href=${h} onClick=${() => l && setL(l)}><span class="ba-ci"><${Photo} id=${PHOTO_C[k]} w=${mob ? 160 : 260} h=${mob ? 160 : 160} cls="ba-ph"/><i>${SVG_I(k, mob ? 18 : 16, '#fff')}</i></span><span>${t}</span></a>`);
@@ -1288,7 +1301,6 @@ function BasAccueil({ setL, mob }) {
     ${mob ? html`<h2>Cartes météo</h2><div class="ba-cs">${cartes}</div>${suivre}` : html`${suivre}<div class="ba-cs"><b>Cartes météo</b>${cartes}</div>`}</section>`;
 }
 /* ---------- bas de la page ville : près de la ville (vraies cartes du jour avec « tu es ici » et l'info locale), cartes météo avec l'info du moment, puis le reste du monde ---------- */
-const JSD = {}; const chargeJS = id => JSD[id] || (JSD[id] = fetch((window.DATA_BASE || '') + 'd/' + id + '/jour.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null));
 const LOIN = ['cyclones', 'seismes', 'oceans', 'banquise', 'neige', 'aurores', 'planete'];   // pages de suivi « ailleurs » (le monde)
 // ce qui se passe près de la ville : pluie, vent, températures (prévisions), rivière la plus proche, risque d'avalanche du massif, ciel de nuit, feux, pollens, sable, mer
 function autour(c, S, J) {
@@ -1318,6 +1330,7 @@ function autour(c, S, J) {
   return { A, calme };
 }
 function useAutour(c, ref) { const [J, setJ] = useState(null);
+  useUnesFraiches(!!J, () => chargeUnes().then(unes => setJ(J => J && { ...J, unes })));
   useEffect(() => { const el = ref.current; let fait = false; const go = () => { if (fait) return; fait = true; Promise.all([...['crues', 'feux', 'ciel', 'pollens', 'sable'].map(chargeJS), typeof chargeBRA === 'function' ? chargeBRA() : null, chargeUnes()]).then(([crues, feux, ciel, pollens, sable, , unes]) => setJ({ crues, feux, ciel, pollens, sable, unes })); };
     if (!el || !('IntersectionObserver' in window)) { go(); return; } const ob = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { go(); ob.disconnect(); } }, { rootMargin: '600px 0px' }); ob.observe(el); return () => ob.disconnect(); }, [c.id]);
   return J; }
@@ -1523,7 +1536,7 @@ const ocA = a => ocPal(OC_ANO, a), ocG = (P, lo, hi) => `linear-gradient(90deg,$
 const oc1 = v => fr((+v).toFixed(1)), ocS = a => (a > 0.049 ? '+' : a < -0.049 ? '−' : '') + fr(Math.abs(+a).toFixed(1));
 const ocOk = v => v != null && isFinite(v);
 const ocUrl = (J, f) => (window.DATA_BASE || '') + 'd/oceans/' + f + (J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '');
-let OCJ = null; const ocCharge = () => OCJ || (OCJ = fetch((window.DATA_BASE || '') + 'd/oceans/jour.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('océans ' + r.status); return r.json(); }).catch(e => { OCJ = null; throw e; }));
+const ocCharge = () => chargeSuivi('oceans', true);   // même copie que la nouvelle « Océans » de l'accueil
 const ocJour = J => { const p = paris(Date.parse(J.date + 'T12:00:00Z')); return { long: `${MAJ(p.j)} ${p.d} ${p.m}`, dm: `${p.d} ${p.m}` }; };
 
 // ---------- pages de stats (océans, banquise) : menu à gauche, carte nue (repères à activer), chiffres clés, courbe de l'année, tableaux, puis les explications
@@ -1656,7 +1669,7 @@ function Oceans() {
 /* ---------- page Banquise : glace de mer aux deux pôles (données NSIDC, mises à jour chaque jour) ---------- */
 const bqBase = () => (window.DATA_BASE || '') + 'd/banquise/';
 const bqUrl = (J, f) => bqBase() + f + (J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '');
-let BQJ = null; const bqCharge = () => BQJ || (BQJ = fetch(bqBase() + 'jour.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('banquise ' + r.status); return r.json(); }).catch(e => { BQJ = null; throw e; }));
+const bqCharge = () => chargeSuivi('banquise', true);   // même copie que la nouvelle « Banquise » de l'accueil
 const bqKm = n => { n = Math.abs(n); return n >= 1e6 ? fr((n / 1e6).toFixed(2)) + NB + 'M' + NB + 'km²' : NBm(Math.round(n / 100) * 100) + NB + 'km²'; };
 const bqM = (v, k = 2) => fr((+v).toFixed(k));
 const bqDate = f => { const m = /(\d{4})(\d{2})(\d{2})/.exec(f || ''); return m ? `${+m[3]} ${SV_MOIS[+m[2] - 1]}` : ''; };
@@ -1711,7 +1724,7 @@ function Banquise() {
 const EMP = t => String(t).split(/<em>(.*?)<\/em>/).map((x, i) => i % 2 ? html`<span style="color:#C4561F">${x}</span>` : x);
 // pages de suivi branchées depuis site/pages/*.js : chaque fichier enregistre une fabrique window.EMB_PAGES[nom] = E => Composant
 const EMB = { html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris, useMob, StTog, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvAnnee, SvCourbe, SvLecture, SvPlein, useW, useLecture, Bulle, ticks, sansChevauchement, svJour, SV_26, SV_HL, stJourAns, stOrd, bqDate, EMP,
-  charge: nom => fetch((window.DATA_BASE || '') + 'd/' + nom + '/jour.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(nom + ' ' + r.status); return r.json(); }),
+  charge: nom => chargeSuivi(nom, true),   // relu à l'ouverture de la page, et partagé avec les nouvelles de l'accueil et de la page ville
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f };
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
 /* ---------- pied de page et pages légales (mentions légales, sources et crédits, confidentialité) ---------- */
