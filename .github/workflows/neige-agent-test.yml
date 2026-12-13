@@ -1,0 +1,21 @@
+name: Essai neige (agent, jetable)
+# Manuel uniquement : limite basse « isothermie » sur IFS (montagne.py) et plan verglas d'AROME-PI (pi/lpn.json), branche agent-neige. Ne publie rien.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: agent-neige }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy requests eccodes eccodeslib opencv-python-headless pillow
+      - run: python outils/neige_agent_test.py
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: essai-neige, path: essai_neige/montagne_ifs.json, if-no-files-found: ignore }
