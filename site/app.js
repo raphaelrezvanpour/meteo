@@ -678,11 +678,12 @@ const MOM = (k, k0) => { const p = P(k), a = paris(Date.now()), dm = paris(Date.
 const JOUR = k => { const p = P(k), a = paris(Date.now()), dm = paris(Date.now() + 864e5); return p.k === a.k ? 'ce soir' : p.k === dm.k ? 'demain' : p.j; };
 function phrase(S, c, k0) {
   const N2 = Math.min(N, k0 + 120), ks = []; for (let k = k0; k < N2; k++) ks.push(k);
-  const ne = k => (S.n[k] || 0) > (S.r[k] || 0) * .5, wet = k => (S.r[k] || 0) >= .2 || ((S.r[k] || 0) >= .1 && (S.r[k + 1] || 0) >= .2);
+  // neige : même règle que l'encart « dans l'heure » (neige du modèle, ou température prévue <= 0,5 °C)
+  const ne = k => (S.n[k] || 0) > (S.r[k] || 0) * .5 || (S.tt[k] ?? 9) <= .5, wet = k => (S.r[k] || 0) >= .2 || ((S.r[k] || 0) >= .1 && (S.r[k + 1] || 0) >= .2);
   const ic = S.i[k0], nuit = /^nuit|^nuitnuages/.test(ic) || ic === 'nuit', cc = S.c[k0];
   const p1 = typeof pluie1h === 'function' ? pluie1h(c, S, k0) : null, radar = p1 && !p1.sec;
   // ce qu'on voit maintenant (doit coller au picto)
-  const maintenant = () => /pluie|averse/.test(ic) ? 'Quelques gouttes pour l’instant' : /neige/.test(ic) ? 'Quelques flocons pour l’instant' : /brouillard/.test(ic) ? 'Brouillard pour l’instant' : /orage|grele/.test(ic) ? 'Ciel d’orage' : cc < .15 ? (nuit ? 'Belle nuit étoilée' : 'Beau soleil') : cc <= .4 ? (nuit ? 'Nuit étoilée, quelques nuages' : 'Passages nuageux') : cc <= .7 ? (nuit ? 'Nuit entre nuages et étoiles' : 'Soleil et nuages') : (nuit ? 'Nuit grise mais sèche' : 'Temps gris mais sec');
+  const maintenant = () => /pluie|averse/.test(ic) ? (ne(k0) ? 'Quelques flocons pour l’instant' : 'Quelques gouttes pour l’instant') : /neige/.test(ic) ? 'Quelques flocons pour l’instant' : /brouillard/.test(ic) ? 'Brouillard pour l’instant' : /orage|grele/.test(ic) ? 'Ciel d’orage' : cc < .15 ? (nuit ? 'Belle nuit étoilée' : 'Beau soleil') : cc <= .4 ? (nuit ? 'Nuit étoilée, quelques nuages' : 'Passages nuageux') : cc <= .7 ? (nuit ? 'Nuit entre nuages et étoiles' : 'Soleil et nuages') : (nuit ? 'Nuit grise mais sèche' : 'Temps gris mais sec');
   // le ciel de la prochaine journée (9 h–17 h)
   const jourSuivant = k1 => { const d = []; for (let k = k1; k < Math.min(N, k1 + 30); k++) { const h = HN(k); if (h >= 9 && h <= 17 && P(k).k !== P(k0).k) d.push(S.c[k]); } return d.length ? moy(d) : null; };
   const rafale = Math.max(...S.g.slice(k0, k0 + 24)), kr = k0 + S.g.slice(k0, k0 + 24).indexOf(rafale);
@@ -722,7 +723,7 @@ function phrase(S, c, k0) {
     if (!pl.length) { const tard = kj.filter(k => HN(k) >= Math.max(hNow + 2, 12) && HN(k) <= 17), ct = tard.length ? moy(tard.map(k => S.c[k])) : cc;
       return cat(ct) === cat(cc) && !/Brouillard/.test(mt) ? `${mt} jusqu’au soir${fin}` : `${mt}${/Brouillard/.test(mt) ? '' : ' pour l’instant'}, ${ct < .15 ? 'grand soleil' : ct <= .4 ? 'quelques passages nuageux' : ct <= .7 ? 'des éclaircies' : /Brouillard/.test(mt) ? 'un ciel gris' : 'ça se couvre'} ${hNow < 12 ? 'cet après-midi' : 'en fin de journée'}${fin}`; }
     const a1 = pl[0], b1 = pl[pl.length - 1];
-    if (pl.length >= kj.length * .6) return `${enCours ? avant : mt + (/Brouillard/.test(mt) ? '' : ' pour l’instant')}, ${enCours ? 'de la pluie jusqu’au soir' : 'la pluie arrive ' + MOM(a1, k0) + ' et s’installe'}${fin}`;
+    if (pl.length >= kj.length * .6) return `${enCours ? avant : mt + (/Brouillard/.test(mt) ? '' : ' pour l’instant')}, ${enCours ? (pl.filter(ne).length >= pl.length * .6 ? 'de la neige' : pl.some(ne) ? 'de la pluie et de la neige' : 'de la pluie') + ' jusqu’au soir' : (pl.filter(ne).length >= pl.length * .6 ? 'la neige' : 'la pluie') + ' arrive ' + MOM(a1, k0) + ' et s’installe'}${fin}`;
     if (enCours && b1 < kj[kj.length - 1]) return `${avant}, ${moy(kj.filter(k => k > b1).map(k => S.c[k])) <= .6 ? 'le soleil revient' : 'ça se calme'} ${MOM(b1 + 1, k0)}${fin}`;
     return `${mt}, ${pl.length <= 2 ? 'une averse possible' : 'la pluie arrive'} ${MOM(a1, k0)}${fin}`; }
   let d;
