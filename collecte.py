@@ -278,7 +278,7 @@ def main():
             if zav is not None and Z is not None: FP.append(flux2(zav * 1.4, Z * 1.4))
             if av is not None: FN.append(flux2(av, ci))
             av, zav = ci, Z
-            nn = C['snow'] + C.get('grau', 0); mont.heure(dict(t=C['t'] - 273.15, r=r, n=np.clip(nn - ntot, 0, None), g=gu * 3.6, c=1 - (1 - C['l'] / 100) * (1 - C['m'] / 100) * (1 - .45 * C['h'] / 100)), en); ntot = nn
+            nn = C['snow'] + C.get('grau', 0); mont.heure(dict(t=C['t'] - 273.15, r=r, n=np.clip(nn - ntot, 0, None), g=gu * 3.6, c=1 - (1 - C['l'] / 100) * (1 - C['m'] / 100) * (1 - .45 * C['h'] / 100), l=C['l'] / 100, lm=1 - (1 - C['l'] / 100) * (1 - C['m'] / 100), **({'h': C['rh']} if 'rh' in C else {})), en); ntot = nn
             val = dict(r=r, t=C['t'] - 273.15, w=vt * 3.6, g=gu * 3.6, cl=C['l'], cm=C['m'], ch=C['h'], gl=np.nan_to_num(gr))
             val['or'] = np.clip(orx, 0, 1) * 100   # risque d'orage (%) : grésil dans un air instable, comme pour la carte
             if 'rh' in C: val['h'] = C['rh']
