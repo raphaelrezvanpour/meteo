@@ -49,6 +49,8 @@ function serie(c) {
   s.c = w(q.cl).map((l, k) => 1 - (1 - l / 100) * (1 - q.cm[OFF - 1 + k] / 100) * (1 - .45 * q.ch[OFF - 1 + k] / 100));
   s.f = s.tt.map((t, k) => { const v = s.w[k]; return Math.round(t <= 10 && v > 4.8 ? Math.min(t, 13.12 + .6215 * t + (.3965 * t - 11.37) * Math.pow(v, .16)) : t); });
   s.sat = typeof satCorr === 'function' ? satCorr(c, s) : null;   // nuages des prochaines heures recalés sur l'image satellite
+  // 6 premières heures : la part de neige vient d'AROME-PI (theta'w à l'altitude du village) quand elle est connue
+  s.pf = s.r.map((_, k) => typeof piFr === 'function' ? piFr(c, ms(k)) : null); s.n = s.n.map((n, k) => s.pf[k] == null ? n : (s.r[k] || 0) * s.pf[k]);
   s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k] }));
   const tp = smooth(s.tt), mn = Math.min(...tp), mx = Math.max(...tp), hh = Math.max(3.5, mx - mn), TY = t => 94 - (t - mn) / hh * 70, gx = Math.max(70, ...s.g), GY = g => 59 - g / gx * 55;
   s.ty = tp.map(TY); s.tl = curve(tp.map((v, k) => [XU(k + .5) * 10, TY(v)])); s.gl = curve(smooth(s.g).map((v, k) => [XU(k + .5) * 10, GY(v)])); s.g1 = TY(16); s.g2 = TY(-3); s.rx = Math.max(2.5, ...s.r); s.gy1 = GY(90); s.gy2 = GY(20); s.zero = mn < 2.5 && mx > -2.5 ? TY(0) : null;
@@ -261,7 +263,7 @@ function Lieu({ c, favs, setCity, suivie }) { const [o, setO] = useState(false),
     ${o && html`<div class="pop">${L.length ? html`<p class="pt">Mes villes</p><ul>${L.map(v => html`<li><button type="button" onClick=${() => { setO(false); setCity(v); }}><span>${v.n}</span><span class="mu">${fr(serie(v).t[0])}°</span></button></li>`)}</ul>` : html`<p class="pv"><strong>Aucune autre ville suivie pour l’instant.</strong> Cherchez une ville en haut de la page, puis touchez l’étoile <svg width="14" height="14" viewBox="0 0 24 24" aria-label="étoile" role="img" style="vertical-align:-2px"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> pour la retrouver ici.</p>`}${!suivie && L.length ? html`<p class="pv">Touchez l’étoile pour ajouter ${c.n}.</p>` : ''}</div>`}</div>`; }
 /* ---------- en direct : relevés des stations, UV et air, pluie dans l'heure (fichiers facultatifs : absents = rien d'affiché) ---------- */
 let OBS = null, PLUS = null, P1H = null; const IXC = {};
-let FETES = null, SM = null, LPN = null, VIVE = false;   // VIVE : relevés chargés (avant, on n'affiche pas une température qui va changer)
+let FETES = null, SM = null, LPN = null, LPI = null, VIVE = false;   // VIVE : relevés chargés (avant, on n'affiche pas une température qui va changer)
 // limite pluie-neige : celle de la station de ski la plus proche (page Montagne), quand il pleut ou neige et qu'elle est à moins de 1 000 m du lieu
 /* limite pluie-neige du lieu (collecte : modèle AROME autour du lieu, rayon ~10 km)
    affichée : 50 % de neige ; recalée par l’écart mesuré aux stations proches (75 m par degré, 150 m au plus) */
@@ -279,6 +281,12 @@ const neigeBas = (x, b) => { const L = LPN; if (!L) return false; const h = Math
   const j0 = Math.max(0, Math.floor((L.la0 - la1) / L.pas)), j1 = Math.min(L.nj - 1, Math.ceil((L.la0 - la0) / L.pas)), i0 = Math.max(0, Math.floor((lo0 - L.lo0) / L.pas)), i1 = Math.min(L.ni - 1, Math.ceil((lo1 - L.lo0) / L.pas)), o = h * 2 * L.nj * L.ni; let n = 0;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (L.b[o + j * L.ni + i] < 50 && ++n >= 2) return true; return false; };
 const lpnZ = (c, k) => lpnT(c.la, c.lo, ms(k));
+/* part de neige d'après AROME-PI (pi/lpn.json, 6 premières heures) : theta'w à l'altitude du village, interpolé entre les surfaces 0 et 1,5 °C ;
+   neige sous 0,5 °C, mélange jusqu'à 1,5 °C (voit les inversions, contrairement à la seule température au sol). null hors de sa portée */
+const piFr = (c, t) => { const L = LPI; if (!L || Date.now() - L.t > 108e5) return null; const h = Math.round((t - L.t) / 36e5), x = L.h.indexOf(h); if (x < 0) return null;
+  const j = Math.round((L.la0 - c.la) / L.pas), i = Math.round((c.lo - L.lo0) / L.pas); if (j < 0 || i < 0 || j >= L.nj || i >= L.ni) return null; const z = zde(c); if (z == null) return null;
+  const P = L.nj * L.ni, o = x * 2 * P + j * L.ni + i, a0 = L.b[o] * 25 - 1000, a15 = L.b[o + P] * 25 - 1000; if (a0 <= -1000) return null;
+  const tp = 1.5 * (a0 - z) / Math.max(a0 - a15, 50); return cl(1.5 - tp, 0, 1); };
 const lpnMG = (c, S, k0) => { if (!MG || !MG.stations || !S.r.slice(k0, k0 + 3).some(r => r >= .1)) return null; let b = null, bd = 30;
   for (const s of MG.stations) { const d = dkm(c.la, c.lo, s.la, s.lo); if (d < bd) { bd = d; b = s; } } if (!b || !b.lim) return null;
   const h = cl(Math.round((Date.now() - Date.parse(MG.run)) / 36e5) - 1, 0, b.lim.length - 1), L = Math.round(b.lim[h] / 50) * 50, z = zde(c) ?? b.z[b.z.length - 1];
@@ -290,7 +298,7 @@ const lpn = (c, S, k0) => { if (!LPN) return lpnMG(c, S, k0); const ks = [k0, k0
   const tl = S.tt[ks[0]], vz = z != null && tl != null && tl <= 1 ? Math.min(v + sh, z + (tl - 1) / .0065) : v + sh, z30 = Math.max(0, Math.round(vz / 100) * 100);
   if (z == null || z30 == null || Math.abs(z30 - z) > 1000) return null; const m = `${NBm(z30)}${NB}m`;   // on n'affiche que la limite pluie-neige (début de la neige)
   return z >= z30 ? (z30 <= 100 ? 'Neige jusqu’en plaine' : `Neige jusqu’à ${m}`) : `Neige dès ${m}`; };
-const charge = () => Promise.all(['d/obs', 'd/plus', 'd/pluie1h', 'fetes', 'd/stmod', 'd/lpn', 'd/sat'].map(f => fetch(`${f}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null))).then(([o, p, q, fe, sm, lp, st]) => { SM = sm && Array.isArray(sm.s) ? sm : null; try { LPN = lp && lp.m ? { ...lp, t: Date.parse(lp.t0), b: Uint8Array.from(atob(lp.m), x => x.charCodeAt(0)) } : null; } catch { LPN = null; } FETES = fe && typeof fe === 'object' && !Array.isArray(fe) ? fe : FETES; if (!MG) fetch('d/montagne.json').then(r => r.ok ? r.json() : null).then(m => { if (m && !MG) MG = m; }).catch(() => {});
+const charge = () => Promise.all(['d/obs', 'd/plus', 'd/pluie1h', 'fetes', 'd/stmod', 'd/lpn', 'd/sat', 'd/pi/lpn'].map(f => fetch(`${f}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null))).then(([o, p, q, fe, sm, lp, st, lpi]) => { try { LPI = lpi && lpi.m && Array.isArray(lpi.h) ? { ...lpi, t: Date.parse(lpi.t0), b: Uint8Array.from(atob(lpi.m), x => x.charCodeAt(0)) } : null; } catch { LPI = null; } SM = sm && Array.isArray(sm.s) ? sm : null; try { LPN = lp && lp.m ? { ...lp, t: Date.parse(lp.t0), b: Uint8Array.from(atob(lp.m), x => x.charCodeAt(0)) } : null; } catch { LPN = null; } FETES = fe && typeof fe === 'object' && !Array.isArray(fe) ? fe : FETES; if (!MG) fetch('d/montagne.json').then(r => r.ok ? r.json() : null).then(m => { if (m && !MG) MG = m; }).catch(() => {});
   OBS = o && Array.isArray(o.s) ? o : null; for (const id in CACHE) delete CACHE[id]; PLUS = p && Array.isArray(p.p) ? p : null; P1H = null;
   if (q && q.b64) { try { const s = atob(q.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); q.u = u; P1H = q; } catch {} } SATJ = st && st.t ? st : null; return satCharge(st); });
 /* nuages observés par satellite (d/sat.json + sat.webp, EUMETSAT) : grille équirectangulaire, R = nuages (toutes couches), G = nuages bas (sommet < 2 500 m), B = 255 si valide
@@ -314,7 +322,8 @@ const satCorr = (c, s) => { const S = SATG; if (!S) return null; const now = Dat
   const bas = S.gok ? Math.min(o.b, o.r) : null, co = bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1), h0 = cl(Math.round((now - ms(0)) / 36e5), 0, N - 1);
   for (let k = h0; k <= Math.min(N - 1, h0 + 6); k++) { if ((s.r[k] || 0) >= .1) continue;   // pluie prévue : on n'y touche pas
     // la nuit, le satellite rate une bonne partie des nuages bas (vérifié contre la nébulosité des stations) : il peut alors ajouter des nuages, jamais en retirer
-    const jr = jour(c, ms(k)), p = Math.exp(-(k - h0) / 2) * (jr ? 1 : .5); if (jr || co > s.c[k]) s.c[k] += (co - s.c[k]) * p; if (bas != null && (jr || bas * 100 > s.cl[k])) s.cl[k] += (bas * 100 - s.cl[k]) * p; }
+    // de jour, il rate aussi des couches basses (ex. Chartreuse couverte vue « claire » le 13/12) : il ajoute librement des nuages, mais n'en retire qu'un quart de l'écart
+    const jr = jour(c, ms(k)), p = Math.exp(-(k - h0) / 2) * (jr ? 1 : .5), pr = jr ? p * .25 : 0; s.c[k] += (co - s.c[k]) * (co > s.c[k] ? p : pr); if (bas != null) s.cl[k] += (bas * 100 - s.cl[k]) * (bas * 100 > s.cl[k] ? p : pr); }
   return { t: S.t, c: co, b: bas }; };
 const DEMO = !(window.DATA_BASE || /github\.io$/.test(location.hostname)), MAINT = (src, d) => DEMO && src ? Date.parse(src) + d : Date.now();
 const dkm = (a1, o1, a2, o2) => Math.hypot((o2 - o1) * Math.cos((a1 + a2) * Math.PI / 360), a2 - a1) * 111.2;
@@ -357,7 +366,7 @@ const ixc = c => { if (c.id in IXC) return IXC[c.id]; if (!CI) return null; let 
   if (c.com && c.com.k === 'c') i = CI.findIndex(x => x.id === c.com.id); if (i < 0 && !c.com) i = CI.findIndex(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)); if (i < 0) { const o = proche(c.la, c.lo, 0, 15); i = o ? CI.indexOf(o) : -1; }
   return (IXC[c.id] = i < 0 ? null : i); };
 const pluie1h = (c, S, k0) => { if (!P1H) return null; const t0 = Date.parse(P1H.t), now = MAINT(P1H.t, 9e5), pas = (P1H.pas || 5) * 6e4, n = P1H.n || 12, i = ixc(c); if (!(now - t0 < 3e6 && now - t0 > -6e5) || i == null || (i + 1) * n > P1H.u.length) return null;
-  const d0 = (P1H.debut ?? 0) * 6e4, o = Math.max(0, Math.ceil((now - t0 - d0) / pas - .5)), v = Array.from(P1H.u.subarray(i * n + o, i * n + n), x => x / 10), deb = t0 + d0 + o * pas, ne = S.n[k0] > S.r[k0] * .5 || S.tt[k0] <= .5, mot = ne ? 'Neige' : 'Pluie', w = v.map(x => x >= .2), a = w.indexOf(true);
+  const d0 = (P1H.debut ?? 0) * 6e4, o = Math.max(0, Math.ceil((now - t0 - d0) / pas - .5)), v = Array.from(P1H.u.subarray(i * n + o, i * n + n), x => x / 10), deb = t0 + d0 + o * pas, ne = S.pf && S.pf[k0] != null ? S.pf[k0] >= .5 : S.n[k0] > S.r[k0] * .5 || S.tt[k0] <= .5, mot = ne ? 'Neige' : 'Pluie', w = v.map(x => x >= .2), a = w.indexOf(true);
   if (v.length < 4) return null; if (a < 0) return { sec: true, ne, fin: v.length >= 11 ? '' : hmn(deb + (v.length - 1) * pas) };
   const f = w.indexOf(false, a), ep = v.slice(a, f < 0 ? undefined : f), mx = ep.reduce((s, x) => s + x, 0) / ep.length, it = mx < 1 ? 'faible' : mx < 4 ? 'modérée' : 'forte';
   return { v, ne, deb, pas, a, f, it, mot, fin: f < 0 ? null : deb + f * pas, at: deb + a * pas, txt: a === 0 ? html`<strong>${mot} ${it}</strong>${f < 0 ? '' : ' '}${f < 0 ? ', sans arrêt en vue' : `jusqu’à ${hmn(deb + f * pas)}`}` : html`<strong>${mot} ${it}</strong> dans ${Math.max(5, Math.round((deb + a * pas - now) / 3e5) * 5)}${NB}min` }; };
@@ -679,7 +688,7 @@ const JOUR = k => { const p = P(k), a = paris(Date.now()), dm = paris(Date.now()
 function phrase(S, c, k0) {
   const N2 = Math.min(N, k0 + 120), ks = []; for (let k = k0; k < N2; k++) ks.push(k);
   // neige : même règle que l'encart « dans l'heure » (neige du modèle, ou température prévue <= 0,5 °C)
-  const ne = k => (S.n[k] || 0) > (S.r[k] || 0) * .5 || (S.tt[k] ?? 9) <= .5, wet = k => (S.r[k] || 0) >= .2 || ((S.r[k] || 0) >= .1 && (S.r[k + 1] || 0) >= .2);
+  const ne = k => S.pf && S.pf[k] != null ? S.pf[k] >= .5 : (S.n[k] || 0) > (S.r[k] || 0) * .5 || (S.tt[k] ?? 9) <= .5, wet = k => (S.r[k] || 0) >= .2 || ((S.r[k] || 0) >= .1 && (S.r[k + 1] || 0) >= .2);
   const ic = S.i[k0], nuit = /^nuit|^nuitnuages/.test(ic) || ic === 'nuit', cc = S.c[k0];
   const p1 = typeof pluie1h === 'function' ? pluie1h(c, S, k0) : null, radar = p1 && !p1.sec;
   // ce qu'on voit maintenant (doit coller au picto)
