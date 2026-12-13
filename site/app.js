@@ -586,7 +586,7 @@ const VRAP = ['paris', 'lyon', 'marseille', 'toulouse', 'bordeaux', 'lille'];
 const ICLOC = html`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg>`;
 function Accueil({ pick, geo, mob }) {
   htmPreact.useLayoutEffect(() => { const k = mob ? 'cielm' : 'cield'; document.body.classList.add(k, 'accb'); return () => document.body.classList.remove(k, 'accb'); }, [mob]);
-  return html`<main class="acc"><div class="acc-in"><h1 id="acc-t">Où veux-tu la météo${NB}?</h1><p class="acc-st">Ta commune, heure par heure, avec les prévisions de Météo‑France.</p>
+  return html`<main class="acc"><div class="acc-in"><h1 id="acc-t">Où veux-tu la météo${NB}?</h1><p class="acc-st">Ta commune, heure par heure.</p>
     <section class="acc-k" aria-labelledby="acc-t"><button type="button" class="acc-loc" disabled=${geo.busy} onClick=${geo.loc}>${ICLOC}${geo.busy ? 'Recherche de ta position…' : 'Utiliser ma position'}</button>
       <p class="acc-msg" role="status">${geo.msg || 'Ton navigateur te demandera l’autorisation. Ta position reste sur ton appareil.'}</p>
       <div class="acc-ou" aria-hidden="true"><span>ou</span></div>
@@ -1720,7 +1720,7 @@ const LK = (h, t) => html`<a href=${h} target="_blank" rel="noopener">${t}</a>`;
 const CREDITS = () => html`Prévisions Météo-France (Licence Ouverte) et CEPMMT/ECMWF (CC BY 4.0) · Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()} · Fond Sentinel-2 cloudless 2016 par EOX (CC BY 4.0), Terrain Tiles, NASA · <a href="#sources">Sources et crédits</a>`;
 function Pied({ c, vh = 'ville-' + c.id }) {
   const col = (t, its, cls) => html`<nav class=${'pd-col' + (cls ? ' ' + cls : '')} aria-label=${t}><p>${t}</p>${its.map(([h, x]) => html`<a href=${h}>${x}</a>`)}</nav>`;
-  return html`<footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#' + vh} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de ta commune, heure par heure, avec les prévisions de Météo-France.</p></div>
+  return html`<footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#' + vh} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de chez toi, du village au sommet.</p></div>
     ${col('Embellie', [['#' + vh, 'Prévisions'], ['#jours-' + c.id, '10 jours'], ['#carte', 'Carte'], ['#modeles', 'Cartes des modèles'], ['#montagne', 'Montagne et ski']])}
     ${col('Suivis', [['#alertes', 'Alertes pluie'], ['#tempete', 'Tempêtes'], ['#crues', 'Crues et rivières'], ['#oceans', 'Température des océans'], ['#ciel', 'Ciel de nuit']], 'pd-sv')}
     ${col('Légal', LEGAL.map(([k, t]) => ['#' + k, t]))}</div>
