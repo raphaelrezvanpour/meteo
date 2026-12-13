@@ -1,16 +1,17 @@
 """Cartes des modèles : à partir des champs AROME extraits (cartes_modeles_extrait.py), fabrique pour chaque échéance
 - un fond raster webp par carte (cumul de précipitations, pluie et neige de l'heure, température 2 m, rafales, nuages, limite pluie-neige,
   CAPE, pression, isotherme 0 °C, géopotentiel 500 hPa, température 850 hPa) ;
-- un json vectoriel (lignes_hXX.json) : isobares (4 hPa), centres A/D, isohypses (4 dam), isothermes 0 °C (2 m et 850 hPa),
-  courbes d'altitude du 0 °C et de la limite pluie-neige (500 m), flèches du vent à 10 m ;
+- les champs lissés des isolignes (iso_<champ>_hXX.bin, 0,2°) : pression, géopotentiel 500, T 850, T 2 m, limite pluie-neige, isotherme 0 °C ;
+  le navigateur les interpole entre deux heures et retrace les lignes à chaque image ;
+- un petit json (lignes_hXX.json) : centres A/D ; les flèches du vent à 10 m (vent_hXX.json) ;
+- les champs de mouvement entre heures consécutives (flux_<carte>.webp : pluie et neige, nuages, rafales), pour faire glisser les images ;
 - les valeurs au point de chaque carte (val_<carte>_hXX.bin, int16, grille de 0,25° sur la fenêtre) pour la lecture au survol.
-Les lignes et étiquettes sont dessinées par le navigateur (SVG). Usage : python outils/cartes_modeles_rendu.py <dossier des champs> <sortie>
+Les lignes et étiquettes sont dessinées par le navigateur. Usage : python outils/cartes_modeles_rendu.py <dossier des champs> <sortie>
 Entrées fixes (versionnées, faites une fois par cartes_modeles_fond.py) : outils/cartes_modeles_terre.png, outils/cartes_modeles_relief_h.npz."""
 import json, math, os, sys, time, datetime as dt, numpy as np
 from scipy.ndimage import map_coordinates, gaussian_filter, minimum_filter, maximum_filter, distance_transform_edt
 from PIL import Image
-import contourpy
-from shapely.geometry import LineString
+import cv2
 SRC, OUT = sys.argv[1:3]; os.makedirs(OUT, exist_ok=True); t0 = time.time(); RAC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 M = json.load(open(f'{SRC}/mesures.json')); G = M['grilles']['0025']
 LO0, LO1, LA0, LA1 = -7.8, 12.2, 38.4, 54.8; W = 1620   # fenêtre et largeur de la carte : les mêmes que cartes_modeles_fond.py (site/img/modeles-fond.json)
@@ -56,24 +57,6 @@ def sur(base, rgb, a): a = np.clip(a, 0, 1)[..., None]; return base * (1 - a) + 
 def types(tot, parts, rampes, alpha):
     """Précipitations par type : couleur mélangée selon la part de chaque type, opacité selon la quantité totale."""
     tot = np.maximum(tot, 1e-6); rgb = sum(r(np.clip(tot, .1, None)) * (p / tot)[..., None] for p, r in zip(parts, rampes)); return rgb, alpha(tot)
-def lignes(Z, hors, pas, sigma, base=0, garde=None):
-    """Isolignes en pixels de la carte, orientées pour que les étiquettes se lisent à l'endroit."""
-    la, lo = axes(Z); Z = gaussian_filter(comble(Z, hors), sigma); hs = hors
-    if la[0] > la[-1]: la, Z, hs = la[::-1], Z[::-1], hs[::-1]
-    gen = contourpy.contour_generator((lo - LO0) * SC, (my(LA1) - my(la)) * SC, np.ma.array(Z, mask=hs), line_type='Separate'); Zv = Z[~hs]; out = []
-    for v in np.arange(math.floor((Zv.min() - base) / pas) * pas + base, Zv.max() + pas, pas):
-        if garde and not garde(v): continue
-        for s in gen.lines(v):
-            l = LineString(s).simplify(0.9)
-            if l.length < 40: continue
-            c = np.asarray(l.coords); ferme = np.hypot(*(c[0] - c[-1])) < 2
-            if ferme:
-                c = c[:-1]; i = int(np.argmin(c[:, 0])); c = np.roll(c, -i, 0)
-                if c[1, 1] > c[-1, 1]: c = np.r_[c[:1], c[1:][::-1]]
-                c = np.r_[c, c[:1]]
-            elif c[-1, 0] < c[0, 0]: c = c[::-1]
-            out.append([round(float(v), 1), int(ferme), np.round(c).astype(int).ravel().tolist()])
-    return out
 def centres(P, hors):
     """Anticyclones (A) et dépressions (D) : extremums nets (≥ 3 hPa) de la pression lissée à l'échelle synoptique, hors relief > 600 m ; 3 de chaque au plus."""
     la, lo = axes(P); loin = minimum_filter(~hors, size=25); Z = gaussian_filter(comble(P, hors), 5); R = gaussian_filter(HA[:P.shape[0], :P.shape[1]], 3); o = []
@@ -89,6 +72,24 @@ def centres(P, hors):
             if len(g) < 3 and all(math.hypot(v[1] - u[1], v[2] - u[2]) > 120 for u in g): g.append(v)
         o += g
     return o
+PAS_I = .2; LI, OI = np.arange(LA1, LA0 - 1e-6, -PAS_I), np.arange(LO0, LO1 + 1e-6, PAS_I)
+ISO = {'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
+def iso(nom, h, Z, hors):
+    """Champ lissé des isolignes, grille de 0,2° sur la fenêtre (int16) : le navigateur l'interpole entre deux heures et retrace les lignes à chaque image."""
+    f, o, sg = ISO[nom]; la, lo = axes(Z); Zs = gaussian_filter(comble(Z, hors), sg * (2 if Z.shape == (G['nj'], G['ni']) else 1))
+    R, C = np.meshgrid((LI - la[0]) / (la[1] - la[0]), (OI - lo[0]) / (lo[1] - lo[0]), indexing='ij')
+    np.round(np.clip((map_coordinates(Zs, [R, C], order=1, mode='nearest') - o) * f, -32767, 32767)).astype('<i2').tofile(f'{OUT}/iso_{nom}_h{h:02d}.bin')
+FX, FY = 108, 130   # grille des champs de mouvement (une maille ≈ 10 pixels d'image)
+FLUX = {k: {} for k in ('precip', 'nuages', 'rafales')}; PREC = {}
+def mouvement(carte, h, champ):
+    """Déplacement de l'heure h-1 à h (flot optique DIS d'OpenCV, comme flux2 de collecte.py), en pixels d'image, sur FX x FY mailles."""
+    q = cv2.resize((np.clip(champ, 0, 1) * 255).astype('uint8'), (WI // 2, HI // 2), interpolation=cv2.INTER_AREA)
+    if (carte, h - 1) in PREC:
+        f = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM).calc(PREC[carte, h - 1], q, None) * 2
+        p = np.sqrt(np.maximum(PREC[carte, h - 1], q).astype('f4') / 255) + .02   # lissage pondéré par l'intensité : le fond vide suit le mouvement d'ensemble
+        f = np.dstack([cv2.GaussianBlur(f[..., c] * p, (0, 0), 6) / cv2.GaussianBlur(p, (0, 0), 6) for c in (0, 1)])
+        FLUX[carte][h - 1] = cv2.resize(f, (FX, FY), interpolation=cv2.INTER_AREA)
+    PREC[carte, h] = q
 PAS_V = .25; LV, OV = np.arange(LA1, LA0 - 1e-6, -PAS_V), np.arange(LO0, LO1 + 1e-6, PAS_V)
 def point(Z, hors):
     la, lo = axes(Z); R, C = np.meshgrid((LV - la[0]) / (la[1] - la[0]), (OV - lo[0]) / (lo[1] - lo[0]), indexing='ij')
@@ -112,14 +113,14 @@ for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('
     H2 = d['pmer'] == 0 if 'pmer' in d else d['z500'] == 0               # hors domaine, grille 0,05°
     H1 = ~np.isfinite(d['ctp'].astype('f4')) if 'ctp' in d else np.zeros((G['nj'], G['ni']), bool)   # hors domaine, grille 0,025°
     f32 = lambda k: d[k].astype('f4')
-    P = f32('pmer') / 100 + 1000; J['isobares'] = lignes(P, H2, 4, 3); J['centres'] = centres(P, H2)
+    P = f32('pmer') / 100 + 1000; iso('pmer', h, P, H2); J['centres'] = centres(P, H2)
     t2 = f32('t2') / 100 if 't2' in d else None
     # précipitations de l'heure (pluie, neige, grésil ; pluie par T 2 m <= 0 °C = risque de pluie verglaçante)
     if 'htp' in d:
         tp1, sn1, gr1 = (np.nan_to_num(f32(k)) for k in ('htp', 'hsn', 'hgr')); pl1 = np.clip(tp1 - sn1 - gr1, 0, None); vg1 = pl1 * (t2 <= 0); pl1 = pl1 - vg1
         E = [ech(x) for x in (pl1, sn1, gr1, vg1)]; tot = sum(E)
         rgb, a = types(tot, E, [PL_H, NE_H, GRE, lambda x: np.broadcast_to(VERG, x.shape + (3,))], lambda x: np.clip((x - .08) / .35, 0, 1) * .92)
-        webp(sur(FOND, rgb, a), f'precip_h{h:02d}'); CARTES.add('precip')
+        webp(sur(FOND, rgb, a), f'precip_h{h:02d}'); CARTES.add('precip'); mouvement('precip', h, np.log1p(tot * 4) / np.log1p(64))
         valeurs('precip', h, [(tp1, H1, 10), (sn1, H1, 10), (gr1, H1, 10), (vg1, H1, 10)])
         webp(sur(FOND, PL_H(np.clip(ech(tp1), .1, 32)), np.clip((ech(tp1) - .08) / .35, 0, 1) * .92), f'pmer_h{h:02d}')
         valeurs('pmer', h, [(P - 1000, H2, 10), (tp1, H1, 10)])
@@ -139,29 +140,29 @@ for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('
     # température à 2 m, isotherme 0 °C
     if t2 is not None:
         webp(aplat(T2(gaussian_filter(ech(comble(t2, H1)), .6))), f't2m_h{h:02d}'); CARTES.add('t2m')
-        J['iso0_2m'] = [l for l in lignes(t2[::2, ::2], H2, 1000, 3) if l[0] == 0]; valeurs('t2m', h, [(t2, H1, 10)])   # 0 °C lissé : il suit le relief à grande échelle
+        iso('t2m', h, t2, H1); valeurs('t2m', h, [(t2, H1, 10)])   # 0 °C lissé : il suit le relief à grande échelle
     # rafales (max de l'heure) et flèches du vent
     if 'raf' in d:
-        r = f32('raf') * 3.6; webp(aplat(RAF(gaussian_filter(ech(comble(r, H2)), 1))), f'rafales_h{h:02d}'); CARTES.add('rafales')
+        r = f32('raf') * 3.6; re = gaussian_filter(ech(comble(r, H2)), 1); webp(aplat(RAF(re)), f'rafales_h{h:02d}'); CARTES.add('rafales'); mouvement('rafales', h, re / 150)
         u, v = f32('u'), f32('v'); json.dump(fleches(u, v, H2), open(f'{OUT}/vent_h{h:02d}.json', 'w'), separators=(',', ':')); dirn = (np.degrees(np.arctan2(-u, -v)) + 360) % 360
         valeurs('rafales', h, [(r, H2, 1), (np.hypot(u, v) * 3.6, H2, 1), (dirn, H2, 1)])
     else: J['manque'].append('rafales'); webp(FOND, f'rafales_h{h:02d}')
     # nuages bas / moyens / hauts
     if 'cl' in d:
         img = FOND.copy()
-        for k, col, a in (('ch', '#B9A3E8', .55), ('cm', '#8DB4EA', .65), ('cl', '#EEF2F5', .85)):
+        for k, col, a in (('ch', '#B9A3E8', .38), ('cm', '#8DB4EA', .55), ('cl', '#EEF2F5', .74)):   # semi-transparents : le relief et la carte restent visibles dessous, les hauts plus voilés que les bas
             img = sur(img, np.array([int(col[i:i + 2], 16) for i in (1, 3, 5)], 'f4'), gaussian_filter(ech(f32(k)), 1.1) / 100 * a)
-        webp(img, f'nuages_h{h:02d}'); CARTES.add('nuages'); valeurs('nuages', h, [(f32(k), H2, 1) for k in ('cl', 'cm', 'ch')])
+        webp(img, f'nuages_h{h:02d}'); CARTES.add('nuages'); mouvement('nuages', h, np.maximum.reduce([gaussian_filter(ech(f32(k)), 1.1) / 100 * w for k, w in (('cl', 1), ('cm', .8), ('ch', .6))])); valeurs('nuages', h, [(f32(k), H2, 1) for k in ('cl', 'cm', 'ch')])
     else: J['manque'].append('nuages'); webp(FOND, f'nuages_h{h:02d}')
     # limite pluie-neige (température humide 1 °C) + neige qui tombe dans l'heure ; altitude de l'isotherme 0 °C
     if 'lpn' in d:
         L = f32('lpn'); img = aplat(ALT(gaussian_filter(ech(comble(L, H2)), 1)))
         if 'hsn' in d: s1 = ech(np.nan_to_num(f32('hsn'))); img = sur(img, np.array([255, 255, 255], 'f4'), np.clip((s1 - .05) / .5, 0, 1) * .8)
-        webp(img, f'neige_h{h:02d}'); CARTES.add('neige'); J['lpn'] = lignes(L, H2, 500, 2, garde=lambda v: v > 0)
+        webp(img, f'neige_h{h:02d}'); CARTES.add('neige'); iso('lpn', h, L, H2)
         valeurs('neige', h, [(L, H2, 1), (f32('iso0'), H2, 1), (np.nan_to_num(f32('hsn')) if 'hsn' in d else np.zeros_like(t2), H1, 10)])
     if 'iso0' in d:
         I0 = f32('iso0'); webp(aplat(ALT(gaussian_filter(ech(comble(I0, H2)), 1))), f'iso0_h{h:02d}'); CARTES.add('iso0')
-        J['iso0_l'] = lignes(I0, H2, 500, 2, garde=lambda v: v > 0); valeurs('iso0', h, [(I0, H2, 1)])
+        iso('iso0', h, I0, H2); valeurs('iso0', h, [(I0, H2, 1)])
     # instabilité (CAPE)
     if 'cape' in d:
         c = np.nan_to_num(f32('cape')); ce = ech(c); webp(sur(FOND, CAPE(np.clip(ce, 50, 3000)), np.clip((ce - 50) / 250, 0, 1) * .9), f'orages_h{h:02d}'); CARTES.add('orages')
@@ -169,15 +170,19 @@ for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('
     else: J['manque'].append('orages'); webp(FOND, f'orages_h{h:02d}')
     # altitude : géopotentiel 500 hPa, température 850 hPa
     if 'z500' in d:
-        Z = f32('z500') / 10; webp(aplat(Z5(gaussian_filter(ech(comble(Z, H2)), 1.5))), f'z500_h{h:02d}'); J['isohypses'] = lignes(Z, H2, 4, 2); CARTES.add('z500')
+        Z = f32('z500') / 10; webp(aplat(Z5(gaussian_filter(ech(comble(Z, H2)), 1.5))), f'z500_h{h:02d}'); iso('z500', h, Z, H2); CARTES.add('z500')
         valeurs('z500', h, [(Z * 10, H2, 1), (P - 1000, H2, 10)])
     if 't850' in d:
-        T = f32('t850') / 100; webp(aplat(T8(gaussian_filter(ech(comble(T, H2)), 1.5))), f't850_h{h:02d}'); J['iso0'] = [l for l in lignes(T, H2, 1000, 3) if l[0] == 0]; CARTES.add('t850')
+        T = f32('t850') / 100; webp(aplat(T8(gaussian_filter(ech(comble(T, H2)), 1.5))), f't850_h{h:02d}'); iso('t850', h, T, H2); CARTES.add('t850')
         valeurs('t850', h, [(T, H2, 10), (P - 1000, H2, 10)])
     J['valide'] = (run + dt.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%MZ')
     json.dump(J, open(f'{OUT}/lignes_h{h:02d}.json', 'w'), separators=(',', ':')); ECH.append(h); print('h', h, round(time.time() - t0, 1), 's', flush=True)
+for k, F in FLUX.items():   # un fichier par carte : les tuiles de mouvement des paires d'heures, empilées (x à gauche, y à droite, v + 128 en pixels d'image)
+    if not F: continue
+    T = [np.hstack([F[i][..., 0], F[i][..., 1]]) if i in F else np.zeros((FY, 2 * FX), 'f4') for i in range(ECH[-1])]
+    Image.fromarray(np.clip(np.round(np.vstack(T)) + 128, 0, 255).astype('u1')).save(f'{OUT}/flux_{k}.webp', lossless=True, quality=80)
 poids = {}
 for f in os.listdir(OUT): k = f.rsplit('_h', 1)[0]; poids[k] = poids.get(k, 0) + os.path.getsize(f'{OUT}/{f}')
-json.dump({'modele': 'AROME 0,025°', 'run': M['run'], 'echeances': ECH, 'cartes': sorted(CARTES), 'W': W, 'H': H, 'image': [WI, HI], 'fenetre': [LO0, LO1, LA0, LA1],
+json.dump({'modele': 'AROME 0,025°', 'run': M['run'], 'echeances': ECH, 'cartes': sorted(CARTES), 'W': W, 'H': H, 'image': [WI, HI], 'fenetre': [LO0, LO1, LA0, LA1], 'iso': {'pas': PAS_I, 'nlat': len(LI), 'nlon': len(OI), 'champs': {k: v[:2] for k, v in ISO.items()}}, 'flux': {'nx': FX, 'ny': FY, 'cartes': sorted(k for k, F in FLUX.items() if F)},
            'valeurs': {'pas': PAS_V, 'nlat': len(LV), 'nlon': len(OV)}}, open(f'{OUT}/index.json', 'w'))
 print('rendu', len(ECH), 'échéances en', round(time.time() - t0, 1), 's ; poids (Mo) :', {k: round(v / 1e6, 2) for k, v in sorted(poids.items())}, 'total', round(sum(poids.values()) / 1e6, 1), flush=True)
