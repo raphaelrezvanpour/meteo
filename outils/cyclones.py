@@ -785,6 +785,10 @@ def cone_geo(a, n_max=90):
     pas = max(1, math.ceil(len(ring) / n_max))
     return [[r2(y, 2), r2(x, 2)] for x, y in ring[::pas]]
 ZOOMS = {}
+for f_ in os.listdir(SORTIE):   # la sortie reprend la branche précédente : on retire les cartes zoomées des systèmes d'avant
+    if f_.startswith('z_') and f_.endswith('.webp'):
+        try: os.remove(os.path.join(SORTIE, f_))
+        except OSError: pass
 for a in ACT:
     try:
         bb = cadre_zoom(a); W_ = 1800; img, Hh = fond(bb, W_)

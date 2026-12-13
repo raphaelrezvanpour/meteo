@@ -81,14 +81,14 @@
 .cy-sous{display:block;font-weight:400;color:#5B6680;font-size:12px}.cy-mu{color:#5B6680}.cy-cats{display:block;max-width:420px;margin-top:8px}.cy-cats span{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #E6E2DA;padding:6px 0;color:#13224A;font-size:13px}.cy-cats b{font-weight:400;display:flex;align-items:center;gap:8px}.cy-cats i{display:block;width:10px;height:10px;border-radius:50%}
 .cy-a{color:inherit;text-decoration:none}.cy-a:hover{text-decoration:underline}
 @media (max-width:899px){.cy-tw .st-tab{min-width:640px}.cy-tw .st-tab th,.cy-tw .st-tab td{padding-right:8px}}
-.cy2-hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:6px 20px}.cy2-hd h1{margin:0}.cy2-hd p{margin:2px 0 0;font-size:13px}
-.cy2-vd{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:#fff;border:1px solid #E6E2DA;border-radius:14px;padding:14px 18px}.cy2-vd b{font-size:21px;letter-spacing:-.01em}.cy2-vd .cy2-pl{margin-left:0}.cy2-vd .cy2-qd{margin-left:auto;font-size:12.5px;color:#5B6680}
+
+
 .cy2-pl{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:600}.cy2-pl i{display:block;width:9px;height:9px;border-radius:50%;background:currentColor}
 .cy2-v0{background:#E6F4EC;color:#1D6B43}.cy2-v1{background:#FFF0DB;color:#8A4B00}.cy2-v2{background:#FDE3E0;color:#A5180B}
 .cy2-bd{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;white-space:nowrap;line-height:1.35}
 .cy2-ech{display:inline-flex;gap:3px;vertical-align:middle}.cy2-ech i{display:block;width:16px;height:7px;border-radius:2px}
-.cy2-hero{display:grid;grid-template-columns:minmax(0,1fr) 370px;background:#fff;border:1px solid #E6E2DA;border-radius:16px;overflow:hidden}
-.cy2-hero .cy2-zw{border-radius:0}
+
+
 .cy2-fi{padding:18px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}.cy2-lab{margin:0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5B6680}
 .cy2-nm h2{margin:0;font:700 32px/1.1 Geist,system-ui,sans-serif;letter-spacing:-.02em;color:#13224A}.cy2-nm span{display:block;font-size:13.5px;color:#5B6680;margin-top:3px}
 .cy2-cat{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.cy2-cx{margin:-4px 0 0;font-size:12.5px;color:#5B6680;line-height:1.4}
@@ -97,33 +97,45 @@
 .cy2-src{margin:0;font-size:12px;color:#5B6680;line-height:1.45}.cy2-src a{color:#13224A}.cy2-vx{color:#8A4B00;font-weight:600}
 .cy2-zw{position:relative;overflow:hidden;background:#1F416E;border-radius:14px}.cy2-zw img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}.cy2-zw svg{position:absolute;left:0;top:0;display:block}
 .cy2-zl{display:flex;flex-wrap:wrap;gap:4px 16px;background:#0E1A33;color:#D6DEEA;font-size:12px;padding:8px 14px}.cy2-zl span{display:inline-flex;align-items:center;gap:6px}.cy2-zl svg{flex:none}
-.cy2-h2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:6px 0 -4px}.cy2-h2 h2{margin:0;font:700 19px/1.3 Geist,system-ui,sans-serif;color:#13224A}.cy2-h2 p{margin:0;font-size:13px;color:#5B6680}
-.cy2-gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-.cy2-ca{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid #E6E2DA;border-radius:14px;padding:0;overflow:hidden;cursor:pointer}.cy2-ca:hover{border-color:#B9B2A4}.cy2-ca[aria-pressed=true]{outline:2px solid #13224A;outline-offset:-1px}
-.cy2-cb{padding:11px 14px 13px;display:flex;flex-direction:column;gap:5px}.cy2-ct{display:flex;align-items:center;justify-content:space-between;gap:10px}.cy2-ct b{font-size:17px}.cy2-cs{font-size:13px;color:#5B6680}.cy2-cm{font-size:13px;display:flex;align-items:center;gap:6px}.cy2-cm i{display:block;width:8px;height:8px;border-radius:50%;flex:none}
+
+
+
+
 .cy2-sw{display:flex;flex-wrap:wrap;gap:6px}.cy2-sw button{display:inline-flex;align-items:center;gap:7px;border:1px solid #DCD6CA;background:#fff;border-radius:999px;padding:6px 13px;font:600 13.5px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}.cy2-sw button i{display:block;width:9px;height:9px;border-radius:50%}.cy2-sw button[aria-pressed=true]{background:#13224A;border-color:#13224A;color:#fff}
 .cy2-calme{background:#fff;border:1px solid #E6E2DA;border-radius:16px;padding:26px 26px 22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 34px}.cy2-calme h2{margin:0;font:700 30px/1.15 Geist,system-ui,sans-serif;letter-spacing:-.02em}.cy2-calme p{margin:6px 0 0;font-size:14.5px;line-height:1.5}
 .cy2-sl{margin:0;padding:0;list-style:none;font-size:14px}.cy2-sl li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #E6E2DA;padding:8px 0}.cy2-sl li span:last-child{color:#5B6680;text-align:right}.cy2-sl b{font-weight:600}
 .cy2-om{display:flex;flex-wrap:wrap;gap:6px}.cy2-om span{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #E6E2DA;border-radius:999px;padding:4px 10px;font-size:12.5px}.cy2-om i{display:block;width:8px;height:8px;border-radius:50%}.cy2-om em{font-style:normal;color:#5B6680}
 /* B : carte plein cadre */
-.cy2-bw{position:relative;margin:0 calc(50% - 50vw);background:#0E1A33}.cy2-bm{position:relative;overflow:hidden}
+
 .cy2-ws{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.cy2-ws::-webkit-scrollbar{display:none}.cy2-wi{position:relative;height:100%}.cy2-wi img{position:absolute;top:0;height:100%;max-width:none}
 .cy2-mk{position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;gap:7px}.cy2-mk i{display:block;width:18px;height:18px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 0 6px rgba(255,255,255,.18)}.cy2-mk span{position:absolute;left:24px;white-space:nowrap;background:rgba(14,26,51,.86);color:#fff;border-radius:8px;padding:3px 8px;font:600 13px Geist,system-ui,sans-serif}.cy2-mk span em{font-style:normal;font-weight:400;color:#C8D2E2}
-.cy2-ov{position:absolute;left:max(16px,calc((100vw - 1240px)/2));top:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;z-index:2;max-width:calc(100% - 440px)}
-.cy2-ov .cy2-sw button{background:rgba(14,26,51,.82);border-color:rgba(255,255,255,.25);color:#fff}.cy2-ov .cy2-sw button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}
-.cy2-vb{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:rgba(14,26,51,.86);color:#fff;border-radius:12px;padding:9px 13px}.cy2-vb b{font-size:17px}
+
+
+
 .cy2-pn{position:absolute;right:max(16px,calc((100vw - 1240px)/2));top:14px;bottom:54px;width:380px;z-index:2;background:#fff;border-radius:16px;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.28)}
 .cy2-sb{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;padding:9px max(16px,calc((100vw - 1240px)/2));background:rgba(9,18,36,.82);color:#C8D2E2;font-size:12.5px}.cy2-sb b{color:#fff;font-weight:600}
 .cy2-ti{position:relative;background:#fff;border-radius:18px 18px 0 0;margin-top:-18px;z-index:2}.cy2-ti::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#D5D0C6;margin:8px auto 0}
-.cy2-bsw{padding:10px 14px;overflow-x:auto;scrollbar-width:none}.cy2-bsw .cy2-sw{flex-wrap:nowrap}.cy2-bsw .cy2-sw button{flex:none;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:#fff}.cy2-bsw .cy2-sw button[aria-pressed=true]{background:#fff;color:#13224A}
-.cy2-bvm{padding:10px 14px 0;color:#fff;display:flex;flex-direction:column;gap:6px}.cy2-bvm b{font-size:18px}
+
+
 .cy2-pn .cy2-calme{grid-template-columns:1fr;border:0;padding:18px 18px}.cy2-pn .cy2-calme>div+div{display:none}.cy2-pn .cy2-calme h2{font-size:26px}
-.cy2-bm .cy2-zw{border-radius:0}.cy2-bw>.cy2-zl{padding-bottom:28px}
-/* C */
-.cy2-cgr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}.cy2-cgr.n1{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.cy2-cgr.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.cy2-vc{background:#fff;border:1px solid #E6E2DA;border-radius:16px;overflow:hidden}.cy2-vc .cy2-zw{border-radius:0}.cy2-vc .cy2-fi{padding:14px 16px 16px;gap:10px}.cy2-vc .cy2-nm h2{font-size:24px}
-@media (max-width:899px){.cy2-hero{grid-template-columns:1fr;border-radius:12px}.cy2-fi{padding:14px 14px 16px}.cy2-nm h2{font-size:28px}.cy2-vd{padding:12px 14px}.cy2-vd b{font-size:19px;width:100%}.cy2-vd .cy2-qd{margin-left:0}.cy2-calme{grid-template-columns:1fr;padding:18px 16px}.cy2-calme h2{font-size:25px}.cy2-gr{grid-template-columns:1fr}.cy2-cgr,.cy2-cgr.n1,.cy2-cgr.n2{grid-template-columns:1fr}.cy2-zw{border-radius:12px}.cy2-h2{flex-direction:column;gap:2px}}`;
-  const css = () => { if (!document.getElementById('css-cyclones')) { const s = document.createElement('style'); s.id = 'css-cyclones'; s.textContent = CSS; document.head.appendChild(s); } };
+
+
+
+@media (max-width:899px){.cy2-fi{padding:14px 14px 16px}.cy2-nm h2{font-size:28px}.cy2-calme{grid-template-columns:1fr;padding:18px 16px}.cy2-calme h2{font-size:25px}.cy2-zw{border-radius:12px}}`;
+  const CSS3 = `.cy3{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0E1A33;color:#fff}.cy3-map{position:relative;overflow:hidden;background:#1F416E}.cy3-map .cy2-zw{border-radius:0}
+.cy3-gr{position:absolute;left:0;right:0;top:0;height:300px;background:linear-gradient(180deg,rgba(8,16,33,.94) 0%,rgba(8,16,33,.8) 36%,rgba(8,16,33,.38) 70%,rgba(8,16,33,0));pointer-events:none;z-index:1}
+.cy3-ti h1{margin:0;color:#fff;font-size:40px;line-height:1.05;letter-spacing:-.02em}.cy3-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
+.cy3-vd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.cy3-vd b{font-size:20px;color:#fff;letter-spacing:-.01em}
+.cy3-sw{display:flex;gap:8px;flex-wrap:wrap}.cy3-sw button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.cy3-sw button i{display:block;width:10px;height:10px;border-radius:50%}.cy3-sw em{font-style:normal;font-weight:500;color:#C8D2E2;font-size:12.5px}.cy3-sw button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}.cy3-sw button[aria-pressed=true] em{color:#5B6680}
+.cy3-d .cy3-top{position:absolute;z-index:2;left:max(24px,calc((100vw - 1240px)/2));top:22px;right:470px;display:flex;flex-direction:column;align-items:flex-start;gap:14px}.cy3-h2.cy3-d .cy3-top{top:16px}
+.cy3-d .cy2-pn{top:18px;bottom:auto;max-height:calc(100% - 76px)}.cy3 .cy2-sb .cy3-sbl{margin-left:auto;color:#AEB9CB}
+.cy3-d .cy3-bd{display:flex;align-items:center;border-bottom:1px solid rgba(255,255,255,.08)}.cy3-in{width:100%;max-width:1240px;margin:0 auto;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:24px}.cy3-h2 .cy3-ti h1{font-size:34px}.cy3-bdr{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.cy3-m .cy3-top{position:absolute;z-index:2;left:14px;right:14px;top:14px;display:flex;flex-direction:column;gap:9px;align-items:flex-start}.cy3-m .cy3-ti h1{font-size:28px}.cy3-m .cy3-ti p{font-size:12.5px;margin-top:3px}.cy3-m .cy3-vd{gap:7px}.cy3-m .cy3-vd b{font-size:17px;width:100%}.cy3-m .cy3-gr{height:230px}
+.cy3-m .cy3-bd{padding:14px 14px 13px;display:flex;flex-direction:column;gap:9px;align-items:flex-start}
+.cy3-bas{position:absolute;left:0;right:0;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.cy3-bas::-webkit-scrollbar{display:none}.cy3-m .cy3-sw{flex-wrap:nowrap}.cy3-m .cy3-sw button{flex:none;height:42px;font-size:14.5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.cy3 .cy2-ti,.cy3 .cy2-pn{color:#13224A}.cy2-ti .cy2-calme{border:0;border-radius:0;padding:10px 16px 18px}.cy3 .cy2-ti{z-index:3;box-shadow:0 -6px 18px rgba(0,0,0,.25)}.cy3-lgm{margin:0;padding:8px 16px 0;font-size:11.5px;color:#5B6680;line-height:1.4}
+`;
+  const css = () => { if (!document.getElementById('css-cyclones')) { const s = document.createElement('style'); s.id = 'css-cyclones'; s.textContent = CSS + CSS3; document.head.appendChild(s); } };
   const dateL = iso => { const p = paris(Date.parse(iso + 'T12:00:00Z')); return `${p.j} ${p.d === 1 ? '1er' : p.d} ${p.m} ${iso.slice(0, 4)}`; };
 
   // ---------- petits morceaux communs ----------
@@ -144,15 +156,16 @@
       ${!sansTete && html`${lab && html`<p class="cy2-lab">${lab}</p>`}
       <div class="cy2-nm"><h2>${a.nom}</h2><span>${M1(a.type || 'système')} · ${b.nom || ''}</span></div>`}
       <div class="cy2-cat"><${Badge} a=${a}/><${Echelle} a=${a}/>${/\(([^)]+)\)/.test(a.cat_txt || '') && html`<span class="cy-mu" style="font-size:13px">${a.cat_txt.match(/\(([^)]+)\)/)[1]}</span>`}</div>
-      ${!compact && cat && html`<p class="cy2-cx">${a.cat >= 1 ? html`La catégorie, de 1 à 5, mesure le vent moyen. Ici : <b>${cat.kmh}${NB}km/h</b>.` : `Vent moyen de ${cat.kmh} km/h : en dessous de 119 km/h, ce n’est pas encore un cyclone.`}</p>`}
       <dl class="cy2-dl">
         <div class="cy2-big"><dt>Vent moyen</dt><dd>${ok(a.vent_kmh) ? `${ent(a.vent_kmh)}${NB}km/h` : '—'}</dd></div>
-        <div><dt>Se déplace</dt><dd>${d.vers ? vers(d.vers) : '—'}${ok(d.kmh) && html`<small>à ${ent(d.kmh)}${NB}km/h</small>`}</dd></div>
+        <div><dt>Se déplace</dt><dd>${d.vers ? vers(d.vers) : '—'}${ok(d.kmh) && html`<small>à ${ent(d.kmh)}${NB}km/h</small>`}</dd></div></dl>
+      <${Menace} a=${a} TER=${TER}/>
+      ${!compact && cat && html`<p class="cy2-cx">${a.cat >= 1 ? html`La catégorie, de 1 à 5, mesure le vent moyen. Ici : <b>${cat.kmh}${NB}km/h</b>.` : `Vent moyen de ${cat.kmh} km/h : en dessous de 119 km/h, ce n’est pas encore un cyclone.`}</p>`}
+      <dl class="cy2-dl">
         ${ok(a.pression) && html`<div><dt>Pression au centre</dt><dd>${ent(a.pression)}${NB}hPa</dd></div>`}
         ${fin && html`<div><dt>Prévision</dt><dd>jusqu’au ${jourC(fin)}${ok(a.vent_max_prevu_kmh) && a.vent_max_prevu_kmh > (a.vent_kmh || 0) ? html`<small>jusqu’à ${ent(a.vent_max_prevu_kmh)}${NB}km/h</small>` : html`<small>${pv.length} positions prévues</small>`}</dd></div>`}
         ${a.pays && html`<div><dt>Pays proches</dt><dd>${a.pays}</dd></div>`}
       </dl>
-      <${Menace} a=${a} TER=${TER}/>
       <p class="cy2-src">${vieux ? html`<span class="cy2-vx">Dernière donnée reçue ${jourH(a.maj)} : pas de nouvelle position depuis.</span>` : `Position du ${jourH(a.maj)} (heure de Paris).`} Source ${a.source || 'GDACS'}${a.lien && html` · <a href=${a.lien} target="_blank" rel="noopener">fiche détaillée ↗</a>`}</p>
     </div>`;
   }
@@ -211,42 +224,31 @@
         <span><svg width="12" height="12" aria-hidden="true"><path d="M6 1l5 5l-5 5l-5-5z" fill="#FFD45A"/></svg>territoire français</span></div>`}</div>`;
   }
 
-  // une petite carte cliquable par système
-  const CarteSys = ({ a, J, url, TER, on, choisir }) => { const m = menace(a, TER); return html`<button type="button" class="cy2-ca" aria-pressed=${on} onClick=${choisir}>
-    <${ZoomCarte} a=${a} J=${J} url=${url} TER=${TER} ratio=${1.9} petit=${true} legende=${false}/>
-    <div class="cy2-cb"><div class="cy2-ct"><b>${a.nom}</b><${Badge} a=${a} court=${true}/></div>
-      <span class="cy2-cs">${ok(a.vent_kmh) ? `${ent(a.vent_kmh)}${NB}km/h` : ''} · ${((J.bassins || {})[a.bassin] || {}).nom || ''}</span>
-      <span class="cy2-cm"><i style=${`background:${ETAT(m.n === 2 ? 'menacé' : m.n === 1 ? 'à surveiller' : 'calme')}`}></i>${m.t}</span></div></button>`; };
-
   return function Cyclones() {
-    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [bk, setBk] = useState('monde'), [noms, setNoms] = useState(true), [ter, setTer] = useState(false), [comp, setComp] = useState(null), [sel, setSel] = useState(null), [vue, setVue] = useState(null);
+    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [bk, setBk] = useState(null), [noms, setNoms] = useState(true), [ter, setTer] = useState(false), [comp, setComp] = useState(null), [sel, setSel] = useState(null), [vue, setVue] = useState(null);
     useEffect(() => { css(); const t0 = document.title; document.title = 'Cyclones tropicaux · Embellie'; document.body.classList.add('ocean'); E.charge('cyclones').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     if (err) return html`<main class="stp"><p class="oc-err">Les données des cyclones ne se chargent pas. Reviens dans un moment.</p></main>`;
     if (!J) return html`<main class="stp"><p class="oc-err">Chargement des cyclones…</p></main>`;
-    const VAR = ((new URLSearchParams(location.search).get('v') || 'A').toUpperCase().match(/^[ABC]$/) || ['A'])[0];
+    const HAUT = new URLSearchParams(location.search).get('haut') === '2' ? 2 : 1;   // provisoire : deux façons de poser le titre, à comparer
     const now = Date.now(), M = J.monde || {}, BAS = J.bassins || {}, ordre = ORDRE.filter(k => BAS[k]).concat(Object.keys(BAS).filter(k => !ORDRE.includes(k)));
     const TER = (J.territoires || []).filter(Boolean), v = J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', url = f => E.img('cyclones', f) + v;
     const ACT = (J.actifs || []).filter(a => a && ok(a.la)).slice().sort((a, b) => menMax(b) - menMax(a) || (b.vent_kmh || 0) - (a.vent_kmh || 0));
     const cur = ACT.find(a => a.id === sel) || ACT[0], an = +(M.annee || J.date.slice(0, 4));
     const inconnu = !ACT.length && (J.erreurs || []).some(e => e === 'gdacs' || e === 'actifs');   // source des systèmes en panne : ne pas dire « aucun cyclone »
-    const choisir = (id, haut) => { setSel(id); if (haut) { const el = document.getElementById('cy2-haut'); el && el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); } };
     // la réponse en une ligne
     const nC = ACT.filter(a => a.cat >= 1).length, nT = ACT.length - nC, menT = TER.filter(t => t.etat === 'menacé'), surT = TER.filter(t => t.etat && t.etat !== 'calme' && t.etat !== 'menacé');
     const quoi = ACT.length ? [nC && `${nC} cyclone${nC > 1 ? 's' : ''}`, nT && `${nT} tempête${nT > 1 ? 's' : ''} tropicale${nT > 1 ? 's' : ''}`].filter(Boolean).join(' et ') + ' en cours dans le monde' : inconnu ? 'Systèmes en cours : données indisponibles' : 'Aucun cyclone en cours dans le monde';
     const om = inconnu ? { n: 1, t: 'Situation de l’outre-mer non vérifiée' } : menT.length ? { n: 2, t: `Menace pour ${menT.map(t => t.nom).join(', ')}` } : surT.length ? { n: 1, t: `À surveiller : ${surT.map(t => t.nom).join(', ')}` } : { n: 0, t: 'Aucun territoire français menacé' };
-    const pm = J.maj ? paris(Date.parse(J.maj)) : null, quand = pm ? `Mis à jour ${pm.j} ${pm.d} ${pm.m} à ${J.maj.slice(11, 16).replace(':', NB + 'h' + NB)} UTC · toutes les 3${NB}h` : '';
-    const Verdict = () => html`<div class="cy2-vd"><b>${quoi}</b><span class=${'cy2-pl cy2-v' + om.n}><i></i>${om.t}</span><span class="cy2-qd">${quand}</span></div>`;
-    const hd = html`<div class="cy2-hd"><div><h1>Cyclones tropicaux</h1><p class="st-mu">Ouragans, typhons et cyclones : le même phénomène · suivi du ${dateL(J.date)}</p></div></div>`;
 
     // ---------- le monde et la saison (commun aux trois directions) ----------
-    const Bk = bk !== 'monde' && BAS[bk] ? BAS[bk] : null, k = Bk ? bk : 'monde', C = Bk || M, taille = C.taille || [2, 1], ratio = taille[1] / taille[0];
+    const bk0 = bk && BAS[bk] ? bk : cur && BAS[cur.bassin] ? cur.bassin : ordre.find(x => BAS[x].en_saison) || ordre[0], Bk = BAS[bk0] || null, k = Bk ? bk0 : 'monde', C = Bk || M, taille = C.taille || [2, 1], ratio = taille[1] / taille[0];
     const pX = a => Bk ? a.xb : a.x, pY = a => Bk ? a.yb : a.y, ACTb = ACT.filter(a => !Bk || a.bassin === k);
     const nomsL = [...(noms ? ACTb.filter(a => ok(pX(a)) && ok(pY(a))).map(a => ({ x: pX(a) * 100, y: pY(a) * 100, nom: a.nom, type: 'sys' })) : []), ...(ter ? (Bk ? Bk.territoires || [] : TER).filter(t => ok(t.x) && ok(t.y)).map(t => ({ x: t.x * 100, y: t.y * 100, nom: t.nom, type: 'terr' })) : [])];
     const leg = html`<span class="cy-lg">${(J.categories || []).map(c => html`<span><i style=${`background:${c.couleur}`}></i>${String(c.nom).replace('Catégorie ', 'Cat. ').replace('Dépression tropicale', 'Dépression').replace('Tempête tropicale', 'Tempête')}</span>`)}</span><span class="cy-lt">Pointillés : trajectoire prévue · voile blanc : cône · ◆ territoires français</span>`;
     const posA = ACTb.filter(a => ok(pX(a)) && ok(pY(a))), cxA = posA.length ? pX(posA[0]) : .5;
     const carteMonde = C.carte ? html`<div class="cy-cb"><${xk.CarteM} key=${k} cx=${cxA} sauts=${posA.length > 1 ? posA.map(a => ({ lab: a.nom, x: pX(a) })) : []} src=${url(C.carte)} srcHd=${C.carte_hd ? url(C.carte_hd) : null} ratio=${ratio} mob=${mob} maxH=${Bk ? 600 : 520} titre=${`Cyclones tropicaux : ${(Bk ? Bk.nom : 'le monde').toLowerCase()}`}
       alt=${`Carte des cyclones en cours, ${Bk ? Bk.nom : 'monde entier'}, avec trajectoires passées et prévues`} toggles=${[{ lab: mob ? 'Noms' : 'Noms des systèmes', on: noms, set: setNoms }, { lab: mob ? 'Territoires' : 'Territoires français', on: ter, set: setTer }]} noms=${nomsL}/><div class="cy-bar">${leg}</div></div>` : null;
-    const bassinsSw = html`<div class="cy2-sw" role="group" aria-label="Bassin">${[['monde', 'Monde']].concat(ordre.map(x => [x, BAS[x].nom])).map(([x, n]) => html`<button type="button" aria-pressed=${k === x} onClick=${() => setBk(x)}>${n}${x !== 'monde' && (BAS[x].actifs || []).length > 0 && html`<i style="background:#E5612A"></i>`}</button>`)}</div>`;
+    const bassinsSw = html`<div class="cy2-sw" role="group" aria-label="Bassin">${ordre.map(x => [x, BAS[x].nom]).map(([x, n]) => html`<button type="button" aria-pressed=${k === x} onClick=${() => setBk(x)}>${n}${x !== 'monde' && (BAS[x].actifs || []).length > 0 && html`<i style="background:#E5612A"></i>`}</button>`)}</div>`;
     const cp = M.compte || {}, nd = M.normale_a_date || {}, rg = M.rang_ace;
     const chiffres = [ok(cp.tempetes) && { l: `Tempêtes nommées en ${an}`, v: String(cp.tempetes), s: ok(nd.tempetes) ? `${d1(nd.tempetes)} d’habitude à cette date` : '' },
       ok(cp.forts) && { l: 'dont cyclones (cat. 1 et plus)', v: String(cp.forts), s: ok(nd.forts) ? `${d1(nd.forts)} d’habitude` : '' },
@@ -258,7 +260,7 @@
     const cmp = comp || [recA && +recA[0], an - 1].filter((y, i, a) => y && ys.includes(y) && a.indexOf(y) === i);
     const gris = (x, n) => html`<b>${x}</b> <span class="cy-mu">/ ${n}</span>`;
     const lignesB = ordre.map(x => { const b = BAS[x], bc = b.compte || {}, bn = b.normale_a_date || {}, dt = ok(bc.tempetes) && ok(bn.tempetes) ? bc.tempetes - bn.tempetes : 0;
-      return [html`<button type="button" class="st-lk" onClick=${() => setBk(x)}>${b.nom}</button><span class="cy-sous">${b.sous || ''}</span>`, `${b.saison || ''}${b.en_saison === false ? ' · terminée' : ''}`,
+      return [html`<button type="button" class="st-lk" onClick=${() => { setBk(x); const e = document.getElementById('cy3-bassin'); e && e.scrollIntoView({ block: 'start' }); }}>${b.nom}</button><span class="cy-sous">${b.sous || ''}</span>`, `${b.saison || ''}${b.en_saison === false ? ' · terminée' : ''}`,
         ok(bc.tempetes) ? html`<b style=${`color:${dt >= 2 ? '#C4322B' : dt <= -2 ? '#2563C9' : '#13224A'}`}>${bc.tempetes}</b> <span class="cy-mu">/ ${d1(bn.tempetes)}</span>` : '—',
         ok(bc.forts) ? gris(bc.forts, d1(bn.forts)) : '—', ok(bc.majeurs) ? gris(bc.majeurs, d1(bn.majeurs)) : '—', ok(bc.ace) ? gris(d1(bc.ace), d1(bn.ace)) : '—', b.rang_ace && b.rang_ace[0] ? `${rang(b.rang_ace[0])} / ${b.rang_ace[1]}` : '—']; });
     const fichesB = ordre.map((x, n) => { const b = BAS[x], l = lignesB[n]; return { t: html`<button type="button" class="st-lk" onClick=${() => setBk(x)}>${b.nom}</button>`, d: html`<span class="cy-mu" style="font-size:12.5px">${l[1]}</span>`, s: b.sous || '', v: [['Tempêtes', l[2]], ['dont cyclones', l[3]], ['dont majeurs', l[4]], ['Énergie', l[5]], ['Rang', l[6]]] }; });
@@ -269,12 +271,12 @@
       J.sources && ['D’où viennent les données ?', J.sources]].filter(Boolean);
     const terMen = TER.some(t => t.etat && t.etat !== 'calme');
     const blocTer = TER.length > 0 && html`<${StBloc} titre="Outre-mer français" sous=${inconnu ? 'Non vérifié : la liste des systèmes en cours est indisponible' : terMen ? 'Territoires concernés par un système en cours' : 'Aucun territoire menacé par les systèmes en cours'}><div class="cy-ch">${TER.map(t => html`<span title=${t.txt || ''}><i style=${`background:${ETAT(t.etat)}`}></i>${t.nom}<em>${t.etat || '—'}${t.txt ? ` · ${t.txt}` : ''}</em></span>`)}</div></${StBloc}>`;
-    const saison = (avecCarte = true) => html`
-      ${avecCarte && carteMonde && html`<${StBloc} titre=${Bk ? Bk.nom : 'Le monde'} sous=${Bk ? (Bk.phrase || Bk.sous) : 'Tous les systèmes en cours, avec leur trajectoire'} cls="cy2-mo">${bassinsSw}<div style="margin-top:12px">${carteMonde}</div></${StBloc}>`}
+    const saison = () => html`
       <${StBloc} titre=${`La saison ${an} dans le monde`} sous=${M.phrase || 'Depuis le 1er janvier, tous les bassins'}><${StChiffres} items=${chiffres}/>
         ${c2 && html`<div style="margin-top:16px"><${SvAnnee} titre="Énergie cumulée, jour par jour" c=${c2} an=${an} fmt=${(x, ax) => ax ? ent(x * 100) : ent(x * 100) + ' (énergie cumulée)'} unite="Énergie cumulée des cyclones" mob=${mob} comp=${cmp} setComp=${setComp} noms=${recA ? { [recA[0]]: 'record' } : {}}
           sous=${`Tous les bassins, depuis le 1er janvier · en pointillés, la moyenne 1991-2020${recA ? ` · record ${recA[0]} (${ent(recA[1])})` : ''}`}/></div>`}</${StBloc}>
       ${lignesB.length > 0 && html`<${StBloc} titre="La saison par bassin" sous="Depuis le début de la saison · en gris, la moyenne 1991-2020 à la même date">${mob ? html`<${xk.Fiches} items=${fichesB}/>` : html`<div class="cy-tw"><${StTab} tetes=${['Bassin', 'Saison', 'Tempêtes', 'dont cyclones', 'dont majeurs', 'Énergie', 'Rang énergie']} al=${['l', 'l', 'r', 'r', 'r', 'r', 'r']} lignes=${lignesB}/></div>`}</${StBloc}>`}
+      ${carteMonde && html`<div id="cy3-bassin" style="scroll-margin-top:12px"><${StBloc} titre=${`Carte du bassin : ${Bk ? Bk.nom : 'monde'}`} sous=${Bk ? (Bk.phrase || Bk.sous) : ''}>${bassinsSw}<div style="margin-top:12px">${carteMonde}</div></${StBloc}></div>`}
       <${StComp} q=${comprendre}/>`;
 
     // ---------- aucun système : un état clair ----------
@@ -288,46 +290,44 @@
           return html`<li><span><b>${b.sous}</b></span><span>${!q ? b.periode : b.en_saison ? html`<b style="color:#8A4B00">saison en cours</b>, jusqu’${f ? 'au ' : 'en '}${q[1]}` : `prochaine saison à partir ${d ? 'du ' : 'de '}${q[0]}`}</span></li>`; })}</ul>`}</div>
       ${!mob && html`<div><p class="cy2-lab">Les saisons des cyclones</p><ul class="cy2-sl">${[...enS, ...horsS].map(x => html`<li><span><b>${BAS[x].nom}</b><br/><span class="cy-mu" style="font-size:12.5px">${BAS[x].sous}</span></span><span>${BAS[x].en_saison ? html`<b style="color:#8A4B00">en saison</b><br/>` : html`<b>saison terminée</b><br/>`}${BAS[x].periode}</span></li>`)}</ul></div>`}</section>`;
 
-    // ---------- direction A : le cyclone du moment ----------
+    // ---------- le haut de page : carte plein cadre, titre posé dessus, fiche du système à droite (tiroir sur mobile) ----------
     const labCur = a => menMax(a) >= 1 ? 'À surveiller en priorité' : a === ACT[0] ? (ACT.length > 1 ? 'Le plus fort en ce moment' : 'Le seul système en cours') : 'Système sélectionné';
-    const A = () => html`${ACT.length ? html`
-      <section class="cy2-hero" id="cy2-haut">${mob && html`<div class="cy2-fi" style="padding-bottom:12px"><p class="cy2-lab">${labCur(cur)}</p><div class="cy2-nm"><h2>${cur.nom}</h2><span>${M1(cur.type || 'système')} · ${(BAS[cur.bassin] || {}).nom || ''}</span></div></div>`}<div style="min-width:0"><${ZoomCarte} key=${cur.id} a=${cur} J=${J} url=${url} TER=${TER} ratio=${mob ? 1.05 : 1.45}/></div><${Fiche} a=${cur} J=${J} TER=${TER} lab=${labCur(cur)} now=${now} sansTete=${mob}/></section>
-      ${ACT.length > 1 && html`<div class="cy2-h2"><h2>${ACT.length > 2 ? `Les ${ACT.length - 1} autres systèmes en cours` : 'L’autre système en cours'}</h2><p>Touchez une carte pour l’afficher en grand</p></div>
-        <div class="cy2-gr">${ACT.filter(a => a !== cur).map(a => html`<${CarteSys} a=${a} J=${J} url=${url} TER=${TER} on=${a === cur} choisir=${() => choisir(a.id, true)}/>`)}</div>`}` : html`${Calme()}`}
-      ${saison(true)}${blocTer}`;
+    const vb = vue === 'monde' || !ACT.length ? null : ACT.find(a => a.id === vue) || null, fa = vb || cur;
+    const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
+    const bandeau = HAUT === 2 ? (mob ? 0 : 112) : 0;
+    const Hm = mob ? Math.round(Math.min(560, Math.max(440, innerHeight * (HAUT === 2 ? .5 : .58)))) : Math.round(Math.min(860, Math.max(540, innerHeight - hh - bandeau)));
+    const TIROIR = 64;   // sur mobile, la fiche remonte sur le bas de la carte (tiroir à moitié ouvert)
+    const hautT = HAUT === 1 ? (mob ? 150 : 205) : 14;   // place prise en haut par le titre posé sur la carte
+    // vue monde : image répétée (la carte fait le tour de la Terre) ; centrée sur tous les systèmes s'ils tiennent, sinon sur celui de la fiche
+    const rM = M.taille_hd || M.taille || [2800, 817], iw = Math.round(Hm * rM[0] / rM[1]), vis = mob ? Wv : Wv - 440;
+    const xs = ACT.map(a => a.x).filter(ok).sort((p, q) => p - q); let cx = fa && ok(fa.x) ? fa.x : .6;
+    if (xs.length > 1 && !mob) { let best = null; xs.forEach((x0, i) => { const fin = xs[(i + xs.length - 1) % xs.length] + (i ? 1 : 0), sp = fin - x0; if (!best || sp < best[0]) best = [sp, x0 + sp / 2]; }); if (best[0] * iw + 220 <= vis) cx = best[1] % 1; }
+    const dec = Math.round(cx * iw + iw - (mob ? Wv / 2 : vis / 2 + 20));
+    const zoomer = a => { setSel(a.id); setVue(a.id); };
+    const monde = html`<div class="cy2-ws" ref=${e => { if (e && e._d !== dec) { e._d = dec; const f = () => { e.scrollLeft = dec; }; f(); requestAnimationFrame(f); setTimeout(f, 150); } }}><div class="cy2-wi" style=${`width:${iw * 3}px`}>${[0, 1, 2].map(n => html`<img src=${url(M.carte_hd || M.carte)} alt=${n ? '' : 'Carte du monde des cyclones en cours'} style=${`left:${n * iw}px;width:${iw}px`}/>`)}
+        ${[0, 1, 2].map(n => ACT.filter(a => ok(a.x)).map(a => html`<button type="button" class="cy2-mk" style=${`left:${n * iw + a.x * iw}px;top:${a.y * Hm}px`} onClick=${() => zoomer(a)} aria-label=${`${a.nom}, ${catLong(a)} : zoomer`}><i style=${`background:${a.couleur || coulCat(a.cat)}`}></i><span>${a.nom} <em>${catCourt(a)}</em></span></button>`))}</div></div>`;
+    const carte = vb ? html`<${ZoomCarte} key=${vb.id + Hm} a=${vb} J=${J} url=${url} TER=${TER} H=${Hm} legende=${false} marge=${mob ? [hautT + 10, 12, TIROIR + 58, 12] : [hautT + 10, 440, 56, 40]}/>` : monde;
+    const sw = (ACT.length > 0) && html`<div class="cy3-sw" role="group" aria-label="Choisir la vue"><button type="button" aria-pressed=${!vb} onClick=${() => setVue('monde')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Monde</button>${ACT.map(a => html`<button type="button" aria-pressed=${vb === a} onClick=${() => zoomer(a)}><i style=${`background:${a.couleur || coulCat(a.cat)}`}></i>${a.nom}<em>${catCourt(a)}</em></button>`)}</div>`;
+    const titre = html`<div class="cy3-ti"><h1>Cyclones tropicaux</h1><p>${mob ? `Ouragans, typhons et cyclones · ${dateL(J.date).replace(/ \d{4}$/, '')}` : `Ouragans, typhons et cyclones : le même phénomène · suivi du ${dateL(J.date)}`}</p></div>`;
+    const verdict = html`<div class="cy3-vd"><b>${quoi}</b><span class=${'cy2-pl cy2-v' + om.n}><i></i>${om.t}</span></div>`;
+    const legC = vb ? `Trait plein : chemin parcouru (couleur = force) · pointillés : prévision${vb.cone ? ' · voile : cône, où le centre devrait passer' : ''} · ◆ territoire français` : ACT.length ? 'Touchez un système pour zoomer · ◆ territoires français' : '◆ territoires français';
+    const band = html`<div class="cy2-sb"><span>Saison ${an} : <b>${cp.tempetes ?? '—'} tempêtes nommées</b> (${d1(nd.tempetes)} d’habitude à cette date)</span><span>Énergie cumulée <b>${aceF(cp.ace)}</b> (${aceF(nd.ace)} d’habitude${rg && rg[0] ? `, ${rang(rg[0])} sur ${rg[1]} ans` : ''})</span><span class="cy3-sbl">${legC}</span></div>`;
+    const fiche = fa ? html`<${Fiche} a=${fa} J=${J} TER=${TER} lab=${vb ? 'Système sélectionné' : labCur(fa)} now=${now}/>` : Calme();
+    const haut = mob ? html`<section class=${'cy3 cy3-m cy3-h' + HAUT} style=${`margin-top:-16px`}>
+        ${HAUT === 2 && html`<div class="cy3-bd">${titre}${verdict}</div>`}
+        <div class="cy3-map" style=${`height:${Hm}px`}>${carte}
+          ${HAUT === 1 && html`<div class="cy3-gr"></div><div class="cy3-top">${titre}${verdict}</div>`}
+          <div class="cy3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
+        <div class="cy2-ti" style=${`margin-top:-${TIROIR}px`}>${ACT.length > 0 && html`<p class="cy3-lgm">${vb ? `Trait : chemin parcouru · pointillés : prévision${vb.cone ? ' · voile : cône' : ''} · ◆ outre-mer` : legC}</p>`}${fiche}</div></section>`
+      : html`<section class=${'cy3 cy3-d cy3-h' + HAUT} style="margin-top:-22px">
+        ${HAUT === 2 && html`<div class="cy3-bd" style=${`height:${bandeau}px`}><div class="cy3-in">${titre}<div class="cy3-bdr">${verdict}</div></div></div>`}
+        <div class="cy3-map" style=${`height:${Hm}px`}>${carte}
+          ${HAUT === 1 && html`<div class="cy3-gr"></div>`}
+          <div class="cy3-top">${HAUT === 1 && html`${titre}${verdict}`}${sw}</div>
+          <aside class="cy2-pn">${fiche}</aside>${band}</div></section>`;
 
-    // ---------- direction B : carte plein cadre ----------
-    const B = () => {
-      const vb = vue === 'monde' || !ACT.length ? null : ACT.find(a => a.id === vue) || null, Hm = mob ? Math.round(Math.min(470, Math.max(360, innerWidth * 1.08))) : Math.round(Math.min(600, Math.max(500, innerHeight - 200)));
-      const Wv = mob ? innerWidth : document.documentElement.clientWidth, rM = (M.taille_hd || M.taille || [2800, 817]), iw = Math.round(Hm * rM[0] / rM[1]);
-      // centre de la vue monde : le plus petit arc qui contient tous les systèmes (la carte se répète à 180°)
-      const xs = ACT.map(a => a.x).filter(ok).sort((p, q) => p - q); let cx = .55;
-      if (xs.length) { let best = null; xs.forEach((x0, i) => { const fin = xs[(i + xs.length - 1) % xs.length] + (i ? 1 : 0), span = fin - x0; if (!best || span < best[0]) best = [span, x0 + span / 2]; }); cx = best[1] % 1; }
-      if (mob && cur && ok(cur.x)) cx = cur.x;
-      const vis = mob ? Wv : Wv - 420, dec = Math.round(cx * iw + iw - (mob ? Wv / 2 : vis / 2 + 10));
-      const monde = html`<div class="cy2-ws" ref=${e => { if (e && e._d !== dec) { e._d = dec; const f = () => { e.scrollLeft = dec; }; f(); requestAnimationFrame(f); setTimeout(f, 150); } }}><div class="cy2-wi" style=${`width:${iw * 3}px`}>${[0, 1, 2].map(n => html`<img src=${url(M.carte_hd || M.carte)} alt=${n ? '' : 'Carte du monde des cyclones en cours'} style=${`left:${n * iw}px;width:${iw}px`}/>`)}
-          ${[0, 1, 2].map(n => ACT.filter(a => ok(a.x)).map(a => html`<button type="button" class="cy2-mk" style=${`left:${n * iw + a.x * iw}px;top:${a.y * Hm}px`} onClick=${() => { setSel(a.id); setVue(a.id); }} aria-label=${`${a.nom}, ${catLong(a)}`}><i style=${`background:${a.couleur || coulCat(a.cat)}`}></i><span>${a.nom} <em>${catCourt(a)}</em></span></button>`))}</div></div>`;
-      const carte = vb ? html`<${ZoomCarte} key=${vb.id + Hm} a=${vb} J=${J} url=${url} TER=${TER} H=${Hm} legende=${false} marge=${mob ? [10, 10, 10, 10] : [120, 420, 50, 30]}/>` : monde;
-      const sw = html`<div class="cy2-sw" role="group" aria-label="Vue">${ACT.length > 0 && html`<button type="button" aria-pressed=${!vb} onClick=${() => setVue('monde')}>Monde</button>`}${ACT.map(a => html`<button type="button" aria-pressed=${vb === a} onClick=${() => { setSel(a.id); setVue(a.id); }}><i style=${`background:${a.couleur || coulCat(a.cat)}`}></i>${a.nom}</button>`)}</div>`;
-      const fa = vb || cur, band = html`<div class="cy2-sb"><span>Saison ${an} : <b>${cp.tempetes ?? '—'} tempêtes nommées</b> (${d1(nd.tempetes)} d’habitude)</span><span>Énergie cumulée <b>${aceF(cp.ace)}</b> (${aceF(nd.ace)} d’habitude${rg && rg[0] ? `, ${rang(rg[0])} sur ${rg[1]} ans` : ''})</span>${!mob && html`<span style="margin-left:auto">${vb ? 'Pointillés : prévision · voile : cône · ◆ territoire français' : 'Touchez un système pour zoomer'}</span>`}</div>`;
-      const legM = vb && html`<div class="cy2-zl"><span>— déjà parcouru (couleur = force)</span><span>- - prévision</span>${vb.cone && html`<span>voile : cône (où le centre devrait passer)</span>`}<span>◆ territoire français</span></div>`;
-      if (mob) return html`<section class="cy2-bw" id="cy2-haut"><div class="cy2-bvm"><b>${quoi}</b><span class=${'cy2-pl cy2-v' + om.n} style="align-self:flex-start"><i></i>${om.t}</span></div>${ACT.length > 0 && html`<div class="cy2-bsw">${sw}</div>`}
-        <div class="cy2-bm" style=${`height:${Hm}px`}>${carte}</div>${legM || html`<div class="cy2-zl"><span>Touchez un système pour zoomer · ◆ territoire français</span></div>`}
-        ${fa ? html`<div class="cy2-ti"><${Fiche} a=${fa} J=${J} TER=${TER} lab=${vb ? 'Système sélectionné' : labCur(fa)} now=${now}/></div>` : html`<div class="cy2-ti" style="padding:4px 14px 18px">${Calme()}</div>`}</section>`;
-      return html`<section class="cy2-bw" id="cy2-haut"><div class="cy2-bm" style=${`height:${Hm}px`}>${carte}
-          <div class="cy2-ov"><div class="cy2-vb"><b>${quoi}</b><span class=${'cy2-pl cy2-v' + om.n}><i></i>${om.t}</span></div>${ACT.length > 0 && sw}</div>
-          ${fa ? html`<aside class="cy2-pn"><${Fiche} a=${fa} J=${J} TER=${TER} lab=${vb ? 'Système sélectionné' : labCur(fa)} now=${now}/></aside>` : html`<aside class="cy2-pn" style="padding:6px">${Calme()}</aside>`}${band}</div></section>`;
-    };
-
-    // ---------- direction C : tous les systèmes côte à côte ----------
-    const Cv = () => html`${(ACT.length > 0 || inconnu) && Verdict()}
-      ${ACT.length ? html`<div class=${'cy2-cgr n' + Math.min(3, ACT.length)}>${ACT.map((a, i) => html`<article class="cy2-vc"><${ZoomCarte} a=${a} J=${J} url=${url} TER=${TER} ratio=${mob ? 1.15 : ACT.length === 1 ? 1.5 : 1.2} legende=${mob && i === 0}/><${Fiche} a=${a} J=${J} TER=${TER} compact=${ACT.length > 1 && i > 0} now=${now}/></article>`)}</div>
-        ${!mob && html`<div class="cy2-zl" style="border-radius:12px;margin-top:-4px"><span>Sur les cartes : trait plein = chemin déjà parcouru (couleur = force) · pointillés = prévision, jour par jour · voile blanc = cône, la zone où le centre devrait passer · ◆ = territoire français</span></div>`}` : html`${Calme()}`}
-      ${blocTer}${saison(true)}`;
-
-    return html`<main class="stp"><div class="st-in">${hd}
-      ${VAR === 'B' ? B() : VAR === 'C' ? Cv() : html`${(ACT.length > 0 || inconnu) && Verdict()}${A()}`}
-      ${VAR === 'B' && html`${saison(false)}${blocTer}`}
+    return html`<main class="stp"><div class="st-in">${haut}
+      ${blocTer}${saison()}
       </div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
   };
 };
