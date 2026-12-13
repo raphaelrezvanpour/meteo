@@ -4,6 +4,59 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ffffff"><link rel="apple-touch-icon" href="img/icone-192.png"><meta name="apple-mobile-web-app-title" content="Embellie">
 <!-- page d'attente : ciel de l'heure (jour, aube, nuit) + squelette de l'accueil, affichés avant site.css et app.js -->
+<script>/* Garde de chargement. GitHub Pages sert parfois, juste après une publication, des fichiers VIDES (200, 0 octet) que son cache garde jusqu'à 10 min.
+   Chaque lecture du site (fetch) est vérifiée : vide, tronquée ou en erreur réseau -> copie brute du dépôt (raw.githubusercontent.com), sinon nouvel essai, sinon dernière bonne copie.
+   Les scripts sont lus de la même façon puis exécutés dans l'ordre : jamais d'écran blanc parce qu'un script est arrivé vide. */
+(function(){var F=window.fetch&&window.fetch.bind(window);if(!F||window.EMB_GARDE)return;window.EMB_GARDE=1;
+var RAW='https://raw.githubusercontent.com/raphaelrezvanpour/meteo/',BASE=new URL('.',document.baseURI).href,BON=new Map(),VS=null,
+BR='aurores|banquise|crues|cyclones|feux|neige|oceans|planete|pollens|sable|seismes|vagues|marees|ciel',
+TY={json:'application/json',js:'text/javascript',css:'text/css',html:'text/html',webp:'image/webp',png:'image/png',svg:'image/svg+xml',csv:'text/csv'},
+pause=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+function ver(){if(VS===null){var s=document.querySelector('script[data-src*="?v="]');VS=s?s.getAttribute('data-src').split('?v=')[1]:''}return VS||'essai'}
+// où trouver le même fichier, brut, dans le dépôt (branches copiées par outils/essai_site.sh et outils/assemble.py)
+function brut(p){var m;
+ if((m=/^d\/((?:sat|satn|pi)\/.+|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json)$/.exec(p)))return'satpi/'+m[1];
+ if((m=/^d\/(radar\.json|pluie1h\.json)$/.exec(p)))return'radar/'+m[1];
+ if((m=/^d\/modeles\/(.+)$/.exec(p)))return'modeles/'+m[1];
+ if((m=new RegExp('^d/((?:'+BR+')/.+)$').exec(p)))return m[1];
+ if((m=/^d\/((?:c|s|nuages|pluie|temp|vent)\/.+|previsions\.json|obs\.json|plus\.json|lpn\.json|stmod\.json|skiradar\.json|montagne\.json|flux\.webp|stations\.csv)$/.exec(p)))return'donnees-essai/'+m[1];
+ if(!/^d\//.test(p))return ver()+'/site/'+p;return null}
+function ty(p){return TY[(p.split('.').pop()||'').toLowerCase()]||'application/octet-stream'}
+// contenu acceptable ? (non vide ; JSON qui commence par { ou [ et finit par } ou ] ; page avec #app)
+function sain(b,p){var u=new Uint8Array(b),n=u.length,i=0,j=n-1;if(!n)return false;
+ if(/\.json$/.test(p)){while(i<n&&u[i]<=32)i++;while(j>i&&u[j]<=32)j--;return(u[i]===123&&u[j]===125)||(u[i]===91&&u[j]===93)}
+ if(/\.html$/.test(p))return new TextDecoder().decode(u).indexOf('id="app"')>=0;return true}
+// réponse vérifiée (la même, ou une copie) ou null si elle est vide/tronquée
+function verifie(r,p){if(r.headers.get('content-length')==='0')return Promise.resolve(null);
+ if(r.status!==200||(!/\.(json|js|css|html)$/.test(p)&&r.headers.get('content-length')))return Promise.resolve(r);
+ return r.clone().arrayBuffer().then(function(b){if(!sain(b,p))return null;if(b.byteLength<15e5)BON.set(p,b);return r},function(){return null})}
+function rep(b,p){return new Response(b,{status:200,headers:{'content-type':ty(p)}})}
+// lot d'images de la carte (d/nuages-03.json…) : refait à partir des images brutes de donnees-essai
+function lot(m){var c=+m[2],o={},L=[];for(var h=c*6+1;h<=c*6+6;h++)L.push(h);
+ return Promise.all(L.map(function(h){var q=('0'+h).slice(-2);return F(RAW+'donnees-essai/'+m[1]+'/'+q+'.webp').then(function(r){return r.ok?r.arrayBuffer():null}).then(function(b){if(!b||!b.byteLength)return;var u=new Uint8Array(b),s='';for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));o[h]=btoa(s)},function(){})}))
+ .then(function(){return Object.keys(o).length?rep(new TextEncoder().encode(JSON.stringify(o)),'x.json'):null})}
+function secours(p,input,init,err){var u=brut(p),m=/^d\/(nuages|pluie|temp|vent)-(\d\d)\.json$/.exec(p);
+ console.warn('Embellie : '+p+(err?' injoignable':' vide ou incomplet')+', copie de secours');
+ var raw=function(){return u?F(RAW+u,{cache:'no-cache'}).then(function(r){return r.ok?r.arrayBuffer():null}).then(function(b){return b&&sain(b,p)?rep(b,p):null},function(){return null}):Promise.resolve(null)};
+ var encore=function(){return pause(1500).then(function(){return F(input,Object.assign({},init||{},{cache:'reload'}))}).then(function(r){return r.ok?verifie(r,p):null},function(){return null})};
+ return raw().then(function(r){return r||encore()}).then(function(r){return r||(m?lot(m).catch(function(){return null}):null)}).then(function(r){
+  if(r)return r;var b=BON.get(p);if(b)return rep(b.slice(0),p);if(err)throw err;return new Response('',{status:503,statusText:'vide'})})}
+window.fetch=function(input,init){var q;try{q=new Request(input,init)}catch(e){return F(input,init)}
+ if(q.method!=='GET'||q.url.indexOf(BASE)!==0)return F(input,init);var p=q.url.slice(BASE.length).split(/[?#]/)[0]||'index.html';
+ return F(input,init).then(function(r){if(!r.ok)return r;return verifie(r,p).then(function(v){return v||secours(p,input,init)})},
+  function(e){if(q.signal&&q.signal.aborted)throw e;return secours(p,input,init,e)})};
+// scripts : lus en parallèle (vérifiés comme ci-dessus), exécutés dans l'ordre une fois la page et les styles prêts
+window.EMB_SCRIPTS=function(){var hors=location.origin!==new URL(BASE).origin,L=[].slice.call(document.querySelectorAll('script[data-src]')).map(function(s){return s.getAttribute('data-src')}).filter(function(s){return!(hors&&/^apercu\.js/.test(s))});
+ var T=L.map(function(s){return window.fetch(s).then(function(r){return r.ok?r.text():null}).catch(function(){return null})});
+ var dom=new Promise(function(r){document.readyState==='loading'?document.addEventListener('DOMContentLoaded',r,{once:true}):r()}),
+ css=dom.then(function(){return Promise.race([pause(6000),Promise.all([].slice.call(document.querySelectorAll('link[rel=stylesheet]')).map(function(l){return l.sheet?0:new Promise(function(r){l.addEventListener('load',r);l.addEventListener('error',r)})}))])}).then(function(){
+  // feuille de style du site arrivée vide : on la remplace par la copie de secours
+  [].slice.call(document.querySelectorAll('link[rel=stylesheet][href*="site.css"]')).forEach(function(l){var n=-1;try{n=l.sheet?l.sheet.cssRules.length:0}catch(e){}
+   if(n===0)window.fetch(l.getAttribute('href')).then(function(r){return r.ok?r.text():''}).then(function(t){if(t){var st=document.createElement('style');st.textContent=t;l.after(st)}}).catch(function(){})})});
+ var i=0,manque=[];(function suite(){if(i>=L.length){if(manque.length){console.error('Embellie : scripts introuvables',manque);if(/(^|\/)(preact|app|data)\.js/.test(manque.join(' '))&&window.chKo){chKo('Embellie n’a pas pu se charger');var k=+(sessionStorage.getItem('emb-rech')||0);if(k<3){sessionStorage.setItem('emb-rech',k+1);setTimeout(function(){location.reload()},20000)}}}else sessionStorage.removeItem('emb-rech');return}
+  var s=L[i++];Promise.all([T[i-1],css]).then(function(a){var t=a[0];if(t==null){manque.push(s);return suite()}
+   var e=document.createElement('script');e.text=t+'\n//# sourceURL='+new URL(s,BASE).href;document.body.appendChild(e);suite()})})()}
+})()</script>
 <script>(function(){var h=document.documentElement,d=new Date,t=d.getTime(),j=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()),n=Math.round((j-Date.UTC(d.getUTCFullYear(),0,0))/864e5),b=2*Math.PI*(n-81)/364,de=.4093*Math.sin(2*Math.PI*(284+n)/365),la=.8116,a=Math.acos(-.0145/(Math.cos(la)*Math.cos(de))-Math.tan(la)*Math.tan(de))*229.18,m=710-9.87*Math.sin(2*b)+7.53*Math.cos(b)+1.5*Math.sin(b),l=j+(m-a)*6e4,c=j+(m+a)*6e4,M=3e6,g=function(k){try{return JSON.parse(localStorage.getItem('embellie-'+k))}catch(e){}},mv=/^#(?:ville-(.+)|jour-(.+)-[0-6])$/.exec(location.hash),uv=mv&&(mv[1]||mv[2]),ux=!!uv&&uv!==g('ville'),cho=g('choisie')||(g('ville')&&!g('devinee')),ac=!ux&&!cho&&g('premiere')!=='ville';
 h.className+=(Math.abs(t-l)<M||Math.abs(t-c)<M?' ch-u':t>l&&t<c?' ch-j':' ch-n')+(/^#?(ville-|$)/.test(location.hash)||(ac&&uv)?'':' ch-x')+(ac?' ch-a':!ux&&!cho?' ch-g':'');
 window.chKo=function(e){h.classList.add('ch-ko');var x=document.getElementById('ch-et');if(x&&e)x.textContent=e};
@@ -85,5 +138,5 @@ body{margin:0}
 <div class="ch-o" aria-hidden="true"><i class="ch-gb"></i><div class="ch-k"><b></b><b></b><div class="ch-hs"><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span></div></div><div class="ch-t3"><div class="ch-k"><b></b><b></b></div><div class="ch-k"><b></b><b></b></div><div class="ch-k"><b></b><b></b></div></div></div>
 <div class="ch-nm" aria-hidden="true"><span><b></b><b></b></span><span><b></b><b></b></span><span><b></b><b></b></span><span><b></b><b></b></span><span><b></b><b></b></span></div><span class="ch-v">Embellie se charge…</span></div></div>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,700&family=Poppins:wght@600&family=Outfit:wght@600;700&display=swap"><link rel="stylesheet" href="site.css">
-<script src="preact.js"></script><script src="relief.js"></script><script src="carte.js"></script><script src="data.js"></script><script src="ciel.js"></script><script src="pages/aurores.js"></script><script src="pages/ciel.js"></script><script src="pages/marees.js"></script><script src="pages/neige.js"></script><script src="pages/planete.js"></script><script src="pages/feux.js"></script><script src="pages/vagues.js"></script><script src="pages/sable.js"></script><script src="pages/pollens.js"></script><script src="pages/cyclones.js"></script><script src="pages/seismes.js"></script><script src="pages/crues.js"></script><script src="pages/modeles.js"></script><script src="neigesol.js"></script><script src="app.js"></script><script src="apercu.js"></script>
+<script data-src="preact.js"></script><script data-src="relief.js"></script><script data-src="carte.js"></script><script data-src="data.js"></script><script data-src="ciel.js"></script><script data-src="pages/aurores.js"></script><script data-src="pages/ciel.js"></script><script data-src="pages/marees.js"></script><script data-src="pages/neige.js"></script><script data-src="pages/planete.js"></script><script data-src="pages/feux.js"></script><script data-src="pages/vagues.js"></script><script data-src="pages/sable.js"></script><script data-src="pages/pollens.js"></script><script data-src="pages/cyclones.js"></script><script data-src="pages/seismes.js"></script><script data-src="pages/crues.js"></script><script data-src="pages/modeles.js"></script><script data-src="neigesol.js"></script><script data-src="app.js"></script><script data-src="apercu.js"></script><script>EMB_SCRIPTS()</script>
 <script>if ('serviceWorker' in navigator && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {});</script></body></html>
