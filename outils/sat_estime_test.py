@@ -56,15 +56,26 @@ def chantier1():
     with ThreadPoolExecutor(6) as ex: list(ex.map(lambda t: _try(S.champs_merc, t), sorted({t for tc in cas for t in (tc, tc + 15 * MIN)})))
     EST = ['persistance', 'deplacement', 'actuel', 'chgt3_protbas', 'chgt5_protbas', 'chgt3']
     R = {e: {z: [] for z in list(ZONES) + list(PTS)} for e in EST}
+    import threading
+    class TL(dict):
+        def update(self, **k): self[threading.get_ident()] = k
+    S.DBG = tl = TL()
+    def calc(tc):
+        tr = tc + 10 * MIN
+        dern = {S.IR: (tr - 15 * MIN) - ((tr - 15 * MIN).minute % 10) * MIN, S.RSS: tr - (tr.minute % 5) * MIN}
+        try: S.avance(tc, tr, dern); return tl.get(threading.get_ident())
+        except Exception as e: p('==', S.iso(tc), 'avance', repr(e)[:200])
+    with ThreadPoolExecutor(4) as ex: DD = dict(zip(cas, ex.map(calc, cas)))
     for tc in cas:
         tr = tc + 10 * MIN; t1 = tc + 15 * MIN
         try: c1 = S.champs_merc(t1); c0 = S.champs_merc(tc)
         except Exception as e: p('==', S.iso(tc), 'masque absent', repr(e)[:120]); continue
         K1, V1 = S.classes(c1), c1['valide']
-        dern = {S.IR: (tr - 15 * MIN) - ((tr - 15 * MIN).minute % 10) * MIN, S.RSS: tr - (tr.minute % 5) * MIN}
-        S.DBG = d = {}
-        try: S.avance(tc, tr, dern)
-        except Exception as e: p('==', S.iso(tc), 'avance', repr(e)[:200]); continue
+        d = DD.get(tc)
+        if not d: continue
+        np.savez_compressed(f'{OUT}/cas_{tc:%d%H%M}.npz', K0=d['K0'], K=d['K'], V=d['V'], F=d['F'].astype('f4'), K1=K1, V1=V1, btil=d['bt'][d['til']].astype('f4'),
+                            btcal=d['bt'][d['tcal']].astype('f4'), thr=d['thr'].astype('f4'), ts=d['ts'].astype('f4'),
+                            t=[S.iso(x) for x in (tc, tr, d['til'], d['tcal'], d['ec'], d['ei'])], src=d['src'])
         V = d['V'] & V1; ec = d['ec']
         E = {'persistance': d['K0'], 'deplacement': S.deplace(d['K0'], d['F'], (tr - ec) / (10 * MIN)), 'actuel': d['K'],
              'chgt3_protbas': variante(d, 3, True), 'chgt5_protbas': variante(d, 5, True), 'chgt3': variante(d, 3, False)}
@@ -154,6 +165,8 @@ def chantier2():
         for n, (la, lo) in PTS.items():
             j, i = ij(la, lo)
             p(f'    {n:24s} nuage {int(nuage[j, i])} sommet {"-" if np.isnan(z[j, i]) else int(z[j, i])} relief {int(Z[j, i])} m soleil {sol[j, i]:.0f}° IR-sol {dT[j, i]:+.1f} K cyan {int(cyan[j, i])} -> {"RETIRÉ" if N2[j, i] else "gardé"}')
+        np.savez_compressed(f'{OUT}/neige_{t:%d%H%M}.npz', nuage=nuage, valide=valide, mer=mer, z=z, bt=bt.astype('f4'), Te=Te.astype('f4'), sol=sol.astype('f4'),
+                            nat=nat[..., :3] if nat is not None else np.zeros((1, 1, 3), 'u1'), t=[S.iso(t), S.iso(tm)])
         BIL.append((S.iso(t), int(m.sum()), int(N1.sum()), int(N2.sum())))
         im = np.zeros((h, w, 3), 'u1'); im[valide & ~nuage] = (40, 70, 40); im[mer & ~nuage] = (20, 30, 60); im[nuage & ~sans] = (160, 160, 160)
         im[sans] = (255, 150, 0); im[sans & (dT < -6)] = (255, 220, 0); im[N2] = (0, 200, 255)
