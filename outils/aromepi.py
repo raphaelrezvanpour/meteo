@@ -206,6 +206,10 @@ def fabrique(run, P0=None):
         open(f'{D}/{pre}flux.webp', 'wb').write(png(a)); o['fl'] = f'{pre}flux.webp'
         v_ = np.hypot(*np.stack(F).reshape(-1, 2).T); print('  mouvement :', len(F), 'tuiles en', round(time.time() - t1, 1), 's ; déplacement moyen', round(float(v_.mean()), 1), 'px / 15 min, max', round(float(v_.max()), 1), flush=True)
     except Exception as e: print('  mouvement AROME-PI : échec', repr(e)[:200], flush=True)
+    if TYP:   # pour les prévisions des villes : surfaces theta'w 0 et 1,5 °C, heure par heure (0 à 6 h)
+        hs = sorted(TYP); b = np.concatenate([TYP[h][2].ravel() for h in hs])
+        json.dump(dict(t0=iso(run), h=hs, la0=GLA0, lo0=GLO0, pas=GPAS, nj=GNJ, ni=GNI, code='(altitude + 1000 m) / 25 m ; plan 0 : theta\'w 0 °C, plan 1 : 1,5 °C, par heure de h',
+                       m=base64.b64encode(b.tobytes()).decode()), open(f'{D}/pi/lpn.json', 'w'), separators=(',', ':'))
     ty = [x for x in ((P0 or {}).get('ty') or []) if isinstance(x, dict) and x.get('t') != iso(run) and os.path.exists(f"{D}/{x.get('i')}")]
     if 0 in TYP:   # carte « type partout » à l'heure du run, pour colorer en neige les images radar (mode Observé)
         a3 = np.zeros((H, len(LON), 3), 'uint8'); a3[..., 1] = np.round(TYP[0][0] * 255); a3[..., 2] = np.round(TYP[0][1] * 255)
@@ -213,7 +217,7 @@ def fabrique(run, P0=None):
         ty.append({'t': iso(run), 'i': f'{pre}type.webp'})
     o['ty'] = sorted(ty, key=lambda x: x['t'])[-NTY:]
     json.dump(o, open(f'{D}/pi.json.tmp', 'w'), separators=(',', ':')); os.replace(f'{D}/pi.json.tmp', f'{D}/pi.json')
-    garde = set(o['i']) | {o.get('fl')} | {x['i'] for x in o['ty']}
+    garde = set(o['i']) | {o.get('fl')} | {x['i'] for x in o['ty']} | {'pi/lpn.json'}
     for f in glob.glob(f'{D}/pi/*'):
         if os.path.relpath(f, D) not in garde: os.remove(f)
     print('AROME-PI publié :', iso(run), len(T), 'images de', o['t'][0], 'à', o['t'][-1], 'en', round(time.time() - t0), 's', flush=True)
@@ -234,7 +238,18 @@ def type_partout(run, t, Zc):
         tw, *gw = grille2(cid(TW2, run), t, ('height(2)',)); tw = carte(np.nan_to_num(tw, nan=300.) - 273.15, *gw)
         vg = (tw < 0) & (tp > 1.5) & ok
     except Exception: vg = np.zeros_like(fr, bool)
-    return fr.astype('f4'), vg
+    return fr.astype('f4'), vg, grille_lpn(i0, g0, i15, g15)
+
+# grille des villes (comme lpn.py) : altitudes des surfaces theta'w 0 et 1,5 °C ; le site en tire la part de neige à l'altitude exacte du village
+GLA0, GLO0, GPAS, GNJ, GNI = 51.1, -5.1, .1, 99, 148
+def grille_lpn(i0, g0, i15, g15):
+    import cv2
+    def ech(v, la0, lo0, dj, di):
+        v = cv2.GaussianBlur(np.nan_to_num(v, nan=-1000.).astype('f4'), (0, 0), 2.5)
+        la, lo = GLA0 - GPAS * np.arange(GNJ), GLO0 + GPAS * np.arange(GNI)
+        j = np.clip(np.round((la - la0) / dj).astype(int), 0, v.shape[0] - 1); i = np.clip(np.round((lo - lo0) / di).astype(int), 0, v.shape[1] - 1)
+        return np.clip(np.round((v[j[:, None], i[None, :]] + 1000) / 25), 0, 255).astype('uint8')   # (altitude + 1000 m) / 25 m
+    return np.stack([ech(i0, *g0), ech(i15, *g15)])
 
 def controle(run, R):
     """Vérifications (journal) : unités (intensité contre cumul PT15M) et accord avec le radar à la même heure."""
