@@ -13,7 +13,9 @@ FORMAT PUBLIÉ (branche radar, copié par outils/essai_site.sh dans public/d/ ; 
                                               unique par run, donc pas de souci de cache navigateur)
     "fl": "pi/1221_flux.webp",                mouvement de la pluie entre images consécutives (absent si le calcul a échoué)
     "or": true,                               false si le panneau orages n'a pas pu être calculé (il vaut alors 0 partout)
-    "ne": true                                true si le canal vert (part de neige) est rempli sur toutes les images
+    "ne": true,                               true si le canal vert (part de neige) est rempli sur toutes les images
+    "ty": [{"t": ISO, "i": "pi/<run>_type.webp"}]  cartes « type de précipitation partout » des derniers runs (une par run, à l'heure du run) :
+                                              2250 x 1406, vert = part de neige, bleu = pluie verglaçante possible ; pour le mode Observé (radar)
   }
   Image i[k] : webp sans perte 2250 x 2812, canal rouge = EXACTEMENT le format des cartes pluie de la prévision (collecte.py,
     ecrire('pluie', ...)) et des images radar : Mercator, emprise des cartes (long. -12,6 -> 9,9 ; lat. 51,5 en haut), un pixel = 1/100 de
@@ -40,6 +42,9 @@ API = 'https://public-api.meteofrance.fr/public/aromepi/1.0/wcs/MF-NWP-HIGHRES-A
 PLUIE, GRESIL, CAPE = 'TOTAL_PRECIPITATION_RATE__GROUND_OR_WATER_SURFACE', 'GRAUPEL__GROUND_OR_WATER_SURFACE', 'CONVECTIVE_AVAILABLE_POTENTIAL_ENERGY__GROUND_OR_WATER_SURFACE'
 CUMUL = 'TOTAL_PRECIPITATION__GROUND_OR_WATER_SURFACE'
 NEIGE, PTYPE = 'TOTAL_SNOW_PRECIPITATION__GROUND_OR_WATER_SURFACE', 'PRECIPITATION_TYPE_15_MIN__GROUND_OR_WATER_SURFACE'
+# altitude (au-dessus de la mer) des surfaces theta'w = 0 °C et 1,5 °C (« CONDESATION » : orthographe du service Météo-France), thermomètre mouillé à 2 m
+ISO0, ISO15, TW2 = 'TPW_27315_HEIGHT__LEVEL_OF_ADIABATIC_CONDESATION', 'TPW_27465_HEIGHT__LEVEL_OF_ADIABATIC_CONDESATION', 'WETB_TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND'
+NTY = 6   # cartes « type de précipitation partout » gardées (une par run) pour le mode Observé (4 h d'historique radar)
 ECH = [900 * k for k in range(1, 25)]                                  # +15 min ... +6 h (secondes)
 W, H = 2250, 1406; K = W / 22.5; my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
 _y = my(51.5) - (np.arange(H) + .5) / K; LAT = np.degrees(2 * np.arctan(np.exp(np.radians(_y))) - np.pi / 2); LON = -12.6 + (np.arange(W) + .5) / K
@@ -65,6 +70,23 @@ def get(params, n=4):
     return None
 
 def cid(champ, run, acc=''): return f'{champ}___{run:%Y-%m-%dT%H.%M.%SZ}' + (f'_{acc}' if acc else '')
+def grille2(c, t, extra):
+    """Comme grille(), avec un découpage supplémentaire (ex. ('height(2)',))."""
+    import eccodes as ec
+    r = get(('/GetCoverage', [('service', 'WCS'), ('version', '2.0.1'), ('coverageid', c), ('format', 'application/wmo-grib'),
+                              ('subset', f'time({t})'), ('subset', 'lat(41.8,51.6)'), ('subset', 'long(-12,10)'), *[('subset', x) for x in extra]]))
+    if r is None or r.status_code != 200 or r.content[:4] != b'GRIB': raise RuntimeError(f'{c} {t} : {getattr(r, "status_code", "?")}')
+    with _verrou_ec:
+        g = ec.codes_new_from_message(r.content)
+        try:
+            k = lambda n: ec.codes_get(g, n); ni, nj = k('Ni'), k('Nj')
+            v = ec.codes_get_values(g).reshape(nj, ni).astype('f4'); mv = k('missingValue')
+            la0, lo0, dj, di = k('latitudeOfFirstGridPointInDegrees'), k('longitudeOfFirstGridPointInDegrees'), k('jDirectionIncrementInDegrees'), k('iDirectionIncrementInDegrees')
+            sj = 1 if k('jScansPositively') else -1
+        finally: ec.codes_release(g)
+    v[v >= mv - 1] = np.nan; lo0 -= 360 * (lo0 > 180)
+    return v, la0, lo0, dj * sj, di
+
 def echeances(c):
     """Échéances publiées (secondes) d'une couverture, ou [] si elle n'existe pas (encore)."""
     r = get(('/DescribeCoverage', {'service': 'WCS', 'version': '2.0.1', 'coverageID': c}), n=2)
@@ -124,7 +146,7 @@ def dernier_complet(apres):
         return run
     return None
 
-def fabrique(run):
+def fabrique(run, P0=None):
     t0 = time.time(); os.makedirs(f'{D}/pi', exist_ok=True); pre = f'pi/{run:%d%H}_'
     capes, orage, neig = {}, [True], [0]
     def cape(h):   # instabilité : une échéance par heure suffit (varie lentement)
@@ -133,6 +155,15 @@ def fabrique(run):
             except Exception as e: print('  CAPE', h, 'h indisponible :', repr(e)[:100], flush=True); capes[h] = None
         return capes[h]
     with ThreadPoolExecutor(7) as ex: list(ex.map(cape, range(7)))
+    TYP = {}
+    try:   # type de précipitation partout (theta'w au niveau du terrain), une échéance par heure
+        Zc = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'relief_carte.npz'))['e'].astype('f4')
+        if Zc.shape != (H, len(LON)): raise RuntimeError(f'relief {Zc.shape} au lieu de {(H, len(LON))}')
+        def typ(h):
+            try: TYP[h] = type_partout(run, h * 3600, Zc)
+            except Exception as e: print('  type partout', h, 'h :', repr(e)[:120], flush=True)
+        with ThreadPoolExecutor(4) as ex: list(ex.map(typ, range(7)))
+    except Exception as e: print('  type partout : indisponible', repr(e)[:150], flush=True)
     def une(k):
         # pluie = cumul du quart d'heure qui finit à t, ramené en mm/h (x 4) : c'est ce que montre Météo-France (et Météociel) ; le champ
         # « intensité instantanée » (TOTAL_PRECIPITATION_RATE) donnait 3 à 6 fois plus de pluie faible que le cumul et couvrait 4 à 7 fois plus de carte que le radar
@@ -154,8 +185,11 @@ def fabrique(run):
                 if ty.shape == fr.shape: fr = np.where(np.nan_to_num(to) > .005, fr, np.select([ty == 5, ty == 6, ty == 7], [1., .8, .5], 0.)); vg = np.isin(ty, (3, 12))
                 else: vg = None
             except Exception: vg = None
-            a3[:H, :, 1] = np.round(np.clip(carte(fr.astype('f4'), *gn), 0, 1) * 255)
-            a3[:H, :, 2] = np.round(np.clip(carte(vg.astype('f4'), *gn), 0, 1) * 255) if vg is not None else 0   # canal bleu : pluie verglaçante
+            fm = np.clip(carte(fr.astype('f4'), *gn), 0, 1); vm = np.clip(carte(vg.astype('f4'), *gn), 0, 1) if vg is not None else np.zeros_like(fm)
+            tp_ = TYP.get(min(6, round(t / 3600)))
+            if tp_ is not None:   # hors des zones où AROME-PI fait tomber quelque chose : part de neige d'après theta'w au terrain
+                pm = carte((np.nan_to_num(to) > .005).astype('f4'), *gt) > .5; fm = np.where(pm, fm, tp_[0]); vm = np.maximum(vm, tp_[1])
+            a3[:H, :, 1] = np.round(fm * 255); a3[:H, :, 2] = np.round(vm * 255)   # vert : part de neige ; bleu : pluie verglaçante
             neig[0] += 1
         except Exception as e: print('  neige', t // 60, 'min :', repr(e)[:100], flush=True)
         o_ = io.BytesIO(); Image.fromarray(a3).save(o_, 'webp', lossless=True, quality=70, method=4)
@@ -172,14 +206,35 @@ def fabrique(run):
         open(f'{D}/{pre}flux.webp', 'wb').write(png(a)); o['fl'] = f'{pre}flux.webp'
         v_ = np.hypot(*np.stack(F).reshape(-1, 2).T); print('  mouvement :', len(F), 'tuiles en', round(time.time() - t1, 1), 's ; déplacement moyen', round(float(v_.mean()), 1), 'px / 15 min, max', round(float(v_.max()), 1), flush=True)
     except Exception as e: print('  mouvement AROME-PI : échec', repr(e)[:200], flush=True)
+    ty = [x for x in ((P0 or {}).get('ty') or []) if isinstance(x, dict) and x.get('t') != iso(run) and os.path.exists(f"{D}/{x.get('i')}")]
+    if 0 in TYP:   # carte « type partout » à l'heure du run, pour colorer en neige les images radar (mode Observé)
+        a3 = np.zeros((H, len(LON), 3), 'uint8'); a3[..., 1] = np.round(TYP[0][0] * 255); a3[..., 2] = np.round(TYP[0][1] * 255)
+        o_ = io.BytesIO(); Image.fromarray(a3).save(o_, 'webp', lossless=True, method=4); open(f'{D}/{pre}type.webp', 'wb').write(o_.getvalue())
+        ty.append({'t': iso(run), 'i': f'{pre}type.webp'})
+    o['ty'] = sorted(ty, key=lambda x: x['t'])[-NTY:]
     json.dump(o, open(f'{D}/pi.json.tmp', 'w'), separators=(',', ':')); os.replace(f'{D}/pi.json.tmp', f'{D}/pi.json')
-    garde = set(o['i']) | {o.get('fl')}
+    garde = set(o['i']) | {o.get('fl')} | {x['i'] for x in o['ty']}
     for f in glob.glob(f'{D}/pi/*'):
         if os.path.relpath(f, D) not in garde: os.remove(f)
     print('AROME-PI publié :', iso(run), len(T), 'images de', o['t'][0], 'à', o['t'][-1], 'en', round(time.time() - t0), 's', flush=True)
     if CONTROLE:
         try: controle(run, [(z, x) for z, _, x in R])
         except Exception as e: print('contrôle : échec', repr(e)[:300], flush=True)
+
+def type_partout(run, t, Zc):
+    """Part de neige (0-1) et pluie verglaçante possible (0/1) partout sur la carte, même sans pluie prévue, à l'échéance t :
+    theta'w au niveau du terrain, interpolé entre les altitudes des surfaces 0 et 1,5 °C ; neige sous 0,5 °C, mélange jusqu'à 1,5 °C
+    (règle des prévisionnistes : limite pluie-neige vers theta'w = 1 °C). Verglas possible : thermomètre mouillé < 0 °C au sol sous une couche douce."""
+    i0, *g0 = grille(cid(ISO0, run), t); i15, *g15 = grille(cid(ISO15, run), t)
+    a0, a15 = carte(np.nan_to_num(i0, nan=-500.), *g0), carte(np.nan_to_num(i15, nan=-800.), *g15)
+    tp = 1.5 * (a0 - Zc) / np.maximum(a0 - a15, 50.)          # theta'w estimé au terrain (°C) ; > 1,5 sous la surface 1,5 °C, < 0 au-dessus de la surface 0 °C
+    ok = carte(np.isfinite(i0).astype('f4'), *g0) > .5   # hors du domaine d'AROME-PI : rien
+    fr = np.where(ok, np.clip(1.5 - tp, 0, 1), 0.)
+    try:
+        tw, *gw = grille2(cid(TW2, run), t, ('height(2)',)); tw = carte(np.nan_to_num(tw, nan=300.) - 273.15, *gw)
+        vg = (tw < 0) & (tp > 1.5) & ok
+    except Exception: vg = np.zeros_like(fr, bool)
+    return fr.astype('f4'), vg
 
 def controle(run, R):
     """Vérifications (journal) : unités (intensité contre cumul PT15M) et accord avec le radar à la même heure."""
@@ -218,6 +273,6 @@ def main():
         print('AROME-PI : nouveau run complet', iso(run) if run else 'aucun (on garde ' + (P or {}).get('run', 'rien') + ')', 'en', round(time.time() - t0, 1), 's', flush=True)
         sys.exit(0 if run else 1)
     if run is None: print('AROME-PI : rien de neuf, on garde', (P or {}).get('run', 'rien'), flush=True); return
-    fabrique(run)
+    fabrique(run, P)
 
 if __name__ == '__main__': main()
