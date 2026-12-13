@@ -51,6 +51,9 @@ function serie(c) {
   s.sat = typeof satCorr === 'function' ? satCorr(c, s) : null;   // nuages des prochaines heures recalés sur l'image satellite
   // 6 premières heures : la part de neige vient d'AROME-PI (theta'w à l'altitude du village) quand elle est connue
   s.pf = s.r.map((_, k) => typeof piFr === 'function' ? piFr(c, ms(k)) : null); s.n = s.n.map((n, k) => s.pf[k] == null ? n : (s.r[k] || 0) * s.pf[k]);
+  // l'heure en cours : si le radar ne voit rien tomber ici ni dans l'heure qui vient (pluie dans l'heure), le modèle ne fait pas pleuvoir « maintenant »
+  { const hN = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), p1 = typeof pluie1h === 'function' ? pluie1h(c, s, hN) : null;
+    if (p1 && p1.sec && (s.r[hN] || 0) > 0) { s.r[hN] = 0; s.n[hN] = 0; s.secRadar = true; } }
   s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k] }));
   const tp = smooth(s.tt), mn = Math.min(...tp), mx = Math.max(...tp), hh = Math.max(3.5, mx - mn), TY = t => 94 - (t - mn) / hh * 70, gx = Math.max(70, ...s.g), GY = g => 59 - g / gx * 55;
   s.ty = tp.map(TY); s.tl = curve(tp.map((v, k) => [XU(k + .5) * 10, TY(v)])); s.gl = curve(smooth(s.g).map((v, k) => [XU(k + .5) * 10, GY(v)])); s.g1 = TY(16); s.g2 = TY(-3); s.rx = Math.max(2.5, ...s.r); s.gy1 = GY(90); s.gy2 = GY(20); s.zero = mn < 2.5 && mx > -2.5 ? TY(0) : null;
