@@ -1,0 +1,18 @@
+name: Essai radar (dernière image)
+# Manuel, rapide : vérifie la dernière lame d'eau 5 min (outils/radar_dernier_test.py, branche essai). Ne publie rien.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy h5py pyproj pillow opencv-python-headless requests
+      - run: python outils/radar_dernier_test.py
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
