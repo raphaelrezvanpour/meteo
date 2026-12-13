@@ -4,7 +4,7 @@ Appelé par radar.yml (branche main) à chaque passage : ne fait rien tant qu'au
 
 FORMAT PUBLIÉ (branche radar, copié par outils/essai_site.sh dans public/d/ ; le site en dépend) :
   pi.json = {
-    "v": 1,                                   version du format
+    "v": 2,                                   version du format (2 : pluie tirée du cumul 15 min ; le site ignore la version 1)
     "run": "2026-12-12T21:00Z",               heure nominale du run AROME-PI (UTC)
     "fait": "2026-12-12T21:52Z",              heure de fabrication
     "pas": 15,                                minutes entre deux images
@@ -165,7 +165,7 @@ def fabrique(run):
     Zs = [z for z, _, _ in R]; S = np.array([s for _, s, _ in R]); T = [run + dt.timedelta(seconds=t) for t in ECH]
     print('AROME-PI', iso(run), ':', len(Zs), 'images en', round(time.time() - t0), 's ; pluie > 0,1 mm/h sur', round(100 * S[:, 0].mean(), 1),
           '% de la carte en moyenne, max', round(S[:, 1].max(), 1), 'mm/h ; risque d\'orage max', round(S[:, 2].max(), 2), flush=True)
-    o = dict(v=1, run=iso(run), fait=iso(dt.datetime.now(dt.timezone.utc)), pas=15, t=[iso(t) for t in T], i=[f'{pre}{t:%H%M}.webp' for t in T], **{'or': orage[0]}, ne=neig[0] == len(ECH))
+    o = dict(v=2, run=iso(run), fait=iso(dt.datetime.now(dt.timezone.utc)), pas=15, t=[iso(t) for t in T], i=[f'{pre}{t:%H%M}.webp' for t in T], **{'or': orage[0]}, ne=neig[0] == len(ECH))
     try:
         t1 = time.time(); F = [flux2(Zs[k] * 1.4, Zs[k + 1] * 1.4) for k in range(len(Zs) - 1)]
         a = np.clip(np.round(np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in F]) + 128), 0, 255).astype('uint8')
