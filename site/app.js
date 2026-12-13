@@ -91,7 +91,9 @@ function serie(c) {
     s.say = s.say.replace('§SEC§', i < 0 ? 'pas de pluie en vue' : i + 1 <= 4 ? `pas de pluie avant ${L[i].p.j}` : 'sec pour plusieurs jours'); }
   return (CACHE[c.id] = s);
 }
-const clock = t => { const m = RADV(t) ? (RM.k === 'sat' ? satProche(t) - T0 : Math.round(t * 12) * 3e5) : PIQ(t) ? Math.round(t * 4) * 9e5 : Math.round(t * 2) * 18e5, q = new Date(T0 + m), p = paris(+q); return [MAJ(p.j), p.h + NB + 'h' + NB + String(q.getUTCMinutes()).padStart(2, '0')]; };
+// TNOW : instant présent sur la frise (au quart d'heure inférieur) ; t = 0 est l'heure ronde la plus proche (T0), la carte de prévision démarre donc à l'heure qu'il est vraiment
+const TNOW = () => T0 == null ? 0 : cl(Math.floor((Date.now() - T0) / 9e5) / 4, -.75, .5);
+const clock = t => { const m = RADV(t) ? (RM.k === 'sat' ? satProche(t) - T0 : Math.round(t * 12) * 3e5) : PIQ(t) || t < 1 ? Math.round(t * 4) * 9e5 : Math.round(t * 2) * 18e5, q = new Date(T0 + m), p = paris(+q); return [MAJ(p.j), p.h + NB + 'h' + NB + String(q.getUTCMinutes()).padStart(2, '0')]; };
 
 /* ---------- petits outils ---------- */
 const Play = ({ on, go }) => html`<button type="button" class="play" onClick=${go} aria-label=${on ? 'Mettre en pause' : 'Lire l’animation'}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d=${on ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8l-13 8z'}/></svg></button>`;
@@ -104,7 +106,7 @@ const Range = ({ v, min = 0, max, step, set, l, txt }) => html`<input class="rng
 const PIQ = t => !RM.on && RM.pl && MOTEUR.piPoids(ms(t)) > 0, PIV = t => 1 /* même vitesse partout (choix de Raph) */, piPret = t => RM.on || !RM.pl ? 2 : MOTEUR.piPret(ms(t));
 // frise : pendant la période AROME-PI, on se cale sur les quarts d'heure (une flèche du clavier fait toujours avancer d'un cran)
 const piCale = (x, t) => { if (!PIQ(x)) return x; let s = Math.round(x * 4) / 4; if (s === t && x !== t) s += x > t ? .25 : -.25; s = cl(s, TMIN(), TMAX()); return PIQ(s) ? s : x; };
-const SATQ = /[?&]sat=1(&|$)/.test(location.search), RM = { on: false, k: 'radar', pl: false }, RO = () => RM.k === 'sat' ? MOTEUR.sat() : MOTEUR.radar(), RT = k => { const r = RO(); return r ? Math.round((r.t[k < 0 ? r.obs + k : k] - T0) / 3e5) / 12 : 0; }, TMIN = () => RM.on ? RT(0) : 0, TMAX = () => RM.on ? RT(-1) : N - 1, RADV = () => RM.on && !!RO();
+const SATQ = /[?&]sat=1(&|$)/.test(location.search), RM = { on: false, k: 'radar', pl: false }, RO = () => RM.k === 'sat' ? MOTEUR.sat() : MOTEUR.radar(), RT = k => { const r = RO(); return r ? Math.round((r.t[k < 0 ? r.obs + k : k] - T0) / 3e5) / 12 : 0; }, TMIN = () => RM.on ? RT(0) : TNOW(), TMAX = () => RM.on ? RT(-1) : N - 1, RADV = () => RM.on && !!RO();
 // satellite : instant (ms) de l'image la plus proche de t
 const satProche = t => { const r = MOTEUR.sat(), q = ms(t); return r ? r.t.reduce((a, b) => Math.abs(b - q) < Math.abs(a - q) ? b : a) : q; };
 const scrub = f => { const go = e => { const r = e.currentTarget.getBoundingClientRect(); f(cl((e.clientX - r.left) / r.width, 0, 1)); }; return { onPointerDown: e => { if (e.pointerType === 'mouse' && e.button) return; go(e); }, onPointerMove: e => { if (e.buttons || e.pointerType === 'touch') go(e); } }; };
@@ -138,8 +140,8 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto }) {
   // bascule Prévision / Radar (pluie seulement) : le radar n'est chargé qu'à la première demande
   // rad : false (prévision), 'radar' ou 'sat' ; rok : [type, 'ch' pendant le chargement ou message d'erreur]
   const [rad, setRad] = useState(false), [rok, setRok] = useState(null), radOk = L === 'pluie' || L === 'ciel', satOk = SATQ && (L === 'ciel' || L === 'nuages'), obs = rad === 'sat' ? satOk : rad === 'radar' && radOk; RM.on = !!obs; RM.k = rad === 'sat' ? 'sat' : 'radar'; RM.pl = radOk;
-  useEffect(() => { if (rad && !obs) { setRad(false); setT(0); } }, [L]); useEffect(() => () => { RM.on = false; RM.k = 'radar'; RM.pl = false; }, []); useEffect(() => { if (radOk) MOTEUR.chargePi().then(p => p && rel(x => x + 1)); }, [radOk]);
-  const bascule = v => { if (!v) { setRad(false); setT(0); return; } setRok([v, 'ch']); (v === 'sat' ? MOTEUR.chargeSat() : Promise.all([MOTEUR.chargeRadar(), MOTEUR.chargeNuagesObs(nobsOk() ? SATJ.nuages : null, nobsOk() ? SATJ.nuages_fl : null)]).then(x => x[0])).then(r => { if (!r) { setRok([v, v === 'sat' ? 'indisponible' : 'Radar indisponible']); return; } setRok(null); RM.on = true; RM.k = v; setRad(v); setT(RT(-1)); }); };
+  useEffect(() => { if (rad && !obs) { setRad(false); setT(TNOW()); } }, [L]); useEffect(() => () => { RM.on = false; RM.k = 'radar'; RM.pl = false; }, []); useEffect(() => { if (radOk) MOTEUR.chargePi().then(p => p && rel(x => x + 1)); }, [radOk]);
+  const bascule = v => { if (!v) { setRad(false); setT(TNOW()); return; } setRok([v, 'ch']); (v === 'sat' ? MOTEUR.chargeSat() : Promise.all([MOTEUR.chargeRadar(), MOTEUR.chargeNuagesObs(nobsOk() ? SATJ.nuages : null, nobsOk() ? SATJ.nuages_fl : null)]).then(x => x[0])).then(r => { if (!r) { setRok([v, v === 'sat' ? 'indisponible' : 'Radar indisponible']); return; } setRok(null); RM.on = true; RM.k = v; setRad(v); setT(RT(-1)); }); };
   const vSat = RM.on && RM.k === 'sat', obsN = L === 'ciel' && nobsOk(), vObs = RM.on && RM.k === 'radar' && L === 'ciel' && !!MOTEUR.nobs();   // « Observé » : radar + nuages observés
   const CW = .185, base = Math.max(1500, sz[0] / (1 - CW), sz[1] * 1.6), w = base * Math.pow(1.45, Math.max(z, zMin)), h = w * .625, ox = sz[0] * (sz[0] < 700 ? .42 : .4) - city.x * w, oy = sz[1] * .48 - city.y * h, px = cl(ox + pan[0], sz[0] - w, -CW * w), py = cl(oy + pan[1], sz[1] - h, 0);
   live.current = { w, h, px, py, t, L, sz, drag, free, rad: obs ? (rad === 'sat' ? 'sat' : true) : false, auto };
@@ -1210,7 +1212,7 @@ const EMB = { html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f };
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
 function App() {
-  const [hash, setHash] = useState(location.hash.slice(1)), [cid, setCid] = useState(() => mem('ville', 'paris')), [cho, setCho] = useState(() => !!mem('choisie', false) || (!!mem('ville', '') && !mem('devinee', false))), [gm, setGm] = useState({}), [, bump] = useState(0), [t, setT] = useState(0), [L, setL0] = useState(() => (c => LAY.some(l => l[0] === c) ? c : 'ciel')(mem('couche', 'ciel'))), setL = v => { keep('couche', v); setL0(v); }, [favs, setF] = useState(() => mem('suivies', [])), [mode, setMode] = useState('pluie');
+  const [hash, setHash] = useState(location.hash.slice(1)), [cid, setCid] = useState(() => mem('ville', 'paris')), [cho, setCho] = useState(() => !!mem('choisie', false) || (!!mem('ville', '') && !mem('devinee', false))), [gm, setGm] = useState({}), [, bump] = useState(0), [t, setT] = useState(TNOW), [L, setL0] = useState(() => (c => LAY.some(l => l[0] === c) ? c : 'ciel')(mem('couche', 'ciel'))), setL = v => { keep('couche', v); setL0(v); }, [favs, setF] = useState(() => mem('suivies', [])), [mode, setMode] = useState('pluie');
   useEffect(() => { const f = () => { setHash(location.hash.slice(1)); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const mob = useMob(), mj = /^jour-(.+)-([0-6])$/.exec(hash), mjo = /^jours-(.+)$/.exec(hash), mv = /^ville-(.+)$/.exec(hash), c = V.find(v => v.id === (mj ? mj[1] : mjo ? mjo[1] : mv ? mv[1] : cid)) || V[0];
   useEffect(() => { setCid(c.id); keep('ville', c.id); }, [c.id]);
