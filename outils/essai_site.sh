@@ -47,9 +47,9 @@ fi
 # cartes des modèles (workflow cartes-modeles.yml, branche modeles) : d/modeles/arome/ (images, lignes, valeurs au point, index.json)
 rm -rf "$T/public/d/modeles"; mkdir -p "$T/public/d/modeles"
 if git fetch -q --depth 1 "$R" +modeles:refs/essai/modeles 2>/dev/null; then git archive refs/essai/modeles arome | tar -x -C "$T/public/d/modeles"; else echo "pas de cartes des modèles"; fi
-rm -rf public/essai && mkdir -p public && cp -r "$T/public" public/essai
+# plus de copie /essai/ : la page principale est la version d'essai (une seule copie, publication deux fois plus légère)
 # page principale = version d'essai (choix de Raph : le site n'est pas encore lancé officiellement)
-find public -mindepth 1 -maxdepth 1 ! -name essai -exec rm -rf {} +
+find public -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 cp -r "$T/public/." public/
 echo "page principale = version d'essai"
-echo "version d'essai : $(du -sh public/essai | cut -f1)"
+echo "site publié : $(du -sh public | cut -f1)"
