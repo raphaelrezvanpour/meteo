@@ -766,6 +766,33 @@ try:
     for b, B in BASSINS.items(): TAILLES[b] = dessine(f'{b}.webp', B['bbox'], 1200)
 except Exception as e: log('cartes :', e); traceback.print_exc(); ERREURS.append('cartes')
 
+# cartes zoomées : une par système en cours, fond seul (mer, terres, graticule), large autour de la trajectoire ;
+# la page y découpe sa fenêtre et dessine elle-même trajectoires, cône, territoires et noms (nets à toutes les tailles)
+def cadre_zoom(a):
+    lo_c = a['lo']; ramene = lambda lo: lo_c + ((lo - lo_c + 180) % 360 - 180)   # continuité autour de 180°
+    pts = [(x['la'], x['lo']) for x in a['passe'] if x.get('la') is not None and (not x.get('t') or x['t'] >= a['t'] - dt.timedelta(hours=84))]
+    pts += [(a['la'], a['lo'])] + [(x['la'], x['lo']) for x in a['prevu'] if x.get('la') is not None]
+    pts += [(t[1], t[2]) for t in TERRITOIRES if dist_km(a['la'], a['lo'], t[1], t[2]) < 2000]
+    las = [p[0] for p in pts]; los = [ramene(p[1]) for p in pts]
+    cx, cy = (min(los) + max(los)) / 2, (min(las) + max(las)) / 2
+    dlo, dla = max(56, max(los) - min(los) + 34), max(36, max(las) - min(las) + 24)
+    la0 = max(-72, cy - dla / 2); la1 = min(72, la0 + dla); la0 = la1 - dla
+    return [r2(cx - dlo / 2, 2), r2(la0, 2), r2(cx + dlo / 2, 2), r2(la1, 2)]
+def cone_geo(a, n_max=90):
+    g = a.get('cone')
+    if not g: return None
+    ring = g['coordinates'][0] if g['type'] == 'Polygon' else max((p[0] for p in g['coordinates']), key=len)
+    pas = max(1, math.ceil(len(ring) / n_max))
+    return [[r2(y, 2), r2(x, 2)] for x, y in ring[::pas]]
+ZOOMS = {}
+for a in ACT:
+    try:
+        bb = cadre_zoom(a); W_ = 1800; img, Hh = fond(bb, W_)
+        f_ = 'z_' + re.sub(r'[^A-Za-z0-9_-]', '', str(a['id'])) + '.webp'
+        Image.fromarray(img).save(os.path.join(SORTIE, f_), 'WEBP', quality=80, method=5)
+        ZOOMS[a['id']] = dict(carte=f_, bbox=bb, taille=[W_, Hh]); log(f'  carte zoomée {f_} {W_}×{Hh}')
+    except Exception as e: log('  zoom', a.get('nom'), ':', e)
+
 # ====================================================================== 5. état d'hier, quoi de neuf, textes
 ETATS = lit_json('etats.json', [])
 etat = dict(t=JOUR['maj'], actifs={a['id']: dict(nom=a['nom'], b=a['b'], v=a['vkt'], cat=categorie(a['vkt']), m=[m['territoire'] for m in a['menaces'] if m['niveau'] != 'surveiller']) for a in ACT},
@@ -921,7 +948,28 @@ def sortie_systeme(a):
              alerte={'Green': 'verte', 'Orange': 'orange', 'Red': 'rouge'}.get(a.get('alerte')), pays=a.get('pays'), source=a['src'], lien=a.get('url'))
     o['x'], o['y'] = xy(BBOX_MONDE, a['la'], a['lo'])
     if a['b'] in BASSINS: o['xb'], o['yb'] = xy(BASSINS[a['b']]['bbox'], a['la'], a['lo'])
+    try: o['cone_geo'] = cone_geo(a)
+    except Exception as e: log('cône', a.get('nom'), ':', e); o['cone_geo'] = None
+    o['zoom'] = ZOOMS.get(a['id'])
     return o
+
+def sur(f):
+    try: return f()
+    except Exception as e: log(f.__name__, ':', e); return None
+
+def dernier_systeme():
+    """le dernier système terminé (nos relevés, sinon la saison IBTrACS) : pour la page quand tout est calme"""
+    act = {a['id'] for a in ACT}; best = None
+    for k, p in PISTES.items():
+        if k in act or not p.get('pts'): continue
+        t = max(p['pts']); v = max(x[2] for x in p['pts'].values())
+        if best is None or t > best['fin']: best = dict(nom=p['nom'], bassin=p['b'], fin=t, vkt=v)
+    noms_act = {(a['nom'] or '').upper() for a in ACT}; fini = [t for t in TEMP3 if t['nom'] and t['nom'].upper() not in noms_act]
+    if best is None and fini:
+        t = max(fini, key=lambda t: (t['an'], t['ja']))
+        best = dict(nom=(t['nom'] or '').title() or None, bassin=t['b'], fin=None, vkt=t['v'])
+    if not best or not best['nom']: return None
+    return dict(nom=best['nom'], nom_complet=nom_complet(best['nom'], best['vkt'], best['bassin']), bassin=best['bassin'], fin=best['fin'], cat=categorie(best['vkt']), vent_kmh=kmh(best['vkt']))
 
 def sortie_bassin(b):
     B = BASSINS[b]; S = STATS.get(b, {})
@@ -955,6 +1003,7 @@ try:
                    phrase=(f'Depuis le 1er janvier : {fr(Sm["compte"]["tempetes"])} tempêtes nommées dans le monde, {compare(Sm["compte"]["tempetes"], Sm["normale_a_date"]["tempetes"])} '
                            f'({fr(Sm["normale_a_date"]["tempetes"])} en moyenne à cette date).') if Sm.get('compte') and Sm['normale_a_date']['tempetes'] is not None else None),
         neuf=NEUF[:4],
+        dernier=sur(dernier_systeme),
         categories=[dict(cat=c, nom=n, couleur=CAT_COUL[c], kmh=k) for c, n, k in [(-1, 'Dépression tropicale', 'moins de 63'), (0, 'Tempête tropicale', '63 à 118'), (1, 'Catégorie 1', '119 à 153'),
                     (2, 'Catégorie 2', '154 à 177'), (3, 'Catégorie 3', '178 à 208'), (4, 'Catégorie 4', '209 à 251'), (5, 'Catégorie 5', '252 et plus')]],
         ibtracs_jusqua=IB_FIN.strftime('%Y-%m-%d') if IB_FIN else None, erreurs=ERREURS,

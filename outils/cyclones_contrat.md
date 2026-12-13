@@ -14,6 +14,7 @@ Toute valeur peut être `null` si la source manque : la page doit alors masquer 
 | `monde` | objet | carte du monde et bilan de l'année civile |
 | `neuf` | liste (≤ 4) | « Quoi de neuf depuis hier » : `{t, x, c, id?}` (titre, détail, couleur, système concerné) |
 | `categories` | liste | légende : `{cat, nom, couleur, kmh}` de −1 (dépression) à 5 |
+| `dernier` | objet ou `null` | dernier système terminé : `{nom, nom_complet, bassin, fin (ISO ou null), cat, vent_kmh}` (état « aucun cyclone ») |
 | `ibtracs_jusqua` | `"2026-12-07"` | dernière date de l'archive IBTrACS (au-delà : nos relevés) |
 | `erreurs` | liste de textes | blocs en panne pendant ce calcul (diagnostic) |
 | `sources` | texte | à afficher en bas de page |
@@ -45,6 +46,8 @@ Toute valeur peut être `null` si la source manque : la page doit alors masquer 
 | `pays` | `"Philippines"` | pays proches selon GDACS (en français quand on connaît la traduction) |
 | `source`, `lien` | `"GDACS"`/`"NHC"`, URL | |
 | `x`, `y` / `xb`, `yb` | fractions | position sur `monde.webp` / sur la carte du bassin |
+| `cone_geo` | `[[la, lo], …]` ou `null` | contour du cône d'incertitude (≤ 90 points), dessiné par la page sur la carte zoomée |
+| `zoom` | `{carte: "z_<id>.webp", bbox, taille}` ou `null` | carte zoomée du système, fond seul (mer, terres, graticule), large autour de la trajectoire ; même projection que les cartes de bassin (bbox peut dépasser ±180°) |
 
 ## `territoires[]`
 `{nom, la, lo, bassin, etat, txt, x, y}` ; `etat` : `calme`, `à surveiller`, `menacé` ; `txt` : phrase quand ce n'est pas calme ; `x`, `y` sur `monde.webp`.
@@ -72,4 +75,5 @@ Toute valeur peut être `null` si la source manque : la page doit alors masquer 
 ## Cartes
 - `monde.webp` (1860 px) et `monde_hd.webp` (2800 px) : équirectangulaire −180…180, −50…55, sans correction d'aspect.
 - `<bassin>.webp` (1200 px) : équirectangulaire avec correction d'aspect au centre de la bbox.
+- `z_<id>.webp` (1800 px) : une par système en cours, même projection, sans rien de dessiné : la page y découpe sa fenêtre et pose trajectoires, cône, territoires et noms. Sans elle, la page recadre la carte du bassin.
 - Dessinés dans l'image : mer, terres, graticule, trajectoires passées (couleur de la catégorie), position actuelle (symbole tournant dans le sens de l'hémisphère), prévision (pointillés blancs), cône (voile blanc), territoires français (losanges jaunes). Les noms (systèmes, territoires) sont à poser par la page avec `x`/`y`.
