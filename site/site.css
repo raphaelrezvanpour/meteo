@@ -1185,5 +1185,5 @@ body:not(.cield) .nd-pm{left:12px;right:12px}
 /* neige au sol estimée et fourchettes entre modèles (page station, listes de jours) */
 .nsol{color:#1257C2;white-space:nowrap}
 .fq{color:var(--mu,#6B7684);font-weight:400;white-space:nowrap}
-small.fq{display:block;font-size:12px;margin-top:1px}
+small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(--mu)}
 .nsl{padding:8px 18px 14px;margin:0;line-height:1.45}
