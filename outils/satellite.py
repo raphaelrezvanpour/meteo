@@ -313,8 +313,9 @@ def ecrit_satn(f, P):
 # moyens et hauts (corrélation +0,4 à +0,7 ; e < 0,3 : visible 0,49-0,54, e > 0,85 : 0,62-0,72), bien mieux que l'écart IR 10,8 - 12,0 µm
 # (-0,25 à -0,4) ; EUMETView ne publie ni type de nuage ni épaisseur optique (GetCapabilities : 116 couches, aucune). Dans les cartes observées,
 # la part opaque 0,85 x (moyens + 0,6 hauts) x e s'ajoute au panneau 0 (épaisseur vue d'en haut, jamais moins que les nuages bas) :
-# même rendu que la prévision pour une même opacité (opacité moyenne France 0,66-0,67 contre 0,65-0,67 en prévision et 0,71-0,72 avant,
-# opaque à plus de 95 % sur 29-33 % de la carte contre 36-37 % en prévision et 47-49 % avant ; le 13/12 de 12 h à 14 h UTC).
+# rendu proche de la prévision (13/12, 12 h à 15 h UTC, AROME 09Z : opacité moyenne France 0,68 contre 0,65-0,67 en prévision et 0,71-0,72
+# avant ; opaque à plus de 95 % sur 30-33 % de la carte contre 36-37 % en prévision et 47-49 % avant ; corrélation au visible inchangée, 0,83-0,87).
+# Près des nuages bas (à moins de ~9 km, brouillard de nuit compris) rien ne change : sur 18 heures, aucun pixel de nuage bas moins opaque.
 BAS_E = .85                    # épaisseur donnée à un nuage moyen/haut opaque (ancienne règle du shader : nuages bas = 0,85 x panneau 1)
 def planck(T, lam=10.5e-6): return 1.191042e-16 / lam ** 5 / np.expm1(1.438777e-2 / (lam * np.asarray(T, 'f8')))
 def emissivite(c, bt):
@@ -501,6 +502,7 @@ def avance(tc, tr, dern):
     BTe = deplace(cv2.resize(np.nan_to_num(BT[til], nan=295.).astype('f4'), (FW, FH), interpolation=cv2.INTER_LINEAR), F, (tr - ei) / (10 * MIN), cv2.INTER_LINEAR)
     if DBG is not None: DBG.update(K0=K0, K=K, V=V, F=F, bt=bt, ts=ts, til=til, tcal=tcal, ei=ei, ec=ec, tb=tb, tr=tr, src=src)
     e0 = eps_base(tc); e = np.where(montagne(), e0, deplace(e0, F, (tr - tb) / (10 * MIN), cv2.INTER_LINEAR))   # suit les nuages moyens/hauts
+    e[cv2.dilate((K == 1).astype('u1'), np.ones((9, 9), 'u1')) > 0] = 1                                      # près des nuages bas estimés : comme avant
     f = f'satn/e{tr:%H%M}.webp'; ecrit_satn(f, [epaisseur(lo, mo, hi, up(e)), 255 - (255 - mo) * (255 - .6 * hi) / 255, np.clip((295 - BTe) * 3, 0, 255), up(V) * 255])
     tot, frs = fractions(c2, 1., 2.5); info.update(dt=round((tr - tb) / MIN, 1))
     log('estimation', iso(tr), f': base {iso(tc)}, flot {nom} {iso(tp)} -> {iso(til)}, déplacement {info["dt"]:+.0f} min à',

@@ -20,7 +20,7 @@ if RAPIDE:
     try:
         r = requests.get('https://raw.githubusercontent.com/raphaelrezvanpour/meteo/radar/radar.json', timeout=60); open(f'{OUT}/sat/radar.json', 'wb').write(r.content); log('radar.json', r.status_code, len(r.content))
     except Exception as e: log('radar.json', repr(e)[:150])
-    t0 = time.time(); p = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'satellite.py'), f'{OUT}/sat'], capture_output=True, text=True, timeout=600)
+    t0 = time.time(); p = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'satellite.py'), f'{OUT}/sat'], capture_output=True, text=True, timeout=600, env={**os.environ, 'SAT_LIMITE': '105', 'SAT_DIR': f'{OUT}/sat'})
     log(f'satellite.py ({time.time() - t0:.0f} s, code {p.returncode})'); log(p.stdout[-6000:]); log(p.stderr[-3000:])
     for f in ('radar.json', 'sat_base.npz', 'satn_fl_cache.npz'):
         try: os.remove(f'{OUT}/sat/{f}')
