@@ -13,7 +13,13 @@ def vide():
 def ifs_test():
     import montagne as M
     t0 = time.time(); now = dt.datetime.now(dt.timezone.utc); run = f'{now:%Y-%m-%dT%H}:00:00Z'
-    R = M.calcule(run, 0, M.Arome()); note('montagne (IFS seul) en', round(time.time() - t0), 's ; run IFS', R['ifs'], ';', R['heures'], 'heures')
+    REC = []; orig = M.abaisse; M.abaisse = lambda tp, vz, lim, h0: (REC.append((np.array(tp), np.array(vz))), orig(tp, vz, lim, h0))[1]
+    R = M.calcule(run, 0, M.Arome())
+    if REC:
+        tp = np.concatenate([a for a, _ in REC]); vz = np.concatenate([b for _, b in REC]); f = tp >= 1
+        note('vent à la limite (km/h) pendant les heures >= 1 mm/h : centiles 10/50/90', np.percentile(vz[f], [10, 50, 90]).round(0).tolist() if f.any() else '-', '; toutes heures', np.percentile(vz, [10, 50, 90]).round(0).tolist(),
+             '; histogramme 0-10-20-30-40-60+ :', np.histogram(vz[f], [0, 10, 20, 30, 40, 60, 999])[0].tolist() if f.any() else '-', '; pluie >= 1,5 mm/h :', int((tp >= 1.5).sum()), '>= 2 :', int((tp >= 2).sum()))
+    note('montagne (IFS seul) en', round(time.time() - t0), 's ; run IFS', R['ifs'], ';', R['heures'], 'heures')
     n_h = n_p = n_lb = 0; L = []
     for s in R['stations']:
         lb, lim, r = np.array(s['lb']), np.array(s['lim']), np.array(s['r'][1]); n_h += len(lb); n_p += int((r >= 1).sum()); k = np.where(lb >= 0)[0]; n_lb += len(k)
