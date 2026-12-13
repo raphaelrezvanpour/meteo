@@ -1179,8 +1179,8 @@ function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
   useEffect(() => { document.body.classList.add('cield'); return () => document.body.classList.remove('cield'); }, []);
   return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vd-carte"/></${CielM}>
-    <div class="vd-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${TrioM} c=${c} quatre/>
-      <${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
+    <div class="vd-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
+      <${TrioM} c=${c} quatre/>
       <div class="vd-bas vd-bas1"><${SeptM} S=${S} c=${c}/></div><${BasAccueil} setL=${setL}/></div>`;
 }
 
