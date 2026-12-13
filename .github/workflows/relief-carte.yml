@@ -1,8 +1,8 @@
 name: Relief de la carte (une fois)
-# Manuel : calcule outils/relief_carte.npz (altitude du terrain sur la grille des cartes) et le dépose comme artefact, sans rien publier.
+# Manuel : calcule outils/relief_carte.npz (altitude du terrain sur la grille des cartes) et l'ajoute à la branche essai (fichier fixe, une seule fois).
 on: workflow_dispatch
 permissions:
-  contents: read
+  contents: write
 jobs:
   relief:
     runs-on: ubuntu-latest
@@ -14,5 +14,6 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -q numpy requests pillow
       - run: python outils/relief_carte.py
-      - uses: actions/upload-artifact@v4
-        with: { name: relief_carte, path: outils/relief_carte.npz }
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add outils/relief_carte.npz && git commit -qm "Relief de la carte (altitude du terrain, grille des cartes de pluie)" && git push -q origin HEAD:essai
