@@ -15,6 +15,7 @@ jobs:
       - run: pip install -q numpy requests
       - run: |
           git fetch -q --depth 1 origin historique && git archive FETCH_HEAD appr/_stations.json | tar -x
-          python outils/poids_om_test.py
-      - uses: actions/upload-artifact@v4
+          UN_SUR=8 JOURS=60 MAX_MIN=35 python outils/poids_om_test.py
+      - if: always()
+        uses: actions/upload-artifact@v4
         with: { name: poids-om, path: poids_om/ }
