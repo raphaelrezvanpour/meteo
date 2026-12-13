@@ -25,18 +25,25 @@ def nebu(K, V):
 def pt(x, la, lo): j, i = ij(la, lo); return float(np.mean(x[max(0, j - 1):j + 2, max(0, i - 1):i + 2]))
 nett = lambda m: cv2.medianBlur(m.astype('u1'), 5) > 0
 
-def variante(d, delta, prot_bas):
-    """IR utilisé en détection de changement : nuage ajouté seulement où l'IR s'est refroidi de plus de delta K (et passe sous le seuil),
-    retiré seulement où il s'est réchauffé de plus de delta K (et passe au-dessus) ; prot_bas : un nuage bas / brouillard n'est jamais retiré."""
-    K0, F, bt, til, tcal, ec, ei, tr, V, thr, ts, src = (d[k] for k in ('K0', 'F', 'bt', 'til', 'tcal', 'ec', 'ei', 'tr', 'V', 'thr', 'ts', 'src'))
-    tb = ec; K = K0
+def seuil(bt, nuage, V, ts):
+    """(ancienne méthode, copie) seuil nuage / clair calé pixel par pixel sur le masque"""
+    w = cv2.GaussianBlur(V.astype('f4'), (0, 0), 15) + 1e-6; best = bd = None
+    for dd in range(-2, 21, 2):
+        acc = cv2.GaussianBlur((((bt < ts - dd) == nuage) & V).astype('f4'), (0, 0), 15) / w - .002 * abs(dd - 6)
+        if best is None: best, bd = acc, np.full(acc.shape, dd, 'f4')
+        else: m = acc > best; best = np.where(m, acc, best); bd = np.where(m, dd, bd)
+    return ts - bd
+
+def ancien(d):
+    """Ancienne estimation (avant le 13/12 après-midi) : masque mis à jour par l'infrarouge (seuil calé), puis tout déplacé."""
+    K0, F, bt, til, tcal, ec, ei, tr, V, ts, src = (d[k] for k in ('K0', 'F', 'bt', 'til', 'tcal', 'ec', 'ei', 'tr', 'V', 'ts', 'src'))
+    nuage = K0 > 0; thr = seuil(bt[tcal], nuage, V, ts); K, tb = K0, ec
     if ei - ec >= 4 * MIN and abs(ei - tr) < abs(ec - tr) - 3 * MIN:
         A = S.deplace(K0, F, (ei - ec) / (10 * MIN))
-        bc = S.deplace(bt[tcal].astype('f4'), F, (ei - S.eff(tcal, src)) / (10 * MIN), cv2.INTER_LINEAR); dl = bt[til] - bc; cnew = bt[til] < thr
-        ap = nett(cnew & (dl < -delta)) & V; dis = nett(~cnew & (dl > delta)) & V
-        prof = ts - bt[til]; kir = np.where(prof < 15, 1, np.where(prof > 40, 3, 2)).astype('u1')
-        K2 = A.copy(); rem = dis & (K2 > 0) & ((K2 != 1) if prot_bas else True); K2[rem] = 0; na = ap & (K2 == 0); K2[na] = kir[na]
-        K, tb = K2, ei
+        ccal = S.deplace((bt[tcal] < thr).astype('u1'), F, (ei - S.eff(tcal, src)) / (10 * MIN)) > 0; cnew = bt[til] < thr
+        ap, dis = nett(cnew & ~ccal) & V, nett(~cnew & ccal) & V; prof = ts - bt[til]
+        kir = np.where(prof < 15, 1, np.where(prof > 40, 3, 2)).astype('u1')
+        K2 = A.copy(); K2[dis] = 0; na = ap & (K2 == 0); K2[na] = kir[na]; rc = (K2 == 1) & cnew & (prof > 30); K2[rc] = kir[rc]; K, tb = K2, ei
     return S.deplace(K, F, (tr - tb) / (10 * MIN))
 
 def png(nom, K, crop=None, marque=True):
@@ -54,7 +61,7 @@ def chantier1():
     if not cas: return
     S.base = lambda tc: (lambda c: (S.classes(c), c['valide']))(S.champs_merc(tc))       # sans fichier sat_base.npz partagé
     with ThreadPoolExecutor(6) as ex: list(ex.map(lambda t: _try(S.champs_merc, t), sorted({t for tc in cas for t in (tc, tc + 15 * MIN)})))
-    EST = ['persistance', 'deplacement', 'actuel', 'chgt3_protbas', 'chgt5_protbas', 'chgt3']
+    EST = ['persistance', 'deplacement', 'ancien', 'nouveau']
     R = {e: {z: [] for z in list(ZONES) + list(PTS)} for e in EST}
     import threading
     class TL(dict):
@@ -73,12 +80,11 @@ def chantier1():
         K1, V1 = S.classes(c1), c1['valide']
         d = DD.get(tc)
         if not d: continue
-        np.savez_compressed(f'{OUT}/cas_{tc:%d%H%M}.npz', K0=d['K0'], K=d['K'], V=d['V'], F=d['F'].astype('f4'), K1=K1, V1=V1, btil=d['bt'][d['til']].astype('f4'),
-                            btcal=d['bt'][d['tcal']].astype('f4'), thr=d['thr'].astype('f4'), ts=d['ts'].astype('f4'),
-                            t=[S.iso(x) for x in (tc, tr, d['til'], d['tcal'], d['ec'], d['ei'])], src=d['src'])
         V = d['V'] & V1; ec = d['ec']
-        E = {'persistance': d['K0'], 'deplacement': S.deplace(d['K0'], d['F'], (tr - ec) / (10 * MIN)), 'actuel': d['K'],
-             'chgt3_protbas': variante(d, 3, True), 'chgt5_protbas': variante(d, 5, True), 'chgt3': variante(d, 3, False)}
+        E = {'persistance': d['K0'], 'deplacement': S.deplace(d['K0'], d['F'], (tr - ec) / (10 * MIN)), 'ancien': ancien(d), 'nouveau': d['K']}
+        np.savez_compressed(f'{OUT}/cas_{tc:%d%H%M}.npz', K0=d['K0'], K=d['K'], Ka=E['ancien'], V=d['V'], F=d['F'].astype('f4'), K1=K1, V1=V1, btil=d['bt'][d['til']].astype('f4'),
+                            btcal=d['bt'][d['tcal']].astype('f4'), ts=d['ts'].astype('f4'),
+                            t=[S.iso(x) for x in (tc, tr, d['til'], d['tcal'], d['ec'], d['ei'])], src=d['src'])
         nv = nebu(K1, V1)
         p(f'\n== masque {S.iso(tc)} -> estimé {S.iso(tr)} (source {d["src"]}, IR {S.iso(d["til"])}, calage {S.iso(d["tcal"])}) ; réel suivant {S.iso(t1)} : '
           f'nuageux {100 * (K1 > 0)[V].mean():.1f} %')
@@ -92,11 +98,9 @@ def chantier1():
             p(f'  {k:14s} {" ; ".join(s)} ; Chartreuse {100 * pt(ne, *PTS["St-Pierre-de-Chartreuse"]):.0f} % (réel suivant {100 * pt(nv, *PTS["St-Pierre-de-Chartreuse"]):.0f} %,'
               f' base {100 * pt(nebu(d["K0"], d["V"]), *PTS["St-Pierre-de-Chartreuse"]):.0f} %)')
         # détail au point
-        j, i = ij(*PTS['St-Pierre-de-Chartreuse']); sl = (slice(j - 2, j + 3), slice(i - 2, i + 3)); bt = d['bt']
-        p(f'  Chartreuse 5x5 : base {d["K0"][sl].ravel().tolist()} réel+15 {K1[sl].ravel().tolist()} actuel {d["K"][sl].ravel().tolist()}')
-        p(f'    BT calage {bt[d["tcal"]][j, i]:.1f} BT IR {bt[d["til"]][j, i]:.1f} seuil {d["thr"][j, i]:.1f} surface {d["ts"][j, i]:.1f} K ; flot {d["F"][j, i].round(2).tolist()} px/10 min')
+
         if tc.hour == 10 and tc.minute == 30 or os.environ.get('IMAGES') == '1':
-            for k in ('persistance', 'actuel', 'chgt3_protbas'): png(f'{tc:%d%H%M}_{k}', E[k], ALP)
+            for k in ('persistance', 'ancien', 'nouveau'): png(f'{tc:%d%H%M}_{k}', E[k], ALP)
             png(f'{tc:%d%H%M}_reel_suivant', K1, ALP)
     p('\n== BILAN (moyennes sur les cas : biais et erreur absolue de la nébulosité estimée contre la vraie image suivante, en points de %)')
     for k in EST:
@@ -176,9 +180,17 @@ def chantier2():
         Image.fromarray(np.hstack(panneaux)).save(f'{OUT}/neige_{t:%d%H%M}.png')
     p('\n== BILAN neige : (heure, px sans sommet ≥ 1 000 m, retirés N1, retirés N2)', BIL)
 
+def neige_prod():
+    """Chemin de production : champs() sur les deux grilles, avec la règle neige_sol (journal)."""
+    for t in [fiso(x) for x in (os.environ.get('NEIGE_PROD') or '').split(',') if x.strip()]:
+        for g_, nom in ((S.GMERC, 'Mercator'), (S.G4326, 'sat.webp')):
+            t1 = time.time()
+            try: c = S.champs(t, g_); p(f'production {S.iso(t)} {nom} : {c["txt"]} ({time.time() - t1:.0f} s)')
+            except Exception as e: p(f'production {S.iso(t)} {nom} : erreur {e!r}'[:200])
+
 if __name__ == '__main__':
     t0 = time.time()
-    for f in (chantier1, chantier2):
+    for f in (chantier1, chantier2, neige_prod):
         try: f()
         except Exception as e:
             import traceback; traceback.print_exc()

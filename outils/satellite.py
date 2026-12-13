@@ -7,9 +7,9 @@
   3 = 255 si donnée valide. satn/flux.webp (sat.json « nuages_fl ») : mouvement des nuages entre échéances consécutives (estimée comprise),
   une tuile par intervalle au format de flux.webp de la prévision (outils/mouvement.py).
 - sat/<HHMM>.webp : 12 images d'affichage brutes (le jour Geo Colour MTG, la nuit infrarouge 10,5 µm MTG en niveaux de gris).
-- Nuages « estimés » à l'heure de la dernière image radar (radar/radar.json, calculé juste avant) : le dernier masque nuageux MSG est
-  mis à jour par l'infrarouge MTG s'il est plus récent (seuil nuage / clair calé pixel par pixel sur le masque), puis déplacé selon le
-  mouvement des nuages entre les deux dernières images IR (flot optique). -> satn/e<HHMM>.webp (entrée « estime » de la liste nuages) ;
+- Nuages « estimés » à l'heure de la dernière image radar (radar/radar.json, calculé juste avant) : le dernier masque nuageux MSG, déplacé
+  selon le mouvement des nuages entre les deux dernières images IR (flot optique), sauf en montagne (image réelle gardée) ; les nuages bas
+  restent aussi là où ils étaient (estime_classes). -> satn/e<HHMM>.webp (entrée « estime » de la liste nuages) ;
   sat.webp est remplacé par l'estimation (sat.json : t = image réelle, t_estime = heure estimée). sat.json « retards » : retard (min)
   de chaque produit (dernière date annoncée par EUMETView, ou servie un pas plus tard) au moment du passage ; « radar » : idem.
   Heures EUMETSAT = début du balayage ; la France est balayée ~11 min (MSG, 15 min) ou ~8 min (MTG, 10 min) plus tard (DECAL).
@@ -180,6 +180,51 @@ def brouillard_nuit(a):
     d = (a[..., 3] > 0) & (g >= r - 5) & (g > 115) & (b < g + 20)
     return d & (cv2.GaussianBlur(d.astype('f4'), (0, 0), 3) > .7)
 
+NEIGE_Z, NEIGE_SOLEIL, NEIGE_DT = 1000, 10, 3
+def bt_grille(t, g):
+    """Infrarouge 10,5 µm MTG (K) sur la grille g : image de t (pas de 10 min), sinon jusqu'à 30 min avant (comme satn) ; None si aucune."""
+    tm = t - dt.timedelta(minutes=t.minute % 10); b = None
+    for k in (0, 10, 20, 30):
+        try: b = ir_plein(tm - dt.timedelta(minutes=k)); break
+        except Exception: pass
+    if b is None: return None
+    b = cv2.resize(b.astype('f4'), (FW // 2, FH // 2), interpolation=cv2.INTER_AREA)
+    return b if g is GMERC or g.crs == 'EPSG:3857' else vers_4326(b)
+
+def sol_attendu(bt, clair, Z, s):
+    """Température IR attendue du sol clair À LA MÊME ALTITUDE : moyenne locale (écart type s pixels, ~25 km) des pixels clairs de la tranche
+    d'altitude (± 250 m) ; NaN là où il n'y a pas assez de sol clair comparable (rien ne peut alors être prouvé)."""
+    T = np.full(Z.shape, np.nan, 'f4'); b0 = np.nan_to_num(bt); ok = clair & np.isfinite(bt)
+    for zk in range(NEIGE_Z - 200, 4800, 200):
+        band = np.abs(Z - zk) <= 100
+        if not band.any(): continue
+        v, wt = moy_locale(b0, ok & (np.abs(Z - zk) <= 250), s); T[band] = np.where(wt[band] >= .02, v[band], np.nan)
+    return T
+
+def neige_sol(t, g, nuage, z, valide, mer):
+    """Pixels « nuage » du masque, sans hauteur de sommet, où la NEIGE AU SOL est prouvée ; tout le reste est gardé (un brouillard ou un nuage
+    bas ne doit jamais disparaître). Il faut TOUT à la fois : relief ≥ 1 000 m ; soleil ≥ 10° ; couleur de neige (cyan) dans l'image couleurs
+    naturelles MSG (la neige absorbe à 1,6 µm ; un brouillard ou un nuage d'eau y reste blanc) ; infrarouge pas plus de 3 K sous le sol clair
+    de même altitude alentour (un nuage, même bas, y est souvent plus froid ; le test IR seul ne suffit pas : brouillard et sol ont la même
+    température) ; à plus de ~5 km d'un nuage bas avéré (sommet < 2 500 m) ou d'un nuage sans sommet sous 1 000 m (bord de mer de nuages).
+    Essai du 12-13/12 : 0 à 0,15 % de la carte retiré, jamais sous 1 000 m, rien la nuit ni au crépuscule."""
+    rien = np.zeros_like(nuage)
+    try:
+        Z = relief(g); cand = nuage & np.isnan(z) & (Z >= NEIGE_Z)
+        if not cand.any(): return rien
+        cand &= hauteur_soleil(eff(t, 'msg_fes:clm'), g.lat[:, None], g.lon[None, :]) >= NEIGE_SOLEIL
+        if not cand.any(): return rien
+        a, _ = getmap('msg_fes:rgb_natural', t, g); R, B = a[..., 0].astype('f4'), a[..., 2].astype('f4')
+        cand &= (a[..., 3] > 0) & (B > 90) & (R < .65 * B)
+        if not cand.any(): return rien
+        bt = bt_grille(t, g)
+        if bt is None: return rien
+        px = abs(float(g.lon[1] - g.lon[0])); dT = bt - sol_attendu(bt, valide & ~nuage & ~mer, Z, 10 * .03 / px)
+        cand &= np.isfinite(dT) & (dT >= -NEIGE_DT)
+        r = max(2, round(2 * .03 / px)); pres = cv2.dilate(((nuage & (z < BAS)) | (nuage & np.isnan(z) & (Z < NEIGE_Z))).astype('u1'), np.ones((2 * r + 1, 2 * r + 1), 'u1')) > 0
+        return cand & ~pres
+    except Exception as e: log('neige au sol', iso(t), repr(e)[:150]); return rien
+
 _REL = {}
 def relief(g):
     """Altitude du terrain (m) sur la grille g (outils/relief_carte.npz, grille des cartes, Mercator), 0 si absente."""
@@ -212,10 +257,9 @@ def champs(t, g, nom=''):
     except Exception as e: log('cth', repr(e)[:200]); h = bh = None
     nuage, valide, mer = decode_clm(a)
     z = decode_cth(h) if h is not None else np.full(nuage.shape, np.nan, 'f4')
-    # « nuage » du masque sans hauteur de sommet : on le GARDE toujours (compté moyen). Essai du 13/12 : ~1 % de la carte, aux trois quarts sous
-    # 1 000 m, vu 6 à 13 °C plus froid que le sol -> de vrais nuages bas, pas de la neige au sol. Une règle plus fine (infrarouge = température
-    # du sol en montagne) pourra s'ajouter ; en attendant, ne jamais faire disparaître un brouillard ou un nuage bas passe avant tout.
-    sans = np.zeros_like(nuage)
+    # « nuage » du masque sans hauteur de sommet : GARDÉ (compté moyen), sauf là où la neige au sol est prouvée (neige_sol) ; ne jamais faire
+    # disparaître un brouillard ou un nuage bas passe avant tout (essai du 13/12 : 0,5 à 1,3 % de la carte, dont les deux tiers sous 1 000 m)
+    sans = neige_sol(t, g, nuage, z, valide, mer) if h is not None else np.zeros_like(nuage)
     nuage = nuage & ~sans
     bas = nuage & (z < BAS); haut = nuage & (z >= HAUT); moyen = nuage & ~bas & ~haut     # (sommet inconnu seulement si cth manque : moyen)
     nuit = hauteur_soleil(t, g.lat[:, None], g.lon[None, :]) < -5; ajout = np.zeros_like(nuage); f = None     # sous -5° : 3,9 µm plus éclairé
@@ -231,7 +275,7 @@ def champs(t, g, nom=''):
     nv = max(1, valide.sum())
     return dict(nuage=nuage, bas=bas, moyen=moyen, haut=haut, valide=valide, mer=mer, z=z, nuit=float(nuit.mean()), nuit_g=float(ajout.sum() / nv), fog_ok=f is not False,
                 txt=f'nuageux {100 * nuage.sum() / nv:.0f} %, bas {100 * bas.sum() / nv:.0f} %, moyens {100 * moyen.sum() / nv:.0f} %, hauts {100 * haut.sum() / nv:.0f} %, '
-                    f'nuage sans sommet écarté {100 * sans.sum() / nv:.1f} %, valide {100 * valide.mean():.0f} %, nuit {100 * nuit.mean():.0f} % (brouillard ajouté {100 * ajout.sum() / nv:.1f} %)')
+                    f'neige au sol prouvée (nuage sans sommet retiré) {100 * sans.sum() / nv:.2f} %, valide {100 * valide.mean():.0f} %, nuit {100 * nuit.mean():.0f} % (brouillard ajouté {100 * ajout.sum() / nv:.1f} %)')
 
 champs_merc = lambda t: memo(('champs', iso(t)), champs, t, GMERC)
 
@@ -370,15 +414,26 @@ def surface(bt, clair):
     v1, w1 = moy_locale(bt, clair, 8); v2, w2 = moy_locale(bt, clair, 40); v2 = np.where(w2 > 1e-3, v2, g); a = np.clip(w1 / .05, 0, 1)
     return a * np.where(w1 > 1e-6, v1, v2) + (1 - a) * v2
 
-def seuil(bt, nuage, V, ts):
-    """Seuil nuage / clair calé pixel par pixel : écart d à la surface attendue (-2 à 20 K) qui reproduit le mieux le masque nuageux alentour
-    (~35 km), avec une légère préférence pour 6 K là où plusieurs écarts conviennent."""
-    w = cv2.GaussianBlur(V.astype('f4'), (0, 0), 15) + 1e-6; best = bd = None
-    for d in range(-2, 21, 2):
-        acc = cv2.GaussianBlur((((bt < ts - d) == nuage) & V).astype('f4'), (0, 0), 15) / w - .002 * abs(d - 6)
-        if best is None: best, bd = acc, np.full(acc.shape, d, 'f4')
-        else: m = acc > best; best = np.where(m, acc, best); bd = np.where(m, d, bd)
-    return ts - bd, bd
+_MONT = []
+def montagne():
+    """Relief tourmenté (grille 750 x 469) : au moins 800 m d'écart d'altitude à ~14 km alentour (13 % de la grille : Alpes, Pyrénées, Corse,
+    Massif central, Jura, Vosges...)."""
+    if not _MONT:
+        Z = relief(GMERC); k = np.ones((13, 13), 'u1'); _MONT.append((cv2.dilate(Z, k) - cv2.erode(Z, k)) >= 800)
+    return _MONT[0]
+
+def estime_classes(K, F, f):
+    """Classes de nuages estimées f x 10 min après le masque K, avec le flot F. Essai sur 42 cas (12-13/12/2026, outils/sat_estime_test.py),
+    contre l'image réelle suivante : l'ancienne méthode (masque mis à jour par l'infrarouge puis tout déplacé) exagérait en montagne
+    (Saint-Pierre-de-Chartreuse +5 points en moyenne, jusqu'à 37 % -> 76 % le 13/12 à 10 h 40 pour 37 % en réalité) et effaçait plus souvent
+    les nuages bas (19 % des pixels de nuages bas réels vus clairs dans les Alpes, 12,5 % en France). D'où :
+    - en montagne (relief tourmenté) : dernière image réelle telle quelle (nuages accrochés au relief : le flot, mesuré sur les nuages qui
+      bougent, ne s'y applique pas ; Alpes : erreur moyenne 9,6 points contre 10,8) ;
+    - ailleurs : nuages moyens et hauts déplacés ; nuages bas déplacés ET gardés là où ils étaient (un brouillard ne disparaît jamais d'une
+      estimation : nuages bas réels vus clairs 8 % au lieu de 12,5 %) ; plus de mise à jour par l'infrarouge (elle dégradait le résultat)."""
+    mh = deplace(np.where(K >= 2, K, 0).astype('u1'), F, f); bas = K == 1
+    bas = bas | (deplace(bas.astype('u1'), F, f) > 0)
+    return np.where(montagne(), K, np.where(mh > 0, mh, np.where(bas, 1, 0))).astype('u1')
 
 DBG = None                     # essais (outils/sat_estime_test.py) : dict où avance() dépose ses champs intermédiaires
 RSS = 'msg_rss:rgb_microphysics_nrt'
@@ -412,38 +467,20 @@ def avance(tc, tr, dern):
     if tcal not in BT: tcal = til
     gw, gh = FW // 2, FH // 2; dn = lambda b: cv2.resize(np.nan_to_num(b, nan=290.), (gw, gh), interpolation=cv2.INTER_AREA)
     bt = {t: dn(BT[t]) for t in BT}; nuage = K > 0; Vc = V & np.isfinite(cv2.resize(BT[tcal], (gw, gh), interpolation=cv2.INTER_NEAREST))
-    ts = surface(bt[tcal], Vc & ~nuage); thr, dd = seuil(bt[tcal], nuage, Vc, ts)
-    acc = lambda b, th: 100 * float(((b < th) == nuage)[Vc].mean())
-    mer = Vc & ~nuage & (bt[tcal] > np.nanpercentile(bt[tcal], 90))
-    log(f'estimation : {nom} ({src}), accord avec le masque', iso(tc), ':', ', '.join(f'{iso(t)} {acc(bt[t], ts - 6):.1f} %' for t in sorted(bt)), '(seuil fixe 6 K) ;',
-        f'{iso(tcal)} seuil calé {acc(bt[tcal], thr):.1f} % (écart médian {np.median(dd[Vc]):.0f} K) ; BT p1/p50/p99 {np.percentile(bt[tcal][Vc], 1):.0f}/{np.percentile(bt[tcal][Vc], 50):.0f}/'
-        f'{np.percentile(bt[tcal][Vc], 99):.0f} K, surface claire la plus chaude (mer) {np.median(bt[tcal][mer]) if mer.any() else float("nan"):.1f} K')
+    ts = surface(bt[tcal], Vc & ~nuage)
     z = lambda b: np.clip((ts - b + 2) / 70, 0, 1); F = flot(z(bt[tp]), z(bt[til]))     # 0 = surface attendue, 1 = 68 K plus froid
     km = 22.5 / gw * 111.2 * math.cos(math.radians(46)); vit = np.hypot(F[..., 0], F[..., 1]) * km * 6
-    info = dict(base=iso(tc), ir=None, source=src, vitesse=round(float(np.median(vit[nuage & V])), 1) if (nuage & V).any() else None)
-    tb = ec
-    if ei - ec >= 4 * MIN and abs(ei - tr) < abs(ec - tr) - 3 * MIN:             # IR plus récent que le masque et plus proche du radar : mise à jour
-        f1 = (ei - ec) / (10 * MIN); A = deplace(K, F, f1)
-        ccal = deplace((bt[tcal] < thr).astype('u1'), F, (ei - eff(tcal, src)) / (10 * MIN)) > 0; cnew = bt[til] < thr
-        nett = lambda m: cv2.medianBlur(m.astype('u1'), 5) > 0                   # changements isolés ignorés
-        ap, dis = nett(cnew & ~ccal) & V, nett(~cnew & ccal) & V; prof = ts - bt[til]
-        kir = np.where(prof < 15, 1, np.where(prof > 40, 3, 2)).astype('u1')      # nuage peu froid = bas ; très froid = haut
-        K2 = A.copy(); K2[dis] = 0; na = ap & (K2 == 0); K2[na] = kir[na]
-        rc = (K2 == 1) & cnew & (prof > 30); K2[rc] = kir[rc]                     # nuage bas recouvert par un nuage froid
-        nv = max(1, V.sum())
-        log('estimation :', nom, iso(til), f'({(ei - ec) / MIN:.0f} min après le masque) : apparus {100 * na.sum() / nv:.1f} %, disparus {100 * (dis & (A > 0)).sum() / nv:.1f} %, '
-            f'bas recouverts {100 * rc.sum() / nv:.1f} %, nuageux {100 * (A > 0)[V].mean():.0f} % -> {100 * (K2 > 0)[V].mean():.0f} %')
-        K, tb, info['ir'] = K2, ei, iso(til)
-    f2 = (tr - tb) / (10 * MIN); K = deplace(K, F, f2)
+    info = dict(base=iso(tc), source=src, vitesse=round(float(np.median(vit[nuage & V])), 1) if (nuage & V).any() else None)
+    tb = ec; K = estime_classes(K0, F, (tr - tb) / (10 * MIN))
     c2 = dict(nuage=K > 0, bas=K == 1, moyen=K == 2, haut=K == 3, valide=V); up = lambda x: cv2.resize(x.astype('f4'), (FW, FH), interpolation=cv2.INTER_LINEAR)
     _, fr = fractions(c2, 1.5, 4); lo, mo, hi = (up(fr[k]) * 255 for k in ('bas', 'moyen', 'haut'))
     BTe = deplace(cv2.resize(np.nan_to_num(BT[til], nan=295.).astype('f4'), (FW, FH), interpolation=cv2.INTER_LINEAR), F, (tr - ei) / (10 * MIN), cv2.INTER_LINEAR)
-    if DBG is not None: DBG.update(K0=K0, K=K, V=V, F=F, bt=bt, thr=thr, ts=ts, til=til, tcal=tcal, ei=ei, ec=ec, tb=tb, tr=tr, src=src)
+    if DBG is not None: DBG.update(K0=K0, K=K, V=V, F=F, bt=bt, ts=ts, til=til, tcal=tcal, ei=ei, ec=ec, tb=tb, tr=tr, src=src)
     f = f'satn/e{tr:%H%M}.webp'; ecrit_satn(f, [lo, 255 - (255 - mo) * (255 - .6 * hi) / 255, np.clip((295 - BTe) * 3, 0, 255), up(V) * 255])
     tot, frs = fractions(c2, 1., 2.5); info.update(dt=round((tr - tb) / MIN, 1))
-    log('estimation', iso(tr), f': base {iso(tc)}', f'+ {nom} {info["ir"]}' if info['ir'] else f'({nom} {iso(til)} pas plus utile)', f', déplacement {info["dt"]:+.0f} min à',
+    log('estimation', iso(tr), f': base {iso(tc)}, flot {nom} {iso(tp)} -> {iso(til)}, déplacement {info["dt"]:+.0f} min à',
         f'{info["vitesse"]} km/h (médiane), nuageux {100 * c2["nuage"][V].mean():.0f} %, bas {100 * c2["bas"][V].mean():.0f} %, en {time.time() - t0:.0f} s')
-    return dict(t=iso(tr), f=f, estime=True, base=iso(tc), **({'ir': info['ir'], 'source': src} if info['ir'] else {})), (tot, frs['bas']), info
+    return dict(t=iso(tr), f=f, estime=True, base=iso(tc)), (tot, frs['bas']), info
 
 def flux_nuages(nu):
     """Mouvement des nuages entre échéances consécutives de la liste nuages (estimée comprise) -> satn/flux.webp, len(nuages)-1 tuiles empilées
