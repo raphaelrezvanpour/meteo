@@ -214,8 +214,11 @@ def neige_sol(t, g, nuage, z, valide, mer):
         if not cand.any(): return rien
         cand &= hauteur_soleil(eff(t, 'msg_fes:clm'), g.lat[:, None], g.lon[None, :]) >= NEIGE_SOLEIL
         if not cand.any(): return rien
-        a, _ = getmap('msg_fes:rgb_natural', t, g); R, B = a[..., 0].astype('f4'), a[..., 2].astype('f4')
-        cand &= (a[..., 3] > 0) & (B > 90) & (R < .65 * B)
+        if reste() < 40: log('neige au sol', iso(t), ': plus le temps, nuages sans sommet gardés'); return rien
+        a = memo(('nat', iso(t)), lambda: getmap('msg_fes:rgb_natural', t, GMERC)[0]).astype('f4')       # une seule image pour les deux grilles
+        if not (g is GMERC or g.crs == 'EPSG:3857'): a = np.dstack([vers_4326(a[..., k]) for k in range(4)])
+        R, B = a[..., 0], a[..., 2]; cand &= np.nan_to_num(a[..., 3]) > 0
+        cand &= (B > 90) & (R < .65 * B)
         if not cand.any(): return rien
         bt = bt_grille(t, g)
         if bt is None: return rien
