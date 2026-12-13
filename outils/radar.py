@@ -17,6 +17,17 @@ def paquet():
     t = tarfile.open(fileobj=io.BytesIO(gzip.decompress(r.content)))
     return {os.path.basename(m.name): t.extractfile(m).read() for m in t.getmembers() if m.isfile() and 'IPRN20' in m.name}
 
+def dernier():
+    """Dernière lame d'eau 5 min seule (API Ciblée Radar) : le paquet ne regroupe les images que par quart d'heure (jusqu'à ~18 min de retard)."""
+    K_ = os.environ['METEOFRANCE_CLE']
+    try:
+        r = requests.get('https://public-api.meteofrance.fr/public/DPRadar/v1/mosaiques/METROPOLE/observations/LAME_D_EAU/produit', params={'maille': 500}, headers={'apikey': K_}, timeout=60)
+        r.raise_for_status(); b = r.content
+        if b[:2] == b'\x1f\x8b': b = gzip.decompress(b)
+        if b[:4] != b'\x89HDF': raise RuntimeError(f'format inattendu {b[:8]!r} ({r.headers.get("content-type")})')
+        return {'dernier.h5': b}
+    except Exception as e: print('radar dernière image : indisponible', repr(e)[:160], flush=True); return {}
+
 _IX = {}
 def index(f):
     """Pour chaque pixel de la carte : ligne et colonne dans la grille radar (stéréographique polaire, 500 m)."""
@@ -109,7 +120,7 @@ def flux_radar(B):
     print('mouvement radar en', round(time.time() - t0, 1), 's', flush=True); return r
 
 def main():
-    t0 = time.time(); P = paquet()
+    t0 = time.time(); P = paquet(); P.update(dernier())
     for n, b in sorted(P.items()):
         t, w, part = image(b); f = f'{D}/{t:%Y%m%d%H%M}.webp'
         if not os.path.exists(f): open(f, 'wb').write(w); print('radar', t.isoformat(), round(len(w) / 1e3), 'ko, pluie sur', round(100 * part, 1), '% de la carte', flush=True)
