@@ -9,7 +9,9 @@ if os.path.isdir('sortie/c'): shutil.copytree('sortie/c', 'public/d/c', dirs_exi
 if os.path.isdir('sortie/s'): shutil.copytree('sortie/s', 'public/d/s', dirs_exist_ok=True)
 if os.path.exists('sortie/montagne.json'): shutil.copy('sortie/montagne.json', 'public/d')
 else:     # en cas de panne, on garde la dernière prévision de neige publiée
-    import requests; q = requests.get('https://raphaelrezvanpour.github.io/meteo/d/montagne.json', timeout=60); q.ok and open('public/d/montagne.json', 'wb').write(q.content)
+    import requests; q = requests.get('https://raphaelrezvanpour.github.io/meteo/d/montagne.json', timeout=60)
+    try: json.loads(q.content); q.ok and len(q.content) > 1000 and open('public/d/montagne.json', 'wb').write(q.content)   # jamais de copie vide (GitHub Pages en sert parfois juste après une publication)
+    except ValueError: print('montagne.json : copie en ligne illisible, pas reprise')
 off = max(1, int((now - dt.datetime.fromisoformat(m['run'].replace('Z', '+00:00'))).total_seconds() // 3600)); off = min(off, m['heures'] - 18)
 for k in ('pluie', 'nuages', 'temp', 'vent'):
     c = collections.defaultdict(dict)
