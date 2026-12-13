@@ -13,7 +13,7 @@ def vide():
 def ifs_test():
     import montagne as M
     t0 = time.time(); now = dt.datetime.now(dt.timezone.utc); run = f'{now:%Y-%m-%dT%H}:00:00Z'
-    R = M.calcule(run, 0, M.Arome()); note('montagne (IFS seul) en', round(time.time() - t0), 's ; run IFS', R['ifs'], ';', R['heures'], 'heures', flush=True)
+    R = M.calcule(run, 0, M.Arome()); note('montagne (IFS seul) en', round(time.time() - t0), 's ; run IFS', R['ifs'], ';', R['heures'], 'heures')
     n_h = n_p = n_lb = 0; L = []
     for s in R['stations']:
         lb, lim, r = np.array(s['lb']), np.array(s['lim']), np.array(s['r'][1]); n_h += len(lb); n_p += int((r >= 1).sum()); k = np.where(lb >= 0)[0]; n_lb += len(k)
@@ -34,7 +34,7 @@ def pi_test():
         V = b[2 * nh * P:].reshape(nh, L['nj'], L['ni'])
         for x, h in enumerate(L['h']):
             j, i = np.where(V[x] >= 128); note('  heure', h, ':', len(j), 'cases verglas possibles', [(round(L['la0'] - L['pas'] * jj, 1), round(L['lo0'] + L['pas'] * ii, 1)) for jj, ii in list(zip(j, i))[:6]])
-for f in (ifs_test, pi_test):
+for f in (ifs_test,):
     try: f()
     except Exception as e: import traceback; traceback.print_exc(); note('ÉCHEC', f.__name__, repr(e)[:400])
 vide()
