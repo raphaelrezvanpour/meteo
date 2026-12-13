@@ -1774,6 +1774,37 @@ const EMB = { html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris
   charge: nom => chargeSuivi(nom, true),   // relu à l'ouverture de la page, et partagé avec les nouvelles de l'accueil et de la page ville
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f };
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
+/* ---------- accord pour les cookies (recommandations de la CNIL) ----------
+   Seul le chargeur de embelliemeteo.com (dépôt embellie, public/app/index.html) a un traceur : il définit window.EMB_PIXEL = { charge(), retire() }
+   et ne charge RIEN de lui-même. Ailleurs (GitHub Pages, embellie.lovable.app…) EMB_PIXEL n'existe pas : ni bandeau, ni lien « Gérer les cookies ».
+   Le choix (« oui » ou « non ») est gardé 6 mois sur l'appareil puis redemandé ; « oui » -> EMB_PIXEL.charge() (au clic, puis à chaque visite),
+   « non » ou pas de choix -> rien n'est chargé (et retire() coupe le traceur et efface ses cookies si l'accord est retiré).
+   window.EMB_CONSENT { etat(), accepte(), refuse(), ouvre() } : la même chose depuis la console ou un autre script. */
+const CK_CLE = 'embellie-cookies', CK_DUREE = 182 * 864e5, CK_FN = new Set();
+const ckLu = () => { try { const o = JSON.parse(localStorage.getItem(CK_CLE)); return o && (o.v === 'oui' || o.v === 'non') && Date.now() - o.t < CK_DUREE ? o : null; } catch { return null; } };
+const CK = { pixel: () => !!(window.EMB_PIXEL && typeof window.EMB_PIXEL.charge === 'function'), etat: () => (ckLu() || {}).v || '', ouvert: false,
+  dit: () => CK_FN.forEach(f => f()),
+  applique() { const P = window.EMB_PIXEL; if (!P) return; try { if (CK.etat() === 'oui') P.charge(); else if (P.retire) P.retire(); } catch (e) {} },
+  choisit(v) { try { localStorage.setItem(CK_CLE, JSON.stringify({ v, t: Date.now() })); } catch {} CK.ouvert = false; CK.applique(); CK.dit(); },
+  ouvre() { CK.ouvert = true; CK.dit(); }, ferme() { CK.ouvert = false; CK.dit(); } };
+window.EMB_CONSENT = { etat: () => CK.etat() || null, accepte: () => CK.choisit('oui'), refuse: () => CK.choisit('non'), ouvre: () => CK.ouvre() };
+CK.applique();   // au démarrage : accord encore valable -> le traceur se charge ; sinon, rien
+const useCk = () => { const [, maj] = useState(0); useEffect(() => { const f = () => maj(x => x + 1); CK_FN.add(f); return () => CK_FN.delete(f); }, []); };
+const CkLien = ({ cls = 'ck-l' }) => CK.pixel() && html`<button type="button" class=${cls} onClick=${() => CK.ouvre()}>Gérer les cookies</button>`;
+// carte en bas de page (au-dessus de la barre de navigation sur mobile) : ne bloque pas le site ; « Tout refuser » et « Tout accepter » à égalité
+function Cookies() {
+  useCk(); const r = useRef(null);
+  const lu = ckLu(), vis = CK.pixel() && (CK.ouvert || !lu);
+  useEffect(() => { if (vis && CK.ouvert && r.current) r.current.focus(); }, [vis]);
+  if (!vis) return null;
+  const quand = lu && new Date(lu.t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  return html`<section class="ck" ref=${r} tabindex="-1" aria-labelledby="ck-t" aria-describedby="ck-d">
+    <div class="ck-h"><h2 id="ck-t">Cookies et publicité</h2>${lu && html`<button type="button" class="ck-x" aria-label="Fermer sans changer mon choix" onClick=${() => CK.ferme()}>✕</button>`}</div>
+    <p id="ck-d">Nous utilisons un traceur de Meta (Facebook, Instagram) pour mesurer l’efficacité de nos publicités. Si tu l’acceptes, il dépose un cookie et transmet à Meta ta visite sur Embellie. Si tu refuses, rien n’est chargé et le site marche pareil.</p>
+    ${lu && html`<p class="ck-e">Ton choix actuel : <b>${lu.v === 'oui' ? 'accepté' : 'refusé'}</b>, le ${quand}.</p>`}
+    <div class="ck-b"><button type="button" onClick=${() => CK.choisit('non')}>Tout refuser</button><button type="button" onClick=${() => CK.choisit('oui')}>Tout accepter</button></div>
+    <a class="ck-p" href="#confidentialite">En savoir plus</a></section>`;
+}
 /* ---------- pied de page et pages légales (mentions légales, sources et crédits, confidentialité) ---------- */
 const CONTACT = 'raphael@encelademediagroup.com';   // adresse de contact d'Embellie : à changer ici seulement
 const SIEGE = 'Happy Tribe, 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France';
@@ -1784,11 +1815,11 @@ const LK = (h, t) => html`<a href=${h} target="_blank" rel="noopener">${t}</a>`;
 // crédits obligatoires (Météo-France, ECMWF, EUMETSAT, EOX) : une ligne discrète, visible sur chaque page qui a un pied
 const CREDITS = () => html`Prévisions Météo-France (Licence Ouverte) et CEPMMT/ECMWF (CC BY 4.0) · Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()} · Fond Sentinel-2 cloudless 2016 par EOX (CC BY 4.0), Terrain Tiles, NASA · <a href="#sources">Sources et crédits</a>`;
 function Pied({ c, vh = 'ville-' + c.id }) {
-  const col = (t, its, cls) => html`<nav class=${'pd-col' + (cls ? ' ' + cls : '')} aria-label=${t}><p>${t}</p>${its.map(([h, x]) => html`<a href=${h}>${x}</a>`)}</nav>`;
+  const col = (t, its, cls, plus) => html`<nav class=${'pd-col' + (cls ? ' ' + cls : '')} aria-label=${t}><p>${t}</p>${its.map(([h, x]) => html`<a href=${h}>${x}</a>`)}${plus}</nav>`;
   return html`<footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#' + vh} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de chez toi, du village au sommet.</p></div>
     ${col('Embellie', [['#' + vh, 'Prévisions'], ['#jours-' + c.id, '10 jours'], ['#carte', 'Carte'], ['#modeles', 'Cartes des modèles'], ['#montagne', 'Montagne et ski']])}
     ${col('Suivis', [['#alertes', 'Alertes pluie'], ['#tempete', 'Tempêtes'], ['#crues', 'Crues et rivières'], ['#oceans', 'Température des océans'], ['#ciel', 'Ciel de nuit']], 'pd-sv')}
-    ${col('Légal', LEGAL.map(([k, t]) => ['#' + k, t]))}</div>
+    ${col('Légal', LEGAL.map(([k, t]) => ['#' + k, t]), '', html`<${CkLien} cls="pd-ck"/>`)}</div>
     ${ANC && html`<p class="pd-anc">Ces prévisions datent du ${paris(Date.parse(D.run)).j} ${paris(Date.parse(D.run)).d} ${paris(Date.parse(D.run)).m} à ${paris(Date.parse(D.run)).h}${NB}h : la mise à jour a du retard.</p>`}
     <p class="pd-cr">${CREDITS()}</p>
     <div class="pd-b"><span>© ${new Date().getFullYear()} Embellie · édité par Happy Tribe</span><span>Les prévisions peuvent se tromper : en cas de danger, suis la <a href="https://vigilance.meteofrance.fr" target="_blank" rel="noopener">vigilance de Météo-France</a>.</span></div></div></footer>`;
@@ -1843,21 +1874,35 @@ const JUR = {
       ['•', html`Photos : ${LK('https://unsplash.com', 'Unsplash')} (licence Unsplash).`],
       ['•', 'Polices Geist, Fraunces, Poppins et Outfit (SIL Open Font License), servies par Google Fonts. Site construit avec Preact et htm (licence MIT).']]]],
   confidentialite: () => [
-    ['En bref', ['Embellie n’a pas de compte ni d’inscription, n’affiche pas de publicité et n’utilise ni cookie, ni outil de mesure d’audience, ni traceur publicitaire. Tes réglages restent sur ton appareil.']],
-    ['Ce qui reste sur ton appareil', ['Le site enregistre dans la mémoire de ton navigateur (stockage local) : la dernière ville choisie ou consultée (c’est elle qui s’ouvre à ta visite suivante), les villes suivies, la couche de carte, les réglages des alertes et des cartes des modèles, et les dernières communes consultées. Ces informations ne sont pas envoyées à Embellie. Elles servent seulement à retrouver tes réglages ; tu peux les effacer en supprimant les données du site dans ton navigateur.',
+    ['En bref', ['Embellie n’a pas de compte ni d’inscription et n’affiche pas de publicité. Tes réglages restent sur ton appareil.',
+      'Sur embelliemeteo.com seulement, et seulement si tu l’acceptes, un traceur de Meta (le « pixel » de Facebook et Instagram) mesure les visites venues de nos publicités. Sans ton accord, aucun cookie ni traceur n’est déposé et rien n’est envoyé à Meta. Embellie n’utilise aucun autre cookie ni outil de mesure d’audience.',
+      html`${CK.pixel() ? html`Ton choix actuel : <b>${{ oui: 'accepté', non: 'refusé' }[CK.etat()] || 'pas encore fait'}</b>. <${CkLien} cls="jur-ck"/>` : 'À l’adresse où tu lis cette page, ce traceur n’est pas utilisé.'}`]],
+    ['Le traceur de Meta (avec ton accord)', [
+      ['•', html`<b>Qui le reçoit</b> : Meta Platforms Ireland Limited, Merrion Road, Dublin 4, D04 X2K5, Irlande. Happy Tribe et Meta sont responsables conjoints de la collecte et de la transmission de ces données ; Meta les traite ensuite sous sa propre responsabilité (${LK('https://www.facebook.com/privacy/policy/', 'politique de confidentialité de Meta')}).`],
+      ['•', html`<b>Pourquoi</b> : savoir combien de personnes arrivent sur Embellie depuis nos publicités sur Facebook et Instagram et ce qu’elles y consultent, pour mesurer l’efficacité de ces publicités et les améliorer.`],
+      ['•', html`<b>Ce qui est transmis</b> : l’adresse de la page vue, le nom d’une commune quand tu la choisis dans la recherche, le fait d’ouvrir la carte ou le détail d’un jour (ou de rester 30 secondes sur le site), avec ton adresse IP, des informations techniques sur ton navigateur et l’identifiant du cookie. Si tu es connecté à Facebook ou Instagram dans ce navigateur, Meta peut relier ces informations à ton compte. Ni ta position précise ni tes réglages ne sont transmis.`],
+      ['•', html`<b>Cookies déposés sur embelliemeteo.com</b> : _fbp (identifiant de ton navigateur, 3 mois) et, si tu arrives en cliquant sur une de nos publicités, _fbc (identifiant de ce clic, 3 mois). Meta peut aussi lire ses propres cookies, déposés sur ses sites.`],
+      ['•', html`<b>Base légale</b> : ton consentement (article 82 de la loi Informatique et Libertés et article 6.1.a du RGPD). Refuser ne change rien au site.`],
+      ['•', html`<b>Ton choix</b>, accepter ou refuser, est gardé 6 mois sur ton appareil, puis redemandé. Tu peux le changer à tout moment avec « Gérer les cookies », en bas de chaque page de embelliemeteo.com et en haut de celle-ci. Si tu retires ton accord, le traceur cesse aussitôt d’envoyer des données et ses cookies sont effacés.`],
+      ['•', html`<b>Transferts hors de l’Union européenne</b> : Meta peut transférer ces données aux États-Unis. Ces transferts reposent sur le cadre de protection des données UE–États-Unis (Data Privacy Framework), auquel Meta Platforms, Inc. adhère, et sur des clauses contractuelles types de la Commission européenne.`],
+      ['•', html`<b>Conservation</b> : Meta conserve ces données selon sa propre politique. Tu peux aussi régler l’usage que Meta en fait dans les paramètres publicitaires de ton compte Facebook ou Instagram.`]]],
+    ['Ce qui reste sur ton appareil', ['Le site enregistre dans la mémoire de ton navigateur (stockage local) : la dernière ville choisie ou consultée (c’est elle qui s’ouvre à ta visite suivante), les villes suivies, la couche de carte, les réglages des alertes et des cartes des modèles, les dernières communes consultées et, sur embelliemeteo.com, ton choix pour les cookies. Ces informations ne sont pas envoyées à Embellie. Elles servent seulement à retrouver tes réglages ; tu peux les effacer en supprimant les données du site dans ton navigateur.',
       'Pour s’afficher plus vite et hors connexion, le site garde aussi une copie de ses fichiers dans le navigateur.']],
     ['Ta position', ['À ta première visite seulement, pour te proposer la grande ville la plus proche, ton navigateur demande au service GeoJS (geojs.io) une position approximative déduite de ton adresse IP, avec le nom de ton fournisseur d’accès. Ce nom sert seulement à savoir si tu es sur un réseau mobile : l’adresse IP y est souvent loin de toi, alors aucune ville n’est devinée et le site te demande où tu veux la météo. Si ton navigateur indique déjà une connexion mobile, GeoJS n’est pas appelé. Seule la ville retenue est gardée, sur ton appareil.',
-      'Le bouton « Utiliser ma position » (ou « Me localiser ») utilise la position de ton appareil, seulement si tu le touches et que tu l’autorises. Si tu l’as déjà autorisée, Embellie s’en sert à chaque visite pour ouvrir ta commune, sans te redemander ; tu peux retirer cette autorisation à tout moment dans les réglages de ton navigateur. Elle sert, dans ton navigateur, à trouver la commune la plus proche ; elle n’est ni envoyée à Embellie ni conservée.']],
+      'Le bouton « Utiliser ma position » (ou « Me localiser ») utilise la position de ton appareil, seulement si tu le touches et que tu l’autorises. Si tu l’as déjà autorisée, Embellie s’en sert à chaque visite pour ouvrir ta commune, sans te redemander ; tu peux retirer cette autorisation à tout moment dans les réglages de ton navigateur. Elle sert, dans ton navigateur, à trouver la commune la plus proche ; elle n’est ni envoyée à Embellie, ni à Meta, ni conservée.']],
     ['Services contactés par ton navigateur', ['Comme pour toute page web, ces services reçoivent ton adresse IP pour te servir leurs fichiers :',
       '• les hébergeurs du site, GitHub Pages (GitHub, Inc.) et Lovable (Lovable Labs), qui peuvent garder des journaux techniques ;',
-      '• Google Fonts (Google), pour les polices de caractères ;', '• Unsplash, pour les photos ;', '• GeoJS, pour la position approximative de la première visite.']],
-    ['Tes droits', [html`Responsable : Happy Tribe (voir les <a href="#mentions">mentions légales</a>). Pour toute question sur tes données ou pour exercer tes droits : ${MAIL}, ou par courrier à l’adresse du siège. Tu peux aussi adresser une réclamation à la CNIL (${LK('https://www.cnil.fr', 'cnil.fr')}).`]]]
+      '• Google Fonts (Google), pour les polices de caractères ;', '• Unsplash, pour les photos ;', '• GeoJS, pour la position approximative de la première visite ;',
+      '• Meta (connect.facebook.net et facebook.com), seulement sur embelliemeteo.com et seulement si tu as accepté le traceur.']],
+    ['Tes droits', [html`Responsable : Happy Tribe (voir les <a href="#mentions">mentions légales</a>). Pour toute question sur tes données ou pour exercer tes droits : ${MAIL}, ou par courrier à l’adresse du siège. Pour les données reçues par Meta, tu peux aussi t’adresser à Meta (${LK('https://www.facebook.com/privacy/policy/', 'facebook.com/privacy')}). Tu peux adresser une réclamation à la CNIL (${LK('https://www.cnil.fr', 'cnil.fr')}).`]]]
 };
+const JUR_MAJ = { confidentialite: '14 décembre 2026' };
 function Legal({ k }) {
+  useCk();
   const [, t] = LEGAL.find(x => x[0] === k);
   return html`<main class="jur"><div class="jur-in"><nav class="jur-t" aria-label="Informations légales">${LEGAL.map(([id, x]) => html`<a href=${'#' + id} aria-current=${id === k ? 'page' : undefined}>${x}</a>`)}</nav>
     <h1>${t}</h1>${k === 'sources' && html`<p class="jur-cr">Prévisions Météo-France (Licence Ouverte Etalab 2.0) et CEPMMT/ECMWF (CC BY 4.0). Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()}.</p>`}
-    ${JUR[k]().map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}<p class="jur-maj">Dernière mise à jour : 13 décembre 2026.</p></div></main>`;
+    ${JUR[k]().map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}<p class="jur-maj">Dernière mise à jour : ${JUR_MAJ[k] || '13 décembre 2026'}.</p></div></main>`;
 }
 function App() {
   const [hash, setHash] = useState(location.hash.slice(1)), [cid, setCid] = useState(() => mem('ville', 'paris')), [cho, setCho] = useState(CHO0), [acc, setAcc] = useState(ACC0), touche = useRef(false), [gm, setGm] = useState({}), [, bump] = useState(0), [t, setT] = useState(TNOW), [L, setL0] = useState(() => (c => LAY.some(l => l[0] === c) ? c : 'ciel')(mem('couche', 'ciel'))), setL = v => { keep('couche', v); setL0(v); }, [favs, setF] = useState(() => mem('suivies', [])), [mode, setMode] = useState(() => ({ neige: 'neige', tempete: 'tempete' })[QS.get('demo')] || 'pluie');   // accueil un jour de neige ou de tempête : ?demo=neige, ?demo=tempete (tests)
@@ -1892,7 +1937,7 @@ function App() {
   const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes', 'oceans', 'banquise', ...LEGAL_IDS].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
   const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? html`<${MontAccueil} c=${c}/>` : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : base === 'oceans' ? html`<${Oceans}/>` : base === 'banquise' ? html`<${Banquise}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
   return html`<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_IDS.includes(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
-  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}`;
+  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/>`;
 }
 const app = document.getElementById('app');
 // démarrage ; prévisions indisponibles (fichier vide, réseau…) : message clair et nouvel essai automatique, sans recharger la page
