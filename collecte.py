@@ -343,6 +343,7 @@ def four_villes(nV):
         r = lambda x: None if not np.isfinite(x) else round(float(x), 1)
         return dict(jours=MO.FOUR['jours'], v=[[[r(x) for x in d] for d in MO.FOUR['v'][i]] for i in range(nV)])
     except Exception as e: print('fourchettes des villes indisponibles :', repr(e)[:150], flush=True); return None
+RELIEF = None
 def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
     t0 = time.time(); nC = len(CO)
     for dos, a, b, L in [('c', nV, nV + nC, CO), ('s', nV + nC, nV + nC + len(SO), SO)]:
@@ -369,7 +370,8 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
             ze, zm, zi = (np.array([p[i] or p[2] for p in L], 'f4')[:, None] for i in (2, 6, 7))
             try:   # relief réel du modèle AROME (champ « h » du paquet SP2 à 0,025°), à défaut le relief lissé calculé à part
                 if os.environ.get('REJOUER'): raise RuntimeError('rejeu local : relief lissé')
-                o = lire(telecharge(chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'}); oro = next(iter(o.values())); za = en(oro, np.array([p[3] for p in L]), np.array([p[4] for p in L]))[:, None]
+                oro = RELIEF if RELIEF is not None else next(iter(lire(telecharge(chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'}).values()))   # RELIEF : déjà lu par la partie AROME (collecte en parallèle)
+                za = en(oro, np.array([p[3] for p in L]), np.array([p[4] for p in L]))[:, None]
                 print('relief AROME : max', round(float(np.nanmax(oro))), 'm ; Croix de Chamrousse', [round(float(za[i, 0])) for i, p in enumerate(L) if p[0] == 'Croix de Chamrousse'], 'contre', [p[6] for p in L if p[0] == 'Croix de Chamrousse'], flush=True)
                 if np.nanmax(oro) > 2500: zm = za
             except Exception as e: print('relief AROME indisponible :', repr(e)[:120], flush=True)
@@ -471,20 +473,28 @@ def stabilite(jours, CO, SO, nV):
         dT = np.abs(T[:, j] - Tp[:, i]); dP = np.abs((Pc[:, j] - (Pc[:, j - 1] if j else 0)) - (Pp[:, i] - (Pp[:, i0] if i0 is not None else 0))) if (not j or i0 is not None) else 0
         ch = np.nan_to_num(np.minimum(dT, 6) + .3 * np.minimum(dP, 10)); U[:, j] += .4 * np.maximum(ch - 1, 0); k += 1   # 1° de flottement normal d'un run à l'autre
     jours['u'] = [[round(float(x), 1) for x in r] for r in U]; print('stabilité : comparé au run', pj['run'], 'sur', k, 'échéances', flush=True)
-def main():
-    run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V = json.load(open('villes.json')); CO = json.load(open('site/communes.json')); SO = json.load(open('site/sommets.json')) if os.path.exists('site/sommets.json') else []
+def lieux_base():
+    """Villes, communes et sommets (mode rapide ZONE : quelques départements seulement)."""
+    V = json.load(open('villes.json')); CO = json.load(open('site/communes.json')); SO = json.load(open('site/sommets.json')) if os.path.exists('site/sommets.json') else []
     ZONE = [z for z in os.environ.get('ZONE', '').split(',') if z]   # mode test rapide : quelques départements seulement
     if ZONE: CO = [x for x in CO if x[2] in ZONE]; SO = [x for x in SO if x[5] in ZONE]; print('mode rapide : départements', ZONE, '-', len(CO), 'communes,', len(SO), 'sommets', flush=True)
-    nV = len(V); la, lo = np.array([v['la'] for v in V] + [c[3] for c in CO] + [p[3] for p in SO]), np.array([v['lo'] for v in V] + [c[4] for c in CO] + [p[4] for p in SO])
-    try: OB = stations_obs()
-    except Exception as e: print('mesures indisponibles :', repr(e)[:150], flush=True); OB = None
+    return V, CO, SO
+def lieux(V, CO, SO, OB):
+    """Tous les points, dans l'ordre utilisé partout : villes, communes, sommets, stations (OB, en fin de liste, jamais publiées), grille grossière des cartes.
+    Renvoie (la, lo, g0, GRr, GRc, ZT) ; ZT : altitude vraie des points avant la grille."""
+    la, lo = np.array([v['la'] for v in V] + [c[3] for c in CO] + [p[3] for p in SO]), np.array([v['lo'] for v in V] + [c[4] for c in CO] + [p[4] for p in SO])
     if OB: OB['i0'] = len(la); la, lo = np.r_[la, OB['la']], np.r_[lo, OB['lo']]   # les stations, en fin de liste (jamais publiées)
     # grille grossière des cartes (un point tous les 15 pixels), en toute fin de liste : les autres modèles y sont lus avec les points,
     # puis l'écart « mélange - AROME » corrige les cartes nuages et températures (voir cartes_melangees)
     GRr, GRc = np.arange(7, H, 15), np.arange(7, W, 15); g0 = len(la); la, lo = np.r_[la, np.repeat(LAT[GRr], len(GRc))], np.r_[lo, np.tile(LON[GRc], len(GRr))]
-    bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch or gl gam pm z0'.split()}, {}, None, None, None, None, None, [], []
     # altitude vraie des points (villes : celle de la commune, communes : du village, sommets : du sommet, stations : de la station) -> gradient local
-    ZT = np.r_[altitude_villes(V), [c[6] if len(c) > 6 and c[6] is not None else np.nan for c in CO], [p[2] if p[2] is not None else np.nan for p in SO], OB['z'] if OB else []].astype('f4'); VG = None
+    ZT = np.r_[altitude_villes(V), [c[6] if len(c) > 6 and c[6] is not None else np.nan for c in CO], [p[2] if p[2] is not None else np.nan for p in SO], OB['z'] if OB else []].astype('f4')
+    return la, lo, g0, GRr, GRc, ZT
+def phase_arome(run, NH, V, la, lo, g0, ZT, t0):
+    """AROME heure par heure : cartes (pluie, nuages, températures, vent, flux), valeurs aux points (S), page montagne (accumulation), limite pluie-neige,
+    puis ensoleillement, isotherme 0 °C et pression. Renvoie dict(S, bord, mont, Zo)."""
+    Zo = VG = None
+    bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch or gl gam pm z0'.split()}, {}, None, None, None, None, None, [], []
     import montagne; mont, ntot = montagne.Arome(), 0
     try:   # limite pluie-neige locale : relief du modèle en grille (0,025°)
         oro = lire(telecharge(chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'}); Zo = next(iter(oro.values())); g0a, g0b, gdj, gdi, gsg = GRILLE[Zo.shape]
@@ -543,14 +553,17 @@ def main():
     if LP is not None:
         try: LP.ecrit(f'{OUT}/lpn.json', (dt.datetime.fromisoformat(run.replace('Z', '+00:00')) + dt.timedelta(hours=1)).strftime('%Y-%m-%dT%H:00:00Z'))
         except Exception as e: print('limite pluie-neige : écriture impossible', repr(e)[:150], flush=True)
+    return dict(S=S, bord=bord, mont=mont, Zo=Zo)
+def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours, t0, info=None, montpre=None):
+    """Mélange des modèles, cartes mélangées, page montagne, stabilité, communes et sommets, previsions.json.
+    info : modèles déjà téléchargés (collecte en parallèle), sinon modeles.melange les télécharge ; montpre : profils IFS et neige au sol de la page montagne, déjà lus."""
+    nV = len(V)
     arr = lambda k, i: [None if not np.isfinite(x[i]) else round(float(x[i]), 1) if k in ('r', 'n', 't', 'gl') else int(round(float(x[i]))) for x in S[k]]
-    try: jours = semaine(la, lo)
-    except Exception as e: print('7 jours indisponibles :', repr(e), flush=True); jours = None
     GA = {k: [np.array(x[g0:], 'f4') for x in S[k]] for k in ('cl', 'cm', 'ch', 't')}   # AROME seul sur la grille grossière, avant le mélange
     try:
         import modeles; modeles.REF = next((i for i, v in enumerate(V) if v['id'] == 'grenoble'), None)
     except Exception: pass
-    try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, obs=OB, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz')
+    try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, obs=OB, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz', info=info)
     except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None
     try: cartes_melangees(S, GA, g0, GRr, GRc, bord, sortie='')   # validé par Raph : les cartes mélangées remplacent celles d'AROME seul
     except Exception as e: print('cartes mélangées indisponibles :', repr(e)[:200], flush=True)
@@ -576,7 +589,8 @@ def main():
             def four(sla, slo):
                 p = int(np.argmin((lp - np.radians(sla)) ** 2 + ((op - np.radians(slo)) * np.cos(np.radians(sla))) ** 2)); return MO.FOUR['jours'], FV[p]
     except Exception as e: print('montagne : fourchettes indisponibles', repr(e)[:150], flush=True)
-    try: json.dump(montagne.calcule(run, NH, mont, corr, four), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
+    import montagne
+    try: json.dump(montagne.calcule(run, NH, mont, corr, four, pre=montpre), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
     except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: stabilite(jours, CO, SO, nV)
     except Exception as e: print('stabilité indisponible :', repr(e)[:200], flush=True)
@@ -587,4 +601,13 @@ def main():
     if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
     json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else [], cles2=CC2, jcles2=JC2 if jours else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
     print('fini en', round(time.time() - t0), 's', flush=True)
+def main():
+    run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V, CO, SO = lieux_base()
+    try: OB = stations_obs()
+    except Exception as e: print('mesures indisponibles :', repr(e)[:150], flush=True); OB = None
+    la, lo, g0, GRr, GRc, ZT = lieux(V, CO, SO, OB)
+    A = phase_arome(run, NH, V, la, lo, g0, ZT, t0)
+    try: jours = semaine(la, lo)
+    except Exception as e: print('7 jours indisponibles :', repr(e), flush=True); jours = None
+    phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, A['S'], A['bord'], A['mont'], jours, t0)
 if __name__ == '__main__': main()

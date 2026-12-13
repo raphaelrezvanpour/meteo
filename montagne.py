@@ -108,9 +108,10 @@ def abaisse(tp, vz, lim, h0):
         d = min(ISO_MAX, ISO_EFF * math.sqrt(2 * ISO_LF * P / (ISO_CP * ISO_RHO * ISO_G)))
         if d >= 150: lb[h] = max(0., lim[h] - d)
     return lb
-def calcule(run, NH, A, corr=None, four=None):
-    la, lo = np.array([s['la'] for s in ST]), np.array([s['lo'] for s in ST]); ir, pas, I = ifs(la, lo); t0 = dt.datetime.fromisoformat(run.replace('Z', '+00:00')); i0 = dt.datetime.fromisoformat(ir.replace('Z', '+00:00')); X = [(i0 + dt.timedelta(hours=p) - t0).total_seconds() / 3600 for p in pas]
-    H = list(range(1, int(X[-1]) + 1)); S = sol(); out = []
+def calcule(run, NH, A, corr=None, four=None, pre=None):
+    """pre : dict(ifs=résultat de ifs(), sol=résultat de sol()) déjà calculés à part (collecte en parallèle) ; sinon téléchargés ici."""
+    la, lo = np.array([s['la'] for s in ST]), np.array([s['lo'] for s in ST]); ir, pas, I = pre['ifs'] if pre else ifs(la, lo); t0 = dt.datetime.fromisoformat(run.replace('Z', '+00:00')); i0 = dt.datetime.fromisoformat(ir.replace('Z', '+00:00')); X = [(i0 + dt.timedelta(hours=p) - t0).total_seconds() / 3600 for p in pas]
+    H = list(range(1, int(X[-1]) + 1)); S = pre['sol'] if pre else sol(); out = []
     for j, s in enumerate(ST):
         ip = lambda f: np.interp(H, X, [f(r) for r in I]); iso, lim = ip(lambda r: r['iso'][j]), ip(lambda r: r['lim'][j]); tp = np.diff(np.r_[0, np.interp(H, X, [r['tp'][j] for r in I])]).clip(0); tp[0] = 0; cc = ip(lambda r: r['c'][j]); cc = cc / 100 if cc.max() > 1.5 else cc; al = A.p[s['id']][:, 2]; Z = NIV(s); lev = {k: [[], [], []] for k in 'tgrch'}; src = []; mer = []
         for h in H:
