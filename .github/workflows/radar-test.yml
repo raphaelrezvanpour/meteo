@@ -13,6 +13,6 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy h5py pyproj pillow opencv-python-headless requests
-      - run: python outils/radar_dernier_test.py
+      - run: python outils/radar_dernier_test.py; python outils/bra_test.py || true
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
