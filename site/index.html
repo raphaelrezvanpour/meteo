@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ffffff"><link rel="apple-touch-icon" href="img/icone-192.png"><meta name="apple-mobile-web-app-title" content="Embellie">
 <!-- page d'attente : ciel de l'heure (jour, aube, nuit) + squelette de l'accueil, affichés avant site.css et app.js -->
-<script>(function(){var h=document.documentElement,d=new Date,t=d.getTime(),j=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()),n=Math.round((j-Date.UTC(d.getUTCFullYear(),0,0))/864e5),b=2*Math.PI*(n-81)/364,de=.4093*Math.sin(2*Math.PI*(284+n)/365),la=.8116,a=Math.acos(-.0145/(Math.cos(la)*Math.cos(de))-Math.tan(la)*Math.tan(de))*229.18,m=710-9.87*Math.sin(2*b)+7.53*Math.cos(b)+1.5*Math.sin(b),l=j+(m-a)*6e4,c=j+(m+a)*6e4,M=3e6,g=function(k){try{return JSON.parse(localStorage.getItem('embellie-'+k))}catch(e){}},u=/^#(ville|jour)-/.test(location.hash);
-h.className+=(Math.abs(t-l)<M||Math.abs(t-c)<M?' ch-u':t>l&&t<c?' ch-j':' ch-n')+(/^#?(ville-|$)/.test(location.hash)?'':' ch-x')+(!u&&!g('choisie')&&!(g('ville')&&!g('devinee'))?' ch-g':'');
+<script>(function(){var h=document.documentElement,d=new Date,t=d.getTime(),j=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()),n=Math.round((j-Date.UTC(d.getUTCFullYear(),0,0))/864e5),b=2*Math.PI*(n-81)/364,de=.4093*Math.sin(2*Math.PI*(284+n)/365),la=.8116,a=Math.acos(-.0145/(Math.cos(la)*Math.cos(de))-Math.tan(la)*Math.tan(de))*229.18,m=710-9.87*Math.sin(2*b)+7.53*Math.cos(b)+1.5*Math.sin(b),l=j+(m-a)*6e4,c=j+(m+a)*6e4,M=3e6,g=function(k){try{return JSON.parse(localStorage.getItem('embellie-'+k))}catch(e){}},mv=/^#(?:ville-(.+)|jour-(.+)-[0-6])$/.exec(location.hash),uv=mv&&(mv[1]||mv[2]),ux=!!uv&&uv!==g('ville'),cho=g('choisie')||(g('ville')&&!g('devinee')),ac=!ux&&!cho&&g('premiere')!=='ville';
+h.className+=(Math.abs(t-l)<M||Math.abs(t-c)<M?' ch-u':t>l&&t<c?' ch-j':' ch-n')+(/^#?(ville-|$)/.test(location.hash)||(ac&&uv)?'':' ch-x')+(ac?' ch-a':!ux&&!cho?' ch-g':'');
 window.chKo=function(e){h.classList.add('ch-ko');var x=document.getElementById('ch-et');if(x&&e)x.textContent=e};
 addEventListener('error',function(e){var s=e.target&&e.target.src;if(s&&/\/(preact|data|app)\.js/.test(s))chKo()},true);
 setTimeout(function(){if(document.getElementById('ch'))chKo('Les prévisions tardent à arriver')},25000)})()</script>
@@ -46,6 +46,8 @@ body{margin:0}
 .ch-e button{font:600 16px Geist,system-ui,sans-serif;color:#0C1522;background:#fff;border:0;border-radius:999px;min-height:46px;padding:0 26px;cursor:pointer;box-shadow:0 4px 18px rgba(8,18,40,.25)}
 .ch-e button:focus-visible{outline:3px solid #FFC85A;outline-offset:3px}
 .ch-ko .ch-e{display:flex}.ch-ko .ch-in,.ch-ko .ch-lt{visibility:hidden}.ch-ko .ch-k b{animation:none}.ch-ko .ch-o{opacity:.5}
+/* carte d'accueil « Où veux-tu la météo ? » à venir : le ciel seul, sans squelette de prévisions */
+.ch-a .ch-in,.ch-a .ch-o{visibility:hidden}.ch-a .ch-c{height:calc(100vh - 58px);border-radius:0 0 22px 22px}.ch-j.ch-a .ch-c{background:linear-gradient(#2B5DB2,#6893D3 62%,#B7CEEB)}
 .ch-v{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 /* autres pages que l'accueil : bandeau blanc et soleil qui se lève au centre */
 .ch-x #ch{background:#fff;color:#0C1522}.ch-x .ch-c{height:calc(100vh - 60px);border-radius:0;background:none;overflow:visible}
@@ -70,7 +72,8 @@ body{margin:0}
 .ch-t3{display:flex;flex-direction:column;gap:8px}.ch-t3 .ch-k{flex:1;padding:12px 14px}.ch-t3 b{width:60%;height:12px}.ch-t3 b+b{width:80%;height:18px;margin-top:8px}
 .ch-nm{display:none}
 .ch-lt{left:28px;bottom:24px}.ch-e{inset:72px 28px 0}.ch-e strong{font-size:30px}
-}
+
+.ch-a .ch-c{height:680px;border-radius:0 0 28px 28px}}
 @media(min-width:901px) and (max-width:1380px){.ch-in,.ch-o{padding-left:28px;padding-right:28px}}
 @media(max-width:900px){.ch-t3{display:none}}
 @media(prefers-reduced-motion:reduce){#ch *,#ch *:before{animation:none!important}#ch .ch-lt{animation:chap 0s 7s forwards!important}}
