@@ -227,11 +227,19 @@ def run_ifs(B, pas):
             if requests.get(u(pas[-1], 'grib2'), headers={'Range': f'bytes={fin - 4}-{fin - 1}'}, timeout=30).content == b'7777': yield d
             else: print('IFS : run', f'{d:%Y-%m-%d %H} h', 'en cours de publication, ignoré', flush=True)
         except Exception as x: print('IFS : run', f'{d:%Y-%m-%d %H} h', 'illisible', repr(x)[:80], flush=True)
+IFS_FAC = 216   # au-delà : échéances en plus pour couvrir les jours 9 et 10 ; une échéance absente y coupe la série sans faire échouer le run
+def fin_j10(d):
+    """Dernière échéance utile (h depuis le run IFS d) : le 10e jour affiché en entier, plus l'échéance du lendemain à 1 h (pluie du dernier créneau).
+    Les jours du site partent de l'heure de consultation : on compte 6 h de marge après la collecte. Pas de 6 h, au plus 360 h (fin d'IFS)."""
+    from zoneinfo import ZoneInfo
+    PZ = ZoneInfo('Europe/Paris'); j = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=6)).astimezone(PZ).date() + dt.timedelta(days=11)
+    h = (dt.datetime(j.year, j.month, j.day, tzinfo=PZ) - d).total_seconds() / 3600
+    return int(min(360, max(IFS_FAC, math.ceil(h / 6) * 6)))
 def semaine(la, lo):
-    """Jours 3 à 8 : modèle européen IFS du CEPMMT (données ouvertes, CC BY 4.0), un point tous les 25 km. Si un run échoue en cours de route, le précédent (12 h plus tôt)."""
-    pas = list(range(3, 145, 3)) + list(range(150, 217, 6)); n = 0
-    for d in run_ifs(MIROIRS_IFS[0], pas):
-        try: return semaine_run(la, lo, d, pas)
+    """Jours 3 à 10 : modèle européen IFS du CEPMMT (données ouvertes, CC BY 4.0), un point tous les 25 km. Si un run échoue en cours de route, le précédent (12 h plus tôt)."""
+    pas = list(range(3, 145, 3)) + list(range(150, IFS_FAC + 1, 6)); n = 0
+    for d in run_ifs(MIROIRS_IFS[0], pas):   # run choisi sur l'échéance 216 h (comme avant) : les échéances en plus ne le retardent pas
+        try: return semaine_run(la, lo, d, pas + list(range(IFS_FAC + 6, fin_j10(d) + 1, 6)))
         except Exception as x:
             print('IFS : run', f'{d:%Y-%m-%d %H} h', 'abandonné :', repr(x)[:150], flush=True); n += 1
             if n >= 2: raise
@@ -250,15 +258,21 @@ def semaine_run(la, lo, d, pas):
                 o[e['param'] + suffixe(e)] = map_coordinates(v, [(90 - la) / .25, ((lo + 180) % 360) / .25], order=1, mode='grid-wrap')
     def un(s):
         o = {}
-        for essai in range(5):
+        for essai in range(5 if s <= IFS_FAC else 2):
             if STOP: raise RuntimeError('arrêt')
             b = MIROIRS_IFS[essai % len(MIROIRS_IFS)]
             try:
-                idx = [json.loads(l) for l in requests.get(u(s, 'index', b), timeout=60).text.splitlines()]
+                r = requests.get(u(s, 'index', b), timeout=60)
+                if s > IFS_FAC and r.status_code == 404: return s, None   # échéance en plus pas (encore) publiée
+                idx = [json.loads(l) for l in r.text.splitlines()]
                 champs(s, [e for e in idx if e['levtype'] == 'sfc' and e['param'] in SFCI and e['param'] not in o], b, o, lambda e: '')
                 break
-            except Exception as x: print('  IFS', s, b[8:20], repr(x)[:90], flush=True); time.sleep(3 * (essai + 1))
-        else: STOP.append(s); raise RuntimeError('IFS ' + str(s))
+            except Exception as x:
+                if STOP: raise
+                print('  IFS', s, b[8:20], repr(x)[:90], flush=True); time.sleep(3 * (essai + 1))
+        else:
+            if s > IFS_FAC: return s, None
+            STOP.append(s); raise RuntimeError('IFS ' + str(s))
         # niveaux de pression (température et géopotentiel) : altitude de l'isotherme 0 °C au-delà d'AROME ; un échec ici ne fait perdre que l'iso 0 de l'échéance
         if ISO0_IFS and (s % 6 == 0 or 33 <= s <= 78):
             for essai in range(3):
@@ -271,6 +285,9 @@ def semaine_run(la, lo, d, pas):
                     print('  IFS niveaux', s, repr(x)[:90], flush=True); time.sleep(3)
         return s, o
     with ThreadPoolExecutor(int(os.environ.get('IFS_FILS') or 6)) as ex: R = list(ex.map(un, pas))
+    k = next((j for j, (_, o) in enumerate(R) if o is None), len(R))   # échéances en plus : la série s'arrête à la première qui manque
+    if k < len(R): print('IFS : échéance', pas[k], 'h absente, jours coupés à', pas[k - 1], 'h', flush=True); R, pas = R[:k], pas[:k]
+    print('IFS : jusqu\'à', pas[-1], 'h (', len(pas), 'échéances )', flush=True)
     print('IFS :', NR[0], 'requêtes pour', NR[1], 'champs', flush=True)
     print('IFS', f'{d:%Y-%m-%d}', z, 'h', sorted(R[0][1]), 'en', round(time.time() - t0), 's', flush=True); F = lambda k, c: [[round(c(float(x)), 1) for x in o[k]] if k in o else None for _, o in R]; col = lambda a: [list(x) for x in zip(*a)] if a[0] is not None else None
     GN = ('10fg', '10fg3', 'max_10fg3', 'i10fg'); w = [[round(float(np.hypot(a, b)) * 3.6) for a, b in zip(o['10u'], o['10v'])] for _, o in R]; gs = [next((o[k] for k in GN if k in o), None) for _, o in R]
