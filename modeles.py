@@ -328,7 +328,9 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     # la température a pu bouger (mélange, recalage) : on garde le partage pluie / neige d'AROME, ajusté seulement dans le sens du changement
     for i in range(nH):
         r_, t_ = np.asarray(S['r'][i]), np.asarray(S['t'][i]); sm = np.where(r_ > .05, np.clip(np.asarray(S['n'][i]) / np.maximum(r_, 1e-3), 0, 1), 0); fT = np.clip((2.5 - t_) / 3, 0, 1); dt_ = t_ - T0[i]
-        S['n'][i] = r_ * np.where(dt_ < -.3, np.maximum(sm, fT), np.where(dt_ > .3, np.minimum(sm, fT), sm))
+        # sauf la pluie qu'AROME fait tomber par air gelé au sol (couche douce au-dessus : pluie verglaçante) : un sol encore plus froid n'en fait pas de la neige
+        pv = (sm < .3) & (np.asarray(T0[i]) <= 0) & (r_ > .05)
+        S['n'][i] = r_ * np.where(dt_ < -.3, np.where(pv, sm, np.maximum(sm, fT)), np.where(dt_ > .3, np.minimum(sm, fT), sm))
     if nA:
         for s, nom in ((A, 'arp'), (I, 'icon')):
             if s is not None:

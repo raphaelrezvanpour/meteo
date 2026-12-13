@@ -165,7 +165,8 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
                 import modeles; za = np.asarray(modeles.ZA, 'f4')[a:b, None]; zv = np.array([x[6] if len(x) > 6 and x[6] is not None else np.nan for x in L], 'f4')[:, None]
                 dz = np.nan_to_num(np.clip(za - zv, -800, 800)); H['t'] = H['t'] + .0065 * dz
                 sm = np.where(H['r'] > .05, np.clip(H['n'] / np.maximum(H['r'], 1e-3), 0, 1), 0.); fT = np.clip((2.5 - H['t']) / 3., 0, 1)
-                H['n'] = H['r'] * np.where(dz < -30, np.maximum(sm, fT), np.where(dz > 30, np.minimum(sm, fT), sm))   # village plus haut : plus de neige ; plus bas : moins
+                pv = (sm < .3) & (H['t'] - .0065 * dz <= 0) & (H['r'] > .05)   # pluie d'AROME par air gelé au sol (pluie verglaçante) : la garder telle quelle
+                H['n'] = H['r'] * np.where(dz < -30, np.where(pv, sm, np.maximum(sm, fT)), np.where(dz > 30, np.minimum(sm, fT), sm))   # village plus haut : plus de neige ; plus bas : moins
                 if J: J['t'] = J['t'] + .0065 * dz
                 if TT is not None: TT['t'] = TT['t'] + .0065 * dz; TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * dz, -40.)
                 print('communes ramenées à l\'altitude du village : écart moyen', round(float(np.mean(np.abs(dz))), 0), 'm, max', round(float(np.max(np.abs(dz))), 0), 'm', flush=True)

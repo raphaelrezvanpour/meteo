@@ -155,7 +155,7 @@ def fabrique(run, P0=None):
             except Exception as e: print('  CAPE', h, 'h indisponible :', repr(e)[:100], flush=True); capes[h] = None
         return capes[h]
     with ThreadPoolExecutor(7) as ex: list(ex.map(cape, range(7)))
-    TYP = {}
+    TYP, VGH = {}, {}
     try:   # type de précipitation partout (theta'w au niveau du terrain), une échéance par heure
         Zc = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'relief_carte.npz'))['e'].astype('f4')
         if Zc.shape != (H, len(LON)): raise RuntimeError(f'relief {Zc.shape} au lieu de {(H, len(LON))}')
@@ -190,6 +190,7 @@ def fabrique(run, P0=None):
             if tp_ is not None:   # hors des zones où AROME-PI fait tomber quelque chose : part de neige d'après theta'w au terrain
                 pm = carte((np.nan_to_num(to) > .005).astype('f4'), *gt) > .5; fm = np.where(pm, fm, tp_[0]); vm = np.maximum(vm, tp_[1])
             a3[:H, :, 1] = np.round(fm * 255); a3[:H, :, 2] = np.round(vm * 255)   # vert : part de neige ; bleu : pluie verglaçante
+            if t % 3600 == 0: VGH[t // 3600] = vm   # pour les villes (pi/lpn.json, plan « vg »)
             neig[0] += 1
         except Exception as e: print('  neige', t // 60, 'min :', repr(e)[:100], flush=True)
         o_ = io.BytesIO(); Image.fromarray(a3).save(o_, 'webp', lossless=True, quality=70, method=4)
@@ -207,9 +208,14 @@ def fabrique(run, P0=None):
         v_ = np.hypot(*np.stack(F).reshape(-1, 2).T); print('  mouvement :', len(F), 'tuiles en', round(time.time() - t1, 1), 's ; déplacement moyen', round(float(v_.mean()), 1), 'px / 15 min, max', round(float(v_.max()), 1), flush=True)
     except Exception as e: print('  mouvement AROME-PI : échec', repr(e)[:200], flush=True)
     if TYP:   # pour les prévisions des villes : surfaces theta'w 0 et 1,5 °C, heure par heure (0 à 6 h)
-        hs = sorted(TYP); b = np.concatenate([TYP[h][2].ravel() for h in hs])
-        json.dump(dict(t0=iso(run), h=hs, la0=GLA0, lo0=GLO0, pas=GPAS, nj=GNJ, ni=GNI, code='(altitude + 1000 m) / 25 m ; plan 0 : theta\'w 0 °C, plan 1 : 1,5 °C, par heure de h',
-                       m=base64.b64encode(b.tobytes()).decode()), open(f'{D}/pi/lpn.json', 'w'), separators=(',', ':'))
+        hs = sorted(TYP); b = np.concatenate([TYP[h][2].ravel() for h in hs]); ex = {}
+        try:   # puis, à la suite (les anciennes versions du site lisent seulement le début), un plan par heure : part des alentours où la pluie peut geler
+            vp = [vg_grille(VGH[h] if h in VGH else TYP[h][1]) for h in hs]; b = np.concatenate([b] + [v.ravel() for v in vp]); ex = dict(vg=True)
+            print('  pluie verglaçante possible (villes) :', [int((v >= 128).sum()) for v in vp], 'cases de 0,1° par heure', flush=True)
+        except Exception as e: print('  plan verglas des villes : échec', repr(e)[:150], flush=True)
+        json.dump(dict(t0=iso(run), h=hs, la0=GLA0, lo0=GLO0, pas=GPAS, nj=GNJ, ni=GNI, code='(altitude + 1000 m) / 25 m ; plan 0 : theta\'w 0 °C, plan 1 : 1,5 °C, par heure de h'
+                       + (' ; puis, si vg, un plan par heure de h : part (0-255) des alentours (~5 km) où la pluie peut geler (types 3 et 12, ou thermomètre mouillé < 0 °C sous une couche douce)' if ex else ''),
+                       m=base64.b64encode(b.tobytes()).decode(), **ex), open(f'{D}/pi/lpn.json', 'w'), separators=(',', ':'))
     ty = [x for x in ((P0 or {}).get('ty') or []) if isinstance(x, dict) and x.get('t') != iso(run) and os.path.exists(f"{D}/{x.get('i')}")]
     if 0 in TYP:   # carte « type partout » à l'heure du run, pour colorer en neige les images radar (mode Observé)
         a3 = np.zeros((H, len(LON), 3), 'uint8'); a3[..., 1] = np.round(TYP[0][0] * 255); a3[..., 2] = np.round(TYP[0][1] * 255)
@@ -250,6 +256,13 @@ def grille_lpn(i0, g0, i15, g15):
         j = np.clip(np.round((la - la0) / dj).astype(int), 0, v.shape[0] - 1); i = np.clip(np.round((lo - lo0) / di).astype(int), 0, v.shape[1] - 1)
         return np.clip(np.round((v[j[:, None], i[None, :]] + 1000) / 25), 0, 255).astype('uint8')   # (altitude + 1000 m) / 25 m
     return np.stack([ech(i0, *g0), ech(i15, *g15)])
+
+def vg_grille(vm):
+    """Masque verglas (0-1) sur la carte Mercator 2250 x 1406 -> grille des villes (0,1°), moyenné sur ~5 km, en octets 0-255."""
+    v = cv2.GaussianBlur(np.asarray(vm, 'f4'), (0, 0), 4)
+    la, lo = GLA0 - GPAS * np.arange(GNJ), GLO0 + GPAS * np.arange(GNI)
+    j = np.clip(((my(51.5) - my(la)) * K).astype(int), 0, H - 1); i = np.clip(((lo + 12.6) * K).astype(int), 0, W - 1)
+    return np.clip(np.round(v[j[:, None], i[None, :]] * 255), 0, 255).astype('uint8')
 
 def controle(run, R):
     """Vérifications (journal) : unités (intensité contre cumul PT15M) et accord avec le radar à la même heure."""
