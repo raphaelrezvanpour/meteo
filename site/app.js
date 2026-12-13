@@ -692,11 +692,13 @@ function phrase(S, c, k0) {
   if (radar && !enCours) return `Sec pour l’instant, la pluie arrive dans ${Math.max(5, Math.round((p1.at - Date.now()) / 3e5) * 5)}${NB}min`;
   // 5. sinon : maintenant, puis la journée à venir (le reste d'aujourd'hui avant 16 h, demain ensuite)
   const hNow = paris(Date.now()).h, demain = hNow >= 16 || hNow < 4;
-  const kj = ks.filter(k => { const h = HN(k); return demain ? P(k).k !== P(k0).k && h >= 7 && h <= 21 && k - k0 < 40 : P(k).k === P(k0).k && h <= 21; });
+  // « demain » = la prochaine journée : le lendemain si on est le soir, mais la journée qui commence si on est après minuit (avant 4 h)
+  const apMin = demain && hNow < 4, jourVise = k => apMin ? P(k).k === P(k0).k : P(k).k !== P(k0).k;
+  const kj = ks.filter(k => { const h = HN(k); return demain ? jourVise(k) && h >= 7 && h <= 21 && k - k0 < 40 : P(k).k === P(k0).k && h <= 21; });
   const mn = Math.min(...S.tt.slice(k0, k0 + 12));
   // pluie faible (>= 0,1 mm, le seuil des pictos) : une heure annoncée avec un picto de pluie ne doit jamais être dite « sèche »
   const gt = k => (S.r[k] || 0) >= .1, catC = v => v < .15 ? 0 : v <= .4 ? 1 : v <= .7 ? 2 : 3;
-  const kNuit = demain ? ks.filter(k => k - k0 < 16 && (P(k).k === P(k0).k ? HN(k) >= hNow : HN(k) < 7)) : [], nG = kNuit.filter(gt), nMax = nG.length ? Math.max(...nG.map(k => S.r[k] || 0)) : 0;
+  const kNuit = demain ? ks.filter(k => k - k0 < 16 && (apMin ? P(k).k === P(k0).k && HN(k) < 7 : P(k).k === P(k0).k ? HN(k) >= hNow : HN(k) < 7)) : [], nG = kNuit.filter(gt), nMax = nG.length ? Math.max(...nG.map(k => S.r[k] || 0)) : 0;
   const avant = enCours ? (ne(k0) ? 'Quelques flocons pour l’instant' : (S.r[k0] || 0) >= 1 ? 'Il pleut pour l’instant' : 'Quelques gouttes pour l’instant')
     : demain && nG.length ? (nG.some(ne) ? 'Quelques flocons cette nuit' : nMax >= 1 ? 'De la pluie cette nuit' : 'Quelques gouttes cette nuit')
     : demain && mn <= -3 ? 'Nuit glaciale' : maintenant();
