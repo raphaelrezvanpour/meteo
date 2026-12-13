@@ -31,7 +31,7 @@ jobs:
         if: github.event_name == 'push'
         run: git fetch -q --depth 1 origin donnees && mkdir -p sortie && git archive FETCH_HEAD | tar -x -C sortie
       - if: github.event_name != 'push'
-        run: python collecte.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0, '.github/workflows/feux.yml']}
+        run: python collecte.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
         shell: bash
       - name: Publier les cartes (branche donnees, sans historique)
         if: always() && github.event_name != 'push'

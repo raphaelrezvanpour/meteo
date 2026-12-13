@@ -47,10 +47,17 @@ jobs:
           if [ "$(date -u +%M)" -lt 6 ] || [ ! -f radar/bra.json ]; then python outils/bra.py radar; else echo "bulletins avalanche - pas cette fois"; fi
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - name: Risque de pluie PE-AROME (une fois par heure, seulement si un nouveau run est publié)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          if [ "$(date -u +%M)" -lt 6 ] || [ ! -f radar/pearome.json ]; then python outils/pearome.py radar; else echo "PE-AROME - pas cette fois"; fi
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
       - name: Publier sur la branche satpi
         run: |
           mkdir -p /tmp/sp && cd radar && cp -a sat satn pi /tmp/sp/ 2>/dev/null || true
-          for f in sat.json sat.webp pi.json bra.json sat_base.npz satn_fl_cache.npz; do [ -f "$f" ] && cp "$f" /tmp/sp/; done
+          for f in sat.json sat.webp pi.json bra.json pearome.json sat_base.npz satn_fl_cache.npz; do [ -f "$f" ] && cp "$f" /tmp/sp/; done
           cd /tmp/sp && git init -q -b satpi && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Satellite et AROME-PI $(date -u +%FT%H:%MZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" satpi:satpi
