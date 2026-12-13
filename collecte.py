@@ -229,10 +229,11 @@ def run_ifs(B, pas):
         except Exception as x: print('IFS : run', f'{d:%Y-%m-%d %H} h', 'illisible', repr(x)[:80], flush=True)
 IFS_FAC = 216   # au-delà : échéances en plus pour couvrir les jours 9 et 10 ; une échéance absente y coupe la série sans faire échouer le run
 def fin_j10(d):
-    """Dernière échéance utile (h depuis le run IFS d) : le 10e jour affiché en entier, plus l'échéance du lendemain à 1 h (pluie du dernier créneau).
-    Les jours du site partent de l'heure de consultation : on compte 6 h de marge après la collecte. Pas de 6 h, au plus 360 h (fin d'IFS)."""
+    """Dernière échéance utile (h depuis le run IFS d) : le 10e jour affiché en entier, plus l'échéance du lendemain (pluie du dernier créneau).
+    Les jours du site partent de l'heure de consultation ; un run sert jusqu'à ~24 h après son heure (run suivant en retard, cache, marge de consultation) :
+    on couvre le 10e jour compté depuis d + 24 h. Ne dépend que du run (même run, même série) : 288 h pour 00 h, 276 h pour 12 h. Pas de 6 h, au plus 360 h."""
     from zoneinfo import ZoneInfo
-    PZ = ZoneInfo('Europe/Paris'); j = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=6)).astimezone(PZ).date() + dt.timedelta(days=11)
+    PZ = ZoneInfo('Europe/Paris'); j = (d + dt.timedelta(hours=24)).astimezone(PZ).date() + dt.timedelta(days=11)
     h = (dt.datetime(j.year, j.month, j.day, tzinfo=PZ) - d).total_seconds() / 3600
     return int(min(360, max(IFS_FAC, math.ceil(h / 6) * 6)))
 def semaine(la, lo):
