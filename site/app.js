@@ -58,7 +58,7 @@ const twb = (T, H) => { if (T == null) return 9; if (H == null) return T; const 
 const moy = a => sum(a) / a.length, r1 = x => Math.round(x * 10) / 10, CAT = v => v >= .95 ? 'Gris' : v > .7 ? 'Très nuageux' : v > .35 ? 'Éclaircies' : v >= .15 ? 'Passages nuageux' : 'Dégagé';
 function serie(c) {
   if (CACHE[c.id]) return CACHE[c.id];
-  const q = D.villes[c.i], w = a => a.slice(OFF - 1, OFF - 1 + N), w2 = a => a.slice(OFF, OFF + N), s = { t: w(q.t).map(Math.round), tt: w(q.t), r: w2(q.r), n: w2(q.n), g: w2(q.g), w: w(q.w), a: w(q.a), h: w(q.h), pq: q.pq ? w2(q.pq) : [], or: q.or ? w2(q.or) : [], gx: q.gl ? w2(q.gl) : [], cl: w(q.cl), so: q.so ? w2(q.so) : null };
+  const q = D.villes[c.i], w = a => a.slice(OFF - 1, OFF - 1 + N), w2 = a => a.slice(OFF, OFF + N), s = { t: w(q.t).map(Math.round), tt: w(q.t), r: w2(q.r), n: w2(q.n), g: w2(q.g), w: w(q.w), a: w(q.a), h: w(q.h), pq: q.pq ? w2(q.pq) : [], or: q.or ? w2(q.or) : [], gx: q.gl ? w2(q.gl) : [], cl: w(q.cl), so: q.so ? w2(q.so) : null, pm: q.pm ? w(q.pm) : null, z0: q.z0 ? w(q.z0) : null };
   // recalage sur les relevés voisins (recal : plusieurs stations, l'âge des relevés y est déjà pris en compte, d'où o.k sans limite de 90 min)
   { const r0 = typeof releve === 'function' ? releve(c) : null, o = (typeof recal === 'function' && recal(c)) || (r0 && r0.m <= 90 ? r0 : (typeof ecart === 'function' && ecart(c)) || r0), h0 = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1);
     if (o && (o.m <= 90 || o.k)) { const d = cl(o.tr ? o.d : o.t - s.tt[h0], -6, 6); s.rec = { d, o }; s.tt = s.tt.map((v, k) => k < h0 ? v : v + d * Math.exp(-(k - h0) / 5)); s.t = s.tt.map(Math.round); } }
@@ -114,8 +114,10 @@ function serie(c) {
   // les 7 jours : AROME quand il couvre toute la journée, IFS ensuite
   const J = D.jours, ir = Date.parse(J.run), it = J.pas.map(p => ir + p * 36e5), T = J.t[c.i], TP = J.tp[c.i], U = J.u ? J.u[c.i] : null;
   s.week = Array.from({ length: 7 }, (_, n) => { const p = paris(ms(0) + (n + 1) * 864e5), hs = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === p.k); let g, src;
-    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null }; src = 'Météo-France, AROME'; }
-    else { const x = it.map((t, i) => i).filter(i => i && paris(it[i]).k === p.k), R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100); g = { hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], T[i] < .8 ? R[k] : 0, cv[k], jour(c, it[i]), 3)), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false,
+    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pm: s.pm ? z(s.pm) : null, z0: s.z0 ? z(s.z0) : null }; src = 'Météo-France, AROME'; }
+    else { const x = it.map((t, i) => i).filter(i => i && paris(it[i]).k === p.k), R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100); g = { hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], T[i] < .8 ? R[k] : 0, cv[k], jour(c, it[i]), 3)), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
+      // pression, isotherme 0 °C, direction du vent et humidité du mélange de modèles (IFS) : seulement si la série du jour est complète
+      ...Object.fromEntries(['pm', 'z0', 'a', 'h'].map(k => [k, J[k] && J[k][c.i] && x.every(i => J[k][c.i][i] != null) ? x.map(i => J[k][c.i][i]) : (k === 'pm' || k === 'z0') && J[k] && J[k][c.i] ? x.map(i => J[k][c.i][i]) : null]).filter(([, v]) => v)),
       so: J.so && J.so[c.i] ? x.map(i => { const v = J.so[c.i][i + 1]; return v == null || v < 0 ? -1 : v * (J.pas[i + 1] - J.pas[i]); }) : null }; src = 'Mélange de modèles'; }
     const R = r1(sum(g.r)), de = g.c.filter((_, k) => g.hr[k] > 7 && g.hr[k] < 18), m = moy(de.length ? de : g.c), am = sum(g.r.filter((_, k) => g.hr[k] < 12)), gel = Math.min(...g.t) < 0, nei = g.i.filter(x => /neige/.test(x)).length > g.i.filter(x => /pluie|averse/.test(x)).length, ns = g.n || g.r.map((v, k) => /neige/.test(g.i[k]) ? v : 0), fn = sum(ns) / Math.max(.1, R), mi = ns.findIndex(v => v > .1), ordre = mi > 0 && g.r.slice(0, mi).some(v => v >= .2) ? 'Pluie puis neige' : 'Neige puis pluie';
     // part de neige : l'eau tombée pendant les heures (AROME) ou les pas (mélange de modèles) où il neige, et non plus « tout ou rien » selon le picto le plus fréquent (les jours mêlés perdaient leur neige)
@@ -333,6 +335,9 @@ const NEI = t => Math.min(1, Math.max(0, (2.5 - t) / 3));
 const DEC = { t: b => Math.round((b / 3 - 40) * 10) / 10, r: b => Math.round(Math.exp(b / 255 * Math.log(501)) - 1) / 10, tp: b => Math.round(Math.exp(b / 255 * Math.log(2001)) - 1) / 10, h: b => Math.round(b / 2.5), pq: b => Math.round(b / 2.55), or: b => Math.round(b / 2.55), a: b => Math.round(b / 255 * 360), w: b => b, g: b => b };
 DEC.so = b => b > 250 ? -1 : Math.round(b / 2.5);   // ensoleillement : part de l'heure (ou du pas) au soleil, en % ; 255 = inconnu
 DEC.n = DEC.gl = DEC.r; DEC.cl = DEC.cm = DEC.ch = DEC.c = b => Math.round(b / 2.55); DEC.u = DEC.ts = b => b / 20; DEC.tt = DEC.t; DEC.tq = DEC.tp;
+// colonnes ajoutées après les tendances (cles2, jcles2) : pression au niveau de la mer (hPa, par demi-hPa), altitude de l'isotherme 0 °C (m, par 20 m),
+// et pour les jours : direction du vent et humidité ; 255 = inconnu (un site plus ancien s'arrête aux tendances et ne les lit pas)
+const DEC2 = { pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };
 function commune(o) { if (Array.isArray(o)) o = lieu(o, 'c'); const v0 = enVille(o) || V.find(v => v.id === o.id); if (v0) return Promise.resolve(v0);
   const dos = o.k === 's' ? 's' : 'c', ck = dos + o.dep, im = CS[ck] || (CS[ck] = new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete CS[ck]; ko(new Error('fichier ' + ck)); }; i.crossOrigin = 'anonymous'; i.src = (window.DATA_BASE || '') + `d/${dos}/${o.dep}.webp${VQ}`; }));
   return Promise.all([im, index()]).then(([im]) => { const v1 = V.find(v => v.id === o.id); if (v1) return v1; const f = CI.find(x => x.id === o.id); if (!f) throw new Error('lieu inconnu'); const row = f.row;
@@ -341,6 +346,8 @@ function commune(o) { if (Array.isArray(o)) o = lieu(o, 'c'); const v0 = enVille
     for (const k of CC) { q[k] = Array.from({ length: NH }, (_, h) => DEC[k](b(p + h))); p += NH; }
     D.villes.push(q); if (D.jours) { const np = D.jours.pas.length; for (const k of JC) { if (D.jours[k]) D.jours[k].push(Array.from({ length: np }, (_, h) => DEC[k](b(p + h)))); p += np; } }
     if (D.tend && (D.communes.tcles || []).length) { const nt = D.tend.pas.length; for (const k of D.communes.tcles) { D.tend[k].push(Array.from({ length: nt }, (_, h) => DEC[({ t: 'tt', o: 'tt', s: 'ts', p: 'tq', q: 'tq' })[k]](b(p + h)))); p += nt; } }
+    for (const k of D.communes.cles2 || []) { if (DEC2[k]) q[k] = Array.from({ length: NH }, (_, h) => DEC2[k](b(p + h))); p += NH; }
+    if (D.jours) { const np = D.jours.pas.length; for (const k of D.communes.jcles2 || []) { if (D.jours[k] && DEC2[k]) D.jours[k].push(Array.from({ length: np }, (_, h) => DEC2[k](b(p + h)))); p += np; } }
     const v = { n: f.n, id: o.id, i: D.villes.length - 1, lo: f.lo, la: f.la, x: (f.lo + 12.6) * 64 / 1440, y: (Y1 - my(f.la)) * 64 / 900, cp: f.dep, com: { k: f.k, n: f.n, id: f.id, dep: f.dep, la: f.la, lo: f.lo, ty: f.ty, z: f.z } }; V.push(v); return v; }); }
 const DEJA = () => { try { return JSON.parse(localStorage.getItem('embellie-communes')) || {}; } catch { return {}; } }, retiens = v => { if (!v.com) return; const o = DEJA(); o[v.id] = v.com; try { localStorage.setItem('embellie-communes', JSON.stringify(o)); } catch {} };
 
@@ -1095,6 +1102,65 @@ function SeptM({ S, c }) {
 }
 
 
+/* ---------- les 7 prochains jours : un tableau par jour, de haut en bas (toutes les 3 h les 3 premiers jours, puis toutes les 6 h) ---------- */
+// durée (h) de chaque pas du jour : 1 h (AROME), 3 ou 6 h (mélange de modèles)
+const pas7 = g => { const n = g.hr.length, d = (a, b) => ((g.hr[b] - g.hr[a]) + 24) % 24 || 24; return g.hr.map((_, k) => n < 2 ? 1 : k < n - 1 ? d(k, k + 1) : d(k - 1, k)); };
+// ressenti (refroidissement éolien, même formule que l'heure par heure) quand le modèle ne le donne pas
+const RES7 = (t, v) => Math.round(t <= 10 && v > 4.8 ? Math.min(t, 13.12 + .6215 * t + (.3965 * t - 11.37) * Math.pow(v, .16)) : t);
+const val7 = (a, k) => a && a[k] != null && isFinite(a[k]) ? a[k] : null;
+// une ligne du tableau : les pas ks du jour regroupés ; températures, pression et iso 0 à l'heure de la ligne (comme Météociel), pluie et rafales sur tout le créneau
+const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
+  const R = sum(ks.map(k => g.r[k] || 0)), nw = g.n ? sum(ks.map(k => g.n[k] || 0)) : sum(ks.map(k => /neige/.test(g.i[k]) ? g.r[k] || 0 : 0)), ne = R >= .2 && nw > R * .5,
+    c0 = moy(ks.map(k => g.c[k])), mid = ks[Math.floor(ks.length / 2)], e = k => Math.abs(g.c[k] - c0) + Math.abs(k - mid) * .01,
+    kr = ks.reduce((a, k) => (g.r[k] || 0) > (g.r[a] || 0) ? k : a, ks[0]), kc = ks.reduce((a, k) => e(k) < e(a) ? k : a, ks[0]), k0 = ks[0];
+  let u = 0, v = 0; if (g.a) for (const k of ks) { const r = (g.a[k] || 0) * Math.PI / 180; u += g.w[k] * Math.sin(r); v += g.w[k] * Math.cos(r); }
+  const rk = ks.map(k => g.pp && g.pp[k] != null ? g.pp[k] : g.pq && g.pq[k] != null ? g.pq[k] : null).filter(x => x != null), t = g.t[k0], w = Math.round(moy(ks.map(k => g.w[k])));
+  return { h, st, R, ne, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: R >= .3 ? g.i[kr] : g.i[kc], t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(...ks.map(k => g.g[k])),
+    a: g.a ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null, rq: rk.length ? Math.max(...rk) : null, hu: g.h ? Math.round(moy(ks.map(k => g.h[k]))) : null, vg: !!g.vg && ks.some(k => g.vg[k] && (g.r[k] || 0) >= .1),
+    pm: val7(g.pm, k0), z0: val7(g.z0, k0) }; };
+// lignes toutes les n heures (1 h, 4 h, 7 h… ou 1 h, 7 h, 13 h, 19 h, les heures du mélange de modèles) ; un pas déjà plus long reste tel quel
+const pasN = (d, n) => { const g = d.v, st = pas7(g);
+  if (st[0] >= n) return g.hr.map((h, k) => grp7(g, [k], h, st[k]));
+  return Array.from({ length: 24 / n }, (_, j) => 1 + j * n).map(h => grp7(g, g.hr.map((x, k) => x >= h && x < h + n ? k : -1).filter(k => k >= 0), h, n)).filter(Boolean); };
+const mm7 = o => o.ne ? cu(o.cm) + NB + 'cm' : (o.R < 1 ? fr(r1(Math.max(.2, o.R))) : Math.round(o.R)) + NB + 'mm';
+const rq7 = o => o.rq != null && o.rq >= 20 && o.rq <= 80 ? Math.round(o.rq / 10) * 10 : null;   // risque montré seulement quand il est incertain
+const Fia7 = ({ d }) => { const f = FIA(d); return html`<small class="t7f"><i style=${`background:${f[0]}`}/>${f[1]}</small>`; };
+// couleurs des cases : une vraie échelle de température, des bleus pour la pluie (selon l'intensité), des violets pour la neige, du vert au rouge pour le vent
+const ech7 = (S, v) => { if (v <= S[0][0]) return S[0][1]; for (let i = 1; i < S.length; i++) if (v <= S[i][0]) { const [a, ca] = S[i - 1], [b, cb] = S[i], f = (v - a) / (b - a), x = ca.match(/\w\w/g).map(h => parseInt(h, 16)), y = cb.match(/\w\w/g).map(h => parseInt(h, 16)); return '#' + x.map((q, j) => Math.round(q + (y[j] - q) * f).toString(16).padStart(2, '0')).join(''); } return S[S.length - 1][1]; };
+const ECT = [[-15, '#7B5CD6'], [-10, '#6E7FE6'], [-5, '#5DA2EE'], [-1, '#7FCBEF'], [2, '#86DCC8'], [6, '#9CDE8F'], [10, '#C9E56A'], [14, '#F2E04E'], [18, '#F8C23E'], [22, '#F59A3A'], [27, '#EC6B3A'], [32, '#D9443F'], [37, '#B0284F']];
+const ECP = [[.1, '#D7E9FC'], [.4, '#A9D0F8'], [1, '#6FAEF2'], [2.5, '#3A86E4'], [5, '#1F5FC4'], [10, '#173E93']], ECN = [[.1, '#E5DCFB'], [.4, '#C7B4F5'], [1, '#A184EC'], [2.5, '#7A55DC']];
+const ECV = [[5, '#E4F4DF'], [20, '#BFE7B0'], [35, '#E6EC85'], [50, '#F8CF5E'], [65, '#F4A04F'], [80, '#E8664A'], [100, '#C33A4E']];
+const fonce = c => { const x = c.match(/\w\w/g).map(h => parseInt(h, 16)); return .299 * x[0] + .587 * x[1] + .114 * x[2] < 140; };
+const C7 = c => `background:${c};color:${fonce(c) ? '#fff' : '#13224A'}`;
+const C7p = o => { if (!(o.R >= .2)) return ''; const i = o.R / Math.max(1, o.st), c = o.vg ? '#F2A3C8' : ech7(o.ne ? ECN : ECP, i); return `background:${c};color:${fonce(c) ? '#fff' : o.ne ? '#3B1F9E' : o.vg ? '#7E1446' : '#0F3F8C'}`; };
+// iso 0 toujours en mètres, arrondi aux 50 m ; teinte discrète, plus violette quand il est bas (neige possible bas)
+const z07 = z => z == null ? '–' : z < 50 ? 'sol' : NBm(Math.round(z / 50) * 50) + NB + 'm';
+const C7z = z => z == null ? '' : `background:${z < 500 ? '#D9CCF6' : z < 1000 ? '#E3DBF8' : z < 1500 ? '#E6EAF7' : z < 2500 ? '#EDF1F5' : '#F5F2EA'}`;
+const C7m = p => p == null ? '' : `background:${p < 990 ? '#D7CDEE' : p < 1000 ? '#E2DBF2' : p < 1010 ? '#ECE9F4' : p < 1020 ? '#F2F2EE' : p < 1030 ? '#F7EDD6' : '#F6DFB4'}`;
+const DIR7 = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], dir7 = a => DIR7[Math.round(a / 45) % 8];
+// petite courbe de température du jour (dans l'en-tête), avec mini et maxi
+const Courbe7 = ({ L }) => { const T = L.map(o => o.t), lo = Math.min(...T), hi = Math.max(...T), W = 120, H = 30, X = i => 4 + i * (W - 8) / Math.max(1, T.length - 1), Y = t => 5 + (H - 10) * (hi - t) / Math.max(2, hi - lo), pts = T.map((t, i) => [X(i), Y(t)]);
+  return html`<svg class="t7cb" width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} aria-hidden="true"><path d=${curve(pts)} fill="none" stroke="#E07A2E" stroke-width="2" stroke-linecap="round"/>${pts.map((p, i) => (T[i] === hi || T[i] === lo) && html`<circle cx=${p[0]} cy=${p[1]} r="2.6" fill=${T[i] === hi ? '#E07A2E' : '#3D7FD9'}/>`)}</svg>`; };
+const J7h = ({ d, c, i, L, p6 }) => html`<a class="t7jh" href=${`#jour-${c.id}-${i}`}><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b><${Fia7} d=${d}/></span><span class="t7jx">${d.x}${p6 && html` <small class="t7p6">toutes les 6${NB}h</small>`}</span>
+  <${Courbe7} L=${L}/><span class="t7jm"><span class="mu">${fr(d.lo)}°</span> / <b>${fr(d.hi)}°</b>${d.rn >= .2 && html`<br/><b class="qp">${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${d.sn >= .2 && html` <b class="qn">${d.fsn ? txQ(d.fsn, 'cm') : cu(d.sn) + NB + 'cm'}</b>`}</span></a>`;
+// la nuit : de l'heure qui suit le coucher du soleil à celle qui précède le lever (lignes légèrement teintées)
+const nuit7 = (c, i) => { const s = soleil(c, i + 1); if (!s) return [7, 17]; const hd = t => paris(t).h + new Date(t).getUTCMinutes() / 60; return [hd(s.ms[0]), hd(s.ms[1])]; };
+const Tab7 = ({ L, x, nu }) => { const hu = L.some(o => o.hu != null);
+  return html`<div class=${'t7tab' + (hu ? ' hu' : '')} role="table"><div class="t7r t7hd" role="row"><span>Heure</span><span>Temps</span><span>Temp.</span><span>Pluie</span><span class="t7dk">Vent</span><span class="t7dk">Raf.</span><span class="t7mb">Vent</span><span class="t7hu">Hum.</span><span>Iso 0</span><span>Pression</span></div>
+    ${L.map(o => { const m = o.h + o.st / 2, n = m < nu[0] || m > nu[1] + .5; return html`<div class=${'t7r' + (n ? ' t7nu' : '')} role="row"><span class="t7n">${o.h}${NB}h</span><span class="t7i"><${Ic} n=${o.im} s=${30} v=${o.gu >= VF}/></span>
+      <span class="t7t" style=${C7(ech7(ECT, o.t))}><b>${fr(o.t)}°</b>${o.f != null && o.t - o.f >= 2 && html`<small>ress. ${fr(o.f)}°</small>`}</span>
+      <span class="t7p" style=${C7p(o)}>${o.R >= .2 ? html`<b>${mm7(o)}</b>` : rq7(o) == null && html`<i>–</i>`}${rq7(o) != null && html`<small>${rq7(o)}${NB}%</small>`}</span>
+      <span class="t7v t7dk" style=${C7(ech7(ECV, o.w * 1.5))}><span class="nw">${o.a != null && html`<${Fl} a=${o.a}/><small>${dir7(o.a)}</small>`}<b>${o.w}</b></span></span><span class="t7g t7dk" style=${C7(ech7(ECV, o.gu))}><b>${o.gu}</b></span>
+      <span class="t7vg t7mb" style=${C7(ech7(ECV, o.gu))}><span class="nw">${o.a != null && html`<${Fl} a=${o.a}/><small>${dir7(o.a)}</small>`}<b>${o.w}</b></span><small class="t7rf">raf. ${o.gu}</small></span>
+      <span class="t7h t7hu">${o.hu != null ? o.hu + NB + '%' : '–'}</span><span class="t7z" style=${C7z(o.z0)}>${z07(o.z0)}</span><span class="t7m" style=${C7m(o.pm)}>${o.pm == null ? '–' : Math.round(o.pm)}</span></div>`; })}</div>`; };
+const LEG7 = html`<p class="t7leg">Pluie sur le créneau (neige en cm), risque en % quand il est incertain · vent moyen (flèche : vers où il souffle, lettres : d’où il vient) et rafales en km/h · « ress. » : température ressentie · iso 0 : altitude où l’air passe sous 0${NB}°C · pression au niveau de la mer (hPa) · lignes teintées : la nuit</p>`;
+// un tableau par jour : toutes les 3 h les 3 premiers jours (heures AROME regroupées par 3), puis toutes les 6 h
+function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), L = W7.map((d, i) => pasN(d, i < 3 ? 3 : 6)), x = Math.max(3, ...L.flat().map(o => o.R));
+  return html`<section class="vm-7 t7 t7j"><h2>Les 7 prochains jours</h2>
+    <div class="t7jg">${W7.map((d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${i >= 3 || (L[i].length && L[i][0].st >= 6)}/><${Tab7} L=${L[i]} x=${x} nu=${nuit7(c, i)}/></div>`)}</div>
+    ${LEG7}<a class="vm-btn" href=${'#jours-' + c.id}>Voir les 14 jours en détail ${FLE}</a></section>`; }
+const Sept7 = Tab7J;
+
 // navigation : cartes météo et pages de suivi, rangées par thème (titres seuls dans les menus)
 const SVI = { modele: 'M3 7c4-3 8 3 12 0s4-2 6-1M3 12c4-3 8 3 12 0s4-2 6-1M3 17c4-3 8 3 12 0s4-2 6-1', radar: 'M12 3.5c3.2 4.2 5.5 7.3 5.5 10a5.5 5.5 0 0 1-11 0c0-2.7 2.3-5.8 5.5-10z', vent: 'M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8',
   temp: 'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z', neige: 'M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9', alerte: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
@@ -1247,7 +1313,7 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
     <div class="vm-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/></div>
     <div class="vm-corps"><div class="vm-vignette"><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
     <a href="#carte" class="vm-vlien"><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
-    <${SeptM} S=${S} c=${c}/><${TrioM} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/></div>`;
+    <${Sept7} S=${S} c=${c}/><${TrioM} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/></div>`;
 }
 
 // accueil sur ordinateur : le même ciel vivant, la carte posée dedans à droite (version A validée)
@@ -1257,7 +1323,7 @@ function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vd-carte"/></${CielM}>
     <div class="vd-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="vd-duo"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
       <${TrioM} c=${c} quatre/></div>
-      <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${SeptM} S=${S} c=${c}/>`}/></div>`;
+      <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${Sept7} S=${S} c=${c}/>`}/></div>`;
 }
 
 // les 14 jours en détail (page à part depuis l'accueil téléphone)
