@@ -797,11 +797,10 @@ function phrase(S, c, k0) {
     // AROME sec : on garde la phrase d'AROME (cohérente avec les pictos), le risque de l'ensemble reste visible heure par heure
     if (!pl.length) { const tard = kj.filter(k => HN(k) >= Math.max(hNow + 2, 12) && HN(k) <= 17), ct = tard.length ? moy(tard.map(k => S.c[k])) : cc;
       return cat(ct) === cat(cc) && !/Brouillard/.test(mt) ? `${mt} jusqu’au soir${fin}` : `${mt}${/Brouillard/.test(mt) ? '' : ' pour l’instant'}, ${ct < .15 ? 'grand soleil' : ct <= .35 ? 'quelques passages nuageux' : ct <= .7 ? 'des éclaircies' : ct < .95 && cat(cc) >= 4 ? 'quelques éclaircies' : /Brouillard/.test(mt) ? 'un ciel gris' : 'ça se couvre'} ${hNow < 12 ? 'cet après-midi' : 'en fin de journée'}${fin}`; }
-    const a1 = pl[0], b1 = pl[pl.length - 1], pp_ = pl.some(ne) ? null : pMax(pl);
-    if (!enCours && pp_ != null && pp_ >= 20 && pp_ < 60) return `${mt}${pi_}, ${risque(pp_, MOM(a1, k0))}`;   // AROME fait pleuvoir, l'ensemble hésite
-    if (pl.length >= kj.length * .6) return `${enCours ? avant : mt + (/Brouillard/.test(mt) ? '' : ' pour l’instant')}, ${enCours ? (pl.filter(ne).length >= pl.length * .6 ? 'de la neige' : pl.some(ne) ? 'de la pluie et de la neige' : 'de la pluie') + ' jusqu’au soir' : (pl.filter(ne).length >= pl.length * .6 ? 'la neige' : 'la pluie') + ' arrive ' + MOM(a1, k0) + ' et s’installe'}${fin}`;
+    const a1 = pl[0], b1 = pl[pl.length - 1], pp_ = pl.some(ne) ? null : pMax(pl), hj = !enCours && pp_ != null && pp_ >= 20 && pp_ < 60;   // AROME fait pleuvoir, l'ensemble hésite
+    if (pl.length >= kj.length * .6) return `${enCours ? avant : mt + (/Brouillard/.test(mt) ? '' : ' pour l’instant')}, ${enCours ? (pl.filter(ne).length >= pl.length * .6 ? 'de la neige' : pl.some(ne) ? 'de la pluie et de la neige' : 'de la pluie') + ' jusqu’au soir' : hj ? risque(pp_, MOM(a1, k0)) : (pl.filter(ne).length >= pl.length * .6 ? 'la neige' : 'la pluie') + ' arrive ' + MOM(a1, k0) + ' et s’installe'}${fin}`;
     if (enCours && b1 < kj[kj.length - 1]) return `${avant}, ${moy(kj.filter(k => k > b1).map(k => S.c[k])) <= .6 ? 'le soleil revient' : 'ça se calme'} ${MOM(b1 + 1, k0)}${fin}`;
-    return `${mt}, ${pl.length <= 2 && pp_ != null && pp_ >= 20 ? risque(pp_, MOM(a1, k0)) : (pl.length <= 2 ? 'une averse possible' : 'la pluie arrive') + ' ' + MOM(a1, k0)}${fin}`; }
+    return `${mt}, ${hj || (pl.length <= 2 && pp_ != null && pp_ >= 20) ? risque(pp_, MOM(a1, k0)) : (pl.length <= 2 ? 'une averse possible' : 'la pluie arrive') + ' ' + MOM(a1, k0)}${fin}`; }
   let d;
   const jG = kj.filter(gt);
   // nuit et demain sous le même ciel gris (ou partagé) : une seule phrase au lieu de deux qui se répètent
