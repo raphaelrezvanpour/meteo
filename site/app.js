@@ -603,7 +603,7 @@ const FRC = { id: 'fr', n: 'France', x: (2.5 + 12.6) / 22.5, y: (Y1 - my(46.6)) 
 const VFR = ['paris', 'lyon', 'marseille', 'toulouse', 'bordeaux', 'lille', 'nantes', 'strasbourg', 'nice', 'rennes', 'montpellier', 'brest'];
 const Choix = ({ pick, geo, cls = '' }) => html`<section class=${'acc-k ' + cls} aria-labelledby="acc-t">
   <div class="acc-r"><button type="button" class="acc-loc" disabled=${geo.busy} onClick=${geo.loc}>${ICLOC}<span>${geo.busy ? 'Recherche de ta position…' : 'Utiliser ma position'}</span></button>
-    <${Find} pick=${pick} cls="accf" rid="res-acc" ph="Ou cherche ta ville" lab="Cherche ta ville ou ton code postal"/></div>
+    <${Find} pick=${pick} cls="accf" rid="res-acc" ph="Tape une ville, un col ou un sommet" lab="Ville, col, sommet ou code postal"/></div>
   <p class="acc-msg" role="status">${geo.msg || ''}</p>
   <ul class="acc-v" aria-label="Grandes villes">${VRAP.map(id => V.find(v => v.id === id)).filter(Boolean).map(v => html`<li><button type="button" onClick=${() => pick({ v })}>${v.n}</button></li>`)}</ul></section>`;
 const CarteFR = ({ pick, t, setT, setL, cls = '' }) => html`<${Carte} city=${FRC} fra=${true} setCity=${v => pick({ v })} t=${t} setT=${setT} L="ciel" setL=${setL} auto=${true} cls=${'mapa acc-carte ' + cls}/>`;
@@ -643,7 +643,7 @@ function Accueil({ pick, geo, mob, t, setT, setL }) {
     <div class="acc-corps">${villes}${mob && vg}${bas}</div></main>`;
 }
 // bandeau de première visite (box) : ville devinée d'après la connexion, ou position exacte sur demande
-const Geo = ({ c, geo }) => !geo || !geo.aff ? null : html`<div class="geo"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg><div><strong>Météo à ${c.n}. Pas tout à fait chez toi ?</strong><span>${geo.msg || 'Ou cherche ta ville en haut.'}</span></div><button type="button" disabled=${geo.busy} onClick=${geo.loc}>${geo.busy ? 'Un instant…' : 'Me localiser'}</button></div>`;
+const Geo = ({ c, geo }) => !geo || !geo.aff ? null : html`<div class="geo"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg><div><strong>Météo à ${c.n}. Pas tout à fait chez toi ?</strong><span>${geo.msg || 'Ou cherche une ville, un col ou un sommet en haut.'}</span></div><button type="button" disabled=${geo.busy} onClick=${geo.loc}>${geo.busy ? 'Un instant…' : 'Me localiser'}</button></div>`;
 
 function Ville({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), [tab, setTab] = useState(false), [ong, setOng0] = useState(() => mem('onglet', 'per')), setOng = v => { setOng0(v); try { localStorage.setItem('embellie-onglet', JSON.stringify(v)); } catch {} }, mv = v => { TM.t = v; setT(v); }, ck = clock(t), k = Math.round(t), rr = S.r[Math.min(N - 1, Math.floor(t))], fav = favs.includes(c.id), p0 = P(0), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
