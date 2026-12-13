@@ -1,5 +1,5 @@
 """Relevés frais (pas de 6 min) de toutes les stations Météo-France -> radar/obs.json, à chaque passage du radar.
-Même format que outils/obs_export.py : {"t": iso du relevé le plus récent, "s": [[nom, lat, lon, alt, t °C, iso], ...]}.
+Même format que outils/obs_export.py : {"t": iso du relevé le plus récent, "s": [[nom, lat, lon, alt, t °C, iso, (visibilité m)], ...]} (visibilité seulement si la station la mesure).
 
 Coût en requêtes (limite du portail : 100 par minute pour l'API Package Observations) :
 - d'abord la route nationale « toutes les stations à une date » : 1 à 4 requêtes par passage ;
@@ -93,7 +93,7 @@ def main():
         if nomsta.exclue(brut): continue
         nom = nomsta.nom_station(brut, k, C) if brut else nomsta.commune_de(k, C)
         if not nom: continue
-        out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')])
+        out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')] + ([int(x['vv'])] if x.get('vv') is not None else []))   # 7e valeur : visibilité (m), si la station la mesure (brouillard)
         tmax = max(tmax or v, v)
     # stations qui ne donnent qu'un relevé par heure (stations de neige « Nivose » comme le Col de Porte…) : absentes du paquet 6 min, reprises du dernier export horaire
     try:

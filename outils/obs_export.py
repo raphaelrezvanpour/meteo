@@ -1,5 +1,5 @@
 """Dernier relevé de température de chaque station Météo-France -> sortie/obs.json (page d'essai).
-Format : {"t": iso du relevé le plus récent, "s": [[nom, lat, lon, alt, t °C, iso du relevé], ...]}
+Format : {"t": iso du relevé le plus récent, "s": [[nom, lat, lon, alt, t °C, iso du relevé, (visibilité m)], ...]} (visibilité seulement si la station la mesure)
 Ne fait jamais échouer le workflow : en cas de souci, on reprend le fichier précédent."""
 import csv, datetime as dt, gzip, io, json, os, re, shutil, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -66,7 +66,7 @@ def main():
         if nomsta.exclue(brut): continue
         nom = nomsta.nom_station(brut, k, C) if brut else nomsta.commune_de(k, C)   # l'identifiant commence par le code INSEE de la commune
         if not nom: continue
-        out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')])
+        out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')] + ([int(x['vv'])] if x.get('vv') is not None else []))   # 7e valeur : visibilité (m), si la station la mesure (brouillard)
         tmax = max(tmax or v, v)
     if len(out) < 50: raise RuntimeError(f'trop peu de stations récentes ({len(out)})')
     out.sort(key=lambda s: s[0])

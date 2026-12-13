@@ -1194,3 +1194,4 @@ body:not(.cield) .nd-pm{left:12px;right:12px}
 .mtn .merg a{display:flex;align-items:center;gap:12px;padding:10px 12px}.mtn .merg a:hover{border-color:#9DB7D8}.mtn .merg a>span:first-child{flex:none}.mtn .merg a>span:first-child svg{border-radius:8px;display:block}.mtn .mern{display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.25}
 @media (max-width:700px){.mtn .mer{gap:12px;padding:10px 12px}.mtn .mer .mert{font-size:16px}.mtn .mer>div:first-child svg{width:84px;height:60px}.mtn .merg{grid-template-columns:minmax(0,1fr)}}
 @media (min-width:701px) and (max-width:1000px){.mtn .merg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sol{color:#9A6400}
