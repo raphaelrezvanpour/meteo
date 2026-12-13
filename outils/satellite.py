@@ -180,6 +180,19 @@ def brouillard_nuit(a):
     d = (a[..., 3] > 0) & (g >= r - 5) & (g > 115) & (b < g + 20)
     return d & (cv2.GaussianBlur(d.astype('f4'), (0, 0), 3) > .7)
 
+_REL = {}
+def relief(g):
+    """Altitude du terrain (m) sur la grille g (outils/relief_carte.npz, grille des cartes, Mercator), 0 si absente."""
+    k = (len(g.lat), len(g.lon), float(g.lat[0]), float(g.lon[0]))
+    if k not in _REL:
+        try:
+            e = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'relief_carte.npz'))['e'].astype('f4')
+            K = 2250 / 22.5; my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
+            r = np.clip(((my(51.5) - my(np.asarray(g.lat))) * K).astype(int), 0, e.shape[0] - 1); c = np.clip(((np.asarray(g.lon) + 12.6) * K).astype(int), 0, e.shape[1] - 1)
+            _REL[k] = e[r[:, None], c[None, :]]
+        except Exception as ex: log('relief', repr(ex)[:120]); _REL[k] = np.zeros((len(g.lat), len(g.lon)), 'f4')
+    return _REL[k]
+
 def lisse(x, v, s=1.2):
     """Fraction lissée en ignorant les pixels non valides (s : écart type en pixels)."""
     x = (x * v).astype('f4'); v = v.astype('f4'); f = lambda z: cv2.GaussianBlur(z, (0, 0), s)
@@ -199,8 +212,11 @@ def champs(t, g, nom=''):
     except Exception as e: log('cth', repr(e)[:200]); h = bh = None
     nuage, valide, mer = decode_clm(a)
     z = decode_cth(h) if h is not None else np.full(nuage.shape, np.nan, 'f4')
-    sans = nuage & np.isnan(z) if h is not None else np.zeros_like(nuage)
-    nuage = nuage & ~sans          # « nuage » du masque sans hauteur de sommet : surtout du sol enneigé froid (Alpes, crépuscule) -> compté clair
+    # « nuage » du masque sans hauteur de sommet : du sol enneigé froid au crépuscule (Alpes) -> compté clair, mais seulement soleil bas ;
+    # en plein jour ce sont de vrais nuages (Chartreuse couverte le 13/12 à 9 h 30, vue « claire » à cause de cette règle) -> gardés, comptés moyens
+    soleil_bas = hauteur_soleil(t, g.lat[:, None], g.lon[None, :]) < 6
+    sans = nuage & np.isnan(z) & soleil_bas & (relief(g) > 1200) if h is not None else np.zeros_like(nuage)
+    nuage = nuage & ~sans
     bas = nuage & (z < BAS); haut = nuage & (z >= HAUT); moyen = nuage & ~bas & ~haut     # (sommet inconnu seulement si cth manque : moyen)
     nuit = hauteur_soleil(t, g.lat[:, None], g.lon[None, :]) < -5; ajout = np.zeros_like(nuage); f = None     # sous -5° : 3,9 µm plus éclairé
     if nuit.any() and reste() > 15:
