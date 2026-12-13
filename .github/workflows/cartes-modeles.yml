@@ -24,7 +24,8 @@ jobs:
       - run: pip install -q numpy scipy pillow requests contourpy shapely eccodes eccodeslib
       - name: Run déjà publié
         run: |
-          if git fetch -q --depth 1 origin modeles; then echo "DEJA=$(git show FETCH_HEAD:arome/index.json | python -c 'import json,sys; print(json.load(sys.stdin)["run"])')" >> $GITHUB_ENV; fi
+          # « déjà publié » seulement si le rendu en ligne est au format actuel (11 cartes horaires, avec le cumul) : sinon on le refait
+          if git fetch -q --depth 1 origin modeles && git show FETCH_HEAD:arome/index.json | grep -q cumul; then echo "DEJA=$(git show FETCH_HEAD:arome/index.json | python -c 'import json,sys; print(json.load(sys.stdin)["run"])')" >> $GITHUB_ENV; fi
       - name: Extraction AROME (SP1 + SP2 + IP1, toutes les heures)
         run: python outils/cartes_modeles_extrait.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
         shell: bash
