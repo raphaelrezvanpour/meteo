@@ -50,7 +50,7 @@ def ifs(la, lo, fin=144):
             try:
                 o = {}
                 for q in map(json.loads, R.get(u(s, 'index'), timeout=60).text.splitlines()):
-                    if (q['levtype'] == 'pl' and q['param'] in ('t', 'r', 'gh') and q['levelist'] in N) or (q['levtype'] == 'sfc' and q['param'] in ('tp', 'tcc', '10fg', '10fg3', 'max_10fg3')):
+                    if (q['levtype'] == 'pl' and q['param'] in ('t', 'r', 'gh') and q['levelist'] in N) or (q['levtype'] == 'pl' and q['param'] in ('u', 'v') and q['levelist'] in ('850', '700')) or (q['levtype'] == 'sfc' and q['param'] in ('tp', 'tcc', '10fg', '10fg3', 'max_10fg3')):
                         b = R.get(u(s, 'grib2'), headers={'Range': f"bytes={q['_offset']}-{q['_offset'] + q['_length'] - 1}"}, timeout=60); assert b.status_code == 206; g = ec.codes_new_from_message(b.content); v = ec.codes_get_values(g).reshape(721, 1440); ec.codes_release(g); o[q['param'] + q.get('levelist', '')] = map_coordinates(v, [(90 - la) / .25, ((lo + 180) % 360) / .25], order=1, mode='grid-wrap')
                 T, H, G = (np.array([o[k + n] for n in N]) for k in ('t', 'r', 'gh')); T = T - 273.15; W = tw(T, H)
                 def haut(X, seuil):   # plus haute altitude où X dépasse encore le seuil
@@ -60,12 +60,34 @@ def ifs(la, lo, fin=144):
                         if not len(k): r.append(max(0, g[0] + (x[0] - seuil) / .0065)); continue
                         k = k[-1]; r.append(g[k] if k == len(x) - 1 else g[k] + (x[k] - seuil) / (x[k] - x[k + 1]) * (g[k + 1] - g[k]))
                     return np.array(r)
-                return dict(iso=haut(T, 0), lim=haut(W, .7), T=T, G=G, tp=o['tp'] * 1000, c=o['tcc'], g=next((o[k] for k in ('10fg', '10fg3', 'max_10fg3') if k in o), np.zeros(len(la))) * 3.6, w7=None)
+                # vent (km/h) à l'altitude de la limite pluie-neige, entre 850 et 700 hPa : sert à juger si l'air refroidi par la fonte reste sur place
+                vz = None
+                if all(k in o for k in ('u850', 'v850', 'u700', 'v700')):
+                    lim_ = haut(W, .7); a = np.clip((lim_ - G[2]) / np.maximum(G[3] - G[2], 1), 0, 1); vz = (np.hypot(o['u850'], o['v850']) * (1 - a) + np.hypot(o['u700'], o['v700']) * a) * 3.6
+                return dict(iso=haut(T, 0), lim=haut(W, .7), T=T, G=G, tp=o['tp'] * 1000, c=o['tcc'], g=next((o[k] for k in ('10fg', '10fg3', 'max_10fg3') if k in o), np.zeros(len(la))) * 3.6, w7=None, vz=vz)
             except Exception as x: print('  IFS montagne', s, repr(x)[:80], flush=True); time.sleep(4 * (e + 1))
         raise RuntimeError('IFS')
     with ThreadPoolExecutor(5) as ex: return f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas, list(ex.map(un, pas))
 def noyau(al, v, z, l=170): w = np.exp(-((al - z) / l) ** 2) + 1e-6; return float((w * v).sum() / w.sum())
-cmmm = lambda t: float(np.interp(t, [-15, -8, -3, 0, 1], [1.5, 1.25, 1.0, .75, .6]))     # cm de neige par mm d'eau
+cmmm = lambda t: float(np.interp(t, [-15, -8, -3, 0, 1], [1.5, 1.25, 1.0, .75, .6]))     # cm de neige par mm d'eau (même table sur le site : app.js, CMM)
+# Abaissement de la limite pluie-neige sous de fortes précipitations par temps calme (« isothermie ») : la neige qui fond sous la limite prend sa
+# chaleur à l'air, qui se refroidit vers 0 °C ; si le vent ne renouvelle pas cet air, la limite descend. AROME (1,3 km) le simule sur ses 48 h ;
+# IFS (9 km, peu de niveaux) le lisse : au-delà, on estime la descente possible par un bilan d'énergie et on l'affiche comme une fourchette
+# (« neige dès 1 200 m, jusqu'à 900 m sous les fortes chutes ») sans toucher aux cumuls.
+#   chaleur prise par la fonte de P mm d'eau : Lf * P ; pour amener à 0 °C une couche de Δ m sous la limite (gradient Γ) : cp * ρ * Γ * Δ² / 2
+#   -> Δ = EFF * sqrt(2 Lf P / (cp ρ Γ)), avec P = pluie tombée pendant le temps de séjour de l'air (L_ADV / vent, de 1 à 6 h).
+# EFF (part de la fonte qui refroidit vraiment la couche) et L_ADV (taille d'un massif) sont des hypothèses, pas des valeurs mesurées : à recaler
+# sur des cas réels (écart AROME - IFS dans les 48 h, ou limites observées). Seuils : au moins 1 mm/h, vent au plus 30 km/h, descente d'au moins 150 m.
+ISO_LF, ISO_CP, ISO_RHO, ISO_G, ISO_EFF, ISO_LADV, ISO_MAX = 334e3, 1005., 1.15, .0065, .5, 30., 600.
+def abaisse(tp, vz, lim, h0):
+    """tp : pluie heure par heure (mm), vz : vent à la limite (km/h), lim : limite (m) ; heures >= h0 seulement. Renvoie la limite basse (m) ou -1."""
+    lb = np.full(len(lim), -1.)
+    for h in range(h0, len(lim)):
+        if tp[h] < 1. or vz[h] > 30.: continue
+        tau = float(np.clip(ISO_LADV / max(vz[h], 1.), 1, 6)); n = int(math.ceil(tau)); P = float(tp[max(0, h - n + 1):h + 1].sum()) * tau / n
+        d = min(ISO_MAX, ISO_EFF * math.sqrt(2 * ISO_LF * P / (ISO_CP * ISO_RHO * ISO_G)))
+        if d >= 150: lb[h] = max(0., lim[h] - d)
+    return lb
 def calcule(run, NH, A, corr=None):
     la, lo = np.array([s['la'] for s in ST]), np.array([s['lo'] for s in ST]); ir, pas, I = ifs(la, lo); t0 = dt.datetime.fromisoformat(run.replace('Z', '+00:00')); i0 = dt.datetime.fromisoformat(ir.replace('Z', '+00:00')); X = [(i0 + dt.timedelta(hours=p) - t0).total_seconds() / 3600 for p in pas]
     H = list(range(1, int(X[-1]) + 1)); S = sol(); out = []
@@ -85,8 +107,11 @@ def calcule(run, NH, A, corr=None):
         if corr:   # nuages : correction des autres modèles (ARPEGE, ICON-EU, GFS, IFS), voir collecte.py
             try: cc = np.clip(np.asarray(cc, 'f8') + corr(s['la'], s['lo'], H), 0, 1)
             except Exception: pass
-        lm = np.convolve(np.pad(lim, 1, mode='edge'), [.25, .5, .25], 'valid'); n = [[round(lev['r'][i][k] * (1 / (1 + math.exp(-(z - lm[k]) / 70))) * cmmm(lev['t'][i][k]), 2) for k in range(len(H))] for i, z in enumerate(Z)]
-        out.append(dict(id=s['id'], n=s['n'], m=s['m'], la=s['la'], lo=s['lo'], z=Z, iso=[int(round(x / 10) * 10) for x in iso], lim=[int(round(x / 10) * 10) for x in lm], r=[[round(x, 2) for x in l] for l in lev['r']], t=[[round(x, 1) for x in l] for l in lev['t']], g=[[int(round(x)) for x in l] for l in lev['g']], nei=n, c=[round(float(x), 2) for x in cc], sol=S.get(s['id']), lues=len(src)))
+        lm = np.convolve(np.pad(lim, 1, mode='edge'), [.25, .5, .25], 'valid')
+        vz = ip(lambda r: r['vz'][j]) if all(r.get('vz') is not None for r in I) else None
+        lb = abaisse(tp, vz, lm, NH) if vz is not None else np.full(len(H), -1.)
+        n = [[round(lev['r'][i][k] * (1 / (1 + math.exp(-(z - lm[k]) / 70))) * cmmm(lev['t'][i][k]), 2) for k in range(len(H))] for i, z in enumerate(Z)]
+        out.append(dict(id=s['id'], n=s['n'], m=s['m'], la=s['la'], lo=s['lo'], z=Z, iso=[int(round(x / 10) * 10) for x in iso], lim=[int(round(x / 10) * 10) for x in lm], lb=[int(round(x / 10) * 10) if x >= 0 else -1 for x in lb], r=[[round(x, 2) for x in l] for l in lev['r']], t=[[round(x, 1) for x in l] for l in lev['t']], g=[[int(round(x)) for x in l] for l in lev['g']], nei=n, c=[round(float(x), 2) for x in cc], sol=S.get(s['id']), lues=len(src)))
     return dict(run=run, ifs=ir, heures=len(H), arome=NH, stations=out)
 if __name__ == '__main__':
     import collecte as C, os
@@ -97,4 +122,4 @@ if __name__ == '__main__':
             for f in fs: c.update({k: v for (k, _), v in C.lire(f, C.NOMS).items()}); os.remove(f)
             tot = sum(c[k] for k in ('rain', 'snow', 'grau')); nei = c['snow'] + c['grau']; A.heure(dict(t=c['t'] - 273.15, r=np.clip(tot - prec.get('r', 0), 0, None), n=np.clip(nei - prec.get('n', 0), 0, None), g=np.hypot(c['gu'], c['gv']) * 3.6, c=(1 - (1 - c['l'] / 100) * (1 - c['m'] / 100) * (1 - .45 * c['h'] / 100))), C.en); prec = dict(r=tot, n=nei)
     os.makedirs('sortie', exist_ok=True); M = calcule(run, NH, A); json.dump(M, open('sortie/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne en', round(time.time() - t0), 's')
-    for s in M['stations']: print(s['n'], s['z'], 'neige 48 h', [round(sum(l[6:54])) for l in s['nei']], '5 j', [round(sum(l[6:126])) for l in s['nei']], 'limite', s['lim'][6:126:12], 'iso', s['iso'][6:126:24], 'sol', s['sol'] and (s['sol']['z'], s['sol']['part'], s['sol']['date']), 'lues', s['lues'])
+    for s in M['stations']: print(s['n'], s['z'], 'neige 48 h', [round(sum(l[6:54])) for l in s['nei']], '5 j', [round(sum(l[6:126])) for l in s['nei']], 'limite', s['lim'][6:126:12], 'basse (fortes chutes)', [(i, x) for i, x in enumerate(s['lb']) if x >= 0][:6], 'iso', s['iso'][6:126:24], 'sol', s['sol'] and (s['sol']['z'], s['sol']['part'], s['sol']['date']), 'lues', s['lues'])
