@@ -1427,11 +1427,11 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7t b{font-size:13.5px;font-weight:800}.t7t small{font-size:9.5px;font-weight:600;opacity:.85;white-space:nowrap}
 .t7p b{font-size:12.5px;font-weight:800}.t7p i{font-style:normal;color:#B6BDC8}.t7p small{font-size:9.5px;font-weight:700;opacity:.8}
 .t7v,.t7vg{font-size:12.5px;font-weight:700}.t7v .fl,.t7vg .fl{width:12px;height:12px;margin-right:1px;color:inherit}.t7v small,.t7vg small{font-size:9.5px;font-weight:700;margin-right:3px;opacity:.85}.t7vg .t7rf{font-size:10px;font-weight:600;margin:1px 0 0;opacity:.9}
-.t7dk{display:none!important}.vd-b7 .t7dk{display:flex!important}.vd-b7 .t7mb{display:none!important}
+.t7dk{display:none!important}   /* vent et rafales réunis dans une case, sur ordinateur comme sur téléphone (choix de Raph) */
 .t7g b{font-size:12px;font-weight:700}
 .t7h{font-size:11.5px;color:#5D6578}.t7z,.t7m{font-size:11px;font-weight:700;color:#3E4B5A;white-space:nowrap}
 .vd-b7 .t7jh{padding:10px 14px}.vd-b7 .t7jd b{font-size:15px}.vd-b7 .t7jx{font-size:13px}.vd-b7 .t7jm{font-size:14px}.vd-b7 .t7cb{width:120px}
-.vd-b7 .t7r{min-height:42px;grid-template-columns:58px 44px minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr);column-gap:4px;padding:0 6px}
+.vd-b7 .t7r{min-height:46px;grid-template-columns:58px 44px minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr);column-gap:4px;padding:0 6px}
 .vd-b7 .t7hu{display:flex!important}.vd-b7 .t7i img{width:32px;height:32px}
 .vd-b7 .t7n{padding-left:8px;font-size:13px}.vd-b7 .t7hd{font-size:11.5px}.vd-b7 .t7t b{font-size:15px}.vd-b7 .t7t small{font-size:10.5px}.vd-b7 .t7p b,.vd-b7 .t7v{font-size:13.5px}.vd-b7 .t7g b{font-size:13px}.vd-b7 .t7h,.vd-b7 .t7z,.vd-b7 .t7m{font-size:13px}.vd-b7 .t7leg{font-size:12px}
 .t7tab:not(.hu) .t7hu{visibility:hidden}
@@ -1462,3 +1462,4 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 details.obsd{display:block}.obsd summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}.obsd summary::-webkit-details-marker{display:none}.obsd summary::after{content:'ⓘ';opacity:.7;margin-left:-1px}
 .obsd i{width:7px;height:7px;border-radius:50%;background:#5EE08F;flex:none}.obs.obsd i{width:8px;height:8px}
 .obsd ul{margin:4px 0 0 13px;padding:0;list-style:none;font-size:.95em;opacity:.9}.obsd li{margin:1px 0}
+.vd-b7 .t7vg .nw b{font-size:14px}.vd-b7 .t7vg .t7rf{font-size:11px}
