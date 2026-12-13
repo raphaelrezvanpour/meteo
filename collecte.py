@@ -203,29 +203,75 @@ def iso0_pression(run, NH, la, lo):
     print('iso 0 °C et pression :', nn, 'heures sur', NH, 'en', round(time.time() - t0), 's', flush=True)
     return Z0, PM
 ISO0_IFS = os.environ.get('ISO0_IFS', '1') != '0'; NIVI = (1000, 925, 850, 700, 600, 500)
-def semaine(la, lo):
-    """Jours 3 à 8 : modèle européen IFS du CEPMMT (données ouvertes, CC BY 4.0), un point tous les 25 km."""
-    B = 'https://data.ecmwf.int/forecasts'; t0 = time.time(); now = dt.datetime.now(dt.timezone.utc); pas = list(range(3, 145, 3)) + list(range(150, 217, 6))
+SFCI = ('2t', 'tp', '10u', '10v', 'tcc', '10fg', '10fg3', 'max_10fg3', 'sf', 'lcc', 'mcc', 'hcc', 'ssrd', 'msl', '2d')
+MIROIRS_IFS = ['https://data.ecmwf.int/forecasts']   # le miroir AWS (ecmwf-forecasts.s3.eu-central-1.amazonaws.com) a les mêmes chemins mais retarde de plusieurs heures (essai du 13/12) : pas utilisé
+def plages(E, trou=1 << 20):
+    """Regroupe les messages voulus (entrées d'index triées par position) en quelques requêtes Range : moins de requêtes, donc moins de risque d'être freiné par le serveur."""
+    E = sorted(E, key=lambda e: e['_offset']); G = []
+    for e in E:
+        if G and e['_offset'] - (G[-1][-1]['_offset'] + G[-1][-1]['_length']) <= trou: G[-1].append(e)
+        else: G.append([e])
+    return G
+def run_ifs(B, pas):
+    """Runs IFS candidats, du plus récent au plus ancien : un run n'est retenu que si le fichier de la dernière échéance est complet
+    (index publié ET dernier octet du dernier champ lisible : pendant la publication, l'index peut précéder les données)."""
+    now = dt.datetime.now(dt.timezone.utc); vus = []
     for i in range(8):
-        d = now - dt.timedelta(hours=6 * i); z = d.hour // 12 * 12; u = lambda s, e: f'{B}/{d:%Y%m%d}/{z:02d}z/ifs/0p25/oper/{d:%Y%m%d}{z:02d}0000-{s}h-oper-fc.{e}'
-        if requests.get(u(pas[-1], 'index'), timeout=30).status_code == 200: break
-    else: raise RuntimeError('aucun run IFS')
+        d = now - dt.timedelta(hours=6 * i); d = d.replace(hour=d.hour // 12 * 12, minute=0, second=0, microsecond=0)
+        if d in vus: continue
+        vus.append(d); u = lambda s, e, b=B, d=d: f'{b}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d}{d:%H}0000-{s}h-oper-fc.{e}'
+        try:
+            r = requests.get(u(pas[-1], 'index'), timeout=30)
+            if r.status_code != 200: continue
+            fin = max(json.loads(l)['_offset'] + json.loads(l)['_length'] for l in r.text.splitlines() if l.strip())
+            if requests.get(u(pas[-1], 'grib2'), headers={'Range': f'bytes={fin - 4}-{fin - 1}'}, timeout=30).content == b'7777': yield d
+            else: print('IFS : run', f'{d:%Y-%m-%d %H} h', 'en cours de publication, ignoré', flush=True)
+        except Exception as x: print('IFS : run', f'{d:%Y-%m-%d %H} h', 'illisible', repr(x)[:80], flush=True)
+def semaine(la, lo):
+    """Jours 3 à 8 : modèle européen IFS du CEPMMT (données ouvertes, CC BY 4.0), un point tous les 25 km. Si un run échoue en cours de route, le précédent (12 h plus tôt)."""
+    pas = list(range(3, 145, 3)) + list(range(150, 217, 6)); n = 0
+    for d in run_ifs(MIROIRS_IFS[0], pas):
+        try: return semaine_run(la, lo, d, pas)
+        except Exception as x:
+            print('IFS : run', f'{d:%Y-%m-%d %H} h', 'abandonné :', repr(x)[:150], flush=True); n += 1
+            if n >= 2: raise
+    raise RuntimeError('aucun run IFS')
+def semaine_run(la, lo, d, pas):
+    """Niveaux de pression (isotherme 0 °C) : aux échéances multiples de 6 h, et toutes les 3 h de 33 à 78 h (jours affichés toutes les 3 h) ; interpolés entre deux ailleurs ; jamais bloquants."""
+    t0 = time.time(); z = d.hour; u = lambda s, e, b=MIROIRS_IFS[0]: f'{b}/{d:%Y%m%d}/{z:02d}z/ifs/0p25/oper/{d:%Y%m%d}{z:02d}0000-{s}h-oper-fc.{e}'
+    NR = [0, 0]; STOP = []   # requêtes faites, champs lus ; STOP : une échéance a échoué, les autres s'arrêtent vite
+    def champs(s, E, b, o, suffixe):
+        for G in plages(E):
+            if STOP: raise RuntimeError('arrêt')
+            a0, a1 = G[0]['_offset'], G[-1]['_offset'] + G[-1]['_length'] - 1
+            q = requests.get(u(s, 'grib2', b), headers={'Range': f'bytes={a0}-{a1}'}, timeout=90); assert q.status_code == 206, q.status_code; NR[0] += 1
+            for e in G:
+                g = ec.codes_new_from_message(q.content[e['_offset'] - a0: e['_offset'] - a0 + e['_length']]); v = ec.codes_get_values(g).reshape(721, 1440); ec.codes_release(g); NR[1] += 1
+                o[e['param'] + suffixe(e)] = map_coordinates(v, [(90 - la) / .25, ((lo + 180) % 360) / .25], order=1, mode='grid-wrap')
     def un(s):
         o = {}
         for essai in range(5):
+            if STOP: raise RuntimeError('arrêt')
+            b = MIROIRS_IFS[essai % len(MIROIRS_IFS)]
             try:
-                idx = [json.loads(l) for l in requests.get(u(s, 'index'), timeout=60).text.splitlines()]
-                for e in idx:
-                    # niveaux de pression (température et géopotentiel) : altitude de l'isotherme 0 °C au-delà d'AROME
-                    pl = ISO0_IFS and e['levtype'] == 'pl' and e['param'] in ('t', 'gh') and int(e.get('levelist') or 0) in NIVI
-                    if (e['levtype'] == 'sfc' and e['param'] in ('2t', 'tp', '10u', '10v', 'tcc', '10fg', '10fg3', 'max_10fg3', 'sf', 'lcc', 'mcc', 'hcc', 'ssrd', 'msl', '2d')) or pl:
-                        q = requests.get(u(s, 'grib2'), headers={'Range': f"bytes={e['_offset']}-{e['_offset'] + e['_length'] - 1}"}, timeout=60); assert q.status_code == 206
-                        g = ec.codes_new_from_message(q.content); v = ec.codes_get_values(g).reshape(721, 1440); ec.codes_release(g)
-                        o[e['param'] + (str(int(e['levelist'])) if pl else '')] = map_coordinates(v, [(90 - la) / .25, ((lo + 180) % 360) / .25], order=1, mode='grid-wrap')
-                return s, o
-            except Exception as x: print('  IFS', s, repr(x)[:90], flush=True); time.sleep(5 * (essai + 1))
-        raise RuntimeError('IFS ' + str(s))
-    with ThreadPoolExecutor(5) as ex: R = list(ex.map(un, pas))
+                idx = [json.loads(l) for l in requests.get(u(s, 'index', b), timeout=60).text.splitlines()]
+                champs(s, [e for e in idx if e['levtype'] == 'sfc' and e['param'] in SFCI and e['param'] not in o], b, o, lambda e: '')
+                break
+            except Exception as x: print('  IFS', s, b[8:20], repr(x)[:90], flush=True); time.sleep(3 * (essai + 1))
+        else: STOP.append(s); raise RuntimeError('IFS ' + str(s))
+        # niveaux de pression (température et géopotentiel) : altitude de l'isotherme 0 °C au-delà d'AROME ; un échec ici ne fait perdre que l'iso 0 de l'échéance
+        if ISO0_IFS and (s % 6 == 0 or 33 <= s <= 78):
+            for essai in range(3):
+                try:
+                    if essai: b = MIROIRS_IFS[(essai + 1) % len(MIROIRS_IFS)]; idx = [json.loads(l) for l in requests.get(u(s, 'index', b), timeout=60).text.splitlines()]
+                    champs(s, [e for e in idx if e['levtype'] == 'pl' and e['param'] in ('t', 'gh') and int(e.get('levelist') or 0) in NIVI and e['param'] + str(int(e['levelist'])) not in o], b, o, lambda e: str(int(e['levelist'])))
+                    break
+                except Exception as x:
+                    if STOP: raise
+                    print('  IFS niveaux', s, repr(x)[:90], flush=True); time.sleep(3)
+        return s, o
+    with ThreadPoolExecutor(int(os.environ.get('IFS_FILS') or 6)) as ex: R = list(ex.map(un, pas))
+    print('IFS :', NR[0], 'requêtes pour', NR[1], 'champs', flush=True)
     print('IFS', f'{d:%Y-%m-%d}', z, 'h', sorted(R[0][1]), 'en', round(time.time() - t0), 's', flush=True); F = lambda k, c: [[round(c(float(x)), 1) for x in o[k]] if k in o else None for _, o in R]; col = lambda a: [list(x) for x in zip(*a)] if a[0] is not None else None
     GN = ('10fg', '10fg3', 'max_10fg3', 'i10fg'); w = [[round(float(np.hypot(a, b)) * 3.6) for a, b in zip(o['10u'], o['10v'])] for _, o in R]; gs = [next((o[k] for k in GN if k in o), None) for _, o in R]
     tc = 1 if max(o['tcc'].max() for _, o in R) > 1.5 else 100
@@ -253,10 +299,14 @@ def semaine(la, lo):
         except Exception as e: print('IFS : ensoleillement indisponible', repr(e)[:120], flush=True); so = None
     # pression au niveau de la mer (hPa) et isotherme 0 °C (m, même calcul qu'AROME sur les niveaux 1000 à 500 hPa d'IFS)
     pm = col(F('msl', lambda x: x / 100)) if all('msl' in o for _, o in R) else None; z0 = None
-    lv = [n for n in NIVI if all(f't{n}' in o and f'gh{n}' in o for _, o in R)]
-    if len(lv) >= 3:
-        z0 = col([[int(round(float(x))) for x in croise(np.stack([o[f't{n}'] - 273.15 for n in lv]), np.stack([o[f'gh{n}'] for n in lv]), 0.)] for _, o in R]); print('IFS : isotherme 0 °C sur', lv, flush=True)
-    elif ISO0_IFS: print('IFS : niveaux de pression incomplets', lv, flush=True)
+    ok6 = [j for j, (_, o) in enumerate(R) if all(f'{c}{n}' in o for c in ('t', 'gh') for n in NIVI)]
+    if len(ok6) >= 2:   # isotherme aux échéances où les 6 niveaux sont là, puis interpolation dans le temps (pas de 3 h jusqu'à 144 h)
+        Zk = np.array([croise(np.stack([R[j][1][f't{n}'] - 273.15 for n in NIVI]), np.stack([R[j][1][f'gh{n}'] for n in NIVI]), 0.) for j in ok6], 'f4')
+        P = np.array([pas[j] for j in ok6], 'f4'); M = np.empty((len(pas), Zk.shape[1]), 'f4')
+        for j, s in enumerate(pas):
+            k = int(np.clip(np.searchsorted(P, s), 1, len(P) - 1)); f = float(np.clip((s - P[k - 1]) / (P[k] - P[k - 1]), 0, 1)); M[j] = Zk[k - 1] + f * (Zk[k] - Zk[k - 1])
+        z0 = np.rint(M).astype(int).T.tolist(); print('IFS : isotherme 0 °C sur', len(ok6), 'échéances sur', len(pas), '(niveaux', NIVI, ')', flush=True)
+    elif ISO0_IFS: print('IFS : niveaux de pression incomplets', len(ok6), 'échéances', flush=True)
     # direction du vent (d'où il vient, degrés) et humidité relative (%, d'après le point de rosée à 2 m) : pour les tableaux des jours suivants
     a = col([[int(round(float(x))) % 360 for x in np.degrees(np.arctan2(-o['10u'], -o['10v'])) % 360] for _, o in R])
     hr = None
