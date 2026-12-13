@@ -1,15 +1,12 @@
 name: Cartes Météo-France
+# Collecte de la page principale -> branche donnees. Ne publie plus GitHub Pages : c'est publier.yml (seule tâche qui publie), lancé par radar.yml
+# quand donnees, main ou le site changent. Une modification de main n'a donc plus besoin de relancer cette tâche.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths-ignore: ['.github/workflows/oceans.yml', '.github/workflows/banquise.yml', '.github/workflows/sable.yml', '.github/workflows/aurores.yml', '.github/workflows/vagues.yml', '.github/workflows/feux.yml', '.github/workflows/neige.yml', '.github/workflows/crues.yml', '.github/workflows/pollens.yml', '.github/workflows/planete.yml', '.github/workflows/seismes.yml', '.github/workflows/cyclones.yml', '.github/workflows/marees-ciel.yml']
   schedule:
     - cron: '23 */3 * * *'
 permissions:
   contents: write
-  pages: write
-  id-token: write
 concurrency:
   group: meteo
   cancel-in-progress: true
@@ -17,43 +14,18 @@ jobs:
   cartes:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    environment:
-      name: github-pages
-      url: ${{ steps.essai1.outputs.page_url || steps.essai2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - if: github.event_name != 'push'
-        run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
-      # une modification du site seul : on reprend les dernières cartes au lieu de tout retélécharger (1 à 2 min au lieu de 7 ou plus)
-      - name: Reprendre les dernières cartes
-        if: github.event_name == 'push'
-        run: git fetch -q --depth 1 origin donnees && mkdir -p sortie && git archive FETCH_HEAD | tar -x -C sortie
-      - if: github.event_name != 'push'
-        run: python collecte.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
+      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - run: python collecte.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
         shell: bash
       - name: Publier les cartes (branche donnees, sans historique)
-        if: always() && github.event_name != 'push'
+        if: always()
         run: |
           mkdir -p sortie && cp journal.txt sortie/
           cd sortie && git init -q -b donnees && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Cartes $(date -u +%FT%H:%MZ)"
           if [ -f previsions.json ]; then B=donnees; else B=erreur; fi
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" donnees:$B
-      - run: python outils/assemble.py
-      - name: Version d'essai (à part, dans /essai/)
-        continue-on-error: true
-        run: bash outils/essai_site.sh
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: public }
-      - id: essai1
-        continue-on-error: true
-        uses: actions/deploy-pages@v4
-      - if: steps.essai1.outcome == 'failure'
-        run: sleep 90
-      - id: essai2
-        if: steps.essai1.outcome == 'failure'
-        uses: actions/deploy-pages@v4

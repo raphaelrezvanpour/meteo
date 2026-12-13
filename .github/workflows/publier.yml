@@ -1,0 +1,96 @@
+name: Publier le site
+# SEULE tâche qui publie GitHub Pages (raphaelrezvanpour.github.io/meteo, que charge aussi embelliemeteo.com).
+# Les données qui changent toutes les 5 min (radar, pluie dans l'heure, relevés frais, SkiRadar, satellite, AROME-PI, BRA, PE-AROME) ne passent plus par ici :
+# le site les lit directement sur les branches radar et satpi (raw.githubusercontent.com, garde de site/index.html) ; la copie publiée ici leur sert de secours.
+# Lancée par radar.yml (étape « Republier le site si besoin », toutes les 5 min) quand :
+#   - le code du site (essai), la publication (main) ou les prévisions (donnees-essai, collecte toutes les 3 h) ont changé : tout de suite ;
+#   - une page de suivi, les cartes des modèles ou les cartes Météo-France ont changé : au plus toutes les 30 min ;
+#   - sinon une fois par heure (cartes de l'heure, relances des calculs des pages de suivi par outils/assemble.py).
+# Ce qui a été publié (commit de chaque branche) est noté sur la branche « publie » (publie.json), que radar.yml compare.
+on:
+  workflow_dispatch:
+    inputs:
+      raison:
+        description: Pourquoi republier
+        required: false
+        default: à la main
+  schedule:
+    - cron: '17 * * * *'   # filet de sécurité (GitHub lance mal les tâches programmées : c'est radar.yml qui la relance d'habitude)
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+# un seul groupe pour toutes les publications de GitHub Pages : jamais deux en même temps (elles s'annulaient l'une l'autre)
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q requests
+      - name: Commits publiés (noté avant l'assemblage, par prudence)
+        run: |
+          echo "raison : $RAISON"
+          git ls-remote origin 'refs/heads/*' > /tmp/refs.txt
+        env:
+          RAISON: ${{ github.event.inputs.raison || github.event_name }}
+      # site = branche essai ; prévisions = donnees-essai ; copies de secours des données rapides (radar, satpi) ; pages de suivi ; cartes des modèles
+      # outils/essai_site.sh refuse de publier un fichier indispensable vide ou illisible (le site en ligne reste alors tel quel)
+      - name: Assembler le site
+        run: mkdir -p public && bash outils/essai_site.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: public }
+      - id: essai1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.essai1.outcome == 'failure'
+        run: sleep 60
+      - id: essai2
+        if: steps.essai1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+      - name: Noter ce qui est publié (branche publie)
+        run: |
+          mkdir -p /tmp/pu && python3 - <<'PY'
+          import datetime as dt, json, os
+          R = {l.split()[1][11:]: l.split()[0] for l in open('/tmp/refs.txt') if l.strip()}
+          json.dump({'t': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'run': os.environ['GITHUB_RUN_ID'], 'raison': os.environ['RAISON'], 'refs': R},
+                    open('/tmp/pu/publie.json', 'w'), indent=1, sort_keys=True)
+          PY
+          cd /tmp/pu && git init -q -b publie && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Site publié $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" publie:publie
+        env:
+          RAISON: ${{ github.event.inputs.raison || github.event_name }}
+      # contrôle de ce que GitHub Pages sert vraiment après la publication (fichiers vides signalés juste après les publications) : taille servie / taille publiée
+      - name: Contrôle du site en ligne
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          for t in 10 30 45; do sleep $t
+            for p in "" index.html app.js site.css d/previsions.json d/sat.json d/pearome.json d/bra.json d/radar.json d/modeles/arome/index.json; do
+              L=$(stat -c %s "public/${p:-index.html}" 2>/dev/null || echo -)
+              R=$(curl -s -o /tmp/c -D /tmp/h -w '%{http_code} %{time_total}' --compressed "https://raphaelrezvanpour.github.io/meteo/$p"); D=${R#* }; R=${R%% *}; N=$(stat -c %s /tmp/c)
+              X=$(grep -i '^x-cache:' /tmp/h | tr -d '\r' | cut -d' ' -f2); A=$(grep -i '^age:' /tmp/h | tr -d '\r' | cut -d' ' -f2)
+              [ "$N" = 0 ] && echo "::warning::VIDE en ligne : /${p} (HTTP $R, cache $X, âge ${A}s, publié $L octets)" || echo "ok /${p} : $N octets en ${D}s (publié $L, cache $X, âge ${A:-0}s)"
+            done; echo ---
+          done
+      # la source des données rapides, telle que la lit le site (raw.githubusercontent.com) : non vide et lisible
+      - name: Contrôle de la source des données rapides
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          for u in radar/radar.json radar/pluie1h.json radar/obs.json satpi/sat.json satpi/pi.json satpi/bra.json satpi/pearome.json; do
+            R=$(curl -s -o /tmp/c -w '%{http_code} %{time_total}' --compressed "https://raw.githubusercontent.com/${{ github.repository }}/$u"); D=${R#* }; R=${R%% *}; N=$(stat -c %s /tmp/c)
+            P=$(curl -s -o /dev/null -w '%{time_total}' --compressed "https://raphaelrezvanpour.github.io/meteo/d/${u#*/}")
+            if [ "$R" = 200 ] && python3 -c "import json; json.load(open('/tmp/c'))" 2>/dev/null; then echo "ok $u : $N octets en ${D}s (copie du site : ${P}s)"; else echo "::warning::source $u : HTTP $R, $N octets, illisible"; fi
+          done

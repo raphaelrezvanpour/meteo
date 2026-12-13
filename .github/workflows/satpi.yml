@@ -1,14 +1,13 @@
 name: Satellite et AROME-PI
 # Boucle à part du radar (qui reste rapide) : nuages vus par satellite (EUMETSAT) et pluie au quart d'heure AROME-PI -> branche satpi ;
-# le site (outils/essai_site.sh) prend satellite et AROME-PI sur satpi. Chaque passage relance le suivant (toutes les 5 min).
+# le site lit cette branche directement (raw.githubusercontent.com, garde de site/index.html) ; la copie du site publiée par publier.yml (outils/essai_site.sh) sert de secours.
+# Chaque passage relance le suivant (toutes les 5 min). Pas de publication de GitHub Pages ici.
 on:
   workflow_dispatch:
   schedule:
     - cron: '7,37 * * * *'
 permissions:
   contents: write
-  pages: write
-  id-token: write
   actions: write
 concurrency:
   group: satpi
@@ -17,8 +16,6 @@ jobs:
   satpi:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment:
-      name: github-pages
     steps:
       - uses: actions/checkout@v4
         with: { ref: essai }
@@ -30,6 +27,8 @@ jobs:
           mkdir -p radar && (git fetch -q --depth 1 origin radar && git archive FETCH_HEAD | tar -x -C radar) || true
           rm -rf radar/sat radar/satn radar/pi radar/sat.json radar/sat.webp radar/pi.json
           if git fetch -q --depth 1 origin satpi; then git archive FETCH_HEAD | tar -x -C radar; else git fetch -q --depth 1 origin radar && git archive FETCH_HEAD sat satn pi sat.json sat.webp pi.json 2>/dev/null | tar -x -C radar || true; fi
+          # AROME-PI du passage précédent, gardé à part (ses images restent publiées 20 min après un nouveau run, voir « Publier sur la branche satpi »)
+          mkdir -p /tmp/prec && cp -a radar/pi radar/pi.json radar/pi_prec.json /tmp/prec/ 2>/dev/null || true
       - name: Nuages vus par satellite (EUMETSAT, EUMETView)
         continue-on-error: true
         timeout-minutes: 4
@@ -58,6 +57,31 @@ jobs:
         run: |
           mkdir -p /tmp/sp && cd radar && cp -a sat satn pi /tmp/sp/ 2>/dev/null || true
           for f in sat.json sat.webp pi.json bra.json pearome.json sat_base.npz satn_fl_cache.npz; do [ -f "$f" ] && cp "$f" /tmp/sp/; done
+          # nouveau run AROME-PI : les images du run précédent restent 20 min de plus (pi_prec.json). Le site lit la branche par raw.githubusercontent.com,
+          # dont le cache peut servir l'ancien pi.json jusqu'à 5 min, et une page garde pi.json 10 min : ses images ne doivent pas disparaître entre-temps.
+          python3 - <<'PY'
+          import datetime as dt, json, os, shutil
+          now = dt.datetime.now(dt.timezone.utc); z = lambda t: t.strftime('%Y-%m-%dT%H:%MZ')
+          def lit(f):
+              try: return json.load(open(f))
+              except Exception: return None
+          def fichiers(o): return ({*o.get('i', []), o.get('fl')} | {x.get('i') for x in o.get('ty', []) if isinstance(x, dict)}) - {None} if o else set()
+          cur, av, pp = lit('/tmp/sp/pi.json'), lit('/tmp/prec/pi.json'), lit('/tmp/prec/pi_prec.json') or {}
+          if cur and av and av.get('run') != cur.get('run'): pp = {'jusqu': z(now + dt.timedelta(minutes=20)), 'run': av.get('run'), 'f': sorted(fichiers(av) - fichiers(cur))}
+          if pp.get('jusqu', '') > z(now):
+              n = 0
+              for f in pp.get('f', []):
+                  if f.startswith('pi/') and '..' not in f and not os.path.exists(f'/tmp/sp/{f}') and os.path.exists(f'/tmp/prec/{f}'):
+                      os.makedirs(os.path.dirname(f'/tmp/sp/{f}'), exist_ok=True); shutil.copy(f'/tmp/prec/{f}', f'/tmp/sp/{f}'); n += 1
+              json.dump(pp, open('/tmp/sp/pi_prec.json', 'w')); print(f"AROME-PI : {n} image(s) du run {pp.get('run')} gardées jusqu'à {pp['jusqu']}")
+          else: pp = {}
+          if cur:   # rien d'autre dans pi/ que le run en cours, lpn.json et les images gardées
+              ok = fichiers(cur) | {'pi/lpn.json'} | set(pp.get('f', []))
+              for d, _, F in os.walk('/tmp/sp/pi'):
+                  for f in F:
+                      q = os.path.relpath(os.path.join(d, f), '/tmp/sp')
+                      if q not in ok: os.remove(os.path.join(d, f)); print('AROME-PI : retiré', q)
+          PY
           cd /tmp/sp && git init -q -b satpi && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Satellite et AROME-PI $(date -u +%FT%H:%MZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" satpi:satpi

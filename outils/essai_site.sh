@@ -1,6 +1,6 @@
 #!/bin/bash
-# Version d'essai du site, publiée à part dans public/essai/ (la page principale n'est pas touchée).
-# Site : branche essai ; prévisions : branche donnees-essai ; radar : branche radar.
+# Site publié sur GitHub Pages (lancé par publier.yml, seule tâche qui publie). Site : branche essai ; prévisions : branche donnees-essai.
+# Radar, satellite, AROME-PI, relevés frais… : le site les lit directement sur les branches radar et satpi ; les copies faites ici ne servent que de secours.
 set -e
 R="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"
 T=$(mktemp -d); mkdir -p "$T/sortie"

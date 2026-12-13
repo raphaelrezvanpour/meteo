@@ -1,13 +1,13 @@
 name: Radar
-# Toutes les 15 min : dernières images du radar Météo-France (pluie observée), gardées 1 h sur la branche radar.
+# Toutes les 5 min (chaque passage relance le suivant) : dernières images du radar Météo-France (pluie observée), pluie dans l'heure, relevés frais, SkiRadar -> branche radar.
+# Le site lit cette branche directement (raw.githubusercontent.com) : plus de republication de GitHub Pages ici. C'est publier.yml qui publie le site,
+# lancé par l'étape « Republier le site si besoin » ci-dessous quand le site ou les données lentes ont changé, au pire une fois par heure.
 on:
   workflow_dispatch:
   schedule:
     - cron: '*/15 * * * *'
 permissions:
   contents: write
-  pages: write
-  id-token: write
   actions: write
 concurrency:
   group: radar
@@ -16,8 +16,6 @@ jobs:
   radar:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    environment:
-      name: github-pages
     steps:
       - uses: actions/checkout@v4
         with: { ref: essai }
@@ -46,43 +44,60 @@ jobs:
           if [ "$(date -u +%M)" -lt 15 ] || [ ! -f radar/skiradar.json ]; then python outils/skiradar.py || true; else echo "SkiRadar : pas cette fois (une fois par heure)"; fi
         env:
           SKIRADAR_SORTIE: radar/skiradar.json
+      # suite/ : copie du radar et de la pluie dans l'heure sous le nom de leur dernière image (radar-AAAAMMJJHHMM.json) ; le site connaît d'avance le nom
+      # de l'image suivante et la lit dès sa publication, sans attendre le cache de 5 min de raw.githubusercontent.com (même contenu : git ne le stocke qu'une fois)
       - name: Publier sur la branche radar
         run: |
+          rm -rf radar/suite && mkdir -p radar/suite && python3 - <<'PY'
+          import json, shutil
+          def nom(t): return t.replace('-', '').replace('T', '').replace(':', '').replace('Z', '')[:12]
+          # sous les noms des 3 dernières images : une page qui attend l'image de 10 h 30 trouve aussi celle de 10 h 35 si 10 h 30 est arrivée en retard, avec elle
+          T = []
+          try:
+              o = json.load(open('radar/radar.json')); T = o['t'][:min(len(o['t']), o.get('obs') or len(o['t']))][-3:]
+              for t in T: shutil.copy('radar/radar.json', f'radar/suite/radar-{nom(t)}.json')
+              print('suite : radar', T)
+          except Exception as e: print('suite : pas de radar', e)
+          try:
+              t = json.load(open('radar/pluie1h.json'))['t']; L = T if T and T[-1] == t else [t]
+              for x in L: shutil.copy('radar/pluie1h.json', f'radar/suite/pluie1h-{nom(x)}.json')
+              print('suite : pluie dans l’heure', L)
+          except Exception as e: print('suite : pas de pluie dans l’heure', e)
+          PY
           cd radar && git init -q -b radar && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Radar $(date -u +%FT%H:%MZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" radar:radar
-      # republier le site (page principale inchangée + version d'essai avec le radar frais)
-      - name: Reconstruire le site
-        run: |
-          rm -rf radar prevision; git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- site outils
-          git fetch -q --depth 1 origin donnees && mkdir -p sortie && git archive FETCH_HEAD | tar -x -C sortie
-          python outils/assemble.py && bash outils/essai_site.sh
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: public }
-      - id: essai1
-        continue-on-error: true
-        uses: actions/deploy-pages@v4
-      - if: steps.essai1.outcome == 'failure'
-        run: sleep 60
-      - if: steps.essai1.outcome == 'failure'
-        continue-on-error: true
-        uses: actions/deploy-pages@v4
-      # contrôle de ce que GitHub Pages sert vraiment après la publication (fichiers vides signalés juste après les publications) : taille servie / taille publiée
-      - name: Contrôle du site en ligne
-        if: steps.essai1.outcome == 'success'
+      # republier le site (GitHub Pages, publier.yml) seulement si besoin : code du site (essai), publication (main) ou prévisions (donnees-essai) changés -> tout de suite ;
+      # pages de suivi, cartes des modèles, cartes Météo-France changées -> au plus toutes les 30 min ; sinon au pire une fois par heure.
+      # Ce qui est en ligne est noté par publier.yml sur la branche publie (publie.json : commit de chaque branche, heure).
+      - name: Republier le site si besoin
+        if: always()
         continue-on-error: true
         timeout-minutes: 3
         run: |
-          for t in 10 30 45; do sleep $t
-            for p in "" index.html app.js site.css d/previsions.json d/sat.json d/pearome.json d/bra.json d/radar.json d/modeles/arome/index.json; do
-              L=$(stat -c %s "public/${p:-index.html}" 2>/dev/null || echo -)
-              R=$(curl -s -o /tmp/c -D /tmp/h -w '%{http_code}' --compressed "https://raphaelrezvanpour.github.io/meteo/$p"); N=$(stat -c %s /tmp/c)
-              X=$(grep -i '^x-cache:' /tmp/h | tr -d '\r' | cut -d' ' -f2); A=$(grep -i '^age:' /tmp/h | tr -d '\r' | cut -d' ' -f2)
-              [ "$N" = 0 ] && echo "::warning::VIDE en ligne : /${p} (HTTP $R, cache $X, âge ${A}s, publié $L octets)" || echo "ok /${p} : $N octets (publié $L, cache $X, âge ${A:-0}s)"
-            done; echo ---
-          done
+          git ls-remote origin 'refs/heads/*' > /tmp/refs.txt
+          (git fetch -q --depth 1 origin publie && git show FETCH_HEAD:publie.json > /tmp/publie.json) 2>/dev/null || echo '{}' > /tmp/publie.json
+          gh run list --workflow publier.yml --limit 3 --json status,conclusion,createdAt --repo ${{ github.repository }} > /tmp/runs.json 2>/dev/null || echo '[]' > /tmp/runs.json
+          R=$(python3 - <<'PY'
+          import datetime as dt, json
+          now = dt.datetime.now(dt.timezone.utc); iso = lambda x: dt.datetime.fromisoformat(x.replace('Z', '+00:00'))
+          refs = {l.split()[1][11:]: l.split()[0] for l in open('/tmp/refs.txt') if l.strip()}
+          pu = json.load(open('/tmp/publie.json')); avant = pu.get('refs', {}); age = (now - iso(pu['t'])).total_seconds() / 60 if pu.get('t') else 1e9
+          runs = json.load(open('/tmp/runs.json'))
+          if any(r['status'] in ('queued', 'in_progress', 'waiting', 'pending', 'requested') for r in runs): raise SystemExit   # déjà en cours : rien à faire
+          if runs and runs[0].get('conclusion') == 'failure' and (now - iso(runs[0]['createdAt'])).total_seconds() < 900: raise SystemExit   # échec il y a moins de 15 min : on attend
+          VITE = ['essai', 'main', 'donnees-essai']
+          LENT = ['donnees', 'modeles', 'aurores', 'banquise', 'crues', 'cyclones', 'feux', 'neige', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues', 'marees', 'ciel']
+          ch = lambda L: [b for b in L if b in refs and refs[b] != avant.get(b)]
+          if not pu.get('t'): print('première publication notée')
+          elif ch(VITE): print('changé : ' + ', '.join(ch(VITE)))
+          elif ch(LENT) and age >= 30: print(f"changé : {', '.join(ch(LENT))} (site publié il y a {age:.0f} min)")
+          elif age >= 60: print(f'site publié il y a {age:.0f} min')
+          PY
+          )
+          if [ -n "$R" ]; then echo "republier : $R"; gh workflow run publier.yml --ref main -f raison="$R" --repo ${{ github.repository }}; else echo "site à jour : pas de republication"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
       # GitHub ne lance presque jamais les tâches programmées de ce dépôt : c'est cette boucle qui relance les collectes
       - name: "Nouveau run AROME publié (ou prévisions de plus de 2 h 30) : relancer les collectes"
         if: always()
