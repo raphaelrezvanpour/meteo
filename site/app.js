@@ -172,6 +172,10 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto }) {
   useEffect(() => { if (rad && !obs) { setRad(false); setT(TNOW()); } }, [L]); useEffect(() => () => { RM.on = false; RM.k = 'radar'; RM.pl = false; }, []); useEffect(() => { if (radOk) MOTEUR.chargePi().then(p => p && rel(x => x + 1)); }, [radOk]);
   // radar rechargé en arrière-plan (nouvelle image) : si on regardait la dernière image, on suit la nouvelle
   useEffect(() => MOTEUR.surRadar(() => rel(x => x + 1)), []);
+  // nuages observés : comme le radar, on suit les nouvelles images satellite sans recharger la page (sat.json vérifié toutes les minutes)
+  useEffect(() => { const id = setInterval(() => { if (document.visibilityState !== 'visible') return; fetch('d/sat.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || !j.t || (SATJ && SATJ.t === j.t && SATJ.t_estime === j.t_estime && JSON.stringify(SATJ.nuages) === JSON.stringify(j.nuages))) return; SATJ = j; satCharge(j);
+    if (nobsOk()) MOTEUR.chargeNuagesObs(SATJ.nuages, SATJ.nuages_fl).then(() => rel(x => x + 1)); else rel(x => x + 1); }).catch(() => {}); }, 6e4); return () => clearInterval(id); }, []);
   const rg = (MOTEUR.radar() || {}).g, rgR = useRef({ g: rg, fin: 0 }); useEffect(() => { const R0 = rgR.current; if (rg !== R0.g) { const auBout = Math.abs(t - R0.fin) < .02; R0.g = rg; if (RM.on && RM.k === 'radar' && auBout && !TM.on) setT(RT(-1)); } R0.fin = RM.on ? RT(-1) : 0; });
   const bascule = v => { if (!v) { setRad(false); setT(TNOW()); return; } setRok([v, 'ch']); (v === 'sat' ? MOTEUR.chargeSat() : Promise.all([MOTEUR.chargeRadar(), MOTEUR.chargeNuagesObs(nobsOk() ? SATJ.nuages : null, nobsOk() ? SATJ.nuages_fl : null)]).then(x => x[0])).then(r => { if (!r) { setRok([v, v === 'sat' ? 'indisponible' : 'Radar indisponible']); return; } setRok(null); RM.on = true; RM.k = v; setRad(v); setT(RT(-1)); }); };
   const vSat = RM.on && RM.k === 'sat', obsN = L === 'ciel' && nobsOk(), vObs = RM.on && RM.k === 'radar' && L === 'ciel' && !!MOTEUR.nobs();   // « Observé » : radar + nuages observés
