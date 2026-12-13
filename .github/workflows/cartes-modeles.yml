@@ -1,0 +1,37 @@
+name: Cartes des modèles
+# AROME 0,025° (Météo-France, Licence Ouverte 2.0) : pression au niveau de la mer + pluie, géopotentiel 500 hPa, température 850 hPa,
+# toutes les 3 h de +0 à +48 h, pour les runs 00, 06, 12 et 18 UTC (ceux qui vont à +48 h).
+# Toutes les 2 h : si un run plus récent est complet, on le calcule (≈ 2 à 3 min) et on publie le rendu sur la branche « modeles »
+# (sans historique) ; sinon on s'arrête tout de suite. outils/essai_site.sh copie ce rendu dans le site (d/modeles/arome/).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 */2 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: cartes-modeles
+  cancel-in-progress: false
+jobs:
+  arome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests contourpy shapely eccodes eccodeslib
+      - name: Run déjà publié
+        run: |
+          if git fetch -q --depth 1 origin modeles; then echo "DEJA=$(git show FETCH_HEAD:arome/index.json | python -c 'import json,sys; print(json.load(sys.stdin)["run"])')" >> $GITHUB_ENV; fi
+      - name: Extraction AROME (SP1 + IP1)
+        run: python outils/cartes_modeles_extrait.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+        env: { CARTES_PROD: '1' }
+      - name: Rendu et publication (branche modeles)
+        run: |
+          if [ -f cartes_modeles/rien ]; then echo "rien de neuf ($DEJA)"; exit 0; fi
+          python outils/cartes_modeles_rendu.py cartes_modeles pub/arome
+          cp journal.txt pub/ && cd pub && git init -q -b modeles && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Cartes des modèles $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" modeles:modeles
