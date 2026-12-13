@@ -211,6 +211,14 @@ def octet(k, x, jour=False):
     elif k in ('cl', 'cm', 'ch', 'c', 'pq', 'or'): y = x * 2.55
     else: y = x
     return np.clip(np.round(y), 0, 255).astype('uint8')
+def four_villes(nV):
+    """Fourchettes par jour des villes (voir modeles.fourchettes) : {jours, v: villes x jours x [max bas, max haut, min bas, min haut (écarts °C), pluie, pluie basse, pluie haute (mm), modèles]}."""
+    try:
+        import modeles as MO
+        if MO.FOUR is None: return None
+        r = lambda x: None if not np.isfinite(x) else round(float(x), 1)
+        return dict(jours=MO.FOUR['jours'], v=[[[r(x) for x in d] for d in MO.FOUR['v'][i]] for i in range(nV)])
+    except Exception as e: print('fourchettes des villes indisponibles :', repr(e)[:150], flush=True); return None
 def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
     t0 = time.time(); nC = len(CO)
     for dos, a, b, L in [('c', nV, nV + nC, CO), ('s', nV + nC, nV + nC + len(SO), SO)]:
@@ -428,7 +436,16 @@ def main():
                 p = int(np.argmin((lp - np.radians(sla)) ** 2 + ((op - np.radians(slo)) * np.cos(np.radians(sla))) ** 2))
                 return np.array([DH[h - 1, p] if h <= len(DH) else (np.interp(h, DJ[1], DJ[0][:, p]) if DJ else 0) for h in H])
     except Exception as e: print('montagne : correction des nuages indisponible', repr(e)[:150], flush=True)
-    try: json.dump(montagne.calcule(run, NH, mont, corr), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
+    # fourchettes (écart entre modèles) : celles du point publié le plus proche de chaque station
+    four = None
+    try:
+        import modeles as MO
+        if MO.FOUR is not None:
+            n0 = len(V) + len(CO) + len(SO); lp, op = np.radians(la[:n0]), np.radians(lo[:n0]); FV = MO.FOUR['v']
+            def four(sla, slo):
+                p = int(np.argmin((lp - np.radians(sla)) ** 2 + ((op - np.radians(slo)) * np.cos(np.radians(sla))) ** 2)); return MO.FOUR['jours'], FV[p]
+    except Exception as e: print('montagne : fourchettes indisponibles', repr(e)[:150], flush=True)
+    try: json.dump(montagne.calcule(run, NH, mont, corr, four), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
     except Exception as e: print('montagne indisponible :', repr(e), flush=True)
     try: stabilite(jours, CO, SO, nV)
     except Exception as e: print('stabilité indisponible :', repr(e)[:200], flush=True)
@@ -437,6 +454,6 @@ def main():
     except Exception as e: print('communes indisponibles :', repr(e), flush=True)
     if jours: jours = {k: (v[:nV] if k in JC and v is not None else v) for k, v in jours.items()}
     if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
-    json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
+    json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
     print('fini en', round(time.time() - t0), 's', flush=True)
 if __name__ == '__main__': main()

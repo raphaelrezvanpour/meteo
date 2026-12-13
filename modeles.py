@@ -10,7 +10,7 @@ from scipy.ndimage import map_coordinates
 import collecte as C
 
 UTC = dt.timezone.utc
-NEB_AROME = NEB_MIX = JN_IFS = JN_MIX = JN_T = REF = None   # REF : indice du point de référence (Grenoble) pour le journal   # nuages aux points avant / après mélange (repris par la page montagne)
+NEB_AROME = NEB_MIX = JN_IFS = JN_MIX = JN_T = REF = FOUR = None   # REF : indice du point de référence (Grenoble) pour le journal   # nuages aux points avant / après mélange (repris par la page montagne)
 def heure(s): return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
 def iso(d): return d.strftime('%Y-%m-%dT%H:00:00Z')
 def pct(v):   # nébulosité en % (certaines sources la donnent de 0 à 1)
@@ -126,6 +126,20 @@ def gefs(la, lo, de=210, fin=384):
     R0 = dt.datetime(d.year, d.month, d.day, z, tzinfo=UTC); print('GEFS contrôle', iso(R0), de, '->', fin, 'h en', round(time.time() - t0), 's', flush=True)
     return dict(run=R0, h=pas, t={s: R[s]['t'] - 273.15 for s in pas}, ts={s: R[s]['ts'] for s in pas}, p={s: R[s]['p'] for s in pas})
 
+def gefs_dispersion(la, lo, de=6, fin=204):
+    """Dispersion de l'ensemble GEFS (écart type de la température à 2 m entre ses 31 membres), pour les fourchettes des premiers jours."""
+    t0 = time.time(); now = dt.datetime.now(UTC); B = 'https://noaa-gefs-pds.s3.amazonaws.com'
+    for i in range(6):
+        d = now - dt.timedelta(hours=6 * i + 6); z = d.hour // 6 * 6; u = lambda k, s: f'{B}/gefs.{d:%Y%m%d}/{z:02d}/atmos/pgrb2ap5/{k}.t{z:02d}z.pgrb2a.0p50.f{s:03d}'
+        if requests.head(u('gespr', fin) + '.idx', timeout=30).status_code == 200: break
+    else: print('GEFS dispersion : aucun run', flush=True); return None
+    pas = list(range(de, fin + 1, 6))
+    def un(s):
+        sp = morceaux(u('gespr', s), {'t': lambda l: ':TMP:2 m above ground:' in l}); return s, (mondial(sp['t'], la, lo, .5) if 't' in sp else None)
+    with ThreadPoolExecutor(8) as ex: R = {s: v for s, v in ex.map(un, pas) if v is not None}
+    R0 = dt.datetime(d.year, d.month, d.day, z, tzinfo=UTC); print('GEFS dispersion', iso(R0), de, '->', fin, 'h :', len(R), 'pas en', round(time.time() - t0), 's', flush=True)
+    return dict(run=R0, T=[R0 + dt.timedelta(hours=s) for s in sorted(R)], ts=[R[s] for s in sorted(R)]) if R else None
+
 # ---------------- ICON-EU (DWD, CC BY 4.0) : nouvelle arborescence v1, grille native (icosaèdre) -> point le plus proche
 DW = 'https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p'
 def icon_eu(la, lo):
@@ -238,12 +252,60 @@ def recale(S, TS, ob, zA, la, lo):
         if f < .03: break
         S['t'][i] = S['t'][i] + f * E
 
+def fourchettes(FH, FJ, n, GS=None):
+    """Fourchettes par jour (heure de Paris) d'après l'écart entre modèles : AROME, ARPEGE, ICON-EU heure par heure, puis IFS, ARPEGE, ICON-EU, GFS.
+    Pour chaque modèle : écart constant retiré (relief, résolution, comme pour l'incertitude), puis max et min du jour et pluie du jour,
+    comparés au mélange retenu sur les mêmes heures. Renvoie {jours: [dates], v: points x jours x 8} :
+    [écart bas et haut de la max, écart bas et haut de la min (°C, autour de la valeur affichée), pluie du mélange, pluie basse et haute (mm), nombre de modèles].
+    Températures : la fourchette couvre aussi ± 1 écart type de l'ensemble GEFS (31 membres) quand il est là : au-delà de 4 jours il ne reste
+    que deux modèles déterministes (IFS et GFS), l'ensemble prend le relais."""
+    from zoneinfo import ZoneInfo
+    PZ = ZoneInfo('Europe/Paris'); E = []   # échantillons : (jour, modèle, temp. du modèle, temp. du mélange, pluie du modèle, pluie du mélange)
+    fin = FH['T'][-1] if FH else None
+    for F in (FH, FJ):
+        if not F: continue
+        for j, T in enumerate(F['T']):
+            if F is FJ and fin is not None and T <= fin: continue
+            dt_ = F['dt'] if np.isscalar(F['dt']) else int(F['dt'][j]); jour = (T - dt.timedelta(hours=dt_ / 2)).astimezone(PZ).date().isoformat(); jt = T.astimezone(PZ).date().isoformat()
+            tm, pm = np.asarray(F['tm'][j], 'f4'), np.asarray(F['pm'][j], 'f4')
+            for k in F['t']:
+                tk, pk = F['t'][k][j], F['p'][k][j] if F['p'].get(k) is not None else None
+                if tk is None: continue
+                E.append((jt, jour, k, np.asarray(tk, 'f4'), tm, None if pk is None else np.asarray(pk, 'f4'), pm))
+    if not E: return None
+    mods = sorted({e[2] for e in E}); off = {k: np.nanmean([e[3] - e[4] for e in E if e[2] == k], axis=0) for k in mods}
+    J = sorted({e[0] for e in E}); V = np.full((n, len(J), 8), np.nan, 'f4')
+    for d, jour in enumerate(J):
+        Ej = [e for e in E if e[0] == jour]; Ep = [e for e in E if e[1] == jour]
+        if not Ej: continue
+        nmix = max(sum(1 for e in Ej if e[2] == k) for k in mods)
+        dx, dn, pk_, pmx = [], [], [], None
+        for k in mods:
+            ek = [e for e in Ej if e[2] == k]
+            if len(ek) < .75 * nmix or len(ek) < 2: continue
+            tk = np.array([e[3] - off[k] for e in ek]); tm = np.array([e[4] for e in ek])
+            dx.append(np.nanmax(tk, 0) - np.nanmax(tm, 0)); dn.append(np.nanmin(tk, 0) - np.nanmin(tm, 0))
+            ep = [e for e in Ep if e[2] == k and e[5] is not None]
+            if len(ep) >= .9 * max(1, max(sum(1 for e in Ep if e[2] == q) for q in mods)):
+                pk_.append(np.nansum([e[5] for e in ep], 0))
+        if not dx: continue
+        dx, dn = np.array(dx), np.array(dn); nm = len(dx)
+        if GS:   # écart type de l'ensemble, le plus fort de la journée
+            sj = [x for T, x in zip(GS['T'], GS['ts']) if T.astimezone(PZ).date().isoformat() == jour]
+            if sj: sg = np.nanmax(np.array(sj), 0); dx = np.r_[dx, -sg[None], sg[None]]; dn = np.r_[dn, -sg[None], sg[None]]
+        V[:, d, 0] = np.minimum(0, np.nanmin(dx, 0)); V[:, d, 1] = np.maximum(0, np.nanmax(dx, 0))
+        V[:, d, 2] = np.minimum(0, np.nanmin(dn, 0)); V[:, d, 3] = np.maximum(0, np.nanmax(dn, 0)); V[:, d, 7] = nm
+        if pk_:
+            kr = max(mods, key=lambda q: sum(1 for e in Ep if e[2] == q)); pmx = np.nansum([e[6] for e in Ep if e[2] == kr], 0)
+            P_ = np.clip(np.array(pk_), 0, None); V[:, d, 4] = pmx; V[:, d, 5] = np.minimum(pmx, np.nanmin(P_, 0)); V[:, d, 6] = np.maximum(pmx, np.nanmax(P_, 0))
+    return dict(jours=J, v=V)
+
 def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None):
     """Modifie S (horaire AROME) et jours (IFS) en place. Renvoie les tendances GEFS (ou None)."""
     t0 = time.time(); R0 = heure(run); zA = None; info = {}
     if os.environ.get('REJOUER'):   # test local : on reprend les modèles déjà téléchargés (instantané) au lieu de tout retélécharger
         import pickle, gzip; info = pickle.load(gzip.open(os.environ['REJOUER']))['info']
-    for nom, f in ([] if info else  [('za', lambda: relief_arome(run, la, lo)), ('arp', lambda: arpege(la, lo)), ('icon', lambda: icon_eu(la, lo)), ('gfs', lambda: gfs(la, lo)), ('gefs', lambda: gefs(la, lo)),
+    for nom, f in ([] if info else  [('za', lambda: relief_arome(run, la, lo)), ('arp', lambda: arpege(la, lo)), ('icon', lambda: icon_eu(la, lo)), ('gfs', lambda: gfs(la, lo)), ('gefs', lambda: gefs(la, lo)), ('gsp', lambda: gefs_dispersion(la, lo)),
                    ('zi', lambda: relief_ifs(jours['run'], la, lo) if jours else None)]):
         try: info[nom] = f()
         except Exception as e: print(nom, 'indisponible :', repr(e)[:160], flush=True); info[nom] = None
@@ -292,6 +354,9 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), 0)
         S['r'][i] = S['r'][i] * f[i]; S['n'][i] = S['r'][i] * fr
     S['pq'] = [np.round(100 * vu[i] / nb[i]) for i in range(nH)]
+    # fourchettes (écart entre modèles) : chaque modèle seul, heure par heure, et le mélange retenu
+    FH = dict(T=TS, t={'aro': T0, **{n_: [vers(s_, 't', T) for T in TS] for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None}}, tm=[np.array(x, 'f4') for x in S['t']],
+              p={'aro': RA, **{n_: O[id(s_)] for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None}}, pm=np.array(S['r'], 'f4'), dt=1)
     # nuages : AROME n'est plus seul juge. Pour chaque étage (bas, moyen, haut), on retient l'avis de la majorité pondérée des modèles
     # (médiane pondérée : AROME 40 %, ARPEGE 25 %, ICON-EU 25 %, GFS 10 %, grille grossière). Une médiane, pas une moyenne :
     # pas de ciel « moyen » fabriqué quand les modèles s'accordent ; si AROME voit le beau seul contre trois, on suit les trois.
@@ -388,6 +453,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 AR['j_' + k + '_t'] = np.array([mt.get(k, NN2)[:nA] for mt in MT], 'f4'); AR['j_' + k + '_p'] = np.array([x.get(k, NN2)[:nA] for x in PL], 'f4')
             AR['j_mix_t'] = np.array(T2, 'f4')[:, :nA]; AR['j_mix_p'] = np.array(P2, 'f4')[:, :nA]; AR['j_run'] = np.array(jours['run'])
         global JN_IFS, JN_MIX, JN_T; JN_IFS = cI / 100; JN_MIX = np.array(C2, 'f4') / 100; JN_T = [RI + dt.timedelta(hours=s) for s in pas]
+        FJ = dict(T=[RI + dt.timedelta(hours=x) for x in pas], t={k: [mt.get(k) for mt in MT] for k in ('ifs', 'arp', 'icon', 'gfs')}, tm=T2, p={k: [x.get(k) for x in PL] for k in ('ifs', 'arp', 'icon', 'gfs')}, pm=np.array(P2), dt=np.diff([0] + list(pas)))
         P2 = np.cumsum(np.array(P2), axis=0); col = lambda X, d=1: [[round(float(x), d) for x in r] for r in np.array(X).T]
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
         try: debiaise(None, None, jours, zA, la, lo)
@@ -403,6 +469,9 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             c1, c0 = cumul(G, T), cumul(G, T - dt.timedelta(hours=12)); PO.append(np.clip(c1 - c0, 0, None) / 2 if (to is not None and c1 is not None and c0 is not None) else np.zeros(len(la)))
         R1 = lambda X: [[round(float(x), 1) for x in r] for r in np.array(X).T]
         tend = dict(run=iso(E['run']), pas=E['h'], t=R1(TT), o=R1(TO), p=R1(PC), q=R1(PO), s=R1(SS), source='NOAA : GFS et run de contrôle de l’ensemble GEFS')
+    global FOUR
+    try: FOUR = fourchettes(FH, FJ if jours else None, len(la), info.get('gsp')); print('fourchettes :', len(FOUR['jours']), 'jours', flush=True)
+    except Exception as e: print('fourchettes indisponibles :', repr(e)[:200], flush=True); FOUR = None
     if nA and archive:
         os.makedirs(os.path.dirname(archive), exist_ok=True); np.savez_compressed(archive, run=np.array(run), **AR); print('historique :', archive, round(os.path.getsize(archive) / 1e3), 'ko', flush=True)
     print('mélange en', round(time.time() - t0), 's', flush=True)
