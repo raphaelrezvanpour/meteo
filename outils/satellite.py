@@ -180,54 +180,6 @@ def brouillard_nuit(a):
     d = (a[..., 3] > 0) & (g >= r - 5) & (g > 115) & (b < g + 20)
     return d & (cv2.GaussianBlur(d.astype('f4'), (0, 0), 3) > .7)
 
-NEIGE_Z, NEIGE_SOLEIL, NEIGE_DT = 1000, 10, 3
-def bt_grille(t, g):
-    """Infrarouge 10,5 µm MTG (K) sur la grille g : image de t (pas de 10 min), sinon jusqu'à 30 min avant (comme satn) ; None si aucune."""
-    tm = t - dt.timedelta(minutes=t.minute % 10); b = None
-    for k in (0, 10, 20, 30):
-        try: b = ir_plein(tm - dt.timedelta(minutes=k)); break
-        except Exception: pass
-    if b is None: return None
-    b = cv2.resize(b.astype('f4'), (FW // 2, FH // 2), interpolation=cv2.INTER_AREA)
-    return b if g is GMERC or g.crs == 'EPSG:3857' else vers_4326(b)
-
-def sol_attendu(bt, clair, Z, s):
-    """Température IR attendue du sol clair À LA MÊME ALTITUDE : moyenne locale (écart type s pixels, ~25 km) des pixels clairs de la tranche
-    d'altitude (± 250 m) ; NaN là où il n'y a pas assez de sol clair comparable (rien ne peut alors être prouvé)."""
-    T = np.full(Z.shape, np.nan, 'f4'); b0 = np.nan_to_num(bt); ok = clair & np.isfinite(bt)
-    for zk in range(NEIGE_Z - 200, 4800, 200):
-        band = np.abs(Z - zk) <= 100
-        if not band.any(): continue
-        v, wt = moy_locale(b0, ok & (np.abs(Z - zk) <= 250), s); T[band] = np.where(wt[band] >= .02, v[band], np.nan)
-    return T
-
-def neige_sol(t, g, nuage, z, valide, mer):
-    """Pixels « nuage » du masque, sans hauteur de sommet, où la NEIGE AU SOL est prouvée ; tout le reste est gardé (un brouillard ou un nuage
-    bas ne doit jamais disparaître). Il faut TOUT à la fois : relief ≥ 1 000 m ; soleil ≥ 10° ; couleur de neige (cyan) dans l'image couleurs
-    naturelles MSG (la neige absorbe à 1,6 µm ; un brouillard ou un nuage d'eau y reste blanc) ; infrarouge pas plus de 3 K sous le sol clair
-    de même altitude alentour (un nuage, même bas, y est souvent plus froid ; le test IR seul ne suffit pas : brouillard et sol ont la même
-    température) ; à plus de ~5 km d'un nuage bas avéré (sommet < 2 500 m) ou d'un nuage sans sommet sous 1 000 m (bord de mer de nuages).
-    Essai du 12-13/12 : 0 à 0,15 % de la carte retiré, jamais sous 1 000 m, rien la nuit ni au crépuscule."""
-    rien = np.zeros_like(nuage)
-    try:
-        Z = relief(g); cand = nuage & np.isnan(z) & (Z >= NEIGE_Z)
-        if not cand.any(): return rien
-        cand &= hauteur_soleil(eff(t, 'msg_fes:clm'), g.lat[:, None], g.lon[None, :]) >= NEIGE_SOLEIL
-        if not cand.any(): return rien
-        if reste() < 40: log('neige au sol', iso(t), ': plus le temps, nuages sans sommet gardés'); return rien
-        a = memo(('nat', iso(t)), lambda: getmap('msg_fes:rgb_natural', t, GMERC)[0]).astype('f4')       # une seule image pour les deux grilles
-        if not (g is GMERC or g.crs == 'EPSG:3857'): a = np.dstack([vers_4326(a[..., k]) for k in range(4)])
-        R, B = a[..., 0], a[..., 2]; cand &= np.nan_to_num(a[..., 3]) > 0
-        cand &= (B > 90) & (R < .65 * B)
-        if not cand.any(): return rien
-        bt = bt_grille(t, g)
-        if bt is None: return rien
-        px = abs(float(g.lon[1] - g.lon[0])); dT = bt - sol_attendu(bt, valide & ~nuage & ~mer, Z, 10 * .03 / px)
-        cand &= np.isfinite(dT) & (dT >= -NEIGE_DT)
-        r = max(2, round(2 * .03 / px)); pres = cv2.dilate(((nuage & (z < BAS)) | (nuage & np.isnan(z) & (Z < NEIGE_Z))).astype('u1'), np.ones((2 * r + 1, 2 * r + 1), 'u1')) > 0
-        return cand & ~pres
-    except Exception as e: log('neige au sol', iso(t), repr(e)[:150]); return rien
-
 _REL = {}
 def relief(g):
     """Altitude du terrain (m) sur la grille g (outils/relief_carte.npz, grille des cartes, Mercator), 0 si absente."""
@@ -260,9 +212,10 @@ def champs(t, g, nom=''):
     except Exception as e: log('cth', repr(e)[:200]); h = bh = None
     nuage, valide, mer = decode_clm(a)
     z = decode_cth(h) if h is not None else np.full(nuage.shape, np.nan, 'f4')
-    # « nuage » du masque sans hauteur de sommet : GARDÉ (compté moyen), sauf là où la neige au sol est prouvée (neige_sol) ; ne jamais faire
-    # disparaître un brouillard ou un nuage bas passe avant tout (essai du 13/12 : 0,5 à 1,3 % de la carte, dont les deux tiers sous 1 000 m)
-    sans = neige_sol(t, g, nuage, z, valide, mer) if h is not None else np.zeros_like(nuage)
+    # « nuage » du masque sans hauteur de sommet : on le GARDE toujours (compté moyen) ; ne jamais faire disparaître un brouillard ou un nuage bas
+    # passe avant tout. Essai du 12-13/12 (outils/sat_estime_test.py) : l'infrarouge seul ne sépare pas la neige du brouillard (même température
+    # que le sol) ; une règle « neige prouvée » (couleurs naturelles + IR + relief) n'aurait retiré que 0 à 0,16 % de la carte : abandonnée.
+    sans = np.zeros_like(nuage)
     nuage = nuage & ~sans
     bas = nuage & (z < BAS); haut = nuage & (z >= HAUT); moyen = nuage & ~bas & ~haut     # (sommet inconnu seulement si cth manque : moyen)
     nuit = hauteur_soleil(t, g.lat[:, None], g.lon[None, :]) < -5; ajout = np.zeros_like(nuage); f = None     # sous -5° : 3,9 µm plus éclairé
@@ -278,7 +231,7 @@ def champs(t, g, nom=''):
     nv = max(1, valide.sum())
     return dict(nuage=nuage, bas=bas, moyen=moyen, haut=haut, valide=valide, mer=mer, z=z, nuit=float(nuit.mean()), nuit_g=float(ajout.sum() / nv), fog_ok=f is not False,
                 txt=f'nuageux {100 * nuage.sum() / nv:.0f} %, bas {100 * bas.sum() / nv:.0f} %, moyens {100 * moyen.sum() / nv:.0f} %, hauts {100 * haut.sum() / nv:.0f} %, '
-                    f'neige au sol prouvée (nuage sans sommet retiré) {100 * sans.sum() / nv:.2f} %, valide {100 * valide.mean():.0f} %, nuit {100 * nuit.mean():.0f} % (brouillard ajouté {100 * ajout.sum() / nv:.1f} %)')
+                    f'nuage sans sommet écarté {100 * sans.sum() / nv:.1f} %, valide {100 * valide.mean():.0f} %, nuit {100 * nuit.mean():.0f} % (brouillard ajouté {100 * ajout.sum() / nv:.1f} %)')
 
 champs_merc = lambda t: memo(('champs', iso(t)), champs, t, GMERC)
 
@@ -433,7 +386,10 @@ def estime_classes(K, F, f):
     - en montagne (relief tourmenté) : dernière image réelle telle quelle (nuages accrochés au relief : le flot, mesuré sur les nuages qui
       bougent, ne s'y applique pas ; Alpes : erreur moyenne 9,6 points contre 10,8) ;
     - ailleurs : nuages moyens et hauts déplacés ; nuages bas déplacés ET gardés là où ils étaient (un brouillard ne disparaît jamais d'une
-      estimation : nuages bas réels vus clairs 8 % au lieu de 12,5 %) ; plus de mise à jour par l'infrarouge (elle dégradait le résultat)."""
+      estimation : nuages bas réels vus clairs 8 % au lieu de 12,5 %) ; plus de mise à jour par l'infrarouge (elle dégradait le résultat).
+    Contrôle sur 26 autres cas (11-13/12) : erreur moyenne France 5,8 (ancienne 6,5), Alpes 5,5 (6,8), Chartreuse 5,7 (7,7), Grenoble 7,3 (11,4).
+    Variante « hybride partout » essayée (en montagne aussi, nuages moyens et hauts déplacés, nuages bas gardés en place) : moins bonne en
+    montagne sur ces 26 cas (Alpes 6,3, Chartreuse 6,6, Grenoble 8,6) ; avec en plus les nuages bas déplacés : Chartreuse +7,7 de biais sur les 42."""
     mh = deplace(np.where(K >= 2, K, 0).astype('u1'), F, f); bas = K == 1
     bas = bas | (deplace(bas.astype('u1'), F, f) > 0)
     return np.where(montagne(), K, np.where(mh > 0, mh, np.where(bas, 1, 0))).astype('u1')
