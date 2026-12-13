@@ -112,6 +112,41 @@ class Bord:
         v = carte(np.isfinite(ch).astype('f4')) > .99; s.ok = v; s.i = distance_transform_edt(~v, return_distances=False, return_indices=True) if not v.all() else None; d = distance_transform_edt(v) if not v.all() else np.full(v.shape, 999.); s.f = np.clip(d / (.8 * K), 0, 1) ** 1.3
     def plein(s, m): return m[tuple(s.i)] if s.i is not None else m
 
+def elev_frac(la, lo, t0, heures, seuil=4., pas=5):
+    """Part de chaque intervalle [t0 + i h, t0 + (i + heures[i]) h[ où le soleil est à plus de `seuil` degrés au-dessus de l'horizon (échantillons toutes les `pas` min).
+    heures : liste de (début en heures après t0, durée en heures). Renvoie un tableau intervalles x points."""
+    L = np.radians(np.asarray(la, 'f8')); out = []
+    for d0, du in heures:
+        n, acc = 0, np.zeros(len(L))
+        for m in np.arange(pas / 2, du * 60, pas):
+            t = t0 + dt.timedelta(hours=d0, minutes=float(m)); j = t.timetuple().tm_yday; de = np.radians(-23.44 * math.cos(2 * math.pi * (j + 10) / 365))
+            ha = np.radians((t.hour + t.minute / 60 + t.second / 3600 - 12) * 15 + np.asarray(lo, 'f8'))
+            acc += np.sin(L) * math.sin(de) + np.cos(L) * math.cos(de) * np.cos(ha) > math.sin(math.radians(seuil)); n += 1
+        out.append(acc / max(n, 1))
+    return np.array(out)
+def soleil(run, NH, la, lo):
+    """Ensoleillement heure par heure (part de l'heure au soleil, en %), d'après le rayonnement solaire d'AROME (paquet SP3 à 0,025°) :
+    indice de ciel clair kc = rayonnement net / rayonnement net par ciel clair (même albédo, donc = rayonnement reçu / reçu par ciel clair),
+    part ensoleillée = (kc - 0,6) / 0,3 bornée à [0, 1], multipliée par la part de l'heure où le soleil dépasse 4° de hauteur (en dessous, le rayonnement
+    direct reste sous le seuil OMM de 120 W/m²). Réglage vérifié sur 150 stations qui mesurent l'ensoleillement (9-13/12/2026, 747 jours-stations) :
+    écart moyen 0,8 h par jour, sans biais marqué que le jour soit gris ou ensoleillé (l'estimation par la nébulosité sous-estimait les journées ensoleillées d'environ 1 h).
+    Valeur -1 : inconnue (paquet absent)."""
+    t0 = time.time(); blocs = ['00H06H'] + [f'{a:02d}H{min(a + 5, NH):02d}H' for a in range(7, NH + 1, 6)]; C = {}
+    def un(b):
+        try: return lire(telecharge(chemin(run, '0025', 'SP3', b)), {'ssr': 'ssr', 'ssrc': 'ssrc'})
+        except Exception as e: print('  ensoleillement : paquet', b, 'absent', repr(e)[:80], flush=True); return {}
+    with ThreadPoolExecutor(3) as ex:
+        for o in ex.map(un, blocs): C.update(o)
+    for f in os.listdir(TMP):
+        if '__0025__SP3__' in f: os.remove(f'{TMP}/{f}')
+    R0 = dt.datetime.fromisoformat(run.replace('Z', '+00:00')); P = elev_frac(la, lo, R0, [(h - 1, 1) for h in range(1, NH + 1)]); out = []
+    cum = lambda k, h: np.zeros(len(la)) if h == 0 else (en(C[k, h], la, lo) if (k, h) in C else None)
+    for h in range(1, NH + 1):
+        a1, a0, c1, c0 = cum('ssr', h), cum('ssr', h - 1), cum('ssrc', h), cum('ssrc', h - 1)
+        if any(x is None for x in (a1, a0, c1, c0)): out.append(np.full(len(la), -1.)); continue
+        G, Gc = (a1 - a0) / 3600, (c1 - c0) / 3600; kc = np.where(Gc > 1, G / np.maximum(Gc, 1e-6), 0)
+        out.append(np.where(Gc > 1, 100 * np.clip((kc - .6) / .3, 0, 1) * P[h - 1], 0))
+    print('ensoleillement :', sum(1 for x in out if x[0] >= 0), '/', NH, 'heures en', round(time.time() - t0), 's', flush=True); return out
 NOMS = {'tp': 'tp', 'tirf': 'rain', 'tsnowp': 'snow', 'tgrp': 'grau', (1, 8, 'surface'): 'tp', (1, 65, 'surface'): 'rain', (1, 66, 'surface'): 'snow', (1, 29, 'surface'): 'snow', (1, 75, 'surface'): 'grau',
         '2t': 't', '2r': 'rh', '10si': 'ws', '10wdir': 'wd', '10u': 'u', '10v': 'v', 'prmsl': 'p', 'fg10': 'g', '10fg': 'g', 'max_i10fg': 'g', 'i10fg': 'g', 'gust': 'g', 'max_10efg': 'gu', 'max_10nfg': 'gv', '10efg': 'gu', '10nfg': 'gv', (16, 193, 'surface'): 'z', 'CAPE_INS': 'cape', (7, 6, 'unknown'): 'cape', (5, 7, 'satellite'): 'bt', 'lcc': 'l', 'mcc': 'm', 'hcc': 'h', 'tcc': 'tc'}
 def semaine(la, lo):
@@ -127,7 +162,7 @@ def semaine(la, lo):
             try:
                 idx = [json.loads(l) for l in requests.get(u(s, 'index'), timeout=60).text.splitlines()]
                 for e in idx:
-                    if e['levtype'] == 'sfc' and e['param'] in ('2t', 'tp', '10u', '10v', 'tcc', '10fg', '10fg3', 'max_10fg3', 'sf'):
+                    if e['levtype'] == 'sfc' and e['param'] in ('2t', 'tp', '10u', '10v', 'tcc', '10fg', '10fg3', 'max_10fg3', 'sf', 'lcc', 'mcc', 'hcc', 'ssrd'):
                         q = requests.get(u(s, 'grib2'), headers={'Range': f"bytes={e['_offset']}-{e['_offset'] + e['_length'] - 1}"}, timeout=60); assert q.status_code == 206
                         g = ec.codes_new_from_message(q.content); v = ec.codes_get_values(g).reshape(721, 1440); ec.codes_release(g)
                         o[e['param']] = map_coordinates(v, [(90 - la) / .25, ((lo + 180) % 360) / .25], order=1, mode='grid-wrap')
@@ -138,9 +173,31 @@ def semaine(la, lo):
     print('IFS', f'{d:%Y-%m-%d}', z, 'h', sorted(R[0][1]), flush=True); F = lambda k, c: [[round(c(float(x)), 1) for x in o[k]] if k in o else None for _, o in R]; col = lambda a: [list(x) for x in zip(*a)] if a[0] is not None else None
     GN = ('10fg', '10fg3', 'max_10fg3', 'i10fg'); w = [[round(float(np.hypot(a, b)) * 3.6) for a, b in zip(o['10u'], o['10v'])] for _, o in R]; gs = [next((o[k] for k in GN if k in o), None) for _, o in R]
     tc = 1 if max(o['tcc'].max() for _, o in R) > 1.5 else 100
-    return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F('tcc', lambda x: x * tc)))
+    # nébulosité : par étage quand IFS les donne, avec la même formule que l'heure par heure (nuages hauts comptés à 45 % : un ciel de cirrus n'est pas « couvert »)
+    if all(k in o for _, o in R for k in ('lcc', 'mcc', 'hcc')):
+        fr = lambda v: np.clip(np.asarray(v) * (100 / tc) / 100, 0, 1)
+        for _, o in R: o['c3'] = 100 * (1 - (1 - fr(o['lcc'])) * (1 - fr(o['mcc'])) * (1 - .45 * fr(o['hcc'])))
+        print('IFS : nébulosité par étage', flush=True)
+    cle = 'c3' if 'c3' in R[0][1] else 'tcc'
+    # ensoleillement de chaque pas (part du pas au soleil, en %) : rayonnement reçu IFS / ciel clair (formule de Haurwitz), réglage vérifié sur 150 stations
+    # (597 jours-stations, 10-13/12/2026, échéances 3 à 24 h) : (kc - 0,5) / 0,4 borné à [0, 1], fois la part du pas où le soleil dépasse 4°
+    so = None
+    if all('ssrd' in o for _, o in R):
+        try:
+            R0 = dt.datetime(d.year, d.month, d.day, z, tzinfo=dt.timezone.utc); so = []
+            for j, s in enumerate(pas):
+                s0 = pas[j - 1] if j else 0; Gm = (R[j][1]['ssrd'] - (R[j - 1][1]['ssrd'] if j else 0)) / ((s - s0) * 3600)
+                cz = []
+                for m in np.arange(5, (s - s0) * 60, 10):
+                    t = R0 + dt.timedelta(hours=s0, minutes=float(m)); jj = t.timetuple().tm_yday; de = np.radians(-23.44 * math.cos(2 * math.pi * (jj + 10) / 365))
+                    ha = np.radians((t.hour + t.minute / 60 - 12) * 15 + lo); cz.append(np.sin(np.radians(la)) * math.sin(de) + np.cos(np.radians(la)) * math.cos(de) * np.cos(ha))
+                cz = np.array(cz); Gc = np.where(cz > 0, 1098 * cz * np.exp(-.057 / np.maximum(cz, 1e-3)), 0).mean(0); P = (cz > math.sin(math.radians(4))).mean(0)
+                so.append(np.where(Gc > 5, 100 * np.clip((Gm / np.maximum(Gc, 1e-6) - .5) / .4, 0, 1) * P, 0))
+            so = [[round(float(x)) for x in r] for r in np.array(so).T]; print('IFS : ensoleillement', flush=True)
+        except Exception as e: print('IFS : ensoleillement indisponible', repr(e)[:120], flush=True); so = None
+    return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F(cle, lambda x: x * (1 if cle == 'c3' else tc))), **({'so': so} if so else {}))
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
-CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq', 'or', 'gl'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
+CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq', 'or', 'gl', 'so'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq', 'so'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
 def octet(k, x, jour=False):
     x = np.nan_to_num(np.asarray(x, 'f4'))
     if k == 't' or k == 'tt': y = (x + 40) * 3
@@ -149,6 +206,7 @@ def octet(k, x, jour=False):
     elif k in ('r', 'n', 'gl'): y = np.log1p(np.clip(x, 0, None) * 10) / np.log(501) * 255
     elif k == 'tp': y = np.log1p(np.clip(x, 0, None) * 10) / np.log(2001) * 255
     elif k == 'h': y = x * 2.5
+    elif k == 'so': y = np.where(x < 0, 255, np.clip(x, 0, 100) * 2.5)   # ensoleillement en % ; 255 = inconnu
     elif k == 'a': y = (x % 360) / 360 * 255
     elif k in ('cl', 'cm', 'ch', 'c', 'pq', 'or'): y = x * 2.55
     else: y = x
@@ -157,8 +215,8 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
     t0 = time.time(); nC = len(CO)
     for dos, a, b, L in [('c', nV, nV + nC, CO), ('s', nV + nC, nV + nC + len(SO), SO)]:
         if not len(L): continue
-        os.makedirs(f'{OUT}/{dos}', exist_ok=True); H = {k: (np.array(S[k])[:, a:b].T.astype('f4') if S.get(k) else np.zeros((b - a, len(S['t'])), 'f4')) for k in CC}
-        J = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.zeros((b - a, len(jours['pas'])), 'f4')) for k in JC} if jours else None
+        os.makedirs(f'{OUT}/{dos}', exist_ok=True); H = {k: (np.array(S[k])[:, a:b].T.astype('f4') if S.get(k) else np.full((b - a, len(S['t'])), -1 if k == 'so' else 0, 'f4')) for k in CC}
+        J = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.full((b - a, len(jours['pas'])), -1 if k == 'so' else 0, 'f4')) for k in JC} if jours else None
         TT = {k: np.array(tend[k][a:b], 'f4') for k in TC} if tend else None
         if dos == 'c' and len(L[0]) > 6:   # communes : prévision ramenée à l'altitude du village (le relief du modèle peut être bien plus haut ou plus bas)
             try:
@@ -289,6 +347,8 @@ def main():
     Z = pluie(NH, rav, rav, gav, oav, oav); FP.append(flux2(zav * 1.4, Z * 1.4)); FX = [np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in (a, b)]) for a, b in zip(FP, FN)]
     Image.fromarray(np.clip(np.vstack(FX) + 128, 0, 255).round().astype('uint8')).convert('RGB').save(f'{OUT}/flux.webp', lossless=True, quality=80)
     print('cartes en', round(time.time() - t0), 's', flush=True)
+    try: S['so'] = soleil(run, NH, la, lo)
+    except Exception as e: print('ensoleillement indisponible :', repr(e)[:150], flush=True)
     if LP is not None:
         try: LP.ecrit(f'{OUT}/lpn.json', (dt.datetime.fromisoformat(run.replace('Z', '+00:00')) + dt.timedelta(hours=1)).strftime('%Y-%m-%dT%H:00:00Z'))
         except Exception as e: print('limite pluie-neige : écriture impossible', repr(e)[:150], flush=True)

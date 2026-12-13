@@ -546,7 +546,7 @@
   function kindOf(icon, cc) {
     switch (icon) {
       case 'soleil': case 'nuit': return 'soleil';
-      case 'passages': case 'nuitpassages': return 'passages';
+      case 'passages': case 'nuitpassages': case 'voile': case 'nuitvoile': return 'passages';
       case 'eclaircies': return 'eclaircies';
       case 'nuitnuages': return 'eclaircies';
       case 'tresnuageux': case 'nuittresnuageux': return 'couvert';
@@ -557,7 +557,7 @@
       case 'averseneige': case 'nuitneige': return 'averses_neige';
       case 'mele': return 'mele';
       case 'orage': case 'grele': return 'orage';
-      case 'brouillard': return 'brouillard';
+      case 'brouillard': case 'brouillardg': return 'brouillard';
       default: return 'couvert';
     }
   }
