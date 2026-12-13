@@ -472,7 +472,7 @@ def textes(vig, riv, nap, rst, hier):
         elif haut / n >= .5: une = dict(titre=f'Les nappes sont bien remplies : {haut} sur {n} au-dessus d’habitude', texte='Les pluies des derniers mois ont rechargé les réserves souterraines.', note=None, x=None, y=None)
     if une is None:
         ja = cpt[2]
-        une = dict(titre=('Rivières sous surveillance : ' + f'{ja} tronçon{"s" if ja > 1 else ""} en vigilance jaune') if ja else 'Rivières calmes : aucune vigilance crues en France',
+        une = dict(titre=('Rivières sous surveillance : ' + f'{ja} tronçon{"s" if ja > 1 else ""} en vigilance jaune') if ja else 'Rivières calmes : aucune vigilance crues en France' if vig is not None else 'Vigilance crues momentanément indisponible',
                    texte=(f'Les rivières à surveiller : {liste([t["nom"] for t in vig if t["niv"] == 2][:4])}.' if ja else 'Toutes les rivières suivies par Vigicrues sont en vert en ce moment.') if vig is not None else 'La carte de vigilance crues n’est pas disponible pour l’instant.',
                    note=None, x=None, y=None)
     # quoi de neuf depuis hier

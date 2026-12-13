@@ -257,8 +257,9 @@ def _num(x):
 
 def gdacs_actifs():
     """liste des cyclones en cours vus par GDACS, avec leur trajectoire (passée et prévue) quand la géométrie est disponible"""
+    if os.environ.get('CYCLONES_PANNE_GDACS'): raise RuntimeError('panne simulée (CYCLONES_PANNE_GDACS)')   # essai du repli
     if SYNTH: return synth_actifs()
-    d1 = MAINT.date() + dt.timedelta(days=1); d0 = d1 - dt.timedelta(days=12)
+    d1 =MAINT.date() + dt.timedelta(days=1); d0 = d1 - dt.timedelta(days=12)
     url = f'{GDACS}events/geteventlist/SEARCH?eventlist=TC&fromDate={d0}&toDate={d1}&alertlevel=Green;Orange;Red'
     J = _get(url, 90).json(); feats = J.get('features', [])
     log(f'GDACS : {len(feats)} événements cyclones sur 12 jours')
@@ -505,7 +506,21 @@ try:
     except Exception as e: log('GDACS :', str(e)[:300]); ERREURS.append('gdacs')
     ACT = fusionne(nhc, gd)
     log(f'systèmes actifs : {len(ACT)} — ' + ', '.join(f'{a["nom"]} ({a["b"]}, {a["vkt"] and round(a["vkt"])} kt)' for a in ACT))
-except Exception as e: log('actifs :', e); traceback.print_exc()
+except Exception as e: log('actifs :', e); traceback.print_exc(); ERREURS.append('actifs')
+
+# GDACS (tous les bassins) injoignable : on ne publie pas « aucun cyclone ». Si la publication précédente a moins de 24 h,
+# on la garde telle quelle (page et une restent d'accord, à l'heure de leurs positions) : rien n'est encore écrit dans la sortie.
+# Le 13/12 à 18 h, GDACS ne répondait pas : 0 système publié et « Aucun cyclone en cours » alors que Bertrand (cat. 4) soufflait.
+ACT_INCONNUS = 'gdacs' in ERREURS or 'actifs' in ERREURS
+if ACT_INCONNUS:
+    try:
+        PREC = json.load(open(os.path.join(SORTIE, 'jour.json'), encoding='utf-8'))
+        age_prec = (MAINT - dt.datetime.strptime(PREC['maj'], '%Y-%m-%dT%H:%MZ').replace(tzinfo=UTC)).total_seconds() / 3600
+    except Exception: PREC, age_prec = None, None
+    if PREC is not None and age_prec is not None and age_prec < 24:
+        log(f'systèmes actifs inconnus (GDACS indisponible) : on garde la publication précédente ({PREC["maj"]}, {age_prec:.1f} h, {len(PREC.get("actifs") or [])} systèmes)')
+        sys.exit(0)
+    log('systèmes actifs inconnus et pas de publication récente : on publie, sans dire « aucun cyclone »')
 
 # relevés maison : chaque système actif, gardé 400 jours (complète IBTrACS, mis à jour avec retard)
 PISTES = lit_json('pistes.json', {})
@@ -771,7 +786,7 @@ def ou(a):
 
 def phrase_systeme(a):
     v = kmh(a['vkt']); dep = a.get('dep_txt'); c = categorie(a['vkt'])
-    s = f'{nom_complet(a["nom"], a["vkt"], a["b"])} souffle à {v}{NB}km/h'
+    s = f'{nom_complet(a["nom"], a["vkt"], a["b"])} souffle à {v}{NB}km/h' if v is not None else f'Le système {a["nom"] or "sans nom"} est en cours'
     if dep and dep[1]: s += f' et se déplace vers {vers(dep[0])} à {dep[1]}{NB}km/h'
     s += '.'
     vp = a.get('vmax_prevu') or 0
@@ -864,10 +879,12 @@ def une():
         a = next(a for a in ACT if a['id'] == nouveaux[0]['id'])
         return dict(titre=f'Une nouvelle {le_type(a["vkt"], a["b"], False)} est née : {a["nom"] or "sans nom"}' if (categorie(a['vkt']) or 0) <= 0 else f'Un nouveau {le_type(a["vkt"], a["b"], False)} : {a["nom"]}',
                     texte=phrase_systeme(a), id=a['id'])
-    if forts:
-        a = forts[0]
+    if ACT:   # tous les systèmes en cours comptent, même sans vent connu (sinon « aucun cyclone » alors que la page en liste)
+        a = forts[0] if forts else ACT[0]
         titre = f'{len(ACT)} système{"s" if len(ACT) > 1 else ""} tropica{"ux" if len(ACT) > 1 else "l"} en cours dans le monde'
         return dict(titre=titre, texte=phrase_systeme(a), id=a['id'])
+    if ACT_INCONNUS:   # source des systèmes en panne : on ne sait pas, on ne dit pas « aucun »
+        return dict(titre='Cyclones : données momentanément indisponibles', texte='La liste des systèmes en cours n’a pas pu être mise à jour. Nouvel essai dans quelques heures.', id=None)
     # aucun cyclone : on parle de la saison qui compte le plus en ce moment pour l'outre-mer
     b = 'indien_so' if MAINT.month in (11, 12, 1, 2, 3, 4, 5) else 'atl_nord'
     S = STATS.get(b); B = BASSINS[b]
