@@ -43,7 +43,9 @@ def image(b):
     vide = d >= q['undetect']; mm = np.where(vide, 0, d * q['gain'] + q['offset']) * 12          # lame d'eau 5 min -> intensité (mm/h)
     hors = d == q['nodata']; r, c = index(f)
     x = cv2.remap(mm, c, r, cv2.INTER_LINEAR, borderValue=0); ho = cv2.remap(hors.astype('f4'), c, r, cv2.INTER_NEAREST, borderValue=1) > .5
-    x = cv2.GaussianBlur(x, (0, 0), .8); x[x < .1] = 0                                           # bruit et échos très faibles retirés
+    # léger lissage, mais les échos faibles isolés (bruine, 0,12 mm/h = 1 pas de la lame d'eau) restent visibles comme chez Météociel :
+    # le lissage ne descend pas sous 60 % de la valeur brute du pixel, et le seuil d'effacement passe de 0,1 à 0,06 mm/h
+    x = np.maximum(cv2.GaussianBlur(x, (0, 0), .8), .6 * x); x[x < .06] = 0
     Z = np.clip(np.log(np.maximum(x, .01) / .06) / np.log(1000), 0, 1); Z[ho] = 0
     a = np.vstack([np.round(Z * 63) * 4, np.zeros_like(Z)]).astype('uint8'); o = io.BytesIO(); Image.fromarray(a).convert('RGB').save(o, 'webp', lossless=True, quality=70, method=4)
     w = f['dataset1/what'].attrs; t = dt.datetime.strptime((w['enddate'] + w['endtime']).decode(), '%Y%m%d%H%M%S').replace(tzinfo=dt.timezone.utc)
