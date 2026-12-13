@@ -13,8 +13,22 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import satellite as S
 J = open(f'{OUT}/journal.txt', 'a')
 def log(*a): m = ' '.join(str(x) for x in a); print(m, flush=True); J.write(m + '\n'); J.flush()
+RAPIDE = os.environ.get('RAPIDE', '1') == '1'     # passage rapide : satellite.py complet (code de la branche) + bruts des 3 dernières heures
+if RAPIDE:
+    import subprocess, requests
+    os.makedirs(f'{OUT}/sat', exist_ok=True)
+    try:
+        r = requests.get('https://raw.githubusercontent.com/raphaelrezvanpour/meteo/radar/radar.json', timeout=60); open(f'{OUT}/sat/radar.json', 'wb').write(r.content); log('radar.json', r.status_code, len(r.content))
+    except Exception as e: log('radar.json', repr(e)[:150])
+    t0 = time.time(); p = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'satellite.py'), f'{OUT}/sat'], capture_output=True, text=True, timeout=600)
+    log(f'satellite.py ({time.time() - t0:.0f} s, code {p.returncode})'); log(p.stdout[-6000:]); log(p.stderr[-3000:])
+    for f in ('radar.json', 'sat_base.npz', 'satn_fl_cache.npz'):
+        try: os.remove(f'{OUT}/sat/{f}')
+        except OSError: pass
+    fin = S.plus_recent('msg_fes:clm')[0]; H = [fin - dt.timedelta(minutes=15 * k) for k in range(4)]; L = []
 # 1. GetCapabilities
 try:
+    if RAPIDE: raise RuntimeError('passage rapide')
     r = S.S.get(f'{S.URL}/wms', params=dict(service='WMS', version='1.3.0', request='GetCapabilities'), timeout=180); log('caps', r.status_code, len(r.text))
     L = re.findall(r'<Layer[^>]*>\s*<Name>([^<]+)</Name>\s*<Title>([^<]*)</Title>(?:\s*<Abstract>([^<]*)</Abstract>)?', r.text)
     with open(f'{OUT}/caps.txt', 'w') as f:
@@ -34,9 +48,10 @@ try:
     m = re.search(r'<Dimension[^>]*name="time"[^>]*>([^<]+)</Dimension>', r.text); log('clm time', m.group(1)[:200], '...', m.group(1)[-200:])
 except Exception as e: log('clm time', repr(e)[:200])
 # 2. heures
-fin, _ = S.derniere('msg_fes:clm')
-H = sorted({fin - dt.timedelta(hours=k) for k in (0, 1, 2, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23)} | {fin.replace(hour=h, minute=0) - dt.timedelta(days=d) for d in (0, 1) for h in (2, 5, 20, 23)})
-H = [t for t in H if t <= fin and fin - t < dt.timedelta(hours=40)]
+if not RAPIDE:
+  fin, _ = S.derniere('msg_fes:clm')
+  H = sorted({fin - dt.timedelta(hours=k) for k in (0, 1, 2, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23)} | {fin.replace(hour=h, minute=0) - dt.timedelta(days=d) for d in (0, 1) for h in (2, 5, 20, 23)})
+  H = [t for t in H if t <= fin and fin - t < dt.timedelta(hours=40)]
 log('heures', [S.iso(t) for t in H])
 def png(a, f): Image.fromarray(np.ascontiguousarray(a)).save(f)
 for t in H:
