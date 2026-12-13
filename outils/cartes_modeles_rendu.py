@@ -5,6 +5,8 @@
   le navigateur les interpole entre deux heures et retrace les lignes à chaque image ;
 - un petit json (lignes_hXX.json) : centres A/D ; les flèches du vent à 10 m (vent_hXX.json) ;
 - les champs de mouvement entre heures consécutives (flux_<carte>.webp : pluie et neige, nuages, rafales), pour faire glisser les images ;
+- pour le cumul « depuis maintenant » : la pluie, la neige et le grésil de chaque heure en valeurs (pcum_hXX.webp) et le fond terre/mer (fond_base.webp) ;
+- le vent à 10 m sur la grille des isolignes (iso_u10, iso_v10) pour les filets animés ;
 - les valeurs au point de chaque carte (val_<carte>_hXX.bin, int16, grille de 0,25° sur la fenêtre) pour la lecture au survol.
 Les lignes et étiquettes sont dessinées par le navigateur. Usage : python outils/cartes_modeles_rendu.py <dossier des champs> <sortie>
 Entrées fixes (versionnées, faites une fois par cartes_modeles_fond.py) : outils/cartes_modeles_terre.png, outils/cartes_modeles_relief_h.npz."""
@@ -30,9 +32,9 @@ def comble(Z, hors):
     Z = np.where(hors | ~np.isfinite(Z), np.nan, Z.astype('f4'))
     if not np.isnan(Z).any(): return Z
     i = distance_transform_edt(np.isnan(Z), return_distances=False, return_indices=True); return Z[tuple(i)]
-def ech(Z):
-    """Champ du modèle → pixels de la carte (Mercator), bilinéaire."""
-    la, lo = axes(Z); R, C = np.meshgrid((LAT - la[0]) / (la[1] - la[0]), (LON - lo[0]) / (lo[1] - lo[0]), indexing='ij')
+def ech(Z, pas=1):
+    """Champ du modèle → pixels de la carte (Mercator), bilinéaire ; pas = 2 : un pixel sur deux (demi-résolution)."""
+    la, lo = axes(Z); R, C = np.meshgrid((LAT[::pas] - la[0]) / (la[1] - la[0]), (LON[::pas] - lo[0]) / (lo[1] - lo[0]), indexing='ij')
     return map_coordinates(np.nan_to_num(Z.astype('f4')), [R, C], order=1, mode='nearest')
 def rampe(stops):
     v = np.array([s[0] for s in stops], 'f4'); c = np.array([[int(s[1][i:i + 2], 16) for i in (1, 3, 5)] for s in stops], 'f4')
@@ -73,7 +75,7 @@ def centres(P, hors):
         o += g
     return o
 PAS_I = .2; LI, OI = np.arange(LA1, LA0 - 1e-6, -PAS_I), np.arange(LO0, LO1 + 1e-6, PAS_I)
-ISO = {'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
+ISO = {'u10': (10, 0, 1), 'v10': (10, 0, 1), 'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
 def iso(nom, h, Z, hors):
     """Champ lissé des isolignes, grille de 0,2° sur la fenêtre (int16) : le navigateur l'interpole entre deux heures et retrace les lignes à chaque image."""
     f, o, sg = ISO[nom]; la, lo = axes(Z); Zs = gaussian_filter(comble(Z, hors), sg * (2 if Z.shape == (G['nj'], G['ni']) else 1))
@@ -136,6 +138,12 @@ for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('
         rgb, a = types(tot, E, [PL_C, NE_C, GRE], lambda x: np.clip((x - .2) / 1.2, 0, 1) * .95)
         webp(sur(FOND, rgb, a), f'cumul_h{h:02d}'); CARTES.add('cumul')
         valeurs('cumul', h, [(ct, H1, 10), (cp, H1, 10), (cs, H1, 10), (cm, H1, 10), (cg, H1, 10)])
+    # pluie, neige et grésil de l'heure en valeurs (pour le cumul « depuis maintenant » calculé par le navigateur) : image sans perte, demi-résolution,
+    # un canal par type, codage logarithmique v = 255 · ln(1 + 4 mm) / ln(401) (0 à 100 mm en une heure, pas de 3 % environ)
+    if 'htp' in d:
+        q = lambda x: ech(x, 2)
+        t1, s1, g1 = (np.clip(np.nan_to_num(f32(k)), 0, None) for k in ('htp', 'hsn', 'hgr')); r1 = np.clip(t1 - s1 - g1, 0, None)
+        Image.fromarray(np.dstack([np.round(255 * np.log1p(4 * np.clip(q(x), 0, None)) / np.log(401)).clip(0, 255) for x in (r1, s1, g1)]).astype('u1')).save(f'{OUT}/pcum_h{h:02d}.webp', lossless=True, quality=70, method=4)
     else: J['manque'].append('cumul'); webp(FOND, f'cumul_h{h:02d}')
     # température à 2 m, isotherme 0 °C
     if t2 is not None:
@@ -144,7 +152,7 @@ for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('
     # rafales (max de l'heure) et flèches du vent
     if 'raf' in d:
         r = f32('raf') * 3.6; re = gaussian_filter(ech(comble(r, H2)), 1); webp(aplat(RAF(re)), f'rafales_h{h:02d}'); CARTES.add('rafales'); mouvement('rafales', h, re / 150)
-        u, v = f32('u'), f32('v'); json.dump(fleches(u, v, H2), open(f'{OUT}/vent_h{h:02d}.json', 'w'), separators=(',', ':')); dirn = (np.degrees(np.arctan2(-u, -v)) + 360) % 360
+        u, v = f32('u'), f32('v'); iso('u10', h, u, H2); iso('v10', h, v, H2); json.dump(fleches(u, v, H2), open(f'{OUT}/vent_h{h:02d}.json', 'w'), separators=(',', ':')); dirn = (np.degrees(np.arctan2(-u, -v)) + 360) % 360
         valeurs('rafales', h, [(r, H2, 1), (np.hypot(u, v) * 3.6, H2, 1), (dirn, H2, 1)])
     else: J['manque'].append('rafales'); webp(FOND, f'rafales_h{h:02d}')
     # nuages bas / moyens / hauts
@@ -177,6 +185,7 @@ for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('
         valeurs('t850', h, [(T, H2, 10), (P - 1000, H2, 10)])
     J['valide'] = (run + dt.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%MZ')
     json.dump(J, open(f'{OUT}/lignes_h{h:02d}.json', 'w'), separators=(',', ':')); ECH.append(h); print('h', h, round(time.time() - t0, 1), 's', flush=True)
+webp(FOND, 'fond_base', 90)   # terre et mer seules : fond du cumul dessiné par le navigateur
 for k, F in FLUX.items():   # un fichier par carte : les tuiles de mouvement des paires d'heures, empilées (x à gauche, y à droite, v + 128 en pixels d'image)
     if not F: continue
     T = [np.hstack([F[i][..., 0], F[i][..., 1]]) if i in F else np.zeros((FY, 2 * FX), 'f4') for i in range(ECH[-1])]

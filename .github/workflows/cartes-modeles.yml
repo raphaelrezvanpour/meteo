@@ -2,7 +2,7 @@ name: Cartes des modèles
 # AROME 0,025° (Météo-France, Licence Ouverte 2.0) : 11 cartes (cumul et pluie de l'heure par type, température 2 m, rafales et vent,
 # nuages, limite pluie-neige, CAPE, pression, isotherme 0 °C, géopotentiel 500 hPa, température 850 hPa), toutes les heures de +0 à +48 h,
 # pour les runs 00, 06, 12 et 18 UTC (ceux qui vont à +48 h). Paquets SP1 + SP2 + IP1 (≈ 4 Go par run).
-# Toutes les 2 h : si un run plus récent est complet, on le calcule (≈ 6 min : extraction 2,5 min, rendu 3 min) et on publie le rendu (≈ 36 Mo, dont les champs de mouvement) sur la branche « modeles »
+# Toutes les 2 h : si un run plus récent est complet, on le calcule (≈ 6 min : extraction 2,5 min, rendu 3 min) et on publie le rendu (≈ 40 Mo : images, champs de mouvement, grilles des lignes et du vent, pluie de chaque heure pour le cumul) sur la branche « modeles »
 # (sans historique) ; sinon on s'arrête tout de suite. outils/essai_site.sh copie ce rendu dans le site (d/modeles/arome/).
 on:
   workflow_dispatch:
@@ -24,8 +24,8 @@ jobs:
       - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
       - name: Run déjà publié
         run: |
-          # « déjà publié » seulement si le rendu en ligne est au format actuel (grilles des isolignes « iso ») : sinon on le refait
-          if git fetch -q --depth 1 origin modeles && git show FETCH_HEAD:arome/index.json | grep -q '"iso"'; then echo "DEJA=$(git show FETCH_HEAD:arome/index.json | python -c 'import json,sys; print(json.load(sys.stdin)["run"])')" >> $GITHUB_ENV; fi
+          # « déjà publié » seulement si le rendu en ligne est au format actuel (v6 : vent « u10 » dans les grilles iso) : sinon on le refait
+          if git fetch -q --depth 1 origin modeles && git show FETCH_HEAD:arome/index.json | grep -q '"u10"'; then echo "DEJA=$(git show FETCH_HEAD:arome/index.json | python -c 'import json,sys; print(json.load(sys.stdin)["run"])')" >> $GITHUB_ENV; fi
       - name: Extraction AROME (SP1 + SP2 + IP1, toutes les heures)
         run: python outils/cartes_modeles_extrait.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
         shell: bash
