@@ -938,7 +938,7 @@ let LITT = null; const LITTP = fetch((window.DATA_BASE || '') + 'littoral.json')
 const surMer = c => !!(LITT && c && c.la != null && LITT.has(`${Math.round(c.la / .04)}_${Math.round(c.lo / .04)}`));
 // décor du bas du ciel : mer (littoral), montagne (au-dessus de 500 m ou à moins de 40 km d'un sommet), ville (plus de 100 000 habitants), campagne ailleurs
 let DECO = null; const DECOP = fetch((window.DATA_BASE || '') + 'decors.json').then(r => r.ok ? r.json() : null).then(o => (DECO = o ? { v: new Set(o.v), m: new Set(o.m) } : { v: new Set(), m: null })).catch(() => (DECO = { v: new Set(), m: null }));
-const decorDe = c => { if (surMer(c)) return 'mer'; if (!DECO || !DECO.m || !c || c.la == null) return undefined; const k = `${Math.round(c.la / .04)}_${Math.round(c.lo / .04)}`; return DECO.v.has(k) ? 'ville' : DECO.m.has(k) ? undefined : 'plaine'; };
+const decorDe = c => { if (surMer(c)) return 'mer'; const o = c && c.com; if (o && (o.k === 's' || (o.z ?? 0) >= 500)) return undefined; /* sommet, col, station, ou lieu au-dessus de 500 m : montagne (la grille de decors.json ne couvre que les cellules des communes) */ if (!DECO || !DECO.m || !c || c.la == null) return undefined; const k = `${Math.round(c.la / .04)}_${Math.round(c.lo / .04)}`; return DECO.v.has(k) ? 'ville' : DECO.m.has(k) ? undefined : 'plaine'; };
 
 // ---------- la phrase du jour, version chaleureuse ----------
 // règles : partir du temps actuel (le même que le picto) ; heure exacte seulement dans les 12 h ; au-delà, des moments de la journée.
