@@ -14,10 +14,10 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   const sg = n => (n < 0 ? '−' : '') + Math.abs(n), CH10 = [x => sg(Math.round(x / 10)), x => x / 10], CHM = [x => String(Math.max(0, Math.round(x / 100) * 100)), x => x];   // chiffres sur la carte : [texte, valeur dans l'unité de la palette] depuis la 1re valeur au point
   const PARS = {
     cumul: { t: 'Cumul de précipitations', s: 'Tout ce qui tombe à partir de maintenant (l’heure de départ du curseur) : pluie, neige et grésil', depuis: 1, fonce: 1, lignes: [], gr: [[.5, '#1E4FB8'], [2, '#2F7DF0'], [5, '#2FC3E8'], [10, '#3DDC97'], [20, '#C8E04A'], [40, '#F2B23A'], [70, '#F0643C'], [100, '#D03B8C'], [150, '#9B3BD0']], log: 1, u: 'mm', tk: [.5, 2, 10, 40, 150],
-      types: [['Neige', 'linear-gradient(90deg,#7A62C8,#C3ABFF,#FFFFFF)'], ['Grésil', 'linear-gradient(90deg,#C87A2E,#FFC977)']], note: 'Neige en eau fondue ; en cm au survol (1 mm ≈ 0,6 à 1,5 cm selon le froid).',
+      types: [['Neige', 'linear-gradient(90deg,#6A30F0,#9C7BFF,#FFFFFF)'], ['Grésil', 'linear-gradient(90deg,#C87A2E,#FFC977)']], note: 'Neige en eau fondue ; en cm au survol (1 mm ≈ 0,6 à 1,5 cm selon le froid).',
       v: x => [['Cumul total', mm(x[0] / 10)], ['pluie', mm(x[1] / 10)], ['neige', `${mm(x[2] / 10)} ≈ ${f1(Math.max(0, x[3] / 10), 0)} cm`], ['grésil', mm(x[4] / 10)]] },
     precip: { t: 'Pluie et neige', s: 'Précipitations de l’heure écoulée, par type, et isobares', fonce: 1, lignes: [['pmer', 'w', 4]], gr: PL, log: 1, u: 'mm/h', tk: [.1, 1, 4, 16, 32],
-      types: [['Neige', 'linear-gradient(90deg,#8F78E0,#D4C2FF,#FFFFFF)'], ['Grésil', 'linear-gradient(90deg,#C87A2E,#FFC977)'], ['Pluie sur sol gelé', '#FF3D7F']], note: 'Pluie sur sol gelé : pluie par température à 2 m sous 0 °C, risque de verglas.',
+      types: [['Neige', 'linear-gradient(90deg,#7F50F5,#B7A2FF,#FFFFFF)'], ['Grésil', 'linear-gradient(90deg,#C87A2E,#FFC977)'], ['Pluie sur sol gelé', '#FF3D7F']], note: 'Pluie sur sol gelé : pluie par température à 2 m sous 0 °C, risque de verglas.',
       v: x => [['Précip. de l’heure', mm(x[0] / 10)], ['dont neige', mm(x[1] / 10)], ['grésil', mm(x[2] / 10)], ['pluie sur sol gelé', mm(x[3] / 10)]] },
     t2m: { t: 'Température', s: 'Température de l’air à 2 m, isotherme 0 °C', lignes: [['t2m', 'b', 0, '', 1]], gr: [[-20, '#3B1E73'], [-10, '#2F4FB0'], [-4, '#2D8FD0'], [0, '#7FD3E6'], [2, '#9ED9A6'], [8, '#D8D85C'], [14, '#F2B23A'], [20, '#F27A3A'], [28, '#D63A3A'], [36, '#8E1E4A'], [42, '#5A0F3A']], u: '°C', tk: [-20, -10, 0, 10, 20, 30, 40], ch: CH10,
       v: x => [['Température 2 m', f1(x[0] / 10) + ' °C']] },
@@ -40,7 +40,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   // carte « ciel » (rendu de la carte Prévision) : légende de la pluie (palette de carte.js, en mm/h), de la neige, du grésil et de la pluie sur sol gelé
   const CIEL = {
     precip: { s: 'Précipitations de l’heure écoulée par type, sous les nuages, et isobares', gr: [[.1, '#2B6FA8'], [.24, '#2F93D2'], [.48, '#4DB6EA'], [.95, '#93E3F2'], [1.9, '#FFE98F'], [3.8, '#FFB25C'], [7.5, '#FB6F5C'], [15, '#D9376E'], [34, '#9A1F86'], [60, '#5E1470']], tk: [.1, 1, 4, 15, 60],
-      types: [['Neige', 'linear-gradient(90deg,#CCC9FF,#B3A3FC,#9475F5,#784CE3,#5C2BBD)'], ['Grésil', 'radial-gradient(circle,#FFEFC7 .8px,transparent 1.2px) 0 0/4px 4px,linear-gradient(90deg,#C77A2E,#FFCC78)'], ['Pluie sur sol gelé', 'repeating-linear-gradient(135deg,#F5458F 0 2px,rgba(245,69,143,.3) 2px 5px)']],
+      types: [['Neige', 'linear-gradient(90deg,#B7A2FF,#9C7BFF,#8354FF,#6A30F0,#4F18C6)'], ['Grésil', 'radial-gradient(circle,#FFEFC7 .8px,transparent 1.2px) 0 0/4px 4px,linear-gradient(90deg,#C77A2E,#FFCC78)'], ['Pluie sur sol gelé', 'repeating-linear-gradient(135deg,#F5458F 0 2px,rgba(245,69,143,.3) 2px 5px)']],
       note: 'Pluie sur sol gelé : pluie par température à 2 m sous 0 °C, risque de verglas. Nuages et nuit comme sur la carte Prévision.' },
     nuages: { s: 'Nuages bas, moyens et hauts, vus d’en haut, de jour comme de nuit', couches: null, types: [['Nuages bas et moyens', '#F3F5F9'], ['Voiles d’altitude', 'repeating-linear-gradient(100deg,#E4E9F8 0 2px,rgba(228,233,248,.3) 2px 5px)']],
       note: 'Survolez la carte pour lire la couverture de chaque étage. La nuit, les lumières des villes apparaissent sous un ciel clair.' } };
@@ -158,7 +158,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       // palettes du cumul (mêmes points que cartes_modeles_rendu.py), indexées en log de 0,1 à 200 mm : pluie, neige, grésil
       const rp = st => x => { if (x <= st[0][0]) return st[0][1]; for (let i = 1; i < st.length; i++) if (x <= st[i][0]) { const f = (x - st[i - 1][0]) / (st[i][0] - st[i - 1][0]); return st[i - 1][1].map((c, k) => c + f * (st[i][1][k] - c)); } return st[st.length - 1][1]; };
       const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), RA = [[[.5, '#1E4FB8'], [2, '#2F7DF0'], [5, '#2FC3E8'], [10, '#3DDC97'], [20, '#C8E04A'], [40, '#F2B23A'], [70, '#F0643C'], [100, '#D03B8C'], [150, '#9B3BD0']],
-        [[.5, '#7A62C8'], [2, '#9F86F0'], [5, '#C3ABFF'], [10, '#DCCBFF'], [20, '#F2EBFF'], [40, '#FFFFFF']], [[.1, '#C87A2E'], [1, '#F0A048'], [5, '#FFC977']]].map(st => rp(st.map(([v, c]) => [v, hx(c)])));
+        [[.5, '#6A30F0'], [2, '#8354FF'], [5, '#9C7BFF'], [10, '#B7A2FF'], [20, '#E2D8FF'], [40, '#FFFFFF']], [[.1, '#C87A2E'], [1, '#F0A048'], [5, '#FFC977']]].map(st => rp(st.map(([v, c]) => [v, hx(c)])));
       const pal = new Uint8Array(256 * 3 * 4); RA.forEach((f, r) => { for (let i = 0; i < 256; i++) { const c = f(.1 * Math.pow(2000, i / 255)); pal.set([...c.map(Math.round), 255], (r * 256 + i) * 4); } });
       const palT = brut(g.createTexture(), 256, 3, g.RGBA, pal), cT = g.createTexture(), hT = g.createTexture();
       const o = { g, pr, U, tex, vide, brut, palT, cT, hT, omb: ombOk ? tex(OMB) : null, fl: {}, fb: null, ca: null, ha: null }; try { o.ciel = initCiel(o); } catch (e) { console.warn('ciel', e); } return o; }
@@ -194,7 +194,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         float fb(vec2 p){ return vn(p)*.62 + vn(p*2.17+vec2(7.3,1.9))*.38 - .5; }
         vec3 PL(float x){ vec3 c0 = vec3(.169,.435,.659), c1 = vec3(.184,.576,.824), c2 = vec3(.302,.714,.918), c3 = vec3(.576,.89,.949), c4 = vec3(1.,.914,.561), c5 = vec3(1.,.698,.361), c6 = vec3(.984,.435,.361), c7 = vec3(.851,.216,.431), c8 = vec3(.604,.122,.525), c9 = vec3(.369,.078,.439);
           return x < .2 ? mix(c0,c1,clamp((x-.085)/.115,0.,1.)) : x < .3 ? mix(c1,c2,(x-.2)*10.) : x < .4 ? mix(c2,c3,(x-.3)*10.) : x < .5 ? mix(c3,c4,(x-.4)*10.) : x < .6 ? mix(c4,c5,(x-.5)*10.) : x < .7 ? mix(c5,c6,(x-.6)*10.) : x < .8 ? mix(c6,c7,(x-.7)*10.) : x < .92 ? mix(c7,c8,(x-.8)/.12) : mix(c8,c9,clamp((x-.92)/.08,0.,1.)); }
-        vec3 palN(float x){ vec3 a = vec3(.80,.79,1.), b = vec3(.70,.64,.99), c = vec3(.58,.46,.96), d = vec3(.47,.30,.89), e = vec3(.36,.17,.74);
+        vec3 palN(float x){ vec3 a = vec3(.718,.635,1.), b = vec3(.612,.482,1.), c = vec3(.514,.329,1.), d = vec3(.416,.188,.941), e = vec3(.310,.094,.776);
           return x < .3 ? mix(a,b,smoothstep(.085,.3,x)) : x < .5 ? mix(b,c,smoothstep(.3,.5,x)) : x < .7 ? mix(c,d,smoothstep(.5,.7,x)) : mix(d,e,smoothstep(.7,.95,x)); }
         vec3 palG(float x){ return mix(vec3(.78,.48,.18), vec3(1.,.80,.47), smoothstep(.1,.6,x)); }
         // nuages vus de l'espace (carte.js) : bas = R, moyens = G, hauts = B ; la pluie dessinée épaissit les nuages au-dessus d'elle
@@ -235,7 +235,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
             fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = mix(fo, r, a);
             fo = mix(fo, vec3(1.,.93,.78), poin()*smoothstep(.3,.6,gf)*a*.6);
             fo = hach(fo, smoothstep(.2,.5,vf), a);
-            fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.36,.17,.74), smoothstep(.25,.75,sf)), rim*.24);
+            fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.31,.094,.776), smoothstep(.25,.75,sf)), rim*.24);
             float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75);
             float gw = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; gw += smoothstep(.5,.85, xp(q+vec2(cos(an),sin(an)*RWH)*px*7.)); } gw /= 6.; fo += PL(.72)*gw*.2*(1.-a*.5); }
           gl_FragColor = vec4(clamp(fo,0.,1.), 1.); }`));

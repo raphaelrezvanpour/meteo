@@ -13,8 +13,8 @@ vec2 hs2(vec2 q){ return vec2(hs(q), hs(q+17.3)); }
 float tC(float terre){ float x = mix(texture(TA, vec2(clamp(p.x,.0006,.9994), clamp(p.y,.0006,.9994)/nt)).r, texture(TB, vec2(clamp(p.x,.0006,.9994), clamp(p.y,.0006,.9994)/nt)).r, ut)*255./3.6-25.; return x - (texture(T,p).g*255.-128.)*6.*.0065*terre; }
 // part de neige (même règle que le site : tout en neige sous -0,5 °C, moitié à +1 °C)
 float neigeF(float terre){ if (nt < .5) return 0.; return clamp((2.5 - tC(terre))/3., 0., 1.); }
-// neige : nacre -> lavande -> violet, plus soutenu quand ça tombe fort
-vec3 palN(float x){ vec3 a = vec3(.80,.79,1.), b = vec3(.70,.64,.99), c = vec3(.58,.46,.96), d = vec3(.47,.30,.89), e = vec3(.36,.17,.74);
+// neige : violet vif, du lavande soutenu (faible) au violet profond (forte) ; distinct de la pluie (bleus), des nuages blancs et du verglas (rose)
+vec3 palN(float x){ vec3 a = vec3(.718,.635,1.), b = vec3(.612,.482,1.), c = vec3(.514,.329,1.), d = vec3(.416,.188,.941), e = vec3(.310,.094,.776);
   return x < .3 ? mix(a,b,smoothstep(.085,.3,x)) : x < .5 ? mix(b,c,smoothstep(.3,.5,x)) : x < .7 ? mix(c,d,smoothstep(.5,.7,x)) : mix(d,e,smoothstep(.7,.95,x)); }
 // scintillement : quelques points brillants fixes à l'écran, qui respirent
 float paillette(){ return 0.; vec2 c = floor(gl_FragCoord.xy/3.); float h = hs(c); if (h < .965) return 0.; return (.55+.45*sin(tm*2.3+h*40.)) * (1.-smoothstep(.0,1.6,length(fract(gl_FragCoord.xy/3.)-.5)*3.)); }
@@ -91,7 +91,7 @@ void main(){
     { float ca = min(c.a*1.4,1.)*jour(); fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.95,.98,1.04), .6)*.88, .6*ca); } fo = mix(fo, c.rgb, c.a); if (L==4) { vec2 e = f(0.), r1 = vec2(1./2250.,1./1406.); float x0 = rr(e,p), xb = x0*2., xw = 0.; for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 q = vec2(cos(an),sin(an))*r1; xb += rr(e,p+q*1.4); xw += rr(e,p+q*3.6); } xb /= 6.; xw /= 4.;
       float x = mix(xb, x0, .4), s2 = x; vec3 r = texture(Q, vec2(clamp(x,.002,.998),.5)).rgb;
       float sf = sfx(tr); r = mix(r, mix(palN(x), palN(s2), .35), smoothstep(.25,.75,sf)); float a = smoothstep(.065,.105,xb)*mix(mix(.38,.72,sf),.95,smoothstep(.15,.27,xb)), rim = smoothstep(.06,.08,xb)*(1.-smoothstep(.085,.11,xb));
-      fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = hach(mix(fo, r, a), a); fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.36,.17,.74), smoothstep(.25,.75,sf)), rim*.24); float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75); fo += paillette()*smoothstep(.5,.9,sf)*a*.5; fo = mix(fo, vec3(1.), grain()*smoothstep(.5,.9,sf)*a*.5);
+      fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = hach(mix(fo, r, a), a); fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.31,.094,.776), smoothstep(.25,.75,sf)), rim*.24); float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75); fo += paillette()*smoothstep(.5,.9,sf)*a*.5; fo = mix(fo, vec3(1.), grain()*smoothstep(.5,.9,sf)*a*.5);
       if (VAR>=1) { vec2 e2 = px*vec2(7.,7.); float gw = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; gw += smoothstep(.5,.85, rr(e,p+vec2(cos(an),sin(an))*e2)); } gw /= 6.; fo += texture(Q, vec2(.72,.5)).rgb*gw*.2*(1.-a*.5);
         float og = mix(g(C,p,1.,n2), g(D,p,1.,n2), u); if (n2 > 1.5) fo += vec3(.95,.25,.85)*smoothstep(.15,.6,og)*.35; fo += vec3(.97,.98,1.)*flocons()*smoothstep(.45,.85,sf)*smoothstep(.085,.15,x)*.8; }
       fo = croix(fo, C, D, n2); } o = vec4(fo,1.); }

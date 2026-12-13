@@ -560,7 +560,7 @@ const QS = new URLSearchParams(location.search), DBG = { ciel: QS.get('ciel'), p
 const fauxPH = ne => ({ v: [1.4, 1.6, 1.8, 2, 1.9, 2.1, 1.5, 1.2, .9, .8, .6, .5], ne, deb: Date.now(), pas: 3e5, a: 0, f: -1, mot: ne ? 'Neige' : 'Pluie', it: 'modérée', txt: html`<strong>${ne ? 'Neige modérée' : 'Pluie modérée'}</strong>, sans arrêt en vue` });
 const PH = ({ c, S, k0 }) => { const p = DBG.ph ? fauxPH(DBG.ph === 'neige') : pluie1h(c, S, k0); if (!p) return null;
   if (p.sec) return null;
-  const L = p.v.length * 5, c1 = p.ne ? '#7C63E2' : '#1F74F0', c2 = p.ne ? '#B3A4F0' : '#79AEF5';
+  const L = p.v.length * 5, c1 = p.ne ? '#6A30F0' : '#1F74F0', c2 = p.ne ? '#B7A2FF' : '#79AEF5';
   return html`<div class=${'ph' + (p.ne ? ' ne' : '')}><p><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d=${GOUTTE} fill=${c1}/></svg>${p.txt}</p>
     <div class="phg"><div class="phb" role="img" aria-label=${`Intensité ${p.ne ? 'de la neige' : 'de la pluie'} par tranches de 5 minutes sur ${L} minutes`}>${p.v.map(x => html`<i style=${`height:${x >= .2 ? Math.max(6, Math.min(100, Math.log(1 + x) / Math.log(11) * 100)) : 0}%;background:${x >= 1 ? c1 : c2}`}/>`)}</div></div>
     <div class="phl"><span>maint.</span><span>${hmn(p.deb + Math.floor((p.v.length - 1) / 2) * p.pas)}</span><span>${hmn(p.deb + (p.v.length - 1) * p.pas)}</span></div></div>`; };
@@ -1166,11 +1166,11 @@ const Fia7 = ({ d }) => { const f = FIA(d); return html`<small class="t7f"><i st
 // couleurs des cases : une vraie échelle de température, des bleus pour la pluie (selon l'intensité), des violets pour la neige, du vert au rouge pour le vent
 const ech7 = (S, v) => { if (v <= S[0][0]) return S[0][1]; for (let i = 1; i < S.length; i++) if (v <= S[i][0]) { const [a, ca] = S[i - 1], [b, cb] = S[i], f = (v - a) / (b - a), x = ca.match(/\w\w/g).map(h => parseInt(h, 16)), y = cb.match(/\w\w/g).map(h => parseInt(h, 16)); return '#' + x.map((q, j) => Math.round(q + (y[j] - q) * f).toString(16).padStart(2, '0')).join(''); } return S[S.length - 1][1]; };
 const ECT = [[-15, '#7B5CD6'], [-10, '#6E7FE6'], [-5, '#5DA2EE'], [-1, '#7FCBEF'], [2, '#86DCC8'], [6, '#9CDE8F'], [10, '#C9E56A'], [14, '#F2E04E'], [18, '#F8C23E'], [22, '#F59A3A'], [27, '#EC6B3A'], [32, '#D9443F'], [37, '#B0284F']];
-const ECP = [[.1, '#D7E9FC'], [.4, '#A9D0F8'], [1, '#6FAEF2'], [2.5, '#3A86E4'], [5, '#1F5FC4'], [10, '#173E93']], ECN = [[.1, '#E5DCFB'], [.4, '#C7B4F5'], [1, '#A184EC'], [2.5, '#7A55DC']];
+const ECP = [[.1, '#D7E9FC'], [.4, '#A9D0F8'], [1, '#6FAEF2'], [2.5, '#3A86E4'], [5, '#1F5FC4'], [10, '#173E93']], ECN = [[.1, '#E6DEFF'], [.4, '#C9B8FF'], [1, '#9C7BFF'], [2.5, '#6A30F0']];
 const ECV = [[5, '#E4F4DF'], [20, '#BFE7B0'], [35, '#E6EC85'], [50, '#F8CF5E'], [65, '#F4A04F'], [80, '#E8664A'], [100, '#C33A4E']];
 const fonce = c => { const x = c.match(/\w\w/g).map(h => parseInt(h, 16)); return .299 * x[0] + .587 * x[1] + .114 * x[2] < 140; };
 const C7 = c => `background:${c};color:${fonce(c) ? '#fff' : '#13224A'}`;
-const C7p = o => { if (!(o.R >= .2)) return ''; const i = o.R / Math.max(1, o.st), c = o.vg ? '#F2A3C8' : ech7(o.ne ? ECN : ECP, i); return `background:${c};color:${fonce(c) ? '#fff' : o.ne ? '#3B1F9E' : o.vg ? '#7E1446' : '#0F3F8C'}`; };
+const C7p = o => { if (!(o.R >= .2)) return ''; const i = o.R / Math.max(1, o.st), c = o.vg ? '#F2A3C8' : ech7(o.ne ? ECN : ECP, i); return `background:${c};color:${fonce(c) ? '#fff' : o.ne ? '#3A12A6' : o.vg ? '#7E1446' : '#0F3F8C'}`; };
 // iso 0 toujours en mètres, arrondi aux 50 m ; teinte discrète, plus violette quand il est bas (neige possible bas)
 const z07 = z => z == null ? '–' : z < 50 ? 'sol' : NBm(Math.round(z / 50) * 50) + NB + 'm';
 const C7z = z => z == null ? '' : `background:${z < 500 ? '#D9CCF6' : z < 1000 ? '#E3DBF8' : z < 1500 ? '#E6EAF7' : z < 2500 ? '#EDF1F5' : '#F5F2EA'}`;
