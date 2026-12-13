@@ -1454,3 +1454,12 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7ti{grid-column:2;grid-row:1/3;display:flex;align-items:center;justify-content:center;width:72px}.vd-b7 .t7ti{width:120px}.t7ti img{width:32px;height:32px}
 .t7sp{color:#5D6578;white-space:nowrap}.vd-b7 .t7sep{font-size:13.5px}.vd-b7 .t7tc{font-size:13px}
 
+
+/* étoile des favoris juste après le nom et l altitude (et non au bout de la ligne) */
+.vm-lieu .lieu{flex:0 1 auto}.vm-lieu .star{margin-left:2px}
+/* colonne de droite collante (hauteur réglée par BasCote) */
+.vd-b7a{position:sticky;top:88px;align-self:start}
+/* « Corrigé d'après les stations voisines » : détail au toucher */
+details.obsd{display:block}.obsd summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}.obsd summary::-webkit-details-marker{display:none}.obsd summary::after{content:'ⓘ';opacity:.7;margin-left:-1px}
+.obsd i{width:7px;height:7px;border-radius:50%;background:#5EE08F;flex:none}.obs.obsd i{width:8px;height:8px}
+.obsd ul{margin:4px 0 0 13px;padding:0;list-style:none;font-size:.95em;opacity:.9}.obsd li{margin:1px 0}
