@@ -6,7 +6,9 @@
 <!-- page d'attente : ciel de l'heure (jour, aube, nuit) + squelette de l'accueil, affichés avant site.css et app.js -->
 <script>/* Garde de chargement. GitHub Pages sert parfois, juste après une publication, des fichiers VIDES (200, 0 octet) que son cache garde jusqu'à 10 min.
    Chaque lecture du site (fetch) est vérifiée : vide, tronquée ou en erreur réseau -> copie brute du dépôt (raw.githubusercontent.com), sinon nouvel essai, sinon dernière bonne copie.
-   Les scripts sont lus de la même façon puis exécutés dans l'ordre : jamais d'écran blanc parce qu'un script est arrivé vide. */
+   Les scripts sont lus de la même façon puis exécutés dans l'ordre : jamais d'écran blanc parce qu'un script est arrivé vide.
+   Données qui changent toutes les 5 min (radar, pluie dans l'heure, relevés frais, SkiRadar, satellite, AROME-PI, BRA, PE-AROME) : lues D'ABORD à la source,
+   les branches radar et satpi du dépôt (raw.githubusercontent.com), puisque le site n'est plus republié qu'au plus une fois par heure ; secours : la copie du site, puis la dernière bonne copie. */
 (function(){var F=window.fetch&&window.fetch.bind(window);if(!F||window.EMB_GARDE)return;window.EMB_GARDE=1;
 var RAW='https://raw.githubusercontent.com/raphaelrezvanpour/meteo/',BASE=new URL('.',document.baseURI).href,BON=new Map(),VS=null,
 BR='aurores|banquise|crues|cyclones|feux|neige|oceans|planete|pollens|sable|seismes|vagues|marees|ciel',
@@ -16,10 +18,10 @@ function ver(){if(VS===null){var s=document.querySelector('script[data-src*="?v=
 // où trouver le même fichier, brut, dans le dépôt (branches copiées par outils/essai_site.sh et outils/assemble.py)
 function brut(p){var m;
  if((m=/^d\/((?:sat|satn|pi)\/.+|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json)$/.exec(p)))return'satpi/'+m[1];
- if((m=/^d\/(radar\.json|pluie1h\.json)$/.exec(p)))return'radar/'+m[1];
+ if((m=/^d\/(radar\.json|pluie1h\.json|obs\.json|skiradar\.json)$/.exec(p)))return'radar/'+m[1];   // relevés frais et SkiRadar : copies de la branche radar
  if((m=/^d\/modeles\/(.+)$/.exec(p)))return'modeles/'+m[1];
  if((m=new RegExp('^d/((?:'+BR+')/.+)$').exec(p)))return m[1];
- if((m=/^d\/((?:c|s|nuages|pluie|temp|vent)\/.+|previsions\.json|obs\.json|plus\.json|lpn\.json|stmod\.json|skiradar\.json|montagne\.json|flux\.webp|stations\.csv)$/.exec(p)))return'donnees-essai/'+m[1];
+ if((m=/^d\/((?:c|s|nuages|pluie|temp|vent)\/.+|previsions\.json|plus\.json|lpn\.json|stmod\.json|montagne\.json|flux\.webp|stations\.csv)$/.exec(p)))return'donnees-essai/'+m[1];
  if(!/^d\//.test(p))return ver()+'/site/'+p;return null}
 function ty(p){return TY[(p.split('.').pop()||'').toLowerCase()]||'application/octet-stream'}
 // contenu acceptable ? (non vide ; JSON qui commence par { ou [ et finit par } ou ] ; page avec #app)
@@ -41,8 +43,43 @@ function secours(p,input,init,err){var u=brut(p),m=/^d\/(nuages|pluie|temp|vent)
  var encore=function(){return pause(1500).then(function(){return F(input,Object.assign({},init||{},{cache:'reload'}))}).then(function(r){return r.ok?verifie(r,p):null},function(){return null})};
  return raw().then(function(r){return r||encore()}).then(function(r){return r||(m?lot(m).catch(function(){return null}):null)}).then(function(r){
   if(r)return r;var b=BON.get(p);if(b)return rep(b.slice(0),p);if(err)throw err;return new Response('',{status:503,statusText:'vide'})})}
+// --- données rapides : la source d'abord ---
+// raw.githubusercontent.com garde chaque adresse jusqu'à 5 min en cache (le paramètre ?… n'y change rien) : une branche lue par son nom peut donc avoir 5 min de retard.
+// Radar et pluie dans l'heure : chaque passage publie aussi suite/radar-AAAAMMJJHHMM.json sous l'heure de chacune de ses 3 dernières images (radar.yml) ; l'adresse
+// de l'image suivante (+5 min) est donc connue d'avance et n'est jamais en cache avant d'exister (un 404 n'y est gardé que 60 s) : elle est lue dès sa publication.
+// Jamais de retour en arrière (deux serveurs du cache peuvent servir deux âges) ; relevés et SkiRadar trop anciens : comparés à la copie du site (fusion des collectes 3 h).
+var RAPIDE=/^d\/(radar\.json|pluie1h\.json|obs\.json|skiradar\.json|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json|(?:sat|satn|pi)\/.+)$/,
+SUITE={'d/radar.json':'radar','d/pluie1h.json':'pluie1h'},ANC={'d/obs.json':[27e5,50],'d/skiradar.json':[108e5,100]},DER={},RKO=0;
+// heure de la donnée, lue dans les 4 premiers ko : premier champ "t" (texte, ou dernier élément d'une liste ; radar : dernière image observée, "obs")
+function cle(b){try{var x=new TextDecoder().decode(new Uint8Array(b,0,Math.min(4096,b.byteLength))),m=/"t":\[([^\]]*)\],"obs":(\d+)/.exec(x);
+ if(m){var L=JSON.parse('['+m[1]+']');return L[Math.min(L.length,+m[2])-1]||''}m=/"t":(?:"([^"]*)"|\[[^\]]*"([^"]*)"\])/.exec(x);return m?m[1]||m[2]:''}catch(e){return''}}
+// petite empreinte du contenu (remplace l'ETag, que raw ne laisse pas lire aux pages d'un autre site)
+function jeton(b){var u=new Uint8Array(b),h=2166136261,s=Math.max(1,u.length>>16);for(var i=0;i<u.length;i+=s)h=Math.imul(h^u[i],16777619);return'"'+u.length.toString(36)+'-'+(h>>>0).toString(36)+'"'}
+function lit(u,p,o){return F(u,o).then(function(r){if(r.status===429||r.status>=500)RKO=Date.now();return r.ok?r.arrayBuffer():null}).then(function(b){return b&&sain(b,p)?b:null},
+ function(e){if(o.signal&&o.signal.aborted)throw e;RKO=Date.now();return null})}
+function nb(b,p){try{var o=JSON.parse(new TextDecoder().decode(b));return o&&o.s&&o.s.length>=ANC[p][1]}catch(e){return false}}
+function rapide(q,p){var js=/\.json$/.test(p),d=DER[p],now=Date.now(),o={cache:q.cache},su=SUITE[p],n=d&&su&&Date.parse(d.cle)+3e5,pr=null;if(q.signal)o.signal=q.signal;
+ if(d&&now-d.at<15e3)return Promise.resolve(d.b);                       // HEAD de suivi puis GET : même contenu, une seule lecture
+ if(d&&d.pr&&now-d.pr<24e4)return Promise.resolve(d.b);                  // radar arrivé dès sa publication : rien de neuf avant ~4 min (une image toutes les 5 min)
+ var pages=function(){return F(q.url,o).then(function(r){return r.ok?verifie(r,p):null}).then(function(r){return r?r.arrayBuffer():null},function(e){if(o.signal&&o.signal.aborted)throw e;return null})};
+ var ko=now-RKO<12e4;                                                      // raw a refusé ou échoué il y a moins de 2 min : la copie du site d'abord
+ if(n&&!ko)pr=lit(RAW+'radar/suite/'+su+'-'+new Date(n).toISOString().replace(/\D/g,'').slice(0,12)+'.json',p,{cache:'no-cache',signal:o.signal});
+ var vu=0;return(pr||Promise.resolve(null)).then(function(b){if(b)vu=Date.now();return b||(ko?null:lit(RAW+brut(p),p,o))}).then(function(b){var a=ANC[p];
+  if(b&&a&&Date.now()-Date.parse(cle(b))<a[0]&&nb(b,p))return b;
+  if(b&&!a)return b;
+  return pages().then(function(c){if(!b)return c;if(!c)return b;var x=nb(b,p),y=nb(c,p);return x&&(!y||cle(b)>=cle(c))||!x&&!y?b:c})})
+ .then(function(b){var k=b?cle(b):'';
+  if(b&&d&&k&&d.cle&&k<d.cle)b=null;                                        // plus ancien que ce qu'on a : on garde ce qu'on a
+  if(b){if(js)d=DER[p]={b:b,cle:k,at:Date.now(),pr:vu};return b}                 // fichiers JSON seulement (les images changent de nom : rien à garder)
+  if(d){d.at=Date.now();return d.b}
+  return null})}
+function rapideRep(q,p){var head=q.method==='HEAD';return rapide(q,p).then(function(b){
+ if(!b){console.warn('Embellie : '+p+' introuvable (source et site)');return new Response(head?null:'',{status:503,statusText:'indisponible'})}
+ var h={'content-type':ty(p)};if(/\.json$/.test(p))h.etag=jeton(b);return new Response(head?null:b.slice(0),{status:200,headers:h})})}
 window.fetch=function(input,init){var q;try{q=new Request(input,init)}catch(e){return F(input,init)}
- if(q.method!=='GET'||q.url.indexOf(BASE)!==0)return F(input,init);var p=q.url.slice(BASE.length).split(/[?#]/)[0]||'index.html';
+ if(q.url.indexOf(BASE)!==0)return F(input,init);var p=q.url.slice(BASE.length).split(/[?#]/)[0]||'index.html';
+ if(RAPIDE.test(p)&&(q.method==='GET'||q.method==='HEAD'))return rapideRep(q,p);
+ if(q.method!=='GET')return F(input,init);
  return F(input,init).then(function(r){if(!r.ok){var u=r.status===404&&/^d\//.test(p)&&brut(p);return u?F(RAW+u,{cache:'no-cache'}).then(function(x){return x.ok?x.arrayBuffer().then(function(b){return sain(b,p)?rep(b,p):r}):r},function(){return r}):r}return verifie(r,p).then(function(v){return v||secours(p,input,init)})},
   function(e){if(q.signal&&q.signal.aborted)throw e;return secours(p,input,init,e)})};
 // scripts : lus en parallèle (vérifiés comme ci-dessus), exécutés dans l'ordre une fois la page et les styles prêts
