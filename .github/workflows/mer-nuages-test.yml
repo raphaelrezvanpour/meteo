@@ -1,0 +1,26 @@
+name: Essai mer de nuages
+# Manuel uniquement : champs AROME 1 km autour des stations de ski (outils/mer_test.py de la branche donnée), rendus en artefact. Ne publie rien.
+on:
+  workflow_dispatch:
+    inputs:
+      branche: { description: 'branche du code', default: 'agent-mer-de-nuages' }
+      heures: { description: 'nombre d heures (vide = tout le run)', required: false, default: '' }
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.branche }}' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - run: python outils/mer_test.py
+        env:
+          HEURES: ${{ inputs.heures }}
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mer, path: /tmp/o, retention-days: 3 }
