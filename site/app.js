@@ -496,13 +496,12 @@ const smDe = s => { if (!SM) return null; if (!SM._ix) { SM._ix = new Map(); for
   const a = Math.round(s[1] * 10), b = Math.round(s[2] * 10); let m = null, md = .5; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const x of SM._ix.get((a + i) + ':' + (b + j)) || []) { const e = dkm(s[1], s[2], x[0], x[1]); if (e < md) { md = e; m = x; } } return m; };
 // température « maintenant » d'une série recalée : entre les deux heures qui encadrent l'instant (l'écart aux stations est mesuré à l'heure du relevé, pas à l'heure pleine)
 const tNow = S => { const x = (Date.now() - ms(0)) / 36e5, k = cl(Math.floor(x), 0, N - 2), f = cl(x - k, 0, 1); return S.tt[k] + (S.tt[k + 1] - S.tt[k]) * f; };
-// ligne sous la température : « Mesuré à X il y a … » (station sur place, relevé récent) ; sinon « Corrigé d'après les stations voisines », le détail (quelles stations, quand) au toucher
+// ligne sous la température : « Mesuré à X il y a … » seulement pour une station sur place au relevé récent ; corrigé d'après les stations voisines : rien
 const ilDe = m => m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}`, stCourt = n => (/\(([^)]+)\)$/.exec(n) || [0, n])[1];
 const ObsL = ({ o, cls }) => { if (!o) return null;
   if (!o.tr) return o.m <= 45 ? html`<p class=${cls}><i></i>Mesuré à ${o.n} il y a ${o.il}</p>` : html`<p class=${cls}><i></i>${fr(Math.round(o.t * 10) / 10)}° mesurés à ${o.n} il y a ${o.il}</p>`;
   if ((o.sp || !o.k) && o.m <= 45) return html`<p class=${cls}><i></i>Mesuré à ${stCourt(o.n)} il y a ${o.il}</p>`;
-  const L = o.L || [{ n: o.n, z: o.z, m: o.m }];
-  return html`<details class=${cls + ' obsd'}><summary><i></i>Corrigé d'après ${L.length > 1 ? 'les stations voisines' : 'une station voisine'}</summary><ul>${L.map(x => html`<li>${stCourt(x.n)}${x.z != null ? ` (${x.z}${NB}m)` : ''}, il y a ${ilDe(x.m)}</li>`)}</ul></details>`; };
+  return null; };   // corrigé d'après les stations voisines : on n'affiche rien (choix de Raph)
 const recal = c => { if (!OBS || !SM) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), t0 = Date.parse(SM.t0); let L = [];
   for (const s of OBS.s) { if (!s || s[4] == null || s[1] == null || Math.abs(s[1] - c.la) > .25 || Math.abs(s[2] - c.lo) > .36) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d > 25) continue;
     const dz = z != null && s[3] != null ? Math.abs(s[3] - z) : 0; if (dz > 400) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 15e6)) continue;
