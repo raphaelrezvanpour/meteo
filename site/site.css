@@ -1217,7 +1217,7 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
 .mo-par button i{flex:none;width:28px;height:28px;border-radius:5px;background-size:260%;background-position:52% 45%;box-shadow:inset 0 0 0 1px rgba(12,21,34,.12)}
 .mo-par strong{font-weight:500}.mo-par button[aria-pressed=true]{border-color:var(--k);background:var(--k);color:#fff}.mo-par button[aria-pressed=true] strong{font-weight:600}
 .mo-par .mo-ds{grid-column:1/-1;margin-top:3px;font-size:13.5px;line-height:1.35;color:var(--mu)}
-.mo-opt{display:flex;flex-direction:column;gap:10px}.mo-fil{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}.mo-fil input{width:18px;height:18px;accent-color:var(--bl)}.mo-fil input:disabled+*{opacity:.6}
+.mo-opt{display:flex;flex-direction:column;gap:10px}.mo-opt [hidden]{display:none!important}.mo-fil{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}.mo-fil input{width:18px;height:18px;accent-color:var(--bl)}.mo-fil input:disabled+*{opacity:.6}
 .mo-src{font-size:12.5px;color:var(--mu);line-height:1.45;margin-top:auto}
 .mo-map{position:relative;background:#04121B;overflow:hidden;min-height:0;cursor:grab;touch-action:none;user-select:none}.mo-map:active{cursor:grabbing}
 .mo-map>svg,.mo-map>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.mo-map .pn{z-index:2}.mo-map .tools{z-index:3}
