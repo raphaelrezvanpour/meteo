@@ -114,7 +114,7 @@ function serie(c) {
   // les 7 jours : AROME quand il couvre toute la journée, IFS ensuite
   const J = D.jours, ir = Date.parse(J.run), it = J.pas.map(p => ir + p * 36e5), T = J.t[c.i], TP = J.tp[c.i], U = J.u ? J.u[c.i] : null;
   s.week = Array.from({ length: 7 }, (_, n) => { const p = paris(ms(0) + (n + 1) * 864e5), hs = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === p.k); let g, src;
-    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null }; src = 'Météo-France, AROME'; }
+    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null }; src = 'Météo-France, AROME'; }
     else { const x = it.map((t, i) => i).filter(i => i && paris(it[i]).k === p.k), R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100); g = { hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], T[i] < .8 ? R[k] : 0, cv[k], jour(c, it[i]), 3)), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false,
       so: J.so && J.so[c.i] ? x.map(i => { const v = J.so[c.i][i + 1]; return v == null || v < 0 ? -1 : v * (J.pas[i + 1] - J.pas[i]); }) : null }; src = 'Mélange de modèles'; }
     const R = r1(sum(g.r)), de = g.c.filter((_, k) => g.hr[k] > 7 && g.hr[k] < 18), m = moy(de.length ? de : g.c), am = sum(g.r.filter((_, k) => g.hr[k] < 12)), gel = Math.min(...g.t) < 0, nei = g.i.filter(x => /neige/.test(x)).length > g.i.filter(x => /pluie|averse/.test(x)).length, fn = g.n ? sum(g.n) / Math.max(.1, R) : nei ? 1 : 0, mi = g.n ? g.n.findIndex(v => v > .1) : -1, ordre = g.n && mi > 0 && g.r.slice(0, mi).some(v => v >= .2) ? 'Pluie puis neige' : 'Neige puis pluie';
@@ -127,8 +127,8 @@ function serie(c) {
     const uu = U ? it.map((x, i) => paris(x).k === p.k ? U[i] : null).filter(v => v !== null) : [], uj = uu.length ? moy(uu) : 0;
     // eau tombée en neige (mm) puis épaisseur de neige fraîche (cm, table CMM heure par heure ; IFS : température moyenne des pas pluvieux)
     const sw = R >= .2 ? r1(R * cl(fn, 0, 1)) : 0, rn = R >= .2 ? r1(R - sw) : 0;
-    const wn = g.r.map((v, k) => /neige/.test(g.i[k]) ? v : 0), Wn = sum(wn), tn = Wn > 0 ? sum(wn.map((v, k) => v * g.tp[k])) / Wn : g.tp ? moy(g.tp) : 0;
-    if (!g.cm) g.cm = g.r.map((v, k) => wn[k] * CMM(g.tp[k]));
+    const wn = g.r.map((v, k) => /neige/.test(g.i[k]) ? v : 0), Wn = sum(wn), tn = !g.tp ? 0 : Wn > 0 ? sum(wn.map((v, k) => v * g.tp[k])) / Wn : moy(g.tp);
+    if (!g.cm) g.cm = g.r.map((v, k) => wn[k] * CMM(g.tp ? g.tp[k] : 0));
     const sn = sw <= 0 ? 0 : r1(g.n ? sum(g.cm) : sw * CMM(tn));
     const vgw = g.vg ? sum(g.r.filter((_, k) => g.vg[k])) : 0, vgM = vgw >= .2 && vgw >= R * .5, imv = vgM && !og ? 'verglas' : brj === 'jour' ? (fgi ? 'brouillardg' : 'brouillard') : im;
     const APR = { nuages: 'ciel gris', tresnuageux: 'très nuageux', eclaircies: 'éclaircies', passages: 'peu nuageux', soleil: 'soleil', voile: 'soleil voilé' }, av = g.ra ? (Math.max(...g.t) <= 1 ? ', quelques flocons possibles' : ', une averse possible') : '';
