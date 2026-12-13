@@ -380,6 +380,7 @@ def seuil(bt, nuage, V, ts):
         else: m = acc > best; best = np.where(m, acc, best); bd = np.where(m, d, bd)
     return ts - bd, bd
 
+DBG = None                     # essais (outils/sat_estime_test.py) : dict où avance() dépose ses champs intermédiaires
 RSS = 'msg_rss:rgb_microphysics_nrt'
 def rss_bt(t):
     """Température de brillance (K) IR 10,8 µm du balayage rapide MSG (5 min, Europe) : canal bleu du RGB Day Microphysics
@@ -407,7 +408,7 @@ def avance(tc, tr, dern):
         if til in BT and tp in BT: break
         err.append(src)
     else: raise RuntimeError(f'pas assez d’images IR pour le déplacement ({", ".join(err)})')
-    K, V = fk.result(); nom = SOURCES[src]['nom']
+    K, V = fk.result(); nom = SOURCES[src]['nom']; K0 = K
     if tcal not in BT: tcal = til
     gw, gh = FW // 2, FH // 2; dn = lambda b: cv2.resize(np.nan_to_num(b, nan=290.), (gw, gh), interpolation=cv2.INTER_AREA)
     bt = {t: dn(BT[t]) for t in BT}; nuage = K > 0; Vc = V & np.isfinite(cv2.resize(BT[tcal], (gw, gh), interpolation=cv2.INTER_NEAREST))
@@ -437,6 +438,7 @@ def avance(tc, tr, dern):
     c2 = dict(nuage=K > 0, bas=K == 1, moyen=K == 2, haut=K == 3, valide=V); up = lambda x: cv2.resize(x.astype('f4'), (FW, FH), interpolation=cv2.INTER_LINEAR)
     _, fr = fractions(c2, 1.5, 4); lo, mo, hi = (up(fr[k]) * 255 for k in ('bas', 'moyen', 'haut'))
     BTe = deplace(cv2.resize(np.nan_to_num(BT[til], nan=295.).astype('f4'), (FW, FH), interpolation=cv2.INTER_LINEAR), F, (tr - ei) / (10 * MIN), cv2.INTER_LINEAR)
+    if DBG is not None: DBG.update(K0=K0, K=K, V=V, F=F, bt=bt, thr=thr, ts=ts, til=til, tcal=tcal, ei=ei, ec=ec, tb=tb, tr=tr, src=src)
     f = f'satn/e{tr:%H%M}.webp'; ecrit_satn(f, [lo, 255 - (255 - mo) * (255 - .6 * hi) / 255, np.clip((295 - BTe) * 3, 0, 255), up(V) * 255])
     tot, frs = fractions(c2, 1., 2.5); info.update(dt=round((tr - tb) / MIN, 1))
     log('estimation', iso(tr), f': base {iso(tc)}', f'+ {nom} {info["ir"]}' if info['ir'] else f'({nom} {iso(til)} pas plus utile)', f', déplacement {info["dt"]:+.0f} min à',
