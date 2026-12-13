@@ -1204,8 +1204,6 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
 /* limite pluie-neige sur la même ligne que le temps (mobile) */
 .vm-cll{display:flex;align-items:center;gap:4px 6px;flex-wrap:wrap;white-space:nowrap}.vm-lpi{display:inline-flex;align-items:center;gap:3px;flex:none;font-family:Geist,system-ui,sans-serif;font-size:11.5px;font-weight:600;line-height:1;padding:4px 7px;border-radius:999px;background:rgba(255,255,255,.16);white-space:nowrap}.vm-lpi svg{width:12px;height:12px}
 .vm-cll>span:first-child{flex:none}.vm-lpi .lpl{display:none}
-.vm-cll{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;white-space:nowrap}.vm-lpi{display:inline-flex;align-items:center;gap:4px;flex:none;font-family:Geist,system-ui,sans-serif;font-size:12px;font-weight:600;line-height:1;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.16);white-space:nowrap}.vm-lpi svg{width:12px;height:12px}
-.vm-cll>span:first-child{flex:none}.vm-lpi .lpc{display:none}@media (max-width:379px){.vm-lpi .lpl{display:none}.vm-lpi .lpc{display:inline}}
 /* cartes des modèles (#modeles, pages/modeles.js) : panneau à gauche, grande carte sombre à droite ; sur mobile la carte puis les réglages */
 .mo{display:grid;grid-template-columns:minmax(330px,380px) minmax(0,1fr);border-top:1px solid var(--li);min-height:calc(100vh - 60px)}
 .mo-pan{padding:22px 26px 22px 32px;display:flex;flex-direction:column;gap:20px}
