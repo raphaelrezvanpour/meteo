@@ -235,11 +235,51 @@ def champs(t, g, nom=''):
 
 champs_merc = lambda t: memo(('champs', iso(t)), champs, t, GMERC)
 
+def mer_stations(c, g):
+    """Mer de nuages vue par satellite, station de ski par station (stations3d.json ; points AROME 1 km de grilles.json, avec leur altitude).
+    n : pour chacune des trois altitudes (sommet, milieu, bas ; points à ±200 m), [part de points nuageux, part de nuages bas], masque brut sans lissage.
+    z : sommet de la mer de nuages quand des nuages bas couvrent les points d'en bas et que ceux d'en haut sont clairs (altitude qui sépare le mieux
+    les deux, au pas de 50 m) ; cth : hauteur médiane du sommet donnée par le satellite sur ces nuages bas. Pixels de 0,02° (~2 km), masque MSG
+    (~4 x 5 km) : un ordre de grandeur, pas au mètre près. Sert à griser une altitude qui est dans les nuages, jamais à en retirer."""
+    try: ST = json.load(open('stations3d.json')); GR = json.load(open('grilles.json'))
+    except Exception as e: log('mer de nuages : stations', repr(e)[:120]); return None
+    o = {}
+    for s in ST:
+        p = np.asarray(GR.get(s['id']) or [], 'f8')
+        if len(p) < 30: continue
+        j = np.clip(np.round((BB[3] - p[:, 0]) / PAS - .5).astype(int), 0, g.h - 1); i = np.clip(np.round((p[:, 1] - BB[0]) / PAS - .5).astype(int), 0, g.w - 1)
+        v = c['valide'][j, i]
+        if v.mean() < .8: continue
+        al = p[:, 2][v]; nu = c['nuage'][j, i][v].astype('f4'); ba = c['bas'][j, i][v].astype('f4'); zc = c['z'][j, i][v]
+        Z = [s['h'], round((s['h'] + s['b']) / 2 / 50) * 50, s['b']]; niv = []
+        for zz in Z:
+            m = np.abs(al - zz) <= 200
+            if m.sum() < 4: m = np.abs(al - zz) <= 400
+            niv.append([round(float(nu[m].mean()), 2), round(float(ba[m].mean()), 2)] if m.sum() >= 4 else None)
+        top, best = None, 0.
+        for zz in range(int(al.min()) // 50 * 50 + 150, int(al.max()) - 100, 50):
+            d, u = al < zz, al >= zz
+            if d.sum() < 10 or u.sum() < 10: continue
+            fd, fu = float(ba[d].mean()), float(nu[u].mean())
+            if fd >= .6 and fu <= .25 and fd - fu > best: best, top = fd - fu, zz
+        r = dict(n=niv)
+        if top:
+            q = zc[(al < top) & (ba > 0) & np.isfinite(zc)]; r['z'] = int(top)
+            if len(q) >= 5: r['cth'] = int(round(float(np.median(q)) / 50) * 50)
+        o[s['id']] = r
+    log('mer de nuages vue par satellite :', ', '.join(f"{k} {x['z']} m" for k, x in o.items() if 'z' in x) or 'aucune')
+    return o
+
 def sat_webp(t):
     c = champs(t, G4326, 'grille'); v = c['valide']; tot, fr = fractions(c, 1.3, 3)      # pixel 0,02° ~ 1,5 x 2,2 km
     img = np.dstack([np.round(tot * 255), np.round(fr['bas'] * 255), v * 255]).astype('uint8')
     Image.fromarray(img, 'RGB').save(f'{D}/sat.webp.tmp', 'webp', lossless=True, quality=100, method=4)       # mis en place à la fin (avec sat.json)
-    log('sat.webp', iso(t), ':', c['txt']); return dict(nuit_g=round(c['nuit_g'], 4), nuit=round(c['nuit'], 3))
+    log('sat.webp', iso(t), ':', c['txt']); o = dict(nuit_g=round(c['nuit_g'], 4), nuit=round(c['nuit'], 3))
+    try:   # mer de nuages par station (sat.json « mont »)
+        m = mer_stations(c, G4326)
+        if m: o['mont'] = dict(t=iso(t), s=m)
+    except Exception as e: log('mer de nuages', repr(e)[:200])
+    return o
 
 ir_brut = lambda tm: memo(('irb', iso(tm)), lambda: getmap(IR, tm, GMERC, STY_IR, FW, FH, lin=True)[0])     # image grise brute (partagée)
 
@@ -534,7 +574,7 @@ def main():
             log(f'sat.webp estimé à {ra[0]["t"]} sur {100 * m.mean():.0f} % de la grille : nuageux {100 * a[..., 0][a[..., 2] > 0].mean() / 255:.0f} %')
         except Exception as e: log('sat.webp estimé', repr(e)[:200])
     if rn: t, inf = rn; os.replace(f'{D}/sat.webp.tmp', f'{D}/sat.webp'); o = dict(t=iso(t), bbox=list(BB), w=SW, h=SH, img='sat.webp', **est)
-    elif ancien.get('img') and os.path.exists(f'{D}/sat.webp'): inf = {k: ancien.get(k) for k in ('nuit_g', 'nuit')}; o = {k: ancien.get(k) for k in ('t', 'bbox', 'w', 'h', 'img')}; log('nuages : on garde', o['t'])
+    elif ancien.get('img') and os.path.exists(f'{D}/sat.webp'): inf = {k: ancien.get(k) for k in ('nuit_g', 'nuit', 'mont') if k in ancien}; o = {k: ancien.get(k) for k in ('t', 'bbox', 'w', 'h', 'img')}; log('nuages : on garde', o['t'])
     else: inf = {}; o = dict(t=None, bbox=list(BB), w=SW, h=SH, img=None)
     R = {}                                                                        # retards (min) au moment du passage
     for c, f in FC.items():
