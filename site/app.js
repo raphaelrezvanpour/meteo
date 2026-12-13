@@ -758,7 +758,7 @@ function phrase(S, c, k0) {
   const jourSuivant = k1 => { const d = []; for (let k = k1; k < Math.min(N, k1 + 30); k++) { const h = HN(k); if (h >= 9 && h <= 17 && P(k).k !== P(k0).k) d.push(S.c[k]); } return d.length ? moy(d) : null; };
   const rafale = Math.max(...S.g.slice(k0, k0 + 24)), kr = k0 + S.g.slice(k0, k0 + 24).indexOf(rafale);
   const A = ks.find(wet), enCours = wet(k0) || (radar && p1.a === 0);
-  // risque de pluie de l'ensemble PE-AROME (%) : remplace « possible » ou « la pluie arrive » quand l'ensemble est partagé ; arrondi à 10 %
+  // risque de pluie de l'ensemble PE-AROME (%) : remplace « possible » ou « la pluie arrive » quand l'ensemble est partagé (20 à 60 %) ; arrondi à 10 %
   const pMax = l => { const v = l.map(k => S.pp && S.pp[k]).filter(x => x != null); return v.length ? Math.max(...v) : null; };
   const risque = (p, mom) => `${Math.round(p / 10) * 10}${NB}% de risque de pluie ${mom}`;
   // 1. neige
@@ -798,7 +798,7 @@ function phrase(S, c, k0) {
     if (!pl.length) { const tard = kj.filter(k => HN(k) >= Math.max(hNow + 2, 12) && HN(k) <= 17), ct = tard.length ? moy(tard.map(k => S.c[k])) : cc;
       return cat(ct) === cat(cc) && !/Brouillard/.test(mt) ? `${mt} jusqu’au soir${fin}` : `${mt}${/Brouillard/.test(mt) ? '' : ' pour l’instant'}, ${ct < .15 ? 'grand soleil' : ct <= .35 ? 'quelques passages nuageux' : ct <= .7 ? 'des éclaircies' : ct < .95 && cat(cc) >= 4 ? 'quelques éclaircies' : /Brouillard/.test(mt) ? 'un ciel gris' : 'ça se couvre'} ${hNow < 12 ? 'cet après-midi' : 'en fin de journée'}${fin}`; }
     const a1 = pl[0], b1 = pl[pl.length - 1], pp_ = pl.some(ne) ? null : pMax(pl);
-    if (!enCours && pp_ != null && pp_ < 60) return `${mt}${pi_}, ${risque(pp_, MOM(a1, k0))}`;   // AROME fait pleuvoir, l'ensemble hésite
+    if (!enCours && pp_ != null && pp_ >= 20 && pp_ < 60) return `${mt}${pi_}, ${risque(pp_, MOM(a1, k0))}`;   // AROME fait pleuvoir, l'ensemble hésite
     if (pl.length >= kj.length * .6) return `${enCours ? avant : mt + (/Brouillard/.test(mt) ? '' : ' pour l’instant')}, ${enCours ? (pl.filter(ne).length >= pl.length * .6 ? 'de la neige' : pl.some(ne) ? 'de la pluie et de la neige' : 'de la pluie') + ' jusqu’au soir' : (pl.filter(ne).length >= pl.length * .6 ? 'la neige' : 'la pluie') + ' arrive ' + MOM(a1, k0) + ' et s’installe'}${fin}`;
     if (enCours && b1 < kj[kj.length - 1]) return `${avant}, ${moy(kj.filter(k => k > b1).map(k => S.c[k])) <= .6 ? 'le soleil revient' : 'ça se calme'} ${MOM(b1 + 1, k0)}${fin}`;
     return `${mt}, ${pl.length <= 2 && pp_ != null && pp_ >= 20 ? risque(pp_, MOM(a1, k0)) : (pl.length <= 2 ? 'une averse possible' : 'la pluie arrive') + ' ' + MOM(a1, k0)}${fin}`; }
@@ -807,15 +807,15 @@ function phrase(S, c, k0) {
   // nuit et demain sous le même ciel gris (ou partagé) : une seule phrase au lieu de deux qui se répètent
   if (demain && !enCours && !pl.length && mn > -3 && catC(cc) >= 2 && catC(cm) === catC(cc)) { const base = catC(cm) === 4 ? 'Ciel gris' : catC(cm) === 3 ? 'Très nuageux' : 'Entre nuages et éclaircies', g = [nG.length && 'cette nuit', jG.length && (part(jG[0]) === 'le matin' ? 'demain matin' : part(jG[0]) === 'l’après-midi' ? 'demain après-midi' : 'demain soir')].filter(Boolean);
     return g.length ? `${base} jusqu’à demain soir, quelques gouttes possibles ${g.join(' et ')}` : `${base}, temps sec jusqu’à demain soir`; }
-  const pd = pMax(jG.length ? jG : kj);
+  const pd = pMax(jG);
   if (!pl.length && jG.length) d = `${ciel(cm).replace(/^un /, '')}, ${pd != null && pd >= 20 ? risque(pd, part(jG[0])) : 'quelques gouttes possibles ' + part(jG[0])}`;
   else if (!pl.length) d = cm < .15 ? 'grand soleil' : cm <= .35 ? 'du soleil et quelques nuages' : cm <= .7 ? 'soleil et nuages, au sec' : cm < .95 ? 'très nuageux mais sec' : 'ciel gris mais sec';
   else if (pl.length >= kj.length * .6) d = pl.some(ne) ? 'de la neige presque toute la journée' : 'de la pluie presque toute la journée';
   else { const a1 = pl[0], b1 = pl[pl.length - 1], av = kj.filter(k => k < a1), ap = kj.filter(k => k > b1), mot = pl.some(ne) ? 'de la neige' : pl.length <= 2 && Math.max(...pl.map(k => S.r[k] || 0)) < 1 ? 'quelques averses' : 'de la pluie';
-    const pq_ = pl.some(ne) ? null : pMax(pl), mp = pq_ != null && pq_ < 60 ? risque(pq_, part(a1)) : `${mot} ${part(a1)}`;   // l'ensemble hésite : on donne le risque
+    const pq_ = pl.some(ne) ? null : pMax(pl), hes = pq_ != null && pq_ >= 20 && pq_ < 60, mp = hes ? risque(pq_, part(a1)) : `${mot} ${part(a1)}`;   // l'ensemble hésite : on donne le risque
     if ((av.length < 3 || (demain && HN(a1) < 12)) && ap.length >= 3) d = `${mp}, puis ${moy(ap.map(k => S.c[k])) <= .6 ? 'des éclaircies' : 'ça se calme'}`;
     else if (av.length >= 3 && ap.length < 3 && (!demain || HN(a1) >= 12)) d = `${ciel(moy(av.map(k => S.c[k])))} puis ${mp}`;
-    else d = pq_ != null && pq_ < 60 ? `${ciel(cm)}, ${mp}` : `${ciel(cm)} avec ${mot === 'de la pluie' ? 'un passage pluvieux' : mot} ${part(a1)}`; }
+    else d = hes ? `${ciel(cm)}, ${mp}` : `${ciel(cm)} avec ${mot === 'de la pluie' ? 'un passage pluvieux' : mot} ${part(a1)}`; }
   const quand = demain ? 'demain' : hNow >= 12 ? 'cet après-midi' : 'aujourd’hui';
   return `${avant}, ${quand} ${d}`.replace(' cet après-midi', ' cet après-midi').replace('aujourd’hui de la pluie cet après-midi', 'de la pluie cet après-midi');
 }
