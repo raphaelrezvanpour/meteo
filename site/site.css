@@ -1182,3 +1182,8 @@ body:not(.cield) .nd-pm{left:12px;right:12px}
 @media (max-width:760px){.mtn .avg{grid-template-columns:minmax(0,1fr)}.mtn .avrose{flex-direction:row;gap:10px;align-items:center}.mtn .avg2{grid-template-columns:1fr}}
 .mtn button.lk{background:none;border:0;padding:0;cursor:pointer;color:#1E6FD9;font:inherit}
 .vm-lpb{display:flex;width:max-content;align-items:center;gap:6px;height:28px;margin:12px 0 -40px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.16);font-size:13px;font-weight:600;position:relative;z-index:2}.vm-lpb svg{width:14px;height:14px}
+/* neige au sol estimée et fourchettes entre modèles (page station, listes de jours) */
+.nsol{color:#1257C2;white-space:nowrap}
+.fq{color:var(--mu,#6B7684);font-weight:400;white-space:nowrap}
+small.fq{display:block;font-size:12px;margin-top:1px}
+.nsl{padding:8px 18px 14px;margin:0;line-height:1.45}
