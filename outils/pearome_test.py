@@ -113,4 +113,46 @@ def main():
                     break
 
 
-if __name__ == '__main__': main()
+def suite():
+    """Deuxième passage : noms PE-ARPEGE (message d'erreur complet), découpage en temps sur plusieurs échéances, valeurs typiques."""
+    print('Heure', dt.datetime.now(dt.timezone.utc).isoformat(), flush=True)
+    for svc in ('MF-NWP-GLOBAL-PEARP-01-EUROPE-WCS', 'MF-NWP-GLOBAL-PEARPEGE-01-EUROPE-WCS', 'MF-NWP-GLOBAL-PEARPEGE-025-GLOBE-WCS', 'MF-NWP-GLOBAL-PEARP-025-GLOBE-WCS',
+                'MF-NWP-GLOBAL-PEARPEGE-01-FRANCE-WCS', 'MF-NWP-GLOBAL-PEARP-01-FRANCE-WCS', 'MF-NWP-GLOBAL-PEARPEGE-0025-FRANCE-WCS', 'MF-NWP-GLOBAL-PEARPEGE-05-GLOBE-WCS'):
+        r, _ = get(f'{B}/pearpege/1.0/wcs/{svc}/GetCapabilities', {'service': 'WCS', 'version': '2.0.1', 'language': 'fre'})
+        if r is None: continue
+        if r.status_code != 200: print(f'  {svc} : {r.status_code} {re.sub(r"<[^>]+>", " ", r.text)[:700]}', flush=True); continue
+        ids = re.findall(r'<(?:wcs:)?CoverageId>([^<]+)</', r.text); noms = sorted({re.sub(r'___.*', '', c) for c in ids}); runs = sorted({re.sub(r'.*___', '', c) for c in ids})
+        print(f'  {svc} : {len(ids)} couvertures, {len(noms)} champs, runs {runs[:1]} .. {runs[-2:]}', flush=True)
+        for k in noms: print('     ', k, flush=True)
+    base = f'{B}/pearome/1.0/wcs/MF-NWP-HIGHRES-PEAROME-0025-FRANCE-WCS'
+    r, _ = get(base + '/GetCapabilities', {'service': 'WCS', 'version': '2.0.1', 'language': 'fre'})
+    ids = re.findall(r'<(?:wcs:)?CoverageId>([^<]+)</', r.text); runs = sorted({re.sub(r'.*___', '', c) for c in ids})
+    print('PE-AROME runs publiés :', runs, flush=True)
+    der = runs[-1]
+    for c in (f'N_PROBA_PRECI03_1__GROUND_OR_WATER_SURFACE___{der}', f'N_PROBA_SOLID03_05__GROUND_OR_WATER_SURFACE___{der}', f'N_PROBA_PRECI01_1__GROUND_OR_WATER_SURFACE___{der}'):
+        r, _ = get(base + '/DescribeCoverage', {'service': 'WCS', 'version': '2.0.1', 'coverageID': c})
+        t = re.sub(r'\s+', ' ', r.text) if r is not None else ''
+        print('  Describe', c, ':', re.findall(r'<(?:\w+:)?(?:description|Description)[^>]*>([^<]{2,200})<', t)[:2], 'grille', re.findall(r'<[\w:]*high>([^<]+)</', t)[:1],
+              'coin', re.findall(r'<[\w:]*lowerCorner>([^<]+)<', t)[:2], re.findall(r'<[\w:]*upperCorner>([^<]+)<', t)[:2], 'uom', re.findall(r'uom[^=]*="([^"]+)"', t)[:4], flush=True)
+        for sub in (['time(10800,21600)'], ['time(10800)'], []):
+            r2, s = get(base + '/GetCoverage', [('service', 'WCS'), ('version', '2.0.1'), ('coverageid', c), ('format', 'application/wmo-grib'),
+                                                 *[('subset', x) for x in sub + ['lat(41.2,51.3)', 'long(-5.3,9.8)']]])
+            if r2 is None: continue
+            n = r2.content.count(b'GRIB') if r2.status_code == 200 else 0
+            print(f'    GetCoverage {sub or "sans temps"} : {r2.status_code} {len(r2.content)} o, {n} messages GRIB, {s:.1f} s', (r2.text[:300] if r2.status_code != 200 else ''), flush=True)
+    # valeurs : où pleut-il, en quelle unité ?
+    import numpy as np
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import pearome as P
+        run = dt.datetime.strptime(der, '%Y-%m-%dT%H.%M.%SZ').replace(tzinfo=dt.timezone.utc)
+        for t in (10800, 43200, 86400, 129600, 172800):
+            for c in (P.PLUIE, P.NEIGE, 'N_PROBA_PRECI03_5__GROUND_OR_WATER_SURFACE'):
+                try: v, la0, lo0, dj, di, e = P.champ(P.cid(c, run), t)
+                except Exception as x: print('   ', c, t, repr(x)[:150], flush=True); continue
+                q = v[np.isfinite(v)]; vals = np.unique(q)
+                print(f'    +{t // 3600} h {c[8:20]} : {v.shape}, coin {la0:.3f} {lo0:.3f} pas {dj} {di}, min {q.min():.3g} max {q.max():.3g}, > 0 sur {100 * (q > 0).mean():.1f} %, '
+                      f'{len(vals)} valeurs distinctes, ex. {vals[:: max(1, len(vals) // 12)][:14].round(3).tolist()}', flush=True)
+    except Exception as x: print('valeurs : échec', repr(x)[:300], flush=True)
+
+
+if __name__ == '__main__': suite() if os.environ.get('PEAROME_TOUT') != '1' else main()
