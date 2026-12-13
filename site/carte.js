@@ -4,7 +4,7 @@ const VS = `#version 300 es
 in vec2 a; uniform vec4 vue; out vec2 p; void main(){ p = vue.xy + (a*.5+.5)*vec2(1.,-1.)*vue.zw + vec2(0.,vue.w); gl_Position = vec4(a,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float; in vec2 p; out vec4 o;
-uniform sampler2D A,B,F,T,J,N,P,C,D,Q,TA,TB,PA,PB,FP; uniform float u,uv,n,n2,cs,ox,ut,nt,tm,px,wp,up,fpo; uniform int L; uniform float rc, pn, ty; uniform sampler2D TY; uniform vec2 fl,sol;
+uniform sampler2D A,B,F,T,J,N,P,C,D,Q,TA,TB,PA,PB,FP; uniform float u,uv,n,n2,cs,ox,ut,nt,tm,px,wp,up,fpo; uniform int L; uniform float rc, pn, ty, ob; uniform sampler2D TY; uniform vec2 fl,sol;
 #define VAR 1
 
 float hs(vec2 q){ return fract(sin(dot(q, vec2(127.1,311.7)))*43758.5453); }
@@ -43,7 +43,7 @@ float jour(){ float lon = radians(-12.6+p.x*22.5), lat = 2.*atan(exp(radians(60.
 float hc(vec2 q){ vec3 r = fract(q.xyx*.1031); r += dot(r, r.yzx+33.33); return fract((r.x+r.y)*r.z); }
 float vn(vec2 q){ vec2 i = floor(q), w = fract(q); w = w*w*(3.-2.*w); return mix(mix(hc(i),hc(i+vec2(1.,0.)),w.x), mix(hc(i+vec2(0.,1.)),hc(i+vec2(1.,1.)),w.x), w.y); }
 float fb(vec2 q){ return vn(q)*.62 + vn(q*2.17+vec2(7.3,1.9))*.38 - .5; }
-vec3 cl3(vec2 d, vec2 q){ vec3 c = vec3(v(d,q,0.), v(d,q,1.), v(d,q,2.)); if (rc > 0. && L==4) { float z = rr(f(0.), q); c.x = max(c.x, smoothstep(.02,.3,z)*.8); c.y = max(c.y, smoothstep(.2,.55,z)*.75); } return c; }   // pas de pluie sous un ciel clair : la pluie affichée (AROME-PI ou prévision) épaissit les nuages au-dessus d'elle
+vec3 cl3(vec2 d, vec2 q){ vec3 c = vec3(v(d,q,0.), v(d,q,1.), v(d,q,2.)); if (ob > .5) c.x = max(c.x, c.y*.85); if (rc > 0. && L==4) { float z = rr(f(0.), q); c.x = max(c.x, smoothstep(.02,.3,z)*.8); c.y = max(c.y, smoothstep(.2,.55,z)*.75); } return c; }   // pas de pluie sous un ciel clair : la pluie affichée (AROME-PI ou prévision) épaissit les nuages au-dessus d'elle
 float cv(vec3 c){ return 1.-(1.-.95*smoothstep(.16,.5,c.x))*(1.-.86*smoothstep(.16,.58,c.y)); }
 // épaisseur : bas + moyens + sommets froids (infrarouge) là où il y a des nuages
 float ep(vec3 c){ float cov = 1.-(1.-c.x)*(1.-c.y); return clamp(.45*c.x + .3*c.y + .5*smoothstep(.22,.6,c.z)*cov, 0., 1.); }
@@ -249,7 +249,7 @@ class Carte {
     g.uniform1f(this.U('wp'), pp ? pp[4] : 0); g.uniform1f(this.U('pn'), pp && PI && PI.ne ? 1 : 0); const tyT = rd && (l === 0 || l === 4) ? this.tyTex(quand) : null; g.uniform1f(this.U('ty'), tyT ? 1 : 0); g.uniform1f(this.U('up'), pp ? pp[2] : 0); g.uniform1f(this.U('fpo'), pp && pp[3] >= 0 ? 1 : 0); if (window.MESP && !rad) MESUREP(quand, pp);
     g.uniform1f(this.U('nt'), TT[0] ? TT[4] : 0); g.uniform1f(this.U('tm'), (window.ANIM_T != null ? window.ANIM_T : (window.ANIM || window.ANIMJEU) ? performance.now() / 1000 : quand / 6e4 % 1e4)); g.uniform1f(this.U('px'), vue[2] / w);
     const dt = new Date(quand), hu = dt.getUTCHours() + dt.getUTCMinutes() / 60, an = (quand - Date.UTC(dt.getUTCFullYear(), 0, 0)) / 864e5, de = -23.44 * Math.cos(2 * Math.PI * (an + 10) / 365) * Math.PI / 180;
-    g.uniform4f(this.U('vue'), ...vue); g.uniform1f(this.U('u'), u); g.uniform1f(this.U('uv'), uv == null ? u : uv); g.uniform1f(this.U('n'), nA); g.uniform1f(this.U('n2'), R[4]); g.uniform1f(this.U('ox'), orx ? 1 : 0); g.uniform1f(this.U('cs'), Math.round(22 * Math.min(2, devicePixelRatio || 1))); g.uniform2f(this.U('sol'), hu, de); g.uniform1i(this.U('L'), l); g.uniform1f(this.U('rc'), vs ? 0 : 1); /* aussi en mode Observé : la nuit le satellite rate des nuages bas, le radar voit la pluie qui en tombe */ g.uniform2f(this.U('fl'), 0, FO || (a > 0 && l !== 2 && l !== 3 && FLX) ? 1 : 0); g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, tyT || this.vide); g.drawArrays(g.TRIANGLES, 0, 3); if (A && (a > -9 || this.radarVu)) this.pret = true; if (window.MES && rd) MESURE(quand, rd[0], rd[1], nb, FO); }
+    g.uniform4f(this.U('vue'), ...vue); g.uniform1f(this.U('u'), u); g.uniform1f(this.U('uv'), uv == null ? u : uv); g.uniform1f(this.U('n'), nA); g.uniform1f(this.U('n2'), R[4]); g.uniform1f(this.U('ox'), orx ? 1 : 0); g.uniform1f(this.U('cs'), Math.round(22 * Math.min(2, devicePixelRatio || 1))); g.uniform2f(this.U('sol'), hu, de); g.uniform1i(this.U('L'), l); g.uniform1f(this.U('rc'), vs ? 0 : 1); g.uniform1f(this.U('ob'), nb ? 1 : 0); /* nuages observés : le satellite voit le sommet ; une couche « moyenne » vue d'en haut est le plus souvent épaisse, on la rend opaque comme les nuages bas */ /* aussi en mode Observé : la nuit le satellite rate des nuages bas, le radar voit la pluie qui en tombe */ g.uniform2f(this.U('fl'), 0, FO || (a > 0 && l !== 2 && l !== 3 && FLX) ? 1 : 0); g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, tyT || this.vide); g.drawArrays(g.TRIANGLES, 0, 3); if (A && (a > -9 || this.radarVu)) this.pret = true; if (window.MES && rd) MESURE(quand, rd[0], rd[1], nb, FO); }
 }
 // mesure (banc d'essai, window.MES = []) : pour chaque dessin en mode Observé, la paire radar affichée est-elle celle de l'instant ?
 const MESURE = (q, A, B, nb, FO) => { const T = RAD.t; let k = 0; while (k < T.length - 1 && T[k + 1] <= q) k++; const ea = 'radar' + (k + 1), eb = k < T.length - 1 ? 'radar' + (k + 2) : ea; window.MES.push({ n: performance.now(), q, ok: !!A && A._id === ea && !!B && B._id === eb, nb: !!nb, fo: !!FO, w: RATT }); RATT = 0; };
