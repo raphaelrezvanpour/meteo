@@ -472,8 +472,8 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
                 if tl is not None and len(tl) >= b:
                     try:
                         TLs = np.array([[np.nan if x is None else x for x in r] for r in tl[a:b]], 'f4')
-                        if jours.get('z0mv') and jours.get('z0v'):   # iso 0 mélangé : l'air libre d'IFS est décalé d'autant (-0,65 °C / 100 m), pour rester cohérent avec lui
-                            TLs = TLs + .0065 * (np.array(jours['z0mv'][a:b], 'f4') - np.array(jours['z0v'][a:b], 'f4'))
+                        # (pas de décalage selon l'iso 0 mélangé : dans les couches presque isothermes vers 0 °C, les modèles s'écartent de plusieurs centaines
+                        # de mètres sur le 0 °C sans que la température bouge ; essai du 14/12 : décaler l'air libre faisait passer les cas « – » des sommets de 148 à 1 413)
                         fty = np.array([{'col': .8, 'station': .6}.get(p[1], 1.) for p in L], 'f4')[:, None]
                         wl = np.clip((ze - np.array([p[7] if len(p) > 7 and p[7] is not None else np.nan for p in L], 'f4')[:, None] - 150) / 450, 0, 1) * fty
                         wl = np.where(np.isfinite(wl) & np.isfinite(TLs), wl, 0); avant = J['t'].copy(); J['t'] = (1 - wl) * J['t'] + wl * np.nan_to_num(TLs)
