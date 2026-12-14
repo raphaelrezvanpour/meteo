@@ -124,7 +124,7 @@
         <div><dt>Depuis hier</dt><dd>${ok(m.d) ? `${sg(m.d)}${km(m.d)}` : '—'}</dd></div>
         <div><dt>Rang pour la date</dt><dd>${rg ? html`${rangT(rg[0], rg[1])} plus faible<small>sur ${rg[1]} ans${m.rec && rg[0] > 1 ? ` · record ${m.rec.an}` : ''}</small>` : m.plein ? html`—<small>mer entièrement gelée, comme presque chaque année à cette date</small>` : '—'}</dd></div>
       </dl>
-      ${c.y && html`<div><p class="bq-lab" style="margin-bottom:4px">L’année ${an}</p><${Mini} series=${sr} x0=${0} x1=${364} fmt=${(v, ax) => ax ? (v >= .1 ? M2(v, 1) + ' M' : ent(v * 1e3) + ' k') : kmM(v)} lab=${`Étendue de la glace en ${m.nom} en ${an}, comparée à ${an - 1} et à la moyenne 1981-2010`}/></div>`}
+      ${c.y && html`<div><p class="bq-lab" style="margin-bottom:4px">L’année ${an}</p><${Mini} series=${sr} x0=${0} x1=${364} fmt=${(v, ax) => ax ? (v >= .1 ? M2(v, 1) + ' M' : v <= 0 ? '0' : ent(v * 1e3) + ' 000') : kmM(v)} lab=${`Étendue de la glace en ${m.nom} en ${an}, comparée à ${an - 1} et à la moyenne 1981-2010`}/></div>`}
       <p class="bq-src">Étendue de la région « ${m.nom} » du NSIDC (moyenne sur 5 jours). Crédit : Sea Ice Index, National Snow and Ice Data Center.</p>
     </div>`;
   }
@@ -140,7 +140,7 @@
     return out; };
   // la carte du pôle : image carrée (projection polaire), mers cliquables par-dessus, étiquettes sans chevauchement
   function Carte({ P, url, Hm, Wv, mob, sel, setSel, ia, na, anims, haut, bas, droite, boite }) {
-    if (!P || !P.carte) return html`<div class="bq3-vide">${P ? 'Carte du jour indisponible : l’image de la glace n’a pas pu être lue.' : ''}</div>`;
+    if (!P || !P.carte) return html`<div class="bq3-vide" style=${`padding-right:${droite + 30}px;padding-top:${boite ? boite.b : haut}px;padding-bottom:${bas}px`}>${P ? 'Carte du jour indisponible : l’image de la glace n’a pas pu être lue au dernier calcul.' : 'Carte indisponible : pas de données pour le moment.'}</div>`;
     // le titre couvre le haut à gauche : sur ordinateur, carte décalée vers la droite et un peu vers le bas ; sur mobile, centrée entre le titre et le tiroir
     const Wa = Wv - droite, bh = boite ? boite.b : haut, Hv = Hm - bh - bas;
     const S = Math.round(mob ? Math.max(Wv * 1.22, Hv * 1.6) : Math.min(Hm * 1.02, Wa * 1.1));
@@ -210,7 +210,7 @@
     const verdict = html`<div class="bq3-vd"><b>${quoi}</b>${pill && html`<span class=${'bq3-pl bq3-p' + pill.n}><i></i>${pill.t}</span>`}</div>`;
     const lecture = P && na > 1 ? html`<${SvLecture} n=${na} i=${ia} setI=${setI} lab=${k => bqDate(anims[k])} auto=${auto}/>` : null;
     const legende = html`<span><i class="bq3-g1"></i>glace : 15 → 100 % de la surface</span>${P && P.bord_mois !== null && html`<span><i class="bq3-g2"></i>bord habituel en ${MOIS[(P.bord_mois || +(P.carte_date || P.date || '2000-01').slice(5, 7)) - 1]} (médiane 1981-2010)</span>`}${mers.length > 0 && html`<span><span class="bq3-g3">${[-60, -30, -15, 0, 15, 30].map(p => html`<i style=${`background:${coulPct(p)}`}></i>`)}</span>mers : moins ← → plus de glace que d’habitude</span>`}`;
-    const nonDispo = msg => html`<div class="bq-fi"><p class="bq-lab">${POLE[id].nom}</p><div class="bq-big"><b style="font-size:26px">Données indisponibles</b></div><div class="bq-na">${msg}</div><p class="bq-src">Source : Sea Ice Index, National Snow and Ice Data Center (NSIDC).</p></div>`;
+    const nonDispo = msg => html`<div class="bq-fi"><p class="bq-lab">${J ? POLE[id].nom : 'Banquise'}</p><div class="bq-big"><b style="font-size:26px">Données indisponibles</b></div><div class="bq-na">${msg}</div><p class="bq-src">Source : Sea Ice Index, National Snow and Ice Data Center (NSIDC).</p></div>`;
     const fiche = !J ? nonDispo('Les données de la banquise ne se chargent pas : la source (NSIDC) ou notre calcul est en panne. Nouvel essai dans un moment.')
       : !P ? nonDispo(`Le NSIDC n’a pas fourni l’étendue de ${POLE[id].le} lors du dernier calcul (${J.maj ? `${paris(Date.parse(J.maj)).d} ${paris(Date.parse(J.maj)).m} à ${paris(Date.parse(J.maj)).h}${NB}h` : 'heure inconnue'}). Nouvel essai au prochain calcul.`)
       : mSel ? html`<${FicheMer} m=${mSel} P=${P} an=${an} retour=${() => setSel(null)}/>` : html`<${FichePole} id=${id} P=${P} J=${J} an=${an} etat=${etat}/>`;
@@ -223,7 +223,7 @@
         <div class="bq3-map" style=${`height:${Hm}px`}>${carte}<div class="bq3-gr"></div>
           <div class="bq3-top" ref=${topR}>${titre}${verdict}${sw}</div>
           <aside class="bq3-pn">${fiche}</aside>
-          <div class="bq3-sb"><div class="bq3-lg">${legende}<span class="bq3-cr">Crédit : Sea Ice Index, NSIDC</span></div>${lecture}</div></div></section>`;
+          ${P && P.carte && html`<div class="bq3-sb"><div class="bq3-lg">${legende}<span class="bq3-cr">Crédit : Sea Ice Index, NSIDC</span></div>${lecture}</div>`}</div></section>`;
     if (!J || !P) return html`<main class="stp"><div class="st-in">${haut}${J && html`<${StComp} q=${comprendre(id, P, J)}/>`}</div>${J && J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
 
     // ---------- la saison en chiffres ----------
@@ -236,8 +236,8 @@
       eMin && { l: `Dernier minimum${eMin.prov ? ' (provisoire)' : ''}`, v: Mk(eMin.v), c: eMin.rang && eMin.rang[0] <= 3 ? ROUGE : null, s: `${dL(eMin.date)}${eMin.rang ? ` · ${rangT(eMin.rang[0], eMin.rang[1], false)} plus faible sur ${eMin.rang[1]}` : ''}` }].filter(Boolean);
     const T = J.total, Ns = PS.N, Ss = PS.S;
     const ecart = (a, p) => ok(a) ? html`<span class="bq-ec"><b style=${`color:${a < 0 ? ROUGE : BLEU}`}>${sg(a)}${M2(Math.abs(a))}</b>${!mob && ok(p) && html`<span class="bq-ecw"><i style=${`${p < 0 ? `right:50%` : 'left:50%'};width:${Math.min(50, Math.abs(p) * 1.6)}%;background:${p < 0 ? ROUGE : BLEU}`}></i></span>`}<span class="bq-mu">${pc(p)}</span></span>` : '—';
-    const lignePole = (nom, q) => q ? html`<tr><td>${nom}</td><td>${M2(q.v)}</td><td>${M2(q.normale)}</td><td>${ecart(q.a, q.pct)}</td><td>${q.rang ? `${rangT(q.rang[0], q.rang[1])} / ${q.rang[1]}` : '—'}</td></tr>` : html`<tr><td>${nom}</td><td colspan="4" style="text-align:right;color:#8A4B00">données indisponibles</td></tr>`;
-    const deuxPoles = html`<table class="bq-poles"><thead><tr><th>Le ${dm}</th><th>Étendue (M km²)</th><th>${mob ? 'Moy.' : 'Moyenne 1981-2010'}</th><th>Écart</th><th>${mob ? 'Rang' : 'Rang (le plus faible = 1)'}</th></tr></thead><tbody>
+    const lignePole = (nom, q) => q ? html`<tr><td>${nom}</td><td>${M2(q.v)}</td><td>${M2(q.normale)}</td><td>${ecart(q.a, q.pct)}</td><td>${q.rang ? `${rangT(q.rang[0], q.rang[1])}${NB}/${NB}${q.rang[1]}` : '—'}</td></tr>` : html`<tr><td>${nom}</td><td colspan="4" style="text-align:right;color:#8A4B00">données indisponibles</td></tr>`;
+    const deuxPoles = html`<table class="bq-poles"><thead><tr><th>Le ${dm}</th><th>${mob ? 'M km²' : 'Étendue (M km²)'}</th><th>${mob ? 'Moy.' : 'Moyenne 1981-2010'}</th><th>Écart</th><th>${mob ? 'Rang' : 'Rang (le plus faible = 1)'}</th></tr></thead><tbody>
       ${lignePole('Arctique', Ns)}${lignePole('Antarctique', Ss)}${T ? lignePole('Les deux pôles', T) : html`<tr><td>Les deux pôles</td><td colspan="4" style="text-align:right;color:#8A4B00">indisponible (il faut les deux pôles au même jour)</td></tr>`}</tbody></table>`;
     // ---------- comparé aux normales : l'année jour par jour ----------
     const c = P.courbe, ys = c && c.ans ? Object.keys(c.ans).map(Number) : [];
@@ -248,9 +248,9 @@
     const nomMer = m => html`<button type="button" class="st-lk" onClick=${() => choisir(m)}>${m.nom}</button>`;
     const lignesM = tri.map(m => [nomMer(m), kmM(m.v), kmM(m.n), ok(m.pct) ? ecart(m.a, m.pct) : html`<span class="bq-mu">peu de glace d’habitude</span>`, m.rang ? `${rangT(m.rang[0], m.rang[1])} / ${m.rang[1]}` : m.plein ? html`<span class="bq-mu">entièrement gelée</span>` : '—', ok(m.d) ? `${sg(m.d)}${km(m.d)}` : '—']);
     // ---------- maximum et minimum de chaque année (calculés sur la moyenne 5 jours, pas sur la courbe allégée) ----------
-    const X = ex[ext], data = X ? X.ans.map(a => [a[0], a[1]]) : [], recA = X && X.bas ? X.bas.an : null, lo = data.length ? Math.max(0, Math.floor(Math.min(...data.map(d => d[1])) - 1)) : 0, hi = data.length ? Math.ceil(Math.max(...data.map(d => d[1])) + .5) : 1;
+    const X = ex[ext], data = X ? X.ans.map(a => [a[0], a[1]]) : [], recA = X && X.bas ? X.bas.an : null, lo = ext === 'min' || !data.length ? 0 : Math.max(0, Math.floor(Math.min(...data.map(d => d[1])) - 1)), hi = data.length ? Math.ceil(Math.max(...data.map(d => d[1])) + .5) : 1;
     const coulAn = (a, val, k) => a === an ? ORANGE : a === recA ? ROUGE : `hsl(${214 - 4 * k / Math.max(1, data.length - 1) * 10},${45 + 20 * k / Math.max(1, data.length)}%,${68 - 30 * k / Math.max(1, data.length)}%)`;
-    const blocExt = X && data.length > 4 && html`<${StBloc} titre=${ext === 'min' ? 'Le minimum de chaque année' : 'Le maximum de chaque année'} sous=${`Plus ${ext === 'min' ? 'petite' : 'grande'} étendue de l’année (moyenne 5 jours), en millions de km² · record bas : ${X.bas.v ? `${M2(X.bas.v)} en ${X.bas.an}` : '—'}${X.dernier && ok(X.dernier.normale) ? ` · en pointillés, la moyenne 1981-2010 (${M2(X.dernier.normale)})` : ''}`}
+    const blocExt = X && data.length > 4 && html`<${StBloc} titre=${ext === 'min' ? 'Le minimum de chaque année' : 'Le maximum de chaque année'} sous=${`Plus ${ext === 'min' ? 'petite' : 'grande'} étendue de l’année (moyenne 5 jours), en millions de km²${lo > 0 ? ` (axe à partir de ${lo})` : ''} · record bas : ${X.bas.v ? `${M2(X.bas.v)} en ${X.bas.an}` : '—'}${X.dernier && ok(X.dernier.normale) ? ` · en pointillés, la moyenne 1981-2010 (${M2(X.dernier.normale)})` : ''}`}
         droite=${html`<span class="bq-tg" role="group" aria-label="Maximum ou minimum">${[['max', 'Maximum'], ['min', 'Minimum']].map(([k, t]) => html`<button type="button" aria-pressed=${ext === k} onClick=${() => setExt(k)}>${t}</button>`)}</span>`}>
         <${StBarres} data=${data} mob=${mob} lo=${lo} hi=${hi} pas=${hi - lo > 8 ? 2 : 1} fmt=${(v_, ax) => ax ? String(v_) : Mk(v_)} coul=${coulAn} ligne=${X.dernier && ok(X.dernier.normale) ? { v: X.dernier.normale, label: 'moyenne 1981-2010', coul: '#13224A' } : null}/>
         <p class="bq-cred">Calcul Embellie sur les données quotidiennes du NSIDC (Sea Ice Index). ${an} en orange${X.dernier && X.dernier.prov ? ' (provisoire)' : ''}, record bas en rouge.</p></${StBloc}>`;
