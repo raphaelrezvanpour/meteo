@@ -391,13 +391,13 @@
   "h1": "Météo et enneigement {nom}",
   "intro": "La météo de {nom} ({massif}), prévue à trois altitudes : en haut des pistes ({haut} m), au milieu et en bas ({bas} m). Tu y lis la neige fraîche attendue, les températures minimales et maximales, le vent au sommet et les remontées exposées, d’après AROME (Météo-France) et IFS (Centre européen). La page dit aussi à partir de quelle altitude le sol est blanc, s’il y aura une mer de nuages avec du soleil au-dessus, et donne le risque d’avalanche du bulletin de Météo-France pour le massif. Les hauteurs de neige et les pistes ouvertes sont celles que la station déclare, relevées par skiradar.fr : le bulletin officiel de la station fait foi. Un lien mène au plan des pistes et aux forfaits sur son site.",
   "image": "/og/montagne/{id}.png",
-  "note_neige": "titre_neige / description_neige : servis par le serveur quand d/skiradar.json donne une hauteur de neige déclarée par la station ({neige_haut}, {neige_bas} en cm, {date_neige} = date du relevé « 14 déc. »). Sans donnée : titre et description ci-dessus, sans chiffre.",
-  "titre_neige": "Enneigement {nom} le {date_neige} : {neige_haut} cm en haut",
-  "titres_neige_repli": [
+  "note_neige": "neige_titre / neige_description (et leurs replis) : servis par le serveur quand d/skiradar.json donne une hauteur de neige déclarée par la station depuis moins de 14 jours ({neige_haut}, {neige_bas} en cm, {date_neige} = date du relevé, « 14 déc. »). Sans donnée : titre et description ci-dessus, sans chiffre.",
+  "neige_titre": "Enneigement {nom} le {date_neige} : {neige_haut} cm en haut",
+  "neige_titres_repli": [
    "{nom} : {neige_haut} cm de neige en haut le {date_neige}"
   ],
-  "description_neige": "Enneigement à {nom} le {date_neige} : {neige_haut} cm en haut, {neige_bas} cm en bas, selon la station. Neige fraîche, vent et risque d’avalanche ({massif}).",
-  "descriptions_neige_repli": [
+  "neige_description": "Enneigement à {nom} le {date_neige} : {neige_haut} cm en haut, {neige_bas} cm en bas, selon la station. Neige fraîche, vent et risque d’avalanche ({massif}).",
+  "neige_description_repli": [
    "Enneigement à {nom} le {date_neige} : {neige_haut} cm en haut des pistes, selon la station. Neige fraîche, vent et risque d’avalanche à venir."
   ]
  },
@@ -419,7 +419,7 @@
  },
  "departements": {
   "note": "Page /departements : la liste des départements, par région (serveur seul).",
-  "titre": "Météo par département : les 96 départements de métropole",
+  "titre": "Météo par département : les {n} départements de métropole",
   "description": "La météo de chaque département de France métropolitaine, région par région : vigilance, prévisions de demain et à 10 jours pour toutes les communes.",
   "h1": "La météo par département",
   "intro": "Choisis ton département pour voir toutes ses communes, ses stations de ski, ses sommets et ses cols, avec la vigilance de Météo-France quand elle est en cours. Chaque lieu a sa prévision heure par heure et à 10 jours, ramenée à son altitude."
