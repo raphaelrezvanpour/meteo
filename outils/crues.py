@@ -51,6 +51,67 @@ def get(url, params=None, timeout=60, essais=3, quoi='json', bavard=False):
         time.sleep(2 + 3 * i)
     return None
 
+# ---------------------------------------------------------------- essai : extraits des réponses brutes des sources (CRUES_BRUT=1, jamais en production)
+BRUT = bool(os.environ.get('CRUES_BRUT'))
+def brut(nom, contenu):
+    """garde un extrait d'une réponse brute dans sortie_crues/brut/ (essai seulement)"""
+    if not BRUT: return
+    os.makedirs(os.path.join(OUT, 'brut'), exist_ok=True)
+    t = contenu if isinstance(contenu, str) else json.dumps(contenu, ensure_ascii=False)[:400000]
+    open(os.path.join(OUT, 'brut', nom), 'w', encoding='utf-8').write(t[:400000])
+def sonde(nom, url, params=None, methode='get', data=None, entetes=None):
+    t = time.time()
+    try:
+        r = SES.request(methode, url, params=params, data=data, headers=entetes or {}, timeout=(10, 60))
+        log(f'  sonde {nom} : {r.status_code} {len(r.content)} o en {time.time() - t:.1f} s ; {r.headers.get("content-type")} ; {r.url[:200]}')
+        brut(nom, f'{r.status_code} {r.url}\n{dict(r.headers)}\n\n' + r.text[:400000])
+        return r
+    except Exception as e:
+        log(f'  sonde {nom} : échec {str(e)[:200]} ({time.time() - t:.1f} s)'); brut(nom, f'échec {e}'); return None
+def sondes():
+    V = 'https://www.vigicrues.gouv.fr/services'
+    for nom, u in [('vc_obs', f'{V}/observations.json/index.php?CdStationHydro=W141001001&GrdSerie=H&FormatDate=iso'),
+                   ('vc_obs8', f'{V}/observations.json/index.php?CdStationHydro=W1410010&GrdSerie=H&FormatDate=iso'),
+                   ('vc_prev', f'{V}/previsions.json/index.php?CdStationHydro=W141001001&GrdSerie=H&FormatDate=iso'),
+                   ('vc_prev_seine', f'{V}/previsions.json/index.php?CdStationHydro=F700000103&GrdSerie=H&FormatDate=iso'),
+                   ('vc_station', f'{V}/station.json/index.php?CdStationHydro=W141001001'),
+                   ('vc_station_seine', f'{V}/station.json/index.php?CdStationHydro=F700000103'),
+                   ('vc_tron11', f'{V}/v1.1/TronEntVigiCru.json/?CdEntVigiCru=SM2&TypEntVigiCru=8'),
+                   ('vc_tron1', f'{V}/1/TronEntVigiCru.json/?CdEntVigiCru=SM2&TypEntVigiCru=8'),
+                   ('vc_sta_geo', f'{V}/1/StaEntVigiCru.geojson'),
+                   ('vc_sta_geo11', f'{V}/v1.1/StaEntVigiCru.geojson'),
+                   ('vc_info11', f'{V}/v1.1/InfoVigiCru.json/?TypEntVigiCru=8'),
+                   ('vc_info1', f'{V}/1/InfoVigiCru.geojson')]:
+        sonde(nom, u)
+    sonde('he_ref', f'{HUB}/v2/hydrometrie/referentiel/stations', dict(en_service='true', size=20, format='json'))
+    sonde('he_tr_bbox', f'{HUB}/v2/hydrometrie/observations_tr', dict(bbox='5.5,45,6,45.4', grandeur_hydro='H', timestep=60, size=200,
+          date_debut_obs=(NOW - dt.timedelta(hours=48)).strftime('%Y-%m-%dT%H:%M:%SZ')))
+    sonde('he_tr_codes', f'{HUB}/v2/hydrometrie/observations_tr', dict(code_entite='W141001001,F700000103', grandeur_hydro='Q', timestep=60, size=200,
+          date_debut_obs=(NOW - dt.timedelta(hours=6)).strftime('%Y-%m-%dT%H:%M:%SZ')))
+    sonde('he_tr_tout', f'{HUB}/v2/hydrometrie/observations_tr', dict(grandeur_hydro='H', timestep=60, size=20000,
+          date_debut_obs=(NOW - dt.timedelta(hours=3)).strftime('%Y-%m-%dT%H:%M:%SZ'), fields='code_station,date_obs,resultat_obs'))
+    # Suisse : LINDAS (OFEV), existenz.ch (relais communautaire des données OFEV)
+    q = 'SELECT ?s ?p ?o WHERE { ?s ?p ?o . FILTER(STRSTARTS(STR(?s), "https://environment.ld.admin.ch/foen/hydro/")) } LIMIT 400'
+    sonde('ch_lindas', 'https://ld.admin.ch/query', methode='post', data={'query': q}, entetes={'Accept': 'application/sparql-results+json'})
+    sonde('ch_lindas2', 'https://lindas.admin.ch/query', methode='post', data={'query': q}, entetes={'Accept': 'application/sparql-results+json'})
+    sonde('ch_obs2009', 'https://environment.ld.admin.ch/foen/hydro/river/observation/2009', entetes={'Accept': 'text/turtle'})
+    sonde('ch_existenz_loc', 'https://api.existenz.ch/apiv1/hydro/locations')
+    sonde('ch_existenz_last', 'https://api.existenz.ch/apiv1/hydro/latest')
+    sonde('ch_bafu_stg', 'https://api.data-platform-stg.cloud.bafu.admin.ch/en/dataproduct-water-observations')
+    # Wallonie, Flandre : KiWIS (Kisters)
+    W = 'https://hydrometrie.wallonie.be/services/KiWIS/KiWIS'
+    sonde('be_wal_st', W, dict(request='getStationList', format='json', datasource=0, returnfields='station_no,station_name,station_latitude,station_longitude,river_name,station_id'))
+    sonde('be_wal_grp', W, dict(request='getGroupList', format='json', datasource=0))
+    sonde('be_wal_layer', W, dict(request='getTimeseriesValueLayer', format='json', datasource=0, timeseriesgroup_id='7256917', metadata='true',
+          md_returnfields='station_no,station_name,station_latitude,station_longitude,ts_id,ts_name,ts_unitsymbol,river_name'))
+    F = 'https://download.waterinfo.be/tsmdownload/KiWIS/KiWIS'
+    sonde('be_vl_grp', F, dict(request='getGroupList', format='json', datasource=1))
+    sonde('be_vl_layer', F, dict(request='getTimeseriesValueLayer', format='json', datasource=1, timeseriesgroup_id='192786', metadata='true',
+          md_returnfields='station_no,station_name,station_latitude,station_longitude,ts_id,ts_name,ts_unitsymbol,river_name'))
+    # Québec : MSC GeoMet (Environnement Canada), stations temps réel
+    sonde('qc_geomet', 'https://api.weather.gc.ca/collections/hydrometric-realtime/items', dict(f='json', PROV_TERR_STATE_LOC='QC', limit=5))
+    sonde('qc_cehq', 'https://www.cehq.gouv.qc.ca/hydrometrie/index.htm')
+
 # ---------------------------------------------------------------- géographie : France métropolitaine + Corse
 LON0, LON1, LAT0, LAT1 = -5.4, 9.8, 41.2, 51.25
 KX = math.cos(math.radians(46.3))
@@ -476,7 +537,7 @@ def textes(vig, riv, nap, rst, hier):
                    texte=(f'Les rivières à surveiller : {liste([t["nom"] for t in vig if t["niv"] == 2][:4])}.' if ja else 'Toutes les rivières suivies par Vigicrues sont en vert en ce moment.') if vig is not None else 'La carte de vigilance crues n’est pas disponible pour l’instant.',
                    note=None, x=None, y=None)
     # quoi de neuf depuis hier
-    hv = {t['nom']: t['niv'] for t in (hier or {}).get('vigilance', {}).get('troncons', [])}
+    hv = {t['nom']: t['niv'] for t in ((hier or {}).get('vigilance') or {}).get('troncons', [])}
     for t in (sorted([t for t in (vig or []) if t['niv'] >= 2], key=lambda t: -t['niv']) if hier else []):
         av = hv.get(t['nom'], 1)
         if t['niv'] > av: neuf.append(dict(t=f'{t["nom"]} : passe en vigilance {NIVN[t["niv"]]}', x='Nouveau depuis hier', c='#%02X%02X%02X' % NIVC[t['niv']]))
@@ -502,6 +563,7 @@ def bloc(nom, f, *a):
 
 def main():
     log('crues : début', NOW.isoformat(), '(synthétique)' if SYNTH else '')
+    if BRUT and not SYNTH: bloc('sondes', sondes)
     deps = bloc('départements', departements)
     vig = bloc('vigilance crues', vigilance)
     riv = bloc('rivières', rivieres) or []
