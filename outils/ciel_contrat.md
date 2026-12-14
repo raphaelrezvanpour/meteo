@@ -21,8 +21,7 @@ Heures : ISO 8601 heure de Paris. Calculs pour Paris (48,857° N, 2,352° E) ; q
  "eclipses": [{"type": "Éclipse de Soleil partielle à Paris | Éclipse de Lune partielle | Éclipse de Lune totale", "corps": "soleil|lune", "h": "…",
                "debut": "…", "fin": "…", "visible_france": true, "magnitude": 0.6, "obscuration": 0.51, "hauteur": 43, "note": "…"}],   // 3 ans
  "iss": {"tle_epoque": "…", "passages": [{"debut": "…", "max": "…", "fin": "…", "haut": 62, "de": "ouest", "vers": "est", "mag": -3.1, "duree_min": 6}]},  // passages visibles de Paris, 5 jours
- "villes": [{"nom": "Brest", "la": 48.39, "lo": -4.486, "nuages": 18, "verdict": "dégagé | quelques nuages | nuageux | couvert", "meilleure_heure": "…"}],   // nuages = moyenne de la nuit noire → 5 h (%) ; null sans prévision
- "nuages": {"source": "Météo-France", "run": "2026-12-14T03:00:00Z", "disponible": true},   // disponible false : prévision absente, la page l'indique (pas de carte_nuages)
+ "villes": [{"nom": "Brest", "la": 48.39, "lo": -4.486, "nuages": 18, "verdict": "dégagé | quelques nuages | nuageux | couvert", "meilleure_heure": "…"}],   // nuages = moyenne de la nuit noire → 5 h (%)
  "carte_ciel": {"fichier": "ciel.webp", "heure": "…", "taille": [1600, 760], "azimut": [90, 270], "hauteur_max": 75, "sol_px": 70,
                 "etiquettes": [{"nom": "Jupiter", "x": 0.52, "y": 0.31, "type": "planete | lune"}]},   // x, y en fractions de l’image
  "carte_nuages": {"fichier": "nuages.webp", "bbox": [-5.5, 41.0, 10.0, 51.5], "taille": [900, 940],
@@ -32,5 +31,3 @@ Heures : ISO 8601 heure de Paris. Calculs pour Paris (48,857° N, 2,352° E) ; q
 ```
 
 Carte du ciel : vue vers le sud (est à gauche, ouest à droite), à 21 h (ou à la nuit noire si elle est plus tardive), étoiles Hipparcos jusqu’à la magnitude 4,6, lignes des constellations (Stellarium), planètes en jaune, Lune avec sa phase.
-
-Nuages : les prévisions du site (branche `donnees-essai`, à défaut `donnees`), c'est-à-dire AROME de Météo-France corrigé par les autres modèles. Villes : `previsions.json` (nuages bas `cl`, moyens `cm`, hauts `ch`) ; carte : images `nuages/HH.webp` de la carte du site, au sud de 41,89° N (hors de ces images) AROME 0,025° de la page Cartes des modèles (branche `modeles`). Nébulosité = 100 × (1 − (1 − bas) × (1 − moyens) × (1 − 0,6 × hauts)), le « % de nuages » de la carte. Plus d'Open-Meteo.
