@@ -1221,7 +1221,7 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
 .mo-segs{gap:0;flex-wrap:nowrap}.mo-segs button{height:30px;padding:0 9px;font-size:13px;border-radius:0;margin-left:-1px}.mo-segs button:first-child{border-radius:6px 0 0 6px;margin:0}.mo-segs button:last-child{border-radius:0 6px 6px 0}
 .mo-par{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .mo-par button{display:flex;align-items:center;gap:8px;text-align:left;padding:4px 7px 4px 4px;border:1px solid #D5DCE3;border-radius:7px;background:#fff;font-size:13.5px;line-height:1.15;min-height:40px}
-.mo-par button i{flex:none;width:28px;height:28px;border-radius:5px;background-size:260%;background-position:52% 45%;box-shadow:inset 0 0 0 1px rgba(12,21,34,.12)}
+.mo-par button i{flex:none;width:36px;height:36px;border-radius:5px;background-size:260%;background-position:52% 45%;box-shadow:inset 0 0 0 1px rgba(12,21,34,.12)}
 .mo-par strong{font-weight:500}.mo-par button[aria-pressed=true]{border-color:var(--k);background:var(--k);color:#fff}.mo-par button[aria-pressed=true] strong{font-weight:600}
 .mo-par .mo-ds{grid-column:1/-1;margin-top:3px;font-size:13.5px;line-height:1.35;color:var(--mu)}
 .mo-opt{display:flex;flex-direction:column;gap:10px}.mo-opt [hidden]{display:none!important}.mo-fil{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}.mo-fil input{width:18px;height:18px;accent-color:var(--bl)}.mo-fil input:disabled+*{opacity:.6}
@@ -1262,7 +1262,7 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
   .mo-mod{order:2;padding:8px 16px 0}.mo-mod .mo-lab{display:none}.mo-mod .mo-seg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.mo-mod .mo-seg button{flex:none;height:32px;font-size:13.5px}
   .mo-parw{order:3;padding:8px 0 8px}.mo-parw .mo-lab{display:none}
   .mo-par{display:flex;overflow-x:auto;scrollbar-width:none;gap:7px;padding:0 16px}
-  .mo-par button{flex:none;padding:4px 11px 4px 4px;border-color:#C3CCD5;min-height:38px}.mo-par button i{width:26px;height:26px}.mo-par strong{white-space:nowrap}
+  .mo-par button{flex:none;padding:4px 11px 4px 4px;border-color:#C3CCD5;min-height:42px}.mo-par button i{width:32px;height:32px}.mo-par strong{white-space:nowrap}
   .mo-par .mo-ds{display:none}
   .mo-map{order:4;height:calc(100dvh - var(--hh) - 58px - 104px);min-height:360px}   /* sous l'en-tête et les deux rangées de choix, au-dessus de la barre de navigation : la lecture reste visible */
   .mo-opt{order:5;padding:12px 16px 0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px 20px}.mo-vil{display:flex;align-items:center;gap:10px}.mo-vil .mo-lab{margin:0}

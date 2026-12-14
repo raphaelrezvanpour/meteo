@@ -61,7 +61,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       types: [['Neige', 'linear-gradient(90deg,#B7A2FF,#9C7BFF,#8354FF,#6A30F0,#4F18C6)'], ['Grésil', 'radial-gradient(circle,#FFEFC7 .8px,transparent 1.2px) 0 0/4px 4px,linear-gradient(90deg,#C77A2E,#FFCC78)'], ['Pluie sur sol gelé', 'repeating-linear-gradient(135deg,#F5458F 0 2px,rgba(245,69,143,.3) 2px 5px)']],
       note: 'Pluie sur sol gelé : pluie par température à 2 m sous 0 °C, risque de verglas. Nuages et nuit comme sur la carte Prévision.' } };
   const LN = { w: 'isobares 5\u00A0hPa', d: { z500: 'isohypses 4\u00A0dam', lpn: 'limite tous les 500\u00A0m', iso0: 'courbes tous les 500\u00A0m' }, b: 'isotherme 0\u00A0°C' };
-  const TH = ['cumul', 'precip', 'nuages', 'orages'];
+  const TH = ['cumul', 'precip', 't2m', 'rafales', 'nuages', 'neige', 'orages', 'pmer', 'iso0', 'z500', 't850'];   // toutes les vignettes sont fixes (outils/vignettes_modeles.py)
   const VILLES = [['Aucune', 0], ['Principales', 1], ['Plus', 2], ['Toutes', 3]];
   const lit = (k, d) => { try { const v = localStorage.getItem('emb-modeles-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   const garde = (k, v) => { try { localStorage.setItem('emb-modeles-' + k, JSON.stringify(v)); } catch { } };
@@ -619,7 +619,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const r0 = Date.parse(IX.run); f.innerHTML = E.friseM(a, z, x => r0 + x * 36e5, w, false).map(m => `<span class="frz-${m.k}" style="left:${m.p.toFixed(3)}%">${m.s || ''}</span>`).join(''); };
     function panneau() {
       $('mods').innerHTML = MODS.map(([m, ok]) => ok ? `<button type="button" aria-pressed="${m === 'AROME'}">${m}</button>` : `<button type="button" class="mo-bt" disabled aria-label="${m} : bientôt disponible">${m}<small>bientôt</small></button>`).join('');
-      // vignettes : fixes (img/mo-th-*.webp, tirées des cartes elles-mêmes) pour les cartes qui peuvent être vides à l'heure affichée (cumul, pluie, orages) ou dessinées ici (nuages)
+      // vignettes : fixes (img/mo-th-*.webp) : mini-cartes de France dessinées dans le style de chaque carte (palette, paliers, isobares, flèches, hachures) par outils/vignettes_modeles.py
       $('pars').innerHTML = Object.entries(PARS).map(([kk, P]) => `<button type="button" data-p="${kk}" aria-pressed="${kk === S.p}"><i style="${TH.includes(kk) ? `background:url(img/mo-th-${kk}.webp) center/cover` : P.champ ? `background:${grad(kk)}` : `background-image:url(${img(kk, Math.round(S.t))})`}"></i><strong>${P.t}</strong></button>`).join('') + `<p class="mo-ds">${(cielOn() && CIEL[S.p] || PARS[S.p]).s}</p>`;
       if (mob()) { const par = $('pars'), b = par.querySelector('[aria-pressed=true]'); if (b) { const pr = par.getBoundingClientRect(), br = b.getBoundingClientRect(), x = par.scrollLeft + br.left - pr.left - (pr.width - br.width) / 2;   // mobile : le ruban montre la carte choisie
         par.scrollTo({ left: Math.max(0, x), behavior: par.dataset.vu ? 'smooth' : 'auto' }); par.dataset.vu = 1; } }
