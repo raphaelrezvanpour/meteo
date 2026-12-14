@@ -2219,7 +2219,7 @@ const TEL_ED = ['07 68 17 10 35', 'tel:+33768171035'];   // téléphone de l'éd
 const LOGO_E = html`<svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="currentColor" stroke-width="2.400"/></svg>`;
 const LEGAL = [['mentions', 'Mentions légales'], ['sources', 'Sources et crédits'], ['confidentialite', 'Confidentialité et cookies']];
 // pages de confiance : texte dans seo/pages.json (« corps », le même que lit le serveur pour le texte sans JavaScript), sauf Fiabilité (chiffres mesurés, voir Fiab)
-const CONF = [['a-propos', 'Qui fait Embellie'], ['methode', 'Méthode'], ['fiabilite', 'Fiabilité'], ['contact', 'Contact']];
+const CONF = [['a-propos', 'Qui fait Embellie'], ['methode', 'Méthode'], ['contact', 'Contact']];
 const LEGAL_IDS = [...CONF, ...LEGAL].map(x => x[0]);
 const LK = (h, t) => html`<a href=${h} target="_blank" rel="noopener">${t}</a>`;
 // crédits obligatoires (Météo-France, ECMWF, EUMETSAT, EOX) : une ligne discrète, visible sur chaque page qui a un pied

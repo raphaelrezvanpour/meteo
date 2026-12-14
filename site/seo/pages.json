@@ -305,7 +305,7 @@
       "• plus la moitié de l’écart entre leurs quantités de pluie (en millimètres, compté au plus 6) ;",
       "• plus 0,8 quand les modèles sont en fort désaccord sur les nuages (plus de 50 points d’écart de couverture).",
       "On fait la moyenne sur la journée : moins de 1,7, le jour est **fiable** ; de 1,7 à 2,6, **moyen** (« assez incertain ») ; 2,6 ou plus, **incertain**.",
-      "Un jour « fiable » peut quand même se tromper si tous les modèles se trompent ensemble. Les erreurs réellement mesurées sont publiées sur la page [Fiabilité](/fiabilite)."
+      "Un jour « fiable » peut quand même se tromper si tous les modèles se trompent ensemble."
      ]
     ],
     [
@@ -317,6 +317,8 @@
    ]
   },
   "fiabilite": {
+   "facultatif": true,
+   "note_facultatif": "Retenue jusqu’à avoir 2 à 3 semaines de mesures (choix de Raph, 14/12/2026) : retirer « facultatif » et remettre Fiabilité dans CONF (app.js) et PIED (rendu.server.ts), et le lien de Méthode.",
    "chemin": "/fiabilite",
    "titre": "Fiabilité d’Embellie : nos erreurs mesurées",
    "description": "Les erreurs de nos prévisions, mesurées sur les relevés des stations de Météo-France : température et vent selon le délai, recalculées à chaque mise à jour.",
