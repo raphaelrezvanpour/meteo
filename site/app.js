@@ -1830,7 +1830,7 @@ const EMP = t => String(t).split(/<em>(.*?)<\/em>/).map((x, i) => i % 2 ? html`<
 // pages de suivi branchées depuis site/pages/*.js : chaque fichier enregistre une fabrique window.EMB_PAGES[nom] = E => Composant
 const EMB = { html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris, useMob, StTog, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvAnnee, SvCourbe, SvLecture, SvPlein, useW, useLecture, Bulle, ticks, sansChevauchement, svJour, SV_26, SV_HL, stJourAns, stOrd, bqDate, EMP,
   charge: nom => chargeSuivi(nom, true),   // relu à l'ouverture de la page, et partagé avec les nouvelles de l'accueil et de la page ville
-  ville: () => { const id = mem('ville', ''), v = id && V.find(x => x.id === id); return v && v.la != null ? { id: v.id, nom: v.n, la: v.la, lo: v.lo } : null; },   // ville courante du site (feux : « près de chez toi »), null sans ville
+  ville: () => { const id = mem('ville', ''), v = id && V.find(x => x.id === id); return v && v.la != null ? { id: v.id, nom: v.n, la: v.la, lo: v.lo, dep: (v.com && v.com.dep) || (v.cp ? (v.cp.slice(0, 2) === '20' ? (v.la < 42.3 ? '2A' : '2B') : v.cp.slice(0, 2)) : null) } : null; },   // ville courante du site (feux : « près de chez toi » ; crues : « ma zone », dep pour nappes et restrictions), null sans ville
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f };
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
 /* ---------- bandeau cookies (choix de Raph, comme sur Bande de rêveurs : traceur actif dès l'arrivée, refus possible) ----------
