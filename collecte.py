@@ -249,13 +249,18 @@ def semaine_run(la, lo, d, pas):
     """Niveaux de pression (isotherme 0 °C) : aux échéances multiples de 6 h, et toutes les 3 h de 33 à 78 h (jours affichés toutes les 3 h) ; interpolés entre deux ailleurs ; jamais bloquants."""
     t0 = time.time(); z = d.hour; u = lambda s, e, b=MIROIRS_IFS[0]: f'{b}/{d:%Y%m%d}/{z:02d}z/ifs/0p25/oper/{d:%Y%m%d}{z:02d}0000-{s}h-oper-fc.{e}'
     NR = [0, 0]; STOP = []   # requêtes faites, champs lus ; STOP : une échéance a échoué, les autres s'arrêtent vite
+    UN = {}   # unité de chaque champ, lue dans le GRIB (nuages : « % » ou « (0 - 1) »)
     def champs(s, E, b, o, suffixe):
         for G in plages(E):
             if STOP: raise RuntimeError('arrêt')
             a0, a1 = G[0]['_offset'], G[-1]['_offset'] + G[-1]['_length'] - 1
             q = requests.get(u(s, 'grib2', b), headers={'Range': f'bytes={a0}-{a1}'}, timeout=90); assert q.status_code == 206, q.status_code; NR[0] += 1
             for e in G:
-                g = ec.codes_new_from_message(q.content[e['_offset'] - a0: e['_offset'] - a0 + e['_length']]); v = ec.codes_get_values(g).reshape(721, 1440); ec.codes_release(g); NR[1] += 1
+                g = ec.codes_new_from_message(q.content[e['_offset'] - a0: e['_offset'] - a0 + e['_length']]); v = ec.codes_get_values(g).reshape(721, 1440); NR[1] += 1
+                if e['param'] not in UN:
+                    try: UN[e['param']] = str(ec.codes_get(g, 'units'))
+                    except Exception: UN[e['param']] = ''
+                ec.codes_release(g)
                 o[e['param'] + suffixe(e)] = map_coordinates(v, [(90 - la) / .25, ((lo + 180) % 360) / .25], order=1, mode='grid-wrap')
     def un(s):
         o = {}
@@ -292,12 +297,24 @@ def semaine_run(la, lo, d, pas):
     print('IFS :', NR[0], 'requêtes pour', NR[1], 'champs', flush=True)
     print('IFS', f'{d:%Y-%m-%d}', z, 'h', sorted(R[0][1]), 'en', round(time.time() - t0), 's', flush=True); F = lambda k, c: [[round(c(float(x)), 1) for x in o[k]] if k in o else None for _, o in R]; col = lambda a: [list(x) for x in zip(*a)] if a[0] is not None else None
     GN = ('10fg', '10fg3', 'max_10fg3', 'i10fg'); w = [[round(float(np.hypot(a, b)) * 3.6) for a, b in zip(o['10u'], o['10v'])] for _, o in R]; gs = [next((o[k] for k in GN if k in o), None) for _, o in R]
-    tc = 1 if max(o['tcc'].max() for _, o in R) > 1.5 else 100
+    def en_pct(k):
+        """Facteur qui met le champ de nuages k en % : d'après l'unité écrite dans le GRIB (« % » ou « (0 - 1) »), sinon d'après la plus forte valeur
+        de toute la série (toutes échéances, tous points : au-delà de 1,5, ce sont des %). Chaque champ est jugé à part (tcc, lcc, mcc, hcc)."""
+        un_ = UN.get(k, '').replace(' ', '').lower()
+        if '%' in un_ or 'percent' in un_: return 1
+        if un_ in ('(0-1)', '0-1', 'proportion', 'fraction'): return 100
+        return 1 if max(float(np.nanmax(o[k])) for _, o in R if k in o) > 1.5 else 100
+    tc = en_pct('tcc')
     # nébulosité : par étage quand IFS les donne, avec la même formule que l'heure par heure (nuages hauts comptés à 45 % : un ciel de cirrus n'est pas « couvert »)
+    # (corrigé le 14/12 : IFS donne ses nuages de 0 à 1 ; l'ancienne formule les divisait encore par 100, si bien qu'IFS voyait toujours un ciel clair, 0 à 2 %)
     if all(k in o for _, o in R for k in ('lcc', 'mcc', 'hcc')):
-        fr = lambda v: np.clip(np.asarray(v) * (100 / tc) / 100, 0, 1)
-        for _, o in R: o['c3'] = 100 * (1 - (1 - fr(o['lcc'])) * (1 - fr(o['mcc'])) * (1 - .45 * fr(o['hcc'])))
-        print('IFS : nébulosité par étage', flush=True)
+        f3 = {k: en_pct(k) for k in ('lcc', 'mcc', 'hcc')}
+        fr = lambda k, v: np.clip(np.asarray(v) * f3[k] / 100, 0, 1)
+        for _, o in R: o['c3'] = 100 * (1 - (1 - fr('lcc', o['lcc'])) * (1 - fr('mcc', o['mcc'])) * (1 - .45 * fr('hcc', o['hcc'])))
+        # contrôle : la nébulosité par étage doit suivre la couverture totale d'IFS (un peu en dessous : les cirrus comptent moins)
+        m3, mt = np.mean([o['c3'] for _, o in R]), np.mean([np.clip(o['tcc'] * tc, 0, 100) for _, o in R])
+        print('IFS : nébulosité par étage (unités', ', '.join(f'{k} {UN.get(k) or "?"}' for k in ('tcc', 'lcc', 'mcc', 'hcc')), ') : moyenne', round(float(m3)), '% ; couverture totale', round(float(mt)), '%', flush=True)
+        if mt > 10 and m3 < mt / 4: print('IFS : ATTENTION, nébulosité par étage bien plus faible que la couverture totale : unités à vérifier', flush=True)
     cle = 'c3' if 'c3' in R[0][1] else 'tcc'
     # ensoleillement de chaque pas (part du pas au soleil, en %) : rayonnement reçu IFS / ciel clair (formule de Haurwitz), réglage vérifié sur 150 stations
     # (597 jours-stations, 10-13/12/2026, échéances 3 à 24 h) : (kc - 0,5) / 0,4 borné à [0, 1], fois la part du pas où le soleil dépasse 4°
