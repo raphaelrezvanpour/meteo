@@ -174,8 +174,8 @@ def grille(G, a0, FREQ, CACHE, d0, fwd, log):
 GMASI = 'https://coastwatch.noaa.gov/pub/smcd/emb/snow/gmasi_enterprise_2km_operational'
 REG_SUD = [('andes', 'Andes et Patagonie', -60, -10, -82, -34), ('afrique', 'Afrique australe', -36, -15, 10, 42),
            ('australie', 'Australie', -45, -10, 112, 155), ('nz', 'Nouvelle-Zélande', -48, -33, 165, 179.99)]
-# carte polaire du Sud : l'Afrique en haut, l'Amérique du Sud à gauche, l'Australie à droite ; bord du carré à 15° S au milieu des côtés
-LON_SUD, BORD_SUD = 20.0, 15.0
+# carte polaire du Sud : l'Afrique en haut, l'Amérique du Sud à gauche, l'Australie à droite ; bord du carré à l'équateur au milieu des côtés (neiges des Andes du Pérou et de l'Équateur comprises)
+LON_SUD, BORD_SUD = 20.0, 0.5
 R_T, LATS = 6371.228, math.radians(60.0)
 def _rho(lat): return R_T * (1 + math.sin(LATS)) * np.tan(np.pi / 4 - np.radians(np.abs(lat)) / 2)
 def _lat(rho): return -np.degrees(np.pi / 2 - 2 * np.arctan(rho / (R_T * (1 + math.sin(LATS)))))
@@ -183,7 +183,7 @@ def pos_sud(la, lo):
     """position (en % de l'image carrée) d'un point de l'hémisphère Sud"""
     hs = _rho(BORD_SUD); r = _rho(la); t = np.radians(lo - LON_SUD)
     return round(float((r * np.sin(t) + hs) / (2 * hs) * 100), 1), round(float((hs - r * np.cos(t)) / (2 * hs) * 100), 1)
-ETIQ_SUD = {'Antarctique': (-80, 40, 'terre'), 'Andes': (-30, -70, 'terre'), 'Patagonie': (-47, -70, 'terre'), 'Afrique australe': (-27, 26, 'terre'),
+ETIQ_SUD = {'Antarctique': (-80, 40, 'terre'), 'Andes': (-30, -70, 'terre'), 'Pérou': (-10, -75.5, 'terre'), 'Patagonie': (-47, -70, 'terre'), 'Afrique australe': (-27, 26, 'terre'),
             'Madagascar': (-19, 46.5, 'terre'), 'La Réunion': (-21.1, 55.5, 'terre'), 'Kerguelen': (-49.3, 69.5, 'terre'), 'Australie': (-25, 134, 'terre'),
             'Nouvelle-Zélande': (-43.5, 171, 'terre'), 'Nouvelle-Calédonie': (-21.3, 165.5, 'terre'), 'Pôle Sud': (-90, 0, 'pole')}
 def rendu_sud(n, A, neige, glace, eau):
@@ -199,10 +199,10 @@ def rendu_sud(n, A, neige, glace, eau):
     img[np.isin(v, neige)] = rgb('#F4F8FC')
     im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).convert('RGBA')
     ov = Image.new('RGBA', im.size, (0, 0, 0, 0)); dg = ImageDraw.Draw(ov); sc = n / (2 * hs); m = n / 2; wl = max(1, round(n / 700)); col = (200, 214, 235, 46)
-    for L in (30, 45, 60, 75):
+    for L in (15, 30, 45, 60, 75):
         rr = float(_rho(L)) * sc; dg.ellipse([m - rr, m - rr, m + rr, m + rr], outline=col, width=wl)
     for M_ in range(0, 360, 30):
-        a = math.radians(M_ - LON_SUD); r1, r2 = float(_rho(84)) * sc, float(_rho(20)) * sc
+        a = math.radians(M_ - LON_SUD); r1, r2 = float(_rho(84)) * sc, float(_rho(5)) * sc
         dg.line([(m + r1 * math.sin(a), m - r1 * math.cos(a)), (m + r2 * math.sin(a), m - r2 * math.cos(a))], fill=col, width=wl)
     return Image.alpha_composite(im, ov).convert('RGB')
 

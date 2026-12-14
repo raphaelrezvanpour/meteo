@@ -36,7 +36,7 @@
   // ---- projections des cartes (mêmes réglages que le calcul : outils/neige.py pos() et outils/neige_monde.py pos_sud())
   const rho = la => Math.tan(Math.PI / 4 - Math.abs(la) * Math.PI / 360);
   const posN = (la, lo) => { const hs = rho(20), r = rho(la), t = (lo - 10) * Math.PI / 180; return [(r * Math.sin(t) + hs) / (2 * hs), (hs + r * Math.cos(t)) / (2 * hs)]; };
-  const posS = (la, lo) => { const hs = rho(15), r = rho(la), t = (lo - 20) * Math.PI / 180; return [(r * Math.sin(t) + hs) / (2 * hs), (hs - r * Math.cos(t)) / (2 * hs)]; };
+  const posS = (la, lo) => { const hs = rho(.5), r = rho(la), t = (lo - 20) * Math.PI / 180; return [(r * Math.sin(t) + hs) / (2 * hs), (hs - r * Math.cos(t)) / (2 * hs)]; };
   // case de la grille IMS (outils/neige.py, classe Grille) qui contient un point ; octet : classe du jour (0-4) + 8 × jours enneigés sur 7 + 64 si d'habitude enneigée
   const caseIMS = (Gr, la, lo) => { if (!Gr || !Gr.grille || !Gr.boites) return null; const g = Gr.grille, R = 6371.228 * (1 + Math.sin(Math.PI / 3)) * Math.tan(Math.PI / 4 - la * Math.PI / 360), t = (lo - g.lon0) * Math.PI / 180;
     const x = R * Math.sin(t), y = -R * Math.cos(t), m = (g.n - 1) / 2; let c = x / (g.cell * (g.mi ? -1 : 1)) + m, r = m - y / g.cell; if (g.fl) r = g.n - 1 - r; r = Math.round(r); c = Math.round(c);
@@ -68,7 +68,7 @@
   // ---- CSS de la page (préfixe nv- ; la carte qu'on déplace et qu'on zoome reprend les règles de la page Cyclones)
   const CSS = `.nv{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0B1A33;color:#fff}
 .nv-map{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#132A50 0%,#0B1A33 60%,#081328 100%)}
-.nv-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.nv-ge:active{cursor:grabbing}.nv-ws{position:absolute;inset:0;overflow:hidden}.nv-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}
+.nv-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.nv-ge:active{cursor:grabbing}.nv-ws{position:absolute;inset:0;overflow:hidden}.nv-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 64%,transparent 71%);mask-image:radial-gradient(circle at 50% 50%,#000 64%,transparent 71%)}
 .nv-gr{position:absolute;left:0;right:0;top:0;height:300px;background:linear-gradient(180deg,rgba(8,16,33,.94) 0%,rgba(8,16,33,.8) 36%,rgba(8,16,33,.38) 70%,rgba(8,16,33,0));pointer-events:none;z-index:1}
 .nv-top{position:absolute;z-index:2;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start}.nv-top>*{pointer-events:auto}
 .nv-ti h1{margin:0;color:#fff;font-size:40px;line-height:1.05;letter-spacing:-.02em}.nv-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
@@ -77,7 +77,7 @@
 .nv-sw{display:flex;gap:8px;flex-wrap:wrap}.nv-sw button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.nv-sw em{font-style:normal;font-weight:500;color:#C8D2E2;font-size:12.5px;font-variant-numeric:tabular-nums}.nv-sw button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}.nv-sw button[aria-pressed=true] em{color:#5B6680}.nv-sw i{display:block;width:10px;height:10px;border-radius:50%;background:#FFD45A;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
 .nv-pn{position:absolute;right:max(16px,calc((100vw - 1240px)/2));top:18px;width:390px;max-height:calc(100% - 76px);z-index:2;background:#fff;color:#13224A;border-radius:16px;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.28)}
 .nv-sb{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;padding:9px max(16px,calc((100vw - 1240px)/2));background:rgba(9,18,36,.86);color:#C8D2E2;font-size:12.5px;min-height:26px}
-.nv-lg{display:inline-flex;align-items:center;gap:7px}.nv-lg i{display:inline-block;width:20px;height:9px;border-radius:2px;outline:1px solid rgba(255,255,255,.3)}.nv-lg i.nv-bord{height:2.5px;outline:0;background:#F5B841}.nv-lg i.nv-moi{width:11px;height:11px;border-radius:50%;background:#FFD45A;outline:0;box-shadow:0 0 0 2px #fff}.nv-cr{color:#8E9AB0;margin-left:auto}
+.nv-lg{display:inline-flex;align-items:center;gap:7px}.nv-lg i{display:inline-block;width:20px;height:9px;border-radius:2px;outline:1px solid rgba(255,255,255,.3)}.nv-lg i.nv-bord{height:2.5px;outline:0;background:#F5B841}.nv-lg i.nv-moii{width:10px;height:10px;border-radius:50%;background:#FFD45A;outline:0;box-shadow:0 0 0 2px #fff}.nv-cr{color:#8E9AB0;margin-left:auto}
 .nv-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.nv-ob,.nv-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .nv-ob{width:36px;padding:0}.nv-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.nv-ob:hover,.nv-ens:hover{background:rgba(25,40,70,.92)}
 .nv-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
@@ -305,7 +305,7 @@
     // zone visible (rien de posé dessus) : sur ordinateur, à gauche de la fiche et au-dessus du bandeau ; sur mobile, entre le titre et le ruban
     const zv = mob ? [0, hautT, Wv, Hm - TIROIR - RUB - 16] : [0, 0, Wv - DROITE, Hm - BAND];
     const titreB = !mob && boite ? boite.b : 0;
-    const Sz = Math.round(mob ? Math.min(Wv - 6, zv[3] - zv[1] - 4) : Math.min(zv[3] - zv[1] - 16, zv[2] - zv[0] - 40));
+    const Sz = Math.round(mob ? Math.min(Wv * 1.2, zv[3] - zv[1] - 4) : Math.min(zv[3] - zv[1] - 16, zv[2] - zv[0] - 40));
     const cx0 = mob ? Wv / 2 : Math.max(Sz / 2 + 10, Math.min((zv[2] - zv[0]) / 2 + 90, zv[2] - Sz / 2 - 10)), cy0 = mob ? (zv[1] + zv[3]) / 2 : Math.max((zv[1] + zv[3]) / 2, titreB > 0 ? Math.min(zv[3] - Sz / 2 - 6, (zv[1] + zv[3]) / 2 + 10) : 0);
     const l0 = cx0 - Sz / 2, t0 = cy0 - Sz / 2, vcx = (zv[0] + zv[2]) / 2, vcy = (zv[1] + zv[3]) / 2;
     // bornes : de la vue d'ensemble à ×8 ; le centre de la zone visible reste toujours sur la carte (on peut amener n'importe quel point sous les yeux)
@@ -368,7 +368,7 @@
       <p class="nv-src">Carte NOAA/NESDIS GMASI (cases de 2${NB}km), d’après les satellites ; surfaces ${S.calcul === 'noaa' ? 'publiées par la NOAA avec la carte' : 'calculées par Embellie sur cette carte'}.</p></div>`;
     const fiche = h === 'S' ? ficheS : ficheN;
     const legende = h === 'S' ? html`<span class="nv-lg"><i style="background:#F4F8FC"></i>neige au sol</span><span class="nv-lg"><i style="background:#4A6286"></i>glace de mer</span><span class="nv-lg"><i style="background:#33415C"></i>terre sans neige</span>`
-      : html`<span class="nv-lg"><i style="background:#F4F8FC"></i>neige au sol</span><span class="nv-lg"><i style="background:#415A7A"></i>glace de mer</span><span class="nv-lg"><i style="background:#33415C"></i>terre sans neige</span><span class="nv-lg"><i class="nv-bord"></i>bord habituel de la neige</span>${moiP && html`<span class="nv-lg"><i class="nv-moi"></i>${vi.nom}</span>`}`;
+      : html`<span class="nv-lg"><i style="background:#F4F8FC"></i>neige au sol</span><span class="nv-lg"><i style="background:#415A7A"></i>glace de mer</span><span class="nv-lg"><i style="background:#33415C"></i>terre sans neige</span><span class="nv-lg"><i class="nv-bord"></i>bord habituel de la neige</span>${moiP && html`<span class="nv-lg"><i class="nv-moii"></i>${vi.nom}</span>`}`;
     const credit = h === 'S' ? 'Crédit : NOAA/NESDIS GMASI' : 'Crédit : NOAA/NSIDC IMS';
     const haut = mob ? html`<section class="nv nv-m" style="margin-top:-16px">
         <div class="nv-map" style=${`height:${Hm}px`}>${carte}<div class="nv-gr"></div><div class="nv-top" ref=${topR}>${titre}${verdict}</div>
@@ -394,7 +394,7 @@
         ${!F.ims && J.grille && html`<p class="nv-src">Carte satellite : ${F.vi.nom} est hors des zones détaillées (Europe de l’Ouest, Québec et Acadie, Maghreb).</p>`}
         ${!J.grille && html`<div class="nv-na">Carte satellite autour de ta ville : données indisponibles au dernier calcul.</div>`}</div>
       <div><p class="nv-lab2" style="margin-bottom:4px">Hauteurs mesurées à moins de 25${NB}km</p>
-        ${F.pres.length ? html`<${Stations} L=${F.pres}/><p class="nv-src" style="margin-top:6px">Bâtons : hauteur chaque jour sur les 8 derniers jours (case grise : pas de mesure ce jour-là). ${F.pres.some(s => s.src === 'mf') ? 'Météo-France : le calcul garde une mesure par jour depuis le 14 décembre 2026, l’évolution sur 7 jours se complète jour après jour.' : ''}</p>`
+        ${F.pres.length ? html`<${Stations} L=${F.pres}/><p class="nv-src" style="margin-top:6px">Bâtons : hauteur chaque jour sur les 8 derniers jours (case grise : pas de mesure ce jour-là). ${F.pres.some(s => s.src === 'mf') ? 'Météo-France : le calcul garde une mesure par jour, l’évolution sur 7 jours se complète jour après jour.' : ''}</p>`
           : html`<p class="nv-ph" style="font-size:13.5px">${M ? 'Aucune station de nos sources ne mesure la neige à moins de 25 km.' : 'Stations de mesure : données indisponibles au dernier calcul.'}</p>`}</div></div></${StBloc}></div>`;
 
     // ---------- la saison en chiffres (Nord) et le Sud ----------
