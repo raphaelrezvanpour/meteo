@@ -19,7 +19,7 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
      "sens": "petite",                 // "petite" : r compté depuis la plus faible ; "grande" : depuis la plus forte
      "phrase": "La neige couvre 37,5 millions de km² …",
      "une": "La neige gagne la Scandinavie",          // phrase courte du jour (une ligne)
-     "carte": "N.webp", "carte_hd": "N_hd.webp",       // carré 760 px / 1400 px, projection polaire, Europe en bas
+     "carte": "N.webp", "carte_hd": "N_hd.webp", "carte_nu": "N_nu_hd.webp",   // carré 760 px / 1400 px, projection polaire, Europe en bas ; carte_nu : sans le trait du bord habituel (repères masqués)
      "anim": ["N_20261111.webp", "…", "N_20261210.webp"],   // 30 derniers jours, 400 px, du plus ancien au plus récent
      "note": {"txt": "Nouveau aujourd’hui : la neige gagne la Scandinavie", "x": 55.2, "y": 70.1, "la": 63.0, "lo": 15.0},
      "neuf": [{"t": "Europe : +64 000 km² de neige en un jour", "x": "9,9 millions de km² enneigés", "c": "#2563C9"}],
@@ -51,7 +51,16 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
  },
  "sud": null,                           // texte d'explication seulement si S est null
  "montagnes": {"fichier": "montagnes.json", "sources": ["eccc", "mf", "slf"], "erreurs": []},   // résumé ; le détail est dans montagnes.json
- "grille": {"fichier": "montagnes.json"},                                                       // null si la grille n'a pas pu être faite
+ "grille": {"fichier": "montagnes.json"},
+ "epaisseur": {                          // couche « Épaisseur » : estimations de modèles, jamais des mesures (null si IFS indisponible)
+   "src": "ECMWF IFS 0,25°", "run": "2026-12-14T00Z",
+   "N": {"carte": "EN_p000.webp", "carte_hd": "EN_hd.webp", "carte_zoom": "EN_zoom.webp",   // 760 / 1 400 / 2 800 px, même projection que N.webp
+         "anim": [{"f": "EN_p000.webp", "h": 0, "t": "2026-12-14T00Z"}, …]},                // analyse puis prévision jour par jour jusqu'à +240 h
+   "S": {… même chose, projection de S.webp …},
+   "detail": {"src": "DWD ICON-D2 2,2 km", "run": "2026-12-14T09:00", "carte": "EN_d2.webp",   // image RGBA, transparente hors du domaine d'ICON-D2
+              "box": [x0, y0, x1, y1], "taille": [1485, 1262]},                              // place dans le carré Nord, en fractions (0-1)
+   "verif": {"ifs": {"1 000 à 2 000 m": {"n": 151, "ecart_moyen": 32, "biais": 16, "obs_moy": 34, "mod_moy": 50}, …}, "icon_d2": {…}}},   // modèle − stations, le jour même
+   // échelle (cm → couleur), log de 1 à 400 cm : EP_STOPS dans outils/neige_monde.py et EPS dans site/pages/neige.js ; gris #8E9DB4 = calottes et glaciers (sd ≥ 9 m d'eau)                                                       // null si la grille n'a pas pu être faite
  "sources": "…"}
 ```
 
