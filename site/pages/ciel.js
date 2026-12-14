@@ -166,30 +166,35 @@
   // carte du ciel vers le sud (azimut 90° à 270°, hauteur 0 à 75°), même dessin que ciel.py (carte_ciel), pour le lieu et l'instant donnés
   const precJ2000 = (ra, de, T) => { const zt = (2306.2181 * T + .30188 * T * T) / 3600, zz = (2306.2181 * T + 1.09468 * T * T) / 3600, th = (2004.3109 * T - .42665 * T * T) / 3600;
     const A = cs(de) * sn(ra + zt), B = cs(th) * cs(de) * cs(ra + zt) - sn(th) * sn(de), C = sn(th) * cs(de) * cs(ra + zt) + cs(th) * sn(de); return [n360(Math.atan2(A, B) / RD + zz), Math.asin(C) / RD]; };
+  // dessin en vectoriel (peint(g, z) dans le repère 1600 × 760, z = zoom de la carte : étoiles et textes grossissent moins vite que la carte) : net à tous les zooms
   function carteCiel(AJ, la, lo, t, planetes, angle) {
     const W = 1600, H = 760, AZ0 = 90, AZ1 = 270, ALT1 = 75, sol = 70, xy = (az, alt) => [(az - AZ0) / (AZ1 - AZ0) * W, (H - sol) - alt / ALT1 * (H - sol)];
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-    g.fillStyle = 'rgb(17,26,56)'; g.fillRect(0, 0, W, H);
     const T = jdT(t), pos = {};
     for (const [h, ra, de, mg] of AJ.etoiles || []) { const [r, d] = precJ2000(ra, de, T); pos[h] = [...eqAz(r, d, t, la, lo).reverse(), mg]; }   // [az, alt, mag]
-    g.strokeStyle = 'rgb(70,88,140)'; g.lineWidth = 1;
+    const traits = [];
     for (const [a, b] of AJ.lignes || []) { const p = pos[a], q = pos[b]; if (!p || !q || p[1] < 0 || q[1] < 0 || !(AZ0 - 10 < p[0] && p[0] < AZ1 + 10 && AZ0 - 10 < q[0] && q[0] < AZ1 + 10) || Math.abs(p[0] - q[0]) > 60) continue;
-      g.beginPath(); g.moveTo(...xy(p[0], p[1])); g.lineTo(...xy(q[0], q[1])); g.stroke(); }
-    for (const h in pos) { const [z, a, mg] = pos[h]; if (a < 0 || z < AZ0 || z > AZ1) continue; const [x, y] = xy(z, a), r = Math.max(1.2, (5.2 - mg) * 1.25) / 2, c = Math.round(Math.max(120, Math.min(255, 300 - mg * 35)));
-      g.fillStyle = `rgb(${c},${c},${Math.min(255, c + 10)})`; g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); g.fill(); }
-    const lab = [];
+      traits.push([...xy(p[0], p[1]), ...xy(q[0], q[1])]); }
+    const etoiles = [];
+    for (const h in pos) { const [z, a, mg] = pos[h]; if (a < 0 || z < AZ0 || z > AZ1) continue; const [x, y] = xy(z, a), c = Math.round(Math.max(120, Math.min(255, 300 - mg * 35)));
+      etoiles.push([x, y, Math.max(1.2, (5.2 - mg) * 1.25) / 2, `rgb(${c},${c},${Math.min(255, c + 10)})`]); }
+    const lab = [], pla = [];
     for (const p of planetes || []) { if (!p.visible) continue; const [r, d] = planeteRD(p.nom, t), [a, z] = eqAz(r, d, t, la, lo); if (a < 0 || z < AZ0 || z > AZ1) continue;
-      const [x, y] = xy(z, a); g.fillStyle = 'rgb(255,214,120)'; g.beginPath(); g.arc(x, y, 7, 0, 2 * Math.PI); g.fill(); lab.push({ nom: p.nom, x: x / W, y: y / H, type: 'planete' }); }
-    const [ma, mz] = luneAlt(t, la, lo);
-    if (ma > 0 && mz >= AZ0 && mz <= AZ1) { const [x, y] = xy(mz, ma), R = 22, k = cs(angle || 0), cr = (angle || 0) < 180;
-      g.fillStyle = 'rgb(52,62,96)'; g.beginPath(); g.arc(x, y, R, 0, 2 * Math.PI); g.fill();
-      const P = []; for (let i = 0; i <= 180; i += 6) { const t_ = (i - 90) * RD, yy = y + R * Math.sin(t_); P.push([x + (cr ? 1 : -1) * R * Math.cos(t_), yy, x + (cr ? 1 : -1) * k * R * Math.cos(t_)]); }
-      g.fillStyle = 'rgb(246,240,214)'; g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); P.slice().reverse().forEach(p => g.lineTo(p[2], p[1])); g.closePath(); g.fill();
-      lab.push({ nom: 'Lune', x: x / W, y: y / H, type: 'lune' }); }
-    const y0 = H - sol; g.fillStyle = 'rgb(12,18,36)'; g.beginPath(); g.moveTo(0, y0); for (let x = 0; x <= W; x += 20) g.lineTo(x, y0 - (12 + 9 * Math.sin(x / 37) + 6 * Math.sin(x / 13))); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fill();
-    g.fillStyle = 'rgb(201,210,224)'; g.font = 'bold 15px Geist,system-ui,sans-serif';
-    for (const [az, n] of [[90, 'Est'], [135, 'Sud-Est'], [180, 'Sud'], [225, 'Sud-Ouest'], [270, 'Ouest']]) { const w = g.measureText(n).width, x = Math.min(Math.max(xy(az, 0)[0] - w / 2, 8), W - w - 8); g.fillText(n, x, H - 34 + 13); }
-    return { cv, etiquettes: lab, taille: [W, H] };
+      const [x, y] = xy(z, a); pla.push([x, y]); lab.push({ nom: p.nom, x: x / W, y: y / H, type: 'planete' }); }
+    const [ma, mz] = luneAlt(t, la, lo); let lune = null;
+    if (ma > 0 && mz >= AZ0 && mz <= AZ1) { const [x, y] = xy(mz, ma); lune = [x, y]; lab.push({ nom: 'Lune', x: x / W, y: y / H, type: 'lune' }); }
+    const peint = (g, z = 1) => { const k = 1 / Math.sqrt(z), u = 1 / z;   // k : taille des astres (×√zoom à l'écran) ; u : un pixel d'écran
+      g.fillStyle = 'rgb(17,26,56)'; g.fillRect(0, 0, W, H);
+      g.strokeStyle = 'rgb(70,88,140)'; g.lineWidth = u; g.beginPath(); for (const [a, b, c, d] of traits) { g.moveTo(a, b); g.lineTo(c, d); } g.stroke();
+      for (const [x, y, r, c] of etoiles) { g.fillStyle = c; g.beginPath(); g.arc(x, y, Math.max(r * k, .7 * u), 0, 2 * Math.PI); g.fill(); }
+      g.fillStyle = 'rgb(255,214,120)'; for (const [x, y] of pla) { g.beginPath(); g.arc(x, y, 7 * k, 0, 2 * Math.PI); g.fill(); }
+      if (lune) { const [x, y] = lune, R = 22 * k, kc = cs(angle || 0), cr = (angle || 0) < 180;
+        g.fillStyle = 'rgb(52,62,96)'; g.beginPath(); g.arc(x, y, R, 0, 2 * Math.PI); g.fill();
+        const P = []; for (let i = 0; i <= 180; i += 6) { const t_ = (i - 90) * RD, yy = y + R * Math.sin(t_); P.push([x + (cr ? 1 : -1) * R * Math.cos(t_), yy, x + (cr ? 1 : -1) * kc * R * Math.cos(t_)]); }
+        g.fillStyle = 'rgb(246,240,214)'; g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); P.slice().reverse().forEach(p => g.lineTo(p[2], p[1])); g.closePath(); g.fill(); }
+      const y0 = H - sol; g.fillStyle = 'rgb(12,18,36)'; g.beginPath(); g.moveTo(0, y0); for (let x = 0; x <= W; x += 20) g.lineTo(x, y0 - (12 + 9 * Math.sin(x / 37) + 6 * Math.sin(x / 13))); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fill();
+      g.fillStyle = 'rgb(201,210,224)'; g.font = `bold ${(15 * k).toFixed(2)}px Geist,system-ui,sans-serif`;
+      for (const [az, n] of [[90, 'Est'], [135, 'Sud-Est'], [180, 'Sud'], [225, 'Sud-Ouest'], [270, 'Ouest']]) { const w = g.measureText(n).width, x = Math.min(Math.max(xy(az, 0)[0] - w / 2, 8), W - w - 8); g.fillText(n, x, H - 34 + 13); } };
+    return { peint, etiquettes: lab, taille: [W, H] };
   }
   // </astro2>
   const INK = '#13224A', MU = '#5D6578', ORANGE = '#E0700F';
@@ -241,10 +246,53 @@
     ['Qu’est-ce que la nuit noire ?', 'Le moment où le Soleil est assez bas sous l’horizon (18°) pour que le ciel ne garde plus aucune lueur : c’est là qu’on voit le plus d’étoiles.'],
     ['Comment voir la Station spatiale ?', 'Pas besoin d’instrument : elle passe comme une étoile très brillante qui avance sans clignoter, en quelques minutes, juste après le coucher ou avant le lever du Soleil.'],
     ['D’où viennent les données ?', `${pourVille ? 'Tout est calculé pour ta ville dans la page : heures du Soleil, de la Lune et des planètes, passages de la Station spatiale (sa position vient de son orbite publiée par CelesTrak, calculée par Embellie), éclipses et carte du ciel (positions JPL, catalogue Hipparcos).' : `Les heures du Soleil, de la Lune et des planètes sont calculées pour ta ville dans la page ; les éclipses, les passages de la Station spatiale et la carte du ciel le sont pour ${J.ville_ref || 'Paris'} (positions JPL, catalogue Hipparcos, orbites CelesTrak).`} Sans ville choisie, les calculs sont faits pour Paris. Nuages : prévision ${srcN || 'du site'}, la même pour la carte, les villes et ta ville.`]];
+  // >>> kit carte nette (copie identique dans vagues, ciel, aurores) : terres vectorielles (img/seismes-fond.json, Natural Earth 1:50 m, déjà utilisé par Séismes)
+  // et images de la carte peintes dans un canevas à la densité réelle de l'écran : nettes à tous les zooms ; l'animation passe d'une image à la suivante
+  // par un fondu continu, redessiné à chaque image de l'écran (~60 i/s, comme la carte radar de l'accueil), et ne part qu'une fois les images chargées
+  const KN = window.EMB_KN || (window.EMB_KN = (() => {
+    let FP = null, PL = null; const CH = new Map(), IM = new Map();
+    // terres : polygones décodés une fois en degrés [lo, la, lo, la…], avec leur cadre b = [lo0, la0, lo1, la1]
+    const fond = () => FP || (FP = fetch('img/seismes-fond.json').then(r => { if (!r.ok) throw new Error('fond ' + r.status); return r.json(); }).then(F => { const u = F.unite || .01;
+      PL = (F.terre || []).map(a => { const o = new Float32Array(a.length); let x = 0, y = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (let i = 0; i + 1 < a.length; i += 2) { x += a[i]; y += a[i + 1]; const lo = x * u, la = y * u; o[i] = lo; o[i + 1] = la; if (lo < x0) x0 = lo; if (lo > x1) x1 = lo; if (la < y0) y0 = la; if (la > y1) y1 = la; }
+        o.b = [x0, y0, x1, y1]; return o; }); return PL; }).catch(e => { FP = null; throw e; }));
+    // chemin des terres dans le repère de base de la carte (P(lo, la) → [x, y] en pixels de l'image d'origine), gardé en mémoire sous « cle » ;
+    // cen (cartes en longitude/latitude) : chaque contour est déroulé au passage de 180° (Russie, Fidji…) puis ramené au plus près de la longitude cen ;
+    // garde(b) : le contour de cadre b = [lo0, la0, lo1, la1] (après déroulage) touche-t-il la carte ?
+    const chemin = (cle, P, garde, cen) => { if (!PL) return null; let c = CH.get(cle); if (c) return c; c = new Path2D();
+      for (const o of PL) { const n = o.length >> 1, xs = new Float32Array(n); let ac = 0, x0 = 1e9, x1 = -1e9;
+        for (let i = 0; i < n; i++) { let lo = o[2 * i]; if (cen != null && i) { const dl = lo - o[2 * i - 2]; if (dl > 180) ac -= 360; else if (dl < -180) ac += 360; } lo += ac; xs[i] = lo; if (lo < x0) x0 = lo; if (lo > x1) x1 = lo; }
+        const k = cen == null ? 0 : Math.round((cen - (x0 + x1) / 2) / 360) * 360;
+        if (garde && !garde([x0 + k, o.b[1], x1 + k, o.b[3]])) continue;
+        for (let i = 0; i < n; i++) { const q = P(xs[i] + k, o[2 * i + 1]); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } c.closePath(); }
+      CH.set(cle, c); return c; };
+    // images : chargées et décodées une fois ; e.ok (prête), e.ko (introuvable) ; quand elle arrive, les fonctions de e.cb sont appelées (on redessine)
+    const img = u => { let e = IM.get(u); if (e) return e; e = { im: new Image(), ok: false, ko: false, cb: new Set() };
+      e.p = new Promise(res => { e.im.onload = () => { const fin = () => { e.ok = true; res(e); e.cb.forEach(f => f()); e.cb.clear(); }; e.im.decode ? e.im.decode().then(fin, fin) : fin(); };
+        e.im.onerror = () => { e.ko = true; res(e); e.cb.forEach(f => f()); e.cb.clear(); }; });
+      e.im.decoding = 'async'; e.im.src = u; IM.set(u, e); return e; };
+    // canevas à la taille W × H (css) et à la densité de l'écran (jusqu'à 3) ; renvoie le contexte, repère en pixels css
+    const toile = (cv, W, H) => { const r = Math.min(3, window.devicePixelRatio || 1), w = Math.max(1, Math.round(W * r)), h = Math.max(1, Math.round(H * r));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H);
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.r = r; cv._n = (cv._n || 0) + 1; return g; };
+    // terres peintes sur la carte (remplissage, trait de côte d'épaisseur constante) ; garder (vue fixe, pendant l'animation) : copie gardée et recollée telle quelle
+    const terres = (g, M, PT, sc, x, y, W, H, garder, st) => { const r = g.r, k = `${x.toFixed(2)}|${y.toFixed(2)}|${sc.toFixed(5)}|${W}|${H}|${r}|${st.f}`;
+      if (M.tc && M.tc.k === k) { g.drawImage(M.tc.cv, 0, 0, W, H); return; }
+      const peint = q => { q.setTransform(r * sc, 0, 0, r * sc, r * x, r * y); if (st.f) { q.fillStyle = st.f; q.fill(PT, 'evenodd'); } if (st.c) { q.lineJoin = 'round'; q.lineWidth = (st.w || 1) / sc; q.strokeStyle = st.c; q.stroke(PT); } q.setTransform(r, 0, 0, r, 0, 0); };
+      if (!garder) { peint(g); return; }
+      const cv = (M.tc && M.tc.cv) || document.createElement('canvas'); cv.width = Math.round(W * r); cv.height = Math.round(H * r); peint(cv.getContext('2d')); M.tc = { k, cv }; g.drawImage(cv, 0, 0, W, H); };
+    return { fond, chemin, img, toile, terres };
+  })());
+  const useLE = (window.htmPreact && window.htmPreact.useLayoutEffect) || useEffect;
+  // le canevas de la carte : M.dessine() est appelé après chaque rendu (déplacement, zoom) ; pendant l'animation, la boucle l'appelle à chaque image de l'écran
+  function Toile({ M, W, H }) { const c = useRef(null); M.cv = c; useLE(() => { if (M.dessine) M.dessine(); }); useEffect(() => () => { if (M.cv === c) M.cv = null; }, []);
+    return html`<canvas ref=${c} aria-hidden="true" style=${`position:absolute;left:0;top:0;width:${W}px;height:${H}px;pointer-events:none`}></canvas>`; }
+  // <<< kit carte nette
+
   // ---------- déplacement et zoom de la carte du haut : code de la page Cyclones (site/pages/cyclones.js, Geste), classes renommées ci3- ----------
   const PINCE = 'emb-ci-pince';   // déjà zoomé une fois : l'aide « Pincez pour zoomer » ne revient plus
   const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
-  function Geste({ v0, borne, mob, rendu, outils }) {
+  function Geste({ v0, borne, mob, rendu, outils, extra }) {
     const { useRef } = E, [v, setV] = useState(() => borne(v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
     const pose = (n, net) => { const b = borne(n), g = G.current; vr.current = b; if (net) { cancelAnimationFrame(g.raf); g.raf = 0; setV(b); return; } if (!g.raf) g.raf = requestAnimationFrame(() => { g.raf = 0; setV(vr.current); }); };
     const zoomA = (f, px, py, net) => { const a = vr.current, s = borne({ ...a, s: a.s * f }).s; pose({ s, x: px - (px - a.x) * s / a.s, y: py - (py - a.y) * s / a.s }, net); };
@@ -280,7 +328,7 @@
     const r0 = () => { const r = el.current.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
     const bt = (lab, d, f) => html`<button type="button" class="ci3-ob" aria-label=${lab} title=${lab} onClick=${f}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d=${d}/></svg></button>`;
     return html`<div class="ci3-ge" ref=${el} style=${`touch-action:${zoome ? 'none' : 'pan-y'}`} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onLostPointerCapture=${up}>${rendu(v)}</div>
-      <div class="ci3-ou" style=${outils}>${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
+      <div class="ci3-ou" style=${outils}>${extra}${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
         ${libre ? html`<button type="button" class="ci3-ens" onClick=${() => pose(v0, true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vue d’ensemble</button>`
           : mob && !deja && html`<span class="ci3-ai">Pincez pour zoomer</span>`}</div>
       ${aide && html`<div class="ci3-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
@@ -303,6 +351,7 @@
 .ci3-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.ci3-ge:active{cursor:grabbing}.ci3-ge img{-webkit-user-drag:none}
 .ci3-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.ci3-ob,.ci3-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .ci3-ob{width:36px;padding:0}.ci3-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.ci3-ob:hover,.ci3-ens:hover{background:rgba(25,40,70,.92)}
+.ci3-ens.ci3-rp{padding:0 12px 0 10px}.ci3-ens.ci3-rp[aria-checked=true]{background:#fff;color:#13224A;border-color:#fff}.ci3-ens.ci3-rp[aria-checked=true]:hover{background:#EEF2F8}
 .ci3-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
 .ci3-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
 .ci3-ws{position:absolute;inset:0;overflow:hidden}.ci3-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}
@@ -403,6 +452,10 @@
   }
 
   return function Ciel() {
+    // repères de décor (noms et % des villes) : masqués par défaut, activables ; les points des villes (couleur = ciel prévu) et le nom du lieu suivi restent
+    const [rep, setRep0] = useState(() => { try { return localStorage.getItem('emb-ci-reperes') === '1'; } catch (e) { return false; } }), setRep = v => { setRep0(v); try { localStorage.setItem('emb-ci-reperes', v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+    const M = useRef({}).current; if (!M.redess) M.redess = () => { if (M.dessine) M.dessine(); };
+    useEffect(() => { let mort = false; KN.fond().then(() => { if (!mort) M.redess(); }, e => console.warn('ciel : terres', e)); return () => { mort = true; }; }, []);
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [NJ, setNJ] = useState(undefined), [AJ, setAJ] = useState(null), [vue, setVue] = useState(null), lim = useRef(null), [, tic] = useState(0);
     useEffect(() => { css3(); const t0 = document.title; document.title = 'Ciel de nuit · Embellie'; document.body.classList.add('ocean');
       // jour.json, puis nuit.json (nuages heure par heure) et astres.json (Station spatiale, éclipses de Soleil, étoiles) : sans eux, repli sur les calculs pour Paris
@@ -455,17 +508,19 @@
     // carte du ciel : dessinée dans la page pour le lieu (étoiles et lignes d'astres.json) à 21 h, ou à la nuit noire si elle est plus tardive ; sinon l'image de Paris
     const soirT = (() => { const t21 = Date.parse(J.date + 'T20:00:00Z') - (paris(Date.parse(J.date + 'T20:00:00Z')).h - 21) * 36e5, nn0 = S.nuit_noire ? Date.parse(S.nuit_noire) : null; return nn0 && nn0 > t21 ? nn0 : t21; })();
     const CK = AJ && AJ.etoiles ? `${lieu.la},${lieu.lo},${soirT}` : null;
-    if (CK && (!CIELC.k || CIELC.k !== CK)) { try { const r = carteCiel(AJ, lieu.la, lieu.lo, soirT, PA, J.lune && J.lune.angle); CIELC = { k: CK, src: r.cv.toDataURL('image/png'), etiquettes: r.etiquettes, taille: r.taille }; } catch (e) { console.warn('ciel : carte du ciel', e); CIELC = {}; } }
-    const CC = CK && CIELC.k === CK ? { fichier: null, src: CIELC.src, taille: CIELC.taille, etiquettes: CIELC.etiquettes, lieu: lieu.nom } : J.carte_ciel && J.carte_ciel.fichier ? { ...J.carte_ciel, lieu: J.ville_ref || 'Paris' } : null;
+    if (CK && (!CIELC.k || CIELC.k !== CK)) { try { const r = carteCiel(AJ, lieu.la, lieu.lo, soirT, PA, J.lune && J.lune.angle); CIELC = { k: CK, peint: r.peint, etiquettes: r.etiquettes, taille: r.taille }; } catch (e) { console.warn('ciel : carte du ciel', e); CIELC = {}; } }
+    const CC = CK && CIELC.k === CK ? { fichier: null, src: null, peint: CIELC.peint, taille: CIELC.taille, etiquettes: CIELC.etiquettes, lieu: lieu.nom } : J.carte_ciel && J.carte_ciel.fichier ? { ...J.carte_ciel, lieu: J.ville_ref || 'Paris' } : null;
     const hCiel = CC && CC.lieu === lieu.nom ? paris(soirT).h : 21;
     const vu = vue === 'ciel' && CC ? 'ciel' : vue === 'nuages' || !CC ? 'nuages' : CN ? 'nuages' : 'ciel';
     // place de l'image dans la carte (vue de départ) : toute la carte des nuages dans la zone libre ; le ciel en pleine hauteur, centré sur le sud
     const zx0 = Lm, zx1 = Wv - (mob ? 8 : mg[1]), zy0 = mg[0] + 6, zy1 = Hm - mg[2] - 6, zw = zx1 - zx0, zh = zy1 - zy0;
     const place = (iw, ih, plein) => { const s = plein ? zh / ih : Math.min(zw / iw, zh / ih); return { s, L0: (zx0 + zx1) / 2 - iw * s / 2, T0: zy0 + (zh - ih * s) / 2, IW: iw * s, IH: ih * s, W: Wv, H: Hm }; };
-    const IMG = vu === 'nuages' ? (CN ? { src: url(CN.fichier), t: CN.taille || [900, 940], plein: false } : null) : { src: CC.src || url(CC.fichier), t: CC.taille || [1600, 760], plein: true };
+    const IMG = vu === 'nuages' ? (CN ? { src: url(CN.fichier), voile: CN.voile ? url(CN.voile) : null, coul: CN.couleurs, t: CN.taille || [900, 940], plein: false } : null) : { src: CC.peint ? null : CC.src || url(CC.fichier), peint: CC.peint, t: CC.taille || [1600, 760], plein: true };
     const B0 = IMG ? place(IMG.t[0], IMG.t[1], IMG.plein) : null;
     // la vue reste dans les limites de l'image (borne de la carte zoomée de Cyclones), zoom de 1 à 6
-    const borne = n => { const l = B0; if (!l) return { s: 1, x: 0, y: 0 }; const s = E.cl(n.s, 1, 6);
+    // zoom : jusqu'à ×6 quand la carte est dessinée en vectoriel ; avec une image seule (anciennes données), jusqu'au niveau net (1,25 px d'écran par px de l'image)
+    const sMax = !IMG || IMG.peint || IMG.voile || !B0 ? 6 : Math.max(2, Math.min(6, IMG.t[0] * 1.25 / (B0.IW * Math.min(3, window.devicePixelRatio || 1))));
+    const borne = n => { const l = B0; if (!l) return { s: 1, x: 0, y: 0 }; const s = E.cl(n.s, 1, sMax);
       let ax = zx1 - (l.L0 + l.IW) * s, bx = zx0 - l.L0 * s, ay = zy1 - (l.T0 + l.IH) * s, by = zy0 - l.T0 * s;
       if (s <= 1.001) { ax = Math.min(ax, 0); bx = Math.max(bx, 0); ay = Math.min(ay, 0); by = Math.max(by, 0); }
       return { s, x: E.cl(n.x, Math.min(ax, bx), Math.max(ax, bx)), y: E.cl(n.y, Math.min(ay, by), Math.max(ay, by)) }; };
@@ -488,8 +543,22 @@
     // position de l'étiquette (boîte b en px de la carte) dans le repère du point (son coin haut gauche ; sz = taille du point)
     const posE = (b, m) => { const sz = m.moi ? 22 : 13, t = `top:${(b[1] - m.y + sz / 2 + 1).toFixed(1)}px`; return b[2] <= m.x ? `right:${(m.x + sz / 2 - b[2]).toFixed(1)}px;${t}` : b[0] >= m.x ? `left:${(b[0] - m.x + sz / 2).toFixed(1)}px;${t}` : `left:${(sz / 2).toFixed(1)}px;transform:translateX(-50%);${t}`; };   // à gauche du point : calée par la droite ; dessus ou dessous : centrée
     const verdMoi = R && NL ? (R.cr ? (R.cr.clair ? `dégagé ${hN(R.cr.a)} → ${hN(R.cr.b)}` : `éclaircies ${hN(R.cr.a)} → ${hN(R.cr.b)}`) : R.court.replace(' toute la nuit', '')) : null;
-    const rendu = Vw => { if (!IMG) return null; const l = B0, X = px => (l.L0 + px * l.s) * Vw.s + Vw.x, Y = py => (l.T0 + py * l.s) * Vw.s + Vw.y;
-      const img = html`<img class=${vu === 'nuages' ? 'ci3-fo' : ''} src=${IMG.src} alt=${vu === 'nuages' ? 'Carte des nuages prévus en moyenne cette nuit, de la nuit noire à 5 h' : `Le ciel vers le sud à ${hCiel} h, vu de ${CC.lieu}`} draggable="false" style=${`left:${X(0).toFixed(1)}px;top:${Y(0).toFixed(1)}px;width:${(IMG.t[0] * l.s * Vw.s).toFixed(1)}px;height:${(IMG.t[1] * l.s * Vw.s).toFixed(1)}px`}/>`;
+    // le canevas : carte du ciel dessinée en vectoriel, ou carte des nuages = mer, terres et côtes vectorielles (Natural Earth) sous le voile des nuages calculé
+    M.dessine = () => { const cv = M.cv && M.cv.current, Vw = M.vue; if (!cv || !Vw || !IMG || !B0) return; const g = KN.toile(cv, Wv, Hm), r = g.r, l = B0, k = l.s * Vw.s, x0 = l.L0 * Vw.s + Vw.x, y0 = l.T0 * Vw.s + Vw.y, iw = IMG.t[0], ih = IMG.t[1];
+      if (IMG.peint) { g.save(); g.setTransform(r * k, 0, 0, r * k, r * x0, r * y0); g.beginPath(); g.rect(0, 0, iw, ih); g.clip(); IMG.peint(g, Vw.s); g.restore(); return; }
+      if (!IMG.voile || !CN) return; const C = IMG.coul || {}, [lo0, la0, lo1, la1] = CN.bbox || [-5.5, 41, 10, 51.5];
+      g.save(); g.beginPath(); g.rect(x0, y0, iw * k, ih * k); g.clip(); g.fillStyle = C.mer || '#0C162E'; g.fillRect(x0, y0, iw * k, ih * k);
+      const PT = KN.chemin(`ci|${lo0}|${la0}|${lo1}|${la1}|${iw}|${ih}`, (lo, la) => [(lo - lo0) / (lo1 - lo0) * iw, (la1 - la) / (la1 - la0) * ih], o => o[3] >= la0 - 1 && o[1] <= la1 + 1 && o[2] >= lo0 - 1 && o[0] <= lo1 + 1, (lo0 + lo1) / 2);
+      if (PT) KN.terres(g, M, PT, k, x0, y0, Wv, Hm, false, { f: C.terre || '#2C3C60' });
+      const e = KN.img(IMG.voile); if (e.ok) g.drawImage(e.im, x0, y0, iw * k, ih * k); else if (!e.ko) e.cb.add(M.redess);
+      if (PT) KN.terres(g, M, PT, k, x0, y0, Wv, Hm, false, { c: C.cote || '#FFC85A', w: 1 });
+      g.restore();
+      g.globalCompositeOperation = 'destination-in';   // bords adoucis (comme le masque de l'ancienne image)
+      for (const [a, b, c, d] of [[x0, 0, x0 + iw * k, 0], [0, y0, 0, y0 + ih * k]]) { const gr = g.createLinearGradient(a, b, c, d); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.05, '#000'); gr.addColorStop(.95, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, Wv, Hm); }
+      g.globalCompositeOperation = 'source-over'; };
+    const rendu = Vw => { if (!IMG) return null; M.vue = Vw; const l = B0, X = px => (l.L0 + px * l.s) * Vw.s + Vw.x, Y = py => (l.T0 + py * l.s) * Vw.s + Vw.y;
+      const altC = vu === 'nuages' ? 'Carte des nuages prévus en moyenne cette nuit, de la nuit noire à 5 h' : `Le ciel vers le sud à ${hCiel} h, vu de ${CC.lieu}`;
+      const img = IMG.peint || IMG.voile ? html`<${Toile} M=${M} W=${Wv} H=${Hm}/><span role="img" aria-label=${altC}></span>` : html`<img class=${vu === 'nuages' ? 'ci3-fo' : ''} src=${IMG.src} alt=${vu === 'nuages' ? 'Carte des nuages prévus en moyenne cette nuit, de la nuit noire à 5 h' : `Le ciel vers le sud à ${hCiel} h, vu de ${CC.lieu}`} draggable="false" style=${`left:${X(0).toFixed(1)}px;top:${Y(0).toFixed(1)}px;width:${(IMG.t[0] * l.s * Vw.s).toFixed(1)}px;height:${(IMG.t[1] * l.s * Vw.s).toFixed(1)}px`}/>`;
       if (vu === 'ciel') {
         const et2 = (CC.etiquettes || []).filter(e => ok(e.x) && ok(e.y)).map(e => ({ x: X(e.x * IMG.t[0]), y: Y(e.y * IMG.t[1]), nom: e.nom, type: e.type })).filter(e => e.y > mg[0] + 4 && e.y < Hm - mg[2] && e.x > 4 && e.x < (mob ? Wv - 4 : Wv - mg[1]));
         return html`<div class="ci3-ws">${img}${et2.map(e => html`<span class=${'ci3-as ' + (e.type === 'lune' ? 'ci3-lu' : 'ci3-pl')} style=${`left:${e.x.toFixed(1)}px;top:${(e.y - (e.type === 'lune' ? 30 : 18) * Vw.s ** .5).toFixed(1)}px`}>${e.nom}</span>`)}</div>`; }
@@ -497,11 +566,12 @@
       const dans = (x, y) => x > -20 && x < Wv + 20 && y > -20 && y < Hm + 20;
       const Ls = [];
       if (lieu.moi && lieu.la > la0 && lieu.la < la1 && lieu.lo > lo0 && lieu.lo < lo1) { const [x, y] = P(lieu.la, lieu.lo); Ls.push({ x, y, moi: true, t: verdMoi ? `${lieu.nom} · ${verdMoi}` : lieu.nom, c: lieu.nom, nom: lieu.nom, det: verdMoi, col: '#fff' }); }
-      V.filter(x => !(lieu.moi && slugC(x.nom) === slugC(lieu.nom))).forEach(x => { const [px, py] = P(x.la, x.lo); if (dans(px, py)) Ls.push({ x: px, y: py, t: `${x.nom} ${x.nuages}${NB}%`, c: x.nom, nom: x.nom, det: `${x.nuages}${NB}%`, col: VCOUL[x.verdict] || '#B8C4D6' }); });
+      V.filter(x => !(lieu.moi && slugC(x.nom) === slugC(lieu.nom))).forEach(x => { const [px, py] = P(x.la, x.lo), gd = rep || slugC(x.nom) === slugC(lieu.nom); if (dans(px, py)) Ls.push({ x: px, y: py, t: gd ? `${x.nom} ${x.nuages}${NB}%` : '', c: gd ? x.nom : '', nom: x.nom, det: `${x.nuages}${NB}%`, col: VCOUL[x.verdict] || '#B8C4D6' }); });
       const pl = placeEti(Ls);
       return html`<div class="ci3-ws">${img}${Ls.map(m => { const p = pl.get(m); return html`<span class=${'ci3-mk' + (m.moi ? ' ci3-moi' : '')} style=${`left:${m.x.toFixed(1)}px;top:${m.y.toFixed(1)}px`}><i style=${`background:${m.moi ? (VCOUL[R && NL && R.moyN != null ? VERD(R.moyN) : vL ? vL.verdict : ''] || '#2563C9') : m.col}`}></i>${p && html`<span style=${posE(p.b, m)}>${m.nom}${!p.court && m.det && html` <em>${m.det}</em>`}</span>`}</span>`; })}</div>`; };
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:68px`;
-    const carte = IMG ? html`<${Geste} key=${vu + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu}/>`
+    const btRep = vu === 'nuages' && html`<button type="button" class="ci3-ens ci3-rp" role="switch" aria-checked=${rep} aria-label=${rep ? 'Masquer les repères (noms des villes et part de nuages)' : 'Afficher les repères (noms des villes et part de nuages)'} title=${rep ? 'Masquer les repères' : 'Afficher les repères : noms des villes et part de nuages'} onClick=${() => setRep(!rep)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>Repères</button>`;
+    const carte = IMG ? html`<${Geste} key=${vu + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${btRep}/>`
       : html`<div class="ci3-vide">La prévision des nuages n’est pas disponible pour le moment : la carte reviendra à la prochaine mise à jour.</div>`;
     const sw = html`<div class="ci3-sw" role="group" aria-label="Choisir la carte"><button type="button" aria-pressed=${vu === 'nuages'} onClick=${() => setVue('nuages')}>Nuages cette nuit</button>${CC && html`<button type="button" aria-pressed=${vu === 'ciel'} onClick=${() => setVue('ciel')}>Ciel vers le sud à ${hCiel}${NB}h</button>`}</div>`;
     const titre = html`<div class="ci3-ti"><h1>Ciel de nuit</h1><p>${mob ? `${p1.j.slice(0, 3)}. ${p1.d} → ${p2.j.slice(0, 3)}. ${p2.d}` : `Nuages, Lune, planètes et étoiles filantes · ${nuitTxt}`}</p></div>`;

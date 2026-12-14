@@ -541,7 +541,11 @@ def carte_nuages(grille, valeurs, vil):
         x = (v['lo'] - lo0) / (lo1 - lo0) * W; y = (la1 - v['la']) / (la1 - la0) * H
         lab.append(dict(nom=v['nom'], x=round(x / W, 4), y=round(y / H, 4), verdict=v.get('verdict'), nuages=v.get('nuages')))
     im.save(os.path.join(OUT, 'nuages.webp'), quality=82)
-    return dict(fichier='nuages.webp', bbox=BBOX, taille=[W, H], etiquettes=lab)
+    # voile des nuages seul (blanc, opacité = part de nuages) : la page dessine elle-même la mer, les terres et les côtes en vectoriel, nettes à tous les zooms,
+    # puis pose ce voile par-dessus (le champ des nuages est lisse : l'agrandir ne le rend pas flou)
+    voile = np.dstack([np.broadcast_to(blanc.astype(np.uint8), (H, W, 3)), (a[..., 0] * 255).round().clip(0, 255).astype(np.uint8)])
+    Image.fromarray(np.ascontiguousarray(voile), 'RGBA').save(os.path.join(OUT, 'nuages_voile.webp'), quality=85)
+    return dict(fichier='nuages.webp', voile='nuages_voile.webp', bbox=BBOX, taille=[W, H], etiquettes=lab, couleurs=dict(mer='#0C162E', terre='#2C3C60', cote='#FFC85A'))
 
 # ---------------------------------------------------------------- programme
 def main():
