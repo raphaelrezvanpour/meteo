@@ -58,7 +58,7 @@
   const CSS = `.mts{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0B1A33;color:#fff}
 .mt-map{position:relative;overflow:hidden;background:#0F2342}
 .mt-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.mt-ge:active{cursor:grabbing}.mt-ws{position:absolute;inset:0;overflow:hidden}.mt-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}.mt-ws svg.mt-ct{position:absolute;pointer-events:none}
-.mt-gr{position:absolute;left:0;right:0;top:0;height:260px;background:linear-gradient(180deg,rgba(8,16,33,.92) 0%,rgba(8,16,33,.72) 36%,rgba(8,16,33,.3) 70%,rgba(8,16,33,0));pointer-events:none;z-index:1}
+.mt-gr{position:absolute;left:0;right:0;top:0;height:170px;background:linear-gradient(180deg,rgba(8,16,33,.92) 0%,rgba(8,16,33,.72) 36%,rgba(8,16,33,.3) 70%,rgba(8,16,33,0));pointer-events:none;z-index:1}
 .mt-top{position:absolute;z-index:2;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start}.mt-top>*{pointer-events:auto}
 .mt-ti h1{margin:0;color:#fff;font-size:40px;line-height:1.05;letter-spacing:-.02em}.mt-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
 .mt-vd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.mt-vd b{font-size:20px;color:#fff;letter-spacing:-.01em;line-height:1.25}
@@ -88,6 +88,13 @@
 .mt-vide{position:absolute;left:max(24px,calc((100vw - 1240px)/2));bottom:110px;max-width:340px;padding:10px 14px;border-radius:12px;background:rgba(8,16,33,.82);color:#DCE4F0;font-size:13.5px;line-height:1.4;pointer-events:none;z-index:1}.mt-m .mt-vide{left:14px;right:14px;bottom:auto;top:70px;max-width:none}
 .mt-sw button:disabled{opacity:.45;cursor:default}
 .mt-d .mt-top{left:max(24px,calc((100vw - 1240px)/2));top:22px;width:min(560px,calc(100vw - 540px));gap:14px}
+.mt-ti1{display:flex;align-items:baseline;gap:10px}.mt-d .mt-ti1 h1{font-size:30px}.mt-d .mt-ti1 p{margin:0;font-size:13px;white-space:nowrap}
+.mt-an{margin:0;font-size:16px;font-weight:600;color:#fff;line-height:1.3;white-space:nowrap}
+.mt-va.mt-top{top:16px;gap:6px}.mt-va .mt-seg{margin-top:4px}.mt-va~.mt-gr,.mt-va .mt-gr{height:160px}.mt-va .mt-pl{font-size:12.5px;padding:3px 10px}
+.mt-seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(10,20,40,.78);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}.mt-seg button{height:28px;padding:0 11px;border:0;border-radius:999px;background:transparent;color:#DCE4F0;font:600 13px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.mt-seg button[aria-pressed=true]{background:#fff;color:#13224A}.mt-seg button:disabled{opacity:.45;cursor:default}
+.mt-d.mt-vb .mt-bar{left:0;top:0;width:auto;right:calc(max(16px,calc((100vw - 1240px)/2)) + 404px);flex-direction:row;align-items:center;gap:12px;padding:10px 16px 10px max(24px,calc((100vw - 1240px)/2));background:rgba(8,16,33,.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-bottom:1px solid rgba(255,255,255,.08);flex-wrap:wrap}
+.mt-vb .mt-ti1 h1{font-size:22px}.mt-vb .mt-an{font-size:14.5px}.mt-sep{width:1px;height:18px;background:rgba(255,255,255,.25)}.mt-vb .mt-pl{font-size:12px;padding:2px 9px}
+.mt-vb .mt-sb{min-height:48px}.mt-vb .mt-sb .mt-seg{background:rgba(255,255,255,.06);margin-right:6px}.mt-vb .mt-sb .mt-seg button{height:24px;font-size:12.5px;padding:0 10px}
 .mt-m .mt-top{left:14px;right:14px;top:10px;gap:3px}.mt-m .mt-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.mt-m .mt-ti h1{font-size:22px;line-height:1.15}.mt-m .mt-ti p{margin:0;font-size:12.5px;white-space:nowrap}.mt-m .mt-gr{height:110px}
 .mt-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mt-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#7FB2F0}.mt-un i.mt-p1{background:#F6A54C}.mt-un i.mt-p2{background:#E5483A}.mt-un i.mt-p3{background:#FFD45A}
 .mt-bas{position:absolute;left:0;right:0;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.mt-bas::-webkit-scrollbar{display:none}.mt-m .mt-sw{flex-wrap:nowrap}.mt-m .mt-sw button{flex:none;height:36px;padding:0 12px;font-size:13.5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
@@ -200,6 +207,8 @@
   const icJ = d => d.rj > 1 ? (d.nei[1] > .5 ? 'neige' : 'pluie2') : M.ico ? M.ico(0, 0, d.c, true) : 'soleil';
   const kDemain = () => paris(Date.now() + 864e5).k;
 
+  // provisoire, pour comparer deux façons d'alléger le haut de la carte : ?mt=a (par défaut) ou ?mt=b
+  const VAR = (() => { try { return new URLSearchParams(location.search).get('mt') === 'b' ? 'b' : 'a'; } catch (e) { return 'a'; } })();
   return function Montagne() {
     const mob = useMob(), topR = useRef(null), ficheR = useRef(null), PX = useRef([]),   // PX : positions à l'écran du dernier dessin (choisir une station d'un simple toucher)
       [boite, setBoite] = useState(null), [, setPolice] = useState(0);
@@ -256,7 +265,7 @@
 
     // ---------- géométrie du haut de page (mêmes règles que Cyclones et Enneigement) ----------
     const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
-    const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36, BAND = 46, DROITE = 440;
+    const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36, BAND = !mob && VAR === 'b' ? 66 : 46, DROITE = 440;   // B : les couches sont dans la barre du bas, avec la légende (deux lignes)
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(560, innerHeight - hh)));
     const hautT = mob ? Math.max(58, boite ? boite.b + 6 : 58) : 0;
     // zone visible (rien de posé dessus) : ordinateur, à gauche de la fiche et au-dessus du bandeau ; mobile, entre le titre et le ruban
@@ -274,7 +283,9 @@
     const vcx = (zv[0] + zv[2]) / 2, vcy = (zv[1] + zv[3]) / 2;
     const vSur = (la, lo, s) => { const [fx, fy] = ctr(la, lo), px = l0 + fx * Sw, py = t0 + fy * Sh; return { s, x: vcx - px * s, y: vcy - py * s }; };
     const v1 = sel && selS && vue === 2 ? vSur(selS.la, selS.lo, 3.2) : foyer && vue === 1 ? vSur(foyer[0], foyer[1], 2.2) : null;
-    const obst = [...(boite ? boite.R : [[0, 0, mob ? Wv : 560, mob ? 60 : 200]]).map(q => [q[0] - 6, q[1] - 6, q[2] + 6, q[3] + 6]), ...(mob ? [[0, Hm - TIROIR - RUB - 18, Wv, Hm], [Wv - 200, Hm - TIROIR - RUB - 70, Wv, Hm]] : [[Wv - DROITE, 0, Wv, Hm], [0, Hm - BAND - 4, Wv, Hm], [0, Hm - BAND - 56, 330, Hm]])];
+    // zone interdite : sur ordinateur, tout le rectangle occupé par le titre, la réponse et les couches, du bord gauche, avec une marge dessous (aucune étiquette ne vient s'y coller)
+    const blocH = boite && boite.R.length ? [0, 0, Math.max(...boite.R.map(q => q[2])) + 14, Math.max(...boite.R.map(q => q[3])) + (VAR === 'b' ? 10 : 20)] : [0, 0, mob ? Wv : 600, mob ? 60 : 150];
+    const obst = [...(mob ? (boite ? boite.R : [[0, 0, Wv, 60]]).map(q => [q[0] - 6, q[1] - 6, q[2] + 6, q[3] + 10]) : [blocH]), ...(mob ? [[0, Hm - TIROIR - RUB - 18, Wv, Hm], [Wv - 200, Hm - TIROIR - RUB - 70, Wv, Hm]] : [[Wv - DROITE, 0, Wv, Hm], [0, Hm - BAND - 4, Wv, Hm], [0, Hm - BAND - 56, 330, Hm]])];
     const Wz = mob ? Wv : Wv - DROITE, Hz = Hm - (mob ? TIROIR + RUB + 16 : BAND);
     const dansZ = p => p[0] > 3 && p[0] < Wz - 3 && p[1] > 3 && p[1] < Hz - 3 && !obst.some(q => p[0] > q[0] && p[0] < q[2] && p[1] > q[1] && p[1] < q[3]);
     const fcast = couche === 'avenir' || couche === 'soleil';
@@ -367,19 +378,25 @@
     // un simple toucher (ou clic) choisit la station la plus proche du doigt, à moins de 24 px ; ailleurs, il ferme la fiche de la station
     const onTap = (x, y) => { let b = null, bd = mob ? 26 : 18; for (const o of PX.current) { const d = Math.hypot(o.p[0] - x, o.p[1] - y); if (d < bd) { bd = d; b = o; } } if (b) choisir(b.id, false); else if (sel) setSel(null); };
     const choisir = (id, voir) => { setSel(id); if (voir) setVue(2); if (mob) setTimeout(() => { const e = ficheR.current; if (e) { const r = e.getBoundingClientRect(); if (r.top > innerHeight * .62) scrollBy({ top: r.top - innerHeight * .5, behavior: 'smooth' }); } }, 60); };
+    // « près de ta ville » : un petit bouton (épingle) avec les outils de zoom, et un bouton dans la fiche
+    const versVille = () => { setSel(null); setVue(x => x === 1 ? 0 : 1); };
+    const epingle = viOk ? html`<button type="button" class="mt-ob" aria-pressed=${vue === 1 && !sel} aria-label=${`Centrer la carte sur ${vi.nom}`} title=${`Centrer la carte sur ${vi.nom}`} onClick=${versVille}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/></svg></button>` : null;
     const oeil = html`<button type="button" class="mt-ob" aria-pressed=${!rep} aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères (stations, chiffres, noms, frontières, ta ville)' : 'Afficher les repères (stations, chiffres, noms, frontières, ta ville)'} onClick=${basculeRep}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${!rep && html`<path d="M4 4l16 16"/>`}</svg></button>`;
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:${BAND + 12}px`;
-    const carte = html`<${Geste} key=${'g' + Hm + Wv + Math.round(Sw) + (v1 ? 'v' + vue + (vue === 2 ? sel : '') : '')} v0=${{ s: 1, x: 0, y: 0 }} v1=${v1} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${oeil} onTap=${onTap}/>`;
+    const carte = html`<${Geste} key=${'g' + Hm + Wv + Math.round(Sw) + (v1 ? 'v' + vue + (vue === 2 ? sel : '') : '')} v0=${{ s: 1, x: 0, y: 0 }} v1=${v1} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${[epingle, oeil]} onTap=${onTap}/>`;
     // ---------- boutons de la carte ----------
     const CO = [['neige', 'Neige'], ['ouv', mob ? 'Ouverture' : 'Pistes ouvertes'], ['avenir', 'Neige à venir'], ['soleil', 'Soleil demain']];
-    const sw = html`<div class="mt-sw" role="group" aria-label="Choisir ce que montre la carte">${CO.map(([k, t]) => html`<button type="button" aria-pressed=${couche === k} disabled=${(k === 'avenir' || k === 'soleil') && !MGS.length} onClick=${() => setCouche(k)}>${t}</button>`)}
-      ${viOk && html`<button type="button" aria-pressed=${vue === 1 && !sel} onClick=${() => { setSel(null); setVue(x => x === 1 ? 0 : 1); }}><i></i>${mob ? vi.nom : `Près de ${vi.nom}`}</button>`}</div>`;
+    // couches : ruban en bas sur mobile ; sur ordinateur, petite commande compacte sur une ligne (A, sous la réponse) ou dans la barre du bas (B, avec la légende)
+    const sw = html`<div class=${mob ? 'mt-sw' : 'mt-seg'} role="group" aria-label="Choisir ce que montre la carte">${CO.map(([k, t]) => html`<button type="button" aria-pressed=${couche === k} disabled=${(k === 'avenir' || k === 'soleil') && !MGS.length} onClick=${() => setCouche(k)}>${t}</button>`)}</div>`;
     const pj = paris(now);
     const titre = html`<div class="mt-ti"><h1>Montagne et ski</h1><p>${mob ? `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOIS[new Date(now).getMonth()]}` : `Neige, stations ouvertes et soleil dans les massifs · ${pj.j} ${pj.d === 1 ? '1er' : pj.d} ${pj.m}`}</p></div>`;
     const carteKO = NJ !== undefined && !CF ? 'Carte de la neige indisponible au dernier calcul : stations et frontières seules' : null;
     const court = SK && !skRetard && avecB.length ? `${O.length} station${O.length > 1 ? 's' : ''} ouverte${O.length > 1 ? 's' : ''}${Hs.length ? ` · jusqu’à ${Hs[0].nh}${NB}cm` : ''}${pill && pill.n !== 1 ? ` · ${pill.t.replace(/^Neige à venir : /, '').replace(/ \(.*\)$/, '').replace(/^jusqu’à \+/, '+').replace(/ des \d+ stations suivies$/, ' stations')}` : ''}` : pill ? pill.t : quoi;
-    const verdict = mob ? html`<p class="mt-un" title=${pill ? `${quoi} · ${pill.t}` : quoi}><i class=${'mt-p' + (pill ? pill.n : 0)}></i>${court}</p>`
-      : html`<div class="mt-vd"><b>${quoi}</b>${pill && html`<span class=${'mt-pl mt-p' + pill.n}><i></i>${pill.t}</span>`}${carteKO && html`<span class="mt-pl mt-p1"><i></i>${carteKO}</span>`}</div>`;
+    // ordinateur : une seule ligne de réponse ; les infos (neige à venir, soleil) vont dans la fiche ; seules les alertes sur les données restent posées sur la carte
+    const alerte = [pill && pill.n === 1 ? pill.t : null, carteKO].filter(Boolean);
+    const verdict = mob ? html`<p class="mt-un" title=${pill ? `${quoi} · ${pill.t}` : quoi}><i class=${'mt-p' + (alerte.length ? 1 : 0)}></i>${alerte.length ? alerte[0] : SK && avecB.length ? `${O.length} station${O.length > 1 ? 's' : ''} ouverte${O.length > 1 ? 's' : ''}${Hs.length ? ` · jusqu’à ${Hs[0].nh}${NB}cm en haut` : ''}` : quoi}</p>`
+      : html`<p class="mt-an">${quoi}</p>${alerte.map(t => html`<span class="mt-pl mt-p1"><i></i>${t}</span>`)}`;
+    const titreD = html`<div class="mt-ti mt-ti1"><h1>Montagne et ski</h1><p>${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOIS[new Date(now).getMonth()]}</p></div>`;
     
 
     // ---------- la fiche ----------
@@ -426,6 +443,8 @@
           : html`<div class="mt-big"><b>${O.length}</b><span>stations ouvertes${O100.length ? `, dont ${O100.length} en entier` : ''}, sur ${avecB.length} avec un bulletin récent</span></div>
             ${sPt > 0 && html`<p class="mt-src" style="font-size:13.5px;color:#13224A"><b>${NBm(sPo)}</b> pistes ouvertes sur ${NBm(sPt)} dans ces stations.</p>`}
             <h3 class="mt-h3" style="margin:4px 0 0;font-size:14px">Le plus de neige, stations ouvertes</h3><ul class="mt-ls">${Hs.filter(ouv).slice(0, 5).map(s => ligneS(s, `${MASSIF[s.m] || ''} · `))}</ul>`}
+        ${pres.length > 0 && html`<button type="button" class="mt-lk" onClick=${versVille}>${vue === 1 ? 'Voir tous les massifs' : `Centrer la carte sur ${vi.nom}`}</button>`}
+        ${pill && pill.n !== 1 && html`<p class="mt-src" style="font-size:13.5px;color:#13224A">${pill.t.includes(' : ') ? html`<b>${pill.t.split(' : ')[0]}</b> : ${pill.t.split(' : ').slice(1).join(' : ')}` : html`<b>${pill.t}</b>.`}</p>`}
         <p class="mt-src">Touche une station sur la carte pour sa fiche : pistes ouvertes par couleur, neige, météo et risque d’avalanche.</p>
         <p class="mt-src">Ouverture et hauteurs : déclarées par les stations, relayées par <a href="https://skiradar.fr" target="_blank" rel="noopener">skiradar.fr</a>${SK.t ? `, flux du ${dC(SK.t)} à ${hP(Date.parse(SK.t))}` : ''}.</p></div>`; };
     const fiche = selS ? html`<${FicheS} s=${selS}/>` : html`<${FicheAcc}/>`;
@@ -439,10 +458,10 @@
         <div class="mt-map" style=${`height:${Hm}px`}>${carte}<div class="mt-gr"></div><div class="mt-top" ref=${topR}>${titre}${verdict}</div>
           <div class="mt-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
         <div class="mt-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${carteKO && html`<div class="mt-na" style="margin:0 16px 12px">${carteKO}.</div>`}<p class="mt-lgm">${legC}<span>${credit}</span></p></div></section>`
-      : html`<section class="mts mt-d" style="margin-top:-22px">
-        <div class="mt-map" style=${`height:${Hm}px`}>${carte}<div class="mt-gr"></div>
-          <div class="mt-top" ref=${topR}>${titre}${verdict}${sw}</div>
-          <aside class="mt-pn">${fiche}</aside><div class="mt-sb">${legC}<span class="mt-cr">${credit}</span></div></div></section>`;
+      : html`<section class=${'mts mt-d mt-v' + VAR} style="margin-top:-22px">
+        <div class="mt-map" style=${`height:${Hm}px`}>${carte}${VAR === 'a' && html`<div class="mt-gr"></div>`}
+          ${VAR === 'b' ? html`<div class="mt-top mt-bar" ref=${topR}>${titreD}<span class="mt-sep"></span>${verdict}</div>` : html`<div class="mt-top mt-va" ref=${topR}>${titreD}${verdict}${sw}</div>`}
+          <aside class="mt-pn">${fiche}</aside><div class="mt-sb">${VAR === 'b' ? sw : ''}${legC}<span class="mt-cr">${credit}</span></div></div></section>`;
 
     // ---------- sections ----------
     const brM = BR ? BR.massifs.filter(m => m.rmax) : [], rMax = brM.length ? Math.max(...brM.map(m => m.rmax)) : null;
