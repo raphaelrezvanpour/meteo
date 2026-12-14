@@ -2076,7 +2076,7 @@ const LK = (h, t) => html`<a href=${h} target="_blank" rel="noopener">${t}</a>`;
 const CREDITS = () => html`Prévisions Météo-France (Licence Ouverte) et CEPMMT/ECMWF (CC BY 4.0) · Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()} · Fond Sentinel-2 cloudless 2016 par EOX (CC BY 4.0), Terrain Tiles, NASA · <a href="#sources">Sources et crédits</a>`;
 function Pied({ c, vh = 'ville-' + c.id }) {
   const col = (t, its, cls, plus) => html`<nav class=${'pd-col' + (cls ? ' ' + cls : '')} aria-label=${t}><p>${t}</p>${its.map(([h, x]) => html`<a href=${h}>${x}</a>`)}${plus}</nav>`;
-  return html`<footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#' + vh} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de chez toi, du village au sommet.</p></div>
+  return html`<footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#' + vh} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de chez toi, du village au sommet.</p><${PiedNoel}/></div>
     ${col('Embellie', [['#' + vh, 'Prévisions'], ['#jours-' + c.id, '10 jours'], ['#carte', 'Carte'], ['#modeles', 'Cartes des modèles'], ['#montagne', 'Montagne et ski']])}
     ${col('Suivis', [['#alertes', 'Alertes pluie'], ['#tempete', 'Tempêtes'], ['#crues', 'Crues et rivières'], ['#oceans', 'Température des océans'], ['#ciel', 'Ciel de nuit']], 'pd-sv')}
     ${col('Légal', LEGAL.map(([k, t]) => ['#' + k, t]), '', html`<${CkLien} cls="pd-ck"/>`)}</div>
@@ -2084,6 +2084,64 @@ function Pied({ c, vh = 'ville-' + c.id }) {
     <p class="pd-cr">${CREDITS()}</p>
     <div class="pd-b"><span>© ${new Date().getFullYear()} Embellie · édité par Happy Tribe</span><span>Les prévisions peuvent se tromper : en cas de danger, suis la <a href="https://vigilance.meteofrance.fr" target="_blank" rel="noopener">vigilance de Météo-France</a>.</span></div></div></footer>`;
 }
+/* ---------- mise en avant de la page « Neige à Noël » (#noel), du 1er décembre au 1er janvier (heure de Paris) ----------
+   ?promo=bandeau (par défaut) : bandeau fin tout en haut, refermable ; ?promo=bulle : petite bulle en bas à droite (au-dessus des onglets sur mobile) ;
+   ?promo=0 : ni l'un ni l'autre. Dans tous les cas, en saison, le pied de page garde un lien mis en avant (visible aussi sur mobile, où la colonne Suivis est cachée).
+   Phrase tirée des vraies données : d/noel/jour.json (la même copie que la une de l'accueil) et, quand une ville est choisie, d/noel/h/<dép>.json
+   (sa chance du jour, la même que sur la page) ; sans donnée, phrase fixe. Rien d'inventé.
+   Fermeture gardée sous « promo-noel » avec l'étape : noel (scénarios), noel-detail (prévision détaillée à J-5), nouvelan. Le rappel revient
+   une seule fois quand l'étape change ; ouvrir la page #noel vaut fermeture pour l'étape en cours. Caché sur #noel, la carte en grand et les modèles. */
+const PROMO_V = ({ '0': 0, non: 0, bulle: 'bulle', bandeau: 'bandeau' })[QS.get('promo')] ?? 'bandeau';
+const PROMO_SANS = ['noel', 'carte', 'modeles'];
+const noelSaison = (t = Date.now()) => { const d = isoP(t).slice(5); return d >= '12-01' || d === '01-01'; };
+const noelCle = (t = Date.now()) => { const d = isoP(t).slice(5); return d >= '12-01' && d <= '12-25' ? 'noel' : 'nouvelan'; };
+const NLH = {}; const noelH = dep => NLH[dep] || (NLH[dep] = fetch((window.DATA_BASE || '') + 'd/noel/h/' + dep + '.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null));
+const nOk = v => v != null && isFinite(v);
+// [titre, suite longue, suite courte (mobile), bouton] ; le chiffre est mis en valeur
+// [titre, suite] pour l'ordinateur, [titre court, suite courte] pour le mobile (le chiffre vient tôt : s'il faut couper, c'est la fin qui part), bouton
+const noelPhrase = (ev, nom, p, ici) => { const N = ev.cle === 'noel', q = N ? 'Noël blanc' : 'Neige au Nouvel An', ch = x => html`<b class="pn-n">${x}${NB}%</b>`;
+  if (!nOk(p)) { const t = N ? 'Neige à Noël ?' : 'Neige au Nouvel An ?'; return [t, 'Les chances commune par commune', t, 'Les chances chez toi', 'Voir']; }
+  const cta = ici ? 'Voir la carte' : 'Et chez toi ?';
+  if (ev.phase === 'clim') { const n = Math.round(p * 30 / 100), hab = n ? html`<b class="pn-n">${n}${NB}${N ? (n > 1 ? 'Noëls' : 'Noël') : 'fois'} sur 30</b>` : 'presque jamais';
+    return [ici ? `${q} à ${nom} ?` : `${q} ?`, ici ? html`D’habitude, ${hab}` : html`D’habitude, ${hab} à ${nom}`, `${q} ?`, html`${hab} à ${nom}, d’habitude`, cta]; }
+  const qd = ev.phase === 'detail' ? 'selon la prévision du site' : 'pour l’instant';
+  return [ici ? `${q} à ${nom} ?` : `${q} ?`, ici ? html`${ch(p)} de chances ${qd}` : html`${ch(p)} à ${nom} ${qd}`, `${q} ?`, html`${ch(p)} à ${nom} ${qd}`, cta]; };
+function usePromoNoel({ c, ville, hash }) {
+  const [J, setJ] = useState(null), [loc, setLoc] = useState(null), [, maj] = useState(0), saison = noelSaison(), sur = PROMO_SANS.includes(hash);
+  const cle = noelCle(), ev = J && J.evenements && J.evenements[cle], etape = cle === 'noel' ? (ev && ev.phase === 'detail' ? 'noel-detail' : 'noel') : 'nouvelan';
+  const f = mem('promo-noel', null), ferme = !!f && f.e === etape, fermer = () => { keep('promo-noel', { e: etape, t: Date.now() }); maj(x => x + 1); };
+  useEffect(() => { if (saison && hash === 'noel' && J && !ferme) fermer(); }, [hash, J, etape]);   // la page est vue : plus besoin de la rappeler pour cette étape
+  useEffect(() => { if (!saison || J) return; chargeJS('noel').then(j => j && setJ(j)); }, []);
+  // chance du jour pour la ville du site : sa commune dans communes.json (rang dans le département), lue dans h/<dép>.json
+  useEffect(() => { setLoc(null); if (!J || !ville || !c || !ev) return; let vit = true;
+    index().then(() => { const i = ixc(c), o = i != null && CI[i]; if (!o || o.k !== 'c') return null;
+      return noelH(o.dep).then(h => { const hh = h && h[cle], k = hh ? hh.dates.length - 1 : -1, p = k >= 0 && hh.p[k] ? hh.p[k][o.row] : null;
+        if (vit && nOk(p) && hh.dates[k] === (ev.jours || []).slice(-1)[0]) setLoc({ n: o.n, p }); }); }).catch(() => {});
+    return () => { vit = false; }; }, [J, ville, c && c.id, cle]);
+  if (!saison || !PROMO_V || sur || ferme) return null;
+  if (!J) return null;
+  const top = ev && (ev.top_villes || []).find(x => !x.pays && nOk(x.p));
+  const t = !ev ? noelPhrase({ cle }, null, null) : loc ? noelPhrase(ev, loc.n, loc.p, true) : top ? noelPhrase(ev, top.n, top.p, false) : noelPhrase(ev, null, null);
+  return { t, fermer, etape };
+}
+const PN_ICO = (s = 18) => SVG_I('sapin', s);   // même icône que dans le menu Suivis
+// B : bandeau fin tout en haut de chaque page (au-dessus de l'en-tête, qui descend d'autant sur les pages au ciel)
+function NoelBandeau({ P }) {
+  htmPreact.useLayoutEffect(() => { document.body.classList.add('pn-on'); return () => document.body.classList.remove('pn-on'); }, []);
+  const [a, b, ac, bc, cta] = P.t;
+  return html`<div class="pn-b" role="region" aria-label="Neige à Noël"><a class="pn-bl" href="#noel"><span class="pn-bi">${PN_ICO(17)}</span><span class="pn-bt pn-sl"><strong>${a}</strong> ${b}</span><span class="pn-bt pn-sc"><strong>${ac}</strong> ${bc}</span><span class=${'pn-bk' + (cta === 'Et chez toi ?' ? '' : ' pn-bk0')}><span class="pn-bkt">${cta}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>
+    <button type="button" class="pn-x" aria-label="Fermer ce bandeau" onClick=${P.fermer}><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+}
+// C : petite bulle en bas à droite ; cachée tant que le bandeau des cookies est ouvert (même coin) et quand le menu mobile est ouvert
+function NoelBulle({ P }) {
+  useCk(); const ck = CK.pixel() && (CK.ouvert || (!ckLu() && !CK.vu()));
+  if (ck) return null;
+  const [a, b, ac, bc] = P.t;
+  return html`<aside class="pn-c" aria-label="Neige à Noël"><a class="pn-cl" href="#noel"><span class="pn-ci">${PN_ICO(20)}</span><span class="pn-ct pn-sl"><strong>${a}</strong><span>${b}</span></span><span class="pn-ct pn-sc"><strong>${ac}</strong><span>${bc}</span></span></a>
+    <button type="button" class="pn-x" aria-label="Fermer" onClick=${P.fermer}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></aside>`;
+}
+// A : dans le pied de page, en saison, un lien mis en avant (sous le logo) : on retrouve la page même après avoir fermé le bandeau ou la bulle
+const PiedNoel = () => !noelSaison() ? null : html`<a class="pd-nl" href="#noel"><span class="pd-nli">${PN_ICO(20)}</span><span><b>${noelCle() === 'noel' ? 'Neige à Noël ?' : 'Neige au Nouvel An ?'}</b><small>Les chances de neige commune par commune, mises à jour deux fois par jour</small></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`;
 // une section : titre + paragraphes (chaînes ou morceaux html) ; « • » en tête = élément de liste
 const JurS = ({ t, p }) => { const out = [], li = []; const vide = () => { if (li.length) { out.push(html`<ul>${li.splice(0).map(x => html`<li>${x}</li>`)}</ul>`); } };
   p.forEach(x => { if (typeof x === 'string' && x.startsWith('• ')) li.push(x.slice(2)); else if (Array.isArray(x) && x[0] === '•') li.push(x.slice(1)); else { vide(); out.push(html`<p>${x}</p>`); } }); vide();
@@ -2202,8 +2260,9 @@ function App() {
   const geo = { aff: !cho && !URL0, loc, ...gm };
   const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes', 'oceans', 'banquise', ...LEGAL_IDS].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
   const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? (pageExt('montagne') ? html`<${pageExt('montagne')} key="montagne"/>` : html`<${MontAccueil} c=${c}/>`) : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
-  return html`<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_IDS.includes(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
-  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/>`;
+  const PN = usePromoNoel({ c, ville: !acc || !!mv || !!mj || !!mjo, hash });
+  return html`${PN && PROMO_V === 'bandeau' && html`<${NoelBandeau} P=${PN}/>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_IDS.includes(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
+  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/>${PN && PROMO_V === 'bulle' && html`<${NoelBulle} P=${PN}/>`}`;
 }
 const app = document.getElementById('app');
 // démarrage ; prévisions indisponibles (fichier vide, réseau…) : message clair et nouvel essai automatique, sans recharger la page
