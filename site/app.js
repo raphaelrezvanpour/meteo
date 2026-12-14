@@ -1935,7 +1935,7 @@ const JUR = {
       ['•', 'Séismes et volcans : USGS, RéNaSS et BCSF (EOST, Université de Strasbourg, CNRS), EMSC, Smithsonian Institution (Global Volcanism Program).'],
       ['•', 'Océans : NOAA OISST v2.1, Climate Reanalyzer (Université du Maine). Vagues : NOAA GFS-Wave, Open-Meteo (Météo-France MFWAM, ECMWF WAM, DWD). Marées : constantes TICON-3 (DGFI-TUM, CC BY 4.0) d’après GESLA-3 et REFMAR/SHOM.'],
       ['•', 'Banquise : NSIDC Sea Ice Index. Enneigement : NOAA/NSIDC IMS, Rutgers University Global Snow Lab.'],
-      ['•', 'Aurores : NOAA Space Weather Prediction Center, GFZ Potsdam (CC BY 4.0). Ciel de nuit : éphémérides JPL (NASA), catalogue Hipparcos (ESA), Stellarium, CelesTrak, International Meteor Organization.'],
+      ['•', 'Aurores : NOAA Space Weather Prediction Center, GFZ Potsdam (CC BY 4.0). Ciel de nuit : éphémérides JPL (NASA), catalogue Hipparcos (ESA), Stellarium, CelesTrak, International Meteor Organization ; nuages prévus : Météo-France (modèle AROME), les mêmes que sur la carte.'],
       ['•', 'Pollens et sable du Sahara : Copernicus Atmosphere Monitoring Service (CAMS), via Open-Meteo (CC BY 4.0).'],
       ['•', 'Température de la planète : Copernicus Climate Change Service / ECMWF (Climate Pulse, ERA5), NOAA GFS, WeatherBench 2 (Google Research).']]],
     ['Communes, photos et logiciels', [
