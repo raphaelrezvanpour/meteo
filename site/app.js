@@ -2106,7 +2106,7 @@ const noelPhrase = (ev, nom, p, ici) => { const N = ev.cle === 'noel', q = N ? '
   if (ev.phase === 'clim') { const n = Math.round(p * 30 / 100), hab = n ? html`<b class="pn-n">${n}${NB}${N ? (n > 1 ? 'Noëls' : 'Noël') : 'fois'} sur 30</b>` : 'presque jamais';
     return [ici ? `${q} à ${nom} ?` : `${q} ?`, ici ? html`D’habitude, ${hab}` : html`D’habitude, ${hab} à ${nom}`, `${q} ?`, html`${hab} à ${nom}, d’habitude`, cta]; }
   const qd = ev.phase === 'detail' ? 'selon la prévision du site' : 'pour l’instant';
-  return [ici ? `${q} à ${nom} ?` : `${q} ?`, ici ? html`${ch(p)} de chances ${qd}` : html`${ch(p)} à ${nom} ${qd}`, `${q} ?`, html`${ch(p)} à ${nom} ${qd}`, cta]; };
+  return [ici ? `${q} à ${nom} ?` : `${q} ?`, ici ? html`${ch(p)} de chances ${qd}` : html`${ch(p)} à ${nom} ${qd}`, `${q} ?`, ici ? html`${ch(p)} à ${nom} ${qd}` : html`${ch(p)} à ${nom}`, cta]; };
 function usePromoNoel({ c, ville, hash }) {
   const [J, setJ] = useState(null), [loc, setLoc] = useState(null), [, maj] = useState(0), saison = noelSaison(), sur = PROMO_SANS.includes(hash);
   const cle = noelCle(), ev = J && J.evenements && J.evenements[cle], etape = cle === 'noel' ? (ev && ev.phase === 'detail' ? 'noel-detail' : 'noel') : 'nouvelan';
