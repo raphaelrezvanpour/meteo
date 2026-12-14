@@ -916,7 +916,7 @@ try:
                 NEUF.append(dict(t=f'{nom_court(a)} faiblit', x=f'{cat_txt(a["vkt"], a["b"]).capitalize()}, {kmh(a["vkt"])}{NB}km/h (contre {kmh(o["v"])}{NB}km/h hier)', c=CAT_COUL[c], id=a['id']))
         fins = {a['id']: a for a in FINIS}
         for k, o in h.items():
-            if k not in {a['id'] for a in ACT}:
+            if k not in {a['id'] for a in ACT} and not ACT_INCONNUS:
                 f_ = fins.get(k)
                 NEUF.append(dict(t=f'{o["nom"] or "Un système"} n’est plus actif', x=(RAISONS[f_['fini']] if f_ else RAISONS['liste']).capitalize(), c='#8FB8E8', id=k))
         for b, n in etat['comptes'].items():
@@ -931,6 +931,7 @@ def recents():
     for a in FINIS:
         vs = [x['v'] for x in a['passe'] if x.get('v') is not None]
         out.append(dict(id=a['id'], nom=a['nom'], b=a['b'], t=a['t'], la=a['la'], lo=a['lo'], vkt=a['vkt'], vmax=max(vs) if vs else None, raison=a['fini'], pays=a.get('pays'), source=a.get('source')))
+    if ACT_INCONNUS or 'nhc' in ERREURS: return sorted(out, key=lambda r: r['t'], reverse=True)   # une source muette ne veut pas dire « terminé »
     vus = {a['id'] for a in TOUS}
     for k, p in PISTES.items():
         if k in vus or not p.get('pts'): continue

@@ -148,14 +148,14 @@
     const E = (a.evol || []).filter(e => ok(e.kmh)), [ref, W] = xk.useW();
     if (E.length < 2) return null;
     const H = 82, x0 = 10, x1 = Math.max(x0 + 60, (W || 300) - 14), hm = E[E.length - 1].h || 1, vM = Math.max(130, ...E.map(e => e.kmh)) * 1.12;
-    const X = h => x0 + (x1 - x0) * h / hm, Y = v => 16 + (H - 22) * (1 - v / vM), f = n => n.toFixed(1);
+    const X = h => x0 + (x1 - x0) * h / hm, v0 = Math.max(0, Math.min(40, Math.min(...E.map(e => e.kmh)) - 20)), Y = v => 16 + (H - 24) * (1 - (v - v0) / (vM - v0)), f = n => n.toFixed(1);
     const path = E.map((e, k) => `${k ? 'L' : 'M'}${f(X(e.h))} ${f(Y(e.kmh))}`).join('');
-    const chips = E.filter(e => [0, 24, 48, 72, 96, 120].includes(e.h)), recent = now - Date.parse(a.maj) < 9 * 36e5;
+    const chips = E.filter(e => [0, 24, 48, 72, 120].includes(e.h) || (e.h === 96 && !E.some(x => x.h === 120))), recent = now - Date.parse(a.maj) < 9 * 36e5;
     const labs = E.map(e => ({ x: X(e.h), w: String(e.kmh).length * 7 + 4 })), vis = xk.sansChev(labs, 3);
     return html`<div class="cy3-ev"><p class="cy2-lab">Évolution prévue de l’intensité</p>
       ${a.tendance && html`<p class="cy3-evt">${a.tendance}</p>`}
       <div ref=${ref} class="cy3-evg">${W > 0 && html`<svg width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`Vent maximal prévu : ${E.map(e => `${ech(e.h)} ${e.kmh} km/h`).join(', ')}`}>
-        ${SEUILS.filter(([v]) => v < vM).map(([v, c]) => html`<line x1=${x0} x2=${x1} y1=${f(Y(v))} y2=${f(Y(v))} stroke=${coulCat(c)} stroke-width="1" stroke-dasharray="2 3" opacity=".9"/><text x=${x1 + 2} y=${f(Y(v) + 3)} font-size="9" fill="#8A93A6">${c ? c : 'T'}</text>`)}
+        ${SEUILS.filter(([v]) => v < vM && v > v0).map(([v, c]) => html`<line x1=${x0} x2=${x1} y1=${f(Y(v))} y2=${f(Y(v))} stroke=${coulCat(c)} stroke-width="1" stroke-dasharray="2 3" opacity=".9"/><text x=${x1 + 2} y=${f(Y(v) + 3)} font-size="9" fill="#8A93A6">${c ? c : 'T'}</text>`)}
         <path d=${path} fill="none" stroke="#13224A" stroke-width="2" stroke-linejoin="round"/>
         ${E.map((e, k) => html`<circle cx=${f(X(e.h))} cy=${f(Y(e.kmh))} r=${3 + .6 * Math.max(0, e.cat + 1)} fill=${coulCat(e.cat)} stroke="#fff" stroke-width="1.5"/>${vis[k] && html`<text x=${f(X(e.h))} y=${f(Y(e.kmh) - 9)} text-anchor="middle" font-size="11" font-weight="600" fill="#13224A">${e.kmh}</text>`}`)}
       </svg>`}</div>
@@ -292,7 +292,7 @@
       J.sources && ['D’où viennent les données ?', J.sources]].filter(Boolean);
     const centreB = Bk && Bk.centre ? `Centre régional : ${Bk.centre}` : '';
     // récemment terminés : nom, force, bassin, date du dernier avis et raison
-    const Recents = () => html`<ul class="cy2-sl cy3-rc">${REC.map(r => html`<li><span><b>${r.nom || 'Sans nom'}</b> <span class="cy-mu">${ok(r.cat_max) && r.cat_max >= 1 ? `· jusqu’à la cat. ${r.cat_max}` : r.cat_max === 0 ? '· tempête tropicale' : ''}</span><br/><span class="cy-mu" style="font-size:12.5px">${(BAS[r.bassin] || {}).nom || ''}${r.pays ? ` · ${r.pays}` : ''}</span></span><span>dernier avis ${jourH(r.fin)}<br/><span class="cy-mu" style="font-size:12.5px">${M1(r.raison_txt || '')}</span></span></li>`)}</ul>`;
+    const Recents = () => html`<ul class="cy2-sl cy3-rc">${REC.map(r => html`<li><span><b>${r.nom || 'Sans nom'}</b> <span class="cy-mu">${ok(r.cat_max) && r.cat_max >= 1 ? `· jusqu’à la cat. ${r.cat_max}` : r.cat_max === 0 ? '· tempête tropicale' : ''}</span><br/><span class="cy-mu" style="font-size:12.5px">${(BAS[r.bassin] || {}).nom || ''}${r.pays ? ` · ${r.pays}` : ''}</span></span><span>dernier avis ${jourC(r.fin)} à ${paris(Date.parse(r.fin)).h}${NB}h<br/><span class="cy-mu" style="font-size:12.5px">${M1(r.raison_txt || '')}</span></span></li>`)}</ul>`;
     const blocRec = ACT.length > 0 && REC.length > 0 && html`<${StBloc} titre="Récemment terminés" sous=${`Plus comptés comme actifs : clos par leur source, ou sans nouvel avis depuis plus de ${RG.silence_h} h. Gardés ${RG.recents_j} jours.`}><${Recents}/></${StBloc}>`;
     const saison = () => html`
       <${StBloc} titre=${`La saison ${an} dans le monde`} sous=${M.phrase || 'Depuis le 1er janvier, tous les bassins'}><${StChiffres} items=${chiffres}/>
@@ -326,7 +326,7 @@
     const zoomer = a => { setSel(a.id); setVue(a.id); };
     // récemment terminés : petit repère gris sur la carte du monde (dernière position connue), sans trajectoire
     const monde = html`<div class="cy2-ws" ref=${e => { if (e && e._d !== dec) { e._d = dec; const f = () => { e.scrollLeft = dec; }; f(); requestAnimationFrame(f); setTimeout(f, 150); } }}><div class="cy2-wi" style=${`width:${iw * 3}px`}>${[0, 1, 2].map(n => html`<img src=${url(M.carte_hd || M.carte)} alt=${n ? '' : 'Carte du monde des cyclones en cours'} style=${`left:${n * iw}px;width:${iw}px`}/>`)}
-        ${[0, 1, 2].map(n => REC.filter(r => ok(r.x) && ok(r.y)).map(r => html`<span class="cy3-rk" style=${`left:${n * iw + r.x * iw}px;top:${r.y * Hm}px`}><i></i><span>${r.nom} <em>terminé · ${jourC(r.fin)}</em></span></span>`))}
+        ${[0, 1, 2].map(n => REC.filter(r => ok(r.x) && ok(r.y)).map(r => html`<span class="cy3-rk" style=${`left:${n * iw + r.x * iw}px;top:${r.y * Hm}px`}><i></i><span>${r.nom} <em>${r.raison === 'silence' ? `sans nouvelles depuis ${jourC(r.fin)}` : `terminé · ${jourC(r.fin)}`}</em></span></span>`))}
         ${[0, 1, 2].map(n => ACT.filter(a => ok(a.x)).map(a => html`<button type="button" class="cy2-mk" style=${`left:${n * iw + a.x * iw}px;top:${a.y * Hm}px`} onClick=${() => zoomer(a)} aria-label=${`${a.nom}, ${catLong(a)} : zoomer`}><i style=${`background:${a.couleur || coulCat(a.cat)}`}></i><span>${a.nom} <em>${catCourt(a)}</em></span></button>`))}</div></div>`;
     const carte = vb ? html`<${ZoomCarte} key=${vb.id + Hm} a=${vb} J=${J} url=${url} H=${Hm} legende=${false} marge=${mob ? [hautT + 10, 12, TIROIR + 58, 12] : [hautT + 10, 440, 56, 40]}/>` : monde;
     const sw = (ACT.length > 0) && html`<div class="cy3-sw" role="group" aria-label="Choisir la vue"><button type="button" aria-pressed=${!vb} onClick=${() => setVue('monde')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Monde</button>${ACT.map(a => html`<button type="button" aria-pressed=${vb === a} onClick=${() => zoomer(a)}><i style=${`background:${a.couleur || coulCat(a.cat)}`}></i>${a.nom}<em>${catCourt(a)}</em></button>`)}</div>`;
