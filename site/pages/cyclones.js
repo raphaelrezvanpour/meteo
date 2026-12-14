@@ -330,6 +330,8 @@
     // noms des systèmes récemment terminés (« Kaani, sans nouvelles depuis… ») : masqués par défaut, choix mémorisé ; les cyclones en cours gardent toujours nom et catégorie
     const [lib, setLib] = useState(null), refMap = E.useRef(null);
     useEffect(() => { const L = libreDe(refMap.current); if (L && L[3] - L[1] > 80 && (!lib || L.some((x, i) => Math.abs(x - lib[i]) > 6))) setLib(L); });
+    // fond fin du zoom (5 600 px) : chargé et décodé à l'avance, quand la page est prête, pour que le premier zoom ne marque pas d'à-coup
+    useEffect(() => { const M0 = J && J.monde; if (!M0 || !M0.carte_nu_z) return; const t = setTimeout(() => { const im = new Image(); im.src = E.img('cyclones', M0.carte_nu_z) + (J.maj ? '?v=' + J.maj.replace(/\D/g, '') : ''); if (im.decode) im.decode().catch(() => {}); window.__cyZ = im; }, 1500); return () => clearTimeout(t); }, [J]);
     const [recN, setRecN0] = useState(() => { try { return localStorage.getItem('emb-cy-recents') === '1'; } catch (e) { return false; } }), setRecN = v => { setRecN0(v); try { localStorage.setItem('emb-cy-recents', v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     useEffect(() => { css(); const t0 = document.title; document.title = 'Cyclones tropicaux · Embellie'; document.body.classList.add('ocean'); E.charge('cyclones').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     if (err) return html`<main class="stp"><p class="oc-err">Les données des cyclones ne se chargent pas. Reviens dans un moment.</p></main>`;
