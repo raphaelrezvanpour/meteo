@@ -10,7 +10,7 @@ Lancé par .github/workflows/alertes.yml (après chaque image radar, soit toutes
      état gardé avec l'abonnement), jamais entre 22 h et 7 h (heure de Paris) sauf vigilance rouge, 6 alertes par jour au plus
      (vigilance non comptée) ; le reste du temps, silence ;
   4. envoie (pywebpush, contenu chiffré), retire les abonnements morts (404/410) et renvoie l'état anti-doublons au service ;
-  5. alertes PAR EMAIL (abonnés confirmés, listés sans leur adresse) : mêmes règles, au plus un email par jour et par alerte et par ville
+  5. alertes PAR EMAIL (abonnés actifs, listés sans leur adresse) : mêmes règles, au plus un email par jour et par alerte et par ville
      (une vigilance qui monte d'un cran repart), 4 emails par jour au plus (vigilance non comptée), les alertes d'un même passage
      regroupées en un seul email ; le service les met en file (emails-file) puis les envoie par Amazon SES, vigilances d'abord
      (emails-envoi, appelé jusqu'à ce que la file soit vide).

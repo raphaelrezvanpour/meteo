@@ -4,7 +4,7 @@ name: Alertes
 # (GitHub lance mal les tâches programmées de ce dépôt). Une alerte par épisode : l'état est gardé avec chaque abonnement.
 # Abonnements et clé VAPID : service des alertes du projet Lovable (embelliemeteo.com/api/alertes-envoi), qui reconnaît
 # ce workflow par son jeton OIDC signé par GitHub (id-token: write) : aucun secret à recopier entre GitHub et Lovable.
-# Alertes par email : même passage (abonnés confirmés, sans leur adresse) ; le service les envoie par Amazon SES, vigilances d'abord.
+# Alertes par email : même passage (abonnés actifs, sans leur adresse) ; le service les envoie par Amazon SES, vigilances d'abord.
 # Lancement à la main avec « ses » = etat ou creer : identité embelliemeteo.com dans SES et enregistrements DKIM à ajouter aux DNS.
 on:
   workflow_dispatch:
