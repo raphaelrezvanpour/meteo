@@ -22,7 +22,9 @@ def get(u, t=120, **kw):
     return None
 def messages(b):
     """messages GRIB d'un contenu : [(shortName, name, level, typeOfLevel, step, (lats, lons) régulière ?, valeurs)]"""
-    out = []; f = io.BytesIO(b)
+    import tempfile
+    tf = tempfile.NamedTemporaryFile(delete=False, suffix='.grib2'); tf.write(b); tf.close()
+    out = []; f = open(tf.name, 'rb')
     while True:
         g = ec.codes_new_from_file(f, ec.CODES_PRODUCT_GRIB)
         if g is None: break
@@ -32,6 +34,7 @@ def messages(b):
             k['v'] = ec.codes_get_values(g) if k['gridType'] == 'regular_ll' else None
             out.append(k)
         finally: ec.codes_release(g)
+    f.close(); os.remove(tf.name)
     return out
 def grille(k):
     """(valeurs 2D, fonction (lat, lon) -> indices fractionnaires)"""
@@ -152,6 +155,10 @@ except Exception as e: log('IFS : échec', repr(e)[:300]); traceback.print_exc()
 # ---------------- DWD ICON-EU (6,5 km) et ICON-D2 (2,2 km), données ouvertes (CC BY 4.0)
 def dwd(modele, motif_sn, motif_z, dossier_z):
     base = f'https://opendata.dwd.de/weather/nwp/{modele}/grib'
+    for h in ('00', '12'):
+        r = get(f'{base}/{h}/', 60)
+        if r is not None: log(modele, h, 'dossiers neige :', [x for x in set(re.findall(r'href="([^"]+)"', r.text)) if 'snow' in x.lower() or 'hsurf' in x.lower() or 'fis' in x.lower()][:20]); break
+        else: log(modele, h, ': liste indisponible')
     for h in ('00', '03', '06', '09', '12', '15', '18', '21')[::-1] if modele == 'icon-d2' else ('00', '06', '12', '18')[::-1]:
         r = get(f'{base}/{h}/h_snow/', 60)
         if r is None: continue
