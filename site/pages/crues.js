@@ -64,8 +64,11 @@
   const nom = r => `${({ la: 'La ', le: 'Le ', "l'": 'L’', 'l’': 'L’' })[r.art] || ''}${r.riviere} à ${r.ville}`;
   const txt = v => typeof v === 'string' ? v : v && typeof v === 'object' ? (v.txt || v.texte || v.mot || v.phrase || v.niveau || '') : '';
   const useW = xk.useW;
-  // vigilance crues : couleurs des pastilles (vert en vert) et des tracés sur les cartes (vert dessiné en bleu « rivière », comme sur la carte de France)
-  const NIVN = { 1: 'vert', 2: 'jaune', 3: 'orange', 4: 'rouge' }, NIVA = { 1: 'verte', 2: 'jaune', 3: 'orange', 4: 'rouge' }, NIVP = { 1: '#2E8B57', 2: '#E0A800', 3: '#E0703A', 4: '#C4322B' }, NIVF = { 1: '#E6F4EC', 2: '#FFF4CC', 3: '#FFE6D5', 4: '#FDE3E0' }, NIVL = { 1: '#5B8FD1', 2: '#F6C35A', 3: '#F08A3C', 4: '#D9472B' };
+  // vigilance crues : couleurs des pastilles et des tracés sur les cartes ; un tronçon en vigilance verte est dessiné en vert (comme sur vigicrues.gouv.fr),
+  // les autres cours d'eau (non surveillés par Vigicrues) en bleu discret. La carte de France est une image du calcul : sa couleur du vert est lue dans jour.json (vigilance.vert) ;
+  // une image plus ancienne, sans ce champ, dessinait le vert en bleu : la légende le dit alors telle quelle
+  const NIVN = { 1: 'vert', 2: 'jaune', 3: 'orange', 4: 'rouge' }, NIVA = { 1: 'verte', 2: 'jaune', 3: 'orange', 4: 'rouge' }, NIVP = { 1: '#2E8B57', 2: '#E0A800', 3: '#E0703A', 4: '#C4322B' }, NIVF = { 1: '#E6F4EC', 2: '#FFF4CC', 3: '#FFE6D5', 4: '#FDE3E0' }, NIVL = { 1: '#4CC988', 2: '#F6C35A', 3: '#F08A3C', 4: '#D9472B' };
+  const RIVB = '#35598C', VIEUXV = '#5B8FD1';   // cours d'eau non surveillé (fond Natural Earth) ; ancien « vert » dessiné en bleu
   const NIVT = { 1: 'pas de vigilance particulière', 2: 'risque de montée rapide des eaux', 3: 'risque de crue importante', 4: 'risque de crue majeure' };
   // degré de danger de l'OFEV (Suisse), de 1 à 5
   const DGT = { 1: 'faible ou nul', 2: 'limité', 3: 'marqué', 4: 'fort', 5: 'très fort' }, DGC = { 1: '#2E8B57', 2: '#E0A800', 3: '#E0703A', 4: '#C4322B', 5: '#7A1E5C' };
@@ -91,14 +94,14 @@
 .cr-row{display:flex;gap:16px;align-items:flex-start}.cr-row>.cr-l{flex:1.45;min-width:0}.cr-row>.cr-r{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
 @media (max-width:899px){.cr-row{flex-direction:column;gap:14px}.cr-row>*{width:100%;box-sizing:border-box}.cr-tw .st-tab{min-width:620px}.cr-tw .st-tab th,.cr-tw .st-tab td{padding-right:8px}}
 /* haut de page immersif : carte plein cadre, titre posé dessus, fiche à droite (tiroir sur mobile) */
-.cr3{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0D1B2E;color:#fff}.cr3-map{position:relative;overflow:hidden;background:#0D1B2E}
+.cr3{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0D1B2E;color:#fff}.cr3-map{position:relative;overflow:hidden;background:#0D1B2E}.cr3-m .cr3-map{transition:height .3s ease}@media (prefers-reduced-motion:reduce){.cr3-m .cr3-map{transition:none}}
 .cr3-map>img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}.cr3-map>svg{position:absolute;left:0;top:0;display:block}
 .cr3-gr{position:absolute;left:0;right:0;top:0;height:300px;background:linear-gradient(180deg,rgba(8,16,33,.94) 0%,rgba(8,16,33,.8) 36%,rgba(8,16,33,.38) 70%,rgba(8,16,33,0));pointer-events:none;z-index:1}
 .cr3-ti h1{margin:0;color:#fff;font-size:40px;line-height:1.05;letter-spacing:-.02em}.cr3-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
 .cr3-vd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.cr3-vd b{font-size:20px;color:#fff;letter-spacing:-.01em;line-height:1.25}
 .cr3-pl{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:500;background:rgba(10,20,40,.72);color:#fff;border:1px solid rgba(255,255,255,.22)}.cr3-pl i{display:block;width:9px;height:9px;border-radius:50%;flex:none}
 .cr3-sw{display:flex;gap:8px;flex-wrap:wrap}.cr3-sw button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.cr3-sw button i{display:block;width:10px;height:10px;border-radius:50%}.cr3-sw em{font-style:normal;font-weight:500;color:#C8D2E2;font-size:12.5px}.cr3-sw button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}.cr3-sw button[aria-pressed=true] em{color:#5B6680}
-.cr3-d .cr3-top{position:absolute;z-index:2;left:max(24px,calc((100vw - 1240px)/2));top:22px;right:470px;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.cr3-d .cr3-top{position:absolute;z-index:2;left:max(24px,calc((100vw - 1240px)/2));top:16px;right:470px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .cr3-pn{position:absolute;right:max(16px,calc((100vw - 1240px)/2));top:18px;max-height:calc(100% - 76px);width:380px;z-index:2;background:#fff;color:#13224A;border-radius:16px;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.28)}
 .cr3-sb{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;padding:9px max(16px,calc((100vw - 1240px)/2));background:rgba(9,18,36,.82);color:#C8D2E2;font-size:12.5px}.cr3-sb b{color:#fff;font-weight:600}.cr3-sb .cr3-sbl{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 12px;color:#AEB9CB}.cr3-sbl span{display:inline-flex;align-items:center;gap:5px}.cr3-sbl i{display:block;width:16px;height:3px;border-radius:2px}
 .cr3-lay{position:absolute;z-index:2;left:max(24px,calc((100vw - 1240px)/2));bottom:52px;display:flex;gap:6px;flex-wrap:wrap}.cr3-lay button{height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(10,20,40,.78);color:#fff;font:600 13px Geist,system-ui,sans-serif;cursor:pointer}.cr3-lay button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}
@@ -133,7 +136,15 @@
 .cr3-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cr3-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
 .cr3-m .cr3-sw button{height:36px;padding:0 12px;font-size:13.5px}.cr3-m .cr3-sw em{font-size:12px}
 .cr3-lgm{margin:0;padding:0 16px 16px;font-size:11.5px;color:#5B6680;line-height:1.4}
-.cr3-mk>span{z-index:1}`;
+.cr3-mk>span{z-index:1}
+/* ordinateur : titre et date courte sur une ligne, réponse sur une ligne, couches dans une petite commande (comme la page Montagne) */
+.cr3-ti1{display:flex;align-items:baseline;gap:10px}.cr3-d .cr3-ti1 h1{font-size:30px}.cr3-d .cr3-ti1 p{margin:0;font-size:13px;white-space:nowrap}.cr3-d .cr3-gr{height:150px}
+.cr3-an{margin:0;max-width:100%;font-size:16px;font-weight:600;color:#fff;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cr3-an i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:1px}.cr3-an small{font-size:14px;font-weight:400;color:#C8D2E2}
+.cr3-d .cr3-pl{font-size:12.5px;padding:3px 10px}
+.cr3-seg,.cr3-bs{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(10,20,40,.8);border:1px solid rgba(255,255,255,.24);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}.cr3-seg{margin-top:4px}
+.cr3-seg button,.cr3-bs button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:0;border-radius:999px;background:transparent;color:#DCE4F0;font:600 13px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.cr3-seg button:hover,.cr3-bs button:hover{color:#fff;background:rgba(255,255,255,.08)}
+.cr3-seg button[aria-pressed=true],.cr3-bs button[aria-pressed=true]{background:#fff;color:#13224A}.cr3-bs{box-sizing:border-box;height:36px;box-shadow:0 2px 8px rgba(0,0,0,.25)}.cr3-bs button{max-width:190px}.cr3-bs span{overflow:hidden;text-overflow:ellipsis}
+.cr3-lk{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border:1px solid #DCD6CA;background:#fff;border-radius:999px;padding:7px 14px;font:600 13.5px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer;text-decoration:none}.cr3-lk:hover{background:#F6F3EE;border-color:#C9C2B4}`;
   const css = () => { if (!document.getElementById('css-crues')) { const s = document.createElement('style'); s.id = 'css-crues'; s.textContent = CSS; document.head.appendChild(s); } };
   const dateL = iso => { const p = paris(Date.parse(iso + 'T12:00:00Z')); return `${p.j} ${p.d === 1 ? '1er' : p.d} ${p.m} ${iso.slice(0, 4)}`; };
 
@@ -243,8 +254,8 @@
       ${pays.map(d => html`<path d=${d} fill="#172338" stroke="#2C3B5E" stroke-width="1"/>`)}
       ${deps.map(d => html`<path d=${d} fill="#1E2A44" stroke="#344466" stroke-width="1"/>`)}
       ${lacs.map(d => html`<path d=${d} fill="#1F416E" stroke="#2D5488" stroke-width=".8"/>`)}
-      ${riv.map(d => html`<path d=${d} fill="none" stroke="#35598C" stroke-width="1.3" stroke-linejoin="round"/>`)}
-      ${tr.map(t => html`<path d=${t.d} fill="none" stroke=${NIVL[t.v] || '#5B8FD1'} stroke-width=${t.v >= 2 ? 4.2 : 2.6} stroke-linejoin="round" stroke-linecap="round"><title>${t.n} : vigilance ${NIVA[t.v]}</title></path>`)}
+      ${riv.map(d => html`<path d=${d} fill="none" stroke=${RIVB} stroke-width="1.3" stroke-linejoin="round"/>`)}
+      ${tr.map(t => html`<path d=${t.d} fill="none" stroke=${NIVL[t.v] || NIVL[1]} stroke-width=${t.v >= 2 ? 4.2 : 2.6} stroke-linejoin="round" stroke-linecap="round"><title>${t.n} : vigilance ${NIVA[t.v]}</title></path>`)}
       ${st.map(o => { const x = o.x, on = x.c === sel, gros = rang.has(x.c) && rang.get(x.c) < 8; return html`<g style="cursor:pointer" onClick=${() => setSel(x.c)}><circle cx=${F(o.q[0])} cy=${F(o.q[1])} r="12" fill="transparent"/>${on && html`<circle cx=${F(o.q[0])} cy=${F(o.q[1])} r="10" fill="#fff" fill-opacity=".2"/>`}
         <circle cx=${F(o.q[0])} cy=${F(o.q[1])} r=${on ? 6.5 : gros ? 4.8 : 3.6} fill=${x.muet || !x.ten ? '#0D1B2E' : x.ten === 'stable' ? '#C8D2E2' : x.ten === 'monte' ? '#6EA6E8' : '#7BD3A0'} stroke=${on ? '#fff' : x.muet || !x.ten ? '#C8D2E2' : '#0D1B2E'} stroke-width=${on ? 2.5 : 1.5}><title>${nomSt(x)} : ${valSt(x)}, ${tenTxt(x)}</title></circle></g>`; })}
       ${vide && html`<circle cx=${F(vc[0])} cy=${F(vc[1])} r=${F(30 * s)} fill="none" stroke="#C8D2E2" stroke-opacity=".6" stroke-dasharray="6 5" pointer-events="none"/>`}
@@ -337,18 +348,43 @@
   // repères de la carte (grandes stations de la carte de France, montées, noms des stations autour de la ville) : masqués par défaut, choix mémorisé
   const REP = 'emb-crues-reperes';
   const repLu = () => { try { return localStorage.getItem(REP) === '1'; } catch (e) { return false; } };
-  // place vraiment libre sur la carte, mesurée sur les éléments posés dessus (titre et réponse, fiche à droite, outils, ruban, bandeau, tiroir) : [x0, y0, x1, y1] en px de la carte
-  const libreDe = el => { if (!el) return null; const r = el.getBoundingClientRect(); if (!r.width) return null; const q = s => [...el.querySelectorAll(s)].map(e => e.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
-    const top = q(':scope > [class$="-top"]'), cote = q(':scope > aside'), bas = q(':scope > [class$="-ou"], :scope > [class$="-sb"], :scope > [class$="-bas"]'), nx = el.nextElementSibling, sui = nx && nx.getBoundingClientRect();
-    const y0 = Math.max(0, ...top.map(b => b.bottom - r.top)) + 10, x1 = Math.min(r.width, ...cote.map(b => b.left - r.left)) - 14, y1 = Math.min(r.height, ...bas.map(b => b.top - r.top), sui && sui.top < r.bottom ? sui.top - r.top : r.height) - 10;
-    return [10, Math.round(y0), Math.round(x1), Math.round(y1)]; };
+  // place vraiment libre sur la carte, mesurée sur les éléments posés dessus (titre et réponse, fiche à droite, outils, ruban, bandeau, tiroir), en px de la carte :
+  // y0 bas du bloc du haut, x1 bord gauche de la fiche, y1 haut du bandeau (ordinateur) ou du ruban et des outils (téléphone) ;
+  // obs (ordinateur) : ce qui est collé au bord gauche, [haut, droite, bas] pour chaque ligne du bloc du haut et pour les outils du bas (sans « Vue d'ensemble », qui va et vient)
+  const mesure = (el, mob) => { if (!el) return null; const r = el.getBoundingClientRect(); if (!r.width) return null;
+    const R = e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 ? [b.left - r.left, b.top - r.top, b.right - r.left, b.bottom - r.top] : null; };
+    const q = s => [...el.querySelectorAll(s)].map(R).filter(Boolean);
+    const top = q(':scope > [class$="-top"] > *'), cote = q(':scope > aside'), bas = q(':scope > [class$="-sb"], :scope > [class$="-bas"]'), ou = q(':scope > [class$="-ou"] > :not([class$="-ens"])'), nx = el.nextElementSibling, sui = nx && R(nx);
+    const y0 = Math.max(0, ...top.map(b => b[3])) + 10, x1 = Math.min(r.width, ...cote.map(b => b[0])) - 14, yb = Math.min(r.height, ...bas.map(b => b[1]), sui && sui[1] < r.height ? sui[1] : r.height) - 10;
+    const y1 = mob ? Math.min(yb, ...ou.map(b => b[1] - 10)) : yb;
+    const obs = mob ? [] : [...top.map(b => [b[1] - 4, b[2] + 14, b[3] + 8]), ...(ou.length ? [[Math.min(...ou.map(b => b[1])) - 8, Math.max(...ou.map(b => b[2])) + 14, Math.max(...ou.map(b => b[3])) + 8]] : [])];
+    const yo = ou.length ? Math.min(...ou.map(b => b[1])) : yb + 10;   // haut de la rangée d'outils
+    return { y0: Math.round(y0), x1: Math.round(x1), y1: Math.round(y1), yo: Math.round(yo), obs: obs.map(o => o.map(Math.round)) }; };
+  // profil de la côte ouest de l'image de France du calcul (cadre -5,4 ; 41,2 ; 9,8 ; 51,25) : pour 40 bandes horizontales, de haut en bas, abscisse (0 à 1) de la première terre
+  // en partant de la gauche (1 : pas de terre). Sert à glisser la carte contre le titre et les outils, posés sur la mer (Manche, golfe de Gascogne), sans jamais cacher de terre
+  const BB0 = [-5.4, 41.2, 9.8, 51.25], COTE = [.49, .459, .458, .456, .438, .231, .227, .233, .247, .119, .04, .019, .044, .061, .124, .14, .203, .203, .197, .238, .252, .263, .271, .277, .276, .272, .271, .269, .266, .26, .25, .236, .258, .291, .35, .478, .919, .92, .932, .951];
+  // place de la France (retour de Raph, 15/12 : « mieux centrer verticalement ») : on centre le continent (du Nord, 0,015, aux Pyrénées, 0,886 de la hauteur de l'image),
+  // que l'œil regarde ; la Corse, en bas à droite, loin des outils, peut descendre plus bas (jusqu'au bandeau, 0,983).
+  // ordinateur : entre le haut du cadre abaissé de 20 px (assombri sous le titre) et la rangée d'outils du bas, marges haute et basse égales, la plus grande taille qui,
+  //   à cette place, ne met aucune terre sous le titre ni sous les outils (profil COTE) ; téléphone : entre le bas du titre et le haut du ruban et des outils.
+  // Renvoie { wi, hi, li, top } (taille et position de l'image) ou null
+  const FR_H = .015, FR_B = .886, FR_CO = .983;
+  const placeFr = (L, ratio, mob, cote) => { const n = COTE.length, x0 = 10, x1 = L.x1, d = mob || !cote, obs = d ? [] : L.obs;
+    const ya = d ? L.y0 : 20, yb = d ? L.y1 : Math.min(L.y1, L.yo - 10), marge = d ? 4 : 14;
+    for (let wi = Math.floor(x1 - x0); wi >= 120; wi -= 2) { const hi = wi * ratio, t = Math.min((ya + yb - (FR_H + FR_B) * hi) / 2, L.y1 - FR_CO * hi);   // la Corse reste au-dessus du bandeau
+      if (t + FR_B * hi > yb - marge || t + FR_H * hi < (d ? ya : 6)) continue;
+      let lm = x0;
+      for (const [oa, xr, ob] of obs) { const i0 = Math.max(0, Math.floor((oa - t) / hi * n)), i1 = Math.min(n - 1, Math.floor((ob - t) / hi * n)); for (let i = i0; i <= i1; i++) lm = Math.max(lm, xr - COTE[i] * wi); }
+      if (lm + wi > x1) continue;
+      return { wi: Math.round(wi), hi: Math.round(hi), li: Math.round(Math.max(lm, (x0 + x1 - wi) / 2)), top: Math.round(t) }; }
+    return null; };
 
   return function Crues() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [ck, setCk] = useState('vigilance'), [rid, setRid] = useState('seine-paris'), [deb, setDeb] = useState(false), [deb2, setDeb2] = useState(false);
     const [V] = useState(() => { try { const v = E.ville ? E.ville() : null; return v && v.la != null ? { ...v, n: v.nom || v.n } : null; } catch { return null; } }), [vue, setVue] = useState(null), [Z, setZ] = useState(null), [sel, setSel] = useState(null);
     const [rep, setRep0] = useState(repLu), setRep = v => { setRep0(v); try { localStorage.setItem(REP, v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     const [lib, setLib] = useState(null), refMap = useRef(null);
-    useEffect(() => { const L = libreDe(refMap.current); if (L && L[3] - L[1] > 80 && (!lib || L.some((x, i) => Math.abs(x - lib[i]) > 6))) setLib(L); });
+    useEffect(() => { const L = mesure(refMap.current, mob); if (L && L.y1 - L.y0 > 80 && JSON.stringify(L) !== JSON.stringify(lib)) setLib(L); });
     useEffect(() => { css(); const t0 = document.title; document.title = 'Crues et rivières · Embellie'; document.body.classList.add('ocean'); E.charge('crues').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     // les tuiles des stations autour de la ville (carrés de 1°) : seulement celles qui existent
     useEffect(() => { if (!J || !V) return; if (!Array.isArray(J.zones)) { setZ({ panne: true, s: [] }); return; } const zs = new Set(J.zones), cles = []; for (let a = Math.floor(V.la - .45); a <= Math.floor(V.la + .45); a++) for (let b = Math.floor(V.lo - .65); b <= Math.floor(V.lo + .65); b++) if (zs.has(`${a}_${b}`)) cles.push(`${a}_${b}`);
@@ -394,15 +430,23 @@
     const CK = [['vigilance', 'Vigilance crues', VG], ['nappes', 'Nappes', N], ['restrictions', 'Restrictions d’eau', RS]].filter(x => x[2].carte), cur = CK.find(x => x[0] === ck) || CK[0] || [], C = cur[2] || {}, k = cur[0];
     const lay = !zone && CK.length > 1;
     // téléphone : la carte prend tout l'écran sous l'en-tête, moins le haut de la fiche ; ordinateur : tout l'écran sous l'en-tête
-    const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(580, innerHeight - hh)));
-    const hautT = mob ? 66 : (V ? 196 : 150) + (lay ? 46 : 0);   // place prise en haut par le titre, la réponse et les boutons
+    const Hm0 = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(580, innerHeight - hh)));
+    // téléphone, carte de France (retour de Raph, 15/12 : « beaucoup d'espace vide ») : la hauteur suit le contenu. La France (Corse comprise) prend toute la largeur,
+    // le Nord à 10 px sous la ligne du titre ; dessous, 8 px puis les outils (Stations, aide), le ruban et le haut du tiroir (118 px réservés en bas, comme avant).
+    // La vue « ma zone » garde la hauteur pleine ; le passage de l'une à l'autre se fait en douceur (transition de la hauteur)
+    // (petit écran où la pleine largeur ne tient pas en hauteur : la France est réduite juste assez, centrée en largeur)
+    const frM = mob && !zone && !!C.carte, y0M = lib ? lib.y0 : 66, basM = 8 + TIROIR + RUB + 60;   // y0 mesuré : bas du titre + 10 px
+    const wiM = Math.round(Math.min(Wv - 20, (Hm0 - y0M - basM) / (.968 * ratio))), hiM = wiM * ratio;
+    const Hm = frM ? Math.min(Hm0, Math.round(y0M + .968 * hiM + basM)) : Hm0;
+    const hautT = lib ? lib.y0 - 10 : mob ? 66 : lay ? 118 : 84;   // place prise en haut par le titre, la réponse et les couches (mesurée, sinon estimée)
     // ce qui est posé sur la carte : [haut, droite, bas, gauche] ; zones libres pour les étiquettes (ni sous le titre, ni sous la fiche, le ruban, les boutons ou le bandeau)
     const mg = mob ? [hautT + 6, 8, TIROIR + RUB + 66, 8] : [hautT + 6, pan + 24, 58, gx];
     const libres = mob ? [[0, hautT + 2, Wv, Hm - TIROIR - RUB - 66], [0, Hm - TIROIR - RUB - 66, Wv - 190, Hm - TIROIR - RUB - 16]]
-      : [[0, hautT + 2, Wv - pan - 16, Hm - 112], [gx + 300, Hm - 112, Wv - pan - 16, Hm - 46]];
+      : [[0, hautT + 2, Wv - pan - 16, Hm - 104], [gx + 580, Hm - 104, Wv - pan - 16, Hm - 46]];   // en bas à gauche : la bascule, les repères, le zoom et « Vue d'ensemble »
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:${gx}px;bottom:62px`;
     // placement d'étiquettes HTML (repères de la carte de France) : à droite, à gauche, dessous, dessus ; sinon le nom court ; sinon rien (le point reste)
-    const placeEti = L => { const pris = L.map(l => [l.x - 8, l.y - 8, l.x + 8, l.y + 8, l]), lw = t => t.length * 6.9 + 18, H2 = 11, res = new Map(), dl = bx => libres.some(z => bx[0] >= z[0] && bx[2] <= z[2] && bx[1] >= z[1] && bx[3] <= z[3]);
+    const libF = !mob && lib ? [[0, 8, lib.x1, lib.y1]] : libres, horsObs = bx => !(!mob && lib) || !lib.obs.some(o => bx[0] < o[1] && bx[3] > o[0] && bx[1] < o[2]);
+    const placeEti = L => { const pris = L.map(l => [l.x - 8, l.y - 8, l.x + 8, l.y + 8, l]), lw = t => t.length * 6.9 + 18, H2 = 11, res = new Map(), dl = bx => horsObs(bx) && libF.some(z => bx[0] >= z[0] && bx[2] <= z[2] && bx[1] >= z[1] && bx[3] <= z[3]);
       for (const l of L) { let o = null;
         if (dl([l.x, l.y, l.x, l.y])) for (const t of [l.t, l.c].filter(Boolean)) { const w = lw(t);
           for (const [c, bx] of [['d', [l.x + 12, l.y - H2, l.x + 12 + w, l.y + H2]], ['g', [l.x - 12 - w, l.y - H2, l.x - 12, l.y + H2]], ['b', [l.x - w / 2, l.y + 12, l.x + w / 2, l.y + 12 + 2 * H2]], ['h', [l.x - w / 2, l.y - 12 - 2 * H2, l.x + w / 2, l.y - 12]]]) {
@@ -413,16 +457,20 @@
       return res; };
     const posE = c => ({ d: 'left:15px;top:50%;transform:translateY(-50%)', g: 'left:auto;right:15px;top:50%;transform:translateY(-50%)', b: 'left:50%;top:15px;transform:translateX(-50%)', h: 'left:50%;bottom:15px;transform:translateX(-50%)' })[c];
     const btRep = html`<button type="button" class="cr3-ens cr3-rep" role="switch" aria-checked=${rep} title=${rep ? 'Masquer les repères' : zone ? 'Afficher le nom de toutes les stations' : 'Afficher les grandes stations et les rivières qui montent'} onClick=${() => setRep(!rep)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>${zone ? 'Noms' : 'Stations'}</button>`;
+    const pin = html`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/></svg>`;
+    const bsc = !mob && V && html`<div class="cr3-bs" role="group" aria-label="Choisir la zone de la carte"><button type="button" aria-pressed=${!!zone} title=${`Les rivières autour de ${V.n}`} onClick=${() => setVue('zone')}>${pin}<span>${V.n}</span></button><button type="button" aria-pressed=${!zone} title="Toute la France" onClick=${() => setVue('france')}>France</button></div>`;
     let carte;
     if (zone && Zp) {
       const bZone = n => { const s = E.cl(n.s, 1, 8); return { s, x: E.cl(n.x, Wv * (1 - s) - Wv * .5, Wv * .5), y: E.cl(n.y, Hm * (1 - s) - Hm * .5, Hm * .5) }; };
-      carte = html`<${Geste} key=${'z' + V.id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${bZone} mob=${mob} outils=${outils} extra=${btRep}
+      carte = html`<${Geste} key=${'z' + V.id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${bZone} mob=${mob} outils=${outils} extra=${[bsc, btRep]}
         rendu=${vv => html`<${ZoneCarte} Z=${Zp} V=${V} sel=${S ? S.c : null} setSel=${setSel} W=${Wv} H=${Hm} mob=${mob} proches=${ordreP} R=${mob ? 8 : 10} marge=${mg} libre=${libres} vue=${vv} echelle=${mob ? 'g' : 'd'} noms=${rep}/>`}/>`;
     } else if (C.carte) {
       // la carte de France (image du calcul), posée dans la place libre ; repères (tronçons en couleur, montées, ville) avec étiquettes placées sans chevauchement
-      // la France entière dans la place vraiment libre (mesurée sur le titre, la fiche, les outils et le bandeau), sinon dans les marges prévues
-      const L0 = lib ? [lib[0], lib[1], lib[2], lib[3]] : [mg[3], mg[0], Wv - mg[1], Hm - mg[2]], wa = L0[2] - L0[0], ha = L0[3] - L0[1], wi = Math.round(Math.min(wa, ha / ratio)), hi = Math.round(wi * ratio), li = Math.round(L0[0] + (wa - wi) / 2), top = Math.round(L0[1] + (ha - hi) / 2);
-      const bb = J.bbox || [-5.4, 41.2, 9.8, 51.25], vx = V ? (V.lo - bb[0]) / (bb[2] - bb[0]) : -1, vy = V ? (bb[3] - V.la) / (bb[3] - bb[1]) : -1;
+      // la France entière, la plus grande possible, dans la place vraiment libre (mesurée sur le titre, la fiche, les outils et le bandeau) ; avant la mesure, dans les marges prévues
+      const bb = J.bbox || BB0, cadreOk = bb.every((x, i) => Math.abs(x - BB0[i]) < 1e-6);   // profil de la côte valable seulement pour le cadre habituel du calcul
+      const pf = frM ? { wi: wiM, hi: Math.round(hiM), li: Math.round((Wv - wiM) / 2), top: Math.round(y0M - .015 * hiM) } : lib && placeFr(lib, ratio, mob, cadreOk), L0 = [mg[3], mg[0], Wv - mg[1], Hm - mg[2]], wa = L0[2] - L0[0], ha = L0[3] - L0[1];
+      const wi = pf ? pf.wi : Math.round(Math.min(wa, ha / ratio)), hi = pf ? pf.hi : Math.round(wi * ratio), li = pf ? pf.li : Math.round(L0[0] + (wa - wi) / 2), top = pf ? pf.top : Math.round(L0[1] + (ha - hi) / 2);
+      const vx = V ? (V.lo - bb[0]) / (bb[2] - bb[0]) : -1, vy = V ? (bb[3] - V.la) / (bb[3] - bb[1]) : -1;
       const mk = [...(zone && vx > 0 && vx < 1 && vy > 0 && vy < 1 ? [{ x: vx, y: vy, c: '#FFD45A', t: V.n, n: V.n }] : []),
         ...(k === 'vigilance' && !zone ? [...(VG.troncons || []).filter(t => ok(t.x)).map(t => ({ x: t.x, y: t.y, c: NIVL[t.niv] || NIVL[2], t: `${t.nom} · ${NIVN[t.niv]}`, n: t.nom })), ...(rep ? (J.montees || []).filter(m => m.dh24 >= .2).slice(0, 3).map(m => ({ x: m.x, y: m.y, c: '#6EA6E8', t: `${coursEau(m)} +${dn(m.dh24)} m en 24 h`, n: `+${dn(m.dh24)} m` })) : [])] : [])];
       // vigilance : carte du calcul sans les grandes stations (carte_nu) quand elle existe ; les stations sont alors redessinées en vecteur, seulement si on les active
@@ -435,16 +483,20 @@
         return html`<img src=${srcF} alt=${`Carte de France : ${String(cur[1]).toLowerCase()}`} draggable="false" style=${`left:${(vv.x + li * vv.s).toFixed(1)}px;top:${(vv.y + top * vv.s).toFixed(1)}px;width:${(wi * vv.s).toFixed(1)}px;height:${(hi * vv.s).toFixed(1)}px`}/>
           ${grandes.length > 0 && html`<svg width=${Wv} height=${Hm} style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true">${grandes.map(r => html`<circle cx=${X(r.x).toFixed(1)} cy=${Y(r.y).toFixed(1)} r="3.6" fill="#fff" stroke="#0D1B2E" stroke-width="2"/>`)}</svg>`}
           ${L.map(l => { const q = pl.get(l); return html`<span class="cr3-mk" style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}><i style=${`background:${l.c2}`}></i>${q && html`<span style=${posE(q.c)}>${q.court ? l.c : l.t}</span>`}</span>`; })}`; };
-      carte = html`<${Geste} key=${'f' + k + Hm + Wv + (lib ? lib.join(',') : '')} v0=${{ s: 1, x: 0, y: 0 }} borne=${bFr} mob=${mob} outils=${outils} extra=${k === 'vigilance' && C.carte_nu ? btRep : null} rendu=${vv => html`<div style="position:absolute;inset:0">${rendu(vv)}</div>`}/>`;
-    } else carte = html`<div style="position:absolute;inset:0;background:#0D1B2E"></div>`;
+      carte = html`<${Geste} key=${'f' + k + Hm + Wv + (pf ? [pf.wi, pf.li, pf.top].join(',') : '')} v0=${{ s: 1, x: 0, y: 0 }} borne=${bFr} mob=${mob} outils=${outils} extra=${[bsc, k === 'vigilance' && C.carte_nu ? btRep : null]} rendu=${vv => html`<div style="position:absolute;inset:0">${rendu(vv)}</div>`}/>`;
+    } else carte = html`<div style="position:absolute;inset:0;background:#0D1B2E"></div>${bsc && html`<div class="cr3-ou" style=${outils}>${bsc}</div>`}`;
     const pj = paris(Date.parse(J.date + 'T12:00:00Z')), dCourte = `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOISA[+J.date.slice(5, 7) - 1]}`;
-    const titre = html`<div class="cr3-ti"><h1>Crues et rivières</h1><p>${mob ? dCourte : zone ? `Votre zone : ${V.n} · ${dateL(J.date).replace(/ \d{4}$/, '')}` : `Vigilance crues, hauteurs et débits des rivières · suivi du ${dateL(J.date)}`}</p></div>`;
+    const titre = html`<div class=${'cr3-ti' + (mob ? '' : ' cr3-ti1')}><h1>Crues et rivières</h1><p>${dCourte}</p></div>`;
     const repZ = zone ? phraseZ : phraseF;
     const verdict = mob ? html`<p class="cr3-un" title=${pill ? `${repZ} · ${pill.t}` : repZ}><i style=${`background:${pill ? pill.c : '#9AA3B5'}`}></i>${repZ}</p>`
-      : html`<div class="cr3-vd"><b>${repZ}</b>${pill && html`<span class="cr3-pl"><i style=${`background:${pill.c}`}></i>${pill.t}</span>`}</div>`;
-    const sw = (V || (mob && lay)) && html`<div class="cr3-sw" role="group" aria-label="Choisir la vue">${V && html`<button type="button" aria-pressed=${!!zone} onClick=${() => setVue('zone')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Ma zone<em>${V.n}</em></button><button type="button" aria-pressed=${!zone && (!mob || !lay || k === 'vigilance')} onClick=${() => { setVue('france'); setCk('vigilance'); }}>France</button>`}
+      : (() => { // ordinateur : une seule ligne (réponse · heure de la donnée) ; seules les alertes (retard, source muette, vigilance en couleur près de chez toi) restent en pastille dessous
+        const srcL = zone ? (S && S.t && !S.muet ? `mesure ${quand(S.t).replace(/^aujourd’hui /, '')}` : '') : vigOk ? `carte Vigicrues de ${hm(VG.maj || J.maj)}` : '';
+        const al = pill && (retard || !vigOk || VG.reprise || (zone && (nivZ >= 2 || (Zp && !nivZ)))) ? pill : null;
+        const pt = !vigOk ? '#9AA3B5' : zone ? (nivZ ? NIVL[nivZ] : '#9AA3B5') : c.rouge ? NIVL[4] : c.orange ? NIVL[3] : nbv ? NIVL[2] : NIVL[1];
+        return html`<p class="cr3-an" title=${[repZ, srcL, al && al.t].filter(Boolean).join(' · ')}><i style=${`background:${pt}`}></i>${repZ}${srcL && html`<small> · ${srcL}</small>`}</p>${al && html`<span class="cr3-pl"><i style=${`background:${al.c}`}></i>${al.t}</span>`}`; })();
+    const sw = mob && (V || lay) && html`<div class="cr3-sw" role="group" aria-label="Choisir la vue">${V && html`<button type="button" aria-pressed=${!!zone} onClick=${() => setVue('zone')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Ma zone<em>${V.n}</em></button><button type="button" aria-pressed=${!zone && (!mob || !lay || k === 'vigilance')} onClick=${() => { setVue('france'); setCk('vigilance'); }}>France</button>`}
       ${mob && lay && CK.filter(x => !V || x[0] !== 'vigilance').map(([x, l]) => html`<button type="button" aria-pressed=${!zone && x === k} onClick=${() => { setVue('france'); setCk(x); }}>${l}</button>`)}</div>`;
-    const layD = !mob && lay && html`<div class="cr3-lay" role="group" aria-label="Carte">${CK.map(([x, l]) => html`<button type="button" aria-pressed=${x === k} onClick=${() => setCk(x)}>${l}</button>`)}</div>`;
+    const layD = !mob && lay && html`<div class="cr3-seg" role="group" aria-label="Ce que montre la carte">${CK.map(([x, l]) => html`<button type="button" aria-pressed=${x === k} onClick=${() => setCk(x)}>${l}</button>`)}</div>`;
     // la fiche : station de la zone, ou la France
     const ficheZone = () => Z == null ? html`<div class="cr3-fi"><p class="cr3-lab">Votre zone</p><p class="cr-p">Chargement des stations autour de ${V.n}…</p></div>`
       : Z.panne ? html`<div class="cr3-fi"><p class="cr3-lab">Votre zone : ${V.n}</p><div class="cr3-vide"><b>Données indisponibles</b>Les mesures des stations autour de ${V.n} ne se chargent pas pour l’instant (source ou réseau en panne). Nouvel essai à la prochaine mise à jour.</div></div>`
@@ -456,25 +508,27 @@
       ${vigOk && (VG.troncons || []).length > 0 && html`<ul class="cr3-trl">${VG.troncons.slice(0, 7).map(t => html`<li><span><i style=${`background:${NIVL[t.niv]}`}></i>${t.nom}</span><${PillV} n=${t.niv} court=${1}/></li>`)}${VG.troncons.length > 7 && html`<li><span class="cr-nr">et ${VG.troncons.length - 7} autres tronçons</span></li>`}</ul>`}
       ${(J.montees || []).length > 0 ? html`<div><p class="cr3-lab">Ce qui monte le plus en 24 h</p><ul class="cr3-trl">${J.montees.slice(0, 4).map(m => html`<li><span>${nomSt(m)}<span class="cr-nr"> · ${m.dep || ''}</span></span><b style="color:#2563C9;white-space:nowrap">+${dn(m.dh24)}${NB}m</b></li>`)}</ul></div>`
         : ET.hubeau && ET.hubeau.ok === false ? html`<div class="cr3-vide"><b>Mesures des stations : données indisponibles</b>Hub’Eau n’a pas répondu lors de la dernière mise à jour.</div>` : null}
-      ${V ? html`<button type="button" class="xk-more" onClick=${() => setVue('zone')}>Voir les rivières autour de ${V.n}</button>` : html`<p class="cr3-src">Choisis ta ville dans la recherche du site : cette page s’ouvrira sur les rivières de ta zone.</p>`}
+      ${V ? html`<button type="button" class="cr3-lk" onClick=${() => setVue('zone')}>${pin}Voir les rivières autour de ${V.n}</button>` : html`<p class="cr3-src">Choisis ta ville dans la recherche du site : cette page s’ouvrira sur les rivières de ta zone.</p>`}
       <p class="cr3-src">Vigilance : Vigicrues${VG.maj ? `, carte de ${hm(VG.maj)}` : ''}. ${ET.hubeau && ET.hubeau.ok === false ? '' : `Mesures : Hub’Eau${ET.hubeau && ET.hubeau.stations ? ` (${ent(ET.hubeau.stations)} stations)` : ''}${ET.ofev && ET.ofev.ok ? ', OFEV (Suisse)' : ''}.`}</p></div>`;
     const fiche = zone ? ficheZone() : ficheFrance();
-    const legZ = html`<span class="cr3-sbl">${[[NIVL[1], 'tronçon vert'], [NIVL[2], 'jaune'], [NIVL[3], 'orange'], [NIVL[4], 'rouge']].map(([c, t]) => html`<span><i style=${`background:${c}`}></i>${t}</span>`)}<span><i style="background:#6EA6E8;width:8px;height:8px;border-radius:50%"></i>monte</span><span><i style="background:#7BD3A0;width:8px;height:8px;border-radius:50%"></i>baisse</span><span><i style="background:#C8D2E2;width:8px;height:8px;border-radius:50%"></i>stable</span><span><i style="border:1.5px solid #C8D2E2;width:6px;height:6px;border-radius:50%"></i>sans tendance</span></span>`;
+    // couleur du vert sur l'image de France : celle que le calcul déclare ; sans ce champ (image plus ancienne), le vert y était dessiné en bleu
+    const VV = VG.vert || null;
+    const legZ = html`<span class="cr3-sbl">${[[NIVL[1], 'vert : pas de vigilance'], [NIVL[2], 'jaune'], [NIVL[3], 'orange'], [NIVL[4], 'rouge'], [RIVB, 'non surveillé']].map(([c, t]) => html`<span><i style=${`background:${c}`}></i>${t}</span>`)}<span><i style="background:#6EA6E8;width:8px;height:8px;border-radius:50%"></i>monte</span><span><i style="background:#7BD3A0;width:8px;height:8px;border-radius:50%"></i>baisse</span><span><i style="background:#C8D2E2;width:8px;height:8px;border-radius:50%"></i>stable</span><span><i style="border:1.5px solid #C8D2E2;width:6px;height:6px;border-radius:50%"></i>sans tendance</span></span>`;
     const legF = k === 'nappes' ? html`<span class="cr3-sbl">${['tres_bas', 'bas', 'normal', 'haut', 'tres_haut'].filter(x => (N.couleurs || {})[x]).map(x => html`<span><i style=${`background:${N.couleurs[x]};height:8px`}></i>${(N.libelles || {})[x] || x}</span>`)}</span>`
       : k === 'restrictions' ? html`<span class="cr3-sbl">${Object.keys(RS.couleurs || {}).map(x => html`<span><i style=${`background:${RS.couleurs[x]};height:8px`}></i>${x}</span>`)}</span>`
-      : html`<span class="cr3-sbl">${[[NIVL[1], 'vert : pas de risque'], [NIVL[2], 'jaune'], [NIVL[3], 'orange'], [NIVL[4], 'rouge']].map(([c, t]) => html`<span><i style=${`background:${c}`}></i>${t}</span>`)}</span>`;
+      : html`<span class="cr3-sbl"><span>Tronçons Vigicrues :</span>${[[VV || VIEUXV, VV ? 'vert : pas de vigilance' : 'bleu : pas de vigilance (niveau vert)'], [NIVL[2], 'jaune'], [NIVL[3], 'orange'], [NIVL[4], 'rouge']].map(([c, t]) => html`<span><i style=${`background:${c}`}></i>${t}</span>`)}</span>`;
     const P = N.parts || {}, basses = (P.tres_bas || 0) + (P.bas || 0);
     const band = html`<div class="cr3-sb">${zone && Zp ? html`<span><b>${proches.length}</b> station${proches.length > 1 ? 's' : ''} à moins de 30${NB}km · mesures de ${hm(Zp.maj)}</span>` : html`<span>Vigilance : <b>${vigOk ? (nbv ? `${nbv} tronçon${nbv > 1 ? 's' : ''} en couleur` : 'tout en vert') : 'indisponible'}</b></span>${ok(N.n) && html`<span>Nappes basses : <b>${basses} sur ${N.n}</b></span>`}${ok(RS.departements) && html`<span>Restrictions d’eau : <b>${RS.departements} départements</b></span>`}`}${zone ? legZ : legF}</div>`;
-    const legM = zone ? 'Sur la carte : traits, tronçons surveillés par Vigicrues (couleur de vigilance) · points, stations (bleu : monte, vert : baisse, gris : stable, creux : sans tendance) · touchez une station pour l’afficher.'
+    const legM = zone ? 'Sur la carte : traits de couleur, tronçons surveillés par Vigicrues (vert : pas de vigilance ; jaune, orange, rouge : vigilance) · traits bleu foncé, cours d’eau non surveillés · points, stations (bleu : monte, vert : baisse, gris : stable, creux : sans tendance) · touchez une station pour l’afficher.'
       : k === 'nappes' ? 'Sur la carte : niveau des nappes, du plus bas (orange) au plus haut (bleu).' : k === 'restrictions' ? 'Sur la carte : restriction d’eau la plus forte du département (vigilance, alerte, alerte renforcée, crise).'
-      : `Sur la carte : rivières surveillées par Vigicrues (bleu : vert, pas de risque ; jaune, orange, rouge : vigilance)${!VG.carte_nu || rep ? ' · points blancs, grandes stations' : ''}.`;
+      : `Sur la carte : rivières surveillées par Vigicrues (${VV ? 'vert : pas de vigilance' : 'bleu : pas de vigilance, niveau vert'} ; jaune, orange, rouge : vigilance)${!VG.carte_nu || rep ? ' · points blancs, grandes stations' : ''}.`;
     const haut = mob ? html`<section class="cr3 cr3-m" style="margin-top:-16px">
         <div class="cr3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}<div class="cr3-gr"></div><div class="cr3-top">${titre}${verdict}</div>
           ${sw && html`<div class="cr3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div>`}</div>
         <div class="cr3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}<p class="cr3-lgm">${legM}</p></div></section>`
       : html`<section class="cr3 cr3-d" style="margin-top:-22px">
         <div class="cr3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}<div class="cr3-gr"></div>
-          <div class="cr3-top">${titre}${verdict}${sw}${layD}</div>
+          <div class="cr3-top">${titre}${verdict}${layD}</div>
           <aside class="cr3-pn">${fiche}</aside>${band}</div></section>`;
 
     // ---------- dessous : sections claires ----------
