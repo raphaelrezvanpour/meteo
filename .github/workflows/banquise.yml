@@ -1,31 +1,39 @@
 name: Banquise
-# Une fois par jour : glace de mer de l'Arctique et de l'Antarctique (NSIDC Sea Ice Index), cartes et textes du jour → branche banquise (sans historique).
+# Une fois par jour : glace de mer de l'Arctique et de l'Antarctique (NSIDC Sea Ice Index, et OSI SAF en second avis), cartes et textes du jour → branche banquise (sans historique).
 # Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 20 h.
+# Essai sans toucher au site : lancé depuis une autre branche que main (gh workflow run banquise.yml --ref <branche> -f code=<branche du code>),
+# le calcul prend le code de « code » et publie sur la branche essai-banquise-<branche>, jamais sur « banquise ».
 on:
   workflow_dispatch:
+    inputs:
+      code:
+        description: 'Branche du code (outils/banquise.py) pour un essai lancé hors de main ; depuis main, toujours essai'
+        default: 'essai'
   schedule:
     - cron: '37 10 * * *'
     - cron: '37 16 * * *'
 permissions:
   contents: write
 concurrency:
-  group: banquise
+  group: banquise-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   banquise:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      CIBLE: ${{ github.ref_name == 'main' && 'banquise' || format('essai-banquise-{0}', github.ref_name) }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: essai }
+        with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'essai' }}" }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy pillow requests pyproj global-land-mask tifffile openpyxl pyshp
       - run: python outils/banquise.py 2>&1 | tee journal_banquise.txt; exit ${PIPESTATUS[0]}
         shell: bash
-      - name: Publier sur la branche banquise
+      - name: Publier sur la branche banquise (ou essai-banquise-<branche> pour un essai)
         run: |
           cp journal_banquise.txt sortie_banquise/journal.txt
-          cd sortie_banquise && git init -q -b banquise && git add -A
+          cd sortie_banquise && git init -q -b "$CIBLE" && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Banquise $(date -u +%FT%H:%MZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" banquise:banquise
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$CIBLE:$CIBLE"
