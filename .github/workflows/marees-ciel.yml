@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '41 13 * * *'
-    - cron: '41 4 * * *'
+    - cron: '41 7 * * *'   # 8 h 41 à Paris (l'hiver) : après l'aube, le calcul porte sur la nuit qui vient (outils/ciel.py : heure locale − 6 h)
 permissions:
   contents: write
 concurrency:
