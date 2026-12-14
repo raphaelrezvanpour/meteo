@@ -174,8 +174,11 @@
     </svg>`}</div>`;
   }
 
-  return function Marees() {
-    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [cotes, setCotes] = useState({}), [vue, setVue] = useState(null), [sel, setSel] = useState(null), [kj, setKj] = useState(0), [det, setDet] = useState({}), [zt, setZt] = useState(null);
+  // textes du référencement d'un port (mêmes variables que le serveur, seo/pages.json « marees_port ») : jour, heures des pleines et basses mers, coefficients
+  const seoPort = (P, D, now) => { const src = D || P, auj = dateTz(now, P.tz), du = L => (L || []).filter(x => x && x.h && x.h.slice(0, 10) === auj), pm = du(src.pm), bm = du(src.bm), et = L => L.map(x => hh(x.h)).join(' et ') || null;
+    const co = P.coef ? pm.map(x => x.coef).filter(ok) : []; return { nom: court(P.nom), nom_long: P.nom, pays: P.pays, jour: jour(auj), pm: et(pm), bm: et(bm), coef: co.length ? co.join(' puis ') : null, coef_ok: !!P.coef }; };
+  return function Marees({ port }) {
+    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [cotes, setCotes] = useState({}), [vue, setVue] = useState(null), [sel, setSel] = useState(port || null), [kj, setKj] = useState(0), [det, setDet] = useState({}), [zt, setZt] = useState(null);
     const litCotes = id => { if (cotes[id] !== undefined) return; setCotes(o => ({ ...o, [id]: null })); fetch('img/marees/cotes-' + id + '.json').then(r => r.ok ? r.json() : false).catch(() => false).then(x => setCotes(o => ({ ...o, [id]: x }))); };
     const [hT, setHT] = useState(null);   // [bas, droite] du titre posé sur la carte (ordinateur)
     const mesT = el => { if (!el || mob) return; const r = [Math.round(el.offsetTop + el.offsetHeight), Math.round(el.offsetLeft + Math.max(...[...el.children].map(c => c.offsetLeft + c.offsetWidth)))]; if (!hT || Math.abs(r[0] - hT[0]) > 4 || Math.abs(r[1] - hT[1]) > 8) setHT(r); };
@@ -241,7 +244,13 @@
     const coulP = p => p.coef ? (ok(coefDe(p)) ? CC(coefDe(p)) : '#7FA6E0') : p.faible ? GRIS : TEAL;
     const etiP = p => { const x = proch(p.pm, now), c = coefDe(p), n = court(p.nom);
     return { ts: p.faible ? [`${n} · marée très faible`, n] : x ? [`${n} · pleine mer ${hh(x.h)}${ok(c) ? ` · coef. ${c}` : ''}`, `${n} · ${hh(x.h)}${ok(c) ? ` · ${c}` : ''}`, n] : [n] }; };
-    const choisir = p => { setSel(p.id); if (vue0 !== p.zone) setVue(p.zone); };
+    const choisir = p => { setSel(p.id); if (vue0 !== p.zone) setVue(p.zone); if (p.id !== port && E.port) E.port(p.id); };
+    const zoneV = id => { setVue(id); setSel(null); if (port && E.port) E.port(null); };   // région ou monde : on quitte l'adresse du port
+    // port donné par l'adresse (/marees/<port>) : choisi, et sa région affichée, dès que la liste des ports est lue
+    useEffect(() => { const q = port && PS.find(x => x.id === port); if (!q) return; setSel(q.id); setVue(q.zone); }, [port, !!J]);
+    const Padr = port ? PS.find(x => x.id === port) || null : null;
+    // titre et description de l'onglet pour le port de l'adresse (le serveur les a déjà posés au chargement ; ici pour la navigation dans le site)
+    useEffect(() => { if (!Padr) return; (window.EMB_MAREES = window.EMB_MAREES || {})[Padr.id] = seoPort(Padr, det[Padr.id] || null, Date.now()); if (E.tete) E.tete('marees-' + Padr.id); }, [Padr && Padr.id, !!det[port]]);
 
     // ---------- rendu de la carte pour une vue V = { s, x, y }
     const carteV = V => {
@@ -278,7 +287,7 @@
         </svg>
         ${pts.map(o => html`<span class="ma3-pt" key=${'p' + o.k} style=${`left:${o.x.toFixed(1)}px;top:${o.y.toFixed(1)}px`}></span>`)}
         ${vxOk && html`<span class="ma3-vi" style=${`left:${vx.x.toFixed(1)}px;top:${vx.y.toFixed(1)}px`}><i></i>${qv && html`<span class="ma3-et" style=${POS[qv.c]}>${ville.nom}</span>`}</span>`}
-        ${L.map(l => { const q = pl.get(l); return l.z ? html`<button type="button" class="ma3-mk ma3-zn" key=${'z' + l.z.id + l.n} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`} onClick=${() => { setVue(l.z.id); setSel(null); }} aria-label=${`${l.z.nom} : voir les ports`}><i style=${`background:${l.col}`}></i>${q && html`<span class="ma3-et" style=${POS[q.c]}>${eTxt(l, q)}</span>`}</button>`
+        ${L.map(l => { const q = pl.get(l); return l.z ? html`<button type="button" class="ma3-mk ma3-zn" key=${'z' + l.z.id + l.n} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`} onClick=${() => zoneV(l.z.id)} aria-label=${`${l.z.nom} : voir les ports`}><i style=${`background:${l.col}`}></i>${q && html`<span class="ma3-et" style=${POS[q.c]}>${eTxt(l, q)}</span>`}</button>`
             : html`<button type="button" class=${'ma3-mk' + (l.on ? ' ma3-on' : '')} key=${'m' + l.p.id} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`} onClick=${() => choisir(l.p)} aria-label=${`${l.p.nom} : voir ses marées`} aria-pressed=${!!l.on}><i style=${`background:${l.col}`}></i>${q && html`<span class="ma3-et" style=${POS[q.c]}>${eTxt(l, q)}</span>`}</button>`; })}
       </div>`; };
 
@@ -318,18 +327,19 @@
       </div>`; };
 
     // ---------- titre, réponse en une ligne, boutons des régions
-    const pjd = paris(now), titreT = html`<div class="ma3-ti"><h1>Marées</h1><p>${mob ? `${pjd.j.slice(0, 3)}. ${pjd.d === 1 ? '1er' : pjd.d} ${MC[+oj.slice(5, 7) - 1]}` : `Horaires et coefficients dans les ports de la francophonie · ${jour(oj)} ${oj.slice(0, 4)}`}</p></div>`;
+    const pjd = paris(now), titreT = html`<div class="ma3-ti"><h1>${Padr ? `Marées ${court(Padr.nom)}` : 'Marées'}</h1><p>${mob ? `${pjd.j.slice(0, 3)}. ${pjd.d === 1 ? '1er' : pjd.d} ${MC[+oj.slice(5, 7) - 1]}` : `Horaires et coefficients dans les ports de la francophonie · ${jour(oj)} ${oj.slice(0, 4)}`}</p></div>`;
     const pmV = Pv ? proch((det[Pv.id] || Pv).pm, now) : null;
     const rep1 = err ? 'Horaires des marées : données indisponibles'
       : !J ? 'Chargement…'
+      : Padr && !(Pv && Pv.id === Padr.id && dv <= 50) ? (pmA => Padr.faible ? `${court(Padr.nom)} : marée très faible` : `${court(Padr.nom)} : ${pmA ? `pleine mer ${pmA.h.slice(0, 10) === dateTz(now, Padr.tz) ? '' : 'demain '}${mob ? '' : 'à '}${hh(pmA.h)}${mob ? '' : ` (${m1(pmA.z)})`}${Padr.coef && ok(pmA.coef) ? ` · coef. ${pmA.coef}` : ''}` : 'horaires dans la fiche'}`)(proch((det[Padr.id] || Padr).pm, now))   // port de l'adresse
       : Pv && dv <= 50 ? (Pv.faible ? `${mob ? '' : 'Près de chez toi, à '}${court(Pv.nom)} : marée très faible` : `${mob ? '' : 'Près de chez toi, à '}${court(Pv.nom)} : ${pmV ? `pleine mer ${pmV.h.slice(0, 10) === dateTz(now, Pv.tz) ? '' : 'demain '}${mob ? '' : 'à '}${hh(pmV.h)}${mob ? '' : ` (${m1(pmV.z)})`}${Pv.coef && ok(pmV.coef) ? ` · coef. ${pmV.coef}` : ''}` : 'horaires dans la fiche'}`)
       : Pv ? (mob ? `Port le plus proche : ${court(Pv.nom)}, à ${dv}${NB}km` : `${nomV} est à ${dv}${NB}km de la mer · port le plus proche : ${court(Pv.nom)}`)
       : J.titre || 'Marées du jour';
     const pill = err ? { n: 1, t: 'Nouvel essai dans quelques minutes' } : retard ? { n: 1, t: `Calcul du ${jour(J.date)} : mise à jour en retard` } : g0 && J && !(J.titre || '').startsWith('Grande') && !(J.titre || '').startsWith('Très') ? { n: g0.c >= 110 ? 2 : 1, t: `${g0.tres_grande ? 'Très grande' : 'Grande'} marée ${g0.quand} · coef. ${g0.c}` } : null;
     const verdict = mob ? html`<p class=${'ma3-un' + (err || retard ? ' ma3-unl' : '')} title=${pill ? `${rep1} · ${pill.t}` : rep1}><i class=${'ma3-i' + (err ? 1 : pill ? pill.n : 0)}></i>${rep1}</p>`
       : html`<div class="ma3-vd"><b>${rep1}</b>${pill && html`<span class=${'ma3-pl ma3-p' + pill.n}><i></i>${pill.t}</span>`}</div>`;
-    const sw = ZS.length > 0 && html`<div class="ma3-sw" role="group" aria-label="Choisir la région"><button type="button" aria-pressed=${!Z} onClick=${() => { setVue('monde'); setSel(null); }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Monde</button>
-      ${ZS.map(z => html`<button type="button" aria-pressed=${Z === z} onClick=${() => { setVue(z.id); setSel(null); }}>${z.court}${z.coef && cAuj && (cAuj.c || []).length > 0 && html`<em>coef. ${Math.max(...cAuj.c)}</em>`}</button>`)}</div>`;
+    const sw = ZS.length > 0 && html`<div class="ma3-sw" role="group" aria-label="Choisir la région"><button type="button" aria-pressed=${!Z} onClick=${() => zoneV('monde')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Monde</button>
+      ${ZS.map(z => html`<button type="button" aria-pressed=${Z === z} onClick=${() => zoneV(z.id)}>${z.court}${z.coef && cAuj && (cAuj.c || []).length > 0 && html`<em>coef. ${Math.max(...cAuj.c)}</em>`}</button>`)}</div>`;
     const plus = html`<button type="button" class="ma3-ens ma3-rp" role="switch" aria-checked=${rep} aria-label=${rep ? 'Masquer les repères (noms des régions et des ports, ville)' : 'Afficher les repères (noms des régions et des ports, ville)'} title=${rep ? 'Masquer les repères' : 'Afficher les repères : noms des régions et des ports, ville'} onClick=${basc}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>Repères</button>`;
     const carte = html`<${Geste} key=${(Z ? Z.id : 'monde') + Hm + Wv + hautT + (CZ && CZ.cadre ? 1 : 0)} v0=${v0} borne=${borne} mob=${mob} outils=${outils} plus=${plus} rendu=${carteV}/>`;
     const LG = [P && !P.coef && !(Z && Z.coef) ? null : ['coefficient 95 et plus', ORANGE], P && !P.coef && !(Z && Z.coef) ? null : ['70 à 94', '#2F6FD6'], P && !P.coef && !(Z && Z.coef) ? null : ['moins de 70', '#7FA6E0'], ['sans coefficient', TEAL], ['marée très faible', GRIS]].filter(Boolean);

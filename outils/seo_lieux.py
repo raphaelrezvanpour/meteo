@@ -22,6 +22,12 @@ Fichiers écrits (site/seo/) :
   ids/<dép>.json        id d'une commune -> adresse, par département : lu par le site pour écrire l'adresse d'une commune
   index.json            petit index lu par le site : grandes villes, adresses de sommets/cols hors règle simple, départements, stations
   plan/*.xml, plan.json plans du site des lieux (≤ 10 000 adresses par fichier), servis par embelliemeteo.com/sitemaps/…
+                        (plan.json « maj » : date du dernier commit qui a changé les fichiers d'entrée, pour les lastmod)
+  dep/<dép>.json        page département /departement/<nom>-<n°> et prévisions lues par le serveur : toutes les communes dans l'ordre de
+                        communes.json (c[i] = ligne i de d/c/<dép>.webp), sommets, cols et stations dans l'ordre de sommets.json avec
+                        leur ligne de d/s/<dép>.webp, départements voisins
+  deps.json             liste des départements (nom, adresse, région, nombre de communes, voisins) et des régions
+  lieux/stations.json   fiches des stations de ski ; 7e valeur : adresse de la page /station/… de la même station (canonique -> fiche)
 
 À relancer quand communes.json, sommets.json, stations3d.json ou la liste des grandes villes (app.js) changent :
   python outils/seo_lieux.py
@@ -109,6 +115,81 @@ def km(a, b, c, d):
     return 6371 * math.hypot(math.radians(d - b) * math.cos(math.radians((a + c) / 2)), math.radians(c - a))
 
 
+# régions de métropole (découpage de 2016) : départements -> région
+REGIONS = {
+    'Auvergne-Rhône-Alpes': '01 03 07 15 26 38 42 43 63 69 73 74',
+    'Bourgogne-Franche-Comté': '21 25 39 58 70 71 89 90',
+    'Bretagne': '22 29 35 56',
+    'Centre-Val de Loire': '18 28 36 37 41 45',
+    'Corse': '2A 2B',
+    'Grand Est': '08 10 51 52 54 55 57 67 68 88',
+    'Hauts-de-France': '02 59 60 62 80',
+    'Île-de-France': '75 77 78 91 92 93 94 95',
+    'Normandie': '14 27 50 61 76',
+    'Nouvelle-Aquitaine': '16 17 19 23 24 33 40 47 64 79 86 87',
+    'Occitanie': '09 11 12 30 31 32 34 46 48 65 66 81 82',
+    'Pays de la Loire': '44 49 53 72 85',
+    'Provence-Alpes-Côte d’Azur': '04 05 06 13 83 84',
+}
+
+
+def voisins_dep(C, rayon=10.0, mini=2):
+    """Départements voisins : au moins « mini » paires de communes de part et d'autre à moins de « rayon » km (approximation de la
+    frontière commune, faute de contours : vérifiée à la main sur une quinzaine de départements)."""
+    cell = defaultdict(list)
+    pts = []
+    for c in C:
+        x, y = math.radians(c[4]) * math.cos(math.radians(46.5)) * 6371, math.radians(c[3]) * 6371
+        pts.append((x, y, c[2]))
+        cell[(int(x // rayon), int(y // rayon))].append(len(pts) - 1)
+    n = defaultdict(int)
+    for i, (x, y, d) in enumerate(pts):
+        cx, cy = int(x // rayon), int(y // rayon)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for j in cell.get((cx + dx, cy + dy), ()):
+                    if j <= i:
+                        continue
+                    x2, y2, d2 = pts[j]
+                    if d2 != d and math.hypot(x - x2, y - y2) < rayon:
+                        n[tuple(sorted((d, d2)))] += 1
+    V = defaultdict(set)
+    for (a, b), k in n.items():
+        if k >= mini:
+            V[a].add(b); V[b].add(a)
+    return V
+
+
+def date_git(*chemins):
+    """Date (AAAA-MM-JJ) du dernier commit qui a changé ces fichiers ; à défaut, aujourd'hui."""
+    import subprocess, datetime as dt
+    try:
+        r = subprocess.run(['git', 'log', '-1', '--format=%cs', '--', *chemins], cwd=RACINE, capture_output=True, text=True, timeout=30)
+        if r.returncode == 0 and re.fullmatch(r'\d{4}-\d{2}-\d{2}', r.stdout.strip()):
+            return r.stdout.strip()
+    except Exception:
+        pass
+    return dt.date.today().isoformat()
+
+
+def nz(s):
+    """Même règle que nz() dans site/app.js : sans accents, lettres et chiffres seulement."""
+    return re.sub(r'[^a-z0-9]', '', ''.join(c for c in unicodedata.normalize('NFKD', s or '') if not unicodedata.combining(c)).lower())
+
+
+def station_de_fiche(s, stations):
+    """Page /station/… qui décrit la même station qu'une fiche /montagne/<id> : nom qui commence par celui de la fiche (après
+    « Domaine skiable », « Station de ski de »…), à moins de 8 km ; la plus proche du nom exact, puis la plus proche. Sinon None."""
+    f = nz(s['n'])
+    C = []
+    for e in stations:
+        n = re.sub(r'^(domaineskiable|stationdeskide|stationde|stationdu|domainede|domainedu)', '', nz(e[1]))
+        d = km(s['la'], s['lo'], e[5], e[6])
+        if d < 8 and n.startswith(f):
+            C.append((n != f, len(n), d, e[0]))
+    return min(C)[3] if C else None
+
+
 def main():
     if '--laposte' in sys.argv:
         importe_laposte(sys.argv[sys.argv.index('--laposte') + 1])
@@ -135,6 +216,7 @@ def main():
             lieux['c' + c[1]] = [sl, c[0], c[2], c[6] if len(c) > 6 else None, c[5], c[3], c[4], 'c', CPS[c[1]]]
     # --- grandes villes : l'adresse de leur commune (même nom dans le département, comme enVille() dans app.js ; sinon la plus proche)
     villes_slug = {}
+    id_ville = {}    # INSEE -> id des grandes villes (grenoble…), pour les fichiers par département
     for v in V:
         n, lo, la, cp = v[0], v[1], v[2], v[6]
         vid, d = slugify(n), dep_de_cp(cp)
@@ -143,6 +225,7 @@ def main():
             cands = sorted((c for c in C if c[2] == d), key=lambda c: km(la, lo, c[3], c[4]))[:1]
             print(f'grande ville {n} : pas de commune du même nom, commune la plus proche : {cands[0][0]} ({km(la, lo, cands[0][3], cands[0][4]):.1f} km)')
         e = lieux.pop('c' + cands[0][1])
+        id_ville[cands[0][1]] = vid
         e[7] = 'v'
         lieux[vid] = e
         villes_slug[vid] = e[0]
@@ -233,7 +316,45 @@ def main():
         dump({'dep': d, 'nom': DEPS.get(d, d), 'p': L}, f'lieux/p-{d.lower()}.json')
     for d, o in ids_dep.items():
         dump(o, f'ids/{d.lower()}.json')
-    dump({s['id']: [s['n'], s.get('m'), s.get('b'), s.get('h'), s['la'], s['lo']] for s in S}, 'lieux/stations.json')
+    # fiches des stations de ski ; 7e valeur : page /station/… de la même station (sa canonique mène à la fiche)
+    st_p = [[i] + e for i, e in lieux.items() if e[7] == 'station']
+    st_p = [[x[0], x[2], 0, 0, 0, x[6], x[7]] for x in st_p]   # [id, nom, -, -, -, lat, lon] (forme attendue par station_de_fiche)
+    fiche_st = {}
+    for s in S:
+        i = station_de_fiche(s, st_p)
+        if i and i not in fiche_st.values():
+            fiche_st[s['id']] = i
+    dump({s['id']: [s['n'], s.get('m'), s.get('b'), s.get('h'), s['la'], s['lo'], lieux[fiche_st[s['id']]][0] if s['id'] in fiche_st else None] for s in S}, 'lieux/stations.json')
+    # --- départements : toutes les communes (ordre de communes.json = ligne de d/c/<dép>.webp), lieux de montagne (ordre de
+    #     sommets.json = ligne de d/s/<dép>.webp, comme index() dans app.js), voisins ; deps.json : la liste, par région
+    REG = {d: r for r, L in REGIONS.items() for d in L.split()}
+    VOIS = voisins_dep(C)
+    dep_c, dep_p, rang = defaultdict(list), defaultdict(list), defaultdict(int)
+    for c in C:
+        i = id_ville.get(c[1], 'c' + c[1])
+        e = lieux[i]
+        dep_c[c[2]].append([i, e[0], e[1], e[3], e[4], r4(e[5]), r4(e[6])])
+    vus_p = set()
+    for p in P:
+        d = p[5]; row = rang[d]; rang[d] += 1
+        i = pid(p)
+        if i in vus_p or i not in lieux:
+            continue
+        vus_p.add(i); e = lieux[i]
+        dep_p[d].append([i, e[0], e[1], e[3], e[7], r4(e[5]), r4(e[6]), row] + ([1] if len(e) > 9 else []))
+    os.makedirs(os.path.join(SORTIE, 'dep'), exist_ok=True)
+    for f in os.listdir(os.path.join(SORTIE, 'dep')):
+        os.remove(os.path.join(SORTIE, 'dep', f))
+    slug_dep = lambda d: f'{slugify(DEPS.get(d, d))}-{d.lower()}'
+    liste = {}
+    for d in sorted(dep_c, key=lambda d: (len(d) > 2, d.replace('2A', '20A').replace('2B', '20B'))):
+        v = sorted(VOIS.get(d, ()), key=lambda x: x.replace('2A', '20A').replace('2B', '20B'))
+        dump({'dep': d, 'nom': DEPS.get(d, d), 'slug': slug_dep(d), 'region': REG.get(d), 'voisins': v, 'c': dep_c[d], 'p': dep_p.get(d, [])}, f'dep/{d.lower()}.json')
+        liste[d] = {'nom': DEPS.get(d, d), 'slug': slug_dep(d), 'region': REG.get(d), 'n': len(dep_c[d]), 'voisins': v}
+    sans_region = [d for d in liste if not liste[d]['region']]
+    if sans_region:
+        print('départements sans région (ajouter à REGIONS) :', sans_region)
+    dump({'v': 1, 'deps': liste, 'regions': {r: {'slug': slugify(r), 'deps': [d for d in L.split() if d in liste]} for r, L in REGIONS.items()}}, 'deps.json')
     dump({'v': 2, 'villes': villes_slug, 'exceptions': exceptions, 'deps': DEPS, 'stations': {s['id']: s['n'] for s in S}}, 'index.json')
 
     # plans du site : communes (par code postal), puis sommets/cols/stations (sans les « Domaine skiable » cachés)
@@ -249,7 +370,9 @@ def main():
                     o.write(f'<url><loc>{DOMAINE}/{s}</loc></url>\n')
                 o.write('</urlset>\n')
             fichiers.append({'f': f, 'n': len(L[k:k + PAR_PLAN])})
-    dump({'v': 2, 'plans': fichiers, 'stations': [s['id'] for s in S]}, 'plan.json')
+    # maj : dernière vraie modification des données des lieux (fichiers d'entrée), pour les <lastmod> des plans du site
+    maj = date_git('site/communes.json', 'site/sommets.json', 'stations3d.json', 'outils/codes_postaux.json', 'outils/seo_lieux.py')
+    dump({'v': 2, 'maj': maj, 'plans': fichiers, 'stations': [s['id'] for s in S]}, 'plan.json')
 
     n_c = sum(1 for e in lieux.values() if e[7] in ('c', 'v')); n_p = len(lieux) - n_c
     print(f'{n_c} communes (dont {len(villes_slug)} grandes villes, {sum(1 for e in lieux.values() if len(e[8]) > 1)} à plusieurs codes postaux -> {len(alias)} redirections),'

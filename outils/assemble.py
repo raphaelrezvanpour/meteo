@@ -1,6 +1,24 @@
 """Assemble le site et les dernières données dans public/."""
 import base64, collections, datetime as dt, glob, json, os, shutil
 shutil.copytree('site', 'public', dirs_exist_ok=True); os.makedirs('public/d', exist_ok=True)
+# vitesse : scripts et feuille de style minifiés à la publication (esbuild, environ -20 % une fois compressés ; noms globaux partagés entre scripts gardés).
+# Un seul appel pour tous les fichiers ; au moindre échec (esbuild absent, erreur, fichier vide ou trop court), les fichiers d'origine restent tels quels.
+# sw.js (service worker) et preact.js (déjà minifié) ne sont pas touchés ; la copie brute du dépôt (secours de la page) reste la version lisible.
+def minifie():
+    import subprocess, tempfile
+    L = sorted(f for f in glob.glob('public/*.js') + glob.glob('public/pages/*.js') if os.path.basename(f) not in ('sw.js', 'preact.js')) + ['public/site.css']
+    o = tempfile.mkdtemp()
+    try:
+        r = subprocess.run(['npx', '--yes', 'esbuild@0.24.2', *L, '--minify', '--log-level=error', '--outbase=public', '--outdir=' + o], capture_output=True, text=True, timeout=300)
+        if r.returncode: print('minification : esbuild en échec, fichiers gardés tels quels :', (r.stderr or r.stdout)[:300]); return
+        M = [(f, os.path.join(o, os.path.relpath(f, 'public'))) for f in L]
+        if not all(os.path.exists(m) and os.path.getsize(m) > 0.25 * os.path.getsize(f) for f, m in M): print('minification : sortie incomplète, fichiers gardés tels quels'); return
+        av = sum(os.path.getsize(f) for f, _ in M)
+        for f, m in M: shutil.copyfile(m, f)
+        print(f'minification : {len(M)} fichiers, {av // 1024} -> {sum(os.path.getsize(f) for f, _ in M) // 1024} Ko')
+    except Exception as e: print('minification impossible, fichiers gardés tels quels :', e)
+    finally: shutil.rmtree(o, ignore_errors=True)
+minifie()
 m = json.load(open('sortie/previsions.json')); now = dt.datetime.now(dt.timezone.utc); m['fait'] = now.strftime('%Y%m%d%H%M'); json.dump(m, open('public/d/previsions.json', 'w'), separators=(',', ':')); shutil.copy('sortie/flux.webp', 'public/d')
 if os.path.exists('sortie/vigilance.json'): shutil.copy('sortie/vigilance.json', 'public/d')
 for f in ('obs.json', 'plus.json', 'fetes.json', 'stmod.json', 'lpn.json', 'skiradar.json'):   # relevés des stations, UV et qualité de l'air, fête du jour (version d'essai)

@@ -36,6 +36,7 @@ const CHEM = h => { let m; if (!h) return '/';
   if ((m = /^jour-(.+)-([0-6])$/.exec(h))) { const s = slugLieu(m[1]); return s && '/' + s + '/jour-' + m[2]; }
   if ((m = /^jours-(.+)$/.exec(h))) { const s = slugLieu(m[1]); return s && '/' + s + '/10-jours'; }
   if ((m = /^montagne-(.+)$/.exec(h))) return '/montagne/' + encodeURIComponent(m[1]);
+  if ((m = /^marees-([a-z0-9-]+)$/.exec(h))) return '/marees/' + m[1];   // page d'un port
   return /^[a-z0-9-]+$/.test(h) ? '/' + h : null; };
 // adresse d'un lieu : commune (nom-code postal[-INSEE]) ou sommet, col, station (type/nom-département), puis /jour-n ou /10-jours
 const LIEU_RE = /^\/((?:(?:sommet|col|station)\/)?[a-z0-9-]+?(?:-\d{5}(?:-[0-9a-z]{5})?|-(?:\d\d|2a|2b|97\d)))(?:\/(?:jour-([0-6])|(10-jours)))?$/;
@@ -43,6 +44,7 @@ const LIEU_RE = /^\/((?:(?:sommet|col|station)\/)?[a-z0-9-]+?(?:-\d{5}(?:-[0-9a-
 const DEPUIS = p => { let m; try { p = decodeURI(p); } catch {} p = p.replace(/\/+$/, '') || '/'; if (p === '/') return '';
   if ((m = LIEU_RE.exec(p))) { const id = SLUGR.get(m[1]); return !id ? null : m[2] ? `jour-${id}-${m[2]}` : m[3] ? 'jours-' + id : 'ville-' + id; }
   if ((m = /^\/montagne\/([^/]+)$/.exec(p))) return 'montagne-' + m[1];
+  if ((m = /^\/marees\/([a-z0-9-]+)$/.exec(p))) return 'marees-' + m[1];
   return (m = /^\/([a-z0-9-]+)$/.exec(p)) ? m[1] : null; };
 // lien vers une ancre : vraie adresse en mode chemin (complète : avec le <base> du chargeur, « /carte » mènerait vers GitHub), « #… » sinon
 const H = h => { if (!NAVA.chemin) return '#' + h; const c = CHEM(h); if (!c) return '#' + h; const u = location.origin + c; ADRS.set(u, h); return u; };
@@ -84,14 +86,19 @@ const seoTextes = (m, v, pf, max) => { const s = k => m && typeof m[k] === 'stri
 const seoNorme = x => ESLUG(x || ''), seoRedite = (t, nom, dn, code) => { if (!t || !nom || !dn || !('-' + seoNorme(dn) + '-').includes('-' + seoNorme(nom) + '-')) return t; const f = x => typeof x === 'string' ? x.split(`(${dn})`).join(`(${code})`).split(`(${dn}, `).join('(') : x; return { ...t, titre: f(t.titre), description: f(t.description) }; };
 const seoJour = i => i === 0 ? 'aujourd’hui' : i === 1 ? 'demain' : new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(Date.now() + i * 864e5));
 const seoMeta = (k, v, prop) => { if (v == null) return; let m = document.head.querySelector(prop ? `meta[property="${k}"]` : `meta[name="${k}"]`); if (!m) { m = document.createElement('meta'); m.setAttribute(prop ? 'property' : 'name', k); document.head.appendChild(m); } m.setAttribute('content', v); };
-const TETE = (h, c) => { const P = SEOP; if (!P) return; const S = P.site || {}, max = S.longueur_max_titre || 60, CAN = 'https://embelliemeteo.com', mil = z => String(Math.round(z)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); let m, t = null, ch = null;
+const TETE = (h, c) => { const P = SEOP; if (!P) return;
+  // page d'arrivée : le serveur a déjà écrit son titre, sa description et sa canonique (année de Noël, enneigement daté, canonique d'une station
+  // vers sa fiche /montagne/…) ; on n'y touche qu'après une première navigation dans le site
+  if (window.EMB_ADR && EMB_ADR.route != null && !EMB_ADR.introuvable && !TETE.vu) { if (h === EMB_ADR.route) return; TETE.vu = 1; }
+  const S = P.site || {}, max = S.longueur_max_titre || 60, CAN = 'https://embelliemeteo.com', mil = z => String(Math.round(z)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); let m, t = null, ch = null;
   if (!h) { t = seoTextes(P.pages.accueil, {}, '', max); ch = '/'; }
   else if ((m = /^(?:ville-(.+)|jour-(.+)-([0-6])|jours-(.+))$/.exec(h))) { const id = m[1] || m[2] || m[4]; if (id !== c.id) return;
     const o = c.com || {}, ty = o.k === 's' ? o.ty || 'sommet' : null, dep = DEP(c), s = slugLieu(id);
-    const v = { nom: c.n, nom_court: ty ? c.n.split(' / ')[0].trim() : c.n, dep, dep_nom: DEPN[dep] || '', pays: 'France', altitude: o.z != null && isFinite(o.z) ? mil(o.z) : null, jour: m[3] != null ? seoJour(+m[3]) : null, slug: s && s.replace(/^[a-z]+\//, ''), cp: s && (/-(\d{5})(?:-[0-9a-z]{5})?$/.exec(s) || [])[1] };
+    const v = { nom: c.n, nom_court: ty ? c.n.split(' / ')[0].trim() : c.n, dep, dep_nom: DEPN[dep] || '', pays: 'France', altitude: o.z != null && isFinite(o.z) ? mil(o.z) : null, jour: m[3] != null ? seoJour(+m[3] + 1) : null, slug: s && s.replace(/^[a-z]+\//, ''), cp: s && (/-(\d{5})(?:-[0-9a-z]{5})?$/.exec(s) || [])[1] };
     t = seoRedite(seoTextes(ty ? P['lieu_' + ty] || P.lieu : P.lieu, v, m[2] ? 'jour_' : m[4] ? 'jours10_' : '', max), c.n, v.dep_nom, v.cp || dep); ch = s ? '/' + s : null; }
   else if ((m = /^montagne-(.+)$/.exec(h))) { const st = typeof MG !== 'undefined' && MG && MG.stations ? MG.stations.find(x => x.id === m[1]) : null, n = st ? st.n : NAVA.index && NAVA.index.stations ? NAVA.index.stations[m[1]] : null; if (!n) return;
     t = seoTextes(P.montagne_station, { nom: n, id: m[1], massif: st && st.m, haut: st && st.z && st.z[0] != null ? mil(st.z[0]) : null, bas: st && st.z && st.z[2] != null ? mil(st.z[2]) : null }, '', max); ch = '/montagne/' + m[1]; }
+  else if ((m = /^marees-([a-z0-9-]+)$/.exec(h))) { const v = (window.EMB_MAREES || {})[m[1]]; if (!v || !P.marees_port) return; t = seoTextes(P.marees_port, v, v.coef_ok ? '' : 'sans_coef_', max); ch = '/marees/' + m[1]; }
   else { const p = P.pages[h]; if (!p || p.facultatif) return; t = seoTextes(p, {}, '', max); ch = p.chemin || '/' + h; }
   if (!t || !t.titre) return;
   document.title = t.titre; seoMeta('description', t.description); seoMeta('og:title', t.titre, 1); seoMeta('og:description', t.description, 1); seoMeta('twitter:title', t.titre); seoMeta('twitter:description', t.description);
@@ -316,6 +323,8 @@ const Traits = ({ L }) => { const [, up] = useState(0); useEffect(() => { if (!C
   return html`<svg class="tpl" aria-hidden="true" viewBox="0 0 10000 6250" preserveAspectRatio="none">${L === 'pluie' && P(CT.riv, 'rgba(70,150,190,.6)', 1)}${S[2] && [P(CT.dep, S[2], 2.6), P(CT.pays, S[2], 3.6)]}${P(CT.dep, S[0], 1.1)}${P(CT.pays, S[1], 1.6)}</svg>`; };
 // largeur d'un texte à l'écran (étiquettes des villes), mesurée une fois par texte et par police
 const LARG = new Map(); let LCV = null; const larg = (s, f) => { const k = f + '|' + s; let x = LARG.get(k); if (x == null) { LCV = LCV || document.createElement('canvas').getContext('2d'); LCV.font = f; x = LCV.measureText(s).width; if (LARG.size > 3000) LARG.clear(); LARG.set(k, x); } return x; }, FONTE = () => FONTE.f || (FONTE.f = getComputedStyle(document.body).fontFamily || 'sans-serif');
+// rendu WebGL logiciel (SwiftShader, llvmpipe…) : pas de lecture automatique des cartes (lu une fois, petit canevas jetable)
+const CARTE_LENTE = { v: (() => { try { const c = document.createElement('canvas').getContext('webgl'), e = c && c.getExtension('WEBGL_debug_renderer_info'), r = e ? String(c.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '', x = c && c.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(r); } catch (e) { return false; } })() };
 function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   // fra : vue sur la France entière (accueil sans ville choisie)
   const box = useRef(), gl = useRef(), cv = useRef(), pts = useRef([]), live = useRef({}), dr = useRef(null), tip = useRef(), gv = useRef(null), GS = useRef({ p: new Map(), fin: 0 }), pin = useRef(null), sv = useRef({}), roue = useRef(), roueT = useRef(), [sz, setSz] = useState([1000, 570]), [z, setZ] = useState(free ? (MQM.matches ? -9 : 1) : fra ? -9 : 0), [pan, setPan] = useState([0, 0]), [mort, setMort] = useState(false), [gen, setGen] = useState(0), [lgo, setLgo] = useState(false), [, rel] = useState(0);   // gen : canevas de la carte (remplacé si le contexte graphique est perdu sans retour)
   useEffect(() => { const m = () => box.current && setSz([box.current.clientWidth, box.current.clientHeight - 48]); m(); const ro = new ResizeObserver(m); ro.observe(box.current); return () => ro.disconnect(); }, []);
@@ -324,9 +333,12 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   // lecture automatique (aperçu de l'accueil) : les APERCU (24) prochaines heures en boucle, seulement quand la carte est bien visible,
   // que la page tourne de façon fluide (anim-ok) et sans réglage « réduire les animations » ; en pause pendant un geste (déplacement, zoom), elle reprend toute seule ;
   // elle ne s'arrête que sur le bouton pause ou quand on déplace soi-même le curseur du temps (choix de Raph)
-  const AU = useRef({ vis: false, user: false, t: null, fin: 0 }), [, majAuto] = useState(0);
+  const AU = useRef({ vis: false, user: false, t: null, fin: 0 }), [, majAuto] = useState(0), GR = useRef(null), rv = useRef(null), reveil = () => rv.current && rv.current();
+  // aperçu (lecture automatique, hors page Carte) : chargé léger (les APERCU heures de la lecture automatique) jusqu'au premier geste ou réglage, puis comme la page Carte
+  const plein = () => { const G = GR.current; if (G && G.leger) { G.leger = 0; G.neuf = true; } reveil(); };
+  useEffect(() => reveil());   // chaque rendu (heure, couche, ville, données…) relance la boucle de dessin si elle dormait
   useEffect(() => { if (!auto) return; const io = new IntersectionObserver(([e]) => { AU.current.vis = e.intersectionRatio >= .5; if (!AU.current.vis) AU.current.t = null; }, { threshold: [0, .5, 1] }); io.observe(box.current); return () => io.disconnect(); }, [auto]);
-  const stopAuto = garde => { const A = AU.current; if (auto && !A.user) { const x = A.t; A.user = true; A.t = null; majAuto(x => x + 1); if (garde && x != null) setT(x); } };   // garde : on reste sur l'image affichée
+  const stopAuto = garde => { const A = AU.current; plein(); if (auto && !A.user) { const x = A.t; A.user = true; A.t = null; majAuto(x => x + 1); if (garde && x != null) setT(x); } };   // garde : on reste sur l'image affichée
   // bascule Prévision / Radar (pluie seulement) : le radar n'est chargé qu'à la première demande
   // rad : false (prévision), 'radar' ou 'sat' ; rok : [type, 'ch' pendant le chargement ou message d'erreur]
   const [rad, setRad] = useState(false), [rok, setRok] = useState(null), radOk = L === 'pluie' || L === 'ciel', satOk = SATQ && (L === 'ciel' || L === 'nuages'), obs = rad === 'sat' ? satOk : rad === 'radar' && radOk; RM.on = !!obs; RM.k = rad === 'sat' ? 'sat' : 'radar'; RM.pl = radOk;
@@ -351,14 +363,18 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   live.current = { w, h, px, py, t, L, sz, free, rad: obs ? (rad === 'sat' ? 'sat' : true) : false, auto };
   // encarts posés sur la carte (heure, outils, légende, couches) : relus après chaque rendu, pour que les noms des villes ne passent pas dessous
   const obR = useRef([]); useEffect(() => { const b = box.current; if (!b) return; const r0 = b.getBoundingClientRect(), o = [...b.children].filter(e => e.matches('.clk,.tools,.lgb,.lg,.lays') && e.offsetWidth).map(e => { const r = e.getBoundingClientRect(); return [r.left - r0.left, r.top - r0.top, r.right - r0.left, r.bottom - r0.top].map(Math.round); }), k = o.join(';'); if (k !== obR.k) { obR.k = k; obR.current = o; rel(x => x + 1); } });
-  useEffect(() => { const G = new MOTEUR.Carte(gl.current), calme = matchMedia('(prefers-reduced-motion: reduce)').matches; if (G.mort) { setMort(true); return; } let id, dirty = false, V = null;
+  useEffect(() => { const G = GR.current = new MOTEUR.Carte(gl.current, { leger: auto && !free ? APERCU + 1 : 0, mob: !free && matchMedia('(max-width: 900px)').matches }), calme = matchMedia('(prefers-reduced-motion: reduce)').matches; if (G.mort) { setMort(true); return; } let id = 0, dirty = false, V = null;
     if (gen) { const b = box.current; b._pret = b._fond = 0; b.classList.remove('pret', 'fond'); }   // nouveau canevas : on refait voir le chargement jusqu'à la première image
     // garde-fou : s, t = avancement du chargement et depuis quand il n'a pas bougé (temps de page visible seulement) ; a : image précédente
     const WD = { s: -1, t: performance.now(), a: performance.now() };
     let a0 = performance.now(), hAff = null; const sobre = navigator.connection && navigator.connection.saveData;
     const ecrit = (a, b) => { const e = box.current.querySelector('.clk strong'), s2 = box.current.querySelector('.clk span'); if (e && e.firstChild) e.firstChild.nodeValue = a; if (s2 && s2.firstChild) s2.firstChild.nodeValue = b; };   // on change le texte en place (Preact garde ses nœuds)
-    const enAuto = (m, n, fige) => { const A = AU.current, dt = Math.min(80, n - a0) / 1000; a0 = n;
-      if (!m.auto || A.user || !A.vis || TM.on || m.rad || calme || sobre || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); majAuto(x => x + 1); } return null; }
+    // appareil trop lent pour la lecture automatique (choix de Raph) : rendu WebGL logiciel (pas de carte graphique, ex. robot de mesure de Google),
+    // ou images de plus de 70 ms en moyenne sur 2 s de lecture -> la carte reste sur l'image de l'heure, comme avec « réduire les animations »
+    const LT = { n: 0, s: 0 };
+    const enAuto = (m, n, fige) => { const A = AU.current, br = n - a0, dt = Math.min(80, br) / 1000; a0 = n;
+      if (A.t != null && !fige && !document.hidden && br < 1000) { LT.n++; LT.s += br; if (LT.s > 2000) { if (LT.s / LT.n > 70) CARTE_LENTE.v = true; LT.n = LT.s = 0; } }
+      if (!m.auto || A.user || !A.vis || TM.on || m.rad || calme || sobre || CARTE_LENTE.v || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); majAuto(x => x + 1); } return null; }
       if (fige) return A.t;   // geste en cours : la lecture automatique attend, à la même image (le dessin aussi est figé)
       const t0 = m.t, t1 = Math.min(TMAX(), t0 + APERCU); if (A.t == null) majAuto(x => x + 1); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; }
       if (A.fin) { A.fin += dt; A.f = cl((A.fin - .9) / .35, 0, 1); if (A.fin >= 1.25) { A.t = t0; A.fin = 0; A.ret = 1e-6; } }
@@ -366,7 +382,13 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
       const hh = Math.round(A.t * 4); if (hh !== hAff) { hAff = hh; ecrit(clock(A.t).join(' '), A.t - t0 < .5 ? 'Maintenant, selon la prévision' : 'Prévision'); }
       return A.t; };
     let nV = 0, cV = '', tV = 0;   // nV : image précédente ; cV, tV : vue visée et depuis quand
-    const loop = () => { id = requestAnimationFrame(loop); const m = live.current, [W, H] = m.sz, n0 = performance.now(), S = GS.current, doigt = S.p.size > 0, dV = Math.min(100, n0 - (nV || n0)); nV = n0;
+    /* boucle de dessin : une image par rafraîchissement tant que quelque chose bouge (geste, lecture, vent, chargement) ; quand rien n'a changé pendant 30 images,
+       elle ne regarde plus que 2 à 3 fois par seconde (réveillée tout de suite par un rendu, un geste ou des données qui arrivent) ; arrêtée hors de l'écran et onglet caché */
+    let tmo = 0, nCalme = 0, vu = true; const reveille = () => { if (G.fini) return; clearTimeout(tmo); tmo = 0; nCalme = 0; if (!id && vu && !document.hidden) id = requestAnimationFrame(loop); };
+    rv.current = G.reveil = reveille;
+    const io = new IntersectionObserver(([e]) => { vu = e.isIntersecting; if (vu) reveille(); }); io.observe(box.current); const vis = () => { if (!document.hidden) reveille(); }; document.addEventListener('visibilitychange', vis);
+    const loop = () => { id = 0; let act = true; try { act = pas(); } finally { if (G.fini || !vu || document.hidden) { /* rien : l'observateur ou le retour sur l'onglet relancent */ } else if (act || ++nCalme < 30) { if (act) nCalme = 0; id = requestAnimationFrame(loop); } else tmo = setTimeout(() => { tmo = 0; if (!id) id = requestAnimationFrame(loop); }, 400); } };
+    const pas = () => { const m = live.current, [W, H] = m.sz, n0 = performance.now(), S = GS.current, doigt = S.p.size > 0, dV = Math.min(100, n0 - (nV || n0)); nV = n0;
       // la vue glisse vers sa cible au même rythme quelle que soit la cadence d'images (16 % par image à 60 images/s), et s'y pose au plus tard 0,6 s après le dernier changement :
       // sur un appareil lent (moins d'images par seconde), la glissade ne dure plus des secondes en tenant la lecture en pause
       if (!V || doigt) V = { w: m.w, h: m.h, px: m.px, py: m.py }; else { const c = m.w + ' ' + m.px + ' ' + m.py; if (c !== cV) { cV = c; tV = n0; } const pose = calme || n0 - tV > 600, f = 1 - Math.exp(-dV * .0105);
@@ -381,9 +403,9 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
         // contours (grand SVG, couche will-change) : pendant le geste on les agrandit par transformation au lieu de les retracer à chaque image, taille réelle une fois la vue posée ; position arrondie au pixel de l'écran (tracé net, aucun nouveau tracé quand la carte glisse)
         if (e.classList.contains('wt')) { if (!e._W || (!geste && e._W !== V.w)) { e._W = V.w; e.style.width = V.w + 'px'; e.style.height = V.h + 'px'; } const r = devicePixelRatio || 1, tr = `translate3d(${Math.round(V.px * r) / r}px,${Math.round(V.py * r) / r}px,0)`, t2 = e._W === V.w ? tr : tr + ` scale(${V.w / e._W})`; if (!e._wc) { e._wc = 1; e.style.willChange = 'transform'; } if (e._t !== t2) { e._t = t2; e.style.transform = t2; } return; }
         if (e._t !== tf + V.w) { e._t = tf + V.w; e.style.transform = tf; e.style.width = V.w + 'px'; e.style.height = V.h + 'px'; } });
-      const bx = box.current;
+      const nd0 = G.nd, bx = box.current;
       // contexte graphique perdu et pas rendu par le navigateur au bout de 2,5 s : nouveau canevas (au plus 4 fois, ensuite message)
-      if (G.mort && G.perdu && n0 - G.perdu > 2500 && !G.fini) { G.fin(); if (gen < 4) setGen(gen + 1); else setMort(true); return; }
+      if (G.mort && G.perdu && n0 - G.perdu > 2500 && !G.fini) { G.fin(); if (gen < 4) setGen(gen + 1); else setMort(true); return false; }
       // chargement figé (aucun octet ni aucune image depuis 15 s de page visible) : on relance proprement les téléchargements
       if (n0 - WD.a > 1000) WD.t = n0; WD.a = n0; if (!bx._pret) { const sg = Math.round(MOTEUR.progres() * 1e4); if (sg !== WD.s) { WD.s = sg; WD.t = n0; } else if (n0 - WD.t > 15e3) { WD.t = n0; MOTEUR.relance(); } }
       // image ou fond manquant après les essais : la carte montre ce qu'elle a, avec un message
@@ -392,11 +414,12 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
       // sans elles, le cache « Chargement des prévisions 9x % » revenait par-dessus une carte prête, figé sur le dernier pourcentage (cause principale du « bloqué à 99 % »)
       if (bx._pret && !bx.classList.contains('pret')) bx.classList.add('pret'); if (bx._fond && !bx.classList.contains('fond')) bx.classList.add('fond');
       if (!bx._pret) { if (G.fondPret && !bx._fond) { bx._fond = 1; bx.classList.add('fond'); } if (G.pret) { bx._pret = 1; bx.classList.add('pret'); } else { const q = Math.min(99, Math.round(MOTEUR.progres() * 100)), e = bx.querySelector('.charge b'); if (e && e._q !== q) { e._q = q; e.textContent = q + ' %'; } } } G.dessine(m.L, OFF + x, [-V.px / V.w, -V.py / V.h, W / V.w, H / V.h], ms(x), Math.round(W * dp), Math.round(H * dp), m.free, m.rad, fige);
-      const c = cv.current; if (m.L !== 'vent' || calme || fige) { if (dirty) { c.width = c.width; dirty = false; } return; } const F = MOTEUR.champ(OFF + x); if (!F) return;
+      const act = G.nd !== nd0 || geste || xa != null || TM.on || !bx._pret;   // quelque chose a bougé (ou peut bouger) à cette image
+      const c = cv.current; if (m.L !== 'vent' || calme || fige) { if (dirty) { c.width = c.width; dirty = false; } return act; } const F = MOTEUR.champ(OFF + x); if (!F) return act;
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } dirty = true; const g = c.getContext('2d'), n = Math.round(W * H / 560); if (pts.current.length !== n) pts.current = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, n: Math.random() * 70 }));
       g.globalCompositeOperation = 'destination-in'; g.fillStyle = 'rgba(0,0,0,.93)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.strokeStyle = 'rgba(14,32,50,.5)'; g.lineWidth = 1.2; g.beginPath();   // filets sombres : la palette du vent est claire
       for (const p of pts.current) { const i = cl(Math.floor((p.y - V.py) / V.h * 94), 0, 93) * 150 + cl(Math.floor((p.x - V.px) / V.w * 150), 0, 149), u = F[0][i], v = F[1][i], q = .35 / (Math.hypot(u, v) + 1) + .034, nx = p.x + u * q, ny = p.y - v * q; g.moveTo(p.x, p.y); g.lineTo(nx, ny); p.x = nx; p.y = ny; if (++p.n > 80 || nx < 0 || ny < 0 || nx > W || ny > H) { p.x = Math.random() * W; p.y = Math.random() * H; p.n = Math.random() * 40; } }
-      g.stroke(); }; id = requestAnimationFrame(loop); return () => { cancelAnimationFrame(id); G.fin(); }; }, [gen]);
+      g.stroke(); return true; }; id = requestAnimationFrame(loop); return () => { cancelAnimationFrame(id); clearTimeout(tmo); io.disconnect(); document.removeEventListener('visibilitychange', vis); rv.current = null; G.fin(); }; }, [gen]);
   // mode Observé : l'horloge donne l'heure de la pluie (radar) ; dessous, l'heure de l'image de nuages réellement affichée (souvent plus ancienne, ou estimée)
   const nc = vObs ? MOTEUR.nobsChoix(ms(t)) : null, hA = q => { const p = paris(q); return p.h + NB + 'h' + NB + String(new Date(q).getUTCMinutes()).padStart(2, '0'); };
   // villes sur la carte : leurs étiquettes (point, nom et valeur) ne se chevauchent jamais et ne passent pas sous les encarts (heure, outils, légende, couches) ;
@@ -416,11 +439,11 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   // survol à la souris : une lecture de valeur par image au plus
   const survol = e => { const S = sv.current; S.e = e; if (!S.id) S.id = requestAnimationFrame(() => { S.id = 0; montre(S.e); }); };
   // vue d'un geste : posée dans gv (bornée comme au rendu) et recopiée dans live pour la boucle de dessin
-  const pose = (Z, P) => { const v = vueDe(Z, P); gv.current = { z: Z, pan: [v.px - v.ox, v.py - v.oy] }; Object.assign(live.current, { w: v.w, h: v.h, px: v.px, py: v.py }); return v; };
+  const pose = (Z, P) => { reveil(); const v = vueDe(Z, P); gv.current = { z: Z, pan: [v.px - v.ox, v.py - v.oy] }; Object.assign(live.current, { w: v.w, h: v.h, px: v.px, py: v.py }); return v; };
   const valide = () => { const g = gv.current; if (!g) return; setZ(g.z); setPan(g.pan); gv.current = null; };
   const vz = () => gv.current ? gv.current.z : z, glisse = (id, x, y) => { dr.current = { id, x, y, px: live.current.px, py: live.current.py }; };
   const pince = () => { const [a, b] = [...GS.current.p.values()], r = box.current.getBoundingClientRect(); return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2 - r.left, y: (a[1] + b[1]) / 2 - r.top }; };
-  const down = e => { if (fra && e.pointerType === 'touch') return;   /* France entière (accueil) : au doigt, la page défile et les villes s'ouvrent, la carte ne se déplace pas */ if (e.pointerType === 'mouse' && e.button) return; const P = GS.current.p; if (!P.size) montre(e); if (e.target.closest('button,.lec')) return;
+  const down = e => { if (!(fra && e.pointerType === 'touch')) plein(); if (fra && e.pointerType === 'touch') return;   /* France entière (accueil) : au doigt, la page défile et les villes s'ouvrent, la carte ne se déplace pas */ if (e.pointerType === 'mouse' && e.button) return; const P = GS.current.p; if (!P.size) montre(e); if (e.target.closest('button,.lec')) return;
     if (P.size >= 2 || (P.size === 1 && !free)) return;   // 3e doigt ignoré ; hors page Carte, pas de zoom aux doigts : le 2e doigt ne fait pas sauter la carte
     P.set(e.pointerId, [e.clientX, e.clientY]); e.currentTarget.setPointerCapture(e.pointerId);
     if (P.size === 1) glisse(e.pointerId, e.clientX, e.clientY);
@@ -458,7 +481,7 @@ const HeuresM = ({ S }) => { const ks = MH(), k0 = cl(Math.round((Date.now() - m
   return html`<div class="hm"><div class="hmi">${ks.map(k => { const r = S.r[k] || 0, ne = (S.n[k] || 0) > r * .5, g = ne ? (S.n[k] || 0) * CMM(S.tt[k]) : r, d0 = !HN(k), wet = r >= .1;
       return html`<div class=${'hc' + (d0 ? ' d0' : '') + (k === k0 ? ' now' : '') + (wet ? (ne ? ' wn' : ' wr') : '')}><span class="hh2">${k === k0 ? 'Maint.' : d0 ? court(P(k)) : HN(k) + NB + 'h'}</span>${!VIVE && k - k0 < 7 ? html`<span class="ic-att" style="display:block;width:30px;height:30px;margin:0 auto"/>` : html`<img src=${`img/${S.i[k]}.svg`} alt="" width="30" height="30"/>`}<strong class="ht" style=${`background:${tc(S.tt[k])}`}>${fr(S.t[k])}°</strong>
         <span class=${'hv' + (ne ? ' n' : '')}>${wet ? (g < 1 ? fr(Math.max(.1, Math.round(g * 10) / 10)) : fr(mmh(g))) + NB + (ne ? 'cm' : 'mm') : S.ra[k] ? html`<span class="mu">averse ?</span>` : ''}</span>
-        <span class="hw"><svg width="11" height="11" viewBox="0 0 14 14" aria-hidden="true" style=${`transform:rotate(${S.a[k] + 180}deg)`}><path d="M7 1.5l4 10-4-2.4-4 2.4z" fill="currentColor"/></svg>${S.w[k]}</span><span class=${'rf' + (S.g[k] >= 70 ? ' r2' : S.g[k] >= 50 ? ' r1' : '')}><i class="rafl">RAF</i>${S.g[k]}</span></div>`; })}
+        <span class="hw"><svg width="11" height="11" viewBox="0 0 14 14" aria-hidden="true" style=${`transform:rotate(${S.a[k] + 180}deg)`}><path d="M7 1.5l4 10-4-2.4-4 2.4z" fill="currentColor"/></svg>${S.w[k]}</span><span class=${'rf' + (S.g[k] >= 70 ? ' r2' : S.g[k] >= 50 ? ' r1' : '')}><i class="rafl">raf.</i>${S.g[k]}</span></div>`; })}
   </div></div><p class="hleg2">Vent et rafales en km/h</p>`; };
 const Heures = ({ S, t, setT, c }) => { const ks = MH(), PL = { p: ks.some(k => (S.r[k] || 0) >= .1 && !((S.n[k] || 0) > S.r[k] * .5)), n: ks.some(k => (S.r[k] || 0) >= .1 && (S.n[k] || 0) > S.r[k] * .5) }, nu = [], VW = XU(N) * 10; for (let k = 1, a = 0, j = 0; k <= N; k++) if (k === N || HN(k) === 0) { if (j % 2) nu.push([a, k]); a = k; j++; } return html`<div class="ch"><div class="lab"><span style="top:47px">Ciel</span><span style="top:122px">Temp.</span><span style="top:206px">${PL.p && PL.n ? html`Pluie, neige<i><b class="lp">mm</b> · <b class="ln2">cm</b></i>` : PL.n ? html`Neige<i><b class="ln2">cm</b></i>` : html`Pluie<i><b class="lp">mm</b></i>`}</span><span style="top:268px">Vent<i>km/h, rafales</i></span></div>
   <div class="sx"><div class="plot" style=${`min-width:${N * 54}px`}>
@@ -480,7 +503,11 @@ const Tableau = ({ ks, g, head, pl = 'Pluie, mm/h' }) => { const R = (l, f, st =
 let CI = null, CIp = null, VQ = ''; const CS = {}, TYP = { sommet: 'Sommet', col: 'Col', station: 'Station' }, NBm = z => String(z).replace(/\B(?=(\d{3})+(?!\d))/g, NB);
 // lieux cherchables : communes (INSEE) puis sommets, cols et stations (OpenStreetMap), chacun avec son rang dans le fichier de son département
 const lieu = (c, k) => k === 'c' ? { k, n: c[0], id: 'c' + c[1], dep: c[2], la: c[3], lo: c[4], pop: c[5], z: c[6] ?? null } : { k, n: c[0], ty: c[1], z: c[2], la: c[3], lo: c[4], dep: c[5], id: 'p' + c[3].toFixed(4).replace('.', '') + c[4].toFixed(4).replace(/\.|-/g, '') };
-const index = () => CIp || (CIp = Promise.all([fetch('communes.json').then(r => r.json()), fetch('sommets.json').then(r => r.json()).catch(() => [])]).then(([C, P]) => { const L = [...C.map(c => lieu(c, 'c')), ...P.map(p => lieu(p, 's'))], rg = {}; L.forEach(o => { const g = o.k + o.dep; o.row = rg[g] = (rg[g] ?? -1) + 1; o.s = slug(o.n); o.cache = o.k === 's' && o.ty === 'station' && /^domaine skiable/i.test(o.n); });   /* rang compté avant tout tri : c'est la ligne du lieu dans le fichier du département ; « Domaine skiable X » (doublon de la station X) est seulement caché de la recherche */ return (CI = L); }));
+const rangs = L => { const rg = {}; L.forEach(o => { const g = o.k + o.dep; o.row = rg[g] = (rg[g] ?? -1) + 1; o.s = slug(o.n); o.cache = o.k === 's' && o.ty === 'station' && /^domaine skiable/i.test(o.n); }); return L; };   /* rang compté avant tout tri : c'est la ligne du lieu dans le fichier du département ; « Domaine skiable X » (doublon de la station X) est seulement caché de la recherche */
+// communes seules (pluie dans l'heure, altitude, position) : lues au démarrage ; sommets, cols et stations (sommets.json, 276 Ko) seulement pour la recherche ou un sommet demandé.
+// CI = communes puis sommets, dans cet ordre : le rang d'une commune dans CI (IXC, fichier pluie1h) ne change pas quand les sommets arrivent
+let CIc = null; const indexC = () => CIc || (CIc = fetch('communes.json').then(r => r.json()).then(C => { const L = rangs(C.map(c => lieu(c, 'c'))); if (!CI) CI = L; return L; }));
+const index = () => CIp || (CIp = Promise.all([indexC(), fetch('sommets.json').then(r => r.json()).catch(() => [])]).then(([Lc, P]) => (CI = [...Lc, ...rangs(P.map(p => lieu(p, 's')))])));
 const enVille = o => o.k === 'c' && V.find(v => slug(v.n) === o.s && DEP(v) === o.dep);
 const mmh = v => v < 5 ? Math.round(v * 2) / 2 : Math.round(v);
 // cumuls sur une période ou une journée : pas de fausse précision, « moins de 1 » puis des nombres entiers
@@ -524,7 +551,7 @@ const recharge = o => { const m = majLu(), now = Date.now(); if (now - m.t > 10 
 function commune(o) { if (Array.isArray(o)) o = lieu(o, 'c'); const v0 = enVille(o) || V.find(v => v.id === o.id); if (v0) return Promise.resolve(v0);
   const dos = o.k === 's' ? 's' : 'c', ck = dos + o.dep, im = CS[ck] || (CS[ck] = imgDep(dos, o.dep, VQ).then(i => accord(i) ? i : imgDep(dos, o.dep, '?r=' + Date.now()))
     .then(i => { if (accord(i)) return i; const e = Object.assign(new Error('fichier et en-tête de deux calculs (' + ck + ')'), { maj: 1 }); if (!DEM) recharge(o); throw e; }).catch(e => { delete CS[ck]; throw e; }));
-  return Promise.all([im, index()]).then(([im]) => { const v1 = V.find(v => v.id === o.id); if (v1) return v1; const f = CI.find(x => x.id === o.id); if (!f) throw new Error('lieu inconnu'); const row = f.row;
+  return Promise.all([im, o.k === 's' ? index() : indexC()]).then(([im]) => { const v1 = V.find(v => v.id === o.id); if (v1) return v1; const f = CI.find(x => x.id === o.id); if (!f) throw new Error('lieu inconnu'); const row = f.row;
     const cv = document.createElement('canvas'); cv.width = im.width; cv.height = 1; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, -row); const px = g.getImageData(0, 0, im.width, 1).data, b = k => px[k * 4];
     const NH = D.heures, CC = D.communes.cles, JC = D.communes.jcles, q = { id: o.id }; let p = 0;
     for (const k of CC) { q[k] = Array.from({ length: NH }, (_, h) => DEC[k](b(p + h))); p += NH; }
@@ -554,12 +581,14 @@ const AMB = { soleil: 'a-sol', passages: 'a-sol', nuitpassages: 'a-nuit', eclair
 const Fl = ({ a }) => html`<svg class="fl" width="14" height="14" viewBox="0 0 14 14" aria-label=${'vent de ' + CARD[Math.round(a / 45) % 8]} role="img" style=${`transform:rotate(${a + 180}deg)`}><path d="M7 1.5l4 10-4-2.4-4 2.4z" fill="currentColor"/></svg>`;
 const JD = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short' });
 // la ville et l'heure sur une ligne ; le nom ouvre la liste des villes suivies
-function Lieu({ c, favs, setCity, suivie }) { const [o, setO] = useState(false), [, maj] = useState(0), r = useRef();
-  useEffect(() => { if (!CI) index().then(() => maj(x => x + 1)).catch(() => {}); }, []);
+function Lieu({ c, favs, setCity, suivie, h1 }) { const [o, setO] = useState(false), [, maj] = useState(0), r = useRef();
+  useEffect(() => { if (!CI) indexC().then(() => maj(x => x + 1)).catch(() => {}); }, []);
   // altitude du lieu (village pour une commune, point exact pour un sommet) : plus utile ici que la date, qu'on connaît déjà
   const z = c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z : null; const L = favs.map(i => V.find(v => v.id === i)).filter(v => v && v !== c);
   useEffect(() => { if (!o) return; const f = e => { if (e.type === 'keydown' ? e.key === 'Escape' : !r.current.contains(e.target)) setO(false); }; addEventListener('pointerdown', f); addEventListener('keydown', f); return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', f); }; }, [o]);
-  return html`<div class="lieu" ref=${r}><button type="button" class="ln" aria-expanded=${o} aria-haspopup="true" onClick=${() => setO(!o)}><strong>${c.n}</strong>${html`<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`}</button>${z != null && html`<span class="mu">${NBm(Math.round(z))}${NB}m</span>`}
+  // h1 : le nom affiché devient le titre de la page (« Météo Grenoble » pour les robots et les lecteurs d'écran, « Météo » masqué à l'écran)
+  const bt = html`<button type="button" class="ln" aria-expanded=${o} aria-haspopup="true" onClick=${() => setO(!o)}><strong>${c.n}</strong>${html`<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`}</button>`;
+  return html`<div class="lieu" ref=${r}>${h1 ? html`<h1 class="ln-h1"><span class="vh">Météo </span>${bt}</h1>` : bt}${z != null && html`<span class="mu">${NBm(Math.round(z))}${NB}m</span>`}
     ${o && html`<div class="pop">${L.length ? html`<p class="pt">Mes villes</p><ul>${L.map(v => html`<li><button type="button" onClick=${() => { setO(false); setCity(v); }}><span>${v.n}</span><span class="mu">${fr(serie(v).t[0])}°</span></button></li>`)}</ul>` : html`<p class="pv"><strong>Aucune autre ville suivie pour l’instant.</strong> Cherchez une ville en haut de la page, puis touchez l’étoile <svg width="14" height="14" viewBox="0 0 24 24" aria-label="étoile" role="img" style="vertical-align:-2px"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> pour la retrouver ici.</p>`}${!suivie && L.length ? html`<p class="pv">Touchez l’étoile pour ajouter ${c.n}.</p>` : ''}</div>`}</div>`; }
 /* ---------- en direct : relevés des stations, UV et air, pluie dans l'heure (fichiers facultatifs : absents = rien d'affiché) ---------- */
 let OBS = null, PLUS = null, P1H = null; const IXC = {};
@@ -622,9 +651,13 @@ const lpn = (c, S, k0) => { if (!((S.r[k0] || 0) >= .1)) return null; const ks =
   const tl = S.tt[ks[0]], vz = z != null && tl != null && tl <= 1 ? Math.min(v + sh, z + (tl - 1) / .0065) : v + sh, z30 = Math.max(0, Math.round(vz / 100) * 100);
   if (z == null || z30 == null || Math.abs(z30 - z) > 1000) return null; const m = `${NBm(z30)}${NB}m`;   // on n'affiche que la limite pluie-neige (début de la neige)
   return z >= z30 ? (z30 <= 100 ? 'Neige jusqu’en plaine' : `Neige jusqu’à ${m}`) : `Neige dès ${m}`; };
-const charge = () => Promise.all(['d/obs', 'd/plus', 'd/pluie1h', 'fetes', 'd/stmod', 'd/lpn', 'd/sat', 'd/pi/lpn', 'd/pearome'].map(f => fetch(`${f}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null))).then(([o, p, q, fe, sm, lp, st, lpi, pea]) => { try { PEA = pea && pea.v === 1 && pea.m ? { ...pea, t: Date.parse(pea.t0), r: Date.parse(pea.run), b: Uint8Array.from(atob(pea.m), x => x.charCodeAt(0)) } : null; } catch { PEA = null; } try { LPI = lpi && lpi.m && Array.isArray(lpi.h) ? { ...lpi, t: Date.parse(lpi.t0), b: Uint8Array.from(atob(lpi.m), x => x.charCodeAt(0)) } : null; } catch { LPI = null; } SM = sm && Array.isArray(sm.s) ? sm : null; try { LPN = lp && lp.m ? { ...lp, t: Date.parse(lp.t0), b: Uint8Array.from(atob(lp.m), x => x.charCodeAt(0)) } : null; } catch { LPN = null; } FETES = fe && typeof fe === 'object' && !Array.isArray(fe) ? fe : FETES; if (!MG) fetch('d/montagne.json').then(r => r.ok ? r.json() : null).then(m => { if (m && !MG) MG = m; }).catch(() => {});
+// données déjà demandées par index.html (window.EMB_PRE, en même temps que les scripts) : reprises une seule fois, sinon lues normalement
+let CH0 = null;   // première lecture des données en direct (demarre), reprise par App
+const preF = (f, o) => { const P = window.EMB_PRE, q = P && P[f]; if (!q) return fetch(f, o); delete P[f]; return q.then(r => r || fetch(f, o), () => fetch(f, o)); };
+// l'image satellite (sat.webp) est demandée dès que sat.json est lu, sans attendre les autres fichiers
+const charge = () => { let satP; return Promise.all(['d/obs', 'd/plus', 'd/pluie1h', 'fetes', 'd/stmod', 'd/lpn', 'd/sat', 'd/pi/lpn', 'd/pearome'].map(f => preF(`${f}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => { if (f === 'd/sat') satP = satCharge(j); return j; }))).then(([o, p, q, fe, sm, lp, st, lpi, pea]) => { try { PEA = pea && pea.v === 1 && pea.m ? { ...pea, t: Date.parse(pea.t0), r: Date.parse(pea.run), b: Uint8Array.from(atob(pea.m), x => x.charCodeAt(0)) } : null; } catch { PEA = null; } try { LPI = lpi && lpi.m && Array.isArray(lpi.h) ? { ...lpi, t: Date.parse(lpi.t0), b: Uint8Array.from(atob(lpi.m), x => x.charCodeAt(0)) } : null; } catch { LPI = null; } SM = sm && Array.isArray(sm.s) ? sm : null; try { LPN = lp && lp.m ? { ...lp, t: Date.parse(lp.t0), b: Uint8Array.from(atob(lp.m), x => x.charCodeAt(0)) } : null; } catch { LPN = null; } FETES = fe && typeof fe === 'object' && !Array.isArray(fe) ? fe : FETES; if (!MG) fetch('d/montagne.json').then(r => r.ok ? r.json() : null).then(m => { if (m && !MG) MG = m; }).catch(() => {});
   OBS = o && Array.isArray(o.s) ? o : null; for (const id in CACHE) delete CACHE[id]; PLUS = p && Array.isArray(p.p) ? p : null; P1H = null;
-  if (q && q.b64) { try { const s = atob(q.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); q.u = u; P1H = q; } catch {} } SATJ = st && st.t ? st : null; return satCharge(st); });
+  if (q && q.b64) { try { const s = atob(q.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); q.u = u; P1H = q; } catch {} } SATJ = st && st.t ? st : null; return satP; }); };
 /* nuages observés par satellite (d/sat.json + sat.webp, EUMETSAT) : grille équirectangulaire, R = nuages (toutes couches), G = nuages bas (sommet < 2 500 m), B = 255 si valide
    correction : heure en cours = observé, puis poids exp(−dt / 2 h) jusqu'à +6 h, divisé par 2 la nuit ; rien si l’image a plus de 60 min (le masque nuageux arrive 5 à 17 min après son heure) ;
    si sat.json donne t_estime (nuages avancés jusqu'à l'heure du radar), l'âge se compte depuis t_estime, sinon depuis t ; les heures de pluie prévue ne sont pas touchées */
@@ -812,6 +845,13 @@ const Choix = ({ pick, geo, cls = '' }) => html`<section class=${'acc-k ' + cls}
     <${Find} pick=${pick} cls="accf" rid="res-acc" ph="Tape une ville, un col ou un sommet" lab="Ville, col, sommet ou code postal"/></div>
   <p class="acc-msg" role="status">${geo.msg || ''}</p>
   <ul class="acc-v" aria-label="Grandes villes">${VRAP.map(id => V.find(v => v.id === id)).filter(Boolean).map(v => html`<li><button type="button" onClick=${() => pick({ v })}>${v.n}</button></li>`)}</ul></section>`;
+// carte sous la ligne de flottaison (vignette de la page ville sur téléphone, juste sous la barre du bas) : moteur WebGL et données démarrés seulement
+// quand on commence à faire défiler la page ou qu'elle dépasse franchement au-dessus de la barre (son bord seul peut déjà dépasser au chargement) ; en attendant, un cadre vide de la même classe
+// (le bloc qui la contient a une hauteur fixe : rien ne bouge à l'arrivée de la carte)
+function CarteVue(p) { const r = useRef(), [go, setGo] = useState(() => !('IntersectionObserver' in window));
+  useEffect(() => { if (go) return; const ok = () => setGo(true), io = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) ok(); }, { rootMargin: '0px 0px -130px 0px' }), sc = () => { if (scrollY > 8) ok(); };
+    io.observe(r.current); addEventListener('scroll', sc, { passive: true }); return () => { io.disconnect(); removeEventListener('scroll', sc); }; }, [go]);
+  return go ? html`<${Carte} ...${p}/>` : html`<section ref=${r} class=${'map ' + p.cls + ' clair'} aria-hidden="true"/>`; }
 const CarteFR = ({ pick, t, setT, setL, cls = '' }) => html`<${Carte} city=${FRC} fra=${true} setCity=${v => pick({ v })} t=${t} setT=${setT} L="ciel" setL=${setL} auto=${true} cls=${'mapa acc-carte ' + cls}/>`;
 // les grandes villes : maintenant, ce soir (21 h ; après 20 h, cette nuit à 3 h) ou demain
 function VillesFR({ pick }) {
@@ -1349,7 +1389,7 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
 const PicR = ({ t }) => html`<svg class="ri" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t === 'sommet' || t === 'mont' ? html`<path d="M3 19L10 6l4 7 2-3 5 9z"/>` : t === 'col' ? html`<path d="M3 18c4-1 5-9 9-9s5 8 9 9"/><path d="M9 14h6"/>` : t === 'station' ? html`<path d="M4 20L20 6M8 8l2 2M3 15l6 6"/><circle cx="17" cy="16" r="2"/>` : html`<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>`}</svg>`;
 const DEPN = Object.fromEntries('01Ain,02Aisne,03Allier,04Alpes-de-Haute-Provence,05Hautes-Alpes,06Alpes-Maritimes,07Ardèche,08Ardennes,09Ariège,10Aube,11Aude,12Aveyron,13Bouches-du-Rhône,14Calvados,15Cantal,16Charente,17Charente-Maritime,18Cher,19Corrèze,2ACorse-du-Sud,2BHaute-Corse,21Côte-d’Or,22Côtes-d’Armor,23Creuse,24Dordogne,25Doubs,26Drôme,27Eure,28Eure-et-Loir,29Finistère,30Gard,31Haute-Garonne,32Gers,33Gironde,34Hérault,35Ille-et-Vilaine,36Indre,37Indre-et-Loire,38Isère,39Jura,40Landes,41Loir-et-Cher,42Loire,43Haute-Loire,44Loire-Atlantique,45Loiret,46Lot,47Lot-et-Garonne,48Lozère,49Maine-et-Loire,50Manche,51Marne,52Haute-Marne,53Mayenne,54Meurthe-et-Moselle,55Meuse,56Morbihan,57Moselle,58Nièvre,59Nord,60Oise,61Orne,62Pas-de-Calais,63Puy-de-Dôme,64Pyrénées-Atlantiques,65Hautes-Pyrénées,66Pyrénées-Orientales,67Bas-Rhin,68Haut-Rhin,69Rhône,70Haute-Saône,71Saône-et-Loire,72Sarthe,73Savoie,74Haute-Savoie,75Paris,76Seine-Maritime,77Seine-et-Marne,78Yvelines,79Deux-Sèvres,80Somme,81Tarn,82Tarn-et-Garonne,83Var,84Vaucluse,85Vendée,86Vienne,87Haute-Vienne,88Vosges,89Yonne,90Territoire de Belfort,91Essonne,92Hauts-de-Seine,93Seine-Saint-Denis,94Val-de-Marne,95Val-d’Oise'.split(',').map(x => [x.slice(0, 2), x.slice(2)]));
 function Find({ pick, cls = 'find', rid = 'res', ph = 'Ville, col ou sommet', lab = 'Ville, code postal ou station' }) { const [q, setQ] = useState(''), [i, setI] = useState(0), [open, setOpen] = useState(false), [, up] = useState(0), [att, setAtt] = useState(false), s = slug(q.trim()).replace(/^-|-$/g, '');
-  useEffect(() => { if (open && !CI) index().then(() => up(x => x + 1)).catch(console.warn); }, [open]);
+  useEffect(() => { if (open) index().then(() => up(x => x + 1)).catch(console.warn); }, [open]);   // communes déjà là (démarrage) : sommets, cols et stations ajoutés à la première ouverture
   // résultats : communes d'abord (les plus peuplées en tête), puis sommets et cols, puis stations de ski ; chaque ligne dit où et à quelle altitude
   const st = 'chamonix'.startsWith(s) ? [{ st: 1, n: 'Chamonix, la neige', d: 'Page Montagne', ic: 'mont', k: 'chamonix' }] : [], rang = x => x.k === 'c' ? 0 : x.ty === 'station' ? 2 : 1,
     ligne = x => ({ c: x, n: x.n, ic: x.k === 'c' ? 'pin' : x.ty, d: [x.k === 'c' ? null : x.ty === 'station' ? 'Station de ski' : TYP[x.ty], x.z != null ? NBm(Math.round(x.z)) + NB + 'm' : null, DEPN[x.dep] || x.dep].filter(Boolean).join(' · ') }),
@@ -1495,10 +1535,10 @@ function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
   const temp = !VIVE ? html`<b class="att" aria-label="Chargement"><i/></b>` : S.rec && S.rec.o.m <= 45 ? (v => html`${v < 0 ? html`<span class="vm-moins">−</span>` : ''}${Math.abs(Math.trunc(v))}<small class="vm-dec">,${Math.abs(Math.round(v * 10)) % 10}</small>`)(Math.round((S.rec.o.tr ? tNow(S) : S.rec.o.t) * 10) / 10) : fr(S.t[k0]);
   return html`<div class=${'vm-ciel vm-' + kind + (large ? ' vd-ciel' : '')}><div class="vm-fond" dangerouslySetInnerHTML=${{ __html: fond }}/>
     <div class=${large ? 'vd-in' : ''}><div class="vm-in">
-      <div class=${'vm-lieu' + (c.n.length > 22 ? ' vm-l3' : c.n.length > 14 ? ' vm-l2' : '')}><svg class="vm-pin" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="#fff"/><circle cx="12" cy="10" r="2.6" fill="rgba(40,60,100,.55)"/></svg><${Lieu} c=${c} favs=${favs} setCity=${setCity} suivie=${fav}/><button type="button" class="star" aria-pressed=${fav} aria-label=${fav ? `Retirer ${c.n} de mes villes` : `Ajouter ${c.n} à mes villes`} onClick=${() => setFavs(fav ? favs.filter(i => i !== c.id) : [...favs, c.id])}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill=${fav ? '#FFC85A' : 'none'} stroke=${fav ? '#FFC85A' : '#fff'} stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>
+      <div class=${'vm-lieu' + (c.n.length > 22 ? ' vm-l3' : c.n.length > 14 ? ' vm-l2' : '')}><svg class="vm-pin" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="#fff"/><circle cx="12" cy="10" r="2.6" fill="rgba(40,60,100,.55)"/></svg><${Lieu} c=${c} favs=${favs} setCity=${setCity} suivie=${fav} h1/><button type="button" class="star" aria-pressed=${fav} aria-label=${fav ? `Retirer ${c.n} de mes villes` : `Ajouter ${c.n} à mes villes`} onClick=${() => setFavs(fav ? favs.filter(i => i !== c.id) : [...favs, c.id])}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill=${fav ? '#FFC85A' : 'none'} stroke=${fav ? '#FFC85A' : '#fff'} stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>
       <div class="vm-now"><p class="vm-t">${temp}<span class="vm-dg">°C</span></p><div class="vm-c">${!pret ? html`<span class="vm-pic vm-att"/>` : window.CIELV && html`<${Brut} s=${CIELV.picto(kind, lum)} cls="vm-pic"/>`}<p class=${'vm-cl' + (lp && pret ? ' vm-cll' : '')}>${!pret ? html`<b class="att vm-attl" aria-label="Chargement"><i/></b>` : html`<span>${dk ? kind : CIEL[ic]}${S.g[k0] >= VF ? ', vent fort' : ''}</span>${lp ? html`<span class="vm-lpi">${LI(P_NEI)}<span class="lpl">${lp.replace(/^Neige/, 'neige')}</span><span class="lpc">${lp.replace(/^Neige\s*/, '')}</span></span>` : ''}`}</p>${Math.abs(S.f[k0] - S.tt[k0]) >= 1 && html`<p class="vm-res">Ressenti ${fr(S.f[k0])}${NB}°C</p>`}${!large && html`<p class="vm-mm">Min <b>${fr(MM.tn)}°</b> · Max <b>${fr(MM.tx)}°</b></p>`}</div></div>
       <${ObsL} o=${o} cls="vm-obs"/>
-      <h1 class="vm-h1">${pret ? html`<${Phrase} s=${phrase(S, c, k0)}/>` : html`<span class="vm-skp" aria-label="Chargement"><i/><i/></span>`}</h1>
+      <p class="vm-h1">${pret ? html`<${Phrase} s=${phrase(S, c, k0)}/>` : html`<span class="vm-skp" aria-label="Chargement"><i/><i/></span>`}</p>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
       <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${large ? html`<b>${S.h[k0]}${NB}%</b>` : MM.rr >= .2 ? html`Pluie <b>${cu(MM.rr)}</b>${NB}mm` : html`<b>Sec</b> d’ici ce soir`}</span>${false && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
@@ -1540,7 +1580,7 @@ function HeuresV({ S, c, t, setT, grand }) {
         ${pts.map((p, i) => html`<circle cx=${p[0]} cy=${p[1]} r="3" fill="#fff" stroke="url(#vmtg)" stroke-width="2"/><text x=${p[0]} y=${p[1] - 9} text-anchor="middle" font-size="14" font-weight="700" fill="#13224A">${fr(S.t[ks[i]])}°</text>`)}</svg>
       <div class="vm-row vm-pl" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${pl.map(([r, ne]) => html`<span>${r >= .1 && html`<b class=${ne ? 'ne' : ''}>${fr(Math.round(r * 10) / 10)}</b>`}<i class=${ne ? 'ne' : ''} style=${`height:${r >= .1 ? Math.max(3, Math.round(4 + 24 * Math.min(1, r / rmax))) : 2}px;${r >= .1 ? '' : 'background:#E3E8EF'}`}/></span>`)}</div>
       ${pp && ks.some(k => S.pp[k] != null && S.pp[k] >= 10 && Math.round(S.pp[k] / 10) * 10 <= 80) && html`<div class="vm-row vm-pp" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => { const p = S.pp[k]; return html`<span>${p == null || p < 10 || Math.round(p / 10) * 10 > 80 ? '' : html`<b class=${p >= 60 ? 'p3' : p >= 30 ? 'p2' : 'p1'}>${Math.round(p / 10) * 10}${NB}%</b>`}</span>`; })}</div>`}
-      <div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">RAF</i>${S.g[k]}</b>` : html`<small><i class="rafl">RAF</i>${S.g[k]}</small>`}</span>`)}</div>
+      <div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">raf.</i>${S.g[k]}</b>` : html`<small><i class="rafl">raf.</i>${S.g[k]}</small>`}</span>`)}</div>
     </div></div></div>
     <p class="vm-leg"><span>Pluie (mm)${pp ? ' · risque (%)' : ''} · vent et <b>rafales</b> (km/h)${DH < N ? ` · toutes les 3 h au-delà de ${titre(DH)}` : ''}</span>${!grand && html`<span>Faites glisser →</span>`}</p>
     </section>`;
@@ -1777,6 +1817,7 @@ const SUIVIS = [['Risques et alertes', '#D9472B', [['alerte', 'Alertes pluie', '
   ['Ciel et air', '#7B3FA0', [['aurore', 'Aurores', 'aurores'], ['lune', 'Ciel de nuit', 'ciel'], ['pollen', 'Pollens', 'pollens'], ['sable', 'Sable du Sahara', 'sable']]],
   ['Climat', '#C4561F', [['planete', 'Température de la planète', 'planete']]]];
 const SUIVI_IDS = SUIVIS.flatMap(g => g[2].map(i => i[2]));
+const SUIVI_DE = h => SUIVI_IDS.includes(h) || /^marees-[a-z0-9-]+$/.test(h);   // page de suivi, y compris la page d'un port (/marees/<port>)
 const CHEV = html`<svg class="nd-ch" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const SvItem = ({ k, t, h, c, onClick }) => html`<a class="nd-it" href=${h} onClick=${onClick} aria-current=${'#' + ANCR() === h ? 'page' : undefined}><span class="nd-ic" style=${`background:${c}17;color:${c}`}>${SVG_I(k, 18, c)}</span><span>${t}</span></a>`;
 // menu ordinateur : Prévisions · Cartes ▾ · Suivis ▾ · Montagne · Alertes (au survol, au clic et au clavier)
@@ -1786,7 +1827,7 @@ function NavD({ c, vh = 'ville-' + c.id, base, hash, setL }) {
   useEffect(() => { if (!o) return; const k = e => { if (e.key === 'Escape') { setO(null); const b = ref.current && ref.current.querySelector(`[data-m="${o}"]`); b && b.focus(); } }, d = e => { if (ref.current && !ref.current.contains(e.target)) setO(null); };
     document.addEventListener('keydown', k); document.addEventListener('mousedown', d); return () => { document.removeEventListener('keydown', k); document.removeEventListener('mousedown', d); }; }, [o]);
   const th = useRef(0), en = k => () => { clearTimeout(tm.current); if (o !== k) th.current = Date.now(); setO(k); }, lv = () => { clearTimeout(tm.current); tm.current = setTimeout(() => setO(null), 200); }, ferme = () => setO(null);
-  const suivi = SUIVI_IDS.includes(hash) && hash !== 'alertes', cur = v => v ? 'page' : undefined;
+  const suivi = SUIVI_DE(hash) && hash !== 'alertes', cur = v => v ? 'page' : undefined;
   const fo = e => { if (!e.currentTarget.contains(e.relatedTarget)) setO(null); };
   const bt = (k, t, on) => html`<button type="button" class="nd-b" data-m=${k} aria-expanded=${o === k} aria-haspopup="true" aria-controls=${'nd-' + k} aria-current=${cur(on)} onClick=${() => setO(o === k && Date.now() - th.current > 600 ? null : k)}>${t}${CHEV}</button>`;
   return html`<nav class="nav navd" aria-label="Rubriques" ref=${ref}>
@@ -1939,15 +1980,63 @@ function MenuM({ c }) { const [o, set] = useState(false);
     ${o && html`<nav class="vm-md" aria-label="Menu" role="dialog" aria-modal="true"><div class="vm-mh"><b>Menu</b><button type="button" class="vm-mx" aria-label="Fermer le menu" onClick=${f} ref=${el => el && setTimeout(() => el.focus(), 0)}>✕</button></div>
       <div class="vm-mr">${[['#ville-' + c.id, 'Prévisions'], ['#jours-' + c.id, '10 jours'], ['#montagne', 'Montagne']].map(([h, t]) => html`<a href=${h} onClick=${f}>${t}</a>`)}</div>
       ${noelSaison() && html`<div class="vm-mg"><p style="color:#5B8DC9">En ce moment</p><${SvItem} k="sapin" t=${noelCle() === 'noel' ? 'Neige à Noël' : 'Neige au Nouvel An'} h="#noel" c="#5B8DC9" onClick=${f}/></div>`}
-      ${[['Cartes météo', '#2563C9', CARTES_M.map(([k, t, h]) => [k, t, h.slice(1)])], ...SUIVIS].map(([g, col, its]) => html`<div class="vm-mg"><p style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${f}/>`)}</div>`)}<div class="vm-ml">${LEGAL.map(([id, t]) => html`<a href=${'#' + id} onClick=${f} aria-current=${ANCR() === id ? 'page' : undefined}>${t}</a>`)}</div></nav>`}</div>`; }
+      ${[['Cartes météo', '#2563C9', CARTES_M.map(([k, t, h]) => [k, t, h.slice(1)])], ...SUIVIS].map(([g, col, its]) => html`<div class="vm-mg"><p style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${f}/>`)}</div>`)}<div class="vm-ml">${[...CONF, ...LEGAL].map(([id, t]) => html`<a href=${'#' + id} onClick=${f} aria-current=${ANCR() === id ? 'page' : undefined}>${t}</a>`)}</div></nav>`}</div>`; }
+/* ---------- autour du lieu (référencement et navigation, en bas des pages ville) : fil d'Ariane Accueil › département › lieu, communes voisines
+   (les 12 plus proches, toutes limites de département confondues), sommets, cols et stations proches, page du département (/departement/<nom>-<code>).
+   Données : seo/lieux/<préfixe du code postal>.json et p-<dép>.json, les mêmes petits fichiers que le serveur, chargés quand le bloc approche de l'écran ;
+   on ne lit que les fichiers dont l'emprise passe près du lieu (bornes lat min, lat max, lon min, lon max de chaque fichier, ci-dessous). ---------- */
+const AUT_B = s => Object.fromEntries(s.split(';').map(x => { const [k, v] = x.split(':'); return [k, v.split(',').map(Number)]; }));
+const AUT_C = AUT_B('01:45.6,46.5,4.7,6.2;02:48.8,50.1,3,4.3;03:45.9,46.8,2.3,4;04:43.7,44.6,5.5,6.9;05:44.2,45.1,5.4,7;06:43.5,44.3,6.7,7.7;07:44.2,45.4,3.8,4.9;08:49.2,50.2,4,5.4;09:42.5,43.3,0.8,2.2;10:47.9,48.7,3.4,4.9;11:42.7,43.5,1.7,3.2;12:43.7,44.9,1.8,3.4;13:43.1,43.9,4.4,5.8;14:48.8,49.5,-1.2,0.5;15:44.6,45.5,2.1,3.4;16:45.2,46.2,-0.5,0.9;17:45.1,46.4,-1.6,0;18:46.4,47.6,1.8,3.1;19:44.9,45.8,1.2,2.6;20:41.3,43,8.5,9.6;21:46.9,48.1,4,5.5;22:48.1,48.9,-3.7,-1.9;23:45.6,46.5,1.4,2.6;24:44.5,45.7,0,1.5;25:46.5,47.6,5.7,7.1;26:44.1,45.4,4.6,5.8;27:48.6,49.5,0.3,1.8;28:47.9,49,0.8,2;29:47.7,48.8,-5.1,-3.4;30:43.5,44.5,3.2,4.8;31:42.7,43.9,0.4,2.1;32:43.3,44.1,-0.3,1.2;33:44.2,45.6,-1.2,0.3;34:43.2,44,2.6,4.2;35:47.6,48.7,-2.3,-1;36:46.3,47.3,0.9,2.2;37:46.7,47.7,0,1.3;38:44.7,45.9,4.7,6.2;39:46.2,47.3,5.2,6.2;40:43.5,44.5,-1.5,0.1;41:47.2,48.1,0.6,2.2;42:45.2,46.3,3.7,4.8;43:44.7,45.5,3,4.5;44:46.8,47.9,-2.6,-0.9;45:47.5,48.4,1.5,3.1;46:44.2,45.1,1,2.2;47:44,44.8,-0.1,1.1;48:44.1,45,3,4;49:46.9,47.8,-1.3,0.2;50:48.5,49.7,-1.9,-0.7;51:48.5,49.4,3.4,5.1;52:47.6,48.7,4.7,5.9;53:47.7,48.6,-1.3,0;54:48.3,49.6,5.4,7.1;55:48.4,49.6,4.9,5.9;56:47.2,48.2,-3.8,-2.1;57:48.5,49.6,5.9,7.6;58:46.6,47.6,2.8,4.2;59:49.9,51.1,2.1,4.2;60:49,49.8,1.7,3.2;61:48.2,49,-0.9,1;62:50,51,1.5,3.2;63:45.3,46.3,2.4,4;64:42.8,43.6,-1.8,0;65:42.7,43.6,-0.3,0.7;66:42.3,42.9,1.8,3.2;67:48.1,49.1,6.9,8.2;68:47.4,48.3,6.9,7.7;69:45.4,46.3,4.3,5.2;70:47.2,48,5.3,6.8;71:46.1,47.2,3.6,5.5;72:47.6,48.5,-0.4,0.9;73:45.1,46,5.6,7.1;74:45.7,46.5,5.8,7;75:48.8,48.9,2.3,2.4;76:49.2,50.1,0,1.8;77:48.1,49.1,2.4,3.5;78:48.4,49.1,1.4,2.2;79:45.9,47.1,-0.8,0.2;80:49.5,50.4,1.3,3.2;81:43.4,44.2,1.5,2.9;82:43.8,44.4,0.7,2;83:43,43.8,5.7,6.9;84:43.6,44.4,4.6,5.7;85:46.3,47.1,-2.4,-0.5;86:46,47.2,-0.1,1.2;87:45.4,46.4,0.6,1.9;88:47.8,48.6,5.4,7.2;89:47.3,48.4,2.8,4.3;90:47.4,47.8,6.7,7.2;91:48.3,48.8,1.9,2.6;92:48.7,49,2.1,2.4;93:48.8,49,2.3,2.6;94:48.6,48.9,2.3,2.6;95:48.9,49.3,1.6,2.6');
+const AUT_P = AUT_B('01:45.6,46.5,5.3,6.2;03:45.9,46.2,3.1,3.8;04:43.7,44.7,5.6,7;05:44.1,45.2,5.4,7.1;06:43.4,44.4,6.6,7.8;07:44.3,45.4,3.9,4.8;08:49.6,50,4.7,5.2;09:42.5,43.1,0.8,2.2;11:42.6,43.5,1.7,2.9;12:43.6,44.7,2.4,3.5;13:43.2,43.6,5.3,5.7;15:44.9,45.4,2.4,3.2;19:44.9,45.7,1.8,2.5;21:47.2,47.3,4.8,4.9;22:48.3,48.5,-3.3,-2.5;23:45.7,46.1,1.5,2.2;25:46.6,47.4,6,7.2;26:44.1,45.3,4.8,5.9;29:48.4,48.5,-3.9,-3.8;2a:41.6,42.4,8.6,9.4;2b:41.8,43,8.7,9.5;30:43.9,44.5,3.3,4.3;31:42.6,43.1,0.4,1;34:43.3,44,2.6,3.9;38:44.7,45.7,4.9,6.4;39:46.2,47,5.5,6.3;42:45.3,46.2,3.7,4.8;43:44.8,45.3,3.6,4.5;46:44.8,44.9,2,2.1;48:44.1,45,2.9,4;52:47.9,48.5,5.1,5.4;54:48.4,48.9,6.2,7.1;57:48.5,49.3,6,7.6;58:47,47.3,4,4.1;61:48.6,48.7,-0.5,-0.4;63:45.3,46,2.7,4;64:42.7,43.4,-1.9,-0.2;65:42.6,43.1,-0.4,0.7;66:42.2,42.9,1.6,3.2;67:48.2,49.1,7.1,7.9;68:47.3,48.3,6.8,7.7;69:45.5,46.3,4.3,4.9;70:47.5,48,6.1,6.8;71:46.2,46.8,4.3,4.9;73:45,46,5.7,7.2;74:45.7,46.4,5.8,7.1;81:43.4,43.8,2,2.9;83:43.1,43.9,5.6,7;84:43.8,44.3,4.9,5.4;87:45.7,46.1,0.9,1.9;88:47.8,48.5,5.8,7.2;90:47.7,47.9,6.7,7');
+const AUT_F = {}, autF = f => AUT_F[f] || (AUT_F[f] = fetch('seo/lieux/' + f + '.json').then(r => r.ok ? r.json() : null).catch(() => { delete AUT_F[f]; return null; }));
+const autPres = (B, la, lo, R) => Object.keys(B).filter(k => { const [a0, a1, o0, o1] = B[k]; return dkm(la, lo, cl(la, a0, a1), cl(lo, o0, o1)) <= R; });
+// page du département : vraie adresse sur embelliemeteo.com (ailleurs, copie GitHub ou locale : lien vers le site, la page n'existe que là)
+const depUrl = d => (NAVA.chemin ? location.origin : 'https://embelliemeteo.com') + '/departement/' + ESLUG(DEPN[d] || d) + '-' + String(d).toLowerCase();
+const AUT_KM = d => (d < 1 ? '< 1' : Math.round(d)) + NB + 'km';
+function useAutourDe(c, ref) { const [A, setA] = useState(null);
+  useEffect(() => { setA(null); if (c.la == null) return; let fini = false, fait = false;
+    const go = () => { if (fait) return; fait = true; const d = DEP(c), pre = /^2[AB]$/i.test(d) ? '20' : d, fc = [...new Set([pre, ...autPres(AUT_C, c.la, c.lo, 20)])].filter(k => AUT_C[k]), fp = autPres(AUT_P, c.la, c.lo, 30);
+      Promise.all([...fc.map(autF), ...fp.map(k => autF('p-' + k)), autF('stations')]).then(R => { if (fini) return;
+        const moi = SLUGS.get(c.id), dk = (a, o) => dkm(c.la, c.lo, a, o), vu = new Set();
+        const com = R.slice(0, fc.length).flatMap(o => o && o.c || []).filter(r => r[0] !== c.id && r[1] !== moi && !vu.has(r[0]) && vu.add(r[0])).map(r => ({ k: 'c', id: r[0], s: r[1], n: r[2], dep: r[7], d: dk(r[5], r[6]) })).sort((a, b) => a.d - b.d).slice(0, 12);
+        const P = R.slice(fc.length, fc.length + fp.length).flatMap(o => o && o.p ? o.p.map(r => ({ k: 's', id: r[0], s: r[1], n: r[2], z: r[3], ty: r[4], dep: o.dep, d: dk(r[5], r[6]) })) : []).filter(o => o.id !== c.id);
+        // sommets et cols : les plus hauts à moins de 15 km (30 km s'il y en a trop peu) ; cols routiers ou connus (« Col … ») seulement, pas les pas et brèches de randonnée
+        const pres = (L, n) => { const a = L.filter(o => o.d <= 15); return (a.length >= Math.min(3, n) ? a : L.filter(o => o.d <= 30)).sort((a, b) => b.z - a.z).slice(0, n); };
+        const som = [...pres(P.filter(o => o.ty === 'sommet'), 5), ...pres(P.filter(o => o.ty === 'col' && /^col /i.test(o.n)), 3)];
+        // stations : fiches complètes (/montagne/<id>) à moins de 40 km, puis petites stations à moins de 15 km
+        const ST = R[R.length - 1] || {}, fi = Object.entries(ST).map(([k, v]) => ({ k: 'm', id: k, n: v[0], d: dk(v[4], v[5]) })).filter(o => o.d <= 40).sort((a, b) => a.d - b.d).slice(0, 4);
+        const nm = x => ESLUG(x).replace(/^domaine-skiable-/, ''), pt = P.filter(o => o.ty === 'station' && o.d <= 15 && !/^domaine skiable/i.test(o.n) && !fi.some(f => nm(o.n).includes(nm(f.n)) || nm(f.n).includes(nm(o.n)))).sort((a, b) => a.d - b.d);
+        const sta = [...fi, ...pt].slice(0, 5);
+        [...com, ...som, ...sta.filter(o => o.k === 's')].forEach(o => apprend(o.id, o.s));
+        setA({ com, som, sta }); }); };
+    const el = ref.current; if (!el || !('IntersectionObserver' in window)) { go(); return () => { fini = true; }; }
+    const ob = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { go(); ob.disconnect(); } }, { rootMargin: '800px 0px' }); ob.observe(el);
+    return () => { fini = true; ob.disconnect(); }; }, [c.id]);
+  return A; }
+function Autour({ c, setCity, mob }) { const ref = useRef(null), A = useAutourDe(c, ref), d = DEP(c), dn = DEPN[d];
+  // clic : on ouvre le lieu dans le site sans recharger (vraie adresse dans href pour les robots, nouvel onglet et clic droit)
+  const vers = (e, o) => { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); const h = e.currentTarget.href;
+    commune({ k: o.k, id: o.id, n: o.n, dep: o.dep }).then(v => { retiens(v); setCity(v, true); go('ville-' + v.id); }).catch(() => { location.href = h; }); };
+  const L = (o, x) => html`<li><a href=${'#ville-' + o.id} onClick=${e => vers(e, o)}><span>${o.n}</span><small>${x}</small></a></li>`;
+  return html`<section class=${'aut' + (mob ? ' aut-m' : '')} ref=${ref} aria-labelledby="aut-t">
+    <nav class="ari" aria-label="Fil d’Ariane"><ol><li><a href=${H('')}>Accueil</a></li>${dn && html`<li><a href=${depUrl(d)}>${dn}</a></li>`}<li><span aria-current="page">${c.n}</span></li></ol></nav>
+    <h2 id="aut-t">Autour de ${c.n}</h2>
+    ${!A ? html`<div class="aut-att" aria-hidden="true"/>` : html`<div class="aut-g">
+      ${A.com.length > 0 && html`<div class="aut-b aut-c"><h3>Communes voisines</h3><ul class="aut-l">${A.com.map(o => L(o, AUT_KM(o.d)))}</ul></div>`}
+      ${A.som.length > 0 && html`<div class="aut-b"><h3>Sommets et cols</h3><ul class="aut-l">${A.som.map(o => L(o, NBm(o.z) + NB + 'm'))}</ul></div>`}
+      ${A.sta.length > 0 && html`<div class="aut-b"><h3>Stations de ski</h3><ul class="aut-l">${A.sta.map(o => o.k === 'm' ? html`<li><a href=${'#montagne-' + o.id}><span>${o.n}</span><small>${AUT_KM(o.d)}</small></a></li>` : L(o, AUT_KM(o.d)))}</ul></div>`}
+    </div>`}
+    ${dn && html`<a class="aut-dep" href=${depUrl(d)}><span>Toute la météo ${enDep(dn)}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`}
+  </section>`; }
+
 function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}/>
     <div class="vm-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/></div>
-    <div class="vm-corps"><div class="vm-vignette"><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
+    <div class="vm-corps"><div class="vm-vignette"><${CarteVue} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
     <a href="#carte" class="vm-vlien"><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
-    <${Sept7} S=${S} c=${c}/><${TrioM} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/></div>`;
+    <${Sept7} S=${S} c=${c}/><${TrioM} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/><${Autour} c=${c} setCity=${setCity} mob/></div>`;
 }
 
 // accueil sur ordinateur : le même ciel vivant, la carte posée dedans à droite (version A validée)
@@ -1957,7 +2046,7 @@ function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vd-carte"/></${CielM}>
     <div class="vd-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="vd-duo"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
       <${TrioM} c=${c} quatre/></div>
-      <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${Sept7} S=${S} c=${c}/>`}/></div>`;
+      <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${Sept7} S=${S} c=${c}/>`}/><${Autour} c=${c} setCity=${setCity}/></div>`;
 }
 
 // les 10 jours en résumé (page à part, menu et pied de page) ; au-delà de 10 jours, les tendances ne sont plus affichées
@@ -2164,9 +2253,17 @@ const EMB = { friseM, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MA
   // nuages vus par satellite au point, image de moins de 60 min (même échelle que satCorr) : { t, c (0-1) } ou null (page Ciel de nuit, heure en cours)
   nuagesObs: (la, lo) => { const S = SATG, ag = S ? Date.now() - S.t : -1e9; if (!S || !(ag < 36e5 && ag > -6e5)) return null; const o = satAt(la, lo); if (!o) return null; const bas = S.gok ? Math.min(o.b, o.r) : null; return { t: S.t, c: bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1) }; },
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f,
+  // marées : le port choisi devient l'adresse de la page (/marees/<port>), sans nouvel élément d'historique ni retour en haut de page
+  port: id => { NAVA.surPlace = true; go(id ? 'marees-' + id : 'marees', true); },
+  tete: h => { if (ANCR() === h) TETE(h, {}); },   // balises du référencement d'une page dont les textes dépendent de ses données (port des marées)
   // page Montagne et ski (site/pages/montagne.js) : prévisions des stations suivies (montagne.json), bulletins d'avalanche (bra.json), mer de nuages
   mont: { chargeMG, chargeBRA, MG: () => MG, BRA: () => BRA, BRAF: () => BRAF, massifDe, merJours, merSvg, merQuand, merTitre, merZ, AvListe, Av, AVN, AVC, AvRisque, m100, MFAV, Ic, ico, dkm, nz, mem, keep, go },
   alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, alrEmail: () => mem('alertes-email', null) };
+// fichiers chargés à la demande (index.html, window.EMB_JS) : 'ch' pendant le chargement (page d'attente), 'ok', ou 'ko' (repli comme avant : page ville, MontAccueil)
+const PAGES_JS = ['aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues'], PJS = {};
+const pageJS = h => { if (!PAGES_JS.includes(h) || typeof (window.EMB_PAGES || {})[h] === 'function') return 'ok'; if (!window.EMB_JS) return 'ko';
+  if (!PJS[h]) { PJS[h] = 'ch'; window.EMB_JS('pages/' + h + '.js').then(ok => { PJS[h] = ok && typeof (window.EMB_PAGES || {})[h] === 'function' ? 'ok' : 'ko'; dispatchEvent(new Event('emb-page')); }); } return PJS[h]; };
+const PageAtt = () => html`<main class="pg-att" aria-busy="true" style="min-height:calc(100vh - 60px)"/>`;
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
 /* ---------- bandeau cookies (choix de Raph, comme sur Bande de rêveurs : traceur actif dès l'arrivée, refus possible) ----------
    Seul le chargeur de embelliemeteo.com (dépôt embellie, public/app/index.html) a un traceur : il charge le pixel Meta dès l'arrivée, SAUF si un refus
@@ -2214,11 +2311,14 @@ function Cookies() {
     <div class="ck-c"><p id="ck-d">${CK_TXT}</p>${etat}${CK_V === 'C' && plus}</div>${btn}${CK_V !== 'C' && plus}</section>`;
 }
 /* ---------- pied de page et pages légales (mentions légales, sources et crédits, confidentialité) ---------- */
-const CONTACT = 'raphael@encelademediagroup.com';   // adresse de contact d'Embellie : à changer ici seulement
+const CONTACT = 'contact@embelliemeteo.com';   // adresse de contact d'Embellie : à changer ici seulement (et dans seo/pages.json, pages Contact et Qui fait Embellie)
 const SIEGE = 'Happy Tribe, 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France';
+const TEL_ED = ['07 68 17 10 35', 'tel:+33768171035'];   // téléphone de l'éditeur (obligatoire, LCEN art. 1-1), donné par Raph ; affiché seulement dans les mentions légales
 const LOGO_E = html`<svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="currentColor" stroke-width="2.400"/></svg>`;
 const LEGAL = [['mentions', 'Mentions légales'], ['sources', 'Sources et crédits'], ['confidentialite', 'Confidentialité et cookies']];
-const LEGAL_IDS = LEGAL.map(x => x[0]);
+// pages de confiance : texte dans seo/pages.json (« corps », le même que lit le serveur pour le texte sans JavaScript), sauf Fiabilité (chiffres mesurés, voir Fiab)
+const CONF = [['a-propos', 'Qui fait Embellie'], ['methode', 'Méthode'], ['contact', 'Contact']];
+const LEGAL_IDS = [...CONF, ...LEGAL].map(x => x[0]);
 const LK = (h, t) => html`<a href=${h} target="_blank" rel="noopener">${t}</a>`;
 // crédits obligatoires (Météo-France, ECMWF, EUMETSAT, EOX) : une ligne discrète, visible sur chaque page qui a un pied
 const CREDITS = () => html`Prévisions Météo-France (Licence Ouverte) et CEPMMT/ECMWF (CC BY 4.0) · Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()} · Fond Sentinel-2 cloudless 2016 par EOX (CC BY 4.0), Terrain Tiles, NASA · <a href="#sources">Sources et crédits</a>`;
@@ -2227,6 +2327,7 @@ function Pied({ c, vh = 'ville-' + c.id }) {
   return html`<footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#' + vh} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de chez toi, du village au sommet.</p><${PiedNoel}/></div>
     ${col('Embellie', [['#' + vh, 'Prévisions'], ['#jours-' + c.id, '10 jours'], ['#carte', 'Carte'], ['#modeles', 'Cartes des modèles'], ['#montagne', 'Montagne et ski']])}
     ${col('Suivis', [['#alertes', 'Alertes pluie'], ['#tempete', 'Tempêtes'], ['#crues', 'Crues et rivières'], ['#oceans', 'Température des océans'], ['#ciel', 'Ciel de nuit']], 'pd-sv')}
+    ${col('À propos', CONF.map(([k, t]) => ['#' + k, t]))}
     ${col('Légal', LEGAL.map(([k, t]) => ['#' + k, t]), '', html`<${CkLien} cls="pd-ck"/>`)}</div>
     ${ANC && html`<p class="pd-anc">Ces prévisions datent du ${paris(Date.parse(D.run)).j} ${paris(Date.parse(D.run)).d} ${paris(Date.parse(D.run)).m} à ${paris(Date.parse(D.run)).h}${NB}h : la mise à jour a du retard.</p>`}
     <p class="pd-cr">${CREDITS()}</p>
@@ -2248,13 +2349,14 @@ const noelCle = (t = Date.now()) => { const d = isoP(t).slice(5); return d >= '1
 const jVers = (iso, t = Date.now()) => Math.round((Date.parse(iso + 'T12:00Z') - Date.parse(isoP(t) + 'T12:00Z')) / 864e5);
 const pnSuivi = (quoi, P) => { try { if (window.fbq && CK.etat() !== 'non') window.fbq('trackCustom', quoi, { variante: P.v, cas: P.cas, etape: P.etape }); } catch (e) {} };
 function usePromoNoel({ c, ville, hash }) {
-  const [J, setJ] = useState(null), [lent, setLent] = useState(false), [, maj] = useState(0), saison = noelSaison(), sur = PROMO_SANS.includes(hash);
+  const [J, setJ] = useState(null), [, maj] = useState(0), saison = noelSaison(), sur = PROMO_SANS.includes(hash);
   const cle = noelCle(), ev = J && J.evenements && J.evenements[cle], etape = cle === 'noel' ? (ev && ev.phase === 'detail' ? 'noel-detail' : 'noel') : 'nouvelan';
-  const f = mem('promo-noel', null), ferme = !!f && f.e === etape, fermer = () => { keep('promo-noel', { e: etape, t: Date.now() }); maj(x => x + 1); };
+  // étape pas encore connue (calcul en cours de lecture) : un bandeau fermé à l'étape Noël, détaillée ou non, reste fermé (pas d'apparition puis de disparition)
+  const f = mem('promo-noel', null), ferme = !!f && (f.e === etape || (!J && cle === 'noel' && /^noel/.test(f.e))), fermer = () => { keep('promo-noel', { e: etape, t: Date.now() }); maj(x => x + 1); };
   useEffect(() => { if (saison && hash === 'noel' && J && !ferme) fermer(); }, [hash, J, etape]);   // la page est vue : plus besoin de la rappeler pour cette étape
-  // l'étape (prévision détaillée ou non) vient du calcul : on l'attend au plus 3 s, sinon le calendrier suffit
-  useEffect(() => { if (!saison) return; chargeJS('noel').then(j => j && setJ(j)); const t = setTimeout(() => setLent(true), 3000); return () => clearTimeout(t); }, []);
-  if (!saison || !PROMO_ON || sur || ferme || (!J && !lent)) return null;
+  // affiché dès le premier rendu d'après le calendrier (sa place est prise tout de suite : la page ne descend pas après coup) ; l'étape (prévision détaillée ou non) vient du calcul et se met à jour sur place
+  useEffect(() => { if (!saison) return; chargeJS('noel').then(j => j && setJ(j)); }, []);
+  if (!saison || !PROMO_ON || sur || ferme) return null;
   const oj = isoP(Date.now()), an = +oj.slice(0, 4), nj = jVers(cle === 'noel' ? an + '-12-25' : (oj.slice(5, 7) === '12' ? an + 1 : an) + '-01-01');
   const nom = ville && c && !/^p\d/.test(c.id) ? c.n : null, P = { v: 'A', cas: nom ? 'commune' : 'premiere', etape };
   return { ...P, cle, nom, j: nj <= 0 ? 'Aujourd’hui' : 'J-' + nj, det: etape === 'noel-detail', fermer: () => { pnSuivi('BandeauNoelFerme', P); fermer(); } };
@@ -2304,8 +2406,9 @@ const MAIL = html`<a href=${'mailto:' + CONTACT}>${CONTACT}</a>`;
 const JUR = {
   mentions: () => [
     ['Éditeur', ['Conformément aux articles 6-III et 19 de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l’économie numérique, Embellie (embelliemeteo.com, ainsi que raphaelrezvanpour.github.io/meteo et embellie.lovable.app) est édité par :',
-      'Happy Tribe, siège social : 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France. SIREN : 827 959 115. TVA intracommunautaire : FR06827959115.', 'Directeur de la publication : Raphaël Rezvanpour.']],
-    ['Contact', [html`Par e-mail : ${MAIL}, ou par courrier à l’adresse du siège (${SIEGE}).`, html`Pour signaler un contenu ou une activité illicite : la même adresse e-mail, ou un courrier recommandé avec accusé de réception à l’adresse du siège.`]],
+      'Happy Tribe, société par actions simplifiée (SAS) au capital de 79 000 €, immatriculée au registre du commerce et des sociétés (RCS) de Grenoble sous le numéro 827 959 115. Siège social : 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France. TVA intracommunautaire : FR06827959115.',
+      html`Téléphone : <a href=${TEL_ED[1]}>${TEL_ED[0]}</a>. E-mail : ${MAIL}.`, 'Directeur de la publication : Raphaël Rezvanpour.']],
+    ['Contact', [html`Par e-mail : ${MAIL}, ou par courrier à l’adresse du siège (${SIEGE}). Voir aussi la page <a href="#contact">Contact</a>.`, html`Pour signaler un contenu ou une activité illicite : la même adresse e-mail, ou un courrier recommandé avec accusé de réception à l’adresse du siège.`]],
     ['Hébergement', ['Le site est servi par GitHub Pages, service de GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis (github.com).',
       'Il est aussi servi aux adresses embelliemeteo.com et embellie.lovable.app par Lovable Labs Incorporated, 1 Lincoln St, Boston, MA 02111, États-Unis (lovable.dev). Représentant dans l’Union européenne : Lovable Labs AB, Regeringsgatan 25, 111 53 Stockholm, Suède.']],
     ['Prévisions et responsabilité', [html`Les prévisions d’Embellie sont calculées automatiquement à partir des données publiques de Météo-France et d’autres services météorologiques (voir <a href="#sources">Sources et crédits</a>). Elles sont données à titre indicatif et peuvent se tromper. En cas de phénomène dangereux, seules font foi la <a href="https://vigilance.meteofrance.fr" target="_blank" rel="noopener">vigilance de Météo-France</a> et les consignes des autorités.`,
@@ -2376,32 +2479,73 @@ const JUR = {
     ['Ta position', ['À ta première visite seulement, pour te proposer la grande ville la plus proche, ton navigateur demande au service GeoJS (geojs.io) une position approximative déduite de ton adresse IP, avec le nom de ton fournisseur d’accès. Ce nom sert seulement à savoir si tu es sur un réseau mobile : l’adresse IP y est souvent loin de toi, alors aucune ville n’est devinée et le site te demande où tu veux la météo. Si ton navigateur indique déjà une connexion mobile, GeoJS n’est pas appelé. Seule la ville retenue est gardée, sur ton appareil.',
       'Le bouton « Utiliser ma position » (ou « Me localiser ») utilise la position de ton appareil, seulement si tu le touches et que tu l’autorises. Si tu l’as déjà autorisée, Embellie s’en sert à chaque visite pour ouvrir ta commune, sans te redemander ; tu peux retirer cette autorisation à tout moment dans les réglages de ton navigateur. Elle sert, dans ton navigateur, à trouver la commune la plus proche ; elle n’est ni envoyée à Embellie, ni à Meta, ni conservée.']],
     ['Services contactés par ton navigateur', ['Comme pour toute page web, ces services reçoivent ton adresse IP pour te servir leurs fichiers :',
-      '• les hébergeurs du site, GitHub Pages (GitHub, Inc.) et Lovable (Lovable Labs), qui peuvent garder des journaux techniques ;',
+      '• les hébergeurs du site, GitHub Pages (GitHub, Inc.) et Lovable (Lovable Labs), qui peuvent garder des journaux techniques ; sur la page Fiabilité, les chiffres sont aussi lus chez GitHub (raw.githubusercontent.com) ;',
       '• Google Fonts (Google), pour les polices de caractères ;', '• Unsplash, pour les photos ;', '• GeoJS, pour la position approximative de la première visite ;',
-      '• Meta (connect.facebook.net et facebook.com), seulement sur embelliemeteo.com, dès ton arrivée, sauf si tu as refusé le traceur.']],
+      '• Meta (connect.facebook.net et facebook.com), seulement sur embelliemeteo.com, dès ton arrivée, sauf si tu as refusé le traceur ;',
+      '• Google Analytics (googletagmanager.com et google-analytics.com), seulement sur embelliemeteo.com, dès ton arrivée (voir plus haut).']],
     ['Tes droits', [html`Responsable : Happy Tribe (voir les <a href="#mentions">mentions légales</a>). Pour toute question sur tes données ou pour exercer tes droits : ${MAIL}, ou par courrier à l’adresse du siège. Pour les données reçues par Meta, tu peux aussi t’adresser à Meta (${LK('https://www.facebook.com/privacy/policy/', 'facebook.com/privacy')}). Tu peux adresser une réclamation à la CNIL (${LK('https://www.cnil.fr', 'cnil.fr')}).`]]]
 };
-const JUR_MAJ = { confidentialite: '14 décembre 2026' };
+const JUR_MAJ = { confidentialite: '14 décembre 2026', mentions: '14 décembre 2026', 'a-propos': '14 décembre 2026', methode: '14 décembre 2026', contact: '14 décembre 2026' };
+// texte des pages de confiance (seo/pages.json, « corps ») : **gras**, [texte](/page | https://… | mailto:…), « • » en tête = élément de liste (même règle que le serveur)
+const jurMd = s => { if (typeof s !== 'string') return s; const out = [], re = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g; let i = 0, m;
+  while ((m = re.exec(s))) { if (m.index > i) out.push(s.slice(i, m.index)); const h = m[3];
+    out.push(m[1] != null ? html`<b>${m[1]}</b>` : /^https?:/.test(h) ? LK(h, m[2]) : /^mailto:/.test(h) ? html`<a href=${h}>${m[2]}</a>` : html`<a href=${'#' + h.replace(/^\//, '')}>${m[2]}</a>`); i = re.lastIndex; }
+  if (i < s.length) out.push(s.slice(i)); return out.length === 1 ? out[0] : out; };
+const jurCorps = c => (c || []).map(([t, p]) => [t, (p || []).map(x => typeof x === 'string' && x.startsWith('• ') ? ['•', jurMd(x.slice(2))] : jurMd(x))]);
+/* page Fiabilité : erreurs mesurées du mélange d'Embellie et de chaque modèle contre les relevés des stations de Météo-France (outils/poids.py, à chaque passage ;
+   fichier biais/poids.json de la branche historique). Seulement ces chiffres : rien n'est affiché sans mesure. Le serveur (embellie, confiance.server.ts) fait le même tableau. */
+const FIAB_URL = 'https://raw.githubusercontent.com/raphaelrezvanpour/meteo/historique/biais/poids.json';
+const FIAB_MOD = { aro: 'AROME', arp: 'ARPEGE', icon: 'ICON-EU', ifs: 'IFS', gfs: 'GFS' };
+const fiabEch = (partie, [a, b]) => partie === 'jours' ? (a === 0 ? `jusqu’à ${b / 24} jours` : `${a / 24} à ${b / 24} jours`) : `${a} à ${b}${NB}h`;
+const fiabNb = (v, d = 2) => v == null || !isFinite(v) ? '—' : fr(Number(v).toFixed(d));
+const fiabMil = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, NB);
+function FiabT({ q, partie, unite, titre, note }) {
+  if (!q || !(q.controle || []).some(c => c && c.n > 0)) return null;
+  const mods = q.modeles || [], L = (q.echeances || []).map((e, i) => [e, q.controle[i]]), jmax = Math.max(...L.map(([, c]) => (c && c.jours) || 0)), pmax = Math.max(...L.map(([, c]) => (c && c.points) || 0));
+  return html`<section class="jur-s"><h2>${titre}</h2>${note && html`<p>${note}</p>`}<div class="fi-w"><table class="fi-t"><thead><tr><th scope="col">Délai de prévision</th><th scope="col" class="fi-e">Embellie</th>${mods.map(m => html`<th scope="col">${FIAB_MOD[m] || m}</th>`)}<th scope="col">Comparaisons</th></tr></thead>
+    <tbody>${L.map(([e, c]) => c && c.n > 0 ? html`<tr><th scope="row">${fiabEch(partie, e)}</th><td class="fi-e">${fiabNb(c.eam_fixes)}${NB}${unite}</td>${mods.map(m => html`<td>${fiabNb((c.eam_modeles || {})[m])}</td>`)}<td>${fiabMil(c.n)}<small>${c.jours}${NB}j · ${c.points}${NB}lieux</small></td></tr>`
+      : html`<tr class="fi-0"><th scope="row">${fiabEch(partie, e)}</th><td colspan=${mods.length + 2}>pas encore de mesure</td></tr>`)}</tbody></table></div>
+    <p class="fi-n">Erreur moyenne, sans tenir compte du sens (en ${unite}), sur ${jmax} jour${jmax > 1 ? 's' : ''} au plus et ${pmax} lieux. « Embellie » : le mélange des modèles avec ses parts de départ.</p></section>`;
+}
+function Fiab({ intro }) {
+  const [P, setP] = useState(null), [err, setErr] = useState(false);
+  useEffect(() => { fetch(FIAB_URL, { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(setP).catch(() => setErr(true)); }, []);
+  const H = P && P.horaire || {}, J = P && P.jours || {}, ok = P && [H.t, H.w, J.t].some(q => q && (q.controle || []).some(c => c && c.n > 0));
+  const f = P && P.fait ? paris(Date.parse(P.fait)) : null;
+  const c0 = ok && H.t && H.t.controle, ph = c0 ? [[0, 'sur les 6 premières heures'], [2, 'entre 12 et 24 heures'], [4, 'entre 36 et 60 heures']].filter(([i]) => c0[i] && c0[i].n > 0).map(([i, t]) => `${fiabNb(c0[i].eam_fixes)}${NB}°C ${t}`) : [];
+  return html`${intro && html`<p class="jur-lead">${intro}</p>`}
+    ${err ? html`<section class="jur-s"><p>Les chiffres n’ont pas pu être chargés. Réessaie dans quelques minutes.</p></section>` : !P ? html`<section class="jur-s"><p class="mu">Chargement des mesures…</p></section>` : !ok ? html`<section class="jur-s"><p>Pas encore assez de mesures pour publier des chiffres.</p></section>` : html`
+    ${ph.length > 0 && html`<section class="jur-s"><h2>En bref</h2><p>La température prévue par Embellie s’écarte en moyenne de la mesure de ${ph.join(', de ')}.${f ? ` Calcul du ${f.j} ${f.d} ${f.m} à ${f.h}${NB}h${NB}${P.fait.slice(14, 16)} (heure de Paris).` : ''}</p></section>`}
+    <${FiabT} q=${H.t} partie="horaire" unite="°C" titre="Température, heure par heure (2 premiers jours)" note="Mélange d’AROME, ARPEGE et ICON-EU, comparé heure par heure aux mesures."/>
+    <${FiabT} q=${J.t} partie="jours" unite="°C" titre="Température, jours suivants" note="Mélange d’IFS, ARPEGE, ICON-EU et GFS, comparé aux mesures aux heures prévues."/>
+    <${FiabT} q=${H.w} partie="horaire" unite="km/h" titre="Vent moyen, heure par heure" note="Vitesse du vent moyen à 10 m, comparée aux mesures des stations qui la mesurent."/>`}
+    ${jurCorps([['Comment c’est mesuré', ['Chaque prévision d’Embellie est archivée. Quand l’heure prévue est passée, elle est comparée à la mesure de la station de Météo-France la plus proche (à moins de 15 km et 150 m d’altitude d’écart pour une ville), ou à celle de l’une des quelque 200 stations suivies, après avoir ramené la prévision à l’altitude de la station.', 'L’erreur moyenne est la moyenne des écarts, sans tenir compte du sens : 1 °C veut dire que la prévision se trompe en moyenne d’un degré, trop chaud ou trop froid. Les colonnes AROME, ARPEGE, ICON-EU, IFS et GFS donnent l’erreur de chaque modèle seul, sur les mêmes cas.']],
+      ['Ce que ces chiffres ne disent pas encore', ['L’archive a commencé le 10 décembre 2026 : les chiffres portent sur peu de jours et changeront au fil des semaines.', 'Ils mesurent le mélange de modèles avec ses parts de départ, avant la correction de l’erreur habituelle et le recalage sur les relevés, qui s’ajoutent ensuite à la prévision affichée (voir la [méthode](/methode)) : l’effet de ces corrections n’est pas encore mesuré ici. La pluie n’est pas encore évaluée.']]]).map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}`;
+}
 function Legal({ k }) {
   useCk();
-  const [, t] = LEGAL.find(x => x[0] === k);
-  return html`<main class="jur"><div class="jur-in"><nav class="jur-t" aria-label="Informations légales">${LEGAL.map(([id, x]) => html`<a href=${'#' + id} aria-current=${id === k ? 'page' : undefined}>${x}</a>`)}</nav>
+  const [lent, setLent] = useState(false); useEffect(() => { const t = setTimeout(() => setLent(true), 4000); return () => clearTimeout(t); }, [k]);
+  const TOUT = [...CONF, ...LEGAL], [, t0] = TOUT.find(x => x[0] === k), conf = CONF.some(x => x[0] === k), sp = conf && SEOP && SEOP.pages ? SEOP.pages[k] : null, t = (sp && sp.h1) || t0;
+  const corps = !conf ? JUR[k]().map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`) : k === 'fiabilite' ? html`<${Fiab} intro=${sp && sp.intro}/>`
+    : sp ? html`${sp.intro && html`<p class="jur-lead">${sp.intro}</p>`}${jurCorps(sp.corps).map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}`
+    : html`<section class="jur-s"><p class="mu">${lent ? html`Cette page n’a pas pu être chargée. Pour nous écrire : ${MAIL}.` : 'Chargement…'}</p></section>`;
+  return html`<main class="jur"><div class="jur-in"><nav class="jur-t" aria-label="À propos d’Embellie et informations légales">${TOUT.map(([id, x]) => html`<a href=${'#' + id} aria-current=${id === k ? 'page' : undefined}>${x}</a>`)}</nav>
     <h1>${t}</h1>${k === 'sources' && html`<p class="jur-cr">Prévisions Météo-France (Licence Ouverte Etalab 2.0) et CEPMMT/ECMWF (CC BY 4.0). Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()}.</p>`}
-    ${JUR[k]().map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}<p class="jur-maj">Dernière mise à jour : ${JUR_MAJ[k] || '13 décembre 2026'}.</p></div></main>`;
+    ${corps}${k !== 'fiabilite' && html`<p class="jur-maj">Dernière mise à jour : ${JUR_MAJ[k] || '13 décembre 2026'}.</p>`}</div></main>`;
 }
 function App() {
   const [hash, setHash] = useState(ANCR()), [cid, setCid] = useState(() => mem('ville', 'paris')), [cho, setCho] = useState(CHO0), [acc, setAcc] = useState(ACC0), touche = useRef(false), [gm, setGm] = useState({}), [, bump] = useState(0), [t, setT] = useState(TNOW), [L, setL0] = useState(() => (c => LAY.some(l => l[0] === c) ? c : 'ciel')(mem('couche', 'ciel'))), setL = v => { keep('couche', v); setL0(v); }, [favs, setF] = useState(() => mem('suivies', [])), [mode, setMode] = useState(() => ({ neige: 'neige', tempete: 'tempete' })[QS.get('demo')] || 'pluie');   // accueil un jour de neige ou de tempête : ?demo=neige, ?demo=tempete (tests)
-  useEffect(() => { const f = () => { setHash(ANCR()); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => { setHash(ANCR()); if (NAVA.surPlace) NAVA.surPlace = false; else scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const mob = useMob(), mj = /^jour-(.+)-([0-6])$/.exec(hash), mjo = /^jours-(.+)$/.exec(hash), mv = /^ville-(.+)$/.exec(hash), c = V.find(v => v.id === (mj ? mj[1] : mjo ? mjo[1] : mv ? mv[1] : cid)) || V[0];
   useEffect(() => { setCid(c.id); if (!acc || mv || mj || mjo) keep('ville', c.id); }, [c.id, acc]);
   // adresse propre (/grenoble-38000…) et balises du référencement à jour : à chaque navigation, et quand l'index des adresses ou pages.json arrivent
-  const [, bumpA] = useState(0); useEffect(() => { const f = () => bumpA(x => x + 1); addEventListener('emb-adresses', f); return () => removeEventListener('emb-adresses', f); }, []);
+  const [, bumpA] = useState(0); useEffect(() => { const f = () => bumpA(x => x + 1); addEventListener('emb-adresses', f); addEventListener('emb-page', f); return () => { removeEventListener('emb-adresses', f); removeEventListener('emb-page', f); }; }, []);
   useEffect(() => { if (NAVA.chemin && !NAVA.attente && (!hash || CHEM(hash))) posa(hash, true); TETE(hash, c); }, [hash, c.id, NAVA.index, NAVA.n, SEOP]);   // carte d'accueil affichée : aucune ville n'est encore la sienne, rien à retenir
   const choisir = () => { touche.current = true; setCho(true); setAcc(false); keep('choisie', true); }, vers = v => { setCid(v.id); keep('ville', v.id); if (/^ville-/.test(ANCR())) go('ville-' + v.id); };
   const setCity = (v, stay) => { choisir(); setCid(v.id); keep('ville', v.id); if (!stay && mv) go('ville-' + v.id); }, setFavs = f => { setF(f); keep('suivies', f); };
   const pick = r => { if (r.st) go('montagne-' + r.k); else { choisir(); retiens(r.v); setMode('pluie'); setCid(r.v.id); keep('ville', r.v.id); go('ville-' + r.v.id); } };
   // données en direct (relevés, UV et air, pluie dans l'heure) : chargées sans bloquer, puis toutes les 5 min
-  useEffect(() => { const f = () => charge().then(() => { VIVE = true; bump(x => x + 1); }); f(); setTimeout(() => { if (!VIVE) { VIVE = true; bump(x => x + 1); } }, 3000); index().then(() => bump(x => x + 1)).catch(() => {}); const iv = setInterval(f, 3e5); return () => clearInterval(iv); }, []);
+  useEffect(() => { const f = p => (p || charge()).then(() => { VIVE = true; bump(x => x + 1); }); f(CH0); setTimeout(() => { if (!VIVE) { VIVE = true; bump(x => x + 1); } }, 1000);   /* relevés en retard (réseau lent) : prévision affichée après 1 s, recalée à leur arrivée */ indexC().then(() => bump(x => x + 1)).catch(() => {}); const iv = setInterval(f, 3e5); return () => clearInterval(iv); }, []);
   // à chaque visite, si le navigateur a déjà autorisé la position : la vraie position, sans rien demander ; la page s'affiche tout de suite (dernière ville, ou carte d'accueil) et bascule quand la position arrive
   // sinon, première visite seulement : ville devinée par l'adresse IP sur une box, carte d'accueil sur un réseau mobile (voir reseau) ; ensuite, toujours la dernière ville choisie
   useEffect(() => { let ipFait = false;
@@ -2409,30 +2553,33 @@ function App() {
       const fin = v => { keep('premiere', v ? 'ville' : 'carte'); keep('devinee', true); if (touche.current) return; if (v) { retiens(v); setCid(v.id); keep('ville', v.id); } setAcc(!v); };
       if (typeCo() === 'mob') return fin(null);
       const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 2500);
-      fetch('https://get.geojs.io/v1/ip/geo.json', { signal: ac.signal }).then(r => r.json()).then(g => { clearTimeout(tm); const la = +g.latitude, lo = +g.longitude; if (g.country_code !== 'FR' || !isFinite(la) || !isFinite(lo) || +g.accuracy >= 500 || reseau(g) === 'mob') return null; return index().then(() => proche(la, lo, 5e4, 150)).then(o => o && commune(o)); })
+      fetch('https://get.geojs.io/v1/ip/geo.json', { signal: ac.signal }).then(r => r.json()).then(g => { clearTimeout(tm); const la = +g.latitude, lo = +g.longitude; if (g.country_code !== 'FR' || !isFinite(la) || !isFinite(lo) || +g.accuracy >= 500 || reseau(g) === 'mob') return null; return indexC().then(() => proche(la, lo, 5e4, 150)).then(o => o && commune(o)); })
         .then(v => fin(v || null), () => { clearTimeout(tm); fin(null); }); };
     if (URL0 || !navigator.geolocation || !navigator.permissions || !navigator.permissions.query) return ip();
     const t0 = setTimeout(ip, 12000);   // position trop lente : la carte d'accueil ou la dernière ville restent, la position pourra encore arriver
     navigator.permissions.query({ name: 'geolocation' }).then(st => { if (st.state !== 'granted') { clearTimeout(t0); return ip(); }
-      navigator.geolocation.getCurrentPosition(p => index().then(() => { const o = proche(p.coords.latitude, p.coords.longitude, 0, 30); if (!o) throw 0; return commune(o); }).then(v => { clearTimeout(t0); if (touche.current) return; retiens(v); vers(v); choisir(); keep('premiere', 'ville'); keep('devinee', true); }).catch(() => { clearTimeout(t0); ip(); }),
+      navigator.geolocation.getCurrentPosition(p => indexC().then(() => { const o = proche(p.coords.latitude, p.coords.longitude, 0, 30); if (!o) throw 0; return commune(o); }).then(v => { clearTimeout(t0); if (touche.current) return; retiens(v); vers(v); choisir(); keep('premiere', 'ville'); keep('devinee', true); }).catch(() => { clearTimeout(t0); ip(); }),
         () => { clearTimeout(t0); ip(); }, { timeout: 10000, maximumAge: 6e5 }); }, () => { clearTimeout(t0); ip(); });
     return () => clearTimeout(t0); }, []);
   const ou = () => acc && !base ? 'ci-dessous' : 'en haut';
   const loc = () => { if (!navigator.geolocation) return setGm({ msg: `Ton navigateur ne donne pas la position. Cherche ta ville ${ou()}.` }); setGm({ busy: true });
-    navigator.geolocation.getCurrentPosition(p => index().then(() => { const o = proche(p.coords.latitude, p.coords.longitude, 0, 30); if (!o) throw 0; return commune(o); }).then(v => { retiens(v); choisir(); vers(v); setGm({}); }).catch(() => setGm({ msg: `Aucune commune française trouvée près de toi. Cherche ta ville ${ou()}.` })),
+    navigator.geolocation.getCurrentPosition(p => indexC().then(() => { const o = proche(p.coords.latitude, p.coords.longitude, 0, 30); if (!o) throw 0; return commune(o); }).then(v => { retiens(v); choisir(); vers(v); setGm({}); }).catch(() => setGm({ msg: `Aucune commune française trouvée près de toi. Cherche ta ville ${ou()}.` })),
       e => setGm({ msg: e && e.code === 1 ? `Position refusée. Cherche ta ville ${ou()}.` : `Position non disponible. Cherche ta ville ${ou()}.` }), { timeout: 12000, maximumAge: 6e5 }); };
   const geo = { aff: !cho && !URL0, loc, ...gm };
   const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes', 'oceans', 'banquise', ...LEGAL_IDS].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
-  const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? (pageExt('montagne') ? html`<${pageExt('montagne')} key="montagne"/>` : html`<${MontAccueil} c=${c}/>`) : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
+  const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? (pageJS('montagne') === 'ch' ? html`<${PageAtt}/>` : pageExt('montagne') ? html`<${pageExt('montagne')} key="montagne"/>` : html`<${MontAccueil} c=${c}/>`) : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : /^marees-[a-z0-9-]+$/.test(hash) && pageJS('marees') === 'ch' ? html`<${PageAtt}/>` : /^marees-[a-z0-9-]+$/.test(hash) && pageExt('marees') ? html`<${pageExt('marees')} key="marees" port=${hash.slice(7)}/>` : hash === 'marees' && pageExt('marees') ? html`<${pageExt('marees')} key="marees"/>` : pageJS(hash) === 'ch' ? html`<${PageAtt}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
   const PN = usePromoNoel({ c, ville: !acc || !!mv || !!mj || !!mjo, hash });
-  return html`${PN && html`<${NoelBandeau} P=${PN}/>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_IDS.includes(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
+  return html`${PN && html`<${NoelBandeau} P=${PN}/>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_DE(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
   ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/>`;
 }
 const app = document.getElementById('app');
 // démarrage ; prévisions indisponibles (fichier vide, réseau…) : message clair et nouvel essai automatique, sans recharger la page
-const demarre = (n, frais) => { if (V0 < 0) V0 = V.length; return Promise.all(['previsions', 'vigilance'].map(f => fetch(`d/${f}.json${f === 'previsions' && (frais || majRecente()) ? '?r=' + Date.now() : ''}`, { cache: f === 'previsions' && frais ? 'no-store' : 'no-cache' }).then(r => r.json()).catch(e => { if (f === 'previsions') throw Object.assign(new Error('prévisions indisponibles : ' + e), { prev: 1 }); return null; }))).then(([d, vg]) => { VIGI = vg; prepare(d); VQ = '?v=' + (d.collecte || d.fait || d.run).replace(/\W/g, '');   /* version du calcul (heure de collecte, propre à chaque publication) sur tous les fichiers qui en dépendent (départements, cartes, flux) : un en-tête neuf va chercher des adresses neuves (jamais un fichier périmé d'un cache), un en-tête ancien garde ses fichiers en cache ; sur embelliemeteo.com aussi (fichiers servis par GitHub Pages, via <base>) */ MOTEUR.init(d.heures, VQ); document.documentElement.style.setProperty('--n', N);
+const demarre = (n, frais) => { if (V0 < 0) V0 = V.length; return Promise.all(['previsions', 'vigilance'].map(f => (f === 'previsions' && (frais || majRecente()) ? fetch(`d/${f}.json?r=` + Date.now(), { cache: frais ? 'no-store' : 'no-cache' }) : preF(`d/${f}.json`, { cache: 'no-cache' })).then(r => r.json()).catch(e => { if (f === 'previsions') throw Object.assign(new Error('prévisions indisponibles : ' + e), { prev: 1 }); return null; }))).then(([d, vg]) => { VIGI = vg; prepare(d); VQ = '?v=' + (d.collecte || d.fait || d.run).replace(/\W/g, '');   /* version du calcul (heure de collecte, propre à chaque publication) sur tous les fichiers qui en dépendent (départements, cartes, flux) : un en-tête neuf va chercher des adresses neuves (jamais un fichier périmé d'un cache), un en-tête ancien garde ses fichiers en cache ; sur embelliemeteo.com aussi (fichiers servis par GitHub Pages, via <base>) */ MOTEUR.init(d.heures, VQ); document.documentElement.style.setProperty('--n', N);
   const o = DEJA(), ids = [mem('ville', ''), ...mem('suivies', []), (/ville-([cp]\d\w+)|jour-([cp]\d\w+)-/.exec('#' + ANCR()) || []).slice(1).find(Boolean)].filter(x => x && /^[cp]\d/.test(x));
-  return Promise.all(ids.map(id => (o[id] ? Promise.resolve(o[id]) : index().then(() => CI.find(x => x.id === id))).then(c => c && commune(c)).catch(e => { if (e && e.maj && (RELANCE < 2 || majPossible())) throw e; console.warn(e); }))); }).then(() => { DEM = false; app.textContent = ''; render(html`<${App}/>`, app); if (NAVA.attente) resout().then(() => { NAVA.attente = false; dispatchEvent(new Event('emb-adresses')); }); const ne = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ne > 36e5) location.reload(); }); }).catch(e => { if (e && e.maj) {   /* fichier d'un autre calcul que l'en-tête : on recommence sans bruit avec un en-tête frais (2 fois), puis, en dernier recours, message et rechargement */
+  return Promise.all(ids.map(id => (o[id] ? Promise.resolve(o[id]) : (id[0] === 'p' ? index() : indexC()).then(() => CI.find(x => x.id === id))).then(c => c && commune(c)).catch(e => { if (e && e.maj && (RELANCE < 2 || majPossible())) throw e; console.warn(e); }))); })
+  // accueil et pages ville : relevés, satellite… (demandés par index.html) attendus 1 s au plus avant le premier affichage ; s'ils sont là, titre, température et ciel s'affichent d'emblée, sans squelette ni décalage
+  .then(() => { const a = ANCR(); CH0 = charge().then(() => { VIVE = true; }); return !a || /^(ville|jour|jours)-/.test(a) ? Promise.race([CH0, new Promise(r => setTimeout(r, 1000))]) : 0; })
+  .then(() => { DEM = false; app.textContent = ''; render(html`<${App}/>`, app); if (NAVA.attente) resout().then(() => { NAVA.attente = false; dispatchEvent(new Event('emb-adresses')); }); const ne = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ne > 36e5) location.reload(); }); }).catch(e => { if (e && e.maj) {   /* fichier d'un autre calcul que l'en-tête : on recommence sans bruit avec un en-tête frais (2 fois), puis, en dernier recours, message et rechargement */
     if (RELANCE < 2) { RELANCE++; V.length = V0; for (const k in CS) delete CS[k]; return demarre(n, true); }
     if (recharge()) { if (window.chKo && document.getElementById('ch')) chKo('Les prévisions sont en cours de mise à jour, un instant…'); return; } }
   console.error(e); const re = e && e.prev && n < 12; if (window.chKo && document.getElementById('ch')) chKo(re ? 'Les prévisions arrivent, nouvel essai dans un instant…' : undefined); else app.innerHTML = '<p style="padding:24px 5vw">Les prévisions ne se chargent pas. Recharge la page dans un instant.</p>';
