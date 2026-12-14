@@ -1,0 +1,18 @@
+name: Essai jetable — inversion confirmée par IFS (agent inversion-ifs)
+# Essai jetable : calcul complet avec le code de cette branche, publié sur la branche jetable essai-inversion-ifs-donnees.
+# Ne touche ni donnees-essai, ni historique (archiver: false), ni le site ; caches de l'essai iso 0 (mêmes parties, seul le mélange change).
+on:
+  push:
+    branches: [essai-inversion-ifs]
+permissions:
+  contents: write
+jobs:
+  collecte:
+    uses: ./.github/workflows/collecte-parallele.yml
+    secrets: inherit
+    with:
+      code: essai-inversion-ifs
+      sortie: essai-inversion-ifs-donnees
+      precedent: 'donnees-essai donnees'
+      archiver: false
+      cache: essaiiso0
