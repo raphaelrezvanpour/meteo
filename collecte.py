@@ -710,6 +710,12 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     villes_altitude(S, jours, V, nV, run)
     try: communes(S, jours, CO, nV, NH, SO, run, tend)
     except Exception as e: print('communes indisponibles :', repr(e), flush=True)
+    # ESSAI JETABLE SEULEMENT (branche essai-iso0-melange2) : mêmes fichiers avec l'iso 0 d'IFS seul, dans avant/, pour comparer sur le même calcul
+    if jours and jours.get('z0i'):
+        G_ = globals(); o_ = G_['OUT']
+        try: G_['OUT'] = f'{o_}/avant'; communes(S, dict(jours, z0=jours['z0i'], z0mv=jours.get('z0v')), CO, nV, NH, SO, run, tend); print('essai : fichiers « avant » (iso 0 IFS seul) écrits', flush=True)
+        except Exception as e: print('essai : fichiers avant impossibles', repr(e)[:150], flush=True)
+        finally: G_['OUT'] = o_
     if jours: jours = {k: (v[:nV] if (k in JC or k in JC2) and v is not None else v) for k, v in jours.items() if k not in PRIVES}   # champs internes (sommets, mélange de l'iso 0), pas publiés
     if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
     json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else [], cles2=CC2, jcles2=JC2 if jours else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
