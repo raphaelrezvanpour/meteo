@@ -73,9 +73,10 @@
   // double toucher ou double clic : zoom ×2 ; « Vue d'ensemble » revient au départ ; extra : boutons ajoutés aux outils (repères)
   const PINCE = 'emb-sb-pince';
   const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
-  function Geste({ v0, borne, mob, rendu, outils, extra }) {
+  function Geste({ v0, borne, mob, rendu, outils, extra, maj }) {
     const [v, setV] = useState(() => borne(v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
     const pose = (n, net) => { const b = borne(n), g = G.current; vr.current = b; if (net) { cancelAnimationFrame(g.raf); g.raf = 0; setV(b); return; } if (!g.raf) g.raf = requestAnimationFrame(() => { g.raf = 0; setV(vr.current); }); };
+    if (maj) maj.current = () => setV({ ...vr.current });   // redessine la carte seule (lecture de l'animation : repères à l'heure du pas)
     const zoomA = (f, px, py, net) => { const a = vr.current, s = borne({ ...a, s: a.s * f }).s; pose({ s, x: px - (px - a.x) * s / a.s, y: py - (py - a.y) * s / a.s }, net); };
     const pince = () => { const [a, b] = [...G.current.p.values()], r = el.current.getBoundingClientRect(); return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2 - r.left, y: (a[1] + b[1]) / 2 - r.top }; };
     const glisse = (id, x, y) => { G.current.dr = { id, x, y, vx: vr.current.x, vy: vr.current.y, bouge: false }; };
@@ -236,11 +237,40 @@
   const POS = (c, e) => ({ d: `left:${e}px;top:50%;transform:translateY(-50%)`, g: `left:auto;right:${e}px;top:50%;transform:translateY(-50%)`, b: `left:50%;top:${e}px;transform:translateX(-50%)`, h: `left:50%;bottom:${e}px;transform:translateX(-50%)` })[c];
   // villes de France montrées sur la carte (les 49 serrées les unes contre les autres se cacheraient) ; les autres restent dans le tableau
   const FR_CARTE = ['paris', 'lyon', 'marseille', 'bordeaux', 'toulouse', 'lille', 'strasbourg', 'nantes', 'nice', 'brest', 'perpignan', 'ajaccio', 'clermont-ferrand', 'dijon'];
-  const REP_K = 'emb-sable-reperes';
-  const repLu = () => { try { return localStorage.getItem(REP_K) !== '0'; } catch (e) { return true; } };
+  const REP_K = 'emb-sable-reperes2';   // villes repères masquées par défaut (règle des pages de suivi) ; nouvelle clé : l'ancienne gardait « affichées » pour tout le monde
+  const repLu = () => { try { return localStorage.getItem(REP_K) === '1'; } catch (e) { return false; } };
+  // place vraiment libre sur la carte, mesurée sur les éléments posés dessus (titre et réponse, fiche à droite, outils, ruban, bandeau, tiroir) : [x0, y0, x1, y1] en px de la carte
+  const libreDe = el => { if (!el) return null; const r = el.getBoundingClientRect(); if (!r.width) return null; const q = s => [...el.querySelectorAll(s)].map(e => e.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
+    const top = q(':scope > [class$="-top"]'), cote = q(':scope > aside'), bas = q(':scope > [class$="-ou"], :scope > [class$="-sb"], :scope > [class$="-bas"]'), nx = el.nextElementSibling, sui = nx && nx.getBoundingClientRect();
+    const y0 = Math.max(0, ...top.map(b => b.bottom - r.top)) + 10, x1 = Math.min(r.width, ...cote.map(b => b.left - r.left)) - 14, y1 = Math.min(r.height, ...bas.map(b => b.top - r.top), sui && sui.top < r.bottom ? sui.top - r.top : r.height) - 10;
+    return [10, Math.round(y0), Math.round(x1), Math.round(y1)]; };
+  // étendue du panache (poussières au-dessus de ~50 µg/m³ : alpha du calque) dans un calque décodé, en fractions de l'image [x0, y0, x1, y1], ou null
+  const panache = im => { try { const W = 150, H = Math.round(150 * im.naturalHeight / im.naturalWidth), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 110) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return x1 < 0 ? null : [x0 / W, y0 / H, (x1 + 1) / W, (y1 + 1) / H]; } catch (e) { return null; } };
+  // calques de poussières fondus l'un dans l'autre à chaque image (≈ 60 i/s, comme le radar de l'accueil) sur un canevas à la taille du cadre (× devicePixelRatio, net au zoom) :
+  // entre deux calques A et B, à la fraction f, A × (1 − f) + B × f exactement (composition « lighter » de couleurs prémultipliées sur un canevas vide) ; kr.current : position (fractionnaire)
+  function Fondu({ ims, kr, vr, bw, bh, dr, alt }) {
+    const c = useRef(null);
+    // densité du canevas : celle des calques (champ lisse de 750 px de large) suffit, l'écran agrandit le canevas sans rien perdre ; par paliers (pas de réallocation à chaque image du zoom)
+    const draw = () => { const cv = c.current; if (!cv || !cv.parentNode) return; const V0 = vr.current || { s: 1 }, iw = (ims[0] && ims[0].naturalWidth) || 750, d0 = Math.min(2, window.devicePixelRatio || 1, 1.6 * iw / (bw * V0.s)), d = [.35, .5, .75, 1, 1.5, 2].find(x => x >= d0 - .01) || 2;
+      const w = cv.parentNode.clientWidth, h = cv.parentNode.clientHeight, W = Math.round(w * d), H = Math.round(h * d);
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+      const n = ims.length, k = cl(kr.current || 0, 0, Math.max(0, n - 1)), i = Math.floor(k), f = k - i, V = vr.current; if (!V) return;
+      g.setTransform(d, 0, 0, d, 0, 0); g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'low';   // agrandissement : bilinéaire, comme l'écran
+      const put = (im, a) => { if (!im || !im.complete || !im.naturalWidth || a <= .001) return; g.globalAlpha = a; g.drawImage(im, V.x, V.y, bw * V.s, bh * V.s); };
+      put(ims[i], 1 - f); if (i + 1 < n) put(ims[i + 1], f); cv.dataset.t = k.toFixed(3); };
+    dr.current = draw;
+    window.htmPreact.useLayoutEffect(draw);
+    useEffect(() => { const f = () => draw(); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
+    return html`<canvas ref=${c} class="sb3-fondu" role="img" aria-label=${alt} style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>`;
+  }
 
   return function Sable() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [B, setB] = useState(null), [px, setPx] = useState(null), [P, setP] = useState(null), [gErr, setGErr] = useState(false);
+    const [lib, setLib] = useState(null), [pan, setPan] = useState(null), refMap = useRef(null), geR = useRef(null), imsR = useRef([]), kRef = useRef(0), vRef = useRef(null), drRef = useRef(null);
+    useEffect(() => { const L = libreDe(refMap.current); if (L && L[3] - L[1] > 80 && (!lib || L.some((x, i) => Math.abs(x - lib[i]) > 6))) setLib(L); });
     const [rep, setRep] = useState(repLu), [ia, setIa] = useState(null), [joue, setJoue] = useState(false), [pret, setPret] = useState(0), [cible, setCible] = useState(null), [reg, setReg] = useState(null), [pl, setPl] = useState(false), [q, setQ] = useState(''), [topH, setTopH] = useState(0), refTop = useRef(null);
     const ville = E.ville ? E.ville() : null;
     useEffect(() => { css(); const t0 = document.title; document.title = 'Sable du Sahara · Embellie'; document.body.classList.add('ocean');
@@ -252,10 +282,18 @@
       if (ville && Z.pluie) fetch(url(Z.pluie.fichier)).then(r => r.ok ? r.json() : null).then(setP).catch(() => setP(null)); }, [J]);
     // calques de l'animation : tous chargés et décodés avant de pouvoir lancer l'animation (jamais saccadée)
     useEffect(() => { if (!CQ.length) return; let n = 0, fin = false; const garde = [];
-      CQ.forEach(c => { const im = new Image(); garde.push(im); im.src = url(c.fichier); (im.decode ? im.decode() : new Promise((a, b) => { im.onload = a; im.onerror = b; })).then(() => { if (!fin) setPret(++n); }, () => { if (!fin) setPret(-1); }); });
-      return () => { fin = true; }; }, [J]);
+      CQ.forEach((c, i) => { const im = new Image(); garde.push(im); im.src = url(c.fichier); (im.decode ? im.decode() : new Promise((a, b) => { im.onload = a; im.onerror = b; })).then(() => { if (fin) return; if (i === (Z.k_maintenant || 0)) setPan(panache(im) || false); setPret(++n); }, () => { if (!fin) setPret(-1); }); });
+      imsR.current = garde; return () => { fin = true; }; }, [J]);
     const tous = pret === CQ.length && CQ.length > 1;
-    useEffect(() => { if (!joue || !tous) return; const t = setInterval(() => setIa(k => { const k0 = k == null ? (Z.k_maintenant || 0) : k; return k0 + 1 >= CQ.length ? 0 : k0 + 1; }), 700); return () => clearInterval(t); }, [joue, tous]);
+    // lecture : position continue avancée à chaque image (700 ms par pas de 3 h), calques fondus par Fondu ; l'heure affichée et les valeurs des repères suivent le pas entier ;
+    // lancée seulement quand tous les calques sont décodés (sinon le bouton attend : la carte reste figée) ; à la fin, courte pause puis retour au début
+    useEffect(() => { if (!joue || !tous) return; let t0 = performance.now(), raf = 0, pause = 0, ki = Math.floor(kRef.current);
+      const pas = n => { const dt = Math.min(100, n - t0); t0 = n;
+        if (pause > 0) { pause -= dt; if (pause <= 0) kRef.current = 0; } else { let x = kRef.current + dt / 700; if (x >= CQ.length - 1) { x = CQ.length - 1; pause = 900; } kRef.current = x; }
+        if (drRef.current) drRef.current(); const k2 = Math.floor(kRef.current + 1e-6);
+        if (k2 !== ki) { ki = k2; const t = CQ[k2] && tLab(pt(CQ[k2].t)); document.querySelectorAll('[data-sb-t]').forEach(e => { e.textContent = t; }); if (geR.current) geR.current(); }
+        raf = requestAnimationFrame(pas); };
+      raf = requestAnimationFrame(pas); return () => { cancelAnimationFrame(raf); setIa(cl(Math.floor(kRef.current + 1e-6), 0, CQ.length - 1)); }; }, [joue, tous]);
     useEffect(() => { try { localStorage.setItem(REP_K, rep ? '1' : '0'); } catch (e) { /* navigation privée */ } }, [rep]);
     // place réellement prise par le titre, la réponse et les boutons posés sur la carte (rien ne doit se cacher dessous)
     useEffect(() => { const e = refTop.current; if (!e) return; const h = Math.round(e.offsetTop + e.offsetHeight); if (Math.abs(h - topH) > 2) setTopH(h); });
@@ -287,43 +325,57 @@
     const fondSrc = Z && Z.fond ? url(Z.fond) : url((J.carte || {}).hd || (J.carte || {}).fichier || 'maintenant_hd.webp');
     let bw = Hm * RT, bh = Hm; if (bw < Wv && mob) { bw = Wv; bh = Wv / RT; }
     const FX = lo => (lo - bb[0]) / (bb[2] - bb[0]), FY = la => (bb[3] - la) / (bb[3] - bb[1]);
-    const borne = n => { const s = cl(n.s, 1, 5), W = bw * s, Hs = bh * s, k = cl((s - 1) * 2, 0, 1);
+    // zoom net : jusqu'à 1,25 pixel d'écran par pixel du fond (3 000 px) ; au-delà le fond serait agrandi et flou (les poussières, champ continu, sont redessinées lissées)
+    const sNet = cl(1.25 * tf[0] / bw, 1, 5);
+    // cadrage de départ (sans ville choisie) : le panache de poussières du moment et la France entiers dans la place libre mesurée
+    const FRB = [-5.2, 41.3, 9.6, 51.2];
+    let fit = null; if (lib && pan !== null && !cible && !(ville && ok(ville.la) && ville.lo >= bb[0] && ville.lo <= bb[2] && ville.la >= bb[1] && ville.la <= bb[3])) {
+      const fx0 = Math.min(pan ? pan[0] : 1, (FRB[0] - bb[0]) / (bb[2] - bb[0])), fx1 = Math.max(pan ? pan[2] : 0, (FRB[2] - bb[0]) / (bb[2] - bb[0])), fy0 = Math.min(pan ? pan[1] : 1, (bb[3] - FRB[3]) / (bb[3] - bb[1])), fy1 = Math.max(pan ? pan[3] : 0, (bb[3] - FRB[1]) / (bb[3] - bb[1]));
+      // téléphone : la carte garde au moins la hauteur de la place libre (sinon elle deviendrait minuscule) et se fait glisser à l'horizontale ; le sujet est centré
+      const s0 = cl(Math.max(Math.min((lib[2] - lib[0]) / ((fx1 - fx0) * bw), (lib[3] - lib[1]) / ((fy1 - fy0) * bh)), mob ? (lib[3] - lib[1]) / bh : 0), .45, 1.6);
+      fit = { s: s0, x: Math.round((lib[0] + lib[2]) / 2 - (fx0 + fx1) / 2 * bw * s0), y: Math.round((lib[1] + lib[3]) / 2 - (fy0 + fy1) / 2 * bh * s0) }; }
+    const sBas = fit ? Math.min(1, fit.s) : 1;
+    const borne = n => { const s = cl(n.s, sBas, Math.max(sNet, fit ? fit.s : 1)), W = bw * s, Hs = bh * s, k = cl((s - 1) * 2, 0, 1);
       const x = W <= Wv - mg[1] ? (Wv - mg[1] - W) / 2 : cl(n.x, Wv - W - mg[1], 0);
       // ordinateur : la carte peut descendre sous le titre (son haut, la Scandinavie, compte peu) ; téléphone : comme Cyclones
       const y = mob ? (Hs <= Hm ? (Hm - Hs) / 2 : cl(n.y, Hm - Hs - mg[2] * k, mg[0] * k)) : cl(n.y, Math.min(0, Hm - mg[2] - Hs), mg[0]); return { s, x, y }; };
     const cxv = mob ? Wv / 2 : (Wv - PNW) / 2 + 10, cyv = (hautT + Hm - mg[2]) / 2;
     const vue = (la, lo, s, haut) => ({ s, x: cxv - FX(lo) * bw * s, y: haut != null ? hautT + 12 - FY(haut) * bh * s : cyv - FY(la) * bh * s });
     const c0 = cible || (ville && ok(ville.la) && ville.lo >= bb[0] && ville.lo <= bb[2] && ville.la >= bb[1] && ville.la <= bb[3] ? { la: ville.la, lo: ville.lo, s: mob ? 1.35 : 1.6, id: 'v' } : { la: 25, lo: mob ? -5 : -12, s: 1, id: 'o', haut: mob ? null : 52 });
-    const v0 = vue(c0.la, c0.lo, c0.s, c0.haut);
+    const v0 = fit || vue(c0.la, c0.lo, c0.s, c0.haut);
     const kN = Z ? (Z.k_maintenant || 0) : 0, k = ia == null ? kN : cl(ia, 0, Math.max(0, CQ.length - 1)), tk = CQ[k] ? pt(CQ[k].t) : pt(J.maintenant);
+    if (!joue) kRef.current = k;   // hors lecture, la carte montre exactement le calque choisi
     const tLab = ms => { const p = paris(ms); return `${p.j.slice(0, 3)}. ${p.d} · ${p.h}${NB}h`; };
     // repères : villes repères de la francophonie et grandes villes de France, valeur à l'heure affichée
     const t3 = Z && Z.pas3 ? pt(Z.pas3.t0) : 0, tM = pt(J.maintenant);
-    const valRep = r => { const j = Math.round((tk - t3) / 108e5); return r.s3h && ok(r.s3h[j]) ? r.s3h[j] : (k === kN ? r.maintenant : null); };
-    const valFr = c => { const j = Math.round((tk - tM) / 108e5); return j <= 0 ? c.maintenant : c.s3h && ok(c.s3h[j]) ? c.s3h[j] : null; };
-    const valMoi = () => { if (!F || !F.S) return null; const p = F.S.find(x => Math.abs(x.t - tk) < 1.6 * 36e5); return p ? p.v : null; };
-    const pts = [...REP.map(r => ({ id: r.id, nom: r.nom, la: r.la, lo: r.lo, v: valRep(r) })), ...(J.villes || []).filter(c => ok(c.la) && FR_CARTE.includes(c.id)).map(c => ({ id: c.id, nom: c.nom, la: c.la, lo: c.lo, v: valFr(c) }))]
+    const valRep = (r, t = tk) => { const j = Math.round((t - t3) / 108e5); return r.s3h && ok(r.s3h[j]) ? r.s3h[j] : (t === (CQ[kN] ? pt(CQ[kN].t) : tM) ? r.maintenant : null); };
+    const valFr = (c, t = tk) => { const j = Math.round((t - tM) / 108e5); return j <= 0 ? c.maintenant : c.s3h && ok(c.s3h[j]) ? c.s3h[j] : null; };
+    const valMoi = (t = tk) => { if (!F || !F.S) return null; const p = F.S.find(x => Math.abs(x.t - t) < 1.6 * 36e5); return p ? p.v : null; };
+    const pts = [...REP.map(r => ({ id: r.id, nom: r.nom, la: r.la, lo: r.lo, v: valRep(r), src: r })), ...(J.villes || []).filter(c => ok(c.la) && FR_CARTE.includes(c.id)).map(c => ({ id: c.id, nom: c.nom, la: c.la, lo: c.lo, v: valFr(c), src: c, fr: 1 }))]
       .filter(p => !ville || dkm(p.la, p.lo, ville.la, ville.lo) > 25);
     // zones où rien ne doit être posé : titre et réponse, ruban, fiche, bandeau, outils
     const interdit = mob ? [[0, 0, Wv, hautT + 2], [0, Hm - mg[2], Wv, Hm], [Wv - 210, Hm - mg[2] - 50, Wv, Hm]]
       : [[0, 0, Wv - PNW, hautT], [Wv - PNW - 20, 0, Wv, Hm], [0, Hm - BAS, Wv, Hm], [0, Hm - BAS - 52, 200, Hm]];
     const dans = (x, y) => !interdit.some(q => x > q[0] - 4 && x < q[2] + 4 && y > q[1] - 4 && y < q[3] + 4) && x > 4 && x < Wv - 4 && y > 4 && y < Hm - 4;
     const rendu = V => { const W = bw * V.s, Hs = bh * V.s, X = lo => V.x + FX(lo) * W, Y = la => V.y + FY(la) * Hs;
-      const L = rep ? [...(ville ? [{ moi: 1, x: X(ville.lo), y: Y(ville.la), t: `${ville.nom} ${ok(valMoi()) ? ent(valMoi()) : ''}`.trim(), c: ville.nom, v: valMoi() }] : []),
-        ...pts.map(p => ({ p, x: X(p.lo), y: Y(p.la), t: `${p.nom} ${ok(p.v) ? ent(p.v) : '—'}`, c: p.nom, v: p.v })).sort((a, b) => (b.v || 0) - (a.v || 0))].filter(l => dans(l.x, l.y)) : [];
+      // pendant la lecture, la carte seule est redessinée à chaque pas (pas toute la page) : heure lue dans kRef
+      const kk = joue && CQ.length ? cl(Math.floor(kRef.current + 1e-6), 0, CQ.length - 1) : k, tt = kk === k ? tk : pt(CQ[kk].t), vm = valMoi(tt);
+      // la ville choisie reste toujours affichée ; les villes repères seulement si on les active
+      const L = [...(ville ? [{ moi: 1, x: X(ville.lo), y: Y(ville.la), t: `${ville.nom} ${ok(vm) ? ent(vm) : ''}`.trim(), c: ville.nom, v: vm }] : []),
+        ...(rep ? pts.map(p0 => { const p = kk === k ? p0 : { ...p0, v: p0.fr ? valFr(p0.src, tt) : valRep(p0.src, tt) }; return { p, x: X(p.lo), y: Y(p.la), t: `${p.nom} ${ok(p.v) ? ent(p.v) : '—'}`, c: p.nom, v: p.v }; }).sort((a, b) => (b.v || 0) - (a.v || 0)) : [])].filter(l => dans(l.x, l.y));
       const pl2 = placeEti(L, Wv, Hm, interdit), cache = new Set(pl2.cache || []), g = `left:${V.x.toFixed(1)}px;top:${V.y.toFixed(1)}px;width:${W.toFixed(1)}px;height:${Hs.toFixed(1)}px`;
-      const vis = CQ.map((c, i) => i).filter(i => Math.abs(i - k) <= 1 || (!tous && i === kN));
+      vRef.current = V;
       return html`<div class="sb3-ws"><img src=${fondSrc} alt="" draggable="false" style=${g}/>
-        ${vis.map(i => html`<img key=${CQ[i].fichier} class="sb3-cq" src=${url(CQ[i].fichier)} alt=${i === k ? `Poussières du Sahara, ${tLab(pt(CQ[i].t))}` : ''} draggable="false" style=${`${g};opacity:${i === k ? 1 : 0}`}/>`)}<div class="sb3-bord" style=${g}></div>
+        ${CQ.length > 0 && html`<${Fondu} ims=${imsR.current} kr=${kRef} vr=${vRef} bw=${bw} bh=${bh} dr=${drRef} alt=${`Poussières du Sahara, ${tLab(tt)}`} n=${pret}/>`}<div class="sb3-bord" style=${g}></div>
         ${L.filter(l => !cache.has(l)).map(l => { const p2 = pl2.get(l), [nom, det] = l.moi ? [ville.nom, ok(l.v) ? `${ent(l.v)}${NB}µg/m³` : ''] : [l.p.nom, ok(l.v) ? ent(l.v) : '—'];
           return html`<span class=${'sb3-mk' + (l.moi ? ' sb3-moi' : '')} key=${l.moi ? 'moi' : l.p.id} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}><i style=${`background:${coulCarte(l.v, LEG)}`}></i>${p2 && html`<span style=${POS(p2.c, p2.e)}>${nom}${!p2.court && det && html` <em>${det}</em>`}</span>`}</span>`; })}</div>`; };
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:${BAS + 12}px`;
     const btRep = html`<button type="button" class="sb3-ob" aria-pressed=${rep} aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères' : 'Afficher les repères'} onClick=${() => setRep(!rep)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>` : html`<path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><path d="M4 4l16 16"/>`}</svg></button>`;
-    const carte = html`<${Geste} key=${[c0.id, c0.la, c0.lo, Hm, Wv, hautT].join('|')} v0=${v0} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${btRep}/>`;
+    const carte = html`<${Geste} key=${[c0.id, c0.la, c0.lo, Hm, Wv, hautT, fit ? [fit.s.toFixed(3), fit.x, fit.y].join(',') : ''].join('|')} v0=${v0} borne=${borne} mob=${mob} outils=${outils} maj=${geR} rendu=${rendu} extra=${btRep}/>`;
     // ruban : animation et jours (midi, heure de Paris)
     const jours = []; CQ.forEach((c, i) => { const p = paris(pt(c.t)); if (i > kN && p.h >= 12 && p.h < 15) jours.push({ i, lab: `${p.j.slice(0, 3)}. ${p.d}` }); });
-    const play = CQ.length > 1 && html`<button type="button" aria-pressed=${joue} disabled=${!tous} aria-label=${joue ? 'Mettre l’animation en pause' : 'Lancer l’animation des prochains jours'} onClick=${() => { if (!joue && k >= CQ.length - 1) setIa(0); setJoue(!joue); }}>
-      ${joue ? html`<svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1h3v10H1zM7 1h3v10H7z" fill="currentColor"/></svg>` : html`<svg width="10" height="12" viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1l9 5-9 5z" fill="currentColor"/></svg>`}${tous ? (ia == null && !joue ? 'Animer' : tLab(tk)) : pret < 0 ? 'Animation indisponible' : 'Chargement…'}</button>`;
+    const play = CQ.length > 1 && html`<button type="button" aria-pressed=${joue} disabled=${!tous} aria-label=${joue ? 'Mettre l’animation en pause' : 'Lancer l’animation des prochains jours'} onClick=${() => { if (!joue && k >= CQ.length - 1) { setIa(0); kRef.current = 0; } setJoue(!joue); }}>
+      ${joue ? html`<svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1h3v10H1zM7 1h3v10H7z" fill="currentColor"/></svg>` : html`<svg width="10" height="12" viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1l9 5-9 5z" fill="currentColor"/></svg>`}${tous ? (ia == null && !joue ? 'Animer' : html`<span data-sb-t>${tLab(tk)}</span>`) : pret < 0 ? 'Animation indisponible' : 'Chargement…'}</button>`;
     const sw = CQ.length > 0 && html`<div class="sb3-sw" role="group" aria-label="Moment affiché">${play}<button type="button" aria-pressed=${!joue && k === kN} disabled=${!tous && CQ.length > 1} onClick=${() => { setJoue(false); setIa(null); }}>Maintenant</button>${jours.map(j => html`<button type="button" aria-pressed=${!joue && k === j.i} disabled=${!tous} onClick=${() => { setJoue(false); setIa(j.i); }}>${j.lab}<em>midi</em></button>`)}</div>`;
     const legende = LEG.length > 0 && html`<span class="sb3-lg"><span>Poussières près du sol (µg/m³)</span><span class="sb3-lgr">${LEG.map(l => html`<span><i style=${`background:${l.c}`}></i>${l.v}</span>`)}</span></span>`;
     const titre = html`<div class="sb3-ti">${titreH}<p>${mob ? `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOISC[pj.m] || pj.m}` : `Poussières du désert, de l’Afrique aux Antilles et à l’Europe · prévision du ${pm.j.slice(0, 3)}. ${pm.d} ${MOISC[pm.m] || pm.m} à ${pm.h}${NB}h`}</p></div>`;
@@ -351,11 +403,11 @@
       ${ERR.includes('pluie') && !perime && html`<p class="sb3-cm">Pluie prévue indisponible pour ce calcul : les « pluies salissantes » ne sont pas signalées.</p>`}
       <p class="sb3-src">${retard ? html`<span class="sb3-vx">Prévision du ${majTxt}.</span>` : `Prévision du ${majTxt} (heure de Paris), mise à jour toutes les 6 h.`} Copernicus CAMS, via Open-Meteo.</p></div>`;
     const legM = html`<p class="sb3-lgm">${legende}${rep ? html`<br/>Points : poussières à l’heure affichée, en µg/m³.` : ''}</p>`;
-    const band = html`<div class="sb3-sb">${sw}<span>${legende}</span>${CQ[k] && html`<span class="sb3-sbl">Carte : <b>${tLab(tk)}</b>${k === kN ? ' (maintenant)' : ''}</span>`}</div>`;
-    const haut = mob ? html`<section class="sb3 sb3-m" style="margin-top:-16px"><div class="sb3-map" style=${`height:${Hm}px`}>${carte}<div class="sb3-gr"></div><div class="sb3-top" ref=${refTop}>${titre}${verdict}</div>
+    const band = html`<div class="sb3-sb">${sw}<span>${legende}</span>${CQ[k] && html`<span class="sb3-sbl">Carte : <b data-sb-t>${tLab(tk)}</b>${k === kN && !joue ? ' (maintenant)' : ''}</span>`}</div>`;
+    const haut = mob ? html`<section class="sb3 sb3-m" style="margin-top:-16px"><div class="sb3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}<div class="sb3-gr"></div><div class="sb3-top" ref=${refTop}>${titre}${verdict}</div>
         <div class="sb3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
         <div class="sb3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${legM}</div></section>`
-      : html`<section class="sb3 sb3-d" style="margin-top:-22px"><div class="sb3-map" style=${`height:${Hm}px`}>${carte}<div class="sb3-gr"></div>
+      : html`<section class="sb3 sb3-d" style="margin-top:-22px"><div class="sb3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}<div class="sb3-gr"></div>
         <div class="sb3-top" ref=${refTop}>${titre}${verdict}</div><aside class="sb3-pn">${fiche}</aside>${band}</div></section>`;
 
     // ---------- dessous : bilan, prochains jours, l'année, villes, comprendre ----------
