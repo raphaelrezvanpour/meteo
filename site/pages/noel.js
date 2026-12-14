@@ -29,8 +29,8 @@
 .nl-t h1{margin:14px 0 4px;font:700 40px/1.06 Fraunces,Georgia,serif;letter-spacing:-.015em;text-wrap:balance}
 .nl-res{margin:2px 0 8px;font-size:17px;line-height:1.4;color:#E6ECF5;max-width:40em;text-wrap:pretty}.nl-t .nl-cd{display:flex;align-items:baseline;gap:10px;color:#C8D2E2;font-size:14.5px}.nl-cd b{font:700 15px Geist,system-ui,sans-serif;color:#FFD27A}
 .nl-mapw{position:relative;margin-top:16px;border-radius:18px;overflow:hidden;background:#0A1428;box-shadow:0 10px 40px rgba(0,0,0,.35)}
-.nl-map{position:relative;width:100%;cursor:crosshair}.nl-map img{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-user-drag:none;user-select:none}
-.nl-map .nl-ly{transition:opacity .35s ease}.nl-map svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.nl-map{position:relative;width:100%;overflow:hidden}.nl-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.nl-ge:active{cursor:grabbing}.nl-ws{position:absolute;inset:0;overflow:hidden}.nl-ws img{position:absolute;max-width:none;display:block;-webkit-user-drag:none;user-select:none;pointer-events:none}.nl-ws svg{position:absolute;pointer-events:none;overflow:visible}.nl-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.nl-ob,.nl-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}.nl-ob{width:36px;padding:0}.nl-ob:disabled{opacity:.4;cursor:default}.nl-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.nl-ob:not(:disabled):hover,.nl-ens:hover{background:rgba(25,40,70,.92)}.nl-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}.nl-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
+.nl-map .nl-ly{transition:opacity .35s ease}
 .nl-lab{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;font:600 12px Geist,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 8px rgba(8,18,40,.95);display:flex;flex-direction:column;align-items:center;line-height:1.1}
 .nl-lab i{display:block;width:5px;height:5px;border-radius:50%;background:#fff;margin-bottom:2px;box-shadow:0 0 0 1.5px rgba(8,18,40,.8)}.nl-lab b{font-size:12.5px;color:#FFD27A}.nl-lab.nl-me i{width:10px;height:10px;background:#FFD27A;box-shadow:0 0 0 2px #0A1630,0 0 0 5px rgba(255,210,122,.35)}
 .nl-mt{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
@@ -144,29 +144,99 @@
   }
 
   // ---------- la carte ----------
-  function Carte({ J, ev, M, mode, setMode, lieu, choisit, L, mob }) {
-    const [T, setT] = useState(null), ref = useRef(null);
+  // ---------- déplacement et zoom de la carte : même code que la page Montagne (Geste, repris de Cyclones), avec onTap pour choisir une commune ----------
+  const PINCE = 'emb-cy-pince';   // même clé que les autres cartes : déjà zoomé une fois, l'aide « Pincez pour zoomer » ne revient plus
+  const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
+  const clp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function Geste({ v0, borne, mob, rendu, outils, onTap }) {
+    const [v, setV] = useState(() => borne(v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
+    const pose = (n, net) => { const b = borne(n), g = G.current; vr.current = b; if (net) { cancelAnimationFrame(g.raf); g.raf = 0; setV(b); return; } if (!g.raf) g.raf = requestAnimationFrame(() => { g.raf = 0; setV(vr.current); }); };
+    const zoomA = (f, px, py, net) => { const a = vr.current, s = borne({ ...a, s: a.s * f }).s; pose({ s, x: px - (px - a.x) * s / a.s, y: py - (py - a.y) * s / a.s }, net); };
+    const pince = () => { const [a, b] = [...G.current.p.values()], r = el.current.getBoundingClientRect(); return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2 - r.left, y: (a[1] + b[1]) / 2 - r.top }; };
+    const glisse = (id, x, y) => { G.current.dr = { id, x, y, vx: vr.current.x, vy: vr.current.y, bouge: false }; };
+    const cap = id => { try { if (el.current && !el.current.hasPointerCapture(id)) el.current.setPointerCapture(id); } catch (x) { /* pointeur déjà parti */ } };
+    const down = e => { if (e.pointerType === 'mouse' && e.button) return; const g = G.current, P = g.p; if (P.size >= 2) return;
+      P.set(e.pointerId, [e.clientX, e.clientY]);
+      if (P.size === 1) { g.multi = false; glisse(e.pointerId, e.clientX, e.clientY); }
+      else { P.forEach((_, id) => cap(id)); g.dr = null; g.multi = true; const q = pince(), a = vr.current; g.pin = { ...q, s: a.s, fx: (q.x - a.x) / a.s, fy: (q.y - a.y) / a.s }; } };
+    const move = e => { const g = G.current, P = g.p; if (!P.has(e.pointerId)) return; if (e.pointerType === 'mouse' && !e.buttons) { up(e); return; }
+      P.set(e.pointerId, [e.clientX, e.clientY]);
+      const q0 = g.pin; if (q0 && P.size === 2) { const q = pince(), s = borne({ ...vr.current, s: q0.s * q.d / q0.d }).s; pose({ s, x: q.x - q0.fx * s, y: q.y - q0.fy * s }); if (!deja && Math.abs(s - q0.s) > .05) { setDeja(true); try { localStorage.setItem(PINCE, '1'); } catch (x) { /* navigation privée */ } } return; }
+      const d = g.dr; if (!d || d.id !== e.pointerId) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.bouge && Math.abs(dx) + Math.abs(dy) > 5) { d.bouge = true; cap(e.pointerId); } if (!d.bouge) return;
+      pose({ s: vr.current.s, x: d.vx + dx, y: d.vy + dy }); };
+    const up = e => { const g = G.current, P = g.p; if (!P.delete(e.pointerId)) return;
+      if (P.size === 1) { g.pin = null; const [id, q] = [...P.entries()][0]; glisse(id, q[0], q[1]); return; }
+      const d = g.dr; g.dr = null; g.pin = null;
+      if (d && !d.bouge && !g.multi && e.type === 'pointerup' && el.current) { const n = performance.now(), t = g.tap, r = el.current.getBoundingClientRect();
+        if (t && n - t.n < 350 && Math.hypot(t.x - e.clientX, t.y - e.clientY) < 30) { g.tap = null; zoomA(2, e.clientX - r.left, e.clientY - r.top, true); return; }   // double toucher : zoom ×2
+        g.tap = { n, x: e.clientX, y: e.clientY }; onTap && onTap(e.clientX - r.left, e.clientY - r.top, vr.current); }   // simple toucher (sans glisser) : la commune la plus proche
+      pose(vr.current, true); };
+    useEffect(() => { const x = el.current; if (!x) return; let tAide = 0;
+      const f = e => { const r = x.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1;
+        if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomA(Math.pow(1.45, -clp(e.deltaY * k / 100, -.6, .6)), e.clientX - r.left, e.clientY - r.top); return; }
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); const a = vr.current; pose({ ...a, x: a.x - e.deltaX * k }); return; }
+        if (!mob) { setAide(true); clearTimeout(tAide); tAide = setTimeout(() => setAide(false), 1800); } };
+      x.addEventListener('wheel', f, { passive: false }); return () => { x.removeEventListener('wheel', f); clearTimeout(tAide); cancelAnimationFrame(G.current.raf); }; }, [mob]);
+    const b0 = borne(v0), libre = Math.abs(v.s - b0.s) > .01 || Math.abs(v.x - b0.x) > 1 || Math.abs(v.y - b0.y) > 1, zoome = v.s > 1.01, smax = borne({ s: 99, x: 0, y: 0 }).s;
+    // boutons + / − : zoom autour du milieu de la partie VISIBLE de la carte (elle peut dépasser du bas de l'écran)
+    const r0 = () => { const r = el.current.getBoundingClientRect(), y0 = Math.max(r.top, 0), y1 = Math.min(r.bottom, innerHeight); return [r.width / 2, y1 > y0 ? (y0 + y1) / 2 - r.top : r.height / 2]; };
+    const bt = (lab, d, f, off) => html`<button type="button" class="nl-ob" aria-label=${lab} title=${lab} disabled=${off} onClick=${f}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d=${d}/></svg></button>`;
+    return html`<div class="nl-ge" ref=${el} style=${`touch-action:${zoome ? 'none' : 'pan-y'}`} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onLostPointerCapture=${up}>${rendu(v)}</div>
+      <div class="nl-ou" style=${outils}>${libre && html`<button type="button" class="nl-ens" onClick=${() => pose(v0, true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vue d’ensemble</button>`}
+        ${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true), !zoome)}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true), v.s >= smax - .01)}
+        ${mob && !libre && !deja && html`<span class="nl-ai">Pincez pour zoomer</span>`}</div>
+      ${aide && html`<div class="nl-aw" role="status">Pour zoomer : Ctrl + molette, ou les boutons +${NB}/${NB}−</div>`}`;
+  }
+
+  function Carte({ J, ev, M, mode, setMode, lieu, choisit, L, V, mob }) {
+    const [T, setT] = useState(null), ref = useRef(null), [W, setW] = useState(0), [hd, setHd] = useState(false);
     useEffect(() => { traits().then(setT); }, []);
-    const labs = useMemo(() => { const g = (ev.grandes || []).slice(0, mob ? 9 : 17); const o = g.map(x => ({ ...x, ...(L ? { la: L[x.i].la, lo: L[x.i].lo } : {}) })).filter(x => ok(x.la));
-      // évite les chevauchements (ordre : population)
-      const pris = []; return o.filter(x => { const [fx, fy] = xy(M, x.la, x.lo); const bon = !pris.some(([a, b]) => Math.abs(a - fx) < (mob ? .12 : .085) && Math.abs(b - fy) < .05); if (bon) pris.push([fx, fy]); return bon; }); }, [ev, L, mob]);
-    const clic = e => { if (!L) return; const b = ref.current.getBoundingClientRect(), [la, lo] = versLaLo(M, (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); let best = null, d0 = 1e9;
-      for (const l of L) { if (l.pop < 300 && !l.pays && !l.st) continue; const d = (l.la - la) ** 2 + ((l.lo - lo) * .7) ** 2; if (d < d0) { d0 = d; best = l; } } if (best && d0 < .05) choisit(best); };
+    useEffect(() => { const el = ref.current; if (!el) return; const f = () => setW(el.clientWidth); f(); if (!window.ResizeObserver) return; const o = new ResizeObserver(f); o.observe(el); return () => o.disconnect(); }, []);
+    const H = W * M.h / M.w;
+    // zoom jusqu'où le champ de chances reste propre : ×4 avec les cartes fines (-z, deux fois plus de pixels), sinon ×2,5
+    const SMAX = M.zoom ? 4 : 2.5;
+    const borne = n => { const s = clp(n.s, 1, SMAX); return { s, x: clp(n.x, W - W * s, 0), y: clp(n.y, H - H * s, 0) }; };
+    // étiquettes : grandes villes puis villes les mieux placées ; en zoomant, il y a de la place pour davantage (seuil de chevauchement divisé par le zoom)
+    // puis, une fois zoomé, les autres villes (3 000 habitants et plus, villes voisines, stations), valeurs lues dans v.json
+    const pool = useMemo(() => { const vus = new Set(), o = []; for (const x of [...(ev.grandes || []), ...(ev.top_villes || [])]) { if (vus.has(x.i)) continue; vus.add(x.i); const q = L && L[x.i]; const la = q ? q.la : x.la, lo = q ? q.lo : x.lo; if (ok(la)) o.push({ ...x, la, lo }); }
+      const P = V && V[ev.cle], C = V && V[ev.cle + '_c'];
+      if (L && P && C) L.filter(l => !vus.has(l.i) && (l.pop >= 3000 || l.pays || l.st)).sort((a, b) => (b.pop || (b.pays ? 20000 : 4000)) - (a.pop || (a.pays ? 20000 : 4000)))
+        .forEach(l => o.push({ i: l.i, n: l.n, la: l.la, lo: l.lo, p: P[l.i], c: C[l.i], zmin: l.pop >= 15000 || l.pays ? 1.5 : 2.3 }));
+      return o; }, [ev, L, V]);
     const vk = x => mode === 'habitude' ? x.c : x.p;
+    const zs = (nom) => nom.replace('.webp', '-z.webp');
+    const onTap = (px, py, v) => { if (!L || !W) return; const [la, lo] = versLaLo(M, (px - v.x) / (W * v.s), (py - v.y) / (H * v.s)); let best = null, d0 = 1e9;
+      for (const l of L) { if (l.pop < 300 && !l.pays && !l.st) continue; const d = (l.la - la) ** 2 + ((l.lo - lo) * .7) ** 2; if (d < d0) { d0 = d; best = l; } } if (best && d0 < .05 / v.s / v.s) choisit(best); };
+    const rendu = v => { const w = W * v.s, h = H * v.s, fin = M.zoom && v.s > 1.6;
+      if (fin && !hd) setTimeout(() => setHd(true), 0);   // une fois zoomé, les cartes fines restent chargées
+      const pos = `left:${v.x}px;top:${v.y}px;width:${w}px;height:${h}px`, cible = mode === 'habitude' ? ev.clim : ev.carte;
+      // étiquettes posées à l'écran sans se chevaucher (boîte estimée d'après la longueur du nom), ni sous les boutons du haut, ni coupées au bord
+      const pris = [], fz = mob ? 11 : 12;
+      if (lieu) { const [fx, fy] = xy(M, lieu.la, lieu.lo), X = v.x + fx * w, Y = v.y + fy * h, lw = String(lieu.n).length * fz * .56 + 14; pris.push([X - lw / 2 - 3, Y - 10, X + lw / 2 + 3, Y + 18]); }   // ta commune d'abord
+      const labs = pool.filter(x => { const [fx, fy] = xy(M, x.la, x.lo), X = v.x + fx * w, Y = v.y + fy * h, lw = String(x.n).length * fz * .56 + 10;
+        if (X - lw / 2 < 4 || X + lw / 2 > W - 4 || Y < 14 || Y > H - 22) return false;
+        if (Y < 50 && (X - lw / 2 < 240 || X + lw / 2 > W - (mob ? 150 : 210))) return false;   // pas sous les boutons du haut (Cette année / D’habitude, zoom)
+        if (lieu && x.i === lieu.i) return false; if (x.zmin && v.s < x.zmin) return false;
+        const b = [X - lw / 2 - 3, Y - 8, X + lw / 2 + 3, Y + 26], bon = pris.length < (mob ? 10 : 18) * Math.min(v.s, 2.5) && !pris.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+        if (bon) pris.push(b); return bon; });
+      return html`<div class="nl-ws">
+        <img src=${E.img('noel', M.fond)} alt="" style=${pos}/>${hd && html`<img src=${E.img('noel', zs(M.fond))} alt="" style=${pos} onError=${e => { e.currentTarget.style.display = 'none'; }}/>`}
+        <img class="nl-ly" src=${E.img('noel', ev.carte)} alt="" style=${pos + `;opacity:${mode === 'habitude' ? 0 : 1}`}/>
+        <img class="nl-ly" src=${E.img('noel', ev.clim)} alt="" style=${pos + `;opacity:${mode === 'habitude' ? 1 : 0}`}/>
+        ${hd && html`<img key=${cible} src=${E.img('noel', zs(cible))} alt="" style=${pos} onError=${e => { e.currentTarget.style.display = 'none'; }}/>`}
+        ${T && html`<svg viewBox=${`0 0 ${T.w} ${T.h}`} preserveAspectRatio="none" style=${pos}><path d=${T.lacs} fill="rgba(10,20,40,.7)" stroke="rgba(160,190,230,.35)" stroke-width="1" vector-effect="non-scaling-stroke"/><path d=${T.cote} fill="none" stroke="rgba(170,200,240,.55)" stroke-width="1.6" vector-effect="non-scaling-stroke"/><path d=${T.pays} fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/></svg>`}
+        ${labs.map(x => { const [fx, fy] = xy(M, x.la, x.lo); return html`<span class="nl-lab" style=${`left:${v.x + fx * w}px;top:${v.y + fy * h}px`}><i/>${x.n}<b>${vk(x)}${NB}%</b></span>`; })}
+        ${lieu && (() => { const [fx, fy] = xy(M, lieu.la, lieu.lo); return html`<span class="nl-lab nl-me" style=${`left:${v.x + fx * w}px;top:${v.y + fy * h}px`}><i/>${lieu.n}</span>`; })()}</div>`; };
     const leg = CL.slice(0, 4).reverse();
     // légende : libellés courts sur téléphone, pour tenir sur une ligne
     const moins = html`<span><i style="background:#1E2D4D;outline:1px solid rgba(255,255,255,.18)"/>${mob ? '<10' : 'moins de 10' + NB + '%'}</span>`;
-    return html`<div class="nl-mapw"><div class="nl-map" ref=${ref} style=${`aspect-ratio:${M.w}/${M.h}`} onClick=${clic} role="img" aria-label=${`Carte des chances de neige à ${ev.nom}`}>
-      <img src=${E.img('noel', M.fond)} alt=""/>
-      <img class="nl-ly" src=${E.img('noel', ev.carte)} alt="" style=${`opacity:${mode === 'habitude' ? 0 : 1}`}/>
-      <img class="nl-ly" src=${E.img('noel', ev.clim)} alt="" style=${`opacity:${mode === 'habitude' ? 1 : 0}`}/>
-      ${T && html`<svg viewBox=${`0 0 ${T.w} ${T.h}`} preserveAspectRatio="none"><path d=${T.lacs} fill="rgba(10,20,40,.7)" stroke="rgba(160,190,230,.35)" stroke-width="1"/><path d=${T.cote} fill="none" stroke="rgba(170,200,240,.55)" stroke-width="1.6" vector-effect="non-scaling-stroke"/><path d=${T.pays} fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/></svg>`}
-      ${labs.filter(x => !lieu || x.i !== lieu.i).map(x => { const [fx, fy] = xy(M, x.la, x.lo); return html`<span class="nl-lab" style=${`left:${fx * 100}%;top:${fy * 100}%`}><i/>${x.n}<b>${vk(x)}${NB}%</b></span>`; })}
-      ${lieu && (() => { const [fx, fy] = xy(M, lieu.la, lieu.lo); return html`<span class="nl-lab nl-me" style=${`left:${fx * 100}%;top:${fy * 100}%`}><i/>${lieu.n}</span>`; })()}
-      <div class="nl-mt" onClick=${e => e.stopPropagation()}><div class="nl-seg" role="group" aria-label="Que montrer">${ev.phase !== 'clim' && html`<button type="button" aria-pressed=${mode !== 'habitude'} onClick=${() => setMode('annee')}>Cette année</button>`}<button type="button" aria-pressed=${mode === 'habitude' || ev.phase === 'clim'} onClick=${() => setMode('habitude')}>D’habitude</button></div></div></div>
+    return html`<div class="nl-mapw"><div class="nl-map" ref=${ref} style=${`aspect-ratio:${M.w}/${M.h}`} role="img" aria-label=${`Carte des chances de neige à ${ev.nom}`}>
+      ${W > 0 && html`<${Geste} key=${'g' + Math.round(W)} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${'right:12px;top:12px'} rendu=${rendu} onTap=${onTap}/>`}
+      <div class="nl-mt"><div class="nl-seg" role="group" aria-label="Que montrer">${ev.phase !== 'clim' && html`<button type="button" aria-pressed=${mode !== 'habitude'} onClick=${() => setMode('annee')}>Cette année</button>`}<button type="button" aria-pressed=${mode === 'habitude' || ev.phase === 'clim'} onClick=${() => setMode('habitude')}>D’habitude</button></div></div></div>
       <div class="nl-lg">${moins}${leg.map(c => html`<span><i style=${`background:${c[2]}`}/>${c === leg[leg.length - 1] ? (mob ? `${c[0]}+${NB}%` : `${c[0]}${NB}% et plus`) : `${c[0]}–${CL[CL.indexOf(c) - 1][0]}${mob ? '' : NB + '%'}`}</span>`)}
         <span class="nl-src">${mode === 'habitude' || ev.phase === 'clim' ? `Part des hivers ${J.evenements[ev.cle].ans_clim.join('-')} avec neige (ERA5)` : `${ev.ens ? ev.ens.n + ' scénarios (NOAA, ECMWF)' : ''}${ev.poids_ensemble < 1 ? ' mêlés à 30 ans d’historique' : ''}`}</span></div>${mob && html`<div class="nl-srcm">${mode === 'habitude' || ev.phase === 'clim' ? `Part des hivers ${J.evenements[ev.cle].ans_clim.join('-')} avec neige (ERA5)` : `${ev.ens ? ev.ens.n + ' scénarios (NOAA, ECMWF)' : ''}${ev.poids_ensemble < 1 ? ' mêlés à 30 ans d’historique' : ''}`}</div>`}</div>`;
   }
+
 
   // ---------- fiche d'une commune ----------
   function Fiche({ J, ev, l, V, h, M, mode }) {
@@ -206,6 +276,17 @@
   return function Noel() {
     css(); const mob = useMob();
     const [J, setJ] = useState(null), [err, setErr] = useState(false), [ek, setEk] = useState(null), [mode, setMode] = useState('annee'), [V, setV] = useState(null), [L, setL] = useState(null), [lieu, setLieu] = useState(null), [q, setQ] = useState(''), [h, setH] = useState(null), [now, setNow] = useState(Date.now());
+    // après un choix fait par la personne (pas au chargement) : clavier fermé, et la fiche amenée à l'écran (sur ordinateur seulement si elle n'est pas déjà visible)
+    const [saut, setSaut] = useState(0);
+    useEffect(() => { if (!saut) return; const a = document.activeElement; if (a && a.blur && a.tagName === 'INPUT') a.blur();
+      let n = 0; const go = () => { const c = document.querySelector('.nl-pn .nl-card'); if (!c) { if (n++ < 20) requestAnimationFrame(go); return; }
+        const hd = document.querySelector('header.top'), cs = hd && getComputedStyle(hd), haut = hd && (cs.position === 'fixed' || cs.position === 'sticky') ? hd.getBoundingClientRect().bottom : 0;
+        const r = c.getBoundingClientRect(), vis = r.top >= haut && r.bottom <= innerHeight;
+        if (!mob && vis) return;
+        const lisse = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        scrollTo({ top: Math.max(0, scrollY + r.top - haut - 12), behavior: lisse ? 'smooth' : 'auto' }); };
+      // le clavier mobile se ferme d'abord (la hauteur de l'écran change) : on mesure un instant après
+      const t = setTimeout(() => requestAnimationFrame(go), mob ? 260 : 30); return () => clearTimeout(t); }, [saut]);
     useEffect(() => { const t0 = document.title; document.title = 'Neige à Noël : les chances chez toi · Embellie';
       E.charge('noel').then(setJ).catch(() => setErr(true)); valeurs().then(setV).catch(() => {});
       const t = setInterval(() => setNow(Date.now()), 6e4); return () => { document.title = t0; clearInterval(t); }; }, []);
@@ -219,11 +300,11 @@
     const evs = Object.values(J.evenements), k = ek || (evs.find(e => e.avance_j > -1) || evs[0]).cle, ev = J.evenements[k], M = J.carte;
     const md = ev.phase === 'clim' ? 'habitude' : mode;
     const sug = q.length >= 2 && L ? (() => { const s = norm(q); return L.filter(l => l.k.startsWith(s)).sort((a, b) => (b.pop - a.pop) || (a.n.length - b.n.length)).slice(0, 7); })() : [];
-    const choisit = l => { setLieu(l); setQ(''); };
+    const choisit = l => { setLieu(l); setQ(''); setSaut(k => k + 1); };   // choix de la personne : défilement vers la fiche
     const geo = () => navigator.geolocation && navigator.geolocation.getCurrentPosition(p => { if (!L) return; let b = null, d0 = 1e9; for (const l of L) { const d = (l.la - p.coords.latitude) ** 2 + (l.lo - p.coords.longitude) ** 2; if (d < d0) { d0 = d; b = l; } } if (b) choisit(b); }, () => {});
     const rb = rebours(ev.matin, now);
     const titre = ev.cle === 'noel' ? 'Y aura-t-il de la neige à Noël ?' : 'De la neige pour le Nouvel An ?';
-    const ttop = (t, L_, ev_, vide) => html`<div class="nl-ls"><h3>${t}</h3>${vide && md !== 'habitude' && ev_.phase !== 'clim' && !L_.some(x => x.p >= 5) ? html`<p class="nl-ph2" style="margin:4px 16px 12px">Aucune ne dépasse 5${NB}% pour l’instant.</p>` : L_.map(x => html`<${Ligne} x=${x} ev=${ev_} mode=${md} onClick=${() => { const l = L && L[x.i]; if (l) { choisit(l); scrollTo({ top: 0, behavior: 'smooth' }); } }}/>`)}</div>`;
+    const ttop = (t, L_, ev_, vide) => html`<div class="nl-ls"><h3>${t}</h3>${vide && md !== 'habitude' && ev_.phase !== 'clim' && !L_.some(x => x.p >= 5) ? html`<p class="nl-ph2" style="margin:4px 16px 12px">Aucune ne dépasse 5${NB}% pour l’instant.</p>` : L_.map(x => html`<${Ligne} x=${x} ev=${ev_} mode=${md} onClick=${() => { const l = L && L[x.i]; if (l) choisit(l); }}/>`)}</div>`;
     const tri = (A, f) => md === 'habitude' ? [...A].sort((a, b) => b.c - a.c) : A;
     const etape = ev.phase === 'clim' ? 0 : ev.phase === 'ensemble' ? 1 : 2;
     const recherche = html`<div class="nl-q"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#AEBBD0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -239,7 +320,7 @@
           ${ev.resume && html`<p class="nl-res">${md === 'habitude' && ev.resume_clim ? ev.resume_clim : ev.resume}</p>`}
           <div class="nl-cd">${rb ? html`<span>${ev.nom} dans <b>${rb}</b></span>` : html`<span>C’est ${ev.nom.toLowerCase() === 'noël' ? 'Noël' : 'le Nouvel An'} !</span>`}<span>· mis à jour chaque jour</span></div>
           ${mob && recherche}
-          <${Carte} J=${J} ev=${ev} M=${M} mode=${md} setMode=${setMode} lieu=${lieu} choisit=${choisit} L=${L} mob=${mob}/>
+          <${Carte} J=${J} ev=${ev} M=${M} mode=${md} setMode=${setMode} lieu=${lieu} choisit=${choisit} L=${L} V=${V} mob=${mob}/>
           ${mob && html`<div class="nl-pn">${fiche}</div>`}</div>
         ${!mob && panneau}</div></section>
       <section class="nl-b"><h2>${md === 'habitude' ? `Où ${ev.cle === 'noel' ? 'Noël est le plus souvent blanc' : 'il neige le plus souvent au Nouvel An'}` : 'Les mieux placés cette année'}</h2>
