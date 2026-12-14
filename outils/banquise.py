@@ -653,7 +653,7 @@ for h in 'NS':
              normale=r2(P['clim'][P['j']], 3), mediane=r2(P['med'][P['j']], 3), pct=r2(P['a'] / P['clim'][P['j']] * 100, 1),
              record=dict(v=r2(P['rec_j'][0], 3), an=P['rec_j'][1]), haut=dict(v=r2(P['haut_j'][0], 3), an=P['haut_j'][1]),
              an1=r2(P['v_an1'], 3) if P['v_an1'] is not None and np.isfinite(P['v_an1']) else None, extremes=None, osisaf=None, mers=[],
-             phrase=None, une=None, une_passe=None, carte=None, carte_hd=None, carte_date=None, anim=[], etiq=[], points=[], note=None, neuf=[], regions=[], courbe=None, date=P['date'].isoformat())
+             phrase=None, une=None, une_passe=None, carte=None, carte_hd=None, carte_zoom=None, carte_nu=None, carte_date=None, anim=[], etiq=[], points=[], note=None, neuf=[], regions=[], courbe=None, date=P['date'].isoformat())
     # --- maximum et minimum de chaque année
     try: o['extremes'] = extremes(P)
     except Exception as e: log('extrêmes', h, ': échec', e); traceback.print_exc()
@@ -726,6 +726,21 @@ for h in 'NS':
         t1 = sauve(im, f'{h}_hd.webp', 80); t2 = sauve(im, f'{h}.webp', 84, 760)
         o['carte'], o['carte_hd'] = f'{h}.webp', f'{h}_hd.webp'; FICHIERS += [o['carte'], o['carte_hd']]
         log(f'  cartes {h} : {t2 / 1e3:.0f} Ko et {t1 / 1e3:.0f} Ko')
+        # carte pour le zoom (2800 px) : la page ne la charge que quand on agrandit la carte ; la glace reste la grille de 25 km du NSIDC,
+        # mais les côtes, le bord habituel et les parallèles restent nets au lieu de devenir flous ; en cas d'échec, la page garde la carte de 1400 px
+        try:
+            imz, _, _ = rendu(h, 2800, a, geo, med, lw=6.4)
+            t3 = sauve(imz, f'{h}_zoom.webp', 76); o['carte_zoom'] = f'{h}_zoom.webp'; FICHIERS.append(o['carte_zoom'])
+            log(f'  carte pour le zoom {h} : {t3 / 1e3:.0f} Ko')
+        except Exception as e: log('  carte pour le zoom', h, ': échec', str(e)[:200])
+        # carte « glace seule » (1400 px, sans le trait jaune du bord habituel) : la page ne la charge que quand on masque les repères ;
+        # en cas d'échec, la page garde la carte avec le trait
+        if med:
+            try:
+                imn, _, _ = rendu(h, 1400, a, geo, None, lw=3.2)
+                t4 = sauve(imn, f'{h}_nu.webp', 80); o['carte_nu'] = f'{h}_nu.webp'; FICHIERS.append(o['carte_nu'])
+                log(f'  carte sans repères {h} : {t4 / 1e3:.0f} Ko')
+            except Exception as e: log('  carte sans repères', h, ': échec', str(e)[:200])
         # animation des 30 derniers jours (petites images)
         tot = 0
         for k in range(29, -1, -1):
