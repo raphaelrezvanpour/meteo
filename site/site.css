@@ -1600,3 +1600,17 @@ body.accb .top .find{visibility:hidden}   /* la recherche est dans le choix de l
   .ck-C{left:10px;right:10px;width:auto;transform:none;grid-template-columns:auto minmax(0,1fr);border-radius:20px;padding:12px 14px;gap:10px 12px;animation-name:ck-in}.ck-C .ck-b{grid-column:1/-1}.ck-C .ck-c{font-size:13px}.ck-C .ck-i{width:40px;height:35px}.ck-C .ck-h{align-self:start;margin-top:2px}}
 @media(prefers-reduced-motion:reduce){.ck,.ck-ray{animation:none!important}.ck-b button{transition:none}}
 @media print{.ck{display:none}}
+/* frise graduée sous la barre de lecture : jours, heures, « maintenant » (accueil, page Carte, Cartes des modèles) */
+.lec .frw{flex:1;min-width:0;position:relative;align-self:stretch}
+.lec .frw .rng{position:absolute;left:0;right:0;top:0;width:100%;height:33px}
+.frz{position:absolute;left:11px;right:11px;bottom:2px;height:15px;pointer-events:none;font-size:10.5px;font-weight:500;line-height:15px;color:#9FB3C2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.frz span{position:absolute;bottom:0}
+.frz .frz-h{transform:translateX(-50%)}
+.frz .frz-t{width:1px;height:5px;bottom:5px;margin-left:-.5px;background:#5D7383}
+.frz .frz-j{padding-left:4px;border-left:1px solid #E6EEF2;color:#fff;font-weight:700}
+.frz .frz-n{padding-left:4px;border-left:2px solid #FF9A3C;margin-left:-1px;color:#FF9A3C;font-weight:700}
+.frz .frz-nr{padding-right:4px;border-right:2px solid #FF9A3C;transform:translateX(calc(-100% + 1px));color:#FF9A3C;font-weight:700}
+/* mode Observé : « Pluie observée · 10 h 55 » puis, en petit, l'heure de l'image de nuages */
+.clk .clkn{display:block;margin-top:1px;font-size:12.5px;font-weight:400;letter-spacing:0;line-height:1.3;color:#C6D5DD;white-space:nowrap}
+/* vignettes des couches (ordinateur) : le nom tient toujours dans sa vignette (« Pluie et nuages » débordait) ; même taille pour les quatre noms */
+@media(min-width:901px){.lays button{container-type:inline-size}.lays span{padding-left:3px;padding-right:3px;white-space:nowrap;overflow:hidden}.lays span .ll{font-size:14px;font-size:clamp(10px,calc((100cqw - 8px) / 7.5),14px)}}

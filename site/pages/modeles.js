@@ -520,7 +520,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     function chiffres(c, a, b, u, W, H, T, cent) {
       const P = PARS[S.p], A = valR(a), Bv = (u > .002 && valR(b)) || A; if (!A) return; const M = mob(), { pas, nlat, nlon } = IX.valeurs, [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0);
       const yN = i => (my(la1) - my(la1 - i * pas)) * sc, dx = pas * sc / K, im = Math.round(nlat / 2), dy = (yN(im + 1) - yN(im)) / K;
-      const mx = Math.max(1, Math.ceil((M ? 38 : 50) / dx)), mz = Math.max(1, Math.ceil((M ? 27 : 32) / dy)), fs = M ? 10.5 : 11.5, BB = B0.concat(BV), sm = (e0, e1, x) => { const q = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return q * q * (3 - 2 * q); };
+      const mx = Math.max(1, Math.ceil((M ? 38 : 50) / dx)), mz = Math.max(1, Math.ceil((M ? 27 : 32) / dy)), fs = M ? 10.5 : 11.5, BB = B0.concat(BV.map(q => [q[0] - 6, q[1] - 4, q[2] + 6, q[3] + 4])),   /* une marge autour des villes (point et nom) : aucun chiffre collé à un nom */ sm = (e0, e1, x) => { const q = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return q * q * (3 - 2 * q); };
       const j0 = Math.max(0, Math.floor(VB[0] / (pas * sc) / mx) * mx), j1 = Math.min(nlon - 1, Math.ceil((VB[0] + VB[2]) / (pas * sc))), obst = T.map(e => [e[1], e[2], (e[0].length * 6.6 + 14)]).concat(cent.map(e => [...ecran(e[1], e[2]), 30]));
       c.font = `600 ${fs}px Geist, system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
       for (let i = 0; i < nlat; i += mz) { const Y = yN(i); if (Y < VB[1] - 20 || Y > VB[1] + VB[3] + 20) continue;
@@ -561,7 +561,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       if (cle !== tex) { tex = cle; const hm = paris(ms, { hour: '2-digit', minute: '2-digit' }).split(/\D+/), hh = `${hm[0]} h${hm[1] !== '00' ? ' ' + hm[1] : ''}`, e = Math.floor(q);
         $('cv').textContent = `${paris(ms, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hh}`; $('cr').textContent = `AROME +${e} h · heure de Paris`;
         const w = $('wait'), J = L[a]; if (J && (J.manque || []).includes(S.p)) { w.hidden = false; w.textContent = `Pas de donnée à +${a} h pour cette carte : elle commence à +1 h.`; } else w.hidden = true;  rienOrage(); }
-      const r = $('rng'); if (document.activeElement !== r || S.play) r.value = t; r.style.setProperty('--p', ((t - TMIN()) / Math.max(.25, TMAX() - TMIN()) * 100) + '%'); if (filOn()) FIL.majChamp();
+      frise(); const r = $('rng'); if (document.activeElement !== r || S.play) r.value = t; r.style.setProperty('--p', ((t - TMIN()) / Math.max(.25, TMAX() - TMIN()) * 100) + '%'); if (filOn()) FIL.majChamp();
       if (S.pt && hPt !== Math.round(t * 4)) point();
       if (accOn() && Math.round(t) !== vglH) { const h = vglH = Math.round(t), p0 = S.p; if (h >= 1) valeurs(h).then(V => { const n = IX.valeurs.nlat * IX.valeurs.nlon, e = $('vgl'); if (fini || p0 !== S.p || h !== vglH || !e) return; let o = false; for (let i = 3 * n; i < 4 * n && !o; i++) o = V[i] >= 1; e.hidden = !o; }).catch(() => {}); } }   // « Pluie verglaçante possible » : comme sur l'accueil, seulement s'il y en a à cette heure
     let vglH = null;
@@ -598,6 +598,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       c.setAttribute('cx', pt.x); c.setAttribute('cy', pt.y); c.setAttribute('r', 5 / Mx.a); }
     const vise = e => { const svg = $('haut'), p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); S.pt = { x: q.x, y: q.y }; point(); };
     const quitte = e => { if (e.pointerType !== 'mouse') return; S.pt = null; $('pt').hidden = true; const c = $('haut').querySelector('.mo-vise'); if (c) c.remove(); };
+    // frise graduée sous la barre de lecture (jours, heures, « maintenant ») : la même que sur la carte de l'accueil (E.friseM), refaite seulement quand les bornes, la largeur ou la minute changent
+    let friK = ''; const frise = () => { const f = $('frz'); if (!f || !IX || !E.friseM) return; const w = f.clientWidth, a = TMIN(), z = TMAX(), k = [a, z, w, Math.floor(Date.now() / 6e4)].join('|'); if (k === friK) return; friK = k;
+      const r0 = Date.parse(IX.run); f.innerHTML = E.friseM(a, z, x => r0 + x * 36e5, w, false).map(m => `<span class="frz-${m.k}" style="left:${m.p.toFixed(3)}%">${m.s || ''}</span>`).join(''); };
     function panneau() {
       $('mods').innerHTML = MODS.map(([m, ok]) => ok ? `<button type="button" aria-pressed="${m === 'AROME'}">${m}</button>` : `<button type="button" class="mo-bt" disabled aria-label="${m} : bientôt disponible">${m}<small>bientôt</small></button>`).join('');
       // vignettes : fixes (img/mo-th-*.webp, tirées des cartes elles-mêmes) pour les cartes qui peuvent être vides à l'heure affichée (cumul, pluie, orages) ou dessinées ici (nuages)
@@ -610,7 +613,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       $('vil').innerHTML = VILLES.map(([t, n]) => `<button type="button" data-vil="${n}" aria-pressed="${n === S.vil}">${t}</button>`).join('');
       $('lg').innerHTML = legende(S.p, 1); $('lg').classList.toggle('mo-acc', accOn()); vglH = null;
       const run = IX.run; $('src').innerHTML = `Run AROME du ${paris(run, { day: 'numeric', month: 'long' })} à ${pad(new Date(run).getUTCHours())} UTC (${paris(run, { hour: '2-digit' }).replace(/\D/g, '')} h à Paris), résolution 2,5 km.<br>Données Météo-France (Licence Ouverte 2.0) · relief Terrain Tiles · fond Natural Earth${cielOn() ? ' · vue du ciel Sentinel-2 cloudless 2016 par EOX (CC BY 4.0) · lumières NASA Black Marble' : ''}.`;
-      const a = TMIN(), z = TMAX(), r = $('rng'); r.min = a; r.max = z; r.step = .25; }
+      const a = TMIN(), z = TMAX(), r = $('rng'); r.min = a; r.max = z; r.step = .25; frise(); }
     const va = t => { S.t = Math.max(TMIN(), Math.min(TMAX(), t)); precharge(S.t); peins(); };
     function boucle(n) {   // lecture : avance au rythme VIT ; si l'image suivante n'est pas prête, on attend au lieu de sauter ; à la fin, petite pause puis retour à maintenant
       if (!S.play || fini) return; raf = requestAnimationFrame(boucle); const dt = Math.min(80, n - (tPrec || n)) / 1000; tPrec = n; stats.s += dt;
@@ -651,7 +654,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const pup = e => { if (!PT.delete(e.pointerId)) return; if (g0 && !g0.bouge && !PT.size) vise(e); if (PT.size) { const L2 = [...PT.values()]; g0 = { z: { ...S.z }, vb: VB.slice(), pts: L2.map(p => p.slice()), d: 0, bouge: true, x: L2[0][0], y: L2[0][1] }; } else g0 = null; };
     const roue = e => { if (e.target.closest('.lec,.pn,button')) return; e.preventDefault(); const r0 = $('map').getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1; zoome(Math.exp(-Math.max(-.6, Math.min(.6, e.deltaY * k / (e.ctrlKey ? 100 : 250)))), e.clientX - r0.left, e.clientY - r0.top); };
     const clavier = e => { if (e.target.closest && e.target.closest('input:not([type=range]),textarea')) return; if (e.key === 'ArrowRight') { lecture(false); va(Math.floor(S.t) + 1); } if (e.key === 'ArrowLeft') { lecture(false); va(Math.ceil(S.t) - 1); } };
-    const ro = new ResizeObserver(() => IX && rebuild());
+    const ro = new ResizeObserver(() => { if (IX) { rebuild(); frise(); } });
     Promise.all([fetch(BASE + 'index.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('index ' + r.status); return r.json(); }), fetch('img/modeles-fond.json').then(r => r.json())]).then(([ix, fd]) => {
       if (fini) return; IX = ix; FD = fd; VQ = '?v=' + IX.run.replace(/\D/g, ''); $('wait').hidden = true; if (!IX.cartes) IX.cartes = ['pmer', 'z500', 't850'];   // rendu d'avant la v4 (le temps que le workflow de main tourne)
       for (const k of Object.keys(PARS)) if ( IX.cartes.includes(k) || k === S.p) continue; else delete PARS[k]; if (!PARS[S.p]) S.p = Object.keys(PARS)[0];
@@ -697,7 +700,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         <button type="button" class="pn mo-lgb" data-r="lgb" aria-expanded="false">Légende</button>
         <div class="pn lg mo-lgd" data-r="lg"></div><div class="pn mo-pt" data-r="pt" hidden></div>
         <p class="mo-wait" data-r="wait">Chargement des cartes…</p><div class="pn mo-rien" data-r="rien" role="status" hidden></div>
-        <div class="pn lec mo-lec"><button type="button" class="play" data-r="play" aria-label="Lecture"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path data-r="pi" d="M5 3l10 6-10 6z" fill="#fff"/></svg></button><input class="rng" data-r="rng" type="range" min="0" step=".25" aria-label="Échéance"/>
+        <div class="pn lec mo-lec"><button type="button" class="play" data-r="play" aria-label="Lecture"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path data-r="pi" d="M5 3l10 6-10 6z" fill="#fff"/></svg></button><div class="frw"><input class="rng" data-r="rng" type="range" min="0" step=".25" aria-label="Échéance"/><div class="frz" data-r="frz" aria-hidden="true"></div></div>
           <div class="vit" role="group" aria-label="Vitesse de l’animation"><button type="button" data-v=".5" title="Lent" aria-label="Lent">½×</button><button type="button" data-v="1" title="Normal" aria-label="Normal">1×</button><button type="button" data-v="2" title="Rapide" aria-label="Rapide">2×</button></div></div></div>
     </main>`;
   };
