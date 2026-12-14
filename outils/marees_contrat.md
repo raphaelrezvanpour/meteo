@@ -5,7 +5,7 @@ Deux sortes de fichiers, copiés dans `public/d/marees/` par `outils/assemble.py
 - `ports/<id>.json` : le détail d'un port sur 8 jours, lu par la page seulement quand on ouvre ce port.
 
 Heures : ISO 8601 **à l'heure locale du port** (`2026-12-14T09:20-05:00` à Québec, `2026-12-14T07:43+01:00` à Brest) ; les dates des coefficients sont celles de Paris.
-Hauteurs en mètres au-dessus de la plus basse mer astronomique (≈ zéro des cartes). Toute valeur peut être `null`.
+Hauteurs en mètres, selon `ref` : `zh` = au-dessus du zéro des cartes du SHOM (ports français : niveau moyen tiré des Références Altimétriques Maritimes, `outils/marees_ram.json`, Licence Ouverte 2.0) ; `pbma` = au-dessus de la plus basse mer astronomique calculée sur 19 ans (autres ports). Toute valeur peut être `null`.
 
 ## jour.json
 
@@ -28,7 +28,8 @@ Hauteurs en mètres au-dessus de la plus basse mer astronomique (≈ zéro des c
    "marnage": 3.76,                   // écart entre la plus haute et la plus basse mer du jour (local)
    "marnage_moy": 4.24, "marnage_vives": 6.17,   // moyenne et 95e centile des écarts basse/pleine mer sur l'année 2026
    "faible": false,                   // marée très faible (marnage_vives < 0,6 m : Méditerranée, Antilles…)
-   "zmax": 7.41,                      // plus haute mer astronomique
+   "zmax": 7.93,                      // plus haute mer astronomique (PHMA du SHOM pour ref zh, sinon calculée)
+   "ref": "zh",                       // référence des hauteurs : zh (zéro des cartes du SHOM) ou pbma (plus basse mer calculée)
    "surcote": {"cm": 22, "h": "…", "pression": 991, "coef": 98}   // effet estimé de la pression à une pleine mer des 60 h à venir (|effet| ≥ 15 cm), sinon null
  }],
  "retires": [],                       // ports de la liste sans marégraphe TICON à moins de 15 km
@@ -51,4 +52,5 @@ extremums à la minute (interpolation parabolique) ; coefficient = 100 × (plein
 d'après le retard habituel de sa marée sur celle de Brest (phase de M2). Contrôle dans le journal : marées de mars et septembre 2015 (SHOM : 119 et 117).
 Ports retirés quand aucun marégraphe TICON n'est à moins de 15 km (voir le journal). Essai : `MAREES_BRUT=1` écrit `brut/candidats.json` (marégraphes autour de chaque zone).
 Côtes de la carte : `site/img/marees/cotes-*.json` (Natural Earth, domaine public), refaites par `outils/marees_cotes.py` si la liste des ports change.
+Vérification le 14/12/2026 contre les annuaires du SHOM (4 pleines et basses mers) : écart moyen +0,02 m à Brest, +0,05 m à Dunkerque, +0,07 m à Saint-Malo (au plus 0,25 m), +0,15 m au Havre (heures décalées d'environ 30 min : tenue du plein).
 Pas de prédictions du SHOM (licence payante pour un usage commercial) ni du Service hydrographique du Canada (usage commercial interdit).

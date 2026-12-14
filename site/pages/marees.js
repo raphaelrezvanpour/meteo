@@ -17,6 +17,8 @@
   const pj = d => paris(Date.parse(d + 'T12:00:00Z'));
   const jour = d => { const p = pj(d); return `${p.j} ${p.d === 1 ? '1er' : p.d} ${p.m}`; }, jc = d => { const p = pj(d); return `${p.j.slice(0, 3)}. ${p.d}`; };
   const dCourt = d => { const p = pj(d); return `${p.j.slice(0, 3)}. ${p.d === 1 ? '1er' : p.d} ${MC[+d.slice(5, 7) - 1]}`; };
+  // référence des hauteurs : zéro des cartes du SHOM (ports français) ou plus basse mer calculée (ailleurs)
+  const refTxt = p => p && p.ref === 'zh' ? 'au-dessus du zéro des cartes, comme dans les annuaires du SHOM' : 'au-dessus de la plus basse mer calculée (le zéro des cartes local peut différer de quelques dizaines de centimètres)';
   const court = n => String(n || '').replace(/\s*\((?:près de )?([^)]*)\)$/, (x, y) => /^(Groix|Noirmoutier|Gambier|Wallis|Futuna|Mahé|Rodrigues|Saint-Martin|Gaspé)$/.test(y) ? ` (${y})` : '').replace(/^Port-Tudy \(Groix\)$/, 'Groix');
   const dkm = (a, b, c, d) => { const p = Math.PI / 180, x = Math.sin((c - a) * p / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin((d - b) * p / 2) ** 2; return 12742 * Math.asin(Math.sqrt(Math.min(1, x))); };
   // date locale (AAAA-MM-JJ) d'un instant dans un fuseau
@@ -306,10 +308,10 @@
         <dl class="ma3-dl">
           <div><dt>Marnage ${j === auj ? 'du jour' : 'ce jour-là'}</dt><dd>${m1(marJ)}<small>${ok(P.marnage_moy) ? `moyenne du port : ${m1(P.marnage_moy)}` : ''}${fort != null && !P.faible ? (fort >= 1.15 ? ' · marée forte' : fort <= .8 ? ' · marée faible' : '') : ''}</small></dd></div>
           ${P.coef && j && CJ.find(c => c.date === j) ? html`<div><dt>Coefficient${(CJ.find(c => c.date === j).c || []).length > 1 ? 's' : ''}</dt><dd>${(CJ.find(c => c.date === j).c || []).join(' · ') || '—'}<small>référence Brest</small></dd></div>`
-            : html`<div><dt>Plus haute mer possible</dt><dd>${m1(P.zmax)}<small>au-dessus de la plus basse</small></dd></div>`}
+            : html`<div><dt>Plus haute mer possible</dt><dd>${m1(P.zmax)}<small>${P.ref === 'zh' ? 'au-dessus du zéro des cartes' : 'au-dessus de la plus basse mer calculée'}</small></dd></div>`}
         </dl>
         ${P.surcote && ok(P.surcote.cm) && html`<div class=${'ma3-note' + (P.surcote.cm > 0 ? ' ma3-nw' : '')}><b>${P.surcote.cm > 0 ? 'Mer plus haute que prévu possible' : 'Mer plus basse que prévu possible'}</b> : environ ${P.surcote.cm > 0 ? '+' : '−'}${Math.abs(P.surcote.cm)}${NB}cm à la pleine mer ${quandP(P.surcote.h)}, à cause de la pression (${P.surcote.pression}${NB}hPa).</div>`}
-        <p class="ma3-src">${retard ? html`<span style="color:#8A4B00;font-weight:600">Calcul du ${jour(J.date)} : mise à jour en retard (les horaires restent valables, la marée se calcule à l’avance). </span>` : ''}Prédiction Embellie d’après les constantes TICON-3, heures locales du port. Hauteurs au-dessus de la plus basse mer possible. Pas pour la navigation.</p>
+        <p class="ma3-src">${retard ? html`<span style="color:#8A4B00;font-weight:600">Calcul du ${jour(J.date)} : mise à jour en retard (les horaires restent valables, la marée se calcule à l’avance). </span>` : ''}Prédiction Embellie d’après les constantes TICON-3, heures locales du port. Hauteurs ${refTxt(P)}. Pas pour la navigation.</p>
       </div>`; };
 
     // ---------- titre, réponse en une ligne, boutons des régions
@@ -374,7 +376,7 @@
     return html`<main class="stp"><div class="st-in">${haut}
       <${StBloc} titre="Les marées aujourd’hui" sous="Coefficient : côtes de la Manche, de l’Atlantique et de la mer du Nord, référence Brest · marée : écart entre la basse et la pleine mer"><${StChiffres} items=${chiffres}/></${StBloc}>
       ${C32.length > 0 && html`<${StBloc} titre="Calendrier des coefficients" sous=${`${J.phrase ? J.phrase + ' ' : ''}Coefficient le plus fort de chaque jour (Manche, Atlantique, mer du Nord).`}>${cal}</${StBloc}>`}
-      <div class="st-2">${P && lignes8.length > 0 && html`<${StBloc} cls="ma-l16" titre=${`${P.nom}, les ${lignes8.length} prochains jours`} sous=${`▲ pleine mer · ▼ basse mer · heure locale · hauteurs au-dessus de la plus basse mer possible${P.faible ? ' · marée très faible : seules les variations de plus de 12 cm sont notées' : ''}${D === false || (D == null && lignes8.length < 3) ? ' · détail des jours suivants indisponible' : ''}`}>${t8}</${StBloc}>`}
+      <div class="st-2">${P && lignes8.length > 0 && html`<${StBloc} cls="ma-l16" titre=${`${P.nom}, les ${lignes8.length} prochains jours`} sous=${`▲ pleine mer · ▼ basse mer · heure locale · hauteurs ${refTxt(P)}${P.faible ? ' · marée très faible : seules les variations de plus de 12 cm sont notées' : ''}${D === false || (D == null && lignes8.length < 3) ? ' · détail des jours suivants indisponible' : ''}`}>${t8}</${StBloc}>`}
         ${G.length > 0 && html`<${StBloc} titre="Grandes marées à venir" sous="Coefficient de 95 ou plus (Manche, Atlantique, mer du Nord)"><${StTab} fiche=${mob} tetes=${['Période', 'Pic', 'Coefficient']} al=${['l', 'l', 'r']} lignes=${G.map(x => [x.debut !== x.fin ? `du ${jour(x.debut)} au ${jour(x.fin)}` : jour(x.debut), MAJ(x.quand || jour(x.pic)), html`<b style=${`color:${CC(x.c)}`}>${x.c}</b>${x.tres_grande ? ' · très grande' : ''}`])}/></${StBloc}>`}</div>
       ${zT && html`<${StBloc} titre=${`Tous les ports aujourd’hui : ${zT.nom}`} sous="Heures locales de chaque port · marée : écart entre la basse et la pleine mer du jour">
         <div class="ma3-zsw" role="group" aria-label="Région">${ZS.map(z => html`<button type="button" aria-pressed=${z === zT} onClick=${() => setZt(z.id)}>${z.court}</button>`)}</div>

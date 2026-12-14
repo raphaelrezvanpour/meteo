@@ -333,6 +333,31 @@ def stats_port(consts_par_port, noms, cles):
         json.dump(d, open(f, 'w'))
     return {p: d[cles[p]] for p in consts_par_port}
 
+# ---------------------------------------------------------------- référence des hauteurs
+# Ports français : zéro hydrographique du SHOM (zéro des cartes, celui des annuaires), grâce au niveau moyen publié dans les
+# Références Altimétriques Maritimes (outils/marees_ram.json, Licence Ouverte 2.0) : hauteur = marée calculée autour du niveau moyen + NM.
+# Ailleurs : plus basse mer astronomique calculée sur 19 ans (proche du zéro des cartes local, sans être officiel).
+# Comparaison au SHOM le 14/12/2026 (4 pleines et basses mers) : avec le zéro du SHOM, écart moyen +0,02 m à Brest, +0,05 m à Dunkerque,
+# +0,07 m à Saint-Malo, +0,15 m au Havre ; avec la plus basse mer calculée seule : −0,38 m à Brest, +0,20 m à Dunkerque.
+RAM_KM = 3.0
+def references(ST):
+    try: sites = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'marees_ram.json'), encoding='utf-8'))['sites']
+    except Exception as e: log('références du SHOM illisibles :', e); sites = []
+    ref = {}
+    for pid, nom, la, lo, *_ in PORTS:
+        if pid not in ST: continue
+        c = [(km(la, lo, x['la'], x['lo']), x) for x in sites if x.get('nm') is not None and x.get('pbma') is not None]
+        d, x = min(c, key=lambda q: q[0], default=(1e9, None))
+        lat = -ST[pid][0]   # profondeur de la plus basse mer calculée sous le niveau moyen
+        # garde-fou : le zéro du SHOM doit être cohérent avec la marée calculée (NM − PBMA ≈ plus basse mer calculée, à 0,6 m près)
+        if x and d <= RAM_KM and abs(x['nm'] - x['pbma'] - lat) < 0.6:
+            ref[pid] = dict(type='zh', nm=x['nm'], phma=x.get('phma'), site=x['site'])
+            log(f'  {nom} : zéro des cartes du SHOM ({x["site"]}, {d:.1f} km), niveau moyen {x["nm"]:.2f} m (plus basse mer calculée : {lat:.2f} m sous le niveau moyen)')
+        else:
+            ref[pid] = dict(type='pbma', nm=lat, phma=None, site=None)
+            if x and d <= RAM_KM: log(f'  {nom} : site SHOM {x["site"]} écarté (NM {x["nm"]} − PBMA {x["pbma"]} loin de {lat:.2f} m)')
+    return ref
+
 # ---------------------------------------------------------------- surcote : effet de la pression (baromètre inverse)
 def pressions(ports_ok):
     out = {}
@@ -379,6 +404,7 @@ def main():
     except Exception as e: log('contrôle impossible :', e)
 
     ST = stats_port(consts, noms, {p: f'{p}@{assoc[p]["la"]:.3f}_{assoc[p]["lo"]:.3f}' for p in consts})
+    REF = references(ST)
     res = dict(date=auj.isoformat(), maj=now.strftime('%Y-%m-%dT%H:%MZ'), version=VERSION)
 
     # coefficients : aujourd'hui → +31 jours (heure de Paris)
@@ -422,7 +448,8 @@ def main():
             dL = dt.datetime(aujL.year, aujL.month, aujL.day, tzinfo=tz); tL = dL.timestamp()
             fin8 = (dL + dt.timedelta(days=8)).timestamp()
             zmin, zmax, mmoy, mviv = ST[pid]
-            h = P.hauteur(consts[pid]) - zmin
+            R = REF[pid]; nm = R['nm']
+            h = P.hauteur(consts[pid]) + nm   # au-dessus du zéro des cartes du SHOM (type zh) ou de la plus basse mer calculée (type pbma)
             ex = [e for e in extremes(t, h) if tL - 1800 <= e[0] < fin8]
             coef_ok = Z_COEF.get(zone, False)
             lag = retard_m2(consts[pid], consts['brest']) * 3600 if coef_ok else 0
@@ -455,8 +482,8 @@ def main():
             ports.append(dict(id=pid, nom=nom, pays=pays, zone=zone, la=la, lo=lo, tz=tzn, coef=coef_ok,
                               pm=[x for x in pm if x['h'][:10] < j2], bm=[x for x in bm if x['h'][:10] < j2],
                               courbe=dict(t0=dL.isoformat(timespec='minutes'), pas_min=20, z=c20),
-                              marnage=marn.get(aujL.isoformat()), marnage_moy=r2(mmoy), marnage_vives=r2(mviv), faible=bool(mviv is not None and mviv < 0.6), zmax=r2(zmax - zmin), surcote=sur))
-            json.dump(dict(id=pid, nom=nom, tz=tzn, date=aujL.isoformat(), maj=res['maj'], pm=pm, bm=bm, marnage=marn,
+                              marnage=marn.get(aujL.isoformat()), marnage_moy=r2(mmoy), marnage_vives=r2(mviv), faible=bool(mviv is not None and mviv < 0.6), zmax=r2(R['phma'] if R['phma'] is not None else zmax + nm), ref=R['type'], surcote=sur))
+            json.dump(dict(id=pid, nom=nom, tz=tzn, date=aujL.isoformat(), maj=res['maj'], ref=R['type'], pm=pm, bm=bm, marnage=marn,
                            courbe=dict(t0=dL.isoformat(timespec='minutes'), pas_min=10, z=c10)),
                       open(os.path.join(OUT, 'ports', f'{pid}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         except Exception as e:
@@ -529,12 +556,15 @@ def main():
     res['sources'] = ('Prédictions calculées par Embellie (analyse harmonique) à partir des constantes TICON-3 '
                       '(Hart-Davis, Dettmering, Seitz, DGFI-TUM, PANGAEA, licence CC BY 4.0), elles-mêmes tirées des enregistrements GESLA-3 '
                       'des marégraphes du monde entier. Coefficients : référence Brest, définition du SHOM (unité 3,05 m). '
-                      'Hauteurs au-dessus de la plus basse mer astronomique (proche du zéro des cartes). '
+                      'Hauteurs : ports français au-dessus du zéro des cartes du SHOM (niveau moyen tiré des Références Altimétriques Maritimes du SHOM, Licence Ouverte 2.0), '
+                      'autres ports au-dessus de la plus basse mer astronomique calculée. '
                       'Effet de la pression : Open-Meteo. Côtes : Natural Earth (domaine public). Ce ne sont pas les prédictions officielles '
                       '(SHOM, Service hydrographique du Canada…) : pour la navigation, utilisez les annuaires officiels.')
-    res['precision'] = ('Prédictions maison : heures à quelques minutes près par temps calme. Coefficients vérifiés sur les grandes marées de mars et septembre 2015 '
-                        '(1 à 2 points d’écart avec le SHOM). Hauteurs comptées depuis la plus basse mer astronomique : elles peuvent différer de 10 à 50 cm '
-                        'des annuaires officiels, dont le zéro des cartes est un peu différent selon les ports. Le vent et la pression ajoutent ou retirent souvent plusieurs dizaines de centimètres.')
+    res['precision'] = ('Prédictions maison, comparées aux annuaires du SHOM : heures à quelques minutes près dans la plupart des ports (jusqu’à une demi-heure au Havre, '
+                        'où la mer reste haute longtemps) ; hauteurs à 10 cm près en moyenne à Brest et Dunkerque, jusqu’à 20-25 cm à Saint-Malo et au Havre. '
+                        'Dans les ports français, les hauteurs sont comptées depuis le zéro des cartes du SHOM, comme dans les annuaires ; ailleurs, depuis la plus basse mer calculée, '
+                        'qui peut différer de quelques dizaines de centimètres du zéro des cartes local. Coefficients vérifiés sur les grandes marées de mars et septembre 2015 '
+                        '(1 à 2 points d’écart avec le SHOM). Le vent et la pression ajoutent ou retirent souvent plusieurs dizaines de centimètres.')
     json.dump(dict(date=auj.isoformat(), c=cj, prev=hier), open(fh, 'w'))
     json.dump(res, open(os.path.join(OUT, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     log('jour.json écrit :', titre, '|', len(ports), 'ports |', 'coef', jours[0]['c'], '| grandes', [(g['pic'], g['c']) for g in gm], '| retirés', res['retires'])
