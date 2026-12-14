@@ -477,6 +477,37 @@ def synth_actifs():
     b['passe'].sort(key=lambda x: x['t'])
     return [a, b]
 
+# ---------------------------------------------------------------------- essai : réponses brutes des sources (CYCLONES_BRUT=1, jamais en production)
+def garde_brut():
+    """copie dans <sortie>/brut/ ce que répondent les sources (GDACS, JTWC, NHC, IBTrACS ACTIVE) : pour vérifier le calcul hors de GitHub"""
+    D = os.path.join(SORTIE, 'brut'); os.makedirs(D, exist_ok=True)
+    def sauve(nom, url, timeout=60):
+        try:
+            r = SES.get(url, timeout=timeout); open(os.path.join(D, nom), 'wb').write(r.content); log(f'  brut {nom} : HTTP {r.status_code}, {len(r.content)} o'); return r
+        except Exception as e: log(f'  brut {nom} : {str(e)[:200]}'); return None
+    d1 = MAINT.date() + dt.timedelta(days=1); d0 = d1 - dt.timedelta(days=12)
+    r = sauve('gdacs_liste.json', f'{GDACS}events/geteventlist/SEARCH?eventlist=TC&fromDate={d0}&toDate={d1}&alertlevel=Green;Orange;Red', 90)
+    try:
+        for f in r.json().get('features', []):
+            p = f.get('properties', {}); e, ep = p.get('eventid'), p.get('episodeid')
+            geo = (p.get('url') or {}).get('geometry')
+            if geo: sauve(f'gdacs_geo_{e}_{ep}.json', geo)
+            sauve(f'gdacs_evt_{e}.json', f'{GDACS}events/geteventdata?eventtype=TC&eventid={e}')
+            sauve(f'gdacs_epi_{e}_{ep}.json', f'{GDACS}events/getepisodedata?eventtype=TC&eventid={e}&episodeid={ep}')
+            sauve(f'gdacs_cap_{e}.xml', f'https://www.gdacs.org/datareport/resources/TC/{e}/cap_{e}.xml')
+            sauve(f'gdacs_trk_{e}_{ep}.geojson', f'https://www.gdacs.org/datareport/resources/TC/{e}/geojson_{e}_{ep}.geojson')
+    except Exception as ex: log('  brut GDACS :', str(ex)[:200])
+    sauve('gdacs_rss.xml', 'https://www.gdacs.org/xml/rss.xml')
+    r = sauve('jtwc_rss.xml', 'https://www.metoc.navy.mil/jtwc/rss/jtwc.rss')
+    try:
+        for u in sorted(set(re.findall(r'https?://[^"<>\s]+?web\.txt', r.text if r is not None else ''))): sauve('jtwc_' + u.rsplit('/', 1)[-1], u)
+    except Exception as ex: log('  brut JTWC :', str(ex)[:200])
+    sauve('nhc_CurrentStorms.json', 'https://www.nhc.noaa.gov/CurrentStorms.json')
+    sauve('ibtracs_ACTIVE.csv', IB + 'ibtracs.ACTIVE.list.v04r01.csv', 120)
+if os.environ.get('CYCLONES_BRUT') and not SYNTH:
+    try: garde_brut()
+    except Exception as e: log('brut :', e)
+
 # ====================================================================== 3. calculs
 JOUR = dict(date=MAINT.date().isoformat(), maj=MAINT.strftime('%Y-%m-%dT%H:%MZ'))
 H = None; ACT = []; COUR = {}; TEMP = []; ERREURS = []
