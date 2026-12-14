@@ -119,7 +119,21 @@
 .cr3-vide{background:#F6F3EE;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.45}.cr3-vide b{display:block;font-size:15px;margin-bottom:3px}
 .cr-tn{font-weight:700;white-space:nowrap}.cr-vp{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:600;white-space:nowrap}.cr-vp i{display:block;width:8px;height:8px;border-radius:50%;background:currentColor}
 .cr-cov{margin:0;font-size:13px;color:#5B6680;line-height:1.5}
-@media (max-width:899px){.cr3-fi{padding:12px 14px 16px}.cr3-nm h2{font-size:23px}}`;
+@media (max-width:899px){.cr3-fi{padding:12px 14px 16px}.cr3-nm h2{font-size:23px}}
+/* carte qu'on déplace et qu'on zoome (Geste, même code que Cyclones) */
+.cr3-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.cr3-ge:active{cursor:grabbing}.cr3-ge img{position:absolute;max-width:none;-webkit-user-drag:none}.cr3-ge svg{position:absolute;left:0;top:0;display:block}
+.cr3-top{pointer-events:none}.cr3-top>*{pointer-events:auto}
+.cr3-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.cr3-ob,.cr3-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.cr3-ob{width:36px;padding:0}.cr3-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.cr3-ob:hover,.cr3-ens:hover{background:rgba(25,40,70,.92)}
+.cr3-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
+.cr3-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
+.cr3-d .cr3-lay{position:static;display:flex;gap:6px;flex-wrap:wrap}
+/* téléphone : titre et réponse compacts posés sur la carte, ruban plus bas, légende sous la fiche */
+.cr3-m .cr3-top{left:14px;right:14px;top:10px;gap:3px}.cr3-m .cr3-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.cr3-m .cr3-ti h1{font-size:22px;line-height:1.15}.cr3-m .cr3-ti p{margin:0;font-size:12.5px;white-space:nowrap}.cr3-m .cr3-gr{height:120px}
+.cr3-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cr3-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.cr3-m .cr3-sw button{height:36px;padding:0 12px;font-size:13.5px}.cr3-m .cr3-sw em{font-size:12px}
+.cr3-lgm{margin:0;padding:0 16px 16px;font-size:11.5px;color:#5B6680;line-height:1.4}
+.cr3-mk>span{z-index:1}`;
   const css = () => { if (!document.getElementById('css-crues')) { const s = document.createElement('style'); s.id = 'css-crues'; s.textContent = CSS; document.head.appendChild(s); } };
   const dateL = iso => { const p = paris(Date.parse(iso + 'T12:00:00Z')); return `${p.j} ${p.d === 1 ? '1er' : p.d} ${p.m} ${iso.slice(0, 4)}`; };
 
@@ -195,33 +209,100 @@
   }
 
   // la carte de la zone : départements, pays voisins, lacs et grandes rivières (Natural Earth), tronçons Vigicrues colorés, stations ; centrée sur la ville
-  function ZoneCarte({ Z, V, sel, setSel, W, H, marge, mob, proches, R }) {
-    const [mt, mr, mb, ml] = marge, wv = Math.max(120, W - ml - mr), hv = Math.max(120, H - mt - mb), s = Math.min(wv, hv) / (2 * R), kx = Math.cos(V.la * Math.PI / 180);
-    const cx = ml + wv / 2, cy = mt + hv / 2, P = (lo, la) => [cx + (lo - V.lo) * kx * 111.2 * s, cy - (la - V.la) * 111.2 * s], F = n => n.toFixed(1);
+  // vue = { s, x, y } (Geste) : un point p de la carte de départ est dessiné en p × s + (x, y) ; les étiquettes sont placées à l'écran, hors du titre, de la fiche et du ruban
+  function ZoneCarte({ Z, V, sel, setSel, W, H, marge, libre, mob, proches, R, vue, echelle = 'g' }) {
+    const [mt, mr, mb, ml] = marge, wv = Math.max(120, W - ml - mr), hv = Math.max(120, H - mt - mb), kx = Math.cos(V.la * Math.PI / 180);
+    // échelle de départ : toutes les stations proches (30 km au plus) tiennent dans la partie libre de la carte
+    const ex = Math.max(R * .5, ...proches.map(p => Math.abs(p.lo - V.lo) * kx * 111.2)) * 1.12 + 1, ey = Math.max(R * .5, ...proches.map(p => Math.abs(p.la - V.la) * 111.2)) * 1.12 + 1;
+    const s0 = Math.min(wv / (2 * ex), hv / (2 * ey)), vs = vue || { s: 1, x: 0, y: 0 }, s = s0 * vs.s;
+    const cx = (ml + wv / 2) * vs.s + vs.x, cy = (mt + hv / 2) * vs.s + vs.y, P = (lo, la) => [cx + (lo - V.lo) * kx * 111.2 * s, cy - (la - V.la) * 111.2 * s], F = n => n.toFixed(1);
     const dans = p => p[0] > -200 && p[0] < W + 200 && p[1] > -200 && p[1] < H + 200;
     const chemin = (pts, ferme) => { const q = pts.map(p => P(p[0], p[1])); if (ferme ? (Math.max(...q.map(p => p[0])) < 0 || Math.min(...q.map(p => p[0])) > W || Math.max(...q.map(p => p[1])) < 0 || Math.min(...q.map(p => p[1])) > H) : !q.some(dans)) return null; return 'M' + q.map(p => `${F(p[0])} ${F(p[1])}`).join('L') + (ferme ? 'Z' : ''); };
     const fd = Z.fond || {}, poly = (L, ferme) => (L || []).map(l => chemin(l.p || l, ferme)).filter(Boolean);
     const pays = poly(fd.pays, true), deps = poly(fd.dep, true), lacs = poly(fd.lacs, true), riv = poly(fd.riv, false);
     const tr = (Z.tr || []).map(t => ({ ...t, d: chemin(t.p, false) })).filter(t => t.d).sort((a, b) => a.v - b.v);
-    const st = Z.s.map(x => ({ x, q: P(x.lo, x.la) })).filter(o => o.q[0] > 4 && o.q[0] < W - 4 && o.q[1] > 4 && o.q[1] < H - 4);
-    const vc = P(V.lo, V.la), nomP = new Set(proches.slice(0, mob ? 5 : 7).map(p => p.c));
-    const eti = E.sansChevauchement([{ x: vc[0] + 12, y: vc[1] + 5, t: V.n, f: mob ? 15 : 16, ancre: 'start', p: 10, dys: [0, -16, 18], k: 'v' },
-      ...st.filter(o => nomP.has(o.x.c) || o.x.c === sel).map(o => ({ x: o.q[0] + 9, y: o.q[1] + 4, t: `${coursEau(o.x)} ${valSt(o.x)}${o.x.ten && !o.x.muet ? ' ' + TENA[o.x.ten] : ''}`, f: 12.5, ancre: 'start', p: o.x.c === sel ? 9 : 5, dys: [0, -14, 14], k: o.x.c === sel ? 's' : 'n' }))], { W, haut: mt - 6, bas: H - mb + 20 });
-    const km = [2, 5, 10, 20].find(k => k * s >= 60) || 20;
+    const st = Z.s.map(x => ({ x, q: P(x.lo, x.la) })).filter(o => o.q[0] > -10 && o.q[0] < W + 10 && o.q[1] > -10 && o.q[1] < H + 10);
+    const vc = P(V.lo, V.la), rang = new Map(proches.map((p, i) => [p.c, i]));
+    // étiquettes : la station choisie, puis les stations de la liste (de la plus proche à la plus lointaine), puis les autres ; à droite, à gauche, dessous ou dessus,
+    // jamais sur un autre point ni sous le titre, la fiche ou le ruban ; sinon la valeur seule, sinon rien (le point reste)
+    const libres = libre || [[0, mt, W - mr, H - mb]], dansLibre = bx => libres.some(z => bx[0] >= z[0] && bx[2] <= z[2] && bx[1] >= z[1] && bx[3] <= z[3]);
+    const ordre = st.filter(o => dansLibre([o.q[0], o.q[1], o.q[0], o.q[1]])).sort((a, b) => (b.x.c === sel) - (a.x.c === sel) || (rang.has(a.x.c) ? rang.get(a.x.c) : 999) - (rang.has(b.x.c) ? rang.get(b.x.c) : 999));
+    const pris = [...st.map(o => [o.q[0] - 6, o.q[1] - 6, o.q[0] + 6, o.q[1] + 6, o]), [vc[0] - 9, vc[1] - 9, vc[0] + 9, vc[1] + 9, 'v']], lw = (t, f) => t.length * f * .56 + 4, place = new Map();
+    const essaie = (cle, x, y, txts, f) => { for (const t of txts) { const w = lw(t, f), h = f;
+        for (const [an, bx] of [['start', [x + 9, y - h * .5 - 2, x + 9 + w, y + h * .5 + 2]], ['end', [x - 9 - w, y - h * .5 - 2, x - 9, y + h * .5 + 2]], ['middle', [x - w / 2, y + 8, x + w / 2, y + 10 + h]], ['middle', [x - w / 2, y - 10 - h, x + w / 2, y - 8]]]) {
+          if (!dansLibre(bx) || pris.some(q => q[4] !== cle && bx[0] < q[2] && bx[2] > q[0] && bx[1] < q[3] && bx[3] > q[1])) continue;
+          pris.push([...bx, cle]); place.set(cle, { t, an, x: an === 'start' ? bx[0] : an === 'end' ? bx[2] : (bx[0] + bx[2]) / 2, y: bx[3] - h * .22, f }); return; } } };
+    const km = [1, 2, 5, 10, 20, 50].find(k => k * s >= 60) || 50, ex0 = echelle === 'd' ? W - mr - 10 - km * s : ml + 6, ey0 = echelle === 'd' ? H - 64 : H - mb + 40;
+    pris.push([ex0 - 4, ey0 - 22, ex0 + km * s + 4, ey0 + 6, 'e']);   // l'échelle
+    essaie('v', vc[0], vc[1], [V.n], mob ? 15 : 16);
+    ordre.slice(0, 40).forEach(o => { const x = o.x, v = valSt(x), a = x.ten && !x.muet ? ' ' + TENA[x.ten] : '';
+      essaie(o, o.q[0], o.q[1], [`${coursEau(x)} ${v}${a}`, `${v}${a}`], x.c === sel ? 13 : 12); });
+    const lb = [...place.entries()];
     return html`<svg width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`Carte des rivières autour de ${V.n} : tronçons de vigilance et stations de mesure`}>
       <rect width=${W} height=${H} fill="#0D1B2E"/>
       ${pays.map(d => html`<path d=${d} fill="#172338" stroke="#2C3B5E" stroke-width="1"/>`)}
       ${deps.map(d => html`<path d=${d} fill="#1E2A44" stroke="#344466" stroke-width="1"/>`)}
       ${lacs.map(d => html`<path d=${d} fill="#1F416E" stroke="#2D5488" stroke-width=".8"/>`)}
       ${riv.map(d => html`<path d=${d} fill="none" stroke="#35598C" stroke-width="1.3" stroke-linejoin="round"/>`)}
-      ${tr.map(t => html`<path d=${t.d} fill="none" stroke=${NIVL[t.v] || '#5B8FD1'} stroke-width=${t.v >= 2 ? 4.2 : 2.6} stroke-linejoin="round" stroke-linecap="round"><title>${t.n} : vigilance ${NIVN[t.v]}</title></path>`)}
-      ${st.map(o => { const x = o.x, on = x.c === sel; return html`<g style="cursor:pointer" onClick=${() => setSel(x.c)}><circle cx=${F(o.q[0])} cy=${F(o.q[1])} r=${on ? 9 : 11} fill="transparent"/>${on && html`<circle cx=${F(o.q[0])} cy=${F(o.q[1])} r="10" fill="#fff" fill-opacity=".2"/>`}
-        <circle cx=${F(o.q[0])} cy=${F(o.q[1])} r=${on ? 6.5 : nomP.has(x.c) ? 4.8 : 3.4} fill=${x.muet || !x.ten ? '#0D1B2E' : x.ten === 'stable' ? '#C8D2E2' : x.ten === 'monte' ? '#6EA6E8' : '#7BD3A0'} stroke=${on ? '#fff' : x.muet || !x.ten ? '#C8D2E2' : '#0D1B2E'} stroke-width=${on ? 2.5 : 1.5}><title>${nomSt(x)} : ${valSt(x)}, ${tenTxt(x)}</title></circle></g>`; })}
+      ${tr.map(t => html`<path d=${t.d} fill="none" stroke=${NIVL[t.v] || '#5B8FD1'} stroke-width=${t.v >= 2 ? 4.2 : 2.6} stroke-linejoin="round" stroke-linecap="round"><title>${t.n} : vigilance ${NIVA[t.v]}</title></path>`)}
+      ${st.map(o => { const x = o.x, on = x.c === sel, gros = rang.has(x.c) && rang.get(x.c) < 8; return html`<g style="cursor:pointer" onClick=${() => setSel(x.c)}><circle cx=${F(o.q[0])} cy=${F(o.q[1])} r="12" fill="transparent"/>${on && html`<circle cx=${F(o.q[0])} cy=${F(o.q[1])} r="10" fill="#fff" fill-opacity=".2"/>`}
+        <circle cx=${F(o.q[0])} cy=${F(o.q[1])} r=${on ? 6.5 : gros ? 4.8 : 3.6} fill=${x.muet || !x.ten ? '#0D1B2E' : x.ten === 'stable' ? '#C8D2E2' : x.ten === 'monte' ? '#6EA6E8' : '#7BD3A0'} stroke=${on ? '#fff' : x.muet || !x.ten ? '#C8D2E2' : '#0D1B2E'} stroke-width=${on ? 2.5 : 1.5}><title>${nomSt(x)} : ${valSt(x)}, ${tenTxt(x)}</title></circle></g>`; })}
       <g pointer-events="none"><circle cx=${F(vc[0])} cy=${F(vc[1])} r="13" fill="#fff" fill-opacity=".12"/><path d=${`M${F(vc[0])} ${F(vc[1] - 7)}L${F(vc[0] + 7)} ${F(vc[1])}L${F(vc[0])} ${F(vc[1] + 7)}L${F(vc[0] - 7)} ${F(vc[1])}Z`} fill="#FFD45A" stroke="#0D1B2E" stroke-width="1.5"/></g>
-      ${eti.map(l => html`<text x=${F(l.x)} y=${F(l.y)} text-anchor=${l.ancre} font-size=${l.f} font-weight=${l.k === 'n' ? 500 : 700} fill=${l.k === 'v' ? '#FFD45A' : '#fff'} paint-order="stroke" stroke="#0D1B2E" stroke-width="4" stroke-linejoin="round" pointer-events="none">${l.t}</text>`)}
-      <g transform=${`translate(${ml + 4} ${H - mb - 14})`} pointer-events="none"><line x1="0" x2=${F(km * s)} y1="0" y2="0" stroke="#C8D2E2" stroke-width="2"/><line x1="0" x2="0" y1="-4" y2="4" stroke="#C8D2E2" stroke-width="2"/><line x1=${F(km * s)} x2=${F(km * s)} y1="-4" y2="4" stroke="#C8D2E2" stroke-width="2"/><text x=${F(km * s / 2)} y="-7" text-anchor="middle" font-size="11.5" fill="#C8D2E2">${km} km</text></g>
+      ${lb.map(([k, l]) => html`<text x=${F(l.x)} y=${F(l.y)} text-anchor=${l.an} font-size=${l.f} font-weight=${k === 'v' ? 700 : k.x && k.x.c === sel ? 700 : 500} fill=${k === 'v' ? '#FFD45A' : '#fff'} paint-order="stroke" stroke="#0D1B2E" stroke-width="4" stroke-linejoin="round" pointer-events="none">${l.t}</text>`)}
+      <g transform=${`translate(${ex0} ${ey0})`} pointer-events="none"><line x1="0" x2=${F(km * s)} y1="0" y2="0" stroke="#C8D2E2" stroke-width="2"/><line x1="0" x2="0" y1="-4" y2="4" stroke="#C8D2E2" stroke-width="2"/><line x1=${F(km * s)} x2=${F(km * s)} y1="-4" y2="4" stroke="#C8D2E2" stroke-width="2"/><text x=${F(km * s / 2)} y="-7" text-anchor="middle" font-size="11.5" fill="#C8D2E2">${km} km</text></g>
     </svg>`;
   }
+
+  // ---------- déplacement et zoom de la carte du haut : même code et mêmes gestes que la page Cyclones (Geste) ----------
+  // vue v = { s : zoom, x, y : décalage en px } : un point p de la carte de base est dessiné en p × s + (x, y) ; borne(v) garde la carte dans le cadre
+  // téléphone : en vue d'ensemble, un doigt déplace la carte à l'horizontale et la page défile à la verticale (touch-action: pan-y), deux doigts zooment ;
+  //   une fois zoomé, un doigt déplace la carte dans tous les sens (touch-action: none) ; « Vue d'ensemble » revient au départ
+  // ordinateur : glisser à la souris, Ctrl + molette ou pincement du pavé tactile pour zoomer (la molette seule fait défiler la page), boutons − et +
+  // double toucher ou double clic : zoom ×2 à cet endroit
+  const PINCE = 'emb-cy-pince';   // déjà zoomé une fois : l'aide « Pincez pour zoomer » ne revient plus
+  const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
+  function Geste({ v0, borne, mob, rendu, outils }) {
+    const { useRef } = E, [v, setV] = useState(() => borne(v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
+    const pose = (n, net) => { const b = borne(n), g = G.current; vr.current = b; if (net) { cancelAnimationFrame(g.raf); g.raf = 0; setV(b); return; } if (!g.raf) g.raf = requestAnimationFrame(() => { g.raf = 0; setV(vr.current); }); };
+    const zoomA = (f, px, py, net) => { const a = vr.current, s = borne({ ...a, s: a.s * f }).s; pose({ s, x: px - (px - a.x) * s / a.s, y: py - (py - a.y) * s / a.s }, net); };
+    const pince = () => { const [a, b] = [...G.current.p.values()], r = el.current.getBoundingClientRect(); return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2 - r.left, y: (a[1] + b[1]) / 2 - r.top }; };
+    const glisse = (id, x, y) => { G.current.dr = { id, x, y, vx: vr.current.x, vy: vr.current.y, bouge: false }; };
+    // capture du pointeur seulement quand le geste commence vraiment (déplacement ou 2e doigt) : un simple toucher sur un repère reste un clic (zoom sur le système)
+    const cap = id => { try { if (el.current && !el.current.hasPointerCapture(id)) el.current.setPointerCapture(id); } catch (x) { /* pointeur déjà parti */ } };
+    const down = e => { if (e.pointerType === 'mouse' && e.button) return; const g = G.current, P = g.p; if (P.size >= 2) return;
+      P.set(e.pointerId, [e.clientX, e.clientY]);
+      if (P.size === 1) { g.multi = false; glisse(e.pointerId, e.clientX, e.clientY); }
+      else { P.forEach((_, id) => cap(id)); g.dr = null; g.multi = true; const q = pince(), a = vr.current; g.pin = { ...q, s: a.s, fx: (q.x - a.x) / a.s, fy: (q.y - a.y) / a.s }; } };
+    const move = e => { const g = G.current, P = g.p; if (!P.has(e.pointerId)) return; if (e.pointerType === 'mouse' && !e.buttons) { up(e); return; }   // bouton relâché sans pointerup
+      P.set(e.pointerId, [e.clientX, e.clientY]);
+      const q0 = g.pin; if (q0 && P.size === 2) { const q = pince(), s = borne({ ...vr.current, s: q0.s * q.d / q0.d }).s; pose({ s, x: q.x - q0.fx * s, y: q.y - q0.fy * s }); if (!deja && Math.abs(s - q0.s) > .05) { setDeja(true); try { localStorage.setItem(PINCE, '1'); } catch (x) { /* navigation privée */ } } return; }
+      const d = g.dr; if (!d || d.id !== e.pointerId) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.bouge && Math.abs(dx) + Math.abs(dy) > 5) { d.bouge = true; cap(e.pointerId); } if (!d.bouge) return;
+      pose({ s: vr.current.s, x: d.vx + dx, y: d.vy + dy }); };
+    const up = e => { const g = G.current, P = g.p; if (!P.delete(e.pointerId)) return;
+      if (P.size === 1) { g.pin = null; const [id, q] = [...P.entries()][0]; glisse(id, q[0], q[1]); return; }   // fin du pincement : le doigt restant continue de déplacer la carte
+      const d = g.dr; g.dr = null; g.pin = null;
+      if (d && !d.bouge && !g.multi && e.type === 'pointerup' && el.current) { const n = performance.now(), t = g.tap;
+        if (t && n - t.n < 350 && Math.hypot(t.x - e.clientX, t.y - e.clientY) < 30) { g.tap = null; const r = el.current.getBoundingClientRect(); zoomA(2, e.clientX - r.left, e.clientY - r.top, true); return; }
+        g.tap = { n, x: e.clientX, y: e.clientY }; }
+      pose(vr.current, true); };
+    // molette : Ctrl (ou ⌘) + molette et pincement du pavé tactile (navigateur : molette avec ctrlKey) zooment autour du pointeur ; glissement horizontal du pavé : déplace ;
+    // la molette seule laisse défiler la page (la carte remplit presque l'écran : sinon on ne pourrait plus descendre) et rappelle comment zoomer
+    useEffect(() => { const x = el.current; if (!x) return; let tAide = 0;
+      const f = e => { const r = x.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1;
+        if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomA(Math.pow(1.45, -E.cl(e.deltaY * k / 100, -.6, .6)), e.clientX - r.left, e.clientY - r.top); return; }
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); const a = vr.current; pose({ ...a, x: a.x - e.deltaX * k }); return; }
+        if (!mob) { setAide(true); clearTimeout(tAide); tAide = setTimeout(() => setAide(false), 1800); } };
+      x.addEventListener('wheel', f, { passive: false }); return () => { x.removeEventListener('wheel', f); clearTimeout(tAide); cancelAnimationFrame(G.current.raf); }; }, [mob]);
+    const b0 = borne(v0), libre = Math.abs(v.s - b0.s) > .01 || Math.abs(v.x - b0.x) > 1 || Math.abs(v.y - b0.y) > 1, zoome = Math.abs(v.s - 1) > .01;
+    const r0 = () => { const r = el.current.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
+    const bt = (lab, d, f) => html`<button type="button" class="cr3-ob" aria-label=${lab} title=${lab} onClick=${f}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d=${d}/></svg></button>`;
+    return html`<div class="cr3-ge" ref=${el} style=${`touch-action:${zoome ? 'none' : 'pan-y'}`} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onLostPointerCapture=${up}>${rendu(v)}</div>
+      <div class="cr3-ou" style=${outils}>${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
+        ${libre ? html`<button type="button" class="cr3-ens" onClick=${() => pose(v0, true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vue d’ensemble</button>`
+          : mob && !deja && html`<span class="cr3-ai">Pincez pour zoomer</span>`}</div>
+      ${aide && html`<div class="cr3-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
+  }
+
 
   // la fiche d'une station
   function FicheStation({ s, Z, V, vigOk, vigMaj, mob, deb, setDeb, proches, setSel, lab, trProches, src }) {
@@ -293,26 +374,58 @@
       : zone ? (!vigOk ? { c: '#9AA3B5', t: 'Vigilance crues indisponible' } : nivZ ? { c: NIVL[nivZ], t: nivZ >= 2 ? `Vigilance ${NIVA[nivZ]} : ${trProches.filter(t => t.v === nivZ).map(t => t.n).slice(0, 2).join(', ')}` : `Vigilance verte autour de ${V.n}` } : Zp ? { c: '#9AA3B5', t: `Aucun tronçon Vigicrues à moins de 15${NB}km` } : null)
       : vigOk ? { c: c.rouge ? NIVL[4] : c.orange ? NIVL[3] : nbv ? NIVL[2] : '#3FB37A', t: `Carte Vigicrues de ${hm(VG.maj || J.maj)}${VG.reprise ? ' (Vigicrues ne répond pas, dernière carte lue)' : ''}` } : { c: '#9AA3B5', t: 'Vigicrues ne répond pas' };
 
-    // ---------- le haut de page : carte plein cadre, titre posé dessus, fiche à droite (tiroir sur mobile) ----------
+    // ---------- le haut de page : carte plein cadre qu'on déplace et qu'on zoome, titre posé dessus, fiche à droite (tiroir sur mobile) ----------
     const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
-    const TIROIR = 64, hautT = mob ? 168 : 200, pan = 440, gx = Math.max(24, (Wv - 1240) / 2);
-    const Hm = mob ? Math.round(zone ? Math.min(600, Math.max(480, innerHeight * .64)) : Math.min(640, hautT + Wv * ratio * .9 + TIROIR + 30)) : Math.round(Math.min(860, Math.max(580, innerHeight - hh)));
+    const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0;   // barre des rubriques collée en bas de l'écran (téléphone)
+    const TIROIR = mob ? 22 : 0, RUB = 36, pan = 440, gx = Math.max(24, (Wv - 1240) / 2);
     const CK = [['vigilance', 'Vigilance crues', VG], ['nappes', 'Nappes', N], ['restrictions', 'Restrictions d’eau', RS]].filter(x => x[2].carte), cur = CK.find(x => x[0] === ck) || CK[0] || [], C = cur[2] || {}, k = cur[0];
+    const lay = !zone && CK.length > 1;
+    // téléphone : la carte prend tout l'écran sous l'en-tête, moins le haut de la fiche ; ordinateur : tout l'écran sous l'en-tête
+    const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(580, innerHeight - hh)));
+    const hautT = mob ? 66 : (V ? 196 : 150) + (lay ? 46 : 0);   // place prise en haut par le titre, la réponse et les boutons
+    // ce qui est posé sur la carte : [haut, droite, bas, gauche] ; zones libres pour les étiquettes (ni sous le titre, ni sous la fiche, le ruban, les boutons ou le bandeau)
+    const mg = mob ? [hautT + 6, 8, TIROIR + RUB + 66, 8] : [hautT + 6, pan + 24, 58, gx];
+    const libres = mob ? [[0, hautT + 2, Wv, Hm - TIROIR - RUB - 66], [0, Hm - TIROIR - RUB - 66, Wv - 190, Hm - TIROIR - RUB - 16]]
+      : [[0, hautT + 2, Wv - pan - 16, Hm - 112], [gx + 300, Hm - 112, Wv - pan - 16, Hm - 46]];
+    const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:${gx}px;bottom:62px`;
+    // placement d'étiquettes HTML (repères de la carte de France) : à droite, à gauche, dessous, dessus ; sinon le nom court ; sinon rien (le point reste)
+    const placeEti = L => { const pris = L.map(l => [l.x - 8, l.y - 8, l.x + 8, l.y + 8, l]), lw = t => t.length * 6.9 + 18, H2 = 11, res = new Map(), dl = bx => libres.some(z => bx[0] >= z[0] && bx[2] <= z[2] && bx[1] >= z[1] && bx[3] <= z[3]);
+      for (const l of L) { let o = null;
+        if (dl([l.x, l.y, l.x, l.y])) for (const t of [l.t, l.c].filter(Boolean)) { const w = lw(t);
+          for (const [c, bx] of [['d', [l.x + 12, l.y - H2, l.x + 12 + w, l.y + H2]], ['g', [l.x - 12 - w, l.y - H2, l.x - 12, l.y + H2]], ['b', [l.x - w / 2, l.y + 12, l.x + w / 2, l.y + 12 + 2 * H2]], ['h', [l.x - w / 2, l.y - 12 - 2 * H2, l.x + w / 2, l.y - 12]]]) {
+            if (!dl(bx) || pris.some(q => q[4] !== l && bx[0] < q[2] && bx[2] > q[0] && bx[1] < q[3] && bx[3] > q[1])) continue;
+            o = { c, court: t !== l.t }; pris.push([...bx, l]); break; }
+          if (o) break; }
+        res.set(l, o); }
+      return res; };
+    const posE = c => ({ d: 'left:15px;top:50%;transform:translateY(-50%)', g: 'left:auto;right:15px;top:50%;transform:translateY(-50%)', b: 'left:50%;top:15px;transform:translateX(-50%)', h: 'left:50%;bottom:15px;transform:translateX(-50%)' })[c];
     let carte;
     if (zone && Zp) {
-      carte = html`<${ZoneCarte} Z=${Zp} V=${V} sel=${S ? S.c : null} setSel=${setSel} W=${Wv} H=${Hm} mob=${mob} proches=${ordreP} R=${mob ? 16 : 20} marge=${mob ? [hautT, 10, TIROIR + 64, 10] : [hautT - 30, pan + 20, 50, gx]}/>`;
+      const bZone = n => { const s = E.cl(n.s, 1, 8); return { s, x: E.cl(n.x, Wv * (1 - s) - Wv * .5, Wv * .5), y: E.cl(n.y, Hm * (1 - s) - Hm * .5, Hm * .5) }; };
+      carte = html`<${Geste} key=${'z' + V.id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${bZone} mob=${mob} outils=${outils}
+        rendu=${vv => html`<${ZoneCarte} Z=${Zp} V=${V} sel=${S ? S.c : null} setSel=${setSel} W=${Wv} H=${Hm} mob=${mob} proches=${ordreP} R=${mob ? 8 : 10} marge=${mg} libre=${libres} vue=${vv} echelle=${mob ? 'g' : 'd'}/>`}/>`;
     } else if (C.carte) {
-      // la carte de France, posée dans la place laissée par le titre et la fiche
-      const top = mob ? hautT - 18 : 118, bas = mob ? TIROIR + 14 : 46, wa = mob ? Wv : Wv - pan - gx, ha = Hm - top - bas, wi = Math.round(Math.min(wa, ha / ratio)), hi = Math.round(wi * ratio), li = Math.round(mob ? (Wv - wi) / 2 : gx + Math.max(0, (wa - wi) / 2) - 20);
+      // la carte de France (image du calcul), posée dans la place libre ; repères (tronçons en couleur, montées, ville) avec étiquettes placées sans chevauchement
+      const top = mg[0], wa = Wv - mg[1] - mg[3], ha = Hm - mg[0] - mg[2], wi = Math.round(Math.min(wa, ha / ratio)), hi = Math.round(wi * ratio), li = Math.round(mg[3] + (wa - wi) / 2);
       const bb = J.bbox || [-5.4, 41.2, 9.8, 51.25], vx = V ? (V.lo - bb[0]) / (bb[2] - bb[0]) : -1, vy = V ? (bb[3] - V.la) / (bb[3] - bb[1]) : -1;
-      const mk = zone ? (vx > 0 && vx < 1 && vy > 0 && vy < 1 ? [{ x: vx, y: vy, c: '#FFD45A', t: V.n, e: '' }] : []) : k === 'vigilance' ? [...(VG.troncons || []).filter(t => ok(t.x)).slice(0, 8).map(t => ({ x: t.x, y: t.y, c: NIVL[t.niv] || NIVL[2], t: t.nom, e: NIVN[t.niv] })), ...((J.montees || []).filter(m => m.dh24 >= .2).slice(0, 3).map(m => ({ x: m.x, y: m.y, c: '#6EA6E8', t: coursEau(m), e: `+${dn(m.dh24)} m en 24 h` })))] : [];
-      carte = html`<img src=${url(C.carte_hd || C.carte)} alt=${`Carte de France : ${String(cur[1]).toLowerCase()}`} style=${`left:${li}px;top:${top}px;width:${wi}px;height:${hi}px`}/>
-        ${mk.map(m => html`<span class="cr3-mk" style=${`left:${li + m.x * wi}px;top:${top + m.y * hi}px`}><i style=${`background:${m.c}`}></i>${!mob && html`<span>${m.t} <em>${m.e}</em></span>`}</span>`)}`;
+      const mk = [...(zone && vx > 0 && vx < 1 && vy > 0 && vy < 1 ? [{ x: vx, y: vy, c: '#FFD45A', t: V.n, n: V.n }] : []),
+        ...(k === 'vigilance' && !zone ? [...(VG.troncons || []).filter(t => ok(t.x)).map(t => ({ x: t.x, y: t.y, c: NIVL[t.niv] || NIVL[2], t: `${t.nom} · ${NIVN[t.niv]}`, n: t.nom })), ...((J.montees || []).filter(m => m.dh24 >= .2).slice(0, 3).map(m => ({ x: m.x, y: m.y, c: '#6EA6E8', t: `${coursEau(m)} +${dn(m.dh24)} m en 24 h`, n: `+${dn(m.dh24)} m` })))] : [])];
+      const bFr = n => { const s = E.cl(n.s, 1, 5); let ax = Wv - (li + wi) * s - mg[1], bx = -li * s + mg[3], ay = Hm - (top + hi) * s - mg[2], by = -top * s + mg[0];
+        if (s <= 1.001) { ax = Math.min(ax, 0); bx = Math.max(bx, 0); ay = Math.min(ay, 0); by = Math.max(by, 0); }
+        return { s, x: E.cl(n.x, Math.min(ax, bx), Math.max(ax, bx)), y: E.cl(n.y, Math.min(ay, by), Math.max(ay, by)) }; };
+      const rendu = vv => { const X = x => vv.x + (li + x * wi) * vv.s, Y = y => vv.y + (top + y * hi) * vv.s, L = mk.map(m => ({ ...m, x: X(m.x), y: Y(m.y), c2: m.c, c: m.n })), pl = placeEti(L);
+        return html`<img src=${url(C.carte_hd || C.carte)} alt=${`Carte de France : ${String(cur[1]).toLowerCase()}`} draggable="false" style=${`left:${(vv.x + li * vv.s).toFixed(1)}px;top:${(vv.y + top * vv.s).toFixed(1)}px;width:${(wi * vv.s).toFixed(1)}px;height:${(hi * vv.s).toFixed(1)}px`}/>
+          ${L.map(l => { const q = pl.get(l); return html`<span class="cr3-mk" style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}><i style=${`background:${l.c2}`}></i>${q && html`<span style=${posE(q.c)}>${q.court ? l.c : l.t}</span>`}</span>`; })}`; };
+      carte = html`<${Geste} key=${'f' + k + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${bFr} mob=${mob} outils=${outils} rendu=${vv => html`<div style="position:absolute;inset:0">${rendu(vv)}</div>`}/>`;
     } else carte = html`<div style="position:absolute;inset:0;background:#0D1B2E"></div>`;
-    const titre = html`<div class="cr3-ti"><h1>Crues et rivières</h1><p>${zone ? `Votre zone : ${V.n} · ${dateL(J.date).replace(/ \d{4}$/, '')}` : mob ? `Vigilance crues, hauteurs et débits · ${dateL(J.date).replace(/ \d{4}$/, '')}` : `Vigilance crues, hauteurs et débits des rivières · suivi du ${dateL(J.date)}`}</p></div>`;
-    const verdict = html`<div class="cr3-vd"><b>${zone ? phraseZ : phraseF}</b>${pill && html`<span class="cr3-pl"><i style=${`background:${pill.c}`}></i>${pill.t}</span>`}</div>`;
-    const sw = V && html`<div class="cr3-sw" role="group" aria-label="Choisir la vue"><button type="button" aria-pressed=${!!zone} onClick=${() => setVue('zone')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Ma zone<em>${V.n}</em></button><button type="button" aria-pressed=${!zone} onClick=${() => setVue('france')}>France</button></div>`;
-    const lay = !zone && CK.length > 1 && html`<div class="cr3-lay" role="group" aria-label="Carte" style=${mob ? `top:${Hm - TIROIR - 52}px` : ''}>${CK.map(([x, l]) => html`<button type="button" aria-pressed=${x === k} onClick=${() => setCk(x)}>${l}</button>`)}</div>`;
+    const pj = paris(Date.parse(J.date + 'T12:00:00Z')), dCourte = `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOISA[+J.date.slice(5, 7) - 1]}`;
+    const titre = html`<div class="cr3-ti"><h1>Crues et rivières</h1><p>${mob ? dCourte : zone ? `Votre zone : ${V.n} · ${dateL(J.date).replace(/ \d{4}$/, '')}` : `Vigilance crues, hauteurs et débits des rivières · suivi du ${dateL(J.date)}`}</p></div>`;
+    const repZ = zone ? phraseZ : phraseF;
+    const verdict = mob ? html`<p class="cr3-un" title=${pill ? `${repZ} · ${pill.t}` : repZ}><i style=${`background:${pill ? pill.c : '#9AA3B5'}`}></i>${repZ}</p>`
+      : html`<div class="cr3-vd"><b>${repZ}</b>${pill && html`<span class="cr3-pl"><i style=${`background:${pill.c}`}></i>${pill.t}</span>`}</div>`;
+    const sw = (V || (mob && lay)) && html`<div class="cr3-sw" role="group" aria-label="Choisir la vue">${V && html`<button type="button" aria-pressed=${!!zone} onClick=${() => setVue('zone')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Ma zone<em>${V.n}</em></button><button type="button" aria-pressed=${!zone && (!mob || !lay || k === 'vigilance')} onClick=${() => { setVue('france'); setCk('vigilance'); }}>France</button>`}
+      ${mob && lay && CK.filter(x => !V || x[0] !== 'vigilance').map(([x, l]) => html`<button type="button" aria-pressed=${!zone && x === k} onClick=${() => { setVue('france'); setCk(x); }}>${l}</button>`)}</div>`;
+    const layD = !mob && lay && html`<div class="cr3-lay" role="group" aria-label="Carte">${CK.map(([x, l]) => html`<button type="button" aria-pressed=${x === k} onClick=${() => setCk(x)}>${l}</button>`)}</div>`;
     // la fiche : station de la zone, ou la France
     const ficheZone = () => Z == null ? html`<div class="cr3-fi"><p class="cr3-lab">Votre zone</p><p class="cr-p">Chargement des stations autour de ${V.n}…</p></div>`
       : Z.panne ? html`<div class="cr3-fi"><p class="cr3-lab">Votre zone : ${V.n}</p><div class="cr3-vide"><b>Données indisponibles</b>Les mesures des stations autour de ${V.n} ne se chargent pas pour l’instant (source ou réseau en panne). Nouvel essai à la prochaine mise à jour.</div></div>`
@@ -333,13 +446,16 @@
       : html`<span class="cr3-sbl">${[[NIVL[1], 'vert : pas de risque'], [NIVL[2], 'jaune'], [NIVL[3], 'orange'], [NIVL[4], 'rouge']].map(([c, t]) => html`<span><i style=${`background:${c}`}></i>${t}</span>`)}</span>`;
     const P = N.parts || {}, basses = (P.tres_bas || 0) + (P.bas || 0);
     const band = html`<div class="cr3-sb">${zone && Zp ? html`<span><b>${proches.length}</b> station${proches.length > 1 ? 's' : ''} à moins de 30${NB}km · mesures de ${hm(Zp.maj)}</span>` : html`<span>Vigilance : <b>${vigOk ? (nbv ? `${nbv} tronçon${nbv > 1 ? 's' : ''} en couleur` : 'tout en vert') : 'indisponible'}</b></span>${ok(N.n) && html`<span>Nappes basses : <b>${basses} sur ${N.n}</b></span>`}${ok(RS.departements) && html`<span>Restrictions d’eau : <b>${RS.departements} départements</b></span>`}`}${zone ? legZ : legF}</div>`;
+    const legM = zone ? 'Sur la carte : traits, tronçons surveillés par Vigicrues (couleur de vigilance) · points, stations (bleu : monte, vert : baisse, gris : stable, creux : sans tendance) · touchez une station pour l’afficher.'
+      : k === 'nappes' ? 'Sur la carte : niveau des nappes, du plus bas (orange) au plus haut (bleu).' : k === 'restrictions' ? 'Sur la carte : restriction d’eau la plus forte du département (vigilance, alerte, alerte renforcée, crise).'
+      : 'Sur la carte : rivières surveillées par Vigicrues (bleu : vert, pas de risque ; jaune, orange, rouge : vigilance) · points blancs, grandes stations.';
     const haut = mob ? html`<section class="cr3 cr3-m" style="margin-top:-16px">
-        <div class="cr3-map" style=${`height:${Hm}px`}>${carte}<div class="cr3-gr"></div><div class="cr3-top">${titre}${verdict}</div>${lay}
+        <div class="cr3-map" style=${`height:${Hm}px`}>${carte}<div class="cr3-gr"></div><div class="cr3-top">${titre}${verdict}</div>
           ${sw && html`<div class="cr3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div>`}</div>
-        <div class="cr3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}</div></section>`
+        <div class="cr3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}<p class="cr3-lgm">${legM}</p></div></section>`
       : html`<section class="cr3 cr3-d" style="margin-top:-22px">
         <div class="cr3-map" style=${`height:${Hm}px`}>${carte}<div class="cr3-gr"></div>
-          <div class="cr3-top">${titre}${verdict}${sw}</div>${lay}
+          <div class="cr3-top">${titre}${verdict}${sw}${layD}</div>
           <aside class="cr3-pn">${fiche}</aside>${band}</div></section>`;
 
     // ---------- dessous : sections claires ----------
