@@ -61,8 +61,17 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
               "box": [x0, y0, x1, y1], "taille": [1485, 1262]},                              // place dans le carré Nord, en fractions (0-1)
    "verif": {"ifs": {"1 000 à 2 000 m": {"n": 151, "ecart_moyen": 32, "biais": 16, "obs_moy": 34, "mod_moy": 50}, …}, "icon_d2": {…}}},   // modèle − stations, le jour même
    // échelle (cm → couleur), log de 1 à 400 cm : EP_STOPS dans outils/neige_monde.py et EPS dans site/pages/neige.js ; gris #8E9DB4 = calottes et glaciers (sd ≥ 9 m d'eau)                                                       // null si la grille n'a pas pu être faite
+ "carte_fr": {                           // carte des massifs français (page Montagne et ski, site/pages/montagne.js) ; null si aucun modèle n'a pu être lu
+   "src": [{"nom": "DWD ICON-D2 2,2 km", "run": "2026-12-14T09:00"},                                   // épaisseur estimée (CC BY 4.0) là où ICON-D2 couvre
+           {"nom": "DWD ICON-EU 6,5 km", "run": "2026-12-14T09:00", "ou": "Pyrénées, Corse et bords de la carte"},   // ailleurs ; "ECMWF IFS 25 km" en dernier repli
+   "box": [-2.1, 41.3, 9.9, 49.0],        // ouest, sud, est, nord (degrés), projection de Mercator (même que img/contours.json)
+   "taille": [2800, 2553], "taille_vue": [1400, 1277],
+   "carte": "FR_ep.webp", "carte_zoom": "FR_ep_zoom.webp",   // vue d'ensemble et image agrandie (chargée au zoom) : épaisseur (même échelle EP_STOPS) sur relief ombré ;
+                                                               // mer #0F2342, terre sans neige gris-bleu ombré, hachures grises là où aucun modèle ne donne de valeur
+   "sans_donnee": 0.0},                    // part des terres de la carte sans aucun modèle (hachurées)
  "sources": "…"}
 ```
+`carte_fr` : estimations de modèles, jamais des mesures. Relief : Terrain Tiles (Mapzen / AWS, zoom 9), calculé une fois et gardé dans `cache/relief_fr.png` (canal rouge : ombrage, vert : altitude / 20 m, bleu : terre).
 
 ## `montagnes.json` (lu par la seule page Enneigement ; `jour.json` reste léger car l'accueil le charge aussi)
 
