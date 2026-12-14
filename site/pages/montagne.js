@@ -472,7 +472,7 @@
       rMax && { l: 'Risque d’avalanche le plus fort', v: `${rMax} sur 5`, s: `${M.AVN ? M.AVN[rMax].toLowerCase() : ''} : ${brM.filter(m => m.rmax === rMax).map(m => m.n).slice(0, 3).join(', ')}${brM.filter(m => m.rmax === rMax).length > 3 ? '…' : ''}` }].filter(Boolean);
     // où trouver le soleil : mer de nuages (aujourd'hui, demain) et grand soleil demain
     const MER = M.merJours ? MGS.map(f => ({ f, e: M.merJours(f)[0] })).filter(x => x.e && x.e.d.i <= 1).sort((a, b) => a.e.d.i - b.e.d.i || a.e.z - b.e.z) : [];
-    const selF = f => { const id = f.sk && f.sk.id; if (id && S.some(s => s.id === id)) { choisir(id, true); scrollTo({ top: 0, behavior: 'smooth' }); } else location.hash = 'montagne-' + f.id; };
+    const selF = f => { const id = f.sk && f.sk.id; if (id && S.some(s => s.id === id)) { choisir(id, true); scrollTo({ top: 0, behavior: 'smooth' }); } else (window.EMB_GO || (h => { location.hash = h; }))('montagne-' + f.id); };
     const merC = (f, z) => z <= f.z[2] + 50 ? html`soleil sur les pistes, nuages sous <b>${M.m100(z)}</b>` : z >= f.z[0] - 50 ? html`gris sur le domaine, nuages jusqu’à <b>${M.m100(z)}</b>` : html`soleil au-dessus de <b>${M.m100(z)}</b>, gris en bas`;
     const RGS = ['Alpes du Nord', 'Alpes du Sud', 'Pyrénées', 'Massif central', 'Jura', 'Vosges'];
     const regF = f => (f.sk && MASSIF[f.sk.m]) || f.r0 || '';
