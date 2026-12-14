@@ -573,7 +573,7 @@ def ajoute(series, code, g, mesures):
     for t, v in mesures:
         i = ih(t)
         if 0 <= i < NH: par.setdefault(i, []).append(v)
-    for i, vs in par.items(): a[i] = round(sum(vs) / len(vs), 3)
+    for i, vs in par.items(): vs.sort(); a[i] = round(vs[len(vs) // 2], 3)   # médiane de l'heure : un relevé aberrant isolé ne fausse pas l'heure
     e[g] = a
     tm, vm = max(mesures)                       # dernière mesure (les mesures arrivent triées par heure)
     k = 't' if g == 'h' else 'tq'
@@ -804,6 +804,18 @@ def tendance(a, pas=6):
     i1 = idx[-1]; i0 = next((i for i in reversed(idx) if i <= i1 - pas), None)
     if i0 is None or i1 - i0 > pas + 3: return None
     return round(a[i1] - a[i0], 3)
+def nettoie(a, der=None, saut=.5):
+    """retire les pointes isolées d'une série horaire (relevé aberrant : un point loin de ses deux voisins, qui eux s'accordent) ;
+    la dernière heure est comparée à la dernière mesure brute (der) ; renvoie une copie"""
+    if not a: return a
+    a = list(a); idx = [i for i, v in enumerate(a) if v is not None]
+    for k in range(1, len(idx) - 1):
+        p, i, n = a[idx[k - 1]], a[idx[k]], a[idx[k + 1]]
+        if abs(i - p) > saut and abs(i - n) > saut and abs(p - n) < saut / 3: a[idx[k]] = None
+    if len(idx) >= 2 and der is not None:
+        i, p = idx[-1], a[idx[-2]]
+        if p is not None and abs(a[i] - p) > saut and abs(der - p) < saut / 3: a[i] = der
+    return a
 def oscillations(a, heures=24, bruit=.02):
     """nombre de demi-tours de la hauteur sur les dernières heures (marée, éclusées des barrages : 2 à 4 par jour ; vraie montée : 0 ou 1)"""
     v = [x for x in (a or [])[-heures:] if x is not None]
@@ -828,7 +840,7 @@ def tuiles(ST, SER, CH, SCH, F, PREV, RAT, vig, deps):
         if not e or not (e.get('t') or e.get('tq')): continue
         tdern = max(e.get('t') or '', e.get('tq') or '')
         tm = dt.datetime.fromisoformat(tdern.replace('Z', '+00:00')); muet = (NOW - tm).total_seconds() > 6 * 3600
-        h, q = e.get('h'), e.get('q')
+        h, q = nettoie(e.get('h'), e.get('hv')), nettoie(e.get('q'), e.get('qv'), saut=max(5, .5 * (e.get('qv') or 0)))
         dh6 = tendance(h); dh24 = tendance(h, 24)
         qs = [v for v in (q or []) if v is not None]; dq = tendance(q)
         dqr = (dq / qs[-1]) if (dq is not None and qs and qs[-1] > .05) else None
