@@ -465,16 +465,20 @@ try:
     # le titre du jour
     if MONDE:
         dj = dt.date.fromisoformat(MONDE['date']); r = MONDE['rang'][0]
-        if r == 1: titre = f'La planète bat un record de chaleur pour un {jm(dj)}'
+        # passe : le même titre au passé, sans la date, pour les nouvelles de l'accueil et des pages de ville (« Hier, … », « Le 12 décembre, … ») : la donnée a 1 à 2 jours de retard
+        if r == 1: titre, passe = f'La planète bat un record de chaleur pour un {jm(dj)}', 'la planète a battu un record de chaleur pour cette date'
         elif EXTREMES and abs(EXTREMES[0]['a']) >= 8:
             e = EXTREMES[0]; titre = f'{"Douceur exceptionnelle" if e["a"] > 0 else "Froid inhabituel"} sur {e["nom"]} : {sg(e["a"], 0)}{NB}°C par rapport à d’habitude'
-        elif ANNEE and ANNEE['rang'] and ANNEE['rang'][0] <= 2: titre = f'{ANNEE["an"]}, {"l’année la plus chaude" if ANNEE["rang"][0] == 1 else "2ᵉ année la plus chaude"} jusqu’ici'
-        else: titre = f'La planète à {fr(MONDE["a_pi"])}{NB}°C au-dessus de l’ère préindustrielle'
+            passe = f'il a fait {"exceptionnellement doux" if e["a"] > 0 else "inhabituellement froid"} sur {e["nom"]} : {sg(e["a"], 0)}{NB}°C par rapport à d’habitude'
+        elif ANNEE and ANNEE['rang'] and ANNEE['rang'][0] <= 2:
+            titre = f'{ANNEE["an"]}, {"l’année la plus chaude" if ANNEE["rang"][0] == 1 else "2ᵉ année la plus chaude"} jusqu’ici'
+            passe = f'{ANNEE["an"]} était {"l’année la plus chaude" if ANNEE["rang"][0] == 1 else "la 2ᵉ année la plus chaude"} jusqu’ici'
+        else: titre, passe = f'La planète à {fr(MONDE["a_pi"])}{NB}°C au-dessus de l’ère préindustrielle', f'la planète était à {fr(MONDE["a_pi"])}{NB}°C au-dessus de l’ère préindustrielle'
         texte = PHRASE
         note_ = None
         if EXTREMES:
             e = EXTREMES[0]; note_ = {'txt': f'{e["nom"][0].upper() + e["nom"][1:]} : {sg(e["a"], 0)}{NB}°C', 'x': e['x'], 'y': e['y']}
-        UNE = {'titre': titre, 'texte': texte, 'note': note_['txt'] if note_ else None, 'x': note_['x'] if note_ else None, 'y': note_['y'] if note_ else None}
+        UNE = {'titre': titre, 'passe': passe, 'texte': texte, 'note': note_['txt'] if note_ else None, 'x': note_['x'] if note_ else None, 'y': note_['y'] if note_ else None}
 except Exception as e: note('textes :', e); traceback.print_exc()
 
 # ====================================================================== 5. sortie
