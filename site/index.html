@@ -60,7 +60,7 @@ window.EMB_JS=function(s){if(!JS[s]){ver();var u=s+(VS?'?v='+VS:'');JS[s]=window
  var e=document.createElement('script');e.text=t+'\n//# sourceURL='+new URL(u,BASE).href;document.body.appendChild(e);return true})}return JS[s]};
 // scripts : lus en parallèle (vérifiés comme ci-dessus), exécutés dans l'ordre une fois la page et site.css prêts (les polices Google ne retiennent rien)
 window.EMB_SCRIPTS=function(){var hors=location.origin!==new URL(BASE).origin,L=[].slice.call(document.querySelectorAll('script[data-src]')).map(function(s){return s.getAttribute('data-src')}).filter(function(s){return!(hors&&/^apercu\.js/.test(s))});
- var an=(window.EMB_NAV||{}).ancre||'',ia=L.findIndex(function(s){return/^app\.js/.test(s)});if(ia>=0&&new RegExp('^('+PJ+')$').test(an)){ver();L.splice(ia,0,'pages/'+an+'.js'+(VS?'?v='+VS:''))}
+ var an=((window.EMB_NAV||{}).ancre||'').replace(/^marees-.+$/,'marees'),ia=L.findIndex(function(s){return/^app\.js/.test(s)});if(ia>=0&&new RegExp('^('+PJ+')$').test(an)){ver();L.splice(ia,0,'pages/'+an+'.js'+(VS?'?v='+VS:''))}
  var T=L.map(function(s){return window.fetch(s).then(function(r){return r.ok?r.text():null}).catch(function(){return null})});
  var dom=new Promise(function(r){document.readyState==='loading'?document.addEventListener('DOMContentLoaded',r,{once:true}):r()}),
  css=dom.then(function(){return Promise.race([pause(6000),Promise.all([].slice.call(document.querySelectorAll('link[rel=stylesheet][href*="site.css"]')).map(function(l){return l.sheet?0:new Promise(function(r){l.addEventListener('load',r);l.addEventListener('error',r)})}))])}).then(function(){
