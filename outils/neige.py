@@ -592,7 +592,7 @@ def main():
     JOUR['hemis']['N'] = o; JOUR['date'] = d0.isoformat()
     # --- compléments (outils/neige_monde.py) : hémisphère Sud (GMASI), hauteurs de neige mesurées en montagne, grille IMS autour des pays francophones ;
     #     chacun facultatif : en cas d'échec, la clé reste null et la page dit « données indisponibles »
-    JOUR['montagnes'] = JOUR['grille'] = JOUR['epaisseur'] = None
+    JOUR['montagnes'] = JOUR['grille'] = JOUR['epaisseur'] = JOUR['carte_fr'] = None
     if os.path.exists(os.path.join(SORTIE, 'montagnes.json')): os.remove(os.path.join(SORTIE, 'montagnes.json'))
     if not SYNTH:
         try: import neige_monde as NM
@@ -619,6 +619,11 @@ def main():
                 EP = NM.epaisseur(SORTIE, log, (MO['montagnes'] or {}).get('stations'))
                 if EP: FICH += EP.pop('fichiers'); JOUR['epaisseur'] = EP
             except Exception as e: log('épaisseur : échec', repr(e)[:200]); traceback.print_exc()
+            # carte des massifs français (page Montagne et ski) : épaisseur ICON-D2 / ICON-EU sur relief ombré, en Mercator
+            try:
+                FR = NM.carte_france(SORTIE, CACHE, log)
+                if FR: FICH += FR.pop('fichiers'); JOUR['carte_fr'] = FR
+            except Exception as e: log('carte France : échec', repr(e)[:200]); traceback.print_exc()
     JOUR['sources'] = ('Neige : NOAA/NSIDC IMS (Interactive Multisensor Snow and Ice Mapping System, G02156), carte quotidienne de l’hémisphère Nord à 24 km, '
                        'établie par des analystes à partir de satellites et de stations. Courbes et « d’habitude » (moyenne 1991-2020) : Rutgers University Global Snow Lab, '
                        'surface enneigée hebdomadaire de l’hémisphère Nord depuis 1966 (Groenland compris). Régions et bord habituel de la carte : même jour des années 1998 à ' + str(an - 1) + ' (IMS). Terres : global-land-mask.'
