@@ -787,6 +787,21 @@ try:
     TUILES = {'col': nc, 'lig': nl, 'px': [int(16 * dl), int(round(16 * dl * dh / dl))], 'nom': 'tuile_{m}_{r}{c}.webp'}
 except Exception as e: log('cartes de température et tuiles :', e); traceback.print_exc()
 
+# carte dessinée par la page (WebGL) pour l'animation des 30 jours : l'écart de chaque jour sur une grille de 0,5° du cadre du monde (720 × 290),
+# codé 0-250 pour −4 à +5 °C (pas de 0,036 °C), 255 = glace de mer ; trois jours par image (rouge, vert, bleu), en mosaïque, sans perte (ecarts30.webp) ;
+# la page mêle deux jours voisins pixel par pixel (sans à-coups, comme le radar) et retrace les côtes d'après un masque des terres de 4096 px (terre_monde.png) :
+# nette à tous les zooms. Les jours passés sont gardés d'un jour à l'autre dans cache/ecarts30.npz, comme les images.
+E30, GLM = {}, None
+_e30 = os.path.join(SORTIE, 'cache', 'ecarts30.npz')
+try:
+    if os.path.exists(_e30): _z = np.load(_e30); E30 = {k: _z[k] for k in _z.files}
+except Exception as e: log('cache des écarts :', e); E30 = {}
+_lo0, _la0, _lo1, _la1 = BBOX['monde']
+LA5, LO5 = np.meshgrid(_la1 - (np.arange(int(round((_la1 - _la0) / .5))) + .5) * .5, _lo0 + (np.arange(int(round((_lo1 - _lo0) / .5))) + .5) * .5, indexing='ij')
+def code5(an, ice, g=None):
+    v = echant(an, LA5, LO5, g); b = np.clip(np.round((v + 4) / 9 * 250), 0, 250).astype(np.uint8)
+    b[echant(np.nan_to_num(ice), LA5, LO5, g) > .5] = 255; return b
+
 # les 30 derniers jours en petites cartes (900 px) pour l'animation ; chaque carte est gardée d'un jour à l'autre sur la branche
 ANIM = []
 try:
@@ -797,7 +812,9 @@ try:
         m_ = _re.search(r'monde_(\d{8})\.webp$', f)
         if m_ and dt.datetime.strptime(m_.group(1), '%Y%m%d').date() < jours30[0]: os.remove(f)
     carte_eqr(nomj(D), BBOX['monde'], 900, aspect=False, q=72)
-    manquent = [d for d in jours30[:-1] if not os.path.exists(os.path.join(SORTIE, nomj(d)))]
+    try: E30[f'{D:%Y%m%d}'] = code5(A_plein, ICE)
+    except Exception as e: log('écart du jour pour la page :', e)
+    manquent = [d for d in jours30[:-1] if not os.path.exists(os.path.join(SORTIE, nomj(d))) or f'{d:%Y%m%d}' not in E30]
     if manquent:
         off_ = ndimage.zoom(lisse_trous((SST - ANOM)[::4, ::4] - M_j), 2, order=1) if np.isfinite(ANOM).any() else None   # décalage de normale du jour, sur la grille 0,5°
         try: R_ = champ(['sst', 'anom', 'ice'], manquent[0], manquent[-1], 1, 2)
@@ -806,10 +823,33 @@ try:
         for k, d in enumerate(R_['dates']):
             if d not in manquent: continue
             an = R_['anom'][k] + off_ if ('anom' in R_ and off_ is not None and np.isfinite(R_['anom'][k]).any()) else R_['sst'][k] - M2
-            carte_eqr(nomj(d), BBOX['monde'], 900, aspect=False, Af=lisse_trous(an, .01), If=np.nan_to_num(R_['ice'][k]) if 'ice' in R_ else np.zeros_like(an), g=g2, q=72)
+            Af_, If_ = lisse_trous(an, .01), np.nan_to_num(R_['ice'][k]) if 'ice' in R_ else np.zeros_like(an)
+            if not os.path.exists(os.path.join(SORTIE, nomj(d))): carte_eqr(nomj(d), BBOX['monde'], 900, aspect=False, Af=Af_, If=If_, g=g2, q=72)
+            try: E30[f'{d:%Y%m%d}'] = code5(Af_, If_, g2)
+            except Exception as e: log('écart pour la page', d, ':', e)
     ANIM = [nomj(d) for d in jours30 if os.path.exists(os.path.join(SORTIE, nomj(d)))]
     log(f'animation : {len(ANIM)} cartes, {sum(os.path.getsize(os.path.join(SORTIE, f)) for f in ANIM) // 1024} Ko')
 except Exception as e: log('animation :', e); traceback.print_exc()
+try:
+    jj = [d for d in jours30 if f'{d:%Y%m%d}' in E30]
+    os.makedirs(os.path.dirname(_e30), exist_ok=True); np.savez_compressed(_e30, **{f'{d:%Y%m%d}': E30[f'{d:%Y%m%d}'] for d in jj})
+    if len(jj) >= 2:
+        h5, w5 = LA5.shape; nt = (len(jj) + 2) // 3; cols = 2; rows = (nt + 1) // 2
+        at = np.zeros((rows * h5, cols * w5, 3), np.uint8)
+        for k, d in enumerate(jj):
+            t = k // 3; at[t // cols * h5:(t // cols + 1) * h5, t % cols * w5:(t % cols + 1) * w5, k % 3] = E30[f'{d:%Y%m%d}']
+        Image.fromarray(at, 'RGB').save(os.path.join(SORTIE, 'ecarts30.webp'), 'WEBP', lossless=True, quality=100, method=6)
+        # masque des terres (part de terre de chaque pixel, bord adouci), 4096 px de large sur le cadre du monde ; le même chaque jour
+        tm = os.path.join(SORTIE, 'terre_monde.png')
+        if not os.path.exists(tm):
+            from global_land_mask import globe
+            Wt = 4096; Ht = int(round(Wt * (_la1 - _la0) / (_lo1 - _lo0)))
+            LAt, LOt = np.meshgrid(_la1 - (np.arange(Ht) + .5) / Ht * (_la1 - _la0), _lo0 + (np.arange(Wt) + .5) / Wt * (_lo1 - _lo0), indexing='ij')
+            mt = ndimage.gaussian_filter(globe.is_land(LAt, LOt).astype(np.float32), .75, mode=['nearest', 'wrap'])
+            Image.fromarray(np.clip(np.round(mt * 255), 0, 255).astype(np.uint8), 'L').save(tm, 'PNG', optimize=True)
+        GLM = dict(ecarts='ecarts30.webp', terre='terre_monde.png', cols=cols, rows=rows, w=w5, h=h5, min=-4, max=5, jours=[d.isoformat() for d in jj])
+        log(f'carte WebGL : {len(jj)} jours, ecarts30.webp {os.path.getsize(os.path.join(SORTIE, "ecarts30.webp")) // 1024} Ko, terre_monde.png {os.path.getsize(tm) // 1024} Ko')
+except Exception as e: log('carte WebGL :', e); traceback.print_exc(); GLM = None
 
 # ====================================================================== 9. textes
 def point_val(la, lo, r=.5):
@@ -973,7 +1013,7 @@ def bloc_zone(z):
     if z == 'paci': o['lon360'] = True
     if z == 'monde':
         o['anim'] = ANIM; o['carte_hd'] = 'monde_hd.webp' if 'monde_hd' in TAILLES else None; o['taille_hd'] = TAILLES.get('monde_hd')
-        o['carte_t_hd'] = 'monde_t_hd.webp' if 'monde_t_hd' in TAILLES else None; o['tuiles'] = TUILES
+        o['carte_t_hd'] = 'monde_t_hd.webp' if 'monde_t_hd' in TAILLES else None; o['tuiles'] = TUILES; o['gl'] = GLM
     return o
 
 vag_txt = None
