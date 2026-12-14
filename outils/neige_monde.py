@@ -88,7 +88,7 @@ def montagnes(CACHE, log, aujourdhui):
         n0 = len(o['stations'])
         for k, v in par.items():
             s = S.get(k)
-            if not s or s.get('lat') is None: continue
+            if not s or s.get('lat') is None or 'test' in (s.get('label') or '').lower(): continue
             last = max(v); serie = [round(v[d][0]) if d in v and v[d][0] is not None else None for d in jours]
             o['stations'].append(dict(n=s.get('label') or k, la=round(s['lat'], 4), lo=round(s['lon'], 4), z=s.get('elevation'), p=s.get('country_code') or 'CH', src='slf',
                                       t=v[last][2], hs=round(v[last][0]), hn=v[last][1], h=serie))
@@ -116,10 +116,11 @@ def montagnes(CACHE, log, aujourdhui):
         A = 'https://api.weather.gc.ca/collections'
         Z = {}
         for pr in ('QC', 'NB'):
-            r = _get(f'{A}/climate-stations/items', log, 120, params={'f': 'json', 'PROVINCE_CODE': pr, 'limit': 10000, 'properties': 'CLIMATE_IDENTIFIER,ELEVATION,DLY_LAST_DATE'})
+            r = _get(f'{A}/climate-stations/items', log, 120, params={'f': 'json', 'PROVINCE_CODE': pr, 'limit': 10000, 'properties': 'CLIMATE_IDENTIFIER,ELEVATION'})
             for f in (r.json().get('features') or []) if r is not None else []:
                 p = f.get('properties') or {}
                 if p.get('CLIMATE_IDENTIFIER'): Z[p['CLIMATE_IDENTIFIER']] = p.get('ELEVATION')
+        log('ECCC : altitude connue pour', sum(v not in (None, '') for v in Z.values()), 'stations sur', len(Z))
         n0 = len(o['stations']); par = {}
         for pr in ('QC', 'NB'):
             r = _get(f'{A}/climate-daily/items', log, 180, params={'f': 'json', 'PROVINCE_CODE': pr, 'datetime': f'{jours[0]}/{jours[-1]}', 'limit': 10000,
@@ -284,7 +285,6 @@ def sud(SORTIE, CACHE, log, aujourdhui):
         rr = (la_s > la0) & (la_s < la1); cc = (lon_c > lo0) & (lon_c < lo1)
         regs.append(dict(id=rid, nom=nom, v=round(float((est_neige[rr][:, cc] * aire_l[rr, None]).sum()))))
     # série gardée (évolution depuis hier et sur 7 jours)
-    H = _hist(os.path.join(CACHE, 'serie_sud.json'), d.isoformat(), dict(v=round(tot), r={r['id']: r['v'] for r in regs}), garde=400)
     def av(k): x = H.get((d - dt.timedelta(days=k)).isoformat()); return x['v'] if x else None
     # surfaces publiées dans le fichier par la NOAA (km²) : on les garde telles quelles
     off = {}
@@ -295,9 +295,15 @@ def sud(SORTIE, CACHE, log, aujourdhui):
                 if np.isfinite(x) and x >= 0: off[nom] = round(x)
             except Exception: pass
     log('GMASI surfaces publiées :', off, '; calcul Embellie hors Antarctique', round(tot), 'régions', regs)
-    o = dict(nom='Hémisphère Sud', date=d.isoformat(), v=round(tot), unite='km²', base='terres hors Antarctique',
-             d=round(tot - av(1)) if av(1) is not None else None, s=round(tot - av(7)) if av(7) is not None else None,
-             regions=regs, officiel=off, src='NOAA GMASI 2 km', fichier=url.rsplit('/', 1)[-1])
+    # chiffres affichés : ceux publiés par la NOAA dans le fichier (hémisphère Sud hors Antarctique, par continent) ; à défaut, le calcul Embellie sur la carte
+    if 'sh' in off:
+        regs_o = [dict(id=k, nom=n, v=off[k]) for k, n in (('am_sud', 'Amérique du Sud'), ('afrique', 'Afrique australe'), ('australie_nz', 'Australie et Nouvelle-Zélande')) if k in off]
+        v_aff, src_v = off['sh'], 'noaa'
+    else: regs_o, v_aff, src_v = regs, round(tot), 'embellie'
+    H = _hist(os.path.join(CACHE, 'serie_sud.json'), d.isoformat(), dict(v=v_aff, r={r['id']: r['v'] for r in regs_o}, calc=round(tot)), garde=400)
+    o = dict(nom='Hémisphère Sud', date=d.isoformat(), v=v_aff, unite='km²', base='terres hors Antarctique', calcul=src_v,
+             d=round(v_aff - av(1)) if av(1) is not None else None, s=round(v_aff - av(7)) if av(7) is not None else None,
+             regions=regs_o, calc_embellie=dict(v=round(tot), regions=regs), src='NOAA GMASI 2 km', fichier=url.rsplit('/', 1)[-1])
     try:
         im = rendu_sud(1400, A, neige, glace, eau)
         im.save(os.path.join(SORTIE, 'S_hd.webp'), 'WEBP', quality=80, method=6)
