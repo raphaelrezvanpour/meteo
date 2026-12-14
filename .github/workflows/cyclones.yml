@@ -1,22 +1,31 @@
 name: Cyclones
 # Toutes les 3 h : cyclones tropicaux en cours (GDACS, NHC), saisons et historique (IBTrACS), cartes et menaces sur l'outre-mer → branche cyclones (sans historique).
 # Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 6 h.
+# Essai sans toucher au site : lancé depuis une autre branche que main (gh workflow run cyclones.yml --ref <branche> -f code=<branche du code>),
+# le calcul prend le code de « code » et publie sur la branche essai-cyclones-<branche>, jamais sur « cyclones » ; il garde aussi les réponses brutes des sources (brut/).
 on:
   workflow_dispatch:
+    inputs:
+      code:
+        description: 'Branche du code (outils/cyclones.py) pour un essai lancé hors de main ; depuis main, toujours essai'
+        default: 'essai'
   schedule:
     - cron: '41 */3 * * *'
 permissions:
   contents: write
 concurrency:
-  group: cyclones
+  group: cyclones-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   cyclones:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      CIBLE: ${{ github.ref_name == 'main' && 'cyclones' || format('essai-cyclones-{0}', github.ref_name) }}
+      CYCLONES_BRUT: ${{ github.ref_name == 'main' && '' || '1' }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: essai }
+        with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'essai' }}" }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy pillow requests pandas pyshp global-land-mask
@@ -25,9 +34,9 @@ jobs:
           mkdir -p sortie_cyclones && (git fetch -q --depth 1 origin cyclones && git archive FETCH_HEAD | tar -x -C sortie_cyclones) || echo "première fois, pas encore de branche cyclones"
       - run: python outils/cyclones.py 2>&1 | tee journal_cyclones.txt; exit ${PIPESTATUS[0]}
         shell: bash
-      - name: Publier sur la branche cyclones
+      - name: Publier sur la branche cyclones (ou essai-cyclones-<branche> pour un essai)
         run: |
           cp journal_cyclones.txt sortie_cyclones/journal.txt
-          cd sortie_cyclones && git init -q -b cyclones && git add -A
+          cd sortie_cyclones && git init -q -b "$CIBLE" && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Cyclones $(date -u +%FT%H:%MZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" cyclones:cyclones
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$CIBLE:$CIBLE"
