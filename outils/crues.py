@@ -659,51 +659,50 @@ def sparql(q, timeout=90):
         return r.json()['results']['bindings']
     except Exception as e: log(f'  lindas : échec {str(e)[:200]}'); return None
 def suisse():
-    """{id: {n, r, l, la, lo, h (altitude du plan d'eau, m), q (m³/s), t, danger (1-5), lac}} ; None si la source ne répond pas"""
-    obs = sparql('SELECT ?o ?p ?v WHERE { ?o a <https://cube.link/Observation> ; ?p ?v . '
-                 'FILTER(STRSTARTS(STR(?o), "https://environment.ld.admin.ch/foen/hydro/")) }', 60)
-    if not obs: return None
-    O = {}
-    for b in obs:
-        O.setdefault(b['o']['value'], {})[b['p']['value'].rsplit('/', 1)[-1].split('#')[-1]] = b['v']['value']
+    """{id: {n, r, l, la, lo, h (altitude du plan d'eau, m), q (m³/s), t, danger (1-5), lac}} ; None si aucune source ne répond.
+    Valeurs et degré de danger : LINDAS (OFEV, officiel) ; si LINDAS ne répond pas : relais existenz.ch des mêmes mesures OFEV (sans degré de danger).
+    Coordonnées et cours d'eau des stations : existenz.ch (métadonnées des stations OFEV), gardées 30 jours."""
     meta = lit('suisse_stations.json')
     if not meta or (NOW - dt.datetime.fromisoformat(meta['le'])).days > 30 or len(meta.get('st') or {}) < 100:
-        sta = sparql('SELECT ?s ?p ?v WHERE { ?s ?p ?v . FILTER(STRSTARTS(STR(?s), "https://environment.ld.admin.ch/foen/hydro/station/")) }', 45)
-        M = {}
-        for b in sta or []:
-            M.setdefault(b['s']['value'].rsplit('/', 1)[-1], {}).setdefault(b['p']['value'].rsplit('/', 1)[-1].split('#')[-1], b['v']['value'])
-        if M: log('  lindas : exemple de station', list(M.items())[0])
-        # coordonnées et cours d'eau : LINDAS d'abord, sinon le relais existenz.ch (mêmes stations OFEV)
         ex = get('https://api.existenz.ch/apiv1/hydro/locations', timeout=60, essais=2) or {}
-        for k, d in ((ex.get('payload') or {}).items()):
-            d = d.get('details') or {}; m = M.setdefault(k, {})
-            m.setdefault('_lat', d.get('lat')); m.setdefault('_lon', d.get('lon')); m.setdefault('_eau', d.get('water-body-name')); m.setdefault('_lieu', d.get('name')); m.setdefault('_type', d.get('water-body-type'))
-        meta = dict(le=NOW.isoformat(), st=M); ecrit('suisse_stations.json', meta)
-    M = meta['st']; out = {}
+        M = {k: dict(_lat=(d.get('details') or {}).get('lat'), _lon=(d.get('details') or {}).get('lon'), _eau=(d.get('details') or {}).get('water-body-name'),
+                     _lieu=(d.get('details') or {}).get('name'), _type=(d.get('details') or {}).get('water-body-type')) for k, d in (ex.get('payload') or {}).items()}
+        if len(M) >= 100: meta = dict(le=NOW.isoformat(), st=M); ecrit('suisse_stations.json', meta)
+    if not meta: log('  suisse : pas de liste des stations'); return None
+    M = meta['st']; out = {}; src = 'OFEV (LINDAS)'
     def num(x):
         try: return float(x)
         except Exception: return None
+    O = {}
+    obs = sparql('SELECT ?o ?p ?v WHERE { ?o a <https://cube.link/Observation> ; ?p ?v . '
+                 'FILTER(STRSTARTS(STR(?o), "https://environment.ld.admin.ch/foen/hydro/")) }', 90)
+    for b in obs or []:
+        d = O.setdefault(b['o']['value'], {}); d[b['p']['value'].rsplit('/', 1)[-1].split('#')[-1]] = b['v']['value']; d['_lac'] = '/lake/' in b['o']['value']
+    if not O:
+        j = get('https://api.existenz.ch/apiv1/hydro/latest', timeout=60, essais=2) or {}
+        for x in j.get('payload') or []:
+            d = O.setdefault('ex/' + str(x.get('loc')), {'station': str(x.get('loc'))})
+            if x.get('par') == 'height': d['waterLevel'] = x.get('val')
+            if x.get('par') == 'flow': d['discharge'] = x.get('val')
+            if x.get('timestamp'): d['measurementTime'] = dt.datetime.fromtimestamp(int(x['timestamp']), dt.timezone.utc).isoformat()
+        src = 'OFEV (relais existenz.ch)'
+        if O: log(f'  suisse : LINDAS muet, {len(O)} stations lues sur le relais existenz.ch')
     for o, d in O.items():
         sid = (d.get('station') or '').rsplit('/', 1)[-1] or o.rsplit('/', 1)[-1]
         m = M.get(sid) or {}
-        la = num(m.get('latitude') or m.get('_lat')); lo = num(m.get('longitude') or m.get('_lon'))
-        if la is None or lo is None:
-            g = next((v for k, v in m.items() if 'POINT' in str(v)), None)
-            if g:
-                xy_ = re.findall(r'[-\d.]+', g.split('POINT')[-1])
-                if len(xy_) >= 2: lo, la = float(xy_[0]), float(xy_[1])
+        la, lo = num(m.get('_lat')), num(m.get('_lon'))
         if la is None or lo is None: continue
-        t = d.get('measurementTime')
-        try: t = dt.datetime.fromisoformat(t).astimezone(dt.timezone.utc)
+        try: t = dt.datetime.fromisoformat(str(d.get('measurementTime'))).astimezone(dt.timezone.utc)
         except Exception: continue
-        lac = '/lake/' in o or m.get('_type') == 'lake'
-        e = out.setdefault('CH' + sid, dict(n=m.get('name') or m.get('_lieu') or sid, r=m.get('_eau') or m.get('waterBodyName'), l=m.get('_lieu') or m.get('name') or '', la=round(la, 5), lo=round(lo, 5), lac=lac))
+        e = out.setdefault('CH' + sid, dict(n=m.get('_lieu') or sid, r=m.get('_eau'), l=m.get('_lieu') or '', la=round(la, 5), lo=round(lo, 5), lac=d.get('_lac') or m.get('_type') == 'lake'))
         for k, cle in (('waterLevel', 'h'), ('discharge', 'q'), ('dangerLevel', 'danger')):
             v = num(d.get(k))
             if v is not None: e[cle] = int(v) if cle == 'danger' else round(v, 3)
         e['t'] = t
-    log(f'  suisse : {len(out)} stations OFEV avec une mesure ({sum(1 for e in out.values() if e.get("danger", 0) >= 2)} en danger 2 ou plus)')
+    SUISSE_SRC[0] = src
+    log(f'  suisse : {len(out)} stations OFEV avec une mesure ({sum(1 for e in out.values() if e.get("danger", 0) >= 2)} en danger 2 ou plus) — {src}')
     return out or None
+SUISSE_SRC = ['OFEV (LINDAS)']
 def suisse_series(CH):
     """la source suisse ne donne que la dernière mesure : les séries sont faites des mesures gardées à chaque passage (environ toutes les 3 h)"""
     C = series_cache_ch = lit('series_ch.json') or {}
@@ -957,7 +956,7 @@ def main():
                     for x in sorted(fr_, key=lambda x: -x['dh24'])[:12] if x['dh24'] > 0 and LON0 <= x['lo'] <= LON1 and LAT0 <= x['la'] <= LAT1] if fr_ else None
     nfr = sum(1 for v in (SER or {}).values() if v.get('t') or v.get('tq'))
     J['etat'] = dict(vigicrues=dict(ok=vig is not None, maj=VIG_META.get('maj'), reprise=VIG_META.get('reprise')),
-                     hubeau=dict(ok=SER is not None, stations=nfr), ofev=dict(ok=CH is not None, stations=len(CH or {})),
+                     hubeau=dict(ok=SER is not None, stations=nfr), ofev=dict(ok=CH is not None, stations=len(CH or {}), source=SUISSE_SRC[0] if CH else None),
                      previsions=dict(stations=len(PREV), stations_prevision=sum(1 for f in F.values() if f.get('prev'))))
     J['zones'] = zones
     J['couverture'] = dict(texte='Mesures des rivières : France métropolitaine, Corse et départements d’outre-mer (Hub’Eau), Suisse (OFEV). Vigilance crues : France métropolitaine et Corse (Vigicrues). '
