@@ -94,7 +94,7 @@
 .cr-row{display:flex;gap:16px;align-items:flex-start}.cr-row>.cr-l{flex:1.45;min-width:0}.cr-row>.cr-r{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
 @media (max-width:899px){.cr-row{flex-direction:column;gap:14px}.cr-row>*{width:100%;box-sizing:border-box}.cr-tw .st-tab{min-width:620px}.cr-tw .st-tab th,.cr-tw .st-tab td{padding-right:8px}}
 /* haut de page immersif : carte plein cadre, titre posé dessus, fiche à droite (tiroir sur mobile) */
-.cr3{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0D1B2E;color:#fff}.cr3-map{position:relative;overflow:hidden;background:#0D1B2E}
+.cr3{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0D1B2E;color:#fff}.cr3-map{position:relative;overflow:hidden;background:#0D1B2E}.cr3-m .cr3-map{transition:height .3s ease}@media (prefers-reduced-motion:reduce){.cr3-m .cr3-map{transition:none}}
 .cr3-map>img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}.cr3-map>svg{position:absolute;left:0;top:0;display:block}
 .cr3-gr{position:absolute;left:0;right:0;top:0;height:300px;background:linear-gradient(180deg,rgba(8,16,33,.94) 0%,rgba(8,16,33,.8) 36%,rgba(8,16,33,.38) 70%,rgba(8,16,33,0));pointer-events:none;z-index:1}
 .cr3-ti h1{margin:0;color:#fff;font-size:40px;line-height:1.05;letter-spacing:-.02em}.cr3-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
@@ -430,7 +430,14 @@
     const CK = [['vigilance', 'Vigilance crues', VG], ['nappes', 'Nappes', N], ['restrictions', 'Restrictions d’eau', RS]].filter(x => x[2].carte), cur = CK.find(x => x[0] === ck) || CK[0] || [], C = cur[2] || {}, k = cur[0];
     const lay = !zone && CK.length > 1;
     // téléphone : la carte prend tout l'écran sous l'en-tête, moins le haut de la fiche ; ordinateur : tout l'écran sous l'en-tête
-    const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(580, innerHeight - hh)));
+    const Hm0 = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(580, innerHeight - hh)));
+    // téléphone, carte de France (retour de Raph, 15/12 : « beaucoup d'espace vide ») : la hauteur suit le contenu. La France (Corse comprise) prend toute la largeur,
+    // le Nord à 10 px sous la ligne du titre ; dessous, 8 px puis les outils (Stations, aide), le ruban et le haut du tiroir (118 px réservés en bas, comme avant).
+    // La vue « ma zone » garde la hauteur pleine ; le passage de l'une à l'autre se fait en douceur (transition de la hauteur)
+    // (petit écran où la pleine largeur ne tient pas en hauteur : la France est réduite juste assez, centrée en largeur)
+    const frM = mob && !zone && !!C.carte, y0M = lib ? lib.y0 : 66, basM = 8 + TIROIR + RUB + 60;   // y0 mesuré : bas du titre + 10 px
+    const wiM = Math.round(Math.min(Wv - 20, (Hm0 - y0M - basM) / (.968 * ratio))), hiM = wiM * ratio;
+    const Hm = frM ? Math.min(Hm0, Math.round(y0M + .968 * hiM + basM)) : Hm0;
     const hautT = lib ? lib.y0 - 10 : mob ? 66 : lay ? 118 : 84;   // place prise en haut par le titre, la réponse et les couches (mesurée, sinon estimée)
     // ce qui est posé sur la carte : [haut, droite, bas, gauche] ; zones libres pour les étiquettes (ni sous le titre, ni sous la fiche, le ruban, les boutons ou le bandeau)
     const mg = mob ? [hautT + 6, 8, TIROIR + RUB + 66, 8] : [hautT + 6, pan + 24, 58, gx];
@@ -461,7 +468,7 @@
       // la carte de France (image du calcul), posée dans la place libre ; repères (tronçons en couleur, montées, ville) avec étiquettes placées sans chevauchement
       // la France entière, la plus grande possible, dans la place vraiment libre (mesurée sur le titre, la fiche, les outils et le bandeau) ; avant la mesure, dans les marges prévues
       const bb = J.bbox || BB0, cadreOk = bb.every((x, i) => Math.abs(x - BB0[i]) < 1e-6);   // profil de la côte valable seulement pour le cadre habituel du calcul
-      const pf = lib && placeFr(lib, ratio, mob, cadreOk), L0 = [mg[3], mg[0], Wv - mg[1], Hm - mg[2]], wa = L0[2] - L0[0], ha = L0[3] - L0[1];
+      const pf = frM ? { wi: wiM, hi: Math.round(hiM), li: Math.round((Wv - wiM) / 2), top: Math.round(y0M - .015 * hiM) } : lib && placeFr(lib, ratio, mob, cadreOk), L0 = [mg[3], mg[0], Wv - mg[1], Hm - mg[2]], wa = L0[2] - L0[0], ha = L0[3] - L0[1];
       const wi = pf ? pf.wi : Math.round(Math.min(wa, ha / ratio)), hi = pf ? pf.hi : Math.round(wi * ratio), li = pf ? pf.li : Math.round(L0[0] + (wa - wi) / 2), top = pf ? pf.top : Math.round(L0[1] + (ha - hi) / 2);
       const vx = V ? (V.lo - bb[0]) / (bb[2] - bb[0]) : -1, vy = V ? (bb[3] - V.la) / (bb[3] - bb[1]) : -1;
       const mk = [...(zone && vx > 0 && vx < 1 && vy > 0 && vy < 1 ? [{ x: vx, y: vy, c: '#FFD45A', t: V.n, n: V.n }] : []),
