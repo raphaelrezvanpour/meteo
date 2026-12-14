@@ -1379,7 +1379,8 @@ function NavD({ c, vh = 'ville-' + c.id, base, hash, setL }) {
     <a href="#alertes" aria-current=${cur(base === 'alertes')}>Alertes</a></nav>`;
 }
 // bas de l'accueil : raccourcis des cartes, puis la nouvelle du jour de chaque page de suivi (chargée quand on approche)
-const UNE_DE = (id, j) => { try { return id === 'banquise' ? j.poles.N.une : id === 'neige' ? j.hemis.N.une : id === 'marees' || id === 'ciel' ? j.titre : j.une && j.une.titre; } catch { return null; } };
+// cyclones : la une suit le monde entier (calcul) ; si le calcul a plus de 18 h, on ne la montre pas (une liste périmée pourrait dire « aucun cyclone » à tort)
+const UNE_DE = (id, j) => { try { if (id === 'cyclones' && j.maj && Date.now() - Date.parse(j.maj) > 18 * 36e5) return null; return id === 'banquise' ? j.poles.N.une : id === 'neige' ? j.hemis.N.une : id === 'marees' || id === 'ciel' ? j.titre : j.une && j.une.titre; } catch { return null; } };
 const UNE_ORDRE = ['crues', 'feux', 'cyclones', 'seismes', 'oceans', 'vagues', 'marees', 'banquise', 'neige', 'aurores', 'ciel', 'pollens', 'sable', 'planete'];
 /* jour.json des pages de suivi : UNE copie par page, partagée par la page elle-même, les nouvelles de l'accueil et le bas de la page ville
    (même fichier, même instant : la une ne peut plus dire « aucun cyclone » quand la page en montre trois). Relu au bout de 10 min, et à chaque
@@ -1939,7 +1940,7 @@ const JUR = {
     ['Pages de suivi', [
       ['•', 'Crues et rivières : Vigicrues (ministère de la Transition écologique), Hub’Eau (SCHAPI, BRGM), VigiEau ; départements : france-geojson (IGN, Insee).'],
       ['•', 'Feux de forêt : NASA FIRMS (VIIRS), EFFIS et GWIS (Copernicus, Commission européenne), danger calculé avec Open-Meteo.'],
-      ['•', 'Cyclones : GDACS (Commission européenne et ONU), NHC et IBTrACS (NOAA).'],
+      ['•', 'Cyclones : GDACS (Commission européenne et ONU), JTWC, NHC et IBTrACS (NOAA).'],
       ['•', 'Séismes et volcans : USGS, RéNaSS et BCSF (EOST, Université de Strasbourg, CNRS), EMSC, Smithsonian Institution (Global Volcanism Program).'],
       ['•', 'Océans : NOAA OISST v2.1, Climate Reanalyzer (Université du Maine). Vagues : NOAA GFS-Wave, Open-Meteo (Météo-France MFWAM, ECMWF WAM, DWD). Marées : constantes TICON-3 (DGFI-TUM, CC BY 4.0) d’après GESLA-3 et REFMAR/SHOM.'],
       ['•', 'Banquise : NSIDC Sea Ice Index. Enneigement : NOAA/NSIDC IMS, Rutgers University Global Snow Lab.'],

@@ -1,7 +1,10 @@
 """Cyclones tropicaux : données pour la page « Suivi des cyclones » d'Embellie.
 
 Sources (sans clé) :
-- systèmes actifs : GDACS (tous les bassins, données JTWC et NOAA) et NHC (CurrentStorms.json : Atlantique et Pacifique nord-est, avec cône de prévision) ;
+- systèmes actifs : GDACS (tous les bassins ; fichier « datareport » de chaque épisode : positions passées et prévues avec leur vent, d'après le JTWC
+  ou le centre régional), NHC (CurrentStorms.json : Atlantique et Pacifique nord-est, prévision officielle et cône) et JTWC (avis « FINAL WARNING ») ;
+- un système n'est plus « actif » quand la source le clôt (GDACS iscurrent=false, dernier avis JTWC, plus dans la liste du NHC, devenu post-tropical)
+  ou quand son dernier avis a plus de SILENCE_H heures : il passe alors dans « récemment terminés » pendant RECENT_J jours ;
 - historique et saison en cours : IBTrACS v04r01 (NOAA NCEI) : fichier « since1980 » résumé une fois par semaine (cache), « last3years » et « ACTIVE » à chaque passage ;
 - énergie cumulée (ACE) : somme des carrés des vents maximaux (nœuds, 1 min) toutes les 6 h tant que le système est tropical et ≥ 35 nœuds, × 10⁻⁴.
 
@@ -51,15 +54,19 @@ def _get(url, timeout=120, essais=3, stream=False):
 # ====================================================================== bassins, saisons, catégories
 # bbox = [lon_min, lat_min, lon_max, lat_max] (équirectangulaire ; lon_max > 180 pour le Pacifique sud)
 BASSINS = {
-    'atl_nord': dict(nom='Atlantique Nord', sous='Antilles, Guyane, Saint-Pierre-et-Miquelon', sud=False, type='ouragan', types='ouragans', periode='du 1er juin au 30 novembre', mois=range(6, 12), bbox=[-100, 5, -10, 50]),
-    'pac_ne': dict(nom='Pacifique Nord-Est', sous='Mexique, Hawaï, Clipperton', sud=False, type='ouragan', types='ouragans', periode='du 15 mai au 30 novembre', mois=range(5, 12), bbox=[-165, 0, -80, 35]),
-    'pac_no': dict(nom='Pacifique Nord-Ouest', sous='Philippines, Chine, Japon', sud=False, type='typhon', types='typhons', periode='toute l’année, surtout de juillet à octobre', mois=range(1, 13), bbox=[100, 0, 180, 45]),
-    'indien_nord': dict(nom='Océan Indien Nord', sous='Inde, Bangladesh, Oman', sud=False, type='cyclone', types='cyclones', periode='d’avril à juin et d’octobre à décembre', mois=[4, 5, 6, 10, 11, 12], bbox=[40, 0, 100, 30]),
-    'indien_so': dict(nom='Sud-Ouest de l’océan Indien', sous='La Réunion, Mayotte, Madagascar', sud=True, type='cyclone', types='cyclones', periode='du 15 novembre au 30 avril', mois=[11, 12, 1, 2, 3, 4], bbox=[25, -40, 95, 0]),
-    'australie': dict(nom='Région australienne', sous='Australie, Indonésie', sud=True, type='cyclone', types='cyclones', periode='de novembre à avril', mois=[11, 12, 1, 2, 3, 4], bbox=[90, -40, 165, 0]),
-    'pac_sud': dict(nom='Pacifique Sud', sous='Nouvelle-Calédonie, Wallis-et-Futuna, Polynésie', sud=True, type='cyclone', types='cyclones', periode='de novembre à avril', mois=[11, 12, 1, 2, 3, 4], bbox=[150, -40, 235, 0]),
+    'atl_nord': dict(nom='Atlantique Nord', sous='Caraïbes, golfe du Mexique, États-Unis', centre='NHC (Miami)', sud=False, type='ouragan', types='ouragans', periode='du 1er juin au 30 novembre', mois=range(6, 12), bbox=[-100, 5, -10, 50]),
+    'pac_ne': dict(nom='Pacifique Nord-Est', sous='Mexique, Amérique centrale, Hawaï', centre='NHC (Miami) et CPHC (Honolulu)', sud=False, type='ouragan', types='ouragans', periode='du 15 mai au 30 novembre', mois=range(5, 12), bbox=[-165, 0, -80, 35]),
+    'pac_no': dict(nom='Pacifique Nord-Ouest', sous='Philippines, Chine, Japon, Viêt Nam', centre='JMA (Tokyo)', sud=False, type='typhon', types='typhons', periode='toute l’année, surtout de juillet à octobre', mois=range(1, 13), bbox=[100, 0, 180, 45]),
+    'indien_nord': dict(nom='Océan Indien Nord', sous='Inde, Bangladesh, Birmanie, Oman', centre='IMD (New Delhi)', sud=False, type='cyclone', types='cyclones', periode='d’avril à juin et d’octobre à décembre', mois=[4, 5, 6, 10, 11, 12], bbox=[40, 0, 100, 30]),
+    'indien_so': dict(nom='Sud-Ouest de l’océan Indien', sous='Madagascar, Mozambique, Mascareignes', centre='Météo-France La Réunion', sud=True, type='cyclone', types='cyclones', periode='du 15 novembre au 30 avril', mois=[11, 12, 1, 2, 3, 4], bbox=[25, -40, 95, 0]),
+    'australie': dict(nom='Région australienne', sous='Australie, Indonésie, Timor', centre='Bureau of Meteorology (Australie)', sud=True, type='cyclone', types='cyclones', periode='de novembre à avril', mois=[11, 12, 1, 2, 3, 4], bbox=[90, -40, 165, 0]),
+    'pac_sud': dict(nom='Pacifique Sud', sous='Fidji, Vanuatu, Tonga, Nouvelle-Calédonie, Polynésie', centre='FMS (Nadi, Fidji)', sud=True, type='cyclone', types='cyclones', periode='de novembre à avril', mois=[11, 12, 1, 2, 3, 4], bbox=[150, -40, 235, 0]),
 }
 BBOX_MONDE = [-180, -50, 180, 55]
+# règle « sans nouvelles » : les centres publient un avis toutes les 6 h (toutes les 12 h pour le JTWC dans l'hémisphère sud), GDACS le reprend
+# 1 à 3 h plus tard. Au-delà de 24 h sans nouvel avis (au moins un avis de 12 h manqué), le système n'est plus présenté comme actif.
+SILENCE_H = 24
+RECENT_J = 4   # « récemment terminés » : gardés 4 jours après leur dernier avis
 
 def bassin_de(la, lo, ib=None):
     """bassin d'un point (ib = code bassin IBTrACS quand on l'a : sépare bien Atlantique et Pacifique de part et d'autre de l'Amérique centrale)"""
@@ -136,24 +143,6 @@ def dist_km(la1, lo1, la2, lo2):
     p1, p2 = math.radians(la1), math.radians(la2); dp = p2 - p1; dl = math.radians(lo2 - lo1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 6371 * 2 * math.asin(min(1, math.sqrt(a)))
-
-# territoires français (point représentatif, décalage horaire en heures, bassin)
-TERRITOIRES = [
-    ('Guadeloupe', 16.25, -61.58, -4, 'atl_nord'), ('Martinique', 14.64, -61.02, -4, 'atl_nord'), ('Saint-Martin', 18.07, -63.05, -4, 'atl_nord'),
-    ('Saint-Barthélemy', 17.90, -62.83, -4, 'atl_nord'), ('Guyane', 4.92, -52.33, -3, 'atl_nord'), ('Saint-Pierre-et-Miquelon', 46.78, -56.18, -3, 'atl_nord'),
-    ('La Réunion', -21.11, 55.53, 4, 'indien_so'), ('Mayotte', -12.82, 45.15, 3, 'indien_so'), ('Îles Éparses', -17.05, 42.72, 3, 'indien_so'),
-    ('Nouvelle-Calédonie', -21.50, 165.50, 11, 'pac_sud'), ('Wallis-et-Futuna', -13.28, -176.18, 12, 'pac_sud'), ('Tahiti', -17.65, -149.43, -10, 'pac_sud'),
-    ('Marquises', -9.00, -139.50, -9.5, 'pac_sud'), ('Tuamotu', -16.50, -144.00, -10, 'pac_sud'), ('Australes', -23.00, -149.50, -10, 'pac_sud'),
-    ('Clipperton', 10.30, -109.22, -8, 'pac_ne')]
-
-def quand_local(t, decal):
-    """« dimanche soir », « cette nuit »… à l'heure locale du territoire"""
-    tl = t + dt.timedelta(hours=decal); nl = MAINT + dt.timedelta(hours=decal); h = tl.hour
-    moment = 'nuit' if h < 6 else 'matin' if h < 12 else 'après-midi' if h < 18 else 'soir'
-    dj = (tl.date() - nl.date()).days
-    if dj == 0: return {'nuit': 'cette nuit', 'matin': 'ce matin', 'après-midi': 'cet après-midi', 'soir': 'ce soir'}[moment]
-    if dj == 1: return 'la nuit prochaine' if moment == 'nuit' else f'demain {moment}'
-    return f'{JOURS[tl.weekday()]} {moment}'
 
 # ====================================================================== 1. historique IBTrACS
 IB = 'https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/'
@@ -243,7 +232,7 @@ NOMBRES.update({f'TWENTY-{w}': 21 + i for i, w in enumerate('ONE TWO THREE FOUR 
 def parse_t(s):
     if s is None: return None
     s = str(s).strip().replace('Z', '+00:00')
-    for f in (None, '%d/%b/%Y %H:%M:%S', '%Y-%m-%dT%H:%M:%S', '%d %b %Y %H:%M:%S'):
+    for f in (None, '%d/%m/%Y %H:%M:%S', '%d/%b/%Y %H:%M:%S', '%Y-%m-%dT%H:%M:%S', '%d %b %Y %H:%M:%S'):
         try:
             t = dt.datetime.fromisoformat(s) if f is None else dt.datetime.strptime(s[:20], f)
             return t if t.tzinfo else t.replace(tzinfo=UTC)
@@ -255,8 +244,16 @@ def _num(x):
         v = float(str(x).replace(',', '.').split()[0]); return v if np.isfinite(v) else None
     except Exception: return None
 
+def nom_gdacs(p):
+    """« BERTRAND-27 » → « Bertrand » ; « SEVEN-26 » → « n° 7 »"""
+    nom = str(p.get('eventname') or p.get('name') or '').strip()
+    nom = re.sub(r'-\d{2}$', '', nom).strip().title() or None
+    if nom and nom.upper() in NOMBRES: nom = f'n° {NOMBRES[nom.upper()]}'
+    return nom
+
 def gdacs_actifs():
-    """liste des cyclones en cours vus par GDACS, avec leur trajectoire (passée et prévue) quand la géométrie est disponible"""
+    """cyclones vus par GDACS sur 12 jours : ceux en cours et ceux terminés depuis moins de RECENT_J jours (avec leur raison),
+    trajectoire passée et prévue avec le vent de chaque point (fichier « datareport » de l'épisode ; à défaut, géométrie sans vents)"""
     if os.environ.get('CYCLONES_PANNE_GDACS'): raise RuntimeError('panne simulée (CYCLONES_PANNE_GDACS)')   # essai du repli
     if SYNTH: return synth_actifs()
     d1 =MAINT.date() + dt.timedelta(days=1); d0 = d1 - dt.timedelta(days=12)
@@ -269,23 +266,71 @@ def gdacs_actifs():
         try:
             cur = str(p.get('iscurrent', '')).lower() == 'true'
             fin = parse_t(p.get('todate'))
-            if not cur and not (fin and (MAINT - fin).total_seconds() < 18 * 3600): continue
-            sev = p.get('severitydata') or {}
-            v_kmh = _num(sev.get('severity')); unite = str(sev.get('severityunit', 'km/h')).lower()
-            vkt = None if v_kmh is None else (v_kmh if 'kt' in unite or 'knot' in unite else v_kmh / 1.852)
+            if not fin or (MAINT - fin).total_seconds() > RECENT_J * 86400: continue
             co = (f.get('geometry') or {}).get('coordinates') or [None, None]
-            nom = str(p.get('eventname') or p.get('name') or '').strip()
-            nom = re.sub(r'-\d{2}$', '', nom).strip().title() or None
-            if nom and nom.upper() in NOMBRES: nom = f'n° {NOMBRES[nom.upper()]}'
-            a = dict(src='GDACS', id=f'gdacs{p.get("eventid")}', eid=p.get('eventid'), ep=p.get('episodeid'), nom=nom, vkt=vkt, p=None,
-                     la=_num(co[1]), lo=_num(co[0]), t=parse_t(p.get('todate')) or MAINT, alerte=p.get('alertlevel'), pays=pays_fr(p.get('country')),
-                     source=p.get('source'), url=(p.get('url') or {}).get('report'), passe=[], prevu=[], cone=None)
+            nom = nom_gdacs(p)
+            a = dict(src='GDACS', id=f'gdacs{p.get("eventid")}', eid=p.get('eventid'), ep=p.get('episodeid'), nom=nom, nom_src=re.sub(r'-\d{2}$', '', str(p.get('eventname') or '')).strip().upper(),
+                     vkt=None, p=None, la=_num(co[1]), lo=_num(co[0]), t=fin, alerte=p.get('alertlevel'), pays=pays_fr(p.get('country')),
+                     source=p.get('source'), url=(p.get('url') or {}).get('report'), passe=[], prevu=[], cone=None, statut=None, vents=False,
+                     clos=not cur)
+            ok_ = False
+            try:   # fichier de l'épisode : vents passés, actuel et prévus
+                gdacs_datareport(a, _get(f'https://www.gdacs.org/datareport/resources/TC/{a["eid"]}/geojson_{a["eid"]}_{a["ep"]}.geojson', 60, 2).json()); ok_ = True
+            except Exception as e: log('  datareport GDACS', a['nom'], ':', str(e)[:200])
             geo = (p.get('url') or {}).get('geometry')
-            if geo:
+            if not ok_ and geo:
                 try: gdacs_geometrie(a, _get(geo, 60, 2).json())
                 except Exception as e: log('  géométrie GDACS', a['nom'], ':', str(e)[:200])
             out.append(a)
         except Exception as e: log('GDACS événement ignoré :', str(e)[:200])
+    return out
+
+STATUTS = [(r'post-?tropical|extra-?tropical', 'post-tropical'), (r'subtropical', 'subtropical'), (r'remnant|dissipat', 'dissipé')]
+def nature(st):
+    st = str(st or '').lower()
+    return next((v for k, v in STATUTS if re.search(k, st)), None)
+
+def gdacs_datareport(a, G):
+    """fichier datareport d'un épisode GDACS : points « Point_n » (trackdate, windspeed km/h, pressure, stormstatus) et centroïde (vent actuel)"""
+    pts, cones, cen = [], [], {}
+    for f in G.get('features', []):
+        g = f.get('geometry') or {}; pr = f.get('properties') or {}; cls = str(pr.get('Class', ''))
+        if cls == 'Point_Centroid': cen = pr
+        elif g.get('type') == 'Point' and re.fullmatch(r'Point_\d+', cls):
+            t = parse_t(pr.get('trackdate')); v = _num(pr.get('windspeed')); pz = _num(pr.get('pressure'))
+            la, lo = _num(pr.get('latitude')), _num(pr.get('longitude'))
+            if la is None or lo is None: lo, la = g['coordinates'][:2]
+            if t is not None: pts.append(dict(t=t, la=float(la), lo=float(lo), v=None if not v else v / 1.852, p=pz if pz and pz > 800 else None, statut=pr.get('stormstatus'), prevu=None))
+        elif g.get('type') in ('Polygon', 'MultiPolygon') and 'cone' in cls.lower(): cones.append(g)
+    if not pts: raise RuntimeError('aucun point daté')
+    tcur = parse_t(cen.get('todate')) or a['t']
+    pts.sort(key=lambda x: x['t'])
+    for x in pts: x['prevu'] = x['t'] > tcur + dt.timedelta(minutes=30)
+    a['t'] = tcur
+    a['passe'] = [x for x in pts if not x['prevu']]; a['prevu'] = [x for x in pts if x['prevu']]
+    if a['passe']:
+        c = a['passe'][-1]; a['la'], a['lo'] = c['la'], c['lo']; a['p'] = c.get('p'); a['statut'] = c.get('statut')
+    vc = _num(cen.get('current_windspeed'))
+    a['vkt'] = vc / 1.852 if vc else (a['passe'][-1]['v'] if a['passe'] else None)
+    if a['passe'] and a['vkt'] is not None: a['passe'][-1]['v'] = a['vkt']
+    a['statut'] = cen.get('current_stormstatus') or a['statut']
+    a['vents'] = any(x.get('v') for x in a['prevu'])
+    if cones: a['cone'] = cones[0]
+    log(f'  {a["nom"]} : {len(a["passe"])} points passés, {len(a["prevu"])} prévus ({sum(1 for x in a["prevu"] if x.get("v"))} avec vent), cône {"oui" if cones else "non"}, '
+        f'vent actuel {kmh(a["vkt"])} km/h ({a["statut"]}), à jour du {tcur}{" — clos par GDACS" if a.get("clos") else ""}')
+
+def jtwc_finals():
+    """noms des systèmes dont le JTWC vient de publier le dernier avis (« FINAL WARNING ») ; None si le JTWC ne répond pas"""
+    if SYNTH: return set()
+    r = _get('https://www.metoc.navy.mil/jtwc/rss/jtwc.rss', 40, 2); out = set(); n = 0
+    for u in sorted(set(re.findall(r'https?://[^"<>\s\']+?web\.txt', r.text))):
+        if re.search(r'/ab\w+web\.txt$', u): continue   # bulletins généraux (pas un système)
+        try:
+            tx = _get(u, 30, 2).text; n += 1
+            m = re.search(r'TROPICAL (?:CYCLONE|STORM|DEPRESSION)\s+\w+\s+\(([\w-]+)\)', tx)
+            if m and re.search(r'FINAL WARNING', tx): out.add(m.group(1).upper())
+        except Exception as e: log('  JTWC', u[-16:], ':', str(e)[:120])
+    log(f'JTWC : {n} avis lus, dernier avis pour : {", ".join(sorted(out)) or "aucun"}')
     return out
 
 _GDACS_LOG = [0]
@@ -365,12 +410,12 @@ def nhc_actifs():
         try:
             a = dict(src='NHC', id=s.get('id'), nom=(s.get('name') or '').title() or None, vkt=_num(s.get('intensity')), p=_num(s.get('pressure')),
                      la=_num(s.get('latitudeNumeric')), lo=_num(s.get('longitudeNumeric')), t=parse_t(s.get('lastUpdate')) or MAINT,
-                     classe=s.get('classification'), dep=(s.get('movementDir'), s.get('movementSpeed')), passe=[], prevu=[], cone=None, alerte=None, pays=None,
+                     classe=s.get('classification'), statut=s.get('classification'), clos=False, source='NHC', dep=(s.get('movementDir'), s.get('movementSpeed')), passe=[], prevu=[], cone=None, alerte=None, pays=None,
                      url=(s.get('publicAdvisory') or {}).get('url'))
             ft = (s.get('forecastTrack') or {}).get('zipFile'); tc = (s.get('trackCone') or {}).get('zipFile')
             bt = (s.get('bestTrack') or {}).get('zipFile') if isinstance(s.get('bestTrack'), dict) else None
             if ft:
-                try: a['prevu'] = [x for x in shp_points(_get(ft, 60, 2).content) if x['t'] is None or x['t'] > a['t'] + dt.timedelta(hours=1)]
+                try: a['prevu'] = [x for x in shp_points(_get(ft, 60, 2).content) if x['t'] is not None and x['t'] > a['t'] + dt.timedelta(hours=1)]
                 except Exception as e: log('  prévision NHC', a['nom'], ':', str(e)[:200])
             if tc:
                 try: a['cone'] = shp_polygone(_get(tc, 60, 2).content)
@@ -469,17 +514,53 @@ def synth_actifs():
     t = MAINT
     def piste(la, lo, dla, dlo, v0, dv, n, prevu):
         return [dict(t=t + dt.timedelta(hours=(h if prevu else -h)), la=la + dla * h / 6, lo=lo + dlo * h / 6, v=max(20, v0 + dv * h / 6), prevu=prevu) for h in (range(6, n, 6) if prevu else range(n, -1, -6))]
-    a = dict(src='GDACS', id='gdacs1001', eid=1001, nom='Belna', vkt=95, p=965, la=-16.5, lo=60.0, t=t, alerte='Orange', pays='Réunion, Maurice', passe=piste(-16.5, 60.0, .35, .9, 95, -4, 96, False),
+    a = dict(src='GDACS', source='JTWC', clos=False, statut=None, nom_src='BELNA', id='gdacs1001', eid=1001, nom='Belna', vkt=95, p=965, la=-16.5, lo=60.0, t=t, alerte='Orange', pays='Réunion, Maurice', passe=piste(-16.5, 60.0, .35, .9, 95, -4, 96, False),
              prevu=piste(-16.5, 60.0, -.55, -.55, 95, 3, 120, True), cone=None, url=None)
     a['passe'].sort(key=lambda x: x['t'])
-    b = dict(src='GDACS', id='gdacs1002', eid=1002, nom='Hagupit', vkt=140, p=915, la=13.0, lo=131.0, t=t, alerte='Red', pays='Philippines', passe=piste(13.0, 131.0, -.1, .8, 140, -5, 120, False),
+    b = dict(src='GDACS', source='JTWC', clos=False, statut=None, nom_src='HAGUPIT', id='gdacs1002', eid=1002, nom='Hagupit', vkt=140, p=915, la=13.0, lo=131.0, t=t, alerte='Red', pays='Philippines', passe=piste(13.0, 131.0, -.1, .8, 140, -5, 120, False),
              prevu=piste(13.0, 131.0, .15, -.8, 140, -4, 96, True), cone=None, url=None)
     b['passe'].sort(key=lambda x: x['t'])
     return [a, b]
 
+# ---------------------------------------------------------------------- essai : réponses brutes des sources (CYCLONES_BRUT=1, jamais en production)
+def garde_brut():
+    """copie dans <sortie>/brut/ ce que répondent les sources (GDACS, JTWC, NHC, IBTrACS ACTIVE) : pour vérifier le calcul hors de GitHub"""
+    D = os.path.join(SORTIE, 'brut'); os.makedirs(D, exist_ok=True)
+    def sauve(nom, url, timeout=60):
+        try:
+            r = SES.get(url, timeout=timeout); open(os.path.join(D, nom), 'wb').write(r.content); log(f'  brut {nom} : HTTP {r.status_code}, {len(r.content)} o'); return r
+        except Exception as e: log(f'  brut {nom} : {str(e)[:200]}'); return None
+    d1 = MAINT.date() + dt.timedelta(days=1); d0 = d1 - dt.timedelta(days=12)
+    r = sauve('gdacs_liste.json', f'{GDACS}events/geteventlist/SEARCH?eventlist=TC&fromDate={d0}&toDate={d1}&alertlevel=Green;Orange;Red', 90)
+    try:
+        for f in r.json().get('features', []):
+            p = f.get('properties', {}); e, ep = p.get('eventid'), p.get('episodeid')
+            geo = (p.get('url') or {}).get('geometry')
+            if geo: sauve(f'gdacs_geo_{e}_{ep}.json', geo)
+            sauve(f'gdacs_trk_{e}_{ep}.geojson', f'https://www.gdacs.org/datareport/resources/TC/{e}/geojson_{e}_{ep}.geojson')
+    except Exception as ex: log('  brut GDACS :', str(ex)[:200])
+    r = sauve('jtwc_rss.xml', 'https://www.metoc.navy.mil/jtwc/rss/jtwc.rss')
+    try:
+        for u in sorted(set(re.findall(r'https?://[^"<>\s]+?web\.txt', r.text if r is not None else ''))): sauve('jtwc_' + u.rsplit('/', 1)[-1], u)
+    except Exception as ex: log('  brut JTWC :', str(ex)[:200])
+    sauve('nhc_CurrentStorms.json', 'https://www.nhc.noaa.gov/CurrentStorms.json')
+    sauve('ibtracs_ACTIVE.csv', IB + 'ibtracs.ACTIVE.list.v04r01.csv', 120)
+if os.environ.get('CYCLONES_BRUT') and not SYNTH:
+    try: garde_brut()
+    except Exception as e: log('brut :', e)
+
 # ====================================================================== 3. calculs
 JOUR = dict(date=MAINT.date().isoformat(), maj=MAINT.strftime('%Y-%m-%dT%H:%MZ'))
-H = None; ACT = []; COUR = {}; TEMP = []; ERREURS = []
+H = None; ACT = []; FINIS = []; TOUS = []; FIN_JTWC = None; COUR = {}; TEMP = []; ERREURS = []
+RAISONS = {'source': 'suivi clos par la source (GDACS)', 'final': 'dernier avis publié par le JTWC', 'plus_tropical': 'n’est plus un système tropical',
+           'silence': f'aucun nouvel avis depuis plus de {SILENCE_H}{NB}h', 'liste': 'n’est plus dans la liste des systèmes en cours'}
+def raison_fin(a):
+    """pourquoi un système n'est plus actif (None s'il l'est) : clos par la source, dernier avis JTWC, devenu post-tropical, ou plus de SILENCE_H h sans avis"""
+    if a.get('clos'): return 'source'
+    if FIN_JTWC and a.get('nom_src') and a['nom_src'] in FIN_JTWC: return 'final'
+    if nature(a.get('statut')) in ('post-tropical', 'dissipé'): return 'plus_tropical'
+    if (MAINT - a['t']).total_seconds() > SILENCE_H * 3600: return 'silence'
+    return None
 try: H = historique()
 except Exception as e: log('historique :', e); traceback.print_exc(); ERREURS.append('historique')
 
@@ -504,8 +585,19 @@ try:
     gd = []
     try: gd = gdacs_actifs()
     except Exception as e: log('GDACS :', str(e)[:300]); ERREURS.append('gdacs')
-    ACT = fusionne(nhc, gd)
+    try: FIN_JTWC = jtwc_finals()
+    except Exception as e: log('JTWC :', str(e)[:200])
+    TOUS = fusionne(nhc, gd)
+    FINIS_C = lit_json('finis.json', {})   # systèmes déjà déclarés terminés par leur source : ils le restent tant qu'aucun avis plus récent n'arrive
+    for a in TOUS:
+        r = raison_fin(a); c = FINIS_C.get(a['id']); tt = a['t'].strftime('%Y-%m-%dT%H:%MZ')
+        if r is None and c and c[1] >= tt: r = c[0]
+        if r in ('source', 'final', 'plus_tropical'): FINIS_C[a['id']] = [r, tt]
+        a['fini'] = r
+    ecrit_json('finis.json', {k: v for k, v in FINIS_C.items() if (MAINT - dt.datetime.strptime(v[1], '%Y-%m-%dT%H:%MZ').replace(tzinfo=UTC)).days < 30})
+    ACT = [a for a in TOUS if not a['fini']]; FINIS = [a for a in TOUS if a['fini']]
     log(f'systèmes actifs : {len(ACT)} — ' + ', '.join(f'{a["nom"]} ({a["b"]}, {a["vkt"] and round(a["vkt"])} kt)' for a in ACT))
+    log(f'récemment terminés : {len(FINIS)} — ' + ', '.join(f'{a["nom"]} ({a["fini"]}, dernier avis {a["t"]:%d/%m %H:%M} UTC)' for a in FINIS))
 except Exception as e: log('actifs :', e); traceback.print_exc(); ERREURS.append('actifs')
 
 # GDACS (tous les bassins) injoignable : on ne publie pas « aucun cyclone ». Si la publication précédente a moins de 24 h,
@@ -524,13 +616,13 @@ if ACT_INCONNUS:
 
 # relevés maison : chaque système actif, gardé 400 jours (complète IBTrACS, mis à jour avec retard)
 PISTES = lit_json('pistes.json', {})
-for a in ACT:
+for a in TOUS:
     try: vents_ibtracs(a)
     except Exception as e: log('vents', a.get('nom'), ':', e)
-for a in ACT:
+for a in TOUS:
     p = PISTES.setdefault(a['id'], dict(nom=a['nom'], b=a['b'], pts={}))
     p['nom'] = a['nom'] or p['nom']; p['b'] = a['b'] or p['b']
-    for x in a['passe'] + [dict(t=a['t'], la=a['la'], lo=a['lo'], v=a['vkt'])]:
+    for x in a['passe'] + ([dict(t=a['t'], la=a['la'], lo=a['lo'], v=a['vkt'])] if a['vkt'] is not None else []):
         if x.get('t') and x.get('v') is not None and x['t'] <= MAINT + dt.timedelta(hours=1):
             p['pts'][x['t'].strftime('%Y-%m-%dT%H:%MZ')] = [round(x['la'], 2), round(x['lo'], 2), round(x['v'], 1)]
 PISTES = {k: v for k, v in PISTES.items() if v['pts'] and (MAINT - dt.datetime.strptime(max(v['pts']), '%Y-%m-%dT%H:%MZ').replace(tzinfo=UTC)).days < 400}
@@ -621,44 +713,20 @@ for b in list(BASSINS) + ['monde']:
     try: STATS[b] = stats_bassin(b)
     except Exception as e: log('statistiques', b, ':', e); traceback.print_exc()
 
-# ---------------------------------------------------------------------- menaces sur l'outre-mer
-def point_dans(poly, la, lo):
-    try:
-        ring = poly['coordinates'][0] if poly['type'] == 'Polygon' else poly['coordinates'][0][0]
-        x, y, dedans = lo, la, False
-        for i in range(len(ring)):
-            x1, y1 = ring[i - 1][:2]; x2, y2 = ring[i][:2]
-            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1 + 1e-12) + x1: dedans = not dedans
-        return dedans
-    except Exception: return False
-
-def menaces(a):
-    """territoires français à moins de 600 km de la trajectoire prévue (heure du passage au plus près)"""
-    traj = [dict(t=a['t'], la=a['la'], lo=a['lo'], v=a['vkt'])] + [x for x in a['prevu'] if x.get('t')]
-    fine = []
-    for p, q in zip(traj, traj[1:]):
-        n = max(1, int((q['t'] - p['t']).total_seconds() // 3600))
-        dlo = ((q['lo'] - p['lo'] + 180) % 360) - 180
-        for k in range(n):
-            f = k / n; fine.append((p['t'] + (q['t'] - p['t']) * f, p['la'] + (q['la'] - p['la']) * f, p['lo'] + dlo * f,
-                                   (p['v'] if p['v'] is not None else a['vkt']) if q['v'] is None else (p['v'] or q['v']) * (1 - f) + q['v'] * f))
-    if traj: fine.append((traj[-1]['t'], traj[-1]['la'], traj[-1]['lo'], traj[-1]['v'] or a['vkt']))
+# ---------------------------------------------------------------------- déplacement et évolution prévue de l'intensité
+def echeances(a, hs=(12, 24, 36, 48, 72, 96, 120)):
+    """intensité prévue par la source à +h heures de l'avis (point prévu à moins de 3 h de l'échéance, avec un vent) ; rien n'est interpolé"""
     out = []
-    for nom, la, lo, dec, bt in TERRITOIRES:
-        if not fine: break
-        d, t, pla, plo, v = min((dist_km(la, lo, y, x), t, y, x, v) for t, y, x, v in fine)
-        dans_cone = a.get('cone') and point_dans(a['cone'], la, lo)
-        if d > 600 and not dans_cone: continue
-        niv = 'fort' if d < 150 else 'possible' if d < 300 or dans_cone else 'surveiller'
-        c = cap(la, lo, pla, plo); cote = DIRS8[int((c + 22.5) // 45) % 8]
-        out.append(dict(territoire=nom, dist_km=int(round(d / 10) * 10), cote=cote, t=t.strftime('%Y-%m-%dT%H:%MZ'), quand=quand_local(t, dec), niveau=niv,
-                        vent_kmh=kmh(v), maintenant=(t - MAINT).total_seconds() < 3 * 3600))
-    return sorted(out, key=lambda m: m['dist_km'])
+    for h in hs:
+        cible = a['t'] + dt.timedelta(hours=h)
+        c = [x for x in a['prevu'] if x.get('v') and x.get('t') and abs((x['t'] - cible).total_seconds()) <= 3 * 3600]
+        if c:
+            x = min(c, key=lambda x: abs((x['t'] - cible).total_seconds()))
+            if not out or out[-1][1] is not x: out.append((h, x))
+    return out
 
-for a in ACT:
-    try:
-        a['menaces'] = menaces(a)
-    except Exception as e: log('menaces', a['nom'], ':', e); a['menaces'] = []
+for a in ACT + FINIS:
+    a['evol'] = echeances(a) if a in ACT else []
     try:   # déplacement : NHC le donne ; sinon les deux derniers points connus
         if a.get('dep') and a['dep'][0] is not None:
             a['dep_txt'] = (DIRS[int((float(a['dep'][0]) + 11.25) // 22.5) % 16], kmh(_num(a['dep'][1])))
@@ -673,7 +741,7 @@ for a in ACT:
                 a['dep_txt'] = (DIRS[int((cap(a['la'], a['lo'], q['la'], q['lo']) + 11.25) // 22.5) % 16], int(round(dist_km(a['la'], a['lo'], q['la'], q['lo']) / h_)))
             else: a['dep_txt'] = None
     except Exception: a['dep_txt'] = None
-    a['vmax_prevu'] = max([x['v'] for x in a['prevu'] if x.get('v')] or [a['vkt'] or 0])
+    a['vmax_prevu'] = max([x['v'] for x in a['prevu'] if x.get('v')] or [None]) if any(x.get('v') for x in a['prevu']) else None
 
 # ====================================================================== 4. cartes
 def hexrgb(h): return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float) / 255
@@ -730,9 +798,13 @@ def dessine(nom, bbox, W, aspect=True, q=84, ss=2):
                 x0, y0 = P(p['la'], p['lo']); x1, y1 = P(q_['la'], q_['lo']); L = math.hypot(x1 - x0, y1 - y0); n = max(1, int(L / (7 * e)))
                 for k in range(0, n, 2):
                     d.line([(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n), (x0 + (x1 - x0) * min(n, k + 1) / n, y0 + (y1 - y0) * min(n, k + 1) / n)], fill=(255, 255, 255, 230), width=int(2 * e))
-            for x in prev[1:]:
-                xx, yy = P(x['la'], x['lo']); r = 2.6 * e
-                d.ellipse([xx - r, yy - r, xx + r, yy + r], fill=(255, 255, 255, 0), outline=(255, 255, 255, 230), width=int(1.2 * e))
+            for x in prev[1:]:   # points prévus : couleur et taille selon l'intensité prévue par la source (cercle vide si elle ne la donne pas)
+                xx, yy = P(x['la'], x['lo'])
+                if x.get('v') is not None:
+                    k = categorie(x['v']); r = (2.4 + .5 * (k + 1)) * e
+                    d.ellipse([xx - r, yy - r, xx + r, yy + r], fill=CAT_COUL[k], outline=(255, 255, 255, 235), width=max(1, int(.9 * e)))
+                else:
+                    r = 2.6 * e; d.ellipse([xx - r, yy - r, xx + r, yy + r], fill=(255, 255, 255, 0), outline=(255, 255, 255, 230), width=int(1.2 * e))
             xx, yy = P(a['la'], a['lo']); r = 7 * e; c = CAT_COUL[categorie(a['vkt']) if a['vkt'] is not None else 0]
             d.ellipse([xx - r * 1.9, yy - r * 1.9, xx + r * 1.9, yy + r * 1.9], fill=(255, 255, 255, 40))
             d.ellipse([xx - r, yy - r, xx + r, yy + r], fill=c, outline=(255, 255, 255, 255), width=int(1.6 * e))
@@ -744,10 +816,6 @@ def dessine(nom, bbox, W, aspect=True, q=84, ss=2):
                     pts.append((xx + rr * math.cos(ang), yy - rr * math.sin(ang)))
                 d.line(pts, fill=c, width=int(2.2 * e))
         except Exception as ex: log('  dessin', a.get('nom'), ':', ex)
-    for nom_, la, lo, dec, bt in TERRITOIRES:   # territoires : petit losange discret (les noms sont posés par la page)
-        xx, yy = P(la, lo)
-        if 0 <= xx <= W * ss and 0 <= yy <= Hh * ss:
-            r = 3.2 * e; d.polygon([(xx, yy - r), (xx + r, yy), (xx, yy + r), (xx - r, yy)], fill=(255, 200, 90, 235), outline=(20, 30, 50, 255))
     big = Image.alpha_composite(big.convert('RGBA'), cal).resize((W, Hh), Image.LANCZOS).convert('RGB')
     big.save(os.path.join(SORTIE, nom), 'WEBP', quality=q, method=5); log(f'  carte {nom} {W}×{Hh}')
     return [W, Hh]
@@ -767,12 +835,11 @@ try:
 except Exception as e: log('cartes :', e); traceback.print_exc(); ERREURS.append('cartes')
 
 # cartes zoomées : une par système en cours, fond seul (mer, terres, graticule), large autour de la trajectoire ;
-# la page y découpe sa fenêtre et dessine elle-même trajectoires, cône, territoires et noms (nets à toutes les tailles)
+# la page y découpe sa fenêtre et dessine elle-même trajectoires, intensité prévue, cône et noms (nets à toutes les tailles)
 def cadre_zoom(a):
     lo_c = a['lo']; ramene = lambda lo: lo_c + ((lo - lo_c + 180) % 360 - 180)   # continuité autour de 180°
     pts = [(x['la'], x['lo']) for x in a['passe'] if x.get('la') is not None and (not x.get('t') or x['t'] >= a['t'] - dt.timedelta(hours=84))]
     pts += [(a['la'], a['lo'])] + [(x['la'], x['lo']) for x in a['prevu'] if x.get('la') is not None]
-    pts += [(t[1], t[2]) for t in TERRITOIRES if dist_km(a['la'], a['lo'], t[1], t[2]) < 2000]
     las = [p[0] for p in pts]; los = [ramene(p[1]) for p in pts]
     cx, cy = (min(los) + max(los)) / 2, (min(las) + max(las)) / 2
     dlo, dla = max(56, max(los) - min(los) + 34), max(36, max(las) - min(las) + 24)
@@ -799,7 +866,7 @@ for a in ACT:
 
 # ====================================================================== 5. état d'hier, quoi de neuf, textes
 ETATS = lit_json('etats.json', [])
-etat = dict(t=JOUR['maj'], actifs={a['id']: dict(nom=a['nom'], b=a['b'], v=a['vkt'], cat=categorie(a['vkt']), m=[m['territoire'] for m in a['menaces'] if m['niveau'] != 'surveiller']) for a in ACT},
+etat = dict(t=JOUR['maj'], w=2, actifs={a['id']: dict(nom=a['nom'], b=a['b'], v=a['vkt'], cat=categorie(a['vkt'])) for a in ACT},
             comptes={b: (STATS[b]['compte']['tempetes'] if b in STATS else None) for b in BASSINS})
 ETATS = [e for e in ETATS if (MAINT - dt.datetime.strptime(e['t'], '%Y-%m-%dT%H:%MZ').replace(tzinfo=UTC)).total_seconds() < 72 * 3600 and e['t'] != etat['t']] + [etat]
 ecrit_json('etats.json', ETATS)
@@ -809,48 +876,73 @@ def etat_hier():
     return min(anciens, key=lambda e: abs((dt.datetime.strptime(e['t'], '%Y-%m-%dT%H:%MZ').replace(tzinfo=UTC) - cible).total_seconds()))
 HIER = etat_hier()
 
+DANS = {'atl_nord': 'dans l’Atlantique Nord', 'pac_ne': 'dans le Pacifique Nord-Est', 'pac_no': 'dans le Pacifique Nord-Ouest', 'indien_nord': 'dans l’océan Indien Nord',
+        'indien_so': 'dans le Sud-Ouest de l’océan Indien', 'australie': 'dans la région australienne', 'pac_sud': 'dans le Pacifique Sud'}
 def nom_court(a): return a['nom'] or 'Un système sans nom'
-def ou(a):
-    if a.get('menaces'): m = a['menaces'][0]; return loin(m['dist_km'], m['territoire'])
-    if a.get('pays'): return f'près de {a["pays"]}'
-    return f'dans le {BASSINS[a["b"]]["nom"]}' if a.get('b') in BASSINS else ''
+def ou(a): return DANS.get(a.get('b'), '')
+
+def tendance(a):
+    """évolution prévue de l'intensité, d'après les vents prévus par la source (rien si elle n'en donne pas)"""
+    E = [(h, x) for h, x in a.get('evol', []) if h in (24, 48, 72)][:2]
+    if not E or a['vkt'] is None: return ''
+    d = E[-1][1]['v'] - a['vkt']
+    t = 'Il devrait se renforcer' if d >= 10 else 'Il devrait faiblir' if d <= -10 else 'Intensité à peu près stable prévue'
+    t += ' : ' + ', '.join(f'{kmh(x["v"])}{NB}km/h dans {h}{NB}h' for h, x in E)
+    n = nature(E[-1][1].get('statut'))
+    if n == 'post-tropical': t += ' (il ne sera alors plus tropical)'
+    return t + '.'
 
 def phrase_systeme(a):
     v = kmh(a['vkt']); dep = a.get('dep_txt'); c = categorie(a['vkt'])
     s = f'{nom_complet(a["nom"], a["vkt"], a["b"])} souffle à {v}{NB}km/h' if v is not None else f'Le système {a["nom"] or "sans nom"} est en cours'
     if dep and dep[1]: s += f' et se déplace vers {vers(dep[0])} à {dep[1]}{NB}km/h'
     s += '.'
-    vp = a.get('vmax_prevu') or 0
-    if a['vkt'] and vp >= a['vkt'] + 15: s += ' Il devrait encore se renforcer.'
-    elif a['vkt'] and [x for x in a['prevu'][:4] if x.get('v')] and max(x['v'] for x in a['prevu'][:4] if x.get('v')) <= a['vkt'] - 15: s += ' Il devrait faiblir.'
-    m = [x for x in a['menaces'] if x['niveau'] != 'surveiller']
-    if m: s += (f' Il pourrait passer sur {m[0]["territoire"]} ou tout près {m[0]["quand"]} (heure locale).' if m[0]['dist_km'] < 50 else
-                f' Passage au plus près de {m[0]["territoire"]} {m[0]["quand"]} (heure locale), à environ {fr(m[0]["dist_km"])}{NB}km.')
-    elif a['menaces']: s += f' À surveiller depuis {a["menaces"][0]["territoire"]} : il devrait passer {loin(a["menaces"][0]["dist_km"])}.'
-    return s.replace(' Il devrait', ' Elle devrait') if c is not None and c <= 0 else s
+    t = tendance(a)
+    if t: s += ' ' + t
+    if a.get('pays'): s += f' Terres concernées selon GDACS : {a["pays"]}.'
+    return s.replace(' Il devrait', ' Elle devrait').replace('(il ne', '(elle ne') if c is not None and c <= 0 else s
 
 NEUF = []
 try:
     if HIER is not None:
-        h = HIER['actifs']
+        h = HIER['actifs']; fiable = HIER.get('w') == 2   # avant le 14/12, le vent gardé était le maximum de toute la vie du système (GDACS) : pas de comparaison
         for a in ACT:
             o = h.get(a['id']); c = categorie(a['vkt'])
             if o is None:
                 NEUF.append(dict(t=f'{nom_court(a)} : {"nouvelle " + le_type(a["vkt"], a["b"], False) if c is not None and c <= 0 else "nouveau " + le_type(a["vkt"], a["b"], False)}', x=f'Formé{"e" if c is not None and c <= 0 else ""} {ou(a)}', c=CAT_COUL[c if c is not None else 0], id=a['id']))
-            elif o.get('cat') is not None and c is not None and c > o['cat']:
+            elif fiable and o.get('cat') is not None and c is not None and c > o['cat']:
                 NEUF.append(dict(t=f'{nom_court(a)} se renforce', x=f'{cat_txt(o["v"], a["b"]).capitalize()} hier, {cat_txt(a["vkt"], a["b"])} aujourd’hui ({kmh(a["vkt"])}{NB}km/h)', c=CAT_COUL[c], id=a['id']))
-            elif o.get('cat') is not None and c is not None and c < o['cat']:
+            elif fiable and o.get('cat') is not None and c is not None and c < o['cat']:
                 NEUF.append(dict(t=f'{nom_court(a)} faiblit', x=f'{cat_txt(a["vkt"], a["b"]).capitalize()}, {kmh(a["vkt"])}{NB}km/h (contre {kmh(o["v"])}{NB}km/h hier)', c=CAT_COUL[c], id=a['id']))
-            nv = [m['territoire'] for m in a['menaces'] if m['niveau'] != 'surveiller' and m['territoire'] not in (o or {}).get('m', [])]
-            for tnom in nv: NEUF.insert(0, dict(t=f'{tnom} : menace de {nom_court(a)}', x=next(f'Passage {m["quand"]} (heure locale), {loin(m["dist_km"])}' for m in a['menaces'] if m['territoire'] == tnom), c='#C3262F', id=a['id']))
+        fins = {a['id']: a for a in FINIS}
         for k, o in h.items():
-            if k not in {a['id'] for a in ACT}:
-                NEUF.append(dict(t=f'{o["nom"] or "Un système"} n’est plus suivi', x='Il s’est dissipé ou n’est plus tropical', c='#8FB8E8', id=k))
+            if k not in {a['id'] for a in ACT} and not ACT_INCONNUS:
+                f_ = fins.get(k)
+                NEUF.append(dict(t=f'{o["nom"] or "Un système"} n’est plus actif', x=(RAISONS[f_['fini']] if f_ else RAISONS['liste']).capitalize(), c='#8FB8E8', id=k))
         for b, n in etat['comptes'].items():
             n0 = HIER.get('comptes', {}).get(b)
-            if n is not None and n0 is not None and n > n0 and not any(x for x in NEUF if x['t'].startswith('Nouveau') or 'nouvelle' in x['t']):
+            if n is not None and n0 is not None and n > n0 and not any(x for x in NEUF if 'nouveau' in x['t'] or 'nouvelle' in x['t']):
                 NEUF.append(dict(t=f'{BASSINS[b]["nom"]} : {n}{"ᵉ" if n > 1 else "ʳᵉ"} tempête nommée de la saison', x=f'Saison {STATS[b]["saison"]}', c='#58C4A4'))
 except Exception as e: log('quoi de neuf :', e); traceback.print_exc()
+
+# récemment terminés : systèmes de GDACS/NHC qui ne sont plus actifs, et nos relevés d'un système disparu des listes (NHC), depuis moins de RECENT_J jours
+def recents():
+    out = []
+    for a in FINIS:
+        vs = [x['v'] for x in a['passe'] if x.get('v') is not None]
+        out.append(dict(id=a['id'], nom=a['nom'], b=a['b'], t=a['t'], la=a['la'], lo=a['lo'], vkt=a['vkt'], vmax=max(vs) if vs else None, raison=a['fini'], pays=a.get('pays'), source=a.get('source')))
+    if ACT_INCONNUS or 'nhc' in ERREURS: return sorted(out, key=lambda r: r['t'], reverse=True)   # une source muette ne veut pas dire « terminé »
+    vus = {a['id'] for a in TOUS}
+    for k, p in PISTES.items():
+        if k in vus or not p.get('pts'): continue
+        tk = max(p['pts']); t = dt.datetime.strptime(tk, '%Y-%m-%dT%H:%MZ').replace(tzinfo=UTC)
+        if (MAINT - t).total_seconds() > RECENT_J * 86400 or not p.get('nom'): continue
+        la, lo, v = p['pts'][tk]
+        out.append(dict(id=k, nom=p['nom'], b=p['b'], t=t, la=la, lo=lo, vkt=v, vmax=max(x[2] for x in p['pts'].values()), raison='liste', pays=None, source=None))
+    return sorted(out, key=lambda r: r['t'], reverse=True)
+RECENTS = []
+try: RECENTS = recents()
+except Exception as e: log('récemment terminés :', e); traceback.print_exc()
 
 def compare(n, m):
     if m is None: return ''
@@ -892,41 +984,30 @@ def _phrase_bassin(b, S):
     return s_
 
 def une():
-    m = [(x, a) for a in ACT for x in a['menaces'] if x['niveau'] in ('fort', 'possible')]
-    if m:
-        x, a = min(m, key=lambda p: p[0]['dist_km'])
-        art = le_type(a['vkt'], a['b'])
-        titre = f'{art[0].upper() + art[1:]} {a["nom"]} menace {x["territoire"]}' if a['nom'] else f'Un {le_type(a["vkt"], a["b"], False)} menace {x["territoire"]}'
-        texte = (f'Il pourrait passer {loin(x["dist_km"])} {x["quand"]} (heure locale), avec des vents de {x["vent_kmh"] or kmh(a["vkt"])}{NB}km/h. '
-                 f'Suivez les consignes officielles (Météo-France et préfecture).')
-        return dict(titre=titre, texte=texte, id=a['id'])
-    forts = sorted([a for a in ACT if a['vkt'] is not None], key=lambda a: -a['vkt'])
-    if forts and categorie(forts[0]['vkt']) >= 3:
+    """la nouvelle du jour (page et accueil) : le monde entier, le système le plus intense d'abord"""
+    forts = sorted(ACT, key=lambda a: -(a['vkt'] or 0)); n = len(ACT)
+    autres = f' {n - 1} autre{"s" if n > 2 else ""} système{"s" if n > 2 else ""} actif{"s" if n > 2 else ""} dans le monde.' if n > 1 else ''
+    if forts and forts[0]['vkt'] is not None and categorie(forts[0]['vkt']) >= 1:
         a = forts[0]; art = le_type(a['vkt'], a['b'])
-        titre = f'{art[0].upper() + art[1:]} {a["nom"] or ""}, catégorie {categorie(a["vkt"])}, {"s’approche de : " + a["pays"] if a.get("pays") else "dans le " + BASSINS[a["b"]]["nom"]}'.replace('  ', ' ')
-        return dict(titre=titre, texte=phrase_systeme(a) + (f' {len(ACT) - 1} autre{"s" if len(ACT) > 2 else ""} système{"s" if len(ACT) > 2 else ""} en cours dans le monde.' if len(ACT) > 1 else ''), id=a['id'])
-    nouveaux = [n for n in NEUF if n['t'].split(' : ')[-1].startswith(('nouveau', 'nouvelle'))]
+        titre = f'{art[0].upper() + art[1:]} {a["nom"] or ""}, catégorie {categorie(a["vkt"])}, {ou(a)}'.replace('  ', ' ')
+        return dict(titre=titre, texte=phrase_systeme(a) + autres, id=a['id'])
+    nouveaux = [x for x in NEUF if x.get('id') and x['t'].split(' : ')[-1].startswith(('nouveau', 'nouvelle'))]
     if nouveaux:
         a = next(a for a in ACT if a['id'] == nouveaux[0]['id'])
         return dict(titre=f'Une nouvelle {le_type(a["vkt"], a["b"], False)} est née : {a["nom"] or "sans nom"}' if (categorie(a['vkt']) or 0) <= 0 else f'Un nouveau {le_type(a["vkt"], a["b"], False)} : {a["nom"]}',
-                    texte=phrase_systeme(a), id=a['id'])
-    if ACT:   # tous les systèmes en cours comptent, même sans vent connu (sinon « aucun cyclone » alors que la page en liste)
-        a = forts[0] if forts else ACT[0]
-        titre = f'{len(ACT)} système{"s" if len(ACT) > 1 else ""} tropica{"ux" if len(ACT) > 1 else "l"} en cours dans le monde'
-        return dict(titre=titre, texte=phrase_systeme(a), id=a['id'])
+                    texte=phrase_systeme(a) + autres, id=a['id'])
+    if ACT:   # tous les systèmes en cours comptent, même sans vent connu
+        a = forts[0]
+        return dict(titre=f'{n} système{"s" if n > 1 else ""} tropica{"ux" if n > 1 else "l"} actif{"s" if n > 1 else ""} dans le monde', texte=phrase_systeme(a) + autres, id=a['id'])
     if ACT_INCONNUS:   # source des systèmes en panne : on ne sait pas, on ne dit pas « aucun »
         return dict(titre='Cyclones : données momentanément indisponibles', texte='La liste des systèmes en cours n’a pas pu être mise à jour. Nouvel essai dans quelques heures.', id=None)
-    # aucun cyclone : on parle de la saison qui compte le plus en ce moment pour l'outre-mer
-    b = 'indien_so' if MAINT.month in (11, 12, 1, 2, 3, 4, 5) else 'atl_nord'
-    S = STATS.get(b); B = BASSINS[b]
-    if S:
-        n = S['compte']['tempetes']; nd = S['normale_a_date']['tempetes']
-        if MAINT.month in B['mois']:
-            texte = f'Dans le {B["nom"]}, la saison {S["saison"]} est ouverte : {fr(n)} tempête{"s" if n > 1 else ""} nommée{"s" if n > 1 else ""} jusqu’ici'
-            texte += f', {compare(n, nd)} ({fr(nd, 1 if nd < 10 else 0)} en moyenne à cette date).' if nd is not None else '.'
-        else: texte = phrase_bassin(b)
-        return dict(titre='Aucun cyclone en cours dans le monde', texte=texte, id=None, bassin=b)
-    return dict(titre='Aucun cyclone en cours dans le monde', texte='Les tropiques sont calmes aujourd’hui.', id=None)
+    en = [b for b in BASSINS if MAINT.month in BASSINS[b]['mois']]
+    texte = ''
+    if RECENTS:
+        r = RECENTS[0]; texte = f'Dernier système suivi : {nom_complet(r["nom"], r["vkt"], r["b"])} {DANS.get(r["b"], "")}, {RAISONS[r["raison"]]} (dernier avis le {jm(r["t"])}). '
+    if en: texte += 'Saison en cours : ' + ', '.join(BASSINS[b]['nom'] for b in en) + '.'
+    b = (RECENTS[0]['b'] if RECENTS and RECENTS[0]['b'] in BASSINS else None) or (max(en, key=lambda b: (STATS.get(b) or {}).get('compte', {}).get('ace') or 0) if en else None)
+    return dict(titre='Aucun cyclone actif dans le monde', texte=texte.strip() or 'Les tropiques sont calmes aujourd’hui.', id=None, bassin=b)
 
 UNE = None
 try:
@@ -934,22 +1015,31 @@ try:
     a = next((a for a in ACT if a['id'] == UNE.get('id')), None)
     if a:
         UNE['note'] = 'Le cyclone du jour' if categorie(a['vkt']) and categorie(a['vkt']) >= 1 else 'Le système du jour'
-        if a['menaces'] and a['menaces'][0]['niveau'] != 'surveiller': UNE['note'] = f'Vers {a["menaces"][0]["territoire"]}'
         UNE['la'], UNE['lo'] = r2(a['la'], 2), r2(a['lo'], 2); UNE['x'], UNE['y'] = xy(BBOX_MONDE, a['la'], a['lo']); UNE['bassin'] = a['b']
         if a['b'] in BASSINS: UNE['xb'], UNE['yb'] = xy(BASSINS[a['b']]['bbox'], a['la'], a['lo'])
     log('une :', UNE['titre'], '—', UNE['texte'])
 except Exception as e: log('une :', e); traceback.print_exc()
 
 # ====================================================================== 6. jour.json
+def centre(a):
+    """qui a fait l'avis : le JTWC, le NHC ou le centre régional du bassin (GDACS « RSMC »)"""
+    s_ = str(a.get('source') or a.get('src') or '').upper()
+    if a.get('src') == 'NHC' or s_ in ('NHC', 'NOAA'): return 'NHC (États-Unis)'
+    if s_ == 'JTWC': return 'JTWC (États-Unis)'
+    if s_ == 'RSMC': return BASSINS.get(a.get('b'), {}).get('centre') or 'centre régional'
+    return s_ or None
+
 def sortie_systeme(a):
     c = categorie(a['vkt'])
-    f = lambda L: [[r2(x['la'], 2), r2(x['lo'], 2), kmh(x.get('v')), categorie(x.get('v')), x['t'].strftime('%Y-%m-%dT%H:%MZ') if x.get('t') else None] for x in L]
+    f = lambda L: [[r2(x['la'], 2), r2(x['lo'], 2), kmh(x.get('v')), categorie(x.get('v')), x['t'].strftime('%Y-%m-%dT%H:%MZ') if x.get('t') else None, nature(x.get('statut'))] for x in L]
     o = dict(id=a['id'], nom=a['nom'], nom_complet=nom_complet(a['nom'], a['vkt'], a['b']), type=le_type(a['vkt'], a['b'], False), bassin=a['b'], cat=c, cat_txt=cat_txt(a['vkt'], a['b']),
              force=CAT_FORCE.get(c), couleur=CAT_COUL.get(c if c is not None else 0), vent_kmh=kmh(a['vkt']), vent_kt=r2(a['vkt'], 0), pression=r2(a.get('p'), 0),
              vent_max_prevu_kmh=kmh(a.get('vmax_prevu')), la=r2(a['la'], 2), lo=r2(a['lo'], 2), maj=a['t'].strftime('%Y-%m-%dT%H:%MZ'),
              dep=dict(vers=a['dep_txt'][0], kmh=a['dep_txt'][1]) if a.get('dep_txt') else None,
-             passe=f(a['passe']), prevu=f(a['prevu']), cone=a.get('cone') is not None, menaces=a['menaces'], phrase=phrase_systeme(a),
-             alerte={'Green': 'verte', 'Orange': 'orange', 'Red': 'rouge'}.get(a.get('alerte')), pays=a.get('pays'), source=a['src'], lien=a.get('url'))
+             passe=f(a['passe']), prevu=f(a['prevu']), cone=a.get('cone') is not None, phrase=phrase_systeme(a),
+             evol=[dict(h=0, t=a['t'].strftime('%Y-%m-%dT%H:%MZ'), kmh=kmh(a['vkt']), cat=c, nature=nature(a.get('statut')))] + [dict(h=h, t=x['t'].strftime('%Y-%m-%dT%H:%MZ'), kmh=kmh(x['v']), cat=categorie(x['v']), nature=nature(x.get('statut'))) for h, x in a.get('evol', [])] if a.get('evol') and a['vkt'] is not None else [],
+             tendance=tendance(a) or None, nature=nature(a.get('statut')),
+             alerte={'Green': 'verte', 'Orange': 'orange', 'Red': 'rouge'}.get(a.get('alerte')), pays=a.get('pays'), source=a['src'], centre=centre(a), lien=a.get('url'))
     o['x'], o['y'] = xy(BBOX_MONDE, a['la'], a['lo'])
     if a['b'] in BASSINS: o['xb'], o['yb'] = xy(BASSINS[a['b']]['bbox'], a['la'], a['lo'])
     try: o['cone_geo'] = cone_geo(a)
@@ -961,8 +1051,16 @@ def sur(f):
     try: return f()
     except Exception as e: log(f.__name__, ':', e); return None
 
+def sortie_recent(r):
+    o = dict(id=r['id'], nom=r['nom'], nom_complet=nom_complet(r['nom'], r['vkt'], r['b']), bassin=r['b'], fin=r['t'].strftime('%Y-%m-%dT%H:%MZ'), raison=r['raison'], raison_txt=RAISONS[r['raison']],
+             cat=categorie(r['vkt']), vent_kmh=kmh(r['vkt']), cat_max=categorie(r['vmax']), vent_max_kmh=kmh(r['vmax']), la=r2(r['la'], 2), lo=r2(r['lo'], 2), pays=r.get('pays'))
+    o['x'], o['y'] = xy(BBOX_MONDE, r['la'], r['lo'])
+    return o
+
 def dernier_systeme():
-    """le dernier système terminé (nos relevés, sinon la saison IBTrACS) : pour la page quand tout est calme"""
+    """le dernier système terminé (récemment terminés, nos relevés, sinon la saison IBTrACS) : pour la page quand tout est calme"""
+    if RECENTS:
+        r = RECENTS[0]; return dict(nom=r['nom'], nom_complet=nom_complet(r['nom'], r['vkt'], r['b']), bassin=r['b'], fin=r['t'].strftime('%Y-%m-%dT%H:%MZ'), cat=categorie(r['vmax']), vent_kmh=kmh(r['vmax']))
     act = {a['id'] for a in ACT}; best = None
     for k, p in PISTES.items():
         if k in act or not p.get('pts'): continue
@@ -977,29 +1075,18 @@ def dernier_systeme():
 
 def sortie_bassin(b):
     B = BASSINS[b]; S = STATS.get(b, {})
-    o = dict(nom=B['nom'], sous=B['sous'], periode=B['periode'], en_saison=MAINT.month in B['mois'], carte=f'{b}.webp', bbox=B['bbox'], lon360=B['bbox'][2] > 180, taille=TAILLES.get(b),
-             actifs=[a['id'] for a in ACT if a['b'] == b], phrase=phrase_bassin(b), mot=B['type'], mots=B['types'],
-             territoires=[dict(nom=t[0], la=t[1], lo=t[2], x=xy(B['bbox'], t[1], t[2])[0], y=xy(B['bbox'], t[1], t[2])[1]) for t in TERRITOIRES if t[4] == b])
+    o = dict(nom=B['nom'], sous=B['sous'], centre=B['centre'], periode=B['periode'], en_saison=MAINT.month in B['mois'], carte=f'{b}.webp', bbox=B['bbox'], lon360=B['bbox'][2] > 180, taille=TAILLES.get(b),
+             actifs=[a['id'] for a in ACT if a['b'] == b], phrase=phrase_bassin(b), mot=B['type'], mots=B['types'])
     for k in ('saison', 'compte', 'normale_a_date', 'normale_saison', 'rang_ace', 'courbe', 'records', 'precedente'): o[k] = S.get(k)
     return o
-
-ETAT_T = []
-for nom, la, lo, dec, b in TERRITOIRES:
-    m = [(x, a) for a in ACT for x in a['menaces'] if x['territoire'] == nom]
-    if m:
-        x, a = min(m, key=lambda p: p[0]['dist_km'])
-        etat_ = {'fort': 'menacé', 'possible': 'menacé', 'surveiller': 'à surveiller'}[x['niveau']]
-        txt = f'{nom_complet(a["nom"], a["vkt"], a["b"])} : passage {loin(x["dist_km"])} {x["quand"]} (heure locale)'
-    else: etat_, txt = 'calme', None
-    xm, ym = xy(BBOX_MONDE, la, lo)
-    ETAT_T.append(dict(nom=nom, la=la, lo=lo, bassin=b, etat=etat_, txt=txt, x=xm, y=ym))
 
 try:
     Sm = STATS.get('monde', {})
     JOUR.update(
         une=UNE,
         actifs=[sortie_systeme(a) for a in sorted(ACT, key=lambda a: -(a['vkt'] or 0))],
-        territoires=ETAT_T,
+        recents=[sortie_recent(r) for r in RECENTS],
+        regles=dict(silence_h=SILENCE_H, recents_j=RECENT_J),
         bassins={b: sortie_bassin(b) for b in BASSINS},
         monde=dict(carte='monde.webp', carte_hd='monde_hd.webp', bbox=BBOX_MONDE, taille=TAILLES.get('monde'), taille_hd=TAILLES.get('monde_hd'),
                    annee=Sm.get('saison'), compte=Sm.get('compte'), normale_a_date=Sm.get('normale_a_date'), normale_saison=Sm.get('normale_saison'),
@@ -1011,10 +1098,11 @@ try:
         categories=[dict(cat=c, nom=n, couleur=CAT_COUL[c], kmh=k) for c, n, k in [(-1, 'Dépression tropicale', 'moins de 63'), (0, 'Tempête tropicale', '63 à 118'), (1, 'Catégorie 1', '119 à 153'),
                     (2, 'Catégorie 2', '154 à 177'), (3, 'Catégorie 3', '178 à 208'), (4, 'Catégorie 4', '209 à 251'), (5, 'Catégorie 5', '252 et plus')]],
         ibtracs_jusqua=IB_FIN.strftime('%Y-%m-%d') if IB_FIN else None, erreurs=ERREURS,
-        sources=('Systèmes en cours : GDACS (Commission européenne et ONU, données JTWC et NOAA) et NHC (NOAA) pour l’Atlantique et le Pacifique nord-est. '
+        sources=('Systèmes en cours, positions et intensité prévue : GDACS (Commission européenne et ONU), d’après les avis du JTWC (États-Unis) ou du centre météorologique '
+                 'régional du bassin, et NHC (NOAA) pour l’Atlantique et le Pacifique nord-est ; derniers avis : JTWC. '
                  'Historique et saisons : IBTrACS v04r01 (NOAA NCEI), complété par nos relevés pour les derniers jours. Énergie cumulée (ACE) : somme des carrés des vents maximaux '
-                 'toutes les 6 heures, en nœuds, × 10⁻⁴. Catégories : échelle de Saffir-Simpson (vent moyen sur 1 minute). « D’habitude » = moyenne 1991-2020. '
-                 'Pour les consignes de sécurité, seuls Météo-France et les préfectures font foi.'))
+                 'toutes les 6 heures, en nœuds, × 10⁻⁴. Catégories : échelle de Saffir-Simpson. « D’habitude » = moyenne 1991-2020. '
+                 'Pour les consignes de sécurité, seuls le service météorologique et les autorités du pays concerné font foi.'))
 except Exception as e: log('jour.json :', e); traceback.print_exc()
 
 json.dump(JOUR, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
