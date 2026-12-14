@@ -1467,6 +1467,30 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7plus:hover{background:#F7F5F0}.t7plus:focus-visible{outline:3px solid #3A86E4;outline-offset:2px}
 .t7plus svg{transition:transform .25s}.t7plus.ouv{margin-top:14px;box-shadow:none}.t7plus.ouv svg{transform:rotate(180deg)}
 @media (prefers-reduced-motion:reduce){.t7an,.t7plus svg{transition:none}}
+/* titre des prochains jours et bouton Graphique / Tableau à sa droite */
+.t7tete{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}.t7tete h2{margin:0!important}
+.t7gb{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 10px;border-radius:999px;border:1px solid #DCD6CB;background:#fff;font:inherit;font-size:13px;font-weight:700;color:#13224A;cursor:pointer}
+.t7gb:hover{background:#F7F5F0}.t7gb:focus-visible{outline:3px solid #3A86E4;outline-offset:2px}.t7gb.on{background:#13224A;border-color:#13224A;color:#fff}.t7gb svg{flex:none}
+/* le graphique des prochains jours : cases à cocher, panneaux superposés (axe des valeurs fixe à gauche, le temps défile) */
+.g10{margin-top:10px}
+.g10-ch{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 10px}
+.g10-c{position:relative;display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 10px 0 8px;border:1px solid #E1DBD0;border-radius:999px;background:#fff;font-size:12.5px;font-weight:600;color:#6B7385;cursor:pointer;user-select:none}
+.g10-c input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.g10-c i{display:inline-block;width:14px;height:4px;border-radius:2px;opacity:.45}
+.g10-c:has(input:checked){border-color:#13224A;color:#13224A;background:#F3F0EA;font-weight:700}.g10-c:has(input:checked) i{opacity:1}
+.g10-c:has(input:checked)::before{content:'';width:9px;height:5px;margin:-3px 0 0 1px;border:solid #13224A;border-width:0 0 2px 2px;transform:rotate(-45deg)}
+.g10-c:has(input:focus-visible){outline:3px solid #3A86E4;outline-offset:1px}.g10-x{opacity:.45;cursor:default}
+.g10-cadre{position:relative;display:flex;border:1px solid #E6E2DA;border-radius:11px;background:#FBFAF7;overflow:hidden}
+.g10-ax{flex:none;background:#FBFAF7;border-right:1px solid #EDE8DF}.g10-ax text{font-size:10.5px;fill:#5D6578;font-variant-numeric:tabular-nums}
+.g10-def{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:thin}.g10-def:focus-visible{outline:3px solid #3A86E4;outline-offset:-3px}
+.g10-in{position:relative;touch-action:pan-x pan-y;cursor:crosshair}.g10-in svg{display:block}
+.g10-j{font-size:12px;font-weight:800;fill:#13224A}.g10-h{font-size:10px;fill:#6B7385}.g10-et{font-size:10.5px;font-weight:700;fill:#1F3F7A}
+.g10-tt{position:absolute;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:0 6px 0 2px;border-radius:5px;background:#FBFAF7;font-size:11.5px;color:#5D6578;pointer-events:none;white-space:nowrap}.g10-tt b{color:#13224A;font-weight:800}
+.g10-lg{display:inline-flex;align-items:center;gap:4px}.g10-lg i,.g10-bulle i{display:inline-block;width:12px;height:3px;border-radius:2px}
+.g10-bulle{position:absolute;z-index:2;display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.97);box-shadow:0 4px 16px rgba(19,34,74,.18);border:1px solid #E1DBD0;font-size:12px;color:#3E4B5A;pointer-events:none}
+.g10-bulle b{font-size:12.5px;color:#13224A;margin-bottom:2px}.g10-bulle span{display:flex;align-items:center;gap:6px}.g10-bulle em{margin-left:auto;font-style:normal;font-weight:800;color:#13224A;white-space:nowrap;font-variant-numeric:tabular-nums}
+.g10-vide{margin:24px 12px;font-size:13px;color:#5D6578}
+.vd-b7 .g10-c{font-size:13.5px}.vd-b7 .g10-tt{font-size:12.5px}
 /* au-delà d'une semaine : séparateur, puis tendance (une ligne par jour) */
 .t7sep{display:flex;align-items:center;gap:10px;margin:18px 0 0;font-size:12.5px;font-weight:700;color:#8A5A1E}.t7sep::before,.t7sep::after{content:'';flex:1;height:1px;background:#E2D6C2}
 .t7tc{margin:12px 0 0;font-size:12px;line-height:1.4;color:#5D6578}.t7tc b{color:#13224A}
