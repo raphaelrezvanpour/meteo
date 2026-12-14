@@ -1928,7 +1928,7 @@ function Autour({ c, setCity, mob }) { const ref = useRef(null), A = useAutourDe
       ${A.som.length > 0 && html`<div class="aut-b"><h3>Sommets et cols</h3><ul class="aut-l">${A.som.map(o => L(o, NBm(o.z) + NB + 'm'))}</ul></div>`}
       ${A.sta.length > 0 && html`<div class="aut-b"><h3>Stations de ski</h3><ul class="aut-l">${A.sta.map(o => o.k === 'm' ? html`<li><a href=${'#montagne-' + o.id}><span>${o.n}</span><small>${AUT_KM(o.d)}</small></a></li>` : L(o, AUT_KM(o.d)))}</ul></div>`}
     </div>`}
-    ${dn && html`<a class="aut-dep" href=${depUrl(d)}><span>La météo ${enDep(dn)}, commune par commune</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`}
+    ${dn && html`<a class="aut-dep" href=${depUrl(d)}><span>Toute la météo ${enDep(dn)}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`}
   </section>`; }
 
 function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
