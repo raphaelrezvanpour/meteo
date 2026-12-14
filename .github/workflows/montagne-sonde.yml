@@ -1,0 +1,20 @@
+name: Sonde montagne (essai agent)
+# Jetable : lancé à chaque poussée sur la branche agent-montagne-v2-main ; publie sur essai-montagne-sonde, jamais sur le site.
+on:
+  push:
+    branches: [agent-montagne-v2-main]
+permissions:
+  contents: write
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q requests
+      - run: python sonde/sonde.py 2>&1 | tee journal.txt
+      - run: |
+          cp journal.txt o/ && cd o && git init -q -b essai-montagne-sonde && git add -A && git -c user.name=bot -c user.email=bot@example.com commit -qm sonde \
+            && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" essai-montagne-sonde
