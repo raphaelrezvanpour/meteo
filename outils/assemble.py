@@ -125,7 +125,7 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
         if rv.returncode == 0 and os.path.exists(Tv + '/v/jour.json'):
             os.makedirs('public/d/vagues', exist_ok=True)
             for fv in os.listdir(Tv + '/v'):
-                if fv == 'jour.json' or fv.endswith('.webp'): shutil.copy(f'{Tv}/v/{fv}', 'public/d/vagues/')
+                if fv.endswith(('.json', '.webp')): shutil.copy(f'{Tv}/v/{fv}', 'public/d/vagues/')   # jour.json, spots.json (prévisions des spots), fleches_<zone>.json, cartes
             majv = json.load(open(Tv + '/v/jour.json', encoding='utf-8')).get('maj', '')
             agev = (now - dt.datetime.strptime(majv, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
             print(f'vagues : données du {majv} ({agev:.0f} h)')
