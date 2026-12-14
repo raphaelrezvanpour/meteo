@@ -84,11 +84,15 @@ const seoTextes = (m, v, pf, max) => { const s = k => m && typeof m[k] === 'stri
 const seoNorme = x => ESLUG(x || ''), seoRedite = (t, nom, dn, code) => { if (!t || !nom || !dn || !('-' + seoNorme(dn) + '-').includes('-' + seoNorme(nom) + '-')) return t; const f = x => typeof x === 'string' ? x.split(`(${dn})`).join(`(${code})`).split(`(${dn}, `).join('(') : x; return { ...t, titre: f(t.titre), description: f(t.description) }; };
 const seoJour = i => i === 0 ? 'aujourd’hui' : i === 1 ? 'demain' : new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(Date.now() + i * 864e5));
 const seoMeta = (k, v, prop) => { if (v == null) return; let m = document.head.querySelector(prop ? `meta[property="${k}"]` : `meta[name="${k}"]`); if (!m) { m = document.createElement('meta'); m.setAttribute(prop ? 'property' : 'name', k); document.head.appendChild(m); } m.setAttribute('content', v); };
-const TETE = (h, c) => { const P = SEOP; if (!P) return; const S = P.site || {}, max = S.longueur_max_titre || 60, CAN = 'https://embelliemeteo.com', mil = z => String(Math.round(z)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); let m, t = null, ch = null;
+const TETE = (h, c) => { const P = SEOP; if (!P) return;
+  // page d'arrivée : le serveur a déjà écrit son titre, sa description et sa canonique (année de Noël, enneigement daté, canonique d'une station
+  // vers sa fiche /montagne/…) ; on n'y touche qu'après une première navigation dans le site
+  if (window.EMB_ADR && EMB_ADR.route != null && !EMB_ADR.introuvable && !TETE.vu) { if (h === EMB_ADR.route) return; TETE.vu = 1; }
+  const S = P.site || {}, max = S.longueur_max_titre || 60, CAN = 'https://embelliemeteo.com', mil = z => String(Math.round(z)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); let m, t = null, ch = null;
   if (!h) { t = seoTextes(P.pages.accueil, {}, '', max); ch = '/'; }
   else if ((m = /^(?:ville-(.+)|jour-(.+)-([0-6])|jours-(.+))$/.exec(h))) { const id = m[1] || m[2] || m[4]; if (id !== c.id) return;
     const o = c.com || {}, ty = o.k === 's' ? o.ty || 'sommet' : null, dep = DEP(c), s = slugLieu(id);
-    const v = { nom: c.n, nom_court: ty ? c.n.split(' / ')[0].trim() : c.n, dep, dep_nom: DEPN[dep] || '', pays: 'France', altitude: o.z != null && isFinite(o.z) ? mil(o.z) : null, jour: m[3] != null ? seoJour(+m[3]) : null, slug: s && s.replace(/^[a-z]+\//, ''), cp: s && (/-(\d{5})(?:-[0-9a-z]{5})?$/.exec(s) || [])[1] };
+    const v = { nom: c.n, nom_court: ty ? c.n.split(' / ')[0].trim() : c.n, dep, dep_nom: DEPN[dep] || '', pays: 'France', altitude: o.z != null && isFinite(o.z) ? mil(o.z) : null, jour: m[3] != null ? seoJour(+m[3] + 1) : null, slug: s && s.replace(/^[a-z]+\//, ''), cp: s && (/-(\d{5})(?:-[0-9a-z]{5})?$/.exec(s) || [])[1] };
     t = seoRedite(seoTextes(ty ? P['lieu_' + ty] || P.lieu : P.lieu, v, m[2] ? 'jour_' : m[4] ? 'jours10_' : '', max), c.n, v.dep_nom, v.cp || dep); ch = s ? '/' + s : null; }
   else if ((m = /^montagne-(.+)$/.exec(h))) { const st = typeof MG !== 'undefined' && MG && MG.stations ? MG.stations.find(x => x.id === m[1]) : null, n = st ? st.n : NAVA.index && NAVA.index.stations ? NAVA.index.stations[m[1]] : null; if (!n) return;
     t = seoTextes(P.montagne_station, { nom: n, id: m[1], massif: st && st.m, haut: st && st.z && st.z[0] != null ? mil(st.z[0]) : null, bas: st && st.z && st.z[2] != null ? mil(st.z[2]) : null }, '', max); ch = '/montagne/' + m[1]; }
