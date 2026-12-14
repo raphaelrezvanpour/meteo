@@ -357,6 +357,8 @@ def main():
     auj = now.astimezone(PARIS).date()
     debut = dt.datetime(auj.year, auj.month, auj.day, tzinfo=PARIS)
     t_deb = debut.timestamp()
+    for vieux in ('ticon_france.json', 'zh.json'):   # caches de la version 2 (France seule)
+        if os.path.exists(os.path.join(CACHE, vieux)): os.remove(os.path.join(CACHE, vieux))
     stations = constantes()
     assoc = associer(stations)
     consts = {}

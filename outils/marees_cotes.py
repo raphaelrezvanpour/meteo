@@ -1,9 +1,9 @@
-"""Côtes de la carte des marées : site/img/marees-cotes.json, calculé une fois (à relancer si la liste des ports de marees.py change).
+"""Côtes de la carte des marées : site/img/marees/cotes-monde.json et cotes-<zone>.json (un fichier par zone, lu quand on l'affiche), calculés une fois (à relancer si la liste des ports de marees.py change).
 
 Source : Natural Earth (domaine public), terres et petites îles au 1:10 millions pour chaque zone de ports, terres au 1:50 millions pour le monde.
 Les tracés sont des chemins SVG en millièmes de degré, comptés depuis le coin haut-gauche du cadre (x vers l'est, y vers le sud),
 en coordonnées relatives (« l ») : la page les met à l'échelle elle-même, nets à tous les zooms.
-Usage : python outils/marees_cotes.py <dossier des geojson Natural Earth> [site/img/marees-cotes.json]
+Usage : python outils/marees_cotes.py <dossier des geojson Natural Earth> [site/img/marees]
   (ne_10m_land, ne_10m_minor_islands, ne_10m_lakes, ne_50m_land : github.com/nvkelso/natural-earth-vector, dossier geojson)
 """
 import json, os, sys, importlib.util
@@ -15,7 +15,8 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault('MAREES_SORTIE', '/tmp/marees_cotes_sortie')
 spec = importlib.util.spec_from_file_location('marees', os.path.join(ICI, 'marees.py')); M = importlib.util.module_from_spec(spec); spec.loader.exec_module(M)
 NE = sys.argv[1]
-SORTIE = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ICI, '..', 'site', 'img', 'marees-cotes.json')
+SORTIE = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ICI, '..', 'site', 'img', 'marees')
+os.makedirs(SORTIE, exist_ok=True)
 
 def charge(nom, rang_max=None):
     j = json.load(open(os.path.join(NE, nom + '.geojson'), encoding='utf-8'))
@@ -75,13 +76,15 @@ for zid, *_ in M.ZONES:
     bb = [round(v, 2) for v in bb]
     # cadre dessiné : plus large que celui des ports, pour remplir l'écran sur ordinateur (paysage) comme sur téléphone (portrait)
     k = math.cos(math.radians((bb[1] + bb[3]) / 2)); W, H = (bb[2] - bb[0]) * k, bb[3] - bb[1]
-    W2, H2 = max(W, 2.1 * H) * 1.15, max(H, 1.45 * W) * 1.15
+    W2, H2 = max(W, 3.6 * H) * 1.2, max(H, 2.2 * W) * 1.2
     cx, cy = (bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2
     ca = [round(cx - W2 / 2 / k, 2), round(max(-80, cy - H2 / 2), 2), round(cx + W2 / 2 / k, 2), round(min(82, cy + H2 / 2), 2)]
     tol = 0.004 * max(W, H) / 8
     T = coupe(terre10, ca, l360); L = coupe(lacs10, ca, l360)
     res['zones'][zid] = dict(bbox=bb, cadre=ca, lon360=l360, terre=chemin(T, ca, tol, tol * tol), lacs=chemin(L, ca, tol, 0.0005))
     print(zid, bb, ca, round(tol, 4), len(res['zones'][zid]['terre']) // 1024, 'Ko', len(res['zones'][zid]['lacs']) // 1024, 'Ko (lacs)')
-print('monde', len(res['monde']['terre']) // 1024, 'Ko')
-json.dump(res, open(SORTIE, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-print(SORTIE, os.path.getsize(SORTIE) // 1024, 'Ko')
+SRC = res['source']
+json.dump(dict(source=SRC, unite=0.001, **res['monde']), open(os.path.join(SORTIE, 'cotes-monde.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+for zid, z in res['zones'].items():
+    json.dump(dict(source=SRC, unite=0.001, **z), open(os.path.join(SORTIE, f'cotes-{zid}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+for n in sorted(os.listdir(SORTIE)): print(n, os.path.getsize(os.path.join(SORTIE, n)) // 1024, 'Ko')

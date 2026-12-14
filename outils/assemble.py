@@ -323,6 +323,7 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 os.makedirs(f'public/d/{bmc}', exist_ok=True)
                 for fmc in os.listdir(Tmc + '/m'):
                     if fmc == 'jour.json' or fmc.endswith('.webp'): shutil.copy(f'{Tmc}/m/{fmc}', f'public/d/{bmc}/')
+                if bmc == 'marees' and os.path.isdir(Tmc + '/m/ports'): shutil.copytree(Tmc + '/m/ports', 'public/d/marees/ports', dirs_exist_ok=True)   # marées : détail de chaque port (8 jours), lu par la page à la demande
                 majmc = json.load(open(Tmc + '/m/jour.json', encoding='utf-8')).get('maj', '')
                 a_ = (now - dt.datetime.strptime(majmc, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
                 print(f'{bmc} : données du {majmc} ({a_:.0f} h)')
