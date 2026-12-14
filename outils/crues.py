@@ -757,15 +757,16 @@ def simplifie(pts, tol):
     while pile:
         i, j = pile.pop()
         if j <= i + 1: continue
-        p, q = a[i], a[j]; d = q - p; n = math.hypot(*d) or 1e-12
-        dist = np.abs(d[0] * (a[i + 1:j, 1] - p[1]) - d[1] * (a[i + 1:j, 0] - p[0])) / n
+        p, q = a[i], a[j]; d = q - p; n = math.hypot(*d)
+        if n < 1e-9: dist = np.hypot(a[i + 1:j, 0] - p[0], a[i + 1:j, 1] - p[1])   # anneau fermé (premier point = dernier) : distance au point
+        else: dist = np.abs(d[0] * (a[i + 1:j, 1] - p[1]) - d[1] * (a[i + 1:j, 0] - p[0])) / n
         k = int(dist.argmax())
         if dist[k] > tol: keep[i + 1 + k] = True; pile += [(i, i + 1 + k), (i + 1 + k, j)]
     return [[round(x, 4), round(y, 4)] for x, y in a[keep].tolist()]
 BOITE_FOND = (-6.5, 41.0, 11.0, 52.0)   # France métropolitaine et ses voisins
 def ne(nom):
     """couche Natural Earth 10 m, découpée sur BOITE_FOND et simplifiée, gardée en cache"""
-    c = lit(f'ne_{nom}.json')
+    c = lit(f'ne2_{nom}.json')
     if c is not None: return c
     if SYNTH: return []
     g = get(f'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_{nom}.geojson', timeout=240, essais=2, bavard=True)
@@ -781,7 +782,7 @@ def ne(nom):
             if a[:, 0].max() < x0 or a[:, 0].min() > x1 or a[:, 1].max() < y0 or a[:, 1].min() > y1: continue
             s = simplifie(a.tolist(), .004)
             if len(s) > 1: out.append(dict(n=pr.get('name_fr') or pr.get('name') or pr.get('NAME') or '', k=pr.get('ADM0_A3') or pr.get('featurecla') or '', p=s))
-    if g is not None: ecrit(f'ne_{nom}.json', out)
+    if g is not None: ecrit(f'ne2_{nom}.json', out)
     log(f'  fond {nom} : {len(out)} tracés')
     return out
 def coupe(lignes, b):

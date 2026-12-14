@@ -65,7 +65,7 @@
   const txt = v => typeof v === 'string' ? v : v && typeof v === 'object' ? (v.txt || v.texte || v.mot || v.phrase || v.niveau || '') : '';
   const useW = xk.useW;
   // vigilance crues : couleurs des pastilles (vert en vert) et des tracés sur les cartes (vert dessiné en bleu « rivière », comme sur la carte de France)
-  const NIVN = { 1: 'vert', 2: 'jaune', 3: 'orange', 4: 'rouge' }, NIVP = { 1: '#2E8B57', 2: '#E0A800', 3: '#E0703A', 4: '#C4322B' }, NIVF = { 1: '#E6F4EC', 2: '#FFF4CC', 3: '#FFE6D5', 4: '#FDE3E0' }, NIVL = { 1: '#5B8FD1', 2: '#F6C35A', 3: '#F08A3C', 4: '#D9472B' };
+  const NIVN = { 1: 'vert', 2: 'jaune', 3: 'orange', 4: 'rouge' }, NIVA = { 1: 'verte', 2: 'jaune', 3: 'orange', 4: 'rouge' }, NIVP = { 1: '#2E8B57', 2: '#E0A800', 3: '#E0703A', 4: '#C4322B' }, NIVF = { 1: '#E6F4EC', 2: '#FFF4CC', 3: '#FFE6D5', 4: '#FDE3E0' }, NIVL = { 1: '#5B8FD1', 2: '#F6C35A', 3: '#F08A3C', 4: '#D9472B' };
   const NIVT = { 1: 'pas de vigilance particulière', 2: 'risque de montée rapide des eaux', 3: 'risque de crue importante', 4: 'risque de crue majeure' };
   // degré de danger de l'OFEV (Suisse), de 1 à 5
   const DGT = { 1: 'faible ou nul', 2: 'limité', 3: 'marqué', 4: 'fort', 5: 'très fort' }, DGC = { 1: '#2E8B57', 2: '#E0A800', 3: '#E0703A', 4: '#C4322B', 5: '#7A1E5C' };
@@ -124,7 +124,7 @@
   const Spark = ({ vals, w = 120, h = 28 }) => { const pts = (vals || []).map((x, i) => [i, x]).filter(p => ok(p[1])); if (pts.length < 2) return null;
     const v = pts.map(p => p[1]), lo = Math.min(...v), hi = Math.max(...v) > lo ? Math.max(...v) : lo + .1, X = i => 2 + (w - 8) * i / (vals.length - 1), Y = x => 3 + (h - 6) * (hi - x) / (hi - lo), [il, xl] = pts[pts.length - 1];
     return html`<span class="cr-sp"><svg width=${w} height=${h} viewBox=${`0 0 ${w} ${h}`} aria-hidden="true"><path d=${'M' + pts.map(([i, x]) => `${X(i).toFixed(1)} ${Y(x).toFixed(1)}`).join(' L')} fill="none" stroke="#13224A" stroke-width="1.4"/><circle cx=${X(il)} cy=${Y(xl)} r="2.8" fill="#E0703A"/></svg></span>`; };
-  const PillV = ({ n, court }) => ok(n) ? html`<span class="cr-vp" style=${`background:${NIVF[n]};color:${NIVP[n]}`}><i></i>${court ? NIVN[n] : `vigilance ${NIVN[n]}`}</span>` : null;
+  const PillV = ({ n, court }) => ok(n) ? html`<span class="cr-vp" style=${`background:${NIVF[n]};color:${NIVP[n]}`}><i></i>${court ? NIVN[n] : `vigilance ${NIVA[n]}`}</span>` : null;
   const Ten = ({ s }) => s.ten && !s.muet ? html`<span class="cr-tn" style=${`color:${TENC[s.ten]}`}>${TENA[s.ten]} ${tenTxt(s)}</span>` : html`<span class="cr-nr">${tenTxt(s)}</span>`;
   // les 30 derniers jours d'une station, avec les crues de référence (hauteur) ou le débit habituel (débit)
   function Courbe({ r, date, deb, mob }) {
@@ -197,7 +197,7 @@
     const [mt, mr, mb, ml] = marge, wv = Math.max(120, W - ml - mr), hv = Math.max(120, H - mt - mb), s = Math.min(wv, hv) / (2 * R), kx = Math.cos(V.la * Math.PI / 180);
     const cx = ml + wv / 2, cy = mt + hv / 2, P = (lo, la) => [cx + (lo - V.lo) * kx * 111.2 * s, cy - (la - V.la) * 111.2 * s], F = n => n.toFixed(1);
     const dans = p => p[0] > -200 && p[0] < W + 200 && p[1] > -200 && p[1] < H + 200;
-    const chemin = (pts, ferme) => { const q = pts.map(p => P(p[0], p[1])); if (!q.some(dans)) return null; return 'M' + q.map(p => `${F(p[0])} ${F(p[1])}`).join('L') + (ferme ? 'Z' : ''); };
+    const chemin = (pts, ferme) => { const q = pts.map(p => P(p[0], p[1])); if (ferme ? (Math.max(...q.map(p => p[0])) < 0 || Math.min(...q.map(p => p[0])) > W || Math.max(...q.map(p => p[1])) < 0 || Math.min(...q.map(p => p[1])) > H) : !q.some(dans)) return null; return 'M' + q.map(p => `${F(p[0])} ${F(p[1])}`).join('L') + (ferme ? 'Z' : ''); };
     const fd = Z.fond || {}, poly = (L, ferme) => (L || []).map(l => chemin(l.p || l, ferme)).filter(Boolean);
     const pays = poly(fd.pays, true), deps = poly(fd.dep, true), lacs = poly(fd.lacs, true), riv = poly(fd.riv, false);
     const tr = (Z.tr || []).map(t => ({ ...t, d: chemin(t.p, false) })).filter(t => t.d).sort((a, b) => a.v - b.v);
@@ -214,7 +214,7 @@
       ${riv.map(d => html`<path d=${d} fill="none" stroke="#35598C" stroke-width="1.3" stroke-linejoin="round"/>`)}
       ${tr.map(t => html`<path d=${t.d} fill="none" stroke=${NIVL[t.v] || '#5B8FD1'} stroke-width=${t.v >= 2 ? 4.2 : 2.6} stroke-linejoin="round" stroke-linecap="round"><title>${t.n} : vigilance ${NIVN[t.v]}</title></path>`)}
       ${st.map(o => { const x = o.x, on = x.c === sel; return html`<g style="cursor:pointer" onClick=${() => setSel(x.c)}><circle cx=${F(o.q[0])} cy=${F(o.q[1])} r=${on ? 9 : 11} fill="transparent"/>${on && html`<circle cx=${F(o.q[0])} cy=${F(o.q[1])} r="10" fill="#fff" fill-opacity=".2"/>`}
-        <circle cx=${F(o.q[0])} cy=${F(o.q[1])} r=${on ? 6.5 : nomP.has(x.c) ? 4.8 : 3.4} fill=${x.muet ? '#7C879B' : TENC[x.ten] ? (x.ten === 'stable' ? '#C8D2E2' : x.ten === 'monte' ? '#6EA6E8' : '#7BD3A0') : '#C8D2E2'} stroke=${on ? '#fff' : '#0D1B2E'} stroke-width=${on ? 2.5 : 1.5}><title>${nomSt(x)} : ${valSt(x)}, ${tenTxt(x)}</title></circle></g>`; })}
+        <circle cx=${F(o.q[0])} cy=${F(o.q[1])} r=${on ? 6.5 : nomP.has(x.c) ? 4.8 : 3.4} fill=${x.muet || !x.ten ? '#0D1B2E' : x.ten === 'stable' ? '#C8D2E2' : x.ten === 'monte' ? '#6EA6E8' : '#7BD3A0'} stroke=${on ? '#fff' : x.muet || !x.ten ? '#C8D2E2' : '#0D1B2E'} stroke-width=${on ? 2.5 : 1.5}><title>${nomSt(x)} : ${valSt(x)}, ${tenTxt(x)}</title></circle></g>`; })}
       <g pointer-events="none"><circle cx=${F(vc[0])} cy=${F(vc[1])} r="13" fill="#fff" fill-opacity=".12"/><path d=${`M${F(vc[0])} ${F(vc[1] - 7)}L${F(vc[0] + 7)} ${F(vc[1])}L${F(vc[0])} ${F(vc[1] + 7)}L${F(vc[0] - 7)} ${F(vc[1])}Z`} fill="#FFD45A" stroke="#0D1B2E" stroke-width="1.5"/></g>
       ${eti.map(l => html`<text x=${F(l.x)} y=${F(l.y)} text-anchor=${l.ancre} font-size=${l.f} font-weight=${l.k === 'n' ? 500 : 700} fill=${l.k === 'v' ? '#FFD45A' : '#fff'} paint-order="stroke" stroke="#0D1B2E" stroke-width="4" stroke-linejoin="round" pointer-events="none">${l.t}</text>`)}
       <g transform=${`translate(${ml + 4} ${H - mb - 14})`} pointer-events="none"><line x1="0" x2=${F(km * s)} y1="0" y2="0" stroke="#C8D2E2" stroke-width="2"/><line x1="0" x2="0" y1="-4" y2="4" stroke="#C8D2E2" stroke-width="2"/><line x1=${F(km * s)} x2=${F(km * s)} y1="-4" y2="4" stroke="#C8D2E2" stroke-width="2"/><text x=${F(km * s / 2)} y="-7" text-anchor="middle" font-size="11.5" fill="#C8D2E2">${km} km</text></g>
@@ -228,7 +228,7 @@
     const pv = s.prev && (s.prev.h || s.prev.q), tp = trProches[0];
     const vg = s.p === 'CH' ? (ok(s.danger) ? html`<div class="cr3-vg" style=${`background:${NIVF[Math.min(4, s.danger)]};color:${DGC[s.danger]}`}><b><i></i>Danger de crue : ${s.danger} sur 5 (${DGT[s.danger]})</b><span>Degré de danger de l’Office fédéral de l’environnement (OFEV) pour cette station.</span></div>` : null)
       : !vigOk ? html`<div class="cr3-vg" style="background:#F1EEE8;color:#5B6680"><b><i></i>Vigilance crues : données indisponibles</b><span>La carte de vigilance Vigicrues n’a pas pu être lue. Nouvel essai à la prochaine mise à jour.</span></div>`
-      : tr ? html`<div class="cr3-vg" style=${`background:${NIVF[tr.v]};color:${NIVP[tr.v]}`}><b><i></i>Vigilance ${NIVN[tr.v]} · ${tr.n}</b><span>${NIVT[tr.v][0].toUpperCase() + NIVT[tr.v].slice(1)} sur ce tronçon surveillé par Vigicrues${vigMaj ? ` (carte de ${hm(vigMaj)})` : ''}.</span></div>`
+      : tr ? html`<div class="cr3-vg" style=${`background:${NIVF[tr.v]};color:${NIVP[tr.v]}`}><b><i></i>Vigilance ${NIVA[tr.v]} · ${tr.n}</b><span>${NIVT[tr.v][0].toUpperCase() + NIVT[tr.v].slice(1)} sur ce tronçon surveillé par Vigicrues${vigMaj ? ` (carte de ${hm(vigMaj)})` : ''}.</span></div>`
       : html`<div class="cr3-vg" style="background:#F1EEE8;color:#5B6680"><b><i></i>Cours d’eau sans vigilance Vigicrues</b><span>${tp ? html`Vigicrues ne surveille pas ce cours d’eau à cet endroit. Tronçon surveillé le plus proche : ${tp.n}, <b style=${`display:inline;color:${NIVP[tp.v]}`}>${NIVN[tp.v]}</b>.` : 'Vigicrues ne surveille pas ce cours d’eau à cet endroit.'}</span></div>`;
     const autres = proches.filter(p => p.c !== s.c).slice(0, 5);
     return html`<div class="cr3-fi">
@@ -286,9 +286,9 @@
     const c = VG.compte || {}, nbv = (c.jaune || 0) + (c.orange || 0) + (c.rouge || 0);
     const phraseF = !vigOk ? 'Vigilance crues : données indisponibles' : c.rouge ? `Vigilance rouge crues sur ${c.rouge} tronçon${c.rouge > 1 ? 's' : ''}` : c.orange ? `Vigilance orange crues sur ${c.orange} tronçon${c.orange > 1 ? 's' : ''}` : nbv ? `${nbv} tronçon${nbv > 1 ? 's' : ''} en vigilance jaune crues` : 'Aucune vigilance crues en France';
     const phraseZ = !zone ? null : Z == null ? `Chargement des stations autour de ${V.n}…` : Z.panne ? `Stations autour de ${V.n} : données indisponibles` : !S ? `Aucune station de mesure à moins de 30${NB}km de ${V.n}`
-      : `${nomSt(S)} : ${valSt(S)}, ${tenTxt(S)}${S.p === 'CH' ? (ok(S.danger) ? `, danger de crue ${S.danger} sur 5` : '') : !vigOk ? ', vigilance indisponible' : S.tr && ok(S.niv) ? `, vigilance ${NIVN[S.niv]}` : ''}`;
+      : `${nomSt(S)} : ${valSt(S)}${S.muet || S.ten ? `, ${tenTxt(S)}` : ''}${S.p === 'CH' ? (ok(S.danger) ? `, danger de crue ${S.danger} sur 5` : '') : !vigOk ? ', vigilance indisponible' : S.tr && ok(S.niv) ? `, vigilance ${NIVA[S.niv]}` : ''}`;
     const pill = retard ? { c: '#F6A54C', t: `Mise à jour en retard : dernier calcul ${quand(J.maj).replace(/^le /, 'du ')}` }
-      : zone ? (!vigOk ? { c: '#9AA3B5', t: 'Vigilance crues indisponible' } : nivZ ? { c: NIVL[nivZ], t: nivZ >= 2 ? `Vigilance ${NIVN[nivZ]} : ${trProches.filter(t => t.v === nivZ).map(t => t.n).slice(0, 2).join(', ')}` : `Vigilance verte autour de ${V.n}` } : Zp ? { c: '#9AA3B5', t: `Aucun tronçon Vigicrues à moins de 15${NB}km` } : null)
+      : zone ? (!vigOk ? { c: '#9AA3B5', t: 'Vigilance crues indisponible' } : nivZ ? { c: NIVL[nivZ], t: nivZ >= 2 ? `Vigilance ${NIVA[nivZ]} : ${trProches.filter(t => t.v === nivZ).map(t => t.n).slice(0, 2).join(', ')}` : `Vigilance verte autour de ${V.n}` } : Zp ? { c: '#9AA3B5', t: `Aucun tronçon Vigicrues à moins de 15${NB}km` } : null)
       : vigOk ? { c: c.rouge ? NIVL[4] : c.orange ? NIVL[3] : nbv ? NIVL[2] : '#3FB37A', t: `Carte Vigicrues de ${hm(VG.maj || J.maj)}${VG.reprise ? ' (Vigicrues ne répond pas, dernière carte lue)' : ''}` } : { c: '#9AA3B5', t: 'Vigicrues ne répond pas' };
 
     // ---------- le haut de page : carte plein cadre, titre posé dessus, fiche à droite (tiroir sur mobile) ----------
@@ -326,7 +326,7 @@
       ${V ? html`<button type="button" class="xk-more" onClick=${() => setVue('zone')}>Voir les rivières autour de ${V.n}</button>` : html`<p class="cr3-src">Choisis ta ville dans la recherche du site : cette page s’ouvrira sur les rivières de ta zone.</p>`}
       <p class="cr3-src">Vigilance : Vigicrues${VG.maj ? `, carte de ${hm(VG.maj)}` : ''}. Mesures : Hub’Eau${ET.hubeau && ok(ET.hubeau.stations) ? ` (${ent(ET.hubeau.stations)} stations)` : ''}${ET.ofev && ET.ofev.ok ? ', OFEV (Suisse)' : ''}.</p></div>`;
     const fiche = zone ? ficheZone() : ficheFrance();
-    const legZ = html`<span class="cr3-sbl">${[[NIVL[1], 'tronçon vert'], [NIVL[2], 'jaune'], [NIVL[3], 'orange'], [NIVL[4], 'rouge']].map(([c, t]) => html`<span><i style=${`background:${c}`}></i>${t}</span>`)}<span><i style="background:#6EA6E8;width:8px;height:8px;border-radius:50%"></i>monte</span><span><i style="background:#7BD3A0;width:8px;height:8px;border-radius:50%"></i>baisse</span><span><i style="background:#C8D2E2;width:8px;height:8px;border-radius:50%"></i>stable</span></span>`;
+    const legZ = html`<span class="cr3-sbl">${[[NIVL[1], 'tronçon vert'], [NIVL[2], 'jaune'], [NIVL[3], 'orange'], [NIVL[4], 'rouge']].map(([c, t]) => html`<span><i style=${`background:${c}`}></i>${t}</span>`)}<span><i style="background:#6EA6E8;width:8px;height:8px;border-radius:50%"></i>monte</span><span><i style="background:#7BD3A0;width:8px;height:8px;border-radius:50%"></i>baisse</span><span><i style="background:#C8D2E2;width:8px;height:8px;border-radius:50%"></i>stable</span><span><i style="border:1.5px solid #C8D2E2;width:6px;height:6px;border-radius:50%"></i>sans tendance</span></span>`;
     const legF = k === 'nappes' ? html`<span class="cr3-sbl">${['tres_bas', 'bas', 'normal', 'haut', 'tres_haut'].filter(x => (N.couleurs || {})[x]).map(x => html`<span><i style=${`background:${N.couleurs[x]};height:8px`}></i>${(N.libelles || {})[x] || x}</span>`)}</span>`
       : k === 'restrictions' ? html`<span class="cr3-sbl">${Object.keys(RS.couleurs || {}).map(x => html`<span><i style=${`background:${RS.couleurs[x]};height:8px`}></i>${x}</span>`)}</span>`
       : html`<span class="cr3-sbl">${[[NIVL[1], 'vert : pas de risque'], [NIVL[2], 'jaune'], [NIVL[3], 'orange'], [NIVL[4], 'rouge']].map(([c, t]) => html`<span><i style=${`background:${c}`}></i>${t}</span>`)}</span>`;
