@@ -233,21 +233,22 @@ def osisaf_url(h):
 def osisaf(h):
     """{date: étendue en millions de km²} (valeur quotidienne, sans moyenne), nom du fichier"""
     url = osisaf_url(h); log('OSI SAF', h, ':', url)
-    t = get(url, 90, 3).text; out = {}; vus = 0
+    t = get(url, 90, 3).text; out = {}; vus = 0; src = {}
     for l in t.splitlines():
-        if not l.strip() or l.lstrip()[0] in '#%!;' or re.match(r'\s*[A-Za-z]', l):
+        if not l.strip() or l.lstrip()[0] in '#%!;':
             if vus < 6: log('  OSI SAF en-tête :', l[:200]); vus += 1
             continue
-        m = re.match(r'\s*(\d{4})[-\s/,;]+(\d{1,2})[-\s/,;]+(\d{1,2})\b[T0-9:Z]*[\s,;]+(.*)', l)
-        if not m: continue
-        try: d = dt.date(int(m[1]), int(m[2]), int(m[3]))
-        except ValueError: continue
-        nums = [float(x) for x in re.findall(r'-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?', m[4])]
-        nums = [x for x in nums if x > 0]
-        if not nums: continue
-        v = nums[0]
-        v = v / 1e6 if v > 1e4 else v   # km² ou millions de km²
-        if 0 < v < 40: out[d] = v
+        p_ = l.replace(',', ' ').split()
+        # format v3 : FracYear YYYY MM DD SIE_mean[km^2] SIE_source
+        try:
+            if len(p_) >= 5 and '.' in p_[0]: y_, m_, d_, x = int(p_[1]), int(p_[2]), int(p_[3]), float(p_[4])
+            else: y_, m_, d_, x = int(p_[0]), int(p_[1]), int(p_[2]), float(p_[3])
+            d = dt.date(y_, m_, d_)
+        except Exception: continue
+        if not np.isfinite(x) or x <= 0: continue
+        v = x / 1e6 if x > 1e4 else x   # km² ou millions de km²
+        if 0 < v < 40: out[d] = v; src[d] = p_[5] if len(p_) > 5 else ''
+    if out: log('  OSI SAF dernière ligne :', [l for l in t.splitlines() if l.strip() and l.lstrip()[0] not in '#%!;'][-1][:200])
     if not out: raise RuntimeError(f'OSI SAF : aucune valeur lue dans {url} ({t[:300]!r})')
     log(f'  OSI SAF {h} : {len(out)} jours, du {min(out)} au {max(out)} ; derniers : ' + ', '.join(f'{d} {v:.3f}' for d, v in sorted(out.items())[-3:]))
     return out, url.split('/')[-1]
@@ -524,8 +525,12 @@ def calc_regions(h, P):
                 cap = float(np.nanmax([np.nanmax(S[a]) for a in S]))
                 vals = {a_: float(S[a_][j]) for a_ in S if 1979 <= a_ <= an and np.isfinite(S[a_][j])}
                 tri = sorted(vals, key=lambda a_: vals[a_]); past = [a_ for a_ in tri if a_ < an]
-                o.update(v=v, vh=vh, a=v - float(clim[j]), n=float(clim[j]), d=(v - vh) * 1e6 if np.isfinite(vh) else None, cap=cap, S=S, clim=clim,
-                         rang=[tri.index(an) + 1, len(tri)], rec_j=(vals[past[0]], past[0]) if past else None, haut_j=(vals[past[-1]], past[-1]) if past else None)
+                # mer entièrement gelée (ou vide) : beaucoup d'années ont la même valeur, un rang n'aurait pas de sens
+                egaux = sum(1 for a_ in vals if abs(vals[a_] - v) <= .005 * cap + 1e-4)
+                plein = v >= .97 * cap
+                o.update(v=v, vh=vh, a=v - float(clim[j]), n=float(clim[j]), d=(v - vh) * 1e6 if np.isfinite(vh) else None, cap=cap, S=S, clim=clim, plein=plein,
+                         rang=[sum(1 for a_ in vals if vals[a_] < v - .005 * cap - 1e-4) + 1, len(tri)] if egaux < 5 else None,
+                         rec_j=(vals[past[0]], past[0]) if past and egaux < 5 else None, haut_j=(vals[past[-1]], past[-1]) if past else None)
             else: log(f'  région {rid} : pas de valeur pour {P["date"]} (dernière : {q["fin"]})')
         out.append(o)
     return out
@@ -658,7 +663,7 @@ for h in 'NS':
             sens = n_ >= max(.01, .03 * cap)   # rang et % seulement si la mer a normalement de la glace à cette date
             o['mers'].append(dict(id=r['id'], nom=r['nom'], x=r['x'], y=r['y'], v=r2(r['v'], 3), n=r2(n_, 3), a=r2(r['a'], 3),
                                   pct=r2(r['a'] / n_ * 100, 0) if sens else None, d=int(round(r['d'], -2)) if r['d'] is not None else None,
-                                  rang=r['rang'] if sens else None, rec=dict(v=r2(r['rec_j'][0], 3), an=r['rec_j'][1]) if sens and r.get('rec_j') else None,
+                                  rang=r['rang'] if sens else None, rec=dict(v=r2(r['rec_j'][0], 3), an=r['rec_j'][1]) if sens and r.get('rec_j') else None, plein=bool(r.get('plein')),
                                   courbe=dict(pas=2, y=[r2(x, 3) for x in S_[an_][:j_ + 1:2]], clim=[r2(x, 3) for x in r['clim'][::2]],
                                               an1=[r2(x, 3) for x in S_[an_ - 1][::2]] if an_ - 1 in S_ else None)))
     except Exception as e: log('mers', h, ': échec', e); traceback.print_exc()
