@@ -258,7 +258,11 @@ def sud(SORTIE, CACHE, log, aujourdhui):
     if fv is None or not fm: log('GMASI : pas de légende (flag_values / flag_meanings)'); return None
     fv = list(np.atleast_1d(fv)); fm = fm.split() if isinstance(fm, str) else list(fm)
     leg = {int(v): m.lower() for v, m in zip(fv, fm)}
-    neige = [v for v, m in leg.items() if 'snow' in m]; glace = [v for v, m in leg.items() if 'ice' in m and 'snow' not in m]; eau = [v for v, m in leg.items() if 'water' in m or 'ocean' in m or 'sea' in m and 'ice' not in m]
+    # Snow_cover_on_land = neige ; Ice_on_water = glace de mer ; Open_water et Undetermined_over_water = eau ; Land-no_snow = terre sans neige ;
+    # Undetermined_over_land : état inconnu (laissé en terre sans neige sur la carte, jamais compté comme neige)
+    neige = [v for v, m in leg.items() if 'snow' in m and 'no_snow' not in m and 'undetermined' not in m]
+    glace = [v for v, m in leg.items() if 'ice' in m and 'water' in m and 'snow' not in m]
+    eau = [v for v, m in leg.items() if 'water' in m and v not in glace]
     log('GMASI légende :', leg, '→ neige', neige, 'glace', glace, 'eau', eau)
     if not neige: return None
     n, m_ = A.shape
@@ -282,9 +286,18 @@ def sud(SORTIE, CACHE, log, aujourdhui):
     # série gardée (évolution depuis hier et sur 7 jours)
     H = _hist(os.path.join(CACHE, 'serie_sud.json'), d.isoformat(), dict(v=round(tot), r={r['id']: r['v'] for r in regs}), garde=400)
     def av(k): x = H.get((d - dt.timedelta(days=k)).isoformat()); return x['v'] if x else None
+    # surfaces publiées dans le fichier par la NOAA (km²) : on les garde telles quelles
+    off = {}
+    for cle, nom in (('SnowAreaExtentSouthernHemisphere', 'sh'), ('SnowAreaExtentSouthAmerica', 'am_sud'), ('SnowAreaExtentSouthernAfrica', 'afrique'), ('SnowAreaExtentAustraliaNZ', 'australie_nz'), ('SnowAreaExtentNorthernHemisphere', 'nh')):
+        if cle in f:
+            try:
+                x = float(np.asarray(f[cle]).ravel()[0])
+                if np.isfinite(x) and x >= 0: off[nom] = round(x)
+            except Exception: pass
+    log('GMASI surfaces publiées :', off, '; calcul Embellie hors Antarctique', round(tot), 'régions', regs)
     o = dict(nom='Hémisphère Sud', date=d.isoformat(), v=round(tot), unite='km²', base='terres hors Antarctique',
              d=round(tot - av(1)) if av(1) is not None else None, s=round(tot - av(7)) if av(7) is not None else None,
-             regions=regs, src='NOAA GMASI 2 km', fichier=url.rsplit('/', 1)[-1])
+             regions=regs, officiel=off, src='NOAA GMASI 2 km', fichier=url.rsplit('/', 1)[-1])
     try:
         im = rendu_sud(1400, A, neige, glace, eau)
         im.save(os.path.join(SORTIE, 'S_hd.webp'), 'WEBP', quality=80, method=6)
