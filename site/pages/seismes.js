@@ -112,7 +112,7 @@
   // le fond est peint dans un canevas (bien plus fluide qu'un grand tracé SVG redessiné à chaque image du geste) ; traits d'épaisseur constante à tous les zooms
   function FondC({ B, vw, W, H, n, W1, Hb, rep, mob }) {
     const c = useRef(null), cache = useRef(null);
-    useEffect(() => { const cv = c.current; if (!cv || !B) return; const r = Math.min(2, window.devicePixelRatio || 1), cw = Math.round(W * r), ch = Math.round(H * r);
+    useEffect(() => { const cv = c.current; if (!cv || !B) return; const r = Math.min(3, window.devicePixelRatio || 1), cw = Math.round(W * r), ch = Math.round(H * r);
       if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
       const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cw, ch);
       if (!B.p2) B.p2 = { terre: new Path2D(B.terre), front: new Path2D(B.front), plaq: new Path2D(B.plaq) };
@@ -148,6 +148,7 @@
 .sq-lg{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px 10px}.sq-lg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.sq-lg i{display:block;width:9px;height:9px;border-radius:50%}.sq-lg .sq-tri{width:0;height:0;border-radius:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #FF6A3D}.sq-lg .sq-pq{width:16px;height:0;border-top:2px solid rgba(231,182,99,.8);border-radius:0}
 .sq-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.sq-ge:active{cursor:grabbing}.sq-ge svg{position:absolute;left:0;top:0;display:block}
 .sq-ou{display:flex;align-items:center;gap:6px;flex:none}.sq-ob,.sq-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);color:#fff;cursor:pointer;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.sq-ob{width:36px;padding:0}.sq-ens{padding:0 13px}.sq-ob:hover,.sq-ens:hover{background:rgba(25,40,70,.92)}.sq-ob[aria-pressed=true]{background:#fff;color:#13224A}
+.sq-rp{padding:0 12px 0 10px}.sq-rp[aria-checked=true]{background:#fff;color:#13224A;border-color:#fff}
 .sq-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;white-space:nowrap}
 .sq-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
 .sq-vide{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(420px,calc(100% - 40px));padding:14px 18px;border-radius:12px;background:rgba(8,16,33,.88);color:#fff;font-size:14.5px;line-height:1.45;text-align:center}
@@ -258,7 +259,8 @@
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [D, setD] = useState(null), [errD, setErrD] = useState(false), [N, setN] = useState(null), [errN, setErrN] = useState(false), [F, setF] = useState(FOND), [errF, setErrF] = useState(false);
     const [V] = useState(() => { try { const v = E.ville ? E.ville() : null; return v && ok(v.la) && ok(v.lo) ? { nom: v.nom || v.n, la: +v.la, lo: +v.lo } : null; } catch (e) { return null; } });
     const [per, setPer] = useState(V ? 720 : 168), [coul, setCoul] = useState('age'), [volc, setVolc] = useState(true), [vue, setVue] = useState(V ? 'ville' : 'monde'), [sel, setSel] = useState(null), [rk, setRk] = useState(200);
-    const [rep, setRep] = useState(() => { try { return localStorage.getItem('emb-sq-reperes') !== '0'; } catch (e) { return true; } });
+    // repères de décor (plaques, étiquettes secondaires, noms des volcans) : masqués par défaut, activables ; séismes, volcans, ville et plus fort restent toujours
+    const [rep, setRep] = useState(() => { try { return localStorage.getItem('emb-sq-reperes2') === '1'; } catch (e) { return false; } });
     const [toutS, setToutS] = useState(false), [toutV, setToutV] = useState(false), [toutP, setToutP] = useState(false), [comp, setComp] = useState(null), topRef = useRef(null), [hT, setHT] = useState(0), [cen, setCen] = useState(null);
     useEffect(() => { css(); xk.css(); const t0 = document.title; document.title = 'Séismes et volcans · Embellie'; document.body.classList.add('ocean');
       E.charge('seismes').then(setJ).catch(e => { console.warn(e); setErr(true); });
@@ -270,7 +272,7 @@
     useEffect(() => { const e = topRef.current; if (!e || !window.ResizeObserver) return; const o = new ResizeObserver(() => setHT(Math.round(e.offsetHeight))); o.observe(e); setHT(Math.round(e.offsetHeight)); return () => o.disconnect(); }, [!!J, mob]);
     if (err) return html`<main class="stp"><p class="oc-err">Les données des séismes ne se chargent pas. Reviens dans un moment.</p></main>`;
     if (!J) return html`<main class="stp"><p class="oc-err">Chargement des séismes…</p></main>`;
-    const setRepM = b => { setRep(b); try { localStorage.setItem('emb-sq-reperes', b ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+    const setRepM = b => { setRep(b); try { localStorage.setItem('emb-sq-reperes2', b ? '1' : '0'); } catch (e) { /* navigation privée */ } };
 
     const now = Date.now(), M = J.monde || {}, VO = J.volcans || {}, P = J.pedago || {}, ES = { ...(J.etat_sources || {}), ...((D && D.etat_sources) || {}) };
     const retard = J.maj && now - Date.parse(J.maj.replace(/Z?$/, 'Z')) > 3 * 36e5;
@@ -345,17 +347,17 @@
       const ecran = (lo, la) => { if (enVille) { const b = Pv(lo, la); return [[b[0] * Vw.s + Vw.x, b[1] * Vw.s + Vw.y]]; } const b = Pm(lo, la), out = [];
         for (let n = 0; n < 3; n++) { const x = b[0] * Vw.s + Vw.x + n * W1; if (x > Z[0] - 30 && x < Z[2] + 30) out.push([x, b[1] * Vw.s + Vw.y]); } return out; };
       const petits = enVille || Vw.s >= 3.5;
-      if (rep) for (const e of evCarte) { if (e.m < 4.5 && !petits) continue; const r = rayon(e.m) * kR; for (const [x, y] of ecran(e.lo, e.la)) if (dansZ(x, y, -1)) pts.push({ x, y, r, e, k: e.id + '|' + x.toFixed(0) }); }
-      const vpts = []; if (rep && volc) for (const x of VL) for (const [px, py] of ecran(x.lo, x.la)) if (dansZ(px, py, -1)) vpts.push({ x: px, y: py, v: x, k: 'V:' + x.nom + px.toFixed(0) });
+      for (const e of evCarte) { if (e.m < 4.5 && !petits) continue; const r = rayon(e.m) * kR; for (const [x, y] of ecran(e.lo, e.la)) if (dansZ(x, y, -1)) pts.push({ x, y, r, e, k: e.id + '|' + x.toFixed(0) }); }
+      const vpts = []; if (volc) for (const x of VL) for (const [px, py] of ecran(x.lo, x.la)) if (dansZ(px, py, -1)) vpts.push({ x: px, y: py, v: x, k: 'V:' + x.nom + px.toFixed(0) });
       const vc = enVille ? ecran(V.lo, V.la)[0] : null, rpx = rk / 111.2 * ppdV * Vw.s;
       // étiquettes : le séisme choisi, la ville, le plus fort de la période, puis les plus forts suivants (dans le monde, ou dans le rayon autour de la ville), s'il y a la place
       const selE = sel && EV.find(e => e.id === sel), lab = [];
-      if (rep) { const parE = new Map(); pts.forEach(p => { if (!parE.has(p.e.id)) parE.set(p.e.id, []); parE.get(p.e.id).push(p); });
+      { const parE = new Map(); pts.forEach(p => { if (!parE.has(p.e.id)) parE.set(p.e.id, []); parE.get(p.e.id).push(p); });
         const nomE = e => `${d1(e.m)} · ${e.c || ''}`.replace(/ · $/, ''), ajE = (e, pr) => (parE.get(e.id) || []).forEach(p => lab.push({ k: p.k, x: p.x, y: p.y, r: p.r, t: nomE(e), c: d1(e.m), pr }));
         if (selE) ajE(selE, 9); if (vc && dansZ(vc[0], vc[1])) lab.push({ k: 'ville', x: vc[0], y: vc[1], r: 6, t: V.nom, pr: 8 });
         if (pf && pf !== selE) ajE(pf, 7);
-        (enVille ? evCarte.filter(e => km(V.la, V.lo, e.la, e.lo) <= rk * 1.6).sort((a, b) => b.m - a.m).slice(0, 8) : evCarte.filter(e => e.m >= 4.5).sort((a, b) => b.m - a.m).slice(0, 8)).forEach(e => e !== pf && e !== selE && ajE(e, 3));
-        if (enVille || Vw.s >= 4) vpts.forEach(p => lab.push({ k: p.k, x: p.x, y: p.y, r: 6, t: p.v.nom, pr: 2 })); }
+        if (rep) (enVille ? evCarte.filter(e => km(V.la, V.lo, e.la, e.lo) <= rk * 1.6).sort((a, b) => b.m - a.m).slice(0, 8) : evCarte.filter(e => e.m >= 4.5).sort((a, b) => b.m - a.m).slice(0, 8)).forEach(e => e !== pf && e !== selE && ajE(e, 3));
+        if (rep && (enVille || Vw.s >= 4)) vpts.forEach(p => lab.push({ k: p.k, x: p.x, y: p.y, r: 6, t: p.v.nom, pr: 2 })); }
       lab.sort((a, b) => b.pr - a.pr);
       const pl2 = placeEti(lab, [...pts, ...vpts.map(p => ({ ...p, r: 7 })), ...(vc ? [{ x: vc[0], y: vc[1], r: 7, k: 'ville' }] : [])], Z);
       const f = n => n.toFixed(1);
@@ -364,10 +366,10 @@
         <defs><clipPath id="sq-zl"><rect x=${Z[0]} y=${Z[1]} width=${zw} height=${zh}/></clipPath></defs>
         ${Z[2] < Wv && html`<rect x=${Z[2]} y="0" width=${Wv - Z[2]} height=${Hm} fill="#0B1428" fill-opacity=".55"/>`}
         <g clip-path="url(#sq-zl)">
-          ${rep && vc && html`<ellipse cx=${f(vc[0])} cy=${f(vc[1])} rx=${f(rpx)} ry=${f(rpx)} fill="#fff" fill-opacity=".05" stroke="#fff" stroke-opacity=".7" stroke-width="1.3" stroke-dasharray="5 5"/>`}
+          ${vc && html`<ellipse cx=${f(vc[0])} cy=${f(vc[1])} rx=${f(rpx)} ry=${f(rpx)} fill="#fff" fill-opacity=".05" stroke="#fff" stroke-opacity=".7" stroke-width="1.3" stroke-dasharray="5 5"/>`}
           ${pts.map(p => { const e = p.e, ch = selE === e, r = p.r; return html`<circle key=${p.k} cx=${f(p.x)} cy=${f(p.y)} r=${f(r)} fill=${coulE(e)} fill-opacity=${now - e.t < 864e5 ? .95 : .82} stroke=${ch ? '#fff' : now - e.t < 2592e5 ? 'rgba(255,255,255,.85)' : 'rgba(30,42,72,.85)'} stroke-width=${ch ? 2.5 : .8} style="cursor:pointer" onClick=${() => { setSel(e.id); }}><title>${`Magnitude ${d1(e.m)} ${e.l || ''}`}</title></circle>${ch && html`<circle cx=${f(p.x)} cy=${f(p.y)} r=${f(r + 6)} fill="none" stroke="#fff" stroke-width="1.5" stroke-opacity=".8"/>`}`; })}
           ${vpts.map(p => html`<path key=${p.k} d=${`M${f(p.x)} ${f(p.y - 6)}L${f(p.x + 5.5)} ${f(p.y + 4)}L${f(p.x - 5.5)} ${f(p.y + 4)}Z`} fill=${agite(p.v) ? '#F6C35A' : '#FF6A3D'} stroke="#0E1A33" stroke-width="1"><title>${`${p.v.nom} (${p.v.pays || ''}) : ${etatV(p.v)}`}</title></path>`)}
-          ${rep && vc && html`<circle cx=${f(vc[0])} cy=${f(vc[1])} r="6" fill="#fff" stroke="#0E1A33" stroke-width="2"/>`}
+          ${vc && html`<circle cx=${f(vc[0])} cy=${f(vc[1])} r="6" fill="#fff" stroke="#0E1A33" stroke-width="2"/>`}
           ${lab.map(l => { const q = pl2.get(l.k); if (!q) return null; const b = q.bx, an = q.c === 'd' ? 'start' : q.c === 'g' ? 'end' : 'middle'; return html`<text x=${f(an === 'start' ? b[0] + 2 : an === 'end' ? b[2] - 2 : (b[0] + b[2]) / 2)} y=${f(b[1] + 15)} text-anchor=${an} font-size=${l.k === 'ville' ? 14 : 12.5} font-weight=${l.k === 'ville' || l.pr >= 7 ? 700 : 600} fill=${l.k.startsWith('V:') ? '#FFD9C8' : '#fff'} paint-order="stroke" stroke="#0E1A33" stroke-width="3.5" stroke-linejoin="round" pointer-events="none">${q.t}</text>`; })}
         </g></svg>`; };
 
@@ -402,7 +404,7 @@
 
     // ---------- légende, ruban, titre ----------
     const echC = coul === 'prof' ? PROF : AGE.slice(0, per <= 24 ? 1 : per <= 168 ? 3 : 4);
-    const leg = html`<span class="sq-lg">${echC.map(a => html`<span><i style=${`background:${a[1]}`}></i>${a[2]}</span>`)}<span>cercle : magnitude</span>${volc && html`<span><i class="sq-tri"></i>volcan en éruption</span>`}<span><i class="sq-pq"></i>plaques</span></span>`;
+    const leg = html`<span class="sq-lg">${echC.map(a => html`<span><i style=${`background:${a[1]}`}></i>${a[2]}</span>`)}<span>cercle : magnitude</span>${volc && html`<span><i class="sq-tri"></i>volcan en éruption</span>`}${rep && html`<span><i class="sq-pq"></i>plaques</span>`}</span>`;
     const chip = (on, set, contenu, lab) => html`<button type="button" aria-pressed=${on} onClick=${set} aria-label=${lab}>${contenu}</button>`;
     const sw = html`<div class="sq-sw" role="group" aria-label="Choisir la vue">
       ${chip(!enVille, () => { setVue('monde'); setSel(null); }, html`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Monde`)}
@@ -412,7 +414,8 @@
       <span class="sq-sep" aria-hidden="true"></span>
       ${chip(coul === 'prof', () => setCoul(coul === 'prof' ? 'age' : 'prof'), 'Profondeur', 'Couleur des cercles selon la profondeur')}
       ${chip(volc, () => setVolc(!volc), html`<svg width="13" height="12" viewBox="0 0 13 12" aria-hidden="true"><path d="M6.5 1L12 11H1z" fill="#FF6A3D"/></svg>Volcans`, 'Volcans en éruption')}</div>`;
-    const btRep = html`<button type="button" class="sq-ob" aria-pressed=${!rep} aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères' : 'Afficher les repères'} onClick=${() => setRepM(!rep)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.700 9.700 0 0 0 4.400-1"/>`}</svg></button>`;
+    // interrupteur des repères : pastille « Repères » (œil barré quand ils sont masqués), en blanc quand ils sont affichés
+    const btRep = html`<button type="button" class="sq-ens sq-rp" role="switch" aria-checked=${rep} aria-label=${rep ? 'Masquer les repères (plaques, noms)' : 'Afficher les repères (plaques, noms)'} title=${rep ? 'Masquer les repères' : 'Afficher les repères : plaques, noms des séismes et des volcans'} onClick=${() => setRepM(!rep)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>Repères</button>`;
     const pj = loc(Date.parse(J.date + 'T12:00:00'));
     const titre = html`<div class="sq-ti"><h1>Séismes et volcans</h1><p>${mob ? `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOISA[pj.mo]}` : `Tremblements de terre et éruptions dans le monde entier · suivi du ${pj.j} ${dateL(Date.parse(J.date + 'T12:00:00'))}`}</p></div>`;
     const alerte = retard || usgsKO || indispoV;
