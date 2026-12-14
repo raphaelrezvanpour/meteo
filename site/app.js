@@ -2086,60 +2086,73 @@ function Pied({ c, vh = 'ville-' + c.id }) {
     <div class="pd-b"><span>© ${new Date().getFullYear()} Embellie · édité par Happy Tribe</span><span>Les prévisions peuvent se tromper : en cas de danger, suis la <a href="https://vigilance.meteofrance.fr" target="_blank" rel="noopener">vigilance de Météo-France</a>.</span></div></div></footer>`;
 }
 /* ---------- mise en avant de la page « Neige à Noël » (#noel), du 1er décembre au 1er janvier (heure de Paris) ----------
-   ?promo=bandeau (par défaut) : bandeau fin tout en haut, refermable ; ?promo=bulle : petite bulle en bas à droite (au-dessus des onglets sur mobile) ;
-   ?promo=0 : ni l'un ni l'autre. Dans tous les cas, en saison, le pied de page garde un lien mis en avant (visible aussi sur mobile, où la colonne Suivis est cachée).
-   Phrase tirée des vraies données : d/noel/jour.json (la même copie que la une de l'accueil) et, quand une ville est choisie, d/noel/h/<dép>.json
-   (sa chance du jour, la même que sur la page) ; sans donnée, phrase fixe. Rien d'inventé.
-   Fermeture gardée sous « promo-noel » avec l'étape : noel (scénarios), noel-detail (prévision détaillée à J-5), nouvelan. Le rappel revient
-   une seule fois quand l'étape change ; ouvrir la page #noel vaut fermeture pour l'étape en cours. Caché sur #noel, la carte en grand et les modèles. */
-const PROMO_V = ({ '0': 0, non: 0, bulle: 'bulle', bandeau: 'bandeau' })[QS.get('promo')] ?? 'bandeau';
+   Un bandeau fin tout en haut de chaque page, refermable (choix de Raph, 14 déc.) ; ?promo=0 le coupe (essais). En saison, le pied de page et
+   « En ce moment » en tête du menu mobile permettent de retrouver la page après avoir fermé le bandeau.
+   La phrase ne dit que ce que disent les données du jour, jamais un chiffre décourageant :
+   · commune choisie à 15 % ou plus : son chiffre (h/<dép>.json, le même que sur la page), avec la hausse depuis la veille s'il y en a une ;
+   · commune sous 15 % : la station la plus proche à 70 % ou plus, à 200 km au plus à vol d'oiseau (st/stations3d.json + h/etr.json, même ordre
+     que le calcul : villes voisines puis stations) ; sinon la question « Où neigera-t-il ? » avec la station française la mieux placée ;
+   · première visite (aucune commune) : « Neige à Noël chez toi ? ».
+   Tournures selon l'étape : climatologie (« d'habitude, n fois sur 30 »), scénarios (« pour l'instant »), prévision détaillée à J-5.
+   Fermeture gardée sous « promo-noel » avec l'étape (noel, noel-detail, nouvelan) : le bandeau revient une seule fois quand l'étape change ;
+   ouvrir la page #noel vaut fermeture. Mesure : sur embelliemeteo.com, si le traceur Meta n'est pas refusé, BandeauNoelVu (une fois par visite),
+   BandeauNoel (clic) et BandeauNoelFerme, avec la variante de phrase. */
+const PROMO_ON = QS.get('promo') !== '0';
 const PROMO_SANS = ['noel', 'carte', 'modeles'];
 const noelSaison = (t = Date.now()) => { const d = isoP(t).slice(5); return d >= '12-01' || d === '01-01'; };
 const noelCle = (t = Date.now()) => { const d = isoP(t).slice(5); return d >= '12-01' && d <= '12-25' ? 'noel' : 'nouvelan'; };
-const NLH = {}; const noelH = dep => NLH[dep] || (NLH[dep] = fetch((window.DATA_BASE || '') + 'd/noel/h/' + dep + '.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null));
 const nOk = v => v != null && isFinite(v);
-// [titre, suite longue, suite courte (mobile), bouton] ; le chiffre est mis en valeur
-// [titre, suite] pour l'ordinateur, [titre court, suite courte] pour le mobile (le chiffre vient tôt : s'il faut couper, c'est la fin qui part), bouton
-const noelPhrase = (ev, nom, p, ici) => { const N = ev.cle === 'noel', q = N ? 'Noël blanc' : 'Neige au Nouvel An', ch = x => html`<b class="pn-n">${x}${NB}%</b>`;
-  if (!nOk(p)) { const t = N ? 'Neige à Noël ?' : 'Neige au Nouvel An ?'; return [t, 'Les chances commune par commune', t, 'Les chances chez toi', 'Voir']; }
-  const cta = ici ? 'Voir la carte' : 'Et chez toi ?';
-  if (ev.phase === 'clim') { const n = Math.round(p * 30 / 100), hab = n ? html`<b class="pn-n">${n}${NB}${N ? (n > 1 ? 'Noëls' : 'Noël') : 'fois'} sur 30</b>` : 'presque jamais';
-    return [ici ? `${q} à ${nom} ?` : `${q} ?`, ici ? html`D’habitude, ${hab}` : html`D’habitude, ${hab} à ${nom}`, `${q} ?`, html`${hab} à ${nom}, d’habitude`, cta]; }
-  const qd = ev.phase === 'detail' ? 'selon la prévision du site' : 'pour l’instant';
-  return [ici ? `${q} à ${nom} ?` : `${q} ?`, ici ? html`${ch(p)} de chances ${qd}` : html`${ch(p)} à ${nom} ${qd}`, `${q} ?`, ici ? html`${ch(p)} à ${nom} ${qd}` : html`${ch(p)} à ${nom}`, cta]; };
+const NLH = {}; const noelH = f => NLH[f] || (NLH[f] = fetch((window.DATA_BASE || '') + 'd/noel/h/' + f + '.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null));
+const NLS = {}; const noelSt = () => NLS.p || (NLS.p = fetch('st/stations3d.json').then(r => r.json()).catch(() => null));
+const jVers = (iso, t = Date.now()) => Math.round((Date.parse(iso + 'T12:00Z') - Date.parse(isoP(t) + 'T12:00Z')) / 864e5);
+// dernière valeur d'un lieu (rang r) et celle de la veille, si la veille est bien le jour d'avant et à la même étape
+const noelVal = (h, cle, r, jour) => { const hh = h && h[cle], k = hh ? hh.dates.length - 1 : -1; if (k < 0 || hh.dates[k] !== jour) return null; const p = hh.p[k] && hh.p[k][r]; if (!nOk(p)) return null;
+  const v = k > 0 && hh.ph && hh.ph[k - 1] === hh.ph[k] && jVers(hh.dates[k], Date.parse(hh.dates[k - 1] + 'T12:00Z')) === 1 ? hh.p[k - 1][r] : null; return { p, hier: nOk(v) ? v : null }; };
+// station à 70 % ou plus la plus proche, à 200 km au plus
+const noelEvasion = (o, cle, jour) => Promise.all([noelSt(), noelH('etr')]).then(([S, h]) => { if (!S || !h || !h.n || h.n < S.length) return null; const d0 = h.n - S.length; let b = null;
+  S.forEach((s, i) => { const x = noelVal(h, cle, d0 + i, jour); if (!x || x.p < 70) return; const d = dkm(o.la, o.lo, s.la, s.lo); if (d <= 200 && (!b || d < b.d)) b = { n: s.n, p: x.p, d }; }); return b; });
+// la phrase : { v: variante, d: ordinateur, m: mobile (l'essentiel d'abord, environ 40 signes), cta }
+const noelTexte = ({ ev, cle, J, loc, esc, top }) => { const N = cle === 'noel', F = N ? 'Noël' : 'au Nouvel An', ph = ev ? ev.phase : null, clim = ph === 'clim', det = ph === 'detail';
+  const ch = p => html`<b class="pn-n">${p}${NB}%</b>`, fs = p => { const n = Math.round(p * 30 / 100); return html`<b class="pn-n">${n}${NB}${N ? (n > 1 ? 'Noëls blancs' : 'Noël blanc') : 'fois'} sur 30</b>`; };
+  const km = d => `${Math.max(5, Math.round(d / 5) * 5)}${NB}km`, court = n => n.length <= 14;
+  const QN = N ? 'Noël blanc' : 'Neige au Nouvel An', OU = N ? 'Où neigera-t-il à Noël ?' : 'Où neigera-t-il au Nouvel An ?';
+  if (!loc) return { v: 'premiere', d: html`<strong>${N ? 'Neige à Noël' : 'Neige au Nouvel An'} chez toi ?</strong> Découvre tes chances, commune par commune`, m: html`<strong>${N ? 'Neige à Noël' : 'Neige au Nouvel An'} chez toi ?</strong>`, cta: 'Voir mes chances' };
+  const { n, p, hier } = loc;
+  if (p >= 15) {
+    if (clim) return { v: 'commune', d: html`<strong>${QN} à ${n} ?</strong> D’habitude, ${fs(p)}`, m: html`<strong>${court(n) ? n : 'Chez toi'} :</strong> ${fs(p)}`, cta: 'Voir mes chances' };
+    if (det) return { v: 'commune', d: html`<strong>Les prévisions détaillées sont tombées :</strong> ${ch(p)} de chances ${N ? 'de Noël blanc' : 'de neige au Nouvel An'} à ${n}`, m: html`<strong>Prévision :</strong> ${ch(p)} à ${court(n) ? n : 'chez toi'}`, cta: 'Voir mes chances' };
+    if (nOk(hier) && p - hier >= 3) return { v: 'hausse', d: html`<strong>${QN} à ${n} :</strong> ${ch(p)} de chances, <b class="pn-h">↑${NB}+${p - hier}</b> depuis hier`, m: html`<strong>${court(n) ? n : 'Chez toi'} :</strong> ${ch(p)} <b class="pn-h">↑${NB}+${p - hier}</b> depuis hier`, cta: 'Voir mes chances' };
+    return { v: 'commune', d: html`<strong>${QN} à ${n} :</strong> ${ch(p)} de chances pour l’instant`, m: html`<strong>${QN} :</strong> ${ch(p)} ${court(n) ? 'à ' + n : 'chez toi'}`, cta: 'Voir mes chances' };
+  }
+  if (esc) { const v = clim ? fs(esc.p) : ch(esc.p);
+    return { v: 'evasion', d: html`<strong>${clim ? 'D’habitude, peu' : 'Peu'} de neige ${N ? 'à Noël' : 'au Nouvel An'} à ${n}…</strong> mais ${v} à ${esc.n}, à ${km(esc.d)} à vol d’oiseau`, m: html`${v} à <strong>${esc.n}</strong>, ${km(esc.d)}`, cta: 'Où il neigera' }; }
+  return { v: 'curiosite', d: html`<strong>${OU}</strong> ${top ? html`${clim ? 'D’habitude' : 'Jusqu’à'} ${clim ? fs(top.p) : ch(top.p)} à ${top.n} · ` : ''}les chances commune par commune`, m: html`<strong>${OU}</strong>`, cta: 'Voir la carte' }; };
+const pnSuivi = (quoi, P) => { try { if (window.fbq && CK.etat() !== 'non') window.fbq('trackCustom', quoi, { variante: P.v, etape: P.etape }); } catch (e) {} };
 function usePromoNoel({ c, ville, hash }) {
-  const [J, setJ] = useState(null), [loc, setLoc] = useState(null), [, maj] = useState(0), saison = noelSaison(), sur = PROMO_SANS.includes(hash);
-  const cle = noelCle(), ev = J && J.evenements && J.evenements[cle], etape = cle === 'noel' ? (ev && ev.phase === 'detail' ? 'noel-detail' : 'noel') : 'nouvelan';
+  const [J, setJ] = useState(null), [res, setRes] = useState(null), [, maj] = useState(0), saison = noelSaison(), sur = PROMO_SANS.includes(hash);
+  const cle = noelCle(), ev = J && J.evenements && J.evenements[cle], jour = ev && (ev.jours || []).slice(-1)[0], etape = cle === 'noel' ? (ev && ev.phase === 'detail' ? 'noel-detail' : 'noel') : 'nouvelan';
   const f = mem('promo-noel', null), ferme = !!f && f.e === etape, fermer = () => { keep('promo-noel', { e: etape, t: Date.now() }); maj(x => x + 1); };
   useEffect(() => { if (saison && hash === 'noel' && J && !ferme) fermer(); }, [hash, J, etape]);   // la page est vue : plus besoin de la rappeler pour cette étape
   useEffect(() => { if (!saison || J) return; chargeJS('noel').then(j => j && setJ(j)); }, []);
-  // chance du jour pour la ville du site : sa commune dans communes.json (rang dans le département), lue dans h/<dép>.json
-  useEffect(() => { setLoc(null); if (!J || !ville || !c || !ev) return; let vit = true;
-    index().then(() => { const i = ixc(c), o = i != null && CI[i]; if (!o || o.k !== 'c') return null;
-      return noelH(o.dep).then(h => { const hh = h && h[cle], k = hh ? hh.dates.length - 1 : -1, p = k >= 0 && hh.p[k] ? hh.p[k][o.row] : null;
-        if (vit && nOk(p) && hh.dates[k] === (ev.jours || []).slice(-1)[0]) setLoc({ n: o.n, p }); }); }).catch(() => {});
+  useEffect(() => { setRes(null); if (!ev) return; let vit = true; const fin = x => vit && setRes(x);
+    if (!ville || !c) { fin({ loc: null }); return; }
+    index().then(() => { const i = ixc(c), o = i != null && CI[i]; if (!o || o.k !== 'c') return fin({ loc: null });
+      return noelH(o.dep).then(h => { const x = noelVal(h, cle, o.row, jour); if (!x) return fin({ loc: null }); const loc = { n: o.n, ...x };
+        if (x.p >= 15) return fin({ loc }); return noelEvasion(o, cle, jour).then(esc => fin({ loc, esc }), () => fin({ loc })); }); }).catch(() => fin({ loc: null }));
     return () => { vit = false; }; }, [J, ville, c && c.id, cle]);
-  if (!saison || !PROMO_V || sur || ferme) return null;
-  if (!J) return null;
-  const top = ev && (ev.top_villes || []).find(x => !x.pays && nOk(x.p));
-  const t = !ev ? noelPhrase({ cle }, null, null) : loc ? noelPhrase(ev, loc.n, loc.p, true) : top ? noelPhrase(ev, top.n, top.p, false) : noelPhrase(ev, null, null);
-  return { t, fermer, etape };
+  if (!saison || !PROMO_ON || sur || ferme || !J || !res) return null;
+  const top = ev && (ev.top_stations || []).find(x => !x.pays && nOk(x.p)), nj = ev ? jVers(ev.date) : null;
+  const t = ev ? noelTexte({ ev, cle, J, loc: res.loc, esc: res.esc, top }) : noelTexte({ cle, loc: null });
+  return { ...t, j: nj == null || nj < 0 ? null : nj === 0 ? 'Aujourd’hui' : 'J-' + nj, etape, fermer: () => { pnSuivi('BandeauNoelFerme', { ...t, etape }); fermer(); } };
 }
 const PN_ICO = (s = 18) => SVG_I('sapin', s);   // même icône que dans le menu Suivis
-// B : bandeau fin tout en haut de chaque page (au-dessus de l'en-tête, qui descend d'autant sur les pages au ciel)
+const PN_CHEV = html`<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`;
+// le bandeau, tout en haut de chaque page (au-dessus de l'en-tête, qui descend d'autant sur les pages au ciel)
 function NoelBandeau({ P }) {
   htmPreact.useLayoutEffect(() => { document.body.classList.add('pn-on'); return () => document.body.classList.remove('pn-on'); }, []);
-  const [a, b, ac, bc, cta] = P.t;
-  return html`<div class="pn-b" role="region" aria-label="Neige à Noël"><a class="pn-bl" href="#noel"><span class="pn-bi">${PN_ICO(17)}</span><span class="pn-bt pn-sl"><strong>${a}</strong> ${b}</span><span class="pn-bt pn-sc"><strong>${ac}</strong> ${bc}</span><span class=${'pn-bk' + (cta === 'Et chez toi ?' ? '' : ' pn-bk0')}><span class="pn-bkt">${cta}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>
+  useEffect(() => { const k = 'embellie-pn-vu-' + P.v + '-' + P.etape; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, 1); } catch (e) {} pnSuivi('BandeauNoelVu', P); }, [P.v, P.etape]);
+  return html`<div class="pn-b" role="region" aria-label="Neige à Noël" data-variante=${P.v}><a class="pn-bl" href="#noel" onClick=${() => pnSuivi('BandeauNoel', P)}><span class="pn-bi">${PN_ICO(17)}</span>${P.j && html`<span class="pn-j">${P.j}</span>`}<span class="pn-bt pn-sl">${P.d}</span><span class="pn-bt pn-sc">${P.m}</span><span class="pn-bk"><span class="pn-bkt">${P.cta}</span>${PN_CHEV}</span></a>
     <button type="button" class="pn-x" aria-label="Fermer ce bandeau" onClick=${P.fermer}><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
-}
-// C : petite bulle en bas à droite ; cachée tant que le bandeau des cookies est ouvert (même coin) et quand le menu mobile est ouvert
-function NoelBulle({ P }) {
-  useCk(); const ck = CK.pixel() && (CK.ouvert || (!ckLu() && !CK.vu()));
-  if (ck) return null;
-  const [a, b, ac, bc] = P.t;
-  return html`<aside class="pn-c" aria-label="Neige à Noël"><a class="pn-cl" href="#noel"><span class="pn-ci">${PN_ICO(20)}</span><span class="pn-ct pn-sl"><strong>${a}</strong><span>${b}</span></span><span class="pn-ct pn-sc"><strong>${ac}</strong><span>${bc}</span></span></a>
-    <button type="button" class="pn-x" aria-label="Fermer" onClick=${P.fermer}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></aside>`;
 }
 // A : dans le pied de page, en saison, un lien mis en avant (sous le logo) : on retrouve la page même après avoir fermé le bandeau ou la bulle
 const PiedNoel = () => !noelSaison() || location.hash === '#noel' ? null : html`<a class="pd-nl" href="#noel"><span class="pd-nli">${PN_ICO(20)}</span><span><b>${noelCle() === 'noel' ? 'Neige à Noël ?' : 'Neige au Nouvel An ?'}</b><small>Les chances de neige commune par commune, mises à jour deux fois par jour</small></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`;
@@ -2200,7 +2213,7 @@ const JUR = {
       ['•', html`<b>Qui le reçoit</b> : Meta Platforms Ireland Limited, Merrion Road, Dublin 4, D04 X2K5, Irlande. Happy Tribe et Meta sont responsables conjoints de la collecte et de la transmission de ces données ; Meta les traite ensuite sous sa propre responsabilité (${LK('https://www.facebook.com/privacy/policy/', 'politique de confidentialité de Meta')}).`],
       ['•', html`<b>Pourquoi</b> : savoir combien de personnes arrivent sur Embellie depuis nos publicités sur Facebook et Instagram et ce qu’elles y consultent, pour mesurer l’efficacité de ces publicités et les améliorer.`],
       ['•', html`<b>Quand</b> : dès ton arrivée sur embelliemeteo.com, avant même ton choix dans le bandeau. « Tout accepter » ou fermer le bandeau le laisse actif ; « Tout refuser » l’arrête.`],
-      ['•', html`<b>Ce qui est transmis</b> : l’adresse de la page vue, le nom d’une commune quand tu la choisis dans la recherche, le fait d’ouvrir la carte ou le détail d’un jour (ou de rester 30 secondes sur le site), avec ton adresse IP, des informations techniques sur ton navigateur et l’identifiant du cookie. Si tu es connecté à Facebook ou Instagram dans ce navigateur, Meta peut relier ces informations à ton compte. Ni ta position précise ni tes réglages ne sont transmis.`],
+      ['•', html`<b>Ce qui est transmis</b> : l’adresse de la page vue, le nom d’une commune quand tu la choisis dans la recherche, le fait d’ouvrir la carte ou le détail d’un jour (ou de rester 30 secondes sur le site), et en décembre le fait de voir, de toucher ou de fermer le bandeau « Neige à Noël » (avec la sorte de phrase affichée, jamais ta commune), avec ton adresse IP, des informations techniques sur ton navigateur et l’identifiant du cookie. Si tu es connecté à Facebook ou Instagram dans ce navigateur, Meta peut relier ces informations à ton compte. Ni ta position précise ni tes réglages ne sont transmis.`],
       ['•', html`<b>Cookies déposés sur embelliemeteo.com</b> : _fbp (identifiant de ton navigateur, 3 mois) et, si tu arrives en cliquant sur une de nos publicités, _fbc (identifiant de ce clic, 3 mois). Meta peut aussi lire ses propres cookies, déposés sur ses sites.`],
       ['•', html`<b>Ton refus</b> : avec « Tout refuser » (dans le bandeau ou avec « Gérer les cookies », en bas de chaque page de embelliemeteo.com et en haut de celle-ci), le traceur cesse aussitôt d’envoyer des données, ses cookies _fbp et _fbc sont effacés et il n’est plus chargé à tes visites suivantes. Les données envoyées avant ton refus restent chez Meta, selon sa politique. Refuser ne change rien au site.`],
       ['•', html`<b>Ton choix</b>, accepter ou refuser, est gardé 6 mois sur ton appareil, puis redemandé. Si tu effaces les données du site dans ton navigateur, ton refus est oublié aussi et le traceur se charge de nouveau.`],
@@ -2262,8 +2275,8 @@ function App() {
   const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes', 'oceans', 'banquise', ...LEGAL_IDS].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
   const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? (pageExt('montagne') ? html`<${pageExt('montagne')} key="montagne"/>` : html`<${MontAccueil} c=${c}/>`) : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
   const PN = usePromoNoel({ c, ville: !acc || !!mv || !!mj || !!mjo, hash });
-  return html`${PN && PROMO_V === 'bandeau' && html`<${NoelBandeau} P=${PN}/>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_IDS.includes(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
-  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/>${PN && PROMO_V === 'bulle' && html`<${NoelBulle} P=${PN}/>`}`;
+  return html`${PN && html`<${NoelBandeau} P=${PN}/>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_IDS.includes(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
+  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/>`;
 }
 const app = document.getElementById('app');
 // démarrage ; prévisions indisponibles (fichier vide, réseau…) : message clair et nouvel essai automatique, sans recharger la page
