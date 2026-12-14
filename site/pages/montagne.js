@@ -32,6 +32,12 @@
   // pistes par couleur (vertes, bleues, rouges, noires)
   const NIV = [['vertes', '#2FA35B'], ['bleues', '#1E6FD9'], ['rouges', '#E5413A'], ['noires', '#141B24']];
   const MASSIF = { 'alpes-du-nord': 'Alpes du Nord', 'alpes-du-sud': 'Alpes du Sud', pyrenees: 'Pyrénées', 'massif-central': 'Massif central', jura: 'Jura', vosges: 'Vosges', corse: 'Corse' };
+  // grandes villes, repères discrets pour se situer : 1 = vue d'ensemble, 2 = carte un peu agrandie, 3 = bien agrandie
+  const VILLES = [['Lyon', 45.764, 4.836, 1], ['Grenoble', 45.188, 5.724, 1], ['Genève', 46.204, 6.143, 1], ['Toulouse', 43.605, 1.444, 1], ['Marseille', 43.296, 5.370, 1], ['Nice', 43.710, 7.262, 1], ['Clermont-Ferrand', 45.778, 3.087, 1], ['Strasbourg', 48.573, 7.752, 1], ['Montpellier', 43.611, 3.877, 1], ['Dijon', 47.322, 5.041, 1],
+    ['Chambéry', 45.564, 5.918, 2], ['Annecy', 45.899, 6.129, 2], ['Gap', 44.559, 6.079, 2], ['Pau', 43.295, -0.371, 2], ['Perpignan', 42.699, 2.895, 2], ['Besançon', 47.238, 6.024, 2], ['Colmar', 48.079, 7.358, 2], ['Mulhouse', 47.750, 7.336, 2], ['Ajaccio', 41.919, 8.738, 2], ['Bastia', 42.697, 9.451, 2], ['Valence', 44.933, 4.892, 2], ['Lausanne', 46.520, 6.633, 2], ['Tarbes', 43.233, 0.078, 2], ['Bayonne', 43.493, -1.475, 2], ['Turin', 45.070, 7.687, 2], ['Saint-Étienne', 45.440, 4.387, 2], ['Avignon', 43.949, 4.806, 2], ['Sion', 46.233, 7.360, 2],
+    ['Albertville', 45.676, 6.392, 3], ['Briançon', 44.897, 6.635, 3], ['Sallanches', 45.936, 6.631, 3], ['Thonon-les-Bains', 46.371, 6.479, 3], ['Annemasse', 46.193, 6.234, 3], ['Le Bourg-d’Oisans', 45.055, 6.030, 3], ['Saint-Jean-de-Maurienne', 45.277, 6.346, 3], ['Moûtiers', 45.485, 6.531, 3], ['Embrun', 44.565, 6.495, 3], ['Barcelonnette', 44.387, 6.652, 3], ['Digne-les-Bains', 44.093, 6.236, 3], ['Voiron', 45.364, 5.589, 3], ['Die', 44.753, 5.370, 3], ['Sisteron', 44.195, 5.944, 3],
+    ['Lourdes', 43.095, -0.046, 3], ['Bagnères-de-Bigorre', 43.065, 0.150, 3], ['Oloron-Sainte-Marie', 43.194, -0.607, 3], ['Saint-Gaudens', 43.108, 0.723, 3], ['Foix', 42.965, 1.607, 3], ['Prades', 42.617, 2.422, 3], ['Andorre-la-Vieille', 42.507, 1.522, 3], ['Pontarlier', 46.904, 6.355, 3], ['Saint-Claude', 46.387, 5.864, 3], ['Oyonnax', 46.256, 5.655, 3], ['Belfort', 47.638, 6.863, 3], ['Épinal', 48.172, 6.450, 3], ['Gérardmer', 48.073, 6.878, 3], ['Saint-Dié-des-Vosges', 48.285, 6.949, 3],
+    ['Aurillac', 44.926, 2.444, 3], ['Le Puy-en-Velay', 45.043, 3.885, 3], ['Issoire', 45.544, 3.249, 3], ['Martigny', 46.102, 7.073, 3], ['Aoste', 45.737, 7.320, 3], ['Neuchâtel', 46.990, 6.931, 3], ['Fribourg', 46.806, 7.162, 3], ['Corte', 42.306, 9.150, 3], ['Porto-Vecchio', 41.591, 9.279, 3]];
   const REG = [['Alpes du Nord', 45.75, 6.45], ['Alpes du Sud', 44.35, 6.55], ['Pyrénées', 42.75, 0.6], ['Massif central', 45.25, 2.75], ['Jura', 46.75, 6.05], ['Vosges', 48.05, 6.9], ['Corse', 42.15, 9.1]];
 
   // ---- état d'une station (SkiRadar : compteurs publiés par la station elle-même ; absent = « non relevé », jamais « fermé »)
@@ -69,9 +75,10 @@
 .mt-pt{position:absolute;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:50%;border:1.5px solid #0B1A33;box-shadow:0 0 0 1px rgba(255,255,255,.75);pointer-events:none}.mt-pt.mt-v{width:6px;height:6px;background:rgba(200,210,226,.55)!important;border:1px solid rgba(11,26,51,.8);box-shadow:none}.mt-lb.mt-pc{text-align:center;padding:0;box-sizing:border-box;border:1px solid rgba(11,26,51,.55);font-size:11px;line-height:14px;border-radius:5px}
 .mt-pt.mt-pp{width:6px;height:6px;border-width:1px}.mt-pt.mt-sel{width:15px;height:15px;border:3px solid #fff;box-shadow:0 0 0 4px rgba(255,212,90,.85)}
 .mt-me{position:absolute;transform:translate(-50%,-50%) rotate(45deg);width:7px;height:7px;border:1.5px solid #0B1A33;box-shadow:0 0 0 1px rgba(255,255,255,.7);pointer-events:none}
-.mt-lb{position:absolute;white-space:nowrap;pointer-events:none;border-radius:6px;padding:1px 6px;font:700 11.5px/16px Geist,system-ui,sans-serif;color:#13224A;box-shadow:0 1px 3px rgba(0,0,0,.45);font-variant-numeric:tabular-nums}.mt-lb em{font-style:normal;font-weight:500;opacity:.8}
+.mt-lb{position:absolute;white-space:nowrap;pointer-events:none;border-radius:6px;padding:1px 6px;box-sizing:border-box;height:18px;font:700 11.5px/16px Geist,system-ui,sans-serif;color:#13224A;box-shadow:0 1px 3px rgba(0,0,0,.45);font-variant-numeric:tabular-nums}.mt-lb em{font-style:normal;font-weight:500;opacity:.8}
 .mt-lb.mt-sl{background:#13224A!important;color:#fff!important;box-shadow:0 0 0 2px #FFD45A}
-.mt-lm{position:absolute;white-space:nowrap;pointer-events:none;font:600 10.5px Geist,system-ui,sans-serif;color:#E6ECF5;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 6px rgba(9,23,48,.95)}
+.mt-lm{position:absolute;white-space:nowrap;pointer-events:none;line-height:14px;padding:0 2px;font:600 10.5px Geist,system-ui,sans-serif;color:#E6ECF5;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 6px rgba(9,23,48,.95)}
+.mt-vi{position:absolute;transform:translate(-50%,-50%);width:5px;height:5px;background:#fff;border:1px solid #0B1A33;pointer-events:none}.mt-vl{position:absolute;white-space:nowrap;pointer-events:none;font:italic 500 11px/15px Geist,system-ui,sans-serif;color:#E9EEF6;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 5px rgba(9,23,48,.95);padding:0 2px}
 .mt-lnm{font-size:11px;font-weight:600;color:#fff}
 .mt-lab{position:absolute;white-space:nowrap;pointer-events:none;font:600 12px Geist,system-ui,sans-serif;color:#DCE4F0;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 8px rgba(9,23,48,.95);letter-spacing:.03em;text-transform:uppercase}
 .mt-lab.mt-ms{text-transform:none;font-weight:500;font-size:11px;color:#AEBBD0;letter-spacing:.01em}
@@ -170,6 +177,25 @@
         if (fait) break; } });
     return out; };
 
+  // contrôle des hauteurs MESURÉES (montagnes.json : Météo-France, SLF), sur les mesures de moins de 36 h (STm) :
+  //  - 0 cm : jamais affiché (pas de neige au point de mesure, rien à montrer) ;
+  //  - neige à basse altitude alors qu'une station à moins de 25 km, au moins 300 m plus haut, mesure 0 cm (et 15 cm au plus ici) : capteur douteux ;
+  //  - sous 900 m, 10 cm au plus, alors que toutes les stations à moins de 25 km et à ±300 m d'altitude mesurent 0 cm : isolée, douteuse ;
+  //  - saut de plus de 80 cm en 24 h dans la série du point : douteux ;
+  //  - très loin du bulletin d'avalanche du massif à la même altitude (±300 m) : moins de la moitié moins 10 cm, ou plus de 1,5 fois plus 15 cm.
+  // Retour : { ok : mesures affichables (≥ 1 cm, vraisemblables), ecart : [{ m, r : raison }], zero : nombre de 0 cm }
+  const verifMes = (STm, BR, massif) => { const ok2 = [], ecart = []; let zero = 0;
+    const dk = (a, b, c, d) => 111.2 * Math.hypot(a - c, (b - d) * Math.cos((a + c) * Math.PI / 360));
+    for (const m of STm) { if (!(m.hs >= 1)) { zero++; continue; } const z = m.z, V = ok(z) ? STm.filter(o => o !== m && ok(o.z) && ok(o.hs) && dk(m.la, m.lo, o.la, o.lo) < 25) : [];
+      let r = null;
+      const h0 = V.find(o => o.z >= z + 300 && o.hs < 1); if (!ok(z)) r = 'altitude du point inconnue';
+      else if (m.hs <= 15 && h0) r = `${Math.round(m.hs)} cm à ${NBm(z)} m alors que ${h0.n}, ${NBm(h0.z)} m, plus haut, mesure 0 cm`;
+      else { const P = V.filter(o => Math.abs(o.z - z) <= 300); if (z < 900 && m.hs <= 10 && P.length && P.every(o => o.hs < 1)) r = `${Math.round(m.hs)} cm à ${NBm(z)} m, seule : ${P.slice(0, 2).map(o => o.n).join(' et ')} (même altitude) ${P.length > 1 ? 'mesurent' : 'mesure'} 0 cm`; }
+      const h = (m.h || []).filter(ok); if (!r && h.length >= 2 && Math.abs(h[h.length - 1] - h[h.length - 2]) > 80) r = `saut de ${Math.round(h[h.length - 1] - h[h.length - 2])} cm en 24 h`;
+      if (!r && BR && ok(z) && m.src === 'mf') { const b = massif(m.la, m.lo), niv = b && b.enn && Array.isArray(b.enn.niv) ? b.enn.niv.filter(x => ok(x[0])).sort((x, y) => Math.abs(x[0] - z) - Math.abs(y[0] - z))[0] : null, v = niv ? [niv[1], niv[2]].filter(ok) : [];
+        if (niv && v.length && Math.abs(niv[0] - z) <= 300 && (m.hs < Math.min(...v) * .5 - 10 || m.hs > Math.max(...v) * 1.5 + 15)) r = `${Math.round(m.hs)} cm, loin du bulletin d’avalanche ${b.n} (${Math.min(...v)} à ${Math.max(...v)} cm vers ${NBm(niv[0])} m) : point exposé au vent ou capteur douteux`; }
+      if (r) ecart.push({ m, r }); else ok2.push(m); }
+    return { ok: ok2, ecart, zero }; };
   // prévision du jour i d'une station suivie (montagne.json) : icône du ciel (même règle que la page de la station)
   const icJ = d => d.rj > 1 ? (d.nei[1] > .5 ? 'neige' : 'pluie2') : M.ico ? M.ico(0, 0, d.c, true) : 'soleil';
   const kDemain = () => paris(Date.now() + 864e5).k;
@@ -208,6 +234,8 @@
     const prev = s => { const f = fMap.get(s.id); if (f) return { f, d: 0 }; let b = null, bd = 12; for (const g of MGS) { const d = dkm(s.la, s.lo, g.la, g.lo); if (d < bd) { bd = d; b = g; } } return b ? { f: b, d: bd < 3 ? 0 : bd } : null; };   // à moins de 3 km : la même station
     const BR = bra || null, massif = (la, lo) => BR && M.massifDe ? M.massifDe(la, lo) : null;
     const STm = MO && Array.isArray(MO.stations) ? MO.stations.filter(x => ok(x.hs) && ok(x.la) && x.src !== 'eccc' && (!x.t || now - Date.parse(x.t.length <= 10 ? x.t + 'T12:00:00Z' : x.t) < 36 * 36e5)) : [];
+    // hauteurs mesurées : contrôle de vraisemblance (jamais 0 cm affiché ; mesures douteuses écartées, avec leur raison, plutôt qu'un chiffre faux)
+    const VERIF = verifMes(STm.filter(m => m.lo >= B[0] - .3 && m.lo <= B[2] + .3 && m.la >= B[1] - .3 && m.la <= B[3] + .3), BR, massif), MOK = VERIF.ok;
     const vi = E.ville ? E.ville() : null, proche = vi ? S.map(s => ({ s, d: dkm(vi.la, vi.lo, s.la, s.lo) })).sort((a, b) => a.d - b.d) : [], viOk = !!(vi && proche.length && proche[0].d < 150);
     const selS = sel ? S.find(s => s.id === sel) || null : null;
 
@@ -215,7 +243,9 @@
     // villages d'un même domaine qui partagent le même bulletin (Arc 1600, Arc 1800… : domaine relié et même nombre de pistes) : comptés une fois
     const gk = s => s.rl && s.pt && s.po != null ? `b|${s.po}|${s.pt}|${s.ro}|${s.rt}|${s.rl}` : s.dr && s.pt ? `${s.dr}|${s.pt}` : s.id,   // même bulletin (mêmes compteurs relevés au même instant), sinon même domaine relié
       GRP = new Map(); S.forEach(s => { const k = gk(s); GRP.set(k, (GRP.get(k) || 0) + 1); });
-    const uniq = L => { const vu2 = new Set(); return L.filter(s => { const k = gk(s); if (vu2.has(k)) return false; vu2.add(k); return true; }); }, autres = s => (GRP.get(gk(s)) || 1) - 1;
+    // le village qui représente un bulletin partagé : celui qui publie ses km de pistes, sinon le nom le plus court (Chamrousse plutôt que Le Recoin), comme sur la carte
+    const prefR = (a, b) => (ok(b.km) - ok(a.km)) || a.n.length - b.n.length, REPG = new Map(); [...S].sort(prefR).forEach(s => { if (!REPG.has(gk(s))) REPG.set(gk(s), s); });
+    const uniq = L => { const vu2 = new Set(); return L.filter(s => { const k = gk(s); if (vu2.has(k)) return false; vu2.add(k); return true; }).map(s => REPG.get(gk(s)) || s); }, autres = s => (GRP.get(gk(s)) || 1) - 1;
     const avecB = uniq(S.filter(s => etat(s) !== 'nc')), O = uniq(S.filter(ouv)), O100 = O.filter(s => etat(s) === 'ouvert' || pct(s) >= .99), Hs = uniq(S.filter(s => ok(s.nh) && etat(s) !== 'nc').sort((a, b) => b.nh - a.nh || (b.km || 0) - (a.km || 0)));
     const sPo = avecB.reduce((a, s) => a + (s.po || 0), 0), sPt = avecB.reduce((a, s) => a + (s.po != null && s.pt ? s.pt : 0), 0);
     const A3 = MGS.filter(f => ok(f.a3)).sort((a, b) => b.a3 - a.a3), kD = kDemain(), dem = f => (f.J || []).find(d => d.p && d.p.k === kD), soleilD = MGS.filter(f => { const d = dem(f); return d && f.A && f.A[d.i] && f.A[d.i][0] === 3; });
@@ -249,9 +279,15 @@
     const dansZ = p => p[0] > 3 && p[0] < Wz - 3 && p[1] > 3 && p[1] < Hz - 3 && !obst.some(q => p[0] > q[0] && p[0] < q[2] && p[1] > q[1] && p[1] < q[3]);
     const fcast = couche === 'avenir' || couche === 'soleil';
     // points affichés selon la couche : stations SkiRadar (neige, ouverture) ou stations suivies (neige à venir, soleil)
-    const PTS = fcast ? MGS.map(f => ({ id: f.sk && f.sk.id ? f.sk.id : 'f-' + f.id, n: f.n, la: f.la, lo: f.lo, f, s: f.sk && S.find(x => x.id === f.sk.id) })) : S.map(s => ({ id: s.id, n: s.n, la: s.la, lo: s.lo, s }));
-    const pres1 = o => viOk && vue === 1 && dkm(vi.la, vi.lo, o.la, o.lo) < 45 ? 600 : 0;
-    const prio = o => pres1(o) + (o.id === sel ? 1e6 : couche === 'neige' ? (ok(o.s.nh) && etat(o.s) !== 'nc' ? 1000 + o.s.nh : (o.s.km || 0) / 10) : couche === 'ouv' ? (ouv(o.s) ? 1000 : etat(o.s) === 'ferme' ? 300 : 0) + (o.s.km || o.s.pt || 0) : couche === 'avenir' ? 100 + (o.f.a3 || 0) : 100);
+    const PTS = fcast ? MGS.map(f => ({ id: f.sk && f.sk.id ? f.sk.id : 'f-' + f.id, n: f.n, la: f.la, lo: f.lo, f, s: f.sk && S.find(x => x.id === f.sk.id) })) : (() => {
+      // villages d'un même bulletin à moins de 4 km l'un de l'autre (Chamrousse et Le Recoin, Arc 1600 et Arc 1800…) : un seul repère sur la carte, au nom de la station
+      // qui publie ses km (sinon le nom le plus court) ; avant, les deux repères se gênaient et l'un restait sans nom
+      const R = [], pref = (a, b) => (ok(b.km) - ok(a.km)) || a.n.length - b.n.length;
+      [...S].sort(pref).forEach(s => { const k = gk(s), g = k !== s.id && R.find(o => gk(o.s) === k && dkm(o.la, o.lo, s.la, s.lo) < 4); if (g) { g.m.push(s); return; } R.push({ id: s.id, n: s.n, la: s.la, lo: s.lo, s, m: [s] }); });
+      return R; })();
+    const pres1 = o => { if (!viOk || vue !== 1) return 0; const d = dkm(vi.la, vi.lo, o.la, o.lo); return d < 45 ? 600 + (45 - d) * 20 : 0; };   // vue sur ta ville : les stations les plus proches passent d'abord
+    const estSel = o => o.id === sel || !!(o.m && o.m.some(x => x.id === sel));
+    const prio = o => pres1(o) + (estSel(o) ? 1e6 : couche === 'neige' ? (ok(o.s.nh) && etat(o.s) !== 'nc' ? 1000 + o.s.nh : (o.s.km || 0) / 10) : couche === 'ouv' ? (ouv(o.s) ? 1000 : etat(o.s) === 'ferme' ? 300 : 0) + (o.s.km || o.s.pt || 0) : couche === 'avenir' ? 100 + (o.f.a3 || 0) : 100);
     const rendu = V => {
       const X = (la, lo) => { const [fx, fy] = ctr(la, lo); return [(l0 + fx * Sw) * V.s + V.x, (t0 + fy * Sh) * V.s + V.y]; };
       const src = CF ? (zOk && V.s > 1.5 && CF.carte_zoom ? url(CF.carte_zoom) : url(CF.carte)) : null;
@@ -260,47 +296,55 @@
       const Y1 = myR(51.5) * 180 / Math.PI, vb = [(B[0] + 12.6) / 22.5 * 10000, (Y1 - myR(B[3]) * 180 / Math.PI) / 14.0625 * 6250, (B[2] - B[0]) / 22.5 * 10000, (myR(B[3]) - myR(B[1])) * 180 / Math.PI / 14.0625 * 6250];
       const ct = CT && (rep || !CF) ? html`<svg class="mt-ct" aria-hidden="true" style=${`left:${ix.toFixed(1)}px;top:${iy.toFixed(1)}px;width:${iw.toFixed(1)}px;height:${ih.toFixed(1)}px`} viewBox=${vb.map(v => v.toFixed(1)).join(' ')} preserveAspectRatio="none"><path d=${CT.pays} fill="none" stroke="rgba(230,238,250,.55)" stroke-width="1.1" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>` : null;
       const moi = viOk ? X(vi.la, vi.lo) : null, moiOk = rep && moi && dansZ(moi);
-      // repères des stations, posés du plus important au moins important, sans chevauchement (ni entre eux, ni sous le titre, la fiche, le ruban ou la légende) :
-      //  - vue d'ensemble : la valeur (cm, %, +cm) dans une pastille centrée sur la station ; sans place, un simple point ; sans place du tout, rien (on zoome) ;
-      //  - carte agrandie : un point et, à côté, le nom et la valeur (la valeur seule si la place manque) ;
-      //  - stations sans bulletin : petit point gris, en dernier ; la station choisie est toujours posée.
-      const nomZ = V.s >= (mob ? 3.4 : 3), pris = obst.map(q => q.slice()); if (moiOk) pris.push([moi[0] - 10, moi[1] - 10, moi[0] + 10, moi[1] + 10]);
-      // ta ville d'abord : son nom est réservé avant les stations
-      // (de ses quatre places possibles, celle qui cache le moins de stations)
+      // repères posés du plus important au moins important, chacun dans une case libre (jamais l'un sur l'autre, ni sous le titre, la fiche, le ruban ou la légende) :
+      //  1. ta ville ; 2. les stations : en vue d'ensemble, la valeur dans une pastille centrée sur la station (sinon un point) ; carte agrandie, un point et
+      //     son étiquette « Nom · 90 cm » (nom raccourci si la place manque) ; jamais de chiffre seul sans nom une fois agrandie : sans place, le point seul ;
+      //  3. les grandes villes (repères discrets, plus nombreuses au zoom) ; 4. les hauteurs mesurées vraisemblables ; 5. noms des régions ou des massifs.
+      const nomZ = V.s >= (mob ? 2.2 : 2), pris = obst.map(q => q.slice()); if (moiOk) pris.push([moi[0] - 10, moi[1] - 10, moi[0] + 10, moi[1] + 10]);
       const cand0 = rep ? PTS.map(o => X(o.la, o.lo)) : [];
-      let moiL = null; if (moiOk) { const w = vi.nom.length * 12.5 * .6 + 16, h = 21; let best = 1e9;
+      let moiL = null; if (moiOk) { const w = vi.nom.length * 12.5 * .6 + 16, h = 21; let best = 1e9;   // de ses quatre places possibles, celle qui cache le moins de stations
         for (const [x0, y0] of [[moi[0] - 14 - w, moi[1] - h / 2], [moi[0] + 14, moi[1] - h / 2], [moi[0] - w / 2, moi[1] - 22 - h / 2], [moi[0] - w / 2, moi[1] + 22 - h / 2]]) { const b = [x0, y0, x0 + w, y0 + h];
           if (!(b[0] > 2 && b[2] < Wz - 2 && b[1] > 2 && b[3] < Hz - 2) || obst.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue;
           const n = cand0.filter(p => p[0] > b[0] - 8 && p[0] < b[2] + 8 && p[1] > b[1] - 8 && p[1] < b[3] + 8).length; if (n < best) { best = n; moiL = { k: 'moi', t: vi.nom, x0, y0, b }; } }
         if (moiL) pris.push(moiL.b); }
       const libre = b => b[0] > 2 && b[2] < Wz - 2 && b[1] > 2 && b[3] < Hz - 2 && !pris.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+      // étiquette à côté d'un point (x, y) : à droite, à gauche, dessus, dessous ; textes essayés dans l'ordre ; null si rien ne tient
+      const cote = (x, y, d, textes, f, pad, h) => { for (const t of textes) { const w = String(t).length * f * .6 + pad;
+          for (const [x0, y0] of [[x + d, y - h / 2], [x - d - w, y - h / 2], [x - w / 2, y - d - h], [x - w / 2, y + d], [x + d - 3, y - d - h + 3], [x + d - 3, y + d - 3], [x - d - w + 3, y - d - h + 3], [x - d - w + 3, y + d - 3]]) { const b = [x0, y0, x0 + w, y0 + h]; if (libre(b)) { pris.push(b); return { t, x0, y0 }; } } }
+        return null; };
+      // nom raccourci : « Saint-Sorlin-d'Arves » → « Saint-Sorlin », « Les Deux Alpes » → « Deux Alpes », « Chamrousse 1650 » → « Chamrousse »
+      const GEN = /^(saint|sainte|st|ste|col|val|mont|alpe|pra|pla|super|le|la|les|l’|l'|du|de|des|grand|petit|font|port|pic|haut|bas|notre)$/i;
+      const court = n => { const m = n.replace(/^(Les|Le|La)\s+/, '').replace(/^L[’']/, '').split(/[\s-]+/).filter(Boolean); const t = GEN.test(m[0]) || m[0].length < 4 ? m.slice(0, 2).join(m[0].length < 4 ? ' ' : '-') : m[0]; return t.length > 16 ? t.slice(0, 15) + '.' : t; };
       const val = o => { const s = o.s, f = o.f;
         if (couche === 'neige') return ok(s.nh) && etat(s) !== 'nc' ? { t: `${s.nh}`, u: ' cm', c: coulEp(s.nh) } : null;
         if (couche === 'ouv') { const e = etat(s), p = pct(s); return e === 'nc' || e === 'inconnu' ? null : { t: e === 'ferme' ? 'fermée' : p != null ? `${Math.round(p * 100)}${NB}%` : 'ouverte', u: '', c: coulEt(s) || '#fff' }; }
         if (couche === 'avenir') return f.a3 >= 1 ? { t: `+${f.a3}`, u: ' cm', c: ccol(f.a3) } : null;   // pas de neige prévue : petit point gris
         return null; };
-      const cand = rep ? PTS.map(o => ({ o, p: X(o.la, o.lo), k: prio(o), v: val(o) })).filter(z => dansZ(z.p) || z.o.id === sel).sort((a, b) => b.k - a.k) : [];
+      const cand = rep ? PTS.map(o => ({ o, p: X(o.la, o.lo), k: prio(o), v: val(o) })).filter(z => dansZ(z.p) || estSel(z.o)).sort((a, b) => b.k - a.k) : [];
       const MK = [], LB = [];
-      for (const z of cand) { const sl = z.o.id === sel, [x, y] = z.p, v = z.v;
-        if (couche === 'soleil') { const r = sl ? 17 : 13, b = [x - r, y - r, x + r, y + r]; if (!sl && !libre(b)) continue; pris.push(b); MK.push({ z, ty: 'ic', sl }); continue; }
-        // pastille sur la station ; sinon juste à côté (avec un petit point sur la station) ; sinon un point seul
-        if (!nomZ && !sl && v) { const w = v.t.length * 6.6 + 8, d = w / 2 + 7; let fait = false;
+      for (const z of cand) { const sl = estSel(z.o), [x, y] = z.p, v = z.v, avecNom = nomZ || sl;
+        if (couche === 'soleil') { const r = sl ? 17 : 13, b = [x - r, y - r, x + r, y + r]; if (!sl && !libre(b)) continue; pris.push(b); MK.push({ z, ty: 'ic', sl });
+          if (avecNom) { const e = cote(x, y, r + 3, [z.o.n, court(z.o.n)], 11.5, 12, 18); if (e) LB.push({ k: 'st', ...e, c: 'rgba(255,255,255,.92)', sl }); } continue; }
+        // vue d'ensemble : pastille sur la station ; sinon juste à côté (avec un petit point sur la station) ; sinon un point seul
+        if (!avecNom && v) { const w = v.t.length * 6.6 + 8, d = w / 2 + 7; let fait = false;
           for (const [dx, dy] of [[0, 0], [d, 0], [-d, 0], [0, -16], [0, 16]]) { const cx = x + dx, cy = y + dy, b = [cx - w / 2 - .5, cy - 8.5, cx + w / 2 + .5, cy + 8.5], bp = [x - 4, y - 4, x + 4, y + 4];
             if (libre(b) && (!dx && !dy || libre(bp))) { pris.push(b); if (dx || dy) pris.push(bp); MK.push({ z, ty: 'pill', w, sl, c: [cx, cy], cote: !!(dx || dy) }); fait = true; break; } }
           if (fait) continue; }
-        const r = sl ? 8 : v ? 5.5 : 3.5, b = [x - r - 1, y - r - 1, x + r + 1, y + r + 1]; if (!sl && !libre(b)) continue; pris.push(b); MK.push({ z, ty: 'dot', sl }); }
+        const r = sl ? 8 : v ? 5.5 : 3.5, b = [x - r - 1, y - r - 1, x + r + 1, y + r + 1]; if (!sl && !libre(b)) continue; pris.push(b); MK.push({ z, ty: 'dot', sl });
+        // carte agrandie : le nom et la valeur ensemble (nom raccourci si besoin) ; les stations sans bulletin gardent leur nom seul une fois bien agrandie
+        if (avecNom && (v || sl || V.s >= 3.5)) { const e = cote(x, y, r + 3, v ? [...new Set([`${z.o.n} · ${v.t}${v.u}`, `${court(z.o.n)} · ${v.t}${v.u}`, `${court(z.o.n)} ${v.t}`])] : [...new Set([z.o.n, court(z.o.n)])], 11.5, 12, 18);
+          if (e) LB.push({ k: 'st', ...e, c: v ? v.c : 'rgba(255,255,255,.92)', sl }); } }
       PX.current = MK.map(m => ({ id: m.z.o.id, p: m.z.p }));
-      // étiquettes à côté des points : carte agrandie, ou station choisie (nom en premier, valeur seule en repli)
-      MK.filter(m => m.ty !== 'pill' && (nomZ || m.sl) && (m.z.v || m.sl || m.ty === 'ic' || V.s >= 3.5)).forEach(m => { const z = m.z, v = z.v, [x, y] = z.p, d = m.ty === 'ic' ? 16 : m.sl ? 11 : 8;
-        LB.push({ k: 'st', x: x + d, y, t: v ? `${z.o.n} · ${v.t}${v.u}` : z.o.n, t2: v ? v.t : null, c: v ? v.c : 'rgba(255,255,255,.92)', sl: m.sl, f: 11.5, p: m.sl ? 1e6 : z.k, ancre: 'start', alt: [[x - d, 'end', 0], [x, 'middle', -d - 8], [x, 'middle', d + 8]] }); });
+      // grandes villes : un petit carré et le nom, seulement si les deux tiennent (les stations passent d'abord)
+      const VL = rep ? VILLES.filter(([n, la, lo, t]) => t <= (V.s < 1.6 ? 1 : V.s < (mob ? 2.8 : 2.4) ? 2 : 3) && !(vi && n === vi.nom)).map(([n, la, lo]) => { const p = X(la, lo); if (!dansZ(p)) return null; const b = [p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4]; if (!libre(b)) return null;
+        pris.push(b); const e = cote(p[0], p[1], 6, [n], 11, 4, 15); if (!e) { pris.pop(); return null; } return { n, p, e }; }).filter(Boolean) : [];
+      // hauteurs MESURÉES (Météo-France, SLF), couche neige, carte agrandie : seulement les mesures vraisemblables d'au moins 1 cm (losanges)
+      const mes = rep && couche === 'neige' && V.s >= 3 ? MOK.map(m => ({ m, p: X(m.la, m.lo) })).filter(z => dansZ(z.p)).map(z => { const b = [z.p[0] - 5, z.p[1] - 5, z.p[0] + 5, z.p[1] + 5]; if (!libre(b)) return null; pris.push(b);
+        const e = cote(z.p[0], z.p[1], 6, [`${Math.round(z.m.hs)} cm mesurés`], 10.5, 4, 14); if (!e) { pris.pop(); return null; } return { ...z, e }; }).filter(Boolean) : [];
       const PN = V.s >= 1.7 ? MK.filter(m => m.ty === 'pill').map(m => { const [x, y] = m.c, d = m.w / 2 + 4; return { k: 'nm', x: x + d, y, t: m.z.o.n, f: 11, pad: 2, padv: 2, p: m.z.k / 10, ancre: 'start', alt: [[x - d, 'end', 0]] }; }) : [];
-      // hauteurs MESURÉES (Météo-France, SLF), couche neige, carte bien agrandie : losanges
-      const mes = rep && couche === 'neige' && V.s >= 3 ? STm.filter(m => m.hs >= 1 || V.s >= 5).map(m => ({ m, p: X(m.la, m.lo) })).filter(z => dansZ(z.p) && libre([z.p[0] - 5, z.p[1] - 5, z.p[0] + 5, z.p[1] + 5])) : [];
-      mes.forEach(z => pris.push([z.p[0] - 5, z.p[1] - 5, z.p[0] + 5, z.p[1] + 5]));
-      const labM = mes.map(z => ({ k: 'me', x: z.p[0] + 7, y: z.p[1], t: `${Math.round(z.m.hs)} cm mesurés`, t2: `${Math.round(z.m.hs)}`, f: 10.5, pad: 4, padv: 3, p: 5, ancre: 'start', alt: [[z.p[0] - 7, 'end', 0]] }));
       const noms = rep ? (V.s < 2 ? REG.map(([n, la, lo]) => { const p = X(la, lo); return { k: 'reg', x: p[0], y: p[1], t: n, f: 12, p: 2, pad: 6 }; })
         : V.s >= 2.6 && BR ? BR.massifs.filter(m => ok(m.la)).map(m => { const p = X(m.la, m.lo); return { k: 'ms', x: p[0], y: p[1], t: m.n, f: 11, p: 1, pad: 4 }; }) : []) : [];
-      const labs = [...(moiL ? [moiL] : []), ...place([...pris.map(b => ({ b })), ...LB, ...labM, ...PN, ...noms], Wz, Hz)];
+      const labs = [...(moiL ? [moiL] : []), ...LB, ...VL.map(c => ({ k: 'vl', t: c.e.t, x0: c.e.x0, y0: c.e.y0 })), ...mes.map(z => ({ k: 'me', t: z.e.t, x0: z.e.x0, y0: z.e.y0 })), ...place([...pris.map(b => ({ b })), ...PN, ...noms], Wz, Hz)];
       const alt = `Carte des massifs français : épaisseur de neige estimée par les modèles${rep ? ', stations de ski' : ''}`;
       const px = (v, d = 1) => v.toFixed(d);
       return html`<div class="mt-ws">
@@ -312,11 +356,13 @@
             return d ? html`<img class="mt-ic" src=${'img/' + (me && me.z <= f.z[0] - 50 ? 'soleil' : icJ(d)) + '.svg'} alt="" width=${w} height=${w} style=${`left:${px(x)}px;top:${px(y)}px${m.sl ? ';filter:drop-shadow(0 0 4px #FFD45A)' : ''}`}/>` : null; }
           if (m.ty === 'pill') return html`${m.cote && html`<span class="mt-pt mt-pp" style=${`left:${px(x)}px;top:${px(y)}px;background:${v.c}`}></span>`}<span class="mt-lb mt-pc" style=${`left:${px(m.c[0] - m.w / 2, 0)}px;top:${px(m.c[1] - 8, 0)}px;width:${px(m.w, 0)}px;background:${v.c};color:${clair(v.c) ? '#13224A' : '#fff'}`}>${v.t}</span>`;
           return html`<span class=${'mt-pt' + (v ? '' : ' mt-v') + (m.sl ? ' mt-sel' : '')} style=${`left:${px(x)}px;top:${px(y)}px;${v ? `background:${v.c}` : ''}`}></span>`; })}
+        ${VL.map(c => html`<span class="mt-vi" style=${`left:${px(c.p[0])}px;top:${px(c.p[1])}px`}></span>`)}
         ${moiOk && html`<span class="mt-moi" style=${`left:${px(moi[0])}px;top:${px(moi[1])}px`}></span>`}
         ${labs.map(e => e.k === 'moi' ? html`<span class="mt-moil" style=${`left:${px(e.x0, 0)}px;top:${px(e.y0, 0)}px`}>${e.t}</span>`
-          : e.k === 'st' ? html`<span class=${'mt-lb' + (e.sl ? ' mt-sl' : '')} style=${`left:${px(e.x0 + 1, 0)}px;top:${px(e.y0 + 1, 0)}px;background:${e.c};color:${clair(e.c) ? '#13224A' : '#fff'}`}>${e.t}</span>`
+          : e.k === 'st' ? html`<span class=${'mt-lb' + (e.sl ? ' mt-sl' : '')} style=${`left:${px(e.x0, 0)}px;top:${px(e.y0, 0)}px;background:${e.c};color:${clair(e.c) ? '#13224A' : '#fff'}`}>${e.t}</span>`
+          : e.k === 'vl' ? html`<span class="mt-vl" style=${`left:${px(e.x0, 0)}px;top:${px(e.y0, 0)}px`}>${e.t}</span>`
           : e.k === 'nm' ? html`<span class="mt-lm mt-lnm" style=${`left:${px(e.x0, 0)}px;top:${px(e.y0 + 1, 0)}px`}>${e.t}</span>`
-          : e.k === 'me' ? html`<span class="mt-lm" style=${`left:${px(e.x0, 0)}px;top:${px(e.y0 + 1, 0)}px`}>${e.t}</span>`
+          : e.k === 'me' ? html`<span class="mt-lm" style=${`left:${px(e.x0, 0)}px;top:${px(e.y0, 0)}px`}>${e.t}</span>`
           : html`<span class=${'mt-lab' + (e.k === 'ms' ? ' mt-ms' : '')} style=${`left:${px(e.x0, 0)}px;top:${px(e.y0 + 2, 0)}px`}>${e.t}</span>`)}</div>`; };
     // un simple toucher (ou clic) choisit la station la plus proche du doigt, à moins de 24 px ; ailleurs, il ferme la fiche de la station
     const onTap = (x, y) => { let b = null, bd = mob ? 26 : 18; for (const o of PX.current) { const d = Math.hypot(o.p[0] - x, o.p[1] - y); if (d < bd) { bd = d; b = o; } } if (b) choisir(b.id, false); else if (sel) setSel(null); };
@@ -352,7 +398,7 @@
         <dl class="mt-dl"><div><dt>Neige à venir (3 jours)</dt><dd>${f.a3 ? `+${f.a3}${NB}cm` : 'pas de neige'}<small>en haut des pistes</small></dd></div>
           <div><dt>Pluie-neige</dt><dd>${f.lim0 ? `neige dès ${M.m100(f.lim0)}` : 'temps sec'}<small>0${NB}°C vers ${M.m100(f.iso[mg.i0] || f.iso[0])}</small></dd></div></dl>
         <a class="mt-lk" href=${'#montagne-' + f.id}>Prévisions heure par heure${pr.d ? ` (${f.n})` : ''} ›</a></div>`; };
-    const Mesures = ({ s }) => { const L = STm.map(m => ({ m, d: dkm(s.la, s.lo, m.la, m.lo) })).filter(o => o.d < 12).sort((a, b) => a.d - b.d).slice(0, 2); if (!L.length) return null;
+    const Mesures = ({ s }) => { const L = MOK.map(m => ({ m, d: dkm(s.la, s.lo, m.la, m.lo) })).filter(o => o.d < 12).sort((a, b) => a.d - b.d).slice(0, 2); if (!L.length) return null;
       return html`<p class="mt-src">Neige naturelle mesurée : ${L.map((o, k) => html`${k ? ' ; ' : ''}<b>${Math.round(o.m.hs)}${NB}cm</b> à ${o.m.n}${ok(o.m.z) ? ` (${mT(o.m.z)})` : ''}`)} (${L.some(o => o.m.src === 'slf') ? 'SLF, ' : ''}Météo-France).</p>`; };
     const FicheS = ({ s }) => { const e = etat(s), p = pct(s), vieux = s.rl && now - Date.parse(s.rl) > 30 * 36e5;
       return html`<div class="mt-fi" ref=${ficheR}><div class="mt-nm"><div><p class="mt-lab2">${MASSIF[s.m] || 'Station de ski'}</p><h2>${s.n}</h2><span>${ok(s.ab) && ok(s.as) ? `${mT(s.ab)} – ${mT(s.as)}` : ''}${s.dr && s.dr !== s.n ? ` · domaine ${s.dr}` : ''}</span></div><button type="button" class="mt-x" aria-label="Fermer la fiche de la station" onClick=${() => { setSel(null); if (vue === 2) setVue(0); }}>×</button></div>
@@ -373,7 +419,7 @@
     const ligneS = (s, extra) => { const e = etat(s), c = couche === 'neige' && ok(s.nh) && e !== 'nc' ? coulEp(s.nh) : coulEt(s);
       return html`<li><button type="button" onClick=${() => choisir(s.id, true)}><i class=${'mt-dot' + (c ? '' : ' mt-v')} style=${c ? `background:${c}` : ''}></i><span><b>${s.n}</b>${autres(s) > 0 ? html` <span class="mt-mu" style="font-size:12px">et ${autres(s)} autre${autres(s) > 1 ? 's' : ''}</span>` : ''}<small>${extra || ''}${ETAT[e]}${ouv(s) && s.po != null && s.pt ? ` · ${s.po}/${s.pt} pistes` : ''}</small></span><b>${ok(s.nh) && e !== 'nc' ? `${s.nh}${NB}cm` : '—'}</b></button></li>`; };
     const FicheAcc = () => { if (!SK) return html`<div class="mt-fi" ref=${ficheR}><p class="mt-lab2">Stations de ski</p><div class="mt-big"><b style="font-size:24px">Données indisponibles</b></div><div class="mt-na">Les bulletins des stations (skiradar.fr) ne se chargent pas : la source ou notre copie est en panne. Nouvel essai dans un moment. La carte de la neige et les prévisions restent affichées.</div><div class="mt-sec"><${Avalanche} la=${45.3} lo=${6.3}/></div></div>`;
-      const pres = viOk ? (L => { const vu2 = new Set(); return L.filter(o => { const k = gk(o.s); if (vu2.has(k)) return false; vu2.add(k); return true; }); })(proche.filter(o => o.d < 90).sort((a, b) => (etat(a.s) === 'nc' || etat(a.s) === 'inconnu') - (etat(b.s) === 'nc' || etat(b.s) === 'inconnu') || a.d - b.d)).slice(0, 6) : [];
+      const pres = viOk ? (L => { const vu2 = new Set(); return L.filter(o => { const k = gk(o.s); if (vu2.has(k)) return false; vu2.add(k); return true; }).map(o => ({ ...o, s: REPG.get(gk(o.s)) || o.s })); })(proche.filter(o => o.d < 90).sort((a, b) => (etat(a.s) === 'nc' || etat(a.s) === 'inconnu') - (etat(b.s) === 'nc' || etat(b.s) === 'inconnu') || a.d - b.d)).slice(0, 6) : [];
       return html`<div class="mt-fi" ref=${ficheR}>
         <p class="mt-lab2">${pres.length ? `Près de chez toi · ${vi.nom}` : 'Aujourd’hui en montagne'}</p>
         ${pres.length ? html`<ul class="mt-ls">${pres.map(o => ligneS(o.s, `${Math.round(o.d)}${NB}km · `))}</ul>${(() => { const m = massif(pres[0].s.la, pres[0].s.lo); return m && m.rmax ? html`<div class="mt-sec"><${Avalanche} la=${pres[0].s.la} lo=${pres[0].s.lo}/></div>` : null; })()}`
@@ -446,6 +492,7 @@
       ['Pourquoi « pas de bulletin récent » ?', 'Quand une station n’a rien publié depuis plus de 48 heures (souvent avant son ouverture, ou si elle ne publie pas de bulletin en ligne), on ne sait pas si elle est ouverte : on ne l’écrit pas « fermée ». Vérifie sur son site.'],
       ['Les kilomètres de pistes ouverts ?', 'Les stations publient le nombre de pistes ouvertes, par couleur, mais presque jamais les kilomètres ouverts. On donne donc la longueur totale du domaine (déclarée par la station, ou mesurée sur OpenStreetMap) et le nombre de pistes ouvertes.'],
       ['La couleur de la carte, c’est une mesure ?', 'Non : c’est l’épaisseur de neige estimée par les modèles météo du service allemand DWD (ICON-D2, mailles de 2 km, et ICON-EU, 6,5 km, pour les Pyrénées et la Corse). Les modèles lissent le relief : un fond de vallée et un sommet se mélangent dans une même maille. Les chiffres posés sur la carte, eux, viennent des stations ; une fois la carte agrandie, les losanges sont des hauteurs mesurées par Météo-France.'],
+      ['Les hauteurs mesurées (losanges) sont-elles fiables ?', `Elles viennent des stations automatiques de Météo-France (et du SLF en Suisse) : un capteur mesure la neige en un seul point, à l’altitude de la station. Elles sont en général justes à quelques centimètres près et concordent avec les bulletins d’avalanche, mais un point ne représente pas toute une pente (vent, ombre, forêt), et à basse altitude un capteur peut afficher quelques centimètres qui n’existent pas. On n’affiche donc jamais 0 cm, et on écarte une mesure invraisemblable plutôt que de montrer un chiffre faux : de la neige en bas alors qu’une station plus haute n’en a pas, une valeur isolée à basse altitude, un saut brutal, ou un chiffre très loin du bulletin du massif. ${MO ? `Aujourd’hui : ${MOK.length} mesures affichées, ${VERIF.zero} à 0 cm non affichées${VERIF.ecart.length ? `, ${VERIF.ecart.length} écartée${VERIF.ecart.length > 1 ? 's' : ''} (${VERIF.ecart.map(x => `${x.m.n} : ${x.r}`).join(' ; ')})` : ', aucune écartée'}.` : 'Mesures indisponibles pour le moment.'}`],
       ['Neige en haut, neige en bas ?', 'Les stations donnent la hauteur de neige sur les pistes en haut et en bas du domaine, damage et neige de culture compris. La neige naturelle hors piste est souvent plus faible en bas : les pages des stations suivies l’estiment à part.'],
       ['Qu’est-ce qu’une mer de nuages ?', 'Par temps calme en hiver, l’air froid et humide reste coincé dans les vallées : une couche de nuages bas (grisaille, brouillard) s’y installe, avec grand soleil au-dessus. Les stations dont le haut dépasse le sommet de cette couche ont du soleil. On le repère avec le modèle AROME de Météo-France, le satellite pour l’heure en cours et les bulletins d’avalanche.'],
       ['Et la Suisse, la Belgique, le Québec ?', 'Cette page couvre d’abord les massifs français. La carte de la neige montre déjà la Suisse romande et le nord de l’Italie ; les stations suisses et québécoises viendront quand on aura une source ouverte et fiable de leurs bulletins. La page Enneigement donne déjà les hauteurs mesurées en Suisse (SLF) et au Québec.']];
