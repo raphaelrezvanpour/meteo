@@ -44,6 +44,49 @@
 @media (max-width:899px){.p2-full{margin-left:-10px;margin-right:-10px}}`; document.head.append(s); }
   // <<< kit mobile
 
+  // >>> kit carte nette (copie identique dans vagues, ciel, aurores) : terres vectorielles (img/seismes-fond.json, Natural Earth 1:50 m, déjà utilisé par Séismes)
+  // et images de la carte peintes dans un canevas à la densité réelle de l'écran : nettes à tous les zooms ; l'animation passe d'une image à la suivante
+  // par un fondu continu, redessiné à chaque image de l'écran (~60 i/s, comme la carte radar de l'accueil), et ne part qu'une fois les images chargées
+  const KN = window.EMB_KN || (window.EMB_KN = (() => {
+    let FP = null, PL = null; const CH = new Map(), IM = new Map();
+    // terres : polygones décodés une fois en degrés [lo, la, lo, la…], avec leur cadre b = [lo0, la0, lo1, la1]
+    const fond = () => FP || (FP = fetch('img/seismes-fond.json').then(r => { if (!r.ok) throw new Error('fond ' + r.status); return r.json(); }).then(F => { const u = F.unite || .01;
+      PL = (F.terre || []).map(a => { const o = new Float32Array(a.length); let x = 0, y = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (let i = 0; i + 1 < a.length; i += 2) { x += a[i]; y += a[i + 1]; const lo = x * u, la = y * u; o[i] = lo; o[i + 1] = la; if (lo < x0) x0 = lo; if (lo > x1) x1 = lo; if (la < y0) y0 = la; if (la > y1) y1 = la; }
+        o.b = [x0, y0, x1, y1]; return o; }); return PL; }).catch(e => { FP = null; throw e; }));
+    // chemin des terres dans le repère de base de la carte (P(lo, la) → [x, y] en pixels de l'image d'origine), gardé en mémoire sous « cle » ;
+    // cen (cartes en longitude/latitude) : chaque contour est déroulé au passage de 180° (Russie, Fidji…) puis ramené au plus près de la longitude cen ;
+    // garde(b) : le contour de cadre b = [lo0, la0, lo1, la1] (après déroulage) touche-t-il la carte ?
+    const chemin = (cle, P, garde, cen) => { if (!PL) return null; let c = CH.get(cle); if (c) return c; c = new Path2D();
+      for (const o of PL) { const n = o.length >> 1, xs = new Float32Array(n); let ac = 0, x0 = 1e9, x1 = -1e9;
+        for (let i = 0; i < n; i++) { let lo = o[2 * i]; if (cen != null && i) { const dl = lo - o[2 * i - 2]; if (dl > 180) ac -= 360; else if (dl < -180) ac += 360; } lo += ac; xs[i] = lo; if (lo < x0) x0 = lo; if (lo > x1) x1 = lo; }
+        const k = cen == null ? 0 : Math.round((cen - (x0 + x1) / 2) / 360) * 360;
+        if (garde && !garde([x0 + k, o.b[1], x1 + k, o.b[3]])) continue;
+        for (let i = 0; i < n; i++) { const q = P(xs[i] + k, o[2 * i + 1]); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } c.closePath(); }
+      CH.set(cle, c); return c; };
+    // images : chargées et décodées une fois ; e.ok (prête), e.ko (introuvable) ; quand elle arrive, les fonctions de e.cb sont appelées (on redessine)
+    const img = u => { let e = IM.get(u); if (e) return e; e = { im: new Image(), ok: false, ko: false, cb: new Set() };
+      e.p = new Promise(res => { e.im.onload = () => { const fin = () => { e.ok = true; res(e); e.cb.forEach(f => f()); e.cb.clear(); }; e.im.decode ? e.im.decode().then(fin, fin) : fin(); };
+        e.im.onerror = () => { e.ko = true; res(e); e.cb.forEach(f => f()); e.cb.clear(); }; });
+      e.im.decoding = 'async'; e.im.src = u; IM.set(u, e); return e; };
+    // canevas à la taille W × H (css) et à la densité de l'écran (jusqu'à 3) ; renvoie le contexte, repère en pixels css
+    const toile = (cv, W, H) => { const r = Math.min(3, window.devicePixelRatio || 1), w = Math.max(1, Math.round(W * r)), h = Math.max(1, Math.round(H * r));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H);
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.r = r; cv._n = (cv._n || 0) + 1; return g; };
+    // terres peintes sur la carte (remplissage, trait de côte d'épaisseur constante) ; garder (vue fixe, pendant l'animation) : copie gardée et recollée telle quelle
+    const terres = (g, M, PT, sc, x, y, W, H, garder, st) => { const r = g.r, k = `${x.toFixed(2)}|${y.toFixed(2)}|${sc.toFixed(5)}|${W}|${H}|${r}|${st.f}`;
+      if (M.tc && M.tc.k === k) { g.drawImage(M.tc.cv, 0, 0, W, H); return; }
+      const peint = q => { q.setTransform(r * sc, 0, 0, r * sc, r * x, r * y); if (st.f) { q.fillStyle = st.f; q.fill(PT, 'evenodd'); } if (st.c) { q.lineJoin = 'round'; q.lineWidth = (st.w || 1) / sc; q.strokeStyle = st.c; q.stroke(PT); } q.setTransform(r, 0, 0, r, 0, 0); };
+      if (!garder) { peint(g); return; }
+      const cv = (M.tc && M.tc.cv) || document.createElement('canvas'); cv.width = Math.round(W * r); cv.height = Math.round(H * r); peint(cv.getContext('2d')); M.tc = { k, cv }; g.drawImage(cv, 0, 0, W, H); };
+    return { fond, chemin, img, toile, terres };
+  })());
+  const useLE = (window.htmPreact && window.htmPreact.useLayoutEffect) || useEffect;
+  // le canevas de la carte : M.dessine() est appelé après chaque rendu (déplacement, zoom) ; pendant l'animation, la boucle l'appelle à chaque image de l'écran
+  function Toile({ M, W, H }) { const c = useRef(null); M.cv = c; useLE(() => { if (M.dessine) M.dessine(); }); useEffect(() => () => { if (M.cv === c) M.cv = null; }, []);
+    return html`<canvas ref=${c} aria-hidden="true" style=${`position:absolute;left:0;top:0;width:${W}px;height:${H}px;pointer-events:none`}></canvas>`; }
+  // <<< kit carte nette
+
   const CSS = `
 .vgh{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0E1A33;color:#fff}
 .vgh-map{position:relative;overflow:hidden;background:#1E2A44}
@@ -63,11 +106,11 @@
 .vgh-play{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;min-width:32px;padding:0 12px;border-radius:999px;border:0;background:#F2C14E;color:#13224A;font:700 13px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.vgh-play:disabled{opacity:.6;cursor:default}
 .vgh-lg{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.vgh-lgr{display:flex}.vgh-lgr span{display:flex;flex-direction:column;align-items:center;gap:2px;width:22px;font-size:10.5px;color:#C8D2E2}.vgh-lgr i{display:block;width:100%;height:7px}
 .vgh-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.vgh-ob,.vgh-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.vgh-ob{width:36px;padding:0}.vgh-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.vgh-ob:hover,.vgh-ens:hover{background:rgba(25,40,70,.92)}.vgh-ob[aria-pressed=true]{background:#fff;color:#13224A}
+.vgh-ob{width:36px;padding:0}.vgh-rp{padding:0 12px 0 10px}.vgh-ens.vgh-rp[aria-checked=true]{background:#fff;color:#13224A;border-color:#fff}.vgh-ens.vgh-rp[aria-checked=true]:hover{background:#EEF2F8}.vgh-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.vgh-ob:hover,.vgh-ens:hover{background:rgba(25,40,70,.92)}.vgh-ob[aria-pressed=true]{background:#fff;color:#13224A}
 .vgh-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
 .vgh-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
 .vgh-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.vgh-ge:active{cursor:grabbing}
-.vgh-mk{position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:6px;margin:0;cursor:pointer;display:block;-webkit-tap-highlight-color:transparent}.vgh-mk i{display:block;width:11px;height:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45)}.vgh-mk.vgh-on i{width:15px;height:15px;box-shadow:0 0 0 5px rgba(255,255,255,.3)}
+.vgh-mk{position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:6px;margin:0;cursor:pointer;display:block;-webkit-tap-highlight-color:transparent}.vgh-mk i{display:block;width:11px;height:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45)}.vgh-mk.vgh-on{z-index:2}.vgh-mk.vgh-on i{width:15px;height:15px;box-shadow:0 0 0 5px rgba(255,255,255,.3)}
 .vgh-mk span{position:absolute;white-space:nowrap;background:rgba(14,26,51,.84);color:#fff;border-radius:7px;padding:2px 7px;font:600 12.5px Geist,system-ui,sans-serif;pointer-events:none}.vgh-mk span em{font-style:normal;font-weight:400;color:#C8D2E2}
 .vgh-mk.vgh-tp i{width:16px;height:16px;background:transparent!important;border:3px solid #FF6B5B;box-shadow:0 0 0 2px rgba(14,26,51,.7)}.vgh-mk.vgh-vi i{width:12px;height:12px;border-radius:2px;transform:rotate(45deg);background:#FFD45A!important;border-color:#0E1A33}
 .vgh-m .vgh-top{left:14px;right:14px;top:10px;gap:3px}.vgh-m .vgh-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.vgh-m .vgh-ti h1{font-size:22px;line-height:1.15}.vgh-m .vgh-ti p{margin:0;font-size:12.5px;white-space:nowrap}.vgh-m .vgh-gr{height:120px}
@@ -223,8 +266,9 @@
       ${aide && html`<div class="vgh-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
   }
 
-  // repères posés sur la carte (spots, tempêtes, ville, noms) : affichés par défaut, choix mémorisé ; la couleur des vagues et les flèches de houle restent
-  const REP = 'emb-vg-reperes', repLu = () => { try { return localStorage.getItem(REP) !== '0'; } catch (e) { return true; } };
+  // repères de décor (noms et hauteurs des spots, heure des tempêtes, ville choisie) : masqués par défaut, activables, choix mémorisé ;
+  // restent toujours : la couleur des vagues, les flèches de houle, les points des spots (couleur = état de la mer), les anneaux des tempêtes et l'étiquette du spot suivi
+  const REP = 'emb-vg-reperes2', repLu = () => { try { return localStorage.getItem(REP) === '1'; } catch (e) { return false; } };
   // données de l'ancienne version du calcul (avant les zones) : lues quand même, le temps que le nouveau calcul tourne
   const adapte = J => { if (J.zones) return J; const C = J.cartes || {}, Z = {};
     if (C.atlantique) Z.atlantique = { ...C.atlantique, nom: 'Atlantique Nord' }; if (C.france) Z.france = { ...C.france, nom: 'France' };
@@ -236,7 +280,7 @@
   return function Vagues() {
     const mob = useMob(), [J0, setJ] = useState(null), [err, setErr] = useState(false), [zone, setZone] = useState(null), [i, setI] = useState(0), [jeu, setJeu] = useState(false), [prets, setPrets] = useState(0);
     const [sel, setSel] = useState(null), [cible, setCible] = useState(null), [rep, setRep0] = useState(repLu), [P, setP] = useState(null), [FL, setFL] = useState({}), [LT, setLT] = useState(null), [, tic] = useState(0);
-    const [grp, setGrp] = useState(null), [gsp, setGsp] = useState(null), [q, setQ] = useState(''), [pl, setPl] = useState(false), [ko, setKo] = useState(false), haut = useRef(null), imgs = useRef({});
+    const [grp, setGrp] = useState(null), [gsp, setGsp] = useState(null), [q, setQ] = useState(''), [pl, setPl] = useState(false), [ko, setKo] = useState(false), haut = useRef(null);
     const setRep = v => { setRep0(v); try { localStorage.setItem(REP, v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     useEffect(() => { css(); const t0 = document.title; document.title = 'Vagues et houle · Embellie'; document.body.classList.add('ocean');
       E.charge('vagues').then(j => setJ(adapte(j))).catch(e => { console.warn(e); setErr(true); });
@@ -258,13 +302,19 @@
     const an = (Z.anim || []).filter(x => x && x.f), na = an.length, ia = Math.max(0, Math.min(na - 1, i));
     useEffect(() => { if (!J0 || !J0.spots_fichier) { if (J0) setP(false); return; } fetch(E.img('vagues', J0.spots_fichier) + (J0.maj ? '?v=' + J0.maj.replace(/\D/g, '') : '')).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(setP).catch(() => setP(false)); }, [J0]);
     useEffect(() => { if (!J0 || !Z.fleches || FL[zone0] !== undefined) return; fetch(E.img('vagues', Z.fleches) + (J0.maj ? '?v=' + J0.maj.replace(/\D/g, '') : '')).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(o => setFL(x => ({ ...x, [zone0]: o }))).catch(() => setFL(x => ({ ...x, [zone0]: false }))); }, [J0, zone0]);
-    // animation : on charge toutes les images avant de lancer (jamais saccadée), puis une image toutes les 0,5 s, en fondu
-    useEffect(() => { setI(0); setJeu(false); setPrets(0); setKo(false); }, [zone0]);
-    useEffect(() => { if (!jeu || !J0) return; const v = J0.maj ? '?v=' + J0.maj.replace(/\D/g, '') : ''; let n = 0, mort = false;
-      an.forEach(a => { const u = E.img('vagues', a.f) + v; if (imgs.current[u]) { n++; return; } const im = new Image(); im.onload = () => { imgs.current[u] = 1; if (!mort) setPrets(x => x + 1); }; im.onerror = () => { if (!mort) setKo(true); }; im.src = u; });
-      setPrets(n); return () => { mort = true; }; }, [jeu, zone0, J0]);
+    // animation : toutes les images chargées et décodées avant de lancer (en attendant, la carte reste figée et le bouton montre le pourcentage) ;
+    // puis fondu continu d'une image à la suivante (0,6 s par pas), redessiné à chaque image de l'écran dans le canevas (M.dessine)
+    const M = useRef({}).current; if (!M.redess) M.redess = () => { if (M.dessine) M.dessine(); };
+    const vq = J0 && J0.maj ? '?v=' + J0.maj.replace(/\D/g, '') : '', url0 = f => E.img('vagues', f) + vq;
+    useEffect(() => { setI(0); setJeu(false); setPrets(0); setKo(false); M.pos = 0; M.der = null; M.koS = 0; }, [zone0]);
+    useEffect(() => { let mort = false; KN.fond().then(() => { if (!mort) M.redess(); }, e => console.warn('vagues : terres', e)); return () => { mort = true; }; }, []);
+    useEffect(() => { if (!jeu || !J0 || !na) return; let mort = false; const L = an.map((a, k) => KN.img(url0(k === 0 ? Z.img : a.f)));
+      const compte = () => { if (mort) return; if (L.some(e => e.ko)) setKo(true); setPrets(L.filter(e => e.ok).length); };
+      L.forEach(e => e.p.then(compte)); compte(); return () => { mort = true; }; }, [jeu, zone0, J0]);
     const charge = jeu && prets < na;
-    useEffect(() => { if (!jeu || charge || ko) return; const t = setInterval(() => setI(x => (x + 1) % na), 520); return () => clearInterval(t); }, [jeu, charge, ko, na]);
+    useEffect(() => { if (!jeu || charge || ko || na < 2) return; let raf = 0; const t0 = performance.now(), p0 = M.pos || 0, PAS = 600;
+      const f = t => { M.pos = (p0 + Math.max(0, t - t0) / PAS) % na; const k = Math.floor(M.pos); if (k !== M.k) { M.k = k; setI(k); } else M.redess(); raf = requestAnimationFrame(f); };
+      raf = requestAnimationFrame(f); return () => cancelAnimationFrame(raf); }, [jeu, charge, ko, na]);
     if (err) return html`<main class="stp"><p class="oc-err">Les données des vagues ne se chargent pas : données indisponibles pour le moment. Reviens dans un moment.</p></main>`;
     if (!J0) return html`<main class="stp"><p class="oc-err">Chargement des vagues…</p></main>`;
 
@@ -287,7 +337,8 @@
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0;
     const TIROIR = 22, RUB = 36;
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(540, innerHeight - hh)));
-    const hautT = mob ? 62 : 252, PANEL = mob ? 0 : 440, BAND = mob ? 0 : 52;
+    const hautT = mob ? 62 : 252, PANEL = mob ? 0 : Math.max(16, (Wv - 1240) / 2) + 380 + 24,   // fiche : 380 px, à max(16 px, (écran − 1240) / 2) du bord droit (son CSS), plus 24 px d'écart
+      BAND = mob ? 0 : 52;
     const mg = mob ? [hautT, 0, TIROIR + RUB + 16, 0] : [hautT, PANEL, BAND + 8, 0];
     const T = Z.taille_hd || Z.taille || [1600, 1174], tb = Z.taille || T, s0 = Math.max(Wv / tb[0], Hm / tb[1]), IW = tb[0] * s0, IH = tb[1] * s0;
     const fx = lo => { const L = lo < b[0] ? lo + 360 : lo; return (L - b[0]) / (b[2] - b[0]); }, fy = la => (b[3] - la) / (b[3] - b[1]);
@@ -299,7 +350,15 @@
     const v0 = (() => { const s = foc ? Math.max(foc.s || 1, sMin(foc)) : 1; if (!foc) return { s: 1, x: (Wv - mg[1] - IW) / 2, y: (Hm - IH) / 2 }; const px = fx(foc.lo) * IW * s, py = fy(foc.la) * IH * s; return { s, x: (vis[0] + vis[1]) / 2 - px, y: (vis[2] + vis[3]) / 2 - py }; })();
     const vE = { s: 1, x: foc ? (vis[0] + vis[1]) / 2 - fx(foc.lo) * IW : (Wv - mg[1] - IW) / 2, y: foc ? (vis[2] + vis[3]) / 2 - fy(foc.la) * IH : (Hm - IH) / 2 };   // vue d'ensemble : toute la hauteur de la zone, centrée sur le même point
     const strict = n => { const w = IW * n.s, h = IH * n.s; return { s: n.s, x: E.cl(n.x, Math.min(0, Wv - w), Math.max(0, Wv - w)), y: E.cl(n.y, Math.min(0, Hm - h), Math.max(0, Hm - h)) }; };
-    const borne = n => { const s = E.cl(n.s, 1, 6), w = IW * s, h = IH * s;
+    // zone sans point suivi (ville, fait du jour, spot choisi) : la vue de départ fait tenir tous ses spots dans la place libre, quitte à dézoomer (Pacifique Sud : de la
+    // Nouvelle-Calédonie à Tahiti) ; autour de l'image, le fond reste sombre
+    const generique = !(cible && cible.z === zone0) && !(VI && zDe(VI.s.la, VI.s.lo) === zone0) && !(J.une && J.une.carte === zone0 && ok(J.une.la));
+    const spZ = SP.filter(x => x.zone ? x.zone === zone0 : dans(zone0, x.la, x.lo));
+    const fit = generique && spZ.length > 1 ? (() => { const xs = spZ.map(x => fx(x.lo) * IW), ys = spZ.map(x => fy(x.la) * IH), x0 = Math.min(...xs) - 50, x1 = Math.max(...xs) + 50, y0 = Math.min(...ys) - 40, y1 = Math.max(...ys) + 40;
+      const sf = Math.max(mob ? .35 : .45, Math.min(1, (vis[1] - vis[0]) / (x1 - x0), (vis[3] - vis[2]) / (y1 - y0))); return { s: sf, x: (vis[0] + vis[1]) / 2 - (x0 + x1) / 2 * sf, y: (vis[2] + vis[3]) / 2 - (y0 + y1) / 2 * sf }; })() : null;
+    const sBas = fit ? fit.s : 1;
+    const borne = n => { const s = E.cl(n.s, sBas, 6), w = IW * s, h = IH * s;
+      if (s < .999) return { s, x: E.cl(n.x, Math.min(vis[0], vis[1] - w), Math.max(vis[0], vis[1] - w)), y: E.cl(n.y, Math.min(vis[2], vis[3] - h), Math.max(vis[2], vis[3] - h)) };
       const ax = Math.min(0, Wv - w - mg[1]), bx = Math.max(0, mg[3] + (w < Wv ? Wv - w : 0)), ay = Math.min(0, Hm - h - mg[2]), by = mg[0] * Math.min(1, (s - 1) * 2 + (h > Hm + 4 ? 1 : 0));
       return { s, x: E.cl(n.x, Math.min(ax, bx), Math.max(ax, bx)), y: E.cl(n.y, Math.min(ay, by), Math.max(ay, by)) }; };
     const FLz = FL[zone0];
@@ -307,7 +366,7 @@
     const OUT = mob ? [Wv - 12 - 214, Hm - (TIROIR + RUB + 22) - 36, Wv - 12, Hm - (TIROIR + RUB + 22)] : [Math.max(24, (Wv - 1240) / 2), Hm - BAND - 14 - 36, Math.max(24, (Wv - 1240) / 2) + 360, Hm - BAND - 14];
     const libre = (x0, y0, x1, y1) => x0 >= 4 && x1 <= Wv - 4 - mg[1] && y0 >= mg[0] && y1 <= Hm - mg[2] && !(x1 > OUT[0] && x0 < OUT[2] && y1 > OUT[1] && y0 < OUT[3]);
     // étiquettes : à droite, à gauche, dessous ou dessus, là où elles ne touchent ni une autre étiquette ni un autre repère ; sinon le nom seul, sinon rien
-    const placeEti = L => { const pris = L.map(l => [l.x - 8, l.y - 8, l.x + 8, l.y + 8, l]), lw = t => t.length * 6.9 + 16, H2 = 11, res = new Map();
+    const placeEti = (L, Q = L) => { const pris = Q.map(l => [l.x - 8, l.y - 8, l.x + 8, l.y + 8, l]), lw = t => t.length * 6.9 + 16, H2 = 11, res = new Map();
       for (const l of L) { let r2 = null;
         for (const t of [l.t, l.c].filter(Boolean)) { const w = lw(t);
           for (const [c, bx] of [['d', [l.x + 11, l.y - H2, l.x + 11 + w, l.y + H2]], ['g', [l.x - 11 - w, l.y - H2, l.x - 11, l.y + H2]], ['b', [l.x - w / 2, l.y + 11, l.x + w / 2, l.y + 11 + 2 * H2]], ['h', [l.x - w / 2, l.y - 11 - 2 * H2, l.x + w / 2, l.y - 11]]]) {
@@ -319,40 +378,60 @@
       return res; };
     const POS = { d: 'left:22px;top:50%;transform:translateY(-50%)', g: 'right:22px;top:50%;transform:translateY(-50%)', b: 'left:50%;top:22px;transform:translateX(-50%)', h: 'left:50%;bottom:22px;transform:translateX(-50%)' };
     const choisir = (k, id) => setSel(k === 's' ? { k, id } : { k, n: id });
-    const rendu = W2 => { const w = IW * W2.s, h = IH * W2.s, X = lo => W2.x + fx(lo) * w, Y = la => W2.y + fy(la) * h, f1 = n => n.toFixed(1);
-      const hd = W2.s > 1.35 && ia === 0 && Z.hd, src = ia === 0 || !na ? (hd ? Z.hd : Z.img) : an[ia].f, prev = ia > 0 ? (ia === 1 ? Z.img : an[ia - 1].f) : null;
-      // flèches de houle (grille 1,5°, une sur « st » pour garder ~44 px d'écart)
-      let dF = ''; const jF = FLz && FLz.t ? FLz.t.indexOf(tF(ia)) : -1;
-      if (FLz && jF >= 0) { const ppd = w / (b[2] - b[0]), st = Math.max(1, Math.ceil(44 / (FLz.pas * ppd))), D = FLz.d[jF], Pp = FLz.p[jF];
-        for (let r = 0; r < FLz.ny; r += st) for (let c = 0; c < FLz.nx; c += st) { const ch = D[r * FLz.nx + c]; if (!ch || ch === '.') continue;
-          const x = W2.x + ((FLz.lon0 + c * FLz.pas - b[0]) / (b[2] - b[0])) * w, y = W2.y + ((b[3] - (FLz.lat0 - r * FLz.pas)) / (b[3] - b[1])) * h; if (x < -20 || x > Wv + 20 || y < -20 || y > Hm + 20) continue;
-          const per = Pp.charCodeAt(r * FLz.nx + c) - 65, Lg = 8 + 12 * Math.max(0, Math.min(1, (per - 5) / 10)), a = (B36.indexOf(ch) * 10 + 180) * RAD, dx = Math.sin(a) * Lg / 2, dy = -Math.cos(a) * Lg / 2;
-          const x1 = x + dx, y1 = y + dy, h1 = a + Math.PI + .5, h2 = a + Math.PI - .5;
-          dF += `M${f1(x - dx)} ${f1(y - dy)}L${f1(x1)} ${f1(y1)}M${f1(x1 + Math.sin(h1) * 4.5)} ${f1(y1 - Math.cos(h1) * 4.5)}L${f1(x1)} ${f1(y1)}L${f1(x1 + Math.sin(h2) * 4.5)} ${f1(y1 - Math.cos(h2) * 4.5)}`; } }
+    const rendu = W2 => { M.vue = W2; const w = IW * W2.s, h = IH * W2.s, X = lo => W2.x + fx(lo) * w, Y = la => W2.y + fy(la) * h, f1 = n => n.toFixed(1);
       // repères : tempêtes, ville, spots (un point tous les 13 px au moins ; d'abord le spot choisi, la ville, les surfs et les plus grosses vagues)
       const L = []; let mk = [];
-      if (rep) {
+      {
         TP.forEach((t, n) => { if (!dans(zone0, t.la, t.lo)) return; const x = X(t.lo), y = Y(t.la); if (libre(x - 9, y - 9, x + 9, y + 9)) mk.push({ k: 't', n, x, y, t: `${mm(t.hs)} · ${court(t.t, 'Europe/Paris')}`, c: mm(t.hs), p: 100 + t.hs }); });
-        if (V && dans(zone0, V.la, V.lo)) { const x = X(V.lo), y = Y(V.la); if (libre(x - 7, y - 7, x + 7, y + 7)) mk.push({ k: 'v', x, y, t: V.nom, p: 90 }); }
+        if (rep && V && dans(zone0, V.la, V.lo)) { const x = X(V.lo), y = Y(V.la); if (libre(x - 7, y - 7, x + 7, y + 7)) mk.push({ k: 'v', x, y, t: V.nom, p: 90 }); }
         SP.filter(s => s.zone ? s.zone === zone0 : dans(zone0, s.la, s.lo)).forEach(s => { const x = X(s.lo), y = Y(s.la); if (!libre(x - 7, y - 7, x + 7, y + 7)) return; const n = s.maintenant || {};
           mk.push({ k: 's', s, x, y, t: `${s.nom} ${mm(n.h)}`, c: s.nom, p: (fs === s ? 200 : 0) + (ville === s ? 95 : 0) + (s.type === 'surf' ? 3 : 0) + (ok(n.h) ? n.h : 0) }); });
         mk.sort((p1, p2) => p2.p - p1.p); const gard = []; for (const m of mk) if (m.k === 'v' || !gard.some(g => g.k !== 'v' && Math.hypot(g.x - m.x, g.y - m.y) < (m.k === 's' && g.k === 's' ? 13 : 16))) gard.push(m); mk = gard;
-        const lab = mk.filter(m => m.k !== 's' || W2.s >= 1.6 || m.p >= 80 || mk.filter(x => x.k === 's').indexOf(m) < 8);
+        const lab = rep ? mk.filter(m => m.k !== 's' || W2.s >= 1.6 || m.p >= 80 || mk.filter(x => x.k === 's').indexOf(m) < 8) : mk.filter(m => m.k === 's' && fs && m.s === fs);
         lab.forEach(m => L.push(m)); }
-      const pl2 = placeEti(L);
+      const pl2 = placeEti(L, mk);
       const eti = (m, det) => { const p2 = pl2.get(m); return p2 && html`<span style=${POS[p2.c]}>${p2.court ? m.c : det}</span>`; };
       return html`<div class="vgh-ws">
-        ${prev && html`<img src=${url(prev)} alt="" draggable="false" style=${`left:${f1(W2.x)}px;top:${f1(W2.y)}px;width:${f1(w)}px;height:${f1(h)}px`}/>`}
-        <img key=${src} class=${ia > 0 && jeu ? 'vgh-fade' : ''} src=${url(src)} alt=${`Carte de la hauteur des vagues, ${Z.nom || ''}, ${court(tF(ia), 'Europe/Paris')} (heure de Paris)`} draggable="false" onError=${() => setKo(src)} onLoad=${() => setKo(k => k === src ? false : k)} style=${`color:transparent;left:${f1(W2.x)}px;top:${f1(W2.y)}px;width:${f1(w)}px;height:${f1(h)}px`}/>
-        <svg width=${Wv} height=${Hm} viewBox=${`0 0 ${Wv} ${Hm}`} aria-hidden="true" style="pointer-events:none">${dF && html`<path d=${dF} fill="none" stroke="#0E1A33" stroke-opacity=".38" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d=${dF} fill="none" stroke="#fff" stroke-opacity=".92" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`}
+        <${Toile} M=${M} W=${Wv} H=${Hm}/><span role="img" aria-label=${`Carte de la hauteur des vagues, ${Z.nom || ''}, ${court(tF(ia), 'Europe/Paris')} (heure de Paris)`}></span>
+        <svg width=${Wv} height=${Hm} viewBox=${`0 0 ${Wv} ${Hm}`} aria-hidden="true" style="pointer-events:none">
           ${ville && rep && V && dans(zone0, V.la, V.lo) && VI.loin && html`<line x1=${f1(X(V.lo))} y1=${f1(Y(V.la))} x2=${f1(X(ville.lo))} y2=${f1(Y(ville.la))} stroke="#FFD45A" stroke-width="1.6" stroke-dasharray="4 4" stroke-opacity=".9"/>`}</svg>
         ${mk.map(m => m.k === 's' ? html`<button type="button" key=${'s' + m.s.id} class=${'vgh-mk' + (fs === m.s ? ' vgh-on' : '')} style=${`left:${f1(m.x)}px;top:${f1(m.y)}px`} onClick=${() => choisir('s', m.s.id)} aria-label=${`${m.s.nom}, ${mm((m.s.maintenant || {}).h)} : voir la fiche`}><i style=${`background:${(NOTE[m.s.note] || [])[2] || '#8DCDE0'}`}></i>${eti(m, m.t)}</button>`
           : m.k === 't' ? html`<button type="button" key=${'t' + m.n} class=${'vgh-mk vgh-tp' + (selT === TP[m.n] ? ' vgh-on' : '')} style=${`left:${f1(m.x)}px;top:${f1(m.y)}px`} onClick=${() => choisir('t', m.n)} aria-label=${`Tempête ${TP[m.n].ou}, ${mm(TP[m.n].hs)}`}><i></i>${eti(m, html`${mm(TP[m.n].hs)} <em>${court(TP[m.n].t, 'Europe/Paris')}</em>`)}</button>`
           : html`<span key="v" class="vgh-mk vgh-vi" style=${`left:${f1(m.x)}px;top:${f1(m.y)}px;cursor:default`}><i></i>${eti(m, m.t)}</span>`)}
       </div>`; };
+    // le canevas : champ des vagues (fondu entre deux images pendant l'animation ; image HD au zoom), terres vectorielles nettes, flèches de houle
+    // (direction et longueur interpolées entre deux images) ; l'image d'avant reste affichée le temps que la suivante arrive
+    if (!jeu || charge) M.pos = ia;
+    M.dessine = () => { const cv = M.cv && M.cv.current, W2 = M.vue; if (!cv || !W2 || !Z.img) return; const g = KN.toile(cv, Wv, Hm), r = g.r, w = IW * W2.s, h = IH * W2.s;
+      const p = M.pos || 0, k0 = na ? Math.floor(p) % na : 0, f = na > 1 ? p - Math.floor(p) : 0, k1 = na ? (k0 + 1) % na : 0;
+      const srcs = k => k === 0 || !na ? (W2.s > 1.35 && Z.hd ? [Z.hd, Z.img] : [Z.img]) : [an[k].f];
+      const prend = k => { for (const x of srcs(k)) { const e = KN.img(url0(x)); if (e.ok) return e.im; if (!e.ko) e.cb.add(M.redess); } return null; };
+      const base = KN.img(url0(Z.img)); if (base.ko && !M.koS) { M.koS = 1; setKo(Z.img); }
+      let A = prend(k0); const B = f > .002 ? prend(k1) : null; if (!A) A = M.der; else M.der = A;
+      const dedans = W2.x <= 0 && W2.y <= 0 && W2.x + w >= Wv && W2.y + h >= Hm; if (!dedans) { g.fillStyle = '#0B1428'; g.fillRect(0, 0, Wv, Hm); g.save(); g.beginPath(); g.rect(W2.x, W2.y, w, h); g.clip(); }
+      if (A) { g.drawImage(A, W2.x, W2.y, w, h); if (B) { g.globalAlpha = f; g.drawImage(B, W2.x, W2.y, w, h); g.globalAlpha = 1; } }
+      const sc = w / tb[0], PT = KN.chemin(`vg|${zone0}|${tb[0]}`, (lo, la) => [(lo - b[0]) / (b[2] - b[0]) * tb[0], (b[3] - la) / (b[3] - b[1]) * tb[1]],
+        o => o[3] >= b[1] - 2 && o[1] <= b[3] + 2 && o[2] >= b[0] - 2 && o[0] <= b[2] + 2, (b[0] + b[2]) / 2);
+      if (PT) KN.terres(g, M, PT, sc, W2.x, W2.y, Wv, Hm, jeu && !charge, { f: '#1E2A44', c: '#8A97AE' });
+      if (!dedans) g.restore();
+      const FZ = FL[zone0]; if (!FZ || !FZ.t) return;
+      const j0 = FZ.t.indexOf(tF(k0)), j1 = f > .002 ? FZ.t.indexOf(tF(k1)) : -1; if (j0 < 0) return;
+      const ppd = w / (b[2] - b[0]), st = Math.max(1, Math.ceil(44 / (FZ.pas * ppd))), D0 = FZ.d[j0], P0 = FZ.p[j0], D1 = j1 >= 0 ? FZ.d[j1] : null, P1 = j1 >= 0 ? FZ.p[j1] : null;
+      const pl = new Path2D(), pa = new Path2D(), pb = new Path2D();   // flèches présentes aux deux moments, qui s'effacent, qui apparaissent
+      const fl = (q, x, y, a, Lg) => { const dx = Math.sin(a) * Lg / 2, dy = -Math.cos(a) * Lg / 2, x1 = x + dx, y1 = y + dy, h1 = a + Math.PI + .5, h2 = a + Math.PI - .5;
+        q.moveTo(x - dx, y - dy); q.lineTo(x1, y1); q.moveTo(x1 + Math.sin(h1) * 4.5, y1 - Math.cos(h1) * 4.5); q.lineTo(x1, y1); q.lineTo(x1 + Math.sin(h2) * 4.5, y1 - Math.cos(h2) * 4.5); };
+      const ang = ch => (B36.indexOf(ch) * 10 + 180) * RAD, lg = (S, n) => 8 + 12 * Math.max(0, Math.min(1, (S.charCodeAt(n) - 65 - 5) / 10));
+      for (let rr = 0; rr < FZ.ny; rr += st) for (let c = 0; c < FZ.nx; c += st) { const n = rr * FZ.nx + c, a = D0[n], a2 = D1 ? D1[n] : null, oa = !!a && a !== '.', ob = !!a2 && a2 !== '.';
+        if (!oa && !ob) continue; const x = W2.x + ((FZ.lon0 + c * FZ.pas - b[0]) / (b[2] - b[0])) * w, y = W2.y + ((b[3] - (FZ.lat0 - rr * FZ.pas)) / (b[3] - b[1])) * h;
+        if (x < -20 || x > Wv + 20 || y < -20 || y > Hm + 20) continue;
+        if (oa && ob) { const A0 = ang(a), dA = ((ang(a2) - A0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; fl(pl, x, y, A0 + dA * f, lg(P0, n) * (1 - f) + lg(P1, n) * f); }
+        else if (oa) fl(D1 ? pa : pl, x, y, ang(a), lg(P0, n)); else fl(pb, x, y, ang(a2), lg(P1, n)); }
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      for (const [q, al] of [[pl, 1], [pa, 1 - f], [pb, f]]) { if (al <= .01) continue; g.globalAlpha = al; g.strokeStyle = 'rgba(14,26,51,.38)'; g.lineWidth = 3.4; g.stroke(q); g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = 1.5; g.stroke(q); }
+      g.globalAlpha = 1; };
     const labRep = rep ? 'Masquer les repères' : 'Afficher les repères';
-    const btRep = html`<button type="button" class="vgh-ob" aria-pressed=${!rep} aria-label=${labRep} title=${labRep} onClick=${() => setRep(!rep)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg></button>`;
-    const carte = Z.img ? html`<${Geste} key=${zone0 + Hm + Wv + (cible ? cible.n : '') + (VI ? VI.s.id : '')} v0=${strict(v0)} ens=${strict(vE)} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${btRep}/>${ko && ko !== true && html`<div class="vgh-aw">Carte indisponible pour le moment (image non chargée). Les chiffres plus bas restent valables.</div>`}`
+    const btRep = html`<button type="button" class="vgh-ens vgh-rp" role="switch" aria-checked=${rep} aria-label=${rep ? 'Masquer les repères (noms et hauteurs des spots, heure des tempêtes, ville)' : 'Afficher les repères (noms et hauteurs des spots, heure des tempêtes, ville)'} title=${rep ? 'Masquer les repères' : 'Afficher les repères : noms et hauteurs des spots, heure des tempêtes, ville'} onClick=${() => setRep(!rep)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>Repères</button>`;
+    const carte = Z.img ? html`<${Geste} key=${zone0 + Hm + Wv + (cible ? cible.n : '') + (VI ? VI.s.id : '')} v0=${fit ? borne(fit) : strict(v0)} ens=${fit ? borne(fit) : strict(vE)} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${btRep}/>${ko && ko !== true && html`<div class="vgh-aw">Carte indisponible pour le moment (image non chargée). Les chiffres plus bas restent valables.</div>`}`
       : html`<div class="vgh-aw">Carte des vagues indisponible pour le moment.</div>`;
     // temps et zones
     const lab = k => court(tF(k), 'Europe/Paris');
@@ -361,8 +440,8 @@
     const zonesSw = ids.length > 1 && ids.map(k => html`<button type="button" aria-pressed=${k === zone0} onClick=${() => { setZone(k); setSel(null); setCible(null); }}>${ZS[k].nom}</button>`);
     const pal = ((J.legende || {}).palette || []).filter(p => [0, 1, 2, 3, 4, 5, 6, 8, 10, 14].includes(p[0]));
     const leg = pal.length > 0 && html`<span class="vgh-lg"><span>Vagues (m)</span><span class="vgh-lgr">${pal.map(p => html`<span><i style=${`background:${p[1]}`}></i>${fr(p[0])}</span>`)}</span></span>`;
-    const legTxt = `${FLz === false ? 'Sens de la houle indisponible pour le moment' : 'Flèches : vers où va la houle (plus longues = houle plus longue)'}${rep ? ' · points : spots (couleur = état de la mer) · anneaux rouges : tempêtes en mer' : ''}`;
-    const legCourt = FLz === false ? 'Sens de la houle indisponible' : `Flèches : vers où va la houle${rep ? ' · points : spots · anneaux rouges : tempêtes' : ''}`;
+    const legTxt = `${FLz === false ? 'Sens de la houle indisponible pour le moment' : 'Flèches : vers où va la houle (plus longues = houle plus longue)'} · points : spots (couleur = état de la mer) · anneaux rouges : tempêtes en mer`;
+    const legCourt = FLz === false ? 'Sens de la houle indisponible' : 'Flèches : vers où va la houle · points : spots · anneaux rouges : tempêtes';
     const titre = html`<div class="vgh-ti"><h1>Vagues et houle</h1><p>${mob ? `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${pj.m}` : `Hauteur des vagues et sens de la houle · suivi du ${pj.j} ${pj.d === 1 ? '1er' : pj.d} ${pj.m}, prévisions sur 5 jours`}</p></div>`;
     const verdict = mob ? html`<p class=${'vgh-un' + (retard ? ' vgh-unl' : '')} title=${quoi}><i style=${pill ? 'background:#F6A54C' : ''}></i>${quoi}</p>`
       : html`<div class="vgh-vd"><b>${quoi}</b>${!retard && ER.length > 0 && html`<span class="vgh-pl"><i></i>Une partie des données est indisponible</span>`}</div>`;
