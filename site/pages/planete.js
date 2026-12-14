@@ -36,7 +36,7 @@
 .pl3-gr{position:absolute;left:0;right:0;top:0;height:240px;background:linear-gradient(180deg,rgba(8,16,33,.96) 0%,rgba(8,16,33,.86) 45%,rgba(8,16,33,0));pointer-events:none;z-index:1}
 .pl3-ti h1{margin:0;color:#fff;font-size:40px;line-height:1.05;letter-spacing:-.02em}.pl3-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
 .pl3-top{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:flex-start;pointer-events:none}.pl3-top>*{pointer-events:auto}
-.pl3-d .pl3-top{left:max(24px,calc((100vw - 1240px)/2));top:20px;right:470px;gap:12px}
+.pl3-d .pl3-top{left:max(24px,calc((100vw - 1240px)/2));top:20px;right:calc(max(16px,calc((100vw - 1240px)/2)) + 410px);gap:12px}
 .pl3-vd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.pl3-vd b{font-size:20px;color:#fff;letter-spacing:-.01em}
 .pl3-pl{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:500;background:rgba(10,20,40,.72);color:#fff;border:1px solid rgba(255,255,255,.22)}.pl3-pl i{display:block;width:9px;height:9px;border-radius:50%;background:#E5612A}.pl3-pl.pl3-r i{background:#F6A54C}
 .pl3-sw{display:flex;gap:8px;flex-wrap:wrap}.pl3-sw button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.pl3-sw em{font-style:normal;font-weight:500;color:#C8D2E2;font-size:12.5px}.pl3-sw button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}.pl3-sw button[aria-pressed=true] em{color:#5B6680}
@@ -144,8 +144,12 @@
       ${aide && html`<div class="pl3-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
   }
 
-  // repères posés sur la carte (points des écarts, ville, noms des continents) : affichés par défaut, choix mémorisé
-  const REP = 'emb-pl-reperes', repLu = () => { try { return localStorage.getItem(REP) !== '0'; } catch (e) { return true; } };
+  // repères posés sur la carte (points des écarts les plus forts, noms des continents) : masqués par défaut, activables, choix mémorisé (nouvelle clé :
+  // l'ancien choix « affichés » ne compte plus) ; ta ville reste toujours montrée
+  const REP = 'emb-pl-reperes2', repLu = () => { try { return localStorage.getItem(REP) === '1'; } catch (e) { return false; } };
+  // carte dessinée par la carte graphique (EMB_FLUIDE.Champ, site/fluide.js) à partir de la grille des écarts (outils/planete.py, ecarts_gl.webp) : champ interpolé
+  // en douceur et côtes retracées d'un trait fin, nets à tous les zooms ; l'image du calcul reste dessous tant que ce n'est pas prêt (ou sans WebGL)
+  const FL = window.EMB_FLUIDE, H0 = { t: 0, sub: () => () => {} }, H1 = { t: 1, sub: () => () => {} };
   // grille des écarts (1,5°) : moyenne des 9 cases autour du point (≈ 450 km de côté) ; une case seule est trop bruitée (relief, côtes : écart entre le modèle et la normale)
   const decode = g => { try { const b = atob(g.a), q = new Int8Array(b.length); for (let i = 0; i < b.length; i++) q[i] = (b.charCodeAt(i) << 24) >> 24; return q; } catch (e) { return null; } };
   const valeur = (G, q, la, lo) => { if (!G || !q) return null; const i0 = Math.round((la - G.lat0) / G.dlat), j0 = Math.round((((lo - G.lon0) % 360) + 360) % 360 / G.dlon); let s = 0, n = 0;
@@ -155,6 +159,12 @@
   return function Planete() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [GR, setGR] = useState(null), [VI, setVI] = useState(null), [comp, setComp] = useState(null);
     const [mode, setMode] = useState('hier'), [cible, setCible] = useState(null), [rep, setRep0] = useState(repLu), [, tic] = useState(0), refChez = useRef(null);
+    const [glPret, setGlPret] = useState(null), topR = useRef(null), [boite, setBoite] = useState(null);
+    // bas réel du titre, de la phrase et des boutons posés sur la carte, et haut du bandeau du bas (mesurés) : la carte se cadre entre les deux
+    useEffect(() => { const e = topR.current; if (!e) return; const mp = e.parentElement.getBoundingClientRect(); let b = 0;
+      [...e.querySelectorAll('h1,p,b,span,button')].forEach(x => { const r = x.getBoundingClientRect(); if (r.width > 0) b = Math.max(b, r.bottom - mp.top); });
+      const sb = e.parentElement.querySelector('.pl3-sb'), ys = sb ? Math.round(sb.getBoundingClientRect().top - mp.top) : null, k = [Math.round(b), ys];
+      if (JSON.stringify(k) !== JSON.stringify(boite)) setBoite(k); });
     const setRep = v => { setRep0(v); try { localStorage.setItem(REP, v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     useEffect(() => { css(); const t0 = document.title; document.title = 'Température de la planète · Embellie'; document.body.classList.add('ocean');
       E.charge('planete').then(j => { setJ(j); const v = j && j.maj ? '?v=' + j.maj.replace(/\D/g, '') : '';
@@ -194,11 +204,15 @@
     const avecSw = !!(C && C.j30 && C.j30.fichier);
     const hautT = mob ? (alerte ? 84 : 62) : avecSw ? 214 : 172;   // place prise en haut par le titre (et les boutons sur ordinateur)
     const mg = mob ? [hautT, 0, TIROIR + (avecSw ? RUB + 16 : 6), 0] : [hautT, 0, 40, 0];   // [haut, droite, bas, gauche] : la carte entière (pôle à pôle) tient entre le titre et le bas
-    const T0 = mg[0], B0 = Hm - mg[2], Hi = B0 - T0, iw = Hi * 2, visC = mob ? Wv / 2 : (Wv - PANEL) / 2;
+    // ordinateur : le monde entier (une fois) tient dans la zone libre, sous le titre (mesuré), au-dessus du bandeau (mesuré), à gauche de la fiche ; centré en hauteur ;
+    // téléphone : la carte va du titre au ruban, on la fait glisser (le monde fait le tour)
+    const Tm = !mob && boite && boite[0] > 0 ? boite[0] + 14 : mg[0], Bm = !mob ? Math.min(boite && boite[1] ? boite[1] - 10 : Hm - mg[2], Hm - 52 - 40 - 10) : Hm - mg[2];   // au-dessus des outils de zoom (bas : 52 px) et du bandeau
+    const Hi = mob ? Hm - mg[2] - mg[0] : Math.round(Math.min(Bm - Tm, (Wv - PANEL - 32) / 2)), T0 = mob ? mg[0] : Math.round(Tm + (Bm - Tm - Hi) / 2), B0 = T0 + Hi, iw = Hi * 2, visC = mob ? Wv / 2 : (Wv - PANEL) / 2;
     const cx = ville ? (ville.lo + 180) / 360 : (10 + 180) / 360;   // départ : centré sur la ville choisie, sinon sur l'Europe et l'Afrique
     // la carte fait le tour de la Terre (image répétée, décalage ramené dans [-largeur, 0[) ; zoom de 1 à 4 (grille de 1,5° : au-delà, on ne voit plus que des pavés flous) ; à la verticale, la carte reste entre le titre et le bas
-    const borne = n => { const s = E.cl(n.s, 1, 4), W = iw * s, Hs = Hi * s, x = ((n.x % W) + W) % W - W, y = Hs <= Hi + .5 ? T0 : E.cl(n.y, B0 - Hs, T0); return { s, x, y }; };
-    const v0 = { s: 1, x: visC - cx * iw, y: T0 }, depart = cible ? { s: 3, x: visC - cible.x * iw * 3, y: (T0 + B0) / 2 - cible.y * Hi * 3 } : null;
+    const zMax = C && C.gl && FL && FL.gl.ok && glPret !== false ? 6 : 4;   // carte WebGL : côtes nettes, on peut agrandir davantage ; image du calcul : ×4 au plus
+    const borne = n => { const s = E.cl(n.s, 1, zMax), W = iw * s, Hs = Hi * s, x = ((n.x % W) + W) % W - W, y = Hs <= Hi + .5 ? T0 : E.cl(n.y, B0 - Hs, T0); return { s, x, y }; };
+    const v0 = { s: 1, x: (((visC - cx * iw) % iw) + iw) % iw - iw, y: T0 }, depart = cible ? { s: 3, x: visC - cible.x * iw * 3, y: (T0 + B0) / 2 - cible.y * Hi * 3 } : null;
     // zones où rien ne se pose : titre, bas (ruban et tiroir, ou bandeau), fiche (ordinateur), outils de zoom
     const outils = mob ? `right:12px;bottom:${TIROIR + (avecSw ? RUB + 22 : 14)}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:52px`;
     const xo = mob ? Wv - 12 - 120 : Math.max(24, (Wv - 1240) / 2);
@@ -207,10 +221,10 @@
     const gv = GR && GR.G ? (md === '30j' ? GR.m : GR.h) : null, vVille = ville && GR ? valeur(GR.G, gv, ville.la, ville.lo) : null;
     const mondeV = V => { const W = iw * V.s, Hs = Hi * V.s, X = x => V.x + x * W, Y = y => V.y + y * Hs, dans = x => x > -40 && x < Wv + 40;
       const L = [];   // repères : {x, y, t (texte complet), c (texte court), k : 'p' point, 'v' ville, 'n' continent}
-      if (rep) [0, 1, 2].forEach(n => {
+      [0, 1, 2].forEach(n => {
         if (ville) { const x = X(n + (ville.lo + 180) / 360), y = Y((90 - ville.la) / 180); if (dans(x)) L.push({ k: 'v', x, y, n, t: `${ville.nom}${ok(vVille) ? ` ${sg(vVille)}${NB}°C` : ''}`, c: ville.nom, nom: ville.nom, a: vVille }); }
-        pts.forEach(p => { const x = X(n + p.x), y = Y(p.y); if (dans(x)) L.push({ k: 'p', p, x, y, n, t: `${court(p.nom)} ${sg(p.a)}${NB}°C`, c: `${sg(p.a, 0)}${NB}°C`, nom: court(p.nom), a: p.a }); });
-        (C && C.etiq || []).forEach(e => { const x = X(n + e.x), y = Y(e.y); if (dans(x) && V.s < 3) L.push({ k: 'n', x, y, n, t: e.nom }); }); });
+        if (rep) pts.forEach(p => { const x = X(n + p.x), y = Y(p.y); if (dans(x)) L.push({ k: 'p', p, x, y, n, t: `${court(p.nom)} ${sg(p.a)}${NB}°C`, c: `${sg(p.a, 0)}${NB}°C`, nom: court(p.nom), a: p.a }); });
+        if (rep) (C && C.etiq || []).forEach(e => { const x = X(n + e.x), y = Y(e.y); if (dans(x) && V.s < 3) L.push({ k: 'n', x, y, n, t: e.nom }); }); });
       // les points d'abord (dans les zones libres), puis leurs étiquettes : à droite, à gauche, dessous ou dessus, sans toucher une autre ni un point ; sinon le texte court, sinon rien
       const pris = [], vis = L.filter(l => l.k === 'n' || libre([l.x - 9, l.y - 9, l.x + 9, l.y + 9]));
       vis.filter(l => l.k !== 'n').forEach(l => pris.push([l.x - 10, l.y - 10, l.x + 10, l.y + 10]));
@@ -224,13 +238,17 @@
       const pos = c => ({ d: 'left:20px;top:50%;transform:translateY(-50%)', g: 'right:20px;top:50%;transform:translateY(-50%)', b: 'left:50%;top:20px;transform:translateX(-50%)', h: 'left:50%;bottom:20px;transform:translateX(-50%)' })[c];
       const eti = l => { const r = pl.get(l); if (!r) return null; const det = l.k === 'v' && ok(l.a) ? html` <em>${sg(l.a)}${NB}°C</em>` : l.k === 'p' ? html` <em style=${`color:${l.a > 0 ? '#FFB27A' : '#9CC3FF'}`}>${sg(l.a)}${NB}°C</em>` : '';
         return html`<span style=${pos(r.c)}>${r.t === l.t ? html`${l.k === 'p' || l.k === 'v' ? l.nom : l.t}${det}` : det || l.nom}</span>`; };
-      return html`<div class="pl3-ws">${[0, 1, 2].map(n => html`<img src=${url(IM.hd || IM.fichier)} alt=${n ? '' : `Carte du monde de la température de l’air par rapport à d’habitude, ${md === '30j' ? `moyenne ${lab30l}` : `le ${jc(C.date)}`}`} draggable="false" style=${`left:${X(n).toFixed(1)}px;top:${V.y.toFixed(1)}px;width:${W.toFixed(1)}px;height:${Hs.toFixed(1)}px`}/>`)}
+      const G = C && C.gl && FL && FL.gl.ok && glPret !== false ? C.gl : null, gb = G && G.bbox ? G.bbox : [-180, -90, 180, 90];
+      return html`<div class="pl3-ws">${G && html`<${FL.Champ} atlas=${url(G.ecarts)} terre=${url(G.terre)} meta=${G} palette=${P} H=${md === '30j' ? H1 : H0} w=${Wv} h=${Hm} sombre=${.9} couleurs=${{ cote: '#1E2A44' }} onPret=${setGlPret}
+          place=${() => [0, 1, 2].map(n => [X(n) + (gb[0] + 180) / 360 * W, V.y + (90 - gb[3]) / 180 * Hs, W * (gb[2] - gb[0]) / 360, Hs * (gb[3] - gb[1]) / 180])}/>`}
+        ${G && glPret && html`<span role="img" style="position:absolute;width:1px;height:1px;overflow:hidden" aria-label=${`Carte du monde de la température de l’air par rapport à d’habitude, ${md === '30j' ? `moyenne ${lab30l}` : `le ${jc(C.date)}`}`}></span>`}
+        ${!(G && glPret) && [0, 1, 2].map(n => html`<img src=${url(IM.hd || IM.fichier)} alt=${n ? '' : `Carte du monde de la température de l’air par rapport à d’habitude, ${md === '30j' ? `moyenne ${lab30l}` : `le ${jc(C.date)}`}`} draggable="false" style=${`left:${X(n).toFixed(1)}px;top:${V.y.toFixed(1)}px;width:${W.toFixed(1)}px;height:${Hs.toFixed(1)}px`}/>`)}
         ${vis.filter(l => l.k === 'n' && pl.get(l)).map(l => html`<span class="pl3-ct" key=${'n' + l.n + l.t} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}>${l.t}</span>`)}
         ${vis.filter(l => l.k === 'p').map(l => html`<button type="button" class="pl3-mk" key=${'p' + l.n + l.p.nom} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`} onClick=${() => setCible({ x: l.p.x, y: l.p.y, k: Date.now() })} aria-label=${`${MAJ(l.p.nom)} : ${sg(l.p.a)} °C par rapport à d’habitude, zoomer`}><i style=${`background:${pal(P, l.a)}`}></i>${eti(l)}</button>`)}
         ${vis.filter(l => l.k === 'v').map(l => html`<span class="pl3-mk pl3-vi" key=${'v' + l.n} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}><i></i>${eti(l)}</span>`)}</div>`; };
     const labRep = rep ? 'Masquer les repères' : 'Afficher les repères';
     const btRep = html`<button type="button" class="pl3-ob" aria-pressed=${!rep} aria-label=${labRep} title=${labRep} onClick=${() => setRep(!rep)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg></button>`;
-    const carte = IM ? html`<${Geste} key=${md + Hm + Wv + (cible ? cible.k : '') + (ville ? ville.id : '')} v0=${v0} depart=${depart} borne=${borne} mob=${mob} outils=${outils} extra=${btRep} rendu=${mondeV}/>`
+    const carte = IM ? html`<${Geste} key=${md + Hm + Wv + '-' + Hi + '-' + T0 + (cible ? cible.k : '') + (ville ? ville.id : '')} v0=${v0} depart=${depart} borne=${borne} mob=${mob} outils=${outils} extra=${btRep} rendu=${mondeV}/>`
       : html`<div class="pl3-aw" style="pointer-events:auto">Carte indisponible : le modèle GFS de la NOAA n’a pas répondu.${ok(M.a_pi) ? ' Les chiffres mondiaux restent à jour.' : ''} Nouvel essai au prochain calcul.</div>`;
     const sw = j30 && html`<div class="pl3-sw" role="group" aria-label="Période de la carte"><button type="button" aria-pressed=${md === 'hier'} onClick=${() => { setMode('hier'); setCible(null); }}>Hier<em>${jc(C.date)}</em></button><button type="button" aria-pressed=${md === '30j'} onClick=${() => { setMode('30j'); setCible(null); }}>${lab30}<em>moyenne${j30.n < 28 ? ` de ${j30.n} jours` : ''}</em></button></div>`;
     const pd = paris(Date.parse((M.date || (J.maj || '').slice(0, 10) || '2026-01-01') + 'T12:00:00Z'));
@@ -282,7 +300,7 @@
         <div class="pl3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${IM && legM}</div></section>`
       : html`<section class="pl3 pl3-d" style="margin-top:-22px">
         <div class="pl3-map" style=${`height:${Hm}px`}>${carte}<div class="pl3-gr" style=${`height:${T0 + 10}px`}></div>
-          <div class="pl3-top">${titre}${verdict}${sw}</div>
+          <div class="pl3-top" ref=${topR}>${titre}${verdict}${sw}</div>
           <aside class="pl3-pn">${fiche}</aside>${band}</div></section>`;
 
     // ---------- l'année en chiffres ----------

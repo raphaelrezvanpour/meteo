@@ -79,8 +79,8 @@
       return t;
     },
     image(url) { return new Promise((ok, ko) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => ok(im)); im.onerror = () => ko(new Error('image ' + url)); im.src = url; }); },
-    // taille du canvas : celle de son cadre × densité de l'écran (plafonnée à 3, et à ~9 Mpx) ; renvoie la densité utilisée
-    taille(cv, w, h) { let d = Math.min(3, devicePixelRatio || 1); while (w * h * d * d > 9e6 && d > 1) d -= .25; const W = Math.round(w * d), H = Math.round(h * d);
+    // taille du canvas : celle de son cadre × densité de l'écran (plafonnée à dmax, 3 par défaut, et à ~9 Mpx) ; renvoie la densité utilisée
+    taille(cv, w, h, dmax = 3) { let d = Math.min(dmax, devicePixelRatio || 1); while (w * h * d * d > 9e6 && d > 1) d -= .25; const W = Math.round(w * d), H = Math.round(h * d);
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } cv.style.width = w + 'px'; cv.style.height = h + 'px'; return d; },
     ok: (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } })()
   };
@@ -122,7 +122,7 @@ void main(){ vec2 p = vec2(gl_FragCoord.x, C.y - gl_FragCoord.y), q = (p - R.xy)
   // palette : [[valeur, '#rrggbb'], …] (interpolée comme np.interp) ; place(d) → [[x, y, w, h], …] rectangles (px CSS) où poser la grille (carte du monde répétée)
   const FS_CHAMP = `#version 300 es
 precision highp float;
-uniform sampler2D G, M, Pl; uniform vec4 R; uniform vec2 C, tuile, grille, pal; uniform float kA, kB, f, vmin, vmax, enrouler;
+uniform sampler2D G, M, Pl; uniform vec4 R; uniform vec2 C, tuile, grille, pal; uniform float kA, kB, f, vmin, vmax, enrouler, sombre;
 uniform vec3 cTerre, cCote, cGlace;
 out vec4 o;
 float code(float k, ivec2 ij){ float tu = floor(k / 3. + .01), ch = k - tu * 3.; ivec2 o0 = ivec2(int(mod(tu, grille.x)) * int(tuile.x), int(floor(tu / grille.x + .01)) * int(tuile.y));
@@ -141,8 +141,9 @@ void main(){
   vec3 col = texture(Pl, vec2(clamp((m.x - pal.x) / (pal.y - pal.x), 0., 1.), .5)).rgb;
   float fg = max(fwidth(m.y), 1e-4); col = mix(col, col * .3 + cGlace * .7, smoothstep(.5 - fg, .5 + fg, m.y));
   float t = texture(M, q).r, ft = max(fwidth(t), 1e-5), la = smoothstep(.5 - ft * .7, .5 + ft * .7, t), di = textureLod(M, q, 3.).r;
-  col = mix(col, cTerre * (1. + .22 * (1. - di)), la);
-  col = mix(col, cCote, (1. - smoothstep(.5, 1.3, abs(t - .5) / ft)) * .9);
+  float tc = 1. - smoothstep(.5, 1.3, abs(t - .5) / ft);
+  if (sombre > 0.) { col = mix(col, col * sombre, la); col = mix(col, col * .35 + cCote * .65, tc); }   // terres teintées par la valeur (planète), côte foncée
+  else { col = mix(col, cTerre * (1. + .22 * (1. - di)), la); col = mix(col, cCote, tc * .9); }   // terres d'une seule couleur (océans)
   o = vec4(col, 1.);
 }`;
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -152,14 +153,15 @@ void main(){
     const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, n, 1, 0, g.RGBA, g.UNSIGNED_BYTE, d);
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
     return [t, a, b]; };
-  function Champ({ atlas, terre, meta, palette, H, place, w, h, onPret, enrouler = true, couleurs = {}, visible = true }) {
+  // sombre : 0 = terres d'une couleur (couleurs.terre) ; sinon, la valeur reste visible sur les terres, assombrie de ce facteur (ex. 0,9), côte en couleurs.cote
+  function Champ({ atlas, terre, meta, palette, H, place, w, h, onPret, enrouler = true, couleurs = {}, visible = true, sombre = 0 }) {
     const cv = useRef(null), S = useRef({}), pl = useRef(place); pl.current = place; const dim = useRef([w, h]); dim.current = [w, h];
-    const dessine = () => { const st = S.current, c = cv.current; if (!st.pret || !c || !vis.current) return; const g = st.g, [W, Hh] = dim.current, d = gl.taille(c, W, Hh), U = st.P.U;
+    const dessine = () => { const st = S.current, c = cv.current; if (!st.pret || !c || !vis.current) return; const g = st.g, [W, Hh] = dim.current, d = gl.taille(c, W, Hh, 2), U = st.P.U;   // densité plafonnée à 2 : 8 lectures de la grille par pixel
       g.viewport(0, 0, c.width, c.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(st.P.p);
       [[st.G, 'G'], [st.M, 'M'], [st.Pl[0], 'Pl']].forEach(([x, nm], i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, x); g.uniform1i(U[nm], i); });
       const n = meta.jours.length, t = cl(H.t, 0, n - 1), kA = Math.floor(t), kB = Math.min(n - 1, kA + 1);
       g.uniform2f(U.C, c.width, c.height); g.uniform2f(U.tuile, meta.w, meta.h); g.uniform2f(U.grille, meta.cols, meta.rows); g.uniform2f(U.pal, st.Pl[1], st.Pl[2]);
-      g.uniform1f(U.kA, kA); g.uniform1f(U.kB, kB); g.uniform1f(U.f, t - kA); g.uniform1f(U.vmin, meta.min); g.uniform1f(U.vmax, meta.max); g.uniform1f(U.enrouler, enrouler ? 1 : 0);
+      g.uniform1f(U.kA, kA); g.uniform1f(U.kB, kB); g.uniform1f(U.f, t - kA); g.uniform1f(U.vmin, meta.min); g.uniform1f(U.vmax, meta.max); g.uniform1f(U.enrouler, enrouler ? 1 : 0); g.uniform1f(U.sombre, sombre);
       g.uniform3fv(U.cTerre, hex(couleurs.terre || '#1E2A44')); g.uniform3fv(U.cCote, hex(couleurs.cote || '#8A97AE')); g.uniform3fv(U.cGlace, hex(couleurs.glace || '#DDE7F1'));
       (pl.current(d) || []).forEach(r => { const x0 = Math.max(0, Math.floor(r[0] * d)), y0 = Math.max(0, Math.floor(r[1] * d)), x1 = Math.min(c.width, Math.ceil((r[0] + r[2]) * d)), y1 = Math.min(c.height, Math.ceil((r[1] + r[3]) * d));
         if (x1 <= x0 || y1 <= y0) return; g.enable(g.SCISSOR_TEST); g.scissor(x0, c.height - y1, x1 - x0, y1 - y0);
