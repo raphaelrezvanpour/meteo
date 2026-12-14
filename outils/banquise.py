@@ -94,8 +94,9 @@ def jour365(d):
     if d.year % 4 == 0 and (d.year % 100 or d.year % 400 == 0) and d.month > 2: n -= 1
     return min(n, 365) - 1   # 0..364
 
-def series(brut):
-    """{année: tableau de 365 valeurs en millions de km² (moyenne 5 jours, NaN si inconnu)} ; trous de ≤ 12 jours bouchés"""
+def series(brut, lisse=True):
+    """{année: tableau de 365 valeurs en millions de km² (moyenne 5 jours, NaN si inconnu)} ; trous de ≤ 12 jours bouchés
+    lisse=False : valeurs déjà moyennées sur 5 jours par la source (classeurs des régions)"""
     if not brut: return {}, None
     d0, d1 = min(brut), max(brut)
     n = (d1 - d0).days + 1; v = np.full(n, np.nan)
@@ -109,10 +110,12 @@ def series(brut):
         if m.sum() > 12: w[m] = np.nan
     w[:np.argmax(ok)] = np.nan
     m5 = np.full(n, np.nan)
-    for i in range(4, n):
-        s = w[i - 4:i + 1]
-        if np.isfinite(s).all(): m5[i] = s.mean()
-    m5[:4] = w[:4]
+    if not lisse: m5 = w.copy()
+    else:
+        for i in range(4, n):
+            s = w[i - 4:i + 1]
+            if np.isfinite(s).all(): m5[i] = s.mean()
+        m5[:4] = w[:4]
     S = {}
     for i in range(n):
         d = d0 + dt.timedelta(days=i)
@@ -189,7 +192,7 @@ def regions_xlsx(h):
                     except ValueError: pass
         if not brut: log('  feuille vide', fe[0]); continue
         unite = 1e6 if max(brut.values()) > 1e3 else 1.0   # km² ou millions de km²
-        S, dmax = series({d: v / unite for d, v in brut.items()})
+        S, dmax = series({d: v / unite for d, v in brut.items()}, lisse=False)   # la notice du classeur : « 5-day trailing averages » (déjà moyenné)
         out[rid] = {'S': S, 'fin': dmax, 'feuille': fe[0]}
     log('  régions lues :', ', '.join(f'{k} (→{v["fin"]})' for k, v in out.items()))
     return out
@@ -200,24 +203,30 @@ OSI_HEMI = {'N': 'nh', 'S': 'sh'}
 def _vers(f):
     m = re.search(r'v(\d+)p(\d+)', f); return (int(m[1]), int(m[2])) if m else (-1, -1)
 
+_OSI = {}
 def osisaf_url(h):
-    """adresse du fichier texte d'étendue quotidienne de l'OSI SAF (version la plus récente)"""
-    err = []
+    """adresse du fichier texte d'étendue quotidienne de l'OSI SAF : version la plus récente, recherche dans ses sous-dossiers (3 niveaux au plus)"""
+    if h in _OSI: return _OSI[h]
+    err = []; vus = 0
+    def bon(f): return re.search(r'sie', f, re.I) and re.search(r'daily', f, re.I) and OSI_HEMI[h] in f.lower() and re.search(r'\.(txt|csv)$', f, re.I)
     for b in OSI_BASES:
-        try:
-            vs = [f for f in liste(b) if re.fullmatch(r'v\d+p\d+', f)]
-            log('  OSI SAF', b, ':', ', '.join(vs) or ' | '.join(liste(b)[:20]))
-            for v in sorted(vs, key=_vers, reverse=True):
-                for d in (f'{b}/{v}/{OSI_HEMI[h]}', f'{b}/{v}'):
-                    try: fs = liste(d)
-                    except Exception as e: err.append(f'{d} : {str(e)[:120]}'); continue
-                    c = [f for f in fs if re.search(r'sie', f, re.I) and re.search(r'daily', f, re.I) and OSI_HEMI[h] in f.lower() and re.search(r'\.(txt|csv)$', f)]
-                    if c:
-                        log('  OSI SAF fichiers', d, ':', ' | '.join(fs[:30]))
-                        return f'{d}/{sorted(c, key=len)[0]}'
-                    err.append(f'{d} : rien (' + ' | '.join(fs[:15]) + ')')
-        except Exception as e: err.append(f'{b} : {str(e)[:160]}')
-    raise RuntimeError('fichier OSI SAF introuvable : ' + ' ; '.join(err)[:900])
+        try: vs = [f for f in liste(b) if re.fullmatch(r'v\d+p\d+', f)]
+        except Exception as e: err.append(f'{b} : {str(e)[:120]}'); continue
+        log('  OSI SAF', b, ':', ', '.join(vs))
+        for v in sorted(vs, key=_vers, reverse=True):
+            file = [f'{b}/{v}']
+            while file and vus < 40:
+                d = file.pop(0); vus += 1
+                try: fs = liste(d)
+                except Exception as e: err.append(f'{d} : {str(e)[:80]}'); continue
+                c = [f for f in fs if bon(f)]
+                if c:
+                    log('  OSI SAF fichiers', d, ':', ' | '.join(fs[:30]))
+                    _OSI[h] = f'{d}/{sorted(c, key=len)[0]}'; return _OSI[h]
+                sous = [f for f in fs if '.' not in f and f not in ('old-dirs', 'maps', 'en') and (f not in ('nh', 'sh') or f == OSI_HEMI[h])]
+                if d.count('/') - b.count('/') < 4: file += [f'{d}/{f}' for f in sous]
+                err.append(f'{d} : (' + ' | '.join(fs[:12]) + ')')
+    raise RuntimeError('fichier OSI SAF introuvable : ' + ' ; '.join(err)[:1200])
 
 def osisaf(h):
     """{date: étendue en millions de km²} (valeur quotidienne, sans moyenne), nom du fichier"""
