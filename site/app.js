@@ -397,11 +397,9 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     const WD = { s: -1, t: performance.now(), a: performance.now() };
     let a0 = performance.now(), hAff = null; const sobre = navigator.connection && navigator.connection.saveData;
     const ecrit = (a, b) => { const e = box.current.querySelector('.clk strong'), s2 = box.current.querySelector('.clk span'); if (e && e.firstChild) e.firstChild.nodeValue = a; if (s2 && s2.firstChild) s2.firstChild.nodeValue = b; };   // on change le texte en place (Preact garde ses nœuds)
-    // appareil trop lent pour la lecture automatique (choix de Raph) : rendu WebGL logiciel (pas de carte graphique, ex. robot de mesure de Google),
-    // ou images de plus de 70 ms en moyenne sur 2 s de lecture -> la carte reste sur l'image de l'heure, comme avec « réduire les animations »
-    const LT = { n: 0, s: 0 };
-    const enAuto = (m, n, fige) => { const A = AU.current, br = n - a0, dt = Math.min(80, br) / 1000; a0 = n;
-      if (A.t != null && !fige && !document.hidden && br < 1000) { LT.n++; LT.s += br; if (LT.s > 2000) { if (LT.s / LT.n > 70) CARTE_LENTE.v = true; LT.n = LT.s = 0; } }
+    // appareil sans carte graphique (rendu WebGL logiciel, ex. robot de mesure de Google ; choix de Raph) : la carte reste sur l'image de l'heure, comme avec « réduire les animations »
+    // (pas de mesure de cadence : le chargement des premières images la faussait et coupait la lecture sur de vrais ordinateurs)
+    const enAuto = (m, n, fige) => { const A = AU.current, dt = Math.min(80, n - a0) / 1000; a0 = n;
       if (!m.auto || A.user || !A.vis || TM.on || m.rad || calme || sobre || CARTE_LENTE.v || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); majAuto(x => x + 1); } return null; }
       if (fige) return A.t;   // geste en cours : la lecture automatique attend, à la même image (le dessin aussi est figé)
       const t0 = m.t, t1 = Math.min(TMAX(), t0 + APERCU); if (A.t == null) majAuto(x => x + 1); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; }
