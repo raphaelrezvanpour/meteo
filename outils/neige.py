@@ -31,7 +31,6 @@ BASE = 'https://noaadata.apps.nsidc.org/NOAA/G02156'
 RUTGERS = 'https://climate.rutgers.edu/snowcover/files'
 MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 NB = ' '
-FRANCE = 551695.0
 def fr(v, n=1): return f'{v:.{n}f}'.replace('.', ',').replace('-', '−')
 def kmc(v):
     v = int(round(abs(v) / 1000.0) * 1000); return f'{v:,}'.replace(',', NB) + NB + 'km²'
@@ -511,8 +510,6 @@ def main():
     if hab: phr += f', {"à peu près " if hab == "comme d’habitude" else ""}{hab} pour un {jm(d0)}' if hab != 'comme d’habitude' else ', à peu près comme d’habitude pour la saison'
     if tend: phr += f'. Sur une semaine, elle {tend}' + (f' ({"+" if d_s > 0 else "−"}{fr(abs(d_s) / 1e6)} million{"s" if abs(d_s) >= 2e6 else ""} de km²)' if abs(d_s) >= 3e5 else '')
     phr += '.'
-    if a_ is not None and abs(a_) >= .5:
-        phr += f' L’écart représente {fr(abs(a_) * 1e6 / FRANCE, 1).replace(",0", "")} fois la France.'
     neuf = []
     if nouv: neuf.append(dict(t=(f'{nouv["lieu"][0].upper() + nouv["lieu"][1:]} : la neige arrive' if nouv['sens'] == 'gagne' else f'{nouv["lieu"][0].upper() + nouv["lieu"][1:]} : la neige recule'),
                               x=f'{kmc(nouv["aire"])} {"nouvellement enneigés" if nouv["sens"] == "gagne" else "déneigés"} depuis hier', c='#2563C9' if nouv['sens'] == 'gagne' else '#C4561F'))
@@ -541,7 +538,7 @@ def main():
     elif hab and hab != 'comme d’habitude': une_passe = f'la neige couvrait {fr(v)} millions de km² dans l’hémisphère Nord, {hab}'
     else: une_passe = f'la neige couvrait {fr(v)} millions de km² dans l’hémisphère Nord'
     o = dict(nom='Hémisphère Nord', v=r2(v, 2), d=int(round(d_h, -3)) if d_h is not None else None, s=int(round(d_s, -3)) if d_s is not None else None,
-             a=r2(a_, 2), france=r2(abs(a_) * 1e6 / FRANCE, 1) if a_ is not None else None, rang=[rang, nb_ans] if rang else None, sens=sens,
+             a=r2(a_, 2), pct=r2(100 * a_ / clim[j], 1) if a_ is not None and clim is not None and np.isfinite(clim[j]) and clim[j] > 0 else None,   # écart en % de la moyenne 1991-2020 rang=[rang, nb_ans] if rang else None, sens=sens,
              phrase=phr, une=une, une_passe=une_passe, date=d0.isoformat(), carte=None, carte_hd=None, anim=[], note=note, neuf=neuf, regions=REG,
              etiq=[dict(nom=k, x=pos(la, lo)[0], y=pos(la, lo)[1], type=t) for k, (la, lo, t) in ETIQ.items()],
              points=[], courbe=None, coef=r2(coef, 3), base='avec le Groenland' if base_k == 'nh_gl' else 'sans le Groenland')
@@ -587,9 +584,38 @@ def main():
         log(f'animation : {len(o["anim"])} images, {tot / 1e3:.0f} Ko')
     except Exception as e: log('cartes : échec', e); traceback.print_exc()
     JOUR['hemis']['N'] = o; JOUR['date'] = d0.isoformat()
+    # --- compléments (outils/neige_monde.py) : hémisphère Sud (GMASI), hauteurs de neige mesurées en montagne, grille IMS autour des pays francophones ;
+    #     chacun facultatif : en cas d'échec, la clé reste null et la page dit « données indisponibles »
+    JOUR['montagnes'] = JOUR['grille'] = None
+    if os.path.exists(os.path.join(SORTIE, 'montagnes.json')): os.remove(os.path.join(SORTIE, 'montagnes.json'))
+    if not SYNTH:
+        try: import neige_monde as NM
+        except Exception as e: NM = None; log('compléments : module absent', e)
+        if NM:
+            try:
+                S = NM.sud(SORTIE, CACHE, log, aujourdhui)
+                if S:
+                    JOUR['hemis']['S'] = S; FICH += [x for x in (S.get('carte'), S.get('carte_hd')) if x]
+                    JOUR['sud'] = None
+            except Exception as e: log('hémisphère Sud : échec', e); traceback.print_exc()
+            # hauteurs mesurées et grille : dans montagnes.json, lu par la seule page Enneigement (jour.json est aussi chargé par l'accueil, il reste léger)
+            MO = dict(maj=JOUR['maj'], montagnes=None, grille=None)
+            try: MO['montagnes'] = NM.montagnes(CACHE, log, aujourdhui)
+            except Exception as e: log('montagnes : échec', e); traceback.print_exc()
+            try: MO['grille'] = NM.grille(G, a0, FREQ, CACHE, d0, fwd, log)
+            except Exception as e: log('grille : échec', e); traceback.print_exc()
+            json.dump(MO, open(os.path.join(SORTIE, 'montagnes.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+            log(f'montagnes.json écrit ({os.path.getsize(os.path.join(SORTIE, "montagnes.json")) / 1e3:.0f} Ko)')
+            JOUR['montagnes'] = dict(fichier='montagnes.json', sources=sorted((MO['montagnes'] or {}).get('sources') or {}), erreurs=(MO['montagnes'] or {}).get('erreurs') if MO['montagnes'] else ['mf', 'slf', 'eccc'])
+            JOUR['grille'] = dict(fichier='montagnes.json') if MO['grille'] else None
     JOUR['sources'] = ('Neige : NOAA/NSIDC IMS (Interactive Multisensor Snow and Ice Mapping System, G02156), carte quotidienne de l’hémisphère Nord à 24 km, '
                        'établie par des analystes à partir de satellites et de stations. Courbes et « d’habitude » (moyenne 1991-2020) : Rutgers University Global Snow Lab, '
-                       'surface enneigée hebdomadaire de l’hémisphère Nord depuis 1966 (Groenland compris). Régions et bord habituel de la carte : même jour des années 1998 à ' + str(an - 1) + ' (IMS). Terres : global-land-mask.')
+                       'surface enneigée hebdomadaire de l’hémisphère Nord depuis 1966 (Groenland compris). Régions et bord habituel de la carte : même jour des années 1998 à ' + str(an - 1) + ' (IMS). Terres : global-land-mask.'
+                       + (' Hémisphère Sud : NOAA/NESDIS GMASI (Global Multisensor Automated Snow/Ice), carte quotidienne mondiale à 2 km d’après les satellites (visible, infrarouge et micro-ondes).' if JOUR['hemis'].get('S') else '')
+                       + (' Hauteurs de neige mesurées : Météo-France (bulletins d’estimation du risque d’avalanche et stations, Licence Ouverte)' if JOUR.get('montagnes') and 'mf' in JOUR['montagnes']['sources'] else '')
+                       + (' ; WSL Institut pour l’étude de la neige et des avalanches SLF (www.slf.ch, CC BY 4.0)' if JOUR.get('montagnes') and 'slf' in JOUR['montagnes']['sources'] else '')
+                       + (' ; Environnement et Changement climatique Canada (contient des informations visées par la Licence du gouvernement ouvert – Canada)' if JOUR.get('montagnes') and 'eccc' in JOUR['montagnes']['sources'] else '')
+                       + ('.' if JOUR.get('montagnes') and JOUR['montagnes']['sources'] else ''))
     for f in glob.glob(os.path.join(SORTIE, '*.webp')):
         if os.path.basename(f) not in FICH: os.remove(f)
     json.dump(JOUR, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), default=lambda x: x.item() if hasattr(x, 'item') else str(x))
