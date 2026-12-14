@@ -1,4 +1,4 @@
-// Page Ciel de nuit (#ciel) : calculs Embellie pour Paris (skyfield/JPL, CelesTrak, Open-Meteo), sur le modèle des pages de stats
+// Page Ciel de nuit (#ciel) : calculs Embellie pour Paris (skyfield/JPL, CelesTrak), nuages prévus par Météo-France (ceux de la carte et des villes), sur le modèle des pages de stats
 (window.EMB_PAGES = window.EMB_PAGES || {}).ciel = E => {
   const { html, useState, useEffect, useRef, NB, fr, MAJ, paris, useMob, StDate, StCarte, StChiffres, StBloc, StTab, StComp } = E;
   const ok = v => v != null && isFinite(v);
@@ -102,7 +102,7 @@
   const COMP = b => [['« Éclat » et magnitude, c’est-à-dire ?', `Plus le nombre est petit, plus l’astre est brillant${b ? ` : ${b.nom} (${fr(b.mag.toFixed(1))}) éblouit cette nuit` : ''} ; les étoiles les plus faibles qu’on voit en ville tournent autour de 3.`],
     ['Qu’est-ce que la nuit noire ?', 'Le moment où le Soleil est assez bas sous l’horizon (18°) pour que le ciel ne garde plus aucune lueur : c’est là qu’on voit le plus d’étoiles.'],
     ['Comment voir la Station spatiale ?', 'Pas besoin d’instrument : elle passe comme une étoile très brillante qui avance sans clignoter, en quelques minutes, juste après le coucher ou avant le lever du Soleil.'],
-    ['D’où viennent les données ?', 'Calculs d’Embellie pour Paris (positions JPL, catalogue Hipparcos), orbite de la Station spatiale de CelesTrak, nuages prévus par Open-Meteo.']];
+    ['D’où viennent les données ?', 'Calculs d’Embellie pour Paris (positions JPL, catalogue Hipparcos), orbite de la Station spatiale de CelesTrak, nuages prévus par Météo-France (modèle AROME) : les mêmes que sur la carte et dans les prévisions des villes.']];
   return function Ciel() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [vue, setVue] = useState('ciel'), [noms, setNoms] = useState(false), [noms2, setNoms2] = useState(false);
     useEffect(() => { const t0 = document.title; document.title = 'Ciel de nuit · Embellie'; document.body.classList.add('ocean'); E.charge('ciel').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
@@ -148,6 +148,7 @@
         ${EC.length > 0 && html`<${StBloc} titre="Éclipses à venir" sous="Les prochaines, vues de France">${mob ? html`<${Fiches} items=${EC.map(e => ({ t: e.type, v: [['', MAJ(jour(e.h, true))], ['Visible en France', e.visible_france ? 'oui' : 'non'], e.corps === 'soleil' && ok(e.obscuration) && [`Soleil caché à ${ville}`, pct(e.obscuration)]] }))}/>` : html`<${StTab} tetes=${['Éclipse', 'Date', 'Visible en France', `Soleil caché à ${ville}`]} al=${['l', 'l', 'r', 'r']} lignes=${EC.map(e => [e.type, jour(e.h, true), e.visible_france ? 'oui' : 'non', e.corps === 'soleil' && ok(e.obscuration) ? pct(e.obscuration) : '—'])}/>`}</${StBloc}>`}</div>
       ${V.length > 0 && html`<div class="ci-nua">${CN && html`<div class="ci-nc"><${StCarte} key="nua2" src=${url(CN.fichier)} ratio=${CN.taille ? CN.taille[1] / CN.taille[0] : 1} mob=${mob} maxH=${9e9} titre="Les nuages de la nuit" alt="Carte des nuages prévus cette nuit sur la France" toggles=${(CN.etiquettes || []).length ? [{ lab: 'Noms', on: noms2, set: setNoms2 }] : []} noms=${nomsNua(noms2)} leg=${html`<${LegNua}/>`}/></div>`}
         <${StBloc} titre="Où le ciel sera dégagé cette nuit" sous=${J.texte || ''}>${mob ? html`<${Fiches} items=${V.map(x => ({ t: x.nom, d: `${x.nuages}${NB}% de nuages`, v: [['Ciel', x.verdict || '—'], x.meilleure_heure && ['Meilleure heure', hh(x.meilleure_heure)]] }))}/>` : html`<${StTab} tetes=${['Ville', 'Nuages', 'Ciel', 'Meilleure heure']} lignes=${V.slice(0, 8).map(x => [x.nom, `${x.nuages}${NB}%`, x.verdict || '—', hh(x.meilleure_heure)])}/>`}</${StBloc}></div>`}
+      ${V.length === 0 && html`<${StBloc} titre="Où le ciel sera dégagé cette nuit"><p class="ci-mu">La prévision des nuages de Météo-France n’est pas disponible pour le moment : elle reviendra à la prochaine mise à jour.</p></${StBloc}>`}
       <${StComp} q=${COMP(PL.filter(p => ok(p.mag)).sort((a, b) => a.mag - b.mag)[0])}/></div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
   };
 };

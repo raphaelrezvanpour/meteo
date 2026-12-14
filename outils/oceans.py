@@ -275,6 +275,7 @@ def accord(z, adj):   # adj « chaud »/« froid »
     _, g, n, _, _ = ZONES[z] if z in ZONES else (None, 'f', 's', None, None)
     return adj + ('e' if g == 'f' else '') + ('s' if n == 'p' else '')
 def verbe(z, s, p): return p if ZONES.get(z, (0, 'f', 's'))[2] == 'p' else s
+def mi(t): return t[0].lower() + t[1:]   # « L’Atlantique » → « l’Atlantique » (après « Le 12 décembre, » ou « Hier, »)
 
 # ====================================================================== JSON-cache
 def lit_json(f, defaut):
@@ -780,31 +781,36 @@ for z, q in Z.items():
         la, lo = chaud_max(z)
         cands.append(dict(cle=f'record-{z}', score=POIDS[z], zone=z, la=la, lo=lo, note='Le record du jour',
                           titre=f'{sj} {verbe(z, "bat", "battent")} un record pour un {jm(D)}',
+                          passe=f'{mi(sj)} {verbe(z, "a", "ont")} battu un record pour cette date',
                           texte=f'{fr(q["t"])}{NB}°C en moyenne : jamais vu à cette date depuis le début des mesures satellites, en {q["depuis"]}.' + (f' Le précédent record datait de {q["prec"]}.' if q['prec'] else '')))
     elif r == 2 and q['a'] > 0:
         la, lo = chaud_max(z)
         cands.append(dict(cle=f'presque-{z}', score=POIDS[z] * .6, zone=z, la=la, lo=lo, note='Presque un record',
                           titre=f'{sj} {verbe(z, "frôle", "frôlent")} {"son" if ZONES[z][2] == "s" else "leur"} record pour un {jm(D)}',
+                          passe=f'{mi(sj)} {verbe(z, "a", "ont")} frôlé {"son" if ZONES[z][2] == "s" else "leur"} record pour cette date',
                           texte=f'{fr(q["t"])}{NB}°C en moyenne, juste derrière {q["vals"][0][1]} ({fr(q["vals"][0][0])}{NB}°C).'))
 for x in VAGUES[:6]:
     zx = next((z for z in ('med', 'manche', 'natl', 'paci', 'indien', 'poles') if masque(z, np.array([x['la']]), np.array([x['lo']]))[0]), 'monde')
     if x['nouveau'] and x['etat'] == 'commence':
         cands.append(dict(cle=f'vague-{x["nom"]}', score=70 + 8 * x['niv'], zone=zx, la=x['la'], lo=x['lo'], note='Nouvelle vague de chaleur',
                           titre=f'Une vague de chaleur marine commence {x["loc"]}',
+                          passe=f'une vague de chaleur marine a commencé {x["loc"]}',
                           texte=f'{x["ou"].capitalize()}, la mer est {sg(x["a"])}{NB}°C plus chaude que d’habitude depuis {x["jours"]} jours. Niveau : {NIV[x["niv"]].lower()}.'))
     elif x['niv'] > x['niv_h'] >= 1 and x['niv'] >= 3:
         cands.append(dict(cle=f'vague-niv-{x["nom"]}', score=80 + 5 * x['niv'], zone=zx, la=x['la'], lo=x['lo'], note='La vague s’intensifie',
                           titre=f'La vague de chaleur {x["loc"]} devient {NIV[x["niv"]].lower()}',
+                          passe=f'la vague de chaleur {x["loc"]} est devenue {NIV[x["niv"]].lower()}',
                           texte=f'{x["ou"].capitalize()}, la mer est {sg(x["a"])}{NB}°C plus chaude que d’habitude, depuis {x["jours"]} jours.'))
 for nm_ in REG.get('finies', [])[:1]:
     n_ = next((n for n in NOMMEES if n[0] == nm_), None)
-    if n_: cands.append(dict(cle=f'fin-{nm_}', score=66, zone='monde', la=n_[1], lo=n_[2], note='Vague terminée', titre=f'Fin de la vague de chaleur {n_[4]}', texte=f'{n_[3].capitalize()}, la mer est repassée sous les seuils d’une vague de chaleur.'))
+    if n_: cands.append(dict(cle=f'fin-{nm_}', score=66, zone='monde', la=n_[1], lo=n_[2], note='Vague terminée', titre=f'Fin de la vague de chaleur {n_[4]}', passe=f'la vague de chaleur {n_[4]} a pris fin', texte=f'{n_[3].capitalize()}, la mer est repassée sous les seuils d’une vague de chaleur.'))
 for m in MERS_J:
     if m.get('d3') is not None and abs(m['d3']) >= .7:
         _, nom, sous, mz, (la, lo) = next(x for x in MERS if x[0] == m['id'])
         sj = nom if m['id'] != 'gasc' else 'Le golfe de Gascogne'
         cands.append(dict(cle=f'mer-{m["id"]}', score=74 + 10 * abs(m['d3']), zone='manche' if m['id'] != 'med' else 'med', la=la, lo=lo, note='Chez nous',
                           titre=f'{sj} {"gagne" if m["d3"] > 0 else "perd"} {fr(abs(m["d3"]))}{NB}°C en trois jours',
+                          passe=f'{mi(sj)} avait {"gagné" if m["d3"] > 0 else "perdu"} {fr(abs(m["d3"]))}{NB}°C en trois jours',
                           texte=f'{fr(m["t"])}{NB}°C le {jm(D)}, contre {fr(m["s30"][-4])}{NB}°C trois jours plus tôt.'))
 for z in ('med', 'natl', 'paci', 'indien'):
     q = Z.get(z)
@@ -812,11 +818,13 @@ for z in ('med', 'natl', 'paci', 'indien'):
         la, lo = chaud_max(z)
         cands.append(dict(cle=f'chaud-{z}', score=30 + 10 * q['a'], zone=z, la=la, lo=lo, note='Le plus chaud du jour',
                           titre=f'{ZONES[z][0]} {verbe(z, "reste", "restent")} {fr(q["a"])}{NB}°C plus {accord(z, "chaud")} que d’habitude',
+                          passe=f'{mi(ZONES[z][0])} {verbe(z, "était", "étaient")} {fr(q["a"])}{NB}°C plus {accord(z, "chaud")} que d’habitude',
                           texte=f'{fr(q["t"])}{NB}°C en moyenne ce {jm(D)}.'))
 if 'monde' in Z:
     q = Z['monde']; la, lo = chaud_max('monde')
     cands.append(dict(cle='monde', score=25, zone='monde', la=la, lo=lo, note='Le plus chaud du jour',
-                      titre=f'Les océans restent {fr(abs(q["a"]))}{NB}°C plus {"chauds" if q["a"] > 0 else "froids"} que d’habitude', texte=f'{fr(q["t"], 2)}{NB}°C en moyenne entre 60° S et 60° N.'))
+                      titre=f'Les océans restent {fr(abs(q["a"]))}{NB}°C plus {"chauds" if q["a"] > 0 else "froids"} que d’habitude',
+                      passe=f'les océans étaient {fr(abs(q["a"]))}{NB}°C plus {"chauds" if q["a"] > 0 else "froids"} que d’habitude', texte=f'{fr(q["t"], 2)}{NB}°C en moyenne entre 60° S et 60° N.'))
 for c in cands:   # varier d'un jour à l'autre : une nouvelle déjà en une hier ou avant-hier passe derrière
     if recents and c['cle'] == recents[-1]: c['score'] -= 15 if c['cle'].startswith('record') else 45
     elif c['cle'] in recents: c['score'] -= 30
@@ -878,7 +886,8 @@ except Exception as e: log('texte des vagues :', e)
 une = None
 if UNE:
     x, y = XY['monde'](UNE['la'], UNE['lo']) if 'monde' in XY else (None, None)
-    une = {'titre': UNE['titre'], 'texte': UNE['texte'], 'zone': UNE['zone'], 'note': UNE['note'], 'la': r2(UNE['la'], 1), 'lo': r2(UNE['lo'], 1), 'x': x, 'y': y}
+    # passe : le même titre au passé, sans la date, pour les nouvelles de l'accueil et des pages de ville (« Hier, … », « Le 12 décembre, … ») : la donnée a 1 à 2 jours de retard
+    une = {'titre': UNE['titre'], 'passe': UNE.get('passe'), 'texte': UNE['texte'], 'zone': UNE['zone'], 'note': UNE['note'], 'la': r2(UNE['la'], 1), 'lo': r2(UNE['lo'], 1), 'x': x, 'y': y}
     if UNE['zone'] in XY and UNE['zone'] != 'monde':
         une['xz'], une['yz'] = XY[UNE['zone']](UNE['la'], UNE['lo'])
 JOUR = {'date': D.isoformat(), 'jour': f'{JOURS[D.weekday()]} {jm(D)} {Y}', 'maj': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),

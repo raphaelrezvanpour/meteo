@@ -70,6 +70,7 @@
   const catMot = c => c >= 1 ? `Cat. ${c}` : c === 0 ? 'Tempête' : c === -1 ? 'Dépression' : '—';
   const DANS = { atl_nord: 'dans l’Atlantique Nord', pac_ne: 'dans le Pacifique Nord-Est', pac_no: 'dans le Pacifique Nord-Ouest', indien_nord: 'dans l’océan Indien Nord', indien_so: 'dans le Sud-Ouest de l’océan Indien', australie: 'dans la région australienne', pac_sud: 'dans le Pacifique Sud' };
   const ech = h => h ? `+${h}${NB}h` : 'Avis';
+  const MOISC = { janvier: 'janv.', février: 'févr.', avril: 'avr.', juillet: 'juil.', septembre: 'sept.', octobre: 'oct.', novembre: 'nov.', décembre: 'déc.' };
 
   const CSS = `.cy-lg{display:flex;flex-wrap:wrap;gap:3px 9px}.cy-lg span{display:inline-flex;align-items:center;gap:5px}.cy-lg i{display:block;width:9px;height:9px;border-radius:50%}
 .cy-lt{color:#D6DEEA}.cy-bar{background:#0E1A33;color:#fff;font-size:12px;padding:8px 14px 9px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;border-radius:0 0 14px 14px;margin-top:-1px}.cy-bar .cy-pos{margin-left:auto}.cy-cb .st-cw{border-bottom-left-radius:0;border-bottom-right-radius:0}@media (max-width:899px){.cy-bar{border-radius:0 0 10px 10px}.cy-bar .cy-pos{margin-left:0}}.st-nom.st-terr::before{content:"◆ ";color:#FFD45A}.st-nom.st-sys{background:rgba(14,26,51,.8);border-radius:6px;padding:2px 7px;transform:translate(10px,-50%)}
@@ -103,7 +104,7 @@
 .cy2-om{display:flex;flex-wrap:wrap;gap:6px}.cy2-om span{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #E6E2DA;border-radius:999px;padding:4px 10px;font-size:12.5px}.cy2-om i{display:block;width:8px;height:8px;border-radius:50%}.cy2-om em{font-style:normal;color:#5B6680}
 /* B : carte plein cadre */
 
-.cy2-ws{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.cy2-ws::-webkit-scrollbar{display:none}.cy2-wi{position:relative;height:100%}.cy2-wi img{position:absolute;top:0;height:100%;max-width:none}
+.cy2-ws{position:absolute;inset:0;overflow:hidden}.cy2-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}
 .cy2-mk{position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;gap:7px}.cy2-mk i{display:block;width:18px;height:18px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 0 6px rgba(255,255,255,.18)}.cy2-mk span{position:absolute;left:24px;white-space:nowrap;background:rgba(14,26,51,.86);color:#fff;border-radius:8px;padding:3px 8px;font:600 13px Geist,system-ui,sans-serif}.cy2-mk span em{font-style:normal;font-weight:400;color:#C8D2E2}
 
 
@@ -134,7 +135,18 @@
 .cy3-evc{display:grid;gap:4px}.cy3-evc>span{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;text-align:center}.cy3-evc em{font-style:normal;font-size:11.5px;color:#5B6680}.cy3-evc b{font-size:15px;color:#13224A;font-variant-numeric:tabular-nums;white-space:nowrap}.cy3-evc b small{font-size:10.5px;font-weight:400;color:#5B6680}.cy3-evc i{font-style:normal;font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 6px;white-space:nowrap}.cy3-evc>span>small{font-size:10.5px;color:#8A93A6}
 .cy2-mn.cy2-v1{background:#EEF3FA;color:#2563C9}
 .cy3-rc li>span:first-child{min-width:0}.cy3-rk{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;pointer-events:none}.cy3-rk i{display:block;width:11px;height:11px;border-radius:50%;border:2px dashed #C8D2E2;background:rgba(14,26,51,.5)}.cy3-rk>span{position:absolute;left:16px;white-space:nowrap;background:rgba(14,26,51,.7);color:#C8D2E2;border-radius:7px;padding:2px 7px;font:500 12px Geist,system-ui,sans-serif}.cy3-rk em{font-style:normal;color:#9AA6BA}
-.cy3 .cy2-ti,.cy3 .cy2-pn{color:#13224A}.cy2-ti .cy2-calme{border:0;border-radius:0;padding:10px 16px 18px}.cy3 .cy2-ti{z-index:3;box-shadow:0 -6px 18px rgba(0,0,0,.25)}.cy3-lgm{margin:0;padding:8px 16px 0;font-size:11.5px;color:#5B6680;line-height:1.4}
+.cy3 .cy2-ti,.cy3 .cy2-pn{color:#13224A}.cy2-ti .cy2-calme{border:0;border-radius:0;padding:10px 16px 18px}.cy3 .cy2-ti{z-index:3;box-shadow:0 -6px 18px rgba(0,0,0,.25)}.cy3-lgm{margin:0;padding:0 16px 16px;font-size:11.5px;color:#5B6680;line-height:1.4}
+/* carte qu'on déplace et qu'on zoome (Geste) */
+.cy3-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.cy3-ge:active{cursor:grabbing}.cy3-ge img{-webkit-user-drag:none}
+.cy3-top{pointer-events:none}.cy3-top>*{pointer-events:auto}
+.cy3-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.cy3-ob,.cy3-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.cy3-ob{width:36px;padding:0}.cy3-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.cy3-ob:hover,.cy3-ens:hover{background:rgba(25,40,70,.92)}
+.cy3-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
+.cy3-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
+/* téléphone : titre et réponse compacts posés sur la carte, ruban des systèmes plus bas */
+.cy3-m .cy3-top{left:14px;right:14px;top:10px;gap:3px}.cy3-m .cy3-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.cy3-m.cy3-h1 .cy3-ti h1{font-size:22px;line-height:1.15}.cy3-m.cy3-h1 .cy3-ti p{margin:0;font-size:12.5px;white-space:nowrap}.cy3-m.cy3-h1 .cy3-gr{height:120px}
+.cy3-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cy3-un.cy3-unl{white-space:normal}.cy3-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#58C4A4}.cy3-un i.cy3-p1{background:#F6A54C}.cy3-un i.cy3-p2{background:#E5612A}
+.cy3-m .cy3-sw button{height:36px;padding:0 12px;font-size:13.5px}.cy3-m .cy3-sw button i{width:9px;height:9px}.cy3-m .cy3-sw em{font-size:12px}
 `;
   const css = () => { if (!document.getElementById('css-cyclones')) { const s = document.createElement('style'); s.id = 'css-cyclones'; s.textContent = CSS + CSS3; document.head.appendChild(s); } };
   const dateL = iso => { const p = paris(Date.parse(iso + 'T12:00:00Z')); return `${p.j} ${p.d === 1 ? '1er' : p.d} ${p.m} ${iso.slice(0, 4)}`; };
@@ -187,7 +199,9 @@
   }
 
   // la carte zoomée sur un système : image (carte dédiée si le calcul la fournit, sinon carte du bassin recadrée) + trajectoires et noms dessinés par-dessus, nets
-  function ZoomCarte({ a, J, url, ratio = 1.6, petit, H: Hf, legende = true, marge = [0, 0, 0, 0] }) {
+  // vue (facultative) : { s, x, y }, zoom et décalage posés par les gestes (voir Geste) : un point p de la carte de base est dessiné en p × s + (x, y) ;
+  // lim (facultatif) : reçoit la place de l'image dans la carte de base, pour que Geste garde la carte dans le cadre ; zone : [haut, bas] où poser les étiquettes
+  function ZoomCarte({ a, J, url, ratio = 1.6, petit, H: Hf, legende = true, marge = [0, 0, 0, 0], vue, lim, zone }) {
     const [ref, W] = xk.useW();
     const B = (J.bassins || {})[a.bassin], M = J.monde || {};
     const Z = a.zoom && a.zoom.carte && a.zoom.bbox && a.zoom.taille ? { src: url(a.zoom.carte), b: a.zoom.bbox, t: a.zoom.taille, nu: true }
@@ -205,20 +219,25 @@
       const mn = (petit ? 14 : 16) * ppl; if (x1 - x0 < mn) { const c = (x0 + x1) / 2; x0 = c - mn / 2; x1 = c + mn / 2; }
       let w = x1 - x0, h = y1 - y0; if (w / h < rt) { const nw = h * rt; x0 -= (nw - w) / 2; w = nw; } else { const nh = w / rt; y0 -= (nh - h) / 2; h = nh; }
       if (w <= iw) x0 = Math.max(0, Math.min(iw - w, x0)); if (h <= ih) y0 = Math.max(0, Math.min(ih - h, y0));
-      const s = Wf / w, X = (la, lo) => { const p = P(la, lo); return [(p[0] - x0) * s + ml, (p[1] - y0) * s + mt]; }, f = n => n.toFixed(1);
+      const s = Wf / w, V = vue || { s: 1, x: 0, y: 0 }, X = (la, lo) => { const p = P(la, lo); return [((p[0] - x0) * s + ml) * V.s + V.x, ((p[1] - y0) * s + mt) * V.s + V.y]; }, f = n => n.toFixed(1);
+      if (lim) lim.current = { L0: ml - x0 * s, T0: mt - y0 * s, IW: iw * s, IH: ih * s, W: Wd, H: Hh };
       const cur = X(a.la, a.lo), r = petit ? 7 : 10, sud = a.la < 0 ? -1 : 1, cc = a.couleur || coulCat(a.cat);
       const spir = [0, 180].map(s0 => Array.from({ length: 12 }, (_, k) => { const an = (s0 + sud * k * 9) * RAD, rr = r * (1 + k * .09); return `${k ? 'L' : 'M'}${f(cur[0] + rr * Math.cos(an))} ${f(cur[1] - rr * Math.sin(an))}`; }).join(''));
       const prv = [[a.la, a.lo], ...prevu].map(p => X(p[0], p[1])), path = prv.map((p, k) => `${k ? 'L' : 'M'}${f(p[0])} ${f(p[1])}`).join('');
       const seg = passe.concat([[a.la, a.lo, a.vent_kmh, a.cat]]).map(p => [X(p[0], p[1]), p[3]]);
       // étiquettes de la prévision : échéance et vent prévu (+24 h · 160 km/h) quand la source donne l'intensité, sinon un jour par point (heure de Paris)
       const evh = {}; (a.evol || []).forEach(e => { if (e.h && e.h % 24 === 0 && ok(e.kmh)) evh[e.t] = e; });
-      let jv = ''; const jl = Object.keys(evh).length ? prevu.map(p => { const e = evh[p[4]]; if (!e) return null; const q = X(p[0], p[1]), dr = q[0] < Wd * .72; return { x: dr ? q[0] + 9 : q[0] - 9, y: q[1] + 4, t: `+${e.h} h · ${e.kmh} km/h`, f: petit ? 11 : 12, ancre: dr ? 'start' : 'end', p: 2, dys: [0, -14, 14], k: 'j' }; }).filter(Boolean)
-        : prevu.map(p => { const j = p[4] ? jourC(p[4]) : ''; if (!j || j === jv) return null; jv = j; const q = X(p[0], p[1]); return { x: q[0] + 8, y: q[1] + 4, t: j, f: petit ? 11 : 12, ancre: 'start', p: 2, dys: [0, -14, 14], k: 'j' }; }).filter(Boolean);
+      let jv = ''; const jl = Object.keys(evh).length ? prevu.map(p => { const e = evh[p[4]]; if (!e) return null; const q = X(p[0], p[1]), dr = q[0] < Wd * .72; return { px: q[0], py: q[1], x: dr ? q[0] + 9 : q[0] - 9, y: q[1] + 4, t: `+${e.h} h · ${e.kmh} km/h`, f: petit ? 11 : 12, ancre: dr ? 'start' : 'end', p: 2, dys: [0, -14, 14, -26, 26], k: 'j' }; }).filter(Boolean)
+        : prevu.map(p => { const j = p[4] ? jourC(p[4]) : ''; if (!j || j === jv) return null; jv = j; const q = X(p[0], p[1]); return { px: q[0], py: q[1], x: q[0] + 8, y: q[1] + 4, t: j, f: petit ? 11 : 12, ancre: 'start', p: 2, dys: [0, -14, 14, -26, 26], k: 'j' }; }).filter(Boolean);
       const tl = [];
-      const nl = { x: cur[0] + r + 8, y: cur[1] - r - 2, t: `${a.nom}${ok(a.vent_kmh) && !petit ? ` · ${ent(a.vent_kmh)} km/h` : ''}`, f: petit ? 13 : 15, ancre: cur[0] > Wd * .7 ? 'end' : 'start', p: 9, dys: [0, 2 * r + 14, -10], k: 'n', ...(cur[0] > Wd * .7 ? { x: cur[0] - r - 8 } : {}) };
-      const eti = E.sansChevauchement([nl, ...tl, ...jl], { W: Wd, haut: 2, bas: Hh - 2 });
+      const nl = { px: cur[0], py: cur[1], x: cur[0] + r + 8, y: cur[1] - r - 2, t: `${a.nom}${ok(a.vent_kmh) && !petit ? ` · ${ent(a.vent_kmh)} km/h` : ''}`, f: petit ? 13 : 15, ancre: cur[0] > Wd * .7 ? 'end' : 'start', p: 9, dys: [0, 2 * r + 14, -10], k: 'n', ...(cur[0] > Wd * .7 ? { x: cur[0] - r - 8 } : {}) };
+      // les points (position actuelle et positions prévues) comptent comme des étiquettes déjà posées : aucune étiquette ne les recouvre
+      const obs = [[cur, r + 2], ...prv.slice(1).map(q => [q, petit ? 6 : 7])].map(([q, rr]) => ({ x: q[0], y: q[1] + rr * .7, w: 2 * rr, h: 2 * rr, t: '', ancre: 'middle', p: 99, k: 'o' }));
+      // une étiquette dont le point est hors du cadre (carte zoomée ou déplacée) n'est pas posée : elle flotterait loin de son point
+      const zh = zone ? zone[0] : 2, zb = zone ? zone[1] : Hh - 2, dedans = l => l.px == null || (l.px > -4 && l.px < Wd + 4 && l.py > zh - 10 && l.py < zb + 10);
+      const eti = E.sansChevauchement([...obs, nl, ...tl, ...jl].filter(dedans), { W: Wd, haut: zh, bas: zb }).filter(l => l.k !== 'o');
       const cone = Z.nu && Array.isArray(a.cone_geo) && a.cone_geo.length > 2 ? a.cone_geo.map((p, k) => { const q = X(p[0], p[1]); return `${k ? 'L' : 'M'}${f(q[0])} ${f(q[1])}`; }).join('') + 'Z' : null;
-      corps = html`<img src=${Z.src} alt="" style=${`left:${f(ml - x0 * s)}px;top:${f(mt - y0 * s)}px;width:${f(iw * s)}px;height:${f(ih * s)}px`}/>
+      corps = html`<img src=${Z.src} alt="" draggable="false" style=${`left:${f((ml - x0 * s) * V.s + V.x)}px;top:${f((mt - y0 * s) * V.s + V.y)}px;width:${f(iw * s * V.s)}px;height:${f(ih * s * V.s)}px`}/>
         <svg width=${Wd} height=${Hh} viewBox=${`0 0 ${Wd} ${Hh}`} role="img" aria-label=${`Carte zoomée sur ${a.nom_complet || a.nom} : trajectoire passée, prévue et cône d’incertitude`}>
           ${cone && html`<path d=${cone} fill="#fff" fill-opacity=".14" stroke="#fff" stroke-opacity=".55" stroke-width="1"/>`}
           ${seg.slice(1).map((q, k) => html`<line x1=${f(seg[k][0][0])} y1=${f(seg[k][0][1])} x2=${f(q[0][0])} y2=${f(q[0][1])} stroke=${ok(q[1]) ? coulCat(q[1]) : '#B8C4D6'} stroke-width=${petit ? 3 : 4} stroke-linecap="round"/>`)}
@@ -237,8 +256,60 @@
         ${a.cone && html`<span><svg width="16" height="12" aria-hidden="true"><path d="M1 6L15 1V11Z" fill="#fff" fill-opacity=".3" stroke="#fff" stroke-opacity=".6"/></svg>cône : zone où le centre devrait passer</span>`}</div>`}</div>`;
   }
 
+  // ---------- déplacement et zoom de la carte du haut ----------
+  // même logique que la carte de l'accueil (app.js, Carte) : pointeurs suivis dans une Map et capturés, pincement à deux doigts autour du point milieu,
+  // fin du pincement = le doigt restant continue de déplacer, onLostPointerCapture termine le geste ; ici la vue est un état de ce seul composant (pas de toute la page)
+  // vue v = { s : zoom, x, y : décalage en px } : un point p de la carte de base est dessiné en p × s + (x, y) ; borne(v) garde la carte dans le cadre
+  // téléphone : en vue d'ensemble, un doigt déplace la carte à l'horizontale et la page défile à la verticale (touch-action: pan-y), deux doigts zooment ;
+  //   une fois zoomé, un doigt déplace la carte dans tous les sens (touch-action: none) ; la page défile toujours depuis le titre et la fiche, et « Vue d'ensemble » revient au départ
+  // ordinateur : glisser à la souris, Ctrl + molette ou pincement du pavé tactile pour zoomer (la molette seule fait défiler la page), boutons − et +
+  // double toucher ou double clic : zoom ×2 à cet endroit
+  const PINCE = 'emb-cy-pince';   // déjà zoomé une fois : l'aide « Pincez pour zoomer » ne revient plus
+  const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
+  function Geste({ v0, borne, mob, rendu, outils }) {
+    const { useRef } = E, [v, setV] = useState(() => borne(v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
+    const pose = (n, net) => { const b = borne(n), g = G.current; vr.current = b; if (net) { cancelAnimationFrame(g.raf); g.raf = 0; setV(b); return; } if (!g.raf) g.raf = requestAnimationFrame(() => { g.raf = 0; setV(vr.current); }); };
+    const zoomA = (f, px, py, net) => { const a = vr.current, s = borne({ ...a, s: a.s * f }).s; pose({ s, x: px - (px - a.x) * s / a.s, y: py - (py - a.y) * s / a.s }, net); };
+    const pince = () => { const [a, b] = [...G.current.p.values()], r = el.current.getBoundingClientRect(); return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2 - r.left, y: (a[1] + b[1]) / 2 - r.top }; };
+    const glisse = (id, x, y) => { G.current.dr = { id, x, y, vx: vr.current.x, vy: vr.current.y, bouge: false }; };
+    // capture du pointeur seulement quand le geste commence vraiment (déplacement ou 2e doigt) : un simple toucher sur un repère reste un clic (zoom sur le système)
+    const cap = id => { try { if (el.current && !el.current.hasPointerCapture(id)) el.current.setPointerCapture(id); } catch (x) { /* pointeur déjà parti */ } };
+    const down = e => { if (e.pointerType === 'mouse' && e.button) return; const g = G.current, P = g.p; if (P.size >= 2) return;
+      P.set(e.pointerId, [e.clientX, e.clientY]);
+      if (P.size === 1) { g.multi = false; glisse(e.pointerId, e.clientX, e.clientY); }
+      else { P.forEach((_, id) => cap(id)); g.dr = null; g.multi = true; const q = pince(), a = vr.current; g.pin = { ...q, s: a.s, fx: (q.x - a.x) / a.s, fy: (q.y - a.y) / a.s }; } };
+    const move = e => { const g = G.current, P = g.p; if (!P.has(e.pointerId)) return; if (e.pointerType === 'mouse' && !e.buttons) { up(e); return; }   // bouton relâché sans pointerup
+      P.set(e.pointerId, [e.clientX, e.clientY]);
+      const q0 = g.pin; if (q0 && P.size === 2) { const q = pince(), s = borne({ ...vr.current, s: q0.s * q.d / q0.d }).s; pose({ s, x: q.x - q0.fx * s, y: q.y - q0.fy * s }); if (!deja && Math.abs(s - q0.s) > .05) { setDeja(true); try { localStorage.setItem(PINCE, '1'); } catch (x) { /* navigation privée */ } } return; }
+      const d = g.dr; if (!d || d.id !== e.pointerId) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.bouge && Math.abs(dx) + Math.abs(dy) > 5) { d.bouge = true; cap(e.pointerId); } if (!d.bouge) return;
+      pose({ s: vr.current.s, x: d.vx + dx, y: d.vy + dy }); };
+    const up = e => { const g = G.current, P = g.p; if (!P.delete(e.pointerId)) return;
+      if (P.size === 1) { g.pin = null; const [id, q] = [...P.entries()][0]; glisse(id, q[0], q[1]); return; }   // fin du pincement : le doigt restant continue de déplacer la carte
+      const d = g.dr; g.dr = null; g.pin = null;
+      if (d && !d.bouge && !g.multi && e.type === 'pointerup' && el.current) { const n = performance.now(), t = g.tap;
+        if (t && n - t.n < 350 && Math.hypot(t.x - e.clientX, t.y - e.clientY) < 30) { g.tap = null; const r = el.current.getBoundingClientRect(); zoomA(2, e.clientX - r.left, e.clientY - r.top, true); return; }
+        g.tap = { n, x: e.clientX, y: e.clientY }; }
+      pose(vr.current, true); };
+    // molette : Ctrl (ou ⌘) + molette et pincement du pavé tactile (navigateur : molette avec ctrlKey) zooment autour du pointeur ; glissement horizontal du pavé : déplace ;
+    // la molette seule laisse défiler la page (la carte remplit presque l'écran : sinon on ne pourrait plus descendre) et rappelle comment zoomer
+    useEffect(() => { const x = el.current; if (!x) return; let tAide = 0;
+      const f = e => { const r = x.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1;
+        if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomA(Math.pow(1.45, -E.cl(e.deltaY * k / 100, -.6, .6)), e.clientX - r.left, e.clientY - r.top); return; }
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); const a = vr.current; pose({ ...a, x: a.x - e.deltaX * k }); return; }
+        if (!mob) { setAide(true); clearTimeout(tAide); tAide = setTimeout(() => setAide(false), 1800); } };
+      x.addEventListener('wheel', f, { passive: false }); return () => { x.removeEventListener('wheel', f); clearTimeout(tAide); cancelAnimationFrame(G.current.raf); }; }, [mob]);
+    const b0 = borne(v0), libre = Math.abs(v.s - b0.s) > .01 || Math.abs(v.x - b0.x) > 1 || Math.abs(v.y - b0.y) > 1, zoome = Math.abs(v.s - 1) > .01;
+    const r0 = () => { const r = el.current.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
+    const bt = (lab, d, f) => html`<button type="button" class="cy3-ob" aria-label=${lab} title=${lab} onClick=${f}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d=${d}/></svg></button>`;
+    return html`<div class="cy3-ge" ref=${el} style=${`touch-action:${zoome ? 'none' : 'pan-y'}`} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onLostPointerCapture=${up}>${rendu(v)}</div>
+      <div class="cy3-ou" style=${outils}>${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
+        ${libre ? html`<button type="button" class="cy3-ens" onClick=${() => pose(v0, true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vue d’ensemble</button>`
+          : mob && !deja && html`<span class="cy3-ai">Pincez pour zoomer</span>`}</div>
+      ${aide && html`<div class="cy3-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
+  }
+
   return function Cyclones() {
-    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [bk, setBk] = useState(null), [noms, setNoms] = useState(true), [comp, setComp] = useState(null), [sel, setSel] = useState(null), [vue, setVue] = useState(null);
+    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [bk, setBk] = useState(null), [noms, setNoms] = useState(true), [comp, setComp] = useState(null), [sel, setSel] = useState(null), [vue, setVue] = useState(null), limZ = E.useRef(null);
     useEffect(() => { css(); const t0 = document.title; document.title = 'Cyclones tropicaux · Embellie'; document.body.classList.add('ocean'); E.charge('cyclones').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     if (err) return html`<main class="stp"><p class="oc-err">Les données des cyclones ne se chargent pas. Reviens dans un moment.</p></main>`;
     if (!J) return html`<main class="stp"><p class="oc-err">Chargement des cyclones…</p></main>`;
@@ -314,24 +385,59 @@
     const labCur = a => a === ACT[0] ? (ACT.length > 1 ? 'Le plus intense en ce moment' : 'Le seul système actif') : 'Système sélectionné';
     const vb = vue === 'monde' || !ACT.length ? null : ACT.find(a => a.id === vue) || null, fa = vb || cur;
     const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
+    const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0;   // barre des rubriques collée en bas de l'écran (téléphone)
     const bandeau = HAUT === 2 ? (mob ? 0 : 112) : 0;
-    const Hm = mob ? Math.round(Math.min(560, Math.max(440, innerHeight * (HAUT === 2 ? .5 : .58)))) : Math.round(Math.min(860, Math.max(540, innerHeight - hh - bandeau)));
-    const TIROIR = 64;   // sur mobile, la fiche remonte sur le bas de la carte (tiroir à moitié ouvert)
-    const hautT = HAUT === 1 ? (mob ? 150 : 205) : 14;   // place prise en haut par le titre posé sur la carte
+    const TIROIR = 22;   // sur mobile, la fiche remonte un peu sur le bas de la carte (bord arrondi et poignée)
+    // téléphone : la carte prend tout l'écran sous l'en-tête, moins le haut de la fiche qui dépasse (environ 70 px : on voit qu'il y a une fiche à faire remonter)
+    const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR - (HAUT === 2 ? 96 : 0)))) : Math.round(Math.min(860, Math.max(540, innerHeight - hh - bandeau)));
+    const hautT = HAUT === 1 ? (mob ? 66 : 205) : 14;   // place prise en haut par le titre posé sur la carte
+    const RUB = 36;   // hauteur du ruban des systèmes (téléphone)
+    const mg = mob ? [hautT, 0, TIROIR + RUB + 14, 0] : [HAUT === 1 ? hautT : 70, 440, 54, 0];   // [haut, droite, bas, gauche] : place prise par ce qui est posé sur la carte
     // vue monde : image répétée (la carte fait le tour de la Terre) ; centrée sur tous les systèmes s'ils tiennent, sinon sur celui de la fiche
     const rM = M.taille_hd || M.taille || [2800, 817], iw = Math.round(Hm * rM[0] / rM[1]), vis = mob ? Wv : Wv - 440;
     const xs = ACT.map(a => a.x).filter(ok).sort((p, q) => p - q); let cx = fa && ok(fa.x) ? fa.x : REC[0] && ok(REC[0].x) ? REC[0].x : .6;
     if (xs.length > 1 && !mob) { let best = null; xs.forEach((x0, i) => { const fin = xs[(i + xs.length - 1) % xs.length] + (i ? 1 : 0), sp = fin - x0; if (!best || sp < best[0]) best = [sp, x0 + sp / 2]; }); if (best[0] * iw + 220 <= vis) cx = best[1] % 1; }
     const dec = Math.round(cx * iw + iw - (mob ? Wv / 2 : vis / 2 + 20));
     const zoomer = a => { setSel(a.id); setVue(a.id); };
-    // récemment terminés : petit repère gris sur la carte du monde (dernière position connue), sans trajectoire
-    const monde = html`<div class="cy2-ws" ref=${e => { if (e && e._d !== dec) { e._d = dec; const f = () => { e.scrollLeft = dec; }; f(); requestAnimationFrame(f); setTimeout(f, 150); } }}><div class="cy2-wi" style=${`width:${iw * 3}px`}>${[0, 1, 2].map(n => html`<img src=${url(M.carte_hd || M.carte)} alt=${n ? '' : 'Carte du monde des cyclones en cours'} style=${`left:${n * iw}px;width:${iw}px`}/>`)}
-        ${[0, 1, 2].map(n => REC.filter(r => ok(r.x) && ok(r.y)).map(r => html`<span class="cy3-rk" style=${`left:${n * iw + r.x * iw}px;top:${r.y * Hm}px`}><i></i><span>${r.nom} <em>${r.raison === 'silence' ? `sans nouvelles depuis ${jourC(r.fin)}` : `terminé · ${jourC(r.fin)}`}</em></span></span>`))}
-        ${[0, 1, 2].map(n => ACT.filter(a => ok(a.x)).map(a => html`<button type="button" class="cy2-mk" style=${`left:${n * iw + a.x * iw}px;top:${a.y * Hm}px`} onClick=${() => zoomer(a)} aria-label=${`${a.nom}, ${catLong(a)} : zoomer`}><i style=${`background:${a.couleur || coulCat(a.cat)}`}></i><span>${a.nom} <em>${catCourt(a)}</em></span></button>`))}</div></div>`;
-    const carte = vb ? html`<${ZoomCarte} key=${vb.id + Hm} a=${vb} J=${J} url=${url} H=${Hm} legende=${false} marge=${mob ? [hautT + 10, 12, TIROIR + 58, 12] : [hautT + 10, 440, 56, 40]}/>` : monde;
+    // vue monde : la carte fait le tour de la Terre (image répétée, décalage ramené dans [-largeur, 0[) ; zoom de 1 à 4 ; à la verticale, une fois zoomé,
+    // on peut amener sous les yeux ce qui était caché par le titre ou le ruban
+    const bMonde = n => { const s = E.cl(n.s, 1, 4), W = iw * s, k = E.cl((s - 1) * 2, 0, 1), x = ((n.x % W) + W) % W - W; return { s, x, y: E.cl(n.y, Math.min(0, Hm - Hm * s) - mg[2] * k, mg[0] * k) }; };
+    // étiquettes des repères : à droite, à gauche, dessous ou dessus, là où elles ne touchent ni une autre étiquette ni un autre repère ; sinon sans le détail, sinon rien (le point reste)
+    const placeEti = L => { const pris = L.map(l => [l.x - 10, l.y - 10, l.x + 10, l.y + 10, l]), lw = t => t.length * 7.1 + 18, H2 = 12, res = new Map();
+      for (const l of L) { let ok2 = null;
+        for (const t of [l.t, l.c].filter(Boolean)) { const w = lw(t);
+          for (const [c, bx] of [['d', [l.x + 13, l.y - H2, l.x + 13 + w, l.y + H2]], ['g', [l.x - 13 - w, l.y - H2, l.x - 13, l.y + H2]], ['b', [l.x - w / 2, l.y + 13, l.x + w / 2, l.y + 13 + 2 * H2]], ['h', [l.x - w / 2, l.y - 13 - 2 * H2, l.x + w / 2, l.y - 13]]]) {
+            if (bx[0] < 4 || bx[2] > Wv - 4 || bx[1] < (mob ? mg[0] : 2) || bx[3] > Hm - (mob ? mg[2] : 56)) continue;   // pas sous le titre, le ruban ou le bandeau
+            if (pris.some(q => q[4] !== l && bx[0] < q[2] && bx[2] > q[0] && bx[1] < q[3] && bx[3] > q[1])) continue;
+            ok2 = { c, court: t !== l.t }; pris.push([...bx, l]); break; }
+          if (ok2) break; }
+        res.set(l, ok2); }
+      return res; };
+    const mondeV = V => { const W = iw * V.s, Hs = Hm * V.s, X = x => V.x + x * W, Y = y => V.y + y * Hs, dans = x => x > -60 && x < Wv + 60;
+      const L = [];
+      [0, 1, 2].forEach(n => { ACT.filter(a => ok(a.x) && ok(a.y)).forEach(a => { const x = X(n + a.x); if (dans(x)) L.push({ a, x, y: Y(a.y), t: `${a.nom} ${catCourt(a)}`, c: a.nom, n }); });
+        REC.filter(r => ok(r.x) && ok(r.y)).forEach(r => { const x = X(n + r.x); if (dans(x)) L.push({ r, x, y: Y(r.y), t: `${r.nom} ${r.raison === 'silence' ? `sans nouvelles depuis ${jourC(r.fin)}` : `terminé · ${jourC(r.fin)}`}`, c: r.nom, n }); }); });
+      const pl = placeEti(L), pos = c => ({ d: 'left:24px;top:50%;transform:translateY(-50%)', g: 'left:auto;right:24px;top:50%;transform:translateY(-50%)', b: 'left:50%;top:24px;transform:translateX(-50%)', h: 'left:50%;bottom:24px;transform:translateX(-50%)' })[c];
+      const eti = (l, nom, det) => { const p2 = pl.get(l); return p2 && html`<span style=${pos(p2.c)}>${nom}${!p2.court && html` <em>${det}</em>`}</span>`; };
+      return html`<div class="cy2-ws">${[0, 1, 2].map(n => html`<img src=${url(M.carte_hd || M.carte)} alt=${n ? '' : 'Carte du monde des cyclones en cours'} draggable="false" style=${`left:${(X(n)).toFixed(1)}px;top:${V.y.toFixed(1)}px;width:${W.toFixed(1)}px;height:${Hs.toFixed(1)}px`}/>`)}
+        ${L.filter(l => l.r).map(l => html`<span class="cy3-rk" key=${'r' + l.n + l.r.nom} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}><i></i>${eti(l, l.r.nom, l.r.raison === 'silence' ? `sans nouvelles depuis ${jourC(l.r.fin)}` : `terminé · ${jourC(l.r.fin)}`)}</span>`)}
+        ${L.filter(l => l.a).map(l => html`<button type="button" class="cy2-mk" key=${'a' + l.n + l.a.id} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`} onClick=${() => zoomer(l.a)} aria-label=${`${l.a.nom}, ${catLong(l.a)} : zoomer`}><i style=${`background:${l.a.couleur || coulCat(l.a.cat)}`}></i>${eti(l, l.a.nom, catCourt(l.a))}</button>`)}</div>`; };
+    // vue d'un système : carte zoomée (ZoomCarte), qu'on peut agrandir, réduire jusqu'à voir toute l'image et déplacer dans les limites de l'image
+    const bZoom = n => { const l = limZ.current; if (!l || !l.IW) return n; const sMin = Math.min(1, Math.max(l.W / l.IW, l.H / l.IH, .3)), s = E.cl(n.s, sMin, 6);
+      let ax = l.W - (l.L0 + l.IW) * s - mg[1], bx = -l.L0 * s + mg[3], ay = l.H - (l.T0 + l.IH) * s - mg[2], by = -l.T0 * s + mg[0];
+      if (s <= 1.001) { ax = Math.min(ax, 0); bx = Math.max(bx, 0); ay = Math.min(ay, 0); by = Math.max(by, 0); }   // la vue de départ reste toujours permise
+      return { s, x: E.cl(n.x, Math.min(ax, bx), Math.max(ax, bx)), y: E.cl(n.y, Math.min(ay, by), Math.max(ay, by)) }; };
+    const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:68px`;
+    const carte = vb ? html`<${Geste} key=${'z' + vb.id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${bZoom} mob=${mob} outils=${outils}
+        rendu=${V => html`<${ZoomCarte} a=${vb} J=${J} url=${url} H=${Hm} legende=${false} vue=${V} lim=${limZ} zone=${mob ? [hautT + 4, Hm - TIROIR - RUB - 14] : [2, Hm - 58]} marge=${mob ? [hautT + 14, 12, TIROIR + RUB + 26, 12] : [hautT + 10, 440, 56, 40]}/>`}/>`
+      : html`<${Geste} key=${'m' + dec + Hm + Wv} v0=${{ s: 1, x: -dec, y: 0 }} borne=${bMonde} mob=${mob} outils=${outils} rendu=${mondeV}/>`;
     const sw = (ACT.length > 0) && html`<div class="cy3-sw" role="group" aria-label="Choisir la vue"><button type="button" aria-pressed=${!vb} onClick=${() => setVue('monde')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Monde</button>${ACT.map(a => html`<button type="button" aria-pressed=${vb === a} onClick=${() => zoomer(a)}><i style=${`background:${a.couleur || coulCat(a.cat)}`}></i>${a.nom}<em>${catCourt(a)}</em></button>`)}</div>`;
-    const titre = html`<div class="cy3-ti"><h1>Cyclones tropicaux</h1><p>${mob ? `Suivi mondial · ${dateL(J.date).replace(/ \d{4}$/, '')}` : `Ouragans, typhons et cyclones dans le monde entier · suivi du ${dateL(J.date)}`}</p></div>`;
-    const verdict = html`<div class="cy3-vd"><b>${quoi}</b>${pill && html`<span class=${'cy2-pl cy3-pl cy3-p' + pill.n}><i></i>${pill.t}</span>`}</div>`;
+    const pj = paris(Date.parse(J.date + 'T12:00:00Z'));
+    const titre = html`<div class="cy3-ti"><h1>Cyclones tropicaux</h1><p>${mob ? `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOISC[pj.m] || pj.m}` : `Ouragans, typhons et cyclones dans le monde entier · suivi du ${dateL(J.date)}`}</p></div>`;
+    // téléphone : la réponse tient en une ligne (le détail est dans la fiche) ; une alerte sur les données garde toute sa place
+    const court = fo && !retard && !inconnu ? `${quoi.replace(/ dans le monde$/, '')} · le plus intense : ${fo.nom}, ${catCourt(fo).toLowerCase()}` : pill ? `${quoi.replace(/ dans le monde$/, '')} · ${pill.t}` : quoi;
+    const verdict = mob ? html`<p class=${'cy3-un' + (retard || inconnu ? ' cy3-unl' : '')} title=${pill ? `${quoi} · ${pill.t}` : quoi}><i class=${'cy3-p' + (pill ? pill.n : 0)}></i>${court}</p>`
+      : html`<div class="cy3-vd"><b>${quoi}</b>${pill && html`<span class=${'cy2-pl cy3-pl cy3-p' + pill.n}><i></i>${pill.t}</span>`}</div>`;
     const legC = vb ? `Trait plein : chemin parcouru (couleur = force) · points : force prévue (couleur et taille) · pointillés : trajectoire prévue${vb.cone ? ' · voile : cône, où le centre devrait passer' : ''}` : ACT.length ? 'Touchez un système pour zoomer · points colorés : force prévue' : '';
     const band = html`<div class="cy2-sb"><span>Saison ${an} : <b>${cp.tempetes ?? '—'} tempêtes nommées</b> (${d1(nd.tempetes)} d’habitude à cette date)</span><span>Énergie cumulée <b>${aceF(cp.ace)}</b> (${aceF(nd.ace)} d’habitude${rg && rg[0] ? `, ${rang(rg[0])} sur ${rg[1]} ans` : ''})</span><span class="cy3-sbl">${legC}</span></div>`;
     const fiche = fa ? html`<${Fiche} a=${fa} J=${J} lab=${vb ? 'Système sélectionné' : labCur(fa)} now=${now}/>` : Calme();
@@ -340,7 +446,7 @@
         <div class="cy3-map" style=${`height:${Hm}px`}>${carte}
           ${HAUT === 1 && html`<div class="cy3-gr"></div><div class="cy3-top">${titre}${verdict}</div>`}
           <div class="cy3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
-        <div class="cy2-ti" style=${`margin-top:-${TIROIR}px`}>${ACT.length > 0 && html`<p class="cy3-lgm">${vb ? `Trait : chemin parcouru · points : force prévue · pointillés : trajectoire prévue${vb.cone ? ' · voile : cône' : ''}` : legC}</p>`}${fiche}</div></section>`
+        <div class="cy2-ti" style=${`margin-top:-${TIROIR}px`}>${fiche}${ACT.length > 0 && html`<p class="cy3-lgm">${vb ? `Sur la carte : trait, chemin parcouru (couleur = force) · points, force prévue · pointillés, trajectoire prévue${vb.cone ? ' · voile, cône où le centre devrait passer' : ''}.` : 'Sur la carte : touchez un système pour zoomer sur sa trajectoire · points colorés, force prévue.'}</p>`}</div></section>`
       : html`<section class=${'cy3 cy3-d cy3-h' + HAUT} style="margin-top:-22px">
         ${HAUT === 2 && html`<div class="cy3-bd" style=${`height:${bandeau}px`}><div class="cy3-in">${titre}<div class="cy3-bdr">${verdict}</div></div></div>`}
         <div class="cy3-map" style=${`height:${Hm}px`}>${carte}

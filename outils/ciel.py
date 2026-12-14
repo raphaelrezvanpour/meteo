@@ -1,10 +1,10 @@
 """Le ciel de nuit : calculs astronomiques pour la France (skyfield + éphémérides JPL DE421),
-passages de la Station spatiale (TLE CelesTrak), étoiles (Hipparcos), nuages prévus (Open-Meteo).
+passages de la Station spatiale (TLE CelesTrak), étoiles (Hipparcos), nuages prévus (Météo-France : les prévisions du site, branche donnees-essai).
 
 Sortie : sortie_ciel/jour.json, ciel.webp (ciel du soir vers le sud), nuages.webp (nuages de la nuit sur la France),
 cache/ gardé d'un jour à l'autre sur la branche ciel.
 """
-import datetime as dt, json, math, os, re, sys, time, traceback
+import datetime as dt, json, math, os, re, sys, traceback
 from zoneinfo import ZoneInfo
 import numpy as np
 import requests
@@ -273,31 +273,127 @@ def iss(lieu, auj):
             cur = {}
     return dict(tle_epoque=sat.epoch.utc_iso(), passages=passes[:8])
 
-# ---------------------------------------------------------------- nuages de la nuit (Open-Meteo)
-def open_meteo(points, heures=48):
-    """nuages horaires, par paquets de 100 points (l'offre gratuite compte un appel par point : ≤ 600 par minute)"""
-    out = []
-    for i in range(0, len(points), 100):
-        P = points[i:i + 100]
-        for essai in range(4):
+# ---------------------------------------------------------------- nuages de la nuit (prévisions Météo-France du site)
+# Les nuages sont ceux que le site affiche déjà : la prévision AROME de Météo-France corrigée par les autres modèles (collecte.py, modeles.py),
+# publiée sur la branche donnees-essai (à défaut donnees). Villes : previsions.json (les mêmes valeurs que leurs pages) ; carte : les images
+# nuages/HH.webp de la carte (panneau 0 = nuages bas, panneau 1 = moyens et hauts), lues comme la bulle de la carte (carte.js, valeur()).
+# Nébulosité = 100 × (1 − (1 − bas) × (1 − moyens) × (1 − 0,6 × hauts)) : le « % de nuages » de la carte.
+# Sud de la carte du site (au-delà de 41,89° N : sud de la Corse) : AROME 0,025° de la page Cartes des modèles (branche modeles).
+# Le workflow dépose les branches dans CIEL_PREV ; sinon on les lit sur GitHub. Pas de données : None (la page le dit), jamais d'autre source.
+PREV = os.environ.get('CIEL_PREV', 'donnees_prev')
+BRANCHES = ('donnees-essai', 'donnees')
+BRUT = 'https://raw.githubusercontent.com/raphaelrezvanpour/meteo/{}/{}'
+MY = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
+CARTE_LO0, CARTE_DLO, CARTE_MY0, CARTE_DMY = -12.6, 22.5, float(MY(51.5)), 14.0625   # emprise des cartes du site (collecte.py, carte.js) : Mercator, 41,89° N → 51,5° N
+def neb(bas, moy, haut):
+    """% de nuages de la carte du site (carte.js) : nuages hauts comptés à 60 %"""
+    return 100 * (1 - (1 - np.clip(bas, 0, 100) / 100) * (1 - np.clip(moy, 0, 100) / 100) * (1 - .6 * np.clip(haut, 0, 100) / 100))
+
+class Prevision:
+    """La dernière prévision du site : run, heures, villes, images des nuages (lues à la demande)."""
+    def __init__(s):
+        s.m, s.src, s.ici, s.img = None, None, False, {}
+        if os.path.exists(os.path.join(PREV, 'previsions.json')):
+            try: s.m = json.load(open(os.path.join(PREV, 'previsions.json'))); s.ici = True; s.src = 'branche déposée par le workflow'
+            except Exception as e: log('previsions.json illisible :', e)
+        if s.m is None:
+            for b in BRANCHES:
+                try:
+                    r = requests.get(BRUT.format(b, 'previsions.json'), headers=UA, timeout=60); r.raise_for_status(); s.m = r.json(); s.b = b; s.src = 'branche ' + b; break
+                except Exception as e: log('prévisions', b, ':', str(e)[:120])
+        if s.m is None: return
+        s.run = dt.datetime.fromisoformat(s.m['run'].replace('Z', '+00:00')); s.nh = int(s.m['heures'])
+        log('nuages : prévision Météo-France du run', s.m['run'], f'({s.nh} h, {s.src})')
+    def heure(s, t_unix):
+        """échéance (heures après le run) de l'instant t, ou None hors de la prévision"""
+        h = (t_unix - s.run.timestamp()) / 3600
+        return int(round(h)) if 1 <= round(h) <= s.nh and abs(h - round(h)) < 1e-6 else None
+    def image(s, h):
+        """panneaux 0 et 1 (bas, moyens et hauts) de nuages/HH.webp, en % ; None si absente"""
+        if h in s.img: return s.img[h]
+        f, a = f'nuages/{h:02d}.webp', None
+        try:
+            import io
+            if s.ici and os.path.exists(os.path.join(PREV, f)): im = Image.open(os.path.join(PREV, f))
+            else: r = requests.get(BRUT.format(getattr(s, 'b', BRANCHES[0]), f), headers=UA, timeout=60); r.raise_for_status(); im = Image.open(io.BytesIO(r.content))
+            A = np.asarray(im.convert('L'), np.float32); n = A.shape[0] // 4; a = (A[:n] / 2.55, A[n:2 * n] / 2.55)
+        except Exception as e: log('image des nuages', f, ':', str(e)[:120])
+        s.img[h] = a; return a
+    def sud(s, t_unix):
+        """au sud de l'emprise des cartes du site (sud de la Corse, Sardaigne, Catalogne) : nuages bas, moyens, hauts d'AROME 0,025° sans mélange,
+        grille de 0,25° de la page Cartes des modèles (branche modeles, val_nuages_hHH.bin) -> (fonction lat, lon -> %) ou None"""
+        if not hasattr(s, 'mi'):
+            s.mi, s.sv = None, {}
             try:
-                r = requests.get('https://api.open-meteo.com/v1/forecast', params=dict(latitude=','.join(f'{p[0]:.3f}' for p in P), longitude=','.join(f'{p[1]:.3f}' for p in P),
-                                 hourly='cloud_cover', forecast_days=2, timezone='UTC'), headers=UA, timeout=60)
-                if r.status_code == 429:
-                    log('Open-Meteo : trop de demandes, attente 65 s'); time.sleep(65); continue
-                r.raise_for_status(); j = r.json(); out += j if isinstance(j, list) else [j]; break
-            except Exception as e:
-                log('Open-Meteo', i, essai, str(e)[:120]); time.sleep(10 * (essai + 1))
-        else: out += [None] * len(P)
-        time.sleep(12)
+                f = os.path.join(PREV, 'modeles', 'index.json')
+                if os.path.exists(f): s.mi = json.load(open(f)); s.mloc = True
+                else: r = requests.get(BRUT.format('modeles', 'arome/index.json'), headers=UA, timeout=60); r.raise_for_status(); s.mi = r.json(); s.mloc = False
+                s.mrun = dt.datetime.fromisoformat(s.mi['run'].replace('Z', '+00:00')).timestamp()
+            except Exception as e: log('cartes des modèles (sud de la carte) :', str(e)[:120]); s.mi = None
+        if s.mi is None: return None
+        h = round((t_unix - s.mrun) / 3600)
+        if h not in s.mi.get('echeances', []) or 'nuages' not in s.mi.get('cartes', []): return None
+        if h not in s.sv:
+            try:
+                n = f'val_nuages_h{h:02d}.bin'
+                b = open(os.path.join(PREV, 'modeles', n), 'rb').read() if s.mloc else requests.get(BRUT.format('modeles', 'arome/' + n), headers=UA, timeout=60).content
+                V = s.mi['valeurs']; A = np.frombuffer(b, '<i2').reshape(3, V['nlat'], V['nlon']).astype(np.float32)
+                lo0, lo1, la0, la1 = s.mi['fenetre']; pas = V['pas']; c = neb(A[0], A[1], A[2])
+                def f(la, lo, c=c):   # lignes du nord au sud (la1 vers la0), colonnes d'ouest en est ; plus proche voisin bilinéaire
+                    y = np.clip((la1 - la) / pas, 0, V['nlat'] - 1); x = np.clip((lo - lo0) / pas, 0, V['nlon'] - 1)
+                    y0, x0 = np.floor(y).astype(int), np.floor(x).astype(int); y1, x1 = np.minimum(y0 + 1, V['nlat'] - 1), np.minimum(x0 + 1, V['nlon'] - 1); fy, fx = y - y0, x - x0
+                    return (c[y0, x0] * (1 - fx) + c[y0, x1] * fx) * (1 - fy) + (c[y1, x0] * (1 - fx) + c[y1, x1] * fx) * fy
+                s.sv[h] = f
+            except Exception as e: log('cartes des modèles', h, ':', str(e)[:120]); s.sv[h] = None
+        return s.sv[h]
+
+def nuages_villes(P, vil, heures):
+    """séries horaires (heures = instants unix) de nébulosité aux villes, d'après previsions.json ; [None] * len(vil) sans prévision"""
+    if P.m is None: return [None] * len(vil)
+    par_id = {v['id']: v for v in P.m.get('villes', [])}
+    out = []
+    for i, v in enumerate(vil):
+        q = P.m['villes'][i] if i < len(P.m['villes']) else None
+        if q is None or q['id'] != slug(v['nom']): q = par_id.get(slug(v['nom']))
+        if q is None: log('ville absente des prévisions :', v['nom']); out.append(None); continue
+        c = []
+        for t in heures:
+            h = P.heure(t); k = None if h is None else h - 1   # previsions.json : indice k = échéance k + 1
+            vals = [q.get(x)[k] if k is not None and q.get(x) and k < len(q[x]) else None for x in ('cl', 'cm', 'ch')]
+            c.append(np.nan if None in vals else float(neb(*vals)))
+        out.append(dict(t=heures, c=c))
     return out
 
+def nuages_grille(P, grille, heures):
+    """séries horaires de nébulosité aux points de la grille, lues dans les images de la carte du site (interpolation bilinéaire) ;
+    au sud de l'emprise des cartes (41,89° N) : AROME de la page Cartes des modèles (même formule), à défaut la dernière ligne de la carte"""
+    if P.m is None: return [None] * len(grille)
+    la = np.array([g[0] for g in grille]); lo = np.array([g[1] for g in grille]); C = np.full((len(grille), len(heures)), np.nan)
+    for j, t in enumerate(heures):
+        h = P.heure(t); a = P.image(h) if h is not None else None
+        if a is None: continue
+        n, w = a[0].shape
+        x = np.clip((lo - CARTE_LO0) / CARTE_DLO * w - .5, 0, w - 1); y = np.clip((CARTE_MY0 - MY(la)) / CARTE_DMY * n - .5, 0, n - 1)
+        x0 = np.floor(x).astype(int); y0 = np.floor(y).astype(int); x1 = np.minimum(x0 + 1, w - 1); y1 = np.minimum(y0 + 1, n - 1); fx = x - x0; fy = y - y0
+        bil = lambda A: (A[y0, x0] * (1 - fx) + A[y0, x1] * fx) * (1 - fy) + (A[y1, x0] * (1 - fx) + A[y1, x1] * fx) * fy
+        # comme la bulle de la carte : 100 × (1 − (1 − panneau 0) × (1 − panneau 1)), le panneau 1 portant déjà les hauts à 60 %
+        C[:, j] = 100 * (1 - (1 - bil(a[0]) / 100) * (1 - bil(a[1]) / 100))
+        hors = (CARTE_MY0 - MY(la)) / CARTE_DMY * n - .5 > n - 1   # au sud de la carte du site
+        if hors.any():
+            f = P.sud(t)
+            if f is not None: C[hors, j] = f(la[hors], lo[hors])   # sinon : la dernière ligne de la carte, prolongée
+    return [dict(t=heures, c=list(C[i])) for i in range(len(grille))]
+
+def slug(n):
+    import unicodedata
+    return re.sub(r'[^a-z0-9]+', '-', unicodedata.normalize('NFD', n.lower()).encode('ascii', 'ignore').decode()).strip('-')
+
 def nuit_moyenne(x, a_unix, b_unix):
+    """moyenne de la nuit (instants entre a et b inclus) et heure la plus dégagée ; None si la prévision ne couvre pas la nuit"""
     if not x: return None, None
-    tt = np.array([dt.datetime.fromisoformat(s).replace(tzinfo=dt.timezone.utc).timestamp() for s in x['hourly']['time']])
-    c = np.array([np.nan if v is None else v for v in x['hourly']['cloud_cover']], float)
+    tt = np.array(x['t'], float); c = np.array(x['c'], float)
     m = (tt >= a_unix) & (tt <= b_unix)
-    if not m.any() or not np.isfinite(c[m]).any(): return None, None
+    if not m.any() or np.isfinite(c[m]).sum() < .8 * m.sum(): return None, None   # au moins 80 % des heures de la nuit
     k = int(np.nanargmin(np.where(m, c, np.nan)))
     return float(np.nanmean(c[m])), (float(tt[k]), float(c[k]))
 
@@ -495,8 +591,10 @@ def main():
     a_unix = (loc(s['nuit_noire']) if s['nuit_noire'] is not None else soir).timestamp(); b_unix = dt.datetime(auj.year, auj.month, auj.day, 5, tzinfo=PARIS).timestamp() + 86400
     lo0, la0, lo1, la1 = BBOX
     grille = [(round(la, 2), round(lo, 2)) for la in np.arange(la0, la1 + 0.01, 0.75) for lo in np.arange(lo0, lo1 + 0.01, 0.75)]
-    om = open_meteo([(v['la'], v['lo']) for v in vil] + grille)
-    ov, og = om[:len(vil)], om[len(vil):]
+    heures = [float(t) for t in range(int(math.ceil(a_unix / 3600)) * 3600, int(b_unix) + 1, 3600)]   # heures pleines de la nuit
+    try: P = Prevision(); ov, og = nuages_villes(P, vil, heures), nuages_grille(P, grille, heures)
+    except Exception as e:
+        log('nuages de la nuit indisponibles :', e); traceback.print_exc(); P = None; ov, og = [None] * len(vil), [None] * len(grille)
     for v, x in zip(vil, ov):
         c, best = nuit_moyenne(x, a_unix, b_unix)
         v['nuages'] = None if c is None else round(c)
@@ -504,7 +602,10 @@ def main():
         v['meilleure_heure'] = dt.datetime.fromtimestamp(best[0], PARIS).isoformat(timespec='minutes') if best else None
     res['villes'] = [dict(nom=v['nom'], la=v['la'], lo=v['lo'], nuages=v['nuages'], verdict=v['verdict'], meilleure_heure=v['meilleure_heure']) for v in vil]
     gv = [nuit_moyenne(x, a_unix, b_unix)[0] for x in og]
-    try: res['carte_nuages'] = carte_nuages(grille, gv, vil)
+    nv, ng = sum(v['nuages'] is not None for v in vil), sum(x is not None for x in gv)
+    log(f'nuages de la nuit : {nv} villes sur {len(vil)}, {ng} points de la carte sur {len(grille)}')
+    res['nuages'] = dict(source='Météo-France', run=P.m['run'] if P is not None and P.m else None, disponible=nv > 0)   # disponible false : la page le dit
+    try: res['carte_nuages'] = carte_nuages(grille, gv, vil) if ng >= len(grille) / 2 else None
     except Exception as e: log('carte des nuages :', e); traceback.print_exc(); res['carte_nuages'] = None
     try: res['carte_ciel'] = carte_ciel(paris, t_soir, res['planetes'] or [], res['lune'] or dict(angle=0))
     except Exception as e: log('carte du ciel :', e); traceback.print_exc(); res['carte_ciel'] = None
@@ -579,7 +680,7 @@ def main():
     json.dump(dict(date=auj.isoformat(), deg=len(deg) if cl else None, prev=hier if mem.get('date') != auj.isoformat() else mem.get('prev')), open(fh, 'w'))
     res['sources'] = ('Calculs astronomiques Embellie : skyfield (B. Rhodes) et éphémérides JPL DE421 (NASA) ; étoiles : catalogue Hipparcos (ESA) ; '
                       'lignes des constellations : Stellarium ; Station spatiale : orbites CelesTrak ; étoiles filantes : calendrier de l’International Meteor Organization (dates de pic approchées) ; '
-                      'nuages prévus : Open-Meteo. Heures pour Paris : quelques minutes d’écart ailleurs en France.')
+                      'nuages prévus : Météo-France (modèle AROME, Licence Ouverte 2.0), corrigés par les autres modèles comme sur la carte. Heures pour Paris : quelques minutes d’écart ailleurs en France.')
     json.dump(res, open(os.path.join(OUT, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     log('jour.json écrit :', res['titre'], '|', res['texte'], '|', res['phrase'])
 

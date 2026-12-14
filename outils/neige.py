@@ -534,9 +534,15 @@ def main():
     elif hab and hab != 'comme d’habitude': une = f'Neige : {fr(v)} millions de km², {hab}'
     else: une = f'La neige couvre {fr(v)} millions de km² dans l’hémisphère Nord'
     une = une[0].upper() + une[1:]
+    # une_passe : la même nouvelle au passé, sans la date, pour l'accueil et les pages de ville (« Hier, … », « Le 12 décembre, … ») : la donnée a 1 à 2 jours de retard
+    if rang == 1: une_passe = f'jamais l’hémisphère Nord n’avait eu {"si peu" if sens == "petite" else "autant"} de neige à cette date'
+    elif rang and rang <= 3: une_passe = f'l’hémisphère Nord a connu son {rang}ᵉ {"plus faible" if sens == "petite" else "plus fort"} enneigement pour cette date'
+    elif nouv and nouv['aire'] > 80000: une_passe = f'la neige {"a gagné" if nouv["sens"] == "gagne" else "a reculé sur"} {nouv["lieu"]}'
+    elif hab and hab != 'comme d’habitude': une_passe = f'la neige couvrait {fr(v)} millions de km² dans l’hémisphère Nord, {hab}'
+    else: une_passe = f'la neige couvrait {fr(v)} millions de km² dans l’hémisphère Nord'
     o = dict(nom='Hémisphère Nord', v=r2(v, 2), d=int(round(d_h, -3)) if d_h is not None else None, s=int(round(d_s, -3)) if d_s is not None else None,
              a=r2(a_, 2), france=r2(abs(a_) * 1e6 / FRANCE, 1) if a_ is not None else None, rang=[rang, nb_ans] if rang else None, sens=sens,
-             phrase=phr, une=une, date=d0.isoformat(), carte=None, carte_hd=None, anim=[], note=note, neuf=neuf, regions=REG,
+             phrase=phr, une=une, une_passe=une_passe, date=d0.isoformat(), carte=None, carte_hd=None, anim=[], note=note, neuf=neuf, regions=REG,
              etiq=[dict(nom=k, x=pos(la, lo)[0], y=pos(la, lo)[1], type=t) for k, (la, lo, t) in ETIQ.items()],
              points=[], courbe=None, coef=r2(coef, 3), base='avec le Groenland' if base_k == 'nh_gl' else 'sans le Groenland')
     # points : les régions qui bougent le plus (avec leur état)

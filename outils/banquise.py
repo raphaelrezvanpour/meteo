@@ -592,13 +592,13 @@ def evenements(P, R):
     # record du jour pour le pôle
     if P['rang'][0] == 1:
         ev.append((100, dict(t=f'{Nom(h)} : record de faiblesse pour un {jm(date)}', x=f'{fr(P["v"])} millions de km², le précédent datait de {P["ordre"][1]}',
-                             note=f'Record : jamais si peu de glace un {jm(date)}', une=f'Jamais {nom_pole(h)} n’a eu aussi peu de glace un {jm(date)}', c='#D9472B', reg=None)))
+                             note=f'Record : jamais si peu de glace un {jm(date)}', une=f'Jamais {nom_pole(h)} n’a eu aussi peu de glace un {jm(date)}', passe=f'jamais {nom_pole(h)} n’avait eu aussi peu de glace à cette date', c='#D9472B', reg=None)))
     elif P['rang'][0] <= 3:
         ev.append((30, dict(t=f'{Nom(h)} : {P["rang"][0]}ᵉ plus petite banquise pour un {jm(date)}', x=f'sur {P["rang"][1]} ans de mesures', note=None,
-                            une=f'{Nom(h)} : {P["rang"][0]}ᵉ plus petite banquise pour un {jm(date)}', c='#D9472B', reg=None)))
+                            une=f'{Nom(h)} : {P["rang"][0]}ᵉ plus petite banquise pour un {jm(date)}', passe=f'la banquise de {nom_pole(h)} était la {P["rang"][0]}ᵉ plus petite pour cette date', c='#D9472B', reg=None)))
     elif P['rang'][0] >= P['rang'][1] - 2:
         ev.append((30, dict(t=f'{Nom(h)} : l’une des plus grandes banquises pour un {jm(date)}', x=f'{P["rang"][1] - P["rang"][0] + 1}ᵉ plus grande sur {P["rang"][1]} ans', note=None,
-                            une=f'{Nom(h)} : banquise plus étendue que d’habitude', c='#2563C9', reg=None)))
+                            une=f'{Nom(h)} : banquise plus étendue que d’habitude', passe=f'la banquise de {nom_pole(h)} était plus étendue que d’habitude', c='#2563C9', reg=None)))
     for r in R:
         if r['v'] is None or not r['cap']: continue
         cap, v, vh, n = r['cap'], r['v'], r.get('vh'), r.get('n') or 0
@@ -606,14 +606,14 @@ def evenements(P, R):
         if fh is not None:
             if f >= .95 and fh < .95 and gel:
                 ev.append((80, dict(t=f'{r["nom"]} : entièrement gelée', x=compare_an_dernier(r, .95 * cap, True) or 'La glace couvre toute la mer',
-                                    note=f'Nouveau aujourd’hui : {r["nom"][0].lower() + r["nom"][1:]} est entièrement gelée', une=f'{r["nom"][0].lower() + r["nom"][1:]} est entièrement gelée',
+                                    note=f'Nouveau aujourd’hui : {r["nom"][0].lower() + r["nom"][1:]} est entièrement gelée', une=f'{r["nom"][0].lower() + r["nom"][1:]} est entièrement gelée', passe=f'{r["nom"][0].lower() + r["nom"][1:]} était entièrement gelée',
                                     c='#3BB273', reg=r, etat='gelée')))
             elif f >= .03 and fh < .03 and gel and cap > .05:
                 ev.append((60, dict(t=f'{r["nom"]} : la glace apparaît', x='Les premières plaques de la saison', note=f'Nouveau aujourd’hui : la glace apparaît en {r["nom"][0].lower() + r["nom"][1:]}',
-                                    une=f'la glace apparaît en {r["nom"][0].lower() + r["nom"][1:]}', c='#F08A3C', reg=r, etat='commence à geler')))
+                                    une=f'la glace apparaît en {r["nom"][0].lower() + r["nom"][1:]}', passe=f'la glace est apparue en {r["nom"][0].lower() + r["nom"][1:]}', c='#F08A3C', reg=r, etat='commence à geler')))
             elif f <= .02 and fh > .02 and not gel and cap > .05:
                 ev.append((70, dict(t=f'{r["nom"]} : libre de glace', x=compare_an_dernier(r, .02 * cap, False) or 'La dernière glace a fondu', note=f'Nouveau aujourd’hui : {r["nom"][0].lower() + r["nom"][1:]} est libre de glace',
-                                    une=f'{r["nom"][0].lower() + r["nom"][1:]} est libre de glace', c='#2563C9', reg=r, etat='libre de glace')))
+                                    une=f'{r["nom"][0].lower() + r["nom"][1:]} est libre de glace', passe=f'{r["nom"][0].lower() + r["nom"][1:]} était libre de glace', c='#2563C9', reg=r, etat='libre de glace')))
         if n > .05 * cap and r['a'] is not None:
             q = r['a'] / n
             if q <= -.3:
@@ -624,12 +624,14 @@ def evenements(P, R):
                 ev.append((35 + min(15, q * 15), dict(t=f'{r["nom"]} : en avance', x=f'{kmc(r["a"] * 1e6)} de glace de plus que d’habitude', note=f'{r["nom"]} : {kmc(r["a"] * 1e6)} de glace en plus', une=None, c='#2563C9', reg=r, etat='en avance')))
     if abs(P['d']) >= 100000:
         ev.append((25, dict(t=f'{Nom(h)} : {"+" if P["d"] > 0 else "−"}{kmc(P["d"])} en un jour', x='Une variation forte pour une seule journée', note=None,
-                            une=f'{Nom(h)} {"gagne" if P["d"] > 0 else "perd"} {kmc(P["d"])} de glace en un jour', c='#2563C9' if P['d'] > 0 else '#D9472B', reg=None)))
+                            une=f'{Nom(h)} {"gagne" if P["d"] > 0 else "perd"} {kmc(P["d"])} de glace en un jour', passe=f'{nom_pole(h)} a {"gagné" if P["d"] > 0 else "perdu"} {kmc(P["d"])} de glace en un jour', c='#2563C9' if P['d'] > 0 else '#D9472B', reg=None)))
     ev.sort(key=lambda e: -e[0])
     return [e[1] for e in ev]
 
 def une_defaut(P):
     return f'{nom_pole(P["h"])} {"gagne" if P["d"] > 0 else "perd"} {kmc(P["d"])} de glace' if abs(P['d']) >= 1000 else f'{nom_pole(P["h"])} ne bouge presque pas'
+def une_defaut_passe(P):
+    return f'{nom_pole(P["h"])} a {"gagné" if P["d"] > 0 else "perdu"} {kmc(P["d"])} de glace en un jour' if abs(P['d']) >= 1000 else f'la banquise de {nom_pole(P["h"])} ne bougeait presque pas'
 
 # ====================================================================== principal
 JOUR = {'date': None, 'maj': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), 'poles': {}, 'sources': None, 'total': None,
@@ -651,7 +653,7 @@ for h in 'NS':
              normale=r2(P['clim'][P['j']], 3), mediane=r2(P['med'][P['j']], 3), pct=r2(P['a'] / P['clim'][P['j']] * 100, 1),
              record=dict(v=r2(P['rec_j'][0], 3), an=P['rec_j'][1]), haut=dict(v=r2(P['haut_j'][0], 3), an=P['haut_j'][1]),
              an1=r2(P['v_an1'], 3) if P['v_an1'] is not None and np.isfinite(P['v_an1']) else None, extremes=None, osisaf=None, mers=[],
-             phrase=None, une=None, carte=None, carte_hd=None, carte_date=None, anim=[], etiq=[], points=[], note=None, neuf=[], regions=[], courbe=None, date=P['date'].isoformat())
+             phrase=None, une=None, une_passe=None, carte=None, carte_hd=None, carte_date=None, anim=[], etiq=[], points=[], note=None, neuf=[], regions=[], courbe=None, date=P['date'].isoformat())
     # --- maximum et minimum de chaque année
     try: o['extremes'] = extremes(P)
     except Exception as e: log('extrêmes', h, ': échec', e); traceback.print_exc()
@@ -672,8 +674,11 @@ for h in 'NS':
         o['phrase'] = phrase(P)
         ev = evenements(P, R)
         o['neuf'] = [dict(t=e['t'], x=e['x'], c=e['c']) for e in ev[:3]] or [dict(t=f'{Nom(h)} : {"+" if P["d"] >= 0 else "−"}{kmc(P["d"])} depuis hier', x=f'{fr(P["v"])} millions de km² de glace', c='#2563C9')]
-        un = next((e['une'] for e in ev if e.get('une')), None) or une_defaut(P)
+        eu = next((e for e in ev if e.get('une')), None)
+        un = eu['une'] if eu else une_defaut(P)
         o['une'] = un[0].upper() + un[1:]
+        # une_passe : la même nouvelle au passé, sans la date, pour l'accueil et les pages de ville (« Hier, … », « Le 12 décembre, … ») : la donnée a 1 à 2 jours de retard
+        o['une_passe'] = (eu.get('passe') if eu else None) or une_defaut_passe(P)
         nt = next((e for e in ev if e.get('note')), None)
         if nt and nt.get('reg'): o['note'] = dict(txt=nt['note'], x=nt['reg']['x'], y=nt['reg']['y'])
         elif nt:
