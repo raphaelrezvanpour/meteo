@@ -80,6 +80,8 @@ Toute valeur peut être `null` si la source manque : la page doit alors masquer 
 
 ## Cartes
 - `monde.webp` (1860 px) et `monde_hd.webp` (2800 px) : équirectangulaire −180…180, −50…55, sans correction d'aspect.
+- `monde_nu.webp` (2800 px) et `monde_nu_z.webp` (5600 px, chargée seulement au zoom) : même cadre, fond seul (sans trajectoires ni symboles), WebP sans perte ; dans `monde` : `carte_nu`, `taille_nu`, `carte_nu_z`, `taille_nu_z`. La page y dessine elle-même trajectoires, points prévus, cône et symboles (qui tournent).
+- `z_<id>.webp` : carte zoomée d'un système, fond seul, 3600 px de large (avant 1800), WebP sans perte.
 - `<bassin>.webp` (1200 px) : équirectangulaire avec correction d'aspect au centre de la bbox.
 - `z_<id>.webp` (1800 px) : une par système actif, même projection, sans rien de dessiné : la page y découpe sa fenêtre et pose trajectoires, intensité prévue, cône et noms. Sans elle, la page recadre la carte du bassin.
 - Dessinés dans l'image (systèmes actifs seulement) : mer, terres, graticule, trajectoires passées (couleur de la catégorie), position actuelle (symbole tournant dans le sens de l'hémisphère), prévision (pointillés blancs ; points colorés et dimensionnés selon la catégorie prévue, cercles vides si la source ne donne pas l'intensité), cône (voile blanc). Les noms sont à poser par la page avec `x`/`y`.

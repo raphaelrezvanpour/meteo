@@ -808,7 +808,7 @@ def dessine(nom, bbox, W, aspect=True, q=84, ss=2):
             xx, yy = P(a['la'], a['lo']); r = 7 * e; c = CAT_COUL[categorie(a['vkt']) if a['vkt'] is not None else 0]
             d.ellipse([xx - r * 1.9, yy - r * 1.9, xx + r * 1.9, yy + r * 1.9], fill=(255, 255, 255, 40))
             d.ellipse([xx - r, yy - r, xx + r, yy + r], fill=c, outline=(255, 255, 255, 255), width=int(1.6 * e))
-            sens = -1 if a['la'] < 0 else 1   # symbole de cyclone : deux bras enroulés (sens de rotation selon l'hémisphère)
+            sens = 1 if a['la'] < 0 else -1   # symbole de cyclone : deux bras enroulés qui traînent derrière la rotation (au nord, rotation inverse des aiguilles d'une montre : en s'éloignant du centre, le bras tourne dans le sens des aiguilles)
             for s_ in (0, 180):
                 pts = []
                 for k in range(12):
@@ -833,6 +833,13 @@ try:
     TAILLES['monde_hd'] = dessine('monde_hd.webp', BBOX_MONDE, 2800, aspect=False, q=80)
     for b, B in BASSINS.items(): TAILLES[b] = dessine(f'{b}.webp', B['bbox'], 1200)
 except Exception as e: log('cartes :', e); traceback.print_exc(); ERREURS.append('cartes')
+# carte du monde sans trajectoires ni symboles (fond seul) : la page dessine elle-même trajectoires et symboles qui tournent, nets à tous les zooms ;
+# deux tailles (2 800 px, et 5 600 px chargée seulement quand on zoome) ; aplats et traits fins : WebP sans perte, plus léger et sans bavures
+try:
+    for nom, W_ in (('monde_nu.webp', 2800), ('monde_nu_z.webp', 5600)):
+        img, Hh = fond(BBOX_MONDE, W_, aspect=False)
+        Image.fromarray(img).save(os.path.join(SORTIE, nom), 'WEBP', lossless=True, method=4); TAILLES[nom] = [W_, Hh]; log(f'  carte {nom} {W_}×{Hh}')
+except Exception as e: log('cartes nues :', e); traceback.print_exc()
 
 # cartes zoomées : une par système en cours, fond seul (mer, terres, graticule), large autour de la trajectoire ;
 # la page y découpe sa fenêtre et dessine elle-même trajectoires, intensité prévue, cône et noms (nets à toutes les tailles)
@@ -858,9 +865,9 @@ for f_ in os.listdir(SORTIE):   # la sortie reprend la branche précédente : on
         except OSError: pass
 for a in ACT:
     try:
-        bb = cadre_zoom(a); W_ = 1800; img, Hh = fond(bb, W_)
+        bb = cadre_zoom(a); W_ = 3600; img, Hh = fond(bb, W_)   # 3 600 px (avant 1 800) : la page zoome net jusqu'à ×2,5 environ ; sans perte (aplats et traits fins)
         f_ = 'z_' + re.sub(r'[^A-Za-z0-9_-]', '', str(a['id'])) + '.webp'
-        Image.fromarray(img).save(os.path.join(SORTIE, f_), 'WEBP', quality=80, method=5)
+        Image.fromarray(img).save(os.path.join(SORTIE, f_), 'WEBP', lossless=True, method=4)
         ZOOMS[a['id']] = dict(carte=f_, bbox=bb, taille=[W_, Hh]); log(f'  carte zoomée {f_} {W_}×{Hh}')
     except Exception as e: log('  zoom', a.get('nom'), ':', e)
 
@@ -1089,6 +1096,7 @@ try:
         regles=dict(silence_h=SILENCE_H, recents_j=RECENT_J),
         bassins={b: sortie_bassin(b) for b in BASSINS},
         monde=dict(carte='monde.webp', carte_hd='monde_hd.webp', bbox=BBOX_MONDE, taille=TAILLES.get('monde'), taille_hd=TAILLES.get('monde_hd'),
+                   **(dict(carte_nu='monde_nu.webp', taille_nu=TAILLES['monde_nu.webp'], carte_nu_z='monde_nu_z.webp', taille_nu_z=TAILLES['monde_nu_z.webp']) if 'monde_nu.webp' in TAILLES and 'monde_nu_z.webp' in TAILLES else {}),
                    annee=Sm.get('saison'), compte=Sm.get('compte'), normale_a_date=Sm.get('normale_a_date'), normale_saison=Sm.get('normale_saison'),
                    rang_ace=Sm.get('rang_ace'), courbe=Sm.get('courbe'), records=Sm.get('records'),
                    phrase=(f'Depuis le 1er janvier : {fr(Sm["compte"]["tempetes"])} tempêtes nommées dans le monde, {compare(Sm["compte"]["tempetes"], Sm["normale_a_date"]["tempetes"])} '

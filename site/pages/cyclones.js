@@ -148,7 +148,19 @@
 .cy3-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cy3-un.cy3-unl{white-space:normal}.cy3-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#58C4A4}.cy3-un i.cy3-p1{background:#F6A54C}.cy3-un i.cy3-p2{background:#E5612A}
 .cy3-m .cy3-sw button{height:36px;padding:0 12px;font-size:13.5px}.cy3-m .cy3-sw button i{width:9px;height:9px}.cy3-m .cy3-sw em{font-size:12px}
 `;
-  const css = () => { if (!document.getElementById('css-cyclones')) { const s = document.createElement('style'); s.id = 'css-cyclones'; s.textContent = CSS + CSS3; document.head.appendChild(s); } };
+  // symbole du cyclone qui tourne (sur la carte du monde et la carte zoomée) : rotation CSS (composée par la carte graphique, 60 i/s, presque rien pour le processeur),
+  // sens inverse des aiguilles d'une montre au nord, sens des aiguilles au sud ; plus le système est fort, plus il tourne vite ; rien pour qui demande moins d'animations
+  const CSS_ROT = `.cy3-sy{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;pointer-events:none;overflow:visible}
+.cy3-rn,.cy3-rs{animation:cy3-tn var(--p,5s) linear infinite;transform-box:view-box}.cy3-sy.cy3-rn,.cy3-sy.cy3-rs{transform-origin:50% 50%}.cy3-rs{animation-name:cy3-ts}
+@keyframes cy3-tn{to{transform:rotate(-360deg)}}@keyframes cy3-ts{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.cy3-rn,.cy3-rs{animation:none}}
+.cy2-mk.cy3-mv{width:18px;height:18px}.cy2-mk.cy3-mv i{display:none}.cy3-tg[aria-checked=true]{background:#fff;color:#13224A;border-color:#fff}`;
+  // deux bras enroulés autour du centre ; au nord, en s'éloignant du centre, le bras tourne dans le sens des aiguilles d'une montre (bandes de pluie d'un cyclone qui tourne à l'envers), au sud l'inverse
+  const bras = (cx, cy, r, sud) => [0, 180].map(a0 => Array.from({ length: 12 }, (_, k) => { const an = (a0 + (sud ? 1 : -1) * k * 9) * RAD, rr = r * (1 + k * .09); return `${k ? 'L' : 'M'}${(cx + rr * Math.cos(an)).toFixed(1)} ${(cy - rr * Math.sin(an)).toFixed(1)}`; }).join(''));
+  const periode = cat => cat >= 5 ? 2.4 : cat >= 4 ? 2.8 : cat >= 3 ? 3.3 : cat >= 2 ? 3.9 : cat >= 1 ? 4.6 : 6.5;   // secondes par tour
+  const Symbole = ({ a }) => { const c = a.couleur || coulCat(a.cat), sud = a.la < 0, r = 8;
+    return html`<svg class=${'cy3-sy ' + (sud ? 'cy3-rs' : 'cy3-rn')} style=${`--p:${periode(a.cat)}s`} viewBox="-24 -24 48 48" aria-hidden="true"><circle r="21" fill="#fff" fill-opacity=".16"/>${bras(0, 0, r, sud).map(d => html`<path d=${d} fill="none" stroke=${c} stroke-width="3" stroke-linecap="round"/>`)}<circle r=${r} fill=${c} stroke="#fff" stroke-width="2"/></svg>`; };
+  const css = () => { if (!document.getElementById('css-cyclones')) { const s = document.createElement('style'); s.id = 'css-cyclones'; s.textContent = CSS + CSS3 + CSS_ROT; document.head.appendChild(s); } };
   const dateL = iso => { const p = paris(Date.parse(iso + 'T12:00:00Z')); return `${p.j} ${p.d === 1 ? '1er' : p.d} ${p.m} ${iso.slice(0, 4)}`; };
 
   // ---------- petits morceaux communs ----------
@@ -220,7 +232,7 @@
       let w = x1 - x0, h = y1 - y0; if (w / h < rt) { const nw = h * rt; x0 -= (nw - w) / 2; w = nw; } else { const nh = w / rt; y0 -= (nh - h) / 2; h = nh; }
       if (w <= iw) x0 = Math.max(0, Math.min(iw - w, x0)); if (h <= ih) y0 = Math.max(0, Math.min(ih - h, y0));
       const s = Wf / w, V = vue || { s: 1, x: 0, y: 0 }, X = (la, lo) => { const p = P(la, lo); return [((p[0] - x0) * s + ml) * V.s + V.x, ((p[1] - y0) * s + mt) * V.s + V.y]; }, f = n => n.toFixed(1);
-      if (lim) lim.current = { L0: ml - x0 * s, T0: mt - y0 * s, IW: iw * s, IH: ih * s, W: Wd, H: Hh };
+      if (lim) lim.current = { L0: ml - x0 * s, T0: mt - y0 * s, IW: iw * s, IH: ih * s, W: Wd, H: Hh, NW: iw };
       const cur = X(a.la, a.lo), r = petit ? 7 : 10, sud = a.la < 0 ? -1 : 1, cc = a.couleur || coulCat(a.cat);
       const spir = [0, 180].map(s0 => Array.from({ length: 12 }, (_, k) => { const an = (s0 + sud * k * 9) * RAD, rr = r * (1 + k * .09); return `${k ? 'L' : 'M'}${f(cur[0] + rr * Math.cos(an))} ${f(cur[1] - rr * Math.sin(an))}`; }).join(''));
       const prv = [[a.la, a.lo], ...prevu].map(p => X(p[0], p[1])), path = prv.map((p, k) => `${k ? 'L' : 'M'}${f(p[0])} ${f(p[1])}`).join('');
@@ -244,7 +256,7 @@
           <path d=${path} fill="none" stroke="#fff" stroke-width=${petit ? 1.8 : 2.2} stroke-dasharray="5 5" stroke-opacity=".95"/>
           ${prevu.map((p, k) => { const q = prv[k + 1], c = ok(p[2]) && p[3] != null; return html`<circle cx=${f(q[0])} cy=${f(q[1])} r=${c ? (petit ? 3.2 : 4) + (petit ? .6 : .8) * Math.max(0, p[3] + 1) : petit ? 2.6 : 3.4} fill=${c ? coulCat(p[3]) : '#1F416E'} stroke="#fff" stroke-width=${c ? 1.3 : 1.4}/>`; })}
           <circle cx=${f(cur[0])} cy=${f(cur[1])} r=${r * 1.9} fill="#fff" fill-opacity=".16"/>
-          ${spir.map(d => html`<path d=${d} fill="none" stroke=${cc} stroke-width=${petit ? 2.4 : 3} stroke-linecap="round"/>`)}
+          <g class=${a.la < 0 ? 'cy3-rs' : 'cy3-rn'} style=${`--p:${periode(a.cat)}s;transform-origin:${f(cur[0])}px ${f(cur[1])}px`}>${bras(cur[0], cur[1], r, a.la < 0).map(d => html`<path d=${d} fill="none" stroke=${cc} stroke-width=${petit ? 2.4 : 3} stroke-linecap="round"/>`)}</g>
           <circle cx=${f(cur[0])} cy=${f(cur[1])} r=${r} fill=${cc} stroke="#fff" stroke-width="2"/>
           ${eti.map(l => html`<text x=${f(l.x)} y=${f(l.y)} text-anchor=${l.ancre} font-size=${l.f} font-weight=${l.k === 'n' ? 700 : l.k === 'j' ? 600 : 500} fill=${l.k === 'j' ? '#DCE6F5' : '#fff'} paint-order="stroke" stroke="#0E1A33" stroke-width=${l.k === 'n' ? 4 : 3} stroke-linejoin="round">${l.t}</text>`)}
         </svg>`;
@@ -264,9 +276,14 @@
   //   une fois zoomé, un doigt déplace la carte dans tous les sens (touch-action: none) ; la page défile toujours depuis le titre et la fiche, et « Vue d'ensemble » revient au départ
   // ordinateur : glisser à la souris, Ctrl + molette ou pincement du pavé tactile pour zoomer (la molette seule fait défiler la page), boutons − et +
   // double toucher ou double clic : zoom ×2 à cet endroit
+  // place vraiment libre sur la carte, mesurée sur les éléments posés dessus (titre et réponse, fiche à droite, outils, ruban, bandeau, tiroir) : [x0, y0, x1, y1] en px de la carte
+  const libreDe = el => { if (!el) return null; const r = el.getBoundingClientRect(); if (!r.width) return null; const q = s => [...el.querySelectorAll(s)].map(e => e.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
+    const top = q(':scope > [class$="-top"]'), cote = q(':scope > aside'), bas = q(':scope > [class$="-ou"], :scope > [class$="-sb"], :scope > [class$="-bas"]'), nx = el.nextElementSibling, sui = nx && nx.getBoundingClientRect();
+    const y0 = Math.max(0, ...top.map(b => b.bottom - r.top)) + 10, x1 = Math.min(r.width, ...cote.map(b => b.left - r.left)) - 14, y1 = Math.min(r.height, ...bas.map(b => b.top - r.top), sui && sui.top < r.bottom ? sui.top - r.top : r.height) - 10;
+    return [10, Math.round(y0), Math.round(x1), Math.round(y1)]; };
   const PINCE = 'emb-cy-pince';   // déjà zoomé une fois : l'aide « Pincez pour zoomer » ne revient plus
   const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
-  function Geste({ v0, borne, mob, rendu, outils }) {
+  function Geste({ v0, borne, mob, rendu, outils, extra }) {
     const { useRef } = E, [v, setV] = useState(() => borne(v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
     const pose = (n, net) => { const b = borne(n), g = G.current; vr.current = b; if (net) { cancelAnimationFrame(g.raf); g.raf = 0; setV(b); return; } if (!g.raf) g.raf = requestAnimationFrame(() => { g.raf = 0; setV(vr.current); }); };
     const zoomA = (f, px, py, net) => { const a = vr.current, s = borne({ ...a, s: a.s * f }).s; pose({ s, x: px - (px - a.x) * s / a.s, y: py - (py - a.y) * s / a.s }, net); };
@@ -302,7 +319,7 @@
     const r0 = () => { const r = el.current.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
     const bt = (lab, d, f) => html`<button type="button" class="cy3-ob" aria-label=${lab} title=${lab} onClick=${f}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d=${d}/></svg></button>`;
     return html`<div class="cy3-ge" ref=${el} style=${`touch-action:${zoome ? 'none' : 'pan-y'}`} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onLostPointerCapture=${up}>${rendu(v)}</div>
-      <div class="cy3-ou" style=${outils}>${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
+      <div class="cy3-ou" style=${outils}>${extra}${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
         ${libre ? html`<button type="button" class="cy3-ens" onClick=${() => pose(v0, true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vue d’ensemble</button>`
           : mob && !deja && html`<span class="cy3-ai">Pincez pour zoomer</span>`}</div>
       ${aide && html`<div class="cy3-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
@@ -310,6 +327,10 @@
 
   return function Cyclones() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [bk, setBk] = useState(null), [noms, setNoms] = useState(true), [comp, setComp] = useState(null), [sel, setSel] = useState(null), [vue, setVue] = useState(null), limZ = E.useRef(null);
+    // noms des systèmes récemment terminés (« Kaani, sans nouvelles depuis… ») : masqués par défaut, choix mémorisé ; les cyclones en cours gardent toujours nom et catégorie
+    const [lib, setLib] = useState(null), refMap = E.useRef(null);
+    useEffect(() => { const L = libreDe(refMap.current); if (L && L[3] - L[1] > 80 && (!lib || L.some((x, i) => Math.abs(x - lib[i]) > 6))) setLib(L); });
+    const [recN, setRecN0] = useState(() => { try { return localStorage.getItem('emb-cy-recents') === '1'; } catch (e) { return false; } }), setRecN = v => { setRecN0(v); try { localStorage.setItem('emb-cy-recents', v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     useEffect(() => { css(); const t0 = document.title; document.title = 'Cyclones tropicaux · Embellie'; document.body.classList.add('ocean'); E.charge('cyclones').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     if (err) return html`<main class="stp"><p class="oc-err">Les données des cyclones ne se chargent pas. Reviens dans un moment.</p></main>`;
     if (!J) return html`<main class="stp"><p class="oc-err">Chargement des cyclones…</p></main>`;
@@ -401,7 +422,20 @@
     const zoomer = a => { setSel(a.id); setVue(a.id); };
     // vue monde : la carte fait le tour de la Terre (image répétée, décalage ramené dans [-largeur, 0[) ; zoom de 1 à 4 ; à la verticale, une fois zoomé,
     // on peut amener sous les yeux ce qui était caché par le titre ou le ruban
-    const bMonde = n => { const s = E.cl(n.s, 1, 4), W = iw * s, k = E.cl((s - 1) * 2, 0, 1), x = ((n.x % W) + W) % W - W; return { s, x, y: E.cl(n.y, Math.min(0, Hm - Hm * s) - mg[2] * k, mg[0] * k) }; };
+    // carte du monde sans trajectoires (carte_nu, 2 800 px) et sa version fine pour le zoom (carte_nu_z, 5 600 px) quand le calcul les fournit : trajectoires et symboles redessinés en vecteur ;
+    // zoom net : jusqu'à 1,25 px d'écran par px de la plus fine des cartes disponibles
+    const NU = !!(M.carte_nu && M.taille_nu), rZ = NU ? (M.taille_nu_z || M.taille_nu) : rM, sMaxM = E.cl(1.25 * rZ[0] / iw, 1, 4);
+    // cadrage de départ (ordinateur, vue monde) : tous les systèmes en cours dans la place vraiment libre (mesurée), en dézoomant jusqu'à ×0,5 s'il le faut ;
+    // téléphone : trop étroit pour deux bassins, la carte reste centrée sur le système de la fiche (les boutons des systèmes y mènent)
+    let fitM = null; const PA = ACT.filter(a => ok(a.x) && ok(a.y));
+    if (!mob && lib && PA.length) { const xs2 = PA.map(a => a.x).sort((p, q) => p - q); let best = [0, xs2[0]];
+      if (xs2.length > 1) { best = null; xs2.forEach((x0, i) => { const fin2 = xs2[(i + xs2.length - 1) % xs2.length] + (i ? 1 : 0), sp = fin2 - x0; if (!best || sp < best[0]) best = [sp, x0 + sp / 2]; }); }
+      const y0s = Math.min(...PA.map(a => a.y)), y1s = Math.max(...PA.map(a => a.y)), fw = lib[2] - lib[0] - 200, fh = lib[3] - lib[1] - 70;
+      const s0 = E.cl(Math.min(1, best[0] > 0 ? fw / (best[0] * iw) : 1, y1s > y0s ? fh / ((y1s - y0s) * Hm) : 1), .5, 1);
+      fitM = { s: s0, x: Math.round((lib[0] + lib[2]) / 2 - (best[1] % 1) * iw * s0 - iw * s0), y: Math.round((lib[1] + lib[3]) / 2 - (y0s + y1s) / 2 * Hm * s0) }; }
+    const sMinM = fitM ? fitM.s : 1;
+    const bMonde = n => { const s = E.cl(n.s, sMinM, sMaxM), W = iw * s, k = E.cl((s - 1) * 2, 0, 1), x = ((n.x % W) + W) % W - W;
+      return { s, x, y: s < 1 ? E.cl(n.y, Math.min(0, Hm - Hm * s - mg[2]), Math.max(0, Hm - Hm * s)) : E.cl(n.y, Math.min(0, Hm - Hm * s) - mg[2] * k, mg[0] * k) }; };
     // étiquettes des repères : à droite, à gauche, dessous ou dessus, là où elles ne touchent ni une autre étiquette ni un autre repère ; sinon sans le détail, sinon rien (le point reste)
     const placeEti = L => { const pris = L.map(l => [l.x - 10, l.y - 10, l.x + 10, l.y + 10, l]), lw = t => t.length * 7.1 + 18, H2 = 12, res = new Map();
       for (const l of L) { let ok2 = null;
@@ -413,24 +447,40 @@
           if (ok2) break; }
         res.set(l, ok2); }
       return res; };
+    // trajectoires sur la carte du monde, en vecteur (nettes à tous les zooms) : chemin parcouru coloré par la force, trajectoire prévue en pointillés, points prévus (force prévue), cône
+    const bbM = M.bbox || [-180, -50, 180, 55], fxM = lo => (lo - bbM[0]) / (bbM[2] - bbM[0]), fyM = la => (bbM[3] - la) / (bbM[3] - bbM[1]);
+    const traces = (X, Y, n) => ACT.filter(a => ok(a.la) && ok(a.x)).map(a => { let l0 = null; const dr = p => { let lo = p[1]; if (l0 != null) { while (lo - l0 > 180) lo -= 360; while (lo - l0 < -180) lo += 360; } l0 = lo; return [p[0], lo, p[2], p[3]]; };
+      const passe = (a.passe || []).filter(p => ok(p[0])), prevu = (a.prevu || []).filter(p => ok(p[0])), tout = [...passe, [a.la, a.lo, a.vent_kmh, a.cat], ...prevu].map(dr), ic = passe.length;
+      const dx = a.x - fxM(tout[ic][1]), P = p => [X(n + fxM(p[1]) + dx), Y(fyM(p[0]))], f = v => v.toFixed(1), Q = tout.map(P), cc = a.couleur || coulCat(a.cat);
+      let l1 = null; const cone = Array.isArray(a.cone_geo) && a.cone_geo.length > 2 ? a.cone_geo.map((p, k) => { let lo = p[1]; if (l1 == null) { lo = tout[ic][1] + ((lo - tout[ic][1] + 540) % 360 - 180); } else { while (lo - l1 > 180) lo -= 360; while (lo - l1 < -180) lo += 360; } l1 = lo; const q = P([p[0], lo]); return `${k ? 'L' : 'M'}${f(q[0])} ${f(q[1])}`; }).join('') + 'Z' : null;
+      return html`<g key=${n + a.id}>${cone && html`<path d=${cone} fill="#fff" fill-opacity=".14" stroke="#fff" stroke-opacity=".5" stroke-width="1"/>`}
+        ${Q.slice(1, ic + 1).map((q, k) => html`<line x1=${f(Q[k][0])} y1=${f(Q[k][1])} x2=${f(q[0])} y2=${f(q[1])} stroke=${ok(tout[k + 1][3]) ? coulCat(tout[k + 1][3]) : '#B8C4D6'} stroke-width="3.5" stroke-linecap="round"/>`)}
+        ${Q.slice(0, ic).filter((_, k) => k % 2 === 0).map((q, k) => html`<circle cx=${f(q[0])} cy=${f(q[1])} r="2.6" fill=${ok(tout[k * 2][3]) ? coulCat(tout[k * 2][3]) : '#B8C4D6'}/>`)}
+        ${prevu.length > 0 && html`<path d=${Q.slice(ic).map((q, k) => `${k ? 'L' : 'M'}${f(q[0])} ${f(q[1])}`).join('')} fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="5 5" stroke-opacity=".9"/>`}
+        ${Q.slice(ic + 1).map((q, k) => { const p = tout[ic + 1 + k], c = ok(p[2]) && p[3] != null; return html`<circle cx=${f(q[0])} cy=${f(q[1])} r=${c ? 3.2 + .7 * Math.max(0, p[3] + 1) : 3} fill=${c ? coulCat(p[3]) : 'none'} stroke="#fff" stroke-width="1.3"/>`; })}</g>`; });
     const mondeV = V => { const W = iw * V.s, Hs = Hm * V.s, X = x => V.x + x * W, Y = y => V.y + y * Hs, dans = x => x > -60 && x < Wv + 60;
       const L = [];
       [0, 1, 2].forEach(n => { ACT.filter(a => ok(a.x) && ok(a.y)).forEach(a => { const x = X(n + a.x); if (dans(x)) L.push({ a, x, y: Y(a.y), t: `${a.nom} ${catCourt(a)}`, c: a.nom, n }); });
         REC.filter(r => ok(r.x) && ok(r.y)).forEach(r => { const x = X(n + r.x); if (dans(x)) L.push({ r, x, y: Y(r.y), t: `${r.nom} ${r.raison === 'silence' ? `sans nouvelles depuis ${jourC(r.fin)}` : `terminé · ${jourC(r.fin)}`}`, c: r.nom, n }); }); });
-      const pl = placeEti(L), pos = c => ({ d: 'left:24px;top:50%;transform:translateY(-50%)', g: 'left:auto;right:24px;top:50%;transform:translateY(-50%)', b: 'left:50%;top:24px;transform:translateX(-50%)', h: 'left:50%;bottom:24px;transform:translateX(-50%)' })[c];
+      const pl = placeEti(recN ? L : L.filter(l => !l.r)), pos = c => ({ d: 'left:24px;top:50%;transform:translateY(-50%)', g: 'left:auto;right:24px;top:50%;transform:translateY(-50%)', b: 'left:50%;top:24px;transform:translateX(-50%)', h: 'left:50%;bottom:24px;transform:translateX(-50%)' })[c];
       const eti = (l, nom, det) => { const p2 = pl.get(l); return p2 && html`<span style=${pos(p2.c)}>${nom}${!p2.court && html` <em>${det}</em>`}</span>`; };
-      return html`<div class="cy2-ws">${[0, 1, 2].map(n => html`<img src=${url(M.carte_hd || M.carte)} alt=${n ? '' : 'Carte du monde des cyclones en cours'} draggable="false" style=${`left:${(X(n)).toFixed(1)}px;top:${V.y.toFixed(1)}px;width:${W.toFixed(1)}px;height:${Hs.toFixed(1)}px`}/>`)}
+      const fin = NU && M.carte_nu_z && W > 1.25 * M.taille_nu[0], vis = n => X(n) < Wv + 40 && X(n + 1) > -40;
+      return html`<div class="cy2-ws">${[0, 1, 2].map(n => html`<img src=${url(NU ? M.carte_nu : M.carte_hd || M.carte)} alt=${n ? '' : 'Carte du monde des cyclones en cours'} draggable="false" style=${`left:${(X(n)).toFixed(1)}px;top:${V.y.toFixed(1)}px;width:${W.toFixed(1)}px;height:${Hs.toFixed(1)}px`}/>`)}
+        ${fin && [0, 1, 2].filter(vis).map(n => html`<img key=${'z' + n} src=${url(M.carte_nu_z)} alt="" draggable="false" style=${`left:${(X(n)).toFixed(1)}px;top:${V.y.toFixed(1)}px;width:${W.toFixed(1)}px;height:${Hs.toFixed(1)}px`}/>`)}
+        ${NU && html`<svg width=${Wv} height=${Hm} style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true">${[0, 1, 2].filter(vis).map(n => traces(X, Y, n))}</svg>`}
         ${L.filter(l => l.r).map(l => html`<span class="cy3-rk" key=${'r' + l.n + l.r.nom} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}><i></i>${eti(l, l.r.nom, l.r.raison === 'silence' ? `sans nouvelles depuis ${jourC(l.r.fin)}` : `terminé · ${jourC(l.r.fin)}`)}</span>`)}
-        ${L.filter(l => l.a).map(l => html`<button type="button" class="cy2-mk" key=${'a' + l.n + l.a.id} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`} onClick=${() => zoomer(l.a)} aria-label=${`${l.a.nom}, ${catLong(l.a)} : zoomer`}><i style=${`background:${l.a.couleur || coulCat(l.a.cat)}`}></i>${eti(l, l.a.nom, catCourt(l.a))}</button>`)}</div>`; };
+        ${L.filter(l => l.a).map(l => html`<button type="button" class=${'cy2-mk' + (NU ? ' cy3-mv' : '')} key=${'a' + l.n + l.a.id} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`} onClick=${() => zoomer(l.a)} aria-label=${`${l.a.nom}, ${catLong(l.a)} : zoomer`}><i style=${`background:${l.a.couleur || coulCat(l.a.cat)}`}></i>${NU && html`<${Symbole} a=${l.a}/>`}${eti(l, l.a.nom, catCourt(l.a))}</button>`)}</div>`; };
     // vue d'un système : carte zoomée (ZoomCarte), qu'on peut agrandir, réduire jusqu'à voir toute l'image et déplacer dans les limites de l'image
-    const bZoom = n => { const l = limZ.current; if (!l || !l.IW) return n; const sMin = Math.min(1, Math.max(l.W / l.IW, l.H / l.IH, .3)), s = E.cl(n.s, sMin, 6);
+    // zoom net : jusqu'à 1,25 px d'écran par px de la carte zoomée du calcul (trajectoires et noms, dessinés en vecteur, restent nets)
+    const bZoom = n => { const l = limZ.current; if (!l || !l.IW) return n; const sMin = Math.min(1, Math.max(l.W / l.IW, l.H / l.IH, .3)), s = E.cl(n.s, sMin, E.cl(1.25 * (l.NW || l.IW) / l.IW, 1, 6));
       let ax = l.W - (l.L0 + l.IW) * s - mg[1], bx = -l.L0 * s + mg[3], ay = l.H - (l.T0 + l.IH) * s - mg[2], by = -l.T0 * s + mg[0];
       if (s <= 1.001) { ax = Math.min(ax, 0); bx = Math.max(bx, 0); ay = Math.min(ay, 0); by = Math.max(by, 0); }   // la vue de départ reste toujours permise
       return { s, x: E.cl(n.x, Math.min(ax, bx), Math.max(ax, bx)), y: E.cl(n.y, Math.min(ay, by), Math.max(ay, by)) }; };
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:68px`;
     const carte = vb ? html`<${Geste} key=${'z' + vb.id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${bZoom} mob=${mob} outils=${outils}
         rendu=${V => html`<${ZoomCarte} a=${vb} J=${J} url=${url} H=${Hm} legende=${false} vue=${V} lim=${limZ} zone=${mob ? [hautT + 4, Hm - TIROIR - RUB - 14] : [2, Hm - 58]} marge=${mob ? [hautT + 14, 12, TIROIR + RUB + 26, 12] : [hautT + 10, 440, 56, 40]}/>`}/>`
-      : html`<${Geste} key=${'m' + dec + Hm + Wv} v0=${{ s: 1, x: -dec, y: 0 }} borne=${bMonde} mob=${mob} outils=${outils} rendu=${mondeV}/>`;
+      : html`<${Geste} key=${'m' + dec + Hm + Wv + (fitM ? [fitM.s.toFixed(3), fitM.x, fitM.y].join(',') : '')} v0=${fitM || { s: 1, x: -dec, y: 0 }} borne=${bMonde} mob=${mob} outils=${outils} rendu=${mondeV}
+          extra=${REC.some(r => ok(r.x)) && html`<button type="button" class="cy3-ens cy3-tg" role="switch" aria-checked=${recN} title=${recN ? 'Masquer les noms des systèmes terminés' : 'Afficher les noms des systèmes récemment terminés'} onClick=${() => setRecN(!recN)}>Récents</button>`}/>`;
     const sw = (ACT.length > 0) && html`<div class="cy3-sw" role="group" aria-label="Choisir la vue"><button type="button" aria-pressed=${!vb} onClick=${() => setVue('monde')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Monde</button>${ACT.map(a => html`<button type="button" aria-pressed=${vb === a} onClick=${() => zoomer(a)}><i style=${`background:${a.couleur || coulCat(a.cat)}`}></i>${a.nom}<em>${catCourt(a)}</em></button>`)}</div>`;
     const pj = paris(Date.parse(J.date + 'T12:00:00Z'));
     const titre = html`<div class="cy3-ti"><h1>Cyclones tropicaux</h1><p>${mob ? `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOISC[pj.m] || pj.m}` : `Ouragans, typhons et cyclones dans le monde entier · suivi du ${dateL(J.date)}`}</p></div>`;
@@ -443,13 +493,13 @@
     const fiche = fa ? html`<${Fiche} a=${fa} J=${J} lab=${vb ? 'Système sélectionné' : labCur(fa)} now=${now}/>` : Calme();
     const haut = mob ? html`<section class=${'cy3 cy3-m cy3-h' + HAUT} style=${`margin-top:-16px`}>
         ${HAUT === 2 && html`<div class="cy3-bd">${titre}${verdict}</div>`}
-        <div class="cy3-map" style=${`height:${Hm}px`}>${carte}
+        <div class="cy3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}
           ${HAUT === 1 && html`<div class="cy3-gr"></div><div class="cy3-top">${titre}${verdict}</div>`}
           <div class="cy3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
         <div class="cy2-ti" style=${`margin-top:-${TIROIR}px`}>${fiche}${ACT.length > 0 && html`<p class="cy3-lgm">${vb ? `Sur la carte : trait, chemin parcouru (couleur = force) · points, force prévue · pointillés, trajectoire prévue${vb.cone ? ' · voile, cône où le centre devrait passer' : ''}.` : 'Sur la carte : touchez un système pour zoomer sur sa trajectoire · points colorés, force prévue.'}</p>`}</div></section>`
       : html`<section class=${'cy3 cy3-d cy3-h' + HAUT} style="margin-top:-22px">
         ${HAUT === 2 && html`<div class="cy3-bd" style=${`height:${bandeau}px`}><div class="cy3-in">${titre}<div class="cy3-bdr">${verdict}</div></div></div>`}
-        <div class="cy3-map" style=${`height:${Hm}px`}>${carte}
+        <div class="cy3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}
           ${HAUT === 1 && html`<div class="cy3-gr"></div>`}
           <div class="cy3-top">${HAUT === 1 && html`${titre}${verdict}`}${sw}</div>
           <aside class="cy2-pn">${fiche}</aside>${band}</div></section>`;
