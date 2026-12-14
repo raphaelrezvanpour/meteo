@@ -1056,8 +1056,30 @@ const ALR_API = window.ALR_API || (/(^|\.)embelliemeteo\.com$/.test(location.hos
   // le service worker de cette page (déjà là, sinon on l'enregistre), prêt à recevoir
   alrSW = () => navigator.serviceWorker.getRegistration().then(r => r || navigator.serviceWorker.register(ALR_SW)).then(() => Promise.race([navigator.serviceWorker.ready, new Promise((_, ko) => setTimeout(() => ko(new Error('service worker')), 1e4))])),
   alrVille = c => ({ id: c.id, n: c.n, la: c.la, lo: c.lo, dep: DEP(c) }), alrRegl = a => Object.fromEntries(ALR.map(x => [x[0], a[x[0]] || 0]));
+/* alerte « Neige à Noël » (page #noel) : une ville réservée à cette alerte (t: ['noel']) s'ajoute à l'abonnement de l'appareil, sans changer
+   la ville ni les autres alertes choisies sur la page Alertes ; réglage noel : 1 = dès 30 %, 2 = dès 60 %. Gardée sous « alertes-noel ». */
+const alrNoel = () => mem('alertes-noel', null),
+  alrAvecNoel = v => { const n = alrNoel(); return n && n.v && n.v.id !== v.id ? [v, n.v] : n && n.v && n.v.id === v.id ? [{ ...v, t: undefined }] : [v]; },
+  alrReglN = a => { const n = alrNoel(); return { ...alrRegl(a), noel: n ? n.niveau || 0 : 0 }; };
 let ALR_CLE = null;   // clé publique VAPID du service (GET /api/alertes)
 const alrCle = () => ALR_CLE ? Promise.resolve(ALR_CLE) : fetch(ALR_API, { cache: 'no-store' }).then(r => { if (!r.ok) throw Object.assign(new Error('alertes ' + r.status), { st: r.status }); return r.json(); }).then(j => (ALR_CLE = j.cle));
+// depuis la page #noel : demande l'autorisation, s'abonne si besoin, ajoute la ville de Noël ; renvoie la phrase à afficher (ou lève une erreur lisible)
+async function alerteNoel(v, niveau) {
+  const e = await alrEtat();
+  if (e === 'ios') throw new Error('Sur iPhone : ajoute d’abord Embellie à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil »), ouvre-la depuis son icône et reviens ici.');
+  if (e === 'vieux' || e === 'non') throw new Error('Ce navigateur ne sait pas recevoir de notifications. Essaie avec Chrome, Firefox, Edge ou Safari à jour.');
+  if (e === 'refuse') throw new Error('Les notifications d’Embellie sont bloquées dans ce navigateur : autorise-les dans ses réglages.');
+  const cle = await alrCle().catch(() => { throw new Error('Les alertes ouvrent très bientôt.'); });
+  if (await Notification.requestPermission() !== 'granted') throw new Error('Sans ton autorisation, on ne peut pas te prévenir.');
+  const reg = await alrSW(), k = alrOct(cle); let s = await reg.pushManager.getSubscription();
+  if (s && s.options && s.options.applicationServerKey && new Uint8Array(s.options.applicationServerKey).join() !== k.join()) { await s.unsubscribe().catch(() => {}); s = null; }
+  if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k });
+  const actif = mem('alertes-actif', null) === s.endpoint, vb = actif ? mem('alertes-ville', null) : null, vn = { ...v, t: ['noel'] };
+  keep('alertes-noel', { v: vn, niveau });
+  const villes = vb ? alrAvecNoel(vb) : [vn], reglages = actif ? alrReglN(mem('alertes', { pluie: 1, vigi: 1 })) : { ...alrRegl({}), noel: niveau };
+  await alrPost({ action: 'abonner', abonnement: s.toJSON(), villes, reglages, origine: location.origin });
+  return `C’est noté : on te prévient si la neige devient ${niveau === 2 ? 'probable (60 %)' : 'possible (30 %)'} à ${v.n}.`;
+}
 // état de départ : ios (à installer d'abord), vieux (iOS trop ancien), non (navigateur sans push), refuse, pret, actif
 async function alrEtat() {
   if (IOS && !APPLI()) return 'ios';
@@ -1089,7 +1111,7 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
   up = (k, v) => { const n = { ...a, [k]: v }; setA(n); keep('alertes', n); if (v) setLast(k); }, ex = ALR.find(x => x[0] === last && a[last]) || ALR.find(x => a[x[0]]);
   // état au chargement ; la clé du service est demandée d'avance (le clic « Activer » doit aller droit à la demande d'autorisation, exigence de Safari)
   useEffect(() => { let fini = false; alrEtat().then(s => { if (fini) return; if (s !== 'pret' && s !== 'actif') return setE(s);
-    Promise.all([alrCle(), alrSW()]).then(([, reg]) => { if (fini) return; setE(s); if (s === 'actif') reg.pushManager.getSubscription().then(x => x && alrPost({ action: 'abonner', abonnement: x.toJSON(), villes: [v], reglages: alrRegl(a), origine: location.origin })).catch(() => {}); }).catch(x => !fini && setE(x && x.st === 503 || x && x.st === 404 || (x instanceof TypeError) ? 'bientot' : s)); }).catch(() => !fini && setE('non')); return () => { fini = true; }; }, []);
+    Promise.all([alrCle(), alrSW()]).then(([, reg]) => { if (fini) return; setE(s); if (s === 'actif') reg.pushManager.getSubscription().then(x => x && alrPost({ action: 'abonner', abonnement: x.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin })).catch(() => {}); }).catch(x => !fini && setE(x && x.st === 503 || x && x.st === 404 || (x instanceof TypeError) ? 'bientot' : s)); }).catch(() => !fini && setE('non')); return () => { fini = true; }; }, []);
   const act = () => { if (!ALR_CLE) return setE('bientot'); setE('attente');
     // demande d'autorisation en tout premier, dans le geste du clic
     Notification.requestPermission().then(async p => { if (p !== 'granted') return setE(p === 'denied' ? 'refuse' : 'pret');
@@ -1097,12 +1119,12 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
       // abonnement d'une ancienne clé : on le remplace
       if (s && s.options && s.options.applicationServerKey && new Uint8Array(s.options.applicationServerKey).join() !== cle.join()) { await s.unsubscribe().catch(() => {}); s = null; }
       if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cle });
-      await alrPost({ action: 'abonner', abonnement: s.toJSON(), villes: [v], reglages: alrRegl(a), origine: location.origin });
+      await alrPost({ action: 'abonner', abonnement: s.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin });
       keep('alertes-actif', s.endpoint); keep('alertes-ville', v); prem.current = true; setSync(0); setE('actif'); }).catch(x => { console.warn('alertes :', x); setE(x && x.st === 503 ? 'bientot' : 'erreur'); }); };
   const desact = () => navigator.serviceWorker.getRegistration().then(r => r && r.pushManager.getSubscription()).then(s => { keep('alertes-actif', null); setE('pret'); if (!s) return; const ep = s.endpoint; return s.unsubscribe().catch(() => {}).then(() => alrPost({ action: 'desabonner', endpoint: ep })); }).catch(x => console.warn('alertes :', x));
   // alertes actives : chaque changement de ville ou de réglage est envoyé au service (un instant après le dernier)
   useEffect(() => { if (e !== 'actif') return; if (prem.current) { prem.current = false; return; } setSync(1);
-    const t = setTimeout(() => navigator.serviceWorker.getRegistration().then(r => r && r.pushManager.getSubscription()).then(s => { if (!s) { keep('alertes-actif', null); setE('pret'); return; } return alrPost({ action: 'abonner', abonnement: s.toJSON(), villes: [v], reglages: alrRegl(a), origine: location.origin }).then(() => setSync(2)); }).catch(() => setSync(3)), 700);
+    const t = setTimeout(() => navigator.serviceWorker.getRegistration().then(r => r && r.pushManager.getSubscription()).then(s => { if (!s) { keep('alertes-actif', null); setE('pret'); return; } return alrPost({ action: 'abonner', abonnement: s.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin }).then(() => setSync(2)); }).catch(() => setSync(3)), 700);
     return () => clearTimeout(t); }, [e, v.id, JSON.stringify(a)]);
   const choisit = x => { if (!x) return; const o = alrVille(x); setV(o); keep('alertes-ville', o); }, andro = /Android/.test(navigator.userAgent) && !APPLI();
   return html`<main class="pg"><h1>Préviens‑moi seulement quand ça compte</h1><p class="in">Choisis ta ville et ce qui t’intéresse. Le reste du temps, silence.</p>
@@ -1512,7 +1534,7 @@ const Sept7 = Tab7J;
 
 // navigation : cartes météo et pages de suivi, rangées par thème (titres seuls dans les menus)
 const SVI = { modele: 'M3 7c4-3 8 3 12 0s4-2 6-1M3 12c4-3 8 3 12 0s4-2 6-1M3 17c4-3 8 3 12 0s4-2 6-1', radar: 'M12 3.5c3.2 4.2 5.5 7.3 5.5 10a5.5 5.5 0 0 1-11 0c0-2.7 2.3-5.8 5.5-10z', vent: 'M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8',
-  temp: 'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z', neige: 'M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9', alerte: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+  temp: 'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z', sapin: 'M12 2l5 7h-3l5 7h-4l4 5H5l4-5H5l5-7H7zM12 21v2', neige: 'M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9', alerte: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
   tempete: 'M4 17a8 8 0 1 1 16 0M12 17l4-5', crue: 'M3 15c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 19c3 0 3-2 6-2s3 2 6 2 3-2 6-2M12 3v7M9 7l3 3 3-3',
   feu: 'M12 21c4 0 6-2.7 6-6 0-4-3-6-4-9-1 3-2 4-3.5 4C9 10 9 8 9 6c-2 2-3 5-3 9 0 3.3 2 6 6 6z', cyclone: 'M12 9.5C12 6 9 4 5 4M14.5 12C18 12 20 9 20 5M12 14.5c0 3.5 3 5.5 7 5.5M9.5 12C6 12 4 15 4 19M14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
   seisme: 'M2 12h4l2-6 3 12 3-9 2 3h6', ocean: 'M3 9c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 14c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 19c3 0 3-2 6-2s3 2 6 2 3-2 6-2',
@@ -1525,7 +1547,7 @@ const CARTES_M = [['radar', 'Pluie et radar', '#carte', 'ciel'], ['vent', 'Vent'
 // [thème, couleur, [[icône, titre, page]]]
 const SUIVIS = [['Risques et alertes', '#D9472B', [['alerte', 'Alertes pluie', 'alertes'], ['tempete', 'Tempêtes', 'tempete'], ['crue', 'Crues et rivières', 'crues'], ['feu', 'Feux de forêt', 'feux'], ['cyclone', 'Cyclones', 'cyclones'], ['seisme', 'Séismes et volcans', 'seismes']]],
   ['Mer', '#0E7C86', [['ocean', 'Température des océans', 'oceans'], ['vague', 'Vagues et houle', 'vagues'], ['maree', 'Marées', 'marees']]],
-  ['Glace et neige', '#5B8DC9', [['glace', 'Banquise', 'banquise'], ['neige', 'Enneigement', 'neige']]],
+  ['Glace et neige', '#5B8DC9', [['sapin', 'Neige à Noël', 'noel'], ['glace', 'Banquise', 'banquise'], ['neige', 'Enneigement', 'neige']]],
   ['Ciel et air', '#7B3FA0', [['aurore', 'Aurores', 'aurores'], ['lune', 'Ciel de nuit', 'ciel'], ['pollen', 'Pollens', 'pollens'], ['sable', 'Sable du Sahara', 'sable']]],
   ['Climat', '#C4561F', [['planete', 'Température de la planète', 'planete']]]];
 const SUIVI_IDS = SUIVIS.flatMap(g => g[2].map(i => i[2]));
@@ -1562,7 +1584,7 @@ const uneDatee = (t, d, passe, now = Date.now()) => { if (!t || !/^\d{4}-\d\d-\d
   return passe ? (hier ? 'Hier, ' : 'Le ' + jd + ', ') + passe : t + (hier ? ' (données d’hier)' : ' (données du ' + jd + ')'); };
 const UNE_DE = (id, j) => { try { if ((id === 'cyclones' || id === 'feux') && j.maj && Date.now() - Date.parse(j.maj) > 18 * 36e5) return null; const t = id === 'banquise' ? j.poles.N.une : id === 'neige' ? j.hemis.N.une : id === 'marees' || id === 'ciel' ? j.titre : j.une && j.une.titre;
   return t; } catch { return null; } };
-const UNE_ORDRE = ['crues', 'feux', 'cyclones', 'seismes', 'oceans', 'vagues', 'marees', 'banquise', 'neige', 'aurores', 'ciel', 'pollens', 'sable', 'planete'];
+const UNE_ORDRE = ['noel', 'crues', 'feux', 'cyclones', 'seismes', 'oceans', 'vagues', 'marees', 'banquise', 'neige', 'aurores', 'ciel', 'pollens', 'sable', 'planete'];
 /* jour.json des pages de suivi : UNE copie par page, partagée par la page elle-même, les nouvelles de l'accueil et le bas de la page ville
    (même fichier, même instant : la une ne peut plus dire « aucun cyclone » quand la page en montre trois). Relu au bout de 10 min, et à chaque
    ouverture d'une page de suivi ; quand le contenu change, l'évènement « emb-suivi » fait relire les nouvelles déjà affichées. */
@@ -1916,7 +1938,8 @@ const EMB = { friseM, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MA
   nuagesObs: (la, lo) => { const S = SATG, ag = S ? Date.now() - S.t : -1e9; if (!S || !(ag < 36e5 && ag > -6e5)) return null; const o = satAt(la, lo); if (!o) return null; const bas = S.gok ? Math.min(o.b, o.r) : null; return { t: S.t, c: bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1) }; },
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f,
   // page Montagne et ski (site/pages/montagne.js) : prévisions des stations suivies (montagne.json), bulletins d'avalanche (bra.json), mer de nuages
-  mont: { chargeMG, chargeBRA, MG: () => MG, BRA: () => BRA, BRAF: () => BRAF, massifDe, merJours, merSvg, merQuand, merTitre, merZ, AvListe, Av, AVN, AVC, AvRisque, m100, MFAV, Ic, ico, dkm, nz, mem, keep, go } };
+  mont: { chargeMG, chargeBRA, MG: () => MG, BRA: () => BRA, BRAF: () => BRAF, massifDe, merJours, merSvg, merQuand, merTitre, merZ, AvListe, Av, AVN, AVC, AvRisque, m100, MFAV, Ic, ico, dkm, nz, mem, keep, go },
+  alerteNoel };
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
 /* ---------- bandeau cookies (choix de Raph, comme sur Bande de rêveurs : traceur actif dès l'arrivée, refus possible) ----------
    Seul le chargeur de embelliemeteo.com (dépôt embellie, public/app/index.html) a un traceur : il charge le pixel Meta dès l'arrivée, SAUF si un refus
