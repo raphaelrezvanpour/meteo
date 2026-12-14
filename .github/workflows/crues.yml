@@ -31,7 +31,9 @@ jobs:
       - run: pip install -q numpy pillow requests
       - name: Reprendre la branche crues (cache des stations, statistiques, jours précédents)
         run: |
-          mkdir -p sortie_crues && (git fetch -q --depth 1 origin crues && git archive FETCH_HEAD | tar -x -C sortie_crues) || echo "première fois, pas encore de branche crues"
+          # essai : on repart de sa propre branche essai-crues-<branche> si elle existe (séries des passages précédents), sinon de crues
+          B=crues; [ "$CIBLE" != crues ] && git ls-remote --exit-code -q origin "$CIBLE" >/dev/null && B="$CIBLE"
+          mkdir -p sortie_crues && (git fetch -q --depth 1 origin "$B" && git archive FETCH_HEAD | tar -x -C sortie_crues) || echo "première fois, pas encore de branche $B"
           rm -rf sortie_crues/brut
       - run: python outils/crues.py 2>&1 | tee journal_crues.txt; exit ${PIPESTATUS[0]}
         shell: bash
