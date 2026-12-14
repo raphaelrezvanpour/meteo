@@ -2125,7 +2125,8 @@ const noelTexte = ({ ev, cle, J, loc, esc, top }) => { const N = cle === 'noel',
     return { v: 'commune', d: html`<strong>${QN} à ${n} :</strong> ${ch(p)} de chances pour l’instant`, m: html`<strong>${QN} :</strong> ${ch(p)} ${court(n) ? 'à ' + n : 'chez toi'}`, cta: 'Voir mes chances' };
   }
   if (esc && loc) { const v = clim ? fs(esc.p) : ch(esc.p);
-    return { v: 'evasion', d: html`<strong>${clim ? 'D’habitude, peu de neige' : 'Peu de chances de neige'} ${N ? 'à Noël' : 'au Nouvel An'} à ${n}…</strong> mais ${v} à ${esc.n}, à ${km(esc.d)} à vol d’oiseau`, m: html`<strong>${N ? 'Noël blanc' : 'Nouvel An'} :</strong> ${v} à ${esc.n}, ${km(esc.d)}`, cta: 'Où il neigera' }; }
+    return { v: 'evasion', d: html`<strong>${clim ? 'D’habitude, peu de neige' : 'Peu de chances de neige'} ${N ? 'à Noël' : 'au Nouvel An'} à ${n}…</strong> mais ${v} à ${esc.n}, à ${km(esc.d)} à vol d’oiseau`, m: (() => { const P = N ? 'Noël blanc' : 'Nouvel An', vt = clim ? `${Math.round(esc.p * 30 / 100)} fois sur 30` : `${esc.p} %`, L = [`${P} : ${vt} à ${esc.n}, ${km(esc.d)}`, `${P} : ${vt} à ${esc.n}`].map(x => x.length);   // tient en une ligne sur 390 px : on retire d'abord la distance, puis le préfixe
+        return L[0] <= 36 ? html`<strong>${P} :</strong> ${v} à ${esc.n}, ${km(esc.d)}` : L[1] <= 36 ? html`<strong>${P} :</strong> ${v} à ${esc.n}` : html`${v} à <strong>${esc.n}</strong>`; })(), cta: 'Où il neigera' }; }
   return { v: 'curiosite', d: html`<strong>${OU}</strong> ${top ? html`${clim ? 'D’habitude' : 'Jusqu’à'} ${clim ? fs(top.p) : ch(top.p)} à ${top.n} · ` : ''}les chances commune par commune`, m: html`<strong>${OU}</strong>`, cta: 'Voir la carte' }; };
 const pnSuivi = (quoi, P) => { try { if (window.fbq && CK.etat() !== 'non') window.fbq('trackCustom', quoi, { variante: P.v, etape: P.etape }); } catch (e) {} };
 function usePromoNoel({ c, ville, hash }) {
