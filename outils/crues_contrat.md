@@ -22,6 +22,7 @@ Essai sans toucher au site : workflow lancé depuis une autre branche que main (
 
  "vigilance": {                        // vigilance crues Vigicrues
    "carte": "vigilance.webp", "carte_hd": "vigilance_hd.webp",
+   "carte_nu": "vigilance_nu.webp", "carte_nu_hd": "vigilance_nu_hd.webp",   // même carte sans les grandes stations (points blancs) : la page les redessine si on active les repères
    "compte": {"vert": 230, "jaune": 3, "orange": 1, "rouge": 0},      // nombre de tronçons
    "niveau_max": "orange",
    "troncons": [{"nom": "Oise aval", "niv": 3, "couleur": "orange", "x": 0.52, "y": 0.20}],   // seulement jaune et plus, du plus grave au moins grave

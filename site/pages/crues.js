@@ -124,7 +124,7 @@
 .cr3-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.cr3-ge:active{cursor:grabbing}.cr3-ge img{position:absolute;max-width:none;-webkit-user-drag:none}.cr3-ge svg{position:absolute;left:0;top:0;display:block}
 .cr3-top{pointer-events:none}.cr3-top>*{pointer-events:auto}
 .cr3-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.cr3-ob,.cr3-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.cr3-ob{width:36px;padding:0}.cr3-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.cr3-ob:hover,.cr3-ens:hover{background:rgba(25,40,70,.92)}
+.cr3-ob{width:36px;padding:0}.cr3-rep[aria-checked=true]{background:#fff;color:#13224A}.cr3-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.cr3-ob:hover,.cr3-ens:hover{background:rgba(25,40,70,.92)}
 .cr3-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
 .cr3-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
 .cr3-d .cr3-lay{position:static;display:flex;gap:6px;flex-wrap:wrap}
@@ -210,7 +210,7 @@
 
   // la carte de la zone : départements, pays voisins, lacs et grandes rivières (Natural Earth), tronçons Vigicrues colorés, stations ; centrée sur la ville
   // vue = { s, x, y } (Geste) : un point p de la carte de départ est dessiné en p × s + (x, y) ; les étiquettes sont placées à l'écran, hors du titre, de la fiche et du ruban
-  function ZoneCarte({ Z, V, sel, setSel, W, H, marge, libre, mob, proches, R, vue, echelle = 'g' }) {
+  function ZoneCarte({ Z, V, sel, setSel, W, H, marge, libre, mob, proches, R, vue, echelle = 'g', noms = true }) {
     const [mt, mr, mb, ml] = marge, wv = Math.max(120, W - ml - mr), hv = Math.max(120, H - mt - mb), kx = Math.cos(V.la * Math.PI / 180);
     // échelle de départ : toutes les stations proches (30 km au plus) tiennent dans la partie libre de la carte
     const vide = !proches.length, ex = vide ? 32 : Math.max(R * .5, ...proches.map(p => Math.abs(p.lo - V.lo) * kx * 111.2)) * 1.12 + 1, ey = vide ? 32 : Math.max(R * .5, ...proches.map(p => Math.abs(p.la - V.la) * 111.2)) * 1.12 + 1;
@@ -235,7 +235,7 @@
     const km = [1, 2, 5, 10, 20, 50].find(k => k * s >= 60) || 50, ex0 = echelle === 'd' ? W - mr - 10 - km * s : ml + 6, ey0 = echelle === 'd' ? H - 64 : H - mb + 40;
     pris.push([ex0 - 4, ey0 - 22, ex0 + km * s + 4, ey0 + 6, 'e']);   // l'échelle
     essaie('v', vc[0], vc[1], [V.n], mob ? 15 : 16);
-    ordre.slice(0, 40).forEach(o => { const x = o.x, v = valSt(x), a = x.ten && !x.muet ? ' ' + TENA[x.ten] : '';
+    ordre.filter(o => noms || o.x.c === sel).slice(0, 40).forEach(o => { const x = o.x, v = valSt(x), a = x.ten && !x.muet ? ' ' + TENA[x.ten] : '';
       essaie(o, o.q[0], o.q[1], [`${coursEau(x)} ${v}${a}`, `${v}${a}`], x.c === sel ? 13 : 12); });
     const lb = [...place.entries()];
     return html`<svg width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`Carte des rivières autour de ${V.n} : tronçons de vigilance et stations de mesure`}>
@@ -262,7 +262,7 @@
   // double toucher ou double clic : zoom ×2 à cet endroit
   const PINCE = 'emb-cy-pince';   // déjà zoomé une fois : l'aide « Pincez pour zoomer » ne revient plus
   const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
-  function Geste({ v0, borne, mob, rendu, outils }) {
+  function Geste({ v0, borne, mob, rendu, outils, extra }) {
     const { useRef } = E, [v, setV] = useState(() => borne(v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
     const pose = (n, net) => { const b = borne(n), g = G.current; vr.current = b; if (net) { cancelAnimationFrame(g.raf); g.raf = 0; setV(b); return; } if (!g.raf) g.raf = requestAnimationFrame(() => { g.raf = 0; setV(vr.current); }); };
     const zoomA = (f, px, py, net) => { const a = vr.current, s = borne({ ...a, s: a.s * f }).s; pose({ s, x: px - (px - a.x) * s / a.s, y: py - (py - a.y) * s / a.s }, net); };
@@ -298,7 +298,7 @@
     const r0 = () => { const r = el.current.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
     const bt = (lab, d, f) => html`<button type="button" class="cr3-ob" aria-label=${lab} title=${lab} onClick=${f}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d=${d}/></svg></button>`;
     return html`<div class="cr3-ge" ref=${el} style=${`touch-action:${zoome ? 'none' : 'pan-y'}`} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onLostPointerCapture=${up}>${rendu(v)}</div>
-      <div class="cr3-ou" style=${outils}>${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
+      <div class="cr3-ou" style=${outils}>${extra}${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
         ${libre ? html`<button type="button" class="cr3-ens" onClick=${() => pose(v0, true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vue d’ensemble</button>`
           : mob && !deja && html`<span class="cr3-ai">Pincez pour zoomer</span>`}</div>
       ${aide && html`<div class="cr3-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
@@ -334,9 +334,21 @@
     </div>`;
   }
 
+  // repères de la carte (grandes stations de la carte de France, montées, noms des stations autour de la ville) : masqués par défaut, choix mémorisé
+  const REP = 'emb-crues-reperes';
+  const repLu = () => { try { return localStorage.getItem(REP) === '1'; } catch (e) { return false; } };
+  // place vraiment libre sur la carte, mesurée sur les éléments posés dessus (titre et réponse, fiche à droite, outils, ruban, bandeau, tiroir) : [x0, y0, x1, y1] en px de la carte
+  const libreDe = el => { if (!el) return null; const r = el.getBoundingClientRect(); if (!r.width) return null; const q = s => [...el.querySelectorAll(s)].map(e => e.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
+    const top = q(':scope > [class$="-top"]'), cote = q(':scope > aside'), bas = q(':scope > [class$="-ou"], :scope > [class$="-sb"], :scope > [class$="-bas"]'), nx = el.nextElementSibling, sui = nx && nx.getBoundingClientRect();
+    const y0 = Math.max(0, ...top.map(b => b.bottom - r.top)) + 10, x1 = Math.min(r.width, ...cote.map(b => b.left - r.left)) - 14, y1 = Math.min(r.height, ...bas.map(b => b.top - r.top), sui && sui.top < r.bottom ? sui.top - r.top : r.height) - 10;
+    return [10, Math.round(y0), Math.round(x1), Math.round(y1)]; };
+
   return function Crues() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [ck, setCk] = useState('vigilance'), [rid, setRid] = useState('seine-paris'), [deb, setDeb] = useState(false), [deb2, setDeb2] = useState(false);
     const [V] = useState(() => { try { const v = E.ville ? E.ville() : null; return v && v.la != null ? { ...v, n: v.nom || v.n } : null; } catch { return null; } }), [vue, setVue] = useState(null), [Z, setZ] = useState(null), [sel, setSel] = useState(null);
+    const [rep, setRep0] = useState(repLu), setRep = v => { setRep0(v); try { localStorage.setItem(REP, v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+    const [lib, setLib] = useState(null), refMap = useRef(null);
+    useEffect(() => { const L = libreDe(refMap.current); if (L && L[3] - L[1] > 80 && (!lib || L.some((x, i) => Math.abs(x - lib[i]) > 6))) setLib(L); });
     useEffect(() => { css(); const t0 = document.title; document.title = 'Crues et rivières · Embellie'; document.body.classList.add('ocean'); E.charge('crues').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     // les tuiles des stations autour de la ville (carrés de 1°) : seulement celles qui existent
     useEffect(() => { if (!J || !V) return; if (!Array.isArray(J.zones)) { setZ({ panne: true, s: [] }); return; } const zs = new Set(J.zones), cles = []; for (let a = Math.floor(V.la - .45); a <= Math.floor(V.la + .45); a++) for (let b = Math.floor(V.lo - .65); b <= Math.floor(V.lo + .65); b++) if (zs.has(`${a}_${b}`)) cles.push(`${a}_${b}`);
@@ -400,24 +412,30 @@
         res.set(l, o); }
       return res; };
     const posE = c => ({ d: 'left:15px;top:50%;transform:translateY(-50%)', g: 'left:auto;right:15px;top:50%;transform:translateY(-50%)', b: 'left:50%;top:15px;transform:translateX(-50%)', h: 'left:50%;bottom:15px;transform:translateX(-50%)' })[c];
+    const btRep = html`<button type="button" class="cr3-ens cr3-rep" role="switch" aria-checked=${rep} title=${rep ? 'Masquer les repères' : zone ? 'Afficher le nom de toutes les stations' : 'Afficher les grandes stations et les rivières qui montent'} onClick=${() => setRep(!rep)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>${zone ? 'Noms' : 'Stations'}</button>`;
     let carte;
     if (zone && Zp) {
       const bZone = n => { const s = E.cl(n.s, 1, 8); return { s, x: E.cl(n.x, Wv * (1 - s) - Wv * .5, Wv * .5), y: E.cl(n.y, Hm * (1 - s) - Hm * .5, Hm * .5) }; };
-      carte = html`<${Geste} key=${'z' + V.id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${bZone} mob=${mob} outils=${outils}
-        rendu=${vv => html`<${ZoneCarte} Z=${Zp} V=${V} sel=${S ? S.c : null} setSel=${setSel} W=${Wv} H=${Hm} mob=${mob} proches=${ordreP} R=${mob ? 8 : 10} marge=${mg} libre=${libres} vue=${vv} echelle=${mob ? 'g' : 'd'}/>`}/>`;
+      carte = html`<${Geste} key=${'z' + V.id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${bZone} mob=${mob} outils=${outils} extra=${btRep}
+        rendu=${vv => html`<${ZoneCarte} Z=${Zp} V=${V} sel=${S ? S.c : null} setSel=${setSel} W=${Wv} H=${Hm} mob=${mob} proches=${ordreP} R=${mob ? 8 : 10} marge=${mg} libre=${libres} vue=${vv} echelle=${mob ? 'g' : 'd'} noms=${rep}/>`}/>`;
     } else if (C.carte) {
       // la carte de France (image du calcul), posée dans la place libre ; repères (tronçons en couleur, montées, ville) avec étiquettes placées sans chevauchement
-      const top = mg[0], wa = Wv - mg[1] - mg[3], ha = Hm - mg[0] - mg[2], wi = Math.round(Math.min(wa, ha / ratio)), hi = Math.round(wi * ratio), li = Math.round(mg[3] + (wa - wi) / 2);
+      // la France entière dans la place vraiment libre (mesurée sur le titre, la fiche, les outils et le bandeau), sinon dans les marges prévues
+      const L0 = lib ? [lib[0], lib[1], lib[2], lib[3]] : [mg[3], mg[0], Wv - mg[1], Hm - mg[2]], wa = L0[2] - L0[0], ha = L0[3] - L0[1], wi = Math.round(Math.min(wa, ha / ratio)), hi = Math.round(wi * ratio), li = Math.round(L0[0] + (wa - wi) / 2), top = Math.round(L0[1] + (ha - hi) / 2);
       const bb = J.bbox || [-5.4, 41.2, 9.8, 51.25], vx = V ? (V.lo - bb[0]) / (bb[2] - bb[0]) : -1, vy = V ? (bb[3] - V.la) / (bb[3] - bb[1]) : -1;
       const mk = [...(zone && vx > 0 && vx < 1 && vy > 0 && vy < 1 ? [{ x: vx, y: vy, c: '#FFD45A', t: V.n, n: V.n }] : []),
-        ...(k === 'vigilance' && !zone ? [...(VG.troncons || []).filter(t => ok(t.x)).map(t => ({ x: t.x, y: t.y, c: NIVL[t.niv] || NIVL[2], t: `${t.nom} · ${NIVN[t.niv]}`, n: t.nom })), ...((J.montees || []).filter(m => m.dh24 >= .2).slice(0, 3).map(m => ({ x: m.x, y: m.y, c: '#6EA6E8', t: `${coursEau(m)} +${dn(m.dh24)} m en 24 h`, n: `+${dn(m.dh24)} m` })))] : [])];
-      const bFr = n => { const s = E.cl(n.s, 1, 5); let ax = Wv - (li + wi) * s - mg[1], bx = -li * s + mg[3], ay = Hm - (top + hi) * s - mg[2], by = -top * s + mg[0];
+        ...(k === 'vigilance' && !zone ? [...(VG.troncons || []).filter(t => ok(t.x)).map(t => ({ x: t.x, y: t.y, c: NIVL[t.niv] || NIVL[2], t: `${t.nom} · ${NIVN[t.niv]}`, n: t.nom })), ...(rep ? (J.montees || []).filter(m => m.dh24 >= .2).slice(0, 3).map(m => ({ x: m.x, y: m.y, c: '#6EA6E8', t: `${coursEau(m)} +${dn(m.dh24)} m en 24 h`, n: `+${dn(m.dh24)} m` })) : [])] : [])];
+      // vigilance : carte du calcul sans les grandes stations (carte_nu) quand elle existe ; les stations sont alors redessinées en vecteur, seulement si on les active
+      const nu = k === 'vigilance' && C.carte_nu, srcF = url(nu ? (C.carte_nu_hd || C.carte_nu) : (C.carte_hd || C.carte)), grandes = nu && rep ? (J.rivieres || []).filter(r => ok(r.x) && ok(r.y) && ok(r.h)) : [];
+      const sNet = E.cl(1.25 * ((J.taille_hd || [1800])[0]) / wi, 1, 5);   // zoom net : jusqu'à 1,25 px d'écran par px de la carte du calcul
+      const bFr = n => { const s = E.cl(n.s, 1, sNet); let ax = Wv - (li + wi) * s - mg[1], bx = -li * s + mg[3], ay = Hm - (top + hi) * s - mg[2], by = -top * s + mg[0];
         if (s <= 1.001) { ax = Math.min(ax, 0); bx = Math.max(bx, 0); ay = Math.min(ay, 0); by = Math.max(by, 0); }
         return { s, x: E.cl(n.x, Math.min(ax, bx), Math.max(ax, bx)), y: E.cl(n.y, Math.min(ay, by), Math.max(ay, by)) }; };
       const rendu = vv => { const X = x => vv.x + (li + x * wi) * vv.s, Y = y => vv.y + (top + y * hi) * vv.s, L = mk.map(m => ({ ...m, x: X(m.x), y: Y(m.y), c2: m.c, c: m.n })), pl = placeEti(L);
-        return html`<img src=${url(C.carte_hd || C.carte)} alt=${`Carte de France : ${String(cur[1]).toLowerCase()}`} draggable="false" style=${`left:${(vv.x + li * vv.s).toFixed(1)}px;top:${(vv.y + top * vv.s).toFixed(1)}px;width:${(wi * vv.s).toFixed(1)}px;height:${(hi * vv.s).toFixed(1)}px`}/>
+        return html`<img src=${srcF} alt=${`Carte de France : ${String(cur[1]).toLowerCase()}`} draggable="false" style=${`left:${(vv.x + li * vv.s).toFixed(1)}px;top:${(vv.y + top * vv.s).toFixed(1)}px;width:${(wi * vv.s).toFixed(1)}px;height:${(hi * vv.s).toFixed(1)}px`}/>
+          ${grandes.length > 0 && html`<svg width=${Wv} height=${Hm} style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true">${grandes.map(r => html`<circle cx=${X(r.x).toFixed(1)} cy=${Y(r.y).toFixed(1)} r="3.6" fill="#fff" stroke="#0D1B2E" stroke-width="2"/>`)}</svg>`}
           ${L.map(l => { const q = pl.get(l); return html`<span class="cr3-mk" style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}><i style=${`background:${l.c2}`}></i>${q && html`<span style=${posE(q.c)}>${q.court ? l.c : l.t}</span>`}</span>`; })}`; };
-      carte = html`<${Geste} key=${'f' + k + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${bFr} mob=${mob} outils=${outils} rendu=${vv => html`<div style="position:absolute;inset:0">${rendu(vv)}</div>`}/>`;
+      carte = html`<${Geste} key=${'f' + k + Hm + Wv + (lib ? lib.join(',') : '')} v0=${{ s: 1, x: 0, y: 0 }} borne=${bFr} mob=${mob} outils=${outils} extra=${k === 'vigilance' && C.carte_nu ? btRep : null} rendu=${vv => html`<div style="position:absolute;inset:0">${rendu(vv)}</div>`}/>`;
     } else carte = html`<div style="position:absolute;inset:0;background:#0D1B2E"></div>`;
     const pj = paris(Date.parse(J.date + 'T12:00:00Z')), dCourte = `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOISA[+J.date.slice(5, 7) - 1]}`;
     const titre = html`<div class="cr3-ti"><h1>Crues et rivières</h1><p>${mob ? dCourte : zone ? `Votre zone : ${V.n} · ${dateL(J.date).replace(/ \d{4}$/, '')}` : `Vigilance crues, hauteurs et débits des rivières · suivi du ${dateL(J.date)}`}</p></div>`;
@@ -449,13 +467,13 @@
     const band = html`<div class="cr3-sb">${zone && Zp ? html`<span><b>${proches.length}</b> station${proches.length > 1 ? 's' : ''} à moins de 30${NB}km · mesures de ${hm(Zp.maj)}</span>` : html`<span>Vigilance : <b>${vigOk ? (nbv ? `${nbv} tronçon${nbv > 1 ? 's' : ''} en couleur` : 'tout en vert') : 'indisponible'}</b></span>${ok(N.n) && html`<span>Nappes basses : <b>${basses} sur ${N.n}</b></span>`}${ok(RS.departements) && html`<span>Restrictions d’eau : <b>${RS.departements} départements</b></span>`}`}${zone ? legZ : legF}</div>`;
     const legM = zone ? 'Sur la carte : traits, tronçons surveillés par Vigicrues (couleur de vigilance) · points, stations (bleu : monte, vert : baisse, gris : stable, creux : sans tendance) · touchez une station pour l’afficher.'
       : k === 'nappes' ? 'Sur la carte : niveau des nappes, du plus bas (orange) au plus haut (bleu).' : k === 'restrictions' ? 'Sur la carte : restriction d’eau la plus forte du département (vigilance, alerte, alerte renforcée, crise).'
-      : 'Sur la carte : rivières surveillées par Vigicrues (bleu : vert, pas de risque ; jaune, orange, rouge : vigilance) · points blancs, grandes stations.';
+      : `Sur la carte : rivières surveillées par Vigicrues (bleu : vert, pas de risque ; jaune, orange, rouge : vigilance)${!VG.carte_nu || rep ? ' · points blancs, grandes stations' : ''}.`;
     const haut = mob ? html`<section class="cr3 cr3-m" style="margin-top:-16px">
-        <div class="cr3-map" style=${`height:${Hm}px`}>${carte}<div class="cr3-gr"></div><div class="cr3-top">${titre}${verdict}</div>
+        <div class="cr3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}<div class="cr3-gr"></div><div class="cr3-top">${titre}${verdict}</div>
           ${sw && html`<div class="cr3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div>`}</div>
         <div class="cr3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}<p class="cr3-lgm">${legM}</p></div></section>`
       : html`<section class="cr3 cr3-d" style="margin-top:-22px">
-        <div class="cr3-map" style=${`height:${Hm}px`}>${carte}<div class="cr3-gr"></div>
+        <div class="cr3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}<div class="cr3-gr"></div>
           <div class="cr3-top">${titre}${verdict}${sw}${layD}</div>
           <aside class="cr3-pn">${fiche}</aside>${band}</div></section>`;
 

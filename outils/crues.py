@@ -963,8 +963,11 @@ def main():
         pts = [(r_lo(r), r_la(r), (255, 255, 255), 4.2, (13, 27, 46)) for r in riv if r.get('h') is not None]
         for w, nom in ((900, 'vigilance.webp'), (1800, 'vigilance_hd.webp')):
             bloc('carte ' + nom, lambda: sauve(carte(w, deps, lignes=lig, points=pts), nom))
+        # même carte sans les grandes stations : la page les redessine elle-même (en vecteur, nettes au zoom), seulement si on active les repères
+        for w, nom in ((900, 'vigilance_nu.webp'), (1800, 'vigilance_nu_hd.webp')):
+            bloc('carte ' + nom, lambda: sauve(carte(w, deps, lignes=lig), nom))
         maxn = max([t['niv'] for t in vig] or [1])
-        J['vigilance'] = dict(carte='vigilance.webp', carte_hd='vigilance_hd.webp', compte=cpt, niveau_max=NOMV[maxn],
+        J['vigilance'] = dict(carte='vigilance.webp', carte_hd='vigilance_hd.webp', carte_nu='vigilance_nu.webp', carte_nu_hd='vigilance_nu_hd.webp', compte=cpt, niveau_max=NOMV[maxn],
                               troncons=[dict(nom=t['nom'], niv=t['niv'], couleur=NOMV[t['niv']], x=centre_tr(t)[0], y=centre_tr(t)[1]) for t in sorted(vig, key=lambda t: -t['niv']) if t['niv'] >= 2],
                               phrase=phrase_vig(cpt), maj=VIG_META.get('maj'), reprise=VIG_META.get('reprise'))
         for t, d in zip([t for t in sorted(vig, key=lambda t: -t['niv']) if t['niv'] >= 2], J['vigilance']['troncons']): d['code'] = t.get('code')
