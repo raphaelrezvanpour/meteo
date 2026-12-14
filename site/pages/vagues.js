@@ -408,12 +408,23 @@
       const prend = k => { for (const x of srcs(k)) { const e = KN.img(url0(x)); if (e.ok) return e.im; if (!e.ko) e.cb.add(M.redess); } return null; };
       const base = KN.img(url0(Z.img)); if (base.ko && !M.koS) { M.koS = 1; setKo(Z.img); }
       let A = prend(k0); const B = f > .002 ? prend(k1) : null; if (!A) A = M.der; else M.der = A;
-      const dedans = W2.x <= 0 && W2.y <= 0 && W2.x + w >= Wv && W2.y + h >= Hm; if (!dedans) { g.fillStyle = '#0B1428'; g.fillRect(0, 0, Wv, Hm); g.save(); g.beginPath(); g.rect(W2.x, W2.y, w, h); g.clip(); }
+      // hors du domaine des données (vue dézoomée, carte glissée jusqu'au bord) : les données restent entières ; au-delà de leur bord, la dernière rangée
+      // de l'image est prolongée puis se fond dans la mer du fond (bleu nuit) sur F px, sans arête ; les terres vectorielles continuent la carte
+      const dedans = W2.x <= .5 && W2.y <= .5 && W2.x + w >= Wv - .5 && W2.y + h >= Hm - .5, F = 90, NUIT = '#13294B';
+      const bord = (im, al) => { const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, x = W2.x, y = W2.y; g.globalAlpha = al; g.filter = 'blur(10px)';   // prolongement adouci (pas de traînées)
+        const E = 30;   // les bandes floues mordent sous l'image (dessinée ensuite) : pas de creux sombre au bord
+        g.drawImage(im, 0, 0, 1, ih, x - F, y - E, F + E, h + 2 * E); g.drawImage(im, iw - 1, 0, 1, ih, x + w - E, y - E, F + E, h + 2 * E); g.drawImage(im, 0, 0, iw, 1, x - E, y - F, w + 2 * E, F + E); g.drawImage(im, 0, ih - 1, iw, 1, x - E, y + h - E, w + 2 * E, F + E);
+        for (const [sx, sy, dx, dy] of [[0, 0, x - F, y - F], [iw - 1, 0, x + w, y - F], [0, ih - 1, x - F, y + h], [iw - 1, ih - 1, x + w, y + h]]) g.drawImage(im, sx, sy, 1, 1, dx, dy, F, F);
+        g.filter = 'none'; g.globalAlpha = 1; };
+      if (!dedans) { g.fillStyle = NUIT; g.fillRect(0, 0, Wv, Hm); if (A) { bord(A, 1); if (B) bord(B, f); } }
       if (A) { g.drawImage(A, W2.x, W2.y, w, h); if (B) { g.globalAlpha = f; g.drawImage(B, W2.x, W2.y, w, h); g.globalAlpha = 1; } }
-      const sc = w / tb[0], PT = KN.chemin(`vg|${zone0}|${tb[0]}`, (lo, la) => [(lo - b[0]) / (b[2] - b[0]) * tb[0], (b[3] - la) / (b[3] - b[1]) * tb[1]],
-        o => o[3] >= b[1] - 2 && o[1] <= b[3] + 2 && o[2] >= b[0] - 2 && o[0] <= b[2] + 2, (b[0] + b[2]) / 2);
+      if (!dedans) { const x = W2.x, y = W2.y, nuit = a => `rgba(19,41,75,${a})`, lin = (x0, y0, x1, y1, rx, ry, rw, rh) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, nuit(0)); gr.addColorStop(1, nuit(1)); g.fillStyle = gr; g.fillRect(rx, ry, rw, rh); };
+        lin(x, 0, x - F, 0, x - F, y, F, h); lin(x + w, 0, x + w + F, 0, x + w, y, F, h); lin(0, y, 0, y - F, x, y - F, w, F); lin(0, y + h, 0, y + h + F, x, y + h, w, F);
+        for (const [cx, cy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, F); gr.addColorStop(0, nuit(0)); gr.addColorStop(1, nuit(1)); g.fillStyle = gr; g.fillRect(cx < x + 1 ? cx - F : cx, cy < y + 1 ? cy - F : cy, F, F); }
+        g.beginPath(); g.rect(0, 0, Wv, Hm); g.rect(x - F + 1.5, y - F + 1.5, w + 2 * F - 3, h + 2 * F - 3); g.fillStyle = NUIT; g.fill('evenodd'); }   // recouvre d'un pixel le bout des dégradés (pas de liseré)
+      const sc = w / tb[0], PT = KN.chemin(`vg2|${zone0}|${tb[0]}`, (lo, la) => [(lo - b[0]) / (b[2] - b[0]) * tb[0], (b[3] - la) / (b[3] - b[1]) * tb[1]],
+        o => o[3] >= b[1] - 25 && o[1] <= b[3] + 25 && o[2] >= b[0] - 40 && o[0] <= b[2] + 40, (b[0] + b[2]) / 2);   // terres aussi autour du domaine (vue dézoomée)
       if (PT) KN.terres(g, M, PT, sc, W2.x, W2.y, Wv, Hm, jeu && !charge, { f: '#1E2A44', c: '#8A97AE' });
-      if (!dedans) g.restore();
       const FZ = FL[zone0]; if (!FZ || !FZ.t) return;
       const j0 = FZ.t.indexOf(tF(k0)), j1 = f > .002 ? FZ.t.indexOf(tF(k1)) : -1; if (j0 < 0) return;
       const ppd = w / (b[2] - b[0]), st = Math.max(1, Math.ceil(44 / (FZ.pas * ppd))), D0 = FZ.d[j0], P0 = FZ.p[j0], D1 = j1 >= 0 ? FZ.d[j1] : null, P1 = j1 >= 0 ? FZ.p[j1] : null;
