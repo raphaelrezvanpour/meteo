@@ -1801,7 +1801,7 @@ const CK_ILL = html`<svg class="ck-i" aria-hidden="true" viewBox="0 0 64 56" wid
 /* carte en bas de page (au-dessus de la barre de navigation sur mobile) : ne bloque pas le site ; « Tout refuser » et « Tout accepter » identiques.
    Trois styles à comparer : ?ck=A (cookie-soleil sur carte blanche, par défaut), ?ck=B (ciel de nuit), ?ck=C (barre compacte) */
 const CK_V = { A: 'A', B: 'B', C: 'C' }[(QS.get('ck') || '').toUpperCase()] || 'A';
-const CK_TXT = 'Nous utilisons un traceur de Meta pour mesurer l’efficacité de nos pubs Facebook et Instagram : il est actif dès ton arrivée, dépose un cookie et signale ta visite à Meta. Tu peux le refuser : il s’arrête aussitôt et ses cookies sont effacés.';
+const CK_TXT = 'Embellie est gratuit. Ce cookie de Meta nous aide à le faire connaître : il nous dit quelles annonces font venir du monde. Tu peux le refuser, ta météo reste exactement la même.';   // honnête : le seul cookie est celui de Meta (pas « nécessaire au fonctionnement »)
 function Cookies() {
   useCk(); const r = useRef(null);
   const lu = ckLu(), vis = CK.pixel() && (CK.ouvert || (!lu && !CK.vu()));
