@@ -674,10 +674,14 @@ def suisse():
         try: return float(x)
         except Exception: return None
     O = {}
-    obs = sparql('SELECT ?o ?p ?v WHERE { ?o a <https://cube.link/Observation> ; ?p ?v . '
-                 'FILTER(STRSTARTS(STR(?o), "https://environment.ld.admin.ch/foen/hydro/")) }', 90)
+    # requête ciblée sur les dimensions hydro (le filtre sur l'adresse de toutes les observations de LINDAS dépassait 90 s)
+    obs = sparql('PREFIX h: <https://environment.ld.admin.ch/foen/hydro/dimension/> SELECT ?o ?station ?measurementTime ?waterLevel ?discharge ?dangerLevel WHERE { '
+                 '?o h:station ?station ; h:measurementTime ?measurementTime . OPTIONAL { ?o h:waterLevel ?waterLevel } OPTIONAL { ?o h:discharge ?discharge } '
+                 'OPTIONAL { ?o h:dangerLevel ?dangerLevel } }', 90)
     for b in obs or []:
-        d = O.setdefault(b['o']['value'], {}); d[b['p']['value'].rsplit('/', 1)[-1].split('#')[-1]] = b['v']['value']; d['_lac'] = '/lake/' in b['o']['value']
+        d = O.setdefault(b['o']['value'], {}); d['_lac'] = '/lake/' in b['o']['value']
+        for k, v in b.items():
+            if k != 'o': d[k] = v['value']
     if not O:
         j = get('https://api.existenz.ch/apiv1/hydro/latest', timeout=60, essais=2) or {}
         for x in j.get('payload') or []:

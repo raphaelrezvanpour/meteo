@@ -73,7 +73,7 @@
   const dkm = (la1, lo1, la2, lo2) => { const k = Math.cos((la1 + la2) / 2 * Math.PI / 180); return Math.hypot((lo2 - lo1) * k * 111.2, (la2 - la1) * 111.2); };
   // « L'Isère à Grenoble [Bastille] » → « L’Isère à Grenoble » ; station suisse : « le Rhône à Genève »
   const nomSt = s => { if (s.p === 'CH') { const r = s.r || ''; return r ? `${/^(lac|le |la |l')/i.test(r) ? '' : /^[aeiouyéèh]/i.test(r) ? 'L’' : /e$/.test(r) && !/^(Rhône|Rhin|Doubs|Tessin)$/.test(r) ? 'La ' : 'Le '}${r} à ${s.l || s.n}` : s.n; }
-    return String(s.n || '').replace(/\s*\[[^\]]*\]?\s*$/g, '').replace(/\s*\[.*$/, '').replace(/'/g, '’').trim() || s.c; };
+    return String(s.n || '').replace(/^\[([^\]]+)\]/, '$1').replace(/\s*-\s+.*$/, '').replace(/\s*\[[^\]]*\]?\s*$/g, '').replace(/(.)\s*\[.*$/, '$1').replace(/'/g, '’').trim() || s.c; };
   const sousSt = s => s.p === 'CH' ? s.n : (/\[([^\]]+)\]/.exec(s.n || '') || [])[1] || '';
   const coursEau = s => (s.r || '').replace(/^(la |le |l['’])/i, '') || nomSt(s).split(' à ')[0].replace(/^(La |Le |L’)/, '');
   const hm = iso => { if (!iso) return ''; const p = paris(Date.parse(iso)); return `${p.h}${NB}h${NB}${String(new Date(Date.parse(iso)).getUTCMinutes()).padStart(2, '0')}`; };
