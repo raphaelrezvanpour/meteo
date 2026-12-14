@@ -268,7 +268,7 @@ def ncep():   # (nom gardé : champ d'écart du jour) → (dates, écarts [n,lat
     lat1 = np.arange(90, -90.1, -1.5); lon1 = np.arange(0, 360, 1.5)
     # hier et avant-hier, puis quelques jours manquants des 30 derniers (rattrapage, pour la carte des 30 jours), tant que le GFS les garde
     manquants = [hier - dt.timedelta(days=k) for k in range(2, 31) if not os.path.exists(os.path.join(CACHE, 'ano', f'{hier - dt.timedelta(days=k):%Y%m%d}.npz'))]
-    rattrape = int(os.environ.get('PLANETE_RATTRAPAGE', '4'))
+    rattrape = int(os.environ.get('PLANETE_RATTRAPAGE', '6'))   # ≈ 1 min par jour
     echecs = 0
     for d in [hier - dt.timedelta(days=1), hier] + manquants[:rattrape]:
         f = os.path.join(CACHE, 'ano', f'{d:%Y%m%d}.npz')
@@ -341,7 +341,9 @@ REGIONS_M = [
     ('le Pacifique Nord-Est', 35, -135, 14), ('le Pacifique Ouest', 15, 150, 16), ('le Pacifique équatorial', 0, -130, 22), ('le Pacifique Sud', -32, -130, 22),
     ('l’Atlantique Nord', 47, -35, 14), ('l’Atlantique tropical', 12, -38, 14), ('l’Atlantique Sud', -30, -15, 18), ('la Méditerranée', 38, 17, 7),
     ('l’océan Indien', -15, 80, 20), ('la mer d’Arabie', 15, 63, 8), ('l’océan Austral', -60, 0, 25), ('la mer de Tasman', -38, 160, 8), ('le golfe du Mexique', 25, -90, 5),
-    ('la baie d’Hudson', 60, -85, 7), ('la mer du Japon', 40, 135, 5)]
+    ('la baie d’Hudson', 60, -85, 7), ('la mer du Japon', 40, 135, 5), ('la baie de Baffin', 72, -65, 6), ('la mer du Labrador', 58, -55, 6),
+    ('la mer de Norvège', 68, 3, 7), ('la mer de Kara', 76, 70, 7), ('la mer de Beaufort', 73, -145, 7), ('la mer d’Okhotsk', 55, 150, 6),
+    ('la mer de Chine', 14, 114, 8), ('le golfe de Guinée', 1, 3, 6), ('la mer Rouge', 20, 38, 4), ('la mer Noire', 43, 35, 4), ('la mer des Caraïbes', 15, -75, 6)]
 def region(la, lo, terre_=None):
     if terre_ is None:
         try: terre_ = bool(terre(np.array([[la]]), np.array([[lo]]))[0, 0])
