@@ -34,6 +34,7 @@
   const ZORDRE = ['monde', 'natl', 'med', 'manche', 'paci', 'indien', 'poles'];
   const REGS = [['', 'Toutes'], ['europe', 'Europe'], ['amerique', 'Amériques'], ['afrique', 'Afrique'], ['indien', 'Océan Indien'], ['pacifique', 'Pacifique']];
   const BB0 = [-180, -70, 180, 75];   // cadre de la carte du monde (lon0, lat0, lon1, lat1)
+  const sansArt = t => String(t).replace(/^(La|Le|Les|L’)\s?/, '').replace(/^./, x => x.toUpperCase());   // « Le golfe de Guinée » → « Golfe de Guinée »
   const dist = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.min(1, Math.sqrt(x))); };
 
   const CSS = `.oc3{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0E1A33;color:#fff}
@@ -306,7 +307,7 @@
         const u = J.une; if (u && ok(u.la) && Vw.s < 3) R.push(['une', u.la, u.lo, u.note || 'À la une', u.note || 'À la une', 90]);
         ((J.vagues && J.vagues.liste) || []).filter(w => w && ok(w.la)).forEach((w, k) => R.push(['vague', w.la, w.lo, `${w.nom} · vague ${(w.niv || '').toLowerCase()}`, w.nom, 60 - k, w]));
         if (Vw.s < 2.2) (M.etiq || []).forEach(e => R.push(['zone', e.la, e.lo, e.nom, e.nom, 10, e]));
-        if (Vw.s >= 1.8) (J.mers || []).forEach(m => R.push(['mer', m.la, m.lo, `${m.nom.replace(/^(La|Le|L’)\s?/, '')} ${mode === 't' ? f1(m.t) + '°' : sgn(m.a) + '°'}`, m.nom.replace(/^(La|Le|L’)\s?/, ''), 40, m]));
+        if (Vw.s >= 1.8) (J.mers || []).forEach(m => { const n = sansArt(m.nom); R.push(['mer', m.la, m.lo, `${n} ${mode === 't' ? f1(m.t) + '°' : sgn(m.a) + '°'}`, n, 40, m]); });
         if (Vw.s >= 3.2) (J.plages || []).forEach(p => R.push(['plage', p.la, p.lo, `${p.nom} ${mode === 't' ? f1(p.t) + '°' : sgn(p.a) + '°'}`, p.nom, 20, p]));
       }
       const L = [];
