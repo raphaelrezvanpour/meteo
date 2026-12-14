@@ -1,6 +1,6 @@
 # Contrat de `public/d/neige/jour.json` (page « Suivi de l'enneigement »)
 
-Produit chaque jour par `outils/neige.py` (workflow `neige.yml`, branche `neige`, copiée dans `public/d/neige/` par `outils/assemble.py`).
+Produit chaque jour par `outils/neige.py` et `outils/neige_monde.py` (workflow `neige.yml`, branche `neige`, copiée dans `public/d/neige/` par `outils/assemble.py` : `jour.json`, `montagnes.json` et les cartes).
 Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null` : masquer proprement.
 
 ```json
@@ -39,11 +39,42 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
      "coef": 1.05,                      // coefficient IMS → Rutgers (diagnostic)
      "base": "avec le Groenland"        // ce que couvre `v`
    },
-   "S": null                            // pas de données quotidiennes fiables pour l'hémisphère Sud
+   "S": {                               // NOAA GMASI 2 km (outils/neige_monde.py) ; null si le fichier n'a pas pu être lu
+     "nom": "Hémisphère Sud", "date": "2026-12-13",
+     "v": 75848, "unite": "km²",        // terres enneigées hors Antarctique, surface publiée par la NOAA dans le fichier
+     "base": "terres hors Antarctique", "calcul": "noaa",   // "embellie" si le fichier ne donne pas la surface (calcul sur la carte)
+     "d": null, "s": null,              // km² depuis hier / sur 7 jours (série gardée dans cache/serie_sud.json, null tant qu'elle manque)
+     "regions": [{"id": "am_sud", "nom": "Amérique du Sud", "v": 68399}, …],   // surfaces publiées par la NOAA
+     "calc_embellie": {"v": 76198, "regions": […]},                           // contrôle : même calcul fait par Embellie sur la carte
+     "carte": "S.webp", "carte_hd": "S_hd.webp",   // carré polaire, l'Australie en haut, l'Amérique du Sud en bas, bord à l'équateur
+     "etiq": [{"nom": "Andes", "x": 30.1, "y": 70.2, "type": "terre"}], "src": "NOAA GMASI 2 km", "fichier": "GMASI-Snowice-2km_….nc"}
  },
- "sud": {"txt": "Pas de carte quotidienne fiable de la neige pour l’hémisphère Sud : …"},
+ "sud": null,                           // texte d'explication seulement si S est null
+ "montagnes": {"fichier": "montagnes.json", "sources": ["eccc", "mf", "slf"], "erreurs": []},   // résumé ; le détail est dans montagnes.json
+ "grille": {"fichier": "montagnes.json"},                                                       // null si la grille n'a pas pu être faite
  "sources": "…"}
 ```
+
+## `montagnes.json` (lu par la seule page Enneigement ; `jour.json` reste léger car l'accueil le charge aussi)
+
+```json
+{"maj": "2026-12-14T10:22Z",
+ "montagnes": {
+   "jours": ["2026-12-07", …, "2026-12-14"],                 // les 8 jours des séries h (du plus ancien à aujourd'hui)
+   "stations": [{"n": "Chamrousse", "la": 45.128, "lo": 5.878, "z": 1730, "p": "FR", "src": "mf",   // mf = Météo-France, slf = SLF (Suisse), eccc = Environnement Canada
+                 "t": "2026-12-14T09:00Z",                   // heure (ou jour) de la dernière mesure
+                 "hs": 37,                                    // hauteur de neige au sol, cm
+                 "hn": 9.9,                                   // SLF seulement : neige fraîche en 24 h, cm
+                 "h": [null, …, 39, 37]}],                    // hauteur chaque jour ; Météo-France : copie gardée par le calcul (cache/hist_mf.json), donc complète au bout de 7 jours
+   "massifs": [{"c": 7, "n": "Chartreuse", "reg": "Alpes du Nord", "la": 45.356, "lo": 5.82,
+                "h": [["2026-12-13", 1300, 1500, [[1000, 0, 0], [1500, 15, 5], [2000, 75, 45]]]]}],   // enneigement des bulletins gardés (date, limite nord, sud, niveaux)
+   "sources": {"mf": "…", "slf": "…", "eccc": "…"}, "erreurs": []},   // erreurs : sources en panne au dernier calcul
+ "grille": {"grille": {"lon0": 100, "fl": 0, "mi": 1, "cell": 23.684997, "n": 1024},   // géométrie de la grille IMS (comme dans outils/neige.py)
+            "jours": 7,                                    // nombre de cartes des 7 derniers jours trouvées
+            "boites": [{"id": "europe", "r0": 290, "c0": 470, "nr": 110, "nc": 117, "b": "base64…"}]}}   // un octet par case : classe IMS (0-4) + 8 × jours enneigés sur 7 + 64 si d'habitude enneigée
+```
+Boîtes : Europe de l'Ouest (35-56° N, 6° O-17,5° E), Québec et Acadie (42,5-60° N, 80-57° O), Maghreb (27,5-38° N, 10° O-12° E).
+Bulletins d'avalanche du jour : la page lit aussi `d/bra.json` (outils/bra.py, branche satpi).
 
 Régions : `europe`, `amerique`, `asie`, `alpes`, `france` (dans cet ordre). Positions `x`/`y` en % de l'image carrée.
 Unités : surfaces en millions de km² (`v`, `a`) ou en km² (`d`, `s`) ; les textes sont déjà en français et prêts à afficher.

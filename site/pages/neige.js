@@ -207,13 +207,13 @@
     return out; };
 
   // ---------- focus sur la ville : bulletin d'avalanche du massif, stations mesurées proches, case de la carte satellite ----------
-  function focus(vi, J, B) {
+  function focus(vi, D, B) {
     if (!vi || !ok(vi.la)) return null;
-    const M = J && J.montagnes, Gr = J && J.grille;
+    const M = D && D.montagnes, Gr = D && D.grille;
     const mm = massifDe(B, vi.la, vi.lo), m = mm && mm.m && mm.m.enn && Array.isArray(mm.m.enn.niv) && mm.m.enn.niv.length ? mm.m : null;
     // stations : celles du calcul (Météo-France, SLF, Environnement Canada) ; à défaut, les mesures Météo-France de bra.json
     const ST = M && Array.isArray(M.stations) ? M.stations : B && Array.isArray(B.mesures) ? B.mesures.map(x => ({ n: x[0], la: x[1], lo: x[2], z: x[3], hs: x[4], t: x[5], p: 'FR', src: 'mf', h: [null, null, null, null, null, null, x[6], x[4]] })) : [];
-    const pres = ST.filter(s => ok(s.hs) && ok(s.la)).map(s => ({ ...s, d: dkm(vi.la, vi.lo, s.la, s.lo) })).filter(s => s.d <= 25).sort((a, b) => a.d - b.d).slice(0, 8).sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
+    const now = Date.now(), pres = ST.filter(s => ok(s.hs) && ok(s.la) && (!s.t || now - Date.parse(s.t.length <= 10 ? s.t + 'T12:00:00Z' : s.t) < 4 * 864e5)).map(s => ({ ...s, d: dkm(vi.la, vi.lo, s.la, s.lo) })).filter(s => s.d <= 25).sort((a, b) => a.d - b.d).slice(0, 8).sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
     const ims = caseIMS(Gr, vi.la, vi.lo);
     // la phrase : d'abord le bulletin (limite et épaisseur selon l'altitude), sinon les stations, sinon la carte satellite
     let ligne = null, src = null;
@@ -221,11 +221,15 @@
       const n2 = niv.find(r => L != null && r[0] >= L + 350 && ok(r[1]) && r[1] > 0) || niv.filter(r => ok(r[1]) && r[1] > 0).pop();
       ligne = L != null || n2 ? `neige au sol dès ${L != null ? mT(L) : '—'}${n2 ? `, ${cmT(n2[1])} à ${mT(n2[0])}` : ''}` : 'pas de neige au sol indiquée par le bulletin';
       src = 'bra'; }
-    else if (pres.length) { const av = pres.filter(s => s.hs >= 1), sans = pres.filter(s => s.hs < 1);
-      ligne = av.length ? av.slice(-2).map(s => `${cmT(s.hs)} à ${ok(s.z) ? mT(s.z) : s.n}`).join(', ') + (sans.length ? `, pas de neige à ${ok(sans[0].z) ? mT(sans[0].z) : sans[0].n}` : '') : `pas de neige mesurée (${pres.length} station${pres.length > 1 ? 's' : ''} à moins de 25${NB}km)`;
+    else if (pres.length) { const zs = x => ok(x.z) ? mT(x.z) : x.n, av = pres.filter(s => s.hs >= 1), sans = pres.filter(s => s.hs < 1), hautA = av[av.length - 1], basA = av[0], sansH = sans.filter(s => !basA || (s.z ?? 0) < (basA.z ?? 0)).pop();
+      // la station enneigée la plus basse et la plus haute (si leurs altitudes diffèrent d'au moins 200 m), puis la plus haute sans neige en dessous
+      ligne = av.length ? [basA !== hautA && ok(basA.z) && ok(hautA.z) && hautA.z - basA.z >= 200 ? `${cmT(basA.hs)} à ${zs(basA)}` : null, `${cmT(hautA.hs)} à ${zs(hautA)}`, sansH ? `pas de neige à ${zs(sansH)}` : null].filter(Boolean).join(', ')
+        : `pas de neige mesurée (${pres.length} station${pres.length > 1 ? 's' : ''} à moins de 25${NB}km)`;
+      const vieux = pres.filter(s => s.t && now - Date.parse(s.t.length <= 10 ? s.t + 'T12:00:00Z' : s.t) > 36e5 * 36);
+      if (vieux.length === pres.length) ligne += ` (relevé${pres.length > 1 ? 's' : ''} du ${dC(pres.map(s => s.t).sort().pop())})`;
       src = 'st'; }
     else if (ims) { ligne = ims.cls === 4 ? 'neige au sol d’après la carte satellite' : 'pas de neige au sol d’après la carte satellite'; src = 'ims'; }
-    const panne = B === null || !M || !Gr;   // une des sources en panne : on ne dit pas « rien autour de chez toi »
+    const panne = B === null || D === null || (D && (!M || !Gr));   // une des sources en panne : on ne dit pas « rien autour de chez toi »
     return { vi, m, md: mm ? mm.d : null, pres, ims, ligne, src, panne, hist: m && M && Array.isArray(M.massifs) ? (M.massifs.find(x => x.c === m.c) || {}).h || [] : [] };
   }
   // profil du bulletin : épaisseur par altitude, versants nord et sud
@@ -245,7 +249,7 @@
   const Mini = ({ h }) => { const v = (h || []).slice(-8), mx = Math.max(5, ...v.filter(ok)); if (v.filter(ok).length < 2) return html`<span></span>`;
     return html`<svg width="64" height="22" aria-hidden="true">${v.map((x, k) => ok(x) ? html`<rect x=${k * 8} y=${22 - Math.max(1.5, x / mx * 20)} width="6" height=${Math.max(1.5, x / mx * 20)} rx="1" fill=${k === v.length - 1 ? '#2563C9' : '#A9C6EE'}/>` : html`<rect x=${k * 8} y="20.5" width="6" height="1.5" fill="#E6E2DA"/>`)}</svg>`; };
   const evo7 = h => { const v = (h || []).slice(-8); if (!ok(v[v.length - 1])) return null; const k = v.findIndex(ok); if (k < 0 || k >= v.length - 1) return null; return { d: v[v.length - 1] - v[k], j: v.length - 1 - k }; };
-  const Stations = ({ L, ici }) => html`<ul class="nv-st">${L.map(s => { const e = evo7(s.h); return html`<li><span><b style="font-weight:600">${s.n}</b><small>${ok(s.z) ? mT(s.z) : 'altitude inconnue'}${ok(s.d) ? ` · ${s.d < 1 ? 'sur place' : `à ${Math.round(s.d)}${NB}km`}` : ''} · ${SRC[s.src] || ''}</small></span>
+  const Stations = ({ L, ici }) => html`<ul class="nv-st">${L.map(s => { const e = evo7(s.h); return html`<li><span><b style="font-weight:600">${s.n}</b><small>${ok(s.z) ? mT(s.z) : 'altitude inconnue'}${ok(s.d) ? ` · ${s.d < 1 ? 'sur place' : `à ${Math.round(s.d)}${NB}km`}` : ''} · ${SRC[s.src] || ''}${s.t && Date.now() - Date.parse(s.t.length <= 10 ? s.t + 'T12:00:00Z' : s.t) > 36e5 * 36 ? ` · relevé du ${dC(s.t)}` : ''}</small></span>
     <${Mini} h=${s.h}/><span style="text-align:right"><b>${cmT(s.hs)}</b><small>${e ? `${e.d > 0 ? '+' : e.d < 0 ? '−' : '±'}${Math.abs(Math.round(e.d))}${NB}cm en ${e.j}${NB}j` : 'évolution : pas encore'}</small></span></li>`; })}</ul>`;
   // neige fraîche du bulletin (cm en 24 h à l'altitude donnée) : jours relevés, puis jours prévus (hachurés)
   const NeigeFraiche = ({ m }) => { const nf = m.nf, j = nf && Array.isArray(nf.j) ? nf.j.filter(x => x && x[0]) : []; if (!j.length) return null;
@@ -271,9 +275,11 @@
 
   return function Neige() {
     const mob = useMob(), topR = useRef(null), [boite, setBoite] = useState(null);
-    const [J, setJ] = useState(null), [err, setErr] = useState(false), [B, setB] = useState(undefined), [h, setH] = useState('N'), [noms, setNoms] = useState(false), [comp, setComp] = useState(null), [zone, setZone] = useState(null), [vue, setVue] = useState(0), [, setPolice] = useState(0);
+    const [J, setJ] = useState(null), [err, setErr] = useState(false), [B, setB] = useState(undefined), [MO, setMO] = useState(undefined), [h, setH] = useState('N'), [noms, setNoms] = useState(false), [comp, setComp] = useState(null), [zone, setZone] = useState(null), [vue, setVue] = useState(0), [, setPolice] = useState(0);
     useEffect(() => { css(); const t0 = document.title; document.title = 'Enneigement · Embellie'; document.body.classList.add('ocean');
       E.charge('neige').then(setJ).catch(e => { console.warn(e); setErr(true); });
+      // hauteurs mesurées et grille de la carte satellite : fichier à part (montagnes.json), lu par cette seule page
+      fetch(E.img('neige', 'montagnes.json'), { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(o => setMO(o && (o.montagnes || o.grille) ? o : null)).catch(() => setMO(null));
       fetch((window.DATA_BASE || '') + 'd/bra.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(o => setB(o && Array.isArray(o.massifs) ? o : null)).catch(() => setB(null));
       document.fonts && document.fonts.ready.then(() => setPolice(1)); const f = () => setPolice(x => x + 1); addEventListener('resize', f);
       return () => { document.title = t0; document.body.classList.remove('ocean'); removeEventListener('resize', f); }; }, []);
@@ -287,7 +293,7 @@
     const v = J && J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', url = f => E.img('neige', f) + v;
     const dateJ = (P && P.date) || (J && J.date), an = dateJ ? +dateJ.slice(0, 4) : new Date().getFullYear();
     const retard = dateJ && now - Date.parse(dateJ + 'T23:59:00Z') > 3 * 864e5;   // IMS et GMASI paraissent avec un jour de décalage : au-delà de 3 jours, la mise à jour est en retard
-    const vi = E.ville ? E.ville() : null, F = J ? focus(vi, J, B) : null;
+    const vi = E.ville ? E.ville() : null, F = J ? focus(vi, MO, B) : null;
     const ligneF = F && F.ligne ? `Autour de ${F.vi.nom} : ${F.ligne}` : null;
     // ---------- la réponse en une ligne ----------
     const hab = a => !ok(a) ? '' : a >= 1 ? 'plus que d’habitude' : a >= .3 ? 'un peu plus que d’habitude' : a <= -1 ? 'moins que d’habitude' : a <= -.3 ? 'un peu moins que d’habitude' : 'comme d’habitude';
@@ -334,7 +340,7 @@
       ${P && (P.etiq || []).length > 0 && html`<button type="button" aria-pressed=${noms} onClick=${() => setNoms(!noms)}>Noms</button>`}</div>`;
     const pj = dateJ ? paris(Date.parse(dateJ + 'T12:00:00Z')) : null;
     const titre = html`<div class="nv-ti"><h1>Enneigement</h1><p>${pj ? (mob ? `${pj.j.slice(0, 3)}. ${dC(dateJ)}` : `Neige au sol, hémisphères Nord et Sud · carte du ${pj.j} ${dL(dateJ)}`) : 'Neige au sol, hémisphères Nord et Sud'}</p></div>`;
-    const verdict = mob ? html`<p class="nv-un" title=${pill ? `${quoi} · ${pill.t}` : quoi}><i class=${'nv-p' + (pill ? pill.n : 0)}></i>${quoi.replace(/^Hémisphère (Nord|Sud) : /, (_, x) => `${x} : `)}</p>`
+    const verdict = mob ? html`<p class="nv-un" title=${pill ? `${quoi} · ${pill.t}` : quoi}><i class=${'nv-p' + (pill ? pill.n : 0)}></i>${quoi.replace(/^Hémisphère (Nord|Sud) : /, (_, x) => `${x} : `).replace(Wv < 400 && h === 'N' ? / enneigés,/ : /$^/, ',')}</p>`
       : html`<div class="nv-vd"><b>${quoi}</b>${pill && html`<span class=${'nv-pl nv-p' + pill.n}><i></i>${pill.t}</span>`}</div>`;
     // ---------- la fiche ----------
     const nonDispo = msg => html`<div class="nv-fi"><p class="nv-lab2">${h === 'S' ? 'Hémisphère Sud' : 'Hémisphère Nord'}</p><div class="nv-big"><b style="font-size:26px">Données indisponibles</b></div><div class="nv-na">${msg}</div></div>`;
@@ -344,7 +350,7 @@
         ${F.src === 'st' && html`<p class="nv-src">Hauteurs mesurées aux stations à moins de 25${NB}km (${[...new Set(F.pres.map(s => SRC[s.src]))].join(', ')}).</p>`}
         ${F.src === 'ims' && html`<p class="nv-src">Carte satellite IMS de la NOAA, cases de 24${NB}km : pas de bulletin ni de station de mesure près de chez toi.</p>`}
         <button type="button" class="nv-lk" onClick=${() => { const e = document.getElementById('nv-ici'); e && e.scrollIntoView({ block: 'start', behavior: 'smooth' }); }}>Voir le détail ↓</button></div>`
-      : J && J.grille ? html`<div class="nv-pc"><p class="nv-lab2">Près de chez toi</p><p class="nv-ph">Choisis ta ville (recherche en haut de page) pour voir la neige autour de chez toi.</p></div>` : null;
+      : J ? html`<div class="nv-pc"><p class="nv-lab2">Près de chez toi</p><p class="nv-ph">Choisis ta ville (recherche en haut de page) pour voir la neige autour de chez toi.</p></div>` : null;
     const ficheN = !J ? nonDispo('Les données de la neige ne se chargent pas : la source ou notre calcul est en panne. Nouvel essai dans un moment.') : !N ? nonDispo('La carte IMS de la NOAA n’a pas pu être lue au dernier calcul : nouvel essai dans quelques heures.') : html`<div class="nv-fi">
       <p class="nv-lab2">Hémisphère Nord · ${pj ? pj.j : ''} ${dL(N.date)}</p>
       <div class="nv-big"><b>${Mk(N.v)}</b><span>de terres enneigées${/groenland/i.test(N.base || '') ? ', Groenland compris' : ''}</span></div>
@@ -383,20 +389,20 @@
     if (!J) return html`<main class="stp"><div class="st-in">${haut}<${StComp} q=${comprendre(J)}/></div></main>`;
 
     // ---------- près de chez toi (détail) ----------
-    const M = J.montagnes, ST = M && Array.isArray(M.stations) ? M.stations : [];
+    const M = MO && MO.montagnes, ST = M && Array.isArray(M.stations) ? M.stations : [];
     const blocIci = F && html`<div id="nv-ici" style="scroll-margin-top:12px"><${StBloc} titre=${`Près de chez toi : ${F.vi.nom}`} sous=${ligneF ? ligneF.replace(/^Autour de [^:]+: /, '').replace(/^./, c => c.toUpperCase()) : F.panne ? 'Données indisponibles pour le moment' : 'Rien dans nos sources autour de cette ville'}>
       <div class="nv-g2"><div style="display:flex;flex-direction:column;gap:14px">
         ${F.m ? html`<div><p class="nv-lab2" style="margin-bottom:6px">Massif ${F.m.n} · bulletin Météo-France</p><${Profil} m=${F.m} mob=${mob}/>
             <p class="nv-src">Neige au sol dès ${mT(F.m.enn.nord)} au nord et ${mT(F.m.enn.sud)} au sud · enneigement du ${dC(F.m.enn.date)} (bulletin du ${dC(F.m.d)})${F.md ? ` · massif le plus proche, à ${Math.round(F.md)}${NB}km` : ''}.</p></div>
           <${HistLim} h=${F.hist}/><${NeigeFraiche} m=${F.m}/>`
           : B === null ? html`<div class="nv-na">Bulletins d’avalanche Météo-France : données indisponibles pour le moment.</div>`
-          : html`<p class="nv-ph" style="font-size:13.5px">Pas de massif suivi par un bulletin d’avalanche près de ${F.vi.nom} : les bulletins couvrent les Alpes françaises, les Pyrénées et la Corse.</p>`}
+          : F.vi.la > 41 && F.vi.la < 51.5 && F.vi.lo > -5.5 && F.vi.lo < 10 ? html`<p class="nv-ph" style="font-size:13.5px">Pas de massif suivi par un bulletin d’avalanche près de ${F.vi.nom} : les bulletins de Météo-France couvrent les Alpes françaises, les Pyrénées et la Corse.</p>` : null}
         <${ImsTexte} ims=${F.ims} vi=${F.vi}/>
-        ${!F.ims && J.grille && html`<p class="nv-src">Carte satellite : ${F.vi.nom} est hors des zones détaillées (Europe de l’Ouest, Québec et Acadie, Maghreb).</p>`}
-        ${!J.grille && html`<div class="nv-na">Carte satellite autour de ta ville : données indisponibles au dernier calcul.</div>`}</div>
+        ${!F.ims && MO && MO.grille && html`<p class="nv-src">Carte satellite : ${F.vi.nom} est hors des zones détaillées (Europe de l’Ouest, Québec et Acadie, Maghreb).</p>`}
+        ${MO !== undefined && !(MO && MO.grille) && html`<div class="nv-na">Carte satellite autour de ta ville : données indisponibles au dernier calcul.</div>`}</div>
       <div><p class="nv-lab2" style="margin-bottom:4px">Hauteurs mesurées à moins de 25${NB}km</p>
         ${F.pres.length ? html`<${Stations} L=${F.pres}/><p class="nv-src" style="margin-top:6px">Bâtons : hauteur chaque jour sur les 8 derniers jours (case grise : pas de mesure ce jour-là). ${F.pres.some(s => s.src === 'mf') ? 'Météo-France : le calcul garde une mesure par jour, l’évolution sur 7 jours se complète jour après jour.' : ''}</p>`
-          : html`<p class="nv-ph" style="font-size:13.5px">${M ? 'Aucune station de nos sources ne mesure la neige à moins de 25 km.' : 'Stations de mesure : données indisponibles au dernier calcul.'}</p>`}</div></div></${StBloc}></div>`;
+          : html`<p class="nv-ph" style="font-size:13.5px">${M ? 'Aucune station de nos sources ne mesure la neige à moins de 25 km.' : MO === undefined ? 'Chargement des stations…' : 'Stations de mesure : données indisponibles au dernier calcul.'}</p>`}</div></div></${StBloc}></div>`;
 
     // ---------- la saison en chiffres (Nord) et le Sud ----------
     const c = N && N.courbe && N.courbe.clim && N.courbe.y ? N.courbe : null, ys = c && c.ans ? Object.keys(c.ans).map(Number) : [], anN = N ? +N.date.slice(0, 4) : an, court = N ? dC(N.date) : '';
@@ -429,7 +435,7 @@
     const blocMont = html`<${StBloc} titre="La neige en montagne" sous=${`Hauteurs de neige mesurées dans les montagnes de la francophonie${M && M.maj ? ` · calcul du ${dC(M.maj)} à ${paris(Date.parse(M.maj)).h}${NB}h` : ''}`}>
       ${zs.length ? html`<div class="nv-zs" role="group" aria-label="Choisir les montagnes">${zs.map(z => html`<button type="button" aria-pressed=${z.id === zid} onClick=${() => setZone(z.id)}>${mob ? z.court : z.nom}<em>${parZ[z.id].length}</em></button>`)}</div>
         <div class="nv-g2"><div><${Nuage} L=${LZ} mob=${mob}/></div><div><p class="nv-lab2" style="margin-bottom:4px">${Z.nom} : ${LZ.length} station${LZ.length > 1 ? 's' : ''}, de la plus haute à la plus basse</p><${StListe} L=${LZ}/></div></div>`
-        : html`<div class="nv-na">Hauteurs de neige mesurées : données indisponibles au dernier calcul.</div>`}
+        : html`<div class="nv-na">${MO === undefined ? 'Chargement des hauteurs mesurées…' : 'Hauteurs de neige mesurées : données indisponibles au dernier calcul.'}</div>`}
       ${erreurs.length > 0 && M && html`<div class="nv-na" style="margin-top:12px">Données indisponibles au dernier calcul : ${erreurs.map(e => ({ mf: 'stations Météo-France', slf: 'stations suisses (SLF)', eccc: 'relevés d’Environnement Canada' })[e] || e).join(', ')}.</div>`}
       <p class="nv-cred">Non couverts faute de mesures ouvertes : Ardennes, Atlas et les autres montagnes ; seule la carte satellite dit s’il y a de la neige. Sources : Météo-France ; WSL Institut pour l’étude de la neige et des avalanches <a href="https://www.slf.ch" target="_blank" rel="noopener">SLF</a> (CC BY 4.0) ; Environnement et Changement climatique Canada (Licence du gouvernement ouvert – Canada).</p></${StBloc}>`;
     const blocBRA = html`<${StBloc} titre="Massifs : la neige selon l’altitude" sous="Bulletins d’avalanche de Météo-France : altitude d’où la neige couvre le sol, et épaisseur typique (nord / sud, en cm) aux altitudes de référence">
