@@ -40,7 +40,7 @@ def grille(k):
     """(valeurs 2D, fonction (lat, lon) -> indices fractionnaires)"""
     ni, nj = k['Ni'], k['Nj']; la0, lo0, la1, lo1 = k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], k['latitudeOfLastGridPointInDegrees'], k['longitudeOfLastGridPointInDegrees']
     dla = (la1 - la0) / (nj - 1); dlo = k['iDirectionIncrementInDegrees']
-    V = np.asarray(k['v'], float).reshape(nj, ni); V[V > 9e20] = np.nan
+    V = np.asarray(k['v'], float).reshape(nj, ni); V[(V > 9e20) | (V == 9999)] = np.nan
     glob = abs(ni * dlo - 360) < 1e-3
     def ix(la, lo):
         lo = np.asarray(lo, float)
@@ -152,6 +152,15 @@ try:
         r = get(u(240, 'index'), 60); RES['ifs']['echeance_240'] = bool(r is not None and '"sd"' in r.text)
 except Exception as e: log('IFS : échec', repr(e)[:300]); traceback.print_exc()
 
+# ---------------- DWD : diagnostic des dossiers
+for u in ('https://opendata.dwd.de/', 'https://opendata.dwd.de/weather/', 'https://opendata.dwd.de/weather/nwp/', 'https://opendata.dwd.de/weather/nwp/icon-eu/', 'https://opendata.dwd.de/weather/nwp/icon-eu/grib/'):
+    try:
+        r = S.get(u, timeout=60); log('DWD', u, r.status_code, sorted(set(re.findall(r'href="([^"]+)"', r.text)))[:40] if r.status_code == 200 else r.text[:200])
+    except Exception as e: log('DWD', u, repr(e)[:150])
+d0 = dt.datetime.utcnow() - dt.timedelta(hours=8); d0 = d0.replace(hour=d0.hour // 6 * 6)
+for u in (f'https://opendata.dwd.de/weather/nwp/icon-eu/grib/{d0:%H}/h_snow/icon-eu_europe_regular-lat-lon_single-level_{d0:%Y%m%d%H}_000_H_SNOW.grib2.bz2',):
+    try: r = S.head(u, timeout=60); log('DWD fichier direct', u, r.status_code)
+    except Exception as e: log('DWD fichier direct', repr(e)[:150])
 # ---------------- DWD ICON-EU (6,5 km) et ICON-D2 (2,2 km), données ouvertes (CC BY 4.0)
 def dwd(modele, motif_sn, motif_z, dossier_z):
     base = f'https://opendata.dwd.de/weather/nwp/{modele}/grib'
