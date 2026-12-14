@@ -1,33 +1,42 @@
 name: Pollens
-# Toutes les 6 h : pollens en France (CAMS Europe via Open-Meteo), niveaux par ville, cartes, calendrier → branche pollens (sans historique).
+# Toutes les 6 h : pollens en Europe (CAMS Europe via Open-Meteo), niveaux par ville, cartes de l'Europe, grille pour la ville choisie, saison, calendrier → branche pollens (sans historique).
+# La grille de toute l'Europe n'est relue qu'une fois par jour (cache sur la branche) : la prévision CAMS ne change qu'une fois par jour.
 # Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 8 h.
+# Essai sans toucher au site : lancé depuis une autre branche que main (gh workflow run pollens.yml --ref <branche> -f code=<branche du code>),
+# le calcul prend le code de « code » et publie sur la branche essai-pollens-<branche>, jamais sur « pollens ».
 on:
   workflow_dispatch:
+    inputs:
+      code:
+        description: 'Branche du code (outils/pollens.py) pour un essai lancé hors de main ; depuis main, toujours essai'
+        default: 'essai'
   schedule:
     - cron: '41 */6 * * *'
 permissions:
   contents: write
 concurrency:
-  group: pollens
+  group: pollens-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   pollens:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      CIBLE: ${{ github.ref_name == 'main' && 'pollens' || format('essai-pollens-{0}', github.ref_name) }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: essai }
+        with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'essai' }}" }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy pillow requests global-land-mask
-      - name: Reprendre la branche pollens (historique)
+      - name: Reprendre la branche pollens (historique, cache de la grille Europe, frontières)
         run: |
           mkdir -p sortie_pollens && (git fetch -q --depth 1 origin pollens && git archive FETCH_HEAD | tar -x -C sortie_pollens) || echo "première fois, pas encore de branche pollens"
       - run: python outils/pollens.py 2>&1 | tee journal_pollens.txt; exit ${PIPESTATUS[0]}
         shell: bash
-      - name: Publier sur la branche pollens
+      - name: Publier sur la branche pollens (ou essai-pollens-<branche> pour un essai)
         run: |
           cp journal_pollens.txt sortie_pollens/journal.txt
-          cd sortie_pollens && git init -q -b pollens && git add -A
+          cd sortie_pollens && git init -q -b "$CIBLE" && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Pollens $(date -u +%FT%H:%MZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pollens:pollens
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$CIBLE:$CIBLE"
