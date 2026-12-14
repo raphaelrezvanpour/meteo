@@ -2142,7 +2142,7 @@ function NoelBandeau({ P }) {
   const N = P.cle === 'noel', titre = `Y aura-t-il de la neige ${N ? 'à Noël' : 'au Nouvel An'}${NB}?`, cta = P.nom ? 'Voir mes chances' : 'Voir la carte';
   const sous = P.nom ? html`Les chances chez toi, à <b>${P.nom}</b>` : 'Les chances commune par commune, chaque jour';
   const sousM = P.det ? html`<span class="pn-det2">Prévision détaillée</span>` : P.nom ? html`Chez toi, à <b>${P.nom}</b>` : 'Commune par commune';
-  return html`<div class=${'pn-b pn-' + P.v + (N ? '' : ' pn-na')} role="region" aria-label=${N ? 'Neige à Noël' : 'Neige au Nouvel An'} data-variante=${P.v}><${PnDecor} v=${P.v}/>
+  return html`<div class=${'pn-b pn-' + P.v + (N ? '' : ' pn-na') + (P.nom ? '' : ' pn-cc')} role="region" aria-label=${N ? 'Neige à Noël' : 'Neige au Nouvel An'} data-variante=${P.v}><${PnDecor} v=${P.v}/>
     <a class="pn-bl" href="#noel" onClick=${() => pnSuivi('BandeauNoel', P)}><span class="pn-ill">${P.v !== 'C' && html`<${PnSapin} h=${44} cls="pn-sp2"/>`}<${PnSapin} h=${60}/></span>
       <span class="pn-tx"><span class="pn-t1">${P.j && html`<span class="pn-j">${P.j}</span>`}<strong>${titre}</strong>${P.det && html`<span class="pn-det">Prévisions détaillées</span>`}</span><span class="pn-t2">${QS.get('sous') !== '0' && html`<span class="pn-sl">${sous}</span>`}<span class="pn-sc">${sousM}</span></span></span>
       <span class="pn-bk">${cta}<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>

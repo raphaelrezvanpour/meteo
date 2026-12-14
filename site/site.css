@@ -1687,3 +1687,4 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 .pn-det2{color:#9FE3C0;font-weight:650}
 @media(max-width:900px){.pn-t1{padding-right:40px}.pn-t2{padding-right:192px;font-size:12px}.pn-na .pn-j{display:none}.pn-na .pn-t1 strong{font-size:14px}}
 @media(max-width:900px){.pn-b .pn-sc{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(max-width:900px){.pn-cc .pn-t2{padding-right:160px}}
