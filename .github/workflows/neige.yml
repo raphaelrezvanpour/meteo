@@ -29,8 +29,8 @@ jobs:
         with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'essai' }}" }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      # h5py : lecture des fichiers NetCDF4 de GMASI (hémisphère Sud) ; neige.py s'en passe s'il manque
-      - run: pip install -q numpy scipy pillow requests global-land-mask h5py
+      # h5py : fichiers NetCDF4 de GMASI (hémisphère Sud) ; eccodes : fichiers GRIB des modèles IFS et ICON-D2 (couche Épaisseur) ; neige.py s'en passe s'ils manquent
+      - run: pip install -q numpy scipy pillow requests global-land-mask h5py eccodes eccodeslib
       - name: Reprendre la branche neige (cache, séries, masques récents)
         run: |
           # essai : on repart de sa propre branche essai-neige-<branche> si elle existe, sinon de neige
