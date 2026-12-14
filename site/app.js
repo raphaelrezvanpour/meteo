@@ -321,9 +321,12 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   // lecture automatique (aperçu de l'accueil) : les 12 prochaines heures en boucle, seulement quand la carte est bien visible,
   // que la page tourne de façon fluide (anim-ok) et sans réglage « réduire les animations » ; en pause pendant un geste (déplacement, zoom), elle reprend toute seule ;
   // elle ne s'arrête que sur le bouton pause ou quand on déplace soi-même le curseur du temps (choix de Raph)
-  const AU = useRef({ vis: false, user: false, t: null, fin: 0 }), [, majAuto] = useState(0);
+  const AU = useRef({ vis: false, user: false, t: null, fin: 0 }), [, majAuto] = useState(0), GR = useRef(null), rv = useRef(null), reveil = () => rv.current && rv.current();
+  // aperçu (lecture automatique, hors page Carte) : chargé léger (13 prochaines heures) jusqu'au premier geste ou réglage, puis comme la page Carte
+  const plein = () => { const G = GR.current; if (G && G.leger) { G.leger = false; G.neuf = true; } reveil(); };
+  useEffect(() => reveil());   // chaque rendu (heure, couche, ville, données…) relance la boucle de dessin si elle dormait
   useEffect(() => { if (!auto) return; const io = new IntersectionObserver(([e]) => { AU.current.vis = e.intersectionRatio >= .5; if (!AU.current.vis) AU.current.t = null; }, { threshold: [0, .5, 1] }); io.observe(box.current); return () => io.disconnect(); }, [auto]);
-  const stopAuto = garde => { const A = AU.current; if (auto && !A.user) { const x = A.t; A.user = true; A.t = null; majAuto(x => x + 1); if (garde && x != null) setT(x); } };   // garde : on reste sur l'image affichée
+  const stopAuto = garde => { const A = AU.current; plein(); if (auto && !A.user) { const x = A.t; A.user = true; A.t = null; majAuto(x => x + 1); if (garde && x != null) setT(x); } };   // garde : on reste sur l'image affichée
   // bascule Prévision / Radar (pluie seulement) : le radar n'est chargé qu'à la première demande
   // rad : false (prévision), 'radar' ou 'sat' ; rok : [type, 'ch' pendant le chargement ou message d'erreur]
   const [rad, setRad] = useState(false), [rok, setRok] = useState(null), radOk = L === 'pluie' || L === 'ciel', satOk = SATQ && (L === 'ciel' || L === 'nuages'), obs = rad === 'sat' ? satOk : rad === 'radar' && radOk; RM.on = !!obs; RM.k = rad === 'sat' ? 'sat' : 'radar'; RM.pl = radOk;
@@ -345,7 +348,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   live.current = { w, h, px, py, t, L, sz, free, rad: obs ? (rad === 'sat' ? 'sat' : true) : false, auto };
   // encarts posés sur la carte (heure, outils, légende, couches) : relus après chaque rendu, pour que les noms des villes ne passent pas dessous
   const obR = useRef([]); useEffect(() => { const b = box.current; if (!b) return; const r0 = b.getBoundingClientRect(), o = [...b.children].filter(e => e.matches('.clk,.tools,.lgb,.lg,.lays') && e.offsetWidth).map(e => { const r = e.getBoundingClientRect(); return [r.left - r0.left, r.top - r0.top, r.right - r0.left, r.bottom - r0.top].map(Math.round); }), k = o.join(';'); if (k !== obR.k) { obR.k = k; obR.current = o; rel(x => x + 1); } });
-  useEffect(() => { const G = new MOTEUR.Carte(gl.current), calme = matchMedia('(prefers-reduced-motion: reduce)').matches; if (G.mort) { setMort(true); return; } let id, dirty = false, V = null;
+  useEffect(() => { const G = GR.current = new MOTEUR.Carte(gl.current, { leger: !!auto && !free, mob: !free && matchMedia('(max-width: 900px)').matches }), calme = matchMedia('(prefers-reduced-motion: reduce)').matches; if (G.mort) { setMort(true); return; } let id = 0, dirty = false, V = null;
     let a0 = performance.now(), hAff = null; const sobre = navigator.connection && navigator.connection.saveData;
     const ecrit = (a, b) => { const e = box.current.querySelector('.clk strong'), s2 = box.current.querySelector('.clk span'); if (e && e.firstChild) e.firstChild.nodeValue = a; if (s2 && s2.firstChild) s2.firstChild.nodeValue = b; };   // on change le texte en place (Preact garde ses nœuds)
     const enAuto = (m, n, fige) => { const A = AU.current, dt = Math.min(80, n - a0) / 1000; a0 = n;
@@ -357,7 +360,13 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
       const hh = Math.round(A.t * 4); if (hh !== hAff) { hAff = hh; ecrit(clock(A.t).join(' '), A.t - t0 < .5 ? 'Maintenant, selon la prévision' : 'Prévision'); }
       return A.t; };
     let nV = 0, cV = '', tV = 0;   // nV : image précédente ; cV, tV : vue visée et depuis quand
-    const loop = () => { id = requestAnimationFrame(loop); const m = live.current, [W, H] = m.sz, n0 = performance.now(), S = GS.current, doigt = S.p.size > 0, dV = Math.min(100, n0 - (nV || n0)); nV = n0;
+    /* boucle de dessin : une image par rafraîchissement tant que quelque chose bouge (geste, lecture, vent, chargement) ; quand rien n'a changé pendant 30 images,
+       elle ne regarde plus que 2 à 3 fois par seconde (réveillée tout de suite par un rendu, un geste ou des données qui arrivent) ; arrêtée hors de l'écran et onglet caché */
+    let tmo = 0, nCalme = 0, vu = true; const reveille = () => { if (G.mort) return; clearTimeout(tmo); tmo = 0; nCalme = 0; if (!id && vu && !document.hidden) id = requestAnimationFrame(loop); };
+    rv.current = G.reveil = reveille;
+    const io = new IntersectionObserver(([e]) => { vu = e.isIntersecting; if (vu) reveille(); }); io.observe(box.current); const vis = () => { if (!document.hidden) reveille(); }; document.addEventListener('visibilitychange', vis);
+    const loop = () => { id = 0; let act = true; try { act = pas(); } finally { if (G.mort || !vu || document.hidden) { /* rien : l'observateur ou le retour sur l'onglet relancent */ } else if (act || ++nCalme < 30) { if (act) nCalme = 0; id = requestAnimationFrame(loop); } else tmo = setTimeout(() => { tmo = 0; if (!id) id = requestAnimationFrame(loop); }, 400); } };
+    const pas = () => { const m = live.current, [W, H] = m.sz, n0 = performance.now(), S = GS.current, doigt = S.p.size > 0, dV = Math.min(100, n0 - (nV || n0)); nV = n0;
       // la vue glisse vers sa cible au même rythme quelle que soit la cadence d'images (16 % par image à 60 images/s), et s'y pose au plus tard 0,6 s après le dernier changement :
       // sur un appareil lent (moins d'images par seconde), la glissade ne dure plus des secondes en tenant la lecture en pause
       if (!V || doigt) V = { w: m.w, h: m.h, px: m.px, py: m.py }; else { const c = m.w + ' ' + m.px + ' ' + m.py; if (c !== cV) { cV = c; tV = n0; } const pose = calme || n0 - tV > 600, f = 1 - Math.exp(-dV * .0105);
@@ -372,12 +381,13 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
         // contours (grand SVG, couche will-change) : pendant le geste on les agrandit par transformation au lieu de les retracer à chaque image, taille réelle une fois la vue posée ; position arrondie au pixel de l'écran (tracé net, aucun nouveau tracé quand la carte glisse)
         if (e.classList.contains('wt')) { if (!e._W || (!geste && e._W !== V.w)) { e._W = V.w; e.style.width = V.w + 'px'; e.style.height = V.h + 'px'; } const r = devicePixelRatio || 1, tr = `translate3d(${Math.round(V.px * r) / r}px,${Math.round(V.py * r) / r}px,0)`, t2 = e._W === V.w ? tr : tr + ` scale(${V.w / e._W})`; if (!e._wc) { e._wc = 1; e.style.willChange = 'transform'; } if (e._t !== t2) { e._t = t2; e.style.transform = t2; } return; }
         if (e._t !== tf + V.w) { e._t = tf + V.w; e.style.transform = tf; e.style.width = V.w + 'px'; e.style.height = V.h + 'px'; } });
-      const bx = box.current; if (!bx._pret) { if (G.fondPret && !bx._fond) { bx._fond = 1; bx.classList.add('fond'); } if (G.pret) { bx._pret = 1; bx.classList.add('pret'); } else { const q = Math.min(99, Math.round(MOTEUR.progres() * 100)), e = bx.querySelector('.charge b'); if (e && e._q !== q) { e._q = q; e.textContent = q + ' %'; } } } G.dessine(m.L, OFF + x, [-V.px / V.w, -V.py / V.h, W / V.w, H / V.h], ms(x), Math.round(W * dp), Math.round(H * dp), m.free, m.rad, fige);
-      const c = cv.current; if (m.L !== 'vent' || calme || fige) { if (dirty) { c.width = c.width; dirty = false; } return; } const F = MOTEUR.champ(OFF + x); if (!F) return;
+      const nd0 = G.nd; const bx = box.current; if (!bx._pret) { if (G.fondPret && !bx._fond) { bx._fond = 1; bx.classList.add('fond'); } if (G.pret) { bx._pret = 1; bx.classList.add('pret'); } else { const q = Math.min(99, Math.round(MOTEUR.progres() * 100)), e = bx.querySelector('.charge b'); if (e && e._q !== q) { e._q = q; e.textContent = q + ' %'; } } } G.dessine(m.L, OFF + x, [-V.px / V.w, -V.py / V.h, W / V.w, H / V.h], ms(x), Math.round(W * dp), Math.round(H * dp), m.free, m.rad, fige);
+      const act = G.nd !== nd0 || geste || xa != null || TM.on || !bx._pret;   // quelque chose a bougé (ou peut bouger) à cette image
+      const c = cv.current; if (m.L !== 'vent' || calme || fige) { if (dirty) { c.width = c.width; dirty = false; } return act; } const F = MOTEUR.champ(OFF + x); if (!F) return act;
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } dirty = true; const g = c.getContext('2d'), n = Math.round(W * H / 560); if (pts.current.length !== n) pts.current = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, n: Math.random() * 70 }));
       g.globalCompositeOperation = 'destination-in'; g.fillStyle = 'rgba(0,0,0,.93)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.strokeStyle = 'rgba(14,32,50,.5)'; g.lineWidth = 1.2; g.beginPath();   // filets sombres : la palette du vent est claire
       for (const p of pts.current) { const i = cl(Math.floor((p.y - V.py) / V.h * 94), 0, 93) * 150 + cl(Math.floor((p.x - V.px) / V.w * 150), 0, 149), u = F[0][i], v = F[1][i], q = .35 / (Math.hypot(u, v) + 1) + .034, nx = p.x + u * q, ny = p.y - v * q; g.moveTo(p.x, p.y); g.lineTo(nx, ny); p.x = nx; p.y = ny; if (++p.n > 80 || nx < 0 || ny < 0 || nx > W || ny > H) { p.x = Math.random() * W; p.y = Math.random() * H; p.n = Math.random() * 40; } }
-      g.stroke(); }; id = requestAnimationFrame(loop); return () => { cancelAnimationFrame(id); G.fin(); }; }, []);
+      g.stroke(); return true; }; id = requestAnimationFrame(loop); return () => { cancelAnimationFrame(id); clearTimeout(tmo); io.disconnect(); document.removeEventListener('visibilitychange', vis); rv.current = null; G.fin(); }; }, []);
   // mode Observé : l'horloge donne l'heure de la pluie (radar) ; dessous, l'heure de l'image de nuages réellement affichée (souvent plus ancienne, ou estimée)
   const nc = vObs ? MOTEUR.nobsChoix(ms(t)) : null, hA = q => { const p = paris(q); return p.h + NB + 'h' + NB + String(new Date(q).getUTCMinutes()).padStart(2, '0'); };
   // villes sur la carte : leurs étiquettes (point, nom et valeur) ne se chevauchent jamais et ne passent pas sous les encarts (heure, outils, légende, couches) ;
@@ -397,11 +407,11 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   // survol à la souris : une lecture de valeur par image au plus
   const survol = e => { const S = sv.current; S.e = e; if (!S.id) S.id = requestAnimationFrame(() => { S.id = 0; montre(S.e); }); };
   // vue d'un geste : posée dans gv (bornée comme au rendu) et recopiée dans live pour la boucle de dessin
-  const pose = (Z, P) => { const v = vueDe(Z, P); gv.current = { z: Z, pan: [v.px - v.ox, v.py - v.oy] }; Object.assign(live.current, { w: v.w, h: v.h, px: v.px, py: v.py }); return v; };
+  const pose = (Z, P) => { reveil(); const v = vueDe(Z, P); gv.current = { z: Z, pan: [v.px - v.ox, v.py - v.oy] }; Object.assign(live.current, { w: v.w, h: v.h, px: v.px, py: v.py }); return v; };
   const valide = () => { const g = gv.current; if (!g) return; setZ(g.z); setPan(g.pan); gv.current = null; };
   const vz = () => gv.current ? gv.current.z : z, glisse = (id, x, y) => { dr.current = { id, x, y, px: live.current.px, py: live.current.py }; };
   const pince = () => { const [a, b] = [...GS.current.p.values()], r = box.current.getBoundingClientRect(); return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2 - r.left, y: (a[1] + b[1]) / 2 - r.top }; };
-  const down = e => { if (fra && e.pointerType === 'touch') return;   /* France entière (accueil) : au doigt, la page défile et les villes s'ouvrent, la carte ne se déplace pas */ if (e.pointerType === 'mouse' && e.button) return; const P = GS.current.p; if (!P.size) montre(e); if (e.target.closest('button,.lec')) return;
+  const down = e => { if (!(fra && e.pointerType === 'touch')) plein(); if (fra && e.pointerType === 'touch') return;   /* France entière (accueil) : au doigt, la page défile et les villes s'ouvrent, la carte ne se déplace pas */ if (e.pointerType === 'mouse' && e.button) return; const P = GS.current.p; if (!P.size) montre(e); if (e.target.closest('button,.lec')) return;
     if (P.size >= 2 || (P.size === 1 && !free)) return;   // 3e doigt ignoré ; hors page Carte, pas de zoom aux doigts : le 2e doigt ne fait pas sauter la carte
     P.set(e.pointerId, [e.clientX, e.clientY]); e.currentTarget.setPointerCapture(e.pointerId);
     if (P.size === 1) glisse(e.pointerId, e.clientX, e.clientY);
@@ -761,6 +771,13 @@ const Choix = ({ pick, geo, cls = '' }) => html`<section class=${'acc-k ' + cls}
     <${Find} pick=${pick} cls="accf" rid="res-acc" ph="Tape une ville, un col ou un sommet" lab="Ville, col, sommet ou code postal"/></div>
   <p class="acc-msg" role="status">${geo.msg || ''}</p>
   <ul class="acc-v" aria-label="Grandes villes">${VRAP.map(id => V.find(v => v.id === id)).filter(Boolean).map(v => html`<li><button type="button" onClick=${() => pick({ v })}>${v.n}</button></li>`)}</ul></section>`;
+// carte sous la ligne de flottaison (vignette de la page ville sur téléphone, juste sous la barre du bas) : moteur WebGL et données démarrés seulement
+// quand on commence à faire défiler la page ou qu'elle dépasse franchement au-dessus de la barre (son bord seul peut déjà dépasser au chargement) ; en attendant, un cadre vide de la même classe
+// (le bloc qui la contient a une hauteur fixe : rien ne bouge à l'arrivée de la carte)
+function CarteVue(p) { const r = useRef(), [go, setGo] = useState(() => !('IntersectionObserver' in window));
+  useEffect(() => { if (go) return; const ok = () => setGo(true), io = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) ok(); }, { rootMargin: '0px 0px -130px 0px' }), sc = () => { if (scrollY > 8) ok(); };
+    io.observe(r.current); addEventListener('scroll', sc, { passive: true }); return () => { io.disconnect(); removeEventListener('scroll', sc); }; }, [go]);
+  return go ? html`<${Carte} ...${p}/>` : html`<section ref=${r} class=${'map ' + p.cls + ' clair'} aria-hidden="true"/>`; }
 const CarteFR = ({ pick, t, setT, setL, cls = '' }) => html`<${Carte} city=${FRC} fra=${true} setCity=${v => pick({ v })} t=${t} setT=${setT} L="ciel" setL=${setL} auto=${true} cls=${'mapa acc-carte ' + cls}/>`;
 // les grandes villes : maintenant, ce soir (21 h ; après 20 h, cette nuit à 3 h) ou demain
 function VillesFR({ pick }) {
@@ -1883,7 +1900,7 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}/>
     <div class="vm-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/></div>
-    <div class="vm-corps"><div class="vm-vignette"><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
+    <div class="vm-corps"><div class="vm-vignette"><${CarteVue} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
     <a href="#carte" class="vm-vlien"><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
     <${Sept7} S=${S} c=${c}/><${TrioM} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/></div>`;
 }
