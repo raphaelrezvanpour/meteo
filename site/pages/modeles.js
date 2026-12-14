@@ -289,9 +289,12 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     // rafales : les deux heures glissent l'une vers l'autre le long du champ de mouvement (flux_rafales), comme les images ; relief ombré si omb.
     function initChamp(GL) { const g = GL.g; g.getExtension('OES_standard_derivatives');
       const sh = (t, src) => { const x = g.createShader(t); g.shaderSource(x, src); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); return x; };
-      const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, 'attribute vec2 a; varying vec2 q; uniform vec4 vb; void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); gl_Position = vec4(a, 0., 1.); }'));
+      // latitude -> ligne de la grille calculée par sommet (bandes horizontales fines), pas par pixel : sur certaines cartes graphiques (Mac),
+      // atan/exp par pixel manquent de précision et la ligne lue saute par paliers -> traits horizontaux le long des limites de couleur
+      const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, `precision highp float; attribute vec2 a; varying vec2 q; varying float py; uniform vec4 vb, dom, gr;
+        void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); float lat = degrees(2.*atan(exp(radians(dom.z - q.y*(dom.z-dom.w)))) - 1.5707963); py = (gr.y - lat)/gr.z; gl_Position = vec4(a, 0., 1.); }`));
       g.attachShader(pr, sh(g.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives : enable
-        precision highp float; varying vec2 q; uniform sampler2D GA, GB, AL, PC, TR, F, O; uniform float u, hach, pas, tr, img, avecF, oa; uniform vec2 gn, cod, rg, fx; uniform vec4 dom, gr;
+        precision highp float; varying vec2 q; varying float py; uniform sampler2D GA, GB, AL, PC, TR, F, O; uniform float u, hach, pas, tr, img, avecF, oa; uniform vec2 gn, cod, rg, fx; uniform vec4 dom, gr;
         // valeur d'un nœud de la grille, dans l'unité de la carte : 16 bits (octet fort en L, faible en A) ou, valeurs fines (img), un octet (milieu du cran)
         float nd(sampler2D T, vec2 ij){ vec4 c = texture2D(T, (clamp(ij, vec2(0.), gn-1.)+.5)/gn); if (img > .5) return (floor(c.r*255.+.5)+.5)/cod.x + cod.y;
           return (floor(c.r*255.+.5)*256. + floor(c.a*255.+.5) - 32768.)/cod.x + cod.y; }
@@ -301,8 +304,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         float bic(sampler2D T, vec2 p){ vec2 b = floor(p), f = p-b; vec4 wx = cr(f.x), wy = cr(f.y); float s = 0.;
           for (int j=0;j<4;j++){ float r = nd(T, b+vec2(-1.,float(j)-1.))*wx.x + nd(T, b+vec2(0.,float(j)-1.))*wx.y + nd(T, b+vec2(1.,float(j)-1.))*wx.z + nd(T, b+vec2(2.,float(j)-1.))*wx.w; s += r*(j==0?wy.x:j==1?wy.y:j==2?wy.z:wy.w); } return s; }
         vec3 pal(float v){ return texture2D(PC, vec2(clamp((v-rg.x)/(rg.y-rg.x), 0., 1.)*.996+.002, .5)).rgb; }
-        void main(){ float lon = dom.x + q.x*(dom.y-dom.x), lat = degrees(2.*atan(exp(radians(dom.z - q.y*(dom.z-dom.w)))) - 1.5707963);
-          vec2 p = vec2((lon - gr.x)/gr.z, (gr.y - lat)/gr.z); float v; vec3 c;
+        void main(){ float lon = dom.x + q.x*(dom.y-dom.x);
+          vec2 p = vec2((lon - gr.x)/gr.z, py); float v; vec3 c;
           if (img > .5) { vec2 e = avecF > .5 ? dep() : vec2(0.); v = mix(bic(GA, (q - e*u)*gn - .5), bic(GB, (q + e*(1.-u))*gn - .5), u); } else v = mix(bic(GA, p), bic(GB, p), u);
           if (pas > 0.) { float t = (v - rg.x)/pas, k = floor(t), f = t-k, e = max(fwidth(t), 1e-4)*.8; c = pal(rg.x + (k+.5)*pas);
             c = mix(c, pal(rg.x + (k+1.5)*pas), .5*smoothstep(1.-e, 1., f)); c = mix(c, pal(rg.x + (k-.5)*pas), .5*(1.-smoothstep(0., e, f))); }   // paliers nets, bords sans escalier
@@ -315,7 +318,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           gl_FragColor = vec4(c, 1.); }`));
       g.bindAttribLocation(pr, 0, 'a'); g.linkProgram(pr); if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(pr)); g.useProgram(pr); const U = n => g.getUniformLocation(pr, n);
       ['GA', 'GB', 'AL', 'PC', 'TR', 'F', 'O'].forEach((n, i) => g.uniform1i(U(n), i)); g.useProgram(GL.pr);
-      const o = { pr, U, AL: null, G: new Map(), P: {} }; const im = imgX(); im.src = 'img/modeles-altitude.png'; im.decode().then(() => { o.AL = GL.tex(im); peins(); }).catch(() => {}); return o; }
+      const NB = 512, bd = new Float32Array(NB * 12); for (let i = 0; i < NB; i++) { const y0 = 1 - 2 * i / NB, y1 = 1 - 2 * (i + 1) / NB; bd.set([-1, y0, 1, y0, -1, y1, 1, y0, 1, y1, -1, y1], i * 12); }   // bandes : 512 sur la hauteur
+      const bandes = g.createBuffer(), b0 = g.getParameter(g.ARRAY_BUFFER_BINDING); g.bindBuffer(g.ARRAY_BUFFER, bandes); g.bufferData(g.ARRAY_BUFFER, bd, g.STATIC_DRAW); g.bindBuffer(g.ARRAY_BUFFER, b0);
+      const o = { pr, U, AL: null, G: new Map(), P: {}, bandes, nb: NB * 6 }; const im = imgX(); im.src = 'img/modeles-altitude.png'; im.decode().then(() => { o.AL = GL.tex(im); peins(); }).catch(() => {}); return o; }
     // ---- carte Nuages : couverture des trois étages (ciel_hXX, panneaux 0 à 2), glissée vers l'instant le long du mouvement des nuages, sur le fond sombre uni du cumul.
     // tot = 0 : étages en couleur, mêlés au fond selon leur couverture (hauts, puis moyens, puis bas par-dessus) ; tot = 1 : couverture totale en gris, paliers de 10 %.
     function initNeb(GL) { const g = GL.g; g.getExtension('OES_standard_derivatives');
@@ -361,7 +366,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       if (fin) g.uniform2f(U('gn'), IX.fin.image[0], IX.fin.image[1]); else g.uniform2f(U('gn'), nlon, nlat);
       g.uniform1f(U('img'), fin ? 1 : 0); g.uniform1f(U('avecF'), tf ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]); g.uniform1f(U('oa'), om ? .9 : 0);
       g.uniform2f(U('cod'), f, o); g.uniform2f(U('rg'), P.gr[0][0], P.gr[P.gr.length - 1][0]); g.uniform1f(U('pas'), ch.pas || 0); g.uniform1f(U('hach'), ch.hach && C.AL ? 1 : 0); g.uniform1f(U('tr'), T ? ch.mer || .86 : 0);
-      g.drawArrays(g.TRIANGLES, 0, 3); g.useProgram(GL.pr); }
+      const b0 = g.getParameter(g.ARRAY_BUFFER_BINDING); g.bindBuffer(g.ARRAY_BUFFER, C.bandes); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.drawArrays(g.TRIANGLES, 0, C.nb);
+      g.bindBuffer(g.ARRAY_BUFFER, b0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.useProgram(GL.pr); }
     // instant affiché -> heure UTC décimale et déclinaison du soleil
     const soleil = ms => { const d = new Date(ms), an = (ms - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5; return [d.getUTCHours() + d.getUTCMinutes() / 60, -23.44 * Math.cos(2 * Math.PI * (an + 10) / 365) * Math.PI / 180]; };
     function fondCiel(a, b, u) {
