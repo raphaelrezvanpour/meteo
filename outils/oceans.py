@@ -848,6 +848,17 @@ try:
             mt = ndimage.gaussian_filter(globe.is_land(LAt, LOt).astype(np.float32), .75, mode=['nearest', 'wrap'])
             Image.fromarray(np.clip(np.round(mt * 255), 0, 255).astype(np.uint8), 'L').convert('RGB').save(tm, 'WEBP', lossless=True, quality=100, method=6)   # WebP : outils/assemble.py ne publie que jour.json et les .webp
         GLM = dict(ecarts='ecarts30.webp', terre='terre_monde.webp', cols=cols, rows=rows, w=w5, h=h5, min=-4, max=5, jours=[d.isoformat() for d in jj])
+        # le jour même en 0,25° (1 440 × 580), pour la carte agrandie : écart (−4 à +5 °C) et température (−2 à 32 °C), par pas de 2 codes (0,07 et 0,27 °C), 255 = glace ;
+        # la page les dessine au lieu des tuiles d'images une fois la carte agrandie : champ interpolé et côtes nettes à tous les zooms
+        try:
+            LA25, LO25 = np.meshgrid(_la1 - (np.arange(int(round((_la1 - _la0) / .25))) + .5) * .25, _lo0 + (np.arange(int(round((_lo1 - _lo0) / .25))) + .5) * .25, indexing='ij')
+            ice25 = echant(np.nan_to_num(ICE), LA25, LO25) > .5
+            for nm_, f_, a_, b_ in (('ecart_jour.webp', A_plein, -4, 5), ('temp_jour.webp', lisse_trous(SST, .01), -2, 32)):
+                c_ = np.clip(np.round((echant(f_, LA25, LO25) - a_) / (b_ - a_) * 125) * 2, 0, 250).astype(np.uint8); c_[ice25] = 255
+                Image.fromarray(np.repeat(c_[..., None], 3, -1), 'RGB').save(os.path.join(SORTIE, nm_), 'WEBP', lossless=True, quality=100, method=6)
+            GLM['jour'] = dict(ecart='ecart_jour.webp', temp='temp_jour.webp', w=LA25.shape[1], h=LA25.shape[0], amin=-4, amax=5, tmin=-2, tmax=32, date=D.isoformat())
+            log(f'carte WebGL du jour : ecart_jour.webp {os.path.getsize(os.path.join(SORTIE, "ecart_jour.webp")) // 1024} Ko, temp_jour.webp {os.path.getsize(os.path.join(SORTIE, "temp_jour.webp")) // 1024} Ko')
+        except Exception as e: log('carte WebGL du jour :', e); traceback.print_exc()
         log(f'carte WebGL : {len(jj)} jours, ecarts30.webp {os.path.getsize(os.path.join(SORTIE, "ecarts30.webp")) // 1024} Ko, terre_monde.webp {os.path.getsize(tm) // 1024} Ko')
 except Exception as e: log('carte WebGL :', e); traceback.print_exc(); GLM = None
 
