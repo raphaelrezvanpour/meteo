@@ -122,7 +122,7 @@ def partie(nom):
             and len(S.get('z0') or []) == NH and len(S.get('gam') or []) == NH
         shutil.move(C.OUT, f'{D}/sortie')
     elif nom == 'ifs':
-        jours = C.semaine(la, lo)
+        jours = C.semaine(la, lo, C.zt_points(ZT, la))   # 'tl' : air libre d'IFS à l'altitude des lieux (sommets)
         try: zi = MO.relief_ifs(jours['run'], la, lo)
         except Exception as e: log('zi indisponible :', repr(e)[:160]); zi = None
         d = dict(jours=jours, zi=zi); rid = rt = jours['run']; complet = zi is not None and all(jours.get(k) is not None for k in ('so', 'pm', 'z0', 'h'))
