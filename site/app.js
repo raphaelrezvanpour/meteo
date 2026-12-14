@@ -300,7 +300,7 @@ const LEG = { get ciel() { return this.pluie; }, pluie: ['rgba(43,111,168,.3),rg
 // GESTE.t : jusqu'à quand la lecture reste en pause (geste sur une carte en cours, plus un petit délai) ; RES : palier de résolution pendant les gestes (abaissé sur un appareil lent)
 // APERCU : jusqu'où va la lecture automatique de l'accueil, en heures après maintenant (24 : jusqu'à demain même heure, ou la fin de la prévision si elle est plus proche ;
 // avant : 12). Aucun téléchargement en plus : toute la prévision est de toute façon préchargée ; la lecture attend les images qui ne sont pas encore là (prevPret)
-const APERCU = 24;
+const APERCU = 18;
 const GESTE = { t: 0 }, RES = { n: 0, f: [1, .8, .64, .5] };
 const TM = { t: 0, on: false, v: mem('vitesse', 1) }, VIT = 1.6, RMV = () => RM.k === 'radar' && (MOTEUR.radar() || {}).fl ? .5 : .25; let CT = null;   // RMV : vitesse du mode Observé : 0,8 h de radar par seconde à 1× quand la pluie glisse (champ de mouvement), 0,4 h sinon (fondu) ; la prévision : 1,6 h
 function useFilm(t, setT) { const [on, set] = useState(false); TM.t = on ? TM.t : t;
