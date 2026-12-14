@@ -96,7 +96,8 @@ def gfs(la, lo, fin=384):
     else: print('GFS : aucun run', flush=True); return None
     V = {'t': lambda l: ':TMP:2 m above ground:' in l and 'fcst' in l, 'p': lambda l: ':APCP:surface:' in l and 'hour acc' in l, 'g': lambda l: ':GUST:surface:' in l,
          'u': lambda l: ':UGRD:10 m above ground:' in l, 'v': lambda l: ':VGRD:10 m above ground:' in l, 'c': lambda l: ':TCDC:entire atmosphere:' in l,
-         'cl': lambda l: ':LCDC:low cloud layer:' in l, 'cm': lambda l: ':MCDC:middle cloud layer:' in l, 'ch': lambda l: ':HCDC:high cloud layer:' in l}
+         'cl': lambda l: ':LCDC:low cloud layer:' in l, 'cm': lambda l: ':MCDC:middle cloud layer:' in l, 'ch': lambda l: ':HCDC:high cloud layer:' in l,
+         'hz': lambda l: ':HGT:highest tropospheric freezing level:' in l}   # iso 0 de GFS (m, au-dessus de la mer) : même définition que le nôtre ; facultatif
     pas = list(range(3, 241, 3)) + list(range(243 if requests.head(u(243) + '.idx', timeout=30).status_code == 200 else 252, fin + 1, 3 if requests.head(u(243) + '.idx', timeout=30).status_code == 200 else 12))
     print('GFS : pas de', pas[-1] - pas[-2], 'h après 10 jours', flush=True)
     def un(s):
@@ -108,7 +109,7 @@ def gfs(la, lo, fin=384):
         a = (R[s].get('_p') or (s - 3, s))[0]; cum[s] = cum.get(a, cum[max(k for k in cum if k <= a)]) + np.clip(R[s].get('p', 0), 0, None)
     R0 = dt.datetime(d.year, d.month, d.day, z, tzinfo=UTC); print('GFS', iso(R0), 'jusqu’à', fin, 'h en', round(time.time() - t0), 's', flush=True)
     return dict(run=R0, oro=R[3].get('z'), h=pas, t={s: R[s]['t'] - 273.15 for s in pas}, tp={s: cum[s] for s in pas}, g={s: R[s].get('g', np.nan) * 3.6 for s in pas},
-                w={s: np.hypot(R[s]['u'], R[s]['v']) * 3.6 for s in pas}, c={s: R[s].get('c', np.nan) for s in pas},
+                w={s: np.hypot(R[s]['u'], R[s]['v']) * 3.6 for s in pas}, c={s: R[s].get('c', np.nan) for s in pas}, z0={s: R[s]['hz'] for s in pas if 'hz' in R[s]},
                 **{k: {s: pct(R[s][k]) for s in pas if k in R[s]} for k in ('cl', 'cm', 'ch')})
 
 def gefs(la, lo, de=210, fin=384):
@@ -176,8 +177,15 @@ def icon_eu(la, lo):
     except Exception as e: print('ICON-EU nuages indisponibles :', repr(e)[:150], flush=True); neb = {}
     try: oro = pt(champ('HSURF', 0)[0])
     except Exception: oro = None
+    z0 = {}   # iso 0 d'ICON-EU (HZEROCL, m au-dessus de la mer, cherché depuis le haut : même définition que le nôtre) ; facultatif ; « pas de 0 °C » -> NaN
+    if os.environ.get('ISO0_MELANGE', '1') != '0':
+        try:
+            def hz(h): v = pt(champ('HZEROCL', h)[0]).astype('f4'); return h, np.where((v > -500) & (v < 9000), v, np.nan)
+            with ThreadPoolExecutor(10) as ex: z0 = dict(ex.map(hz, [h for h in pas if h >= 24]))
+            print('ICON-EU iso 0 :', len(z0), 'échéances', flush=True)
+        except Exception as e: print('ICON-EU iso 0 indisponible :', repr(e)[:150], flush=True); z0 = {}
     R0 = dt.datetime.fromisoformat(run + ':00+00:00'); print('ICON-EU', run, 'jusqu’à 120 h en', round(time.time() - t0), 's', flush=True)
-    return dict(run=R0, oro=oro, h=pas, t={h: R[h]['t'] - 273.15 for h in pas}, tp={h: R[h]['tp'] for h in pas}, g={h: R[h]['g'] * 3.6 for h in pas}, w={h: np.hypot(R[h]['u'], R[h]['v']) * 3.6 for h in pas}, **neb)
+    return dict(run=R0, oro=oro, h=pas, t={h: R[h]['t'] - 273.15 for h in pas}, tp={h: R[h]['tp'] for h in pas}, g={h: R[h]['g'] * 3.6 for h in pas}, w={h: np.hypot(R[h]['u'], R[h]['v']) * 3.6 for h in pas}, z0=z0, **neb)
 
 def relief_ifs(run_ifs, la, lo):
     d = heure(run_ifs); B = 'https://data.ecmwf.int/forecasts'; u = f'{B}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d%H}0000-0h-oper-fc'
@@ -463,6 +471,20 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     print('mélange horaire AROME', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', ':', n, 'heures', flush=True)
     # 2) jours (échéances IFS) : IFS, ARPEGE et GFS, températures à l'altitude AROME, plus la dispersion entre modèles
     if jours:
+        # iso 0 des jours : mélangé comme la température (mêmes modèles à chaque échéance, mêmes poids PJ), chaque modèle avec la même définition
+        # (plus haut passage à 0 °C, au-dessus de la mer ; « pas de 0 °C » : altitude virtuelle sous son relief, voir collecte.croise_v et z0m).
+        # ARPEGE n'a pas d'iso 0 léger (il faudrait tout son profil) : il n'entre pas dans ce mélange (comme au-delà de 96 h pour la température).
+        ZvI = np.array(jours['z0v'], 'f4').T if jours.get('z0v') and os.environ.get('ISO0_MELANGE', '1') != '0' else None; Z2, NZ = [], []
+        def z0m(src, T):
+            if src is None or not src.get('z0'): return None
+            h = int(round((T - src['run']).total_seconds() / 3600)); v = src['z0'].get(h); t2 = src['t'].get(h)
+            if v is None: return None
+            v = np.asarray(v, 'f4'); o = src.get('oro')
+            if o is None or t2 is None: return v
+            return np.where((~np.isfinite(v) | (v <= o + 50)) & (t2 < 0), o + t2 / GR, v)   # pas de 0 °C au-dessus du sol : altitude virtuelle (même règle qu'IFS)
+        def moyn(L):   # moyenne pondérée qui ignore, point par point, les modèles sans valeur
+            n = sum(np.asarray(w, 'f4') * np.where(np.isfinite(v), v, 0) for w, v in L); d = sum(np.asarray(w, 'f4') * np.isfinite(v) for w, v in L)
+            return np.where(d > 0, n / np.maximum(d, 1e-9), np.nan)
         RI = heure(jours['run']); pas = jours['pas']; tI = np.array(jours['t'], 'f4').T; tpI = np.array(jours['tp'], 'f4').T; wI = np.array(jours['w'], 'f4').T; gI = np.array(jours['g'], 'f4').T; cI = np.array(jours['c'], 'f4').T
         if zI is not None: tI = tI + GR * (zI - zA)[None, :]
         T2, P2, W2, G2, C2, U2, MT, MP, PL, CD = [], [], [], [], [], [], [], [], [], []; prev = None
@@ -488,6 +510,9 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 elif ct is not None: vc.append((.2, ct))
             moy = lambda L: sum(w * v for w, v in L) / sum(w for w, _ in L)
             T2.append(moy(temps)); PL.append(pd); W2.append(moy(vw)); G2.append(moy(vg))
+            if ZvI is not None:
+                zl = [(PJ['ifs'], ZvI[j])] + [(PJ[nom], z) for src, nom, _ in srcs if (z := z0m(src, T)) is not None]
+                Z2.append(moyn(zl)); NZ.append(len(zl))
             # nuages : avis de la majorité pondérée (médiane : IFS 40 %, ARPEGE, ICON-EU et GFS 20 % chacun) ; un seul modèle qui voit le beau
             # face aux autres ne suffit plus pour annoncer un ciel dégagé. Un fort désaccord compte dans l'incertitude.
             if len(vc) > 1: V_ = np.array([v for _, v in vc]); ec = np.nanmax(V_, axis=0) - np.nanmin(V_, axis=0); md = avis(V_, [w for w, _ in vc]); C2.append(np.where(np.isfinite(md), md, vc[0][1])); CD.append(ec > 50)
@@ -518,6 +543,15 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         global JN_IFS, JN_MIX, JN_T; JN_IFS = cI / 100; JN_MIX = np.array(C2, 'f4') / 100; JN_T = [RI + dt.timedelta(hours=s) for s in pas]
         FJ = dict(T=[RI + dt.timedelta(hours=x) for x in pas], t={k: [mt.get(k) for mt in MT] for k in ('ifs', 'arp', 'icon', 'gfs')}, tm=T2, p={k: [x.get(k) for x in PL] for k in ('ifs', 'arp', 'icon', 'gfs')}, pm=np.array(P2), dt=np.diff([0] + list(pas)))
         P2 = np.cumsum(np.array(P2), axis=0); col = lambda X, d=1: [[round(float(x), d) for x in r] for r in np.array(X).T]
+        if ZvI is not None and len(Z2) == len(pas):
+            try:
+                Zm = np.array(Z2, 'f4'); Zm = np.where(np.isfinite(Zm), Zm, ZvI)
+                jours['z0i'] = jours['z0']; jours['z0mv'] = [[int(round(float(x))) for x in r] for r in Zm.T]
+                jours['z0'] = [[int(round(max(0., float(x)))) for x in r] for r in Zm.T]
+                nmod = NZ
+                print('iso 0 des jours mélangé (IFS', '+ ICON-EU' if I and I.get('z0') else '', '+ GFS' if G and G.get('z0') else '', ') : modèles par échéance', nmod[:4], '…', nmod[-4:],
+                      '; écart moyen au seul IFS', round(float(np.nanmean(np.abs(Zm - ZvI))), 0), 'm', flush=True)
+            except Exception as e: print('iso 0 des jours : mélange impossible, IFS seul :', repr(e)[:150], flush=True)
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
         try: debiaise(None, None, jours, zA, la, lo)
         except Exception as e: print('biais des jours non corrigés :', repr(e)[:150], flush=True)
