@@ -1,22 +1,31 @@
 name: Aurores
-# Toutes les heures : météo des aurores et tempêtes solaires (NOAA SWPC, GFZ, Open-Meteo) → branche aurores (sans historique).
+# Toutes les heures : météo des aurores et tempêtes solaires (NOAA SWPC, NASA CCMC DONKI, GFZ, Open-Meteo) → branche aurores (sans historique).
 # Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 2 h.
+# Essai sans toucher au site : lancé depuis une autre branche que main (gh workflow run aurores.yml --ref <branche> -f code=<branche du code>),
+# le calcul prend le code de « code » et publie sur la branche essai-aurores-<branche>, jamais sur « aurores » ; il garde aussi les réponses brutes des sources (brut/).
 on:
   workflow_dispatch:
+    inputs:
+      code:
+        description: 'Branche du code (outils/aurores.py) pour un essai lancé hors de main ; depuis main, toujours essai'
+        default: 'essai'
   schedule:
     - cron: '41 * * * *'
 permissions:
   contents: write
 concurrency:
-  group: aurores
+  group: aurores-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   aurores:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      CIBLE: ${{ github.ref_name == 'main' && 'aurores' || format('essai-aurores-{0}', github.ref_name) }}
+      AURORES_BRUT: ${{ github.ref_name == 'main' && '' || '1' }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: essai }
+        with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'essai' }}" }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy pillow requests global-land-mask
@@ -25,9 +34,9 @@ jobs:
           mkdir -p sortie_aurores && (git fetch -q --depth 1 origin aurores && git archive FETCH_HEAD | tar -x -C sortie_aurores) || echo "première fois, pas encore de branche aurores"
       - run: python outils/aurores.py 2>&1 | tee journal_aurores.txt; exit ${PIPESTATUS[0]}
         shell: bash
-      - name: Publier sur la branche aurores
+      - name: Publier sur la branche aurores (ou essai-aurores-<branche> pour un essai)
         run: |
           cp journal_aurores.txt sortie_aurores/journal.txt
-          cd sortie_aurores && git init -q -b aurores && git add -A
+          cd sortie_aurores && git init -q -b "$CIBLE" && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Aurores $(date -u +%FT%H:%MZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" aurores:aurores
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$CIBLE:$CIBLE"
