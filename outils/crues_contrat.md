@@ -25,10 +25,11 @@ Essai sans toucher au site : workflow lancé depuis une autre branche que main (
    "carte_nu": "vigilance_nu.webp", "carte_nu_hd": "vigilance_nu_hd.webp",   // même carte sans les grandes stations (points blancs) : la page les redessine si on active les repères
    "compte": {"vert": 230, "jaune": 3, "orange": 1, "rouge": 0},      // nombre de tronçons
    "niveau_max": "orange",
+   "vert": "#4CC988",                   // couleur des tronçons en vigilance verte sur les cartes (absente : ancienne image, vert dessiné en bleu #5B8FD1)
    "troncons": [{"nom": "Oise aval", "niv": 3, "couleur": "orange", "x": 0.52, "y": 0.20}],   // seulement jaune et plus, du plus grave au moins grave
    "phrase": "1 tronçon en vigilance orange, 3 en jaune."
  },
- // couleurs des tronçons dans l'image : vert dessiné en bleu « rivière » #5B8FD1 (trait fin), jaune #F6C35A, orange #F08A3C, rouge #D9472B (trait épais).
+ // couleurs des tronçons dans l'image : vert #4CC988 (trait fin, comme sur vigicrues.gouv.fr ; avant le 15/12/2026 : bleu #5B8FD1), jaune #F6C35A, orange #F08A3C, rouge #D9472B (trait épais).
  // les stations de « rivieres » sont des points blancs dans l'image.
 
  "rivieres": [{                        // ~27 stations emblématiques, du nord-ouest au sud (ordre fixe)

@@ -110,7 +110,7 @@ def centre_dep(f):
 
 # ---------------------------------------------------------------- rendu des cartes (fond bleu nuit, terres, départements)
 FOND, TERRE, BORD = (13, 27, 46), (30, 42, 68), (52, 68, 102)
-NIVC = {1: (91, 143, 209), 2: (246, 195, 90), 3: (240, 138, 60), 4: (217, 71, 43)}   # vert dessiné en bleu « rivière », puis jaune, orange, rouge
+NIVC = {1: (76, 201, 136), 2: (246, 195, 90), 3: (240, 138, 60), 4: (217, 71, 43)}   # vert, jaune, orange, rouge (vert dessiné en vert, comme Vigicrues : la page le lit dans vigilance.vert)
 def carte(w, deps, remplir=None, lignes=(), points=(), ss=3):
     W_, H_ = taille(w); im = Image.new('RGB', (W_ * ss, H_ * ss), FOND); d = ImageDraw.Draw(im)
     P = lambda lo, la: tuple(v * ss for v in xy(lo, la, w))
@@ -967,7 +967,7 @@ def main():
         for w, nom in ((900, 'vigilance_nu.webp'), (1800, 'vigilance_nu_hd.webp')):
             bloc('carte ' + nom, lambda: sauve(carte(w, deps, lignes=lig), nom))
         maxn = max([t['niv'] for t in vig] or [1])
-        J['vigilance'] = dict(carte='vigilance.webp', carte_hd='vigilance_hd.webp', carte_nu='vigilance_nu.webp', carte_nu_hd='vigilance_nu_hd.webp', compte=cpt, niveau_max=NOMV[maxn],
+        J['vigilance'] = dict(carte='vigilance.webp', carte_hd='vigilance_hd.webp', carte_nu='vigilance_nu.webp', carte_nu_hd='vigilance_nu_hd.webp', compte=cpt, niveau_max=NOMV[maxn], vert='#%02X%02X%02X' % NIVC[1],
                               troncons=[dict(nom=t['nom'], niv=t['niv'], couleur=NOMV[t['niv']], x=centre_tr(t)[0], y=centre_tr(t)[1]) for t in sorted(vig, key=lambda t: -t['niv']) if t['niv'] >= 2],
                               phrase=phrase_vig(cpt), maj=VIG_META.get('maj'), reprise=VIG_META.get('reprise'))
         for t, d in zip([t for t in sorted(vig, key=lambda t: -t['niv']) if t['niv'] >= 2], J['vigilance']['troncons']): d['code'] = t.get('code')
