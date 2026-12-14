@@ -1498,27 +1498,53 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7cb{grid-column:2;grid-row:1/3;width:72px;height:30px}.t7p6{white-space:nowrap}
 .t7jm{grid-column:3;grid-row:1/3;font-size:13px;text-align:right;line-height:1.3;white-space:nowrap}.t7jm .qp{color:#1F6FD1}.t7jm .qn{color:#6B4FD6}
 .t7d{margin-top:12px;border:1px solid #E6E2DA;border-radius:11px;background:#fff;overflow:hidden}
-/* lignes et cases */
-.t7tab{display:flex;flex-direction:column;padding-bottom:2px}
-.t7r{display:grid;grid-template-columns:34px 30px minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.3fr) 52px 38px;align-items:stretch;min-height:38px;column-gap:2px;padding:0 3px}
-.t7r>span{display:flex;flex-direction:column;align-items:center;justify-content:center;margin:2px 0;border-radius:6px;line-height:1.15;min-width:0}
-.t7r:not(.t7hd):nth-child(even){background:#FAF9F6}.t7r.t7nu{background:#EEF1F7}.t7r.t7nu:nth-child(even){background:#E9EDF5}
-.t7hd{min-height:26px;font-size:10px;font-weight:700;color:#5D6578;border-bottom:1px solid #EFEBE4;padding-top:2px}.t7hd>span{margin:0}
-.t7hu{display:none!important}
-.t7n{align-items:flex-start!important;padding-left:5px;font-size:12px;font-weight:700;color:#3E4B5A;white-space:nowrap}
-.t7i img{width:28px;height:28px}
-.t7t b{font-size:13.5px;font-weight:800}.t7t small{font-size:9.5px;font-weight:600;opacity:.85;white-space:nowrap}
-.t7p b{font-size:12.5px;font-weight:800}.t7p i{font-style:normal;color:#B6BDC8}.t7p small{font-size:9.5px;font-weight:700;opacity:.8}
-.t7v,.t7vg{font-size:12.5px;font-weight:700}.t7v .fl,.t7vg .fl{width:12px;height:12px;margin-right:1px;color:inherit}.t7v small,.t7vg small{font-size:9.5px;font-weight:700;margin-right:3px;opacity:.85}.t7vg .t7rf{font-size:10px;font-weight:600;margin:1px 0 0;opacity:.9}
-.t7dk{display:none!important}   /* vent et rafales réunis dans une case, sur ordinateur comme sur téléphone (choix de Raph) */
-.t7g b{font-size:12px;font-weight:700}
-.t7h{font-size:11.5px;color:#5D6578}.t7z,.t7m{font-size:11px;font-weight:700;color:#3E4B5A;white-space:nowrap}
-.t7z small{font-size:9px;font-weight:700;color:#B4532A;letter-spacing:.01em}   /* « inversion » : il gèle ici, plus doux au-dessus */
-.vd-b7 .t7jh{padding:10px 14px}.vd-b7 .t7jd b{font-size:15px}.vd-b7 .t7jx{font-size:13px}.vd-b7 .t7jm{font-size:14px}.vd-b7 .t7cb{width:120px}
-.vd-b7 .t7r{min-height:46px;grid-template-columns:58px 44px minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr);column-gap:4px;padding:0 6px}
-.vd-b7 .t7hu{display:flex!important}.vd-b7 .t7i img{width:32px;height:32px}
-.vd-b7 .t7n{padding-left:8px;font-size:13px}.vd-b7 .t7hd{font-size:11.5px}.vd-b7 .t7t b{font-size:15px}.vd-b7 .t7t small{font-size:10.5px}.vd-b7 .t7p b,.vd-b7 .t7v{font-size:13.5px}.vd-b7 .t7g b{font-size:13px}.vd-b7 .t7h,.vd-b7 .t7z,.vd-b7 .t7m{font-size:13px}.vd-b7 .t7leg{font-size:12px}
-.t7tab:not(.hu) .t7hu{visibility:hidden}
+/* ===== lignes aérées : en-tête de jour chaleureux, puis une ligne par créneau, sans cases colorées ===== */
+.t7jc{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:12px 14px 12px 12px;background:#F7F3EC;border-bottom:1px solid #ECE6DC}
+.t7ji{display:flex;justify-content:center}
+.t7jt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.t7je{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}.t7je b{font-family:Fraunces,Georgia,serif;font-size:17px;font-weight:700;line-height:1.1;color:#13224A}
+.t7jc .t7f{padding:2px 8px 2px 6px;border-radius:999px;background:#fff;border:1px solid #E6DFD3;font-size:11px;font-weight:600;color:#4A5568}
+.t7jp{font-size:13px;line-height:1.3;color:#3E4B5A}
+.t7jr{display:flex;flex-direction:column;align-items:flex-end;gap:4px;white-space:nowrap}
+.t7mm{display:flex;align-items:center;gap:6px;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}.t7mm i{width:24px;height:4px;border-radius:2px}
+.t7jq{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:#1F5FC4}.t7jq.ne{color:#6B4FD6}
+.t7go{flex:none;display:block}
+/* une ligne par créneau (téléphone : les valeurs secondaires passent sur une seconde ligne grise) */
+.t7tab{display:flex;flex-direction:column}
+.t7r{display:grid;grid-template-columns:34px 34px 44px minmax(28px,1fr) 76px 50px;grid-template-areas:"n i t g p v" ". . x x x x";align-items:center;column-gap:6px;padding:7px 10px 6px 12px;border-top:1px solid #F0ECE5}
+.t7hd+.t7r{border-top:0}.t7r.t7nu{background:#F0F3F8;border-top-color:#E6EAF2}
+.t7hd{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.t7n{grid-area:n;font-size:13px;font-weight:700;color:#3E4B5A;white-space:nowrap}
+.t7i{grid-area:i;display:flex;justify-content:center}.t7i img{width:32px;height:32px}
+.t7t{grid-area:t;display:flex;flex-direction:column;align-items:flex-start;line-height:1.1;min-width:0}
+.t7t b{font-size:19px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:#13224A}.t7t small{font-size:10.5px;font-weight:500;color:#6B7385;white-space:nowrap}
+/* jauge : du plus frais (gauche) au plus doux du jour (droite) ; le point suit la température du créneau */
+.t7g{grid-area:g;position:relative;height:12px;min-width:0}
+.t7g::before{content:'';position:absolute;left:0;right:0;top:4px;height:4px;border-radius:2px;background:#ECE8E0}.t7nu .t7g::before{background:#DFE4ED}
+.t7g i{position:absolute;top:0;width:12px;height:12px;margin-left:-6px;border-radius:50%;box-shadow:0 0 0 2px #fff}.t7nu .t7g i{box-shadow:0 0 0 2px #F0F3F8}
+.t7p{grid-area:p;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.t7pp{display:inline-flex;align-items:center;gap:3px;padding:2px 7px 2px 5px;border-radius:999px;white-space:nowrap}.t7pp b{font-size:12px;font-weight:800}.t7pp .t7go{width:10px;height:12px}
+.t7pr{padding-left:6px;font-size:10.5px;font-weight:600;color:#6B7385;white-space:nowrap}
+.t7pq{display:inline-flex;align-items:center;gap:3px;padding-left:6px;font-size:11.5px;font-weight:600;color:#7C8597;white-space:nowrap}.t7pq .t7go{color:#A9C3E3}
+.t7v{grid-area:v;display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;min-width:0;color:#3E4B5A}
+.t7v .nw{display:inline-flex;align-items:center;gap:2px}.t7v b{font-size:14px;font-weight:700;color:#13224A}.t7v .nw small{font-size:10px;font-weight:600;color:#6B7385;margin-right:1px}
+.t7v .fl{width:12px;height:12px;color:#3E4B5A}.t7v .t7rf{font-size:10.5px;font-weight:500;color:#6B7385;white-space:nowrap}
+.t7v1 b,.t7v1 .fl,.t7v1 .t7rf{color:#C2571E}.t7v2 b,.t7v2 .fl,.t7v2 .t7rf{color:#B3263E}.t7v1 .t7rf,.t7v2 .t7rf{font-weight:800}
+.t7x{grid-area:x;display:flex;gap:12px;margin-top:3px;font-size:11px;color:#7C8597;white-space:nowrap;font-variant-numeric:tabular-nums}.t7x small{font-size:10.5px;color:#A2A9B6}
+.t7tab:not(.hu) .t7xh{display:none}
+/* ordinateur : tout sur une ligne, iso 0, humidité et pression en petit gris à droite sous un discret intitulé */
+.vd-b7 .t7jc{grid-template-columns:52px minmax(0,1fr) auto;gap:0 14px;padding:14px 20px 14px 14px}.vd-b7 .t7je b{font-size:19px}.vd-b7 .t7jp{font-size:14px}.vd-b7 .t7mm{font-size:19px}.vd-b7 .t7jq{font-size:14px}
+.vd-b7 .t7ji img,.vd-b7 .t7ji .icv{width:48px!important;height:48px!important}
+.vd-b7 .t7r{grid-template-columns:48px 44px 60px minmax(90px,1fr) 100px 78px 194px;grid-template-areas:"n i t g p v x";column-gap:10px;min-height:58px;padding:7px 20px 7px 16px}
+.vd-b7 .t7hd{position:static!important;width:auto;height:auto;margin:0;overflow:visible;clip:auto;min-height:0;padding:8px 20px 2px 16px}
+.vd-b7 .t7hd>span{position:absolute!important;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0)}
+.vd-b7 .t7hd .t7x{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#A2A9B6;white-space:nowrap}
+.vd-b7 .t7n{font-size:14px}.vd-b7 .t7i img,.vd-b7 .t7i .icv{width:38px!important;height:38px!important}.vd-b7 .t7t b{font-size:21px}.vd-b7 .t7t small{font-size:11px}
+.vd-b7 .t7pp b{font-size:13.5px}.vd-b7 .t7pp{gap:4px;padding:4px 10px 4px 8px}.vd-b7 .t7pp .t7go{width:11px;height:13px}.vd-b7 .t7v b{font-size:15px}.vd-b7 .t7v .t7rf{font-size:11px}
+.vd-b7 .t7x{display:grid;grid-template-columns:72px 46px 64px;gap:0 6px;justify-items:end;margin:0;font-size:12.5px}.vd-b7 .t7x small{display:none}
+.vd-b7 .t7tab:not(.hu) .t7x{grid-template-columns:72px 64px}
+/* tendance (jours 8 à 10) : ancien en-tête, gardé */
+.vd-b7 .t7jh{padding:10px 14px}.vd-b7 .t7jh .t7jd b{font-size:15px}.vd-b7 .t7jh .t7jx{font-size:13px}.vd-b7 .t7jh .t7jm{font-size:14px}.vd-b7 .t7leg{font-size:12px}
 /* 7 jours repliés : le haut du 4e jour s'efface vers le fond (masque, donc sans bavure quel que soit le fond), un bouton déroule la suite */
 @property --t7f{syntax:'<length>';inherits:false;initial-value:0px}
 .t7suite{position:relative}
@@ -1570,7 +1596,6 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 details.obsd{display:block}.obsd summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}.obsd summary::-webkit-details-marker{display:none}.obsd summary::after{content:'ⓘ';opacity:.7;margin-left:-1px}
 .obsd i{width:7px;height:7px;border-radius:50%;background:#5EE08F;flex:none}.obs.obsd i{width:8px;height:8px}
 .obsd ul{margin:4px 0 0 13px;padding:0;list-style:none;font-size:.95em;opacity:.9}.obsd li{margin:1px 0}
-.vd-b7 .t7vg .nw b{font-size:14px}.vd-b7 .t7vg .t7rf{font-size:11px}
 /* ===== accueil sans ville choisie : « Où veux-tu la météo ? » en haut, la France entière dessous (première visite sur réseau mobile, ou position inconnue) =====
    trois dispositions à comparer : .acc-A (bandeau + France), .acc-B (ciel + carte, comme la page ville), .acc-C (carte d'abord) */
 .acc{color:var(--k)}
