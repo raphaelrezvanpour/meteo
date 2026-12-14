@@ -51,6 +51,12 @@ jobs:
           cd radar && git init -q -b radar && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Radar $(date -u +%FT%H:%MZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" radar:radar
+      # alertes (notifications push) : tout de suite après la nouvelle image, sans attendre la reconstruction du site
+      - name: Lancer les alertes
+        continue-on-error: true
+        run: gh workflow run alertes.yml --ref main --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
       # republier le site (page principale inchangée + version d'essai avec le radar frais)
       - name: Reconstruire le site
         run: |

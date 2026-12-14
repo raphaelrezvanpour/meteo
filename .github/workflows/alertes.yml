@@ -1,0 +1,31 @@
+name: Alertes
+# Notifications push d'Embellie (pluie dans l'heure, neige, gel, vent fort, vigilance Météo-France) : outils/alertes.py.
+# Lancé par radar.yml juste après chaque image radar publiée (toutes les 5 min) ; la tâche programmée n'est qu'un filet de sécurité
+# (GitHub lance mal les tâches programmées de ce dépôt). Une alerte par épisode : l'état est gardé avec chaque abonnement.
+# Abonnements et clé VAPID : service des alertes du projet Lovable (embelliemeteo.com/api/alertes-envoi), qui reconnaît
+# ce workflow par son jeton OIDC signé par GitHub (id-token: write) : aucun secret à recopier entre GitHub et Lovable.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: alertes
+  cancel-in-progress: false
+jobs:
+  alertes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, sparse-checkout: outils, sparse-checkout-cone-mode: true }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: outils/alertes-requirements.txt }
+      - run: pip install -q -r outils/alertes-requirements.txt
+      - name: Qui prévenir, et envoyer
+        run: python outils/alertes.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
