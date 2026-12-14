@@ -48,7 +48,8 @@
 .ma3-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.ma3-ge:active{cursor:grabbing}
 .ma3-ws{position:absolute;inset:0;overflow:hidden}.ma3-ws svg{position:absolute;left:0;top:0;display:block}
 .ma3-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.ma3-ob,.ma3-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.ma3-ob{width:36px;padding:0}.ma3-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.ma3-ob:hover,.ma3-ens:hover{background:rgba(25,40,70,.92)}.ma3-ob[aria-pressed=true]{background:#fff;color:${INK}}
+.ma3-ob{width:36px;padding:0}.ma3-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.ma3-ob:hover,.ma3-ens:hover{background:rgba(25,40,70,.92)}
+.ma3-rp{padding:0 12px 0 10px}.ma3-rp[aria-checked=true]{background:#fff;color:#13224A;border-color:#fff}.ma3-ob[aria-pressed=true]{background:#fff;color:${INK}}
 .ma3-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
 .ma3-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
 .ma3-mk{position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;width:26px;height:26px}.ma3-mk i{display:block;width:13px;height:13px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 4px rgba(255,255,255,.14)}.ma3-mk.ma3-on i{width:18px;height:18px;border-width:3px;box-shadow:0 0 0 6px rgba(255,255,255,.3)}
@@ -178,8 +179,10 @@
     const litCotes = id => { if (cotes[id] !== undefined) return; setCotes(o => ({ ...o, [id]: null })); fetch('img/marees/cotes-' + id + '.json').then(r => r.ok ? r.json() : false).catch(() => false).then(x => setCotes(o => ({ ...o, [id]: x }))); };
     const [hT, setHT] = useState(null);   // [bas, droite] du titre posé sur la carte (ordinateur)
     const mesT = el => { if (!el || mob) return; const r = [Math.round(el.offsetTop + el.offsetHeight), Math.round(el.offsetLeft + Math.max(...[...el.children].map(c => c.offsetLeft + c.offsetWidth)))]; if (!hT || Math.abs(r[0] - hT[0]) > 4 || Math.abs(r[1] - hT[1]) > 8) setHT(r); };
-    const [rep, setRep] = useState(() => { try { return localStorage.getItem('embellie-marees-reperes') !== '0'; } catch (e) { return true; } });
-    const basc = () => { const n = !rep; setRep(n); try { localStorage.setItem('embellie-marees-reperes', n ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+    // repères de décor (noms des régions et des autres ports, petits points des ports sur le monde, ville) : masqués par défaut, activables ;
+    // les régions et les ports restent (points à toucher), avec l'étiquette de la région à coefficient, du port choisi et du port le plus proche
+    const [rep, setRep] = useState(() => { try { return localStorage.getItem('embellie-marees-reperes2') === '1'; } catch (e) { return false; } });
+    const basc = () => { const n = !rep; setRep(n); try { localStorage.setItem('embellie-marees-reperes2', n ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     useEffect(() => { css(); const t0 = document.title; document.title = 'Marées · Embellie'; document.body.classList.add('ocean');
       E.charge('marees').then(setJ).catch(e => { console.warn(e); setErr(true); });
       litCotes('monde');
@@ -205,11 +208,11 @@
     const hhd = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36;
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hhd - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(540, innerHeight - hhd)));
-    const hautT = mob ? 66 : hT ? hT[0] + 10 : 250, PN = 440;   // hautT : hauteur du titre posé sur la carte (mesurée sur ordinateur, les boutons des régions peuvent tenir sur deux lignes) ; PN : place de la fiche à droite
+    const hautT = mob ? 66 : hT ? hT[0] + 10 : 250, PNd = Math.max(16, (Wv - 1240) / 2), PN = PNd + 380 + 24;   // hautT : hauteur du titre posé sur la carte (mesurée sur ordinateur, les boutons des régions peuvent tenir sur deux lignes) ; PN : de la fiche (380 px, à max(16 px, (écran − 1240) / 2) du bord droit) au bord droit, avec 24 px d'écart
     const mg = mob ? [hautT + 8, 12, TIROIR + RUB + 24, 12] : [hautT, PN, 56, 30];   // [haut, droite, bas, gauche] : zone libre pour les points
     // ce qui est posé sur la carte (titre, boutons, fiche, bandeau) : ni point ni étiquette dessous
     const OBS = mob ? [[0, 0, Wv, hautT], [0, Hm - TIROIR - RUB - 14, Wv, Hm], [Wv - 250, Hm - TIROIR - RUB - 64, Wv, Hm]]
-      : [[0, 0, Math.max(...(hT ? [hT[1]] : [Wv - PN - 30])), hautT - 4], [Wv - PN + 44, 0, Wv, Hm], [0, Hm - 42, Wv, Hm], [0, Hm - 96, Math.max(24, (Wv - 1240) / 2) + 300, Hm]];
+      : [[0, 0, Math.max(...(hT ? [hT[1]] : [Wv - PN - 30])), hautT - 4], [Wv - PN + 16, 0, Wv, Hm], [0, Hm - 42, Wv, Hm], [0, Hm - 96, Math.max(24, (Wv - 1240) / 2) + 300, Hm]];
     const dessous = (x, y) => OBS.some(o => x > o[0] - 8 && x < o[2] + 8 && y > o[1] - 8 && y < o[3] + 8);
     const zoneLib = [4, 2, Wv - 4, Hm - 2, OBS];
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:52px`;
@@ -230,8 +233,8 @@
     // vue de départ : la zone tient dans la zone libre ; le monde est centré sur la ville choisie (téléphone), sinon sur l'Atlantique (téléphone) ou sur toutes les régions (ordinateur)
     const cLon = Pv && mob ? Pv.lo : proj.c, dec = proj.monde ? Math.round(proj.X(cLon) - (fx0 + fw / 2)) : 0;
     const v0 = proj.monde ? { s: 1, x: -dec, y: 0 } : { s: 1, x: 0, y: 0 };
-    const borne = proj.monde ? n => { const sMin = Math.min(1, Wv / proj.W), s = cl(n.s, sMin, 6), W = proj.W * s; const x = ((n.x % W) + W) % W - (W > Wv ? W : 0);
-        const y0 = proj.oy + (75 - 58) * proj.sx, y1 = proj.oy + (75 + 30) * proj.sx; return { s, x: W > Wv ? x : (Wv - W) / 2, y: cl(n.y, Math.min(fy0 - y0 * s, Hm - mg[2] - y1 * s), Math.max(fy0 - y0 * s, Hm - mg[2] - y1 * s)) }; }
+    const borne = proj.monde ? n => { const sMin = Math.min(1, Wv / proj.W), s = cl(n.s, sMin, 6), W = proj.W * s; const x = ((n.x % W) + W) % W - W;   // la Terre se répète : même plus étroite que l'écran (grand écran), le cadrage de départ (dec) est gardé
+        const y0 = proj.oy + (75 - 58) * proj.sx, y1 = proj.oy + (75 + 30) * proj.sx; return { s, x, y: cl(n.y, Math.min(fy0 - y0 * s, Hm - mg[2] - y1 * s), Math.max(fy0 - y0 * s, Hm - mg[2] - y1 * s)) }; }
       : n => { const s = cl(n.s, 1, 14), a = Wv / 2, b = Hm / 2; return { s, x: cl(n.x, a - (proj.ox + proj.CW) * s, a - proj.ox * s), y: cl(n.y, b - (proj.oy + proj.CH) * s, b - proj.oy * s) }; };
 
     const coefDe = p => { const x = proch(p.pm, now); return p.coef && x && ok(x.coef) ? x.coef : null; };
@@ -249,17 +252,17 @@
       const tz = () => `translate(${(proj.ox * sc + V.x).toFixed(1)} ${(proj.oy * sc + V.y).toFixed(1)}) scale(${(sc * proj.sx * proj.k / 1000).toFixed(6)} ${(sc * proj.sx / 1000).toFixed(6)})`;
       const copies = proj.monde ? [0, 1, 2].filter(n => { const x0 = V.x + n * proj.W * sc; return x0 < Wv && x0 + proj.W * sc > 0; }) : [null];
       const L = [], pts = [];
-      if (rep) {
+      {
         if (proj.monde) {
           copies.forEach(n => { const dx = n * proj.W * sc;
-            PS.forEach(p => { const x = X(p.lo) + dx, y = Y(p.la); if (!dessous(x, y)) pts.push({ x, y, k: p.id + n }); });
+            if (rep) PS.forEach(p => { const x = X(p.lo) + dx, y = Y(p.la); if (!dessous(x, y)) pts.push({ x, y, k: p.id + n }); });
             ZS.forEach(z => { const ps = PS.filter(p => p.zone === z.id); if (!ps.length) return; let lo = ps.reduce((s, p) => s + (z.lon360 ? (p.lo + 360) % 360 : p.lo), 0) / ps.length; if (lo > 180) lo -= 360; const la = ps.reduce((s, p) => s + p.la, 0) / ps.length;
               const c = z.coef && cAuj && (cAuj.c || []).length ? Math.max(...cAuj.c) : null;
               if (dessous(X(lo) + dx, Y(la))) return;
-              L.push({ z, x: X(lo) + dx, y: Y(la), n, ts: [`${z.court}${ok(c) ? ` · coef. ${c}` : ` · ${ps.length} port${ps.length > 1 ? 's' : ''}`}`, z.court], col: ok(c) ? CC(c) : TEAL, p: z.id === (Pv && Pv.zone) ? 2 : 1 }); }); });
+              L.push({ z, x: X(lo) + dx, y: Y(la), n, ts: rep ? [`${z.court}${ok(c) ? ` · coef. ${c}` : ` · ${ps.length} port${ps.length > 1 ? 's' : ''}`}`, z.court] : ok(c) ? [`${z.court} · coef. ${c}`, `coef. ${c}`] : [], col: ok(c) ? CC(c) : TEAL, p: z.id === (Pv && Pv.zone) ? 2 : 1 }); }); });
         } else {
           const vis = PS.filter(p => p.zone === Z.id).map(p => ({ p, x: X(p.lo), y: Y(p.la) })).filter(o => o.x > -30 && o.x < Wv + 30 && o.y > -30 && o.y < Hm + 30 && !dessous(o.x, o.y));
-          vis.forEach(o => { const e = etiP(o.p); L.push({ ...o, ...e, col: coulP(o.p), on: P && o.p.id === P.id, force: P && o.p.id === P.id, pr: (P && o.p.id === P.id ? 10 : 0) + (Pv && o.p.id === Pv.id ? 5 : 0) + (o.p.marnage_moy || 0) / 20 }); });
+          vis.forEach(o => { const e = etiP(o.p), garde = rep || (P && o.p.id === P.id) || (Pv && o.p.id === Pv.id); L.push({ ...o, ...e, ts: garde ? e.ts : [], col: coulP(o.p), on: P && o.p.id === P.id, force: P && o.p.id === P.id, pr: (P && o.p.id === P.id ? 10 : 0) + (Pv && o.p.id === Pv.id ? 5 : 0) + (o.p.marnage_moy || 0) / 20 }); });
           L.sort((a, b) => b.pr - a.pr);
         }
       }
@@ -327,11 +330,11 @@
       : html`<div class="ma3-vd"><b>${rep1}</b>${pill && html`<span class=${'ma3-pl ma3-p' + pill.n}><i></i>${pill.t}</span>`}</div>`;
     const sw = ZS.length > 0 && html`<div class="ma3-sw" role="group" aria-label="Choisir la région"><button type="button" aria-pressed=${!Z} onClick=${() => { setVue('monde'); setSel(null); }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Monde</button>
       ${ZS.map(z => html`<button type="button" aria-pressed=${Z === z} onClick=${() => { setVue(z.id); setSel(null); }}>${z.court}${z.coef && cAuj && (cAuj.c || []).length > 0 && html`<em>coef. ${Math.max(...cAuj.c)}</em>`}</button>`)}</div>`;
-    const plus = html`<button type="button" class="ma3-ob" aria-pressed=${!rep} aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères' : 'Afficher les repères'} onClick=${basc}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg></button>`;
+    const plus = html`<button type="button" class="ma3-ens ma3-rp" role="switch" aria-checked=${rep} aria-label=${rep ? 'Masquer les repères (noms des régions et des ports, ville)' : 'Afficher les repères (noms des régions et des ports, ville)'} title=${rep ? 'Masquer les repères' : 'Afficher les repères : noms des régions et des ports, ville'} onClick=${basc}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>Repères</button>`;
     const carte = html`<${Geste} key=${(Z ? Z.id : 'monde') + Hm + Wv + hautT + (CZ && CZ.cadre ? 1 : 0)} v0=${v0} borne=${borne} mob=${mob} outils=${outils} plus=${plus} rendu=${carteV}/>`;
     const LG = [P && !P.coef && !(Z && Z.coef) ? null : ['coefficient 95 et plus', ORANGE], P && !P.coef && !(Z && Z.coef) ? null : ['70 à 94', '#2F6FD6'], P && !P.coef && !(Z && Z.coef) ? null : ['moins de 70', '#7FA6E0'], ['sans coefficient', TEAL], ['marée très faible', GRIS]].filter(Boolean);
     const leg = html`${LG.map(([t, c]) => html`<span class="ma3-lg"><i style=${`background:${c}`}></i>${t}</span>`)}`;
-    const band = html`<div class="ma3-sb">${cAuj && (cAuj.c || []).length > 0 && html`<span>Coefficient aujourd’hui <b>${cAuj.c.join(' · ')}</b>${cDem && (cDem.c || []).length ? ` · demain ${cDem.c.join(' · ')}` : ''}</span>`}${g0 && html`<span>Prochaine grande marée <b>${dCourt(g0.pic)}</b> (${g0.c})</span>`}<span class="ma3-sbl">${!J ? '' : rep ? html`${Z ? 'Touchez un port · heure : prochaine pleine mer · ' : 'Touchez une région · '}${leg}` : 'Repères masqués'}</span></div>`;
+    const band = html`<div class="ma3-sb">${cAuj && (cAuj.c || []).length > 0 && html`<span>Coefficient aujourd’hui <b>${cAuj.c.join(' · ')}</b>${cDem && (cDem.c || []).length ? ` · demain ${cDem.c.join(' · ')}` : ''}</span>`}${g0 && html`<span>Prochaine grande marée <b>${dCourt(g0.pic)}</b> (${g0.c})</span>`}<span class="ma3-sbl">${!J ? '' : rep ? html`${Z ? 'Touchez un port · heure : prochaine pleine mer · ' : 'Touchez une région · '}${leg}` : html`${Z ? 'Touchez un port · ' : 'Touchez une région · '}${leg}`}</span></div>`;
     const haut = mob ? html`<section class="ma3 ma3-m" style="margin-top:-16px">
         <div class="ma3-map" style=${`height:${Hm}px`}>${carte}<div class="ma3-gr"></div><div class="ma3-top">${titreT}${verdict}</div>
           <div class="ma3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
