@@ -185,7 +185,7 @@
    "titre": "Horaires des marées et coefficients | Embellie",
    "description": "Heures de pleine et basse mer, hauteurs et coefficients de marée pour les ports de France et de la francophonie, calendrier des grandes marées sur 8 jours.",
    "h1": "Marées : horaires et coefficients",
-   "intro": "Cette page donne les horaires des marées des ports de la francophonie : Manche, Atlantique, mer du Nord, Méditerranée, Québec, Antilles, Afrique, océan Indien et Pacifique. Touche un port sur la carte pour voir ses heures de pleine mer et de basse mer, les hauteurs d’eau et la marée des 8 prochains jours, à l’heure locale du port. Sur les côtes de la Manche, de l’Atlantique et de la mer du Nord, la page donne aussi le coefficient de chaque jour (référence Brest), un calendrier des coefficients et les prochaines grandes marées. Les horaires sont calculés chaque jour par Embellie à partir des constantes harmoniques TICON-3, tirées des mesures des marégraphes. Ce sont des prédictions astronomiques : le vent et la pression peuvent décaler un peu la hauteur réelle.",
+   "intro": "Cette page donne les horaires des marées des ports de la francophonie : Manche, Atlantique, mer du Nord, Méditerranée, Québec, Antilles, Afrique, océan Indien et Pacifique. Chaque port a sa page, liée ci-dessous : touche un port pour voir ses heures de pleine mer et de basse mer, les hauteurs d’eau et la marée des 8 prochains jours, à l’heure locale du port. Sur les côtes de la Manche, de l’Atlantique et de la mer du Nord, la page donne aussi le coefficient de chaque jour (référence Brest), un calendrier des coefficients et les prochaines grandes marées. Les horaires sont calculés chaque jour par Embellie à partir des constantes harmoniques TICON-3, tirées des mesures des marégraphes. Ce sont des prédictions astronomiques : le vent et la pression peuvent décaler un peu la hauteur réelle.",
    "image": "/og/marees.png"
   },
   "planete": {
@@ -204,12 +204,149 @@
    "intro": "Cette page donne, pour chaque commune de France, de Belgique, de Suisse et du Luxembourg, la chance d’avoir de la neige à Noël et au Nouvel An, sur une carte et par recherche. La méthode change à mesure que la date approche. Loin de Noël, on part de ce qui s’est passé lors des 30 derniers hivers (réanalyse ERA5). Plus près, les scénarios des prévisions d’ensemble américaine (GEFS) et européenne (ECMWF) prennent le relais. À cinq jours, les modèles fins de Météo-France (AROME, ARPÈGE) donnent les centimètres et l’heure. La chance est recalculée chaque jour : elle bouge d’un jour à l’autre, c’est normal. Tu peux aussi voir les années blanches de ton département et partager ta carte.",
    "image": "/og/noel.png"
   },
+  "a-propos": {
+   "chemin": "/a-propos",
+   "titre": "Qui fait Embellie : éditeur, fondateur, contact",
+   "description": "Embellie, site météo gratuit, est édité par Happy Tribe à Saint-Pierre-de-Chartreuse (Isère) et fondé par Raphaël Rezvanpour. Qui nous sommes, nous joindre.",
+   "h1": "Qui fait Embellie",
+   "intro": "Embellie est un site météo gratuit et sans compte. Il est édité par la société Happy Tribe, à Saint-Pierre-de-Chartreuse, dans le massif de la Chartreuse (Isère), et a été fondé par Raphaël Rezvanpour.",
+   "corps": [
+    [
+     "L’éditeur",
+     [
+      "**Happy Tribe**, société par actions simplifiée (SAS) au capital de 79 000 €, immatriculée au registre du commerce et des sociétés de Grenoble sous le numéro 827 959 115. TVA intracommunautaire : FR06827959115.",
+      "Siège : 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France.",
+      "Fondateur et directeur de la publication : **Raphaël Rezvanpour**."
+     ]
+    ],
+    [
+     "Ce que fait Embellie",
+     [
+      "Embellie donne la météo de chaque commune de France métropolitaine et de plus de 12 000 sommets, cols et stations de ski : pluie dans l’heure, heure par heure, 10 jours, radar et vigilance, ainsi que des pages de suivi (tempêtes, crues, marées, cyclones…).",
+      "Embellie ne fait pas tourner ses propres simulations de l’atmosphère : il part des prévisions publiques des services météorologiques (Météo-France, Centre européen, service météo allemand, NOAA), les mélange et les ramène à chaque lieu. La [méthode](/methode) explique comment, la page [Fiabilité](/fiabilite) publie les erreurs mesurées, et [Sources et crédits](/sources) liste chaque source et sa licence."
+     ]
+    ],
+    [
+     "Publicité et mesure d’audience",
+     [
+      "Embellie n’affiche pas de publicité. Pour se faire connaître, il publie des annonces sur Facebook et Instagram, et mesure ses visites avec le traceur de Meta et Google Analytics : la page [Confidentialité et cookies](/confidentialite) explique ce qui est collecté et comment t’y opposer."
+     ]
+    ],
+    [
+     "Nous écrire",
+     [
+      "Une question, une prévision qui t’a semblé fausse, une idée : écris à [contact@embelliemeteo.com](mailto:contact@embelliemeteo.com). Toutes les façons de nous joindre sont sur la page [Contact](/contact), et les informations légales dans les [mentions légales](/mentions)."
+     ]
+    ]
+   ]
+  },
+  "methode": {
+   "chemin": "/methode",
+   "titre": "Méthode : comment Embellie calcule ses prévisions",
+   "description": "Comment Embellie calcule ses prévisions : AROME, ARPEGE, ICON-EU, IFS et GFS mélangés, ramenés à l’altitude du lieu et recalés sur les relevés des stations.",
+   "h1": "Comment Embellie calcule ses prévisions",
+   "intro": "Embellie ne fait pas tourner ses propres simulations de l’atmosphère. Il part des modèles numériques des services météorologiques publics, les mélange, ramène le résultat à l’altitude de chaque lieu et le recale sur les mesures des stations de Météo-France. Le calcul est refait toutes les 3 heures.",
+   "corps": [
+    [
+     "Les deux premiers jours, heure par heure",
+     [
+      "La base est **AROME**, le modèle à maille fine de Météo-France, mélangé à **ARPEGE** (Météo-France) et à **ICON-EU** (service météo allemand, DWD).",
+      "• **Température** : au départ AROME 65 %, ICON-EU 25 % et ARPEGE 10 % pour les 24 premières heures, puis AROME 50 %, ICON-EU 40 % et ARPEGE 10 %.",
+      "• **Vent** : AROME 50 %, ARPEGE et ICON-EU 25 % chacun.",
+      "• **Pluie** : l’heure des averses est celle d’AROME ; la quantité est corrigée (entre la moitié et le double) selon ce que voient ARPEGE et ICON-EU pour la même averse.",
+      "• **Nuages** : pour chaque étage (bas, moyen, haut), on suit l’avis de la majorité des modèles (AROME 40 %, ARPEGE et ICON-EU 25 % chacun, GFS 10 %), et non leur moyenne, qui fabriquerait un ciel « moyen » que personne ne prévoit.",
+      "Les parts de chaque modèle sont ajustées d’après leurs erreurs passées, mesurées sur les stations, seulement quand l’ajustement fait mieux que les parts de départ sur des jours mis de côté (voir [Fiabilité](/fiabilite))."
+     ]
+    ],
+    [
+     "Du 3ᵉ au 10ᵉ jour",
+     [
+      "Le mélange réunit **IFS** (Centre européen, CEPMMT), **ARPEGE**, **ICON-EU** et **GFS** (NOAA, États-Unis). Pour la température, les parts de départ sont IFS 30 %, ICON-EU 40 %, ARPEGE 15 % et GFS 15 %, ajustées de la même façon. La pluie n’est annoncée que si la majorité des modèles la voient ; sa quantité est alors la valeur du milieu parmi eux.",
+      "Au-delà, la tendance vient du modèle américain GFS et de son ensemble de 30 versions (GEFS) : elle est signalée comme « tendance moins fiable »."
+     ]
+    ],
+    [
+     "Ramenées à l’altitude de chaque lieu",
+     [
+      "Un modèle voit un relief lissé : un village de fond de vallée peut s’y trouver des centaines de mètres trop haut, un sommet bien trop bas. La température de chaque commune est ramenée à l’altitude réelle du village, avec la variation de température selon l’altitude calculée heure par heure par AROME (0,65 °C par 100 m à défaut), et la part de neige est revue en conséquence.",
+      "Pour les sommets, les cols et les stations de ski, la température est ramenée à leur altitude vraie, et pour les jours 3 à 10 on passe progressivement à la température de l’air libre du modèle IFS à cette altitude, plus juste qu’une température de sol remontée."
+     ]
+    ],
+    [
+     "Corrigées par les mesures",
+     [
+      "• **Erreur habituelle** : sur 300 stations de Météo-France, Embellie compare les prévisions faites 1 à 5 jours avant aux mesures des 60 derniers jours, et retire l’erreur habituelle du mélange selon le délai et l’heure de la journée.",
+      "• **Recalage** : les premières heures sont recalées sur la dernière mesure des stations proches (à moins de 25 km et d’altitude voisine) ; la correction s’efface ensuite en quelques heures.",
+      "• **Pluie dans l’heure** : la carte montre le radar de pluie de Météo-France (une image toutes les 5 minutes) et le déplacement des averses, puis la prévision immédiate AROME-PI de Météo-France, au quart d’heure sur 6 heures.",
+      "• **Nuages observés** : les images des satellites Meteosat (EUMETSAT)."
+     ]
+    ],
+    [
+     "L’indice « fiable, moyen, incertain »",
+     [
+      "Chaque jour des prévisions porte un indice. Il mesure le désaccord entre les modèles, pas une probabilité :",
+      "• l’écart entre les températures prévues par chaque modèle (après avoir retiré l’écart constant de chacun, dû par exemple à son relief), en degrés ;",
+      "• plus la moitié de l’écart entre leurs quantités de pluie (en millimètres, compté au plus 6) ;",
+      "• plus 0,8 quand les modèles sont en fort désaccord sur les nuages (plus de 50 points d’écart de couverture).",
+      "On fait la moyenne sur la journée : moins de 1,7, le jour est **fiable** ; de 1,7 à 2,6, **moyen** (« assez incertain ») ; 2,6 ou plus, **incertain**.",
+      "Un jour « fiable » peut quand même se tromper si tous les modèles se trompent ensemble. Les erreurs réellement mesurées sont publiées sur la page [Fiabilité](/fiabilite)."
+     ]
+    ],
+    [
+     "Ce que ces prévisions ne sont pas",
+     [
+      "Ce sont des prévisions calculées automatiquement, données à titre indicatif. En cas de phénomène dangereux, seules font foi la [vigilance de Météo-France](https://vigilance.meteofrance.fr) et les consignes des autorités. Chaque source et sa licence sont listées dans [Sources et crédits](/sources)."
+     ]
+    ]
+   ]
+  },
+  "fiabilite": {
+   "chemin": "/fiabilite",
+   "titre": "Fiabilité d’Embellie : nos erreurs mesurées",
+   "description": "Les erreurs de nos prévisions, mesurées sur les relevés des stations de Météo-France : température et vent selon le délai, recalculées à chaque mise à jour.",
+   "h1": "Fiabilité : nos erreurs, mesurées",
+   "intro": "Embellie archive ses prévisions et les compare aux mesures des stations de Météo-France. Cette page publie les écarts mesurés, tels quels : l’erreur moyenne sur la température et sur le vent, selon le délai de la prévision, pour le mélange d’Embellie et pour chaque modèle seul. Les chiffres sont recalculés à chaque mise à jour."
+  },
+  "contact": {
+   "chemin": "/contact",
+   "titre": "Contacter Embellie",
+   "description": "Écrire à Embellie : contact@embelliemeteo.com. Une question, une prévision qui semble fausse, une suggestion ou une demande sur tes données personnelles.",
+   "h1": "Contact",
+   "intro": "Pour toute question sur Embellie, écris à contact@embelliemeteo.com.",
+   "corps": [
+    [
+     "Par e-mail",
+     [
+      "[contact@embelliemeteo.com](mailto:contact@embelliemeteo.com)",
+      "Pour signaler une prévision qui t’a semblé fausse, précise la commune, le jour et l’heure de la prévision, et ce que tu as observé : ça nous aide à trouver la cause."
+     ]
+    ],
+    [
+     "Par courrier",
+     [
+      "Happy Tribe, 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France."
+     ]
+    ],
+    [
+     "Tes données personnelles",
+     [
+      "Pour exercer tes droits sur tes données (accès, effacement, opposition), la même adresse e-mail ou le courrier conviennent. Ce que le site collecte est détaillé dans [Confidentialité et cookies](/confidentialite)."
+     ]
+    ],
+    [
+     "En cas de danger",
+     [
+      "Embellie ne peut pas répondre à une urgence. Suis la [vigilance de Météo-France](https://vigilance.meteofrance.fr) et les consignes des autorités."
+     ]
+    ]
+   ]
+  },
   "mentions": {
    "chemin": "/mentions",
    "titre": "Mentions légales | Embellie",
-   "description": "Mentions légales d’Embellie (embelliemeteo.com) : éditeur Happy Tribe, contact, hébergement, responsabilité sur les prévisions et propriété intellectuelle.",
+   "description": "Mentions légales d’Embellie : éditeur Happy Tribe (SAS au capital de 79 000 €, RCS Grenoble 827 959 115), contact, hébergeurs, responsabilité et propriété.",
    "h1": "Mentions légales",
-   "intro": "Embellie (embelliemeteo.com) est édité par la société Happy Tribe, dont le siège est à Saint-Pierre-de-Chartreuse, en Isère. Cette page réunit les informations légales du site : l’éditeur et le directeur de la publication, le moyen de nous contacter ou de signaler un contenu illicite, les hébergeurs (GitHub Pages et Lovable), la responsabilité attachée aux prévisions, la propriété intellectuelle et la loi applicable. Les prévisions d’Embellie sont calculées automatiquement à partir de données publiques ; elles sont données à titre indicatif. En cas de phénomène dangereux, seules font foi la vigilance de Météo-France et les consignes des autorités.",
+   "intro": "Embellie (embelliemeteo.com) est édité par la société Happy Tribe, SAS au capital de 79 000 €, immatriculée au registre du commerce et des sociétés de Grenoble sous le numéro 827 959 115, dont le siège est à Saint-Pierre-de-Chartreuse, en Isère. Cette page réunit les informations légales du site : l’éditeur et le directeur de la publication, le moyen de nous contacter ou de signaler un contenu illicite, les hébergeurs (GitHub Pages et Lovable), la responsabilité attachée aux prévisions, la propriété intellectuelle et la loi applicable. Les prévisions d’Embellie sont calculées automatiquement à partir de données publiques ; elles sont données à titre indicatif. En cas de phénomène dangereux, seules font foi la vigilance de Météo-France et les consignes des autorités.",
    "image": "/og/mentions.png"
   },
   "sources": {
@@ -223,9 +360,9 @@
   "confidentialite": {
    "chemin": "/confidentialite",
    "titre": "Confidentialité et cookies | Embellie",
-   "description": "Embellie n’a ni compte ni publicité : tes réglages restent sur ton appareil. Ce que fait le seul traceur (Meta) sur embelliemeteo.com et comment le refuser.",
+   "description": "Embellie n’a ni compte ni publicité : tes réglages restent sur ton appareil. Les deux mesures d’audience (Meta et Google Analytics) et comment t’y opposer.",
    "h1": "Confidentialité et cookies",
-   "intro": "Embellie n’a pas de compte ni d’inscription et n’affiche pas de publicité : tes villes et tes réglages restent sur ton appareil. Sur embelliemeteo.com seulement, un traceur de Meta (le « pixel » de Facebook et Instagram) mesure les visites venues de nos publicités ; tu peux le refuser à tout moment, il s’arrête aussitôt et ses cookies sont effacés. Cette page explique qui reçoit quelles données et pourquoi, combien de temps elles sont gardées, ce qui est enregistré si tu actives les alertes (ta ville et tes choix, sans nom ni e-mail), et quels sont tes droits et comment les exercer. Embellie n’utilise aucun autre cookie ni outil de mesure d’audience.",
+   "intro": "Embellie n’a pas de compte ni d’inscription et n’affiche pas de publicité : tes villes et tes réglages restent sur ton appareil. Sur embelliemeteo.com seulement, deux outils mesurent les visites : le traceur de Meta (le « pixel » de Facebook et Instagram), pour les visites venues de nos publicités, que tu peux refuser à tout moment (il s’arrête aussitôt et ses cookies sont effacés), et Google Analytics, qui compte les visites et les pages vues pour améliorer le site. Cette page explique qui reçoit quelles données et pourquoi, combien de temps elles sont gardées, comment t’opposer à chacun de ces outils, ce qui est enregistré si tu actives les alertes, et quels sont tes droits. Embellie n’utilise aucun autre cookie ni outil de mesure d’audience.",
    "image": "/og/confidentialite.png"
   }
  },
@@ -374,5 +511,35 @@
   "h1": "{nom} : météo des pistes et enneigement",
   "intro": "La météo de {nom} ({massif}), prévue à trois altitudes : en haut des pistes ({haut} m), au milieu et en bas ({bas} m). Tu y lis la neige fraîche attendue, les températures minimales et maximales, le vent au sommet et les remontées exposées, d’après AROME (Météo-France) et IFS (Centre européen). La page dit aussi à partir de quelle altitude le sol est blanc, s’il y aura une mer de nuages avec du soleil au-dessus, et donne le risque d’avalanche du bulletin de Météo-France pour le massif. Les hauteurs de neige et les pistes ouvertes sont celles que la station déclare, relevées par skiradar.fr : le bulletin officiel de la station fait foi. Un lien mène au plan des pistes et aux forfaits sur son site.",
   "image": "/og/montagne/{id}.png"
+ },
+ "marees_port": {
+  "aide": "Page d’un port (/marees/<id>). Variables : {nom} (nom court), {nom_long}, {pays}, {jour} (« lundi 14 décembre »), {pm} et {bm} (heures du jour, « 9 h 47 et 22 h 09 »), {coef} (« 59 puis 57 »). Ports sans coefficient : clés « sans_coef_… », à défaut les clés ordinaires.",
+  "titre": "Marées {nom} : horaires et coefficients aujourd’hui",
+  "titres_repli": [
+   "Marées {nom} : horaires et coefficients",
+   "Marées {nom} aujourd’hui",
+   "Marées {nom}"
+  ],
+  "sans_coef_titre": "Marées {nom} : horaires et hauteurs aujourd’hui",
+  "sans_coef_titres_repli": [
+   "Marées {nom} : horaires et hauteurs",
+   "Marées {nom} aujourd’hui",
+   "Marées {nom}"
+  ],
+  "description": "Marées à {nom} {jour} : pleine mer à {pm} (coefficient {coef}), basse mer à {bm}. Horaires, hauteurs et coefficients des jours suivants.",
+  "description_repli": [
+   "Marées à {nom} {jour} : pleine mer à {pm} (coef. {coef}), basse mer à {bm}. Horaires et coefficients des jours suivants.",
+   "Horaires des marées à {nom} : pleines et basses mers, hauteurs d’eau et coefficients d’aujourd’hui et des jours suivants."
+  ],
+  "sans_coef_description": "Marées à {nom} {jour} : pleine mer à {pm}, basse mer à {bm}. Horaires et hauteurs d’eau des jours suivants, à l’heure locale du port.",
+  "sans_coef_description_repli": [
+   "Marées à {nom} {jour} : pleine mer à {pm}, basse mer à {bm}. Horaires et hauteurs des jours suivants.",
+   "Horaires des marées à {nom} : pleines et basses mers et hauteurs d’eau d’aujourd’hui et des jours suivants, à l’heure locale du port."
+  ],
+  "h1": "Marées {nom} : horaires et coefficients",
+  "sans_coef_h1": "Marées {nom} : horaires et hauteurs",
+  "intro": "Horaires des marées à {nom_long} ({pays}) pour aujourd’hui et les jours suivants, à l’heure locale du port : heures et hauteurs des pleines et basses mers, marnage et coefficient de chaque marée (référence Brest), puis les prochaines grandes marées. Prédictions calculées par Embellie à partir des constantes harmoniques TICON-3 ; pour la navigation, utilise les annuaires officiels du SHOM.",
+  "sans_coef_intro": "Horaires des marées à {nom_long} ({pays}) pour aujourd’hui et les jours suivants, à l’heure locale du port : heures et hauteurs des pleines et basses mers, et marnage de chaque jour. Prédictions calculées par Embellie à partir des constantes harmoniques TICON-3, tirées des mesures des marégraphes ; pour la navigation, utilise les annuaires officiels.",
+  "image": "/og/marees.png"
  }
 }
