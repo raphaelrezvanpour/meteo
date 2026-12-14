@@ -4,6 +4,9 @@ name: Sable
 # Essai sans toucher au site : lancé depuis une autre branche que main (gh workflow run sable.yml --ref <branche> -f code=<branche du code>),
 # le calcul prend le code de « code » et publie sur la branche essai-sable-<branche>, jamais sur « sable » ; il repart de sa propre branche d'essai si elle existe.
 on:
+  # ESSAI SEULEMENT (à retirer avant de fusionner dans main) : lancement à chaque poussée sur cette branche, avec le code de agent-sable-v2
+  push:
+    branches: [agent-sable-v2-main]
   workflow_dispatch:
     inputs:
       code:
@@ -24,7 +27,7 @@ jobs:
       CIBLE: ${{ github.ref_name == 'main' && 'sable' || format('essai-sable-{0}', github.ref_name) }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'essai' }}" }
+        with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || (github.event_name == 'push' && 'agent-sable-v2') || 'essai' }}" }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy pillow requests global-land-mask
