@@ -818,7 +818,7 @@ def recent(v, j=4):   # rapport hebdomadaire de moins de j jours (il paraît le 
 if grand:
     une = {'titre': f'Fort séisme de magnitude {fm(grand["m"])} {grand["lieu"]}',
            'texte': f'Il s’est produit {grand["quand"]} (heure de Paris), à {int(grand["prof"] or 0)}{NB}km de profondeur. {phrase_mag(grand["m"])}' +
-                    (' Une alerte au tsunami a été émise.' if grand.get('tsunami') else '') +
+                    (' Séisme fort en mer : le centre d’alerte aux tsunamis publie des informations (tsunami.gov) ; suivez les consignes des autorités locales.' if grand.get('tsunami') else '') +
                     (f' Plus de {grand["temoins"]} personnes ont dit l’avoir ressenti.' if grand.get('temoins', 0) >= 50 else ''),
            'carte': 'monde', 'x': grand['x'], 'y': grand['y'], 'note': 'Le séisme du jour', 'id': grand['id']}
 elif fr_fort:
@@ -857,7 +857,8 @@ else:
 for v in vnouv[:2]:
     neuf.append({'t': f'{v["nom"]} : nouvelle activité volcanique', 'x': f'{v.get("pays") or ""} — signalée dans le dernier rapport hebdomadaire du Smithsonian'.strip(' —'), 'm': None})
 if grand and grand.get('tsunami'):
-    neuf.insert(1, {'t': 'Alerte au tsunami émise', 'x': 'suivez les consignes des autorités locales', 'm': None})
+    # le drapeau « tsunami » de l'USGS dit seulement que le séisme est fort et en mer, et que le centre d'alerte publie des informations : pas qu'une alerte est en cours
+    neuf.insert(1, {'t': 'Séisme fort en mer : informations tsunami publiées', 'x': 'suivez les consignes des autorités locales', 'm': None})
 neuf = neuf[:4]
 
 def phrase_monde():
@@ -992,7 +993,8 @@ if M6.get('ev') and AN6 is not None:
     log('année :', ANNEE6['n'], 'séismes M6+ ;', ANNEE6['hab_date'], 'd’habitude à cette date ; rang', ANNEE6['rang'])
 
 # --- séismes notables d'autrefois (magnitude 4 et plus depuis 1990, zones francophones) : pour « le dernier séisme notable de la région »
-# refait tous les 30 jours ; complété chaque heure par les séismes de 30 jours ; on garde le plus récent par case de 0,25° (fichier léger)
+# refait tous les 30 jours ; complété chaque heure par les séismes de 30 jours ; on garde le plus récent par case de 0,5° (environ 50 km : fichier léger,
+# la page cherche le plus récent à moins de 300 km de la ville, l'erreur au bord du cercle reste petite)
 NOT = lit_json('notables.json', {})
 if not NOT.get('fait') or (NOW - dt.datetime.fromisoformat(NOT['fait'])).days > 30 or SYNTH:
     try:
@@ -1010,18 +1012,18 @@ if not NOT.get('fait') or (NOW - dt.datetime.fromisoformat(NOT['fait'])).days > 
         ecrit_json('notables.json', NOT)
     except Exception as e: log('notables :', e); traceback.print_exc(); avert.append('séismes notables')
 def notables():
-    """les séismes M4+ connus (archives + 30 derniers jours), le plus récent par case de 0,25°, avec leur lieu"""
+    """les séismes M4+ connus (archives + 30 derniers jours), le plus récent par case de 0,5°, avec un nom court du lieu"""
     L = [dict(t=dt.datetime.fromisoformat(x[0].replace('Z', '+00:00')), la=x[1], lo=x[2], m=x[3], src=x[4], nom=x[5], prof=x[6] if len(x) > 6 else None, id='')
          for x in NOT.get('ev', [])]
     L += [e for e in TOUS if e['m'] >= 4 and any(dans_boite(b, e['la'], e['lo']) for _, _, b, _ in ZONES)]
     case = {}
     for e in sorted(L, key=lambda e: e['t'], reverse=True):
-        c = (math.floor(e['la'] * 4), math.floor(e['lo'] * 4), int(e['m'] >= 5))
+        c = (math.floor(e['la'] * 2), math.floor(e['lo'] * 2))
         if c not in case: case[c] = e
     out = []
     for e in sorted(case.values(), key=lambda e: e['t'], reverse=True):
         lieu, court, mer = lieu_ev(e)
-        out.append([e['t'].strftime('%Y-%m-%d'), r2(e['la'], 2), r2(e['lo'], 2), e['m'], lieu, SRC.get(e['src'], e['src'])])
+        out.append([e['t'].strftime('%Y-%m-%d'), r2(e['la'], 2), r2(e['lo'], 2), e['m'], court, SRC.get(e['src'], e['src'])])
     return out
 NOTABLES = notables() if NOT.get('ev') else None
 if NOTABLES is not None: log('notables :', len(NOTABLES), 'cases')
