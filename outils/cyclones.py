@@ -1087,6 +1087,48 @@ def sortie_bassin(b):
     for k in ('saison', 'compte', 'normale_a_date', 'normale_saison', 'rang_ace', 'courbe', 'records', 'precedente'): o[k] = S.get(k)
     return o
 
+# ====================================================================== zones où un cyclone tropical pourrait se former (la page les montre en gris, discrètes)
+# NHC (Atlantique, Pacifique nord-est) : Tropical Weather Outlook, fichiers SIG publics (domaine public) : zones et probabilité de formation à 2 et 7 jours.
+# JTWC (Pacifique ouest et sud, océan Indien) : avis ABPW et ABIO (domaine public) : perturbations suivies (« invest ») et leur potentiel sur 24 h (faible, moyen, élevé), sans pourcentage.
+# Rien d'inventé : une source qui ne répond pas ne donne rien ; une perturbation déjà suivie comme système en cours (à moins de 300 km) n'est pas répétée.
+POT = {'LOW': 'faible', 'MEDIUM': 'moyen', 'HIGH': 'élevé'}
+def jtwc_zones(txt):
+    out = []
+    for bloc in re.findall(r'B\.\s*TROPICAL DISTURBANCE SUMMARY:(.*?)(?=C\.\s*SUBTROPICAL|//|$)', txt, re.S):
+        if re.match(r'\s*NONE', bloc): continue
+        for it in re.split(r'\n\s*\(\d+\)\s*', '\n' + bloc)[1:]:
+            t = ' '.join(it.split())
+            if re.search(r'HAS DISSIPATED|NO LONGER SUSPECT|NO LONGER (?:BEING )?MONITORED|CANCELL?ED|NO OTHER SUSPECT', t): continue
+            m = re.search(r'NOW LOCATED NEAR\s+(\d{1,2}\.\d)([NS])\s*(\d{1,3}\.\d)([EW])', t) or re.search(r'(\d{1,2}\.\d)([NS])\s*(\d{1,3}\.\d)([EW])', t)
+            pots = re.findall(r'\b(?:IS|REMAINS|TO)\s+(LOW|MEDIUM|HIGH)\b', t)
+            if not m or not pots: continue
+            i = re.search(r'INVEST\s+(\d{2}[A-Z])', t)
+            out.append(dict(src='JTWC', id=i.group(1) if i else None, la=float(m.group(1)) * (-1 if m.group(2) == 'S' else 1), lo=float(m.group(3)) * (-1 if m.group(4) == 'W' else 1), pot=POT[pots[-1]], h=24))
+    return out
+def nhc_zones():
+    shapefile, un = _shp(_get('https://www.nhc.noaa.gov/xgtwo/gtwo_shapefiles.zip', 60, 2).content); out = []
+    shp, dbf = un('.shp', 'area'), un('.dbf', 'area')
+    if shp is None: return out
+    r = shapefile.Reader(shp=shp, dbf=dbf); ch = [f[0].upper() for f in r.fields[1:]]
+    for sr in r.iterShapeRecords():
+        d = dict(zip(ch, sr.record)); pc = lambda k: _num(str(d.get(k) or '').replace('%', '').strip())
+        pts = [[round(p[1], 2), round(p[0], 2)] for p in sr.shape.points]
+        if len(pts) < 3: continue
+        la, lo = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+        out.append(dict(src='NHC', la=round(la, 2), lo=round(lo, 2), p2=pc('PROB2DAY'), p7=pc('PROB7DAY'), poly=pts[::max(1, len(pts) // 80)]))
+    return out
+FORM = []
+if not SYNTH:
+    try: z = nhc_zones(); FORM += z; log(f'NHC : {len(z)} zones de formation possible')
+    except Exception as e: log('zones NHC :', str(e)[:200])
+    try:
+        r = _get('https://www.metoc.navy.mil/jtwc/rss/jtwc.rss', 40, 2); n0 = len(FORM)
+        for u in sorted(set(re.findall(r'https?://[^"<>\s\']+?/ab(?:io|pw)web\.txt', r.text))): FORM += jtwc_zones(_get(u, 30, 2).text)
+        log(f'JTWC : {len(FORM) - n0} perturbations suivies')
+    except Exception as e: log('zones JTWC :', str(e)[:200])
+FORM = [z for z in FORM if not any(a.get('la') is not None and dist_km(z['la'], z['lo'], a['la'], a['lo']) < 300 for a in ACT)]
+for z in FORM: z['x'], z['y'] = xy(BBOX_MONDE, z['la'], z['lo'])
+
 try:
     Sm = STATS.get('monde', {})
     JOUR.update(
@@ -1102,6 +1144,7 @@ try:
                    phrase=(f'Depuis le 1er janvier : {fr(Sm["compte"]["tempetes"])} tempêtes nommées dans le monde, {compare(Sm["compte"]["tempetes"], Sm["normale_a_date"]["tempetes"])} '
                            f'({fr(Sm["normale_a_date"]["tempetes"])} en moyenne à cette date).') if Sm.get('compte') and Sm['normale_a_date']['tempetes'] is not None else None),
         neuf=NEUF[:4],
+        formation=FORM,
         dernier=sur(dernier_systeme),
         categories=[dict(cat=c, nom=n, couleur=CAT_COUL[c], kmh=k) for c, n, k in [(-1, 'Dépression tropicale', 'moins de 63'), (0, 'Tempête tropicale', '63 à 118'), (1, 'Catégorie 1', '119 à 153'),
                     (2, 'Catégorie 2', '154 à 177'), (3, 'Catégorie 3', '178 à 208'), (4, 'Catégorie 4', '209 à 251'), (5, 'Catégorie 5', '252 et plus')]],
