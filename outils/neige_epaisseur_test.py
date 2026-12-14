@@ -176,37 +176,38 @@ for u in (f'https://opendata.dwd.de/weather/nwp/icon-eu/grib/{d0:%H}/h_snow/icon
     try: r = S.head(u, timeout=60); log('DWD fichier direct', u, r.status_code)
     except Exception as e: log('DWD fichier direct', repr(e)[:150])
 # ---------------- DWD ICON-EU (6,5 km) et ICON-D2 (2,2 km), données ouvertes (CC BY 4.0)
-def dwd(modele, motif_sn, motif_z, dossier_z):
-    base = f'https://opendata.dwd.de/weather/nwp/{modele}/grib'
-    for h in ('00', '12'):
-        r = get(f'{base}/{h}/', 60)
-        if r is not None: log(modele, h, 'dossiers neige :', [x for x in set(re.findall(r'href="([^"]+)"', r.text)) if 'snow' in x.lower() or 'hsurf' in x.lower() or 'fis' in x.lower()][:20]); break
-        else: log(modele, h, ': liste indisponible')
-    for h in ('00', '03', '06', '09', '12', '15', '18', '21')[::-1] if modele == 'icon-d2' else ('00', '06', '12', '18')[::-1]:
-        r = get(f'{base}/{h}/h_snow/', 60)
-        if r is None: continue
-        f = sorted(set(re.findall(r'href="([^"]+)"', r.text))); f0 = [x for x in f if re.search(motif_sn, x)]
-        if not f0: continue
-        f0.sort(); run = re.search(r'_(\d{10})_', f0[-1]).group(1); f00 = [x for x in f0 if f'_{run}_' in x]
-        log(modele, 'run', run, ':', len(f00), 'échéances ; ex.', f00[:2], '…', f00[-1:])
-        a = [x for x in f00 if re.search(r'_000_', x)] or f00[:1]
-        q = get(f'{base}/{h}/h_snow/{a[0]}', 180); k = messages(bz2.decompress(q.content))[0]
-        rz = get(f'{base}/{h}/{dossier_z}/', 60); fz = [x for x in set(re.findall(r'href="([^"]+)"', rz.text)) if re.search(motif_z, x) and run in x] if rz is not None else []
-        kz = messages(bz2.decompress(get(f'{base}/{h}/{dossier_z}/{fz[0]}', 180).content))[0] if fz else None
-        return run, k, kz, len(f00), f00
-    return None
-for modele, msn, mz, dz in (('icon-eu', r'icon-eu_europe_regular-lat-lon_single-level_\d{10}_\d{3}_H_SNOW', r'HSURF', 'hsurf'),
-                            ('icon-d2', r'icon-d2_germany_regular-lat-lon_single-level_\d{10}_\d{3}_2d_h_snow', r'regular-lat-lon.*hsurf', 'hsurf')):
+def descend(u, prof=5):
+    """suit le premier dossier (ou le dernier pour les runs) jusqu'aux fichiers ; renvoie (dossier, fichiers)"""
+    for _ in range(prof):
+        L = liste(u) or []
+        f = [x for x in L if not x.endswith('/')]
+        if f: return u, f
+        d = [x for x in L if x.endswith('/')]
+        if not d: return u, []
+        u = u + d[0]
+    return u, []
+def lit_dwd(u):
+    q = get(u, 300)
+    if q is None: return None
+    b = q.content
+    if u.endswith('.bz2'): b = bz2.decompress(b)
+    L = messages(b); return L
+for modele in ('icon-eu', 'icon-d2', 'icon'):
     try:
-        x = dwd(modele, msn, mz, dz)
-        if not x: log(modele, ': rien trouvé'); continue
-        run, k, kz, nb, fs = x
-        log(modele, 'H_SNOW', k['name'], k['units'], 'grille', k['Ni'], k['Nj'], k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], k['latitudeOfLastGridPointInDegrees'], k['longitudeOfLastGridPointInDegrees'], k['iDirectionIncrementInDegrees'])
-        V, ix, glob = grille(k); D = V * 100   # m → cm
-        Z = grille(kz)[0] if kz is not None else None
+        u0 = f'https://opendata.dwd.de/weather/nwp/v1/m/{modele}/p/H_SNOW/r/'; runs = liste(u0) or []
+        if not runs: log(modele, ': aucun run'); continue
+        run = runs[-1]; d_, f_ = descend(u0 + run + 's/'); log(modele, 'run', run, 'dossier', d_, 'fichiers', f_[:6], len(f_))
+        pas = liste(u0 + run + 's/') or []; log(modele, 'échéances', len(pas), pas[:3], '…', pas[-2:])
+        L = lit_dwd(d_ + f_[0]) if f_ else None
+        if not L: log(modele, ': fichier illisible'); continue
+        k = L[0]; log(modele, 'H_SNOW', k['shortName'], k['name'], k['units'], k['gridType'], k['Ni'], k['Nj'], k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], k['latitudeOfLastGridPointInDegrees'], k['longitudeOfLastGridPointInDegrees'], k['iDirectionIncrementInDegrees'])
+        if k['gridType'] != 'regular_ll': log(modele, ': grille', k['gridType'], '(non régulière) : pas évaluée'); RES[modele] = dict(run=run, grille=k['gridType'], echeances=len(pas)); continue
+        dz_, fz_ = descend(f'https://opendata.dwd.de/weather/nwp/v1/m/{modele}/p/HSURF/r/' + run + 's/')
+        Lz = lit_dwd(dz_ + fz_[0]) if fz_ else None; kz = Lz[0] if Lz else None
+        V, ix, glob = grille(k); D = V * 100; Z = grille(kz)[0] if kz is not None and kz['gridType'] == 'regular_ll' else None
         la_ax = k['latitudeOfFirstGridPointInDegrees'] + np.arange(k['Nj']) * (k['latitudeOfLastGridPointInDegrees'] - k['latitudeOfFirstGridPointInDegrees']) / (k['Nj'] - 1)
         lo_ax = k['longitudeOfFirstGridPointInDegrees'] + np.arange(k['Ni']) * k['iDirectionIncrementInDegrees']
-        RES[modele] = dict(run=run, echeances=nb, derniere=fs[-1], domaine=[k['latitudeOfFirstGridPointInDegrees'], k['latitudeOfLastGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], k['longitudeOfLastGridPointInDegrees']], pas=k['iDirectionIncrementInDegrees'])
+        RES[modele] = dict(run=run, echeances=len(pas), derniere=pas[-1] if pas else None, fichier=d_ + f_[0], domaine=[k['latitudeOfFirstGridPointInDegrees'], k['latitudeOfLastGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], k['longitudeOfLastGridPointInDegrees']], pas_grille=k['iDirectionIncrementInDegrees'])
         evalue(modele, D, Z, ix, glob, la_ax, lo_ax); apercu(modele, D, ix, glob)
     except Exception as e: log(modele, ': échec', repr(e)[:300]); traceback.print_exc()
 
