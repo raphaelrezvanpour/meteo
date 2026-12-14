@@ -338,7 +338,7 @@
     const fiche = html`<div class="sb3-fi">
       ${ville && html`<div class="sb3-nm"><p class="sb3-lab">Près de chez toi</p><h2>${ville.nom}</h2>
         <p>${perime ? 'Prévision indisponible : la mise à jour a trop de retard.' : gAttente ? 'Calcul en cours…' : F && F.ok ? M1(F.txt) + '.' : 'Prévision indisponible ici.'}</p></div>
-        ${F && F.ok && html`<${SerieVille} S=${F.S} now=${now}/>`}
+        ${F && F.ok && F.vmax >= 20 && html`<${SerieVille} S=${F.S} now=${now}/>`}
         ${F && F.ok && F.boueInc && F.vmax >= 20 && html`<p class="sb3-cm">Pluie prévue non disponible ici : on ne peut pas dire si la pluie salira les voitures.</p>`}
         ${F && F.src && html`<p class="sb3-src">Poussières près du sol toutes les 3 heures (prévision CAMS, ${F.src}).</p>`}`}
       <div><p class="sb3-lab">${actifs.length ? 'Épisodes en cours et à venir' : 'Épisodes'}</p>
@@ -375,7 +375,7 @@
     const hist = BR ? { jours: bj, max: BR.max, sable: BR.sable } : rid === 'france' && J.historique ? { jours: J.historique.jours, max: J.historique.max, sable: J.historique.sable } : null;
     const cnt = Array(12).fill(0); if (hist) hist.jours.forEach((d, i) => { if (d.startsWith(String(an)) && hist.sable[i]) cnt[+d.slice(5, 7) - 1]++; });
     const EP = []; if (hist) { let i = 0; const s = hist.sable; while (i < s.length) { if (s[i] && hist.jours[i].startsWith(String(an))) { let j = i; while (j + 1 < s.length && s[j + 1]) j++; const sub = hist.max.slice(i, j + 1).map(x => x || 0), km = i + sub.indexOf(Math.max(...sub)); EP.push({ a: hist.jours[i], b: hist.jours[j], n: j - i + 1, x: hist.max[km], v: BR ? BR.ville[km] : null }); i = j + 1; } else i++; } }
-    const le = EP.slice().sort((a, b) => b.x - a.x).slice(0, 6).map(e => [`${jc(e.a)}${e.a !== e.b ? ` → ${jc(e.b)}` : ''}`, `${e.n}${NB}j`, e.v || (rid === 'france' ? 'France' : '—'), ug(e.x)]);
+    const le = EP.slice().sort((a, b) => b.x - a.x).slice(0, 6).map(e => [`${jc(e.a)}${e.a !== e.b ? ` → ${jc(e.b)}` : ''}`, `${e.n}${NB}j`, ...(rid === 'france' ? [] : [e.v || '—']), ug(e.x)]);
     const sousR = R0 ? (rid === 'france' ? 'Jour de sable : au moins 5 des 49 grandes villes au-dessus de 40 µg/m³ sur une heure' : `Jour de sable : au moins une ville (${REP.filter(x => x.region === rid).map(x => x.nom).join(', ')}) au-dessus de ${R0.seuil_jour} µg/m³ sur une heure`) : '';
     // villes : repères de la francophonie et villes de France, du pic à venir le plus fort au plus faible
     const LV = [...REP.map(r => ({ ...r, ou: r.pays })), ...(J.villes || []).map(c => ({ ...c, ou: 'France' }))], s = slug(q);
@@ -394,7 +394,7 @@
         ${mob && rgSw && html`<div style="margin:0 0 12px">${rgSw}</div>`}<${Prevision} ...${prev} seuil=${R0 ? R0.seuil : 50} mob=${mob}/></${StBloc}>`}
       ${hist && html`<${StBloc} titre=${`Les 12 derniers mois : ${R0 ? R0.nom : 'France'}`} sous=${`Ville la plus touchée chaque jour, en µg/m³ ; en couleur, les jours de sable. ${sousR}`} droite=${html`<button type="button" class="sb3-agr" onClick=${() => setPl(true)}>${mob ? 'Agrandir' : 'Agrandir le graphique'}</button>`}><${Annee} ...${hist} mob=${mob}/></${StBloc}>`}
       ${pl && hist && html`<${SvPlein} titre=${`Les 12 derniers mois : ${R0 ? R0.nom : 'France'}`} close=${() => setPl(false)}><p class="st-mu">${sousR}</p><${Annee} ...${hist} mob=${mob} big=${true}/></${SvPlein}>`}
-      ${hist && html`<div class="st-2"><${StBloc} titre=${`Les plus gros épisodes de ${an}`} sous=${`${R0 ? R0.nom : 'France'} · ${EP.length} épisode${EP.length > 1 ? 's' : ''} depuis le 1er janvier`}>${le.length ? html`<${StTab} tetes=${['Épisode', 'Durée', 'Ville', 'Pic']} lignes=${le} al=${['l', 'r', 'l', 'r']}/>` : html`<p class="st-mu">Aucun jour de sable depuis le 1er janvier.</p>`}</${StBloc}>
+      ${hist && html`<div class="st-2"><${StBloc} titre=${`Les plus gros épisodes de ${an}`} sous=${`${R0 ? R0.nom : 'France'} · ${EP.length} épisode${EP.length > 1 ? 's' : ''} depuis le 1er janvier`}>${le.length ? html`<div class="sb3-t">${rid === 'france' ? html`<${StTab} tetes=${['Épisode', 'Durée', 'Pic']} lignes=${le} al=${['l', 'r', 'r']}/>` : html`<${StTab} tetes=${['Épisode', 'Durée', 'Ville (pic)', 'Pic']} lignes=${le} al=${['l', 'r', 'l', 'r']}/>`}</div>` : html`<p class="st-mu">Aucun jour de sable depuis le 1er janvier.</p>`}</${StBloc}>
         <${StBloc} titre="Jours de sable par mois" sous=${`${R0 ? R0.nom : 'France'}, en ${an}`}><${ParMois} cnt=${cnt} mob=${mob}/></${StBloc}></div>`}
       ${LV.length > 0 && html`<${StBloc} titre="Ville par ville" sous=${s ? 'Villes trouvées' : 'Les 12 villes les plus exposées ces prochains jours ; cherchez une ville ou un pays'} droite=${find}>${lv.length ? html`<div class="sb3-t"><${StTab} tetes=${['Ville', 'Maintenant', 'Niveau', 'Pic à venir', 'Pluie salissante']} lignes=${lv} al=${['l', 'r', 'l', 'r', 'l']}/></div>` : html`<p class="st-mu">Aucune ville ne correspond.</p>`}</${StBloc}>`}
       <${StComp} q=${comprendre.filter(Boolean)}/>
