@@ -1760,68 +1760,7 @@ const stJourAns = c => { if (!c || !c.ans || !c.y) return []; const d = c.y.leng
   return Object.entries(c.ans).map(([y, v]) => [+y, v && ocOk(v[i]) ? (ocOk(v[i + 1]) ? v[i] + (v[i + 1] - v[i]) * f : f < .01 ? v[i] : null) : null]).filter(([, v]) => ocOk(v)); };
 const stOrd = n => n === 1 ? html`1<sup>re</sup>` : html`${n}<sup>e</sup>`;
 
-/* ---------- page Océans : température de la mer en surface (données NOAA OISST, mises à jour chaque jour) ---------- */
-const OC_COURT = { monde: 'Monde', natl: 'Atlantique Nord', med: 'Méditerranée', manche: 'Manche et mer du Nord', paci: 'Pacifique', indien: 'Océan Indien', poles: 'Pôles' };
-const OC_NIV = { 'Modérée': '#F6C35A', 'Forte': '#F08A3C', 'Sévère': '#D9472B', 'Extrême': '#8E1B2E' };
-const OC_COMP = [['« Plus chaude que d’habitude », c’est-à-dire ?', 'On compare l’eau d’aujourd’hui à la moyenne du même jour entre 1991 et 2020. En orange, la mer est plus chaude que d’habitude ; en bleu, plus froide.'],
-  ['Qu’est-ce qu’une vague de chaleur marine ?', 'Quand la mer reste plus chaude que 90 % des années 1991-2020 pour la date pendant au moins cinq jours de suite.'],
-  ['Pourquoi quelques dixièmes de degré, c’est beaucoup ?', 'À l’échelle de tous les océans, c’est une quantité de chaleur immense. Une mer plus chaude nourrit des pluies plus fortes et fatigue coraux, herbiers et poissons.'],
-  ['D’où viennent les données ?', 'Des satellites mesurent chaque jour la surface de la mer ; la NOAA (États-Unis) les combine avec des bouées et des navires (OISST v2.1). Une journée de décalage.']];
-const ocCol = a => a >= .25 ? '#C4322B' : a <= -.25 ? '#2563C9' : '#5B6680';
-const ocEc = a => ocOk(a) ? html`<b style=${`color:${ocCol(a)}`}>${ocS(a)}${NB}°C</b>` : '—';
-const ocDj = d => ocOk(d) ? (Math.abs(d) < .005 ? '=' : (d > 0 ? '+' : '−') + fr(Math.abs(d).toFixed(2))) : '—';
-const OcLegSt = () => html`<span class="st-lgt">Par rapport à d’habitude</span><span class="st-lgb" style=${`background:${ocG(OC_ANO, -4, 4)}`}></span><span class="st-lgs"><span>−3${NB}°C</span><span>0</span><span>+3${NB}°C</span></span>`;
-function Oceans() {
-  const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [zone, setZone] = useState('monde'), [q, setQ] = useState(''), [noms, setNoms] = useState(false), [rep, setRep] = useState(false);
-  const [i, setI] = useState(-1), [auto, setAuto] = useState(0), [comp, setComp] = useState(null), [tout, setTout] = useState(false);
-  useEffect(() => { const t0 = document.title; document.title = 'Température des océans · Embellie'; document.body.classList.add('ocean'); ocCharge().then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
-  useEffect(() => { setI(-1); setComp(null); }, [zone]);
-  if (err) return html`<main class="stp"><p class="oc-err">Les températures des océans ne se chargent pas. Reviens dans un moment.</p></main>`;
-  if (!J) return html`<main class="stp"><p class="oc-err">Chargement des océans…</p></main>`;
-  const Z = J.zones || {}, ids = Object.keys(Z).filter(k => Z[k]), id = Z[zone] ? zone : ids[0]; if (!id) return html`<main class="stp"><p class="oc-err">Pas de données des océans pour l’instant.</p></main>`;
-  const z = Z[id], jr = ocJour(J), an = +J.date.slice(0, 4), c = z.courbe, ys = c && c.ans ? Object.keys(c.ans).map(Number) : [];
-  const anims = (z.anim || []).filter(Boolean), na = anims.length, ia = i < 0 || i >= na ? na - 1 : i, src = na > 1 && ia < na - 1 ? anims[ia] : z.carte;
-  const ratio = z.taille ? z.taille[1] / z.taille[0] : .5, dateLab = na > 1 ? (ia === na - 1 ? `${jr.dm} ${an}` : bqDate(anims[ia]) + ' ' + an) : `${jr.dm} ${an}`;
-  // repères : noms (étiquettes) et points marquants + la note du jour, en % de l'image
-  const pc = e => ocOk(e.x) && ocOk(e.y) ? { x: e.x * 100, y: e.y * 100 } : null;
-  const nomsL = noms ? (z.etiq || []).map(e => pc(e) && { ...pc(e), nom: e.nom + (ocOk(e.a) ? ` ${ocS(e.a)}°` : '') }).filter(Boolean) : [];
-  const ptsL = rep ? (z.points || []).map(e => pc(e) && { ...pc(e), nom: e.nom, txt: ocOk(e.a) ? `${ocS(e.a)}${NB}°C` : '', c: ocOk(e.a) ? ocA(e.a) : '#fff' }).filter(Boolean) : [];
-  const u = J.une, nt = rep && u && u.note && (id === 'monde' && ocOk(u.x) ? { x: u.x * 100, y: u.y * 100, txt: u.note } : id === u.zone && ocOk(u.xz) ? { x: u.xz * 100, y: u.yz * 100, txt: u.note } : null);
-  // ancien record (ou record) pour la date, calculé sur les années passées
-  const va = stJourAns(c), rg = z.rang && z.rang[0] && z.rang[1] ? z.rang : null, chaud = !rg || rg[0] <= rg[1] / 2, best = va.length ? va.reduce((m, x) => (chaud ? x[1] > m[1] : x[1] < m[1]) ? x : m) : null;
-  const moyA = v => { const m = v.filter(ocOk); return m.reduce((x, y) => x + y, 0) / (m.length || 1); }, plusChaude = c && c.ans ? +Object.entries(c.ans).reduce((m, x) => moyA(x[1]) > moyA(m[1]) ? x : m)[0] : null;
-  const cmp = comp || [plusChaude, an - 1].filter((y, k, t) => y && ys.includes(y) && t.indexOf(y) === k);
-  const chiffres = [
-    { l: id === 'poles' ? 'Mers polaires' : 'Température moyenne', v: ocOk(z.t) && id !== 'poles' ? `${fr((+z.t).toFixed(2))}${NB}°C` : '—', s: z.sous },
-    { l: 'Par rapport à d’habitude', v: z.txt ? `${z.txt}${NB}°C` : ocOk(z.a) ? `${ocS(z.a)}${NB}°C` : '—', c: ocOk(z.a) ? ocCol(z.a) : null, s: 'moyenne 1991-2020' },
-    { l: 'Depuis hier', v: ocOk(z.d) ? `${ocDj(z.d)}${NB}°C` : '—', c: ocOk(z.d) ? (z.d > .005 ? '#C4322B' : z.d < -.005 ? '#2563C9' : null) : null },
-    rg && { l: `Rang pour un ${jr.dm}`, v: html`${stOrd(chaud ? rg[0] : rg[1] - rg[0] + 1)} plus ${chaud ? 'chaude' : 'froide'}`, c: (chaud ? rg[0] : rg[1] - rg[0] + 1) <= 3 ? (chaud ? '#C4322B' : '#2563C9') : null, s: `sur ${rg[1]} ans de mesures` },
-    best && id !== 'poles' && { l: rg && rg[0] === 1 ? 'Ancien record pour la date' : 'Record pour la date', v: `${fr(best[1].toFixed(2))}${NB}°C`, s: `en ${best[0]}` }];
-  const menu = html`<${StMenu} mob=${mob} groupes=${[{ t: 'Zone', items: ids.map(k => ({ lab: OC_COURT[k] || Z[k].nom, on: k === id, set: () => setZone(k) })) },
-    { t: 'Carte', fort: true, items: [{ lab: 'Écart à d’habitude', on: !(na > 1 && ia < na - 1), set: () => setI(-1) }, ...(na > 1 ? [{ lab: 'Animation 30 jours', on: na > 1 && ia < na - 1, set: () => setAuto(a => a + 1) }] : [])] }]}
-    date=${html`<${StDate} lab=${dateLab} prev=${na > 1 && ia > 0 ? () => setI(ia - 1) : null} next=${na > 1 && ia < na - 1 ? () => setI(ia + 1) : null}/>`}/>`;
-  const carte = html`<${StCarte} key=${id} src=${ocUrl(J, src)} srcHd=${id === 'monde' && z.carte_hd && ia === na - 1 ? ocUrl(J, z.carte_hd) : null} ratio=${ratio} mob=${mob} recadre=${.5} titre=${`${z.nom} : la mer par rapport à d’habitude`}
-    alt=${`Carte : la mer plus chaude (orange) ou plus froide (bleu) que d’habitude, ${z.nom}, ${dateLab}`} toggles=${[...((z.etiq || []).length ? [{ lab: 'Noms', on: noms, set: setNoms }] : []), { lab: 'Repères du jour', on: rep, set: setRep }]}
-    noms=${nomsL} points=${ptsL} note=${nt} leg=${html`<${OcLegSt}/>`} anim=${na > 1 ? { n: na, i: ia, setI, lab: k => bqDate(anims[k]), auto } : null}/>`;
-  // tableaux
-  const zl = ids.map(k => { const y = Z[k], r = y.rang && y.rang[0] && y.rang[1] ? y.rang : null, ch = !r || r[0] <= r[1] / 2, n = r ? (ch ? r[0] : r[1] - r[0] + 1) : null;
-    return [html`<button type="button" class="st-lk" onClick=${() => setZone(k)}>${OC_COURT[k] || y.nom}</button>`, ocOk(y.t) && k !== 'poles' ? `${oc1(y.t)}${NB}°C` : '—', y.txt ? html`<b>${y.txt}${NB}°C</b>` : ocEc(y.a), ocDj(y.d), r && n <= 10 ? html`${stOrd(n)} plus ${ch ? 'chaude' : 'froide'}` : '—', r && n <= 10 ? html`${stOrd(n)}${ch ? '' : ' (froide)'}` : '—']; });
-  const r = J.ruban, rb = r && r.ans && r.a ? r.ans.map((y, k) => [y, r.a[k]]).filter(([, v]) => ocOk(v)) : [];
-  const NV = { 'Extrême': 4, 'Sévère': 3, 'Forte': 2, 'Modérée': 1 }, VL = ((J.vagues && J.vagues.liste) || []).filter(Boolean).slice().sort((a, b) => ((b.jours != null) - (a.jours != null)) || (NV[b.niv] || 0) - (NV[a.niv] || 0)), nv = (J.vagues && /(\d+)\s+en cours/.exec(J.vagues.txt || '') || [])[1];
-  const vv = tout ? VL : VL.slice(0, mob ? 3 : 4);
-  const s = slug(q.trim()).replace(/^-|-$/g, ''), PL = (J.plages || []).filter(Boolean), pr = s ? PL.filter(p => slug(p.nom + ' ' + (p.ou || '')).includes(s)) : PL.slice(0, 8);
-  return html`<main class="stp"><div class="st-in">
-    <div class="st-hd"><h1>Température des océans</h1><p class="st-mu">Température de la mer en surface · données NOAA OISST du ${jr.long.replace(/^./, x => x.toLowerCase())} ${an}</p></div>
-    <div class="st-top st-topo">${menu}<div class="st-main"><div class="st-cbox">${carte}</div><${StChiffres} items=${chiffres}/></div></div>
-    ${c && c.clim && c.y && html`<section class="st-bloc st-an"><${SvAnnee} c=${c} an=${an} fmt=${(v, ax) => ax ? fr(+(+v).toFixed(1)) + '°' : oc1(v) + NB + '°C'} unite="Température de l’eau" sous=${`Température moyenne de la mer en surface, ${id === 'monde' ? 'tous les océans (60° S - 60° N)' : z.nom}, chaque année depuis ${ys[0] || 1982}`} comp=${cmp} setComp=${setComp} mob=${mob} noms=${plusChaude ? { [plusChaude]: 'la plus chaude' } : {}}/></section>`}
-    <div class="st-2"><${StBloc} titre="Par zone" sous="Aujourd’hui, température moyenne de la mer en surface"><${StTab} tetes=${mob ? ['Zone', 'Eau', 'vs habitude', 'Rang'] : ['Zone', 'Aujourd’hui', 'vs habitude', 'depuis hier (°C)', `pour un ${jr.dm}`]} lignes=${mob ? zl.map(l => [l[0], l[1], l[2], l[5]]) : zl.map(l => l.slice(0, 5))}/></${StBloc}>
-      ${rb.length > 4 && html`<${StBloc} titre=${`Chaque année depuis ${rb[0][0]}`} sous=${`Écart moyen de l’année à 1991-2020, tous les océans (${an} : jusqu’au ${jr.dm})`}><${StBarres} data=${rb} mob=${mob} lo=${Math.min(-.5, ...rb.map(x => x[1]))} hi=${Math.max(.7, ...rb.map(x => x[1]))} pas=${.4} fmt=${(v, ax) => (v > 0 ? '+' : v < 0 ? '−' : '') + fr(Math.abs(v).toFixed(ax ? 1 : 2)) + (ax ? '°' : NB + '°C')} coul=${(a, v) => a === an ? SV_26 : ocPal(OC_STR, v / .45 * .9)}/></${StBloc}>`}</div>
-    <div class="st-2">${VL.length ? html`<${StBloc} titre="Vagues de chaleur marines" sous=${nv ? `Les plus fortes des ${nv} en cours aujourd’hui dans le monde` : 'En cours aujourd’hui dans le monde'} droite=${VL.length > vv.length || tout ? html`<button type="button" class="st-lk st-voir" onClick=${() => setTout(!tout)}>${tout ? 'Voir moins' : `Voir les ${VL.length}`}</button>` : null}>
-        <${StTab} tetes=${mob ? ['Vague', 'Niveau', 'Durée'] : ['Vague', 'Niveau', 'Durée', 'Au plus chaud', 'Depuis hier']} lignes=${vv.map(w => { const l = [w.nom, w.niv ? html`<span class="st-niv" style=${`background:${OC_NIV[w.niv] || '#ccc'};color:${/Sévère|Extrême/.test(w.niv) ? '#fff' : '#13224A'}`}>${w.niv}</span>` : '—', ocOk(w.jours) ? `${w.jours}${NB}j` : '—', ocOk(w.a) ? `${ocS(w.a)}${NB}°C` : '—', w.etat || '—']; return mob ? l.slice(0, 3) : l; })}/></${StBloc}>` : null}
-      ${PL.length ? html`<${StBloc} titre="L’eau sur nos côtes" sous="Ce matin, au large de la plage ou du port" droite=${html`<label class="st-find">${LI('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', 16)}<input type="search" placeholder="Ta plage ou ton port" aria-label="Chercher une plage ou un port" value=${q} onInput=${e => setQ(e.target.value)}/></label>`}>
-        ${pr.length ? html`<${StTab} tetes=${['Plage ou port', 'Eau', 'vs habitude']} lignes=${pr.map(p => [html`${p.nom}${p.ou && html`<span class="st-mu st-ou"> · ${p.ou}</span>`}`, ocOk(p.t) ? `${oc1(p.t)}${NB}°C` : '—', ocEc(p.a)])}/>` : html`<p class="st-mu">Aucune plage ni aucun port de ce nom dans notre liste pour l’instant.</p>`}</${StBloc}>` : null}</div>
-    <${StComp} q=${OC_COMP}/></div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
-}
+/* ---------- page Océans : site/pages/oceans.js (disposition B, comme Cyclones) ---------- */
 
 /* ---------- page Banquise : site/pages/banquise.js (disposition B, comme Cyclones) ; bqDate sert aussi aux pages Océans, Neige et Planète ---------- */
 const bqDate = f => { const m = /(\d{4})(\d{2})(\d{2})/.exec(f || ''); return m ? `${+m[3]} ${SV_MOIS[+m[2] - 1]}` : ''; };
@@ -2007,7 +1946,7 @@ function App() {
       e => setGm({ msg: e && e.code === 1 ? `Position refusée. Cherche ta ville ${ou()}.` : `Position non disponible. Cherche ta ville ${ou()}.` }), { timeout: 12000, maximumAge: 6e5 }); };
   const geo = { aff: !cho && !URL0, loc, ...gm };
   const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes', 'oceans', 'banquise', ...LEGAL_IDS].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
-  const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? html`<${MontAccueil} c=${c}/>` : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : base === 'oceans' ? html`<${Oceans}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
+  const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? html`<${MontAccueil} c=${c}/>` : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
   return html`<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_IDS.includes(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
   ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/>`;
 }
