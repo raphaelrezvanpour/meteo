@@ -468,20 +468,30 @@ def couleurs(P):
         if c: o[P >= s] = c
     return o
 def fond():
-    f = os.path.join(SORTIE, 'fond.webp')
-    if os.path.exists(f): return
-    z = np.maximum(GZ, 0)
+    for zf, nom in ((1, 'fond.webp'), (ZOOM, 'fond-z.webp')):   # fond-z : pour le zoom (relief agrandi en douceur)
+        f = os.path.join(SORTIE, nom)
+        if not os.path.exists(f): fond1(f, zf)
+def fond1(f, zf):
+    z = np.maximum(GZ if zf == 1 else ndimage.zoom(GZ, zf, order=3), 0); mer_ = GMER if zf == 1 else z <= 0.5
     # ombrage doux (lumière du nord-ouest), nuit d'hiver
-    gy, gx = np.gradient(ndimage.gaussian_filter(z, 1.2))
-    om = np.clip(.55 + (-gx * .7 - gy * .7) / 90, 0, 1)
+    gy, gx = np.gradient(ndimage.gaussian_filter(z, 1.2 * zf))
+    om = np.clip(.55 + (-gx * .7 - gy * .7) / (90 / zf), 0, 1)
     h = np.clip(z / 2800, 0, 1)
     terre = np.stack([22 + 30 * h, 36 + 34 * h, 64 + 40 * h], -1) * (.75 + .5 * om[..., None])
     mer = np.array([10, 20, 40], 'f4')
-    im = np.where(GMER[..., None], mer, terre)
+    im = np.where(mer_[..., None], mer, terre)
     Image.fromarray(np.clip(im, 0, 255).astype('u1')).save(f, 'WEBP', quality=82, method=6)
+ZOOM = 2   # cartes « -z » deux fois plus fines, chargées par la page quand on zoome (au-delà de ×1,6)
+GMERZ = None
 def couche(P, nom):
+    global GMERZ
     a = couleurs(P); a[GMER] = 0
     Image.fromarray(a, 'RGBA').save(os.path.join(SORTIE, nom), 'WEBP', quality=88, method=6)
+    # version zoom : la chance (continue) est agrandie avant d'être découpée en classes, pour des bords de classe nets et non des marches de 2 px
+    if GMERZ is None: GMERZ = ndimage.zoom(GZ, ZOOM, order=1) <= 0.5
+    Pz = np.clip(ndimage.zoom(np.asarray(P, 'f4'), ZOOM, order=1), 0, 100)
+    az = couleurs(Pz); az[GMERZ] = 0
+    Image.fromarray(az, 'RGBA').save(os.path.join(SORTIE, nom.replace('.webp', '-z.webp')), 'WEBP', quality=85, method=6)
 def traits():
     """frontières et côtes (Natural Earth 10 m, domaine public) en coordonnées de la carte, pour le SVG de la page."""
     f = os.path.join(SORTIE, 'traits.json')
@@ -650,7 +660,7 @@ def ecrit(now, E, res, C, CI, H):
     en_saison = (now.month == 11 and now.day >= 20) or now.month == 12 or (now.month == 1 and now.day <= 1)
     out = dict(maj=now.strftime('%Y-%m-%dT%H:%MZ'), saison=saison(now), ans=ans, simulation=DECALAGE or None, evenements=jours, une=dict(titre=une) if en_saison else None,
                definition="De la neige au sol le matin (7 h), ou au moins 1 cm de neige qui tombe entre la veille au soir (19 h) et la nuit suivante (1 h).",
-               carte=dict(w=GW, h=GH, lon=[LON0, LON1], lat=[LATS, LATN], k=K, fond='fond.webp', traits='traits.json', paliers=[s for s, _ in PAL[1:]]),
+               carte=dict(w=GW, h=GH, lon=[LON0, LON1], lat=[LATS, LATN], k=K, zoom=ZOOM, fond='fond.webp', traits='traits.json', paliers=[s for s, _ in PAL[1:]]),
                sources=dict(clim='ERA5 (Copernicus Climate Change Service / ECMWF), copie ARCO de Google Cloud, CC BY 4.0', gefs='NOAA GEFS (domaine public)',
                             ecmwf='ECMWF ENS, données ouvertes (CC BY 4.0)', detail='Prévision Embellie (Météo-France AROME et ARPEGE, ECMWF IFS, NOAA GFS)', relief='Terrain Tiles (Mapzen, AWS)', traits='Natural Earth'))
     json.dump(out, open(os.path.join(SORTIE, 'jour.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
