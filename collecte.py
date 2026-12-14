@@ -377,6 +377,19 @@ def octet2(k, x):
     """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité % (par 0,4)."""
     x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5}[k](x)
     return np.where(np.isfinite(y), np.clip(np.round(np.nan_to_num(y)), 0, 254), 255).astype('uint8')
+def signature(W, run, NH, jours, tend):
+    """Dernière ligne de chaque fichier c/ et s/ (une ligne de plus que de lieux) : runs et disposition des colonnes, pour que le site vérifie qu'il lit
+    le fichier avec le previsions.json du MÊME calcul. Sans elle, juste après une publication (caches de GitHub Pages et du navigateur), un fichier d'un
+    calcul lu avec l'en-tête d'un autre décale toutes les colonnes : températures d'une autre heure, iso 0 « sol » et pression 997 hPa lus dans les tendances
+    (La Scia, 14/12 vers 20 h). Octets : « EMB1 », run AROME (aa mm jj hh), heures, jours ? , run IFS, pas des jours, tendances ?, run des tendances, pas des
+    tendances, nombre de colonnes cles, jcles, tcles, cles2, jcles2 ; 255 = absent. Un site plus ancien lit les lieux par leur rang et ignore cette ligne."""
+    t = lambda s: [int(s[2:4]), int(s[5:7]), int(s[8:10]), int(s[11:13])] if s else [255] * 4
+    v = [69, 77, 66, 49, *t(run), NH, 1 if jours else 0, *t(jours['run'] if jours else None), len(jours['pas']) if jours else 255, 1 if tend else 0, *t(tend['run'] if tend else None),
+         len(tend['pas']) if tend else 255, len(CC), len(JC) if jours else 0, len(TC) if tend else 0, len(CC2), len(JC2) if jours else 0]
+    o = np.zeros(W, 'uint8'); o[:len(v)] = np.clip(v, 0, 255); return o
+def sans_signature(X):
+    """Image d'un fichier c/ ou s/ sans sa ligne de signature (si elle y est)."""
+    return X[:-1] if X.shape[0] > 1 and bytes(X[-1, :4].astype('uint8')) == b'EMB1' else X
 def octet(k, x, jour=False):
     x = np.nan_to_num(np.asarray(x, 'f4'))
     if k == 't' or k == 'tt': y = (x + 40) * 3
@@ -455,8 +468,9 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
                     except Exception as e: print('sommets : air libre non pris en compte :', repr(e)[:150], flush=True)
         if TT is not None and dos == 's': TT['t'] = TT['t'] + .0065 * (zm - ze); TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * (zm - ze), -40.)
         X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else []) + ([octet({'t': 'tt', 'o': 'tt', 'p': 'tq', 'q': 'tq', 's': 'ts'}[k], TT[k]) for k in TC] if TT else []) + [octet2(k, H2[k]) for k in CC2] + ([octet2(k, J2[k]) for k in JC2] if J2 else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
+        sig = signature(X.shape[1], run, NH, jours, tend if TT is not None else None)   # dernière ligne : de quel calcul vient le fichier
         for d in sorted(set(dep)):
-            Image.fromarray(X[dep == d]).save(f'{OUT}/{dos}/{d}.webp', lossless=True, quality=100, method=4); n += 1
+            Image.fromarray(np.vstack([X[dep == d], sig[None]])).save(f'{OUT}/{dos}/{d}.webp', lossless=True, quality=100, method=4); n += 1
         print(dos, ':', len(L), 'points en', n, 'départements,', round(sum(os.path.getsize(f'{OUT}/{dos}/{f}') for f in os.listdir(f'{OUT}/{dos}')) / 1e6, 1), 'Mo', flush=True)
     print('communes et sommets en', round(time.time() - t0), 's', flush=True)
 def gradients(S, a, b, nh, run=None, jours=None):
@@ -534,7 +548,7 @@ def stabilite(jours, CO, SO, nV):
         for d in sorted(set(dep)):
             f = f'{P}/{dos}/{d}.webp'
             if not os.path.exists(f): continue
-            X = np.array(Image.open(f)); X = X[..., 0] if X.ndim == 3 else X; ix = a + np.nonzero(dep == d)[0]
+            X = np.array(Image.open(f)); X = sans_signature(X[..., 0] if X.ndim == 3 else X); ix = a + np.nonzero(dep == d)[0]
             if X.shape[0] != len(ix) or X.shape[1] < off + len(jc) * n: continue
             Tp[ix], Pp[ix] = dec(X, 't'), dec(X, 'tp')
     r0, r1 = dt.datetime.fromisoformat(pj['run'].replace('Z', '+00:00')), dt.datetime.fromisoformat(jours['run'].replace('Z', '+00:00'))

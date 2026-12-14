@@ -477,8 +477,29 @@ DEC.n = DEC.gl = DEC.r; DEC.cl = DEC.cm = DEC.ch = DEC.c = b => Math.round(b / 2
 // colonnes ajoutées après les tendances (cles2, jcles2) : pression au niveau de la mer (hPa, par demi-hPa), altitude de l'isotherme 0 °C (m, par 20 m),
 // et pour les jours : direction du vent et humidité ; 255 = inconnu (un site plus ancien s'arrête aux tendances et ne les lit pas)
 const DEC2 = { pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };
+// Le fichier d'un département doit venir du MÊME calcul que previsions.json : sinon toutes les colonnes glissent (températures d'une autre heure,
+// iso 0 « sol » et pression 997 hPa lus dans les tendances : La Scia, 14/12 vers 20 h, juste après une publication). Dernière ligne du fichier
+// (collecte.signature) : runs et nombre de colonnes ; fichier plus ancien sans elle : on vérifie au moins sa largeur.
+const SIGJ = s => s ? [+s.slice(2, 4), +s.slice(5, 7), +s.slice(8, 10), +s.slice(11, 13)] : [255, 255, 255, 255];
+const SIGD = () => { const J = D.jours, c = D.communes, T = D.tend && (c.tcles || []).length ? D.tend : null;
+  return [69, 77, 66, 49, ...SIGJ(D.run), D.heures, J ? 1 : 0, ...SIGJ(J && J.run), J ? J.pas.length : 255, T ? 1 : 0, ...SIGJ(T && T.run), T ? T.pas.length : 255, c.cles.length, J ? c.jcles.length : 0, T ? c.tcles.length : 0, (c.cles2 || []).length, J ? (c.jcles2 || []).length : 0]; };
+const LARGD = () => { const J = D.jours, c = D.communes, T = D.tend && (c.tcles || []).length ? D.tend : null, nj = J ? J.pas.length : 0;
+  return (c.cles.length + (c.cles2 || []).length) * D.heures + (J ? (c.jcles.length + (c.jcles2 || []).length) * nj : 0) + (T ? c.tcles.length * T.pas.length : 0); };
+const accord = im => { const cv = document.createElement('canvas'), n = Math.min(im.width, 32); cv.width = n; cv.height = 1; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 1 - im.height);
+  const p = g.getImageData(0, 0, n, 1).data, b = k => p[k * 4];
+  if (b(0) === 69 && b(1) === 77 && b(2) === 66 && b(3) === 49) return SIGD().every((v, k) => v === b(k));
+  return im.width === LARGD(); };
+const imgDep = (dos, dep, q) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('fichier ' + dos + dep)); i.crossOrigin = 'anonymous'; i.src = (window.DATA_BASE || '') + `d/${dos}/${dep}.webp${q}`; });
+// désaccord : nouvel essai sans aucun cache ; toujours en désaccord, c'est previsions.json qui est en retard : la page se recharge (en-tête frais, sans
+// cache, voir demarre), au plus 3 fois en 10 min ; au-delà, le lieu n'est pas affiché (jamais de chiffres décalés) mais le site reste utilisable.
+let DEM = true;   // démarrage en cours (l'écran de chargement est encore là)
+const MAJK = 'embellie-maj', majLu = () => { try { return JSON.parse(sessionStorage.getItem(MAJK)) || { t: 0, d: 0, n: 0 }; } catch { return { t: 0, d: 0, n: 0 }; } },
+  majRecente = () => Date.now() - majLu().d < 3 * 6e4;
+const recharge = () => { const m = majLu(), now = Date.now(); if (now - m.t > 10 * 6e4) { m.t = now; m.n = 0; } if (m.n >= 3) return false;
+  m.n++; m.d = now; try { sessionStorage.setItem(MAJK, JSON.stringify(m)); } catch { return false; } setTimeout(() => location.reload(), DEM ? 400 : 1500); return true; };
 function commune(o) { if (Array.isArray(o)) o = lieu(o, 'c'); const v0 = enVille(o) || V.find(v => v.id === o.id); if (v0) return Promise.resolve(v0);
-  const dos = o.k === 's' ? 's' : 'c', ck = dos + o.dep, im = CS[ck] || (CS[ck] = new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete CS[ck]; ko(new Error('fichier ' + ck)); }; i.crossOrigin = 'anonymous'; i.src = (window.DATA_BASE || '') + `d/${dos}/${o.dep}.webp${VQ}`; }));
+  const dos = o.k === 's' ? 's' : 'c', ck = dos + o.dep, im = CS[ck] || (CS[ck] = imgDep(dos, o.dep, VQ).then(i => accord(i) ? i : imgDep(dos, o.dep, '?r=' + Date.now()))
+    .then(i => { if (accord(i)) return i; const e = Object.assign(new Error('prévisions en cours de mise à jour (' + ck + ')'), { maj: 1 }); if (!DEM) recharge(); throw e; }).catch(e => { delete CS[ck]; throw e; }));
   return Promise.all([im, index()]).then(([im]) => { const v1 = V.find(v => v.id === o.id); if (v1) return v1; const f = CI.find(x => x.id === o.id); if (!f) throw new Error('lieu inconnu'); const row = f.row;
     const cv = document.createElement('canvas'); cv.width = im.width; cv.height = 1; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, -row); const px = g.getImageData(0, 0, im.width, 1).data, b = k => px[k * 4];
     const NH = D.heures, CC = D.communes.cles, JC = D.communes.jcles, q = { id: o.id }; let p = 0;
@@ -1553,15 +1574,27 @@ const nuit7 = (c, i) => { const s = soleil(c, i + 1); if (!s) return [7, 17]; co
 const JN7D = { nuit: 'soleil', nuitpassages: 'passages', nuitnuages: 'eclaircies', nuittresnuageux: 'tresnuageux', nuitvoile: 'voile', nuitpluie: 'averse', nuitneige: 'averseneige' };
 const JN7N = Object.fromEntries(Object.entries(JN7D).map(([a, b]) => [b, a]));
 const JN7 = (im, n) => (n ? JN7N[im] : JN7D[im]) || im;
-const Tab7 = ({ L, x, nu }) => { const hu = L.some(o => o.hu != null);
+// iso 0 d'une ligne, lu avec l'altitude du lieu (z, m ; null si inconnue) et sa température :
+// - il fait au moins 1 °C au lieu mais l'iso 0 serait au sol ou sous le lieu : impossible dans un même profil (désaccord entre modèles : température du
+//   mélange, iso 0 d'IFS seul) -> « – » plutôt qu'un « sol » faux ;
+// - il gèle franchement au lieu (-1 °C ou moins) et le 0 °C est au moins 500 m au-dessus : l'air est plus doux en altitude (inversion, air froid piégé
+//   au sol) ; l'iso 0 affiché est bien celui du haut (le 0 °C « libre », celui qui compte pour la neige et le gel en altitude), avec la mention « inversion ».
+//   Pas pour 0 °C sous un iso 0 un peu plus haut : sous la neige, c'est la couche de fonte habituelle (neige 300 à 500 m sous l'iso 0), pas une inversion.
+const INV7 = QS.get('inv') === 'fleche' ? 'fleche' : 'mot';
+const iso7 = (o, z) => { const t = Math.round(o.t), v = o.z0; if (v == null) return { v: null };
+  if (t >= 1 && (v < 50 || (z != null && v < z - 200))) return { v: null, inc: 1 };
+  return { v, inv: z != null && t <= -1 && v >= z + 500 }; };
+const Iso7 = ({ o, z }) => { const r = iso7(o, z);
+  return html`<span class=${'t7z' + (r.inv ? ' t7zi' : '')} style=${C7z(r.v)} title=${r.inc ? 'Iso 0 incertain : les modèles ne s’accordent pas' : r.inv ? 'Inversion : il fait plus doux en altitude qu’ici' : undefined}>${r.inv && INV7 === 'fleche' ? html`<span class="nw">${z07(r.v)}<i class="t7zf" aria-label="inversion">↑</i></span>` : z07(r.v)}${r.inv && INV7 === 'mot' && html`<small>inversion</small>`}</span>`; };
+const Tab7 = ({ L, x, nu, z }) => { const hu = L.some(o => o.hu != null);
   return html`<div class=${'t7tab' + (hu ? ' hu' : '')} role="table"><div class="t7r t7hd" role="row"><span>Heure</span><span>Temps</span><span>Temp.</span><span>Pluie</span><span class="t7dk">Vent</span><span class="t7dk">Raf.</span><span class="t7mb">Vent</span><span class="t7hu">Hum.</span><span>Iso 0</span><span>Pression</span></div>
     ${L.map(o => { const n = o.h < nu[0] || o.h >= nu[1]; return html`<div class=${'t7r' + (n ? ' t7nu' : '')} role="row"><span class="t7n">${o.h}${NB}h</span><span class="t7i"><${Ic} n=${JN7(o.im, n)} s=${30} v=${o.gu >= VF}/></span>
       <span class="t7t" style=${C7(ech7(ECT, o.t))}><b>${fr(o.t)}°</b>${o.f != null && o.t - o.f >= 2 && html`<small>ress. ${fr(o.f)}°</small>`}</span>
       <span class="t7p" style=${C7p(o)}>${o.R >= .2 ? html`<b>${mm7(o)}</b>` : rq7(o) == null && html`<i>–</i>`}${rq7(o) != null && html`<small>${rq7(o)}${NB}%</small>`}</span>
       <span class="t7v t7dk" style=${C7(ech7(ECV, o.w * 1.5))}><span class="nw">${o.a != null && html`<${Fl} a=${o.a}/><small>${dir7(o.a)}</small>`}<b>${o.w}</b></span></span><span class="t7g t7dk" style=${C7(ech7(ECV, o.gu))}><b>${o.gu}</b></span>
       <span class="t7vg t7mb" style=${C7(ech7(ECV, o.gu))}><span class="nw">${o.a != null && html`<${Fl} a=${o.a}/><small>${dir7(o.a)}</small>`}<b>${o.w}</b></span><small class="t7rf">raf. ${o.gu}</small></span>
-      <span class="t7h t7hu">${o.hu != null ? o.hu + NB + '%' : '–'}</span><span class="t7z" style=${C7z(o.z0)}>${z07(o.z0)}</span><span class="t7m" style=${C7m(o.pm)}>${o.pm == null ? '–' : Math.round(o.pm)}</span></div>`; })}</div>`; };
-const LEG7 = html`<p class="t7leg">Pluie sur le créneau (neige en cm), risque en % quand il est incertain · vent moyen (flèche : vers où il souffle, lettres : d’où il vient) et rafales en km/h · « ress. » : température ressentie · iso 0 : altitude où l’air passe sous 0${NB}°C · pression au niveau de la mer (hPa) · lignes teintées : la nuit</p>`;
+      <span class="t7h t7hu">${o.hu != null ? o.hu + NB + '%' : '–'}</span><${Iso7} o=${o} z=${z}/><span class="t7m" style=${C7m(o.pm)}>${o.pm == null ? '–' : Math.round(o.pm)}</span></div>`; })}</div>`; };
+const LEG7 = html`<p class="t7leg">Pluie sur le créneau (neige en cm), risque en % quand il est incertain · vent moyen (flèche : vers où il souffle, lettres : d’où il vient) et rafales en km/h · « ress. » : température ressentie · iso 0 : altitude où l’air passe sous 0${NB}°C${INV7 === 'fleche' ? ' (↑' : ' («' + NB + 'inversion' + NB + '»'}${NB}: il gèle ici mais il fait plus doux au-dessus) · pression au niveau de la mer (hPa) · lignes teintées : la nuit</p>`;
 // jours 8 à 10 que le mélange de modèles ne couvre pas (collecte ancienne ou échéance manquante) : une ligne par jour, tendance seulement (mini, maxi, cumul, écart entre les scénarios de l'ensemble)
 const TendJ = ({ T }) => html`<div class="t7d t7td">${T.map(o => { const t = o.t; return html`<div class="t7jh t7th"><span class="t7jd"><b>${MAJ(o.p.j)} ${o.p.d}</b><small class="t7f"><i style="background:#D9653B"/>tendance</small></span>
   <span class="t7jx">${t ? html`${t.x}${t.sp != null && isFinite(t.sp) && html` <span class="t7sp">· écart entre scénarios ±${NB}${t.sp}°</span>`}` : 'Pas de prévision disponible pour ce jour'}</span>
@@ -1592,7 +1625,7 @@ const g10tk = (lo, hi, n = 4) => { const r = (hi - lo) / n, m = Math.pow(10, Mat
 const g10f = (v, d = 0) => v == null ? '–' : fr(d ? r1(v) : Math.round(v));
 // valeurs d'un point pour l'info-bulle
 const G10V = { t: o => g10f(o.T) + NB + '°C', f: o => g10f(o.F) + NB + '°C', r: o => (o.R >= .05 ? fr(r1(o.R)) + NB + 'mm' + (o.Sn > o.R * .5 ? ' (neige)' : '') : 'sec') + (o.dt > 1 ? ` en ${o.dt}${NB}h` : ''), q: o => fr(o.Q) + NB + 'mm', p: o => g10f(o.P) + NB + 'hPa',
-  w: o => g10f(o.W) + NB + 'km/h' + (o.A != null ? ' ' + dir7(o.A) : ''), g: o => g10f(o.G) + NB + 'km/h', c: o => g10f(o.C) + NB + '%', h: o => g10f(o.H) + NB + '%', z: o => o.Z == null ? '–' : z07(o.Z) };
+  w: o => g10f(o.W) + NB + 'km/h' + (o.A != null ? ' ' + dir7(o.A) : ''), g: o => g10f(o.G) + NB + 'km/h', c: o => g10f(o.C) + NB + '%', h: o => g10f(o.H) + NB + '%', z: o => o.Z == null || (o.T != null && Math.round(o.T) >= 1 && o.Z < 50) ? '–' : z07(o.Z) };   // jamais « sol » quand il fait au moins 1 °C (voir iso7)
 const G10I = html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M6.5 15.5l4-5 3.5 3 5-7"/></svg>`;
 const G10T = html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9.5h17M3.5 14.8h17M9.5 9.5V20"/></svg>`;
 function Graphe10({ S, c }) {
@@ -1671,7 +1704,7 @@ const CHV = html`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
 function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.filter(o => o.j).map(o => o.j), D8 = [...W7, ...JX], L = D8.map((d, i) => pasN(d, i < 3 ? 3 : 6)), x = Math.max(3, ...L.flat().map(o => o.R)), T = A.filter(o => !o.j);
   const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
   const [ouv, setOuv] = useState(T7O), sRef = useRef(null), bRef = useRef(null), av = useRef(null), id = 't7s-' + c.id;
-  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${i >= 3 || (L[i].length && L[i][0].st >= 6)}/><${Tab7} L=${L[i]} x=${x} nu=${nuit7(c, i)}/></div>`;
+  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${i >= 3 || (L[i].length && L[i][0].st >= 6)}/><${Tab7} L=${L[i]} x=${x} nu=${nuit7(c, i)} z=${c.com && c.com.z != null ? c.com.z : null}/></div>`;
   const bascule = () => { const s = sRef.current, b = bRef.current; av.current = { h: s ? s.getBoundingClientRect().height : 0, y: b ? b.getBoundingClientRect().top : 0, o: !ouv };
     try { sessionStorage.setItem(T7K, ouv ? '0' : '1'); } catch { } setOuv(!ouv); };
   // ouverture : de la hauteur coupée à la hauteur complète, le fondu se résorbe en même temps ; fermeture : immédiate, le bouton reste sous les yeux
@@ -2367,9 +2400,10 @@ function App() {
 }
 const app = document.getElementById('app');
 // démarrage ; prévisions indisponibles (fichier vide, réseau…) : message clair et nouvel essai automatique, sans recharger la page
-const demarre = n => Promise.all(['previsions', 'vigilance'].map(f => fetch(`d/${f}.json`, { cache: 'no-cache' }).then(r => r.json()).catch(e => { if (f === 'previsions') throw Object.assign(new Error('prévisions indisponibles : ' + e), { prev: 1 }); return null; }))).then(([d, vg]) => { VIGI = vg; prepare(d); VQ = (window.DATA_BASE || location.hostname.endsWith('github.io')) ? '?v=' + (d.fait || d.run).replace(/\W/g, '') : ''; MOTEUR.init(d.heures, VQ); document.documentElement.style.setProperty('--n', N);
+const demarre = n => Promise.all(['previsions', 'vigilance'].map(f => fetch(`d/${f}.json${f === 'previsions' && majRecente() ? '?r=' + Date.now() : ''}`, { cache: 'no-cache' }).then(r => r.json()).catch(e => { if (f === 'previsions') throw Object.assign(new Error('prévisions indisponibles : ' + e), { prev: 1 }); return null; }))).then(([d, vg]) => { VIGI = vg; prepare(d); VQ = (window.DATA_BASE || location.hostname.endsWith('github.io')) ? '?v=' + (d.fait || d.run).replace(/\W/g, '') : ''; MOTEUR.init(d.heures, VQ); document.documentElement.style.setProperty('--n', N);
   const o = DEJA(), ids = [mem('ville', ''), ...mem('suivies', []), (/ville-([cp]\d\w+)|jour-([cp]\d\w+)-/.exec('#' + ANCR()) || []).slice(1).find(Boolean)].filter(x => x && /^[cp]\d/.test(x));
-  return Promise.all(ids.map(id => (o[id] ? Promise.resolve(o[id]) : index().then(() => CI.find(x => x.id === id))).then(c => c && commune(c)).catch(console.warn))); }).then(() => { app.textContent = ''; render(html`<${App}/>`, app); if (NAVA.attente) resout().then(() => { NAVA.attente = false; dispatchEvent(new Event('emb-adresses')); }); const ne = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ne > 36e5) location.reload(); }); }).catch(e => { console.error(e); const re = e && e.prev && n < 12; if (window.chKo && document.getElementById('ch')) chKo(re ? 'Les prévisions arrivent, nouvel essai dans un instant…' : undefined); else app.innerHTML = '<p style="padding:24px 5vw">Les prévisions ne se chargent pas. Recharge la page dans un instant.</p>';
+  return Promise.all(ids.map(id => (o[id] ? Promise.resolve(o[id]) : index().then(() => CI.find(x => x.id === id))).then(c => c && commune(c)).catch(e => { if (e && e.maj && recharge()) throw e; console.warn(e); }))); }).then(() => { DEM = false; app.textContent = ''; render(html`<${App}/>`, app); if (NAVA.attente) resout().then(() => { NAVA.attente = false; dispatchEvent(new Event('emb-adresses')); }); const ne = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ne > 36e5) location.reload(); }); }).catch(e => { if (e && e.maj) { if (window.chKo && document.getElementById('ch')) chKo('Les prévisions sont en cours de mise à jour, un instant…'); return; }   /* la page se recharge (recharge) */
+  console.error(e); const re = e && e.prev && n < 12; if (window.chKo && document.getElementById('ch')) chKo(re ? 'Les prévisions arrivent, nouvel essai dans un instant…' : undefined); else app.innerHTML = '<p style="padding:24px 5vw">Les prévisions ne se chargent pas. Recharge la page dans un instant.</p>';
   if (re) setTimeout(() => { document.documentElement.classList.remove('ch-ko'); demarre(n + 1); }, Math.min(30000, 5000 * (n + 1))); });
 demarre(0);
 }
