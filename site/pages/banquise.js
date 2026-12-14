@@ -48,7 +48,7 @@
 .bq3-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.bq3-ge:active{cursor:grabbing}.bq3-ge img{-webkit-user-drag:none}
 .bq3-top{pointer-events:none}.bq3-top>*{pointer-events:auto}
 .bq3-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.bq3-ob,.bq3-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.bq3-ob{width:36px;padding:0}.bq3-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.bq3-ob:hover,.bq3-ens:hover{background:rgba(25,40,70,.92)}
+.bq3-ob{width:36px;padding:0}.bq3-ob.bq3-off{background:#fff;color:#13224A;border-color:#fff}.bq3-ob.bq3-off:hover{background:#E8EEF7}.bq3-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.bq3-ob:hover,.bq3-ens:hover{background:rgba(25,40,70,.92)}
 .bq3-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
 .bq3-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
 /* téléphone : la réponse sur une ligne (une alerte sur les données peut en prendre plusieurs) */
@@ -172,10 +172,10 @@
   //   une fois zoomé, un doigt déplace la carte dans tous les sens (touch-action: none) ; la page défile toujours depuis le titre et la fiche, et « Vue d'ensemble » revient au départ
   // ordinateur : glisser à la souris, Ctrl + molette ou pincement du pavé tactile pour zoomer (la molette seule fait défiler la page), boutons − et +
   // double toucher ou double clic : zoom ×2 à cet endroit
-  // seule différence avec Cyclones : borne est relue à chaque geste (bR), car le cadrage de la carte change quand le titre a été mesuré
+  // différences avec Cyclones : borne est relue à chaque geste (bR), car le cadrage de la carte change quand le titre a été mesuré ; extra : bouton en plus dans la rangée des outils (repères)
   const PINCE = 'emb-bq-pince';   // déjà zoomé une fois : l'aide « Pincez pour zoomer » ne revient plus
   const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
-  function Geste({ v0, borne: borne0, mob, rendu, outils }) {
+  function Geste({ v0, borne: borne0, mob, rendu, outils, extra }) {
     const bR = useRef(borne0); bR.current = borne0; const borne = n => bR.current(n);
     const [v, setV] = useState(() => borne(v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
     const pose = (n, net) => { const b = borne(n), g = G.current; vr.current = b; if (net) { cancelAnimationFrame(g.raf); g.raf = 0; setV(b); return; } if (!g.raf) g.raf = requestAnimationFrame(() => { g.raf = 0; setV(vr.current); }); };
@@ -212,7 +212,7 @@
     const r0 = () => { const r = el.current.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
     const bt = (lab, d, f) => html`<button type="button" class="bq3-ob" aria-label=${lab} title=${lab} onClick=${f}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d=${d}/></svg></button>`;
     return html`<div class="bq3-ge" ref=${el} style=${`touch-action:${zoome ? 'none' : 'pan-y'}`} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onLostPointerCapture=${up}>${rendu(v)}</div>
-      <div class="bq3-ou" style=${outils}>${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
+      <div class="bq3-ou" style=${outils}>${extra}${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
         ${libre ? html`<button type="button" class="bq3-ens" onClick=${() => pose(v0, true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vue d’ensemble</button>`
           : mob && !deja && html`<span class="bq3-ai">Pincez pour zoomer</span>`}</div>
       ${aide && html`<div class="bq3-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
@@ -221,14 +221,15 @@
   // la carte du pôle, à la vue V du geste : image carrée (projection polaire) posée par cad = { l, t, S }, mers cliquables par-dessus, étiquettes sans chevauchement ;
   // occ : rectangles déjà occupés (titre, boutons, ruban, outils) où l'on ne pose ni point ni étiquette ; zone [W, haut, bas] : où les étiquettes peuvent aller
   // agrandie au-delà de ×1,5, la carte passe sur l'image de 2800 px (carte_zoom, chargée seulement à ce moment-là) quand le calcul la fournit
-  function CarteBq({ P, V, url, cad, W, haut, bas, occ, mob, sel, setSel, ia, na, anims }) {
+  // rep = false (repères masqués) : ni points, ni étiquettes des mers, ni noms des régions, et l'image sans le trait jaune du bord habituel (carte_nu) quand le calcul la fournit
+  function CarteBq({ P, V, url, cad, W, haut, bas, occ, mob, sel, setSel, ia, na, anims, rep = true }) {
     const [zOk, setZOk] = useState(false), veut = !!P.carte_zoom && V.s > 1.5;
     useEffect(() => { if (!veut || zOk) return; let fini = false; const im = new Image(); im.onload = () => { if (!fini) setZOk(true); }; im.src = url(P.carte_zoom); return () => { fini = true; }; }, [veut, zOk]);
-    const enAnim = na > 1 && ia < na - 1, src = enAnim ? url(anims[ia]) : zOk && V.s > 1.2 ? url(P.carte_zoom) : url(P.carte_hd || P.carte);
+    const enAnim = na > 1 && ia < na - 1, src = enAnim ? url(anims[ia]) : !rep && P.carte_nu ? url(P.carte_nu) : zOk && V.s > 1.2 ? url(P.carte_zoom) : url(P.carte_hd || P.carte);
     const S = cad.S * V.s, l = cad.l * V.s + V.x, t = cad.t * V.s + V.y, px = e => [l + e.x / 100 * S, t + e.y / 100 * S];
     const sous = ([x, y], m) => occ.some(q => x > q[0] - m && x < q[2] + m && y > q[1] - m && y < q[3] + m);
     const dedans = p => p[0] > 8 && p[0] < W - 8 && p[1] > haut && p[1] < bas - 4 && !sous(p, 4);
-    const mers = enAnim ? [] : (P.mers || []).filter(m => ok(m.x) && ok(m.y)).map(m => ({ m, p: px(m) })).filter(o => dedans(o.p));
+    const mers = enAnim || !rep ? [] : (P.mers || []).filter(m => ok(m.x) && ok(m.y)).map(m => ({ m, p: px(m) })).filter(o => dedans(o.p));
     const txt = m => m.plein && (!ok(m.pct) || Math.abs(m.pct) < 10) ? 'gelée' : ok(m.pct) ? pc(m.pct) : '';
     const f = mob ? 12 : 12.5;
     const labs = place([
@@ -237,7 +238,7 @@
       ...mers.map(({ m, p }) => { const g = p[0] > W * .62, D = [[p[0] + 13, 'start'], [p[0] - 13, 'end']], c = g ? [D[1], D[0]] : D;
         return { k: 'm', m, y: p[1], t: `${m.nom} ${txt(m)}`.trim(), tc: `${court(m.nom)} ${txt(m)}`.trim(), f, p: (sel === m.id ? 99 : 0) + (ok(m.pct) ? Math.min(40, Math.abs(m.pct) / 2.5) : 0) + 5,
           c: [...c.flatMap(([x, an]) => [4, -10, 18].map(dy => [x, an, dy])), ...[-13, 24].flatMap(dy => [[p[0], 'middle', dy], [p[0] + 10, 'end', dy], [p[0] - 10, 'start', dy]])] }; }),
-      ...(enAnim ? [] : (P.etiq || []).filter(e => e.type !== 'pole').map(e => { const p = px(e); return dedans(p) ? { k: 't', y: p[1], t: e.nom, f: 11.5, p: 1, c: [[p[0], 'middle', 4]] } : null; }).filter(Boolean))
+      ...(enAnim || !rep ? [] : (P.etiq || []).filter(e => e.type !== 'pole').map(e => { const p = px(e); return dedans(p) ? { k: 't', y: p[1], t: e.nom, f: 11.5, p: 1, c: [[p[0], 'middle', 4]] } : null; }).filter(Boolean))
     ], W, haut, bas);
     const tr = a => a === 'end' ? ';transform:translateX(-100%)' : a === 'middle' ? ';transform:translateX(-50%)' : '';
     return html`<img class="bq3-img" src=${src} draggable="false" alt=${`Carte de la glace de mer ${POLE[P.id].autour}${enAnim ? `, le ${bqDate(anims[ia])}` : ''}, avec le bord habituel en trait jaune`} style=${`left:${l.toFixed(1)}px;top:${t.toFixed(1)}px;width:${S.toFixed(1)}px;height:${S.toFixed(1)}px`}/>
@@ -266,6 +267,9 @@
       [...e.children].flatMap(k => k.matches('.bq3-ti,.bq3-vd,.bq3-sw') ? [...k.children] : [k]).forEach(z => { const g = document.createRange(); g.selectNodeContents(z); const u = z.tagName === 'BUTTON' || z.tagName === 'SPAN' ? z.getBoundingClientRect() : g.getBoundingClientRect();
         if (u.width > 0) R.push([u.left - mp.left, u.top - mp.top, u.right - mp.left, u.bottom - mp.top].map(Math.round)); });
       const cle = JSON.stringify(R); if (cle !== JSON.stringify(boite && boite.R)) setBoite({ R, b: Math.max(0, ...R.map(q => q[3])) }); });
+    // repères posés sur la carte (mers, noms des régions, trait du bord habituel) : affichés par défaut, le choix est mémorisé
+    const [rep, setRepE] = useState(() => { try { return localStorage.getItem('embellie-banquise-reperes') !== '0'; } catch (e) { return true; } });
+    const setRep = x => { setRepE(x); try { localStorage.setItem('embellie-banquise-reperes', x ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     const [, setPolice] = useState(0);
     useEffect(() => { document.fonts && document.fonts.ready.then(() => setPolice(1)); const f = () => setPolice(x => x + 1); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);   // police chargée ou fenêtre changée : on remesure le titre
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [h, setH] = useState('N'), [sel, setSel] = useState(null), [comp, setComp] = useState(null), [i, setI] = useState(-1), [auto, setAuto] = useState(0), [ext, setExt] = useState('min');
@@ -294,7 +298,7 @@
     // zones occupées par ce qui est posé sur la carte : texte du titre et boutons (mesurés), ruban (mobile), outils de zoom ; bas : limite des étiquettes
     const bas = mob ? Hm - TIROIR - 10 - RUB - 8 : Hm - 44 - 4;
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:${Lo}px;bottom:58px`;
-    const rOut = mob ? [Wv - 12 - 150, Hm - TIROIR - RUB - 22 - 36, Wv - 12, Hm - TIROIR - RUB - 22] : [Lo, Hm - 58 - 36, Lo + 250, Hm - 58];
+    const rOut = mob ? [Wv - 12 - 192, Hm - TIROIR - RUB - 22 - 36, Wv - 12, Hm - TIROIR - RUB - 22] : [Lo, Hm - 58 - 36, Lo + 292, Hm - 58];
     // le bloc du titre compte d'un seul tenant (rectangle qui englobe le titre, la réponse et les boutons) : pas de mer glissée entre deux lignes
     const R0 = boite && boite.R.length ? [[Math.min(...boite.R.map(q => q[0])), Math.min(...boite.R.map(q => q[1])), Math.max(...boite.R.map(q => q[2])), boite.b]] : [[0, 0, mob ? Wv : 520, mob ? 64 : 320]], hautL = 4;
     const occ = [...R0, rOut, ...(mob ? [[0, Hm - TIROIR - 10 - RUB, Wv, Hm]] : [])];
@@ -322,10 +326,13 @@
     const fiche = !J ? nonDispo('Les données de la banquise ne se chargent pas : la source (NSIDC) ou notre calcul est en panne. Nouvel essai dans un moment.')
       : !P ? nonDispo(`Le NSIDC n’a pas fourni l’étendue de ${POLE[id].le} lors du dernier calcul (${J.maj ? `${paris(Date.parse(J.maj)).d} ${paris(Date.parse(J.maj)).m} à ${paris(Date.parse(J.maj)).h}${NB}h` : 'heure inconnue'}). Nouvel essai au prochain calcul.`)
       : mSel ? html`<${FicheMer} m=${mSel} P=${P} an=${an} retour=${() => setSel(null)}/>` : html`<${FichePole} id=${id} P=${P} J=${J} an=${an} etat=${etat}/>`;
+    // bouton « calques » rangé avec les outils de zoom : masque ou affiche les repères (barré quand ils sont masqués)
+    const labRep = rep ? 'Masquer les repères' : 'Afficher les repères';
+    const btRep = html`<button type="button" class=${'bq3-ob' + (rep ? '' : ' bq3-off')} aria-label=${labRep} title=${labRep} aria-pressed=${!rep} onClick=${() => setRep(!rep)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>${!rep && html`<path d="M4 3l16 18"/>`}</svg></button>`;
     const vide = msg => html`<div class="bq3-vide" style=${`padding-right:${droite + 30}px;padding-top:${boite ? boite.b : 64}px;padding-bottom:${Hm - bas}px`}>${msg}</div>`;
     const carte = !P ? vide('Carte indisponible : pas de données pour le moment.') : !P.carte ? vide('Carte du jour indisponible : l’image de la glace n’a pas pu être lue au dernier calcul.')
-      : html`<${Geste} key=${'g' + id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils}
-          rendu=${V => html`<${CarteBq} P=${P} V=${V} url=${url} cad=${cad} W=${W} haut=${hautL} bas=${bas} occ=${occ} mob=${mob} sel=${sel} setSel=${setSel} ia=${ia} na=${na} anims=${anims}/>`}/>`;
+      : html`<${Geste} key=${'g' + id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} extra=${btRep}
+          rendu=${V => html`<${CarteBq} P=${P} V=${V} url=${url} cad=${cad} W=${W} haut=${hautL} bas=${bas} occ=${occ} mob=${mob} sel=${sel} setSel=${setSel} ia=${ia} na=${na} anims=${anims} rep=${rep}/>`}/>`;
     const haut = mob ? html`<section class="bq3 bq3-m" style="margin-top:-16px">
         <div class="bq3-map" style=${`height:${Hm}px`}>${carte}<div class="bq3-gr"></div><div class="bq3-top" ref=${topR}>${titre}${verdict}</div>
           <div class="bq3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
