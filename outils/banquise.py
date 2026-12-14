@@ -251,7 +251,7 @@ def osisaf(h):
     if out: log('  OSI SAF dernière ligne :', [l for l in t.splitlines() if l.strip() and l.lstrip()[0] not in '#%!;'][-1][:200])
     if not out: raise RuntimeError(f'OSI SAF : aucune valeur lue dans {url} ({t[:300]!r})')
     log(f'  OSI SAF {h} : {len(out)} jours, du {min(out)} au {max(out)} ; derniers : ' + ', '.join(f'{d} {v:.3f}' for d, v in sorted(out.items())[-3:]))
-    return out, url.split('/')[-1]
+    return out, url.split('/')[-1], src
 
 # ---------------------------------------------------------------------- concentration (GeoTIFF) et bord médian
 def tif_url(h, d):
@@ -738,11 +738,11 @@ for h in 'NS':
     # --- second avis : OSI SAF, même jour, valeurs brutes (sans moyenne) des deux sources
     try:
         if SYNTH: raise RuntimeError('pas de second avis en mode synthétique')
-        Oz, fo = osisaf(h)
+        Oz, fo, so = osisaf(h)
         com = [d for d in sorted(Oz) if d in P['brut'] and d <= P['date']]
         if not com: raise RuntimeError('aucun jour commun avec le NSIDC')
         dj = com[-1]
-        o['osisaf'] = dict(date=dj.isoformat(), v=r2(Oz[dj], 3), nsidc=r2(P['brut'][dj], 3), fichier=fo, dernier=max(Oz).isoformat())
+        o['osisaf'] = dict(date=dj.isoformat(), v=r2(Oz[dj], 3), nsidc=r2(P['brut'][dj], 3), fichier=fo, dernier=max(Oz).isoformat(), rapide=so.get(dj, '').upper().endswith('FT'))   # OSI438AFT : produit « fast track », remplacé à J+16
         ETAT['osisaf'][h] = 'ok'
         log(f'  OSI SAF {h} : {dj} {Oz[dj]:.3f} contre NSIDC {P["brut"][dj]:.3f}')
     except Exception as e: log('OSI SAF', h, ': échec', str(e)[:600]); ETAT['osisaf'][h] = str(e)[:200]
