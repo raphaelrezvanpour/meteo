@@ -1,4 +1,3 @@
-@import url(https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&display=swap);
 /* VOICE clair, précis, calme. IDEA un instrument météo posé sur une page blanche. PICTURE la carte sombre vivante.
    COLOUR blanc, encre #0C1522, bleu #0B5CF0 ; couleurs réservées aux données. TYPE Geist. LAYOUT réponse à gauche, carte à droite. */
 :root{color-scheme:light;--k:#0C1522;--mu:#536070;--li:#DFE5EA;--bl:#0B5CF0;--pan:#0A1A24}
@@ -1218,7 +1217,7 @@ html:not(.anim-ok) .vm-fond *,html:not(.anim-ok) .vm-fond *::before,html:not(.an
 /* attente du chargement (relevés + nuages observés) : rien qui va changer ne s'affiche */
 .vm-att{display:block;opacity:0}
 .vm-attl{width:auto;height:auto}.vm-attl i{width:5.5em;height:.9em;background:rgba(255,255,255,.22)}
-.vm-skp{display:block}.vm-skp i{display:block;height:.78em;margin:.2em 0;border-radius:10px;background:rgba(255,255,255,.18);animation:pulse 1.2s ease-in-out infinite}.vm-skp i:first-child{width:80%}.vm-skp i:last-child{width:55%}
+.vm-skp{display:block;min-height:2.24em;min-height:2lh}.vm-skp i{display:block;height:.78em;margin:.2em 0;border-radius:10px;background:rgba(255,255,255,.18);animation:pulse 1.2s ease-in-out infinite}.vm-skp i:first-child{width:80%}.vm-skp i:last-child{width:55%}
 .vm-fond>*{animation:vmfond .5s ease-out}@keyframes vmfond{from{opacity:0}to{opacity:1}}.vm-fond>.vm-fattente{animation:none}@media (prefers-reduced-motion:reduce){.vm-fond>*{animation:none}}
 .ic-att{border-radius:50%;background:#E6EBF1;animation:pulse 1.2s ease-in-out infinite}
 /* avalanches (bulletins Météo-France) */
