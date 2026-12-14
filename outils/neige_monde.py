@@ -177,8 +177,8 @@ def grille(G, a0, FREQ, CACHE, d0, fwd, log):
 GMASI = 'https://coastwatch.noaa.gov/pub/smcd/emb/snow/gmasi_enterprise_2km_operational'
 REG_SUD = [('andes', 'Andes et Patagonie', -60, -10, -82, -34), ('afrique', 'Afrique australe', -36, -15, 10, 42),
            ('australie', 'Australie', -45, -10, 112, 155), ('nz', 'Nouvelle-Zélande', -48, -33, 165, 179.99)]
-# carte polaire du Sud : l'Afrique en haut, l'Amérique du Sud à gauche, l'Australie à droite ; bord du carré à l'équateur au milieu des côtés (neiges des Andes du Pérou et de l'Équateur comprises)
-LON_SUD, BORD_SUD = 20.0, 0.5
+# carte polaire du Sud : l'Australie en haut, l'Afrique à gauche, l'Amérique du Sud en bas (loin du titre posé en haut à gauche) ; bord du carré à l'équateur au milieu des côtés (neiges des Andes du Pérou et de l'Équateur comprises)
+LON_SUD, BORD_SUD = 120.0, 0.5
 R_T, LATS = 6371.228, math.radians(60.0)
 def _rho(lat): return R_T * (1 + math.sin(LATS)) * np.tan(np.pi / 4 - np.radians(np.abs(lat)) / 2)
 def _lat(rho): return -np.degrees(np.pi / 2 - 2 * np.arctan(rho / (R_T * (1 + math.sin(LATS)))))
