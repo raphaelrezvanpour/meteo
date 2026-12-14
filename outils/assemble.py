@@ -164,6 +164,32 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 gn = subprocess.run(['gh', 'workflow', 'run', 'neige.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('neige : calcul relancé' if gn.returncode == 0 else 'neige : relance impossible ' + gn.stderr[:200])
     except Exception as en: print('neige :', en)
+# neige à Noël et au Nouvel An : branche « noel », mise à jour deux fois par jour en saison par le workflow Noël (outils/noel.py)
+if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
+    import subprocess, tempfile
+    try:
+        Tno = tempfile.mkdtemp(); Uno = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}"
+        rno = subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', 'noel', Uno, Tno + '/n'], capture_output=True, timeout=180)
+        ageno = 99
+        if rno.returncode == 0 and os.path.exists(Tno + '/n/jour.json'):
+            os.makedirs('public/d/noel', exist_ok=True)
+            for fno in os.listdir(Tno + '/n'):
+                if fno in ('jour.json', 'v.json', 'traits.json') or fno.endswith('.webp'): shutil.copy(f'{Tno}/n/{fno}', 'public/d/noel/')
+            if os.path.isdir(Tno + '/n/h'): shutil.copytree(Tno + '/n/h', 'public/d/noel/h', dirs_exist_ok=True)   # évolution par département
+            majno = json.load(open(Tno + '/n/jour.json', encoding='utf-8')).get('maj', '')
+            ageno = (now - dt.datetime.strptime(majno, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+            print(f'noel : données du {majno} ({ageno:.0f} h)')
+        else: print('noel : pas encore de données')
+        # en saison seulement (15 novembre - 2 janvier) : calcul de plus de 14 h, pas plus d'une fois toutes les 3 h
+        saison_no = (now.month == 11 and now.day >= 15) or now.month == 12 or (now.month == 1 and now.day <= 2)
+        if saison_no and ageno > 14:
+            qno = subprocess.run(['gh', 'run', 'list', '--workflow', 'noel.yml', '--limit', '1', '--json', 'status,createdAt', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+            Lno = json.loads(qno.stdout or '[]') if qno.returncode == 0 else None
+            recno = Lno and (Lno[0]['status'] in ('queued', 'in_progress', 'waiting') or (now - dt.datetime.fromisoformat(Lno[0]['createdAt'].replace('Z', '+00:00'))).total_seconds() < 3 * 3600)
+            if Lno is not None and not recno:
+                gno = subprocess.run(['gh', 'workflow', 'run', 'noel.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
+                print('noel : calcul relancé' if gno.returncode == 0 else 'noel : relance impossible ' + gno.stderr[:200])
+    except Exception as eno: print('noel :', eno)
 # rivières, crues et sécheresse : branche « crues », mise à jour toutes les 3 h par le workflow Crues (outils/crues.py)
 if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
     import subprocess, tempfile
