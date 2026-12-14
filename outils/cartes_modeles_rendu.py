@@ -8,7 +8,9 @@
 - pour le cumul « depuis maintenant » : la pluie, la neige et le grésil de chaque heure en valeurs (pcum_hXX.webp) et le fond terre/mer (fond_base.webp) ;
 - le vent à 10 m sur la grille des isolignes (iso_u10, iso_v10) pour les filets animés ;
 - les nuages bas, moyens, hauts et la pluie sur sol gelé en valeurs (ciel_hXX.webp), pour les cartes dessinées par le navigateur comme la carte Prévision ;
-- les valeurs au point de chaque carte (val_<carte>_hXX.bin, int16, grille de 0,25° sur la fenêtre) pour la lecture au survol.
+- les valeurs au point de chaque carte (val_<carte>_hXX.bin, int16, grille de 0,25° sur la fenêtre) pour la lecture au survol ;
+- la température à 2 m et les rafales en valeurs, fines (fin_<carte>_hXX.webp, 8 bits sans perte, ≈ la maille d'AROME) : le navigateur les découpe
+  en paliers nets (2 °C, 10 km/h) avec la palette commune du site, sans escalier.
 Les lignes et étiquettes sont dessinées par le navigateur. Usage : python outils/cartes_modeles_rendu.py <dossier des champs> <sortie>
 Entrées fixes (versionnées, faites une fois par cartes_modeles_fond.py) : outils/cartes_modeles_terre.png, outils/cartes_modeles_relief_h.npz."""
 import json, math, os, sys, time, datetime as dt, numpy as np
@@ -47,12 +49,21 @@ NE_H = rampe([(.1, '#7F50F5'), (.5, '#9C7BFF'), (1, '#B7A2FF'), (2, '#E2D8FF'), 
 PL_C = rampe([(.5, '#1E4FB8'), (2, '#2F7DF0'), (5, '#2FC3E8'), (10, '#3DDC97'), (20, '#C8E04A'), (40, '#F2B23A'), (70, '#F0643C'), (100, '#D03B8C'), (150, '#9B3BD0')])
 NE_C = rampe([(.5, '#6A30F0'), (2, '#8354FF'), (5, '#9C7BFF'), (10, '#B7A2FF'), (20, '#E2D8FF'), (40, '#FFFFFF')])
 GRE = rampe([(.1, '#C87A2E'), (1, '#F0A048'), (5, '#FFC977')]); VERG = np.array([255, 61, 127], 'f4')
-T2 = rampe([(-20, '#3B1E73'), (-10, '#2F4FB0'), (-4, '#2D8FD0'), (0, '#7FD3E6'), (2, '#9ED9A6'), (8, '#D8D85C'), (14, '#F2B23A'), (20, '#F27A3A'), (28, '#D63A3A'), (36, '#8E1E4A'), (42, '#5A0F3A')])
-RAF = rampe([(0, '#1E2E4A'), (20, '#24508F'), (40, '#2E92D2'), (60, '#3FC0A0'), (80, '#E2D15C'), (100, '#F29A43'), (120, '#E04A3A'), (150, '#A8234A'), (180, '#E040FB')])
+# palettes communes du site, une couleur par palier (les mêmes classes que window.EMB_PAL de site/carte.js : accueil et Cartes des modèles)
+TCL = ['#3D1159', '#521A79', '#672696', '#6E3DB4', '#5C55CB', '#476DDA', '#3A85E5', '#3E9DEE', '#5DB5F3', '#93CFF6', '#3AAE95', '#55BA74', '#7CC65B', '#A4D04D', '#CAD947',
+       '#EBDB46', '#F5C842', '#F6B23C', '#F49B37', '#F08433', '#EA6D30', '#E1572F', '#D44331', '#C33236', '#B0263F', '#9B1F49', '#861A53', '#721659', '#5E135A', '#4A1052']   # température, −20 à 40 °C par 2 °C
+VCL = ['#E6EDF3', '#D0DEEB', '#B6CDE5', '#97B8DD', '#769DD2', '#45B48E', '#8DCB55', '#F6D23E', '#F6AC3A', '#EF8333', '#D8333A', '#B92241', '#9C1B4F', '#83205F', '#6E2774',
+       '#8A40A2', '#A75CC2', '#C27BDE']   # vent et rafales, 0 à 180 km/h par 10 km/h (cassures à 50, 70 et 100 km/h)
+def paliers(a, pas, cl):
+    C = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in cl], 'f4')
+    return lambda x: C[np.clip(np.floor((x - a) / pas), 0, len(cl) - 1).astype(int)]
+T2 = T8 = paliers(-20, 2, TCL); RAF = paliers(0, 10, VCL)
+# isotherme 0 °C : palette et paliers de 200 m de la limite pluie-neige (LPN de site/pages/modeles.js, prolongée au-delà de 3 600 m)
+LPN = rampe([(0, '#3A1C7A'), (300, '#3F33B8'), (600, '#2F5FE0'), (900, '#2E8BEA'), (1200, '#2DB7E0'), (1500, '#34CDB0'), (1800, '#5BCF72'), (2100, '#A6D84E'), (2400, '#EAD94A'), (2700, '#F6B13C'), (3000, '#F27A36'), (3300, '#E04436'), (3600, '#B5243F'), (4000, '#8A1A4A'), (4400, '#62164F')])
+ISO0 = lambda x: LPN((np.floor(np.clip(x, 0, 4399) / 200) + .5) * 200)
 ALT = rampe([(0, '#E8EEF8'), (300, '#B9C8F0'), (600, '#8EA6E8'), (1000, '#6E86D8'), (1500, '#5E9AC8'), (2000, '#6CB89A'), (2500, '#B8C860'), (3000, '#E2B04A'), (3500, '#E07A3A'), (4000, '#C04A4A')])
 CAPE = rampe([(50, '#2D5A8C'), (200, '#3FC0A0'), (500, '#E2D15C'), (1000, '#F29A43'), (2000, '#E04A3A'), (3000, '#B0207A')])
 Z5 = rampe([(500, '#2A1660'), (516, '#3A2E9C'), (528, '#2F5FC4'), (540, '#2E92D2'), (550, '#36BCC0'), (558, '#76CE96'), (566, '#E2D15C'), (574, '#F29A43'), (582, '#DE5A3C'), (594, '#9C2338')])
-T8 = rampe([(-24, '#4A2377'), (-16, '#2F4FB0'), (-8, '#2D8FD0'), (-2, '#63C5D8'), (2, '#8ED7A0'), (8, '#E6D35A'), (14, '#F2953E'), (20, '#DC4B37'), (26, '#9E1E3A')])
 CMM = lambda t: np.interp(t, [-15, -8, -3, 0, 1], [1.5, 1.25, 1, .75, .6])   # cm de neige par mm d'eau selon la température (table d'app.js)
 def webp(a, nom, q=74): Image.fromarray(np.clip(a, 0, 255).round().astype('u1')).save(f'{OUT}/{nom}.webp', quality=q, method=6)
 def aplat(rgb): return rgb * (0.90 + 0.10 * TERRE[..., None])   # mer un peu plus sombre sous les aplats
@@ -75,6 +86,15 @@ def centres(P, hors):
             if len(g) < 3 and all(math.hypot(v[1] - u[1], v[2] - u[2]) > 120 for u in g): g.append(v)
         o += g
     return o
+# valeurs fines (température 2 m, rafales) : la moitié de la largeur des images (≈ 0,037°, la maille d'AROME est 0,025° ; ≈ 70 ko par heure et par carte),
+# un octet par point, sans perte : 0,25 °C (−24 à 40 °C) et 2 km/h (0 à 510 km/h) ; valeur = (octet + 0,5) / f + o (le milieu de chaque cran :
+# une limite de palier, 2 °C ou 10 km/h, ne tombe jamais pile sur une valeur codée)
+WF = WI // 2; HF = round(HI * WF / WI); FIN = {'t2m': (4, -24), 'rafales': (.5, 0)}
+LONF = LO0 + (np.arange(WF) + .5) / WF * (LO1 - LO0); LATF = iy(my(LA1) - (np.arange(HF) + .5) / HF * H / SC)
+def fin(carte, h, Z):
+    la, lo = axes(Z); R, C = np.meshgrid((LATF - la[0]) / (la[1] - la[0]), (LONF - lo[0]) / (lo[1] - lo[0]), indexing='ij'); f, o = FIN[carte]
+    v = gaussian_filter(map_coordinates(np.nan_to_num(Z.astype('f4')), [R, C], order=1, mode='nearest'), .5)
+    Image.fromarray(np.clip(np.floor((v - o) * f), 0, 255).astype('u1'), 'L').save(f'{OUT}/fin_{carte}_h{h:02d}.webp', lossless=True, quality=80, method=4)
 PAS_I = .2; LI, OI = np.arange(LA1, LA0 - 1e-6, -PAS_I), np.arange(LO0, LO1 + 1e-6, PAS_I)
 ISO = {'u10': (10, 0, 1), 'v10': (10, 0, 1), 'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
 def iso(nom, h, Z, hors):
@@ -149,10 +169,10 @@ for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('
     # température à 2 m, isotherme 0 °C
     if t2 is not None:
         webp(aplat(T2(gaussian_filter(ech(comble(t2, H1)), .6))), f't2m_h{h:02d}'); CARTES.add('t2m')
-        iso('t2m', h, t2, H1); valeurs('t2m', h, [(t2, H1, 10)])   # 0 °C lissé : il suit le relief à grande échelle
+        iso('t2m', h, t2, H1); valeurs('t2m', h, [(t2, H1, 10)]); fin('t2m', h, comble(t2, H1))   # 0 °C lissé : il suit le relief à grande échelle
     # rafales (max de l'heure) et flèches du vent
     if 'raf' in d:
-        r = f32('raf') * 3.6; re = gaussian_filter(ech(comble(r, H2)), 1); webp(aplat(RAF(re)), f'rafales_h{h:02d}'); CARTES.add('rafales'); mouvement('rafales', h, re / 150)
+        r = f32('raf') * 3.6; re = gaussian_filter(ech(comble(r, H2)), 1); webp(aplat(RAF(re)), f'rafales_h{h:02d}'); fin('rafales', h, comble(r, H2)); CARTES.add('rafales'); mouvement('rafales', h, re / 150)
         u, v = f32('u'), f32('v'); iso('u10', h, u, H2); iso('v10', h, v, H2); json.dump(fleches(u, v, H2), open(f'{OUT}/vent_h{h:02d}.json', 'w'), separators=(',', ':')); dirn = (np.degrees(np.arctan2(-u, -v)) + 360) % 360
         valeurs('rafales', h, [(r, H2, 1), (np.hypot(u, v) * 3.6, H2, 1), (dirn, H2, 1)])
     else: J['manque'].append('rafales'); webp(FOND, f'rafales_h{h:02d}')
@@ -178,7 +198,7 @@ for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('
         webp(img, f'neige_h{h:02d}'); CARTES.add('neige'); iso('lpn', h, L, H2)
         valeurs('neige', h, [(L, H2, 1), (f32('iso0'), H2, 1), (np.nan_to_num(f32('hsn')) if 'hsn' in d else np.zeros_like(t2), H1, 10)])
     if 'iso0' in d:
-        I0 = f32('iso0'); webp(aplat(ALT(gaussian_filter(ech(comble(I0, H2)), 1))), f'iso0_h{h:02d}'); CARTES.add('iso0')
+        I0 = f32('iso0'); webp(aplat(ISO0(gaussian_filter(ech(comble(I0, H2)), 1))), f'iso0_h{h:02d}'); CARTES.add('iso0')
         iso('iso0', h, I0, H2); valeurs('iso0', h, [(I0, H2, 1)])
     # instabilité (CAPE)
     if 'cape' in d:
@@ -202,5 +222,5 @@ for k, F in FLUX.items():   # un fichier par carte : les tuiles de mouvement des
 poids = {}
 for f in os.listdir(OUT): k = f.rsplit('_h', 1)[0]; poids[k] = poids.get(k, 0) + os.path.getsize(f'{OUT}/{f}')
 json.dump({'modele': 'AROME 0,025°', 'run': M['run'], 'echeances': ECH, 'cartes': sorted(CARTES), 'W': W, 'H': H, 'image': [WI, HI], 'fenetre': [LO0, LO1, LA0, LA1], 'iso': {'pas': PAS_I, 'nlat': len(LI), 'nlon': len(OI), 'champs': {k: v[:2] for k, v in ISO.items()}}, 'flux': {'nx': FX, 'ny': FY, 'cartes': sorted(k for k, F in FLUX.items() if F)},
-           'valeurs': {'pas': PAS_V, 'nlat': len(LV), 'nlon': len(OV)}}, open(f'{OUT}/index.json', 'w'))
+           'valeurs': {'pas': PAS_V, 'nlat': len(LV), 'nlon': len(OV)}, 'fin': {'image': [WF, HF], 'cartes': {k: v for k, v in FIN.items() if k in CARTES}}}, open(f'{OUT}/index.json', 'w'))
 print('rendu', len(ECH), 'échéances en', round(time.time() - t0, 1), 's ; poids (Mo) :', {k: round(v / 1e6, 2) for k, v in sorted(poids.items())}, 'total', round(sum(poids.values()) / 1e6, 1), flush=True)
