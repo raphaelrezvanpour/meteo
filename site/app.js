@@ -715,6 +715,19 @@ const brHum = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t,
     if (s[6] != null) return null;   // visibilité mesurée tout près : brObs décide seul
     if (s[7] != null && s[8] != null && d < hd) { h = s; hd = d; } }
   if (!h || !(h[7] >= 99 && h[8] <= 2)) return null; const zr = z ?? h[3];
+  // Nuit claire, pas brouillard (vaut pour les deux branches ci-dessous) : de nuit, si les stations au même niveau (± 150 m, à moins de 25 km) qui mesurent
+  // l'humidité sont toutes sous 93 % et qu'une station au même niveau est au moins 2 °C plus douce que la station saturée, l'air saturé vient du refroidissement
+  // propre au lieu (rosée, givre d'une nuit claire). Sous un vrai brouillard ou une nappe, le fond de vallée est homogène : voisins saturés aussi, mêmes températures.
+  // Le 14/12 à 22 h 50, Grenoble (faux brouillard signalé par Raph) : Grenoble-CEA à 100 %, 3,2 °C, mais Coublevie (300 m) à 87 % et Tencin (233 m) à 6,3 °C.
+  // Le matin (vrai brouillard, 7 h à 11 h) : Coublevie entre 97 et 100 %, écart de 1 °C au plus : gardé. Relevés horaires du 5 au 14/12 (727 cas où cette règle
+  // donnait du brouillard, 405 vrais) : retire 4 faux, aucun vrai (là où AROME ne voit pas de brouillard, 10-14/12 : 4 des 61 faux, 0 des 29 vrais).
+  // Pistes écartées parce qu'elles perdaient de vrais brouillards : visibilité lointaine dans la région (Saint-Geoirs voyait à 35-56 km pendant le brouillard
+  // du matin à Grenoble : 11 des 29 vrais perdus), air très sec au-dessus ou AROME sec (Chambéry le 14/12 à 18 h : brouillard à 130 m sous un air à 26 %,
+  // AROME à 77 %), écart de température seul (Marignane, Salon, Le Luc : brouillards locaux avec un voisin plus doux mais lui aussi saturé, 96 % ou plus).
+  if (!jour(c, now) && h[4] != null && zr != null) { let n = 0, um = 0, tm = -99;
+    for (const s of OBS.s) { if (!s || s === h || s[1] == null || s[3] == null || Math.abs(s[3] - zr) >= 150 || !frais(s) || dkm(c.la, c.lo, s[1], s[2]) >= 25) continue;
+      if (s[7] != null) { n++; um = Math.max(um, s[7]); } if (s[4] != null) tm = Math.max(tm, s[4]); }
+    if (n && um < 93 && tm - h[4] >= 2) return null; }
   for (const s of OBS.s) { if (!s || s[6] == null || !(s[6] < 1000) || s[1] == null || !frais(s) || !dz(s, zr)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d < 60) return { n: h[0], u: h[7], ff: h[8], d: hd, t: h[5], r: s[0], vv: s[6], dr: d }; }
   // ou « mer de nuages » vue par les stations : air sec (90 % ou moins) dans une station au moins 300 m plus haut à moins de 50 km (inversion : nappe sous un ciel clair)
   // Une mer de nuages remplit les vallées par le bas : si une station au moins 150 m plus bas, à moins de 25 km, a un air franchement sec (moins de 85 %),
