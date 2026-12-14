@@ -56,9 +56,12 @@ jobs:
         run: |
           rm -rf radar prevision; git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- site outils
           git fetch -q --depth 1 origin donnees && mkdir -p sortie && git archive FETCH_HEAD | tar -x -C sortie
+          # vigilance officielle de Météo-France, relue à chaque publication (jamais bloquant : sans réponse, pas de bandeau)
+          timeout 60 python outils/vigilance.py sortie || true
           python outils/assemble.py && bash outils/essai_site.sh
         env:
           GH_TOKEN: ${{ github.token }}
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
       - uses: actions/upload-pages-artifact@v3
         with: { path: public }
       - id: essai1
