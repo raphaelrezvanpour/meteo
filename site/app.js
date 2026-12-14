@@ -1781,60 +1781,8 @@ function Oceans() {
     <${StComp} q=${OC_COMP}/></div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
 }
 
-/* ---------- page Banquise : glace de mer aux deux pôles (données NSIDC, mises à jour chaque jour) ---------- */
-const bqBase = () => (window.DATA_BASE || '') + 'd/banquise/';
-const bqUrl = (J, f) => bqBase() + f + (J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '');
-const bqCharge = () => chargeSuivi('banquise', true);   // même copie que la nouvelle « Banquise » de l'accueil
-const bqKm = n => { n = Math.abs(n); return n >= 1e6 ? fr((n / 1e6).toFixed(2)) + NB + 'M' + NB + 'km²' : NBm(Math.round(n / 100) * 100) + NB + 'km²'; };
-const bqM = (v, k = 2) => fr((+v).toFixed(k));
+/* ---------- page Banquise : site/pages/banquise.js (disposition B, comme Cyclones) ; bqDate sert aussi aux pages Océans, Neige et Planète ---------- */
 const bqDate = f => { const m = /(\d{4})(\d{2})(\d{2})/.exec(f || ''); return m ? `${+m[3]} ${SV_MOIS[+m[2] - 1]}` : ''; };
-const BQ_COMP = { N: [['Qu’est-ce que la banquise ?', 'De l’eau de mer gelée, qui grandit en hiver et fond en été. On compte toutes les cases de 25 km couvertes de glace à au moins 15 %.'],
-    ['Pourquoi elle grandit en décembre ?', 'C’est l’hiver en Arctique : la nuit polaire refroidit la mer et la glace gagne chaque jour, jusqu’au maximum de mars. Le minimum arrive en septembre.'],
-    ['Que veut dire « d’habitude » ?', 'La moyenne du même jour entre 1981 et 2010. Le trait jaune de la carte montre où s’arrêtait la glace la moitié de ces années-là (médiane du mois).'],
-    ['D’où viennent les données ?', 'Des satellites, via le Sea Ice Index du NSIDC (Boulder, Colorado), depuis 1979. Moyenne sur 5 jours, une journée de décalage.']],
-  S: [['Qu’est-ce que la banquise ?', 'De l’eau de mer gelée, qui grandit en hiver et fond en été. On compte toutes les cases de 25 km couvertes de glace à au moins 15 %.'],
-    ['Pourquoi elle fond en décembre ?', 'C’est l’été austral : autour de l’Antarctique, la glace recule chaque jour jusqu’au minimum de février, puis regagne du terrain jusqu’en septembre.'],
-    ['Que veut dire « d’habitude » ?', 'La moyenne du même jour entre 1981 et 2010. Le trait jaune de la carte montre où s’arrêtait la glace la moitié de ces années-là (médiane du mois).'],
-    ['D’où viennent les données ?', 'Des satellites, via le Sea Ice Index du NSIDC (Boulder, Colorado), depuis 1979. Moyenne sur 5 jours, une journée de décalage.']] };
-const BqLegSt = () => html`<span class="st-lgr"><i class="st-lg1"></i>Glace de mer : 15 → 100 %</span><span class="st-lgr"><i class="st-lg2"></i>Bord habituel (médiane 1981-2010)</span>`;
-function Banquise() {
-  const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [h, setH] = useState('N'), [comp, setComp] = useState(null), [noms, setNoms] = useState(false), [rep, setRep] = useState(false), [i, setI] = useState(-1), [auto, setAuto] = useState(0);
-  useEffect(() => { const t0 = document.title; document.title = 'Banquise · Embellie'; document.body.classList.add('ocean'); bqCharge().then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
-  useEffect(() => { setComp(null); setI(-1); }, [h]);
-  if (err) return html`<main class="stp"><p class="oc-err">Les données de la banquise ne se chargent pas. Reviens dans un moment.</p></main>`;
-  if (!J) return html`<main class="stp"><p class="oc-err">Chargement de la banquise…</p></main>`;
-  const PS = J.poles || {}, ids = ['N', 'S'].filter(k => PS[k]), id = PS[h] ? h : ids[0]; if (!id) return html`<main class="stp"><p class="oc-err">Pas de données de banquise pour l’instant.</p></main>`;
-  const P = PS[id], jr = ocJour(J), an = +J.date.slice(0, 4), c = P.courbe, ys = c && c.ans ? Object.keys(c.ans).map(Number) : [];
-  const anims = (P.anim || []).filter(Boolean), na = anims.length, ia = i < 0 || i >= na ? na - 1 : i, src = na > 1 && ia < na - 1 ? anims[ia] : P.carte, dateLab = na > 1 && ia < na - 1 ? bqDate(anims[ia]) + ' ' + an : `${jr.dm} ${an}`;
-  const nomsL = noms ? (P.etiq || []).filter(e => ocOk(e.x) && ocOk(e.y) && e.x > 2 && e.x < 98 && e.y > 2 && e.y < 98) : [];
-  const ptsL = rep ? (P.points || []).filter(e => ocOk(e.x) && ocOk(e.y)).map(e => ({ ...e, c: e.c || '#F08A3C' })) : [], nt = rep && P.note && ocOk(P.note.x) ? P.note : null;
-  const rg = P.rang && P.rang[0] && P.rang[1] ? P.rang : null, petit = !rg || rg[0] <= rg[1] / 2, va = stJourAns(c), best = va.length ? va.reduce((m, x) => (petit ? x[1] < m[1] : x[1] > m[1]) ? x : m) : null;
-  const cmp = comp || [c && c.rec_an, an - 1].filter((y, k, a) => y && ys.includes(y) && a.indexOf(y) === k), nomsAn = c && c.rec_an ? { [c.rec_an]: 'record bas' } : {};
-  const chiffres = [{ l: 'Surface de glace', v: ocOk(P.v) ? `${bqM(P.v)}${NB}M${NB}km²` : '—', s: 'moyenne sur 5 jours' },
-    { l: 'Depuis hier', v: ocOk(P.d) ? `${P.d >= 0 ? '+' : '−'}${bqKm(P.d)}`.replace(/^\+0 km²/, '=') : '—', c: ocOk(P.d) ? (P.d >= 0 ? '#2563C9' : '#C4322B') : null, s: ocOk(P.d) ? (P.d >= 0 ? 'la glace grandit' : 'la glace fond') : '' },
-    { l: 'Par rapport à d’habitude', v: ocOk(P.a) ? `${P.a < 0 ? '−' : '+'}${bqM(Math.abs(P.a))}${NB}M${NB}km²` : '—', c: ocOk(P.a) ? (P.a < 0 ? '#C4322B' : '#2563C9') : null, s: ocOk(P.france) ? `${fr((+P.france).toFixed(1))} fois la France · moyenne 1981-2010` : 'moyenne 1981-2010' },
-    rg && { l: `Rang pour un ${jr.dm}`, v: html`${stOrd(petit ? rg[0] : rg[1] - rg[0] + 1)} plus ${petit ? 'petite' : 'grande'}`, c: petit && rg[0] <= 3 ? '#C4322B' : null, s: `sur ${rg[1]} ans, depuis ${ys[0] || 1979}` },
-    best && { l: rg && rg[0] === 1 ? 'Ancien record pour la date' : petit ? 'Record bas pour la date' : 'Record haut pour la date', v: `${bqM(best[1])}${NB}M${NB}km²`, s: `en ${best[0]}` }];
-  const menu = html`<${StMenu} mob=${mob} groupes=${[{ t: 'Pôle', items: ids.map(k => ({ lab: k === 'N' ? 'Arctique' : 'Antarctique', on: k === id, set: () => setH(k) })) },
-    { t: 'Carte', fort: true, items: [{ lab: 'Glace du jour', on: !(na > 1 && ia < na - 1), set: () => setI(-1) }, ...(na > 1 ? [{ lab: 'Animation 30 jours', on: ia < na - 1, set: () => setAuto(a => a + 1) }] : [])] }]}
-    date=${html`<${StDate} lab=${dateLab} prev=${na > 1 && ia > 0 ? () => setI(ia - 1) : null} next=${na > 1 && ia < na - 1 ? () => setI(ia + 1) : null}/>`}/>`;
-  const carte = html`<${StCarte} key=${id} src=${bqUrl(J, src)} srcHd=${P.carte_hd && ia === na - 1 ? bqUrl(J, P.carte_hd) : null} ratio=${1} mob=${mob} maxH=${760} titre=${`${P.nom} : la glace de mer`}
-    alt=${`Carte de la glace de mer ${id === 'N' ? 'autour du pôle Nord' : 'autour de l’Antarctique'}, ${dateLab}`} toggles=${[{ lab: 'Noms', on: noms, set: setNoms }, { lab: 'Repères du jour', on: rep, set: setRep }]}
-    noms=${nomsL} points=${ptsL} note=${nt} leg=${html`<${BqLegSt}/>`} anim=${na > 1 ? { n: na, i: ia, setI, lab: k => bqDate(anims[k]), auto } : null}/>`;
-  const rl = (P.regions || []).filter(Boolean).map(g => [g.nom, ocOk(g.v) ? bqM(g.v) : '—', ocOk(g.a) ? html`<b style=${`color:${g.a < -.05 ? '#C4322B' : g.a > .05 ? '#2563C9' : '#5B6680'}`}>${g.a < 0 ? '−' : '+'}${bqM(Math.abs(g.a))}</b>` : '—', ocOk(g.d) ? `${g.d >= 0 ? '+' : '−'}${NBm(Math.abs(Math.round(g.d / 100) * 100))}` : '—']);
-  // le minimum de chaque année (septembre au nord, février au sud)
-  const mins = c && c.ans ? Object.entries(c.ans).filter(([, v]) => v && v.filter(ocOk).length > v.length * .8).map(([y, v]) => [+y, Math.min(...v.filter(ocOk))]) : [];
-  const jmin = id === 'N' ? 243 : 31; if (c && c.y && c.y.length > jmin + 40) mins.push([an, Math.min(...c.y.filter(ocOk))]);
-  const rec = mins.length ? mins.reduce((m, x) => x[1] < m[1] ? x : m)[0] : null, hiM = mins.length ? Math.ceil(Math.max(...mins.map(x => x[1])) + .5) : 8;
-  return html`<main class="stp"><div class="st-in">
-    <div class="st-hd"><h1>${id === 'N' ? 'Banquise arctique' : 'Banquise antarctique'}</h1><p class="st-mu">Glace de mer · données NSIDC du ${jr.long.replace(/^./, x => x.toLowerCase())} ${an}</p></div>
-    <div class="st-top st-topb">${menu}<div class="st-cbox">${carte}</div><aside class="st-side"><${StChiffres} col=${!mob} items=${chiffres}/></aside></div>
-    ${c && c.clim && c.y && html`<section class="st-bloc st-an"><${SvAnnee} c=${c} an=${an} fmt=${(v, ax) => ax ? fr(+(+v).toFixed(1)) : bqM(v) + NB + 'M km²'} unite="Surface de glace" sous=${`Surface de glace ${id === 'N' ? 'de l’Arctique' : 'autour de l’Antarctique'} en millions de km², chaque année depuis ${ys[0] || 1979}`} comp=${cmp} setComp=${setComp} mob=${mob} noms=${nomsAn}/></section>`}
-    <div class="st-2">${rl.length ? html`<${StBloc} titre="Par région" sous="Aujourd’hui, en millions de km²"><${StTab} tetes=${['Région', 'M km²', 'vs habitude', 'depuis hier (km²)']} lignes=${rl}/></${StBloc}>` : null}
-      ${mins.length > 4 && html`<${StBloc} titre=${id === 'N' ? 'Le minimum de chaque été' : 'Le minimum de chaque année'} sous=${`Plus petite surface de l’année (${id === 'N' ? 'en septembre' : 'en février'}), en millions de km²`}><${StBarres} data=${mins} mob=${mob} lo=${0} hi=${hiM} pas=${2} fmt=${(v, ax) => ax ? String(v) : bqM(v) + NB + 'M km²'} coul=${(a, v, k) => a === an ? SV_26 : a === rec ? '#C4322B' : svCoulAn(mins.length > 1 ? k / (mins.length - 1) : 1)}/></${StBloc}>`}</div>
-    <${StComp} q=${BQ_COMP[id]}/></div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
-}
-
 // mise en valeur venue des données : seul <em>…</em> est reconnu, le reste reste du texte
 const EMP = t => String(t).split(/<em>(.*?)<\/em>/).map((x, i) => i % 2 ? html`<span style="color:#C4561F">${x}</span>` : x);
 // pages de suivi branchées depuis site/pages/*.js : chaque fichier enregistre une fabrique window.EMB_PAGES[nom] = E => Composant
@@ -2016,7 +1964,7 @@ function App() {
       e => setGm({ msg: e && e.code === 1 ? `Position refusée. Cherche ta ville ${ou()}.` : `Position non disponible. Cherche ta ville ${ou()}.` }), { timeout: 12000, maximumAge: 6e5 }); };
   const geo = { aff: !cho && !URL0, loc, ...gm };
   const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes', 'oceans', 'banquise', ...LEGAL_IDS].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
-  const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? html`<${MontAccueil} c=${c}/>` : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : base === 'oceans' ? html`<${Oceans}/>` : base === 'banquise' ? html`<${Banquise}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
+  const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? html`<${MontAccueil} c=${c}/>` : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : base === 'oceans' ? html`<${Oceans}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
   return html`<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_IDS.includes(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
   ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/>`;
 }

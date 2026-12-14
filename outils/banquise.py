@@ -208,7 +208,7 @@ def osisaf_url(h):
     """adresse du fichier texte d'étendue quotidienne de l'OSI SAF : version la plus récente, recherche dans ses sous-dossiers (3 niveaux au plus)"""
     if h in _OSI: return _OSI[h]
     err = []; vus = 0
-    def bon(f): return re.search(r'sie', f, re.I) and re.search(r'daily', f, re.I) and OSI_HEMI[h] in f.lower() and re.search(r'\.(txt|csv)$', f, re.I)
+    def bon(f): return re.search(r'sie|ice_extent', f, re.I) and not re.search(r'area', f, re.I) and re.search(r'daily', f, re.I) and OSI_HEMI[h] in f.lower() and re.search(r'\.(txt|csv)$', f, re.I)   # ex. ice_extent_nh_sii-v3p0_daily.txt
     for b in OSI_BASES:
         try: vs = [f for f in liste(b) if re.fullmatch(r'v\d+p\d+', f)]
         except Exception as e: err.append(f'{b} : {str(e)[:120]}'); continue
