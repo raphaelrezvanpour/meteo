@@ -3,7 +3,7 @@
 Lancé par .github/workflows/alertes.yml (après chaque image radar, soit toutes les 5 min) :
   1. demande au service des alertes (embelliemeteo.com/api/alertes-envoi, projet Lovable) la liste des abonnements et la clé
      privée VAPID, en prouvant qui il est par un jeton OIDC signé par GitHub (aucun secret à recopier) ;
-  2. lit les données déjà produites par les autres workflows : pluie dans l'heure (branche radar, pluie1h.json), prévisions
+  2. lit les données déjà produites par les autres workflows : pluie dans l'heure (branche radar, pluie1h.json), neige à Noël (branche noel), prévisions
      (branche donnees-essai : previsions.json et images des communes c/<dép>.webp), liste des communes (site/communes.json, essai),
      vigilance Météo-France (API, clé METEOFRANCE_CLE) ;
   3. pour chaque abonné et chaque ville, décide s'il faut prévenir (seuils choisis sur le site), sans doublon (une alerte par épisode,
@@ -318,7 +318,48 @@ def regle_vigi(v, s, M, now, E):
     return dict(titre=f'Vigilance {COUL[x[1]]} {ph} – {DEPN.get(dep, dep)}', texte=f'{q[0].upper() + q[1:]}. Les détails sont sur le site de Météo-France.',
                 ttl=12 * 3600, urgence='high' if rouge else 'normal', etat=('vigi', cles), vigi=True)
 
-REGLES = [('vigi', regle_vigi), ('pluie', regle_pluie), ('vent', regle_vent), ('neige', regle_neige), ('gel', regle_gel)]
+# ---------- neige à Noël et au Nouvel An (page #noel, branche noel) ----------
+NOEL = {}
+def noel_donnees(D):
+    """jour.json et v.json de la branche noel (chances par point : communes de site/communes.json, puis villes voisines, puis stations)."""
+    if 'x' not in NOEL:
+        j, v = D.json('noel', 'jour.json'), D.json('noel', 'v.json')
+        NOEL['x'] = (j, {k: np.frombuffer(base64.b64decode(x), dtype=np.uint8) for k, x in v.items() if isinstance(x, str) and k != 'maj'}, v) if j and v else None
+    return NOEL['x']
+def noel_point(v, M, brut):
+    if v['id'].startswith('c') and v['id'][1:] in M.insee: return M.insee[v['id'][1:]]
+    s = v['id'][2:] if v['id'].startswith('x-') else slug(v['n'])
+    L = [slug(e[0]) for e in brut.get('etr', [])] + [slug(e[0]) for e in brut.get('st', [])]
+    return brut['nc'] + L.index(s) if s in L else None
+def regle_noel(v, s, M, now, E):
+    """une notification quand la chance de neige (Noël ou Nouvel An) franchit le seuil choisi (30 % ou 60 %), une seule fois par fête,
+    puis la veille si elle tient toujours ; en journée seulement (9 h - 21 h), jamais en climatologie seule (ce n'est pas une prévision)."""
+    l = loc(now)
+    if not (9 <= l.hour < 21): return None
+    X = noel_donnees(M.D)
+    if not X: return None
+    J, V, brut = X
+    if not hasattr(M, 'insee'): M.insee = {c[1]: i for i, c in enumerate(M.C)}
+    i = noel_point(v, M, brut)
+    if i is None: return None
+    seuil, deja = (30 if s == 1 else 60), list(E.get('noel') or [])
+    for k in ('noel', 'nouvelan'):
+        ev = (J.get('evenements') or {}).get(k)
+        if not ev or ev['phase'] == 'clim' or ev['avance_j'] < 0 or k not in V or i >= len(V[k]): continue
+        p, c = int(V[k][i]), int(V[k + '_c'][i]) if k + '_c' in V else None
+        nom, base = ('Noël' if k == 'noel' else 'le Nouvel An'), f"{k}{J.get('saison')}"
+        if p >= seuil and base + f'-{seuil}' not in deja:
+            hier = next((x['hier'] for x in ev.get('top_villes', []) + ev.get('grandes', []) if x['i'] == i and 'hier' in x), None)
+            return dict(titre=f'Neige possible pour {nom} à {v["n"]} : {p}{NB}%', texte=(f'Hier {hier}{NB}%. ' if hier is not None else '') + (f'D’habitude {c}{NB}%. ' if c is not None else '') + 'Ça peut encore bouger : on te redit la veille.',
+                        ttl=12 * 3600, urgence='normal', etat=('noel', (deja + [base + f'-{seuil}'])[-8:]))
+        if base + f'-{seuil}' in deja and ev['avance_j'] <= 1.5 and base + '-veille' not in deja:
+            txt = f'{p}{NB}% de chances, ' + ('ça se confirme.' if p >= seuil else 'moins qu’annoncé.')
+            cm = V.get(k + '_d'); cm = int(cm[i]) / 2 if cm is not None and i < len(cm) and cm[i] != 255 else None
+            if cm and cm >= 1: txt += f' Environ {round(cm)}{NB}cm prévus.'
+            return dict(titre=f'{nom[0].upper() + nom[1:]} à {v["n"]} : {"neige en vue" if p >= seuil else "neige moins probable"}', texte=txt, ttl=12 * 3600, urgence='normal', etat=('noel', (deja + [base + '-veille'])[-8:]))
+    return None
+
+REGLES = [('vigi', regle_vigi), ('pluie', regle_pluie), ('vent', regle_vent), ('neige', regle_neige), ('gel', regle_gel), ('noel', regle_noel)]
 
 def evalue(abo, M, now):
     """notifications à envoyer à cet abonné, et son nouvel état."""
@@ -332,6 +373,8 @@ def evalue(abo, M, now):
         for typ, f in REGLES:
             s = int(R.get(typ) or 0)
             if not s: continue
+            # ville réservée à certaines alertes (t, ex. ['noel'] depuis la page #noel) ; l'alerte Noël ne vaut que pour une ville choisie pour elle
+            if v.get('t') and typ not in v['t'] or typ == 'noel' and 'noel' not in (v.get('t') or []): continue
             try: n = f(v, s, M, now, Ev)
             except Exception as e: print(f'  règle {typ} {v["id"]} : {e!r}'[:200]); n = None
             if not n: continue

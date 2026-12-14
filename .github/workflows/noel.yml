@@ -1,0 +1,58 @@
+name: Noël
+# Neige à Noël et au Nouvel An (page #noel) : climatologie ERA5 (calculée une fois par hiver, gardée en cache), scénarios NOAA GEFS et
+# ECMWF ENS, prévision détaillée du site à 5 jours ; cartes, valeurs par commune et évolution jour après jour → branche noel (sans historique ;
+# l'historique des chances est gardé dans cache/hist.json, repris à chaque passage). En saison seulement (15 novembre - 2 janvier).
+# Deux passages par jour : après les runs de 0 h (GEFS jusqu'à 35 jours vers 7 h UTC, ECMWF ENS vers 9 h UTC) et de 12 h.
+# outils/assemble.py (version d'essai du site) copie la branche dans d/noel et relance ce calcul s'il a plus de 14 h.
+# Essai sans toucher au site : lancé depuis une autre branche que main, publie sur essai-noel-<branche>, jamais sur « noel ».
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: 'Branche du code (outils/noel.py) pour un essai lancé hors de main ; depuis main, toujours essai'
+        default: 'essai'
+  schedule:
+    - cron: '41 9 * * *'
+    - cron: '41 21 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: noel-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  noel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CIBLE: ${{ github.ref_name == 'main' && 'noel' || format('essai-noel-{0}', github.ref_name) }}
+    steps:
+      - name: En saison ?
+        id: saison
+        run: |
+          md=$(date -u +%m%d)
+          if [ "$md" -ge 1115 ] || [ "$md" -le 0102 ] || [ "${{ github.event_name }}" = workflow_dispatch ]; then echo "ok=1" >> $GITHUB_OUTPUT; else echo "hors saison : rien à faire"; fi
+      - uses: actions/checkout@v4
+        if: steps.saison.outputs.ok
+        with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'essai' }}" }
+      - uses: actions/setup-python@v5
+        if: steps.saison.outputs.ok
+        with: { python-version: '3.12' }
+      - if: steps.saison.outputs.ok
+        run: pip install -q numpy scipy pillow requests eccodes eccodeslib numcodecs
+      - name: Reprendre la branche noel (climatologie, relief, historique des chances)
+        if: steps.saison.outputs.ok
+        run: |
+          B=noel; [ "$CIBLE" != noel ] && git ls-remote --exit-code -q origin "$CIBLE" >/dev/null && B="$CIBLE"
+          mkdir -p sortie_noel && (git fetch -q --depth 1 origin "$B" && git archive FETCH_HEAD | tar -x -C sortie_noel) || echo "première fois, pas encore de branche $B"
+      - name: Calcul
+        if: steps.saison.outputs.ok
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
+        run: python outils/noel.py 2>&1 | tee journal_noel.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Publier sur la branche noel (ou essai-noel-<branche> pour un essai)
+        if: steps.saison.outputs.ok
+        run: |
+          cp journal_noel.txt sortie_noel/journal.txt
+          cd sortie_noel && git init -q -b "$CIBLE" && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Noël $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$CIBLE:$CIBLE"
