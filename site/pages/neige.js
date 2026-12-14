@@ -33,6 +33,11 @@
   const cmT = v => ok(v) ? `${Math.round(v)}${NB}cm` : '—';
   const mT = v => ok(v) ? `${NBm(v)}${NB}m` : '—';
 
+  // ---- échelle de l'épaisseur (cm → couleur), la même que le calcul (outils/neige_monde.py, EP_STOPS)
+  const EPS = [[1, '#2B5C8A'], [5, '#3C86B8'], [10, '#5BB0D6'], [25, '#8FD3E6'], [50, '#CFEFF5'], [100, '#FFFFFF'], [200, '#FFE59A'], [400, '#FFB35C']];
+  const coulEp = cm => { const x = Math.log(cl(cm, 1, 400)); let i = 0; while (i < EPS.length - 2 && x > Math.log(EPS[i + 1][0])) i++; const a = Math.log(EPS[i][0]), b = Math.log(EPS[i + 1][0]), f = cl((x - a) / (b - a), 0, 1), A = [1, 3, 5].map(k => parseInt(EPS[i][1].slice(k, k + 2), 16)), Bc = [1, 3, 5].map(k => parseInt(EPS[i + 1][1].slice(k, k + 2), 16)); return `rgb(${A.map((u, k) => Math.round(u + (Bc[k] - u) * f)).join(',')})`; };
+  const GRAD = `linear-gradient(90deg,${EPS.map(([v, c]) => `${c} ${(Math.log(v) / Math.log(400) * 100).toFixed(1)}%`).join(',')})`;
+  const Barre = () => html`<span class="nv-eb" aria-label="Échelle de l’épaisseur de neige, de 1 cm à 400 cm et plus"><i style=${`background:${GRAD}`}></i><span>${[1, 10, 50, 100, 400].map(v => html`<b style="font-weight:500">${v === 400 ? '400+' : v}</b>`)}<b style="font-weight:500">cm</b></span></span>`;
   // ---- projections des cartes (mêmes réglages que le calcul : outils/neige.py pos() et outils/neige_monde.py pos_sud())
   const rho = la => Math.tan(Math.PI / 4 - Math.abs(la) * Math.PI / 360);
   const posN = (la, lo) => { const hs = rho(20), r = rho(la), t = (lo - 10) * Math.PI / 180; return [(r * Math.sin(t) + hs) / (2 * hs), (hs + r * Math.cos(t)) / (2 * hs)]; };
@@ -68,7 +73,7 @@
   // ---- CSS de la page (préfixe nv- ; la carte qu'on déplace et qu'on zoome reprend les règles de la page Cyclones)
   const CSS = `.nv{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0B1A33;color:#fff}
 .nv-map{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#132A50 0%,#0B1A33 60%,#081328 100%)}
-.nv-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.nv-ge:active{cursor:grabbing}.nv-ws{position:absolute;inset:0;overflow:hidden}.nv-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 64%,transparent 71%);mask-image:radial-gradient(circle at 50% 50%,#000 64%,transparent 71%)}
+.nv-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.nv-ge:active{cursor:grabbing}.nv-ws{position:absolute;inset:0;overflow:hidden}.nv-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}.nv-ws img.nv-base{-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 64%,transparent 71%);mask-image:radial-gradient(circle at 50% 50%,#000 64%,transparent 71%)}
 .nv-gr{position:absolute;left:0;right:0;top:0;height:300px;background:linear-gradient(180deg,rgba(8,16,33,.94) 0%,rgba(8,16,33,.8) 36%,rgba(8,16,33,.38) 70%,rgba(8,16,33,0));pointer-events:none;z-index:1}
 .nv-top{position:absolute;z-index:2;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start}.nv-top>*{pointer-events:auto}
 .nv-ti h1{margin:0;color:#fff;font-size:40px;line-height:1.05;letter-spacing:-.02em}.nv-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
@@ -109,6 +114,10 @@
 .nv-g2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:start}.nv-mu{color:#5B6680}.nv-cred{margin:10px 0 0;font-size:12px;color:#5B6680;line-height:1.45}
 .nv-tb{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}.nv-tb th{font-size:12px;font-weight:500;color:#5B6680;text-align:right;padding:6px 6px;border-bottom:1px solid #E6E2DA;white-space:nowrap}.nv-tb th:first-child,.nv-tb td:first-child{text-align:left;padding-left:0}.nv-tb td{text-align:right;padding:7px 6px;border-bottom:1px solid #EEEAE3;white-space:nowrap}.nv-tb tr.nv-rg td{font-weight:700;color:#5B6680;font-size:12px;letter-spacing:.04em;text-transform:uppercase;padding-top:14px}.nv-tb .nv-ici td{background:#FFF8E1}
 .nv-tw{overflow-x:auto}
+.nv-pt{position:absolute;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:50%;border:1.5px solid #0B1A33;box-shadow:0 0 0 1px rgba(255,255,255,.7);pointer-events:none}
+.nv-ptl{position:absolute;white-space:nowrap;pointer-events:none;font:600 11px Geist,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 6px rgba(9,23,48,.95)}
+.nv-eb{display:inline-flex;flex-direction:column;gap:2px;min-width:200px}.nv-eb>i{display:block;height:9px;border-radius:2px}.nv-eb>span{display:flex;justify-content:space-between;font-size:11px;color:inherit;opacity:.85}
+.nv-ep{display:flex;flex-direction:column;gap:10px}.nv-ep .sv-lec{border-radius:10px}.nv-vt{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.nv-vt td,.nv-vt th{padding:4px 0;border-top:1px solid #EEEAE3;text-align:right}.nv-vt th{font-weight:500;color:#5B6680;font-size:12px}.nv-vt td:first-child,.nv-vt th:first-child{text-align:left}
 @media (max-width:899px){.nv-fi{padding:12px 16px 16px}.nv-big b{font-size:30px}.nv-g2{grid-template-columns:1fr}.nv-tb{font-size:13px}}`;
   const css = () => { if (!document.getElementById('css-neige3')) { const s = document.createElement('style'); s.id = 'css-neige3'; s.textContent = CSS; document.head.appendChild(s); } };
   // styles du graphique de l'année (repris de l'ancienne page)
@@ -279,6 +288,7 @@
     // repères posés sur la carte (ta ville, noms des régions) : affichés par défaut, choix mémorisé
     const [rep, setRep] = useState(() => { try { return localStorage.getItem(REP) !== '0'; } catch (e) { return true; } });
     const basculeRep = () => { const n = !rep; setRep(n); try { localStorage.setItem(REP, n ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+    const [couche, setCouche] = useState('sol'), [iE, setIE] = useState(0), [zE, setZE] = useState(false), [dE, setDE] = useState(false);
     const [J, setJ] = useState(null), [err, setErr] = useState(false), [B, setB] = useState(undefined), [MO, setMO] = useState(undefined), [h, setH] = useState('N'), [comp, setComp] = useState(null), [zone, setZone] = useState(null), [vue, setVue] = useState(0), [, setPolice] = useState(0);
     useEffect(() => { css(); const t0 = document.title; document.title = 'Enneigement · Embellie'; document.body.classList.add('ocean');
       E.charge('neige').then(setJ).catch(e => { console.warn(e); setErr(true); });
@@ -292,9 +302,15 @@
       [...e.children].forEach(k => [...(k.children.length ? k.children : [k])].forEach(z => { const g = document.createRange(); g.selectNodeContents(z); const u = z.tagName === 'BUTTON' || z.tagName === 'SPAN' || z.tagName === 'DIV' ? z.getBoundingClientRect() : g.getBoundingClientRect();
         if (u.width > 0) R.push([u.left - mp.left, u.top - mp.top, u.right - mp.left, u.bottom - mp.top].map(Math.round)); }));
       const cle = JSON.stringify(R); if (cle !== JSON.stringify(boite && boite.R)) setBoite({ R, b: Math.max(0, ...R.map(q => q[3])) }); });
+    const EPd = J && J.epaisseur ? J.epaisseur : null;
+    useEffect(() => { if (couche !== 'ep' || !EPd) return; let fini = false; const ch = (u, f) => { const im = new Image(); im.onload = () => { if (!fini) f(true); }; im.src = E.img('neige', u) + (J.maj ? '?v=' + J.maj.replace(/\D/g, '') : ''); };
+      ['N', 'S'].forEach(k => EPd[k] && EPd[k].carte_zoom && ch(EPd[k].carte_zoom, setZE)); EPd.detail && ch(EPd.detail.carte, setDE);
+      (EPd.N && EPd.N.anim || []).concat(EPd.S && EPd.S.anim || []).forEach(a => { const im = new Image(); im.src = E.img('neige', a.f); }); return () => { fini = true; }; }, [couche, !!EPd]);
     if (!J && !err) return html`<main class="stp"><p class="oc-err">Chargement de la neige…</p></main>`;
     const now = Date.now(), HE = (J && J.hemis) || {}, N = HE.N || null, S = HE.S || null, P = h === 'S' ? S : N;
     const v = J && J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', url = f => E.img('neige', f) + v;
+    const EP = EPd && EPd[h] && EPd[h].carte_hd ? EPd[h] : null, enEp = couche === 'ep' && !!EP, EA = EP ? EP.anim || [] : [], iEa = cl(iE, 0, Math.max(0, EA.length - 1));
+    const aCarte = enEp || (P && P.carte);
     const dateJ = (P && P.date) || (J && J.date), an = dateJ ? +dateJ.slice(0, 4) : new Date().getFullYear();
     const retard = dateJ && now - Date.parse(dateJ + 'T23:59:00Z') > 3 * 864e5;   // IMS et GMASI paraissent avec un jour de décalage : au-delà de 3 jours, la mise à jour est en retard
     const vi = E.ville ? E.ville() : null, F = J ? focus(vi, MO, B) : null;
@@ -324,23 +340,35 @@
     const pos = h === 'S' ? posS : posN, moiP = h === 'N' && P && P.carte && vi && ok(vi.la) && vi.la > 15 ? pos(vi.la, vi.lo) : null;
     const v1 = vue && moiP ? (() => { const s = 3, px = l0 + moiP[0] * Sz, py = t0 + moiP[1] * Sz; return { s, x: vcx - px * s, y: vcy - py * s }; })() : null;
     const obst = [...(boite ? boite.R : [[0, 0, mob ? Wv : 560, mob ? 60 : 200]]).map(q => [q[0] - 6, q[1] - 6, q[2] + 6, q[3] + 6]), ...(mob ? [[0, Hm - TIROIR - RUB - 18, Wv, Hm], [Wv - 230, Hm - TIROIR - RUB - 72, Wv, Hm]] : [[Wv - DROITE, 0, Wv, Hm], [0, Hm - BAND - 4, Wv, Hm], [0, Hm - BAND - 60, 340, Hm]])];
-    const rendu = V => { if (!P || !P.carte) return null;
-      const X = (fx, fy) => [(l0 + fx * Sz) * V.s + V.x, (t0 + fy * Sz) * V.s + V.y], src = url(P.carte_hd || P.carte);
+    const STm = MO && MO.montagnes && Array.isArray(MO.montagnes.stations) ? MO.montagnes.stations : [];
+    const rendu = V => { if (!aCarte) return null;
+      const X = (fx, fy) => [(l0 + fx * Sz) * V.s + V.x, (t0 + fy * Sz) * V.s + V.y];
+      // image : couche Épaisseur (jour choisi ; image de 2 800 px une fois agrandie) ou neige au sol (sans le trait du bord habituel si les repères sont masqués)
+      const src = enEp ? (iEa > 0 && EA[iEa] ? url(EA[iEa].f) : zE && V.s > 1.2 && EP.carte_zoom ? url(EP.carte_zoom) : url(EP.carte_hd)) : !rep && h === 'N' && N.carte_nu ? url(N.carte_nu) : url(P.carte_hd || P.carte);
+      const det = enEp && h === 'N' && iEa === 0 && dE && EPd.detail && V.s >= 1.8 ? EPd.detail : null;
+      // couche Épaisseur, carte agrandie : hauteurs mesurées aux stations, même échelle de couleurs (repères masquables)
+      const pts = enEp && h === 'N' && rep && iEa === 0 && V.s >= 2.2 ? STm.filter(x => ok(x.hs) && ok(x.la) && (x.src !== 'eccc' || !x.t || Date.now() - Date.parse(x.t + 'T12:00:00Z') < 3 * 864e5)).map(x => { const q = posN(x.la, x.lo), p = X(q[0], q[1]); return { x, p }; }) : [];
       const etq = rep ? (P.etiq || []).filter(e => e.type !== 'pole' && ok(e.x)).map(e => { const [x, y] = X(e.x / 100, e.y / 100); return { k: 't', x, y, t: e.nom, f: 11.5, p: 1, alt: [[x, 'middle', -14], [x, 'middle', 14]] }; }) : [];
       const moi = moiP ? X(moiP[0], moiP[1]) : null, dansZ = p => p && p[0] > 4 && p[0] < (mob ? Wv : Wv - DROITE) - 4 && p[1] > 4 && p[1] < Hm - (mob ? TIROIR + RUB + 18 : BAND) && !obst.some(q => p[0] > q[0] && p[0] < q[2] && p[1] > q[1] && p[1] < q[3]);
-      const moiOk = rep && dansZ(moi);
+      // stations : pas de points qui se chevauchent (les plus enneigées d'abord) ; sans neige seulement une fois bien agrandie
+      const moiOk = rep && dansZ(moi), ptsV = []; pts.filter(o => dansZ(o.p) && (o.x.hs >= 1 || V.s >= 5)).sort((a, b) => b.x.hs - a.x.hs).forEach(o => { if (!ptsV.some(q => Math.hypot(q.p[0] - o.p[0], q.p[1] - o.p[1]) < 12) && !(moi && moiOk && Math.hypot(moi[0] - o.p[0], moi[1] - o.p[1]) < 14)) ptsV.push(o); });
+      const etqP = V.s >= 3.5 ? ptsV.filter(o => o.x.hs >= 1).map(o => ({ k: 'pt', x: o.p[0] + 7, y: o.p[1], t: `${Math.round(o.x.hs)} cm`, f: 11, p: 2 + Math.min(5, o.x.hs / 50), ancre: 'start', alt: [[o.p[0] - 7, 'end', 0]] })) : [];
       const labs = place([...obst.map(b => ({ b })), ...(moiOk ? [{ b: [moi[0] - 10, moi[1] - 10, moi[0] + 10, moi[1] + 10] }] : []),
-        ...(moiOk ? [{ k: 'moi', x: moi[0] + 14, y: moi[1], t: vi.nom, f: 12.5, pad: 16, padv: 8, p: 99, ancre: 'start', alt: [[moi[0] - 14, 'end', 0], [moi[0], 'middle', -22], [moi[0], 'middle', 22]] }] : []), ...etq], mob ? Wv : Wv - DROITE, Hm - (mob ? 0 : BAND));
-      return html`<div class="nv-ws"><img src=${src} alt=${h === 'S' ? `Carte de la neige au sol dans l’hémisphère Sud, ${dL(P.date)}` : `Carte de la neige au sol dans l’hémisphère Nord, ${dL(P.date)}, avec le bord habituel de la neige en trait jaune`} draggable="false"
+        ...(moiOk ? [{ k: 'moi', x: moi[0] + 14, y: moi[1], t: vi.nom, f: 12.5, pad: 16, padv: 8, p: 99, ancre: 'start', alt: [[moi[0] - 14, 'end', 0], [moi[0], 'middle', -22], [moi[0], 'middle', 22]] }] : []), ...ptsV.map(o => ({ b: [o.p[0] - 5, o.p[1] - 5, o.p[0] + 5, o.p[1] + 5] })), ...etqP, ...etq], mob ? Wv : Wv - DROITE, Hm - (mob ? 0 : BAND));
+      const alt = enEp ? `Carte de l’épaisseur de neige estimée par le modèle IFS du CEPMMT, hémisphère ${h === 'S' ? 'Sud' : 'Nord'}${iEa > 0 && EA[iEa] ? `, prévision pour le ${dL(EA[iEa].t)}` : ''}` : h === 'S' ? `Carte de la neige au sol dans l’hémisphère Sud, ${dL(P.date)}` : `Carte de la neige au sol dans l’hémisphère Nord, ${dL(P.date)}${rep ? ', avec le bord habituel de la neige en trait jaune' : ''}`;
+      return html`<div class="nv-ws"><img class="nv-base" src=${src} alt=${alt} draggable="false"
           style=${`left:${(l0 * V.s + V.x).toFixed(1)}px;top:${(t0 * V.s + V.y).toFixed(1)}px;width:${(Sz * V.s).toFixed(1)}px;height:${(Sz * V.s).toFixed(1)}px`}/>
+        ${det && html`<img src=${url(det.carte)} alt="" draggable="false" style=${`left:${((l0 + det.box[0] * Sz) * V.s + V.x).toFixed(1)}px;top:${((t0 + det.box[1] * Sz) * V.s + V.y).toFixed(1)}px;width:${((det.box[2] - det.box[0]) * Sz * V.s).toFixed(1)}px;height:${((det.box[3] - det.box[1]) * Sz * V.s).toFixed(1)}px`}/>`}
+        ${ptsV.map(o => html`<span class="nv-pt" style=${`left:${o.p[0].toFixed(1)}px;top:${o.p[1].toFixed(1)}px;background:${o.x.hs >= 1 ? coulEp(o.x.hs) : '#33415C'}`}></span>`)}
         ${moiOk && html`<span class="nv-moi" style=${`left:${moi[0].toFixed(1)}px;top:${moi[1].toFixed(1)}px`}></span>`}
-        ${labs.map(e => e.k === 'moi' ? html`<span class="nv-moil" style=${`left:${e.x0.toFixed(0)}px;top:${e.y0.toFixed(0)}px`}>${e.t}</span>` : html`<span class="nv-lab" style=${`left:${e.x0.toFixed(0)}px;top:${(e.y0 + 1).toFixed(0)}px`}>${e.t}</span>`)}</div>`; };
-    const oeil = html`<button type="button" class="nv-ob" aria-pressed=${!rep} aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères (ta ville, noms)' : 'Afficher les repères (ta ville, noms)'} onClick=${basculeRep}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${!rep && html`<path d="M4 4l16 16"/>`}</svg></button>`;
+        ${labs.map(e => e.k === 'moi' ? html`<span class="nv-moil" style=${`left:${e.x0.toFixed(0)}px;top:${e.y0.toFixed(0)}px`}>${e.t}</span>` : e.k === 'pt' ? html`<span class="nv-ptl" style=${`left:${e.x0.toFixed(0)}px;top:${(e.y0 + 1).toFixed(0)}px`}>${e.t}</span>` : html`<span class="nv-lab" style=${`left:${e.x0.toFixed(0)}px;top:${(e.y0 + 1).toFixed(0)}px`}>${e.t}</span>`)}</div>`; };
+    const oeil = html`<button type="button" class="nv-ob" aria-pressed=${!rep} aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères (ta ville, noms, stations, bord habituel)' : 'Afficher les repères (ta ville, noms, stations, bord habituel)'} onClick=${basculeRep}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${!rep && html`<path d="M4 4l16 16"/>`}</svg></button>`;
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:${BAND + 12}px`;
-    const carte = P && P.carte ? html`<${Geste} key=${h + Hm + Wv + Sz + (v1 ? 'v' + vue : '')} v0=${{ s: 1, x: 0, y: 0 }} v1=${v1} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${oeil}/>`
+    const carte = aCarte ? html`<${Geste} key=${h + Hm + Wv + Sz + (v1 ? 'v' + vue : '')} v0=${{ s: 1, x: 0, y: 0 }} v1=${v1} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${oeil}/>`
       : html`<div class="nv-vide" style=${`padding-right:${mob ? 30 : DROITE + 30}px;padding-top:${hautT}px`}>${!J ? 'Carte indisponible : les données de la neige ne se chargent pas.' : h === 'S' ? 'Carte de l’hémisphère Sud indisponible au dernier calcul.' : 'Carte du jour indisponible : la carte IMS n’a pas pu être lue au dernier calcul.'}</div>`;
     // ---------- boutons : hémisphère, près de chez toi (le bouton des repères est avec les outils de zoom) ----------
     const sw = html`<div class="nv-sw" role="group" aria-label="Choisir la carte">${[['N', 'Nord', N], ['S', 'Sud', S]].map(([k, t, Q]) => html`<button type="button" aria-pressed=${h === k} onClick=${() => { setH(k); setVue(0); }}>${t}<em>${Q && ok(Q.v) ? (k === 'N' ? Mk(Q.v, 1) : `${kmK(Q.v)}${NB}km²`) : 'indisponible'}</em></button>`)}
+      ${EPd && html`<button type="button" aria-pressed=${couche === 'sol'} onClick=${() => setCouche('sol')}>Neige au sol</button><button type="button" aria-pressed=${couche === 'ep'} onClick=${() => { setCouche('ep'); setIE(0); }}>Épaisseur</button>`}
       ${h === 'N' && moiP && html`<button type="button" aria-pressed=${!!vue} onClick=${() => setVue(x => x ? 0 : 1)}><i></i>${mob ? vi.nom : `Zoomer sur ${vi.nom}`}</button>`}</div>`;
     const pj = dateJ ? paris(Date.parse(dateJ + 'T12:00:00Z')) : null;
     const titre = html`<div class="nv-ti"><h1>Enneigement</h1><p>${pj ? (mob ? `${pj.j.slice(0, 3)}. ${dC(dateJ)}` : `Neige au sol, hémisphères Nord et Sud · carte du ${pj.j} ${dL(dateJ)}`) : 'Neige au sol, hémisphères Nord et Sud'}</p></div>`;
@@ -377,19 +405,33 @@
         ${(S.regions || []).filter(r => ok(r.v)).map(r => html`<div><dt>${r.nom}</dt><dd>${kmK(r.v)}${NB}km²</dd></div>`)}</dl>
       <div class="nv-na" style="background:#EEF3FA;color:#2D4A7A">Pas de moyenne de référence : la carte GMASI est trop récente pour dire si c’est plus ou moins que d’habitude.</div>
       <p class="nv-src">Carte NOAA/NESDIS GMASI (cases de 2${NB}km), d’après les satellites ; surfaces ${S.calcul === 'noaa' ? 'publiées par la NOAA avec la carte' : 'calculées par Embellie sur cette carte'}.</p></div>`;
-    const fiche = h === 'S' ? ficheS : ficheN;
+    // ---------- fiche de la couche Épaisseur : ce que c'est (une estimation de modèle), le jour choisi, et ce que vaut le modèle comparé aux stations ce jour-là
+    const tP = t => t ? t.replace(/Z$/, ':00Z') : t, jC = t => { const q = paris(Date.parse(tP(t))); return `${q.j.slice(0, 3)}. ${q.d}`; };
+    const VT = ({ v, nom }) => { const L = v ? ['moins de 1 000 m', '1 000 à 2 000 m', '2 000 m et plus'].filter(k => v[k]) : []; return L.length ? html`<table class="nv-vt"><caption style="text-align:left;font-size:12.5px;color:#5B6680;padding-bottom:4px">${nom}</caption><thead><tr><th>Altitude des stations</th><th>Stations</th><th>Mesuré</th><th>Modèle</th><th>Écart moyen</th></tr></thead>
+      <tbody>${L.map(k => html`<tr><td>${k}</td><td>${v[k].n}</td><td>${v[k].obs_moy} cm</td><td>${v[k].mod_moy} cm</td><td><b>${v[k].ecart_moyen} cm</b></td></tr>`)}</tbody></table>` : null; };
+    const ficheEp = EP && html`<div class="nv-fi"><p class="nv-lab2">Épaisseur de neige · ${h === 'S' ? 'hémisphère Sud' : 'hémisphère Nord'}</p>
+      <div class="nv-big"><b style="font-size:24px">${iEa === 0 ? 'Analyse du modèle' : `Prévision pour ${jC(EA[iEa].t)}`}</b><span>${iEa === 0 ? `${dL(EPd.run.slice(0, 10))} à ${+EPd.run.slice(11, 13)}${NB}h UTC` : `${iEa * 24 >= 24 ? `+${EA[iEa].h}${NB}h` : ''}`}</span></div>
+      <div class="nv-na" style="background:#EEF3FA;color:#2D4A7A">Épaisseur <b>estimée par le modèle</b> IFS du CEPMMT (cases de 25${NB}km)${EPd.detail && h === 'N' ? html`, et en détail par le modèle ICON-D2 du DWD (2${NB}km) sur les Alpes, le Jura, les Vosges et le Massif central` : ''} : ce n’est pas une mesure. En montagne, les cases du modèle lissent le relief : les vallées et les sommets s’y confondent.</div>
+      ${EA.length > 1 && html`<div class="nv-ep"><${E.SvLecture} n=${EA.length} i=${iEa} setI=${setIE} lab=${k => k === 0 ? 'analyse' : jC(EA[k].t)} auto=${0}/><p class="nv-src">Jour par jour jusqu’au ${dL(EA[EA.length - 1].t.slice(0, 10))} (prévision IFS ; le détail ICON-D2 et les stations ne s’affichent que sur l’analyse).</p></div>`}
+      <${VT} v=${EPd.verif && EPd.verif.ifs} nom="Ce que vaut l’analyse IFS ce jour, comparée aux stations de mesure"/>
+      ${h === 'N' && html`<${VT} v=${EPd.verif && EPd.verif.icon_d2} nom="Ce que vaut l’analyse ICON-D2 ce jour (dans son domaine)"/>`}
+      ${h === 'N' && html`<p class="nv-src">Carte agrandie : les points sont les hauteurs mesurées aux stations (Météo-France, SLF, Environnement Canada), avec les mêmes couleurs.</p>`}
+      ${h === 'N' && F && blocVille}
+      <p class="nv-src">Modèles : ECMWF IFS (données ouvertes, CC BY 4.0)${EPd.detail ? ` ; DWD ICON-D2 (CC BY 4.0), run du ${dC(EPd.detail.run.slice(0, 10))} à ${+EPd.detail.run.slice(11, 13)}${NB}h UTC` : ''}.</p></div>`;
+    const fiche = enEp ? ficheEp : h === 'S' ? ficheS : ficheN;
     const legende = h === 'S' ? html`<span class="nv-lg"><i style="background:#F4F8FC"></i>neige au sol</span><span class="nv-lg"><i style="background:#4A6286"></i>glace de mer</span><span class="nv-lg"><i style="background:#33415C"></i>terre sans neige</span>`
       : html`<span class="nv-lg"><i style="background:#F4F8FC"></i>neige au sol</span><span class="nv-lg"><i style="background:#415A7A"></i>glace de mer</span><span class="nv-lg"><i style="background:#33415C"></i>terre sans neige</span><span class="nv-lg"><i class="nv-bord"></i>bord habituel de la neige</span>${moiP && rep && html`<span class="nv-lg"><i class="nv-moii"></i>${vi.nom}</span>`}`;
-    const credit = h === 'S' ? 'Crédit : NOAA/NESDIS GMASI' : 'Crédit : NOAA/NSIDC IMS';
+    const credit = enEp ? `Crédit : ECMWF (IFS)${EPd.detail && h === 'N' ? ' · DWD (ICON-D2)' : ''}` : h === 'S' ? 'Crédit : NOAA/NESDIS GMASI' : 'Crédit : NOAA/NSIDC IMS';
+    const legendeEp = html`<span class="nv-lg">Épaisseur estimée</span><${Barre}/><span class="nv-lg"><i style="background:#33415C"></i>pas de neige</span><span class="nv-lg"><i style="background:#8E9DB4"></i>calottes et glaciers</span>${h === 'N' && rep && html`<span class="nv-lg"><i class="nv-moii" style="background:#8FD3E6;box-shadow:0 0 0 1.5px #0B1A33"></i>station (mesure)</span>`}`;
     const haut = mob ? html`<section class="nv nv-m" style="margin-top:-16px">
         <div class="nv-map" style=${`height:${Hm}px`}>${carte}<div class="nv-gr"></div><div class="nv-top" ref=${topR}>${titre}${verdict}</div>
           <div class="nv-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
-        <div class="nv-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${P && P.carte && html`<p class="nv-lgm">${legende}<span class="nv-lg">${credit}</span></p>`}</div></section>`
+        <div class="nv-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${aCarte && html`<p class="nv-lgm">${enEp ? legendeEp : legende}<span class="nv-lg">${credit}</span></p>`}</div></section>`
       : html`<section class="nv nv-d" style="margin-top:-22px">
         <div class="nv-map" style=${`height:${Hm}px`}>${carte}<div class="nv-gr"></div>
           <div class="nv-top" ref=${topR}>${titre}${verdict}${sw}</div>
           <aside class="nv-pn">${fiche}</aside>
-          <div class="nv-sb">${P && P.carte ? legende : html`<span>Carte indisponible</span>`}<span class="nv-cr">${credit}</span></div></div></section>`;
+          <div class="nv-sb">${aCarte ? (enEp ? legendeEp : legende) : html`<span>Carte indisponible</span>`}<span class="nv-cr">${credit}</span></div></div></section>`;
     if (!J) return html`<main class="stp"><div class="st-in">${haut}<${StComp} q=${comprendre(J)}/></div></main>`;
 
     // ---------- près de chez toi (détail) ----------

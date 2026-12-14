@@ -21,8 +21,9 @@ def _get(url, log, timeout=90, essais=3, **kw):
     err = None
     for i in range(essais):
         try:
-            r = requests.get(url, timeout=timeout, headers=UA, **kw)
-            if r.status_code == 200: return r
+            h = {**UA, **(kw.get('headers') or {})}; k2 = {k: v for k, v in kw.items() if k != 'headers'}
+            r = requests.get(url, timeout=timeout, headers=h, **k2)
+            if r.status_code in (200, 206): return r
             err = f'HTTP {r.status_code}'
             if r.status_code in (400, 403, 404): break
         except Exception as e: err = repr(e)[:200]
@@ -315,4 +316,189 @@ def sud(SORTIE, CACHE, log, aujourdhui):
     except Exception as e: log('GMASI carte : échec', e); traceback.print_exc()
     o['etiq'] = [dict(nom=k, x=pos_sud(la, lo)[0], y=pos_sud(la, lo)[1], type=t) for k, (la, lo, t) in ETIQ_SUD.items()]
     log('hémisphère Sud :', {k: v for k, v in o.items() if k != 'etiq'})
+    return o
+
+
+# ====================================================================== épaisseur de neige (modèles) : couche colorée de la carte
+# Sources retenues après essai (outils/neige_epaisseur_test.py, comparaison aux stations et aux bulletins d'avalanche) :
+#   - partout, hémisphères Nord et Sud : ECMWF IFS 0,25° (données ouvertes, CC BY 4.0), champs sd (équivalent en eau, m) et rsn (densité, kg/m³) :
+#     épaisseur = sd × 1000 / rsn ; analyse (échéance 0) puis prévision jour par jour jusqu'à +10 jours ;
+#   - en détail sur les Alpes, le Jura, les Vosges, les Ardennes et le Massif central : DWD ICON-D2 2,2 km (données ouvertes, CC BY 4.0), champ H_SNOW
+#     (m), grille icosaédrique (cellules CLAT / CLON).
+# Ce sont des estimations de modèles, pas des mesures : la page le dit. Rien n'est extrapolé : hors du domaine d'ICON-D2, l'image détaillée est transparente.
+EP_STOPS = [(1, '#2B5C8A'), (5, '#3C86B8'), (10, '#5BB0D6'), (25, '#8FD3E6'), (50, '#CFEFF5'), (100, '#FFFFFF'), (200, '#FFE59A'), (400, '#FFB35C')]   # cm → couleur (même échelle dans neige.js)
+def _hex(h): return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
+def couleur_ep(cm):
+    """épaisseur (cm, tableau) → couleurs RGB (échelle logarithmique continue) ; < 1 cm : NaN (pas de neige)"""
+    x = np.log(np.clip(cm, 1, 400)); xs = np.log([s[0] for s in EP_STOPS]); C = np.array([_hex(s[1]) for s in EP_STOPS])
+    return np.stack([np.interp(x, xs, C[:, k]) for k in range(3)], -1)
+
+R_T2, LATS2 = 6371.228, math.radians(60.0)
+def _rho2(lat): return R_T2 * (1 + math.sin(LATS2)) * np.tan(np.pi / 4 - np.radians(np.abs(lat)) / 2)
+def _lat2(rho): return np.degrees(np.pi / 2 - 2 * np.arctan(rho / (R_T2 * (1 + math.sin(LATS2)))))
+def vue_polaire(h, n, box=(0, 0, 1, 1), nx=None, ny=None):
+    """latitudes et longitudes des pixels d'une image polaire (mêmes projections que N.webp et S.webp) ; box = fractions [x0, y0, x1, y1] du carré"""
+    nx = nx or n; ny = ny or n
+    hs = _rho2(20.0) if h == 'N' else _rho2(BORD_SUD)
+    fx = box[0] + (np.arange(nx) + .5) / nx * (box[2] - box[0]); fy = box[1] + (np.arange(ny) + .5) / ny * (box[3] - box[1])
+    X, Y = np.meshgrid(fx * 2 * hs - hs, hs - fy * 2 * hs)
+    r = np.hypot(X, Y)
+    if h == 'N': la = _lat2(r); lo = 10.0 + np.degrees(np.arctan2(X, -Y))
+    else: la = -_lat2(r); lo = LON_SUD + np.degrees(np.arctan2(X, Y))
+    return la, (lo + 180) % 360 - 180
+def frac_polaire(h, la, lo):
+    hs = _rho2(20.0) if h == 'N' else _rho2(BORD_SUD); r = _rho2(np.asarray(la)); lo = np.asarray(lo, float)
+    if h == 'N': t = np.radians(lo - 10.0); return (r * np.sin(t) + hs) / (2 * hs), (hs + r * np.cos(t)) / (2 * hs)
+    t = np.radians(lo - LON_SUD); return (r * np.sin(t) + hs) / (2 * hs), (hs - r * np.cos(t)) / (2 * hs)
+
+def _grib_msgs(b):
+    import tempfile, eccodes as ec
+    tf = tempfile.NamedTemporaryFile(delete=False, suffix='.grib2'); tf.write(b); tf.close(); out = []
+    with open(tf.name, 'rb') as fh:
+        while True:
+            g = ec.codes_new_from_file(fh, ec.CODES_PRODUCT_GRIB)
+            if g is None: break
+            try:
+                k = {x: (ec.codes_get(g, x) if ec.codes_is_defined(g, x) else None) for x in ('shortName', 'gridType', 'Ni', 'Nj', 'latitudeOfFirstGridPointInDegrees', 'longitudeOfFirstGridPointInDegrees',
+                     'latitudeOfLastGridPointInDegrees', 'iDirectionIncrementInDegrees', 'missingValue', 'bitmapPresent')}
+                v = np.asarray(ec.codes_get_values(g), float)
+                if k.get('bitmapPresent') and k.get('missingValue') is not None: v[v == k['missingValue']] = np.nan
+                v[np.abs(v) > 1e20] = np.nan; k['v'] = v; out.append(k)
+            finally: ec.codes_release(g)
+    os.remove(tf.name); return out
+
+def _ifs(log, pas):
+    """épaisseur IFS (cm) aux échéances demandées : (run, {h: (champ 2D, la0, lo0, dla, dlo)})"""
+    import requests
+    U = 'https://data.ecmwf.int/forecasts'; now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+    for k in range(0, 6):
+        d = now - dt.timedelta(hours=12 * k + 7); d = d.replace(hour=d.hour // 12 * 12, minute=0, second=0, microsecond=0)
+        u = lambda s, e, d=d: f'{U}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d}{d:%H}0000-{s}h-oper-fc.{e}'
+        r = _get(u(max(pas), 'index'), log, 60, essais=1)
+        if r is not None: break
+    else: log('IFS : aucun run complet'); return None, {}
+    log('IFS : run', d)
+    def un(s):
+        r = _get(u(s, 'index'), log, 60)
+        if r is None: return s, None
+        idx = [json.loads(l) for l in r.text.splitlines() if l.strip()]; F = {}
+        for p in ('sd', 'rsn'):
+            x = [y for y in idx if y.get('levtype') == 'sfc' and y.get('param') == p]
+            if not x: continue
+            x = x[0]; q = _get(u(s, 'grib2'), log, 120, headers={'Range': f"bytes={x['_offset']}-{x['_offset'] + x['_length'] - 1}"})
+            if q is not None: F[p] = _grib_msgs(q.content)[0]
+        if 'sd' not in F: return s, None
+        k = F['sd']; V = k['v'].reshape(k['Nj'], k['Ni'])
+        rho = F['rsn']['v'].reshape(V.shape) if 'rsn' in F else np.full(V.shape, 250.0)
+        cm = V * 1000 / np.clip(rho, 50, 600) * 100
+        dla = (k['latitudeOfLastGridPointInDegrees'] - k['latitudeOfFirstGridPointInDegrees']) / (k['Nj'] - 1)
+        # calottes et glaciers (Groenland, Antarctique…) : le modèle y plafonne le manteau à 10 m d'équivalent en eau ; ce n'est pas de la neige saisonnière
+        cm[V >= 9.0] = -1.0
+        return s, (cm, k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], dla, k['iDirectionIncrementInDegrees'])
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(6) as ex: R = dict(ex.map(un, pas))
+    return d, {s: v for s, v in R.items() if v is not None}
+
+def _echant_ifs(f, la, lo):
+    from scipy.ndimage import map_coordinates
+    cm, la0, lo0, dla, dlo = f
+    r = (la - la0) / dla; c = ((lo - lo0) % 360) / dlo
+    v = map_coordinates(np.nan_to_num(np.maximum(cm, 0)), [r, c], order=1, mode='grid-wrap')
+    g = map_coordinates((cm < 0).astype(np.float32), [r, c], order=1, mode='grid-wrap') > .5
+    v[g] = -1.0   # -1 : calotte ou glacier
+    return v
+
+def _image_ep(cm, terre, mer_glace=None):
+    from PIL import Image
+    img = np.empty(cm.shape + (3,)); img[:] = _hex('#0F2342'); img[terre] = _hex('#33415C')
+    s = terre & (cm >= 1); img[s] = couleur_ep(cm[s]); img[terre & (cm < 0)] = _hex('#8E9DB4')   # calottes et glaciers : gris bleuté, hors échelle
+    return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+
+def _graticule(im, h):
+    from PIL import Image, ImageDraw
+    n = im.size[0]; ov = Image.new('RGBA', im.size, (0, 0, 0, 0)); dg = ImageDraw.Draw(ov); hs = _rho2(20.0) if h == 'N' else _rho2(BORD_SUD); sc = n / (2 * hs); m = n / 2
+    wl = max(1, round(n / 700)); col = (200, 214, 235, 46)
+    for L in ((30, 45, 60, 75) if h == 'N' else (15, 30, 45, 60, 75)):
+        rr = float(_rho2(L)) * sc; dg.ellipse([m - rr, m - rr, m + rr, m + rr], outline=col, width=wl)
+    return Image.alpha_composite(im.convert('RGBA'), ov).convert('RGB')
+
+def _icon_d2(log):
+    """ICON-D2 : (run, lat, lon, épaisseur cm, relief m) des cellules, ou None"""
+    import re
+    base = 'https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p'
+    def liste(u):
+        r = _get(u, log, 60); return sorted(set(re.findall(r'href="([^"]+)"', r.text)) - {'../'}) if r is not None else []
+    runs = liste(f'{base}/H_SNOW/r/')
+    for run in runs[::-1][:3]:
+        f = liste(f'{base}/H_SNOW/r/{run}s/')
+        if 'PT000H00M.grib2' not in f: continue
+        def champ(p):
+            r = _get(f'{base}/{p}/r/{run}s/PT000H00M.grib2', log, 300)
+            return _grib_msgs(r.content)[0]['v'] if r is not None else None
+        H, LA, LO, Z = champ('H_SNOW'), champ('CLAT'), champ('CLON'), champ('HSURF')
+        if H is None or LA is None or LO is None or len(LA) != len(H): continue
+        if np.nanmax(np.abs(LA)) < 3.2: LA, LO = np.degrees(LA), np.degrees(LO)
+        H[(H < 0) | (H >= 9999)] = np.nan
+        from urllib.parse import unquote
+        return unquote(run).strip('/'), LA, LO, H * 100, Z
+    return None
+
+def _xyz(la, lo):
+    R = np.radians; return np.c_[np.cos(R(la)) * np.cos(R(lo)), np.cos(R(la)) * np.sin(R(lo)), np.sin(R(la))]
+
+def _verif(st, cm, z=None):
+    """écarts modèle - mesure aux stations, par tranche d'altitude"""
+    o = {}
+    for nom, lo_, hi_ in (('tout', -1e9, 1e9), ('moins de 1 000 m', -1e9, 1000), ('1 000 à 2 000 m', 1000, 2000), ('2 000 m et plus', 2000, 1e9)):
+        m = np.array([lo_ <= (s['z'] if s.get('z') is not None else -1e9) < hi_ for s in st]) & np.isfinite(cm)
+        if m.sum() < 5: continue
+        obs = np.array([s['hs'] for s in st], float)[m]; e = cm[m] - obs
+        o[nom] = dict(n=int(m.sum()), ecart_moyen=round(float(np.abs(e).mean()), 0), biais=round(float(e.mean()), 0), obs_moy=round(float(obs.mean()), 0), mod_moy=round(float(cm[m].mean()), 0))
+    return o
+
+def epaisseur(SORTIE, log, stations, garde_d2=True):
+    """images de la couche « Épaisseur » (EN*, ES*) et leur description ; stations : mesures du jour pour la comparaison"""
+    from global_land_mask import globe
+    pas = list(range(0, 241, 24))
+    run, F = _ifs(log, pas)
+    if 0 not in F: log('épaisseur : IFS indisponible'); return None
+    o = dict(src='ECMWF IFS 0,25°', run=f'{run:%Y-%m-%dT%HZ}', N={}, S={}, verif={}, detail=None)
+    ST = [s for s in (stations or []) if s.get('hs') is not None and s.get('la') is not None and (s['src'] != 'eccc' or s.get('t', '') >= (run - dt.timedelta(days=2)).strftime('%Y-%m-%d'))]
+    if ST:
+        la = np.array([s['la'] for s in ST]); lo = np.array([s['lo'] for s in ST])
+        v0 = _echant_ifs(F[0], la, lo); v0[v0 < 0] = np.nan; o['verif']['ifs'] = _verif(ST, v0)
+    for h in ('N', 'S'):
+        # vue d'ensemble 1 400 px et image agrandie 2 800 px (chargée seulement au zoom), puis une image par jour de prévision (760 px)
+        for nom, n in (('hd', 1400), ('zoom', 2800)):
+            la, lo = vue_polaire(h, n); terre = globe.is_land(np.clip(la, -89.9, 89.9), lo)
+            im = _graticule(_image_ep(_echant_ifs(F[0], la, lo), terre), h); f_ = f'E{h}_{nom}.webp'; im.save(os.path.join(SORTIE, f_), 'WEBP', quality=82 if nom == 'hd' else 78, method=6); o[h]['carte_' + nom] = f_
+        la, lo = vue_polaire(h, 760); terre = globe.is_land(np.clip(la, -89.9, 89.9), lo); o[h]['anim'] = []
+        for s in pas:
+            if s not in F: continue
+            f_ = f'E{h}_p{s:03d}.webp'; _graticule(_image_ep(_echant_ifs(F[s], la, lo), terre), h).save(os.path.join(SORTIE, f_), 'WEBP', quality=70, method=6)
+            o[h]['anim'].append(dict(f=f_, h=s, t=f'{run + dt.timedelta(hours=s):%Y-%m-%dT%HZ}'))
+        o[h]['carte'] = o[h]['anim'][0]['f'] if o[h]['anim'] else None
+    log('épaisseur : IFS', o['run'], len(o['N']['anim']), 'jours ; vérif', o['verif'].get('ifs'))
+    # détail ICON-D2 sur les Alpes et alentours : image polaire d'une partie du carré Nord, à environ 1,5 km par pixel ; transparente hors du domaine
+    if garde_d2:
+        try:
+            D2 = _icon_d2(log)
+            if D2:
+                run2, CLA, CLO, CM, Z = D2; from scipy.spatial import cKDTree; from PIL import Image
+                T = cKDTree(_xyz(CLA, CLO))
+                bla, blo = np.meshgrid(np.linspace(CLA.min(), CLA.max(), 30), np.linspace(CLO.min(), CLO.max(), 30)); fx, fy = frac_polaire('N', bla.ravel(), blo.ravel())
+                box = [float(fx.min()), float(fy.min()), float(fx.max()), float(fy.max())]; EQ = 11200
+                nx, ny = int((box[2] - box[0]) * EQ), int((box[3] - box[1]) * EQ)
+                la, lo = vue_polaire('N', 0, box, nx, ny); dist, ii = T.query(_xyz(la.ravel(), lo.ravel())); dist = dist.reshape(la.shape) * 6371; ii = ii.reshape(la.shape)
+                cm = CM[ii]; terre = globe.is_land(la, lo); dedans = dist < 2.5
+                img = np.zeros(la.shape + (4,)); img[..., :3] = _hex('#0F2342'); img[terre, :3] = _hex('#33415C'); s = terre & (np.nan_to_num(cm) >= 1); img[s, :3] = couleur_ep(cm[s])
+                img[..., 3] = np.where(dedans, 255, 0); img[terre & np.isnan(cm), 3] = 0   # hors du domaine ou sans valeur : transparent (l'image IFS reste dessous)
+                Image.fromarray(img.astype(np.uint8), 'RGBA').save(os.path.join(SORTIE, 'EN_d2.webp'), 'WEBP', quality=80, method=6)
+                o['detail'] = dict(src='DWD ICON-D2 2,2 km', run=run2, carte='EN_d2.webp', box=[round(b, 5) for b in box], taille=[nx, ny])
+                if ST:
+                    dS, jS = T.query(_xyz(np.array([s['la'] for s in ST]), np.array([s['lo'] for s in ST]))); v = CM[jS].copy(); v[dS * 6371 > 3] = np.nan
+                    o['verif']['icon_d2'] = _verif(ST, v)
+                log('épaisseur : ICON-D2', run2, nx, 'x', ny, 'px ; vérif', o['verif'].get('icon_d2'))
+        except Exception as e: log('épaisseur : ICON-D2 échec', repr(e)[:200]); traceback.print_exc()
+    o['fichiers'] = sorted({v for h in ('N', 'S') for k, v in o[h].items() if k.startswith('carte') and v} | {a['f'] for h in ('N', 'S') for a in o[h].get('anim', [])} | ({o['detail']['carte']} if o['detail'] else set()))
     return o
