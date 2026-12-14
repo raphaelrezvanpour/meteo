@@ -468,11 +468,12 @@ def epaisseur(SORTIE, log, stations, garde_d2=True):
         la = np.array([s['la'] for s in ST]); lo = np.array([s['lo'] for s in ST])
         v0 = _echant_ifs(F[0], la, lo); v0[v0 < 0] = np.nan; o['verif']['ifs'] = _verif(ST, v0)
     for h in ('N', 'S'):
-        # vue d'ensemble 1 400 px et image agrandie 2 800 px (chargée seulement au zoom), puis une image par jour de prévision (760 px)
+        # vue d'ensemble 1 400 px et image agrandie 2 800 px (chargée seulement au zoom), puis une image par jour de prévision (1 400 px, comme la vue d'ensemble :
+        # la page les mêle en continu pendant l'animation, sans perdre en netteté)
         for nom, n in (('hd', 1400), ('zoom', 2800)):
             la, lo = vue_polaire(h, n); terre = globe.is_land(np.clip(la, -89.9, 89.9), lo)
             im = _graticule(_image_ep(_echant_ifs(F[0], la, lo), terre), h); f_ = f'E{h}_{nom}.webp'; im.save(os.path.join(SORTIE, f_), 'WEBP', quality=82 if nom == 'hd' else 78, method=6); o[h]['carte_' + nom] = f_
-        la, lo = vue_polaire(h, 760); terre = globe.is_land(np.clip(la, -89.9, 89.9), lo); o[h]['anim'] = []
+        la, lo = vue_polaire(h, 1400); terre = globe.is_land(np.clip(la, -89.9, 89.9), lo); o[h]['anim'] = []
         for s in pas:
             if s not in F: continue
             f_ = f'E{h}_p{s:03d}.webp'; _graticule(_image_ep(_echant_ifs(F[s], la, lo), terre), h).save(os.path.join(SORTIE, f_), 'WEBP', quality=70, method=6)
