@@ -21,8 +21,9 @@ def _get(url, log, timeout=90, essais=3, **kw):
     err = None
     for i in range(essais):
         try:
-            r = requests.get(url, timeout=timeout, headers=UA, **kw)
-            if r.status_code == 200: return r
+            h = {**UA, **(kw.get('headers') or {})}; k2 = {k: v for k, v in kw.items() if k != 'headers'}
+            r = requests.get(url, timeout=timeout, headers=h, **k2)
+            if r.status_code in (200, 206): return r
             err = f'HTTP {r.status_code}'
             if r.status_code in (400, 403, 404): break
         except Exception as e: err = repr(e)[:200]
@@ -384,7 +385,7 @@ def _ifs(log, pas):
         for p in ('sd', 'rsn'):
             x = [y for y in idx if y.get('levtype') == 'sfc' and y.get('param') == p]
             if not x: continue
-            x = x[0]; q = _get(u(s, 'grib2'), log, 120, headers={**UA, 'Range': f"bytes={x['_offset']}-{x['_offset'] + x['_length'] - 1}"})
+            x = x[0]; q = _get(u(s, 'grib2'), log, 120, headers={'Range': f"bytes={x['_offset']}-{x['_offset'] + x['_length'] - 1}"})
             if q is not None: F[p] = _grib_msgs(q.content)[0]
         if 'sd' not in F: return s, None
         k = F['sd']; V = k['v'].reshape(k['Nj'], k['Ni'])
