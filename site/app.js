@@ -497,11 +497,17 @@ const brObs = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t,
   return b && b[6] < 1000 ? { n: b[0], vv: b[6], d: bd, t: b[5] } : null; };
 // brouillard d'après l'humidité, là où aucune station proche ne mesure la visibilité (Grenoble : ni Grenoble-CEA ni Le Versoud ne la mesurent) :
 // station à moins de 10 km (dénivelé < 150 m) à 99 % d'humidité ou plus, vent <= 2 m/s (7 km/h), relevé de moins de 90 min,
-// ET brouillard mesuré dans la région (une station de visibilité à moins de 60 km, dénivelé < 150 m, sous 1 000 m).
+// ET soit du brouillard mesuré dans la région (une station de visibilité à moins de 60 km, dénivelé < 150 m, sous 1 000 m),
+// soit de l'air sec plus haut (une station au moins 300 m au-dessus, à moins de 50 km, à 90 % d'humidité ou moins : mer de nuages, soleil au-dessus).
 // Vérifié sur les relevés horaires du 5 au 14/12 (137 stations qui mesurent humidité et visibilité, chacune prise comme un lieu sans visibilité à moins de 10 km) :
 // air saturé et calme seul -> brouillard 40 % des fois (vv < 5 km : 70 %) ; avec du brouillard mesuré à 10-60 km -> 59 % (vv < 2 km : 71 %, < 5 km : 85 %).
 // Là où AROME ne donne pas de brouillard (seul cas où la règle change l'affichage, 8-13/12, peu de cas : 32) : 19 % (comme la règle du modèle, 22 %), vv < 5 km : 34 %.
-// Le 14/12 à 9 h (humidité de 5 h) : 40 communes de 5 000 habitants ou plus en plus des 37 où la visibilité est mesurée (Grenoble et sa cuvette, sillon alpin, Beaujolais, Vannes…).
+// Air saturé et calme sous de l'air sec (5-14/12) : 62 % de brouillard (206 cas, 23 stations), contre 38 % quand l'air est saturé aussi plus haut.
+// Là où AROME ne donne pas de brouillard, 8-13/12 : brouillard mesuré dans la région 6 fois sur 32, air sec au-dessus 5 fois sur 14 (36 %).
+// Pour 10 heures de vrai brouillard : la règle du modèle en montre 5,3 (et 18,8 fausses) ; ces deux ajouts : + 0,2 vraies et + 0,8 fausses.
+// Le 14/12 vers 9 h : Grenoble (cuvette sous 1 300 m saturée, Chamrousse 1 730 m à 87 %) et Saint-Pierre-de-Chartreuse (relevé de Raph : brouillard, soleil juste au-dessus).
+// Le 14/12 vers 10 h (humidité de 9 h) : 53 communes de 5 000 habitants ou plus en plus des 19 où la visibilité mesurée voit du brouillard (30 par le brouillard
+// régional : cuvette grenobloise, Voironnais, Beaujolais, Loire ; 23 par l'air sec au-dessus : Roanne, Issoire, Chamonix, Maurienne, nord de Montpellier…).
 // Une station de visibilité à moins de 10 km qui voit à 1 000 m ou plus l'emporte (pas de brouillard d'après l'humidité).
 // Relevés : 8e valeur = humidité (%), 9e = vent moyen (m/s), si la station les mesure (outils/obs_frais.py, outils/obs_export.py).
 const brHum = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), frais = s => { const ag = now - Date.parse(s[5]); return ag > -6e5 && ag < 54e5; }, dz = (s, zr) => zr == null || s[3] == null || Math.abs(s[3] - zr) < 150;
@@ -511,6 +517,8 @@ const brHum = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t,
     if (s[7] != null && s[8] != null && d < hd) { h = s; hd = d; } }
   if (!h || !(h[7] >= 99 && h[8] <= 2)) return null; const zr = z ?? h[3];
   for (const s of OBS.s) { if (!s || s[6] == null || !(s[6] < 1000) || s[1] == null || !frais(s) || !dz(s, zr)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d < 60) return { n: h[0], u: h[7], ff: h[8], d: hd, t: h[5], r: s[0], vv: s[6], dr: d }; }
+  // ou « mer de nuages » vue par les stations : air sec (90 % ou moins) dans une station au moins 300 m plus haut à moins de 50 km (inversion : nappe sous un ciel clair)
+  if (zr != null) for (const s of OBS.s) { if (!s || s[7] == null || s[3] == null || s[3] < zr + 300 || !(s[7] <= 90) || s[1] == null || !frais(s)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d < 50) return { n: h[0], u: h[7], ff: h[8], d: hd, t: h[5], r: s[0], ur: s[7], zr: s[3], dr: d, mer: 1 }; }
   return null; };
 const releve = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), dz = z != null && z > 800 ? 150 : 250; let b = null, bd = 7;
   for (const s of OBS.s) { if (!s || s[4] == null || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd) continue; if (z != null && s[3] != null && Math.abs(s[3] - z) >= dz) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 108e5)) continue; b = s; bd = d; }
