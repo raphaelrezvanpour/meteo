@@ -657,6 +657,12 @@ const brHum = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t,
   if (!h || !(h[7] >= 99 && h[8] <= 2)) return null; const zr = z ?? h[3];
   for (const s of OBS.s) { if (!s || s[6] == null || !(s[6] < 1000) || s[1] == null || !frais(s) || !dz(s, zr)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d < 60) return { n: h[0], u: h[7], ff: h[8], d: hd, t: h[5], r: s[0], vv: s[6], dr: d }; }
   // ou « mer de nuages » vue par les stations : air sec (90 % ou moins) dans une station au moins 300 m plus haut à moins de 50 km (inversion : nappe sous un ciel clair)
+  // Une mer de nuages remplit les vallées par le bas : si une station au moins 150 m plus bas, à moins de 25 km, a un air franchement sec (moins de 85 %),
+  // la nappe ne monte pas jusqu'ici ; l'air saturé du lieu vient alors de son propre refroidissement (rosée, givre d'une nuit claire), pas d'un brouillard.
+  // Le 14/12 à 19 h 50 : Saint-Pierre-de-Chartreuse (station à 950 m : 100 %, vent nul) n'avait pas de brouillard (relevé de Raph) ; Coublevie (300 m) à 76 %.
+  // Le matin (vrai brouillard, soleil vers 1 000 m) : Coublevie, Grenoble-CEA et Montmélian entre 90 et 100 %, la règle garde le brouillard.
+  // Ne change rien là où il n'y a pas de station plus bas (plaines, fonds de vallée : Grenoble, Chambéry…) ni au brouillard mesuré dans la région (ci-dessus).
+  if (zr != null) for (const s of OBS.s) { if (!s || s[7] == null || s[3] == null || s[3] > zr - 150 || !(s[7] < 85) || s[1] == null || !frais(s)) continue; if (dkm(c.la, c.lo, s[1], s[2]) < 25) return null; }
   if (zr != null) for (const s of OBS.s) { if (!s || s[7] == null || s[3] == null || s[3] < zr + 300 || !(s[7] <= 90) || s[1] == null || !frais(s)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d < 50) return { n: h[0], u: h[7], ff: h[8], d: hd, t: h[5], r: s[0], ur: s[7], zr: s[3], dr: d, mer: 1 }; }
   return null; };
 const releve = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), dz = z != null && z > 800 ? 150 : 250; let b = null, bd = 7;
