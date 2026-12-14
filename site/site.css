@@ -1521,19 +1521,19 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7fp.pc{box-shadow:none}.t7fp.pc .t7c::after{content:'';position:absolute;left:0;right:0;bottom:13px;border-top:1px solid #E6E2DA}
 .t7fp.sec{height:24px;box-shadow:none}.t7sec{position:absolute;grid-column:2/-1;grid-row:1;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#8A93A3;z-index:1}
 /* vent : flèche et vitesse, rafales dessous ; en couleur seulement quand les rafales sont fortes */
-.t7fv .t7c{padding:5px 0;font-size:12px;font-weight:700;color:#13224A}.t7fv .nw{display:inline-flex;align-items:center}.t7fv .fl{width:11px;height:11px;margin-right:2px;color:#3E4B5A}.t7fv .nw small{display:none}.vd-b7 .t7fv .nw small{display:inline;font-size:10px;font-weight:600;color:#7A8394;margin-right:2px}
-.t7fv .t7rf{font-size:9.5px;font-weight:500;color:#7A8394;white-space:nowrap}
+.t7fv .t7c{padding:8px 0;font-size:12.5px;font-weight:700;color:#13224A}.t7fv .nw{display:inline-flex;align-items:center}.t7fv .fl{width:11px;height:11px;margin-right:2px;color:#3E4B5A}.t7fv .nw small{display:none}.vd-b7 .t7fv .nw small{display:inline;font-size:10px;font-weight:600;color:#7A8394;margin-right:2px}
+.t7fv .t7rf{font-size:9.5px;margin-top:1px;font-weight:500;color:#7A8394;white-space:nowrap}
 .t7fv .g1 .t7rf{color:#C2571F;font-weight:800}.t7fv .g2 .t7rf{color:#B3262F;font-weight:800}.t7fv .g1 .nw b{color:#C2571F}.t7fv .g2 .nw b{color:#B3262F}
 .t7fv .g1::before,.t7fv .g2::before{content:'';position:absolute;inset:3px 2px;border-radius:7px;background:#FBEADF;z-index:-1}.t7fv .g2::before{background:#F8DADB}.t7fv .t7c{z-index:0}
 /* ligne discrète : humidité, iso 0, pression, en gris */
-.t7fg .t7c{padding:2px 0;font-size:10.5px;font-weight:500;color:#6B7585;white-space:nowrap;font-variant-numeric:tabular-nums}.t7fg .t7lb{font-weight:500}.t7fg .t7lb small{display:inline;font-size:inherit}.t7fz .t7lb small{font-weight:600;color:#8A93A3}
-.t7fv+.t7fg .t7c{padding-top:6px}.t7fv+.t7fg .t7lb{padding-top:4px}.t7fz .t7c{padding-bottom:5px}.t7fz .t7nu{border-radius:0 0 7px 7px}
+.t7fg .t7c{padding:4px 0;font-size:11.5px;font-weight:500;color:#6B7585;white-space:nowrap;font-variant-numeric:tabular-nums}.t7fg .t7lb{font-weight:500}.t7fg .t7lb small{display:inline;font-size:inherit}.t7fz .t7lb small{font-weight:600;color:#8A93A3}
+.t7fv+.t7fg .t7c{padding-top:12px}.t7fv+.t7fg .t7lb{padding-top:10px}.t7fz .t7c{padding-bottom:9px}.t7fz .t7nu{border-radius:0 0 7px 7px}
 .vd-b7 .t7fr{--t7l:84px;--t7ct:23px;padding:4px 10px 8px}.vd-b7 .t7lb{font-size:11px}.vd-b7 .t7lb small{font-size:10px}
 .vd-b7 .t7fh .t7c{font-size:13px;padding-top:9px}.vd-b7 .t7fi .t7c{height:48px}.vd-b7 .t7fi img,.vd-b7 .t7fi .icv{width:40px!important;height:40px!important}
 .vd-b7 .t7ft{height:84px}.vd-b7 .t7ft.rs{height:96px}.vd-b7 .t7tp b{font-size:15px;bottom:8px}.vd-b7 .t7rs{font-size:11px}
 .vd-b7 .t7fp{height:56px}.vd-b7 .t7fp.pc{height:68px}.vd-b7 .t7fp .t7c b{font-size:12.5px}.vd-b7 .t7fp .t7c small{font-size:10.5px}.vd-b7 .t7fp .t7c>i{width:min(46%,30px)}.vd-b7 .t7sec{font-size:12px}
 .vd-b7 .t7fv .t7c{font-size:14px}.vd-b7 .t7fv .fl{width:12px;height:12px}.vd-b7 .t7fv .t7rf{font-size:11px}
-.vd-b7 .t7fg .t7c{font-size:12px}
+.vd-b7 .t7fg .t7c{font-size:12.5px;padding:5px 0}
 /* 7 jours repliés : le haut du 4e jour s'efface vers le fond (masque, donc sans bavure quel que soit le fond), un bouton déroule la suite */
 @property --t7f{syntax:'<length>';inherits:false;initial-value:0px}
 .t7suite{position:relative}
