@@ -80,6 +80,7 @@
   const quand = iso => { if (!iso) return ''; const t = Date.parse(iso), p = paris(t), a = paris(Date.now()), h = paris(Date.now() - 864e5); return p.k === a.k ? `aujourd’hui à ${hm(iso)}` : p.k === h.k ? `hier à ${hm(iso)}` : `le ${p.d} ${p.m} à ${hm(iso)}`; };
   // la valeur qui parle d'une station : hauteur (France) ; débit, sinon altitude du plan d'eau (Suisse : la hauteur y est une altitude)
   const valSt = s => s.p === 'CH' ? (ok(s.q) ? `${qf(s.q)}${NB}m³/s` : ok(s.h) ? `${dn(s.h)}${NB}m d’altitude` : '—') : ok(s.h) ? `${dn(s.h)}${NB}m` : ok(s.q) ? `${qf(s.q)}${NB}m³/s` : '—';
+  const prevOk = s => !!(s.prev && (s.prev.h || s.prev.q)) && !(s.prev.prod && Date.now() - Date.parse(s.prev.prod) > 48 * 36e5);
   const tenTxt = s => s.muet ? 'pas de mesure récente' : s.ten === 'monte' ? 'en hausse' : s.ten === 'baisse' ? 'en baisse' : s.ten === 'stable' ? 'stable' : 'tendance inconnue';
 
   const CSS = `.cr-lgr{display:flex;align-items:center;gap:8px}.cr-lgr i{display:block;width:22px;height:4px;border-radius:2px}.cr-lgr .cr-st{width:8px;height:8px;border-radius:50%;background:#fff;margin:0 7px}.cr-lgr .cr-sq{width:12px;height:10px}
@@ -167,7 +168,7 @@
   function Courbe48({ s, h0, nh, deb, mob }) {
     const [ref, W0] = useW(), W = Math.max(260, W0 || 0), H = mob ? 178 : 168, [lx, ev] = E.useLecture ? E.useLecture() : [null, {}];
     const ser = s.p === 'CH' ? ((deb ? s.qp : s.hp) || []).map(p => [Date.parse(p[0]), p[1]]) : ((deb ? s.qs : s.hs) || []).map((v, i) => [Date.parse(h0) - (nh - 1 - i) * 36e5 + 18e5, v]);
-    const pts = ser.filter(p => ok(p[1])), pv = ((s.prev || {})[deb ? 'q' : 'h'] || []).map(p => [Date.parse(p[0]), p[1], p[2], p[3]]).filter(p => ok(p[2]) || ok(p[1]));
+    const pts = ser.filter(p => ok(p[1])), tn0 = ser.filter(p => ok(p[1])).reduce((m, p) => Math.max(m, p[0]), 0), pv = prevOk(s) ? ((s.prev || {})[deb ? 'q' : 'h'] || []).map(p => [Date.parse(p[0]), p[1], p[2], p[3]]).filter(p => (ok(p[2]) || ok(p[1])) && p[0] > tn0) : [];
     if (pts.length < 2) return html`<p class="cr-p">${s.p === 'CH' ? 'Courbe en cours de constitution : la source suisse ne donne que la dernière mesure, Embellie la garde à chaque mise à jour.' : 'Pas assez de mesures sur les dernières 48 heures pour tracer la courbe.'}</p>`;
     const u = deb ? ' m³/s' : s.p === 'CH' ? ' m' : ' m', f = x => deb ? qf(x) : dn(x);
     const ch = !deb && s.p === 'FR' ? (s.ch || []).filter(c => ok(c.h)) : [];
@@ -190,7 +191,7 @@
       <circle cx=${F(X(tn))} cy=${F(Y(pts[pts.length - 1][1]))} r="4.5" fill="#E0703A" stroke="#fff" stroke-width="2"/>
       ${jours.map(([t, l]) => X(t) > pl + 14 && X(t) < W - pr - 14 && html`<line x1=${F(X(t))} x2=${F(X(t))} y1=${H - pb} y2=${H - pb + 4} stroke="#B9B2A6"/><text x=${F(X(t))} y=${H - 6} text-anchor="middle" font-size="11" fill="#5B6680">${l}</text>`)}
       ${hv && html`<circle cx=${F(X(hv.t))} cy=${F(Y(hv.v))} r="4" fill=${hv.prev ? '#E0703A' : '#2563C9'} stroke="#fff" stroke-width="2" pointer-events="none"/><${xk.Bulle} x=${X(hv.t)} W=${W} y0=${pt} y1=${H - pb} top=${pt} lignes=${[[`${hv.prev ? 'Prévu ' : ''}${paris(hv.t).j.slice(0, 3)}. ${paris(hv.t).h}${NB}h`, { c: '#5B6680', t: 12 }], [`${f(hv.v)}${u}`, { b: 1, t: 15 }], hv.prev && ok(hv.mn) && ok(hv.mx) && [`entre ${f(hv.mn)} et ${f(hv.mx)}`, { t: 12, c: '#5B6680' }]]}/>`}
-    </svg>`}${ch.length > chG.length && html`<p class="cr-ref">Crues de référence à cette station : ${ch.filter(c => !chG.includes(c)).map((c, i) => html`${i ? ' · ' : ''}${c.nom || 'crue'} : <b>${dn(c.h)} m</b>`)}</p>`}</div>`;
+    </svg>`}</div>`;
   }
 
   // la carte de la zone : départements, pays voisins, lacs et grandes rivières (Natural Earth), tronçons Vigicrues colorés, stations ; centrée sur la ville
@@ -223,10 +224,10 @@
   }
 
   // la fiche d'une station
-  function FicheStation({ s, Z, V, vigOk, vigMaj, mob, deb, setDeb, proches, setSel, lab, trProches }) {
+  function FicheStation({ s, Z, V, vigOk, vigMaj, mob, deb, setDeb, proches, setSel, lab, trProches, src }) {
     const tr = (Z.tr || []).find(t => t.c === s.tr), d = dkm(V.la, V.lo, s.la, s.lo), aQ = s.p === 'CH' ? (s.qp || []).length > 0 : (s.qs || []).some(ok), aH = s.p === 'CH' ? (s.hp || []).length > 0 : (s.hs || []).some(ok);
-    const db = deb && aQ || !aH, ch = (s.ch || []).filter(c => ok(c.h)), vieux = s.muet;
-    const pv = s.prev && (s.prev.h || s.prev.q), tp = trProches[0];
+    const db = deb && aQ || !aH, ch = (s.ch || []).filter(c => ok(c.h)).map(c => ({ ...c, nom: String(c.nom || 'Crue').replace(/\bd du\b/, 'du') })), vieux = s.muet;
+    const pv = prevOk(s), tp = trProches[0];
     const vg = s.p === 'CH' ? (ok(s.danger) ? html`<div class="cr3-vg" style=${`background:${NIVF[Math.min(4, s.danger)]};color:${DGC[s.danger]}`}><b><i></i>Danger de crue : ${s.danger} sur 5 (${DGT[s.danger]})</b><span>Degré de danger de l’Office fédéral de l’environnement (OFEV) pour cette station.</span></div>` : null)
       : !vigOk ? html`<div class="cr3-vg" style="background:#F1EEE8;color:#5B6680"><b><i></i>Vigilance crues : données indisponibles</b><span>La carte de vigilance Vigicrues n’a pas pu être lue. Nouvel essai à la prochaine mise à jour.</span></div>`
       : tr ? html`<div class="cr3-vg" style=${`background:${NIVF[tr.v]};color:${NIVP[tr.v]}`}><b><i></i>Vigilance ${NIVA[tr.v]} · ${tr.n}</b><span>${NIVT[tr.v][0].toUpperCase() + NIVT[tr.v].slice(1)} sur ce tronçon surveillé par Vigicrues${vigMaj ? ` (carte de ${hm(vigMaj)})` : ''}.</span></div>`
@@ -244,10 +245,10 @@
       ${vg}
       <div class="cr3-ev"><div class="cr3-evh"><p class="cr3-lab">${pv ? '48 heures et prévision' : 'Les dernières 48 heures'}</p>${aQ && aH && html`<span class="cr-bts"><button type="button" class="cr-bt" aria-pressed=${!db} onClick=${() => setDeb(false)}>${s.p === 'CH' ? 'Niveau' : 'Hauteur'}</button><button type="button" class="cr-bt" aria-pressed=${db} onClick=${() => setDeb(true)}>Débit</button></span>`}</div>
         <${Courbe48} s=${s} h0=${Z.h0} nh=${Z.nh} deb=${db} mob=${mob}/>
-        <p class="cr3-src">${pv ? html`Prévision Vigicrues${s.prev.prod ? ` produite ${quand(s.prev.prod)}` : ''} : trait tireté orange, fourchette en voile.` : s.vc ? 'Vigicrues ne publie pas de prévision pour cette station en ce moment (prévisions publiées seulement pour certaines stations, surtout pendant les épisodes de crue).' : s.p === 'FR' ? 'Pas de prévision publiée pour cette station.' : 'Pas de prévision publiée pour cette station dans les données ouvertes de l’OFEV.'}</p></div>
+        <p class="cr3-src">${pv ? html`Prévision Vigicrues${s.prev.prod ? ` produite ${quand(s.prev.prod)}` : ''} : trait tireté orange ; le voile est la fourchette où le niveau a 80 % de chances de se trouver.` : s.vc ? 'Vigicrues ne publie pas de prévision pour cette station en ce moment (prévisions publiées seulement pour certaines stations, surtout pendant les épisodes de crue).' : s.p === 'FR' ? 'Pas de prévision publiée pour cette station.' : 'Pas de prévision publiée pour cette station dans les données ouvertes de l’OFEV.'}</p></div>
       ${ch.length > 0 && !db && html`<p class="cr3-src"><b style="color:#13224A">Repères :</b> ${ch.map((c, i) => html`${i ? ' · ' : ''}${c.nom} : <b style="color:#C4322B">${dn(c.h)}${NB}m</b>`)}</p>`}
       ${autres.length > 0 && html`<div><p class="cr3-lab">Autres stations proches</p><ul class="cr3-ls">${autres.map(p => html`<li><button type="button" onClick=${() => setSel(p.c)}><span>${nomSt(p)}<em>à ${ent(p.d)}${NB}km${p.p === 'CH' ? ' · Suisse' : ''}</em></span><b>${valSt(p)} <span style=${`color:${TENC[p.ten] || '#5B6680'}`}>${p.muet ? '' : TENA[p.ten] || ''}</span></b></button></li>`)}</ul></div>`}
-      <p class="cr3-src">Mesures : ${s.p === 'CH' ? 'Office fédéral de l’environnement (OFEV), données ouvertes' : html`Hub’Eau Hydrométrie (SCHAPI)${s.vc ? ', Vigicrues' : ''}`}. Les hauteurs se lisent à l’échelle de chaque station : elles ne se comparent pas d’une station à l’autre.</p>
+      <p class="cr3-src">Mesures : ${s.p === 'CH' ? `Office fédéral de l’environnement (OFEV)${src && /existenz/.test(src) ? ', par le relais existenz.ch' : ', données ouvertes LINDAS'}` : html`Hub’Eau Hydrométrie (SCHAPI)${s.vc ? ', Vigicrues' : ''}`}. Les hauteurs se lisent à l’échelle de chaque station : elles ne se comparent pas d’une station à l’autre.</p>
     </div>`;
   }
 
@@ -298,18 +299,17 @@
     const Hm = mob ? Math.round(zone ? Math.min(600, Math.max(480, innerHeight * .64)) : Math.min(640, hautT + Wv * ratio * .9 + TIROIR + 30)) : Math.round(Math.min(860, Math.max(580, innerHeight - hh)));
     const CK = [['vigilance', 'Vigilance crues', VG], ['nappes', 'Nappes', N], ['restrictions', 'Restrictions d’eau', RS]].filter(x => x[2].carte), cur = CK.find(x => x[0] === ck) || CK[0] || [], C = cur[2] || {}, k = cur[0];
     let carte;
-    if (zone && Zp && S) {
-      carte = html`<${ZoneCarte} Z=${Zp} V=${V} sel=${S.c} setSel=${setSel} W=${Wv} H=${Hm} mob=${mob} proches=${ordreP} R=${mob ? 16 : 20} marge=${mob ? [hautT, 10, TIROIR + 64, 10] : [hautT - 30, pan + 20, 50, gx]}/>`;
-    } else if (zone) {
-      carte = html`<div style=${`position:absolute;inset:0;background:#0D1B2E`}></div>`;
+    if (zone && Zp) {
+      carte = html`<${ZoneCarte} Z=${Zp} V=${V} sel=${S ? S.c : null} setSel=${setSel} W=${Wv} H=${Hm} mob=${mob} proches=${ordreP} R=${mob ? 16 : 20} marge=${mob ? [hautT, 10, TIROIR + 64, 10] : [hautT - 30, pan + 20, 50, gx]}/>`;
     } else if (C.carte) {
       // la carte de France, posée dans la place laissée par le titre et la fiche
       const top = mob ? hautT - 18 : 118, bas = mob ? TIROIR + 14 : 46, wa = mob ? Wv : Wv - pan - gx, ha = Hm - top - bas, wi = Math.round(Math.min(wa, ha / ratio)), hi = Math.round(wi * ratio), li = Math.round(mob ? (Wv - wi) / 2 : gx + Math.max(0, (wa - wi) / 2) - 20);
-      const mk = k === 'vigilance' ? [...(VG.troncons || []).filter(t => ok(t.x)).slice(0, 8).map(t => ({ x: t.x, y: t.y, c: NIVL[t.niv] || NIVL[2], t: t.nom, e: NIVN[t.niv] })), ...((J.montees || []).filter(m => m.dh24 >= .2).slice(0, 3).map(m => ({ x: m.x, y: m.y, c: '#6EA6E8', t: coursEau(m), e: `+${dn(m.dh24)} m en 24 h` })))] : [];
+      const bb = J.bbox || [-5.4, 41.2, 9.8, 51.25], vx = V ? (V.lo - bb[0]) / (bb[2] - bb[0]) : -1, vy = V ? (bb[3] - V.la) / (bb[3] - bb[1]) : -1;
+      const mk = zone ? (vx > 0 && vx < 1 && vy > 0 && vy < 1 ? [{ x: vx, y: vy, c: '#FFD45A', t: V.n, e: '' }] : []) : k === 'vigilance' ? [...(VG.troncons || []).filter(t => ok(t.x)).slice(0, 8).map(t => ({ x: t.x, y: t.y, c: NIVL[t.niv] || NIVL[2], t: t.nom, e: NIVN[t.niv] })), ...((J.montees || []).filter(m => m.dh24 >= .2).slice(0, 3).map(m => ({ x: m.x, y: m.y, c: '#6EA6E8', t: coursEau(m), e: `+${dn(m.dh24)} m en 24 h` })))] : [];
       carte = html`<img src=${url(C.carte_hd || C.carte)} alt=${`Carte de France : ${String(cur[1]).toLowerCase()}`} style=${`left:${li}px;top:${top}px;width:${wi}px;height:${hi}px`}/>
         ${mk.map(m => html`<span class="cr3-mk" style=${`left:${li + m.x * wi}px;top:${top + m.y * hi}px`}><i style=${`background:${m.c}`}></i>${!mob && html`<span>${m.t} <em>${m.e}</em></span>`}</span>`)}`;
     } else carte = html`<div style="position:absolute;inset:0;background:#0D1B2E"></div>`;
-    const titre = html`<div class="cr3-ti"><h1>Crues et rivières</h1><p>${zone ? `Autour de ${V.n} · ${dateL(J.date).replace(/ \d{4}$/, '')}` : mob ? `Vigilance crues, hauteurs et débits · ${dateL(J.date).replace(/ \d{4}$/, '')}` : `Vigilance crues, hauteurs et débits des rivières · suivi du ${dateL(J.date)}`}</p></div>`;
+    const titre = html`<div class="cr3-ti"><h1>Crues et rivières</h1><p>${zone ? `Votre zone : ${V.n} · ${dateL(J.date).replace(/ \d{4}$/, '')}` : mob ? `Vigilance crues, hauteurs et débits · ${dateL(J.date).replace(/ \d{4}$/, '')}` : `Vigilance crues, hauteurs et débits des rivières · suivi du ${dateL(J.date)}`}</p></div>`;
     const verdict = html`<div class="cr3-vd"><b>${zone ? phraseZ : phraseF}</b>${pill && html`<span class="cr3-pl"><i style=${`background:${pill.c}`}></i>${pill.t}</span>`}</div>`;
     const sw = V && html`<div class="cr3-sw" role="group" aria-label="Choisir la vue"><button type="button" aria-pressed=${!!zone} onClick=${() => setVue('zone')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Ma zone<em>${V.n}</em></button><button type="button" aria-pressed=${!zone} onClick=${() => setVue('france')}>France</button></div>`;
     const lay = !zone && CK.length > 1 && html`<div class="cr3-lay" role="group" aria-label="Carte" style=${mob ? `top:${Hm - TIROIR - 52}px` : ''}>${CK.map(([x, l]) => html`<button type="button" aria-pressed=${x === k} onClick=${() => setCk(x)}>${l}</button>`)}</div>`;
@@ -317,7 +317,7 @@
     const ficheZone = () => Z == null ? html`<div class="cr3-fi"><p class="cr3-lab">Votre zone</p><p class="cr-p">Chargement des stations autour de ${V.n}…</p></div>`
       : Z.panne ? html`<div class="cr3-fi"><p class="cr3-lab">Votre zone : ${V.n}</p><div class="cr3-vide"><b>Données indisponibles</b>Les mesures des stations autour de ${V.n} ne se chargent pas pour l’instant (source ou réseau en panne). Nouvel essai à la prochaine mise à jour.</div></div>`
       : !S ? html`<div class="cr3-fi"><p class="cr3-lab">Votre zone : ${V.n}</p><div class="cr3-vide"><b>Pas de station de mesure à moins de 30${NB}km</b>${ET.hubeau && ET.hubeau.ok === false ? 'Le réseau des stations (Hub’Eau) ne répond pas en ce moment : nouvel essai à la prochaine mise à jour.' : `Embellie ne trouve aucune station de rivière en service à moins de 30 km de ${V.n}. Ce n’est pas une absence de risque : en cas de pluies fortes, suivez la vigilance météo et les consignes des autorités.`}</div><p class="cr-cov">${(J.couverture || {}).texte || ''}</p></div>`
-      : html`<${FicheStation} s=${S} Z=${Zp} V=${V} vigOk=${vigOk} vigMaj=${VG.maj} mob=${mob} deb=${deb2} setDeb=${setDeb2} proches=${ordreP.map(p => ({ ...p }))} setSel=${setSel} trProches=${trProches} lab=${S === princ ? 'La station principale de votre zone' : 'Station choisie'}/>`;
+      : html`<${FicheStation} s=${S} Z=${Zp} V=${V} vigOk=${vigOk} vigMaj=${VG.maj} mob=${mob} deb=${deb2} setDeb=${setDeb2} proches=${ordreP.map(p => ({ ...p }))} setSel=${setSel} trProches=${trProches} src=${(ET.ofev || {}).source} lab=${S === princ ? 'La station principale de votre zone' : 'Station choisie'}/>`;
     const monte = (J.montees || [])[0];
     const ficheFrance = () => html`<div class="cr3-fi"><p class="cr3-lab">En France en ce moment</p>
       ${vigOk ? html`<div class="cr3-nm"><h2>${phraseF}</h2><span>${VG.phrase || ''}</span></div>` : html`<div class="cr3-vide"><b>Vigilance crues : données indisponibles</b>Vigicrues n’a pas répondu${VG.maj ? '' : ' lors de la dernière mise à jour'}. Nouvel essai dans quelques heures. En cas de crue, suivez vigicrues.gouv.fr et les consignes des autorités.</div>`}
@@ -325,7 +325,7 @@
       ${(J.montees || []).length > 0 ? html`<div><p class="cr3-lab">Ce qui monte le plus en 24 h</p><ul class="cr3-trl">${J.montees.slice(0, 4).map(m => html`<li><span>${nomSt(m)}<span class="cr-nr"> · ${m.dep || ''}</span></span><b style="color:#2563C9;white-space:nowrap">+${dn(m.dh24)}${NB}m</b></li>`)}</ul></div>`
         : ET.hubeau && ET.hubeau.ok === false ? html`<div class="cr3-vide"><b>Mesures des stations : données indisponibles</b>Hub’Eau n’a pas répondu lors de la dernière mise à jour.</div>` : null}
       ${V ? html`<button type="button" class="xk-more" onClick=${() => setVue('zone')}>Voir les rivières autour de ${V.n}</button>` : html`<p class="cr3-src">Choisis ta ville dans la recherche du site : cette page s’ouvrira sur les rivières de ta zone.</p>`}
-      <p class="cr3-src">Vigilance : Vigicrues${VG.maj ? `, carte de ${hm(VG.maj)}` : ''}. Mesures : Hub’Eau${ET.hubeau && ok(ET.hubeau.stations) ? ` (${ent(ET.hubeau.stations)} stations)` : ''}${ET.ofev && ET.ofev.ok ? ', OFEV (Suisse)' : ''}.</p></div>`;
+      <p class="cr3-src">Vigilance : Vigicrues${VG.maj ? `, carte de ${hm(VG.maj)}` : ''}. ${ET.hubeau && ET.hubeau.ok === false ? '' : `Mesures : Hub’Eau${ET.hubeau && ET.hubeau.stations ? ` (${ent(ET.hubeau.stations)} stations)` : ''}${ET.ofev && ET.ofev.ok ? ', OFEV (Suisse)' : ''}.`}</p></div>`;
     const fiche = zone ? ficheZone() : ficheFrance();
     const legZ = html`<span class="cr3-sbl">${[[NIVL[1], 'tronçon vert'], [NIVL[2], 'jaune'], [NIVL[3], 'orange'], [NIVL[4], 'rouge']].map(([c, t]) => html`<span><i style=${`background:${c}`}></i>${t}</span>`)}<span><i style="background:#6EA6E8;width:8px;height:8px;border-radius:50%"></i>monte</span><span><i style="background:#7BD3A0;width:8px;height:8px;border-radius:50%"></i>baisse</span><span><i style="background:#C8D2E2;width:8px;height:8px;border-radius:50%"></i>stable</span><span><i style="border:1.5px solid #C8D2E2;width:6px;height:6px;border-radius:50%"></i>sans tendance</span></span>`;
     const legF = k === 'nappes' ? html`<span class="cr3-sbl">${['tres_bas', 'bas', 'normal', 'haut', 'tres_haut'].filter(x => (N.couleurs || {})[x]).map(x => html`<span><i style=${`background:${N.couleurs[x]};height:8px`}></i>${(N.libelles || {})[x] || x}</span>`)}</span>`
@@ -374,7 +374,7 @@
     const comprendre = [['Que veulent dire les couleurs de vigilance ?', 'Vert : pas de vigilance particulière. Jaune : montée des eaux rapide, sans dégâts importants attendus. Orange : crue importante, débordements possibles. Rouge : crue majeure, menace directe sur les personnes et les biens. La vigilance est donnée par tronçon de rivière : un cours d’eau qui n’a pas de tronçon n’est pas surveillé par Vigicrues, ce qui ne veut pas dire qu’il ne peut pas déborder.'],
       ['Comment est calculée la tendance ?', 'On compare la dernière hauteur mesurée à celle d’il y a 6 heures : « en hausse » à partir de +3 cm, « en baisse » à partir de −3 cm, « stable » entre les deux. Une station qui n’a rien envoyé depuis plus de 6 heures est marquée « pas de mesure récente ».'],
       ['Pourquoi une hauteur peut-elle être négative ?', 'La hauteur se lit à l’échelle propre à chaque station, dont le zéro est fixé localement : elle peut être négative, et on ne compare pas deux stations entre elles. Le débit, en mètres cubes par seconde, se compare au débit habituel du même mois. En Suisse, l’Office fédéral de l’environnement donne le niveau en altitude du plan d’eau.'],
-      ['D’où viennent les prévisions ?', 'Vigicrues publie des prévisions de hauteur et de débit pour ses stations de prévision, surtout pendant les épisodes de crue, avec une fourchette. Embellie les montre telles quelles, sans rien calculer : quand il n’y en a pas, rien n’est affiché.'],
+      ['D’où viennent les prévisions ?', 'Vigicrues publie des prévisions de hauteur et de débit pour ses stations de prévision, surtout pendant les épisodes de crue, avec une fourchette où le niveau a 80 % de chances de se trouver. Embellie les montre telles quelles, avec leur heure de production, sans rien calculer ; une prévision de plus de 48 heures n’est plus montrée. Quand il n’y en a pas, rien n’est affiché.'],
       ['Qu’est-ce qu’une nappe basse ?', 'On compare le niveau du jour à celui des mêmes mois depuis 1990, avec une station de longue durée par département : « bas » ou « très bas » veut dire que le niveau fait partie des plus bas observés à cette saison.'],
       ['Quelles zones sont couvertes ?', (J.couverture || {}).texte || 'France métropolitaine (Vigicrues, Hub’Eau).'],
       ['Qui fait foi en cas de crue ?', 'La vigilance officielle est celle de vigicrues.gouv.fr, et les consignes sont celles des préfectures et des mairies. En Suisse, les dangers naturels sont publiés par la Confédération (natural-hazards.ch). Embellie résume ces données sans les remplacer.'],

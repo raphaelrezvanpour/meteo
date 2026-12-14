@@ -800,6 +800,12 @@ def tendance(a, pas=6):
     i1 = idx[-1]; i0 = next((i for i in reversed(idx) if i <= i1 - pas), None)
     if i0 is None or i1 - i0 > pas + 3: return None
     return round(a[i1] - a[i0], 3)
+def oscillations(a, heures=24, bruit=.02):
+    """nombre de demi-tours de la hauteur sur les dernières heures (marée, éclusées des barrages : 2 à 4 par jour ; vraie montée : 0 ou 1)"""
+    v = [x for x in (a or [])[-heures:] if x is not None]
+    d = [b - a_ for a_, b in zip(v, v[1:]) if abs(b - a_) > bruit]
+    return sum(1 for x, y in zip(d, d[1:]) if (x > 0) != (y > 0))
+MARIN = re.compile(r'oc[ée]an|\bmer\b|mar[ée]graphe|estuaire|gironde|\bport\b|pertuis|barrage de|retenue|\blac\b', re.I)   # marégraphes, retenues et lacs : hors du classement des montées
 def mot_tendance(dh, dq_rel=None):
     if dh is None and dq_rel is None: return None
     if dh is not None:
@@ -825,7 +831,7 @@ def tuiles(ST, SER, CH, SCH, F, PREV, RAT, vig, deps):
         f = F.get(code) or {}; tr = RAT.get(code); T = niv_tr.get(tr)
         x = dict(c=code, n=s['n'], r=s.get('r'), l=s.get('l'), la=s['la'], lo=s['lo'], p='FR', dep=s.get('dep'),
                  h=e.get('hv'), q=e.get('qv'), t=tdern, muet=muet or None,
-                 dh6=dh6, dh24=dh24, ten=None if muet else mot_tendance(dh6, dqr),
+                 dh6=dh6, dh24=dh24, ten=None if muet else mot_tendance(dh6, dqr), osc=oscillations(h) or None, marin=bool(MARIN.search(s['n'] or '')) or None,
                  hs=hq(h), qs=hq(q), tr=tr, niv=T['niv'] if T else None, vc=f.get('vc') or None, ch=f.get('ch') or None, prev=PREV.get(code))
         par.setdefault((math.floor(s['la']), math.floor(s['lo'])), []).append(x)
         if not muet and dh24 is not None: resume.append(x)
@@ -950,7 +956,9 @@ def main():
     J['rivieres'] = riv or None
     # le réseau : rivières qui montent le plus (toutes stations françaises suivies), état des sources, zones couvertes
     resume, zones = res
-    fr_ = [x for x in resume if x['p'] == 'FR' and x.get('h') is not None and x.get('dh24') is not None]
+    # stations qui montent le plus : sans les marégraphes ni les stations qui font des allers-retours (marée, éclusées des barrages) : au plus 1 demi-tour en 24 h
+    fr_ = [x for x in resume if x['p'] == 'FR' and x.get('h') is not None and x.get('dh24') is not None and not x.get('marin') and (x.get('osc') or 0) <= 1 and (x.get('dh6') or 0) >= 0]
+    vus = set(); fr_ = [x for x in sorted(fr_, key=lambda x: -x['dh24']) if not ((x.get('r'), x.get('l')) in vus or vus.add((x.get('r'), x.get('l'))))]   # une station par rivière et par commune
     J['montees'] = [dict(c=x['c'], n=x['n'], r=x.get('r'), l=x.get('l'), la=x['la'], lo=x['lo'], x=frac(x['lo'], x['la'])[0], y=frac(x['lo'], x['la'])[1], h=x['h'], q=x.get('q'),
                          dh24=x['dh24'], dh6=x.get('dh6'), ten=x.get('ten'), niv=x.get('niv'), dep=x.get('dep'))
                     for x in sorted(fr_, key=lambda x: -x['dh24'])[:12] if x['dh24'] > 0 and LON0 <= x['lo'] <= LON1 and LAT0 <= x['la'] <= LAT1] if fr_ else None
