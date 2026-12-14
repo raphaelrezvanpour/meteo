@@ -662,7 +662,7 @@ function BasFR({ setL, mob }) { const ref = useRef(null), [u, setU] = useState(n
     if (!el || !('IntersectionObserver' in window)) { go(); return; } const ob = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { go(); ob.disconnect(); } }, { rootMargin: '600px 0px' }); ob.observe(el); return () => ob.disconnect(); }, []);
   return html`<section class=${'bx bx2 acc-bas ' + (mob ? 'bx-m' : 'bx-d')} ref=${ref} aria-label="Cartes météo et pages de suivi"><div class="ba-h bx-h2"><h2>Cartes météo</h2></div>
     <div class="bx-pg">${[['Pluie et radar', 'ciel', 'pluie'], ['Vent', 'vent', 'vent'], ['Températures', 'temp', 'temp']].map(([t, l, n]) => html`<a class="bx-ph" href="#carte" onClick=${() => setL(l)}><${VgImg} n=${n}/><span><b>${t}</b></span></a>`)}<a class="bx-ph" href="#modeles"><${VgImg} n="modeles"/><span><b>Cartes des modèles</b></span></a></div>
-    ${u ? html`<${Ailleurs} u=${u} mob=${mob} img ids=${UNE_ORDRE} titre="À suivre ces jours-ci" n=${mob ? 4 : 6}/>` : html`<div class="bx-ail acc-att" aria-hidden="true"/>`}</section>`; }
+    ${u ? html`<${Ailleurs} u=${u} mob=${mob} img ids=${UNE_ORDRE} titre="À suivre" n=${mob ? 4 : 6}/>` : html`<div class="bx-ail acc-att" aria-hidden="true"/>`}</section>`; }
 function Accueil({ pick, geo, mob, t, setT, setL }) {
   const v = ACCV, ciel = v !== 'C';
   htmPreact.useLayoutEffect(() => { const k = ciel ? [mob ? 'cielm' : 'cield'] : []; document.body.classList.add(...k, 'accb'); return () => document.body.classList.remove(...k, 'accb'); }, [mob, ciel]);
@@ -1422,7 +1422,7 @@ const uneDatee = (t, d, passe, now = Date.now()) => { if (!t || !/^\d{4}-\d\d-\d
   const hier = d === new Date(Date.parse(oj + 'T12:00Z') - 864e5).toISOString().slice(0, 10), jd = (+d.slice(8) === 1 ? '1er' : +d.slice(8)) + ' ' + MOIS_L[+d.slice(5, 7) - 1];
   return passe ? (hier ? 'Hier, ' : 'Le ' + jd + ', ') + passe : t + (hier ? ' (données d’hier)' : ' (données du ' + jd + ')'); };
 const UNE_DE = (id, j) => { try { if ((id === 'cyclones' || id === 'feux') && j.maj && Date.now() - Date.parse(j.maj) > 18 * 36e5) return null; const t = id === 'banquise' ? j.poles.N.une : id === 'neige' ? j.hemis.N.une : id === 'marees' || id === 'ciel' ? j.titre : j.une && j.une.titre;
-  return UNE_DATEE[id] ? uneDatee(t, ...UNE_DATEE[id](j)) : t; } catch { return null; } };
+  return t; } catch { return null; } };
 const UNE_ORDRE = ['crues', 'feux', 'cyclones', 'seismes', 'oceans', 'vagues', 'marees', 'banquise', 'neige', 'aurores', 'ciel', 'pollens', 'sable', 'planete'];
 /* jour.json des pages de suivi : UNE copie par page, partagée par la page elle-même, les nouvelles de l'accueil et le bas de la page ville
    (même fichier, même instant : la une ne peut plus dire « aucun cyclone » quand la page en montre trois). Relu au bout de 10 min, et à chaque
@@ -1452,7 +1452,7 @@ function BasAccueil({ setL, mob }) {
     if (!('IntersectionObserver' in window)) { go(); return; } const ob = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { go(); ob.disconnect(); } }, { rootMargin: '600px 0px' }); ob.observe(el); return () => ob.disconnect(); }, []);
   const cartes = CARTES_M.filter(c => PHOTO_C[c[0]]).map(([k, t, h, l]) => html`<a class="ba-c" href=${h} onClick=${() => l && setL(l)}><span class="ba-ci"><${Photo} id=${PHOTO_C[k]} w=${mob ? 160 : 260} h=${mob ? 160 : 160} cls="ba-ph"/><i>${SVG_I(k, mob ? 18 : 16, '#fff')}</i></span><span>${t}</span></a>`);
   const items = u ? UNE_ORDRE.filter(id => u[id]).map(id => { const v = SV_INFO[id]; return html`<a class="ba-s" href=${'#' + id}><span class="ba-pf"><${Photo} id=${id} w=${mob ? 520 : 440} h=${mob ? 280 : 250} cls="ba-ph"/></span><span class="ba-st" style=${`color:${v.col}`}>${SVG_I(v.k, 17, v.col)}${v.t}</span><span class="ba-sx">${u[id]}</span></a>`; }) : [];
-  const suivre = html`<div class="ba-h"><h2>À suivre ces jours-ci</h2>${mob ? html`<button type="button" class="ba-tout" onClick=${() => window.dispatchEvent(new CustomEvent('emb-menu', { detail: 'suivis' }))}>Tout voir</button>` : html`<span class="ba-mu">${items.length || ''}${items.length ? ' pages de suivi, mises à jour chaque jour' : ''}</span>`}</div>
+  const suivre = html`<div class="ba-h"><h2>À suivre</h2>${mob ? html`<button type="button" class="ba-tout" onClick=${() => window.dispatchEvent(new CustomEvent('emb-menu', { detail: 'suivis' }))}>Tout voir</button>` : html`<span class="ba-mu">${items.length || ''}${items.length ? ' pages de suivi, mises à jour chaque jour' : ''}</span>`}</div>
     ${items.length ? html`<div class="ba-g">${items}</div>` : html`<div class="ba-g ba-vide" aria-hidden="true"></div>`}`;
   return html`<section class=${'ba' + (mob ? ' ba-m' : ' ba-d')} ref=${ref} aria-label="Cartes météo et pages de suivi">
     ${mob ? html`<h2>Cartes météo</h2><div class="ba-cs">${cartes}</div>${suivre}` : html`${suivre}<div class="ba-cs"><b>Cartes météo</b>${cartes}</div>`}</section>`;
@@ -1493,7 +1493,7 @@ function useAutour(c, ref) { const [J, setJ] = useState(null);
   return J; }
 const Calme = ({ L }) => L.length ? html`<p class="bx-calme"><span class="bx-ok">${SVG_I('alerte', 15, '#1B7F45')}Rien à signaler</span>${L.map(([id, t, x], i) => html`${i ? ' · ' : ' '}<a href=${'#' + id}>${t}</a> <span class="mu">(${x})</span>`)}</p>` : null;
 // n : nombre de nouvelles montrées (sur ordinateur, la colonne de droite en montre autant que la place le permet)
-const Ailleurs = ({ u, mob, img, n, ids = LOIN, titre = 'Ailleurs ces jours-ci' }) => { const L = ids.filter(id => u && u[id] && SV_INFO[id]).slice(0, n != null ? n : mob ? 4 : 6); return L.length ? html`<div class="bx-ail"><div class="ba-h"><h2>${titre}</h2><button type="button" class="ba-tout" onClick=${() => window.dispatchEvent(new CustomEvent('emb-menu', { detail: 'suivis' }))}>Toutes les pages de suivi</button></div>
+const Ailleurs = ({ u, mob, img, n, ids = LOIN, titre = 'Ailleurs' }) => { const L = ids.filter(id => u && u[id] && SV_INFO[id]).slice(0, n != null ? n : mob ? 4 : 6); return L.length ? html`<div class="bx-ail"><div class="ba-h"><h2>${titre}</h2><button type="button" class="ba-tout" onClick=${() => window.dispatchEvent(new CustomEvent('emb-menu', { detail: 'suivis' }))}>Toutes les pages de suivi</button></div>
   <div class="bx-al">${L.map(id => { const v = SV_INFO[id]; return html`<a href=${'#' + id}>${img ? html`<span class="bx-mi"><${Photo} id=${id} cls="ba-ph"/></span>` : html`<span class="bx-ic" style=${`background:${v.col}17`}>${SVG_I(v.k, 17, v.col)}</span>`}<span><b style=${`color:${v.col}`}>${v.t}</b><span>${u[id]}</span></span></a>`; })}</div></div>` : null; };
 // (2) vraies cartes : la carte du jour de chaque suivi, avec un point là où tu es ; photos gardées pour les cartes météo, mais avec l'info du moment
 const Vign = ({ src, b, c, r }) => { const p = b && c && c.la != null ? [(c.lo - b[0]) / (b[2] - b[0]), (b[3] - c.la) / (b[3] - b[1])] : null;
