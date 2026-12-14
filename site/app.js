@@ -1491,7 +1491,7 @@ function HeuresV({ S, c, t, setT, grand }) {
         ${pts.map((p, i) => html`<circle cx=${p[0]} cy=${p[1]} r="3" fill="#fff" stroke="url(#vmtg)" stroke-width="2"/><text x=${p[0]} y=${p[1] - 9} text-anchor="middle" font-size="14" font-weight="700" fill="#13224A">${fr(S.t[ks[i]])}°</text>`)}</svg>
       <div class="vm-row vm-pl" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${pl.map(([r, ne]) => html`<span>${r >= .1 && html`<b class=${ne ? 'ne' : ''}>${fr(Math.round(r * 10) / 10)}</b>`}<i class=${ne ? 'ne' : ''} style=${`height:${r >= .1 ? Math.max(3, Math.round(4 + 24 * Math.min(1, r / rmax))) : 2}px;${r >= .1 ? '' : 'background:#E3E8EF'}`}/></span>`)}</div>
       ${pp && ks.some(k => S.pp[k] != null && S.pp[k] >= 10 && Math.round(S.pp[k] / 10) * 10 <= 80) && html`<div class="vm-row vm-pp" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => { const p = S.pp[k]; return html`<span>${p == null || p < 10 || Math.round(p / 10) * 10 > 80 ? '' : html`<b class=${p >= 60 ? 'p3' : p >= 30 ? 'p2' : 'p1'}>${Math.round(p / 10) * 10}${NB}%</b>`}</span>`; })}</div>`}
-      <div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">raf.</i>${S.g[k]}</b>` : html`<small><i class="rafl">raf.</i>${S.g[k]}</small>`}</span>`)}</div>
+      <div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">RAF</i>${S.g[k]}</b>` : html`<small><i class="rafl">RAF</i>${S.g[k]}</small>`}</span>`)}</div>
     </div></div></div>
     <p class="vm-leg"><span>Pluie (mm)${pp ? ' · risque (%)' : ''} · vent et <b>rafales</b> (km/h)${DH < N ? ` · toutes les 3 h au-delà de ${titre(DH)}` : ''}</span>${!grand && html`<span>Faites glisser →</span>`}</p>
     </section>`;
@@ -1538,10 +1538,7 @@ const ECP = [[.1, '#D7E9FC'], [.4, '#A9D0F8'], [1, '#6FAEF2'], [2.5, '#3A86E4'],
 const ECV = [[5, '#E4F4DF'], [20, '#BFE7B0'], [35, '#E6EC85'], [50, '#F8CF5E'], [65, '#F4A04F'], [80, '#E8664A'], [100, '#C33A4E']];
 const fonce = c => { const x = c.match(/\w\w/g).map(h => parseInt(h, 16)); return .299 * x[0] + .587 * x[1] + .114 * x[2] < 140; };
 const C7 = c => `background:${c};color:${fonce(c) ? '#fff' : '#13224A'}`;
-// luminance relative (WCAG) : le texte d'une case de pluie est blanc ou encre foncée, celui qui contraste le mieux (bascule à 0,2, où les deux se valent ;
-// au moins 4,2:1 sur toute l'échelle, 3:1 avant)
-const lumR = c => { const v = c.match(/\w\w/g).map(h => { const x = parseInt(h, 16) / 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
-const C7p = o => { if (!(o.R >= .2)) return ''; const i = o.R / Math.max(1, o.st), c = o.vg ? '#F2A3C8' : ech7(o.ne ? ECN : ECP, i), L = lumR(c); return `background:${c};color:${L < .2 ? '#fff' : o.ne ? '#1E0A55' : o.vg ? '#5E0E34' : '#0A1633'}`; };
+const C7p = o => { if (!(o.R >= .2)) return ''; const i = o.R / Math.max(1, o.st), c = o.vg ? '#F2A3C8' : ech7(o.ne ? ECN : ECP, i); return `background:${c};color:${fonce(c) ? '#fff' : o.ne ? '#3A12A6' : o.vg ? '#7E1446' : '#0F3F8C'}`; };
 // iso 0 toujours en mètres, arrondi aux 50 m ; teinte discrète, plus violette quand il est bas (neige possible bas)
 const z07 = z => z == null ? '–' : z < 50 ? 'sol' : NBm(Math.round(z / 50) * 50) + NB + 'm';
 const C7z = z => z == null ? '' : `background:${z < 500 ? '#D9CCF6' : z < 1000 ? '#E3DBF8' : z < 1500 ? '#E6EAF7' : z < 2500 ? '#EDF1F5' : '#F5F2EA'}`;
