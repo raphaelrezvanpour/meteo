@@ -1487,57 +1487,37 @@ body:not(.cielm) .vm-mb{color:var(--k);filter:none}
 .nd-lg{margin:6px 8px 2px;padding-top:8px;border-top:1px solid #F0ECE5;font-size:12.5px;color:#5B6680}
 body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:0;color:#5B6680;font-weight:500;font-size:12.5px;background:none;box-shadow:none;text-decoration:underline}
 
-/* ---------- les 7 prochains jours : un tableau par jour, de haut en bas (toutes les 3 h, puis 6 h) ----------
-   Épuré : la température en ruban de couleur continu, la pluie en barre, le reste en texte (couleur seulement quand il le faut) */
+/* ---------- les 7 prochains jours : un tableau par jour, de haut en bas (toutes les 3 h, puis 6 h), cases colorées selon la valeur ---------- */
 .t7{color:#13224A}.t7 .mu{color:#5D6578}
 .t7f{display:inline-flex;gap:3px;align-items:center;font-size:10.5px;font-weight:500;color:#5D6578}.t7f i{width:6px;height:6px;border-radius:50%}
 .t7p6{font-size:10.5px;font-weight:600;color:#8A6A2E;background:#F6EBD3;border-radius:4px;padding:0 5px}
 .t7leg{margin:8px 0 0;font-size:11px;line-height:1.4;color:#5D6578}
-/* en-tête d'un jour : grand picto, date et fiabilité, phrase, petite courbe de température, mini / maxi en pastilles de couleur et cumul */
+/* en-tête d'un jour : date, phrase, petite courbe de température, mini / maxi et cumul */
 .t7jh{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:2px 10px;padding:9px 10px;background:#F3F0EA;color:#13224A;text-decoration:none}
 .t7jd{display:flex;align-items:baseline;gap:8px;white-space:nowrap;min-width:0;overflow:hidden}.t7jd b{font-size:14px;font-weight:800}.t7jx{grid-column:1;grid-row:2;font-size:12px;color:#3E4B5A;line-height:1.3}
 .t7cb{grid-column:2;grid-row:1/3;width:72px;height:30px}.t7p6{white-space:nowrap}
 .t7jm{grid-column:3;grid-row:1/3;font-size:13px;text-align:right;line-height:1.3;white-space:nowrap}.t7jm .qp{color:#1F6FD1}.t7jm .qn{color:#6B4FD6}
-.t7jh2{grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:10px;padding:8px 10px 8px 8px}
-.t7jh2 .t7ji{grid-column:1;grid-row:1/3;display:flex;align-items:center;justify-content:center;min-width:40px;height:40px}.t7ji img{width:40px;height:40px}
-.t7jh2 .t7jd{grid-column:2;align-self:end}.t7jh2 .t7jd b{font-size:15px}.t7jh2 .t7jx{grid-column:2;align-self:start}
-.t7jh2 .t7cb{grid-column:3}.t7jh2 .t7jm{grid-column:4;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:12.5px}
-.t7mm{display:flex;gap:4px}.t7pt{min-width:34px;padding:2px 6px;border-radius:6px;font-size:13.5px;font-weight:800;line-height:1.2;text-align:center;font-variant-numeric:tabular-nums}
 .t7d{margin-top:12px;border:1px solid #E6E2DA;border-radius:11px;background:#fff;overflow:hidden}
 /* lignes et cases */
-.t7tab{display:flex;flex-direction:column;padding-bottom:6px}
-.t7r{display:grid;grid-template-columns:32px 30px 48px minmax(0,1fr) 60px 52px 44px;align-items:stretch;min-height:40px;column-gap:4px;padding:0 4px 0 3px}
-.t7r>span{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;min-width:0}
-.t7r.t7nu{background:#EEF1F7}
-.t7hd{min-height:26px;font-size:10px;font-weight:700;color:#5D6578;border-bottom:1px solid #EFEBE4;padding-top:2px}
+.t7tab{display:flex;flex-direction:column;padding-bottom:2px}
+.t7r{display:grid;grid-template-columns:34px 30px minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.3fr) 52px 38px;align-items:stretch;min-height:38px;column-gap:2px;padding:0 3px}
+.t7r>span{display:flex;flex-direction:column;align-items:center;justify-content:center;margin:2px 0;border-radius:6px;line-height:1.15;min-width:0}
+.t7r:not(.t7hd):nth-child(even){background:#FAF9F6}.t7r.t7nu{background:#EEF1F7}.t7r.t7nu:nth-child(even){background:#E9EDF5}
+.t7hd{min-height:26px;font-size:10px;font-weight:700;color:#5D6578;border-bottom:1px solid #EFEBE4;padding-top:2px}.t7hd>span{margin:0}
 .t7hu{display:none!important}
-.t7n{align-items:flex-start!important;padding-left:4px;font-size:12px;font-weight:700;color:#3E4B5A;white-space:nowrap}
+.t7n{align-items:flex-start!important;padding-left:5px;font-size:12px;font-weight:700;color:#3E4B5A;white-space:nowrap}
 .t7i img{width:28px;height:28px}
-/* température : un ruban vertical continu, la couleur glisse d'une ligne à l'autre (dégradé calculé dans app.js) */
-.t7t{white-space:nowrap}.t7t b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}.t7t small{font-size:9.5px;font-weight:600;opacity:.85}
-.t7r:nth-child(2) .t7t{border-radius:8px 8px 0 0}.t7r:last-child .t7t{border-radius:0 0 8px 8px}.t7r:nth-child(2):last-child .t7t{border-radius:8px}
-/* pluie : barre proportionnelle aux mm (bleu ; neige lavande ; pluie verglaçante rose), plus pâle quand le risque est faible, rien quand il fait sec */
-.t7p{align-items:flex-start!important;gap:3px;padding-left:2px}
-.t7pb{display:block;order:2;height:7px;width:calc(var(--p) * 100%);min-width:8px;border-radius:3px;background:#3A86E4}
-.t7pn .t7pb{background:#9C7BFF}.t7pv .t7pb{background:#E37BAE}
-.t7hd>.t7ph{align-items:flex-start;padding-left:2px}
-.t7pl{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 5px;white-space:nowrap}.t7pl b{font-size:12.5px;font-weight:800;color:#1F5FC4}.t7pn .t7pl b{color:#5B3FC4}.t7pv .t7pl b{color:#9B2C66}
-.t7pl small{font-size:10px;font-weight:600;color:#5D6578}.t7pp .t7pl b{color:#4F7BC4}
-.t7pr{font-size:10.5px;color:#8A93A3}
-/* vent : texte simple, orange dès 40 km/h de rafales, rouge dès 70 */
-.t7v,.t7vg{font-size:12.5px;font-weight:700;color:#13224A}.t7v .fl,.t7vg .fl{width:12px;height:12px;margin-right:1px;color:inherit}.t7v small,.t7vg small{font-size:9.5px;font-weight:600;margin-right:3px;color:#5D6578}.t7vg .t7rf{font-size:10px;font-weight:500;margin:1px 0 0;color:#5D6578}
-.t7vg.t7v1,.t7vg.t7v1 small{color:#C25E12}.t7vg.t7v1 .t7rf{font-weight:700}.t7vg.t7v2,.t7vg.t7v2 small{color:#C42B2B}.t7vg.t7v2 .t7rf{font-weight:800}
+.t7t b{font-size:13.5px;font-weight:800}.t7t small{font-size:9.5px;font-weight:600;opacity:.85;white-space:nowrap}
+.t7p b{font-size:12.5px;font-weight:800}.t7p i{font-style:normal;color:#B6BDC8}.t7p small{font-size:9.5px;font-weight:700;opacity:.8}
+.t7v,.t7vg{font-size:12.5px;font-weight:700}.t7v .fl,.t7vg .fl{width:12px;height:12px;margin-right:1px;color:inherit}.t7v small,.t7vg small{font-size:9.5px;font-weight:700;margin-right:3px;opacity:.85}.t7vg .t7rf{font-size:10px;font-weight:600;margin:1px 0 0;opacity:.9}
 .t7dk{display:none!important}   /* vent et rafales réunis dans une case, sur ordinateur comme sur téléphone (choix de Raph) */
 .t7g b{font-size:12px;font-weight:700}
-/* humidité, iso 0, pression : texte gris discret */
-.t7h,.t7z,.t7m{font-size:11px;font-weight:500;color:#6B7385;white-space:nowrap;font-variant-numeric:tabular-nums}
+.t7h{font-size:11.5px;color:#5D6578}.t7z,.t7m{font-size:11px;font-weight:700;color:#3E4B5A;white-space:nowrap}
 .t7z small{font-size:9px;font-weight:700;color:#B4532A;letter-spacing:.01em}   /* « inversion » : il gèle ici, plus doux au-dessus */
 .vd-b7 .t7jh{padding:10px 14px}.vd-b7 .t7jd b{font-size:15px}.vd-b7 .t7jx{font-size:13px}.vd-b7 .t7jm{font-size:14px}.vd-b7 .t7cb{width:120px}
-.vd-b7 .t7jh2{padding:10px 16px 10px 12px;column-gap:14px}.vd-b7 .t7ji{min-width:48px;height:48px}.vd-b7 .t7ji img{width:48px;height:48px}.vd-b7 .t7jh2 .t7jd b{font-size:16.5px}.vd-b7 .t7jh2 .t7jm{font-size:13.5px}.vd-b7 .t7pt{min-width:40px;font-size:15px;padding:3px 8px}
-.vd-b7 .t7r{min-height:46px;grid-template-columns:58px 44px 72px minmax(0,1.5fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,.8fr);column-gap:8px;padding:0 10px 0 6px}
+.vd-b7 .t7r{min-height:46px;grid-template-columns:58px 44px minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr);column-gap:4px;padding:0 6px}
 .vd-b7 .t7hu{display:flex!important}.vd-b7 .t7i img{width:32px;height:32px}
-.vd-b7 .t7n{padding-left:8px;font-size:13px}.vd-b7 .t7hd{font-size:11.5px}.vd-b7 .t7t b{font-size:15.5px}.vd-b7 .t7t small{font-size:10.5px}.vd-b7 .t7pl b,.vd-b7 .t7v{font-size:13.5px}.vd-b7 .t7g b{font-size:13px}.vd-b7 .t7h,.vd-b7 .t7z,.vd-b7 .t7m{font-size:13px}.vd-b7 .t7leg{font-size:12px}
-.vd-b7 .t7p{flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px}.vd-b7 .t7pb{order:0;flex:none;height:10px;border-radius:3px;min-width:10px;width:calc(var(--p) * (100% - 96px))}.vd-b7 .t7pl small{font-size:11px}.vd-b7 .t7pr{font-size:12px}
+.vd-b7 .t7n{padding-left:8px;font-size:13px}.vd-b7 .t7hd{font-size:11.5px}.vd-b7 .t7t b{font-size:15px}.vd-b7 .t7t small{font-size:10.5px}.vd-b7 .t7p b,.vd-b7 .t7v{font-size:13.5px}.vd-b7 .t7g b{font-size:13px}.vd-b7 .t7h,.vd-b7 .t7z,.vd-b7 .t7m{font-size:13px}.vd-b7 .t7leg{font-size:12px}
 .t7tab:not(.hu) .t7hu{visibility:hidden}
 /* 7 jours repliés : le haut du 4e jour s'efface vers le fond (masque, donc sans bavure quel que soit le fond), un bouton déroule la suite */
 @property --t7f{syntax:'<length>';inherits:false;initial-value:0px}
