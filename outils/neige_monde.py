@@ -392,6 +392,8 @@ def _ifs(log, pas):
         rho = F['rsn']['v'].reshape(V.shape) if 'rsn' in F else np.full(V.shape, 250.0)
         cm = V * 1000 / np.clip(rho, 50, 600) * 100
         dla = (k['latitudeOfLastGridPointInDegrees'] - k['latitudeOfFirstGridPointInDegrees']) / (k['Nj'] - 1)
+        # calottes et glaciers (Groenland, Antarctique…) : le modèle y plafonne le manteau à 10 m d'équivalent en eau ; ce n'est pas de la neige saisonnière
+        cm[V >= 9.0] = -1.0
         return s, (cm, k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], dla, k['iDirectionIncrementInDegrees'])
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(6) as ex: R = dict(ex.map(un, pas))
@@ -401,12 +403,15 @@ def _echant_ifs(f, la, lo):
     from scipy.ndimage import map_coordinates
     cm, la0, lo0, dla, dlo = f
     r = (la - la0) / dla; c = ((lo - lo0) % 360) / dlo
-    return map_coordinates(np.nan_to_num(cm), [r, c], order=1, mode='grid-wrap')
+    v = map_coordinates(np.nan_to_num(np.maximum(cm, 0)), [r, c], order=1, mode='grid-wrap')
+    g = map_coordinates((cm < 0).astype(np.float32), [r, c], order=1, mode='grid-wrap') > .5
+    v[g] = -1.0   # -1 : calotte ou glacier
+    return v
 
 def _image_ep(cm, terre, mer_glace=None):
     from PIL import Image
     img = np.empty(cm.shape + (3,)); img[:] = _hex('#0F2342'); img[terre] = _hex('#33415C')
-    s = terre & (cm >= 1); img[s] = couleur_ep(cm[s])
+    s = terre & (cm >= 1); img[s] = couleur_ep(cm[s]); img[terre & (cm < 0)] = _hex('#8E9DB4')   # calottes et glaciers : gris bleuté, hors échelle
     return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
 
 def _graticule(im, h):
@@ -461,7 +466,7 @@ def epaisseur(SORTIE, log, stations, garde_d2=True):
     ST = [s for s in (stations or []) if s.get('hs') is not None and s.get('la') is not None and (s['src'] != 'eccc' or s.get('t', '') >= (run - dt.timedelta(days=2)).strftime('%Y-%m-%d'))]
     if ST:
         la = np.array([s['la'] for s in ST]); lo = np.array([s['lo'] for s in ST])
-        o['verif']['ifs'] = _verif(ST, _echant_ifs(F[0], la, lo))
+        v0 = _echant_ifs(F[0], la, lo); v0[v0 < 0] = np.nan; o['verif']['ifs'] = _verif(ST, v0)
     for h in ('N', 'S'):
         # vue d'ensemble 1 400 px et image agrandie 2 800 px (chargée seulement au zoom), puis une image par jour de prévision (760 px)
         for nom, n in (('hd', 1400), ('zoom', 2800)):
