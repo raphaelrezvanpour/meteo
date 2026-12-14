@@ -105,7 +105,7 @@ def montagnes(CACHE, log, aujourdhui):
                 if x.get('HS') is not None and x.get('measure_date'): v[x['measure_date'][:10]] = (x['HS'], x.get('HN_1D'), x['measure_date'])
             if not v: continue
             last = max(v); nb += 1
-            o['stations'].append(dict(n=s.get('label') or s['code'], la=round(s['lat'], 4), lo=round(s['lon'], 4), z=s.get('elevation'), p=s.get('country_code') or 'CH', src='slf',
+            o['stations'].append(dict(n=s.get('label') or s['code'], la=round(s['lat'], 4), lo=round(s['lon'], 4), z=s.get('elevation'), p=s.get('country_code') or 'CH', src='slf', man=1,
                                       t=v[last][2], hs=round(v[last][0]), hn=v[last][1], h=[round(v[d][0]) if d in v and v[d][0] is not None else None for d in jours]))
         log('SLF :', len(o['stations']) - n0, 'stations gardées (dont', nb, 'parcelles d’observation)')
         if len(o['stations']) == n0: raise RuntimeError('aucune mesure')
