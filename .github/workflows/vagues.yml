@@ -9,6 +9,8 @@ on:
       code:
         description: 'Branche du code (outils/vagues.py) pour un essai lancé hors de main ; depuis main, toujours essai'
         default: 'essai'
+  push:   # ESSAI TEMPORAIRE, retiré au commit suivant
+    branches: [agent-vagues-v2-main]
   schedule:
     - cron: '41 5,11,17,23 * * *'
 permissions:
@@ -24,7 +26,7 @@ jobs:
       CIBLE: ${{ github.ref_name == 'main' && 'vagues' || format('essai-vagues-{0}', github.ref_name) }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'essai' }}" }
+        with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'agent-vagues-v2' }}" }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy pillow requests global-land-mask eccodes eccodeslib
