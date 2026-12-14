@@ -310,26 +310,28 @@ def retard_m2(consts, brest):
         return r - 12.4206 if r > 9.4 else r
     except Exception: return 0.0
 
-def stats_port(consts_par_port, noms):
-    """plus basse et plus haute mer astronomiques sur 19 ans (pas de 30 min) et marnage moyen sur un an, gardés en cache"""
+def stats_port(consts_par_port, noms, cles):
+    """plus basse et plus haute mer astronomiques sur 19 ans (pas de 30 min) et marnage moyen sur un an, gardés en cache
+    (clé : port et position du marégraphe, pour tout recalculer si le marégraphe d'un port change)"""
     f = os.path.join(CACHE, 'stats.json')
     d = json.load(open(f)) if os.path.exists(f) else {}
     if d.get('version') != VERSION: d = {'version': VERSION}
-    manque = [p for p in consts_par_port if p not in d]
+    d = {k: v for k, v in d.items() if k == 'version' or k in cles.values()}
+    manque = [p for p in consts_par_port if cles[p] not in d]
     if manque:
         t = np.arange(dt.datetime(2020, 1, 1, tzinfo=dt.timezone.utc).timestamp(), dt.datetime(2039, 1, 1, tzinfo=dt.timezone.utc).timestamp(), 1800.0)
         log(f'plus basse et plus haute mer astronomiques sur 19 ans pour {len(manque)} ports')
         P = Pred(t, noms)
-        for p in manque: h = P.hauteur(consts_par_port[p]); d[p] = [float(h.min()), float(h.max())]
+        for p in manque: h = P.hauteur(consts_par_port[p]); d[cles[p]] = [float(h.min()), float(h.max())]
         del P
         t = np.arange(dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc).timestamp(), dt.datetime(2027, 1, 1, tzinfo=dt.timezone.utc).timestamp(), 300.0)
         P = Pred(t, noms)
         for p in manque:
             ex = extremes(t, P.hauteur(consts_par_port[p]))
             dif = [abs(b[1] - a[1]) for a, b in zip(ex, ex[1:]) if a[2] != b[2]]
-            d[p] += [float(np.mean(dif)) if dif else None, float(np.percentile(dif, 95)) if dif else None]
+            d[cles[p]] += [float(np.mean(dif)) if dif else None, float(np.percentile(dif, 95)) if dif else None]
         json.dump(d, open(f, 'w'))
-    return d
+    return {p: d[cles[p]] for p in consts_par_port}
 
 # ---------------------------------------------------------------- surcote : effet de la pression (baromètre inverse)
 def pressions(ports_ok):
@@ -374,7 +376,7 @@ def main():
             log('contrôle coefficients :', ', '.join(f'{iso(t)[:16]} {c}' for t, c in cs), '— attendu', attendu)
     except Exception as e: log('contrôle impossible :', e)
 
-    ST = stats_port(consts, noms)
+    ST = stats_port(consts, noms, {p: f'{p}@{assoc[p]["la"]:.3f}_{assoc[p]["lo"]:.3f}' for p in consts})
     res = dict(date=auj.isoformat(), maj=now.strftime('%Y-%m-%dT%H:%MZ'), version=VERSION)
 
     # coefficients : aujourd'hui → +31 jours (heure de Paris)
@@ -405,7 +407,7 @@ def main():
     res['grandes'] = gm
     res['coef']['aujourdhui'] = jours[0]['c']; res['coef']['demain'] = jours[1]['c']
 
-    # ports : pleines et basses mers sur 8 jours (heure locale du port), courbe : 2 jours au pas de 15 min dans jour.json, 8 jours au pas de 10 min dans ports/<id>.json
+    # ports : pleines et basses mers sur 8 jours (heure locale du port) ; jour.json : aujourd'hui et demain, courbe du jour au pas de 20 min ; ports/<id>.json : 8 jours, courbe au pas de 10 min
     t = np.arange(t_deb - 36 * 3600, t_deb + 10 * 86400, 60.0)
     P = Pred(t, noms)
     pres = pressions([p for p in PORTS if p[0] in consts])
@@ -434,7 +436,7 @@ def main():
             for e in ex: mj.setdefault(dt.datetime.fromtimestamp(e[0], tz).date().isoformat(), []).append(e[1])
             marn = {d: r2(max(v) - min(v)) for d, v in mj.items() if len(v) >= 2}
             k0 = int(round((tL - t[0]) / 60))
-            c15 = [r2(v) for v in h[k0:k0 + 2 * 24 * 60 + 1:15]]
+            c20 = [r2(v, 1) if mviv and mviv > 2 else r2(v) for v in h[k0:k0 + 24 * 60 + 1:20]]
             c10 = [r2(v) for v in h[k0:k0 + 8 * 24 * 60 + 1:10]]
             sur = None
             if pid in pres:
@@ -450,7 +452,7 @@ def main():
             j2 = (aujL + dt.timedelta(days=2)).isoformat()
             ports.append(dict(id=pid, nom=nom, pays=pays, zone=zone, la=la, lo=lo, tz=tzn, coef=coef_ok,
                               pm=[x for x in pm if x['h'][:10] < j2], bm=[x for x in bm if x['h'][:10] < j2],
-                              courbe=dict(t0=dL.isoformat(timespec='minutes'), pas_min=15, z=c15),
+                              courbe=dict(t0=dL.isoformat(timespec='minutes'), pas_min=20, z=c20),
                               marnage=marn.get(aujL.isoformat()), marnage_moy=r2(mmoy), marnage_vives=r2(mviv), faible=bool(mviv is not None and mviv < 0.6), zmax=r2(zmax - zmin), surcote=sur))
             json.dump(dict(id=pid, nom=nom, tz=tzn, date=aujL.isoformat(), maj=res['maj'], pm=pm, bm=bm, marnage=marn,
                            courbe=dict(t0=dL.isoformat(timespec='minutes'), pas_min=10, z=c10)),

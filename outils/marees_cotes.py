@@ -69,12 +69,19 @@ terre50 = charge('ne_50m_land')
 res = dict(source='Natural Earth (domaine public), 1:10 millions (zones) et 1:50 millions (monde)', unite=0.001, zones={})
 BBM = [-180, -58, 180, 75]
 res['monde'] = dict(bbox=BBM, terre=chemin(coupe(terre50, BBM, False), BBM, 0.12, 0.08))
+import math
 for zid, *_ in M.ZONES:
     bb, l360 = M.zone_bbox(zid, 1.5)
     bb = [round(v, 2) for v in bb]
-    T = coupe(terre10, bb, l360); L = coupe(lacs10, bb, l360)
-    res['zones'][zid] = dict(bbox=bb, lon360=l360, terre=chemin(T, bb, 0.004, 0.00002), lacs=chemin(L, bb, 0.004, 0.0005))
-    print(zid, bb, len(res['zones'][zid]['terre']) // 1024, 'Ko', len(res['zones'][zid]['lacs']) // 1024, 'Ko (lacs)')
+    # cadre dessiné : plus large que celui des ports, pour remplir l'écran sur ordinateur (paysage) comme sur téléphone (portrait)
+    k = math.cos(math.radians((bb[1] + bb[3]) / 2)); W, H = (bb[2] - bb[0]) * k, bb[3] - bb[1]
+    W2, H2 = max(W, 2.1 * H) * 1.15, max(H, 1.45 * W) * 1.15
+    cx, cy = (bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2
+    ca = [round(cx - W2 / 2 / k, 2), round(max(-80, cy - H2 / 2), 2), round(cx + W2 / 2 / k, 2), round(min(82, cy + H2 / 2), 2)]
+    tol = 0.004 * max(W, H) / 8
+    T = coupe(terre10, ca, l360); L = coupe(lacs10, ca, l360)
+    res['zones'][zid] = dict(bbox=bb, cadre=ca, lon360=l360, terre=chemin(T, ca, tol, tol * tol), lacs=chemin(L, ca, tol, 0.0005))
+    print(zid, bb, ca, round(tol, 4), len(res['zones'][zid]['terre']) // 1024, 'Ko', len(res['zones'][zid]['lacs']) // 1024, 'Ko (lacs)')
 print('monde', len(res['monde']['terre']) // 1024, 'Ko')
 json.dump(res, open(SORTIE, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print(SORTIE, os.path.getsize(SORTIE) // 1024, 'Ko')
