@@ -526,8 +526,8 @@ def calc_regions(h, P):
                 vals = {a_: float(S[a_][j]) for a_ in S if 1979 <= a_ <= an and np.isfinite(S[a_][j])}
                 tri = sorted(vals, key=lambda a_: vals[a_]); past = [a_ for a_ in tri if a_ < an]
                 # mer entièrement gelée (ou vide) : beaucoup d'années ont la même valeur, un rang n'aurait pas de sens
-                egaux = sum(1 for a_ in vals if abs(vals[a_] - v) <= .005 * cap + 1e-4)
                 plein = v >= .97 * cap
+                egaux = sum(1 for a_ in vals if abs(vals[a_] - v) <= .01 * cap + 1e-4) if plein or v <= .01 * cap else 0
                 o.update(v=v, vh=vh, a=v - float(clim[j]), n=float(clim[j]), d=(v - vh) * 1e6 if np.isfinite(vh) else None, cap=cap, S=S, clim=clim, plein=plein,
                          rang=[sum(1 for a_ in vals if vals[a_] < v - .005 * cap - 1e-4) + 1, len(tri)] if egaux < 5 else None,
                          rec_j=(vals[past[0]], past[0]) if past and egaux < 5 else None, haut_j=(vals[past[-1]], past[-1]) if past else None)
