@@ -1840,7 +1840,10 @@ const EMP = t => String(t).split(/<em>(.*?)<\/em>/).map((x, i) => i % 2 ? html`<
 // pages de suivi branchées depuis site/pages/*.js : chaque fichier enregistre une fabrique window.EMB_PAGES[nom] = E => Composant
 const EMB = { html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris, useMob, StTog, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvAnnee, SvCourbe, SvLecture, SvPlein, useW, useLecture, Bulle, ticks, sansChevauchement, svJour, SV_26, SV_HL, stJourAns, stOrd, bqDate, EMP,
   charge: nom => chargeSuivi(nom, true),   // relu à l'ouverture de la page, et partagé avec les nouvelles de l'accueil et de la page ville
-  img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f };
+  img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f,
+  // ville courante du site (clé « embellie-ville ») : { id, n, la, lo, dep, choisie } ; choisie = vraiment choisie (pas seulement devinée), null si aucune
+  ville: () => { const id = mem('ville', ''); if (!id) return null; const v = V.find(x => x.id === id), o = v || DEJA()[id]; if (!o || o.la == null) return null;
+    return { id, n: o.n, la: o.la, lo: o.lo, dep: (o.com && o.com.dep) || o.dep || (o.cp ? (o.cp.slice(0, 2) === '20' ? (o.la < 42.3 ? '2A' : '2B') : o.cp.slice(0, 2)) : null), choisie: !!mem('choisie', false) || !mem('devinee', false) }; } };
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
 /* ---------- bandeau cookies (choix de Raph, comme sur Bande de rêveurs : traceur actif dès l'arrivée, refus possible) ----------
    Seul le chargeur de embelliemeteo.com (dépôt embellie, public/app/index.html) a un traceur : il charge le pixel Meta dès l'arrivée, SAUF si un refus

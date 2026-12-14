@@ -520,29 +520,52 @@ def series_cache():
                 if a: v[g] = (a[dec:] + [None] * min(dec, NH))[-NH:] if dec < NH else [None] * NH
         c['h0'] = H0.isoformat()
     return c
-def obs_recentes(grandeur, depuis, budget):
-    """mesures temps réel de toutes les stations depuis « depuis » (Hub'Eau observations_tr sans pas de temps, pages suivies) : {code: [(t, v)]}"""
-    t0 = time.time(); out = {}; n = 0
-    url = f'{HUB}/v2/hydrometrie/observations_tr'
-    p = dict(grandeur_hydro=grandeur, date_debut_obs=depuis.strftime('%Y-%m-%dT%H:%M:%SZ'), size=20000, fields='code_station,date_obs,resultat_obs')
-    for essai in ('tout', 'bbox'):
-        if essai == 'bbox': p['bbox'] = '-180,-90,180,90'
-        j = get(url, p, timeout=120, essais=2, bavard=True)
-        if j and 'data' in j: break
-    else:
-        return None
+def obs_fenetre(grandeur, t0, t1, fin_budget):
+    """toutes les mesures temps réel entre t0 et t1 (Hub'Eau observations_tr, sans pas de temps, pages suivies) : ({code: [(t, v)]}, complet)"""
+    url = f'{HUB}/v2/hydrometrie/observations_tr'; out = {}
+    p = dict(grandeur_hydro=grandeur, date_debut_obs=t0.strftime('%Y-%m-%dT%H:%M:%SZ'), date_fin_obs=t1.strftime('%Y-%m-%dT%H:%M:%SZ'), size=20000, fields='code_station,date_obs,resultat_obs')
+    j = get(url, p, timeout=120, essais=2, bavard=True)
+    if not j or 'data' not in j: return None, False
     while True:
         for o in j.get('data') or []:
-            try:
-                out.setdefault(o['code_station'], []).append((dt.datetime.fromisoformat(o['date_obs'].replace('Z', '+00:00')), float(o['resultat_obs']) / 1000.0)); n += 1
+            try: out.setdefault(o['code_station'], []).append((dt.datetime.fromisoformat(o['date_obs'].replace('Z', '+00:00')), float(o['resultat_obs']) / 1000.0))
             except Exception: pass
         nx = j.get('next')
-        if not nx or not j.get('data'): break
-        if time.time() - t0 > budget: log(f'  observations {grandeur} : temps écoulé après {n} mesures'); break
+        if not nx or not j.get('data'): return out, True
+        if time.time() > fin_budget: return out, False
         j = get(nx, timeout=120, essais=2, bavard=True)
-        if not j: log(f'  observations {grandeur} : page suivante illisible après {n} mesures'); break
-    log(f'  observations {grandeur} : {n} mesures, {len(out)} stations, depuis {depuis:%d/%m %H:%M} ({time.time() - t0:.0f} s)')
-    return out
+        if not j: return out, False
+def obs_recentes(C, budget):
+    """mesures H et Q des dernières heures, par fenêtres de 3 h lues en parallèle, des plus récentes aux plus anciennes ;
+    une fenêtre lue en entier est notée (C['faites']) : les passages suivants complètent les trous jusqu'à 48 h"""
+    from concurrent.futures import ThreadPoolExecutor
+    fin = time.time() + budget; faites = set(C.get('faites') or [])
+    h_fin = H0 + dt.timedelta(hours=1)
+    fen = []
+    for k in range(16):                                   # 16 fenêtres de 3 h = 48 h
+        t1 = h_fin - dt.timedelta(hours=3 * k); t0 = t1 - dt.timedelta(hours=3)
+        for g in ('H', 'Q'):
+            cle = f'{g}{t0:%Y%m%d%H}'
+            if k == 0 or cle not in faites: fen.append((g, t0, t1, cle))   # la fenêtre en cours est toujours relue
+    res = {'H': {}, 'Q': {}}; lues = 0; ko = 0
+    def tache(f):
+        g, t0, t1, cle = f
+        if time.time() > fin: return f, 'temps', False
+        m, complet = obs_fenetre(g, t0, t1, fin)
+        return f, m, complet
+    with ThreadPoolExecutor(6) as ex:
+        for f, m, complet in ex.map(tache, fen):
+            g, t0, t1, cle = f
+            if m == 'temps': continue
+            if m is None: ko += 1; continue
+            lues += 1
+            for code, ms in m.items(): res[g].setdefault(code, []).extend(ms)
+            if complet and t1 <= H0: faites.add(cle)
+    lim = (H0 - dt.timedelta(hours=NH)).strftime('%Y%m%d%H')
+    C['faites'] = sorted(c for c in faites if c[1:] >= lim)
+    log(f'  observations : {lues} fenêtres de 3 h lues sur {len(fen)} ({ko} en échec), {sum(len(v) for v in res["H"].values())} hauteurs, {sum(len(v) for v in res["Q"].values())} débits, '
+        f'{len(C["faites"])} fenêtres complètes en cache')
+    return res if lues else None
 def ajoute(series, code, g, mesures):
     """range des mesures dans la série horaire (moyenne par heure pleine, l'heure H contient les mesures de H à H+59 min)"""
     e = series.setdefault(code, {}); a = e.get(g) or [None] * NH
@@ -558,14 +581,9 @@ def ajoute(series, code, g, mesures):
 def reseau_fr(budget):
     """séries horaires de toutes les stations Hub'Eau (cache mis à jour) ; None si Hub'Eau ne répond pas"""
     C = series_cache(); S = C['s']
-    dern = dt.datetime.fromisoformat(C['dern']) if C.get('dern') else None
-    depuis = max(NOW - dt.timedelta(hours=NH - 1), (dern - dt.timedelta(hours=1)) if dern else NOW - dt.timedelta(hours=24))
-    ok = False
-    for g, bud in (('H', budget * .6), ('Q', budget * .4)):
-        m = obs_recentes(g, depuis, bud)
-        if m is None: log(f'  réseau : Hub’Eau muet pour {g}'); continue
-        ok = True
-        for code, ms in m.items():
+    m = obs_recentes(C, budget); ok = m is not None
+    for g in ('H', 'Q'):
+        for code, ms in ((m or {}).get(g) or {}).items():
             if ms: ms.sort(); ajoute(S, code, g.lower(), ms)
     if ok: C['dern'] = NOW.isoformat()
     # stations sans mesure depuis 3 jours : on les oublie
@@ -574,24 +592,32 @@ def reseau_fr(budget):
     return S if ok else None
 
 # ---- Vigicrues : fiche de chaque station (station de prévision ? crues historiques), revue tous les 30 jours, 400 stations par passage
-def fiches_vigicrues(codes, budget):
-    F = lit('vigicrues_stations.json', {}); t0 = time.time(); n = 0
-    a_voir = sorted([c for c in codes if c not in F or (NOW - dt.datetime.fromisoformat(F[c]['le'])).days > 30], key=lambda c: c in F)
-    for c in a_voir:
-        if time.time() - t0 > budget or n >= 400: break
-        j = get('https://www.vigicrues.gouv.fr/services/station.json/index.php', dict(CdStationHydro=c), timeout=20, essais=1)
-        n += 1
-        if j is None or not isinstance(j, dict) or j.get('error_msg') or not j.get('CdStationHydro'):
-            F[c] = dict(le=NOW.isoformat(), vc=False); continue
-        vc = j.get('VigilanceCrues') or {}
-        ch = []
-        for x in vc.get('CruesHistoriques') or []:
-            try:
-                h = float(x.get('ValHauteur')); q = float(x.get('ValDebit') or 0)
-                if h > 0 or q > 0: ch.append(dict(nom=x.get('LbUsuel'), h=round(h, 2) if h else None, q=round(q) if q else None))
-            except Exception: pass
-        F[c] = dict(le=NOW.isoformat(), vc=True, prev=bool(vc.get('StationPrevision')), ch=ch[:4], spc=(vc.get('PereBoitEntVigiCru') or {}).get('CdEntVigiCru'))
-    if n: log(f'  vigicrues : {n} fiches de stations lues ({sum(1 for v in F.values() if v.get("vc"))} stations Vigicrues connues, {sum(1 for v in F.values() if v.get("prev"))} stations de prévision)')
+def fiches_vigicrues(codes, budget, prioritaires=()):
+    from concurrent.futures import ThreadPoolExecutor
+    F = lit('vigicrues_stations.json', {}); fin = time.time() + budget; pri = set(prioritaires)
+    a_voir = sorted([c for c in codes if c not in F or (NOW - dt.datetime.fromisoformat(F[c]['le'])).days > 30], key=lambda c: (c in F, c not in pri))[:900]
+    def lire(c):
+        if time.time() > fin: return c, 'temps'
+        try:
+            r = SES.get('https://www.vigicrues.gouv.fr/services/station.json/index.php', params=dict(CdStationHydro=c), timeout=(10, 20))
+            return c, (r.json() if r.status_code == 200 else None)
+        except Exception: return c, 'echec'
+    n = ko = 0
+    with ThreadPoolExecutor(4) as ex:
+        for c, j in ex.map(lire, a_voir):
+            if j in ('temps', 'echec'): ko += j == 'echec'; continue
+            n += 1
+            if not isinstance(j, dict) or j.get('error_msg') or not j.get('CdStationHydro'):
+                F[c] = dict(le=NOW.isoformat(), vc=False); continue
+            vc = j.get('VigilanceCrues') or {}
+            ch = []
+            for x in vc.get('CruesHistoriques') or []:
+                try:
+                    h = float(x.get('ValHauteur') or 0); q = float(x.get('ValDebit') or 0)
+                    if h > 0 or q > 0: ch.append(dict(nom=x.get('LbUsuel'), h=round(h, 2) if h else None, q=round(q) if q else None))
+                except Exception: pass
+            F[c] = dict(le=NOW.isoformat(), vc=True, prev=bool(vc.get('StationPrevision')), ch=ch[:4], spc=(vc.get('PereBoitEntVigiCru') or {}).get('CdEntVigiCru'))
+    log(f'  vigicrues : {n} fiches de stations lues ({ko} échecs réseau) ; en cache : {sum(1 for v in F.values() if v.get("vc"))} stations Vigicrues, {sum(1 for v in F.values() if v.get("prev"))} stations de prévision, {len(F)} stations vues')
     ecrit('vigicrues_stations.json', F)
     return F
 def previsions(F, budget):
@@ -635,14 +661,14 @@ def sparql(q, timeout=90):
 def suisse():
     """{id: {n, r, l, la, lo, h (altitude du plan d'eau, m), q (m³/s), t, danger (1-5), lac}} ; None si la source ne répond pas"""
     obs = sparql('SELECT ?o ?p ?v WHERE { ?o a <https://cube.link/Observation> ; ?p ?v . '
-                 'FILTER(STRSTARTS(STR(?o), "https://environment.ld.admin.ch/foen/hydro/")) }', 120)
+                 'FILTER(STRSTARTS(STR(?o), "https://environment.ld.admin.ch/foen/hydro/")) }', 60)
     if not obs: return None
     O = {}
     for b in obs:
         O.setdefault(b['o']['value'], {})[b['p']['value'].rsplit('/', 1)[-1].split('#')[-1]] = b['v']['value']
     meta = lit('suisse_stations.json')
-    if not meta or (NOW - dt.datetime.fromisoformat(meta['le'])).days > 7:
-        sta = sparql('SELECT ?s ?p ?v WHERE { ?s ?p ?v . FILTER(STRSTARTS(STR(?s), "https://environment.ld.admin.ch/foen/hydro/station/")) }', 120)
+    if not meta or (NOW - dt.datetime.fromisoformat(meta['le'])).days > 30 or len(meta.get('st') or {}) < 100:
+        sta = sparql('SELECT ?s ?p ?v WHERE { ?s ?p ?v . FILTER(STRSTARTS(STR(?s), "https://environment.ld.admin.ch/foen/hydro/station/")) }', 45)
         M = {}
         for b in sta or []:
             M.setdefault(b['s']['value'].rsplit('/', 1)[-1], {}).setdefault(b['p']['value'].rsplit('/', 1)[-1].split('#')[-1], b['v']['value'])
@@ -894,11 +920,11 @@ def main():
     ST = bloc('réseau : stations', referentiel) or {}
     SER = bloc('réseau : mesures', reseau_fr, 330) if ST else None
     riv = bloc('rivières', rivieres, 240) or []
-    F = bloc('vigicrues : fiches des stations', fiches_vigicrues, [c for c in (SER or {}) if c in ST], 100) or {}
+    RAT = bloc('rattachement aux tronçons', rattache, ST, vig) or {}
+    F = bloc('vigicrues : fiches des stations', fiches_vigicrues, [c for c in (SER or {}) if c in ST], 100, RAT) or {}
     PREV = bloc('vigicrues : prévisions', previsions, F, 90) or {}
     CH = bloc('suisse', suisse)
     SCH = (bloc('suisse : séries', suisse_series, CH) or {}) if CH else {}
-    RAT = bloc('rattachement aux tronçons', rattache, ST, vig) or {}
     nap = bloc('nappes', nappes, deps) if deps else None
     rst = bloc('restrictions', restrictions)
     res = bloc('tuiles', tuiles, ST, SER or {}, CH, SCH, F, PREV, RAT, vig, deps) or ([], [])
