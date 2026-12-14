@@ -1498,42 +1498,49 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7p6{white-space:nowrap}
 .t7jm{grid-column:3;grid-row:1/3;font-size:13px;text-align:right;line-height:1.3;white-space:nowrap}.t7jm .qp{color:#1F6FD1}.t7jm .qn{color:#6B4FD6}
 .t7d{margin-top:12px;border:1px solid #E6E2DA;border-radius:11px;background:#fff;overflow:hidden}
-/* la frise d'un jour : les créneaux en colonnes (de gauche à droite), une ligne par information ; chaque ligne est une grille aux mêmes colonnes */
-.t7fr{--t7l:40px;--t7ct:21px;--t7cb:8px;padding:2px 6px 6px}
-.t7fl{position:relative;display:grid;grid-template-columns:var(--t7l) repeat(var(--n),minmax(0,1fr));align-items:stretch}
-.t7lb{display:flex;flex-direction:column;justify-content:center;font-size:9.5px;font-weight:600;line-height:1.15;color:#8A93A3;white-space:nowrap;overflow:hidden}.t7lb small{font-size:9px;font-weight:500;color:#A3ABB8}
+/* la frise d'un jour : les créneaux en colonnes (de gauche à droite), une ligne par information ; chaque ligne est une grille aux mêmes colonnes.
+   Pas de colonne d'intitulés : toute la largeur va aux créneaux ; les lignes sans unité visible (vent, iso 0, pression) ont une petite légende en haut à gauche */
+.t7fr{--t7ct:21px;--t7cb:8px;--t7k:5px;padding:2px 5px 6px}
+.t7fl{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));align-items:stretch}
+.t7lb{position:absolute;left:3px;top:2px;z-index:3;font-size:9px;font-weight:600;line-height:1;color:#8A93A3;white-space:nowrap;pointer-events:none}.t7lb small{font-size:inherit;font-weight:500;color:#A3ABB8}
 .t7c{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;line-height:1.15;text-align:center}
-.t7c.t7nu{background:#F0F2F8}.t7lb .t7lg{display:none}.vd-b7 .t7lb .t7lg{display:inline}.vd-b7 .t7lb .t7ct{display:none}
+.t7c.t7nu{background:#F0F2F8}
+/* créneau en cours (frise d'aujourd'hui) : colonne dorée, comme « Maint. » de l'heure par heure, petit trait en tête */
+.t7c.t7mt{background:#FFF3DD}.t7fh .t7mt{color:#9A5B0C;border-radius:7px 7px 0 0}.t7fh .t7mt::before{content:'';position:absolute;left:30%;right:30%;top:2px;height:3px;border-radius:2px;background:#E8A23A}
 .t7fh .t7c{padding:7px 0 1px;font-size:11.5px;font-weight:700;color:#3E4B5A;white-space:nowrap}.t7fh .t7nu{border-radius:7px 7px 0 0}
 .t7fi .t7c{height:40px}.t7fi img{width:32px!important;height:32px!important}.t7fi .icv{width:32px!important;height:32px!important}
-/* température : la courbe (SVG étiré, trait d'épaisseur constante) et, dans chaque case, le point et sa valeur à la même hauteur */
-.t7ft{height:72px}.t7ft.rs{height:84px;--t7cb:20px}
-.t7cz{position:absolute;grid-column:2/-1;grid-row:1;top:var(--t7ct);bottom:var(--t7cb);left:0;right:0;z-index:1;pointer-events:none}.t7cz svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}.t7ca{-webkit-mask-image:linear-gradient(#000 20%,transparent);mask-image:linear-gradient(#000 20%,transparent)}
+/* température : la courbe (SVG étiré, trait d'épaisseur constante) et, dans chaque case, le point et sa valeur à la même hauteur ;
+   hauteur de la courbe : --sp pas de --t7k (même nombre de pixels par degré tous les jours, voir Tab7J) */
+.t7ft{height:calc(var(--t7ct) + var(--sp,8) * var(--t7k) + var(--t7cb))}.t7ft.rs{--t7cb:20px}
+.t7cz{position:absolute;grid-column:1/-1;grid-row:1;top:var(--t7ct);bottom:var(--t7cb);left:0;right:0;z-index:1;pointer-events:none}.t7cz svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}.t7ca{-webkit-mask-image:linear-gradient(#000 20%,transparent);mask-image:linear-gradient(#000 20%,transparent)}
 .t7tp{position:absolute;left:50%;top:calc(var(--t7ct) + (100% - var(--t7ct) - var(--t7cb)) * var(--f));z-index:2;width:0;height:0}
 .t7tp i{position:absolute;left:-4.5px;top:-4.5px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px #fff}
 .t7tp b{position:absolute;left:0;bottom:7px;transform:translateX(-50%);font-size:13px;font-weight:800;color:#13224A;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
 .t7rs{position:absolute;left:0;right:0;bottom:3px;font-size:9.5px;font-weight:600;color:#7A8394;white-space:nowrap}
 /* pluie et neige : barres posées sur une ligne de base, chiffre au-dessus, risque en % dessous quand il est incertain */
-.t7fp{height:50px;box-shadow:inset 0 -1px #E6E2DA}.t7fp.pc{height:62px}
+.t7fp{height:50px}.t7fp.pc{height:62px}
+.t7fp::after{content:'';position:absolute;left:0;right:0;bottom:0;z-index:1;border-top:1px solid #E6E2DA;pointer-events:none}.t7fp.pc::after{bottom:13px}.t7fp.sec::after,.t7fp.pq::after{display:none}
 .t7fp .t7c{justify-content:flex-end}.t7fp.pc .t7c{padding-bottom:13px}
 .t7fp .t7c b{font-size:11px;font-weight:800;margin-bottom:2px;white-space:nowrap}.t7fp .t7c>i{display:block;width:min(60%,26px);border-radius:3px 3px 0 0}
 .t7fp .t7c small{position:absolute;left:0;right:0;bottom:1px;font-size:9.5px;font-weight:600;color:#7A8394}
-.t7fp.pc{box-shadow:none}.t7fp.pc .t7c::after{content:'';position:absolute;left:0;right:0;bottom:13px;border-top:1px solid #E6E2DA}
-.t7fp.sec{height:24px;box-shadow:none}.t7sec{position:absolute;grid-column:2/-1;grid-row:1;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#8A93A3;z-index:1}
+/* risque de pluie sans pluie prévue : petite goutte pâle et le %, posés sur la ligne de base ; ligne basse s'il ne pleut nulle part ce jour-là */
+.t7pq{display:inline-flex;align-items:center;gap:2px;margin-bottom:3px;font-size:9.5px;font-weight:600;color:#8A93A3;white-space:nowrap}.t7gt{flex:none;color:#A9C4EA}
+.t7fp.pq{height:26px}
+.t7fp.sec{height:24px}.t7sec{position:absolute;grid-column:1/-1;grid-row:1;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#8A93A3;z-index:1}
 /* vent : flèche et vitesse, rafales dessous ; en couleur seulement quand les rafales sont fortes */
-.t7fv .t7c{padding:8px 0;font-size:12.5px;font-weight:700;color:#13224A}.t7fv .nw{display:inline-flex;align-items:center}.t7fv .fl{width:11px;height:11px;margin-right:2px;color:#3E4B5A}.t7fv .nw small{display:none}
+.t7fv .t7c{padding:13px 0 7px;font-size:12.5px;font-weight:700;color:#13224A}.t7fv .nw{display:inline-flex;align-items:center}.t7fv .fl{width:11px;height:11px;margin-right:2px;color:#3E4B5A}.t7fv .nw small{display:none}
 .t7fv .t7rf{font-size:9.5px;margin-top:1px;font-weight:500;color:#7A8394;white-space:nowrap}
 .t7fv .g1 .t7rf{color:#C2571F;font-weight:800}.t7fv .g2 .t7rf{color:#B3262F;font-weight:800}.t7fv .g1 .nw b{color:#C2571F}.t7fv .g2 .nw b{color:#B3262F}
-.t7fv .g1::before,.t7fv .g2::before{content:'';position:absolute;inset:3px 2px;border-radius:7px;background:#FBEADF;z-index:-1}.t7fv .g2::before{background:#F8DADB}.t7fv .t7c{z-index:0}
-/* ligne discrète : humidité, iso 0, pression, en gris */
-.t7fg .t7c{padding:4px 0;font-size:11.5px;font-weight:500;color:#6B7585;white-space:nowrap;font-variant-numeric:tabular-nums}.t7fg .t7lb{font-weight:500}.t7fg .t7lb small{display:inline;font-size:inherit}.t7fz .t7lb small{font-weight:600;color:#8A93A3}
-.t7fv+.t7fg .t7c{padding-top:12px}.t7fv+.t7fg .t7lb{padding-top:10px}.t7fz .t7c{padding-bottom:9px}.t7fz .t7nu{border-radius:0 0 7px 7px}
-.vd-b7 .t7fr{--t7l:84px;--t7ct:23px;padding:4px 10px 8px}.vd-b7 .t7lb{font-size:11px}.vd-b7 .t7lb small{font-size:10px}
+.t7fv .g1::before,.t7fv .g2::before{content:'';position:absolute;inset:12px 2px 3px;border-radius:7px;background:#FBEADF;z-index:-1}.t7fv .g2::before{background:#F8DADB}.t7fv .t7c{z-index:0}
+/* lignes discrètes : iso 0 (seulement quand il sert), pression, en gris */
+.t7fg .t7c{padding:4px 0;font-size:11.5px;font-weight:500;color:#6B7585;white-space:nowrap;font-variant-numeric:tabular-nums}.t7fg .t7lb{top:3px}
+.t7fv+.t7fg .t7c{padding-top:15px}.t7fg+.t7fg .t7c{padding-top:14px}.t7fz .t7c{padding-bottom:9px}.t7fz .t7nu,.t7fz .t7mt{border-radius:0 0 7px 7px}
+.vd-b7 .t7fr{--t7ct:23px;--t7k:6px;padding:4px 10px 8px}.vd-b7 .t7lb{font-size:10.5px;left:4px}
 .vd-b7 .t7fh .t7c{font-size:13px;padding-top:9px}.vd-b7 .t7fi .t7c{height:48px}.vd-b7 .t7fi img,.vd-b7 .t7fi .icv{width:40px!important;height:40px!important}
-.vd-b7 .t7ft{height:84px}.vd-b7 .t7ft.rs{height:96px}.vd-b7 .t7tp b{font-size:15px;bottom:8px}.vd-b7 .t7rs{font-size:11px}
-.vd-b7 .t7fp{height:56px}.vd-b7 .t7fp.pc{height:68px}.vd-b7 .t7fp .t7c b{font-size:12.5px}.vd-b7 .t7fp .t7c small{font-size:10.5px}.vd-b7 .t7fp .t7c>i{width:min(46%,30px)}.vd-b7 .t7sec{font-size:12px}
-.vd-b7 .t7fv .t7c{font-size:14px}.vd-b7 .t7fv .fl{width:12px;height:12px}.vd-b7 .t7fv .t7rf{font-size:11px}
-.vd-b7 .t7fg .t7c{font-size:12.5px;padding:5px 0}
+.vd-b7 .t7tp b{font-size:15px;bottom:8px}.vd-b7 .t7rs{font-size:11px}
+.vd-b7 .t7fp{height:56px}.vd-b7 .t7fp.pc{height:68px}.vd-b7 .t7fp .t7c b{font-size:12.5px}.vd-b7 .t7fp .t7c small{font-size:10.5px}.vd-b7 .t7fp .t7c>i{width:min(46%,30px)}.vd-b7 .t7sec{font-size:12px}.vd-b7 .t7pq{font-size:10.5px}.vd-b7 .t7fp.pq{height:30px}
+.vd-b7 .t7fv .t7c{font-size:14px;padding:16px 0 8px}.vd-b7 .t7fv .g1::before,.vd-b7 .t7fv .g2::before{top:14px}.vd-b7 .t7fv .fl{width:12px;height:12px}.vd-b7 .t7fv .t7rf{font-size:11px}
+.vd-b7 .t7fg .t7c{font-size:12.5px;padding:5px 0}.vd-b7 .t7fv+.t7fg .t7c{padding-top:18px}.vd-b7 .t7fg+.t7fg .t7c{padding-top:17px}.vd-b7 .t7fz .t7c{padding-bottom:10px}
 /* 7 jours repliés : le haut du 4e jour s'efface vers le fond (masque, donc sans bavure quel que soit le fond), un bouton déroule la suite */
 @property --t7f{syntax:'<length>';inherits:false;initial-value:0px}
 .t7suite{position:relative}
