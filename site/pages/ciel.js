@@ -105,6 +105,93 @@
     return { soleil, lune, planetes, heures };
   }
   // </astro>
+  // <astro2> Station spatiale, éclipses et carte du ciel pour la ville choisie, à partir de d/ciel/astres.json (outils/ciel.py, fonction astres)
+  const WGS = (la, lo, hm = 0) => { const a = 6378.137, e2 = 6.69437999014e-3, N = a / Math.sqrt(1 - e2 * sn(la) ** 2); return [(N + hm / 1e3) * cs(la) * cs(lo), (N + hm / 1e3) * cs(la) * sn(lo), (N * (1 - e2) + hm / 1e3) * sn(la)]; };
+  const gmst = ms => n360(280.46061837 + 360.98564736629 * (ms / 864e5 + 2440587.5 - 2451545));
+  // passages visibles de la Station : au-dessus de 10°, éclairée par le Soleil au plus haut, Soleil sous −6° chez soi (mêmes règles que ciel.py, iss())
+  function issPassages(I, la, lo, depuis) {
+    if (!I || !Array.isArray(I.segments)) return null;
+    const O = WGS(la, lo), pas = (I.pas || 20) * 1e3, solA = ms => { const [r, d] = soleilRD(ms); return eqAz(r, d, ms, la, lo)[0]; };
+    const enu = (x, y, z) => { const dx = x - O[0], dy = y - O[1], dz = z - O[2], E = -sn(lo) * dx + cs(lo) * dy, Nn = -sn(la) * cs(lo) * dx - sn(la) * sn(lo) * dy + cs(la) * dz, U = cs(la) * cs(lo) * dx + cs(la) * sn(lo) * dy + sn(la) * dz, d = Math.hypot(dx, dy, dz);
+      return [Math.asin(U / d) / RD, n360(Math.atan2(E, Nn) / RD), d]; };
+    const out = [];
+    for (const g of I.segments) {
+      const n = g.e.length, t0 = g.t * 1e3, A = []; for (let i = 0; i < n; i++) A.push(enu(g.p[3 * i] / 10, g.p[3 * i + 1] / 10, g.p[3 * i + 2] / 10));
+      const cr = (i, h) => t0 + pas * (i + (h - A[i][0]) / (A[i + 1][0] - A[i][0]));   // instant où la hauteur passe par h entre i et i + 1
+      for (let i = 0; i + 1 < n; i++) {
+        if (!(A[i][0] < 10 && A[i + 1][0] >= 10)) continue;
+        const i0 = i; let j = i + 1; while (j + 1 < n && A[j + 1][0] >= 10) j++; if (j + 1 >= n) break;   // passage coupé par le bord de la trace : ignoré
+        const tr = cr(i, 10), ts_ = cr(j, 10); let k = i + 1; for (let q = i + 1; q <= j; q++) if (A[q][0] > A[k][0]) k = q;
+        // plus haut point : positions interpolées (Lagrange sur 3 échantillons, à la seconde) autour de l'échantillon le plus haut ; près du zénith, 20 s c'est trop grossier
+        const P3 = q => [0, 1, 2].map(c => g.p[3 * q + c] / 10), kc = Math.max(1, Math.min(n - 2, k)), a_ = P3(kc - 1), b_ = P3(kc), c_ = P3(kc + 1); let hm = -99, fm = 0, dist = 0;
+        for (let u = -1; u <= 1.0001; u += 1 / (pas / 1e3)) { const L0 = u * (u - 1) / 2, L1 = 1 - u * u, L2 = u * (u + 1) / 2, r = enu(...[0, 1, 2].map(c => L0 * a_[c] + L1 * b_[c] + L2 * c_[c])); if (r[0] > hm) { hm = r[0]; fm = u; dist = r[2]; } }
+        const tm = t0 + pas * (kc + fm), km = Math.round(kc + fm);
+        i = j;
+        if (tr < depuis) continue;
+        if (!(solA(tm) < -6) || g.e[Math.max(0, Math.min(n - 1, km))] !== '1') continue;
+        const azi = (q, h) => { const a = A[q][1], b = A[q + 1][1], f = (h - A[q][0]) / (A[q + 1][0] - A[q][0]), d = ((b - a + 540) % 360) - 180; return n360(a + d * f); };
+        out.push({ debut: isoP(tr), max: isoP(tm), fin: isoP(ts_), haut: Math.round(hm), de: bous(azi(i0, 10)), vers: bous(azi(j, 10)), mag: Math.round((-1.8 + 5 * Math.log10(dist / 1000)) * 10) / 10, duree_min: Math.round((ts_ - tr) / 6e4), _tr: tr });
+      }
+    }
+    return out.sort((a, b) => a._tr - b._tr).slice(0, 8);
+  }
+  // éclipses de Soleil vues du lieu : séparation Soleil-Lune topocentrique minute par minute, ±6 h autour de chaque nouvelle lune (même méthode que ciel.py, eclipses())
+  function eclipsesSoleil(W, la, lo) {
+    if (!Array.isArray(W)) return null;
+    const O = WGS(la, lo), out = [];
+    const vec = (r, d, km) => [km * cs(d) * cs(r), km * cs(d) * sn(r), km * sn(d)], ang = (u, v) => { const c = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / Math.hypot(...u) / Math.hypot(...v); return Math.acos(Math.max(-1, Math.min(1, c))) / RD; };
+    const itp = (S, f) => { const k = Math.min(S.length - 2, Math.floor(f)), u = f - k, a = S[k], b = S[k + 1], dr = ((b[0] - a[0] + 540) % 360) - 180; return [a[0] + dr * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; };
+    for (const w of W) {
+      const t0 = w.t * 1e3, pas = (w.pas || 600) * 1e3, nm = Math.round((w.s.length - 1) * pas / 6e4); let best = null, d0 = null, d1 = null;
+      for (let m = 0; m <= nm; m++) {
+        const t = t0 + m * 6e4, f = m * 6e4 / pas, th = gmst(t), c = cs(th), s_ = sn(th), ob = [O[0] * c - O[1] * s_, O[0] * s_ + O[1] * c, O[2]];
+        const S = itp(w.s, f), L = itp(w.l, f), vs = vec(S[0], S[1], S[2]).map((v, i) => v - ob[i]), vl = vec(L[0], L[1], L[2]).map((v, i) => v - ob[i]);
+        const up = [cs(la) * cs(th + lo), cs(la) * sn(th + lo), sn(la)], alt = Math.asin((vs[0] * up[0] + vs[1] * up[1] + vs[2] * up[2]) / Math.hypot(...vs)) / RD;
+        const sep = ang(vs, vl), rs = Math.asin(696000 / Math.hypot(...vs)) / RD, rm = Math.asin(1737.4 / Math.hypot(...vl)) / RD;
+        if (!(sep < rs + rm && alt > -.5)) continue;
+        if (d0 == null) d0 = t; d1 = t;
+        if (!best || sep < best.sep) best = { t, sep, rs, rm, alt };
+      }
+      if (!best) continue;
+      const { sep: d, rs: R, rm: r } = best; let ob;
+      if (d <= Math.abs(R - r)) ob = Math.min(1, (r / R) ** 2);
+      else { const c1 = (d * d + R * R - r * r) / (2 * d * R), c2 = (d * d + r * r - R * R) / (2 * d * r);
+        ob = (R * R * Math.acos(Math.max(-1, Math.min(1, c1))) + r * r * Math.acos(Math.max(-1, Math.min(1, c2))) - .5 * Math.sqrt(Math.max(0, (-d + r + R) * (d + r - R) * (d - r + R) * (d + r + R)))) / (Math.PI * R * R); }
+      out.push({ corps: 'soleil', totale: ob >= .999, h: isoP(best.t), debut: isoP(d0), fin: isoP(d1), visible: true, magnitude: Math.round((R + r - d) / (2 * R) * 100) / 100, obscuration: Math.round(ob * 100) / 100, hauteur: Math.round(best.alt) });
+    }
+    return out;
+  }
+  // éclipses de Lune : les mêmes pour toute la Terre ; visibles si la Lune est levée au maximum (comme ciel.py)
+  const eclipseLuneVue = (e, la, lo) => { const a = luneAlt(Date.parse(e.h), la, lo)[0]; return { ...e, visible: a > 0, hauteur: Math.round(a) }; };
+  // carte du ciel vers le sud (azimut 90° à 270°, hauteur 0 à 75°), même dessin que ciel.py (carte_ciel), pour le lieu et l'instant donnés
+  const precJ2000 = (ra, de, T) => { const zt = (2306.2181 * T + .30188 * T * T) / 3600, zz = (2306.2181 * T + 1.09468 * T * T) / 3600, th = (2004.3109 * T - .42665 * T * T) / 3600;
+    const A = cs(de) * sn(ra + zt), B = cs(th) * cs(de) * cs(ra + zt) - sn(th) * sn(de), C = sn(th) * cs(de) * cs(ra + zt) + cs(th) * sn(de); return [n360(Math.atan2(A, B) / RD + zz), Math.asin(C) / RD]; };
+  function carteCiel(AJ, la, lo, t, planetes, angle) {
+    const W = 1600, H = 760, AZ0 = 90, AZ1 = 270, ALT1 = 75, sol = 70, xy = (az, alt) => [(az - AZ0) / (AZ1 - AZ0) * W, (H - sol) - alt / ALT1 * (H - sol)];
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+    g.fillStyle = 'rgb(17,26,56)'; g.fillRect(0, 0, W, H);
+    const T = jdT(t), pos = {};
+    for (const [h, ra, de, mg] of AJ.etoiles || []) { const [r, d] = precJ2000(ra, de, T); pos[h] = [...eqAz(r, d, t, la, lo).reverse(), mg]; }   // [az, alt, mag]
+    g.strokeStyle = 'rgb(70,88,140)'; g.lineWidth = 1;
+    for (const [a, b] of AJ.lignes || []) { const p = pos[a], q = pos[b]; if (!p || !q || p[1] < 0 || q[1] < 0 || !(AZ0 - 10 < p[0] && p[0] < AZ1 + 10 && AZ0 - 10 < q[0] && q[0] < AZ1 + 10) || Math.abs(p[0] - q[0]) > 60) continue;
+      g.beginPath(); g.moveTo(...xy(p[0], p[1])); g.lineTo(...xy(q[0], q[1])); g.stroke(); }
+    for (const h in pos) { const [z, a, mg] = pos[h]; if (a < 0 || z < AZ0 || z > AZ1) continue; const [x, y] = xy(z, a), r = Math.max(1.2, (5.2 - mg) * 1.25) / 2, c = Math.round(Math.max(120, Math.min(255, 300 - mg * 35)));
+      g.fillStyle = `rgb(${c},${c},${Math.min(255, c + 10)})`; g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); g.fill(); }
+    const lab = [];
+    for (const p of planetes || []) { if (!p.visible) continue; const [r, d] = planeteRD(p.nom, t), [a, z] = eqAz(r, d, t, la, lo); if (a < 0 || z < AZ0 || z > AZ1) continue;
+      const [x, y] = xy(z, a); g.fillStyle = 'rgb(255,214,120)'; g.beginPath(); g.arc(x, y, 7, 0, 2 * Math.PI); g.fill(); lab.push({ nom: p.nom, x: x / W, y: y / H, type: 'planete' }); }
+    const [ma, mz] = luneAlt(t, la, lo);
+    if (ma > 0 && mz >= AZ0 && mz <= AZ1) { const [x, y] = xy(mz, ma), R = 22, k = cs(angle || 0), cr = (angle || 0) < 180;
+      g.fillStyle = 'rgb(52,62,96)'; g.beginPath(); g.arc(x, y, R, 0, 2 * Math.PI); g.fill();
+      const P = []; for (let i = 0; i <= 180; i += 6) { const t_ = (i - 90) * RD, yy = y + R * Math.sin(t_); P.push([x + (cr ? 1 : -1) * R * Math.cos(t_), yy, x + (cr ? 1 : -1) * k * R * Math.cos(t_)]); }
+      g.fillStyle = 'rgb(246,240,214)'; g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); P.slice().reverse().forEach(p => g.lineTo(p[2], p[1])); g.closePath(); g.fill();
+      lab.push({ nom: 'Lune', x: x / W, y: y / H, type: 'lune' }); }
+    const y0 = H - sol; g.fillStyle = 'rgb(12,18,36)'; g.beginPath(); g.moveTo(0, y0); for (let x = 0; x <= W; x += 20) g.lineTo(x, y0 - (12 + 9 * Math.sin(x / 37) + 6 * Math.sin(x / 13))); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fill();
+    g.fillStyle = 'rgb(201,210,224)'; g.font = 'bold 15px Geist,system-ui,sans-serif';
+    for (const [az, n] of [[90, 'Est'], [135, 'Sud-Est'], [180, 'Sud'], [225, 'Sud-Ouest'], [270, 'Ouest']]) { const w = g.measureText(n).width, x = Math.min(Math.max(xy(az, 0)[0] - w / 2, 8), W - w - 8); g.fillText(n, x, H - 34 + 13); }
+    return { cv, etiquettes: lab, taille: [W, H] };
+  }
+  // </astro2>
   const INK = '#13224A', MU = '#5D6578', ORANGE = '#E0700F';
   const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const PCOUL = { 'Mercure': '#B7AFA3', 'Vénus': '#F2C14E', 'Mars': '#E0663A', 'Jupiter': '#D9A066', 'Saturne': '#BFA36A', 'Uranus': '#8FC9C9', 'Neptune': '#6E8FD6' };
@@ -148,12 +235,12 @@
     </svg></div>`;
   }
   const cl0 = (v, a, b) => Math.max(a, Math.min(b, v));
-  const COMP = (b, J) => [['Comment lire la carte des nuages ?', 'Elle montre les nuages prévus en moyenne pendant la nuit noire, jusqu’à 5 h du matin : plus c’est sombre, plus le ciel est dégagé. Chaque point est une ville : vert pour un ciel dégagé (moins de 25 % de nuages), jaune pour quelques nuages, orange pour nuageux, gris pour couvert.'],
+  const COMP = (b, J, srcN, pourVille) => [['Comment lire la carte des nuages ?', 'Elle montre les nuages prévus en moyenne pendant la nuit noire, jusqu’à 5 h du matin : plus c’est sombre, plus le ciel est dégagé. Chaque point est une ville : vert pour un ciel dégagé (moins de 25 % de nuages), jaune pour quelques nuages, orange pour nuageux, gris pour couvert.'],
     ['Comment est choisi le meilleur créneau ?', 'Ce sont les heures de nuit noire qui se suivent avec moins de 25 % de nuages prévus ; s’il n’y en a pas, celles avec moins de 50 %. Pour l’heure en cours, les nuages vus par satellite comptent aussi : la nuit, le satellite voit mal les nuages bas, il peut donc en ajouter mais jamais en retirer.'],
     ['« Éclat » et magnitude, c’est-à-dire ?', `Plus le nombre est petit, plus l’astre est brillant${b ? ` : ${b.nom} (${fr(b.mag.toFixed(1))}) éblouit cette nuit` : ''} ; les étoiles les plus faibles qu’on voit en ville tournent autour de 3.`],
     ['Qu’est-ce que la nuit noire ?', 'Le moment où le Soleil est assez bas sous l’horizon (18°) pour que le ciel ne garde plus aucune lueur : c’est là qu’on voit le plus d’étoiles.'],
     ['Comment voir la Station spatiale ?', 'Pas besoin d’instrument : elle passe comme une étoile très brillante qui avance sans clignoter, en quelques minutes, juste après le coucher ou avant le lever du Soleil.'],
-    ['D’où viennent les données ?', `Les heures du Soleil, de la Lune et des planètes sont calculées pour ta ville dans la page ; les éclipses, les passages de la Station spatiale et la carte du ciel sont calculés pour ${J.ville_ref || 'Paris'} (positions JPL, catalogue Hipparcos, orbites CelesTrak). Nuages : prévision ${J.nuages && J.nuages.source ? J.nuages.source : 'du site'}, la même pour la carte, les villes et ta ville.`]];
+    ['D’où viennent les données ?', `${pourVille ? 'Tout est calculé pour ta ville dans la page : heures du Soleil, de la Lune et des planètes, passages de la Station spatiale (sa position vient de son orbite publiée par CelesTrak, calculée par Embellie), éclipses et carte du ciel (positions JPL, catalogue Hipparcos).' : `Les heures du Soleil, de la Lune et des planètes sont calculées pour ta ville dans la page ; les éclipses, les passages de la Station spatiale et la carte du ciel le sont pour ${J.ville_ref || 'Paris'} (positions JPL, catalogue Hipparcos, orbites CelesTrak).`} Sans ville choisie, les calculs sont faits pour Paris. Nuages : prévision ${srcN || 'du site'}, la même pour la carte, les villes et ta ville.`]];
   // ---------- déplacement et zoom de la carte du haut : code de la page Cyclones (site/pages/cyclones.js, Geste), classes renommées ci3- ----------
   const PINCE = 'emb-ci-pince';   // déjà zoomé une fois : l'aide « Pincez pour zoomer » ne revient plus
   const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
@@ -306,6 +393,7 @@
   }
 
   // ---------- la page ----------
+  let CIELC = {};   // la carte du ciel dessinée pour le dernier lieu (clé : lieu et instant)
   const nuitDe = ms => { const p = new Date(ms - 6 * 36e5); return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(p); };   // comme ciel.py : après minuit, on parle encore de la nuit en cours
   const plDe = n => /^[AEIOUÉ]/.test(n) ? 'd’' : 'de ';
   function essaimTxt(ES) {
@@ -315,10 +403,11 @@
   }
 
   return function Ciel() {
-    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [NJ, setNJ] = useState(undefined), [vue, setVue] = useState(null), lim = useRef(null), [, tic] = useState(0);
+    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [NJ, setNJ] = useState(undefined), [AJ, setAJ] = useState(null), [vue, setVue] = useState(null), lim = useRef(null), [, tic] = useState(0);
     useEffect(() => { css3(); const t0 = document.title; document.title = 'Ciel de nuit · Embellie'; document.body.classList.add('ocean');
-      E.charge('ciel').then(j => { setJ(j); const nh = j && j.nuit_h && j.nuit_h.fichier; if (!nh) { setNJ(null); return; }
-        fetch(E.img('ciel', nh) + (j.maj ? '?v=' + j.maj.replace(/\D/g, '') : '')).then(r => r.ok ? r.json() : null).then(setNJ).catch(() => setNJ(null)); }).catch(e => { console.warn(e); setErr(true); });
+      // jour.json, puis nuit.json (nuages heure par heure) et astres.json (Station spatiale, éclipses de Soleil, étoiles) : sans eux, repli sur les calculs pour Paris
+      const lit = (j, k, set) => { const f = j && j[k] && j[k].fichier; if (!f) { set(null); return; } fetch(E.img('ciel', f) + (j.maj ? '?v=' + j.maj.replace(/\D/g, '') : '')).then(r => r.ok ? r.json() : null).then(set).catch(() => set(null)); };
+      E.charge('ciel').then(j => { setJ(j); lit(j, 'nuit_h', setNJ); lit(j, 'astres', setAJ); }).catch(e => { console.warn(e); setErr(true); });
       const it = setInterval(() => tic(x => x + 1), 5 * 6e4);   // « maintenant » et le satellite de l'heure en cours avancent
       return () => { clearInterval(it); document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     if (err) return html`<main class="stp"><p class="oc-err">Les données du ciel ne se chargent pas. Reviens dans un moment.</p></main>`;
@@ -331,7 +420,15 @@
     const S = (AS && AS.soleil) || J.soleil || {}, L = (AS && AS.lune) || J.lune || {}, PA = ((AS && AS.planetes) || J.planetes || []).filter(Boolean), PL = PA.filter(p => p.visible && p.debut && p.fin);
     const NL = NJ ? nuagesLieu(NJ, lieu) : null, obs = E.nuagesObs ? E.nuagesObs(lieu.la, lieu.lo) : null;
     const R = AS ? analyse(AS, NL, obs, now) : null;
-    const ES = (J.essaims || []).filter(Boolean), et = essaimTxt(ES), EC = (J.eclipses || []).filter(x => x && x.h), IS = ((J.iss || {}).passages || []).filter(x => x && x.debut);
+    const ES = (J.essaims || []).filter(Boolean), et = essaimTxt(ES), EC0 = (J.eclipses || []).filter(x => x && x.h), IS0 = ((J.iss || {}).passages || []).filter(x => x && x.debut);
+    // Station spatiale et éclipses vues du lieu (astres.json) ; sans ce fichier : celles de Paris, et la page le dit
+    let IS = null, EC = null; try { if (AJ && AJ.iss) IS = issPassages(AJ.iss, lieu.la, lieu.lo, Math.max(now, Date.parse(String(AJ.iss.t0).replace(' UTC', 'Z')) || 0)); } catch (e) { console.warn('ciel : Station spatiale', e); }
+    try { if (AJ && AJ.eclipses_soleil) { const NOTE = {}; EC0.forEach(e => { if (e.note) NOTE[e.h.slice(0, 10)] = e.note; });
+      EC = [...eclipsesSoleil(AJ.eclipses_soleil, lieu.la, lieu.lo).map(e => ({ ...e, type: `Éclipse de Soleil ${e.totale ? 'totale' : 'partielle'} à ${lieu.nom}`, note: NOTE[e.h.slice(0, 10)] })),
+        ...EC0.filter(e => e.corps === 'lune').map(e => eclipseLuneVue(e, lieu.la, lieu.lo))].sort((a, b) => Date.parse(a.h) - Date.parse(b.h)); } } catch (e) { console.warn('ciel : éclipses', e); EC = null; }
+    const issL = IS ? lieu.nom : J.ville_ref || 'Paris', ecL = EC ? lieu.nom : J.ville_ref || 'Paris';
+    if (!IS) IS = IS0; if (!EC) EC = EC0.map(e => ({ ...e, visible: e.visible_france }));
+    const srcN = (J.nuages && J.nuages.source) || (NJ && NJ.source) || ((/nuages prévus\s*:\s*([^.;(]+)/.exec(J.sources || '') || [])[1] || '').trim();   // la source déclarée par le calcul
     const V = (J.villes || []).filter(x => x && ok(x.nuages)), Vs = V.slice().sort((a, b) => a.nuages - b.nuages), nDeg = V.filter(x => x.verdict === 'dégagé').length;
     const nuOk = J.nuages ? J.nuages.disponible !== false : V.length > 0;
     const enRetard = J.date !== nuitDe(now), ancien = J.maj && now - Date.parse(J.maj) > 30 * 36e5;
@@ -345,7 +442,7 @@
     const morceaux = [ciel1, illum && `Lune à ${illum}`, et && et.t].filter(Boolean);
     const quoi = lieu.moi ? `Cette nuit à ${lieu.nom} : ${morceaux.join(', ')}` : `Cette nuit : ${morceaux.join(', ')}`;
     const pill = enRetard || ancien ? { n: 1, t: `Données de la ${nuitTxt} : mise à jour en retard` } : !nuOk ? { n: 1, t: 'Prévision des nuages indisponible pour le moment' } : null;
-    const nivU = pill ? 1 : R && NL ? R.niv : nDeg >= V.length / 2 ? 0 : 2;
+    const nivU = pill ? 1 : R && NL ? R.niv : vL && lieu.moi ? ({ 'dégagé': 0, 'quelques nuages': 1 })[vL.verdict] ?? 2 : nDeg >= V.length / 2 ? 0 : 2;
 
     // ---------- dimensions du haut (mêmes règles que Cyclones) ----------
     const hH = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
@@ -354,12 +451,18 @@
     // ordinateur : la réponse peut prendre 2 lignes, la zone de la carte commence dessous
     const lgD = Math.max(1, Math.ceil(quoi.length * 10.4 / Math.max(300, Wv - 470 - Math.max(24, (Wv - 1240) / 2)))), hautT = mob ? 66 : 176 + 26 * (Math.min(3, lgD) - 1), pnD = 380 + Math.max(16, (Wv - 1240) / 2) + 24, Lm = mob ? 8 : Math.max(24, (Wv - 1240) / 2);
     const mg = mob ? [hautT, 0, TIROIR + RUB + 18, 0] : [hautT, pnD, 54, 0];
-    const CN = nuOk && J.carte_nuages && J.carte_nuages.fichier ? J.carte_nuages : null, CC = J.carte_ciel && J.carte_ciel.fichier ? J.carte_ciel : null;
+    const CN = nuOk && J.carte_nuages && J.carte_nuages.fichier ? J.carte_nuages : null;
+    // carte du ciel : dessinée dans la page pour le lieu (étoiles et lignes d'astres.json) à 21 h, ou à la nuit noire si elle est plus tardive ; sinon l'image de Paris
+    const soirT = (() => { const t21 = Date.parse(J.date + 'T20:00:00Z') - (paris(Date.parse(J.date + 'T20:00:00Z')).h - 21) * 36e5, nn0 = S.nuit_noire ? Date.parse(S.nuit_noire) : null; return nn0 && nn0 > t21 ? nn0 : t21; })();
+    const CK = AJ && AJ.etoiles ? `${lieu.la},${lieu.lo},${soirT}` : null;
+    if (CK && (!CIELC.k || CIELC.k !== CK)) { try { const r = carteCiel(AJ, lieu.la, lieu.lo, soirT, PA, J.lune && J.lune.angle); CIELC = { k: CK, src: r.cv.toDataURL('image/png'), etiquettes: r.etiquettes, taille: r.taille }; } catch (e) { console.warn('ciel : carte du ciel', e); CIELC = {}; } }
+    const CC = CK && CIELC.k === CK ? { fichier: null, src: CIELC.src, taille: CIELC.taille, etiquettes: CIELC.etiquettes, lieu: lieu.nom } : J.carte_ciel && J.carte_ciel.fichier ? { ...J.carte_ciel, lieu: J.ville_ref || 'Paris' } : null;
+    const hCiel = CC && CC.lieu === lieu.nom ? paris(soirT).h : 21;
     const vu = vue === 'ciel' && CC ? 'ciel' : vue === 'nuages' || !CC ? 'nuages' : CN ? 'nuages' : 'ciel';
     // place de l'image dans la carte (vue de départ) : toute la carte des nuages dans la zone libre ; le ciel en pleine hauteur, centré sur le sud
     const zx0 = Lm, zx1 = Wv - (mob ? 8 : mg[1]), zy0 = mg[0] + 6, zy1 = Hm - mg[2] - 6, zw = zx1 - zx0, zh = zy1 - zy0;
     const place = (iw, ih, plein) => { const s = plein ? zh / ih : Math.min(zw / iw, zh / ih); return { s, L0: (zx0 + zx1) / 2 - iw * s / 2, T0: zy0 + (zh - ih * s) / 2, IW: iw * s, IH: ih * s, W: Wv, H: Hm }; };
-    const IMG = vu === 'nuages' ? (CN ? { src: url(CN.fichier), t: CN.taille || [900, 940], plein: false } : null) : { src: url(CC.fichier), t: CC.taille || [1600, 760], plein: true };
+    const IMG = vu === 'nuages' ? (CN ? { src: url(CN.fichier), t: CN.taille || [900, 940], plein: false } : null) : { src: CC.src || url(CC.fichier), t: CC.taille || [1600, 760], plein: true };
     const B0 = IMG ? place(IMG.t[0], IMG.t[1], IMG.plein) : null;
     // la vue reste dans les limites de l'image (borne de la carte zoomée de Cyclones), zoom de 1 à 6
     const borne = n => { const l = B0; if (!l) return { s: 1, x: 0, y: 0 }; const s = E.cl(n.s, 1, 6);
@@ -386,7 +489,7 @@
     const posE = (b, m) => { const sz = m.moi ? 22 : 13, t = `top:${(b[1] - m.y + sz / 2 + 1).toFixed(1)}px`; return b[2] <= m.x ? `right:${(m.x + sz / 2 - b[2]).toFixed(1)}px;${t}` : b[0] >= m.x ? `left:${(b[0] - m.x + sz / 2).toFixed(1)}px;${t}` : `left:${(sz / 2).toFixed(1)}px;transform:translateX(-50%);${t}`; };   // à gauche du point : calée par la droite ; dessus ou dessous : centrée
     const verdMoi = R && NL ? (R.cr ? (R.cr.clair ? `dégagé ${hN(R.cr.a)} → ${hN(R.cr.b)}` : `éclaircies ${hN(R.cr.a)} → ${hN(R.cr.b)}`) : R.court.replace(' toute la nuit', '')) : null;
     const rendu = Vw => { if (!IMG) return null; const l = B0, X = px => (l.L0 + px * l.s) * Vw.s + Vw.x, Y = py => (l.T0 + py * l.s) * Vw.s + Vw.y;
-      const img = html`<img class=${vu === 'nuages' ? 'ci3-fo' : ''} src=${IMG.src} alt=${vu === 'nuages' ? 'Carte des nuages prévus en moyenne cette nuit, de la nuit noire à 5 h' : `Le ciel vers le sud à 21 h, vu de ${J.ville_ref || 'Paris'}`} draggable="false" style=${`left:${X(0).toFixed(1)}px;top:${Y(0).toFixed(1)}px;width:${(IMG.t[0] * l.s * Vw.s).toFixed(1)}px;height:${(IMG.t[1] * l.s * Vw.s).toFixed(1)}px`}/>`;
+      const img = html`<img class=${vu === 'nuages' ? 'ci3-fo' : ''} src=${IMG.src} alt=${vu === 'nuages' ? 'Carte des nuages prévus en moyenne cette nuit, de la nuit noire à 5 h' : `Le ciel vers le sud à ${hCiel} h, vu de ${CC.lieu}`} draggable="false" style=${`left:${X(0).toFixed(1)}px;top:${Y(0).toFixed(1)}px;width:${(IMG.t[0] * l.s * Vw.s).toFixed(1)}px;height:${(IMG.t[1] * l.s * Vw.s).toFixed(1)}px`}/>`;
       if (vu === 'ciel') {
         const et2 = (CC.etiquettes || []).filter(e => ok(e.x) && ok(e.y)).map(e => ({ x: X(e.x * IMG.t[0]), y: Y(e.y * IMG.t[1]), nom: e.nom, type: e.type })).filter(e => e.y > mg[0] + 4 && e.y < Hm - mg[2] && e.x > 4 && e.x < (mob ? Wv - 4 : Wv - mg[1]));
         return html`<div class="ci3-ws">${img}${et2.map(e => html`<span class=${'ci3-as ' + (e.type === 'lune' ? 'ci3-lu' : 'ci3-pl')} style=${`left:${e.x.toFixed(1)}px;top:${(e.y - (e.type === 'lune' ? 30 : 18) * Vw.s ** .5).toFixed(1)}px`}>${e.nom}</span>`)}</div>`; }
@@ -400,7 +503,7 @@
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:68px`;
     const carte = IMG ? html`<${Geste} key=${vu + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu}/>`
       : html`<div class="ci3-vide">La prévision des nuages n’est pas disponible pour le moment : la carte reviendra à la prochaine mise à jour.</div>`;
-    const sw = html`<div class="ci3-sw" role="group" aria-label="Choisir la carte"><button type="button" aria-pressed=${vu === 'nuages'} onClick=${() => setVue('nuages')}>Nuages cette nuit</button>${CC && html`<button type="button" aria-pressed=${vu === 'ciel'} onClick=${() => setVue('ciel')}>Ciel vers le sud à 21${NB}h</button>`}</div>`;
+    const sw = html`<div class="ci3-sw" role="group" aria-label="Choisir la carte"><button type="button" aria-pressed=${vu === 'nuages'} onClick=${() => setVue('nuages')}>Nuages cette nuit</button>${CC && html`<button type="button" aria-pressed=${vu === 'ciel'} onClick=${() => setVue('ciel')}>Ciel vers le sud à ${hCiel}${NB}h</button>`}</div>`;
     const titre = html`<div class="ci3-ti"><h1>Ciel de nuit</h1><p>${mob ? `${p1.j.slice(0, 3)}. ${p1.d} → ${p2.j.slice(0, 3)}. ${p2.d}` : `Nuages, Lune, planètes et étoiles filantes · ${nuitTxt}`}</p></div>`;
     const CPT = ['#58C4A4', '#F6A54C', '#9AA6BA'];
     const verdict = mob ? html`<p class=${'ci3-un' + (pill ? ' ci3-unl' : '')} title=${quoi}><i style=${`background:${CPT[nivU]}`}></i>${pill ? pill.t : (lieu.moi ? `${lieu.nom} : ${morceaux.join(' · ')}` : morceaux.join(' · '))}</p>`
@@ -422,13 +525,14 @@
         <div><dt>Lune</dt><dd>${illum ? `${illum} éclairée` : '—'}<small>${[L.phase && L.phase.toLowerCase(), luneTxt].filter(Boolean).join(', ')}</small></dd></div>
         <div><dt>Planètes à voir</dt><dd>${PL.length ? PL.map(p => p.nom).join(', ') : 'aucune'}<small>${PL.length ? PL.slice(0, 2).map(p => `${p.nom} ${p.quand}`).join(' ; ') : ''}</small></dd></div>
         <div><dt>Étoiles filantes</dt><dd>${et ? et.e.nom : ES[0] ? ES[0].nom : '—'}<small>${et ? (ok(et.e.thz) ? `jusqu’à ${et.e.thz} par heure sous un ciel parfait` : '') : ES[0] ? `pic ${jour(ES[0].pic)}` : 'aucun essaim dans les 60 jours'}</small></dd></div></dl>
+      ${IS.length > 0 && html`<p class="ci2-src" style="font-size:13px;color:#13224A"><b>Station spatiale</b> : prochain passage visible ${jour(IS[0].debut).replace(/ \S+$/, '')} à ${hh(IS[0].debut)}, jusqu’à ${IS[0].haut}° de hauteur, ${IS[0].de} → ${IS[0].vers}${issL !== lieu.nom ? ` (vu de ${issL})` : ''}.</p>`}
       ${!lieu.moi && html`<div class="ci2-mn"><b>Les heures de chez toi</b>Choisis ta ville avec la recherche en haut de la page : la nuit, la Lune, les planètes et les nuages seront calculés pour elle.</div>`}
-      <p class="ci2-src">${enRetard || ancien ? html`<span class="ci2-vx">Calcul du ${J.maj ? jourH(J.maj) : '—'} : mise à jour en retard. </span>` : ''}${!nuOk ? 'Nuages : prévision indisponible pour le moment' : html`Nuages : prévision ${J.nuages && J.nuages.source ? J.nuages.source : ''}${runT ? ` du ${runT.d} ${runT.m} à ${runT.h}${NB}h` : ''}${NL && !NL.ville ? ', interpolée entre les points de la carte' : ''}${R && R.obs ? ' ; heure en cours : satellite (EUMETSAT)' : ''}`}. Heures calculées pour ${lieu.nom}${AS ? '' : ' (calcul de la page indisponible : heures de Paris)'}.</p></div>`;
+      <p class="ci2-src">${enRetard || ancien ? html`<span class="ci2-vx">Calcul du ${J.maj ? jourH(J.maj) : '—'} : mise à jour en retard. </span>` : ''}${!nuOk ? 'Nuages : prévision indisponible pour le moment' : html`Nuages : prévision ${srcN}${runT ? ` du ${runT.d} ${runT.m} à ${runT.h}${NB}h` : ''}${NL && !NL.ville ? ', interpolée entre les points de la carte' : ''}${R && R.obs ? ' ; heure en cours : satellite (EUMETSAT)' : ''}`}. Heures calculées pour ${lieu.nom}${AS ? '' : ' (calcul de la page indisponible : heures de Paris)'}.</p></div>`;
     const bandTxt = html`<span>Nuit noire <b>${nn ? `${hh(S.nuit_noire)} → ${hh(S.fin_nuit_noire)}` : '—'}</b> à ${lieu.nom}</span><span>Lune <b>${illum || '—'}</b></span>${nuOk && V.length > 0 && html`<span><b>${nDeg} ville${nDeg > 1 ? 's' : ''} sur ${V.length}</b> au ciel dégagé</span>`}`;
     const legC = vu === 'nuages' ? html`<span class="ci3-sbl"><span class="ci3-lg"><i></i>nuages de la nuit : dégagé → couvert</span><span class="ci3-pts">${Object.entries(VCOUL).map(([k, c]) => html`<span><b style=${`background:${c}`}></b>${k}</span>`)}</span></span>`
-      : html`<span class="ci3-sbl">Vu de ${J.ville_ref || 'Paris'} à 21${NB}h · planètes en jaune · étoiles visibles à l’œil nu, reliées en constellations</span>`;
+      : html`<span class="ci3-sbl">Vu de ${CC && CC.lieu} à ${hCiel}${NB}h · planètes en jaune · étoiles visibles à l’œil nu, reliées en constellations</span>`;
     const legM = vu === 'nuages' ? `Sur la carte : nuages prévus en moyenne cette nuit (de la nuit noire à 5 h), sombre = dégagé, blanc = couvert · points : ${Object.keys(VCOUL).join(', ')}${lieu.moi ? ` · gros point : ${lieu.nom}` : ''}.`
-      : `Sur la carte : le ciel vers le sud à 21 h, vu de ${J.ville_ref || 'Paris'} (ailleurs en France, décalé de quelques degrés) · planètes en jaune · étoiles visibles à l’œil nu, reliées en constellations.`;
+      : `Sur la carte : le ciel vers le sud à ${hCiel} h, vu de ${CC && CC.lieu}${CC && CC.lieu !== lieu.nom ? ' (chez toi, décalé de quelques degrés)' : ''} · planètes en jaune · étoiles visibles à l’œil nu, reliées en constellations.`;
     const haut = mob ? html`<section class="ci3 ci3-m" style="margin-top:-16px">
         <div class="ci3-map" style=${`height:${Hm}px`}>${carte}<div class="ci3-gr"></div><div class="ci3-top">${titre}${verdict}</div>
           <div class="ci3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
@@ -443,19 +547,20 @@
       ES[0] && { l: 'Étoiles filantes', v: (et ? et.e : ES[0]).nom, s: `pic ${jour((et ? et.e : ES[0]).pic)}${ok((et ? et.e : ES[0]).thz) ? `, jusqu’à ${(et ? et.e : ES[0]).thz} par heure` : ''}` },
       nuOk && V.length > 0 && { l: 'Villes au ciel dégagé', v: `${nDeg} sur ${V.length}`, s: Vs[0] ? `le plus dégagé : ${Vs[0].nom} (${Vs[0].nuages}${NB}%)` : '' }].filter(Boolean);
     const plan = PA.map(p => !p.visible ? [p.nom, html`<span class="ci-mu">pas visible cette nuit</span>`, '', '', '', '', ''] : [p.nom, p.quand || '—', `${hh(p.debut)} → ${hh(p.fin)}`, hh(p.meilleur), ok(p.haut) ? `${p.haut}°` : '—', p.dir || '—', p.constellation || '—']);
-    const LP = (L.prochaines || []).filter(x => x && x.h), ref = J.ville_ref || 'Paris';
+    const LP = (L.prochaines || []).filter(x => x && x.h);
     return html`<main class="stp"><div class="st-in">${haut}
       ${chiffres.length > 0 && html`<${StBloc} titre=${`La nuit en chiffres${lieu.moi ? ` à ${lieu.nom}` : ''}`} sous=${MAJ(nuitTxt)}><${StChiffres} items=${chiffres}/></${StBloc}>`}
       ${S.coucher && S.lever && html`<${StBloc} titre="La nuit heure par heure" sous=${`Quand chaque astre est au-dessus de l’horizon à ${lieu.nom} · le point blanc marque le meilleur moment pour l’observer`}><${Frise} S=${S} L=${L} PL=${PL} mob=${mob} R=${R && NL ? R : null}/></${StBloc}>`}
       ${PA.length > 0 && html`<${StBloc} titre="Les planètes" sous=${`Vues de ${lieu.nom} · hauteur au-dessus de l’horizon au meilleur moment (90° = juste au-dessus de la tête)`}>${mob ? html`<${Fiches} items=${PA.map(p => !p.visible ? { t: p.nom, v: [['', html`<span class="ci-mu">pas visible cette nuit</span>`]] } : { t: html`<i class="ci-pt" style=${`background:${PCOUL[p.nom] || '#9AA3B5'}`}></i>${p.nom}`, d: p.quand ? MAJ(p.quand) : '', dl: 1, v: [['Visible', `${hh(p.debut)} → ${hh(p.fin)}`], ['Au mieux', `${hh(p.meilleur)}${ok(p.haut) ? `, ${p.haut}°` : ''}${p.dir ? ' ' + p.dir : ''}`]] })}/>` : html`<${StTab} tetes=${['Planète', 'Quand', 'Visible', 'Au mieux', 'Hauteur', 'Direction', 'Constellation']} lignes=${plan}/>`}</${StBloc}>`}
       <div class="st-2">${illum && html`<${StBloc} titre="La Lune" sous=${L.phase || ''}><div class="ci-lu"><div><span>Éclairée ce soir</span><b>${illum}</b></div>${L.lever && L.coucher && html`<div><span>Lever → coucher à ${lieu.nom}</span><b>${hh(L.lever)} → ${hh(L.coucher)}</b></div>`}${ok(L.distance_km) && html`<div><span>Distance</span><b>${String(Math.round(L.distance_km)).replace(/\B(?=(\d{3})+(?!\d))/g, NB)}${NB}km</b></div>`}</div>
           ${LP.length > 0 && (mob ? html`<${Fiches} items=${LP.map(x => ({ t: x.nom, v: [['', `${MAJ(jour(x.h))} à ${hh(x.h)}`]] }))}/>` : html`<${StTab} tetes=${['Prochaine phase', 'Jour', 'Heure (Paris)']} lignes=${LP.map(x => [x.nom, MAJ(jour(x.h)), hh(x.h)])}/>`)}</${StBloc}>`}
-        ${ES.length > 0 && html`<${StBloc} cls="ci-l14" titre="Pluies d’étoiles filantes à venir" sous="Nombre par heure dans un ciel parfait, loin des lumières : en ville, bien moins">${mob ? html`<${Fiches} items=${ES.map(e => ({ t: e.nom, d: `pic ${jc(e.pic)}`, v: [ok(e.thz) && ['Par heure', String(e.thz)], ['Lune au pic', pct(e.lune_pic)], e.debut && e.fin && ['Période', `${jc(e.debut)} → ${jc(e.fin)}`]] }))}/>` : html`<${StTab} tetes=${['Essaim', 'Période', 'Pic', 'Par heure (au mieux)', 'Lune au pic', 'Conditions']} al=${['l', 'l', 'l', 'r', 'l', 'l']}
+        ${ES.length > 0 && html`<${StBloc} cls="ci-l14" titre="Pluies d’étoiles filantes à venir" sous="Nombre par heure dans un ciel parfait, loin des lumières : en ville, bien moins">${mob ? html`<${Fiches} items=${ES.map(e => ({ t: e.nom, d: `pic ${jc(e.pic)}`, v: [ok(e.thz) && ['Par heure', String(e.thz)], ['Lune au pic', pct(e.lune_pic)], e.debut && e.fin && ['Période', `${jc(e.debut)} → ${jc(e.fin)}`]] }))}/>` : html`<${StTab} tetes=${['Essaim', 'Période', 'Pic', 'Par heure (au mieux)', 'Lune au pic', 'Conditions']} al=${['l', 'l', 'l', 'l', 'l', 'l']}
           lignes=${ES.map(e => [e.nom, e.debut && e.fin ? `${jc(e.debut)} → ${jc(e.fin)}` : '—', jour(e.pic), ok(e.thz) ? String(e.thz) : '—', pct(e.lune_pic), e.conseil || '—'])}/>`}</${StBloc}>`}</div>
-      <div class="st-2">${IS.length > 0 && html`<${StBloc} titre="Passages visibles de la Station spatiale" sous=${`Vus de ${ref} (ailleurs, quelques minutes d’écart et une autre hauteur) · un point brillant qui traverse le ciel sans clignoter`}>${mob ? html`<${Fiches} items=${IS.map(x => ({ t: MAJ(jour(x.debut)).replace(/ \S+$/, ''), d: hh(x.debut), v: [ok(x.duree_min) && ['Durée', `${x.duree_min}${NB}min`], ok(x.haut) && ['Hauteur', `${x.haut}°`], x.de && x.vers && ['', `${x.de} → ${x.vers}`]] }))}/>` : html`<${StTab} tetes=${['Jour', 'Début', 'Durée', 'Hauteur', 'Trajet']} lignes=${IS.map(x => [MAJ(jour(x.debut)), hh(x.debut), ok(x.duree_min) ? `${x.duree_min}${NB}min` : '—', ok(x.haut) ? `${x.haut}°` : '—', x.de && x.vers ? `${x.de} → ${x.vers}` : '—'])}/>`}</${StBloc}>`}
-        ${EC.length > 0 && html`<${StBloc} titre="Éclipses à venir" sous=${`Les trois prochaines années, vues de ${ref}`}>${mob ? html`<${Fiches} items=${EC.map(e => ({ t: e.type, v: [['', MAJ(jour(e.h, true))], [`Visible de ${ref}`, e.visible_france ? 'oui' : 'non'], e.corps === 'soleil' && ok(e.obscuration) && ['Soleil caché', pct(e.obscuration)]] }))}/>` : html`<${StTab} tetes=${['Éclipse', 'Date', `Visible de ${ref}`, 'Soleil caché']} al=${['l', 'l', 'r', 'r']} lignes=${EC.map(e => [e.type, jour(e.h, true), e.visible_france ? 'oui' : 'non', e.corps === 'soleil' && ok(e.obscuration) ? pct(e.obscuration) : '—'])}/>`}</${StBloc}>`}</div>
+      <div class="st-2">${IS.length > 0 ? html`<${StBloc} titre="Passages visibles de la Station spatiale" sous=${`Vus de ${issL}${issL !== lieu.nom ? ' (calcul pour ta ville indisponible : ailleurs, quelques minutes d’écart et une autre hauteur)' : ''} · un point brillant qui traverse le ciel sans clignoter`}>${mob ? html`<${Fiches} items=${IS.map(x => ({ t: MAJ(jour(x.debut)).replace(/ \S+$/, ''), d: hh(x.debut), v: [ok(x.duree_min) && ['Durée', `${x.duree_min}${NB}min`], ok(x.haut) && ['Hauteur', `${x.haut}°`], x.de && x.vers && ['', `${x.de} → ${x.vers}`]] }))}/>` : html`<${StTab} tetes=${['Jour', 'Début', 'Durée', 'Hauteur', 'Trajet', 'Éclat']} lignes=${IS.map(x => [MAJ(jour(x.debut)), hh(x.debut), ok(x.duree_min) ? `${x.duree_min}${NB}min` : '—', ok(x.haut) ? `${x.haut}°` : '—', x.de && x.vers ? `${x.de} → ${x.vers}` : '—', ok(x.mag) ? fr(x.mag.toFixed(1)) : '—'])}/>`}</${StBloc}>`
+          : AJ && AJ.iss ? html`<${StBloc} titre="Passages visibles de la Station spatiale" sous=${`Vus de ${lieu.nom}`}><p class="ci-mu">Aucun passage visible d’ici dans les jours couverts par le calcul (le Soleil doit être couché chez toi et la Station encore éclairée).</p></${StBloc}>` : ''}
+        ${EC.length > 0 && html`<${StBloc} titre="Éclipses à venir" sous=${`Les trois prochaines années, vues de ${ecL} · heures de Paris`}>${mob ? html`<${Fiches} items=${EC.map(e => ({ t: e.type, s: e.note || '', v: [['', MAJ(jour(e.h, true))], [`Visible de ${ecL}`, e.visible ? 'oui' : 'non'], e.corps === 'soleil' && e.debut && e.fin && ['Horaires', `${hh(e.debut)} → ${hh(e.fin)}, max. ${hh(e.h)}`], e.corps === 'soleil' && ok(e.obscuration) && ['Soleil caché', pct(e.obscuration)], e.note && ['', e.note]] }))}/>` : html`<${StTab} tetes=${['Éclipse', 'Date', 'Visible', 'Début → fin (maximum)', 'Soleil caché']} al=${['l', 'l', 'l', 'l', 'r']} lignes=${EC.map(e => [e.note ? html`${e.type}<span class="ci-mu" style="display:block;font-size:12.5px">${e.note}</span>` : e.type, jour(e.h, true), e.visible ? 'oui' : 'non', e.corps === 'soleil' && e.debut && e.fin ? `${hh(e.debut)} → ${hh(e.fin)} (${hh(e.h)})` : e.visible ? `maximum à ${hh(e.h)}` : '—', e.corps === 'soleil' && ok(e.obscuration) ? pct(e.obscuration) : '—'])}/>`}</${StBloc}>`}</div>
       ${nuOk && V.length > 0 ? html`<${StBloc} titre="Les villes cette nuit" sous="Nuages prévus en moyenne de la nuit noire à 5 h · meilleure heure : la moins nuageuse">${mob ? html`<${Fiches} items=${Vs.map(x => ({ t: x.nom, d: `${x.nuages}${NB}% de nuages`, v: [['Ciel', x.verdict || '—'], x.meilleure_heure && ['Meilleure heure', hh(x.meilleure_heure)]] }))}/>` : html`<${StTab} tetes=${['Ville', 'Nuages', 'Ciel', 'Meilleure heure']} lignes=${Vs.slice(0, 12).map(x => [x.nom, `${x.nuages}${NB}%`, x.verdict || '—', hh(x.meilleure_heure)])}/>`}</${StBloc}>`
         : html`<${StBloc} titre="Les villes cette nuit"><p class="ci-mu">La prévision des nuages n’est pas disponible pour le moment : elle reviendra à la prochaine mise à jour.</p></${StBloc}>`}
-      <${StComp} q=${COMP(PL.filter(p => ok(p.mag)).sort((a, b) => a.mag - b.mag)[0], J)}/></div>${J.sources && html`<footer class="oc-src">${J.sources} Heures de la ville choisie : calcul d’Embellie dans la page (formules de J. Meeus, éléments orbitaux du JPL).${R && R.obs ? ' Nuages de l’heure en cours : satellites Meteosat (© EUMETSAT).' : ''}</footer>`}</main>`;
+      <${StComp} q=${COMP(PL.filter(p => ok(p.mag)).sort((a, b) => a.mag - b.mag)[0], J, srcN, !!(AJ && AJ.iss))}/></div>${J.sources && html`<footer class="oc-src">${J.sources} Pour la ville choisie, la page recalcule le Soleil, la Lune et les planètes (formules de J. Meeus, éléments orbitaux du JPL), les passages de la Station spatiale, les éclipses et la carte du ciel (positions calculées par Embellie avec skyfield).${R && R.obs ? ' Nuages de l’heure en cours : satellites Meteosat (© EUMETSAT).' : ''}</footer>`}</main>`;
   };
 };
