@@ -1083,6 +1083,38 @@ main.stp{background:#F6F5F2;color:#13224A;padding-bottom:30px}
 .vm-vlien{position:absolute;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:12px 14px;background:linear-gradient(transparent 55%,rgba(10,20,40,.65));color:#fff;text-decoration:none;font:600 15px Inter,sans-serif}
 .vm-vlien b{background:#fff;color:#13224A;border-radius:999px;padding:7px 13px;font-size:13.5px;white-space:nowrap}
 .cielm .vm-h1{font-size:25px;line-height:1.12}.vm-mm{margin:3px 0 0;font-size:13px;color:#E2E8F2}.vm-mm b{color:#fff}
+/* ===== h1 « Météo {lieu} » : le nom affiché est le titre de la page (« Météo » lu par les robots et lecteurs d'écran, masqué à l'écran) ; la phrase du jour devient un paragraphe au même style ===== */
+.vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.ln-h1{display:flex;align-items:center;flex:0 1 auto;min-width:0;margin:0;font:inherit;letter-spacing:inherit;line-height:inherit}
+.ln-h1 .ln{flex:0 1 auto;max-width:none!important}
+.vm-h1{text-wrap:balance}
+/* ===== autour du lieu (bas des pages ville) : fil d'Ariane, communes voisines, sommets et cols, stations, page du département ===== */
+.aut{margin:8px 0 30px;padding-top:20px;border-top:1px solid #E9E4DA;color:#13224A}
+.aut h2{margin:4px 0 0;font-size:20px;font-weight:800}
+.ari ol{display:flex;flex-wrap:wrap;align-items:center;margin:0;padding:0;list-style:none;font-size:13px;color:#5D6578}
+.ari li{display:flex;align-items:center;min-width:0}
+.ari li+li::before{content:"›";margin:0 7px;color:#8A93A3}
+.ari a{display:inline-flex;align-items:center;min-height:28px;color:#5D6578;text-decoration:none}
+.ari a:hover{color:#13224A;text-decoration:underline}
+.ari [aria-current]{color:#13224A;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aut-att{min-height:420px}
+.aut-g{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:12px}
+.aut h3{margin:0 0 2px;font-size:13px;font-weight:700;color:#5D6578}
+.aut-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;margin:0;padding:0;list-style:none}
+.aut-l a{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-height:44px;box-sizing:border-box;padding:12px 0 10px;border-top:1px solid #E9E4DA;color:#13224A;text-decoration:none;font-size:14.5px;font-weight:600;line-height:1.25}
+.aut-l a span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aut-l small{flex:none;font-size:12.5px;font-weight:500;color:#5D6578;font-variant-numeric:tabular-nums}
+.aut-l a:hover span{text-decoration:underline}
+.aut-dep{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;box-sizing:border-box;margin-top:18px;padding:12px 16px;border:1px solid #E2DCD0;border-radius:14px;background:#fff;color:#13224A;text-decoration:none;font-size:15px;font-weight:700}
+.aut-dep:hover{background:#F7F5F0}
+.aut-dep svg{flex:none;color:#5D6578}
+.vd-corps .aut{margin:34px 0 10px}
+.vd-corps .aut h2{font-size:22px}
+.vd-corps .aut-g{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);column-gap:32px;margin-top:16px}
+.vd-corps .aut-l{column-gap:24px}
+.vd-corps .aut-b:not(.aut-c) .aut-l{grid-template-columns:minmax(0,1fr)}
+.vd-corps .aut-dep{display:inline-flex;margin-top:22px}
+@media(max-width:1100px){.vd-corps .aut-g{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.vd-corps .aut-c{grid-column:1/-1}}
 /* ===== navigation : Cartes ▾ et Suivis ▾ (ordinateur), menu mobile par thème, bas de l'accueil ===== */
 .navm{display:none}
 @media(max-width:900px){.navd{display:none!important}.navm{display:flex}}

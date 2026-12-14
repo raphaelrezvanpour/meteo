@@ -509,12 +509,14 @@ const AMB = { soleil: 'a-sol', passages: 'a-sol', nuitpassages: 'a-nuit', eclair
 const Fl = ({ a }) => html`<svg class="fl" width="14" height="14" viewBox="0 0 14 14" aria-label=${'vent de ' + CARD[Math.round(a / 45) % 8]} role="img" style=${`transform:rotate(${a + 180}deg)`}><path d="M7 1.5l4 10-4-2.4-4 2.4z" fill="currentColor"/></svg>`;
 const JD = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short' });
 // la ville et l'heure sur une ligne ; le nom ouvre la liste des villes suivies
-function Lieu({ c, favs, setCity, suivie }) { const [o, setO] = useState(false), [, maj] = useState(0), r = useRef();
+function Lieu({ c, favs, setCity, suivie, h1 }) { const [o, setO] = useState(false), [, maj] = useState(0), r = useRef();
   useEffect(() => { if (!CI) index().then(() => maj(x => x + 1)).catch(() => {}); }, []);
   // altitude du lieu (village pour une commune, point exact pour un sommet) : plus utile ici que la date, qu'on connaît déjà
   const z = c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z : null; const L = favs.map(i => V.find(v => v.id === i)).filter(v => v && v !== c);
   useEffect(() => { if (!o) return; const f = e => { if (e.type === 'keydown' ? e.key === 'Escape' : !r.current.contains(e.target)) setO(false); }; addEventListener('pointerdown', f); addEventListener('keydown', f); return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', f); }; }, [o]);
-  return html`<div class="lieu" ref=${r}><button type="button" class="ln" aria-expanded=${o} aria-haspopup="true" onClick=${() => setO(!o)}><strong>${c.n}</strong>${html`<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`}</button>${z != null && html`<span class="mu">${NBm(Math.round(z))}${NB}m</span>`}
+  // h1 : le nom affiché devient le titre de la page (« Météo Grenoble » pour les robots et les lecteurs d'écran, « Météo » masqué à l'écran)
+  const bt = html`<button type="button" class="ln" aria-expanded=${o} aria-haspopup="true" onClick=${() => setO(!o)}><strong>${c.n}</strong>${html`<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`}</button>`;
+  return html`<div class="lieu" ref=${r}>${h1 ? html`<h1 class="ln-h1"><span class="vh">Météo </span>${bt}</h1>` : bt}${z != null && html`<span class="mu">${NBm(Math.round(z))}${NB}m</span>`}
     ${o && html`<div class="pop">${L.length ? html`<p class="pt">Mes villes</p><ul>${L.map(v => html`<li><button type="button" onClick=${() => { setO(false); setCity(v); }}><span>${v.n}</span><span class="mu">${fr(serie(v).t[0])}°</span></button></li>`)}</ul>` : html`<p class="pv"><strong>Aucune autre ville suivie pour l’instant.</strong> Cherchez une ville en haut de la page, puis touchez l’étoile <svg width="14" height="14" viewBox="0 0 24 24" aria-label="étoile" role="img" style="vertical-align:-2px"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> pour la retrouver ici.</p>`}${!suivie && L.length ? html`<p class="pv">Touchez l’étoile pour ajouter ${c.n}.</p>` : ''}</div>`}</div>`; }
 /* ---------- en direct : relevés des stations, UV et air, pluie dans l'heure (fichiers facultatifs : absents = rien d'affiché) ---------- */
 let OBS = null, PLUS = null, P1H = null; const IXC = {};
@@ -1444,10 +1446,10 @@ function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
   const temp = !VIVE ? html`<b class="att" aria-label="Chargement"><i/></b>` : S.rec && S.rec.o.m <= 45 ? (v => html`${v < 0 ? html`<span class="vm-moins">−</span>` : ''}${Math.abs(Math.trunc(v))}<small class="vm-dec">,${Math.abs(Math.round(v * 10)) % 10}</small>`)(Math.round((S.rec.o.tr ? tNow(S) : S.rec.o.t) * 10) / 10) : fr(S.t[k0]);
   return html`<div class=${'vm-ciel vm-' + kind + (large ? ' vd-ciel' : '')}><div class="vm-fond" dangerouslySetInnerHTML=${{ __html: fond }}/>
     <div class=${large ? 'vd-in' : ''}><div class="vm-in">
-      <div class=${'vm-lieu' + (c.n.length > 22 ? ' vm-l3' : c.n.length > 14 ? ' vm-l2' : '')}><svg class="vm-pin" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="#fff"/><circle cx="12" cy="10" r="2.6" fill="rgba(40,60,100,.55)"/></svg><${Lieu} c=${c} favs=${favs} setCity=${setCity} suivie=${fav}/><button type="button" class="star" aria-pressed=${fav} aria-label=${fav ? `Retirer ${c.n} de mes villes` : `Ajouter ${c.n} à mes villes`} onClick=${() => setFavs(fav ? favs.filter(i => i !== c.id) : [...favs, c.id])}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill=${fav ? '#FFC85A' : 'none'} stroke=${fav ? '#FFC85A' : '#fff'} stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>
+      <div class=${'vm-lieu' + (c.n.length > 22 ? ' vm-l3' : c.n.length > 14 ? ' vm-l2' : '')}><svg class="vm-pin" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="#fff"/><circle cx="12" cy="10" r="2.6" fill="rgba(40,60,100,.55)"/></svg><${Lieu} c=${c} favs=${favs} setCity=${setCity} suivie=${fav} h1/><button type="button" class="star" aria-pressed=${fav} aria-label=${fav ? `Retirer ${c.n} de mes villes` : `Ajouter ${c.n} à mes villes`} onClick=${() => setFavs(fav ? favs.filter(i => i !== c.id) : [...favs, c.id])}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill=${fav ? '#FFC85A' : 'none'} stroke=${fav ? '#FFC85A' : '#fff'} stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>
       <div class="vm-now"><p class="vm-t">${temp}<span class="vm-dg">°C</span></p><div class="vm-c">${!pret ? html`<span class="vm-pic vm-att"/>` : window.CIELV && html`<${Brut} s=${CIELV.picto(kind, lum)} cls="vm-pic"/>`}<p class=${'vm-cl' + (lp && pret ? ' vm-cll' : '')}>${!pret ? html`<b class="att vm-attl" aria-label="Chargement"><i/></b>` : html`<span>${dk ? kind : CIEL[ic]}${S.g[k0] >= VF ? ', vent fort' : ''}</span>${lp ? html`<span class="vm-lpi">${LI(P_NEI)}<span class="lpl">${lp.replace(/^Neige/, 'neige')}</span><span class="lpc">${lp.replace(/^Neige\s*/, '')}</span></span>` : ''}`}</p>${Math.abs(S.f[k0] - S.tt[k0]) >= 1 && html`<p class="vm-res">Ressenti ${fr(S.f[k0])}${NB}°C</p>`}${!large && html`<p class="vm-mm">Min <b>${fr(MM.tn)}°</b> · Max <b>${fr(MM.tx)}°</b></p>`}</div></div>
       <${ObsL} o=${o} cls="vm-obs"/>
-      <h1 class="vm-h1">${pret ? html`<${Phrase} s=${phrase(S, c, k0)}/>` : html`<span class="vm-skp" aria-label="Chargement"><i/><i/></span>`}</h1>
+      <p class="vm-h1">${pret ? html`<${Phrase} s=${phrase(S, c, k0)}/>` : html`<span class="vm-skp" aria-label="Chargement"><i/><i/></span>`}</p>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
       <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${large ? html`<b>${S.h[k0]}${NB}%</b>` : MM.rr >= .2 ? html`Pluie <b>${cu(MM.rr)}</b>${NB}mm` : html`<b>Sec</b> d’ici ce soir`}</span>${false && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
@@ -1878,6 +1880,54 @@ function MenuM({ c }) { const [o, set] = useState(false);
       <div class="vm-mr">${[['#ville-' + c.id, 'Prévisions'], ['#jours-' + c.id, '10 jours'], ['#montagne', 'Montagne']].map(([h, t]) => html`<a href=${h} onClick=${f}>${t}</a>`)}</div>
       ${noelSaison() && html`<div class="vm-mg"><p style="color:#5B8DC9">En ce moment</p><${SvItem} k="sapin" t=${noelCle() === 'noel' ? 'Neige à Noël' : 'Neige au Nouvel An'} h="#noel" c="#5B8DC9" onClick=${f}/></div>`}
       ${[['Cartes météo', '#2563C9', CARTES_M.map(([k, t, h]) => [k, t, h.slice(1)])], ...SUIVIS].map(([g, col, its]) => html`<div class="vm-mg"><p style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${f}/>`)}</div>`)}<div class="vm-ml">${LEGAL.map(([id, t]) => html`<a href=${'#' + id} onClick=${f} aria-current=${ANCR() === id ? 'page' : undefined}>${t}</a>`)}</div></nav>`}</div>`; }
+/* ---------- autour du lieu (référencement et navigation, en bas des pages ville) : fil d'Ariane Accueil › département › lieu, communes voisines
+   (les 12 plus proches, toutes limites de département confondues), sommets, cols et stations proches, page du département (/departement/<nom>-<code>).
+   Données : seo/lieux/<préfixe du code postal>.json et p-<dép>.json, les mêmes petits fichiers que le serveur, chargés quand le bloc approche de l'écran ;
+   on ne lit que les fichiers dont l'emprise passe près du lieu (bornes lat min, lat max, lon min, lon max de chaque fichier, ci-dessous). ---------- */
+const AUT_B = s => Object.fromEntries(s.split(';').map(x => { const [k, v] = x.split(':'); return [k, v.split(',').map(Number)]; }));
+const AUT_C = AUT_B('01:45.6,46.5,4.7,6.2;02:48.8,50.1,3,4.3;03:45.9,46.8,2.3,4;04:43.7,44.6,5.5,6.9;05:44.2,45.1,5.4,7;06:43.5,44.3,6.7,7.7;07:44.2,45.4,3.8,4.9;08:49.2,50.2,4,5.4;09:42.5,43.3,0.8,2.2;10:47.9,48.7,3.4,4.9;11:42.7,43.5,1.7,3.2;12:43.7,44.9,1.8,3.4;13:43.1,43.9,4.4,5.8;14:48.8,49.5,-1.2,0.5;15:44.6,45.5,2.1,3.4;16:45.2,46.2,-0.5,0.9;17:45.1,46.4,-1.6,0;18:46.4,47.6,1.8,3.1;19:44.9,45.8,1.2,2.6;20:41.3,43,8.5,9.6;21:46.9,48.1,4,5.5;22:48.1,48.9,-3.7,-1.9;23:45.6,46.5,1.4,2.6;24:44.5,45.7,0,1.5;25:46.5,47.6,5.7,7.1;26:44.1,45.4,4.6,5.8;27:48.6,49.5,0.3,1.8;28:47.9,49,0.8,2;29:47.7,48.8,-5.1,-3.4;30:43.5,44.5,3.2,4.8;31:42.7,43.9,0.4,2.1;32:43.3,44.1,-0.3,1.2;33:44.2,45.6,-1.2,0.3;34:43.2,44,2.6,4.2;35:47.6,48.7,-2.3,-1;36:46.3,47.3,0.9,2.2;37:46.7,47.7,0,1.3;38:44.7,45.9,4.7,6.2;39:46.2,47.3,5.2,6.2;40:43.5,44.5,-1.5,0.1;41:47.2,48.1,0.6,2.2;42:45.2,46.3,3.7,4.8;43:44.7,45.5,3,4.5;44:46.8,47.9,-2.6,-0.9;45:47.5,48.4,1.5,3.1;46:44.2,45.1,1,2.2;47:44,44.8,-0.1,1.1;48:44.1,45,3,4;49:46.9,47.8,-1.3,0.2;50:48.5,49.7,-1.9,-0.7;51:48.5,49.4,3.4,5.1;52:47.6,48.7,4.7,5.9;53:47.7,48.6,-1.3,0;54:48.3,49.6,5.4,7.1;55:48.4,49.6,4.9,5.9;56:47.2,48.2,-3.8,-2.1;57:48.5,49.6,5.9,7.6;58:46.6,47.6,2.8,4.2;59:49.9,51.1,2.1,4.2;60:49,49.8,1.7,3.2;61:48.2,49,-0.9,1;62:50,51,1.5,3.2;63:45.3,46.3,2.4,4;64:42.8,43.6,-1.8,0;65:42.7,43.6,-0.3,0.7;66:42.3,42.9,1.8,3.2;67:48.1,49.1,6.9,8.2;68:47.4,48.3,6.9,7.7;69:45.4,46.3,4.3,5.2;70:47.2,48,5.3,6.8;71:46.1,47.2,3.6,5.5;72:47.6,48.5,-0.4,0.9;73:45.1,46,5.6,7.1;74:45.7,46.5,5.8,7;75:48.8,48.9,2.3,2.4;76:49.2,50.1,0,1.8;77:48.1,49.1,2.4,3.5;78:48.4,49.1,1.4,2.2;79:45.9,47.1,-0.8,0.2;80:49.5,50.4,1.3,3.2;81:43.4,44.2,1.5,2.9;82:43.8,44.4,0.7,2;83:43,43.8,5.7,6.9;84:43.6,44.4,4.6,5.7;85:46.3,47.1,-2.4,-0.5;86:46,47.2,-0.1,1.2;87:45.4,46.4,0.6,1.9;88:47.8,48.6,5.4,7.2;89:47.3,48.4,2.8,4.3;90:47.4,47.8,6.7,7.2;91:48.3,48.8,1.9,2.6;92:48.7,49,2.1,2.4;93:48.8,49,2.3,2.6;94:48.6,48.9,2.3,2.6;95:48.9,49.3,1.6,2.6');
+const AUT_P = AUT_B('01:45.6,46.5,5.3,6.2;03:45.9,46.2,3.1,3.8;04:43.7,44.7,5.6,7;05:44.1,45.2,5.4,7.1;06:43.4,44.4,6.6,7.8;07:44.3,45.4,3.9,4.8;08:49.6,50,4.7,5.2;09:42.5,43.1,0.8,2.2;11:42.6,43.5,1.7,2.9;12:43.6,44.7,2.4,3.5;13:43.2,43.6,5.3,5.7;15:44.9,45.4,2.4,3.2;19:44.9,45.7,1.8,2.5;21:47.2,47.3,4.8,4.9;22:48.3,48.5,-3.3,-2.5;23:45.7,46.1,1.5,2.2;25:46.6,47.4,6,7.2;26:44.1,45.3,4.8,5.9;29:48.4,48.5,-3.9,-3.8;2a:41.6,42.4,8.6,9.4;2b:41.8,43,8.7,9.5;30:43.9,44.5,3.3,4.3;31:42.6,43.1,0.4,1;34:43.3,44,2.6,3.9;38:44.7,45.7,4.9,6.4;39:46.2,47,5.5,6.3;42:45.3,46.2,3.7,4.8;43:44.8,45.3,3.6,4.5;46:44.8,44.9,2,2.1;48:44.1,45,2.9,4;52:47.9,48.5,5.1,5.4;54:48.4,48.9,6.2,7.1;57:48.5,49.3,6,7.6;58:47,47.3,4,4.1;61:48.6,48.7,-0.5,-0.4;63:45.3,46,2.7,4;64:42.7,43.4,-1.9,-0.2;65:42.6,43.1,-0.4,0.7;66:42.2,42.9,1.6,3.2;67:48.2,49.1,7.1,7.9;68:47.3,48.3,6.8,7.7;69:45.5,46.3,4.3,4.9;70:47.5,48,6.1,6.8;71:46.2,46.8,4.3,4.9;73:45,46,5.7,7.2;74:45.7,46.4,5.8,7.1;81:43.4,43.8,2,2.9;83:43.1,43.9,5.6,7;84:43.8,44.3,4.9,5.4;87:45.7,46.1,0.9,1.9;88:47.8,48.5,5.8,7.2;90:47.7,47.9,6.7,7');
+const AUT_F = {}, autF = f => AUT_F[f] || (AUT_F[f] = fetch('seo/lieux/' + f + '.json').then(r => r.ok ? r.json() : null).catch(() => { delete AUT_F[f]; return null; }));
+const autPres = (B, la, lo, R) => Object.keys(B).filter(k => { const [a0, a1, o0, o1] = B[k]; return dkm(la, lo, cl(la, a0, a1), cl(lo, o0, o1)) <= R; });
+// page du département : vraie adresse sur embelliemeteo.com (ailleurs, copie GitHub ou locale : lien vers le site, la page n'existe que là)
+const depUrl = d => (NAVA.chemin ? location.origin : 'https://embelliemeteo.com') + '/departement/' + ESLUG(DEPN[d] || d) + '-' + String(d).toLowerCase();
+const AUT_KM = d => (d < 1 ? '< 1' : Math.round(d)) + NB + 'km';
+function useAutourDe(c, ref) { const [A, setA] = useState(null);
+  useEffect(() => { setA(null); if (c.la == null) return; let fini = false, fait = false;
+    const go = () => { if (fait) return; fait = true; const d = DEP(c), pre = /^2[AB]$/i.test(d) ? '20' : d, fc = [...new Set([pre, ...autPres(AUT_C, c.la, c.lo, 20)])].filter(k => AUT_C[k]), fp = autPres(AUT_P, c.la, c.lo, 30);
+      Promise.all([...fc.map(autF), ...fp.map(k => autF('p-' + k)), autF('stations')]).then(R => { if (fini) return;
+        const moi = SLUGS.get(c.id), dk = (a, o) => dkm(c.la, c.lo, a, o), vu = new Set();
+        const com = R.slice(0, fc.length).flatMap(o => o && o.c || []).filter(r => r[0] !== c.id && r[1] !== moi && !vu.has(r[0]) && vu.add(r[0])).map(r => ({ k: 'c', id: r[0], s: r[1], n: r[2], dep: r[7], d: dk(r[5], r[6]) })).sort((a, b) => a.d - b.d).slice(0, 12);
+        const P = R.slice(fc.length, fc.length + fp.length).flatMap(o => o && o.p ? o.p.map(r => ({ k: 's', id: r[0], s: r[1], n: r[2], z: r[3], ty: r[4], dep: o.dep, d: dk(r[5], r[6]) })) : []).filter(o => o.id !== c.id);
+        // sommets et cols : les plus hauts à moins de 15 km (30 km s'il y en a trop peu) ; cols routiers ou connus (« Col … ») seulement, pas les pas et brèches de randonnée
+        const pres = (L, n) => { const a = L.filter(o => o.d <= 15); return (a.length >= Math.min(3, n) ? a : L.filter(o => o.d <= 30)).sort((a, b) => b.z - a.z).slice(0, n); };
+        const som = [...pres(P.filter(o => o.ty === 'sommet'), 5), ...pres(P.filter(o => o.ty === 'col' && /^col /i.test(o.n)), 3)];
+        // stations : fiches complètes (/montagne/<id>) à moins de 40 km, puis petites stations à moins de 15 km
+        const ST = R[R.length - 1] || {}, fi = Object.entries(ST).map(([k, v]) => ({ k: 'm', id: k, n: v[0], d: dk(v[4], v[5]) })).filter(o => o.d <= 40).sort((a, b) => a.d - b.d).slice(0, 4);
+        const nm = x => ESLUG(x).replace(/^domaine-skiable-/, ''), pt = P.filter(o => o.ty === 'station' && o.d <= 15 && !/^domaine skiable/i.test(o.n) && !fi.some(f => nm(o.n).includes(nm(f.n)) || nm(f.n).includes(nm(o.n)))).sort((a, b) => a.d - b.d);
+        const sta = [...fi, ...pt].slice(0, 5);
+        [...com, ...som, ...sta.filter(o => o.k === 's')].forEach(o => apprend(o.id, o.s));
+        setA({ com, som, sta }); }); };
+    const el = ref.current; if (!el || !('IntersectionObserver' in window)) { go(); return () => { fini = true; }; }
+    const ob = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { go(); ob.disconnect(); } }, { rootMargin: '800px 0px' }); ob.observe(el);
+    return () => { fini = true; ob.disconnect(); }; }, [c.id]);
+  return A; }
+function Autour({ c, setCity, mob }) { const ref = useRef(null), A = useAutourDe(c, ref), d = DEP(c), dn = DEPN[d];
+  // clic : on ouvre le lieu dans le site sans recharger (vraie adresse dans href pour les robots, nouvel onglet et clic droit)
+  const vers = (e, o) => { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); const h = e.currentTarget.href;
+    commune({ k: o.k, id: o.id, n: o.n, dep: o.dep }).then(v => { retiens(v); setCity(v, true); go('ville-' + v.id); }).catch(() => { location.href = h; }); };
+  const L = (o, x) => html`<li><a href=${'#ville-' + o.id} onClick=${e => vers(e, o)}><span>${o.n}</span><small>${x}</small></a></li>`;
+  return html`<section class=${'aut' + (mob ? ' aut-m' : '')} ref=${ref} aria-labelledby="aut-t">
+    <nav class="ari" aria-label="Fil d’Ariane"><ol><li><a href=${H('')}>Accueil</a></li>${dn && html`<li><a href=${depUrl(d)}>${dn}</a></li>`}<li><span aria-current="page">${c.n}</span></li></ol></nav>
+    <h2 id="aut-t">Autour de ${c.n}</h2>
+    ${!A ? html`<div class="aut-att" aria-hidden="true"/>` : html`<div class="aut-g">
+      ${A.com.length > 0 && html`<div class="aut-b aut-c"><h3>Communes voisines</h3><ul class="aut-l">${A.com.map(o => L(o, AUT_KM(o.d)))}</ul></div>`}
+      ${A.som.length > 0 && html`<div class="aut-b"><h3>Sommets et cols</h3><ul class="aut-l">${A.som.map(o => L(o, NBm(o.z) + NB + 'm'))}</ul></div>`}
+      ${A.sta.length > 0 && html`<div class="aut-b"><h3>Stations de ski</h3><ul class="aut-l">${A.sta.map(o => o.k === 'm' ? html`<li><a href=${'#montagne-' + o.id}><span>${o.n}</span><small>${AUT_KM(o.d)}</small></a></li>` : L(o, AUT_KM(o.d)))}</ul></div>`}
+    </div>`}
+    ${dn && html`<a class="aut-dep" href=${depUrl(d)}><span>La météo ${enDep(dn)}, commune par commune</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`}
+  </section>`; }
+
 function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
@@ -1885,7 +1935,7 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
     <div class="vm-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/></div>
     <div class="vm-corps"><div class="vm-vignette"><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
     <a href="#carte" class="vm-vlien"><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
-    <${Sept7} S=${S} c=${c}/><${TrioM} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/></div>`;
+    <${Sept7} S=${S} c=${c}/><${TrioM} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/><${Autour} c=${c} setCity=${setCity} mob/></div>`;
 }
 
 // accueil sur ordinateur : le même ciel vivant, la carte posée dedans à droite (version A validée)
@@ -1895,7 +1945,7 @@ function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vd-carte"/></${CielM}>
     <div class="vd-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="vd-duo"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
       <${TrioM} c=${c} quatre/></div>
-      <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${Sept7} S=${S} c=${c}/>`}/></div>`;
+      <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${Sept7} S=${S} c=${c}/>`}/><${Autour} c=${c} setCity=${setCity}/></div>`;
 }
 
 // les 10 jours en résumé (page à part, menu et pied de page) ; au-delà de 10 jours, les tendances ne sont plus affichées
