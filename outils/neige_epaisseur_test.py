@@ -70,9 +70,11 @@ def dans_poly(lo, la, P):
         ins ^= ((y[i] > la) != (y[i + 1] > la)) & (lo < (x[i + 1] - x[i]) * (la - y[i]) / (y[i + 1] - y[i] + 1e-12) + x[i])
     return ins
 
-def evalue(nom, D, Z, ix, glob, la_ax=None, lo_ax=None):
-    """D : épaisseur (cm) 2D ; Z : relief du modèle (m) 2D ou None"""
-    r, c = ix(SLA, SLO); d = bil(np.nan_to_num(D, nan=np.nan), r, c, glob); z = bil(Z, r, c, glob) if Z is not None else np.full(len(ST), np.nan)
+def evalue(nom, D, Z, ix, glob, la_ax=None, lo_ax=None, ech=None, cellules=None):
+    """D : épaisseur (cm) 2D ; Z : relief du modèle (m) 2D ou None ; ech = (d, z) déjà échantillonnés aux stations ; cellules = (lat, lon, d, z) pour une grille non régulière"""
+    if ech is not None: d, z = ech
+    else:
+        r, c = ix(SLA, SLO); d = bil(np.nan_to_num(D, nan=np.nan), r, c, glob); z = bil(Z, r, c, glob) if Z is not None else np.full(len(ST), np.nan)
     ok = np.isfinite(d)
     out = dict(n=int(ok.sum()))
     def st(m):
@@ -91,7 +93,22 @@ def evalue(nom, D, Z, ix, glob, la_ax=None, lo_ax=None):
             ex.append([s['n'], s['z'], s['hs'], round(float(d[i]), 1), round(float(z[i])) if np.isfinite(z[i]) else None])
     out['exemples'] = ex[:14]
     # massifs : cellules du modèle dans le contour, à ±250 m de chaque niveau du bulletin
-    if Z is not None and la_ax is not None:
+    if cellules is not None:
+        CLA, CLO, CD, CZ = cellules; ms = []
+        for m in B['massifs']:
+            e = m.get('enn')
+            if not e or not m.get('p'): continue
+            P = m['p'][0]; ax = np.array(P); sel = (CLO >= ax[:, 0].min()) & (CLO <= ax[:, 0].max()) & (CLA >= ax[:, 1].min()) & (CLA <= ax[:, 1].max())
+            if not sel.any(): continue
+            la_, lo_, dd, zz = CLA[sel], CLO[sel], CD[sel], CZ[sel]; inn = dans_poly(lo_, la_, P)
+            for zn, n_, s_ in e['niv']:
+                if zn is None or n_ is None or s_ is None: continue
+                k = inn & (np.abs(zz - zn) <= 250) & np.isfinite(dd)
+                ms.append([m['n'], zn, (n_ + s_) / 2, round(float(dd[k].mean()), 1) if k.sum() >= 2 else None, int(k.sum()), round(float(np.nanmax(zz[inn])) if inn.any() else 0)])
+        v = [x for x in ms if x[3] is not None]
+        out['massifs'] = dict(niveaux=len(ms), niveaux_couverts=len(v), biais=round(float(np.mean([x[3] - x[2] for x in v])), 1) if v else None,
+                              ecart_moyen=round(float(np.mean([abs(x[3] - x[2]) for x in v])), 1) if v else None, exemples=[x for x in ms if x[0] in ('Chartreuse', 'Vercors', 'Mont-Blanc', 'Vanoise', 'Aspe Ossau', 'Haute-Bigorre', 'Belledonne')])
+    elif Z is not None and la_ax is not None:
         ms = []
         for m in B['massifs']:
             e = m.get('enn')
@@ -201,7 +218,33 @@ for modele in ('icon-eu', 'icon-d2', 'icon'):
         L = lit_dwd(d_ + f_[0]) if f_ else None
         if not L: log(modele, ': fichier illisible'); continue
         k = L[0]; log(modele, 'H_SNOW', k['shortName'], k['name'], k['units'], k['gridType'], k['Ni'], k['Nj'], k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], k['latitudeOfLastGridPointInDegrees'], k['longitudeOfLastGridPointInDegrees'], k['iDirectionIncrementInDegrees'])
-        if k['gridType'] != 'regular_ll': log(modele, ': grille', k['gridType'], '(non régulière) : pas évaluée'); RES[modele] = dict(run=run, grille=k['gridType'], echeances=len(pas)); continue
+        if k['gridType'] != 'regular_ll':
+            # grille icosaédrique : coordonnées des cellules (CLAT, CLON) et relief (HSURF) du même run
+            from scipy.spatial import cKDTree
+            V = np.asarray(lit_dwd(d_ + f_[0]) and k['v'] if k['v'] is not None else None) if False else None
+            def champ_u(par):
+                dd, ff = descend(f'https://opendata.dwd.de/weather/nwp/v1/m/{modele}/p/{par}/r/' + run + 's/')
+                if not ff: log(modele, par, ': absent'); return None
+                q = get(dd + ff[0], 300); import tempfile
+                tf = tempfile.NamedTemporaryFile(delete=False); tf.write(q.content); tf.close(); fh = open(tf.name, 'rb'); g = ec.codes_new_from_file(fh, ec.CODES_PRODUCT_GRIB)
+                v = ec.codes_get_values(g); ec.codes_release(g); fh.close(); os.remove(tf.name); return np.asarray(v, float)
+            Hs = champ_u('H_SNOW'); CLA = champ_u('CLAT'); CLO = champ_u('CLON'); HZ = champ_u('HSURF')
+            log(modele, 'cellules', None if Hs is None else len(Hs), 'CLAT', None if CLA is None else (len(CLA), float(np.nanmin(CLA)), float(np.nanmax(CLA))), 'CLON', None if CLO is None else (float(np.nanmin(CLO)), float(np.nanmax(CLO))))
+            if Hs is None or CLA is None or CLO is None or len(CLA) != len(Hs): RES[modele] = dict(run=run, grille=k['gridType'], echeances=len(pas)); continue
+            if np.nanmax(np.abs(CLA)) < 3.2: CLA, CLO = np.degrees(CLA), np.degrees(CLO)
+            Hs[Hs > 9e20] = np.nan; CD = Hs * 100; CZ = HZ if HZ is not None and len(HZ) == len(Hs) else np.full(len(Hs), np.nan)
+            R = np.radians; xyz = lambda la, lo: np.c_[np.cos(R(la)) * np.cos(R(lo)), np.cos(R(la)) * np.sin(R(lo)), np.sin(R(la))]
+            T = cKDTree(xyz(CLA, CLO)); dist, ii = T.query(xyz(SLA, SLO)); loin = dist * 6371 > 15
+            dS = CD[ii].copy(); zS = CZ[ii].copy(); dS[loin] = np.nan; zS[loin] = np.nan
+            RES[modele] = dict(run=run, echeances=len(pas), derniere=pas[-1] if pas else None, grille='icosaédrique', cellules=len(Hs), domaine=[float(CLA.min()), float(CLA.max()), float(CLO.min()), float(CLO.max())])
+            evalue(modele, None, None, None, None, ech=(dS, zS), cellules=(CLA, CLO, CD, CZ))
+            try:
+                from PIL import Image
+                la = np.linspace(48.5, 42, 520); lo = np.linspace(-2, 12, 800); LO, LA = np.meshgrid(lo, la); _, j2 = T.query(xyz(LA.ravel(), LO.ravel())); v = CD[j2].reshape(LA.shape)
+                t = np.clip(np.log1p(np.nan_to_num(v)) / np.log1p(300), 0, 1); im = np.stack([30 + 225 * t, 50 + 205 * t, 90 + 165 * t], -1); im[np.nan_to_num(v) < 1] = [60, 70, 90]
+                Image.fromarray(im.astype(np.uint8)).save(f'{O}/{modele}_alpes.png')
+            except Exception as e2: log('aperçu', modele, e2)
+            continue
         dz_, fz_ = descend(f'https://opendata.dwd.de/weather/nwp/v1/m/{modele}/p/HSURF/r/' + run + 's/')
         Lz = lit_dwd(dz_ + fz_[0]) if fz_ else None; kz = Lz[0] if Lz else None
         V, ix, glob = grille(k); D = V * 100; Z = grille(kz)[0] if kz is not None and kz['gridType'] == 'regular_ll' else None
