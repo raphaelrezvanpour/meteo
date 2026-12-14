@@ -463,6 +463,7 @@ def epaisseur(SORTIE, log, stations, garde_d2=True):
     pas = list(range(0, 241, 24))
     run, F = _ifs(log, pas)
     if 0 not in F: log('épaisseur : IFS indisponible'); return None
+    _D2C['ifs'] = F[0]   # repli de la carte des massifs (carte_france) là où ni ICON-D2 ni ICON-EU ne couvrent
     o = dict(src='ECMWF IFS 0,25°', run=f'{run:%Y-%m-%dT%HZ}', N={}, S={}, verif={}, detail=None)
     ST = [s for s in (stations or []) if s.get('hs') is not None and s.get('la') is not None and (s['src'] != 'eccc' or s.get('t', '') >= (run - dt.timedelta(days=2)).strftime('%Y-%m-%d'))]
     if ST:
@@ -557,21 +558,40 @@ def _relief_fr(CACHE, log):
     out = np.stack([sh, alt_g, (z > 0.5).astype('f4') * 255], -1).astype(np.uint8)
     Image.fromarray(out, 'RGB').save(f, optimize=True); log('relief France : calculé', W, 'x', H); return out
 def _icon_eu(log):
-    """ICON-EU 6,5 km (grille régulière) : (run, champ cm, la0, lo0, dla, dlo) de H_SNOW à l'échéance 0, ou None"""
+    """ICON-EU 6,5 km, H_SNOW à l'échéance 0 : ('reg', run, champ cm, la0, lo0, dla, dlo) sur grille régulière, ou ('ico', run, lat, lon, cm) sur la grille
+    icosaédrique ; d'abord l'arborescence v1 de opendata.dwd.de (comme ICON-D2), puis l'ancienne (grib/HH/h_snow, fichiers .bz2) ; None si rien"""
     import re, bz2
-    base = 'https://opendata.dwd.de/weather/nwp/icon-eu/grib'; best = None
-    for hh in ('00', '03', '06', '09', '12', '15', '18', '21'):
-        r = _get(f'{base}/{hh}/h_snow/', log, 60, essais=2)
+    from urllib.parse import unquote
+    def liste(u):
+        r = _get(u, log, 60, essais=2); return sorted(set(re.findall(r'href="([^"]+)"', r.text)) - {'../'}) if r is not None else []
+    base = 'https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p'
+    for run in liste(f'{base}/H_SNOW/r/')[::-1][:3]:
+        f = liste(f'{base}/H_SNOW/r/{run}s/')
+        if 'PT000H00M.grib2' not in f: continue
+        r = _get(f'{base}/H_SNOW/r/{run}s/PT000H00M.grib2', log, 300)
+        if r is None: continue
+        k = _grib_msgs(r.content)[0]; v = k['v']; v[(v < 0) | (v >= 9999)] = np.nan; rn = unquote(run).strip('/')
+        if k.get('gridType') == 'regular_ll':
+            dla = (k['latitudeOfLastGridPointInDegrees'] - k['latitudeOfFirstGridPointInDegrees']) / (k['Nj'] - 1)
+            return ('reg', rn, v.reshape(k['Nj'], k['Ni']) * 100, k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], dla, k['iDirectionIncrementInDegrees'])
+        def champ(p_):
+            q = _get(f'{base}/{p_}/r/{run}s/PT000H00M.grib2', log, 300); return _grib_msgs(q.content)[0]['v'] if q is not None else None
+        LA, LO = champ('CLAT'), champ('CLON')
+        if LA is None or LO is None or len(LA) != len(v): continue
+        if np.nanmax(np.abs(LA)) < 3.2: LA, LO = np.degrees(LA), np.degrees(LO)
+        return ('ico', rn, LA, LO, v * 100)
+    old = 'https://opendata.dwd.de/weather/nwp/icon-eu/grib'; best = None
+    for hh in ('00', '06', '12', '18'):
+        r = _get(f'{old}/{hh}/h_snow/', log, 60, essais=1)
         if r is None: continue
         for f in re.findall(r'href="(icon-eu_europe_regular-lat-lon_single-level_(\d{10})_000_H_SNOW\.grib2\.bz2)"', r.text):
-            if not best or f[1] > best[1]: best = (f'{base}/{hh}/h_snow/{f[0]}', f[1])
+            if not best or f[1] > best[1]: best = (f'{old}/{hh}/h_snow/{f[0]}', f[1])
     if not best: return None
     r = _get(best[0], log, 300)
     if r is None: return None
-    k = _grib_msgs(bz2.decompress(r.content))[0]; V = k['v'].reshape(k['Nj'], k['Ni'])
-    V[(V < 0) | (V >= 9999)] = np.nan
-    dla = (k['latitudeOfLastGridPointInDegrees'] - k['latitudeOfFirstGridPointInDegrees']) / (k['Nj'] - 1)
-    return best[1], V * 100, k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], dla, k['iDirectionIncrementInDegrees']
+    k = _grib_msgs(bz2.decompress(r.content))[0]; V = k['v'].reshape(k['Nj'], k['Ni']); V[(V < 0) | (V >= 9999)] = np.nan
+    dla = (k['latitudeOfLastGridPointInDegrees'] - k['latitudeOfFirstGridPointInDegrees']) / (k['Nj'] - 1); b = best[1]
+    return ('reg', f'{b[:4]}-{b[4:6]}-{b[6:8]}T{b[8:]}:00', V * 100, k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], dla, k['iDirectionIncrementInDegrees'])
 def carte_france(SORTIE, CACHE, log):
     """images FR_ep.webp (1 400 px) et FR_ep_zoom.webp (2 800 px) : épaisseur estimée sur relief ombré ; description, ou None"""
     from PIL import Image
@@ -595,18 +615,30 @@ def carte_france(SORTIE, CACHE, log):
         cm = val.reshape(H, W).astype('f4'); src.append(dict(nom='DWD ICON-D2 2,2 km', run=run2))
     try: EU = _icon_eu(log)
     except Exception as e: log('carte France : ICON-EU échec', repr(e)[:150]); EU = None
-    if EU:
-        run3, V, la0, lo0, dla, dlo = EU
-        r = (la - la0) / dla; c = ((lo - lo0) % 360) / dlo
-        ve = map_coordinates(np.nan_to_num(V), [r, c], order=1, mode='nearest').astype('f4')
-        trou = ~np.isfinite(cm); cm[trou] = ve[trou]
-        if trou.any(): src.append(dict(nom='DWD ICON-EU 6,5 km', run=f'{run3[:4]}-{run3[4:6]}-{run3[6:8]}T{run3[8:]}:00', ou='Pyrénées, Corse et bords de la carte' if D2 else 'toute la carte'))
+    trou = ~np.isfinite(cm)
+    if EU and trou.any():
+        if EU[0] == 'reg':
+            _, run3, V, la0, lo0, dla, dlo = EU; r = (la - la0) / dla; c = ((lo - lo0) % 360) / dlo
+            ve = map_coordinates(np.nan_to_num(V), [r, c], order=1, mode='nearest').astype('f4')
+        else:
+            from scipy.spatial import cKDTree
+            _, run3, ELA, ELO, EV = EU; m = (ELA > FR_BOX[1] - 1) & (ELA < FR_BOX[3] + 1) & (ELO > FR_BOX[0] - 1) & (ELO < FR_BOX[2] + 1)
+            T = cKDTree(_xyz(ELA[m], ELO[m])); d, ii = T.query(_xyz(la[trou], lo[trou]), k=3); w = 1 / np.maximum(d * 6371, 1) ** 2; vv = EV[m][ii]; w = np.where(np.isfinite(vv), w, 0)
+            ve = np.full(la.shape, np.nan, 'f4'); ve[trou] = (np.nan_to_num(vv) * w).sum(1) / np.maximum(w.sum(1), 1e-9); ve[trou] = np.where((d[:, 0] * 6371 > 8) | (w.sum(1) == 0), np.nan, ve[trou])
+        cm[trou] = ve[trou]; src.append(dict(nom='DWD ICON-EU 6,5 km', run=run3, ou='Pyrénées, Corse et bords de la carte' if D2 else 'toute la carte'))
+    trou = ~np.isfinite(cm)
+    if trou.any() and _D2C.get('ifs') is not None:
+        cm[trou] = _echant_ifs(_D2C['ifs'], la[trou], lo[trou]); cm[cm < 0] = np.nan
+        src.append(dict(nom='ECMWF IFS 25 km', ou='là où les modèles du DWD manquent (moins précis en montagne)'))
+    if not np.isfinite(cm).any(): src = []
     if not src: log('carte France : aucun modèle'); return None
     sh = R[..., 0].astype('f4') / 128; terre = R[..., 2] > 0
     img = np.empty((H, W, 3), 'f4'); img[:] = _hex('#0F2342'); img[terre] = _hex('#3A475F')
     s_ = terre & (np.nan_to_num(cm) >= 1); img[s_] = couleur_ep(cm[s_])
     f = np.clip(.42 + .62 * sh, .3, 1.25)[..., None]; img = np.where(terre[..., None], img * f, img)
-    o = dict(src=src, box=list(FR_BOX), taille=[W, H], fichiers=[])
+    vide = terre & ~np.isfinite(cm); yy, xx = np.mgrid[0:H, 0:W]; hach = vide & (((xx + yy) // 6) % 3 == 0); img[hach] = img[hach] * .55 + _hex('#8E9AB0') * .45   # aucun modèle : hachures (« pas de donnée »)
+    o_vide = float(vide.sum() / max(1, terre.sum()))
+    o = dict(src=src, box=list(FR_BOX), taille=[W, H], fichiers=[], sans_donnee=round(o_vide, 3))
     for nom, w in (('FR_ep.webp', FR_W[0]), ('FR_ep_zoom.webp', FR_W[1])):
         im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
         if w != W: im = im.resize(fr_taille(w), Image.LANCZOS)
