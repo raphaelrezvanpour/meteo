@@ -115,11 +115,14 @@ def montagnes(CACHE, log, aujourdhui):
     try:
         A = 'https://api.weather.gc.ca/collections'
         Z = {}
-        for pr in ('QC', 'NB'):
-            r = _get(f'{A}/climate-stations/items', log, 120, params={'f': 'json', 'PROVINCE_CODE': pr, 'limit': 10000, 'properties': 'CLIMATE_IDENTIFIER,ELEVATION'})
-            for f in (r.json().get('features') or []) if r is not None else []:
-                p = f.get('properties') or {}
-                if p.get('CLIMATE_IDENTIFIER'): Z[p['CLIMATE_IDENTIFIER']] = p.get('ELEVATION')
+        # altitude des stations : collection climate-stations, filtrée par rectangle (Québec et Nouveau-Brunswick)
+        r = _get(f'{A}/climate-stations/items', log, 120, params={'f': 'json', 'bbox': '-80,44,-57,63', 'limit': 10000})
+        F0 = (r.json().get('features') or []) if r is not None else []
+        if F0: log('ECCC stations : exemple de propriétés', sorted((F0[0].get('properties') or {}).keys())[:40])
+        for f in F0:
+            p = f.get('properties') or {}
+            k = p.get('CLIMATE_IDENTIFIER') or p.get('CLIMATE_ID')
+            if k: Z[k] = p.get('ELEVATION') if p.get('ELEVATION') not in (None, '') else p.get('ELEVATION_M')
         log('ECCC : altitude connue pour', sum(v not in (None, '') for v in Z.values()), 'stations sur', len(Z))
         n0 = len(o['stations']); par = {}
         for pr in ('QC', 'NB'):
