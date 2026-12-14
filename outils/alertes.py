@@ -9,10 +9,14 @@ Lancé par .github/workflows/alertes.yml (après chaque image radar, soit toutes
   3. pour chaque abonné et chaque ville, décide s'il faut prévenir (seuils choisis sur le site), sans doublon (une alerte par épisode,
      état gardé avec l'abonnement), jamais entre 22 h et 7 h (heure de Paris) sauf vigilance rouge, 6 alertes par jour au plus
      (vigilance non comptée) ; le reste du temps, silence ;
-  4. envoie (pywebpush, contenu chiffré), retire les abonnements morts (404/410) et renvoie l'état anti-doublons au service.
+  4. envoie (pywebpush, contenu chiffré), retire les abonnements morts (404/410) et renvoie l'état anti-doublons au service ;
+  5. alertes PAR EMAIL (abonnés confirmés, listés sans leur adresse) : mêmes règles, au plus un email par jour et par alerte et par ville
+     (une vigilance qui monte d'un cran repart), 4 emails par jour au plus (vigilance non comptée), les alertes d'un même passage
+     regroupées en un seul email ; le service les met en file (emails-file) puis les envoie par Amazon SES, vigilances d'abord
+     (emails-envoi, appelé jusqu'à ce que la file soit vide).
 
 Essai en local, sans rien envoyer :
-  python outils/alertes.py --donnees DOSSIER --abonnements abos.json --maintenant 2026-12-14T07:30Z [--simuler | --push-local URL]
+  python outils/alertes.py --donnees DOSSIER --abonnements abos.json [--emails emails.json] --maintenant 2026-12-14T07:30Z [--simuler | --push-local URL]
 DOSSIER : previsions.json, pluie1h.json, communes.json, c/<dép>.webp, vigilance.json (facultatif)."""
 import argparse, base64, datetime as dt, io, json, math, os, re, sys, time, unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -27,6 +31,7 @@ AUDIENCE = 'embellie-alertes'
 CONTACT = 'mailto:contact@embelliemeteo.com'   # demandé par les services de notification (Apple, Google, Mozilla)
 NUIT = (22, 7)          # heures calmes, heure de Paris
 MAX_JOUR = 6            # alertes par jour et par abonné (vigilance non comptée)
+MAX_JOUR_EMAIL = 4      # emails par jour et par abonné par email (vigilance non comptée)
 SEUILS = {'pluie': {1: .2, 2: 4.}, 'neige': {1: .5, 2: 5.}, 'gel': {1: 0., 2: -5.}, 'vent': {1: 70, 2: 100}, 'vigi': {1: 3, 2: 2}}
 PHEN = {1: 'vent violent', 2: 'pluie-inondation', 3: 'orages', 4: 'crues', 5: 'neige-verglas', 6: 'canicule', 7: 'grand froid', 8: 'avalanches', 9: 'vagues-submersion'}
 COUL = ['', 'verte', 'jaune', 'orange', 'rouge']
@@ -316,7 +321,7 @@ def regle_vigi(v, s, M, now, E):
     q = ('à partir de ' + moment(debut, now) if debut > now else 'en cours') + ', jusqu’à ' + moment(lit_t(x[3]), now)
     cles = sorted(deja | {f'{y[0]}-{y[1]}-{y[2][:13]}' for y in L})[-30:]
     return dict(titre=f'Vigilance {COUL[x[1]]} {ph} – {DEPN.get(dep, dep)}', texte=f'{q[0].upper() + q[1:]}. Les détails sont sur le site de Météo-France.',
-                ttl=12 * 3600, urgence='high' if rouge else 'normal', etat=('vigi', cles), vigi=True)
+                ttl=12 * 3600, urgence='high' if rouge else 'normal', etat=('vigi', cles), vigi=True, niveau=x[1])
 
 # ---------- neige à Noël et au Nouvel An (page #noel, branche noel) ----------
 NOEL = {}
@@ -351,23 +356,25 @@ def regle_noel(v, s, M, now, E):
         if p >= seuil and base + f'-{seuil}' not in deja:
             hier = next((x['hier'] for x in ev.get('top_villes', []) + ev.get('grandes', []) if x['i'] == i and 'hier' in x), None)
             return dict(titre=f'Neige possible pour {nom} à {v["n"]} : {p}{NB}%', texte=(f'Hier {hier}{NB}%. ' if hier is not None else '') + (f'D’habitude {c}{NB}%. ' if c is not None else '') + 'Ça peut encore bouger : on te redit la veille.',
-                        ttl=12 * 3600, urgence='normal', etat=('noel', (deja + [base + f'-{seuil}'])[-8:]))
+                        ttl=12 * 3600, urgence='normal', etat=('noel', (deja + [base + f'-{seuil}'])[-8:]), pct=p)
         if base + f'-{seuil}' in deja and ev['avance_j'] <= 1.5 and base + '-veille' not in deja:
             txt = f'{p}{NB}% de chances, ' + ('ça se confirme.' if p >= seuil else 'moins qu’annoncé.')
             cm = V.get(k + '_d'); cm = int(cm[i]) / 2 if cm is not None and i < len(cm) and cm[i] != 255 else None
             if cm and cm >= 1: txt += f' Environ {round(cm)}{NB}cm prévus.'
-            return dict(titre=f'{nom[0].upper() + nom[1:]} à {v["n"]} : {"neige en vue" if p >= seuil else "neige moins probable"}', texte=txt, ttl=12 * 3600, urgence='normal', etat=('noel', (deja + [base + '-veille'])[-8:]))
+            return dict(titre=f'{nom[0].upper() + nom[1:]} à {v["n"]} : {"neige en vue" if p >= seuil else "neige moins probable"}', texte=txt, ttl=12 * 3600, urgence='normal', etat=('noel', (deja + [base + '-veille'])[-8:]), pct=p)
     return None
 
 REGLES = [('vigi', regle_vigi), ('pluie', regle_pluie), ('vent', regle_vent), ('neige', regle_neige), ('gel', regle_gel), ('noel', regle_noel)]
 
-def evalue(abo, M, now):
-    """notifications à envoyer à cet abonné, et son nouvel état."""
+def evalue(abo, M, now, email=False):
+    """notifications à envoyer à cet abonné, et son nouvel état. email=True : abonné par email (un email par jour et par alerte et par
+    ville, sauf vigilance qui monte d'un cran ; MAX_JOUR_EMAIL emails par jour, comptés par passage et non par alerte)."""
     E0 = abo.get('etat') or {}
     E = json.loads(json.dumps(E0))
     R, out = abo.get('reglages') or {}, []
     jour = loc(now).date().isoformat()
     cpt = E.get('j', {}).get('n', 0) if E.get('j', {}).get('d') == jour else 0
+    plein = email and cpt >= MAX_JOUR_EMAIL
     for v in (abo.get('villes') or [])[:3]:
         Ev = E.setdefault(v['id'], {})
         for typ, f in REGLES:
@@ -378,15 +385,48 @@ def evalue(abo, M, now):
             try: n = f(v, s, M, now, Ev)
             except Exception as e: print(f'  règle {typ} {v["id"]} : {e!r}'[:200]); n = None
             if not n: continue
+            if email:
+                k, val = n.pop('etat'); Ev[k] = val   # l'épisode est noté même s'il ne part pas : pas de rattrapage le lendemain
+                vu = (Ev.get('m') or {}).get(typ)
+                if n.get('vigi'):
+                    if vu and vu.split(':')[0] == jour and int(vu.split(':')[1]) >= n['niveau']: continue
+                    Ev.setdefault('m', {})[typ] = f'{jour}:{n["niveau"]}'
+                else:
+                    if vu == jour or plein: continue
+                    Ev.setdefault('m', {})[typ] = jour
+                n.pop('vigi', None)
+                out.append(dict(n, type=typ, ville=v['id'], nom=v['n'], t=iso(now)))
+                continue
             if not n.get('vigi') and cpt >= MAX_JOUR: continue
             k, val = n.pop('etat'); Ev[k] = val
             if not n.pop('vigi', False): cpt += 1
             out.append(dict(n, type=typ, ville=v['id'], tag=f'{typ}-{v["id"]}', t=iso(now)))
+    if email and any(n['type'] != 'vigi' for n in out): cpt += 1
     if out: E['j'] = {'d': jour, 'n': cpt}
     # villes plus suivies : leur état est oublié
     ids = {v['id'] for v in abo.get('villes') or []}
     for k in [k for k in E if k != 'j' and k not in ids]: del E[k]
     return out, (E if E != E0 else None)
+
+# ---------- emails : priorité et date limite ----------
+def priorite(n):
+    """0 vigilance rouge, 1 orange, 2 pluie dans l'heure, 3 vent, neige, gel et vigilance jaune, 4 neige à Noël."""
+    if n['type'] == 'vigi': return {4: 0, 3: 1}.get(n.get('niveau'), 3)
+    return {'pluie': 2, 'noel': 4}.get(n['type'], 3)
+def expire(n, now):
+    """au-delà, l'alerte n'a plus de sens : sa durée de vie (pluie : 30 min), et jamais après 22 h (heures calmes) sauf vigilance rouge."""
+    t = now + dt.timedelta(seconds=n['ttl'])
+    if not (n['type'] == 'vigi' and n.get('niveau') == 4):
+        l = loc(now)
+        if l.hour < NUIT[0]: t = min(t, dt.datetime.combine(l.date(), dt.time(NUIT[0]), PARIS))
+    return t
+def envoi_email(abo, N, now):
+    """un email (les alertes d'un même passage regroupées, la plus importante d'abord) pour la file d'attente du service."""
+    N = sorted(N, key=priorite)
+    A = [dict({k: n[k] for k in ('type', 'ville', 'nom', 'titre', 'texte') if k in n}, expire=iso(expire(n, now)), **({'niveau': n['niveau']} if 'niveau' in n else {}), **({'pct': n['pct']} if 'pct' in n else {})) for n in N]
+    A = [a for a in A if lit_t(a['expire']) > now]
+    if not A: return None
+    return {'id': abo['id'], 'priorite': min(priorite(n) for n in N), 'expire': max(a['expire'] for a in A), 'alertes': A}
 
 # ---------- envoi ----------
 def envoie(abo, n, vapid, local=None):
@@ -419,30 +459,71 @@ def service(jeton, corps):
         time.sleep(4 * (essai + 1))
     return None
 
+def emails(jeton, LE, M, now, a):
+    """abonnés par email : calcul (mêmes règles), mise en file chez le service, puis envoi par lots jusqu'à ce que la file soit vide."""
+    envois, etats = [], []
+    for abo in LE:
+        N, E = evalue(abo, M, now, email=True)
+        x = envoi_email(abo, N, now) if N else None
+        if x: envois.append(x)
+        if E is not None: etats.append({'id': abo['id'], 'etat': E, 'envoye': bool(x)})
+        if x or E is not None: abo['etat'] = E if E is not None else abo.get('etat')
+    print(f'{len(envois)} email(s) d’alerte à envoyer')
+    if a.simuler or a.emails:
+        for x in envois:
+            print(f'  [email {x["priorite"]}] ' + ' + '.join(f'{n["titre"]} — {n["texte"]}' for n in x['alertes']))
+        if a.emails and not a.simuler:
+            json.dump(LE, open(a.emails, 'w'), ensure_ascii=False, indent=1); print('état gardé dans', a.emails)
+        return
+    # mise en file : 40 emails et 40 états au plus par appel ; un échec laisse l'état tel quel (nouvel essai au prochain passage)
+    ids = sorted({x['id'] for x in envois} | {e['id'] for e in etats})
+    for i in range(0, len(ids), 40):
+        G = set(ids[i:i + 40])
+        r = service(jeton, {'action': 'emails-file', 'envois': [x for x in envois if x['id'] in G], 'etats': [e for e in etats if e['id'] in G]})
+        if r is None or not r.ok: print('mise en file impossible :', r and r.status_code, r is not None and r.text[:160]); return
+    # envoi : 20 par appel (vigilances d'abord), tant qu'il en reste et que ça avance
+    for k in range(25):
+        r = service(jeton, {'action': 'emails-envoi'})
+        if r is None or not r.ok: print('envoi des emails impossible :', r and r.status_code, r is not None and r.text[:160]); return
+        j = r.json()
+        print(f'  emails : {j.get("envoyes")} envoyé(s), {j.get("echecs")} échec(s), {j.get("annules")} retiré(s), {j.get("restants")} en attente' + (' — quota SES du jour presque atteint : vigilances seulement' if j.get('serre') else ''))
+        if k == 0 and j.get('quota'): print('  quota SES :', j['quota'])
+        if not j.get('restants') or not j.get('envoyes'): break
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--donnees'); ap.add_argument('--abonnements'); ap.add_argument('--maintenant')
+    ap.add_argument('--donnees'); ap.add_argument('--abonnements'); ap.add_argument('--emails'); ap.add_argument('--maintenant')
     ap.add_argument('--simuler', action='store_true'); ap.add_argument('--push-local'); ap.add_argument('--vapid')
+    ap.add_argument('--ses-domaine', choices=['etat', 'creer'], help='identité embelliemeteo.com dans Amazon SES : état, ou création, et enregistrements DKIM à ajouter')
     a = ap.parse_args()
+    if a.ses_domaine:
+        r = service(jeton_oidc(), {'action': 'ses-domaine', 'creer': a.ses_domaine == 'creer'})
+        print('ses-domaine :', r and r.status_code); print(json.dumps(r.json() if r is not None and r.ok else (r and r.text[:400]), ensure_ascii=False, indent=1)); return
     now = lit_t(a.maintenant) if a.maintenant else dt.datetime.now(dt.timezone.utc)
     print('alertes :', iso(now), f'({loc(now):%H:%M} à Paris)', '— heures calmes' if calme(now) else '')
     jeton = None
-    if a.abonnements:
-        L = json.load(open(a.abonnements)); vapid = a.vapid
+    if a.abonnements or a.emails:
+        L = json.load(open(a.abonnements)) if a.abonnements else []; vapid = a.vapid
+        LE = json.load(open(a.emails)) if a.emails else []
     else:
         jeton = jeton_oidc()
         r = service(jeton, {'action': 'liste'})
         if r is None or r.status_code in (404, 503): print('service des alertes pas encore en ligne : rien à faire'); return
         if not r.ok: raise SystemExit(f'service : {r.status_code} {r.text[:200]}')
-        j = r.json(); L, vapid = j['abonnements'], j['vapid']['private']
+        j = r.json(); L, vapid, LE = j['abonnements'], j['vapid']['private'], j.get('emails') or []
         print('::add-mask::' + vapid)
-    print(f'{len(L)} abonnement(s)')
-    L = [x for x in L if x.get('villes') and any(int(v or 0) for v in (x.get('reglages') or {}).values())]
-    if not L: return
+    print(f'{len(L)} abonnement(s) aux notifications, {len(LE)} par email')
+    actifs = lambda X: [x for x in X if x.get('villes') and any(int(v or 0) for v in (x.get('reglages') or {}).values())]
+    L, LE = actifs(L), actifs(LE)
+    if not L and not LE: return
     D = Donnees(a.donnees)
     M = Meteo(D)
-    if any(int((x.get('reglages') or {}).get('vigi') or 0) for x in L): M.vigi = vigilance(D, now)
+    if any(int((x.get('reglages') or {}).get('vigi') or 0) for x in L + LE): M.vigi = vigilance(D, now)
     print('données :', 'prévisions', M.P and M.P['run'], '· pluie dans l’heure', M.Q and M.Q['t'], '· vigilance', M.vigi and M.vigi.get('maj'))
+    if L: notifications(jeton, L, M, now, a, vapid)
+    if LE: emails(jeton, LE, M, now, a)
+
+def notifications(jeton, L, M, now, a, vapid):
     A, etats = [], []
     for abo in L:
         N, E = evalue(abo, M, now)
@@ -467,6 +548,7 @@ def main():
         json.dump([x for x in L if x['id'] not in morts], open(a.abonnements, 'w'), ensure_ascii=False, indent=1)
         print('état gardé dans', a.abonnements)
         return
+    if jeton is None: return
     for i in range(0, max(len(maj), 1), 40):
         r = service(jeton, {'action': 'maj', 'etats': maj[i:i + 40], 'supprimer': sorted(morts) if i == 0 else []})
         if r is None or not r.ok: print('mise à jour de l’état impossible :', r and r.status_code)
