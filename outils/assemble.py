@@ -77,7 +77,8 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
         if rs.returncode == 0 and os.path.exists(Ts + '/s/jour.json'):
             os.makedirs('public/d/sable', exist_ok=True)
             for fs in os.listdir(Ts + '/s'):
-                if fs == 'jour.json' or fs.endswith('.webp'): shutil.copy(f'{Ts}/s/{fs}', 'public/d/sable/')
+                # jour.json et cartes ; bilan.json (365 jours par région), grille.png et pluie.json (ville choisie) : lus par la seule page Sable
+                if fs in ('jour.json', 'bilan.json', 'grille.png', 'pluie.json') or fs.endswith('.webp'): shutil.copy(f'{Ts}/s/{fs}', 'public/d/sable/')
             majs = json.load(open(Ts + '/s/jour.json', encoding='utf-8')).get('maj', '')
             ages = (now - dt.datetime.strptime(majs, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
             print(f'sable : données du {majs} ({ages:.0f} h)')
