@@ -311,7 +311,9 @@
     const evs = Object.values(J.evenements), k = ek || (evs.find(e => e.avance_j > -1) || evs[0]).cle, ev = J.evenements[k], M = J.carte;
     const md = ev.phase === 'clim' ? 'habitude' : mode;
     const sug = q.length >= 2 && L ? (() => { const s = norm(q); return L.filter(l => l.k.startsWith(s)).sort((a, b) => (b.pop - a.pop) || (a.n.length - b.n.length)).slice(0, 7); })() : [];
-    const choisit = l => { setLieu(l); setQ(''); setSaut(k => k + 1); };   // choix de la personne : défilement vers la fiche
+    const choisit = l => { setLieu(l); setQ(''); setSaut(k => k + 1);   // choix de la personne : défilement vers la fiche
+      // mesure (Google, pixel Meta) : la commune et ses chances affichées (en %, arrondies)
+      try { const a = V && V[ev.cle + (md === 'habitude' ? '_c' : '')], p = a ? a[l.i] : null; E.mesure && E.mesure('noel_commune', { commune: l.n, chances: ok(p) ? Math.round(p) : undefined, evenement: ev.cle }); } catch (e) {} };
     const geo = () => navigator.geolocation && navigator.geolocation.getCurrentPosition(p => { if (!L) return; let b = null, d0 = 1e9; for (const l of L) { const d = (l.la - p.coords.latitude) ** 2 + (l.lo - p.coords.longitude) ** 2; if (d < d0) { d0 = d; b = l; } } if (b) choisit(b); }, () => {});
     const rb = rebours(ev.matin, now);
     const titre = ev.cle === 'noel' ? 'Y aura-t-il de la neige à Noël ?' : 'De la neige pour le Nouvel An ?';

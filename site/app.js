@@ -48,9 +48,35 @@ const DEPUIS = p => { let m; try { p = decodeURI(p); } catch {} p = p.replace(/\
   return (m = /^\/([a-z0-9-]+)$/.exec(p)) ? m[1] : null; };
 // lien vers une ancre : vraie adresse en mode chemin (complète : avec le <base> du chargeur, « /carte » mènerait vers GitHub), « #… » sinon
 const H = h => { if (!NAVA.chemin) return '#' + h; const c = CHEM(h); if (!c) return '#' + h; const u = location.origin + c; ADRS.set(u, h); return u; };
+/* ---------- mesure du parcours : pages vues et événements (Google Analytics ; pixel Meta s'il est chargé et pas refusé) ----------
+   Google ne voit pas seul les changements de page du site (history.pushState puis hashchange) : une page vue part à chaque vraie navigation
+   (go() sans remplacement, retour ou avance du navigateur, ancre tapée), dès que TETE a posé le titre de la nouvelle page, au plus tard 2,5 s après.
+   Rien à l'arrivée (gtag('config') l'envoie) ni pour un remplacement d'adresse sur le même écran (go(h, true) : port des marées, adresse résolue).
+   Aucune donnée personnelle dans les événements (jamais l'email). Le pixel Meta compte lui-même les pages (il surveille l'historique). */
+const MESURE = { rempl: false, att: null, prec: location.href,
+  ga(...a) { try { if (typeof window.gtag === 'function') window.gtag(...a); } catch (e) {} },
+  ev(nom, p) { MESURE.ga('event', nom, p); try { if (window.fbq && CK.etat() !== 'non') window.fbq('trackCustom', nom, p); } catch (e) {} },
+  // nouvelle page : la précédente encore en attente part d'abord (avec son adresse) ; celle-ci attend son titre
+  vue() { MESURE.part(true); const a = { h: ANCR(), u: location.href }; a.t = setTimeout(() => MESURE.part(), 2500); MESURE.att = a; },
+  titre(h) { const a = MESURE.att; if (a && a.h === h) MESURE.part(); },
+  part(vieille) { const a = MESURE.att; if (!a) return; MESURE.att = null; clearTimeout(a.t); const u = vieille ? a.u : location.href;
+    MESURE.ga('event', 'page_view', { page_location: u, page_title: document.title, page_path: new URL(u).pathname, page_referrer: MESURE.prec }); MESURE.prec = u;
+    if (a.h === 'carte') MESURE.carte(); },
+  carte(depuis) { MESURE.ev('carte_ouverte', { couche: mem('couche', 'ciel'), depuis: depuis || 'site' }); },
+  /* utm_* : Google rattache la campagne à la visite dès la page vue d'arrivée. Une fois cette page vue lue par Google (gtag.js chargé : réponse à
+     gtag('get')) et par le pixel Meta (fbevents.js chargé, file d'attente vidée : PageView parti avec l'adresse d'arrivée), puis 1,5 s de marge,
+     les utm_* quittent l'adresse affichée : les liens partagés n'emportent plus la campagne. replaceState d'origine (History.prototype) : le pixel,
+     qui surveille history.replaceState, n'y voit pas une nouvelle page. Si l'un des deux n'est pas prêt en 20 s (bloqueur, réseau lent),
+     l'adresse reste telle quelle. fbclid et le reste de l'adresse ne bougent pas. */
+  nettoie() { try { if (!/[?&]utm_/.test(location.search)) return; let ga = typeof window.gtag !== 'function', n = 0;
+    if (!ga) MESURE.ga('get', 'G-8ZYSDESKW1', 'client_id', () => { ga = true; });
+    const fb = () => { const f = window.fbq; return !f || CK.etat() === 'non' || (typeof f.callMethod === 'function' && !(f.queue && f.queue.length)); };
+    const pret = () => { if (!(ga && fb())) { if (++n < 80) setTimeout(pret, 250); return; }
+      setTimeout(() => { try { const u = new URL(location.href); [...u.searchParams.keys()].filter(k => /^utm_/i.test(k)).forEach(k => u.searchParams.delete(k)); if (u.href !== location.href) { History.prototype.replaceState.call(history, history.state, '', u.href); if (MESURE.prec !== u.href && !MESURE.att) MESURE.prec = u.href; } } catch (e) {} }, 1500); };
+    pret(); } catch (e) {} } };
 const posa = (h, rempl) => { if (!NAVA.chemin) return; const c = CHEM(h), u = location.origin + (c || '/') + location.search + (c ? '' : h ? '#' + h : '');
   try { if (u !== location.href || !history.state || history.state.emb !== h) history[rempl || u === location.href ? 'replaceState' : 'pushState']({ emb: h }, '', u); } catch (e) {} };
-const go = (h, rempl) => { if (!NAVA.chemin) { location.hash = h; return; } const avant = NAVA.ancre; NAVA.ancre = h; posa(h, rempl); if (avant !== h) dispatchEvent(new HashChangeEvent('hashchange')); };
+const go = (h, rempl) => { if (!NAVA.chemin) { location.hash = h; return; } const avant = NAVA.ancre; NAVA.ancre = h; posa(h, rempl); if (avant !== h) { MESURE.rempl = !!rempl; dispatchEvent(new HashChangeEvent('hashchange')); } };
 window.EMB_GO = go; window.EMB_H = H;
 // ancre tapée ou ancien lien (« /#ville-… », « #carte » du chargeur) : adresse propre, sans nouvel élément d'historique
 addEventListener('hashchange', e => { if (!e.isTrusted) return; let a = location.hash.slice(1); try { a = decodeURIComponent(a); } catch {} if (!NAVA.chemin) { NAVA.ancre = a; return; } if (a) { NAVA.ancre = a; posa(a, true); } });
@@ -64,6 +90,8 @@ if (NAVA.chemin) {
     const h = ADRS.has(u.origin + u.pathname) ? ADRS.get(u.origin + u.pathname) : DEPUIS(u.pathname); if (h == null) return; e.preventDefault(); go(h); });
   history.replaceState(Object.assign({}, history.state, { emb: NAVA.ancre }), '');
 }
+// page vue de chaque navigation (après les gestionnaires ci-dessus, qui mettent l'ancre à jour) ; un remplacement sur le même écran ne compte pas
+addEventListener('hashchange', e => { const r = MESURE.rempl; MESURE.rempl = false; if (e.isTrusted ? !NAVA.chemin || location.hash.length > 1 : !r) MESURE.vue(); });
 // index des adresses hors règle simple (grandes villes, homonymes de sommets) ; puis le site met l'adresse et les balises à jour (synchro dans App)
 fetch('seo/index.json').then(r => r.json()).then(x => { for (const k in x.villes) apprend(k, x.villes[k]); for (const k in x.exceptions) apprend(k, x.exceptions[k]); NAVA.index = x; dispatchEvent(new Event('emb-adresses')); }).catch(() => {});
 // les liens « #ancre » écrits dans le site (app.js, pages/*.js) deviennent de vraies adresses en mode chemin
@@ -101,7 +129,7 @@ const TETE = (h, c) => { const P = SEOP; if (!P) return;
   else if ((m = /^marees-([a-z0-9-]+)$/.exec(h))) { const v = (window.EMB_MAREES || {})[m[1]]; if (!v || !P.marees_port) return; t = seoTextes(P.marees_port, v, v.coef_ok ? '' : 'sans_coef_', max); ch = '/marees/' + m[1]; }
   else { const p = P.pages[h]; if (!p || p.facultatif) return; t = seoTextes(p, {}, '', max); ch = p.chemin || '/' + h; }
   if (!t || !t.titre) return;
-  document.title = t.titre; seoMeta('description', t.description); seoMeta('og:title', t.titre, 1); seoMeta('og:description', t.description, 1); seoMeta('twitter:title', t.titre); seoMeta('twitter:description', t.description);
+  document.title = t.titre; MESURE.titre(h); seoMeta('description', t.description); seoMeta('og:title', t.titre, 1); seoMeta('og:description', t.description, 1); seoMeta('twitter:title', t.titre); seoMeta('twitter:description', t.description);
   if (ch) { seoMeta('og:url', CAN + ch, 1); let l = document.head.querySelector('link[rel="canonical"]'); if (!l) { l = document.createElement('link'); l.rel = 'canonical'; document.head.appendChild(l); } l.href = CAN + ch; }
   // page introuvable (404) : une fois dans le site, l'adresse est celle de l'accueil, le noindex posé par le serveur pour la 404 n'a plus lieu d'être
   if (window.EMB_ADR && EMB_ADR.introuvable) { EMB_ADR.introuvable = 0; document.querySelectorAll('meta[name="robots"][data-emb]').forEach(x => x.remove()); } };
@@ -1266,6 +1294,7 @@ async function alerteNoel(v, niveau) {
   keep('alertes-noel', { v: vn, niveau });
   const villes = vb ? alrAvecNoel(vb) : [vn], reglages = actif ? alrReglN(mem('alertes', { pluie: 1, vigi: 1 })) : { ...alrRegl({}), noel: niveau };
   await alrPost({ action: 'abonner', abonnement: s.toJSON(), villes, reglages, origine: location.origin });
+  MESURE.ev('alerte_creee', { type: 'notification', page: 'noel' });
   return `C’est noté : on te prévient si la neige devient ${niveau === 2 ? 'probable (60 %)' : 'possible (30 %)'} à ${v.n}.`;
 }
 /* alertes PAR EMAIL (en plus des notifications) : l'adresse, la ville et les réglages vont au même service (actions « email-… ») ;
@@ -1292,6 +1321,7 @@ async function alerteNoelEmail(v, niveau, email) {
   let j; try { j = await alrMail(meme ? 'email-modifier' : 'email-abonner', email, corps); }
   catch (x) { if (!(meme && x.st === 404)) throw new Error(ALR_EMSG[alrErr(x)]); j = await alrMail('email-abonner', email, corps).catch(y => { throw new Error(ALR_EMSG[alrErr(y)]); }); }
   keep('alertes-email', { a: email, s: 'actif', base: !!base });
+  MESURE.ev('alerte_creee', { type: 'email', page: 'noel' });   // jamais l'adresse
   return `C’est noté : on t’écrit à ${email} si la neige devient ${niveau === 2 ? 'probable (60 %)' : 'possible (30 %)'} à ${v.n}.`;
 }
 // « Arrêter » dans le panneau Noël : retire l'alerte Noël de l'abonnement email (ou l'arrête s'il ne servait qu'à elle)
@@ -1363,7 +1393,7 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
   useEffect(() => { if (!m || !m.s) return; alrMail('email-etat', m.a).then(j => { if (j.statut === 'actif') { setM({ ...m, s: 'actif' }); setEm('actif'); } else { setM(null); setEm('saisie'); } })
     .catch(x => setEm(alrErr(x) === 'bientot' ? 'bientot' : 'actif')); }, []);
   const inscrire = ev => { ev.preventDefault(); const ad = adr.trim(); setMsg(''); if (!EMAIL_RE.test(ad)) return setMsg('adresse'); setEm('envoi');
-    alrMail('email-abonner', ad, { villes: alrAvecNoel(v), reglages: alrReglN(a), site: hp.current ? hp.current.value : '' }).then(() => { keep('alertes-ville', v); setM({ a: ad, s: 'actif', base: true }); premM.current = true; setSyncM(0); setEm('actif'); setMsg('bienvenue'); })
+    alrMail('email-abonner', ad, { villes: alrAvecNoel(v), reglages: alrReglN(a), site: hp.current ? hp.current.value : '' }).then(() => { keep('alertes-ville', v); setM({ a: ad, s: 'actif', base: true }); MESURE.ev('alerte_creee', { type: 'email', page: 'alertes' }); premM.current = true; setSyncM(0); setEm('actif'); setMsg('bienvenue'); })
       .catch(x => { const k = alrErr(x); setEm(k === 'bientot' ? 'bientot' : 'saisie'); setMsg(k); }); },
     arreter = () => { alrMail('email-desabonner', m.a).catch(x => console.warn('alertes :', x)); setM(null); setEm('saisie'); setMsg('arrete'); };
   // email actif : chaque changement de ville ou de réglage est envoyé au service (un instant après le dernier)
@@ -1382,7 +1412,7 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
       if (s && s.options && s.options.applicationServerKey && new Uint8Array(s.options.applicationServerKey).join() !== cle.join()) { await s.unsubscribe().catch(() => {}); s = null; }
       if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cle });
       await alrPost({ action: 'abonner', abonnement: s.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin });
-      keep('alertes-actif', s.endpoint); keep('alertes-ville', v); prem.current = true; setSync(0); setE('actif'); }).catch(x => { console.warn('alertes :', x); setE(x && x.st === 503 ? 'bientot' : 'erreur'); }); };
+      keep('alertes-actif', s.endpoint); keep('alertes-ville', v); prem.current = true; setSync(0); setE('actif'); MESURE.ev('alerte_creee', { type: 'notification', page: 'alertes' }); }).catch(x => { console.warn('alertes :', x); setE(x && x.st === 503 ? 'bientot' : 'erreur'); }); };
   const desact = () => navigator.serviceWorker.getRegistration().then(r => r && r.pushManager.getSubscription()).then(s => { keep('alertes-actif', null); setE('pret'); if (!s) return; const ep = s.endpoint; return s.unsubscribe().catch(() => {}).then(() => alrPost({ action: 'desabonner', endpoint: ep })); }).catch(x => console.warn('alertes :', x));
   // alertes actives : chaque changement de ville ou de réglage est envoyé au service (un instant après le dernier)
   useEffect(() => { if (e !== 'actif') return; if (prem.current) { prem.current = false; return; } setSync(1);
@@ -1408,7 +1438,7 @@ function Find({ pick, cls = 'find', rid = 'res', ph = 'Ville, col ou sommet', la
     ligne = x => ({ c: x, n: x.n, ic: x.k === 'c' ? 'pin' : x.ty, d: [x.k === 'c' ? null : x.ty === 'station' ? 'Station de ski' : TYP[x.ty], x.z != null ? NBm(Math.round(x.z)) + NB + 'm' : null, DEPN[x.dep] || x.dep].filter(Boolean).join(' · ') }),
     R = !s ? [] : CI ? [...st, ...(/^\d/.test(s) ? V.filter(v => !v.com && v.cp.startsWith(s)).map(v => ({ v, n: v.n, d: v.cp, ic: 'pin' })) : []), ...CI.filter(x => !x.cache).map(x => [x.s === s ? -1 : x.s.startsWith(s) ? 0 : x.s.includes('-' + s) || (/^\d/.test(s) && (x.id.slice(1).startsWith(s) || x.dep === s)) ? 1 : 9, x]).filter(p => p[0] < 9)
       .sort((p, q) => p[0] - q[0] || rang(p[1]) - rang(q[1]) || (q[1].pop || 0) - (p[1].pop || 0) || (q[1].z || 0) - (p[1].z || 0)).slice(0, 8).map(p => ligne(p[1]))].slice(0, 8) : [...st, ...V.filter(v => slug(v.n).startsWith(s)).map(v => ({ v, n: v.n, d: DEPN[DEP(v)] || v.cp, ic: 'pin' }))].slice(0, 6),
-    ok = r => { if (!r) return; if (r.c) { setAtt(true); commune(r.c).then(v => { setAtt(false); pick({ v }); setQ(''); setOpen(false); document.activeElement.blur(); }).catch(e => { console.warn(e); setAtt(false); }); return; } pick(r); setQ(''); setOpen(false); document.activeElement.blur(); };
+    ok = r => { if (!r) return; MESURE.ev('recherche_lieu', { lieu: r.n, type: r.st ? 'station' : r.c && r.c.k !== 'c' ? r.c.ty || 'sommet' : 'commune', zone: cls === 'find' ? 'haut' : 'accueil' }); if (r.c) { setAtt(true); commune(r.c).then(v => { setAtt(false); pick({ v }); setQ(''); setOpen(false); document.activeElement.blur(); }).catch(e => { console.warn(e); setAtt(false); }); return; } pick(r); setQ(''); setOpen(false); document.activeElement.blur(); };
   return html`<div class=${cls} onFocusOut=${e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0C1522" stroke-width="2.200" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></svg><input type="text" role="combobox" aria-expanded=${open && !!s} aria-controls=${rid} aria-label=${lab} placeholder=${ph} autocomplete="off" value=${q} onFocus=${() => setOpen(true)} onInput=${e => { setQ(e.target.value); setI(0); setOpen(true); }} onKeyDown=${e => { if (e.key === 'ArrowDown') { e.preventDefault(); setI(Math.min(R.length - 1, i + 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setI(Math.max(0, i - 1)); } else if (e.key === 'Enter') ok(R[i]); else if (e.key === 'Escape') { setQ(''); setOpen(false); } }}/>
   ${open && s && html`<div class="res" id=${rid} role="listbox">${R.map((r, j) => html`<button type="button" role="option" aria-selected=${j === i} onClick=${() => ok(r)}><${PicR} t=${r.ic}/><span class="rt"><strong>${r.n}</strong><span class="mu">${r.d}</span></span></button>`)}${att && html`<p>Chargement de la commune…</p>`}${!R.length && html`<p>${CI ? 'Aucune commune de ce nom en France métropolitaine.' : 'Chargement de la liste des communes…'}</p>`}</div>`}</div>`; }
 const NAV = [['', 'Prévisions', 'M12 4v2M5.600 6.600l1.400 1.400M4 13h2M18 13h2M17 8l1.400-1.400M8.500 13a3.500 3.500 0 0 1 7 0M4 18h16'], ['carte', 'Carte', 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14'], ['montagne', 'Montagne', 'M3 19L10 6l4 7 2-3 5 9zM8 10l2 2 2-2'], ['tempete', 'Tempêtes', 'M4 9h10a2.500 2.500 0 1 0-2.500-2.500M4 13h14a2.500 2.500 0 1 1-2.500 2.500M4 17h6'], ['alertes', 'Alertes', 'M6 17V11a6 6 0 0 1 12 0v6l1.500 1h-15zM10.500 20.500h3']];
@@ -2271,7 +2301,7 @@ const EMB = { friseM, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MA
   tete: h => { if (ANCR() === h) TETE(h, {}); },   // balises du référencement d'une page dont les textes dépendent de ses données (port des marées)
   // page Montagne et ski (site/pages/montagne.js) : prévisions des stations suivies (montagne.json), bulletins d'avalanche (bra.json), mer de nuages
   mont: { chargeMG, chargeBRA, MG: () => MG, BRA: () => BRA, BRAF: () => BRAF, massifDe, merJours, merSvg, merQuand, merTitre, merZ, AvListe, Av, AVN, AVC, AvRisque, m100, MFAV, Ic, ico, dkm, nz, mem, keep, go },
-  alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, alrEmail: () => mem('alertes-email', null) };
+  alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, mesure: (nom, p) => MESURE.ev(nom, p), alrEmail: () => mem('alertes-email', null) };
 // fichiers chargés à la demande (index.html, window.EMB_JS) : 'ch' pendant le chargement (page d'attente), 'ok', ou 'ko' (repli comme avant : page ville, MontAccueil)
 const PAGES_JS = ['aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues'], PJS = {};
 const pageJS = h => { if (!PAGES_JS.includes(h) || typeof (window.EMB_PAGES || {})[h] === 'function') return 'ok'; if (!window.EMB_JS) return 'ko';
@@ -2305,9 +2335,11 @@ const CK_ILL = html`<svg class="ck-i" aria-hidden="true" viewBox="0 0 64 56" wid
    Trois styles à comparer : ?ck=A (cookie-soleil sur carte blanche, par défaut), ?ck=B (ciel de nuit), ?ck=C (barre compacte) */
 const CK_V = { A: 'A', B: 'B', C: 'C' }[(QS.get('ck') || '').toUpperCase()] || 'A';
 // mesure d'audience Google Analytics (propriété embelliemeteo.com, ID de mesure G-8ZYSDESKW1) : sur embelliemeteo.com seulement, pour tous les visiteurs (choix de Raph, 14/12 : non liée au bandeau)
-// les changements d'adresse du site (history.pushState) sont comptés comme pages vues par la mesure améliorée de Google
+// les changements de page du site (history.pushState puis hashchange) ne sont PAS vus par la mesure améliorée de Google : MESURE (en haut) envoie leurs pages vues
 (() => { try { if (!/(^|\.)embelliemeteo\.com$/.test(location.hostname) || window.EMB_GA) return; window.EMB_GA = 1; window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date()); gtag('config', 'G-8ZYSDESKW1');
   const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=G-8ZYSDESKW1'; document.head.appendChild(s); } catch (e) { } })();
+// arrivée : utm_* retirés de l'adresse une fois la page vue d'arrivée partie (voir MESURE.nettoie) ; arrivée directe sur la carte en grand
+MESURE.nettoie(); if (ANCR() === 'carte') MESURE.carte('arrivee');
 const CK_TXT = 'Embellie est gratuit. Ce cookie de Meta nous aide à le faire connaître : il nous dit quelles annonces font venir du monde. Tu peux le refuser, ta météo reste exactement la même.';   // honnête : le seul cookie est celui de Meta (pas « nécessaire au fonctionnement »)
 function Cookies() {
   useCk(); const r = useRef(null);
