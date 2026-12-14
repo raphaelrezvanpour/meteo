@@ -2089,12 +2089,12 @@ function Pied({ c, vh = 'ville-' + c.id }) {
    Bandeau festif tout en haut de chaque page (choix de Raph, 14 déc.) : « Y aura-t-il de la neige à Noël ? », sans chiffre, un sapin dessiné ici
    (guirlande qui scintille, flocons ; tout s'arrête si l'appareil demande moins d'animations), un bouton « Voir mes chances » (commune connue)
    ou « Voir la carte », une croix. Compte à rebours (J-11) et, à J-5, le badge « Prévisions détaillées » (étape du calcul, d/noel/jour.json).
-   Trois mises en page à comparer : ?bandeau=A (sapin à gauche, neige au sol, par défaut), B (sapin à droite, montagnes), C (sobre) ; ?promo=0 le coupe.
+   Mise en page A validée par Raph (deux sapins à gauche, guirlande le long du haut, neige au sol) ; ?promo=0 le coupe (essais).
    En saison, le pied de page et « En ce moment » en tête du menu mobile permettent de retrouver la page après avoir fermé le bandeau.
    Fermeture gardée sous « promo-noel » avec l'étape (noel, noel-detail, nouvelan) : le bandeau revient une seule fois quand l'étape change ;
    ouvrir la page #noel vaut fermeture. Mesure : sur embelliemeteo.com, si le traceur Meta n'est pas refusé, BandeauNoelVu (une fois par visite),
-   BandeauNoel (clic) et BandeauNoelFerme, avec la mise en page (variante), le cas (commune connue ou non) et l'étape. */
-const PROMO_ON = QS.get('promo') !== '0', PN_V = ({ a: 'A', b: 'B', c: 'C' })[(QS.get('bandeau') || '').toLowerCase()] || 'A';
+   BandeauNoel (clic) et BandeauNoelFerme, avec la version du bandeau (variante), le cas (commune connue ou non) et l'étape. */
+const PROMO_ON = QS.get('promo') !== '0';
 const PROMO_SANS = ['noel', 'carte', 'modeles'];
 const noelSaison = (t = Date.now()) => { const d = isoP(t).slice(5); return d >= '12-01' || d === '01-01'; };
 const noelCle = (t = Date.now()) => { const d = isoP(t).slice(5); return d >= '12-01' && d <= '12-25' ? 'noel' : 'nouvelan'; };
@@ -2109,7 +2109,7 @@ function usePromoNoel({ c, ville, hash }) {
   useEffect(() => { if (!saison) return; chargeJS('noel').then(j => j && setJ(j)); const t = setTimeout(() => setLent(true), 3000); return () => clearTimeout(t); }, []);
   if (!saison || !PROMO_ON || sur || ferme || (!J && !lent)) return null;
   const oj = isoP(Date.now()), an = +oj.slice(0, 4), nj = jVers(cle === 'noel' ? an + '-12-25' : (oj.slice(5, 7) === '12' ? an + 1 : an) + '-01-01');
-  const nom = ville && c && !/^p\d/.test(c.id) ? c.n : null, P = { v: PN_V, cas: nom ? 'commune' : 'premiere', etape };
+  const nom = ville && c && !/^p\d/.test(c.id) ? c.n : null, P = { v: 'A', cas: nom ? 'commune' : 'premiere', etape };
   return { ...P, cle, nom, j: nj <= 0 ? 'Aujourd’hui' : 'J-' + nj, det: etape === 'noel-detail', fermer: () => { pnSuivi('BandeauNoelFerme', P); fermer(); } };
 }
 const PN_ICO = (s = 18) => SVG_I('sapin', s);   // même icône que dans le menu Suivis (pied de page)
@@ -2132,9 +2132,8 @@ const PN_FL = Array.from({ length: 18 }, (_, i) => [(i * 37 + 11) % 100, 2 + (i 
 const PN_GU = Array.from({ length: 12 }, (_, k) => k * 120), pnQ = t => (1 - t) * (1 - t) * 2 + 2 * (1 - t) * t * 17 + t * t * 2;
 const PnGuirl = () => html`<svg class="pn-gu" viewBox="0 0 1440 24" preserveAspectRatio="xMidYMin slice">${PN_GU.map(x => html`<path d=${`M${x} 2Q${x + 60} 17 ${x + 120} 2`} fill="none" stroke="#C9B98A" stroke-width="1" opacity=".45"/>
   ${[.25, .5, .75].map((t, m) => { const k = (x / 120 * 3 + m) % 4, y = pnQ(t) + 3.500; return html`<circle class="pn-lum" cx=${x + 120 * t} cy=${y} r="3" fill=${PN_COUL[k]} style=${`color:${PN_COUL[k]};animation-delay:${((x / 120 * 3 + m) * .53) % 2.2}s`}/>`; })}`)}</svg>`;
-const PnDecor = ({ v }) => html`<div class="pn-dec" aria-hidden="true">${v !== 'C' && html`<${PnGuirl}/>`}${PN_FL.map(([x, s, d, dl], i) => html`<i class=${i % 2 ? 'pn-fl pn-fl2' : 'pn-fl'} style=${`left:${x}%;width:${s}px;height:${s}px;animation-duration:${d}s;animation-delay:${dl}s`}/>`)}
-  ${v === 'A' && html`<svg class="pn-sol" viewBox="0 0 1440 14" preserveAspectRatio="none"><path d="M0 9C120 4 220 5 330 8s240 4 360 0 260-5 380-1 250 5 370 1v6H0z" fill="#E9F1FB" opacity=".92"/></svg>`}
-  ${v === 'B' && html`<svg class="pn-mt" viewBox="0 0 1440 40" preserveAspectRatio="none"><path d="M0 40L70 22l50 9 90-24 70 16 60-10 110 27 80-19 70 11 100-25 90 20 60-8 120 22 90-17 80 10 100-21 90 18 70-6 80 15v21z" fill="#fff" opacity=".11"/><path d="M0 40l110-14 90 8 120-17 100 15 130-12 90 9 140-16 110 13 120-10 100 11 140-14 90 8 100 7v20z" fill="#fff" opacity=".09"/></svg>`}</div>`;
+const PnDecor = () => html`<div class="pn-dec" aria-hidden="true"><${PnGuirl}/>${PN_FL.map(([x, s, d, dl], i) => html`<i class=${i % 2 ? 'pn-fl pn-fl2' : 'pn-fl'} style=${`left:${x}%;width:${s}px;height:${s}px;animation-duration:${d}s;animation-delay:${dl}s`}/>`)}
+  <svg class="pn-sol" viewBox="0 0 1440 14" preserveAspectRatio="none"><path d="M0 9C120 4 220 5 330 8s240 4 360 0 260-5 380-1 250 5 370 1v6H0z" fill="#E9F1FB" opacity=".92"/></svg></div>`;
 // le bandeau, tout en haut de chaque page (au-dessus de l'en-tête, qui descend d'autant sur les pages au ciel)
 function NoelBandeau({ P }) {
   htmPreact.useLayoutEffect(() => { document.body.classList.add('pn-on'); return () => document.body.classList.remove('pn-on'); }, []);
@@ -2142,8 +2141,8 @@ function NoelBandeau({ P }) {
   const N = P.cle === 'noel', titre = `Y aura-t-il de la neige ${N ? 'à Noël' : 'au Nouvel An'}${NB}?`, cta = P.nom ? 'Voir mes chances' : 'Voir la carte';
   const sous = P.nom ? html`Les chances chez toi, à <b>${P.nom}</b>` : 'Les chances commune par commune, chaque jour';
   const sousM = P.det ? html`<span class="pn-det2">Prévision détaillée</span>` : P.nom ? html`Chez toi, à <b>${P.nom}</b>` : 'Commune par commune';
-  return html`<div class=${'pn-b pn-' + P.v + (N ? '' : ' pn-na') + (P.nom ? '' : ' pn-cc')} role="region" aria-label=${N ? 'Neige à Noël' : 'Neige au Nouvel An'} data-variante=${P.v}><${PnDecor} v=${P.v}/>
-    <a class="pn-bl" href="#noel" onClick=${() => pnSuivi('BandeauNoel', P)}><span class="pn-ill">${P.v !== 'C' && html`<${PnSapin} h=${44} cls="pn-sp2"/>`}<${PnSapin} h=${60}/></span>
+  return html`<div class=${'pn-b' + (N ? '' : ' pn-na') + (P.nom ? '' : ' pn-cc')} role="region" aria-label=${N ? 'Neige à Noël' : 'Neige au Nouvel An'} data-variante=${P.v}><${PnDecor}/>
+    <a class="pn-bl" href="#noel" onClick=${() => pnSuivi('BandeauNoel', P)}><span class="pn-ill"><${PnSapin} h=${44} cls="pn-sp2"/><${PnSapin} h=${60}/></span>
       <span class="pn-tx"><span class="pn-t1">${P.j && html`<span class="pn-j">${P.j}</span>`}<strong>${titre}</strong>${P.det && html`<span class="pn-det">Prévisions détaillées</span>`}</span><span class="pn-t2">${QS.get('sous') !== '0' && html`<span class="pn-sl">${sous}</span>`}<span class="pn-sc">${sousM}</span></span></span>
       <span class="pn-bk">${cta}<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>
     <button type="button" class="pn-x" aria-label="Fermer ce bandeau" onClick=${P.fermer}><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
