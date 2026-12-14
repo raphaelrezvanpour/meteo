@@ -98,12 +98,14 @@ jobs:
           done
         env:
           R2_DOMAINE: ${{ vars.R2_DOMAINE || 'https://donnees.embelliemeteo.com' }}
-      # GitHub Pages reste la copie de secours : republié à chaque passage tant que R2 n'est pas actif (ou si son envoi a échoué) ;
+      # GitHub Pages reste la copie de secours : republié à chaque passage tant que R2 n'est pas actif (ou si son envoi a échoué, ou si la page ne lit pas encore R2) ;
       # sinon seulement si la version du site ou le run des prévisions a changé, ou si la copie en ligne a plus de 55 min
       - name: GitHub Pages (secours) - republier ?
         id: pages
         run: |
           if [ "${{ steps.r2.outcome }}" != success ]; then echo "oui=1" >> "$GITHUB_OUTPUT"; echo "R2 inactif ou en échec : GitHub Pages republié à chaque passage"; exit 0; fi
+          # la page publiée doit lire ses données rapides dans R2 (garde qui connaît R2 + <meta emb-donnees> posée par essai_site.sh), sinon Pages reste à 5 min
+          if ! grep -q 'EMB_DONNEES' public/index.html || ! grep -q '<meta name="emb-donnees" content=' public/index.html; then echo "oui=1" >> "$GITHUB_OUTPUT"; echo "la page ne lit pas encore R2 : GitHub Pages republié à chaque passage"; exit 0; fi
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import datetime as dt, json, re, sys, time, urllib.request
           P = 'https://raphaelrezvanpour.github.io/meteo/'
