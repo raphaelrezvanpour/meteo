@@ -431,17 +431,17 @@ if OVA:
     for nom, sud in (('nord', False), ('sud', True)):
         try:
             ecrit_webp(peint_pole(A, t_prev, sud, 760), f'{nom}.webp')
-            ecrit_webp(peint_pole(A, t_prev, sud, 1400), f'{nom}_hd.webp', 80)
+            ecrit_webp(peint_pole(A, t_prev, sud, 2800), f'{nom}_hd.webp', 78)   # 2800 px : côtes nettes au zoom (la page limite le zoom à 1,25 px d'écran par px de l'image)
             # animation : une petite carte par heure, gardées 12 h sur la branche
             hh = t_prev.strftime('%Y%m%d%H')
-            if not os.path.exists(os.path.join(SORTIE, f'{nom}_{hh}.webp')): ecrit_webp(peint_pole(A, t_prev, sud, 460), f'{nom}_{hh}.webp', 74)
+            if not os.path.exists(os.path.join(SORTIE, f'{nom}_{hh}.webp')): ecrit_webp(peint_pole(A, t_prev, sud, 760), f'{nom}_{hh}.webp', 74)   # 760 px : nette à la taille de la carte de l'animation (520 px, plein écran)
             for f in glob.glob(os.path.join(SORTIE, f'{nom}_20*.webp')):
                 m = re.search(r'_(\d{10})\.webp$', f)
                 if m and NOW - dt.datetime.strptime(m.group(1), '%Y%m%d%H').replace(tzinfo=UTC) > dt.timedelta(hours=12, minutes=30): os.remove(f)
             anim = sorted(os.path.basename(f) for f in glob.glob(os.path.join(SORTIE, f'{nom}_20*.webp')))
             # intensité de l'ovale : puissance (en GW) n'est pas dans ce fichier ; on donne le maximum de probabilité et la latitude la plus basse de l'ovale côté nuit
             hemi = A[91:] if not sud else A[:90]
-            CARTES[nom] = {'carte': f'{nom}.webp', 'carte_hd': f'{nom}_hd.webp', 'anim': anim, 'taille': [760, 760], 'taille_hd': [1400, 1400], 'proj': 'polaire', 'lat_min': LAT_MIN,
+            CARTES[nom] = {'carte': f'{nom}.webp', 'carte_hd': f'{nom}_hd.webp', 'anim': anim, 'taille': [760, 760], 'taille_hd': [2800, 2800], 'proj': 'polaire', 'lat_min': LAT_MIN,
                            'obs': t_obs.strftime('%Y-%m-%dT%H:%MZ'), 'prevu': t_prev.strftime('%Y-%m-%dT%H:%MZ'), 'p_max': int(hemi.max()),
                            'etiq': [dict(zip(('x', 'y'), xy_frac(sud, la, lo)), nom=n, type=ty) for n, la, lo, ty in LIEUX[nom]]}
         except Exception as e: log(f'carte {nom} :', e); traceback.print_exc()

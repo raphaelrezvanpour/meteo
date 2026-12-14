@@ -154,6 +154,7 @@
 .au3-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.au3-ge:active{cursor:grabbing}.au3-ge img{-webkit-user-drag:none}
 .au3-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.au3-ob,.au3-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .au3-ob{width:36px;padding:0}.au3-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.au3-ob:hover,.au3-ens:hover{background:rgba(25,40,70,.92)}
+.au3-ens.au3-rp{padding:0 12px 0 10px}.au3-ens.au3-rp[aria-checked=true]{background:#fff;color:#13224A;border-color:#fff}.au3-ens.au3-rp[aria-checked=true]:hover{background:#EEF2F8}
 .au3-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
 .au3-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}`;
   const css = () => { if (!document.getElementById('st-aurores3')) { const s = document.createElement('style'); s.id = 'st-aurores3'; s.textContent = CSS; document.head.appendChild(s); } };
@@ -280,13 +281,42 @@
   const LAT_MIN = 40;
   const fracPole = (sud, la, lo) => { const r = (90 - Math.abs(la)) / (90 - LAT_MIN), a = lo * R; return [(r * Math.sin(a) + 1) / 2, ((sud ? -1 : 1) * r * Math.cos(a) + 1) / 2]; };
 
-  // l'ovale ces dernières heures : une image par heure (animation)
-  function AnimO({ ims, url, mob, sud, id }) { const [i, setI] = useState(-1), na = ims.length, ia = i < 0 || i >= na ? na - 1 : i, im = ims[ia];
+  // l'ovale ces dernières heures : une image par heure ; lecture fluide avec l'horloge et le fondu WebGL partagés (site/fluide.js, comme Banquise) :
+  // les deux heures voisines mêlées à chaque image de l'écran ; tant que tout n'est pas chargé, l'image de l'heure reste affichée et l'animation attend
+  function AnimS({ ims, url, mob, sud, id }) { const [i, setI] = useState(-1), na = ims.length, ia = i < 0 || i >= na ? na - 1 : i, im = ims[ia];   // sans site/fluide.js : l'ancienne lecture
     return html`<${StCarte} key=${'anim' + id} src=${url(im.f)} ratio=${1} mob=${mob} maxH=${520} titre=${`L’ovale des aurores, pôle ${sud ? 'Sud' : 'Nord'}, ces dernières heures`} alt=${`Ovale des aurores, pôle ${sud ? 'Sud' : 'Nord'}, ${hm(im.t).txt}`}
       noms=${[]} points=${[]} leg=${html`<${Leg}/>`} anim=${{ n: na, i: ia, setI, lab: k => { const q = hm(ims[k].t); return `${q.txt} · ${q.j3} ${q.d}`; }, auto: 0 }}/>`; }
+  const labH = ims => k => { const q = hm(ims[Math.max(0, Math.min(ims.length - 1, k))].t); return `${q.txt} · ${q.j3} ${q.d}`; };
+  // barre de lecture (même aspect que SvLecture et la Lecture de site/fluide.js), en heures
+  function LectH({ H, lab, pret }) { const [veut, setVeut] = useState(false), [, m] = useState(0);
+    useEffect(() => H.subUI(() => m(x => x + 1)), [H]);
+    useEffect(() => { if (pret && veut) { setVeut(false); H.joue(); } }, [pret, veut]);
+    if (H.n < 2) return null; const n = H.n, k = Math.round(H.t), on = H.on, att = !pret && veut;
+    const go = () => { if (!pret) { setVeut(!veut); return; } on ? H.stop() : H.joue(); };
+    const lb = att ? 'Préparation de l’animation' : on ? 'Mettre en pause' : `Lancer l’animation des ${n} dernières heures`;
+    return html`<div class="sv-lec"><button type="button" class="sv-play" aria-label=${lb} title=${lb} onClick=${go}>${att ? html`<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" class="fl-tourne"><circle cx="12" cy="12" r="9" fill="none" stroke="#13224A" stroke-width="3" stroke-dasharray="40 20" stroke-linecap="round"/></svg>`
+      : on ? html`<svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1h3v10H1zM7 1h3v10H7z" fill="#13224A"/></svg>` : html`<svg width="10" height="12" viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1l9 5-9 5z" fill="#13224A"/></svg>`}</button>
+      <span class="sv-l0">${lab(0)}</span><input type="range" min="0" max=${n - 1} step="any" value=${H.t} disabled=${!pret} aria-label="Heure affichée" aria-valuetext=${lab(k)}
+        onInput=${e => { H.stop(); H.pose(+e.target.value); }} onChange=${e => H.pose(Math.round(+e.target.value))} style=${`--p:${H.t / (n - 1) * 100}%`}/><b>${att ? 'chargement…' : lab(k)}</b>
+      <span class="sv-vit">${[[.5, '½×'], [1, '1×'], [2, '2×']].map(([v, t]) => html`<button type="button" aria-pressed=${H.v === v} onClick=${() => H.vitesse(v)}>${t}</button>`)}</span></div>`; }
+  // la carte de l'animation (mêmes classes et mêmes tailles que StCarte d'app.js) : image de l'heure, fondu WebGL par-dessus, plein écran avec la même horloge
+  function AnimF({ ims, url, mob, sud, H, plein }) { const F = window.EMB_FLUIDE, r = useRef(null), Wc = E.useW(r), [pret, setPret] = useState(false), [pl, setPl] = useState(false), [, m] = useState(0);
+    useEffect(() => H.subUI(() => m(x => x + 1)), [H]); useEffect(() => H.sub(() => { if (!H.on) m(x => x + 1); }), [H]);
+    const w = Math.max(0, Math.round(plein ? Math.min(Wc || 0, innerHeight - 200) : mob ? Wc || 0 : Math.min(Wc || 0, 520))), im = ims[Math.max(0, Math.min(ims.length - 1, Math.round(H.t)))];
+    const urls = ims.map(x => url(x.f)), titre = `L’ovale des aurores, pôle ${sud ? 'Sud' : 'Nord'}, ces dernières heures`;
+    return html`<div class=${'st-cw' + (plein ? ' st-cwp' : '')}><div class="st-cv" ref=${r} style=${w ? `height:${w}px` : ''}>
+      ${w > 0 && html`<div class="st-ci" style=${`width:${w}px;height:${w}px`}><img src=${url(im.f)} alt=${`Ovale des aurores, pôle ${sud ? 'Sud' : 'Nord'}, ${hm(im.t).txt}`} style="display:block;width:100%;height:100%"/>
+        <${F.Fondu} urls=${urls} H=${H} w=${w} h=${w} place=${() => [[0, 0, w, w]]} onPret=${setPret}/></div>`}
+      ${!plein && html`<button type="button" class="st-fs" onClick=${() => setPl(true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Plein écran</button>`}
+      ${!mob && html`<div class="st-leg"><${Leg}/></div>`}</div>${mob && html`<div class="st-legm"><${Leg}/></div>`}
+      <div class=${pl ? 'st-lecpl' : ''}><${LectH} H=${H} lab=${labH(ims)} pret=${pret}/></div>
+      ${pl && html`<${E.SvPlein} titre=${titre} cls="sv-plan" close=${() => setPl(false)}><${AnimF} ims=${ims} url=${url} mob=${mob} sud=${sud} H=${H} plein=${true}/></${E.SvPlein}>`}</div>`; }
+  function AnimH(p) { const H = window.EMB_FLUIDE.useHorloge(p.ims.length); return html`<${AnimF} ...${p} H=${H}/>`; }
+  const AnimO = p => window.EMB_FLUIDE && window.EMB_FLUIDE.Fondu && window.EMB_FLUIDE.gl.ok ? html`<${AnimH} key=${'anim' + p.id} ...${p}/>` : html`<${AnimS} ...${p}/>`;
 
-  // repères posés sur la carte (points, noms, pointillé de limite) : affichés par défaut, choix mémorisé
-  const REP = 'emb-au-reperes', repLu = () => { try { return localStorage.getItem(REP) !== '0'; } catch (e) { return true; } };
+  // repères de décor (noms des régions, villes de repère Québec et Paris, nom de la limite) : masqués par défaut, activables, choix mémorisé ;
+  // l'ovale, la limite de visibilité de la nuit (pointillé jaune) et la ville choisie restent toujours
+  const REP = 'emb-au-reperes2', repLu = () => { try { return localStorage.getItem(REP) === '1'; } catch (e) { return false; } };
 
   return function Aurores() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [CI, setCI] = useState(null), [hemi, setHemi] = useState(null), [, tic] = useState(0), [rep, setRep0] = useState(repLu);
@@ -358,7 +388,7 @@
     const hh0 = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36;
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh0 - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(560, innerHeight - hh0)));
-    const hautT = mob ? 62 : 168, basT = mob ? TIROIR + RUB + 18 : 54, droiteT = mob ? 0 : 440;
+    const hautT = mob ? 62 : 168, basT = mob ? TIROIR + RUB + 18 : 54, droiteT = mob ? 0 : Math.max(16, (Wv - 1240) / 2) + 380 + 24;   // fiche : 380 px à max(16 px, (écran − 1240) / 2) du bord droit (son CSS), plus 24 px d'écart
     const zW = Wv - droiteT, zH = Hm - hautT - basT, D = Math.max(200, Math.min(zW - (mob ? 0 : 40), zH)), ox = (zW - D) / 2, oy = hautT + (zH - D) / 2;
     // limite de visibilité de la nuit : latitude magnétique où l'aurore se voit à l'horizon au Kp le plus fort des 24 h à venir
     const mV = k24 && kpOk ? bord(k24.max) - VUE : null;
@@ -368,7 +398,9 @@
       ...(sud ? [REF.find(r => r.g === 'sud')] : REF.filter(r => r.nom === 'Québec' || r.nom === 'Paris')).filter(r => !VI || dist(r.la, r.lo, VI.la, VI.lo) > 250).map(r => { const [fx, fy] = fracPole(sud, r.la, r.lo); return { nom: r.nom, fx, fy, type: 'ref' }; })];
     const villeP = VI && (sud ? VI.la <= -LAT_MIN : VI.la >= LAT_MIN) ? fracPole(sud, VI.la, VI.lo) : null;
     const mg = mob ? [hautT, 0, basT, 0] : [hautT, droiteT, basT, 0];
-    const borne = n => { const s = cl(n.s, 1, 6), IW = D * s; let ax = Wv - mg[1] - (ox * s + IW) , bx = mg[3] - ox * s, ay = Hm - mg[2] - (oy * s + IW), by = mg[0] - oy * s;
+    // zoom jusqu'au niveau net : au plus 1,25 pixel d'écran par pixel de l'image HD (1400 px, puis 2800 px avec le nouveau calcul), et au moins ×2
+    const sMax = Math.max(2, Math.min(8, ((P && P.taille_hd && P.taille_hd[0]) || 1400) * 1.25 / (D * Math.min(3, window.devicePixelRatio || 1))));
+    const borne = n => { const s = cl(n.s, 1, sMax), IW = D * s; let ax = Wv - mg[1] - (ox * s + IW) , bx = mg[3] - ox * s, ay = Hm - mg[2] - (oy * s + IW), by = mg[0] - oy * s;
       // on peut amener n'importe quel bord du disque au milieu de la zone libre
       ax -= (Wv - mg[1] - mg[3]) / 2; bx += (Wv - mg[1] - mg[3]) / 2; ay -= (Hm - mg[0] - mg[2]) / 2; by += (Hm - mg[0] - mg[2]) / 2;
       if (s <= 1.001) return { s: 1, x: 0, y: 0 };
@@ -378,16 +410,17 @@
       let dl = ''; ligneV.forEach((q, k) => { if (!q.dans) return; const [x, y] = pt(...fracPole(sud, q.la, q.lo)); dl += `${k && ligneV[k - 1].dans ? 'L' : 'M'}${f1(x)} ${f1(y)}`; });
       const zone = { W: Wv - (mob ? 0 : droiteT), haut: mg[0] + 2, bas: Hm - mg[2] - 2 }, dedans = (x, y) => x > -4 && x < zone.W + 4 && y > zone.haut - 6 && y < zone.bas + 6;
       // la place des boutons de zoom (et « Vue d'ensemble ») : aucune étiquette dessous
-      const img = P && html`<img src=${url(P.carte_hd || P.carte)} alt=${`Ovale des aurores au-dessus du pôle ${sud ? 'Sud' : 'Nord'} prévu par la NOAA`} draggable="false" style=${`left:${f1(X0)}px;top:${f1(Y0)}px;width:${f1(S)}px;height:${f1(S)}px`}/>`;
-      if (!rep) return html`<div class="au3-ws">${img}</div>`;
+      // image : la carte (760 px) tant qu'elle suffit à l'écran, l'image HD posée par-dessus dès qu'on zoome (la carte reste dessous le temps qu'elle arrive)
+      const st = `left:${f1(X0)}px;top:${f1(Y0)}px;width:${f1(S)}px;height:${f1(S)}px`, hd = P && P.carte_hd && (!P.carte || S * Math.min(3, window.devicePixelRatio || 1) > ((P.taille || [760])[0]) * 1.1);
+      const img = P && html`${P.carte && html`<img src=${url(P.carte)} alt=${`Ovale des aurores au-dessus du pôle ${sud ? 'Sud' : 'Nord'} prévu par la NOAA`} draggable="false" style=${st}/>`}${hd && html`<img src=${url(P.carte_hd)} alt="" draggable="false" style=${st}/>`}`;
       const L = [mob ? { x: Wv - 12 - 100, y: zone.bas - 10, w: 200, h: 34, t: '', ancre: 'middle', p: 100, k: 'o' } : { x: (Wv > 1288 ? (Wv - 1240) / 2 : 24) - 6, y: Hm - 70, w: 300, h: 48, t: '', ancre: 'start', p: 100, k: 'o' }];   // la boîte d'un repère va de y − 0,85 h à y + 0,25 h
       const vp = villeP && pt(...villeP);
       if (vp && dedans(...vp)) { L.push({ x: vp[0], y: vp[1] + 5, w: 18, h: 18, t: '', ancre: 'middle', p: 99, k: 'o' }); L.push({ x: vp[0] + 13, y: vp[1] + 5, t: VI.nom, f: 14, ancre: 'start', p: 50, dys: [0, -16, 18, -32], k: 'v' }); }
-      reperes.forEach(r => { const [x, y] = pt(r.fx, r.fy); if (!dedans(x, y)) return; if (r.type === 'ref') L.push({ x, y: y + 4, w: 10, h: 10, t: '', ancre: 'middle', p: 90, k: 'o' });
+      if (rep) reperes.forEach(r => { const [x, y] = pt(r.fx, r.fy); if (!dedans(x, y)) return; if (r.type === 'ref') L.push({ x, y: y + 4, w: 10, h: 10, t: '', ancre: 'middle', p: 90, k: 'o' });
         L.push({ x: r.type === 'ref' ? x + 9 : x, y: y + 4, t: r.nom, f: r.type === 'ref' ? 12.5 : 12, ancre: r.type === 'ref' ? 'start' : 'middle', p: r.type === 'ref' ? 30 : r.type === 'pole' ? 5 : 10, dys: [0, -14, 14], k: r.type === 'ref' ? 'r' : 'n', px: x, py: y }); });
       // étiquette de la ligne : sur l'Atlantique (longitude la plus proche de 30° O), sinon au premier point visible
       const qv = ligneV.filter(q => q.dans).map(q => [q, pt(...fracPole(sud, q.la, q.lo))]).filter(([, p]) => dedans(...p));
-      if (qv.length) { const [, p] = qv.reduce((m, c) => Math.abs(((c[0].lo + 30 + 540) % 360) - 180) < Math.abs(((m[0].lo + 30 + 540) % 360) - 180) ? c : m);
+      if (rep && qv.length) { const [, p] = qv.reduce((m, c) => Math.abs(((c[0].lo + 30 + 540) % 360) - 180) < Math.abs(((m[0].lo + 30 + 540) % 360) - 180) ? c : m);
         L.push({ x: p[0], y: p[1] + (sud ? -10 : 18), t: 'limite de visibilité cette nuit', f: 11.5, ancre: 'middle', p: 20, dys: [0, 14, -26, 28], k: 'l' }); }
       let eti = E.sansChevauchement(L, zone);
       // le nom de la ville n'a pas trouvé de place à droite de son point : on l'essaie à gauche
@@ -396,13 +429,13 @@
       return html`<div class="au3-ws">${img}
         <svg width=${Wv} height=${Hm} viewBox=${`0 0 ${Wv} ${Hm}`} aria-hidden="true">
           ${dl && html`<path d=${dl} fill="none" stroke="#FFD23F" stroke-width=${mob ? 1.8 : 2} stroke-dasharray="6 5" stroke-opacity=".95"/>`}
-          ${reperes.filter(r => r.type === 'ref').map(r => { const [x, y] = pt(r.fx, r.fy); return dedans(x, y) && html`<circle cx=${f1(x)} cy=${f1(y)} r="3.5" fill="#fff" stroke="#0A1428" stroke-width="1.5"/>`; })}
+          ${rep && reperes.filter(r => r.type === 'ref').map(r => { const [x, y] = pt(r.fx, r.fy); return dedans(x, y) && html`<circle cx=${f1(x)} cy=${f1(y)} r="3.5" fill="#fff" stroke="#0A1428" stroke-width="1.5"/>`; })}
           ${vp && dedans(...vp) && html`<circle cx=${f1(vp[0])} cy=${f1(vp[1])} r="11" fill="#fff" fill-opacity=".18"/><circle cx=${f1(vp[0])} cy=${f1(vp[1])} r="6" fill=${pCol} stroke="#fff" stroke-width="2.2"/>`}
           ${eti.map(l => html`<text x=${f1(l.x)} y=${f1(l.y)} text-anchor=${l.ancre} font-size=${l.f} font-weight=${l.k === 'v' ? 700 : l.k === 'r' ? 600 : 500} fill=${l.k === 'l' ? '#FFE48A' : l.k === 'n' ? '#C8D2E2' : '#fff'} paint-order="stroke" stroke="#0A1428" stroke-width=${l.k === 'v' ? 4 : 3} stroke-linejoin="round" font-family="Geist,system-ui,sans-serif">${l.t}</text>`)}
         </svg></div>`; };
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:68px`;
     const labRep = rep ? 'Masquer les repères' : 'Afficher les repères';
-    const btRep = html`<button type="button" class="au3-ob" aria-pressed=${!rep} aria-label=${labRep} title=${labRep} onClick=${() => setRep(!rep)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.700 9.700 0 0 0 5.400-1.600M9.900 9.900a3 3 0 0 0 4.200 4.200"/>`}</svg></button>`;
+    const btRep = html`<button type="button" class="au3-ens au3-rp" role="switch" aria-checked=${rep} aria-label=${rep ? 'Masquer les repères (noms des régions, Québec et Paris)' : 'Afficher les repères (noms des régions, Québec et Paris)'} title=${rep ? 'Masquer les repères' : 'Afficher les repères : noms des régions, Québec et Paris'} onClick=${() => setRep(!rep)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>Repères</button>`;
     const carte = P ? html`<${Geste} key=${id + Hm + Wv + D} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${btRep}/>`
       : html`<div class="au3-aw" style=${`pointer-events:auto;left:${Math.round(zW / 2)}px`}>Carte de l’ovale indisponible : la NOAA n’a pas répondu${enPanne('ovation') ? '' : ' à temps'}. Nouvel essai dans l’heure.</div>`;
     const sw = ids.length > 1 && html`<div class="au3-sw" role="group" aria-label="Choisir le pôle">${ids.map(k => html`<button type="button" aria-pressed=${k === id} onClick=${() => setHemi(k)}>Pôle ${k === 'nord' ? 'Nord' : 'Sud'}${ok(CA[k].p_max) && html`<em>${CA[k].p_max}${NB}% au plus</em>`}</button>`)}</div>`;
@@ -448,12 +481,12 @@
       ${alertes.length > 0 && html`<p class="au3-lab" style="margin-top:4px">Derniers messages de la NOAA</p><ul class="au3-al">${alertes.map(a => html`<li>${a.titre}<span>${MAJ(a.type)} · ${(q => `${q.j3} ${q.d} à ${q.txt}`)(hm(Date.parse(a.t)))}</span></li>`)}</ul>`}
       ${enPanne('alertes') && html`<p class="au3-src">Messages de la NOAA indisponibles.</p>`}</div>`;
     const fiche = html`${moi ? html`<${Ville} m=${moi}/>` : html`<${Sans}/>`}<${Moment}/><div style="height:16px"></div>`;
-    const band = html`<div class="au3-sb"><span>Ovale NOAA prévu pour <b>${tOva ? `${tOva.txt}, ${tOva.j3} ${tOva.d}` : '—'}</b>${tzTxt}</span>${ok(K.max24) && kpOk && html`<span>Kp au plus fort sur 24 h : <b>${kpAff(K.max24)}</b></span>`}<${Leg} ligne=${mV != null && rep}/></div>`;
+    const band = html`<div class="au3-sb"><span>Ovale NOAA prévu pour <b>${tOva ? `${tOva.txt}, ${tOva.j3} ${tOva.d}` : '—'}</b>${tzTxt}</span>${ok(K.max24) && kpOk && html`<span>Kp au plus fort sur 24 h : <b>${kpAff(K.max24)}</b></span>`}<${Leg} ligne=${mV != null}/></div>`;
 
     const haut = mob ? html`<section class="au3 au3-m" style="margin-top:-16px">
         <div class="au3-map" style=${`height:${Hm}px`}>${carte}<div class="au3-gr"></div><div class="au3-top">${titre}${ligne1}</div>
           ${sw && html`<div class="au3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div>`}</div>
-        <div class="au3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}<div class="au3-lgm"><${Leg} ligne=${mV != null && rep}/>${tOva && html`<p style="margin:6px 0 0">Ovale prévu par la NOAA pour ${tOva.txt}${tzTxt}. Déplacez et zoomez la carte avec les doigts.</p>`}</div></div></section>`
+        <div class="au3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}<div class="au3-lgm"><${Leg} ligne=${mV != null}/>${tOva && html`<p style="margin:6px 0 0">Ovale prévu par la NOAA pour ${tOva.txt}${tzTxt}. Déplacez et zoomez la carte avec les doigts.</p>`}</div></div></section>`
       : html`<section class="au3 au3-d" style="margin-top:-22px"><div class="au3-map" style=${`height:${Hm}px`}>${carte}<div class="au3-gr"></div>
           <div class="au3-top">${titre}${ligne1}${sw}</div><aside class="au3-pn">${fiche}</aside>${band}</div></section>`;
 
