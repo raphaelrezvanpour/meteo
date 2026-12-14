@@ -410,7 +410,7 @@ def rendu(h, n, a, geo, med=None, lw=2.0, q=82):
 #  - {h}_glace.webp : la concentration de chaque jour (0-100 % → 0-250), dans la projection d'affichage, 640 × 640 px par jour (12,5 km par pixel,
 #    plus fin que la grille de 25 km du NSIDC : rien n'est perdu), trois jours par image (canaux rouge, vert, bleu), en mosaïque, sans perte (WebP lossless) ;
 #    la page mêle deux jours voisins pixel par pixel : la glace avance et recule en continu pendant l'animation, et le bord à 15 % est retracé net à chaque zoom ;
-#  - {h}_terre.png (2048 px) et {h}_terre_z.png (4096 px, chargée seulement au zoom) : part de terre de chaque pixel (0-255, bord adouci), la page en tire
+#  - {h}_terre.webp (2048 px) et {h}_terre_z.webp (4096 px, chargée seulement au zoom) : part de terre de chaque pixel (0-255, bord adouci), la page en tire
 #    la côte d'un trait fin à tous les zooms ; {h}_relief.webp (1024 px) : léger modelé des terres (rouge : ombrage, vert : intérieur des terres) ;
 #  - bord habituel du mois (médiane 1981-2010) en polylignes, coordonnées 0-1 de la carte, dessiné en vectoriel par la page.
 GL_PX = 640
@@ -447,14 +447,15 @@ def sauve_gl(h, o, jours, a, geo, med):
     pg = os.path.join(SORTIE, f'{h}_glace.webp'); Image.fromarray(at, 'RGB').save(pg, 'WEBP', lossless=True, quality=100, method=6)
     f = [f'{h}_glace.webp']
     m4 = masque_terre(h, 4096, a, geo)
-    for nm, mm in ((f'{h}_terre_z.png', m4), (f'{h}_terre.png', m4.reshape(2048, 2, 2048, 2).mean((1, 3)))):
+    # en WebP sans perte (outils/assemble.py ne publie que jour.json et les .webp)
+    for nm, mm in ((f'{h}_terre_z.webp', m4), (f'{h}_terre.webp', m4.reshape(2048, 2, 2048, 2).mean((1, 3)))):
         lis = ndimage.gaussian_filter(mm, .75 if mm.shape[0] == 4096 else .6)
-        Image.fromarray(np.clip(np.round(lis * 255), 0, 255).astype(np.uint8), 'L').save(os.path.join(SORTIE, nm), 'PNG', optimize=True); f.append(nm)
+        Image.fromarray(np.clip(np.round(lis * 255), 0, 255).astype(np.uint8), 'L').convert('RGB').save(os.path.join(SORTIE, nm), 'WEBP', lossless=True, quality=100, method=6); f.append(nm)
     m1 = m4.reshape(1024, 4, 1024, 4).mean((1, 3)); n1 = 1024
     mg = ndimage.gaussian_filter(m1, n1 / 300); sh = -ndimage.sobel(mg, 1) + ndimage.sobel(mg, 0); inner = ndimage.gaussian_filter(m1, n1 / 60)
     rel = np.stack([np.clip(sh, -1, 1) * .5 + .5, np.clip((inner - .5) * 2, 0, 1), np.zeros_like(m1)], -1)
     Image.fromarray(np.clip(np.round(rel * 255), 0, 255).astype(np.uint8), 'RGB').save(os.path.join(SORTIE, f'{h}_relief.webp'), 'WEBP', quality=85); f.append(f'{h}_relief.webp')
-    o['gl'] = dict(glace=f[0], terre=f'{h}_terre.png', terre_z=f'{h}_terre_z.png', relief=f'{h}_relief.webp', px=n, cols=cols, rows=rows, jours=[d.isoformat() for d, _ in jours])
+    o['gl'] = dict(glace=f[0], terre=f'{h}_terre.webp', terre_z=f'{h}_terre_z.webp', relief=f'{h}_relief.webp', px=n, cols=cols, rows=rows, jours=[d.isoformat() for d, _ in jours])
     # bord habituel : polylignes coupées sur les terres, coordonnées 0-1 (x vers la droite, y vers le bas), 4 décimales (moins de 1 km)
     o['bord'] = None
     if med:

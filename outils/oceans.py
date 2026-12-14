@@ -789,7 +789,7 @@ except Exception as e: log('cartes de température et tuiles :', e); traceback.p
 
 # carte dessinée par la page (WebGL) pour l'animation des 30 jours : l'écart de chaque jour sur une grille de 0,5° du cadre du monde (720 × 290),
 # codé 0-250 pour −4 à +5 °C (pas de 0,036 °C), 255 = glace de mer ; trois jours par image (rouge, vert, bleu), en mosaïque, sans perte (ecarts30.webp) ;
-# la page mêle deux jours voisins pixel par pixel (sans à-coups, comme le radar) et retrace les côtes d'après un masque des terres de 4096 px (terre_monde.png) :
+# la page mêle deux jours voisins pixel par pixel (sans à-coups, comme le radar) et retrace les côtes d'après un masque des terres de 4096 px (terre_monde.webp) :
 # nette à tous les zooms. Les jours passés sont gardés d'un jour à l'autre dans cache/ecarts30.npz, comme les images.
 E30, GLM = {}, None
 _e30 = os.path.join(SORTIE, 'cache', 'ecarts30.npz')
@@ -840,15 +840,15 @@ try:
             t = k // 3; at[t // cols * h5:(t // cols + 1) * h5, t % cols * w5:(t % cols + 1) * w5, k % 3] = E30[f'{d:%Y%m%d}']
         Image.fromarray(at, 'RGB').save(os.path.join(SORTIE, 'ecarts30.webp'), 'WEBP', lossless=True, quality=100, method=6)
         # masque des terres (part de terre de chaque pixel, bord adouci), 4096 px de large sur le cadre du monde ; le même chaque jour
-        tm = os.path.join(SORTIE, 'terre_monde.png')
+        tm = os.path.join(SORTIE, 'terre_monde.webp')
         if not os.path.exists(tm):
             from global_land_mask import globe
             Wt = 4096; Ht = int(round(Wt * (_la1 - _la0) / (_lo1 - _lo0)))
             LAt, LOt = np.meshgrid(_la1 - (np.arange(Ht) + .5) / Ht * (_la1 - _la0), _lo0 + (np.arange(Wt) + .5) / Wt * (_lo1 - _lo0), indexing='ij')
             mt = ndimage.gaussian_filter(globe.is_land(LAt, LOt).astype(np.float32), .75, mode=['nearest', 'wrap'])
-            Image.fromarray(np.clip(np.round(mt * 255), 0, 255).astype(np.uint8), 'L').save(tm, 'PNG', optimize=True)
-        GLM = dict(ecarts='ecarts30.webp', terre='terre_monde.png', cols=cols, rows=rows, w=w5, h=h5, min=-4, max=5, jours=[d.isoformat() for d in jj])
-        log(f'carte WebGL : {len(jj)} jours, ecarts30.webp {os.path.getsize(os.path.join(SORTIE, "ecarts30.webp")) // 1024} Ko, terre_monde.png {os.path.getsize(tm) // 1024} Ko')
+            Image.fromarray(np.clip(np.round(mt * 255), 0, 255).astype(np.uint8), 'L').convert('RGB').save(tm, 'WEBP', lossless=True, quality=100, method=6)   # WebP : outils/assemble.py ne publie que jour.json et les .webp
+        GLM = dict(ecarts='ecarts30.webp', terre='terre_monde.webp', cols=cols, rows=rows, w=w5, h=h5, min=-4, max=5, jours=[d.isoformat() for d in jj])
+        log(f'carte WebGL : {len(jj)} jours, ecarts30.webp {os.path.getsize(os.path.join(SORTIE, "ecarts30.webp")) // 1024} Ko, terre_monde.webp {os.path.getsize(tm) // 1024} Ko')
 except Exception as e: log('carte WebGL :', e); traceback.print_exc(); GLM = None
 
 # ====================================================================== 9. textes
