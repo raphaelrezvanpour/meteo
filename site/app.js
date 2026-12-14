@@ -87,12 +87,14 @@ function serie(c) {
   s.vo = s.c.map((_, k) => 1 - (1 - cl((s.cl[k] || 0) / 100, 0, 1)) * (1 - cl((q.cm[OFF - 1 + k] || 0) / 100, 0, 1)) < .15 && (q.ch[OFF - 1 + k] || 0) >= 50);
   s.c = s.c.map((v, k) => { const lm = 1 - (1 - cl((s.cl[k] || 0) / 100, 0, 1)) * (1 - cl((q.cm[OFF - 1 + k] || 0) / 100, 0, 1)); return lm >= .85 ? v : lm >= .35 ? Math.min(v, .94) : s.vo[k] ? Math.min(v, .35) : Math.min(v, .7); });
   s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k], t: s.tt[k], vo: s.vo[k], vg: s.vg[k] }));
-  // brouillard mesuré : une station proche (visibilité < 1 000 m, relevé de moins de 90 min) le voit maintenant -> brouillard pour l'heure en cours et les 2 suivantes,
-  // tant que le modèle garde ici un air très humide (>= 95 %) et un vent faible (<= 15 km/h). N'ajoute que du brouillard.
-  // Pourquoi ces garde-fous (stations de visibilité, 8-13/12) : le brouillard est très local (station voisine à moins de 30 km : aussi dans le brouillard 1 fois sur 5,
-  // 2 fois sur 5 si le modèle donne >= 97 % d'humidité) et il dure (encore là 1 h après : 69 %, 2 h : 55 %, 3 h : 46 %).
-  { const bo = typeof brObs === 'function' ? brObs(c) : null, hB = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1);
-    if (bo) { s.bro = bo; for (let k = hB; k <= Math.min(N - 1, hB + 2); k++) { if ((s.r[k] || 0) >= .1 || !((s.h[k] || 0) >= 95 && (s.w[k] ?? 99) <= 15)) break; if (!/brouillard/.test(s.i[k])) s.i[k] = s.tt[k] < 0 ? 'brouillardg' : 'brouillard'; } } }
+  // brouillard mesuré : une station proche le voit maintenant (visibilité < 1 000 m, relevé de moins de 90 min)
+  // -> brouillard pour l'heure en cours, quoi que dise le modèle (l'observation prime : avant, un modèle à moins de 95 % d'humidité l'effaçait, soit 146 des
+  // 445 heures de brouillard mesurées aux stations de visibilité du 8 au 13/12, et ce 14/12 à 9 h Chambéry, Vannes et Poitiers en « Soleil voilé »).
+  // Les 2 heures suivantes : seulement si le modèle garde ici un air très humide (>= 95 %) et un vent faible (<= 15 km/h). Pluie prévue : on n'y touche pas.
+  // Pourquoi ce garde-fou pour la suite (stations de visibilité, 8-13/12) : le brouillard est très local (station voisine à moins de 30 km : aussi dans le
+  // brouillard 1 fois sur 5, 2 fois sur 5 si le modèle donne >= 97 % d'humidité) et il dure (encore là 1 h après : 69 %, 2 h : 55 %, 3 h : 46 %). N'ajoute que du brouillard.
+  { const bo = (typeof brObs === 'function' ? brObs(c) : null), hB = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1);
+    if (bo) { s.bro = bo; s.broK = []; for (let k = hB; k <= Math.min(N - 1, hB + 2); k++) { if ((s.r[k] || 0) >= .1 || (k > hB && !((s.h[k] || 0) >= 95 && (s.w[k] ?? 99) <= 15))) break; if (!/brouillard/.test(s.i[k])) { s.i[k] = s.tt[k] < 0 ? 'brouillardg' : 'brouillard'; s.broK.push(k); } } } }
   const tp = smooth(s.tt), mn = Math.min(...tp), mx = Math.max(...tp), hh = Math.max(3.5, mx - mn), TY = t => 94 - (t - mn) / hh * 70, gx = Math.max(70, ...s.g), GY = g => 59 - g / gx * 55;
   s.ty = tp.map(TY); s.tl = curve(tp.map((v, k) => [XU(k + .5) * 10, TY(v)])); s.gl = curve(smooth(s.g).map((v, k) => [XU(k + .5) * 10, GY(v)])); s.g1 = TY(16); s.g2 = TY(-3); s.rx = Math.max(2.5, ...s.r); s.gy1 = GY(90); s.gy2 = GY(20); s.zero = mn < 2.5 && mx > -2.5 ? TY(0) : null;
   // la phrase du jour
@@ -1145,7 +1147,8 @@ function phrase(S, c, k0) {
   const jourC = kj.filter(k => HN(k) >= 9 && HN(k) <= 17), cm = moy((jourC.length ? jourC : kj).map(k => S.c[k]));
   const pl = kj.filter(wet), tx = Math.round(Math.max(...kj.map(k => S.tt[k])));
   // brouillard maintenant : première heure sans brouillard (dans les 10 h) = dissipation
-  const kDis = /brouillard/.test(ic) ? ks.slice(1, 11).find(k => !/brouillard/.test(S.i[k])) ?? null : null;
+  // (pas d'heure de dissipation quand l'heure d'avant n'est en brouillard que d'après les relevés : le modèle n'en voit pas, on ne sait pas quand il se lèvera)
+  const kDis = /brouillard/.test(ic) ? (k => k != null && S.broK && S.broK.includes(k - 1) ? null : k)(ks.slice(1, 11).find(k => !/brouillard/.test(S.i[k])) ?? null) : null;
   // brouillard demain matin (au moins 2 heures entre 6 h et 11 h, sans pluie) : on le dit, avec l'heure de dissipation
   const kbm = kj.filter(k => HN(k) >= 6 && HN(k) <= 11 && /brouillard/.test(S.i[k])), brDem = demain && kbm.length >= 2 ? (() => { const f = kbm[kbm.length - 1] + 1, g = kbm.some(k => S.i[k] === 'brouillardg'); return `${g ? 'brouillard givrant' : 'brouillard'} le matin${HN(f) <= 14 ? ` (dissipation vers ${HN(f)}${NB}h)` : ''}`; })() : '';
   // en journée : on part de maintenant et on dit ce qui change d'ici le soir
