@@ -808,13 +808,13 @@ def nettoie(a, der=None, saut=.5):
     """retire les pointes isolées d'une série horaire (relevé aberrant : un point loin de ses deux voisins, qui eux s'accordent) ;
     la dernière heure est comparée à la dernière mesure brute (der) ; renvoie une copie"""
     if not a: return a
-    a = list(a); idx = [i for i, v in enumerate(a) if v is not None]
+    b = list(a); a = list(a); idx = [i for i, v in enumerate(b) if v is not None]
     for k in range(1, len(idx) - 1):
-        p, i, n = a[idx[k - 1]], a[idx[k]], a[idx[k + 1]]
+        p, i, n = b[idx[k - 1]], b[idx[k]], b[idx[k + 1]]
         if abs(i - p) > saut and abs(i - n) > saut and abs(p - n) < saut / 3: a[idx[k]] = None
     if len(idx) >= 2 and der is not None:
-        i, p = idx[-1], a[idx[-2]]
-        if p is not None and abs(a[i] - p) > saut and abs(der - p) < saut / 3: a[i] = der
+        i, p = idx[-1], b[idx[-2]]
+        if abs(b[i] - p) > saut and abs(der - p) < saut / 3: a[i] = der
     return a
 def oscillations(a, heures=24, bruit=.02):
     """nombre de demi-tours de la hauteur sur les dernières heures (marée, éclusées des barrages : 2 à 4 par jour ; vraie montée : 0 ou 1)"""
