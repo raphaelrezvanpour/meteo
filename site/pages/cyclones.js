@@ -58,22 +58,18 @@
   const aceF = v => ok(v) && Math.abs(v) < 100 ? d1(v) : ent(v);
   const rang = n => n === 1 ? '1ᵉʳ' : `${n}ᵉ`;
   const ORDRE = ['atl_nord', 'pac_ne', 'pac_no', 'indien_nord', 'indien_so', 'australie', 'pac_sud'];
-  const ETAT = e => !e || e === 'calme' ? '#2E8B57' : /surveill|vigil/.test(e) ? '#E8962E' : '#C4322B';
   const CATC = { '-1': '#8FB8E8', 0: '#58C4A4', 1: '#F6D06A', 2: '#F6A54C', 3: '#E5612A', 4: '#C3262F', 5: '#8E1B6E' };
   const coulCat = c => CATC[c] || '#B8C4D6';
   const RAD = Math.PI / 180;
-  const distKm = (a, b, c, d) => { const x = Math.sin((c - a) * RAD / 2) ** 2 + Math.cos(a * RAD) * Math.cos(c * RAD) * Math.sin((d - b) * RAD / 2) ** 2; return 12742 * Math.asin(Math.min(1, Math.sqrt(x))); };
-  const kmT = d => `${ent(d < 100 ? Math.max(10, Math.round(d / 10) * 10) : d < 1000 ? Math.round(d / 50) * 50 : Math.round(d / 100) * 100)}${NB}km`;
   const M1 = s => s ? s[0].toUpperCase() + s.slice(1) : s;
   const jourC = iso => { const p = paris(Date.parse(iso)); return `${p.j.slice(0, 3)}. ${p.d}`; };
   const jourH = iso => { const p = paris(Date.parse(iso)); return `${p.j} ${p.d} ${p.m} à ${p.h}${NB}h`; };
-  const NIV = { fort: 3, possible: 2, surveiller: 1 };
-  const menMax = a => Math.max(0, ...(a.menaces || []).map(m => NIV[m.niveau] || 0));
   const catLong = a => a.cat >= 1 ? `Catégorie ${a.cat} sur 5` : a.cat === 0 ? 'Tempête tropicale' : a.cat === -1 ? 'Dépression tropicale' : 'Force inconnue';
   const catCourt = a => a.cat >= 1 ? `Cat. ${a.cat}` : a.cat === 0 ? 'Tempête' : a.cat === -1 ? 'Dépression' : '—';
   const vers = v => v ? `vers ${/^[aeiouéèo]/i.test(v) ? 'l’' : 'le '}${v}` : '';
-  const proche = (a, TER) => { let r = null; for (const t of TER) if (ok(t.la) && ok(a.la)) { const d = distKm(a.la, a.lo, t.la, t.lo); if (!r || d < r.d) r = { t, d }; } return r; };
-  const procheP = (a, TER) => { let r = null; for (const p of a.prevu || []) for (const t of TER) if (ok(p[0]) && ok(t.la)) { const d = distKm(p[0], p[1], t.la, t.lo); if (!r || d < r.d) r = { t, d, iso: p[4] }; } return r; };
+  const catMot = c => c >= 1 ? `Cat. ${c}` : c === 0 ? 'Tempête' : c === -1 ? 'Dépression' : '—';
+  const DANS = { atl_nord: 'dans l’Atlantique Nord', pac_ne: 'dans le Pacifique Nord-Est', pac_no: 'dans le Pacifique Nord-Ouest', indien_nord: 'dans l’océan Indien Nord', indien_so: 'dans le Sud-Ouest de l’océan Indien', australie: 'dans la région australienne', pac_sud: 'dans le Pacifique Sud' };
+  const ech = h => h ? `+${h}${NB}h` : 'Avis';
 
   const CSS = `.cy-lg{display:flex;flex-wrap:wrap;gap:3px 9px}.cy-lg span{display:inline-flex;align-items:center;gap:5px}.cy-lg i{display:block;width:9px;height:9px;border-radius:50%}
 .cy-lt{color:#D6DEEA}.cy-bar{background:#0E1A33;color:#fff;font-size:12px;padding:8px 14px 9px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;border-radius:0 0 14px 14px;margin-top:-1px}.cy-bar .cy-pos{margin-left:auto}.cy-cb .st-cw{border-bottom-left-radius:0;border-bottom-right-radius:0}@media (max-width:899px){.cy-bar{border-radius:0 0 10px 10px}.cy-bar .cy-pos{margin-left:0}}.st-nom.st-terr::before{content:"◆ ";color:#FFD45A}.st-nom.st-sys{background:rgba(14,26,51,.8);border-radius:6px;padding:2px 7px;transform:translate(10px,-50%)}
@@ -133,6 +129,11 @@
 .cy3-m .cy3-top{position:absolute;z-index:2;left:14px;right:14px;top:14px;display:flex;flex-direction:column;gap:9px;align-items:flex-start}.cy3-m .cy3-ti h1{font-size:28px}.cy3-m .cy3-ti p{font-size:12.5px;margin-top:3px}.cy3-m .cy3-vd{gap:7px}.cy3-m .cy3-vd b{font-size:17px;width:100%}.cy3-m .cy3-gr{height:230px}
 .cy3-m .cy3-bd{padding:14px 14px 13px;display:flex;flex-direction:column;gap:9px;align-items:flex-start}
 .cy3-bas{position:absolute;left:0;right:0;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.cy3-bas::-webkit-scrollbar{display:none}.cy3-m .cy3-sw{flex-wrap:nowrap}.cy3-m .cy3-sw button{flex:none;height:42px;font-size:14.5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.cy3-pl{background:rgba(10,20,40,.72);color:#fff;border:1px solid rgba(255,255,255,.22);font-weight:500}.cy3-pl i{background:#58C4A4}.cy3-p1 i{background:#F6A54C}.cy3-p2 i{background:#C3262F}
+.cy3-ev{border-top:1px solid #E6E2DA;padding-top:12px;display:flex;flex-direction:column;gap:6px}.cy3-evt{margin:0;font-size:13.5px;line-height:1.4;color:#13224A}.cy3-evg{width:100%;min-height:82px}.cy3-evg svg{display:block;overflow:visible}
+.cy3-evc{display:grid;gap:4px}.cy3-evc>span{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;text-align:center}.cy3-evc em{font-style:normal;font-size:11.5px;color:#5B6680}.cy3-evc b{font-size:15px;color:#13224A;font-variant-numeric:tabular-nums;white-space:nowrap}.cy3-evc b small{font-size:10.5px;font-weight:400;color:#5B6680}.cy3-evc i{font-style:normal;font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 6px;white-space:nowrap}.cy3-evc>span>small{font-size:10.5px;color:#8A93A6}
+.cy2-mn.cy2-v1{background:#EEF3FA;color:#2563C9}
+.cy3-rc li>span:first-child{min-width:0}.cy3-rk{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;pointer-events:none}.cy3-rk i{display:block;width:11px;height:11px;border-radius:50%;border:2px dashed #C8D2E2;background:rgba(14,26,51,.5)}.cy3-rk>span{position:absolute;left:16px;white-space:nowrap;background:rgba(14,26,51,.7);color:#C8D2E2;border-radius:7px;padding:2px 7px;font:500 12px Geist,system-ui,sans-serif}.cy3-rk em{font-style:normal;color:#9AA6BA}
 .cy3 .cy2-ti,.cy3 .cy2-pn{color:#13224A}.cy2-ti .cy2-calme{border:0;border-radius:0;padding:10px 16px 18px}.cy3 .cy2-ti{z-index:3;box-shadow:0 -6px 18px rgba(0,0,0,.25)}.cy3-lgm{margin:0;padding:8px 16px 0;font-size:11.5px;color:#5B6680;line-height:1.4}
 `;
   const css = () => { if (!document.getElementById('css-cyclones')) { const s = document.createElement('style'); s.id = 'css-cyclones'; s.textContent = CSS + CSS3; document.head.appendChild(s); } };
@@ -141,17 +142,31 @@
   // ---------- petits morceaux communs ----------
   const Badge = ({ a, court }) => html`<span class="cy2-bd" style=${`background:${a.couleur || coulCat(a.cat)};color:${a.cat >= 3 ? '#fff' : '#13224A'}`}>${court ? catCourt(a) : catLong(a)}</span>`;
   const Echelle = ({ a }) => a.cat >= 1 ? html`<span class="cy2-ech" aria-hidden="true">${[1, 2, 3, 4, 5].map(k => html`<i style=${`background:${k <= a.cat ? coulCat(k) : '#E6E2DA'}`}></i>`)}</span>` : null;
-  // la menace pour l'outre-mer : la phrase qui répond à « est-ce que ça nous concerne ? »
-  const menace = (a, TER) => { const mn = (a.menaces || []).slice().sort((x, y) => (NIV[y.niveau] || 0) - (NIV[x.niveau] || 0) || x.dist_km - y.dist_km), m0 = mn[0], n = m0 ? NIV[m0.niveau] || 0 : 0, pr = proche(a, TER), pp = procheP(a, TER);
-    if (m0) return { n: n >= 2 ? 2 : 1, t: n >= 2 ? `Menace pour ${mn.filter(m => NIV[m.niveau] >= 2).map(m => m.territoire).join(', ')}` : `À surveiller : ${mn.map(m => m.territoire).join(', ')}`,
-      x: `Passage prévu à ${kmT(m0.dist_km)} de ${m0.territoire}${m0.quand ? ` ${m0.quand} (heure locale)` : ''}${ok(m0.vent_kmh) ? `, vent jusqu’à ${ent(m0.vent_kmh)}${NB}km/h` : ''}.` };
-    return { n: 0, t: 'Aucun territoire français menacé', x: pr ? `Le plus proche : ${pr.t.nom}, à ${kmT(pr.d)}${pp && pp.t.nom === pr.t.nom && pp.d < pr.d - 150 ? ` (${kmT(pp.d)} au plus près, ${jourC(pp.iso)})` : ''}.` : '' }; };
-  const Menace = ({ a, TER }) => { const m = menace(a, TER); return html`<div class=${'cy2-mn cy2-v' + m.n}><b><i></i>${m.t}</b>${m.x && html`<span>${m.x}</span>`}</div>`; };
+  // l'évolution prévue de l'intensité : vents prévus par le centre à chaque échéance (rien d'interpolé ; rien si la source n'en donne pas)
+  const SEUILS = [[63, 0], [119, 1], [154, 2], [178, 3], [209, 4], [252, 5]];
+  function Evol({ a, now }) {
+    const E = (a.evol || []).filter(e => ok(e.kmh)), [ref, W] = xk.useW();
+    if (E.length < 2) return null;
+    const H = 82, x0 = 10, x1 = Math.max(x0 + 60, (W || 300) - 14), hm = E[E.length - 1].h || 1, vM = Math.max(130, ...E.map(e => e.kmh)) * 1.12;
+    const X = h => x0 + (x1 - x0) * h / hm, Y = v => 16 + (H - 22) * (1 - v / vM), f = n => n.toFixed(1);
+    const path = E.map((e, k) => `${k ? 'L' : 'M'}${f(X(e.h))} ${f(Y(e.kmh))}`).join('');
+    const chips = E.filter(e => [0, 24, 48, 72, 96, 120].includes(e.h)), recent = now - Date.parse(a.maj) < 9 * 36e5;
+    const labs = E.map(e => ({ x: X(e.h), w: String(e.kmh).length * 7 + 4 })), vis = xk.sansChev(labs, 3);
+    return html`<div class="cy3-ev"><p class="cy2-lab">Évolution prévue de l’intensité</p>
+      ${a.tendance && html`<p class="cy3-evt">${a.tendance}</p>`}
+      <div ref=${ref} class="cy3-evg">${W > 0 && html`<svg width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`Vent maximal prévu : ${E.map(e => `${ech(e.h)} ${e.kmh} km/h`).join(', ')}`}>
+        ${SEUILS.filter(([v]) => v < vM).map(([v, c]) => html`<line x1=${x0} x2=${x1} y1=${f(Y(v))} y2=${f(Y(v))} stroke=${coulCat(c)} stroke-width="1" stroke-dasharray="2 3" opacity=".9"/><text x=${x1 + 2} y=${f(Y(v) + 3)} font-size="9" fill="#8A93A6">${c ? c : 'T'}</text>`)}
+        <path d=${path} fill="none" stroke="#13224A" stroke-width="2" stroke-linejoin="round"/>
+        ${E.map((e, k) => html`<circle cx=${f(X(e.h))} cy=${f(Y(e.kmh))} r=${3 + .6 * Math.max(0, e.cat + 1)} fill=${coulCat(e.cat)} stroke="#fff" stroke-width="1.5"/>${vis[k] && html`<text x=${f(X(e.h))} y=${f(Y(e.kmh) - 9)} text-anchor="middle" font-size="11" font-weight="600" fill="#13224A">${e.kmh}</text>`}`)}
+      </svg>`}</div>
+      <div class="cy3-evc" style=${`grid-template-columns:repeat(${chips.length},minmax(0,1fr))`}>${chips.map(e => html`<span><em>${e.h ? `+${e.h}${NB}h` : recent ? 'Maintenant' : 'Avis'}</em><b>${e.kmh}<small>${NB}km/h</small></b><i style=${`background:${coulCat(e.cat)};color:${e.cat >= 3 ? '#fff' : '#13224A'}`}>${e.nature === 'post-tropical' ? 'post-trop.' : catMot(e.cat)}</i><small>${jourC(e.t)}</small></span>`)}</div>
+    </div>`;
+  }
 
   // la fiche d'un système
-  function Fiche({ a, J, TER, lab, compact, now, sansTete }) {
-    const BAS = J.bassins || {}, b = BAS[a.bassin] || {}, d = a.dep || {}, cat = (J.categories || []).find(c => c.cat === a.cat), vieux = now - Date.parse(a.maj) > 30 * 36e5;
-    const pv = (a.prevu || []).filter(p => p[4]), fin = pv.length ? pv[pv.length - 1][4] : null;
+  function Fiche({ a, J, lab, compact, now, sansTete }) {
+    const BAS = J.bassins || {}, b = BAS[a.bassin] || {}, d = a.dep || {}, cat = (J.categories || []).find(c => c.cat === a.cat), vieux = now - Date.parse(a.maj) > 18 * 36e5;
+    const pv = (a.prevu || []).filter(p => p[4]), fin = pv.length ? pv[pv.length - 1][4] : null, ev = (a.evol || []).filter(e => ok(e.kmh)).length > 1;
     return html`<div class="cy2-fi">
       ${!sansTete && html`${lab && html`<p class="cy2-lab">${lab}</p>`}
       <div class="cy2-nm"><h2>${a.nom}</h2><span>${M1(a.type || 'système')} · ${b.nom || ''}</span></div>`}
@@ -159,19 +174,20 @@
       <dl class="cy2-dl">
         <div class="cy2-big"><dt>Vent moyen</dt><dd>${ok(a.vent_kmh) ? `${ent(a.vent_kmh)}${NB}km/h` : '—'}</dd></div>
         <div><dt>Se déplace</dt><dd>${d.vers ? vers(d.vers) : '—'}${ok(d.kmh) && html`<small>à ${ent(d.kmh)}${NB}km/h</small>`}</dd></div></dl>
-      <${Menace} a=${a} TER=${TER}/>
+      ${a.pays && html`<div class="cy2-mn cy2-v1"><b><i></i>Terres concernées</b><span>${a.pays} <span class="cy-mu">(selon GDACS)</span></span></div>`}
+      <${Evol} a=${a} now=${now}/>
       ${!compact && cat && html`<p class="cy2-cx">${a.cat >= 1 ? html`La catégorie, de 1 à 5, mesure le vent moyen. Ici : <b>${cat.kmh}${NB}km/h</b>.` : `Vent moyen de ${cat.kmh} km/h : en dessous de 119 km/h, ce n’est pas encore un cyclone.`}</p>`}
       <dl class="cy2-dl">
         ${ok(a.pression) && html`<div><dt>Pression au centre</dt><dd>${ent(a.pression)}${NB}hPa</dd></div>`}
-        ${fin && html`<div><dt>Prévision</dt><dd>jusqu’au ${jourC(fin)}${ok(a.vent_max_prevu_kmh) && a.vent_max_prevu_kmh > (a.vent_kmh || 0) ? html`<small>jusqu’à ${ent(a.vent_max_prevu_kmh)}${NB}km/h</small>` : html`<small>${pv.length} positions prévues</small>`}</dd></div>`}
-        ${a.pays && html`<div><dt>Pays proches</dt><dd>${a.pays}</dd></div>`}
+        ${fin && !ev && html`<div><dt>Trajectoire prévue</dt><dd>jusqu’au ${jourC(fin)}<small>${pv.length} positions prévues</small></dd></div>`}
+        ${a.centre && html`<div><dt>Avis et prévision</dt><dd style="font-size:13.5px">${a.centre}</dd></div>`}
       </dl>
-      <p class="cy2-src">${vieux ? html`<span class="cy2-vx">Dernière donnée reçue ${jourH(a.maj)} : pas de nouvelle position depuis.</span>` : `Position du ${jourH(a.maj)} (heure de Paris).`} Source ${a.source || 'GDACS'}${a.lien && html` · <a href=${a.lien} target="_blank" rel="noopener">fiche détaillée ↗</a>`}</p>
+      <p class="cy2-src">${vieux ? html`<span class="cy2-vx">Dernier avis ${jourH(a.maj)} : pas de nouvel avis depuis.</span>` : `Avis du ${jourH(a.maj)} (heure de Paris).`} Source ${a.source || 'GDACS'}${a.centre && a.source !== 'NHC' ? `, d’après ${a.centre}` : ''}${a.lien && html` · <a href=${a.lien} target="_blank" rel="noopener">fiche détaillée ↗</a>`}</p>
     </div>`;
   }
 
   // la carte zoomée sur un système : image (carte dédiée si le calcul la fournit, sinon carte du bassin recadrée) + trajectoires et noms dessinés par-dessus, nets
-  function ZoomCarte({ a, J, url, TER, ratio = 1.6, petit, H: Hf, legende = true, marge = [0, 0, 0, 0] }) {
+  function ZoomCarte({ a, J, url, ratio = 1.6, petit, H: Hf, legende = true, marge = [0, 0, 0, 0] }) {
     const [ref, W] = xk.useW();
     const B = (J.bassins || {})[a.bassin], M = J.monde || {};
     const Z = a.zoom && a.zoom.carte && a.zoom.bbox && a.zoom.taille ? { src: url(a.zoom.carte), b: a.zoom.bbox, t: a.zoom.taille, nu: true }
@@ -183,7 +199,7 @@
       const bc = (b[0] + b[2]) / 2, L = lo => lo + 360 * Math.round((bc - lo) / 360);   // la longitude la plus proche du centre de l'image (passage de 180°)
       const P = (la, lo) => [(L(lo) - b[0]) * ppl, (b[3] - la) * ppa];
       const t0 = Date.parse(a.maj) - 3.5 * 864e5, passe = (a.passe || []).filter(p => ok(p[0])), prevu = (a.prevu || []).filter(p => ok(p[0]));
-      const pr = proche(a, TER), cadre = [...passe.filter(p => !p[4] || Date.parse(p[4]) >= t0), [a.la, a.lo], ...prevu, ...(pr && pr.d < 2000 ? [[pr.t.la, pr.t.lo]] : [])].map(p => P(p[0], p[1]));
+      const cadre = [...passe.filter(p => !p[4] || Date.parse(p[4]) >= t0), [a.la, a.lo], ...prevu].map(p => P(p[0], p[1]));
       let x0 = Math.min(...cadre.map(p => p[0])), x1 = Math.max(...cadre.map(p => p[0])), y0 = Math.min(...cadre.map(p => p[1])), y1 = Math.max(...cadre.map(p => p[1]));
       const pad = (petit ? 2.5 : 3.5) * ppl; x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
       const mn = (petit ? 14 : 16) * ppl; if (x1 - x0 < mn) { const c = (x0 + x1) / 2; x0 = c - mn / 2; x1 = c + mn / 2; }
@@ -194,60 +210,62 @@
       const spir = [0, 180].map(s0 => Array.from({ length: 12 }, (_, k) => { const an = (s0 + sud * k * 9) * RAD, rr = r * (1 + k * .09); return `${k ? 'L' : 'M'}${f(cur[0] + rr * Math.cos(an))} ${f(cur[1] - rr * Math.sin(an))}`; }).join(''));
       const prv = [[a.la, a.lo], ...prevu].map(p => X(p[0], p[1])), path = prv.map((p, k) => `${k ? 'L' : 'M'}${f(p[0])} ${f(p[1])}`).join('');
       const seg = passe.concat([[a.la, a.lo, a.vent_kmh, a.cat]]).map(p => [X(p[0], p[1]), p[3]]);
-      // étiquettes des jours prévus (une par jour, heure de Paris), territoires, nom du système
-      let jv = ''; const jl = prevu.map(p => { const j = p[4] ? jourC(p[4]) : ''; if (!j || j === jv) return null; jv = j; const q = X(p[0], p[1]); return { x: q[0] + 8, y: q[1] + 4, t: j, f: petit ? 11 : 12, ancre: 'start', p: 2, dys: [0, -14, 14], k: 'j' }; }).filter(Boolean);
-      const ter = TER.map(t => ({ t, q: ok(t.la) ? X(t.la, t.lo) : null })).filter(o => o.q && o.q[0] > -20 && o.q[0] < Wd + 20 && o.q[1] > -20 && o.q[1] < Hh + 20);
-      const tl = ter.map(o => ({ x: o.q[0] + 8, y: o.q[1] + 4, t: o.t.nom, f: petit ? 11 : 12.5, ancre: o.q[0] > Wd - 110 ? 'end' : 'start', p: 3, dys: [0, -13, 13], k: 't', ...(o.q[0] > Wd - 110 ? { x: o.q[0] - 8 } : {}) }));
+      // étiquettes de la prévision : échéance et vent prévu (+24 h · 160 km/h) quand la source donne l'intensité, sinon un jour par point (heure de Paris)
+      const evh = {}; (a.evol || []).forEach(e => { if (e.h && e.h % 24 === 0 && ok(e.kmh)) evh[e.t] = e; });
+      let jv = ''; const jl = Object.keys(evh).length ? prevu.map(p => { const e = evh[p[4]]; if (!e) return null; const q = X(p[0], p[1]), dr = q[0] < Wd * .72; return { x: dr ? q[0] + 9 : q[0] - 9, y: q[1] + 4, t: `+${e.h} h · ${e.kmh} km/h`, f: petit ? 11 : 12, ancre: dr ? 'start' : 'end', p: 2, dys: [0, -14, 14], k: 'j' }; }).filter(Boolean)
+        : prevu.map(p => { const j = p[4] ? jourC(p[4]) : ''; if (!j || j === jv) return null; jv = j; const q = X(p[0], p[1]); return { x: q[0] + 8, y: q[1] + 4, t: j, f: petit ? 11 : 12, ancre: 'start', p: 2, dys: [0, -14, 14], k: 'j' }; }).filter(Boolean);
+      const tl = [];
       const nl = { x: cur[0] + r + 8, y: cur[1] - r - 2, t: `${a.nom}${ok(a.vent_kmh) && !petit ? ` · ${ent(a.vent_kmh)} km/h` : ''}`, f: petit ? 13 : 15, ancre: cur[0] > Wd * .7 ? 'end' : 'start', p: 9, dys: [0, 2 * r + 14, -10], k: 'n', ...(cur[0] > Wd * .7 ? { x: cur[0] - r - 8 } : {}) };
       const eti = E.sansChevauchement([nl, ...tl, ...jl], { W: Wd, haut: 2, bas: Hh - 2 });
-      const lien = pr && ter.some(o => o.t === pr.t) && pr.d > 150 && (a.menaces || []).length === 0 ? X(pr.t.la, pr.t.lo) : null;
       const cone = Z.nu && Array.isArray(a.cone_geo) && a.cone_geo.length > 2 ? a.cone_geo.map((p, k) => { const q = X(p[0], p[1]); return `${k ? 'L' : 'M'}${f(q[0])} ${f(q[1])}`; }).join('') + 'Z' : null;
       corps = html`<img src=${Z.src} alt="" style=${`left:${f(ml - x0 * s)}px;top:${f(mt - y0 * s)}px;width:${f(iw * s)}px;height:${f(ih * s)}px`}/>
         <svg width=${Wd} height=${Hh} viewBox=${`0 0 ${Wd} ${Hh}`} role="img" aria-label=${`Carte zoomée sur ${a.nom_complet || a.nom} : trajectoire passée, prévue et cône d’incertitude`}>
           ${cone && html`<path d=${cone} fill="#fff" fill-opacity=".14" stroke="#fff" stroke-opacity=".55" stroke-width="1"/>`}
-          ${lien && html`<line x1=${f(cur[0])} y1=${f(cur[1])} x2=${f(lien[0])} y2=${f(lien[1])} stroke="#FFD45A" stroke-opacity=".75" stroke-width="1.2" stroke-dasharray="2 4"/>
-            <text x=${f((cur[0] + lien[0]) / 2)} y=${f((cur[1] + lien[1]) / 2 - 6)} text-anchor="middle" font-size=${petit ? 11 : 12.5} font-weight="600" fill="#FFE7A3" paint-order="stroke" stroke="#0E1A33" stroke-width="3">${kmT(pr.d)}</text>`}
           ${seg.slice(1).map((q, k) => html`<line x1=${f(seg[k][0][0])} y1=${f(seg[k][0][1])} x2=${f(q[0][0])} y2=${f(q[0][1])} stroke=${ok(q[1]) ? coulCat(q[1]) : '#B8C4D6'} stroke-width=${petit ? 3 : 4} stroke-linecap="round"/>`)}
           <path d=${path} fill="none" stroke="#fff" stroke-width=${petit ? 1.8 : 2.2} stroke-dasharray="5 5" stroke-opacity=".95"/>
-          ${prv.slice(1).map(q => html`<circle cx=${f(q[0])} cy=${f(q[1])} r=${petit ? 2.6 : 3.4} fill="#1F416E" stroke="#fff" stroke-width="1.4"/>`)}
-          ${ter.map(o => html`<path d=${`M${f(o.q[0])} ${f(o.q[1] - 5)}l5 5l-5 5l-5 -5z`} fill="#FFD45A" stroke="#0E1A33" stroke-width="1"/>`)}
+          ${prevu.map((p, k) => { const q = prv[k + 1], c = ok(p[2]) && p[3] != null; return html`<circle cx=${f(q[0])} cy=${f(q[1])} r=${c ? (petit ? 3.2 : 4) + (petit ? .6 : .8) * Math.max(0, p[3] + 1) : petit ? 2.6 : 3.4} fill=${c ? coulCat(p[3]) : '#1F416E'} stroke="#fff" stroke-width=${c ? 1.3 : 1.4}/>`; })}
           <circle cx=${f(cur[0])} cy=${f(cur[1])} r=${r * 1.9} fill="#fff" fill-opacity=".16"/>
           ${spir.map(d => html`<path d=${d} fill="none" stroke=${cc} stroke-width=${petit ? 2.4 : 3} stroke-linecap="round"/>`)}
           <circle cx=${f(cur[0])} cy=${f(cur[1])} r=${r} fill=${cc} stroke="#fff" stroke-width="2"/>
-          ${eti.map(l => html`<text x=${f(l.x)} y=${f(l.y)} text-anchor=${l.ancre} font-size=${l.f} font-weight=${l.k === 'n' ? 700 : l.k === 't' ? 600 : 500} fill=${l.k === 't' ? '#FFE7A3' : l.k === 'j' ? '#DCE6F5' : '#fff'} paint-order="stroke" stroke="#0E1A33" stroke-width=${l.k === 'n' ? 4 : 3} stroke-linejoin="round">${l.t}</text>`)}
+          ${eti.map(l => html`<text x=${f(l.x)} y=${f(l.y)} text-anchor=${l.ancre} font-size=${l.f} font-weight=${l.k === 'n' ? 700 : l.k === 'j' ? 600 : 500} fill=${l.k === 'j' ? '#DCE6F5' : '#fff'} paint-order="stroke" stroke="#0E1A33" stroke-width=${l.k === 'n' ? 4 : 3} stroke-linejoin="round">${l.t}</text>`)}
         </svg>`;
     }
     return html`<div><div class="cy2-zw" ref=${ref} style=${`height:${Hh || (Hf || 260)}px`}>${corps}</div>
       ${legende && html`<div class="cy2-zl"><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke=${a.couleur || '#F6D06A'} stroke-width="4" stroke-linecap="round"/></svg>déjà parcouru (couleur = force)</span>
-        <span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/></svg>prévision, jour par jour</span>
-        ${a.cone && html`<span><svg width="16" height="12" aria-hidden="true"><path d="M1 6L15 1V11Z" fill="#fff" fill-opacity=".3" stroke="#fff" stroke-opacity=".6"/></svg>cône : zone où le centre devrait passer</span>`}
-        <span><svg width="12" height="12" aria-hidden="true"><path d="M6 1l5 5l-5 5l-5-5z" fill="#FFD45A"/></svg>territoire français</span></div>`}</div>`;
+        <span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/></svg>trajectoire prévue</span>
+        <span><svg width="26" height="12" aria-hidden="true"><circle cx="5" cy="6" r="3.5" fill="#58C4A4" stroke="#fff"/><circle cx="17" cy="6" r="5.2" fill="#E5612A" stroke="#fff"/></svg>force prévue (couleur et taille)</span>
+        ${a.cone && html`<span><svg width="16" height="12" aria-hidden="true"><path d="M1 6L15 1V11Z" fill="#fff" fill-opacity=".3" stroke="#fff" stroke-opacity=".6"/></svg>cône : zone où le centre devrait passer</span>`}</div>`}</div>`;
   }
 
   return function Cyclones() {
-    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [bk, setBk] = useState(null), [noms, setNoms] = useState(true), [ter, setTer] = useState(false), [comp, setComp] = useState(null), [sel, setSel] = useState(null), [vue, setVue] = useState(null);
+    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [bk, setBk] = useState(null), [noms, setNoms] = useState(true), [comp, setComp] = useState(null), [sel, setSel] = useState(null), [vue, setVue] = useState(null);
     useEffect(() => { css(); const t0 = document.title; document.title = 'Cyclones tropicaux · Embellie'; document.body.classList.add('ocean'); E.charge('cyclones').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     if (err) return html`<main class="stp"><p class="oc-err">Les données des cyclones ne se chargent pas. Reviens dans un moment.</p></main>`;
     if (!J) return html`<main class="stp"><p class="oc-err">Chargement des cyclones…</p></main>`;
     const HAUT = new URLSearchParams(location.search).get('haut') === '2' ? 2 : 1;   // provisoire : deux façons de poser le titre, à comparer
     const now = Date.now(), M = J.monde || {}, BAS = J.bassins || {}, ordre = ORDRE.filter(k => BAS[k]).concat(Object.keys(BAS).filter(k => !ORDRE.includes(k)));
-    const TER = (J.territoires || []).filter(Boolean), v = J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', url = f => E.img('cyclones', f) + v;
-    const ACT = (J.actifs || []).filter(a => a && ok(a.la)).slice().sort((a, b) => menMax(b) - menMax(a) || (b.vent_kmh || 0) - (a.vent_kmh || 0));
+    const v = J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', url = f => E.img('cyclones', f) + v, RG = J.regles || { silence_h: 24, recents_j: 4 };
+    const ACT = (J.actifs || []).filter(a => a && ok(a.la)).slice().sort((a, b) => (b.vent_kmh || 0) - (a.vent_kmh || 0));
+    const REC = (J.recents || []).filter(r => r && r.fin);
     const cur = ACT.find(a => a.id === sel) || ACT[0], an = +(M.annee || J.date.slice(0, 4));
-    const inconnu = !ACT.length && (J.erreurs || []).some(e => e === 'gdacs' || e === 'actifs');   // source des systèmes en panne : ne pas dire « aucun cyclone »
-    // la réponse en une ligne
-    const nC = ACT.filter(a => a.cat >= 1).length, nT = ACT.length - nC, menT = TER.filter(t => t.etat === 'menacé'), surT = TER.filter(t => t.etat && t.etat !== 'calme' && t.etat !== 'menacé');
-    const quoi = ACT.length ? [nC && `${nC} cyclone${nC > 1 ? 's' : ''}`, nT && `${nT} tempête${nT > 1 ? 's' : ''} tropicale${nT > 1 ? 's' : ''}`].filter(Boolean).join(' et ') + ' en cours dans le monde' : inconnu ? 'Systèmes en cours : données indisponibles' : 'Aucun cyclone en cours dans le monde';
-    const om = inconnu ? { n: 1, t: 'Situation de l’outre-mer non vérifiée' } : menT.length ? { n: 2, t: `Menace pour ${menT.map(t => t.nom).join(', ')}` } : surT.length ? { n: 1, t: `À surveiller : ${surT.map(t => t.nom).join(', ')}` } : { n: 0, t: 'Aucun territoire français menacé' };
+    const retard = J.maj && now - Date.parse(J.maj) > 12 * 36e5;   // calcul en retard : on ne sait plus si la liste est juste
+    const inconnu = !ACT.length && (retard || (J.erreurs || []).some(e => e === 'gdacs' || e === 'actifs'));   // source des systèmes en panne : ne pas dire « aucun cyclone »
+    // la réponse en une ligne : combien de systèmes actifs, le plus intense et où
+    const nC = ACT.filter(a => a.cat >= 1).length, nT = ACT.length - nC;
+    const quoi = ACT.length ? (nC && nT ? `${nC} cyclone${nC > 1 ? 's' : ''} et ${nT} tempête${nT > 1 ? 's' : ''} tropicale${nT > 1 ? 's' : ''} actifs dans le monde` : nC ? `${nC} cyclone${nC > 1 ? 's' : ''} actif${nC > 1 ? 's' : ''} dans le monde` : `${nT} ${nT > 1 ? 'tempêtes ou dépressions tropicales actives' : 'système tropical actif'} dans le monde`)
+      : inconnu ? 'Systèmes en cours : données indisponibles' : 'Aucun cyclone actif dans le monde';
+    const fo = ACT[0], pill = retard ? { n: 1, t: `Données du ${jourH(J.maj)} : mise à jour en retard` } : inconnu ? { n: 1, t: 'Liste des systèmes non vérifiée' }
+      : fo ? { n: fo.cat >= 3 ? 2 : fo.cat >= 1 ? 1 : 0, t: `${ACT.length > 1 ? 'Le plus intense' : 'En cours'} : ${fo.nom}, ${catCourt(fo).toLowerCase().replace(/^cat\./, 'cat.')}${ok(fo.vent_kmh) ? `, ${ent(fo.vent_kmh)}${NB}km/h` : ''} ${DANS[fo.bassin] || ''}` }
+      : REC.length ? { n: 0, t: `Dernier système : ${REC[0].nom}, dernier avis ${jourC(REC[0].fin)}` } : null;
 
-    // ---------- le monde et la saison (commun aux trois directions) ----------
+    // ---------- le monde et la saison ----------
     const bk0 = bk && BAS[bk] ? bk : cur && BAS[cur.bassin] ? cur.bassin : ordre.find(x => BAS[x].en_saison) || ordre[0], Bk = BAS[bk0] || null, k = Bk ? bk0 : 'monde', C = Bk || M, taille = C.taille || [2, 1], ratio = taille[1] / taille[0];
     const pX = a => Bk ? a.xb : a.x, pY = a => Bk ? a.yb : a.y, ACTb = ACT.filter(a => !Bk || a.bassin === k);
-    const nomsL = [...(noms ? ACTb.filter(a => ok(pX(a)) && ok(pY(a))).map(a => ({ x: pX(a) * 100, y: pY(a) * 100, nom: a.nom, type: 'sys' })) : []), ...(ter ? (Bk ? Bk.territoires || [] : TER).filter(t => ok(t.x) && ok(t.y)).map(t => ({ x: t.x * 100, y: t.y * 100, nom: t.nom, type: 'terr' })) : [])];
-    const leg = html`<span class="cy-lg">${(J.categories || []).map(c => html`<span><i style=${`background:${c.couleur}`}></i>${String(c.nom).replace('Catégorie ', 'Cat. ').replace('Dépression tropicale', 'Dépression').replace('Tempête tropicale', 'Tempête')}</span>`)}</span><span class="cy-lt">Pointillés : trajectoire prévue · voile blanc : cône · ◆ territoires français</span>`;
+    const nomsL = noms ? ACTb.filter(a => ok(pX(a)) && ok(pY(a))).map(a => ({ x: pX(a) * 100, y: pY(a) * 100, nom: a.nom, type: 'sys' })) : [];
+    const leg = html`<span class="cy-lg">${(J.categories || []).map(c => html`<span><i style=${`background:${c.couleur}`}></i>${String(c.nom).replace('Catégorie ', 'Cat. ').replace('Dépression tropicale', 'Dépression').replace('Tempête tropicale', 'Tempête')}</span>`)}</span><span class="cy-lt">Points prévus : force prévue · pointillés : trajectoire prévue · voile blanc : cône</span>`;
     const posA = ACTb.filter(a => ok(pX(a)) && ok(pY(a))), cxA = posA.length ? pX(posA[0]) : .5;
     const carteMonde = C.carte ? html`<div class="cy-cb"><${xk.CarteM} key=${k} cx=${cxA} sauts=${posA.length > 1 ? posA.map(a => ({ lab: a.nom, x: pX(a) })) : []} src=${url(C.carte)} srcHd=${C.carte_hd ? url(C.carte_hd) : null} ratio=${ratio} mob=${mob} maxH=${Bk ? 600 : 520} titre=${`Cyclones tropicaux : ${(Bk ? Bk.nom : 'le monde').toLowerCase()}`}
-      alt=${`Carte des cyclones en cours, ${Bk ? Bk.nom : 'monde entier'}, avec trajectoires passées et prévues`} toggles=${[{ lab: mob ? 'Noms' : 'Noms des systèmes', on: noms, set: setNoms }, { lab: mob ? 'Territoires' : 'Territoires français', on: ter, set: setTer }]} noms=${nomsL}/><div class="cy-bar">${leg}</div></div>` : null;
+      alt=${`Carte des cyclones en cours, ${Bk ? Bk.nom : 'monde entier'}, avec trajectoires passées et prévues`} toggles=${[{ lab: mob ? 'Noms' : 'Noms des systèmes', on: noms, set: setNoms }]} noms=${nomsL}/><div class="cy-bar">${leg}</div></div>` : null;
     const bassinsSw = html`<div class="cy2-sw" role="group" aria-label="Bassin">${ordre.map(x => [x, BAS[x].nom]).map(([x, n]) => html`<button type="button" aria-pressed=${k === x} onClick=${() => setBk(x)}>${n}${x !== 'monde' && (BAS[x].actifs || []).length > 0 && html`<i style="background:#E5612A"></i>`}</button>`)}</div>`;
     const cp = M.compte || {}, nd = M.normale_a_date || {}, rg = M.rang_ace;
     const chiffres = [ok(cp.tempetes) && { l: `Tempêtes nommées en ${an}`, v: String(cp.tempetes), s: ok(nd.tempetes) ? `${d1(nd.tempetes)} d’habitude à cette date` : '' },
@@ -265,33 +283,35 @@
         ok(bc.forts) ? gris(bc.forts, d1(bn.forts)) : '—', ok(bc.majeurs) ? gris(bc.majeurs, d1(bn.majeurs)) : '—', ok(bc.ace) ? gris(d1(bc.ace), d1(bn.ace)) : '—', b.rang_ace && b.rang_ace[0] ? `${rang(b.rang_ace[0])} / ${b.rang_ace[1]}` : '—']; });
     const fichesB = ordre.map((x, n) => { const b = BAS[x], l = lignesB[n]; return { t: html`<button type="button" class="st-lk" onClick=${() => setBk(x)}>${b.nom}</button>`, d: html`<span class="cy-mu" style="font-size:12.5px">${l[1]}</span>`, s: b.sous || '', v: [['Tempêtes', l[2]], ['dont cyclones', l[3]], ['dont majeurs', l[4]], ['Énergie', l[5]], ['Rang', l[6]]] }; });
     const comprendre = [['Comment lit-on la force d’un cyclone ?', html`On utilise l’échelle de Saffir-Simpson, selon le vent moyen le plus fort :<span class="cy-cats">${(J.categories || []).map(c => html`<span><b><i style=${`background:${c.couleur}`}></i>${c.nom}</b><em class="cy-mu" style="font-style:normal">${String(c.kmh).replace(/ et plus$/, '')}${NB}km/h${/ et plus$/.test(c.kmh) ? ' et plus' : ''}</em></span>`)}</span>`],
+      ['Comment lire l’évolution prévue ?', 'Pour chaque système, le centre qui le suit publie, avec sa trajectoire, le vent moyen maximal qu’il prévoit à chaque échéance (+12 h, +24 h, +48 h…), compté à partir de l’heure de son dernier avis. Sur la carte, chaque point prévu prend la couleur et la taille de la force prévue. Les prévisions d’intensité sont moins sûres que celles de trajectoire : un cyclone peut se renforcer très vite. Quand la source ne donne pas d’intensité prévue, rien n’est affiché.'],
       ['Que veut dire le cône ?', 'C’est la zone où le centre du cyclone devrait passer dans les prochains jours, en tenant compte de l’erreur habituelle des prévisions. Il s’élargit avec le temps. Attention : les vents forts et les pluies peuvent toucher des zones situées en dehors du cône.'],
+      ['Pourquoi un système quitte-t-il la liste ?', `Un système n’est plus compté comme actif dès que sa source le déclare terminé (dernier avis, système dissipé ou devenu post-tropical), ou quand aucun nouvel avis n’est arrivé depuis plus de ${RG.silence_h} heures : les centres en publient normalement toutes les 6 heures (toutes les 12 heures dans le Pacifique Sud). Il reste ensuite ${RG.recents_j} jours dans « Récemment terminés », avec la date de son dernier avis.`],
       ['Qu’est-ce que l’énergie cumulée ?', 'Elle additionne, toutes les 6 heures, le carré du vent maximal de chaque tempête : une saison avec peu de systèmes mais très puissants peut donc dépasser une saison avec beaucoup de petits systèmes.'],
       ['Cyclone, ouragan, typhon : quelle différence ?', 'C’est le même phénomène. On dit ouragan dans l’Atlantique et le Pacifique nord-est, typhon dans le Pacifique nord-ouest et cyclone dans l’océan Indien et le Pacifique sud.'],
+      ['Qui fait foi en cas de menace ?', 'Les prévisions officielles et les consignes de sécurité viennent du service météorologique et des autorités du pays concerné. Embellie résume ces avis pour suivre les cyclones du monde entier, sans les remplacer.'],
       J.sources && ['D’où viennent les données ?', J.sources]].filter(Boolean);
-    const terMen = TER.some(t => t.etat && t.etat !== 'calme');
-    const blocTer = TER.length > 0 && html`<${StBloc} titre="Outre-mer français" sous=${inconnu ? 'Non vérifié : la liste des systèmes en cours est indisponible' : terMen ? 'Territoires concernés par un système en cours' : 'Aucun territoire menacé par les systèmes en cours'}><div class="cy-ch">${TER.map(t => html`<span title=${t.txt || ''}><i style=${`background:${ETAT(t.etat)}`}></i>${t.nom}<em>${t.etat || '—'}${t.txt ? ` · ${t.txt}` : ''}</em></span>`)}</div></${StBloc}>`;
+    const centreB = Bk && Bk.centre ? `Centre régional : ${Bk.centre}` : '';
+    // récemment terminés : nom, force, bassin, date du dernier avis et raison
+    const Recents = () => html`<ul class="cy2-sl cy3-rc">${REC.map(r => html`<li><span><b>${r.nom || 'Sans nom'}</b> <span class="cy-mu">${ok(r.cat_max) && r.cat_max >= 1 ? `· jusqu’à la cat. ${r.cat_max}` : r.cat_max === 0 ? '· tempête tropicale' : ''}</span><br/><span class="cy-mu" style="font-size:12.5px">${(BAS[r.bassin] || {}).nom || ''}${r.pays ? ` · ${r.pays}` : ''}</span></span><span>dernier avis ${jourH(r.fin)}<br/><span class="cy-mu" style="font-size:12.5px">${M1(r.raison_txt || '')}</span></span></li>`)}</ul>`;
+    const blocRec = ACT.length > 0 && REC.length > 0 && html`<${StBloc} titre="Récemment terminés" sous=${`Plus comptés comme actifs : clos par leur source, ou sans nouvel avis depuis plus de ${RG.silence_h} h. Gardés ${RG.recents_j} jours.`}><${Recents}/></${StBloc}>`;
     const saison = () => html`
       <${StBloc} titre=${`La saison ${an} dans le monde`} sous=${M.phrase || 'Depuis le 1er janvier, tous les bassins'}><${StChiffres} items=${chiffres}/>
         ${c2 && html`<div style="margin-top:16px"><${SvAnnee} titre="Énergie cumulée, jour par jour" c=${c2} an=${an} fmt=${(x, ax) => ax ? ent(x * 100) : ent(x * 100) + ' (énergie cumulée)'} unite="Énergie cumulée des cyclones" mob=${mob} comp=${cmp} setComp=${setComp} noms=${recA ? { [recA[0]]: 'record' } : {}}
           sous=${`Tous les bassins, depuis le 1er janvier · en pointillés, la moyenne 1991-2020${recA ? ` · record ${recA[0]} (${ent(recA[1])})` : ''}`}/></div>`}</${StBloc}>
-      ${lignesB.length > 0 && html`<${StBloc} titre="La saison par bassin" sous="Depuis le début de la saison · en gris, la moyenne 1991-2020 à la même date">${mob ? html`<${xk.Fiches} items=${fichesB}/>` : html`<div class="cy-tw"><${StTab} tetes=${['Bassin', 'Saison', 'Tempêtes', 'dont cyclones', 'dont majeurs', 'Énergie', 'Rang énergie']} al=${['l', 'l', 'r', 'r', 'r', 'r', 'r']} lignes=${lignesB}/></div>`}</${StBloc}>`}
-      ${carteMonde && html`<div id="cy3-bassin" style="scroll-margin-top:12px"><${StBloc} titre=${`Carte du bassin : ${Bk ? Bk.nom : 'monde'}`} sous=${Bk ? (Bk.phrase || Bk.sous) : ''}>${bassinsSw}<div style="margin-top:12px">${carteMonde}</div></${StBloc}></div>`}
+      ${lignesB.length > 0 && html`<${StBloc} titre="La saison par bassin" sous="Les sept bassins où naissent les cyclones · depuis le début de la saison · en gris, la moyenne 1991-2020 à la même date">${mob ? html`<${xk.Fiches} items=${fichesB}/>` : html`<div class="cy-tw"><${StTab} tetes=${['Bassin', 'Saison', 'Tempêtes', 'dont cyclones', 'dont majeurs', 'Énergie', 'Rang énergie']} al=${['l', 'l', 'r', 'r', 'r', 'r', 'r']} lignes=${lignesB}/></div>`}</${StBloc}>`}
+      ${carteMonde && html`<div id="cy3-bassin" style="scroll-margin-top:12px"><${StBloc} titre=${`Carte du bassin : ${Bk ? Bk.nom : 'monde'}`} sous=${Bk ? [Bk.phrase || Bk.sous, centreB].filter(Boolean).join(' · ') : ''}>${bassinsSw}<div style="margin-top:12px">${carteMonde}</div></${StBloc}></div>`}
       <${StComp} q=${comprendre}/>`;
 
-    // ---------- aucun système : un état clair ----------
-    const dr = J.dernier, enS = ordre.filter(x => BAS[x].en_saison), horsS = ordre.filter(x => BAS[x].en_saison === false && /Antilles|Clipperton|Réunion|Calédonie|Polynésie/.test(BAS[x].sous || ''));
-    const bornes = p => { const m = /^(?:du|de)\s+(.+?)\s+(?:au|à)\s+(.+)$/.exec(p || ''); return m ? [m[1], m[2]] : null; }, omS = ordre.filter(x => /Antilles|Réunion|Calédonie/.test(BAS[x].sous || ''));
-    const Calme = () => inconnu ? html`<section class="cy2-calme" style="grid-template-columns:1fr"><div><span class="cy2-pl cy2-v1"><i></i>Données manquantes</span><h2 style="margin-top:12px">Liste des cyclones indisponible</h2><p>La source des systèmes en cours (GDACS) n’a pas répondu : on ne peut pas dire s’il y a un cyclone en ce moment. Nouvel essai dans quelques heures. Pour l’outre-mer, suivez Météo-France.</p></div></section>` : html`<section class="cy2-calme"><div><span class="cy2-pl cy2-v0"><i></i>Tout est calme</span><h2 style="margin-top:12px">Aucun cyclone en cours</h2>
-        <p>Aucune tempête tropicale ni aucun cyclone n’est actif dans le monde en ce moment. Aucun territoire français n’est menacé.</p>
-        
-        ${dr && dr.nom && html`<p><b>Dernier système :</b> ${dr.nom_complet || dr.nom}${ok(dr.cat) && dr.cat >= 1 ? ` (catégorie ${dr.cat})` : ''}, ${((BAS[dr.bassin] || {}).nom || '').replace(/^./, c => c.toLowerCase()) && `dans ${/^[AÉEIOU]/.test((BAS[dr.bassin] || {}).nom || '') ? 'l’' : 'le '}${(BAS[dr.bassin] || {}).nom || ''}`}${dr.fin ? `, jusqu’au ${paris(Date.parse(dr.fin)).d} ${paris(Date.parse(dr.fin)).m}` : ''}.</p>`}
-        ${omS.length > 0 && html`<p class="cy2-lab" style="margin-top:16px">Pour l’outre-mer</p><ul class="cy2-sl">${omS.map(x => { const b = BAS[x], q = bornes(b.periode), d = q && /^\d/.test(q[0]), f = q && /^\d/.test(q[1]);
-          return html`<li><span><b>${b.sous}</b></span><span>${!q ? b.periode : b.en_saison ? html`<b style="color:#8A4B00">saison en cours</b>, jusqu’${f ? 'au ' : 'en '}${q[1]}` : `prochaine saison à partir ${d ? 'du ' : 'de '}${q[0]}`}</span></li>`; })}</ul>`}</div>
-      ${!mob && html`<div><p class="cy2-lab">Les saisons des cyclones</p><ul class="cy2-sl">${[...enS, ...horsS].map(x => html`<li><span><b>${BAS[x].nom}</b><br/><span class="cy-mu" style="font-size:12.5px">${BAS[x].sous}</span></span><span>${BAS[x].en_saison ? html`<b style="color:#8A4B00">en saison</b><br/>` : html`<b>saison terminée</b><br/>`}${BAS[x].periode}</span></li>`)}</ul></div>`}</section>`;
+    // ---------- aucun système actif : un état clair, à l'échelle du monde ----------
+    const enS = ordre.filter(x => BAS[x].en_saison), horsS = ordre.filter(x => BAS[x].en_saison === false);
+    const Calme = () => inconnu ? html`<section class="cy2-calme" style="grid-template-columns:1fr"><div><span class="cy2-pl cy2-v1"><i></i>Données manquantes</span><h2 style="margin-top:12px">Liste des cyclones indisponible</h2><p>${retard ? `Les données datent du ${jourH(J.maj)} : la mise à jour a pris du retard, on ne peut pas dire s’il y a un cyclone en ce moment.` : 'La source des systèmes en cours (GDACS) n’a pas répondu : on ne peut pas dire s’il y a un cyclone en ce moment.'} Nouvel essai dans quelques heures. En cas de menace, suivez le service météorologique de votre pays.</p></div></section>`
+      : html`<section class="cy2-calme"><div><span class="cy2-pl cy2-v0"><i></i>Tout est calme</span><h2 style="margin-top:12px">Aucun cyclone actif</h2>
+        <p>Aucune tempête tropicale ni aucun cyclone n’est actif dans le monde en ce moment, d’après GDACS et le NHC (calcul du ${jourH(J.maj)}).</p>
+        ${REC.length > 0 ? html`<p class="cy2-lab" style="margin-top:16px">Récemment terminés</p><${Recents}/>` : J.dernier && J.dernier.nom && html`<p><b>Dernier système :</b> ${J.dernier.nom_complet || J.dernier.nom}${ok(J.dernier.cat) && J.dernier.cat >= 1 ? ` (catégorie ${J.dernier.cat})` : ''} ${DANS[J.dernier.bassin] || ''}${J.dernier.fin ? `, jusqu’au ${paris(Date.parse(J.dernier.fin)).d} ${paris(Date.parse(J.dernier.fin)).m}` : ''}.</p>`}</div>
+      ${!mob && html`<div><p class="cy2-lab">Les saisons des cyclones</p><ul class="cy2-sl">${[...enS, ...horsS].map(x => html`<li><span><b>${BAS[x].nom}</b><br/><span class="cy-mu" style="font-size:12.5px">${BAS[x].sous}</span></span><span>${BAS[x].en_saison ? html`<b style="color:#8A4B00">en saison</b><br/>` : html`<b>hors saison</b><br/>`}${BAS[x].periode}</span></li>`)}</ul></div>`}</section>`;
 
     // ---------- le haut de page : carte plein cadre, titre posé dessus, fiche du système à droite (tiroir sur mobile) ----------
-    const labCur = a => menMax(a) >= 1 ? 'À surveiller en priorité' : a === ACT[0] ? (ACT.length > 1 ? 'Le plus fort en ce moment' : 'Le seul système en cours') : 'Système sélectionné';
+    const labCur = a => a === ACT[0] ? (ACT.length > 1 ? 'Le plus intense en ce moment' : 'Le seul système actif') : 'Système sélectionné';
     const vb = vue === 'monde' || !ACT.length ? null : ACT.find(a => a.id === vue) || null, fa = vb || cur;
     const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
     const bandeau = HAUT === 2 ? (mob ? 0 : 112) : 0;
@@ -300,25 +320,27 @@
     const hautT = HAUT === 1 ? (mob ? 150 : 205) : 14;   // place prise en haut par le titre posé sur la carte
     // vue monde : image répétée (la carte fait le tour de la Terre) ; centrée sur tous les systèmes s'ils tiennent, sinon sur celui de la fiche
     const rM = M.taille_hd || M.taille || [2800, 817], iw = Math.round(Hm * rM[0] / rM[1]), vis = mob ? Wv : Wv - 440;
-    const xs = ACT.map(a => a.x).filter(ok).sort((p, q) => p - q); let cx = fa && ok(fa.x) ? fa.x : .6;
+    const xs = ACT.map(a => a.x).filter(ok).sort((p, q) => p - q); let cx = fa && ok(fa.x) ? fa.x : REC[0] && ok(REC[0].x) ? REC[0].x : .6;
     if (xs.length > 1 && !mob) { let best = null; xs.forEach((x0, i) => { const fin = xs[(i + xs.length - 1) % xs.length] + (i ? 1 : 0), sp = fin - x0; if (!best || sp < best[0]) best = [sp, x0 + sp / 2]; }); if (best[0] * iw + 220 <= vis) cx = best[1] % 1; }
     const dec = Math.round(cx * iw + iw - (mob ? Wv / 2 : vis / 2 + 20));
     const zoomer = a => { setSel(a.id); setVue(a.id); };
+    // récemment terminés : petit repère gris sur la carte du monde (dernière position connue), sans trajectoire
     const monde = html`<div class="cy2-ws" ref=${e => { if (e && e._d !== dec) { e._d = dec; const f = () => { e.scrollLeft = dec; }; f(); requestAnimationFrame(f); setTimeout(f, 150); } }}><div class="cy2-wi" style=${`width:${iw * 3}px`}>${[0, 1, 2].map(n => html`<img src=${url(M.carte_hd || M.carte)} alt=${n ? '' : 'Carte du monde des cyclones en cours'} style=${`left:${n * iw}px;width:${iw}px`}/>`)}
+        ${[0, 1, 2].map(n => REC.filter(r => ok(r.x) && ok(r.y)).map(r => html`<span class="cy3-rk" style=${`left:${n * iw + r.x * iw}px;top:${r.y * Hm}px`}><i></i><span>${r.nom} <em>terminé · ${jourC(r.fin)}</em></span></span>`))}
         ${[0, 1, 2].map(n => ACT.filter(a => ok(a.x)).map(a => html`<button type="button" class="cy2-mk" style=${`left:${n * iw + a.x * iw}px;top:${a.y * Hm}px`} onClick=${() => zoomer(a)} aria-label=${`${a.nom}, ${catLong(a)} : zoomer`}><i style=${`background:${a.couleur || coulCat(a.cat)}`}></i><span>${a.nom} <em>${catCourt(a)}</em></span></button>`))}</div></div>`;
-    const carte = vb ? html`<${ZoomCarte} key=${vb.id + Hm} a=${vb} J=${J} url=${url} TER=${TER} H=${Hm} legende=${false} marge=${mob ? [hautT + 10, 12, TIROIR + 58, 12] : [hautT + 10, 440, 56, 40]}/>` : monde;
+    const carte = vb ? html`<${ZoomCarte} key=${vb.id + Hm} a=${vb} J=${J} url=${url} H=${Hm} legende=${false} marge=${mob ? [hautT + 10, 12, TIROIR + 58, 12] : [hautT + 10, 440, 56, 40]}/>` : monde;
     const sw = (ACT.length > 0) && html`<div class="cy3-sw" role="group" aria-label="Choisir la vue"><button type="button" aria-pressed=${!vb} onClick=${() => setVue('monde')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Monde</button>${ACT.map(a => html`<button type="button" aria-pressed=${vb === a} onClick=${() => zoomer(a)}><i style=${`background:${a.couleur || coulCat(a.cat)}`}></i>${a.nom}<em>${catCourt(a)}</em></button>`)}</div>`;
-    const titre = html`<div class="cy3-ti"><h1>Cyclones tropicaux</h1><p>${mob ? `Ouragans, typhons et cyclones · ${dateL(J.date).replace(/ \d{4}$/, '')}` : `Ouragans, typhons et cyclones : le même phénomène · suivi du ${dateL(J.date)}`}</p></div>`;
-    const verdict = html`<div class="cy3-vd"><b>${quoi}</b><span class=${'cy2-pl cy2-v' + om.n}><i></i>${om.t}</span></div>`;
-    const legC = vb ? `Trait plein : chemin parcouru (couleur = force) · pointillés : prévision${vb.cone ? ' · voile : cône, où le centre devrait passer' : ''} · ◆ territoire français` : ACT.length ? 'Touchez un système pour zoomer · ◆ territoires français' : '◆ territoires français';
+    const titre = html`<div class="cy3-ti"><h1>Cyclones tropicaux</h1><p>${mob ? `Suivi mondial · ${dateL(J.date).replace(/ \d{4}$/, '')}` : `Ouragans, typhons et cyclones dans le monde entier · suivi du ${dateL(J.date)}`}</p></div>`;
+    const verdict = html`<div class="cy3-vd"><b>${quoi}</b>${pill && html`<span class=${'cy2-pl cy3-pl cy3-p' + pill.n}><i></i>${pill.t}</span>`}</div>`;
+    const legC = vb ? `Trait plein : chemin parcouru (couleur = force) · points : force prévue (couleur et taille) · pointillés : trajectoire prévue${vb.cone ? ' · voile : cône, où le centre devrait passer' : ''}` : ACT.length ? 'Touchez un système pour zoomer · points colorés : force prévue' : '';
     const band = html`<div class="cy2-sb"><span>Saison ${an} : <b>${cp.tempetes ?? '—'} tempêtes nommées</b> (${d1(nd.tempetes)} d’habitude à cette date)</span><span>Énergie cumulée <b>${aceF(cp.ace)}</b> (${aceF(nd.ace)} d’habitude${rg && rg[0] ? `, ${rang(rg[0])} sur ${rg[1]} ans` : ''})</span><span class="cy3-sbl">${legC}</span></div>`;
-    const fiche = fa ? html`<${Fiche} a=${fa} J=${J} TER=${TER} lab=${vb ? 'Système sélectionné' : labCur(fa)} now=${now}/>` : Calme();
+    const fiche = fa ? html`<${Fiche} a=${fa} J=${J} lab=${vb ? 'Système sélectionné' : labCur(fa)} now=${now}/>` : Calme();
     const haut = mob ? html`<section class=${'cy3 cy3-m cy3-h' + HAUT} style=${`margin-top:-16px`}>
         ${HAUT === 2 && html`<div class="cy3-bd">${titre}${verdict}</div>`}
         <div class="cy3-map" style=${`height:${Hm}px`}>${carte}
           ${HAUT === 1 && html`<div class="cy3-gr"></div><div class="cy3-top">${titre}${verdict}</div>`}
           <div class="cy3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
-        <div class="cy2-ti" style=${`margin-top:-${TIROIR}px`}>${ACT.length > 0 && html`<p class="cy3-lgm">${vb ? `Trait : chemin parcouru · pointillés : prévision${vb.cone ? ' · voile : cône' : ''} · ◆ outre-mer` : legC}</p>`}${fiche}</div></section>`
+        <div class="cy2-ti" style=${`margin-top:-${TIROIR}px`}>${ACT.length > 0 && html`<p class="cy3-lgm">${vb ? `Trait : chemin parcouru · points : force prévue · pointillés : trajectoire prévue${vb.cone ? ' · voile : cône' : ''}` : legC}</p>`}${fiche}</div></section>`
       : html`<section class=${'cy3 cy3-d cy3-h' + HAUT} style="margin-top:-22px">
         ${HAUT === 2 && html`<div class="cy3-bd" style=${`height:${bandeau}px`}><div class="cy3-in">${titre}<div class="cy3-bdr">${verdict}</div></div></div>`}
         <div class="cy3-map" style=${`height:${Hm}px`}>${carte}
@@ -327,7 +349,7 @@
           <aside class="cy2-pn">${fiche}</aside>${band}</div></section>`;
 
     return html`<main class="stp"><div class="st-in">${haut}
-      ${blocTer}${saison()}
+      ${blocRec}${saison()}
       </div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
   };
 };
