@@ -1,7 +1,8 @@
 # Contrat de `d/crues/jour.json` (page « Suivi des rivières, des crues et de la sécheresse »)
 
-Produit par `outils/crues.py` (workflow Crues, toutes les 3 h), publié sur la branche `crues`, copié par `outils/assemble.py` dans `public/d/crues/`.
-Toute clé peut valoir `null` si la source est indisponible : le front masque alors la section.
+Produit par `outils/crues.py` (workflow Crues, toutes les 3 h), publié sur la branche `crues`, copié par `outils/assemble.py` dans `public/d/crues/` (avec le dossier `st/`).
+Toute clé peut valoir `null` si la source est indisponible : le front affiche alors « données indisponibles », jamais un faux « tout va bien ».
+Essai sans toucher au site : workflow lancé depuis une autre branche que main (`-f code=<branche du code>`), publication sur `essai-crues-<branche>` ; `CRUES_BRUT=1` y garde des extraits des réponses brutes (`brut/`).
 
 ## Carte de France (commune aux trois cartes)
 - `bbox` : `[lon_min, lat_min, lon_max, lat_max]` = `[-5.4, 41.2, 9.8, 51.25]` (France + Corse).
@@ -75,7 +76,38 @@ Toute clé peut valoir `null` si la source est indisponible : le front masque al
    "phrase": "6 départements ont des restrictions d’eau en vigueur aujourd’hui (eau potable et usages des particuliers)."
  },
 
- "sources": "…"                        // texte à afficher en pied de page
+ "sources": "…",                       // texte à afficher en pied de page
+
+ // --- réseau complet (focus sur la zone de la ville choisie), ajouté en décembre 2026 ---
+ "vigilance": {…, "maj": "2026-12-14T08:43Z", "reprise": false, "troncons": [{…, "code": "AN12"}]},
+                                       // maj = heure de la carte Vigicrues ; reprise = Vigicrues muet, dernière carte lue (moins de 6 h) reprise
+ "etat": {"vigicrues": {"ok": true, "maj": "…", "reprise": false}, "hubeau": {"ok": true, "stations": 2951},
+          "ofev": {"ok": true, "stations": 232}, "previsions": {"stations": 0, "stations_prevision": 64}},
+ "montees": [{"c": "code", "n": "L'Isère à Grenoble [Bastille]", "r": "L'Isère", "l": "Grenoble", "la": 45.19, "lo": 5.72, "x": 0.66, "y": 0.6,
+              "h": 2.1, "q": 148, "dh24": 0.42, "dh6": 0.1, "ten": "monte", "niv": 1, "dep": "38"}],   // 12 plus fortes hausses en 24 h (France), null sans séries
+ "zones": ["45_5", "48_2", …],          // tuiles st/<lat>_<lon>.json qui existent (carré de 1° : lat ≤ φ < lat+1, lon ≤ λ < lon+1)
+ "couverture": {"texte": "…", "pays": ["France", "Suisse"], "vigilance": ["France métropolitaine", "Corse"]}
+}
+```
+
+## Tuiles des stations `st/<lat>_<lon>.json`
+```json
+{"maj": "2026-12-14T08:43Z", "h0": "2026-12-14T08:00Z", "nh": 50, "carre": [45, 5],
+ "s": [{                               // stations dont la position est dans le carré
+   "c": "W141001001", "n": "L'Isère à Grenoble [Bastille]", "r": "L'Isère", "l": "Grenoble", "la": 45.19, "lo": 5.73, "p": "FR", "dep": "38",
+   "h": -0.78, "q": 91.8, "t": "2026-12-14T08:00Z",   // dernière hauteur (m, échelle de la station) et dernier débit (m³/s), heure de la dernière mesure
+   "muet": null,                       // true : rien depuis plus de 6 h
+   "dh6": -0.04, "dh24": -0.12, "ten": "baisse",   // évolution de la hauteur sur 6 h et 24 h ; tendance : monte (≥ +3 cm en 6 h), baisse (≤ −3 cm), stable
+   "hs": [50 hauteurs horaires, la dernière = heure h0], "qs": [50 débits horaires],   // null quand pas de mesure (séries complétées d'un passage à l'autre)
+   "tr": "AN12", "niv": 1,             // tronçon Vigicrues (station à moins de 1,5 km du tracé ET nom de la rivière dans le nom du tronçon) et son niveau
+   "vc": true, "ch": [{"nom": "Crue du 15 novembre 2023", "h": 3.46, "q": 1040}],   // station Vigicrues ; crues historiques (fiche Vigicrues)
+   "prev": {"h": [["2026-12-14T12:00Z", min, moy, max]], "q": […], "prod": "…"}   // prévision Vigicrues publiée (stations de prévision, souvent vide)
+ }, {                                   // station suisse (OFEV) : la source ne donne que la dernière mesure
+   "c": "CH2009", "p": "CH", "alt": true, "h": 374.69, "q": 84.1, "danger": 1, "lac": null,   // h = altitude du plan d'eau ; danger = degré OFEV 1 à 5
+   "hp": [["2026-12-14T08:10Z", 374.69], …], "qp": […]   // mesures gardées à chaque passage (environ toutes les 3 h)
+ }],
+ "tr": [{"c": "AN12", "n": "Isère grenobloise", "v": 1, "p": [[lon, lat], …]}],   // tronçons Vigicrues proches (simplifiés)
+ "fond": {"dep": [{"n", "p"}], "pays": […], "riv": […], "lacs": […]}             // départements (france-geojson), pays, rivières et lacs (Natural Earth)
 }
 ```
 
@@ -85,3 +117,7 @@ Toute clé peut valoir `null` si la source est indisponible : le front masque al
 - `nappes_stations.json`, `nappes_stats.json` : station piézométrique par département et moyennes mensuelles par année.
 - `departements.geojson` : contours.
 - `jour_AAAA-MM-JJ.json` : instantanés des 4 derniers jours (pour « depuis hier »).
+- `reseau.json` : stations Hub'Eau en service (7 jours) ; `series.json` : séries horaires de 50 h et fenêtres de 3 h déjà lues en entier (`faites`).
+- `vigicrues_stations.json` : fiche Vigicrues de chaque station (30 jours) ; `vigilance_ok.json` : dernière vigilance lue (reprise 6 h au plus).
+- `suisse_stations.json`, `series_ch.json` : stations OFEV (coordonnées par existenz.ch, relais des métadonnées OFEV) et mesures gardées.
+- `ne2_*.json` : couches Natural Earth découpées et simplifiées.

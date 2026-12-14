@@ -149,7 +149,7 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
         if rn.returncode == 0 and os.path.exists(Tn + '/n/jour.json'):
             os.makedirs('public/d/neige', exist_ok=True)
             for fn in os.listdir(Tn + '/n'):
-                if fn == 'jour.json' or fn.endswith('.webp'): shutil.copy(f'{Tn}/n/{fn}', 'public/d/neige/')
+                if fn in ('jour.json', 'montagnes.json') or fn.endswith('.webp'): shutil.copy(f'{Tn}/n/{fn}', 'public/d/neige/')   # montagnes.json : stations et grille, lues par la seule page Enneigement
             majn = json.load(open(Tn + '/n/jour.json', encoding='utf-8')).get('maj', '')
             agen = (now - dt.datetime.strptime(majn, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
             print(f'neige : données du {majn} ({agen:.0f} h)')
@@ -174,6 +174,7 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
             os.makedirs('public/d/crues', exist_ok=True)
             for fc in os.listdir(Tc + '/c'):
                 if fc == 'jour.json' or fc.endswith('.webp'): shutil.copy(f'{Tc}/c/{fc}', 'public/d/crues/')
+            if os.path.isdir(Tc + '/c/st'): shutil.copytree(Tc + '/c/st', 'public/d/crues/st', dirs_exist_ok=True)   # tuiles des stations (focus sur la zone de la ville)
             majc = json.load(open(Tc + '/c/jour.json', encoding='utf-8')).get('maj', '')
             agec = (now - dt.datetime.strptime(majc, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
             print(f'crues : données du {majc} ({agec:.1f} h)')

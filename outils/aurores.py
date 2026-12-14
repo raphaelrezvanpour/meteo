@@ -135,9 +135,17 @@ def synth(nom):
         return None   # remplacé plus bas
     raise KeyError(nom)
 
-def source(nom, url, texte=False, timeout=60):
+BRUT = os.environ.get('AURORES_BRUT') == '1'   # essai (workflow lancé hors de main) : on garde les réponses brutes des sources dans brut/
+def source(nom, url, texte=False, timeout=60, essais=3):
     if SYNTH: return synth(nom)
-    return get(url, timeout=timeout, texte=texte)
+    r = get(url, timeout=timeout, texte=texte, essais=essais)
+    if BRUT:
+        try:
+            os.makedirs(os.path.join(SORTIE, 'brut'), exist_ok=True)
+            with open(os.path.join(SORTIE, 'brut', nom + ('.txt' if texte else '.json')), 'w', encoding='utf-8') as f:
+                f.write(r if texte else json.dumps(r, ensure_ascii=False)[:3_000_000])
+        except Exception as e: log('brut', nom, e)
+    return r
 
 ETAT = {}   # ce qui a marché, pour le journal et jour.json
 def essai(nom, f):
@@ -175,9 +183,16 @@ KP_OBS, KP_PREV = KP if KP else ([], [])
 # Kp « du moment » (estimation 1 min, plus fraîche que les tranches de 3 h)
 def charge_kp1m():
     if SYNTH: return KP_OBS[-1][1] if KP_OBS else None
-    L = get(f'{SWPC}/json/planetary_k_index_1m.json')
-    v = [num(l.get('estimated_kp', l.get('kp_index'))) for l in L[-30:]]; v = [x for x in v if x is not None]
-    return v[-1] if v else None
+    L = source('kp_1min', f'{SWPC}/json/planetary_k_index_1m.json')
+    v = [(t_utc(l['time_tag']), num(l.get('estimated_kp', l.get('kp_index')))) for l in L[-400:] if l.get('time_tag')]; v = [x for x in v if x[1] is not None]
+    if not v: return None
+    # l'estimation repart de 0 au début de chaque tranche de 3 h et monte à mesure que la tranche avance (vu le 14/12/2026 : 0 de 9 h 00 à 9 h 10 UTC, 0,67 à 10 h 10,
+    # « Kp 0 » affiché alors que la tranche précédente valait 2+) : on garde la plus forte valeur entre l'estimation en cours et la dernière de la tranche précédente
+    t1 = v[-1][0]; deb = t1.replace(hour=t1.hour - t1.hour % 3, minute=0, second=0, microsecond=0)
+    av = [x for x in v if deb - dt.timedelta(hours=3) <= x[0] < deb]
+    if av and av[-1][1] > v[-1][1]: log('Kp 1 min : tranche commencée, on garde', av[-1][1], '(fin de la tranche précédente) au lieu de', v[-1][1]); return av[-1][1]
+    return v[-1][1]
+
 KP1M = essai('kp_1min', charge_kp1m)
 KP_NOW = KP1M if KP1M is not None else (KP_OBS[-1][1] if KP_OBS else None)
 log('Kp : maintenant', KP_NOW, '| observés', len(KP_OBS), '| prévus', len([p for p in KP_PREV if p[2] == 'predicted']))
@@ -307,6 +322,46 @@ def charge_eruptions():
     return out
 ERUP = essai('eruptions', charge_eruptions)
 if ERUP is not None: log('éruptions M/X sur 7 jours :', len(ERUP))
+
+# éjections de masse coronale (CME) des 7 derniers jours et arrivée prévue sur Terre : NASA CCMC, base DONKI (sans clé), modèle WSA-ENLIL
+DONKI = 'https://kauai.ccmc.gsfc.nasa.gov/DONKI/WS/get'
+def charge_cme():
+    if SYNTH:
+        L = [{'activityID': 'x', 'startTime': (NOW - dt.timedelta(hours=30)).strftime('%Y-%m-%dT%H:%MZ'), 'sourceLocation': 'N10W05',
+              'cmeAnalyses': [{'isMostAccurate': True, 'speed': 820, 'type': 'C', 'halfAngle': 40,
+                               'enlilList': [{'estimatedShockArrivalTime': (NOW + dt.timedelta(hours=20)).strftime('%Y-%m-%dT%H:%MZ'), 'isEarthGB': False, 'kp_90': 5, 'kp_135': 6, 'kp_180': 7, 'kp_18': 4}]}]}]
+    else:
+        # au plus une demande toutes les 3 h (la clé de démonstration d'api.nasa.gov est limitée) ; sinon le dernier résultat gardé en cache
+        ca = lit_json('cme.json', None)
+        if ca and NOW - t_utc(ca['t']) < dt.timedelta(hours=3): L = ca['L']; log('CME : cache du', ca['t'])
+        else:
+            d0, d1 = (NOW - dt.timedelta(days=7)).date(), NOW.date(); L, err = None, None
+            for u in (f'{DONKI}/CME?startDate={d0}&endDate={d1}', f'https://api.nasa.gov/DONKI/CME?startDate={d0}&endDate={d1}&api_key=DEMO_KEY'):
+                try: L = source('cme', u, timeout=15, essais=1) or []; break
+                except Exception as e: err = e; log('CME :', str(e)[:160])
+            if L is None:
+                if ca and NOW - t_utc(ca['t']) < dt.timedelta(hours=12): L = ca['L']; log('CME : sources injoignables, cache du', ca['t'])
+                else: raise RuntimeError(f'DONKI injoignable : {err}')
+            else: ecrit_json('cme.json', {'t': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'L': L})
+    out = []
+    for c in L:
+        if not isinstance(c, dict) or not c.get('startTime'): continue
+        an = [a for a in (c.get('cmeAnalyses') or []) if isinstance(a, dict)]
+        a = next((x for x in an if x.get('isMostAccurate')), an[-1] if an else {})
+        # arrivée sur Terre : la dernière simulation ENLIL qui donne une heure d'arrivée (choc) ; frôlement = isEarthGB
+        arr, gb, kps = None, None, []
+        for e in (a.get('enlilList') or []):
+            if not isinstance(e, dict) or not e.get('estimatedShockArrivalTime'): continue
+            arr, gb = t_utc(e['estimatedShockArrivalTime']), bool(e.get('isEarthGB'))
+            kps = [num(e.get(k)) for k in ('kp_18', 'kp_90', 'kp_135', 'kp_180')]; kps = [k for k in kps if k is not None]
+        t = t_utc(c['startTime']); v = num(a.get('speed'))
+        out.append({'t': t.strftime('%Y-%m-%dT%H:%MZ'), 'jour': jour_txt(t), 'heure': heure_txt(t), 'vitesse': r2(v, 0), 'type': a.get('type'),
+                    'vers_terre': arr is not None, 'frolement': gb, 'arrivee': arr.strftime('%Y-%m-%dT%H:%MZ') if arr else None,
+                    'arrivee_txt': f'{jour_txt(arr)} vers {heure_txt(arr)}' if arr else None, 'kp_prevu': [r2(min(kps), 1), r2(max(kps), 1)] if kps else None})
+    out.sort(key=lambda x: x['t'], reverse=True)
+    return out
+CME = essai('cme', charge_cme)
+if CME is not None: log('CME sur 7 jours :', len(CME), '| vers la Terre :', sum(c['vers_terre'] for c in CME))
 
 # ====================================================================== 4. OVATION : probabilité d'aurore et cartes polaires
 def charge_ovation():
@@ -592,7 +647,7 @@ try:
             'obs': obs3, 'prev': prev3,
             'note': (CE_SOIR or {}).get('note_kp') or (f'Le Kp mesuré en ce moment ({kp_affiche(KP_NOW)}) dépasse le maximum prévu pour les 3 prochains jours ({kp_affiche(max_prev)}).'
                      if KP_NOW is not None and max_prev is not None and KP_NOW > max_prev + .1 else None),
-            'explication': 'L’indice Kp mesure l’agitation du champ magnétique de la Terre toutes les 3 heures, de 0 (calme plat) à 9 (tempête extrême). À partir de 5, on parle de tempête magnétique ; vers 7, des aurores peuvent se montrer dans le nord de la France.'}
+            'explication': 'L’indice Kp mesure l’agitation du champ magnétique de la Terre toutes les 3 heures, de 0 (calme plat) à 9 (tempête extrême). À partir de 5, on parle de tempête magnétique. Il suffit d’un Kp de 4 environ pour voir des aurores à Québec, de 6 ou 7 en Belgique et dans le nord de la France.'}
 except Exception as e: log('Kp :', e); traceback.print_exc()
 
 ECH_J = None
@@ -616,33 +671,62 @@ erupX24 = [e for e in erup24 if e['classe'][0] == 'X']
 gprev = max([j['G'] for j in (ECH_J or {}).get('jours', [])] + [0])
 alerte_g = next((a for a in (ALERTES or []) if 'Tempête magnétique G' in a['titre'] and a['type'] in ('veille', 'avertissement')), None)
 choc = next((a for a in (ALERTES or []) if a['titre'].startswith('Choc dans') and NOW - t_utc(a['t']) < dt.timedelta(hours=12)), None)
-best = max((CE_SOIR or {}).get('regions', []), key=lambda r: r['chance'] or 0, default=None)
+# où une aurore peut se voir dans les 24 h : même méthode que la page (site/pages/aurores.js) — latitude magnétique du dipôle (pôle 80,9° N 72,8° O, WDC Kyoto),
+# bord de l'ovale selon le Kp (table NOAA), visible bas sur l'horizon quand l'ovale passe à 3° au nord ; lieux de la francophonie
+POLE_G = (80.9, -72.8); BORD_KP = [66.5, 64.5, 62.4, 60.4, 58.3, 56.3, 54.2, 52.2, 50.1, 48.1]
+def kp_requis(la, lo):
+    s_ = math.sin(math.radians(la)) * math.sin(math.radians(POLE_G[0])) + math.cos(math.radians(la)) * math.cos(math.radians(POLE_G[0])) * math.cos(math.radians(lo - POLE_G[1]))
+    c = abs(math.degrees(math.asin(max(-1, min(1, s_))))) + 3
+    if c >= BORD_KP[0]: return 0.0
+    if c < BORD_KP[9]: return 9.5
+    for i in range(9):
+        if c >= BORD_KP[i + 1]: return round((i + (BORD_KP[i] - c) / (BORD_KP[i] - BORD_KP[i + 1])) * 3) / 3
+LIEUX_F = [('Sept-Îles', 50.21, -66.38, 'jusqu’à la Côte-Nord', 'am'), ('Saguenay', 48.43, -71.07, 'jusqu’au Saguenay', 'am'), ('Québec', 46.81, -71.21, 'jusqu’à Québec', 'am'),
+           ('Montréal', 45.50, -73.57, 'jusqu’à Montréal', 'am'), ('Bruxelles', 50.85, 4.35, 'jusqu’en Belgique', 'eu'), ('Paris', 48.86, 2.35, 'jusqu’à Paris', 'eu'),
+           ('Strasbourg', 48.57, 7.75, 'jusqu’en Alsace', 'eu'), ('Genève', 46.20, 6.15, 'jusqu’en Suisse', 'eu'), ('Lyon', 45.76, 4.84, 'jusqu’à Lyon', 'eu'), ('Marseille', 43.30, 5.37, 'jusqu’au sud de la France', 'eu')]
+K24 = max([kp for t, kp, _ in KP_PREV if NOW - dt.timedelta(hours=3) <= t < NOW + dt.timedelta(hours=24)] + ([KP_NOW] if KP_NOW is not None else []), default=None)
+def jusqua(g):
+    """le lieu le plus au sud (le plus exigeant) atteint dans les 24 h, pour un groupe (am : Amérique, eu : Europe)"""
+    if K24 is None: return None
+    L = [l for l in LIEUX_F if l[4] == g and kp_requis(l[1], l[2]) <= K24 + 1e-6]
+    return max(L, key=lambda l: kp_requis(l[1], l[2])) if L else None
+AM, EU = jusqua('am'), jusqua('eu')
+def ou_phrase():
+    if K24 is None: return ''
+    if EU: return f'Avec un Kp prévu jusqu’à {kp_affiche(K24)} dans les 24 heures, une aurore peut se voir bas sur l’horizon nord {EU[3]}, et dans tout le Québec, si le ciel est dégagé.'
+    if AM: return f'Avec un Kp prévu jusqu’à {kp_affiche(K24)} dans les 24 heures, une aurore peut se voir bas sur l’horizon nord {AM[3]}, loin des lumières ; pas en Europe, où il faudrait un Kp de {kp_affiche(kp_requis(50.85, 4.35))} au moins (Belgique, nord de la France).'
+    return f'Le champ magnétique de la Terre reste {kp_txt(K24)} (Kp {kp_affiche(K24)} au plus dans les 24 heures) : les aurores restent près des pôles, en Laponie, en Islande ou au Nunavik.'
+OU_TXT = ou_phrase()
 
 titre = texte = None; note = None
 g_now = KP_J['g'] if KP_J else 0
 try:
-    if best and (best['chance'] or 0) >= 3:
-        titre = f'Aurores possibles en France {nuit_txt}'
-        texte = CE_SOIR['phrase']
+    if EU:
+        titre = f'Aurores possibles {EU[3]} {nuit_txt}'
+        texte = OU_TXT
     elif g_now >= 3 or (max24 or 0) >= 6.67:
         titre = f'Tempête magnétique {G_TXT[g_de_kp(max(max24 or 0, KP_NOW or 0))]} en cours'
-        texte = f'L’indice Kp a atteint {kp_affiche(max24)} ces dernières 24 heures. ' + (CE_SOIR['phrase'] if CE_SOIR else '')
+        texte = f'L’indice Kp a atteint {kp_affiche(max24)} ces dernières 24 heures. ' + OU_TXT
     elif erupX24:
         e = erupX24[0]; titre = f'Puissante éruption sur le Soleil ({e["classe"]})'
-        texte = f'Une éruption de classe {e["classe"]} a eu lieu {e["jour"]} vers {e["heure"]}. Si elle a projeté de la matière vers la Terre, une tempête magnétique pourrait suivre dans 1 à 3 jours.'
+        texte = f'Une éruption de classe {e["classe"]} a eu lieu {e["jour"]} vers {e["heure"]} (heure de Paris). Si elle a projeté de la matière vers la Terre, une tempête magnétique pourrait suivre dans 1 à 3 jours.'
     elif gprev >= 1 or alerte_g:
         jg = next((j for j in ECH_J['jours'] if j['G'] == gprev), None) if ECH_J else None
         titre = f'Tempête magnétique {G_TXT[max(gprev, 1)]} attendue' + (f' {jg["jour_txt"]}' if jg and jg.get('jour_txt') else '')
-        texte = 'La NOAA annonce une agitation du champ magnétique. ' + (CE_SOIR['phrase'] if CE_SOIR else '')
+        texte = 'La NOAA annonce une agitation du champ magnétique. ' + OU_TXT
+    elif AM and kp_requis(AM[1], AM[2]) >= 3:
+        titre = f'Aurores possibles {AM[3]} {nuit_txt}'
+        texte = OU_TXT
     elif (max24 or 0) >= 4.67:
         titre = 'Petite tempête magnétique ces dernières heures'
-        texte = f'L’indice Kp est monté jusqu’à {kp_affiche(max24)}. Des aurores ont dansé au-dessus de la Scandinavie et du Canada, trop au nord pour la France.'
+        texte = f'L’indice Kp est monté jusqu’à {kp_affiche(max24)}. Des aurores ont dansé au-dessus de la Scandinavie et du Canada. ' + OU_TXT
     elif erup24:
         e = erup24[0]; titre = f'Le Soleil s’agite : éruption {e["force"]} ({e["classe"]})'
-        texte = f'Une éruption de classe {e["classe"]} a eu lieu {e["jour"]} vers {e["heure"]}. Pas de tempête annoncée pour l’instant. ' + (CE_SOIR['phrase'] or '' if CE_SOIR else '')
+        texte = f'Une éruption de classe {e["classe"]} a eu lieu {e["jour"]} vers {e["heure"]} (heure de Paris). Pas de tempête annoncée pour l’instant. ' + OU_TXT
     elif KP_NOW is not None:
-        titre = 'Calme sur le Soleil, pas d’aurore en vue en France'
-        texte = (CE_SOIR or {}).get('phrase') or f'Le champ magnétique de la Terre est {kp_txt(KP_NOW)} (Kp {kp_affiche(KP_NOW)}).'
+        titre = 'Activité calme : aurores seulement près des pôles'
+        texte = OU_TXT or f'Le champ magnétique de la Terre est {kp_txt(KP_NOW)} (Kp {kp_affiche(KP_NOW)}).'
+    log('une :', titre, '| Kp 24 h', K24, '| Amérique', AM and AM[0], '| Europe', EU and EU[0])
     # la note jaune de la carte : là où l'ovale descend le plus bas côté Europe, ou sur la France
     if OVA and 'nord' in CARTES:
         if BORD_EUROPE is not None and BORD_EUROPE < 62:
@@ -674,11 +758,13 @@ except Exception as e: log('quoi de neuf :', e); traceback.print_exc()
 
 # ====================================================================== 9. jour.json
 SOURCES = ('Indice Kp, modèle d’aurores OVATION, vent solaire, échelles, alertes, éruptions et cycle solaire : NOAA Space Weather Prediction Center (domaine public). '
-           'Historique de l’indice Kp depuis 1932 : GFZ Potsdam (Matzka et al., 2021, CC BY 4.0). Nébulosité : Open-Meteo.com (CC BY 4.0). '
+           'Éjections de masse coronale et arrivée prévue (modèle WSA-ENLIL) : NASA CCMC, base DONKI. Historique de l’indice Kp depuis 1932 : GFZ Potsdam (Matzka et al., 2021, CC BY 4.0). Nébulosité : Open-Meteo.com (CC BY 4.0). '
            'Chance d’aurore en France : estimation d’Embellie à partir du Kp prévu et des nuages ; une aurore faible se voit souvent mieux en photo qu’à l’œil nu.')
 J = {'date': auj, 'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'maj_txt': f'{jour_txt(NOW)} à {heure_txt(NOW)}',
      'une': {'titre': titre, 'texte': texte, 'note': note}, 'ce_soir': CE_SOIR, 'kp': KP_J, 'vent': VENT_J, 'echelles': ECH_J, 'alertes': ALERTES,
      'eruptions': {'liste': ERUP[:10], 'n24': len(erup24), 'n7': len(ERUP), 'explication': 'Les éruptions sont classées selon leur éclat en rayons X : C (petite), M (moyenne, 10 fois plus), X (forte, 100 fois plus).'} if ERUP is not None else None,
+     'cme': {'liste': CME[:8], 'n7': len(CME), 'vers_terre': [c for c in CME if c['vers_terre'] and c['arrivee'] and t_utc(c['arrivee']) > NOW - dt.timedelta(hours=24)][:4],
+             'explication': 'Une éjection de masse coronale (CME) est un nuage de matière lancé par le Soleil. Si elle vise la Terre, elle arrive en 1 à 4 jours et peut déclencher une tempête magnétique, donc des aurores.'} if CME is not None else None,
      'cartes': CARTES or None, 'historique': HIST, 'cycle': CYCLE, 'neuf': NEUF, 'etat_sources': ETAT, 'sources': SOURCES}
 json.dump(J, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 taille = sum(os.path.getsize(f) for f in glob.glob(os.path.join(SORTIE, '*')) if os.path.isfile(f))
