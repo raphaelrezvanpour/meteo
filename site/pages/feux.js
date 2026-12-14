@@ -124,7 +124,17 @@
 .fx3-lgi{display:inline-flex;align-items:center;gap:6px}.fx3-lgi i{display:inline-block;width:9px;height:9px;border-radius:50%}.fx3-lgc{display:inline-flex;gap:2px}.fx3-lgc i{display:block;width:14px;height:7px;border-radius:2px}
 .fx3-cl{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px 34px;align-items:start}
 @media (max-width:899px){.fx3-fi{padding:12px 16px 18px}.fx3-nm h2{font-size:27px}.fx3-cl{grid-template-columns:1fr}}`;
-  const css3 = () => { if (!document.getElementById('css-feux3')) { const s = document.createElement('style'); s.id = 'css-feux3'; s.textContent = CSS3; document.head.appendChild(s); } };
+  // interrupteur des repères posé sur la carte (comme les autres pages de suivi)
+  const CSS_REP = `.fx3-ou{position:absolute;z-index:3;display:flex;gap:6px}.fx3-rep{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 13px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25)}.fx3-rep[aria-checked=true]{background:#fff;color:#13224A}`;
+  // repères (anneaux et noms des plus gros foyers du jour sur la carte du monde) : masqués par défaut, choix mémorisé
+  const REP = 'emb-feux-reperes';
+  const repLu = () => { try { return localStorage.getItem(REP) === '1'; } catch (e) { return false; } };
+  // place vraiment libre sur la carte, mesurée sur les éléments posés dessus (titre et réponse, fiche à droite, outils, ruban, bandeau, tiroir) : [x0, y0, x1, y1] en px de la carte
+  const libreDe = el => { if (!el) return null; const r = el.getBoundingClientRect(); if (!r.width) return null; const q = s => [...el.querySelectorAll(s)].map(e => e.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
+    const top = q(':scope > [class$="-top"]'), cote = q(':scope > aside'), bas = q(':scope > [class$="-ou"], :scope > [class$="-sb"], :scope > [class$="-bas"]'), nx = el.nextElementSibling, sui = nx && nx.getBoundingClientRect();
+    const y0 = Math.max(0, ...top.map(b => b.bottom - r.top)) + 10, x1 = Math.min(r.width, ...cote.map(b => b.left - r.left)) - 14, y1 = Math.min(r.height, ...bas.map(b => b.top - r.top), sui && sui.top < r.bottom ? sui.top - r.top : r.height) - 10;
+    return [10, Math.round(y0), Math.round(x1), Math.round(y1)]; };
+  const css3 = () => { if (!document.getElementById('css-feux3')) { const s = document.createElement('style'); s.id = 'css-feux3'; s.textContent = CSS3 + CSS_REP; document.head.appendChild(s); } };
   const R_PROCHE = 50, R_LISTE = 100;                     // km : « à moins de 50 km » dans la phrase, liste jusqu'à 100 km
   const dkm = (a1, o1, a2, o2) => Math.hypot((o2 - o1) * Math.cos((a1 + a2) * Math.PI / 360), a2 - a1) * 111.2;
   const DIRS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
@@ -225,6 +235,9 @@
   return function Feux() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [jr, setJr] = useState(0), [comp, setComp] = useState(null), [pl, setPl] = useState(false), [vue, setVue] = useState(null);
     const [ville] = useState(() => (E.ville && E.ville()) || null);
+    const [rep, setRep0] = useState(repLu), setRep = v => { setRep0(v); try { localStorage.setItem(REP, v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+    const [lib, setLib] = useState(null), refMap = useRef(null);
+    useEffect(() => { const L = libreDe(refMap.current); if (L && L[3] - L[1] > 80 && (!lib || L.some((x, i) => Math.abs(x - lib[i]) > 6))) setLib(L); });
     useEffect(() => { css3(); const t0 = document.title; document.title = 'Feux de forêt · Embellie'; document.body.classList.add('ocean'); E.charge('feux').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     const P = useProche(J, ville);
     if (err) return html`<main class="stp"><p class="oc-err">Les données des feux de forêt ne se chargent pas. Reviens dans un moment.</p></main>`;
@@ -240,7 +253,7 @@
     const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
     const Hm = mob ? Math.round(Math.min(560, Math.max(440, innerHeight * .58))) : Math.round(Math.min(820, Math.max(540, innerHeight - hh)));
     const TIROIR = 64, hautT = mob ? 150 : 230;
-    const margeVue = mob ? [hautT + 6, 12, TIROIR + 58, 12] : [hautT, 440, 50, 40], margePlein = mob ? [64, 0, TIROIR + 48, 0] : [20, 440, 46, 40];
+    const margeVue = mob ? [hautT + 6, 12, TIROIR + 58, 12] : [hautT, 440, 50, 40], margePlein = lib ? [lib[1], Wv - lib[2], Hm - lib[3], lib[0]] : mob ? [64, 0, TIROIR + 48, 0] : [20, 440, 46, 40];   // carte entière (Europe, danger) : dans la place vraiment libre, mesurée
     const ici = (X, txt = true) => { const q = X(ville.la, ville.lo); return html`<circle cx=${q[0]} cy=${q[1]} r="7" fill="#fff" stroke="#13224A" stroke-width="2.5"/>${txt && html`<text x=${q[0] + 12} y=${q[1] + 4.5} font-size="13.5" font-weight="700" fill="#fff" paint-order="stroke" stroke="#0F2038" stroke-width="3.5" stroke-linejoin="round">${ville.nom}</text>`}`; };
     const ptsFx = (X, L, ray = 4.5) => L.map(p => { const q = X(p.la, p.lo); return html`<circle cx=${q[0].toFixed(1)} cy=${q[1].toFixed(1)} r=${ray} fill=${coulFrp(p.frp)} stroke="#0F2038" stroke-width="1.4"/>`; });
     let carte = null;
@@ -260,7 +273,7 @@
       const lb = []; G.forEach(g => { const x = g.x * iw, y = g.y * Hm; g._e = !lb.some(q => Math.abs(q[0] - x) < 170 && Math.abs(q[1] - y) < 26); if (g._e) lb.push([x, y]); });   // étiquettes sans chevauchement
       const cx = xv != null ? xv : G.length ? G[0].x : .55, dec = Math.round(cx * iw + iw - (mob ? Wv / 2 : vis / 2 + 20));
       carte = html`<div class="fx3-ws" ref=${e => { if (e && e._d !== dec) { e._d = dec; const f = () => { e.scrollLeft = dec; }; f(); requestAnimationFrame(f); setTimeout(f, 150); } }}><div class="fx3-wi" style=${`width:${iw * 3}px`}>${[0, 1, 2].map(n => html`<img src=${url(Mo.carte_hd || Mo.carte)} alt=${n ? '' : 'Carte du monde des points chauds repérés par satellite ces dernières 24 heures'} style=${`left:${n * iw}px;width:${iw}px`}/>`)}
-        ${[0, 1, 2].map(n => G.map((g, k) => html`<span class="fx3-mk" style=${`left:${n * iw + g.x * iw}px;top:${g.y * Hm}px`}><i></i>${g._e && html`<span>${g.pres || g.pays}${ok(g.km2) ? html` <em>${ent(g.km2)}${NB}km²</em>` : ''}</span>`}</span>`))}
+        ${rep && [0, 1, 2].map(n => G.map((g, k) => html`<span class="fx3-mk" style=${`left:${n * iw + g.x * iw}px;top:${g.y * Hm}px`}><i></i>${g._e && html`<span>${g.pres || g.pays}${ok(g.km2) ? html` <em>${ent(g.km2)}${NB}km²</em>` : ''}</span>`}</span>`))}
         ${xv != null && yv >= 0 && yv <= 1 && [0, 1, 2].map(n => html`<span class="fx3-mk fx3-ici" style=${`left:${n * iw + xv * iw}px;top:${yv * Hm}px`}><i></i><span>${ville.nom}</span></span>`)}</div></div>`;
     } else if (vu === 'europe') {
       carte = html`<${Cadre} key=${'e' + Hm} src=${url(Eu.carte)} b=${Eu.bbox} t=${Eu.taille} H=${Hm} marge=${margePlein} alt="Carte de l’Europe et de la Méditerranée : points chauds repérés par satellite ces dernières 24 heures" dessin=${ville && Eu.bbox && ville.lo > Eu.bbox[0] && ville.lo < Eu.bbox[2] && ville.la > Eu.bbox[1] && ville.la < Eu.bbox[3] ? X => ici(X) : null}/>`;
@@ -286,7 +299,7 @@
     const jours = vu === 'france' && JSv.length > 1 && html`<div class="fx3-js" role="group" aria-label="Jour affiché">${JSv.map((d, k) => html`<button type="button" aria-pressed=${k === ij} onClick=${() => setJr(k)}>${k === 0 ? 'Auj.' : k === 1 ? 'Demain' : d.nom.slice(0, 3) + '.'}<i style=${`background:${(NIV[d.niv_max] || {}).c || '#ccc'}`}></i></button>`)}</div>`;
     const legDanger = html`<span class="fx3-lgi"><span class="fx3-lgc">${CL.map(c => html`<i style=${`background:${c.c}`} title=${c.nom}></i>`)}</span>danger : très faible → extrême</span>`;
     const legPts = html`<span class="fx3-lgi"><i style="background:#FFB45A"></i><i style="background:#FF3C0F;margin-left:-3px"></i>points chauds 24${NB}h (couleur = puissance)</span>`;
-    const leg = vu === 'zone' ? html`${A && A.dedans ? legDanger : ''}${legPts}<span>cercle : ${R_PROCHE}${NB}km${A && A.fx.etat === 'ok' && A.fx.fixes ? ' · cercle gris : site industriel écarté' : ''}</span>` : vu === 'france' ? html`${legDanger}${ij === 0 && legPts}` : html`${legPts}${vu === 'monde' ? html`<span>étiquettes : plus gros foyers du jour</span>` : ''}`;
+    const leg = vu === 'zone' ? html`${A && A.dedans ? legDanger : ''}${legPts}<span>cercle : ${R_PROCHE}${NB}km${A && A.fx.etat === 'ok' && A.fx.fixes ? ' · cercle gris : site industriel écarté' : ''}</span>` : vu === 'france' ? html`${legDanger}${ij === 0 && legPts}` : html`${legPts}${vu === 'monde' && rep ? html`<span>anneaux : plus gros foyers du jour</span>` : ''}`;
     // ---------- la fiche (à droite ; tiroir sur mobile)
     const etat = (cls, t, x) => html`<div class=${'fx3-et ' + cls}><i></i><div><b>${t}</b>${x && html`<span>${x}</span>`}</div></div>`;
     const dep0 = J.proches && J.proches.depuis, fen = dep0 ? `depuis ${heureL(dep0)}` : 'ces dernières 24 heures';   // fenêtre réelle des passages satellites
@@ -324,14 +337,16 @@
     };
     const fiche = ville ? ficheVille() : ficheMonde();
     const rg = sf.rang && sf.rang[0] ? sf.rang : null;
+    const nG = vu === 'monde' ? (Mo.grands || []).filter(g => ok(g.x) && ok(g.y)).length : 0;
+    const btRep = nG > 0 && html`<div class="fx3-ou" style=${mob ? `right:12px;bottom:${TIROIR + 62}px` : 'left:max(24px,calc((100vw - 1240px)/2));bottom:52px'}><button type="button" class="fx3-rep" role="switch" aria-checked=${rep} title=${rep ? 'Masquer les plus gros foyers' : 'Afficher les plus gros foyers du jour'} onClick=${() => setRep(!rep)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>Grands feux</button></div>`;
     const band = html`<div class="fx3-sb">${ok(sf.ha) && html`<span>France ${sf.annee || an} : <b>${ent(sf.ha)}${NB}ha brûlés</b>${ok(sf.moy_ha) ? html` (${ent(sf.moy_ha)} d’habitude${rg ? html`, ${stOrd(rg[0])} sur ${rg[1]} ans` : ''})` : ''}</span>`}${ok(se.ha) && html`<span>Union européenne : <b>${ent(se.ha)}${NB}ha</b></span>`}<span class="fx3-sbl">${leg}</span></div>`;
     const haut = !vu ? html`<section class="fx3 fx3-d" style="margin-top:-22px;padding:30px 24px"><div class="fx3-ti"><h1>Feux de forêt</h1><p>Cartes indisponibles pour le moment.</p></div></section>`
       : mob ? html`<section class="fx3 fx3-m" style="margin-top:-16px">
-        <div class="fx3-map" style=${`height:${Hm}px`}>${carte}<div class="fx3-gr"></div><div class="fx3-top">${titre}${verdict}</div>
+        <div class="fx3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}<div class="fx3-gr"></div><div class="fx3-top">${titre}${verdict}</div>${btRep}
           <div class="fx3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
         <div class="fx3-ti2" style=${`margin-top:-${TIROIR}px`}>${jours}<p class="fx3-lgm">${leg}</p>${fiche}</div></section>`
       : html`<section class="fx3 fx3-d" style="margin-top:-22px">
-        <div class="fx3-map" style=${`height:${Hm}px`}>${carte}<div class="fx3-gr"></div>
+        <div class="fx3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}<div class="fx3-gr"></div>${btRep}
           <div class="fx3-top">${titre}${verdict}${sw}${jours}</div>
           <aside class="fx3-pn">${fiche}</aside>${band}</div></section>`;
 
