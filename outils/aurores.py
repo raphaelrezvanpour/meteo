@@ -135,9 +135,17 @@ def synth(nom):
         return None   # remplacé plus bas
     raise KeyError(nom)
 
+BRUT = os.environ.get('AURORES_BRUT') == '1'   # essai (workflow lancé hors de main) : on garde les réponses brutes des sources dans brut/
 def source(nom, url, texte=False, timeout=60):
     if SYNTH: return synth(nom)
-    return get(url, timeout=timeout, texte=texte)
+    r = get(url, timeout=timeout, texte=texte)
+    if BRUT:
+        try:
+            os.makedirs(os.path.join(SORTIE, 'brut'), exist_ok=True)
+            with open(os.path.join(SORTIE, 'brut', nom + ('.txt' if texte else '.json')), 'w', encoding='utf-8') as f:
+                f.write(r if texte else json.dumps(r, ensure_ascii=False)[:3_000_000])
+        except Exception as e: log('brut', nom, e)
+    return r
 
 ETAT = {}   # ce qui a marché, pour le journal et jour.json
 def essai(nom, f):
@@ -175,9 +183,12 @@ KP_OBS, KP_PREV = KP if KP else ([], [])
 # Kp « du moment » (estimation 1 min, plus fraîche que les tranches de 3 h)
 def charge_kp1m():
     if SYNTH: return KP_OBS[-1][1] if KP_OBS else None
-    L = get(f'{SWPC}/json/planetary_k_index_1m.json')
+    L = source('kp_1min', f'{SWPC}/json/planetary_k_index_1m.json')
     v = [num(l.get('estimated_kp', l.get('kp_index'))) for l in L[-30:]]; v = [x for x in v if x is not None]
-    return v[-1] if v else None
+    if not v: return None
+    # garde-fou : une demi-heure de zéros alors que la dernière tranche de 3 h est agitée, c'est un trou de la source (vu le 14/12/2026 : « Kp 0 » affiché, Kp 2+ mesuré)
+    if max(v) == 0 and KP_OBS and KP_OBS[-1][1] >= 1: log('Kp 1 min : que des zéros, ignoré (dernière tranche de 3 h :', KP_OBS[-1][1], ')'); return None
+    return v[-1]
 KP1M = essai('kp_1min', charge_kp1m)
 KP_NOW = KP1M if KP1M is not None else (KP_OBS[-1][1] if KP_OBS else None)
 log('Kp : maintenant', KP_NOW, '| observés', len(KP_OBS), '| prévus', len([p for p in KP_PREV if p[2] == 'predicted']))
@@ -307,6 +318,35 @@ def charge_eruptions():
     return out
 ERUP = essai('eruptions', charge_eruptions)
 if ERUP is not None: log('éruptions M/X sur 7 jours :', len(ERUP))
+
+# éjections de masse coronale (CME) des 7 derniers jours et arrivée prévue sur Terre : NASA CCMC, base DONKI (sans clé), modèle WSA-ENLIL
+DONKI = 'https://kauai.ccmc.gsfc.nasa.gov/DONKI/WS/get'
+def charge_cme():
+    if SYNTH:
+        L = [{'activityID': 'x', 'startTime': (NOW - dt.timedelta(hours=30)).strftime('%Y-%m-%dT%H:%MZ'), 'sourceLocation': 'N10W05',
+              'cmeAnalyses': [{'isMostAccurate': True, 'speed': 820, 'type': 'C', 'halfAngle': 40,
+                               'enlilList': [{'estimatedShockArrivalTime': (NOW + dt.timedelta(hours=20)).strftime('%Y-%m-%dT%H:%MZ'), 'isEarthGB': False, 'kp_90': 5, 'kp_135': 6, 'kp_180': 7, 'kp_18': 4}]}]}]
+    else:
+        L = source('cme', f'{DONKI}/CME?startDate={(NOW - dt.timedelta(days=7)).date()}&endDate={NOW.date()}', timeout=90) or []
+    out = []
+    for c in L:
+        if not isinstance(c, dict) or not c.get('startTime'): continue
+        an = [a for a in (c.get('cmeAnalyses') or []) if isinstance(a, dict)]
+        a = next((x for x in an if x.get('isMostAccurate')), an[-1] if an else {})
+        # arrivée sur Terre : la dernière simulation ENLIL qui donne une heure d'arrivée (choc) ; frôlement = isEarthGB
+        arr, gb, kps = None, None, []
+        for e in (a.get('enlilList') or []):
+            if not isinstance(e, dict) or not e.get('estimatedShockArrivalTime'): continue
+            arr, gb = t_utc(e['estimatedShockArrivalTime']), bool(e.get('isEarthGB'))
+            kps = [num(e.get(k)) for k in ('kp_18', 'kp_90', 'kp_135', 'kp_180')]; kps = [k for k in kps if k is not None]
+        t = t_utc(c['startTime']); v = num(a.get('speed'))
+        out.append({'t': t.strftime('%Y-%m-%dT%H:%MZ'), 'jour': jour_txt(t), 'heure': heure_txt(t), 'vitesse': r2(v, 0), 'type': a.get('type'),
+                    'vers_terre': arr is not None, 'frolement': gb, 'arrivee': arr.strftime('%Y-%m-%dT%H:%MZ') if arr else None,
+                    'arrivee_txt': f'{jour_txt(arr)} vers {heure_txt(arr)}' if arr else None, 'kp_prevu': [r2(min(kps), 1), r2(max(kps), 1)] if kps else None})
+    out.sort(key=lambda x: x['t'], reverse=True)
+    return out
+CME = essai('cme', charge_cme)
+if CME is not None: log('CME sur 7 jours :', len(CME), '| vers la Terre :', sum(c['vers_terre'] for c in CME))
 
 # ====================================================================== 4. OVATION : probabilité d'aurore et cartes polaires
 def charge_ovation():
@@ -674,11 +714,13 @@ except Exception as e: log('quoi de neuf :', e); traceback.print_exc()
 
 # ====================================================================== 9. jour.json
 SOURCES = ('Indice Kp, modèle d’aurores OVATION, vent solaire, échelles, alertes, éruptions et cycle solaire : NOAA Space Weather Prediction Center (domaine public). '
-           'Historique de l’indice Kp depuis 1932 : GFZ Potsdam (Matzka et al., 2021, CC BY 4.0). Nébulosité : Open-Meteo.com (CC BY 4.0). '
+           'Éjections de masse coronale et arrivée prévue (modèle WSA-ENLIL) : NASA CCMC, base DONKI. Historique de l’indice Kp depuis 1932 : GFZ Potsdam (Matzka et al., 2021, CC BY 4.0). Nébulosité : Open-Meteo.com (CC BY 4.0). '
            'Chance d’aurore en France : estimation d’Embellie à partir du Kp prévu et des nuages ; une aurore faible se voit souvent mieux en photo qu’à l’œil nu.')
 J = {'date': auj, 'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'maj_txt': f'{jour_txt(NOW)} à {heure_txt(NOW)}',
      'une': {'titre': titre, 'texte': texte, 'note': note}, 'ce_soir': CE_SOIR, 'kp': KP_J, 'vent': VENT_J, 'echelles': ECH_J, 'alertes': ALERTES,
      'eruptions': {'liste': ERUP[:10], 'n24': len(erup24), 'n7': len(ERUP), 'explication': 'Les éruptions sont classées selon leur éclat en rayons X : C (petite), M (moyenne, 10 fois plus), X (forte, 100 fois plus).'} if ERUP is not None else None,
+     'cme': {'liste': CME[:8], 'n7': len(CME), 'vers_terre': [c for c in CME if c['vers_terre'] and c['arrivee'] and t_utc(c['arrivee']) > NOW - dt.timedelta(hours=24)][:4],
+             'explication': 'Une éjection de masse coronale (CME) est un nuage de matière lancé par le Soleil. Si elle vise la Terre, elle arrive en 1 à 4 jours et peut déclencher une tempête magnétique, donc des aurores.'} if CME is not None else None,
      'cartes': CARTES or None, 'historique': HIST, 'cycle': CYCLE, 'neuf': NEUF, 'etat_sources': ETAT, 'sources': SOURCES}
 json.dump(J, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 taille = sum(os.path.getsize(f) for f in glob.glob(os.path.join(SORTIE, '*')) if os.path.isfile(f))
