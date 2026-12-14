@@ -244,7 +244,7 @@
     const [mode, setMode0] = useState(modeLu), [rep, setRep0] = useState(repLu), [C, setC] = useState(null), [cEtat, setCEtat] = useState('att'), [comp, setComp] = useState(null);
     const [anOn, setAnOn] = useState(false), [glPret, setGlPret] = useState(null), [jPret, setJPret] = useState({}), veut = useRef(false), [toutV, setToutV] = useState(false), [q, setQ] = useState(''), [reg, setReg] = useState(null);
     const topR = useRef(null), [boite, setBoite] = useState(null), [, setPolice] = useState(0);
-    const H = F.useHorloge(J && J.zones && J.zones.monde && J.zones.monde.gl && J.zones.monde.gl.jours ? J.zones.monde.gl.jours.length : 0);
+    const Mz = J && J.zones && J.zones.monde, H = F.useHorloge(Mz && Mz.gl && Mz.gl.jours ? Mz.gl.jours.length : Mz && Mz.anim ? Mz.anim.filter(Boolean).length : 0);
     const V = E.ville ? E.ville() : null;
     useEffect(() => { css(); const t0 = document.title; document.title = 'Température des océans · Embellie'; document.body.classList.add('ocean'); E.charge('oceans').then(setJ).catch(e => { console.warn(e); setErr(true); });
       const f = () => setPolice(x => x + 1); addEventListener('resize', f); document.fonts && document.fonts.ready.then(f); return () => { document.title = t0; document.body.classList.remove('ocean'); removeEventListener('resize', f); }; }, []);
@@ -265,8 +265,11 @@
     const retard = J && J.date && now - Date.parse(J.date + 'T23:59:00Z') > 4 * 864e5;   // NOAA publie avec 1 à 2 jours de décalage : au-delà de 4 jours, la mise à jour est en retard
     const id = Z[zone] ? zone : 'monde', z = Z[id] || null, poles = id === 'poles' && z && z.carte;
     const P = V && C ? proche(C, V.la, V.lo) : null, Pe = !V ? null : cEtat === 'att' && !C ? 'att' : P ? 'ok' : 'err';
-    const G = M && M.gl && M.gl.jours && M.gl.jours.length > 1 && F && F.gl.ok && glPret !== false ? M.gl : null, nj = G ? G.jours.length : 0;
-    const enAnim = !!G && anOn && glPret === true && mode === 'a' && !poles && (H.on || H.t < nj - 1 - 1e-3);
+    const G = M && M.gl && M.gl.jours && M.gl.jours.length > 1 && F && F.gl.ok && glPret !== false ? M.gl : null;
+    // données plus anciennes, sans la carte WebGL : les images des 30 jours (900 px), mêlées en continu elles aussi (EMB_FLUIDE.Fondu)
+    const IA = !G && M && F && F.gl.ok && glPret !== false && M.anim && M.anim.filter(Boolean).length > 1 ? M.anim.filter(Boolean) : null;
+    const nj = G ? G.jours.length : IA ? IA.length : 0, joursA = G ? G.jours : IA ? IA.map(f => (/(\d{4})(\d{2})(\d{2})/.exec(f) || []).slice(1).join('-')) : [];
+    const enAnim = !!(G || IA) && anOn && glPret === true && mode === 'a' && !poles && (H.on || H.t < nj - 1 - 1e-3);
     // ---------- dimensions (comme Cyclones) ----------
     const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36;
@@ -335,11 +338,13 @@
       const coulR = r => r[0] === 'vague' ? NIVC[r[6].niv] || '#F08A3C' : r[0] === 'mer' ? (mode === 't' ? pal(P_TEMP, r[6].t) : pal(P_ANO, r[6].a)) : r[0] === 'plage' ? (mode === 't' ? pal(P_TEMP, r[6].t) : pal(P_ANO, r[6].a || 0)) : r[0] === 'cote' ? (mode === 't' ? pal(P_TEMP, P.t) : pal(P_ANO, P.a || 0)) : null;
       const actif = r => sel && ((sel.k === 'v' && r[0] === 'vague' && r[6].nom === sel.nom) || (sel.k === 'm' && r[0] === 'mer' && r[6].id === sel.id) || (sel.k === 'p' && r[0] === 'plage' && r[6].nom === sel.nom));
       const lab = r => r[0] === 'vague' ? `Vague de chaleur ${r[6].nom}, niveau ${(r[6].niv || '').toLowerCase()} : voir le détail` : r[0] === 'mer' ? `${r[6].nom} : ${deg(r[6].t)}, ${ec(r[6].a)} par rapport à d’habitude` : r[0] === 'plage' ? `${r[6].nom} : ${deg(r[6].t)}` : r[0] === 'ville' ? `${V.nom}, ta ville` : r[0] === 'cote' ? `Mer la plus proche : ${deg(P.t)}` : r[3];
-      return html`<div class="oc3-ws">${fond ? [0, 1, 2].map(n => html`<img key=${'f' + n} src=${url(fond)} alt=${n ? '' : mode === 't' ? `Carte du monde de la température de l’eau en surface, ${dL(J.date)}` : `Carte du monde : la mer plus chaude (orange) ou plus froide (bleu) que d’habitude, ${enAnim ? 'le ' + dL(G.jours[Math.round(H.t)]) : dL(J.date)}`} draggable="false" style=${`left:${X(n).toFixed(1)}px;top:${Vw.y.toFixed(1)}px;width:${(W + .6).toFixed(1)}px;height:${Hs.toFixed(1)}px`}/>`)
+      return html`<div class="oc3-ws">${fond ? [0, 1, 2].map(n => html`<img key=${'f' + n} src=${url(fond)} alt=${n ? '' : mode === 't' ? `Carte du monde de la température de l’eau en surface, ${dL(J.date)}` : `Carte du monde : la mer plus chaude (orange) ou plus froide (bleu) que d’habitude, ${enAnim ? 'le ' + dL(joursA[Math.round(H.t)]) : dL(J.date)}`} draggable="false" style=${`left:${X(n).toFixed(1)}px;top:${Vw.y.toFixed(1)}px;width:${(W + .6).toFixed(1)}px;height:${Hs.toFixed(1)}px`}/>`)
           : html`<div class="oc3-vide">Carte de la température de l’eau indisponible au dernier calcul : choisis « Écart à d’habitude ».</div>`}
         ${fond && tuiles}
         ${fond && GJ && html`<${F.Champ} key=${'j' + mode} atlas=${url(mode === 't' ? GJ.temp : GJ.ecart)} terre=${url(M.gl.terre)} meta=${{ cols: 1, rows: 1, w: GJ.w, h: GJ.h, min: mode === 't' ? GJ.tmin : GJ.amin, max: mode === 't' ? GJ.tmax : GJ.amax, jours: ['j'] }}
           palette=${mode === 't' ? P_TEMP : P_ANO_GL} H=${HJ} w=${Wv} h=${Hm} place=${() => [0, 1, 2].map(n => [X(n), Vw.y, W, Hs])} onPret=${x => setJPret(o => ({ ...o, [mode]: x }))}/>`}
+        ${IA && anOn && mode === 'a' && html`<${F.Fondu} urls=${IA.map(url)} H=${H} w=${Wv} h=${Hm} visible=${() => H.on || H.t < nj - 1 - 1e-3}
+          place=${() => [0, 1, 2].map(n => [X(n), Vw.y, W, Hs])} onPret=${x => { setGlPret(x); if (x && veut.current) { veut.current = false; H.joue(); } }}/>`}
         ${G && anOn && mode === 'a' && html`<${F.Champ} atlas=${url(G.ecarts)} terre=${url(G.terre)} meta=${G} palette=${P_ANO_GL} H=${H} w=${Wv} h=${Hm} visible=${enAnim}
           place=${() => [0, 1, 2].map(n => [X(n), Vw.y, W, Hs])} onPret=${x => { setGlPret(x); if (x && veut.current) { veut.current = false; H.joue(); } }}/>`}
         ${zok.map(l => html`<span class="oc3-zl" key=${'z' + l.n + l.t} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}>${l.t}${mode === 'a' && ok(l.r[6].a) && html`<em style=${`color:${l.r[6].a >= .25 ? '#FFB38A' : l.r[6].a <= -.25 ? '#9CC8FF' : '#E6EAF0'}`}>${sgn(l.r[6].a)}°</em>`}</span>`)}
@@ -367,7 +372,7 @@
     const legV = rep && !poles && ((J && J.vagues && J.vagues.liste) || []).length > 0 && html`<span><span class="oc3-niv">${Object.entries(NIVC).map(([, c]) => html`<i style=${`background:${c}`}></i>`)}</span>vagues de chaleur : modérée → extrême</span>`;
     // animation des 30 derniers jours (écart) : les données ne sont chargées qu'à la demande ; la carte reste figée tant qu'elles ne sont pas prêtes, puis l'animation part d'elle-même
     const lancer = () => { veut.current = true; setAnOn(true); if (glPret === true) { veut.current = false; H.joue(); } };
-    const lecture = mode === 'a' && !poles && G && (anOn ? html`<${F.Lecture} H=${H} pret=${glPret === true} lab=${k => bqDate(G.jours[k].replace(/-/g, ''))}/>`
+    const lecture = mode === 'a' && !poles && (G || IA) && (anOn ? html`<${F.Lecture} H=${H} pret=${glPret === true} lab=${k => bqDate((joursA[k] || '').replace(/-/g, ''))}/>`
       : html`<button type="button" class="oc3-an" onClick=${lancer}>▶ Les ${nj} derniers jours</button>`);
 
     // ---------- fiche ----------
