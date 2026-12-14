@@ -431,7 +431,9 @@ def tuiles(la, lo, frp, quand, fixe, zone):
         json.dump({'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'champs': ['lat', 'lon', 'frp_mw', 'minutes_avant_calcul', 'detections'], **e},
                   open(f'{OUT}/zones/{key}.json', 'w', encoding='utf-8'), separators=(',', ':'))
     log(f'cases de {TUILE}° : {len(T)} fichiers, {sum(len(e["p"]) for e in T.values())} points chauds (réunis au km), {sum(len(e["f"]) for e in T.values())} sources fixes')
-    return {'dossier': 'zones', 'pas': TUILE, 'cases': sorted(T), 'heures': 24, 'fixes_zone': [-25, 27, 45, 72]}
+    t0 = np.nanmin(t) if np.isfinite(t).any() else None     # le fichier « 24 h » de FIRMS contient parfois des passages plus anciens : la page le dit
+    return {'dossier': 'zones', 'pas': TUILE, 'cases': sorted(T), 'heures': 24, 'fixes_zone': [-25, 27, 45, 72],
+            'depuis': dt.datetime.fromtimestamp(t0, dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ') if t0 is not None else None}
 
 # ======================================================================= SURFACES BRÛLÉES (GWIS / EFFIS)
 UE = ['AUT', 'BEL', 'BGR', 'HRV', 'CYP', 'CZE', 'DNK', 'EST', 'FIN', 'FRA', 'DEU', 'GRC', 'HUN', 'IRL', 'ITA', 'LVA', 'LTU', 'LUX', 'MLT', 'NLD', 'POL', 'PRT', 'ROU', 'SVK', 'SVN', 'ESP', 'SWE']
@@ -562,7 +564,8 @@ def textes(J):
                         + (", dans l’hémisphère Sud, où c’est l’été." if g['hem'] == 'sud' and not ete else '.'),
                'carte': 'monde', 'x': g['x'], 'y': g['y'], 'note': 'Le plus gros feu du jour'}
     if une is None and sf and F:                            # « calme » seulement si le danger du jour en France est connu
-        une = {'titre': f"Saison calme : {entier(sf['ha'])} hectares brûlés en France en {an}", 'texte': f"La moyenne à cette date est de {entier(sf['moy_ha'])} hectares.", 'carte': 'france'}
+        une = {'titre': f"Saison calme en ce moment : {entier(sf['ha'])} hectares brûlés en France en {an}",
+               'texte': f"{'Plus' if sf['ha'] > sf['moy_ha'] else 'Moins'} que la moyenne à cette date ({entier(sf['moy_ha'])} hectares)." if sf.get('moy_ha') else '', 'carte': 'france'}
     if une is None: une = {'titre': 'Suivi des feux de forêt', 'texte': '', 'carte': 'france'}
     if une.get('carte') == 'france' and F:
         code = une.pop('code', None) or (j0 or {}).get('code_max')
