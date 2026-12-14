@@ -49,3 +49,34 @@ self.addEventListener('fetch', e => {
     return new Response('', { status: 503, statusText: 'vide' });
   })());
 });
+
+/* alertes (notifications push), pour la version servie ici (GitHub Pages) ; même code que le service worker de embelliemeteo.com (public/sw.js du projet Lovable).
+   Le service des alertes est toujours celui de embelliemeteo.com. */
+const ALR_API = /(^|\.)embelliemeteo\.com$/.test(location.hostname) ? location.origin + '/api/alertes' : 'https://embelliemeteo.com/api/alertes';
+const alrLien = d => new URL(d && d.ville ? '#ville-' + d.ville : '', base()).href;
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { texte: e.data ? e.data.text() : '' }; }
+  const o = { body: d.texte || '', icon: new URL('img/icone-192.png', base()).href, badge: 'https://embelliemeteo.com/icones/badge-96.png', lang: 'fr', data: { url: alrLien(d) } };
+  if (d.tag) { o.tag = d.tag; o.renotify = true; }
+  if (d.t && Date.parse(d.t)) o.timestamp = Date.parse(d.t);
+  // toujours une notification visible (obligatoire sur iPhone et dans Chrome, sinon l'abonnement est coupé)
+  e.waitUntil(self.registration.showNotification(d.titre || 'Embellie', o));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || alrLien(null);
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async L => {
+    const c = L.find(w => w.url.startsWith(base()));
+    if (c) { try { await c.focus(); if (c.navigate) { await c.navigate(url); return; } } catch (x) {} }
+    return self.clients.openWindow(url);
+  }));
+});
+self.addEventListener('pushsubscriptionchange', e => {
+  e.waitUntil((async () => {
+    const ancien = e.oldSubscription && e.oldSubscription.endpoint;
+    let s = e.newSubscription;
+    if (!s) { const k = await (await fetch(ALR_API)).json(); s = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k.cle }); }
+    if (ancien) await fetch(ALR_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'remplacer', ancien, abonnement: s.toJSON() }) });
+  })().catch(() => {}));
+});
