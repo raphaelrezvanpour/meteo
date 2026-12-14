@@ -81,8 +81,13 @@
       pl[k] = { vj, j: vj.map(v => niveauDe(v, s)) }; });
     return { plantes: pl, km: d[0][0] };
   };
-  const REP = 'emb-pollens-reperes';   // repères affichés sur la carte (choix mémorisé)
-  const repLu = () => { try { return localStorage.getItem(REP) !== '0'; } catch (e) { return true; } };
+  // place vraiment libre sur la carte, mesurée sur les éléments posés dessus (titre et réponse, fiche à droite, outils, ruban, bandeau, tiroir) : [x0, y0, x1, y1] en px de la carte
+  const libreDe = el => { if (!el) return null; const r = el.getBoundingClientRect(); if (!r.width) return null; const q = s => [...el.querySelectorAll(s)].map(e => e.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
+    const top = q(':scope > [class$="-top"]'), cote = q(':scope > aside'), bas = q(':scope > [class$="-ou"], :scope > [class$="-sb"], :scope > [class$="-bas"]'), nx = el.parentNode && el.nextElementSibling, sui = nx && nx.getBoundingClientRect();
+    const y0 = Math.max(0, ...top.map(b => b.bottom - r.top)) + 10, x1 = Math.min(r.width, ...cote.map(b => b.left - r.left)) - 14, y1 = Math.min(r.height, ...bas.map(b => b.top - r.top), sui && sui.top < r.bottom ? sui.top - r.top : r.height) - 10;
+    return [10, Math.round(y0), Math.round(x1), Math.round(y1)]; };
+  const REP = 'emb-pollens-reperes2';   // villes repères affichées sur la carte : masquées par défaut (règle des pages de suivi), choix mémorisé ; nouvelle clé : l'ancienne gardait « affichées »
+  const repLu = () => { try { return localStorage.getItem(REP) === '1'; } catch (e) { return false; } };
   const repEcrit = v => { try { localStorage.setItem(REP, v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
 
   const CSS = `.pl-cl{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:#5B6680;margin-bottom:6px}.pl-cl span{display:flex;align-items:center;gap:6px}.pl-cl i{display:block;width:18px;height:9px;border-radius:3px}.pl-cl .pl-pic{width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #5B6680}
@@ -94,7 +99,7 @@
 .po3-un.po3-unl{white-space:normal}
 .po3-sep{flex:none;width:1px;align-self:stretch;margin:4px 2px;background:rgba(255,255,255,.35)}
 .po3-sbl i{height:9px !important;width:18px !important;border-radius:2px}.po3-lgc{display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:6px}.po3-lgc span{display:inline-flex;align-items:center;gap:5px;color:#13224A}.po3-lgc i{display:block;width:16px;height:9px;border-radius:2px}
-.po3-ob[aria-pressed=true]{background:#fff;color:#13224A}
+.po3-ob[aria-pressed=true],.po3-rep[aria-checked=true]{background:#fff;color:#13224A}
 @media (max-width:899px){.po-tw .st-tab{min-width:640px}.po-tw .st-tab th,.po-tw .st-tab td{padding-right:8px}}
 .po3{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0D1B2E;color:#fff}.po3-map{position:relative;overflow:hidden;background:#DCE6EE}
 .po3-map>img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}.po3-map>svg{position:absolute;left:0;top:0;display:block}
@@ -215,6 +220,8 @@
 
   return function Pollens() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [pk, setPk] = useState('toutes'), [di, setDi] = useState(0), [G, setG] = useState(undefined);
+    const [lib, setLib] = useState(null), refMap = E.useRef(null);
+    useEffect(() => { const L = libreDe(refMap.current); if (L && L[3] - L[1] > 80 && (!lib || L.some((x, i) => Math.abs(x - lib[i]) > 6))) setLib(L); });
     const [rep, setRep0] = useState(repLu), setRep = v => { setRep0(v); repEcrit(v); }, [q, setQ] = useState(''), [tout, setTout] = useState(false);
     const [V] = useState(() => { try { const v = E.ville ? E.ville() : null; return v && v.la != null ? { ...v, n: v.nom || v.n } : null; } catch (e) { return null; } });
     useEffect(() => { css(); const t0 = document.title; document.title = 'Pollens · Embellie'; document.body.classList.add('ocean'); E.charge('pollens').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
@@ -295,10 +302,16 @@
     const focus = V && F && F.etat !== 'hors' ? [fx(V.lo), fy(V.la)] : [fx(4.5), fy(47.3)];
     const visX = mob ? Wv / 2 : (gx + Wv - pan - 16) / 2, visY = mob ? (hautT + Hm - TIROIR - RUB - 30) / 2 : (hautT + Hm - 58) / 2;
     // bornes : en vue de départ, la carte remplit le cadre ; une fois zoomé, on peut amener sous les yeux ce qui était sous le titre, le ruban ou la fiche
-    const bP = n => { const s = E.cl(n.s, sMin, 5), W = wi * s, H = hi * s, k = E.cl((s - 1) * 2, 0, 1);
+    // zoom net : jusqu'à 1,25 pixel d'écran par pixel de l'image du calcul (au-delà, l'image serait agrandie et floue)
+    const sMax = Math.max(1, Math.min(5, 1.25 * ((J.cadre && J.cadre.taille && J.cadre.taille[0]) || 1400) / wi));
+    const bP = n => { const s = E.cl(n.s, Math.min(sMin, s0), sMax), W = wi * s, H = hi * s, k = E.cl((s - 1) * 2, 0, 1);
       const ax = mob ? Wv - W - mg[1] * k : Wv - W - (Wv - Wvis) * k, bx = mob ? mg[3] * k : 0, ay = Hm - H - mg[2] * k, by = mg[0] * k;
       return { s, x: E.cl(n.x, Math.min(ax, bx), Math.max(ax, bx)), y: E.cl(n.y, Math.min(ay, by), Math.max(ay, by)) }; };
-    const v0 = { s: 1, x: Math.round(visX - focus[0] * wi), y: Math.round(visY - focus[1] * hi) };
+    // cadrage de départ : la ville choisie au centre de la place libre ; sinon toute l'Europe francophone (France, Belgique, Luxembourg, Suisse) dans la place libre, dézoomée s'il le faut
+    const FRZ = [-5.2, 41.3, 10.6, 51.6], aVille = V && F && F.etat !== 'hors';
+    const s0 = lib && !aVille ? Math.min(1, (lib[2] - lib[0]) / ((fx(FRZ[2]) - fx(FRZ[0])) * wi), (lib[3] - lib[1]) / ((fy(FRZ[1]) - fy(FRZ[3])) * hi)) : 1;
+    const fc = aVille ? focus : [(fx(FRZ[0]) + fx(FRZ[2])) / 2, (fy(FRZ[1]) + fy(FRZ[3])) / 2], cX = lib ? (lib[0] + lib[2]) / 2 : visX, cY = lib ? (lib[1] + lib[3]) / 2 : visY;
+    const v0 = { s: s0, x: Math.round(cX - fc[0] * wi * s0), y: Math.round(cY - fc[1] * hi * s0) };
     // les repères : villes suivies (couleur = niveau du jour affiché), et la ville choisie ; points et étiquettes seulement dans la place libre, sans chevauchement
     const nivV = vl => P ? jv(vl, pk, dd) : jmax(vl, dd);
     const nivMa = F && F.etat === 'ok' ? (P ? fj(pk, dd) : fmax(dd)) : null;
@@ -315,10 +328,10 @@
     const dansLibre = (x, y) => libres.some(z => x - 8 >= z[0] && x + 8 <= z[2] && y - 8 >= z[1] && y + 8 <= z[3]);
     const rendu = vv => { const X = x => vv.x + x * wi * vv.s, Y = y => vv.y + y * hi * vv.s;
       let L = [];
-      if (rep && carteJ) {
+      if (carteJ) {   // la ville choisie reste toujours affichée ; les autres villes suivies seulement si on active « Villes »
         if (V && F && F.etat !== 'hors') L.push({ ma: 1, x: X(fx(V.lo)), y: Y(fy(V.la)), n: nivMa, t: `${V.n}${ok(nivMa) ? ` · ${niv(nivMa).nom}` : ''}`, c: V.n });
-        const ordre = VI.filter(x => ok(x.x) && ok(x.y) && !(V && x.nom === V.n)).sort((a, b) => (a.rang || 2) - (b.rang || 2) || (b.fr !== false) - (a.fr !== false));
-        ordre.forEach(x => L.push({ x: X(x.x), y: Y(x.y), n: nivV(x), t: `${x.nom}${ok(nivV(x)) ? ` · ${niv(nivV(x)).nom}` : ''}`, c: x.nom }));
+        if (rep) { const ordre = VI.filter(x => ok(x.x) && ok(x.y) && !(V && x.nom === V.n)).sort((a, b) => (a.rang || 2) - (b.rang || 2) || (b.fr !== false) - (a.fr !== false));
+        ordre.forEach(x => L.push({ x: X(x.x), y: Y(x.y), n: nivV(x), t: `${x.nom}${ok(nivV(x)) ? ` · ${niv(nivV(x)).nom}` : ''}`, c: x.nom })); }
         // points : dans la place libre, pas trop serrés (la ville choisie passe toujours)
         const vus = []; L = L.filter(l => { if (!dansLibre(l.x, l.y)) return false; if (!l.ma && vus.some(p => Math.hypot(p.x - l.x, p.y - l.y) < 15)) return false; vus.push(l); l.vis = 1; return true; });
       }
@@ -329,13 +342,13 @@
       placeEti(L.filter(l => !l.ma), pris).forEach((o, l) => pl.set(l, o));
       return html`<div style="position:absolute;inset:0">${carteJ ? html`<img src=${url(carteJ.f)} alt=${`Carte de l’Europe du risque de pollens, ${P ? P.nom.toLowerCase() : 'toutes plantes'}, ${nomJ(jourSel.jour)}`} draggable="false" style=${`left:${vv.x.toFixed(1)}px;top:${vv.y.toFixed(1)}px;width:${(wi * vv.s).toFixed(1)}px;height:${(hi * vv.s).toFixed(1)}px`}/>` : null}
         ${L.map(l => { const q2 = pl.get(l), c2 = ok(l.n) ? niv(l.n).c : 'transparent'; return html`<span class=${'po3-mk' + (l.ma ? ' po3-ma' : '')} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}><i style=${`background:${c2}`}></i>${q2 && html`<span style=${posE(q2.c)}>${q2.court ? l.c : l.t}</span>`}</span>`; })}</div>`; };
-    const btRep = html`<button type="button" class="po3-ob" aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères' : 'Afficher les repères'} aria-pressed=${!rep} onClick=${() => setRep(!rep)}>${LI(rep ? '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' : '<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.900 8.300 2 12 2 12s3.6 7 10 7a9.700 9.700 0 0 0 5.400-1.600M9.900 9.900a3 3 0 0 0 4.200 4.200"/>', 18)}</button>`;
+    const btRep = html`<button type="button" class="po3-ens po3-rep" role="switch" aria-checked=${rep} title=${rep ? 'Masquer les villes' : 'Afficher les villes suivies et leur niveau'} onClick=${() => setRep(!rep)}>${LI(rep ? '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' : '<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.900 8.300 2 12 2 12s3.6 7 10 7a9.700 9.700 0 0 0 5.400-1.600M9.900 9.900a3 3 0 0 0 4.200 4.200"/>', 16)}Villes</button>`;
     const chJ = (j, i) => html`<button type="button" aria-pressed=${i === dd} onClick=${() => setDi(i)}>${M1(nomJ(j.jour))}${!mob && i > 1 && html`<em>${dateC(j.jour)}</em>`}</button>`;
     const chP = k => html`<button type="button" aria-pressed=${k === 'toutes' ? !P : pk === k} onClick=${() => setPk(k)}>${k === 'toutes' ? 'Toutes les plantes' : PL[k].nom}</button>`;
     const joursOk = JOURS.filter(j => j.prevu !== false);
     const swD = html`<div class="po3-sw" role="group" aria-label="Jour">${joursOk.map((j, i) => chJ(j, i))}</div>`, swP = html`<div class="po3-sw" role="group" aria-label="Plante">${['toutes', ...ks].map(chP)}</div>`;
     const ruban = html`<div class="po3-sw" role="group" aria-label="Jour et plante">${joursOk.map((j, i) => chJ(j, i))}<span class="po3-sep" aria-hidden="true"></span>${['toutes', ...ks].map(chP)}</div>`;
-    const carte = html`<${Geste} key=${'p' + Hm + Wv + (V ? V.id : '') + (F ? F.etat : '')} v0=${v0} borne=${bP} mob=${mob} outils=${outils} extra=${btRep} apres=${mob ? null : html`<span class="po3-dj">${swD}</span>`} rendu=${rendu}/>
+    const carte = html`<${Geste} key=${'p' + Hm + Wv + (V ? V.id : '') + (F ? F.etat : '') + (lib ? lib.join(',') : '')} v0=${v0} borne=${bP} mob=${mob} outils=${outils} extra=${btRep} apres=${mob ? null : html`<span class="po3-dj">${swD}</span>`} rendu=${rendu}/>
       ${!carteJ && html`<div class="po3-aw">${perime || !dispo ? 'Carte indisponible : la prévision du modèle européen n’est pas arrivée' : `Pas de carte pour ${jourSel ? nomJ(jourSel.jour) : 'ce jour'}`}</div>`}`;
     const titre = html`<div class="po3-ti"><h1>Pollens</h1><p>${mob ? `${pjs.j.slice(0, 3)}. ${pjs.d === 1 ? '1er' : pjs.d} ${MOIS[mois]}` : `Risque allergique en Europe, plante par plante · ${dateL(auj)}`}</p></div>`;
     // téléphone : la réponse tient en une ligne ; une alerte sur les données (retard, panne) garde toute sa place
@@ -371,11 +384,11 @@
     const band = html`<div class="po3-sb"><span>${!carteJ ? html`Carte : <b>indisponible</b>` : P ? html`Carte : <b>${P.nom}</b>` : html`Carte : <b>toutes les plantes</b> (la plus forte en chaque lieu)`}${carteJ && jourSel ? ` · ${nomJ(jourSel.jour)}` : ''}</span><span class="po3-sbl">${legNiv}</span></div>`;
     const legM = html`<p class="po3-lgm"><span class="po3-lgc">${legNiv}</span>Sur la carte : ${P ? P.nom.toLowerCase() : 'la plante la plus forte en chaque lieu'}, ${jourSel ? nomJ(jourSel.jour) : ''} · points : villes suivies (couleur = niveau)${V && F && F.etat !== 'hors' ? ' · point cerclé : ta ville' : ''}.</p>`;
     const haut = mob ? html`<section class="po3 po3-m" style="margin-top:-16px">
-        <div class="po3-map" style=${`height:${Hm}px${carteJ ? '' : ';background:#0D1B2E'}`}>${carte}<div class="po3-gr"></div><div class="po3-top">${titre}${verdict}</div>
+        <div class="po3-map" ref=${refMap} style=${`height:${Hm}px${carteJ ? '' : ';background:#0D1B2E'}`}>${carte}<div class="po3-gr"></div><div class="po3-top">${titre}${verdict}</div>
           <div class="po3-bas" style=${`bottom:${TIROIR + 10}px`}>${ruban}</div></div>
         <div class="po3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${legM}</div></section>`
       : html`<section class="po3 po3-d" style="margin-top:-22px">
-        <div class="po3-map" style=${`height:${Hm}px${carteJ ? '' : ';background:#0D1B2E'}`}>${carte}<div class="po3-gr"></div>
+        <div class="po3-map" ref=${refMap} style=${`height:${Hm}px${carteJ ? '' : ';background:#0D1B2E'}`}>${carte}<div class="po3-gr"></div>
           <div class="po3-top">${titre}${verdict}${swP}</div>
           <aside class="po3-pn">${fiche}</aside>${band}</div></section>`;
 
