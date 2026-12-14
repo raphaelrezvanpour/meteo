@@ -647,7 +647,7 @@ try:
             'obs': obs3, 'prev': prev3,
             'note': (CE_SOIR or {}).get('note_kp') or (f'Le Kp mesuré en ce moment ({kp_affiche(KP_NOW)}) dépasse le maximum prévu pour les 3 prochains jours ({kp_affiche(max_prev)}).'
                      if KP_NOW is not None and max_prev is not None and KP_NOW > max_prev + .1 else None),
-            'explication': 'L’indice Kp mesure l’agitation du champ magnétique de la Terre toutes les 3 heures, de 0 (calme plat) à 9 (tempête extrême). À partir de 5, on parle de tempête magnétique ; vers 7, des aurores peuvent se montrer dans le nord de la France.'}
+            'explication': 'L’indice Kp mesure l’agitation du champ magnétique de la Terre toutes les 3 heures, de 0 (calme plat) à 9 (tempête extrême). À partir de 5, on parle de tempête magnétique. Il suffit d’un Kp de 4 environ pour voir des aurores à Québec, de 6 ou 7 en Belgique et dans le nord de la France.'}
 except Exception as e: log('Kp :', e); traceback.print_exc()
 
 ECH_J = None
@@ -671,33 +671,62 @@ erupX24 = [e for e in erup24 if e['classe'][0] == 'X']
 gprev = max([j['G'] for j in (ECH_J or {}).get('jours', [])] + [0])
 alerte_g = next((a for a in (ALERTES or []) if 'Tempête magnétique G' in a['titre'] and a['type'] in ('veille', 'avertissement')), None)
 choc = next((a for a in (ALERTES or []) if a['titre'].startswith('Choc dans') and NOW - t_utc(a['t']) < dt.timedelta(hours=12)), None)
-best = max((CE_SOIR or {}).get('regions', []), key=lambda r: r['chance'] or 0, default=None)
+# où une aurore peut se voir dans les 24 h : même méthode que la page (site/pages/aurores.js) — latitude magnétique du dipôle (pôle 80,9° N 72,8° O, WDC Kyoto),
+# bord de l'ovale selon le Kp (table NOAA), visible bas sur l'horizon quand l'ovale passe à 3° au nord ; lieux de la francophonie
+POLE_G = (80.9, -72.8); BORD_KP = [66.5, 64.5, 62.4, 60.4, 58.3, 56.3, 54.2, 52.2, 50.1, 48.1]
+def kp_requis(la, lo):
+    s_ = math.sin(math.radians(la)) * math.sin(math.radians(POLE_G[0])) + math.cos(math.radians(la)) * math.cos(math.radians(POLE_G[0])) * math.cos(math.radians(lo - POLE_G[1]))
+    c = abs(math.degrees(math.asin(max(-1, min(1, s_))))) + 3
+    if c >= BORD_KP[0]: return 0.0
+    if c < BORD_KP[9]: return 9.5
+    for i in range(9):
+        if c >= BORD_KP[i + 1]: return round((i + (BORD_KP[i] - c) / (BORD_KP[i] - BORD_KP[i + 1])) * 3) / 3
+LIEUX_F = [('Sept-Îles', 50.21, -66.38, 'jusqu’à la Côte-Nord', 'am'), ('Saguenay', 48.43, -71.07, 'jusqu’au Saguenay', 'am'), ('Québec', 46.81, -71.21, 'jusqu’à Québec', 'am'),
+           ('Montréal', 45.50, -73.57, 'jusqu’à Montréal', 'am'), ('Bruxelles', 50.85, 4.35, 'jusqu’en Belgique', 'eu'), ('Paris', 48.86, 2.35, 'jusqu’à Paris', 'eu'),
+           ('Strasbourg', 48.57, 7.75, 'jusqu’en Alsace', 'eu'), ('Genève', 46.20, 6.15, 'jusqu’en Suisse', 'eu'), ('Lyon', 45.76, 4.84, 'jusqu’à Lyon', 'eu'), ('Marseille', 43.30, 5.37, 'jusqu’au sud de la France', 'eu')]
+K24 = max([kp for t, kp, _ in KP_PREV if NOW - dt.timedelta(hours=3) <= t < NOW + dt.timedelta(hours=24)] + ([KP_NOW] if KP_NOW is not None else []), default=None)
+def jusqua(g):
+    """le lieu le plus au sud (le plus exigeant) atteint dans les 24 h, pour un groupe (am : Amérique, eu : Europe)"""
+    if K24 is None: return None
+    L = [l for l in LIEUX_F if l[4] == g and kp_requis(l[1], l[2]) <= K24 + 1e-6]
+    return max(L, key=lambda l: kp_requis(l[1], l[2])) if L else None
+AM, EU = jusqua('am'), jusqua('eu')
+def ou_phrase():
+    if K24 is None: return ''
+    if EU: return f'Avec un Kp prévu jusqu’à {kp_affiche(K24)} dans les 24 heures, une aurore peut se voir bas sur l’horizon nord {EU[3]}, et dans tout le Québec, si le ciel est dégagé.'
+    if AM: return f'Avec un Kp prévu jusqu’à {kp_affiche(K24)} dans les 24 heures, une aurore peut se voir bas sur l’horizon nord {AM[3]}, loin des lumières ; pas en Europe, où il faudrait un Kp de {kp_affiche(kp_requis(50.85, 4.35))} au moins (Belgique, nord de la France).'
+    return f'Le champ magnétique de la Terre reste {kp_txt(K24)} (Kp {kp_affiche(K24)} au plus dans les 24 heures) : les aurores restent près des pôles, en Laponie, en Islande ou au Nunavik.'
+OU_TXT = ou_phrase()
 
 titre = texte = None; note = None
 g_now = KP_J['g'] if KP_J else 0
 try:
-    if best and (best['chance'] or 0) >= 3:
-        titre = f'Aurores possibles en France {nuit_txt}'
-        texte = CE_SOIR['phrase']
+    if EU:
+        titre = f'Aurores possibles {EU[3]} {nuit_txt}'
+        texte = OU_TXT
     elif g_now >= 3 or (max24 or 0) >= 6.67:
         titre = f'Tempête magnétique {G_TXT[g_de_kp(max(max24 or 0, KP_NOW or 0))]} en cours'
-        texte = f'L’indice Kp a atteint {kp_affiche(max24)} ces dernières 24 heures. ' + (CE_SOIR['phrase'] if CE_SOIR else '')
+        texte = f'L’indice Kp a atteint {kp_affiche(max24)} ces dernières 24 heures. ' + OU_TXT
     elif erupX24:
         e = erupX24[0]; titre = f'Puissante éruption sur le Soleil ({e["classe"]})'
-        texte = f'Une éruption de classe {e["classe"]} a eu lieu {e["jour"]} vers {e["heure"]}. Si elle a projeté de la matière vers la Terre, une tempête magnétique pourrait suivre dans 1 à 3 jours.'
+        texte = f'Une éruption de classe {e["classe"]} a eu lieu {e["jour"]} vers {e["heure"]} (heure de Paris). Si elle a projeté de la matière vers la Terre, une tempête magnétique pourrait suivre dans 1 à 3 jours.'
     elif gprev >= 1 or alerte_g:
         jg = next((j for j in ECH_J['jours'] if j['G'] == gprev), None) if ECH_J else None
         titre = f'Tempête magnétique {G_TXT[max(gprev, 1)]} attendue' + (f' {jg["jour_txt"]}' if jg and jg.get('jour_txt') else '')
-        texte = 'La NOAA annonce une agitation du champ magnétique. ' + (CE_SOIR['phrase'] if CE_SOIR else '')
+        texte = 'La NOAA annonce une agitation du champ magnétique. ' + OU_TXT
+    elif AM and kp_requis(AM[1], AM[2]) >= 3:
+        titre = f'Aurores possibles {AM[3]} {nuit_txt}'
+        texte = OU_TXT
     elif (max24 or 0) >= 4.67:
         titre = 'Petite tempête magnétique ces dernières heures'
-        texte = f'L’indice Kp est monté jusqu’à {kp_affiche(max24)}. Des aurores ont dansé au-dessus de la Scandinavie et du Canada, trop au nord pour la France.'
+        texte = f'L’indice Kp est monté jusqu’à {kp_affiche(max24)}. Des aurores ont dansé au-dessus de la Scandinavie et du Canada. ' + OU_TXT
     elif erup24:
         e = erup24[0]; titre = f'Le Soleil s’agite : éruption {e["force"]} ({e["classe"]})'
-        texte = f'Une éruption de classe {e["classe"]} a eu lieu {e["jour"]} vers {e["heure"]}. Pas de tempête annoncée pour l’instant. ' + (CE_SOIR['phrase'] or '' if CE_SOIR else '')
+        texte = f'Une éruption de classe {e["classe"]} a eu lieu {e["jour"]} vers {e["heure"]} (heure de Paris). Pas de tempête annoncée pour l’instant. ' + OU_TXT
     elif KP_NOW is not None:
-        titre = 'Calme sur le Soleil, pas d’aurore en vue en France'
-        texte = (CE_SOIR or {}).get('phrase') or f'Le champ magnétique de la Terre est {kp_txt(KP_NOW)} (Kp {kp_affiche(KP_NOW)}).'
+        titre = 'Activité calme : aurores seulement près des pôles'
+        texte = OU_TXT or f'Le champ magnétique de la Terre est {kp_txt(KP_NOW)} (Kp {kp_affiche(KP_NOW)}).'
+    log('une :', titre, '| Kp 24 h', K24, '| Amérique', AM and AM[0], '| Europe', EU and EU[0])
     # la note jaune de la carte : là où l'ovale descend le plus bas côté Europe, ou sur la France
     if OVA and 'nord' in CARTES:
         if BORD_EUROPE is not None and BORD_EUROPE < 62:

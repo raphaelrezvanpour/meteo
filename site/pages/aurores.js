@@ -1,6 +1,6 @@
 // Page Aurores et tempêtes solaires (#aurores), disposition B comme Cyclones : grande carte de l'ovale (NOAA OVATION) qu'on déplace et qu'on zoome,
 // titre et réponse en une ligne posés dessus, fiche à droite (tiroir sur mobile), puis des sections : la nuit dans la francophonie, l'indice Kp, l'année, le Soleil, le vent solaire, le cycle
-// Données : d/aurores/jour.json (outils/aurores.py : NOAA SWPC, NASA CCMC DONKI, GFZ Potsdam) ; nuages de la nuit : d/ciel/jour.json (prévisions Météo-France du site, villes de France)
+// Données : d/aurores/jour.json (outils/aurores.py : NOAA SWPC, NASA CCMC DONKI, GFZ Potsdam) ; nuages de la nuit : d/ciel/jour.json (page Ciel de nuit, villes de France ; « — » si absent ou dans un autre format)
 (window.EMB_PAGES = window.EMB_PAGES || {}).aurores = E => {
   const { html, useState, useEffect, useRef, NB, fr, cl, MAJ, paris, useMob, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, stOrd } = E;
   const ok = v => v != null && isFinite(v);
@@ -165,7 +165,7 @@
   // double toucher ou double clic : zoom ×2 à cet endroit
   const PINCE = 'emb-au-pince';   // déjà zoomé une fois : l'aide « Pincez pour zoomer » ne revient plus
   const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
-  function Geste({ v0, borne, mob, rendu, outils }) {
+  function Geste({ v0, borne, mob, rendu, outils, extra }) {
     const [v, setV] = useState(() => borne(v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
     const pose = (n, net) => { const b = borne(n), g = G.current; vr.current = b; if (net) { cancelAnimationFrame(g.raf); g.raf = 0; setV(b); return; } if (!g.raf) g.raf = requestAnimationFrame(() => { g.raf = 0; setV(vr.current); }); };
     const zoomA = (f, px, py, net) => { const a = vr.current, s = borne({ ...a, s: a.s * f }).s; pose({ s, x: px - (px - a.x) * s / a.s, y: py - (py - a.y) * s / a.s }, net); };
@@ -198,7 +198,7 @@
     const r0 = () => { const r = el.current.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
     const bt = (lab, d, f) => html`<button type="button" class="au3-ob" aria-label=${lab} title=${lab} onClick=${f}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d=${d}/></svg></button>`;
     return html`<div class="au3-ge" ref=${el} style=${`touch-action:${zoome ? 'none' : 'pan-y'}`} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onLostPointerCapture=${up}>${rendu(v)}</div>
-      <div class="au3-ou" style=${outils}>${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
+      <div class="au3-ou" style=${outils}>${extra}${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
         ${libre ? html`<button type="button" class="au3-ens" onClick=${() => pose(v0, true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vue d’ensemble</button>`
           : mob && !deja && html`<span class="au3-ai">Pincez pour zoomer</span>`}</div>
       ${aide && html`<div class="au3-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
@@ -285,8 +285,12 @@
     return html`<${StCarte} key=${'anim' + id} src=${url(im.f)} ratio=${1} mob=${mob} maxH=${520} titre=${`L’ovale des aurores, pôle ${sud ? 'Sud' : 'Nord'}, ces dernières heures`} alt=${`Ovale des aurores, pôle ${sud ? 'Sud' : 'Nord'}, ${hm(im.t).txt}`}
       noms=${[]} points=${[]} leg=${html`<${Leg}/>`} anim=${{ n: na, i: ia, setI, lab: k => { const q = hm(ims[k].t); return `${q.txt} · ${q.j3} ${q.d}`; }, auto: 0 }}/>`; }
 
+  // repères posés sur la carte (points, noms, pointillé de limite) : affichés par défaut, choix mémorisé
+  const REP = 'emb-au-reperes', repLu = () => { try { return localStorage.getItem(REP) !== '0'; } catch (e) { return true; } };
+
   return function Aurores() {
-    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [CI, setCI] = useState(null), [hemi, setHemi] = useState(null), [, tic] = useState(0);
+    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [CI, setCI] = useState(null), [hemi, setHemi] = useState(null), [, tic] = useState(0), [rep, setRep0] = useState(repLu);
+    const setRep = v => { setRep0(v); try { localStorage.setItem(REP, v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     useEffect(() => { css(); const t0 = document.title; document.title = 'Aurores et tempêtes solaires · Embellie'; document.body.classList.add('ocean');
       E.charge('aurores').then(setJ).catch(e => { console.warn(e); setErr(true); }); E.charge('ciel').then(setCI).catch(() => setCI(false));
       const f = () => tic(x => x + 1); addEventListener('resize', f);
@@ -310,8 +314,14 @@
     const k24 = kpEntre(now - 36e5, now + 24 * 36e5);
 
     // ---------- évaluation d'un lieu pour la nuit à venir ----------
-    const nuagesDe = (la, lo) => { if (!CI || !(CI.nuages || {}).disponible || CI.date !== J.date) return null;
-      let b = null; (CI.villes || []).forEach(v => { if (!ok(v.la) || !ok(v.lo) || !ok(v.nuages)) return; const d = dist(la, lo, v.la, v.lo); if (d < 30 && (!b || d < b.d)) b = { d, n: v.nuages, txt: v.verdict || ciel(v.nuages), nom: v.nom }; }); return b; };
+    // nuages de la nuit : fichier de la page Ciel de nuit (d/ciel/jour.json, villes[] : nom, la, lo, nuages en %, verdict) ; tout format inattendu → « — », sans erreur
+    const CIv = (() => { try { if (!CI || typeof CI !== 'object' || (CI.nuages && CI.nuages.disponible === false) || !Array.isArray(CI.villes)) return null;
+      if (CI.date && J.date && CI.date !== J.date) return null;   // pas la même nuit
+      if (CI.maj && now - Date.parse(CI.maj) > 30 * 36e5) return null;   // trop ancien
+      const V = CI.villes.filter(v => v && ok(+v.la) && ok(+v.lo) && ok(+v.nuages) && +v.nuages >= 0 && +v.nuages <= 100); return V.length ? V : null; } catch (e) { return null; } })();
+    const srcN = (() => { try { const t = String((CI && CI.nuages && CI.nuages.source) || (CI && CI.sources) || ''); return /open-meteo/i.test(t) ? 'Open-Meteo' : /m[ée]t[ée]o-france/i.test(t) ? 'Météo-France' : ''; } catch (e) { return ''; } })();
+    const nuagesDe = (la, lo) => { if (!CIv) return null; let b = null;
+      CIv.forEach(v => { const d = dist(la, lo, +v.la, +v.lo); if (d < 30 && (!b || d < b.d)) { const n = Math.round(+v.nuages); b = { d, n, txt: typeof v.verdict === 'string' && v.verdict ? v.verdict : ciel(n), nom: typeof v.nom === 'string' ? v.nom : '' }; } }); return b; };
     // Kp nécessaire arrondi au tiers (notation de la NOAA : 4−, 4, 4+) : on compare ce qu'on affiche
     const evalue = (p, avecNuages) => { const r0 = kpRequis(p.la, p.lo), req = r0 > 9 ? 9.5 : Math.round(r0 * 3) / 3, mag = latMag(p.la, p.lo), w = nuitDe(p.la, p.lo, now), f = fuseau(p.tz, p.lo);
       const kn = w && kpOk ? kpEntre(w.deb, w.fin) : null, kmax = kn ? kn.max : null;
@@ -368,7 +378,9 @@
       let dl = ''; ligneV.forEach((q, k) => { if (!q.dans) return; const [x, y] = pt(...fracPole(sud, q.la, q.lo)); dl += `${k && ligneV[k - 1].dans ? 'L' : 'M'}${f1(x)} ${f1(y)}`; });
       const zone = { W: Wv - (mob ? 0 : droiteT), haut: mg[0] + 2, bas: Hm - mg[2] - 2 }, dedans = (x, y) => x > -4 && x < zone.W + 4 && y > zone.haut - 6 && y < zone.bas + 6;
       // la place des boutons de zoom (et « Vue d'ensemble ») : aucune étiquette dessous
-      const L = [mob ? { x: Wv - 12 - 75, y: zone.bas - 10, w: 150, h: 34, t: '', ancre: 'middle', p: 100, k: 'o' } : { x: (Wv > 1288 ? (Wv - 1240) / 2 : 24) - 6, y: Hm - 70, w: 250, h: 48, t: '', ancre: 'start', p: 100, k: 'o' }];   // la boîte d'un repère va de y − 0,85 h à y + 0,25 h
+      const img = P && html`<img src=${url(P.carte_hd || P.carte)} alt=${`Ovale des aurores au-dessus du pôle ${sud ? 'Sud' : 'Nord'} prévu par la NOAA`} draggable="false" style=${`left:${f1(X0)}px;top:${f1(Y0)}px;width:${f1(S)}px;height:${f1(S)}px`}/>`;
+      if (!rep) return html`<div class="au3-ws">${img}</div>`;
+      const L = [mob ? { x: Wv - 12 - 100, y: zone.bas - 10, w: 200, h: 34, t: '', ancre: 'middle', p: 100, k: 'o' } : { x: (Wv > 1288 ? (Wv - 1240) / 2 : 24) - 6, y: Hm - 70, w: 300, h: 48, t: '', ancre: 'start', p: 100, k: 'o' }];   // la boîte d'un repère va de y − 0,85 h à y + 0,25 h
       const vp = villeP && pt(...villeP);
       if (vp && dedans(...vp)) { L.push({ x: vp[0], y: vp[1] + 5, w: 18, h: 18, t: '', ancre: 'middle', p: 99, k: 'o' }); L.push({ x: vp[0] + 13, y: vp[1] + 5, t: VI.nom, f: 14, ancre: 'start', p: 50, dys: [0, -16, 18, -32], k: 'v' }); }
       reperes.forEach(r => { const [x, y] = pt(r.fx, r.fy); if (!dedans(x, y)) return; if (r.type === 'ref') L.push({ x, y: y + 4, w: 10, h: 10, t: '', ancre: 'middle', p: 90, k: 'o' });
@@ -381,7 +393,7 @@
       // le nom de la ville n'a pas trouvé de place à droite de son point : on l'essaie à gauche
       if (vp && dedans(...vp) && !eti.some(l => l.k === 'v')) eti = E.sansChevauchement(L.map(l => l.k === 'v' ? { ...l, x: vp[0] - 13, ancre: 'end' } : l), zone);
       eti = eti.filter(l => l.k !== 'o');
-      return html`<div class="au3-ws">${P && html`<img src=${url(P.carte_hd || P.carte)} alt=${`Ovale des aurores au-dessus du pôle ${sud ? 'Sud' : 'Nord'} prévu par la NOAA`} draggable="false" style=${`left:${f1(X0)}px;top:${f1(Y0)}px;width:${f1(S)}px;height:${f1(S)}px`}/>`}
+      return html`<div class="au3-ws">${img}
         <svg width=${Wv} height=${Hm} viewBox=${`0 0 ${Wv} ${Hm}`} aria-hidden="true">
           ${dl && html`<path d=${dl} fill="none" stroke="#FFD23F" stroke-width=${mob ? 1.8 : 2} stroke-dasharray="6 5" stroke-opacity=".95"/>`}
           ${reperes.filter(r => r.type === 'ref').map(r => { const [x, y] = pt(r.fx, r.fy); return dedans(x, y) && html`<circle cx=${f1(x)} cy=${f1(y)} r="3.5" fill="#fff" stroke="#0A1428" stroke-width="1.5"/>`; })}
@@ -389,7 +401,9 @@
           ${eti.map(l => html`<text x=${f1(l.x)} y=${f1(l.y)} text-anchor=${l.ancre} font-size=${l.f} font-weight=${l.k === 'v' ? 700 : l.k === 'r' ? 600 : 500} fill=${l.k === 'l' ? '#FFE48A' : l.k === 'n' ? '#C8D2E2' : '#fff'} paint-order="stroke" stroke="#0A1428" stroke-width=${l.k === 'v' ? 4 : 3} stroke-linejoin="round" font-family="Geist,system-ui,sans-serif">${l.t}</text>`)}
         </svg></div>`; };
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:68px`;
-    const carte = P ? html`<${Geste} key=${id + Hm + Wv + D} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu}/>`
+    const labRep = rep ? 'Masquer les repères' : 'Afficher les repères';
+    const btRep = html`<button type="button" class="au3-ob" aria-pressed=${!rep} aria-label=${labRep} title=${labRep} onClick=${() => setRep(!rep)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.700 9.700 0 0 0 5.400-1.600M9.900 9.900a3 3 0 0 0 4.200 4.200"/>`}</svg></button>`;
+    const carte = P ? html`<${Geste} key=${id + Hm + Wv + D} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${btRep}/>`
       : html`<div class="au3-aw" style=${`pointer-events:auto;left:${Math.round(zW / 2)}px`}>Carte de l’ovale indisponible : la NOAA n’a pas répondu${enPanne('ovation') ? '' : ' à temps'}. Nouvel essai dans l’heure.</div>`;
     const sw = ids.length > 1 && html`<div class="au3-sw" role="group" aria-label="Choisir le pôle">${ids.map(k => html`<button type="button" aria-pressed=${k === id} onClick=${() => setHemi(k)}>Pôle ${k === 'nord' ? 'Nord' : 'Sud'}${ok(CA[k].p_max) && html`<em>${CA[k].p_max}${NB}% au plus</em>`}</button>`)}</div>`;
     const pj = paris(Date.parse(J.date + 'T12:00:00Z'));
@@ -415,7 +429,7 @@
         <div class="au3-big"><dt>Kp prévu ${quand(m)}</dt><dd style=${ok(m.kmax) ? `color:${kpTxt(m.kmax)}` : ''}>${ok(m.kmax) ? kpAff(m.kmax) : '—'}<small>au plus fort (NOAA)</small></dd></div>
         <div><dt>Nuit noire</dt><dd>${nuitTxt(m)}</dd></div>
         <div><dt>Meilleur moment</dt><dd>${m.best && m.ch0 > 0 ? `${hh(m.f, m.best.a)} → ${hh(m.f, m.best.b)}` : '—'}</dd></div>
-        <div style="grid-column:1/-1"><dt>Nuages cette nuit</dt><dd>${m.nu ? `${m.nu.n}${NB}% · ${m.nu.txt}` : '—'}<small>${m.nu ? `prévision Météo-France du site${m.nu.nom !== m.nom ? ` pour ${m.nu.nom}` : ''}` : CI === false || (CI && !(CI.nuages || {}).disponible) ? 'prévision des nuages indisponible' : 'pas de prévision des nuages d’Embellie pour ce lieu'}</small></dd></div></dl>
+        <div style="grid-column:1/-1"><dt>Nuages cette nuit</dt><dd>${m.nu ? `${m.nu.n}${NB}% · ${m.nu.txt}` : '—'}<small>${m.nu ? `prévision${srcN ? ' ' + srcN : ''} de la page Ciel de nuit${m.nu.nom && m.nu.nom !== m.nom ? ` pour ${m.nu.nom}` : ''}` : !CIv ? 'prévision des nuages indisponible' : 'pas de prévision des nuages d’Embellie pour ce lieu'}</small></dd></div></dl>
       <p class="au3-src">Kp nécessaire et chance : estimation d’Embellie d’après la latitude magnétique du lieu et le Kp prévu par la NOAA (voir « Comprendre »). Regardez vers ${m.la >= 0 ? 'le nord' : 'le sud'}, loin des lumières : une aurore faible se voit souvent mieux en photo.</p></div>`;
     const Sans = () => { const L5 = ['Québec', 'Montréal', 'Bruxelles', 'Paris', 'Genève'].map(n => REFV.find(p => p.nom === n)).filter(Boolean);
       return html`<div class="au3-fi"><p class="au3-lab">Cette nuit, d’où peut-on la voir ?</p>
@@ -434,12 +448,12 @@
       ${alertes.length > 0 && html`<p class="au3-lab" style="margin-top:4px">Derniers messages de la NOAA</p><ul class="au3-al">${alertes.map(a => html`<li>${a.titre}<span>${MAJ(a.type)} · ${(q => `${q.j3} ${q.d} à ${q.txt}`)(hm(Date.parse(a.t)))}</span></li>`)}</ul>`}
       ${enPanne('alertes') && html`<p class="au3-src">Messages de la NOAA indisponibles.</p>`}</div>`;
     const fiche = html`${moi ? html`<${Ville} m=${moi}/>` : html`<${Sans}/>`}<${Moment}/><div style="height:16px"></div>`;
-    const band = html`<div class="au3-sb"><span>Ovale NOAA prévu pour <b>${tOva ? `${tOva.txt}, ${tOva.j3} ${tOva.d}` : '—'}</b>${tzTxt}</span>${ok(K.max24) && kpOk && html`<span>Kp au plus fort sur 24 h : <b>${kpAff(K.max24)}</b></span>`}<${Leg} ligne=${mV != null}/></div>`;
+    const band = html`<div class="au3-sb"><span>Ovale NOAA prévu pour <b>${tOva ? `${tOva.txt}, ${tOva.j3} ${tOva.d}` : '—'}</b>${tzTxt}</span>${ok(K.max24) && kpOk && html`<span>Kp au plus fort sur 24 h : <b>${kpAff(K.max24)}</b></span>`}<${Leg} ligne=${mV != null && rep}/></div>`;
 
     const haut = mob ? html`<section class="au3 au3-m" style="margin-top:-16px">
         <div class="au3-map" style=${`height:${Hm}px`}>${carte}<div class="au3-gr"></div><div class="au3-top">${titre}${ligne1}</div>
           ${sw && html`<div class="au3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div>`}</div>
-        <div class="au3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}<div class="au3-lgm"><${Leg} ligne=${mV != null}/>${tOva && html`<p style="margin:6px 0 0">Ovale prévu par la NOAA pour ${tOva.txt}${tzTxt}. Déplacez et zoomez la carte avec les doigts.</p>`}</div></div></section>`
+        <div class="au3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}<div class="au3-lgm"><${Leg} ligne=${mV != null && rep}/>${tOva && html`<p style="margin:6px 0 0">Ovale prévu par la NOAA pour ${tOva.txt}${tzTxt}. Déplacez et zoomez la carte avec les doigts.</p>`}</div></div></section>`
       : html`<section class="au3 au3-d" style="margin-top:-22px"><div class="au3-map" style=${`height:${Hm}px`}>${carte}<div class="au3-gr"></div>
           <div class="au3-top">${titre}${ligne1}${sw}</div><aside class="au3-pn">${fiche}</aside>${band}</div></section>`;
 
@@ -448,7 +462,7 @@
     // la nuit dans la francophonie (et la ville choisie)
     const lieux = [...(moi && !REFV.some(p => dist(p.la, p.lo, moi.la, moi.lo) < 15) ? [{ ...moi, moi: true }] : []), ...REFV.map(p => moi && dist(p.la, p.lo, moi.la, moi.lo) < 15 ? { ...p, moi: true } : p)].sort((a, b) => a.req - b.req);
     const chP = p => p.ch == null ? '—' : html`<span class="au-ch" style=${`background:${CH_F[p.ch]};color:${CH_C[p.ch]}`}><i></i>${CHANCE[p.ch]}</span>`;
-    const blocNuit = html`<${StBloc} titre="Cette nuit dans la francophonie" sous=${`Kp nécessaire pour voir une aurore bas sur l’horizon, Kp prévu pendant la nuit noire de chaque lieu (heures locales) et chance estimée${CI && (CI.nuages || {}).disponible ? ' ; nuages : prévisions Météo-France du site, villes de France' : ''}`}>
+    const blocNuit = html`<${StBloc} titre="Cette nuit dans la francophonie" sous=${`Kp nécessaire pour voir une aurore bas sur l’horizon, Kp prévu pendant la nuit noire de chaque lieu (heures locales) et chance estimée${CIv ? ` ; nuages : prévisions${srcN ? ' ' + srcN : ''} de la page Ciel de nuit, villes de France` : ''}`}>
       ${!kpOk && indispo('Indice Kp prévu', 'la NOAA')}
       ${mob ? html`<${Fiches} max=${20} items=${lieux.map(p => ({ t: p.moi ? `${p.nom} (votre ville)` : p.nom, d: chP(p), v: [['Il faut', p.req === 0 ? 'tout Kp' : `Kp ${kpAff(p.req)}`], ['Prévu', ok(p.kmax) ? `Kp ${kpAff(p.kmax)}` : '—'], ['Nuit noire', nuitTxt(p)], p.nu && ['Nuages', `${p.nu.n}${NB}%`]] }))}/>`
         : html`<${StTab} tetes=${['Lieu', 'Kp nécessaire', 'Kp prévu la nuit', 'Chance', 'Nuit noire (heure locale)', 'Nuages']} lignes=${lieux.map(p => [p.moi ? html`<b>${p.nom}</b> <span style="color:#5B6680">· votre ville</span>` : p.nom, p.req === 0 ? 'tout Kp' : kpAff(p.req), ok(p.kmax) ? kpAff(p.kmax) : '—', chP(p), nuitTxt(p), p.nu ? `${p.nu.n}${NB}% · ${p.nu.txt}` : '—'])}/>`}
@@ -500,11 +514,11 @@
       K.explication && ['Qu’est-ce que l’indice Kp ?', K.explication.replace(/ ; vers 7, des aurores peuvent se montrer dans le nord de la France\./, '.')],
       ['Que montre la carte ?', 'Le modèle OVATION de la NOAA : la chance de voir une aurore juste au-dessus de sa tête, pour la demi-heure à venir. La zone éclairée par le Soleil est plus claire : on n’y voit pas d’aurore. Le pointillé jaune, calculé par Embellie, montre jusqu’où une aurore peut se voir bas sur l’horizon au plus fort de la nuit.'],
       ['Tempête magnétique, de particules, coupure radio : quelle différence ?', ['G', 'S', 'R'].every(k => EC[k] && EC[k].nom) ? ['G', 'S', 'R'].map(k => `${EC[k].nom} : ${EC[k].explication}.`).join(' ') : 'La NOAA classe la météo de l’espace en trois échelles de 1 à 5 : G pour les tempêtes magnétiques (celles qui font les aurores), S pour les tempêtes de particules, R pour les coupures radio.'],
-      ['Pourquoi les nuages comptent-ils ?', 'Les aurores brillent entre 100 et 300 km d’altitude, bien au-dessus des nuages : un ciel couvert les cache. La chance affichée tient compte des nuages prévus par Météo-France pour les villes de France ; ailleurs, vérifiez la prévision locale.'],
+      ['Pourquoi les nuages comptent-ils ?', 'Les aurores brillent entre 100 et 300 km d’altitude, bien au-dessus des nuages : un ciel couvert les cache. La chance affichée tient compte des nuages prévus pour les villes de France (ceux de la page Ciel de nuit) ; ailleurs, vérifiez la prévision locale.'],
       CY.phrase && ['Le cycle du Soleil', CY.phrase],
-      ['D’où viennent les données ?', `NOAA Space Weather Prediction Center : indice Kp observé et prévu, modèle OVATION, vent solaire, éruptions, échelles et messages ; NASA (CCMC, base DONKI) : éjections de matière et arrivée prévue ; GFZ Potsdam : indice Kp depuis 1932 ; Météo-France (prévisions du site) : nuages de la nuit. Pôle magnétique : World Data Center de Kyoto. Kp nécessaire et chance de voir une aurore : estimations d’Embellie.`]].filter(Boolean);
+      ['D’où viennent les données ?', `NOAA Space Weather Prediction Center : indice Kp observé et prévu, modèle OVATION, vent solaire, éruptions, échelles et messages ; NASA (CCMC, base DONKI) : éjections de matière et arrivée prévue ; GFZ Potsdam : indice Kp depuis 1932 ; page Ciel de nuit d’Embellie : nuages de la nuit (villes de France). Pôle magnétique : World Data Center de Kyoto. Kp nécessaire et chance de voir une aurore : estimations d’Embellie.`]].filter(Boolean);
 
-    const SRC = 'Indice Kp observé et prévu, modèle d’aurores OVATION, vent solaire, éruptions, échelles, messages et cycle solaire : NOAA Space Weather Prediction Center (domaine public). Éjections de masse coronale et arrivée prévue (modèle WSA-ENLIL) : NASA CCMC, base DONKI (domaine public). Historique de l’indice Kp depuis 1932 : GFZ Potsdam (Matzka et al., 2021, CC BY 4.0). Nuages de la nuit : prévisions Météo-France du site (villes de France). Pôle géomagnétique : World Data Center for Geomagnetism, Kyoto. Kp nécessaire, limite de visibilité et chance de voir une aurore : estimations d’Embellie.';
+    const SRC = 'Indice Kp observé et prévu, modèle d’aurores OVATION, vent solaire, éruptions, échelles, messages et cycle solaire : NOAA Space Weather Prediction Center (domaine public). Éjections de masse coronale et arrivée prévue (modèle WSA-ENLIL) : NASA CCMC, base DONKI (domaine public). Historique de l’indice Kp depuis 1932 : GFZ Potsdam (Matzka et al., 2021, CC BY 4.0). Nuages de la nuit : ceux de la page Ciel de nuit (villes de France). Pôle géomagnétique : World Data Center for Geomagnetism, Kyoto. Kp nécessaire, limite de visibilité et chance de voir une aurore : estimations d’Embellie.';
     return html`<main class="stp"><div class="st-in">${haut}
       ${blocNuit}${blocKp}${blocAn}${blocSoleil}${blocAl}${blocVent}${blocCycle}${blocAnim}
       <${StComp} q=${comp}/></div><footer class="oc-src">${SRC}</footer></main>`;
