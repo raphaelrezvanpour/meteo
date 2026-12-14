@@ -1,28 +1,34 @@
-"""Suivi des pollens en France : niveaux par ville et par plante, cartes, calendrier des saisons, textes du jour.
-Source : Open-Meteo Air Quality (modèle CAMS Europe, prévisions horaires sur 4 jours), sans clé.
-Sortie : dossier sortie_pollens/ (jour.json, cartes webp, cache/ avec l'historique qui s'accumule).
-Essai hors ligne : python outils/pollens.py --synthetique
+"""Suivi des pollens en Europe : niveaux par ville et par plante, cartes de l'Europe, grille pour la ville choisie, saison, calendrier, textes du jour.
+Source : Open-Meteo Air Quality (modèle CAMS Europe de Copernicus, prévisions horaires sur 4 jours), sans clé.
+Sortie : dossier sortie_pollens/ (jour.json, grille.json, cartes webp, cache/ avec l'historique qui s'accumule).
+Essai hors ligne : python outils/pollens.py --synthetique   (POLLENS_SAISON=hiver : tout à zéro, comme en décembre ; sinon printemps : bouleau, graminées…)
+Zone couverte : celle du modèle européen CAMS (l'Europe). Pas de prévision de pollens pour le Québec, l'Afrique (Maghreb compris, grisé
+sur les cartes), les Antilles, la Réunion… : la page le dit au lieu d'afficher « rien ».
 """
-import datetime as dt, json, math, os, sys, time
+import datetime as dt, json, math, os, sys, time, warnings
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.interpolate import griddata
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, binary_dilation
+from scipy.spatial import cKDTree
+warnings.simplefilter('ignore', category=RuntimeWarning)
 
 T0 = time.time()
 SYNTH = '--synthetique' in sys.argv
+SAISON_SYNTH = os.environ.get('POLLENS_SAISON', 'printemps')
 SORTIE = os.environ.get('POLLENS_SORTIE', 'sortie_pollens')
 CACHE = os.path.join(SORTIE, 'cache')
 os.makedirs(CACHE, exist_ok=True)
 def log(*a): print(f'[{time.time() - T0:6.1f} s]', *a, flush=True)
+def lit_json(f, d=None):
+    try: return json.load(open(f, encoding='utf-8'))
+    except Exception: return d
+def ecrit_json(f, o): json.dump(o, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
-NB = ' '
 MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
-def jm(d): return f'{d.day if d.day > 1 else "1er"} {MOIS[d.month - 1]}'
-def ent(v): return f'{int(round(v)):,}'.replace(',', NB)
 
-# ====================================================================== plantes mesurées par CAMS (Open-Meteo)
+# ====================================================================== plantes prévues par CAMS (Open-Meteo)
 # seuils en grains/m³ (moyenne de la journée) : nul < s[0] ≤ faible < s[1] ≤ moyen < s[2] ≤ élevé < s[3] ≤ très élevé
 # repères indicatifs inspirés des échelles européennes usuelles ; l'ambroisie et les graminées gênent dès quelques grains
 PLANTES = {
@@ -33,26 +39,29 @@ PLANTES = {
     'olivier':   dict(var='olive_pollen',   nom='Olivier',   art='l’olivier',    s=(1, 10, 50, 200), type='arbre',  allerg='moyen', couleur='#6E8B3D'),
     'ambroisie': dict(var='ragweed_pollen', nom='Ambroisie', art='l’ambroisie',  s=(1, 3, 10, 30),   type='herbe',  allerg='fort',  couleur='#C2452D'),
 }
+KP = list(PLANTES)
 NIVEAUX = ['nul', 'faible', 'moyen', 'élevé', 'très élevé']
 NIV_COUL = ['#E9E4D8', '#BFDDA0', '#F2D65C', '#F29A3E', '#D9452F']
+H_MIN = 18   # une journée n'a un niveau que si la source donne au moins 18 heures sur 24 (sinon : pas encore prévue, et non « nul »)
 
 def niveau(v, s):
-    if v is None or not np.isfinite(v) or v < s[0]: return 0
-    return 1 + sum(v >= x for x in s[1:])
+    if v is None or not np.isfinite(v): return None
+    if v < s[0]: return 0
+    return int(1 + sum(v >= x for x in s[1:]))
 def niveau_frac(v, s):
     """niveau continu (0 → 4) pour colorer les cartes en douceur, sur une échelle logarithmique entre les seuils"""
-    v = np.asarray(v, 'f8'); b = np.log10(np.array((s[0] * .5,) + tuple(s), 'f8')); x = np.log10(np.maximum(v, 1e-3))
-    return np.interp(x, b, [0, 1, 2, 3, 4])
+    v = np.asarray(v, 'f8'); b = np.log10(np.array((s[0] * .5,) + tuple(s), 'f8')); x = np.log10(np.maximum(np.nan_to_num(v, nan=0), 1e-3))
+    return np.where(np.isfinite(v), np.interp(x, b, [0, 1, 2, 3, 4]), np.nan)
 
-# ====================================================================== calendrier des saisons en France (repères indicatifs)
-# (nom, début (mois, jour), fin (mois, jour), pic (mois), où, allergisant, mesurée par la page)
+# ====================================================================== calendrier des saisons (repères usuels en Europe de l'Ouest : France, Belgique, Suisse)
+# (nom, début (mois, jour), fin (mois, jour), pic (mois), où, allergisant, prévue par le modèle)
 CALENDRIER = [
-    ('Cyprès', (1, 10), (4, 15), 2, 'surtout dans le Sud', 'fort', None),
+    ('Cyprès', (1, 10), (4, 15), 2, 'surtout autour de la Méditerranée', 'fort', None),
     ('Noisetier', (1, 20), (3, 15), 2, 'partout', 'moyen', None),
     ('Aulne', (1, 25), (3, 31), 2, 'partout', 'moyen', 'aulne'),
     ('Frêne', (2, 25), (4, 30), 3, 'partout', 'fort', None),
     ('Charme', (3, 1), (4, 30), 4, 'partout', 'fort', None),
-    ('Bouleau', (3, 15), (5, 15), 4, 'surtout au nord de la Loire et dans l’Est', 'fort', 'bouleau'),
+    ('Bouleau', (3, 15), (5, 15), 4, 'surtout dans le nord, l’est et en montagne', 'fort', 'bouleau'),
     ('Platane', (3, 25), (5, 10), 4, 'en ville', 'moyen', None),
     ('Chêne', (4, 1), (5, 31), 4, 'partout', 'moyen', None),
     ('Pariétaire', (3, 15), (10, 15), 6, 'surtout autour de la Méditerranée', 'fort', None),
@@ -61,10 +70,10 @@ CALENDRIER = [
     ('Plantain', (5, 1), (8, 31), 6, 'partout', 'moyen', None),
     ('Tilleul', (6, 1), (7, 20), 6, 'partout', 'faible', None),
     ('Armoise', (7, 10), (9, 20), 8, 'partout', 'moyen', 'armoise'),
-    ('Ambroisie', (8, 1), (10, 15), 8, 'surtout dans la vallée du Rhône et le Centre', 'fort', 'ambroisie'),
+    ('Ambroisie', (8, 1), (10, 15), 8, 'surtout vallée du Rhône, nord de l’Italie, Europe centrale', 'fort', 'ambroisie'),
 ]
 
-# ====================================================================== villes (même liste que le site)
+# ====================================================================== villes : celles du site (France), la francophonie d'Europe, et quelques repères européens
 NOMS = {'nantes': 'Nantes', 'paris': 'Paris', 'lyon': 'Lyon', 'brest': 'Brest', 'marseille': 'Marseille', 'rennes': 'Rennes', 'cherbourg': 'Cherbourg',
         'lille': 'Lille', 'strasbourg': 'Strasbourg', 'dijon': 'Dijon', 'limoges': 'Limoges', 'bordeaux': 'Bordeaux', 'toulouse': 'Toulouse', 'nice': 'Nice',
         'ajaccio': 'Ajaccio', 'angers': 'Angers', 'tours': 'Tours', 'le-mans': 'Le Mans', 'caen': 'Caen', 'rouen': 'Rouen', 'le-havre': 'Le Havre',
@@ -73,15 +82,31 @@ NOMS = {'nantes': 'Nantes', 'paris': 'Paris', 'lyon': 'Lyon', 'brest': 'Brest', 
         'grenoble': 'Grenoble', 'chambery': 'Chambéry', 'annecy': 'Annecy', 'valence': 'Valence', 'avignon': 'Avignon', 'nimes': 'Nîmes',
         'montpellier': 'Montpellier', 'perpignan': 'Perpignan', 'toulon': 'Toulon', 'pau': 'Pau', 'biarritz': 'Biarritz', 'vannes': 'Vannes',
         'quimper': 'Quimper', 'saint-malo': 'Saint-Malo', 'saint-nazaire': 'Saint-Nazaire', 'bastia': 'Bastia'}
-VILLES = [v for v in json.load(open('villes.json', encoding='utf-8'))]
-for v in VILLES: v['nom'] = NOMS.get(v['id'], v['id'].replace('-', ' ').title())
+# rang : 1 = grande ville (étiquette prioritaire sur la carte), 2 = moyenne, 3 = petite
+GRANDES = {'paris', 'lyon', 'marseille', 'toulouse', 'bordeaux', 'lille', 'nantes', 'strasbourg', 'nice', 'montpellier', 'rennes'}
+VILLES = [dict(id=v['id'], la=v['la'], lo=v['lo'], nom=NOMS.get(v['id'], v['id'].replace('-', ' ').title()), pays='France', fr=True, rang=1 if v['id'] in GRANDES else 2)
+          for v in json.load(open('villes.json', encoding='utf-8'))]
+for (i, n, la, lo, p, fr_, r) in [
+        ('bruxelles', 'Bruxelles', 50.85, 4.35, 'Belgique', True, 1), ('liege', 'Liège', 50.63, 5.57, 'Belgique', True, 2), ('namur', 'Namur', 50.47, 4.87, 'Belgique', True, 3),
+        ('charleroi', 'Charleroi', 50.41, 4.44, 'Belgique', True, 3), ('mons', 'Mons', 50.45, 3.95, 'Belgique', True, 3),
+        ('geneve', 'Genève', 46.20, 6.14, 'Suisse', True, 1), ('lausanne', 'Lausanne', 46.52, 6.63, 'Suisse', True, 2), ('neuchatel', 'Neuchâtel', 46.99, 6.93, 'Suisse', True, 3),
+        ('fribourg', 'Fribourg', 46.80, 7.15, 'Suisse', True, 3), ('sion', 'Sion', 46.23, 7.36, 'Suisse', True, 3),
+        ('luxembourg', 'Luxembourg', 49.61, 6.13, 'Luxembourg', True, 1), ('monaco', 'Monaco', 43.74, 7.42, 'Monaco', True, 3),
+        ('londres', 'Londres', 51.51, -0.13, 'Royaume-Uni', False, 1), ('amsterdam', 'Amsterdam', 52.37, 4.90, 'Pays-Bas', False, 1), ('berlin', 'Berlin', 52.52, 13.40, 'Allemagne', False, 1),
+        ('munich', 'Munich', 48.14, 11.58, 'Allemagne', False, 2), ('vienne', 'Vienne', 48.21, 16.37, 'Autriche', False, 1), ('prague', 'Prague', 50.08, 14.44, 'Tchéquie', False, 2),
+        ('varsovie', 'Varsovie', 52.23, 21.01, 'Pologne', False, 1), ('budapest', 'Budapest', 47.50, 19.04, 'Hongrie', False, 1), ('milan', 'Milan', 45.46, 9.19, 'Italie', False, 1),
+        ('rome', 'Rome', 41.90, 12.50, 'Italie', False, 1), ('madrid', 'Madrid', 40.42, -3.70, 'Espagne', False, 1), ('barcelone', 'Barcelone', 41.39, 2.17, 'Espagne', False, 1),
+        ('seville', 'Séville', 37.39, -5.98, 'Espagne', False, 2), ('lisbonne', 'Lisbonne', 38.72, -9.14, 'Portugal', False, 1), ('athenes', 'Athènes', 37.98, 23.73, 'Grèce', False, 1),
+        ('copenhague', 'Copenhague', 55.68, 12.57, 'Danemark', False, 1), ('stockholm', 'Stockholm', 59.33, 18.07, 'Suède', False, 1), ('dublin', 'Dublin', 53.35, -6.26, 'Irlande', False, 1),
+        ('bucarest', 'Bucarest', 44.43, 26.10, 'Roumanie', False, 1), ('belgrade', 'Belgrade', 44.79, 20.45, 'Serbie', False, 2), ('zurich', 'Zurich', 47.38, 8.54, 'Suisse', False, 2)]:
+    VILLES.append(dict(id=i, nom=n, la=la, lo=lo, pays=p, fr=fr_, rang=r))
 
-# ====================================================================== cadre des cartes : celui des autres cartes du site (Mercator)
-LON0, LON1, LAT_HAUT = -12.6, 9.9, 51.5
+# ====================================================================== cadre des cartes : l'Europe (Mercator), de l'Atlantique à la mer Noire
+LON0, LON1, LAT_HAUT, LAT_BAS0 = -11.0, 32.0, 62.0, 35.0
 def my(la): return np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
 def la_de_y(y): return np.degrees(2 * np.arctan(np.exp(np.radians(y))) - np.pi / 2)
-Y_HAUT = my(LAT_HAUT); Y_BAS = Y_HAUT - (LON1 - LON0) * 6250 / 10000
-LAT_BAS = float(la_de_y(Y_BAS))
+Y_HAUT, Y_BAS = float(my(LAT_HAUT)), float(my(LAT_BAS0))
+RATIO = (Y_HAUT - Y_BAS) / (LON1 - LON0)   # hauteur / largeur de l'image
 def xy(la, lo):   # fractions 0–1 de l'image
     return round((lo - LON0) / (LON1 - LON0), 4), round(float((Y_HAUT - my(la)) / (Y_HAUT - Y_BAS)), 4)
 
@@ -90,43 +115,86 @@ def paris_now():
     u = dt.datetime.now(dt.timezone.utc); y = u.year
     def dim(m): d = dt.datetime(y, m, 31, 1, tzinfo=dt.timezone.utc); return d - dt.timedelta(days=(d.weekday() + 1) % 7)
     return u + dt.timedelta(hours=2 if dim(3) <= u < dim(10) else 1)
-NOW = paris_now(); AUJ = NOW.date()
+AUJ = paris_now().date()
+if SYNTH and os.environ.get('POLLENS_JOUR'): AUJ = dt.date.fromisoformat(os.environ['POLLENS_JOUR'])   # essai hors ligne à une autre date
 JOURS_P = [AUJ + dt.timedelta(days=i) for i in range(-1, 4)]   # hier, aujourd'hui, +1, +2, +3
 def nom_jour(d):
     k = (d - AUJ).days
     return {-1: 'hier', 0: 'aujourd’hui', 1: 'demain'}.get(k, JOURS[d.weekday()])
 
-# ====================================================================== points de calcul : villes + grille terrestre
-from global_land_mask import globe
-PAS = float(os.environ.get('POLLENS_PAS', '0.45'))
-gla = np.arange(41.0, 51.6, PAS); glo = np.arange(-5.4, 10.2, PAS)
-GLA, GLO = np.meshgrid(gla, glo, indexing='ij')
-TERRE = globe.is_land(GLA, GLO)
-# un peu de mer autour des côtes pour que l'interpolation ne bave pas
-from scipy.ndimage import binary_dilation
-PTS = [(float(a), float(b)) for a, b in zip(GLA[binary_dilation(TERRE, iterations=1)], GLO[binary_dilation(TERRE, iterations=1)])]
-log(f'{len(VILLES)} villes, {len(PTS)} points de grille (pas {PAS}°)')
-
-# ====================================================================== téléchargement
+# ====================================================================== frontières (Natural Earth 50 m) et masque de l'Afrique (hors de la zone couverte ici)
 import requests
 SES = requests.Session(); SES.headers['User-Agent'] = 'Embellie-pollens (github.com/raphaelrezvanpour/meteo)'
+def charge_pays():
+    f = os.path.join(CACHE, 'pays_europe.json'); P = lit_json(f)
+    if P: return P
+    try:
+        loc = os.environ.get('POLLENS_NE')
+        g = json.load(open(loc, encoding='utf-8')) if loc else SES.get('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson', timeout=120).json()
+        P = []
+        for ft in g['features']:
+            geo = ft['geometry'] or {}; cont = (ft.get('properties') or {}).get('CONTINENT', '')
+            polys = geo.get('coordinates', []) if geo.get('type') == 'MultiPolygon' else [geo.get('coordinates', [])]
+            for poly in polys:
+                for k, ring in enumerate(poly):
+                    a = np.array(ring)
+                    if a.ndim != 2 or a[:, 0].max() < LON0 - 3 or a[:, 0].min() > LON1 + 3 or a[:, 1].max() < LAT_BAS0 - 3 or a[:, 1].min() > LAT_HAUT + 3: continue
+                    P.append(dict(a=cont == 'Africa', t=k == 0, p=[[round(float(x), 2), round(float(y), 2)] for x, y in a]))
+        ecrit_json(f, P); log(f'frontières : {len(P)} contours')
+    except Exception as e: log('frontières indisponibles :', e); P = []
+    return P
+PAYS = charge_pays()
+
+from global_land_mask import globe
+FONDS = {}
+def fond(W, H):
+    """latitudes, longitudes, terre et Afrique (masques) pour une taille d'image donnée (calculé une fois)"""
+    if (W, H) in FONDS: return FONDS[(W, H)]
+    yy = Y_HAUT - (np.arange(H) + .5) / H * (Y_HAUT - Y_BAS); LA = la_de_y(yy); LO = LON0 + (np.arange(W) + .5) / W * (LON1 - LON0)
+    LA2, LO2 = np.meshgrid(LA, LO, indexing='ij'); terre = globe.is_land(LA2, LO2)
+    m = Image.new('L', (W, H), 0); dr = ImageDraw.Draw(m)
+    for c in PAYS:
+        if c['a'] and c['t'] and len(c['p']) > 2:
+            dr.polygon([((lo - LON0) / (LON1 - LON0) * W, (Y_HAUT - float(my(la))) / (Y_HAUT - Y_BAS) * H) for lo, la in c['p']], fill=255)
+    afr = (np.array(m) > 0) & terre
+    if not PAYS: afr = terre & (LA2 < 37.4) & (LO2 < 12) & ~((LA2 > 35.95) & (LO2 < 0))   # repli grossier sans frontières
+    FONDS[(W, H)] = (LA2, LO2, terre, afr); return FONDS[(W, H)]
+
+# ====================================================================== points de calcul : villes + grille fine (francophonie d'Europe) + grille large (reste de l'Europe)
+_, _, _, AFR_M = fond(860, int(round(860 * RATIO)))
+def en_afrique(la, lo):
+    x = int((lo - LON0) / (LON1 - LON0) * AFR_M.shape[1]); y = int((Y_HAUT - my(la)) / (Y_HAUT - Y_BAS) * AFR_M.shape[0])
+    return 0 <= x < AFR_M.shape[1] and 0 <= y < AFR_M.shape[0] and bool(AFR_M[y, x])
+def grille(la0, la1, lo0, lo1, pas, hors=None):
+    gla = np.arange(la0, la1 + 1e-6, pas); glo = np.arange(lo0, lo1 + 1e-6, pas)
+    A, B = np.meshgrid(gla, glo, indexing='ij'); T = globe.is_land(A, B); D = binary_dilation(T, iterations=1)
+    pts = [(round(float(a), 3), round(float(b), 3)) for a, b in zip(A[D], B[D])]
+    return [p for p in pts if not en_afrique(*p) and not (hors and hors[0] <= p[0] <= hors[1] and hors[2] <= p[1] <= hors[3])]
+PAS_F = float(os.environ.get('POLLENS_PAS', '0.45')); PAS_L = float(os.environ.get('POLLENS_PAS_EUROPE', '0.75'))
+FIN = (41.0, 51.8, -5.4, 10.6)   # France, Belgique, Luxembourg, Suisse : grille fine, relue à chaque calcul
+PTS_F = grille(FIN[0], FIN[1], FIN[2], FIN[3], PAS_F)
+PTS_L = grille(LAT_BAS0, LAT_HAUT, LON0, LON1, PAS_L, hors=(FIN[0] + .2, FIN[1] - .2, FIN[2] + .2, FIN[3] - .2))
+log(f'{len(VILLES)} villes, grille fine {len(PTS_F)} points (pas {PAS_F}°), grille Europe {len(PTS_L)} points (pas {PAS_L}°)')
+
+# ====================================================================== téléchargement
 URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
 VARS = [p['var'] for p in PLANTES.values()]
+PAUSE = float(os.environ.get('POLLENS_PAUSE', '11'))   # ≈ 100 lieux toutes les 11 s : sous la limite de 600 appels par minute de l'offre gratuite
 
-def telecharge(points, lot=100):
-    """renvoie (heures (list de str), tableau (points, variables, heures))"""
+def telecharge(points, extra=None, lot=100, pause=PAUSE):
+    """renvoie (heures (list de str), tableau (points, variables, heures)) ; extra : paramètres à la place de past_days/forecast_days (dates d'archive…)"""
     out, heures = [], None
     for i in range(0, len(points), lot):
         pts = points[i:i + lot]
         prm = dict(latitude=','.join(f'{a:.3f}' for a, b in pts), longitude=','.join(f'{b:.3f}' for a, b in pts), hourly=','.join(VARS),
-                   timezone='Europe/Paris', past_days=1, forecast_days=4, domains='cams_europe')
+                   timezone='Europe/Paris', domains='cams_europe', **(extra or dict(past_days=1, forecast_days=4)))
         err = None
         for e in range(5):
             try:
-                r = SES.get(URL, params=prm, timeout=120)
+                r = SES.get(URL, params=prm, timeout=180)
                 if r.status_code == 200: break
                 err = f'HTTP {r.status_code} {r.text[:300]}'
-                if r.status_code == 429: time.sleep(30 * (e + 1)); continue
+                if r.status_code == 429: time.sleep(40 * (e + 1)); continue
             except Exception as ex: err = repr(ex)[:200]
             time.sleep(5 * (e + 1))
         else: raise RuntimeError(err)
@@ -134,179 +202,219 @@ def telecharge(points, lot=100):
         for o in js:
             h = o['hourly']; heures = heures or h['time']
             out.append([[np.nan if x is None else x for x in h.get(v, [None] * len(h['time']))] for v in VARS])
-        time.sleep(1.5)
+        if i + lot < len(points): time.sleep(pause)
     return heures, np.array(out, 'f4')
 
 def synthetique(points):
-    """champs plausibles pour tester (bouleau au nord-est, graminées un peu partout, ambroisie vallée du Rhône)"""
+    """champs plausibles pour tester : printemps (bouleau au nord-est, graminées, olivier au sud) ou hiver (tout à zéro, comme CAMS en décembre)"""
     debut = dt.datetime.combine(JOURS_P[0], dt.time(0)); heures = [(debut + dt.timedelta(hours=k)).strftime('%Y-%m-%dT%H:00') for k in range(24 * 5)]
-    rng = np.random.default_rng(int(AUJ.strftime('%j')))
-    A = np.zeros((len(points), len(VARS), len(heures)), 'f4'); t = np.arange(len(heures)); jour = .55 + .45 * np.sin((t % 24 - 8) / 24 * 2 * np.pi)
-    for i, (la, lo) in enumerate(points):
-        bou = 260 * math.exp(-(((la - 49.5) / 1.6) ** 2 + ((lo - 5) / 2.5) ** 2)) * (.6 + .5 * np.tanh((t - 50) / 20))
-        gra = 40 * math.exp(-(((la - 46.5) / 3) ** 2)) * (1 + .3 * np.sin(t / 30))
-        amb = 35 * math.exp(-(((la - 45.2) / .8) ** 2 + ((lo - 4.8) / .7) ** 2)) * (t > 40)
-        oli = 80 * math.exp(-(((la - 43.4) / .7) ** 2 + ((lo - 5.5) / 2) ** 2))
-        A[i, 0] = 6 * jour; A[i, 1] = bou * jour; A[i, 2] = gra * jour; A[i, 3] = 2 * jour; A[i, 4] = oli * jour; A[i, 5] = amb * jour
-    return heures, A * (1 + .15 * rng.standard_normal(A.shape)).clip(.5, 1.5)
+    A = np.zeros((len(points), len(VARS), len(heures)), 'f4')
+    if SAISON_SYNTH != 'hiver':
+        rng = np.random.default_rng(int(AUJ.strftime('%j'))); t = np.arange(len(heures)); jour = .55 + .45 * np.sin((t % 24 - 8) / 24 * 2 * np.pi)
+        for i, (la, lo) in enumerate(points):
+            bou = 260 * math.exp(-(((la - 51) / 3) ** 2 + ((lo - 9) / 7) ** 2)) * (.6 + .5 * np.tanh((t - 50) / 20))
+            gra = 40 * math.exp(-(((la - 46.5) / 4) ** 2)) * (1 + .3 * np.sin(t / 30))
+            amb = 35 * math.exp(-(((la - 45.4) / 1.2) ** 2 + ((lo - 8) / 5) ** 2)) * (t > 40)
+            oli = 90 * math.exp(-(((la - 39) / 2.5) ** 2))
+            A[i, 0] = 6 * jour; A[i, 1] = bou * jour; A[i, 2] = gra * jour; A[i, 3] = 2 * jour; A[i, 4] = oli * jour; A[i, 5] = amb * jour
+        A = A * (1 + .15 * rng.standard_normal(A.shape)).clip(.5, 1.5)
+    A[:, :, 24 * 4 + 2:] = np.nan   # comme la vraie source tôt le matin : le dernier jour n'est pas encore prévu
+    return heures, A
 
-TOUS = [(v['la'], v['lo']) for v in VILLES] + PTS
-if SYNTH: HEURES, BRUT = synthetique(TOUS)
-else: HEURES, BRUT = telecharge(TOUS)
-log('données reçues :', BRUT.shape, 'heures', HEURES[0], '→', HEURES[-1], '; valeurs présentes', f'{np.isfinite(BRUT).mean():.0%}')
-DISPO = bool(np.isfinite(BRUT).any())
-BRUT = np.nan_to_num(BRUT, nan=0.0).clip(0, None)
-NV = len(VILLES); BV, BG = BRUT[:NV], BRUT[NV:]
+ERREURS = []
+PV = [(v['la'], v['lo']) for v in VILLES]
+try:
+    if SYNTH: HEURES, BV = synthetique(PV); _, BF = synthetique(PTS_F)
+    else:
+        HEURES, BV = telecharge(PV); log('villes reçues')
+        HF, BF = telecharge(PTS_F); log('grille fine reçue')
+        if HF != HEURES: raise RuntimeError('heures différentes entre villes et grille')
+except Exception as e:
+    log('ÉCHEC du téléchargement :', e); sys.exit(1)
 
-# moyennes journalières (jours de Paris)
+# grille Europe : la prévision CAMS change une fois par jour ; on la garde en cache et on ne la relit qu'au plus une fois toutes les 20 h
+CE = os.path.join(CACHE, 'europe.npz'); BL = None
+try:
+    z = np.load(CE, allow_pickle=False); hz = [str(x) for x in z['heures']]; age = (time.time() - float(z['t'])) / 3600
+    if len(z['pts']) == len(PTS_L) and np.allclose(z['pts'], np.array(PTS_L)) and age < 20:
+        idx = {h: k for k, h in enumerate(hz)}; BL = np.full((len(PTS_L), len(VARS), len(HEURES)), np.nan, 'f4')
+        for k, h in enumerate(HEURES):
+            if h in idx: BL[:, :, k] = z['brut'][:, :, idx[h]]
+        log(f'grille Europe reprise du cache ({age:.1f} h)')
+except Exception as e: log('pas de cache Europe :', str(e)[:80])
+if BL is None:
+    try:
+        if SYNTH: HL, BL = synthetique(PTS_L)
+        else: HL, BL = telecharge(PTS_L)
+        if HL != HEURES: raise RuntimeError('heures différentes')
+        np.savez_compressed(CE, heures=np.array(HEURES), brut=BL.astype('f4'), pts=np.array(PTS_L), t=time.time())
+        log('grille Europe reçue')
+    except Exception as e:
+        log('grille Europe indisponible (cartes limitées à la grille fine) :', e); ERREURS.append('europe')
+        BL = np.full((len(PTS_L), len(VARS), len(HEURES)), np.nan, 'f4')
+
+log('heures', HEURES[0], '→', HEURES[-1], '; valeurs présentes : villes', f'{np.isfinite(BV).mean():.0%}', ', grille', f'{np.isfinite(BF).mean():.0%}', ', Europe', f'{np.isfinite(BL).mean():.0%}')
+PTS = PTS_F + PTS_L; BG = np.concatenate([BF, BL], 0)
+BV = np.where(np.isfinite(BV), BV.clip(0, None), np.nan); BG = np.where(np.isfinite(BG), BG.clip(0, None), np.nan)
+
+# moyennes journalières (jours de Paris), sur les heures présentes seulement ; journée sans assez d'heures : manquante (NaN), jamais « nul »
 JH = np.array([dt.date.fromisoformat(h[:10]) for h in HEURES])
 def moy_jour(A, d):
     m = JH == d
-    return A[..., m].mean(-1) if m.any() else np.full(A.shape[:-1], np.nan, 'f4')
+    if not m.any(): return np.full(A.shape[:-1], np.nan, 'f4')
+    n = np.isfinite(A[..., m]).sum(-1)
+    return np.where(n >= H_MIN, np.nanmean(A[..., m], -1), np.nan).astype('f4')
 DJ = {d: (moy_jour(BV, d), moy_jour(BG, d)) for d in JOURS_P}   # d → (villes × plantes, grille × plantes)
-KP = list(PLANTES)
+DISPO_J = {d: bool(np.isfinite(DJ[d][0]).mean() >= .8) for d in JOURS_P}   # jour prévu : au moins 80 % des villes ont une valeur
+JOURS_OK = [d for d in JOURS_P[1:] if DISPO_J[d]]
+DISPO = bool(DISPO_J[AUJ])
+if not DISPO: ERREURS.append('aujourdhui')
+log('jours prévus :', [d.isoformat() for d in JOURS_OK])
 
-# ====================================================================== cartes
-from scipy.interpolate import RegularGridInterpolator
-CONT = None
-try: CONT = json.load(open('site/img/contours.json', encoding='utf-8'))
-except Exception as e: log('pas de contours :', e)
-def chemins(d):
-    """chemin SVG « M x y l dx dy … » (unités 10000 × 6250) → liste de polylignes"""
-    out, cur, x, y, tok = [], None, 0, 0, []
-    import re
-    for cmd, args in re.findall(r'([MmLl])([^MmLl]*)', d):
-        n = [float(t) for t in re.findall(r'-?\d+(?:\.\d+)?', args)]
-        for j in range(0, len(n) - 1, 2):
-            if cmd in 'Mm' and j == 0:
-                x, y = (n[0], n[1]) if cmd == 'M' else (x + n[0], y + n[1]); cur = [(x, y)]; out.append(cur)
-            elif cmd in 'Ll' or cmd in 'Mm':
-                x, y = (n[j], n[j + 1]) if cmd in 'LM' else (x + n[j], y + n[j + 1]); cur.append((x, y))
-    return out
-LIGNES = {k: chemins(CONT[k]) for k in ('pays', 'dep')} if CONT else {}
-
-FONDS = {}
-def fond(W, H):
-    """mer, terres et masque terre pour une taille donnée (calculé une fois)"""
-    if (W, H) in FONDS: return FONDS[(W, H)]
-    yy = Y_HAUT - (np.arange(H) + .5) / H * (Y_HAUT - Y_BAS); LA = la_de_y(yy); LO = LON0 + (np.arange(W) + .5) / W * (LON1 - LON0)
-    LA2, LO2 = np.meshgrid(LA, LO, indexing='ij'); terre = globe.is_land(LA2, LO2)
-    FONDS[(W, H)] = (LA2, LO2, terre); return FONDS[(W, H)]
-
+# ====================================================================== cartes de l'Europe
 def hex2(c): return np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], 'f4')
 PAL = np.array([hex2(c) for c in NIV_COUL])
-MER, TER = hex2('#DCE6EE'), hex2('#F5F0E6')
+MER, TER, GRIS = hex2('#DCE6EE'), hex2('#F5F0E6'), hex2('#E2E0DC')
 def couleur_niv(f):
     """niveau continu 0–4 → RVB (interpolé entre les 5 couleurs) et opacité (0 sous « faible »)"""
     f = np.clip(f, 0, 4); i = np.floor(f).astype(int).clip(0, 3); t = (f - i)[..., None]
     rgb = PAL[i] * (1 - t) + PAL[i + 1] * t; a = np.clip(f - .35, 0, 1) * .88
     return rgb, a
 
-def champ_image(vals_grille, W, H, s):
-    """valeurs aux points de grille → niveau continu sur l'image (Mercator du site)"""
-    LA2, LO2, terre = fond(W, H)
-    pts = np.array([(my(a), b) for a, b in PTS])
-    z = griddata(pts, vals_grille, (my(LA2), LO2), method='linear')
-    z = np.where(np.isfinite(z), z, griddata(pts, vals_grille, (my(LA2), LO2), method='nearest'))
-    z = gaussian_filter(z, max(1, W / 400))
-    return niveau_frac(z, s), terre
+PTS_MY = np.array([(float(my(a)), b) for a, b in PTS])
+def champ(niv_pts, W, H):
+    """niveau continu aux points → image ; points sans valeur ignorés ; loin de tout point avec valeur : NaN (gris, « sans donnée »)"""
+    LA2, LO2, terre, afr = fond(W, H); ok = np.isfinite(niv_pts)
+    if ok.sum() < 4: return np.full((H, W), np.nan)
+    p = PTS_MY[ok]; v = niv_pts[ok]; q = (my(LA2), LO2)
+    z = griddata(p, v, q, method='linear'); z = np.where(np.isfinite(z), z, griddata(p, v, q, method='nearest'))
+    d, _ = cKDTree(p).query(np.c_[q[0].ravel(), q[1].ravel()], distance_upper_bound=1.3)
+    z = gaussian_filter(z, max(1, W / 500)); z[np.isinf(d.reshape(z.shape))] = np.nan
+    return z
 
-def dessine(f, terre, W, H, fichier, titre=None):
-    rgb, a = couleur_niv(f); a = a * terre
+def dessine(f, W, H, fichier):
+    LA2, LO2, terre, afr = fond(W, H)
+    rgb, a = couleur_niv(np.nan_to_num(f, nan=0)); a = a * terre * ~afr
     base = np.where(terre[..., None], TER, MER)
+    base = np.where(((terre & ~np.isfinite(f)) | afr)[..., None], GRIS, base)   # Afrique et terres sans donnée : gris (pas un faux « nul »)
     img = base * (1 - a[..., None]) + rgb * a[..., None]
     im = Image.fromarray(img.round().clip(0, 255).astype('uint8'), 'RGB')
-    if LIGNES:   # frontières (dessinées à 2× puis réduites : traits doux)
-        S = 2; big = im.resize((W * S, H * S), Image.BILINEAR); dr = ImageDraw.Draw(big, 'RGBA'); k = W * S / 10000
-        for poly in LIGNES['dep']: dr.line([(x * k, y * k) for x, y in poly], fill=(60, 70, 90, 60), width=max(1, round(S * W / 1400)))
-        for poly in LIGNES['pays']: dr.line([(x * k, y * k) for x, y in poly], fill=(40, 50, 70, 170), width=max(1, round(S * 1.6 * W / 1000)))
+    if PAYS:   # frontières (dessinées à 2× puis réduites : traits doux)
+        S = 2; big = im.resize((W * S, H * S), Image.BILINEAR); dr = ImageDraw.Draw(big, 'RGBA')
+        for c in PAYS:
+            pts = [((lo - LON0) / (LON1 - LON0) * W * S, (Y_HAUT - float(my(la))) / (Y_HAUT - Y_BAS) * H * S) for lo, la in c['p']]
+            if len(pts) > 2: dr.line(pts + [pts[0]], fill=(40, 50, 70, 110 if c['a'] else 170), width=max(1, round(S * 1.2 * W / 1000)))
         im = big.resize((W, H), Image.LANCZOS)
-    im.save(os.path.join(SORTIE, fichier), quality=82, method=5)
+    im.save(os.path.join(SORTIE, fichier), quality=80, method=5)
     return os.path.getsize(os.path.join(SORTIE, fichier))
 
 for f in os.listdir(SORTIE):
     if f.endswith('.webp'): os.remove(os.path.join(SORTIE, f))
-CARTES, TAILLE = {}, 0
-W1, H1, WHD, HHD, WA, HA = 1000, 625, 2000, 1250, 800, 500
-for kp, p in PLANTES.items():
-    CARTES[kp] = []
-    for d in JOURS_P[1:]:
-        f, terre = champ_image(DJ[d][1][:, KP.index(kp)], W1, H1, p['s'])
-        nom = f'{kp}_{d:%Y%m%d}.webp'; TAILLE += dessine(f, terre, W1, H1, nom); CARTES[kp].append(nom)
-    f, terre = champ_image(DJ[AUJ][1][:, KP.index(kp)], WHD, HHD, p['s']); TAILLE += dessine(f, terre, WHD, HHD, f'{kp}_hd.webp')
-log('cartes par plante :', len(CARTES) * 5, f'{TAILLE / 1e6:.2f} Mo')
+W1 = int(os.environ.get('POLLENS_W', '1400')); H1 = int(round(W1 * RATIO))
+CARTES, TOUTES, TAILLE = {k: [] for k in KP}, [], 0
+for d in JOURS_OK:
+    nivs = []
+    for kp, p in PLANTES.items():
+        n = niveau_frac(DJ[d][1][:, KP.index(kp)], p['s']); nivs.append(n)
+        nom = f'{kp}_{d:%Y%m%d}.webp'; TAILLE += dessine(champ(n, W1, H1), W1, H1, nom); CARTES[kp].append(dict(jour=d.isoformat(), nom_jour=nom_jour(d), f=nom))
+    tout = np.nanmax(np.array(nivs), 0)
+    nom = f'toutes_{d:%Y%m%d}.webp'; TAILLE += dessine(champ(tout, W1, H1), W1, H1, nom); TOUTES.append(dict(jour=d.isoformat(), nom_jour=nom_jour(d), f=nom))
+log(f'cartes : {sum(len(c) for c in CARTES.values()) + len(TOUTES)} images {W1}×{H1}, {TAILLE / 1e6:.2f} Mo')
 
-# carte « toutes plantes » : le niveau le plus fort, toutes les 6 h sur 4 jours (animation) + jours + HD
-def niv_max_grille(vals):   # vals : grille × plantes
-    return np.max([niveau_frac(vals[:, i], PLANTES[k]['s']) for i, k in enumerate(KP)], axis=0)
-def champ_niv(niv_grille, W, H):
-    LA2, LO2, terre = fond(W, H); pts = np.array([(my(a), b) for a, b in PTS])
-    z = griddata(pts, niv_grille, (my(LA2), LO2), method='linear'); z = np.where(np.isfinite(z), z, griddata(pts, niv_grille, (my(LA2), LO2), method='nearest'))
-    return gaussian_filter(z, max(1, W / 400)), terre
-ANIM = []
-for k in range(0, len(HEURES), 6):
-    h = dt.datetime.fromisoformat(HEURES[k])
-    if h.date() < AUJ: continue
-    blk = BG[:, :, k:k + 6].mean(-1); z, terre = champ_niv(niv_max_grille(blk), WA, HA)
-    nom = f'toutes_{h:%Y%m%d%H}.webp'; TAILLE += dessine(z, terre, WA, HA, nom); ANIM.append(dict(f=nom, t=h.strftime('%Y-%m-%dT%H:00')))
-TOUTES = []
-for d in JOURS_P[1:]:
-    z, terre = champ_niv(niv_max_grille(DJ[d][1]), W1, H1); nom = f'toutes_{d:%Y%m%d}.webp'; TAILLE += dessine(z, terre, W1, H1, nom); TOUTES.append(nom)
-z, terre = champ_niv(niv_max_grille(DJ[AUJ][1]), WHD, HHD); TAILLE += dessine(z, terre, WHD, HHD, 'toutes_hd.webp')
-log('toutes les cartes :', f'{TAILLE / 1e6:.2f} Mo')
+# ====================================================================== grille.json : valeurs du jour et des jours suivants aux points de grille (pour la ville choisie)
+def r1(x): return None if x is None or not np.isfinite(x) else (0 if x < .05 else round(float(x), 1) if x < 100 else int(round(float(x))))
+GR = dict(maj=None, jours=[d.isoformat() for d in JOURS_P[1:]], pts=[[a, b] for a, b in PTS], pas=[PAS_F, PAS_L],
+          plantes={k: [([r1(x) for x in DJ[d][1][:, KP.index(k)]] if DISPO_J[d] else None) for d in JOURS_P[1:]] for k in KP})
 
 # ====================================================================== villes : niveaux, pics, plante dominante
 ALL_RANG = {'fort': 3, 'moyen': 2, 'faible': 1}
-def niv_v(i, kp, d): return niveau(float(DJ[d][0][i, KP.index(kp)]), PLANTES[kp]['s'])
+def nmax(xs): xs = [x for x in xs if x is not None]; return max(xs) if xs else None
 VJ = []
 for i, v in enumerate(VILLES):
-    o = dict(id=v['id'], nom=v['nom'], la=v['la'], lo=v['lo']); o['x'], o['y'] = xy(v['la'], v['lo'])
+    o = dict(id=v['id'], nom=v['nom'], pays=v['pays'], fr=v['fr'], rang=v['rang'], la=v['la'], lo=v['lo']); o['x'], o['y'] = xy(v['la'], v['lo'])
     o['plantes'] = {}
     for kp in KP:
         vals = [float(DJ[d][0][i, KP.index(kp)]) for d in JOURS_P]
         nivs = [niveau(x, PLANTES[kp]['s']) for x in vals]
-        o['plantes'][kp] = dict(v=round(vals[1], 1), niv=nivs[1], hier=nivs[0], j=nivs[1:], vj=[round(x, 1) for x in vals[1:]])
-    o['niv'] = max(o['plantes'][k]['niv'] for k in KP)
-    dom = max(KP, key=lambda k: (o['plantes'][k]['niv'], ALL_RANG[PLANTES[k]['allerg']], o['plantes'][k]['v']))
-    o['dominante'] = dom if o['niv'] > 0 else None
+        o['plantes'][kp] = dict(v=r1(vals[1]), niv=nivs[1], hier=nivs[0], j=nivs[1:], vj=[r1(x) for x in vals[1:]])
+    o['niv'] = nmax(o['plantes'][k]['niv'] for k in KP)
+    dom = max(KP, key=lambda k: (o['plantes'][k]['niv'] or 0, ALL_RANG[PLANTES[k]['allerg']], o['plantes'][k]['v'] or 0))
+    o['dominante'] = dom if (o['niv'] or 0) > 0 else None
     # pic à venir : le jour (aujourd'hui → +3) où le niveau le plus fort est atteint, s'il dépasse aujourd'hui
-    best = max(range(4), key=lambda j: (max(o['plantes'][k]['j'][j] for k in KP), -j))
-    nb = max(o['plantes'][k]['j'][best] for k in KP)
-    if nb >= 2 and best > 0 and nb > o['niv']:
-        kp = max(KP, key=lambda k: (o['plantes'][k]['j'][best], o['plantes'][k]['vj'][best]))
+    jm = [nmax(o['plantes'][k]['j'][j] for k in KP) for j in range(4)]
+    best = max(range(4), key=lambda j: (jm[j] if jm[j] is not None else -1, -j)); nb = jm[best]
+    if nb is not None and nb >= 2 and best > 0 and nb > (o['niv'] or 0):
+        kp = max(KP, key=lambda k: (o['plantes'][k]['j'][best] or 0, o['plantes'][k]['vj'][best] or 0))
         o['pic'] = dict(jour=JOURS_P[1 + best].isoformat(), nom_jour=nom_jour(JOURS_P[1 + best]), plante=kp, niv=nb)
     else: o['pic'] = None
     VJ.append(o)
+VF = [o for o in VJ if o['fr']]   # la francophonie d'Europe : la nouvelle du jour parle d'abord d'elle
 
-# ====================================================================== historique (s'accumule sur la branche)
+# ====================================================================== historique (s'accumule sur la branche) et saison de l'année
 HIST_F = os.path.join(CACHE, 'historique.json')
-try: HIST = json.load(open(HIST_F, encoding='utf-8'))
-except Exception: HIST = {}
+HIST = lit_json(HIST_F, {}) or {}
 RES = {}
 for kp in KP:
-    nivs = [o['plantes'][kp]['niv'] for o in VJ]
-    RES[kp] = dict(moy=round(float(np.mean([o['plantes'][kp]['v'] for o in VJ])), 2), max=max(nivs), villes_moyen_plus=sum(n >= 2 for n in nivs),
+    nivs = [o['plantes'][kp]['niv'] for o in VF if o['plantes'][kp]['niv'] is not None]
+    vs = [o['plantes'][kp]['v'] for o in VF if o['plantes'][kp]['v'] is not None]
+    RES[kp] = dict(moy=round(float(np.mean(vs)), 2) if vs else None, max=max(nivs) if nivs else None, villes_moyen_plus=sum(n >= 2 for n in nivs),
                    villes_eleve_plus=sum(n >= 3 for n in nivs))
-HIST[AUJ.isoformat()] = dict(plantes=RES, villes={o['id']: o['niv'] for o in VJ}, dispo=DISPO)
+def chiffres(o, cle='niv'):   # niveaux des 6 plantes en une chaîne « 000120 » (« - » : manquant)
+    return ''.join('-' if o['plantes'][k][cle] is None else str(o['plantes'][k][cle]) for k in KP)
+if DISPO:
+    HIST[AUJ.isoformat()] = dict(plantes=RES, villes={o['id']: o['niv'] for o in VF}, vp={o['id']: chiffres(o) for o in VJ}, dispo=True)
+hier = JOURS_P[0].isoformat()   # la veille : quand le calcul d'hier a manqué, on garde ce que la source redonne pour hier
+if hier not in HIST and DISPO_J[JOURS_P[0]]: HIST[hier] = dict(vp={o['id']: chiffres(o, 'hier') for o in VJ}, dispo=True, repris=True)
+
+# rattrapage de l'année (une fois par an, villes seulement) : archive CAMS Europe via Open-Meteo, du 1er janvier à la veille du début de l'historique
+RAT_F = os.path.join(CACHE, 'rattrapage.json'); RAT = lit_json(RAT_F, {}) or {}
+an = str(AUJ.year)
+if not SYNTH and not RAT.get(an, {}).get('fait') and RAT.get(an, {}).get('essais', 0) < 3:
+    jours_an = sorted(k for k in HIST if k.startswith(an) and HIST[k].get('vp'))
+    fin = (dt.date.fromisoformat(jours_an[0]) if jours_an else AUJ) - dt.timedelta(days=1); deb = dt.date(AUJ.year, 1, 1)
+    if fin >= deb:
+        try:
+            hz, AR = telecharge(PV, extra=dict(start_date=deb.isoformat(), end_date=fin.isoformat()), lot=10, pause=20)
+            JA = np.array([dt.date.fromisoformat(h[:10]) for h in hz]); n_ok = 0
+            for d in sorted(set(JA)):
+                m = JA == d; nn = np.isfinite(AR[..., m]).sum(-1); s = np.where(nn >= H_MIN, np.nanmean(AR[..., m], -1), np.nan)
+                if not np.isfinite(s).any(): continue
+                vp = {v['id']: ''.join('-' if not np.isfinite(s[i, j]) else str(niveau(float(s[i, j]), PLANTES[k]['s'])) for j, k in enumerate(KP)) for i, v in enumerate(VILLES)}
+                HIST.setdefault(d.isoformat(), dict(vp=vp, dispo=True, archive=True)); n_ok += 1
+            RAT[an] = dict(fait=True, jours=n_ok, de=deb.isoformat(), a=fin.isoformat()); log(f'rattrapage de {an} : {n_ok} jours d’archive')
+        except Exception as e:
+            RAT[an] = dict(essais=RAT.get(an, {}).get('essais', 0) + 1, erreur=str(e)[:200]); log('rattrapage impossible :', e)
+    else: RAT[an] = dict(fait=True, jours=0)
+    ecrit_json(RAT_F, RAT)
 HIST = dict(sorted(HIST.items())[-800:])
-json.dump(HIST, open(HIST_F, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+ecrit_json(HIST_F, HIST)
 VEILLE = HIST.get((AUJ - dt.timedelta(days=1)).isoformat())
-# jours de l'année avec au moins une ville à « élevé » ou plus
-ANNEE = [k for k, h in HIST.items() if k.startswith(str(AUJ.year)) and max(h['villes'].values() or [0]) >= 3]
-log('historique :', len(HIST), 'jours ; cette année, jours avec une ville à « élevé » :', len(ANNEE))
+JAN = sorted(k for k in HIST if k.startswith(an) and HIST[k].get('vp'))
+ANNEE = [k for k in JAN if max([int(c) for vid, s in HIST[k]['vp'].items() if vid in {o['id'] for o in VF} for c in s if c != '-'] or [0]) >= 3]
+log('historique :', len(HIST), 'jours ; cette année :', len(JAN), 'jours connus, dont', len(ANNEE), 'avec une ville francophone à « élevé »')
+
+# saison de l'année, ville par ville et plante par plante (depuis le premier jour connu de l'année)
+def saison_ville(vid):
+    S = {}
+    for j, k in enumerate(KP):
+        L = [(d, HIST[d]['vp'].get(vid, '')[j:j + 1]) for d in JAN]; act = [(d, int(c)) for d, c in L if c and c != '-' and int(c) >= 1]
+        if not act: continue
+        pm = max(n for _, n in act); pic = next(d for d, n in act if n == pm)
+        S[k] = dict(j1=len(act), j2=sum(n >= 2 for _, n in act), j3=sum(n >= 3 for _, n in act), debut=act[0][0], fin=act[-1][0], pic=pic, pic_niv=pm)
+    return S
+for o in VJ: o['saison'] = saison_ville(o['id'])
+SAISON = dict(an=AUJ.year, depuis=JAN[0] if JAN else None, jours=len(JAN), rattrapage=bool(RAT.get(an, {}).get('jours')),
+              plantes={k: dict(villes_eleve=sum(1 for o in VF if o['saison'].get(k, {}).get('j3')),
+                               debut=min([o['saison'][k]['debut'] for o in VF if k in o['saison']], default=None),
+                               fin=max([o['saison'][k]['fin'] for o in VF if k in o['saison']], default=None),
+                               record=max(([o['saison'][k]['j3'], o['nom']] for o in VF if k in o['saison']), default=None)) for k in KP})
 
 # ====================================================================== calendrier : ce qui est en saison, ce qui arrive
-def date_an(md, an): return dt.date(an, *md)
-def en_saison(c, d):
-    deb, fin = date_an(c[1], d.year), date_an(c[2], d.year)
-    return deb <= d <= fin
-def prochaine(c, d):
-    deb = date_an(c[1], d.year)
-    return deb if deb >= d else date_an(c[1], d.year + 1)
-CAL = []
-for c in CALENDRIER:
-    CAL.append(dict(nom=c[0], debut=f'{c[1][0]:02d}-{c[1][1]:02d}', fin=f'{c[2][0]:02d}-{c[2][1]:02d}', pic=c[3], ou=c[4], allerg=c[5], mesure=c[6],
-                    en_saison=en_saison(c, AUJ), dans_jours=None if en_saison(c, AUJ) else (prochaine(c, AUJ) - AUJ).days))
+def date_an(md, a): return dt.date(a, *md)
+def en_saison(c, d): return date_an(c[1], d.year) <= d <= date_an(c[2], d.year)
+def prochaine(c, d): deb = date_an(c[1], d.year); return deb if deb >= d else date_an(c[1], d.year + 1)
+CAL = [dict(nom=c[0], debut=f'{c[1][0]:02d}-{c[1][1]:02d}', fin=f'{c[2][0]:02d}-{c[2][1]:02d}', pic=c[3], ou=c[4], allerg=c[5], mesure=c[6],
+            en_saison=en_saison(c, AUJ), dans_jours=None if en_saison(c, AUJ) else (prochaine(c, AUJ) - AUJ).days) for c in CALENDRIER]
 ARRIVENT = sorted([c for c in CAL if not c['en_saison']], key=lambda c: c['dans_jours'])
 EN_SAISON = [c for c in CAL if c['en_saison']]
 def quand(jours):
@@ -316,31 +424,32 @@ def quand(jours):
     return f'dans {round(jours / 30)} mois'
 def periode(md):
     m, j = md; q = 'début' if j <= 7 else 'mi-' if j <= 20 else 'fin'
-    return (f'{q} {MOIS[m - 1]}' if q != 'mi-' else f'mi-{MOIS[m - 1]}')
+    return f'{q} {MOIS[m - 1]}' if q != 'mi-' else f'mi-{MOIS[m - 1]}'
 
-# ====================================================================== textes du jour
-ACTIF = [kp for kp in KP if RES[kp]['max'] >= 1]
+# ====================================================================== textes du jour (francophonie d'Europe d'abord)
+ACTIF = [kp for kp in KP if (RES[kp]['max'] or 0) >= 1]
 FORT = sorted([kp for kp in KP if RES[kp]['villes_moyen_plus']], key=lambda k: (-RES[k]['villes_eleve_plus'], -RES[k]['villes_moyen_plus']))
 def villes_de(kp, nmin, n=3):
-    L = sorted([o for o in VJ if o['plantes'][kp]['niv'] >= nmin], key=lambda o: -o['plantes'][kp]['v'])
+    L = sorted([o for o in VF if (o['plantes'][kp]['niv'] or 0) >= nmin], key=lambda o: -(o['plantes'][kp]['v'] or 0))
     return [o['nom'] for o in L[:n]], len(L)
-def liste(noms):
-    return noms[0] if len(noms) == 1 else ', '.join(noms[:-1]) + ' et ' + noms[-1]
-PICS = [o for o in VJ if o['pic']]
+def liste(noms): noms = list(noms); return '' if not noms else noms[0] if len(noms) == 1 else ', '.join(noms[:-1]) + ' et ' + noms[-1]
+PICS = [o for o in VF if o['pic']]
 p1 = ARRIVENT[0] if ARRIVENT else None
 ARTC = {'Cyprès': 'le cyprès', 'Noisetier': 'le noisetier', 'Aulne': 'l’aulne', 'Frêne': 'le frêne', 'Charme': 'le charme', 'Bouleau': 'le bouleau', 'Platane': 'le platane', 'Chêne': 'le chêne', 'Pariétaire': 'la pariétaire', 'Olivier': 'l’olivier', 'Graminées': 'les graminées', 'Plantain': 'le plantain', 'Tilleul': 'le tilleul', 'Armoise': 'l’armoise', 'Ambroisie': 'l’ambroisie'}
 prochains = [c for c in ARRIVENT if p1 and c['dans_jours'] - p1['dans_jours'] <= 7][:3]
-
 une, phrase, note = None, None, None
-if FORT:
+if not DISPO:
+    une = 'Prévision des pollens indisponible aujourd’hui'
+    phrase = 'Le modèle européen n’a pas fourni la prévision du jour : on ne peut pas dire s’il y a des pollens dans l’air. Nouvel essai dans quelques heures.'
+elif FORT:
     kp = FORT[0]; nmin = 3 if RES[kp]['villes_eleve_plus'] else 2; nv, nb = villes_de(kp, nmin)
     mot = 'élevé' if nmin == 3 else 'moyen'
-    une = f'{PLANTES[kp]["nom"]} : risque {mot} ' + (f'à {liste(nv)}' if nb <= 3 else 'presque partout en France' if nb >= 35 else f'dans {nb} villes, dont {liste(nv[:2])}')
-    top = max(VJ, key=lambda o: o['plantes'][kp]['v'])
+    une = f'{PLANTES[kp]["nom"]} : risque {mot} ' + (f'à {liste(nv)}' if nb <= 3 else f'dans {nb} villes, dont {liste(nv[:2])}')
+    top = max(VF, key=lambda o: o['plantes'][kp]['v'] or 0)
     note = dict(txt=f'{PLANTES[kp]["nom"]} : {NIVEAUX[top["plantes"][kp]["niv"]]} à {top["nom"]}', x=top['x'], y=top['y'], plante=kp)
     autres = [PLANTES[k]['art'] for k in FORT[1:3]]
-    pl = PLANTES[kp]['art'].startswith('les')
-    phrase = f'{PLANTES[kp]["art"].capitalize()} {"dominent" if pl else "domine"} aujourd’hui' + (f' ; {liste(autres)} {"sont" if len(autres) > 1 or autres[0].startswith("les") else "est"} aussi {"présents" if len(autres) > 1 or autres[0].startswith("les") else "présent"}' if autres else '') + '.'
+    pl = PLANTES[kp]['art'].startswith('les'); plu = bool(autres) and (len(autres) > 1 or autres[0].startswith('les'))
+    phrase = f'{PLANTES[kp]["art"].capitalize()} {"dominent" if pl else "domine"} aujourd’hui' + (f' ; {liste(autres)} {"sont" if plu else "est"} aussi {"présents" if plu else "présent"}' if autres else '') + '.'
     if PICS:
         o = max(PICS, key=lambda o: o['pic']['niv'])
         phrase += f' Pic attendu {o["pic"]["nom_jour"]} pour {PLANTES[o["pic"]["plante"]]["art"]} à {o["nom"]}.'
@@ -353,60 +462,66 @@ elif PICS:
 elif ACTIF:
     noms = [PLANTES[k]['nom'].lower() for k in ACTIF[:3]]
     une = f'Peu de pollens dans l’air : un peu de {liste(noms)}'
-    phrase = 'Les niveaux restent faibles partout : une journée tranquille pour les allergiques.'
+    phrase = 'Les niveaux restent faibles dans les villes suivies : une journée tranquille pour les allergiques.'
+elif prochains:
+    noms = [ARTC.get(c['nom'], c['nom'].lower()) for c in prochains]
+    une = f'Pas de pollens dans l’air : {liste(noms)} {"arrivent" if len(noms) > 1 or noms[0].startswith("les") else "arrive"} {quand(p1["dans_jours"])}'
+    ou = f' ({p1["ou"]})' if p1['ou'] != 'partout' else ''
+    a1 = ARTC.get(p1['nom'], p1['nom'].lower())
+    phrase = (f'C’est la pause de l’hiver pour les allergiques. Les premiers pollens de l’année, ceux {"du " + a1[3:] if a1.startswith("le ") else "de " + a1}{ou}, '
+              f'arrivent en général {periode(next(c for c in CALENDRIER if c[0] == p1["nom"])[1])}.')
 else:
-    if prochains:
-        noms = [ARTC.get(c['nom'], c['nom'].lower()) for c in prochains]
-        une = f'Pas de pollens dans l’air : {liste(noms)} {"arrivent" if len(noms) > 1 or noms[0].startswith("les") else "arrive"} {quand(p1["dans_jours"])}'
-        ou = f' ({p1["ou"]})' if p1['ou'] != 'partout' else ''
-        phrase = (f'C’est la pause de l’hiver pour les allergiques. Les premiers pollens de l’année, ceux {"de " + ARTC.get(p1["nom"], p1["nom"].lower()) if not ARTC.get(p1["nom"], "").startswith("le ") else "du " + p1["nom"].lower()}{ou}, '
-                  f'arrivent en général {periode(next(c for c in CALENDRIER if c[0] == p1["nom"])[1])}.')
-    else:
-        une = 'Pas de pollens dans l’air aujourd’hui'
-        phrase = 'Aucune plante allergisante ne pollinise en ce moment en France.'
-if not DISPO and not SYNTH:
-    phrase = (phrase or '') + ' Le modèle européen ne publie pas de prévision de pollens hors saison : les cartes restent vides.'
+    une = 'Pas de pollens dans l’air aujourd’hui'
+    phrase = 'Aucune des six plantes prévues par le modèle européen ne pollinise en ce moment.'
 
 # quoi de neuf depuis hier
 neuf = []
-if VEILLE:
+if VEILLE and VEILLE.get('plantes') and DISPO:
     for kp in KP:
-        a, b = VEILLE['plantes'].get(kp, {}).get('max', 0), RES[kp]['max']
+        a, b = VEILLE['plantes'].get(kp, {}).get('max') or 0, RES[kp]['max'] or 0
         if b > a and b >= 1: neuf.append(dict(t=f'{PLANTES[kp]["nom"]} : {"apparition" if a == 0 else "en hausse"}', x=f'Jusqu’au niveau « {NIVEAUX[b]} » ({liste(villes_de(kp, b, 2)[0])})', c=NIV_COUL[b], plante=kp))
         elif b < a: neuf.append(dict(t=f'{PLANTES[kp]["nom"]} : en baisse', x=f'Au plus « {NIVEAUX[b]} » aujourd’hui, contre « {NIVEAUX[a]} » hier', c='#6E9BC9', plante=kp))
-    monte = [o['nom'] for o in VJ if o['niv'] > VEILLE['villes'].get(o['id'], o['niv'])]
+    vv = VEILLE.get('villes') or {}
+    monte = [o['nom'] for o in VF if o['id'] in vv and (o['niv'] or 0) > (vv[o['id']] or 0)]
     if len(monte) >= 3: neuf.append(dict(t=f'{len(monte)} villes en hausse', x=liste(monte[:3]) + (' et d’autres' if len(monte) > 3 else ''), c=NIV_COUL[2], plante=None))
 for o in sorted(PICS, key=lambda o: -o['pic']['niv'])[:1]:
     neuf.append(dict(t=f'Pic attendu {o["pic"]["nom_jour"]}', x=f'{PLANTES[o["pic"]["plante"]]["nom"]} « {NIVEAUX[o["pic"]["niv"]]} » à {o["nom"]}', c=NIV_COUL[o['pic']['niv']], plante=o['pic']['plante']))
 if not neuf:
-    if p1: neuf.append(dict(t='Rien de neuf : saison au repos', x=f'Prochaine plante : {ARTC.get(p1["nom"], p1["nom"].lower())}, {quand(p1["dans_jours"])}', c=NIV_COUL[0], plante=None))
+    if not DISPO: neuf.append(dict(t='Prévision indisponible', x='Le modèle européen n’a pas répondu', c='#9AA3B5', plante=None))
+    elif p1: neuf.append(dict(t='Rien de neuf : saison au repos', x=f'Prochaine plante : {ARTC.get(p1["nom"], p1["nom"].lower())}, {quand(p1["dans_jours"])}', c=NIV_COUL[0], plante=None))
     else: neuf.append(dict(t='Pas de changement depuis hier', x='Les niveaux restent les mêmes', c=NIV_COUL[0], plante=None))
 neuf = neuf[:3]
 
-# ====================================================================== jour.json
-classement = sorted([o for o in VJ if o['niv'] > 0], key=lambda o: (-o['niv'], -max(o['plantes'][k]['v'] for k in KP)))
+# ====================================================================== jour.json et grille.json
+MAJ = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'); GR['maj'] = MAJ
+classement = sorted([o for o in VF if (o['niv'] or 0) > 0], key=lambda o: (-o['niv'], -max(o['plantes'][k]['v'] or 0 for k in KP)))
 J = {
-    'date': AUJ.isoformat(), 'maj': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), 'dispo': DISPO, 'synthetique': SYNTH,
+    'date': AUJ.isoformat(), 'maj': MAJ, 'dispo': DISPO, 'synthetique': SYNTH, 'erreurs': ERREURS,
+    'jours': [dict(jour=d.isoformat(), nom_jour=nom_jour(d), prevu=DISPO_J[d]) for d in JOURS_P[1:]],
     'une': dict(titre=une, texte=phrase, **({'note': note['txt'], 'x': note['x'], 'y': note['y'], 'plante': note['plante']} if note else {})),
     'niveaux': [dict(n=i, nom=n, c=c) for i, (n, c) in enumerate(zip(NIVEAUX, NIV_COUL))],
     'plantes': {k: dict(nom=p['nom'], type=p['type'], allerg=p['allerg'], seuils=list(p['s']), unite='grains/m³', couleur=p['couleur'],
                         max=RES[k]['max'], villes_moyen_plus=RES[k]['villes_moyen_plus'], villes_eleve_plus=RES[k]['villes_eleve_plus'], moyenne_villes=RES[k]['moy'],
-                        cartes=[dict(jour=d.isoformat(), nom_jour=nom_jour(d), f=f) for d, f in zip(JOURS_P[1:], CARTES[k])], carte_hd=f'{k}_hd.webp')
-                for k, p in PLANTES.items()},
-    'toutes': dict(cartes=[dict(jour=d.isoformat(), nom_jour=nom_jour(d), f=f) for d, f in zip(JOURS_P[1:], TOUTES)], carte_hd='toutes_hd.webp', anim=ANIM),
-    'cadre': dict(proj='mercator', lon0=LON0, lon1=LON1, lat_haut=LAT_HAUT, lat_bas=round(LAT_BAS, 4), taille=[W1, H1], taille_hd=[WHD, HHD], taille_anim=[WA, HA],
-                  contours='img/contours.json (unités 10000 × 6250, même cadre)'),
+                        cartes=CARTES[k]) for k, p in PLANTES.items()},
+    'toutes': dict(cartes=TOUTES),
+    'cadre': dict(proj='mercator', lon0=LON0, lon1=LON1, lat_haut=LAT_HAUT, lat_bas=LAT_BAS0, taille=[W1, H1]),
+    'zone': dict(texte='Le modèle européen CAMS prévoit les pollens sur toute l’Europe : France, Belgique, Suisse, Luxembourg, Monaco et les pays voisins, jusqu’à la Scandinavie et la mer Noire. '
+                       'Il ne couvre pas le Québec, l’Afrique (Maghreb compris, en gris sur la carte), les Antilles, la Guyane, la Réunion, Mayotte ni le Pacifique : '
+                       'pour ces régions, Embellie n’a pas de prévision de pollens.', bbox=[LON0, LAT_BAS0, LON1, LAT_HAUT]),
+    'grille': dict(fichier='grille.json', pts=len(PTS), pas=[PAS_F, PAS_L]),
     'villes': VJ,
     'classement': [dict(id=o['id'], nom=o['nom'], niv=o['niv'], dominante=o['dominante']) for o in classement[:10]],
     'neuf': neuf,
     'calendrier': dict(en_saison=[c['nom'] for c in EN_SAISON], arrivent=[dict(nom=c['nom'], dans_jours=c['dans_jours'], quand=quand(c['dans_jours'])) for c in ARRIVENT[:4]], plantes=CAL),
-    'annee': dict(jours_eleve=len(ANNEE), depuis=min(HIST) if HIST else None),
-    'sources': ('Prévisions de pollens : Copernicus Atmosphere Monitoring Service (CAMS, modèle européen), via Open-Meteo (open-meteo.com, CC BY 4.0). '
-                'Seuils des niveaux : repères indicatifs (grains/m³, moyenne de la journée). Calendrier des saisons : repères usuels en France ; '
-                'pour les mesures de terrain, voir le Réseau national de surveillance aérobiologique (RNSA, pollens.fr).'),
+    'annee': dict(jours_eleve=len(ANNEE), depuis=JAN[0] if JAN else None),
+    'saison': SAISON,
+    'sources': ('Prévisions de pollens : Copernicus Atmosphere Monitoring Service (CAMS, modèle européen, ECMWF), servies par Open-Meteo (open-meteo.com, CC BY 4.0). '
+                'Frontières : Natural Earth. Seuils des niveaux : repères indicatifs (grains/m³, moyenne de la journée). Calendrier des saisons : repères usuels en Europe de l’Ouest. '
+                'Comptages mesurés sur le terrain : RNSA (pollens.fr) en France, MétéoSuisse en Suisse, Sciensano en Belgique.'),
 }
-json.dump(J, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-log('jour.json écrit ; une :', une)
-log('phrase :', phrase)
+ecrit_json(os.path.join(SORTIE, 'jour.json'), J)
+ecrit_json(os.path.join(SORTIE, 'grille.json'), GR)
+log('jour.json écrit', f'({os.path.getsize(os.path.join(SORTIE, "jour.json")) / 1e3:.0f} ko) ; grille.json', f'({os.path.getsize(os.path.join(SORTIE, "grille.json")) / 1e3:.0f} ko)')
+log('une :', une); log('phrase :', phrase)
 for n in neuf: log('neuf :', n['t'], '—', n['x'])
-log(f'terminé en {time.time() - T0:.0f} s ; dossier {sum(os.path.getsize(os.path.join(SORTIE, f)) for f in os.listdir(SORTIE) if f.endswith(".webp")) / 1e6:.2f} Mo de cartes')
+log(f'terminé en {time.time() - T0:.0f} s')

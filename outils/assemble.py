@@ -188,7 +188,7 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
                 gc = subprocess.run(['gh', 'workflow', 'run', 'crues.yml', '--ref', 'main', '--repo', os.environ['GITHUB_REPOSITORY']], capture_output=True, text=True, timeout=60)
                 print('crues : calcul relancé' if gc.returncode == 0 else 'crues : relance impossible ' + gc.stderr[:200])
     except Exception as ec: print('crues :', ec)
-# pollens : branche « pollens », mise à jour toutes les 6 h par le workflow Pollens (outils/pollens.py)
+# pollens : branche « pollens », mise à jour toutes les 6 h par le workflow Pollens (outils/pollens.py) : jour.json, grille.json et les cartes
 if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
     import subprocess, tempfile
     try:
@@ -198,7 +198,7 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
         if rp.returncode == 0 and os.path.exists(Tp + '/p/jour.json'):
             os.makedirs('public/d/pollens', exist_ok=True)
             for fp in os.listdir(Tp + '/p'):
-                if fp == 'jour.json' or fp.endswith('.webp'): shutil.copy(f'{Tp}/p/{fp}', 'public/d/pollens/')
+                if fp in ('jour.json', 'grille.json') or fp.endswith('.webp'): shutil.copy(f'{Tp}/p/{fp}', 'public/d/pollens/')   # grille.json : niveaux autour de la ville choisie
             majp = json.load(open(Tp + '/p/jour.json', encoding='utf-8')).get('maj', '')
             agep = (now - dt.datetime.strptime(majp, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
             print(f'pollens : données du {majp} ({agep:.0f} h)')
