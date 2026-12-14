@@ -81,6 +81,9 @@
 .nv-pl{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:500;background:rgba(10,20,40,.72);color:#fff;border:1px solid rgba(255,255,255,.22)}.nv-pl i{display:block;width:9px;height:9px;border-radius:50%;background:#7FB2F0}.nv-p1 i{background:#F6A54C}.nv-p2 i{background:#E5483A}
 .nv-sw{display:flex;gap:8px;flex-wrap:wrap}.nv-sw button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.nv-sw em{font-style:normal;font-weight:500;color:#C8D2E2;font-size:12.5px;font-variant-numeric:tabular-nums}.nv-sw button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}.nv-sw button[aria-pressed=true] em{color:#5B6680}.nv-sw i{display:block;width:10px;height:10px;border-radius:50%;background:#FFD45A;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
 .nv-pn{position:absolute;right:max(16px,calc((100vw - 1240px)/2));top:18px;width:390px;max-height:calc(100% - 76px);z-index:2;background:#fff;color:#13224A;border-radius:16px;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.28)}
+button.nv-lg.nv-bb{border:0;background:none;box-shadow:none;color:inherit;font:inherit;padding:2px 0;margin:0;cursor:pointer;border-radius:0}button.nv-lg.nv-bb[aria-pressed=false]{color:#8E9AB0}.nv-bb[aria-pressed=false] .nv-bord{opacity:.35}
+.nv-sw2{display:inline-block;width:26px;height:15px;border-radius:999px;background:#3A4A66;position:relative;flex:none;margin-left:2px}.nv-sw2 b{position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#fff;transition:left .15s}.nv-bb[aria-pressed=true] .nv-sw2{background:#F5B841}.nv-bb[aria-pressed=true] .nv-sw2 b{left:13px}
+.nv-lgm .nv-sw2{background:#C9CFDA}.nv-lgm button.nv-lg.nv-bb{color:#13224A}
 .nv-sb{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;padding:9px max(16px,calc((100vw - 1240px)/2));background:rgba(9,18,36,.86);color:#C8D2E2;font-size:12.5px;min-height:26px}
 .nv-lg{display:inline-flex;align-items:center;gap:7px}.nv-lg i{display:inline-block;width:20px;height:9px;border-radius:2px;outline:1px solid rgba(255,255,255,.3)}.nv-lg i.nv-bord{height:2.5px;outline:0;background:#F5B841}.nv-lg i.nv-moii{width:10px;height:10px;border-radius:50%;background:#FFD45A;outline:0;box-shadow:0 0 0 2px #fff}.nv-cr{color:#8E9AB0;margin-left:auto}
 .nv-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.nv-ob,.nv-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
@@ -166,7 +169,9 @@
   }
 
   // ---------- déplacement et zoom de la carte du haut : même code que la page Cyclones (Geste), avec une vue de départ facultative (v1)
-  const REP = 'emb-neige-reperes';   // « 0 » : repères masqués sur la carte du haut
+  const REP = 'emb-neige-reperes2';   // « 1 » : repères affichés sur la carte du haut (masqués par défaut ; nouvelle clé : l'ancien choix « affichés » ne compte plus)
+  const BORD = 'emb-neige-bord';   // « 0 » : bord habituel de la neige masqué (affiché par défaut : c'est la comparaison à d'habitude)
+  const FL = window.EMB_FLUIDE;
   const PINCE = 'emb-cy-pince';   // même clé que Cyclones : déjà zoomé une fois, l'aide « Pincez pour zoomer » ne revient plus
   const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
   function Geste({ v0, v1, borne, mob, rendu, outils, extra }) {
@@ -285,10 +290,12 @@
 
   return function Neige() {
     const mob = useMob(), topR = useRef(null), [boite, setBoite] = useState(null);
-    // repères posés sur la carte (ta ville, noms des régions) : affichés par défaut, choix mémorisé
-    const [rep, setRep] = useState(() => { try { return localStorage.getItem(REP) !== '0'; } catch (e) { return true; } });
+    // repères posés sur la carte (noms des régions, stations mesurées) : masqués par défaut, activables, choix mémorisé ; ta ville reste toujours montrée ;
+    // le trait jaune du bord habituel (comparaison à d'habitude, sujet de la carte) est affiché par défaut et masquable depuis la légende
+    const [rep, setRep] = useState(() => { try { return localStorage.getItem(REP) === '1'; } catch (e) { return false; } });
+    const [bord, setBord0] = useState(() => { try { return localStorage.getItem(BORD) !== '0'; } catch (e) { return true; } }), setBord = x => { setBord0(x); try { localStorage.setItem(BORD, x ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     const basculeRep = () => { const n = !rep; setRep(n); try { localStorage.setItem(REP, n ? '1' : '0'); } catch (e) { /* navigation privée */ } };
-    const [couche, setCouche] = useState('sol'), [iE, setIE] = useState(0), [zE, setZE] = useState(false), [dE, setDE] = useState(false);
+    const [couche, setCouche] = useState('sol'), [zE, setZE] = useState(false), [dE, setDE] = useState(false), [zN, setZN] = useState({}), zReq = useRef({}), [epPret, setEpPret] = useState(null);
     const [J, setJ] = useState(null), [err, setErr] = useState(false), [B, setB] = useState(undefined), [MO, setMO] = useState(undefined), [h, setH] = useState('N'), [comp, setComp] = useState(null), [zone, setZone] = useState(null), [vue, setVue] = useState(0), [, setPolice] = useState(0);
     useEffect(() => { css(); const t0 = document.title; document.title = 'Enneigement · Embellie'; document.body.classList.add('ocean');
       E.charge('neige').then(setJ).catch(e => { console.warn(e); setErr(true); });
@@ -301,15 +308,20 @@
     useEffect(() => { const e = topR.current; if (!e) return; const mp = e.parentElement.getBoundingClientRect(), R = [];
       [...e.children].forEach(k => [...(k.children.length ? k.children : [k])].forEach(z => { const g = document.createRange(); g.selectNodeContents(z); const u = z.tagName === 'BUTTON' || z.tagName === 'SPAN' || z.tagName === 'DIV' ? z.getBoundingClientRect() : g.getBoundingClientRect();
         if (u.width > 0) R.push([u.left - mp.left, u.top - mp.top, u.right - mp.left, u.bottom - mp.top].map(Math.round)); }));
-      const cle = JSON.stringify(R); if (cle !== JSON.stringify(boite && boite.R)) setBoite({ R, b: Math.max(0, ...R.map(q => q[3])) }); });
+      // bord gauche de la fiche et haut du bandeau de légende (ordinateur), mesurés : la fiche n'est pas collée au bord à 1920 px, la légende peut tenir sur deux lignes
+      const pn = e.parentElement.querySelector('.nv-pn'), sb = e.parentElement.querySelector('.nv-sb'), xp = pn ? Math.round(pn.getBoundingClientRect().left - mp.left) : null, ys = sb ? Math.round(sb.getBoundingClientRect().top - mp.top) : null;
+      const cle = JSON.stringify([R, xp, ys]); if (cle !== JSON.stringify(boite && [boite.R, boite.xp, boite.ys])) setBoite({ R, b: Math.max(0, ...R.map(q => q[3])), xp, ys }); });
     const EPd = J && J.epaisseur ? J.epaisseur : null;
     useEffect(() => { if (couche !== 'ep' || !EPd) return; let fini = false; const ch = (u, f) => { const im = new Image(); im.onload = () => { if (!fini) f(true); }; im.src = E.img('neige', u) + (J.maj ? '?v=' + J.maj.replace(/\D/g, '') : ''); };
       ['N', 'S'].forEach(k => EPd[k] && EPd[k].carte_zoom && ch(EPd[k].carte_zoom, setZE)); EPd.detail && ch(EPd.detail.carte, setDE);
       (EPd.N && EPd.N.anim || []).concat(EPd.S && EPd.S.anim || []).forEach(a => { const im = new Image(); im.src = E.img('neige', a.f); }); return () => { fini = true; }; }, [couche, !!EPd]);
+    // couche Épaisseur : jours de prévision mêlés en continu (EMB_FLUIDE.Fondu), de l'analyse (jour 0) au dernier jour
+    const H2 = FL.useHorloge(J && J.epaisseur && J.epaisseur[h] && J.epaisseur[h].anim ? J.epaisseur[h].anim.length : 0, 0);
+    useEffect(() => { H2.stop(); H2.pose(0); setEpPret(null); }, [h, couche]);
     if (!J && !err) return html`<main class="stp"><p class="oc-err">Chargement de la neige…</p></main>`;
     const now = Date.now(), HE = (J && J.hemis) || {}, N = HE.N || null, S = HE.S || null, P = h === 'S' ? S : N;
     const v = J && J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', url = f => E.img('neige', f) + v;
-    const EP = EPd && EPd[h] && EPd[h].carte_hd ? EPd[h] : null, enEp = couche === 'ep' && !!EP, EA = EP ? EP.anim || [] : [], iEa = cl(iE, 0, Math.max(0, EA.length - 1));
+    const EP = EPd && EPd[h] && EPd[h].carte_hd ? EPd[h] : null, enEp = couche === 'ep' && !!EP, EA = EP ? EP.anim || [] : [], iEa = cl(Math.round(H2.t), 0, Math.max(0, EA.length - 1));
     const aCarte = enEp || (P && P.carte);
     const dateJ = (P && P.date) || (J && J.date), an = dateJ ? +dateJ.slice(0, 4) : new Date().getFullYear();
     const retard = dateJ && now - Date.parse(dateJ + 'T23:59:00Z') > 3 * 864e5;   // IMS et GMASI paraissent avec un jour de décalage : au-delà de 3 jours, la mise à jour est en retard
@@ -330,45 +342,58 @@
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(560, innerHeight - hh)));
     const hautT = mob ? Math.max(58, boite ? boite.b + 6 : 58) : 0;
     // zone visible (rien de posé dessus) : sur ordinateur, à gauche de la fiche et au-dessus du bandeau ; sur mobile, entre le titre et le ruban
-    const zv = mob ? [0, hautT, Wv, Hm - TIROIR - RUB - 16] : [0, 0, Wv - DROITE, Hm - BAND];
+    const xP = !mob && boite && boite.xp ? boite.xp - 12 : Wv - DROITE, yL = !mob && boite && boite.ys ? boite.ys - 4 : Hm - BAND;
+    const zv = mob ? [0, hautT, Wv, Hm - TIROIR - RUB - 16] : [0, 0, xP, yL];
     const titreB = !mob && boite ? boite.b : 0;
-    const Sz = Math.round(mob ? Math.min(Wv * 1.2, zv[3] - zv[1] - 4) : Math.min(zv[3] - zv[1] - 16, zv[2] - zv[0] - 40));
-    const cx0 = mob ? Wv / 2 : Math.max(Sz / 2 + 10, Math.min((zv[2] - zv[0]) / 2 + 90, zv[2] - Sz / 2 - 10)), cy0 = mob ? (zv[1] + zv[3]) / 2 : Math.max((zv[1] + zv[3]) / 2, titreB > 0 ? Math.min(zv[3] - Sz / 2 - 6, (zv[1] + zv[3]) / 2 + 10) : 0);
-    const l0 = cx0 - Sz / 2, t0 = cy0 - Sz / 2, vcx = (zv[0] + zv[2]) / 2, vcy = (zv[1] + zv[3]) / 2;
-    // bornes : de la vue d'ensemble à ×8 ; le centre de la zone visible reste toujours sur la carte (on peut amener n'importe quel point sous les yeux)
-    const borne = n => { const s = cl(n.s, 1, 8); return { s, x: cl(n.x, vcx - (l0 + Sz) * s, vcx - l0 * s), y: cl(n.y, vcy - (t0 + Sz) * s, vcy - t0 * s) }; };
+    // cadrage de départ : tout le disque de la carte (l'hémisphère jusqu'au fondu du bord, rayon 0,46 du côté) dans la zone libre, sans passer sous le titre,
+    // la phrase, les boutons ni les outils (rectangles mesurés), à gauche de la fiche et au-dessus de la légende (mesurées) — même règle que Banquise (EMB_FLUIDE.cadrage)
+    const Lo = Math.max(24, (Wv - 1240) / 2);
+    const occC = [...(boite ? boite.R : [[0, 0, mob ? Wv : 560, mob ? 60 : 200]]), ...(mob ? [[Wv - 230, Hm - TIROIR - RUB - 72, Wv, Hm - TIROIR - RUB - 16]] : [[Lo - 6, yL - 64, Lo + 150, yL]])];
+    const cad = FL.cadrage(FL.disque(.46), zv, occC, 10);
+    const Sz = Math.round(cad.S), l0 = cad.l, t0 = cad.t, vcx = (zv[0] + zv[2]) / 2, vcy = (zv[1] + zv[3]) / 2;
+    // zoom jusqu'au niveau où l'image la plus fine reste nette (≈ 1,3 pixel d'écran par pixel d'image) : 2 800 px (cartes « zoom ») ou 1 400 px ;
+    // couche Épaisseur de l'hémisphère Nord avec le détail ICON-D2 (2 km) : jusqu'à ×8 (c'est là qu'on agrandit, sur les Alpes)
+    const dpr = Math.min(2, devicePixelRatio || 1), pxMax = enEp ? (EP.carte_zoom ? 2800 : 1400) : P && P.carte_zoom && (bord ? true : P.carte_nu_zoom) ? 2800 : 1400;
+    const zMax = enEp && h === 'N' && EPd.detail ? 8 : cl(pxMax / (Sz * dpr) * 1.3, 1.5, 8);
+    // bornes : de la vue d'ensemble au zoom net ; le centre de la zone visible reste toujours sur la carte (on peut amener n'importe quel point sous les yeux)
+    const borne = n => { const s = cl(n.s, 1, zMax); return { s, x: cl(n.x, vcx - (l0 + Sz) * s, vcx - l0 * s), y: cl(n.y, vcy - (t0 + Sz) * s, vcy - t0 * s) }; };
     const pos = h === 'S' ? posS : posN, moiP = h === 'N' && P && P.carte && vi && ok(vi.la) && vi.la > 15 ? pos(vi.la, vi.lo) : null;
     const v1 = vue && moiP ? (() => { const s = 3, px = l0 + moiP[0] * Sz, py = t0 + moiP[1] * Sz; return { s, x: vcx - px * s, y: vcy - py * s }; })() : null;
-    const obst = [...(boite ? boite.R : [[0, 0, mob ? Wv : 560, mob ? 60 : 200]]).map(q => [q[0] - 6, q[1] - 6, q[2] + 6, q[3] + 6]), ...(mob ? [[0, Hm - TIROIR - RUB - 18, Wv, Hm], [Wv - 230, Hm - TIROIR - RUB - 72, Wv, Hm]] : [[Wv - DROITE, 0, Wv, Hm], [0, Hm - BAND - 4, Wv, Hm], [0, Hm - BAND - 60, 340, Hm]])];
+    const obst = [...(boite ? boite.R : [[0, 0, mob ? Wv : 560, mob ? 60 : 200]]).map(q => [q[0] - 6, q[1] - 6, q[2] + 6, q[3] + 6]), ...(mob ? [[0, Hm - TIROIR - RUB - 18, Wv, Hm], [Wv - 230, Hm - TIROIR - RUB - 72, Wv, Hm]] : [[xP, 0, Wv, Hm], [0, yL, Wv, Hm], [0, yL - 60, 340, Hm]])];
     const STm = MO && MO.montagnes && Array.isArray(MO.montagnes.stations) ? MO.montagnes.stations : [];
     const rendu = V => { if (!aCarte) return null;
       const X = (fx, fy) => [(l0 + fx * Sz) * V.s + V.x, (t0 + fy * Sz) * V.s + V.y];
-      // image : couche Épaisseur (jour choisi ; image de 2 800 px une fois agrandie) ou neige au sol (sans le trait du bord habituel si les repères sont masqués)
-      const src = enEp ? (iEa > 0 && EA[iEa] ? url(EA[iEa].f) : zE && V.s > 1.2 && EP.carte_zoom ? url(EP.carte_zoom) : url(EP.carte_hd)) : !rep && h === 'N' && N.carte_nu ? url(N.carte_nu) : url(P.carte_hd || P.carte);
+      // image : couche Épaisseur (l'analyse ; image de 2 800 px une fois agrandie ; les jours de prévision sont dessinés par-dessus, mêlés en continu)
+      // ou neige au sol (sans le trait du bord habituel s'il est masqué) ; image de 2 800 px une fois agrandie, chargée seulement à ce moment-là
+      const zs = !enEp && h === 'N' && V.s > 1.2 ? (bord ? P.carte_zoom : P.carte_nu_zoom) : null;
+      if (zs && !zReq.current[zs]) { zReq.current[zs] = 1; const im = new Image(); im.onload = () => setZN(z => ({ ...z, [zs]: 1 })); im.src = url(zs); }
+      const src = enEp ? (zE && V.s > 1.2 && EP.carte_zoom ? url(EP.carte_zoom) : url(EP.carte_hd)) : zs && zN[zs] ? url(zs) : !bord && h === 'N' && N.carte_nu ? url(N.carte_nu) : url(P.carte_hd || P.carte);
       const det = enEp && h === 'N' && iEa === 0 && dE && EPd.detail && V.s >= 1.8 ? EPd.detail : null;
       // couche Épaisseur, carte agrandie : hauteurs mesurées aux stations, même échelle de couleurs (repères masquables)
       const pts = enEp && h === 'N' && rep && iEa === 0 && V.s >= 2.2 ? STm.filter(x => ok(x.hs) && ok(x.la) && (x.src !== 'eccc' || !x.t || Date.now() - Date.parse(x.t + 'T12:00:00Z') < 3 * 864e5)).map(x => { const q = posN(x.la, x.lo), p = X(q[0], q[1]); return { x, p }; }) : [];
       const etq = rep ? (P.etiq || []).filter(e => e.type !== 'pole' && ok(e.x)).map(e => { const [x, y] = X(e.x / 100, e.y / 100); return { k: 't', x, y, t: e.nom, f: 11.5, p: 1, alt: [[x, 'middle', -14], [x, 'middle', 14]] }; }) : [];
-      const moi = moiP ? X(moiP[0], moiP[1]) : null, dansZ = p => p && p[0] > 4 && p[0] < (mob ? Wv : Wv - DROITE) - 4 && p[1] > 4 && p[1] < Hm - (mob ? TIROIR + RUB + 18 : BAND) && !obst.some(q => p[0] > q[0] && p[0] < q[2] && p[1] > q[1] && p[1] < q[3]);
+      const moi = moiP ? X(moiP[0], moiP[1]) : null, dansZ = p => p && p[0] > 4 && p[0] < (mob ? Wv : xP) - 4 && p[1] > 4 && p[1] < (mob ? Hm - TIROIR - RUB - 18 : yL) && !obst.some(q => p[0] > q[0] && p[0] < q[2] && p[1] > q[1] && p[1] < q[3]);
       // stations : pas de points qui se chevauchent (les plus enneigées d'abord) ; sans neige seulement une fois bien agrandie
-      const moiOk = rep && dansZ(moi), ptsV = []; pts.filter(o => dansZ(o.p) && (o.x.hs >= 1 || V.s >= 5)).sort((a, b) => b.x.hs - a.x.hs).forEach(o => { if (!ptsV.some(q => Math.hypot(q.p[0] - o.p[0], q.p[1] - o.p[1]) < 12) && !(moi && moiOk && Math.hypot(moi[0] - o.p[0], moi[1] - o.p[1]) < 14)) ptsV.push(o); });
+      const moiOk = dansZ(moi), ptsV = []; pts.filter(o => dansZ(o.p) && (o.x.hs >= 1 || V.s >= 5)).sort((a, b) => b.x.hs - a.x.hs).forEach(o => { if (!ptsV.some(q => Math.hypot(q.p[0] - o.p[0], q.p[1] - o.p[1]) < 12) && !(moi && moiOk && Math.hypot(moi[0] - o.p[0], moi[1] - o.p[1]) < 14)) ptsV.push(o); });
       const etqP = V.s >= 3.5 ? ptsV.filter(o => o.x.hs >= 1).map(o => ({ k: 'pt', x: o.p[0] + 7, y: o.p[1], t: `${Math.round(o.x.hs)} cm`, f: 11, p: 2 + Math.min(5, o.x.hs / 50), ancre: 'start', alt: [[o.p[0] - 7, 'end', 0]] })) : [];
       const labs = place([...obst.map(b => ({ b })), ...(moiOk ? [{ b: [moi[0] - 10, moi[1] - 10, moi[0] + 10, moi[1] + 10] }] : []),
         ...(moiOk ? [{ k: 'moi', x: moi[0] + 14, y: moi[1], t: vi.nom, f: 12.5, pad: 16, padv: 8, p: 99, ancre: 'start', alt: [[moi[0] - 14, 'end', 0], [moi[0], 'middle', -22], [moi[0], 'middle', 22]] }] : []), ...ptsV.map(o => ({ b: [o.p[0] - 5, o.p[1] - 5, o.p[0] + 5, o.p[1] + 5] })), ...etqP, ...etq], mob ? Wv : Wv - DROITE, Hm - (mob ? 0 : BAND));
       const alt = enEp ? `Carte de l’épaisseur de neige estimée par le modèle IFS du CEPMMT, hémisphère ${h === 'S' ? 'Sud' : 'Nord'}${iEa > 0 && EA[iEa] ? `, prévision pour le ${dL(EA[iEa].t)}` : ''}` : h === 'S' ? `Carte de la neige au sol dans l’hémisphère Sud, ${dL(P.date)}` : `Carte de la neige au sol dans l’hémisphère Nord, ${dL(P.date)}${rep ? ', avec le bord habituel de la neige en trait jaune' : ''}`;
       return html`<div class="nv-ws"><img class="nv-base" src=${src} alt=${alt} draggable="false"
           style=${`left:${(l0 * V.s + V.x).toFixed(1)}px;top:${(t0 * V.s + V.y).toFixed(1)}px;width:${(Sz * V.s).toFixed(1)}px;height:${(Sz * V.s).toFixed(1)}px`}/>
+        ${enEp && EA.length > 1 && FL.gl.ok && epPret !== false && html`<${FL.Fondu} key=${'ep' + h} urls=${EA.map(a => url(a.f))} H=${H2} w=${Wv} h=${Hm} masque=${[.4525, .502]} visible=${() => H2.t > .001}
+          place=${() => [[l0 * V.s + V.x, t0 * V.s + V.y, Sz * V.s, Sz * V.s]]} onPret=${setEpPret}/>`}
         ${det && html`<img src=${url(det.carte)} alt="" draggable="false" style=${`left:${((l0 + det.box[0] * Sz) * V.s + V.x).toFixed(1)}px;top:${((t0 + det.box[1] * Sz) * V.s + V.y).toFixed(1)}px;width:${((det.box[2] - det.box[0]) * Sz * V.s).toFixed(1)}px;height:${((det.box[3] - det.box[1]) * Sz * V.s).toFixed(1)}px`}/>`}
         ${ptsV.map(o => html`<span class="nv-pt" style=${`left:${o.p[0].toFixed(1)}px;top:${o.p[1].toFixed(1)}px;background:${o.x.hs >= 1 ? coulEp(o.x.hs) : '#33415C'}`}></span>`)}
         ${moiOk && html`<span class="nv-moi" style=${`left:${moi[0].toFixed(1)}px;top:${moi[1].toFixed(1)}px`}></span>`}
         ${labs.map(e => e.k === 'moi' ? html`<span class="nv-moil" style=${`left:${e.x0.toFixed(0)}px;top:${e.y0.toFixed(0)}px`}>${e.t}</span>` : e.k === 'pt' ? html`<span class="nv-ptl" style=${`left:${e.x0.toFixed(0)}px;top:${(e.y0 + 1).toFixed(0)}px`}>${e.t}</span>` : html`<span class="nv-lab" style=${`left:${e.x0.toFixed(0)}px;top:${(e.y0 + 1).toFixed(0)}px`}>${e.t}</span>`)}</div>`; };
-    const oeil = html`<button type="button" class="nv-ob" aria-pressed=${!rep} aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères (ta ville, noms, stations, bord habituel)' : 'Afficher les repères (ta ville, noms, stations, bord habituel)'} onClick=${basculeRep}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${!rep && html`<path d="M4 4l16 16"/>`}</svg></button>`;
+    const oeil = html`<button type="button" class="nv-ob" aria-pressed=${!rep} aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères (noms des régions, stations mesurées)' : 'Afficher les repères (noms des régions, stations mesurées)'} onClick=${basculeRep}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${!rep && html`<path d="M4 4l16 16"/>`}</svg></button>`;
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:${BAND + 12}px`;
     const carte = aCarte ? html`<${Geste} key=${h + Hm + Wv + Sz + (v1 ? 'v' + vue : '')} v0=${{ s: 1, x: 0, y: 0 }} v1=${v1} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${oeil}/>`
       : html`<div class="nv-vide" style=${`padding-right:${mob ? 30 : DROITE + 30}px;padding-top:${hautT}px`}>${!J ? 'Carte indisponible : les données de la neige ne se chargent pas.' : h === 'S' ? 'Carte de l’hémisphère Sud indisponible au dernier calcul.' : 'Carte du jour indisponible : la carte IMS n’a pas pu être lue au dernier calcul.'}</div>`;
     // ---------- boutons : hémisphère, près de chez toi (le bouton des repères est avec les outils de zoom) ----------
     const sw = html`<div class="nv-sw" role="group" aria-label="Choisir la carte">${[['N', 'Nord', N], ['S', 'Sud', S]].map(([k, t, Q]) => html`<button type="button" aria-pressed=${h === k} onClick=${() => { setH(k); setVue(0); }}>${t}<em>${Q && ok(Q.v) ? (k === 'N' ? Mk(Q.v, 1) : `${kmK(Q.v)}${NB}km²`) : 'indisponible'}</em></button>`)}
-      ${EPd && html`<button type="button" aria-pressed=${couche === 'sol'} onClick=${() => setCouche('sol')}>Neige au sol</button><button type="button" aria-pressed=${couche === 'ep'} onClick=${() => { setCouche('ep'); setIE(0); }}>Épaisseur</button>`}
+      ${EPd && html`<button type="button" aria-pressed=${couche === 'sol'} onClick=${() => setCouche('sol')}>Neige au sol</button><button type="button" aria-pressed=${couche === 'ep'} onClick=${() => setCouche('ep')}>Épaisseur</button>`}
       ${h === 'N' && moiP && html`<button type="button" aria-pressed=${!!vue} onClick=${() => setVue(x => x ? 0 : 1)}><i></i>${mob ? vi.nom : `Zoomer sur ${vi.nom}`}</button>`}</div>`;
     const pj = dateJ ? paris(Date.parse(dateJ + 'T12:00:00Z')) : null;
     const titre = html`<div class="nv-ti"><h1>Enneigement</h1><p>${pj ? (mob ? `${pj.j.slice(0, 3)}. ${dC(dateJ)}` : `Neige au sol, hémisphères Nord et Sud · carte du ${pj.j} ${dL(dateJ)}`) : 'Neige au sol, hémisphères Nord et Sud'}</p></div>`;
@@ -410,9 +435,9 @@
     const VT = ({ v, nom }) => { const L = v ? ['moins de 1 000 m', '1 000 à 2 000 m', '2 000 m et plus'].filter(k => v[k]) : []; return L.length ? html`<table class="nv-vt"><caption style="text-align:left;font-size:12.5px;color:#5B6680;padding-bottom:4px">${nom}</caption><thead><tr><th>Altitude des stations</th><th>Stations</th><th>Mesuré</th><th>Modèle</th><th>Écart moyen</th></tr></thead>
       <tbody>${L.map(k => html`<tr><td>${k}</td><td>${v[k].n}</td><td>${v[k].obs_moy} cm</td><td>${v[k].mod_moy} cm</td><td><b>${v[k].ecart_moyen} cm</b></td></tr>`)}</tbody></table>` : null; };
     const ficheEp = EP && html`<div class="nv-fi"><p class="nv-lab2">Épaisseur de neige · ${h === 'S' ? 'hémisphère Sud' : 'hémisphère Nord'}</p>
-      <div class="nv-big"><b style="font-size:24px">${iEa === 0 ? 'Analyse du modèle' : `Prévision pour ${jC(EA[iEa].t)}`}</b><span>${iEa === 0 ? `${dL(EPd.run.slice(0, 10))} à ${+EPd.run.slice(11, 13)}${NB}h UTC` : `${iEa * 24 >= 24 ? `+${EA[iEa].h}${NB}h` : ''}`}</span></div>
+      <${JourEp} H=${H2} EA=${EA} run=${EPd.run} jC=${jC}/>
       <div class="nv-na" style="background:#EEF3FA;color:#2D4A7A">Épaisseur <b>estimée par le modèle</b> IFS du CEPMMT (cases de 25${NB}km)${EPd.detail && h === 'N' ? html`, et en détail par le modèle ICON-D2 du DWD (2${NB}km) sur les Alpes, le Jura, les Vosges et le Massif central` : ''} : ce n’est pas une mesure. En montagne, les cases du modèle lissent le relief : les vallées et les sommets s’y confondent.</div>
-      ${EA.length > 1 && html`<div class="nv-ep"><${E.SvLecture} n=${EA.length} i=${iEa} setI=${setIE} lab=${k => k === 0 ? 'analyse' : jC(EA[k].t)} auto=${0}/><p class="nv-src">Jour par jour jusqu’au ${dL(EA[EA.length - 1].t.slice(0, 10))} (prévision IFS ; le détail ICON-D2 et les stations ne s’affichent que sur l’analyse).</p></div>`}
+      ${EA.length > 1 && epPret !== false && FL.gl.ok && html`<div class="nv-ep"><${FL.Lecture} H=${H2} pret=${epPret === true} lab=${k => k === 0 ? 'analyse' : jC(EA[k].t)}/><p class="nv-src">Jour par jour jusqu’au ${dL(EA[EA.length - 1].t.slice(0, 10))} (prévision IFS ; le détail ICON-D2 et les stations ne s’affichent que sur l’analyse).</p></div>`}
       <${VT} v=${EPd.verif && EPd.verif.ifs} nom="Ce que vaut l’analyse IFS ce jour, comparée aux stations de mesure"/>
       ${h === 'N' && html`<${VT} v=${EPd.verif && EPd.verif.icon_d2} nom="Ce que vaut l’analyse ICON-D2 ce jour (dans son domaine)"/>`}
       ${h === 'N' && html`<p class="nv-src">Carte agrandie : les points sont les hauteurs mesurées aux stations (Météo-France, SLF, Environnement Canada), avec les mêmes couleurs.</p>`}
@@ -420,7 +445,7 @@
       <p class="nv-src">Modèles : ECMWF IFS (données ouvertes, CC BY 4.0)${EPd.detail ? ` ; DWD ICON-D2 (CC BY 4.0), run du ${dC(EPd.detail.run.slice(0, 10))} à ${+EPd.detail.run.slice(11, 13)}${NB}h UTC` : ''}.</p></div>`;
     const fiche = enEp ? ficheEp : h === 'S' ? ficheS : ficheN;
     const legende = h === 'S' ? html`<span class="nv-lg"><i style="background:#F4F8FC"></i>neige au sol</span><span class="nv-lg"><i style="background:#4A6286"></i>glace de mer</span><span class="nv-lg"><i style="background:#33415C"></i>terre sans neige</span>`
-      : html`<span class="nv-lg"><i style="background:#F4F8FC"></i>neige au sol</span><span class="nv-lg"><i style="background:#415A7A"></i>glace de mer</span><span class="nv-lg"><i style="background:#33415C"></i>terre sans neige</span><span class="nv-lg"><i class="nv-bord"></i>bord habituel de la neige</span>${moiP && rep && html`<span class="nv-lg"><i class="nv-moii"></i>${vi.nom}</span>`}`;
+      : html`<span class="nv-lg"><i style="background:#F4F8FC"></i>neige au sol</span><span class="nv-lg"><i style="background:#415A7A"></i>glace de mer</span><span class="nv-lg"><i style="background:#33415C"></i>terre sans neige</span>${P && P.carte_nu ? html`<button type="button" class="nv-lg nv-bb" aria-pressed=${bord} title=${bord ? 'Masquer le bord habituel' : 'Afficher le bord habituel'} onClick=${() => setBord(!bord)}><i class="nv-bord"></i>bord habituel de la neige<span class="nv-sw2"><b></b></span></button>` : html`<span class="nv-lg"><i class="nv-bord"></i>bord habituel de la neige</span>`}${moiP && html`<span class="nv-lg"><i class="nv-moii"></i>${vi.nom}</span>`}`;
     const credit = enEp ? `Crédit : ECMWF (IFS)${EPd.detail && h === 'N' ? ' · DWD (ICON-D2)' : ''}` : h === 'S' ? 'Crédit : NOAA/NESDIS GMASI' : 'Crédit : NOAA/NSIDC IMS';
     const legendeEp = html`<span class="nv-lg">Épaisseur estimée</span><${Barre}/><span class="nv-lg"><i style="background:#33415C"></i>pas de neige</span><span class="nv-lg"><i style="background:#8E9DB4"></i>calottes et glaciers</span>${h === 'N' && rep && html`<span class="nv-lg"><i class="nv-moii" style="background:#8FD3E6;box-shadow:0 0 0 1.5px #0B1A33"></i>station (mesure)</span>`}`;
     const haut = mob ? html`<section class="nv nv-m" style="margin-top:-16px">
@@ -517,11 +542,17 @@
       ${Q.map(s => html`<circle cx=${X(s.hs)} cy=${Y(s.z)} r=${sel === s ? 6 : 4} fill=${s.hs >= 1 ? '#2563C9' : '#fff'} fill-opacity=${s.hs >= 1 ? .75 : 1} stroke=${s.hs >= 1 ? '#fff' : '#8A93A6'} stroke-width="1.2"/>`)}
       ${sel && html`<${E.Bulle} x=${X(sel.hs)} W=${W} T=${T} H=${H - Bm} titre=${sel.n} lignes=${[['altitude', null, mT(sel.z)], ['neige', '#2563C9', cmT(sel.hs)]]}/>`}
     </svg>`}<p class="nv-src">Un point par station : plus il est haut, plus la station est en altitude ; plus il est à droite, plus il y a de neige. Point blanc : pas de neige. Touchez le graphique pour lire une station.</p></div>`; }
+  // titre du jour de la couche Épaisseur : suit l'animation (10 fois par seconde), sans redessiner toute la page
+  function JourEp({ H, EA, run, jC }) { const [, m] = useState(0); useEffect(() => H.subUI(() => m(x => x + 1)), [H]); const i = Math.max(0, Math.min(EA.length - 1, Math.round(H.t)));
+    return html`<div class="nv-big"><b style="font-size:24px">${i === 0 ? 'Analyse du modèle' : `Prévision pour ${jC(EA[i].t)}`}</b><span>${i === 0 ? `${dL(run.slice(0, 10))} à ${+run.slice(11, 13)}${NB}h UTC` : `+${EA[i].h}${NB}h`}</span></div>`; }
   // liste des stations d'une zone (12 puis « Voir tout »)
   function StListe({ L }) { const [tout, setTout] = useState(false), V = tout ? L : L.slice(0, 12);
     return html`<${Stations} L=${V}/>${L.length > 12 && html`<button type="button" class="nv-lk" style="margin-top:8px" onClick=${() => setTout(!tout)}>${tout ? 'Voir moins' : `Voir tout (${L.length})`}</button>`}`; }
-  // animation des 30 derniers jours : la carte StCarte d'app.js et sa lecture (figée tant que les images ne sont pas chargées)
-  function Anim30({ anims, url, mob, an }) { const [i, setI] = useState(anims.length - 1), [auto, setAuto] = useState(0);
-    return html`<div style="max-width:760px;margin:0 auto"><${StCarte} src=${url(anims[Math.min(i, anims.length - 1)])} ratio=${1} mob=${mob} maxH=${620} titre="Hémisphère Nord : les 30 derniers jours" alt=${`Carte de la neige au sol, ${bqDate(anims[i])} ${an}`}
-      anim=${{ n: anims.length, i, setI, lab: k => bqDate(anims[k]), auto }} leg=${html`<div class="nj-leg"><span><i style="background:#fff"></i>Neige au sol</span><span><i style="background:#415A7A"></i>Glace de mer</span><span><i style="background:#33415C"></i>Terre sans neige</span><span><i class="nj-bord"></i>Bord habituel</span></div>`}/></div>`; }
+  // animation des 30 derniers jours : la carte StCarte d'app.js, animée sans à-coups (anim.fluide : images mêlées en continu, EMB_FLUIDE) ;
+  // les images ne sont chargées qu'au premier clic sur la lecture, la carte reste figée sur le dernier jour tant qu'elles ne sont pas toutes prêtes
+  function Anim30({ anims, url, mob, an }) { const H = FL.useHorloge(anims.length), [charge, setCharge] = useState(false), [pret, setPret] = useState(false), [, m] = useState(0);
+    const i = Math.max(0, Math.min(anims.length - 1, Math.round(H.t)));
+    const fluide = FL.gl.ok ? { H, urls: anims.map(url), charge, pret, onPret: setPret, onDemande: () => setCharge(true) } : null;
+    return html`<div style="max-width:760px;margin:0 auto"><${StCarte} src=${url(anims[fluide ? anims.length - 1 : i])} ratio=${1} mob=${mob} maxH=${620} titre="Hémisphère Nord : les 30 derniers jours" alt=${`Carte de la neige au sol, ${bqDate(anims[anims.length - 1])} ${an}`}
+      anim=${fluide ? { n: anims.length, lab: k => bqDate(anims[k]), fluide } : null} leg=${html`<div class="nj-leg"><span><i style="background:#fff"></i>Neige au sol</span><span><i style="background:#415A7A"></i>Glace de mer</span><span><i style="background:#33415C"></i>Terre sans neige</span><span><i class="nj-bord"></i>Bord habituel</span></div>`}/></div>`; }
 };

@@ -1844,6 +1844,8 @@ const StMenu = ({ groupes, date, mob, titre = 'Date' }) => mob
 const StDate = ({ lab, prev, next }) => html`<div class="st-date"><button type="button" aria-label="Jour précédent" disabled=${!prev} onClick=${prev}>‹</button><b>${lab}</b><button type="button" aria-label="Jour suivant" disabled=${!next} onClick=${next}>›</button></div>`;
 // la carte : image nue ; noms et repères du jour seulement si on les active ; plein écran (avec la lecture et la légende) ; lecture des jours dessous
 // recadre (sur demande) : sur mobile, une carte plus large que haute n'est plus un bandeau : cadre presque carré, on fait glisser l'image (recadre = point de départ, 0 à 1, ou true)
+// anim.fluide = { H, urls, charge, pret, onPret, onDemande } (facultatif) : animation fluide (site/fluide.js) — images mêlées en continu sur un canevas WebGL, horloge H,
+// barre de lecture EMB_FLUIDE.Lecture ; urls chargées seulement quand charge est vrai (onDemande : premier clic sur lecture) ; sans fluide, l'ancienne lecture (SvLecture)
 function StCarte({ src, srcHd, ratio, alt, toggles = [], noms = [], points = [], note, leg, anim, titre, mob, maxH = 620, plein, recadre }) {
   const [r, W] = useLarg(), [pl, setPl] = useState(false), sc = useRef(null), x0 = useRef(-1), [vu, setVu] = useState(false);
   const Wc = W || 0, lec = anim && anim.n > 1, gl = mob && recadre != null && recadre !== false && ratio < .9, cx = recadre === true ? .5 : +recadre || 0, hp = innerHeight - (plein && lec ? 200 : 140);
@@ -1851,6 +1853,7 @@ function StCarte({ src, srcHd, ratio, alt, toggles = [], noms = [], points = [],
   useEffect(() => { const s = sc.current; if (gl && s && w > Wc) { s.scrollLeft = (w - Wc) * cl(cx, 0, 1); x0.current = s.scrollLeft; } }, [gl, w > 0, cx]);
   const img = w > 0 && html`<div class="st-ci" style=${`width:${Math.round(w)}px;height:${Math.round(h)}px`}>
       <img src=${plein && srcHd ? srcHd : src} alt=${alt}/>
+      ${anim && anim.fluide && anim.fluide.charge && window.EMB_FLUIDE && html`<${EMB_FLUIDE.Fondu} urls=${anim.fluide.urls} H=${anim.fluide.H} w=${Math.round(w)} h=${Math.round(h)} place=${() => [[0, 0, Math.round(w), Math.round(h)]]} onPret=${anim.fluide.onPret}/>`}
       ${noms.map(e => html`<span class=${'st-nom' + (e.type ? ' st-' + e.type : '')} style=${`left:${e.x}%;top:${e.y}%`}>${e.nom}</span>`)}
       ${points.map(e => html`<span class="st-pt" style=${`left:${e.x}%;top:${e.y}%`}><span class="st-pd" style=${`background:${e.c}`}></span>${!(note && Math.hypot(note.x - e.x, note.y - e.y) < 4) && html`<span class=${'st-pl' + (e.x > 62 ? ' st-plg' : '')}>${e.nom}${e.txt && html` <b>${e.txt}</b>`}</span>`}</span>`)}
       ${note && html`<span class="st-no" style=${`left:${note.x}%;top:${note.y}%`}><i></i><span class=${'st-nt' + (note.x > 60 ? ' st-ntg' : '') + (note.y > 70 ? ' st-nth' : '')}>${note.txt}</span></span>`}
@@ -1862,7 +1865,7 @@ function StCarte({ src, srcHd, ratio, alt, toggles = [], noms = [], points = [],
     ${!plein && html`<button type="button" class="st-fs" onClick=${() => setPl(true)}>${LI(SV_AGR, 15)}Plein écran</button>`}
     ${leg && !mob && html`<div class="st-leg">${leg}</div>`}
   </div>${leg && mob && html`<div class="st-legm">${leg}</div>`}
-  ${!plein && lec && html`<div class=${pl ? 'st-lecpl' : ''}><${SvLecture} ...${anim}/></div>`}
+  ${!plein && lec && html`<div class=${pl ? 'st-lecpl' : ''}>${anim.fluide && window.EMB_FLUIDE ? html`<${EMB_FLUIDE.Lecture} H=${anim.fluide.H} pret=${anim.fluide.pret} lab=${anim.lab} onDemande=${anim.fluide.onDemande}/>` : html`<${SvLecture} ...${anim}/>`}</div>`}
   ${pl && html`<${SvPlein} titre=${titre} cls=${lec ? 'sv-plan' : ''} close=${() => setPl(false)}><${StCarte} src=${srcHd || src} ratio=${ratio} alt=${alt} noms=${noms} points=${points} note=${note} leg=${leg} mob=${mob} recadre=${recadre} anim=${anim} plein=${true}/></${SvPlein}>`}</div>`;
 }
 // chiffres clés : en colonne (banquise) ou en bandeau (océans) ; 2 colonnes sur mobile
