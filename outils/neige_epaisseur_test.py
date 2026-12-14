@@ -232,7 +232,7 @@ for modele in ('icon-eu', 'icon-d2', 'icon'):
             log(modele, 'cellules', None if Hs is None else len(Hs), 'CLAT', None if CLA is None else (len(CLA), float(np.nanmin(CLA)), float(np.nanmax(CLA))), 'CLON', None if CLO is None else (float(np.nanmin(CLO)), float(np.nanmax(CLO))))
             if Hs is None or CLA is None or CLO is None or len(CLA) != len(Hs): RES[modele] = dict(run=run, grille=k['gridType'], echeances=len(pas)); continue
             if np.nanmax(np.abs(CLA)) < 3.2: CLA, CLO = np.degrees(CLA), np.degrees(CLO)
-            Hs[Hs > 9e20] = np.nan; CD = Hs * 100; CZ = HZ if HZ is not None and len(HZ) == len(Hs) else np.full(len(Hs), np.nan)
+            Hs[(Hs > 9e20) | (Hs >= 9999) | (Hs < 0)] = np.nan; CD = Hs * 100; CZ = HZ if HZ is not None and len(HZ) == len(Hs) else np.full(len(Hs), np.nan)
             R = np.radians; xyz = lambda la, lo: np.c_[np.cos(R(la)) * np.cos(R(lo)), np.cos(R(la)) * np.sin(R(lo)), np.sin(R(la))]
             T = cKDTree(xyz(CLA, CLO)); dist, ii = T.query(xyz(SLA, SLO)); loin = dist * 6371 > 15
             dS = CD[ii].copy(); zS = CZ[ii].copy(); dS[loin] = np.nan; zS[loin] = np.nan
