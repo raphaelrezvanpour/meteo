@@ -63,7 +63,7 @@ def dir_txt(d):
 # cartes : bbox [lon0, lat0, lon1, lat1] (lon1 peut dépasser 180 : Pacifique d'un seul tenant), équirectangulaire corrigée de cos(latitude moyenne)
 ZONES = {'atlmed': {'nom': 'Atlantique et Méditerranée', 'bbox': [-82.0, -8.0, 42.0, 70.0], 'larg': 1600, 'larg_anim': 1100, 'pas_anim': 1},
          'indien': {'nom': 'Océan Indien', 'bbox': [30.0, -35.0, 80.0, 15.0], 'larg': 1200, 'larg_anim': 800, 'pas_anim': 2},
-         'pacifique': {'nom': 'Pacifique Sud', 'bbox': [160.0, -28.0, 222.0, -5.0], 'larg': 1600, 'larg_anim': 1000, 'pas_anim': 2}}
+         'pacifique': {'nom': 'Pacifique Sud', 'bbox': [158.0, -32.0, 214.0, 0.0], 'larg': 1500, 'larg_anim': 1000, 'pas_anim': 2}}
 GROUPES = [('europe', 'Manche, mer du Nord et Atlantique'), ('med', 'Méditerranée'), ('ameriques', 'Québec, Antilles et Guyane'),
            ('afrique', 'Maroc et Afrique de l’Ouest'), ('indien', 'Océan Indien'), ('pacifique', 'Pacifique')]
 def zone_de(la, lo):
@@ -213,10 +213,15 @@ MERS = [('au large de l’Irlande', 53, -15), ('au large de l’Islande', 62, -2
         ('au sud de Madagascar', -30, 47), ('au large de La Réunion', -23, 57), ('dans le canal du Mozambique', -18, 41), ('dans le sud de l’océan Indien', -32, 68),
         ('au large de l’Afrique du Sud', -33, 33), ('au nord de Madagascar', -10, 52), ('en mer d’Arabie', 12, 62), ('au large de la Somalie', 5, 52),
         ('au large de la Nouvelle-Calédonie', -24, 166), ('en mer de Tasman', -28, 161), ('au large des Fidji', -18, 180), ('au sud de la Polynésie', -26, 210),
-        ('près des Tuamotu', -17, 216), ('au large des Marquises', -8, 220), ('au large de Wallis-et-Futuna', -13, 184), ('au large du Vanuatu', -15, 172)]
+        ('près des Tuamotu', -17, 216), ('au large des Marquises', -8, 220), ('au large de Wallis-et-Futuna', -13, 184), ('au large du Vanuatu', -15, 172), ('au large de Maurice et Rodrigues', -20, 62), ('au nord de La Réunion et Maurice', -15, 56)]
 def dlon(a, b): return ((a - b) + 180) % 360 - 180
 def lieu(la, lo):
-    return min((((la - a) ** 2 + (dlon(lo, b) * math.cos(math.radians(la))) ** 2), n) for n, a, b in MERS)[1]
+    """mer nommée la plus proche ; à plus de ~600 km de tout nom, un nom d'océan (pour ne pas dire « au large de La Réunion » à 1 300 km de l'île)"""
+    d, n = min((((la - a) ** 2 + (dlon(lo, b) * math.cos(math.radians(la))) ** 2), n) for n, a, b in MERS)
+    if d <= 5.5 ** 2: return n
+    z = zone_de(la, lo)
+    return 'dans l’océan Indien' if z == 'indien' else 'dans le Pacifique Sud' if z == 'pacifique' else 'en Méditerranée' if -6 < lo < 37 and 30 < la < 46 else 'en plein Atlantique'
+
 def dist_km(la1, lo1, la2, lo2):
     p = math.radians; a = math.sin(p(la2 - la1) / 2) ** 2 + math.cos(p(la1)) * math.cos(p(la2)) * math.sin(p(dlon(lo2, lo1)) / 2) ** 2
     return 6371 * 2 * math.asin(math.sqrt(min(1, a)))
