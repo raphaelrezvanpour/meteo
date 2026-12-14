@@ -434,6 +434,30 @@ try:
              'anim': anim, 'anim_dates': [d.isoformat() for d in dates[-30:]], 'points': EXTREMES[:6], 'j30': J30, 'grille': 'grille.json',
              'etiq': [{'nom': n, 'x': xy(a, o)[0], 'y': xy(a, o)[1]}
                       for n, a, o in [('Europe', 52, 15), ('Afrique', 5, 20), ('Asie', 50, 95), ('Amérique du Nord', 48, -100), ('Amérique du Sud', -15, -60), ('Australie', -25, 134), ('Antarctique', -80, 30)]]}
+    # carte dessinée par la page (WebGL, EMB_FLUIDE.Champ) : les écarts d'hier (rouge) et des 30 jours (vert) aux points de la grille de 1,5° (240 × 121),
+    # codés 0-250 de −12 à +16 °C (251 = pas de donnée), sans perte ; masque des terres de 4096 px sur le même cadre (terre_monde.webp) :
+    # la page interpole le champ en douceur et retrace les côtes d'un trait fin, net à tous les zooms (au lieu d'une image agrandie)
+    try:
+        la_, lo_ = np.asarray(lat, float), np.asarray(lon, float)
+        def code(a):
+            a = np.asarray(a, float)
+            if la_[0] < la_[-1]: a = a[::-1]
+            a = np.roll(a, -int(np.argmin(np.abs(((lo_ + 180) % 360 - 180) + 180))), 1)   # colonnes de −180° à +178,5°
+            b = np.clip(np.round((a + 12) / 28 * 250), 0, 250).astype(np.uint8); b[~np.isfinite(a)] = 251; return b
+        dl, dg = abs(float(la_[1] - la_[0])), float(lo_[1] - lo_[0]); ny, nx = len(la_), len(lo_)
+        tu = np.zeros((ny, nx, 3), np.uint8); tu[..., 0] = code(anos[-1]); tu[..., 1] = code(A30) if J30 else tu[..., 0]
+        Image.fromarray(tu, 'RGB').save(os.path.join(SORTIE, 'ecarts_gl.webp'), 'WEBP', lossless=True, quality=100, method=6)
+        bb = [-180 - dg / 2, -90 - dl / 2, 180 - dg / 2, 90 + dl / 2]
+        tm = os.path.join(SORTIE, 'terre_monde.webp')
+        if not os.path.exists(tm):
+            from global_land_mask import globe
+            Wt = 4096; Ht = int(round(Wt * (bb[3] - bb[1]) / 360))
+            LAt, LOt = np.meshgrid(bb[3] - (np.arange(Ht) + .5) / Ht * (bb[3] - bb[1]), bb[0] + (np.arange(Wt) + .5) / Wt * 360, indexing='ij')
+            mt = ndimage.gaussian_filter(globe.is_land(np.clip(LAt, -89.99, 89.99), (LOt + 180) % 360 - 180).astype(np.float32), .75, mode=['nearest', 'wrap'])
+            Image.fromarray(np.clip(np.round(mt * 255), 0, 255).astype(np.uint8), 'L').convert('RGB').save(tm, 'WEBP', lossless=True, quality=100, method=6)
+        CARTE['gl'] = {'ecarts': 'ecarts_gl.webp', 'terre': 'terre_monde.webp', 'cols': 1, 'rows': 1, 'w': nx, 'h': ny, 'min': -12, 'max': 16, 'jours': ['hier', '30j'], 'bbox': bb}
+        log(f'carte WebGL : {nx}×{ny}, terre_monde.webp {os.path.getsize(tm) // 1024} Ko')
+    except Exception as e: note('carte WebGL :', e); traceback.print_exc()
     log(f'carte : {dates[-1]}, extrêmes {[(e["nom"], e["a"]) for e in EXTREMES[:4]]}, France {FRANCE}')
 except Exception as e: note('carte :', e); traceback.print_exc()
 
