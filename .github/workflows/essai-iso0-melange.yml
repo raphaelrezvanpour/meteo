@@ -1,0 +1,18 @@
+name: Essai jetable — iso 0 mélangé (agent iso0)
+# Essai autorisé par Raph : calcul complet avec le code de cette branche, publié sur la branche jetable essai-iso0-melange-donnees.
+# Ne touche ni donnees-essai, ni historique (archiver: false), ni le site ; caches à part (préfixe essaiiso0).
+on:
+  push:
+    branches: [essai-iso0-melange]
+permissions:
+  contents: write
+jobs:
+  collecte:
+    uses: ./.github/workflows/collecte-parallele.yml
+    secrets: inherit
+    with:
+      code: essai-iso0-melange
+      sortie: essai-iso0-melange-donnees
+      precedent: 'donnees-essai donnees'
+      archiver: false
+      cache: essaiiso0
