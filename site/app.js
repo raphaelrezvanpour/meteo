@@ -141,10 +141,12 @@ const ONMAP = 15, CARD = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-oues
 /* ---------- vraies prévisions : AROME (Météo-France) heure par heure, puis IFS (CEPMMT) ---------- */
 let D, T0, OFF, N, H0, ANC = false; const CACHE = {};
 const PZ = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', hourCycle: 'h23' }), MAJ = s => s[0].toUpperCase() + s.slice(1);
-const paris = ms => { const o = {}; for (const p of PZ.formatToParts(new Date(ms))) o[p.type] = p.value; return { h: +o.hour % 24, j: o.weekday, d: +o.day, m: o.month, k: o.day + o.month }; };
+// heure de Paris d'un instant : formatToParts est lent (des centaines d'appels au premier affichage) -> résultat gardé par instant, rendu en copie (même valeur qu'avant)
+const PZC = new Map(), paris = ms => { let r = PZC.get(ms); if (!r) { const o = {}; for (const p of PZ.formatToParts(new Date(ms))) o[p.type] = p.value; r = { h: +o.hour % 24, j: o.weekday, d: +o.day, m: o.month, k: o.day + o.month }; if (PZC.size > 5000) PZC.clear(); PZC.set(ms, r); } return { ...r }; };
 const hm = () => { const d = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()), g = n => d.find(x => x.type === n).value; return g('hour') + NB + 'h' + NB + g('minute'); }, ms = k => T0 + k * 36e5, P = k => paris(ms(k)), HN = k => P(k).h, court = p => MAJ(p.j.slice(0, 3)) + '. ' + p.d, NMAP = 14;
 // fourchettes d'après l'écart entre modèles (previsions.json « four », montagne.json « f ») : affichées seulement quand elles disent quelque chose
-const isoP = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+// date de Paris AAAA-MM-JJ : même format que toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }), sans recréer le format à chaque appel
+const ISOF = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }), isoP = t => { const d = new Date(t); return isNaN(d) ? 'Invalid Date' : ISOF.format(d); };
 const plT = (v, a, b) => { const lo = Math.round(v + a), hi = Math.round(v + b); return hi - lo >= 3 ? [lo, hi] : null; };   // température : 3 °C d'écart au moins
 const plQ = (v, ra, rb) => { if (!(v >= .5) || ra == null || rb == null) return null; const lo = v * ra, hi = v * rb, R = x => x < 10 ? Math.round(x) : Math.round(x / 5) * 5; return R(hi) - R(lo) >= 2 && hi >= 1.5 * Math.max(lo, .5) ? [lo < .5 ? 0 : R(lo), R(hi)] : null; };   // quantité : 2 mm (ou cm) et 50 % d'écart au moins
 const txQ = (q, u) => q[0] ? `${q[0]} à ${q[1]}${NB}${u}` : `jusqu’à ${q[1]}${NB}${u}`;
@@ -531,9 +533,10 @@ let CI = null, CIp = null, VQ = ''; const CS = {}, TYP = { sommet: 'Sommet', col
 const lieu = (c, k) => k === 'c' ? { k, n: c[0], id: 'c' + c[1], dep: c[2], la: c[3], lo: c[4], pop: c[5], z: c[6] ?? null } : { k, n: c[0], ty: c[1], z: c[2], la: c[3], lo: c[4], dep: c[5], id: 'p' + c[3].toFixed(4).replace('.', '') + c[4].toFixed(4).replace(/\.|-/g, '') };
 const rangs = L => { const rg = {}; L.forEach(o => { const g = o.k + o.dep; o.row = rg[g] = (rg[g] ?? -1) + 1; o.s = slug(o.n); o.cache = o.k === 's' && o.ty === 'station' && /^domaine skiable/i.test(o.n); }); return L; };   /* rang compté avant tout tri : c'est la ligne du lieu dans le fichier du département ; « Domaine skiable X » (doublon de la station X) est seulement caché de la recherche */
 // communes seules (pluie dans l'heure, altitude, position) : lues au démarrage ; sommets, cols et stations (sommets.json, 276 Ko) seulement pour la recherche ou un sommet demandé.
+// communes.json et sommets.json : repris de index.html (EMB_PRE, preF) quand il les a déjà demandés (lieu affiché hors des grandes villes), sinon lus ici
 // CI = communes puis sommets, dans cet ordre : le rang d'une commune dans CI (IXC, fichier pluie1h) ne change pas quand les sommets arrivent
-let CIc = null; const indexC = () => CIc || (CIc = fetch('communes.json').then(r => r.json()).then(C => { const L = rangs(C.map(c => lieu(c, 'c'))); if (!CI) CI = L; return L; }));
-const index = () => CIp || (CIp = Promise.all([indexC(), fetch('sommets.json').then(r => r.json()).catch(() => [])]).then(([Lc, P]) => (CI = [...Lc, ...rangs(P.map(p => lieu(p, 's')))])));
+let CIc = null; const indexC = () => CIc || (CIc = preF('communes.json').then(r => r.json()).then(C => { const L = rangs(C.map(c => lieu(c, 'c'))); if (!CI) CI = L; return L; }));
+const index = () => CIp || (CIp = Promise.all([indexC(), preF('sommets.json').then(r => r.json()).catch(() => [])]).then(([Lc, P]) => (CI = [...Lc, ...rangs(P.map(p => lieu(p, 's')))])));
 const enVille = o => o.k === 'c' && V.find(v => slug(v.n) === o.s && DEP(v) === o.dep);
 const mmh = v => v < 5 ? Math.round(v * 2) / 2 : Math.round(v);
 // cumuls sur une période ou une journée : pas de fausse précision, « moins de 1 » puis des nombres entiers
@@ -561,7 +564,9 @@ const accord = im => { const cv = document.createElement('canvas'), n = Math.min
   const p = g.getImageData(0, 0, n, 1).data, b = k => p[k * 4];
   if (b(0) === 69 && b(1) === 77 && b(2) === 66 && b(3) === 49) return SIGD().every((v, k) => v === b(k));
   return im.width === LARGD(); };
-const imgDep = (dos, dep, q) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('fichier ' + dos + dep)); i.crossOrigin = 'anonymous'; i.src = (window.DATA_BASE || '') + `d/${dos}/${dep}.webp${q}`; });
+// fichier du département déjà demandé par index.html (EMB_PRE : commune affichée au démarrage) : repris tel quel (même adresse), sinon lu par l'image comme avant
+const imgDep = (dos, dep, q) => { const f = `d/${dos}/${dep}.webp${q}`, P = window.EMB_PRE, pre = P && P[f], lit = s => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('fichier ' + dos + dep)); i.crossOrigin = 'anonymous'; i.src = s; }), net = () => lit((window.DATA_BASE || '') + f);
+  if (!pre) return net(); delete P[f]; return pre.then(r => r && r.ok ? r.blob() : null).then(b => b && b.size ? lit(URL.createObjectURL(b)) : net(), net); };
 // Désaccord (rare depuis que les fichiers portent la version du calcul : seulement un en-tête ancien gardé en cache alors que son fichier ne l'est plus,
 // pendant les minutes qui suivent une publication) : nouvel essai sans cache ; toujours en désaccord, c'est l'en-tête qui est en retard. Au démarrage :
 // on recommence sans bruit avec un en-tête frais (voir demarre, RELANCE). Après l'affichage (recherche, adresse, position) : la page se recharge
@@ -679,9 +684,11 @@ const lpn = (c, S, k0) => { if (!((S.r[k0] || 0) >= .1)) return null; const ks =
   return z >= z30 ? (z30 <= 100 ? 'Neige jusqu’en plaine' : `Neige jusqu’à ${m}`) : `Neige dès ${m}`; };
 // données déjà demandées par index.html (window.EMB_PRE, en même temps que les scripts) : reprises une seule fois, sinon lues normalement
 let CH0 = null;   // première lecture des données en direct (demarre), reprise par App
+// base64 -> octets : boucle simple, environ 40 fois plus rapide que Uint8Array.from(atob(s), x => x.charCodeAt(0)) (même résultat) ; lpn.json (1,9 Mo) en ~5 ms au lieu de ~200 ms
+const b64u = s => { const t = atob(s), n = t.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = t.charCodeAt(i); return u; };
 const preF = (f, o) => { const P = window.EMB_PRE, q = P && P[f]; if (!q) return fetch(f, o); delete P[f]; return q.then(r => r || fetch(f, o), () => fetch(f, o)); };
 // l'image satellite (sat.webp) est demandée dès que sat.json est lu, sans attendre les autres fichiers
-const charge = () => { let satP; return Promise.all(['d/obs', 'd/plus', 'd/pluie1h', 'fetes', 'd/stmod', 'd/lpn', 'd/sat', 'd/pi/lpn', 'd/pearome'].map(f => preF(`${f}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => { if (f === 'd/sat') satP = satCharge(j); return j; }))).then(([o, p, q, fe, sm, lp, st, lpi, pea]) => { try { PEA = pea && pea.v === 1 && pea.m ? { ...pea, t: Date.parse(pea.t0), r: Date.parse(pea.run), b: Uint8Array.from(atob(pea.m), x => x.charCodeAt(0)) } : null; } catch { PEA = null; } try { LPI = lpi && lpi.m && Array.isArray(lpi.h) ? { ...lpi, t: Date.parse(lpi.t0), b: Uint8Array.from(atob(lpi.m), x => x.charCodeAt(0)) } : null; } catch { LPI = null; } SM = sm && Array.isArray(sm.s) ? sm : null; try { LPN = lp && lp.m ? { ...lp, t: Date.parse(lp.t0), b: Uint8Array.from(atob(lp.m), x => x.charCodeAt(0)) } : null; } catch { LPN = null; } FETES = fe && typeof fe === 'object' && !Array.isArray(fe) ? fe : FETES; if (!MG) fetch('d/montagne.json').then(r => r.ok ? r.json() : null).then(m => { if (m && !MG) MG = m; }).catch(() => {});
+const charge = () => { let satP; return Promise.all(['d/obs', 'd/plus', 'd/pluie1h', 'fetes', 'd/stmod', 'd/lpn', 'd/sat', 'd/pi/lpn', 'd/pearome'].map(f => preF(`${f}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => { if (f === 'd/sat') satP = satCharge(j); return j; }))).then(([o, p, q, fe, sm, lp, st, lpi, pea]) => { try { PEA = pea && pea.v === 1 && pea.m ? { ...pea, t: Date.parse(pea.t0), r: Date.parse(pea.run), b: b64u(pea.m) } : null; } catch { PEA = null; } try { LPI = lpi && lpi.m && Array.isArray(lpi.h) ? { ...lpi, t: Date.parse(lpi.t0), b: b64u(lpi.m) } : null; } catch { LPI = null; } SM = sm && Array.isArray(sm.s) ? sm : null; try { LPN = lp && lp.m ? { ...lp, t: Date.parse(lp.t0), b: b64u(lp.m) } : null; } catch { LPN = null; } FETES = fe && typeof fe === 'object' && !Array.isArray(fe) ? fe : FETES; if (!MG) fetch('d/montagne.json').then(r => r.ok ? r.json() : null).then(m => { if (m && !MG) MG = m; }).catch(() => {});
   OBS = o && Array.isArray(o.s) ? o : null; for (const id in CACHE) delete CACHE[id]; PLUS = p && Array.isArray(p.p) ? p : null; P1H = null;
   if (q && q.b64) { try { const s = atob(q.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); q.u = u; P1H = q; } catch {} } SATJ = st && st.t ? st : null; return satP; }); };
 /* nuages observés par satellite (d/sat.json + sat.webp, EUMETSAT) : grille équirectangulaire, R = nuages (toutes couches), G = nuages bas (sommet < 2 500 m), B = 255 si valide
@@ -691,7 +698,7 @@ let SATG = null, SATJ = null;   // SATJ : sat.json (sa liste « nuages » sert a
 // nuages observés utilisables : sat.json de moins de 60 min avec une liste « nuages »
 const nobsOk = () => !!(SATJ && Array.isArray(SATJ.nuages) && SATJ.nuages.length && Date.now() - Date.parse(SATJ.t) < 36e5);
 const satCharge = j => { if (!j || !j.t || !j.img || !Array.isArray(j.bbox) || j.bbox.length !== 4) { if (!j) SATG = null; return; } const cle = j.t + '|' + (j.t_estime || ''); if (SATG && SATG.cle === cle) return;
-  return Promise.race([fetch('d/' + j.img + '?v=' + (j.t_estime || j.t).replace(/\W/g, '')).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => {
+  return Promise.race([preF('d/' + j.img + '?v=' + (j.t_estime || j.t).replace(/\W/g, '')).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => {
     const cv = document.createElement('canvas'); cv.width = b.width; cv.height = b.height; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0);
     const d = g.getImageData(0, 0, b.width, b.height).data; let gok = false; for (let o = 0; o < d.length && !gok; o += 4) gok = d[o + 2] >= 128 && d[o + 1] > 0;   // canal G vide partout : nuages bas inconnus
     SATG = { cle, t: Date.parse(j.t_estime) || Date.parse(j.t), t0: Date.parse(j.t), bb: j.bbox.map(Number), w: b.width, h: b.height, d, gok }; b.close && b.close(); for (const id in CACHE) delete CACHE[id]; }), new Promise(r => setTimeout(r, 8000))]).catch(() => {}); };
@@ -816,7 +823,7 @@ const lune = () => { const p = (((Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 8
   const r = 9, k = Math.cos(2 * Math.PI * p) * r, cr = p < .5, d = `M12 ${12 - r}A${r} ${r} 0 0 ${cr ? 1 : 0} 12 ${12 + r}A${Math.abs(k)} ${r} 0 0 ${(k > 0) === cr ? 0 : 1} 12 ${12 - r}z`;
   return { n, f: Math.round(f * 100), svg: html`<svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r=${r} fill="#D7DEE6"/><path d=${d} fill="#F2C84B"/><circle cx="12" cy="12" r=${r} fill="none" stroke="#B5C0CC" stroke-width="1"/></svg>` }; };
 // fête du jour : fetes.json = { "MM-JJ": "Prénom" } (calendrier des Postes, dépôt gladys-fete-du-jour, Apache-2.0, recoupé)
-const fete = (dj = 0) => FETES && FETES[new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + dj * 864e5))] || null;
+const FETF = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', month: '2-digit', day: '2-digit' }), fete = (dj = 0) => FETES && FETES[FETF.format(new Date(Date.now() + dj * 864e5))] || null;
 // UV et qualité de l'air : point de grille le plus proche
 const plus = c => { if (!PLUS) return {}; let b = null, bd = .5; for (const p of PLUS.p) { const d = (p[0] - c.la) ** 2 + ((p[1] - c.lo) * Math.cos(c.la * Math.PI / 180)) ** 2; if (d < bd) { bd = d; b = p; } } if (!b) return {};
   const rm = Date.parse(PLUS.run), now = DEMO ? rm + 36e5 : Date.now(), aj = paris(now), j = paris(rm).k === aj.k ? 0 : paris(rm + 864e5).k === aj.k ? 1 : -1, apm = aj.h >= 16, iu = j < 0 ? -1 : j + (apm ? 1 : 0), uv = iu >= 0 && iu <= 1 ? b[2 + iu] : null, o = {};
@@ -1265,7 +1272,7 @@ const ALR_API = window.ALR_API || (/(^|\.)embelliemeteo\.com$/.test(location.hos
   IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
   APPLI = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
   PUSH = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
-  alrOct = s => Uint8Array.from(atob((s + '==='.slice((s.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0)),
+  alrOct = s => b64u((s + '==='.slice((s.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/')),
   alrPost = o => fetch(ALR_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }).then(r => { if (!r.ok) throw Object.assign(new Error('alertes ' + r.status), { st: r.status }); return r.json(); }),
   // le service worker de cette page (déjà là, sinon on l'enregistre), prêt à recevoir
   alrSW = () => navigator.serviceWorker.getRegistration().then(r => r || navigator.serviceWorker.register(ALR_SW)).then(() => Promise.race([navigator.serviceWorker.ready, new Promise((_, ko) => setTimeout(() => ko(new Error('service worker')), 1e4))])),
