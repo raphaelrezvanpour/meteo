@@ -2,21 +2,23 @@
 
 Sorties dans sortie_feux/ (publiées sur la branche « feux » par le workflow Feux, toutes les 6 h) :
   jour.json                  contrat décrit dans outils/feux_contrat.md
-  france_J0..J6.webp         danger d'incendie par département, aujourd'hui puis les 6 jours suivants (animation)
+  zone_danger.json           indice FWI de chaque point de grille (France, Belgique, Luxembourg, Suisse), 7 jours : le « près de chez toi » de la page
+  zones/<lat>_<lon>.json     points chauds des dernières 24 h par case de 5° × 5° (monde entier) : les feux autour de la ville du visiteur
+  france_J0..J6.webp         danger d'incendie par département (et Belgique, Luxembourg, Suisse), aujourd'hui puis les 6 jours suivants (animation)
   france_hd.webp             la carte d'aujourd'hui en grand
   monde.webp, monde_hd.webp  feux actifs des dernières 24 h (satellites VIIRS)
   europe.webp                feux actifs des dernières 24 h, Europe et Méditerranée
   cache/                     état de l'indice FWI, historique, contours (gardés d'un passage à l'autre)
 
 Sources :
-  - prévisions Open-Meteo (température, humidité, vent, pluie) sur une grille France de 0,4° → indice forêt-météo
+  - prévisions Open-Meteo (température, humidité, vent, pluie) sur une grille de 0,4° (France, Belgique, Luxembourg, Suisse) → indice forêt-météo
     canadien (FWI, Van Wagner 1987), celui qu'utilisent EFFIS et Météo-France pour la « météo des forêts » ;
   - NASA FIRMS : détections VIIRS (NOAA-20, NOAA-21) des dernières 24 h, fichiers publics ; avec la clé FIRMS_CLE
     (gratuite) on interroge aussi l'API (plus fraîche, avec Suomi-NPP) ;
   - EFFIS / GWIS (Copernicus) : surfaces brûlées hebdomadaires par pays depuis 2012 et feux cartographiés en Europe ;
   - contours : départements (france-geojson, Etalab) et pays (Natural Earth, domaine public).
 """
-import datetime as dt, json, math, os, re, sys, time, io, csv, traceback
+import datetime as dt, json, math, os, re, shutil, sys, time, io, csv, traceback
 import numpy as np, requests
 from PIL import Image, ImageDraw
 
@@ -25,7 +27,7 @@ os.makedirs(CACHE, exist_ok=True)
 H = {'User-Agent': 'embellie-meteo (github.com/raphaelrezvanpour/meteo)'}
 NOW = dt.datetime.now(dt.timezone.utc)
 AUJ = (NOW + dt.timedelta(hours=1)).date()          # jour à Paris (heure d'hiver ; l'écart d'été ne change rien ici)
-VERSION = 1
+VERSION = 2                                          # 2 : grille étendue à la Belgique, au Luxembourg et à la Suisse
 SYNTH = os.environ.get('FEUX_SYNTH')                 # tests hors ligne : données fabriquées
 T0 = time.time()
 
@@ -176,24 +178,28 @@ def classe(v):
     return len(CLASSES) - 1
 
 # ======================================================================= PRÉVISIONS OPEN-METEO
-FR_BOX = (-5.6, 41.2, 10.0, 51.3)
-def grille(dep):
-    """points de 0,4° en France métropolitaine (Corse comprise), avec leur département"""
+FR_BOX = (-5.6, 41.2, 10.6, 51.6)                   # France métropolitaine, Belgique, Luxembourg et Suisse en entier
+VOISINS = [('BE', 'Belgique'), ('LU', 'Luxembourg'), ('CH', 'Suisse')]   # pays francophones voisins : même calcul, codes ISO à la place du département
+def voisins(ne50):
+    return [f for f in ne50['features'] if f['properties'].get('ISO_A2') in dict(VOISINS)]
+
+def grille(dep, ne50):
+    """points de 0,4° en France métropolitaine (Corse comprise), en Belgique, au Luxembourg et en Suisse, avec leur département (ou leur pays)"""
     pr = Proj(*FR_BOX, 1560, 46.5)          # ≈ 1 km par pixel : sert à savoir qui est dans quel département
     im = Image.new('I', (pr.W, pr.H), 0); dr = ImageDraw.Draw(im)
-    codes = []
-    for i, f in enumerate(dep['features']):
-        codes.append(f['properties']['code']); dessine(dr, {'features': [f]}, pr, i + 1)
+    codes = []; feats = list(voisins(ne50)) + list(dep['features'])     # les départements par-dessus : une frontière douteuse va à la France
+    for i, f in enumerate(feats):
+        codes.append(f['properties'].get('code') or f['properties']['ISO_A2']); dessine(dr, {'features': [f]}, pr, i + 1)
     idx = np.array(im)
     pts = []
-    for la in np.arange(41.4, 51.2, .4):
-        for lo in np.arange(-5.2, 9.8, .4):
+    for la in np.arange(41.4, 51.6, .4):
+        for lo in np.arange(-5.2, 10.6, .4):
             x, y = pr.xy(lo, la); x, y = int(x), int(y)
             v = idx[min(max(y, 0), pr.H - 1), min(max(x, 0), pr.W - 1)]
             if v: pts.append((round(float(la), 2), round(float(lo), 2), codes[v - 1]))
-    pris = {c for _, _, c in pts}           # petits départements sans point : un point à leur centre
-    for i, f in enumerate(dep['features']):
-        c = f['properties']['code']
+    pris = {c for _, _, c in pts}           # petits départements (ou pays) sans point : un point à leur centre
+    for i, f in enumerate(feats):
+        c = codes[i]
         if c in pris: continue
         ys, xs = np.nonzero(idx == i + 1)
         if not len(xs): continue
@@ -241,9 +247,9 @@ def meteo_synth(pts, passes, jours):
         res[d.isoformat()] = (T, Hr, W, P)
     return res
 
-def danger(dep, rapport):
-    pts = grille(dep); n = len(pts)
-    log('grille France :', n, 'points')
+def danger(dep, ne50, rapport):
+    pts = grille(dep, ne50); n = len(pts)
+    log('grille France, Belgique, Luxembourg, Suisse :', n, 'points')
     cle = f'{n}:{pts[0]}:{pts[-1]}'
     E = charge('fwi_etat.json', None)
     if E and (E.get('cle') != cle or E.get('version') != VERSION): log('état FWI : grille changée, on repart de zéro'); E = None
@@ -279,8 +285,11 @@ def carte_france(dep, ne50, fwi_dep, W, nom):
     im = Image.new('RGB', (pr.W * sc, pr.H * sc), '#0F2038'); dr = ImageDraw.Draw(im)
     dessine(dr, ne50, pr, '#25314E', sc, contour='#3A4767', cw=sc)
     col = {c: CLASSES[classe(v)][2] for c, v in fwi_dep.items()}
+    vs = {'features': voisins(ne50)}            # Belgique, Luxembourg, Suisse : colorées comme un département
+    dessine(dr, vs, pr, lambda f: col.get(f['properties']['ISO_A2'], '#3A4566'), sc)
     dessine(dr, dep, pr, lambda f: col.get(f['properties']['code'], '#3A4566'), sc)
     dessine(dr, dep, pr, None, sc, contour='#FFFDF7', cw=max(1, round(sc * W / 1100)))
+    dessine(dr, vs, pr, None, sc, contour='#FFFDF7', cw=max(2, round(sc * W / 600)))     # frontières des pays voisins, un peu plus marquées
     im = im.resize((pr.W, pr.H), Image.LANCZOS)
     im.save(f'{OUT}/{nom}', 'WEBP', quality=84, method=6)
     return pr
@@ -395,9 +404,40 @@ def carte_feux(geo, pr, la, lo, frp, nom, pas, rmin=1.2):
     im = im.resize((pr.W, pr.H), Image.LANCZOS)
     im.save(f'{OUT}/{nom}', 'WEBP', quality=80, method=6)
 
+TUILE = 5
+def tuiles(la, lo, frp, quand, fixe, zone):
+    """points chauds des dernières 24 h rangés par case de 5° × 5° (zones/<lat>_<lon>.json, coin sud-ouest) : la page lit seulement
+    les cases autour de la ville du visiteur. Détections réunies au centième de degré (≈ 1 km : les satellites voient souvent le même feu),
+    avec la puissance la plus forte et la détection la plus récente. Les sources fixes connues (usines, torchères, repérées seulement en Europe
+    et autour de la Méditerranée) sont mises à part, pour pouvoir les signaler sans les compter comme des feux."""
+    os.makedirs(f'{OUT}/zones', exist_ok=True)
+    t = np.array([dt.datetime.strptime(q, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc).timestamp() if re.match(r'\d{4}-\d\d-\d\dT\d\d:\d\dZ$', q) else np.nan for q in quand], float)
+    age = np.clip(np.round((NOW.timestamp() - t) / 60), 0, 99999)            # minutes avant le calcul (NaN si l'heure manque)
+    ia = np.round(la * 100).astype(np.int64); io_ = np.round(lo * 100).astype(np.int64)
+    cle = (ia + 9000) * 40000 + (io_ + 18000)
+    T = {}
+    for gr, m in (('p', ~fixe), ('f', fixe)):
+        if not m.any(): continue
+        u, inv = np.unique(cle[m], return_inverse=True)
+        fmax = np.zeros(len(u)); np.maximum.at(fmax, inv, frp[m])
+        amin = np.full(len(u), np.inf); a = np.where(np.isnan(age[m]), np.inf, age[m]); np.minimum.at(amin, inv, a)
+        n = np.bincount(inv)
+        ula = (u // 40000 - 9000) / 100; ulo = (u % 40000 - 18000) / 100
+        for k in range(len(u)):
+            key = f'{int(math.floor(ula[k] / TUILE) * TUILE)}_{int(math.floor(ulo[k] / TUILE) * TUILE)}'
+            e = T.setdefault(key, {'p': [], 'f': []})
+            e[gr].append([round(float(ula[k]), 2), round(float(ulo[k]), 2), round(float(fmax[k]), 1), None if not np.isfinite(amin[k]) else int(amin[k]), int(n[k])])
+    for key, e in T.items():
+        json.dump({'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'champs': ['lat', 'lon', 'frp_mw', 'minutes_avant_calcul', 'detections'], **e},
+                  open(f'{OUT}/zones/{key}.json', 'w', encoding='utf-8'), separators=(',', ':'))
+    log(f'cases de {TUILE}° : {len(T)} fichiers, {sum(len(e["p"]) for e in T.values())} points chauds (réunis au km), {sum(len(e["f"]) for e in T.values())} sources fixes')
+    return {'dossier': 'zones', 'pas': TUILE, 'cases': sorted(T), 'heures': 24, 'fixes_zone': [-25, 27, 45, 72]}
+
 # ======================================================================= SURFACES BRÛLÉES (GWIS / EFFIS)
 UE = ['AUT', 'BEL', 'BGR', 'HRV', 'CYP', 'CZE', 'DNK', 'EST', 'FIN', 'FRA', 'DEU', 'GRC', 'HUN', 'IRL', 'ITA', 'LVA', 'LTU', 'LUX', 'MLT', 'NLD', 'POL', 'PRT', 'ROU', 'SVK', 'SVN', 'ESP', 'SWE']
 SUD = [('AUS', 'Australie'), ('BRA', 'Brésil'), ('ARG', 'Argentine'), ('BOL', 'Bolivie'), ('ZAF', 'Afrique du Sud')]
+FRANCO = [('BEL', 'Belgique'), ('LUX', 'Luxembourg'), ('CHE', 'Suisse'), ('CAN', 'Canada'), ('MAR', 'Maroc'), ('DZA', 'Algérie'), ('TUN', 'Tunisie'),
+          ('SEN', 'Sénégal'), ('CIV', 'Côte d’Ivoire'), ('CMR', 'Cameroun'), ('COD', 'RD Congo'), ('MDG', 'Madagascar')]   # pays francophones : l'année en cours face à la moyenne GWIS
 AN0 = 2012
 def gwis(pays, an):
     r = get(f'https://api2.effis.emergency.copernicus.eu/statistics/v2/gwis/weekly?country={pays}&year={an}', timeout=60, essais=2, attente=5)
@@ -419,6 +459,7 @@ def surfaces(rapport):
     if SYNTH: return surfaces_synth()
     C = charge('gwis.json', {})
     an = AUJ.year; sem = AUJ.isocalendar()[1]
+    if AUJ.isocalendar()[0] != an: sem = 1 if AUJ.month == 1 else 53     # 1er janvier en semaine 53 (ou 31 décembre en semaine 1) : pas un an de travers
     nouveaux = [0]
     def prend(p, a):
         k = f'{p}:{a}'
@@ -438,8 +479,12 @@ def surfaces(rapport):
     for p, n in SUD:
         v = prend(p, an)
         if v: sud.append({'pays': n, 'ha': round(sum(v['sem'][:sem])), 'moy_ha': round(sum(v['moy'][:sem])), 'feux': sum(v['feux'][:sem])})
+    franco = []
+    for p, n in FRANCO:
+        v = prend(p, an)
+        if v: franco.append({'pays': n, 'iso': p, 'ha': round(sum(v['sem'][:sem])), 'moy_ha': round(sum(v['moy'][:sem])), 'feux': sum(v['feux'][:sem])})
     garde('gwis.json', C)
-    out = {'sud': sud}
+    out = {'sud': sud, 'francophonie': franco}
     if ans.get(an):
         v = ans[an]; s = sum(v['sem'][:sem])
         meme = {a: sum(x['sem'][:sem]) for a, x in ans.items()}
@@ -455,7 +500,7 @@ def surfaces(rapport):
                          'rang': [1 + sum(1 for a, t in meme.items() if a != an and t > s), len(meme)] if len(passes) >= 10 else None,
                          'cumul': cumul(ue[an][:sem]), 'moy': cumul(np.mean([ue[a] for a in passes], axis=0)) if len(passes) >= 10 else None,
                          'ans': {str(a): cumul(ue[a]) for a in passes}, 'pays_ue': 27}
-    rapport['surfaces'] = {'france_ans': sorted(ans), 'ue_ans': sorted(ue), 'sud': len(sud), 'nouvelles_requetes': nouveaux[0]}
+    rapport['surfaces'] = {'france_ans': sorted(ans), 'ue_ans': sorted(ue), 'sud': len(sud), 'francophonie': len(franco), 'nouvelles_requetes': nouveaux[0]}
     return out
 
 def surfaces_synth():
@@ -467,12 +512,13 @@ def surfaces_synth():
                        'cumul': cumul(ans[an][:sem]), 'moy': cumul(moy), 'min': cumul(moy * .3), 'max': cumul(moy * 3),
                        'ans': {str(a): cumul(s) for a, s in ans.items() if a != an}, 'total_ans': {str(a): round(sum(s)) for a, s in ans.items() if a != an}},
             'europe': {'annee': an, 'ha': 390000, 'moy_ha': 410000, 'rang': [7, 15], 'cumul': cumul(ans[an] * 40), 'moy': cumul(moy * 40), 'ans': {}, 'pays_ue': 27},
-            'sud': [{'pays': 'Australie', 'ha': 2100000, 'moy_ha': 3400000, 'feux': 9000}]}
+            'sud': [{'pays': 'Australie', 'ha': 2100000, 'moy_ha': 3400000, 'feux': 9000}],
+            'francophonie': [{'pays': 'Belgique', 'iso': 'BEL', 'ha': 1200, 'moy_ha': 900, 'feux': 14}, {'pays': 'Canada', 'iso': 'CAN', 'ha': 5100000, 'moy_ha': 2900000, 'feux': 2400}]}
 
 def derniers_feux_fr():
-    """derniers feux cartographiés par EFFIS en France"""
+    """derniers feux cartographiés par EFFIS en France (40 au plus : la page montre les 6 derniers, et ceux proches de la ville du visiteur)"""
     if SYNTH: return [{'date': '2026-11-28', 'commune': 'Gonfaron', 'dep': 'Var', 'ha': 32, 'la': 43.3, 'lo': 6.3}]
-    r = get('https://api.effis.emergency.copernicus.eu/rest/2/burntareas/current/?country=FR&ordering=-firedate&limit=12', timeout=90, essais=2)
+    r = get('https://api.effis.emergency.copernicus.eu/rest/2/burntareas/current/?country=FR&ordering=-firedate&limit=40', timeout=90, essais=2)
     if r is None or r.status_code != 200: return None
     out = []
     for e in r.json().get('results', []):
@@ -505,8 +551,8 @@ def textes(J):
     elif jfut and fut >= 3:                                 # 2. il va monter
         une = {'titre': f"Le danger d’incendie monte : {NIVM[fut]} {jfut['nom'].lower()} {en(jfut['dep_max'])}",
                'texte': f"Aujourd’hui, il reste {NIVM[nmax]} au plus fort. Prudence dès {jfut['nom'].lower()}.", 'carte': 'france', 'code': jfut['code_max']}
-    elif F and F.get('feux_n', 0) >= 5:                     # 3. des feux repérés en France
-        une = {'titre': f"{F['feux_n']} feux repérés en France par satellite", 'texte': 'Détectés ces dernières 24 heures : le plus souvent des brûlages agricoles ou de petits feux vite maîtrisés.', 'carte': 'france'}
+    elif F and (F.get('feux_n') or 0) >= 5:                 # 3. des points chauds repérés en France
+        une = {'titre': f"{F['feux_n']} points chauds repérés en France par satellite", 'texte': 'Vus ces dernières 24 heures. Un point chaud n’est pas forcément un incendie : ce peut être un brûlage agricole ou un petit feu vite maîtrisé.', 'carte': 'france'}
     if une is None and g0:                                  # 4. saison calme ici : le grand feu du moment ailleurs
         g = (sud or g0)[0] if not ete else g0[0]
         ou = f" près de {g['pres']}" if g['pres'] else ''
@@ -550,7 +596,7 @@ def textes(J):
             pc = round(100 * (M['n'] - hier['n']) / max(hier['n'], 1))
             x = (f"{'+' if pc > 0 else '−'}{abs(pc)} % par rapport à hier" if abs(pc) >= 3 else 'à peu près autant qu’hier') + ', ' + part
         else: x = part
-        neuf.append({'t': f"Monde : {entier(M['n'])} feux repérés en 24 h", 'x': x, 'c': '#F1953C'})
+        neuf.append({'t': f"Monde : {entier(M['n'])} points chauds repérés en 24 h", 'x': x, 'c': '#F1953C'})
     J['neuf'] = neuf[:3]
     res[AUJ.isoformat()] = {'niv_max': nmax, 'n': (M or {}).get('n'), 'grand': [g0[0]['la'], g0[0]['lo']] if g0 else None, 'ha_fr': (sf or {}).get('ha')}
     garde('resumes.json', {d: v for d, v in res.items() if dt.date.fromisoformat(d) > AUJ - dt.timedelta(days=20)})
@@ -560,20 +606,23 @@ def main():
     rapport = {}
     for f in os.listdir(OUT):
         if f.endswith(('.webp', '.json')) and f != 'jour.json': os.remove(f'{OUT}/{f}')
-    J = {'date': AUJ.isoformat(), 'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'version': VERSION,
+    shutil.rmtree(f'{OUT}/zones', ignore_errors=True)
+    J = {'date': AUJ.isoformat(), 'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'version': VERSION, 'erreurs': [],
          'classes': [{'niv': i, 'nom': n, 'fwi_max': (s if s < 1e8 else None), 'c': c} for i, (s, n, c) in enumerate(CLASSES)]}
     dep, ne50, ne110 = contours()
     log('contours :', len(dep['features']), 'départements,', len(ne50['features']), 'pays (Europe),', len(ne110['features']), 'pays (monde)')
     # ---------- danger en France
     try:
-        pts, jours, dc = danger(dep, rapport)
-        codes = sorted({c for _, _, c in pts}); cen = centres(dep); prf = Proj(*FR_BOX, 900, 46.5)
-        par = {c: [k for k, p in enumerate(pts) if p[2] == c] for c in codes}
-        D = {c: [float(np.percentile(fwi[par[c]], 75)) for d, fwi, met in jours] for c in codes}
+        pts, jours, dc = danger(dep, ne50, rapport)
+        tous = sorted({c for _, _, c in pts}); cen = centres(dep); prf = Proj(*FR_BOX, 900, 46.5)
+        codes = [c for c in tous if c in cen]; cv = [c for c, _ in VOISINS if c in tous]     # départements français ; pays voisins
+        par = {c: [k for k, p in enumerate(pts) if p[2] == c] for c in tous}
+        D = {c: [float(np.percentile(fwi[par[c]], 75)) for d, fwi, met in jours] for c in tous}
+        fr_pts = np.array([p[2] in cen for p in pts], bool)
         anim = []
         for k in range(len(jours)):
-            carte_france(dep, ne50, {c: D[c][k] for c in codes}, 900, f'france_J{k}.webp'); anim.append(f'france_J{k}.webp')
-        carte_france(dep, ne50, {c: D[c][0] for c in codes}, 1800, 'france_hd.webp')
+            carte_france(dep, ne50, {c: D[c][k] for c in tous}, 900, f'france_J{k}.webp'); anim.append(f'france_J{k}.webp')
+        carte_france(dep, ne50, {c: D[c][0] for c in tous}, 1800, 'france_hd.webp')
         deps = []
         for c in codes:
             nom, lo, la = cen[c]; x, y = prf.frac(lo, la)
@@ -583,15 +632,21 @@ def main():
             vmax, cmax = max((D[c][k], c) for c in codes)
             jl.append({'date': d.isoformat(), 'nom': nom_jour(d, k), 'carte': anim[k], 'niv_max': classe(vmax), 'dep_max': cen[cmax][0], 'code_max': cmax,
                        'n_eleve': sum(1 for c in codes if classe(D[c][k]) >= 3), 'n_modere': sum(1 for c in codes if classe(D[c][k]) >= 2),
-                       'pluie_mm': round(float(np.mean(met['P'])), 1), 'vent_max': round(float(np.max(met['W'])))})
-        sec = float(np.mean(dc))
+                       'pluie_mm': round(float(np.mean(met['P'][fr_pts])), 1), 'vent_max': round(float(np.max(met['W'][fr_pts])))})
+        sec = float(np.mean(dc[fr_pts]))
+        # le danger point par point (pour « près de chez toi ») : fichier à part, lu par la page seulement quand une ville est choisie
+        json.dump({'maj': J['maj'], 'pas': .4, 'jours': [d.isoformat() for d, _, _ in jours],
+                   'pts': [[p[0], p[1], p[2], [round(float(fwi[k]), 1) for _, fwi, _ in jours]] for k, p in enumerate(pts)]},
+                  open(f'{OUT}/zone_danger.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         J['france'] = {'carte': anim[0], 'carte_hd': 'france_hd.webp', 'anim': anim, 'taille': [prf.W, prf.H], 'taille_hd': [1800, Proj(*FR_BOX, 1800, 46.5).H],
                        'bbox': list(FR_BOX), 'proj': 'equi', 'lat_ref': 46.5, 'jours': jl, 'deps': deps,
                        'secheresse': {'dc_moy': round(sec), 'mot': 'sols très secs en profondeur' if sec > 400 else 'sols secs en profondeur' if sec > 250 else 'sols bien humides en profondeur' if sec < 80 else 'sols moyennement secs en profondeur'},
-                       'feux': None, 'feux_n': None}
+                       'feux': None, 'feux_n': None,
+                       'voisins': [{'code': c, 'nom': dict(VOISINS)[c], 'fwi': [round(v, 1) for v in D[c]], 'niv': [classe(v) for v in D[c]]} for c in cv],
+                       'points': 'zone_danger.json'}
         log('danger : aujourd’hui', NIVM[jl[0]['niv_max']], 'au plus fort (', jl[0]['dep_max'], ') ; dans 3 jours :', NIVM[jl[min(3, len(jl) - 1)]['niv_max']])
     except Exception as e:
-        log('DANGER : échec', e); traceback.print_exc(); J['france'] = None
+        log('DANGER : échec', e); traceback.print_exc(); J['france'] = None; J['erreurs'].append('danger')
     # ---------- feux actifs
     try:
         la, lo, frp, quand = firms(rapport)
@@ -610,7 +665,7 @@ def main():
         fixe = zone & np.array([vu.get(c, 0) >= 8 for c in cle_c], bool)
         for fa, fo, _ in FIXES_FR: fixe |= (np.abs(la - fa) < .035) & (np.abs(lo - fo) < .05)
         frm = (la > 41.2) & (la < 51.3) & (lo > -5.6) & (lo < 10) & np.array([p > 0 and nom_pays(NOMS[p - 1]) == 'France' for p in pidx], bool)
-        prf = Proj(*FR_BOX, 900, 46.5); fr_feux = []
+        prf = Proj(*FR_BOX, 900, 46.5); fr_feux = []; n_fr = int((frm & ~fixe).sum())     # tous comptés, 80 points au plus dans la liste
         for k in np.nonzero(frm & ~fixe)[0][:80]:
             x, y = prf.frac(lo[k], la[k])
             fr_feux.append({'la': round(float(la[k]), 3), 'lo': round(float(lo[k]), 3), 'x': x, 'y': y, 'frp': round(float(frp[k]), 1), 'heure': quand[k], 'pres': lieu(la[k], lo[k])[0]})
@@ -632,20 +687,24 @@ def main():
                       'pays': [{'nom': nom_pays(NOMS[p - 1]), 'n': n} for p, n in top], 'grands': grands}
         J['europe'] = {'carte': 'europe.webp', 'taille': [pre.W, pre.H], 'bbox': pre.b, 'proj': 'equi', 'lat_ref': 48, 'n': int(ze.sum()),
                        'sources_fixes': int((zone & fixe).sum())}
-        if J.get('france'): J['france'].update(feux=fr_feux, feux_n=len(fr_feux), sources_fixes=int((frm & fixe).sum()))
+        if J.get('france'): J['france'].update(feux=fr_feux, feux_n=n_fr, sources_fixes=int((frm & fixe).sum()))
+        J['proches'] = tuiles(la, lo, frp, quand, fixe, zone)
         log(f'feux : {len(la)} détections, {len(grands)} grands feux, France {len(fr_feux)} (+{int((frm & fixe).sum())} sources fixes écartées)')
     except Exception as e:
-        log('FEUX ACTIFS : échec', e); traceback.print_exc(); J['monde'] = None; J['europe'] = None
+        log('FEUX ACTIFS : échec', e); traceback.print_exc(); J['monde'] = None; J['europe'] = None; J['proches'] = None; J['erreurs'].append('feux')
     # ---------- surfaces brûlées
     try: J['surfaces'] = surfaces(rapport)
-    except Exception as e: log('SURFACES : échec', e); traceback.print_exc(); J['surfaces'] = None
+    except Exception as e: log('SURFACES : échec', e); traceback.print_exc(); J['surfaces'] = None; J['erreurs'].append('surfaces')
     try: J['derniers_feux_fr'] = derniers_feux_fr()
     except Exception as e: log('EFFIS feux récents : échec', e); J['derniers_feux_fr'] = None
+    if J['derniers_feux_fr'] is None: J['erreurs'].append('effis')
     try: textes(J)
     except Exception as e: log('TEXTES : échec', e); traceback.print_exc()
+    sat = sorted({'Suomi NPP' if 'SNPP' in s or 'SUOMI' in s else 'NOAA-21' if 'NOAA21' in s or 'J2_' in s else 'NOAA-20' for s in (rapport.get('firms') or {}).get('sources', [])}) or ['NOAA-20', 'NOAA-21']
     J['sources'] = ('Danger d’incendie : indice forêt-météo (FWI) calculé par Embellie à partir des prévisions Open-Meteo (open-meteo.com, CC BY 4.0), '
-                    'grille de 0,4°, classes EFFIS. Feux actifs : NASA FIRMS, satellites VIIRS (NOAA-20, NOAA-21), dernières 24 h. '
-                    'Surfaces brûlées : EFFIS et GWIS, Copernicus (Commission européenne). Contours : france-geojson (Etalab), Natural Earth.')
+                    'grille de 0,4° sur la France, la Belgique, le Luxembourg et la Suisse, classes EFFIS. '
+                    f'Feux actifs : NASA FIRMS (LANCE, ESDIS), satellites VIIRS ({", ".join(sat)}), dernières 24 h. '
+                    'Surfaces brûlées et feux cartographiés : EFFIS et GWIS, Copernicus, © Union européenne. Contours : france-geojson (Etalab), Natural Earth.')
     J['rapport'] = rapport
     json.dump(J, open(f'{OUT}/jour.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     log('jour.json écrit :', os.path.getsize(f'{OUT}/jour.json') // 1024, 'Ko')
