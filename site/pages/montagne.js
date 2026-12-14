@@ -277,7 +277,7 @@
       const val = o => { const s = o.s, f = o.f;
         if (couche === 'neige') return ok(s.nh) && etat(s) !== 'nc' ? { t: `${s.nh}`, u: ' cm', c: coulEp(s.nh) } : null;
         if (couche === 'ouv') { const e = etat(s), p = pct(s); return e === 'nc' || e === 'inconnu' ? null : { t: e === 'ferme' ? 'fermée' : p != null ? `${Math.round(p * 100)}${NB}%` : 'ouverte', u: '', c: coulEt(s) || '#fff' }; }
-        if (couche === 'avenir') return { t: `+${f.a3}`, u: ' cm', c: ccol(f.a3) };
+        if (couche === 'avenir') return f.a3 >= 1 ? { t: `+${f.a3}`, u: ' cm', c: ccol(f.a3) } : null;   // pas de neige prévue : petit point gris
         return null; };
       const cand = rep ? PTS.map(o => ({ o, p: X(o.la, o.lo), k: prio(o), v: val(o) })).filter(z => dansZ(z.p) || z.o.id === sel).sort((a, b) => b.k - a.k) : [];
       const MK = [], LB = [];
@@ -304,7 +304,7 @@
       const alt = `Carte des massifs français : épaisseur de neige estimée par les modèles${rep ? ', stations de ski' : ''}`;
       const px = (v, d = 1) => v.toFixed(d);
       return html`<div class="mt-ws">
-        ${src ? html`<img src=${src} alt=${alt} draggable="false" style=${`left:${px(ix)}px;top:${px(iy)}px;width:${px(iw)}px;height:${px(ih)}px`}/>` : (NJ === undefined ? null : html`<div class="mt-vide">Carte de l’enneigement indisponible au dernier calcul : seules les stations et les frontières sont affichées.</div>`)}
+        ${src ? html`<img src=${src} alt=${alt} draggable="false" style=${`left:${px(ix)}px;top:${px(iy)}px;width:${px(iw)}px;height:${px(ih)}px`}/>` : null}
         ${ct}
         ${mes.map(z => html`<span class="mt-me" style=${`left:${px(z.p[0])}px;top:${px(z.p[1])}px;background:${z.m.hs >= 1 ? coulEp(z.m.hs) : '#3A475F'}`}></span>`)}
         ${MK.map(m => { const z = m.z, o = z.o, [x, y] = z.p, v = z.v;
@@ -330,9 +330,11 @@
       ${viOk && html`<button type="button" aria-pressed=${vue === 1 && !sel} onClick=${() => { setSel(null); setVue(x => x === 1 ? 0 : 1); }}><i></i>${mob ? vi.nom : `Près de ${vi.nom}`}</button>`}</div>`;
     const pj = paris(now);
     const titre = html`<div class="mt-ti"><h1>Montagne et ski</h1><p>${mob ? `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOIS[new Date(now).getMonth()]}` : `Neige, stations ouvertes et soleil dans les massifs · ${pj.j} ${pj.d === 1 ? '1er' : pj.d} ${pj.m}`}</p></div>`;
+    const carteKO = NJ !== undefined && !CF ? 'Carte de la neige indisponible au dernier calcul : stations et frontières seules' : null;
     const court = SK && !skRetard && avecB.length ? `${O.length} station${O.length > 1 ? 's' : ''} ouverte${O.length > 1 ? 's' : ''}${Hs.length ? ` · jusqu’à ${Hs[0].nh}${NB}cm` : ''}${pill && pill.n !== 1 ? ` · ${pill.t.replace(/^Neige à venir : /, '').replace(/ \(.*\)$/, '').replace(/^jusqu’à \+/, '+').replace(/ des \d+ stations suivies$/, ' stations')}` : ''}` : pill ? pill.t : quoi;
     const verdict = mob ? html`<p class="mt-un" title=${pill ? `${quoi} · ${pill.t}` : quoi}><i class=${'mt-p' + (pill ? pill.n : 0)}></i>${court}</p>`
-      : html`<div class="mt-vd"><b>${quoi}</b>${pill && html`<span class=${'mt-pl mt-p' + pill.n}><i></i>${pill.t}</span>`}</div>`;
+      : html`<div class="mt-vd"><b>${quoi}</b>${pill && html`<span class=${'mt-pl mt-p' + pill.n}><i></i>${pill.t}</span>`}${carteKO && html`<span class="mt-pl mt-p1"><i></i>${carteKO}</span>`}</div>`;
+    
 
     // ---------- la fiche ----------
     const Niv = ({ s }) => { const pv = s.pv && s.pv.some(v => v && v[1]) ? s.pv : null, pT = s.pT && s.pT.some(ok) ? s.pT : null; if (!pv && !pT) return null;
@@ -384,13 +386,13 @@
     // ---------- légende ----------
     const legC = couche === 'neige' ? html`${CF && html`<${Barre}/><span>épaisseur estimée par les modèles (cm)</span>`}${SK && html`<span class="mt-lg"><i style="background:#CFEFF5"></i>en haut des pistes, d’après la station (cm)</span><span class="mt-lg"><i class="mt-v"></i>pas de bulletin récent</span>`}${zOk && html`<span class="mt-lg"><i class="mt-dm" style="background:#CFEFF5"></i>mesurée (zoom)</span>`}`
       : couche === 'ouv' ? html`<span class="mt-lg"><i style="background:#2FA35B"></i>60 % des pistes et plus</span><span class="mt-lg"><i style="background:#A8CC3A"></i>25 à 60 %</span><span class="mt-lg"><i style="background:#F2A33A"></i>moins de 25 %</span><span class="mt-lg"><i style="background:#9AA3B2"></i>fermée</span><span class="mt-lg"><i class="mt-v"></i>pas de bulletin</span>`
-      : couche === 'avenir' ? html`<span>Neige fraîche en haut sur 3 jours :</span>${[[0, '0'], [2, '1–3'], [5, '3–8'], [10, '8–15'], [20, '15–30'], [40, '30 cm et +']].map(([v, t]) => html`<span class="mt-lg"><i style=${'background:' + ccol(v)}></i>${t}</span>`)}`
+      : couche === 'avenir' ? html`<span>Neige fraîche en haut sur 3 jours :</span><span class="mt-lg"><i class="mt-v"></i>pas de neige</span>${[[2, '1–3'], [5, '3–8'], [10, '8–15'], [20, '15–30'], [40, '30 cm et +']].map(([v, t]) => html`<span class="mt-lg"><i style=${'background:' + ccol(v)}></i>${t}</span>`)}`
       : html`<span>Ciel prévu demain en journée, en haut des pistes ; soleil : au-dessus d’une mer de nuages ou ciel dégagé</span>`;
     const credit = `Carte : ${CF ? CF.src.map(x => x.nom.replace('DWD ', '')).join(' et ') + ' (DWD), relief Mapzen' : 'contours'} · stations : skiradar.fr${fcast ? ' · prévisions : Météo-France, CEPMMT' : ''}`;
     const haut = mob ? html`<section class="mts mt-m" style="margin-top:-16px">
         <div class="mt-map" style=${`height:${Hm}px`}>${carte}<div class="mt-gr"></div><div class="mt-top" ref=${topR}>${titre}${verdict}</div>
           <div class="mt-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
-        <div class="mt-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}<p class="mt-lgm">${legC}<span>${credit}</span></p></div></section>`
+        <div class="mt-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${carteKO && html`<div class="mt-na" style="margin:0 16px 12px">${carteKO}.</div>`}<p class="mt-lgm">${legC}<span>${credit}</span></p></div></section>`
       : html`<section class="mts mt-d" style="margin-top:-22px">
         <div class="mt-map" style=${`height:${Hm}px`}>${carte}<div class="mt-gr"></div>
           <div class="mt-top" ref=${topR}>${titre}${verdict}${sw}</div>
