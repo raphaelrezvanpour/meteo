@@ -1163,10 +1163,11 @@ async function alerteNoel(v, niveau) {
   await alrPost({ action: 'abonner', abonnement: s.toJSON(), villes, reglages, origine: location.origin });
   return `C’est noté : on te prévient si la neige devient ${niveau === 2 ? 'probable (60 %)' : 'possible (30 %)'} à ${v.n}.`;
 }
-/* alertes PAR EMAIL (en plus des notifications) : l'adresse, la ville et les réglages vont au même service (actions « email-… »), qui
-   envoie d'abord un email de confirmation (double consentement), puis les alertes (Amazon SES) : au plus un email par jour et par alerte.
+/* alertes PAR EMAIL (en plus des notifications) : l'adresse, la ville et les réglages vont au même service (actions « email-… ») ;
+   actives tout de suite (pas de confirmation), un email de bienvenue part avec « Gérer » et « Me désabonner », puis les alertes
+   (Amazon SES) : au plus un email par jour et par alerte.
    Le navigateur garde une clé d'appareil (« alertes-appareil », jamais affichée) : le service reconnaît ainsi cet appareil pour donner
-   l'état et changer les réglages sans nouvel email. Adresse et état : « alertes-email » = { a, s: 'attente' | 'actif', base } (base :
+   l'état et changer les réglages sans nouvel email. Adresse et état : « alertes-email » = { a, s: 'actif', base } (base :
    réglages de la page Alertes inclus, sinon seulement Neige à Noël). Canal choisi : « alertes-canal » ('push' ou 'email'). */
 const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.]{2,}$/,
   alrApp = () => { let k = mem('alertes-appareil', null); if (!/^[A-Za-z0-9_-]{43}$/.test(k || '')) { k = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); keep('alertes-appareil', k); } return k; },
@@ -1175,8 +1176,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.]{2,}$/,
   // canal proposé d'abord : le choix déjà fait, sinon l'email sur iPhone (les notifications y demandent d'installer Embellie) et sans notifications
   alrCanal0 = () => { const c = mem('alertes-canal', null); if (c === 'email' || c === 'push') return c; const m = mem('alertes-email', null); if (m && m.s) return 'email'; if (mem('alertes-actif', null)) return 'push'; return (IOS && !APPLI()) || !PUSH() ? 'email' : 'push'; },
   alrErr = x => !x || !x.st ? 'erreur' : x.st === 429 ? (x.err === 'occupe' ? 'occupe' : 'trop') : x.st === 503 || x.err === 'action' ? 'bientot' : x.err === 'email' ? 'adresse' : 'erreur',
-  ALR_EMSG = { adresse: 'Cette adresse email ne semble pas valide.', trop: 'On a déjà écrit plusieurs fois à cette adresse aujourd’hui. Regarde dans tes indésirables, ou réessaie demain.', occupe: 'Beaucoup de demandes en ce moment : réessaie dans quelques minutes.', bientot: 'Les alertes par email ouvrent très bientôt.', erreur: 'L’envoi n’a pas marché. Vérifie ta connexion et réessaie.' };
-// depuis la page #noel, par email : ajoute la ville de Noël à l'abonnement email de cet appareil, ou en crée un (confirmation par email)
+  ALR_EMSG = { adresse: 'Cette adresse email ne semble pas valide.', trop: 'Cette adresse a déjà été inscrite plusieurs fois aujourd’hui. Réessaie demain.', occupe: 'Beaucoup de demandes en ce moment : réessaie dans quelques minutes.', bientot: 'Les alertes par email ouvrent très bientôt.', erreur: 'L’envoi n’a pas marché. Vérifie ta connexion et réessaie.' };
+// depuis la page #noel, par email : ajoute la ville de Noël à l'abonnement email de cet appareil, ou en crée un (actif tout de suite, email de bienvenue)
 async function alerteNoelEmail(v, niveau, email) {
   email = String(email || '').trim();
   if (!EMAIL_RE.test(email)) throw new Error(ALR_EMSG.adresse);
@@ -1185,8 +1186,15 @@ async function alerteNoelEmail(v, niveau, email) {
   const corps = { villes: base ? alrAvecNoel(mem('alertes-ville', vn)) : [vn], reglages: base ? alrReglN(mem('alertes', { pluie: 1, vigi: 1 })) : { ...alrRegl({}), noel: niveau } };
   let j; try { j = await alrMail(meme ? 'email-modifier' : 'email-abonner', email, corps); }
   catch (x) { if (!(meme && x.st === 404)) throw new Error(ALR_EMSG[alrErr(x)]); j = await alrMail('email-abonner', email, corps).catch(y => { throw new Error(ALR_EMSG[alrErr(y)]); }); }
-  const s = j.statut === 'actif' ? 'actif' : 'attente'; keep('alertes-email', { a: email, s, base: !!base });
-  return s === 'actif' ? `C’est noté : on t’écrit si la neige devient ${niveau === 2 ? 'probable (60 %)' : 'possible (30 %)'} à ${v.n}.` : `Vérifie ta boîte mail : on vient d’écrire à ${email}. Touche « Confirmer mes alertes » dans l’email pour activer l’alerte.`;
+  keep('alertes-email', { a: email, s: 'actif', base: !!base });
+  return `C’est noté : on t’écrit à ${email} si la neige devient ${niveau === 2 ? 'probable (60 %)' : 'possible (30 %)'} à ${v.n}.`;
+}
+// « Arrêter » dans le panneau Noël : retire l'alerte Noël de l'abonnement email (ou l'arrête s'il ne servait qu'à elle)
+async function arretNoelEmail() {
+  const m = mem('alertes-email', null); keep('alertes-noel', null);
+  if (!m || !m.s) return;
+  if (m.base) await alrMail('email-modifier', m.a, { villes: [mem('alertes-ville', null)].filter(Boolean), reglages: { ...alrRegl(mem('alertes', { pluie: 1, vigi: 1 })), noel: 0 } }).catch(() => {});
+  else { await alrMail('email-desabonner', m.a).catch(() => {}); keep('alertes-email', null); }
 }
 // état de départ : ios (à installer d'abord), vieux (iOS trop ancien), non (navigateur sans push), refuse, pret, actif
 async function alrEtat() {
@@ -1219,26 +1227,24 @@ const AlrCase = ({ e, c, a, act, desact, sync, versEmail }) => {
 const ICO_NOTIF = html`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16.5V11a5 5 0 0 1 10 0v5.5l1.3 1H5.7zM10.6 19.6h2.8"/></svg>`,
   ICO_MAIL = (s = 18, c = 'currentColor', w = 2) => html`<svg aria-hidden="true" width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke=${c} stroke-width=${w} stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/></svg>`;
 const AlrCanal = ({ cn, set }) => html`<div class="alcw"><span class="alcl" id="alcl">Recevoir les alertes par</span><div class="alcn" role="group" aria-labelledby="alcl">${[['push', 'Notification', ICO_NOTIF], ['email', 'Email', ICO_MAIL()]].map(([k, t, ic]) => html`<button type="button" aria-pressed=${cn === k} onClick=${() => set(k)}>${ic}${t}</button>`)}</div></div>`;
-const AlrMailCase = ({ em, m, c, a, adr, setAdr, msg, inscrire, renvoyer, changer, arreter, sync, hp }) => {
+const AlrMailCase = ({ em, m, c, a, adr, setAdr, msg, inscrire, arreter, sync, hp }) => {
   const nb = ALR.filter(x => a[x[0]]).map(x => x[1].replace(/ dans l’heure| Météo-France/, '').toLowerCase()), liste = nb.length ? nb.slice(0, -1).join(', ') + (nb.length > 1 ? ' et ' : '') + nb[nb.length - 1] : '';
   const T = {
     charge: ['Alertes par email', 'Un instant…'],
     saisie: ['Recevoir les alertes par email', 'Au plus un email par jour et par alerte. ' + ALR_NUIT],
     envoi: ['Recevoir les alertes par email', 'Au plus un email par jour et par alerte. ' + ALR_NUIT],
-    attente: ['Vérifie ta boîte mail', html`On vient d’écrire à <b>${m && m.a}</b>. Touche <b>Confirmer mes alertes</b> dans l’email pour les activer. Rien reçu d’ici quelques minutes ? Regarde dans les indésirables.`],
     actif: ['Alertes par email activées', m && m.base === false ? html`Pour l’instant : neige à Noël, à <b>${m.a}</b>. Les alertes choisies ci-dessous s’ajouteront dès que tu en changes une.` : nb.length ? html`Envoyées à <b>${m && m.a}</b> pour ${c.n} : ${liste}.` : 'Aucune alerte choisie : tu ne recevras rien tant que tu n’en actives pas une ci-dessous.'],
     bientot: ['Les alertes par email ouvrent très bientôt', 'Le service qui envoie les emails n’est pas encore en ligne. Tes choix ci-dessous sont gardés.'] }[em] || ['Alertes par email', ''];
-  const ok = em === 'actif', att = em === 'attente', ico = ok ? html`<svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ICO_MAIL(24, '#fff', 1.9);
-  const err = msg && ALR_EMSG[msg], info = { renvoye: 'Email renvoyé.', arrete: 'Alertes par email arrêtées. Tu peux les réactiver quand tu veux.' }[msg];
-  return html`<section class=${'alst ' + (ok ? 'on' : att ? 'wt' : '')} aria-live="polite"><div class="alt"><span class="alic" aria-hidden="true">${ico}</span><span><strong>${T[0]}</strong><span class="mu">${T[1]}</span></span></div>
+  const ok = em === 'actif', ico = ok ? html`<svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ICO_MAIL(24, '#fff', 1.9);
+  const err = msg && ALR_EMSG[msg], info = { bienvenue: 'Un email de bienvenue vient de partir, avec un lien pour gérer ou arrêter tes alertes.', arrete: 'Alertes par email arrêtées. Tu peux les réactiver quand tu veux.' }[msg];
+  return html`<section class=${'alst ' + (ok ? 'on' : '')} aria-live="polite"><div class="alt"><span class="alic" aria-hidden="true">${ico}</span><span><strong>${T[0]}</strong><span class="mu">${T[1]}</span></span></div>
     ${(em === 'saisie' || em === 'envoi') && html`<form class="alem" onSubmit=${inscrire} novalidate><label for="alm">Ton adresse email</label>
       <input id="alm" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck=${false} placeholder="prenom@exemple.fr" value=${adr} onInput=${e => setAdr(e.target.value)} aria-invalid=${msg === 'adresse'} aria-describedby="alme"/>
       <input class="hp" type="text" name="site" tabindex="-1" autocomplete="off" aria-hidden="true" ref=${hp}/>
       ${err && html`<p class="aler" id="alme">${err}</p>`}${info && html`<p class="alinf">${info}</p>`}
       <button type="submit" class="ibt" disabled=${em === 'envoi'}>${em === 'envoi' ? 'Envoi…' : 'Recevoir les alertes'}</button>
-      <p class="sm mu">${IOS && !APPLI() ? 'Sur iPhone, l’email marche tout de suite, sans rien installer. ' : ''}D’abord un email pour confirmer. Ton adresse ne sert qu’aux alertes.</p></form>`}
-    ${att && html`<div class="alok">${err && html`<p class="aler" style="flex-basis:100%">${err}</p>`}${info && html`<p class="alinf" style="flex-basis:100%">${info}</p>`}<button type="button" class="ibt ib2" onClick=${renvoyer}>Renvoyer l’email</button><button type="button" class="lnk" onClick=${changer}>Changer d’adresse</button></div>`}
-    ${ok && html`<div class="alok"><button type="button" class="ibt ib2" onClick=${arreter}>Arrêter</button>${sync > 0 && html`<span class="sm mu">${sync === 1 ? 'Enregistrement…' : sync === 2 ? 'Réglages enregistrés.' : 'Réglages non enregistrés, nouvel essai au prochain changement.'}</span>`}</div>`}</section>`; };
+      <p class="sm mu">${IOS && !APPLI() ? 'Sur iPhone, l’email marche tout de suite, sans rien installer. ' : ''}Ton adresse ne sert qu’aux alertes. Un lien dans chaque email permet d’arrêter.</p></form>`}
+    ${ok && html`<div class="alok">${info && html`<p class="alinf" style="flex-basis:100%">${info}</p>`}<button type="button" class="ibt ib2" onClick=${arreter}>Arrêter</button>${sync > 0 && html`<span class="sm mu">${sync === 1 ? 'Enregistrement…' : sync === 2 ? 'Réglages enregistrés.' : 'Réglages non enregistrés, nouvel essai au prochain changement.'}</span>`}</div>`}</section>`; };
 // aperçu de l'email (mêmes couleurs que le modèle envoyé : embellie, src/lib/alertes/modeles.server.ts)
 const ALR_MCOL = { pluie: '#0B5CF0', neige: '#5E93D6', gel: '#2B8A98', vent: '#5B6680', vigi: '#E8791E' };
 const AlrApercuMail = ({ ex, v, txt }) => html`<div class="mlp" aria-hidden="true"><div class="mlh"><img src="img/icone-192.png" alt="" width="36" height="36"/><span><b>Embellie</b><span class="mu">alertes@embelliemeteo.com</span></span><span class="mu">${paris(Date.now()).h}:${String(new Date().getMinutes()).padStart(2, '0')}</span></div>
@@ -1249,17 +1255,15 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
   const [cn, setCn0] = useState(alrCanal0), setCn = k => { setCn0(k); keep('alertes-canal', k); },
     [m, setM0] = useState(() => mem('alertes-email', null)), setM = o => { setM0(o); keep('alertes-email', o); },
     [em, setEm] = useState(() => m && m.s ? 'charge' : 'saisie'), [adr, setAdr] = useState(() => m ? m.a : ''), [msg, setMsg] = useState(''), [syncM, setSyncM] = useState(0), premM = useRef(true), hp = useRef(null);
-  useEffect(() => { if (!m || !m.s) return; alrMail('email-etat', m.a).then(j => { if (j.statut === 'actif' || j.statut === 'attente') { setM({ ...m, s: j.statut }); setEm(j.statut); } else { setM(null); setEm('saisie'); } })
-    .catch(x => setEm(alrErr(x) === 'bientot' ? 'bientot' : m.s)); }, []);
+  useEffect(() => { if (!m || !m.s) return; alrMail('email-etat', m.a).then(j => { if (j.statut === 'actif') { setM({ ...m, s: 'actif' }); setEm('actif'); } else { setM(null); setEm('saisie'); } })
+    .catch(x => setEm(alrErr(x) === 'bientot' ? 'bientot' : 'actif')); }, []);
   const inscrire = ev => { ev.preventDefault(); const ad = adr.trim(); setMsg(''); if (!EMAIL_RE.test(ad)) return setMsg('adresse'); setEm('envoi');
-    alrMail('email-abonner', ad, { villes: alrAvecNoel(v), reglages: alrReglN(a), site: hp.current ? hp.current.value : '' }).then(j => { const s = j.statut === 'actif' ? 'actif' : 'attente'; keep('alertes-ville', v); setM({ a: ad, s, base: true }); premM.current = true; setSyncM(0); setEm(s); })
+    alrMail('email-abonner', ad, { villes: alrAvecNoel(v), reglages: alrReglN(a), site: hp.current ? hp.current.value : '' }).then(() => { keep('alertes-ville', v); setM({ a: ad, s: 'actif', base: true }); premM.current = true; setSyncM(0); setEm('actif'); setMsg('bienvenue'); })
       .catch(x => { const k = alrErr(x); setEm(k === 'bientot' ? 'bientot' : 'saisie'); setMsg(k); }); },
-    renvoyer = () => { setMsg(''); alrMail('email-renvoyer', m.a).then(j => j.statut === 'actif' ? (setM({ ...m, s: 'actif' }), setEm('actif')) : setMsg('renvoye')).catch(x => setMsg(alrErr(x))); },
-    changer = () => { alrMail('email-desabonner', m.a).catch(() => {}); setM(null); setEm('saisie'); setMsg(''); },
     arreter = () => { alrMail('email-desabonner', m.a).catch(x => console.warn('alertes :', x)); setM(null); setEm('saisie'); setMsg('arrete'); };
-  // email actif ou en attente : chaque changement de ville ou de réglage est envoyé au service (un instant après le dernier)
-  useEffect(() => { if (em !== 'actif' && em !== 'attente') return; if (premM.current) { premM.current = false; return; } setSyncM(1);
-    const t = setTimeout(() => alrMail('email-modifier', m.a, { villes: alrAvecNoel(v), reglages: alrReglN(a) }).then(() => { setSyncM(2); if (!m.base) setM({ ...m, base: true }); keep('alertes-ville', v); })
+  // email actif : chaque changement de ville ou de réglage est envoyé au service (un instant après le dernier)
+  useEffect(() => { if (em !== 'actif') return; if (premM.current) { premM.current = false; return; } setSyncM(1);
+    const t = setTimeout(() => alrMail('email-modifier', m.a, { villes: alrAvecNoel(v), reglages: alrReglN(a) }).then(() => { setSyncM(2); setMsg(''); if (!m.base) setM({ ...m, base: true }); keep('alertes-ville', v); })
       .catch(x => { if (x.st === 404) { setM(null); setEm('saisie'); } else setSyncM(3); }), 700);
     return () => clearTimeout(t); }, [em, v.id, JSON.stringify(a)]);
   // état au chargement ; la clé du service est demandée d'avance (le clic « Activer » doit aller droit à la demande d'autorisation, exigence de Safari)
@@ -1282,7 +1286,7 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
   const choisit = x => { if (!x) return; const o = alrVille(x); setV(o); keep('alertes-ville', o); }, andro = /Android/.test(navigator.userAgent) && !APPLI();
   return html`<main class="pg"><h1>Préviens‑moi seulement quand ça compte</h1><p class="in">Choisis ta ville et ce qui t’intéresse. Le reste du temps, silence.</p>
   <${AlrCanal} cn=${cn} set=${setCn}/>
-  ${cn === 'email' ? html`<${AlrMailCase} em=${em} m=${m} c=${v} a=${a} adr=${adr} setAdr=${setAdr} msg=${msg} inscrire=${inscrire} renvoyer=${renvoyer} changer=${changer} arreter=${arreter} sync=${syncM} hp=${hp}/>` : html`<${AlrCase} e=${e} c=${v} a=${a} act=${act} desact=${desact} sync=${sync} versEmail=${() => setCn('email')}/>`}
+  ${cn === 'email' ? html`<${AlrMailCase} em=${em} m=${m} c=${v} a=${a} adr=${adr} setAdr=${setAdr} msg=${msg} inscrire=${inscrire} arreter=${arreter} sync=${syncM} hp=${hp}/>` : html`<${AlrCase} e=${e} c=${v} a=${a} act=${act} desact=${desact} sync=${sync} versEmail=${() => setCn('email')}/>`}
   ${cn === 'push' && andro && html`<section class="inst"><strong>Installe Embellie sur ton téléphone</strong><p class="mu">Pas obligatoire pour les alertes, mais Embellie s’ouvre alors comme une appli. Aucun téléchargement.</p><${Installer}/></section>`}
   <h2 class="alh">Mes alertes</h2><label for="av" style="font-weight:600;display:block;margin-bottom:6px">Ma ville</label><select id="av" class="pick" style="max-width:340px;margin-bottom:${c.id !== v.id ? 8 : 20}px" value=${v.id} onChange=${e => choisit(V.find(x => x.id === e.target.value))}>${[...V.filter(x => x.id !== v.id), v].sort((x, y) => x.n.localeCompare(y.n)).map(x => html`<option value=${x.id} selected=${x.id === v.id}>${x.n}</option>`)}</select>${c.id !== v.id && html`<p class="sm" style="margin:0 0 20px"><button type="button" class="lnk" onClick=${() => choisit(c)}>Choisir plutôt ${c.n}</button></p>`}
   ${ALR.map(x => html`<div class="sw"><span><strong>${x[1]}</strong><br/><span class="mu">${x[2]}</span></span><select aria-label=${'Seuil, ' + x[1]} disabled=${!a[x[0]]} value=${a[x[0]] || 1} onChange=${e => up(x[0], +e.target.value)}>${x[3].map((o, i) => html`<option value=${i + 1} selected=${a[x[0]] === i + 1}>${o}</option>`)}</select><button type="button" class="tg" role="switch" aria-checked=${!!a[x[0]]} aria-label=${x[1]} onClick=${() => up(x[0], a[x[0]] ? 0 : 1)}/></div>`)}
@@ -2099,7 +2103,7 @@ const EMB = { friseM, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MA
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f,
   // page Montagne et ski (site/pages/montagne.js) : prévisions des stations suivies (montagne.json), bulletins d'avalanche (bra.json), mer de nuages
   mont: { chargeMG, chargeBRA, MG: () => MG, BRA: () => BRA, BRAF: () => BRAF, massifDe, merJours, merSvg, merQuand, merTitre, merZ, AvListe, Av, AVN, AVC, AvRisque, m100, MFAV, Ic, ico, dkm, nz, mem, keep, go },
-  alerteNoel, alerteNoelEmail, alrCanal0, alrEmail: () => mem('alertes-email', null) };
+  alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, alrEmail: () => mem('alertes-email', null) };
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
 /* ---------- bandeau cookies (choix de Raph, comme sur Bande de rêveurs : traceur actif dès l'arrivée, refus possible) ----------
    Seul le chargeur de embelliemeteo.com (dépôt embellie, public/app/index.html) a un traceur : il charge le pixel Meta dès l'arrivée, SAUF si un refus
@@ -2290,7 +2294,7 @@ const JUR = {
       ['•', html`<b>Conservation</b> : Meta conserve ces données selon sa propre politique. Tu peux aussi régler l’usage que Meta en fait dans les paramètres publicitaires de ton compte Facebook ou Instagram.`]]],
     ['Ce qui reste sur ton appareil', ['Le site enregistre dans la mémoire de ton navigateur (stockage local) : la dernière ville choisie ou consultée (c’est elle qui s’ouvre à ta visite suivante), les villes suivies, la couche de carte, les réglages des alertes et des cartes des modèles, les dernières communes consultées et, sur embelliemeteo.com, ton choix pour les cookies. Ces informations ne sont pas envoyées à Embellie (sauf pour les alertes, si tu les actives : voir ci-dessous). Elles servent seulement à retrouver tes réglages ; tu peux les effacer en supprimant les données du site dans ton navigateur.',
       'Pour s’afficher plus vite et hors connexion, le site garde aussi une copie de ses fichiers dans le navigateur.']],
-    ['Les alertes', ['Par email : seulement si tu saisis ton adresse sur la page Alertes ou dans « M’alerter » de Neige à Noël. Embellie enregistre ton adresse, la ville et les alertes choisies, puis t’envoie un email de confirmation : sans confirmation, rien ne part et l’adresse est effacée sous 48 heures. Ton navigateur garde une clé tirée au hasard qui permet à cet appareil de voir et changer tes réglages. Chaque email contient un lien pour gérer tes alertes ou te désabonner ; une fois désabonné, ton adresse est effacée sous 30 jours. Envoi des emails : Amazon Web Services (Amazon SES).',
+    ['Les alertes', ['Par email : seulement si tu saisis ton adresse sur la page Alertes ou dans « M’alerter » de Neige à Noël. Embellie enregistre ton adresse, la ville et les alertes choisies, et les alertes sont actives tout de suite ; un email de bienvenue part aussitôt, avec un lien pour te désabonner (utile si quelqu’un a saisi ton adresse à ta place). Ton navigateur garde une clé tirée au hasard qui permet à cet appareil de voir et changer tes réglages. Chaque email contient un lien pour gérer tes alertes ou te désabonner ; une fois désabonné, ton adresse est effacée sous 30 jours. Envoi des emails : Amazon Web Services (Amazon SES).',
       'Par notification : seulement si tu touches « Activer les alertes » et que tu acceptes les notifications : ton navigateur crée une adresse de notification propre à ton appareil (chez Google, Mozilla, Apple ou Microsoft selon ton navigateur), qu’Embellie enregistre avec la ville et les alertes choisies, pour savoir qui prévenir. Rien d’autre : ni nom, ni adresse e-mail, ni position. Le contenu des notifications est chiffré de bout en bout jusqu’à ton appareil.',
       'Ces données sont gardées tant que les alertes sont actives et effacées dès que tu touches « Désactiver », que tu bloques les notifications ou que ton navigateur supprime l’adresse. Hébergement : Lovable Cloud (Supabase) ; envoi des notifications depuis GitHub Actions.']],
     ['Ta position', ['À ta première visite seulement, pour te proposer la grande ville la plus proche, ton navigateur demande au service GeoJS (geojs.io) une position approximative déduite de ton adresse IP, avec le nom de ton fournisseur d’accès. Ce nom sert seulement à savoir si tu es sur un réseau mobile : l’adresse IP y est souvent loin de toi, alors aucune ville n’est devinée et le site te demande où tu veux la météo. Si ton navigateur indique déjà une connexion mobile, GeoJS n’est pas appelé. Seule la ville retenue est gardée, sur ton appareil.',

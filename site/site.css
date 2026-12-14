@@ -289,7 +289,7 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .alcw{margin:4px 0 12px}.alcl{display:block;font-weight:600;font-size:15px;margin:0 0 8px}.alcn{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:#EEF2F7}
 .alcn button{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 18px;border:0;border-radius:9px;background:none;color:var(--mu);font:inherit;font-weight:600;font-size:15px;cursor:pointer}
 .alcn button[aria-pressed=true]{background:#fff;color:var(--k);box-shadow:0 1px 3px rgba(12,21,34,.16)}.alcn button[aria-pressed=true] svg{color:var(--bl)}
-.alst.wt{background:#F2F6FC;border-color:#C9D8F2}.alem{position:relative;display:grid;gap:8px;margin:14px 0 0 52px;max-width:420px}.alem label{font-weight:600;font-size:15px}
+.alem{position:relative;display:grid;gap:8px;margin:14px 0 0 52px;max-width:420px}.alem label{font-weight:600;font-size:15px}
 .alem input{height:48px;width:100%;border:1px solid #8A97A5;border-radius:10px;padding:0 14px;font:inherit;font-size:16px;background:#fff;color:var(--k)}.alem input:focus{outline:2px solid var(--bl);outline-offset:1px;border-color:var(--bl)}
 .alem input[aria-invalid=true]{border-color:#C2552B}.alem .ibt{margin:4px 0 0;width:100%}.alem .ibt:disabled{opacity:.6}.alem .sm{margin:2px 0 0}.alem .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .aler{margin:0;color:#B23A1A;font-size:14.5px;font-weight:600;line-height:1.4}.alinf{margin:0;color:#1B7F45;font-size:14.5px;font-weight:600}.alok .lnk{font-size:15px;margin-top:12px}.alve{margin:12px 0 0 52px;font-size:15px}@media(max-width:560px){.alve{margin-left:0}}
