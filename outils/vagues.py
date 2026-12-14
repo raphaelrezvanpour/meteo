@@ -1,20 +1,27 @@
-"""Suivi des vagues : houle et mer du vent sur les côtes françaises, l'Atlantique Nord et la Méditerranée (page « Vagues » d'Embellie).
+"""Suivi des vagues : houle et mer du vent sur les côtes de la francophonie (page « Vagues et houle » d'Embellie).
 
-Sources :
-  - cartes et tempêtes : NOAA GFS-Wave (WAVEWATCH III, grille 0,25°, prévisions toutes les 3 h sur 5 jours), sur le miroir AWS du NOAA (sans clé) ;
-  - spots : Open-Meteo Marine API (hauteur, période, direction des vagues et de la houle) et Open-Meteo Forecast (vent), sans clé ;
-  - « d'habitude » : ERA5 (réanalyse ECMWF/Copernicus) via Open-Meteo, maximum quotidien 1991-2020 pour quelques points de référence,
-    récupéré par morceaux d'un run à l'autre et gardé dans le cache.
-Sortie : jour.json + cartes .webp (maintenant, HD, animation sur 5 jours) + cache (historique, titres, normales).
+Zones (cartes qu'on déplace et qu'on zoome sur la page) : Atlantique et Méditerranée (de la Manche au golfe de Guinée, du Québec et des Antilles
+au Liban), océan Indien (La Réunion, Maurice, Madagascar, Mayotte, Comores, Djibouti), Pacifique Sud (Nouvelle-Calédonie, Vanuatu, Wallis-et-Futuna, Polynésie).
+
+Source : NOAA GFS-Wave (WAVEWATCH III, grille mondiale 0,25°, prévisions toutes les 3 h sur 5 jours), miroir AWS du NOAA, sans clé.
+  Domaine public (données du gouvernement des États-Unis) : usage commercial permis, attribution conseillée.
+  On lit, pour chaque échéance : hauteur des vagues (HTSGW), période et direction principales (PERPW, DIRPW), vent (WIND, WDIR),
+  houle principale (SWELL, SWPER, SWDIR « 1 in sequence ») et mer du vent (WVHGT).
+  Les spots sont lus dans la même grille (case de mer la plus proche) : plus d'appel à l'API gratuite d'Open-Meteo, réservée à un usage non commercial.
+« D'habitude » : réanalyse ERA5 (Copernicus, usage commercial permis avec attribution), maximum quotidien 1991-2020 pour les 7 côtes de France
+  métropolitaine, déjà gardé dans le cache (normales.json) ; on n'en télécharge plus (l'accès passait par l'API gratuite d'Open-Meteo).
+  Pour les autres côtes, pas de « d'habitude » : la page ne compare pas.
+Sorties : jour.json (léger : lu aussi par l'accueil), spots.json (prévisions des spots toutes les 3 h), fleches_<zone>.json (sens de la houle),
+  cartes .webp (maintenant, HD, animation) + cache (historique, titres, normales).
 Usage : python outils/vagues.py [--synthetique]   (fausses données pour tester sans réseau)
 Variables : VAGUES_SORTIE (défaut sortie_vagues), VAGUES_CACHE (défaut <sortie>/cache), VAGUES_RUN (AAAAMMJJHH, pour forcer le run GFS).
-Contrat de jour.json : outils/vagues_contrat.md
+Contrat des fichiers : outils/vagues_contrat.md
 """
 import concurrent.futures as cf, datetime as dt, glob, json, math, os, sys, time, traceback
 from zoneinfo import ZoneInfo
 import numpy as np
 from scipy import ndimage
-from PIL import Image, ImageDraw
+from PIL import Image
 
 SYNTH = '--synthetique' in sys.argv
 SORTIE = os.environ.get('VAGUES_SORTIE', 'sortie_vagues')
@@ -27,8 +34,10 @@ NOW = dt.datetime.now(UTC)
 MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
 NB = ' '
+ERR = []   # blocs en panne pendant ce calcul : la page dit « données indisponibles » au lieu de « rien à signaler »
 def fr(v, n=1): return f'{v:.{n}f}'.replace('.', ',').replace('-', '−')
 def r2(v, n=2): return None if v is None or not np.isfinite(v) else round(float(v), n) + 0.0
+def ent(v): return None if v is None or not np.isfinite(v) else int(round(float(v)))
 def iso(t): return t.astimezone(UTC).strftime('%Y-%m-%dT%H:%MZ')
 def lit_json(f, defaut):
     try: return json.load(open(os.path.join(CACHE, f), encoding='utf-8'))
@@ -36,9 +45,9 @@ def lit_json(f, defaut):
 def ecrit_json(f, o): json.dump(o, open(os.path.join(CACHE, f), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 def m(v): return f'{fr(v, 1 if v < 10 else 0)}{NB}m'.replace(',0' + NB, NB) if v is not None else '?'
 
-def moment(t, court=False):
-    """« ce soir », « demain matin », « samedi après-midi », « dans la nuit de samedi à dimanche »"""
-    p = t.astimezone(PARIS); a = NOW.astimezone(PARIS).date(); h = p.hour
+def moment(t, tz=PARIS, court=False):
+    """« ce soir », « demain matin », « samedi après-midi », « dans la nuit de samedi à dimanche » — à l'heure du lieu (tz)"""
+    p = t.astimezone(tz); a = NOW.astimezone(tz).date(); h = p.hour
     quoi = 'nuit' if h < 6 else 'matin' if h < 12 else 'après-midi' if h < 18 else 'soir'
     if p.date() == a: return {'nuit': 'cette nuit', 'matin': 'ce matin', 'après-midi': 'cet après-midi', 'soir': 'ce soir'}[quoi]
     if p.date() == a + dt.timedelta(days=1): return 'cette nuit' if quoi == 'nuit' else 'demain ' + quoi
@@ -49,13 +58,23 @@ POINTS_CARD = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']
 def dir_txt(d):
     if d is None or not np.isfinite(d): return None
     return POINTS_CARD[int(((d % 360) + 22.5) // 45) % 8]
-HOULE_DE = {'N': 'du nord', 'NE': 'du nord-est', 'E': 'd’est', 'SE': 'du sud-est', 'S': 'du sud', 'SO': 'du sud-ouest', 'O': 'd’ouest', 'NO': 'du nord-ouest'}
 
 # ====================================================================== lieux
-# cartes : [lon0, lat0, lon1, lat1], équirectangulaire (x linéaire en longitude, y linéaire en latitude)
-BBOX = {'france': [-11.0, 40.6, 11.6, 52.4], 'atlantique': [-75.0, 22.0, 25.0, 70.0]}
-LARG = {'france': 1000, 'atlantique': 1100}
-# spots : id, nom, où, type (surf / plage / port), lat, lon (en mer, à quelques km de la côte), orientation de la côte (vers où elle regarde, en degrés) pour les spots de surf
+# cartes : bbox [lon0, lat0, lon1, lat1] (lon1 peut dépasser 180 : Pacifique d'un seul tenant), équirectangulaire corrigée de cos(latitude moyenne)
+ZONES = {'atlmed': {'nom': 'Atlantique et Méditerranée', 'bbox': [-82.0, -8.0, 42.0, 70.0], 'larg': 1600, 'larg_anim': 1100, 'pas_anim': 1},
+         'indien': {'nom': 'Océan Indien', 'bbox': [30.0, -35.0, 80.0, 15.0], 'larg': 1200, 'larg_anim': 800, 'pas_anim': 2},
+         'pacifique': {'nom': 'Pacifique Sud', 'bbox': [160.0, -28.0, 222.0, -5.0], 'larg': 1600, 'larg_anim': 1000, 'pas_anim': 2}}
+GROUPES = [('europe', 'Manche, mer du Nord et Atlantique'), ('med', 'Méditerranée'), ('ameriques', 'Québec, Antilles et Guyane'),
+           ('afrique', 'Maroc et Afrique de l’Ouest'), ('indien', 'Océan Indien'), ('pacifique', 'Pacifique')]
+def zone_de(la, lo):
+    for z, Z in ZONES.items():
+        b = Z['bbox']; L = lo if lo >= b[0] else lo + 360
+        if b[0] <= L <= b[2] and b[1] <= la <= b[3]: return z
+    return None
+# spots : id, nom, où, type (surf / plage / port), lat, lon (en mer, à quelques km de la côte), orientation de la côte (vers où elle regarde,
+# en degrés, pour les spots de surf), groupe, fuseau horaire. Valeurs lues dans la case de mer GFS-Wave la plus proche (0,25°, ~25 km) :
+# les baies abritées et les lagons ne sont pas représentés (on lit la mer au large).
+P, Q = 'Europe/Paris', None
 SPOTS = [
     ('dunkerque', 'Dunkerque', 'Nord', 'port', 51.10, 2.25, None), ('wissant', 'Wissant', 'Pas-de-Calais', 'surf', 50.92, 1.60, 315),
     ('le-touquet', 'Le Touquet', 'Pas-de-Calais', 'plage', 50.54, 1.48, None), ('dieppe', 'Dieppe', 'Seine-Maritime', 'port', 49.97, 1.03, None),
@@ -80,35 +99,141 @@ SPOTS = [
     ('calvi', 'Calvi', 'Corse', 'plage', 42.59, 8.72, None), ('ajaccio', 'Ajaccio', 'Corse', 'port', 41.88, 8.66, None),
     ('bastia', 'Bastia', 'Corse', 'port', 42.70, 9.50, None), ('porto-vecchio', 'Porto-Vecchio', 'Corse', 'plage', 41.58, 9.38, None),
     ('bonifacio', 'Bonifacio', 'Corse', 'port', 41.35, 9.12, None)]
-# côtes françaises par régions : id, nom, boîte [lat0, lat1, lon0, lon1] (cases de mer à moins de ~40 km de la côte), point de référence pour « d'habitude »
-REGIONS = [('manche', 'Manche et mer du Nord', [48.6, 51.3, -4.2, 2.6], (49.9, -1.0)), ('bretagne', 'Bretagne', [46.9, 48.9, -5.4, -2.3], (48.1, -5.0)),
-           ('gascogne', 'Vendée, Charentes et Gironde', [44.4, 46.9, -2.6, -1.0], (45.6, -1.6)), ('basque', 'Landes et Pays basque', [43.3, 44.4, -2.0, -1.2], (43.7, -1.7)),
-           ('lion', 'Golfe du Lion', [42.3, 43.7, 2.9, 5.0], (42.9, 3.7)), ('azur', 'Provence et Côte d’Azur', [42.8, 43.9, 5.0, 7.7], (43.0, 6.4)),
-           ('corse', 'Corse', [41.2, 43.2, 8.2, 9.8], (42.0, 8.4))]
-# mers nommées pour situer les tempêtes : nom, lat, lon, « où »
+SPOTS = [s + ('med' if s[5] > 2.9 and s[4] < 43.8 else 'europe', P) for s in SPOTS] + [
+    # Belgique, Monaco, Liban
+    ('la-panne', 'La Panne', 'Belgique', 'plage', 51.15, 2.55, None, 'europe', 'Europe/Brussels'),
+    ('ostende', 'Ostende', 'Belgique', 'plage', 51.27, 2.88, None, 'europe', 'Europe/Brussels'),
+    ('knokke', 'Knokke', 'Belgique', 'plage', 51.38, 3.25, None, 'europe', 'Europe/Brussels'),
+    ('monaco', 'Monaco', 'Monaco', 'port', 43.70, 7.45, None, 'med', 'Europe/Monaco'),
+    ('beyrouth', 'Beyrouth', 'Liban', 'port', 33.92, 35.42, None, 'med', 'Asia/Beirut'),
+    # Maghreb
+    ('tanger', 'Tanger', 'Maroc', 'port', 35.82, -5.85, None, 'afrique', 'Africa/Casablanca'),
+    ('rabat', 'Rabat', 'Maroc', 'surf', 34.05, -6.88, 315, 'afrique', 'Africa/Casablanca'),
+    ('casablanca', 'Casablanca', 'Maroc', 'port', 33.65, -7.65, None, 'afrique', 'Africa/Casablanca'),
+    ('essaouira', 'Essaouira', 'Maroc', 'plage', 31.50, -9.85, None, 'afrique', 'Africa/Casablanca'),
+    ('taghazout', 'Taghazout', 'Maroc', 'surf', 30.55, -9.78, 270, 'afrique', 'Africa/Casablanca'),
+    ('oran', 'Oran', 'Algérie', 'port', 35.78, -0.65, None, 'med', 'Africa/Algiers'),
+    ('alger', 'Alger', 'Algérie', 'port', 36.82, 3.08, None, 'med', 'Africa/Algiers'),
+    ('annaba', 'Annaba', 'Algérie', 'port', 36.95, 7.82, None, 'med', 'Africa/Algiers'),
+    ('bizerte', 'Bizerte', 'Tunisie', 'port', 37.32, 9.90, None, 'med', 'Africa/Tunis'),
+    ('tunis', 'Tunis (La Goulette)', 'Tunisie', 'port', 36.85, 10.38, None, 'med', 'Africa/Tunis'),
+    ('hammamet', 'Hammamet', 'Tunisie', 'plage', 36.35, 10.65, None, 'med', 'Africa/Tunis'),
+    ('djerba', 'Djerba', 'Tunisie', 'plage', 33.90, 11.10, None, 'med', 'Africa/Tunis'),
+    # Afrique de l'Ouest et centrale
+    ('nouakchott', 'Nouakchott', 'Mauritanie', 'port', 18.08, -16.10, None, 'afrique', 'Africa/Nouakchott'),
+    ('saint-louis', 'Saint-Louis', 'Sénégal', 'port', 16.03, -16.56, None, 'afrique', 'Africa/Dakar'),
+    ('dakar-ngor', 'Dakar (Ngor)', 'Sénégal', 'surf', 14.77, -17.55, 315, 'afrique', 'Africa/Dakar'),
+    ('saly', 'Saly', 'Sénégal', 'plage', 14.40, -17.05, None, 'afrique', 'Africa/Dakar'),
+    ('conakry', 'Conakry', 'Guinée', 'port', 9.45, -13.80, None, 'afrique', 'Africa/Conakry'),
+    ('abidjan', 'Abidjan', 'Côte d’Ivoire', 'port', 5.18, -4.00, None, 'afrique', 'Africa/Abidjan'),
+    ('grand-bassam', 'Grand-Bassam', 'Côte d’Ivoire', 'plage', 5.15, -3.73, None, 'afrique', 'Africa/Abidjan'),
+    ('assinie', 'Assinie', 'Côte d’Ivoire', 'surf', 5.08, -3.30, 180, 'afrique', 'Africa/Abidjan'),
+    ('lome', 'Lomé', 'Togo', 'port', 6.08, 1.25, None, 'afrique', 'Africa/Lome'),
+    ('cotonou', 'Cotonou', 'Bénin', 'port', 6.30, 2.43, None, 'afrique', 'Africa/Porto-Novo'),
+    ('kribi', 'Kribi', 'Cameroun', 'plage', 2.93, 9.82, None, 'afrique', 'Africa/Douala'),
+    ('libreville', 'Libreville', 'Gabon', 'port', 0.40, 9.30, None, 'afrique', 'Africa/Libreville'),
+    ('pointe-noire', 'Pointe-Noire', 'Congo', 'port', -4.82, 11.78, None, 'afrique', 'Africa/Brazzaville'),
+    # Amériques
+    ('sept-iles', 'Sept-Îles', 'Québec', 'port', 50.12, -66.35, None, 'ameriques', 'America/Toronto'),
+    ('rimouski', 'Rimouski', 'Québec', 'port', 48.50, -68.45, None, 'ameriques', 'America/Toronto'),
+    ('gaspe', 'Gaspé', 'Québec', 'port', 48.83, -64.30, None, 'ameriques', 'America/Toronto'),
+    ('perce', 'Percé', 'Québec', 'plage', 48.50, -64.12, None, 'ameriques', 'America/Toronto'),
+    ('iles-de-la-madeleine', 'Îles-de-la-Madeleine', 'Québec', 'plage', 47.35, -61.70, None, 'ameriques', 'America/Halifax'),
+    ('saint-pierre-miquelon', 'Saint-Pierre', 'Saint-Pierre-et-Miquelon', 'port', 46.75, -56.10, None, 'ameriques', 'America/Miquelon'),
+    ('saint-martin', 'Saint-Martin', 'Saint-Martin', 'plage', 18.05, -63.10, None, 'ameriques', 'America/Marigot'),
+    ('saint-barth', 'Saint-Barthélemy', 'Saint-Barthélemy', 'plage', 17.92, -62.85, None, 'ameriques', 'America/St_Barthelemy'),
+    ('le-moule', 'Le Moule', 'Guadeloupe', 'surf', 16.36, -61.32, 45, 'ameriques', 'America/Guadeloupe'),
+    ('sainte-anne-gp', 'Sainte-Anne', 'Guadeloupe', 'plage', 16.20, -61.38, None, 'ameriques', 'America/Guadeloupe'),
+    ('basse-terre', 'Basse-Terre', 'Guadeloupe', 'port', 15.98, -61.76, None, 'ameriques', 'America/Guadeloupe'),
+    ('tartane', 'Tartane', 'Martinique', 'surf', 14.79, -60.87, 60, 'ameriques', 'America/Martinique'),
+    ('fort-de-france', 'Fort-de-France', 'Martinique', 'port', 14.56, -61.12, None, 'ameriques', 'America/Martinique'),
+    ('sainte-luce', 'Sainte-Luce', 'Martinique', 'plage', 14.44, -60.93, None, 'ameriques', 'America/Martinique'),
+    ('port-au-prince', 'Port-au-Prince', 'Haïti', 'port', 18.62, -72.45, None, 'ameriques', 'America/Port-au-Prince'),
+    ('jacmel', 'Jacmel', 'Haïti', 'plage', 18.18, -72.53, None, 'ameriques', 'America/Port-au-Prince'),
+    ('cayenne', 'Cayenne', 'Guyane', 'port', 5.00, -52.28, None, 'ameriques', 'America/Cayenne'),
+    ('kourou', 'Kourou', 'Guyane', 'plage', 5.20, -52.60, None, 'ameriques', 'America/Cayenne'),
+    # océan Indien
+    ('saint-denis-re', 'Saint-Denis', 'La Réunion', 'port', -20.85, 55.45, None, 'indien', 'Indian/Reunion'),
+    ('saint-gilles', 'Saint-Gilles', 'La Réunion', 'plage', -21.05, 55.19, None, 'indien', 'Indian/Reunion'),
+    ('saint-leu', 'Saint-Leu', 'La Réunion', 'surf', -21.17, 55.26, 260, 'indien', 'Indian/Reunion'),
+    ('saint-pierre-re', 'Saint-Pierre', 'La Réunion', 'surf', -21.36, 55.47, 200, 'indien', 'Indian/Reunion'),
+    ('sainte-rose-re', 'Sainte-Rose', 'La Réunion', 'port', -21.13, 55.83, None, 'indien', 'Indian/Reunion'),
+    ('tamarin', 'Tamarin', 'Maurice', 'surf', -20.32, 57.33, 270, 'indien', 'Indian/Mauritius'),
+    ('port-louis', 'Port-Louis', 'Maurice', 'port', -20.15, 57.45, None, 'indien', 'Indian/Mauritius'),
+    ('toamasina', 'Toamasina', 'Madagascar', 'port', -18.15, 49.45, None, 'indien', 'Indian/Antananarivo'),
+    ('fort-dauphin', 'Fort-Dauphin', 'Madagascar', 'surf', -25.07, 47.05, 150, 'indien', 'Indian/Antananarivo'),
+    ('toliara', 'Toliara', 'Madagascar', 'port', -23.35, 43.55, None, 'indien', 'Indian/Antananarivo'),
+    ('mahajanga', 'Mahajanga', 'Madagascar', 'port', -15.68, 46.25, None, 'indien', 'Indian/Antananarivo'),
+    ('mamoudzou', 'Mamoudzou', 'Mayotte', 'port', -12.78, 45.35, None, 'indien', 'Indian/Mayotte'),
+    ('moroni', 'Moroni', 'Comores', 'port', -11.70, 43.18, None, 'indien', 'Indian/Comoro'),
+    ('mahe', 'Mahé', 'Seychelles', 'plage', -4.65, 55.40, None, 'indien', 'Indian/Mahe'),
+    ('djibouti', 'Djibouti', 'Djibouti', 'port', 11.62, 43.15, None, 'indien', 'Africa/Djibouti'),
+    # Pacifique
+    ('noumea', 'Nouméa', 'Nouvelle-Calédonie', 'port', -22.40, 166.35, None, 'pacifique', 'Pacific/Noumea'),
+    ('poe', 'Poé', 'Nouvelle-Calédonie', 'plage', -21.65, 165.35, None, 'pacifique', 'Pacific/Noumea'),
+    ('lifou', 'Lifou', 'Nouvelle-Calédonie', 'plage', -20.90, 167.20, None, 'pacifique', 'Pacific/Noumea'),
+    ('port-vila', 'Port-Vila', 'Vanuatu', 'port', -17.75, 168.25, None, 'pacifique', 'Pacific/Efate'),
+    ('wallis', 'Mata-Utu', 'Wallis-et-Futuna', 'port', -13.30, -176.15, None, 'pacifique', 'Pacific/Wallis'),
+    ('papeete', 'Papeete', 'Polynésie française', 'port', -17.50, -149.60, None, 'pacifique', 'Pacific/Tahiti'),
+    ('teahupoo', 'Teahupo’o', 'Polynésie française', 'surf', -17.87, -149.27, 200, 'pacifique', 'Pacific/Tahiti'),
+    ('moorea', 'Moorea', 'Polynésie française', 'plage', -17.50, -149.85, None, 'pacifique', 'Pacific/Tahiti'),
+    ('bora-bora', 'Bora-Bora', 'Polynésie française', 'plage', -16.50, -151.78, None, 'pacifique', 'Pacific/Tahiti')]
+# côtes suivies : id, nom, boîte [lat0, lat1, lon0, lon1] (cases de mer à moins de ~30 km de la côte), point de référence (« d'habitude », France seulement),
+# groupe, fuseau. « D'habitude » n'existe que pour les 7 côtes de France métropolitaine (normales ERA5 déjà dans le cache).
+REGIONS = [('belgique', 'Belgique et Côte d’Opale', [50.7, 51.6, 1.5, 3.6], None, 'europe', 'Europe/Brussels'),
+           ('manche', 'Manche et mer du Nord', [48.6, 51.3, -4.2, 2.6], (49.9, -1.0), 'europe', P), ('bretagne', 'Bretagne', [46.9, 48.9, -5.4, -2.3], (48.1, -5.0), 'europe', P),
+           ('gascogne', 'Vendée, Charentes et Gironde', [44.4, 46.9, -2.6, -1.0], (45.6, -1.6), 'europe', P), ('basque', 'Landes et Pays basque', [43.3, 44.4, -2.0, -1.2], (43.7, -1.7), 'europe', P),
+           ('lion', 'Golfe du Lion', [42.3, 43.7, 2.9, 5.0], (42.9, 3.7), 'med', P), ('azur', 'Provence et Côte d’Azur', [42.8, 43.9, 5.0, 7.7], (43.0, 6.4), 'med', P),
+           ('corse', 'Corse', [41.2, 43.2, 8.2, 9.8], (42.0, 8.4), 'med', P),
+           ('maghreb', 'Algérie et Tunisie', [35.3, 37.6, -1.5, 11.3], None, 'med', 'Africa/Algiers'),
+           ('maroc', 'Maroc (Atlantique)', [29.5, 35.9, -10.4, -5.8], None, 'afrique', 'Africa/Casablanca'),
+           ('senegal', 'Sénégal', [12.4, 16.3, -17.7, -16.4], None, 'afrique', 'Africa/Dakar'),
+           ('guinee', 'Golfe de Guinée (Côte d’Ivoire à Bénin)', [4.0, 6.6, -7.6, 2.8], None, 'afrique', 'Africa/Abidjan'),
+           ('gabon', 'Cameroun, Gabon et Congo', [-5.2, 4.0, 8.5, 12.0], None, 'afrique', 'Africa/Libreville'),
+           ('quebec', 'Golfe du Saint-Laurent', [46.0, 50.6, -68.8, -59.5], None, 'ameriques', 'America/Toronto'),
+           ('guadeloupe', 'Guadeloupe', [15.8, 16.6, -61.9, -61.0], None, 'ameriques', 'America/Guadeloupe'),
+           ('martinique', 'Martinique', [14.3, 14.95, -61.3, -60.75], None, 'ameriques', 'America/Martinique'),
+           ('haiti', 'Haïti', [17.9, 20.1, -74.5, -71.6], None, 'ameriques', 'America/Port-au-Prince'),
+           ('guyane', 'Guyane', [4.5, 6.0, -54.0, -51.5], None, 'ameriques', 'America/Cayenne'),
+           ('reunion', 'La Réunion', [-21.5, -20.75, 55.1, 55.95], None, 'indien', 'Indian/Reunion'),
+           ('maurice', 'Maurice', [-20.6, -19.9, 57.2, 57.9], None, 'indien', 'Indian/Mauritius'),
+           ('mayotte', 'Mayotte et Comores', [-13.1, -11.2, 43.0, 45.5], None, 'indien', 'Indian/Mayotte'),
+           ('caledonie', 'Nouvelle-Calédonie', [-22.9, -19.6, 163.5, 168.3], None, 'pacifique', 'Pacific/Noumea'),
+           ('tahiti', 'Tahiti et Moorea', [-18.0, -17.4, -150.0, -149.1], None, 'pacifique', 'Pacific/Tahiti')]
+# mers nommées pour situer les tempêtes : nom, lat, lon
 MERS = [('au large de l’Irlande', 53, -15), ('au large de l’Islande', 62, -20), ('au sud du Groenland', 58, -42), ('au large de Terre-Neuve', 46, -48),
         ('en mer du Nord', 56.5, 3), ('au large de l’Écosse', 58.5, -8), ('en mer Celtique', 50, -8), ('dans le golfe de Gascogne', 45.5, -5),
         ('au large du Portugal', 40, -13), ('près des Açores', 38.5, -28), ('au large de la Bretagne', 48, -8.5), ('au milieu de l’Atlantique', 47, -33),
         ('au large des États-Unis', 38, -66), ('au large du Maroc', 32, -12), ('dans le golfe du Lion', 42.5, 4.5), ('aux Baléares', 39.5, 3),
         ('en mer Tyrrhénienne', 40, 12), ('en mer Ionienne', 37, 18.5), ('au large de l’Algérie', 37.5, 5), ('en mer Ligure', 43.6, 9),
-        ('en mer de Norvège', 66, 4), ('en mer Égée', 38.5, 24.5)]
+        ('en mer de Norvège', 66, 4), ('en mer Égée', 38.5, 24.5), ('en Méditerranée orientale', 34, 29), ('au large de la Libye', 33.5, 19),
+        ('près des Canaries', 28, -17), ('au large du Sénégal', 15, -22), ('dans le golfe de Guinée', 2, 3), ('au large du Brésil', -3, -32),
+        ('au large des Antilles', 18, -56), ('dans la mer des Caraïbes', 15, -75), ('au large de la Floride', 28, -76), ('au large des Bermudes', 32, -64),
+        ('dans le golfe du Saint-Laurent', 48, -62), ('en mer du Labrador', 57, -55), ('au large de la Nouvelle-Écosse', 42, -60),
+        ('au sud de Madagascar', -30, 47), ('au large de La Réunion', -23, 57), ('dans le canal du Mozambique', -18, 41), ('dans le sud de l’océan Indien', -32, 68),
+        ('au large de l’Afrique du Sud', -33, 33), ('au nord de Madagascar', -10, 52), ('en mer d’Arabie', 12, 62), ('au large de la Somalie', 5, 52),
+        ('au large de la Nouvelle-Calédonie', -24, 166), ('en mer de Tasman', -28, 161), ('au large des Fidji', -18, 180), ('au sud de la Polynésie', -26, 210),
+        ('près des Tuamotu', -17, 216), ('au large des Marquises', -8, 220), ('au large de Wallis-et-Futuna', -13, 184), ('au large du Vanuatu', -15, 172)]
+def dlon(a, b): return ((a - b) + 180) % 360 - 180
 def lieu(la, lo):
-    d = [(((la - a) ** 2 + ((lo - b) * math.cos(math.radians(la))) ** 2), n) for n, a, b in MERS]
-    return min(d)[1]
+    return min((((la - a) ** 2 + (dlon(lo, b) * math.cos(math.radians(la))) ** 2), n) for n, a, b in MERS)[1]
 def dist_km(la1, lo1, la2, lo2):
-    p = math.radians; a = math.sin(p(la2 - la1) / 2) ** 2 + math.cos(p(la1)) * math.cos(p(la2)) * math.sin(p(lo2 - lo1) / 2) ** 2
-    return 6371 * 2 * math.asin(math.sqrt(a))
+    p = math.radians; a = math.sin(p(la2 - la1) / 2) ** 2 + math.cos(p(la1)) * math.cos(p(la2)) * math.sin(p(dlon(lo2, lo1)) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(min(1, a)))
 
 # ====================================================================== 1. GFS-Wave (WAVEWATCH III)
 import requests
 SES = requests.Session(); SES.headers['User-Agent'] = 'Embellie-vagues (github.com/raphaelrezvanpour/meteo)'
 S3 = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com'
 NOMADS = 'https://nomads.ncep.noaa.gov/cgi-bin/filter_gfswave.pl'
-VARS = {'HTSGW': 'h', 'PERPW': 'p', 'DIRPW': 'd', 'WIND': 'v', 'WDIR': 'vd'}
+# (variable, niveau) dans le fichier .idx → clé ; la houle principale est la 1ʳᵉ partition (« 1 in sequence »)
+VARS = {('HTSGW', 'surface'): 'h', ('PERPW', 'surface'): 'p', ('DIRPW', 'surface'): 'd', ('WIND', 'surface'): 'v', ('WDIR', 'surface'): 'vd',
+        ('SWELL', '1 in sequence'): 'sh', ('SWPER', '1 in sequence'): 'sp', ('SWDIR', '1 in sequence'): 'sd', ('WVHGT', 'surface'): 'wh'}
+CLES = ['h', 'p', 'd', 'v', 'vd', 'sh', 'sp', 'sd', 'wh']
 HEURES = list(range(0, 121, 3))   # 41 échéances
-LAT0, LAT1, LON0, LON1 = 15.0, 75.0, -80.0, 45.0   # sous-domaine gardé (Atlantique Nord + Méditerranée)
+LAT0, LAT1 = -36.0, 71.0          # bande de latitudes gardée (toutes les longitudes, 0 à 359,75° comme dans le fichier)
 
-def _get(url, timeout=120, essais=4, headers=None, stream=False):
+def _get(url, timeout=120, essais=4, headers=None):
     err = None
     for i in range(essais):
         try:
@@ -136,9 +261,9 @@ def dernier_run():
     raise RuntimeError('aucun run GFS-Wave complet sur les 36 dernières heures')
 
 def decode(octets):
-    """messages GRIB2 → {nom court GRIB: champ (lat décroissante 90..-90, lon 0..359.75)}"""
+    """messages GRIB2 → liste de (nom court, champ (lat décroissante 90..-90, lon 0..359,75)), dans l'ordre du fichier"""
     import eccodes as ec
-    out = {}; i = 0
+    out = []; i = 0
     while i < len(octets):
         j = octets.find(b'GRIB', i)
         if j < 0: break
@@ -148,47 +273,44 @@ def decode(octets):
             nom = ec.codes_get(g, 'shortName'); ni, nj = ec.codes_get(g, 'Ni'), ec.codes_get(g, 'Nj')
             ec.codes_set(g, 'missingValue', 9999); v = ec.codes_get_values(g).reshape(nj, ni).astype('f4'); v[v >= 9990] = np.nan
             if ec.codes_get(g, 'jScansPositively'): v = v[::-1]
-            out[ec.codes_get(g, 'parameterName') if nom == 'unknown' else nom] = v
+            out.append((ec.codes_get(g, 'parameterName') if nom == 'unknown' else nom, v))
         finally: ec.codes_release(g)
         i = j + n
     return out
-NOMS_EC = {'swh': 'h', 'perpw': 'p', 'dirpw': 'd', 'ws': 'v', 'wind': 'v', 'wdir': 'vd', 'HTSGW': 'h', 'PERPW': 'p', 'DIRPW': 'd', 'WIND': 'v', 'WDIR': 'vd'}
+NOMS_EC = {'swh': 'h', 'perpw': 'p', 'dirpw': 'd', 'ws': 'v', 'wind': 'v', 'wdir': 'vd'}   # repli sans .idx : les 5 champs de base seulement
 
-def coupe(v):
-    """garde le sous-domaine : lat LAT1..LAT0 (décroissante), lon LON0..LON1 (en −180..180)"""
-    lat = 90 - .25 * np.arange(v.shape[0]); lon = .25 * np.arange(v.shape[1])
-    v = np.roll(v, v.shape[1] // 2, axis=1); lon = np.roll(lon, v.shape[1] // 2); lon = np.where(lon >= 180, lon - 360, lon)
-    iy = (lat <= LAT1 + 1e-6) & (lat >= LAT0 - 1e-6); ix = (lon >= LON0 - 1e-6) & (lon <= LON1 + 1e-6)
-    return v[iy][:, ix], lat[iy], lon[ix]
+LATS = 90 - .25 * np.arange(721); IY = (LATS <= LAT1 + 1e-6) & (LATS >= LAT0 - 1e-6)
+def coupe(v): return v[IY]
 
 def une_echeance(run, fh):
-    """5 champs d'une échéance, par plages d'octets (.idx) ; sinon fichier entier ; sinon NOMADS"""
+    """champs d'une échéance : par plages d'octets (.idx), dans l'ordre du fichier ; sinon fichier entier ; sinon NOMADS (champs de base)"""
+    o = {}
     try:
-        idx = _get(url_s3(run, fh, True), 60).text.strip().split('\n')
-        lignes = [l.split(':') for l in idx]
+        lignes = [l.split(':') for l in _get(url_s3(run, fh, True), 60).text.strip().split('\n')]
         voulus = []
         for k, l in enumerate(lignes):
-            if len(l) > 4 and l[3] in VARS and l[4] == 'surface':
+            if len(l) > 4 and (l[3], l[4]) in VARS:
                 deb = int(l[1]); fin = int(lignes[k + 1][1]) - 1 if k + 1 < len(lignes) else ''
-                voulus.append((deb, fin))
+                voulus.append((deb, fin, VARS[l[3], l[4]]))
         if not voulus: raise RuntimeError('idx sans les champs voulus')
-        # plages contiguës regroupées
-        voulus.sort(); grp = [list(voulus[0])]
-        for a, b in voulus[1:]:
+        voulus.sort(key=lambda x: x[0]); grp = [[voulus[0][0], voulus[0][1]]]
+        for a, b, _ in voulus[1:]:
             if grp[-1][1] != '' and a == grp[-1][1] + 1: grp[-1][1] = b
             else: grp.append([a, b])
-        octets = b''.join(_get(url_s3(run, fh), 120, headers={'Range': f'bytes={a}-{b}'}).content for a, b in grp)
+        d = decode(b''.join(_get(url_s3(run, fh), 120, headers={'Range': f'bytes={a}-{b}'}).content for a, b in grp))
+        if len(d) != len(voulus): raise RuntimeError(f'{len(d)} messages pour {len(voulus)} champs')
+        for (_, _, cle), (_, v) in zip(voulus, d):
+            if v.shape == (721, 1440): o[cle] = coupe(v)
+        return o
     except Exception as e:
-        log(f'  f{fh:03d} par plages impossible ({str(e)[:120]}) : fichier entier')
-        try: octets = _get(url_s3(run, fh), 300).content
-        except Exception as e2:
-            q = '&'.join(f'var_{k}=on' for k in VARS) + f'&lev_surface=on&subregion=&toplat={LAT1}&leftlon={LON0 % 360}&rightlon={LON1}&bottomlat={LAT0}'
-            octets = _get(f'{NOMADS}?dir=%2Fgfs.{run:%Y%m%d}%2F{run:%H}%2Fwave%2Fgridded&file=gfswave.t{run:%H}z.global.0p25.f{fh:03d}.grib2&{q}', 120).content
-    d = decode(octets); o = {}
-    for k, v in d.items():
-        n = NOMS_EC.get(k) or NOMS_EC.get(k.lower())
-        if n and v.shape == (721, 1440): o[n], la, lo = coupe(v)
-        elif n: log(f'  champ {k} de forme inattendue {v.shape}')
+        log(f'  f{fh:03d} par plages impossible ({str(e)[:120]}) : fichier entier ou NOMADS (champs de base)')
+    try: octets = _get(url_s3(run, fh), 300).content
+    except Exception:
+        q = '&'.join(f'var_{k}=on' for k in ('HTSGW', 'PERPW', 'DIRPW', 'WIND', 'WDIR')) + '&lev_surface=on'
+        octets = _get(f'{NOMADS}?dir=%2Fgfs.{run:%Y%m%d}%2F{run:%H}%2Fwave%2Fgridded&file=gfswave.t{run:%H}z.global.0p25.f{fh:03d}.grib2&{q}', 180).content
+    for k, v in decode(octets):
+        n = NOMS_EC.get(k.lower())
+        if n and n not in o and v.shape == (721, 1440): o[n] = coupe(v)
     return o
 
 def gfs_wave():
@@ -203,29 +325,32 @@ def gfs_wave():
     hs = [fh for fh in HEURES if fh in F and 'h' in F[fh]]
     log(f'  {len(hs)} échéances sur {len(HEURES)}')
     if len(hs) < 10: raise RuntimeError('trop peu d’échéances GFS-Wave')
-    lat = 90 - .25 * np.arange(721); lat = lat[(lat <= LAT1 + 1e-6) & (lat >= LAT0 - 1e-6)]
-    lon = np.arange(LON0, LON1 + .001, .25)
-    G = {k: np.stack([F[fh].get(k, np.full((len(lat), len(lon)), np.nan, 'f4')) for fh in hs]) for k in ('h', 'p', 'd', 'v', 'vd')}
+    lat = LATS[IY]; lon = .25 * np.arange(1440)
+    vide = np.full((len(lat), len(lon)), np.nan, 'f4')
+    G = {k: np.stack([F[fh].get(k, vide) for fh in hs]) for k in CLES}
+    manq = [k for k in CLES if all(k not in F[fh] for fh in hs)]
+    if manq: log('  champs absents :', manq); ERR.append('houle') if 'sh' in manq else None
     G['v'] = G['v'] * 3.6   # m/s → km/h
     return run, [run + dt.timedelta(hours=fh) for fh in hs], lat, lon, G
 
 def synth_wave():
     run = dt.datetime(2026, 12, 12, 0, tzinfo=UTC)
     T = [run + dt.timedelta(hours=fh) for fh in HEURES]
-    lat = np.arange(LAT1, LAT0 - .001, -.25); lon = np.arange(LON0, LON1 + .001, .25)
-    LA, LO = np.meshgrid(lat, lon, indexing='ij')
+    lat = LATS[IY]; lon = .25 * np.arange(1440)
+    LA, LO = np.meshgrid(lat, lon, indexing='ij'); LOs = (LO + 180) % 360 - 180
     from global_land_mask import globe
-    terre = globe.is_land(LA, LO)
-    G = {k: [] for k in ('h', 'p', 'd', 'v', 'vd')}
+    terre = globe.is_land(LA, LOs)
+    G = {k: [] for k in CLES}
     for k, t in enumerate(T):
         c_la, c_lo = 55 - .04 * k, -35 + .55 * k   # une dépression qui file vers l'est
-        tempete = 10.5 * np.exp(-(((LA - c_la) / 6) ** 2 + ((LO - c_lo) / 11) ** 2))
-        med = 2.8 * np.exp(-(((LA - 42) / 2) ** 2 + ((LO - 5) / 4) ** 2)) * (k > 20)
-        h = 1.2 + .6 * np.sin(LA / 7) + tempete + med + .25 * np.sin(LO / 5 + k / 4)
-        h = np.where(terre, np.nan, h)
-        G['h'].append(h); G['p'].append(np.where(terre, np.nan, 7 + .9 * tempete + 2 * (LO < -5)))
-        G['d'].append(np.where(terre, np.nan, (np.degrees(np.arctan2(LO - c_lo, LA - c_la)) + 180 + 270) % 360))
-        G['v'].append(np.where(terre, np.nan, 15 + 6 * tempete)); G['vd'].append(np.where(terre, np.nan, 250 + 0 * LA))
+        tempete = 10.5 * np.exp(-(((LA - c_la) / 6) ** 2 + ((LOs - c_lo) / 11) ** 2))
+        sud = 7.5 * np.exp(-(((LA + 30) / 4) ** 2 + ((LOs - 50 - .3 * k) / 9) ** 2))   # creux au sud de Madagascar
+        med = 2.8 * np.exp(-(((LA - 42) / 2) ** 2 + ((LOs - 5) / 4) ** 2)) * (k > 20)
+        h = 1.2 + .6 * np.sin(LA / 7) + tempete + sud + med + .25 * np.sin(LOs / 5 + k / 4)
+        h = np.where(terre, np.nan, h); dd = (np.degrees(np.arctan2(LOs - c_lo, LA - c_la)) + 180 + 270) % 360
+        G['h'].append(h); G['p'].append(np.where(terre, np.nan, 7 + .9 * tempete + 2 * (LOs < -5)))
+        G['d'].append(np.where(terre, np.nan, dd)); G['v'].append(np.where(terre, np.nan, 15 + 6 * tempete)); G['vd'].append(np.where(terre, np.nan, 250 + 0 * LA))
+        G['sh'].append(h * .8); G['sp'].append(np.where(terre, np.nan, 11 + .5 * tempete)); G['sd'].append(np.where(terre, np.nan, (dd + 10) % 360)); G['wh'].append(h * .45)
     return run, T, lat, lon, {k: np.stack(v).astype('f4') for k, v in G.items()}
 
 RUN = TT = LAT = LON = G = None
@@ -234,105 +359,41 @@ try:
     if SYNTH: NOW = dt.datetime(2026, 12, 12, 7, 30, tzinfo=UTC)
 except Exception as e: log('GFS-Wave :', e); traceback.print_exc()
 if G is None:
-    log('pas de données GFS-Wave : on garde la publication précédente'); sys.exit(1)
+    log('pas de données GFS-Wave : on garde la publication précédente (la page dira « mise à jour en retard » au bout de 12 h)'); sys.exit(1)
 K0 = int(np.argmin([abs((t - NOW).total_seconds()) for t in TT]))   # échéance la plus proche de maintenant
 log(f'maintenant ≈ échéance {K0} ({TT[K0]:%d/%m %HZ})')
+NY, NX = len(LAT), len(LON)
 
 def echant(ch, la, lo, ordre=1):
+    """valeur interpolée aux points (la, lo) ; les longitudes font le tour de la Terre"""
     la = np.asarray(la, float); lo = np.asarray(lo, float); sh = la.shape
-    yi = (LAT[0] - la.ravel()) / .25; xi = (lo.ravel() - LON[0]) / .25
-    return ndimage.map_coordinates(ch, [yi, xi], order=ordre, mode='nearest').reshape(sh)
+    yi = np.clip((LAT[0] - la.ravel()) / .25, 0, NY - 1); xi = (lo.ravel() % 360) / .25
+    chp = np.concatenate([ch, ch[:, :2]], axis=1)
+    return ndimage.map_coordinates(chp, [yi, xi], order=ordre, mode='nearest').reshape(sh)
 def comble(ch):
     """remplit la terre par la valeur de mer la plus proche (pour l'interpolation près des côtes)"""
     nan = ~np.isfinite(ch)
     if not nan.any(): return ch
     idx = ndimage.distance_transform_edt(nan, return_distances=False, return_indices=True)
     return ch[tuple(idx)]
-def val_point(k, kt, la, lo):
-    """valeur du champ k à l'échéance kt au point (la, lo), case de mer la plus proche"""
-    iy = int(round((LAT[0] - la) / .25)); ix = int(round((lo - LON[0]) / .25))
-    ch = G[k][kt]; best = None
-    for r in range(0, 6):
-        y0, y1, x0, x1 = max(0, iy - r), min(len(LAT), iy + r + 1), max(0, ix - r), min(len(LON), ix + r + 1)
-        b = ch[y0:y1, x0:x1]
-        if np.isfinite(b).any():
-            yy, xx = np.nonzero(np.isfinite(b)); j = np.argmin((yy + y0 - iy) ** 2 + (xx + x0 - ix) ** 2)
-            return float(b[yy[j], xx[j]])
+def case_mer(la, lo, rmax=6):
+    """case de mer la plus proche du point (la, lo) : (iy, ix, distance en km), ou None"""
+    iy = int(round((LAT[0] - la) / .25)); ix = int(round((lo % 360) / .25)) % NX; ok = np.isfinite(G['h'][K0])
+    best = None
+    for dy in range(-rmax, rmax + 1):
+        for dx in range(-rmax, rmax + 1):
+            y, x = iy + dy, (ix + dx) % NX
+            if 0 <= y < NY and ok[y, x]:
+                d = dist_km(la, lo, LAT[y], LON[x])
+                if best is None or d < best[2]: best = (y, x, d)
     return best
 
-# ====================================================================== 2. spots (Open-Meteo Marine + vent)
-MARINE = 'https://marine-api.open-meteo.com/v1/marine'
-METEO = 'https://api.open-meteo.com/v1/forecast'
-def open_meteo(url, params, timeout=90):
-    r = _get(url + '?' + '&'.join(f'{k}={v}' for k, v in params.items()), timeout, 3)
-    j = r.json(); return j if isinstance(j, list) else [j]
-SP = {}   # id -> {'t': [datetimes], 'h','p','d','sh','sp','sd','v','vd','raf'}
-def spots_open_meteo():
-    la = ','.join(f'{s[4]:.3f}' for s in SPOTS); lo = ','.join(f'{s[5]:.3f}' for s in SPOTS)
-    mar = open_meteo(MARINE, {'latitude': la, 'longitude': lo, 'hourly': 'wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction',
-                              'timezone': 'GMT', 'past_days': 1, 'forecast_days': 4, 'cell_selection': 'sea'})
-    vent = open_meteo(METEO, {'latitude': la, 'longitude': lo, 'hourly': 'wind_speed_10m,wind_direction_10m,wind_gusts_10m', 'timezone': 'GMT', 'past_days': 1, 'forecast_days': 4})
-    for s, a, b in zip(SPOTS, mar, vent):
-        ha = a.get('hourly', {}); hb = b.get('hourly', {})
-        t = [dt.datetime.fromisoformat(x).replace(tzinfo=UTC) for x in ha.get('time', [])]
-        arr = lambda d, k: np.array([np.nan if x is None else x for x in d.get(k, [])], float)
-        o = {'t': t, 'h': arr(ha, 'wave_height'), 'p': arr(ha, 'wave_period'), 'd': arr(ha, 'wave_direction'),
-             'sh': arr(ha, 'swell_wave_height'), 'sp': arr(ha, 'swell_wave_period'), 'sd': arr(ha, 'swell_wave_direction')}
-        tb = [dt.datetime.fromisoformat(x).replace(tzinfo=UTC) for x in hb.get('time', [])]
-        vv = {k: arr(hb, n) for k, n in (('v', 'wind_speed_10m'), ('vd', 'wind_direction_10m'), ('raf', 'wind_gusts_10m'))}
-        pos = {x: i for i, x in enumerate(tb)}
-        for k in ('v', 'vd', 'raf'): o[k] = np.array([vv[k][pos[x]] if x in pos and pos[x] < len(vv[k]) else np.nan for x in t])
-        if len(t) and np.isfinite(o['h']).sum() > 10: SP[s[0]] = o
-    log(f'spots Open-Meteo : {len(SP)} sur {len(SPOTS)}')
-def spots_gfs(manquants):
-    """repli : valeurs GFS-Wave au point de mer le plus proche, toutes les 3 h"""
-    for s in SPOTS:
-        if s[0] not in manquants: continue
-        o = {'t': list(TT)}
-        for k in ('h', 'p', 'd', 'v', 'vd'): o[k] = np.array([val_point(k, kt, s[4], s[5]) or np.nan for kt in range(len(TT))], float)
-        o['sh'] = o['h']; o['sp'] = o['p']; o['sd'] = o['d']; o['raf'] = o['v'] * 1.35
-        SP[s[0]] = o
-def spots_synth():
-    for i, s in enumerate(SPOTS):
-        t = [NOW.replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=24) + dt.timedelta(hours=k) for k in range(24 * 5)]
-        atl = s[5] < 0; x = np.arange(len(t))
-        h = (1.8 if atl else .6) + (1.3 if atl else .5) * np.sin(x / 17 + i / 5) + (2.5 * np.exp(-((x - 70) / 12) ** 2) if atl and s[4] > 47 else 0)
-        SP[s[0]] = {'t': t, 'h': np.clip(h, .1, None), 'p': np.full(len(t), 11.0 if atl else 6.0), 'd': np.full(len(t), 285.0 if atl else 140.0),
-                    'sh': np.clip(h * .8, .1, None), 'sp': np.full(len(t), 12.0 if atl else 6.5), 'sd': np.full(len(t), 290.0 if atl else 150.0),
-                    'v': 12 + 10 * np.sin(x / 9 + i), 'vd': np.full(len(t), 80.0 if i % 2 else 260.0), 'raf': 20 + 15 * np.sin(x / 9 + i)}
-try:
-    if SYNTH: spots_synth()
-    else: spots_open_meteo()
-except Exception as e: log('spots Open-Meteo :', e)
-manq = [s[0] for s in SPOTS if s[0] not in SP]
-if manq:
-    log(f'spots sans Open-Meteo ({len(manq)}) : valeurs GFS-Wave'); spots_gfs(set(manq))
-SRC_SPOTS = 'gfs' if len(manq) == len(SPOTS) else 'open-meteo'
-
-# ====================================================================== 3. « d'habitude » : ERA5 1991-2020 (maximum quotidien), par morceaux, gardé dans le cache
+# ====================================================================== 2. « d'habitude » : ERA5 1991-2020 (maximum quotidien), déjà dans le cache
 CLIM = lit_json('normales.json', {'ans': {}, 'v': 1})   # ans[str(année)][région] = 365 valeurs (max quotidien de la hauteur des vagues)
-ANS_CLIM = list(range(1991, 2021))
 def j365(d):
     k = d.timetuple().tm_yday - 1
     if d.month > 2 and d.year % 4 == 0 and (d.year % 100 or d.year % 400 == 0): k -= 1
     return min(k, 364)
-def normales_morceau(n_ans=5):
-    faits = {y for y in CLIM['ans'] if all(r[0] in CLIM['ans'][y] for r in REGIONS)}
-    a_faire = [y for y in ANS_CLIM if str(y) not in faits][:n_ans]
-    if not a_faire: return
-    la = ','.join(str(r[3][0]) for r in REGIONS); lo = ','.join(str(r[3][1]) for r in REGIONS)
-    for modele in ('era5_ocean', None):
-        try:
-            p = {'latitude': la, 'longitude': lo, 'daily': 'wave_height_max', 'timezone': 'GMT', 'start_date': f'{a_faire[0]}-01-01', 'end_date': f'{a_faire[-1]}-12-31', 'cell_selection': 'sea'}
-            if modele: p['models'] = modele
-            rep = open_meteo(MARINE, p, 180)
-            for r, j in zip(REGIONS, rep):
-                d = j.get('daily', {}); jours = d.get('time', []); v = d.get('wave_height_max', []) or d.get(f'wave_height_max_{modele}', [])
-                for t, x in zip(jours, v):
-                    if x is None: continue
-                    t = dt.date.fromisoformat(t); CLIM['ans'].setdefault(str(t.year), {}).setdefault(r[0], [None] * 365)[j365(t)] = round(x, 2)
-            log(f'normales : années {a_faire[0]}-{a_faire[-1]} récupérées ({modele or "modèle par défaut"})'); return
-        except Exception as e: log(f'normales ({modele}) :', str(e)[:200])
 def normale(reg, d):
     """médiane et 90ᵉ centile du maximum quotidien, ±15 jours autour de la date, sur les années disponibles"""
     v = []
@@ -343,76 +404,86 @@ def normale(reg, d):
         v += [a[(k + i) % 365] for i in range(-15, 16) if a[(k + i) % 365] is not None]
     if len(v) < 120: return None, None, 0
     return float(np.median(v)), float(np.percentile(v, 90)), len({y for y, R in CLIM['ans'].items() if R.get(reg)})
-try:
-    if not SYNTH: normales_morceau(6)
-    else:
-        rng = np.random.default_rng(3)
-        for y in ANS_CLIM:
-            CLIM['ans'][str(y)] = {r[0]: [round(float(max(.2, (2.6 if r[3][1] < 0 else 1.1) * (1 + .4 * math.cos(2 * math.pi * k / 365)) * rng.lognormal(0, .35))), 2) for k in range(365)] for r in REGIONS}
-except Exception as e: log('normales :', e)
+if SYNTH and not CLIM['ans']:
+    rng = np.random.default_rng(3)
+    for y in range(1991, 2021):
+        CLIM['ans'][str(y)] = {r[0]: [round(float(max(.2, (2.6 if r[3][1] < 0 else 1.1) * (1 + .4 * math.cos(2 * math.pi * k / 365)) * rng.lognormal(0, .35))), 2) for k in range(365)] for r in REGIONS if r[3]}
 
-# ====================================================================== 4. analyses
+# ====================================================================== 3. analyses
 HIST = lit_json('historique.json', {})    # date -> résumé du jour (régions, tempêtes, spots)
 TITRES = lit_json('titres.json', [])
 AUJ = NOW.astimezone(PARIS).date()
 HIER = HIST.get((AUJ - dt.timedelta(days=1)).isoformat())
-LA2, LO2 = np.meshgrid(LAT, LON, indexing='ij')
+LA2, LO2 = np.meshgrid(LAT, LON, indexing='ij'); LO2s = (LO2 + 180) % 360 - 180
 H = G['h']
 FUT = [k for k, t in enumerate(TT) if t >= TT[K0]]
-
-# régions côtières : cases de mer de la boîte proches de la terre (≤ 3 cases, ~ 30 km)
 from global_land_mask import globe
-TERRE = globe.is_land(LA2, LO2) | ~np.isfinite(H[K0])
+TERRE = globe.is_land(LA2, LO2s) | ~np.isfinite(H[K0])
 PRES = ndimage.binary_dilation(TERRE, iterations=3) & ~TERRE
-REG = {}
-for rid, nom, (a0, a1, b0, b1), ref in REGIONS:
-    msk = PRES & (LA2 >= a0) & (LA2 <= a1) & (LO2 >= b0) & (LO2 <= b1)
-    if msk.sum() < 3: msk = ~TERRE & (LA2 >= a0) & (LA2 <= a1) & (LO2 >= b0) & (LO2 <= b1)
-    s = np.array([np.nanmax(np.where(msk, H[k], np.nan)) if np.isfinite(np.where(msk, H[k], np.nan)).any() else np.nan for k in range(len(TT))])
-    if not np.isfinite(s).any(): continue
-    fut = [k for k in FUT if np.isfinite(s[k])]
-    k5 = max(fut, key=lambda k: s[k]); k24 = max([k for k in fut if TT[k] <= TT[K0] + dt.timedelta(hours=24)] or [K0], key=lambda k: s[k])
-    # où se produit le maximum (pour placer une note)
-    hm = np.where(msk, H[k5], -1); iy, ix = np.unravel_index(np.nanargmax(hm), hm.shape)
-    med, p90, n = normale(rid, AUJ)
-    REG[rid] = {'id': rid, 'nom': nom, 'maintenant': r2(s[K0], 1), 'max24': r2(s[k24], 1), 'max5j': r2(s[k5], 1), 't_max': iso(TT[k5]), 'quand': moment(TT[k5]),
-                'la': r2(LAT[iy], 2), 'lo': r2(LON[ix], 2), 'serie': [r2(x, 1) for x in s[K0:]],
-                'habitude': r2(med, 1), 'p90': r2(p90, 1), 'n_ans': n, 'rapport': r2(s[k24] / med, 2) if med else None}
-log('régions :', ', '.join(f"{r['id']} {r['maintenant']}→{r['max5j']} m" for r in REG.values()))
+def dans_boite(a0, a1, b0, b1):
+    b0, b1 = b0 % 360, b1 % 360
+    lo = (LA2 >= a0) & (LA2 <= a1)
+    return lo & ((LO2 >= b0) & (LO2 <= b1) if b0 <= b1 else (LO2 >= b0) | (LO2 <= b1))
 
-# tempêtes en mer : maxima de Hs ≥ 7 m sur 5 jours, séparés de ≥ 1200 km ou ≥ 36 h
+# côtes suivies : max de la hauteur sur les cases de mer proches de la côte, toutes les 3 h
+REG = {}
+try:
+    for rid, nom, (a0, a1, b0, b1), ref, grp, tzn in REGIONS:
+        tz = ZoneInfo(tzn); boite = dans_boite(a0, a1, b0, b1)
+        msk = PRES & boite
+        if msk.sum() < 3: msk = ~TERRE & boite
+        if not msk.any(): log(f'  côte {rid} : aucune case de mer'); continue
+        sub = H[:, msk]
+        s = np.array([np.nanmax(x) if np.isfinite(x).any() else np.nan for x in sub])
+        if not np.isfinite(s).any(): continue
+        fut = [k for k in FUT if np.isfinite(s[k])]
+        k5 = max(fut, key=lambda k: s[k]); k24 = max([k for k in fut if TT[k] <= TT[K0] + dt.timedelta(hours=24)] or [K0], key=lambda k: s[k])
+        hm = np.where(msk, np.nan_to_num(H[k5], nan=-1), -1); iy, ix = np.unravel_index(np.argmax(hm), hm.shape)
+        med, p90, n = normale(rid, AUJ) if ref else (None, None, 0)
+        lo_ = float(LON[ix]); lo_ = lo_ - 360 if lo_ > 180 else lo_
+        REG[rid] = {'id': rid, 'nom': nom, 'groupe': grp, 'tz': tzn, 'zone': zone_de(float(LAT[iy]), lo_),
+                    'maintenant': r2(s[K0], 1), 'max24': r2(s[k24], 1), 't_max24': iso(TT[k24]), 'max5j': r2(s[k5], 1), 't_max': iso(TT[k5]), 'quand': moment(TT[k5], tz),
+                    'quand24': moment(TT[k24], tz) if k24 != K0 else 'en ce moment',
+                    'la': r2(LAT[iy], 2), 'lo': r2(lo_, 2), 'serie': [r2(x, 1) for x in s[K0:]],
+                    'habitude': r2(med, 1), 'p90': r2(p90, 1), 'n_ans': n, 'rapport': r2(s[k24] / med, 2) if med else None}
+    log('côtes :', ', '.join(f"{r['id']} {r['maintenant']}→{r['max5j']} m" for r in REG.values()))
+except Exception as e: log('côtes :', e); traceback.print_exc(); ERR.append('cotes')
+
+# tempêtes en mer : creux de Hs ≥ 7 m sur 5 jours dans les zones des cartes, séparés de ≥ 1200 km ou ≥ 36 h
 TEMP = []
 try:
+    ZM = np.zeros_like(TERRE)
+    for Z in ZONES.values(): b = Z['bbox']; ZM |= dans_boite(b[1], b[3], b[0], b[2])
     cand = []
     for k in FUT:
-        h = np.nan_to_num(H[k]); lab, n = ndimage.label(h >= 7)
+        h = np.where(ZM, np.nan_to_num(H[k]), 0); lab, n = ndimage.label(h >= 7)
         for i in range(1, n + 1):
             z = lab == i
             if z.sum() < 6: continue
             hz = np.where(z, h, 0); iy, ix = np.unravel_index(np.argmax(hz), hz.shape)
-            cand.append((float(h[iy, ix]), k, float(LAT[iy]), float(LON[ix])))
+            cand.append((float(h[iy, ix]), k, float(LAT[iy]), float(LON[ix]), iy, ix))
     cand.sort(reverse=True)
-    for hmax, k, la, lo in cand:
+    for hmax, k, la, lo, iy, ix in cand:
+        lo = lo - 360 if lo > 180 else lo
         if any(dist_km(la, lo, t['la'], t['lo']) < 1200 and abs((TT[k] - dt.datetime.fromisoformat(t['t'].replace('Z', '+00:00'))).total_seconds()) < 36 * 3600 for t in TEMP): continue
         if any(t['ou'] == lieu(la, lo) for t in TEMP): continue
-        brest = dist_km(la, lo, 48.4, -4.5)
-        TEMP.append({'ou': lieu(la, lo), 'hs': r2(hmax, 1), 't': iso(TT[k]), 'quand': moment(TT[k]), 'la': r2(la, 2), 'lo': r2(lo, 2), 'dist_france_km': int(brest),
-                     'mer': 'med' if lo > -6 and la < 46 else 'atl'})
-        if len(TEMP) >= 4: break
-except Exception as e: log('tempêtes :', e); traceback.print_exc()
+        TEMP.append({'ou': lieu(la, lo), 'hs': r2(hmax, 1), 'p': ent(G['p'][k][iy, ix]), 'dir': ent(G['d'][k][iy, ix]), 't': iso(TT[k]), 'quand': moment(TT[k]),
+                     'la': r2(la, 2), 'lo': r2(lo, 2), 'zone': zone_de(la, lo), 'deja': k == K0})
+        if len(TEMP) >= 6: break
+except Exception as e: log('tempêtes :', e); traceback.print_exc(); ERR.append('tempetes'); TEMP = []
 log('tempêtes :', '; '.join(f"{t['hs']} m {t['ou']} ({t['quand']})" for t in TEMP) or 'aucune')
 
-# plus forte vague prévue près des côtes françaises
+# plus forte vague prévue près des côtes suivies
 COTE = None
 if REG:
     r = max(REG.values(), key=lambda r: r['max5j'] or 0)
     COTE = {'hs': r['max5j'], 'region': r['id'], 'nom': r['nom'], 't': r['t_max'], 'quand': r['quand'], 'la': r['la'], 'lo': r['lo'],
             'habitude': r['habitude'], 'rapport': r2(r['max5j'] / r['habitude'], 2) if r['habitude'] else None}
 
-# ---------------------------------------------------------------------- spots : maintenant, note, meilleur moment, 3 jours
-def note(h, raf, p=None):
+# ---------------------------------------------------------------------- spots : maintenant, note, meilleur moment, 5 jours
+def note(h, v, p=None):
     if h is None or not np.isfinite(h): return None, None
-    if h >= 4.5 or (raf is not None and np.isfinite(raf) and raf >= 75): return 'dangereux', 3
+    if h >= 4.5 or (v is not None and np.isfinite(v) and v >= 60): return 'dangereux', 3
     if h >= 2.5: return 'grosse mer', 2
     if h >= .6: return ('belle houle', 1) if p is None or not np.isfinite(p) or p >= 7 else ('mer agitée', 1)
     return 'calme', 0
@@ -427,42 +498,50 @@ def score_surf(h, p, v, vd, cote):
         off = (cote + 180) % 360   # vent qui souffle de la terre vers la mer
         sv = max(0, 1 - v / 40) * (.55 + .45 * math.cos(math.radians(ecart_angle(vd, off)))) if np.isfinite(vd) else max(0, 1 - v / 40)
     return sh * (.35 + .65 * sp) * sv
-SPOTS_J = []
-for sid, nom, ou, typ, la, lo, cote in SPOTS:
-    o = SP.get(sid)
-    if not o: continue
-    t = o['t']; kt = int(np.argmin([abs((x - NOW).total_seconds()) for x in t])) if t else None
-    g = lambda k, i: r2(o[k][i], 1) if i is not None and i < len(o[k]) and np.isfinite(o[k][i]) else None
-    mn = {'t': iso(t[kt]), 'h': g('h', kt), 'p': g('p', kt), 'dir': g('d', kt), 'dir_txt': dir_txt(o['d'][kt]), 'houle_h': g('sh', kt), 'houle_p': g('sp', kt),
-          'houle_dir': g('sd', kt), 'vent': g('v', kt), 'vent_dir': g('vd', kt), 'vent_dir_txt': dir_txt(o['vd'][kt]), 'raf': g('raf', kt)}
-    nt, nn = note(mn['h'], mn['raf'], mn['p'])
-    # 3 prochains jours, toutes les 3 h
-    fin = NOW + dt.timedelta(hours=72)
-    idx = [i for i, x in enumerate(t) if NOW - dt.timedelta(hours=1) <= x <= fin and x.hour % 3 == 0]
-    prev = [{'t': iso(t[i]), 'h': g('h', i), 'p': g('p', i), 'dir': g('d', i), 'vent': g('v', i), 'raf': g('raf', i)} for i in idx]
-    # meilleur moment de jour (8 h - 18 h, heure de Paris)
-    jour = [i for i in idx if 8 <= t[i].astimezone(PARIS).hour <= 18]
-    best = None
-    if jour:
-        if typ == 'surf':
-            sc = [score_surf(o['h'][i], o['p'][i], o['v'][i], o['vd'][i], cote) for i in jour]; bi = jour[int(np.argmax(sc))]
-            if max(sc) > .15:
-                pq = 'vagues bien rangées' if o['p'][bi] >= 10 else 'houle courte'
-                pv = 'peu de vent' if np.isfinite(o['v'][bi]) and o['v'][bi] <= 12 else 'vent de terre' if np.isfinite(o['vd'][bi]) and ecart_angle(o['vd'][bi], (cote + 180) % 360) < 60 else 'un peu de vent'
-                best = {'t': iso(t[bi]), 'txt': moment(t[bi]), 'h': g('h', bi), 'p': g('p', bi), 'pourquoi': f'{m(o["h"][bi])}, {pq}, {pv}', 'genre': 'surf'}
-            else: best = {'t': None, 'txt': None, 'h': None, 'p': None, 'pourquoi': 'pas de bon créneau pour surfer', 'genre': 'surf'}
-        else:
-            sc = [o['h'][i] + (o['v'][i] / 40 if np.isfinite(o['v'][i]) else 0) if np.isfinite(o['h'][i]) else 99 for i in jour]; bi = jour[int(np.argmin(sc))]
-            best = {'t': iso(t[bi]), 'txt': moment(t[bi]), 'h': g('h', bi), 'p': g('p', bi), 'pourquoi': f'mer la plus calme : {m(o["h"][bi])}', 'genre': 'calme'}
-    # comparaison à d'habitude (région la plus proche)
-    rid = min(REGIONS, key=lambda r: dist_km(la, lo, r[3][0], r[3][1]))[0]
-    hmax24 = np.nanmax([o['h'][i] for i in idx[:9]]) if idx else np.nan
-    med = REG.get(rid, {}).get('habitude')
-    SPOTS_J.append({'id': sid, 'nom': nom, 'ou': ou, 'type': typ, 'la': la, 'lo': lo, 'region': rid, 'maintenant': mn, 'note': nt, 'note_niv': nn, 'meilleur': best,
-                    'max24': r2(hmax24, 1), 'habitude': med, 'rapport': r2(hmax24 / med, 2) if med and np.isfinite(hmax24) else None, 'prev': prev})
-log(f'spots : {len(SPOTS_J)} (source {SRC_SPOTS})')
+SPOTS_J, SPOTS_P = [], {}
+try:
+    TF = [TT[k] for k in FUT]
+    for sid, nom, ou, typ, la, lo, cote, grp, tzn in SPOTS:
+        c = case_mer(la, lo)
+        if not c or c[2] > 45: log(f'  spot {sid} : pas de case de mer à moins de 45 km'); continue
+        iy, ix, dkm = c; tz = ZoneInfo(tzn)
+        o = {k: G[k][FUT, iy, ix].astype(float) for k in CLES}
+        g = lambda k, i, n=1: r2(o[k][i], n) if np.isfinite(o[k][i]) else None
+        mn = {'t': iso(TF[0]), 'h': g('h', 0), 'p': g('p', 0, 0), 'dir': g('d', 0, 0), 'dir_txt': dir_txt(o['d'][0]),
+              'houle_h': g('sh', 0), 'houle_p': g('sp', 0, 0), 'houle_dir': g('sd', 0, 0), 'houle_dir_txt': dir_txt(o['sd'][0]),
+              'mer_vent_h': g('wh', 0), 'vent': g('v', 0, 0), 'vent_dir': g('vd', 0, 0), 'vent_dir_txt': dir_txt(o['vd'][0])}
+        nt, nn = note(mn['h'], mn['vent'], mn['p'])
+        # meilleur moment de jour (8 h - 18 h, heure du lieu), 3 jours
+        jour = [i for i, t in enumerate(TF) if t <= NOW + dt.timedelta(hours=72) and 8 <= t.astimezone(tz).hour <= 18]
+        best = None
+        if jour:
+            if typ == 'surf':
+                sc = [score_surf(o['h'][i], o['p'][i], o['v'][i], o['vd'][i], cote) for i in jour]; bi = jour[int(np.argmax(sc))]
+                if max(sc) > .15:
+                    pq = 'vagues bien rangées' if o['p'][bi] >= 10 else 'houle courte'
+                    pv = 'peu de vent' if np.isfinite(o['v'][bi]) and o['v'][bi] <= 12 else 'vent de terre' if np.isfinite(o['vd'][bi]) and ecart_angle(o['vd'][bi], (cote + 180) % 360) < 60 else 'un peu de vent'
+                    best = {'t': iso(TF[bi]), 'txt': moment(TF[bi], tz), 'h': g('h', bi), 'p': g('p', bi, 0), 'pourquoi': f'{m(o["h"][bi])}, {pq}, {pv}', 'genre': 'surf'}
+                else: best = {'t': None, 'txt': None, 'h': None, 'p': None, 'pourquoi': 'pas de bon créneau pour surfer', 'genre': 'surf'}
+            else:
+                sc = [o['h'][i] + (o['v'][i] / 40 if np.isfinite(o['v'][i]) else 0) if np.isfinite(o['h'][i]) else 99 for i in jour]; bi = jour[int(np.argmin(sc))]
+                best = {'t': iso(TF[bi]), 'txt': moment(TF[bi], tz), 'h': g('h', bi), 'p': g('p', bi, 0), 'pourquoi': f'mer la plus calme : {m(o["h"][bi])}', 'genre': 'calme'}
+        i24 = [i for i, t in enumerate(TF) if t <= TF[0] + dt.timedelta(hours=24)]
+        f5 = np.where(np.isfinite(o['h']), o['h'], -1); i5 = int(np.argmax(f5))
+        hmax24 = np.nanmax(o['h'][i24]) if np.isfinite(o['h'][i24]).any() else np.nan
+        rid = min(REG.values(), key=lambda r: dist_km(la, lo, r['la'], r['lo']))['id'] if REG else None
+        med = REG.get(rid, {}).get('habitude') if rid and dist_km(la, lo, REG[rid]['la'], REG[rid]['lo']) < 250 else None
+        SPOTS_J.append({'id': sid, 'nom': nom, 'ou': ou, 'type': typ, 'groupe': grp, 'tz': tzn, 'zone': zone_de(la, lo), 'la': la, 'lo': lo, 'region': rid,
+                        'case_km': int(dkm), 'maintenant': mn, 'note': nt, 'note_niv': nn, 'meilleur': best,
+                        'max24': r2(hmax24, 1), 'max5j': r2(f5[i5], 1) if f5[i5] >= 0 else None, 't_max': iso(TF[i5]), 'quand_max': moment(TF[i5], tz),
+                        'habitude': med, 'rapport': r2(hmax24 / med, 2) if med and np.isfinite(hmax24) else None})
+        SPOTS_P[sid] = {'h': [r2(x, 1) for x in o['h']], 'p': [ent(x) for x in o['p']], 'd': [ent(x) for x in o['d']],
+                        'sh': [r2(x, 1) for x in o['sh']], 'sp': [ent(x) for x in o['sp']], 'sd': [ent(x) for x in o['sd']],
+                        'v': [ent(x) for x in o['v']], 'vd': [ent(x) for x in o['vd']]}
+    log(f'spots : {len(SPOTS_J)} sur {len(SPOTS)}')
+    if len(SPOTS_J) < len(SPOTS) // 2: ERR.append('spots')
+except Exception as e: log('spots :', e); traceback.print_exc(); ERR.append('spots'); SPOTS_J, SPOTS_P = [], {}
 
-# ====================================================================== 5. cartes
+# ====================================================================== 4. cartes (sans flèches : la page dessine le sens de la houle, net à tous les zooms)
 PAL = [(0, '#EAF4F7'), (.5, '#C4E4EE'), (1, '#8DCDE0'), (1.5, '#55B2D3'), (2, '#3194C6'), (3, '#2F6EB4'), (4, '#F2C14E'), (5, '#F08A3C'),
        (6, '#E0533A'), (8, '#B3172F'), (10, '#7A0E3A'), (14, '#3D0626')]
 def hexrgb(h): return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float) / 255
@@ -471,116 +550,103 @@ def colorise(v):
     xs = [p[0] for p in PAL]; cs = np.array([hexrgb(p[1]) for p in PAL])
     v = np.clip(np.nan_to_num(v), xs[0], xs[-1]); return np.stack([np.interp(v, xs, cs[:, i]) for i in range(3)], -1)
 _MASQUES = {}
-def grille_carte(nom, W):
-    lo0, la0, lo1, la1 = BBOX[nom]; k = math.cos(math.radians((la0 + la1) / 2))
+def grille_carte(z, W):
+    lo0, la0, lo1, la1 = ZONES[z]['bbox']; k = math.cos(math.radians((la0 + la1) / 2))
     Hh = int(round(W * (la1 - la0) / ((lo1 - lo0) * k)))
     LO = lo0 + (np.arange(W) + .5) / W * (lo1 - lo0); LA = la1 - (np.arange(Hh) + .5) / Hh * (la1 - la0)
     LA, LO = np.meshgrid(LA, LO, indexing='ij')
-    if (nom, W) not in _MASQUES:
-        terre = globe.is_land(LA, LO); _MASQUES[nom, W] = (terre, terre & ndimage.binary_dilation(~terre), ndimage.gaussian_filter(terre.astype(float), 2.5))
-    return LA, LO, _MASQUES[nom, W]
-def carte(nom, k, W, fichier, q=80, fleches=True):
-    LA, LO, (terre, cote, flou) = grille_carte(nom, W)
-    hc = comble(H[k]); h = echant(hc, LA, LO); rgb = colorise(h)
+    if (z, W) not in _MASQUES:
+        terre = globe.is_land(LA, (LO + 180) % 360 - 180); _MASQUES[z, W] = (terre, terre & ndimage.binary_dilation(~terre), ndimage.gaussian_filter(terre.astype(float), 2.5))
+    return LA, LO, _MASQUES[z, W]
+_COMBLE = {}
+def hc(k):
+    if k not in _COMBLE: _COMBLE.clear(); _COMBLE[k] = comble(H[k])
+    return _COMBLE[k]
+def carte(z, k, W, fichier, q=80):
+    LA, LO, (terre, cote, flou) = grille_carte(z, W)
+    rgb = colorise(echant(hc(k), LA, LO))
     land = TERRE_C[None, None] * (1 + .22 * (1 - flou[..., None]))
     rgb = np.where(terre[..., None], land, rgb); rgb[cote] = COTE_C
     img = Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8))
-    if fleches:   # traits dans le sens où vont les vagues (direction de la houle principale + 180°)
-        S = 2; grand = img.resize((img.width * S, img.height * S), Image.BILINEAR); dr = ImageDraw.Draw(grand)
-        pas = max(34, W // 26)
-        ys, xs = np.mgrid[pas // 2:img.height:pas, pas // 2:img.width:pas]; ys, xs = ys.ravel(), xs.ravel()
-        ok = ~terre[ys, xs]; ys, xs = ys[ok], xs[ok]
-        la, lo = LA[ys, xs], LO[ys, xs]
-        hv = echant(hc, la, lo); dv = echant(comble(G['d'][k]), la, lo, 0); pv = echant(comble(G['p'][k]), la, lo)
-        for x, y, h_, d_, p_ in zip(xs, ys, hv, dv, pv):
-            if not np.isfinite(h_) or h_ < .3 or not np.isfinite(d_): continue
-            L = pas * (.35 + .35 * min(1, max(0, ((p_ if np.isfinite(p_) else 8) - 5) / 10)))
-            a = math.radians(d_ + 180)   # vers où vont les vagues
-            dx, dy = math.sin(a) * L / 2, -math.cos(a) * L / 2
-            c = (255, 255, 255) if h_ < 4 else (255, 248, 230)
-            x0, y0, x1, y1 = (x - dx) * S, (y - dy) * S, (x + dx) * S, (y + dy) * S
-            dr.line([(x0, y0), (x1, y1)], fill=c, width=3)
-            for s_ in (-1, 1):   # petite pointe
-                b = a + math.pi + s_ * .5; dr.line([(x1, y1), (x1 + math.sin(b) * 5 * S, y1 - math.cos(b) * 5 * S)], fill=c, width=3)
-        img = grand.resize(img.size, Image.LANCZOS)
     img.save(os.path.join(SORTIE, fichier), 'WEBP', quality=q, method=5)
     return img.size
-def xy(nom, la, lo):
-    lo0, la0, lo1, la1 = BBOX[nom]; return r2((lo - lo0) / (lo1 - lo0), 4), r2((la1 - la) / (la1 - la0), 4)
+# sens de la houle : une grille de 1,5° par zone ; par image, une chaîne « d » (direction d'où vient la houle principale, par 10°, 0-9a-z ;
+# « . » = terre ou vagues de moins de 30 cm) et une chaîne « p » (période en secondes, A = 0 s … Z = 25 s), ligne par ligne du nord au sud
+PAS_F = 1.5; B36 = '0123456789abcdefghijklmnopqrstuvwxyz'
+def fleches(z, ks):
+    lo0, la0, lo1, la1 = ZONES[z]['bbox']; nx = int((lo1 - lo0) / PAS_F) + 1; ny = int((la1 - la0) / PAS_F) + 1
+    la = la1 - PAS_F * np.arange(ny); lo = lo0 + PAS_F * np.arange(nx); LA, LO = np.meshgrid(la, lo, indexing='ij')
+    terre = globe.is_land(LA, (LO + 180) % 360 - 180); D, Pp = [], []
+    for k in ks:
+        h = echant(np.nan_to_num(H[k], nan=0), LA, LO); d = echant(np.nan_to_num(G['d'][k], nan=-1), LA, LO, 0); p = echant(comble(G['p'][k]), LA, LO)
+        ok = ~terre & (h >= .3) & (d >= 0)
+        D.append(''.join(B36[int(round(x / 10)) % 36] if o else '.' for x, o in zip(d.ravel(), ok.ravel())))
+        Pp.append(''.join(chr(65 + int(min(25, max(0, round(x))))) if np.isfinite(x) else 'A' for x in p.ravel()))
+    return {'pas': PAS_F, 'lon0': lo0, 'lat0': la1, 'nx': nx, 'ny': ny, 't': [iso(TT[k]) for k in ks], 'd': D, 'p': Pp}
 CARTES = {}
 try:
-    for f in glob.glob(os.path.join(SORTIE, '*.webp')): os.remove(f)   # la branche ne garde que le run du jour
-    for nom in BBOX:
-        W = LARG[nom]; taille = carte(nom, K0, W, f'{nom}.webp'); carte(nom, K0, W * 2, f'{nom}_hd.webp', q=74)
-        pas_anim = 1 if nom == 'france' else 2   # France toutes les 3 h, Atlantique toutes les 6 h
-        anim = []
-        for k in FUT[::pas_anim]:
-            f = f'{nom}_{(TT[k] - RUN).total_seconds() / 3600:03.0f}.webp'; carte(nom, k, 760, f, q=62, fleches=nom == 'france'); anim.append({'f': f, 't': iso(TT[k])})
-        CARTES[nom] = {'img': f'{nom}.webp', 'hd': f'{nom}_hd.webp', 'bbox': BBOX[nom], 'taille': list(taille), 'taille_hd': [taille[0] * 2, taille[1] * 2], 'anim': anim}
-        log(f'carte {nom} {taille[0]}×{taille[1]}, animation {len(anim)} images')
+    for f in glob.glob(os.path.join(SORTIE, '*.webp')) + glob.glob(os.path.join(SORTIE, 'fleches_*.json')): os.remove(f)   # la branche ne garde que le run du jour
+    for z, Z in ZONES.items():
+        W = Z['larg']; taille = carte(z, K0, W, f'{z}.webp'); carte(z, K0, W * 2, f'{z}_hd.webp', q=72)
+        ks = FUT[::Z['pas_anim']]; anim = []
+        for k in ks:
+            f = f'{z}_{(TT[k] - RUN).total_seconds() / 3600:03.0f}.webp'; carte(z, k, Z['larg_anim'], f, q=62); anim.append({'f': f, 't': iso(TT[k])})
+        json.dump(fleches(z, ks), open(os.path.join(SORTIE, f'fleches_{z}.json'), 'w'), separators=(',', ':'))
+        CARTES[z] = {'nom': Z['nom'], 'img': f'{z}.webp', 'hd': f'{z}_hd.webp', 'bbox': Z['bbox'], 'taille': list(taille), 'taille_hd': [taille[0] * 2, taille[1] * 2],
+                     'anim': anim, 'fleches': f'fleches_{z}.json'}
+        log(f'carte {z} {taille[0]}×{taille[1]}, animation {len(anim)} images')
     tot = sum(os.path.getsize(f) for f in glob.glob(os.path.join(SORTIE, '*.webp')))
     log(f'cartes : {tot // 1024} Ko au total')
-except Exception as e: log('cartes :', e); traceback.print_exc()
+except Exception as e: log('cartes :', e); traceback.print_exc(); ERR.append('cartes')
 
-# ====================================================================== 6. textes
-def nomr(rid): return {'manche': 'la Manche', 'bretagne': 'la Bretagne', 'gascogne': 'les côtes de Vendée, des Charentes et de Gironde', 'basque': 'les Landes et le Pays basque',
-                       'lion': 'le golfe du Lion', 'azur': 'la Provence et la Côte d’Azur', 'corse': 'la Corse'}.get(rid, rid)
-def sur(rid): return {'manche': 'en Manche', 'bretagne': 'en Bretagne', 'gascogne': 'de la Vendée à la Gironde', 'basque': 'sur les Landes et le Pays basque',
-                      'lion': 'dans le golfe du Lion', 'azur': 'sur la Côte d’Azur', 'corse': 'autour de la Corse'}.get(rid, rid)
-cands = []   # (poids, clé, titre, texte, carte, la, lo, note)
-# a. mer forte près de nos côtes d'ici demain
-for r in REG.values():
+# ====================================================================== 5. textes (francophonie : jamais « nos côtes »)
+def sur(rid):
+    return {'manche': 'en Manche', 'bretagne': 'en Bretagne', 'gascogne': 'de la Vendée à la Gironde', 'basque': 'sur les Landes et le Pays basque',
+            'lion': 'dans le golfe du Lion', 'azur': 'sur la Côte d’Azur', 'corse': 'autour de la Corse', 'belgique': 'sur la côte belge et la Côte d’Opale',
+            'maghreb': 'sur les côtes d’Algérie et de Tunisie', 'maroc': 'sur la côte atlantique du Maroc', 'senegal': 'au Sénégal', 'guinee': 'dans le golfe de Guinée',
+            'gabon': 'du Cameroun au Congo', 'quebec': 'dans le golfe du Saint-Laurent', 'guadeloupe': 'en Guadeloupe', 'martinique': 'en Martinique', 'haiti': 'en Haïti',
+            'guyane': 'en Guyane', 'reunion': 'à La Réunion', 'maurice': 'à Maurice', 'mayotte': 'à Mayotte et aux Comores', 'caledonie': 'en Nouvelle-Calédonie',
+            'tahiti': 'à Tahiti et Moorea'}.get(rid, rid)
+cands = []   # (poids, clé, titre, texte, zone, la, lo, note)
+for r in REG.values():   # a. mer forte près d'une côte d'ici demain
     if (r['max24'] or 0) >= 2.5:
         hab = f' C’est {fr(r["rapport"], 1)} fois plus que d’habitude à cette saison.' if r['rapport'] and r['rapport'] >= 1.5 else ''
-        k24 = max([k for k in FUT if TT[k] <= TT[K0] + dt.timedelta(hours=24)], key=lambda k: REG[r['id']]['serie'][k - K0] or 0) if r['serie'] else K0
-        q = moment(TT[k24]) if k24 != K0 else 'en ce moment'
-        cands.append((72 + 10 * r['max24'] + (15 if r['rapport'] and r['rapport'] >= 1.8 else 0), f'fort-{r["id"]}-{AUJ}', f'Mer forte {sur(r["id"])} : jusqu’à {m(r["max24"])} {q}',
-                      f'Les vagues les plus hautes de nos côtes d’ici demain sont {sur(r["id"])}.{hab}', 'france', r['la'], r['lo'], f'{m(r["max24"])} {q}'))
-# b. plus forte vague prévue près des côtes sur 5 jours
-if COTE and COTE['hs'] and COTE['hs'] >= 3:
+        cands.append((72 + 10 * r['max24'] + (15 if r['rapport'] and r['rapport'] >= 1.8 else 0), f'fort-{r["id"]}-{AUJ}', f'Mer forte {sur(r["id"])} : jusqu’à {m(r["max24"])} {r["quand24"]}',
+                      f'Les vagues les plus hautes des côtes suivies d’ici demain sont {sur(r["id"])}.{hab}', r['zone'], r['la'], r['lo'], f'{m(r["max24"])} {r["quand24"]}'))
+if COTE and COTE['hs'] and COTE['hs'] >= 3:   # b. plus forte vague prévue près des côtes sur 5 jours
     rap = COTE['rapport']; jours_ = max(0, (dt.datetime.fromisoformat(COTE['t'].replace('Z', '+00:00')) - NOW).total_seconds() / 86400)
     hab = f' C’est {fr(rap, 1)} fois plus que d’habitude à cette saison.' if rap and rap >= 1.5 else ''
     cands.append((55 + 8 * COTE['hs'] - 3 * jours_ + (25 if rap and rap >= 1.8 else 0), f'cote-{COTE["region"]}-{round(COTE["hs"])}', f'Grosse mer {sur(COTE["region"])} : jusqu’à {m(COTE["hs"])} {COTE["quand"]}',
-                  f'Les vagues les plus hautes près de nos côtes sont attendues {sur(COTE["region"])}, {COTE["quand"]}.{hab}', 'france', COTE['la'], COTE['lo'], f'Jusqu’à {m(COTE["hs"])} {COTE["quand"]}'))
-# b2. tempête au large
-if TEMP:
-    T1 = TEMP[0]; vers = T1['mer'] == 'atl' and T1['lo'] > -50 and T1['la'] < 62
-    suite = ' Sa houle devrait atteindre nos côtes atlantiques dans les jours suivants.' if vers else ''
-    cands.append((40 + 3 * T1['hs'] + (15 if vers else 0), f'tempete-{T1["ou"]}-{T1["t"][:10]}', f'Tempête {T1["ou"]} : des vagues de {m(T1["hs"])} {T1["quand"]}',
-                  f'Le creux le plus fort de la semaine se forme {T1["ou"]}, {T1["quand"]}.{suite}', 'atlantique', T1['la'], T1['lo'], f'{m(T1["hs"])} {T1["quand"]}'))
-# c. belle houle pour surfer
+                  f'Les vagues les plus hautes des côtes suivies sont attendues {sur(COTE["region"])}, {COTE["quand"]}.{hab}', REG[COTE['region']]['zone'], COTE['la'], COTE['lo'], f'Jusqu’à {m(COTE["hs"])} {COTE["quand"]}'))
+if TEMP:   # c. tempête au large
+    T1 = TEMP[0]
+    cands.append((40 + 3 * T1['hs'], f'tempete-{T1["ou"]}-{T1["t"][:10]}', f'Tempête {T1["ou"]} : des vagues de {m(T1["hs"])} {T1["quand"]}',
+                  f'Le creux le plus fort de la semaine se forme {T1["ou"]}, {T1["quand"]} (heure de Paris).', T1['zone'], T1['la'], T1['lo'], f'{m(T1["hs"])} {T1["quand"]}'))
 surf = [s for s in SPOTS_J if s['type'] == 'surf' and s['meilleur'] and s['meilleur']['t']]
-if surf:
+if surf:   # d. belle houle pour surfer
     S1 = max(surf, key=lambda s: score_surf(s['meilleur']['h'] or 0, s['meilleur']['p'] or 0, 5, 0, 0))
     if S1['meilleur']['h'] and 1 <= S1['meilleur']['h'] <= 3 and (S1['meilleur']['p'] or 0) >= 10:
         cands.append((50, f'surf-{S1["id"]}-{S1["meilleur"]["t"][:10]}', f'Belle houle pour surfer à {S1["nom"]} {S1["meilleur"]["txt"]}',
-                      f'{S1["meilleur"]["pourquoi"][:1].upper()}{S1["meilleur"]["pourquoi"][1:]}. Le meilleur créneau des trois prochains jours sur nos côtes.', 'france', S1['la'], S1['lo'], f'{S1["nom"]} : {S1["meilleur"]["txt"]}'))
-# d. calme plat
-if REG and max((r['max24'] or 0) for r in REG.values()) < 1.2:
-    cands.append((40, f'calme-{AUJ}', 'Mer calme sur toutes nos côtes', 'Moins d’un mètre de vagues partout d’ici demain, de la Manche à la Corse. Idéal pour sortir en mer.', 'france', 46.5, 1.5, None))
+                      f'{S1["meilleur"]["pourquoi"][:1].upper()}{S1["meilleur"]["pourquoi"][1:]}. Le meilleur créneau des trois prochains jours parmi les spots suivis.', S1['zone'], S1['la'], S1['lo'], f'{S1["nom"]} : {S1["meilleur"]["txt"]}'))
+if REG and max((r['max24'] or 0) for r in REG.values()) < 1.2:   # e. calme plat
+    cands.append((40, f'calme-{AUJ}', 'Mer calme sur toutes les côtes suivies', 'Moins d’un mètre de vagues partout d’ici demain.', 'atlmed', 46.5, -3, None))
 if not cands and REG:
     r = max(REG.values(), key=lambda r: r['max5j'] or 0)
-    cands.append((30, f'max-{r["id"]}', f'Les plus belles vagues {sur(r["id"])} {r["quand"]}', f'Jusqu’à {m(r["max5j"])} attendus {sur(r["id"])}. Ailleurs, la mer reste peu agitée.', 'france', r['la'], r['lo'], f'{m(r["max5j"])} {r["quand"]}'))
+    cands.append((30, f'max-{r["id"]}', f'Les plus belles vagues {sur(r["id"])} {r["quand"]}', f'Jusqu’à {m(r["max5j"])} attendus {sur(r["id"])}.', r['zone'], r['la'], r['lo'], f'{m(r["max5j"])} {r["quand"]}'))
 recents = {t['cle'] for t in [t for t in TITRES if t.get('date') != AUJ.isoformat()][-3:]}   # les titres des jours précédents (pas celui du run précédent du même jour)
 cands = [(p - (35 if c in recents else 0), c, *rest) for p, c, *rest in cands]
 cands.sort(key=lambda c: -c[0])
 UNE = None
 if cands:
-    p, cle, titre, texte, cartek, la, lo, nt = cands[0]
-    x, y = xy(cartek, la, lo)
-    UNE = {'titre': titre, 'texte': texte, 'carte': cartek, 'la': r2(la, 2), 'lo': r2(lo, 2), 'x': x, 'y': y, 'note': nt or 'Le fait du jour', 'cle': cle}
+    p, cle, titre, texte, zk, la, lo, nt = cands[0]
+    UNE = {'titre': titre, 'texte': texte, 'carte': zk, 'la': r2(la, 2), 'lo': r2(lo, 2), 'note': nt or 'Le fait du jour', 'cle': cle}
 
-# phrase d'ensemble
 def phrase():
     if not REG: return None
-    atl = [r for r in REG.values() if r['id'] in ('manche', 'bretagne', 'gascogne', 'basque')]; med = [r for r in REG.values() if r['id'] in ('lion', 'azur', 'corse')]
-    ma = max((r['max24'] or 0) for r in atl) if atl else 0; mm = max((r['max24'] or 0) for r in med) if med else 0
-    qa = 'mer calme' if ma < 1 else 'houle modérée' if ma < 2.5 else 'grosse houle' if ma < 4.5 else 'très grosse mer'
-    qm = 'calme' if mm < .8 else 'peu agitée' if mm < 1.5 else 'agitée' if mm < 2.5 else 'forte'
-    return f'D’ici demain : {qa} côté Atlantique et Manche (jusqu’à {m(ma)}), mer {qm} en Méditerranée (jusqu’à {m(mm)}).'
+    r = max(REG.values(), key=lambda r: r['max24'] or 0); calmes = sum(1 for x in REG.values() if (x['max24'] or 0) < 1)
+    return f'D’ici demain : jusqu’à {m(r["max24"])} {sur(r["id"])}, la côte la plus agitée ; mer calme (moins d’un mètre) sur {calmes} côte{"s" if calmes > 1 else ""} sur {len(REG)}.'
 
-# quoi de neuf depuis hier
-NEUF = []
+NEUF = []   # quoi de neuf depuis hier
 try:
     if HIER:
         for r in REG.values():
@@ -593,35 +659,28 @@ try:
         for t in TEMP[:2]:
             if t['ou'] not in ou_hier: NEUF.append((t['hs'] / 3, {'t': f'Nouvelle tempête {t["ou"]}', 'x': f'Des vagues de {m(t["hs"])} {t["quand"]}', 'c': '#B3172F'}))
     if not NEUF and TEMP: NEUF.append((1, {'t': f'Tempête {TEMP[0]["ou"]}', 'x': f'Des vagues de {m(TEMP[0]["hs"])} {TEMP[0]["quand"]}', 'c': '#B3172F'}))
-    if len(NEUF) < 3 and surf:
-        s = max(surf, key=lambda s: score_surf(s['meilleur']['h'] or 0, s['meilleur']['p'] or 0, 5, 0, 0))
-        NEUF.append((.5, {'t': f'Surf : le meilleur créneau à {s["nom"]}', 'x': f'{s["meilleur"]["txt"][:1].upper()}{s["meilleur"]["txt"][1:]}, {s["meilleur"]["pourquoi"]}', 'c': '#2F6EB4'}))
     NEUF = [n for _, n in sorted(NEUF, key=lambda x: -x[0])][:3]
 except Exception as e: log('quoi de neuf :', e); traceback.print_exc(); NEUF = []
 
-# ====================================================================== 7. jour.json
-for t in TEMP:
-    t['x'], t['y'] = xy('atlantique', t['la'], t['lo'])
-    if BBOX['france'][0] <= t['lo'] <= BBOX['france'][2] and BBOX['france'][1] <= t['la'] <= BBOX['france'][3]: t['xf'], t['yf'] = xy('france', t['la'], t['lo'])
-for r in REG.values(): r['x'], r['y'] = xy('france', r['la'], r['lo'])
-for s in SPOTS_J: s['x'], s['y'] = xy('france', s['la'], s['lo'])
-if COTE: COTE['x'], COTE['y'] = xy('france', COTE['la'], COTE['lo'])
+# ====================================================================== 6. fichiers publiés
 une = {k: v for k, v in UNE.items() if k != 'cle'} if UNE else None
-JOUR = {'date': AUJ.isoformat(), 'jour': f'{JOURS[AUJ.weekday()]} {AUJ.day if AUJ.day > 1 else "1er"} {MOIS[AUJ.month - 1]} {AUJ.year}',
+JOUR = {'version': 2, 'date': AUJ.isoformat(), 'jour': f'{JOURS[AUJ.weekday()]} {AUJ.day if AUJ.day > 1 else "1er"} {MOIS[AUJ.month - 1]} {AUJ.year}',
         'maj': NOW.strftime('%Y-%m-%dT%H:%MZ') if not SYNTH else dt.datetime.now(UTC).strftime('%Y-%m-%dT%H:%MZ'),
-        'run': RUN.strftime('%Y-%m-%dT%HZ'), 'maintenant': iso(TT[K0]),
-        'une': une, 'phrase': phrase(), 'neuf': NEUF, 'cartes': CARTES,
-        'legende': {'unite': 'm', 'titre': 'Hauteur des vagues', 'palette': [[v, c] for v, c in PAL], 'fleches': 'Les traits blancs montrent vers où va la houle ; plus ils sont longs, plus elle est longue (période).'},
-        'cote_max': COTE, 'tempetes': TEMP, 'regions': list(REG.values()), 'spots': SPOTS_J, 'source_spots': SRC_SPOTS,
-        'sources': 'Cartes et tempêtes : NOAA GFS-Wave (modèle WAVEWATCH III, grille 0,25°, prévisions toutes les 3 h sur 5 jours ; domaine public). '
-                   'Spots : Open-Meteo (modèles de vagues Météo-France MFWAM, ECMWF WAM et DWD ; vent : modèles météo combinés), sous licence CC BY 4.0. '
-                   '« D’habitude » : réanalyse ERA5 de l’ECMWF / Copernicus (maximum quotidien 1991-2020, via Open-Meteo). '
+        'run': RUN.strftime('%Y-%m-%dT%HZ'), 'maintenant': iso(TT[K0]), 'erreurs': ERR,
+        'une': une, 'phrase': phrase(), 'neuf': NEUF, 'zones': CARTES, 'groupes': [list(g) for g in GROUPES],
+        'legende': {'unite': 'm', 'titre': 'Hauteur des vagues', 'palette': [[v, c] for v, c in PAL], 'fleches': 'Les flèches montrent vers où va la houle ; plus elles sont longues, plus elle est longue (période).'},
+        'cote_max': COTE, 'tempetes': TEMP, 'regions': list(REG.values()), 'spots': SPOTS_J, 'spots_fichier': 'spots.json' if SPOTS_P else None, 'source_spots': 'gfs-wave',
+        'sources': 'Cartes, côtes, spots et tempêtes : NOAA GFS-Wave (modèle WAVEWATCH III, grille mondiale 0,25°, prévisions toutes les 3 h sur 5 jours ; '
+                   'données du gouvernement des États-Unis, domaine public). Les spots sont lus dans la case de mer la plus proche (environ 25 km) : '
+                   'les baies abritées et les lagons ne sont pas représentés. « D’habitude » (France métropolitaine) : réanalyse ERA5 de l’ECMWF / Copernicus '
+                   '(maximum quotidien 1991-2020), contient des informations modifiées du Copernicus Climate Change Service. '
                    'Hauteur des vagues = hauteur significative (moyenne du tiers des plus hautes) : certaines vagues isolées peuvent être presque deux fois plus hautes.'}
 json.dump(JOUR, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
-log('jour.json :', os.path.getsize(os.path.join(SORTIE, 'jour.json')) // 1024, 'Ko')
+if SPOTS_P: json.dump({'t': [iso(t) for t in TT[K0:]], 's': SPOTS_P}, open(os.path.join(SORTIE, 'spots.json'), 'w', encoding='utf-8'), separators=(',', ':'), allow_nan=False)
+log('jour.json :', os.path.getsize(os.path.join(SORTIE, 'jour.json')) // 1024, 'Ko', '· spots.json :', os.path.getsize(os.path.join(SORTIE, 'spots.json')) // 1024 if SPOTS_P else 0, 'Ko', '· erreurs :', ERR or 'aucune')
 if UNE: log('une :', UNE['titre'])
 
-# ====================================================================== 8. cache
+# ====================================================================== 7. cache
 try:
     HIST[AUJ.isoformat()] = {'regions': {r['id']: {'maintenant': r['maintenant'], 'max24': r['max24'], 'max5j': r['max5j']} for r in REG.values()},
                              'tempetes': [{'ou': t['ou'], 'hs': t['hs'], 't': t['t']} for t in TEMP], 'spots': {s['id']: s['max24'] for s in SPOTS_J}, 'run': JOUR['run']}
