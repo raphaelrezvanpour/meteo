@@ -405,6 +405,79 @@ def rendu(h, n, a, geo, med=None, lw=2.0, q=82):
     im = big.resize((n, n), Image.LANCZOS)
     return im, c, terre
 
+# ====================================================================== carte dessinée par la page (WebGL), nette à tous les zooms et animée sans à-coups
+# Au lieu d'images toutes faites, la page reçoit les données et dessine elle-même :
+#  - {h}_glace.webp : la concentration de chaque jour (0-100 % → 0-250), dans la projection d'affichage, 640 × 640 px par jour (12,5 km par pixel,
+#    plus fin que la grille de 25 km du NSIDC : rien n'est perdu), trois jours par image (canaux rouge, vert, bleu), en mosaïque, sans perte (WebP lossless) ;
+#    la page mêle deux jours voisins pixel par pixel : la glace avance et recule en continu pendant l'animation, et le bord à 15 % est retracé net à chaque zoom ;
+#  - {h}_terre.png (2048 px) et {h}_terre_z.png (4096 px, chargée seulement au zoom) : part de terre de chaque pixel (0-255, bord adouci), la page en tire
+#    la côte d'un trait fin à tous les zooms ; {h}_relief.webp (1024 px) : léger modelé des terres (rouge : ombrage, vert : intérieur des terres) ;
+#  - bord habituel du mois (médiane 1981-2010) en polylignes, coordonnées 0-1 de la carte, dessiné en vectoriel par la page.
+GL_PX = 640
+
+def masque_terre(h, n, a=None, geo=None):
+    """part de terre (0-1, float32) de chaque pixel d'une carte n×n ; Antarctique : plateformes de glace comptées comme terre (comme le NSIDC)"""
+    from global_land_mask import globe
+    D = DOM[h]; xs = (np.arange(n) + .5) / n * 2 * D - D
+    T1, T2 = tr(AFF[h], LL), tr(AFF[h], NSIDC[h])
+    tns = None
+    if h == 'S' and a is not None:
+        a_ = a.astype(np.float64); vmax = 1000 if np.nanmax(np.where(a_ <= 1000, a_, 0)) > 100 else 100
+        tns = ndimage.gaussian_filter((~(a_ <= vmax) & ~(a_ == (251 if vmax == 100 else 2510))).astype(np.float32), .7)
+    out = np.zeros((n, n), np.float32)
+    for i0 in range(0, n, 256):
+        X, Y = np.meshgrid(xs, -xs[i0:i0 + 256])
+        lon, lat = T1.transform(X, Y)
+        t = globe.is_land(np.clip(lat, -89.99, 89.99), ((lon + 180) % 360) - 180).astype(np.float32)
+        if tns is not None:
+            x0, y0, sx, sy = geo; nx, ny = T2.transform(X, Y)
+            t = np.maximum(t, (ndimage.map_coordinates(tns, [(y0 - ny) / sy - .5, (nx - x0) / sx - .5], order=1, mode='nearest') > .5).astype(np.float32))
+        out[i0:i0 + 256] = t
+    return out
+
+def sauve_gl(h, o, jours, a, geo, med):
+    """écrit les fichiers de la carte dessinée par la page ; o['gl'] et o['bord'] dans jour.json"""
+    k_ = len(jours); nt = (k_ + 2) // 3; cols = min(5, nt); rows = (nt + cols - 1) // cols; n = GL_PX
+    at = np.zeros((rows * n, cols * n, 3), np.uint8)
+    for k, (_, c) in enumerate(jours):
+        t = k // 3; i, j = t // cols, t % cols
+        at[i * n:(i + 1) * n, j * n:(j + 1) * n, k % 3] = np.clip(np.round(np.nan_to_num(c) * 2.5), 0, 250).astype(np.uint8)
+    pg = os.path.join(SORTIE, f'{h}_glace.webp'); Image.fromarray(at, 'RGB').save(pg, 'WEBP', lossless=True, quality=100, method=4)
+    f = [f'{h}_glace.webp']
+    m4 = masque_terre(h, 4096, a, geo)
+    for nm, mm in ((f'{h}_terre_z.png', m4), (f'{h}_terre.png', m4.reshape(2048, 2, 2048, 2).mean((1, 3)))):
+        lis = ndimage.gaussian_filter(mm, .75 if mm.shape[0] == 4096 else .6)
+        Image.fromarray(np.clip(np.round(lis * 255), 0, 255).astype(np.uint8), 'L').save(os.path.join(SORTIE, nm), 'PNG', optimize=True); f.append(nm)
+    m1 = m4.reshape(1024, 4, 1024, 4).mean((1, 3)); n1 = 1024
+    mg = ndimage.gaussian_filter(m1, n1 / 300); sh = -ndimage.sobel(mg, 1) + ndimage.sobel(mg, 0); inner = ndimage.gaussian_filter(m1, n1 / 60)
+    rel = np.stack([np.clip(sh, -1, 1) * .5 + .5, np.clip((inner - .5) * 2, 0, 1), np.zeros_like(m1)], -1)
+    Image.fromarray(np.clip(np.round(rel * 255), 0, 255).astype(np.uint8), 'RGB').save(os.path.join(SORTIE, f'{h}_relief.webp'), 'WEBP', quality=85); f.append(f'{h}_relief.webp')
+    o['gl'] = dict(glace=f[0], terre=f'{h}_terre.png', terre_z=f'{h}_terre_z.png', relief=f'{h}_relief.webp', px=n, cols=cols, rows=rows, jours=[d.isoformat() for d, _ in jours])
+    # bord habituel : polylignes coupées sur les terres, coordonnées 0-1 (x vers la droite, y vers le bas), 4 décimales (moins de 1 km)
+    o['bord'] = None
+    if med:
+        lignes, prj = med; T = tr(prj if prj else NSIDC[h], AFF[h]); D = DOM[h]; N4 = m4.shape[0]; out = []
+        for L in lignes:
+            x, y = T.transform(L[:, 0], L[:, 1]); u = (x + D) / (2 * D); v = (D - y) / (2 * D); seg = []
+            for uu, vv in zip(u, v):
+                i_, j_ = int(vv * N4), int(uu * N4)
+                if not (0 <= i_ < N4 and 0 <= j_ < N4) or m4[i_, j_] > .5:
+                    if len(seg) > 1: out.append(seg)
+                    seg = []
+                else: seg.append((round(float(uu), 4), round(float(vv), 4)))
+            if len(seg) > 1: out.append(seg)
+        o['bord'] = [[c for q in s_ for c in q] for s_ in out]
+    # sujet de la carte, pour le cadrage de départ de la page : cases d'une grille 32 × 32 où il y a eu de la glace (au moins 15 %) un des jours
+    # de l'animation, ou par où passe le bord habituel ; la page cadre la carte pour que toutes ces cases tiennent dans la zone libre (hors titre, fiche, légende)
+    G = 32; occ = np.zeros((n, n), bool)
+    for _, c in jours: occ |= np.nan_to_num(c) >= 15
+    occ &= ~(ndimage.zoom(m1, n / 1024, order=1) > .5)
+    cel = occ.reshape(G, n // G, G, n // G).any((1, 3))
+    for b in o['bord'] or []:
+        for q in range(0, len(b), 2): cel[min(G - 1, int(b[q + 1] * G)), min(G - 1, int(b[q] * G))] = True
+    o['sujet'] = dict(n=G, c=[int(i) for i in np.flatnonzero(cel)])
+    return f
+
 def _trait(dr, seg, w):
     dr.line(seg, fill=(10, 26, 53, 140), width=int(round(w * 2.4)), joint='curve')
     dr.line(seg, fill=(245, 184, 65, 255), width=max(1, int(round(w))), joint='curve')
@@ -653,7 +726,7 @@ for h in 'NS':
              normale=r2(P['clim'][P['j']], 3), mediane=r2(P['med'][P['j']], 3), pct=r2(P['a'] / P['clim'][P['j']] * 100, 1),
              record=dict(v=r2(P['rec_j'][0], 3), an=P['rec_j'][1]), haut=dict(v=r2(P['haut_j'][0], 3), an=P['haut_j'][1]),
              an1=r2(P['v_an1'], 3) if P['v_an1'] is not None and np.isfinite(P['v_an1']) else None, extremes=None, osisaf=None, mers=[],
-             phrase=None, une=None, une_passe=None, carte=None, carte_hd=None, carte_zoom=None, carte_nu=None, carte_date=None, anim=[], etiq=[], points=[], note=None, neuf=[], regions=[], courbe=None, date=P['date'].isoformat())
+             phrase=None, une=None, une_passe=None, carte=None, carte_hd=None, carte_zoom=None, carte_nu=None, carte_date=None, anim=[], gl=None, bord=None, sujet=None, etiq=[], points=[], note=None, neuf=[], regions=[], courbe=None, date=P['date'].isoformat())
     # --- maximum et minimum de chaque année
     try: o['extremes'] = extremes(P)
     except Exception as e: log('extrêmes', h, ': échec', e); traceback.print_exc()
@@ -742,17 +815,24 @@ for h in 'NS':
                 log(f'  carte sans repères {h} : {t4 / 1e3:.0f} Ko')
             except Exception as e: log('  carte sans repères', h, ': échec', str(e)[:200])
         # animation des 30 derniers jours (petites images)
-        tot = 0
+        tot = 0; jours = []
         for k in range(29, -1, -1):
             d = dc - dt.timedelta(days=k)
             nom = f'{h}_{d:%Y%m%d}.webp'
             try:
-                if k == 0: im_ = im
+                if k == 0: im_, a_, g_ = im, a, geo
                 else:
                     a_, g_ = concentration(h, d, essais=2); im_, _, _ = rendu(h, 680, a_, g_, med, lw=1.6)
                 tot += sauve(im_, nom, 58, 340); o['anim'].append(nom); FICHIERS.append(nom)
+                try: jours.append((d, conc_sur(h, GL_PX, a_, g_)[0]))
+                except Exception as e: log('  concentration pour la page', d, ':', str(e)[:200])
             except Exception as e: log('  animation', d, ':', str(e)[:200])
         log(f'  animation {h} : {len(o["anim"])} images, {tot / 1e3:.0f} Ko')
+        # carte dessinée par la page (WebGL) : en cas d'échec, la page garde les images ci-dessus
+        try:
+            t0 = time.time(); fg = sauve_gl(h, o, jours, a, geo, med); FICHIERS += fg
+            log(f'  carte WebGL {h} : {len(jours)} jours, ' + ', '.join(f'{x} {os.path.getsize(os.path.join(SORTIE, x)) / 1e3:.0f} Ko' for x in fg) + f', bord {sum(len(b) // 2 for b in o["bord"] or [])} points ({time.time() - t0:.0f} s)')
+        except Exception as e: log('  carte WebGL', h, ': échec', str(e)[:300]); traceback.print_exc(); o['gl'] = None
         ETAT['carte'][h] = 'ok'
     except Exception as e: log('cartes', h, ': échec', e); traceback.print_exc(); ETAT['carte'][h] = str(e)[:200]
     # --- second avis : OSI SAF, même jour, valeurs brutes (sans moyenne) des deux sources
