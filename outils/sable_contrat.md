@@ -50,7 +50,7 @@ Unité des poussières : µg/m³ de poussières désertiques dans l'air au nivea
            "grille": {"fichier": "grille.png", "lat0": -2, "lon0": -80, "pas": 1.5, "n_lat": 43, "n_lon": 84, "t0": "…Z", "pas_h": 3, "n_t": 37, "code": "…"},
            "pluie": {"fichier": "pluie.json", "zones": [[lat0, lat1, lon0, lon1], …], "pas": 3},   // ou null (source en panne)
            "pas3": {"t0": "…Z", "pas_h": 3, "n": 37}},                      // axe des séries s3h des villes repères (même départ que les calques)
-  "regions": [{"id": "sahel", "nom": "Sahel", "ou": "au Sahel", "seuil": 200, "seuil_jour": 200, "etat": "en cours",   // en cours | à venir | calme
+  "regions": [{"id": "sahel", "nom": "Sahel", "ou": "au Sahel", "seuil": 1000, "seuil_jour": 1000, "etat": "en cours",   // en cours | à venir | calme
                "episodes": [{"debut", "fin", "debut_txt", "fin_txt", "pic", "pic_txt", "pic_ville", "niveau", "etat"}],
                "maintenant": {"v": 223, "ville": "N’Djamena", "niveau": "…"}, "pic": {"v", "t", "txt", "ville", "niveau"},
                "an": {"an": 2026, "jours": 41, "connus": 347, "dernier": "2026-12-13", "prec": 38, "record": {"v": 812, "date": "…", "ville": "…"}}}],   // prec : null si l'an passé est mal connu
@@ -67,7 +67,8 @@ Fichiers à côté de `jour.json` : `maintenant.webp`, `maintenant_hd.webp`, `p_
 principale aura la nouvelle page), `fond.webp`, `c_AAAAMMJJHH.webp` (calques), `grille.png`, `pluie.json` et `bilan.json` :
 `{"an": 2026, "jours": ["AAAA-MM-JJ" × 365], "regions": {"france": {"max": [..], "ville": [..], "sable": [..]}, …}}` (lus par la seule page Sable).
 `villes[]` a aussi `la` et `lo` depuis le 14/12/2026.
-Jour de sable : France, au moins 5 des 49 villes au-dessus de 40 µg/m³ sur une heure ; ailleurs, au moins une ville repère de la région au-dessus de `seuil_jour`.
+Jour de sable : France, au moins 5 des 49 villes au-dessus de 40 µg/m³ sur une heure ; ailleurs, au moins une ville repère de la région au-dessus de `seuil_jour`
+(Belgique-Luxembourg-Suisse 40, Antilles 70, golfe de Guinée 200, Maghreb 300, Égypte-Liban 300, Sahel 1 000 : environ un jour sur dix en 2026).
 Cache (branche `sable`, dossier `cache/`) : `historique.json` (France), `reperes.json` (maximum de chaque jour UTC par ville repère),
 `grille.npz` (grille CAMS gardée tant que 12 points témoins n'ont pas changé : limite d'usage d'Open-Meteo), `pays.json`, `resumes.json`.
 Attribution obligatoire (licence CC BY 4.0 d'Open-Meteo, Copernicus) : afficher `sources` en bas de page.

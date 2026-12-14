@@ -98,12 +98,14 @@ REPERES = [('bruxelles', 'Bruxelles', 'Belgique', 'bls', 50.85, 4.35), ('liege',
            ('fort-de-france', 'Fort-de-France', 'Martinique', 'antilles', 14.60, -61.07), ('cayenne', 'Cayenne', 'Guyane', 'antilles', 4.92, -52.31),
            ('le-caire', 'Le Caire', 'Égypte', 'orient', 30.04, 31.24), ('beyrouth', 'Beyrouth', 'Liban', 'orient', 33.89, 35.50)]
 # régions suivies : id, nom, « où », seuil d'épisode et de « jour de sable » (µg/m³ sur une heure, dans au moins une ville repère de la région).
-# Plus de poussière d'habitude près du désert : un seuil plus haut, sinon tous les jours de la saison sèche seraient des « jours de sable ».
-# La France garde sa règle (au moins 5 de ses 49 villes au-dessus de 40, épisode : 5 villes au-dessus de 50).
+# Près du désert l'air est chargé presque tous les jours : seuils réglés sur les données CAMS de 2026 (1er janvier – 13 décembre, maximum du jour
+# des villes repères) pour qu'un jour de sable soit, comme en France (36 jours sur 348), un des 10 % de jours les plus chargés environ :
+# Sahel 1 000 (39 jours ; 305 jours au-dessus de 200), Maghreb 300 (29), Égypte et Liban 300 (40), golfe de Guinée 200 (25), Antilles 70 (~35),
+# Belgique, Luxembourg, Suisse 40 (27). La France garde sa règle (au moins 5 de ses 49 villes au-dessus de 40, épisode : 5 villes au-dessus de 50).
 REGIONS = [('france', 'France', 'en France', 50, 40), ('bls', 'Belgique, Luxembourg, Suisse', 'en Belgique, au Luxembourg et en Suisse', 50, 40),
-           ('maghreb', 'Maghreb', 'au Maghreb', 100, 100), ('sahel', 'Sahel', 'au Sahel', 200, 200),
-           ('guinee', 'Golfe de Guinée et Afrique centrale', 'sur le golfe de Guinée et en Afrique centrale', 100, 100),
-           ('antilles', 'Antilles, Guyane, Haïti', 'aux Antilles, en Guyane et en Haïti', 50, 50), ('orient', 'Égypte et Liban', 'en Égypte et au Liban', 100, 100)]
+           ('maghreb', 'Maghreb', 'au Maghreb', 300, 300), ('sahel', 'Sahel', 'au Sahel', 1000, 1000),
+           ('guinee', 'Golfe de Guinée et Afrique centrale', 'sur le golfe de Guinée et en Afrique centrale', 200, 200),
+           ('antilles', 'Antilles, Guyane, Haïti', 'aux Antilles, en Guyane et en Haïti', 70, 70), ('orient', 'Égypte et Liban', 'en Égypte et au Liban', 300, 300)]
 REG = {r[0]: r for r in REGIONS}
 # pluie (pour « pluies salissantes ») : grille de 3° là où la pluie de boue est un sujet (Europe, Maghreb ; Antilles et Guyane)
 PLUIE_ZONES = [(29.0, 62.0, -12.0, 30.0), (2.0, 20.0, -75.0, -50.0)]
