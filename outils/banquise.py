@@ -334,7 +334,7 @@ def conc_sur(h, n, a, geo):
     a = a.astype(np.float64)
     vmax = 1000 if np.nanmax(np.where(a <= 1000, a, 0)) > 100 else 100
     ocean = a <= vmax; pole = a == (251 if vmax == 100 else 2510)
-    c = np.where(ocean, a / vmax * 100, np.nan); c[pole] = 100
+    c = np.where(ocean, a / vmax * 100, np.nan)   # trou du pôle (pas de mesure) : rempli par la glace qui l'entoure, comme les côtes
     # pôle et cases spéciales : valeurs voisines pour une interpolation propre
     terre_ns = ~ocean & ~pole
     idx = ndimage.distance_transform_edt(~np.isfinite(c), return_distances=False, return_indices=True)
@@ -441,8 +441,10 @@ def sauve_gl(h, o, jours, a, geo, med):
     at = np.zeros((rows * n, cols * n, 3), np.uint8)
     for k, (_, c) in enumerate(jours):
         t = k // 3; i, j = t // cols, t % cols
-        at[i * n:(i + 1) * n, j * n:(j + 1) * n, k % 3] = np.clip(np.round(np.nan_to_num(c) * 2.5), 0, 250).astype(np.uint8)
-    pg = os.path.join(SORTIE, f'{h}_glace.webp'); Image.fromarray(at, 'RGB').save(pg, 'WEBP', lossless=True, quality=100, method=4)
+        # par pas de 2 % (le fichier est deux fois plus léger ; le seuil de 15 % reste exact : ce qui est sous 15 % y reste, le reste aussi)
+        c = np.clip(np.nan_to_num(c), 0, 100); q = np.round(c / 2) * 2; q[(c >= 15) & (q < 15)] = 16; q[(c < 15) & (q >= 15)] = 14
+        at[i * n:(i + 1) * n, j * n:(j + 1) * n, k % 3] = np.round(q * 2.5).astype(np.uint8)
+    pg = os.path.join(SORTIE, f'{h}_glace.webp'); Image.fromarray(at, 'RGB').save(pg, 'WEBP', lossless=True, quality=100, method=6)
     f = [f'{h}_glace.webp']
     m4 = masque_terre(h, 4096, a, geo)
     for nm, mm in ((f'{h}_terre_z.png', m4), (f'{h}_terre.png', m4.reshape(2048, 2, 2048, 2).mean((1, 3)))):
@@ -472,9 +474,11 @@ def sauve_gl(h, o, jours, a, geo, med):
     G = 32; occ = np.zeros((n, n), bool)
     for _, c in jours: occ |= np.nan_to_num(c) >= 15
     occ &= ~(ndimage.zoom(m1, n / 1024, order=1) > .5)
-    cel = occ.reshape(G, n // G, G, n // G).any((1, 3))
+    # une case compte si au moins 8 % de sa surface a eu de la glace (pas un lac ou un fond de golfe isolé), et seulement dans le disque visible de la carte (la page l'estompe au-delà)
+    cel = occ.reshape(G, n // G, G, n // G).mean((1, 3)) > .08
     for b in o['bord'] or []:
         for q in range(0, len(b), 2): cel[min(G - 1, int(b[q + 1] * G)), min(G - 1, int(b[q] * G))] = True
+    yy, xx = np.mgrid[0:G, 0:G]; cel &= np.hypot((xx + .5) / G - .5, (yy + .5) / G - .5) < .47
     o['sujet'] = dict(n=G, c=[int(i) for i in np.flatnonzero(cel)])
     return f
 

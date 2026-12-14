@@ -36,9 +36,13 @@
 .bq3-sb{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:center;gap:6px 22px;padding:0 0 0 max(16px,calc((100vw - 1240px)/2));background:rgba(9,18,36,.86);color:#C8D2E2;font-size:12.5px;min-height:44px}
 .bq3-lg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:8px 0;flex:1 1 auto;min-width:0}.bq3-lg span{display:inline-flex;align-items:center;gap:7px}.bq3-lg .bq3-cr{color:#8E9AB0}
 .bq3-g1{display:block;width:40px;height:8px;border-radius:2px;background:linear-gradient(90deg,#2F5F93,#86B5DE,#CFE3F4,#fff)}.bq3-g2{display:block;width:30px;height:3px;border-radius:2px;background:#F5B841}.bq3-g3{display:inline-flex;gap:2px}.bq3-g3 i{display:block;width:8px;height:8px;border-radius:50%}
-.bq3-sb .sv-lec{margin-left:auto;background:transparent;padding:6px max(16px,calc((100vw - 1240px)/2)) 6px 10px;width:400px;flex:none;border-radius:0;box-sizing:border-box}
+.bq3-sb .sv-lec{margin-left:auto;background:transparent;padding:6px max(16px,calc((100vw - 1240px)/2)) 6px 10px;width:calc(394px + max(16px,calc((100vw - 1240px)/2)));flex:none;border-radius:0;box-sizing:border-box}
 .bq3-mk{position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:0;cursor:pointer;width:22px;height:22px;display:flex;align-items:center;justify-content:center;z-index:2}.bq3-mk i{display:block;width:12px;height:12px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 3px rgba(9,23,48,.55)}.bq3-mk[aria-pressed=true] i{width:16px;height:16px;box-shadow:0 0 0 5px rgba(255,255,255,.35)}
 .bq3-lab{position:absolute;white-space:nowrap;pointer-events:none;font:600 12.5px Geist,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 8px rgba(9,23,48,.9);z-index:2}.bq3-lab em{font-style:normal;font-weight:700}.bq3-lab.bq3-t{font-weight:500;font-size:11.5px;color:#AEBBD0;letter-spacing:.02em}.bq3-lab.bq3-on{background:rgba(14,26,51,.88);border-radius:7px;padding:2px 7px;text-shadow:none}
+.bq3-svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}.bq3-alt{position:absolute;width:1px;height:1px;overflow:hidden}
+.bq3-bb{display:inline-flex;align-items:center;gap:7px;border:0;background:none;color:inherit;font:inherit;padding:2px 0;cursor:pointer}.bq3-bb[aria-pressed=false]{color:#8E9AB0}.bq3-bb[aria-pressed=false] .bq3-g2{opacity:.35}
+.bq3-sw2{display:inline-block;width:26px;height:15px;border-radius:999px;background:#3A4A66;position:relative;flex:none}.bq3-sw2 i{position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#fff;transition:left .15s}.bq3-bb[aria-pressed=true] .bq3-sw2{background:#F5B841}.bq3-bb[aria-pressed=true] .bq3-sw2 i{left:13px}
+.bq3-bbm{display:flex;margin-top:6px;color:#13224A;font-weight:600}.bq3-bbm[aria-pressed=false]{color:#5B6680}.bq3-bbm .bq3-sw2{background:#C9CFDA}
 .bq3-vide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#AEBBD0;font-size:14px;text-align:center;padding:0 30px}
 .bq3-m .bq3-top{position:absolute;z-index:3;left:14px;right:14px;top:10px;display:flex;flex-direction:column;gap:3px;align-items:flex-start}.bq3-m .bq3-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.bq3-m .bq3-ti h1{font-size:22px;line-height:1.15}.bq3-m .bq3-ti p{margin:0;font-size:12.5px;white-space:nowrap}.bq3-m .bq3-gr{height:120px}
 .bq3-bas{position:absolute;left:0;right:0;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.bq3-bas::-webkit-scrollbar{display:none}.bq3-m .bq3-sw{flex-wrap:nowrap}.bq3-m .bq3-sw button{flex:none;height:36px;padding:0 13px;font-size:13.5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}.bq3-m .bq3-sw em{font-size:12px}
@@ -151,19 +155,32 @@
     return out; };
   // nom court d'une mer, quand le nom entier ne tient pas : « Béring », « Hudson », « Bellingshausen-Amundsen », « Océan Indien », « Pacifique ouest »
   const court = n => String(n).replace(/^(Mers? (de la |de |des |du |d’)|Baie (de |d’)|Golfe (du |de la |de ))/, '').replace(/ et d’/, '-').replace(/ austral$/, '');
-  // cadrage de départ (zoom 1) : la plus grande carte où tous les points des mers tiennent dans la zone libre [x0, y0, x1, y1], hors des rectangles occupés (titre, boutons) ;
-  // renvoie { l, t, S } : l'image carrée, de côté S, posée en (l, t) ; K : boîte des mers en fraction de l'image (une mer peut déborder de l'image, comme le golfe du Saint-Laurent)
-  const boiteMers = P => { const m = (P.mers || []).filter(q => ok(q.x) && ok(q.y)).map(q => [q.x / 100, q.y / 100]).concat([[.5, .5]]);
-    return [Math.min(...m.map(q => q[0])), Math.min(...m.map(q => q[1])), Math.max(...m.map(q => q[0])), Math.max(...m.map(q => q[1])), m]; };
-  const cadre = (P, zone, occ, Smax) => { const [ax, ay, bx, by, pts] = boiteMers(P), [x0, y0, x1, y1] = zone, mg = 18;
-    for (let S = Smax; S > 160; S *= .97) {
-      const lmin = x0 + mg - ax * S, lmax = x1 - mg - bx * S, tmin = y0 + mg - ay * S, tmax = y1 - mg - by * S;
-      if (lmin > lmax || tmin > tmax) continue;
-      const lp = E.cl((x0 + x1) / 2 - S / 2, lmin, lmax), tp = E.cl((y0 + y1) / 2 - S / 2, tmin, tmax), cand = [[lp, tp]];
-      for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) cand.push([lmin + (lmax - lmin) * i / 10, tmin + (tmax - tmin) * j / 10]);
+  // sujet de la carte : cases (fraction de l'image, [x0, y0, x1, y1]) où il y a eu de la glace un des 30 jours ou par où passe le bord habituel (P.sujet, calculé par outils/banquise.py) ;
+  // données plus anciennes sans P.sujet : le disque central de l'image (rayon 0,40) ; boîte : celle des cases, et celle des points des mers (pour le déplacement)
+  const SUJ = new WeakMap();
+  const sujet = P => { if (SUJ.has(P)) return SUJ.get(P); let c = [];
+    if (P.sujet && P.sujet.c && P.sujet.c.length) { const n = P.sujet.n; c = P.sujet.c.map(i => [i % n / n, Math.floor(i / n) / n, (i % n + 1) / n, (Math.floor(i / n) + 1) / n]).filter(q => Math.hypot((q[0] + q[2]) / 2 - .5, (q[1] + q[3]) / 2 - .5) < .47); }   // hors du disque visible : estompé, ne compte pas
+    else { const n = 24; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (Math.hypot((j + .5) / n - .5, (i + .5) / n - .5) < .4) c.push([j / n, i / n, (j + 1) / n, (i + 1) / n]); }
+    const bx = [Math.min(...c.map(q => q[0])), Math.min(...c.map(q => q[1])), Math.max(...c.map(q => q[2])), Math.max(...c.map(q => q[3]))];
+    const m = (P.mers || []).filter(q => ok(q.x) && ok(q.y)).map(q => [q.x / 100, q.y / 100]);
+    const bm = m.length ? [Math.min(bx[0], ...m.map(q => q[0])), Math.min(bx[1], ...m.map(q => q[1])), Math.max(bx[2], ...m.map(q => q[0])), Math.max(bx[3], ...m.map(q => q[1]))] : bx;
+    const o = { c, bx, bm }; SUJ.set(P, o); return o; };
+  // cadrage de départ (zoom 1) : la plus grande carte où TOUT le sujet (toute la glace des 30 jours et le bord habituel) tient dans la zone libre [x0, y0, x1, y1]
+  // (sous le titre, à gauche de la fiche, au-dessus de la légende) sans passer sous les rectangles occupés (titre, phrase, boutons, outils), avec une marge ;
+  // renvoie { l, t, S } : l'image carrée, de côté S, posée en (l, t) ; mémorisé (le calcul essaie beaucoup de places)
+  const CAD = new Map();
+  const cadre = (P, zone, occ) => { const k = P.id + (P.sujet ? P.sujet.c.length : 0) + JSON.stringify([zone, occ]); if (CAD.has(k)) return CAD.get(k);
+    const { c, bx } = sujet(P), [x0, y0, x1, y1] = zone, mg = 14, R = occ.map(q => [q[0] - mg, q[1] - mg, q[2] + mg, q[3] + mg]);
+    let res = null;
+    for (let S = Math.min((x1 - x0 - 2 * mg) / (bx[2] - bx[0]), (y1 - y0 - 2 * mg) / (bx[3] - bx[1])); S > 120 && !res; S *= .97) {
+      const lmin = x0 + mg - bx[0] * S, lmax = x1 - mg - bx[2] * S, tmin = y0 + mg - bx[1] * S, tmax = y1 - mg - bx[3] * S;
+      if (lmin > lmax + .5 || tmin > tmax + .5) continue;
+      const lp = E.cl((x0 + x1) / 2 - S * (bx[0] + bx[2]) / 2, lmin, lmax), tp = E.cl((y0 + y1) / 2 - S * (bx[1] + bx[3]) / 2, tmin, tmax), cand = [[lp, tp]];
+      for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) cand.push([lmin + (lmax - lmin) * i / 12, tmin + (tmax - tmin) * j / 12]);
       cand.sort((a, b) => Math.hypot(a[0] - lp, a[1] - tp) - Math.hypot(b[0] - lp, b[1] - tp));
-      for (const [l, t] of cand) if (!pts.some(([u, v]) => { const X = l + u * S, Y = t + v * S; return occ.some(q => X > q[0] - mg && X < q[2] + mg && Y > q[1] - mg && Y < q[3] + mg); })) return { l, t, S }; }
-    const S = Math.max(160, Math.min(x1 - x0, y1 - y0)); return { l: (x0 + x1 - S) / 2, t: (y0 + y1 - S) / 2, S }; };
+      for (const [l, t] of cand) if (!c.some(q => { const a0 = l + q[0] * S, b0 = t + q[1] * S, a1 = l + q[2] * S, b1 = t + q[3] * S; return R.some(r => a0 < r[2] && a1 > r[0] && b0 < r[3] && b1 > r[1]); })) { res = { l, t, S }; break; } }
+    if (!res) { const S = Math.max(160, Math.min(x1 - x0, y1 - y0)); res = { l: (x0 + x1 - S) / 2, t: (y0 + y1 - S) / 2, S }; }
+    if (CAD.size > 40) CAD.clear(); CAD.set(k, res); return res; };
 
   // ---------- déplacement et zoom de la carte du haut : même code que la page Cyclones (site/pages/cyclones.js, Geste) ----------
   // pointeurs suivis dans une Map et capturés, pincement à deux doigts autour du point milieu, fin du pincement = le doigt restant continue de déplacer,
@@ -218,18 +235,91 @@
       ${aide && html`<div class="bq3-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
   }
 
-  // la carte du pôle, à la vue V du geste : image carrée (projection polaire) posée par cad = { l, t, S }, mers cliquables par-dessus, étiquettes sans chevauchement ;
+  // ---------- la glace dessinée par la carte graphique (WebGL), à partir des données du jour (outils/banquise.py, sauve_gl) ----------
+  // même principe que la carte radar de l'accueil : la concentration de deux jours voisins est mêlée pixel par pixel (t = 3,4 : 60 % du jour 3, 40 % du jour 4),
+  // le bord de la glace (15 %) est retracé à chaque image, net à tous les zooms ; les terres et la côte viennent d'un masque de 2048 px (4096 px une fois zoomé),
+  // dont la limite est retracée finement (trait de côte d'un pixel d'écran) ; mêmes couleurs que les images du calcul (rendu() d'outils/banquise.py)
+  const F = window.EMB_FLUIDE;
+  const FS_GLACE = `#version 300 es
+precision highp float;
+uniform sampler2D G, M, Rl; uniform vec4 R; uniform vec2 C, grille; uniform float kA, kB, f, px;
+out vec4 o;
+vec3 hx(float r, float g, float b){ return vec3(r, g, b) / 255.; }
+// concentration (0-1) du jour k au point q (0-1 de la carte) ; lod : niveau de flou (halo)
+float conc(float k, vec2 q, float lod){ float tu = floor(k / 3. + .01), ch = k - tu * 3.; vec2 cr = vec2(mod(tu, grille.x), floor(tu / grille.x + .01));
+  float m = exp2(lod) * .5 / px; vec4 s = textureLod(G, (cr + clamp(q, vec2(m), vec2(1. - m))) / grille, lod);
+  return (ch < .5 ? s.r : ch < 1.5 ? s.g : s.b) * 1.02; }
+vec3 degrade(float t){ t = clamp(t, 0., 1.); vec3 c0 = hx(47.,95.,147.), c1 = hx(79.,134.,188.), c2 = hx(134.,181.,222.), c3 = hx(207.,227.,244.), c4 = vec3(1.);
+  return t < .25 ? mix(c0, c1, t / .25) : t < .5 ? mix(c1, c2, (t - .25) / .25) : t < .75 ? mix(c2, c3, (t - .5) / .25) : mix(c3, c4, (t - .75) / .25); }
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, C.y - gl_FragCoord.y), q = (p - R.xy) / R.z;
+  float d = length(q - .5), al = 1. - smoothstep(.41, .502, d);
+  if (al <= 0.) { o = vec4(0.); return; }
+  float r = d * 2.;
+  vec3 col = mix(hx(22.,55.,99.), hx(10.,26.,53.), clamp(r / 1.02, 0., 1.));
+  float c = mix(conc(kA, q, 0.), conc(kB, q, 0.), f) * 100., hl = mix(conc(kA, q, 2.5), conc(kB, q, 2.5), f);
+  float aa = max(fwidth(c), .01), ice = smoothstep(15. - aa * .6, 15. + aa * .6, c);
+  col = mix(col, hx(42.,94.,153.), clamp(smoothstep(.02, .5, hl) * .75, 0., .55) * (1. - ice));
+  col = mix(col, degrade((c - 15.) / 85.), ice);
+  float m = texture(M, q).r, fm = max(fwidth(m), 1e-5), la = smoothstep(.5 - fm * .7, .5 + fm * .7, m);
+  vec3 rl = texture(Rl, q).rgb, land = hx(50.,59.,77.) + (rl.r - .5) * 2. * .08 + (hx(65.,75.,96.) - hx(50.,59.,77.)) * rl.g * .6;
+  col = mix(col, land, la);
+  col = mix(col, col * .6 + hx(140.,154.,181.) * .4, (1. - smoothstep(.5, 1.3, abs(m - .5) / fm)) * .85);
+  col *= 1. - .18 * clamp((r - .6364) / .3, 0., 1.);
+  o = vec4(col * al, al);
+}`;
+  // P.gl : { glace, terre, terre_z, relief, px, cols, rows, jours } ; H : horloge de lecture (EMB_FLUIDE) ; vue : { l, t, S } (px CSS) ; Wc × Hc : taille du cadre ;
+  // zoomZ : la carte est agrandie (masque des terres de 4096 px) ; onPret(true | false) : prête à être animée sans à-coups, ou impossible (la page garde l'image)
+  function CarteGlace({ P, url, H, vue, Wc, Hc, zoomZ, onPret }) {
+    const cv = useRef(null), st = useRef({}), vr = useRef(vue); vr.current = { ...vue, Wc, Hc };
+    const dessine = () => { const s = st.current, c = cv.current; if (!s.pret || !c) return; const g = s.g, v = vr.current, d = F.gl.taille(c, v.Wc, v.Hc), Gp = s.P, U = Gp.U;
+      g.viewport(0, 0, c.width, c.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(Gp.p);
+      const n = P.gl.jours.length, t = E.cl(H.t, 0, n - 1), kA = Math.floor(t), kB = Math.min(n - 1, kA + 1);
+      [[s.G, 'G'], [s.Mz || s.M, 'M'], [s.R, 'Rl']].forEach(([x, nm], i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, x); g.uniform1i(U[nm], i); });
+      g.uniform4f(U.R, v.l * d, v.t * d, v.S * d, d); g.uniform2f(U.C, c.width, c.height); g.uniform2f(U.grille, P.gl.cols, P.gl.rows);
+      g.uniform1f(U.kA, kA); g.uniform1f(U.kB, kB); g.uniform1f(U.f, t - kA); g.uniform1f(U.px, P.gl.px);
+      // seulement le carré du disque visible (le reste du cadre est transparent) : moins de pixels à calculer quand la carte n'est pas agrandie
+      const x0 = Math.max(0, Math.floor((v.l - .01 * v.S) * d)), y0 = Math.max(0, Math.floor((v.t - .01 * v.S) * d)), x1 = Math.min(c.width, Math.ceil((v.l + 1.01 * v.S) * d)), y1 = Math.min(c.height, Math.ceil((v.t + 1.01 * v.S) * d));
+      if (x1 <= x0 || y1 <= y0) return;
+      g.enable(g.SCISSOR_TEST); g.scissor(x0, c.height - y1, x1 - x0, y1 - y0);
+      g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.disable(g.SCISSOR_TEST); window.__embDraw = (window.__embDraw || 0) + 1; };
+    useEffect(() => { const c = cv.current, g = c && F && F.gl.ok && F.gl.ctx(c); if (!g) { onPret(false); return; }
+      const s = st.current = { g, pret: false }; let fini = false;
+      try { s.P = F.gl.prog(g, FS_GLACE); } catch (e) { console.warn('banquise : WebGL', e); onPret(false); return; }
+      Promise.all([P.gl.glace, P.gl.terre, P.gl.relief].map(f => F.gl.image(url(f)))).then(([a, m, r]) => { if (fini) return;
+        s.G = F.gl.tex(g, a, { mip: true }); s.M = F.gl.tex(g, m, { mip: true }); s.R = F.gl.tex(g, r, { mip: true, brut: false }); s.pret = true; dessine(); onPret(true); })
+        .catch(e => { console.warn('banquise : carte', e); if (!fini) onPret(false); });
+      const off = H.sub(dessine);
+      return () => { fini = true; off(); [s.G, s.M, s.R, s.Mz].forEach(x => x && g.deleteTexture(x)); s.pret = false; const ex = g.getExtension('WEBGL_lose_context'); ex && ex.loseContext(); }; }, [P.id, P.gl.glace]);
+    useEffect(() => { const s = st.current; if (!zoomZ || !s.pret || s.chZ || !P.gl.terre_z) return; s.chZ = 1;
+      F.gl.image(url(P.gl.terre_z)).then(im => { if (st.current !== s || !s.pret) return; s.Mz = F.gl.tex(s.g, im, { mip: true }); dessine(); }).catch(() => {}); });
+    useEffect(() => { dessine(); });
+    return html`<canvas ref=${cv} class="fl-cv" aria-hidden="true"></canvas>`;
+  }
+  // projection de la carte (stéréographique polaire sur la sphère, comme AFF d'outils/banquise.py) : lon, lat → fraction de l'image (0-1)
+  const proj = (h, lo, la) => { const R = 6371000, D = h === 'N' ? 4000e3 : 3900e3, k0 = (1 + Math.sin((h === 'N' ? 70 : 71) * Math.PI / 180)) / 2, f = la * Math.PI / 180, l = lo * Math.PI / 180;
+    const r = 2 * R * k0 * Math.tan(Math.PI / 4 + (h === 'N' ? -f : f) / 2), x = r * Math.sin(l), y = h === 'N' ? -r * Math.cos(l) : r * Math.cos(l); return [.5 + .5 * x / D, .5 - .5 * y / D]; };
+  const GRAT = {}; const graticule = h => GRAT[h] || (GRAT[h] = (() => { const sg = h === 'N' ? 1 : -1, L = [], seg = a => 'M' + a.map(q => q.map(v => v.toFixed(4)).join(' ')).join('L');
+    [50, 60, 70, 80].forEach(la => L.push(seg(Array.from({ length: 181 }, (_, i) => proj(h, -180 + i * 2, sg * la)))));
+    for (let lo = -180; lo < 180; lo += 30) L.push(seg(Array.from({ length: 51 }, (_, i) => proj(h, lo, sg * (40 + i * .99)))));
+    return L.join(''); })());
+  const BORD = new WeakMap(); const bordD = P => { if (BORD.has(P)) return BORD.get(P); const d = (P.bord || []).map(b => { let x = ''; for (let i = 0; i < b.length; i += 2) x += (i ? 'L' : 'M') + b[i] + ' ' + b[i + 1]; return x; }).join(''); BORD.set(P, d); return d; };
+
+  // la carte du pôle, à la vue V du geste : glace dessinée par WebGL (CarteGlace) — ou, données anciennes ou WebGL absent, l'image du calcul —,
+  // trait du bord habituel et parallèles en vectoriel (nets à tous les zooms), mers cliquables par-dessus, étiquettes sans chevauchement ;
   // occ : rectangles déjà occupés (titre, boutons, ruban, outils) où l'on ne pose ni point ni étiquette ; zone [W, haut, bas] : où les étiquettes peuvent aller
-  // agrandie au-delà de ×1,5, la carte passe sur l'image de 2800 px (carte_zoom, chargée seulement à ce moment-là) quand le calcul la fournit
-  // rep = false (repères masqués) : ni points, ni étiquettes des mers, ni noms des régions, et l'image sans le trait jaune du bord habituel (carte_nu) quand le calcul la fournit
-  function CarteBq({ P, V, url, cad, W, haut, bas, occ, mob, sel, setSel, ia, na, anims, rep = true }) {
-    const [zOk, setZOk] = useState(false), veut = !!P.carte_zoom && V.s > 1.5;
-    useEffect(() => { if (!veut || zOk) return; let fini = false; const im = new Image(); im.onload = () => { if (!fini) setZOk(true); }; im.src = url(P.carte_zoom); return () => { fini = true; }; }, [veut, zOk]);
-    const enAnim = na > 1 && ia < na - 1, src = enAnim ? url(anims[ia]) : !rep && P.carte_nu ? url(P.carte_nu) : zOk && V.s > 1.2 ? url(P.carte_zoom) : url(P.carte_hd || P.carte);
+  // rep (repères : points et noms des mers, noms des régions, parallèles) : masqués par défaut ; une mer choisie (sel) reste montrée ;
+  // bord : trait jaune du bord habituel (sujet de la carte : la comparaison à d'habitude), affiché par défaut, masquable depuis la légende
+  function CarteBq({ P, V, url, cad, W, Wc, Hc, haut, bas, occ, mob, sel, setSel, enAnim, rep, bord, H, glOk, setGlOk }) {
+    const [zOk, setZOk] = useState(false), avecGl = !!(P.gl && glOk !== false && F && F.gl.ok), veut = V.s > 1.5;
+    const imgZ = !avecGl && bord && P.carte_zoom;
+    useEffect(() => { if (!veut || zOk || !imgZ) return; let fini = false; const im = new Image(); im.onload = () => { if (!fini) setZOk(true); }; im.src = url(P.carte_zoom); return () => { fini = true; }; }, [veut, zOk, imgZ]);
+    // image : tant que la carte WebGL n'est pas prête (ou à sa place) ; sans le trait jaune (carte_nu) quand le bord est masqué ou dessiné en vectoriel
+    const nu = P.carte_nu && (!bord || P.bord), src = nu ? url(P.carte_nu) : zOk && V.s > 1.2 ? url(P.carte_zoom) : url(P.carte_hd || P.carte);
     const S = cad.S * V.s, l = cad.l * V.s + V.x, t = cad.t * V.s + V.y, px = e => [l + e.x / 100 * S, t + e.y / 100 * S];
     const sous = ([x, y], m) => occ.some(q => x > q[0] - m && x < q[2] + m && y > q[1] - m && y < q[3] + m);
     const dedans = p => p[0] > 8 && p[0] < W - 8 && p[1] > haut && p[1] < bas - 4 && !sous(p, 4);
-    const mers = enAnim || !rep ? [] : (P.mers || []).filter(m => ok(m.x) && ok(m.y)).map(m => ({ m, p: px(m) })).filter(o => dedans(o.p));
+    const mers = enAnim ? [] : (P.mers || []).filter(m => ok(m.x) && ok(m.y) && (rep || m.id === sel)).map(m => ({ m, p: px(m) })).filter(o => dedans(o.p));
     const txt = m => m.plein && (!ok(m.pct) || Math.abs(m.pct) < 10) ? 'gelée' : ok(m.pct) ? pc(m.pct) : '';
     const f = mob ? 12 : 12.5;
     const labs = place([
@@ -241,7 +331,18 @@
       ...(enAnim || !rep ? [] : (P.etiq || []).filter(e => e.type !== 'pole').map(e => { const p = px(e); return dedans(p) ? { k: 't', y: p[1], t: e.nom, f: 11.5, p: 1, c: [[p[0], 'middle', 4]] } : null; }).filter(Boolean))
     ], W, haut, bas);
     const tr = a => a === 'end' ? ';transform:translateX(-100%)' : a === 'middle' ? ';transform:translateX(-50%)' : '';
-    return html`<img class="bq3-img" src=${src} draggable="false" alt=${`Carte de la glace de mer ${POLE[P.id].autour}${enAnim ? `, le ${bqDate(anims[ia])}` : ''}, avec le bord habituel en trait jaune`} style=${`left:${l.toFixed(1)}px;top:${t.toFixed(1)}px;width:${S.toFixed(1)}px;height:${S.toFixed(1)}px`}/>
+    const [pret, setPret] = useState(false);
+    useEffect(() => { setPret(false); }, [P.id]);
+    const traits = (P.bord && bord) || rep;
+    return html`${!(avecGl && pret) && html`<img class="bq3-img" src=${src} draggable="false" alt="" style=${`left:${l.toFixed(1)}px;top:${t.toFixed(1)}px;width:${S.toFixed(1)}px;height:${S.toFixed(1)}px`}/>`}
+      ${avecGl && html`<${CarteGlace} key=${P.id} P=${P} url=${url} H=${H} vue=${{ l, t, S }} Wc=${Wc} Hc=${Hc} zoomZ=${V.s > 1.5} onPret=${x => { setPret(x); setGlOk(x); }}/>`}
+      <span class="bq3-alt" role="img" aria-label=${`Carte de la glace de mer ${POLE[P.id].autour}${enAnim && P.gl ? `, le ${dL(P.gl.jours[Math.round(H.t)])}` : ''}${P.bord && bord ? ', avec le bord habituel en trait jaune' : ''}`}></span>
+      ${traits && html`<svg class="bq3-svg" width=${Wc} height=${Hc} aria-hidden="true"><defs><radialGradient id=${'bqm' + P.id} cx=".5" cy=".5" r=".502" gradientUnits="userSpaceOnUse"><stop offset=".817" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+          <mask id=${'bqk' + P.id} maskUnits="userSpaceOnUse" x="0" y="0" width="1" height="1"><rect width="1" height="1" fill=${`url(#bqm${P.id})`}/></mask></defs>
+        <g transform=${`translate(${l.toFixed(2)} ${t.toFixed(2)}) scale(${S.toFixed(3)})`} mask=${`url(#bqk${P.id})`} fill="none" stroke-linecap="round" stroke-linejoin="round">
+          ${rep && html`<path d=${graticule(P.id)} stroke="rgba(255,255,255,.13)" stroke-width="1" vector-effect="non-scaling-stroke"/>`}
+          ${P.bord && bord && html`<path d=${bordD(P)} stroke="rgba(10,26,53,.55)" stroke-width=${mob ? 5 : 5.5} vector-effect="non-scaling-stroke"/><path d=${bordD(P)} stroke="#F5B841" stroke-width=${mob ? 2 : 2.3} vector-effect="non-scaling-stroke"/>`}
+        </g></svg>`}
       ${labs.map(e => e.k === 't' ? html`<span class="bq3-lab bq3-t" style=${`left:${e.x.toFixed(0)}px;top:${(e.y - 11).toFixed(0)}px${tr(e.ancre)}`}>${e.t}</span>`
         : html`<span class=${'bq3-lab' + (sel === e.m.id ? ' bq3-on' : '')} style=${`left:${e.x.toFixed(0)}px;top:${(e.y - (sel === e.m.id ? 13 : 12)).toFixed(0)}px${tr(e.ancre)}`}>${e.court ? court(e.m.nom) : e.m.nom}${txt(e.m) && html` <em style=${`color:${ok(e.m.pct) && e.m.pct <= -10 ? '#FF9B85' : ok(e.m.pct) && e.m.pct >= 10 ? '#9CC8FF' : '#E6EAF0'}`}>${txt(e.m)}</em>`}</span>`)}
       ${mers.map(({ m, p }) => html`<button type="button" class="bq3-mk" style=${`left:${p[0].toFixed(1)}px;top:${p[1].toFixed(1)}px`} aria-pressed=${sel === m.id} onClick=${() => setSel(sel === m.id ? null : m.id)} aria-label=${`${m.nom} : ${kmM(m.v)} de glace${ok(m.pct) ? `, ${pc(m.pct)} par rapport à la moyenne` : ''}`}><i style=${`background:${coulPct(m.pct)}`}></i></button>`)}`;
@@ -266,15 +367,22 @@
     useEffect(() => { const e = topR.current; if (!e) return; const mp = e.parentElement.getBoundingClientRect(), R = [];
       [...e.children].flatMap(k => k.matches('.bq3-ti,.bq3-vd,.bq3-sw') ? [...k.children] : [k]).forEach(z => { const g = document.createRange(); g.selectNodeContents(z); const u = z.tagName === 'BUTTON' || z.tagName === 'SPAN' ? z.getBoundingClientRect() : g.getBoundingClientRect();
         if (u.width > 0) R.push([u.left - mp.left, u.top - mp.top, u.right - mp.left, u.bottom - mp.top].map(Math.round)); });
-      const cle = JSON.stringify(R); if (cle !== JSON.stringify(boite && boite.R)) setBoite({ R, b: Math.max(0, ...R.map(q => q[3])) }); });
-    // repères posés sur la carte (mers, noms des régions, trait du bord habituel) : affichés par défaut, le choix est mémorisé
-    const [rep, setRepE] = useState(() => { try { return localStorage.getItem('embellie-banquise-reperes') !== '0'; } catch (e) { return true; } });
-    const setRep = x => { setRepE(x); try { localStorage.setItem('embellie-banquise-reperes', x ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+      // bord gauche de la fiche (ordinateur) et haut du bandeau de légende, mesurés aussi : à 1920 px la fiche n'est pas collée au bord, à 1230 px la légende tient sur deux lignes
+      const pn = e.parentElement.querySelector('.bq3-pn'), sb = e.parentElement.querySelector('.bq3-sb'), xp = pn ? Math.round(pn.getBoundingClientRect().left - mp.left) : null, ys = sb ? Math.round(sb.getBoundingClientRect().top - mp.top) : null;
+      const cle = JSON.stringify([R, xp, ys]); if (cle !== JSON.stringify(boite && [boite.R, boite.xp, boite.ys])) setBoite({ R, b: Math.max(0, ...R.map(q => q[3])), xp, ys }); });
+    // repères posés sur la carte (points et noms des mers, noms des régions, parallèles) : MASQUÉS par défaut (nouvelle clé : l'ancien choix « affichés » ne compte plus),
+    // activables par le bouton « calques » ; le trait du bord habituel (la comparaison à d'habitude, sujet de la carte) est affiché par défaut, masquable depuis la légende
+    const lit = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch (e) { return d; } }, ecrit = (k, x) => { try { localStorage.setItem(k, x ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+    const [rep, setRepE] = useState(() => lit('embellie-banquise-reperes2', false)), setRep = x => { setRepE(x); ecrit('embellie-banquise-reperes2', x); };
+    const [bord, setBordE] = useState(() => lit('embellie-banquise-bord', true)), setBord = x => { setBordE(x); ecrit('embellie-banquise-bord', x); };
+    // carte WebGL prête (true), impossible (false) ou en chargement, pour chaque pôle ; horloge de l'animation (EMB_FLUIDE)
+    const [glP, setGlP] = useState({});
     const [, setPolice] = useState(0);
     useEffect(() => { document.fonts && document.fonts.ready.then(() => setPolice(1)); const f = () => setPolice(x => x + 1); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);   // police chargée ou fenêtre changée : on remesure le titre
-    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [h, setH] = useState('N'), [sel, setSel] = useState(null), [comp, setComp] = useState(null), [i, setI] = useState(-1), [auto, setAuto] = useState(0), [ext, setExt] = useState('min');
+    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [h, setH] = useState('N'), [sel, setSel] = useState(null), [comp, setComp] = useState(null), [ext, setExt] = useState('min');
     useEffect(() => { css(); const t0 = document.title; document.title = 'Banquise · Embellie'; document.body.classList.add('ocean'); E.charge('banquise').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
-    useEffect(() => { setSel(null); setI(-1); setComp(null); setExt(h === 'N' ? 'min' : 'max'); }, [h]);
+    const H = F.useHorloge(J && J.poles && J.poles[h] && J.poles[h].gl ? J.poles[h].gl.jours.length : 0);
+    useEffect(() => { setSel(null); H.stop(); H.pose(H.n - 1); setComp(null); setExt(h === 'N' ? 'min' : 'max'); }, [h]);
     if (!J && !err) return html`<main class="stp"><p class="oc-err">Chargement de la banquise…</p></main>`;
     const now = Date.now(), PS = (J && J.poles) || {}, id = h, P0 = PS[id], P = P0 ? { ...P0, id } : null, etat = (J && J.etat) || {};
     const v = J && J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', url = f => E.img('banquise', f) + v;
@@ -293,26 +401,27 @@
     const TIROIR = 22, RUB = 36;   // sur mobile, la fiche remonte un peu sur le bas de la carte (bord arrondi et poignée) ; hauteur du ruban Arctique / Antarctique
     // téléphone : la carte prend tout l'écran sous l'en-tête, moins le haut du tiroir qui dépasse (on voit qu'il y a une fiche à faire remonter), comme sur Cyclones
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(560, innerHeight - hh)));
-    const droite = mob ? 0 : 420, W = Wv - droite;   // largeur de carte visible (sur ordinateur, la fiche couvre la droite)
+    const droite = mob ? 0 : boite && boite.xp ? Wv - boite.xp + 16 : 420, W = Wv - droite;   // largeur de carte visible (sur ordinateur, la fiche couvre la droite : jusqu'à son bord gauche mesuré)
     const Lo = mob ? 0 : Math.max(24, (Wv - 1240) / 2);
     // zones occupées par ce qui est posé sur la carte : texte du titre et boutons (mesurés), ruban (mobile), outils de zoom ; bas : limite des étiquettes
-    const bas = mob ? Hm - TIROIR - 10 - RUB - 8 : Hm - 44 - 4;
+    const bas = mob ? Hm - TIROIR - 10 - RUB - 8 : (boite && boite.ys ? boite.ys : Hm - 44) - 4;
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:${Lo}px;bottom:58px`;
     const rOut = mob ? [Wv - 12 - 192, Hm - TIROIR - RUB - 22 - 36, Wv - 12, Hm - TIROIR - RUB - 22] : [Lo, Hm - 58 - 36, Lo + 292, Hm - 58];
     // le bloc du titre compte d'un seul tenant (rectangle qui englobe le titre, la réponse et les boutons) : pas de mer glissée entre deux lignes
     const R0 = boite && boite.R.length ? [[Math.min(...boite.R.map(q => q[0])), Math.min(...boite.R.map(q => q[1])), Math.max(...boite.R.map(q => q[2])), boite.b]] : [[0, 0, mob ? Wv : 520, mob ? 64 : 320]], hautL = 4;
     const occ = [...R0, rOut, ...(mob ? [[0, Hm - TIROIR - 10 - RUB, Wv, Hm]] : [])];
     // cadrage de départ : sur mobile, les points restent au-dessus de la rangée des outils de zoom (leurs étiquettes peuvent descendre à côté)
-    const cad = P && P.carte ? cadre(P, [0, mob ? (boite ? boite.b : 64) : 0, W, mob ? rOut[1] - 6 : bas], occ, mob ? Wv * 1.6 : Math.min(Hm * 1.15, W * 1.2)) : null;
-    // limites du déplacement : la boîte de l'image et des mers peut aller jusqu'aux bords de la zone libre (sous le titre, au-dessus du ruban) et un peu au-delà, pas plus loin ; zoom de 1 à 5
-    const borne = n => { if (!cad) return n; const [ax, ay, bx, by] = boiteMers(P), s = E.cl(n.s, 1, 5), C = [cad.l + Math.min(0, ax) * cad.S, cad.t + Math.min(0, ay) * cad.S, cad.l + Math.max(1, bx) * cad.S, cad.t + Math.max(1, by) * cad.S];
+    const cad = P && (P.carte || P.gl) ? cadre(P, [0, mob ? (boite ? boite.b : 64) : 0, W, mob ? rOut[1] - 6 : bas], occ) : null;
+    // limites du déplacement : la boîte du sujet et des mers peut aller jusqu'aux bords de la zone libre (sous le titre, au-dessus du ruban) et un peu au-delà, pas plus loin ; zoom de 1 à 5
+    const borne = n => { if (!cad) return n; const bm = sujet(P).bm, s = E.cl(n.s, 1, 5), C = [cad.l + bm[0] * cad.S, cad.t + bm[1] * cad.S, cad.l + bm[2] * cad.S, cad.t + bm[3] * cad.S];
       const zh = mob ? (boite ? boite.b : 64) + 8 : 8, zb = bas, zg = 8, zd = W - 8;
       // marge : une mer tout au bord (golfe du Saint-Laurent) peut venir assez loin dans la zone libre pour que son étiquette tienne à côté
       const mx = mob ? 110 : 160, my = 40;
       let x0 = zd - mx - C[2] * s, x1 = zg + mx - C[0] * s, y0 = zb - my - C[3] * s, y1 = zh + my - C[1] * s;
       if (s <= 1.001) { x0 = Math.min(x0, 0); x1 = Math.max(x1, 0); y0 = Math.min(y0, 0); y1 = Math.max(y1, 0); }   // la vue de départ reste toujours permise
       return { s, x: E.cl(n.x, Math.min(x0, x1), Math.max(x0, x1)), y: E.cl(n.y, Math.min(y0, y1), Math.max(y0, y1)) }; };
-    const anims = P ? (P.anim || []).filter(Boolean) : [], na = anims.length, ia = i < 0 || i >= na ? na - 1 : i;
+    // animation des 30 derniers jours : carte WebGL (jours mêlés en continu) ; tant qu'elle n'est pas prête, la carte reste figée sur le dernier jour
+    const G = P && P.gl && P.gl.jours && P.gl.jours.length > 1 ? P.gl : null, nj = G ? G.jours.length : 0, glOk = glP[id], enAnim = !!G && glOk === true && H.t < nj - 1 - 1e-3;
     const mers = P ? (P.mers || []) : [], mSel = mers.find(m => m.id === sel);
     const sw = html`<div class="bq3-sw" role="group" aria-label="Choisir le pôle">${['N', 'S'].map(k => html`<button type="button" aria-pressed=${k === id} onClick=${() => setH(k)}>${POLE[k].nom}<em>${PS[k] && ok(PS[k].v) ? Mk(PS[k].v) : 'indisponible'}</em></button>`)}</div>`;
     const titre = html`<div class="bq3-ti"><h1>Banquise</h1><p>${dateJ ? (mob ? `${jourSem(dateJ).slice(0, 3)}. ${dC(dateJ)}` : `Arctique et Antarctique · suivi du ${jourSem(dateJ)} ${dL(dateJ)}`) : mob ? '' : 'Glace de mer de l’Arctique et de l’Antarctique'}</p></div>`;
@@ -320,8 +429,10 @@
     const alerte = !J || !P || retard;
     const verdict = mob ? html`<p class=${'bq3-un' + (alerte ? ' bq3-unl' : '')} title=${pill ? `${quoi} · ${pill.t}` : quoi}><i class=${'bq3-p' + (pill ? pill.n : 0)}></i>${alerte && pill ? `${quoi} · ${pill.t}` : quoi.replace(' de glace,', ',').replace(' plus faible étendue pour', ' plus faible pour')}</p>`
       : html`<div class="bq3-vd"><b>${quoi}</b>${pill && html`<span class=${'bq3-pl bq3-p' + pill.n}><i></i>${pill.t}</span>`}</div>`;
-    const lecture = P && P.carte && na > 1 ? html`<${SvLecture} n=${na} i=${ia} setI=${setI} lab=${k => bqDate(anims[k])} auto=${auto}/>` : null;
-    const legende = html`<span><i class="bq3-g1"></i>glace : 15 → 100 % de la surface</span>${P && P.bord_mois !== null && html`<span><i class="bq3-g2"></i>bord habituel en ${MOIS[(P.bord_mois || +(P.carte_date || P.date || '2000-01').slice(5, 7)) - 1]} (médiane 1981-2010)</span>`}${mers.length > 0 && html`<span><span class="bq3-g3">${[-60, -30, -15, 0, 15, 30].map(p => html`<i style=${`background:${coulPct(p)}`}></i>`)}</span>mers : moins ← → plus de glace que d’habitude</span>`}`;
+    const lecture = G && glOk !== false ? html`<${F.Lecture} H=${H} pret=${glOk === true} lab=${k => dC(G.jours[k])}/>` : null;
+    const MB = P ? MOIS[(P.bord_mois || +(P.carte_date || P.date || '2000-01').slice(5, 7)) - 1] : '';
+    const btBord = (cls = '') => html`<button type="button" class=${'bq3-bb ' + cls} aria-pressed=${bord} title=${bord ? 'Masquer le bord habituel' : 'Afficher le bord habituel'} onClick=${() => setBord(!bord)}><i class="bq3-g2"></i>bord habituel en ${MB} (médiane 1981-2010)<span class="bq3-sw2"><i></i></span></button>`;
+    const legende = html`<span><i class="bq3-g1"></i>glace : 15 → 100 % de la surface</span>${P && P.bord_mois !== null && (P.bord ? btBord() : html`<span><i class="bq3-g2"></i>bord habituel en ${MB} (médiane 1981-2010)</span>`)}${mers.length > 0 && rep && html`<span><span class="bq3-g3">${[-60, -30, -15, 0, 15, 30].map(p => html`<i style=${`background:${coulPct(p)}`}></i>`)}</span>mers : moins ← → plus de glace que d’habitude</span>`}`;
     const nonDispo = msg => html`<div class="bq-fi"><p class="bq-lab">${J ? POLE[id].nom : 'Banquise'}</p><div class="bq-big"><b style="font-size:26px">Données indisponibles</b></div><div class="bq-na">${msg}</div><p class="bq-src">Source : Sea Ice Index, National Snow and Ice Data Center (NSIDC).</p></div>`;
     const fiche = !J ? nonDispo('Les données de la banquise ne se chargent pas : la source (NSIDC) ou notre calcul est en panne. Nouvel essai dans un moment.')
       : !P ? nonDispo(`Le NSIDC n’a pas fourni l’étendue de ${POLE[id].le} lors du dernier calcul (${J.maj ? `${paris(Date.parse(J.maj)).d} ${paris(Date.parse(J.maj)).m} à ${paris(Date.parse(J.maj)).h}${NB}h` : 'heure inconnue'}). Nouvel essai au prochain calcul.`)
@@ -330,13 +441,13 @@
     const labRep = rep ? 'Masquer les repères' : 'Afficher les repères';
     const btRep = html`<button type="button" class=${'bq3-ob' + (rep ? '' : ' bq3-off')} aria-label=${labRep} title=${labRep} aria-pressed=${!rep} onClick=${() => setRep(!rep)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>${!rep && html`<path d="M4 3l16 18"/>`}</svg></button>`;
     const vide = msg => html`<div class="bq3-vide" style=${`padding-right:${droite + 30}px;padding-top:${boite ? boite.b : 64}px;padding-bottom:${Hm - bas}px`}>${msg}</div>`;
-    const carte = !P ? vide('Carte indisponible : pas de données pour le moment.') : !P.carte ? vide('Carte du jour indisponible : l’image de la glace n’a pas pu être lue au dernier calcul.')
+    const carte = !P ? vide('Carte indisponible : pas de données pour le moment.') : !P.carte && !P.gl ? vide('Carte du jour indisponible : l’image de la glace n’a pas pu être lue au dernier calcul.')
       : html`<${Geste} key=${'g' + id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} extra=${btRep}
-          rendu=${V => html`<${CarteBq} P=${P} V=${V} url=${url} cad=${cad} W=${W} haut=${hautL} bas=${bas} occ=${occ} mob=${mob} sel=${sel} setSel=${setSel} ia=${ia} na=${na} anims=${anims} rep=${rep}/>`}/>`;
+          rendu=${V => html`<${CarteBq} P=${P} V=${V} url=${url} cad=${cad} W=${W} haut=${hautL} bas=${bas} occ=${occ} mob=${mob} sel=${sel} setSel=${setSel} Wc=${Wv} Hc=${Hm} enAnim=${enAnim} rep=${rep} bord=${bord} H=${H} glOk=${glOk} setGlOk=${x => setGlP(o => ({ ...o, [id]: x }))}/>`}/>`;
     const haut = mob ? html`<section class="bq3 bq3-m" style="margin-top:-16px">
         <div class="bq3-map" style=${`height:${Hm}px`}>${carte}<div class="bq3-gr"></div><div class="bq3-top" ref=${topR}>${titre}${verdict}</div>
           <div class="bq3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
-        <div class="bq3-ti2" style=${`margin-top:-${TIROIR}px`}>${lecture}${fiche}${P && P.carte && html`<p class="bq3-lgm">Sur la carte : glace du bleu (15 %) au blanc (100 %) · trait jaune, bord habituel du mois (médiane 1981-2010)${mers.length ? ' · points, les mers (rouge : moins de glace que d’habitude, bleu : plus) ; touchez-en une pour son détail' : ''}. Crédit : Sea Ice Index, NSIDC.</p>`}</div></section>`
+        <div class="bq3-ti2" style=${`margin-top:-${TIROIR}px`}>${lecture}${fiche}${P && P.carte && html`<p class="bq3-lgm">Sur la carte : glace du bleu (15 %) au blanc (100 %)${bord ? ' · trait jaune, bord habituel du mois (médiane 1981-2010)' : ''}${mers.length && rep ? ' · points, les mers (rouge : moins de glace que d’habitude, bleu : plus) ; touchez-en une pour son détail' : ''}. Crédit : Sea Ice Index, NSIDC.${P.bord && P.bord_mois !== null ? html` ${btBord('bq3-bbm')}` : ''}</p>`}</div></section>`
       : html`<section class="bq3 bq3-d" style="margin-top:-22px">
         <div class="bq3-map" style=${`height:${Hm}px`}>${carte}<div class="bq3-gr"></div>
           <div class="bq3-top" ref=${topR}>${titre}${verdict}${sw}</div>
