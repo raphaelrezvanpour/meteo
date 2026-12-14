@@ -347,7 +347,7 @@
       const cand = rep ? PTS.map(o => { const b = base(o.la, o.lo); return { o, b, q: [b[0] * P, b[1] * P], k: prio(o), v: val(o) }; }).sort((x, y) => y.k - x.k) : [];
       for (const z of cand) { const sl = estSel(z.o), [x, y] = z.q, v = z.v, nm = sl || plein ? [z.o.n, nomCourt(z.o.n)] : [nomCourt(z.o.n)];
         if (couche === 'soleil') { const r = sl ? 17 : 13, bx = [x - r, y - r, x + r, y + r]; if (!sl && !libre(bx)) continue; pris.push(bx); out.push({ k: 'ic', z, sl, r }); tap.push(z);
-          if (nomZ || sl) { for (const t of nm) { const d = cote(z.q, r, t, 11, 14, sl && t === nm[nm.length - 1]); if (d) { out.push({ k: 'nom', b: z.b, d, t, sl }); break; } } } continue; }
+          if (nomZ || sl) { for (const t of nm) { const d = cote(z.q, r, t, 11, 14, sl && t === nm[nm.length - 1]); if (d) { out.push({ k: 'nom', b: z.b, d, t, sl }); z.lab = [d[0], d[1], tw(t, 11), 14]; break; } } } continue; }
         if (v) { const w = tw(v.t, 10.5) + 3, h = 15, pb = [x - w / 2 - .5, y - h / 2 - .5, x + w / 2 + .5, y + h / 2 + .5];
           if (!nomZ && !sl) { let fait = false;   // vue d'ensemble : pastille sur la station, sinon juste à côté (avec un petit point sur la station)
             for (const [dx, dy] of [[0, 0], [w / 2 + 6, 0], [-w / 2 - 6, 0], [0, -15], [0, 15]]) { const b = [x + dx - w / 2 - .5, y + dy - h / 2 - .5, x + dx + w / 2 + .5, y + dy + h / 2 + .5], bp = [x - 3, y - 3, x + 3, y + 3];
@@ -355,7 +355,7 @@
             if (!fait) { const bp = [x - 4, y - 4, x + 4, y + 4]; if (libre(bp)) { pris.push(bp); out.push({ k: 'dot', z }); tap.push(z); } } continue; }
           // carte agrandie : la pastille sur la station et le nom à côté ; sinon un point seul
           if (sl || libre(pb)) { pris.push(pb); let d = null, t = null; for (const tt of nm) { d = cote(z.q, w / 2, tt, 11, 14, sl && tt === nm[nm.length - 1]); if (d) { t = tt; break; } }
-            if (d) { out.push({ k: 'pill', z, w, d: [-w / 2, -h / 2], sl }, { k: 'nom', b: z.b, d, t, sl }); tap.push(z); continue; }
+            if (d) { out.push({ k: 'pill', z, w, d: [-w / 2, -h / 2], sl }, { k: 'nom', b: z.b, d, t, sl }); z.lab = [d[0], d[1], tw(t, 11), 14]; tap.push(z); continue; }
             pris.pop(); }
           const bp = [x - 4, y - 4, x + 4, y + 4]; if (libre(bp)) { pris.push(bp); out.push({ k: 'dot', z }); tap.push(z); } continue; }
         // sans bulletin (ou sans neige prévue) : petit point gris, et son nom une fois bien agrandie
@@ -382,7 +382,7 @@
     const mW = Math.round(blocH[2]), mH = Math.round(blocH[3]);
     const masque = `-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.08) ${mH - 8}px,#000 ${mH + 22}px),linear-gradient(to right,transparent ${mW - 8}px,#000 ${mW + 22}px);mask-image:linear-gradient(to bottom,rgba(0,0,0,.08) ${mH - 8}px,#000 ${mH + 22}px),linear-gradient(to right,transparent ${mW - 8}px,#000 ${mW + 22}px);-webkit-mask-composite:source-over;mask-composite:add`;
     const rendu = V => { const P = PAL(V.s), R = plan(P);
-      PX.current = R.tap.map(z => ({ id: z.o.id, b: z.b }));
+      PX.current = R.tap.map(z => ({ id: z.o.id, b: z.b, lab: z.lab }));
       const src = CF ? (zOk && P >= 1.4 && CF.carte_zoom ? url(CF.carte_zoom) : url(CF.carte)) : null;
       // contours des pays (img/contours.json : Mercator long. -12,6 à 9,9, haut à 51,5° N, 10 000 × 6 250) recalés sur la boîte de la carte
       const ct = CT && (rep || !CF) ? html`<svg class="mt-ct" aria-hidden="true" style=${`left:${l0.toFixed(1)}px;top:${t0.toFixed(1)}px;width:${Sw.toFixed(1)}px;height:${Sh.toFixed(1)}px`} viewBox=${vb.map(v => v.toFixed(1)).join(' ')} preserveAspectRatio="none"><path d=${CT.pays} fill="none" stroke="rgba(230,238,250,.55)" stroke-width="1.1" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>` : null;
@@ -403,7 +403,10 @@
           if (e.k === 'mel') return html`<span class="mt-ml5" style=${ps(e.b, e.d[0], e.d[1])}>${e.t}</span>`;
           return html`<span class=${'mt-lab' + (e.k === 'ms' ? ' mt-ms' : '')} style=${ps(e.b, e.d[0], e.d[1])}>${e.t}</span>`; })}</div></div></div>`; };
     // un simple toucher (ou clic) choisit la station la plus proche du doigt, à moins de 24 px ; ailleurs, il ferme la fiche de la station
-    const onTap = (x, y, V) => { let b = null, bd = mob ? 26 : 18; for (const o of PX.current) { const d = Math.hypot(o.b[0] * V.s + V.x - x, o.b[1] * V.s + V.y - y); if (d < bd) { bd = d; b = o; } } if (b) choisir(b.id, false); else if (sel) setSel(null); };
+    const onTap = (x, y, V) => { let b = null, bd = mob ? 26 : 18;
+      // toucher le NOM d'une station la choisit aussi (pas seulement son point)
+      for (const o of PX.current) { const l = o.lab; if (!l) continue; const px = o.b[0] * V.s + V.x + l[0], py = o.b[1] * V.s + V.y + l[1], m = mob ? 6 : 3; if (x >= px - m && x <= px + l[2] + m && y >= py - m && y <= py + l[3] + m) { choisir(o.id, false); return; } }
+      for (const o of PX.current) { const d = Math.hypot(o.b[0] * V.s + V.x - x, o.b[1] * V.s + V.y - y); if (d < bd) { bd = d; b = o; } } if (b) choisir(b.id, false); else if (sel) setSel(null); };
     const choisir = (id, voir) => { setSel(id); if (voir) setVue(2); if (mob) setTimeout(() => { const e = ficheR.current; if (e) { const r = e.getBoundingClientRect(); if (r.top > innerHeight * .62) scrollBy({ top: r.top - innerHeight * .5, behavior: 'smooth' }); } }, 60); };
     // « près de ta ville » : un petit bouton (épingle) avec les outils de zoom, et un bouton dans la fiche
     const versVille = () => { setSel(null); setVue(x => x === 1 ? 0 : 1); };
