@@ -2116,33 +2116,36 @@ const noelTexte = ({ ev, cle, J, loc, esc, top }) => { const N = cle === 'noel',
   const ch = p => html`<b class="pn-n">${p}${NB}%</b>`, fs = p => { const n = Math.round(p * 30 / 100); return html`<b class="pn-n">${n}${NB}${N ? (n > 1 ? 'Noëls blancs' : 'Noël blanc') : 'fois'} sur 30</b>`; };
   const km = d => `${Math.max(5, Math.round(d / 5) * 5)}${NB}km`, court = n => n.length <= 14;
   const QN = N ? 'Noël blanc' : 'Neige au Nouvel An', OU = N ? 'Où neigera-t-il à Noël ?' : 'Où neigera-t-il au Nouvel An ?';
-  if (!loc) return { v: 'premiere', d: html`<strong>${N ? 'Neige à Noël' : 'Neige au Nouvel An'} chez toi ?</strong> Découvre tes chances, commune par commune`, m: html`<strong>${N ? 'Neige à Noël' : 'Neige au Nouvel An'} chez toi ?</strong>`, cta: 'Voir mes chances' };
-  const { n, p, hier } = loc;
+  if (!loc && J !== 'lent') return { v: 'premiere', d: html`<strong>${N ? 'Neige à Noël' : 'Neige au Nouvel An'} chez toi ?</strong> Découvre tes chances, commune par commune`, m: html`<strong>${N ? 'Neige à Noël' : 'Neige au Nouvel An'} chez toi ?</strong>`, cta: 'Voir mes chances' };
+  const { n, p, hier } = loc || { p: 0 };
   if (p >= 15) {
-    if (clim) return { v: 'commune', d: html`<strong>${QN} à ${n} ?</strong> D’habitude, ${fs(p)}`, m: html`<strong>${court(n) ? n : 'Chez toi'} :</strong> ${fs(p)}`, cta: 'Voir mes chances' };
-    if (det) return { v: 'commune', d: html`<strong>Les prévisions détaillées sont tombées :</strong> ${ch(p)} de chances ${N ? 'de Noël blanc' : 'de neige au Nouvel An'} à ${n}`, m: html`<strong>Prévision :</strong> ${ch(p)} à ${court(n) ? n : 'chez toi'}`, cta: 'Voir mes chances' };
-    if (nOk(hier) && p - hier >= 3) return { v: 'hausse', d: html`<strong>${QN} à ${n} :</strong> ${ch(p)} de chances, <b class="pn-h">↑${NB}+${p - hier}</b> depuis hier`, m: html`<strong>${court(n) ? n : 'Chez toi'} :</strong> ${ch(p)} <b class="pn-h">↑${NB}+${p - hier}</b> depuis hier`, cta: 'Voir mes chances' };
+    if (clim) return { v: 'commune', d: html`<strong>${QN} à ${n} ?</strong> D’habitude, ${fs(p)}`, m: N ? html`${fs(p)} <strong>${court(n) ? 'à ' + n : 'chez toi'}</strong>` : html`<strong>Neige au Nouvel An :</strong> ${fs(p)}${court(n) ? ' à ' + n : ''}`, cta: 'Voir mes chances' };
+    if (det) return { v: 'commune', d: html`<strong>Les prévisions détaillées sont tombées :</strong> ${ch(p)} de chances ${N ? 'de Noël blanc' : 'de neige au Nouvel An'} à ${n}`, m: html`<strong>Prévision détaillée :</strong> ${ch(p)} ${court(n) ? 'à ' + n : 'chez toi'}`, cta: 'Voir mes chances' };
+    if (nOk(hier) && p - hier >= 3) return { v: 'hausse', d: html`<strong>${QN} à ${n} :</strong> ${ch(p)} de chances, <b class="pn-h">↑${NB}+${p - hier}</b> depuis hier`, m: html`<strong>${QN} :</strong> ${ch(p)} <b class="pn-h">↑${NB}+${p - hier}</b> depuis hier`, cta: 'Voir mes chances' };
     return { v: 'commune', d: html`<strong>${QN} à ${n} :</strong> ${ch(p)} de chances pour l’instant`, m: html`<strong>${QN} :</strong> ${ch(p)} ${court(n) ? 'à ' + n : 'chez toi'}`, cta: 'Voir mes chances' };
   }
-  if (esc) { const v = clim ? fs(esc.p) : ch(esc.p);
-    return { v: 'evasion', d: html`<strong>${clim ? 'D’habitude, peu' : 'Peu'} de neige ${N ? 'à Noël' : 'au Nouvel An'} à ${n}…</strong> mais ${v} à ${esc.n}, à ${km(esc.d)} à vol d’oiseau`, m: html`${v} à <strong>${esc.n}</strong>, ${km(esc.d)}`, cta: 'Où il neigera' }; }
+  if (esc && loc) { const v = clim ? fs(esc.p) : ch(esc.p);
+    return { v: 'evasion', d: html`<strong>${clim ? 'D’habitude, peu de neige' : 'Peu de chances de neige'} ${N ? 'à Noël' : 'au Nouvel An'} à ${n}…</strong> mais ${v} à ${esc.n}, à ${km(esc.d)} à vol d’oiseau`, m: html`<strong>${N ? 'Noël blanc' : 'Nouvel An'} :</strong> ${v} à ${esc.n}, ${km(esc.d)}`, cta: 'Où il neigera' }; }
   return { v: 'curiosite', d: html`<strong>${OU}</strong> ${top ? html`${clim ? 'D’habitude' : 'Jusqu’à'} ${clim ? fs(top.p) : ch(top.p)} à ${top.n} · ` : ''}les chances commune par commune`, m: html`<strong>${OU}</strong>`, cta: 'Voir la carte' }; };
 const pnSuivi = (quoi, P) => { try { if (window.fbq && CK.etat() !== 'non') window.fbq('trackCustom', quoi, { variante: P.v, etape: P.etape }); } catch (e) {} };
 function usePromoNoel({ c, ville, hash }) {
-  const [J, setJ] = useState(null), [res, setRes] = useState(null), [, maj] = useState(0), saison = noelSaison(), sur = PROMO_SANS.includes(hash);
+  const [J, setJ] = useState(null), [res, setRes] = useState(null), [lent, setLent] = useState(false), fige = useRef(null), [, maj] = useState(0), saison = noelSaison(), sur = PROMO_SANS.includes(hash);
   const cle = noelCle(), ev = J && J.evenements && J.evenements[cle], jour = ev && (ev.jours || []).slice(-1)[0], etape = cle === 'noel' ? (ev && ev.phase === 'detail' ? 'noel-detail' : 'noel') : 'nouvelan';
   const f = mem('promo-noel', null), ferme = !!f && f.e === etape, fermer = () => { keep('promo-noel', { e: etape, t: Date.now() }); maj(x => x + 1); };
   useEffect(() => { if (saison && hash === 'noel' && J && !ferme) fermer(); }, [hash, J, etape]);   // la page est vue : plus besoin de la rappeler pour cette étape
   useEffect(() => { if (!saison || J) return; chargeJS('noel').then(j => j && setJ(j)); }, []);
+  // au plus 5 s d'attente pour la phrase de la commune (la liste des communes, chargée au démarrage, est le plus long) ; sinon « Où neigera-t-il ? », gardée telle quelle (le texte ne change pas sous les yeux)
+  useEffect(() => { fige.current = null; setLent(false); if (!ev) return; const t = setTimeout(() => setLent(true), 5000); return () => clearTimeout(t); }, [J, ville, c && c.id, cle]);
   useEffect(() => { setRes(null); if (!ev) return; let vit = true; const fin = x => vit && setRes(x);
     if (!ville || !c) { fin({ loc: null }); return; }
     index().then(() => { const i = ixc(c), o = i != null && CI[i]; if (!o || o.k !== 'c') return fin({ loc: null });
+      const pe = noelEvasion(o, cle, jour).catch(() => null);   // en même temps (15 Ko) : pas d'attente en chaîne si la commune est sous 15 %
       return noelH(o.dep).then(h => { const x = noelVal(h, cle, o.row, jour); if (!x) return fin({ loc: null }); const loc = { n: o.n, ...x };
-        if (x.p >= 15) return fin({ loc }); return noelEvasion(o, cle, jour).then(esc => fin({ loc, esc }), () => fin({ loc })); }); }).catch(() => fin({ loc: null }));
+        if (x.p >= 15) return fin({ loc }); return pe.then(esc => fin({ loc, esc })); }); }).catch(() => fin({ loc: null }));
     return () => { vit = false; }; }, [J, ville, c && c.id, cle]);
-  if (!saison || !PROMO_ON || sur || ferme || !J || !res) return null;
+  if (!saison || !PROMO_ON || sur || ferme || !J || (!res && !lent && !fige.current)) return null;
   const top = ev && (ev.top_stations || []).find(x => !x.pays && nOk(x.p)), nj = ev ? jVers(ev.date) : null;
-  const t = ev ? noelTexte({ ev, cle, J, loc: res.loc, esc: res.esc, top }) : noelTexte({ cle, loc: null });
+  const t = fige.current || (fige.current = !ev ? noelTexte({ cle, loc: null }) : res ? noelTexte({ ev, cle, J, loc: res.loc, esc: res.esc, top }) : noelTexte({ ev, cle, J: 'lent', loc: null, top }));
   return { ...t, j: nj == null || nj < 0 ? null : nj === 0 ? 'Aujourd’hui' : 'J-' + nj, etape, fermer: () => { pnSuivi('BandeauNoelFerme', { ...t, etape }); fermer(); } };
 }
 const PN_ICO = (s = 18) => SVG_I('sapin', s);   // même icône que dans le menu Suivis

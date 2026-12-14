@@ -1656,3 +1656,4 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:40px}
 .pd-nli{flex:none;width:38px;height:38px;border-radius:10px;background:#22386A;color:#FFD27A;display:flex;align-items:center;justify-content:center}
 .pd-nl b{display:block;color:#fff;font-weight:600;font-size:15px}.pd-nl small{display:block;margin-top:1px;font-size:12.5px;color:#93A0B6;line-height:1.35}
 .pd-nl>svg{flex:none;color:#93A0B6;margin-left:auto}
+.pn-b{animation:pn-in .35s ease-out both;overflow:hidden}@keyframes pn-in{from{height:0;opacity:0}to{height:40px;opacity:1}}
