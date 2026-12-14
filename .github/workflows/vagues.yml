@@ -1,33 +1,42 @@
 name: Vagues
-# Toutes les 6 h : houle et mer du vent (NOAA GFS-Wave, Open-Meteo Marine), cartes, spots et tempêtes → branche vagues (sans historique).
+# Toutes les 6 h : houle et mer du vent (NOAA GFS-Wave) sur les côtes de la francophonie, cartes, spots et tempêtes → branche vagues (sans historique).
 # Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 7 h.
+# Essai sans toucher au site : lancé depuis une autre branche que main (gh workflow run vagues.yml --ref <branche> -f code=<branche du code>),
+# le calcul prend le code de « code » et publie sur la branche essai-vagues-<branche>, jamais sur « vagues » (il repart du cache de « vagues »).
 on:
   workflow_dispatch:
+    inputs:
+      code:
+        description: 'Branche du code (outils/vagues.py) pour un essai lancé hors de main ; depuis main, toujours essai'
+        default: 'essai'
   schedule:
     - cron: '41 5,11,17,23 * * *'
 permissions:
   contents: write
 concurrency:
-  group: vagues
+  group: vagues-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   vagues:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      CIBLE: ${{ github.ref_name == 'main' && 'vagues' || format('essai-vagues-{0}', github.ref_name) }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: essai }
+        with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'essai' }}" }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy pillow requests global-land-mask eccodes eccodeslib
       - name: Reprendre la branche vagues (historique, normales, titres)
         run: |
           mkdir -p sortie_vagues && (git fetch -q --depth 1 origin vagues && git archive FETCH_HEAD | tar -x -C sortie_vagues) || echo "première fois, pas encore de branche vagues"
+          find sortie_vagues -maxdepth 1 -type f -delete   # seul le cache est repris ; les cartes et fichiers du jour sont refaits
       - run: python outils/vagues.py 2>&1 | tee journal_vagues.txt; exit ${PIPESTATUS[0]}
         shell: bash
-      - name: Publier sur la branche vagues
+      - name: Publier sur la branche vagues (ou essai-vagues-<branche> pour un essai)
         run: |
           cp journal_vagues.txt sortie_vagues/journal.txt
-          cd sortie_vagues && git init -q -b vagues && git add -A
+          cd sortie_vagues && git init -q -b "$CIBLE" && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Vagues $(date -u +%FT%H:%MZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vagues:vagues
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$CIBLE:$CIBLE"
