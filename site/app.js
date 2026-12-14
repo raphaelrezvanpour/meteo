@@ -1695,7 +1695,7 @@ const opq7 = o => o.rq == null || o.rq >= 70 ? 1 : o.rq >= 40 ? .62 : .38;   // 
 const Iso7 = ({ o, z }) => { const r = iso7(o, z);
   return html`<span title=${r.inc ? 'Iso 0 incertain : les modèles ne s’accordent pas' : undefined}>${r.v == null ? '–' : r.v < 50 ? 'sol' : NBm(Math.round(r.v / 50) * 50)}</span>`; };   // en mètres (unité dans l'intitulé de la ligne)
 const Tab7 = ({ L, nu, z, tr, k, al }) => { const N = L.length, hu = L.some(o => o.hu != null), [lo, hi] = tr, F = t => cl((hi - t) / (hi - lo), 0, 1);
-  const nt = L.map(o => o.h < nu[0] || o.h >= nu[1]), rs = L.some(o => o.f != null && o.t - o.f >= 2), pc = L.some(o => rq7(o) != null), sec = !L.some(o => o.R >= .2) && !pc;
+  const nt = L.map(o => o.h < nu[0] || o.h >= nu[1]), rs = L.some(o => o.f != null && o.t - o.f >= 3), pc = L.some(o => rq7(o) != null), sec = !L.some(o => o.R >= .2) && !pc;
   const C = (i, x, cl = '') => html`<span role="cell" class=${'t7c' + (nt[i] ? ' t7nu' : '') + cl}>${x}</span>`, R = (cl, h, x, st) => html`<div role="row" class=${'t7fl ' + cl} style=${st}><span role="rowheader" class="t7lb">${h}</span>${x}</div>`;
   const pts = L.map((o, i) => [(i + .5) * 100, F(o.t) * 100]), d = curve(pts), g = 't7g' + k;
   // dégradé de gauche à droite, à la couleur de chaque point (un dégradé vertical « userSpaceOnUse » se dérègle dans Chrome avec un trait d'épaisseur constante)
@@ -1703,7 +1703,7 @@ const Tab7 = ({ L, nu, z, tr, k, al }) => { const N = L.length, hu = L.some(o =>
   return html`<div class="t7fr" role="table" aria-label=${al} style=${`--n:${N}`}>
     ${R('t7fh', html`<span class="vh">Heure</span>`, L.map((o, i) => html`<span role="columnheader" class=${'t7c' + (nt[i] ? ' t7nu' : '')}>${o.h}${NB}h</span>`))}
     ${R('t7fi', html`<span class="vh">Temps</span>`, L.map((o, i) => { const n = JN7(o.im, nt[i]); return C(i, html`<${Ic} n=${n} s=${40} a=${CIEL[n] || ''} v=${o.gu >= VF}/>`); }))}
-    ${R('t7ft' + (rs ? ' rs' : ''), html`<span><span class="vh">Température en </span>°C</span>`, html`${L.map((o, i) => html`<span role="cell" class=${'t7c' + (nt[i] ? ' t7nu' : '')}><span class="t7tp" style=${`--f:${F(o.t).toFixed(3)}`}><b>${fr(o.t)}°</b><i style=${`background:${ech7(ECF, o.t)}`}/></span>${o.f != null && o.t - o.f >= 2 && html`<small class="t7rs">ress. ${fr(o.f)}°</small>`}</span>`)}
+    ${R('t7ft' + (rs ? ' rs' : ''), html`<span><span class="vh">Température en </span>°C</span>`, html`${L.map((o, i) => html`<span role="cell" class=${'t7c' + (nt[i] ? ' t7nu' : '')}><span class="t7tp" style=${`--f:${F(o.t).toFixed(3)}`}><b>${fr(o.t)}°</b><i style=${`background:${ech7(ECF, o.t)}`}/></span>${o.f != null && o.t - o.f >= 3 && html`<small class="t7rs">ress. ${fr(o.f)}°</small>`}</span>`)}
       <span class="t7cz" aria-hidden="true">${N > 1 && html`<svg class="t7ca" viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><defs>${gr}</defs><path d=${d + `L${pts[N - 1][0]} 100L${pts[0][0]} 100Z`} fill=${`url(#${g})`} fill-opacity=".16"/></svg>
         <svg viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><path d=${d} fill="none" stroke=${`url(#${g})`} stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}</span>`)}
     ${R('t7fp' + (pc ? ' pc' : '') + (sec ? ' sec' : ''), html`Pluie${!sec && html`<small>${L.some(o => o.ne) ? 'mm, cm' : 'mm'}</small>`}`, html`${L.map((o, i) => { const q = rq7(o), [cb, ct] = PLF(o), y = o.R >= .2, iv = o.R / Math.max(1, o.st);
