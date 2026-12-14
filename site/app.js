@@ -1774,36 +1774,46 @@ const EMB = { html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris
   charge: nom => chargeSuivi(nom, true),   // relu à l'ouverture de la page, et partagé avec les nouvelles de l'accueil et de la page ville
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f };
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
-/* ---------- accord pour les cookies (recommandations de la CNIL) ----------
-   Seul le chargeur de embelliemeteo.com (dépôt embellie, public/app/index.html) a un traceur : il définit window.EMB_PIXEL = { charge(), retire() }
-   et ne charge RIEN de lui-même. Ailleurs (GitHub Pages, embellie.lovable.app…) EMB_PIXEL n'existe pas : ni bandeau, ni lien « Gérer les cookies ».
-   Le choix (« oui » ou « non ») est gardé 6 mois sur l'appareil puis redemandé ; « oui » -> EMB_PIXEL.charge() (au clic, puis à chaque visite),
-   « non » ou pas de choix -> rien n'est chargé (et retire() coupe le traceur et efface ses cookies si l'accord est retiré).
+/* ---------- bandeau cookies (choix de Raph, comme sur Bande de rêveurs : traceur actif dès l'arrivée, refus possible) ----------
+   Seul le chargeur de embelliemeteo.com (dépôt embellie, public/app/index.html) a un traceur : il charge le pixel Meta dès l'arrivée, SAUF si un refus
+   encore valable est gardé sous la clé « embellie-cookies » (même clé et même durée ici et dans le chargeur), et définit window.EMB_PIXEL = { charge(), retire() }.
+   Ailleurs (GitHub Pages, embellie.lovable.app…) EMB_PIXEL n'existe pas : ni bandeau, ni lien « Gérer les cookies ».
+   Choix gardé 6 mois puis redemandé : « non » -> EMB_PIXEL.retire() (plus aucun envoi, cookies _fbp/_fbc effacés, rien aux visites suivantes) ;
+   « oui » -> le traceur reste (ou revient) ; ✕ -> le bandeau se ferme pour cette visite et le traceur reste actif.
    window.EMB_CONSENT { etat(), accepte(), refuse(), ouvre() } : la même chose depuis la console ou un autre script. */
 const CK_CLE = 'embellie-cookies', CK_DUREE = 182 * 864e5, CK_FN = new Set();
 const ckLu = () => { try { const o = JSON.parse(localStorage.getItem(CK_CLE)); return o && (o.v === 'oui' || o.v === 'non') && Date.now() - o.t < CK_DUREE ? o : null; } catch { return null; } };
 const CK = { pixel: () => !!(window.EMB_PIXEL && typeof window.EMB_PIXEL.charge === 'function'), etat: () => (ckLu() || {}).v || '', ouvert: false,
   dit: () => CK_FN.forEach(f => f()),
-  applique() { const P = window.EMB_PIXEL; if (!P) return; try { if (CK.etat() === 'oui') P.charge(); else if (P.retire) P.retire(); } catch (e) {} },
+  applique() { const P = window.EMB_PIXEL; if (!P) return; try { if (CK.etat() === 'non') { if (P.retire) P.retire(); } else P.charge(); } catch (e) {} },
   choisit(v) { try { localStorage.setItem(CK_CLE, JSON.stringify({ v, t: Date.now() })); } catch {} CK.ouvert = false; CK.applique(); CK.dit(); },
-  ouvre() { CK.ouvert = true; CK.dit(); }, ferme() { CK.ouvert = false; CK.dit(); } };
+  ouvre() { CK.ouvert = true; CK.dit(); }, ferme() { CK.ouvert = false; try { sessionStorage.setItem(CK_CLE + '-vu', '1'); } catch {} CK.dit(); },
+  vu() { try { return !!sessionStorage.getItem(CK_CLE + '-vu'); } catch { return false; } } };
 window.EMB_CONSENT = { etat: () => CK.etat() || null, accepte: () => CK.choisit('oui'), refuse: () => CK.choisit('non'), ouvre: () => CK.ouvre() };
-CK.applique();   // au démarrage : accord encore valable -> le traceur se charge ; sinon, rien
+CK.applique();   // au démarrage : refus encore valable -> le traceur reste coupé ; sinon il est (déjà) chargé par le chargeur
 const useCk = () => { const [, maj] = useState(0); useEffect(() => { const f = () => maj(x => x + 1); CK_FN.add(f); return () => CK_FN.delete(f); }, []); };
 const CkLien = ({ cls = 'ck-l' }) => CK.pixel() && html`<button type="button" class=${cls} onClick=${() => CK.ouvre()}>Gérer les cookies</button>`;
-// carte en bas de page (au-dessus de la barre de navigation sur mobile) : ne bloque pas le site ; « Tout refuser » et « Tout accepter » à égalité
+// petit cookie posé sur un nuage, comme le soleil du logo (couleurs du logo)
+const CK_ILL = html`<svg class="ck-i" aria-hidden="true" viewBox="0 0 64 56" width="64" height="56"><g class="ck-ray" stroke="#F5A400" stroke-width="3" stroke-linecap="round"><path d="M36 3v5M53 10l-3.500 3.500M60 26h-5M19 10l3.500 3.500M12 26h5"/></g>
+  <circle cx="36" cy="28" r="17" fill="#F5B83C"/><circle cx="36" cy="28" r="17" fill="none" stroke="#E09A12" stroke-width="2"/><g fill="#7A4A12"><circle cx="29" cy="21" r="2.600"/><circle cx="41" cy="19" r="2.200"/><circle cx="44" cy="30" r="2.600"/><circle cx="33" cy="31" r="2.200"/></g>
+  <path d="M8 52h38a9 9 0 0 0 0-18 12 12 0 0 0-22.500-4A9.500 9.500 0 0 0 8 52z" fill="#fff" stroke="#C9D5E3" stroke-width="2" stroke-linejoin="round"/></svg>`;
+/* carte en bas de page (au-dessus de la barre de navigation sur mobile) : ne bloque pas le site ; « Tout refuser » et « Tout accepter » identiques.
+   Trois styles à comparer : ?ck=A (cookie-soleil sur carte blanche, par défaut), ?ck=B (ciel de nuit), ?ck=C (barre compacte) */
+const CK_V = { A: 'A', B: 'B', C: 'C' }[(QS.get('ck') || '').toUpperCase()] || 'A';
+const CK_TXT = 'Nous utilisons un traceur de Meta pour mesurer l’efficacité de nos pubs Facebook et Instagram : il est actif dès ton arrivée, dépose un cookie et signale ta visite à Meta. Tu peux le refuser : il s’arrête aussitôt et ses cookies sont effacés.';
 function Cookies() {
   useCk(); const r = useRef(null);
-  const lu = ckLu(), vis = CK.pixel() && (CK.ouvert || !lu);
+  const lu = ckLu(), vis = CK.pixel() && (CK.ouvert || (!lu && !CK.vu()));
   useEffect(() => { if (vis && CK.ouvert && r.current) r.current.focus(); }, [vis]);
   if (!vis) return null;
   const quand = lu && new Date(lu.t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-  return html`<section class="ck" ref=${r} tabindex="-1" aria-labelledby="ck-t" aria-describedby="ck-d">
-    <div class="ck-h"><h2 id="ck-t">Cookies et publicité</h2>${lu && html`<button type="button" class="ck-x" aria-label="Fermer sans changer mon choix" onClick=${() => CK.ferme()}>✕</button>`}</div>
-    <p id="ck-d">Nous utilisons un traceur de Meta (Facebook, Instagram) pour mesurer l’efficacité de nos publicités. Si tu l’acceptes, il dépose un cookie et transmet à Meta ta visite sur Embellie. Si tu refuses, rien n’est chargé et le site marche pareil.</p>
-    ${lu && html`<p class="ck-e">Ton choix actuel : <b>${lu.v === 'oui' ? 'accepté' : 'refusé'}</b>, le ${quand}.</p>`}
-    <div class="ck-b"><button type="button" onClick=${() => CK.choisit('non')}>Tout refuser</button><button type="button" onClick=${() => CK.choisit('oui')}>Tout accepter</button></div>
-    <a class="ck-p" href="#confidentialite">En savoir plus</a></section>`;
+  const titre = CK_V === 'B' ? 'Un cookie sous les étoiles ?' : 'Un petit cookie avec ta météo ?';
+  const x = html`<button type="button" class="ck-x" aria-label=${lu ? 'Fermer sans changer mon choix' : 'Fermer (le traceur reste actif)'} onClick=${() => CK.ferme()}>✕</button>`;
+  const btn = html`<div class="ck-b"><button type="button" onClick=${() => CK.choisit('non')}>Tout refuser</button><button type="button" onClick=${() => CK.choisit('oui')}>Tout accepter</button></div>`;
+  const plus = html`<a class="ck-p" href="#confidentialite">En savoir plus</a>`, etat = lu && html`<p class="ck-e">Ton choix actuel : <b>${lu.v === 'oui' ? 'accepté' : 'refusé'}</b>, le ${quand}.</p>`;
+  return html`<section class=${'ck ck-' + CK_V} ref=${r} tabindex="-1" aria-labelledby="ck-t" aria-describedby="ck-d">${x}
+    <div class="ck-h">${CK_ILL}<h2 id="ck-t">${titre}</h2></div>
+    <div class="ck-c"><p id="ck-d">${CK_TXT}</p>${etat}${CK_V === 'C' && plus}</div>${btn}${CK_V !== 'C' && plus}</section>`;
 }
 /* ---------- pied de page et pages légales (mentions légales, sources et crédits, confidentialité) ---------- */
 const CONTACT = 'raphael@encelademediagroup.com';   // adresse de contact d'Embellie : à changer ici seulement
@@ -1831,11 +1841,11 @@ const JurS = ({ t, p }) => { const out = [], li = []; const vide = () => { if (l
 const MAIL = html`<a href=${'mailto:' + CONTACT}>${CONTACT}</a>`;
 const JUR = {
   mentions: () => [
-    ['Éditeur', ['Conformément aux articles 6-III et 19 de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l’économie numérique, Embellie (raphaelrezvanpour.github.io/meteo et embellie.lovable.app) est édité par :',
+    ['Éditeur', ['Conformément aux articles 6-III et 19 de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l’économie numérique, Embellie (embelliemeteo.com, ainsi que raphaelrezvanpour.github.io/meteo et embellie.lovable.app) est édité par :',
       'Happy Tribe, siège social : 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France. SIREN : 827 959 115. TVA intracommunautaire : FR06827959115.', 'Directeur de la publication : Raphaël Rezvanpour.']],
     ['Contact', [html`Par e-mail : ${MAIL}, ou par courrier à l’adresse du siège (${SIEGE}).`, html`Pour signaler un contenu ou une activité illicite : la même adresse e-mail, ou un courrier recommandé avec accusé de réception à l’adresse du siège.`]],
     ['Hébergement', ['Le site est servi par GitHub Pages, service de GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis (github.com).',
-      'Il est aussi servi à l’adresse embellie.lovable.app par Lovable Labs Incorporated, 1 Lincoln St, Boston, MA 02111, États-Unis (lovable.dev). Représentant dans l’Union européenne : Lovable Labs AB, Regeringsgatan 25, 111 53 Stockholm, Suède.']],
+      'Il est aussi servi aux adresses embelliemeteo.com et embellie.lovable.app par Lovable Labs Incorporated, 1 Lincoln St, Boston, MA 02111, États-Unis (lovable.dev). Représentant dans l’Union européenne : Lovable Labs AB, Regeringsgatan 25, 111 53 Stockholm, Suède.']],
     ['Prévisions et responsabilité', [html`Les prévisions d’Embellie sont calculées automatiquement à partir des données publiques de Météo-France et d’autres services météorologiques (voir <a href="#sources">Sources et crédits</a>). Elles sont données à titre indicatif et peuvent se tromper. En cas de phénomène dangereux, seules font foi la <a href="https://vigilance.meteofrance.fr" target="_blank" rel="noopener">vigilance de Météo-France</a> et les consignes des autorités.`,
       'Happy Tribe ne peut être tenu responsable d’une décision prise sur la seule foi de ces prévisions.']],
     ['Accessibilité', ['Le site est accessible 24 h sur 24, 7 jours sur 7, sauf interruption, programmée ou non, pour maintenance ou en cas de force majeure. Happy Tribe fait son maximum pour rétablir l’accès et ne peut être tenu responsable d’une indisponibilité, ni d’un retard dans la mise à jour des données.']],
@@ -1875,15 +1885,16 @@ const JUR = {
       ['•', 'Polices Geist, Fraunces, Poppins et Outfit (SIL Open Font License), servies par Google Fonts. Site construit avec Preact et htm (licence MIT).']]]],
   confidentialite: () => [
     ['En bref', ['Embellie n’a pas de compte ni d’inscription et n’affiche pas de publicité. Tes réglages restent sur ton appareil.',
-      'Sur embelliemeteo.com seulement, et seulement si tu l’acceptes, un traceur de Meta (le « pixel » de Facebook et Instagram) mesure les visites venues de nos publicités. Sans ton accord, aucun cookie ni traceur n’est déposé et rien n’est envoyé à Meta. Embellie n’utilise aucun autre cookie ni outil de mesure d’audience.',
-      html`${CK.pixel() ? html`Ton choix actuel : <b>${{ oui: 'accepté', non: 'refusé' }[CK.etat()] || 'pas encore fait'}</b>. <${CkLien} cls="jur-ck"/>` : 'À l’adresse où tu lis cette page, ce traceur n’est pas utilisé.'}`]],
-    ['Le traceur de Meta (avec ton accord)', [
+      'Sur embelliemeteo.com seulement, un traceur de Meta (le « pixel » de Facebook et Instagram) est chargé dès ton arrivée pour mesurer les visites venues de nos publicités. Tu peux le refuser à tout moment : il s’arrête aussitôt, ses cookies sont effacés et il n’est plus chargé à tes visites suivantes. Embellie n’utilise aucun autre cookie ni outil de mesure d’audience.',
+      html`${CK.pixel() ? html`Ton choix actuel : <b>${{ oui: 'accepté', non: 'refusé (traceur coupé)' }[CK.etat()] || 'pas de refus (traceur actif)'}</b>. <${CkLien} cls="jur-ck"/>` : 'À l’adresse où tu lis cette page, ce traceur n’est pas utilisé.'}`]],
+    ['Le traceur de Meta (embelliemeteo.com)', [
       ['•', html`<b>Qui le reçoit</b> : Meta Platforms Ireland Limited, Merrion Road, Dublin 4, D04 X2K5, Irlande. Happy Tribe et Meta sont responsables conjoints de la collecte et de la transmission de ces données ; Meta les traite ensuite sous sa propre responsabilité (${LK('https://www.facebook.com/privacy/policy/', 'politique de confidentialité de Meta')}).`],
       ['•', html`<b>Pourquoi</b> : savoir combien de personnes arrivent sur Embellie depuis nos publicités sur Facebook et Instagram et ce qu’elles y consultent, pour mesurer l’efficacité de ces publicités et les améliorer.`],
+      ['•', html`<b>Quand</b> : dès ton arrivée sur embelliemeteo.com, avant même ton choix dans le bandeau. « Tout accepter » ou fermer le bandeau le laisse actif ; « Tout refuser » l’arrête.`],
       ['•', html`<b>Ce qui est transmis</b> : l’adresse de la page vue, le nom d’une commune quand tu la choisis dans la recherche, le fait d’ouvrir la carte ou le détail d’un jour (ou de rester 30 secondes sur le site), avec ton adresse IP, des informations techniques sur ton navigateur et l’identifiant du cookie. Si tu es connecté à Facebook ou Instagram dans ce navigateur, Meta peut relier ces informations à ton compte. Ni ta position précise ni tes réglages ne sont transmis.`],
       ['•', html`<b>Cookies déposés sur embelliemeteo.com</b> : _fbp (identifiant de ton navigateur, 3 mois) et, si tu arrives en cliquant sur une de nos publicités, _fbc (identifiant de ce clic, 3 mois). Meta peut aussi lire ses propres cookies, déposés sur ses sites.`],
-      ['•', html`<b>Base légale</b> : ton consentement (article 82 de la loi Informatique et Libertés et article 6.1.a du RGPD). Refuser ne change rien au site.`],
-      ['•', html`<b>Ton choix</b>, accepter ou refuser, est gardé 6 mois sur ton appareil, puis redemandé. Tu peux le changer à tout moment avec « Gérer les cookies », en bas de chaque page de embelliemeteo.com et en haut de celle-ci. Si tu retires ton accord, le traceur cesse aussitôt d’envoyer des données et ses cookies sont effacés.`],
+      ['•', html`<b>Ton refus</b> : avec « Tout refuser » (dans le bandeau ou avec « Gérer les cookies », en bas de chaque page de embelliemeteo.com et en haut de celle-ci), le traceur cesse aussitôt d’envoyer des données, ses cookies _fbp et _fbc sont effacés et il n’est plus chargé à tes visites suivantes. Les données envoyées avant ton refus restent chez Meta, selon sa politique. Refuser ne change rien au site.`],
+      ['•', html`<b>Ton choix</b>, accepter ou refuser, est gardé 6 mois sur ton appareil, puis redemandé. Si tu effaces les données du site dans ton navigateur, ton refus est oublié aussi et le traceur se charge de nouveau.`],
       ['•', html`<b>Transferts hors de l’Union européenne</b> : Meta peut transférer ces données aux États-Unis. Ces transferts reposent sur le cadre de protection des données UE–États-Unis (Data Privacy Framework), auquel Meta Platforms, Inc. adhère, et sur des clauses contractuelles types de la Commission européenne.`],
       ['•', html`<b>Conservation</b> : Meta conserve ces données selon sa propre politique. Tu peux aussi régler l’usage que Meta en fait dans les paramètres publicitaires de ton compte Facebook ou Instagram.`]]],
     ['Ce qui reste sur ton appareil', ['Le site enregistre dans la mémoire de ton navigateur (stockage local) : la dernière ville choisie ou consultée (c’est elle qui s’ouvre à ta visite suivante), les villes suivies, la couche de carte, les réglages des alertes et des cartes des modèles, les dernières communes consultées et, sur embelliemeteo.com, ton choix pour les cookies. Ces informations ne sont pas envoyées à Embellie. Elles servent seulement à retrouver tes réglages ; tu peux les effacer en supprimant les données du site dans ton navigateur.',
@@ -1893,7 +1904,7 @@ const JUR = {
     ['Services contactés par ton navigateur', ['Comme pour toute page web, ces services reçoivent ton adresse IP pour te servir leurs fichiers :',
       '• les hébergeurs du site, GitHub Pages (GitHub, Inc.) et Lovable (Lovable Labs), qui peuvent garder des journaux techniques ;',
       '• Google Fonts (Google), pour les polices de caractères ;', '• Unsplash, pour les photos ;', '• GeoJS, pour la position approximative de la première visite ;',
-      '• Meta (connect.facebook.net et facebook.com), seulement sur embelliemeteo.com et seulement si tu as accepté le traceur.']],
+      '• Meta (connect.facebook.net et facebook.com), seulement sur embelliemeteo.com, dès ton arrivée, sauf si tu as refusé le traceur.']],
     ['Tes droits', [html`Responsable : Happy Tribe (voir les <a href="#mentions">mentions légales</a>). Pour toute question sur tes données ou pour exercer tes droits : ${MAIL}, ou par courrier à l’adresse du siège. Pour les données reçues par Meta, tu peux aussi t’adresser à Meta (${LK('https://www.facebook.com/privacy/policy/', 'facebook.com/privacy')}). Tu peux adresser une réclamation à la CNIL (${LK('https://www.cnil.fr', 'cnil.fr')}).`]]]
 };
 const JUR_MAJ = { confidentialite: '14 décembre 2026' };
