@@ -314,10 +314,10 @@
 
     // ---------- titre, réponse en une ligne, boutons des régions
     const pjd = paris(now), titreT = html`<div class="ma3-ti"><h1>Marées</h1><p>${mob ? `${pjd.j.slice(0, 3)}. ${pjd.d === 1 ? '1er' : pjd.d} ${MC[+oj.slice(5, 7) - 1]}` : `Horaires et coefficients dans les ports de la francophonie · ${jour(oj)} ${oj.slice(0, 4)}`}</p></div>`;
-    const pmV = Pv ? proch(Pv.pm, now) : null;
+    const pmV = Pv ? proch((det[Pv.id] || Pv).pm, now) : null;
     const rep1 = err ? 'Horaires des marées : données indisponibles'
       : !J ? 'Chargement…'
-      : Pv && dv <= 50 ? (Pv.faible ? `${mob ? '' : 'Près de chez toi, à '}${court(Pv.nom)} : marée très faible` : `${mob ? '' : 'Près de chez toi, à '}${court(Pv.nom)} : pleine mer ${pmV ? `${pmV.h.slice(0, 10) === dateTz(now, Pv.tz) ? '' : 'demain '}${mob ? '' : 'à '}${hh(pmV.h)}${mob ? '' : ` (${m1(pmV.z)})`}${Pv.coef && ok(pmV.coef) ? ` · coef. ${pmV.coef}` : ''}` : '—'}`)
+      : Pv && dv <= 50 ? (Pv.faible ? `${mob ? '' : 'Près de chez toi, à '}${court(Pv.nom)} : marée très faible` : `${mob ? '' : 'Près de chez toi, à '}${court(Pv.nom)} : ${pmV ? `pleine mer ${pmV.h.slice(0, 10) === dateTz(now, Pv.tz) ? '' : 'demain '}${mob ? '' : 'à '}${hh(pmV.h)}${mob ? '' : ` (${m1(pmV.z)})`}${Pv.coef && ok(pmV.coef) ? ` · coef. ${pmV.coef}` : ''}` : 'horaires dans la fiche'}`)
       : Pv ? (mob ? `Port le plus proche : ${court(Pv.nom)}, à ${dv}${NB}km` : `${nomV} est à ${dv}${NB}km de la mer · port le plus proche : ${court(Pv.nom)}`)
       : J.titre || 'Marées du jour';
     const pill = err ? { n: 1, t: 'Nouvel essai dans quelques minutes' } : retard ? { n: 1, t: `Calcul du ${jour(J.date)} : mise à jour en retard` } : g0 && J && !(J.titre || '').startsWith('Grande') && !(J.titre || '').startsWith('Très') ? { n: g0.c >= 110 ? 2 : 1, t: `${g0.tres_grande ? 'Très grande' : 'Grande'} marée ${g0.quand} · coef. ${g0.c}` } : null;
