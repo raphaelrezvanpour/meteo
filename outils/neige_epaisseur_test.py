@@ -157,6 +157,17 @@ for u in ('https://opendata.dwd.de/', 'https://opendata.dwd.de/weather/', 'https
     try:
         r = S.get(u, timeout=60); log('DWD', u, r.status_code, sorted(set(re.findall(r'href="([^"]+)"', r.text)))[:40] if r.status_code == 200 else r.text[:200])
     except Exception as e: log('DWD', u, repr(e)[:150])
+def liste(u):
+    try:
+        r = S.get(u, timeout=60); return sorted(set(re.findall(r'href="([^"]+)"', r.text)) - {'../'}) if r.status_code == 200 else None
+    except Exception: return None
+for u0 in ('https://opendata.dwd.de/weather/nwp/v1/', 'https://opendata.dwd.de/weather/nwp/snow4/'):
+    L1 = liste(u0) or []; log('DWD', u0, L1[:30])
+    for a in L1[:12]:
+        if not a.endswith('/'): continue
+        L2 = liste(u0 + a) or []; log('DWD', u0 + a, L2[:30])
+        for b in [x for x in L2 if x.endswith('/') and re.search(r'icon|eu|d2|grib|snow|\d', x, re.I)][:4]:
+            L3 = liste(u0 + a + b) or []; log('DWD', u0 + a + b, L3[:40])
 d0 = dt.datetime.utcnow() - dt.timedelta(hours=8); d0 = d0.replace(hour=d0.hour // 6 * 6)
 for u in (f'https://opendata.dwd.de/weather/nwp/icon-eu/grib/{d0:%H}/h_snow/icon-eu_europe_regular-lat-lon_single-level_{d0:%Y%m%d%H}_000_H_SNOW.grib2.bz2',):
     try: r = S.head(u, timeout=60); log('DWD fichier direct', u, r.status_code)
