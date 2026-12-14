@@ -1,6 +1,7 @@
-// page de suivi « Pollens » (#pollens), données de la branche pollens : d/pollens/jour.json et ses cartes
+// page de suivi « Pollens » (#pollens), données de la branche pollens : d/pollens/jour.json, d/pollens/grille.json (ville choisie) et les cartes de l'Europe
+// disposition B (comme Cyclones) : grande carte de l'Europe qu'on déplace et qu'on zoome, titre et réponse en une ligne posés dessus, fiche « chez toi » à droite (tiroir sur mobile)
 (window.EMB_PAGES = window.EMB_PAGES || {}).pollens = E => {
-  const { html, useState, useEffect, useRef, NB, fr, paris, useMob, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StComp } = E;
+  const { html, useState, useEffect, NB, paris, useMob, StChiffres, StBloc, StTab, StComp } = E;
   // <kit p3> petit kit mobile commun aux pages pollens, cyclones, séismes, crues (même code dans les quatre fichiers)
   const xk = (() => {
     const { html, useState, useEffect } = E;
@@ -57,13 +58,88 @@
   const ent = v => ok(v) ? Math.round(+v).toLocaleString('fr-FR') : '—';
   const useW = xk.useW;
   const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'], JS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
+  const MOISL = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const JOURSL = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   const ALL = { fort: '#E0703A', moyen: '#E8B84A', faible: '#9CC27A' }, ALLT = { fort: 'très allergisant', moyen: 'assez allergisant', faible: 'peu allergisant' };
-  const OU = s => String(s || '').replace(/^surtout /, '').replace('au nord de la Loire et dans l’Est', 'Nord et Est').replace('dans la vallée du Rhône et le Centre', 'Rhône, Centre').replace(/^(dans le|autour de la) /, '').replace(/^Méditerranée$/, 'Méditerranée');
-  const CSS = `.pl-lg{display:flex;gap:1px}.pl-lg span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px}.pl-lg i{display:block;width:44px;height:8px}
-.pl-cl{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:#5B6680;margin-bottom:6px}.pl-cl span{display:flex;align-items:center;gap:6px}.pl-cl i{display:block;width:18px;height:9px;border-radius:3px}.pl-cl .pl-pic{width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #5B6680}
-.pl-vide{font-size:11.5px;color:#FFC07A;max-width:240px}.pl-cal{width:100%;overflow:hidden}.pl-cal svg{display:block}.pl-ty{font-weight:400;color:#5B6680}.pl-moreb{margin-top:10px;border:1px solid #E6E2DA;background:#fff;border-radius:8px;padding:7px 12px;font:600 13px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}
-@media (max-width:899px){.pl-lg{flex-wrap:wrap;gap:2px}.pl-lg span{font-size:12px}.pl-lg i{width:40px}.pl-tw .st-tab{min-width:640px}.pl-tw .st-tab th,.pl-tw .st-tab td{padding-right:8px}}`;
+  const OU = s => String(s || '').replace(/^surtout /, '').replace(/^(dans le|autour de la) /, '').replace('dans le nord, l’est et en montagne', 'Nord, Est, montagne').replace('vallée du Rhône, nord de l’Italie, Europe centrale', 'Rhône, Italie du Nord, Europe centrale');
+  const ORDRE_P = ['graminees', 'bouleau', 'ambroisie', 'olivier', 'aulne', 'armoise'];   // les plus allergisantes d'abord
+  const M1 = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+  const isoParis = ms => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  const jourD = iso => new Date(Date.parse(iso + 'T12:00:00Z'));
+  const dateC = iso => { const d = jourD(iso); return `${d.getUTCDate() === 1 ? '1er' : d.getUTCDate()} ${MOIS[d.getUTCMonth()]}`; };
+  const dateL = iso => { const d = jourD(iso); return `${JOURSL[d.getUTCDay()]} ${d.getUTCDate() === 1 ? '1er' : d.getUTCDate()} ${MOISL[d.getUTCMonth()]}`; };
+  const dkm = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+  // niveau d'une valeur (grains/m³, moyenne de la journée) d'après les seuils de la plante : 0 nul … 4 très élevé ; null si pas de valeur
+  const niveauDe = (v, s) => !ok(v) || !s ? null : v < s[0] ? 0 : 1 + s.slice(1).filter(x => v >= x).length;
+  // valeurs à la ville choisie : moyenne des points de grille les plus proches (pondérée par la distance) ; null si aucun point à moins de 60 km (mer, hors de la zone du modèle)
+  const auPoint = (G, PL, la, lo) => {
+    const P = G.pts || [], d = P.map((p, i) => [dkm(la, lo, p[0], p[1]), i]).filter(x => x[0] < 95).sort((a, b) => a[0] - b[0]).slice(0, 4);
+    if (!d.length || d[0][0] > 60) return null;
+    const pl = {};
+    Object.keys(PL).forEach(k => { const jours = (G.plantes || {})[k] || [], s = PL[k].seuils;
+      const vj = jours.map(arr => { if (!arr) return null; let sw = 0, sv = 0; d.forEach(([km, i]) => { const v = arr[i]; if (ok(v)) { const w = 1 / Math.max(1, km) ** 2; sw += w; sv += w * v; } }); return sw ? sv / sw : null; });
+      pl[k] = { vj, j: vj.map(v => niveauDe(v, s)) }; });
+    return { plantes: pl, km: d[0][0] };
+  };
+  const REP = 'emb-pollens-reperes';   // repères affichés sur la carte (choix mémorisé)
+  const repLu = () => { try { return localStorage.getItem(REP) !== '0'; } catch (e) { return true; } };
+  const repEcrit = v => { try { localStorage.setItem(REP, v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+
+  const CSS = `.pl-cl{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:#5B6680;margin-bottom:6px}.pl-cl span{display:flex;align-items:center;gap:6px}.pl-cl i{display:block;width:18px;height:9px;border-radius:3px}.pl-cl .pl-pic{width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #5B6680}
+.pl-cal{width:100%;overflow:hidden}.pl-cal svg{display:block}.pl-moreb{margin-top:10px;border:1px solid #E6E2DA;background:#fff;border-radius:8px;padding:7px 12px;font:600 13px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}
+.po-mu{color:#5B6680;font-weight:400}.po-nd{color:#8A93A6;font-weight:600;padding:0 6px}
+.po-jt{display:grid;gap:6px 6px;align-items:center;font-size:13.5px}.po-jt em{font-style:normal;font-size:12px;color:#5B6680;white-space:nowrap}.po-jt b{font-weight:600;color:#13224A;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.po-jt .st-niv{font-size:12px;padding:2px 7px;white-space:nowrap}
+.po3-mk.po3-ma i{width:16px;height:16px;border:3px solid #FFD45A;box-shadow:0 0 0 2px rgba(14,26,51,.75)}.po3-mk.po3-ma>span{background:#FFD45A;color:#13224A}
+.po3-dj{margin-left:8px}.po3-dj .po3-sw button{height:36px}
+.po3-un.po3-unl{white-space:normal}
+.po3-sep{flex:none;width:1px;align-self:stretch;margin:4px 2px;background:rgba(255,255,255,.35)}
+.po3-sbl i{height:9px !important;width:18px !important;border-radius:2px}.po3-lgc{display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:6px}.po3-lgc span{display:inline-flex;align-items:center;gap:5px;color:#13224A}.po3-lgc i{display:block;width:16px;height:9px;border-radius:2px}
+.po3-ob[aria-pressed=true]{background:#fff;color:#13224A}
+@media (max-width:899px){.po-tw .st-tab{min-width:640px}.po-tw .st-tab th,.po-tw .st-tab td{padding-right:8px}}
+.po3{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0D1B2E;color:#fff}.po3-map{position:relative;overflow:hidden;background:#DCE6EE}
+.po3-map>img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}.po3-map>svg{position:absolute;left:0;top:0;display:block}
+.po3-gr{position:absolute;left:0;right:0;top:0;height:300px;background:linear-gradient(180deg,rgba(8,16,33,.94) 0%,rgba(8,16,33,.8) 36%,rgba(8,16,33,.38) 70%,rgba(8,16,33,0));pointer-events:none;z-index:1}
+.po3-ti h1{margin:0;color:#fff;font-size:40px;line-height:1.05;letter-spacing:-.02em}.po3-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
+.po3-vd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.po3-vd b{font-size:20px;color:#fff;letter-spacing:-.01em;line-height:1.25}
+.po3-pl{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:500;background:rgba(10,20,40,.72);color:#fff;border:1px solid rgba(255,255,255,.22)}.po3-pl i{display:block;width:9px;height:9px;border-radius:50%;flex:none}
+.po3-sw{display:flex;gap:8px;flex-wrap:wrap}.po3-sw button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.po3-sw button i{display:block;width:10px;height:10px;border-radius:50%}.po3-sw em{font-style:normal;font-weight:500;color:#C8D2E2;font-size:12.5px}.po3-sw button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}.po3-sw button[aria-pressed=true] em{color:#5B6680}
+.po3-d .po3-top{position:absolute;z-index:2;left:max(24px,calc((100vw - 1240px)/2));top:22px;right:470px;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.po3-pn{position:absolute;right:max(16px,calc((100vw - 1240px)/2));top:18px;max-height:calc(100% - 76px);width:380px;z-index:2;background:#fff;color:#13224A;border-radius:16px;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.28)}
+.po3-sb{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;padding:9px max(16px,calc((100vw - 1240px)/2));background:rgba(9,18,36,.82);color:#C8D2E2;font-size:12.5px}.po3-sb b{color:#fff;font-weight:600}.po3-sb .po3-sbl{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 12px;color:#AEB9CB}.po3-sbl span{display:inline-flex;align-items:center;gap:5px}.po3-sbl i{display:block;width:16px;height:3px;border-radius:2px}
+.po3-lay{position:absolute;z-index:2;left:max(24px,calc((100vw - 1240px)/2));bottom:52px;display:flex;gap:6px;flex-wrap:wrap}.po3-lay button{height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(10,20,40,.78);color:#fff;font:600 13px Geist,system-ui,sans-serif;cursor:pointer}.po3-lay button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}
+.po3-m .po3-top{position:absolute;z-index:2;left:14px;right:14px;top:14px;display:flex;flex-direction:column;gap:9px;align-items:flex-start}.po3-m .po3-ti h1{font-size:28px}.po3-m .po3-ti p{font-size:12.5px;margin-top:3px}.po3-m .po3-vd{gap:7px}.po3-m .po3-vd b{font-size:17px;width:100%}.po3-m .po3-gr{height:250px}
+.po3-m .po3-lay{left:14px;bottom:auto}
+.po3-bas{position:absolute;left:0;right:0;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.po3-bas::-webkit-scrollbar{display:none}.po3-m .po3-sw{flex-wrap:nowrap}.po3-m .po3-sw button{flex:none;height:42px;font-size:14.5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.po3-ti2{position:relative;background:#fff;color:#13224A;border-radius:18px 18px 0 0;z-index:3;box-shadow:0 -6px 18px rgba(0,0,0,.25)}.po3-ti2::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#D5D0C6;margin:8px auto 0}
+.po3-mk{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;pointer-events:none}.po3-mk i{display:block;width:12px;height:12px;border-radius:50%;border:2px solid #fff}.po3-mk span{position:absolute;left:15px;white-space:nowrap;background:rgba(14,26,51,.86);color:#fff;border-radius:7px;padding:2px 7px;font:600 12px Geist,system-ui,sans-serif}.po3-mk em{font-style:normal;font-weight:400;color:#C8D2E2}
+/* la fiche */
+.po3-fi{padding:18px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}.po3-lab{margin:0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5B6680}
+.po3-nm h2{margin:0;font:700 26px/1.12 Geist,system-ui,sans-serif;letter-spacing:-.02em;color:#13224A}.po3-nm span{display:block;font-size:13px;color:#5B6680;margin-top:3px}
+.po3-dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:0}.po3-dl div{min-width:0}.po3-dl dt{font-size:12px;color:#5B6680}.po3-dl dd{margin:1px 0 0;font-size:15px;font-weight:600;color:#13224A;line-height:1.3}.po3-dl dd small{display:block;font-size:12.5px;font-weight:400;color:#5B6680}.po3-dl .po3-big dd{font-size:26px;letter-spacing:-.01em;line-height:1.15}
+.po3-vg{border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.4}.po3-vg b{display:flex;align-items:center;gap:7px;font-size:14.5px}.po3-vg b i{display:block;width:9px;height:9px;border-radius:50%;background:currentColor;flex:none}.po3-vg span{display:block;color:#13224A;margin-top:2px}
+.po3-src{margin:0;font-size:12px;color:#5B6680;line-height:1.45}.po3-src a{color:#13224A}.po3-vx{color:#8A4B00;font-weight:600}
+.po3-ls{margin:0;padding:0;list-style:none;font-size:13.5px}.po3-ls li{border-top:1px solid #E6E2DA}.po3-ls button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;border:0;background:none;padding:8px 2px;font:inherit;color:#13224A;cursor:pointer;text-align:left}.po3-ls button[aria-pressed=true]{font-weight:700}.po3-ls button:hover{background:#F6F3EE}.po3-ls em{font-style:normal;color:#5B6680;font-size:12px;display:block;font-weight:400}.po3-ls b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.po3-trl{margin:0;padding:0;list-style:none;font-size:13.5px}.po3-trl li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #E6E2DA;padding:7px 0}.po3-trl i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.po3-ev{border-top:1px solid #E6E2DA;padding-top:10px}.po3-evh{display:flex;justify-content:space-between;align-items:center;gap:8px}.po3-ev svg{display:block}
+.po3-vide{background:#F6F3EE;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.45}.po3-vide b{display:block;font-size:15px;margin-bottom:3px}
+
+
+@media (max-width:899px){.po3-fi{padding:12px 14px 16px}.po3-nm h2{font-size:23px}}
+/* carte qu'on déplace et qu'on zoome (Geste, même code que Cyclones) */
+.po3-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.po3-ge:active{cursor:grabbing}.po3-ge img{position:absolute;max-width:none;-webkit-user-drag:none}.po3-ge svg{position:absolute;left:0;top:0;display:block}
+.po3-top{pointer-events:none}.po3-top>*{pointer-events:auto}
+.po3-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.po3-ob,.po3-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.po3-ob{width:36px;padding:0}.po3-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.po3-ob:hover,.po3-ens:hover{background:rgba(25,40,70,.92)}
+.po3-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
+.po3-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
+.po3-d .po3-lay{position:static;display:flex;gap:6px;flex-wrap:wrap}
+/* téléphone : titre et réponse compacts posés sur la carte, ruban plus bas, légende sous la fiche */
+.po3-m .po3-top{left:14px;right:14px;top:10px;gap:3px}.po3-m .po3-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.po3-m .po3-ti h1{font-size:22px;line-height:1.15}.po3-m .po3-ti p{margin:0;font-size:12.5px;white-space:nowrap}.po3-m .po3-gr{height:120px}
+.po3-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.po3-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.po3-m .po3-sw button{height:36px;padding:0 12px;font-size:13.5px}.po3-m .po3-sw em{font-size:12px}
+.po3-lgm{margin:0;padding:0 16px 16px;font-size:11.5px;color:#5B6680;line-height:1.4}`;
   const css = () => { if (!document.getElementById('css-pollens')) { const s = document.createElement('style'); s.id = 'css-pollens'; s.textContent = CSS; document.head.appendChild(s); } };
+
   // jour de l'année (0 = 1er janvier) pour une date « MM-JJ »
   const jda = (an, md) => { const [m, d] = String(md).split('-').map(Number); return (Date.UTC(an, m - 1, d) - Date.UTC(an, 0, 1)) / 864e5; };
 
@@ -87,74 +163,264 @@
       <line x1=${xt} x2=${xt} y1=${pt - 2} y2=${H - pb + 14} stroke="#13224A" stroke-width="1.6"/><text x=${xt - 5 < 120 ? xt + 5 : xt - 5} y=${H - 7} text-anchor=${xt - 5 < 120 ? 'start' : 'end'} font-size=${mob ? 12.5 : 11.5} font-weight="700" fill="#13224A" paint-order="stroke" stroke="#fff" stroke-width="3">aujourd’hui</text>${bulle}</svg>`}</div>`;
   }
 
+  // ---------- déplacement et zoom de la carte du haut : même code et mêmes gestes que la page Cyclones (Geste) ----------
+  // vue v = { s : zoom, x, y : décalage en px } : un point p de la carte de base est dessiné en p × s + (x, y) ; borne(v) garde la carte dans le cadre
+  // téléphone : en vue d'ensemble, un doigt déplace la carte à l'horizontale et la page défile à la verticale (touch-action: pan-y), deux doigts zooment ;
+  //   une fois zoomé, un doigt déplace la carte dans tous les sens (touch-action: none) ; « Vue d'ensemble » revient au départ
+  // ordinateur : glisser à la souris, Ctrl + molette ou pincement du pavé tactile pour zoomer (la molette seule fait défiler la page), boutons − et +
+  // double toucher ou double clic : zoom ×2 à cet endroit
+  const PINCE = 'emb-cy-pince';   // déjà zoomé une fois : l'aide « Pincez pour zoomer » ne revient plus
+  const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
+  function Geste({ v0, borne, mob, rendu, outils, extra, apres }) {
+    const { useRef } = E, [v, setV] = useState(() => borne(v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
+    const pose = (n, net) => { const b = borne(n), g = G.current; vr.current = b; if (net) { cancelAnimationFrame(g.raf); g.raf = 0; setV(b); return; } if (!g.raf) g.raf = requestAnimationFrame(() => { g.raf = 0; setV(vr.current); }); };
+    const zoomA = (f, px, py, net) => { const a = vr.current, s = borne({ ...a, s: a.s * f }).s; pose({ s, x: px - (px - a.x) * s / a.s, y: py - (py - a.y) * s / a.s }, net); };
+    const pince = () => { const [a, b] = [...G.current.p.values()], r = el.current.getBoundingClientRect(); return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2 - r.left, y: (a[1] + b[1]) / 2 - r.top }; };
+    const glisse = (id, x, y) => { G.current.dr = { id, x, y, vx: vr.current.x, vy: vr.current.y, bouge: false }; };
+    // capture du pointeur seulement quand le geste commence vraiment (déplacement ou 2e doigt) : un simple toucher sur un repère reste un clic (zoom sur le système)
+    const cap = id => { try { if (el.current && !el.current.hasPointerCapture(id)) el.current.setPointerCapture(id); } catch (x) { /* pointeur déjà parti */ } };
+    const down = e => { if (e.pointerType === 'mouse' && e.button) return; const g = G.current, P = g.p; if (P.size >= 2) return;
+      P.set(e.pointerId, [e.clientX, e.clientY]);
+      if (P.size === 1) { g.multi = false; glisse(e.pointerId, e.clientX, e.clientY); }
+      else { P.forEach((_, id) => cap(id)); g.dr = null; g.multi = true; const q = pince(), a = vr.current; g.pin = { ...q, s: a.s, fx: (q.x - a.x) / a.s, fy: (q.y - a.y) / a.s }; } };
+    const move = e => { const g = G.current, P = g.p; if (!P.has(e.pointerId)) return; if (e.pointerType === 'mouse' && !e.buttons) { up(e); return; }   // bouton relâché sans pointerup
+      P.set(e.pointerId, [e.clientX, e.clientY]);
+      const q0 = g.pin; if (q0 && P.size === 2) { const q = pince(), s = borne({ ...vr.current, s: q0.s * q.d / q0.d }).s; pose({ s, x: q.x - q0.fx * s, y: q.y - q0.fy * s }); if (!deja && Math.abs(s - q0.s) > .05) { setDeja(true); try { localStorage.setItem(PINCE, '1'); } catch (x) { /* navigation privée */ } } return; }
+      const d = g.dr; if (!d || d.id !== e.pointerId) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.bouge && Math.abs(dx) + Math.abs(dy) > 5) { d.bouge = true; cap(e.pointerId); } if (!d.bouge) return;
+      pose({ s: vr.current.s, x: d.vx + dx, y: d.vy + dy }); };
+    const up = e => { const g = G.current, P = g.p; if (!P.delete(e.pointerId)) return;
+      if (P.size === 1) { g.pin = null; const [id, q] = [...P.entries()][0]; glisse(id, q[0], q[1]); return; }   // fin du pincement : le doigt restant continue de déplacer la carte
+      const d = g.dr; g.dr = null; g.pin = null;
+      if (d && !d.bouge && !g.multi && e.type === 'pointerup' && el.current) { const n = performance.now(), t = g.tap;
+        if (t && n - t.n < 350 && Math.hypot(t.x - e.clientX, t.y - e.clientY) < 30) { g.tap = null; const r = el.current.getBoundingClientRect(); zoomA(2, e.clientX - r.left, e.clientY - r.top, true); return; }
+        g.tap = { n, x: e.clientX, y: e.clientY }; }
+      pose(vr.current, true); };
+    // molette : Ctrl (ou ⌘) + molette et pincement du pavé tactile (navigateur : molette avec ctrlKey) zooment autour du pointeur ; glissement horizontal du pavé : déplace ;
+    // la molette seule laisse défiler la page (la carte remplit presque l'écran : sinon on ne pourrait plus descendre) et rappelle comment zoomer
+    useEffect(() => { const x = el.current; if (!x) return; let tAide = 0;
+      const f = e => { const r = x.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1;
+        if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomA(Math.pow(1.45, -E.cl(e.deltaY * k / 100, -.6, .6)), e.clientX - r.left, e.clientY - r.top); return; }
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); const a = vr.current; pose({ ...a, x: a.x - e.deltaX * k }); return; }
+        if (!mob) { setAide(true); clearTimeout(tAide); tAide = setTimeout(() => setAide(false), 1800); } };
+      x.addEventListener('wheel', f, { passive: false }); return () => { x.removeEventListener('wheel', f); clearTimeout(tAide); cancelAnimationFrame(G.current.raf); }; }, [mob]);
+    const b0 = borne(v0), libre = Math.abs(v.s - b0.s) > .01 || Math.abs(v.x - b0.x) > 1 || Math.abs(v.y - b0.y) > 1, zoome = Math.abs(v.s - 1) > .01;
+    const r0 = () => { const r = el.current.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
+    const bt = (lab, d, f) => html`<button type="button" class="po3-ob" aria-label=${lab} title=${lab} onClick=${f}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d=${d}/></svg></button>`;
+    return html`<div class="po3-ge" ref=${el} style=${`touch-action:${zoome ? 'none' : 'pan-y'}`} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onLostPointerCapture=${up}>${rendu(v)}</div>
+      <div class="po3-ou" style=${outils}>${extra}${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
+        ${libre ? html`<button type="button" class="po3-ens" onClick=${() => pose(v0, true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vue d’ensemble</button>`
+          : mob && !deja && html`<span class="po3-ai">Pincez pour zoomer</span>`}${apres}</div>
+      ${aide && html`<div class="po3-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
+  }
+
   return function Pollens() {
-    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [pk, setPk] = useState('toutes'), [anim, setAnim] = useState(false), [d, setD] = useState(0), [i, setI] = useState(0), [auto, setAuto] = useState(0);
-    const [vil, setVil] = useState(false), [rep, setRep] = useState(false), [q, setQ] = useState(''), [tout, setTout] = useState(false);
+    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [pk, setPk] = useState('toutes'), [di, setDi] = useState(0), [G, setG] = useState(undefined);
+    const [rep, setRep0] = useState(repLu), setRep = v => { setRep0(v); repEcrit(v); }, [q, setQ] = useState(''), [tout, setTout] = useState(false);
+    const [V] = useState(() => { try { const v = E.ville ? E.ville() : null; return v && v.la != null ? { ...v, n: v.nom || v.n } : null; } catch (e) { return null; } });
     useEffect(() => { css(); const t0 = document.title; document.title = 'Pollens · Embellie'; document.body.classList.add('ocean'); E.charge('pollens').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
-    useEffect(() => { setI(0); }, [pk, anim]);
-    if (err) return html`<main class="stp"><p class="oc-err">Les données des pollens ne se chargent pas. Reviens dans un moment.</p></main>`;
+    // grille des niveaux autour de la ville choisie (seulement s'il y a une ville)
+    useEffect(() => { if (!J || !V) return; if (!J.grille) { setG(false); return; } const v = J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '';
+      fetch(E.img('pollens', J.grille.fichier || 'grille.json') + v, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('grille ' + r.status); return r.json(); }).then(setG).catch(e => { console.warn(e); setG(false); }); }, [J]);
+    if (err) return html`<main class="stp"><div class="st-in"><div class="po3-vide" style="margin-top:20px"><b>Pollens : données indisponibles</b>Les prévisions de pollens ne se chargent pas pour l’instant (source ou réseau en panne). Reviens dans un moment.</div></div></main>`;
     if (!J) return html`<main class="stp"><p class="oc-err">Chargement des pollens…</p></main>`;
-    const PL = J.plantes || {}, ks = Object.keys(PL), VI = (J.villes || []).filter(v => v && v.plantes), NV = J.niveaux || [], CAL = J.calendrier || {}, T = J.toutes || {};
+    const now = Date.now(), auj = isoParis(now), PL = J.plantes || {}, ks = ORDRE_P.filter(k => PL[k]).concat(Object.keys(PL).filter(k => !ORDRE_P.includes(k)));
+    const NV = J.niveaux || [], niv = n => NV[n] || NV.find(x => x.n === n) || { nom: '—', c: '#E9E4D8' }, CAL = J.calendrier || {}, Z = J.zone || {};
+    const VI = (J.villes || []).filter(v => v && v.plantes), VF = VI.filter(v => v.fr !== false);
     const v = J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', url = f => E.img('pollens', f) + v;
-    const niv = n => NV[n] || NV.find(x => x.n === n) || { nom: '—', c: '#E9E4D8' };
-    const pill = n => ok(n) ? html`<span class="st-niv" style=${`background:${niv(n).c};color:${n >= 3 ? '#fff' : '#13224A'}`}>${niv(n).nom}</span>` : '—';
-    const P = pk !== 'toutes' && PL[pk] ? PL[pk] : null, src0 = P || T, cartes = (src0.cartes || []).filter(c => c && c.f), nd = cartes.length, dd = Math.min(d, Math.max(0, nd - 1));
-    // animation : toutes les 6 h pour « toutes les plantes », sinon les cartes des 4 jours
-    const fr0 = P ? cartes.map(c => ({ f: c.f, lab: c.nom_jour })) : (T.anim || []).filter(a => a && a.f).map(a => { const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d)/.exec(a.t || ''); return { f: a.f, lab: m ? `${JS[new Date(Date.UTC(+m[1], m[2] - 1, +m[3])).getUTCDay()]}. ${+m[4]}${NB}h` : '' }; });
-    const enAnim = anim && fr0.length > 1, ia = Math.min(i, fr0.length - 1), carte = enAnim ? fr0[ia] : cartes[dd];
-    const nomJ = c => c && c.nom_jour ? c.nom_jour : '';
-    const nivV = vl => ok(vl.niv) ? vl.niv : Math.max(0, ...ks.map(k => (vl.plantes[k] || {}).niv).filter(ok));
-    const nivVP = (vl, k, j) => { const x = vl.plantes[k] || {}; return j == null ? x.niv : (x.j || [])[j]; };
-    // les repères : une ville par point, à son niveau du jour affiché
-    const vNiv = vl => P ? nivVP(vl, pk, enAnim ? null : dd) : (enAnim || dd === 0 ? nivV(vl) : Math.max(0, ...ks.map(k => nivVP(vl, k, dd)).filter(ok)));
-    const ptsL = rep ? VI.filter(vl => ok(vl.x) && ok(vl.y) && vNiv(vl) >= 1).map(vl => ({ x: vl.x * 100, y: vl.y * 100, nom: vl.nom, txt: niv(vNiv(vl)).nom, c: niv(vNiv(vl)).c })) : [];
-    const n0 = (J.neuf || [])[0], vide = rep && !ptsL.length ? (n0 && n0.t ? `Aucun repère : ${n0.t.replace(/^./, x => x.toLowerCase())}` : 'Aucune ville avec des pollens') : null;
-    const nomsL = vil ? VI.filter(vl => ok(vl.x) && ok(vl.y)).map(vl => ({ x: vl.x * 100, y: vl.y * 100, nom: vl.nom })) : [];
-    const leg = NV.length ? html`<span class="st-lgt">Niveau de pollens${P ? ` · ${P.nom.toLowerCase()}` : ''}</span><span class="pl-lg">${NV.map(x => html`<span><i style=${`background:${x.c}`}></i>${x.nom}</span>`)}</span>${vide && html`<span class="pl-vide">${vide}</span>`}` : null;
-    const ratio = J.cadre && J.cadre.taille ? J.cadre.taille[1] / J.cadre.taille[0] : .625;
-    const menu = html`<${StMenu} mob=${mob} titre="Moment" groupes=${[{ t: 'Plante', items: [{ lab: 'Toutes les plantes', on: !P, set: () => setPk('toutes') }, ...ks.map(k => ({ lab: PL[k].nom, on: pk === k, set: () => setPk(k) }))] },
-      { t: 'Carte', fort: true, items: [{ lab: 'Niveau du jour', on: !enAnim, set: () => setAnim(false) }, ...(fr0.length > 1 ? [{ lab: 'Animation 4 jours', on: enAnim, set: () => { setAnim(true); setAuto(a => a + 1); } }] : [])] }]}
-      date=${html`<${StDate} lab=${enAnim ? fr0[ia].lab : nomJ(cartes[dd]) || '—'} prev=${enAnim ? (ia > 0 ? () => setI(ia - 1) : null) : dd > 0 ? () => setD(dd - 1) : null} next=${enAnim ? (ia < fr0.length - 1 ? () => setI(ia + 1) : null) : dd < nd - 1 ? () => setD(dd + 1) : null}/>`}/>`;
-    const quand = enAnim ? fr0[ia].lab : nomJ(cartes[dd]);
-    const carteH = carte ? html`<${xk.CarteM} key=${pk + (enAnim ? 'a' : 'j')} cx=${.655} glisse=${false} src=${url(carte.f)} srcHd=${!enAnim && dd === 0 && src0.carte_hd ? url(src0.carte_hd) : null} ratio=${ratio} mob=${mob} maxH=${620} titre=${`Pollens : ${P ? P.nom.toLowerCase() : 'toutes les plantes'}`}
-      alt=${`Carte de France du niveau de pollens, ${P ? P.nom.toLowerCase() : 'toutes plantes'}, ${quand}`} toggles=${[{ lab: 'Villes', on: vil, set: setVil }, { lab: mob ? 'Repères' : 'Repères du jour', on: rep, set: setRep }]}
-      noms=${nomsL} points=${ptsL} leg=${leg} anim=${enAnim ? { n: fr0.length, i: ia, setI, lab: k => fr0[k].lab, auto } : null}/>` : html`<p class="oc-err">Pas de carte pour l’instant.</p>`;
-    // chiffres du jour, toutes plantes
-    const mx = VI.length ? Math.max(0, ...VI.map(nivV)) : null, nEl = VI.filter(vl => nivV(vl) >= 3).length;
-    const dom = ks.map(k => PL[k]).filter(p => ok(p.moyenne_villes)).sort((a, b) => b.moyenne_villes - a.moyenne_villes)[0];
-    const ar = (CAL.arrivent || [])[0], arP = ar && (CAL.plantes || []).find(p => p.nom === ar.nom), A = J.annee || {};
-    const depuis = A.depuis ? paris(Date.parse(A.depuis + 'T12:00:00Z')) : null;
-    const chiffres = [{ l: 'Niveau le plus haut en France', v: ok(mx) ? niv(mx).nom.replace(/^./, x => x.toUpperCase()) : '—', c: mx >= 3 ? '#C4322B' : null, s: 'toutes plantes, aujourd’hui' },
-      VI.length && { l: 'Villes en niveau élevé', v: `${nEl} sur ${VI.length}`, c: nEl ? '#C4322B' : null, s: 'élevé ou très élevé, aujourd’hui' },
-      dom && { l: 'Plante dominante', v: dom.moyenne_villes > 0 ? dom.nom : 'Aucune', s: dom.moyenne_villes > 0 ? `${fr(dom.moyenne_villes)} ${dom.unite || 'grains/m³'} en moyenne` : 'saison au repos' },
-      ar && { l: 'Prochaine plante attendue', v: ar.nom, c: '#E0703A', s: [ar.quand, arP && arP.ou].filter(Boolean).join(' · ') },
-      ok(A.jours_eleve) && { l: 'Jours de niveau élevé', v: String(A.jours_eleve), s: depuis ? `depuis le début du suivi, le ${depuis.d === 1 ? '1er' : depuis.d} ${depuis.m}` : 'depuis le début du suivi' }];
-    // calendrier
-    const cps = (CAL.plantes || []).filter(p => p && p.nom && p.debut && p.fin), enS = (CAL.en_saison || []).map(x => x && (x.nom || x)).filter(Boolean);
-    const bientot = (CAL.arrivent || []).filter(a => a && a.nom);
-    const sousCal = html`Quand chaque plante pollinise en France · en ce moment : ${enS.length ? enS.join(', ') : 'saison au repos'}${bientot.length ? html`. Bientôt : ${bientot.map((a, k) => html`${k ? ' · ' : ''}<b>${a.nom}</b> ${a.quand || ''}`)}` : ''}`;
-    // les 4 jours
-    const jours = ((PL[ks[0]] || {}).cartes || []).map(c => nomJ(c));
-    const prev = ks.map(k => { const p = PL[k]; return [mob ? p.nom : html`${p.nom} <span class="pl-ty">· ${p.type}</span>`, ...jours.map((_, j) => pill(VI.length ? Math.max(...VI.map(vl => nivVP(vl, k, j)).filter(ok), 0) : null)), ok(p.max) ? `${ent(p.max)}${NB}${p.unite || ''}` : '—', ok(p.villes_moyen_plus) ? `${p.villes_moyen_plus} sur ${VI.length}` : '—']; });
-    const capJ = s => s.replace(/^./, x => x.toUpperCase());
-    const prevF = ks.map((k, n) => { const p = PL[k], l = prev[n]; return { t: html`${p.nom} <span class="pl-ty">· ${p.type}</span>`, s: [ok(p.max) ? `max. ${ent(p.max)}${NB}${p.unite || ''}` : '', ok(p.villes_moyen_plus) ? `${p.villes_moyen_plus}/${VI.length} villes ≥ moyen` : ''].filter(Boolean).join(' · '), v: jours.map((j, m) => [capJ(j), l[1 + m]]) }; });
+    // les jours : ceux du calcul à partir d'aujourd'hui (un calcul d'hier sert encore pour aujourd'hui et la suite) ; noms recalculés par rapport à aujourd'hui
+    const J0 = (J.jours || ((PL[ks[0]] || {}).cartes || []).map(c => ({ jour: c.jour, prevu: true }))), dec = Math.max(0, J0.findIndex(x => x.jour === auj));
+    const perime = !J0.some(x => x.jour === auj);   // le calcul ne couvre pas aujourd'hui : rien à montrer pour aujourd'hui
+    const JOURS = perime ? [] : J0.slice(dec), nomJ = iso => { const k = Math.round((Date.parse(iso) - Date.parse(auj)) / 864e5); return k === 0 ? 'aujourd’hui' : k === 1 ? 'demain' : JOURSL[jourD(iso).getUTCDay()]; };
+    const retard = !perime && J.maj && now - Date.parse(J.maj) > 14 * 36e5;
+    const dispo = !perime && J.dispo !== false && JOURS[0] && JOURS[0].prevu !== false;
+    const jv = (vl, k, i) => { const p = (vl.plantes || {})[k] || {}, x = (p.j || [])[dec + i]; return ok(x) ? x : null; };   // niveau d'une ville, plante k, jour i (0 = aujourd'hui)
+    const jmax = (vl, i) => { const xs = ks.map(k => jv(vl, k, i)).filter(ok); return xs.length ? Math.max(...xs) : null; };
+    const dd = Math.min(di, Math.max(0, JOURS.length - 1)), jourSel = JOURS[dd];
+    const P = pk !== 'toutes' && PL[pk] ? PL[pk] : null, src0 = P || J.toutes || {}, carteJ = jourSel && (src0.cartes || []).find(c => c && c.jour === jourSel.jour);
+    const pill = n => ok(n) ? html`<span class="st-niv" style=${`background:${niv(n).c};color:${n >= 3 ? '#fff' : '#13224A'}`}>${niv(n).nom}</span>` : html`<span class="po-nd" title="pas encore prévu par le modèle">—</span>`;
+    const pjs = paris(Date.parse(auj + 'T12:00:00Z')), mois = +auj.slice(5, 7) - 1;
+    // ---------- calendrier : ce qui est en saison mais n'est pas prévu par le modèle (cyprès, noisetier…), ce qui arrive ----------
+    const cps = (CAL.plantes || []).filter(p => p && p.nom && p.debut && p.fin), jdaN = jda(+auj.slice(0, 4), auj.slice(5));
+    const enSaisonCal = p => { const a = +auj.slice(0, 4), d0 = jda(a, p.debut), d1 = jda(a, p.fin); return d1 >= d0 ? jdaN >= d0 && jdaN <= d1 : jdaN >= d0 || jdaN <= d1; };
+    const horsModele = cps.filter(p => !p.mesure && enSaisonCal(p)), enS = cps.filter(enSaisonCal), bientot = (CAL.arrivent || []).filter(a => a && a.nom);
+    const nomsL = L => L.length <= 1 ? (L[0] || '') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1];
+
+    // ---------- la ville choisie : niveaux au point, d'après la grille (ou, sans grille, la ville suivie la plus proche) ----------
+    const bb = Z.bbox || [-11, 35, 32, 62], dansCadre = V && V.lo >= bb[0] && V.lo <= bb[2] && V.la >= bb[1] && V.la <= bb[3];
+    const proche = V ? VI.map(x => [dkm(V.la, V.lo, x.la, x.lo), x]).sort((a, b) => a[0] - b[0])[0] : null;
+    let F = null;   // { etat: 'charge' | 'hors' | 'panne' | 'ok', pl: {k: {j}}, km, via }
+    if (V) {
+      if (!dansCadre) F = { etat: 'hors' };
+      else if (G === undefined && J.grille) F = { etat: 'charge' };
+      else if (G) { const r = auPoint(G, PL, V.la, V.lo); if (r) { const g0 = Math.max(0, (G.jours || []).indexOf(auj)); F = { etat: 'ok', km: r.km, pl: Object.fromEntries(ks.map(k => [k, { j: (r.plantes[k] || { j: [] }).j.slice(g0) }])) }; } else F = { etat: 'hors' }; }
+      else if (proche && proche[0] <= 40) F = { etat: 'ok', via: proche[1], km: proche[0], pl: Object.fromEntries(ks.map(k => [k, { j: JOURS.map((_, i) => jv(proche[1], k, i)) }])) };
+      else F = { etat: 'panne' };
+      if (F.etat === 'ok' && !dispo) F = { etat: 'panne' };
+    }
+    const fj = (k, i) => F && F.pl && F.pl[k] ? F.pl[k].j[i] ?? null : null, fmax = i => { const xs = ks.map(k => fj(k, i)).filter(ok); return xs.length ? Math.max(...xs) : null; };
+    const plDe = (i, n) => ks.filter(k => fj(k, i) === n).map(k => PL[k].nom.toLowerCase());
+    // ---------- la réponse en une ligne ----------
+    let rep1, pil;
+    const f0 = F && F.etat === 'ok' ? fmax(0) : null, f1 = F && F.etat === 'ok' ? fmax(1) : null;
+    const suiteCalme = () => horsModele.length ? `${nomsL(horsModele.map(p => p.nom.toLowerCase()))} possible${horsModele.length > 1 ? 's' : ''} (non prévu${horsModele.length > 1 ? 's' : ''} par le modèle)`
+      : !enS.length ? `aucun pollen actif en ${MOISL[mois]}` : 'aucun des 6 pollens prévus dans l’air';
+    if (perime) { rep1 = V ? `${V.n} : prévision des pollens indisponible` : 'Pollens : prévision indisponible'; pil = { c: '#F6A54C', t: J.maj ? `Dernier calcul du ${dateC(isoParis(Date.parse(J.maj)))} : mise à jour en retard` : 'Mise à jour en retard' }; }
+    else if (!dispo) { rep1 = V ? `${V.n} : prévision des pollens indisponible aujourd’hui` : 'Pollens : prévision du jour indisponible'; pil = { c: '#9AA3B5', t: 'Le modèle européen n’a pas fourni la prévision du jour' }; }
+    else if (V && F.etat === 'hors') { rep1 = `${V.n} : pas de prévision de pollens (hors Europe)`; pil = { c: '#9AA3B5', t: 'Prévision disponible pour l’Europe seulement' }; }
+    else if (V && F.etat === 'panne') { rep1 = `${V.n} : niveaux indisponibles pour l’instant`; pil = { c: '#9AA3B5', t: 'Grille des niveaux non chargée' }; }
+    else if (V && F.etat === 'charge') { rep1 = `${V.n} : chargement…`; pil = null; }
+    else if (V) {
+      const dem = ok(f1) && f1 !== f0 ? ` · ${niv(f1).nom} demain` : '';
+      rep1 = ok(f0) ? (f0 === 0 ? `${V.n} : risque nul aujourd’hui · ${suiteCalme()}` : `${V.n} : risque ${niv(f0).nom} aujourd’hui (${nomsL(plDe(0, f0))})${dem}`) : `${V.n} : prévision indisponible aujourd’hui`;
+      pil = ok(f0) ? { c: niv(f0).c, t: f0 === 0 && !ok(f1) ? 'Saison au repos' : `${M1(niv(f0).nom)} aujourd’hui${ok(f1) ? `, ${niv(f1).nom} demain` : ''}` } : null;
+    } else { const n0 = VF.length ? Math.max(0, ...VF.map(x => jmax(x, 0)).filter(ok)) : null; rep1 = (J.une || {}).titre || 'Pollens en Europe'; pil = ok(n0) ? { c: niv(n0).c, t: n0 ? `Jusqu’à « ${niv(n0).nom} » dans les villes suivies` : 'Niveau nul dans toutes les villes suivies' } : null; }
+    if (retard && !perime) pil = { c: '#F6A54C', t: `Mise à jour en retard : calcul du ${dateC(isoParis(Date.parse(J.maj)))} à ${paris(Date.parse(J.maj)).h}${NB}h` };
+
+    // ---------- le haut de page : carte de l'Europe plein cadre qu'on déplace et qu'on zoome, titre posé dessus, fiche à droite (tiroir sur mobile) ----------
+    const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
+    const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0;
+    const TIROIR = mob ? 22 : 0, RUB = 36, pan = 440, gx = Math.max(24, (Wv - 1240) / 2);
+    const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(580, innerHeight - hh)));
+    const alerte = perime || retard || !dispo;   // alerte sur les données : sur téléphone, la réponse passe sur deux lignes
+    const hautT = mob ? (alerte ? 86 : 66) : 226;   // place prise en haut par le titre, la réponse et les boutons
+    const mg = mob ? [hautT + 6, 8, TIROIR + RUB + 66, 8] : [hautT + 6, pan + 24, 58, gx];
+    const libres = mob ? [[0, hautT + 2, Wv, Hm - TIROIR - RUB - 66], [0, Hm - TIROIR - RUB - 66, Wv - 200, Hm - TIROIR - RUB - 16]]
+      : [[0, hautT + 2, Wv - pan - 16, Hm - 112], [gx + 300 + 120 * Math.max(1, (J.jours || []).length), Hm - 112, Wv - pan - 16, Hm - 46]];
+    const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:${gx}px;bottom:62px`;
+    // la carte couvre toute la largeur (ordinateur) ou toute la hauteur (téléphone) ; sur ordinateur on peut la réduire jusqu'à voir l'Europe dans la place libre
+    const ratio = J.cadre && J.cadre.taille ? J.cadre.taille[1] / J.cadre.taille[0] : .98, Wvis = mob ? Wv : Wv - pan - 16;
+    const hi = mob ? Hm : Math.max(Hm, Math.round(Wv * ratio)), wi = Math.round(hi / ratio), sMin = mob ? 1 : Math.min(1, Math.max(Hm / hi, Wvis / wi));
+    const C = J.cadre || { lon0: -11, lon1: 32, lat_haut: 62, lat_bas: 35 }, myf = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360));
+    const fx = lo => (lo - C.lon0) / (C.lon1 - C.lon0), fy = la => (myf(C.lat_haut) - myf(la)) / (myf(C.lat_haut) - myf(C.lat_bas));
+    const focus = V && F && F.etat !== 'hors' ? [fx(V.lo), fy(V.la)] : [fx(4.5), fy(47.3)];
+    const visX = mob ? Wv / 2 : (gx + Wv - pan - 16) / 2, visY = mob ? (hautT + Hm - TIROIR - RUB - 30) / 2 : (hautT + Hm - 58) / 2;
+    // bornes : en vue de départ, la carte remplit le cadre ; une fois zoomé, on peut amener sous les yeux ce qui était sous le titre, le ruban ou la fiche
+    const bP = n => { const s = E.cl(n.s, sMin, 5), W = wi * s, H = hi * s, k = E.cl((s - 1) * 2, 0, 1);
+      const ax = mob ? Wv - W - mg[1] * k : Wv - W - (Wv - Wvis) * k, bx = mob ? mg[3] * k : 0, ay = Hm - H - mg[2] * k, by = mg[0] * k;
+      return { s, x: E.cl(n.x, Math.min(ax, bx), Math.max(ax, bx)), y: E.cl(n.y, Math.min(ay, by), Math.max(ay, by)) }; };
+    const v0 = { s: 1, x: Math.round(visX - focus[0] * wi), y: Math.round(visY - focus[1] * hi) };
+    // les repères : villes suivies (couleur = niveau du jour affiché), et la ville choisie ; points et étiquettes seulement dans la place libre, sans chevauchement
+    const nivV = vl => P ? jv(vl, pk, dd) : jmax(vl, dd);
+    const nivMa = F && F.etat === 'ok' ? (P ? fj(pk, dd) : fmax(dd)) : null;
+    const placeEti = (L, pris = [], seul) => { const lw = t => t.length * 6.9 + 18, H2 = 11, res = new Map(), dl = bx => libres.some(z => bx[0] >= z[0] && bx[2] <= z[2] && bx[1] >= z[1] && bx[3] <= z[3]);
+      for (const l of L) { let o = null;
+        for (const t of [l.t, l.c].filter(Boolean)) { const w = lw(t);
+          for (const [c, bx] of [['d', [l.x + 12, l.y - H2, l.x + 12 + w, l.y + H2]], ['g', [l.x - 12 - w, l.y - H2, l.x - 12, l.y + H2]], ['b', [l.x - w / 2, l.y + 12, l.x + w / 2, l.y + 12 + 2 * H2]], ['h', [l.x - w / 2, l.y - 12 - 2 * H2, l.x + w / 2, l.y - 12]]]) {
+            if (!dl(bx) || pris.some(q2 => bx[0] < q2[2] && bx[2] > q2[0] && bx[1] < q2[3] && bx[3] > q2[1]) || (!seul && L.some(m => m !== l && m.vis && m.x > bx[0] - 6 && m.x < bx[2] + 6 && m.y > bx[1] - 6 && m.y < bx[3] + 6))) continue;
+            o = { c, court: t !== l.t }; pris.push(bx); break; }
+          if (o) break; }
+        res.set(l, o); }
+      return res; };
+    const posE = c => ({ d: 'left:15px;top:50%;transform:translateY(-50%)', g: 'left:auto;right:15px;top:50%;transform:translateY(-50%)', b: 'left:50%;top:15px;transform:translateX(-50%)', h: 'left:50%;bottom:15px;transform:translateX(-50%)' })[c];
+    const dansLibre = (x, y) => libres.some(z => x - 8 >= z[0] && x + 8 <= z[2] && y - 8 >= z[1] && y + 8 <= z[3]);
+    const rendu = vv => { const X = x => vv.x + x * wi * vv.s, Y = y => vv.y + y * hi * vv.s;
+      let L = [];
+      if (rep && carteJ) {
+        if (V && F && F.etat !== 'hors') L.push({ ma: 1, x: X(fx(V.lo)), y: Y(fy(V.la)), n: nivMa, t: `${V.n}${ok(nivMa) ? ` · ${niv(nivMa).nom}` : ''}`, c: V.n });
+        const ordre = VI.filter(x => ok(x.x) && ok(x.y) && !(V && x.nom === V.n)).sort((a, b) => (a.rang || 2) - (b.rang || 2) || (b.fr !== false) - (a.fr !== false));
+        ordre.forEach(x => L.push({ x: X(x.x), y: Y(x.y), n: nivV(x), t: `${x.nom}${ok(nivV(x)) ? ` · ${niv(nivV(x)).nom}` : ''}`, c: x.nom }));
+        // points : dans la place libre, pas trop serrés (la ville choisie passe toujours)
+        const vus = []; L = L.filter(l => { if (!dansLibre(l.x, l.y)) return false; if (!l.ma && vus.some(p => Math.hypot(p.x - l.x, p.y - l.y) < 15)) return false; vus.push(l); l.vis = 1; return true; });
+      }
+      let pl = new Map(), pris = [];
+      const ma = L.find(l => l.ma);
+      if (ma) { const p1 = placeEti([ma], pris, true), o = p1.get(ma); pl.set(ma, o);
+        if (o) { const b = pris[0]; L = L.filter(l => l.ma || !(l.x > b[0] - 8 && l.x < b[2] + 8 && l.y > b[1] - 8 && l.y < b[3] + 8)); } }
+      placeEti(L.filter(l => !l.ma), pris).forEach((o, l) => pl.set(l, o));
+      return html`<div style="position:absolute;inset:0">${carteJ ? html`<img src=${url(carteJ.f)} alt=${`Carte de l’Europe du risque de pollens, ${P ? P.nom.toLowerCase() : 'toutes plantes'}, ${nomJ(jourSel.jour)}`} draggable="false" style=${`left:${vv.x.toFixed(1)}px;top:${vv.y.toFixed(1)}px;width:${(wi * vv.s).toFixed(1)}px;height:${(hi * vv.s).toFixed(1)}px`}/>` : null}
+        ${L.map(l => { const q2 = pl.get(l), c2 = ok(l.n) ? niv(l.n).c : 'transparent'; return html`<span class=${'po3-mk' + (l.ma ? ' po3-ma' : '')} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}><i style=${`background:${c2}`}></i>${q2 && html`<span style=${posE(q2.c)}>${q2.court ? l.c : l.t}</span>`}</span>`; })}</div>`; };
+    const btRep = html`<button type="button" class="po3-ob" aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères' : 'Afficher les repères'} aria-pressed=${!rep} onClick=${() => setRep(!rep)}>${LI(rep ? '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' : '<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.900 8.300 2 12 2 12s3.6 7 10 7a9.700 9.700 0 0 0 5.400-1.600M9.900 9.900a3 3 0 0 0 4.200 4.200"/>', 18)}</button>`;
+    const chJ = (j, i) => html`<button type="button" aria-pressed=${i === dd} onClick=${() => setDi(i)}>${M1(nomJ(j.jour))}${!mob && i > 1 && html`<em>${dateC(j.jour)}</em>`}</button>`;
+    const chP = k => html`<button type="button" aria-pressed=${k === 'toutes' ? !P : pk === k} onClick=${() => setPk(k)}>${k === 'toutes' ? 'Toutes les plantes' : PL[k].nom}</button>`;
+    const joursOk = JOURS.filter(j => j.prevu !== false);
+    const swD = html`<div class="po3-sw" role="group" aria-label="Jour">${joursOk.map((j, i) => chJ(j, i))}</div>`, swP = html`<div class="po3-sw" role="group" aria-label="Plante">${['toutes', ...ks].map(chP)}</div>`;
+    const ruban = html`<div class="po3-sw" role="group" aria-label="Jour et plante">${joursOk.map((j, i) => chJ(j, i))}<span class="po3-sep" aria-hidden="true"></span>${['toutes', ...ks].map(chP)}</div>`;
+    const carte = html`<${Geste} key=${'p' + Hm + Wv + (V ? V.id : '') + (F ? F.etat : '')} v0=${v0} borne=${bP} mob=${mob} outils=${outils} extra=${btRep} apres=${mob ? null : html`<span class="po3-dj">${swD}</span>`} rendu=${rendu}/>
+      ${!carteJ && html`<div class="po3-aw">${perime || !dispo ? 'Carte indisponible : la prévision du modèle européen n’est pas arrivée' : `Pas de carte pour ${jourSel ? nomJ(jourSel.jour) : 'ce jour'}`}</div>`}`;
+    const titre = html`<div class="po3-ti"><h1>Pollens</h1><p>${mob ? `${pjs.j.slice(0, 3)}. ${pjs.d === 1 ? '1er' : pjs.d} ${MOIS[mois]}` : `Risque allergique en Europe, plante par plante · ${dateL(auj)}`}</p></div>`;
+    // téléphone : la réponse tient en une ligne ; une alerte sur les données (retard, panne) garde toute sa place
+    const verdict = mob ? html`<p class=${'po3-un' + (alerte ? ' po3-unl' : '')} title=${pil ? `${rep1} · ${pil.t}` : rep1}><i style=${`background:${pil ? pil.c : '#9AA3B5'}`}></i>${alerte && pil ? `${rep1} · ${pil.t}` : rep1}</p>`
+      : html`<div class="po3-vd"><b>${rep1}</b>${pil && html`<span class="po3-pl"><i style=${`background:${pil.c}`}></i>${pil.t}</span>`}</div>`;
+
+    // ---------- la fiche ----------
+    const lignesJ = (fn, jrs) => html`<div class="po-jt" style=${`grid-template-columns:minmax(0,1.3fr) repeat(${jrs.length},minmax(0,1fr))`}><span></span>${jrs.map(j => html`<em>${(i => i === 0 ? 'Auj.' : i === 1 ? 'Demain' : M1(nomJ(j.jour)).slice(0, 3) + '.')(jrs.indexOf(j))}</em>`)}
+      ${ks.map(k => html`<b>${PL[k].nom}</b>${jrs.map((_, i) => html`<span>${pill(fn(k, i))}</span>`)}`)}</div>`;
+    const manque = JOURS.some(j => j.prevu === false);
+    const prochaines = bientot.length > 0 && html`<p class="po3-src">Prochaines plantes, en général : ${bientot.slice(0, 3).map((a, i) => html`${i ? ' · ' : ''}<b>${a.nom}</b> ${a.quand}`)}.</p>`;
+    const ficheVille = () => {
+      if (F.etat === 'charge') return html`<div class="po3-fi"><p class="po3-lab">Chez toi · ${V.n}</p><p class="po3-src">Chargement des niveaux autour de ${V.n}…</p></div>`;
+      if (F.etat === 'hors') return html`<div class="po3-fi"><p class="po3-lab">Chez toi · ${V.n}</p><div class="po3-vide"><b>Pas de prévision de pollens pour ${V.n}</b>${Z.texte || 'La prévision du modèle européen CAMS ne couvre que l’Europe.'}</div>${(CAL.plantes || []).length > 0 && html`<p class="po3-src">Le calendrier plus bas vaut pour l’Europe de l’Ouest : il ne s’applique pas à ${V.n}.</p>`}</div>`;
+      if (F.etat === 'panne') return html`<div class="po3-fi"><p class="po3-lab">Chez toi · ${V.n}</p><div class="po3-vide"><b>Niveaux indisponibles</b>${!dispo ? 'Le modèle européen n’a pas fourni la prévision du jour : on ne peut pas dire s’il y a des pollens dans l’air. Nouvel essai à la prochaine mise à jour.' : 'Les niveaux autour de ta ville ne se chargent pas (réseau ou fichier en panne). Reviens dans un moment.'}</div></div>`;
+      const sous = f0 === 0 ? (horsModele.length ? `Aucun des 6 pollens prévus par le modèle n’est dans l’air. En ce moment, ${nomsL(horsModele.map(p => p.nom.toLowerCase()))} peu${horsModele.length > 1 ? 'vent' : 't'} être présent${horsModele.length > 1 ? 's' : ''} : le modèle ne ${horsModele.length > 1 ? 'les' : 'le'} prévoit pas.`
+          : !enS.length ? `Aucune plante allergisante ne pollinise en ${MOISL[mois]} : c’est la pause de l’hiver.` : 'Aucun des 6 pollens prévus par le modèle n’est dans l’air aujourd’hui.')
+        : ok(f0) ? `Plante la plus gênante : ${nomsL(plDe(0, f0))}.` : '';
+      return html`<div class="po3-fi"><p class="po3-lab">Chez toi · ${V.n}</p>
+        <div class="po3-nm"><h2>${ok(f0) ? `Risque ${niv(f0).nom} aujourd’hui` : 'Prévision indisponible'}</h2><span>${sous}</span></div>
+        ${lignesJ(fj, JOURS)}
+        ${manque && html`<p class="po3-src">— : jour pas encore prévu par le modèle européen.</p>`}
+        ${f0 === 0 && prochaines}
+        <p class="po3-src">${F.via ? `D’après ${F.via.nom}, ville suivie à ${ent(F.km)}${NB}km.` : `Prévision du modèle européen CAMS au plus près de ${V.n}.`} Niveaux selon la moyenne de la journée.</p></div>`; };
+    const cl = VF.map(x => [jmax(x, 0), x]).filter(x => x[0] >= 1).sort((a, b) => b[0] - a[0]).slice(0, 6);
+    const ficheEurope = () => html`<div class="po3-fi"><p class="po3-lab">En Europe francophone aujourd’hui</p>
+      ${!dispo ? html`<div class="po3-vide"><b>Prévision du jour indisponible</b>${perime ? `Le dernier calcul date du ${dateL(isoParis(Date.parse(J.maj)))} : la mise à jour a pris du retard. On ne peut pas dire s’il y a des pollens dans l’air aujourd’hui.` : 'Le modèle européen n’a pas fourni la prévision du jour : on ne peut pas dire s’il y a des pollens dans l’air. Nouvel essai dans quelques heures.'}</div>`
+        : html`<div class="po3-nm"><h2>${(J.une || {}).titre || ''}</h2><span>${(J.une || {}).texte || ''}</span></div>
+        ${cl.length ? html`<ul class="po3-trl">${cl.map(([n, x]) => html`<li><span>${x.nom}<span class="po-mu"> · ${x.pays}</span></span>${pill(n)}</li>`)}</ul>` : prochaines}`}
+      <p class="po3-src">Choisis ta ville dans la recherche du site : cette page s’ouvrira sur le risque chez toi, jour par jour.</p></div>`;
+    const fiche = V ? ficheVille() : ficheEurope();
+    const legNiv = html`${NV.map(x => html`<span><i style=${`background:${x.c}`}></i>${x.nom}</span>`)}<span><i style="background:#E2E0DC;outline:1px solid #B9B4AA"></i>gris : hors zone, sans donnée</span>`;
+    const band = html`<div class="po3-sb"><span>${!carteJ ? html`Carte : <b>indisponible</b>` : P ? html`Carte : <b>${P.nom}</b>` : html`Carte : <b>toutes les plantes</b> (la plus forte en chaque lieu)`}${carteJ && jourSel ? ` · ${nomJ(jourSel.jour)}` : ''}</span><span class="po3-sbl">${legNiv}</span></div>`;
+    const legM = html`<p class="po3-lgm"><span class="po3-lgc">${legNiv}</span>Sur la carte : ${P ? P.nom.toLowerCase() : 'la plante la plus forte en chaque lieu'}, ${jourSel ? nomJ(jourSel.jour) : ''} · points : villes suivies (couleur = niveau)${V && F && F.etat !== 'hors' ? ' · point cerclé : ta ville' : ''}.</p>`;
+    const haut = mob ? html`<section class="po3 po3-m" style="margin-top:-16px">
+        <div class="po3-map" style=${`height:${Hm}px${carteJ ? '' : ';background:#0D1B2E'}`}>${carte}<div class="po3-gr"></div><div class="po3-top">${titre}${verdict}</div>
+          <div class="po3-bas" style=${`bottom:${TIROIR + 10}px`}>${ruban}</div></div>
+        <div class="po3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${legM}</div></section>`
+      : html`<section class="po3 po3-d" style="margin-top:-22px">
+        <div class="po3-map" style=${`height:${Hm}px${carteJ ? '' : ';background:#0D1B2E'}`}>${carte}<div class="po3-gr"></div>
+          <div class="po3-top">${titre}${verdict}${swP}</div>
+          <aside class="po3-pn">${fiche}</aside>${band}</div></section>`;
+
+    // ---------- dessous : la saison, le calendrier, les jours à venir, les villes, comprendre ----------
+    const S = J.saison || {}, an = S.an || +auj.slice(0, 4), sv = proche && proche[0] <= 60 ? proche[1] : null, SV = sv && sv.saison ? sv.saison : null;
+    const depuisT = S.depuis ? dateC(S.depuis) : null, court = !S.rattrapage && S.depuis && S.depuis > `${an}-01-15`;
+    const sousS = [V && sv ? `À ${sv.nom}${sv.nom !== V.n ? ` (ville suivie la plus proche de ${V.n})` : ''}` : 'Dans les villes francophones suivies (France, Belgique, Suisse, Luxembourg, Monaco)',
+      court ? `suivi depuis le ${depuisT} : la saison se remplit au fil des jours` : depuisT ? `depuis le ${depuisT}` : ''].filter(Boolean).join(' · ');
+    const plS = ks.filter(k => (SV ? SV[k] : (S.plantes || {})[k] && (S.plantes[k].debut)));
+    const ligS = plS.map(k => { if (SV) { const s = SV[k]; return [PL[k].nom, dateC(s.debut), dateC(s.fin), html`${pill(s.pic_niv)} <span class="po-mu">le ${dateC(s.pic)}</span>`, `${s.j2} j`, html`<b style=${s.j3 ? 'color:#C4322B' : ''}>${s.j3} j</b>`]; }
+      const s = S.plantes[k]; return [PL[k].nom, dateC(s.debut), dateC(s.fin), s.record && s.record[0] ? `${s.record[1]} (${s.record[0]} j)` : '—', `${s.villes_eleve} ville${s.villes_eleve > 1 ? 's' : ''}`]; });
+    const tetesS = SV ? ['Plante', 'Premier jour', 'Dernier jour', 'Pic', 'Jours moyen ou plus', 'Jours élevé ou plus'] : ['Plante', 'Premier jour', 'Dernier jour', 'Le plus de jours élevés', 'Villes passées à « élevé »'];
+    const pk0 = VF.length ? Math.max(0, ...VF.map(x => jmax(x, 0)).filter(ok)) : null, ar = bientot[0];
+    const chiffres = [
+      V && F && F.etat === 'ok' && { l: `Chez toi aujourd’hui`, v: ok(f0) ? M1(niv(f0).nom) : '—', c: f0 >= 3 ? '#C4322B' : null, s: V.n },
+      dispo && { l: 'Le plus haut dans les villes suivies', v: ok(pk0) ? M1(niv(pk0).nom) : '—', c: pk0 >= 3 ? '#C4322B' : null, s: 'France, Belgique, Suisse, Luxembourg, Monaco · aujourd’hui' },
+      ok((J.annee || {}).jours_eleve) && { l: `Jours de niveau élevé en ${an}`, v: String(J.annee.jours_eleve), s: `au moins une ville francophone suivie${depuisT ? ` · depuis le ${depuisT}` : ''}` },
+      { l: 'En saison en ce moment', v: enS.length ? String(enS.length) : 'Aucune', s: enS.length ? nomsL(enS.map(p => p.nom.toLowerCase())) : 'pause de l’hiver' },
+      ar && { l: 'Prochaine plante attendue', v: ar.nom, c: '#E0703A', s: [ar.quand, ((cps.find(p => p.nom === ar.nom) || {}).ou || '')].filter(Boolean).join(' · ') }];
+    const blocSaison = html`<${StBloc} titre=${`La saison ${an}`} sous=${sousS}><${StChiffres} items=${chiffres}/>
+      <div style="margin-top:14px">${plS.length ? (mob ? html`<${xk.Fiches} items=${ligS.map(l => ({ t: l[0], d: null, s: `du ${l[1]} au ${l[2]}`, v: tetesS.slice(3).map((t, m) => [t, l[3 + m]]) }))}/>` : html`<div class="po-tw"><${StTab} tetes=${tetesS} al=${tetesS.map((_, m) => m ? 'l' : 'l')} lignes=${ligS}/></div>`)
+        : html`<p class="po-mu" style="margin:0">${S.jours ? `Aucun des six pollens prévus par le modèle n’a été dans l’air ${SV ? `à ${sv.nom} ` : ''}depuis le ${depuisT}${/\.$/.test(depuisT) ? '' : '.'}` : 'Pas encore de jours suivis cette année.'}${court ? ' Les jours d’avant le début du suivi ne sont pas encore repris : la saison passée n’apparaît pas ici.' : ''}</p>`}</div></${StBloc}>`;
+    const sousCal = html`Quand chaque plante pollinise d’habitude en Europe de l’Ouest (France, Belgique, Suisse) : plus tôt au Sud, plus tard au Nord et en montagne · en ce moment : ${enS.length ? enS.map(p => p.nom).join(', ') : 'saison au repos'}${bientot.length ? html`. Bientôt : ${bientot.map((a, k) => html`${k ? ' · ' : ''}<b>${a.nom}</b> ${a.quand || ''}`)}` : ''}`;
+    // les jours à venir, plante par plante : niveau le plus haut dans les villes francophones suivies
+    const maxJ = (k, i) => { const xs = VF.map(x => jv(x, k, i)).filter(ok); return xs.length ? Math.max(...xs) : null; };
+    const prev = ks.map(k => [mob ? PL[k].nom : html`${PL[k].nom} <span class="po-mu">· ${PL[k].type}</span>`, ...JOURS.map((_, i) => pill(maxJ(k, i))), ok(PL[k].villes_moyen_plus) && dispo ? `${PL[k].villes_moyen_plus} sur ${VF.length}` : '—']);
+    const prevF = ks.map((k, n) => ({ t: html`${PL[k].nom} <span class="po-mu">· ${PL[k].type}</span>`, s: ok(PL[k].villes_moyen_plus) && dispo ? `${PL[k].villes_moyen_plus}/${VF.length} villes en moyen ou plus aujourd’hui` : '', v: JOURS.map((j, m) => [M1(nomJ(j.jour)), prev[n][1 + m]]) }));
     // par ville
-    const nq = q.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), vs = VI.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-    const vf = nq ? vs.filter(vl => vl.nom.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(nq)) : tout ? vs : vs.slice(0, 10);
-    const hiver = mx === 0 && [12, 1, 11].includes(+J.date.slice(5, 7));
-    const comp = [hiver && ['Pourquoi rien en ce moment ?', 'En hiver, les plantes ne fleurissent pas. Les premiers pollens arrivent en général mi-janvier avec le cyprès dans le Sud, puis le noisetier et l’aulne.'],
-      ['Comment lire les niveaux ?', `${NV.map(x => x.nom).join(', ').replace(/^./, x => x.toUpperCase())} : des repères indicatifs selon le nombre de grains par mètre cube d’air, plante par plante. Les personnes allergiques réagissent souvent dès « moyen ».`],
-      ['Pourquoi seulement six plantes sur la carte ?', `Le modèle européen ne prévoit que ${ks.map(k => PL[k].nom.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' et $1')}. Les autres plantes figurent seulement dans le calendrier.`],
-      ['D’où viennent les données ?', 'Prévisions du service européen Copernicus (CAMS), via Open-Meteo. Pour les mesures de terrain, voir le Réseau national de surveillance aérobiologique (pollens.fr).']].filter(Boolean);
+    const sansA = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), nq = sansA(q.trim());
+    const vs = VI.slice().sort((a, b) => (b.fr !== false) - (a.fr !== false) || a.nom.localeCompare(b.nom, 'fr')), vf = nq ? vs.filter(x => sansA(x.nom).includes(nq) || sansA(x.pays || '').includes(nq)) : tout ? vs : vs.slice(0, 12);
+    const comp = [!enS.length && ['Pourquoi rien en ce moment ?', 'En hiver, les plantes ne fleurissent pas. Les premiers pollens de l’année arrivent en général mi-janvier avec le cyprès autour de la Méditerranée, puis le noisetier et l’aulne. Le modèle européen ne prévoit ni le cyprès ni le noisetier : quand ils sont en saison, la page le signale à part.'],
+      ['Comment lire les niveaux ?', `${NV.map(x => x.nom).join(', ').replace(/^./, x => x.toUpperCase())} : des repères indicatifs selon le nombre de grains de pollen par mètre cube d’air, en moyenne sur la journée, plante par plante. Les personnes allergiques réagissent souvent dès « moyen », parfois dès « faible » pour l’ambroisie et les graminées.`],
+      ['Pourquoi seulement six plantes sur la carte ?', `Le modèle européen ne prévoit que ${ks.map(k => PL[k].nom.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' et $1')}. Les autres plantes (cyprès, noisetier, frêne, chêne, platane…) figurent seulement dans le calendrier.`],
+      ['Quelles régions sont couvertes ?', Z.texte || 'L’Europe.'],
+      ['Pourquoi certains jours sont-ils vides ?', 'Le modèle européen publie sa prévision une fois par jour, pour 4 jours. Tôt le matin, le dernier jour n’est pas encore prévu : il reste vide (—) plutôt que d’afficher un faux « nul ».'],
+      ['D’où viennent les données ?', 'Prévisions du service européen Copernicus (CAMS), servies par Open-Meteo. Pour les comptages mesurés sur le terrain : RNSA (pollens.fr) en France, MétéoSuisse en Suisse, Sciensano en Belgique. En cas de gêne, demande conseil à un médecin ou un pharmacien.']].filter(Boolean);
     const calc = J.maj ? paris(Date.parse(J.maj)) : null;
-    return html`<main class="stp"><div class="st-in">
-      <div class="st-hd"><h1>Pollens</h1><p class="st-mu">Prévisions de pollens dans l’air · modèle européen Copernicus CAMS via Open-Meteo${calc ? `, mis à jour ${calc.j} ${calc.d} ${calc.m} à ${calc.h}${NB}h` : ''} · toutes les 6${NB}h</p></div>
-      <div class="st-top st-topb">${menu}<div class="st-cbox">${carteH}</div><aside class="st-side"><${StChiffres} col=${!mob} items=${chiffres}/></aside></div>
-      ${cps.length > 0 && html`<${StBloc} titre="L’année des pollens" sous=${sousCal}><div class="pl-cl">${Object.keys(ALL).map(k => html`<span><i style=${`background:${ALL[k]}`}></i>${ALLT[k]}</span>`)}<span><i class="pl-pic"></i>pic habituel</span></div><${Calendrier} ps=${cps} date=${J.date} mob=${mob}/></${StBloc}>`}
-      ${ks.length > 0 && html`<${StBloc} titre="Les 4 prochains jours, plante par plante" sous=${`Niveau le plus haut parmi les ${VI.length} villes, chaque jour`}>${mob ? html`<${xk.Fiches} items=${prevF} grille=${Math.min(4, jours.length) || 1}/>` : html`<div class="pl-tw"><${StTab} tetes=${['Plante', ...jours.map(capJ), mob ? 'Max. auj.' : 'Maximum aujourd’hui', mob ? 'Villes ≥ moyen' : 'Villes en moyen ou plus']} al=${['l', ...jours.map(() => 'l'), 'r', 'r']} lignes=${prev}/></div>`}</${StBloc}>`}
-      ${VI.length > 0 && html`<${StBloc} titre="Par ville" sous="Aujourd’hui, niveau de chaque plante" droite=${html`<label class="st-find">${LI('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', 16)}<input type="search" placeholder="Ta ville" aria-label="Chercher une ville" value=${q} onInput=${e => setQ(e.target.value)}/></label>`}>
-        ${mob && vf.length ? html`<${xk.Fiches} key=${nq} items=${(nq ? vf : vs).map(vl => { const ns = ks.map(k => nivVP(vl, k)), rien = !ns.some(x => x >= 1); return { t: vl.nom, d: rien ? pill(0) : null, s: rien ? 'Aucune plante au-dessus de « nul » aujourd’hui' : '', v: rien ? null : ks.map((k, m) => [PL[k].nom, pill(ns[m])]) }; })} grille=${3}/>` : vf.length ? html`<div class="pl-tw"><${StTab} tetes=${['Ville', ...ks.map(k => PL[k].nom)]} al=${['l', ...ks.map(() => 'l')]} lignes=${vf.map(vl => [vl.nom, ...ks.map(k => pill(nivVP(vl, k)))])}/></div>` : html`<p class="st-mu">Aucune des ${VI.length} villes suivies ne correspond.</p>`}
-        ${!mob && !nq && VI.length > 10 && html`<button type="button" class="pl-moreb" onClick=${() => setTout(!tout)}>${tout ? 'Voir moins' : `Voir les ${VI.length} villes`}</button>`}</${StBloc}>`}
-      <${StComp} q=${comp}/></div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
+    return html`<main class="stp"><div class="st-in">${haut}
+      ${blocSaison}
+      ${cps.length > 0 && html`<${StBloc} titre="Le calendrier des pollens" sous=${sousCal}><div class="pl-cl">${Object.keys(ALL).map(k => html`<span><i style=${`background:${ALL[k]}`}></i>${ALLT[k]}</span>`)}<span><i class="pl-pic"></i>pic habituel</span></div><${Calendrier} ps=${cps} date=${auj} mob=${mob}/></${StBloc}>`}
+      ${ks.length > 0 && JOURS.length > 0 && html`<${StBloc} titre="Les prochains jours, plante par plante" sous=${`Niveau le plus haut parmi les ${VF.length} villes francophones suivies, chaque jour${manque ? ' · — : pas encore prévu' : ''}`}>${mob ? html`<${xk.Fiches} items=${prevF} grille=${Math.min(4, JOURS.length) || 1}/>` : html`<div class="po-tw"><${StTab} tetes=${['Plante', ...JOURS.map(j => M1(nomJ(j.jour))), 'Villes en moyen ou plus aujourd’hui']} al=${['l', ...JOURS.map(() => 'l'), 'r']} lignes=${prev}/></div>`}</${StBloc}>`}
+      ${VI.length > 0 && JOURS.length > 0 && html`<${StBloc} titre="Ville par ville" sous=${`Aujourd’hui, niveau de chaque plante · ${VF.length} villes francophones, puis ${VI.length - VF.length} grandes villes d’Europe`} droite=${html`<label class="st-find">${LI('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', 16)}<input type="search" placeholder="Ville ou pays" aria-label="Chercher une ville" value=${q} onInput=${e => setQ(e.target.value)}/></label>`}>
+        ${mob && vf.length ? html`<${xk.Fiches} key=${nq} items=${(nq ? vf : vs).map(x => { const ns = ks.map(k => jv(x, k, 0)), rien = ns.every(n => n === 0); return { t: html`${x.nom} <span class="po-mu">· ${x.pays}</span>`, d: rien ? pill(0) : null, s: rien ? 'Aucune plante au-dessus de « nul » aujourd’hui' : '', v: rien ? null : ks.map((k, m) => [PL[k].nom, pill(ns[m])]) }; })} grille=${3}/>`
+          : vf.length ? html`<div class="po-tw"><${StTab} tetes=${['Ville', 'Pays', ...ks.map(k => PL[k].nom)]} al=${['l', 'l', ...ks.map(() => 'l')]} lignes=${vf.map(x => [x.nom, html`<span class="po-mu">${x.pays || ''}</span>`, ...ks.map(k => pill(jv(x, k, 0)))])}/></div>` : html`<p class="st-mu">Aucune des ${VI.length} villes suivies ne correspond.</p>`}
+        ${!mob && !nq && VI.length > 12 && html`<button type="button" class="pl-moreb" onClick=${() => setTout(!tout)}>${tout ? 'Voir moins' : `Voir les ${VI.length} villes`}</button>`}</${StBloc}>`}
+      <${StComp} q=${comp}/></div><footer class="oc-src">${J.sources || ''}${calc ? ` Calcul du ${calc.j} ${calc.d} ${calc.m} à ${calc.h}${NB}h (mis à jour toutes les 6${NB}h).` : ''}</footer></main>`;
   };
 };

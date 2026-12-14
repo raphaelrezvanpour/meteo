@@ -1,85 +1,69 @@
-# Contrat de `d/pollens/jour.json` (page « Suivi des pollens »)
+# Contrat de `d/pollens/jour.json` et `d/pollens/grille.json` (page « Pollens »)
 
-Produit par `outils/pollens.py` (workflow `pollens.yml`, toutes les 6 h, branche `pollens` sans historique),
-copié dans `public/d/pollens/` par `outils/assemble.py`. Toute valeur peut être `null` ; une clé absente = donnée indisponible.
+Produits par `outils/pollens.py` (workflow `pollens.yml`, toutes les 6 h, branche `pollens` sans historique),
+copiés dans `public/d/pollens/` par `outils/assemble.py` (jour.json, grille.json et les cartes .webp). Toute valeur peut être `null` ; une clé absente = donnée indisponible.
 
-Source : Open-Meteo Air Quality, modèle CAMS Europe (prévisions horaires, hier + 4 jours), sans clé.
-Hors saison (l'hiver), CAMS ne publie pas de pollens : `dispo` vaut `false` et les cartes restent vides ; la page vit alors du calendrier.
+Source : Open-Meteo Air Quality, modèle CAMS Europe de Copernicus (prévisions horaires, hier + 4 jours), sans clé.
+Zone couverte : l'Europe (zone du modèle). Pas de prévision pour le Québec, l'Afrique (Maghreb compris, en gris sur les cartes), les Antilles, la Réunion…
+En hiver, CAMS publie des zéros (vraie valeur du modèle) : la page dit « risque nul », avec le calendrier pour les plantes que le modèle ne prévoit pas.
+**Jour pas encore prévu** : tôt le matin, le dernier des 4 jours n'est pas encore dans la prévision. Une journée n'a un niveau que si la source
+donne au moins 18 heures sur 24 ; sinon son niveau vaut `null` (jamais un faux « nul »).
+
+Appels Open-Meteo : villes (82) et grille fine (≈ 740 points, France, Belgique, Luxembourg, Suisse) à chaque calcul ;
+grille de toute l'Europe (≈ 1 300 points) relue au plus une fois toutes les 20 h (cache `cache/europe.npz`), ≈ 100 lieux toutes les 11 s.
+Rattrapage de l'année (une fois par an, villes seulement) : archive CAMS Europe du 1er janvier à la veille du début de l'historique.
 
 ## En-tête
 | clé | exemple | sens |
 |---|---|---|
-| `date` | `"2026-12-12"` | jour (heure de Paris) |
-| `maj` | `"2026-12-12T06:10Z"` | heure du calcul (UTC) |
-| `dispo` | `true` | CAMS a fourni des valeurs (sinon saison au repos) |
+| `date` | `"2026-12-14"` | jour du calcul (heure de Paris) |
+| `maj` | `"2026-12-14T10:58Z"` | heure du calcul (UTC) |
+| `dispo` | `true` | la prévision d'aujourd'hui existe (sinon : « prévision indisponible », pas « rien ») |
+| `erreurs` | `["europe"]` | parties manquantes : `europe` (grille Europe), `aujourdhui` (pas de prévision du jour) |
+| `jours` | `[{"jour":"2026-12-14","nom_jour":"aujourd’hui","prevu":true}, … 4 jours]` | `prevu: false` = jour pas encore prévu |
 | `synthetique` | `false` | `true` seulement pour un essai hors ligne |
 
-## `une` : la nouvelle du jour
+## `une`, `neuf`, `classement` : la nouvelle du jour (villes francophones d'Europe)
+Comme avant (`une.titre`, `une.texte`, et `note`, `x`, `y`, `plante` s'il y a quelque chose à pointer).
+
+## `niveaux`, `plantes`
+`niveaux` : `[{"n":0,"nom":"nul","c":"#E9E4D8"}, … {"n":4,"nom":"très élevé","c":"#D9452F"}]`.
+`plantes` (clés `aulne`, `bouleau`, `graminees`, `armoise`, `olivier`, `ambroisie`) : `nom`, `type`, `allerg`, `seuils` (grains/m³, moyenne de la journée),
+`max`, `villes_moyen_plus`, `villes_eleve_plus`, `moyenne_villes` (villes francophones, aujourd'hui), `cartes` : `[{"jour","nom_jour","f"}]` (jours prévus seulement).
+
+## `toutes`
+`{"cartes": [{"jour","nom_jour","f": "toutes_20261214.webp"}, …]}` : niveau le plus fort toutes plantes, jours prévus seulement.
+
+## `cadre` : géométrie des cartes (Europe, Mercator)
+`{"proj":"mercator","lon0":-11,"lon1":32,"lat_haut":62,"lat_bas":35,"taille":[1400,1373]}` ; `x`/`y` des villes = fractions de l'image.
+Cartes complètes : mer, terres, frontières (Natural Earth) ; Afrique et terres sans donnée en gris.
+
+## `zone`
+`{"texte": "…régions couvertes et non couvertes…", "bbox": [-11, 35, 32, 62]}`.
+
+## `villes` : 82 villes (49 du site, 12 de la francophonie d'Europe, 21 grandes villes d'Europe)
 ```json
-{"titre": "Bouleau : risque élevé dans 12 villes, dont Lille et Metz",
- "texte": "Le bouleau domine aujourd’hui ; les graminées sont aussi présentes. Pic attendu jeudi pour le bouleau à Nancy.",
- "note": "Bouleau : très élevé à Metz", "x": 0.79, "y": 0.27, "plante": "bouleau"}
+{"id":"grenoble","nom":"Grenoble","pays":"France","fr":true,"rang":2,"la":45.19,"lo":5.72,"x":0.38,"y":0.62,
+ "niv":0,"dominante":null,"pic":null,
+ "plantes":{"bouleau":{"v":0,"niv":0,"hier":0,"j":[0,0,0,null],"vj":[0,0,0,null]}, …},
+ "saison":{"ambroisie":{"j1":53,"j2":40,"j3":22,"debut":"2026-07-31","fin":"2026-09-22","pic":"2026-08-13","pic_niv":3}, …}}
 ```
-`note`, `x`, `y` (fractions 0–1 de l'image des cartes) et `plante` n'existent que s'il y a quelque chose à pointer.
+- `fr` : ville francophone (France, Belgique, Suisse romande, Luxembourg, Monaco) ; `rang` : 1 grande ville (étiquette prioritaire) … 3 petite.
+- `j` / `vj` : niveaux / valeurs d'aujourd'hui puis des 3 jours suivants (`null` : pas encore prévu).
+- `saison` : l'année en cours, plantes qui ont dépassé « nul » : jours ≥ faible / ≥ moyen / ≥ élevé, premier et dernier jour, jour et niveau du pic.
 
-## `niveaux` : échelle commune
-`[{"n":0,"nom":"nul","c":"#E9E4D8"}, {"n":1,"nom":"faible","c":"#BFDDA0"}, {"n":2,"nom":"moyen","c":"#F2D65C"}, {"n":3,"nom":"élevé","c":"#F29A3E"}, {"n":4,"nom":"très élevé","c":"#D9452F"}]`
+## `saison` : l'année pour les villes francophones
+`{"an":2026,"depuis":"2026-01-01","jours":346,"rattrapage":true,"plantes":{"graminees":{"villes_eleve":55,"debut":"2026-03-17","fin":"2026-09-24","record":[56,"Limoges"]}, …}}`
+(`record` : le plus de jours à « élevé » ou plus, et la ville).
 
-## `plantes` : les 6 plantes mesurées (clés `aulne`, `bouleau`, `graminees`, `armoise`, `olivier`, `ambroisie`)
+## `annee`, `calendrier`, `sources`
+`annee` : `{"jours_eleve": 196, "depuis": "2026-01-01"}` (jours avec au moins une ville francophone à « élevé »).
+`calendrier` : comme avant (15 plantes, repères usuels en Europe de l'Ouest ; `mesure` = clé de `plantes` si le modèle la prévoit, sinon null).
+
+## `grille.json` : niveaux autour de la ville choisie (lu seulement par la page, quand une ville est choisie)
 ```json
-"bouleau": {"nom": "Bouleau", "type": "arbre", "allerg": "fort", "couleur": "#3F8F5A",
-  "seuils": [1, 10, 50, 200], "unite": "grains/m³",
-  "max": 3, "villes_moyen_plus": 14, "villes_eleve_plus": 6, "moyenne_villes": 22.4,
-  "cartes": [{"jour": "2026-12-12", "nom_jour": "aujourd’hui", "f": "bouleau_20261212.webp"}, … 4 jours],
-  "carte_hd": "bouleau_hd.webp"}
+{"maj":"…","jours":["2026-12-14", … 4],"pas":[0.45,0.75],"pts":[[45.2,5.85], …],
+ "plantes":{"bouleau":[[0,0,1.2, …], [ … ], [ … ], null], …}}
 ```
-- `seuils` : moyenne de la journée en grains/m³ ; nul < s0 ≤ faible < s1 ≤ moyen < s2 ≤ élevé < s3 ≤ très élevé.
-  Repères indicatifs : arbres 1/10/50/200 ; graminées 1/5/30/100 ; armoise 1/5/15/50 ; ambroisie 1/3/10/30 (gêne dès quelques grains).
-- `max` : niveau le plus fort parmi les villes aujourd'hui.
-
-## `toutes` : toutes plantes confondues (niveau le plus fort en chaque point)
-```json
-{"cartes": [{"jour": "2026-12-12", "nom_jour": "aujourd’hui", "f": "toutes_20261212.webp"}, …],
- "carte_hd": "toutes_hd.webp",
- "anim": [{"f": "toutes_2026121200.webp", "t": "2026-12-12T00:00"}, … toutes les 6 h sur 4 jours]}
-```
-
-## `cadre` : géométrie des cartes
-Même cadre que les autres cartes du site (Mercator, lon −12,6 → 9,9, haut 51,5° N, rapport 16:10) :
-`{"proj":"mercator","lon0":-12.6,"lon1":9.9,"lat_haut":51.5,"lat_bas":40.8,"taille":[1000,625],"taille_hd":[2000,1250],"taille_anim":[800,500]}`.
-Les cartes sont complètes (mer, terres, frontières des pays et départements déjà dessinées) ; `x`/`y` partout = fractions de l'image.
-
-## `villes` : les 49 villes du site
-```json
-{"id": "lille", "nom": "Lille", "la": 50.63, "lo": 3.06, "x": 0.697, "y": 0.088,
- "niv": 3, "dominante": "bouleau",
- "plantes": {"bouleau": {"v": 64.2, "niv": 3, "hier": 2, "j": [3, 4, 3, 2], "vj": [64.2, 210.0, 80.1, 30.5]}, …},
- "pic": {"jour": "2026-12-14", "nom_jour": "lundi", "plante": "bouleau", "niv": 4}}
-```
-- `v` : moyenne d'aujourd'hui (grains/m³) ; `niv` : niveau d'aujourd'hui ; `hier` : niveau d'hier ;
-  `j` / `vj` : niveaux / valeurs d'aujourd'hui puis des 3 jours suivants.
-- `niv` de la ville = niveau le plus fort toutes plantes ; `dominante` = plante qui le donne (null si rien).
-- `pic` : le jour à venir où le niveau devient plus fort qu'aujourd'hui (au moins « moyen »), sinon null.
-
-## `classement` : jusqu'à 10 villes les plus touchées aujourd'hui
-`[{"id":"metz","nom":"Metz","niv":4,"dominante":"bouleau"}, …]` (vide hors saison)
-
-## `neuf` : « Quoi de neuf depuis hier » (1 à 3 lignes)
-`[{"t":"Bouleau : en hausse","x":"Jusqu’au niveau « élevé » (Lille et Metz)","c":"#F29A3E","plante":"bouleau"}]`
-
-## `calendrier` : pour que la page serve aussi en hiver
-```json
-{"en_saison": ["Graminées", …],
- "arrivent": [{"nom": "Cyprès", "dans_jours": 29, "quand": "dans 4 semaines"}, … 4 au plus],
- "plantes": [{"nom": "Bouleau", "debut": "03-15", "fin": "05-15", "pic": 4, "ou": "surtout au nord de la Loire et dans l’Est",
-              "allerg": "fort", "mesure": "bouleau", "en_saison": false, "dans_jours": 93}, … 15 plantes]}
-```
-`mesure` = clé de `plantes` quand la page a des cartes pour cette plante, sinon null (calendrier seulement).
-Dates : repères usuels en France métropolitaine (« début » MM-JJ, « fin » MM-JJ, mois du pic), à titre indicatif.
-
-## `annee`
-`{"jours_eleve": 18, "depuis": "2026-12-12"}` : jours de l'année avec au moins une ville à « élevé » ou plus,
-comptés depuis `depuis` (l'historique s'accumule dans `cache/historique.json` de la branche, un résumé par jour).
-
-## `sources`
-Texte d'attribution à afficher (CAMS / Open-Meteo CC BY 4.0, repères indicatifs, renvoi vers le RNSA).
+Pour chaque plante, un tableau par jour (null : jour pas encore prévu), une valeur (grains/m³, moyenne de la journée) par point de `pts`.
+La page fait la moyenne des 4 points les plus proches (pondérée par la distance) ; aucun point à moins de 60 km : hors zone.
