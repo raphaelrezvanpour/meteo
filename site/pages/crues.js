@@ -174,7 +174,7 @@
     const ch = !deb && s.p === 'FR' ? (s.ch || []).filter(c => ok(c.h)) : [];
     const vs = [...pts.map(p => p[1]), ...pv.flatMap(p => [p[1], p[2], p[3]]).filter(ok)], dmin = Math.min(...vs), dmax = Math.max(...vs), sp = Math.max(dmax - dmin, deb ? Math.max(1, dmax * .08) : .1);
     const lo = deb ? Math.max(0, dmin - sp * .25) : dmin - sp * .25, hi = dmax + sp * .35, chG = ch.filter(c => c.h <= hi + sp * 1.2), hi2 = Math.max(hi, ...chG.map(c => c.h + sp * .1));
-    const t0 = pts[0][0], tn = pts[pts.length - 1][0], t1 = Math.max(tn, ...pv.map(p => p[0])), pl = mob ? 6 : 44, pr = mob ? 8 : 14, pt = 12, pb = 22;
+    const t0 = pts[0][0], tn = pts[pts.length - 1][0], t1 = Math.max(tn, ...pv.map(p => p[0])), pl = mob ? 6 : 44, pr = mob ? 8 : 14, pt = mob ? 12 : 16, pb = 22;
     const X = t => pl + (W - pl - pr) * (t - t0) / Math.max(1, t1 - t0), Y = v => pt + (H - pt - pb) * (hi2 - v) / (hi2 - lo), F = n => n.toFixed(1);
     const gr = xk.ticks(3, lo, hi2), dP = 'M' + pts.map(p => `${F(X(p[0]))} ${F(Y(p[1]))}`).join(' L');
     const pvl = pv.filter(p => ok(p[2])), band = pv.filter(p => ok(p[1]) && ok(p[3]));
@@ -182,7 +182,7 @@
     const tous = [...pts.map(p => ({ t: p[0], v: p[1] })), ...pvl.map(p => ({ t: p[0], v: p[2], mn: p[1], mx: p[3], prev: 1 }))];
     const hv = lx == null ? null : tous.reduce((b, q) => !b || Math.abs(X(q.t) - lx) < Math.abs(X(b.t) - lx) ? q : b, null);
     return html`<div class="cr-c xk-g" ref=${ref}>${W0 > 0 && html`<svg width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`${deb ? 'Débit' : 'Hauteur'} ${nomSt(s)}, dernières 48 heures${pv.length ? ' et prévision' : ''}`} ...${ev}>
-      ${gr.map(t => html`<line x1=${pl} x2=${W - pr} y1=${F(Y(t))} y2=${F(Y(t))} stroke="#EEEAE3"/><text x=${mob ? pl + 2 : pl - 6} y=${F(Y(t) + (mob ? -4 : 4))} text-anchor=${mob ? 'start' : 'end'} font-size="11" fill="#5B6680" paint-order="stroke" stroke="#fff" stroke-width="3">${deb ? qf(t) : dn(t, Math.abs(gr[1] - gr[0]) < .1 ? 2 : 1)}${mob ? u : ''}</text>`)}
+      ${gr.map(t => html`<line x1=${pl} x2=${W - pr} y1=${F(Y(t))} y2=${F(Y(t))} stroke="#EEEAE3"/><text x=${mob ? pl + 2 : pl - 6} y=${F(Y(t) + (mob ? -4 : 4))} text-anchor=${mob ? 'start' : 'end'} font-size="11" fill="#5B6680" paint-order="stroke" stroke="#fff" stroke-width="3">${deb ? qf(t) : dn(t, Math.abs(gr[1] - gr[0]) < .1 ? 2 : 1)}${mob ? u : ''}</text>`)}${!mob && html`<text x=${pl - 6} y=${pt - 2} text-anchor="end" font-size="10.5" fill="#5B6680">${u.trim()}</text>`}
       ${chG.map(c => html`<line x1=${pl} x2=${W - pr} y1=${F(Y(c.h))} y2=${F(Y(c.h))} stroke="#C4322B" stroke-opacity=".6" stroke-dasharray="5 4"/><text x=${W - pr - 2} y=${F(Y(c.h) - 4)} text-anchor="end" font-size="11" fill="#C4322B" paint-order="stroke" stroke="#fff" stroke-width="3">${c.nom || 'crue'} : ${dn(c.h)} m</text>`)}
       ${band.length > 1 && html`<path d=${'M' + band.map(p => `${F(X(p[0]))} ${F(Y(p[3]))}`).join(' L') + ' L' + band.slice().reverse().map(p => `${F(X(p[0]))} ${F(Y(p[1]))}`).join(' L') + 'Z'} fill="#E0703A" fill-opacity=".14"/>`}
       <path d=${`${dP} L${F(X(tn))} ${F(Y(lo))} L${F(X(t0))} ${F(Y(lo))}Z`} fill="#6EA6E8" fill-opacity=".22"/><path d=${dP} fill="none" stroke="#2563C9" stroke-width="2.2" stroke-linejoin="round"/>
