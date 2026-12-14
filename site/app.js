@@ -1473,9 +1473,14 @@ const J7h = ({ d, c, i, L, p6 }) => html`<div class="t7jh"><span class="t7jd"><b
   <${Courbe7} L=${L}/><span class="t7jm"><span class="mu">${fr(d.lo)}°</span> / <b>${fr(d.hi)}°</b>${d.rn >= .2 && html`<br/><b class="qp">${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${d.sn >= .2 && html` <b class="qn">${d.fsn ? txQ(d.fsn, 'cm') : cu(d.sn) + NB + 'cm'}</b>`}</span></div>`;
 // la nuit : de l'heure qui suit le coucher du soleil à celle qui précède le lever (lignes légèrement teintées)
 const nuit7 = (c, i) => { const s = soleil(c, i + 1); if (!s) return [7, 17]; const hd = t => paris(t).h + new Date(t).getUTCMinutes() / 60; return [hd(s.ms[0]), hd(s.ms[1])]; };
+// jour ou nuit d'une ligne : d'après SON heure (« 16 h » en décembre : le soleil est encore levé), comme la teinte de la ligne ; l'icône suit (soleil ou lune),
+// même si le temps de la ligne a été pris à une autre heure du créneau (avant : 16 h affichait une lune un jour et un soleil le lendemain)
+const JN7D = { nuit: 'soleil', nuitpassages: 'passages', nuitnuages: 'eclaircies', nuittresnuageux: 'tresnuageux', nuitvoile: 'voile', nuitpluie: 'averse', nuitneige: 'averseneige' };
+const JN7N = Object.fromEntries(Object.entries(JN7D).map(([a, b]) => [b, a]));
+const JN7 = (im, n) => (n ? JN7N[im] : JN7D[im]) || im;
 const Tab7 = ({ L, x, nu }) => { const hu = L.some(o => o.hu != null);
   return html`<div class=${'t7tab' + (hu ? ' hu' : '')} role="table"><div class="t7r t7hd" role="row"><span>Heure</span><span>Temps</span><span>Temp.</span><span>Pluie</span><span class="t7dk">Vent</span><span class="t7dk">Raf.</span><span class="t7mb">Vent</span><span class="t7hu">Hum.</span><span>Iso 0</span><span>Pression</span></div>
-    ${L.map(o => { const m = o.h + o.st / 2, n = m < nu[0] || m > nu[1] + .5; return html`<div class=${'t7r' + (n ? ' t7nu' : '')} role="row"><span class="t7n">${o.h}${NB}h</span><span class="t7i"><${Ic} n=${o.im} s=${30} v=${o.gu >= VF}/></span>
+    ${L.map(o => { const n = o.h < nu[0] || o.h >= nu[1]; return html`<div class=${'t7r' + (n ? ' t7nu' : '')} role="row"><span class="t7n">${o.h}${NB}h</span><span class="t7i"><${Ic} n=${JN7(o.im, n)} s=${30} v=${o.gu >= VF}/></span>
       <span class="t7t" style=${C7(ech7(ECT, o.t))}><b>${fr(o.t)}°</b>${o.f != null && o.t - o.f >= 2 && html`<small>ress. ${fr(o.f)}°</small>`}</span>
       <span class="t7p" style=${C7p(o)}>${o.R >= .2 ? html`<b>${mm7(o)}</b>` : rq7(o) == null && html`<i>–</i>`}${rq7(o) != null && html`<small>${rq7(o)}${NB}%</small>`}</span>
       <span class="t7v t7dk" style=${C7(ech7(ECV, o.w * 1.5))}><span class="nw">${o.a != null && html`<${Fl} a=${o.a}/><small>${dir7(o.a)}</small>`}<b>${o.w}</b></span></span><span class="t7g t7dk" style=${C7(ech7(ECV, o.gu))}><b>${o.gu}</b></span>
