@@ -257,11 +257,11 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         vec3 hach(vec3 c, float v, float a){ v *= a; if (v <= 0.) return c; float s = 1.-smoothstep(.7,1.6,abs(mod(gl_FragCoord.x+gl_FragCoord.y, 7.)-3.5)); return mix(c, vec3(.96,.27,.56), v*(.22+.55*s)); }
         float poin(){ vec2 f = mod(gl_FragCoord.xy, 5.)-2.5; return 1.-smoothstep(.6,1.3,length(f)); }
         void main(){ EP = fl(FP, af.x); EN = fl(FN, af.y); float jo = jour(q);
-          // de nuit, nuages gris-bleu sombres, éclairés par-dessous par les villes (halo des lumières) ; crépuscule doux selon la hauteur du soleil, teinte chaude au passage
+          // de nuit, nuages gris-bleu sombres, éclairés par-dessous par les villes (halo des lumières) ; passage progressif du jour à la nuit, sans teinte rose ou orangée au coucher du soleil (demande de Raph)
           vec4 cn = nuage(jo); float lu = texture2D(TR, q).g, hl = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; hl += texture2D(TR, q+vec2(cos(an),sin(an)*RWH)*px*14.).g; } hl /= 6.;
-          vec3 kn = cn.rgb*vec3(.25,.28,.36) + vec3(.035,.04,.055) + vec3(1.,.70,.42)*(pow(hl,1.1)*.42 + lu*.12)*cn.a; float tb = exp(-pow((jo-.5)/.22, 2.));
-          vec3 k = mix(kn, cn.rgb, smoothstep(0.,1.,jo)); k = mix(k, k*vec3(1.07,.93,.86), tb*.35);
-          if (acc > .5) { float t2 = exp(-pow((jo-.45)/.2,2.)); k = mix(cn.rgb*vec3(.83,.86,.93), cn.rgb, jo); k = mix(k, k*vec3(1.12,.86,.72)+vec3(.10,.03,0.), t2*.75); k = mix(k, k*vec3(.55,.62,.85), (1.-jo)*.35); }   // nuages de l'accueil (ciel())
+          vec3 kn = cn.rgb*vec3(.25,.28,.36) + vec3(.035,.04,.055) + vec3(1.,.70,.42)*(pow(hl,1.1)*.42 + lu*.12)*cn.a;
+          vec3 k = mix(kn, cn.rgb, smoothstep(0.,1.,jo));
+          if (acc > .5) { k = mix(cn.rgb*vec3(.83,.86,.93), cn.rgb, jo); k = mix(k, k*vec3(.55,.62,.85), (1.-jo)*.35); }   // nuages de l'accueil (ciel())
           vec3 t = texture2D(TR, q).rgb; float tr = smoothstep(.2,.6,t.b); vec3 fo = sol_(jo); fo *= mix(1., .55+.55*pow(clamp(t.r*2.,0.,1.6),1.2), tr*.9);
           { vec2 so = vec2(-.002,-.002*RWH); vec3 a1 = nu(q+so), a0 = nu(q); float co = smoothstep(.1,.7,max(a1.x,a1.y*.85)) - smoothstep(.1,.7,max(a0.x,a0.y*.85))*.8; fo *= 1.-.3*max(co,0.)*jo*vec3(1.,.95,.86); }
           { float ca = min(cn.a*1.4,1.)*jo; fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.95,.98,1.04), .6)*.88, .6*ca); }
