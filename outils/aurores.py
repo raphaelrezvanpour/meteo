@@ -136,9 +136,9 @@ def synth(nom):
     raise KeyError(nom)
 
 BRUT = os.environ.get('AURORES_BRUT') == '1'   # essai (workflow lancé hors de main) : on garde les réponses brutes des sources dans brut/
-def source(nom, url, texte=False, timeout=60):
+def source(nom, url, texte=False, timeout=60, essais=3):
     if SYNTH: return synth(nom)
-    r = get(url, timeout=timeout, texte=texte)
+    r = get(url, timeout=timeout, texte=texte, essais=essais)
     if BRUT:
         try:
             os.makedirs(os.path.join(SORTIE, 'brut'), exist_ok=True)
@@ -184,11 +184,15 @@ KP_OBS, KP_PREV = KP if KP else ([], [])
 def charge_kp1m():
     if SYNTH: return KP_OBS[-1][1] if KP_OBS else None
     L = source('kp_1min', f'{SWPC}/json/planetary_k_index_1m.json')
-    v = [num(l.get('estimated_kp', l.get('kp_index'))) for l in L[-30:]]; v = [x for x in v if x is not None]
+    v = [(t_utc(l['time_tag']), num(l.get('estimated_kp', l.get('kp_index')))) for l in L[-400:] if l.get('time_tag')]; v = [x for x in v if x[1] is not None]
     if not v: return None
-    # garde-fou : une demi-heure de zéros alors que la dernière tranche de 3 h est agitée, c'est un trou de la source (vu le 14/12/2026 : « Kp 0 » affiché, Kp 2+ mesuré)
-    if max(v) == 0 and KP_OBS and KP_OBS[-1][1] >= 1: log('Kp 1 min : que des zéros, ignoré (dernière tranche de 3 h :', KP_OBS[-1][1], ')'); return None
-    return v[-1]
+    # l'estimation repart de 0 au début de chaque tranche de 3 h et monte peu à peu (vu le 14/12/2026 : 0 de 9 h 00 à 9 h 10 UTC, « Kp 0 » affiché alors que la tranche
+    # précédente valait 2+) : pendant la première heure d'une tranche, on garde la dernière estimation de la tranche précédente
+    t1 = v[-1][0]; deb = t1.replace(hour=t1.hour - t1.hour % 3, minute=0, second=0, microsecond=0)
+    if t1 - deb < dt.timedelta(minutes=60):
+        av = [x for x in v if x[0] < deb]
+        if av: log('Kp 1 min : début de tranche, on garde', av[-1][1], 'au lieu de', v[-1][1]); return av[-1][1]
+    return v[-1][1]
 KP1M = essai('kp_1min', charge_kp1m)
 KP_NOW = KP1M if KP1M is not None else (KP_OBS[-1][1] if KP_OBS else None)
 log('Kp : maintenant', KP_NOW, '| observés', len(KP_OBS), '| prévus', len([p for p in KP_PREV if p[2] == 'predicted']))
@@ -327,7 +331,18 @@ def charge_cme():
               'cmeAnalyses': [{'isMostAccurate': True, 'speed': 820, 'type': 'C', 'halfAngle': 40,
                                'enlilList': [{'estimatedShockArrivalTime': (NOW + dt.timedelta(hours=20)).strftime('%Y-%m-%dT%H:%MZ'), 'isEarthGB': False, 'kp_90': 5, 'kp_135': 6, 'kp_180': 7, 'kp_18': 4}]}]}]
     else:
-        L = source('cme', f'{DONKI}/CME?startDate={(NOW - dt.timedelta(days=7)).date()}&endDate={NOW.date()}', timeout=90) or []
+        # au plus une demande toutes les 3 h (la clé de démonstration d'api.nasa.gov est limitée) ; sinon le dernier résultat gardé en cache
+        ca = lit_json('cme.json', None)
+        if ca and NOW - t_utc(ca['t']) < dt.timedelta(hours=3): L = ca['L']; log('CME : cache du', ca['t'])
+        else:
+            d0, d1 = (NOW - dt.timedelta(days=7)).date(), NOW.date(); L, err = None, None
+            for u in (f'{DONKI}/CME?startDate={d0}&endDate={d1}', f'https://api.nasa.gov/DONKI/CME?startDate={d0}&endDate={d1}&api_key=DEMO_KEY'):
+                try: L = source('cme', u, timeout=30, essais=1) or []; break
+                except Exception as e: err = e; log('CME :', str(e)[:160])
+            if L is None:
+                if ca and NOW - t_utc(ca['t']) < dt.timedelta(hours=12): L = ca['L']; log('CME : sources injoignables, cache du', ca['t'])
+                else: raise RuntimeError(f'DONKI injoignable : {err}')
+            else: ecrit_json('cme.json', {'t': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'L': L})
     out = []
     for c in L:
         if not isinstance(c, dict) or not c.get('startTime'): continue
