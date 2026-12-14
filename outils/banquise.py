@@ -5,8 +5,12 @@ Source : NSIDC Sea Ice Index (G02135), mis à jour chaque jour :
   - étendues quotidiennes par région (classeurs « Regional Daily Data ») ;
   - concentration quotidienne en grille polaire stéréographique de 25 km (GeoTIFF) pour les cartes ;
   - bord médian 1981-2010 du mois (polyligne) pour le « bord habituel de la glace ».
+Second avis : OSI SAF Sea Ice Index (EUMETSAT, OSI-420), étendue quotidienne de chaque pôle, comparée à la valeur brute du NSIDC du même jour.
 Choix : la surface affichée est la moyenne glissante sur 5 jours (comme les graphiques du NSIDC), l'évolution « depuis hier »
 est la différence de cette moyenne d'un jour à l'autre. « D'habitude » = moyenne des mêmes jours de 1981 à 2010.
+Maximum et minimum de chaque année : sur la même moyenne 5 jours (comme les annonces du NSIDC), dans une fenêtre fixe
+(Arctique : max février-avril, min août-octobre ; Antarctique : min mi-janvier-mars, max mi-août-octobre).
+Aucun chiffre n'est inventé : si une source ne répond pas, le champ vaut None et l'état est noté dans JOUR['etat'].
 
 Sortie : jour.json + cartes .webp dans le dossier BANQUISE_SORTIE (défaut sortie_banquise).
 Usage : python outils/banquise.py [--synthetique]   (fausses données, pour tester sans réseau)
@@ -90,8 +94,9 @@ def jour365(d):
     if d.year % 4 == 0 and (d.year % 100 or d.year % 400 == 0) and d.month > 2: n -= 1
     return min(n, 365) - 1   # 0..364
 
-def series(brut):
-    """{année: tableau de 365 valeurs en millions de km² (moyenne 5 jours, NaN si inconnu)} ; trous de ≤ 12 jours bouchés"""
+def series(brut, lisse=True):
+    """{année: tableau de 365 valeurs en millions de km² (moyenne 5 jours, NaN si inconnu)} ; trous de ≤ 12 jours bouchés
+    lisse=False : valeurs déjà moyennées sur 5 jours par la source (classeurs des régions)"""
     if not brut: return {}, None
     d0, d1 = min(brut), max(brut)
     n = (d1 - d0).days + 1; v = np.full(n, np.nan)
@@ -105,10 +110,12 @@ def series(brut):
         if m.sum() > 12: w[m] = np.nan
     w[:np.argmax(ok)] = np.nan
     m5 = np.full(n, np.nan)
-    for i in range(4, n):
-        s = w[i - 4:i + 1]
-        if np.isfinite(s).all(): m5[i] = s.mean()
-    m5[:4] = w[:4]
+    if not lisse: m5 = w.copy()
+    else:
+        for i in range(4, n):
+            s = w[i - 4:i + 1]
+            if np.isfinite(s).all(): m5[i] = s.mean()
+        m5[:4] = w[:4]
     S = {}
     for i in range(n):
         d = d0 + dt.timedelta(days=i)
@@ -123,7 +130,7 @@ REG = {
    ('bering', 'Mer de Béring', ['bering'], -178, 59, 2.6), ('okhotsk', 'Mer d’Okhotsk', ['okhotsk'], 149, 54, 2.6),
    ('groenland', 'Mer du Groenland', ['greenland'], -8, 75, 2.6), ('baffin', 'Baie de Baffin', ['baffin'], -62, 70, 2.6),
    ('kara', 'Mer de Kara', ['kara'], 70, 76, 2.6), ('laptev', 'Mer de Laptev', ['laptev'], 125, 76.5, 2.6),
-   ('sibest', 'Mer de Sibérie orientale', ['east sib', 'e. sib', 'east_sib', 'esib'], 162, 74, 2.6),
+   ('sibest', 'Mer de Sibérie orientale', ['east-sib', 'east sib', 'e. sib', 'east_sib', 'esib'], 162, 74, 2.6),
    ('tchouktches', 'Mer des Tchouktches', ['chukchi'], -168, 70, 2.6), ('beaufort', 'Mer de Beaufort', ['beaufort'], -142, 72.5, 2.6),
    ('archipel', 'Archipel canadien', ['canadian', 'archipelago'], -100, 75, 2.6), ('central', 'Arctique central', ['central'], 0, 86, 1.8),
    ('stlaurent', 'Golfe du Saint-Laurent', ['lawrence'], -62, 47.5, 3)],
@@ -143,6 +150,13 @@ def regions_xlsx(h):
     log('régions', h, ':', url)
     wb = openpyxl.load_workbook(io.BytesIO(get(url, 300).content), read_only=True, data_only=True)
     log('  feuilles :', ' | '.join(wb.sheetnames))
+    try:   # la notice du classeur (unités, moyenne glissante…) dans le journal
+        doc = [s_ for s_ in wb.sheetnames if 'doc' in s_.lower()]
+        if doc and h == 'N':
+            for r_ in list(wb[doc[0]].iter_rows(values_only=True))[:40]:
+                t_ = ' '.join(str(x) for x in r_ if x is not None).strip()
+                if t_: log('  notice :', t_[:300])
+    except Exception as e: log('  notice illisible :', e)
     out = {}
     for rid, nom, mots, *_ in REG[h]:
         fe = [s for s in wb.sheetnames if any(m in s.lower() for m in mots) and 'extent' in s.lower()]
@@ -178,10 +192,66 @@ def regions_xlsx(h):
                     except ValueError: pass
         if not brut: log('  feuille vide', fe[0]); continue
         unite = 1e6 if max(brut.values()) > 1e3 else 1.0   # km² ou millions de km²
-        S, dmax = series({d: v / unite for d, v in brut.items()})
+        S, dmax = series({d: v / unite for d, v in brut.items()}, lisse=False)   # la notice du classeur : « 5-day trailing averages » (déjà moyenné)
         out[rid] = {'S': S, 'fin': dmax, 'feuille': fe[0]}
     log('  régions lues :', ', '.join(f'{k} (→{v["fin"]})' for k, v in out.items()))
     return out
+
+# ---------------------------------------------------------------------- second avis : OSI SAF Sea Ice Index (EUMETSAT)
+OSI_BASES = ['https://osisaf-hl.met.no/archive/osisaf/sea-ice-index', 'https://osisaf-hl.met.no/archive/ice/index']
+OSI_HEMI = {'N': 'nh', 'S': 'sh'}
+def _vers(f):
+    m = re.search(r'v(\d+)p(\d+)', f); return (int(m[1]), int(m[2])) if m else (-1, -1)
+
+_OSI = {}
+def osisaf_url(h):
+    """adresse du fichier texte d'étendue quotidienne de l'OSI SAF : version la plus récente, recherche dans ses sous-dossiers (3 niveaux au plus)"""
+    if h in _OSI: return _OSI[h]
+    err = []; vus = 0
+    def bon(f): return re.search(r'sie|ice_extent', f, re.I) and not re.search(r'area', f, re.I) and re.search(r'daily', f, re.I) and OSI_HEMI[h] in f.lower() and re.search(r'\.(txt|csv)$', f, re.I)   # ex. ice_extent_nh_sii-v3p0_daily.txt
+    for b in OSI_BASES:
+        try: vs = [f for f in liste(b) if re.fullmatch(r'v\d+p\d+', f)]
+        except Exception as e: err.append(f'{b} : {str(e)[:120]}'); continue
+        log('  OSI SAF', b, ':', ', '.join(vs))
+        for v in sorted(vs, key=_vers, reverse=True):
+            file = [f'{b}/{v}']
+            while file and vus < 40:
+                d = file.pop(0); vus += 1
+                try: fs = liste(d)
+                except Exception as e: err.append(f'{d} : {str(e)[:80]}'); continue
+                c = [f for f in fs if bon(f)]
+                if c:
+                    log('  OSI SAF fichiers', d, ':', ' | '.join(fs[:30]))
+                    _OSI[h] = f'{d}/{sorted(c, key=len)[0]}'; return _OSI[h]
+                log('  OSI SAF dossier', d, ':', ' | '.join(fs[:80]))
+                sous = [f for f in fs if '.' not in f and f not in ('old-dirs', 'maps', 'en', 'sea-ice-index')]
+                hem = [f for f in sous if f.lower() in (OSI_HEMI[h], 'arctic' if h == 'N' else 'antarctic')]
+                if d.count('/') - b.count('/') < 4: file = [f'{d}/{f}' for f in hem] + file + ([f'{d}/{f}' for f in sous if f in ('timeseries', 'index', 'daily')] if not hem else [])
+                err.append(f'{d} : (' + ' | '.join(fs[:12]) + ')')
+    raise RuntimeError('fichier OSI SAF introuvable : ' + ' ; '.join(err)[:1200])
+
+def osisaf(h):
+    """{date: étendue en millions de km²} (valeur quotidienne, sans moyenne), nom du fichier"""
+    url = osisaf_url(h); log('OSI SAF', h, ':', url)
+    t = get(url, 90, 3).text; out = {}; vus = 0; src = {}
+    for l in t.splitlines():
+        if not l.strip() or l.lstrip()[0] in '#%!;':
+            if vus < 6: log('  OSI SAF en-tête :', l[:200]); vus += 1
+            continue
+        p_ = l.replace(',', ' ').split()
+        # format v3 : FracYear YYYY MM DD SIE_mean[km^2] SIE_source
+        try:
+            if len(p_) >= 5 and '.' in p_[0]: y_, m_, d_, x = int(p_[1]), int(p_[2]), int(p_[3]), float(p_[4])
+            else: y_, m_, d_, x = int(p_[0]), int(p_[1]), int(p_[2]), float(p_[3])
+            d = dt.date(y_, m_, d_)
+        except Exception: continue
+        if not np.isfinite(x) or x <= 0: continue
+        v = x / 1e6 if x > 1e4 else x   # km² ou millions de km²
+        if 0 < v < 40: out[d] = v; src[d] = p_[5] if len(p_) > 5 else ''
+    if out: log('  OSI SAF dernière ligne :', [l for l in t.splitlines() if l.strip() and l.lstrip()[0] not in '#%!;'][-1][:200])
+    if not out: raise RuntimeError(f'OSI SAF : aucune valeur lue dans {url} ({t[:300]!r})')
+    log(f'  OSI SAF {h} : {len(out)} jours, du {min(out)} au {max(out)} ; derniers : ' + ', '.join(f'{d} {v:.3f}' for d, v in sorted(out.items())[-3:]))
+    return out, url.split('/')[-1], src
 
 # ---------------------------------------------------------------------- concentration (GeoTIFF) et bord médian
 def tif_url(h, d):
@@ -404,8 +474,39 @@ def calc_pole(h):
     rec_jour = (rang == 1)
     # même jour l'an dernier
     v_an1 = float(S[an - 1][j]) if an - 1 in S else None
+    # plus haut niveau jamais mesuré à cette date (années passées)
+    hau_an = sorted(passees)[int(np.nanargmax(tab[:, j]))]
     return dict(h=h, date=dfin, j=j, an=an, S=S, v=v, d=(v - vh) * 1e6, a=v - float(clim[j]), clim=clim, med=med, rec=rec, rec_an=rec_an,
-                rang=[rang, len(vals)], vals=vals, ordre=ordre, v_an1=v_an1, fichier=fichier)
+                rang=[rang, len(vals)], vals=vals, ordre=ordre, v_an1=v_an1, fichier=fichier, brut=brut,
+                rec_j=(float(rec[j]), rec_an), haut_j=(float(tab[sorted(passees).index(hau_an), j]), hau_an))
+
+# fenêtres (jours 0..364) où chercher le maximum et le minimum de chaque année
+FEN = {'N': {'max': (31, 119), 'min': (212, 303)}, 'S': {'min': (14, 89), 'max': (226, 303)}}
+def extremes(P):
+    """maximum et minimum de chaque année (moyenne 5 jours), le dernier connu de chacun, son rang et les records"""
+    S, dfin, an, jf = P['S'], P['date'], P['an'], P['j']; out = {}
+    for k in ('max', 'min'):
+        j0, j1 = FEN[P['h']][k]; ans = []
+        for a in sorted(S):
+            if a < 1979 or a > an: continue
+            w = S[a][j0:j1 + 1]
+            if a == an:
+                if jf < j0: continue
+                w = S[a][j0:min(j1, jf) + 1]
+            if not len(w) or not np.isfinite(w).all(): continue
+            i = int(np.argmax(w) if k == 'max' else np.argmin(w)); jj = j0 + i
+            prov = a == an and jf <= j1   # fenêtre pas finie : extrême provisoire
+            if prov and (jf - jj < 5 or (k == 'min' and P['v'] - w[i] < .05) or (k == 'max' and w[i] - P['v'] < .05)): continue   # trop récent pour être sûr
+            d = dt.date(a, 1, 1) + dt.timedelta(days=jj + (1 if (a % 4 == 0 and (a % 100 or a % 400 == 0) and jj >= 59) else 0))
+            ans.append(dict(an=a, v=round(float(w[i]), 3), date=d.isoformat(), prov=prov))
+        if not ans: continue
+        der = ans[-1]; tri = sorted(ans, key=lambda x: x['v'])
+        moy = [x['v'] for x in ans if 1981 <= x['an'] <= 2010]
+        out[k] = dict(dernier=dict(der, rang=[tri.index(der) + 1, len(tri)], normale=round(float(np.mean(moy)), 3) if moy else None),
+                      bas=dict(an=tri[0]['an'], v=tri[0]['v'], date=tri[0]['date']), haut=dict(an=tri[-1]['an'], v=tri[-1]['v'], date=tri[-1]['date']),
+                      ans=[[x['an'], x['v'], x['date'][5:]] for x in ans])
+        log(f'  {k} {P["h"]} : dernier {der["date"]} {der["v"]:.3f}{" (provisoire)" if der["prov"] else ""}, rang {tri.index(der) + 1}/{len(tri)}, record bas {tri[0]["an"]} {tri[0]["v"]:.3f}')
+    return out
 
 def calc_regions(h, P):
     try: R = synth_regions(h) if SYNTH else regions_xlsx(h)
@@ -422,12 +523,24 @@ def calc_regions(h, P):
                 v = float(S[an][j]); vh = float(S[an][j - 1]) if j > 0 and np.isfinite(S[an][j - 1]) else np.nan
                 clim = np.nanmean([S[a] for a in range(1981, 2011) if a in S], 0)
                 cap = float(np.nanmax([np.nanmax(S[a]) for a in S]))
-                o.update(v=v, vh=vh, a=v - float(clim[j]), n=float(clim[j]), d=(v - vh) * 1e6 if np.isfinite(vh) else None, cap=cap, S=S, clim=clim)
+                vals = {a_: float(S[a_][j]) for a_ in S if 1979 <= a_ <= an and np.isfinite(S[a_][j])}
+                tri = sorted(vals, key=lambda a_: vals[a_]); past = [a_ for a_ in tri if a_ < an]
+                # mer entièrement gelée (ou vide) : beaucoup d'années ont la même valeur, un rang n'aurait pas de sens
+                plein = v >= .97 * cap
+                egaux = sum(1 for a_ in vals if abs(vals[a_] - v) <= .01 * cap + 1e-4) if plein or v <= .01 * cap else 0
+                o.update(v=v, vh=vh, a=v - float(clim[j]), n=float(clim[j]), d=(v - vh) * 1e6 if np.isfinite(vh) else None, cap=cap, S=S, clim=clim, plein=plein,
+                         rang=[sum(1 for a_ in vals if vals[a_] < v - .005 * cap - 1e-4) + 1, len(tri)] if egaux < 5 else None,
+                         rec_j=(vals[past[0]], past[0]) if past and egaux < 5 else None, haut_j=(vals[past[-1]], past[-1]) if past else None)
             else: log(f'  région {rid} : pas de valeur pour {P["date"]} (dernière : {q["fin"]})')
         out.append(o)
     return out
 
 # ====================================================================== textes
+def mkm(a_mkm2):
+    """1,89 million de km² / 870 000 km²"""
+    x = abs(a_mkm2)
+    return f'{fr(x)} million{"s" if x >= 2 else ""} de km²' if x >= 1 else kmc(x * 1e6)
+
 CHIF = {2: 'deux', 3: 'trois', 4: 'quatre', 5: 'cinq', 6: 'six', 7: 'sept', 8: 'huit', 9: 'neuf', 10: 'dix'}
 def france(a_mkm2):
     x = abs(a_mkm2) * 1e6 / FRANCE
@@ -454,10 +567,10 @@ def phrase(P):
     if d > 0: p = 'La glace regagne du terrain chaque jour' + (', comme chaque hiver' if gel else ', alors qu’elle devrait plutôt fondre à cette saison')
     elif d < 0: p = 'La glace fond' + (', comme chaque été' if not gel else ', alors qu’elle devrait grandir à cette saison')
     else: p = 'La glace ne bouge presque plus'
-    if a <= -.9: p += f', mais <em>elle part de très bas</em> : il manque {france(a)}.'
-    elif a <= -.35: p += f', un peu en dessous d’habitude : il manque {france(a)}.'
-    elif a < .35: p += ', à peu près comme d’habitude.'
-    else: p += f', et <em>elle est plus étendue que d’habitude</em> : {france(a)} de plus.'
+    if a <= -.9: p += f', mais <em>elle part de très bas</em> : il manque {mkm(a)} par rapport à la moyenne 1981-2010.'
+    elif a <= -.35: p += f', un peu en dessous de la moyenne 1981-2010 : il manque {mkm(a)}.'
+    elif a < .35: p += ', à peu près comme la moyenne 1981-2010.'
+    else: p += f', et <em>elle est plus étendue que la moyenne 1981-2010</em> : {mkm(a)} de plus.'
     if P['rang'][0] == 1: p += ' Jamais il n’y en a eu aussi peu à cette date.'
     return p
 
@@ -519,18 +632,41 @@ def une_defaut(P):
     return f'{nom_pole(P["h"])} {"gagne" if P["d"] > 0 else "perd"} {kmc(P["d"])} de glace' if abs(P['d']) >= 1000 else f'{nom_pole(P["h"])} ne bouge presque pas'
 
 # ====================================================================== principal
-JOUR = {'date': None, 'maj': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), 'poles': {}, 'sources': None}
-FICHIERS = []
+JOUR = {'date': None, 'maj': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), 'poles': {}, 'sources': None, 'total': None,
+        'etat': {'nsidc': {}, 'regions': {}, 'carte': {}, 'osisaf': {}}}
+ETAT = JOUR['etat']
+FICHIERS = []; PP = {}
 for h in 'NS':
     try:
         P = calc_pole(h)
         log(f'{h} : {P["date"]} v={P["v"]:.3f} d={P["d"]:.0f} a={P["a"]:+.3f} rang={P["rang"]} record {P["rec_an"]}')
+        ETAT['nsidc'][h] = 'ok'
     except Exception as e:
-        log('pôle', h, ': échec', e); traceback.print_exc(); JOUR['poles'][h] = None; continue
+        log('pôle', h, ': échec', e); traceback.print_exc(); JOUR['poles'][h] = None; ETAT['nsidc'][h] = str(e)[:200]; continue
+    PP[h] = P
     JOUR['date'] = max(JOUR['date'] or '', P['date'].isoformat())
     R = calc_regions(h, P)
-    o = dict(nom=Nom(h), v=r2(P['v'], 3), d=int(round(P['d'], -2)), a=r2(P['a']), france=r2(abs(P['a']) * 1e6 / FRANCE, 1), rang=P['rang'],
-             phrase=None, une=None, carte=None, carte_hd=None, anim=[], etiq=[], points=[], note=None, neuf=[], regions=[], courbe=None, date=P['date'].isoformat())
+    ETAT['regions'][h] = 'ok' if any(r['v'] is not None for r in R) else 'indisponible'
+    o = dict(nom=Nom(h), v=r2(P['v'], 3), d=int(round(P['d'], -2)), a=r2(P['a']), rang=P['rang'],
+             normale=r2(P['clim'][P['j']], 3), mediane=r2(P['med'][P['j']], 3), pct=r2(P['a'] / P['clim'][P['j']] * 100, 1),
+             record=dict(v=r2(P['rec_j'][0], 3), an=P['rec_j'][1]), haut=dict(v=r2(P['haut_j'][0], 3), an=P['haut_j'][1]),
+             an1=r2(P['v_an1'], 3) if P['v_an1'] is not None and np.isfinite(P['v_an1']) else None, extremes=None, osisaf=None, mers=[],
+             phrase=None, une=None, carte=None, carte_hd=None, carte_date=None, anim=[], etiq=[], points=[], note=None, neuf=[], regions=[], courbe=None, date=P['date'].isoformat())
+    # --- maximum et minimum de chaque année
+    try: o['extremes'] = extremes(P)
+    except Exception as e: log('extrêmes', h, ': échec', e); traceback.print_exc()
+    # --- toutes les mers (région du NSIDC) : valeur, moyenne, écart, rang pour la date, courbe de l'année
+    try:
+        for r in R:
+            if r['v'] is None: continue
+            S_, an_, j_ = r['S'], P['an'], P['j']; n_ = r['n']; cap = r['cap'] or 0
+            sens = n_ >= max(.01, .03 * cap)   # rang et % seulement si la mer a normalement de la glace à cette date
+            o['mers'].append(dict(id=r['id'], nom=r['nom'], x=r['x'], y=r['y'], v=r2(r['v'], 3), n=r2(n_, 3), a=r2(r['a'], 3),
+                                  pct=r2(r['a'] / n_ * 100, 0) if sens else None, d=int(round(r['d'], -2)) if r['d'] is not None else None,
+                                  rang=r['rang'] if sens else None, rec=dict(v=r2(r['rec_j'][0], 3), an=r['rec_j'][1]) if sens and r.get('rec_j') else None, plein=bool(r.get('plein')),
+                                  courbe=dict(pas=2, y=[r2(x, 3) for x in S_[an_][:j_ + 1:2]], clim=[r2(x, 3) for x in r['clim'][::2]],
+                                              an1=[r2(x, 3) for x in S_[an_ - 1][::2]] if an_ - 1 in S_ else None)))
+    except Exception as e: log('mers', h, ': échec', e); traceback.print_exc()
     # --- textes
     try:
         o['phrase'] = phrase(P)
@@ -551,6 +687,7 @@ for h in 'NS':
         etat_reg = {p_['id']: p_ for p_ in pts}
         for r in R:
             if r['id'] not in CHIPS[h] and r['id'] not in etat_reg: continue
+            if r['v'] is None: continue
             o['regions'].append(dict(id=r['id'], nom=r['nom'], v=r2(r['v'], 3), a=r2(r['a'], 3), d=int(round(r['d'], -2)) if r['d'] is not None else None,
                                      c=etat_reg[r['id']]['c'] if r['id'] in etat_reg else '#9AA3B5', etat=etat_reg[r['id']]['txt'] if r['id'] in etat_reg else None,
                                      zoom=dict(x=r['x'], y=r['y'], k=r['k'])))
@@ -570,7 +707,16 @@ for h in 'NS':
         med = None
         try: med = bord_median(h, P['date'].month)
         except Exception as e: log('bord médian', h, ': échec', e)
-        a, geo = concentration(h, P['date'])
+        dc = P['date']; a = None
+        for k_ in range(4):
+            try: a, geo = concentration(h, dc); break
+            except Exception as e:
+                log(f'  carte {h} du {dc} : {str(e)[:200]}'); dc -= dt.timedelta(days=1)
+        if a is None: raise RuntimeError('aucune image de concentration récente')
+        if dc.month != P['date'].month:
+            try: med = bord_median(h, dc.month)
+            except Exception as e: log('bord médian', h, ': échec', e)
+        o['carte_date'] = dc.isoformat(); o['bord_mois'] = dc.month if med else None
         im, c, terre = rendu(h, 1400, a, geo, med, lw=3.2)
         t1 = sauve(im, f'{h}_hd.webp', 80); t2 = sauve(im, f'{h}.webp', 84, 760)
         o['carte'], o['carte_hd'] = f'{h}.webp', f'{h}_hd.webp'; FICHIERS += [o['carte'], o['carte_hd']]
@@ -578,7 +724,7 @@ for h in 'NS':
         # animation des 30 derniers jours (petites images)
         tot = 0
         for k in range(29, -1, -1):
-            d = P['date'] - dt.timedelta(days=k)
+            d = dc - dt.timedelta(days=k)
             nom = f'{h}_{d:%Y%m%d}.webp'
             try:
                 if k == 0: im_ = im
@@ -587,12 +733,36 @@ for h in 'NS':
                 tot += sauve(im_, nom, 58, 340); o['anim'].append(nom); FICHIERS.append(nom)
             except Exception as e: log('  animation', d, ':', str(e)[:200])
         log(f'  animation {h} : {len(o["anim"])} images, {tot / 1e3:.0f} Ko')
-    except Exception as e: log('cartes', h, ': échec', e); traceback.print_exc()
+        ETAT['carte'][h] = 'ok'
+    except Exception as e: log('cartes', h, ': échec', e); traceback.print_exc(); ETAT['carte'][h] = str(e)[:200]
+    # --- second avis : OSI SAF, même jour, valeurs brutes (sans moyenne) des deux sources
+    try:
+        if SYNTH: raise RuntimeError('pas de second avis en mode synthétique')
+        Oz, fo, so = osisaf(h)
+        com = [d for d in sorted(Oz) if d in P['brut'] and d <= P['date']]
+        if not com: raise RuntimeError('aucun jour commun avec le NSIDC')
+        dj = com[-1]
+        o['osisaf'] = dict(date=dj.isoformat(), v=r2(Oz[dj], 3), nsidc=r2(P['brut'][dj], 3), fichier=fo, dernier=max(Oz).isoformat(), rapide=so.get(dj, '').upper().endswith('FT'))   # OSI438AFT : produit « fast track », remplacé à J+16
+        ETAT['osisaf'][h] = 'ok'
+        log(f'  OSI SAF {h} : {dj} {Oz[dj]:.3f} contre NSIDC {P["brut"][dj]:.3f}')
+    except Exception as e: log('OSI SAF', h, ': échec', str(e)[:600]); ETAT['osisaf'][h] = str(e)[:200]
     JOUR['poles'][h] = o
 
-JOUR['sources'] = ('Glace de mer : NSIDC Sea Ice Index, version 4 (G02135), Fetterer et al., National Snow and Ice Data Center, Boulder (Colorado), données quotidiennes '
-                   'mesurées par satellite depuis 1979 ; surface = étendue (cases couvertes à au moins 15 %), moyenne sur 5 jours. « D’habitude » = moyenne 1981-2010 ; '
-                   'bord habituel = médiane 1981-2010 du mois (NSIDC). Terres : global-land-mask.')
+# --- les deux pôles ensemble (glace de mer de toute la planète) : seulement si les deux séries vont jusqu'au même jour
+try:
+    if 'N' in PP and 'S' in PP and PP['N']['date'] == PP['S']['date']:
+        N_, S_ = PP['N'], PP['S']; j, an = N_['j'], N_['an']
+        tot = {a: N_['S'][a][j] + S_['S'][a][j] for a in N_['S'] if a in S_['S'] and 1979 <= a <= an and np.isfinite(N_['S'][a][j]) and np.isfinite(S_['S'][a][j])}
+        tri = sorted(tot, key=lambda a: tot[a]); clim = float(N_['clim'][j] + S_['clim'][j]); past = [a for a in tri if a < an]
+        JOUR['total'] = dict(v=r2(tot[an], 3), normale=r2(clim, 3), a=r2(tot[an] - clim, 3), pct=r2((tot[an] - clim) / clim * 100, 1), rang=[tri.index(an) + 1, len(tri)],
+                             record=dict(v=r2(tot[past[0]], 3), an=past[0]) if past else None)
+        log(f'total : {tot[an]:.3f} (moyenne {clim:.3f}), rang {tri.index(an) + 1}/{len(tri)}')
+except Exception as e: log('total : échec', e); traceback.print_exc()
+
+JOUR['sources'] = ('Glace de mer : Fetterer, F., Knowles, K., Meier, W. N., Savoie, M., Windnagel, A. K. et Stafford, T. (2025), Sea Ice Index, version 4 (G02135), '
+                   'National Snow and Ice Data Center (NSIDC), Boulder (Colorado), doi:10.7265/a98x-0f50 ; étendue quotidienne, régions, concentration et bord médian 1981-2010. '
+                   'Second avis : EUMETSAT OSI SAF, Sea-Ice Index (OSI-420), doi:10.15770/EUM_SAF_OSI_0022, licence CC BY 4.0. '
+                   'Calculs Embellie : moyenne sur 5 jours, moyenne 1981-2010 du même jour, rangs, maximum et minimum de chaque année. Terres : global-land-mask.')
 # ménage : images d'animation qui ne servent plus
 for f in glob.glob(os.path.join(SORTIE, '*.webp')):
     if os.path.basename(f) not in FICHIERS: os.remove(f)

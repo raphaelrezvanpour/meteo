@@ -1,5 +1,5 @@
 """Relevés frais (pas de 6 min) de toutes les stations Météo-France -> radar/obs.json, à chaque passage du radar.
-Même format que outils/obs_export.py : {"t": iso du relevé le plus récent, "s": [[nom, lat, lon, alt, t °C, iso, (visibilité m)], ...]} (visibilité seulement si la station la mesure).
+Même format que outils/obs_export.py : {"t": iso du relevé le plus récent, "s": [[nom, lat, lon, alt, t °C, iso, (visibilité m, humidité %, vent m/s)], ...]} (seulement si la station les mesure ; visibilité null si seule l'humidité est mesurée).
 
 Coût en requêtes (limite du portail : 100 par minute pour l'API Package Observations) :
 - d'abord la route nationale « toutes les stations à une date » : 1 à 4 requêtes par passage ;
@@ -71,6 +71,17 @@ def age_actuel(now):
     try: return (now - dt.datetime.fromisoformat(json.load(open(OUT))['t'].replace('Z', '+00:00'))).total_seconds()
     except Exception: return 1e9
 
+
+def plus(x):
+    """Valeurs facultatives d'un relevé, pour le brouillard : [visibilité m, humidité %, vent moyen m/s], sans les dernières absentes
+    (une station sans rien de tout ça garde 6 valeurs, comme avant ; visibilité absente mais humidité présente : null à sa place)."""
+    def num(k, f):
+        try: return None if x.get(k) is None else f(float(x[k]))
+        except (TypeError, ValueError): return None
+    v = [num('vv', int), num('u', lambda a: int(round(a))), num('ff', lambda a: round(a, 1))]
+    while v and v[-1] is None: v.pop()
+    return v
+
 def main():
     if not K: print('relevés frais : pas de clé'); return
     now = dt.datetime.now(dt.timezone.utc); t0 = time.time()
@@ -93,7 +104,7 @@ def main():
         if nomsta.exclue(brut): continue
         nom = nomsta.nom_station(brut, k, C) if brut else nomsta.commune_de(k, C)
         if not nom: continue
-        out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')] + ([int(x['vv'])] if x.get('vv') is not None else []))   # 7e valeur : visibilité (m), si la station la mesure (brouillard)
+        out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')] + plus(x))   # 7e à 9e valeurs : visibilité (m), humidité (%), vent moyen (m/s), si la station les mesure (brouillard)
         tmax = max(tmax or v, v)
     # stations qui ne donnent qu'un relevé par heure (stations de neige « Nivose » comme le Col de Porte…) : absentes du paquet 6 min, reprises du dernier export horaire
     try:

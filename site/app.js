@@ -87,12 +87,14 @@ function serie(c) {
   s.vo = s.c.map((_, k) => 1 - (1 - cl((s.cl[k] || 0) / 100, 0, 1)) * (1 - cl((q.cm[OFF - 1 + k] || 0) / 100, 0, 1)) < .15 && (q.ch[OFF - 1 + k] || 0) >= 50);
   s.c = s.c.map((v, k) => { const lm = 1 - (1 - cl((s.cl[k] || 0) / 100, 0, 1)) * (1 - cl((q.cm[OFF - 1 + k] || 0) / 100, 0, 1)); return lm >= .85 ? v : lm >= .35 ? Math.min(v, .94) : s.vo[k] ? Math.min(v, .35) : Math.min(v, .7); });
   s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k], t: s.tt[k], vo: s.vo[k], vg: s.vg[k] }));
-  // brouillard mesuré : une station proche (visibilité < 1 000 m, relevé de moins de 90 min) le voit maintenant -> brouillard pour l'heure en cours et les 2 suivantes,
-  // tant que le modèle garde ici un air très humide (>= 95 %) et un vent faible (<= 15 km/h). N'ajoute que du brouillard.
-  // Pourquoi ces garde-fous (stations de visibilité, 8-13/12) : le brouillard est très local (station voisine à moins de 30 km : aussi dans le brouillard 1 fois sur 5,
-  // 2 fois sur 5 si le modèle donne >= 97 % d'humidité) et il dure (encore là 1 h après : 69 %, 2 h : 55 %, 3 h : 46 %).
-  { const bo = typeof brObs === 'function' ? brObs(c) : null, hB = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1);
-    if (bo) { s.bro = bo; for (let k = hB; k <= Math.min(N - 1, hB + 2); k++) { if ((s.r[k] || 0) >= .1 || !((s.h[k] || 0) >= 95 && (s.w[k] ?? 99) <= 15)) break; if (!/brouillard/.test(s.i[k])) s.i[k] = s.tt[k] < 0 ? 'brouillardg' : 'brouillard'; } } }
+  // brouillard mesuré : une station proche le voit maintenant (visibilité < 1 000 m, ou air saturé et calme avec du brouillard mesuré dans la région, voir brHum)
+  // -> brouillard pour l'heure en cours, quoi que dise le modèle (l'observation prime : avant, un modèle à moins de 95 % d'humidité l'effaçait, soit 146 des
+  // 445 heures de brouillard mesurées aux stations de visibilité du 8 au 13/12, et ce 14/12 à 9 h Chambéry, Vannes et Poitiers en « Soleil voilé »).
+  // Les 2 heures suivantes : seulement si le modèle garde ici un air très humide (>= 95 %) et un vent faible (<= 15 km/h). Pluie prévue : on n'y touche pas.
+  // Pourquoi ce garde-fou pour la suite (stations de visibilité, 8-13/12) : le brouillard est très local (station voisine à moins de 30 km : aussi dans le
+  // brouillard 1 fois sur 5, 2 fois sur 5 si le modèle donne >= 97 % d'humidité) et il dure (encore là 1 h après : 69 %, 2 h : 55 %, 3 h : 46 %). N'ajoute que du brouillard.
+  { const bo = (typeof brObs === 'function' ? brObs(c) : null) || (typeof brHum === 'function' ? brHum(c) : null), hB = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1);
+    if (bo) { s.bro = bo; s.broK = []; for (let k = hB; k <= Math.min(N - 1, hB + 2); k++) { if ((s.r[k] || 0) >= .1 || (k > hB && !((s.h[k] || 0) >= 95 && (s.w[k] ?? 99) <= 15))) break; if (!/brouillard/.test(s.i[k])) { s.i[k] = s.tt[k] < 0 ? 'brouillardg' : 'brouillard'; s.broK.push(k); } } } }
   const tp = smooth(s.tt), mn = Math.min(...tp), mx = Math.max(...tp), hh = Math.max(3.5, mx - mn), TY = t => 94 - (t - mn) / hh * 70, gx = Math.max(70, ...s.g), GY = g => 59 - g / gx * 55;
   s.ty = tp.map(TY); s.tl = curve(tp.map((v, k) => [XU(k + .5) * 10, TY(v)])); s.gl = curve(smooth(s.g).map((v, k) => [XU(k + .5) * 10, GY(v)])); s.g1 = TY(16); s.g2 = TY(-3); s.rx = Math.max(2.5, ...s.r); s.gy1 = GY(90); s.gy2 = GY(20); s.zero = mn < 2.5 && mx > -2.5 ? TY(0) : null;
   // la phrase du jour
@@ -368,6 +370,11 @@ function commune(o) { if (Array.isArray(o)) o = lieu(o, 'c'); const v0 = enVille
 const DEJA = () => { try { return JSON.parse(localStorage.getItem('embellie-communes')) || {}; } catch { return {}; } }, retiens = v => { if (!v.com) return; const o = DEJA(); o[v.id] = v.com; try { localStorage.setItem('embellie-communes', JSON.stringify(o)); } catch {} };
 
 /* ---------- vigilance officielle de Météo-France ---------- */
+// préposition juste pour un département ou un pays voisin (même règle que outils/feux.py) : « dans le Var », « dans l’Ain », « dans les Landes », « en Isère », « au Luxembourg »
+const EN_LE = new Set(['Bas-Rhin', 'Haut-Rhin', 'Calvados', 'Cantal', 'Cher', 'Doubs', 'Finistère', 'Gard', 'Gers', 'Jura', 'Loir-et-Cher', 'Loiret', 'Lot', 'Lot-et-Garonne', 'Morbihan', 'Nord', 'Pas-de-Calais', 'Puy-de-Dôme', 'Rhône', 'Tarn', 'Tarn-et-Garonne', 'Territoire de Belfort', 'Val-de-Marne', "Val-d'Oise", 'Val-d’Oise', 'Var', 'Vaucluse']),
+  EN_L = new Set(['Ain', 'Aisne', 'Allier', 'Aube', 'Aude', 'Aveyron', 'Eure', 'Hérault', 'Indre', 'Oise', 'Orne', 'Yonne']),
+  EN_LES = new Set(['Alpes-de-Haute-Provence', 'Hautes-Alpes', 'Alpes-Maritimes', 'Ardennes', 'Bouches-du-Rhône', "Côtes-d'Armor", 'Côtes-d’Armor', 'Deux-Sèvres', 'Landes', 'Pyrénées-Atlantiques', 'Hautes-Pyrénées', 'Pyrénées-Orientales', 'Vosges', 'Yvelines', 'Hauts-de-Seine']);
+const enDep = n => !n ? '' : EN_LE.has(n) ? 'dans le ' + n : EN_L.has(n) ? 'dans l’' + n : EN_LES.has(n) ? 'dans les ' + n : n === 'Paris' ? 'à Paris' : n === 'Luxembourg' ? 'au Luxembourg' : 'en ' + n;
 let VIGI = null; const COUL = ['', 'verte', 'jaune', 'orange', 'rouge'], DEP = c => c.com ? (Array.isArray(c.com) ? c.com[2] : c.com.dep) : c.cp.startsWith('20') ? (+c.cp < 20200 ? '2A' : '2B') : c.cp.slice(0, 2);
 const JH = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', hour: 'numeric', hourCycle: 'h23' });
 const moment = iso => { const t = Date.parse(iso), p = paris(t), a = paris(Date.now()), dm = paris(Date.now() + 864e5), h = p.h === 0 ? 'minuit' : p.h + NB + 'h'; return p.k === a.k ? h : p.k === dm.k ? 'demain ' + h : p.j + ' ' + h; };
@@ -488,6 +495,31 @@ const joli = s => /[a-zà-ÿ]/.test(s) ? s : s.toLowerCase().replace(/(^|[\s\-'�
 const brObs = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5); let b = null, bd = 10;
   for (const s of OBS.s) { if (!s || s[6] == null || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd) continue; if (z != null && s[3] != null && Math.abs(s[3] - z) >= 150) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 54e5)) continue; b = s; bd = d; }
   return b && b[6] < 1000 ? { n: b[0], vv: b[6], d: bd, t: b[5] } : null; };
+// brouillard d'après l'humidité, là où aucune station proche ne mesure la visibilité (Grenoble : ni Grenoble-CEA ni Le Versoud ne la mesurent) :
+// station à moins de 10 km (dénivelé < 150 m) à 99 % d'humidité ou plus, vent <= 2 m/s (7 km/h), relevé de moins de 90 min,
+// ET soit du brouillard mesuré dans la région (une station de visibilité à moins de 60 km, dénivelé < 150 m, sous 1 000 m),
+// soit de l'air sec plus haut (une station au moins 300 m au-dessus, à moins de 50 km, à 90 % d'humidité ou moins : mer de nuages, soleil au-dessus).
+// Vérifié sur les relevés horaires du 5 au 14/12 (137 stations qui mesurent humidité et visibilité, chacune prise comme un lieu sans visibilité à moins de 10 km) :
+// air saturé et calme seul -> brouillard 40 % des fois (vv < 5 km : 70 %) ; avec du brouillard mesuré à 10-60 km -> 59 % (vv < 2 km : 71 %, < 5 km : 85 %).
+// Là où AROME ne donne pas de brouillard (seul cas où la règle change l'affichage, 8-13/12, peu de cas : 32) : 19 % (comme la règle du modèle, 22 %), vv < 5 km : 34 %.
+// Air saturé et calme sous de l'air sec (5-14/12) : 62 % de brouillard (206 cas, 23 stations), contre 38 % quand l'air est saturé aussi plus haut.
+// Là où AROME ne donne pas de brouillard, 8-13/12 : brouillard mesuré dans la région 6 fois sur 32, air sec au-dessus 5 fois sur 14 (36 %).
+// Pour 10 heures de vrai brouillard : la règle du modèle en montre 5,3 (et 18,8 fausses) ; ces deux ajouts : + 0,2 vraies et + 0,8 fausses.
+// Le 14/12 vers 9 h : Grenoble (cuvette sous 1 300 m saturée, Chamrousse 1 730 m à 87 %) et Saint-Pierre-de-Chartreuse (relevé de Raph : brouillard, soleil juste au-dessus).
+// Le 14/12 vers 10 h (humidité de 9 h) : 53 communes de 5 000 habitants ou plus en plus des 19 où la visibilité mesurée voit du brouillard (30 par le brouillard
+// régional : cuvette grenobloise, Voironnais, Beaujolais, Loire ; 23 par l'air sec au-dessus : Roanne, Issoire, Chamonix, Maurienne, nord de Montpellier…).
+// Une station de visibilité à moins de 10 km qui voit à 1 000 m ou plus l'emporte (pas de brouillard d'après l'humidité).
+// Relevés : 8e valeur = humidité (%), 9e = vent moyen (m/s), si la station les mesure (outils/obs_frais.py, outils/obs_export.py).
+const brHum = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), frais = s => { const ag = now - Date.parse(s[5]); return ag > -6e5 && ag < 54e5; }, dz = (s, zr) => zr == null || s[3] == null || Math.abs(s[3] - zr) < 150;
+  let h = null, hd = 10;
+  for (const s of OBS.s) { if (!s || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= 10 || !dz(s, z) || !frais(s)) continue;
+    if (s[6] != null) return null;   // visibilité mesurée tout près : brObs décide seul
+    if (s[7] != null && s[8] != null && d < hd) { h = s; hd = d; } }
+  if (!h || !(h[7] >= 99 && h[8] <= 2)) return null; const zr = z ?? h[3];
+  for (const s of OBS.s) { if (!s || s[6] == null || !(s[6] < 1000) || s[1] == null || !frais(s) || !dz(s, zr)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d < 60) return { n: h[0], u: h[7], ff: h[8], d: hd, t: h[5], r: s[0], vv: s[6], dr: d }; }
+  // ou « mer de nuages » vue par les stations : air sec (90 % ou moins) dans une station au moins 300 m plus haut à moins de 50 km (inversion : nappe sous un ciel clair)
+  if (zr != null) for (const s of OBS.s) { if (!s || s[7] == null || s[3] == null || s[3] < zr + 300 || !(s[7] <= 90) || s[1] == null || !frais(s)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d < 50) return { n: h[0], u: h[7], ff: h[8], d: hd, t: h[5], r: s[0], ur: s[7], zr: s[3], dr: d, mer: 1 }; }
+  return null; };
 const releve = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), dz = z != null && z > 800 ? 150 : 250; let b = null, bd = 7;
   for (const s of OBS.s) { if (!s || s[4] == null || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd) continue; if (z != null && s[3] != null && Math.abs(s[3] - z) >= dz) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 108e5)) continue; b = s; bd = d; }
   if (!b) return null; const m = Math.max(0, Math.round((now - Date.parse(b[5])) / 6e4)); return { m, t: b[4], n: lieuSt(joli(b[0])), il: m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}` }; };
@@ -1145,7 +1177,8 @@ function phrase(S, c, k0) {
   const jourC = kj.filter(k => HN(k) >= 9 && HN(k) <= 17), cm = moy((jourC.length ? jourC : kj).map(k => S.c[k]));
   const pl = kj.filter(wet), tx = Math.round(Math.max(...kj.map(k => S.tt[k])));
   // brouillard maintenant : première heure sans brouillard (dans les 10 h) = dissipation
-  const kDis = /brouillard/.test(ic) ? ks.slice(1, 11).find(k => !/brouillard/.test(S.i[k])) ?? null : null;
+  // (pas d'heure de dissipation quand l'heure d'avant n'est en brouillard que d'après les relevés : le modèle n'en voit pas, on ne sait pas quand il se lèvera)
+  const kDis = /brouillard/.test(ic) ? (k => k != null && S.broK && S.broK.includes(k - 1) ? null : k)(ks.slice(1, 11).find(k => !/brouillard/.test(S.i[k])) ?? null) : null;
   // brouillard demain matin (au moins 2 heures entre 6 h et 11 h, sans pluie) : on le dit, avec l'heure de dissipation
   const kbm = kj.filter(k => HN(k) >= 6 && HN(k) <= 11 && /brouillard/.test(S.i[k])), brDem = demain && kbm.length >= 2 ? (() => { const f = kbm[kbm.length - 1] + 1, g = kbm.some(k => S.i[k] === 'brouillardg'); return `${g ? 'brouillard givrant' : 'brouillard'} le matin${HN(f) <= 14 ? ` (dissipation vers ${HN(f)}${NB}h)` : ''}`; })() : '';
   // en journée : on part de maintenant et on dit ce qui change d'ici le soir
@@ -1379,8 +1412,8 @@ function NavD({ c, vh = 'ville-' + c.id, base, hash, setL }) {
     <a href="#alertes" aria-current=${cur(base === 'alertes')}>Alertes</a></nav>`;
 }
 // bas de l'accueil : raccourcis des cartes, puis la nouvelle du jour de chaque page de suivi (chargée quand on approche)
-// cyclones : la une suit le monde entier (calcul) ; si le calcul a plus de 18 h, on ne la montre pas (une liste périmée pourrait dire « aucun cyclone » à tort)
-const UNE_DE = (id, j) => { try { if (id === 'cyclones' && j.maj && Date.now() - Date.parse(j.maj) > 18 * 36e5) return null; return id === 'banquise' ? j.poles.N.une : id === 'neige' ? j.hemis.N.une : id === 'marees' || id === 'ciel' ? j.titre : j.une && j.une.titre; } catch { return null; } };
+// cyclones : la une suit le monde entier (calcul) ; si le calcul a plus de 18 h, on ne la montre pas (une liste périmée pourrait dire « aucun cyclone » à tort) ; de même pour les feux (la page dit alors « mise à jour en retard »)
+const UNE_DE = (id, j) => { try { if ((id === 'cyclones' || id === 'feux') && j.maj && Date.now() - Date.parse(j.maj) > 18 * 36e5) return null; return id === 'banquise' ? j.poles.N.une : id === 'neige' ? j.hemis.N.une : id === 'marees' || id === 'ciel' ? j.titre : j.une && j.une.titre; } catch { return null; } };
 const UNE_ORDRE = ['crues', 'feux', 'cyclones', 'seismes', 'oceans', 'vagues', 'marees', 'banquise', 'neige', 'aurores', 'ciel', 'pollens', 'sable', 'planete'];
 /* jour.json des pages de suivi : UNE copie par page, partagée par la page elle-même, les nouvelles de l'accueil et le bas de la page ville
    (même fichier, même instant : la une ne peut plus dire « aucun cyclone » quand la page en montre trois). Relu au bout de 10 min, et à chaque
@@ -1435,9 +1468,9 @@ function autour(c, S, J) {
   const ci = J.ciel; if (ci) { const ks = []; for (let k = h0; k < N; k++) { const p = P(k); if ((p.k === pk && p.h >= 20) || (p.k !== pk && p.h <= 2 && k - h0 < 14)) ks.push(k); } const cc = ks.length ? moy(ks.map(k => S.c[k])) : null, es = (ci.essaims || []).find(e => e.actif && e.jours_avant_pic != null && Math.abs(Math.round((Date.parse(e.pic) - Date.parse(oj)) / 864e5)) <= 2);
     const ici = cc == null ? '' : cc < .35 ? 'ciel dégagé ici' : cc < .75 ? 'ciel partagé ici' : 'ciel couvert ici', jp = es ? Math.round((Date.parse(es.pic) - Date.parse(oj)) / 864e5) : 0;
     A.push({ k: 'lune', t: 'Ciel de nuit', f: es ? `${es.nom} : pic ${jp <= 0 ? 'cette nuit' : jp === 1 ? 'demain soir' : 'dans ' + jp + ' jours'}` : (ci.titre || 'Ciel de nuit'), s: (ici ? MAJ(ici) + ' ce soir' : '') + (es && es.conseil ? (ici ? ' · ' : '') + es.conseil.split(':')[0].toLowerCase() : ''), h: '#ciel', ph: es ? 'meteores' : 'ciel' }); }
-  const fx = J.feux && J.feux.france; if (fx && fx.deps) { const b = fx.bbox; let dp = null, md = 1e9; for (const d of fx.deps) { const e = dkm(c.la, c.lo, b[3] - d.y * (b[3] - b[1]), b[0] + d.x * (b[2] - b[0])); if (e < md) { md = e; dp = d; } }
+  const fx = J.feux && J.feux.france; if (fx && fx.deps) { const b = fx.bbox; let dp = null, md = 1e9; for (const d of fx.deps) { const e = dkm(c.la, c.lo, b[3] - d.y * (b[3] - b[1]), b[0] + d.x * (b[2] - b[0])); if (e < md) { md = e; dp = d; } } if (md > 90) dp = null;   /* centre du département ou du pays à plus de 90 km : la ville est hors de la carte du danger, on n'en attribue pas un au hasard */
     const ij = Math.max(0, (fx.jours || []).findIndex(j => j.date === oj)), nv = dp ? dp.niv[ij] || 0 : 0, nm = J.feux.classes && J.feux.classes[nv] ? J.feux.classes[nv].nom : '';
-    if (dp && nv >= 2) A.push({ k: 'feu', t: 'Feux de forêt', f: `Danger ${nm} en ${dp.nom}`, h: '#feux', img: 'feux/' + ((fx.jours[ij] || {}).carte || 'france_J0.webp'), b, n: nv >= 3 ? 2 : 1 }); else if (dp) calme.push(['feux', 'feux de forêt', `${dp.nom} : ${nm}`]); }
+    if (dp && nv >= 2) A.push({ k: 'feu', t: 'Feux de forêt', f: `Danger ${nm} ${enDep(dp.nom)}`, h: '#feux', img: 'feux/' + ((fx.jours[ij] || {}).carte || 'france_J0.webp'), b, n: nv >= 3 ? 2 : 1 }); else if (dp) calme.push(['feux', 'feux de forêt', `${dp.nom} : ${nm}`]); }
   const po = J.pollens; if (po && po.villes) { let v = null, md = 80; for (const x of po.villes) { const d = dkm(c.la, c.lo, x.la, x.lo); if (d < md) { md = d; v = x; } } const n = v ? Math.max(0, ...Object.values(v.plantes).map(p => p.niv || 0)) : 0;
     if (n >= 2) A.push({ k: 'pollen', t: 'Pollens', f: `Pollens ${(po.niveaux[n] || {}).nom || ''} à ${v.nom}`, h: '#pollens', ph: 'pollens', n: n >= 3 ? 1 : 0 }); else calme.push(['pollens', 'pollens', v ? (po.niveaux[n] || {}).nom || 'nul' : 'hors saison']); }
   const sa = J.sable; if (sa) { if (sa.etat && sa.etat !== 'calme') A.push({ k: 'sable', t: 'Sable du Sahara', f: sa.phrase, h: '#sable', img: 'sable/' + ((sa.carte || {}).fichier || 'maintenant.webp'), b: (sa.carte || {}).bbox }); else calme.push(['sable', 'sable du Sahara', 'pas en vue']); }
@@ -1781,69 +1814,15 @@ function Oceans() {
     <${StComp} q=${OC_COMP}/></div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
 }
 
-/* ---------- page Banquise : glace de mer aux deux pôles (données NSIDC, mises à jour chaque jour) ---------- */
-const bqBase = () => (window.DATA_BASE || '') + 'd/banquise/';
-const bqUrl = (J, f) => bqBase() + f + (J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '');
-const bqCharge = () => chargeSuivi('banquise', true);   // même copie que la nouvelle « Banquise » de l'accueil
-const bqKm = n => { n = Math.abs(n); return n >= 1e6 ? fr((n / 1e6).toFixed(2)) + NB + 'M' + NB + 'km²' : NBm(Math.round(n / 100) * 100) + NB + 'km²'; };
-const bqM = (v, k = 2) => fr((+v).toFixed(k));
+/* ---------- page Banquise : site/pages/banquise.js (disposition B, comme Cyclones) ; bqDate sert aussi aux pages Océans, Neige et Planète ---------- */
 const bqDate = f => { const m = /(\d{4})(\d{2})(\d{2})/.exec(f || ''); return m ? `${+m[3]} ${SV_MOIS[+m[2] - 1]}` : ''; };
-const BQ_COMP = { N: [['Qu’est-ce que la banquise ?', 'De l’eau de mer gelée, qui grandit en hiver et fond en été. On compte toutes les cases de 25 km couvertes de glace à au moins 15 %.'],
-    ['Pourquoi elle grandit en décembre ?', 'C’est l’hiver en Arctique : la nuit polaire refroidit la mer et la glace gagne chaque jour, jusqu’au maximum de mars. Le minimum arrive en septembre.'],
-    ['Que veut dire « d’habitude » ?', 'La moyenne du même jour entre 1981 et 2010. Le trait jaune de la carte montre où s’arrêtait la glace la moitié de ces années-là (médiane du mois).'],
-    ['D’où viennent les données ?', 'Des satellites, via le Sea Ice Index du NSIDC (Boulder, Colorado), depuis 1979. Moyenne sur 5 jours, une journée de décalage.']],
-  S: [['Qu’est-ce que la banquise ?', 'De l’eau de mer gelée, qui grandit en hiver et fond en été. On compte toutes les cases de 25 km couvertes de glace à au moins 15 %.'],
-    ['Pourquoi elle fond en décembre ?', 'C’est l’été austral : autour de l’Antarctique, la glace recule chaque jour jusqu’au minimum de février, puis regagne du terrain jusqu’en septembre.'],
-    ['Que veut dire « d’habitude » ?', 'La moyenne du même jour entre 1981 et 2010. Le trait jaune de la carte montre où s’arrêtait la glace la moitié de ces années-là (médiane du mois).'],
-    ['D’où viennent les données ?', 'Des satellites, via le Sea Ice Index du NSIDC (Boulder, Colorado), depuis 1979. Moyenne sur 5 jours, une journée de décalage.']] };
-const BqLegSt = () => html`<span class="st-lgr"><i class="st-lg1"></i>Glace de mer : 15 → 100 %</span><span class="st-lgr"><i class="st-lg2"></i>Bord habituel (médiane 1981-2010)</span>`;
-function Banquise() {
-  const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [h, setH] = useState('N'), [comp, setComp] = useState(null), [noms, setNoms] = useState(false), [rep, setRep] = useState(false), [i, setI] = useState(-1), [auto, setAuto] = useState(0);
-  useEffect(() => { const t0 = document.title; document.title = 'Banquise · Embellie'; document.body.classList.add('ocean'); bqCharge().then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
-  useEffect(() => { setComp(null); setI(-1); }, [h]);
-  if (err) return html`<main class="stp"><p class="oc-err">Les données de la banquise ne se chargent pas. Reviens dans un moment.</p></main>`;
-  if (!J) return html`<main class="stp"><p class="oc-err">Chargement de la banquise…</p></main>`;
-  const PS = J.poles || {}, ids = ['N', 'S'].filter(k => PS[k]), id = PS[h] ? h : ids[0]; if (!id) return html`<main class="stp"><p class="oc-err">Pas de données de banquise pour l’instant.</p></main>`;
-  const P = PS[id], jr = ocJour(J), an = +J.date.slice(0, 4), c = P.courbe, ys = c && c.ans ? Object.keys(c.ans).map(Number) : [];
-  const anims = (P.anim || []).filter(Boolean), na = anims.length, ia = i < 0 || i >= na ? na - 1 : i, src = na > 1 && ia < na - 1 ? anims[ia] : P.carte, dateLab = na > 1 && ia < na - 1 ? bqDate(anims[ia]) + ' ' + an : `${jr.dm} ${an}`;
-  const nomsL = noms ? (P.etiq || []).filter(e => ocOk(e.x) && ocOk(e.y) && e.x > 2 && e.x < 98 && e.y > 2 && e.y < 98) : [];
-  const ptsL = rep ? (P.points || []).filter(e => ocOk(e.x) && ocOk(e.y)).map(e => ({ ...e, c: e.c || '#F08A3C' })) : [], nt = rep && P.note && ocOk(P.note.x) ? P.note : null;
-  const rg = P.rang && P.rang[0] && P.rang[1] ? P.rang : null, petit = !rg || rg[0] <= rg[1] / 2, va = stJourAns(c), best = va.length ? va.reduce((m, x) => (petit ? x[1] < m[1] : x[1] > m[1]) ? x : m) : null;
-  const cmp = comp || [c && c.rec_an, an - 1].filter((y, k, a) => y && ys.includes(y) && a.indexOf(y) === k), nomsAn = c && c.rec_an ? { [c.rec_an]: 'record bas' } : {};
-  const chiffres = [{ l: 'Surface de glace', v: ocOk(P.v) ? `${bqM(P.v)}${NB}M${NB}km²` : '—', s: 'moyenne sur 5 jours' },
-    { l: 'Depuis hier', v: ocOk(P.d) ? `${P.d >= 0 ? '+' : '−'}${bqKm(P.d)}`.replace(/^\+0 km²/, '=') : '—', c: ocOk(P.d) ? (P.d >= 0 ? '#2563C9' : '#C4322B') : null, s: ocOk(P.d) ? (P.d >= 0 ? 'la glace grandit' : 'la glace fond') : '' },
-    { l: 'Par rapport à d’habitude', v: ocOk(P.a) ? `${P.a < 0 ? '−' : '+'}${bqM(Math.abs(P.a))}${NB}M${NB}km²` : '—', c: ocOk(P.a) ? (P.a < 0 ? '#C4322B' : '#2563C9') : null, s: ocOk(P.france) ? `${fr((+P.france).toFixed(1))} fois la France · moyenne 1981-2010` : 'moyenne 1981-2010' },
-    rg && { l: `Rang pour un ${jr.dm}`, v: html`${stOrd(petit ? rg[0] : rg[1] - rg[0] + 1)} plus ${petit ? 'petite' : 'grande'}`, c: petit && rg[0] <= 3 ? '#C4322B' : null, s: `sur ${rg[1]} ans, depuis ${ys[0] || 1979}` },
-    best && { l: rg && rg[0] === 1 ? 'Ancien record pour la date' : petit ? 'Record bas pour la date' : 'Record haut pour la date', v: `${bqM(best[1])}${NB}M${NB}km²`, s: `en ${best[0]}` }];
-  const menu = html`<${StMenu} mob=${mob} groupes=${[{ t: 'Pôle', items: ids.map(k => ({ lab: k === 'N' ? 'Arctique' : 'Antarctique', on: k === id, set: () => setH(k) })) },
-    { t: 'Carte', fort: true, items: [{ lab: 'Glace du jour', on: !(na > 1 && ia < na - 1), set: () => setI(-1) }, ...(na > 1 ? [{ lab: 'Animation 30 jours', on: ia < na - 1, set: () => setAuto(a => a + 1) }] : [])] }]}
-    date=${html`<${StDate} lab=${dateLab} prev=${na > 1 && ia > 0 ? () => setI(ia - 1) : null} next=${na > 1 && ia < na - 1 ? () => setI(ia + 1) : null}/>`}/>`;
-  const carte = html`<${StCarte} key=${id} src=${bqUrl(J, src)} srcHd=${P.carte_hd && ia === na - 1 ? bqUrl(J, P.carte_hd) : null} ratio=${1} mob=${mob} maxH=${760} titre=${`${P.nom} : la glace de mer`}
-    alt=${`Carte de la glace de mer ${id === 'N' ? 'autour du pôle Nord' : 'autour de l’Antarctique'}, ${dateLab}`} toggles=${[{ lab: 'Noms', on: noms, set: setNoms }, { lab: 'Repères du jour', on: rep, set: setRep }]}
-    noms=${nomsL} points=${ptsL} note=${nt} leg=${html`<${BqLegSt}/>`} anim=${na > 1 ? { n: na, i: ia, setI, lab: k => bqDate(anims[k]), auto } : null}/>`;
-  const rl = (P.regions || []).filter(Boolean).map(g => [g.nom, ocOk(g.v) ? bqM(g.v) : '—', ocOk(g.a) ? html`<b style=${`color:${g.a < -.05 ? '#C4322B' : g.a > .05 ? '#2563C9' : '#5B6680'}`}>${g.a < 0 ? '−' : '+'}${bqM(Math.abs(g.a))}</b>` : '—', ocOk(g.d) ? `${g.d >= 0 ? '+' : '−'}${NBm(Math.abs(Math.round(g.d / 100) * 100))}` : '—']);
-  // le minimum de chaque année (septembre au nord, février au sud)
-  const mins = c && c.ans ? Object.entries(c.ans).filter(([, v]) => v && v.filter(ocOk).length > v.length * .8).map(([y, v]) => [+y, Math.min(...v.filter(ocOk))]) : [];
-  const jmin = id === 'N' ? 243 : 31; if (c && c.y && c.y.length > jmin + 40) mins.push([an, Math.min(...c.y.filter(ocOk))]);
-  const rec = mins.length ? mins.reduce((m, x) => x[1] < m[1] ? x : m)[0] : null, hiM = mins.length ? Math.ceil(Math.max(...mins.map(x => x[1])) + .5) : 8;
-  return html`<main class="stp"><div class="st-in">
-    <div class="st-hd"><h1>${id === 'N' ? 'Banquise arctique' : 'Banquise antarctique'}</h1><p class="st-mu">Glace de mer · données NSIDC du ${jr.long.replace(/^./, x => x.toLowerCase())} ${an}</p></div>
-    <div class="st-top st-topb">${menu}<div class="st-cbox">${carte}</div><aside class="st-side"><${StChiffres} col=${!mob} items=${chiffres}/></aside></div>
-    ${c && c.clim && c.y && html`<section class="st-bloc st-an"><${SvAnnee} c=${c} an=${an} fmt=${(v, ax) => ax ? fr(+(+v).toFixed(1)) : bqM(v) + NB + 'M km²'} unite="Surface de glace" sous=${`Surface de glace ${id === 'N' ? 'de l’Arctique' : 'autour de l’Antarctique'} en millions de km², chaque année depuis ${ys[0] || 1979}`} comp=${cmp} setComp=${setComp} mob=${mob} noms=${nomsAn}/></section>`}
-    <div class="st-2">${rl.length ? html`<${StBloc} titre="Par région" sous="Aujourd’hui, en millions de km²"><${StTab} tetes=${['Région', 'M km²', 'vs habitude', 'depuis hier (km²)']} lignes=${rl}/></${StBloc}>` : null}
-      ${mins.length > 4 && html`<${StBloc} titre=${id === 'N' ? 'Le minimum de chaque été' : 'Le minimum de chaque année'} sous=${`Plus petite surface de l’année (${id === 'N' ? 'en septembre' : 'en février'}), en millions de km²`}><${StBarres} data=${mins} mob=${mob} lo=${0} hi=${hiM} pas=${2} fmt=${(v, ax) => ax ? String(v) : bqM(v) + NB + 'M km²'} coul=${(a, v, k) => a === an ? SV_26 : a === rec ? '#C4322B' : svCoulAn(mins.length > 1 ? k / (mins.length - 1) : 1)}/></${StBloc}>`}</div>
-    <${StComp} q=${BQ_COMP[id]}/></div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
-}
-
 // mise en valeur venue des données : seul <em>…</em> est reconnu, le reste reste du texte
 const EMP = t => String(t).split(/<em>(.*?)<\/em>/).map((x, i) => i % 2 ? html`<span style="color:#C4561F">${x}</span>` : x);
 // pages de suivi branchées depuis site/pages/*.js : chaque fichier enregistre une fabrique window.EMB_PAGES[nom] = E => Composant
 const EMB = { html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris, useMob, StTog, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvAnnee, SvCourbe, SvLecture, SvPlein, useW, useLecture, Bulle, ticks, sansChevauchement, svJour, SV_26, SV_HL, stJourAns, stOrd, bqDate, EMP,
   charge: nom => chargeSuivi(nom, true),   // relu à l'ouverture de la page, et partagé avec les nouvelles de l'accueil et de la page ville
-  img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f,
-  // ville courante du site (clé « embellie-ville ») : { id, n, la, lo, dep, choisie } ; choisie = vraiment choisie (pas seulement devinée), null si aucune
-  ville: () => { const id = mem('ville', ''); if (!id) return null; const v = V.find(x => x.id === id), o = v || DEJA()[id]; if (!o || o.la == null) return null;
-    return { id, n: o.n, la: o.la, lo: o.lo, dep: (o.com && o.com.dep) || o.dep || (o.cp ? (o.cp.slice(0, 2) === '20' ? (o.la < 42.3 ? '2A' : '2B') : o.cp.slice(0, 2)) : null), choisie: !!mem('choisie', false) || !mem('devinee', false) }; } };
+  ville: () => { const id = mem('ville', ''), v = id && V.find(x => x.id === id); return v && v.la != null ? { id: v.id, nom: v.n, la: v.la, lo: v.lo, dep: (v.com && v.com.dep) || (v.cp ? (v.cp.slice(0, 2) === '20' ? (v.la < 42.3 ? '2A' : '2B') : v.cp.slice(0, 2)) : null) } : null; },   // ville courante du site (feux : « près de chez toi » ; crues : « ma zone », dep pour nappes et restrictions), null sans ville
+  img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f };
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
 /* ---------- bandeau cookies (choix de Raph, comme sur Bande de rêveurs : traceur actif dès l'arrivée, refus possible) ----------
    Seul le chargeur de embelliemeteo.com (dépôt embellie, public/app/index.html) a un traceur : il charge le pixel Meta dès l'arrivée, SAUF si un refus
@@ -2019,7 +1998,7 @@ function App() {
       e => setGm({ msg: e && e.code === 1 ? `Position refusée. Cherche ta ville ${ou()}.` : `Position non disponible. Cherche ta ville ${ou()}.` }), { timeout: 12000, maximumAge: 6e5 }); };
   const geo = { aff: !cho && !URL0, loc, ...gm };
   const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes', 'oceans', 'banquise', ...LEGAL_IDS].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
-  const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? html`<${MontAccueil} c=${c}/>` : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : base === 'oceans' ? html`<${Oceans}/>` : base === 'banquise' ? html`<${Banquise}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
+  const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? html`<${MontAccueil} c=${c}/>` : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : base === 'oceans' ? html`<${Oceans}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
   return html`<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_IDS.includes(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
   ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/>`;
 }

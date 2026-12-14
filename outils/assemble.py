@@ -294,7 +294,9 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
         if rf_.returncode == 0 and os.path.exists(Tf + '/f/jour.json'):
             os.makedirs('public/d/feux', exist_ok=True)
             for ff in os.listdir(Tf + '/f'):
-                if ff == 'jour.json' or ff.endswith('.webp'): shutil.copy(f'{Tf}/f/{ff}', 'public/d/feux/')
+                if ff.endswith(('.json', '.webp')): shutil.copy(f'{Tf}/f/{ff}', 'public/d/feux/')   # jour.json, zone_danger.json, cartes
+            shutil.rmtree('public/d/feux/zones', ignore_errors=True)
+            if os.path.isdir(Tf + '/f/zones'): shutil.copytree(Tf + '/f/zones', 'public/d/feux/zones')   # points chauds par case de 5° (feux près de la ville)
             majf = json.load(open(Tf + '/f/jour.json', encoding='utf-8')).get('maj', '')
             agef = (now - dt.datetime.strptime(majf, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
             print(f'feux : données du {majf} ({agef:.0f} h)')

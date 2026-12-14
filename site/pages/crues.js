@@ -254,7 +254,7 @@
 
   return function Crues() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [ck, setCk] = useState('vigilance'), [rid, setRid] = useState('seine-paris'), [deb, setDeb] = useState(false), [deb2, setDeb2] = useState(false);
-    const [V] = useState(() => { try { return E.ville ? E.ville() : null; } catch { return null; } }), [vue, setVue] = useState(null), [Z, setZ] = useState(null), [sel, setSel] = useState(null);
+    const [V] = useState(() => { try { const v = E.ville ? E.ville() : null; return v && v.la != null ? { ...v, n: v.nom || v.n } : null; } catch { return null; } }), [vue, setVue] = useState(null), [Z, setZ] = useState(null), [sel, setSel] = useState(null);
     useEffect(() => { css(); const t0 = document.title; document.title = 'Crues et rivières · Embellie'; document.body.classList.add('ocean'); E.charge('crues').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     // les tuiles des stations autour de la ville (carrés de 1°) : seulement celles qui existent
     useEffect(() => { if (!J || !V) return; if (!Array.isArray(J.zones)) { setZ({ panne: true, s: [] }); return; } const zs = new Set(J.zones), cles = []; for (let a = Math.floor(V.la - .45); a <= Math.floor(V.la + .45); a++) for (let b = Math.floor(V.lo - .65); b <= Math.floor(V.lo + .65); b++) if (zs.has(`${a}_${b}`)) cles.push(`${a}_${b}`);
@@ -275,7 +275,7 @@
     const r0 = R.find(r => r.id === rid) || R.find(r => r.id === 'seine-paris') || R[0];
     const choisir = id => { setRid(id); const el = document.getElementById('cr-courbe'); el && el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     // ---------- la zone de la ville : stations proches, la station principale, tronçons proches ----------
-    const zone = V && (vue ? vue === 'zone' : V.choisie), Zp = Z && !Z.vide && !Z.panne ? Z : null;
+    const zone = V && (vue ? vue === 'zone' : true), Zp = Z && !Z.vide && !Z.panne ? Z : null;
     const proches = Zp ? Zp.s.map(s => ({ ...s, d: dkm(V.la, V.lo, s.la, s.lo) })).filter(s => s.d <= 30 && (ok(s.h) || ok(s.q))).sort((a, b) => (a.muet ? 1 : 0) - (b.muet ? 1 : 0) || a.d - b.d) : [];
     const frais = proches.filter(s => !s.muet), dmin = frais.length ? frais[0].d : 0;
     const princ = frais.filter(s => s.d <= dmin * 2.5 + 3).map(s => [s.d * (s.tr ? 1 : 1.6) * (ok(s.q) ? 1 : 1.15) * (s.lac ? 1.5 : 1), s]).sort((a, b) => a[0] - b[0]).map(x => x[1])[0] || proches[0];
