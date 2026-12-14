@@ -130,7 +130,8 @@
 
   // la phrase de la ville : « Grenoble : pas de sable prévu ces 4 prochains jours » ; « Grenoble : voile de sable jeudi, pluies salissantes possibles »
   function focusVille(c, J, px, P, now) {
-    const Z = J.zone || {}, ref = [...(J.villes || []).filter(v => ok(v.la)).map(v => ({ ...v, fr: true })), ...(J.reperes || [])].map(v => ({ v, d: dkm(c.la, c.lo, v.la, v.lo) })).sort((a, b) => a.d - b.d)[0];
+    const Z = J.zone || {}, meme = (J.villes || []).find(v => v.id === c.id), ref = meme ? { v: { ...meme, fr: true }, d: 0 }
+      : [...(J.villes || []).filter(v => ok(v.la)).map(v => ({ ...v, fr: true })), ...(J.reperes || [])].map(v => ({ v, d: dkm(c.la, c.lo, v.la, v.lo) })).sort((a, b) => a.d - b.d)[0];
     let S = null, src = '', boue = null, boueInc = false;
     if (ref && ref.d <= 30) {   // une ville suivie tout près : sa propre série (point CAMS exact, pluie d'AROME pour les villes de France)
       const v = ref.v, t0 = v.fr ? pt(J.maintenant) : pt((Z.pas3 || {}).t0 || J.maintenant);
