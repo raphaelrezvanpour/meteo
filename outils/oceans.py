@@ -814,7 +814,10 @@ try:
     carte_eqr(nomj(D), BBOX['monde'], 900, aspect=False, q=72)
     try: E30[f'{D:%Y%m%d}'] = code5(A_plein, ICE)
     except Exception as e: log('écart du jour pour la page :', e)
-    manquent = [d for d in jours30[:-1] if not os.path.exists(os.path.join(SORTIE, nomj(d))) or f'{d:%Y%m%d}' not in E30]
+    # jours à recalculer : image manquante, ou écart pas encore gardé pour la page (rattrapage limité à 6 jours par calcul, les plus récents d'abord :
+    # un seul téléchargement de 29 jours ferait dépasser le temps du calcul ; le cache se remplit en quelques passages)
+    sansE = [d for d in jours30[:-1] if os.path.exists(os.path.join(SORTIE, nomj(d))) and f'{d:%Y%m%d}' not in E30][-int(os.environ.get('OCEANS_RATTRAPAGE', '6')):]
+    manquent = sorted(set(d for d in jours30[:-1] if not os.path.exists(os.path.join(SORTIE, nomj(d)))) | set(sansE))
     if manquent:
         off_ = ndimage.zoom(lisse_trous((SST - ANOM)[::4, ::4] - M_j), 2, order=1) if np.isfinite(ANOM).any() else None   # décalage de normale du jour, sur la grille 0,5°
         try: R_ = champ(['sst', 'anom', 'ice'], manquent[0], manquent[-1], 1, 2)
