@@ -246,7 +246,7 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
         if rq.returncode == 0 and os.path.exists(Tq + '/q/jour.json'):
             os.makedirs('public/d/seismes', exist_ok=True)
             for fq in os.listdir(Tq + '/q'):
-                if fq == 'jour.json' or fq.endswith('.webp'): shutil.copy(f'{Tq}/q/{fq}', 'public/d/seismes/')
+                if fq.endswith(('.json', '.webp')): shutil.copy(f'{Tq}/q/{fq}', 'public/d/seismes/')   # jour.json, detail.json et notables.json (page seule), cartes
             majq = json.load(open(Tq + '/q/jour.json', encoding='utf-8')).get('maj', '')
             ageq = (now - dt.datetime.strptime(majq, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
             print(f'séismes : données du {majq} ({ageq:.1f} h)')

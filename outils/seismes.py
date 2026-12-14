@@ -7,7 +7,8 @@ Sources (sans clé) :
 - volcans : Smithsonian Global Volcanism Program (services WFS et rapport hebdomadaire RSS) ;
 - limites des plaques : PB2002 (Bird, 2003), version GeoJSON de github.com/fraxen/tectonicplates (gardée en cache).
 
-Entrées : le dossier de cache (branche « seismes » reprise par le workflow) ; sortie : jour.json + cartes .webp + cache mis à jour.
+Entrées : le dossier de cache (branche « seismes » reprise par le workflow) ; sortie : jour.json + cartes .webp + cache mis à jour,
+et pour la seule page : detail.json (séismes des 30 jours pour la carte, monde et pays francophones ; l'année en courbe) et notables.json (M4+ depuis 1990).
 Usage : python outils/seismes.py [--synthetique]   (le mode synthétique fabrique de fausses données pour tester sans réseau)
 Variables : SEISMES_SORTIE (défaut sortie_seismes), SEISMES_CACHE (défaut <sortie>/cache), SEISMES_MAINTENANT (ISO UTC, pour forcer l'heure).
 """
@@ -421,17 +422,25 @@ def usgs_count(t0, t1, minmag):
     r = _get(f'{USGS}/fdsnws/event/1/count?' + urllib.parse.urlencode({'starttime': t0.isoformat(), 'endtime': t1.isoformat(), 'minmagnitude': minmag}), timeout=120)
     return int(r.text.strip().split()[0])
 
-MONDE = essai('USGS 30 jours (M4,5+)', usgs_mois) or []
+MONDE = essai('USGS 30 jours (M4,5+)', usgs_mois)
+# état de chaque source : une source en panne ne doit jamais donner un faux « aucun séisme » (la page dit « données indisponibles »)
+ETAT = {'usgs': 'ok' if MONDE is not None else 'panne'}
+MONDE = MONDE or []
 t30 = NOW - dt.timedelta(days=30)
 if SYNTH:
     FR = synth_fr(BOX_FR, 420, 'RéNaSS'); VOIS = synth_fr(BOX_FR, 60, 'EMSC'); ANT = synth_fr(BOX_ANT, 70, 'EMSC'); REU = synth_fr(BOX_REU, 40, 'EMSC')
+    ETAT.update(renass='ok', emsc='ok')
 else:
     FR = essai('RéNaSS 30 jours', renass, t30)
     VOIS = essai('EMSC 30 jours (France et voisins, M2+)', fdsn, EMSC, 'EMSC', t30, minmag=2.0, box=BOX_FR)
+    ETAT['renass'] = 'ok' if FR else 'panne'      # le RéNaSS enregistre toujours des séismes en 30 jours : une liste vide = source muette
+    ETAT['emsc'] = 'ok' if VOIS is not None else 'panne'
     if FR is None: FR = []
     if VOIS is None: VOIS = []
-    ANT = essai('EMSC 30 jours (Antilles)', fdsn, EMSC, 'EMSC', t30, box=BOX_ANT) or []
-    REU = essai('EMSC 30 jours (La Réunion)', fdsn, EMSC, 'EMSC', t30, box=BOX_REU) or []
+    ANT = essai('EMSC 30 jours (Antilles)', fdsn, EMSC, 'EMSC', t30, box=BOX_ANT)
+    REU = essai('EMSC 30 jours (La Réunion)', fdsn, EMSC, 'EMSC', t30, box=BOX_REU)
+    if ANT is None or REU is None: ETAT['emsc'] = 'panne'
+    ANT = ANT or []; REU = REU or []
 
 def fusion(a, b):
     """réunit deux catalogues sans doublons (même instant à 40 s près et à moins de 40 km) ; le premier gagne"""
@@ -646,6 +655,7 @@ def volcans():
         if r_ and r_[0] not in erup and r_[2] is not None: erup[r_[0]] = (r_[0], r_[1], float(r_[2]), float(r_[3]), None, vn, True)
     return {'eruptions': list(erup.values()), 'semaine': semn}
 VOLC = essai('volcans (GVP)', volcans)
+ETAT['gvp'] = 'ok' if VOLC is not None else 'panne'
 def pays_fr(p):
     k = _cle(p.split(',')[0].split('-')[0] if p else '')
     return PAYS.get(k, (p, ''))[0] if p else None
@@ -833,9 +843,12 @@ elif SMJ:
 # Quoi de neuf depuis hier
 if SMJ:
     s = SMJ[0]; neuf.append({'t': f'Monde : magnitude {fm(s["m"])} {s["lieu"]}', 'x': f'{maj1(s["quand"])}, à {int(s["prof"] or 0)}{NB}km de profondeur', 'm': s['m']})
-if hab:
+if hab and ETAT['usgs'] == 'ok':
     neuf.append({'t': f'{nj} séismes forts dans le monde en 24 h', 'x': f'{compare(nj, hab) or ""} : {fr(hab, 0)} par jour en moyenne ; hier {nh}', 'm': None})
-if SF_J:
+FR_OK = ETAT.get('renass') == 'ok' or ETAT.get('emsc') == 'ok'   # France : au moins un des deux catalogues a répondu
+if not FR_OK:
+    neuf.append({'t': 'France : séismes indisponibles pour l’instant', 'x': 'les catalogues RéNaSS et EMSC n’ont pas répondu', 'm': None})
+elif SF_J:
     s = max(SF_J, key=lambda s: s['m'])
     neuf.append({'t': f'France : {len(SF_J)} séisme{"s" if len(SF_J) > 1 else ""} en 24 h, le plus fort {s["lieu"]}', 'x': f'magnitude {fm(s["m"])}, {s["quand"]}' +
                  (' ; probablement ressenti' if s['ressenti'] else ' ; sans doute pas ressenti'), 'm': s['m']})
@@ -888,6 +901,131 @@ def vtxt():
     if na: t += f' {na} autre{"s" if na > 1 else ""} volcan{"s" if na > 1 else ""} {"sont" if na > 1 else "est"} en agitation (regain d’activité signalé cette semaine, sans éruption en cours) : ils sont sur la carte, mais pas comptés parmi les éruptions.'
     return t + ' Une éruption peut durer des jours… ou des décennies, comme au Stromboli.'
 
+# ====================================================================== 8 bis. pays francophones : séismes plus petits autour de chez soi, année en courbe, séismes notables d'autrefois
+# La page « Séismes et volcans » s'adresse à toute la francophonie : autour de la ville choisie, elle cherche les séismes proches dans ces zones,
+# où l'EMSC (et le RéNaSS en France) donne aussi les petits séismes ; ailleurs, seuls ceux de magnitude 4,5 et plus (USGS) sont connus.
+# (clé, nom, boîte [lon_min, lat_min, lon_max, lat_max], magnitude minimale gardée)
+ZONES = [('europe', 'France, Belgique, Suisse, Luxembourg, Monaco et alentours', [-6.0, 41.0, 10.6, 52.0], 1.5),
+         ('maghreb', 'Maroc, Algérie, Tunisie', [-17.5, 20.0, 12.0, 38.0], 2.0),
+         ('antilles', 'Antilles et Haïti', [-75.0, 12.5, -59.0, 20.5], 2.0),
+         ('ocean_indien', 'La Réunion, Maurice, Mayotte, Comores, Madagascar', [42.0, -27.0, 58.5, -10.0], 2.0),
+         ('quebec', 'Québec et est du Canada', [-80.0, 44.0, -56.0, 53.0], 2.0),
+         ('afrique', 'Afrique de l’Ouest et centrale', [-18.0, -12.0, 32.0, 20.0], 3.0),
+         ('pacifique', 'Nouvelle-Calédonie, Vanuatu, Wallis-et-Futuna', [160.0, -25.0, 180.0, -10.0], 3.5),
+         ('polynesie', 'Polynésie française', [-155.0, -28.0, -134.0, -7.0], 3.0)]
+def dans_boite(b, la, lo): return b[0] <= lo <= b[2] and b[1] <= la <= b[3]
+REG = []          # petits séismes des zones francophones, 30 jours
+for k, nom, b, mmin in ZONES:
+    if SYNTH: ev = synth_fr(BOX_FR, 300, 'RéNaSS') if k == 'europe' else ANT if k == 'antilles' else REU if k == 'ocean_indien' else []
+    elif k == 'europe':
+        # RéNaSS (France et voisins immédiats) d'abord, puis l'EMSC pour le reste de la boîte (est de la Suisse, Belgique, Luxembourg)
+        ex = essai('EMSC 30 jours (Europe francophone, M2+)', fdsn, EMSC, 'EMSC', t30, minmag=2.0, box=b)
+        if ex is None: ETAT['emsc'] = 'panne'
+        ev = fusion(FRV, [e for e in (ex or []) if not dans_boite(BOX_FR, e['la'], e['lo'])])
+    else:
+        ev = essai(f'EMSC 30 jours ({nom}, M{mmin}+)', fdsn, EMSC, 'EMSC', t30, minmag=mmin, box=b)
+        if ev is None: ETAT['emsc'] = 'panne'; ev = []
+    REG += [dict(e, zone=k) for e in ev if e['m'] >= mmin and e['t'] >= t30 and dans_boite(b, e['la'], e['lo'])]
+
+def lieu_ev(e):
+    """(lieu, nom court) pour la liste de la page : en France et chez ses voisins comme sur la carte « France », aux Antilles et à La Réunion par île, ailleurs comme dans le monde"""
+    if dans_boite(BOX_FR, e['la'], e['lo']): o = objet(e, 'france', BOX_FR)
+    elif dans_boite(BOX_ANT, e['la'], e['lo']): o = objet(e, 'antilles', BOX_ANT)
+    elif dans_boite(BOX_REU, e['la'], e['lo']): o = objet(e, 'reunion', BOX_REU)
+    else: o = objet(e, 'monde', BBOX['monde'])
+    return o['lieu'], o['court'], o['mer']
+SRC = {'USGS': 'U', 'RéNaSS': 'R', 'EMSC': 'E'}
+def compact(e):
+    """[id, minutes depuis 1970 (UTC), lat, lon, profondeur km, magnitude, source U/R/E, lieu, nom court, en mer 0/1, témoins, tsunami 0/1]"""
+    lieu, court, mer = lieu_ev(e)
+    return [e['id'], int(e['t'].timestamp() // 60), r2(e['la'], 3), r2(e['lo'], 3), r2(e['prof'], 0) if e.get('prof') is not None else None, e['m'],
+            SRC.get(e['src'], e['src']), lieu, court, int(bool(mer)), int(e.get('felt') or 0), int(bool(e.get('tsunami')))]
+# la liste de la carte : monde (M4,5+, USGS) et zones francophones ; un même séisme n'apparaît qu'une fois (RéNaSS, puis USGS, puis EMSC)
+reg_fr = [e for e in REG if e['src'] == 'RéNaSS']
+TOUS = fusion(fusion(reg_fr, [e for e in MONDE if e['t'] >= t30]), [e for e in REG if e['src'] != 'RéNaSS'])
+TOUS.sort(key=lambda e: e['t'], reverse=True)
+EV = [compact(e) for e in TOUS]
+log('liste de la carte :', len(EV), 'séismes (monde M4,5+ :', len([e for e in TOUS if e['src'] == 'USGS']), ')')
+
+# --- l'année : nombre de séismes de magnitude 6 et plus, cumulé jour après jour, face aux années 2001-2025 (USGS)
+def usgs_liste(t0, t1, minmag, box=None, limite=20000):
+    if SYNTH:
+        R = np.random.default_rng(int(t0.timestamp()) % 9999); n = int((t1 - t0).days * {6: .4, 4: .05}.get(int(minmag), .4))
+        return [dict(id=f's{k}', t=t0 + dt.timedelta(days=float(R.uniform(0, (t1 - t0).days))), la=float(R.uniform(-50, 60)), lo=float(R.uniform(-180, 180)),
+                     prof=10., m=round(float(minmag + R.exponential(.4)), 1), mt='mww', nom='Japan', src='USGS') for k in range(n)]
+    return fdsn(USGS, 'USGS', t0, t1, minmag=minmag, box=box, limite=limite)
+M6 = lit_json('m6.json', {})
+an0 = NOW.year
+if not M6.get('fait') or (NOW - dt.datetime.fromisoformat(M6['fait'])).days > 30 or M6.get('jusqu') != an0 - 1 or SYNTH:
+    try:
+        L6 = usgs_liste(dt.datetime(2001, 1, 1, tzinfo=UTC), dt.datetime(an0, 1, 1, tzinfo=UTC), 6)
+        if len(L6) > 1000:     # environ 150 par an : une liste plus courte est une réponse tronquée
+            M6 = {'fait': NOW.isoformat(timespec='minutes'), 'jusqu': an0 - 1, 'ev': sorted([[e['t'].strftime('%Y-%m-%d'), e['m']] for e in L6])}
+            ecrit_json('m6.json', M6)
+    except Exception as e: log('séismes M6+ 2001-2025 :', e); avert.append('année (archives)')
+AN6 = essai('USGS séismes M6+ de l’année', usgs_liste, dt.datetime(an0, 1, 1, tzinfo=UTC), NOW + dt.timedelta(hours=1), 6)
+def doy(d): return min(364, (d - dt.date(d.year, 1, 1)).days)
+def cumul(dates, jusqu=364):
+    c = [0] * 365
+    for d in dates: c[doy(d)] += 1
+    out, s_ = [], 0
+    for k in range(jusqu + 1): s_ += c[k]; out.append(s_)
+    return out
+ANNEE6 = None
+if M6.get('ev') and AN6 is not None:
+    par_an = {}
+    for d, m in M6['ev']: par_an.setdefault(int(d[:4]), []).append(dt.date.fromisoformat(d))
+    ans = {y: cumul(v) for y, v in sorted(par_an.items()) if 2001 <= y < an0}
+    clim = [r2(sum(a[k] for a in ans.values()) / len(ans), 1) for k in range(365)] if ans else None
+    jn = doy(NOW.astimezone(PARIS).date())
+    y_ = cumul([e['t'].date() for e in AN6], jn)
+    top = sorted(AN6, key=lambda e: (-e['m'], e['t']))[:6]
+    PAS = 3     # les années passées, un point tous les 3 jours (fichier plus léger)
+    ANNEE6 = {'an': an0, 'seuil': 6, 'clim': clim, 'y': y_, 'pas': PAS, 'ans': {str(y): a[::PAS] + ([a[-1]] if (len(a) - 1) % PAS else []) for y, a in ans.items()},
+              'n': len(AN6), 'n7': len([e for e in AN6 if e['m'] >= 7]), 'hab_date': clim[jn] if clim else None,
+              'rang': None, 'top': [objet(e, 'monde', BBOX['monde']) for e in top]}
+    # rang de l'année en cours à la même date, parmi 2001-2025 (1 = la plus active)
+    v_ = [a[jn] for a in ans.values()] + [y_[-1]]
+    ANNEE6['rang'] = [1 + sum(1 for x in v_[:-1] if x > y_[-1]), len(v_)]
+    for t_ in ANNEE6['top']:
+        t_['date'] = dt.datetime.fromisoformat(t_['t'].replace('Z', '+00:00')).astimezone(PARIS).date().isoformat()
+    log('année :', ANNEE6['n'], 'séismes M6+ ;', ANNEE6['hab_date'], 'd’habitude à cette date ; rang', ANNEE6['rang'])
+
+# --- séismes notables d'autrefois (magnitude 4 et plus depuis 1990, zones francophones) : pour « le dernier séisme notable de la région »
+# refait tous les 30 jours ; complété chaque heure par les séismes de 30 jours ; on garde le plus récent par case de 0,25° (fichier léger)
+NOT = lit_json('notables.json', {})
+if not NOT.get('fait') or (NOW - dt.datetime.fromisoformat(NOT['fait'])).days > 30 or SYNTH:
+    try:
+        tout_ = []
+        for k, nom, b, mmin in ZONES:
+            L = usgs_liste(dt.datetime(1990, 1, 1, tzinfo=UTC), NOW, 4, box=b)
+            if k == 'europe' and not SYNTH:   # en France et chez ses voisins, la magnitude du RéNaSS fait foi
+                Lr = []
+                for r_ in ((1990, 2005), (2005, 2015), (2015, an0 + 1)):
+                    try: Lr += renass(dt.datetime(r_[0], 1, 1, tzinfo=UTC), min(NOW, dt.datetime(r_[1], 1, 1, tzinfo=UTC)), minmag=3.8, limite=5000) or []
+                    except Exception as e: log('  notables RéNaSS :', e)
+                L = fusion([e for e in Lr if e['m'] >= 4], L)
+            log(f'  notables {k} :', len(L)); tout_ += L
+        NOT = {'fait': NOW.isoformat(timespec='minutes'), 'ev': [[e['t'].strftime('%Y-%m-%dT%H:%MZ'), r2(e['la'], 3), r2(e['lo'], 3), e['m'], e['src'], e.get('nom') or '', r2(e.get('prof'), 0)] for e in tout_]}
+        ecrit_json('notables.json', NOT)
+    except Exception as e: log('notables :', e); traceback.print_exc(); avert.append('séismes notables')
+def notables():
+    """les séismes M4+ connus (archives + 30 derniers jours), le plus récent par case de 0,25°, avec leur lieu"""
+    L = [dict(t=dt.datetime.fromisoformat(x[0].replace('Z', '+00:00')), la=x[1], lo=x[2], m=x[3], src=x[4], nom=x[5], prof=x[6] if len(x) > 6 else None, id='')
+         for x in NOT.get('ev', [])]
+    L += [e for e in TOUS if e['m'] >= 4 and any(dans_boite(b, e['la'], e['lo']) for _, _, b, _ in ZONES)]
+    case = {}
+    for e in sorted(L, key=lambda e: e['t'], reverse=True):
+        c = (math.floor(e['la'] * 4), math.floor(e['lo'] * 4), int(e['m'] >= 5))
+        if c not in case: case[c] = e
+    out = []
+    for e in sorted(case.values(), key=lambda e: e['t'], reverse=True):
+        lieu, court, mer = lieu_ev(e)
+        out.append([e['t'].strftime('%Y-%m-%d'), r2(e['la'], 2), r2(e['lo'], 2), e['m'], lieu, SRC.get(e['src'], e['src'])])
+    return out
+NOTABLES = notables() if NOT.get('ev') else None
+if NOTABLES is not None: log('notables :', len(NOTABLES), 'cases')
+
 # ====================================================================== 9. écriture de jour.json
 def etiq_villes(bbox):
     return [{'nom': n, 'x': bboxxy(bbox, la, lo)[0], 'y': bboxxy(bbox, la, lo)[1]} for n, la, lo in VILLES]
@@ -895,16 +1033,18 @@ J = {
     'date': NOW.astimezone(PARIS).date().isoformat(), 'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'une': une,
     'monde': {'carte': 'monde.webp' if 'monde' in TAILLES else None, 'carte_hd': 'monde_hd.webp' if 'monde_hd' in TAILLES else None,
               'taille': TAILLES.get('monde'), 'taille_hd': TAILLES.get('monde_hd'), 'bbox': BBOX['monde'],
-              'jour': {'n': nj, 'hier': nh, 'hab': hab, 'mot': compare(nj, hab)}, 'semaine': {'n': len(mo7), 'hab': r2(hab_s, 0) if hab else None, 'mot': compare(len(mo7), hab_s)},
+              # USGS en panne : pas de nombres (null), jamais « 0 séisme »
+              'jour': {'n': nj, 'hier': nh, 'hab': hab, 'mot': compare(nj, hab)} if ETAT['usgs'] == 'ok' else None,
+              'semaine': {'n': len(mo7), 'hab': r2(hab_s, 0) if hab else None, 'mot': compare(len(mo7), hab_s)} if ETAT['usgs'] == 'ok' else None,
               'plus_fort_jour': SMJ[0] if SMJ else None, 'plus_fort_semaine': objet(SM_MAX7, 'monde', BBOX['monde']) if SM_MAX7 else None,
-              'phrase': phrase_monde(), 'seismes': SM, 'jours30': jours30(MONDE) if MONDE else None,
+              'phrase': phrase_monde() if ETAT['usgs'] == 'ok' else None, 'seismes': SM if ETAT['usgs'] == 'ok' else None, 'jours30': jours30(MONDE) if MONDE else None,
               'annee': {'m6': ANNEE.get('m6'), 'm6_hab': HAB.get('m6_an'), 'm7': ANNEE.get('m7'), 'm7_hab': HAB.get('m7_an'),
                         'jour_annee': NOW.timetuple().tm_yday} if ANNEE else None,
               'neuf': neuf},
     'france': {'carte': 'france.webp' if 'france' in TAILLES else None, 'carte_hd': 'france_hd.webp' if 'france_hd' in TAILLES else None,
                'taille': TAILLES.get('france'), 'taille_hd': TAILLES.get('france_hd'), 'bbox': BOX_FR, 'etiq': etiq_villes(BOX_FR),
-               'jour': {'n': len(SF_J)}, 'semaine': {'n': len([s for s in SF_IN if s['m'] >= 2]), 'hab': HAB.get('fr_m2_semaine')},
-               'plus_fort_jour': SF_MAXJ, 'plus_fort_semaine': SF_MAX7, 'ressentis': RESS, 'phrase': phrase_france(),
+               'jour': {'n': len(SF_J)} if FR_OK else None, 'semaine': {'n': len([s for s in SF_IN if s['m'] >= 2]), 'hab': HAB.get('fr_m2_semaine')} if FR_OK else None,
+               'plus_fort_jour': SF_MAXJ, 'plus_fort_semaine': SF_MAX7, 'ressentis': RESS if FR_OK else None, 'phrase': phrase_france() if FR_OK else None,
                'seismes': SF, 'jours30': jours30([e for e in FRV if e['m'] >= 2 and est_fr(e)]) if FRV else None,
                'annee': {'m3': ANNEE.get('fr3'), 'm3_hab': HAB.get('fr_m3_an')} if ANNEE else None,
                'outremer': {'antilles': {'nom': 'Antilles', 'carte': 'antilles.webp' if 'antilles' in TAILLES else None, 'taille': TAILLES.get('antilles'), 'bbox': BOX_ANT,
@@ -912,15 +1052,24 @@ J = {
                             'reunion': {'nom': 'La Réunion', 'carte': 'reunion.webp' if 'reunion' in TAILLES else None, 'taille': TAILLES.get('reunion'), 'bbox': BOX_REU,
                                         'seismes': SR, 'ressentis': [s for s in SR if s['ressenti']]}}},
     'volcans': {'txt': vtxt(), 'liste': VL, 'france': VFR, 'n_eruption': len([v for v in VL if not v.get('agitation')]), 'n_agitation': len([v for v in VL if v.get('agitation')])} if VOLC is not None else None,
-    'histoire': HISTOIRE, 'pedago': PEDAGO,
-    'sources': 'Séismes dans le monde : USGS (Institut d’études géologiques des États-Unis), magnitude 4,5 et plus. France métropolitaine : RéNaSS et BCSF '
-               '(Réseau national de surveillance sismique, EOST, Université de Strasbourg / CNRS) ; pays voisins, Antilles et La Réunion : EMSC (Centre sismologique '
-               'euro-méditerranéen). Volcans : Smithsonian Institution, Global Volcanism Program (éruptions en cours et rapport hebdomadaire). Limites des plaques : '
-               'PB2002 (Bird, 2003). « D’habitude » : moyenne 2001-2025 dans le monde, moyenne des trois dernières années en France. Données mises à jour toutes les heures ; '
-               'les magnitudes des premières heures peuvent encore être corrigées.',
+    'histoire': HISTOIRE, 'pedago': dict(PEDAGO, mags=[[m_, a_, e_] for m_, a_, e_ in MAGS[:-1]] + [[None, MAGS[-1][1], MAGS[-1][2]]]),
+    # état des sources (ok | panne) et zones francophones suivies en détail (petits séismes) ; la page en tire « données indisponibles »
+    'etat_sources': ETAT, 'zones': [{'k': k, 'nom': n_, 'boite': b, 'm': m_} for k, n_, b, m_ in ZONES],
+    'detail': 'detail.json', 'notables': 'notables.json' if NOTABLES is not None else None,
+    'sources': 'Séismes dans le monde : USGS (Institut d’études géologiques des États-Unis, domaine public), magnitude 4,5 et plus. France et pays voisins : BCSF-RéNaSS '
+               '(Réseau national de surveillance sismique, EOST, Université de Strasbourg / CNRS, CC BY 4.0). Autres pays francophones (Belgique, Suisse, Maghreb, Antilles, '
+               'océan Indien, Québec, Afrique, Pacifique) : EMSC-CSEM SeismicPortal (Centre sismologique euro-méditerranéen, CC BY 4.0). Volcans : Global Volcanism Program, '
+               'Smithsonian Institution (éruptions en cours et rapport hebdomadaire, CC0). Fond de carte : Natural Earth (domaine public). Limites des plaques : PB2002 (Bird, 2003), '
+               'Hugo Ahlenius et Nordpil (ODC-By 1.0). « D’habitude » : moyenne 2001-2025 dans le monde, moyenne des trois dernières années en France. Données mises à jour '
+               'toutes les heures ; les magnitudes des premières heures peuvent encore être corrigées.',
     'avertissements': avert or None,
 }
 json.dump(J, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+# fichiers lus par la seule page « Séismes et volcans » (pas par l'accueil) : la liste de la carte et l'année ; les séismes notables d'autrefois (avec une ville choisie)
+json.dump({'maj': J['maj'], 'etat_sources': ETAT, 'ev': EV, 'annee': ANNEE6}, open(os.path.join(SORTIE, 'detail.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+if NOTABLES is not None:
+    json.dump({'maj': J['maj'], 'depuis': 1990, 'ev': NOTABLES}, open(os.path.join(SORTIE, 'notables.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+log('detail.json :', os.path.getsize(os.path.join(SORTIE, 'detail.json')) // 1024, 'ko ; état des sources :', ETAT)
 log('jour.json écrit ;', 'titre :', (une or {}).get('titre'), '; avertissements :', avert)
 if not MONDE and not FRV:
     log('aucune donnée de séisme : échec'); sys.exit(1)
