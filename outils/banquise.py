@@ -223,8 +223,10 @@ def osisaf_url(h):
                 if c:
                     log('  OSI SAF fichiers', d, ':', ' | '.join(fs[:30]))
                     _OSI[h] = f'{d}/{sorted(c, key=len)[0]}'; return _OSI[h]
-                sous = [f for f in fs if '.' not in f and f not in ('old-dirs', 'maps', 'en') and (f not in ('nh', 'sh') or f == OSI_HEMI[h])]
-                if d.count('/') - b.count('/') < 4: file += [f'{d}/{f}' for f in sous]
+                log('  OSI SAF dossier', d, ':', ' | '.join(fs[:80]))
+                sous = [f for f in fs if '.' not in f and f not in ('old-dirs', 'maps', 'en', 'sea-ice-index')]
+                hem = [f for f in sous if f.lower() in (OSI_HEMI[h], 'arctic' if h == 'N' else 'antarctic')]
+                if d.count('/') - b.count('/') < 4: file = [f'{d}/{f}' for f in hem] + file + ([f'{d}/{f}' for f in sous if f in ('timeseries', 'index', 'daily')] if not hem else [])
                 err.append(f'{d} : (' + ' | '.join(fs[:12]) + ')')
     raise RuntimeError('fichier OSI SAF introuvable : ' + ' ; '.join(err)[:1200])
 
