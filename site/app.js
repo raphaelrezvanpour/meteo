@@ -664,8 +664,8 @@ const tNow = S => { const x = (Date.now() - ms(0)) / 36e5, k = cl(Math.floor(x),
 const ilDe = m => m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}`, stCourt = n => { const m = /\(([^)]+)\)$/.exec(n); return !m || /^[A-ZÉ0-9 .-]+$/.test(m[1]) || /^[a-zé]/.test(m[1]) ? n : m[1]; };   // « X (Saint-Pierre-les-Egaux) » → le lieu-dit ; sigle ou nom commun (« Grenoble (CEA) », « Paris (jardin du Luxembourg) ») : nom complet
 const ObsL = ({ o, cls }) => { if (!o) return null;
   if (!o.tr) return o.m <= 45 ? html`<p class=${cls}><i></i>Mesuré à ${o.n} il y a ${o.il}</p>` : html`<p class=${cls}><i></i>${fr(Math.round(o.t * 10) / 10)}° mesurés à ${o.n} il y a ${o.il}</p>`;
-  if (o.sp || o.k === 1) return o.m <= 45 ? html`<p class=${cls}><i></i>Mesuré à ${stCourt(o.n)} il y a ${o.il}</p>` : html`<p class=${cls}><i></i>${fr(Math.round(o.t * 10) / 10)}° mesurés à ${stCourt(o.n)} il y a ${o.il}</p>`;
-  return null; };   // température tirée d'une seule station : on la nomme avec le point vert ; mélange de plusieurs stations voisines : rien (choix de Raph)
+  if (o.sp) return o.m <= 45 ? html`<p class=${cls}><i></i>Mesuré à ${stCourt(o.n)} il y a ${o.il}</p>` : html`<p class=${cls}><i></i>${fr(Math.round(o.t * 10) / 10)}° mesurés à ${stCourt(o.n)} il y a ${o.il}</p>`;
+  return null; };   // point vert et nom seulement pour une station SUR PLACE (moins de 6 km, même altitude, relevé de moins de 45 min) ; correction tirée d'une autre station ou de plusieurs : rien (choix de Raph, 14/12)
 const recal = c => { if (!OBS || !SM) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), t0 = Date.parse(SM.t0); let L = [];
   for (const s of OBS.s) { if (!s || s[4] == null || s[1] == null || Math.abs(s[1] - c.la) > .25 || Math.abs(s[2] - c.lo) > .36) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d > 25) continue;
     const dz = z != null && s[3] != null ? Math.abs(s[3] - z) : 0; if (dz > 400) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 15e6)) continue;
@@ -677,7 +677,8 @@ const recal = c => { if (!OBS || !SM) return null; const z = zde(c), now = MAINT
   let sp = 0; { const p = L.find(x => x.d <= 6 && x.ag <= 27e5 && (z == null || x.s[3] == null || Math.abs(x.s[3] - z) <= 150)); if (p) { L = [p]; sp = 1; } }
   if (L.length >= 3) { const t = [...L].sort((a, b) => a.e - b.e), W = sum(L.map(x => x.w)); let q = 0, med = t[0].e; for (const x of t) { q += x.w; if (q >= W / 2) { med = x.e; break; } } L = L.filter(x => Math.abs(x.e - med) <= 3); }
   const W = sum(L.map(x => x.w)), b = L.reduce((a, x) => x.w > a.w ? x : a), m = Math.max(0, Math.round(b.ag / 6e4));   // b : la station qui compte le plus (nommée sur la page)
-  return { m, t: b.s[4], d: sum(L.map(x => x.w * x.e)) / W, tr: 1, k: L.length, sp, L: L.map(x => ({ n: lieuSt(joli(x.s[0])), z: x.s[3], m: Math.max(0, Math.round(x.ag / 6e4)) })), z: b.s[3], n: lieuSt(joli(b.s[0])), il: m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}` }; };
+  // l'écart mesuré vieillit comme la correction des heures suivantes (÷e toutes les 5 h) : un relevé de 2 h n'en garde que ~73 % (après 30 min de grâce)
+  return { m, t: b.s[4], d: sum(L.map(x => x.w * x.e * Math.exp(-Math.max(0, x.ag - 18e5) / 18e6))) / W, tr: 1, k: L.length, sp, L: L.map(x => ({ n: lieuSt(joli(x.s[0])), z: x.s[3], m: Math.max(0, Math.round(x.ag / 6e4)) })), z: b.s[3], n: lieuSt(joli(b.s[0])), il: m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}` }; };
 /* lever et coucher du soleil (calcul astronomique simple, à la minute près) */
 const HMN = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }), hmn = ms => HMN.format(ms).replace(':00', NB + 'h').replace(':', NB + 'h' + NB);
 const soleil = (c, dj = 0) => { const d = new Date(Date.now() + dj * 864e5), j0 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), n = Math.round((j0 - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5), g = 2 * Math.PI / 365 * (n - 1),
