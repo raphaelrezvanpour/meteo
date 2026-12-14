@@ -2131,10 +2131,10 @@ const CK_ILL = html`<svg class="ck-i" aria-hidden="true" viewBox="0 0 64 56" wid
 /* carte en bas de page (au-dessus de la barre de navigation sur mobile) : ne bloque pas le site ; « Tout refuser » et « Tout accepter » identiques.
    Trois styles à comparer : ?ck=A (cookie-soleil sur carte blanche, par défaut), ?ck=B (ciel de nuit), ?ck=C (barre compacte) */
 const CK_V = { A: 'A', B: 'B', C: 'C' }[(QS.get('ck') || '').toUpperCase()] || 'A';
-// mesure d'audience Google Analytics (balise Google GTM-5ZDZSTBD) : sur embelliemeteo.com seulement, pour tous les visiteurs (choix de Raph, 14/12 : non liée au bandeau)
+// mesure d'audience Google Analytics (propriété embelliemeteo.com, ID de mesure G-8ZYSDESKW1) : sur embelliemeteo.com seulement, pour tous les visiteurs (choix de Raph, 14/12 : non liée au bandeau)
 // les changements d'adresse du site (history.pushState) sont comptés comme pages vues par la mesure améliorée de Google
-(() => { try { if (!/(^|\.)embelliemeteo\.com$/.test(location.hostname) || window.EMB_GA) return; window.EMB_GA = 1; window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date());
-  const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-5ZDZSTBD'; document.head.appendChild(s); } catch (e) { } })();
+(() => { try { if (!/(^|\.)embelliemeteo\.com$/.test(location.hostname) || window.EMB_GA) return; window.EMB_GA = 1; window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date()); gtag('config', 'G-8ZYSDESKW1');
+  const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=G-8ZYSDESKW1'; document.head.appendChild(s); } catch (e) { } })();
 const CK_TXT = 'Embellie est gratuit. Ce cookie de Meta nous aide à le faire connaître : il nous dit quelles annonces font venir du monde. Tu peux le refuser, ta météo reste exactement la même.';   // honnête : le seul cookie est celui de Meta (pas « nécessaire au fonctionnement »)
 function Cookies() {
   useCk(); const r = useRef(null);
