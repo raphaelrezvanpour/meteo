@@ -57,7 +57,11 @@
 .nl-btn.nl-b1{background:#13224A;color:#fff;border-color:#13224A}.nl-btn:hover{filter:brightness(.96)}
 .nl-al{margin-top:12px;padding:12px 14px;border-radius:12px;background:#F4F7FC;font-size:13.5px;line-height:1.45}.nl-al p{margin:0 0 8px}.nl-al .nl-seg2{display:flex;gap:6px;flex-wrap:wrap}
 .nl-al .nl-seg2 button{border:1px solid #C9D5E8;background:#fff;color:#13224A;border-radius:999px;padding:6px 12px;font:600 13px Geist,system-ui,sans-serif;cursor:pointer}.nl-al .nl-seg2 button[aria-pressed=true]{background:#13224A;color:#fff;border-color:#13224A}
-.nl-al .nl-seg2 .nl-act2{background:#13224A;color:#fff;border-color:#13224A;margin-left:auto}.nl-vide{font-size:14px;color:#C8D2E2;line-height:1.5}
+.nl-al .nl-seg2 .nl-act2{background:#13224A;color:#fff;border-color:#13224A;margin-left:auto}.nl-al .nl-seg2 .nl-act2:disabled{opacity:.7}
+.nl-cn{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin:0 0 10px}.nl-cn>*{flex:0 0 auto!important;width:auto!important}.nl-cn>span{font-weight:600;color:#5B6680;margin-right:2px}
+.nl-cn button{border:0;background:transparent;color:#5B6680;border-bottom:2px solid transparent;padding:4px 6px;font:600 13.5px Geist,system-ui,sans-serif;cursor:pointer}.nl-cn button[aria-pressed=true]{color:#13224A;border-bottom-color:#13224A}
+.nl-em{display:block;width:100%;height:42px;margin:0 0 10px;border:1px solid #C9D5E8;border-radius:10px;padding:0 12px;font:16px Geist,system-ui,sans-serif;color:#13224A;background:#fff}.nl-em:focus{outline:2px solid #2F66B8;outline-offset:1px}.nl-em[aria-invalid=true]{border-color:#C4561F}
+.nl-msg{margin:8px 0 0!important;font-weight:600;color:#13224A}.nl-msg.ko{color:#B23A1A}.nl-vide{font-size:14px;color:#C8D2E2;line-height:1.5}
 .nl-b{max-width:1240px;margin:0 auto;padding:28px 24px 10px}.nl-b h2{font:700 24px/1.2 Fraunces,Georgia,serif;color:#13224A;margin:0 0 4px}.nl-b .nl-sub{margin:0 0 14px;color:#5B6680;font-size:14px}
 .nl-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .nl-ls{background:#fff;border:1px solid #ECE8E0;border-radius:16px;padding:6px 0}.nl-ls h3{margin:10px 16px 6px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:#5B6680}
@@ -240,7 +244,8 @@
 
   // ---------- fiche d'une commune ----------
   function Fiche({ J, ev, l, V, h, M, mode }) {
-    const [al, setAl] = useState(null), [msg, setMsg] = useState('');
+    const [al, setAl] = useState(null), [msg, setMsg] = useState(''), [ko, setKo] = useState(false), [att, setAtt] = useState(false),
+      [cn, setCn] = useState(() => E.alrCanal0 ? E.alrCanal0() : 'push'), [mel, setMel] = useState(() => { const m = E.alrEmail && E.alrEmail(); return m && m.a || ''; });
     if (!l || !V) return null;
     const i = l.i, g = k => { const a = V[ev.cle + k]; return a ? a[i] : null; }, nn = v => v === 255 || v == null ? null : v;
     const x = { p: g(''), c: g('_c'), e: g('_e'), s: g('_s'), f: g('_f'), d: nn(g('_d')) != null ? g('_d') / 2 : null, dh: nn(g('_dh')), cm: [nn(g('_cm_bas')), nn(g('_cm_med')), nn(g('_cm_haut'))] };
@@ -262,10 +267,14 @@
       ${ev.phase !== 'clim' && recents.length > 0 && html`<p class="nl-ph2" style="margin-top:10px">Derniers ${ev.cle === 'noel' ? 'Noëls blancs' : 'Nouvel An blancs'} ici : ${recents.join(', ')}.</p>`}
       <div class="nl-act"><button type="button" class="nl-btn nl-b1" onClick=${() => setAl(al ? null : 1)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16.5V11a5 5 0 0 1 10 0v5.5l1.3 1H5.7zM10.6 19.6h2.8"/></svg>M’alerter</button>
         <button type="button" class="nl-btn" onClick=${() => partage(J, ev, l, x, M, mode).catch(() => {})}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M6 11H5v10h14V11h-1"/></svg>Partager</button></div>
-      ${al && html`<div class="nl-al"><p><b>Préviens-moi si la neige devient probable à ${l.n}</b> pour Noël et le Nouvel An. Une notification quand la chance franchit le seuil, puis la veille si elle se confirme. Rien d’autre.</p>
+      ${al && html`<div class="nl-al"><p><b>Préviens-moi si la neige devient probable à ${l.n}</b> pour Noël et le Nouvel An. ${cn === 'email' ? 'Un email' : 'Une notification'} quand la chance franchit le seuil, puis la veille si elle se confirme. Rien d’autre.</p>
+        <div class="nl-cn" role="group" aria-label="Recevoir par"><span>Par</span>${[['push', 'Notification'], ['email', 'Email']].map(([k, t]) => html`<button type="button" aria-pressed=${cn === k} onClick=${() => { setCn(k); setMsg(''); }}>${t}</button>`)}</div>
+        ${cn === 'email' && html`<input class="nl-em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck=${false} placeholder="Ton adresse email" aria-label="Ton adresse email" value=${mel} onInput=${e => { setMel(e.target.value); setMsg(''); }} aria-invalid=${ko}/>`}
         <div class="nl-seg2">${[[1, 'dès 30 %'], [2, 'dès 60 %']].map(([v, t]) => html`<button type="button" aria-pressed=${al === v} onClick=${() => setAl(v)}>${t}</button>`)}
-        <button type="button" class="nl-act2" onClick=${() => { if (!E.alerteNoel) return setMsg('Les alertes Noël ouvrent très bientôt.'); setMsg('Activation…'); E.alerteNoel({ id: l.id ? 'c' + l.id : 'x-' + norm(l.n).replace(/ /g, '-'), n: l.n, la: l.la, lo: l.lo, dep: l.dep || null }, al).then(r => setMsg(r || 'C’est noté : tu seras prévenu.')).catch(e => setMsg(e && e.message || 'L’activation n’a pas marché.')); }}>Activer</button></div>
-        ${msg && html`<p style="margin:8px 0 0;font-weight:600">${msg}</p>`}</div>`}</div>`;
+        <button type="button" class="nl-act2" disabled=${att} onClick=${() => { const lv = { id: l.id ? 'c' + l.id : 'x-' + norm(l.n).replace(/ /g, '-'), n: l.n, la: l.la, lo: l.lo, dep: l.dep || null }, f = cn === 'email' ? E.alerteNoelEmail : E.alerteNoel;
+          if (!f) return setMsg('Les alertes Noël ouvrent très bientôt.'); setKo(false); setAtt(true); setMsg(cn === 'email' ? 'Envoi…' : 'Activation…');
+          (cn === 'email' ? f(lv, al, mel) : f(lv, al)).then(r => setMsg(r || 'C’est noté : tu seras prévenu.')).catch(e => { setKo(true); setMsg(e && e.message || 'L’activation n’a pas marché.'); }).finally(() => setAtt(false)); }}>${att ? '…' : 'Activer'}</button></div>
+        ${msg && html`<p class=${'nl-msg' + (ko ? ' ko' : '')} role="status">${msg}</p>`}</div>`}</div>`;
   }
 
   // ---------- listes ----------
