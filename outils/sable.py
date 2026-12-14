@@ -706,11 +706,15 @@ else:
     else:
         titre = 'Pas de sable du Sahara en vue sur la France'; texte = 'L’air reste propre de poussières désertiques ces prochains jours.'
     # rien en France : la une parle du reste de la francophonie quand une région a un épisode en cours ou à venir (les régions où c'est plus rare d'abord)
-    RR = next((r for p in ('bls', 'antilles', 'maghreb', 'orient', 'guinee', 'sahel') for r in regions if r['id'] == p and r['etat'] != 'calme'), None)
+    # la région la plus marquante : un épisode en cours avant un épisode à venir, puis le pic le plus fort par rapport au seuil de la région
+    def poids_r(r):
+        e = next(e for e in r['episodes'] if e['etat'] in ('en cours', 'à venir'))
+        return (e['etat'] == 'en cours', (e['pic'] or 0) / r['seuil'])
+    RR = max((r for r in regions if r['id'] != 'france' and r['etat'] != 'calme'), key=poids_r, default=None)
     if RR:
         e = next(e for e in RR['episodes'] if e['etat'] in ('en cours', 'à venir'))
         if e['etat'] == 'en cours':
-            titre = f'Poussières du Sahara {RR["ou"]}' + (f' jusqu’à {e["fin_txt"]}' if e['fin_txt'] != 'au-delà de la prévision' else '')
+            titre = f'Épisode de poussières {RR["ou"]}' + (f' jusqu’à {e["fin_txt"]}' if e['fin_txt'] != 'au-delà de la prévision' else f', jusqu’à {fr(e["pic"])}{NB}µg/m³ {e["pic_txt"]}')
         else: titre = f'Poussières du Sahara attendues {RR["ou"]} {e["debut_txt"]}'
         texte = f'Jusqu’à {fr(e["pic"])}{NB}µg/m³ {e["pic_txt"]} à {e["pic_ville"]}. ' + ('En France, un peu de sable seulement.' if picF['v'] is not None and picF['v'] >= SEUIL_PEU else 'Rien en vue en France ces prochains jours.')
         RR_V = next((v for v in reperes if v['nom'] == e['pic_ville']), None)
