@@ -1,4 +1,13 @@
 // moteur de carte : les valeurs du modèle sont interpolées puis coloriées par la carte graphique
+// palettes communes du site (accueil et Cartes des modèles ; mêmes classes dans outils/cartes_modeles_rendu.py, branche main) : une couleur par palier,
+// a = début, pas = largeur d'un palier. Température : −20 à 40 °C par 2 °C, vrai changement de teinte à 0 °C (bleu pâle / vert d'eau).
+// Vent et rafales : 0 à 180 km/h par 10 km/h, fond clair, cassures nettes à 50 (rafales fortes), 70 (vent fort, VF d'app.js) et 100 km/h.
+window.EMB_PAL = { t: { a: -20, pas: 2, c: ['#3D1159', '#521A79', '#672696', '#6E3DB4', '#5C55CB', '#476DDA', '#3A85E5', '#3E9DEE', '#5DB5F3', '#93CFF6', '#3AAE95', '#55BA74', '#7CC65B', '#A4D04D', '#CAD947',
+  '#EBDB46', '#F5C842', '#F6B23C', '#F49B37', '#F08433', '#EA6D30', '#E1572F', '#D44331', '#C33236', '#B0263F', '#9B1F49', '#861A53', '#721659', '#5E135A', '#4A1052'] },
+  v: { a: 0, pas: 10, c: ['#E6EDF3', '#D0DEEB', '#B6CDE5', '#97B8DD', '#769DD2', '#45B48E', '#8DCB55', '#F6D23E', '#F6AC3A', '#EF8333', '#D8333A', '#B92241', '#9C1B4F', '#83205F', '#6E2774', '#8A40A2', '#A75CC2', '#C27BDE'] } };
+// en points d'une palette continue [valeur, couleur], deux par palier (aplats nets), et en dégradé CSS à paliers pour les légendes
+window.EMB_PAL.pts = P => P.c.flatMap((c, k) => [[P.a + k * P.pas, c], [P.a + (k + 1) * P.pas, c]]);
+window.EMB_PAL.css = P => P.c.map((c, k) => `${c} ${(k / P.c.length * 100).toFixed(2)}% ${((k + 1) / P.c.length * 100).toFixed(2)}%`).join(',');
 const MOTEUR = (() => {
 const VS = `#version 300 es
 in vec2 a; uniform vec4 vue; out vec2 p; void main(){ p = vue.xy + (a*.5+.5)*vec2(1.,-1.)*vue.zw + vec2(0.,vue.w); gl_Position = vec4(a,0.,1.); }`;
@@ -40,7 +49,14 @@ float rr(vec2 e, vec2 q){ if (wp >= 1.) return pis(q); float c = mix(g(C,q-e*u,0
 float vr(vec2 d, vec2 q){ if (wp >= 1.) return pis(q); float c = v(d,q,0.); return wp > 0. ? mix(c, pis(q), wp) : c; }
 // lisse les paliers de compression sans toucher aux vrais contrastes
 float doux(sampler2D s, float seuil){ float c = g(s,p,0.), m = c*2.; vec2 e = vec2(1./1500.,1./938.)*3.2; for(int i=0;i<8;i++){ float a = float(i)*.7854, q = i%2==0?1.:2.; m += g(s,p+vec2(cos(a),sin(a))*e*q,0.); } m/=10.; return mix(m,c,smoothstep(seuil*.6,seuil*1.6,abs(c-m))); }
+// température à paliers : là où le champ varie doucement (mer, plaines), lissage plus large (anneaux de 2,6 et 5,2 points) pour que la limite d'un palier
+// ne suive pas les crans de 0,28 °C de l'image ; les vrais contrastes (côtes, fronts, relief) gardent la valeur de doux()
+float douxT(sampler2D s){ float d = doux(s,.0075), m = 0.; vec2 e = vec2(1./1500.,1./938.); for (int i=0;i<12;i++){ float a = float(i)*1.0472 + (i<6 ? 0. : .5236), r = i<6 ? 2.6 : 5.2; m += g(s,p+vec2(cos(a),sin(a))*e*r,0.); }
+  m = (m + d*4.)/16.; return mix(m, d, smoothstep(.0035,.009,abs(d-m))); }
 vec3 pal(float x){ return texture(P, vec2(clamp(x,.002,.998),.5)).rgb; }
+// palette à paliers (n classes sur la texture P) : t = position en classes ; bord adouci sur un pixel d'écran, sans escalier
+vec3 palier(float t, float n){ float k = floor(t), f = t-k, e = max(fwidth(t),1e-4)*.8; vec3 c = pal((k+.5)/n);
+  c = mix(c, pal((k+1.5)/n), .5*smoothstep(1.-e,1.,f)); return mix(c, pal((k-.5)/n), .5*(1.-smoothstep(0.,e,f))); }
 // jour ou nuit, point par point : hauteur réelle du soleil, la nuit avance d'est en ouest
 float jour(){ float lon = radians(-12.6+p.x*22.5), lat = 2.*atan(exp(radians(60.2789-p.y*14.0625)))-1.5708, ha = radians((sol.x-12.)*15.)+lon; float e = sin(lat)*sin(sol.y)+cos(lat)*cos(sol.y)*cos(ha); return smoothstep(-.15,.06,e); }
 // nuages vus de l'espace : blancs, en volume (lumière du nord-ouest), bords cotonneux, voiles d'altitude fibreux ; translucides pour laisser deviner le sol
@@ -96,8 +112,8 @@ void main(){
         float og = mix(g(C,p,1.,n2), g(D,p,1.,n2), u); if (n2 > 1.5) fo += vec3(.95,.25,.85)*smoothstep(.15,.6,og)*.35; fo += vec3(.97,.98,1.)*flocons()*smoothstep(.45,.85,sf)*smoothstep(.085,.15,x)*.8; }
       fo = croix(fo, C, D, n2); } o = vec4(fo,1.); }
   else if (L==5) { vec2 q = clamp(p, vec2(.0006), vec2(.9994)); vec4 s = mix(texture(A,q), texture(B,q), u); o = vec4(mix(sol_(), s.rgb, s.a), 1.); }
-  else if (L==2) { float x = mix(doux(A,.0075),doux(B,.0075),u)*255./3.6-25.; x -= (t.g*255.-128.)*6.*.0065*terre; vec3 c = pal((x+20.)/60.); c *= mix(1., .62+.38*sh, terre); o = vec4(c,1.); }
-  else { float x = mix(doux(A,.016),doux(B,.016),u)*255./1.25; vec3 c = pal(x/180.); c *= mix(1., .7+.3*sh, terre);
+  else if (L==2) { float x = mix(douxT(A),douxT(B),u)*255./3.6-25.; x -= (t.g*255.-128.)*6.*.0065*terre; vec3 c = palier((x+20.)/2., 30.); c *= mix(1., .62+.38*sh, terre); o = vec4(c,1.); }
+  else { float x = mix(doux(A,.016),doux(B,.016),u)*255./1.25; vec3 c = palier(x/10., 18.); c *= mix(1., .78+.22*sh, terre);
     if (VAR==2) { vec2 q = p; float acc = 0., wsum = 0.; for (int i=0;i<14;i++){ vec2 w = vec2(mix(g(A,q,1.),g(B,q,1.),u)-.5, -(mix(g(A,q,2.),g(B,q,2.),u)-.5)); float sp = length(w); vec2 dir = sp > .001 ? w/sp : vec2(0.); vec2 cell = floor(q/(px*3.)); float ph = fract(hs(cell) - tm*.35*(.4+sp*4.) + float(i)/14.); float wt = 1.-float(i)/14.; acc += smoothstep(.82,1.,ph)*wt; wsum += wt; q -= dir*px*2.2; }
       float st = acc/wsum; c = mix(c*.78, c, .6) + vec3(1.)*st*1.25*smoothstep(4.,25.,x); }
     o = vec4(c,1.); }
@@ -105,7 +121,7 @@ void main(){
 const VARIANTE = 2;
 const hex = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), NOMS = ['pluie', 'nuages', 'temp', 'vent', 'ciel'], PAN = { pluie: 1, nuages: 4, temp: 1, vent: 3, ciel: 4 };
 const PL = [[.085, '2B6FA8'], [.2, '2F93D2'], [.3, '4DB6EA'], [.4, '93E3F2'], [.5, 'FFE98F'], [.6, 'FFB25C'], [.7, 'FB6F5C'], [.8, 'D9376E'], [.92, '9A1F86'], [1, '5E1470']];
-const TP = [[-20, '5A2E8A'], [-14, '5B3C9E'], [-6, '5566D6'], [0, '3C8CEB'], [5, '33B6CF'], [10, '3FBF83'], [15, 'A3CF50'], [20, 'F2C640'], [26, 'F08A2C'], [33, 'DB4232'], [40, '8E1F3C']].map(s => [(s[0] + 20) / 60, s[1]]), VT = [[0, '1D4F72'], [20, '26788E'], [35, '2B9A98'], [50, '6CC27C'], [65, 'EAD45A'], [85, 'F28C3C'], [110, 'E4465E'], [140, 'A32A8E'], [180, '5A1A6E']].map(s => [s[0] / 180, s[1]]);
+const pc = P => EMB_PAL.pts(P).map(([v, c]) => [(v - P.a) / (P.pas * P.c.length), c.slice(1)]), TP = pc(EMB_PAL.t), VT = pc(EMB_PAL.v);   // palettes communes (en haut du fichier)
 const rampe = S => { const a = new Uint8Array(256 * 4); for (let i = 0; i < 256; i++) { const x = i / 255; let k = 1; while (k < S.length - 1 && S[k][0] < x) k++; const f = Math.max(0, Math.min(1, (x - S[k - 1][0]) / (S[k][0] - S[k - 1][0]))), c = hex(S[k - 1][1]), d = hex(S[k][1]); for (let j = 0; j < 3; j++) a[i * 4 + j] = c[j] + (d[j] - c[j]) * f; a[i * 4 + 3] = 255; } return a; };
 // ---- données partagées entre les cartes de la page
 let VER = ''; const DB = { im: {}, ask: {}, sub: new Set(), nh: 1 }, LOT = 6, bmp = b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), dit = () => DB.sub.forEach(f => f());
