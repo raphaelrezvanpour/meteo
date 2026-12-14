@@ -11,6 +11,15 @@ if git fetch -q --depth 1 "$R" donnees-essai; then git archive FETCH_HEAD | tar 
 (cd "$T" && python outils/assemble.py)
 # version dans l'adresse des scripts et feuilles de style (le commit du site) : une mise à jour est prise tout de suite, sans attendre le cache du navigateur (10 min)
 sed -i -E "s#(src|href)=\"([a-z0-9/]+\.(js|css))\"#\1=\"\2?v=$V\"#g" "$T/public/index.html"
+# Cloudflare R2 (donnees.embelliemeteo.com, envoyé par outils/r2.py) : s'il répond et qu'il a été mis à jour il y a moins de 30 min, la page le note
+# (<meta name="emb-donnees">) et sa garde y lit d'abord les données, GitHub Pages et le dépôt restant en secours. Sans R2 (ou R2 en retard) : rien ne change.
+if [ -n "$R2_DOMAINE" ]; then D="${R2_DOMAINE%/}"
+  if curl -sf --max-time 10 "$D/index.html" | grep -q 'id="app"' && curl -sf --max-time 10 "$D/_r2/etat.json?r=$(date +%s)" | python3 -c "
+import datetime as dt, json, sys; t = dt.datetime.strptime(json.load(sys.stdin)['t'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+sys.exit(0 if (dt.datetime.now(dt.timezone.utc) - t).total_seconds() < 1800 else 1)"; then
+    sed -i "0,/<meta charset=\"utf-8\">/s##<meta charset=\"utf-8\"><meta name=\"emb-donnees\" content=\"$D/\">#" "$T/public/index.html"; echo "R2 actif et à jour : la page lit d'abord $D/"
+  else echo "R2 ($D) ne répond pas encore ou n'est pas à jour : la page lit GitHub Pages comme avant"; fi
+fi
 git fetch -q --depth 1 "$R" +radar:refs/essai/radar && copie refs/essai/radar:radar.json "$T/public/d/radar.json" || echo "pas de radar"
 # satellite et AROME-PI : leur propre boucle (branche satpi) ; à défaut, ceux encore gardés sur la branche radar
 SP=refs/essai/radar; git fetch -q --depth 1 "$R" +satpi:refs/essai/satpi 2>/dev/null && SP=refs/essai/satpi; echo "satellite et AROME-PI : $SP"
