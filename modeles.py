@@ -477,8 +477,11 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 for L, k in ((vw, 'w'), (vg, 'g')):
                     v = vers(src, k, T)
                     if v is not None: L.append((wt, np.nan_to_num(v, nan=0)))
-                if src is G and vers(G, 'c', T) is not None: vc.append((.2, np.nan_to_num(G['c'][int(round((T - G['run']).total_seconds() / 3600))])))
-                elif src is not G and src.get('cl') and all(vers(src, k, T) is not None for k in ('cl', 'cm', 'ch')):
+                # GFS : par étage comme les autres (nuages hauts comptés à 45 %), sa couverture totale seulement à défaut : avec la couverture totale,
+                # un simple voile de cirrus comptait comme un ciel couvert et tirait le mélange vers « nuageux »
+                etages = all(src.get(k) and vers(src, k, T) is not None for k in ('cl', 'cm', 'ch'))
+                if src is G and not etages and G.get('c') and vers(G, 'c', T) is not None: vc.append((.2, pct(np.nan_to_num(vers(G, 'c', T)))))
+                elif etages:
                     l_, m_, h_ = (np.nan_to_num(vers(src, k, T)) / 100 for k in ('cl', 'cm', 'ch')); vc.append((.2, 100 * (1 - (1 - l_) * (1 - m_) * (1 - .45 * h_))))
             moy = lambda L: sum(w * v for w, v in L) / sum(w for w, _ in L)
             T2.append(moy(temps)); PL.append(pd); W2.append(moy(vw)); G2.append(moy(vg))
