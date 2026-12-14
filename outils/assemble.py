@@ -223,7 +223,7 @@ if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
         if rp.returncode == 0 and os.path.exists(Tp + '/p/jour.json'):
             os.makedirs('public/d/planete', exist_ok=True)
             for fp in os.listdir(Tp + '/p'):
-                if fp == 'jour.json' or fp.endswith('.webp'): shutil.copy(f'{Tp}/p/{fp}', 'public/d/planete/')
+                if fp in ('jour.json', 'grille.json', 'villes.json') or fp.endswith('.webp'): shutil.copy(f'{Tp}/p/{fp}', 'public/d/planete/')   # grille.json, villes.json : écart près de la ville choisie, ERA5 près de chez toi
             majp = json.load(open(Tp + '/p/jour.json', encoding='utf-8')).get('maj', '')
             agep = (now - dt.datetime.strptime(majp, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
             print(f'planète : données du {majp} ({agep:.0f} h)')

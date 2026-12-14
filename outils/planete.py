@@ -266,14 +266,19 @@ def ncep():   # (nom gardé : champ d'écart du jour) → (dates, écarts [n,lat
     hier = dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=1)
     os.makedirs(os.path.join(CACHE, 'ano'), exist_ok=True)
     lat1 = np.arange(90, -90.1, -1.5); lon1 = np.arange(0, 360, 1.5)
-    for d in (hier - dt.timedelta(days=1), hier):
+    # hier et avant-hier, puis quelques jours manquants des 30 derniers (rattrapage, pour la carte des 30 jours), tant que le GFS les garde
+    manquants = [hier - dt.timedelta(days=k) for k in range(2, 31) if not os.path.exists(os.path.join(CACHE, 'ano', f'{hier - dt.timedelta(days=k):%Y%m%d}.npz'))]
+    rattrape = int(os.environ.get('PLANETE_RATTRAPAGE', '6'))   # ≈ 1 min par jour
+    echecs = 0
+    for d in [hier - dt.timedelta(days=1), hier] + manquants[:rattrape]:
         f = os.path.join(CACHE, 'ano', f'{d:%Y%m%d}.npz')
         if os.path.exists(f) and d != hier: continue
+        if echecs and d not in (hier, hier - dt.timedelta(days=1)): break   # GFS en panne, ou il ne garde plus ces jours : on n'insiste pas
         try:
             la_g, lo_g, g = gfs_jour(d); la_c, lo_c, c = clim_jour(d)
             a = regrille(la_g, lo_g, g, lat1, lon1) - regrille(la_c, lo_c, c, lat1, lon1)
             np.savez_compressed(f, a=a.astype(np.float16)); log(f'écart du {d} : moyenne {np.average(a, weights=np.repeat(np.cos(np.radians(lat1))[:, None], len(lon1), 1)):+.2f} °C')
-        except Exception as e: note('écart du', d, ':', e); traceback.print_exc()
+        except Exception as e: echecs += 1; note('écart du', d, ':', str(e)[:200])
     fichiers = sorted(glob.glob(os.path.join(CACHE, 'ano', '*.npz')))
     for f in fichiers[:-31]: os.remove(f)
     fichiers = fichiers[-31:]
@@ -320,19 +325,57 @@ def carte(nom, ano, lat, lon, W, q=82):
     return [W, H]
 def xy(la, lo): return [r2((lo + 180) / 360, 4), r2((90 - la) / 180, 4)]
 
-REGIONS = [  # nom, lat, lon (centre), rayon indicatif en degrés
-    ('l’Arctique', 82, 0, 12), ('la Sibérie', 65, 100, 18), ('l’Alaska', 64, -152, 10), ('le Canada', 60, -100, 18), ('le Groenland', 72, -40, 10),
-    ('l’Europe', 50, 15, 14), ('la France', 46.5, 2.5, 5), ('la Scandinavie', 64, 18, 8), ('les États-Unis', 39, -98, 14), ('le Mexique', 23, -102, 8),
-    ('l’Amérique du Sud', -15, -60, 18), ('l’Argentine', -38, -65, 10), ('le Sahara', 23, 10, 14), ('l’Afrique australe', -25, 25, 12),
-    ('le Moyen-Orient', 28, 45, 10), ('l’Inde', 21, 79, 10), ('la Chine', 35, 105, 14), ('la Mongolie', 46, 104, 8), ('le Japon', 37, 138, 6),
-    ('l’Australie', -25, 134, 14), ('l’Antarctique', -78, 0, 30), ('l’Asie centrale', 45, 65, 12), ('le Pacifique Nord', 40, -170, 20),
-    ('l’Atlantique Nord', 45, -35, 15), ('l’océan Austral', -58, 60, 25), ('le Pacifique équatorial', 0, -130, 25), ('l’océan Indien', -15, 80, 20)]
-def region(la, lo):
+# nom, lat, lon (centre), rayon indicatif en degrés ; T = terres, M = mer : un point sur terre prend le nom d'une région de terre, un point en mer celui d'une mer
+# (avant : la Tchoukotka, sur terre, était appelée « le Pacifique Nord »)
+REGIONS_T = [
+    ('la Sibérie', 65, 100, 18), ('l’Extrême-Orient russe', 64, 158, 12), ('l’Alaska', 64, -152, 10), ('le Grand Nord canadien', 68, -100, 14), ('le Canada', 54, -105, 13),
+    ('le Québec', 52, -72, 8), ('le Groenland', 72, -40, 10), ('l’Europe de l’Ouest', 47, 2, 7), ('l’Europe centrale', 50, 15, 7), ('l’Europe de l’Est', 52, 32, 10),
+    ('la Scandinavie', 64, 18, 8), ('la péninsule Ibérique', 40, -4, 5), ('les États-Unis', 39, -98, 14), ('le Mexique', 23, -102, 8), ('l’Amazonie', -4, -62, 11),
+    ('le Brésil', -14, -48, 10), ('les Andes', -20, -68, 8), ('l’Argentine', -38, -65, 10), ('la Patagonie', -48, -70, 6), ('le Maghreb', 32, 2, 8), ('le Sahara', 23, 12, 13),
+    ('le Sahel', 14, 5, 10), ('l’Afrique de l’Ouest', 9, -5, 7), ('l’Afrique centrale', 0, 20, 10), ('l’Afrique de l’Est', 3, 37, 9), ('l’Afrique australe', -25, 25, 12),
+    ('Madagascar', -19, 47, 4), ('le Moyen-Orient', 28, 45, 10), ('l’Iran', 32, 55, 6), ('l’Inde', 21, 79, 10), ('l’Asie du Sud-Est', 15, 102, 9), ('la Chine', 33, 108, 12),
+    ('la Mongolie', 46, 104, 8), ('le Tibet', 32, 88, 7), ('le Japon', 37, 138, 6), ('l’Asie centrale', 45, 65, 12), ('l’Australie', -25, 134, 14),
+    ('la Nouvelle-Zélande', -42, 172, 5), ('l’Antarctique', -80, 0, 22), ('l’Indonésie', -2, 115, 10)]
+REGIONS_M = [
+    ('l’océan Arctique', 82, 0, 12), ('la mer de Barents', 74, 40, 8), ('la mer de Béring', 60, -178, 8), ('le Pacifique Nord', 40, -170, 18),
+    ('le Pacifique Nord-Est', 35, -135, 14), ('le Pacifique Ouest', 15, 150, 16), ('le Pacifique équatorial', 0, -130, 22), ('le Pacifique Sud', -32, -130, 22),
+    ('l’Atlantique Nord', 47, -35, 14), ('l’Atlantique tropical', 12, -38, 14), ('l’Atlantique Sud', -30, -15, 18), ('la Méditerranée', 38, 17, 7),
+    ('l’océan Indien', -15, 80, 20), ('la mer d’Arabie', 15, 63, 8), ('l’océan Austral', -60, 0, 25), ('la mer de Tasman', -38, 160, 8), ('le golfe du Mexique', 25, -90, 5),
+    ('la baie d’Hudson', 60, -85, 7), ('la mer du Japon', 40, 135, 5), ('la baie de Baffin', 72, -65, 6), ('la mer du Labrador', 58, -55, 6),
+    ('la mer de Norvège', 68, 3, 7), ('la mer de Kara', 76, 70, 7), ('la mer de Beaufort', 73, -145, 7), ('la mer d’Okhotsk', 55, 150, 6),
+    ('la mer de Chine', 14, 114, 8), ('le golfe de Guinée', 1, 3, 6), ('la mer Rouge', 20, 38, 4), ('la mer Noire', 43, 35, 4), ('la mer des Caraïbes', 15, -75, 6)]
+def region(la, lo, terre_=None):
+    if terre_ is None:
+        try: terre_ = bool(terre(np.array([[la]]), np.array([[lo]]))[0, 0])
+        except Exception: terre_ = None
     best, dmin = None, 1e9
-    for n, a, o, r in REGIONS:
+    for n, a, o, r in (REGIONS_T if terre_ else REGIONS_M if terre_ is False else REGIONS_T + REGIONS_M):
         dl = abs(((lo - o) + 180) % 360 - 180) * math.cos(math.radians((la + a) / 2)); d = math.hypot(la - a, dl) / r
         if d < dmin: best, dmin = n, d
     return best
+
+def extremes(A, lat, lon, seuil=2, n=3):
+    """écarts les plus forts (lissés ~ 4°) au chaud et au froid, chacun dans une région différente, du plus fort au moins fort."""
+    LAg = np.repeat(lat[:, None], len(lon), 1); LOg = np.repeat(((lon + 180) % 360 - 180)[None], len(lat), 0)
+    Al = ndimage.gaussian_filter(np.nan_to_num(A), (2.5, 2.5), mode='wrap')
+    T = terre(LAg, LOg)
+    poids = np.cos(np.radians(LAg)) ** .3
+    out, deja = [], []
+    for signe in (1, -1):
+        S_ = Al * signe * poids
+        for _ in range(n):
+            i, j = np.unravel_index(np.argmax(S_), S_.shape)
+            la, lo, v = float(LAg[i, j]), float(LOg[i, j]), float(A[i, j])
+            if v * signe <= seuil: break
+            nom = region(la, lo, bool(T[i, j]))
+            if nom not in deja:
+                deja.append(nom); x, y = xy(la, lo)
+                out.append({'nom': nom, 'la': r2(la, 1), 'lo': r2(lo, 1), 'a': r2(v, 1), 'x': x, 'y': y})
+            # on éteint une zone de ±15° autour du point
+            dlat = np.abs(LAg - la) < 15; dlon = np.abs(((LOg - lo) + 180) % 360 - 180) < 25
+            S_[dlat & dlon] = -99
+    out.sort(key=lambda e: -abs(e['a']))
+    return out
 
 CARTE, FRANCE, EXTREMES = None, None, []
 try:
@@ -348,25 +391,34 @@ try:
         n = nom_j(d)
         if not os.path.exists(os.path.join(SORTIE, n)) or d >= dates[-3]: carte(n, a, lat, lon, 900, q=62)
         anim.append(n)
-    # points remarquables : écart le plus fort (lissé ~ 10°) au chaud et au froid, hors bandes polaires extrêmes
+    # points remarquables : écart le plus fort (lissé) au chaud et au froid, chacun avec le nom de sa région (terre ou mer)
     A = anos[-1]; LAg = np.repeat(lat[:, None], len(lon), 1); LOg = np.repeat(((lon + 180) % 360 - 180)[None], len(lat), 0)
-    Al = ndimage.gaussian_filter(np.nan_to_num(A), (2.5, 2.5), mode='wrap')
-    poids = np.cos(np.radians(LAg)) ** .3
-    deja = []
-    for signe in (1, -1):
-        S_ = Al * signe * poids
-        for _ in range(3):
-            i, j = np.unravel_index(np.argmax(S_), S_.shape)
-            la, lo, v = float(LAg[i, j]), float(LOg[i, j]), float(A[i, j])
-            if v * signe <= 2: break
-            nom = region(la, lo)
-            if nom not in deja:
-                deja.append(nom); x, y = xy(la, lo)
-                EXTREMES.append({'nom': nom, 'la': r2(la, 1), 'lo': r2(lo, 1), 'a': r2(v, 1), 'x': x, 'y': y})
-            # on éteint une zone de ±15° autour du point
-            dlat = np.abs(LAg - la) < 15; dlon = np.abs(((LOg - lo) + 180) % 360 - 180) < 25
-            S_[dlat & dlon] = -99
-    EXTREMES.sort(key=lambda e: -abs(e['a']))
+    EXTREMES = extremes(A, lat, lon)
+    # les 30 derniers jours : moyenne des écarts quotidiens gardés en cache (au moins 7 jours, sinon pas de carte)
+    J30 = None
+    try:
+        k30 = [k for k, d in enumerate(dates) if d > dates[-1] - dt.timedelta(days=30)]
+        if len(k30) >= 7:
+            A30 = np.nanmean(anos[k30], 0)
+            t30 = carte('monde_30j.webp', A30, lat, lon, 1800); t30h = carte('monde_30j_hd.webp', A30, lat, lon, 2800, q=80)
+            J30 = {'fichier': 'monde_30j.webp', 'taille': t30, 'hd': 'monde_30j_hd.webp', 'taille_hd': t30h,
+                   'du': dates[k30[0]].isoformat(), 'au': dates[k30[-1]].isoformat(), 'n': len(k30), 'points': extremes(A30, lat, lon, seuil=1)[:6]}
+        else:
+            note(f'carte des 30 jours : seulement {len(k30)} jours en cache')
+            for f in ('monde_30j.webp', 'monde_30j_hd.webp'):
+                if os.path.exists(os.path.join(SORTIE, f)): os.remove(os.path.join(SORTIE, f))
+    except Exception as e: note('carte des 30 jours :', e); traceback.print_exc()
+    # grille compacte des écarts (1,5°, pas de 0,2 °C) : la page y lit l'écart près de la ville choisie
+    try:
+        import base64
+        def b64(a):
+            q = np.where(np.isfinite(a), np.clip(np.round(a / .2), -127, 127), -128).astype(np.int8)
+            return base64.b64encode(q.tobytes()).decode()
+        G = {'lat0': float(lat[0]), 'dlat': float(lat[1] - lat[0]), 'lon0': float(lon[0]), 'dlon': float(lon[1] - lon[0]), 'nlat': len(lat), 'nlon': len(lon), 'pas': .2, 'vide': -128,
+             'hier': {'date': dates[-1].isoformat(), 'a': b64(anos[-1])}}
+        if J30: G['j30'] = {'du': J30['du'], 'au': J30['au'], 'n': J30['n'], 'a': b64(A30)}
+        ecrit_json(os.path.join(SORTIE, 'grille.json'), G)
+    except Exception as e: note('grille :', e); traceback.print_exc()
     # « en France » (approché, grille 1,5°) : cases terrestres de la boîte France
     try:
         mb = (LAg > 42.3) & (LAg < 51.2) & (LOg > -4.8) & (LOg < 8.3)
@@ -379,7 +431,7 @@ try:
     except Exception as e: note('France :', e)
     CARTE = {'fichier': 'monde.webp', 'taille': taille, 'hd': 'monde_hd.webp', 'taille_hd': taille_hd, 'bbox': BBOX, 'proj': 'equirectangulaire',
              'date': dates[-1].isoformat(), 'source': 'GFS (NOAA) moins la normale ERA5 1990-2019 (WeatherBench 2)', 'echelle': [[v, c] for v, c in ANO_P],
-             'anim': anim, 'anim_dates': [d.isoformat() for d in dates[-30:]], 'points': EXTREMES[:6],
+             'anim': anim, 'anim_dates': [d.isoformat() for d in dates[-30:]], 'points': EXTREMES[:6], 'j30': J30, 'grille': 'grille.json',
              'etiq': [{'nom': n, 'x': xy(a, o)[0], 'y': xy(a, o)[1]}
                       for n, a, o in [('Europe', 52, 15), ('Afrique', 5, 20), ('Asie', 50, 95), ('Amérique du Nord', 48, -100), ('Amérique du Sud', -15, -60), ('Australie', -25, 134), ('Antarctique', -80, 30)]]}
     log(f'carte : {dates[-1]}, extrêmes {[(e["nom"], e["a"]) for e in EXTREMES[:4]]}, France {FRANCE}')
@@ -431,6 +483,151 @@ try:
            'mensuel': {'dates': [f'{int(r[iy])}-{int(r[im]):02d}' for r in M[-60:]], 'ppm': [r2(r[iav], 2) for r in M[-60:]]}}
     log(f"CO₂ : {CO2['mois']}, jour {jour}, hausse/an {hausse10}")
 except Exception as e: note('CO₂ :', e); traceback.print_exc()
+
+# ====================================================================== 3 bis. chez toi : ERA5 au point de grille le plus proche des villes du site (Open-Meteo)
+# Série quotidienne de la température moyenne de l'air à 2 m depuis 1940 (réanalyse ERA5, 0,25°, via l'API historique d'Open-Meteo, CC BY 4.0),
+# pour les 49 villes de la liste du site (villes.json, noms de site/app.js) : la page prend la plus proche de la ville choisie.
+# Open-Meteo compte une demande de plus de 2 semaines comme plusieurs appels (≈ 1 par tranche de 14 jours) et limite à 600 par minute,
+# 5 000 par heure : la série complète d'une ville (≈ 2 300 appels) se charge par tranches de 10 ans, 2 villes par passage au plus ;
+# ensuite chaque passage n'ajoute que les derniers jours. Tout est gardé dans le cache (cache/era5/<ville>.npz).
+OM = 'https://archive-api.open-meteo.com/v1/archive'
+D0 = dt.date(1940, 1, 1)
+FINI = 9999   # « fait » : dernière année chargée ; FINI = série complète, il ne reste qu'à ajouter les derniers jours
+def villes_site():
+    L = lit_json('villes.json', [])
+    try:
+        t = open(os.path.join('site', 'app.js'), encoding='utf-8').read()
+        m = re.search(r"^const V = \[(.*?)\]\]", t, re.M)
+        noms = re.findall(r"\['([^']+)',(-?[\d.]+),(-?[\d.]+)", m.group(1)) if m else []
+    except Exception: noms = []
+    out = []
+    for v in L:
+        n = next((a for a, lo, la in noms if abs(float(lo) - v['lo']) < .01 and abs(float(la) - v['la']) < .01), None)
+        out.append({'id': v['id'], 'nom': n or v['id'].replace('-', ' ').title(), 'la': v['la'], 'lo': v['lo']})
+    return out
+
+APPELS = [0.0]   # appels Open-Meteo comptés à leur façon (jours / 14)
+def om_serie(la, lo, d1, d2):
+    """température moyenne quotidienne ERA5 du d1 au d2 (inclus) → (dates, valeurs), (latitude, longitude, altitude) du point"""
+    q = {'latitude': f'{la:.3f}', 'longitude': f'{lo:.3f}', 'start_date': d1.isoformat(), 'end_date': d2.isoformat(), 'daily': 'temperature_2m_mean', 'timezone': 'GMT', 'models': 'era5'}
+    r = None
+    for essai in range(3):
+        try: r = SES.get(OM, params=q, timeout=120)
+        except Exception as e: r = None; time.sleep(5 * (essai + 1)); continue
+        if r.status_code == 429: raise RuntimeError('Open-Meteo : trop de demandes (429) ' + r.text[:120])
+        if r.status_code == 200: break
+        time.sleep(5 * (essai + 1))
+    if r is None or r.status_code != 200: raise RuntimeError(f'Open-Meteo {"sans réponse" if r is None else "HTTP " + str(r.status_code) + " " + r.text[:160]}')
+    APPELS[0] += max(1, ((d2 - d1).days + 1) / 14)
+    j = r.json(); dd = j['daily']
+    return [dt.date.fromisoformat(x) for x in dd['time']], [np.nan if v is None else v for v in dd['temperature_2m_mean']], (j.get('latitude'), j.get('longitude'), j.get('elevation'))
+
+def resume_ville(t, pt):
+    """chiffres d'une ville à partir de la série quotidienne t (index 0 = 1er janvier 1940) ; « normale » = moyenne 1991-2020 de la même période"""
+    ok_ = np.where(np.isfinite(t))[0]
+    dfin = D0 + dt.timedelta(days=int(ok_[-1]))
+    ans = list(range(1940, dfin.year + 1))
+    def moy(d1, d2):   # moyenne du d1 au d2 inclus (au moins 90 % des jours)
+        k1, k2 = (d1 - D0).days, (d2 - D0).days
+        if k1 < 0 or k2 >= len(t): return None
+        s = t[k1:k2 + 1]; n = np.isfinite(s).sum()
+        return float(np.nanmean(s)) if n >= .9 * len(s) else None
+    annuel = {y: moy(dt.date(y, 1, 1), dt.date(y, 12, 31)) for y in ans if dt.date(y, 12, 31) <= dfin}
+    annuel = {y: v for y, v in annuel.items() if v is not None}
+    n9120 = float(np.mean([annuel[y] for y in range(1991, 2021)])) if all(y in annuel for y in range(1991, 2021)) else None
+    n6190 = float(np.mean([annuel[y] for y in range(1961, 1991)])) if all(y in annuel for y in range(1961, 1991)) else None
+    def periode(d1, d2, nom):   # une période de l'année (mois, début d'année), comparée à la même période des autres années depuis 1940
+        vals = {}
+        for y in ans:
+            a1 = d1.replace(year=y)
+            a2 = d2.replace(year=y) if not (d2.month == 2 and d2.day == 29) else dt.date(y, 2, 28)
+            v = moy(a1, a2)
+            if v is not None: vals[y] = v
+        Y = d1.year
+        nor = [vals[y] for y in range(1991, 2021) if y in vals]
+        if Y not in vals or len(nor) < 27: return None
+        tri = sorted(vals, key=lambda y: -vals[y]); n_ = float(np.mean(nor)); prec = [y for y in tri if y != Y]
+        return {'nom': nom, 'du': d1.isoformat(), 'au': d2.isoformat(), 't': r2(vals[Y], 1), 'normale': r2(n_, 1), 'a': r2(vals[Y] - n_, 1),
+                'rang': [tri.index(Y) + 1, len(tri)], 'record': {'an': prec[0], 't': r2(vals[prec[0]], 1)} if prec else None,
+                'plus_froid': {'an': prec[-1], 't': r2(vals[prec[-1]], 1)} if prec else None}
+    m1 = dfin.replace(day=1); pm2 = m1 - dt.timedelta(days=1); pm1 = pm2.replace(day=1)
+    mois = [periode(pm1, pm2, f'{MOIS[pm1.month - 1]} {pm1.year}')]
+    if dfin.day >= 5:
+        m = periode(m1, dfin, f'{MOIS[m1.month - 1]} {m1.year}')
+        if m: mois.append({**m, 'partiel': True})
+    annee = periode(dt.date(dfin.year, 1, 1), dfin, str(dfin.year)) if dfin.timetuple().tm_yday >= 20 else None
+    decs = []
+    for d in range(1940, dfin.year, 10):
+        v = [annuel[y] for y in range(d, d + 10) if y in annuel]
+        if len(v) == 10 and n9120 is not None: decs.append([d, r2(np.mean(v) - n9120, 2)])
+    y10 = sorted(annuel)[-10:]
+    dix = {'de': y10[0], 'a': y10[-1], 't': r2(np.mean([annuel[y] for y in y10]), 1), 'vs_6190': r2(np.mean([annuel[y] for y in y10]) - n6190, 1)} if len(y10) == 10 and n6190 is not None else None
+    return {'point': {'la': pt[0], 'lo': pt[1], 'alt': pt[2]}, 'fin': dfin.isoformat(), 'normale_9120': r2(n9120, 1), 'normale_6190': r2(n6190, 1),
+            'an0': min(annuel) if annuel else None, 'ans': [r2(annuel.get(y), 2) for y in range(min(annuel), max(annuel) + 1)] if annuel else [],
+            'mois': [m for m in mois if m], 'annee': annee, 'decennies': decs, 'dix_ans': dix}
+
+VILLES = None
+try:
+    if not SYNTH and os.environ.get('PLANETE_VILLES', '1') != '0':
+        os.makedirs(os.path.join(CACHE, 'era5'), exist_ok=True)
+        VS = villes_site(); prio = [x for x in os.environ.get('PLANETE_VILLES_PRIO', '').split(',') if x]
+        aujourd = dt.datetime.now(dt.timezone.utc).date()
+        def lit_c(v):
+            f = os.path.join(CACHE, 'era5', v['id'] + '.npz')
+            if not os.path.exists(f): return None
+            z = np.load(f); t = z['t'].astype(np.float64)
+            return {'t': np.where(t <= -32768, np.nan, t / 10), 'fait': int(z['fait']), 'pt': [None if not np.isfinite(x) else float(x) for x in z['pt']]}
+        def ecrit_c(v, c):
+            t = np.where(np.isfinite(c['t']), np.round(c['t'] * 10), -32768).astype(np.int16)
+            np.savez_compressed(os.path.join(CACHE, 'era5', v['id'] + '.npz'), t=t, fait=c['fait'], pt=np.array([np.nan if x is None else x for x in c['pt']], float))
+        def pose(c, D, T):
+            for d, x in zip(D, T):
+                k = (d - D0).days
+                if k >= len(c['t']): c['t'] = np.concatenate([c['t'], np.full(k + 1 - len(c['t']) + 400, np.nan)])
+                c['t'][k] = x
+        # 1) les villes déjà complètes : on ajoute les 20 derniers jours (ERA5 arrive avec ~ 5 jours de retard, ses derniers jours bougent un peu)
+        C = {}
+        for v in VS:
+            c = lit_c(v)
+            if c and c['fait'] == FINI: C[v['id']] = c
+        for v in VS:
+            c = C.get(v['id'])
+            if not c: continue
+            try: D, T, _ = om_serie(v['la'], v['lo'], aujourd - dt.timedelta(days=20), aujourd); pose(c, D, T); ecrit_c(v, c); time.sleep(.3)
+            except Exception as e: note('Open-Meteo, mise à jour', v['id'], ':', str(e)[:160]); break
+        # 2) chargement complet de quelques villes de plus, par tranches de 10 ans : d'abord les prioritaires, puis la plus éloignée de celles déjà faites
+        n_max = int(os.environ.get('PLANETE_VILLES_MAX', '2'))
+        restantes = [v for v in VS if v['id'] not in C]
+        def dist(a, b): return math.hypot(a['la'] - b['la'], (a['lo'] - b['lo']) * math.cos(math.radians(a['la'])))
+        ordre = [v for p in prio for v in restantes if v['id'] == p]
+        ordre += [v for v in restantes if v not in ordre and (lit_c(v) or {}).get('fait', 0) >= 1940]   # chargements commencés
+        while len(ordre) < len(restantes):
+            faits = [v for v in VS if v['id'] in C] + ordre
+            reste = [v for v in restantes if v not in ordre]
+            ordre.append(max(reste, key=lambda v: min(dist(v, f) for f in faits)) if faits else next((v for v in reste if v['id'] == 'paris'), reste[0]))
+        for v in ordre[:n_max]:
+            c = lit_c(v) or {'t': np.full((aujourd - D0).days + 400, np.nan), 'fait': 1939, 'pt': [None, None, None]}
+            try:
+                while c['fait'] != FINI:
+                    y1 = c['fait'] + 1; y2 = min(aujourd.year, y1 + 9)
+                    D, T, pt = om_serie(v['la'], v['lo'], dt.date(y1, 1, 1), min(dt.date(y2, 12, 31), aujourd))
+                    pose(c, D, T); c['pt'] = list(pt); c['fait'] = y2 if y2 < aujourd.year else FINI; ecrit_c(v, c)
+                    log(f'Open-Meteo ERA5 {v["id"]} : {y1}-{y2} ({len(D)} jours, point {pt}) ; ≈ {APPELS[0]:.0f} appels')
+                    if c['fait'] != FINI: time.sleep(31)   # 10 ans ≈ 260 appels : au plus 2 tranches par minute
+                C[v['id']] = c
+            except Exception as e: note('Open-Meteo, chargement', v['id'], ':', str(e)[:160]); break
+        # 3) résumé par ville
+        L = {}
+        for v in VS:
+            c = C.get(v['id'])
+            if not c: continue
+            try: L[v['id']] = {'nom': v['nom'], 'la': v['la'], 'lo': v['lo'], **resume_ville(c['t'], c['pt'])}
+            except Exception as e: note('résumé', v['id'], ':', e); traceback.print_exc()
+        VILLES = {'maj': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), 'source': 'Copernicus ERA5 (réanalyse, maille 0,25°), via Open-Meteo (CC BY 4.0)',
+                  'reference': '1991-2020', 'prets': len(L), 'total': len(VS), 'en_attente': [{'id': v['id'], 'nom': v['nom'], 'la': v['la'], 'lo': v['lo']} for v in VS if v['id'] not in L], 'villes': L}
+        ecrit_json(os.path.join(SORTIE, 'villes.json'), VILLES)
+        log(f'villes ERA5 : {len(L)}/{len(VS)} prêtes ; ≈ {APPELS[0]:.0f} appels Open-Meteo')
+except Exception as e: note('villes ERA5 :', e); traceback.print_exc()
 
 # ====================================================================== 4. textes du jour
 UNE, NEUF, PHRASE = None, [], None
@@ -485,10 +682,12 @@ except Exception as e: note('textes :', e); traceback.print_exc()
 maj = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ')
 jour = {'date': MONDE['date'] if MONDE else None, 'maj': maj, 'une': UNE, 'phrase': PHRASE,
         'monde': MONDE, 'annee': ANNEE, 'courbe': COURBE, 'ruban': RUBAN, 'france': FRANCE, 'carte': CARTE, 'co2': CO2, 'neuf': NEUF,
+        'villes': {'fichier': 'villes.json', 'prets': VILLES['prets'], 'total': VILLES['total'], 'maj': VILLES['maj']} if VILLES else None,
         'seuil_15': {'txt': 'L’accord de Paris vise à limiter le réchauffement à +1,5 °C par rapport à 1850-1900, en moyenne sur une vingtaine d’années : un jour ou une année au-dessus ne signifie pas que le seuil est franchi.'},
         'sources': ('Température mondiale de l’air à 2 m : Copernicus Climate Change Service / ECMWF, Climate Pulse (réanalyse ERA5, données préliminaires les derniers jours). '
                     '« D’habitude » = moyenne du même jour 1991-2020 ; préindustriel = 1850-1900 (écart 1991-2020 + 0,88 °C). '
-                    'Carte : modèle GFS (NOAA, via ERDDAP) comparé à la normale ERA5 1990-2019 (WeatherBench 2, Google Research) ; indicative, grille 1,5°. CO₂ : NOAA Global Monitoring Laboratory, observatoire de Mauna Loa.'),
+                    'Carte : modèle GFS (NOAA, via ERDDAP) comparé à la normale ERA5 1990-2019 (WeatherBench 2, Google Research) ; indicative, grille 1,5°. '
+                    'Près de chez toi : réanalyse ERA5 (Copernicus) au point de grille le plus proche (0,25°), via Open-Meteo (CC BY 4.0). CO₂ : NOAA Global Monitoring Laboratory, observatoire de Mauna Loa.'),
         'journal': JOURNAL[-10:]}
 ecrit_json(os.path.join(SORTIE, 'jour.json'), jour)
 log('jour.json écrit :', 'titre =', UNE and UNE['titre'])
