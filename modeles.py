@@ -552,6 +552,11 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 print('iso 0 des jours mélangé (IFS', '+ ICON-EU' if I and I.get('z0') else '', '+ GFS' if G and G.get('z0') else '', ') : modèles par échéance', nmod[:4], '…', nmod[-4:],
                       '; écart moyen au seul IFS', round(float(np.nanmean(np.abs(Zm - ZvI))), 0), 'm', flush=True)
             except Exception as e: print('iso 0 des jours : mélange impossible, IFS seul :', repr(e)[:150], flush=True)
+        # écart IFS seul - mélange (°C, lieux x échéances, à l'altitude AROME) : température d'IFS au lieu = température affichée + cet écart (mêmes
+        # corrections ensuite : altitude du village, biais, air libre des sommets). Sert à ne dire « inversion » que si IFS seul la voit aussi, avec sa
+        # propre température et son propre iso 0 (collecte.inversion_ifs). Interne, jamais publié (collecte.PRIVES).
+        try: jours['dti'] = (tI - np.array(T2, 'f4')).T.astype('f4')
+        except Exception as e: print('écart IFS - mélange indisponible :', repr(e)[:150], flush=True)
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
         try: debiaise(None, None, jours, zA, la, lo)
         except Exception as e: print('biais des jours non corrigés :', repr(e)[:150], flush=True)

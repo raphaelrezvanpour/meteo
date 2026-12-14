@@ -202,7 +202,7 @@ function serie(c) {
     if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pm: s.pm ? z(s.pm) : null, z0: s.z0 ? z(s.z0) : null }; src = 'Météo-France, AROME'; }
     else { const x = it.map((t, i) => i).filter(i => i && paris(it[i]).k === p.k), R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100); g = { hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], T[i] < .8 ? R[k] : 0, cv[k], jour(c, it[i]), 3)), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
       // pression, isotherme 0 °C, direction du vent et humidité du mélange de modèles (IFS) : seulement si la série du jour est complète
-      ...Object.fromEntries(['pm', 'z0', 'a', 'h'].map(k => [k, J[k] && J[k][c.i] && x.every(i => J[k][c.i][i] != null) ? x.map(i => J[k][c.i][i]) : (k === 'pm' || k === 'z0') && J[k] && J[k][c.i] ? x.map(i => J[k][c.i][i]) : null]).filter(([, v]) => v)),
+      ...Object.fromEntries(['pm', 'z0', 'a', 'h', 'zi'].map(k => [k, J[k] && J[k][c.i] && x.every(i => J[k][c.i][i] != null) ? x.map(i => J[k][c.i][i]) : (k === 'pm' || k === 'z0' || k === 'zi') && J[k] && J[k][c.i] ? x.map(i => J[k][c.i][i]) : null]).filter(([, v]) => v)),
       so: J.so && J.so[c.i] ? x.map(i => { const v = J.so[c.i][i + 1]; return v == null || v < 0 ? -1 : v * (J.pas[i + 1] - J.pas[i]); }) : null }; src = 'Mélange de modèles'; }
     const R = r1(sum(g.r)), de = g.c.filter((_, k) => g.hr[k] > 7 && g.hr[k] < 18), m = moy(de.length ? de : g.c), am = sum(g.r.filter((_, k) => g.hr[k] < 12)), gel = Math.min(...g.t) < 0, nei = g.i.filter(x => /neige/.test(x)).length > g.i.filter(x => /pluie|averse/.test(x)).length, ns = g.n || g.r.map((v, k) => /neige/.test(g.i[k]) ? v : 0), fn = sum(ns) / Math.max(.1, R), mi = ns.findIndex(v => v > .1), ordre = mi > 0 && g.r.slice(0, mi).some(v => v >= .2) ? 'Pluie puis neige' : 'Neige puis pluie';
     // part de neige : l'eau tombée pendant les heures (AROME) ou les pas (mélange de modèles) où il neige, et non plus « tout ou rien » selon le picto le plus fréquent (les jours mêlés perdaient leur neige)
@@ -495,7 +495,8 @@ DEC.so = b => b > 250 ? -1 : Math.round(b / 2.5);   // ensoleillement : part de 
 DEC.n = DEC.gl = DEC.r; DEC.cl = DEC.cm = DEC.ch = DEC.c = b => Math.round(b / 2.55); DEC.u = DEC.ts = b => b / 20; DEC.tt = DEC.t; DEC.tq = DEC.tp;
 // colonnes ajoutées après les tendances (cles2, jcles2) : pression au niveau de la mer (hPa, par demi-hPa), altitude de l'isotherme 0 °C (m, par 20 m),
 // et pour les jours : direction du vent et humidité ; 255 = inconnu (un site plus ancien s'arrête aux tendances et ne les lit pas)
-const DEC2 = { pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };
+// zi (jours) : 1 si IFS seul voit une inversion au lieu, 0 sinon (voir iso7)
+const DEC2 = { pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5), zi: b => b == null || b >= 255 ? null : b ? 1 : 0 };
 // Le fichier d'un département doit venir du MÊME calcul que previsions.json : sinon toutes les colonnes glissent (températures d'une autre heure,
 // iso 0 « sol » et pression 997 hPa lus dans les tendances : La Scia, 14/12 vers 20 h, juste après une publication). Dernière ligne du fichier
 // (collecte.signature) : runs et nombre de colonnes ; fichier plus ancien sans elle : on vérifie au moins sa largeur.
@@ -1572,7 +1573,7 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   const rk = ks.map(k => g.pp && g.pp[k] != null ? g.pp[k] : g.pq && g.pq[k] != null ? g.pq[k] : null).filter(x => x != null), t = g.t[k0], w = Math.round(moy(ks.map(k => g.w[k])));
   return { h, st, R, ne, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: R >= .3 ? g.i[kr] : g.i[kc], t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(...ks.map(k => g.g[k])),
     a: g.a ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null, rq: rk.length ? Math.max(...rk) : null, hu: g.h ? Math.round(moy(ks.map(k => g.h[k]))) : null, vg: !!g.vg && ks.some(k => g.vg[k] && (g.r[k] || 0) >= .1),
-    pm: val7(g.pm, k0), z0: val7(g.z0, k0) }; };
+    pm: val7(g.pm, k0), z0: val7(g.z0, k0), zi: val7(g.zi, k0) }; };
 // lignes toutes les n heures (1 h, 4 h, 7 h… ou 1 h, 7 h, 13 h, 19 h, les heures du mélange de modèles) ; un pas déjà plus long reste tel quel
 const pasN = (d, n) => { const g = d.v, st = pas7(g);
   if (st[0] >= n) return g.hr.map((h, k) => grp7(g, [k], h, st[k]));
@@ -1611,9 +1612,13 @@ const JN7 = (im, n) => (n ? JN7N[im] : JN7D[im]) || im;
 // - il gèle franchement au lieu (-1 °C ou moins) et le 0 °C est au moins 500 m au-dessus : l'air est plus doux en altitude (inversion, air froid piégé
 //   au sol) ; l'iso 0 affiché est bien celui du haut (le 0 °C « libre », celui qui compte pour la neige et le gel en altitude), avec la mention « inversion ».
 //   Pas pour 0 °C sous un iso 0 un peu plus haut : sous la neige, c'est la couche de fonte habituelle (neige 300 à 500 m sous l'iso 0), pas une inversion.
+//   Jours du mélange de modèles : l'iso 0 affiché est mélangé (IFS, ICON-EU, GFS) ; dans une couche presque à 0 °C sur une grande épaisseur, les modèles
+//   placent ce 0 °C à des centaines de mètres d'écart et le mélange inventait des inversions. Le mot n'apparaît donc que si IFS seul (sa température au
+//   lieu et son iso 0) voit aussi l'inversion (o.zi = 1, calculé par collecte.inversion_ifs ; validé par Raph le 14/12) ; sinon, le chiffre seul.
+//   o.zi inconnu (heures AROME, données plus anciennes) : la règle ci-dessus seule.
 const iso7 = (o, z) => { const t = Math.round(o.t), v = o.z0; if (v == null) return { v: null };
   if (t >= 1 && (v < 50 || (z != null && v < z - 200))) return { v: null, inc: 1 };
-  return { v, inv: z != null && t <= -1 && v >= z + 500 }; };
+  return { v, inv: z != null && t <= -1 && v >= z + 500 && o.zi !== 0 }; };
 const Iso7 = ({ o, z }) => { const r = iso7(o, z);
   return html`<span class=${'t7z' + (r.inv ? ' t7zi' : '')} style=${C7z(r.v)} title=${r.inc ? 'Iso 0 incertain : les modèles ne s’accordent pas' : r.inv ? 'Inversion : il fait plus doux en altitude qu’ici' : undefined}>${z07(r.v)}${r.inv && html`<small>inversion</small>`}</span>`; };
 const Tab7 = ({ L, x, nu, z }) => { const hu = L.some(o => o.hu != null);

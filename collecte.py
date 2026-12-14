@@ -383,12 +383,28 @@ def semaine_run(la, lo, d, pas, zt=None):
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
 CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq', 'or', 'gl', 'so'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq', 'so'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
 # colonnes ajoutées après les tendances (pression mer, isotherme 0 °C) : un site plus ancien lit cles, jcles, tcles dans l'ordre et ignore la suite
-CC2, JC2 = ['pm', 'z0'], ['pm', 'z0', 'a', 'h']   # jours : aussi la direction du vent et l'humidité (absentes des colonnes jcles)
+CC2, JC2 = ['pm', 'z0'], ['pm', 'z0', 'a', 'h', 'zi']   # jours : aussi la direction du vent, l'humidité (absentes des colonnes jcles) et l'inversion vue par IFS seul (voir inversion_ifs)
 def octet2(k, x):
-    """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité % (par 0,4)."""
-    x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5}[k](x)
+    """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité % (par 0,4) ;
+    zi : 1 si IFS seul voit une inversion au lieu, 0 sinon."""
+    x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5, 'zi': lambda v: v}[k](x)
     return np.where(np.isfinite(y), np.clip(np.round(np.nan_to_num(y)), 0, 254), 255).astype('uint8')
-PRIVES = ('tl', 'z0v', 'z0mv', 'z0i')   # champs internes des jours : air libre d'IFS aux lieux, iso 0 virtuels (IFS, mélange), iso 0 d'IFS seul
+PRIVES = ('tl', 'z0v', 'z0mv', 'z0i', 'dti')   # champs internes des jours : air libre d'IFS aux lieux, iso 0 virtuels (IFS, mélange), iso 0 d'IFS seul, écart de température IFS - mélange
+def inversion_ifs(jours, a, b, t, al, wl=0.):
+    """Jours : inversion vue par IFS SEUL (validé par Raph le 14/12), pour les lieux a:b. L'iso 0 affiché est le mélange de modèles ; mais dans les couches presque
+    à 0 °C sur une grande épaisseur, les modèles placent le 0 °C à des centaines de mètres d'écart, et comparer la température du lieu à cet iso 0 mélangé
+    fabriquait de fausses « inversions » (+30 % le 14/12). Le site n'écrit donc « inversion » que si IFS, avec SA température au lieu et SON iso 0, gèle
+    franchement (-1 °C ou moins, arrondi) sous un 0 °C au moins 500 m plus haut (même règle que le site, iso7 dans app.js).
+    t : température affichée au lieu (°C, lieux x échéances, toutes corrections faites) ; al : altitude du lieu (m, lieux x 1) ; wl : part de l'air libre d'IFS
+    dans t (sommets ; elle est déjà d'IFS). Rend 1 (IFS voit l'inversion), 0 (non) ou NaN (inconnu : le site garde alors sa seule règle), lieux x échéances."""
+    n = np.shape(t)
+    try:
+        d, z = jours.get('dti'), jours.get('z0i') or jours.get('z0')   # z0i : iso 0 d'IFS seul quand l'iso 0 publié est mélangé ; sinon l'iso 0 publié EST celui d'IFS
+        if d is None or z is None or len(d) < b or len(z) < b: return np.full(n, np.nan, 'f4')
+        ti = np.asarray(t, 'f4') + (1 - np.asarray(wl, 'f4')) * np.asarray(d[a:b], 'f4'); zi = np.array(z[a:b], 'f4'); al = np.asarray(al, 'f4')
+        ok = np.isfinite(ti) & np.isfinite(zi) & np.isfinite(al)
+        return np.where(ok, ((np.floor(ti + .5) <= -1) & (zi >= al + 500)).astype('f4'), np.nan).astype('f4')
+    except Exception as e: print('inversion d\'IFS seul indisponible :', repr(e)[:150], flush=True); return np.full(n, np.nan, 'f4')
 def signature(W, run, NH, jours, tend):
     """Dernière ligne de chaque fichier c/ et s/ (une ligne de plus que de lieux) : runs et disposition des colonnes, pour que le site vérifie qu'il lit
     le fichier avec le previsions.json du MÊME calcul. Sans elle, juste après une publication (caches de GitHub Pages et du navigateur), un fichier d'un
@@ -432,7 +448,8 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
         J = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.full((b - a, len(jours['pas'])), -1 if k == 'so' else 0, 'f4')) for k in JC} if jours else None
         TT = {k: np.array(tend[k][a:b], 'f4') for k in TC} if tend else None
         H2 = {k: (np.array(S[k])[:, a:b].T.astype('f4') if S.get(k) else np.full((b - a, len(S['t'])), np.nan, 'f4')) for k in CC2}
-        J2 = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.full((b - a, len(jours['pas'])), np.nan, 'f4')) for k in JC2} if jours else None
+        J2 = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None and k != 'zi' else np.full((b - a, len(jours['pas'])), np.nan, 'f4')) for k in JC2} if jours else None   # zi : calculé plus bas
+        wlI = 0.   # sommets : part de l'air libre d'IFS dans la température des jours (voir plus bas et inversion_ifs)
         GH, GJ = gradients(S, a, b, H['t'].shape[1], run, jours)   # gradient vertical local d'AROME (°C/m, positif vers le bas), heure par heure ; -0,65 °C/100 m en secours
         if dos == 'c' and len(L[0]) > 6:   # communes : prévision ramenée à l'altitude du village (le relief du modèle peut être bien plus haut ou plus bas)
             try:
@@ -476,10 +493,12 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
                         # de mètres sur le 0 °C sans que la température bouge ; essai du 14/12 : décaler l'air libre faisait passer les cas « – » des sommets de 148 à 1 413)
                         fty = np.array([{'col': .8, 'station': .6}.get(p[1], 1.) for p in L], 'f4')[:, None]
                         wl = np.clip((ze - np.array([p[7] if len(p) > 7 and p[7] is not None else np.nan for p in L], 'f4')[:, None] - 150) / 450, 0, 1) * fty
-                        wl = np.where(np.isfinite(wl) & np.isfinite(TLs), wl, 0); avant = J['t'].copy(); J['t'] = (1 - wl) * J['t'] + wl * np.nan_to_num(TLs)
+                        wl = np.where(np.isfinite(wl) & np.isfinite(TLs), wl, 0); avant = J['t'].copy(); J['t'] = (1 - wl) * J['t'] + wl * np.nan_to_num(TLs); wlI = wl
                         print('sommets, jours : air libre d\'IFS pour', int((wl.max(1) > 0).sum()), 'lieux sur', len(L), '; écart moyen', round(float(np.mean((J['t'] - avant)[wl > 0])) if (wl > 0).any() else 0., 2), '°C',
                               '; La Scia', [round(float(x), 1) for x in (J['t'] - avant)[[i for i, p in enumerate(L) if p[0] == 'La Scia'][:1]].ravel()[::6]] if any(p[0] == 'La Scia' for p in L) else '', flush=True)
                     except Exception as e: print('sommets : air libre non pris en compte :', repr(e)[:150], flush=True)
+        alJ = (np.array([x[6] if len(x) > 6 and x[6] is not None else np.nan for x in L], 'f4') if dos == 'c' else ze[:, 0])[:, None] if J else None   # altitude du lieu
+        if J and J2: J2['zi'] = inversion_ifs(jours, a, b, J['t'], alJ, wlI)   # « inversion » seulement si IFS seul la voit aussi (le site garde sa règle si inconnu)
         if J and J2 and jours.get('z0i') and run:   # cohérence température / iso 0 des jours affichés (après AROME), iso 0 mélangé contre IFS seul : dans le journal
             try:
                 RA = dt.datetime.fromisoformat(run.replace('Z', '+00:00')) + dt.timedelta(hours=NH); RJ = dt.datetime.fromisoformat(jours['run'].replace('Z', '+00:00'))
@@ -488,6 +507,9 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
                 for nom_, Z_ in (('IFS seul', np.array(jours['z0i'][a:b], 'f4')), ('mélange', np.array(J2['z0'], 'f4'))):
                     Z_ = Z_[:, vis]; c1 = ((t >= 1) & ((Z_ < 50) | (ok & (Z_ < al - 200)))).sum(); c2 = (ok & (t <= -1) & (Z_ > al + 500)).sum()
                     print(f'cohérence iso 0 / température ({dos}, jours après AROME, {nom_}) : {int(c1)} cas « >= 1 °C, iso 0 au sol ou sous le lieu », {int(c2)} cas « <= -1 °C, iso 0 > lieu + 500 m »', flush=True)
+                zi_ = J2['zi'][:, vis]; Z_ = np.array(J2['z0'], 'f4')[:, vis]; c3 = (ok & (t <= -1) & (Z_ > al + 500) & (zi_ == 1)).sum()
+                print(f'  « inversion » affichée ({dos}, jours après AROME, iso 0 mélangé confirmé par IFS seul) : {int(c3)} cas ; IFS seul (sa température, son iso 0) :',
+                      int(np.nansum(zi_ == 1)), 'cas ; inconnu :', int(np.isnan(zi_).sum()), flush=True)
                 print(f'  écart moyen iso 0 mélangé - IFS seul ({dos}) :', round(float(np.nanmean(np.abs(np.array(J2["z0"], "f4") - np.array(jours["z0i"][a:b], "f4"))[:, vis])), 0), 'm', flush=True)
             except Exception as e: print('cohérence iso 0 non mesurée :', repr(e)[:120], flush=True)
         if TT is not None and dos == 's': TT['t'] = TT['t'] + .0065 * (zm - ze); TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * (zm - ze), -40.)
@@ -710,6 +732,9 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     villes_altitude(S, jours, V, nV, run)
     try: communes(S, jours, CO, nV, NH, SO, run, tend)
     except Exception as e: print('communes indisponibles :', repr(e), flush=True)
+    if jours:   # grandes villes (previsions.json) : même indicateur d'inversion vue par IFS seul que les communes (colonne zi)
+        zv = inversion_ifs(jours, 0, nV, np.array(jours['t'][:nV], 'f4'), altitude_villes(V)[:, None])
+        jours['zi'] = [[None if not np.isfinite(x) else int(x) for x in r] for r in zv]
     if jours: jours = {k: (v[:nV] if (k in JC or k in JC2) and v is not None else v) for k, v in jours.items() if k not in PRIVES}   # champs internes (sommets, mélange de l'iso 0), pas publiés
     if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
     json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else [], cles2=CC2, jcles2=JC2 if jours else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
