@@ -1,0 +1,433 @@
+"""Alertes d'Embellie : qui prévenir, et quand (notifications push Web Push / VAPID).
+
+Lancé par .github/workflows/alertes.yml (après chaque image radar, soit toutes les 5 min) :
+  1. demande au service des alertes (embelliemeteo.com/api/alertes-envoi, projet Lovable) la liste des abonnements et la clé
+     privée VAPID, en prouvant qui il est par un jeton OIDC signé par GitHub (aucun secret à recopier) ;
+  2. lit les données déjà produites par les autres workflows : pluie dans l'heure (branche radar, pluie1h.json), prévisions
+     (branche donnees-essai : previsions.json et images des communes c/<dép>.webp), liste des communes (site/communes.json, essai),
+     vigilance Météo-France (API, clé METEOFRANCE_CLE) ;
+  3. pour chaque abonné et chaque ville, décide s'il faut prévenir (seuils choisis sur le site), sans doublon (une alerte par épisode,
+     état gardé avec l'abonnement), jamais entre 22 h et 7 h (heure de Paris) sauf vigilance rouge, 6 alertes par jour au plus
+     (vigilance non comptée) ; le reste du temps, silence ;
+  4. envoie (pywebpush, contenu chiffré), retire les abonnements morts (404/410) et renvoie l'état anti-doublons au service.
+
+Essai en local, sans rien envoyer :
+  python outils/alertes.py --donnees DOSSIER --abonnements abos.json --maintenant 2026-12-14T07:30Z [--simuler | --push-local URL]
+DOSSIER : previsions.json, pluie1h.json, communes.json, c/<dép>.webp, vigilance.json (facultatif)."""
+import argparse, base64, datetime as dt, io, json, math, os, re, sys, time, unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from zoneinfo import ZoneInfo
+import numpy as np, requests
+from PIL import Image
+
+PARIS = ZoneInfo('Europe/Paris')
+DEPOT = os.environ.get('GITHUB_REPOSITORY', 'raphaelrezvanpour/meteo')
+SERVICE = os.environ.get('ALERTES_SERVICE', 'https://embelliemeteo.com/api/alertes-envoi')
+AUDIENCE = 'embellie-alertes'
+CONTACT = 'mailto:contact@embelliemeteo.com'   # demandé par les services de notification (Apple, Google, Mozilla)
+NUIT = (22, 7)          # heures calmes, heure de Paris
+MAX_JOUR = 6            # alertes par jour et par abonné (vigilance non comptée)
+SEUILS = {'pluie': {1: .2, 2: 4.}, 'neige': {1: .5, 2: 5.}, 'gel': {1: 0., 2: -5.}, 'vent': {1: 70, 2: 100}, 'vigi': {1: 3, 2: 2}}
+PHEN = {1: 'vent violent', 2: 'pluie-inondation', 3: 'orages', 4: 'crues', 5: 'neige-verglas', 6: 'canicule', 7: 'grand froid', 8: 'avalanches', 9: 'vagues-submersion'}
+COUL = ['', 'verte', 'jaune', 'orange', 'rouge']
+DEPN = dict((x[:2], x[2:]) for x in '01Ain,02Aisne,03Allier,04Alpes-de-Haute-Provence,05Hautes-Alpes,06Alpes-Maritimes,07Ardèche,08Ardennes,09Ariège,10Aube,11Aude,12Aveyron,13Bouches-du-Rhône,14Calvados,15Cantal,16Charente,17Charente-Maritime,18Cher,19Corrèze,2ACorse-du-Sud,2BHaute-Corse,21Côte-d’Or,22Côtes-d’Armor,23Creuse,24Dordogne,25Doubs,26Drôme,27Eure,28Eure-et-Loir,29Finistère,30Gard,31Haute-Garonne,32Gers,33Gironde,34Hérault,35Ille-et-Vilaine,36Indre,37Indre-et-Loire,38Isère,39Jura,40Landes,41Loir-et-Cher,42Loire,43Haute-Loire,44Loire-Atlantique,45Loiret,46Lot,47Lot-et-Garonne,48Lozère,49Maine-et-Loire,50Manche,51Marne,52Haute-Marne,53Mayenne,54Meurthe-et-Moselle,55Meuse,56Morbihan,57Moselle,58Nièvre,59Nord,60Oise,61Orne,62Pas-de-Calais,63Puy-de-Dôme,64Pyrénées-Atlantiques,65Hautes-Pyrénées,66Pyrénées-Orientales,67Bas-Rhin,68Haut-Rhin,69Rhône,70Haute-Saône,71Saône-et-Loire,72Sarthe,73Savoie,74Haute-Savoie,75Paris,76Seine-Maritime,77Seine-et-Marne,78Yvelines,79Deux-Sèvres,80Somme,81Tarn,82Tarn-et-Garonne,83Var,84Vaucluse,85Vendée,86Vienne,87Haute-Vienne,88Vosges,89Yonne,90Territoire de Belfort,91Essonne,92Hauts-de-Seine,93Seine-Saint-Denis,94Val-de-Marne,95Val-d’Oise'.split(','))
+NB = ' '
+
+# ---------- temps ----------
+def iso(t): return t.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ')
+def lit_t(s): return dt.datetime.fromisoformat(s.replace('Z', '+00:00')) if s else None
+def loc(t): return t.astimezone(PARIS)
+def heure(t):
+    l = loc(t); return 'minuit' if l.hour == 0 and l.minute == 0 else f'{l.hour}{NB}h' + (f'{NB}{l.minute:02d}' if l.minute else '')
+def moment(t, now):
+    """« 15 h », « demain 6 h », « lundi 18 h » (comme le site)."""
+    a, b = loc(now).date(), loc(t).date()
+    if b == a: return heure(t)
+    if b == a + dt.timedelta(days=1): return 'demain ' + heure(t)
+    return ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][b.weekday()] + ' ' + heure(t)
+def calme(now): h = loc(now).hour; return h >= NUIT[0] or h < NUIT[1]
+
+# ---------- décodage (mêmes formules que site/app.js, DEC) ----------
+DEC = {'t': lambda b: b / 3 - 40, 'r': lambda b: (math.exp(b / 255 * math.log(501)) - 1) / 10, 'tp': lambda b: (math.exp(b / 255 * math.log(2001)) - 1) / 10, 'g': lambda b: b}
+DEC['n'] = DEC['gl'] = DEC['r']
+def CMM(t):   # cm de neige par mm d'eau selon la température (site : CMM)
+    X, Y = [-15, -8, -3, 0, 1], [1.5, 1.25, 1, .75, .6]
+    if t is None: return .75
+    if t <= X[0]: return Y[0]
+    if t >= X[-1]: return Y[-1]
+    i = 1
+    while t > X[i]: i += 1
+    return Y[i - 1] + (Y[i] - Y[i - 1]) * (t - X[i - 1]) / (X[i] - X[i - 1])
+def NEI(t): return min(1, max(0, (2.5 - t) / 3))   # part de neige selon la température au sol (site : NEI)
+def slug(s): return re.sub(r'[^a-z0-9]+', '-', unicodedata.normalize('NFD', s.lower()).encode('ascii', 'ignore').decode()).strip('-')
+
+# ---------- données ----------
+class Donnees:
+    """Fichiers produits par les autres workflows : dossier local (essais) ou API GitHub (pas de cache CDN, contrairement à raw.githubusercontent.com)."""
+    def __init__(self, dossier=None):
+        self.dossier, self.cache, self.s = dossier, {}, requests.Session()
+        tok = os.environ.get('GITHUB_TOKEN')
+        if tok: self.s.headers['authorization'] = 'Bearer ' + tok
+    def brut(self, branche, chemin, local):
+        k = (branche, chemin)
+        if k in self.cache: return self.cache[k]
+        if self.dossier:
+            p = os.path.join(self.dossier, local)
+            b = open(p, 'rb').read() if os.path.exists(p) else None
+        else:
+            r = self.s.get(f'https://api.github.com/repos/{DEPOT}/contents/{chemin}', params={'ref': branche}, headers={'accept': 'application/vnd.github.raw+json'}, timeout=60)
+            b = r.content if r.ok else None
+            if not r.ok: print(f'  {branche}:{chemin} : {r.status_code}')
+        self.cache[k] = b
+        return b
+    def json(self, branche, chemin, local=None):
+        b = self.brut(branche, chemin, local or chemin.split('/')[-1])
+        try: return json.loads(b) if b else None
+        except ValueError: return None
+
+class Meteo:
+    def __init__(self, D):
+        self.D = D
+        self.P = D.json('donnees-essai', 'previsions.json')
+        self.C = D.json('essai', 'site/communes.json', 'communes.json') or []
+        q = D.json('radar', 'pluie1h.json')
+        self.Q = None
+        if q and q.get('b64'):
+            q['u'] = np.frombuffer(base64.b64decode(q['b64']), dtype=np.uint8); self.Q = q
+        # rang de chaque commune dans son département (ligne de l'image c/<dép>.webp) et dans le fichier (colonne de pluie1h)
+        self.rang, rg = {}, {}
+        for i, c in enumerate(self.C):
+            r = rg[c[2]] = rg.get(c[2], -1) + 1
+            self.rang['c' + c[1]] = (c[2], r, i)
+        self.lalo = np.array([[c[3], c[4]] for c in self.C]) if self.C else np.zeros((0, 2))
+        self.images, self.series = {}, {}
+        self.vigi = None
+    def proche(self, la, lo):
+        if not len(self.lalo): return None
+        d = (self.lalo[:, 0] - la) ** 2 + ((self.lalo[:, 1] - lo) * math.cos(math.radians(la))) ** 2
+        return int(np.argmin(d))
+    def commune(self, v):
+        """indice dans communes.json : la commune elle-même, sinon même nom et même département, sinon la plus proche."""
+        if v['id'] in self.rang: return self.rang[v['id']][2]
+        s = slug(v['n'])
+        for i, c in enumerate(self.C):
+            if c[2] == v.get('dep') and slug(c[0]) == s: return i
+        return self.proche(v['la'], v['lo'])
+    def serie(self, v):
+        """prévision de la ville : heures (r, n, g, t) et jours (t, tp, g), avec leurs dates."""
+        if v['id'] in self.series: return self.series[v['id']]
+        P, o = self.P, None
+        if not P: return None
+        run, NH = lit_t(P['run']), P['heures']
+        J = P.get('jours') or {}
+        idx = next((i for i, q in enumerate(P['villes']) if q['id'] == v['id']), None)
+        if idx is not None:
+            q = P['villes'][idx]
+            o = {k: q.get(k) for k in ('r', 'n', 'g', 't')}
+            o['j'] = {k: J[k][idx] for k in ('t', 'tp', 'g') if k in J and idx < len(J[k])}
+        else:
+            ic = self.commune(v)
+            if ic is None: return None
+            dep, row, _ = self.rang['c' + self.C[ic][1]]
+            if dep not in self.images:
+                b = self.D.brut('donnees-essai', f'c/{dep}.webp', f'c/{dep}.webp')
+                self.images[dep] = np.asarray(Image.open(io.BytesIO(b)).convert('RGB'))[:, :, 0] if b else None
+            im = self.images[dep]
+            if im is None or row >= im.shape[0]: return None
+            px, p, cm = im[row].astype(float), 0, P['communes']
+            o = {'j': {}}
+            for k in cm['cles']:
+                if k in ('r', 'n', 'g', 't'): o[k] = [DEC[k](b) for b in px[p:p + NH]]
+                p += NH
+            np_ = len(J.get('pas', []))
+            for k in cm['jcles']:
+                if k in ('t', 'tp', 'g'): o['j'][k] = [DEC[k](b) for b in px[p:p + np_]]
+                p += np_
+        o['h0'] = run   # r, n, g : heure [h0+j, h0+j+1] ; t : instant h0+j+1
+        o['jt'] = [lit_t(J['run']) + dt.timedelta(hours=h) for h in J.get('pas', [])] if J.get('run') else []
+        self.series[v['id']] = o
+        return o
+    def pluie1h(self, v, now):
+        """pluie dans l'heure (radar + prévision immédiate) : liste (instant, mm/h) à partir du pas en cours, ou None si trop vieux."""
+        Q = self.Q
+        if not Q: return None
+        t0, pas, n = lit_t(Q['t']), Q.get('pas', 5), Q.get('n', 12)
+        if not (dt.timedelta(minutes=-10) < now - t0 < dt.timedelta(minutes=25)): return None
+        i = self.commune(v)
+        if i is None or (i + 1) * n > len(Q['u']): return None
+        d0 = t0 + dt.timedelta(minutes=Q.get('debut', 0))
+        L = [(d0 + dt.timedelta(minutes=k * pas), Q['u'][i * n + k] / 10) for k in range(n)]
+        return [x for x in L if x[0] >= now - dt.timedelta(minutes=pas / 2)]
+
+# ---------- vigilance (même lecture que vigilance.py) ----------
+def vigilance(D, now):
+    if D.dossier:
+        return D.json('-', 'vigilance.json')
+    cle = os.environ.get('METEOFRANCE_CLE', '').strip()
+    if not cle: print('vigilance : pas de clé'); return None
+    for essai in range(3):
+        try:
+            r = requests.get('https://public-api.meteofrance.fr/public/DPVigilance/v1/cartevigilance/encours', headers={'apikey': cle, 'accept': 'application/json'}, timeout=30)
+            if r.ok: break
+            print('vigilance :', r.status_code)
+        except requests.RequestException as e: print('vigilance :', repr(e)[:120])
+        time.sleep(3 * (essai + 1))
+    else: return None
+    p = r.json(); p = p.get('product', p); dep = {}
+    for per in p.get('periods', []):
+        for d in per.get('timelaps', {}).get('domain_ids', []):
+            did = str(d.get('domain_id', ''))
+            if not (did.isdigit() or did in ('2A', '2B')) or len(did) > 3: continue
+            for ph in d.get('phenomenon_items', []):
+                for t in ph.get('timelaps_items', []):
+                    c = int(t.get('color_id', 1))
+                    if c >= 2: dep.setdefault(did, []).append([int(ph.get('phenomenon_id', 0)), c, t.get('begin_time'), t.get('end_time')])
+    for k, L in dep.items():
+        L.sort(); M = []
+        for x in L:
+            if M and M[-1][0] == x[0] and M[-1][1] == x[1] and M[-1][3] >= x[2]: M[-1][3] = max(M[-1][3], x[3])
+            else: M.append(x)
+        dep[k] = M
+    return {'maj': p.get('update_time'), 'dep': dep}
+
+# ---------- les règles ----------
+def heures(S, now, fin):
+    """(début de l'heure, pluie, neige, rafale, température en fin d'heure) des heures AROME entre maintenant et fin, puis les pas des jours au-delà."""
+    L, h0 = [], S['h0']
+    for j in range(len(S.get('r') or [])):
+        a = h0 + dt.timedelta(hours=j)
+        if a + dt.timedelta(hours=1) <= now or a >= fin: continue
+        t = S['t'][j] if S.get('t') and j < len(S['t']) else None
+        L.append((a, S['r'][j], S['n'][j] if S.get('n') else 0, S['g'][j] if S.get('g') else 0, t, 1))
+    der = h0 + dt.timedelta(hours=len(S.get('r') or []))
+    J = S.get('j') or {}
+    for k, tk in enumerate(S.get('jt') or []):
+        a = tk - dt.timedelta(hours=3)
+        if tk <= max(now, der) or a >= fin or k >= len(J.get('t', [])): continue
+        t, tp = J['t'][k], J.get('tp', [0] * (k + 1))[k] or 0
+        L.append((a, tp, tp * NEI(t), (J.get('g') or [0] * (k + 1))[k] or 0, t, 3))
+    return L
+
+def regle_pluie(v, s, M, now, E):
+    if calme(now): return None
+    if E.get('pluie') and now - lit_t(E['pluie']) < dt.timedelta(minutes=90): return None
+    L = M.pluie1h(v, now)
+    if not L or len(L) < 4: return None
+    seuil = SEUILS['pluie'][s]
+    wet = [x[1] >= .2 for x in L]
+    if True not in wet: return None
+    a = wet.index(True)
+    if a == 0: return None   # il pleut déjà : trop tard pour « juste avant l'averse »
+    lead = L[a][0] - now
+    if not (dt.timedelta(0) < lead <= dt.timedelta(minutes=40)): return None
+    f = wet.index(False, a) if False in wet[a:] else None
+    ep = [x[1] for x in L[a:f]]
+    mx = sum(ep) / len(ep)
+    if mx < seuil and max(ep) < seuil * 1.5: return None
+    it = 'faible' if mx < 1 else 'modérée' if mx < 4 else 'forte'
+    S = M.serie(v); ne = False
+    if S and S.get('t'):
+        j = int((L[a][0] - S['h0']).total_seconds() // 3600)
+        if 0 <= j < len(S['r']): ne = (S['n'][j] or 0) > (S['r'][j] or 0) * .5 or (S['t'][max(0, j - 1)] or 9) <= .5
+    mot = 'Neige' if ne else 'Pluie'
+    mn = max(5, round(lead.total_seconds() / 300) * 5)
+    suite = f'Jusqu’à {heure(L[f][0])} environ.' if f is not None else 'Elle devrait durer plus d’une heure.'
+    return dict(titre=f'{mot} {it} dans {mn}{NB}min à {v["n"]}', texte=suite + (' Prends un parapluie si tu sors.' if not ne else ' Prudence sur la route.'),
+                ttl=1800, urgence='high', etat=('pluie', iso(now)))
+
+def regle_neige(v, s, M, now, E):
+    l = loc(now)
+    if calme(now): return None
+    S = M.serie(v)
+    if not S: return None
+    if 18 <= l.hour < 22:   # la veille au soir : la nuit et la journée de demain
+        cle = (l.date() + dt.timedelta(days=1)).isoformat()
+        fin = dt.datetime.combine(l.date() + dt.timedelta(days=1), dt.time(21), PARIS)
+    else:                   # rattrapage en journée (la prévision a changé) : les 12 prochaines heures, à partir d'une heure d'ici
+        cle = l.date().isoformat()
+        fin = now + dt.timedelta(hours=12)
+    if E.get('neige') in (cle, (l.date() + dt.timedelta(days=1)).isoformat()): return None
+    H = [x for x in heures(S, now, fin) if x[0] >= now - dt.timedelta(hours=1)]
+    cm = [(x[0], x[2] * CMM(x[4])) for x in H]
+    tot = sum(c for _, c in cm)
+    if tot < SEUILS['neige'][s]: return None
+    deb = next(a for a, c in cm if c >= .1) if any(c >= .1 for _, c in cm) else cm[0][0]
+    if not (18 <= l.hour < 22) and deb < now + dt.timedelta(hours=1): return None
+    ld = loc(deb)
+    quand = 'cette nuit' if ld.date() == l.date() and ld.hour >= 21 or ld.date() > l.date() and ld.hour < 6 else 'demain matin' if ld.date() > l.date() and ld.hour < 12 else 'demain' if ld.date() > l.date() else 'ce soir' if ld.hour >= 18 else 'cet après-midi' if ld.hour >= 12 else 'ce matin'
+    q = 'quelques flocons' if tot < 1 else f'environ {round(tot)}{NB}cm'
+    return dict(titre=f'Neige {quand} à {v["n"]}', texte=f'{q[0].upper() + q[1:]} à partir de {moment(deb, now)}. Prévois un peu plus de temps sur la route.',
+                ttl=6 * 3600, urgence='normal', etat=('neige', cle))
+
+def regle_gel(v, s, M, now, E):
+    l = loc(now)
+    if not (17 <= l.hour < 22): return None
+    cle = (l.date() + dt.timedelta(days=1)).isoformat()
+    if E.get('gel') == cle: return None
+    S = M.serie(v)
+    if not S: return None
+    fin = dt.datetime.combine(l.date() + dt.timedelta(days=1), dt.time(10), PARIS)
+    T = [(x[0] + dt.timedelta(hours=x[5]), x[4]) for x in heures(S, now, fin) if x[4] is not None]
+    if not T: return None
+    tm, tn = min(T, key=lambda x: x[1])
+    if tn >= SEUILS['gel'][s]: return None
+    n = round(tn)
+    titre = f'{"Fortes gelées" if tn < -5 else "Gel"} cette nuit à {v["n"]}'
+    return dict(titre=titre, texte=f'Jusqu’à {str(n).replace("-", "−")}° vers {heure(tm)}. Pense à gratter le pare-brise et à rentrer les plantes.',
+                ttl=8 * 3600, urgence='normal', etat=('gel', cle))
+
+def regle_vent(v, s, M, now, E):
+    if calme(now): return None
+    if E.get('vent') and now < lit_t(E['vent']) + dt.timedelta(hours=6): return None
+    S = M.serie(v)
+    if not S: return None
+    seuil = SEUILS['vent'][s]
+    H = [x for x in heures(S, now, now + dt.timedelta(hours=24)) if x[5] == 1]
+    i = next((k for k, x in enumerate(H) if x[3] >= seuil), None)
+    if i is None or H[i][0] > now + dt.timedelta(hours=12): return None
+    # l'épisode : jusqu'à la dernière heure au-dessus du seuil (trous de 3 h au plus)
+    f, k = i, i
+    while k < len(H) and k - f <= 3:
+        if H[k][3] >= seuil: f = k
+        k += 1
+    mx = max(x[3] for x in H[i:f + 1])
+    fin = H[f][0] + dt.timedelta(hours=1)
+    deb = H[i][0]
+    quand = 'dès maintenant' if deb <= now + dt.timedelta(minutes=30) else 'à partir de ' + moment(deb, now)
+    return dict(titre=f'Rafales jusqu’à {round(mx / 5) * 5}{NB}km/h à {v["n"]}', texte=f'{quand[0].upper() + quand[1:]}, jusqu’à {moment(fin, now)} environ. Rentre ce qui peut s’envoler sur le balcon.',
+                ttl=6 * 3600, urgence='normal', etat=('vent', iso(fin)))
+
+def regle_vigi(v, s, M, now, E):
+    V = M.vigi
+    if not V: return None
+    dep = v.get('dep')
+    if not dep:
+        i = M.commune(v); dep = M.C[i][2] if i is not None else None
+    L = [x for x in (V.get('dep') or {}).get(dep, []) if lit_t(x[3]) > now and x[1] >= SEUILS['vigi'][s]]
+    deja = set(E.get('vigi') or [])
+    N = [x for x in L if f'{x[0]}-{x[1]}-{x[2][:13]}' not in deja]
+    if not N: return None
+    rouge = any(x[1] == 4 for x in N)
+    if calme(now) and not rouge: return None
+    N.sort(key=lambda x: (-x[1], x[2]))
+    x = N[0]
+    ph = ' et '.join(dict.fromkeys(PHEN.get(y[0], 'phénomène') for y in N if y[1] == x[1]))
+    debut = lit_t(x[2])
+    q = ('à partir de ' + moment(debut, now) if debut > now else 'en cours') + ', jusqu’à ' + moment(lit_t(x[3]), now)
+    cles = sorted(deja | {f'{y[0]}-{y[1]}-{y[2][:13]}' for y in L})[-30:]
+    return dict(titre=f'Vigilance {COUL[x[1]]} {ph} – {DEPN.get(dep, dep)}', texte=f'{q[0].upper() + q[1:]}. Les détails sont sur le site de Météo-France.',
+                ttl=12 * 3600, urgence='high' if rouge else 'normal', etat=('vigi', cles), vigi=True)
+
+REGLES = [('vigi', regle_vigi), ('pluie', regle_pluie), ('vent', regle_vent), ('neige', regle_neige), ('gel', regle_gel)]
+
+def evalue(abo, M, now):
+    """notifications à envoyer à cet abonné, et son nouvel état."""
+    E0 = abo.get('etat') or {}
+    E = json.loads(json.dumps(E0))
+    R, out = abo.get('reglages') or {}, []
+    jour = loc(now).date().isoformat()
+    cpt = E.get('j', {}).get('n', 0) if E.get('j', {}).get('d') == jour else 0
+    for v in (abo.get('villes') or [])[:3]:
+        Ev = E.setdefault(v['id'], {})
+        for typ, f in REGLES:
+            s = int(R.get(typ) or 0)
+            if not s: continue
+            try: n = f(v, s, M, now, Ev)
+            except Exception as e: print(f'  règle {typ} {v["id"]} : {e!r}'[:200]); n = None
+            if not n: continue
+            if not n.get('vigi') and cpt >= MAX_JOUR: continue
+            k, val = n.pop('etat'); Ev[k] = val
+            if not n.pop('vigi', False): cpt += 1
+            out.append(dict(n, type=typ, ville=v['id'], tag=f'{typ}-{v["id"]}', t=iso(now)))
+    if out: E['j'] = {'d': jour, 'n': cpt}
+    # villes plus suivies : leur état est oublié
+    ids = {v['id'] for v in abo.get('villes') or []}
+    for k in [k for k in E if k != 'j' and k not in ids]: del E[k]
+    return out, (E if E != E0 else None)
+
+# ---------- envoi ----------
+def envoie(abo, n, vapid, local=None):
+    """True envoyé, False échec passager, 'mort' abonnement à retirer."""
+    from pywebpush import webpush, WebPushException
+    corps = json.dumps({k: n[k] for k in ('titre', 'texte', 'ville', 'type', 'tag', 't')}, ensure_ascii=False)
+    sub = {'endpoint': local or abo['endpoint'], 'keys': {'p256dh': abo['p256dh'], 'auth': abo['auth']}}
+    try:
+        webpush(sub, corps, vapid_private_key=vapid, vapid_claims={'sub': CONTACT}, ttl=n['ttl'], headers={'Urgency': n['urgence'], 'Topic': re.sub(r'[^A-Za-z0-9_-]', '', n['tag'])[:32]}, timeout=20)
+        return True
+    except WebPushException as e:
+        st = e.response.status_code if e.response is not None else None
+        if st in (404, 410): return 'mort'
+        print(f'  envoi refusé ({st}) : {str(e)[:160]}'); return False
+    except Exception as e:
+        print(f'  envoi impossible : {e!r}'[:200]); return False
+
+# ---------- le service des alertes (Lovable) ----------
+def jeton_oidc():
+    u, t = os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL'), os.environ.get('ACTIONS_ID_TOKEN_REQUEST_TOKEN')
+    if not u or not t: raise SystemExit('pas de jeton OIDC (permissions: id-token: write ?)')
+    r = requests.get(u + '&audience=' + AUDIENCE, headers={'authorization': 'bearer ' + t}, timeout=30); r.raise_for_status()
+    return r.json()['value']
+def service(jeton, corps):
+    for essai in range(3):
+        try:
+            r = requests.post(SERVICE, json=corps, headers={'authorization': 'Bearer ' + jeton}, timeout=60)
+            if r.status_code < 500 or r.status_code == 503: return r
+        except requests.RequestException as e: print('service :', repr(e)[:120])
+        time.sleep(4 * (essai + 1))
+    return None
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--donnees'); ap.add_argument('--abonnements'); ap.add_argument('--maintenant')
+    ap.add_argument('--simuler', action='store_true'); ap.add_argument('--push-local'); ap.add_argument('--vapid')
+    a = ap.parse_args()
+    now = lit_t(a.maintenant) if a.maintenant else dt.datetime.now(dt.timezone.utc)
+    print('alertes :', iso(now), f'({loc(now):%H:%M} à Paris)', '— heures calmes' if calme(now) else '')
+    jeton = None
+    if a.abonnements:
+        L = json.load(open(a.abonnements)); vapid = a.vapid
+    else:
+        jeton = jeton_oidc()
+        r = service(jeton, {'action': 'liste'})
+        if r is None or r.status_code in (404, 503): print('service des alertes pas encore en ligne : rien à faire'); return
+        if not r.ok: raise SystemExit(f'service : {r.status_code} {r.text[:200]}')
+        j = r.json(); L, vapid = j['abonnements'], j['vapid']['private']
+        print('::add-mask::' + vapid)
+    print(f'{len(L)} abonnement(s)')
+    L = [x for x in L if x.get('villes') and any(int(v or 0) for v in (x.get('reglages') or {}).values())]
+    if not L: return
+    D = Donnees(a.donnees)
+    M = Meteo(D)
+    if any(int((x.get('reglages') or {}).get('vigi') or 0) for x in L): M.vigi = vigilance(D, now)
+    print('données :', 'prévisions', M.P and M.P['run'], '· pluie dans l’heure', M.Q and M.Q['t'], '· vigilance', M.vigi and M.vigi.get('maj'))
+    A, etats = [], []
+    for abo in L:
+        N, E = evalue(abo, M, now)
+        for n in N: A.append((abo, n))
+        if E is not None: etats.append([abo, E, bool(N)])
+    print(f'{len(A)} notification(s) à envoyer')
+    morts = set()
+    if a.simuler:
+        for abo, n in A: print(f'  [{n["type"]}] {n["titre"]} — {n["texte"]}')
+    else:
+        with ThreadPoolExecutor(16) as ex:
+            res = list(ex.map(lambda x: envoie(x[0], x[1], vapid, a.push_local), A))
+        for (abo, n), r in zip(A, res):
+            print(f'  [{n["type"]}] {n["titre"]} : {"envoyée" if r is True else "abonnement disparu" if r == "mort" else "échec"}')
+            if r == 'mort': morts.add(abo['id'])
+            if r is False:   # échec passager : l'état de cette alerte n'est pas gardé, nouvel essai au prochain passage
+                for e in etats:
+                    if e[0] is abo: e[1][n['ville']].pop(n['type'], None)
+    maj = [{'id': abo['id'], 'etat': E, 'envoye': s} for abo, E, s in etats if abo['id'] not in morts]
+    if a.abonnements:
+        for abo, E, _ in etats: abo['etat'] = E
+        json.dump([x for x in L if x['id'] not in morts], open(a.abonnements, 'w'), ensure_ascii=False, indent=1)
+        print('état gardé dans', a.abonnements)
+        return
+    for i in range(0, max(len(maj), 1), 40):
+        r = service(jeton, {'action': 'maj', 'etats': maj[i:i + 40], 'supprimer': sorted(morts) if i == 0 else []})
+        if r is None or not r.ok: print('mise à jour de l’état impossible :', r and r.status_code)
+    print(f'état mis à jour : {len(maj)} · abonnements retirés : {len(morts)}')
+
+if __name__ == '__main__':
+    main()
