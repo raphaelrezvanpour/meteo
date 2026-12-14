@@ -186,13 +186,13 @@ def charge_kp1m():
     L = source('kp_1min', f'{SWPC}/json/planetary_k_index_1m.json')
     v = [(t_utc(l['time_tag']), num(l.get('estimated_kp', l.get('kp_index')))) for l in L[-400:] if l.get('time_tag')]; v = [x for x in v if x[1] is not None]
     if not v: return None
-    # l'estimation repart de 0 au début de chaque tranche de 3 h et monte peu à peu (vu le 14/12/2026 : 0 de 9 h 00 à 9 h 10 UTC, « Kp 0 » affiché alors que la tranche
-    # précédente valait 2+) : pendant la première heure d'une tranche, on garde la dernière estimation de la tranche précédente
+    # l'estimation repart de 0 au début de chaque tranche de 3 h et monte à mesure que la tranche avance (vu le 14/12/2026 : 0 de 9 h 00 à 9 h 10 UTC, 0,67 à 10 h 10,
+    # « Kp 0 » affiché alors que la tranche précédente valait 2+) : on garde la plus forte valeur entre l'estimation en cours et la dernière de la tranche précédente
     t1 = v[-1][0]; deb = t1.replace(hour=t1.hour - t1.hour % 3, minute=0, second=0, microsecond=0)
-    if t1 - deb < dt.timedelta(minutes=60):
-        av = [x for x in v if x[0] < deb]
-        if av: log('Kp 1 min : début de tranche, on garde', av[-1][1], 'au lieu de', v[-1][1]); return av[-1][1]
+    av = [x for x in v if deb - dt.timedelta(hours=3) <= x[0] < deb]
+    if av and av[-1][1] > v[-1][1]: log('Kp 1 min : tranche commencée, on garde', av[-1][1], '(fin de la tranche précédente) au lieu de', v[-1][1]); return av[-1][1]
     return v[-1][1]
+
 KP1M = essai('kp_1min', charge_kp1m)
 KP_NOW = KP1M if KP1M is not None else (KP_OBS[-1][1] if KP_OBS else None)
 log('Kp : maintenant', KP_NOW, '| observés', len(KP_OBS), '| prévus', len([p for p in KP_PREV if p[2] == 'predicted']))
@@ -337,7 +337,7 @@ def charge_cme():
         else:
             d0, d1 = (NOW - dt.timedelta(days=7)).date(), NOW.date(); L, err = None, None
             for u in (f'{DONKI}/CME?startDate={d0}&endDate={d1}', f'https://api.nasa.gov/DONKI/CME?startDate={d0}&endDate={d1}&api_key=DEMO_KEY'):
-                try: L = source('cme', u, timeout=30, essais=1) or []; break
+                try: L = source('cme', u, timeout=15, essais=1) or []; break
                 except Exception as e: err = e; log('CME :', str(e)[:160])
             if L is None:
                 if ca and NOW - t_utc(ca['t']) < dt.timedelta(hours=12): L = ca['L']; log('CME : sources injoignables, cache du', ca['t'])
