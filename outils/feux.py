@@ -57,14 +57,22 @@ def fr1(x, n=1): return f'{x:.{n}f}'.replace('.', ',')
 def entier(x): return f'{int(round(x)):,}'.replace(',', ' ')
 JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
 def nom_jour(d, k): return "Aujourd’hui" if k == 0 else 'Demain' if k == 1 else JOURS[d.weekday()].capitalize()
+# préposition juste pour chaque département (et pays voisin) : « dans le Var », « dans l'Ain », « dans les Landes », « en Isère », « au Luxembourg »
+EN_LE = {'Bas-Rhin', 'Haut-Rhin', 'Calvados', 'Cantal', 'Cher', 'Doubs', 'Finistère', 'Gard', 'Gers', 'Jura', 'Loir-et-Cher', 'Loiret', 'Lot', 'Lot-et-Garonne',
+         'Morbihan', 'Nord', 'Pas-de-Calais', 'Puy-de-Dôme', 'Rhône', 'Tarn', 'Tarn-et-Garonne', 'Territoire de Belfort', 'Val-de-Marne', "Val-d'Oise", 'Val-d’Oise',
+         'Var', 'Vaucluse'}
+EN_L = {'Ain', 'Aisne', 'Allier', 'Aube', 'Aude', 'Aveyron', 'Eure', 'Hérault', 'Indre', 'Oise', 'Orne', 'Yonne'}
+EN_LES = {'Alpes-de-Haute-Provence', 'Hautes-Alpes', 'Alpes-Maritimes', 'Ardennes', 'Bouches-du-Rhône', "Côtes-d'Armor", 'Côtes-d’Armor', 'Deux-Sèvres', 'Landes',
+          'Pyrénées-Atlantiques', 'Hautes-Pyrénées', 'Pyrénées-Orientales', 'Vosges', 'Yvelines', 'Hauts-de-Seine'}
 def en(dep):
-    """« en Corse-du-Sud », « dans le Var », « dans les Landes » : assez juste pour un titre"""
+    """« dans le Var », « dans l'Ain », « dans les Landes », « en Isère », « à Paris », « au Luxembourg »"""
     if not dep: return ''
     if dep.startswith(('Les ', 'les ')): return 'dans les ' + dep[4:]
-    for a in ('Var', 'Gard', 'Nord', 'Gers', 'Lot', 'Tarn', 'Jura', 'Cher', 'Doubs', 'Calvados', 'Finistère', 'Morbihan', 'Rhône', 'Loiret', 'Cantal', 'Pas-de-Calais', 'Haut-Rhin', 'Bas-Rhin', 'Val-de-Marne', "Val-d'Oise", 'Val-d’Oise', 'Puy-de-Dôme', 'Lot-et-Garonne', 'Tarn-et-Garonne', 'Territoire de Belfort', 'Vaucluse', 'Var'):
-        if dep == a: return 'dans le ' + dep
-    if dep in ('Landes', 'Vosges', 'Ardennes', 'Yvelines', 'Hautes-Alpes', 'Alpes-Maritimes', 'Bouches-du-Rhône', 'Pyrénées-Orientales', 'Hautes-Pyrénées', 'Pyrénées-Atlantiques', 'Deux-Sèvres', 'Côtes-d’Armor', "Côtes-d'Armor", 'Alpes-de-Haute-Provence', 'Hauts-de-Seine'):
-        return 'dans les ' + dep
+    if dep in EN_LE: return 'dans le ' + dep
+    if dep in EN_L: return "dans l’" + dep
+    if dep in EN_LES: return 'dans les ' + dep
+    if dep == 'Paris': return 'à Paris'
+    if dep == 'Luxembourg': return 'au Luxembourg'
     return 'en ' + dep
 
 # ======================================================================= CONTOURS
