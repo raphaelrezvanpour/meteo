@@ -2117,11 +2117,11 @@ const PN_ICO = (s = 18) => SVG_I('sapin', s);   // même icône que dans le menu
 const PN_LUM = [[22, 27, 0], [29, 29.5, 1], [37, 28.6, 2], [43, 26.8, 3], [17, 41.8, 2], [25, 44.6, 3], [33, 45.4, 0], [41, 44, 1], [47, 41.6, 2], [12, 56.4, 1], [20, 59.6, 0], [29, 61, 3], [38, 60.6, 2], [46, 58.6, 0], [53, 55.6, 3]];
 const PN_COUL = ['#FFD27A', '#FF8F6B', '#9FE3C0', '#A9CBFF'];
 const PnSapin = ({ h = 60, cls = '' }) => html`<svg class=${'pn-sapin ' + cls} aria-hidden="true" width=${Math.round(h * 64 / 72)} height=${h} viewBox="0 0 64 72">
-  <defs><linearGradient id="pn-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3C9A6E"/><stop offset="1" stop-color="#1D5C44"/></linearGradient></defs>
+  <defs><linearGradient id=${'pn-g' + (cls ? 2 : 1)} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3C9A6E"/><stop offset="1" stop-color="#1D5C44"/></linearGradient></defs>
   <rect x="28.500" y="60" width="7" height="9" rx="1.500" fill="#7A5233"/>
-  <path d="M32 9C28 15 23 22 17 29.500c5 1.500 25 1.500 30 0C41 22 36 15 32 9z" fill="url(#pn-g)"/>
-  <path d="M32 19C27 27 20 35 11 45.500c7 2.200 35 2.200 42 0C44 35 37 27 32 19z" fill="url(#pn-g)"/>
-  <path d="M32 31C26 41 17 51 5 61.500c9 2.800 45 2.800 54 0C47 51 38 41 32 31z" fill="url(#pn-g)"/>
+  <path d="M32 9C28 15 23 22 17 29.500c5 1.500 25 1.500 30 0C41 22 36 15 32 9z" fill=${`url(#pn-g${cls ? 2 : 1})`}/>
+  <path d="M32 19C27 27 20 35 11 45.500c7 2.200 35 2.200 42 0C44 35 37 27 32 19z" fill=${`url(#pn-g${cls ? 2 : 1})`}/>
+  <path d="M32 31C26 41 17 51 5 61.500c9 2.800 45 2.800 54 0C47 51 38 41 32 31z" fill=${`url(#pn-g${cls ? 2 : 1})`}/>
   <path d="M32 9C36 15 41 22 47 29.500c-4 1-9 1.400-15 1.500zM32 19c5 8 12 16 21 26.500-6 1.500-13 2-21 2zM32 31c6 10 15 20 27 30.500-8 1.800-17 2.600-27 2.600z" fill="#000" opacity=".16"/>
   <path d="M19 26.500C26 30.500 36 30.500 45 25.500M14 41.500C24 47 38 46.500 50 40.500M9 56C22 63 41 62.500 56 54.500" fill="none" stroke="#F6E3A1" stroke-width="1" opacity=".55"/>
   ${PN_LUM.map(([x, y, k], i) => html`<circle class="pn-lum" cx=${x} cy=${y} r="2.600" fill=${PN_COUL[k]} style=${`color:${PN_COUL[k]};animation-delay:${(i * 0.37) % 2.2}s`}/>`)}
@@ -2141,8 +2141,8 @@ function NoelBandeau({ P }) {
   useEffect(() => { const k = 'embellie-pn-vu-' + P.etape; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, 1); } catch (e) {} pnSuivi('BandeauNoelVu', P); }, [P.etape]);
   const N = P.cle === 'noel', titre = `Y aura-t-il de la neige ${N ? 'à Noël' : 'au Nouvel An'}${NB}?`, cta = P.nom ? 'Voir mes chances' : 'Voir la carte';
   const sous = P.nom ? html`Les chances chez toi, à <b>${P.nom}</b>` : 'Les chances commune par commune, chaque jour';
-  const sousM = P.nom ? html`Chez toi, à <b>${P.nom}</b>` : 'Commune par commune';
-  return html`<div class=${'pn-b pn-' + P.v} role="region" aria-label=${N ? 'Neige à Noël' : 'Neige au Nouvel An'} data-variante=${P.v}><${PnDecor} v=${P.v}/>
+  const sousM = P.det ? html`<span class="pn-det2">Prévision détaillée</span>` : P.nom ? html`Chez toi, à <b>${P.nom}</b>` : 'Commune par commune';
+  return html`<div class=${'pn-b pn-' + P.v + (N ? '' : ' pn-na')} role="region" aria-label=${N ? 'Neige à Noël' : 'Neige au Nouvel An'} data-variante=${P.v}><${PnDecor} v=${P.v}/>
     <a class="pn-bl" href="#noel" onClick=${() => pnSuivi('BandeauNoel', P)}><span class="pn-ill">${P.v !== 'C' && html`<${PnSapin} h=${44} cls="pn-sp2"/>`}<${PnSapin} h=${60}/></span>
       <span class="pn-tx"><span class="pn-t1">${P.j && html`<span class="pn-j">${P.j}</span>`}<strong>${titre}</strong>${P.det && html`<span class="pn-det">Prévisions détaillées</span>`}</span><span class="pn-t2">${QS.get('sous') !== '0' && html`<span class="pn-sl">${sous}</span>`}<span class="pn-sc">${sousM}</span></span></span>
       <span class="pn-bk">${cta}<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>
