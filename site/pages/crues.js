@@ -213,7 +213,7 @@
   function ZoneCarte({ Z, V, sel, setSel, W, H, marge, libre, mob, proches, R, vue, echelle = 'g' }) {
     const [mt, mr, mb, ml] = marge, wv = Math.max(120, W - ml - mr), hv = Math.max(120, H - mt - mb), kx = Math.cos(V.la * Math.PI / 180);
     // échelle de départ : toutes les stations proches (30 km au plus) tiennent dans la partie libre de la carte
-    const ex = Math.max(R * .5, ...proches.map(p => Math.abs(p.lo - V.lo) * kx * 111.2)) * 1.12 + 1, ey = Math.max(R * .5, ...proches.map(p => Math.abs(p.la - V.la) * 111.2)) * 1.12 + 1;
+    const vide = !proches.length, ex = vide ? 32 : Math.max(R * .5, ...proches.map(p => Math.abs(p.lo - V.lo) * kx * 111.2)) * 1.12 + 1, ey = vide ? 32 : Math.max(R * .5, ...proches.map(p => Math.abs(p.la - V.la) * 111.2)) * 1.12 + 1;
     const s0 = Math.min(wv / (2 * ex), hv / (2 * ey)), vs = vue || { s: 1, x: 0, y: 0 }, s = s0 * vs.s;
     const cx = (ml + wv / 2) * vs.s + vs.x, cy = (mt + hv / 2) * vs.s + vs.y, P = (lo, la) => [cx + (lo - V.lo) * kx * 111.2 * s, cy - (la - V.la) * 111.2 * s], F = n => n.toFixed(1);
     const dans = p => p[0] > -200 && p[0] < W + 200 && p[1] > -200 && p[1] < H + 200;
@@ -247,6 +247,7 @@
       ${tr.map(t => html`<path d=${t.d} fill="none" stroke=${NIVL[t.v] || '#5B8FD1'} stroke-width=${t.v >= 2 ? 4.2 : 2.6} stroke-linejoin="round" stroke-linecap="round"><title>${t.n} : vigilance ${NIVA[t.v]}</title></path>`)}
       ${st.map(o => { const x = o.x, on = x.c === sel, gros = rang.has(x.c) && rang.get(x.c) < 8; return html`<g style="cursor:pointer" onClick=${() => setSel(x.c)}><circle cx=${F(o.q[0])} cy=${F(o.q[1])} r="12" fill="transparent"/>${on && html`<circle cx=${F(o.q[0])} cy=${F(o.q[1])} r="10" fill="#fff" fill-opacity=".2"/>`}
         <circle cx=${F(o.q[0])} cy=${F(o.q[1])} r=${on ? 6.5 : gros ? 4.8 : 3.6} fill=${x.muet || !x.ten ? '#0D1B2E' : x.ten === 'stable' ? '#C8D2E2' : x.ten === 'monte' ? '#6EA6E8' : '#7BD3A0'} stroke=${on ? '#fff' : x.muet || !x.ten ? '#C8D2E2' : '#0D1B2E'} stroke-width=${on ? 2.5 : 1.5}><title>${nomSt(x)} : ${valSt(x)}, ${tenTxt(x)}</title></circle></g>`; })}
+      ${vide && html`<circle cx=${F(vc[0])} cy=${F(vc[1])} r=${F(30 * s)} fill="none" stroke="#C8D2E2" stroke-opacity=".6" stroke-dasharray="6 5" pointer-events="none"/>`}
       <g pointer-events="none"><circle cx=${F(vc[0])} cy=${F(vc[1])} r="13" fill="#fff" fill-opacity=".12"/><path d=${`M${F(vc[0])} ${F(vc[1] - 7)}L${F(vc[0] + 7)} ${F(vc[1])}L${F(vc[0])} ${F(vc[1] + 7)}L${F(vc[0] - 7)} ${F(vc[1])}Z`} fill="#FFD45A" stroke="#0D1B2E" stroke-width="1.5"/></g>
       ${lb.map(([k, l]) => html`<text x=${F(l.x)} y=${F(l.y)} text-anchor=${l.an} font-size=${l.f} font-weight=${k === 'v' ? 700 : k.x && k.x.c === sel ? 700 : 500} fill=${k === 'v' ? '#FFD45A' : '#fff'} paint-order="stroke" stroke="#0D1B2E" stroke-width="4" stroke-linejoin="round" pointer-events="none">${l.t}</text>`)}
       <g transform=${`translate(${ex0} ${ey0})`} pointer-events="none"><line x1="0" x2=${F(km * s)} y1="0" y2="0" stroke="#C8D2E2" stroke-width="2"/><line x1="0" x2="0" y1="-4" y2="4" stroke="#C8D2E2" stroke-width="2"/><line x1=${F(km * s)} x2=${F(km * s)} y1="-4" y2="4" stroke="#C8D2E2" stroke-width="2"/><text x=${F(km * s / 2)} y="-7" text-anchor="middle" font-size="11.5" fill="#C8D2E2">${km} km</text></g>
