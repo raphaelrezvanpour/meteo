@@ -1521,7 +1521,7 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7fp.pc{box-shadow:none}.t7fp.pc .t7c::after{content:'';position:absolute;left:0;right:0;bottom:13px;border-top:1px solid #E6E2DA}
 .t7fp.sec{height:24px;box-shadow:none}.t7sec{position:absolute;grid-column:2/-1;grid-row:1;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#8A93A3;z-index:1}
 /* vent : flèche et vitesse, rafales dessous ; en couleur seulement quand les rafales sont fortes */
-.t7fv .t7c{padding:8px 0;font-size:12.5px;font-weight:700;color:#13224A}.t7fv .nw{display:inline-flex;align-items:center}.t7fv .fl{width:11px;height:11px;margin-right:2px;color:#3E4B5A}.t7fv .nw small{display:none}.vd-b7 .t7fv .nw small{display:inline;font-size:10px;font-weight:600;color:#7A8394;margin-right:2px}
+.t7fv .t7c{padding:8px 0;font-size:12.5px;font-weight:700;color:#13224A}.t7fv .nw{display:inline-flex;align-items:center}.t7fv .fl{width:11px;height:11px;margin-right:2px;color:#3E4B5A}.t7fv .nw small{display:none}
 .t7fv .t7rf{font-size:9.5px;margin-top:1px;font-weight:500;color:#7A8394;white-space:nowrap}
 .t7fv .g1 .t7rf{color:#C2571F;font-weight:800}.t7fv .g2 .t7rf{color:#B3262F;font-weight:800}.t7fv .g1 .nw b{color:#C2571F}.t7fv .g2 .nw b{color:#B3262F}
 .t7fv .g1::before,.t7fv .g2::before{content:'';position:absolute;inset:3px 2px;border-radius:7px;background:#FBEADF;z-index:-1}.t7fv .g2::before{background:#F8DADB}.t7fv .t7c{z-index:0}
