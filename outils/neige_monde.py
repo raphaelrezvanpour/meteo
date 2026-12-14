@@ -333,6 +333,7 @@ def couleur_ep(cm):
     x = np.log(np.clip(cm, 1, 400)); xs = np.log([s[0] for s in EP_STOPS]); C = np.array([_hex(s[1]) for s in EP_STOPS])
     return np.stack([np.interp(x, xs, C[:, k]) for k in range(3)], -1)
 
+_D2C = {}   # ICON-D2 lu par epaisseur(), repris par carte_france()
 R_T2, LATS2 = 6371.228, math.radians(60.0)
 def _rho2(lat): return R_T2 * (1 + math.sin(LATS2)) * np.tan(np.pi / 4 - np.radians(np.abs(lat)) / 2)
 def _lat2(rho): return np.degrees(np.pi / 2 - 2 * np.arctan(rho / (R_T2 * (1 + math.sin(LATS2)))))
@@ -482,7 +483,7 @@ def epaisseur(SORTIE, log, stations, garde_d2=True):
     # détail ICON-D2 sur les Alpes et alentours : image polaire d'une partie du carré Nord, à environ 1,5 km par pixel ; transparente hors du domaine
     if garde_d2:
         try:
-            D2 = _icon_d2(log)
+            D2 = _icon_d2(log); _D2C['d2'] = D2   # gardé pour la carte des massifs (carte_france), qui le réutilise sans le retélécharger
             if D2:
                 run2, CLA, CLO, CM, Z = D2; from scipy.spatial import cKDTree; from PIL import Image
                 T = cKDTree(_xyz(CLA, CLO))
@@ -501,4 +502,115 @@ def epaisseur(SORTIE, log, stations, garde_d2=True):
                 log('épaisseur : ICON-D2', run2, nx, 'x', ny, 'px ; vérif', o['verif'].get('icon_d2'))
         except Exception as e: log('épaisseur : ICON-D2 échec', repr(e)[:200]); traceback.print_exc()
     o['fichiers'] = sorted({v for h in ('N', 'S') for k, v in o[h].items() if k.startswith('carte') and v} | {a['f'] for h in ('N', 'S') for a in o[h].get('anim', [])} | ({o['detail']['carte']} if o['detail'] else set()))
+    return o
+
+
+# ====================================================================== carte des massifs français (page Montagne et ski)
+# Épaisseur de neige estimée par les modèles, sur un relief ombré, en projection de Mercator (comme les autres cartes du site) :
+#   - DWD ICON-D2 2,2 km (CC BY 4.0) là où il couvre (Alpes, Jura, Vosges, Massif central, Alpes du Sud) ;
+#   - DWD ICON-EU 6,5 km (CC BY 4.0) ailleurs (Pyrénées, Corse, bords du cadre) : moins fin, il lisse les sommets ;
+#   - relief : Terrain Tiles (Mapzen / AWS, zoom 9), calculé une fois puis gardé dans cache/relief_fr.png.
+# Ce sont des estimations de modèles, pas des mesures : la page le dit, et montre à côté les hauteurs mesurées et déclarées.
+FR_BOX = (-2.1, 41.3, 9.9, 49.0)   # ouest, sud, est, nord (degrés) ; même Mercator que img/contours.json (long. -12,6 à 9,9, haut 51,5)
+FR_W = (1400, 2800)                # largeur de la vue d'ensemble et de l'image agrandie (chargée au zoom)
+def _my(la): return np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
+def _iy(m): return np.degrees(2 * np.arctan(np.exp(np.radians(m))) - np.pi / 2)
+def fr_taille(w):
+    o, s, e, n = FR_BOX; return w, int(round(w * (_my(n) - _my(s)) / (e - o)))
+def fr_grille(w):
+    """latitudes et longitudes des centres de pixels de l'image de largeur w"""
+    o, s, e, n = FR_BOX; W, H = fr_taille(w)
+    lo = o + (np.arange(W) + .5) / W * (e - o); la = _iy(_my(n) - (np.arange(H) + .5) / H * (_my(n) - _my(s)))
+    return np.meshgrid(la, lo, indexing='ij')
+def _relief_fr(CACHE, log):
+    """ombrage (0-255, 128 = plat) et altitude grossière, à la taille de l'image agrandie ; calculés une fois (cache/relief_fr.png)"""
+    from PIL import Image
+    f = os.path.join(CACHE, 'relief_fr.png'); W, H = fr_taille(FR_W[1])
+    if os.path.exists(f):
+        a = np.asarray(Image.open(f)); 
+        if a.shape[:2] == (H, W): return a
+    import io
+    Z = 9; N = 2 ** Z; o, s, e, n = FR_BOX
+    tx = lambda lo: (lo + 180) / 360 * N
+    ty = lambda la: (1 - math.log(math.tan(math.radians(la)) + 1 / math.cos(math.radians(la))) / math.pi) / 2 * N
+    x0, x1, y0, y1 = int(tx(o)), int(tx(e)), int(ty(n)), int(ty(s))
+    M = np.zeros(((y1 - y0 + 1) * 256, (x1 - x0 + 1) * 256), 'f4'); manque = 0
+    from concurrent.futures import ThreadPoolExecutor
+    def tuile(xy):
+        x, y = xy; r = _get(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{Z}/{x}/{y}.png', log, 60)
+        return xy, (np.asarray(Image.open(io.BytesIO(r.content)).convert('RGB'), 'f4') if r is not None else None)
+    with ThreadPoolExecutor(8) as ex:
+        for (x, y), a in ex.map(tuile, [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]):
+            if a is None: manque += 1; continue
+            M[(y - y0) * 256:(y - y0 + 1) * 256, (x - x0) * 256:(x - x0 + 1) * 256] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+    if manque: log('relief France : tuiles manquantes', manque); return None
+    ox, oy = (tx(o) - x0) * 256, (ty(n) - y0) * 256; ex_ = (tx(e) - tx(o)) * 256 / W
+    z = np.asarray(Image.fromarray(M).transform((W, H), Image.AFFINE, (ex_, 0, ox, 0, ex_, oy), resample=Image.BILINEAR), 'f4')
+    # ombrage : lumière venant du nord-ouest, pente exagérée ; mètres par pixel d'après la latitude
+    la, _ = fr_grille(FR_W[1]); px = (e - o) / W * 111320 * np.cos(np.radians(la))
+    gy, gx = np.gradient(np.maximum(z, 0)); gx /= px; gy /= px
+    az, alt = math.radians(315), math.radians(42); k = 2.2
+    sl = np.arctan(k * np.hypot(gx, gy)); asp = np.arctan2(-gx, gy)
+    sh = np.sin(alt) * np.cos(sl) + np.cos(alt) * np.sin(sl) * np.cos(az - asp)
+    sh = np.clip((sh / math.sin(alt)) * 128, 0, 255)
+    alt_g = np.clip(z / 20, 0, 255)   # altitude / 20 m (0-255 : jusqu'à 5 100 m), sert seulement à distinguer terre et mer
+    out = np.stack([sh, alt_g, (z > 0.5).astype('f4') * 255], -1).astype(np.uint8)
+    Image.fromarray(out, 'RGB').save(f, optimize=True); log('relief France : calculé', W, 'x', H); return out
+def _icon_eu(log):
+    """ICON-EU 6,5 km (grille régulière) : (run, champ cm, la0, lo0, dla, dlo) de H_SNOW à l'échéance 0, ou None"""
+    import re, bz2
+    base = 'https://opendata.dwd.de/weather/nwp/icon-eu/grib'; best = None
+    for hh in ('00', '03', '06', '09', '12', '15', '18', '21'):
+        r = _get(f'{base}/{hh}/h_snow/', log, 60, essais=2)
+        if r is None: continue
+        for f in re.findall(r'href="(icon-eu_europe_regular-lat-lon_single-level_(\d{10})_000_H_SNOW\.grib2\.bz2)"', r.text):
+            if not best or f[1] > best[1]: best = (f'{base}/{hh}/h_snow/{f[0]}', f[1])
+    if not best: return None
+    r = _get(best[0], log, 300)
+    if r is None: return None
+    k = _grib_msgs(bz2.decompress(r.content))[0]; V = k['v'].reshape(k['Nj'], k['Ni'])
+    V[(V < 0) | (V >= 9999)] = np.nan
+    dla = (k['latitudeOfLastGridPointInDegrees'] - k['latitudeOfFirstGridPointInDegrees']) / (k['Nj'] - 1)
+    return best[1], V * 100, k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], dla, k['iDirectionIncrementInDegrees']
+def carte_france(SORTIE, CACHE, log):
+    """images FR_ep.webp (1 400 px) et FR_ep_zoom.webp (2 800 px) : épaisseur estimée sur relief ombré ; description, ou None"""
+    from PIL import Image
+    from scipy.ndimage import map_coordinates, zoom as nzoom
+    R = _relief_fr(CACHE, log)
+    if R is None: log('carte France : relief indisponible'); return None
+    W, H = fr_taille(FR_W[1]); la, lo = fr_grille(FR_W[1])
+    cm = np.full((H, W), np.nan, 'f4'); src = []
+    D2 = _D2C.get('d2') if '_D2C' in globals() else None
+    if D2 is None:
+        try: D2 = _icon_d2(log)
+        except Exception as e: log('carte France : ICON-D2 échec', repr(e)[:150]); D2 = None
+    if D2:
+        from scipy.spatial import cKDTree
+        run2, CLA, CLO, CM, Z = D2; m = (CLA > FR_BOX[1] - 1) & (CLA < FR_BOX[3] + 1) & (CLO > FR_BOX[0] - 1) & (CLO < FR_BOX[2] + 1)
+        T = cKDTree(_xyz(CLA[m], CLO[m])); v2 = CM[m]
+        d, ii = T.query(_xyz(la.ravel(), lo.ravel()), k=3); d = d * 6371
+        w = 1 / np.maximum(d, .3) ** 2; vv = v2[ii]; ok_ = np.isfinite(vv); w = np.where(ok_, w, 0)
+        val = (np.nan_to_num(vv) * w).sum(1) / np.maximum(w.sum(1), 1e-9)
+        val[(d[:, 0] > 2.5) | (w.sum(1) == 0)] = np.nan
+        cm = val.reshape(H, W).astype('f4'); src.append(dict(nom='DWD ICON-D2 2,2 km', run=run2))
+    try: EU = _icon_eu(log)
+    except Exception as e: log('carte France : ICON-EU échec', repr(e)[:150]); EU = None
+    if EU:
+        run3, V, la0, lo0, dla, dlo = EU
+        r = (la - la0) / dla; c = ((lo - lo0) % 360) / dlo
+        ve = map_coordinates(np.nan_to_num(V), [r, c], order=1, mode='nearest').astype('f4')
+        trou = ~np.isfinite(cm); cm[trou] = ve[trou]
+        if trou.any(): src.append(dict(nom='DWD ICON-EU 6,5 km', run=f'{run3[:4]}-{run3[4:6]}-{run3[6:8]}T{run3[8:]}:00', ou='Pyrénées, Corse et bords de la carte' if D2 else 'toute la carte'))
+    if not src: log('carte France : aucun modèle'); return None
+    sh = R[..., 0].astype('f4') / 128; terre = R[..., 2] > 0
+    img = np.empty((H, W, 3), 'f4'); img[:] = _hex('#0F2342'); img[terre] = _hex('#3A475F')
+    s_ = terre & (np.nan_to_num(cm) >= 1); img[s_] = couleur_ep(cm[s_])
+    f = np.clip(.42 + .62 * sh, .3, 1.25)[..., None]; img = np.where(terre[..., None], img * f, img)
+    o = dict(src=src, box=list(FR_BOX), taille=[W, H], fichiers=[])
+    for nom, w in (('FR_ep.webp', FR_W[0]), ('FR_ep_zoom.webp', FR_W[1])):
+        im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+        if w != W: im = im.resize(fr_taille(w), Image.LANCZOS)
+        im.save(os.path.join(SORTIE, nom), 'WEBP', quality=80, method=6); o['fichiers'].append(nom)
+    o['carte'], o['carte_zoom'] = o['fichiers']; o['taille_vue'] = list(fr_taille(FR_W[0]))
+    log('carte France :', W, 'x', H, '; sources', [x['nom'] for x in src], '; pixels enneigés', int(s_.sum()))
     return o

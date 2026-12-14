@@ -4,6 +4,7 @@ Usage : python outils/skiradar.py [brut.json] [sortie.json]   (brut : flux déj�
 import json, os, sys, time
 
 U = 'https://api.skiradar.fr/api/v1/geo-feed'
+LIC = 'Données factuelles réutilisables avec attribution « skiradar.fr » et lien vers la fiche (enveloppe du flux, champ licence)'
 UA = {'User-Agent': 'Embellie (site météo, github.com/raphaelrezvanpour/meteo)'}
 
 def telecharge():
@@ -41,8 +42,15 @@ def compact(t, S):
         out.append({'id': s.get('id'), 'n': s.get('name'), 'la': None if la is None else round(float(la), 4), 'lo': None if lo is None else round(float(lo), 4),
                     'm': s.get('massif'), 'ab': g(s, 'altitudes', 'bas'), 'as': g(s, 'altitudes', 'sommet'), 'nb': n.get('basCm'), 'nh': n.get('hautCm'),
                     'po': n.get('pistesOuvertes'), 'pt': n.get('pistesTotal'), 'ro': n.get('remonteesOuvertes'), 'rt': n.get('remonteesTotal'), 'pv': pv,
-                    'dc': dc, 'rl': n.get('releveLe'), 'w': int(w or 0), 'u': s.get('url'), 'so': s.get('siteOfficiel')})
-    return {'t': t, 's': out}
+                    'dc': dc, 'rl': n.get('releveLe'), 'w': int(w or 0), 'u': s.get('url'), 'so': s.get('siteOfficiel'),
+                    # page Montagne v2 : état déclaré (ouvert, partiel, ferme, inconnu ; absent = pas de bulletin de moins de 48 h), domaine skiable total
+                    # (km et pistes par couleur, d'après la station, l'ANMSM, le registre STRMTG ou OpenStreetMap), d'où vient la hauteur
+                    'st': n.get('statut'), 'src': n.get('source'), 'ed': n.get('editeur') or n.get('declarant'), 'km': g(s, 'pistes', 'km'), 'kmr': g(s, 'pistes', 'kmDomaineRelie'),
+                    'dr': g(s, 'pistes', 'domaineRelie'), 'pT': [g(s, 'pistes', c) for c in ('vertes', 'bleues', 'rouges', 'noires')], 'rT': g(s, 'pistes', 'remontees'),
+                    'sp': g(s, 'pistes', 'snowpark'), 'nk': g(s, 'pistes', 'nordiqueKm'), 'av': g(s, 'altitudes', 'village'), 'co': s.get('commune'),
+                    'kms': g(s, 'sourcesChiffres', 'kmPistes', 'source'), 'po2': n.get('poste'), 'pz': n.get('posteAltitude'),
+                    'js': g(s, 'neigeObservee', 'joursSkiablesMoyen'), 'jsp': g(s, 'neigeObservee', 'poste'), 'jsz': g(s, 'neigeObservee', 'posteAltitude')})
+    return {'t': t, 's': out, 'lic': LIC}
 
 def main():
     dest = sys.argv[2] if len(sys.argv) > 2 else os.environ.get('SKIRADAR_SORTIE', 'sortie/skiradar.json')
