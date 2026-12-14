@@ -571,7 +571,12 @@ def main():
         im = rendu(1400, a0, G, FREQ, lw=3)
         t1 = sauve(im, 'N_hd.webp', 80); t2 = sauve(rendu(760, a0, G, FREQ, lw=2), 'N.webp', 84)
         o['carte'], o['carte_hd'] = 'N.webp', 'N_hd.webp'; FICH += ['N.webp', 'N_hd.webp']
-        sauve(rendu(1400, a0, G, None, lw=3), 'N_nu_hd.webp', 80); o['carte_nu'] = 'N_nu_hd.webp'; FICH.append('N_nu_hd.webp')   # sans le trait du bord habituel (repères masqués)
+        sauve(rendu(1400, a0, G, None, lw=3), 'N_nu_hd.webp', 80); o['carte_nu'] = 'N_nu_hd.webp'; FICH.append('N_nu_hd.webp')   # sans le trait du bord habituel (masqué depuis la légende)
+        # cartes de 2 800 px pour le zoom (la page ne les charge qu'une fois la carte agrandie) : côtes et bord de la neige nets au lieu d'une image agrandie
+        try:
+            sauve(rendu(2800, a0, G, FREQ, lw=6), 'N_zoom.webp', 76); sauve(rendu(2800, a0, G, None, lw=6), 'N_nu_zoom.webp', 76)
+            o['carte_zoom'], o['carte_nu_zoom'] = 'N_zoom.webp', 'N_nu_zoom.webp'; FICH += ['N_zoom.webp', 'N_nu_zoom.webp']
+        except Exception as e: log('cartes pour le zoom : échec', e)
         log(f'cartes : {t2 / 1e3:.0f} Ko et {t1 / 1e3:.0f} Ko')
         tot = 0
         for k in range(29, -1, -1):
@@ -581,7 +586,7 @@ def main():
             b = np.unpackbits(z['b'])[:a0.size].reshape(sh).astype(bool); g = np.unpackbits(z['g'])[:a0.size].reshape(sh).astype(bool); ou = np.unpackbits(z['o'])[:a0.size].reshape(sh).astype(bool)
             a = np.where(ou, 2, 0).astype(np.uint8); a[g] = 3; a[b] = 4
             a[(a == 2) & ~np.isin(a0, (2, 4))] = 1   # la mer d'après la carte du jour
-            tot += sauve(rendu(400, a, G, FREQ, lw=1), nom, 60); o['anim'].append(nom); FICH.append(nom)
+            tot += sauve(rendu(760, a, G, FREQ, lw=1.6), nom, 62); o['anim'].append(nom); FICH.append(nom)   # 760 px : la carte de l'animation est affichée jusqu'à 760 px de large
         log(f'animation : {len(o["anim"])} images, {tot / 1e3:.0f} Ko')
     except Exception as e: log('cartes : échec', e); traceback.print_exc()
     JOUR['hemis']['N'] = o; JOUR['date'] = d0.isoformat()
