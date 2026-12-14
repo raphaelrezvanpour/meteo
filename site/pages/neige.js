@@ -363,7 +363,7 @@
       <dl class="nv-dl">
         <div><dt>Depuis hier</dt><dd style=${ok(N.d) ? `color:${N.d >= 0 ? BLEU : ROUGE}` : ''}>${ok(N.d) ? `${sgKm(N.d)}${NB}km²` : '—'}</dd></div>
         <div><dt>Sur une semaine</dt><dd style=${ok(N.s) ? `color:${N.s >= 0 ? BLEU : ROUGE}` : ''}>${ok(N.s) ? `${sg(N.s / 1e6, 2)}${NB}M${NB}km²` : '—'}</dd></div>
-        <div><dt>Écart à la moyenne 1991-2020</dt><dd style=${ok(N.a) ? `color:${N.a >= 0 ? BLEU : ROUGE}` : ''}>${ok(N.a) ? `${sg(N.a, 2)}${NB}M${NB}km²` : '—'}<small>${ok(N.france) && ok(N.a) && Math.abs(N.a) >= .1 ? `${fr((+N.france).toFixed(1))} fois la France` : ''}</small></dd></div>
+        <div><dt>Écart à la moyenne 1991-2020</dt><dd style=${ok(N.a) ? `color:${N.a >= 0 ? BLEU : ROUGE}` : ''}>${ok(N.a) ? `${sg(N.a, 2)}${NB}M${NB}km²` : '—'}<small>${ok(N.pct) ? `${sg(N.pct, 1)}${NB}%` : ''}</small></dd></div>
         <div><dt>Rang pour un ${dC(N.date)}</dt><dd>${rg ? html`${E.stOrd(rg[0])} plus ${grande ? 'grande' : 'petite'}<small>sur ${rg[1]} ans</small>` : '—'}</dd></div></dl>
       ${blocVille}
       <p class="nv-src">Carte NOAA/NSIDC IMS (cases de 24${NB}km), parue avec un jour de décalage ; « d’habitude » : Rutgers Global Snow Lab.</p></div>`;
@@ -414,7 +414,7 @@
     const chiffres = N ? [{ l: 'Surface enneigée', v: Mk(N.v), s: `terres de l’hémisphère Nord${/groenland/i.test(N.base || '') ? ', Groenland compris' : ''}` },
       ok(N.d) && { l: 'Depuis hier', v: `${sgKm(N.d)}${NB}km²`, c: col(N.d) },
       ok(N.s) && { l: 'Sur une semaine', v: `${sg(N.s / 1e6, 2)}${NB}M${NB}km²`, c: col(N.s) },
-      ok(N.a) && { l: 'Par rapport à d’habitude', v: `${sg(N.a, 2)}${NB}M${NB}km²`, c: col(N.a), s: ok(N.france) ? `${fr((+N.france).toFixed(1))} fois la France · moyenne 1991-2020` : 'moyenne 1991-2020' },
+      ok(N.a) && { l: 'Par rapport à d’habitude', v: `${sg(N.a, 2)}${NB}M${NB}km²`, c: col(N.a), s: ok(N.pct) ? `${sg(N.pct, 1)}${NB}% · moyenne 1991-2020` : 'moyenne 1991-2020' },
       rg && { l: `Rang pour un ${court}`, v: html`${E.stOrd(rg[0])} plus ${grande ? 'grande' : 'petite'}`, s: `sur ${rg[1]} ans, depuis ${anN - rg[1] + 1}` },
       S && ok(S.v) && { l: 'Hémisphère Sud', v: `${kmK(S.v)}${NB}km²`, s: `hors Antarctique, le ${dC(S.date)} (GMASI)` }].filter(Boolean) : [];
     const coul = {}, nomsAn = {};

@@ -14,7 +14,7 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
      "d": 150000,                      // évolution depuis hier, km² (signé)
      "s": 416000,                      // évolution sur 7 jours, km² (signé)
      "a": -0.21,                       // écart à d'habitude (moyenne 1991-2020 de Rutgers pour la date), millions de km² (signé)
-     "france": 0.4,                    // |a| exprimé en « fois la France » (551 695 km²)
+     "pct": -0.5,                      // écart à d'habitude en % de la moyenne 1991-2020 (signé)
      "rang": [18, 60],                 // rang pour cette date parmi les années (Rutgers depuis 1967) ; [r, n]
      "sens": "petite",                 // "petite" : r compté depuis la plus faible ; "grande" : depuis la plus forte
      "phrase": "La neige couvre 37,5 millions de km² …",

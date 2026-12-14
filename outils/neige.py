@@ -31,7 +31,6 @@ BASE = 'https://noaadata.apps.nsidc.org/NOAA/G02156'
 RUTGERS = 'https://climate.rutgers.edu/snowcover/files'
 MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 NB = ' '
-FRANCE = 551695.0
 def fr(v, n=1): return f'{v:.{n}f}'.replace('.', ',').replace('-', '−')
 def kmc(v):
     v = int(round(abs(v) / 1000.0) * 1000); return f'{v:,}'.replace(',', NB) + NB + 'km²'
@@ -511,8 +510,6 @@ def main():
     if hab: phr += f', {"à peu près " if hab == "comme d’habitude" else ""}{hab} pour un {jm(d0)}' if hab != 'comme d’habitude' else ', à peu près comme d’habitude pour la saison'
     if tend: phr += f'. Sur une semaine, elle {tend}' + (f' ({"+" if d_s > 0 else "−"}{fr(abs(d_s) / 1e6)} million{"s" if abs(d_s) >= 2e6 else ""} de km²)' if abs(d_s) >= 3e5 else '')
     phr += '.'
-    if a_ is not None and abs(a_) >= .5:
-        phr += f' L’écart représente {fr(abs(a_) * 1e6 / FRANCE, 1).replace(",0", "")} fois la France.'
     neuf = []
     if nouv: neuf.append(dict(t=(f'{nouv["lieu"][0].upper() + nouv["lieu"][1:]} : la neige arrive' if nouv['sens'] == 'gagne' else f'{nouv["lieu"][0].upper() + nouv["lieu"][1:]} : la neige recule'),
                               x=f'{kmc(nouv["aire"])} {"nouvellement enneigés" if nouv["sens"] == "gagne" else "déneigés"} depuis hier', c='#2563C9' if nouv['sens'] == 'gagne' else '#C4561F'))
@@ -541,7 +538,7 @@ def main():
     elif hab and hab != 'comme d’habitude': une_passe = f'la neige couvrait {fr(v)} millions de km² dans l’hémisphère Nord, {hab}'
     else: une_passe = f'la neige couvrait {fr(v)} millions de km² dans l’hémisphère Nord'
     o = dict(nom='Hémisphère Nord', v=r2(v, 2), d=int(round(d_h, -3)) if d_h is not None else None, s=int(round(d_s, -3)) if d_s is not None else None,
-             a=r2(a_, 2), france=r2(abs(a_) * 1e6 / FRANCE, 1) if a_ is not None else None, rang=[rang, nb_ans] if rang else None, sens=sens,
+             a=r2(a_, 2), pct=r2(100 * a_ / clim[j], 1) if a_ is not None and clim is not None and np.isfinite(clim[j]) and clim[j] > 0 else None,   # écart en % de la moyenne 1991-2020 rang=[rang, nb_ans] if rang else None, sens=sens,
              phrase=phr, une=une, une_passe=une_passe, date=d0.isoformat(), carte=None, carte_hd=None, anim=[], note=note, neuf=neuf, regions=REG,
              etiq=[dict(nom=k, x=pos(la, lo)[0], y=pos(la, lo)[1], type=t) for k, (la, lo, t) in ETIQ.items()],
              points=[], courbe=None, coef=r2(coef, 3), base='avec le Groenland' if base_k == 'nh_gl' else 'sans le Groenland')
