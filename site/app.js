@@ -1615,7 +1615,7 @@ const iso7 = (o, z) => { const t = Math.round(o.t), v = o.z0; if (v == null) ret
   if (t >= 1 && (v < 50 || (z != null && v < z - 200))) return { v: null, inc: 1 };
   return { v, inv: z != null && t <= -1 && v >= z + 500 }; };
 const Iso7 = ({ o, z }) => { const r = iso7(o, z);
-  return html`<span class=${'t7z' + (r.inv ? ' t7zi' : '')} style=${C7z(r.v)} title=${r.inc ? 'Iso 0 incertain : les modèles ne s’accordent pas' : r.inv ? 'Inversion : il fait plus doux en altitude qu’ici' : undefined}>${z07(r.v)}${r.inv && html`<small>inversion</small>`}</span>`; };
+  return html`<span class="t7z" style=${C7z(r.v)} title=${r.inc ? 'Iso 0 incertain : les modèles ne s’accordent pas' : undefined}>${z07(r.v)}</span>`; };
 const Tab7 = ({ L, x, nu, z }) => { const hu = L.some(o => o.hu != null);
   return html`<div class=${'t7tab' + (hu ? ' hu' : '')} role="table"><div class="t7r t7hd" role="row"><span>Heure</span><span>Temps</span><span>Temp.</span><span>Pluie</span><span class="t7dk">Vent</span><span class="t7dk">Raf.</span><span class="t7mb">Vent</span><span class="t7hu">Hum.</span><span>Iso 0</span><span>Pression</span></div>
     ${L.map(o => { const n = o.h < nu[0] || o.h >= nu[1]; return html`<div class=${'t7r' + (n ? ' t7nu' : '')} role="row"><span class="t7n">${o.h}${NB}h</span><span class="t7i"><${Ic} n=${JN7(o.im, n)} s=${30} v=${o.gu >= VF}/></span>
@@ -1624,7 +1624,7 @@ const Tab7 = ({ L, x, nu, z }) => { const hu = L.some(o => o.hu != null);
       <span class="t7v t7dk" style=${C7(ech7(ECV, o.w * 1.5))}><span class="nw">${o.a != null && html`<${Fl} a=${o.a}/><small>${dir7(o.a)}</small>`}<b>${o.w}</b></span></span><span class="t7g t7dk" style=${C7(ech7(ECV, o.gu))}><b>${o.gu}</b></span>
       <span class="t7vg t7mb" style=${C7(ech7(ECV, o.gu))}><span class="nw">${o.a != null && html`<${Fl} a=${o.a}/><small>${dir7(o.a)}</small>`}<b>${o.w}</b></span><small class="t7rf">raf. ${o.gu}</small></span>
       <span class="t7h t7hu">${o.hu != null ? o.hu + NB + '%' : '–'}</span><${Iso7} o=${o} z=${z}/><span class="t7m" style=${C7m(o.pm)}>${o.pm == null ? '–' : Math.round(o.pm)}</span></div>`; })}</div>`; };
-const LEG7 = html`<p class="t7leg">Pluie sur le créneau (neige en cm), risque en % quand il est incertain · vent moyen (flèche : vers où il souffle, lettres : d’où il vient) et rafales en km/h · « ress. » : température ressentie · iso 0 : altitude où l’air passe sous 0${NB}°C («${NB}inversion${NB}»${NB}: il gèle ici mais il fait plus doux au-dessus) · pression au niveau de la mer (hPa) · lignes teintées : la nuit</p>`;
+const LEG7 = html`<p class="t7leg">Pluie sur le créneau (neige en cm), risque en % quand il est incertain · vent moyen (flèche : vers où il souffle, lettres : d’où il vient) et rafales en km/h · « ress. » : température ressentie · iso 0 : altitude où l’air passe sous 0${NB}°C · pression au niveau de la mer (hPa) · lignes teintées : la nuit</p>`;
 // jours 8 à 10 que le mélange de modèles ne couvre pas (collecte ancienne ou échéance manquante) : une ligne par jour, tendance seulement (mini, maxi, cumul, écart entre les scénarios de l'ensemble)
 const TendJ = ({ T }) => html`<div class="t7d t7td">${T.map(o => { const t = o.t; return html`<div class="t7jh t7th"><span class="t7jd"><b>${MAJ(o.p.j)} ${o.p.d}</b><small class="t7f"><i style="background:#D9653B"/>tendance</small></span>
   <span class="t7jx">${t ? html`${t.x}${t.sp != null && isFinite(t.sp) && html` <span class="t7sp">· écart entre scénarios ±${NB}${t.sp}°</span>`}` : 'Pas de prévision disponible pour ce jour'}</span>
