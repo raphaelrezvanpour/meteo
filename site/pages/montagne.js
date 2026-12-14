@@ -207,8 +207,8 @@
   const icJ = d => d.rj > 1 ? (d.nei[1] > .5 ? 'neige' : 'pluie2') : M.ico ? M.ico(0, 0, d.c, true) : 'soleil';
   const kDemain = () => paris(Date.now() + 864e5).k;
 
-  // provisoire, pour comparer deux façons d'alléger le haut de la carte : ?mt=a (par défaut) ou ?mt=b
-  const VAR = (() => { try { return new URLSearchParams(location.search).get('mt') === 'b' ? 'b' : 'a'; } catch (e) { return 'a'; } })();
+  // variante A choisie par Raph (14/12) : titre + une ligne + couches compactes (le code de la variante B reste inactif)
+  const VAR = 'a';
   return function Montagne() {
     const mob = useMob(), topR = useRef(null), ficheR = useRef(null), PX = useRef([]),   // PX : positions à l'écran du dernier dessin (choisir une station d'un simple toucher)
       [boite, setBoite] = useState(null), [, setPolice] = useState(0);
