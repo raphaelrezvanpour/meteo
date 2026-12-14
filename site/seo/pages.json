@@ -526,9 +526,10 @@
    "Marées {nom} aujourd’hui",
    "Marées {nom}"
   ],
-  "description": "Marées à {nom} {jour} : pleine mer à {pm} (coefficient {coef}), basse mer à {bm}. Horaires, hauteurs et coefficients des jours suivants.",
+  "description": "Marées à {nom} {jour} : pleine mer à {pm} (coef. {coef}), basse mer à {bm}. Horaires et coefficients des jours suivants.",
   "description_repli": [
-   "Marées à {nom} {jour} : pleine mer à {pm} (coef. {coef}), basse mer à {bm}. Horaires et coefficients des jours suivants.",
+   "Marées à {nom} {jour} : pleine mer à {pm} (coef. {coef}), basse mer à {bm}.",
+   "Marées à {nom} {jour} : pleine mer à {pm}, coefficient {coef}. Horaires et hauteurs des jours suivants.",
    "Horaires des marées à {nom} : pleines et basses mers, hauteurs d’eau et coefficients d’aujourd’hui et des jours suivants."
   ],
   "sans_coef_description": "Marées à {nom} {jour} : pleine mer à {pm}, basse mer à {bm}. Horaires et hauteurs d’eau des jours suivants, à l’heure locale du port.",

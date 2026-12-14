@@ -2359,7 +2359,7 @@ function Fiab({ intro }) {
   useEffect(() => { fetch(FIAB_URL, { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(setP).catch(() => setErr(true)); }, []);
   const H = P && P.horaire || {}, J = P && P.jours || {}, ok = P && [H.t, H.w, J.t].some(q => q && (q.controle || []).some(c => c && c.n > 0));
   const f = P && P.fait ? paris(Date.parse(P.fait)) : null;
-  const c0 = ok && H.t && H.t.controle, ph = c0 ? [[0, 'les 6 premières heures'], [2, 'de 12 à 24 heures'], [4, 'de 36 à 60 heures']].filter(([i]) => c0[i] && c0[i].n > 0).map(([i, t]) => `${fiabNb(c0[i].eam_fixes)}${NB}°C sur ${t}`) : [];
+  const c0 = ok && H.t && H.t.controle, ph = c0 ? [[0, 'sur les 6 premières heures'], [2, 'entre 12 et 24 heures'], [4, 'entre 36 et 60 heures']].filter(([i]) => c0[i] && c0[i].n > 0).map(([i, t]) => `${fiabNb(c0[i].eam_fixes)}${NB}°C ${t}`) : [];
   return html`${intro && html`<p class="jur-lead">${intro}</p>`}
     ${err ? html`<section class="jur-s"><p>Les chiffres n’ont pas pu être chargés. Réessaie dans quelques minutes.</p></section>` : !P ? html`<section class="jur-s"><p class="mu">Chargement des mesures…</p></section>` : !ok ? html`<section class="jur-s"><p>Pas encore assez de mesures pour publier des chiffres.</p></section>` : html`
     ${ph.length > 0 && html`<section class="jur-s"><h2>En bref</h2><p>La température prévue par Embellie s’écarte en moyenne de la mesure de ${ph.join(', de ')}.${f ? ` Calcul du ${f.j} ${f.d} ${f.m} à ${f.h}${NB}h${NB}${P.fait.slice(14, 16)} (heure de Paris).` : ''}</p></section>`}
