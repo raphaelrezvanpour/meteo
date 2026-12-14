@@ -36,6 +36,7 @@ const CHEM = h => { let m; if (!h) return '/';
   if ((m = /^jour-(.+)-([0-6])$/.exec(h))) { const s = slugLieu(m[1]); return s && '/' + s + '/jour-' + m[2]; }
   if ((m = /^jours-(.+)$/.exec(h))) { const s = slugLieu(m[1]); return s && '/' + s + '/10-jours'; }
   if ((m = /^montagne-(.+)$/.exec(h))) return '/montagne/' + encodeURIComponent(m[1]);
+  if ((m = /^marees-([a-z0-9-]+)$/.exec(h))) return '/marees/' + m[1];   // page d'un port
   return /^[a-z0-9-]+$/.test(h) ? '/' + h : null; };
 // adresse d'un lieu : commune (nom-code postal[-INSEE]) ou sommet, col, station (type/nom-département), puis /jour-n ou /10-jours
 const LIEU_RE = /^\/((?:(?:sommet|col|station)\/)?[a-z0-9-]+?(?:-\d{5}(?:-[0-9a-z]{5})?|-(?:\d\d|2a|2b|97\d)))(?:\/(?:jour-([0-6])|(10-jours)))?$/;
@@ -43,6 +44,7 @@ const LIEU_RE = /^\/((?:(?:sommet|col|station)\/)?[a-z0-9-]+?(?:-\d{5}(?:-[0-9a-
 const DEPUIS = p => { let m; try { p = decodeURI(p); } catch {} p = p.replace(/\/+$/, '') || '/'; if (p === '/') return '';
   if ((m = LIEU_RE.exec(p))) { const id = SLUGR.get(m[1]); return !id ? null : m[2] ? `jour-${id}-${m[2]}` : m[3] ? 'jours-' + id : 'ville-' + id; }
   if ((m = /^\/montagne\/([^/]+)$/.exec(p))) return 'montagne-' + m[1];
+  if ((m = /^\/marees\/([a-z0-9-]+)$/.exec(p))) return 'marees-' + m[1];
   return (m = /^\/([a-z0-9-]+)$/.exec(p)) ? m[1] : null; };
 // lien vers une ancre : vraie adresse en mode chemin (complète : avec le <base> du chargeur, « /carte » mènerait vers GitHub), « #… » sinon
 const H = h => { if (!NAVA.chemin) return '#' + h; const c = CHEM(h); if (!c) return '#' + h; const u = location.origin + c; ADRS.set(u, h); return u; };
@@ -92,6 +94,7 @@ const TETE = (h, c) => { const P = SEOP; if (!P) return; const S = P.site || {},
     t = seoRedite(seoTextes(ty ? P['lieu_' + ty] || P.lieu : P.lieu, v, m[2] ? 'jour_' : m[4] ? 'jours10_' : '', max), c.n, v.dep_nom, v.cp || dep); ch = s ? '/' + s : null; }
   else if ((m = /^montagne-(.+)$/.exec(h))) { const st = typeof MG !== 'undefined' && MG && MG.stations ? MG.stations.find(x => x.id === m[1]) : null, n = st ? st.n : NAVA.index && NAVA.index.stations ? NAVA.index.stations[m[1]] : null; if (!n) return;
     t = seoTextes(P.montagne_station, { nom: n, id: m[1], massif: st && st.m, haut: st && st.z && st.z[0] != null ? mil(st.z[0]) : null, bas: st && st.z && st.z[2] != null ? mil(st.z[2]) : null }, '', max); ch = '/montagne/' + m[1]; }
+  else if ((m = /^marees-([a-z0-9-]+)$/.exec(h))) { const v = (window.EMB_MAREES || {})[m[1]]; if (!v || !P.marees_port) return; t = seoTextes(P.marees_port, v, v.coef_ok ? '' : 'sans_coef_', max); ch = '/marees/' + m[1]; }
   else { const p = P.pages[h]; if (!p || p.facultatif) return; t = seoTextes(p, {}, '', max); ch = p.chemin || '/' + h; }
   if (!t || !t.titre) return;
   document.title = t.titre; seoMeta('description', t.description); seoMeta('og:title', t.titre, 1); seoMeta('og:description', t.description, 1); seoMeta('twitter:title', t.titre); seoMeta('twitter:description', t.description);
@@ -1717,6 +1720,7 @@ const SUIVIS = [['Risques et alertes', '#D9472B', [['alerte', 'Alertes pluie', '
   ['Ciel et air', '#7B3FA0', [['aurore', 'Aurores', 'aurores'], ['lune', 'Ciel de nuit', 'ciel'], ['pollen', 'Pollens', 'pollens'], ['sable', 'Sable du Sahara', 'sable']]],
   ['Climat', '#C4561F', [['planete', 'Température de la planète', 'planete']]]];
 const SUIVI_IDS = SUIVIS.flatMap(g => g[2].map(i => i[2]));
+const SUIVI_DE = h => SUIVI_IDS.includes(h) || /^marees-[a-z0-9-]+$/.test(h);   // page de suivi, y compris la page d'un port (/marees/<port>)
 const CHEV = html`<svg class="nd-ch" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const SvItem = ({ k, t, h, c, onClick }) => html`<a class="nd-it" href=${h} onClick=${onClick} aria-current=${'#' + ANCR() === h ? 'page' : undefined}><span class="nd-ic" style=${`background:${c}17;color:${c}`}>${SVG_I(k, 18, c)}</span><span>${t}</span></a>`;
 // menu ordinateur : Prévisions · Cartes ▾ · Suivis ▾ · Montagne · Alertes (au survol, au clic et au clavier)
@@ -1726,7 +1730,7 @@ function NavD({ c, vh = 'ville-' + c.id, base, hash, setL }) {
   useEffect(() => { if (!o) return; const k = e => { if (e.key === 'Escape') { setO(null); const b = ref.current && ref.current.querySelector(`[data-m="${o}"]`); b && b.focus(); } }, d = e => { if (ref.current && !ref.current.contains(e.target)) setO(null); };
     document.addEventListener('keydown', k); document.addEventListener('mousedown', d); return () => { document.removeEventListener('keydown', k); document.removeEventListener('mousedown', d); }; }, [o]);
   const th = useRef(0), en = k => () => { clearTimeout(tm.current); if (o !== k) th.current = Date.now(); setO(k); }, lv = () => { clearTimeout(tm.current); tm.current = setTimeout(() => setO(null), 200); }, ferme = () => setO(null);
-  const suivi = SUIVI_IDS.includes(hash) && hash !== 'alertes', cur = v => v ? 'page' : undefined;
+  const suivi = SUIVI_DE(hash) && hash !== 'alertes', cur = v => v ? 'page' : undefined;
   const fo = e => { if (!e.currentTarget.contains(e.relatedTarget)) setO(null); };
   const bt = (k, t, on) => html`<button type="button" class="nd-b" data-m=${k} aria-expanded=${o === k} aria-haspopup="true" aria-controls=${'nd-' + k} aria-current=${cur(on)} onClick=${() => setO(o === k && Date.now() - th.current > 600 ? null : k)}>${t}${CHEV}</button>`;
   return html`<nav class="nav navd" aria-label="Rubriques" ref=${ref}>
@@ -1879,7 +1883,7 @@ function MenuM({ c }) { const [o, set] = useState(false);
     ${o && html`<nav class="vm-md" aria-label="Menu" role="dialog" aria-modal="true"><div class="vm-mh"><b>Menu</b><button type="button" class="vm-mx" aria-label="Fermer le menu" onClick=${f} ref=${el => el && setTimeout(() => el.focus(), 0)}>✕</button></div>
       <div class="vm-mr">${[['#ville-' + c.id, 'Prévisions'], ['#jours-' + c.id, '10 jours'], ['#montagne', 'Montagne']].map(([h, t]) => html`<a href=${h} onClick=${f}>${t}</a>`)}</div>
       ${noelSaison() && html`<div class="vm-mg"><p style="color:#5B8DC9">En ce moment</p><${SvItem} k="sapin" t=${noelCle() === 'noel' ? 'Neige à Noël' : 'Neige au Nouvel An'} h="#noel" c="#5B8DC9" onClick=${f}/></div>`}
-      ${[['Cartes météo', '#2563C9', CARTES_M.map(([k, t, h]) => [k, t, h.slice(1)])], ...SUIVIS].map(([g, col, its]) => html`<div class="vm-mg"><p style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${f}/>`)}</div>`)}<div class="vm-ml">${LEGAL.map(([id, t]) => html`<a href=${'#' + id} onClick=${f} aria-current=${ANCR() === id ? 'page' : undefined}>${t}</a>`)}</div></nav>`}</div>`; }
+      ${[['Cartes météo', '#2563C9', CARTES_M.map(([k, t, h]) => [k, t, h.slice(1)])], ...SUIVIS].map(([g, col, its]) => html`<div class="vm-mg"><p style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${f}/>`)}</div>`)}<div class="vm-ml">${[...CONF, ...LEGAL].map(([id, t]) => html`<a href=${'#' + id} onClick=${f} aria-current=${ANCR() === id ? 'page' : undefined}>${t}</a>`)}</div></nav>`}</div>`; }
 /* ---------- autour du lieu (référencement et navigation, en bas des pages ville) : fil d'Ariane Accueil › département › lieu, communes voisines
    (les 12 plus proches, toutes limites de département confondues), sommets, cols et stations proches, page du département (/departement/<nom>-<code>).
    Données : seo/lieux/<préfixe du code postal>.json et p-<dép>.json, les mêmes petits fichiers que le serveur, chargés quand le bloc approche de l'écran ;
@@ -2152,6 +2156,9 @@ const EMB = { friseM, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MA
   // nuages vus par satellite au point, image de moins de 60 min (même échelle que satCorr) : { t, c (0-1) } ou null (page Ciel de nuit, heure en cours)
   nuagesObs: (la, lo) => { const S = SATG, ag = S ? Date.now() - S.t : -1e9; if (!S || !(ag < 36e5 && ag > -6e5)) return null; const o = satAt(la, lo); if (!o) return null; const bas = S.gok ? Math.min(o.b, o.r) : null; return { t: S.t, c: bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1) }; },
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f,
+  // marées : le port choisi devient l'adresse de la page (/marees/<port>), sans nouvel élément d'historique ni retour en haut de page
+  port: id => { NAVA.surPlace = true; go(id ? 'marees-' + id : 'marees', true); },
+  tete: h => { if (ANCR() === h) TETE(h, {}); },   // balises du référencement d'une page dont les textes dépendent de ses données (port des marées)
   // page Montagne et ski (site/pages/montagne.js) : prévisions des stations suivies (montagne.json), bulletins d'avalanche (bra.json), mer de nuages
   mont: { chargeMG, chargeBRA, MG: () => MG, BRA: () => BRA, BRAF: () => BRAF, massifDe, merJours, merSvg, merQuand, merTitre, merZ, AvListe, Av, AVN, AVC, AvRisque, m100, MFAV, Ic, ico, dkm, nz, mem, keep, go },
   alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, alrEmail: () => mem('alertes-email', null) };
@@ -2202,11 +2209,14 @@ function Cookies() {
     <div class="ck-c"><p id="ck-d">${CK_TXT}</p>${etat}${CK_V === 'C' && plus}</div>${btn}${CK_V !== 'C' && plus}</section>`;
 }
 /* ---------- pied de page et pages légales (mentions légales, sources et crédits, confidentialité) ---------- */
-const CONTACT = 'raphael@encelademediagroup.com';   // adresse de contact d'Embellie : à changer ici seulement
+const CONTACT = 'contact@embelliemeteo.com';   // adresse de contact d'Embellie : à changer ici seulement (et dans seo/pages.json, pages Contact et Qui fait Embellie)
 const SIEGE = 'Happy Tribe, 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France';
+const TEL_ED = ['07 68 17 10 35', 'tel:+33768171035'];   // téléphone de l'éditeur (obligatoire, LCEN art. 1-1), donné par Raph ; affiché seulement dans les mentions légales
 const LOGO_E = html`<svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="currentColor" stroke-width="2.400"/></svg>`;
 const LEGAL = [['mentions', 'Mentions légales'], ['sources', 'Sources et crédits'], ['confidentialite', 'Confidentialité et cookies']];
-const LEGAL_IDS = LEGAL.map(x => x[0]);
+// pages de confiance : texte dans seo/pages.json (« corps », le même que lit le serveur pour le texte sans JavaScript), sauf Fiabilité (chiffres mesurés, voir Fiab)
+const CONF = [['a-propos', 'Qui fait Embellie'], ['methode', 'Méthode'], ['fiabilite', 'Fiabilité'], ['contact', 'Contact']];
+const LEGAL_IDS = [...CONF, ...LEGAL].map(x => x[0]);
 const LK = (h, t) => html`<a href=${h} target="_blank" rel="noopener">${t}</a>`;
 // crédits obligatoires (Météo-France, ECMWF, EUMETSAT, EOX) : une ligne discrète, visible sur chaque page qui a un pied
 const CREDITS = () => html`Prévisions Météo-France (Licence Ouverte) et CEPMMT/ECMWF (CC BY 4.0) · Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()} · Fond Sentinel-2 cloudless 2016 par EOX (CC BY 4.0), Terrain Tiles, NASA · <a href="#sources">Sources et crédits</a>`;
@@ -2215,6 +2225,7 @@ function Pied({ c, vh = 'ville-' + c.id }) {
   return html`<footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#' + vh} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de chez toi, du village au sommet.</p><${PiedNoel}/></div>
     ${col('Embellie', [['#' + vh, 'Prévisions'], ['#jours-' + c.id, '10 jours'], ['#carte', 'Carte'], ['#modeles', 'Cartes des modèles'], ['#montagne', 'Montagne et ski']])}
     ${col('Suivis', [['#alertes', 'Alertes pluie'], ['#tempete', 'Tempêtes'], ['#crues', 'Crues et rivières'], ['#oceans', 'Température des océans'], ['#ciel', 'Ciel de nuit']], 'pd-sv')}
+    ${col('À propos', CONF.map(([k, t]) => ['#' + k, t]))}
     ${col('Légal', LEGAL.map(([k, t]) => ['#' + k, t]), '', html`<${CkLien} cls="pd-ck"/>`)}</div>
     ${ANC && html`<p class="pd-anc">Ces prévisions datent du ${paris(Date.parse(D.run)).j} ${paris(Date.parse(D.run)).d} ${paris(Date.parse(D.run)).m} à ${paris(Date.parse(D.run)).h}${NB}h : la mise à jour a du retard.</p>`}
     <p class="pd-cr">${CREDITS()}</p>
@@ -2292,8 +2303,9 @@ const MAIL = html`<a href=${'mailto:' + CONTACT}>${CONTACT}</a>`;
 const JUR = {
   mentions: () => [
     ['Éditeur', ['Conformément aux articles 6-III et 19 de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l’économie numérique, Embellie (embelliemeteo.com, ainsi que raphaelrezvanpour.github.io/meteo et embellie.lovable.app) est édité par :',
-      'Happy Tribe, siège social : 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France. SIREN : 827 959 115. TVA intracommunautaire : FR06827959115.', 'Directeur de la publication : Raphaël Rezvanpour.']],
-    ['Contact', [html`Par e-mail : ${MAIL}, ou par courrier à l’adresse du siège (${SIEGE}).`, html`Pour signaler un contenu ou une activité illicite : la même adresse e-mail, ou un courrier recommandé avec accusé de réception à l’adresse du siège.`]],
+      'Happy Tribe, société par actions simplifiée (SAS) au capital de 79 000 €, immatriculée au registre du commerce et des sociétés (RCS) de Grenoble sous le numéro 827 959 115. Siège social : 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France. TVA intracommunautaire : FR06827959115.',
+      html`Téléphone : <a href=${TEL_ED[1]}>${TEL_ED[0]}</a>. E-mail : ${MAIL}.`, 'Directeur de la publication : Raphaël Rezvanpour.']],
+    ['Contact', [html`Par e-mail : ${MAIL}, ou par courrier à l’adresse du siège (${SIEGE}). Voir aussi la page <a href="#contact">Contact</a>.`, html`Pour signaler un contenu ou une activité illicite : la même adresse e-mail, ou un courrier recommandé avec accusé de réception à l’adresse du siège.`]],
     ['Hébergement', ['Le site est servi par GitHub Pages, service de GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis (github.com).',
       'Il est aussi servi aux adresses embelliemeteo.com et embellie.lovable.app par Lovable Labs Incorporated, 1 Lincoln St, Boston, MA 02111, États-Unis (lovable.dev). Représentant dans l’Union européenne : Lovable Labs AB, Regeringsgatan 25, 111 53 Stockholm, Suède.']],
     ['Prévisions et responsabilité', [html`Les prévisions d’Embellie sont calculées automatiquement à partir des données publiques de Météo-France et d’autres services météorologiques (voir <a href="#sources">Sources et crédits</a>). Elles sont données à titre indicatif et peuvent se tromper. En cas de phénomène dangereux, seules font foi la <a href="https://vigilance.meteofrance.fr" target="_blank" rel="noopener">vigilance de Météo-France</a> et les consignes des autorités.`,
@@ -2364,22 +2376,63 @@ const JUR = {
     ['Ta position', ['À ta première visite seulement, pour te proposer la grande ville la plus proche, ton navigateur demande au service GeoJS (geojs.io) une position approximative déduite de ton adresse IP, avec le nom de ton fournisseur d’accès. Ce nom sert seulement à savoir si tu es sur un réseau mobile : l’adresse IP y est souvent loin de toi, alors aucune ville n’est devinée et le site te demande où tu veux la météo. Si ton navigateur indique déjà une connexion mobile, GeoJS n’est pas appelé. Seule la ville retenue est gardée, sur ton appareil.',
       'Le bouton « Utiliser ma position » (ou « Me localiser ») utilise la position de ton appareil, seulement si tu le touches et que tu l’autorises. Si tu l’as déjà autorisée, Embellie s’en sert à chaque visite pour ouvrir ta commune, sans te redemander ; tu peux retirer cette autorisation à tout moment dans les réglages de ton navigateur. Elle sert, dans ton navigateur, à trouver la commune la plus proche ; elle n’est ni envoyée à Embellie, ni à Meta, ni conservée.']],
     ['Services contactés par ton navigateur', ['Comme pour toute page web, ces services reçoivent ton adresse IP pour te servir leurs fichiers :',
-      '• les hébergeurs du site, GitHub Pages (GitHub, Inc.) et Lovable (Lovable Labs), qui peuvent garder des journaux techniques ;',
+      '• les hébergeurs du site, GitHub Pages (GitHub, Inc.) et Lovable (Lovable Labs), qui peuvent garder des journaux techniques ; sur la page Fiabilité, les chiffres sont aussi lus chez GitHub (raw.githubusercontent.com) ;',
       '• Google Fonts (Google), pour les polices de caractères ;', '• Unsplash, pour les photos ;', '• GeoJS, pour la position approximative de la première visite ;',
-      '• Meta (connect.facebook.net et facebook.com), seulement sur embelliemeteo.com, dès ton arrivée, sauf si tu as refusé le traceur.']],
+      '• Meta (connect.facebook.net et facebook.com), seulement sur embelliemeteo.com, dès ton arrivée, sauf si tu as refusé le traceur ;',
+      '• Google Analytics (googletagmanager.com et google-analytics.com), seulement sur embelliemeteo.com, dès ton arrivée (voir plus haut).']],
     ['Tes droits', [html`Responsable : Happy Tribe (voir les <a href="#mentions">mentions légales</a>). Pour toute question sur tes données ou pour exercer tes droits : ${MAIL}, ou par courrier à l’adresse du siège. Pour les données reçues par Meta, tu peux aussi t’adresser à Meta (${LK('https://www.facebook.com/privacy/policy/', 'facebook.com/privacy')}). Tu peux adresser une réclamation à la CNIL (${LK('https://www.cnil.fr', 'cnil.fr')}).`]]]
 };
-const JUR_MAJ = { confidentialite: '14 décembre 2026' };
+const JUR_MAJ = { confidentialite: '14 décembre 2026', mentions: '14 décembre 2026', 'a-propos': '14 décembre 2026', methode: '14 décembre 2026', contact: '14 décembre 2026' };
+// texte des pages de confiance (seo/pages.json, « corps ») : **gras**, [texte](/page | https://… | mailto:…), « • » en tête = élément de liste (même règle que le serveur)
+const jurMd = s => { if (typeof s !== 'string') return s; const out = [], re = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g; let i = 0, m;
+  while ((m = re.exec(s))) { if (m.index > i) out.push(s.slice(i, m.index)); const h = m[3];
+    out.push(m[1] != null ? html`<b>${m[1]}</b>` : /^https?:/.test(h) ? LK(h, m[2]) : /^mailto:/.test(h) ? html`<a href=${h}>${m[2]}</a>` : html`<a href=${'#' + h.replace(/^\//, '')}>${m[2]}</a>`); i = re.lastIndex; }
+  if (i < s.length) out.push(s.slice(i)); return out.length === 1 ? out[0] : out; };
+const jurCorps = c => (c || []).map(([t, p]) => [t, (p || []).map(x => typeof x === 'string' && x.startsWith('• ') ? ['•', jurMd(x.slice(2))] : jurMd(x))]);
+/* page Fiabilité : erreurs mesurées du mélange d'Embellie et de chaque modèle contre les relevés des stations de Météo-France (outils/poids.py, à chaque passage ;
+   fichier biais/poids.json de la branche historique). Seulement ces chiffres : rien n'est affiché sans mesure. Le serveur (embellie, confiance.server.ts) fait le même tableau. */
+const FIAB_URL = 'https://raw.githubusercontent.com/raphaelrezvanpour/meteo/historique/biais/poids.json';
+const FIAB_MOD = { aro: 'AROME', arp: 'ARPEGE', icon: 'ICON-EU', ifs: 'IFS', gfs: 'GFS' };
+const fiabEch = (partie, [a, b]) => partie === 'jours' ? (a === 0 ? `jusqu’à ${b / 24} jours` : `${a / 24} à ${b / 24} jours`) : `${a} à ${b}${NB}h`;
+const fiabNb = (v, d = 2) => v == null || !isFinite(v) ? '—' : fr(Number(v).toFixed(d));
+const fiabMil = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, NB);
+function FiabT({ q, partie, unite, titre, note }) {
+  if (!q || !(q.controle || []).some(c => c && c.n > 0)) return null;
+  const mods = q.modeles || [], L = (q.echeances || []).map((e, i) => [e, q.controle[i]]), jmax = Math.max(...L.map(([, c]) => (c && c.jours) || 0)), pmax = Math.max(...L.map(([, c]) => (c && c.points) || 0));
+  return html`<section class="jur-s"><h2>${titre}</h2>${note && html`<p>${note}</p>`}<div class="fi-w"><table class="fi-t"><thead><tr><th scope="col">Délai de prévision</th><th scope="col" class="fi-e">Embellie</th>${mods.map(m => html`<th scope="col">${FIAB_MOD[m] || m}</th>`)}<th scope="col">Comparaisons</th></tr></thead>
+    <tbody>${L.map(([e, c]) => c && c.n > 0 ? html`<tr><th scope="row">${fiabEch(partie, e)}</th><td class="fi-e">${fiabNb(c.eam_fixes)}${NB}${unite}</td>${mods.map(m => html`<td>${fiabNb((c.eam_modeles || {})[m])}</td>`)}<td>${fiabMil(c.n)}<small>${c.jours}${NB}j · ${c.points}${NB}lieux</small></td></tr>`
+      : html`<tr class="fi-0"><th scope="row">${fiabEch(partie, e)}</th><td colspan=${mods.length + 2}>pas encore de mesure</td></tr>`)}</tbody></table></div>
+    <p class="fi-n">Erreur moyenne, sans tenir compte du sens (en ${unite}), sur ${jmax} jour${jmax > 1 ? 's' : ''} au plus et ${pmax} lieux. « Embellie » : le mélange des modèles avec ses parts de départ.</p></section>`;
+}
+function Fiab({ intro }) {
+  const [P, setP] = useState(null), [err, setErr] = useState(false);
+  useEffect(() => { fetch(FIAB_URL, { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(setP).catch(() => setErr(true)); }, []);
+  const H = P && P.horaire || {}, J = P && P.jours || {}, ok = P && [H.t, H.w, J.t].some(q => q && (q.controle || []).some(c => c && c.n > 0));
+  const f = P && P.fait ? paris(Date.parse(P.fait)) : null;
+  const c0 = ok && H.t && H.t.controle, ph = c0 ? [[0, 'sur les 6 premières heures'], [2, 'entre 12 et 24 heures'], [4, 'entre 36 et 60 heures']].filter(([i]) => c0[i] && c0[i].n > 0).map(([i, t]) => `${fiabNb(c0[i].eam_fixes)}${NB}°C ${t}`) : [];
+  return html`${intro && html`<p class="jur-lead">${intro}</p>`}
+    ${err ? html`<section class="jur-s"><p>Les chiffres n’ont pas pu être chargés. Réessaie dans quelques minutes.</p></section>` : !P ? html`<section class="jur-s"><p class="mu">Chargement des mesures…</p></section>` : !ok ? html`<section class="jur-s"><p>Pas encore assez de mesures pour publier des chiffres.</p></section>` : html`
+    ${ph.length > 0 && html`<section class="jur-s"><h2>En bref</h2><p>La température prévue par Embellie s’écarte en moyenne de la mesure de ${ph.join(', de ')}.${f ? ` Calcul du ${f.j} ${f.d} ${f.m} à ${f.h}${NB}h${NB}${P.fait.slice(14, 16)} (heure de Paris).` : ''}</p></section>`}
+    <${FiabT} q=${H.t} partie="horaire" unite="°C" titre="Température, heure par heure (2 premiers jours)" note="Mélange d’AROME, ARPEGE et ICON-EU, comparé heure par heure aux mesures."/>
+    <${FiabT} q=${J.t} partie="jours" unite="°C" titre="Température, jours suivants" note="Mélange d’IFS, ARPEGE, ICON-EU et GFS, comparé aux mesures aux heures prévues."/>
+    <${FiabT} q=${H.w} partie="horaire" unite="km/h" titre="Vent moyen, heure par heure" note="Vitesse du vent moyen à 10 m, comparée aux mesures des stations qui la mesurent."/>`}
+    ${jurCorps([['Comment c’est mesuré', ['Chaque prévision d’Embellie est archivée. Quand l’heure prévue est passée, elle est comparée à la mesure de la station de Météo-France la plus proche (à moins de 15 km et 150 m d’altitude d’écart pour une ville), ou à celle de l’une des quelque 200 stations suivies, après avoir ramené la prévision à l’altitude de la station.', 'L’erreur moyenne est la moyenne des écarts, sans tenir compte du sens : 1 °C veut dire que la prévision se trompe en moyenne d’un degré, trop chaud ou trop froid. Les colonnes AROME, ARPEGE, ICON-EU, IFS et GFS donnent l’erreur de chaque modèle seul, sur les mêmes cas.']],
+      ['Ce que ces chiffres ne disent pas encore', ['L’archive a commencé le 10 décembre 2026 : les chiffres portent sur peu de jours et changeront au fil des semaines.', 'Ils mesurent le mélange de modèles avec ses parts de départ, avant la correction de l’erreur habituelle et le recalage sur les relevés, qui s’ajoutent ensuite à la prévision affichée (voir la [méthode](/methode)) : l’effet de ces corrections n’est pas encore mesuré ici. La pluie n’est pas encore évaluée.']]]).map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}`;
+}
 function Legal({ k }) {
   useCk();
-  const [, t] = LEGAL.find(x => x[0] === k);
-  return html`<main class="jur"><div class="jur-in"><nav class="jur-t" aria-label="Informations légales">${LEGAL.map(([id, x]) => html`<a href=${'#' + id} aria-current=${id === k ? 'page' : undefined}>${x}</a>`)}</nav>
+  const [lent, setLent] = useState(false); useEffect(() => { const t = setTimeout(() => setLent(true), 4000); return () => clearTimeout(t); }, [k]);
+  const TOUT = [...CONF, ...LEGAL], [, t0] = TOUT.find(x => x[0] === k), conf = CONF.some(x => x[0] === k), sp = conf && SEOP && SEOP.pages ? SEOP.pages[k] : null, t = (sp && sp.h1) || t0;
+  const corps = !conf ? JUR[k]().map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`) : k === 'fiabilite' ? html`<${Fiab} intro=${sp && sp.intro}/>`
+    : sp ? html`${sp.intro && html`<p class="jur-lead">${sp.intro}</p>`}${jurCorps(sp.corps).map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}`
+    : html`<section class="jur-s"><p class="mu">${lent ? html`Cette page n’a pas pu être chargée. Pour nous écrire : ${MAIL}.` : 'Chargement…'}</p></section>`;
+  return html`<main class="jur"><div class="jur-in"><nav class="jur-t" aria-label="À propos d’Embellie et informations légales">${TOUT.map(([id, x]) => html`<a href=${'#' + id} aria-current=${id === k ? 'page' : undefined}>${x}</a>`)}</nav>
     <h1>${t}</h1>${k === 'sources' && html`<p class="jur-cr">Prévisions Météo-France (Licence Ouverte Etalab 2.0) et CEPMMT/ECMWF (CC BY 4.0). Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()}.</p>`}
-    ${JUR[k]().map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}<p class="jur-maj">Dernière mise à jour : ${JUR_MAJ[k] || '13 décembre 2026'}.</p></div></main>`;
+    ${corps}${k !== 'fiabilite' && html`<p class="jur-maj">Dernière mise à jour : ${JUR_MAJ[k] || '13 décembre 2026'}.</p>`}</div></main>`;
 }
 function App() {
   const [hash, setHash] = useState(ANCR()), [cid, setCid] = useState(() => mem('ville', 'paris')), [cho, setCho] = useState(CHO0), [acc, setAcc] = useState(ACC0), touche = useRef(false), [gm, setGm] = useState({}), [, bump] = useState(0), [t, setT] = useState(TNOW), [L, setL0] = useState(() => (c => LAY.some(l => l[0] === c) ? c : 'ciel')(mem('couche', 'ciel'))), setL = v => { keep('couche', v); setL0(v); }, [favs, setF] = useState(() => mem('suivies', [])), [mode, setMode] = useState(() => ({ neige: 'neige', tempete: 'tempete' })[QS.get('demo')] || 'pluie');   // accueil un jour de neige ou de tempête : ?demo=neige, ?demo=tempete (tests)
-  useEffect(() => { const f = () => { setHash(ANCR()); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => { setHash(ANCR()); if (NAVA.surPlace) NAVA.surPlace = false; else scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const mob = useMob(), mj = /^jour-(.+)-([0-6])$/.exec(hash), mjo = /^jours-(.+)$/.exec(hash), mv = /^ville-(.+)$/.exec(hash), c = V.find(v => v.id === (mj ? mj[1] : mjo ? mjo[1] : mv ? mv[1] : cid)) || V[0];
   useEffect(() => { setCid(c.id); if (!acc || mv || mj || mjo) keep('ville', c.id); }, [c.id, acc]);
   // adresse propre (/grenoble-38000…) et balises du référencement à jour : à chaque navigation, et quand l'index des adresses ou pages.json arrivent
@@ -2411,9 +2464,9 @@ function App() {
       e => setGm({ msg: e && e.code === 1 ? `Position refusée. Cherche ta ville ${ou()}.` : `Position non disponible. Cherche ta ville ${ou()}.` }), { timeout: 12000, maximumAge: 6e5 }); };
   const geo = { aff: !cho && !URL0, loc, ...gm };
   const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes', 'oceans', 'banquise', ...LEGAL_IDS].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
-  const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? (pageExt('montagne') ? html`<${pageExt('montagne')} key="montagne"/>` : html`<${MontAccueil} c=${c}/>`) : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
+  const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? (pageExt('montagne') ? html`<${pageExt('montagne')} key="montagne"/>` : html`<${MontAccueil} c=${c}/>`) : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : /^marees-[a-z0-9-]+$/.test(hash) && pageExt('marees') ? html`<${pageExt('marees')} key="marees" port=${hash.slice(7)}/>` : hash === 'marees' && pageExt('marees') ? html`<${pageExt('marees')} key="marees"/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
   const PN = usePromoNoel({ c, ville: !acc || !!mv || !!mj || !!mjo, hash });
-  return html`${PN && html`<${NoelBandeau} P=${PN}/>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_IDS.includes(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
+  return html`${PN && html`<${NoelBandeau} P=${PN}/>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${NAV.map(n => html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? base === n[0] || (n[0] === 'carte' && hash === 'modeles') : (!base || base === 'jour') && !SUIVI_DE(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c}/></header>${page}
   ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/>`;
 }
 const app = document.getElementById('app');
