@@ -358,20 +358,25 @@
     const y0 = Math.max(0, ...top.map(b => b[3])) + 10, x1 = Math.min(r.width, ...cote.map(b => b[0])) - 14, yb = Math.min(r.height, ...bas.map(b => b[1]), sui && sui[1] < r.height ? sui[1] : r.height) - 10;
     const y1 = mob ? Math.min(yb, ...ou.map(b => b[1] - 10)) : yb;
     const obs = mob ? [] : [...top.map(b => [b[1] - 4, b[2] + 14, b[3] + 8]), ...(ou.length ? [[Math.min(...ou.map(b => b[1])) - 8, Math.max(...ou.map(b => b[2])) + 14, Math.max(...ou.map(b => b[3])) + 8]] : [])];
-    return { y0: Math.round(y0), x1: Math.round(x1), y1: Math.round(y1), obs: obs.map(o => o.map(Math.round)) }; };
+    const yo = ou.length ? Math.min(...ou.map(b => b[1])) : yb + 10;   // haut de la rangée d'outils
+    return { y0: Math.round(y0), x1: Math.round(x1), y1: Math.round(y1), yo: Math.round(yo), obs: obs.map(o => o.map(Math.round)) }; };
   // profil de la côte ouest de l'image de France du calcul (cadre -5,4 ; 41,2 ; 9,8 ; 51,25) : pour 40 bandes horizontales, de haut en bas, abscisse (0 à 1) de la première terre
   // en partant de la gauche (1 : pas de terre). Sert à glisser la carte contre le titre et les outils, posés sur la mer (Manche, golfe de Gascogne), sans jamais cacher de terre
   const BB0 = [-5.4, 41.2, 9.8, 51.25], COTE = [.49, .459, .458, .456, .438, .231, .227, .233, .247, .119, .04, .019, .044, .061, .124, .14, .203, .203, .197, .238, .252, .263, .271, .277, .276, .272, .271, .269, .266, .26, .25, .236, .258, .291, .35, .478, .919, .92, .932, .951];
-  // la plus grande France possible dans la place libre : ordinateur, de 12 px sous l'en-tête jusqu'au bandeau, à gauche de la fiche, sans terre sous le titre ni sous les outils ;
-  // téléphone, entre le titre et le ruban. Renvoie { wi, hi, li, top } (taille et position de l'image) ou null
-  const placeFr = (L, ratio, mob, cote) => { const n = COTE.length, x0 = 10, x1 = L.x1, ymin = mob || !cote ? L.y0 : 12, ymax = L.y1, obs = mob || !cote ? [] : L.obs;
-    for (let wi = Math.floor(Math.min(x1 - x0, (ymax - ymin) / ratio)); wi >= 120; wi -= 3) { const hi = wi * ratio; let best = null;
-      for (let t = ymin; t + hi <= ymax + .5; t += 3) { let lm = x0;
-        for (const [ya, xr, yb] of obs) { const i0 = Math.max(0, Math.floor((ya - t) / hi * n)), i1 = Math.min(n - 1, Math.floor((yb - t) / hi * n)); for (let i = i0; i <= i1; i++) lm = Math.max(lm, xr - COTE[i] * wi); }
-        if (lm + wi > x1) continue;
-        const li = Math.max(lm, (x0 + x1 - wi) / 2), sc = Math.abs(li + wi / 2 - (x0 + x1) / 2) + Math.abs(t + hi / 2 - (ymin + ymax) / 2) * .5;
-        if (!best || sc < best.sc) best = { wi: Math.round(wi), hi: Math.round(hi), li: Math.round(li), top: Math.round(t), sc }; }
-      if (best) return best; }
+  // place de la France (retour de Raph, 15/12 : « mieux centrer verticalement ») : on centre le continent (du Nord, 0,015, aux Pyrénées, 0,886 de la hauteur de l'image),
+  // que l'œil regarde ; la Corse, en bas à droite, loin des outils, peut descendre plus bas (jusqu'au bandeau, 0,983).
+  // ordinateur : entre le haut du cadre abaissé de 20 px (assombri sous le titre) et la rangée d'outils du bas, marges haute et basse égales, la plus grande taille qui,
+  //   à cette place, ne met aucune terre sous le titre ni sous les outils (profil COTE) ; téléphone : entre le bas du titre et le haut du ruban et des outils.
+  // Renvoie { wi, hi, li, top } (taille et position de l'image) ou null
+  const FR_H = .015, FR_B = .886, FR_CO = .983;
+  const placeFr = (L, ratio, mob, cote) => { const n = COTE.length, x0 = 10, x1 = L.x1, d = mob || !cote, obs = d ? [] : L.obs;
+    const ya = d ? L.y0 : 20, yb = d ? L.y1 : Math.min(L.y1, L.yo - 10), marge = d ? 4 : 14;
+    for (let wi = Math.floor(x1 - x0); wi >= 120; wi -= 2) { const hi = wi * ratio, t = Math.min((ya + yb - (FR_H + FR_B) * hi) / 2, L.y1 - FR_CO * hi);   // la Corse reste au-dessus du bandeau
+      if (t + FR_B * hi > yb - marge || t + FR_H * hi < (d ? ya : 6)) continue;
+      let lm = x0;
+      for (const [oa, xr, ob] of obs) { const i0 = Math.max(0, Math.floor((oa - t) / hi * n)), i1 = Math.min(n - 1, Math.floor((ob - t) / hi * n)); for (let i = i0; i <= i1; i++) lm = Math.max(lm, xr - COTE[i] * wi); }
+      if (lm + wi > x1) continue;
+      return { wi: Math.round(wi), hi: Math.round(hi), li: Math.round(Math.max(lm, (x0 + x1 - wi) / 2)), top: Math.round(t) }; }
     return null; };
 
   return function Crues() {
