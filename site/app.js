@@ -1831,6 +1831,8 @@ const EMP = t => String(t).split(/<em>(.*?)<\/em>/).map((x, i) => i % 2 ? html`<
 const EMB = { html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris, useMob, StTog, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvAnnee, SvCourbe, SvLecture, SvPlein, useW, useLecture, Bulle, ticks, sansChevauchement, svJour, SV_26, SV_HL, stJourAns, stOrd, bqDate, EMP,
   charge: nom => chargeSuivi(nom, true),   // relu à l'ouverture de la page, et partagé avec les nouvelles de l'accueil et de la page ville
   ville: () => { const id = mem('ville', ''), v = id && V.find(x => x.id === id); return v && v.la != null ? { id: v.id, nom: v.n, la: v.la, lo: v.lo } : null; },   // ville courante du site (feux : « près de chez toi »), null sans ville
+  // nuages vus par satellite au point, image de moins de 60 min (même échelle que satCorr) : { t, c (0-1) } ou null (page Ciel de nuit, heure en cours)
+  nuagesObs: (la, lo) => { const S = SATG, ag = S ? Date.now() - S.t : -1e9; if (!S || !(ag < 36e5 && ag > -6e5)) return null; const o = satAt(la, lo); if (!o) return null; const bas = S.gok ? Math.min(o.b, o.r) : null; return { t: S.t, c: bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1) }; },
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f };
 const EMBP = {}; const pageExt = h => { const f = (window.EMB_PAGES || {})[h]; if (typeof f !== 'function') return null; try { return EMBP[h] || (EMBP[h] = f(EMB)); } catch (e) { console.warn('page', h, e); return null; } };
 /* ---------- bandeau cookies (choix de Raph, comme sur Bande de rêveurs : traceur actif dès l'arrivée, refus possible) ----------
