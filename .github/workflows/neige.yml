@@ -1,34 +1,46 @@
 name: Neige
-# Une fois par jour : enneigement de l'hémisphère Nord (NOAA/NSIDC IMS 24 km + Rutgers Global Snow Lab), cartes et textes → branche neige (sans historique).
+# Une fois par jour : enneigement des hémisphères Nord (NOAA/NSIDC IMS 24 km + Rutgers Global Snow Lab) et Sud (NOAA GMASI 2 km),
+# hauteurs de neige mesurées en montagne (SLF en Suisse, Environnement Canada au Québec, Météo-France), cartes et textes → branche neige (sans historique).
 # Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 20 h.
+# Essai sans toucher au site : lancé depuis une autre branche que main (gh workflow run neige.yml --ref <branche> -f code=<branche du code>),
+# le calcul prend le code de « code » et publie sur la branche essai-neige-<branche>, jamais sur « neige ».
 on:
   workflow_dispatch:
+    inputs:
+      code:
+        description: 'Branche du code (outils/neige.py) pour un essai lancé hors de main ; depuis main, toujours essai'
+        default: 'essai'
   schedule:
     - cron: '47 11 * * *'
     - cron: '47 17 * * *'
 permissions:
   contents: write
 concurrency:
-  group: neige
+  group: neige-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   neige:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      CIBLE: ${{ github.ref_name == 'main' && 'neige' || format('essai-neige-{0}', github.ref_name) }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: essai }
+        with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'essai' }}" }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy scipy pillow requests global-land-mask
+      # h5py : lecture des fichiers NetCDF4 de GMASI (hémisphère Sud) ; neige.py s'en passe s'il manque
+      - run: pip install -q numpy scipy pillow requests global-land-mask h5py
       - name: Reprendre la branche neige (cache, séries, masques récents)
         run: |
-          mkdir -p sortie_neige && (git fetch -q --depth 1 origin neige && git archive FETCH_HEAD | tar -x -C sortie_neige) || echo "première fois, pas encore de branche neige"
+          # essai : on repart de sa propre branche essai-neige-<branche> si elle existe, sinon de neige
+          B=neige; [ "$CIBLE" != neige ] && git ls-remote --exit-code -q origin "$CIBLE" >/dev/null && B="$CIBLE"
+          mkdir -p sortie_neige && (git fetch -q --depth 1 origin "$B" && git archive FETCH_HEAD | tar -x -C sortie_neige) || echo "première fois, pas encore de branche $B"
       - run: python outils/neige.py 2>&1 | tee journal_neige.txt; exit ${PIPESTATUS[0]}
         shell: bash
-      - name: Publier sur la branche neige
+      - name: Publier sur la branche neige (ou essai-neige-<branche> pour un essai)
         run: |
           cp journal_neige.txt sortie_neige/journal.txt
-          cd sortie_neige && git init -q -b neige && git add -A
+          cd sortie_neige && git init -q -b "$CIBLE" && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Neige $(date -u +%FT%H:%MZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" neige:neige
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$CIBLE:$CIBLE"
