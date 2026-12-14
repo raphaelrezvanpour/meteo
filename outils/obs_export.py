@@ -1,5 +1,5 @@
 """Dernier relevé de température de chaque station Météo-France -> sortie/obs.json (page d'essai).
-Format : {"t": iso du relevé le plus récent, "s": [[nom, lat, lon, alt, t °C, iso du relevé, (visibilité m)], ...]} (visibilité seulement si la station la mesure)
+Format : {"t": iso du relevé le plus récent, "s": [[nom, lat, lon, alt, t °C, iso du relevé, (visibilité m, humidité %, vent m/s)], ...]} (seulement si la station les mesure ; visibilité null si seule l'humidité est mesurée)
 Ne fait jamais échouer le workflow : en cas de souci, on reprend le fichier précédent."""
 import csv, datetime as dt, gzip, io, json, os, re, shutil, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -49,6 +49,17 @@ def stations():
 
 def communes(): return nomsta.communes()
 
+
+def plus(x):
+    """Valeurs facultatives d'un relevé, pour le brouillard : [visibilité m, humidité %, vent moyen m/s], sans les dernières absentes
+    (une station sans rien de tout ça garde 6 valeurs, comme avant ; visibilité absente mais humidité présente : null à sa place)."""
+    def num(k, f):
+        try: return None if x.get(k) is None else f(float(x[k]))
+        except (TypeError, ValueError): return None
+    v = [num('vv', int), num('u', lambda a: int(round(a))), num('ff', lambda a: round(a, 1))]
+    while v and v[-1] is None: v.pop()
+    return v
+
 def main():
     now = dt.datetime.now(dt.timezone.utc)
     L = json.load(gzip.open('obs/dernieres.json.gz', 'rt'))
@@ -66,7 +77,7 @@ def main():
         if nomsta.exclue(brut): continue
         nom = nomsta.nom_station(brut, k, C) if brut else nomsta.commune_de(k, C)   # l'identifiant commence par le code INSEE de la commune
         if not nom: continue
-        out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')] + ([int(x['vv'])] if x.get('vv') is not None else []))   # 7e valeur : visibilité (m), si la station la mesure (brouillard)
+        out.append([nom, round(float(x['lat']), 4), round(float(x['lon']), 4), None if alt is None else round(alt), round(float(x['t']) - 273.15, 1), v.strftime('%Y-%m-%dT%H:%MZ')] + plus(x))   # 7e à 9e valeurs : visibilité (m), humidité (%), vent moyen (m/s), si la station les mesure (brouillard)
         tmax = max(tmax or v, v)
     if len(out) < 50: raise RuntimeError(f'trop peu de stations récentes ({len(out)})')
     out.sort(key=lambda s: s[0])

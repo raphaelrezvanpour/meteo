@@ -87,13 +87,13 @@ function serie(c) {
   s.vo = s.c.map((_, k) => 1 - (1 - cl((s.cl[k] || 0) / 100, 0, 1)) * (1 - cl((q.cm[OFF - 1 + k] || 0) / 100, 0, 1)) < .15 && (q.ch[OFF - 1 + k] || 0) >= 50);
   s.c = s.c.map((v, k) => { const lm = 1 - (1 - cl((s.cl[k] || 0) / 100, 0, 1)) * (1 - cl((q.cm[OFF - 1 + k] || 0) / 100, 0, 1)); return lm >= .85 ? v : lm >= .35 ? Math.min(v, .94) : s.vo[k] ? Math.min(v, .35) : Math.min(v, .7); });
   s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k], t: s.tt[k], vo: s.vo[k], vg: s.vg[k] }));
-  // brouillard mesuré : une station proche le voit maintenant (visibilité < 1 000 m, relevé de moins de 90 min)
+  // brouillard mesuré : une station proche le voit maintenant (visibilité < 1 000 m, ou air saturé et calme avec du brouillard mesuré dans la région, voir brHum)
   // -> brouillard pour l'heure en cours, quoi que dise le modèle (l'observation prime : avant, un modèle à moins de 95 % d'humidité l'effaçait, soit 146 des
   // 445 heures de brouillard mesurées aux stations de visibilité du 8 au 13/12, et ce 14/12 à 9 h Chambéry, Vannes et Poitiers en « Soleil voilé »).
   // Les 2 heures suivantes : seulement si le modèle garde ici un air très humide (>= 95 %) et un vent faible (<= 15 km/h). Pluie prévue : on n'y touche pas.
   // Pourquoi ce garde-fou pour la suite (stations de visibilité, 8-13/12) : le brouillard est très local (station voisine à moins de 30 km : aussi dans le
   // brouillard 1 fois sur 5, 2 fois sur 5 si le modèle donne >= 97 % d'humidité) et il dure (encore là 1 h après : 69 %, 2 h : 55 %, 3 h : 46 %). N'ajoute que du brouillard.
-  { const bo = (typeof brObs === 'function' ? brObs(c) : null), hB = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1);
+  { const bo = (typeof brObs === 'function' ? brObs(c) : null) || (typeof brHum === 'function' ? brHum(c) : null), hB = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1);
     if (bo) { s.bro = bo; s.broK = []; for (let k = hB; k <= Math.min(N - 1, hB + 2); k++) { if ((s.r[k] || 0) >= .1 || (k > hB && !((s.h[k] || 0) >= 95 && (s.w[k] ?? 99) <= 15))) break; if (!/brouillard/.test(s.i[k])) { s.i[k] = s.tt[k] < 0 ? 'brouillardg' : 'brouillard'; s.broK.push(k); } } } }
   const tp = smooth(s.tt), mn = Math.min(...tp), mx = Math.max(...tp), hh = Math.max(3.5, mx - mn), TY = t => 94 - (t - mn) / hh * 70, gx = Math.max(70, ...s.g), GY = g => 59 - g / gx * 55;
   s.ty = tp.map(TY); s.tl = curve(tp.map((v, k) => [XU(k + .5) * 10, TY(v)])); s.gl = curve(smooth(s.g).map((v, k) => [XU(k + .5) * 10, GY(v)])); s.g1 = TY(16); s.g2 = TY(-3); s.rx = Math.max(2.5, ...s.r); s.gy1 = GY(90); s.gy2 = GY(20); s.zero = mn < 2.5 && mx > -2.5 ? TY(0) : null;
@@ -490,6 +490,23 @@ const joli = s => /[a-zà-ÿ]/.test(s) ? s : s.toLowerCase().replace(/(^|[\s\-'�
 const brObs = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5); let b = null, bd = 10;
   for (const s of OBS.s) { if (!s || s[6] == null || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd) continue; if (z != null && s[3] != null && Math.abs(s[3] - z) >= 150) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 54e5)) continue; b = s; bd = d; }
   return b && b[6] < 1000 ? { n: b[0], vv: b[6], d: bd, t: b[5] } : null; };
+// brouillard d'après l'humidité, là où aucune station proche ne mesure la visibilité (Grenoble : ni Grenoble-CEA ni Le Versoud ne la mesurent) :
+// station à moins de 10 km (dénivelé < 150 m) à 99 % d'humidité ou plus, vent <= 2 m/s (7 km/h), relevé de moins de 90 min,
+// ET brouillard mesuré dans la région (une station de visibilité à moins de 60 km, dénivelé < 150 m, sous 1 000 m).
+// Vérifié sur les relevés horaires du 5 au 14/12 (137 stations qui mesurent humidité et visibilité, chacune prise comme un lieu sans visibilité à moins de 10 km) :
+// air saturé et calme seul -> brouillard 40 % des fois (vv < 5 km : 70 %) ; avec du brouillard mesuré à 10-60 km -> 59 % (vv < 2 km : 71 %, < 5 km : 85 %).
+// Là où AROME ne donne pas de brouillard (seul cas où la règle change l'affichage, 8-13/12, peu de cas : 32) : 19 % (comme la règle du modèle, 22 %), vv < 5 km : 34 %.
+// Le 14/12 à 9 h (humidité de 5 h) : 40 communes de 5 000 habitants ou plus en plus des 37 où la visibilité est mesurée (Grenoble et sa cuvette, sillon alpin, Beaujolais, Vannes…).
+// Une station de visibilité à moins de 10 km qui voit à 1 000 m ou plus l'emporte (pas de brouillard d'après l'humidité).
+// Relevés : 8e valeur = humidité (%), 9e = vent moyen (m/s), si la station les mesure (outils/obs_frais.py, outils/obs_export.py).
+const brHum = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), frais = s => { const ag = now - Date.parse(s[5]); return ag > -6e5 && ag < 54e5; }, dz = (s, zr) => zr == null || s[3] == null || Math.abs(s[3] - zr) < 150;
+  let h = null, hd = 10;
+  for (const s of OBS.s) { if (!s || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= 10 || !dz(s, z) || !frais(s)) continue;
+    if (s[6] != null) return null;   // visibilité mesurée tout près : brObs décide seul
+    if (s[7] != null && s[8] != null && d < hd) { h = s; hd = d; } }
+  if (!h || !(h[7] >= 99 && h[8] <= 2)) return null; const zr = z ?? h[3];
+  for (const s of OBS.s) { if (!s || s[6] == null || !(s[6] < 1000) || s[1] == null || !frais(s) || !dz(s, zr)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d < 60) return { n: h[0], u: h[7], ff: h[8], d: hd, t: h[5], r: s[0], vv: s[6], dr: d }; }
+  return null; };
 const releve = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), dz = z != null && z > 800 ? 150 : 250; let b = null, bd = 7;
   for (const s of OBS.s) { if (!s || s[4] == null || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd) continue; if (z != null && s[3] != null && Math.abs(s[3] - z) >= dz) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 108e5)) continue; b = s; bd = d; }
   if (!b) return null; const m = Math.max(0, Math.round((now - Date.parse(b[5])) / 6e4)); return { m, t: b[4], n: lieuSt(joli(b[0])), il: m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}` }; };
