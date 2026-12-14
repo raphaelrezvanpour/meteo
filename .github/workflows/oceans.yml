@@ -1,23 +1,31 @@
 name: Océans
 # Une fois par jour : température de la mer (NOAA OISST v2.1 via ERDDAP), cartes et vagues de chaleur → branche oceans (sans historique).
 # Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 20 h.
+# Essai sans toucher au site : lancé depuis une autre branche que main (gh workflow run oceans.yml --ref <branche> -f code=<branche du code>),
+# le calcul prend le code de « code », repart du cache de la branche oceans et publie sur essai-oceans-<branche>, jamais sur « oceans ».
 on:
   workflow_dispatch:
+    inputs:
+      code:
+        description: 'Branche du code (outils/oceans.py) pour un essai lancé hors de main ; depuis main, toujours essai'
+        default: 'essai'
   schedule:
     - cron: '17 9 * * *'
     - cron: '17 15 * * *'
 permissions:
   contents: write
 concurrency:
-  group: oceans
+  group: oceans-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   oceans:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      CIBLE: ${{ github.ref_name == 'main' && 'oceans' || format('essai-oceans-{0}', github.ref_name) }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: essai }
+        with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'essai' }}" }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy pillow requests global-land-mask
@@ -26,9 +34,9 @@ jobs:
           mkdir -p sortie_oceans && (git fetch -q --depth 1 origin oceans && git archive FETCH_HEAD | tar -x -C sortie_oceans) || echo "première fois, pas encore de branche oceans"
       - run: python outils/oceans.py 2>&1 | tee journal_oceans.txt; exit ${PIPESTATUS[0]}
         shell: bash
-      - name: Publier sur la branche oceans
+      - name: Publier sur la branche oceans (ou essai-oceans-<branche> pour un essai)
         run: |
           cp journal_oceans.txt sortie_oceans/journal.txt
-          cd sortie_oceans && git init -q -b oceans && git add -A
+          cd sortie_oceans && git init -q -b "$CIBLE" && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Océans $(date -u +%FT%H:%MZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" oceans:oceans
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$CIBLE:$CIBLE"
