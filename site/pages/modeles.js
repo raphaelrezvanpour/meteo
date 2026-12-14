@@ -234,12 +234,12 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           return x < .3 ? mix(a,b,smoothstep(.085,.3,x)) : x < .5 ? mix(b,c,smoothstep(.3,.5,x)) : x < .7 ? mix(c,d,smoothstep(.5,.7,x)) : mix(d,e,smoothstep(.7,.95,x)); }
         vec3 palG(float x){ return mix(vec3(.78,.48,.18), vec3(1.,.80,.47), smoothstep(.1,.6,x)); }
         // nuages vus de l'espace (carte.js) : bas = R, moyens = G, hauts = B ; la pluie dessinée épaissit les nuages au-dessus d'elle
-        vec3 cl3(vec2 p){ vec3 c = nu(p); if (mode > .5) { float z = xp(p); c.x = max(c.x, smoothstep(.02,.3,z)*.8); c.y = max(c.y, smoothstep(.2,.55,z)*.75); } return c; }
+        vec3 cl3(vec2 p){ vec3 c = nu(p); if (mode > .5) { float z = xp(p); c.x = max(c.x, smoothstep(.0,.12,z)*.9); c.y = max(c.y, smoothstep(.2,.55,z)*.75); } return c; }   // là où il pleut, toujours un nuage épais (averses : AROME n'y met souvent que 50 % de nuages bas)
         float ep(vec3 c){ float cov = 1.-(1.-c.x)*(1.-c.y); return clamp(.45*c.x + .3*c.y + (acc > .5 ? .5*smoothstep(.22,.6,c.z) : .35*smoothstep(.3,.8,c.z))*cov, 0., 1.); }
         vec4 nuage(float jo){ vec2 e = vec2(.0025, .0025*RWH); vec3 c0 = cl3(q), x1 = cl3(q+vec2(e.x,0.)), x2 = cl3(q-vec2(e.x,0.)), y1 = cl3(q+vec2(0.,e.y)), y2 = cl3(q-vec2(0.,e.y)), m3 = (c0*2.+x1+x2+y1+y2)/6.;
           vec2 qn = (q - EN*u)*vec2(1333., 1333./RWH); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
           float E = ep(m3), cov = 1.-(1.-m3.x)*(1.-m3.y), sh = smoothstep(.12,.42, cov+nz*.3), Ex = E+nz*.12, ab = sh*(.15+.42*smoothstep(.05,.4,Ex)+.4*smoothstep(.38,.78,Ex)), body = smoothstep(.12,.6,E), th = smoothstep(.35,.85,E);
-          if (acc < .5) ab = max(ab, smoothstep(.25,.75,m3.x)*.62);   // brouillard et nuages bas jamais effacés (carte Nuages)
+          if (acc < .5) ab = max(ab, smoothstep(.25,.75,m3.x)*.62); if (mode > .5) ab = max(ab, smoothstep(.0,.12,xp(q))*.88);   // pas de trou de nuages sous la pluie   // brouillard et nuages bas jamais effacés (carte Nuages)
           float gx = ep(x1)-ep(x2), gy = ep(y1)-ep(y2); vec3 nr = normalize(vec3(-gx*3.5, -gy*3.5, 1.)); float sd = clamp(dot(nr, normalize(vec3(-1.,-1.,1.2)))/.647-1., -.8, .6)*mix(.5,1.8,th)*body*mix(.35,1.,jo);
           vec3 c = mix(vec3(.965,.975,.99), vec3(1.), smoothstep(.1,.45,E)) + (sd > 0. ? vec3(.1)*sd : vec3(.12,.11,.085)*sd*mix(.5,1.,th)) + ne*.15*body*mix(.3,1.,jo);
           c = mix(c, vec3(.85,.88,.93), smoothstep(.75,1.,E)*.3);
