@@ -117,7 +117,7 @@
 .au-ph{margin:0 0 10px;font-size:14px;line-height:1.5;color:${INK}}.au-na{margin:0;font-size:14px;line-height:1.5;color:#8A4B00;background:#FFF6E8;border-radius:10px;padding:10px 12px}
 .st-2>.au-l2{flex:2.2}.st-2>.au-l1{flex:1.3}
 .au-svg{display:block;width:100%;height:auto;font-family:Geist,system-ui,sans-serif}
-.au-li{margin:0;padding:0;list-style:none}.au-li li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;border-top:1px solid #E6E2DA;padding:9px 0;font-size:14px;line-height:1.4;color:${INK}}.au-li li:first-child{border-top:0;padding-top:2px}.au-li li>span:last-child{color:${MU2};text-align:right;white-space:nowrap;font-size:13px}
+.au-li{margin:0;padding:0;list-style:none}.au-li li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;border-top:1px solid #E6E2DA;padding:9px 0;font-size:14px;line-height:1.4;color:${INK}}.au-li li:first-child{border-top:0;padding-top:2px}.au-li li>span:first-child{min-width:0;flex:1 1 auto}.au-li li>span:last-child{flex:none;color:${MU2};text-align:right;white-space:nowrap;font-size:13px}
 .au-li b{font-weight:600}.au-tg{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;margin-right:6px;vertical-align:1px}
 .au-ch{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;white-space:nowrap}.au-ch i{display:block;width:8px;height:8px;border-radius:50%;background:currentColor}
 .au-moi{background:#FFF8EC}
@@ -136,7 +136,7 @@
 .au3-ti2{position:relative;background:#fff;color:#13224A;border-radius:18px 18px 0 0;z-index:3;box-shadow:0 -6px 18px rgba(0,0,0,.25)}.au3-ti2::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#D5D0C6;margin:8px auto 0}
 .au3-lgm{margin:0;padding:0 16px 16px;font-size:11.5px;color:#5B6680;line-height:1.4}.au3-lgm .au-leg{gap:4px}
 .au3-bas{position:absolute;left:0;right:0;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.au3-bas::-webkit-scrollbar{display:none}.au3-bas .au3-sw button{box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.au3-m .au3-top{left:14px;right:14px;top:10px;gap:3px}.au3-m .au3-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.au3-m .au3-ti h1{font-size:22px;line-height:1.15;white-space:nowrap}.au3-m .au3-ti p{margin:0;font-size:12.5px;white-space:nowrap}.au3-m .au3-gr{height:120px}
+.au3-m .au3-top{left:14px;right:14px;top:10px;gap:3px}.au3-m .au3-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.au3-m .au3-ti h1{font-size:22px;line-height:1.15;white-space:nowrap}.au3-m .au3-ti p{margin:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}@media (max-width:389px){.au3-m .au3-ti h1{font-size:20px}}.au3-m .au3-gr{height:120px}
 .au3-m .au3-un{font-size:13px;font-weight:400;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.au3-m .au3-un i{width:8px;height:8px;margin-right:7px}.au3-m .au3-un.au3-unl{white-space:normal}
 .au3-d .au3-top{left:max(24px,calc((100vw - 1240px)/2));top:20px;right:450px;gap:10px}
 .au3-mk{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
@@ -312,7 +312,8 @@
     // ---------- évaluation d'un lieu pour la nuit à venir ----------
     const nuagesDe = (la, lo) => { if (!CI || !(CI.nuages || {}).disponible || CI.date !== J.date) return null;
       let b = null; (CI.villes || []).forEach(v => { if (!ok(v.la) || !ok(v.lo) || !ok(v.nuages)) return; const d = dist(la, lo, v.la, v.lo); if (d < 30 && (!b || d < b.d)) b = { d, n: v.nuages, txt: v.verdict || ciel(v.nuages), nom: v.nom }; }); return b; };
-    const evalue = (p, avecNuages) => { const req = kpRequis(p.la, p.lo), mag = latMag(p.la, p.lo), w = nuitDe(p.la, p.lo, now), f = fuseau(p.tz, p.lo);
+    // Kp nécessaire arrondi au tiers (notation de la NOAA : 4−, 4, 4+) : on compare ce qu'on affiche
+    const evalue = (p, avecNuages) => { const r0 = kpRequis(p.la, p.lo), req = r0 > 9 ? 9.5 : Math.round(r0 * 3) / 3, mag = latMag(p.la, p.lo), w = nuitDe(p.la, p.lo, now), f = fuseau(p.tz, p.lo);
       const kn = w && kpOk ? kpEntre(w.deb, w.fin) : null, kmax = kn ? kn.max : null;
       const ch0 = !w ? 0 : kmax == null ? null : req > 9 && kmax < 9 ? 0 : chanceKp(kmax - req);
       const nu = avecNuages ? nuagesDe(p.la, p.lo) : null;
@@ -334,8 +335,12 @@
     const ligneVille = m => !m.w ? `Depuis ${m.nom} : pas de nuit noire en ce moment, pas d’aurore visible` : m.ch == null ? `Depuis ${m.nom} : prévision du Kp indisponible`
       : `Depuis ${m.nom} : ${CH_PH[m.ch]} ${quand(m)} (${dTxt(m)}${m.nu && m.ch < m.ch0 ? `, ciel ${m.nu.txt}` : ''})`;
     const verdict = moi ? ligneVille(moi) : `${etat} · ${ou}`;
-    const pCol = moi ? (moi.ch == null ? '#8A93A6' : ['#8A93A6', '#8A93A6', '#F6C35A', '#2FE08E', '#2FE08E'][moi.ch]) : pastille;
-    const pill = retard ? `Mise à jour en retard : données du ${majTxt}` : null;
+    // téléphone : la même réponse en plus court, pour tenir sur une ligne (le détail est dans la fiche)
+    const etatC = etat.replace(/^Activité (\S)/, (_, c) => c.toUpperCase()).replace(/^Tempête magnétique /, 'Tempête ');
+    const ouC = !kpOk ? 'Kp indisponible' : eu ? `aurores ${eu.ou.replace(/^jusqu’/, 'jusqu’')} et dans tout le Québec` : am && am.nom !== REF[0].nom ? `aurores ${am.ou}, pas en Europe` : 'aurores seulement dans le Grand Nord';
+    const court = moi ? (!moi.w || moi.ch == null ? ligneVille(moi).replace(/^Depuis /, '') : `${moi.nom} : ${['pas d’aurore', 'très peu probable', 'peu probable', 'aurore possible', 'aurore probable'][moi.ch]} ${quand(moi)} · ${moi.req > 9 ? 'Kp 9 rarement suffisant' : `il faut Kp ${kpAff(moi.req)}`}`) : `${etatC} · ${ouC}`;
+    const pCol = retard ? '#F6A54C' : moi ? (moi.ch == null ? '#8A93A6' : ['#8A93A6', '#8A93A6', '#F6C35A', '#2FE08E', '#2FE08E'][moi.ch]) : pastille;
+    const qM = J.maj ? hm(Date.parse(J.maj)) : null, pill = retard && qM ? `Mise à jour en retard : données du ${qM.j} ${qM.d} ${qM.m} à ${qM.txt}${tzTxt}` : null;
 
     // ---------- la carte ----------
     const ids = ['nord', 'sud'].filter(k => CA[k] && (CA[k].carte_hd || CA[k].carte));
@@ -362,16 +367,20 @@
       // ligne de visibilité : segments dans le disque
       let dl = ''; ligneV.forEach((q, k) => { if (!q.dans) return; const [x, y] = pt(...fracPole(sud, q.la, q.lo)); dl += `${k && ligneV[k - 1].dans ? 'L' : 'M'}${f1(x)} ${f1(y)}`; });
       const zone = { W: Wv - (mob ? 0 : droiteT), haut: mg[0] + 2, bas: Hm - mg[2] - 2 }, dedans = (x, y) => x > -4 && x < zone.W + 4 && y > zone.haut - 6 && y < zone.bas + 6;
-      const L = [];
+      // la place des boutons de zoom (et « Vue d'ensemble ») : aucune étiquette dessous
+      const L = [mob ? { x: Wv - 12 - 75, y: zone.bas - 10, w: 150, h: 34, t: '', ancre: 'middle', p: 100, k: 'o' } : { x: (Wv > 1288 ? (Wv - 1240) / 2 : 24) - 6, y: Hm - 70, w: 250, h: 48, t: '', ancre: 'start', p: 100, k: 'o' }];   // la boîte d'un repère va de y − 0,85 h à y + 0,25 h
       const vp = villeP && pt(...villeP);
-      if (vp && dedans(...vp)) { L.push({ x: vp[0], y: vp[1] + 5, w: 18, h: 18, t: '', ancre: 'middle', p: 99, k: 'o' }); L.push({ x: vp[0] + 13, y: vp[1] + 5, t: VI.nom, f: 14, ancre: 'start', p: 50, dys: [0, -16, 18], k: 'v' }); }
+      if (vp && dedans(...vp)) { L.push({ x: vp[0], y: vp[1] + 5, w: 18, h: 18, t: '', ancre: 'middle', p: 99, k: 'o' }); L.push({ x: vp[0] + 13, y: vp[1] + 5, t: VI.nom, f: 14, ancre: 'start', p: 50, dys: [0, -16, 18, -32], k: 'v' }); }
       reperes.forEach(r => { const [x, y] = pt(r.fx, r.fy); if (!dedans(x, y)) return; if (r.type === 'ref') L.push({ x, y: y + 4, w: 10, h: 10, t: '', ancre: 'middle', p: 90, k: 'o' });
         L.push({ x: r.type === 'ref' ? x + 9 : x, y: y + 4, t: r.nom, f: r.type === 'ref' ? 12.5 : 12, ancre: r.type === 'ref' ? 'start' : 'middle', p: r.type === 'ref' ? 30 : r.type === 'pole' ? 5 : 10, dys: [0, -14, 14], k: r.type === 'ref' ? 'r' : 'n', px: x, py: y }); });
       // étiquette de la ligne : sur l'Atlantique (longitude la plus proche de 30° O), sinon au premier point visible
       const qv = ligneV.filter(q => q.dans).map(q => [q, pt(...fracPole(sud, q.la, q.lo))]).filter(([, p]) => dedans(...p));
       if (qv.length) { const [, p] = qv.reduce((m, c) => Math.abs(((c[0].lo + 30 + 540) % 360) - 180) < Math.abs(((m[0].lo + 30 + 540) % 360) - 180) ? c : m);
         L.push({ x: p[0], y: p[1] + (sud ? -10 : 18), t: 'limite de visibilité cette nuit', f: 11.5, ancre: 'middle', p: 20, dys: [0, 14, -26, 28], k: 'l' }); }
-      const eti = E.sansChevauchement(L, zone).filter(l => l.k !== 'o');
+      let eti = E.sansChevauchement(L, zone);
+      // le nom de la ville n'a pas trouvé de place à droite de son point : on l'essaie à gauche
+      if (vp && dedans(...vp) && !eti.some(l => l.k === 'v')) eti = E.sansChevauchement(L.map(l => l.k === 'v' ? { ...l, x: vp[0] - 13, ancre: 'end' } : l), zone);
+      eti = eti.filter(l => l.k !== 'o');
       return html`<div class="au3-ws">${P && html`<img src=${url(P.carte_hd || P.carte)} alt=${`Ovale des aurores au-dessus du pôle ${sud ? 'Sud' : 'Nord'} prévu par la NOAA`} draggable="false" style=${`left:${f1(X0)}px;top:${f1(Y0)}px;width:${f1(S)}px;height:${f1(S)}px`}/>`}
         <svg width=${Wv} height=${Hm} viewBox=${`0 0 ${Wv} ${Hm}`} aria-hidden="true">
           ${dl && html`<path d=${dl} fill="none" stroke="#FFD23F" stroke-width=${mob ? 1.8 : 2} stroke-dasharray="6 5" stroke-opacity=".95"/>`}
@@ -381,11 +390,11 @@
         </svg></div>`; };
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:68px`;
     const carte = P ? html`<${Geste} key=${id + Hm + Wv + D} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu}/>`
-      : html`<div class="au3-aw" style="pointer-events:auto">Carte de l’ovale indisponible : la NOAA n’a pas répondu${enPanne('ovation') ? '' : ' à temps'}. Nouvel essai dans l’heure.</div>`;
+      : html`<div class="au3-aw" style=${`pointer-events:auto;left:${Math.round(zW / 2)}px`}>Carte de l’ovale indisponible : la NOAA n’a pas répondu${enPanne('ovation') ? '' : ' à temps'}. Nouvel essai dans l’heure.</div>`;
     const sw = ids.length > 1 && html`<div class="au3-sw" role="group" aria-label="Choisir le pôle">${ids.map(k => html`<button type="button" aria-pressed=${k === id} onClick=${() => setHemi(k)}>Pôle ${k === 'nord' ? 'Nord' : 'Sud'}${ok(CA[k].p_max) && html`<em>${CA[k].p_max}${NB}% au plus</em>`}</button>`)}</div>`;
     const pj = paris(Date.parse(J.date + 'T12:00:00Z'));
-    const titre = html`<div class="au3-ti"><h1>Aurores et tempêtes solaires</h1><p>${mob ? `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOIS[MOISL.indexOf(pj.m)] || pj.m}` : `Météo de l’espace · données NOAA du ${majTxt}`}</p></div>`;
-    const ligne1 = mob ? html`<p class=${'au3-un' + (pill ? ' au3-unl' : '')} title=${verdict}><i style=${`background:${pCol}`}></i>${pill ? pill : verdict}</p>`
+    const titre = html`<div class="au3-ti"><h1>Aurores et tempêtes solaires</h1><p>${mob ? `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOIS[MOISL.indexOf(pj.m)] || pj.m}` : `Météo de l’espace · données NOAA du ${qM ? `${qM.j} ${qM.d} ${qM.m} à ${qM.txt}${tzTxt}` : majTxt}`}</p></div>`;
+    const ligne1 = mob ? html`<p class=${'au3-un' + (pill ? ' au3-unl' : '')} title=${verdict}><i style=${`background:${pCol}`}></i>${pill ? pill : court}</p>`
       : html`<p class="au3-un"><i style=${`background:${pCol}`}></i>${verdict}</p>${pill && html`<span class="au3-pl">${pill}</span>`}`;
     const tOva = P && P.prevu ? hm(Date.parse(P.prevu)) : null;
 
@@ -399,7 +408,7 @@
     const Ville = ({ m }) => html`<div class="au3-fi">
       <p class="au3-lab">Depuis ${m.nom}${tzTxt && html` <span style="text-transform:none;letter-spacing:0;font-weight:500">· heures locales</span>`}</p>
       <div class="au3-nm"><h2>${m.ch == null ? 'Prévision indisponible' : MAJ(CH_PH[m.ch])}</h2><span>${m.ch == null ? 'L’indice Kp prévu n’a pas pu être lu : on ne peut pas estimer la chance de voir une aurore.' : !m.w ? 'Il ne fait pas nuit noire ces prochaines heures.' : `${MAJ(quand(m))} : ${dTxt(m)}${m.nu && m.ch < m.ch0 ? ` ; ciel ${m.nu.txt}` : ''}.`}</span></div>
-      ${m.ch != null && html`<span class="au-ch" style=${`background:${CH_F[m.ch]};color:${CH_C[m.ch]};align-self:flex-start`}><i></i>Chance ${CHANCE[m.ch]}</span>`}
+      ${m.ch != null && html`<span class="au-ch" style=${`background:${CH_F[m.ch]};color:${CH_C[m.ch]};align-self:flex-start`}><i></i>Chance estimée : ${CHANCE[m.ch]}</span>`}
       ${m.kmax != null && m.req <= 9 && html`<${Jauge} m=${m}/>`}
       <dl class="au3-dl" style="margin-top:6px">
         <div class="au3-big"><dt>Kp nécessaire</dt><dd>${m.req === 0 ? 'tout Kp' : kpAff(m.req)}<small>latitude magnétique ${fr(Math.round(Math.abs(m.mag) * 10) / 10)}°</small></dd></div>
@@ -414,13 +423,14 @@
         <p class="au3-nv">Choisissez votre ville (recherche en haut de page) pour savoir si l’aurore est visible de chez vous, avec le Kp nécessaire et le meilleur moment.</p></div>`; };
     const alertes = (J.alertes || []).filter(a => a && a.titre).slice(0, 3);
     const cmeT = CM && (CM.vers_terre || []).filter(c => c && c.arrivee)[0];
-    const Moment = () => html`<div class="au3-fi au3-sep" style="padding-top:12px;border-top:1px solid #E6E2DA;margin:0 20px;padding-left:0;padding-right:0">
+    const pMax = (K.prev || []).filter(x => x && x.type === 'prévu' && ok(x.kp)).reduce((m, x) => !m || x.kp > m.kp ? x : m, null);   // le plus fort des 3 jours, à l'heure du lieu
+    const Moment = () => html`<div class="au3-fi" style=${`padding:12px 0 0;border-top:1px solid #E6E2DA;margin:0 ${mob ? 14 : 20}px`}>
       <p class="au3-lab">En ce moment</p>
       <dl class="au3-dl">
         <div><dt>Agitation (Kp)</dt><dd style=${ok(K.actuel) ? `color:${kpTxt(K.actuel)}` : ''}>${!kpOk ? 'indisponible' : ok(K.actuel) ? kpAff(K.actuel) : '—'}<small>${kpOk ? K.etat || '' : 'NOAA injoignable'}</small></dd></div>
         <div><dt>Vent solaire</dt><dd>${enPanne('vent_solaire') || !ok(V.vitesse) ? 'indisponible' : `${Math.round(V.vitesse)}${NB}km/s`}<small>${ok(V.vitesse) ? [V.vitesse_txt, V.bz_txt && V.bz_txt.split(' : ')[0].replace('tourné ', 'champ ')].filter(Boolean).join(' · ') : ''}</small></dd></div>
-        <div><dt>Prévu au plus fort (3 jours)</dt><dd style=${ok(K.prevu_max) ? `color:${kpTxt(K.prevu_max)}` : ''}>${kpOk && ok(K.prevu_max) ? `Kp ${kpAff(K.prevu_max)}` : '—'}<small>${kpOk && K.prevu_max_quand ? K.prevu_max_quand : ''}</small></dd></div>
-        <div><dt>Éjection vers la Terre</dt><dd>${!CM ? 'indisponible' : cmeT ? `arrivée ${cmeT.arrivee_txt}` : 'aucune annoncée'}<small>${!CM ? 'NASA (DONKI) injoignable' : cmeT && cmeT.kp_prevu ? `Kp ${kpAff(cmeT.kp_prevu[0])} à ${kpAff(cmeT.kp_prevu[1])} selon la NASA` : 'NASA, 7 derniers jours'}</small></dd></div></dl>
+        <div><dt>Prévu au plus fort (3 jours)</dt><dd style=${ok(K.prevu_max) ? `color:${kpTxt(K.prevu_max)}` : ''}>${kpOk && ok(K.prevu_max) ? `Kp ${kpAff(K.prevu_max)}` : '—'}<small>${kpOk && pMax ? (q => `${q.j} ${q.d} ${q.m} vers ${q.txt}`)(hm(Date.parse(pMax.t))) : ''}</small></dd></div>
+        <div><dt>Éjection vers la Terre</dt><dd>${!CM ? 'indisponible' : cmeT ? `arrivée ${(q => `${q.j} ${q.d} ${q.m} vers ${q.txt}`)(hm(Date.parse(cmeT.arrivee)))}` : 'aucune annoncée'}<small>${!CM ? 'NASA (DONKI) injoignable' : cmeT ? [cmeT.frolement && 'devrait la frôler', cmeT.kp_prevu && `Kp ${kpAff(cmeT.kp_prevu[0])} à ${kpAff(cmeT.kp_prevu[1])}`].filter(Boolean).join(' · ') + ' (NASA)' : 'NASA, 7 derniers jours'}</small></dd></div></dl>
       ${alertes.length > 0 && html`<p class="au3-lab" style="margin-top:4px">Derniers messages de la NOAA</p><ul class="au3-al">${alertes.map(a => html`<li>${a.titre}<span>${MAJ(a.type)} · ${(q => `${q.j3} ${q.d} à ${q.txt}`)(hm(Date.parse(a.t)))}</span></li>`)}</ul>`}
       ${enPanne('alertes') && html`<p class="au3-src">Messages de la NOAA indisponibles.</p>`}</div>`;
     const fiche = html`${moi ? html`<${Ville} m=${moi}/>` : html`<${Sans}/>`}<${Moment}/><div style="height:16px"></div>`;
@@ -449,7 +459,7 @@
     const A = (HI.annees || []).filter(a => a && ok(a.tempete)), an = +J.date.slice(0, 4), m91 = A.filter(a => a.an >= 1991 && a.an <= 2020), moy = m91.length ? Math.round(m91.reduce((s, a) => s + a.tempete, 0) / m91.length) : null;
     const hiA = A.length ? Math.ceil(Math.max(...A.map(a => a.tempete)) * 1.04 / 50) * 50 : 50, rgA = HI.rang_a_date && HI.rang_a_date[0] ? HI.rang_a_date : null;
     const FO = (HI.fortes_annee || []).filter(x => x && x.date), DG = HI.derniere_grande, pk = CY.pic_cycle;
-    const chiffresAn = [ok(HI.jours_tempete) && { l: `Jours de tempête magnétique en ${HI.annee || an}`, v: String(HI.jours_tempete), s: ok(HI.moyenne_a_date) ? `${fr(Math.round(HI.moyenne_a_date))} d’habitude à cette date${rgA ? ` · ${stOrd(rgA[0])} année sur ${rgA[1]}` : ''}` : '' },
+    const chiffresAn = [ok(HI.jours_tempete) && { l: `Jours de tempête magnétique en ${HI.annee || an}`, v: String(HI.jours_tempete), s: ok(HI.moyenne_a_date) ? html`${fr(Math.round(HI.moyenne_a_date))} d’habitude à cette date${rgA ? html` · ${stOrd(rgA[0])} année sur ${rgA[1]} (1 = la plus agitée)` : ''}` : '' },
       ok(HI.jours_forte) && { l: 'dont fortes ou plus (G3 et plus)', v: String(HI.jours_forte), c: HI.jours_forte > 0 ? '#C4322B' : null, s: 'Kp de 7− ou plus' },
       DG && DG.date && { l: 'Dernière très grande tempête', v: dateCourte(DG.date), c: '#8E1B2E', s: `${DG.date.slice(0, 4)} · Kp ${DG.kp_txt}, G${DG.g}` },
       pk && pk.mois && { l: `Pic du cycle solaire ${CY.cycle || ''}`, v: `${MOISL[+pk.mois.slice(5, 7) - 1]} ${pk.mois.slice(0, 4)}`, s: ok(pk.taches) ? `${Math.round(pk.taches)} taches en moyenne lissée` : '' }];
@@ -462,14 +472,14 @@
     // le Soleil : éruptions, éjections (CME), prévisions NOAA sur 3 jours
     const JO = (EC.jours || []).filter(Boolean), pct = x => ok(x) ? `${Math.round(x)}${NB}%` : '—', ERL = ER ? (ER.liste || []).filter(Boolean) : [], CML = CM ? (CM.liste || []).filter(Boolean) : [];
     const blocSoleil = html`<div class="st-2">
-      <${StBloc} cls="au-l1" titre="Éruptions et éjections du Soleil" sous="7 derniers jours : éruptions moyennes et fortes (NOAA), éjections de matière (CME) et arrivée prévue sur Terre (NASA)">
+      <${StBloc} titre="Éruptions et éjections du Soleil" sous="7 derniers jours : éruptions moyennes et fortes (NOAA), éjections de matière (CME) et arrivée prévue sur Terre (NASA)">
         ${!ER ? indispo('Éruptions', 'la NOAA') : ERL.length ? html`<ul class="au-li">${ERL.slice(0, 6).map(e => html`<li><span><span class="au-tg" style=${`background:${e.classe[0] === 'X' ? '#FDE3E0' : '#FFF0DB'};color:${e.classe[0] === 'X' ? '#A5180B' : '#8A4B00'}`}>${e.classe}</span>Éruption ${e.force}</span><span>${(q => `${q.j3} ${q.d} à ${q.txt}`)(hm(Date.parse(e.t)))}</span></li>`)}</ul>`
           : html`<p class="au-ph">Aucune éruption moyenne ou forte (classes M et X) depuis 7 jours.</p>`}
         <div style="height:10px"></div>
         ${!CM ? indispo('Éjections de matière (CME)', 'la NASA') : CML.length ? html`<ul class="au-li">${CML.slice(0, 6).map(c => html`<li><span><b>Éjection${ok(c.vitesse) ? ` à ${Math.round(c.vitesse)}${NB}km/s` : ''}</b><br/><span style="color:#5B6680;font-size:12.5px">${c.vers_terre ? (c.frolement ? 'devrait frôler la Terre' : 'vise la Terre') + (c.arrivee ? `, arrivée prévue ${(q => `${q.j} ${q.d} vers ${q.txt}`)(hm(Date.parse(c.arrivee)))}` : '') : 'ne vise pas la Terre'}${c.kp_prevu ? ` · Kp ${kpAff(c.kp_prevu[0])} à ${kpAff(c.kp_prevu[1])} possible` : ''}</span></span><span>partie ${(q => `${q.j3} ${q.d}`)(hm(Date.parse(c.t)))}</span></li>`)}</ul>`
           : html`<p class="au-ph">Aucune éjection de matière repérée depuis 7 jours.</p>`}
         ${ER && ER.explication && html`<p class="au3-src" style="margin-top:8px">${ER.explication}${CM && CM.explication ? ' ' + CM.explication : ''}</p>`}</${StBloc}>
-      <${StBloc} titre=${`Les ${JO.length || 3} prochains jours`} sous="Prévisions de la NOAA (probabilités)">${!JO.length ? indispo('Prévisions sur 3 jours', 'la NOAA') : mob ? html`<${Fiches} items=${JO.map(x => ({ t: MAJ(x.jour_txt || x.jour || '').replace(/ \S+$/, ''), v: [['Tempête', x.G_txt || '—'], ['Éruption moyenne', pct(x.eruption_moyenne)], ['Éruption forte', pct(x.eruption_forte)], ['Particules', pct(x.particules)]] }))}/>`
+      <${StBloc} cls="au-l1" titre=${`Les ${JO.length || 3} prochains jours`} sous="Prévisions de la NOAA (probabilités)">${!JO.length ? indispo('Prévisions sur 3 jours', 'la NOAA') : mob ? html`<${Fiches} items=${JO.map(x => ({ t: MAJ(x.jour_txt || x.jour || '').replace(/ \S+$/, ''), v: [['Tempête', x.G_txt || '—'], ['Éruption moyenne', pct(x.eruption_moyenne)], ['Éruption forte', pct(x.eruption_forte)], ['Particules', pct(x.particules)]] }))}/>`
         : html`<${StTab} tetes=${['Jour', 'Tempête magnétique', 'Éruption moyenne', 'Éruption forte', 'Tempête de particules']} lignes=${JO.map(x => [MAJ(x.jour_txt || x.jour || ''), x.G_txt || '—', pct(x.eruption_moyenne), pct(x.eruption_forte), pct(x.particules)])}/>`}</${StBloc}></div>`;
     // messages de la NOAA (48 h)
     const AL = (J.alertes || []).filter(a => a && a.titre);

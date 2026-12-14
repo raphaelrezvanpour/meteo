@@ -29,6 +29,8 @@ Toute valeur peut être `null` (source injoignable) : la page masque alors le bl
               "jours": [{"jour": "2026-12-12", "jour_txt": "samedi 12 décembre", "G": 1, "G_txt": "faible", "eruption_moyenne": 25, "eruption_forte": 5, "particules": 1}]},   prévisions NOAA (probabilités en %)
  "alertes": [{"t", "type": "alerte|avertissement|veille|bilan|…", "titre": "en français simple (motifs connus, sinon résumé générique : jamais d’anglais)", "titre_en", "code", "echelle": "G1|S1|R2|null"}],   48 dernières heures, 8 au plus
  "eruptions": {"liste": [{"t", "classe": "M1.4", "force": "moyenne|forte|très forte|extrême", "jour", "heure"}], "n24": 1, "n7": 2, "explication"},   classes M et X sur 7 jours
+ "cme": {"liste": [{"t", "jour", "heure", "vitesse": 820, "type": "C", "vers_terre": true, "frolement": false, "arrivee": "…Z", "arrivee_txt", "kp_prevu": [4, 7]}],   éjections de masse coronale des 7 derniers jours (NASA CCMC, DONKI ;
+         "n7": 11, "vers_terre": [ … arrivée prévue dans le futur ou depuis moins de 24 h ], "explication"},                               arrivée et Kp prévus par le modèle WSA-ENLIL ; null si DONKI injoignable)
  "cartes": {"nord": {"carte": "nord.webp", "carte_hd": "nord_hd.webp", "anim": ["nord_2026121123.webp", …],   12 dernières heures, une image par heure (460 px)
                      "taille": [760, 760], "taille_hd": [1400, 1400], "proj": "polaire", "lat_min": 40,
                      "obs": "…Z", "prevu": "…Z", "p_max": 55,                    OVATION : heure des mesures et heure prévue (~30-90 min plus tard), probabilité maxi (%)
@@ -50,3 +52,8 @@ Toute valeur peut être `null` (source injoignable) : la page masque alors le bl
 
 Kp → niveau de tempête (échelle NOAA) : 5− (4,67) = G1 faible, 6− = G2 modérée, 7− = G3 forte, 8− = G4 sévère, 9− = G5 extrême.
 Chance d'aurore : Kp requis pour la voir (souvent en photo, bas sur l'horizon nord) : 6+ dans le Nord, 7− en Bretagne, 7+ au Centre et dans l'Est, 8+ dans le Sud.
+
+Kp « du moment » (`kp.actuel`, `ce_soir.kp_mesure`) : l'estimation 1 min de la NOAA repart de 0 au début de chaque tranche de 3 h et monte à mesure que la tranche avance ; le calcul garde la plus forte valeur entre l'estimation en cours et la dernière de la tranche précédente (avant le 14/12/2026 : « Kp 0 » affiché en début de tranche).
+CME : DONKI est lu au plus toutes les 3 h (CCMC, sinon api.nasa.gov avec la clé de démonstration), dernier résultat gardé 12 h dans `cache/cme.json`.
+Page (site/pages/aurores.js) : la chance pour une ville, le Kp nécessaire et la limite de visibilité sont calculés dans le navigateur (latitude magnétique du dipôle, pôle 80,9° N 72,8° O ; bord de l'ovale selon le Kp, table NOAA ; visible à l'horizon quand l'ovale passe à 3° au nord) ; les nuages de la nuit viennent de `d/ciel/jour.json` (villes de France, Météo-France). Les champs `ce_soir.regions`, `ce_soir.phrase` et `une` restent pour l'accueil.
+
