@@ -86,7 +86,10 @@ function serie(c) {
   // voile (vo) : presque pas de nuages bas ni moyens (< 15 %) sous un ciel de nuages hauts (>= 50 %) : « Soleil voilé », nébulosité ramenée à « peu nuageux » au plus
   s.vo = s.c.map((_, k) => 1 - (1 - cl((s.cl[k] || 0) / 100, 0, 1)) * (1 - cl((q.cm[OFF - 1 + k] || 0) / 100, 0, 1)) < .15 && (q.ch[OFF - 1 + k] || 0) >= 50);
   s.c = s.c.map((v, k) => { const lm = 1 - (1 - cl((s.cl[k] || 0) / 100, 0, 1)) * (1 - cl((q.cm[OFF - 1 + k] || 0) / 100, 0, 1)); return lm >= .85 ? v : lm >= .35 ? Math.min(v, .94) : s.vo[k] ? Math.min(v, .35) : Math.min(v, .7); });
-  s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k], t: s.tt[k], vo: s.vo[k], vg: s.vg[k] }));
+  // nuages bas pour le brouillard et la bruine : jamais moins que ceux d'AROME. De jour, le satellite peut retirer des nuages bas (satCorr), mais il voit mal
+  // le brouillard (soleil bas, vallées étroites, voiles au-dessus) : le 14/12 à 9 h, il effaçait le brouillard d'AROME à Orléans (Bricy à 250 m de visibilité),
+  // Bourges et Besançon, et voyait « dégagé » la cuvette grenobloise dans le brouillard. Règle de Raph : on ne fait jamais disparaître un brouillard.
+  s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: Math.max(s.cl[k] || 0, q.cl[OFF - 1 + k] || 0), t: s.tt[k], vo: s.vo[k], vg: s.vg[k] }));
   // brouillard mesuré : une station proche le voit maintenant (visibilité < 1 000 m, ou air saturé et calme avec du brouillard mesuré dans la région, voir brHum)
   // -> brouillard pour l'heure en cours, quoi que dise le modèle (l'observation prime : avant, un modèle à moins de 95 % d'humidité l'effaçait, soit 146 des
   // 445 heures de brouillard mesurées aux stations de visibilité du 8 au 13/12, et ce 14/12 à 9 h Chambéry, Vannes et Poitiers en « Soleil voilé »).
