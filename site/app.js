@@ -323,6 +323,8 @@ const Traits = ({ L }) => { const [, up] = useState(0); useEffect(() => { if (!C
   return html`<svg class="tpl" aria-hidden="true" viewBox="0 0 10000 6250" preserveAspectRatio="none">${L === 'pluie' && P(CT.riv, 'rgba(70,150,190,.6)', 1)}${S[2] && [P(CT.dep, S[2], 2.6), P(CT.pays, S[2], 3.6)]}${P(CT.dep, S[0], 1.1)}${P(CT.pays, S[1], 1.6)}</svg>`; };
 // largeur d'un texte à l'écran (étiquettes des villes), mesurée une fois par texte et par police
 const LARG = new Map(); let LCV = null; const larg = (s, f) => { const k = f + '|' + s; let x = LARG.get(k); if (x == null) { LCV = LCV || document.createElement('canvas').getContext('2d'); LCV.font = f; x = LCV.measureText(s).width; if (LARG.size > 3000) LARG.clear(); LARG.set(k, x); } return x; }, FONTE = () => FONTE.f || (FONTE.f = getComputedStyle(document.body).fontFamily || 'sans-serif');
+// rendu WebGL logiciel (SwiftShader, llvmpipe…) : pas de lecture automatique des cartes (lu une fois, petit canevas jetable)
+const CARTE_LENTE = { v: (() => { try { const c = document.createElement('canvas').getContext('webgl'), e = c && c.getExtension('WEBGL_debug_renderer_info'), r = e ? String(c.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '', x = c && c.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(r); } catch (e) { return false; } })() };
 function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   // fra : vue sur la France entière (accueil sans ville choisie)
   const box = useRef(), gl = useRef(), cv = useRef(), pts = useRef([]), live = useRef({}), dr = useRef(null), tip = useRef(), gv = useRef(null), GS = useRef({ p: new Map(), fin: 0 }), pin = useRef(null), sv = useRef({}), roue = useRef(), roueT = useRef(), [sz, setSz] = useState([1000, 570]), [z, setZ] = useState(free ? (MQM.matches ? -9 : 1) : fra ? -9 : 0), [pan, setPan] = useState([0, 0]), [mort, setMort] = useState(false), [gen, setGen] = useState(0), [lgo, setLgo] = useState(false), [, rel] = useState(0);   // gen : canevas de la carte (remplacé si le contexte graphique est perdu sans retour)
   useEffect(() => { const m = () => box.current && setSz([box.current.clientWidth, box.current.clientHeight - 48]); m(); const ro = new ResizeObserver(m); ro.observe(box.current); return () => ro.disconnect(); }, []);
@@ -367,8 +369,12 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     const WD = { s: -1, t: performance.now(), a: performance.now() };
     let a0 = performance.now(), hAff = null; const sobre = navigator.connection && navigator.connection.saveData;
     const ecrit = (a, b) => { const e = box.current.querySelector('.clk strong'), s2 = box.current.querySelector('.clk span'); if (e && e.firstChild) e.firstChild.nodeValue = a; if (s2 && s2.firstChild) s2.firstChild.nodeValue = b; };   // on change le texte en place (Preact garde ses nœuds)
-    const enAuto = (m, n, fige) => { const A = AU.current, dt = Math.min(80, n - a0) / 1000; a0 = n;
-      if (!m.auto || A.user || !A.vis || TM.on || m.rad || calme || sobre || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); majAuto(x => x + 1); } return null; }
+    // appareil trop lent pour la lecture automatique (choix de Raph) : rendu WebGL logiciel (pas de carte graphique, ex. robot de mesure de Google),
+    // ou images de plus de 70 ms en moyenne sur 2 s de lecture -> la carte reste sur l'image de l'heure, comme avec « réduire les animations »
+    const LT = { n: 0, s: 0 };
+    const enAuto = (m, n, fige) => { const A = AU.current, br = n - a0, dt = Math.min(80, br) / 1000; a0 = n;
+      if (A.t != null && !fige && !document.hidden && br < 1000) { LT.n++; LT.s += br; if (LT.s > 2000) { if (LT.s / LT.n > 70) CARTE_LENTE.v = true; LT.n = LT.s = 0; } }
+      if (!m.auto || A.user || !A.vis || TM.on || m.rad || calme || sobre || CARTE_LENTE.v || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); majAuto(x => x + 1); } return null; }
       if (fige) return A.t;   // geste en cours : la lecture automatique attend, à la même image (le dessin aussi est figé)
       const t0 = m.t, t1 = Math.min(TMAX(), t0 + APERCU); if (A.t == null) majAuto(x => x + 1); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; }
       if (A.fin) { A.fin += dt; A.f = cl((A.fin - .9) / .35, 0, 1); if (A.fin >= 1.25) { A.t = t0; A.fin = 0; A.ret = 1e-6; } }

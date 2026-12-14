@@ -1704,7 +1704,7 @@ body.accb .top .find{visibility:hidden}   /* la recherche est dans le choix de l
 /* mise en avant de « Neige à Noël » (décembre) : bandeau festif tout en haut (A, B, C), lien du pied ; couleurs de la page #noel */
 :root{--pnh:76px}
 .pn-b{position:relative;z-index:31;display:flex;align-items:center;height:var(--pnh);overflow:hidden;background:radial-gradient(ellipse 60% 140% at 30% 0%,#1F3B72 0%,rgba(31,59,114,0) 70%),linear-gradient(100deg,#0A1630 0%,#11214A 50%,#1A3266 100%);color:#C8D2E2;font-size:14px;line-height:1.25;animation:pn-in .4s ease-out both}
-@keyframes pn-in{from{height:0;opacity:0}to{height:var(--pnh);opacity:1}}
+@keyframes pn-in{from{opacity:0}to{opacity:1}}   /* fondu sur place : la page ne bouge plus (choix de Raph) */
 .pn-dec{position:absolute;inset:0;pointer-events:none}
 .pn-fl{position:absolute;top:-6px;border-radius:50%;background:#fff;opacity:.55;animation:pn-tombe linear infinite}.pn-fl2{opacity:.32}
 @keyframes pn-tombe{from{transform:translate(0,0)}to{transform:translate(14px,calc(var(--pnh) + 12px))}}
