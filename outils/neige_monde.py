@@ -930,11 +930,14 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
         img[..., 3] = np.clip((cm - .7) / .5, 0, 1) * 255
         nom = f'FR_nf_J{k + 1}.webp'; nz_ = f'FR_nf_J{k + 1}_zoom.webp'
         poids += sauve(img, nom, FR_W[0], 72, True) + sauve(img, nz_, FR_W[1], 66, True)
+        nv, pv = valeurs_png(SORTIE, f'FR_nf_v{k + 1}.png', np.clip(np.rint(np.sqrt(np.maximum(cm, 0)) * 16), 0, 255)); o['fichiers'].append(nv); poids += pv   # cm = (v / 16)²
         dj = (fins[k] - dt.timedelta(hours=1)).astimezone(PAR).date()
         m = terre & (cm >= 1)
-        o['jours'].append(dict(jour=dj.isoformat(), img=nom, zoom=nz_, max=int(round(float(cm.max()))), part=round(float(m.sum() / max(1, terre.sum())), 3),
+        o['jours'].append(dict(jour=dj.isoformat(), img=nom, zoom=nz_, val=nv, max=int(round(float(cm.max()))), part=round(float(m.sum() / max(1, terre.sum())), 3),
                                src=[NOMS[x] for x in ('icon-d2', 'icon-eu', 'ifs') if x in src_jour[k]]))
     if points: o['_points'] = [[round(float(v), 1) for v in p] for p in PJ]
+    na, pa = altitudes_png(SORTIE, R); o['fichiers'].append(na); poids += pa
+    o['valeurs'] = dict(alt=na, taille=taille_val(), code='cm = (v / 16)² ; altitude = v × 20 m (0 : mer)')
     o['taille_vue'] = list(fr_taille(FR_W[0])); o['box'] = list(FR_BOX)
     log(f"neige fraîche : {len(J)} jours, max {[j['max'] for j in o['jours']]} cm, {poids / 1e3:.0f} Ko d'images, {time.time() - T0:.0f} s au total")
     return o
@@ -957,6 +960,19 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
 # ICON-EU, 30 km et 250 m pour IFS) ; chaque pixel (≈ 340 m) prend la valeur de son altitude. Une vallée sous le stratus reste grise et les sommets qui dépassent
 # sont au soleil ; l'altitude du sommet de la mer de nuages par massif est tirée du profil « soleil selon l'altitude » (mer_nuages ci-dessous).
 # Images : une carte complète par jour (relief ombré, couleur = part du jour au soleil, du gris au doré) : FR_so_J<k>.webp et FR_so_J<k>_zoom.webp.
+# ---- grilles de valeurs pour le survol de la carte (page Montagne et ski) : PNG en niveaux de gris 8 bits, sans perte, un pixel sur 4 de l'image agrandie
+# (700 px de large, ≈ 1,4 km ; valeur et altitude au CENTRE du bloc, donc au même point), chargées par la page au premier survol seulement.
+VAL_PAS = 4
+def valeurs_png(SORTIE, nom, code):
+    """écrit une grille de valeurs (uint8, taille de l'image agrandie) en PNG, un pixel sur VAL_PAS ; renvoie (nom, poids en octets)"""
+    from PIL import Image
+    a = np.asarray(code)[VAL_PAS // 2::VAL_PAS, VAL_PAS // 2::VAL_PAS]
+    Image.fromarray(np.ascontiguousarray(a).astype(np.uint8), 'L').save(os.path.join(SORTIE, nom), 'PNG', optimize=True); return nom, os.path.getsize(os.path.join(SORTIE, nom))
+def altitudes_png(SORTIE, R):
+    """altitude des points des grilles de valeurs : 0 = mer, sinon altitude / 20 m (au moins 1) ; FR_alt_v.png"""
+    return valeurs_png(SORTIE, 'FR_alt_v.png', np.where(R[..., 2] > 0, np.maximum(R[..., 1], 1), 0))
+def taille_val(): W, H = fr_taille(FR_W[1]); return [len(range(VAL_PAS // 2, W, VAL_PAS)), len(range(VAL_PAS // 2, H, VAL_PAS))]
+
 SOL_STOPS = [(0, '#4B5568'), (.2, '#737986'), (.4, '#A89E7E'), (.6, '#D8B85A'), (.8, '#F3C83F'), (1, '#FFE066')]   # part du jour au soleil → couleur (même échelle dans montagne.js, SOLS)
 SOL_ZK = np.arange(0, 4801, 200).astype('f4')   # altitudes des tables de la régression (m)
 SOL_MASSIFS = [('Alpes du Nord', 45.0, 46.45, 5.6, 7.2), ('Alpes du Sud', 43.75, 45.0, 5.6, 7.7), ('Pyrénées', 42.3, 43.25, -1.8, 3.2), ('Massif central', 44.6, 46.0, 2.2, 4.2),
@@ -1177,19 +1193,24 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1, force
             mh = m & (zs >= 1000)
             if mh.sum() > 200: mas.append(dict(r=nm, h=round(float(np.mean(fs[mh] * Pp[::2, ::2][mh])), 1), p=round(float(np.mean(fs[mh])), 2)))
         # stations : heures de soleil en haut et en bas
-        if ST:
+        if ST:   # plafonnées à la durée du jour possible à la station (soleil au-dessus de 4°) : jamais plus d'heures que de jour
+            _, Ps = _ciel_clair([s['la'] for s in ST], [s['lo'] for s in ST], 0, a, b, 10); Ps = Ps * (b - a).total_seconds() / 3600
             for zk in ('h', 'b'):
-                zz = np.clip(np.array([s[zk] for s in ST], 'f4') / 200, 0, len(SOL_ZK) - 1); v = map_coordinates(T3, [zz, sy, sx], order=1, mode='nearest')
+                zz = np.clip(np.array([s[zk] for s in ST], 'f4') / 200, 0, len(SOL_ZK) - 1); v = np.minimum(map_coordinates(T3, [zz, sy, sx], order=1, mode='nearest'), Ps)
                 for s, x in zip(ST, v): (o['stations'][s['id']].append([round(float(x), 1)]) if zk == 'h' else o['stations'][s['id']][-1].append(round(float(x), 1)))
         # image : relief ombré, couleur selon la part du jour au soleil
         img = fond.copy(); col = np.stack([np.interp(np.nan_to_num(fr_, nan=.3), stops, C_[:, c]) for c in range(3)], -1).astype('f4')
         col[~np.isfinite(fr_)] = _hex('#3A475F'); img[terre] = (col * ombre)[terre]; nom, nz_ = f'FR_so_J{k}.webp', f'FR_so_J{k}_zoom.webp'
-        pj = sauve(img, nom, FR_W[0], 74) + sauve(img, nz_, FR_W[1], 68); poids += pj; dur['images'] += time.time() - t1_
-        o['jours'].append(dict(jour=d.isoformat(), img=nom, zoom=nz_, src=[NOMS[x] for x in L], mer=mers, massifs=mas, poss=round(float(np.median(poss)), 1)))
+        pj = sauve(img, nom, FR_W[0], 74) + sauve(img, nz_, FR_W[1], 68)
+        nv, pv = valeurs_png(SORTIE, f'FR_so_v{k}.png', np.where(np.isfinite(Hp), np.clip(np.rint(np.minimum(np.nan_to_num(Hp), Pp) * 16), 0, 254), 255)); o['fichiers'].append(nv)
+        pj += pv; poids += pj; dur['images'] += time.time() - t1_
+        o['jours'].append(dict(jour=d.isoformat(), img=nom, zoom=nz_, val=nv, src=[NOMS[x] for x in L], mer=mers, massifs=mas, poss=round(float(np.median(poss)), 1)))
         log(f"soleil : {d} ({'+'.join(L)}) mer de nuages {[(x['r'], x['z']) for x in mers]} ; au-dessus de 1 000 m {[(x['r'], x['h']) for x in mas]} ; {pj / 1e3:.0f} Ko")
     if not o['jours']: return None
     for nom in ('icon-d2', 'icon-eu', 'ifs'):
         if nom in utilises: S = SRC[nom]; o['src'].append(dict(nom=NOMS[nom], run=f"{S['t']:%Y-%m-%dT%HZ}"))
+    na, pa = altitudes_png(SORTIE, R); o['fichiers'].append(na); poids += pa
+    o['valeurs'] = dict(alt=na, taille=taille_val(), code='heures de soleil = v / 16 (255 : inconnu) ; altitude = v × 20 m (0 : mer)')
     o['taille_vue'] = list(fr_taille(FR_W[0])); o['box'] = list(FR_BOX)
     log(f"soleil : {len(o['jours'])} jours, {poids / 1e3:.0f} Ko d'images, {time.time() - T0:.0f} s au total ({', '.join(f'{k} {v:.0f} s' for k, v in dur.items())})")
     return o
