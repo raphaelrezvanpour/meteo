@@ -1064,20 +1064,21 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None):
     except Exception as e: log('soleil : IFS échec', repr(e)[:150])
     if not SRC: log('soleil : aucun modèle'); return None
     log('soleil : runs', [(k, f"{S['t']:%Y-%m-%dT%HZ}", len(S['la']), f"échéances {S['pas'][0]}…{S['pas'][-1]} ({len(S['pas'])})") for k, S in SRC.items()])
-    # ---- tranches de chaque jour pour une source : entre deux échéances disponibles, milieu dans le jour, de jour seulement (soleil levé quelque part)
-    coins = (np.array([s_, s_, n_, n_, (s_ + n_) / 2]), np.array([o_, e_, o_, e_, (o_ + e_) / 2]))
+    # ---- tranches de chaque jour pour une source : entre deux échéances disponibles, celles qui touchent la journée (soleil levé quelque part sur la carte) ;
+    # None si la source ne couvre pas toute la journée
+    coins = (np.array([s_, s_, n_, n_, (s_ + n_) / 2]), np.array([o_, e_, o_, e_, (o_ + e_) / 2])); CJ = {}
+    def journee(d):
+        if d not in CJ:
+            a, b = bornes(d); hs = [a + dt.timedelta(hours=i) for i in range(int(round((b - a).total_seconds() / 3600)))]
+            lev = [t for t in hs if float(_ciel_clair(*coins, 0, t, t + dt.timedelta(hours=1), 10)[0].max()) > 1]
+            CJ[d] = (lev[0], lev[-1] + dt.timedelta(hours=1))
+        return CJ[d]
     def tranches(S, d):
-        a, b = bornes(d); P_ = S['pas']; out = []
+        a, b = journee(d); P_ = S['pas']; out = []
         for h0, h1 in zip(P_[:-1], P_[1:]):
             t0, t1 = S['t'] + dt.timedelta(hours=h0), S['t'] + dt.timedelta(hours=h1)
-            if not (a <= t0 + (t1 - t0) / 2 < b): continue
-            if float(_ciel_clair(*coins, 0, t0, t1, 30)[0].max()) <= 0: continue
-            out.append((h0, h1, t0, t1))
-        if not out: return None
-        # le jour doit être couvert : première tranche partant avant le lever, dernière finissant après le coucher (soleil sous l'horizon aux bords)
-        if float(_ciel_clair(*coins, 0, out[0][2] - dt.timedelta(minutes=30), out[0][2], 10)[0].max()) > 0 and out[0][2] > a: return None
-        if float(_ciel_clair(*coins, 0, out[-1][3], out[-1][3] + dt.timedelta(minutes=30), 10)[0].max()) > 0 and out[-1][3] < b: return None
-        return out
+            if t1 > a and t0 < b: out.append((h0, h1, t0, t1))
+        return out if out and out[0][2] <= a and out[-1][3] >= b else None
     # ---- quel modèle pour quel jour
     plan = {}
     for k, d in enumerate(JOURS, 1):
