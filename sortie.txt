@@ -1,14 +1,36 @@
 ENS run 2026-12-15 00:00:00+00:00
+fenêtres tpg1 ['0-24', '12-36', '24-48', '36-60', '48-72', '60-84', '72-96', '84-108', '96-120', '108-132', '120-144', '132-156', '144-168', '156-180', '168-192', '180-204', '192-216', '204-228', '216-240']
+autres ep ['10fgg10', '10fgg15', '10fgg25', 'gh', 'msl', 'ptsa_gt_1p5stdev', 'ptsa_gt_1stdev', 'ptsa_gt_2stdev', 'ptsa_lt_1p5stdev', 'ptsa_lt_1stdev', 'ptsa_lt_2stdev', 't', 'tpg1', 'tpg10', 'tpg100', 'tpg20', 'tpg25', 'tpg5', 'tpg50', 'ws']
+tpg1 lu en 27.1 s
+pas 2t [6, 12, 30, 36, 54, 60, 78, 84, 102, 108, 126, 132, 150, 156, 174, 180, 198, 204, 222, 228]
+   503 p25/enfo/20261215000000-6h-enfo-ef.index
+   503 p25/enfo/20261215000000-6h-enfo-ef.index
+   503 p25/enfo/20261215000000-6h-enfo-ef.index
+   503 25/enfo/20261215000000-36h-enfo-ef.index
+   503 25/enfo/20261215000000-54h-enfo-ef.index
+   503 25/enfo/20261215000000-54h-enfo-ef.index
+   503 25/enfo/20261215000000-54h-enfo-ef.index
 Traceback (most recent call last):
-  File "/home/runner/work/meteo/meteo/d.py", line 28, in <module>
-    L = [json.loads(l) for l in S.get(f'{base}-240h-enfo-ep.index', timeout=30).text.splitlines()]
-         ^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/json/__init__.py", line 346, in loads
-    return _default_decoder.decode(s)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/json/decoder.py", line 338, in decode
-    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/json/decoder.py", line 356, in raw_decode
-    raise JSONDecodeError("Expecting value", s, err.value) from None
-json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+  File "/home/runner/work/meteo/meteo/d.py", line 47, in <module>
+    with ThreadPoolExecutor(32) as e: R = list(e.map(un, job))
+                                          ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/_base.py", line 619, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/_base.py", line 317, in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/meteo/meteo/d.py", line 46, in un
+    def un(a): s, x = a; return s, lit(plage(f'{base}-{s}h-enfo-ef.grib2', x)) - 273.15
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/meteo/meteo/d.py", line 20, in plage
+    raise RuntimeError(u)
+RuntimeError: https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261215/00z/ifs/0p25/enfo/20261215000000-6h-enfo-ef.grib2
