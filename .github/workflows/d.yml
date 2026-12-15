@@ -1,22 +1,54 @@
-name: essai releves
+name: Relevés concurrents
+# Relève chaque jour (vers 18 h à Paris) les prévisions publiques des sites concurrents
+# pour les 14 communes des stations de mesure, et les archive dans la branche
+# privée « releves-concurrents » (r/AAAAMMJJ.json), pour comparaison interne.
 on:
   push:
     branches: [essai-releves-x]
+  schedule:
+    - cron: '53 16 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Refaire le relevé du jour même s'il existe déjà"
+        type: boolean
+        default: false
 permissions:
   contents: write
+concurrency:
+  group: releves-concurrents
+  cancel-in-progress: false
 jobs:
-  d:
+  releve:
     if: "!contains(github.event.head_commit.message, 'sortie')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: releves-concurrents
+          path: archive
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q requests beautifulsoup4 lxml
-      - run: mkdir -p out && python run.py 2>&1 | tee out/journal.txt
-      - if: always()
+      - name: Relevé
         run: |
-          git add -A out
-          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "sortie" || true
-          git push -q origin HEAD:essai-releves-x
+          python outils/releves_concurrents.py --sortie archive/r ${{ inputs.force && '--force' || '' }}
+      - name: Archivage
+        if: always()
+        run: |
+          cd archive
+          git add -A r
+          if git diff --cached --quiet; then echo "Rien de nouveau"; exit 0; fi
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Relevé concurrents du $(TZ=Europe/Paris date +%F)"
+          for i in 1 2 3; do
+            git push -q origin HEAD:releves-concurrents && exit 0
+            git pull -q --rebase origin releves-concurrents
+          done
+          exit 1
+      - name: Sortie de l'essai
+        if: always()
+        run: |
+          mkdir -p out && ls -la archive/r > out/journal.txt
+          git add -A out && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "sortie" && git push -q origin HEAD:essai-releves-x
