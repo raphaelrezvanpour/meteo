@@ -1,6 +1,6 @@
-soleil : runs [('icon-d2', '2026-12-15T21Z', 160203), ('icon-eu', '2026-12-15T18Z', 28397), ('ifs', '2026-12-15T12Z', 2747)]
-soleil : plan {1: ['ifs'], 2: ['ifs'], 3: ['ifs'], 4: ['ifs'], 5: ['ifs'], 6: ['ifs'], 7: ['ifs']}
-soleil : 30/30 échéances lues (13 s), ifs 30
+soleil : runs [('icon-d2', '2026-12-15T21Z', 160203, 'échéances 0…48 (49)'), ('icon-eu', '2026-12-15T18Z', 28397, 'échéances 0…120 (121)'), ('ifs', '2026-12-15T12Z', 2747, 'échéances 0…240 (65)')]
+soleil : plan {1: ['ifs'], 2: ['ifs'], 3: ['ifs'], 4: ['ifs'], 5: ['ifs'], 6: ['ifs'], 7: ['ifs']} ; jours couverts {'icon-d2': [], 'icon-eu': [], 'ifs': [1, 2, 3, 4, 5, 6, 7]}
+soleil : 30/30 échéances lues (29 s), ifs 30
 soleil : 2026-12-17 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 5.6), ('Alpes du Sud', 2.6), ('Pyrénées', 1.1), ('Massif central', 0.6), ('Jura', 6.1), ('Vosges', 0.6), ('Corse', 0.5)] ; 610 Ko
 soleil : 2026-12-18 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 3.3), ('Alpes du Sud', 1.3), ('Pyrénées', 0.9), ('Massif central', 0.4), ('Jura', 4.4), ('Vosges', 2.1), ('Corse', 0.2)] ; 626 Ko
 soleil : 2026-12-19 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 0.8), ('Alpes du Sud', 0.3), ('Pyrénées', 2.2), ('Massif central', 0.4), ('Jura', 1.0), ('Vosges', 0.1), ('Corse', 2.4)] ; 576 Ko
@@ -8,8 +8,8 @@ soleil : 2026-12-20 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du No
 soleil : 2026-12-21 (ifs) mer de nuages [('Alpes du Nord', 1700)] ; au-dessus de 1 000 m [('Alpes du Nord', 3.9), ('Alpes du Sud', 7.3), ('Pyrénées', 0.4), ('Massif central', 0.4), ('Jura', 0.3), ('Vosges', 0.0), ('Corse', 4.4)] ; 636 Ko
 soleil : 2026-12-22 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 1.0), ('Alpes du Sud', 3.9), ('Pyrénées', 0.6), ('Massif central', 1.7), ('Jura', 0.2), ('Vosges', 0.0), ('Corse', 0.0)] ; 617 Ko
 soleil : 2026-12-23 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 6.6), ('Alpes du Sud', 7.2), ('Pyrénées', 0.5), ('Massif central', 5.7), ('Jura', 3.2), ('Vosges', 0.0), ('Corse', 7.9)] ; 690 Ko
-soleil : 7 jours, 4346 Ko d'images, 30 s au total (heures 0 s, tables 1 s, pixels 4 s, images 12 s)
-durée 30 s
+soleil : 7 jours, 4346 Ko d'images, 45 s au total (heures 0 s, tables 1 s, pixels 4 s, images 12 s)
+durée 46 s
 Chamonix                 haut 2750 bas 1035 : 6.6/6.4 0.5/5.7 0.1/1.9 0.8/0.1 5.7/0.9 0.8/0.6 7.4/4.8
 Les Contamines           haut 2450 bas 1164 : 6.6/6.3 1.9/5.9 0.7/1.8 0.6/0.1 4.3/1.1 0.7/0.5 7.5/4.8
 Megève                   haut 2350 bas 1110 : 6.7/6.2 2.8/5.9 1.1/1.8 0.6/0.1 3.6/1.1 0.5/0.5 7.5/4.2
