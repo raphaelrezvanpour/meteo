@@ -100,8 +100,10 @@ def gfs(la, lo, fin=384):
          'hz': lambda l: ':HGT:highest tropospheric freezing level:' in l}   # iso 0 de GFS (m, au-dessus de la mer) : même définition que le nôtre ; facultatif
     pas = list(range(3, 241, 3)) + list(range(243 if requests.head(u(243) + '.idx', timeout=30).status_code == 200 else 252, fin + 1, 3 if requests.head(u(243) + '.idx', timeout=30).status_code == 200 else 12))
     print('GFS : pas de', pas[-1] - pas[-2], 'h après 10 jours', flush=True)
+    # pression au niveau de la mer et humidité à 2 m : seulement entre 96 et 240 h, pour les heures intermédiaires des jours 6 à 8 (densifie3) ; facultatives
+    V2 = {'pm': lambda l: ':PRMSL:mean sea level:' in l, 'rh': lambda l: ':RH:2 m above ground:' in l}
     def un(s):
-        o = morceaux(u(s), {**V, **({'z': lambda l: ':HGT:surface:' in l} if s == 3 else {})})
+        o = morceaux(u(s), {**V, **(V2 if 96 <= s <= 240 else {}), **({'z': lambda l: ':HGT:surface:' in l} if s == 3 else {})})
         return s, {k: (mondial(v, la, lo, .5) if not k.startswith('_') else v) for k, v in o.items()}
     with ThreadPoolExecutor(8) as ex: R = dict(ex.map(un, pas))
     cum = {0: np.zeros(len(la))}
@@ -110,6 +112,8 @@ def gfs(la, lo, fin=384):
     R0 = dt.datetime(d.year, d.month, d.day, z, tzinfo=UTC); print('GFS', iso(R0), 'jusqu’à', fin, 'h en', round(time.time() - t0), 's', flush=True)
     return dict(run=R0, oro=R[3].get('z'), h=pas, t={s: R[s]['t'] - 273.15 for s in pas}, tp={s: cum[s] for s in pas}, g={s: R[s].get('g', np.nan) * 3.6 for s in pas},
                 w={s: np.hypot(R[s]['u'], R[s]['v']) * 3.6 for s in pas}, c={s: R[s].get('c', np.nan) for s in pas}, z0={s: R[s]['hz'] for s in pas if 'hz' in R[s]},
+                a={s: np.degrees(np.arctan2(-R[s]['u'], -R[s]['v'])) % 360 for s in pas},   # direction d'où vient le vent (°)
+                pm={s: R[s]['pm'] / 100 for s in pas if 'pm' in R[s]}, rh={s: np.clip(R[s]['rh'], 1, 100) for s in pas if 'rh' in R[s]},
                 **{k: {s: pct(R[s][k]) for s in pas if k in R[s]} for k in ('cl', 'cm', 'ch')})
 
 def gefs(la, lo, de=210, fin=384):
@@ -339,6 +343,85 @@ def fourchettes(FH, FJ, n, GS=None):
             P_ = np.clip(np.array(pk_), 0, None); V[:, d, 4] = pmx; V[:, d, 5] = np.minimum(pmx, np.nanmin(P_, 0)); V[:, d, 6] = np.maximum(pmx, np.nanmax(P_, 0))
     return dict(jours=J, v=V)
 
+# ---------------- jours 6 à 8 au pas de 3 h
+# IFS (données ouvertes du CEPMMT) n'est publié que toutes les 6 h au-delà de 144 h ; le mélange des jours suit ses échéances, si bien que les tableaux
+# du site passaient à 6 h dès le 6e jour. GFS, lui, donne une vraie prévision toutes les 3 h jusqu'à 240 h (déjà téléchargée, voir gfs()).
+# Entre deux échéances de 6 h du mélange (s - 3 et s + 3), on ajoute l'échéance s : le mélange y est la moyenne de ses deux voisins, plus l'écart
+# que GFS fait lui-même à l'heure s par rapport à la moyenne de ses deux voisins (sa vraie évolution à 3 h : courbe du jour, arrivée de la pluie).
+# Autrement dit, la part d'IFS (absente à cette heure) est estimée en suivant l'évolution de GFS ; GFS garde sa propre valeur. Pas de GFS : rien d'ajouté.
+# Pluie : le cumul de 6 h du mélange est partagé entre les deux moitiés comme GFS le partage (moitié-moitié si GFS est sec) ; rafales de même
+# (maximum sur chaque moitié) ; ensoleillement : partagé selon la durée du jour dans chaque moitié. Iso 0 d'IFS seul, air libre des sommets,
+# incertitude : moyenne des deux voisins (champs lents, déjà interpolés ainsi de 81 à 144 h pour l'iso 0).
+def fin_j7(run):
+    """Dernière échéance (h depuis le run IFS) du 7e jour affiché, avec la même marge que collecte.fin_j10 (un run sert jusqu'à ~24 h après son heure) :
+    216 h pour 00 h, 204 h pour 12 h (multiple de 6 h, dont la valeur donne la pluie du dernier créneau)."""
+    import math
+    from zoneinfo import ZoneInfo
+    PZ = ZoneInfo('Europe/Paris'); d = heure(run); j = (d + dt.timedelta(hours=24)).astimezone(PZ).date() + dt.timedelta(days=8)
+    return int(math.ceil((dt.datetime(j.year, j.month, j.day, tzinfo=PZ) - d).total_seconds() / 3600 / 6) * 6)
+def soleil_haut(la, lo, t0, h):
+    """Part (0 à 1) de l'intervalle [t0, t0 + h heures] où le soleil est à plus de 4° au-dessus de l'horizon, point par point (même calcul que collecte.semaine_run)."""
+    import math
+    la, lo = np.radians(np.asarray(la, 'f8')), np.asarray(lo, 'f8'); cz = []
+    for m in np.arange(5, h * 60, 10):
+        t = t0 + dt.timedelta(minutes=float(m)); jj = t.timetuple().tm_yday; de = math.radians(-23.44 * math.cos(2 * math.pi * (jj + 10) / 365))
+        ha = np.radians((t.hour + t.minute / 60 - 12) * 15 + lo); cz.append(np.sin(la) * math.sin(de) + np.cos(la) * math.cos(de) * np.cos(ha))
+    return (np.array(cz) > math.sin(math.radians(4))).mean(0)
+def densifie3(jours, src, la, lo, fin=None):
+    """Ajoute aux jours les échéances de 3 h manquantes (au-delà de 144 h) jusqu'à fin (défaut : fin_j7) là où GFS les donne. Modifie jours en place.
+    src : {champ: fonction(T) -> valeurs aux points ou None} pour GFS ('t', 'w', 'c', 'g', 'a', 'pm', 'rh', 'z0', 'tp' cumulé). Renvoie les échéances ajoutées."""
+    pas = list(jours['pas']); RI = heure(jours['run']); fin = fin or fin_j7(jours['run']); T = lambda s: RI + dt.timedelta(hours=s); n = len(la)
+    def tous(k, ss):
+        f = src.get(k); v = [f(T(s)) if f else None for s in ss]
+        return None if any(x is None for x in v) else [np.asarray(x, 'f8') for x in v]
+    aj = []
+    for s in range(3, fin, 3):   # la série reste continue : on s'arrête au premier trou de GFS
+        if s in pas or s - 3 not in pas or s + 3 not in pas: continue
+        if tous('t', (s - 3, s, s + 3)) is None or tous('tp', (s - 3, s, s + 3)) is None: break
+        aj.append(s)
+    if not aj: return []
+    neuf = sorted(pas + aj); ix = {s: i for i, s in enumerate(pas)}
+    ENT = ('z0', 'z0i', 'z0v', 'z0mv', 'a', 'h', 'so', 'w', 'g', 'c', 'pq')   # valeurs entières (comme les colonnes d'origine) ; les autres à 0,1 près
+    TRAN = ('t', 'w', 'c', 'pm', 'z0', 'a', 'h', 'u', 'tl', 'z0i', 'z0v', 'z0mv')   # valeurs à l'instant de l'échéance ; tp cumulé ; pq, g, so : sur le pas qui finit à l'échéance
+    GFS = {'t': 't', 'w': 'w', 'c': 'c', 'pm': 'pm', 'z0': 'z0', 'h': 'rh'}   # champ du mélange -> champ GFS qui donne la forme à 3 h
+    BORNE = {'w': (0, None), 'c': (0, 100), 'h': (1, 100), 'z0': (0, None), 'g': (0, None)}
+    cles = [k for k, v in jours.items() if isinstance(v, list) and len(v) == n and v and isinstance(v[0], list) and len(v[0]) == len(pas)]
+    out = {}
+    for k in cles:
+        X = np.array(jours[k], 'f8'); Y = np.full((n, len(neuf)), np.nan); Y[:, [neuf.index(s) for s in pas]] = X
+        for s in aj:
+            a, b, m, jb = X[:, ix[s - 3]], X[:, ix[s + 3]], neuf.index(s), neuf.index(s + 3)
+            if k == 'tp':   # cumul : partage du cumul de 6 h comme GFS le partage
+                g0, gm, g1 = tous('tp', (s - 3, s, s + 3)); d6 = g1 - g0; f = np.where(d6 >= .1, np.clip((gm - g0) / np.maximum(d6, 1e-6), 0, 1), .5)
+                Y[:, m] = a + f * np.clip(b - a, 0, None)
+            elif k == 'pq': Y[:, m] = b   # part des modèles qui voient la pluie : celle de la fenêtre de 6 h, pour les deux moitiés
+            elif k == 'g':   # rafale maxi : la valeur de 6 h va à la moitié où GFS souffle le plus, l'autre au prorata de GFS
+                G3 = tous('g', (s - 3, s, s + 3))
+                if G3 is None: Y[:, m] = b
+                else:
+                    h1, h2 = np.maximum(G3[0], G3[1]), np.maximum(G3[1], G3[2]); mx = np.maximum(np.maximum(h1, h2), 1e-6)
+                    Y[:, m], Y[:, jb] = np.round(b * h1 / mx), np.round(b * h2 / mx)
+            elif k == 'so':   # heures de soleil du pas de 6 h, partagées selon la part du jour (soleil à plus de 4°) dans chaque moitié
+                p1, p2 = soleil_haut(la, lo, T(s - 3), 3), soleil_haut(la, lo, T(s), 3); H = np.clip(b, 0, None) * 6 / 100
+                h1 = np.where(p1 + p2 > 0, H * p1 / np.maximum(p1 + p2, 1e-9), H / 2); h1 = np.clip(h1, H - 3, 3); inc = ~(b >= 0)   # au plus 3 h de soleil par moitié
+                Y[:, m] = np.where(inc, b, 100 * h1 / 3); Y[:, jb] = np.where(inc, b, 100 * (H - h1) / 3)
+            elif k == 'a':   # direction : moyenne des deux voisins (sur le cercle) plus la rotation de GFS
+                lin = np.degrees(np.arctan2(np.sin(np.radians(a)) + np.sin(np.radians(b)), np.cos(np.radians(a)) + np.cos(np.radians(b))))
+                A3 = tous('a', (s - 3, s, s + 3)); dv = 0
+                if A3 is not None:
+                    lg = np.degrees(np.arctan2(np.sin(np.radians(A3[0])) + np.sin(np.radians(A3[2])), np.cos(np.radians(A3[0])) + np.cos(np.radians(A3[2]))))
+                    dv = (A3[1] - lg + 180) % 360 - 180
+                Y[:, m] = (lin + dv) % 360
+            else:   # valeur à l'instant : moyenne des voisins + écart de GFS à la moyenne de ses voisins (sinon moyenne seule)
+                Z3 = tous(GFS[k], (s - 3, s, s + 3)) if k in GFS else None
+                dv = Z3[1] - (Z3[0] + Z3[2]) / 2 if Z3 is not None else 0
+                y = (a + b) / 2 + np.nan_to_num(dv); lo_, hi_ = BORNE.get(k, (None, None))
+                Y[:, m] = np.clip(y, lo_, hi_) if (lo_ is not None or hi_ is not None) else y
+        fi = np.isfinite(Y); Z = np.rint(np.where(fi, Y, 0)).astype(int) if k in ENT else np.round(np.where(fi, Y, 0), 1)
+        if fi.all(): out[k] = Z.tolist()
+        else: Z = Z.astype(object); Z[~fi] = None; out[k] = Z.tolist()   # valeur inconnue : None, comme à l'origine
+    jours.update(out, pas=neuf, pas_gfs=aj)   # tout d'un coup (une erreur en route laisse les jours intacts) ; pas_gfs : échéances ajoutées, le site peut le dire
+    return aj
 def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None, info=None):
     """Modifie S (horaire AROME) et jours (IFS) en place. Renvoie les tendances GEFS (ou None).
     info : sources déjà lues aux points (collecte en parallèle : za, arp, icon, gfs, gefs, gsp, zi ; None = absente) ; sinon téléchargées ici."""
@@ -553,6 +636,20 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                       '; écart moyen au seul IFS', round(float(np.nanmean(np.abs(Zm - ZvI))), 0), 'm', flush=True)
             except Exception as e: print('iso 0 des jours : mélange impossible, IFS seul :', repr(e)[:150], flush=True)
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
+        # jours 6 à 8 au pas de 3 h : échéances intermédiaires d'après l'évolution de GFS (voir densifie3) ; avant la correction des biais, qui va par tranche de 3 h
+        if G is not None and os.environ.get('DENSIFIE3', '1') != '0':
+            try:
+                def gv(k): return lambda T: vers(G, k, T) if G.get(k) else None
+                def nebG(T):   # nuages de GFS, même formule que dans le mélange ci-dessus (par étage, nuages hauts à 45 %, jamais plus que la couverture totale)
+                    ct = pct(np.nan_to_num(vers(G, 'c', T))) if G.get('c') and vers(G, 'c', T) is not None else None
+                    if all(G.get(k) and vers(G, k, T) is not None for k in ('cl', 'cm', 'ch')):
+                        l_, m_, h_ = (np.nan_to_num(vers(G, k, T)) / 100 for k in ('cl', 'cm', 'ch')); c_ = 100 * (1 - (1 - l_) * (1 - m_) * (1 - .45 * h_))
+                        return np.maximum(np.minimum(c_, ct), 100 * l_) if ct is not None else c_
+                    return ct
+                aj = densifie3(jours, {**{k: gv(k) for k in ('t', 'w', 'g', 'a', 'pm', 'rh')}, 'c': nebG, 'z0': lambda T: z0m(G, T), 'tp': lambda T: cumul(G, T)}, la, lo)
+                if aj: jours['source'] += ' ; de 144 à ' + str(aj[-1] + 3) + ' h, heures intermédiaires selon l’évolution de GFS'
+                print('jours au pas de 3 h :', len(aj), 'échéances ajoutées (forme GFS)', aj[:1], '…', aj[-1:], '; fin visée', fin_j7(jours['run']), 'h', flush=True)
+            except Exception as e: print('jours au pas de 3 h : impossible, pas de 6 h au-delà de 144 h :', repr(e)[:200], flush=True)
         try: debiaise(None, None, jours, zA, la, lo)
         except Exception as e: print('biais des jours non corrigés :', repr(e)[:150], flush=True)
         print('mélange des jours :', 'IFS', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', '+ GFS' if G else '', flush=True)

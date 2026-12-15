@@ -1691,7 +1691,7 @@ function SeptM({ S, c }) {
 }
 
 
-/* ---------- les 7 prochains jours : un tableau par jour, de haut en bas (toutes les 3 h jusqu’au 6e jour, puis toutes les 6 h) ---------- */
+/* ---------- les 7 prochains jours : un tableau par jour, de haut en bas (toutes les 3 h jusqu’au 7e jour, puis toutes les 6 h) ---------- */
 // durée (h) de chaque pas du jour : 1 h (AROME), 3 ou 6 h (mélange de modèles)
 const pas7 = g => { const n = g.hr.length, d = (a, b) => ((g.hr[b] - g.hr[a]) + 24) % 24 || 24; return g.hr.map((_, k) => n < 2 ? 1 : k < n - 1 ? d(k, k + 1) : d(k - 1, k)); };
 // ressenti (refroidissement éolien, même formule que l'heure par heure) quand le modèle ne le donne pas
@@ -1709,8 +1709,9 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
     pm: val7(g.pm, k0), z0: val7(g.z0, k0),
     nb: g.cl ? Math.round(moy(ks.map(k => g.cl[k] || 0))) : null }; };   // nuages bas (%), jours heure par heure (AROME) seulement : détail du créneau
 // lignes toutes les n heures (1 h, 4 h, 7 h… ou 1 h, 7 h, 13 h, 19 h, les heures du mélange de modèles) ; un pas déjà plus long reste tel quel
-// n = 3 demandé mais le jour n'est pas couvert en entier au pas de 3 h (mélange de modèles : 3 h jusqu'à ~144 h après le run, puis 6 h ; jour charnière
-// mêlant les deux) : on passe à 6 h, en regroupant les pas de 3 h par deux, sans inventer de valeur intermédiaire
+// n = 3 demandé mais le jour n'est pas couvert en entier au pas de 3 h (mélange de modèles : 3 h jusqu'au 7e jour quand la collecte a pu compléter
+// IFS avec GFS, voir modeles.densifie3, sinon 3 h jusqu'à 144 h après le run, puis 6 h ; jour charnière mêlant les deux) : on passe à 6 h,
+// en regroupant les pas de 3 h par deux, sans inventer de valeur intermédiaire
 const tr3 = g => !g.dt || (g.hr.length >= 8 && g.dt.every(v => v === 3));
 const pasN = (d, n) => { const g = d.v; if (n < 6 && !tr3(g)) n = 6; const st = g.dt && g.dt.every(v => v != null) ? g.dt : pas7(g);
   if (st[0] >= n) return g.hr.map((h, k) => grp7(g, [k], h, st[k]));
@@ -1940,14 +1941,21 @@ function Graphe10({ S, c }) {
     </div>
     <p class="t7leg">${mob ? 'Fais glisser le graphique vers la gauche pour voir la suite ; touche-le pour lire les valeurs. ' : 'Passe la souris sur le graphique pour lire les valeurs. '}Fond bleuté : la nuit.${lA && lA !== fin ? ` Heure par heure (modèle AROME) jusqu’au ${paris(lA.t).j} ${paris(lA.t).h}${NB}h (trait pointillé), puis toutes les 3 h et 6 h (mélange de modèles).` : ''} Pluie en mm par heure (neige en violet, en eau fondue) ; iso 0 : altitude où l’air passe sous 0${NB}°C.</p></div>`;
 }
-// un tableau par jour : toutes les 3 h jusqu'au 6e jour (heures AROME regroupées par 3, puis mélange de modèles s'il couvre le jour au pas de 3 h), puis toutes les 6 h ; jusqu'au 10e jour.
+// un tableau par jour : toutes les 3 h jusqu'au 7e jour (heures AROME regroupées par 3, puis mélange de modèles s'il couvre le jour au pas de 3 h), puis toutes les 6 h ; jusqu'au 10e jour.
 // Replié par défaut : les 3 premiers jours, puis le haut du 4e qui s'efface vers le fond ; « Voir les 10 prochains jours » déroule la suite sur place (état gardé le temps de la visite).
 const T7K = 'embellie-10ouv', T7O = () => { try { return sessionStorage.getItem(T7K) === '1'; } catch { return false; } };
 // tableau ou graphique : choix gardé le temps de la visite
 const T7V = 'embellie-10vue', T7G = () => { try { return sessionStorage.getItem(T7V) === 'g'; } catch { return false; } };
 const CHV = html`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
-// toutes les 3 h jusqu'au 6e jour (s'il est couvert en entier au pas de 3 h, voir pasN), puis toutes les 6 h
-const P37 = 6, T7A = 9, T7m = 2.4;
+// toutes les 3 h jusqu'au 7e jour (s'il est couvert en entier au pas de 3 h, voir pasN), puis toutes les 6 h : les 3 derniers jours (8 à 10) ;
+// demande de Raph du 15/12 (avant : jusqu'au 6e jour, et en pratique 5, IFS n'étant publié que toutes les 6 h au-delà de 144 h)
+// jours montrés toutes les 3 h dont certaines heures ont été ajoutées par la collecte d'après GFS (previsions.json jours.pas_gfs, voir modeles.densifie3) :
+// une phrase sous la légende pour le dire ; rien si aucun (collecte ancienne, GFS absent)
+const gfs7 = (D8, L) => { const J = D && D.jours; if (!J || !J.pas_gfs || !J.pas_gfs.length) return null; const r = Date.parse(J.run), G = new Set(J.pas_gfs.map(p => paris(r + p * 36e5).k));
+  const j = D8.filter((d, i) => G.has(d.p.k) && L[i].length && L[i][0].st === 3); if (!j.length) return null;
+  const n = j.map(d => `${d.p.j} ${d.p.d}`), t = MAJ(n.length === 1 ? n[0] : n.slice(0, -1).join(', ') + ' et ' + n[n.length - 1]);
+  return `${t}${NB}: le modèle européen IFS n’est publié que toutes les 6${NB}h à cette échéance ; les heures intermédiaires suivent l’évolution du modèle américain GFS, publié toutes les 3${NB}h.`; };
+const P37 = 7, T7A = 9, T7m = 2.4;
 function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.filter(o => o.j).map(o => o.j), D8 = [...W7, ...JX], L = D8.map((d, i) => pasN(d, i < P37 ? 3 : 6)), T = A.filter(o => !o.j);
   // échelle de température : un degré a la même hauteur tous les jours (les amplitudes et les pentes se comparent d'un jour à l'autre), mais chaque jour
   // ne réserve que la hauteur de sa propre amplitude (avant : une fenêtre commune à tous les jours laissait du blanc les jours doux et réguliers).
@@ -1989,10 +1997,10 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
       <p class="t7sep">Au-delà d’une semaine, la prévision est moins sûre</p>${JX.map((d, k) => jour(d, 7 + k))}
       ${T.length > 0 && html`<p class="t7tc"><b>${lT}${NB}:</b> simple tendance (modèle américain GFS et son ensemble), sans le détail des heures ni le vent.</p><${TendJ} T=${T}/>`}</div></div>
     <button type="button" class=${'t7plus' + (ouv ? ' ouv' : '')} ref=${bRef} aria-expanded=${ouv} aria-controls=${id} onClick=${bascule}>${ouv ? 'Replier sur 3 jours' : 'Voir les 10 prochains jours'}${CHV}</button>
-    ${LEG7}</section>`; }
+    ${LEG7}${(() => { const g = gfs7(D8, L); return g && html`<p class="t7leg t7gfs">${g}</p>`; })()}</section>`; }
 /* ---------- « le fil des 10 jours » : une seule vue continue qu'on fait glisser du doigt, comme un météogramme grand public ----------
    Au-dessus : un résumé des jours, compact et cliquable (toucher un jour fait glisser le fil jusqu'à lui). Une « tête de lecture » fixe, au tiers
-   gauche, lit en clair le créneau visé : on explore en glissant, sans rien ouvrir. Mêmes créneaux que le tableau (pasN : 3 h jusqu'au 6e jour, puis 6 h),
+   gauche, lit en clair le créneau visé : on explore en glissant, sans rien ouvrir. Mêmes créneaux que le tableau (pasN : 3 h jusqu'au 7e jour, puis 6 h),
    même fourchette (BD), même iso 0 et même limite pluie-neige (montagne seulement). Le pas s'élargit avec l'échéance : un jour au pas de 3 h prend
    24 × FIL3 px, un jour au pas de 6 h 24 × FIL6 px (moins de détail, moins de place). Jamais deux rangées de grands chiffres : la courbe n'écrit que le
    plus chaud et le plus froid de chaque jour, tout le reste est dans la tête de lecture. */
