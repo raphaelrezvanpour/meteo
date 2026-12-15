@@ -1,0 +1,24 @@
+# essai temporaire (branche agent-air-polluants seulement) : lance outils/plus.py et garde sortie/ en artefact ; retiré juste après l'essai
+name: Essai air polluants
+on:
+  push:
+    branches: [agent-air-polluants]
+    paths: ['.github/workflows/essai-air-polluants.yml']
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy requests
+      - run: |
+          mkdir -p precedent
+          git fetch -q --depth 1 --filter=blob:none origin donnees && git show FETCH_HEAD:plus.json > precedent/plus.json || true
+          ls -la precedent
+          time python outils/plus.py
+          ls -la sortie; python -c "import json;a=json.load(open('sortie/air.json'));print(a['t0'],len(a['p']),a['p'][0])"
+          gzip -k -9 sortie/air.json sortie/plus.json; ls -la sortie
+      - uses: actions/upload-artifact@v4
+        with: { name: air, path: sortie, retention-days: 2 }
