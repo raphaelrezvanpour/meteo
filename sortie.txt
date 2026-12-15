@@ -1,36 +1,85 @@
 ENS run 2026-12-15 00:00:00+00:00
-fenêtres tpg1 ['0-24', '12-36', '24-48', '36-60', '48-72', '60-84', '72-96', '84-108', '96-120', '108-132', '120-144', '132-156', '144-168', '156-180', '168-192', '180-204', '192-216', '204-228', '216-240']
-autres ep ['10fgg10', '10fgg15', '10fgg25', 'gh', 'msl', 'ptsa_gt_1p5stdev', 'ptsa_gt_1stdev', 'ptsa_gt_2stdev', 'ptsa_lt_1p5stdev', 'ptsa_lt_1stdev', 'ptsa_lt_2stdev', 't', 'tpg1', 'tpg10', 'tpg100', 'tpg20', 'tpg25', 'tpg5', 'tpg50', 'ws']
-tpg1 lu en 27.1 s
-pas 2t [6, 12, 30, 36, 54, 60, 78, 84, 102, 108, 126, 132, 150, 156, 174, 180, 198, 204, 222, 228]
-   503 p25/enfo/20261215000000-6h-enfo-ef.index
-   503 p25/enfo/20261215000000-6h-enfo-ef.index
-   503 p25/enfo/20261215000000-6h-enfo-ef.index
-   503 25/enfo/20261215000000-36h-enfo-ef.index
-   503 25/enfo/20261215000000-54h-enfo-ef.index
-   503 25/enfo/20261215000000-54h-enfo-ef.index
-   503 25/enfo/20261215000000-54h-enfo-ef.index
-Traceback (most recent call last):
-  File "/home/runner/work/meteo/meteo/d.py", line 47, in <module>
-    with ThreadPoolExecutor(32) as e: R = list(e.map(un, job))
-                                          ^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/_base.py", line 619, in result_iterator
-    yield _result_or_cancel(fs.pop())
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/_base.py", line 317, in _result_or_cancel
-    return fut.result(timeout)
-           ^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/_base.py", line 456, in result
-    return self.__get_result()
-           ^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
-    raise self._exception
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/thread.py", line 59, in run
-    result = self.fn(*self.args, **self.kwargs)
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/meteo/meteo/d.py", line 46, in un
-    def un(a): s, x = a; return s, lit(plage(f'{base}-{s}h-enfo-ef.grib2', x)) - 273.15
-                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/meteo/meteo/d.py", line 20, in plage
-    raise RuntimeError(u)
-RuntimeError: https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261215/00z/ifs/0p25/enfo/20261215000000-6h-enfo-ef.grib2
+tpg1 10 fenêtres en 2.0 s
+GEFS run 2026-12-15 06:00:00+00:00
+gespr surface : ['PRES:surface:24 hour fcst:ens std dev', 'TSOIL:0-0.1 m below ground:24 hour fcst:ens std dev', 'SOILW:0-0.1 m below ground:24 hour fcst:ens std dev', 'WEASD:surface:24 hour fcst:ens std dev', 'SNOD:surface:24 hour fcst:ens std dev', 'ICETK:surface:24 hour fcst:ens std dev', 'TMP:2 m above ground:24 hour fcst:ens std dev', 'RH:2 m above ground:24 hour fcst:ens std dev', 'TMAX:2 m above ground:18-24 hour max fcst:ens std dev', 'TMIN:2 m above ground:18-24 hour min fcst:ens std dev', 'UGRD:10 m above ground:24 hour fcst:ens std dev', 'VGRD:10 m above ground:24 hour fcst:ens std dev', 'APCP:surface:18-24 hour acc fcst:ens std dev', 'CSNOW:surface:18-24 hour ave fcst:ens std dev', 'CICEP:surface:18-24 hour ave fcst:ens std dev', 'CFRZR:surface:18-24 hour ave fcst:ens std dev', 'CRAIN:surface:18-24 hour ave fcst:ens std dev', 'LHTFL:surface:18-24 hour ave fcst:ens std dev', 'SHTFL:surface:18-24 hour ave fcst:ens std dev', 'PWAT:entire atmosphere (considered as a single layer):24 hour fcst:ens std dev', 'TCDC:entire atmosphere:18-24 hour ave fcst:ens std dev', 'DSWRF:surface:18-24 hour ave fcst:ens std dev', 'DLWRF:surface:18-24 hour ave fcst:ens std dev', 'USWRF:surface:18-24 hour ave fcst:ens std dev', 'ULWRF:surface:18-24 hour ave fcst:ens std dev', 'ULWRF:top of atmosphere:18-24 hour ave fcst:ens std dev', 'PRMSL:mean sea level:24 hour fcst:ens std dev']
+gep01 f 3 ['APCP:surface:0-3 hour acc fcst:ENS=+1']
+gep01 f 6 ['APCP:surface:0-6 hour acc fcst:ENS=+1']
+gep01 f 9 ['APCP:surface:6-9 hour acc fcst:ENS=+1']
+gep01 f 12 ['APCP:surface:6-12 hour acc fcst:ENS=+1']
+gep01 f 234 ['APCP:surface:228-234 hour acc fcst:ENS=+1']
+gep01 f 240 ['APCP:surface:234-240 hour acc fcst:ENS=+1']
+APCP 1240 messages 114 Mo en 4.0 s ; cumuls ('0', '6') ('6', '12')
+gespr TMP2m en 0.3 s
+
+== Grenoble
+      0-24 Tue 15  pluie>1mm européen   0 %  américain None %   écart temp. américain [0.4, 0.2, 0.2]
+   216-240 Thu 24  pluie>1mm européen  55 %  américain 71 %   écart temp. américain []
+     24-48 Wed 16  pluie>1mm européen   0 %  américain 0 %   écart temp. américain [0.1, 0.3, 0.3, 0.6]
+   120-144 Sun 20  pluie>1mm européen 100 %  américain 100 %   écart temp. américain [1.7, 1.7, 1.3, 1.4]
+     48-72 Thu 17  pluie>1mm européen  13 %  américain 39 %   écart temp. américain [0.7, 0.6, 0.4, 0.8]
+   144-168 Mon 21  pluie>1mm européen  88 %  américain 94 %   écart temp. américain [1.8, 1.5, 2.0, 1.9]
+     72-96 Fri 18  pluie>1mm européen  86 %  américain 90 %   écart temp. américain [0.9, 1.3, 1.0, 1.2]
+   168-192 Tue 22  pluie>1mm européen  88 %  américain 90 %   écart temp. américain [2.9, 2.0, 2.1, 1.8]
+   192-216 Wed 23  pluie>1mm européen  86 %  américain 87 %   écart temp. américain [2.1, 2.1, 1.5]
+    96-120 Sat 19  pluie>1mm européen  94 %  américain 97 %   écart temp. américain [1.6, 1.3, 1.3, 2.1]
+
+== StPierre
+      0-24 Tue 15  pluie>1mm européen   0 %  américain None %   écart temp. américain [0.3, 0.3, 0.2]
+   216-240 Thu 24  pluie>1mm européen  55 %  américain 55 %   écart temp. américain []
+     24-48 Wed 16  pluie>1mm européen   0 %  américain 0 %   écart temp. américain [0.2, 0.4, 0.2, 0.4]
+   120-144 Sun 20  pluie>1mm européen 100 %  américain 97 %   écart temp. américain [1.4, 1.8, 1.4, 1.5]
+     48-72 Thu 17  pluie>1mm européen  13 %  américain 23 %   écart temp. américain [0.7, 0.8, 0.6, 0.7]
+   144-168 Mon 21  pluie>1mm européen  88 %  américain 94 %   écart temp. américain [1.8, 1.4, 1.9, 1.9]
+     72-96 Fri 18  pluie>1mm européen  86 %  américain 68 %   écart temp. américain [1.0, 1.2, 1.0, 1.1]
+   168-192 Tue 22  pluie>1mm européen  88 %  américain 87 %   écart temp. américain [3.1, 1.9, 2.0, 1.9]
+   192-216 Wed 23  pluie>1mm européen  86 %  américain 81 %   écart temp. américain [2.3, 2.1, 1.5]
+    96-120 Sat 19  pluie>1mm européen  94 %  américain 87 %   écart temp. américain [1.5, 1.7, 1.1, 1.8]
+
+== Lyon
+      0-24 Tue 15  pluie>1mm européen   0 %  américain None %   écart temp. américain [0.3, 0.7, 0.2]
+   216-240 Thu 24  pluie>1mm européen  44 %  américain 48 %   écart temp. américain []
+     24-48 Wed 16  pluie>1mm européen   0 %  américain 0 %   écart temp. américain [0.2, 0.4, 0.3, 0.5]
+   120-144 Sun 20  pluie>1mm européen  87 %  américain 90 %   écart temp. américain [1.4, 1.4, 1.2, 1.6]
+     48-72 Thu 17  pluie>1mm européen  38 %  américain 55 %   écart temp. américain [0.7, 1.2, 0.9, 0.8]
+   144-168 Mon 21  pluie>1mm européen  87 %  américain 81 %   écart temp. américain [2.0, 1.3, 1.5, 1.5]
+     72-96 Fri 18  pluie>1mm européen  94 %  américain 77 %   écart temp. américain [1.2, 1.0, 1.1, 1.4]
+   168-192 Tue 22  pluie>1mm européen  90 %  américain 90 %   écart temp. américain [2.2, 2.0, 2.2, 1.9]
+   192-216 Wed 23  pluie>1mm européen  85 %  américain 74 %   écart temp. américain [1.9, 1.9, 1.2]
+    96-120 Sat 19  pluie>1mm européen  97 %  américain 97 %   écart temp. américain [2.2, 1.6, 1.2, 1.5]
+
+== Paris
+      0-24 Tue 15  pluie>1mm européen   5 %  américain None %   écart temp. américain [0.6, 0.7, 1.0]
+   216-240 Thu 24  pluie>1mm européen  28 %  américain 23 %   écart temp. américain []
+     24-48 Wed 16  pluie>1mm européen   2 %  américain 0 %   écart temp. américain [0.8, 0.3, 0.4, 0.8]
+   120-144 Sun 20  pluie>1mm européen  84 %  américain 71 %   écart temp. américain [1.2, 1.0, 1.0, 1.3]
+     48-72 Thu 17  pluie>1mm européen  68 %  américain 61 %   écart temp. américain [1.0, 0.8, 1.0, 1.0]
+   144-168 Mon 21  pluie>1mm européen  81 %  américain 77 %   écart temp. américain [1.7, 1.7, 1.8, 2.2]
+     72-96 Fri 18  pluie>1mm européen  55 %  américain 77 %   écart temp. américain [1.0, 1.1, 1.1, 1.5]
+   168-192 Tue 22  pluie>1mm européen  92 %  américain 94 %   écart temp. américain [2.6, 2.4, 2.3, 2.4]
+   192-216 Wed 23  pluie>1mm européen  49 %  américain 45 %   écart temp. américain [2.0, 1.3, 1.6]
+    96-120 Sat 19  pluie>1mm européen 100 %  américain 100 %   écart temp. américain [2.0, 1.5, 0.9, 0.9]
+
+== Marseille
+      0-24 Tue 15  pluie>1mm européen   0 %  américain None %   écart temp. américain [0.1, 0.1, 0.2]
+   216-240 Thu 24  pluie>1mm européen  16 %  américain 13 %   écart temp. américain []
+     24-48 Wed 16  pluie>1mm européen   6 %  américain 0 %   écart temp. américain [0.2, 0.2, 0.4, 0.5]
+   120-144 Sun 20  pluie>1mm européen  84 %  américain 45 %   écart temp. américain [1.6, 1.6, 1.1, 1.0]
+     48-72 Thu 17  pluie>1mm européen 100 %  américain 97 %   écart temp. américain [0.5, 0.4, 0.4, 0.8]
+   144-168 Mon 21  pluie>1mm européen  18 %  américain 10 %   écart temp. américain [1.2, 1.1, 1.0, 1.4]
+     72-96 Fri 18  pluie>1mm européen  98 %  américain 94 %   écart temp. américain [1.2, 0.7, 0.7, 0.8]
+   168-192 Tue 22  pluie>1mm européen  63 %  américain 61 %   écart temp. américain [2.0, 1.7, 1.8, 2.0]
+   192-216 Wed 23  pluie>1mm européen  26 %  américain 45 %   écart temp. américain [1.7, 1.8, 1.6]
+    96-120 Sat 19  pluie>1mm européen  91 %  américain 94 %   écart temp. américain [1.4, 1.1, 1.7, 1.9]
+
+== Brest
+      0-24 Tue 15  pluie>1mm européen  38 %  américain None %   écart temp. américain [0.3, 0.4, 0.3]
+   216-240 Thu 24  pluie>1mm européen  48 %  américain 52 %   écart temp. américain []
+     24-48 Wed 16  pluie>1mm européen 100 %  américain 100 %   écart temp. américain [0.2, 1.2, 0.9, 0.7]
+   120-144 Sun 20  pluie>1mm européen 100 %  américain 97 %   écart temp. américain [0.7, 1.0, 0.8, 1.2]
+     48-72 Thu 17  pluie>1mm européen 100 %  américain 100 %   écart temp. américain [0.8, 0.6, 0.9, 0.6]
+   144-168 Mon 21  pluie>1mm européen  98 %  américain 100 %   écart temp. américain [1.4, 1.4, 1.7, 1.9]
+     72-96 Fri 18  pluie>1mm européen 100 %  américain 100 %   écart temp. américain [1.1, 0.8, 0.9, 1.6]
+   168-192 Tue 22  pluie>1mm européen  94 %  américain 94 %   écart temp. américain [2.1, 1.7, 1.7, 0.9]
+   192-216 Wed 23  pluie>1mm européen  86 %  américain 68 %   écart temp. américain [1.1, 1.0, 1.2]
+    96-120 Sat 19  pluie>1mm européen 100 %  américain 100 %   écart temp. américain [1.0, 0.9, 0.9, 0.9]
+total 7 s
