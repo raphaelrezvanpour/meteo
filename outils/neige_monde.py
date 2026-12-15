@@ -987,9 +987,10 @@ def mer_nuages(z, f, n_min=40):
             return int(round(Z / 100) * 100), round(float(fbas), 2), round(float(fhaut), 2)
     return None
 
-def soleil_montagne(SORTIE, CACHE, log, stations=None):
+def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1):
     """images des heures de soleil J+1 … J+7 (FR_so_*.webp) et leur description (jour.json → carte_fr.soleil), ou None.
-    stations : [{'id', 'la', 'lo', 'h', 'b'}] (stations3d.json) : heures de soleil en haut et en bas de chaque station, par jour."""
+    stations : [{'id', 'la', 'lo', 'h', 'b'}] (stations3d.json) : heures de soleil en haut et en bas de chaque station, par jour.
+    diag : dict facultatif, rempli des profils « soleil selon l'altitude » de chaque massif ; debut : premier jour (1 = demain ; 0 = aujourd'hui, pour les essais)."""
     import re, zoneinfo
     from urllib.parse import unquote
     from concurrent.futures import ThreadPoolExecutor
@@ -1005,7 +1006,7 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None):
     tlo = o_ + ((np.arange(Wt) + .5) * SOL_TUILE) / W * (e_ - o_); tla = _iy(_my(n_) - ((np.arange(Ht) + .5) * SOL_TUILE) / H * (_my(n_) - _my(s_)))
     LAt, LOt = np.meshgrid(tla, tlo, indexing='ij'); km_t = SOL_TUILE * (e_ - o_) / W * 111.32 * math.cos(math.radians(45))
     PAR = zoneinfo.ZoneInfo('Europe/Paris'); now = dt.datetime.now(dt.timezone.utc).replace(minute=0, second=0, microsecond=0); d0 = now.astimezone(PAR).date()
-    JOURS = [d0 + dt.timedelta(days=k) for k in range(1, 8)]
+    JOURS = [d0 + dt.timedelta(days=k) for k in range(debut, debut + 7)]
     bornes = lambda d: (dt.datetime.combine(d, dt.time(0), PAR).astimezone(dt.timezone.utc), dt.datetime.combine(d + dt.timedelta(days=1), dt.time(0), PAR).astimezone(dt.timezone.utc))
     # ---- sources
     def liste(u):
@@ -1123,8 +1124,10 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None):
         out = np.empty((len(SOL_ZK), len(PT)), 'f4'); dist = np.empty(len(PT), 'f4')
         for a in range(0, len(PT), 2500):
             d_, ii = S['arbre'].query(PT[a:a + 2500], k=K); d_ = d_ * 6371; dist[a:a + 2500] = d_[:, 0]
-            E = (d_ / Lh)[:, None, :] ** 2 + ((S['z'][ii][:, None, :] - SOL_ZK[None, :, None]) / sz) ** 2
-            E -= E.min(2, keepdims=True); w = np.exp(-E); out[:, a:a + 2500] = ((w * v[ii][:, None, :]).sum(2) / w.sum(2)).T
+            vv = v[ii]; bon = np.isfinite(vv); vv = np.where(bon, vv, 0)   # cellules sans valeur (bord du domaine) : écartées
+            E = np.where(bon[:, None, :], (d_ / Lh)[:, None, :] ** 2 + ((S['z'][ii][:, None, :] - SOL_ZK[None, :, None]) / sz) ** 2, np.inf)
+            mn = E.min(2, keepdims=True); w = np.exp(-(E - np.where(np.isfinite(mn), mn, 0)))
+            with np.errstate(invalid='ignore', divide='ignore'): out[:, a:a + 2500] = ((w * vv[:, None, :]).sum(2) / w.sum(2)).T
         return out.reshape(len(SOL_ZK), Ht, Wt), dist.reshape(Ht, Wt)
     # pixels → coordonnées dans les tables (altitude, tuile)
     yy, xx = np.mgrid[0:H, 0:W].astype('f4'); cz_ = np.clip(z / 200, 0, len(SOL_ZK) - 1); cy_ = (yy + .5) / SOL_TUILE - .5; cx_ = (xx + .5) / SOL_TUILE - .5; del yy, xx
@@ -1147,19 +1150,22 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None):
         if not L: log('soleil : jour', d, 'sans modèle'); break
         T3, dist = table(L[0], HH[L[0]])
         if len(L) == 2:   # ICON-D2 dans son domaine (cellule la plus proche à moins de 3 km), ICON-EU dehors, fondu sur 15 km
-            T3b, _ = table(L[1], HH[L[1]]); w = np.clip(distance_transform_edt(dist < 3) * km_t / 15, 0, 1).astype('f4'); T3 = T3 * w + T3b * (1 - w)
+            T3b, _ = table(L[1], HH[L[1]]); w = np.clip(distance_transform_edt(dist < 3) * km_t / 15, 0, 1).astype('f4')
+            T3 = np.where((w > 0) & np.isfinite(T3), np.nan_to_num(T3) * w + T3b * (1 - w), T3b)
         dur['tables'] += time.time() - t1_; t1_ = time.time()
         utilises.update(L)
         # heures possibles (soleil au-dessus de 4°) de chaque tuile ce jour-là
         a, b = bornes(d); _, Pj = _ciel_clair(LAt.ravel(), LOt.ravel(), 0, a, b, 10); poss = (Pj * (b - a).total_seconds() / 3600).reshape(Ht, Wt)
         Hp = map_coordinates(T3, [cz_, cy_, cx_], order=1, mode='nearest'); Pp = map_coordinates(poss, [cy_, cx_], order=1, mode='nearest')
         fr_ = np.clip(Hp / np.maximum(Pp, .5), 0, 1); dur['pixels'] += time.time() - t1_; t1_ = time.time()
+        if not np.isfinite(fr_[terre]).all(): log(f'soleil : {d} pixels sans valeur', int((~np.isfinite(fr_) & terre).sum()))
         # massifs : mer de nuages, part moyenne au-dessus de 1 000 m
         la_p = _iy(_my(n_) - (np.arange(0, H, 2) + .5) / H * (_my(n_) - _my(s_))); lo_p = o_ + (np.arange(0, W, 2) + .5) / W * (e_ - o_)
         zs, fs, ts = z[::2, ::2], fr_[::2, ::2], terre[::2, ::2]; mers = []; mas = []
         for nm, sud, nord, oue, est in SOL_MASSIFS:
             m = ts & (la_p[:, None] >= sud) & (la_p[:, None] <= nord) & (lo_p[None, :] >= oue) & (lo_p[None, :] <= est)
             r_ = mer_nuages(zs[m], fs[m])
+            if diag is not None: q_ = (zs[m] // 200).astype(int); diag.setdefault(d.isoformat(), {})[nm] = [(int(k * 200), round(float(np.nanmean(fs[m][q_ == k])), 2), int((q_ == k).sum())) for k in np.unique(q_)]
             if r_: mers.append(dict(r=nm, z=r_[0], bas=r_[1], haut=r_[2]))
             mh = m & (zs >= 1000)
             if mh.sum() > 200: mas.append(dict(r=nm, h=round(float(np.mean(fs[mh] * Pp[::2, ::2][mh])), 1), p=round(float(np.mean(fs[mh])), 2)))
@@ -1169,10 +1175,10 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None):
                 zz = np.clip(np.array([s[zk] for s in ST], 'f4') / 200, 0, len(SOL_ZK) - 1); v = map_coordinates(T3, [zz, sy, sx], order=1, mode='nearest')
                 for s, x in zip(ST, v): (o['stations'][s['id']].append([round(float(x), 1)]) if zk == 'h' else o['stations'][s['id']][-1].append(round(float(x), 1)))
         # image : relief ombré, couleur selon la part du jour au soleil
-        img = fond.copy(); col = np.stack([np.interp(fr_, stops, C_[:, c]) for c in range(3)], -1).astype('f4')
-        img[terre] = (col * ombre)[terre]; nom, nz_ = f'FR_so_J{k}.webp', f'FR_so_J{k}_zoom.webp'
+        img = fond.copy(); col = np.stack([np.interp(np.nan_to_num(fr_, nan=.3), stops, C_[:, c]) for c in range(3)], -1).astype('f4')
+        col[~np.isfinite(fr_)] = _hex('#3A475F'); img[terre] = (col * ombre)[terre]; nom, nz_ = f'FR_so_J{k}.webp', f'FR_so_J{k}_zoom.webp'
         pj = sauve(img, nom, FR_W[0], 74) + sauve(img, nz_, FR_W[1], 68); poids += pj; dur['images'] += time.time() - t1_
-        o['jours'].append(dict(jour=d.isoformat(), img=nom, zoom=nz_, src=[NOMS[x] for x in L], mer=mers, massifs=mas, ko=round(pj / 1e3)))
+        o['jours'].append(dict(jour=d.isoformat(), img=nom, zoom=nz_, src=[NOMS[x] for x in L], mer=mers, massifs=mas, poss=round(float(np.median(poss)), 1)))
         log(f"soleil : {d} ({'+'.join(L)}) mer de nuages {[(x['r'], x['z']) for x in mers]} ; au-dessus de 1 000 m {[(x['r'], x['h']) for x in mas]} ; {pj / 1e3:.0f} Ko")
     if not o['jours']: return None
     for nom in ('icon-d2', 'icon-eu', 'ifs'):
