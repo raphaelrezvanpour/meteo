@@ -1,0 +1,80 @@
+{
+ "_note": "URL figées le 2026-12-15 (recherche prevville.php de Météociel, une requête par commune). Seules les sources 'actif': true sont relevées.",
+ "meteociel": {
+  "actif": true,
+  "pause_s": 10,
+  "note": "Page commune par défaut = GFS (pas de 3 h, J à J+3) + page « tendances » (GFS, pas de 6 h, J+4 à J+10). Paris = commune entière (27817), Mérignac = 33700, Bron = 69500, Nice = 06000.",
+  "communes": {
+   "38442008": {
+    "previsions": "https://www.meteociel.fr/previsions/13600/saint_pierre_de_chartreuse.htm",
+    "tendances": "https://www.meteociel.fr/tendances/13600/saint_pierre_de_chartreuse.htm"
+   },
+   "38185012": {
+    "previsions": "https://www.meteociel.fr/previsions/13358/grenoble.htm",
+    "tendances": "https://www.meteociel.fr/tendances/13358/grenoble.htm"
+   },
+   "74056001": {
+    "previsions": "https://www.meteociel.fr/previsions/27625/chamonix_mont_blanc.htm",
+    "tendances": "https://www.meteociel.fr/tendances/27625/chamonix_mont_blanc.htm"
+   },
+   "69029001": {
+    "previsions": "https://www.meteociel.fr/previsions/25534/bron.htm",
+    "tendances": "https://www.meteociel.fr/tendances/25534/bron.htm"
+   },
+   "63113001": {
+    "previsions": "https://www.meteociel.fr/previsions/23074/clermont_ferrand.htm",
+    "tendances": "https://www.meteociel.fr/tendances/23074/clermont_ferrand.htm"
+   },
+   "75114001": {
+    "previsions": "https://www.meteociel.fr/previsions/27817/paris.htm",
+    "tendances": "https://www.meteociel.fr/tendances/27817/paris.htm"
+   },
+   "59343001": {
+    "previsions": "https://www.meteociel.fr/previsions/33592/lesquin.htm",
+    "tendances": "https://www.meteociel.fr/tendances/33592/lesquin.htm"
+   },
+   "67124001": {
+    "previsions": "https://www.meteociel.fr/previsions/24728/entzheim.htm",
+    "tendances": "https://www.meteociel.fr/tendances/24728/entzheim.htm"
+   },
+   "29075001": {
+    "previsions": "https://www.meteociel.fr/previsions/9531/guipavas.htm",
+    "tendances": "https://www.meteociel.fr/tendances/9531/guipavas.htm"
+   },
+   "33281001": {
+    "previsions": "https://www.meteociel.fr/previsions/11750/merignac.htm",
+    "tendances": "https://www.meteociel.fr/tendances/11750/merignac.htm"
+   },
+   "31069001": {
+    "previsions": "https://www.meteociel.fr/previsions/36452/blagnac.htm",
+    "tendances": "https://www.meteociel.fr/tendances/36452/blagnac.htm"
+   },
+   "13054001": {
+    "previsions": "https://www.meteociel.fr/previsions/3519/marignane.htm",
+    "tendances": "https://www.meteociel.fr/tendances/3519/marignane.htm"
+   },
+   "06088001": {
+    "previsions": "https://www.meteociel.fr/previsions/2005/nice.htm",
+    "tendances": "https://www.meteociel.fr/tendances/2005/nice.htm"
+   },
+   "20004002": {
+    "previsions": "https://www.meteociel.fr/previsions/9742/ajaccio.htm",
+    "tendances": "https://www.meteociel.fr/tendances/9742/ajaccio.htm"
+   }
+  }
+ },
+ "meteofrance": {
+  "actif": false,
+  "raison": "Non relevé : la licence d'utilisation de meteofrance.com (page « Droits de reproduction », art. 2) interdit « l'extraction répétée et systématique d'éléments » et « toute utilisation dans un environnement informatique en réseau » ; de plus la page commune ne contient pas les prévisions dans son HTML (chargées en JavaScript depuis une API interne qui exige un jeton de session).",
+  "communes": {
+   "38442008": {
+    "page": "https://meteofrance.com/previsions-meteo-france/saint-pierre-de-chartreuse/38380"
+   }
+  }
+ },
+ "lachainemeteo": {
+  "actif": false,
+  "raison": "Non relevé : le site bloque les requêtes (HTTP 403 « Access Denied » d'Akamai sur la page d'accueil et les pages prévisions, avec un User-Agent honnête depuis GitHub Actions), alors que robots.txt est servi.",
+  "communes": {}
+ }
+}
