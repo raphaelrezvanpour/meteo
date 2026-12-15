@@ -2451,7 +2451,10 @@ const EMB = { friseM, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MA
   // page Montagne et ski (site/pages/montagne.js) : prévisions des stations suivies (montagne.json), bulletins d'avalanche (bra.json), mer de nuages
   mont: { chargeMG, chargeBRA, MG: () => MG, BRA: () => BRA, BRAF: () => BRAF, massifDe, merJours, merSvg, merQuand, merTitre, merZ, AvListe, Av, AVN, AVC, AvRisque, m100, MFAV, Ic, ico, dkm, nz, mem, keep, go },
   // page Noël : ouvre la page prévisions d'une commune (code INSEE), comme un lien « Autour de » (sans recharger)
-  ouvreCommune: o => commune({ k: 'c', id: 'c' + o.id, n: o.n, dep: o.dep }).then(v => { retiens(v); go('ville-' + v.id); }),
+  // (on attend l'adresse propre de la commune, /nom-code-postal, au plus 2,5 s : sinon l'adresse resterait « /#ville-c… »)
+  ouvreCommune: o => commune({ k: 'c', id: 'c' + o.id, n: o.n, dep: o.dep }).then(v => new Promise(ok => { if (!NAVA.chemin || slugLieu(v.id)) return ok(v);
+    const f = () => { if (slugLieu(v.id)) { removeEventListener('emb-adresses', f); clearTimeout(t); ok(v); } }, t = setTimeout(() => { removeEventListener('emb-adresses', f); ok(v); }, 2500); addEventListener('emb-adresses', f); }))
+    .then(v => { retiens(v); if (EMB.villeChoisie) EMB.villeChoisie(v); go('ville-' + v.id); }),
   alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, mesure: (nom, p) => MESURE.ev(nom, p), alrEmail: () => mem('alertes-email', null) };
 // fichiers chargés à la demande (index.html, window.EMB_JS) : 'ch' pendant le chargement (page d'attente), 'ok', ou 'ko' (repli comme avant : page ville, MontAccueil)
 const PAGES_JS = ['aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues'], PJS = {};
@@ -2739,6 +2742,7 @@ function App() {
   useEffect(() => { if (NAVA.chemin && !NAVA.attente && (!hash || CHEM(hash))) posa(hash, true); TETE(hash, c); }, [hash, c.id, NAVA.index, NAVA.n, SEOP]);   // carte d'accueil affichée : aucune ville n'est encore la sienne, rien à retenir
   const choisir = () => { touche.current = true; setCho(true); setAcc(false); keep('choisie', true); }, vers = v => { setCid(v.id); keep('ville', v.id); if (/^ville-/.test(ANCR())) go('ville-' + v.id); };
   const setCity = (v, stay) => { choisir(); setCid(v.id); keep('ville', v.id); if (!stay && mv) go('ville-' + v.id); }, setFavs = f => { setF(f); keep('suivies', f); };
+  EMB.villeChoisie = v => setCity(v, true);   // page Noël : même chemin qu'un lien « Autour de » (ville retenue, puis go)
   const pick = r => { if (r.st) go('montagne-' + r.k); else { choisir(); retiens(r.v); setMode('pluie'); setCid(r.v.id); keep('ville', r.v.id); go('ville-' + r.v.id); } };
   // données en direct (relevés, UV et air, pluie dans l'heure) : chargées sans bloquer, puis toutes les 5 min
   useEffect(() => { const f = p => (p || charge()).then(() => { VIVE = true; bump(x => x + 1); }); f(CH0); setTimeout(() => { if (!VIVE) { VIVE = true; bump(x => x + 1); } }, 1000);   /* relevés en retard (réseau lent) : prévision affichée après 1 s, recalée à leur arrivée */ indexC().then(() => bump(x => x + 1)).catch(() => {}); const iv = setInterval(f, 3e5); return () => clearInterval(iv); }, []);
