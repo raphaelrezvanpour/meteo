@@ -59,6 +59,10 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 details p{margin-top:8px;font-size:14.5px;max-width:760px}
 .leg{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--mu)}
 .leg span.b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:5px}
+tr.gr td{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mu);padding-top:12px;text-align:left}
+tr.emb td.src{font-weight:700}
+td.duel{font-weight:600}td.duel.g{color:var(--ok)}td.duel.p{color:#B4441E}
+.duels td,.duels th{white-space:normal}
 #err{margin-top:20px;color:#A3261B}
 </style></head>
 <body>
@@ -99,42 +103,50 @@ function charge(i = 0) {
 
 function rendu(V) {
   const ST = Object.fromEntries(V.stations.map(s => [s.id, s])), SRC = V.sources, EMB = SRC[0], DEBC = V.debut_concurrents ? dcourt(V.debut_concurrents) : '16/12';
-  const conc = V.presentes.filter(s => s !== EMB);
+  const conc = V.presentes.filter(s => (V.groupes || {})[s] === 'Autres sites');
   const jours = [...new Set(V.lignes.map(l => l[1]))].sort(), nst = new Set(V.lignes.map(l => l[0])).size;
   const fait = new Date(V.fait);
-  $('intro').innerHTML = `Chaque jour, nous comparons ce qu’annonçaient Embellie${conc.length ? ' et les autres sites' : ''} la veille au soir (18 h), deux, trois, cinq et sept jours avant, avec ce qu’ont réellement mesuré ${plur(V.stations.length, 'station')} Météo-France, de la montagne au bord de mer. `
+  $('intro').innerHTML = `Chaque jour, nous comparons ce qu’annonçaient Embellie, chacun des grands modèles de prévision pris seul${conc.length ? ' et Météociel' : ''} la veille au soir (18 h), deux, trois, cinq et sept jours avant, avec ce qu’ont réellement mesuré ${plur(V.stations.length, 'station')} Météo-France, de la montagne au bord de mer. `
     + `Résultats mis à jour le ${fait.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} à ${fait.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`;
   const nj = jours.length;
   $('alerte').innerHTML = nj < 30 ? `<p class="alerte"><strong>Seulement ${plur(nj, 'jour')} comparé${nj > 1 ? 's' : ''} pour l’instant</strong> (du ${dcourt(jours[0] || V.fait.slice(0, 10))} au ${dcourt(jours[nj - 1] || V.fait.slice(0, 10))}, ${plur(nst, 'station')}). C’est trop peu pour conclure : un seul jour difficile pèse lourd. Les chiffres deviendront parlants après quelques semaines.`
-    + (conc.length ? '' : ` Les prévisions des autres sites sont relevées à partir du ${DEBC}.`) + `</p>` : '';
+    + `</p>` : '';
   classement(V, EMB, conc, DEBC);
   detail(V, ST, SRC, EMB, DEBC);
   fiab(V);
   methode(V);
 }
 
-// ---------- en haut : qui est le plus juste, par échéance et par grandeur, en phrases
+// ---------- en haut : notre mélange contre chaque modèle seul, puis classement par échéance
+const COURT = { 'GFS brut (≈ Météociel)': 'GFS brut', 'Européen IFS brut': 'IFS brut' };
+const court = s => COURT[s] || s;
 function classement(V, EMB, conc, DEBC) {
-  let h = `<h2>Qui est le plus juste ?</h2><p class="mu sm">Pour chaque échéance : la part des jours où la maxi annoncée était juste à 2 degrés près, l’écart moyen avec les températures mesurées, et la part des jours où la pluie (au moins 1 mm) ou l’absence de pluie était bien annoncée.</p><div class="cartes">`;
+  let h = `<h2>Notre mélange fait-il mieux que chaque modèle seul ?</h2><p class="mu sm">Embellie mélange plusieurs modèles de prévision. Pour savoir si ce mélange vaut la peine, nous le comparons, jour par jour et station par station, à chacun de ces modèles pris seul (« brut », tel qu’il sort du calcul) : le GFS américain (celui que Météociel affiche par défaut), l’européen IFS, ARPEGE et AROME de Météo-France et l’allemand ICON${conc.length ? ', ainsi qu’aux prévisions affichées par Météociel' : ''}. Le pourcentage indique la part des cas où Embellie était plus proche de la mesure (égalité comptée pour moitié) : au-dessus de 50 %, notre mélange fait mieux.</p><div class="cartes">`;
   for (const k of V.echeances) {
-    const c = V.classement[k] || {}, se = s => (V.scores[s] || {})[k];
-    const e = se(EMB);
+    const c = V.classement[k] || {}, du = (V.duels || {})[k] || {}, se = s => (V.scores[s] || {})[k];
     h += `<div class="carte"><h3><span>${ECH_NOM[k]}</span><span class="mu sm">J-${k}</span></h3>`;
-    if (!e) { const e0 = Object.keys(V.emissions || {}).sort()[0], d1 = e0 ? addj(e0, k + 1) : null; h += `<p class="mu">Pas encore de jour à comparer : premiers résultats ${d1 ? 'le ' + dcourt(d1) + ' au matin' : 'bientôt'} (prévisions archivées depuis le ${e0 ? dcourt(e0) : '10/12'}).</p></div>`; continue; }
-    if (c.global && c.global.length > 1) {
-      const g = c.global, p = g[0];
-      h += `<p><strong>${esc(p.src)}</strong> a été le plus proche des mesures le plus souvent (${p.v} % des cas, toutes grandeurs confondues).</p><div class="pod">`
-        + g.map((x, i) => `<div class="${i ? '' : 'p1'}"><span>${i + 1}. ${esc(x.src)}</span><span>${x.v} %</span></div>`).join('') + `</div>`;
-      const pg = Object.entries(GR).filter(([g]) => c[g]).map(([g, n]) => `${n} : <strong>${esc(c[g][0].src)}</strong>`);
-      if (pg.length) h += `<p class="sm">Le plus juste sur ${pg.join(' ; ')}.</p>`;
-    } else h += `<p class="sm mu">${conc.length ? 'Pas encore de jour commun avec les autres sites à cette échéance.' : 'Autres sites : relevés à partir du ' + DEBC + '.'}</p>`;
-    const L = [EMB, ...conc].filter(se);
-    h += `<div class="tab"><table><thead><tr><th></th><th>Maxi à ±2°</th><th>Écart maxi</th><th>Écart mini</th><th>Pluie juste</th><th>Jours</th></tr></thead><tbody>`
-      + L.map(s => { const x = se(s); return `<tr><td>${esc(s)}</td><td>${x.tx2 == null ? '–' : x.tx2 + ' %'}</td><td>${nf(x.mtx)}°</td><td>${nf(x.mtn)}°</td><td>${x.pj == null ? '–' : x.pj + ' %'}</td><td>${x.n}</td></tr>`; }).join('')
-      + `</tbody></table></div>`;
-    h += `<p class="sm">${phrase(e, k)}</p></div>`;
+    if (!se(EMB)) { const e0 = Object.keys(V.emissions || {}).sort()[0], d1 = e0 ? addj(e0, k + 1) : null; h += `<p class="mu">Pas encore de jour à comparer : premiers résultats ${d1 ? 'le ' + dcourt(d1) + ' au matin' : 'bientôt'} (prévisions archivées depuis le ${e0 ? dcourt(e0) : '10/12'}).</p></div>`; continue; }
+    const rg = (L, s) => L.findIndex(x => x.src === s) + 1, ord = r => r === 1 ? '1<sup>re</sup>' : r + '<sup>e</sup>';
+    if (c.temp) { const r = rg(c.temp, EMB), p = c.temp[0];
+      h += `<p>Températures : ${p.src === EMB ? `<strong>Embellie est la plus juste</strong> (écart moyen ${nf(p.mae)}°${c.temp[1].mae - p.mae < .1 ? `, presque à égalité avec ${esc(court(c.temp[1].src))}` : `, devant ${esc(court(c.temp[1].src))} à ${nf(c.temp[1].mae)}°`})` : `la plus juste est <strong>${esc(court(p.src))}</strong> (écart moyen ${nf(p.mae)}°) ; Embellie est ${ord(r)} sur ${c.temp.length} (${nf(c.temp[r - 1].mae)}°)`}.`
+        + (c.rr ? ` Pluie : ${c.rr[0].src === EMB ? '<strong>Embellie</strong> la plus juste' : `la plus juste est <strong>${esc(court(c.rr[0].src))}</strong>, Embellie ${ord(rg(c.rr, EMB))} sur ${c.rr.length}`}.` : '') + `</p>`; }
+    const M = Object.keys(du);
+    if (M.length) {
+      const cel = d => !d ? '<td class="mu">–</td>' : `<td class="duel ${d.v >= 55 ? 'g' : d.v <= 45 ? 'p' : ''}">${d.v} %<br><span class="note">${nf(d.me)} / ${nf(d.mm)}</span></td>`;
+      h += `<div class="tab"><table class="duels"><thead><tr><th>Embellie contre…</th><th>Maxi</th><th>Mini</th><th>Pluie</th></tr></thead><tbody>`
+        + M.map(m => `<tr><td>${esc(court(m))}<br><span class="note">${(V.groupes || {})[m] === 'Autres sites' ? 'site' : 'modèle seul'}, ${du[m].tx ? du[m].tx.n : '–'} cas</span></td>${cel(du[m].tx)}${cel(du[m].tn)}${cel(du[m].rr)}</tr>`).join('')
+        + `</tbody></table></div><p class="note" style="margin-top:4px">Sous le pourcentage : écart moyen d’Embellie / du modèle seul (degrés pour les températures, mm pour la pluie).</p>`;
+    }
+    const L = V.sources.filter(se);
+    h += `<details><summary>Tous les chiffres à J-${k}</summary><div class="tab"><table><thead><tr><th></th><th>Maxi à ±2°</th><th>Écart maxi</th><th>Écart mini</th><th>Pluie juste</th><th>Jours</th></tr></thead><tbody>`
+      + grp(L, V, s => { const x = se(s); return `<tr><td>${esc(court(s))}</td><td>${x.tx2 == null ? '–' : x.tx2 + ' %'}</td><td>${nf(x.mtx)}°</td><td>${nf(x.mtn)}°</td><td>${x.pj == null ? '–' : x.pj + ' %'}</td><td>${x.n}</td></tr>`; }, 6)
+      + `</tbody></table></div><p class="sm" style="margin-top:8px">${phrase(se(EMB), k)}</p></details></div>`;
   }
-  $('s-class').innerHTML = h + '</div>';
+  $('s-class').innerHTML = h + '</div>' + (conc.length ? '' : `<p class="mu sm" style="margin-top:10px">Météociel : relevés à partir du ${DEBC}.</p>`);
+}
+// lignes regroupées : Embellie, modèles bruts, autres sites (une ligne de titre par groupe)
+function grp(L, V, ligne, nc) {
+  let g0 = null; return L.map(s => { const g = (V.groupes || {})[s] || ''; const t = g !== g0 && g !== 'Embellie' ? `<tr class="gr"><td colspan="${nc}">${esc(g)}</td></tr>` : ''; g0 = g; return t + ligne(s); }).join('');
 }
 function phrase(e, k) {
   const b = e.btx, bn = e.btn, t = [];
@@ -158,22 +170,24 @@ function detail(V, ST, SRC, EMB, DEBC) {
   let k = 1;
   const go = () => {
     const s = $('st').value, L = V.lignes.filter(l => l[0] === s && l[2] === k).sort((a, b) => b[1] < a[1] ? -1 : 1), M = V.mesures[s] || {};
-    const raf = V.lignes.some(l => Object.values(V.mesures[l[0]] || {}).some(m => m[5] != null));
+    const raf = V.lignes.some(l => Object.values(V.mesures[l[0]] || {}).some(m => m[5] != null)), nc = raf ? 5 : 4;
     if (!L.length) { $('jours').innerHTML = `<p class="mu">Rien à comparer encore pour cette station à J-${k}.</p>`; return; }
     $('jours').innerHTML = L.map(([, j, , P, best]) => {
       const m = M[j] || [], B = g => (best[g] || []);
       const em = (V.emissions || {})[addj(j, -k)] || {};
       const row = src => {
         const p = P[src];
-        if (!p) { const msg = src === EMB ? 'pas de prévision archivée' : (j < V.debut_concurrents ? `relevés à partir du ${DEBC}` : 'pas de relevé'); return `<tr><td class="src">${esc(src)}</td><td class="vide" colspan="${raf ? 4 : 3}">${msg}</td></tr>`; }
+        if (!p) { const msg = src === EMB ? 'pas de prévision archivée' : (j < V.debut_concurrents ? `relevés à partir du ${DEBC}` : 'pas de relevé'); return `<tr><td class="src">${esc(court(src))}</td><td class="vide" colspan="${nc - 1}">${msg}</td></tr>`; }
         const c = (g, v) => `<td class="${B(g).includes(src) ? 'best' : ''}">${v}</td>`;
         let note = '';
         if (src === EMB) note = [p[4] != null ? `fiabilité ${p[4]} %` : '', em.origine === 'reconstitué' ? 'reconstitué' : ''].filter(Boolean).join(' · ');
-        return `<tr><td class="src">${esc(src)}${note ? `<br><span class="note">${note}</span>` : ''}</td>${c('tn', deg(p[0]))}${c('tx', deg(p[1]))}${c('rr', p[2] == null ? '–' : mm(p[2]) + ' mm')}${raf ? c('raf', p[3] == null ? '–' : p[3] + ' km/h') : ''}</tr>`;
+        return `<tr class="${src === EMB ? 'emb' : ''}"><td class="src">${esc(court(src))}${note ? `<br><span class="note">${note}</span>` : ''}</td>${c('tn', deg(p[0]))}${c('tx', deg(p[1]))}${c('rr', p[2] == null ? '–' : mm(p[2]) + ' mm')}${raf ? c('raf', p[3] == null ? '–' : p[3] + ' km/h') : ''}</tr>`;
       };
       const dif = (a, b) => a != null && b != null && Math.round(a) !== Math.round(b);
       const mes = `<tr class="mes"><td>Mesuré</td><td>${deg(m[0])}${dif(m[2], m[0]) ? `<br><span class="note">matin ${deg(m[2])}</span>` : ''}</td><td>${deg(m[1])}${dif(m[3], m[1]) ? `<br><span class="note">après-midi ${deg(m[3])}</span>` : ''}</td><td>${m[4] == null ? '–' : mm(m[4]) + ' mm'}</td>${raf ? `<td>${m[5] == null ? '–' : m[5] + ' km/h'}</td>` : ''}</tr>`;
-      return `<div class="jour"><h3>${jd(j)}</h3><table><thead><tr><th>Prévu par</th><th>Mini</th><th>Maxi</th><th>Pluie</th>${raf ? '<th>Rafales</th>' : ''}</tr></thead><tbody>${SRC.map(row).join('')}${mes}</tbody></table></div>`;
+      // un modèle brut sans valeur ce jour-là (AROME au-delà de 2 jours, point non archivé) : pas de ligne
+      const lst = SRC.filter(x => P[x] || (V.groupes || {})[x] !== 'Modèles bruts');
+      return `<div class="jour"><h3>${jd(j)}</h3><table><thead><tr><th>Prévu par</th><th>Mini</th><th>Maxi</th><th>Pluie</th>${raf ? '<th>Rafales</th>' : ''}</tr></thead><tbody>${grp(lst, V, row, nc)}${mes}</tbody></table></div>`;
     }).join('');
   };
   $('st').addEventListener('change', go);
@@ -195,9 +209,10 @@ function methode(V) {
   const c = V.convention || {};
   $('s-meth').innerHTML = `<details><summary>Comment nous comparons</summary>
     <p><strong>Quelle prévision ?</strong> Celle qu’affichait le site vers 18 h (heure de Paris) la veille, deux, trois, cinq et sept jours avant. Les premiers jours (avant la capture quotidienne des pages) sont reconstitués d’après nos archives de prévisions : à quelques dixièmes de degré près, et la pluie au-delà du lendemain seulement là où une grande ville est toute proche (mention « reconstitué »).</p>
-    <p><strong>Mini et maxi.</strong> Embellie annonce la plus basse et la plus haute température de la journée, de minuit à minuit : elles sont comparées à la plus basse et à la plus haute mesurées sur la même période. Les autres sites annoncent la mini du matin et la maxi de l’après-midi : elles sont comparées à la plus basse mesurée de 0 h à 12 h et à la plus haute de 8 h à 20 h. Quand ces valeurs diffèrent de celles de la journée, elles sont indiquées sous la mesure.</p>
+    <p><strong>Modèles bruts.</strong> Chaque modèle seul, tel que nous l’avons reçu à la même collecte que la prévision d’Embellie, au même point (la station, ou la grande ville toute proche), ramené à la même altitude et lu de la même façon : heure par heure quand il le permet (AROME, ARPEGE, ICON, surtout le lendemain), sinon par pas de 3 ou 6 h (IFS et GFS, comme sur Météociel). AROME ne va pas au-delà de deux jours. Le GFS brut n’est pas exactement ce qu’affiche Météociel (point de grille et mise à l’altitude différents), d’où « ≈ Météociel ».</p>
+    <p><strong>Mini et maxi.</strong> Embellie, les modèles bruts et Météociel annoncent la plus basse et la plus haute température de la journée, de minuit à minuit : elles sont comparées à la plus basse et à la plus haute mesurées sur la même période. Sous la mesure, quand elles diffèrent : la mini du matin (0 h-12 h) et la maxi de l’après-midi (8 h-20 h).</p>
     <p><strong>Mesures.</strong> ${esc(c.mesures || 'Stations Météo-France')} : la température est relevée à chaque heure pile, les extrêmes réels entre deux relevés peuvent être un peu plus marqués. Pluie : ${esc(c.pluie || '')}. Les rafales ne sont comparées que là où la station les mesure.</p>
-    <p><strong>Le plus juste.</strong> Pour chaque jour, chaque station et chaque échéance, la source dont la valeur est la plus proche de la mesure (ex æquo possibles). Le classement donne, pour chaque source, la part des cas où elle était la plus proche, seulement sur les jours où au moins deux sources sont comparables.</p></details>`;
+    <p><strong>Le plus juste.</strong> Pour chaque jour, chaque station et chaque échéance, la source dont la valeur est la plus proche de la mesure (ex æquo possibles). Le classement compare l’écart moyen de chaque source sur exactement les mêmes jours et stations.</p></details>`;
 }
 
 charge().then(rendu).catch(e => { $('intro').textContent = 'Les résultats ne sont pas disponibles pour le moment.'; $('err').hidden = false; $('err').textContent = String(e.message || e); });
