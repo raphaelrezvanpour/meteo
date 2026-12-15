@@ -1063,7 +1063,7 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None):
                 S.update(la=la_.ravel().astype('f4'), lo=lo_.ravel().astype('f4'), z=(zz / 9.80665).astype('f4'), m=None); SRC['ifs'] = S
     except Exception as e: log('soleil : IFS échec', repr(e)[:150])
     if not SRC: log('soleil : aucun modèle'); return None
-    log('soleil : runs', [(k, f"{S['t']:%Y-%m-%dT%HZ}", len(S['la'])) for k, S in SRC.items()])
+    log('soleil : runs', [(k, f"{S['t']:%Y-%m-%dT%HZ}", len(S['la']), f"échéances {S['pas'][0]}…{S['pas'][-1]} ({len(S['pas'])})") for k, S in SRC.items()])
     # ---- tranches de chaque jour pour une source : entre deux échéances disponibles, milieu dans le jour, de jour seulement (soleil levé quelque part)
     coins = (np.array([s_, s_, n_, n_, (s_ + n_) / 2]), np.array([o_, e_, o_, e_, (o_ + e_) / 2]))
     def tranches(S, d):
@@ -1086,7 +1086,7 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None):
             if nom in SRC and nom not in L and tranches(SRC[nom], d): L.append(nom)
         # J+1 : ICON-D2 et, hors de son domaine, ICON-EU (sinon IFS) ; les autres jours : la première source qui couvre
         plan[k] = L[:2] if L[:1] == ['icon-d2'] else L[:1]
-    log('soleil : plan', {k: v for k, v in plan.items()})
+    log('soleil : plan', {k: v for k, v in plan.items()}, '; jours couverts', {n: [k for k, d in enumerate(JOURS, 1) if tranches(S, d)] for n, S in SRC.items()})
     # ---- téléchargements (en parallèle) : énergie cumulée depuis le début du run à chaque échéance utile
     besoin = {}
     for k, L in plan.items():
