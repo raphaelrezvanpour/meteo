@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Embellie – Nos prévisions face aux mesures</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<!-- Page de contrôle, non liée depuis le site : les prévisions d'Embellie (et des sites concurrents) comparées chaque jour aux mesures
+     de 14 stations Météo-France. Données : verif.json (branche verification, workflow verification.yml, calcul outils/verif.py). -->
+<style>
+:root{color-scheme:light;--k:#0C1522;--mu:#536070;--li:#DFE5EA;--bl:#0B5CF0;--ok:#0F7A4A;--okf:#E3F4EA;--fond:#F6F8FA}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--k);font:16px/1.45 Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}h1{font-weight:600;font-size:30px;line-height:1.1;letter-spacing:-.035em;text-wrap:balance}
+h2{font-weight:600;font-size:21px;letter-spacing:-.02em;margin:0 0 6px}h3{font-weight:600;font-size:16px}
+.mu{color:var(--mu)}.sm{font-size:14px}.xs{font-size:12.5px}
+.top{display:flex;align-items:center;gap:9px;padding:14px 20px;border-bottom:1px solid var(--li)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:20px;letter-spacing:-.035em;text-decoration:none;color:inherit}
+.logo i{width:6px;height:6px;border-radius:50%;background:#F2A81D;display:inline-block;margin-left:-6px;transform:translateY(5px)}
+main{max-width:1060px;margin:0 auto;padding:26px 20px 60px}
+section{margin-top:38px}
+.intro{margin-top:10px;max-width:720px}
+.alerte{margin-top:14px;padding:12px 14px;border-radius:10px;background:#FFF6E0;border:1px solid #F2D58A;font-size:14.5px;max-width:720px}
+.cartes{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
+.carte{border:1px solid var(--li);border-radius:12px;padding:14px 16px;background:#fff}
+.carte h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.carte p{margin-top:8px;font-size:15px}
+.pod{margin-top:10px;display:grid;gap:4px}
+.pod div{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;padding:5px 8px;border-radius:7px;background:var(--fond)}
+.pod div.p1{background:var(--okf);color:var(--ok);font-weight:600}
+table{border-collapse:collapse;width:100%}
+th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--li);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:500;color:var(--mu);font-size:13px;vertical-align:bottom;white-space:normal}
+.tab{overflow-x:auto;margin-top:12px;-webkit-overflow-scrolling:touch}
+.tab table{min-width:0}
+@media(max-width:520px){.tab th,.tab td{padding:6px 5px;font-size:13.5px}thead th{font-size:12px}}
+.sel{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:12px;align-items:end}
+.sel label{display:grid;gap:4px;font-size:13px;color:var(--mu)}
+select{font:inherit;font-size:15px;color:var(--k);padding:9px 34px 9px 12px;border:1px solid #C9D2DB;border-radius:9px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%23536070' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 12px center;appearance:none;min-height:44px}
+.ech{display:flex;gap:6px;flex-wrap:wrap}
+.ech button{font:inherit;font-size:15px;min-height:44px;min-width:52px;padding:0 12px;border:1px solid #C9D2DB;border-radius:9px;background:#fff;cursor:pointer}
+.ech button[aria-pressed=true]{background:var(--k);color:#fff;border-color:var(--k)}
+.jours{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin-top:14px}
+@media(max-width:520px){.jours{grid-template-columns:1fr}h1{font-size:26px}main{padding:20px 14px 50px}}
+.jour{border:1px solid var(--li);border-radius:12px;padding:12px 12px 4px}
+.jour h3{margin:0 4px 6px}
+.jour table td,.jour table th{padding:6px 6px;font-size:14.5px}
+.jour td.src{font-weight:500}
+.jour tr.mes td{font-weight:600;border-bottom:0;background:var(--fond)}
+.jour tr.mes td:first-child{border-radius:8px 0 0 8px}.jour tr.mes td:last-child{border-radius:0 8px 8px 0}
+td.best{color:var(--ok);font-weight:700}
+td.best::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:5px;transform:translateY(-2px)}
+td.vide{color:var(--mu);font-size:12.5px;white-space:normal;text-align:right}
+.note{font-size:12.5px;color:var(--mu);font-weight:400}
+details{margin-top:12px;border-top:1px solid var(--li);padding-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details p{margin-top:8px;font-size:14.5px;max-width:760px}
+.leg{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--mu)}
+.leg span.b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:5px}
+#err{margin-top:20px;color:#A3261B}
+</style></head>
+<body>
+<header class="top"><a class="logo" href="./"><svg width="26" height="26" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 26a16 16 0 0 1 32 0z" fill="#F2A81D"/><rect x="6" y="30" width="36" height="3.6" rx="1.8" fill="#6FB4FF"/><rect x="11" y="36.5" width="26" height="3.6" rx="1.8" fill="#6FB4FF" opacity=".7"/></svg>embellie<i></i></a></header>
+<main>
+<h1>Nos prévisions face aux mesures</h1>
+<p class="intro mu" id="intro">Chargement des résultats…</p>
+<div id="alerte"></div>
+<section id="s-class"></section>
+<section id="s-detail"></section>
+<section id="s-fiab"></section>
+<section id="s-meth"></section>
+<p id="err" hidden></p>
+</main>
+<script>
+(function () {
+'use strict';
+const RAW = 'https://raw.githubusercontent.com/raphaelrezvanpour/meteo/verification/verif.json';
+const local = location.protocol === 'file:' || /^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname);
+const q = new URLSearchParams(location.search);
+const URLS = q.get('f') ? [q.get('f')] : local ? ['verif.json', RAW] : [RAW + '?h=' + Math.floor(Date.now() / 6e5), 'd/verif.json'];
+const ECH_NOM = { 1: 'La veille', 2: 'Deux jours avant', 3: 'Trois jours avant', 5: 'Cinq jours avant', 7: 'Sept jours avant' };
+const GR = { tx: 'la maxi', tn: 'la mini', rr: 'la pluie', raf: 'les rafales' };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const nf = (x, d = 1) => x == null ? '–' : x.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: d });
+const deg = x => x == null ? '–' : nf(Math.round(x) + 0, 0) + '°';
+const mm = x => x == null ? '–' : x < .1 ? '0' : nf(x, 1);
+const JD = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const jd = j => { const s = JD.format(new Date(j + 'T12:00:00Z')); return s[0].toUpperCase() + s.slice(1); };
+const dcourt = j => { const [, m, d] = j.split('-'); return +d + '/' + m; };
+const plur = (n, s, p) => n + ' ' + (n > 1 ? (p || s + 's') : s);
+
+function charge(i = 0) {
+  if (i >= URLS.length) return Promise.reject(new Error('résultats introuvables'));
+  return fetch(URLS[i], { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(() => charge(i + 1));
+}
+
+function rendu(V) {
+  const ST = Object.fromEntries(V.stations.map(s => [s.id, s])), SRC = V.sources, EMB = SRC[0], DEBC = V.debut_concurrents ? dcourt(V.debut_concurrents) : '16/12';
+  const conc = V.presentes.filter(s => s !== EMB);
+  const jours = [...new Set(V.lignes.map(l => l[1]))].sort(), nst = new Set(V.lignes.map(l => l[0])).size;
+  const fait = new Date(V.fait);
+  $('intro').innerHTML = `Chaque jour, nous comparons ce qu’annonçaient Embellie${conc.length ? ' et les autres sites' : ''} la veille au soir (18 h), deux, trois, cinq et sept jours avant, avec ce qu’ont réellement mesuré ${plur(V.stations.length, 'station')} Météo-France, de la montagne au bord de mer. `
+    + `Résultats mis à jour le ${fait.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} à ${fait.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`;
+  const nj = jours.length;
+  $('alerte').innerHTML = nj < 30 ? `<p class="alerte"><strong>Seulement ${plur(nj, 'jour')} comparé${nj > 1 ? 's' : ''} pour l’instant</strong> (du ${dcourt(jours[0] || V.fait.slice(0, 10))} au ${dcourt(jours[nj - 1] || V.fait.slice(0, 10))}, ${plur(nst, 'station')}). C’est trop peu pour conclure : un seul jour difficile pèse lourd. Les chiffres deviendront parlants après quelques semaines.`
+    + (conc.length ? '' : ` Les prévisions des autres sites sont relevées à partir du ${DEBC}.`) + `</p>` : '';
+  classement(V, EMB, conc, DEBC);
+  detail(V, ST, SRC, EMB, DEBC);
+  fiab(V);
+  methode(V);
+}
+
+// ---------- en haut : qui est le plus juste, par échéance et par grandeur, en phrases
+function classement(V, EMB, conc, DEBC) {
+  let h = `<h2>Qui est le plus juste ?</h2><p class="mu sm">Pour chaque échéance : la part des jours où la maxi annoncée était juste à 2 degrés près, l’écart moyen avec les températures mesurées, et la part des jours où la pluie (au moins 1 mm) ou l’absence de pluie était bien annoncée.</p><div class="cartes">`;
+  for (const k of V.echeances) {
+    const c = V.classement[k] || {}, se = s => (V.scores[s] || {})[k];
+    const e = se(EMB);
+    h += `<div class="carte"><h3><span>${ECH_NOM[k]}</span><span class="mu sm">J-${k}</span></h3>`;
+    if (!e) { const e0 = Object.keys(V.emissions || {}).sort()[0], d1 = e0 ? addj(e0, k + 1) : null; h += `<p class="mu">Pas encore de jour à comparer : premiers résultats ${d1 ? 'le ' + dcourt(d1) + ' au matin' : 'bientôt'} (prévisions archivées depuis le ${e0 ? dcourt(e0) : '10/12'}).</p></div>`; continue; }
+    if (c.global && c.global.length > 1) {
+      const g = c.global, p = g[0];
+      h += `<p><strong>${esc(p.src)}</strong> a été le plus proche des mesures le plus souvent (${p.v} % des cas, toutes grandeurs confondues).</p><div class="pod">`
+        + g.map((x, i) => `<div class="${i ? '' : 'p1'}"><span>${i + 1}. ${esc(x.src)}</span><span>${x.v} %</span></div>`).join('') + `</div>`;
+      const pg = Object.entries(GR).filter(([g]) => c[g]).map(([g, n]) => `${n} : <strong>${esc(c[g][0].src)}</strong>`);
+      if (pg.length) h += `<p class="sm">Le plus juste sur ${pg.join(' ; ')}.</p>`;
+    } else h += `<p class="sm mu">${conc.length ? 'Pas encore de jour commun avec les autres sites à cette échéance.' : 'Autres sites : relevés à partir du ' + DEBC + '.'}</p>`;
+    const L = [EMB, ...conc].filter(se);
+    h += `<div class="tab"><table><thead><tr><th></th><th>Maxi à ±2°</th><th>Écart maxi</th><th>Écart mini</th><th>Pluie juste</th><th>Jours</th></tr></thead><tbody>`
+      + L.map(s => { const x = se(s); return `<tr><td>${esc(s)}</td><td>${x.tx2 == null ? '–' : x.tx2 + ' %'}</td><td>${nf(x.mtx)}°</td><td>${nf(x.mtn)}°</td><td>${x.pj == null ? '–' : x.pj + ' %'}</td><td>${x.n}</td></tr>`; }).join('')
+      + `</tbody></table></div>`;
+    h += `<p class="sm">${phrase(e, k)}</p></div>`;
+  }
+  $('s-class').innerHTML = h + '</div>';
+}
+function phrase(e, k) {
+  const b = e.btx, bn = e.btn, t = [];
+  t.push(`${ECH_NOM[k]}, Embellie a donné la bonne maxi à 2 degrés près ${e.tx2} % des jours (sur ${e.ntx})`);
+  if (b != null && Math.abs(b) >= .5) t.push(`ses maxis étaient en moyenne ${b < 0 ? 'trop basses' : 'trop hautes'} de ${nf(Math.abs(b))}°`);
+  if (bn != null && Math.abs(bn) >= .5) t.push(`ses minis ${bn < 0 ? 'trop basses' : 'trop douces'} de ${nf(Math.abs(bn))}°`);
+  return t.join(', ') + '.';
+}
+
+// ---------- par station et par jour
+function detail(V, ST, SRC, EMB, DEBC) {
+  const sts = V.stations.filter(s => V.lignes.some(l => l[0] === s.id));
+  const sans = V.stations.filter(s => !sts.includes(s));
+  const st0 = sts.find(s => s.id === '38442008') || sts[0];
+  let h = `<h2>Jour par jour</h2><p class="mu sm">Ce qui était annoncé, et ce qui a été mesuré. <span class="leg"><span class="b">le plus juste</span></span></p>
+    <div class="sel"><label>Station<select id="st">${sts.map(s => `<option value="${s.id}"${s === st0 ? ' selected' : ''}>${esc(s.nom)} (${nf(s.alt, 0)} m)</option>`).join('')}</select></label>
+    <div><div class="mu" style="font-size:13px;margin-bottom:4px">Prévision émise</div><div class="ech" role="group" aria-label="Échéance">${V.echeances.map(k => `<button type="button" data-k="${k}" aria-pressed="${k === 1}">J-${k}</button>`).join('')}</div></div></div>
+    <div id="jours" class="jours"></div>`;
+  if (sans.length) h += `<p class="mu xs" style="margin-top:10px">Pas encore de comparaison pour ${sans.map(s => esc(s.nom)).join(', ')} (mesures ou prévisions archivées manquantes).</p>`;
+  $('s-detail').innerHTML = h;
+  let k = 1;
+  const go = () => {
+    const s = $('st').value, L = V.lignes.filter(l => l[0] === s && l[2] === k).sort((a, b) => b[1] < a[1] ? -1 : 1), M = V.mesures[s] || {};
+    const raf = V.lignes.some(l => Object.values(V.mesures[l[0]] || {}).some(m => m[5] != null));
+    if (!L.length) { $('jours').innerHTML = `<p class="mu">Rien à comparer encore pour cette station à J-${k}.</p>`; return; }
+    $('jours').innerHTML = L.map(([, j, , P, best]) => {
+      const m = M[j] || [], B = g => (best[g] || []);
+      const em = (V.emissions || {})[addj(j, -k)] || {};
+      const row = src => {
+        const p = P[src];
+        if (!p) { const msg = src === EMB ? 'pas de prévision archivée' : (j < V.debut_concurrents ? `relevés à partir du ${DEBC}` : 'pas de relevé'); return `<tr><td class="src">${esc(src)}</td><td class="vide" colspan="${raf ? 4 : 3}">${msg}</td></tr>`; }
+        const c = (g, v) => `<td class="${B(g).includes(src) ? 'best' : ''}">${v}</td>`;
+        let note = '';
+        if (src === EMB) note = [p[4] != null ? `fiabilité ${p[4]} %` : '', em.origine === 'reconstitué' ? 'reconstitué' : ''].filter(Boolean).join(' · ');
+        return `<tr><td class="src">${esc(src)}${note ? `<br><span class="note">${note}</span>` : ''}</td>${c('tn', deg(p[0]))}${c('tx', deg(p[1]))}${c('rr', p[2] == null ? '–' : mm(p[2]) + ' mm')}${raf ? c('raf', p[3] == null ? '–' : p[3] + ' km/h') : ''}</tr>`;
+      };
+      const dif = (a, b) => a != null && b != null && Math.round(a) !== Math.round(b);
+      const mes = `<tr class="mes"><td>Mesuré</td><td>${deg(m[0])}${dif(m[2], m[0]) ? `<br><span class="note">matin ${deg(m[2])}</span>` : ''}</td><td>${deg(m[1])}${dif(m[3], m[1]) ? `<br><span class="note">après-midi ${deg(m[3])}</span>` : ''}</td><td>${m[4] == null ? '–' : mm(m[4]) + ' mm'}</td>${raf ? `<td>${m[5] == null ? '–' : m[5] + ' km/h'}</td>` : ''}</tr>`;
+      return `<div class="jour"><h3>${jd(j)}</h3><table><thead><tr><th>Prévu par</th><th>Mini</th><th>Maxi</th><th>Pluie</th>${raf ? '<th>Rafales</th>' : ''}</tr></thead><tbody>${SRC.map(row).join('')}${mes}</tbody></table></div>`;
+    }).join('');
+  };
+  $('st').addEventListener('change', go);
+  $('s-detail').querySelectorAll('.ech button').forEach(b => b.addEventListener('click', () => { k = +b.dataset.k; $('s-detail').querySelectorAll('.ech button').forEach(x => x.setAttribute('aria-pressed', x === b)); go(); }));
+  go();
+}
+const addj = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+// ---------- fiabilité affichée contre erreurs
+function fiab(V) {
+  let h = `<h2>Notre pourcentage de fiabilité dit-il vrai ?</h2><p class="mu sm">Chaque jour de prévision porte un pourcentage de fiabilité. Un jour annoncé fiable à 80 % devrait se tromper moins qu’un jour à 50 %. Toutes échéances confondues :</p>`;
+  if (!V.fiab || !V.fiab.length) h += `<p class="sm" style="margin-top:10px">Le pourcentage est archivé depuis le 15/12 : premiers jours comparables dès le 16/12, résultats parlants après quelques semaines.</p>`;
+  else h += `<div class="tab"><table><thead><tr><th>Fiabilité annoncée</th><th>Jours</th><th>Maxi à ±2°</th><th>Écart maxi</th><th>Écart mini</th><th>Pluie juste</th></tr></thead><tbody>`
+    + V.fiab.map(f => `<tr><td>${f.t === '≥75' ? '75 % et plus' : f.t === '<50' ? 'moins de 50 %' : '50 à 74 %'}</td><td>${f.n}</td><td>${f.tx2 == null ? '–' : f.tx2 + ' %'}</td><td>${nf(f.mtx)}°</td><td>${nf(f.mtn)}°</td><td>${f.pj == null ? '–' : f.pj + ' %'}</td></tr>`).join('') + `</tbody></table></div>`;
+  $('s-fiab').innerHTML = h;
+}
+
+function methode(V) {
+  const c = V.convention || {};
+  $('s-meth').innerHTML = `<details><summary>Comment nous comparons</summary>
+    <p><strong>Quelle prévision ?</strong> Celle qu’affichait le site vers 18 h (heure de Paris) la veille, deux, trois, cinq et sept jours avant. Les premiers jours (avant la capture quotidienne des pages) sont reconstitués d’après nos archives de prévisions : à quelques dixièmes de degré près, et la pluie au-delà du lendemain seulement là où une grande ville est toute proche (mention « reconstitué »).</p>
+    <p><strong>Mini et maxi.</strong> Embellie annonce la plus basse et la plus haute température de la journée, de minuit à minuit : elles sont comparées à la plus basse et à la plus haute mesurées sur la même période. Les autres sites annoncent la mini du matin et la maxi de l’après-midi : elles sont comparées à la plus basse mesurée de 0 h à 12 h et à la plus haute de 8 h à 20 h. Quand ces valeurs diffèrent de celles de la journée, elles sont indiquées sous la mesure.</p>
+    <p><strong>Mesures.</strong> ${esc(c.mesures || 'Stations Météo-France')} : la température est relevée à chaque heure pile, les extrêmes réels entre deux relevés peuvent être un peu plus marqués. Pluie : ${esc(c.pluie || '')}. Les rafales ne sont comparées que là où la station les mesure.</p>
+    <p><strong>Le plus juste.</strong> Pour chaque jour, chaque station et chaque échéance, la source dont la valeur est la plus proche de la mesure (ex æquo possibles). Le classement donne, pour chaque source, la part des cas où elle était la plus proche, seulement sur les jours où au moins deux sources sont comparables.</p></details>`;
+}
+
+charge().then(rendu).catch(e => { $('intro').textContent = 'Les résultats ne sont pas disponibles pour le moment.'; $('err').hidden = false; $('err').textContent = String(e.message || e); });
+})();
+</script>
+</body></html>
