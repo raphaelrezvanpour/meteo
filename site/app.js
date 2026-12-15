@@ -1988,7 +1988,132 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
       ${T.length > 0 && html`<p class="t7tc"><b>${lT}${NB}:</b> simple tendance (modèle américain GFS et son ensemble), sans le détail des heures ni le vent.</p><${TendJ} T=${T}/>`}</div></div>
     <button type="button" class=${'t7plus' + (ouv ? ' ouv' : '')} ref=${bRef} aria-expanded=${ouv} aria-controls=${id} onClick=${bascule}>${ouv ? 'Replier sur 3 jours' : 'Voir les 10 prochains jours'}${CHV}</button>
     ${LEG7}</section>`; }
-const Sept7 = Tab7J;
+/* ---------- « La semaine d’un regard » : les 10 prochains jours en liste, une ligne par jour (barre mini-maxi sur l’échelle commune des 10 jours),
+   un seul jour ouvert à la fois (le premier, demain, par défaut) avec le déroulé de sa journée ; ce qui a changé depuis la dernière visite,
+   d’après ce que cet appareil a vu (localStorage), seulement quand l’écart compte vraiment ---------- */
+const SJM = h => h < 6 ? 'la nuit' : h < 12 ? 'le matin' : h < 18 ? 'l’après-midi' : 'le soir';
+const SJ100 = v => NBm(Math.round(v / 100) * 100) + NB + 'm';
+// quantité du jour : fourchette selon les modèles quand elle existe (« 5–15 mm » dans la liste, « 5 à 15 mm » dans le détail)
+const sjQ = (v, q, u, court) => q ? (q[0] ? `${q[0]}${court ? '–' : ' à '}${q[1]}${NB}${u}` : court ? `0–${q[1]}${NB}${u}` : `jusqu’à ${q[1]}${NB}${u}`) : cu(v) + NB + u;
+// heure « moyenne » de la pluie du jour (pondérée par la quantité) : sert à dire « pluie retardée » ou « avancée » d’une visite à l’autre
+const sjH = g => { let a = 0, b = 0; g.hr.forEach((h, k) => { const r = g.r[k] || 0, dt = (g.dt && g.dt[k]) || 1; a += r * (h + dt / 2); b += r; }); return b >= .5 ? Math.round(a / b * 10) / 10 : null; };
+// les 10 jours : 7 jours détaillés, puis les jours 8 à 10 (mélange de modèles toutes les 6 h, ou simple tendance)
+const sjJours = (S, c, zl, mo) => { const A = apres7(S), JX = A.filter(o => o.j).map(o => o.j), T = A.filter(o => !o.j && o.t).map(o => o.t), D8 = [...S.week.slice(0, 7), ...JX];
+  const it = D8.map((d, i) => { const L = pasN(d, i < P37 ? 3 : 6); if (mo) L.forEach(o => { o.ln = lim7(c, S, d, o, zl); });
+    const rq = Math.max(-1, ...L.map(o => o.R < .2 ? rq7(o) ?? -1 : -1));
+    return { i, k: d.p.k, p: d, d, L, lo: d.lo, hi: d.hi, loin: i >= 7, rq: d.rn < .2 && d.sn < .2 && rq >= 20 ? rq : null,
+      ext: [d.fn ? Math.min(d.fn[0], d.lo) : d.lo, d.fx ? Math.max(d.fx[1], d.hi) : d.hi], h: sjH(d.v) }; });
+  T.forEach(t => it.push({ i: it.length, k: t.p.k, p: t, t, lo: t.lo, hi: t.hi, loin: true, ext: [t.lo, t.hi], h: null }));
+  return it; };
+// pluie ou neige d'une ligne de la liste
+const sjP = o => { if (o.t) return o.t.R >= 1 ? [[(o.t.mx ? 'jusqu’à ' : '') + cu(o.t.R) + NB + (o.t.ne ? 'cm' : 'mm'), o.t.ne ? 'sn' : 'rn']] : [];
+  const d = o.d, a = []; if (d.sn >= .2) a.push([sjQ(d.sn, d.fsn, 'cm', 1), 'sn']); if (d.rn >= .2) a.push([sjQ(d.rn, d.frn, 'mm', 1), 'rn']); return a; };
+/* mémoire des visites, par lieu : b = la prévision vue en dernier (son run), a = la précédente prévision vue (run différent) et quand.
+   On compare toujours ce qu'on montre maintenant à « a » : la dernière prévision différente que ce visiteur a eue sous les yeux. */
+const SJK = 'embellie-jours-vus', sjLire = () => { try { const v = JSON.parse(localStorage.getItem(SJK)); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } };
+const sjRun = () => `${D.run}|${D.jours ? D.jours.run : ''}`;
+const sjSnap = it => Object.fromEntries(it.map(o => [o.k, [Math.round(o.hi), Math.round(o.lo), r1(o.t ? (o.t.ne ? 0 : o.t.R) : o.d.rn), r1(o.t ? (o.t.ne ? o.t.R : 0) : o.d.sn), o.h]]));
+const sjQuand = t => { const p = paris(t), a = paris(Date.now()), h = a.k === p.k ? 'd’aujourd’hui' : paris(Date.now() - 864e5).k === p.k ? 'd’hier' : `de ${p.j}`; return `${h} à ${p.h}${NB}h`; };
+// écarts qui comptent : 2 °C sur les 3 premiers jours, 3 °C ensuite (au-delà, une prévision bouge de cet ordre d'un run à l'autre) ; pluie qui apparaît
+// (moins de 0,5 mm avant, 2 mm au moins maintenant) ou disparaît, quantité au moins doublée (ou divisée par deux) avec 5 mm d'écart ; neige : 2 cm, 3 cm ;
+// horaire : la pluie (2 mm au moins, avant comme maintenant) change de moment de la journée et bouge d'au moins 4 h
+const sjDiff = (it, A) => { if (!A || !A.j) return []; const out = [];
+  it.forEach(o => { const a = A.j[o.k]; if (!a) return; const [x0, n0, r0, s0, h0] = a, x1 = Math.round(o.hi), n1 = Math.round(o.lo), r = r1(o.t ? (o.t.ne ? 0 : o.t.R) : o.d.rn), s = r1(o.t ? (o.t.ne ? o.t.R : 0) : o.d.sn), se = o.i < 3 ? 2 : 3, m = []; let sc = 0;
+    const dT = (v, w, nom) => { const e = v - w; if (Math.abs(e) >= se) { m.push(`${nom} ${fr(v)}° (${e > 0 ? '+' : '−'}${Math.abs(e)}°)`); sc += Math.abs(e); } };
+    dT(x1, x0, 'maxi'); dT(n1, n0, 'mini');
+    let q = false;
+    if (r0 < .5 && r >= 2) { m.push(`pluie désormais prévue (${cu(r)}${NB}mm)`); sc += 5; q = true; }
+    else if (r0 >= 2 && r < .5) { m.push('la pluie n’est plus prévue'); sc += 5; q = true; }
+    else if (r - r0 >= 5 && r >= 2 * r0) { m.push(`${cu(r)}${NB}mm de pluie au lieu de ${cu(r0)}`); sc += 3; q = true; }
+    else if (r0 - r >= 5 && r <= r0 / 2) { m.push(`${cu(r)}${NB}mm de pluie au lieu de ${cu(r0)}`); sc += 3; q = true; }
+    if (s0 < .5 && s >= 2) { m.push(`neige désormais prévue (${cu(s)}${NB}cm)`); sc += 6; }
+    else if (s0 >= 2 && s < .5) { m.push('la neige n’est plus prévue'); sc += 6; }
+    else if (s - s0 >= 3 && s >= 1.8 * s0) { m.push(`${cu(s)}${NB}cm de neige au lieu de ${cu(s0)}`); sc += 4; }
+    else if (s0 - s >= 3 && s <= s0 / 1.8) { m.push(`${cu(s)}${NB}cm de neige au lieu de ${cu(s0)}`); sc += 4; }
+    if (!q && r0 >= 2 && r >= 2 && h0 != null && o.h != null && Math.abs(o.h - h0) >= 4 && SJM(o.h) !== SJM(h0)) { m.push(`pluie ${o.h > h0 ? 'retardée' : 'avancée'}, plutôt ${SJM(o.h)}`); sc += 3; }
+    if (m.length) out.push({ i: o.i, m, sc: sc - o.i * .1 }); });
+  return out; };
+// montagne : une phrase plutôt que des colonnes de chiffres. « Neige dès 1 300 m l’après-midi, iso 0 vers 1 700 m. »
+const sjMont = (L, z) => { const iso = o => { const r = iso7(o, z); return r.v != null && r.v >= 50 ? r : null; }, P = [];
+  const ln = L.filter(o => o.ln != null), ne = L.filter(o => o.ne && o.R >= .2);
+  if (ne.length) P.push(`Neige jusqu’${(z ?? 0) >= 600 ? 'au village' : 'en plaine'} ${SJM(ne[0].h)}`);
+  if (ln.length) { const a = ln[0], b = ln.reduce((x, o) => o.ln < x.ln ? o : x, a), ia = iso(b);
+    P.push(`${ne.length ? 'neige' : 'Neige'} dès ${SJ100(a.ln)} ${SJM(a.h)}${b !== a && a.ln - b.ln >= 200 ? `, ${SJ100(b.ln)} ${SJM(b.h)}` : ''}${ia ? `, iso 0 vers ${SJ100(ia.v)}` : ''}`); }
+  else { const I = L.map(o => ({ o, r: iso(o) })).filter(x => x.r); if (I.length) { const lo = I.reduce((x, y) => y.r.v < x.r.v ? y : x), hi = I.reduce((x, y) => y.r.v > x.r.v ? y : x);
+    P.push(hi.r.v - lo.r.v >= 400 ? `Iso 0 ${lo.o.h > hi.o.h ? 'en baisse' : 'en hausse'} : ${SJ100(lo.o.h > hi.o.h ? hi.r.v : lo.r.v)} ${SJM(Math.min(lo.o.h, hi.o.h))}, ${SJ100(lo.o.h > hi.o.h ? lo.r.v : hi.r.v)} ${SJM(Math.max(lo.o.h, hi.o.h))}` : `${P.length ? 'iso 0' : 'Iso 0'} vers ${SJ100((lo.r.v + hi.r.v) / 2)}`);
+    if (I.some(x => x.r.inv)) P.push('plus doux en altitude (inversion)'); } }
+  return P.length ? P.join(', ') + '.' : null; };
+const sjPres = L => { const v = L.map(o => o.pm).filter(x => x != null); if (v.length < 2) return null; const a = Math.round(v[0]), b = Math.round(v[v.length - 1]), e = b - a;
+  return e <= -3 ? `En baisse, de ${a} à ${b}${NB}hPa` : e >= 3 ? `En hausse, de ${a} à ${b}${NB}hPa` : `Stable, vers ${Math.round((a + b) / 2)}${NB}hPa`; };
+const SJF = { fiable: 'Prévision fiable : les modèles sont d’accord.', moyen: 'Prévision moyenne : les modèles hésitent un peu.', incertain: 'Prévision incertaine : les modèles divergent.' };
+const SJMT = LI('<path d="M2.5 19.5l6.2-10 3.6 5.4 2.6-3.6 6.6 8.2z"/><path d="M7.1 12.1l1.6 1.2 1.4-1.3"/>', 16);
+const SJCH = html`<svg class="sj-cv" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
+// le déroulé d'une journée : une ligne par créneau (3 h, puis 6 h), comme on raconterait la journée
+const SjDeroule = ({ o, c, jn }) => { const nu = nuit7(c, o.i), st = o.L.length && o.L[0].st;
+  return html`<ul class="sj-dl" aria-label=${`Déroulé du ${jn}, toutes les ${st} heures`}>${o.L.map(s => { const nt = s.h < nu[0] || s.h >= nu[1], n = JN7(s.im, nt), q = rq7(s), y = s.R >= .2, cl2 = s.vg ? 'vg' : s.ne ? 'sn' : 'rn';
+    return html`<li class=${'sj-r' + (nt ? ' nu' : '')}><span class="sj-rh">${s.h}${NB}h</span><i class="sj-rd" style=${`background:${ech7(ECF, s.t)}`} aria-hidden="true"/><${Ic} n=${n} s=${26} a=${CIEL[n] || ''}/>
+      <span class="sj-rt"><b>${fr(s.t)}°</b>${s.f != null && s.t - s.f >= 3 && html`<small>ress. ${fr(s.f)}°</small>`}</span><span class="sj-rc">${CIEL[n] || ''}</span>
+      <span class="sj-rp">${y ? html`<b class=${cl2}>${s.vg ? 'verglas ' : ''}${mm7(s)}</b>${q != null && html`<small class="sj-rq">risque ${q}${NB}%</small>`}` : q != null ? html`<small><span class="vh">pas de pluie prévue, </span>risque ${q}${NB}%</small>` : ''}</span>
+      <span class="sj-rv"><span class="sj-rw"><span class="vh">vent </span>${s.a != null && s.w >= 2 && html`<${Fl} a=${s.a}/>`}${s.w}<span class="vh">${NB}km/h</span></span>${s.gu >= 40 && html`<b class=${s.gu >= 70 ? 'g2' : 'g1'}><span class="vh">, </span>raf. ${s.gu}</b>`}</span></li>`; })}</ul>`; };
+// détail d'un jour ouvert
+const SjDetail = ({ o, c, z, mo, chg }) => { const d = o.d, t = o.t, jn = `${o.p.p.j} ${o.p.p.d}`;
+  if (t) return html`<div class="sj-in"><p class="sj-ph">${t.x}</p><p class="sj-fi"><i style="background:#D9653B"/>Simple tendance (modèle américain GFS et son ensemble), sans le détail des heures.${t.sp != null && isFinite(t.sp) ? ` Écart entre les scénarios : ±${NB}${t.sp}°.` : ''}</p>${chg && html`<p class="sj-cg">Depuis ta visite : ${chg.join(', ')}.</p>`}</div>`;
+  const f = FIA(d), fo = [d.fx && `maxi entre ${fr(d.fx[0])} et ${fr(d.fx[1])}°`, d.fn && `mini entre ${fr(d.fn[0])} et ${fr(d.fn[1])}°`, d.frn && `pluie : ${sjQ(d.rn, d.frn, 'mm')}`, d.fsn && `neige : ${sjQ(d.sn, d.fsn, 'cm')}`].filter(Boolean);
+  const mt = mo ? sjMont(o.L, z) : null, pr = sjPres(o.L), isoD = !mo && iso7u(o.L, z) ? sjMont(o.L.map(s => ({ ...s, ln: null, ne: false })), z) : null, gm = Math.max(...o.L.map(s => s.gu));
+  return html`<div class="sj-in"><p class="sj-ph">${d.x}</p>
+    <p class="sj-fi"><i style=${`background:${o.loin ? '#D9653B' : f[0]}`}/>${o.loin ? 'Au-delà d’une semaine : à lire comme une tendance.' : SJF[f[1]]}</p>
+    ${fo.length > 0 && html`<p class="sj-fo">Selon les modèles, ${fo.join(' ; ')}.</p>`}
+    ${pr && /^En baisse/.test(pr) && (o.L[0].pm - o.L[o.L.length - 1].pm) >= 10 && html`<p class="sj-fo">Pression en forte baisse dans la journée (${pr.replace(/^En baisse, /, '')}) : temps agité.</p>`}
+    ${mt && html`<p class=${'sj-mt' + (/neige/i.test(mt) ? ' nv' : '')}>${SJMT}<span>${mt}</span></p>`}
+    ${chg && html`<p class="sj-cg">Depuis ta visite : ${chg.join(', ')}.</p>`}
+    <${SjDeroule} o=${o} c=${c} jn=${jn}/>
+    <details class="sj-plus"><summary>Plus de détails</summary><dl>
+      ${pr && html`<dt>Pression</dt><dd>${pr}</dd>`}
+      ${d.so != null && html`<dt>Soleil</dt><dd>environ ${Math.round(d.so)}${NB}h</dd>`}
+      <dt>Rafales</dt><dd>jusqu’à ${gm}${NB}km/h</dd>
+      ${isoD && html`<dt>Iso 0</dt><dd>${isoD.replace(/^Iso 0 /, '').replace(/\.$/, '')}</dd>`}
+      <dt>Source</dt><dd>${/AROME/.test(d.src) ? 'Météo-France (modèle AROME), heure par heure' : 'Mélange de modèles'}</dd>
+    </dl><p class="sj-lg">Vent moyen en km/h, la flèche montre vers où il souffle ; rafales indiquées dès 40${NB}km/h. « Ress. » : température ressentie, quand le vent la fait baisser d’au moins 3°.</p></details></div>`; };
+function Semaine({ S, c }) {
+  const [, maj] = useState(0); useEffect(() => { if (!CI && !(c.com && c.com.z != null)) indexC().then(() => maj(x => x + 1)).catch(() => {}); }, [c]);
+  const zl = c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z ?? null : null, mo = mont7(c, zl);
+  const it = sjJours(S, c, zl, mo), run = sjRun();
+  // la visite précédente (lue une fois par lieu et par prévision) ; puis on mémorise ce qu'on montre
+  const av = useMemo(() => { const e = sjLire()[c.id]; if (!e || !e.b) return null; const A = e.b.r === run ? e.a : e.b; return A && A.r !== run && Date.now() - A.t < 6 * 864e5 ? A : null; }, [c.id, run]);
+  const DF = useMemo(() => sjDiff(it, av), [c.id, run, av]), dfi = Object.fromEntries(DF.map(x => [x.i, x.m]));
+  useEffect(() => { try { const T = sjLire(), e = T[c.id] || {}, b = { r: run, t: Date.now(), j: sjSnap(it) }; T[c.id] = e.b && e.b.r === run ? { a: e.a || null, b } : { a: e.b || null, b };
+    const ks = Object.keys(T).sort((x, y) => ((T[y].b || {}).t || 0) - ((T[x].b || {}).t || 0)); ks.slice(20).forEach(k => delete T[k]); localStorage.setItem(SJK, JSON.stringify(T)); } catch { } }, [c.id, run]);
+  const [ouv, setOuv] = useState(0), anc = useRef(null), lr = useRef(null), id = i => `sj-${c.id}-${i}`;
+  useEffect(() => { setOuv(0); }, [c.id]);
+  const bascule = (i, e) => { anc.current = { i, y: e.currentTarget.getBoundingClientRect().top }; setOuv(ouv === i ? -1 : i); };
+  htmPreact.useLayoutEffect(() => { const a = anc.current; anc.current = null; if (!a) return; const b = document.getElementById(id(a.i) + 'b'); if (!b) return; const dy = b.getBoundingClientRect().top - a.y; if (Math.abs(dy) > 1) scrollBy(0, dy); }, [ouv]);
+  const clav = (e, i) => { const n = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? it.length - 1 : null; if (n == null) return; e.preventDefault(); const b = document.getElementById(id(cl(n, 0, it.length - 1)) + 'b'); if (b) b.focus(); };
+  const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
+  const tete = html`<div class="t7tete"><h2>Les 10 prochains jours</h2><button type="button" class=${'t7gb' + (gr ? ' on' : '')} onClick=${vue} aria-label=${gr ? 'Voir en liste' : 'Voir en graphique'} title=${gr ? 'Voir en liste' : 'Voir en graphique'}>${gr ? G10T : G10I}<span>${gr ? 'Liste' : 'Graphique'}</span></button></div>`;
+  if (gr) return html`<section class="vm-7 t7 t7j sj">${tete}<${Graphe10} S=${S} c=${c}/></section>`;
+  // échelle commune aux 10 jours (fourchettes entre modèles comprises), un demi-degré de marge
+  const lo = Math.min(...it.map(o => o.ext[0])) - .5, hi = Math.max(...it.map(o => o.ext[1])) + .5, Q = v => cl((v - lo) / (hi - lo) * 100, 0, 100);
+  const top = [...DF].sort((a, b) => b.sc - a.sc).slice(0, 3).sort((a, b) => a.i - b.i), rest = DF.length - top.length, ouvre = i => { setOuv(i); requestAnimationFrame(() => { const b = document.getElementById(id(i) + 'b'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }); };
+  return html`<section class="vm-7 t7 sj">${tete}
+    ${av && (DF.length ? html`<div class="sj-ch"><p class="sj-cht">Ce qui a changé depuis ta visite ${sjQuand(av.t)}</p><ul>${top.map(x => html`<li><button type="button" onClick=${() => ouvre(x.i)}><b>${MAJ(it[x.i].p.p.j)} ${it[x.i].p.p.d}</b> : ${x.m.join(', ')}</button></li>`)}</ul>${rest > 0 && html`<p class="sj-chr">Et ${rest === 1 ? 'un autre jour, marqué' : `${rest} autres jours, marqués`} d’un trait doré.</p>`}</div>`
+      : html`<p class="sj-ch0">Rien de notable n’a changé depuis ta visite ${sjQuand(av.t)}.</p>`)}
+    <ol class="sj-l" ref=${lr}>${it.map((o, i) => { const on = ouv === i, P = sjP(o), d = o.d, f = o.t ? ['#D9653B', 'tendance'] : FIA(d), im = o.t ? o.t.im : d.im, g = d ? d.g : 0, ch = dfi[i];
+      const sep = o.loin && (i === 0 || !it[i - 1].loin), lab = `${MAJ(o.p.p.j)} ${o.p.p.d} : ${o.t ? o.t.x : d.x}, de ${fr(Math.round(o.lo))} à ${fr(Math.round(o.hi))} degrés${P.length ? ', ' + P.map(p => p[0].replace('–', ' à ')).join(' et ') : o.rq != null ? `, risque de pluie ${o.rq} %` : ''}, ${o.t ? 'simple tendance' : 'prévision ' + ({ moyen: 'moyenne', incertain: 'incertaine' }[f[1]] || f[1])}${ch ? ', a changé depuis ta dernière visite' : ''}`;
+      return html`${sep && html`<li class="sj-sep" aria-hidden="true">Au-delà d’une semaine, la prévision est moins sûre</li>`}<li class=${'sj-j' + (on ? ' on' : '') + (o.loin ? ' loin' : '') + (ch ? ' chg' : '')}>
+        <h3 class="sj-h"><button type="button" class="sj-b" id=${id(i) + 'b'} aria-expanded=${on} aria-controls=${id(i)} aria-label=${lab} onClick=${e => bascule(i, e)} onKeyDown=${e => clav(e, i)}>
+          <span class="sj-d"><span class="sj-dc">${o.p.d}</span><span class="sj-dl2">${MAJ(o.p.p.j)} ${o.p.p.d}</span><i class="sj-fd" style=${`background:${f[0]}`} title=${o.t ? 'Tendance' : `Prévision ${f[1]}`}/></span>
+          <span class="sj-ic"><${Ic} n=${im} s=${30} v=${g >= VF}/></span>
+          <span class="sj-x">${o.t ? o.t.x : d.x}</span>
+          <span class="sj-p">${P.length ? P.map(([v, k]) => html`<b class=${k}>${v}</b>`) : o.rq != null ? html`<small><span aria-hidden="true">${GT7}</span>${o.rq}${NB}%</small>` : ''}</span>
+          <span class="sj-lo">${fr(Math.round(o.lo))}°</span>
+          <span class="sj-bar" aria-hidden="true">${o.ext[0] < o.lo - .4 || o.ext[1] > o.hi + .4 ? html`<u style=${`left:${Q(o.ext[0])}%;width:${Q(o.ext[1]) - Q(o.ext[0])}%`}/>` : ''}<i style=${`left:${Q(o.lo)}%;width:${Math.max(4, Q(o.hi) - Q(o.lo))}%;background:linear-gradient(90deg,${ech7(ECF, o.lo)},${ech7(ECF, (o.lo + o.hi) / 2)},${ech7(ECF, o.hi)})`}/></span>
+          <span class="sj-hi">${fr(Math.round(o.hi))}°</span>${SJCH}
+</button></h3>
+        ${on && html`<div class="sj-pan" id=${id(i)} role="region" aria-labelledby=${id(i) + 'b'}><${SjDetail} o=${o} c=${c} z=${zl} mo=${mo} chg=${ch}/></div>`}</li>`; })}</ol>
+    <p class="sj-leg"><span><i style="background:#2FA866"/>fiable</span><span><i style="background:#E9A21C"/>moyen</span><span><i style="background:#D9653B"/>incertain</span><span class="sj-lgx">Barres : de la mini à la maxi, à la même échelle pour les 10 jours ; voile pâle : fourchette selon les modèles.</span></p>
+    <p class="sj-maj">${majL(D.run)}</p></section>`;
+}
+const Sept7 = Semaine;
 
 // navigation : cartes météo et pages de suivi, rangées par thème (titres seuls dans les menus)
 const SVI = { modele: 'M3 7c4-3 8 3 12 0s4-2 6-1M3 12c4-3 8 3 12 0s4-2 6-1M3 17c4-3 8 3 12 0s4-2 6-1', radar: 'M12 3.5c3.2 4.2 5.5 7.3 5.5 10a5.5 5.5 0 0 1-11 0c0-2.7 2.3-5.8 5.5-10z', vent: 'M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8',
@@ -2241,15 +2366,10 @@ function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
       <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${Sept7} S=${S} c=${c}/>`}/><${Autour} c=${c} setCity=${setCity}/></div>`;
 }
 
-// les 10 jours en résumé (page à part, menu et pied de page) ; au-delà de 10 jours, les tendances ne sont plus affichées
+// les 10 jours (page à part, menu et pied de page) : le même bloc que la page ville, « la semaine d’un regard »
 function Jours10({ c }) {
-  const S = serie(c), A = apres7(S), JX = A.filter(o => o.j).map(o => o.j), TD = A.filter(o => !o.j && o.t).map(o => o.t), tous = [...S.week, ...JX, ...TD], lo = Math.min(...tous.map(d => d.lo)), hi = Math.max(...tous.map(d => d.hi)), SC = [lo - 1, hi + 1], Q = v => (v - SC[0]) / (SC[1] - SC[0]) * 100;
-  // contenu d'une ligne : les 7 jours (cliquables, vers le détail du jour) et les jours 8 à 10 du mélange de modèles
-  const L = d => html`<strong>${d.d}</strong><${Ic} n=${d.im} s=${38} v=${d.g >= VF}/><span class="x">${d.x}${d.so != null && d.so >= .5 && html`<span class="sol"> · ${Math.round(d.so)}${NB}h de soleil</span>`}${d.rn >= .2 && html`<span class="xm qp"> · ${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + ' mm'}</span>`}${d.sn >= .2 && html`<span class="xm qn"> · ${d.fsn ? txQ(d.fsn, 'cm') : cu(d.sn) + ' cm'}</span>`}${d.fx && html`<span class="xm fq"> · max ${fr(d.fx[0])} à ${fr(d.fx[1])}°</span>`}${d.g >= 50 && html`<span class="xm"> · <span class=${d.g >= 70 ? 'gs g2' : 'gs g1'}>rafales ${d.g}</span></span>`}${d.conf && html` <em class="inc">${d.conf}</em>`}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.rn >= .2 && html`<span class="qp">${cu(d.rn)} mm</span>`}${d.sn >= .2 && html`<span class="qn">${cu(d.sn)} cm</span>`}</span><span class="r q"><span class=${d.g >= 70 ? 'gs g2' : d.g >= 50 ? 'gs g1' : 'gs'}>rafales ${d.g}</span></span>`;
-  return html`<main class="wrap"><section class="sj" style="margin-top:18px"><p class="jnav2"><a href=${'#ville-' + c.id}>‹ ${c.n}</a></p><h2 style="margin-bottom:14px">Les 10 prochains jours à ${c.n}</h2>${S.week.map((d, i) => html`<button type="button" class="wk" onClick=${() => go(`jour-${c.id}-${i}`)} aria-label=${`Détail du ${d.p.j} ${d.p.d}`}>${L(d)}</button>`)}
-    ${JX.length > 0 && html`<p class="tsep"><strong>Au-delà d’une semaine, la prévision est moins sûre</strong></p>${JX.map(d => html`<div class="wk">${L(d)}</div>`)}`}
-    ${TD.length > 0 && html`<p class="tsep"><strong>Ensuite, tendance moins fiable</strong></p>${TD.map(d => html`<div class="wk wt"><strong>${d.d}</strong><${Ic} n=${d.im} s=${32}/><span class="x">${d.R >= 1 ? html`<span class=${d.ne ? 'xm qn' : 'xm qp'}>${d.mx ? 'jusqu’à ' : ''}${cu(d.R)} ${d.ne ? 'cm' : 'mm'}</span>` : ''}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.R >= 1 ? html`<span class=${d.ne ? 'qn' : 'qp'}>${cu(d.R)} ${d.ne ? 'cm' : 'mm'}</span>` : ''}</span><span class="r q"></span></div>`)}`}
-  </section></main>`;
+  const S = serie(c);
+  return html`<main class="wrap sj-page"><p class="jnav2"><a href=${'#ville-' + c.id}>‹ ${c.n}</a></p><${Semaine} S=${S} c=${c}/></main>`;
 }
 
 /* ---------- pages de suivi (océans, banquise) : bandeau dessiné, carte en grand, courbe de l'année, plein écran ---------- */
