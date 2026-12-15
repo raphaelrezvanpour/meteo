@@ -18,7 +18,7 @@ from scipy.ndimage import map_coordinates, gaussian_filter, minimum_filter, maxi
 from PIL import Image
 import cv2
 SRC, OUT = sys.argv[1:3]; os.makedirs(OUT, exist_ok=True); t0 = time.time(); RAC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-M = json.load(open(f'{SRC}/mesures.json')); G = M['grilles']['0025']
+M = json.load(open(f'{SRC}/mesures.json')); AROME = '0025' in M['grilles']; G = M['grilles']['0025' if AROME else 'fin']   # autres modèles : outils/cartes_modeles_multi.py, une seule grille native
 LO0, LO1, LA0, LA1 = -7.8, 12.2, 38.4, 54.8; W = 1620   # fenêtre et largeur de la carte : les mêmes que cartes_modeles_fond.py (site/img/modeles-fond.json)
 SC = W / (LO1 - LO0); H = round((math.degrees(math.log(math.tan(math.pi / 4 + math.radians(LA1) / 2))) - math.degrees(math.log(math.tan(math.pi / 4 + math.radians(LA0) / 2)))) * SC)
 WI, HI = round(W * 2 / 3), round(H * 2 / 3)   # images : 2/3 de la carte vectorielle (≈ 1,4 pixel par maille AROME), agrandies par le navigateur
@@ -27,8 +27,10 @@ HA = np.load(f'{RAC}/outils/cartes_modeles_relief_h.npz')['h'].astype('f4'); HA[
 my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
 iy = lambda y: np.degrees(2 * np.arctan(np.exp(np.radians(y))) - np.pi / 2)
 LON = LO0 + (np.arange(WI) + .5) / SC * W / WI; LAT = iy(my(LA1) - (np.arange(HI) + .5) / SC * H / HI)
+def pasg(Z): return 1 if Z.shape == (G['nj'], G['ni']) else 2   # AROME : champs fins (0,025°) ou à demi-résolution (0,05°)
+def res(Z): return G['dlo'] * pasg(Z)   # maille du champ, en degrés
 def axes(Z):
-    s = 1 if Z.shape == (G['nj'], G['ni']) else 2
+    s = pasg(Z)
     return G['la0'] + (1 if G['jpos'] else -1) * G['dla'] * s * np.arange(Z.shape[0]), G['lo0'] + G['dlo'] * s * np.arange(Z.shape[1])
 def comble(Z, hors):
     """Remplit les points hors domaine avec la valeur valide la plus proche (évite que le lissage y fasse « couler » des zéros)."""
@@ -71,13 +73,19 @@ def sur(base, rgb, a): a = np.clip(a, 0, 1)[..., None]; return base * (1 - a) + 
 def types(tot, parts, rampes, alpha):
     """Précipitations par type : couleur mélangée selon la part de chaque type, opacité selon la quantité totale."""
     tot = np.maximum(tot, 1e-6); rgb = sum(r(np.clip(tot, .1, None)) * (p / tot)[..., None] for p, r in zip(parts, rampes)); return rgb, alpha(tot)
+def relief(la, lo):
+    """Relief d'AROME (0,05°, 55,4 → 37,5 N, 12 W → 16 E) aux points (la, lo) d'un autre modèle ; 0 hors de son domaine."""
+    R, C = np.meshgrid((55.4 - np.asarray(la)) / .05, (np.asarray(lo) + 12) / .05, indexing='ij')
+    return map_coordinates(HA, [R, C], order=1, mode='constant', cval=0)
 def centres(P, hors):
     """Anticyclones (A) et dépressions (D) : extremums nets (≥ 3 hPa) de la pression lissée à l'échelle synoptique, hors relief > 600 m ; 3 de chaque au plus."""
-    la, lo = axes(P); loin = minimum_filter(~hors, size=25); Z = gaussian_filter(comble(P, hors), 5); R = gaussian_filter(HA[:P.shape[0], :P.shape[1]], 3); o = []
+    la, lo = axes(P); k = .05 / res(P); n = lambda x: max(3, int(round(x * k)) | 1)
+    loin = minimum_filter(~hors, size=n(25)); Z = gaussian_filter(comble(P, hors), 5 * k)
+    R = gaussian_filter(HA[:P.shape[0], :P.shape[1]], 3) if AROME else gaussian_filter(relief(la, lo), 3 * k); o = []
     for typ, f in (('D', minimum_filter), ('A', maximum_filter)):
-        m = (Z == f(Z, size=61, mode='nearest')) & loin; c = []
+        m = (Z == f(Z, size=n(61), mode='nearest')) & loin; c = []; w = n(81) // 2
         for j, i in zip(*np.nonzero(m)):
-            win = Z[max(0, j - 40):j + 41, max(0, i - 40):i + 41]; prof = (win.max() - Z[j, i]) if typ == 'D' else (Z[j, i] - win.min())
+            win = Z[max(0, j - w):j + w + 1, max(0, i - w):i + w + 1]; prof = (win.max() - Z[j, i]) if typ == 'D' else (Z[j, i] - win.min())
             x, y = (lo[i] - LO0) * SC, (my(LA1) - my(la[j])) * SC
             if R[j, i] > 600: continue
             if prof >= 3 and -10 < x < W + 10 and -10 < y < H + 10: c.append((prof, [typ, round(float(x)), round(float(y)), int(round(float(P[j, i])))]))
@@ -99,19 +107,20 @@ PAS_I = .2; LI, OI = np.arange(LA1, LA0 - 1e-6, -PAS_I), np.arange(LO0, LO1 + 1e
 ISO = {'u10': (10, 0, 1), 'v10': (10, 0, 1), 'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
 def iso(nom, h, Z, hors):
     """Champ lissé des isolignes, grille de 0,2° sur la fenêtre (int16) : le navigateur l'interpole entre deux heures et retrace les lignes à chaque image."""
-    f, o, sg = ISO[nom]; la, lo = axes(Z); Zs = gaussian_filter(comble(Z, hors), sg * (2 if Z.shape == (G['nj'], G['ni']) else 1))
+    f, o, sg = ISO[nom]; la, lo = axes(Z); Zs = gaussian_filter(comble(Z, hors), sg * .05 / res(Z))
     R, C = np.meshgrid((LI - la[0]) / (la[1] - la[0]), (OI - lo[0]) / (lo[1] - lo[0]), indexing='ij')
     np.round(np.clip((map_coordinates(Zs, [R, C], order=1, mode='nearest') - o) * f, -32767, 32767)).astype('<i2').tofile(f'{OUT}/iso_{nom}_h{h:02d}.bin')
 FX, FY = 108, 130   # grille des champs de mouvement (une maille ≈ 10 pixels d'image)
-FLUX = {k: {} for k in ('precip', 'nuages', 'rafales')}; PREC = {}
+FLUX = {k: {} for k in ('precip', 'nuages', 'rafales')}; PREC = {}; AVH = {}   # AVH : échéance précédente de chaque carte
 def mouvement(carte, h, champ):
     """Déplacement de l'heure h-1 à h (flot optique DIS d'OpenCV, comme flux2 de collecte.py), en pixels d'image, sur FX x FY mailles."""
     q = cv2.resize((np.clip(champ, 0, 1) * 255).astype('uint8'), (WI // 2, HI // 2), interpolation=cv2.INTER_AREA)
-    if (carte, h - 1) in PREC:
-        f = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM).calc(PREC[carte, h - 1], q, None) * 2
-        p = np.sqrt(np.maximum(PREC[carte, h - 1], q).astype('f4') / 255) + .02   # lissage pondéré par l'intensité : le fond vide suit le mouvement d'ensemble
+    hp = h - 1 if AROME else AVH.get(carte); AVH[carte] = h
+    if (carte, hp) in PREC:
+        f = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM).calc(PREC[carte, hp], q, None) * 2
+        p = np.sqrt(np.maximum(PREC[carte, hp], q).astype('f4') / 255) + .02   # lissage pondéré par l'intensité : le fond vide suit le mouvement d'ensemble
         f = np.dstack([cv2.GaussianBlur(f[..., c] * p, (0, 0), 6) / cv2.GaussianBlur(p, (0, 0), 6) for c in (0, 1)])
-        FLUX[carte][h - 1] = cv2.resize(f, (FX, FY), interpolation=cv2.INTER_AREA)
+        FLUX[carte][hp] = cv2.resize(f, (FX, FY), interpolation=cv2.INTER_AREA)
     PREC[carte, h] = q
 PAS_V = .25; LV, OV = np.arange(LA1, LA0 - 1e-6, -PAS_V), np.arange(LO0, LO1 + 1e-6, PAS_V)
 def point(Z, hors):
@@ -131,8 +140,9 @@ def fleches(u, v, hors):
     return o
 
 run = dt.datetime.fromisoformat(M['run'].replace('Z', '+00:00')); ECH, CARTES = [], set(); cm_av = None; sn_av = t2_av = None
-for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('.npz')):
-    h = int(f[1:3]); d = dict(np.load(f'{SRC}/{f}')); J = {'h': h, 'manque': []}
+for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('.npz')), key=lambda x: int(x[1:-4])):
+    h = int(f[1:-4]); d = dict(np.load(f'{SRC}/{f}')); J = {'h': h, 'manque': []}; PAS = 1 if AROME or not ECH else h - ECH[-1]
+    if not AROME: J['pas'] = PAS   # pas : heures couvertes par les précipitations « h »
     H2 = d['pmer'] == 0 if 'pmer' in d else d['z500'] == 0               # hors domaine, grille 0,05°
     H1 = ~np.isfinite(d['ctp'].astype('f4')) if 'ctp' in d else np.zeros((G['nj'], G['ni']), bool)   # hors domaine, grille 0,025°
     f32 = lambda k: d[k].astype('f4')
@@ -141,11 +151,11 @@ for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('
     # précipitations de l'heure (pluie, neige, grésil ; pluie par T 2 m <= 0 °C = risque de pluie verglaçante)
     if 'htp' in d:
         tp1, sn1, gr1 = (np.nan_to_num(f32(k)) for k in ('htp', 'hsn', 'hgr')); pl1 = np.clip(tp1 - sn1 - gr1, 0, None); vg1 = pl1 * (t2 <= 0); pl1 = pl1 - vg1
-        E = [ech(x) for x in (pl1, sn1, gr1, vg1)]; tot = sum(E)
+        E = [ech(x) / PAS for x in (pl1, sn1, gr1, vg1)]; tot = sum(E)
         rgb, a = types(tot, E, [PL_H, NE_H, GRE, lambda x: np.broadcast_to(VERG, x.shape + (3,))], lambda x: np.clip((x - .08) / .35, 0, 1) * .92)
         webp(sur(FOND, rgb, a), f'precip_h{h:02d}'); CARTES.add('precip'); mouvement('precip', h, np.log1p(tot * 4) / np.log1p(64))
         valeurs('precip', h, [(tp1, H1, 10), (sn1, H1, 10), (gr1, H1, 10), (vg1, H1, 10)])
-        webp(sur(FOND, PL_H(np.clip(ech(tp1), .1, 32)), np.clip((ech(tp1) - .08) / .35, 0, 1) * .92), f'pmer_h{h:02d}')
+        tr = ech(tp1) / PAS; webp(sur(FOND, PL_H(np.clip(tr, .1, 32)), np.clip((tr - .08) / .35, 0, 1) * .92), f'pmer_h{h:02d}')
         valeurs('pmer', h, [(P - 1000, H2, 10), (tp1, H1, 10)])
     else:
         J['manque'].append('precip'); webp(FOND, f'pmer_h{h:02d}'); webp(FOND, f'precip_h{h:02d}'); valeurs('pmer', h, [(P - 1000, H2, 10), (np.zeros_like(P), H2, 1)])
@@ -188,7 +198,7 @@ for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('
     # quatre panneaux l'un sous l'autre : nuages bas, moyens, hauts (0-255 = 0-100 %), pluie sur sol gelé de l'heure (même codage log que pcum) ; ≈ 50 ko par heure
     if 'cl' in d:
         nu = [np.clip(gaussian_filter(ech(f32(k), 3), .4) * 2.55, 0, 255) for k in ('cl', 'cm', 'ch')]
-        vg = ech(np.clip(np.nan_to_num(vg1), 0, None), 3) if 'htp' in d else np.zeros_like(nu[0])
+        vg = ech(np.clip(np.nan_to_num(vg1), 0, None) / PAS, 3) if 'htp' in d else np.zeros_like(nu[0])
         nu.append(np.round(255 * np.log1p(4 * np.clip(vg, 0, None)) / np.log(401)).clip(0, 255))
         Image.fromarray(np.vstack(nu).round().astype('u1'), 'L').save(f'{OUT}/ciel_h{h:02d}.webp', quality=82, method=6); CARTES.add('ciel')
     # limite pluie-neige (température humide 1 °C) + neige qui tombe dans l'heure ; altitude de l'isotherme 0 °C
@@ -217,10 +227,14 @@ for f in sorted(x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('
 webp(FOND, 'fond_base', 90)   # terre et mer seules : fond du cumul dessiné par le navigateur
 for k, F in FLUX.items():   # un fichier par carte : les tuiles de mouvement des paires d'heures, empilées (x à gauche, y à droite, v + 128 en pixels d'image)
     if not F: continue
-    T = [np.hstack([F[i][..., 0], F[i][..., 1]]) if i in F else np.zeros((FY, 2 * FX), 'f4') for i in range(ECH[-1])]
+    T = [np.hstack([F[i][..., 0], F[i][..., 1]]) if i in F else np.zeros((FY, 2 * FX), 'f4') for i in (range(ECH[-1]) if AROME else ECH[:-1])]
     Image.fromarray(np.clip(np.round(np.vstack(T)) + 128, 0, 255).astype('u1')).save(f'{OUT}/flux_{k}.webp', lossless=True, quality=80)
 poids = {}
 for f in os.listdir(OUT): k = f.rsplit('_h', 1)[0]; poids[k] = poids.get(k, 0) + os.path.getsize(f'{OUT}/{f}')
-json.dump({'modele': 'AROME 0,025°', 'run': M['run'], 'echeances': ECH, 'cartes': sorted(CARTES), 'W': W, 'H': H, 'image': [WI, HI], 'fenetre': [LO0, LO1, LA0, LA1], 'iso': {'pas': PAS_I, 'nlat': len(LI), 'nlon': len(OI), 'champs': {k: v[:2] for k, v in ISO.items()}}, 'flux': {'nx': FX, 'ny': FY, 'cartes': sorted(k for k, F in FLUX.items() if F)},
-           'valeurs': {'pas': PAS_V, 'nlat': len(LV), 'nlon': len(OV)}, 'fin': {'image': [WF, HF], 'cartes': {k: v for k, v in FIN.items() if k in CARTES}}}, open(f'{OUT}/index.json', 'w'))
+IX = {'modele': 'AROME 0,025°' if AROME else M.get('nom'), 'run': M['run'], 'echeances': ECH, 'cartes': sorted(CARTES), 'W': W, 'H': H, 'image': [WI, HI], 'fenetre': [LO0, LO1, LA0, LA1], 'iso': {'pas': PAS_I, 'nlat': len(LI), 'nlon': len(OI), 'champs': {k: v[:2] for k, v in ISO.items()}}, 'flux': {'nx': FX, 'ny': FY, 'cartes': sorted(k for k, F in FLUX.items() if F)},
+           'valeurs': {'pas': PAS_V, 'nlat': len(LV), 'nlon': len(OV)}, 'fin': {'image': [WF, HF], 'cartes': {k: v for k, v in FIN.items() if k in CARTES}}}
+if not AROME:   # autres modèles : qui, quelle maille, pas des précipitations ; le fichier de mouvement va d'une échéance à la suivante
+    IX.update(mod=M.get('mod'), res=M.get('res'), source=M.get('source'), licence=M.get('licence'), pas=[h - p for p, h in zip([ECH[0]] + ECH[:-1], ECH)], flux_paires=True)
+    IX['pas'][0] = IX['pas'][1] if len(ECH) > 1 else 1
+json.dump(IX, open(f'{OUT}/index.json', 'w'))
 print('rendu', len(ECH), 'échéances en', round(time.time() - t0, 1), 's ; poids (Mo) :', {k: round(v / 1e6, 2) for k, v in sorted(poids.items())}, 'total', round(sum(poids.values()) / 1e6, 1), flush=True)
