@@ -760,7 +760,7 @@ const brHum = (c, hm) => { if (!OBS) return null; const z = zde(c), now = MAINT(
   // AROME à 77 %), écart de température seul (Marignane, Salon, Le Luc : brouillards locaux avec un voisin plus doux mais lui aussi saturé, 96 % ou plus).
   // Même garde-fou quand aucune voisine au même niveau ne mesure l'humidité (n = 0, ex. Saint-Pierre-de-Chartreuse) : il suffit d'une station au même niveau
   // à moins de 15 km au moins 2 °C plus douce. Le 15/12 à 7 h 24 (faux brouillard givrant signalé par Raph, ciel clair) : Saint-Pierre-les-Égaux (950 m) à 100 %
-  // et -1,1 °C, Petites-Roches (990 m, 7 km) à 1,5 °C ; la nuit de brouillard du 14/12 (3 h-8 h) l'écart restait entre 1,0 et 1,8 °C : gardé.
+  // et -1,1 °C, Petites-Roches (990 m, 7 km) à 1,5 °C ; le 14/12 de 4 h à 8 h (nappe probable, Col de Porte saturé) l'écart restait entre 1,0 et 1,7 °C : gardé par ce garde-fou.
   // Relevés horaires du 5 au 15/12 : ne change aucun cas des stations de visibilité (elles ont presque toutes une voisine qui mesure l'humidité).
   const nuit = !jour(c, now), mat = paris(Math.floor(now / 36e5) * 36e5).h < 12;
   if (nuit && h[4] != null && zr != null) { let n = 0, um = 0, tm = -99, tp = -99;
