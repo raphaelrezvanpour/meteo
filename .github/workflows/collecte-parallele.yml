@@ -246,9 +246,18 @@ jobs:
           D=$(mktemp -d); cd $D && git init -q -b historique
           git fetch -q --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" historique && git reset -q --hard FETCH_HEAD || true
           mkdir -p prev obs biais; cp $GITHUB_WORKSPACE/archive/*.npz prev/ 2>/dev/null || true; cp $GITHUB_WORKSPACE/obs/* obs/ 2>/dev/null || true; cp $GITHUB_WORKSPACE/biais/* biais/ 2>/dev/null || true
-          if [ -d $GITHUB_WORKSPACE/appr ]; then rm -rf appr; cp -r $GITHUB_WORKSPACE/appr appr; fi; git add -A
-          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Historique $(date -u +%FT%H:%MZ)" || exit 0
-          for i in 1 2 3; do git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" historique:historique && break; sleep 5; done
+          if [ -d $GITHUB_WORKSPACE/appr ]; then rm -rf appr; cp -r $GITHUB_WORKSPACE/appr appr; fi
+          python3 $GITHUB_WORKSPACE/outils/archive_menage.py . || true   # mesures : un fichier par jour passé ; prévisions : une collecte par jour au-delà de 60 jours
+          git add -A; R="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          # le dimanche, premier passage de la journée (avant 4 h UTC) : l'historique de la branche est repris à zéro (une seule version, l'état actuel),
+          # pour que les anciennes versions des fichiers retirés ne s'accumulent pas dans le dépôt ; les autres jours, une version de plus
+          if [ "$(date -u +%u)" = 7 ] && [ "$(date -u +%H)" -lt 4 ]; then
+            git checkout -q --orphan compacte && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Historique (compacté) $(date -u +%FT%H:%MZ)" || exit 0
+            for i in 1 2 3; do git push -qf "$R" compacte:historique && break; sleep 5; done
+          else
+            git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Historique $(date -u +%FT%H:%MZ)" || exit 0
+            for i in 1 2 3; do git push -q "$R" HEAD:historique && break; sleep 5; done
+          fi
       - name: Signaler l'échec du mélange
         if: steps.melange.outcome != 'success'
         run: exit 1
