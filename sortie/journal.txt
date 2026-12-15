@@ -1,164 +1,55 @@
-==== DWD v1 : paramètres
-icon-d2 131 params
-   tous : ALB_RAD ALHFL_S APAB_S ASHFL_S ASOB_S ASOB_T ASWDIFD_S ASWDIFU_S ASWDIR_S ATHB_S ATHB_T AUMFL_S AVMFL_S CAPE_ML CEILING CIN_ML CLAT CLC CLCH CLCL CLCM CLCT CLCT_MOD CLDEPTH CLON C_T_LK DBZ_850 DBZ_CMAX DBZ_CTMAX DEPTH_LK ECHOTOP ELAT ELON FI FRESHSNW FRZ_RAIN FR_ICE FR_LAKE FR_LAND GRAU_GSP HBAS_SC HHL HSURF HTOP_DC HTOP_SC HZEROCL H_ICE H_ML_LK H_SNOW LAI LPI LPI_MAX MH OMEGA P PLCOV PMSL PRG_GSP PRR_GSP PRS_GSP PS QC QG QI QR QS QV QV_S Q_SEDIM RAIN_CON RAIN_GSP RELHUM RELHUM_2M RHO_SNOW ROOTDP RUNOFF_G RUNOFF_S SDI_2 SMI SNOWC SNOWLMT SNOW_CON SNOW_GSP SOILTYP SYNMSG_BT_CL_IR10.8 SYNMSG_BT_CL_WV6.2 T TCH TCM TCOND10_MX TCOND_MAX TD_2M TKE TMAX_2M TMIN_2M TOT_PREC TQC TQC_DIA TQG TQI TQI_DIA TQR TQS TQV TQV_DIA TWATER T_2M T_BOT_LK T_G T_ICE T_MNW_LK T_SNOW T_SO T_WML_LK U UH_MAX UH_MAX_LOW UH_MAX_MED U_10M V VMAX_10M VORW_CTMAX V_10M W WW W_CTMAX W_I W_SNOW W_SO W_SO_ICE Z0
-   CLCL/ runs ['2026-12-15T12:00/', '2026-12-15T15:00/', '2026-12-15T18:00/', '2026-12-15T21:00/'] 49 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT047H00M.grib2', 'PT048H00M.grib2'] poids (200, '846467')
-     run 2026-12-15T12:00/ max PT048H00M.grib2 49
-     run 2026-12-15T15:00/ max PT048H00M.grib2 49
-     run 2026-12-15T18:00/ max PT048H00M.grib2 49
-     run 2026-12-15T21:00/ max PT048H00M.grib2 49
-   CLCT/ runs ['2026-12-15T12:00/', '2026-12-15T15:00/', '2026-12-15T18:00/', '2026-12-15T21:00/'] 49 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT047H00M.grib2', 'PT048H00M.grib2'] poids (200, '572603')
-     run 2026-12-15T12:00/ max PT048H00M.grib2 49
-     run 2026-12-15T15:00/ max PT048H00M.grib2 49
-     run 2026-12-15T18:00/ max PT048H00M.grib2 49
-     run 2026-12-15T21:00/ max PT048H00M.grib2 49
-   ASWDIR_S/ runs ['2026-12-15T12:00/', '2026-12-15T15:00/', '2026-12-15T18:00/', '2026-12-15T21:00/'] 193 échéances ['PT000H00M.grib2', 'PT000H15M.grib2'] ['PT047H45M.grib2', 'PT048H00M.grib2'] poids (200, '724428')
-     run 2026-12-15T12:00/ max PT048H00M.grib2 193
-     run 2026-12-15T15:00/ max PT048H00M.grib2 193
-     run 2026-12-15T18:00/ max PT048H00M.grib2 193
-     run 2026-12-15T21:00/ max PT048H00M.grib2 193
-   ASWDIFD_S/ runs ['2026-12-15T12:00/', '2026-12-15T15:00/', '2026-12-15T18:00/', '2026-12-15T21:00/'] 193 échéances ['PT000H00M.grib2', 'PT000H15M.grib2'] ['PT047H45M.grib2', 'PT048H00M.grib2'] poids (200, '755548')
-     run 2026-12-15T12:00/ max PT048H00M.grib2 193
-     run 2026-12-15T15:00/ max PT048H00M.grib2 193
-     run 2026-12-15T18:00/ max PT048H00M.grib2 193
-     run 2026-12-15T21:00/ max PT048H00M.grib2 193
-   CEILING/ runs ['2026-12-15T12:00/', '2026-12-15T15:00/', '2026-12-15T18:00/', '2026-12-15T21:00/'] 49 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT047H00M.grib2', 'PT048H00M.grib2'] poids (200, '791881')
-     run 2026-12-15T12:00/ max PT048H00M.grib2 49
-     run 2026-12-15T15:00/ max PT048H00M.grib2 49
-     run 2026-12-15T18:00/ max PT048H00M.grib2 49
-     run 2026-12-15T21:00/ max PT048H00M.grib2 49
-   HBAS_SC/ runs ['2026-12-15T12:00/', '2026-12-15T15:00/', '2026-12-15T18:00/', '2026-12-15T21:00/'] 193 échéances ['PT000H00M.grib2', 'PT000H15M.grib2'] ['PT047H45M.grib2', 'PT048H00M.grib2'] poids (200, '187903')
-     run 2026-12-15T12:00/ max PT048H00M.grib2 193
-     run 2026-12-15T15:00/ max PT048H00M.grib2 193
-     run 2026-12-15T18:00/ max PT048H00M.grib2 193
-     run 2026-12-15T21:00/ max PT048H00M.grib2 193
-   HTOP_SC/ runs ['2026-12-15T12:00/', '2026-12-15T15:00/', '2026-12-15T18:00/', '2026-12-15T21:00/'] 193 échéances ['PT000H00M.grib2', 'PT000H15M.grib2'] ['PT047H45M.grib2', 'PT048H00M.grib2'] poids (200, '184677')
-     run 2026-12-15T12:00/ max PT048H00M.grib2 193
-     run 2026-12-15T15:00/ max PT048H00M.grib2 193
-     run 2026-12-15T18:00/ max PT048H00M.grib2 193
-     run 2026-12-15T21:00/ max PT048H00M.grib2 193
-icon-eu 97 params
-   tous : ALB_RAD ALHFL_S APAB_S ASHFL_S ASOB_S ASOB_S_CS ASOB_T ASWDIFD_S ASWDIFU_S ASWDIR_S ATHB_S ATHB_T AUMFL_S AVMFL_S CAPE_CON CAPE_ML CEILING CIN_ML CLAT CLC CLCH CLCL CLCM CLCT CLCT_MOD CLDEPTH CLON DEPTH_LK ELAT ELON FI FR_LAKE FR_LAND HBAS_CON HHL HSURF HTOP_CON HTOP_DC HZEROCL H_ICE H_SNOW LAI LPI_CON_MAX MH OMEGA P PLCOV PMSL PS QC QI QV QV_2M QV_S RAIN_CON RAIN_GSP RELHUM RELHUM_2M RHO_SNOW ROOTDP RUNOFF_G RUNOFF_S SNOWLMT SNOW_CON SNOW_GSP SOILTYP SYNMSG_BT_CL_IR10.8 SYNMSG_BT_CL_WV6.2 T TCH TCM TD_2M TKE TMAX_2M TMIN_2M TOT_PREC TQC TQI TQR TQS TQV T_2M T_G T_ICE T_SNOW T_SO U U_10M V VMAX_10M V_10M W WW W_SNOW W_SO W_SO_ICE Z0
-   CLCL/ runs ['2026-12-15T09:00/', '2026-12-15T12:00/', '2026-12-15T15:00/', '2026-12-15T18:00/'] 93 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT117H00M.grib2', 'PT120H00M.grib2'] poids (200, '962045')
-     run 2026-12-15T09:00/ max PT051H00M.grib2 52
-     run 2026-12-15T12:00/ max PT120H00M.grib2 93
-     run 2026-12-15T15:00/ max PT051H00M.grib2 52
-     run 2026-12-15T18:00/ max PT120H00M.grib2 93
-   CLCT/ runs ['2026-12-15T09:00/', '2026-12-15T12:00/', '2026-12-15T15:00/', '2026-12-15T18:00/'] 93 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT117H00M.grib2', 'PT120H00M.grib2'] poids (200, '930048')
-     run 2026-12-15T09:00/ max PT051H00M.grib2 52
-     run 2026-12-15T12:00/ max PT120H00M.grib2 93
-     run 2026-12-15T15:00/ max PT051H00M.grib2 52
-     run 2026-12-15T18:00/ max PT120H00M.grib2 93
-   ASWDIR_S/ runs ['2026-12-15T09:00/', '2026-12-15T12:00/', '2026-12-15T15:00/', '2026-12-15T18:00/'] 121 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT119H00M.grib2', 'PT120H00M.grib2'] poids (200, '842338')
-     run 2026-12-15T09:00/ max PT051H00M.grib2 52
-     run 2026-12-15T12:00/ max PT120H00M.grib2 121
-     run 2026-12-15T15:00/ max PT051H00M.grib2 52
-     run 2026-12-15T18:00/ max PT120H00M.grib2 121
-   ASWDIFD_S/ runs ['2026-12-15T09:00/', '2026-12-15T12:00/', '2026-12-15T15:00/', '2026-12-15T18:00/'] 121 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT119H00M.grib2', 'PT120H00M.grib2'] poids (200, '892697')
-     run 2026-12-15T09:00/ max PT051H00M.grib2 52
-     run 2026-12-15T12:00/ max PT120H00M.grib2 121
-     run 2026-12-15T15:00/ max PT051H00M.grib2 52
-     run 2026-12-15T18:00/ max PT120H00M.grib2 121
-   CEILING/ runs ['2026-12-15T09:00/', '2026-12-15T12:00/', '2026-12-15T15:00/', '2026-12-15T18:00/'] 93 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT117H00M.grib2', 'PT120H00M.grib2'] poids (200, '1017266')
-     run 2026-12-15T09:00/ max PT051H00M.grib2 52
-     run 2026-12-15T12:00/ max PT120H00M.grib2 93
-     run 2026-12-15T15:00/ max PT051H00M.grib2 52
-     run 2026-12-15T18:00/ max PT120H00M.grib2 93
-icon 104 params
-   tous : ALB_RAD ALB_SEAICE ALHFL_S ASHFL_S ASOB_S ASOB_S_CS ASOB_T ASWDIFD_S ASWDIFU_S ASWDIR_S ATHB_S ATHB_T AUMFL_S AVMFL_S CAPE_CON CAPE_ML CLAT CLC CLCH CLCL CLCM CLCT CLCT_MOD CLDEPTH CLON C_T_LK DEN DEPTH_LK ELAT ELON EVAP_PL FI FRESHSNW FR_ICE FR_LAKE FR_LAND HBAS_CON HHL HSNOW_MAX HSURF HTOP_CON HTOP_DC HZEROCL H_ICE H_ML_LK H_SNOW LAI NDVIRATIO P PLCOV PMSL PS QC QI QV QV_S RAIN_CON RAIN_GSP RELHUM RELHUM_2M RHO_SNOW ROOTDP RUNOFF_G RUNOFF_S SMI SNOAG SNOW_CON SNOW_GSP SOILTYP T TCH TCM TD_2M TKE TMAX_2M TMIN_2M TOT_PREC TQC TQC_DIA TQI TQI_DIA TQR TQS TQV T_2M T_BOT_LK T_G T_ICE T_MNW_LK T_SNOW T_SO T_WML_LK U U_10M V VMAX_10M V_10M W WW W_I W_SNOW W_SO W_SO_ICE Z0
-   CLCL/ runs ['2026-12-15T00:00/', '2026-12-15T06:00/', '2026-12-15T12:00/', '2026-12-15T18:00/'] 93 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT117H00M.grib2', 'PT120H00M.grib2'] poids (200, '4684480')
-     run 2026-12-15T00:00/ max PT180H00M.grib2 113
-     run 2026-12-15T06:00/ max PT120H00M.grib2 93
-     run 2026-12-15T12:00/ max PT180H00M.grib2 113
-     run 2026-12-15T18:00/ max PT120H00M.grib2 93
-   CLCT/ runs ['2026-12-15T00:00/', '2026-12-15T06:00/', '2026-12-15T12:00/', '2026-12-15T18:00/'] 93 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT117H00M.grib2', 'PT120H00M.grib2'] poids (200, '4416319')
-     run 2026-12-15T00:00/ max PT180H00M.grib2 113
-     run 2026-12-15T06:00/ max PT120H00M.grib2 93
-     run 2026-12-15T12:00/ max PT180H00M.grib2 113
-     run 2026-12-15T18:00/ max PT120H00M.grib2 93
-   ASWDIR_S/ runs/home/runner/work/meteo/meteo/inventaire.py:83: RuntimeWarning: Mean of empty slice
-  print('   profil', nom, ' '.join(f'{bins[k-1]}:{cl[q==k].mean():.0f}%/{np.nanmean(ss[q==k])/3600:.1f}h(n{(q==k).sum()})' for k in np.unique(q)))
- ['2026-12-15T00:00/', '2026-12-15T06:00/', '2026-12-15T12:00/', '2026-12-15T18:00/'] 93 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT117H00M.grib2', 'PT120H00M.grib2'] poids (200, '3700452')
-     run 2026-12-15T00:00/ max PT180H00M.grib2 113
-     run 2026-12-15T06:00/ max PT120H00M.grib2 93
-     run 2026-12-15T12:00/ max PT180H00M.grib2 113
-     run 2026-12-15T18:00/ max PT120H00M.grib2 93
-   ASWDIFD_S/ runs ['2026-12-15T00:00/', '2026-12-15T06:00/', '2026-12-15T12:00/', '2026-12-15T18:00/'] 93 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT117H00M.grib2', 'PT120H00M.grib2'] poids (200, '3346875')
-     run 2026-12-15T00:00/ max PT180H00M.grib2 113
-     run 2026-12-15T06:00/ max PT120H00M.grib2 93
-     run 2026-12-15T12:00/ max PT180H00M.grib2 113
-     run 2026-12-15T18:00/ max PT120H00M.grib2 93
-==== ECMWF IFS données ouvertes
-run 2026-12-15 12:00:00+00:00
-0 h : [('sfc', '100u'), ('sfc', '100v'), ('sfc', '10fg'), ('sfc', '10u'), ('sfc', '10v'), ('sfc', '2d'), ('sfc', '2t'), ('sfc', 'asn'), ('sfc', 'cp'), ('sfc', 'ewss'), ('sfc', 'hcc'), ('sfc', 'lcc'), ('sfc', 'lsm'), ('sfc', 'mcc'), ('sfc', 'mn2t3'), ('sfc', 'msl'), ('sfc', 'mucape'), ('sfc', 'mx2t3'), ('sfc', 'nsss'), ('sfc', 'ptype'), ('sfc', 'ro'), ('sfc', 'rsn'), ('sfc', 'sd'), ('sfc', 'sdor'), ('sfc', 'sf'), ('sfc', 'sithick'), ('sfc', 'skt'), ('sfc', 'slor'), ('sfc', 'sp'), ('sfc', 'ssr'), ('sfc', 'ssrd'), ('sfc', 'str'), ('sfc', 'strd'), ('sfc', 'sve'), ('sfc', 'svn'), ('sfc', 'tcc'), ('sfc', 'tciw'), ('sfc', 'tclw'), ('sfc', 'tcrw'), ('sfc', 'tcw'), ('sfc', 'tcwv'), ('sfc', 'tp'), ('sfc', 'tprate'), ('sfc', 'ttr'), ('sfc', 'z'), ('sfc', 'zos'), ('sol', 'sot'), ('sol', 'vsw')]
-    pl : ['d', 'gh', 'q', 'r', 't', 'u', 'v', 'vo', 'w', 'z'] ['1000', '925', '850', '700', '600', '500', '400', '300', '250', '200', '150', '100', '50', '10']
-24 h : [('sfc', '100u'), ('sfc', '100v'), ('sfc', '10fg'), ('sfc', '10u'), ('sfc', '10v'), ('sfc', '2d'), ('sfc', '2t'), ('sfc', 'asn'), ('sfc', 'cp'), ('sfc', 'ewss'), ('sfc', 'hcc'), ('sfc', 'lcc'), ('sfc', 'lsm'), ('sfc', 'mcc'), ('sfc', 'mn2t3'), ('sfc', 'msl'), ('sfc', 'mucape'), ('sfc', 'mx2t3'), ('sfc', 'nsss'), ('sfc', 'ptype'), ('sfc', 'ro'), ('sfc', 'rsn'), ('sfc', 'sd'), ('sfc', 'sf'), ('sfc', 'sithick'), ('sfc', 'skt'), ('sfc', 'sp'), ('sfc', 'ssr'), ('sfc', 'ssrd'), ('sfc', 'str'), ('sfc', 'strd'), ('sfc', 'sve'), ('sfc', 'svn'), ('sfc', 'tcc'), ('sfc', 'tciw'), ('sfc', 'tclw'), ('sfc', 'tcrw'), ('sfc', 'tcw'), ('sfc', 'tcwv'), ('sfc', 'tp'), ('sfc', 'tprate'), ('sfc', 'ttr'), ('sfc', 'zos'), ('sol', 'sot'), ('sol', 'vsw')]
-    pl : ['d', 'gh', 'q', 'r', 't', 'u', 'v', 'vo', 'w', 'z'] ['1000', '925', '850', '700', '600', '500', '400', '300', '250', '200', '150', '100', '50', '10']
-150 h : [('sfc', '100u'), ('sfc', '100v'), ('sfc', '10fg'), ('sfc', '10u'), ('sfc', '10v'), ('sfc', '2d'), ('sfc', '2t'), ('sfc', 'asn'), ('sfc', 'cp'), ('sfc', 'ewss'), ('sfc', 'hcc'), ('sfc', 'lcc'), ('sfc', 'lsm'), ('sfc', 'mcc'), ('sfc', 'mn2t6'), ('sfc', 'msl'), ('sfc', 'mucape'), ('sfc', 'mx2t6'), ('sfc', 'nsss'), ('sfc', 'ptype'), ('sfc', 'ro'), ('sfc', 'rsn'), ('sfc', 'sd'), ('sfc', 'sf'), ('sfc', 'sithick'), ('sfc', 'skt'), ('sfc', 'sp'), ('sfc', 'ssr'), ('sfc', 'ssrd'), ('sfc', 'str'), ('sfc', 'strd'), ('sfc', 'sve'), ('sfc', 'svn'), ('sfc', 'tcc'), ('sfc', 'tciw'), ('sfc', 'tclw'), ('sfc', 'tcrw'), ('sfc', 'tcw'), ('sfc', 'tcwv'), ('sfc', 'tp'), ('sfc', 'tprate'), ('sfc', 'ttr'), ('sfc', 'zos'), ('sol', 'sot'), ('sol', 'vsw')]
-    pl : ['d', 'gh', 'q', 'r', 't', 'u', 'v', 'vo', 'w', 'z'] ['1000', '925', '850', '700', '600', '500', '400', '300', '250', '200', '150', '100', '50', '10']
-240 h : [('sfc', '100u'), ('sfc', '100v'), ('sfc', '10fg'), ('sfc', '10u'), ('sfc', '10v'), ('sfc', '2d'), ('sfc', '2t'), ('sfc', 'asn'), ('sfc', 'cp'), ('sfc', 'ewss'), ('sfc', 'hcc'), ('sfc', 'lcc'), ('sfc', 'lsm'), ('sfc', 'mcc'), ('sfc', 'mn2t6'), ('sfc', 'msl'), ('sfc', 'mucape'), ('sfc', 'mx2t6'), ('sfc', 'nsss'), ('sfc', 'ptype'), ('sfc', 'ro'), ('sfc', 'rsn'), ('sfc', 'sd'), ('sfc', 'sf'), ('sfc', 'sithick'), ('sfc', 'skt'), ('sfc', 'sp'), ('sfc', 'ssr'), ('sfc', 'ssrd'), ('sfc', 'str'), ('sfc', 'strd'), ('sfc', 'sve'), ('sfc', 'svn'), ('sfc', 'tcc'), ('sfc', 'tciw'), ('sfc', 'tclw'), ('sfc', 'tcrw'), ('sfc', 'tcw'), ('sfc', 'tcwv'), ('sfc', 'tp'), ('sfc', 'tprate'), ('sfc', 'ttr'), ('sfc', 'zos'), ('sol', 'sot'), ('sol', 'vsw')]
-    pl : ['d', 'gh', 'q', 'r', 't', 'u', 'v', 'vo', 'w', 'z'] ['1000', '925', '850', '700', '600', '500', '400', '300', '250', '200', '150', '100', '50', '10']
-==== ICON-D2 : DURSUN / CLCL / HSURF en quelques points
-icon-d2 run 2026-12-15T21:00/ soleil : None
-    icon-d2 CLAT 0 h : 0.6 Mo, unstructured_grid, tlat, 0.8 s, min 43.0 max 58.2
-    icon-d2 CLON 0 h : 0.6 Mo, unstructured_grid, tlon, 0.2 s, min -4.2 max 20.5
-    icon-d2 HSURF 0 h : 0.6 Mo, unstructured_grid, HSURF, 0.2 s, min -51.9 max 4080.4
-    icon-d2 CLCL 12 h : 0.8 Mo, unstructured_grid, CLCL, 0.2 s, min 0.0 max 100.0
-    icon-d2 CLCT 12 h : 0.7 Mo, unstructured_grid, CLCT, 0.2 s, min 0.0 max 100.0
-    icon-d2 CLCM 12 h : 0.5 Mo, unstructured_grid, CLCM, 0.2 s, min 0.0 max 100.0
-    icon-d2 CLCH 12 h : 0.6 Mo, unstructured_grid, CLCH, 0.2 s, min 0.0 max 100.0
-    icon-d2 ASWDIR_S 12 h : 0.7 Mo, unstructured_grid, ASWDIR_S, 0.2 s, min 0.0 max 26.0
-    icon-d2 ASWDIR_S 13 h : 0.7 Mo, unstructured_grid, ASWDIR_S, 0.2 s, min 0.0 max 46.6
-   Grenoble           cellule 45.18,5.73 z   225 m : CLCL12=100 CLCT12=100 CLCM12=0 CLCH12=0 ASWDIR_S12=3 ASWDIR_S13=7
-   Chamrousse         cellule 45.12,5.90 z  1868 m : CLCL12=0 CLCT12=1 CLCM12=0 CLCH12=1 ASWDIR_S12=11 ASWDIR_S13=27
-   Annecy             cellule 45.91,6.12 z   459 m : CLCL12=91 CLCT12=91 CLCM12=0 CLCH12=0 ASWDIR_S12=2 ASWDIR_S13=11
-   Genève             cellule 46.20,6.15 z   390 m : CLCL12=100 CLCT12=100 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=4
-   Chamonix           cellule 45.91,6.87 z  1500 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=9 ASWDIR_S13=23
-   Aiguille du Midi   cellule 45.89,6.89 z  2964 m : CLCL12=0 CLCT12=15 CLCM12=0 CLCH12=15 ASWDIR_S12=11 ASWDIR_S13=28
-   Lyon               cellule 45.76,4.85 z   178 m : CLCL12=84 CLCT12=86 CLCM12=0 CLCH12=32 ASWDIR_S12=2 ASWDIR_S13=4
-   Chambéry           cellule 45.58,5.92 z   292 m : CLCL12=70 CLCT12=71 CLCM12=0 CLCH12=1 ASWDIR_S12=2 ASWDIR_S13=8
-   Val Thorens        cellule 45.29,6.58 z  2395 m : CLCL12=0 CLCT12=2 CLCM12=0 CLCH12=2 ASWDIR_S12=13 ASWDIR_S13=30
-   Moûtiers           cellule 45.47,6.52 z   807 m : CLCL12=0 CLCT12=25 CLCM12=0 CLCH12=25 ASWDIR_S12=7 ASWDIR_S13=20
-   Clermont           cellule 45.78,3.08 z   393 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=4 ASWDIR_S13=17
-   Sancy              cellule 45.54,2.80 z  1539 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=8 ASWDIR_S13=24
-   Pau                cellule 43.30,-0.38 z   nan m : CLCL12=nan CLCT12=nan CLCM12=nan CLCH12=nan ASWDIR_S12=nan ASWDIR_S13=nan
-   Pic du Midi        cellule 43.05,0.06 z   nan m : CLCL12=nan CLCT12=nan CLCM12=nan CLCH12=nan ASWDIR_S12=nan ASWDIR_S13=nan
-   Bâle               cellule 47.56,7.59 z   267 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=5 ASWDIR_S13=14
-   Feldberg           cellule 47.87,8.01 z  1310 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=8 ASWDIR_S13=21
-   Zurich             cellule 47.38,8.54 z   445 m : CLCL12=100 CLCT12=100 CLCM12=0 CLCH12=0 ASWDIR_S12=1 ASWDIR_S13=4
-   Säntis             cellule 47.25,9.34 z  1916 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=10 ASWDIR_S13=25
-   profil Grenoble 0:82%/nanh(n73) 300:24%/nanh(n198) 600:12%/nanh(n147) 900:0%/nanh(n154) 1200:0%/nanh(n150) 1500:0%/nanh(n80) 1800:0%/nanh(n64) 2100:0%/nanh(n52) 2400:0%/nanh(n21) 2700:0%/nanh(n7) 3000:0%/nanh(n1)
-   profil Léman 300:21%/nanh(n370) 600:0%/nanh(n213) 900:0%/nanh(n147) 1200:0%/nanh(n140) 1500:0%/nanh(n46) 1800:0%/nanh(n14) 2100:0%/nanh(n1)
-   profil Bâle-Forêt-Noire 0:39%/nanh(n215) 300:34%/nanh(n385) 600:0%/nanh(n159) 900:0%/nanh(n140) 1200:0%/nanh(n5)
-   profil Tarentaise 0:50%/nanh(n2) 300:6%/nanh(n35) 600:0%/nanh(n66) 900:0%/nanh(n80) 1200:0%/nanh(n102) 1500:0%/nanh(n136) 1800:0%/nanh(n159) 2100:0%/nanh(n165) 2400:0%/nanh(n118) 2700:0%/nanh(n60) 3000:0%/nanh(n17)
-icon-eu run 2026-12-15T18:00/ soleil : None
-    icon-eu CLAT 0 h : 0.8 Mo, unstructured_grid, tlat, 0.2 s, min 24.9 max 71.6
-    icon-eu CLON 0 h : 0.8 Mo, unstructured_grid, tlon, 0.2 s, min -25.5 max 64.0
-    icon-eu HSURF 0 h : 0.7 Mo, unstructured_grid, HSURF, 0.2 s, min -414.0 max 3921.8
-    icon-eu CLCL 12 h : 1.1 Mo, unstructured_grid, CLCL, 0.2 s, min 0.0 max 100.0
-    icon-eu CLCT 12 h : 1.0 Mo, unstructured_grid, CLCT, 0.2 s, min 0.0 max 100.0
-    icon-eu CLCM 12 h : 0.8 Mo, unstructured_grid, CLCM, 0.2 s, min 0.0 max 100.0
-    icon-eu CLCH 12 h : 0.7 Mo, unstructured_grid, CLCH, 0.1 s, min 0.0 max 100.0
-    icon-eu ASWDIR_S 12 h : 0.3 Mo, unstructured_grid, ASWDIR_S, 0.1 s, min 0.0 max 75.6
-    icon-eu ASWDIR_S 13 h : 0.5 Mo, unstructured_grid, ASWDIR_S, 0.1 s, min 0.0 max 113.8
-   Grenoble           cellule 45.17,5.69 z   415 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   Chamrousse         cellule 45.08,5.87 z  1200 m : CLCL12=0 CLCT12=1 CLCM12=0 CLCH12=1 ASWDIR_S12=0 ASWDIR_S13=0
-   Annecy             cellule 45.89,6.10 z   544 m : CLCL12=63 CLCT12=63 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   Genève             cellule 46.21,6.14 z   410 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   Chamonix           cellule 45.90,6.88 z  2305 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   Aiguille du Midi   cellule 45.90,6.88 z  2305 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   Lyon               cellule 45.75,4.86 z   181 m : CLCL12=94 CLCT12=94 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   Chambéry           cellule 45.57,5.93 z   389 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   Val Thorens        cellule 45.29,6.60 z  2653 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   Moûtiers           cellule 45.46,6.49 z  1219 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   Clermont           cellule 45.80,3.07 z   484 m : CLCL12=0 CLCT12=36 CLCM12=0 CLCH12=36 ASWDIR_S12=0 ASWDIR_S13=0
-   Sancy              cellule 45.51,2.86 z  1340 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   Pau                cellule 43.34,-0.37 z   210 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   Pic du Midi        cellule 42.93,0.18 z  1831 m : CLCL12=0 CLCT12=47 CLCM12=0 CLCH12=47 ASWDIR_S12=0 ASWDIR_S13=0
-   Bâle               cellule 47.56,7.61 z   274 m : CLCL12=56 CLCT12=56 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   Feldberg           cellule 47.89,8.00 z  1108 m : CLCL12=0 CLCT12=6 CLCM12=0 CLCH12=6 ASWDIR_S12=0 ASWDIR_S13=0
-   Zurich             cellule 47.37,8.58 z   508 m : CLCL12=100 CLCT12=100 CLCM12=0 CLCH12=13 ASWDIR_S12=0 ASWDIR_S13=0
-   Säntis             cellule 47.24,9.29 z  1359 m : CLCL12=0 CLCT12=0 CLCM12=0 CLCH12=0 ASWDIR_S12=0 ASWDIR_S13=0
-   profil Grenoble 0:100%/nanh(n1) 300:8%/nanh(n29) 600:0%/nanh(n10) 900:0%/nanh(n21) 1200:0%/nanh(n15) 1500:0%/nanh(n10) 1800:0%/nanh(n6) 2100:0%/nanh(n5)
-   profil Léman 300:9%/nanh(n37) 600:0%/nanh(n21) 900:0%/nanh(n16) 1200:0%/nanh(n18) 1500:0%/nanh(n2) 1800:0%/nanh(n1)
-   profil Bâle-Forêt-Noire 0:29%/nanh(n20) 300:40%/nanh(n40) 600:2%/nanh(n17) 900:0%/nanh(n13)
-   profil Tarentaise 600:0%/nanh(n4) 900:0%/nanh(n10) 1200:0%/nanh(n12) 1500:0%/nanh(n16) 1800:0%/nanh(n19) 2100:0%/nanh(n12) 2400:0%/nanh(n16) 2700:0%/nanh(n1)
+soleil : runs [('icon-d2', '2026-12-15T21Z', 160203), ('icon-eu', '2026-12-15T18Z', 28397), ('ifs', '2026-12-15T12Z', 2747)]
+soleil : plan {1: ['ifs'], 2: ['ifs'], 3: ['ifs'], 4: ['ifs'], 5: ['ifs'], 6: ['ifs'], 7: ['ifs']}
+soleil : 30/30 échéances lues (13 s), ifs 30
+soleil : 2026-12-17 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 5.6), ('Alpes du Sud', 2.6), ('Pyrénées', 1.1), ('Massif central', 0.6), ('Jura', 6.1), ('Vosges', 0.6), ('Corse', 0.5)] ; 610 Ko
+soleil : 2026-12-18 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 3.3), ('Alpes du Sud', 1.3), ('Pyrénées', 0.9), ('Massif central', 0.4), ('Jura', 4.4), ('Vosges', 2.1), ('Corse', 0.2)] ; 626 Ko
+soleil : 2026-12-19 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 0.8), ('Alpes du Sud', 0.3), ('Pyrénées', 2.2), ('Massif central', 0.4), ('Jura', 1.0), ('Vosges', 0.1), ('Corse', 2.4)] ; 576 Ko
+soleil : 2026-12-20 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 0.3), ('Alpes du Sud', 0.4), ('Pyrénées', 2.2), ('Massif central', 0.5), ('Jura', 0.1), ('Vosges', 0.5), ('Corse', 0.3)] ; 592 Ko
+soleil : 2026-12-21 (ifs) mer de nuages [('Alpes du Nord', 1700)] ; au-dessus de 1 000 m [('Alpes du Nord', 3.9), ('Alpes du Sud', 7.3), ('Pyrénées', 0.4), ('Massif central', 0.4), ('Jura', 0.3), ('Vosges', 0.0), ('Corse', 4.4)] ; 636 Ko
+soleil : 2026-12-22 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 1.0), ('Alpes du Sud', 3.9), ('Pyrénées', 0.6), ('Massif central', 1.7), ('Jura', 0.2), ('Vosges', 0.0), ('Corse', 0.0)] ; 617 Ko
+soleil : 2026-12-23 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 6.6), ('Alpes du Sud', 7.2), ('Pyrénées', 0.5), ('Massif central', 5.7), ('Jura', 3.2), ('Vosges', 0.0), ('Corse', 7.9)] ; 690 Ko
+soleil : 7 jours, 4346 Ko d'images, 30 s au total (heures 0 s, tables 1 s, pixels 4 s, images 12 s)
+durée 30 s
+Chamonix                 haut 2750 bas 1035 : 6.6/6.4 0.5/5.7 0.1/1.9 0.8/0.1 5.7/0.9 0.8/0.6 7.4/4.8
+Les Contamines           haut 2450 bas 1164 : 6.6/6.3 1.9/5.9 0.7/1.8 0.6/0.1 4.3/1.1 0.7/0.5 7.5/4.8
+Megève                   haut 2350 bas 1110 : 6.7/6.2 2.8/5.9 1.1/1.8 0.6/0.1 3.6/1.1 0.5/0.5 7.5/4.2
+Avoriaz                  haut 2450 bas 1800 : 7.0/6.9 1.9/5.4 0.8/1.6 0.1/0.1 4.8/1.3 0.6/0.6 7.5/6.8
+Flaine                   haut 2480 bas 1600 : 6.9/6.9 2.0/6.2 0.8/1.5 0.3/0.1 4.5/1.8 0.6/0.6 7.5/6.8
+La Clusaz                haut 2500 bas 1040 : 6.8/6.0 2.6/5.7 1.0/1.7 0.7/0.2 3.9/1.2 0.6/0.6 7.5/3.5
+Le Grand-Bornand         haut 2050 bas 950 : 6.7/6.0 4.0/5.6 1.5/1.6 0.8/0.2 3.0/1.1 0.4/0.6 7.5/3.3
+Les Saisies              haut 2050 bas 1650 : 6.6/6.3 3.8/5.6 1.3/1.2 0.8/0.2 2.9/2.0 0.4/0.2 7.5/6.8
+La Rosière               haut 2800 bas 1850 : 6.4/6.0 0.5/3.6 0.0/0.9 1.3/0.3 6.2/3.5 1.3/0.5 7.5/7.4
+Les Arcs                 haut 3200 bas 1800 : 6.7/5.8 0.4/3.7 0.0/0.9 1.4/0.2 6.0/3.7 1.1/0.5 7.4/7.4
+Tignes                   haut 3400 bas 2100 : 6.7/5.6 0.6/2.0 0.0/0.5 1.5/0.3 6.1/4.7 1.3/1.2 7.5/7.5
+Val d’Isère              haut 3300 bas 1850 : 6.7/4.8 0.4/2.4 0.0/0.6 1.4/0.1 6.0/4.9 1.0/1.6 7.4/7.5
+La Plagne                haut 3000 bas 1970 : 6.5/5.9 0.6/3.5 0.0/0.9 1.4/0.3 6.1/3.7 1.3/0.4 7.5/7.5
+Courchevel               haut 2700 bas 1850 : 5.7/5.4 0.4/3.5 0.0/0.8 0.8/0.1 5.8/4.0 1.0/0.4 7.3/7.5
+Val Thorens              haut 3200 bas 2300 : 6.3/5.2 0.6/1.0 0.0/0.1 1.3/0.1 6.0/5.7 1.2/1.7 7.4/7.4
+Valloire                 haut 2600 bas 1430 : 5.1/4.4 1.6/5.1 0.1/0.9 0.0/0.2 6.1/4.7 1.6/0.3 7.4/6.7
+Val Cenis                haut 2700 bas 1400 : 5.7/5.0 0.3/4.4 0.0/1.0 0.7/0.1 6.0/3.5 1.2/0.8 7.4/7.3
+Bonneval-sur-Arc         haut 3000 bas 1800 : 6.3/3.9 0.5/1.6 0.0/0.4 1.3/0.1 6.3/5.8 1.3/2.7 7.5/7.6
+Chamrousse               haut 2250 bas 1700 : 5.3/3.7 3.1/4.4 0.3/0.7 0.0/0.3 6.8/5.8 2.0/0.9 7.3/5.6
+Villard-de-Lans          haut 2050 bas 1050 : 4.0/0.9 4.0/3.6 0.5/0.3 0.2/0.6 6.3/5.0 1.6/0.4 5.3/0.3
+Alpe d’Huez              haut 3300 bas 1860 : 5.4/4.3 2.8/3.9 0.1/0.8 0.0/0.2 6.6/5.7 1.3/1.1 7.4/6.1
+Les Deux Alpes           haut 3400 bas 1650 : 5.4/3.9 2.8/4.0 0.1/0.6 0.0/0.2 6.6/6.0 1.3/1.1 7.4/5.7
+Serre Chevalier          haut 2700 bas 1400 : 5.1/4.0 1.8/3.3 0.1/0.5 0.0/0.3 6.5/6.5 2.1/1.6 7.4/6.4
+Montgenèvre              haut 2600 bas 1860 : 5.0/4.5 1.2/1.0 0.0/0.3 0.0/0.2 6.5/6.7 2.8/4.1 7.5/7.6
+Vars                     haut 2700 bas 1850 : 4.3/4.2 1.2/1.4 0.2/0.6 0.2/0.5 7.4/7.5 5.2/4.4 7.7/7.7
+Orcières                 haut 2700 bas 1850 : 5.5/4.9 2.7/2.1 0.1/0.6 0.0/0.3 7.1/7.4 2.6/3.6 7.6/7.3
+Pra-Loup                 haut 2500 bas 1600 : 3.2/2.9 1.1/1.6 0.5/0.7 0.5/0.8 7.5/7.7 5.9/3.2 7.7/7.8
+Auron                    haut 2450 bas 1600 : 2.7/2.0 0.8/0.8 0.4/0.4 0.3/0.4 7.5/7.5 6.1/3.1 7.7/7.8
+Isola 2000               haut 2600 bas 2000 : 2.7/2.1 0.7/0.4 0.2/0.2 0.3/0.2 7.5/7.3 6.3/5.0 7.7/7.7
+Cauterets                haut 2400 bas 930 : 0.3/0.3 1.6/0.4 0.3/2.1 1.2/1.5 0.0/0.1 0.0/0.0 0.0/0.0
+La Mongie                haut 2500 bas 1800 : 0.3/0.2 1.6/1.2 0.3/0.5 1.5/1.3 0.0/0.2 0.0/0.0 0.0/0.0
+Saint-Lary               haut 2500 bas 830 : 0.3/0.9 1.6/0.4 0.3/3.5 1.5/2.4 0.1/0.3 0.0/0.0 0.0/0.0
+Superbagnères            haut 2250 bas 1800 : 0.6/0.5 1.2/0.9 1.1/1.2 1.8/2.0 0.1/0.1 0.0/0.0 0.0/0.0
+Ax-les-Thermes           haut 2400 bas 720 : 4.0/0.2 2.2/1.1 3.2/6.1 4.2/2.7 0.0/0.2 2.1/0.1 0.9/1.3
+Les Angles               haut 2350 bas 1600 : 4.0/2.7 2.2/1.4 3.6/6.0 4.3/5.0 0.0/0.5 2.1/1.4 1.1/2.0
+Font-Romeu               haut 2200 bas 1800 : 3.9/3.4 2.1/1.6 3.8/5.7 4.5/5.3 0.1/0.5 2.1/1.8 1.3/2.5
+Le Mont-Dore             haut 1850 bas 1050 : 0.9/0.9 0.5/0.5 0.4/0.2 0.1/0.2 0.5/0.5 0.4/0.7 5.8/5.7
+Super-Besse              haut 1850 bas 1350 : 1.0/1.0 0.5/0.5 0.3/0.3 0.2/0.2 0.5/0.5 0.5/0.8 6.0/6.0
+Le Lioran                haut 1850 bas 1160 : 1.2/1.1 0.6/0.7 0.1/0.1 0.4/0.3 0.6/0.4 0.3/0.7 6.8/6.1
+Les Rousses              haut 1650 bas 1120 : 6.5/6.3 6.0/4.9 1.5/0.9 0.1/0.1 0.0/0.1 0.4/0.3 4.3/3.1
+Métabief                 haut 1450 bas 1000 : 5.9/5.9 4.0/3.7 0.6/0.6 0.2/0.1 0.1/0.1 0.1/0.1 2.6/2.3
+La Bresse                haut 1350 bas 630 : 0.4/1.7 1.9/3.4 0.0/0.5 0.4/0.5 0.0/0.1 0.0/0.0 0.0/0.0
+Gérardmer                haut 1120 bas 670 : 0.5/1.5 2.1/3.2 0.1/0.5 0.4/0.6 0.0/0.1 0.0/0.0 0.0/0.0
