@@ -1711,7 +1711,7 @@ const AirCourbe = ({ c, d }) => { const H0 = d.h, n = H0.length; if (n < 6) retu
     ${jours.map(([i, t]) => html`<text x=${X(i)} y=${H - 6} text-anchor="middle" class="dt-k">${t}</text>`)}
     ${seg.map(dd => html`<path d=${dd} fill="none" stroke="#13224A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`)}
     ${va != null && html`<line x1=${X(ia)} x2=${X(ia)} y1=${T} y2=${H - B} stroke="#13224A" stroke-width="1" stroke-dasharray="3 3"/><circle cx=${X(ia)} cy=${Y(va)} r="4.5" fill=${AIR6[nvAir(va)][0]} stroke="#fff" stroke-width="2"/>
-      <text x=${X(ia) + (ia > n * .75 ? -7 : 7)} y=${Math.max(T + 10, Y(va) - 8)} text-anchor=${ia > n * .75 ? 'end' : 'start'} class="dt-k dt-k2">maintenant · ${va}</text>`}
+      <text x=${X(ia) + (ia > n * .75 ? -7 : 7)} y=${Y(va) > T + 30 ? T + 11 : Y(va) + 18} text-anchor=${ia > n * .75 ? 'end' : 'start'} class="dt-k dt-k2">maintenant · ${va}</text>`}
   </svg>`; };
 const DetAir = ({ c, x }) => { const p = plus(c), nv = p.aq <= 20 ? 0 : p.aq <= 40 ? 1 : p.aq <= 60 ? 2 : p.aq <= 80 ? 3 : p.aq <= 100 ? 4 : 5, a = AIRN[nv], [pol, setPol] = useState(POLJ);
   const [aj, setAj] = useState(AIRJ);
