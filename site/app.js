@@ -1728,13 +1728,15 @@ const ks7 = (g, o) => g.hr.map((x, k) => x >= o.h && x < o.h + o.st ? k : -1).fi
 // Montrée seulement si elle sert : au moins 0,2 mm, pas déjà de la neige (ni pluie verglaçante) au lieu, limite au-dessus du lieu (en dessous, la barre
 // bleue dirait le contraire) et au plus LN7M au-dessus : 1 500 m, comme l'iso 0 (Grenoble, 210 m : jusqu'à 1 700 m, stations de Chamrousse et de
 // Chartreuse ; Saint-Pierre-de-Chartreuse : jusqu'à ~2 400 m, tous les sommets du massif). Plus haut, elle ne concerne que la haute montagne.
-const LN7M = 1500, lim7 = (c, S, d, o, z) => { if (z == null || !(o.R >= .2) || o.ne || o.vg) return null; const g = d.v, ks = ks7(g, o); if (!ks.length) return null;
+// lim7r : la même valeur sans ces deux filtres (coupe du ciel, voir Alt7 : la limite y est placée à sa vraie hauteur, même loin au-dessus du lieu).
+const LN7M = 1500;   // o.ln = lim7r filtrée ainsi (voir Tab7J)
+const lim7r = (c, S, d, o, z) => { if (z == null || !(o.R >= .2) || o.ne || o.vg) return null; const g = d.v, ks = ks7(g, o); if (!ks.length) return null;
   const k = ks.reduce((a, j) => (g.r[j] || 0) > (g.r[a] || 0) ? j : a, ks[0]), tl = g.tp ? g.tp[k] : o.t;
   let v = g.ts && g.ts[k] != null ? lpnK(c, S, g.ts[k], tl, z) : null;
   if (v == null) { const z0 = g.z0 && g.z0[k] != null ? g.z0[k] : o.z0; if (z0 == null) return null;
     const du = (g.dt && g.dt[k]) || pas7(g)[k] || 1, iz = z0 - ((g.r[k] || 0) / du >= 1 ? 400 : 300);
     v = Math.max(0, Math.round((tl != null && tl <= 1 ? Math.min(iz, z + (tl - 1) / .0065) : iz) / 100) * 100); }
-  return v > z && v - z <= LN7M ? v : null; };
+  return v; };
 const FLK7 = html`<svg class="t7fk" width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .6v8.8M1.2 2.8l7.6 4.4M1.2 7.2l7.6-4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
 const J7h = ({ d, c, i, L, p6 }) => html`<div class="t7jh"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span><span class="t7jx">${d.x}</span>
   <span class="t7jm"><span class="mu">${fr(d.lo)}°</span> / <b>${fr(d.hi)}°</b>${d.rn >= .2 && html`<br/><b class="qp">${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${d.sn >= .2 && html` <b class="qn">${d.fsn ? txQ(d.fsn, 'cm') : cu(d.sn) + NB + 'cm'}</b>`}</span></div>`;
@@ -1782,6 +1784,7 @@ const Det7 = ({ o, n, z, b, jn }) => { const r = iso7(o, z), q = o.rq != null ? 
   const L = [['Température', html`<b>${fr(o.t)}°</b>${o.f != null ? ` · ressenti ${fr(o.f)}°` : ''}${b ? html`<br/><small>entre ${fr(Math.round(b[0]))} et ${fr(Math.round(b[1]))}° selon les modèles</small>` : ''}`],
     [o.vg ? 'Pluie verglaçante' : o.ne ? 'Neige' : 'Pluie', pl],
     ['Vent', html`${o.w < 2 ? 'presque nul' : html`${o.a != null ? `${DE7[Math.round(o.a / 45) % 8]}, ` : ''}<b>${o.w}${NB}km/h</b>`}<br/>rafales ${o.gu}${NB}km/h`],
+    o.lr != null && (z == null || o.lr > z) ? ['Neige dès', `${NBm(o.ln)}${NB}m (pluie en dessous)`] : null,
     r.v != null ? ['Iso 0', html`${z07(r.v)}${r.inv ? html`<br/><small>inversion : plus doux en altitude</small>` : ''}`] : r.inc ? ['Iso 0', 'incertain (les modèles ne s’accordent pas)'] : null,
     o.pm != null ? ['Pression', `${Math.round(o.pm)}${NB}hPa`] : null,
     o.nb != null ? ['Nuages bas', `${o.nb}${NB}%`] : null].filter(Boolean);
@@ -1789,20 +1792,51 @@ const Det7 = ({ o, n, z, b, jn }) => { const r = iso7(o, z), q = o.rq != null ? 
 // concept « frise allégée » : une seule ligne sous le vent, choisie selon le lieu. En région de montagne, l'iso 0 en COURBE (son chiffre posé sur
 // chaque point, comme la température) au-dessus d'un pointillé à l'altitude du lieu (« ici ») : on voit d'un coup d'œil à quelle hauteur au-dessus
 // de soi passe le gel, et s'il descend vers le lieu. Ailleurs, la pression (hPa). L'autre reste dans le détail du créneau et dans la vue Graphique.
+// Coupe du ciel (idée de Raph, à tester) : quand il tombe quelque chose sur un créneau (0,2 mm ou plus), sa colonne montre aussi CE qui tombe à chaque
+// altitude : la limite pluie-neige (trait et chiffre, la même valeur que le flocon, lim7r), la neige au-dessus (lavande, qui s'efface vers le haut), la
+// pluie en dessous jusqu'au sol (bleu pâle) ; teintes plus soutenues quand ça tombe fort, plus pâles quand c'est peu probable (comme les barres).
+// Il neige au lieu : toute la colonne en lavande, jusqu'au pointillé. Pluie verglaçante : rose pâle.
+// Échelle verticale : une par jour (la courbe reste continue d'un créneau à l'autre), en mètres, linéaire. Plancher : l'altitude du lieu, posée en bas
+// (le pointillé « ici ») — ce qui est sous le lieu ne sert à rien, sauf un iso 0 plus bas que lui (inversion, ou neige au lieu) : on descend alors
+// jusqu'à lui. Haut : l'iso 0 le plus haut du jour (ou la limite, si elle est plus haute), avec 600 m d'écart au moins pour qu'une petite variation
+// ne soit pas grossie. Ainsi le sol, la limite et l'iso 0 tiennent toujours dans la ligne, dans le bon ordre, et la place de la limite entre le sol et
+// l'iso 0 dit d'un coup d'œil si la neige descend vers soi.
 const Alt7 = ({ L, z, C }) => { const N = L.length, V = L.map(o => iso7(o, z)), vs = V.map(r => r.v).filter(v => v != null); if (!vs.length) return null;
-  const a = Math.min(...vs, z ?? Infinity), b = Math.max(...vs, z != null ? z + 300 : -Infinity), lo = a - 80, hi = Math.max(b + 80, lo + 500), F = v => cl((hi - v) / (hi - lo), 0, 1);
+  // ce qui tombe : n neige au lieu, v pluie verglaçante, p pluie (avec, si on la connaît au-dessus du lieu, la limite pluie-neige b)
+  const P = L.map(o => !(o.R >= .2) ? null : o.ne ? 'n' : o.vg ? 'v' : 'p'), B = L.map((o, i) => P[i] === 'p' && o.lr != null && (z == null || o.lr > z) ? o.lr : null), cp = P.some(Boolean);
+  // pluie au lieu mais limite inconnue ou annoncée sous le lieu (le modèle hésite, il fait 1 à 2 °C) : la neige commence au plus tard à l'iso 0, sans trait
+  const H = L.map((o, i) => P[i] === 'p' && B[i] == null && V[i].v != null && (z == null || V[i].v > z) ? V[i].v : null);
+  const bs = B.filter(v => v != null), a = Math.min(...vs, ...bs), b = Math.max(...vs, ...bs, z != null ? z + 300 : -Infinity);
+  const lo = z != null && a >= z ? z : a - 80, hi = Math.max(b + 80, lo + 600), F = v => cl((hi - v) / (hi - lo), 0, 1), fg = z != null ? F(z) : 1;
+  const zb = z != null && lo < z, zi = z != null ? `ici ${NBm(Math.round(z / 10) * 10)}${NB}m` : '';   // zb : le pointillé n'est pas en bas (iso 0 sous le lieu)
   const pts = V.map((r, i) => r.v == null ? null : [(i + .5) * 100, F(r.v) * 100]), seg = []; let cur = [];
   pts.forEach(p => { if (p) cur.push(p); else { if (cur.length) seg.push(cur); cur = []; } }); if (cur.length) seg.push(cur);
-  return html`<div role="row" class="t7fl t7fa"><span role="rowheader" class="t7lb">Iso 0 <small>m</small></span>
-    ${L.map((o, i) => C(i, V[i].v == null ? html`<span class="t7za0" title=${V[i].inc ? 'Iso 0 incertain : les modèles ne s’accordent pas' : undefined}>–</span>` : html`<span class="t7za" style=${`--f:${F(V[i].v).toFixed(3)}`}><b>${V[i].v < 50 ? 'sol' : NBm(Math.round(V[i].v / 50) * 50)}</b><i/></span>`))}
-    <span class="t7cz t7cza" aria-hidden="true"><svg viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none">${z != null && html`<path d=${`M0 ${(F(z) * 100).toFixed(2)}H${N * 100}`} class="t7ici" vector-effect="non-scaling-stroke"/>`}
+  // intensité de chaque colonne (mm/h, comme la hauteur des barres), atténuée quand la pluie est peu probable
+  const al = o => ((.45 + .55 * Math.min(1, Math.sqrt(o.R / Math.max(1, o.st) / 3))) * opq7(o)).toFixed(2);
+  const yg = (fg * 100).toFixed(2), col = (i, y0, y1, f) => html`<rect x=${i * 100 + 3} y=${(y0 * 100).toFixed(2)} width="94" height=${Math.max(0, (y1 - y0) * 100).toFixed(2)} fill=${f}/>`;
+  const zt = v => v < 50 ? 'sol' : NBm(Math.round(v / 50) * 50), mt = v => `${NBm(v)}${NB}m`;
+  const lu = (i, o) => { const r = V[i], iz = r.v == null ? '' : `iso 0 ${r.v < 50 ? 'au sol' : `à ${mt(Math.round(r.v / 50) * 50)}`}`;   // texte pour les lecteurs d'écran
+    const q = P[i] === 'n' ? 'neige jusqu’au sol' : P[i] === 'v' ? 'pluie verglaçante' : P[i] === 'p' ? (B[i] != null ? `pluie jusqu’à ${mt(B[i])}, neige au-dessus` : H[i] != null ? 'pluie, neige plus haut' : 'pluie') : '';
+    return [iz, q].filter(Boolean).join(' ; '); };
+  return html`<div role="row" class=${'t7fl t7fa' + (cp ? ' cp' : '')}><span role="rowheader" class="t7lb">Iso 0 <small>m</small><span class="vh">${cp ? ', et ce qui tombe selon l’altitude' : ''}</span></span>
+    ${(cp || zb) && html`<span class="t7zg" aria-hidden="true">${zb && html`<i class="t7zi"/>${zi}`}${P.some(p => p === 'p') && html`<i class="t7zp"/>pluie`}${(P.some(p => p === 'n') || B.some(v => v != null)) && html`<i class="t7zn"/>neige`}${P.some(p => p === 'v') && html`<i class="t7zv"/>verglas`}</span>`}
+    ${L.map((o, i) => C(i, html`${V[i].v == null ? html`<span class="t7za0" title=${V[i].inc ? 'Iso 0 incertain : les modèles ne s’accordent pas' : undefined} aria-hidden="true">–</span>` : html`<span class="t7za" style=${`--f:${F(V[i].v).toFixed(3)}`} aria-hidden="true"><b>${zt(V[i].v)}</b><i/></span>`}
+      ${B[i] != null && html`<span class="t7zl" style=${`--f:${F(B[i]).toFixed(3)};--g:${fg.toFixed(3)}`} aria-hidden="true">${FLK7}${NBm(B[i])}</span>`}<span class="vh">${lu(i, o) || 'iso 0 inconnu'}</span>`))}
+    <span class="t7cz t7cza" aria-hidden="true"><svg viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none">${cp && html`<defs><linearGradient id="t7zn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B7A4FF" stop-opacity="0"/><stop offset=".55" stop-color="#B7A4FF" stop-opacity=".55"/><stop offset="1" stop-color="#B7A4FF" stop-opacity=".75"/></linearGradient></defs>`}
+      ${P.map((p, i) => p && html`<g opacity=${al(L[i])}>${p === 'n' ? col(i, 0, fg, 'url(#t7zn)') : p === 'v' ? col(i, 0, fg, '#F4B9D3')
+        : B[i] != null ? html`${col(i, 0, F(B[i]), 'url(#t7zn)')}${col(i, F(B[i]), fg, '#A9CBF5')}<path d=${`M${i * 100 + 3} ${(F(B[i]) * 100).toFixed(2)}h94`} stroke="#6B4FD6" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`
+        : H[i] != null ? html`${col(i, 0, F(H[i]), 'url(#t7zn)')}${col(i, F(H[i]), fg, '#A9CBF5')}` : col(i, 0, fg, '#A9CBF5')}</g>`)}
+      ${z != null && html`<path d=${`M0 ${yg}H${N * 100}`} class="t7ici" vector-effect="non-scaling-stroke"/>`}
       ${seg.map(g => g.length > 1 && html`<path d=${curve(g)} fill="none" stroke="#6E74C9" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`)}</svg>
-      ${z != null && html`<span class="t7icl" style=${`top:${(F(z) * 100).toFixed(1)}%`}>ici ${NBm(Math.round(z / 10) * 10)}${NB}m</span>`}</span></div>`; };
+      ${z != null && !zb && html`<span class="t7icl" style=${`top:${(fg * 100).toFixed(1)}%`}>${zi}</span>`}</span></div>`; };
+// flocon « ❄ 800 » sous les barres de pluie : en double avec la coupe du ciel. Maquette : sans flocon par défaut (recommandé) ; avec flocon si
+// localStorage « embellie-flocon » vaut « 1 » (pour comparer)
+const FLKS = (() => { try { return localStorage.getItem('embellie-flocon') === '1'; } catch { return false; } })();
 // tr : fenêtre de température du jour { lo, hi, sp } (sp : hauteur de la courbe, en pas de --t7k, voir Tab7J) ; mt : heure actuelle (heure décimale) si ce jour est aujourd'hui
 // bd : fourchette de chaque créneau [bas, haut] (°C) ou null (voir Tab7J) ; jn : nom du jour (titre du détail)
 const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn }) => { const N = L.length, { lo, hi, sp } = tr, F = t => cl((hi - t) / (hi - lo), 0, 1);
   // pc : un risque en % sous une barre de pluie ; pq : un risque sans pluie prévue (petite goutte) ; sec : ni l'un ni l'autre
-  const nt = L.map(o => o.h < nu[0] || o.h >= nu[1]), rs = L.some(o => o.f != null && o.t - o.f >= 3), pl = L.some(o => o.R >= .2), pc = L.some(o => o.R >= .2 && rq7(o) != null), pq = L.some(o => o.R < .2 && rq7(o) != null), sec = !pl && !pq, iso = !!mo, ln = L.some(o => o.ln != null);
+  const nt = L.map(o => o.h < nu[0] || o.h >= nu[1]), rs = L.some(o => o.f != null && o.t - o.f >= 3), pl = L.some(o => o.R >= .2), pc = L.some(o => o.R >= .2 && rq7(o) != null), pq = L.some(o => o.R < .2 && rq7(o) != null), sec = !pl && !pq, iso = !!mo, ln = FLKS && L.some(o => o.ln != null);
   // créneau en cours (aujourd'hui seulement) : le dernier qui commence avant l'heure actuelle
   const im = mt == null ? -1 : Math.max(0, L.reduce((a, o, j) => o.h <= mt ? j : a, -1));
   const cc = (i, x = '') => 't7c' + (nt[i] ? ' t7nu' : '') + (i === im ? ' t7mt' : '') + x, C = (i, x, c = '') => html`<span role="cell" class=${cc(i, c)}>${x}</span>`;
@@ -1835,7 +1869,7 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn }) => { const N = L.length, 
       <span class="t7cz" aria-hidden="true">${N > 1 && html`${bp ? html`<svg viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><defs>${gr}</defs><path class="t7bd" d=${bp} fill=${`url(#${g})`}/></svg>` : html`<svg class="t7ca" viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><defs>${gr}</defs><path d=${d + `L${pts[N - 1][0]} 100L${pts[0][0]} 100Z`} fill=${`url(#${g})`} fill-opacity=".16"/></svg>`}
         <svg viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><path d=${d} fill="none" stroke=${`url(#${g})`} stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}</span></div>
     ${R('t7fp' + (pc ? ' pc' : '') + (!pl && pq ? ' pq' : '') + (sec ? ' sec' : '') + (ln ? ' nl7' : ''), 'Pluie ou neige', html`${L.map((o, i) => { const q = rq7(o), [cb, ct] = PLF(o), y = o.R >= .2, iv = o.R / Math.max(1, o.st);
-      return C(i, y ? html`<b style=${`color:${ct}`}>${mm7(o)}</b><i style=${`height:${Math.round(4 + 26 * Math.min(1, Math.sqrt(iv / 3)))}px;background:${cb};opacity:${opq7(o)}`}/>${q != null && html`<small><span class="vh">risque </span>${q}${NB}%</small>`}${o.ln != null && html`<span class="t7ln" title=${`Neige dès ${NBm(o.ln)} m`}>${FLK7}<span class="vh">neige dès </span>${NBm(o.ln)}<span class="vh"> m</span></span>`}`
+      return C(i, y ? html`<b style=${`color:${ct}`}>${mm7(o)}</b><i style=${`height:${Math.round(4 + 26 * Math.min(1, Math.sqrt(iv / 3)))}px;background:${cb};opacity:${opq7(o)}`}/>${q != null && html`<small><span class="vh">risque </span>${q}${NB}%</small>`}${ln && o.ln != null && html`<span class="t7ln" title=${`Neige dès ${NBm(o.ln)} m`}>${FLK7}<span class="vh">neige dès </span>${NBm(o.ln)}<span class="vh"> m</span></span>`}`
         : q != null ? html`<span class="t7pq">${GT7}<span class="vh">pas de pluie prévue, risque </span>${q}${NB}%</span>` : html`<span class="vh">sec</span>`); })}
       ${sec && html`<span class="t7sec" aria-hidden="true">Pas de pluie</span>`}`)}
     ${R('t7fv', html`Vent <small>km/h</small>`, L.map((o, i) => C(i, html`<span class="nw">${o.a != null && html`<${Fl} a=${o.a}/>`}<b>${o.w}</b></span><small class="t7rf">raf. ${o.gu}</small>`, o.gu >= 70 ? ' g2' : o.gu >= 40 ? ' g1' : '')), 1)}
@@ -1844,11 +1878,7 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn }) => { const N = L.length, 
       aria-label=${`Détail de ${o.h}${NB}h`} aria-expanded=${sel === j} aria-controls=${bid} onPointerMove=${e => e.pointerType === 'mouse' && !pin && sel !== j && Date.now() - tf.current > 400 && setSel(j)} onClick=${() => vise(j)} onKeyDown=${e => clav(e, j)}/>`)}</div>
     <div class=${'t7bu' + (pin ? ' pin' : '')} id=${bid} ref=${bu} role="group" aria-label=${sel != null ? `Détail : ${jn}, ${L[sel].h}${NB}h` : undefined} hidden=${sel == null}>${sel != null && html`<${Det7} o=${L[sel]} n=${JN7(L[sel].im, nt[sel])} z=${z} b=${bd && bd[sel]} jn=${jn}/>
       <button type="button" class="t7bx" aria-label="Fermer le détail" onClick=${() => { const j = sel; ferme(1); const b = ov.current && ov.current.children[j]; if (b) b.focus(); }}>×</button>`}</div></div>`; };
-const LEG7 = html`<p class="t7leg">Courbe : température à l’heure indiquée (« ress. » : température ressentie, quand elle est au moins 3${NB}°C plus basse), à la même échelle tous les jours · zone pâle autour de la courbe : fourchette selon les modèles, montrée quand ils s’écartent d’au moins 3${NB}°C · barres : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable, risque en % quand il est incertain · petite goutte : risque de pluie alors que rien n’est prévu · flocon (régions de montagne) : altitude à partir de laquelle la pluie se change en neige (celle du modèle AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 400${NB}m sous l’iso 0) · vent moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales · dernière ligne : en région de montagne, l’iso 0 (altitude où l’air passe sous 0${NB}°C) en courbe, au-dessus du pointillé « ici » qui marque l’altitude du lieu ; ailleurs, la pression au niveau de la mer (hPa) · les deux restent dans le détail de chaque créneau et dans la vue Graphique · colonnes teintées : la nuit ; colonne dorée : le créneau en cours · touche une colonne (ou passe la souris) pour le détail du créneau</p>`;
-// jours 8 à 10 que le mélange de modèles ne couvre pas (collecte ancienne ou échéance manquante) : une ligne par jour, tendance seulement (mini, maxi, cumul, écart entre les scénarios de l'ensemble)
-const TendJ = ({ T }) => html`<div class="t7d t7td">${T.map(o => { const t = o.t; return html`<div class="t7jh t7th"><span class="t7jd"><b>${MAJ(o.p.j)} ${o.p.d}</b><small class="t7f"><i style="background:#D9653B"/>tendance</small></span>
-  <span class="t7jx">${t ? html`${t.x}${t.sp != null && isFinite(t.sp) && html` <span class="t7sp">· écart entre scénarios ±${NB}${t.sp}°</span>`}` : 'Pas de prévision disponible pour ce jour'}</span>
-  <span class="t7ti">${t ? html`<${Ic} n=${t.im} s=${32}/>` : ''}</span><span class="t7jm">${t ? html`<span class="mu">${fr(t.lo)}°</span> / <b>${fr(t.hi)}°</b>${t.R >= 1 ? html`<br/><b class=${t.ne ? 'qn' : 'qp'}>${t.mx ? 'jusqu’à ' : ''}${cu(t.R)}${NB}${t.ne ? 'cm' : 'mm'}</b>` : ''}` : '–'}</span></div>`; })}</div>`;
+const LEG7 = html`<p class="t7leg">Courbe : température à l’heure indiquée (« ress. » : température ressentie, quand elle est au moins 3${NB}°C plus basse), à la même échelle tous les jours · zone pâle autour de la courbe : fourchette selon les modèles, montrée quand ils s’écartent d’au moins 3${NB}°C · barres : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable, risque en % quand il est incertain · petite goutte : risque de pluie alors que rien n’est prévu${FLKS ? html` · flocon sous les barres (régions de montagne) : limite pluie-neige, comme dans la dernière ligne` : ''} · vent moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales · dernière ligne : en région de montagne, une coupe du ciel, du lieu (pointillé « ici », son altitude) vers le haut : l’iso 0 (altitude où l’air passe sous 0${NB}°C) en courbe et, quand il pleut ou neige, la limite pluie-neige (flocon, en mètres ; celle du modèle AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 400${NB}m sous l’iso 0), avec la pluie en dessous (bleu pâle) et la neige au-dessus (lavande), plus soutenues quand ça tombe fort ; colonne toute lavande : il neige jusqu’au lieu ; ailleurs, la pression au niveau de la mer (hPa) · les deux restent dans le détail de chaque créneau et dans la vue Graphique · colonnes teintées : la nuit ; colonne dorée : le créneau en cours · touche une colonne (ou passe la souris) pour le détail du créneau · au-delà d’une semaine, une ligne par jour : ciel et température la nuit (1${NB}h), le matin (7${NB}h), l’après-midi (13${NB}h) et le soir (19${NB}h), pluie du jour, rafales quand elles dépassent 50${NB}km/h, limite pluie-neige la plus basse (montagne), maxi et mini ; touche la ligne pour la frise du jour · « tendance » : modèle américain GFS et son ensemble, sans le détail des heures ni le vent (± : écart entre scénarios)</p>`;
 /* ---------- les prochains jours en graphique (bouton à droite du titre) : panneaux superposés sur le même axe du temps, comme un météogramme ----------
    De maintenant à la fin du 10e jour, avec les mêmes données que le tableau : heure par heure (AROME) tant que le tableau l'utilise, puis le mélange
    de modèles toutes les 3 h et 6 h. Rien au-delà du dernier jour du tableau. Une courbe par série, une échelle par panneau (jamais deux échelles sur un panneau). */
@@ -1953,6 +1983,26 @@ const T7V = 'embellie-10vue', T7G = () => { try { return sessionStorage.getItem(
 const CHV = html`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
 // toutes les 3 h jusqu'au 6e jour (s'il est couvert en entier au pas de 3 h, voir pasN), puis toutes les 6 h
 const P37 = 6, T7A = 9, T7m = 2.4;
+/* ---------- Au-delà d'une semaine : une ligne par jour (repris du concept « hybride ») ----------
+   La journée en quatre moments (nuit 1 h, matin 7 h, après-midi 13 h, soir 19 h : ciel et température, les heures des créneaux de 6 h), avec la pluie
+   du jour, les rafales si elles sont fortes, la limite pluie-neige la plus basse en montagne, maxi et mini. Toucher la ligne déplie la frise du jour.
+   Les jours de simple tendance (sans créneaux) prennent la même forme, sans dépliage. */
+const MOMJ = [[1, 'nuit'], [7, 'matin'], [13, 'après-midi'], [19, 'soir']];
+const JourL = ({ d, i, L, L6, nu, ouv, bascule, id, enfant }) => { const f = FIA(d), ln = L.map(o => o.ln).filter(v => v != null), lm = ln.length ? Math.min(...ln) : null;
+  const mo = MOMJ.map(([h]) => L6.find(o => o.h === h) || null), rn = d.rn >= .2, sn = d.sn >= .2, ic = o => JN7(o.im, o.h < nu[0] || o.h >= nu[1]);
+  return html`<div class=${'jl' + (ouv ? ' ouv' : '')}><button type="button" class="jlb" aria-expanded=${ouv} aria-controls=${id} onClick=${bascule}>
+    <span class="jld"><b>${court(d.p)}</b>${(i < 7 || d.conf) && html`<small class="t7f"><i style=${`background:${f[0]}`}/>${f[1]}</small>`}</span>
+    ${mo.map((o, k) => html`<span class="jlm">${o ? html`<${Ic} n=${ic(o)} s=${26} a=${`${MOMJ[k][1]} : ${CIEL[ic(o)] || ''}`}/><b>${fr(o.t)}°</b>` : html`<span class="vh">${MOMJ[k][1]} : pas de donnée</span>`}</span>`)}
+    <span class="jlp">${rn && html`<b class="qp">${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${sn && html`<b class="qn">${d.fsn ? txQ(d.fsn, 'cm') : cu(d.sn) + NB + 'cm'}</b>`}${!rn && !sn && html`<span class="jls">sec</span>`}
+      ${lm != null && html`<span class="ttln">${FLK7}<span class="vh">neige dès </span>${NBm(lm)}${NB}m</span>`}${d.g >= 50 && html`<small class=${d.g >= 70 ? 'g2' : 'g1'}>raf. ${d.g}</small>`}</span>
+    <span class="jlt"><b>${fr(d.hi)}°</b><span class="mu">${fr(d.lo)}°</span></span>${CHV}</button>
+    ${ouv && html`<div class="jlx" id=${id}><p class="jlxx">${d.x}</p>${enfant}</div>`}</div>`; };
+// jours de simple tendance, même forme (sans détail)
+const TendL = ({ o }) => { const t = o.t; return html`<div class="jl jltd"><div class="jlb">
+  <span class="jld"><b>${court(o.p)}</b><small class="t7f"><i style="background:#D9653B"/>tendance</small></span>
+  <span class="jltx">${t ? html`<${Ic} n=${t.im} s=${26}/><span>${t.x}${t.sp != null && isFinite(t.sp) ? html`<small> · ±${NB}${t.sp}°</small>` : ''}</span>` : html`<span>Pas de prévision disponible</span>`}</span>
+  <span class="jlp">${t && t.R >= 1 ? html`<b class=${t.ne ? 'qn' : 'qp'}>${t.mx ? 'jusqu’à ' : ''}${cu(t.R)}${NB}${t.ne ? 'cm' : 'mm'}</b>` : t ? html`<span class="jls">sec</span>` : ''}</span>
+  <span class="jlt">${t ? html`<b>${fr(t.hi)}°</b><span class="mu">${fr(t.lo)}°</span>` : '–'}</span><span/></div></div>`; };
 function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.filter(o => o.j).map(o => o.j), D8 = [...W7, ...JX], L = D8.map((d, i) => pasN(d, i < P37 ? 3 : 6)), T = A.filter(o => !o.j);
   // échelle de température : un degré a la même hauteur tous les jours (les amplitudes et les pentes se comparent d'un jour à l'autre), mais chaque jour
   // ne réserve que la hauteur de sa propre amplitude (avant : une fenêtre commune à tous les jours laissait du blanc les jours doux et réguliers).
@@ -1970,10 +2020,13 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   const [, maj] = useState(0); useEffect(() => { if (!CI && !(c.com && c.com.z != null)) indexC().then(() => maj(x => x + 1)).catch(() => {}); }, [c]);
   const zl = c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z ?? null : null, pn = paris(Date.now()), hn = pn.h + new Date().getUTCMinutes() / 60;
   // limite pluie-neige de chaque créneau (o.ln, voir lim7) : en région de montagne seulement
-  if (mont7(c, zl)) L.forEach((l, i) => l.forEach(o => { o.ln = lim7(c, S, D8[i], o, zl); }));
+  if (mont7(c, zl)) L.forEach((l, i) => l.forEach(o => { o.lr = lim7r(c, S, D8[i], o, zl); o.ln = o.lr != null && o.lr > zl && o.lr - zl <= LN7M ? o.lr : null; }));
   const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
   const [ouv, setOuv] = useState(T7O), sRef = useRef(null), bRef = useRef(null), av = useRef(null), id = 't7s-' + c.id;
-  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/></div>`;
+  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)}/>${frise(d, i)}</div>`;
+  const [dep, setDep] = useState({}), L6 = D8.map(d => pasN(d, 6));   // lignes de jour dépliées ; créneaux de 6 h pour les quatre moments
+  const frise = (d, i) => html`<${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/>`;
+  const ligne = (d, i) => html`<${JourL} d=${d} i=${i} L=${L[i]} L6=${L6[i]} nu=${nuit7(c, i)} ouv=${!!dep[i]} bascule=${() => setDep({ ...dep, [i]: !dep[i] })} id=${'jl-' + c.id + '-' + i} enfant=${dep[i] && frise(d, i)}/>`;
   const bascule = () => { const s = sRef.current, b = bRef.current; av.current = { h: s ? s.getBoundingClientRect().height : 0, y: b ? b.getBoundingClientRect().top : 0, o: !ouv };
     try { sessionStorage.setItem(T7K, ouv ? '0' : '1'); } catch { } setOuv(!ouv); };
   // ouverture : de la hauteur coupée à la hauteur complète, le fondu se résorbe en même temps ; fermeture : immédiate, le bouton reste sous les yeux
@@ -1991,8 +2044,10 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   return html`<section class="vm-7 t7 t7j">${tete}
     <div class="t7jg">${W7.slice(0, 3).map(jour)}</div>
     <div class=${'t7suite' + (ouv ? '' : ' t7cl')} id=${id} ref=${sRef} onClick=${ouv ? undefined : bascule}><div inert=${!ouv}>${W7.slice(3).map((d, k) => jour(d, k + 3))}
-      <p class="t7sep">Au-delà d’une semaine, la prévision est moins sûre</p>${JX.map((d, k) => jour(d, 7 + k))}
-      ${T.length > 0 && html`<p class="t7tc"><b>${lT}${NB}:</b> simple tendance (modèle américain GFS et son ensemble), sans le détail des heures ni le vent.</p><${TendJ} T=${T}/>`}</div></div>
+      ${(JX.length > 0 || T.length > 0) && html`<div class="jll"><p class="t7sep jlsep">Au-delà d’une semaine, la prévision est moins sûre</p>
+        <p class="jlh" aria-hidden="true"><span/>${MOMJ.map(m => html`<span>${m[1]}</span>`)}<span>pluie</span><span>max<br/>min</span><span/></p>
+        ${JX.map((d, k) => ligne(d, 7 + k))}
+        ${T.length > 0 && html`<p class="t7tc jltc"><b>${lT}${NB}:</b> simple tendance (modèle américain GFS et son ensemble), sans le détail des heures ni le vent.</p>${T.map(o => html`<${TendL} o=${o}/>`)}`}</div>`}</div></div>
     <button type="button" class=${'t7plus' + (ouv ? ' ouv' : '')} ref=${bRef} aria-expanded=${ouv} aria-controls=${id} onClick=${bascule}>${ouv ? 'Replier sur 3 jours' : 'Voir les 10 prochains jours'}${CHV}</button>
     ${LEG7}</section>`; }
 const Sept7 = Tab7J;
