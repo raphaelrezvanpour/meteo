@@ -1,0 +1,24 @@
+name: Essai soleil (jetable)
+# Branche jetable essai-soleil-x : lance run.sh et recommite sa sortie (dossier sortie/) dans la même branche. Rien sur le site.
+on:
+  push:
+    branches: [essai-soleil-x]
+permissions:
+  contents: write
+jobs:
+  d:
+    if: "!contains(github.event.head_commit.message, '[sortie]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests global-land-mask h5py eccodes eccodeslib
+      - run: mkdir -p sortie && (bash run.sh) 2>&1 | tee sortie/journal.txt
+        shell: bash
+      - name: Recommiter la sortie
+        if: always()
+        run: |
+          git config user.name bot && git config user.email bot@example.com
+          git add -A sortie && git commit -qm "[sortie] $(date -u +%FT%H:%MZ)" && git push -q origin HEAD:essai-soleil-x || true
