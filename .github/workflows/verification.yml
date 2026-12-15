@@ -1,0 +1,70 @@
+name: Vérification des prévisions
+# Compare chaque jour les prévisions d'Embellie (et celles des sites concurrents, branche releves-concurrents) aux mesures de 14 stations
+# Météo-France (outils/verif.py, stations : outils/verif_stations.json). Tout est gardé dans la branche « verification » (un seul commit,
+# remplacé à chaque passage) : prev/AAAA-MM-JJ.json (prévisions d'Embellie de chaque jour), mesures.json (relevés horaires des 14 stations)
+# et verif.json, que la page site/verification.html lit chez GitHub (raw.githubusercontent.com/…/verification/verif.json).
+# Aucune autre branche n'est modifiée : la publication du site (radar.yml, essai_site.sh, R2, GitHub Pages) n'est pas touchée.
+#  - 17 h 10 UTC (18 h 10 à Paris) : capture de ce que le site affiche (branche donnees-essai) pour les 7 jours suivants ;
+#  - 7 h 17 UTC : les mesures de la veille sont complètes -> mesures, prévisions reconstituées si une capture manque, verif.json.
+on:
+  push:   # une modification de ce fichier sur main relance le calcul (rattrapage)
+    branches: [main]
+    paths: ['.github/workflows/verification.yml']
+  workflow_dispatch:
+    inputs:
+      mode: { description: 'capture, calcul ou les deux', default: 'calcul' }
+  schedule:
+    - cron: '10 17 * * *'
+    - cron: '17 7 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: verification
+  cancel-in-progress: false
+jobs:
+  verif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy pillow
+      - name: Ce qui a déjà été gardé (branche verification)
+        run: |
+          R="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          set +e; git ls-remote --exit-code --heads "$R" verification >/dev/null; E=$?; set -e
+          [ $E = 0 ] || [ $E = 2 ] || { echo "GitHub ne répond pas : rien n'est changé"; exit 1; }
+          if [ $E = 0 ]; then
+            # la branche existe : sans elle on perdrait les captures passées -> on s'arrête plutôt que de repartir de zéro
+            for i in 1 2 3; do git clone -q --depth 1 -b verification "$R" V && break; rm -rf V; sleep 10; done; [ -d V/.git ] || exit 1
+          else echo "première fois : branche verification vide"; mkdir -p V; fi
+          rm -rf V/.git
+      - name: Que faire ?
+        id: mode
+        run: |
+          M="${{ github.event.inputs.mode }}"
+          if [ -z "$M" ] && [ "${{ github.event_name }}" = push ]; then M=calcul; fi
+          if [ -z "$M" ]; then if [ "$(date -u +%H)" -ge 12 ]; then M=capture; else M=calcul; fi; fi
+          echo "mode=$M" >> $GITHUB_OUTPUT; echo "mode : $M"
+      - name: Capture de ce que le site affiche
+        if: contains(steps.mode.outputs.mode, 'capture') || steps.mode.outputs.mode == 'les deux'
+        continue-on-error: true
+        run: |
+          mkdir -p don && git fetch -q --depth 1 origin donnees-essai && git archive FETCH_HEAD previsions.json c | tar -x -C don
+          python outils/verif.py capture --donnees don --sortie V
+      - name: Mesures et calcul
+        if: contains(steps.mode.outputs.mode, 'calcul') || steps.mode.outputs.mode == 'les deux'
+        run: |
+          R="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          # historique complet de la branche historique, sans le contenu des fichiers (lus un par un) : heure de chaque collecte archivée
+          git clone -q --bare --filter=blob:none --single-branch -b historique "$R" hist.git
+          C=""; if git -C hist.git fetch -q --filter=blob:none origin +releves-concurrents:refs/heads/releves-concurrents 2>/dev/null; then C=releves-concurrents; else echo "pas encore de relevés des concurrents"; fi
+          python outils/verif.py calcul --hist hist.git --ref historique --conc "$C" --sortie V
+      - name: Garder (branche verification, un seul commit)
+        run: |
+          python3 -c "import json; json.load(open('V/verif.json'))" 2>/dev/null || echo "verif.json absent ou illisible : seules les captures sont gardées"
+          cd V && git init -q -b verification && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Vérification $(date -u +%FT%H:%MZ)"
+          for i in 1 2 3; do git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" verification:verification && break; sleep 5; done
