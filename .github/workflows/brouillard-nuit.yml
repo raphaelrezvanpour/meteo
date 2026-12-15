@@ -1,0 +1,18 @@
+name: Essai brouillard de nuit (agent)
+# Lancé seulement par un push sur agent-brouillard-nuit qui touche ces fichiers : lit AROME aux stations, résultats dans le journal. Ne publie rien.
+on:
+  push:
+    branches: [agent-brouillard-nuit]
+    paths: ['outils/brouillard_nuit_*', '.github/workflows/brouillard-nuit.yml']
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy requests eccodes eccodeslib
+      - run: python outils/brouillard_nuit_arome.py
