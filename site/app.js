@@ -1784,7 +1784,7 @@ const Det7 = ({ o, n, z, b, jn }) => { const r = iso7(o, z), q = o.rq != null ? 
   const L = [['Température', html`<b>${fr(o.t)}°</b>${o.f != null ? ` · ressenti ${fr(o.f)}°` : ''}${b ? html`<br/><small>entre ${fr(Math.round(b[0]))} et ${fr(Math.round(b[1]))}° selon les modèles</small>` : ''}`],
     [o.vg ? 'Pluie verglaçante' : o.ne ? 'Neige' : 'Pluie', pl],
     ['Vent', html`${o.w < 2 ? 'presque nul' : html`${o.a != null ? `${DE7[Math.round(o.a / 45) % 8]}, ` : ''}<b>${o.w}${NB}km/h</b>`}<br/>rafales ${o.gu}${NB}km/h`],
-    o.lr != null && (z == null || o.lr > z) ? ['Neige dès', `${NBm(o.ln)}${NB}m (pluie en dessous)`] : null,
+    o.lr != null && (z == null || o.lr > z) ? ['Neige dès', `${NBm(o.lr)}${NB}m`] : null,
     r.v != null ? ['Iso 0', html`${z07(r.v)}${r.inv ? html`<br/><small>inversion : plus doux en altitude</small>` : ''}`] : r.inc ? ['Iso 0', 'incertain (les modèles ne s’accordent pas)'] : null,
     o.pm != null ? ['Pression', `${Math.round(o.pm)}${NB}hPa`] : null,
     o.nb != null ? ['Nuages bas', `${o.nb}${NB}%`] : null].filter(Boolean);
