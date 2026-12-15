@@ -1668,6 +1668,50 @@ function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
 }
 
+// détails des petites cartes de l'accueil (Air, Fête du jour) : la carte entière est un bouton ; feuille qui monte du bas (mobile) ou fenêtre centrée (ordinateur)
+const useFeuille = x => useEffect(() => { const k = e => { if (e.key === 'Escape') x(); }; addEventListener('keydown', k); const b = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { removeEventListener('keydown', k); document.body.style.overflow = b; }; }, []);
+const Feuille = ({ ic, t, sous, x, children }) => { useFeuille(x);
+  return html`<div class="dt-f" onClick=${e => { if (e.target === e.currentTarget) x(); }}><div class="dt-p" role="dialog" aria-modal="true" aria-label=${t}>
+    <div class="dt-h"><div><p class="dt-t">${ic}${t}</p>${sous && html`<p class="dt-s">${sous}</p>`}</div><button type="button" class="dt-x" onClick=${x} aria-label="Fermer">×</button></div>${children}</div></div>`; };
+const CHEVK = html`<svg class="vm-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
+// indice européen de la qualité de l'air (Agence européenne pour l'environnement) : 6 classes, conseils d'après ses recommandations
+const AIRN = [['bon', '0 à 20', 'Bon : profitez des activités en plein air.', 'Rien à signaler.'],
+  ['correct', '20 à 40', 'Correct : pas de gêne attendue, activités en plein air possibles pour tous.', 'Les personnes sensibles peuvent réduire les efforts intenses en plein air si elles ressentent une gêne.'],
+  ['moyen', '40 à 60', 'Moyen : pas de restriction pour la plupart des gens, mais gare aux efforts intenses et prolongés en cas de gêne (toux, gorge irritée).', 'Les personnes sensibles réduisent les efforts intenses en plein air.'],
+  ['médiocre', '60 à 80', 'Médiocre : réduisez les efforts physiques intenses en plein air, surtout si vous ressentez une gêne.', 'Les personnes sensibles réduisent les activités en plein air.'],
+  ['mauvais', '80 à 100', 'Mauvais : évitez les efforts physiques intenses en plein air.', 'Les personnes sensibles restent de préférence à l’intérieur.'],
+  ['très mauvais', 'plus de 100', 'Très mauvais : évitez les activités physiques en plein air.', 'Les personnes sensibles restent à l’intérieur.']];
+let POLJ = null;
+const DetAir = ({ c, x }) => { const p = plus(c), nv = p.aq <= 20 ? 0 : p.aq <= 40 ? 1 : p.aq <= 60 ? 2 : p.aq <= 80 ? 3 : p.aq <= 100 ? 4 : 5, a = AIRN[nv], [pol, setPol] = useState(POLJ);
+  useEffect(() => { if (POLJ) return; fetch((window.DATA_BASE || '') + 'd/pollens/jour.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { POLJ = j && j.une ? j : 0; setPol(POLJ); }).catch(() => setPol(0)); }, []);
+  const quand = PLUS && PLUS.run ? hmn(Date.parse(PLUS.run)) : null, ens = pol && pol.calendrier && pol.calendrier.en_saison || [];
+  return html`<${Feuille} ic=${SVL.air} t="Qualité de l’air" sous=${c.n} x=${x}>
+    <div class="dt-air"><p class="dt-big" style=${`color:${nv >= 2 ? '#13224A' : AIR6[nv][0]}`}><i style=${`background:${AIR6[nv][0]}`}/>${MAJ(a[0])}</p><p class="dt-mu">indice européen ${Math.round(p.aq)}${quand ? ` · valeur du moment, calcul de ${quand}` : ''}</p></div>
+    <div class="dt-ech" role="img" aria-label=${`Échelle de l’indice européen : ${a[0]}`}>${AIR6.map((k, i) => html`<div class=${'dt-e' + (i === nv ? ' on' : '')}><u style=${`background:${i === nv ? k[0] : k[1]};${i === nv ? 'outline-color:' + k[0] : ''}`}/><span>${AIRN[i][0]}</span><small>${AIRN[i][1]}</small></div>`)}</div>
+    <div class="dt-bl"><p class="dt-c">${a[2]}</p><p class="dt-c2"><b>Personnes sensibles</b> (asthme, maladies du cœur ou des poumons, enfants, personnes âgées) : ${a[3].replace(/^Les personnes sensibles /, '').replace(/^Rien/, 'rien')}</p></div>
+    <div class="dt-bl"><p class="dt-st">Comment se lit l’indice</p><p class="dt-tx">Il retient le plus mauvais des polluants mesurés par le modèle : particules fines (PM2,5 et PM10), ozone, dioxyde d’azote et dioxyde de soufre. Plus il est bas, plus l’air est sain.</p></div>
+    <a class="dt-lien" href="#pollens" onClick=${x}><span><b>Pollens</b>${pol === null ? html`<small>chargement…</small>` : pol ? html`<small>${ens.length ? `En ce moment : ${ens.map(e => e.nom || e).join(', ')}. ` : ''}${pol.une.titre}</small>` : html`<small>Prévisions des pollens en Europe</small>`}</span>${CHEVK}</a>
+    <p class="dt-src">Indice européen de la qualité de l’air (Agence européenne pour l’environnement), calculé par le service Copernicus (CAMS) et servi par Open-Meteo.</p>
+  <//>`; };
+// Fête du jour : fetes.json = { "MM-JJ": "Prénom" } (calendrier des Postes, un prénom par jour)
+const FJ = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }), FJ2F = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' }), FJ2 = { format: d => FJ2F.format(d).replace(/^1 /, '1er ') };
+const sansAcc = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const FETEX = { 'Noël': 'Noël', 'Sylvestre': 'Saint-Sylvestre', 'Jour de l’an': 'Jour de l’an' };   // dates remarquables du calendrier
+const fjour = (dj, j0) => { const d = new Date(j0 + dj * 864e5); return { d, k: FETF.format(d) }; };
+const DetFete = ({ x }) => { const j0 = Date.now(), f = fete(), [q, setQ] = useState(''), sem = Array.from({ length: 7 }, (_, i) => { const o = fjour(i + 1, j0); return { ...o, n: FETES && FETES[o.k] }; }).filter(o => o.n);
+  const dj = k => { for (let i = 0; i < 366; i++) if (fjour(i, j0).k === k) return i; return null; };
+  const rem = Object.keys(FETEX).map(n => { const k = FETES && Object.keys(FETES).find(k => FETES[k] === n); const i = k ? dj(k) : null; return i != null && i > 0 ? { n: FETEX[n], i, d: fjour(i, j0).d } : null; }).filter(Boolean).sort((a, b) => a.i - b.i);
+  const qs = sansAcc(q.trim()), res = qs.length >= 2 && FETES ? Object.keys(FETES).filter(k => sansAcc(FETES[k]).split(/[\s’'-]+/).some(w => w.startsWith(qs))).map(k => ({ k, n: FETES[k], i: dj(k) })).sort((a, b) => a.i - b.i).slice(0, 6) : [];
+  const dans = i => i === 0 ? 'aujourd’hui' : i === 1 ? 'demain' : `dans ${i}${NB}jours`;
+  return html`<${Feuille} ic=${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 18)} t="Fête du jour" sous=${MAJ(FJ.format(j0))} x=${x}>
+    <div class="dt-air"><p class="dt-big">${f || '—'}</p>${f && !Object.values(FETEX).includes(f) && f !== 'Noël' && html`<p class="dt-mu">Bonne fête à toutes les personnes qui portent ce prénom.</p>`}</div>
+    ${sem.length > 0 && html`<div class="dt-bl"><p class="dt-st">Les 7 prochains jours</p><ul class="dt-l">${sem.map((o, i) => html`<li><span>${i === 0 ? 'Demain' : MAJ(FJ.format(o.d).replace(/\s\d+\s\S+$/, ''))}<small>${FJ2.format(o.d)}</small></span><b>${o.n}</b></li>`)}</ul></div>`}
+    ${rem.length > 0 && html`<div class="dt-bl"><p class="dt-st">À venir</p><ul class="dt-l">${rem.map(o => html`<li><span>${o.n}<small>${FJ2.format(o.d)}</small></span><b class="dt-in">${dans(o.i)}</b></li>`)}</ul></div>`}
+    <div class="dt-bl"><label class="dt-st" for="dt-q">Quand fête-t-on… ?</label><input id="dt-q" class="dt-in2" type="search" placeholder="Un prénom, par exemple Léa" value=${q} onInput=${e => setQ(e.target.value)} autocomplete="off"/>
+      ${qs.length >= 2 && html`<ul class="dt-l dt-res">${res.length ? res.map(o => html`<li><span>${o.n}<small>${FJ2.format(fjour(o.i, j0).d)}</small></span><b class="dt-in">${dans(o.i)}</b></li>`) : html`<li class="dt-vide">Ce prénom n’est pas dans le calendrier utilisé (un prénom par jour).</li>`}</ul>`}</div>
+    <p class="dt-src">Calendrier des Postes (un prénom par jour), d’après le dépôt gladys-fete-du-jour.</p>
+  <//>`; };
+
 // détails des cartes Soleil et Lune de l'accueil : fenêtre qui monte du bas (mobile) ou centrée (ordinateur)
 // formules astronomiques usuelles (approximations du soleil de la NOAA, déjà utilisées par soleil(), et lune de basse précision type SunCalc, ~quelques minutes)
 const AR = Math.PI / 180, ASTJ = ms => ms / 864e5 - .5 + 2440588 - 2451545, AST_E = AR * 23.4397;
@@ -1766,17 +1810,18 @@ const LuneD = ({ c }) => { const now = Date.now(), m0 = minuitP(now), il = lunIl
 
 const hm2 = t => t.replace(/^(\d+)\s*h\s*(\d*)$/, (_, h, m) => `${h}:${m || '00'}`);
 function TrioM({ c, quatre }) {
-  const s = soleil(c), x = plus(c), l = lune(), g = gain(c), f = fete(), f1 = fete(1), [det, setDet] = useState(null), fer = () => setDet(null);
+  const s = soleil(c), x = plus(c), l = lune(), g = gain(c), f = fete(), f1 = fete(1), [det, setDet] = useState(null), fer = () => setDet(null), ferme = fer;
   const CHV = html`<i class="vm-chv" aria-hidden="true">›</i>`;
   const nv = x.air ? (x.aq <= 20 ? 0 : x.aq <= 40 ? 1 : x.aq <= 60 ? 2 : x.aq <= 80 ? 3 : x.aq <= 100 ? 4 : 5) : -1;
   return html`<div class="vm-trio">
     ${s && html`<button type="button" class="vm-k vm-kb" onClick=${() => setDet('soleil')} aria-label=${`Soleil : lever ${s[0]}, coucher ${s[1]}. Voir plus`}>${CHV}<p class="vm-kt">${SVL.lev}Soleil</p><strong class="nw">${hm2(s[0])} – ${hm2(s[1])}</strong>${g && html`<span>Jour ${g}</span>`}</button>`}
     <button type="button" class="vm-k vm-kb" onClick=${() => setDet('lune')} aria-label=${`Lune : ${l.n.toLowerCase()}, éclairée à ${l.f} %. Voir plus`}>${CHV}<p class="vm-kt">${l.svg}Lune</p><strong class="nw">${l.n.replace('Premier croissant', '1er croissant').replace('Dernier croissant', 'Dernier crois.')}</strong><span>Éclairée à ${l.f}${NB}%</span></button>
-    ${nv >= 0 ? html`<div class="vm-k"><p class="vm-kt">${SVL.air}Air</p><strong>${MAJ(x.air)}</strong><span class="vm-air" role="img" aria-label=${`Qualité de l’air : ${x.air}`}>${AIR6.map((k, i) => html`<u class=${i === nv ? 'on' : ''} style=${`background:${i === nv ? k[0] : k[1]};${i === nv ? 'outline-color:' + k[0] : ''}`}/>`)}</span></div>`
+    ${nv >= 0 ? html`<button type="button" class="vm-k vm-kb" onClick=${() => setDet('air')} aria-label=${`Qualité de l’air : ${x.air}, voir le détail`}>${CHV}<p class="vm-kt">${SVL.air}Air</p><strong>${MAJ(x.air)}</strong><span class="vm-air" aria-hidden="true">${AIR6.map((k, i) => html`<u class=${i === nv ? 'on' : ''} style=${`background:${i === nv ? k[0] : k[1]};${i === nv ? 'outline-color:' + k[0] : ''}`}/>`)}</span></button>`
       : x.uv ? html`<div class="vm-k"><p class="vm-kt">${SVL.uv}UV</p><strong>${x.uv.v}</strong><span>${x.uv.m}</span></div>` : ''}
-    ${quatre && html`<div class="vm-k"><p class="vm-kt">${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 18)}Fête du jour</p><strong>${f || '—'}</strong>${f1 && html`<span>Demain ${f1}</span>`}</div>`}
+    ${quatre && html`<button type="button" class="vm-k vm-kb" onClick=${() => setDet('fete')} aria-label=${`Fête du jour : ${f || 'aucune'}, voir les prochaines fêtes`}>${CHV}<p class="vm-kt">${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 18)}Fête du jour</p><strong>${f || '—'}</strong>${f1 && html`<span>Demain ${f1}</span>`}</button>`}
   </div>${det === 'soleil' && html`<${FenD} t=${html`${SVL.lev}Soleil`} sous=${`${c.n} · ${jourL(Date.now())}`} x=${fer}><${SoleilD} c=${c}/></${FenD}>`}
-  ${det === 'lune' && html`<${FenD} t=${html`${l.svg}Lune`} sous=${`${c.n} · ${jourL(Date.now())}`} x=${fer}><${LuneD} c=${c}/></${FenD}>`}${!quatre && f && html`<p class="vm-fete">${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 15)}Fête du jour : <b>${f}</b>${f1 ? ` · demain ${f1}` : ''}</p>`}`;
+  ${det === 'lune' && html`<${FenD} t=${html`${l.svg}Lune`} sous=${`${c.n} · ${jourL(Date.now())}`} x=${fer}><${LuneD} c=${c}/></${FenD}>`}${!quatre && f && html`<button type="button" class="vm-fete vm-feteb" onClick=${() => setDet('fete')}>${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 15)}Fête du jour : <b>${f}</b>${f1 ? ` · demain ${f1}` : ''}${CHEVK}</button>`}
+  ${det === 'air' && html`<${DetAir} c=${c} x=${ferme}/>`}${det === 'fete' && html`<${DetFete} x=${ferme}/>`}`;
 }
 
 // couleur de la température (même échelle que l'ancien graphique : chaud ambre → vert → turquoise → bleu → froid indigo)

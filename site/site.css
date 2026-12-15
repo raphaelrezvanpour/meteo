@@ -1867,3 +1867,32 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 .dtc.on{background:#13224A;color:#fff}.dtc.ev{background:#FFF3D6}.dtc.on.ev{background:#13224A}
 .dtlien{display:block;margin-top:14px;padding:11px 12px;border:1px solid #E4E9F0;border-radius:12px;font-size:14px;font-weight:700;color:#2F4C8A;text-decoration:none}.dtlien:hover{background:#F7F9FC}
 .dtsrc{margin:12px 0 0;font-size:11.5px;color:#8A93A3}
+/* cartes de l'accueil cliquables (Air, Fête du jour) et feuille de détail */
+.vm-kb{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;-webkit-appearance:none;appearance:none;transition:border-color .15s,box-shadow .15s,background-color .15s}
+.vm-kb:hover{border-color:#CFC7B8;box-shadow:0 2px 8px rgba(19,34,74,.07)}.vm-kb:active{background:#FAF8F4}
+.vm-kb:focus-visible,.vm-feteb:focus-visible{outline:2px solid #2F6FD6;outline-offset:2px}
+.vm-kb .vm-kt{position:relative;padding-right:14px}.vm-chev{color:#A39C8E;flex:none}.vm-kb .vm-chev{position:absolute;right:-3px;top:50%;transform:translateY(-50%)}
+.vm-feteb{width:calc(100% - 4px);border:0;background:none;padding:0;font:inherit;font-size:12px;color:#5D6578;cursor:pointer;text-align:left}.vm-feteb .vm-chev{margin-left:-2px}
+.dt-f{position:fixed;inset:0;z-index:60;background:rgba(15,25,45,.42);display:flex;align-items:flex-end;justify-content:center}
+.dt-p{width:100%;max-width:560px;max-height:90vh;overflow:auto;background:#fff;border-radius:20px 20px 0 0;padding:14px 16px 18px;box-shadow:0 -8px 30px rgba(0,0,0,.18);color:#13224A}
+@media (min-width:760px){.dt-f{align-items:center}.dt-p{border-radius:20px;padding:20px 24px 22px}}
+.dt-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.dt-t{margin:0;display:flex;align-items:center;gap:7px;font-size:19px;font-weight:800;line-height:1.25}.dt-t .pi,.dt-t svg{width:20px;height:20px;flex:none}
+.dt-s{margin:2px 0 0;font-size:13px;color:#5D6578}
+.dt-x{border:0;background:#F1F4F8;width:34px;height:34px;border-radius:50%;font-size:22px;line-height:1;color:#13224A;cursor:pointer;flex:none}
+.dt-air{margin:14px 0 0}.dt-big{margin:0;display:flex;align-items:center;gap:9px;font-size:28px;font-weight:800;line-height:1.15;color:#13224A}.dt-big i{width:14px;height:14px;border-radius:50%;flex:none}
+.dt-mu{margin:4px 0 0;font-size:13px;color:#5D6578}
+.dt-ech{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:14px}
+.dt-e{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}.dt-e u{display:block;width:100%;height:9px;border-radius:5px;text-decoration:none}.dt-e.on u{outline:2px solid;outline-offset:1px}
+.dt-e span{font-size:11px;color:#5D6578;text-align:center;line-height:1.15}.dt-e.on span{color:#13224A;font-weight:700}.dt-e small{font-size:10px;color:#8A93A3}
+.dt-bl{margin-top:14px;padding-top:13px;border-top:1px solid #EEEAE2}
+.dt-c{margin:0;font-size:14.5px;line-height:1.45;color:#13224A;font-weight:600}.dt-c2,.dt-tx{margin:6px 0 0;font-size:13.5px;line-height:1.45;color:#2B3446}
+.dt-st{display:block;margin:0 0 6px;font-size:12.5px;font-weight:700;color:#5D6578}
+.dt-lien{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:11px 13px;border:1px solid #E4E9F0;border-radius:12px;color:#13224A;text-decoration:none}
+.dt-lien:hover{border-color:#C9D3E1;background:#F8FAFC}.dt-lien span{display:flex;flex-direction:column;gap:2px;min-width:0}.dt-lien b{font-size:14.5px}.dt-lien small{font-size:12.5px;color:#5D6578;line-height:1.4}
+.dt-src{margin:14px 0 0;font-size:11.5px;color:#8A93A3;line-height:1.4}
+.dt-l{list-style:none;margin:0;padding:0}.dt-l li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px solid #F2EFE9;font-size:14px}.dt-l li:last-child{border-bottom:0}
+.dt-l li span{display:flex;flex-direction:column;color:#2B3446}.dt-l li small{font-size:11.5px;color:#8A93A3}.dt-l li b{font-weight:700;color:#13224A;text-align:right}.dt-l b.dt-in{font-weight:600;color:#5D6578;font-size:13px}
+.dt-in2{width:100%;box-sizing:border-box;border:1px solid #D8DEE7;border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;color:#13224A;background:#fff}.dt-in2:focus{outline:2px solid #2F6FD6;outline-offset:0;border-color:transparent}
+.dt-res{margin-top:6px}.dt-vide{color:#5D6578;font-size:13px}
+.dt-l li{padding:6px 0}.dt-l li span{flex-direction:row;align-items:baseline;gap:7px;flex-wrap:wrap}
