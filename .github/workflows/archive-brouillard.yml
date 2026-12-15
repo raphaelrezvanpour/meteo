@@ -1,0 +1,30 @@
+name: Archive brouillard (satellite de jour)
+# Demande de Raph (15/12) : chaque heure, de l'aube à la fin d'après-midi, relevés des stations + satellite (visible, RGB brouillard, masque nuageux)
+# à chaque station -> branche archive-brouillard. Sert à vérifier si le satellite de jour reconnaît les vrais brouillards. Ne touche pas au site.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6-16 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: archive-brouillard
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy pillow requests
+      - run: python outils/archive_brouillard.py /tmp/archive
+      - name: Ajouter à la branche archive-brouillard
+        run: |
+          D=$(mktemp -d); cd $D && git init -q -b archive-brouillard
+          git fetch -q --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" archive-brouillard && git reset -q --hard FETCH_HEAD || true
+          mkdir -p a && cp /tmp/archive/*.json.gz a/ 2>/dev/null || exit 0
+          git config user.name "archive"; git config user.email "archive@local"; git add a
+          git commit -qm "archive brouillard $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
+          for i in 1 2 3; do git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" archive-brouillard:archive-brouillard && break; sleep 5; git fetch -q --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" archive-brouillard && git rebase -q FETCH_HEAD || true; done
