@@ -163,13 +163,29 @@ const jour = (c, t) => { const d = new Date(t), n = (t - Date.UTC(d.getUTCFullYe
 // un brouillard de quelques dizaines de mètres échappe souvent aux nuages bas du modèle). Vérifié sur 161 stations qui mesurent la visibilité (8-13/12) :
 // brouillards observés repérés 41 % -> 53 %, aucun brouillard de l'ancienne règle n'est perdu. Sous 0 °C : brouillard givrant.
 const BRO = x => ((x.h || 0) >= 97 && (x.w ?? 99) <= 10 && (x.cl || 0) >= 90) || ((x.h || 0) >= 99 && (x.w ?? 99) <= 15);
-const ico = (r, n, cc, j, f = 1, x = {}) => r >= .1 * f ? ((x.o || 0) >= (n >= r * .5 ? 75 : 40) ? ((x.gl || 0) >= 1.5 && x.o >= 60 ? 'grele' : 'orage')
+// ---------- intensité de la pluie : d'après la QUANTITÉ et la durée du créneau, la même règle partout (pictos, mots, phrase du jour, pluie dans l'heure) ----------
+// Barème OMM / Météo-France en taux horaire : faible < 2,5 mm/h, modérée 2,5 à 7,6 mm/h, forte au-delà. Sur un créneau plus long, la pluie n'est presque
+// jamais régulière (un passage d'une heure plutôt que 3 h de pluie égale) : seuils en cumul du créneau, en dessous de 3 ou 6 fois le seuil horaire.
+// 3 h : modérée dès 4 mm, forte dès 10 mm ; 6 h : 6 et 15 mm ; journée : 10 et 25 mm. Entre deux durées : interpolation sur le logarithme de la durée.
+// Pourquoi (signalé par Raph le 15/12 : « pluie forte l'après-midi » avec 2 ou 3 mm sur 3 h) : la phrase du jour disait « Forte pluie » dès 8 mm sur la
+// JOURNÉE (des créneaux de 2-3 mm/3 h), le picto « Pluie forte » venait dès 4 mm/h (l'heure AROME la plus arrosée d'un créneau), et un pas de 6 h du
+// mélange de modèles était jugé comme un pas de 3 h (12 mm en 6 h = « forte »). Le site ne lit aucun code temps de modèle (WMO 63/65/81/82…) : tout part des mm.
+const SPL = [[1, 2.5, 7.6], [3, 4, 10], [6, 6, 15], [24, 10, 25]];
+const seuilP = h => { h = Math.min(24, Math.max(1, h || 1)); const e = SPL.find(x => x[0] === h); if (e) return [e[1], e[2]];
+  let i = 1; while (i < SPL.length - 1 && SPL[i][0] < h) i++; const [a, ma, fa] = SPL[i - 1], [b, mb, fb] = SPL[i], q = Math.log(h / a) / Math.log(b / a); return [ma + (mb - ma) * q, fa + (fb - fa) * q]; };
+const intP = (r, h = 1) => { const [m, f] = seuilP(h); return r >= f ? 2 : r >= m ? 1 : 0; };   // 0 faible, 1 modérée, 2 forte : r mm tombés en h heures
+const MOTP = ['faible', 'modérée', 'forte'];
+const relP = (im, l) => /^pluie[123]$/.test(im) ? 'pluie' + (1 + l) : im;   // picto de pluie remis au niveau l (les autres : averse, orage, neige… inchangés)
+// niveau d'un créneau de st heures fait des pas ks : le plus fort de son cumul et de chacun de ses pas (heure AROME, ou pas de 3 ou 6 h du mélange, g.dt)
+const nivP = (g, ks, st) => Math.max(intP(sum(ks.map(k => g.r[k] || 0)), st), ...ks.map(k => intP(g.r[k] || 0, g.dt ? g.dt[k] || st : 1)));
+// f : échelle des seuils de présence (0,1 mm) et de bruine ; d (x.du, sinon f) : durée du pas en heures, pour l'intensité de la pluie et de la neige
+const ico = (r, n, cc, j, f = 1, x = {}, d = x.du ?? f) => r >= .1 * f ? ((x.o || 0) >= (n >= r * .5 ? 75 : 40) ? ((x.gl || 0) >= 1.5 && x.o >= 60 ? 'grele' : 'orage')
     : x.vg ? (r < .3 * f && (x.cl || 0) >= 85 && (x.h || 0) >= 95 ? 'bruinev' : 'verglas')   // pluie (ou bruine) qui gèle en touchant le sol
-    : n >= r * .7 ? (cc < .8 ? (j ? 'averseneige' : 'nuitneige') : n >= 2 * f ? 'neige3' : n >= .5 * f ? 'neige' : 'neige1')   // la lune seulement si le ciel se découvre (averses)
+    : n >= r * .7 ? (cc < .8 ? (j ? 'averseneige' : 'nuitneige') : n >= 2 * d ? 'neige3' : n >= .5 * d ? 'neige' : 'neige1')   // la lune seulement si le ciel se découvre (averses)
     : n > r * .3 ? 'mele'
     : r < .3 * f && (x.cl || 0) >= 85 && (x.h || 0) >= 95 ? 'bruine'   // un peu d'eau sous des nuages bas épais, air saturé
     : cc < .8 ? (j ? 'averse' : 'nuitpluie')   // ciel qui se découvre entre deux passages : averses
-    : r >= 4 * f ? 'pluie3' : r >= 1 * f ? 'pluie2' : 'pluie1')   // barème Météo-France : faible < 1 mm/h, modérée 1 à 4, forte au-delà
+    : 'pluie' + (1 + intP(r, d)))   // barème ci-dessus (intP) : 1 h faible < 2,5 mm, modérée 2,5 à 7,6, forte au-delà ; 3 h : 4 et 10 mm ; 6 h : 6 et 15 mm
   : BRO(x) ? ((x.t ?? 9) < 0 ? 'brouillardg' : 'brouillard')
   : x.vo && cc <= .35 ? (j ? 'voile' : 'nuitvoile')   // nuages hauts seuls (cirrus) : soleil voilé, jamais « couvert »
   : cc >= .95 ? 'nuages' : cc > .7 ? (j ? 'tresnuageux' : 'nuittresnuageux') : cc > .35 ? (j ? 'eclaircies' : 'nuitnuages') : cc >= .15 ? (j ? 'passages' : 'nuitpassages') : j ? 'soleil' : 'nuit';   // nébulosité (échelle des octas) : < 15 % soleil, 15-35 % peu nuageux, 35-70 % éclaircies, 70-95 % très nuageux, >= 95 % couvert
@@ -236,14 +252,15 @@ function serie(c) {
     return `${adj === 'Éclaircies' ? 'Sec' : adj === 'Passages nuageux' ? 'Quelques nuages, sec' : adj + ' mais sec'} jusqu’à ${quand(a)}, puis ${nom(a)}`.replace('Dégagé mais sec', 'Beau temps'); })();
   // pluie verglaçante dans les 24 h qui ne mène pas la phrase : on la signale quand même
   { const kv = s.vg.findIndex((v, k) => v && wet[k] && k >= h0 && k < h0 + 24); if (kv >= 0 && !/verglaçante/.test(s.say)) s.say += `, risque de pluie verglaçante ${kv <= h0 ? 'en ce moment' : 'à partir de ' + quand(kv)}`; }
-  const lot = (i0, i1, f, jf) => { const r = s.r.slice(i0, i1), R = r1(sum(r)), m = s.c.slice(i0, i1), j = jf ?? jour(c, ms((i0 + i1) / 2)), mx = Math.max(...r), sl = a => a.slice(i0, i1), im = R >= .3 ? ico(mx, sum(sl(s.n)) / Math.max(R, .01) * mx, moy(m), j, 1, { o: Math.max(0, ...sl(s.or)), gl: Math.max(0, ...sl(s.gx)), vg: sum(r.filter((_, k) => s.vg[i0 + k])) >= R * .5 }) : (() => { const ib = sl(s.i).filter(x => /brouillard/.test(x)), ic0 = ico(0, 0, moy(m), j, 1, { h: moy(sl(s.h)), w: moy(sl(s.w)), cl: moy(sl(s.cl)), t: moy(sl(s.tt)), vo: sl(s.vo).filter(Boolean).length * 2 > i1 - i0 }); const g = ib.filter(x => x === 'brouillardg').length * 2 > ib.length ? 'brouillardg' : 'brouillard';
+  // « Par période » (lot) : picto de pluie au niveau du cumul de la période (i1 - i0 heures) ou de son heure la plus arrosée (intP), comme les créneaux du tableau
+  const lot = (i0, i1, f, jf) => { const r = s.r.slice(i0, i1), R = r1(sum(r)), m = s.c.slice(i0, i1), j = jf ?? jour(c, ms((i0 + i1) / 2)), mx = Math.max(...r), sl = a => a.slice(i0, i1), im = R >= .3 ? relP(ico(mx, sum(sl(s.n)) / Math.max(R, .01) * mx, moy(m), j, 1, { o: Math.max(0, ...sl(s.or)), gl: Math.max(0, ...sl(s.gx)), vg: sum(r.filter((_, k) => s.vg[i0 + k])) >= R * .5 }), Math.max(intP(mx, 1), intP(R, i1 - i0))) : (() => { const ib = sl(s.i).filter(x => /brouillard/.test(x)), ic0 = ico(0, 0, moy(m), j, 1, { h: moy(sl(s.h)), w: moy(sl(s.w)), cl: moy(sl(s.cl)), t: moy(sl(s.tt)), vo: sl(s.vo).filter(Boolean).length * 2 > i1 - i0 }); const g = ib.filter(x => x === 'brouillardg').length * 2 > ib.length ? 'brouillardg' : 'brouillard';
       return /brouillard/.test(ic0) ? (ib.length && g === 'brouillardg' ? g : ic0) : ib.length * 2 >= i1 - i0 ? g : ic0; })(); let u = 0, v = 0; for (let k = i0; k < i1; k++) { const r = (s.a[k] || 0) * Math.PI / 180; u += s.w[k] * Math.sin(r); v += s.w[k] * Math.cos(r); } return { im, d: CIEL[im], R, ne: sum(s.n.slice(i0, i1)) > R * .5, a: (Math.atan2(u, v) * 180 / Math.PI + 360) % 360, w: Math.round(moy(s.w.slice(i0, i1))), g: Math.max(...s.g.slice(i0, i1)), lo: Math.min(...s.t.slice(i0, i1)), hi: Math.max(...s.t.slice(i0, i1)) }; };
   s.per = []; for (let k = 0; s.per.length < 6 && k < N;) { const h = HN(k), e = h < 6 ? 6 : h < 12 ? 12 : h < 18 ? 18 : 24, k1 = Math.min(N, k + e - h), dm = P(k).k !== P(0).k && h >= 6, nm = ['Nuit', 'Matin', 'Après-midi', 'Soirée'][e / 6 - 1]; if (k1 - k > 1 || !s.per.length) { const l = lot(k, k1, 0, e === 12 || e === 18 ? true : e === 6 ? false : undefined); s.per.push({ n: dm ? 'Demain ' + nm.toLowerCase().replace('soirée', 'soir') : nm, ...l, t: e === 6 || e === 24 ? l.lo : l.hi }); } k = k1; }
   // les 7 jours : AROME quand il couvre toute la journée, IFS ensuite
   const J = D.jours || { run: D.run, pas: [], t: [], tp: [], c: [] }, ir = Date.parse(J.run),   /* jours absents (collecte en panne) : seulement les jours couverts heure par heure */ it = J.pas.map(p => ir + p * 36e5), T = J.t[c.i], TP = J.tp[c.i], U = J.u ? J.u[c.i] : null;
   const jourS = (_, n) => { const p = paris(ms(0) + (n + 1) * 864e5), hs = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === p.k); let g, src;
     if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cl: z(s.cl), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pm: s.pm ? z(s.pm) : null, z0: s.z0 ? z(s.z0) : null, ts: hs.map(ms) }; src = 'Météo-France, AROME'; }
-    else { const x = it.map((t, i) => i).filter(i => i && paris(it[i]).k === p.k), R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100); g = { hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], T[i] < .8 ? R[k] : 0, cv[k], jour(c, it[i]), 3)), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
+    else { const x = it.map((t, i) => i).filter(i => i && paris(it[i]).k === p.k), R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100); g = { hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], T[i] < .8 ? R[k] : 0, cv[k], jour(c, it[i]), 3, { du: J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3 })), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
       // pression, isotherme 0 °C, direction du vent et humidité du mélange de modèles (IFS) : seulement si la série du jour est complète
       ...Object.fromEntries(['pm', 'z0', 'a', 'h'].map(k => [k, J[k] && J[k][c.i] && x.every(i => J[k][c.i][i] != null) ? x.map(i => J[k][c.i][i]) : (k === 'pm' || k === 'z0') && J[k] && J[k][c.i] ? x.map(i => J[k][c.i][i]) : null]).filter(([, v]) => v)),
       so: J.so && J.so[c.i] ? x.map(i => { const v = J.so[c.i][i + 1]; return v == null || v < 0 ? -1 : v * (J.pas[i + 1] - J.pas[i]); }) : null,
@@ -255,7 +272,10 @@ function serie(c) {
     const brj = g.hr.length < 20 || R >= 1 ? '' : fj >= 7 ? 'jour' : fm.length >= 2 ? 'matin' : '', bdis = brj === 'matin' ? Math.max(...fb.filter(h => h >= 5 && h <= 13)) + 1 : null, BR = fgi ? 'Brouillard givrant' : 'Brouillard';
     // ensoleillement : heures de soleil estimées du rayonnement (part de l'heure ensoleillée, en %) ; inconnu si une valeur manque
     const soj = g.so && g.so.length && g.so.every(v => v >= 0) ? sum(g.so) / 100 : null;
-    const og = (g.o || 0) >= 50, im = R >= 1 ? (og ? 'orage' : fn >= .7 ? (R >= 10 ? 'neige3' : R >= 3 ? 'neige' : 'neige1') : fn > .3 ? 'mele' : R > 8 ? 'pluie3' : R > 3 ? 'pluie2' : 'pluie1') : ico(0, 0, m, true), part = am > R * .75 ? ' le matin' : am < R * .25 ? ' l’après-midi' : '';
+    // intensité de la pluie du jour (intP) : la plus forte des lignes du tableau du jour (mêmes créneaux de 3 ou 6 h que pasK, et chacun de leurs pas),
+    // et le cumul de la journée (forte dès 25 mm). Avant : « Forte pluie » dès 8 mm sur la journée, même en créneaux de 2-3 mm/3 h.
+    const lvJ = R >= 1 ? Math.max(intP(R, 24), ...pasK(g, n < P37 ? 3 : 6).map(o => nivP(g, o.ks, o.st))) : 0;
+    const og = (g.o || 0) >= 50, im = R >= 1 ? (og ? 'orage' : fn >= .7 ? (R >= 10 ? 'neige3' : R >= 3 ? 'neige' : 'neige1') : fn > .3 ? 'mele' : 'pluie' + (1 + lvJ)) : ico(0, 0, m, true), part = am > R * .75 ? ' le matin' : am < R * .25 ? ' l’après-midi' : '';
     const uu = U ? it.map((x, i) => paris(x).k === p.k ? U[i] : null).filter(v => v !== null) : [], uj = uu.length ? moy(uu) : 0;
     // eau tombée en neige (mm) puis épaisseur de neige fraîche (cm, table CMM heure par heure ; IFS : température moyenne des pas pluvieux)
     const sw = R >= .2 ? r1(R * cl(fn, 0, 1)) : 0, rn = R >= .2 ? r1(R - sw) : 0;
@@ -264,7 +284,7 @@ function serie(c) {
     const sn = sw <= 0 ? 0 : r1(g.n ? sum(g.cm) : sw * CMM(tn));
     const vgw = g.vg ? sum(g.r.filter((_, k) => g.vg[k])) : 0, vgM = vgw >= .2 && vgw >= R * .5, imv = vgM && !og ? 'verglas' : brj === 'jour' ? (fgi ? 'brouillardg' : 'brouillard') : im;
     const APR = { nuages: 'ciel gris', tresnuageux: 'très nuageux', eclaircies: 'éclaircies', passages: 'peu nuageux', soleil: 'soleil', voile: 'soleil voilé' }, av = g.ra ? (Math.max(...g.t) <= 1 ? ', quelques flocons possibles' : ', une averse possible') : '';
-    return { p, d: court(p), im: imv, uj, sn, rn, so: soj, br: brj ? { t: brj, h: bdis, g: fgi } : null, conf: uj >= 2.6 ? 'Incertain' : uj >= 1.7 ? 'Assez incertain' : '', x: (vgM && !og ? (R >= 1 ? 'Pluie verglaçante' + part : 'Un peu de pluie verglaçante') : R >= 1 ? (og ? 'Orages' + part : fn >= .7 ? 'Neige' + part : fn > .3 ? ordre : (R > 8 ? 'Forte pluie' : R > 3 ? 'Pluie' : 'Un peu de pluie') + part)
+    return { p, d: court(p), im: imv, uj, sn, rn, so: soj, br: brj ? { t: brj, h: bdis, g: fgi } : null, conf: uj >= 2.6 ? 'Incertain' : uj >= 1.7 ? 'Assez incertain' : '', x: (vgM && !og ? (R >= 1 ? 'Pluie verglaçante' + part : 'Un peu de pluie verglaçante') : R >= 1 ? (og ? 'Orages' + part : fn >= .7 ? 'Neige' + part : fn > .3 ? ordre : (lvJ === 2 ? 'Forte pluie' : R > 3 || lvJ ? 'Pluie' : 'Un peu de pluie') + part)
       : brj === 'jour' ? BR + ' persistant' + av : brj === 'matin' ? `${BR} le matin, puis ${APR[im] || CIEL[im].toLowerCase()}${av}`
       : (im === 'nuages' ? (g.ra ? 'Gris' : 'Gris mais sec') : CIEL[im]) + (g.ra ? av : gel && im !== 'nuages' ? ', gel le matin' : '')) + (vgw >= .2 && !vgM ? ', pluie verglaçante possible' : ''), lo: Math.min(...g.t), hi: Math.max(...g.t), R, g: Math.max(...g.g), v: g, src }; };
   s.week = Array.from({ length: 7 }, jourS);
@@ -868,7 +888,7 @@ const ixc = c => { if (c.id in IXC) return IXC[c.id]; if (!CI) return null; let 
 const pluie1h = (c, S, k0) => { if (!P1H) return null; const t0 = Date.parse(P1H.t), now = MAINT(P1H.t, 9e5), pas = (P1H.pas || 5) * 6e4, n = P1H.n || 12, i = ixc(c); if (!(now - t0 < 3e6 && now - t0 > -6e5) || i == null || (i + 1) * n > P1H.u.length) return null;
   const d0 = (P1H.debut ?? 0) * 6e4, o = Math.max(0, Math.ceil((now - t0 - d0) / pas - .5)), v = Array.from(P1H.u.subarray(i * n + o, i * n + n), x => x / 10), deb = t0 + d0 + o * pas, ne = S.pf && S.pf[k0] != null ? S.pf[k0] >= .5 : S.n[k0] > S.r[k0] * .5 || twb(S.tt[k0], S.h[k0]) <= 1, mot = ne ? 'Neige' : 'Pluie', w = v.map(x => x >= .2), a = w.indexOf(true);
   if (v.length < 4) return null; if (a < 0) return { sec: true, ne, fin: v.length >= 11 ? '' : hmn(deb + (v.length - 1) * pas) };
-  const f = w.indexOf(false, a), ep = v.slice(a, f < 0 ? undefined : f), mx = ep.reduce((s, x) => s + x, 0) / ep.length, it = mx < 1 ? 'faible' : mx < 4 ? 'modérée' : 'forte';
+  const f = w.indexOf(false, a), ep = v.slice(a, f < 0 ? undefined : f), mx = ep.reduce((s, x) => s + x, 0) / ep.length, it = MOTP[intP(mx, 1)];   // même barème horaire que les pictos (intP)
   return { v, ne, deb, pas, a, f, it, mot, fin: f < 0 ? null : deb + f * pas, at: deb + a * pas, txt: a === 0 ? html`<strong>${mot} ${it}</strong>${f < 0 ? '' : ' '}${f < 0 ? ', sans arrêt en vue' : `jusqu’à ${hmn(deb + f * pas)}`}` : html`<strong>${mot} ${it}</strong> dans ${Math.max(5, Math.round((deb + a * pas - now) / 3e5) * 5)}${NB}min` }; };
 // la phrase du jour vient du modèle : si le radar voit de la pluie ou de la neige maintenant ou dans l'heure, elle passe en premier
 const sayR = (S, c, k0) => { const p = pluie1h(c, S, k0), s = S.say; if (!p || p.sec || /^(Pluie|Neige|Quelques|Averse|Orage)/.test(s)) return s;
@@ -1704,7 +1724,9 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
     kr = ks.reduce((a, k) => (g.r[k] || 0) > (g.r[a] || 0) ? k : a, ks[0]), kc = ks.reduce((a, k) => e(k) < e(a) ? k : a, ks[0]), k0 = ks[0];
   let u = 0, v = 0; if (g.a) for (const k of ks) { const r = (g.a[k] || 0) * Math.PI / 180; u += g.w[k] * Math.sin(r); v += g.w[k] * Math.cos(r); }
   const rk = ks.map(k => g.pp && g.pp[k] != null ? g.pp[k] : g.pq && g.pq[k] != null ? g.pq[k] : null).filter(x => x != null), t = g.t[k0], w = Math.round(moy(ks.map(k => g.w[k])));
-  return { h, st, R, ne, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: R >= .3 ? g.i[kr] : g.i[kc], t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(...ks.map(k => g.g[k])),
+  // picto de pluie remis au niveau du créneau (nivP : son cumul sur st heures, et son heure ou son pas le plus arrosé) : avant, celui de l'heure la plus
+  // arrosée, au barème horaire (« Pluie forte » dès 4 mm/h, à côté d'un cumul de 5 mm sur 3 h)
+  return { h, st, R, ne, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: R >= .3 ? relP(g.i[kr], nivP(g, ks, st)) : g.i[kc], t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(...ks.map(k => g.g[k])),
     a: g.a ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null, rq: rk.length ? Math.max(...rk) : null, hu: g.h ? Math.round(moy(ks.map(k => g.h[k]))) : null, vg: !!g.vg && ks.some(k => g.vg[k] && (g.r[k] || 0) >= .1),
     pm: val7(g.pm, k0), z0: val7(g.z0, k0),
     nb: g.cl ? Math.round(moy(ks.map(k => g.cl[k] || 0))) : null }; };   // nuages bas (%), jours heure par heure (AROME) seulement : détail du créneau
@@ -1712,9 +1734,11 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
 // n = 3 demandé mais le jour n'est pas couvert en entier au pas de 3 h (mélange de modèles : 3 h jusqu'à ~144 h après le run, puis 6 h ; jour charnière
 // mêlant les deux) : on passe à 6 h, en regroupant les pas de 3 h par deux, sans inventer de valeur intermédiaire
 const tr3 = g => !g.dt || (g.hr.length >= 8 && g.dt.every(v => v === 3));
-const pasN = (d, n) => { const g = d.v; if (n < 6 && !tr3(g)) n = 6; const st = g.dt && g.dt.every(v => v != null) ? g.dt : pas7(g);
-  if (st[0] >= n) return g.hr.map((h, k) => grp7(g, [k], h, st[k]));
-  return Array.from({ length: 24 / n }, (_, j) => 1 + j * n).map(h => grp7(g, g.hr.map((x, k) => x >= h && x < h + n ? k : -1).filter(k => k >= 0), h, n)).filter(Boolean); };
+// pasK : les créneaux (pas ks du jour, heure h, durée st) ; pasN : les lignes. pasK sert aussi à l'intensité de la pluie du jour (jourS, lvJ)
+const pasK = (g, n) => { if (n < 6 && !tr3(g)) n = 6; const st = g.dt && g.dt.every(v => v != null) ? g.dt : pas7(g);
+  if (st[0] >= n) return g.hr.map((h, k) => ({ ks: [k], h, st: st[k] }));
+  return Array.from({ length: 24 / n }, (_, j) => 1 + j * n).map(h => ({ ks: g.hr.map((x, k) => x >= h && x < h + n ? k : -1).filter(k => k >= 0), h, st: n })).filter(o => o.ks.length); };
+const pasN = (d, n) => pasK(d.v, n).map(o => grp7(d.v, o.ks, o.h, o.st)).filter(Boolean);
 const mm7 = o => o.ne ? cu(o.cm) + NB + 'cm' : (o.R < 1 ? fr(r1(Math.max(.2, o.R))) : Math.round(o.R)) + NB + 'mm';
 const rq7 = o => o.rq != null && o.rq >= 20 && o.rq <= 80 ? Math.round(o.rq / 10) * 10 : null;   // risque montré seulement quand il est incertain
 const Fia7 = ({ d }) => { const f = FIA(d); return html`<small class="t7f"><i style=${`background:${f[0]}`}/>${f[1]}</small>`; };
