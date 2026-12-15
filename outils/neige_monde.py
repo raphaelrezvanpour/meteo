@@ -885,6 +885,7 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
         if not parts: manque += 1
         for i, f in enumerate(fins):
             if a < f: src_jour[i].update(S['nom'] for S, *_ in parts)
+        for S_, *_ in parts: S_['fin'] = max(S_.get('fin', b), b)   # dernière heure où la source a servi
         if parts:
             # mélange ICON-D2 / ICON-EU au bord du domaine d'ICON-D2 (sur la grille grossière : le fondu est large)
             if len(parts) == 2 and parts[0][0]['nom'] == 'icon-d2' and wD2 is not None:
@@ -909,7 +910,7 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
     o = dict(t0=f'{now:%Y-%m-%dT%HZ}', src=[], fond='FR_nf_fond.webp', fond_zoom='FR_nf_fond_zoom.webp', jours=[], paliers=[s[0] for s in NF_STOPS], fichiers=[])
     NOMS = {'icon-d2': 'DWD ICON-D2 2,2 km', 'icon-eu': 'DWD ICON-EU 6,5 km', 'ifs': 'ECMWF IFS 0,25°'}
     for S in SRC:
-        if any(S['nom'] in s for s in src_jour): o['src'].append(dict(nom=NOMS[S['nom']], run=f"{S['t']:%Y-%m-%dT%HZ}", jusqua=f"{min(S['t'] + dt.timedelta(hours=S['hmax']), fins[-1]):%Y-%m-%dT%HZ}"))
+        if any(S['nom'] in s for s in src_jour): o['src'].append(dict(nom=NOMS[S['nom']], run=f"{S['t']:%Y-%m-%dT%HZ}", jusqua=f"{S.get('fin', fins[-1]):%Y-%m-%dT%HZ}"))
     def sauve(img, nom, w, q, rgba=False):
         im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGBA' if rgba else 'RGB')
         if w != W: im = im.resize(fr_taille(w), Image.LANCZOS)

@@ -72,7 +72,7 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
    "avenir": {                             // neige fraîche prévue (couche « Neige à venir ») ; absent si le calcul a échoué (la page garde alors l'ancienne couche)
      "t0": "2026-12-15T11Z",               // début du cumul (heure du calcul)
      "src": [{"nom": "DWD ICON-D2 2,2 km", "run": "2026-12-15T09Z", "jusqua": "2026-12-17T09Z"},
-             {"nom": "DWD ICON-EU 6,5 km", "run": "2026-12-15T06Z", "jusqua": "…"},     // seulement là où ICON-D2 ne couvre pas (Pyrénées, Corse), jusqu'à +48 h
+             {"nom": "DWD ICON-EU 6,5 km", "run": "2026-12-15T06Z", "jusqua": "2026-12-17T09Z"},   // jusqua : dernière heure utilisée ; ICON-EU seulement là où ICON-D2 ne couvre pas (Pyrénées, Corse), jusqu'à +48 h
              {"nom": "ECMWF IFS 0,25°", "run": "2026-12-15T00Z", "jusqua": "2026-12-22T23Z"}],
      "fond": "FR_nf_fond.webp", "fond_zoom": "FR_nf_fond_zoom.webp",   // relief ombré sans neige (mêmes cadrage et tailles que FR_ep*)
      "jours": [{"jour": "2026-12-16",      // cumul depuis t0 jusqu'à la fin de ce jour (minuit, heure de Paris) ; 7 jours, J+1 … J+7
