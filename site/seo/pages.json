@@ -245,7 +245,7 @@
     [
      "Publicité et mesure d’audience",
      [
-      "Embellie n’affiche pas de publicité. Pour se faire connaître, il publie des annonces sur Facebook et Instagram, et mesure ses visites avec le traceur de Meta et Google Analytics : la page [Confidentialité et cookies](/confidentialite) explique ce qui est collecté et comment t’y opposer."
+      "Embellie est gratuit grâce à la publicité de Google (AdSense) sur embelliemeteo.com. Pour se faire connaître, il publie des annonces sur Facebook et Instagram, et mesure ses visites avec le traceur de Meta et Google Analytics : la page [Confidentialité et cookies](/confidentialite) explique ce qui est collecté et comment t’y opposer."
      ]
     ],
     [
@@ -380,7 +380,7 @@
    "titre": "Confidentialité et cookies | Embellie",
    "description": "Embellie n’a ni compte ni publicité : tes réglages restent sur ton appareil. Les deux mesures d’audience (Meta et Google Analytics) et comment t’y opposer.",
    "h1": "Confidentialité et cookies",
-   "intro": "Embellie n’a pas de compte ni d’inscription et n’affiche pas de publicité : tes villes et tes réglages restent sur ton appareil. Sur embelliemeteo.com seulement, deux outils mesurent les visites : le traceur de Meta (le « pixel » de Facebook et Instagram), pour les visites venues de nos publicités, que tu peux refuser à tout moment (il s’arrête aussitôt et ses cookies sont effacés), et Google Analytics, qui compte les visites et les pages vues pour améliorer le site. Cette page explique qui reçoit quelles données et pourquoi, combien de temps elles sont gardées, comment t’opposer à chacun de ces outils, ce qui est enregistré si tu actives les alertes, et quels sont tes droits. Embellie n’utilise aucun autre cookie ni outil de mesure d’audience.",
+   "intro": "Embellie n’a pas de compte ni d’inscription : tes villes et tes réglages restent sur ton appareil. Sur embelliemeteo.com, le site est financé par la publicité de Google (AdSense), avec ton accord demandé par un message de Google, et deux outils mesurent les visites : le traceur de Meta (le « pixel » de Facebook et Instagram), pour les visites venues de nos publicités, que tu peux refuser à tout moment (il s’arrête aussitôt et ses cookies sont effacés), et Google Analytics, qui compte les visites et les pages vues pour améliorer le site. Cette page explique qui reçoit quelles données et pourquoi, combien de temps elles sont gardées, comment t’opposer à chacun de ces outils, ce qui est enregistré si tu actives les alertes, et quels sont tes droits. Embellie n’utilise aucun autre cookie ni outil de mesure d’audience.",
    "image": "/og/confidentialite.png"
   }
  },
