@@ -1,7 +1,8 @@
 name: Vérification des prévisions
 # Compare chaque jour les prévisions d'Embellie (et celles des sites concurrents, branche releves-concurrents) aux mesures de 14 stations
 # Météo-France (outils/verif.py, stations : outils/verif_stations.json). Tout est gardé dans la branche « verification » (un seul commit,
-# remplacé à chaque passage) : prev/AAAA-MM-JJ.json (prévisions d'Embellie de chaque jour), mesures.json (relevés horaires des 14 stations)
+# remplacé à chaque passage) : prev/AAAA-MM-JJ.json (prévisions d'Embellie et des modèles bruts de chaque jour), mesures.json (relevés horaires
+# des 14 stations), collectes.json (heure de chaque collecte archivée)
 # et verif.json, que la page site/verification.html lit chez GitHub (raw.githubusercontent.com/…/verification/verif.json).
 # Aucune autre branche n'est modifiée : la publication du site (radar.yml, essai_site.sh, R2, GitHub Pages) n'est pas touchée.
 #  - 17 h 10 UTC (18 h 10 à Paris) : capture de ce que le site affiche (branche donnees-essai) pour les 7 jours suivants ;
@@ -53,13 +54,15 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p don && git fetch -q --depth 1 origin donnees-essai && git archive FETCH_HEAD previsions.json c | tar -x -C don
-          python outils/verif.py capture --donnees don --sortie V
+          # historique (sans le contenu des fichiers) : les modèles bruts de la même collecte sont lus tout de suite, avant la remise à zéro du dimanche
+          git clone -q --bare --filter=blob:none --single-branch -b historique "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" hist.git || true
+          python outils/verif.py capture --donnees don --sortie V --hist hist.git --ref historique
       - name: Mesures et calcul
         if: contains(steps.mode.outputs.mode, 'calcul') || steps.mode.outputs.mode == 'les deux'
         run: |
           R="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
           # historique complet de la branche historique, sans le contenu des fichiers (lus un par un) : heure de chaque collecte archivée
-          git clone -q --bare --filter=blob:none --single-branch -b historique "$R" hist.git
+          [ -d hist.git ] || git clone -q --bare --filter=blob:none --single-branch -b historique "$R" hist.git
           C=""; if git -C hist.git fetch -q --filter=blob:none origin +releves-concurrents:refs/heads/releves-concurrents 2>/dev/null; then C=releves-concurrents; else echo "pas encore de relevés des concurrents"; fi
           python outils/verif.py calcul --hist hist.git --ref historique --conc "$C" --sortie V
       - name: Garder (branche verification, un seul commit)
