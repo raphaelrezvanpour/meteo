@@ -222,6 +222,13 @@ def melange():
     jours = I.get('jours')
     if jours is None: log('7 jours indisponibles : partie IFS absente')
     montpre = P.get('montagne') or dict(ifs=None, sol={})
+    E = info.get('ens')
+    if E is not None and ob:   # fiabilité aux stations mesurées, archivée (branche historique, prev/) pour la comparer plus tard aux mesures et recaler le barème
+        try:
+            os.makedirs('archive', exist_ok=True); k = slice(nfixe, nfixe + len(ob))
+            np.savez_compressed(f"archive/fiab-{A['run'][:13].replace('-', '').replace('T', '')}.npz", ids=np.array(ob), dates=np.array(E['dates']),
+                                run_ens=str(E['run_ens']), run_gefs=str(E['run_gefs']), **{c: np.asarray(E[c], 'f4')[:, k].astype('f2') for c in ('f', 'pe', 'pa', 'st')})
+        except Exception as e: log('fiabilité : archive impossible :', repr(e)[:150])
     C.phase_fin(A['run'], A['NH'], V, CO, SO, la, lo, g0, GRr, GRc, OB, A['S'], types.SimpleNamespace(ok=A['ok']), A['mont'], jours, t0, info=info, montpre=montpre)
     if not os.path.exists(f'{C.OUT}/montagne.json') and os.path.exists('precedent/montagne.json'):
         shutil.copy2('precedent/montagne.json', f'{C.OUT}/montagne.json'); log('montagne : page du passage précédent gardée')
