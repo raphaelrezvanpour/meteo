@@ -1,0 +1,110 @@
+==== DWD v1 : paramètres
+icon-d2 131 params ; neige/limite : ['CLAT/', 'FRESHSNW/', 'FRZ_RAIN/', 'HSURF/', 'HZEROCL/', 'H_SNOW/', 'RAIN_CON/', 'RAIN_GSP/', 'RHO_SNOW/', 'SNOWC/', 'SNOWLMT/', 'SNOW_CON/', 'SNOW_GSP/', 'TOT_PREC/', 'T_2M/', 'T_SNOW/', 'W_SNOW/']
+   TOT_PREC/ runs ['2026-12-15T12%3A00/', '2026-12-15T15%3A00/', '2026-12-15T18%3A00/', '2026-12-15T21%3A00/'] dernier 2026-12-15T21%3A00/ 193 échéances ['PT000H00M.grib2', 'PT000H15M.grib2'] ['PT047H45M.grib2', 'PT048H00M.grib2']
+     poids PT048H00M.grib2 (200, '489257')
+     run 2026-12-15T12%3A00/ max PT048H00M.grib2 193
+     run 2026-12-15T15%3A00/ max PT048H00M.grib2 193
+     run 2026-12-15T18%3A00/ max PT048H00M.grib2 193
+     run 2026-12-15T21%3A00/ max PT048H00M.grib2 193
+   SNOWLMT/ runs ['2026-12-15T12%3A00/', '2026-12-15T15%3A00/', '2026-12-15T18%3A00/', '2026-12-15T21%3A00/'] dernier 2026-12-15T21%3A00/ 193 échéances ['PT000H00M.grib2', 'PT000H15M.grib2'] ['PT047H45M.grib2', 'PT048H00M.grib2']
+     poids PT048H00M.grib2 (200, '708927')
+     run 2026-12-15T12%3A00/ max PT048H00M.grib2 193
+     run 2026-12-15T15%3A00/ max PT048H00M.grib2 193
+     run 2026-12-15T18%3A00/ max PT048H00M.grib2 193
+     run 2026-12-15T21%3A00/ max PT048H00M.grib2 193
+   HZEROCL/ runs ['2026-12-15T12%3A00/', '2026-12-15T15%3A00/', '2026-12-15T18%3A00/', '2026-12-15T21%3A00/'] dernier 2026-12-15T21%3A00/ 193 échéances ['PT000H00M.grib2', 'PT000H15M.grib2'] ['PT047H45M.grib2', 'PT048H00M.grib2']
+     poids PT048H00M.grib2 (200, '723137')
+     run 2026-12-15T12%3A00/ max PT048H00M.grib2 193
+     run 2026-12-15T15%3A00/ max PT048H00M.grib2 193
+     run 2026-12-15T18%3A00/ max PT048H00M.grib2 193
+     run 2026-12-15T21%3A00/ max PT048H00M.grib2 193
+icon-eu 97 params ; neige/limite : ['CLAT/', 'HSURF/', 'HZEROCL/', 'H_SNOW/', 'RAIN_CON/', 'RAIN_GSP/', 'RHO_SNOW/', 'SNOWLMT/', 'SNOW_CON/', 'SNOW_GSP/', 'TOT_PREC/', 'T_2M/', 'T_SNOW/', 'W_SNOW/']
+   TOT_PREC/ runs ['2026-12-15T09%3A00/', '2026-12-15T12%3A00/', '2026-12-15T15%3A00/', '2026-12-15T18%3A00/'] dernier 2026-12-15T18%3A00/ 93 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT117H00M.grib2', 'PT120H00M.grib2']
+     poids PT120H00M.grib2 (200, '768631')
+     run 2026-12-15T09%3A00/ max PT051H00M.grib2 52
+     run 2026-12-15T12%3A00/ max PT120H00M.grib2 93
+     run 2026-12-15T15%3A00/ max PT051H00M.grib2 52
+     run 2026-12-15T18%3A00/ max PT120H00M.grib2 93
+   SNOWLMT/ runs ['2026-12-15T09%3A00/', '2026-12-15T12%3A00/', '2026-12-15T15%3A00/', '2026-12-15T18%3A00/'] dernier 2026-12-15T18%3A00/ 93 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT117H00M.grib2', 'PT120H00M.grib2']
+     poids PT120H00M.grib2 (200, '852602')
+     run 2026-12-15T09%3A00/ max PT051H00M.grib2 52
+     run 2026-12-15T12%3A00/ max PT120H00M.grib2 93
+     run 2026-12-15T15%3A00/ max PT051H00M.grib2 52
+     run 2026-12-15T18%3A00/ max PT120H00M.grib2 93
+   HZEROCL/ runs ['2026-12-15T09%3A00/', '2026-12-15T12%3A00/', '2026-12-15T15%3A00/', '2026-12-15T18%3A00/'] dernier 2026-12-15T18%3A00/ 93 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT117H00M.grib2', 'PT120H00M.grib2']
+     poids PT120H00M.grib2 (200, '926527')
+     run 2026-12-15T09%3A00/ max PT051H00M.grib2 52
+     run 2026-12-15T12%3A00/ max PT120H00M.grib2 93
+     run 2026-12-15T15%3A00/ max PT051H00M.grib2 52
+     run 2026-12-15T18%3A00/ max PT120H00M.grib2 93
+icon 104 params ; neige/limite : ['CLAT/', 'FRESHSNW/', 'HSNOW_MAX/', 'HSURF/', 'HZEROCL/', 'H_SNOW/', 'RAIN_CON/', 'RAIN_GSP/', 'RHO_SNOW/', 'SNOW_CON/', 'SNOW_GSP/', 'TOT_PREC/', 'T_2M/', 'T_SNOW/', 'W_SNOW/']
+   TOT_PREC/ runs ['2026-12-15T00%3A00/', '2026-12-15T06%3A00/', '2026-12-15T12%3A00/', '2026-12-15T18%3A00/'] dernier 2026-12-15T18%3A00/ 93 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT117H00M.grib2', 'PT120H00M.grib2']
+     poids PT120H00M.grib2 (200, '3171305')
+     run 2026-12-15T00%3A00/ max PT180H00M.grib2 113
+     run 2026-12-15T06%3A00/ max PT120H00M.grib2 93
+     run 2026-12-15T12%3A00/ max PT180H00M.grib2 113
+     run 2026-12-15T18%3A00/ max PT120H00M.grib2 93
+   HZEROCL/ runs ['2026-12-15T00%3A00/', '2026-12-15T06%3A00/', '2026-12-15T12%3A00/', '2026-12-15T18%3A00/'] dernier 2026-12-15T18%3A00/ 93 échéances ['PT000H00M.grib2', 'PT001H00M.grib2'] ['PT117H00M.grib2', 'PT120H00M.grib2']
+     poids PT120H00M.grib2 (200, '3459045')
+     run 2026-12-15T00%3A00/ max PT180H00M.grib2 113
+     run 2026-12-15T06%3A00/ max PT120H00M.grib2 93
+     run 2026-12-15T12%3A00/ max PT180H00M.grib2 113
+     run 2026-12-15T18%3A00/ max PT120H00M.grib2 93
+==== DWD ancienne arborescence ICON-EU (grille régulière)
+00 tot_snow 0 [] []
+00 tot_prec 0 [] []
+00 snowlmt 0 [] []
+00 hzerocl 0 [] []
+06 tot_snow 0 [] []
+06 tot_prec 0 [] []
+06 snowlmt 0 [] []
+06 hzerocl 0 [] []
+12 tot_snow 0 [] []
+12 tot_prec 0 [] []
+12 snowlmt 0 [] []
+12 hzerocl 0 [] []
+==== DWD ancienne arborescence ICON-D2
+tot_snow 0 [] []
+tot_prec 0 [] []
+snowlmt 0 [] []
+hzerocl 0 [] []
+==== ECMWF IFS données ouvertes
+run 2026-12-15 12:00:00+00:00
+24 h sfc : [('100u', 631914), ('100v', 758412), ('10fg', 639690), ('10u', 734296), ('10v', 726268), ('2d', 337172), ('2t', 318638), ('asn', 140928), ('cp', 284858), ('ewss', 350242), ('hcc', 381448), ('lcc', 507044), ('lsm', 187781), ('mcc', 395404), ('mn2t3', 316544), ('msl', 510411), ('mucape', 285001), ('mx2t3', 305434), ('nsss', 338311), ('ptype', 958422), ('ro', 87923), ('rsn', 345368), ('sd', 100638), ('sf', 423479), ('sithick', 184749), ('skt', 330647), ('sp', 540209), ('ssr', 498698), ('ssrd', 505138), ('str', 551422), ('strd', 547066), ('sve', 566277), ('svn', 536686), ('tcc', 464349), ('tciw', 395472), ('tclw', 704933), ('tcrw', 262617), ('tcw', 357499), ('tcwv', 350311), ('tp', 297862), ('tprate', 333380), ('ttr', 477926), ('zos', 436229)]
+   pl : ['d', 'gh', 'q', 'r', 't', 'u', 'v', 'vo', 'w', 'z'] ['10', '100', '1000', '150', '200', '250', '300', '400', '50', '500', '600', '700', '850', '925']
+   pl t lengths [('700', 303917), ('100', 298804), ('10', 216954), ('400', 267904)]
+144 h sfc : [('100u', 761992), ('100v', 762798), ('10fg3', 635761), ('10u', 738918), ('10v', 730743), ('2d', 338782), ('2t', 323758), ('asn', 145212), ('cp', 504729), ('ewss', 363958), ('hcc', 360000), ('lcc', 508424), ('lsm', 187781), ('mcc', 389045), ('mn2t3', 321461), ('msl', 526068), ('mucape', 289207), ('mx2t3', 309805), ('nsss', 345491), ('ptype', 993294), ('ro', 133666), ('rsn', 344580), ('sd', 103067), ('sf', 487839), ('sithick', 184794), ('skt', 334866), ('sp', 545844), ('ssr', 479621), ('ssrd', 475955), ('str', 540707), ('strd', 415165), ('sve', 568061), ('svn', 609591), ('tcc', 473208), ('tciw', 380845), ('tclw', 700816), ('tcrw', 274519), ('tcw', 360395), ('tcwv', 352950), ('tp', 519238), ('tprate', 344823), ('ttr', 453019), ('zos', 438954)]
+   pl : ['d', 'gh', 'q', 'r', 't', 'u', 'v', 'vo', 'w', 'z'] ['10', '100', '1000', '150', '200', '250', '300', '400', '50', '500', '600', '700', '850', '925']
+   pl t lengths [('600', 280519), ('10', 216289), ('700', 300918), ('150', 267484)]
+150 h sfc : [('100u', 763625), ('100v', 765803), ('10fg', 631084), ('10u', 739179), ('10v', 732240), ('2d', 339631), ('2t', 325494), ('asn', 145320), ('cp', 510838), ('ewss', 368355), ('hcc', 355445), ('lcc', 507204), ('lsm', 187781), ('mcc', 383275), ('mn2t6', 322983), ('msl', 526932), ('mucape', 289514), ('mx2t6', 307668), ('nsss', 349956), ('ptype', 996630), ('ro', 135490), ('rsn', 344615), ('sd', 103146), ('sf', 492134), ('sithick', 185064), ('skt', 332850), ('sp', 544647), ('ssr', 483395), ('ssrd', 479349), ('str', 546043), ('strd', 420115), ('sve', 568405), ('svn', 609573), ('tcc', 469402), ('tciw', 379514), ('tclw', 693987), ('tcrw', 271551), ('tcw', 360814), ('tcwv', 353549), ('tp', 525078), ('tprate', 269457), ('ttr', 457836), ('zos', 439146)]
+   pl : ['d', 'gh', 'q', 'r', 't', 'u', 'v', 'vo', 'w', 'z'] ['10', '100', '1000', '150', '200', '250', '300', '400', '50', '500', '600', '700', '850', '925']
+   pl t lengths [('400', 265103), ('50', 290979), ('850', 263164), ('600', 282912)]
+240 h sfc : [('100u', 761890), ('100v', 639325), ('10fg', 631595), ('10u', 737684), ('10v', 732388), ('2d', 338873), ('2t', 321535), ('asn', 146298), ('cp', 480301), ('ewss', 335032), ('hcc', 367386), ('lcc', 507002), ('lsm', 187781), ('mcc', 386706), ('mn2t6', 318776), ('msl', 515403), ('mucape', 291196), ('mx2t6', 301576), ('nsss', 405153), ('ptype', 975158), ('ro', 127542), ('rsn', 343829), ('sd', 102920), ('sf', 473192), ('sithick', 185877), ('skt', 331803), ('sp', 540407), ('ssr', 431596), ('ssrd', 423544), ('str', 488036), ('strd', 366343), ('sve', 568077), ('svn', 609523), ('tcc', 469986), ('tciw', 388732), ('tclw', 598464), ('tcrw', 336083), ('tcw', 360557), ('tcwv', 353124), ('tp', 587868), ('tprate', 270325), ('ttr', 402451), ('zos', 438723)]
+   pl : ['d', 'gh', 'q', 'r', 't', 'u', 'v', 'vo', 'w', 'z'] ['10', '100', '1000', '150', '200', '250', '300', '400', '50', '500', '600', '700', '850', '925']
+   pl t lengths [('10', 228181), ('400', 267817), ('100', 294080), ('925', 265522)]
+==== GFS (AWS)
+run 2026-12-15 12:25:59.171286+00:00
+577:413438388:d=2026121512:WEASD:surface:192 hour fcst:
+578:413983208:d=2026121512:SNOD:surface:192 hour fcst:
+591:423127242:d=2026121512:CPOFP:surface:192 hour fcst:
+596:426462173:d=2026121512:APCP:surface:186-192 hour acc fcst:
+597:426824987:d=2026121512:APCP:surface:0-8 day acc fcst:
+601:428813250:d=2026121512:CSNOW:surface:192 hour fcst:
+604:428854585:d=2026121512:CRAIN:surface:192 hour fcst:
+605:428963084:d=2026121512:CSNOW:surface:186-192 hour ave fcst:
+608:428996366:d=2026121512:CRAIN:surface:186-192 hour ave fcst:
+700:507559641:d=2026121512:HGT:0C isotherm:192 hour fcst:
+==== Météo-France ARPEGE / AROME (data.gouv)
+https://files.data.gouv.fr/meteofrance-pnt/pnt/ 200 <!DOCTYPE html><html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>pnt/</title>
+</head>
+<body>
+<h1>Index of /pnt/</h1>
+<hr>
+<table id="list">
+<thead><tr>
+<th style="text-align: left; width:55%">Filename
+                            </th>
+<th style="text-align: lef
