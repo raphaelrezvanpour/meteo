@@ -43,12 +43,13 @@
   const nomInc = g => g.nom || (g.pays ? `Feu ${/^(Afghanistan|Angola|Argentine|Australie|Autriche|Algérie|Arabie|Arménie|Albanie|Allemagne|Inde|Indonésie|Irak|Iran|Italie|Espagne|Estonie|Éthiopie|Érythrée|Ouganda|Ouzbékistan|Ukraine|Égypte|Irlande|Islande|Israël|Haïti)/.test(g.pays) ? 'en ' : /^(États-Unis|Pays-Bas|Philippines|Émirats)/.test(g.pays) ? 'aux ' : /^(Bénin|Brésil|Burkina|Burundi|Cameroun|Canada|Chili|Congo|Gabon|Ghana|Guatemala|Honduras|Japon|Kenya|Laos|Liban|Libéria|Malawi|Mali|Maroc|Mexique|Mozambique|Myanmar|Népal|Niger|Nigeria|Pakistan|Panama|Paraguay|Pérou|Portugal|Rwanda|Sénégal|Soudan|Tchad|Togo|Venezuela|Vietnam|Zimbabwe|Botswana|Cambodge|Kazakhstan|Bangladesh|Sri)/.test(g.pays) ? 'au ' : 'en '}${g.pays}` : 'Feu sans nom');
 
   // ---------- la carte (canevas) : fond vectoriel, danger par département, points chauds colorés selon l'âge, taille selon la puissance
-  function Carte({ fond, P, D, dt, cible, inc, sel, onSel, rep, ville, ages, onVue, H, dg, cercle, nomsDep }) {
+  function Carte({ fond, P, D, dt, cible, inc, sel, onSel, rep, ville, ages, onVue, H, dg, cercle, nomsDep, sombre, zm }) {
     const cv = useRef(null), s = useRef({ cx: 2.5, cy: MY(46.5), z: 40, ok: false }), raf = useRef(0), an = useRef(null), ptr = useRef(new Map()), mv = useRef(0), props = useRef({});
-    props.current = { fond, P, D, dt, inc, sel, rep, ville, ages, dg, cercle, nomsDep };
+    props.current = { fond, P, D, dt, inc, sel, rep, ville, ages, dg, cercle, nomsDep, sombre };
     const zMin = () => { const c = cv.current; return c ? Math.max(1, c.clientWidth / 350) : 1; };
-    const fit = (b, mg = .9) => { const c = cv.current; if (!c || !c.clientWidth) return null; const W = c.clientWidth, Hh = c.clientHeight, y0 = MY(b[1]), y1 = MY(b[3]);
-      return { cx: (b[0] + b[2]) / 2, cy: (y0 + y1) / 2, z: Math.max(zMin(), Math.min(W / (b[2] - b[0]), Hh / (y1 - y0)) * mg) }; };
+    // ins = [haut, droite, bas, gauche] en px : zone de la carte cachée par le texte ou la feuille posés dessus ; la boîte est centrée dans ce qui reste
+    const fit = (b, mg = .9, ins) => { const c = cv.current; if (!c || !c.clientWidth) return null; const [t, r, bm, l] = ins || [0, 0, 0, 0], W = Math.max(120, c.clientWidth - l - r), Hh = Math.max(120, c.clientHeight - t - bm), y0 = MY(b[1]), y1 = MY(b[3]);
+      const z = Math.max(zMin(), Math.min(W / (b[2] - b[0]), Hh / (y1 - y0)) * mg); return { cx: (b[0] + b[2]) / 2 - (l - r) / 2 / z, cy: (y0 + y1) / 2 + (t - bm) / 2 / z, z }; };
     const pose = () => { if (!raf.current) raf.current = requestAnimationFrame(dessine); };
     const borne = () => { const v = s.current, c = cv.current; if (!c) return; v.z = Math.max(zMin(), Math.min(1400, v.z)); v.cy = Math.max(MY(-62), Math.min(MY(80), v.cy)); v.cx = Math.max(-200, Math.min(200, v.cx)); };
     const vers = (t, ms = 650) => { if (!t) return; const a = { cx: s.current.cx, cy: s.current.cy, z: s.current.z }, t0 = performance.now(); an.current = { a, t, t0, ms }; pose(); };
@@ -63,12 +64,12 @@
       const geoT = () => g.setTransform(dpr * v.z, 0, 0, -dpr * v.z, dpr * (W / 2 - v.cx * v.z), dpr * (Hh / 2 + v.cy * v.z));
       if (p.fond) { g.save(); geoT(); g.fillStyle = '#1A2A3E'; for (const q of p.fond) g.fill(q, 'evenodd'); g.restore(); }
       // danger d'incendie par département (couleurs des classes EFFIS)
-      if (p.dg) { g.save(); geoT(); g.globalAlpha = .82; for (const d of p.dg) { g.fillStyle = d.c; g.fill(d.p, 'evenodd'); } g.globalAlpha = 1;
+      if (p.dg) { g.save(); geoT(); g.globalAlpha = p.sombre ? .4 : .82; for (const d of p.dg) { g.fillStyle = d.c; g.fill(d.p, 'evenodd'); } g.globalAlpha = 1;
         g.strokeStyle = 'rgba(10,21,36,.55)'; g.lineWidth = .9 / v.z; for (const d of p.dg) g.stroke(d.p); g.restore(); }
       if (p.fond) { g.save(); geoT(); g.strokeStyle = p.dg ? 'rgba(10,21,36,.9)' : '#3A4E69'; g.lineWidth = (p.dg ? 1.4 : .7) / v.z; for (const q of p.fond) g.stroke(q); g.restore(); }
       // noms des départements (repères), seulement assez près
       if (p.rep && p.nomsDep && v.z > 170) { g.font = '600 11px Geist, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        for (const d of p.nomsDep) { const x = X(d.lo), y = Y(d.la); if (x < 0 || x > W || y < 0 || y > Hh) continue; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.7)'; g.strokeText(d.nom, x, y); g.fillStyle = '#13224A'; g.fillText(d.nom, x, y); }
+        for (const d of p.nomsDep) { const x = X(d.lo), y = Y(d.la); if (x < 0 || x > W || y < 0 || y > Hh) continue; g.lineWidth = 3; g.strokeStyle = p.sombre ? 'rgba(8,16,30,.85)' : 'rgba(255,255,255,.7)'; g.strokeText(d.nom, x, y); g.fillStyle = p.sombre ? '#E6ECF5' : '#13224A'; g.fillText(d.nom, x, y); }
         g.textAlign = 'start'; }
       // cercle autour du lieu (Mercator conforme : rayon en pixels = km / (111 cos φ) × zoom)
       if (p.ville && p.cercle) { const x = X(p.ville.lo), y = Y(p.ville.la), r = p.cercle / (111.32 * Math.cos(p.ville.la * Math.PI / 180)) * v.z;
@@ -95,8 +96,8 @@
       clearTimeout(mv.current); mv.current = setTimeout(() => onVue && onVue({ z: v.z, b: [lo0, la0, lo1, la1] }), 180);
     }
     useEffect(() => { pose(); });
-    useEffect(() => { const c = cv.current; if (!c) return; const ro = new ResizeObserver(() => { if (!s.current.ok && cible) { const t = fit(cible.b, cible.mg); if (t) { Object.assign(s.current, t); s.current.ok = true; } } borne(); pose(); }); ro.observe(c); return () => ro.disconnect(); }, []);
-    useEffect(() => { if (!cible || !s.current.ok) return; if (cible.b) vers(fit(cible.b, cible.mg)); }, [cible && cible.k]);
+    useEffect(() => { const c = cv.current; if (!c) return; const ro = new ResizeObserver(() => { if (!s.current.ok && cible) { const t = fit(cible.b, cible.mg, cible.ins); if (t) { Object.assign(s.current, t); s.current.ok = true; } } borne(); pose(); }); ro.observe(c); return () => ro.disconnect(); }, []);
+    useEffect(() => { if (!cible || !s.current.ok) return; if (cible.b) vers(fit(cible.b, cible.mg, cible.ins)); }, [cible && cible.k]);
     useEffect(() => { const c = cv.current; if (!c) return; const w = e => { e.preventDefault(); const r = c.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, v = s.current, f = Math.exp(-e.deltaY * .0016);
       const lo = v.cx + (mx - r.width / 2) / v.z, y = v.cy - (my - r.height / 2) / v.z; an.current = null; v.z *= f; borne(); v.cx = lo - (mx - r.width / 2) / v.z; v.cy = y + (my - r.height / 2) / v.z; borne(); pose(); };
       c.addEventListener('wheel', w, { passive: false }); return () => c.removeEventListener('wheel', w); }, []);
@@ -111,7 +112,7 @@
       let best = null, bd = 24; (props.current.inc || []).forEach(q => { const d = Math.hypot(X(q.lo) - mx, Y(q.la) - my); if (d < bd) { bd = d; best = q; } }); if (best) onSel(best); };
     const zoom = f => { const v = s.current; vers({ cx: v.cx, cy: v.cy, z: Math.max(zMin(), Math.min(1400, v.z * f)) }, 300); };
     return html`<div class="fx1-cv" style=${`height:${H}px`}><canvas ref=${cv} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} aria-label="Carte du danger d’incendie et des points chauds repérés par satellite : faites glisser pour vous déplacer, molette ou deux doigts pour zoomer"></canvas>
-      <div class="fx1-zm"><button type="button" aria-label="Zoomer" onClick=${() => zoom(1.8)}>+</button><button type="button" aria-label="Dézoomer" onClick=${() => zoom(1 / 1.8)}>−</button></div></div>`;
+      <div class="fx1-zm" style=${zm || ''}><button type="button" aria-label="Zoomer" onClick=${() => zoom(1.8)}>+</button><button type="button" aria-label="Dézoomer" onClick=${() => zoom(1 / 1.8)}>−</button></div></div>`;
   }
 
   // petit graphique : surfaces brûlées cumulées depuis janvier (année en cours, moyenne, plus faible à plus forte année)
@@ -195,9 +196,34 @@
 .fx2-lgd{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:#5B6680}.fx2-lgd span{display:inline-flex;align-items:center;gap:5px}.fx2-lgd i{display:block;width:12px;height:12px;border-radius:3px}
 .fx2-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#FFF4D6;color:#6B4C00;font-size:11px;font-weight:700;vertical-align:2px}
 .fx2-mo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.fx2-mo b{display:block;font:700 22px/1.15 Geist,system-ui,sans-serif}.fx2-mo span{display:block;font-size:12px;color:#5B6680}
-.fx1-m .fx2-reg{grid-template-columns:1fr;gap:12px}.fx1-m .fx2-mapr{margin:0 -14px;border-radius:0}.fx1-m .fx2-inv{grid-template-columns:1fr;padding:18px 16px;margin:0 -2px}.fx1-m .fx2-h2{font-size:20px}.fx1-m .fx2-mo{grid-template-columns:1fr 1fr}`;
+.fx1-m .fx2-reg{grid-template-columns:1fr;gap:12px}.fx1-m .fx2-mapr{margin:0 -14px;border-radius:0}.fx1-m .fx2-inv{grid-template-columns:1fr;padding:18px 16px;margin:0 -2px}.fx1-m .fx2-h2{font-size:20px}.fx1-m .fx2-mo{grid-template-columns:1fr 1fr}
+.fx4-h{position:relative;overflow:hidden;background:#0A1524;color:#fff}.fx4-h .fx1-cv{position:relative}
+.fx4-gr{position:absolute;left:0;right:0;top:0;height:300px;background:linear-gradient(180deg,rgba(8,16,33,.94) 0%,rgba(8,16,33,.8) 38%,rgba(8,16,33,.35) 72%,rgba(8,16,33,0));pointer-events:none;z-index:1}
+.fx4-top{position:absolute;z-index:2;display:flex;flex-direction:column;gap:12px;align-items:flex-start;pointer-events:none}.fx4-top *{pointer-events:auto}
+.fx4-ti h1{margin:0;color:#fff;font:700 40px/1.05 Geist,system-ui,sans-serif;letter-spacing:-.02em}.fx4-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
+.fx4-vd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.fx4-vd b{font-size:20px;color:#fff;letter-spacing:-.01em;line-height:1.28;font-weight:650;text-shadow:0 1px 8px rgba(0,0,0,.45)}
+.fx4-pl{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:13.5px;background:rgba(10,20,40,.74);color:#fff;border:1px solid rgba(255,255,255,.22);font-weight:500;line-height:1.3}.fx4-pl i{display:block;width:9px;height:9px;border-radius:50%;flex:none}
+.fx4-ou{position:absolute;z-index:2}
+.fx4-pu{display:flex;gap:8px;flex-wrap:nowrap}.fx4-pu button{flex:none;display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.fx4-pu button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}
+.fx4-lg{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12px;line-height:1.4}.fx4-lgc{display:inline-flex;border-radius:3px;overflow:hidden}.fx4-lgc i{display:block;width:13px;height:8px}
+.fx4-lga{display:inline-flex;align-items:center;gap:4px;margin-left:6px}.fx4-lga i{display:block;width:8px;height:8px;border-radius:50%}
+.fx4-d .fx4-top{left:max(28px,calc((100vw - 1320px)/2 + 22px));top:26px;right:470px}
+.fx4-d .fx4-ou{right:450px;top:18px}
+.fx4-d .fx4-sb{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:10px max(22px,calc((100vw - 1320px)/2 + 22px));padding-right:440px;background:linear-gradient(0deg,rgba(8,16,30,.9),rgba(8,16,30,.6));color:#C8D2E2}
+.fx4-d .fx4-pn{position:absolute;right:max(16px,calc((100vw - 1320px)/2 + 16px));top:18px;bottom:18px;width:400px;z-index:3;background:#fff;color:#13224A;border-radius:16px;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.fx4-pn .fx2-c{border:0;border-radius:0}.fx4-pn .fx2-c+.fx2-c{border-top:1px solid #EEEAE2}.fx4-pn .fx2-inv{margin:0;border-radius:16px;display:flex;flex-direction:column;gap:18px;padding:24px}.fx4-d .fx4-pn.fx4-pc{bottom:auto;background:transparent;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.fx4-m .fx4-top{left:16px;right:16px;top:16px;gap:10px}.fx4-m .fx4-ti h1{font-size:30px}.fx4-m .fx4-ti p{font-size:12.5px;margin-top:3px}.fx4-m .fx4-vd b{font-size:18px;width:100%}
+.fx4-m .fx4-gr{height:250px}.fx4-m .fx4-ou{right:12px;top:auto;bottom:86px}
+.fx4-m .fx4-bas{position:absolute;left:0;right:0;bottom:34px;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.fx4-m .fx4-bas::-webkit-scrollbar{display:none}.fx4-m .fx4-pu button{height:40px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.fx4-sh{position:relative;z-index:3;margin-top:-24px;background:#fff;color:#13224A;border-radius:18px 18px 0 0;box-shadow:0 -6px 18px rgba(0,0,0,.25);padding-bottom:6px}
+.fx4-sh::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#D5D0C6;margin:8px auto 0}
+.fx4-sh .fx4-lg{padding:8px 16px 0;color:#5B6680;font-size:11.5px}.fx4-sh .fx2-c{border:0;border-radius:0;padding:14px 16px}.fx4-sh .fx2-c+.fx2-c{border-top:1px solid #EEEAE2}.fx4-sh .fx2-inv{margin:12px 14px 6px}
+.fx4-d .fx4-sb .fx4-lg{color:#C8D2E2;margin-left:auto;flex:1 1 320px;justify-content:flex-end;min-width:0}`;
   const css2 = () => { if (document.getElementById('fx2-css')) return; const st = document.createElement('style'); st.id = 'fx2-css'; st.textContent = CSS2; document.head.appendChild(st); };
   const ICO_LOC = html`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`;
+  const ICO_PIN = html`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`;
+  const ICO_MONDE = html`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg>`;
   const ICO_Q = html`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#AEBBD0" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>`;
   let CACHE = null, DEPS = null;
 
@@ -205,7 +231,7 @@
     const mob = useMob(), [J0, setJ] = useState(null), [err, setErr] = useState(false), [Pm, setPm] = useState(null), [geo, setGeo] = useState(null), [fond, setFond] = useState(null), [ZD, setZD] = useState(null), [dep, setDep] = useState(DEPS);
     const [lieu, setLieu] = useState(() => (E.ville && E.ville()) || null), [jour, setJour] = useState(0), [selR, setSelR] = useState(null), [selF, setSelF] = useState(null), [cibleR, setCibleR] = useState(null), [cibleF, setCibleF] = useState(null);
     const [rep, setRep0] = useState(() => { try { return localStorage.getItem('emb-feux-reperes') !== '0'; } catch (e) { return true; } }), setRep = v => { setRep0(v); try { localStorage.setItem('emb-feux-reperes', v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
-    const [cDanger, setCDanger] = useState(true), [cPts, setCPts] = useState(true), [ages, setAges] = useState([true, true, true, true]), [D, setD] = useState([]), [al, setAl] = useState(false), [q, setQ] = useState(''), [C, setC] = useState(null), [geoMsg, setGeoMsg] = useState('');
+    const [cDanger, setCDanger] = useState(true), [cPts, setCPts] = useState(true), [ages, setAges] = useState([true, true, true, true]), [D, setD] = useState([]), [al, setAl] = useState(false), [q, setQ] = useState(''), [C, setC] = useState(null), [geoMsg, setGeoMsg] = useState(''), [vH, setVH] = useState('v');
     const cases = useRef(new Map()), refR = useRef(null), refF = useRef(null);
     const v = J0 && J0.maj ? '?v=' + J0.maj.replace(/\D/g, '') : '', get = f => fetch(E.img('feux', f) + v, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); });
     useEffect(() => { css(); css2(); const t0 = document.title; document.title = 'Feux de forêt · Embellie'; E.charge('feux').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; }; }, []);
@@ -252,11 +278,13 @@
       else t = k1 === 1 ? `Danger ${cl(n0).nom} aujourd’hui, puis ${cl(nivL[1]).nom} dès demain` : `Danger ${cl(n0).nom} jusqu’à ${jourL(dates[k1 - 1], k1 - 1)}, puis ${cl(nivL[k1]).nom}`;
       return t + (sec ? `${NB}: ${sec}.` : '.'); })();
     // près de chez toi : incidents et points chauds à moins de 50 km
+    // haut immersif : marges de la carte cachées par le texte (en haut) et la feuille ou le panneau (en bas / à droite)
+    const INS = mob ? [214, 14, 92, 14] : [150, 440, 60, 40];
     const R50 = 50, incP = lieu ? INC.map(x => ({ ...x, d: dist(lieu.la, lieu.lo, x.la, x.lo) })).filter(x => x.d < R50 + 10).sort((a, b) => a.d - b.d) : [];
     const ptsP = lieu ? P.map(p => ({ p, d: dist(lieu.la, lieu.lo, p[0], p[1]) })).filter(x => x.d < R50 && !incP.some(i => dist(i.la, i.lo, x.p[0], x.p[1]) < 8)).sort((a, b) => a.d - b.d) : [];
     const ptsLoin = lieu && !incP.length && !ptsP.length ? P.reduce((b, p) => { const d = dist(lieu.la, lieu.lo, p[0], p[1]); return !b || d < b.d ? { p, d } : b; }, null) : null;
     const boiteR = lieu ? [lieu.lo - .78 / Math.cos(lieu.la * Math.PI / 180), lieu.la - .62, lieu.lo + .78 / Math.cos(lieu.la * Math.PI / 180), lieu.la + .62] : null;
-    const zoomInc = (q2, set, setC2, ref) => { set(q2); const r = Math.max(.16, Math.sqrt(q2.km2 || 1) / 111 * 2.4 + .06); setC2({ k: Date.now(), b: [q2.lo - r / Math.cos(q2.la * Math.PI / 180), q2.la - r, q2.lo + r / Math.cos(q2.la * Math.PI / 180), q2.la + r], mg: .75 });
+    const zoomInc = (q2, set, setC2, ref) => { set(q2); const r = Math.max(.16, Math.sqrt(q2.km2 || 1) / 111 * 2.4 + .06); setC2({ k: Date.now(), b: [q2.lo - r / Math.cos(q2.la * Math.PI / 180), q2.la - r, q2.lo + r / Math.cos(q2.la * Math.PI / 180), q2.la + r], mg: .75, ins: ref === refR ? INS : undefined });
       if (mob && ref.current) ref.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     const ages0 = html`<div class="fx1-lg">${AGES.map(a => html`<span><i style=${`background:${a[1]}`}></i>${a[2]}</span>`)}<span>taille : puissance</span></div>`;
     const togRep = html`<div class="fx1-ou"><button type="button" class="fx1-tg" aria-pressed=${rep} onClick=${() => setRep(!rep)}>${ICO_REP}Repères</button></div>`;
@@ -307,7 +335,6 @@
         : incP.length || ptsP.length ? html`<ul class="fx1-li">${incP.map(x => ligneInc(x, y => zoomInc(y, setSelR, setCibleR, refR)))}${ptsP.slice(0, 4).map(x => { const m = x.p[3] + dt; return html`<li><button type="button" style="cursor:default"><i style=${`background:${AGES[ageI(m)][1]}`}></i><span><b>Point chaud isolé</b><small>${Math.round(x.d)}${NB}km ${dirV(lieu.la, lieu.lo, x.p[0], x.p[1])}</small></span><span class="r"><b>${ent(x.p[2])}${NB}MW</b><small>vu ${ilya(m)}</small></span></button></li>`; })}</ul>`
         : html`<p class="fx1-mu" style="font-size:14px;color:#13224A">Aucun point chaud repéré par satellite à moins de ${R50}${NB}km de ${lieu.nom} ces dernières 24${NB}h.</p>${ptsLoin && html`<p class="fx1-mu" style="margin-top:6px">Le plus proche : à ${ent(ptsLoin.d)}${NB}km ${dirV(lieu.la, lieu.lo, ptsLoin.p[0], ptsLoin.p[1])}, vu ${ilya(ptsLoin.p[3] + dt)}.</p>`}`}</div>
       <div class="fx1-sec"><p class="fx1-mu">Un point chaud n’est pas forcément un incendie : brûlage agricole, feu de jardin, usine. En cas de feu, appelez le 18 ou le 112.</p></div>`}</div>`;
-    const region = lieu ? html`<section aria-label=${`Autour de ${lieu.nom}`}><div class="fx2-reg">${carteDanger}${carteR}${listeR}</div></section>` : invite;
 
     // ================= 2. En France =================
     const jF = (F.jours || [])[jour] || {}, depsJ = (F.deps || []).slice().sort((a, b) => b.fwi[jour] - a.fwi[jour]);
@@ -342,15 +369,50 @@
         ${sf && html`<${Cumul} c=${sf} an=${an} W=${mob ? 380 : 620}/>`}<div class="fx1-lgg"><span><svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke="#C4322B" stroke-width="2.6"/></svg>${an}</span><span><svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke="#9AA1B0" stroke-width="1.6" stroke-dasharray="4 3"/></svg>moyenne</span><span><svg width="14" height="9"><rect width="14" height="9" fill="#F3E1CF"/></svg>de la plus faible à la plus forte année</span></div>
         ${se && html`<p class="fx1-mu" style="margin-top:8px">Union européenne : ${ent(se.ha)}${NB}ha en ${se.annee} (moyenne ${ent(se.moy_ha)}${NB}ha). Source : GWIS / EFFIS (Copernicus).</p>`}
         <p class="fx1-st" style="margin-top:14px">Derniers feux cartographiés (EFFIS)</p>${df.length ? html`<${StTab} tetes=${['Commune', 'Département', 'Date', 'Surface']} al=${['l', 'l', 'r', 'r']} lignes=${df.map(x => [x.commune, x.dep, x.date ? new Date(x.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '', ok(x.ha) ? `${ent(x.ha)}${NB}ha` : '—'])}/>` : html`<p class="fx1-mu">Données indisponibles.</p>`}</div>
-      <div class="fx1-b"><h2>Dans le monde</h2><p>Points chauds repérés par satellite ces dernières 24${NB}h.</p>${sansFeux || !ok(Mo.n) ? html`<p class="fx1-mu">Données indisponibles.</p>` : html`
+      <div class="fx1-b" id="fx4-monde"><h2>Dans le monde</h2><p>Points chauds repérés par satellite ces dernières 24${NB}h.</p>${sansFeux || !ok(Mo.n) ? html`<p class="fx1-mu">Données indisponibles.</p>` : html`
         <div class="fx2-mo"><div><b>${ent(Mo.n)}</b><span>points chauds</span></div><div><b>${ok(Mo.n_sud) && Mo.n ? Math.round(Mo.n_sud / Mo.n * 100) + NB + '%' : '—'}</b><span>dans l’hémisphère Sud</span></div>${g0 && html`<div><b>${surf(g0.km2)}</b><span>plus gros foyer, près de ${g0.pres} (${g0.pays})</span></div>`}</div>
         <p class="fx1-st" style="margin-top:14px">Pays les plus touchés</p><ul class="fx2-dl">${pays3.map(p => html`<li><button type="button" style="cursor:default"><i style="background:#FF8A1A;border-radius:50%"></i><span>${p.nom}</span><small>${ent(p.n)} points</small></button></li>`)}</ul>
         <p class="fx1-mu" style="margin-top:8px">${J0.saison === 'calme' ? 'En décembre, la saison des feux est en Afrique au nord de l’équateur (savanes et brûlis) et dans l’hémisphère Sud (été austral).' : ''}</p>`}</div></div>`;
     const comp = html`<${StComp} q=${[['D’où vient le danger d’incendie ?', 'Embellie calcule chaque jour l’indice forêt-météo (FWI, méthode canadienne utilisée par l’Europe) sur une grille de 0,4°, à partir des prévisions de température, d’humidité, de vent et de pluie. Les classes de couleur sont celles du service européen EFFIS. Ce n’est pas la vigilance officielle de Météo-France : suivez toujours les consignes de la préfecture.'],
       ['Qu’est-ce qu’un point chaud ?', 'Un endroit où un satellite (VIIRS) mesure une chaleur anormale, sur une case d’environ 375 m. Plusieurs passages par jour. Ce peut être un incendie, un brûlage agricole ou un site industriel : les usines et torchères connues sont écartées.'],
       ['Comment sont formés les « incendies » ?', 'Embellie réunit les points chauds voisins. À partir de 12 détections, ce foyer est suivi comme un incendie et sa surface en feu est estimée d’après le nombre de détections : un ordre de grandeur, pas un contour officiel.']]}/>`;
-    return html`<main class=${'fx1' + (mob ? ' fx1-m' : '')}><div class="fx1-in">
-      <div class="fx1-hd"><h1>Feux de forêt</h1><p>Danger d’incendie et feux repérés par satellite · calcul du ${majL}</p></div>
-      ${region}${france}${bas}${comp}</div></main>`;
+    // ---------- haut immersif : la carte de la région (ou de la France) en fond plein cadre, le titre et la réponse en une phrase posés dessus
+    const depNom = lieu && lieu.dep && depC[lieu.dep] ? depC[lieu.dep].nom : '';
+    const verdict = (() => {
+      if (lieu) {
+        const fx = sansFeux ? 'Feux repérés par satellite : données indisponibles' : incP.length ? `${incP.length === 1 ? 'Un incendie suivi' : incP.length + ' incendies suivis'} à moins de ${R50}${NB}km de ${lieu.nom}` + (incP[0].d != null ? ` (le plus proche à ${Math.round(incP[0].d)}${NB}km ${dirV(lieu.la, lieu.lo, incP[0].la, incP[0].lo)})` : '')
+          : ptsP.length ? `${ptsP.length === 1 ? 'Un point chaud repéré' : ptsP.length + ' points chauds repérés'} à moins de ${R50}${NB}km de ${lieu.nom}` : `Aucun feu repéré à moins de ${R50}${NB}km de ${lieu.nom}`;
+        return fx + (nivL ? ` · danger ${cl(nivL[0]).nom} aujourd’hui` : sansDanger || ZD === false ? ' · danger : données indisponibles' : '');
+      }
+      const j0 = (F.jours || [])[0];
+      if (sansDanger || !j0) return 'Feux de forêt en France : le danger d’incendie est indisponible pour l’instant';
+      return `France : danger ${cl(j0.niv_max).nom} au plus fort aujourd’hui${j0.dep_max ? ` (${j0.dep_max})` : ''}`;
+    })();
+    const pastille = (() => {
+      if (lieu && nivL && nivL.length > 1) { const su = nivL.slice(1), mx = Math.max(...su), k = su.indexOf(mx) + 1, n0 = nivL[0];
+        return { c: cl(mx > n0 ? mx : n0).c, t: `${depNom ? depNom + ' · ' : ''}${mx > n0 ? `danger ${cl(mx).nom} prévu ${jourL(dates[k] || '', k)}` : `pas de hausse prévue d’ici ${jourL(dates[nivL.length - 1] || '', nivL.length - 1)}`}` }; }
+      if (!lieu && !sansFeux && ok(F.feux_n)) return { c: '#FF8A1A', t: `${ent(F.feux_n)} point${F.feux_n > 1 ? 's' : ''} chaud${F.feux_n > 1 ? 's' : ''} repéré${F.feux_n > 1 ? 's' : ''} en France en 24${NB}h` };
+      return null; })();
+    const vers2 = (k, b, mg) => { setVH(k); setSelR(null); setCibleR({ k: Date.now(), b, mg, ins: INS }); };
+    const versMonde = () => { const el = document.getElementById('fx4-monde'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const puces = html`<div class="fx4-pu" role="group" aria-label="Carte">
+      ${lieu && html`<button type="button" aria-pressed=${vH === 'v'} onClick=${() => vers2('v', boiteR, .95)}>${ICO_PIN}${lieu.nom}</button>`}
+      <button type="button" aria-pressed=${!lieu || vH === 'f'} onClick=${() => vers2('f', BX_FR, .97)}>France</button>
+      <button type="button" aria-pressed="false" onClick=${versMonde}>${ICO_MONDE}Monde</button></div>`;
+    const legH = html`<p class="fx4-lg"><span class="fx4-lgc">${CL.slice(0, 6).map(c => html`<i style=${`background:${c.c}`} title=${c.nom}></i>`)}</span>danger ${jourL(dates[jour] || '', jour)} : très faible → extrême${cPts && html`<span class="fx4-lga">${AGES.slice(0, 3).map(a => html`<i style=${`background:${a[1]}`}></i>`)}points chauds (rouge : moins de 6${NB}h)</span>`}</p>`;
+    const Hh = mob ? Math.round(Math.max(520, Math.min(640, innerHeight * .76))) : Math.round(Math.max(560, Math.min(700, innerHeight - 150)));
+    const carteH = html`<${Carte} fond=${fond} P=${cPts ? P : []} D=${cPts ? Dd : []} dt=${dt} cible=${cibleR || (lieu ? { k: 'r' + lieu.la + lieu.lo, b: boiteR, mg: .95, ins: INS } : { k: 'f', b: BX_FR, mg: .97, ins: INS })}
+      inc=${lieu ? incP.slice(0, 6) : incF} sel=${selR} onSel=${x => zoomInc(x, setSelR, setCibleR, refR)} rep=${rep} ville=${lieu} ages=${ages} onVue=${onVue} H=${Hh} dg=${dg} cercle=${lieu ? R50 : 0} nomsDep=${nomsDep} sombre=${true}
+      zm=${mob ? `top:${INS[0] - 4}px;bottom:auto` : 'right:440px;bottom:70px'}/>`;
+    const texteH = html`<div class="fx4-top"><div class="fx4-ti"><h1>Feux de forêt</h1><p>${lieu ? `Autour de ${lieu.nom}` : 'En France'} · calcul du ${majL}</p></div>
+      <div class="fx4-vd"><b>${verdict}</b>${pastille && html`<span class="fx4-pl"><i style=${`background:${pastille.c}`}></i>${pastille.t}</span>`}</div></div>`;
+    const hero = html`<section class=${'fx4-h' + (mob ? ' fx4-m' : ' fx4-d')} ref=${refR} aria-label=${lieu ? `Feux et danger autour de ${lieu.nom}` : 'Feux et danger en France'}>
+      ${carteH}<div class="fx4-gr" aria-hidden="true"></div>${texteH}
+      <div class="fx4-ou"><button type="button" class="fx1-tg" aria-pressed=${rep} onClick=${() => setRep(!rep)}>${ICO_REP}Repères</button></div>
+      ${mob ? html`<div class="fx4-bas">${puces}</div>` : html`<div class="fx4-sb">${puces}${legH}</div>
+        <aside class=${'fx4-pn' + (lieu ? '' : ' fx4-pc')}>${lieu ? html`${carteDanger}${listeR}` : invite}</aside>`}</section>`;
+    const feuille = mob && html`<div class="fx4-sh">${legH}${lieu ? html`${carteDanger}${listeR}` : invite}</div>`;
+    return html`<main class=${'fx1' + (mob ? ' fx1-m' : '')}>${hero}${feuille}<div class="fx1-in">
+      ${france}${bas}${comp}</div></main>`;
   };
 };
