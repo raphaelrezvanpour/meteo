@@ -2685,13 +2685,19 @@ const CK = { pixel: () => !!(window.EMB_PIXEL && typeof window.EMB_PIXEL.charge 
    sur un appareil ») refusée -> CK.choisit('non') (pixel coupé, cookies effacés) ; acceptée -> 'oui'. Hors EEE / Royaume-Uni / Suisse (gdprApplies false) :
    pas de message, rien ne change. « Gérer les cookies » rouvre le message de Google (googlefc.showRevocationMessage). Ailleurs (GitHub Pages…) : rien. */
 const GFC = (() => { try { return /(^|\.)embelliemeteo\.com$/.test(location.hostname); } catch { return false; } })();
+let GFC_OK = false;   // vrai quand le message de consentement de Google est réellement opérationnel (voir plus bas)
 if (GFC) { try { window.googlefc = window.googlefc || {}; googlefc.callbackQueue = googlefc.callbackQueue || []; } catch (e) { }
   let lie = false, essais = 0;
+  // le message de Google ne s'affiche qu'une fois le site approuvé par AdSense (ping : displayStatus 'disabled' et aucun choix enregistré avant) :
+  // tant que ce n'est pas le cas, NOTRE bandeau reste en place (GFC_OK faux). GFC_OK devient vrai dès que le message s'affiche ou qu'un choix existe.
+  const gfcPret = () => { if (!GFC_OK) { GFC_OK = true; CK.ouvert = false; CK.dit(); } };
   const lieTcf = () => { if (lie) return; if (typeof window.__tcfapi !== 'function') { if (++essais < 90) setTimeout(lieTcf, 1000); return; } lie = true;
-    try { window.__tcfapi('addEventListener', 2, (d, ok) => { try { if (!ok || !d || (d.eventStatus !== 'tcloaded' && d.eventStatus !== 'useractioncomplete') || d.gdprApplies === false) return;
+    try { window.__tcfapi('ping', 2, p => { try { if (p && p.gdprApplies !== false && (p.displayStatus === 'visible' || p.displayStatus === 'hidden')) gfcPret(); } catch (e) { } }); } catch (e) { }
+    try { window.__tcfapi('addEventListener', 2, (d, ok) => { try { if (ok && d && d.eventStatus === 'cmpuishown') gfcPret();
+      if (!ok || !d || (d.eventStatus !== 'tcloaded' && d.eventStatus !== 'useractioncomplete') || d.gdprApplies === false) return; if (!d.tcString) return; gfcPret();
       const v = d.purpose && d.purpose.consents && d.purpose.consents[1] ? 'oui' : 'non'; if (CK.etat() !== v) CK.choisit(v); } catch (e) { } }); } catch (e) { } };
   lieTcf(); }
-const ckOuvre = () => { if (GFC) { try { googlefc.callbackQueue.push(() => googlefc.showRevocationMessage()); return; } catch (e) { } } CK.ouvre(); };
+const ckOuvre = () => { if (GFC && GFC_OK) { try { googlefc.callbackQueue.push(() => googlefc.showRevocationMessage()); return; } catch (e) { } } CK.ouvre(); };
 window.EMB_CONSENT = { etat: () => CK.etat() || null, accepte: () => CK.choisit('oui'), refuse: () => CK.choisit('non'), ouvre: ckOuvre };
 CK.applique();   // au démarrage : refus encore valable -> le traceur reste coupé ; sinon il est (déjà) chargé par le chargeur
 const useCk = () => { const [, maj] = useState(0); useEffect(() => { const f = () => maj(x => x + 1); CK_FN.add(f); return () => CK_FN.delete(f); }, []); };
@@ -2712,7 +2718,7 @@ MESURE.nettoie(); if (ANCR() === 'carte') MESURE.carte('arrivee');
 const CK_TXT = 'Embellie est gratuit. Ce cookie de Meta nous aide à le faire connaître : il nous dit quelles annonces font venir du monde. Tu peux le refuser, ta météo reste exactement la même.';   // honnête : le seul cookie est celui de Meta (pas « nécessaire au fonctionnement »)
 function Cookies() {
   useCk(); const r = useRef(null);
-  const lu = ckLu(), vis = !GFC && CK.pixel() && (CK.ouvert || (!lu && !CK.vu()));   // embelliemeteo.com : le message de Google remplace ce bandeau
+  const lu = ckLu(), vis = !(GFC && GFC_OK) && CK.pixel() && (CK.ouvert || (!lu && !CK.vu()));   // embelliemeteo.com : le message de Google remplace ce bandeau
   useEffect(() => { if (vis && CK.ouvert && r.current) r.current.focus(); }, [vis]);
   if (!vis) return null;
   const quand = lu && new Date(lu.t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
