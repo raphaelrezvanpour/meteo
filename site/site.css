@@ -1837,3 +1837,10 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 @media(max-width:380px){.fl-jn{font-size:10.5px}.fl-jd{font-size:13px}.fl-jh{font-size:14px}.fl-jl{font-size:12px}.fl-jp{font-size:10.5px}.fl-j img{width:22px;height:22px}.fl-f{gap:4px 6px}.fl-f dd{font-size:14px}.fl-t{font-size:30px}}
 @media(min-width:900px){.fl-cad{padding:10px 0 12px}.fl-js{padding:0 10px}.fl-lc{padding:0 18px 12px}.fl-f{grid-template-columns:repeat(4,minmax(0,150px))}.fl-lg{margin:8px 18px 0}.fl-rv{margin:8px 18px 0}}
 .fl-av{position:absolute;left:0;top:24px;background:#F7F5F0}
+
+/* option A (bandeau des jours) : le jour en grand, la phrase du jour sur toute la largeur dessous */
+.t7ja{grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:0 12px;padding:11px 12px 10px}
+.t7ja .t7jd{align-items:center}.t7ja .t7jd b{font-size:20px;line-height:1.2;letter-spacing:-.01em}
+.t7ja .t7jm{grid-column:2;grid-row:1;font-size:14px;padding-top:2px}
+.t7ja .t7jx{grid-column:1/-1;grid-row:2;margin:5px 0 0;font-size:13.5px;line-height:1.42;color:#2B3748}
+.vd-b7 .t7ja{padding:13px 16px 12px}.vd-b7 .t7ja .t7jd b{font-size:23px}.vd-b7 .t7ja .t7jm{font-size:15.5px}.vd-b7 .t7ja .t7jx{font-size:15px}

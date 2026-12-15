@@ -1767,8 +1767,80 @@ const LN7M = 1500, lim7 = (c, S, d, o, z) => { if (z == null || !(o.R >= .2) || 
     v = Math.max(0, Math.round((tl != null && tl <= 1 ? Math.min(iz, z + (tl - 1) / .0065) : iz) / 100) * 100); }
   return v > z && v - z <= LN7M ? v : null; };
 const FLK7 = html`<svg class="t7fk" width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .6v8.8M1.2 2.8l7.6 4.4M1.2 7.2l7.6-4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
-const J7h = ({ d, c, i, L, p6 }) => html`<div class="t7jh"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span><span class="t7jx">${d.x}</span>
-  <span class="t7jm"><span class="mu">${fr(d.lo)}°</span> / <b>${fr(d.hi)}°</b>${d.rn >= .2 && html`<br/><b class="qp">${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${d.sn >= .2 && html` <b class="qn">${d.fsn ? txQ(d.fsn, 'cm') : cu(d.sn) + NB + 'cm'}</b>`}</span></div>`;
+// ---------- le résumé d'un jour, en une ou deux phrases (bandeau de chaque tableau jour par jour) ----------
+// Construit avec les lignes mêmes du tableau (pasN : créneaux de 3 h, ou 6 h au-delà du 6e jour) et les cumuls du bandeau (d.rn, d.sn, d.frn) :
+// la phrase ne peut pas contredire ce qu'on lit dessous. Les briques existantes sont reprises : ks7 (heures d'un créneau), DE7 (direction du vent),
+// d.br (brouillard du jour, calculé par jourS), o.ln (limite pluie-neige en montagne, lim7), cu / txQ (cumuls arrondis comme à droite du bandeau).
+// Intensité de la pluie : barème commun intP (3 h : modérée dès 4 mm, forte dès 10 mm ; 6 h : 6 et 15 mm ; une heure à 7,6 mm suffit pour « forte »).
+const PER7 = ['n', 'm', 'a', 's'], MOM7 = { n: 'en fin de nuit', m: 'le matin', a: 'l’après-midi', s: 'le soir' };
+const per7 = o => { const m = (o.h + o.st / 2) % 24; return m < 6 ? 'n' : m < 12 ? 'm' : m < 18 ? 'a' : 's'; };
+const int7 = (d, o) => { const g = d.v, hx = g.hr.length >= 18 ? Math.max(0, ...ks7(g, o).map(k => g.r[k] || 0)) : 0, r3 = o.R * 3 / Math.max(3, o.st); return Math.max(intP(o.R, Math.max(1, o.st)), intP(hx, 1)); };   // même barème que partout ailleurs (intP), r3 gardé pour mémoire
+// moments de la journée où il se passe quelque chose, dans l'ordre : « le matin », « en journée », « du matin au soir »…
+const quand7 = P => { const i = P.map(p => PER7.indexOf(p)), suite = i.every((x, j) => !j || x === i[j - 1] + 1), k = P.join('');
+  if (P.length === 4) return 'toute la journée';
+  if (suite && k === 'mas') return 'du matin au soir'; if (suite && k === 'nma') return 'jusqu’en fin d’après-midi';
+  if (suite && k === 'ma') return 'en journée'; if (suite && k === 'as') return 'de l’après-midi au soir';
+  const m = P.map(p => MOM7[p]); return m.length > 1 ? m.slice(0, -1).join(', ') + ' et ' + m[m.length - 1] : m[0]; };
+// ciel de jour : 0 soleil, 1 peu nuageux, 2 soleil et nuages, 3 très nuageux, 4 gris (mêmes bornes que la phrase du jour)
+const cat7 = v => v == null ? null : v < .15 ? 0 : v <= .35 ? 1 : v <= .7 ? 2 : v < .95 ? 3 : 4;
+const MAT7 = ['matinée ensoleillée', 'matinée assez ensoleillée', 'matinée entre soleil et nuages', 'matinée très nuageuse', 'matinée grise'];
+const JOU7 = ['grand soleil toute la journée', 'belle journée, quelques nuages', 'soleil et nuages en alternance', 'ciel très nuageux', 'journée grise'];
+function resume7(d, L, pv) {
+  const g = d.v, moyC = (a, b) => { const v = g.c.filter((_, k) => g.hr[k] >= a && g.hr[k] < b); return v.length ? moy(v) : null; };
+  const kM = cat7(moyC(7, 12)), kA = cat7(moyC(12, 18)), kJ = cat7(moyC(7, 18)), egal = kM == null || kA == null || Math.abs(kM - kA) <= 1;
+  // le ciel, sans la pluie
+  const ciel = (() => { if (d.br) { const b = d.br.g ? 'brouillard givrant' : 'brouillard'; if (d.br.t === 'jour') return b + ' presque toute la journée';
+      return `${b} le matin${d.br.h != null && d.br.h <= 14 ? ` (levé vers ${d.br.h}${NB}h)` : ''}, puis ${kA <= 1 ? 'soleil' : kA === 2 ? 'éclaircies' : kA === 3 ? 'ciel très nuageux' : 'ciel gris'}`; }
+    if (egal) return JOU7[kJ]; return `${MAT7[kM]}, ${kA < kM ? (kA <= 1 ? 'soleil l’après-midi' : 'éclaircies l’après-midi') : kA === 4 ? 'ciel gris l’après-midi' : 'ciel qui se couvre l’après-midi'}`; })();
+  // la pluie, la neige : créneaux d'au moins 0,2 mm, comme le tableau
+  // pour dire quand : les créneaux qui comptent (un créneau à 0,3 mm ne fait pas dire « en fin de nuit » quand 7 mm tombent le soir)
+  const W = L.filter(o => o.R >= .2), rx = Math.max(0, ...W.map(o => o.R)), Wq = W.filter(o => o.R >= Math.max(.2, rx * .12)), P = PER7.filter(p => Wq.some(o => per7(o) === p)), ln = Math.min(...W.filter(o => !o.ne && o.ln != null).map(o => o.ln));
+  let eau = '', sec = true;
+  if (W.length) { sec = false;
+    const q = quand7(P), nN = W.filter(o => o.ne).length, neige = nN * 2 > W.length, mele = nN && !neige, og = W.some(o => /orage|grele/.test(o.im)), vg = W.some(o => o.vg);
+    const tot = neige ? d.sn : d.rn, u = neige ? 'cm' : 'mm', fq = neige ? d.fsn : d.frn, chif = fq ? txQ(fq, u) : tot >= 1 ? cu(tot) + NB + u : '';
+    const peu = tot < 1, flou = fq && fq[1] > Math.max(1, tot) * 1.5 && fq[1] - tot >= 3, it = W.map(o => int7(d, o)), mx = Math.max(...it), ty = it.slice().sort((a, b) => a - b)[Math.floor((it.length - 1) / 2)];
+    // créneaux pluvieux d'un seul tenant (dans l'ordre du tableau) ou entrecoupés de créneaux secs : pluie ou averses
+    const ix = Wq.map(o => L.indexOf(o)), troue = ix.some((x, j) => j && x > ix[j - 1] + 1);
+    let mot;
+    if (vg) mot = 'pluie verglaçante ' + q + ', prudence sur les routes';
+    else if (og) mot = 'risque d’orage ' + q;
+    else if (neige) mot = (peu ? 'quelques flocons ' : W.some(o => o.cm * 3 / Math.max(3, o.st) >= 6) ? 'fortes chutes de neige ' : 'neige ') + q;
+    else if (mele) mot = (peu ? 'quelques gouttes et flocons ' : 'pluie et neige mêlées ') + q;
+    else if (peu) mot = (fq ? (W.length <= 1 ? 'une averse possible ' : 'quelques averses possibles ') : 'quelques gouttes ') + q;
+    // modèles très partagés sur le cumul (haut de la fourchette > 1,5 fois le cumul central) : pas d'adjectif d'intensité, le chiffre parle
+    else mot = (troue ? (flou ? 'averses' : ['quelques averses', 'averses', 'fortes averses'][mx]) : flou ? 'pluie' : ['pluie faible', 'pluie modérée', 'pluie forte'][ty]) + ' ' + q;
+    if (chif && !/prudence/.test(mot)) mot += ` (${chif})`;
+    // un créneau plus intense que le reste : on le dit, avec le mot juste (« forte » seulement au seuil de 10 mm sur 3 h)
+    if (!og && !vg && !neige && !mele && !peu && !troue && mx > ty) mot += `, ${mx === 2 ? 'forte' : 'plus soutenue'} ${MOM7[per7(W[it.indexOf(mx)])]}`;
+    if (isFinite(ln)) mot += `, neige dès ${NBm(ln)}${NB}m`;
+    // le ciel des moments secs de la journée, quand la pluie ne prend pas toute la journée
+    const jM = P.includes('m'), jA = P.includes('a');
+    const cj = ciel.replace(' toute la journée', ' en journée');
+    eau = jM && jA ? mot : !jA && !jM && !P.includes('s') ? `${mot}, puis ${cj}` : jA ? `${kM != null ? MAT7[kM].replace(', quelques nuages', '') + ', ' : ''}${mot}` : jM ? `${mot}, ${kA != null ? (kA <= 2 ? (kA <= 1 ? 'soleil l’après-midi' : 'éclaircies l’après-midi') : kA === 3 ? 'ciel très nuageux l’après-midi' : 'ciel gris l’après-midi') : ''}`.replace(/, $/, '') : `${cj}, ${mot}`;
+  } else {
+    // rien de mesurable : risque d'averse de l'ensemble (comme d.x) ; sinon « sec » quand le ciel est chargé
+    const rq = L.filter(o => o.rq != null && o.rq >= 30), Pq = PER7.filter(p => rq.some(o => per7(o) === p));
+    eau = rq.length ? `${ciel}, une averse n’est pas exclue ${quand7(Pq)}` : g.ra ? `${ciel}, une averse n’est pas exclue` : kJ >= 3 && !d.br ? ciel.replace(/^journée grise$/, 'journée grise mais sèche').replace(/^ciel très nuageux$/, 'ciel très nuageux mais sec') : ciel;
+  }
+  // le vent : vent moyen le plus fort de la journée (créneaux du tableau) et sa direction ; rafales dès 50 km/h (le tableau les met en gras dès 40)
+  const ow = L.reduce((a, o) => o.w > a.w ? o : a, L[0]), wx = ow ? ow.w : 0, gx = Math.max(0, ...L.map(o => o.gu)), dir = ow && ow.a != null && wx >= 15 ? ' ' + DE7[Math.round(ow.a / 45) % 8] : '';
+  const vent = (gx >= 90 ? 'vent violent' : gx >= 70 || wx >= 50 ? 'vent fort' : wx >= 30 ? 'vent assez fort' : wx >= 15 ? 'vent modéré' : 'vent faible') + dir + (gx >= 50 ? `, rafales jusqu’à ${gx}${NB}km/h` : '');
+  const ventNotable = gx >= 50 || wx >= 30;
+  // les températures : gel du matin, journée sans dégel, écart avec la veille (3 °C ou plus sur la maxi), ressenti nettement plus bas
+  const tm = L.filter(o => per7(o) === 'n' || per7(o) === 'm'), tmin = tm.length ? Math.min(...tm.map(o => o.t)) : d.lo;
+  const fmin = Math.min(...L.filter(o => per7(o) !== 'n' && o.f != null).map(o => o.f)), tj = Math.min(...L.filter(o => per7(o) !== 'n').map(o => o.t)), dv = pv ? Math.round(d.hi - pv.hi) : 0;
+  const temp = [d.hi <= 0 ? `pas de dégel (maxi ${fr(Math.round(d.hi))}°)` : tmin <= 0 ? `gel le matin (${fr(Math.round(tmin))}°)` : '',
+    Math.abs(dv) >= 3 ? `${Math.abs(dv) >= 5 ? 'nettement ' : ''}${dv > 0 ? (d.hi >= 20 ? 'plus chaud' : 'plus doux') : 'plus frais'} que la veille (${dv > 0 ? '+' : '−'}${Math.abs(dv)}°)` : '',
+    isFinite(fmin) && fmin <= 0 && tj - fmin >= 4 ? `ressenti ${fr(Math.round(fmin))}° avec le vent` : ''].filter(Boolean);
+  const un = MAJ(eau) + (ventNotable ? ', ' + vent : '') + (temp.length && /^gel|^pas de dégel/.test(temp[0]) ? ', ' + temp[0] : '') + '.';
+  return { un, p1: MAJ(eau) + '.', p2: MAJ([...temp, vent].join(', ')) + '.', sec, gx, wx };
+}
+// en-tête d'un jour (option A) : le jour en grand, mini / maxi et cumul à droite, puis une phrase qui résume la journée sur toute la largeur
+const J7h = ({ d, c, i, L, p6, pv }) => { const r = L && L.length ? resume7(d, L, pv) : null;
+  return html`<div class="t7jh t7ja"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span>
+  <span class="t7jm"><span class="mu">${fr(d.lo)}°</span> / <b>${fr(d.hi)}°</b>${d.rn >= .2 && html`<br/><b class="qp">${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${d.sn >= .2 && html` <b class="qn">${d.fsn ? txQ(d.fsn, 'cm') : cu(d.sn) + NB + 'cm'}</b>`}</span>
+  <p class="t7jx">${r ? r.un : d.x}</p></div>`; };
 // la nuit : de l'heure qui suit le coucher du soleil à celle qui précède le lever (lignes légèrement teintées)
 // calculés pour la date même de ce jour (celle de jourS ; avant : aujourd'hui + i + 1 jours en date UTC, un jour de décalage entre 23 h 30 et minuit,
 // soit une minute ou deux d'écart). Nuit ou jour polaire : 7 h–17 h.
@@ -2000,7 +2072,7 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   if (mont7(c, zl)) L.forEach((l, i) => l.forEach(o => { o.ln = lim7(c, S, D8[i], o, zl); }));
   const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
   const [ouv, setOuv] = useState(T7O), sRef = useRef(null), bRef = useRef(null), av = useRef(null), id = 't7s-' + c.id;
-  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/></div>`;
+  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)} pv=${D8[i - 1]}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/></div>`;
   const bascule = () => { const s = sRef.current, b = bRef.current; av.current = { h: s ? s.getBoundingClientRect().height : 0, y: b ? b.getBoundingClientRect().top : 0, o: !ouv };
     try { sessionStorage.setItem(T7K, ouv ? '0' : '1'); } catch { } setOuv(!ouv); };
   // ouverture : de la hauteur coupée à la hauteur complète, le fondu se résorbe en même temps ; fermeture : immédiate, le bouton reste sous les yeux
