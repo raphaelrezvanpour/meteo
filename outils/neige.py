@@ -624,6 +624,15 @@ def main():
                 FR = NM.carte_france(SORTIE, CACHE, log)
                 if FR: FICH += FR.pop('fichiers'); JOUR['carte_fr'] = FR
             except Exception as e: log('carte France : échec', repr(e)[:200]); traceback.print_exc()
+            # neige fraîche prévue, cumulée jusqu'à J+1 … J+7 (couche « Neige à venir » de la page Montagne et ski) : carte_fr.avenir ;
+            # facultative : si elle échoue, la page garde l'ancienne couche (épaisseur au sol et chiffres des stations)
+            try:
+                NF = NM.neige_fraiche(SORTIE, CACHE, log)
+                if NF:
+                    FICH += NF.pop('fichiers')
+                    if JOUR['carte_fr'] is None: JOUR['carte_fr'] = dict(src=[], box=NF['box'], taille_vue=NF['taille_vue'])
+                    JOUR['carte_fr']['avenir'] = NF
+            except Exception as e: log('neige fraîche : échec', repr(e)[:200]); traceback.print_exc()
     JOUR['sources'] = ('Neige : NOAA/NSIDC IMS (Interactive Multisensor Snow and Ice Mapping System, G02156), carte quotidienne de l’hémisphère Nord à 24 km, '
                        'établie par des analystes à partir de satellites et de stations. Courbes et « d’habitude » (moyenne 1991-2020) : Rutgers University Global Snow Lab, '
                        'surface enneigée hebdomadaire de l’hémisphère Nord depuis 1966 (Groenland compris). Régions et bord habituel de la carte : même jour des années 1998 à ' + str(an - 1) + ' (IMS). Terres : global-land-mask.'

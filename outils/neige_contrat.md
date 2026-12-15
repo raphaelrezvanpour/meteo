@@ -68,10 +68,23 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
    "taille": [2800, 2553], "taille_vue": [1400, 1277],
    "carte": "FR_ep.webp", "carte_zoom": "FR_ep_zoom.webp",   // vue d'ensemble et image agrandie (chargée au zoom) : épaisseur (même échelle EP_STOPS) sur relief ombré ;
                                                                // mer #0F2342, terre sans neige gris-bleu ombré, hachures grises là où aucun modèle ne donne de valeur
-   "sans_donnee": 0.0},                    // part des terres de la carte sans aucun modèle (hachurées)
+   "sans_donnee": 0.0,                     // part des terres de la carte sans aucun modèle (hachurées)
+   "avenir": {                             // neige fraîche prévue (couche « Neige à venir ») ; absent si le calcul a échoué (la page garde alors l'ancienne couche)
+     "t0": "2026-12-15T11Z",               // début du cumul (heure du calcul)
+     "src": [{"nom": "DWD ICON-D2 2,2 km", "run": "2026-12-15T09Z", "jusqua": "2026-12-17T09Z"},
+             {"nom": "DWD ICON-EU 6,5 km", "run": "2026-12-15T06Z", "jusqua": "…"},     // seulement là où ICON-D2 ne couvre pas (Pyrénées, Corse), jusqu'à +48 h
+             {"nom": "ECMWF IFS 0,25°", "run": "2026-12-15T00Z", "jusqua": "2026-12-22T23Z"}],
+     "fond": "FR_nf_fond.webp", "fond_zoom": "FR_nf_fond_zoom.webp",   // relief ombré sans neige (mêmes cadrage et tailles que FR_ep*)
+     "jours": [{"jour": "2026-12-16",      // cumul depuis t0 jusqu'à la fin de ce jour (minuit, heure de Paris) ; 7 jours, J+1 … J+7
+                "img": "FR_nf_J1.webp", "zoom": "FR_nf_J1_zoom.webp",   // calques transparents à poser sur le fond : neige fraîche ≥ 1 cm, couleurs NF_STOPS, ombrées
+                "max": 18,                 // cm, maximum sur les terres de la carte (sommets compris)
+                "part": 0.037,             // part des terres de la carte avec au moins 1 cm
+                "src": ["DWD ICON-D2 2,2 km", "DWD ICON-EU 6,5 km"]}, …],
+     "paliers": [1, 5, 10, 20, 30, 50, 80],   // cm : bas des classes de couleur (NF_STOPS)
+     "box": [-2.1, 41.3, 9.9, 49.0], "taille_vue": [1400, 1277]}},
  "sources": "…"}
 ```
-`carte_fr` : estimations de modèles, jamais des mesures. Relief : Terrain Tiles (Mapzen / AWS, zoom 9), calculé une fois et gardé dans `cache/relief_fr.png` (canal rouge : ombrage, vert : altitude / 20 m, bleu : terre).
+`carte_fr` : estimations de modèles, jamais des mesures. `carte_fr.avenir` : neige TOMBÉE prévue (pas la hauteur au sol : ni tassement ni fonte), précipitations des modèles × part de neige à l'altitude du relief (limite pluie-neige des modèles, sigmoïde de 70 m) × rapport cm/mm selon la température (table CMM) ; méthode détaillée dans `neige_monde.py` (neige_fraiche). Relief : Terrain Tiles (Mapzen / AWS, zoom 9), calculé une fois et gardé dans `cache/relief_fr.png` (canal rouge : ombrage, vert : altitude / 20 m, bleu : terre).
 
 ## `montagnes.json` (lu par la seule page Enneigement ; `jour.json` reste léger car l'accueil le charge aussi)
 
