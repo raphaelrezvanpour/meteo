@@ -875,8 +875,8 @@ const soleil = (c, dj = 0) => { const d = new Date(Date.now() + dj * 864e5), j0 
   if (isNaN(ha)) return null; const r = [hmn(j0 + (720 - 4 * (c.lo + ha) - eq) * 6e4), hmn(j0 + (720 - 4 * (c.lo - ha) - eq) * 6e4)]; r.duree = 8 * ha; r.ms = [j0 + (720 - 4 * (c.lo + ha) - eq) * 6e4, j0 + (720 - 4 * (c.lo - ha) - eq) * 6e4]; return r; };
 // durée du jour comparée à hier
 const gain = c => { const a = soleil(c), b = soleil(c, -1); if (!a || !b) return null; const s = Math.round((a.duree - b.duree) * 60); if (Math.abs(s) < 5) return 'comme hier'; return (s > 0 ? '+' : '−') + (Math.abs(s) < 60 ? Math.abs(s) + NB + 's' : Math.abs(Math.round(s / 60)) + NB + 'min'); };
-// phase de la Lune (mois synodique moyen depuis la nouvelle lune du 6 janvier 2000, 18 h 14 UTC)
-const lune = () => { const p = (((Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530589) % 1 + 1) % 1, f = (1 - Math.cos(2 * Math.PI * p)) / 2,
+// phase et part éclairée calculées à partir des positions du soleil et de la lune (lunIll), plus justes que le mois synodique moyen
+const lune = () => { const q = lunIll(Date.now()), p = q.p, f = q.f,
     n = p < .03 || p > .97 ? 'Nouvelle lune' : p < .22 ? 'Premier croissant' : p < .28 ? 'Premier quartier' : p < .47 ? 'Gibbeuse croissante' : p < .53 ? 'Pleine lune' : p < .72 ? 'Gibbeuse décroissante' : p < .78 ? 'Dernier quartier' : 'Dernier croissant';
   const r = 9, k = Math.cos(2 * Math.PI * p) * r, cr = p < .5, d = `M12 ${12 - r}A${r} ${r} 0 0 ${cr ? 1 : 0} 12 ${12 + r}A${Math.abs(k)} ${r} 0 0 ${(k > 0) === cr ? 0 : 1} 12 ${12 - r}z`;
   return { n, f: Math.round(f * 100), svg: html`<svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r=${r} fill="#D7DEE6"/><path d=${d} fill="#F2C84B"/><circle cx="12" cy="12" r=${r} fill="none" stroke="#B5C0CC" stroke-width="1"/></svg>` }; };
@@ -1668,17 +1668,115 @@ function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
 }
 
+// détails des cartes Soleil et Lune de l'accueil : fenêtre qui monte du bas (mobile) ou centrée (ordinateur)
+// formules astronomiques usuelles (approximations du soleil de la NOAA, déjà utilisées par soleil(), et lune de basse précision type SunCalc, ~quelques minutes)
+const AR = Math.PI / 180, ASTJ = ms => ms / 864e5 - .5 + 2440588 - 2451545, AST_E = AR * 23.4397;
+const astRA = (l, b) => Math.atan2(Math.sin(l) * Math.cos(AST_E) - Math.tan(b) * Math.sin(AST_E), Math.cos(l)), astDec = (l, b) => Math.asin(Math.sin(b) * Math.cos(AST_E) + Math.cos(b) * Math.sin(AST_E) * Math.sin(l));
+const astSol = d => { const M = AR * (357.5291 + .98560028 * d), L = M + AR * (1.9148 * Math.sin(M) + .02 * Math.sin(2 * M) + .0003 * Math.sin(3 * M)) + AR * 102.9372 + Math.PI; return { dec: astDec(L, 0), ra: astRA(L, 0) }; };
+const astLun = d => { const L = AR * (218.316 + 13.176396 * d), M = AR * (134.963 + 13.064993 * d), F = AR * (93.272 + 13.22935 * d), l = L + AR * 6.289 * Math.sin(M), b = AR * 5.128 * Math.sin(F); return { ra: astRA(l, b), dec: astDec(l, b), dist: 385001 - 20905 * Math.cos(M) }; };
+// hauteur de la lune (radians) au-dessus de l'horizon
+const lunH = (ms, la, lo) => { const d = ASTJ(ms), m = astLun(d), H = AR * (280.16 + 360.9856235 * d) + AR * lo - m.ra, phi = AR * la; const h = Math.asin(Math.sin(phi) * Math.sin(m.dec) + Math.cos(phi) * Math.cos(m.dec) * Math.cos(H)), hr = Math.max(0, h); return h + .0002967 / Math.tan(hr + .00312536 / (hr + .08901179)); };
+// part éclairée (0-1) et phase (0 nouvelle lune, 0,5 pleine lune) à un instant
+const lunIll = ms => { const d = ASTJ(ms), s = astSol(d), m = astLun(d), sd = 149598000, phi = Math.acos(Math.sin(s.dec) * Math.sin(m.dec) + Math.cos(s.dec) * Math.cos(m.dec) * Math.cos(s.ra - m.ra)),
+    inc = Math.atan2(sd * Math.sin(phi), m.dist - sd * Math.cos(phi)), an = Math.atan2(Math.cos(s.dec) * Math.sin(s.ra - m.ra), Math.sin(s.dec) * Math.cos(m.dec) - Math.cos(s.dec) * Math.sin(m.dec) * Math.cos(s.ra - m.ra));
+  return { f: (1 + Math.cos(inc)) / 2, p: .5 + .5 * inc * (an < 0 ? -1 : 1) / Math.PI }; };
+// minuit (heure de Paris) du jour qui contient ms
+const minuitP = ms => { const o = {}; for (const p of new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms))) o[p.type] = p.value;
+  return ms - ((+o.hour % 24) * 3600 + +o.minute * 60 + +o.second) * 1000 - ms % 1000; };
+// lever et coucher de la lune dans la journée (heure de Paris) : recherche par pas de 2 h avec interpolation (méthode de SunCalc)
+const lunTemps = (c, t0) => { const hc = .133 * AR, alt = h => lunH(t0 + h * 36e5, c.la, c.lo) - hc; let h0 = alt(0), lev = null, cou = null;
+  for (let i = 1; i <= 24; i += 2) { const h1 = alt(i), h2 = alt(i + 1), a = (h0 + h2) / 2 - h1, b = (h2 - h0) / 2, xe = -b / (2 * a), ye = (a * xe + b) * xe + h1, d = b * b - 4 * a * h1; let n = 0, x1 = 0, x2 = 0;
+    if (d >= 0) { const dx = Math.sqrt(d) / (Math.abs(a) * 2); x1 = xe - dx; x2 = xe + dx; if (Math.abs(x1) <= 1) n++; if (Math.abs(x2) <= 1) n++; if (x1 < -1) x1 = x2; }
+    if (n === 1) { if (h0 < 0) lev = i + x1; else cou = i + x1; } else if (n === 2) { lev = i + (ye < 0 ? x2 : x1); cou = i + (ye < 0 ? x1 : x2); }
+    if (lev != null && cou != null) break; h0 = h2; }
+  return { lev: lev == null ? null : t0 + lev * 36e5, cou: cou == null ? null : t0 + cou * 36e5 }; };
+// prochain instant où la phase passe par v (0 = nouvelle lune, 0,5 = pleine lune), à quelques minutes près
+const lunProch = (t, v) => { const ec = ms => { const x = lunIll(ms).p - v; return ((x % 1) + 1.5) % 1 - .5; }; let a = t, ea = ec(a);
+  for (let k = 0; k < 24 * 32; k += 6) { const b = t + (k + 6) * 36e5, eb = ec(b); if (ea < 0 && eb >= 0 && eb - ea < .5) { let lo = a, hi = b; for (let j = 0; j < 30; j++) { const m = (lo + hi) / 2; if (ec(m) < 0) lo = m; else hi = m; } return (lo + hi) / 2; } a = b; ea = eb; } return null; };
+const lunNom = p => p < .03 || p > .97 ? 'Nouvelle lune' : p < .22 ? 'Premier croissant' : p < .28 ? 'Premier quartier' : p < .47 ? 'Gibbeuse croissante' : p < .53 ? 'Pleine lune' : p < .72 ? 'Gibbeuse décroissante' : p < .78 ? 'Dernier quartier' : 'Dernier croissant';
+// dessin d'une lune (phase p) de rayon r
+const LunSvg = ({ p, r = 9, cls = 'pi' }) => { const k = Math.cos(2 * Math.PI * p) * r, cr = p < .5, w = 2 * r + 6, c = w / 2, d = `M${c} ${c - r}A${r} ${r} 0 0 ${cr ? 1 : 0} ${c} ${c + r}A${Math.abs(k)} ${r} 0 0 ${(k > 0) === cr ? 0 : 1} ${c} ${c - r}z`;
+  return html`<svg class=${cls} viewBox=${`0 0 ${w} ${w}`} aria-hidden="true"><circle cx=${c} cy=${c} r=${r} fill="#D7DEE6"/><path d=${d} fill="#F2C84B"/><circle cx=${c} cy=${c} r=${r} fill="none" stroke="#B5C0CC" stroke-width=${Math.max(1, r / 9)}/></svg>`; };
+// soleil : instants (ms) où le soleil passe à une hauteur donnée (zénith en degrés : 90,833 lever, 96 aube civile, 84 heure dorée), même calcul que soleil()
+const solZ = (c, zen, dj = 0) => { const d = new Date(Date.now() + dj * 864e5), j0 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), n = Math.round((j0 - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5), g = 2 * Math.PI / 365 * (n - 1),
+    eq = 229.18 * (.000075 + .001868 * Math.cos(g) - .032077 * Math.sin(g) - .014615 * Math.cos(2 * g) - .040849 * Math.sin(2 * g)), de = .006918 - .399912 * Math.cos(g) + .070257 * Math.sin(g) - .006758 * Math.cos(2 * g) + .000907 * Math.sin(2 * g) - .002697 * Math.cos(3 * g) + .00148 * Math.sin(3 * g),
+    la = c.la * AR, ha = Math.acos(Math.cos(zen * AR) / (Math.cos(la) * Math.cos(de)) - Math.tan(la) * Math.tan(de)) / AR, midi = j0 + (720 - 4 * c.lo - eq) * 6e4;
+  return { de, midi, a: isNaN(ha) ? null : midi - 4 * ha * 6e4, b: isNaN(ha) ? null : midi + 4 * ha * 6e4, duree: isNaN(ha) ? null : 8 * ha }; };
+const dureeTx = mn => `${Math.floor(mn / 60)}${NB}h${NB}${String(Math.round(mn % 60)).padStart(2, '0')}`;
+const JOURF = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }), jourL = ms => JOURF.format(ms);
+const DATEF = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' }), dateL = ms => DATEF.format(ms).replace(/^1 /, '1er ');
+
+// la fenêtre (même allure que celle des scénarios)
+const FenD = ({ t, sous, x, children }) => { useEffect(() => { const k = e => { if (e.key === 'Escape') x(); }; addEventListener('keydown', k); const b = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { removeEventListener('keydown', k); document.body.style.overflow = b; }; }, []);
+  return html`<div class="dtf" onClick=${e => { if (e.target === e.currentTarget) x(); }}><div class="dtp" role="dialog" aria-modal="true" aria-label=${typeof t === 'string' ? t : 'Détails'}>
+    <div class="dth"><div><p class="dtt">${t}</p>${sous && html`<p class="dts">${sous}</p>`}</div><button type="button" class="dtx" onClick=${x} aria-label="Fermer">×</button></div>${children}</div></div>`; };
+
+const SoleilD = ({ c }) => { const z = solZ(c, 90.833), h = solZ(c, 90.833, -1), civ = solZ(c, 96), dor = solZ(c, 84), now = Date.now();
+  const dd = z.duree != null && h.duree != null ? Math.round((z.duree - h.duree) * 60) : null, varT = dd == null ? null : Math.abs(dd) < 5 ? 'comme hier' : `${dd > 0 ? '+' : '−'}${Math.abs(dd) < 60 ? Math.abs(dd) + NB + 's' : Math.floor(Math.abs(dd) / 60) + NB + 'min' + NB + String(Math.abs(dd) % 60).padStart(2, '0')} par rapport à hier`;
+  const hmax = 90 - Math.abs(c.la - z.de / AR);
+  // prochain solstice : jour où la déclinaison change de sens
+  let sol = null; { const lg = ms => { const T = ASTJ(ms) / 36525, M = (357.52911 + 35999.05029 * T) * AR, C = (1.914602 - .004817 * T) * Math.sin(M) + .019993 * Math.sin(2 * M) + .000289 * Math.sin(3 * M);   // longitude apparente du soleil (Meeus, chap. 25)
+      return ((280.46646 + 36000.76983 * T + C - .00569 - .00478 * Math.sin((125.04 - 1934.136 * T) * AR)) % 360 + 360) % 360; };
+    // prochain passage de la longitude du soleil à 90° (solstice de juin) ou 270° (solstice de décembre), à un quart d'heure près
+    for (let k = 0, a0 = lg(now); k < 370 && !sol; k++) { const t1 = now + (k + 1) * 864e5, a1 = lg(t1);
+      for (const v of [90, 270]) if (((a0 - v + 360) % 360) > 180 && ((a1 - v + 360) % 360) < 180) { let lo = t1 - 864e5, hi = t1; for (let j = 0; j < 24; j++) { const m = (lo + hi) / 2; if (((lg(m) - v + 360) % 360) > 180) lo = m; else hi = m; } sol = { ms: hi, hiver: (v === 270) === (c.la >= 0) }; }
+      a0 = a1; } }
+  const jSol = sol ? Math.round((minuitP(sol.ms) - minuitP(now)) / 864e5) : null;
+  const solTx = !sol ? null : sol.hiver ? (jSol === 0 ? 'Solstice d’hiver aujourd’hui : demain, les jours commencent à rallonger.' : `Les jours raccourcissent encore jusqu’au solstice d’hiver, le ${dateL(sol.ms)}, puis rallongent.`)
+    : (jSol === 0 ? 'Solstice d’été aujourd’hui : demain, les jours commencent à raccourcir.' : `Les jours rallongent encore jusqu’au solstice d’été, le ${dateL(sol.ms)}, puis raccourcissent.`);
+  // durée du jour sur l'année (du 1er janvier au 31 décembre)
+  const an = new Date(now).getUTCFullYear(), j1 = Math.round((Date.UTC(an, 0, 1) - minuitP(now)) / 864e5), nj = (Date.UTC(an + 1, 0, 1) - Date.UTC(an, 0, 1)) / 864e5;
+  const D = Array.from({ length: nj }, (_, i) => { const s = solZ(c, 90.833, j1 + i); return s.duree == null ? (s.de * c.la > 0 ? 1440 : 0) : s.duree; }), auj = -j1;
+  const W = 340, H = 120, L = 34, R = 8, T = 10, B = 20, mn = Math.floor(Math.min(...D) / 60) * 60, mx = Math.ceil(Math.max(...D) / 60) * 60, X = i => L + (W - L - R) * i / (nj - 1), Y = v => T + (H - T - B) * (1 - (v - mn) / (mx - mn || 1));
+  const pas = mx - mn > 600 ? 240 : 120, gr = []; for (let v = mn; v <= mx; v += pas) gr.push(v);
+  const MS = ['janv.', 'avr.', 'juil.', 'oct.'], MJ = [0, 90, 181, 273];
+  const L1 = (ic, t, v, s) => html`<div class="dtl"><span class="dti">${ic}</span><span class="dtn">${t}${s && html`<small>${s}</small>`}</span><b>${v}</b></div>`;
+  return html`<div class="dtb">
+    <div class="dtg"><div><span>Lever</span><b>${z.a ? hmn(z.a) : '—'}</b></div><div><span>Midi solaire</span><b>${hmn(z.midi)}</b></div><div><span>Coucher</span><b>${z.b ? hmn(z.b) : '—'}</b></div></div>
+    ${L1(LI('<path d="M5 17a7 7 0 0 1 14 0"/><path d="M2 20h20M12 4v4M9 7l3-3 3 3"/>', 17), 'Aube civile', civ.a ? hmn(civ.a) : '—', 'il fait assez clair pour se passer d’éclairage')}
+    ${L1(LI('<path d="M5 17a7 7 0 0 1 14 0"/><path d="M2 20h20M12 4v4M9 5l3 3 3-3"/>', 17), 'Crépuscule civil', civ.b ? hmn(civ.b) : '—')}
+    ${dor.b && z.b && L1(LI('<circle cx="12" cy="15" r="4"/><path d="M12 6v2M4 15H2M22 15h-2M6.3 9.3l1.4 1.4M17.7 9.3l-1.4 1.4M2 20h20"/>', 17), 'Heure dorée du soir', `${hmn(dor.b)} – ${hmn(z.b)}`, 'lumière douce et chaude, soleil à moins de 6° de l’horizon')}
+    ${L1(LI('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>', 17), 'Durée du jour', z.duree != null ? dureeTx(z.duree) : '—', varT)}
+    ${L1(LI('<path d="M3 20h18M3 20L17 6"/><path d="M9 20a6 6 0 0 0-1.8-4.2"/>', 17), 'Hauteur maximale du soleil', `${fr(Math.round(hmax))}°`, `à ${hmn(z.midi)}`)}
+    ${solTx && html`<p class="dtp2">${solTx}</p>`}
+    <p class="dtu">Durée du jour au fil de l’année ${an}</p>
+    <svg class="dtgr" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`Durée du jour à ${c.n} au fil de l’année`}>
+      ${gr.map(v => html`<line x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke="#E6EAF0"/><text x=${L - 5} y=${Y(v) + 3.5} text-anchor="end" class="dtk">${v / 60}${NB}h</text>`)}
+      ${MJ.map((j, k) => html`<text x=${X(j)} y=${H - 5} class="dtk">${MS[k]}</text>`)}
+      <path d=${'M' + D.map((v, i) => `${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('L')} fill="none" stroke="#F0A92E" stroke-width="2.4" stroke-linejoin="round"/>
+      ${auj >= 0 && auj < nj && html`<line x1=${X(auj)} x2=${X(auj)} y1=${T} y2=${H - B} stroke="#13224A" stroke-width="1" stroke-dasharray="3 3"/><circle cx=${X(auj)} cy=${Y(D[auj])} r="4.5" fill="#F0A92E" stroke="#fff" stroke-width="2"/>
+        <text x=${X(auj) + (auj > nj * .8 ? -6 : 6)} y=${Y(D[auj]) - 8} text-anchor=${auj > nj * .8 ? 'end' : 'start'} class="dtk dtk2">aujourd’hui · ${dureeTx(D[auj])}</text>`}
+    </svg>
+    <p class="dtsrc">Heures calculées pour ${c.n} (formules de la NOAA), à une minute près ; relief non pris en compte.</p></div>`; };
+
+const LuneD = ({ c }) => { const now = Date.now(), m0 = minuitP(now), il = lunIll(now), lt = lunTemps(c, m0), lt2 = lunTemps(c, minuitP(m0 + 30 * 36e5)), pl = lunProch(now, .5), nv = lunProch(now, 0);
+  const hd = (a, b) => a ? hmn(a) : b ? html`${hmn(b)}<small> demain</small>` : '—';
+  const jours = Array.from({ length: 30 }, (_, i) => { const t = m0 + i * 864e5 + 12 * 36e5; return { t, p: lunIll(t).p }; });
+  const ev = [[pl, 'Prochaine pleine lune'], [nv, 'Prochaine nouvelle lune']].filter(e => e[0]).sort((a, b) => a[0] - b[0]);
+  const jp = t => { const j = Math.round((minuitP(t) - m0) / 864e5); return j === 0 ? 'aujourd’hui' : j === 1 ? 'demain' : `dans ${j}${NB}jours`; };
+  return html`<div class="dtb">
+    <div class="dtlh"><${LunSvg} p=${il.p} r=${38} cls="dtlg"/><div><b>${lunNom(il.p)}</b><span>Éclairée à ${Math.round(il.f * 100)}${NB}%</span><span>${il.p < .5 ? 'croissante : elle grossit chaque soir' : 'décroissante : elle diminue chaque nuit'}</span></div></div>
+    <div class="dtg dtg2"><div><span>Lever</span><b>${hd(lt.lev, lt2.lev)}</b></div><div><span>Coucher</span><b>${hd(lt.cou, lt2.cou)}</b></div></div>
+    ${ev.map(([t, n]) => html`<div class="dtl"><span class="dti"><${LunSvg} p=${n.includes('pleine') ? .5 : 0} r=${8}/></span><span class="dtn">${n}<small>${jp(t)}</small></span><b>${MAJ(jourL(t))}, vers ${hmn(Math.round(t / 9e5) * 9e5)}</b></div>`)}
+    <p class="dtu">Les phases des 30 prochains jours</p>
+    <div class="dtcal" role="list">${jours.map((j, i) => { const p = paris(j.t), k = pl && minuitP(pl) === minuitP(j.t) ? 'Pleine lune' : nv && minuitP(nv) === minuitP(j.t) ? 'Nouvelle lune' : '';
+      return html`<div class=${'dtc' + (i === 0 ? ' on' : '') + (k ? ' ev' : '')} role="listitem" title=${`${MAJ(jourL(j.t))} : ${lunNom(j.p).toLowerCase()}`}><span>${i === 0 ? 'auj.' : p.d}</span><${LunSvg} p=${j.p} r=${8}/>${k && html`<small>${k === 'Pleine lune' ? 'pleine' : 'nouvelle'}</small>`}</div>`; })}</div>
+    <a class="dtlien" href="#ciel">Voir le ciel de nuit : planètes, étoiles filantes, nuages cette nuit ›</a>
+    <p class="dtsrc">Lever et coucher calculés pour ${c.n} à quelques minutes près ; relief non pris en compte.</p></div>`; };
+
 const hm2 = t => t.replace(/^(\d+)\s*h\s*(\d*)$/, (_, h, m) => `${h}:${m || '00'}`);
 function TrioM({ c, quatre }) {
-  const s = soleil(c), x = plus(c), l = lune(), g = gain(c), f = fete(), f1 = fete(1);
+  const s = soleil(c), x = plus(c), l = lune(), g = gain(c), f = fete(), f1 = fete(1), [det, setDet] = useState(null), fer = () => setDet(null);
+  const CHV = html`<i class="vm-chv" aria-hidden="true">›</i>`;
   const nv = x.air ? (x.aq <= 20 ? 0 : x.aq <= 40 ? 1 : x.aq <= 60 ? 2 : x.aq <= 80 ? 3 : x.aq <= 100 ? 4 : 5) : -1;
   return html`<div class="vm-trio">
-    ${s && html`<div class="vm-k"><p class="vm-kt">${SVL.lev}Soleil</p><strong class="nw">${hm2(s[0])} – ${hm2(s[1])}</strong>${g && html`<span>Jour ${g}</span>`}</div>`}
-    <div class="vm-k"><p class="vm-kt">${l.svg}Lune</p><strong class="nw">${l.n.replace('Premier croissant', '1er croissant').replace('Dernier croissant', 'Dernier crois.')}</strong><span>Éclairée à ${l.f}${NB}%</span></div>
+    ${s && html`<button type="button" class="vm-k vm-kb" onClick=${() => setDet('soleil')} aria-label=${`Soleil : lever ${s[0]}, coucher ${s[1]}. Voir plus`}>${CHV}<p class="vm-kt">${SVL.lev}Soleil</p><strong class="nw">${hm2(s[0])} – ${hm2(s[1])}</strong>${g && html`<span>Jour ${g}</span>`}</button>`}
+    <button type="button" class="vm-k vm-kb" onClick=${() => setDet('lune')} aria-label=${`Lune : ${l.n.toLowerCase()}, éclairée à ${l.f} %. Voir plus`}>${CHV}<p class="vm-kt">${l.svg}Lune</p><strong class="nw">${l.n.replace('Premier croissant', '1er croissant').replace('Dernier croissant', 'Dernier crois.')}</strong><span>Éclairée à ${l.f}${NB}%</span></button>
     ${nv >= 0 ? html`<div class="vm-k"><p class="vm-kt">${SVL.air}Air</p><strong>${MAJ(x.air)}</strong><span class="vm-air" role="img" aria-label=${`Qualité de l’air : ${x.air}`}>${AIR6.map((k, i) => html`<u class=${i === nv ? 'on' : ''} style=${`background:${i === nv ? k[0] : k[1]};${i === nv ? 'outline-color:' + k[0] : ''}`}/>`)}</span></div>`
       : x.uv ? html`<div class="vm-k"><p class="vm-kt">${SVL.uv}UV</p><strong>${x.uv.v}</strong><span>${x.uv.m}</span></div>` : ''}
     ${quatre && html`<div class="vm-k"><p class="vm-kt">${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 18)}Fête du jour</p><strong>${f || '—'}</strong>${f1 && html`<span>Demain ${f1}</span>`}</div>`}
-  </div>${!quatre && f && html`<p class="vm-fete">${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 15)}Fête du jour : <b>${f}</b>${f1 ? ` · demain ${f1}` : ''}</p>`}`;
+  </div>${det === 'soleil' && html`<${FenD} t=${html`${SVL.lev}Soleil`} sous=${`${c.n} · ${jourL(Date.now())}`} x=${fer}><${SoleilD} c=${c}/></${FenD}>`}
+  ${det === 'lune' && html`<${FenD} t=${html`${l.svg}Lune`} sous=${`${c.n} · ${jourL(Date.now())}`} x=${fer}><${LuneD} c=${c}/></${FenD}>`}${!quatre && f && html`<p class="vm-fete">${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 15)}Fête du jour : <b>${f}</b>${f1 ? ` · demain ${f1}` : ''}</p>`}`;
 }
 
 // couleur de la température (même échelle que l'ancien graphique : chaud ambre → vert → turquoise → bleu → froid indigo)

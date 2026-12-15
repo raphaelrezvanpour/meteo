@@ -1844,3 +1844,26 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 .t7ja .t7jm{grid-column:2;grid-row:1;font-size:14px;padding-top:2px}
 .t7ja .t7jx{grid-column:1/-1;grid-row:2;margin:5px 0 0;font-size:13.5px;line-height:1.42;color:#2B3748}
 .vd-b7 .t7ja{padding:13px 16px 12px}.vd-b7 .t7ja .t7jd b{font-size:23px}.vd-b7 .t7ja .t7jm{font-size:15.5px}.vd-b7 .t7ja .t7jx{font-size:15px}
+
+/* cartes Soleil et Lune cliquables, et leur fenêtre de détail */
+.vm-kb{position:relative;display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s}
+.vm-kb:hover{border-color:#CFC7B8;box-shadow:0 2px 8px rgba(20,30,60,.07)}.vm-kb:focus-visible{outline:2px solid #2F6FD6;outline-offset:2px}
+.vm-chv{position:absolute;top:7px;right:9px;font-style:normal;font-size:15px;line-height:1;color:#A7AFBD}.vd-corps .vm-chv{top:12px;right:13px}
+.dtf{position:fixed;inset:0;z-index:60;background:rgba(15,25,45,.42);display:flex;align-items:flex-end;justify-content:center}
+.dtp{width:100%;max-width:560px;max-height:90vh;overflow:auto;background:#fff;border-radius:20px 20px 0 0;padding:14px 16px 20px;box-shadow:0 -8px 30px rgba(0,0,0,.18);color:#13224A}
+@media (min-width:760px){.dtf{align-items:center}.dtp{border-radius:20px;padding:20px 24px 22px}}
+.dth{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.dtt{margin:0;display:flex;align-items:center;gap:7px;font-size:20px;font-weight:800;line-height:1.2}.dtt .pi{width:24px;height:24px}
+.dts{margin:3px 0 0;font-size:13px;color:#5D6578}.dtx{border:0;background:#F1F4F8;width:34px;height:34px;border-radius:50%;font-size:22px;line-height:1;color:#13224A;cursor:pointer;flex:none}
+.dtb{margin-top:14px}
+.dtg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.dtg2{grid-template-columns:repeat(2,1fr)}
+.dtg>div{background:#F7F4EE;border-radius:12px;padding:9px 10px;text-align:center}.dtg span{display:block;font-size:12px;color:#5D6578}.dtg b{display:block;margin-top:2px;font-size:18px;font-weight:800}.dtg small{font-size:12px;font-weight:600;color:#5D6578}
+.dtl{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #EEF1F5}.dti{flex:none;width:26px;display:flex;justify-content:center;color:#C9831F}.dti .pi{width:20px;height:20px}
+.dtn{flex:1;min-width:0;font-size:14px}.dtn small{display:block;font-size:12px;color:#7A8394}.dtl>b{font-size:14.5px;font-weight:800;white-space:nowrap;text-align:right}
+.dtp2{margin:10px 0 0;padding:10px 12px;background:#FFF6E3;border-radius:10px;font-size:13.5px;line-height:1.45;color:#5A4210}
+.dtu{margin:16px 0 4px;font-size:12px;font-weight:700;color:#5D6578}.dtgr{display:block;width:100%;height:auto}.dtk{font-size:9.5px;fill:#7A8394;font-family:inherit}.dtk2{fill:#13224A;font-weight:700}
+.dtlh{display:flex;align-items:center;gap:16px;margin-bottom:12px}.dtlg{width:84px;height:84px;flex:none}.dtlh b{display:block;font-size:19px;font-weight:800}.dtlh span{display:block;font-size:13.5px;color:#5D6578;margin-top:2px}
+.dtcal{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}@media (min-width:500px){.dtcal{grid-template-columns:repeat(10,1fr)}}
+.dtc{display:flex;flex-direction:column;align-items:center;padding:4px 0 3px;border-radius:9px;font-size:11px;color:#5D6578}.dtc .pi{width:22px;height:22px}.dtc small{font-size:9.5px;font-weight:700;color:#B07A10}
+.dtc.on{background:#13224A;color:#fff}.dtc.ev{background:#FFF3D6}.dtc.on.ev{background:#13224A}
+.dtlien{display:block;margin-top:14px;padding:11px 12px;border:1px solid #E4E9F0;border-radius:12px;font-size:14px;font-weight:700;color:#2F4C8A;text-decoration:none}.dtlien:hover{background:#F7F9FC}
+.dtsrc{margin:12px 0 0;font-size:11.5px;color:#8A93A3}
