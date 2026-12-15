@@ -1,399 +1,356 @@
-// page « Feux de forêt » (#feux) : données de la branche feux (d/feux/jour.json, zone_danger.json, zones/) ; carte plein cadre comme Cyclones, « près de chez toi » quand une ville est choisie
+// page « Feux de forêt » (#feux) — « ma région d’abord » : autour de chez toi (danger 7 jours, feux à moins de 50 km, alerte), puis la France, puis la saison et le monde
+// données de la branche feux (copiées dans d/feux/) : jour.json, zone_danger.json, zones/ (points chauds 0,01°), points_monde.json (points regroupés),
+// geo_fr.json (départements + BE/LU/CH), geo_europe.json (fond de carte), geo_monde.json (pays, pour nommer le pays d’un foyer). Source manquante : « données indisponibles », jamais « aucun feu ».
+// Carte vectorielle (canevas, projection de Mercator) : glisser, zoomer à la molette ou aux deux doigts.
 (window.EMB_PAGES = window.EMB_PAGES || {}).feux = E => {
-  const { html, useState, useEffect, useRef, NB, fr, MAJ, paris, useMob, StMenu, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvPlein, stOrd } = E;
+  const { html, useState, useEffect, useRef, NB, fr, useMob, StTab, StComp } = E;
   const ok = v => v != null && isFinite(v);
-  const ROUGE = '#C4322B', INK = '#13224A', MU = '#5B6680', SV_26 = '#E0700F', HL = ['#7B3FA0', '#2E7D6B', '#B0601C', '#1F6FB2'];
-  const OC_STR = [[-1, '#123A7A'], [-.7, '#2563C9'], [-.42, '#6EA6E8'], [-.16, '#C4D8EE'], [0, '#E8E1D4'], [.16, '#F6D3AE'], [.42, '#F6A54C'], [.72, '#E5612A'], [1, '#C3262F'], [1.25, '#7E0E2E']];
-  const pal = (P, v) => { v = Math.max(P[0][0], Math.min(P[P.length - 1][0], v)); let i = 0; while (i < P.length - 2 && v > P[i + 1][0]) i++; const [a, ca] = P[i], [b, cb] = P[i + 1], f = (v - a) / (b - a || 1), x = [1, 3, 5].map(k => parseInt(ca.slice(k, k + 2), 16)), y = [1, 3, 5].map(k => parseInt(cb.slice(k, k + 2), 16)); return `rgb(${x.map((u, k) => Math.round(u + (y[k] - u) * f)).join(',')})`; };
-  const coulAn = t => pal(OC_STR, (-.42 + .9 * t) / .45);
   const ent = v => Math.round(v).toLocaleString('fr-FR');
-  const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'], D0 = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-  const jm = iso => { const p = paris(Date.parse(iso.slice(0, 10) + 'T12:00:00Z')); return `${p.d}${p.d === 1 ? 'er' : ''} ${p.m}`; };
-  const jc = iso => { const m = /(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${+m[3]} ${MOIS[+m[2] - 1]}` : ''; };
-  // >>> kit mobile (copie identique dans planete, feux, vagues, sable) : s'appuie sur le kit d'EMB (useW, useLecture, Bulle, sansChevauchement) ; grille ronde, fiches, point de départ du recadrage
-  const { useLecture, Bulle, sansChevauchement } = E;
-  const useW = () => { const r = useRef(null); return [r, E.useW(r)]; };
-  const grille = (a, b, nMax = 5) => { const sp = (b - a) || 1; let p = Math.pow(10, Math.floor(Math.log10(sp / nMax))); for (let t = 0; t < 6; t++, p *= 10) for (const m of [1, 2, 2.5, 5]) { const st = m * p, lo = Math.floor(a / st + 1e-9) * st, hi = Math.ceil(b / st - 1e-9) * st, n = Math.round((hi - lo) / st) + 1; if (n <= nMax) return { lo, hi, st, v: Array.from({ length: n }, (_, k) => +(lo + k * st).toFixed(6)) }; } return { lo: a, hi: b, st: sp, v: [a, b] }; };
-  const xEti = (it, W, y, f = 12) => sansChevauchement(it.map(e => ({ ...e, y, f })), { gap: 8, W });
-  const lecI = (hx, L, R, W, n) => hx == null ? null : Math.max(0, Math.min(n - 1, Math.round((hx - L) / (W - L - R) * (n - 1))));
-  const recadre = (xc, ratio) => { const k = .9 / ratio; return k > 1 ? Math.max(0, Math.min(1, (xc * k - .5) / (k - 1))) : .5; }; // StCarte recadre = part du défilement, xc = point de l'image à mettre au centre
-  function Fiches({ items, max = 8 }) {
-    const [tout, setTout] = useState(false), vis = tout ? items : items.slice(0, max);
-    return html`<div class="st-fis">${vis.map(f => html`<div class="st-fi"><div class="st-fn p2-fn"><span>${f.nom}${f.ou ? html` <span class="p2-fo">${f.ou}</span>` : ''}</span>${f.droite ? html`<span class="p2-fd">${f.droite}</span>` : ''}</div>${f.vals && html`<div class="st-fv">${f.vals.filter(Boolean).map(([l, v]) => html`<span>${l && html`<i>${l}</i>`}<b>${v}</b></span>`)}</div>`}${f.bas ? html`<p class="p2-fb">${f.bas}</p>` : ''}</div>`)}
-      ${items.length > max && html`<button type="button" class="st-lk st-voir st-fvt" aria-expanded=${tout} onClick=${() => setTout(!tout)}>${tout ? 'Voir moins' : `Voir tout (${items.length})`}</button>`}</div>`;
-  }
-  if (!document.getElementById('p2-kit-css')) { const s = document.createElement('style'); s.id = 'p2-kit-css'; s.textContent = `
-.p2-g{position:relative}.p2-g svg{display:block;max-width:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-.p2-lg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.p2-lg span{display:inline-flex;align-items:center;gap:6px;border:1px solid #E6E2DA;border-radius:999px;padding:3px 10px;font-size:13px;color:#13224A;background:#fff}.p2-lg i{width:12px;height:3px;border-radius:2px;flex:none}.p2-lg b{font-weight:700}
-.p2-fn{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.p2-fo{font-weight:400;color:#5B6680;font-size:13px}.p2-fd{flex:none;font-size:14.5px}
-.p2-fb{margin:3px 0 0;font-size:13px;line-height:1.4;color:#5B6680}
-@media (max-width:899px){.p2-full{margin-left:-10px;margin-right:-10px}}`; document.head.append(s); }
-  // <<< kit mobile
-  const ICO = (p, s = 16) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: p }}/>`;
-  const AGR = '<path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6"/>', XX = '<path d="M6 6l12 12M18 6L6 18"/>';
-  if (!document.getElementById('pg-feux-css')) { const s = document.createElement('style'); s.id = 'pg-feux-css'; s.textContent = `
-.fx-cw .st-cw{border-radius:12px 12px 0 0}
-.fx-js{display:flex;gap:4px;padding:8px;background:#0E1A33;border-radius:0 0 12px 12px;overflow-x:auto;scrollbar-width:none}.fx-js::-webkit-scrollbar{display:none}
-.fx-j{flex:1;min-width:64px;border:0;background:none;color:#C9D2E0;padding:8px 6px;border-radius:8px;text-align:center;cursor:pointer;font:600 12px Geist,system-ui,sans-serif}
-.fx-j[aria-pressed=true]{background:#fff;color:#13224A}.fx-j i{display:block;height:6px;border-radius:3px;margin:5px 8px 0}
-.fx-feux .st-pl{display:none}.fx-feux .st-pd{width:9px;height:9px;left:-4.5px;top:-4.5px;border-width:1.5px}
-.fx-lg{display:flex;flex-direction:column;gap:4px}.fx-lg span{display:flex;align-items:center;gap:7px}.fx-lg i{width:18px;height:9px;border-radius:2px;flex:none}
-.fx-pt{display:inline-block;width:9px;height:9px;border-radius:50%;background:#F08A3C;border:1.5px solid #fff;margin-right:6px;vertical-align:-1px}
-.fx-c{display:inline-block;width:30px;height:14px;border-radius:3px;vertical-align:middle}
-.fx-tab .st-tab td,.fx-tab .st-tab th{text-align:center}.fx-tab .st-tab td:first-child,.fx-tab .st-tab th:first-child{text-align:left}
-.fx-ou{font-weight:400;color:#5B6680}
-.fx-cb svg{display:block;max-width:100%}
-.fx-lgd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px;color:#5B6680;margin-bottom:6px}.fx-lgd b{color:#13224A}
-.fx-i26{display:inline-block;width:16px;height:3px;border-radius:2px;background:#E0700F;margin-right:5px;vertical-align:middle}
-.fx-ihab{display:inline-block;width:16px;border-top:1.5px dashed #13224A;margin-right:5px;vertical-align:middle;opacity:.6}
-.fx-ramp{display:inline-flex;align-items:center;gap:5px}.fx-ramp span{display:inline-flex}.fx-ramp i{width:7px;height:6px}
-.fx-cmp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px;font-size:12px;color:#5B6680}
-.fx-cy{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--c);border-radius:999px;background:#fff;padding:2px 8px;font:12px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}.fx-cy b{color:var(--c)}
-.fx-plus{position:relative}.fx-cya{border:1px dashed #C9C3B8;border-radius:999px;background:#fff;padding:3px 9px;font:12px Geist,system-ui,sans-serif;color:#5B6680;cursor:pointer}
-.fx-ans{position:absolute;z-index:5;top:28px;left:0;background:#fff;border:1px solid #E6E2DA;border-radius:8px;padding:4px;display:grid;grid-template-columns:repeat(4,auto);gap:2px;box-shadow:0 6px 18px rgba(19,34,74,.12)}
-.fx-ans button{border:0;background:none;padding:4px 8px;border-radius:6px;font:13px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}.fx-ans button:hover{background:#F1EEE7}
-.fx-agr{display:inline-flex;align-items:center;gap:6px;border:1px solid #E6E2DA;background:#fff;color:#13224A;border-radius:8px;padding:6px 10px;font:600 12.5px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
-.fx-dg{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px}.fx-dh{padding-bottom:6px}.fx-dh span{text-align:center;font-size:12px;color:#5B6680}
-.fx-dr{padding:9px 0 10px;border-top:1px solid #E6E2DA}.fx-dr p{margin:0 0 6px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font:700 14.5px/1.3 Geist,system-ui,sans-serif;color:#13224A}.fx-dn{flex:none;font-size:12.5px;font-weight:500;color:#5B6680}.fx-dg i{display:block;height:16px;border-radius:4px;background:#EFEAE2}
-@media (max-width:899px){.fx-lgd,.fx-cmp{font-size:13px}.fx-j{min-width:46px;font-size:11.5px;padding:7px 4px}.fx-j i{margin:5px 4px 0}.fx-c{width:20px}.st-legm .fx-lg{flex-direction:row;flex-wrap:wrap;gap:4px 12px}}`; document.head.append(s); }
+  const km2 = v => v >= 100 ? ent(v) : v >= 10 ? fr((+v).toFixed(0)) : fr((+v).toFixed(1));
+  // âge des points chauds (minutes) : couleur et libellé
+  const AGES = [[360, '#FF3B1F', 'moins de 6 h'], [720, '#FF8A1A', '6 à 12 h'], [1440, '#FFC94D', '12 à 24 h'], [1e9, '#9C927F', 'plus de 24 h']];
+  const ageI = m => { const i = AGES.findIndex(a => m < a[0]); return i < 0 ? 3 : i; };
+  const ilya = m => m < 60 ? `il y a ${Math.max(1, Math.round(m))}${NB}min` : `il y a ${Math.round(m / 60)}${NB}h`;
+  const hP = ms => new Date(ms).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).replace(':', NB + 'h' + NB);
+  const jP = ms => new Date(ms).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' });
+  const ZONES = [['monde', 'Monde', [-130, -46, 160, 72]], ['europe', 'Europe et Méditerranée', [-12, 33, 38, 62]], ['afrique', 'Afrique', [-20, -36, 55, 38]],
+    ['ameriques', 'Amériques', [-170, -56, -30, 72]], ['asie', 'Asie et Océanie', [55, -48, 180, 72]]];
+  const DIRS = ['au nord', 'au nord-est', 'à l’est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l’ouest', 'au nord-ouest'];
+  const dist = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return 6371 * Math.hypot(x, y); };
+  const dirV = (a, b, c, d) => DIRS[Math.round(((Math.atan2((d - b) * Math.cos(a * Math.PI / 180), c - a) * 180 / Math.PI + 360) % 360) / 45) % 8];
+  const MY = la => { la = Math.max(-82, Math.min(82, la)); return Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI; };   // Mercator, en « degrés »
+  const LA = y => (2 * Math.atan(Math.exp(y * Math.PI / 180)) - Math.PI / 2) * 180 / Math.PI;
+  const rayon = (frp, z) => Math.max(1.5, Math.min(8, 1.1 + Math.sqrt(Math.max(0, frp)) / 3.3)) * (z < 6 ? .62 : z < 20 ? .8 : 1);
 
-  // surface cumulée semaine après semaine : l'année en cours face à chaque année passée ; mobile : haute, pleine largeur, axe dans le graphique, lecture au doigt
-  function Cumul({ A, clim, y, an, comp, setComp, noms, mob, big }) {
-    const [r, W0] = useW(), [hx, lec] = useLecture(), [liste, setListe] = useState(false);
-    const ans = Object.entries(A || {}).filter(([, v]) => v && v.length).sort((a, b) => a[0] - b[0]), ys = ans.map(([k]) => +k), AA = Object.fromEntries(ans);
-    const n = Math.max(clim.length, ...ans.map(([, v]) => v.length)), W = Math.max(280, W0 || 0), H = big ? Math.max(360, Math.min(560, innerHeight - 260)) : mob ? Math.max(240, Math.round(W * .82)) : 300, L = mob ? 4 : 40, R = mob ? 8 : 64, T = mob ? 22 : 12, B = 26;
-    const tout = [...clim, ...y, ...ans.flatMap(([, v]) => v)].filter(ok), G = mob ? grille(0, Math.max(...tout) * 1.04, 5) : null, pas = G ? G.st : 25000, hi = G ? G.hi : Math.max(pas, Math.ceil(Math.max(...tout) * 1.04 / pas) * pas);
-    const X = k => L + k / (n - 1) * (W - L - R), Y = v => T + (hi - v) / hi * (H - T - B);
-    const path = v => 'M' + v.map((u, k) => ok(u) ? `${X(k).toFixed(1)} ${Y(u).toFixed(1)}` : null).filter(Boolean).join(' L');
-    const gr = G ? G.v : []; if (!G) for (let v = 0; v <= hi; v += pas) gr.push(v);
-    const cm = comp.filter(k => AA[k] && k !== an), ny = y.length - 1, hv = lecI(hx, L, R, W, n);
-    const lignes = hv == null ? [] : [[an, SV_26, y[hv]], ...cm.map((k, i) => [k, HL[i % HL.length], AA[k][hv]]), ['moyenne', INK, clim[hv]]].filter(l => ok(l[2]));
-    const sem = k => { const d = new Date(Date.UTC(an, 0, 1 + k * 7 + 3)); return `${d.getUTCDate()} ${MOIS[d.getUTCMonth()]}`; };
-    const xl = MOIS.map((m, k) => ({ x: X((D0[k] + 15) / 7), t: m })).filter((_, k) => !mob || k % 3 === 0);
-    const fs = mob ? 12 : 11, py = ny >= 0 && ok(y[ny]) ? Y(y[ny]) : 0, finD = mob && X(ny) > W - 50;
-    return html`<div class="fx-cb">
-      <div class="fx-lgd"><span><i class="fx-i26"></i><b>${an}</b></span><span><i class="fx-ihab"></i>moyenne ${ys[0]}-${ys[ys.length - 1]}</span>${ys.length > 1 && html`<span class="fx-ramp">${ys[0]}<span>${Array.from({ length: 14 }, (_, k) => html`<i style=${`background:${coulAn(k / 13)}`}></i>`)}</span>${ys[ys.length - 1]} · une ligne par année</span>`}</div>
-      <div class="fx-cmp"><span>Comparer</span>${cm.map((k, i) => html`<button type="button" class="fx-cy" style=${`--c:${HL[i % HL.length]}`} onClick=${() => setComp(comp.filter(z => z !== k))} aria-label=${`Retirer ${k} de la comparaison`}><b>${k}</b>${noms[k] ? html`<span>${noms[k]}</span>` : ''}${ICO(XX, 12)}</button>`)}
-        ${cm.length < 4 && html`<span class="fx-plus"><button type="button" class="fx-cya" aria-expanded=${liste} onClick=${() => setListe(!liste)}>+ année</button>${liste && html`<div class="fx-ans" role="listbox">${ys.slice().reverse().filter(k => !cm.includes(k)).map(k => html`<button type="button" role="option" onClick=${() => { setComp([...cm, k]); setListe(false); }}>${k}</button>`)}</div>`}</span>`}</div>
-      <div class=${'p2-g' + (mob ? ' p2-full' : '')} ref=${r}><svg viewBox=${`0 0 ${W} ${H}`} width=${W} height=${H} role="img" aria-label=${`Surface brûlée cumulée en ${an}, semaine par semaine, comparée à chaque année depuis ${ys[0]}`} ...${lec}>
-        ${gr.map((v, k) => html`<line x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke="#E9E4DA"/>${mob ? html`<text x=${L + 2} y=${Y(v) - 5} font-size=${fs} fill="#5D6578" paint-order="stroke" stroke="#fff" stroke-width="3">${ent(v)}${k === gr.length - 1 ? `${NB}ha` : ''}</text>` : html`<text x=${L - 6} y=${Y(v) + 4} text-anchor="end" font-size=${fs} fill="#5D6578">${ent(v / 1000)}</text>`}`)}
-        ${xl.map(e => html`<text x=${e.x} y=${H - 7} text-anchor="middle" font-size=${fs} fill="#5D6578">${e.t}</text>`)}
-        ${ans.map(([, v], i) => html`<path d=${path(v)} fill="none" stroke=${coulAn(ans.length > 1 ? i / (ans.length - 1) : 1)} stroke-width="1" stroke-opacity=".7"/>`)}
-        <path d=${path(clim)} fill="none" stroke=${INK} stroke-opacity=".6" stroke-width="1.4" stroke-dasharray="4 3"/>
-        ${cm.map((k, i) => { const c = HL[i % HL.length]; return html`<path d=${path(AA[k])} fill="none" stroke="#fff" stroke-width="4"/><path d=${path(AA[k])} fill="none" stroke=${c} stroke-width="2"/>`; })}
-        <path d=${path(y)} fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><path d=${path(y)} fill="none" stroke=${SV_26} stroke-width="3" stroke-linejoin="round"/>
-        ${ny >= 0 && ok(y[ny]) && html`<circle cx=${X(ny)} cy=${py} r="5" fill=${SV_26} stroke="#fff" stroke-width="2"/><text x=${finD ? X(ny) - 4 : X(ny) + 9} y=${finD ? py - 11 : py + 4} text-anchor=${finD ? 'end' : 'start'} font-size=${mob ? 13.5 : 12.5} font-weight="800" fill=${INK} paint-order="stroke" stroke="#fff" stroke-width="3">${an}</text>`}
-        ${hv != null && html`<${Bulle} x=${X(hv)} W=${W} T=${T} H=${H - B} titre=${`Semaine ${hv + 1} · ${sem(hv)}`} lignes=${lignes.map(l => [String(l[0]), l[1], `${ent(l[2])}${NB}ha`])}/>${lignes.map(l => html`<circle cx=${X(hv)} cy=${Y(l[2])} r="3.5" fill=${l[1]} stroke="#fff" stroke-width="1.5"/>`)}`}
-      </svg></div></div>`;
-  }
-  // une barre par année, haute sur mobile
-  function BarresAn(p) { const [r, W] = useW(); return html`<div class=${p.mob ? 'p2-full' : ''} ref=${r}><${StBarres} ...${p} H=${p.mob ? Math.max(220, Math.round((W || 360) * .68)) : 200}/></div>`; }
-  // les départements sur mobile : nom en gras, puis les jours en pastilles alignées sous une seule ligne de jours
-  const DepsMob = ({ deps, JS, NIV }) => html`<div class="fx-dm" style=${`--n:${JS.length}`}><div class="fx-dg fx-dh">${JS.map((d, k) => html`<span>${k === 0 ? 'Auj.' : k === 1 ? 'Dem.' : d.nom.slice(0, 3) + '.'}</span>`)}</div>
-    ${deps.map(d => { const c0 = NIV[d.niv && d.niv[0]]; return html`<div class="fx-dr"><p><span>${d.nom} <span class="fx-ou">(${d.code})</span></span>${c0 ? html`<span class="fx-dn">${MAJ(c0.nom)} auj.</span>` : ''}</p><div class="fx-dg">${JS.map((_, k) => { const c = NIV[d.niv && d.niv[k]]; return html`<i style=${c ? `background:${c.c}` : ''} title=${c ? `${MAJ(c.nom)}${ok(d.fwi[k]) ? ` · FWI ${fr((+d.fwi[k]).toFixed(1))}` : ''}` : ''}></i>`; })}</div></div>`; })}</div>`;
-
-
-  // ---------------------------------------------------------------- page refondue : carte plein cadre (comme Cyclones), « près de chez toi » si une ville est choisie
-  const CSS3 = `.fx3{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0F2038;color:#fff}.fx3-map{position:relative;overflow:hidden;background:#0F2038}
-.fx3-gr{position:absolute;left:0;right:0;top:0;height:300px;background:linear-gradient(180deg,rgba(8,16,33,.94) 0%,rgba(8,16,33,.8) 36%,rgba(8,16,33,.38) 70%,rgba(8,16,33,0));pointer-events:none;z-index:1}
-.fx3-ti h1{margin:0;color:#fff;font-size:40px;line-height:1.05;letter-spacing:-.02em}.fx3-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
-.fx3-vd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.fx3-vd b{font-size:20px;color:#fff;letter-spacing:-.01em;line-height:1.25}
-.fx3-pl{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:13.5px;background:rgba(10,20,40,.72);color:#fff;border:1px solid rgba(255,255,255,.22);font-weight:500;line-height:1.3}.fx3-pl i{display:block;width:9px;height:9px;border-radius:50%;flex:none}
-.fx3-sw{display:flex;gap:8px;flex-wrap:wrap}.fx3-sw button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.fx3-sw button svg{flex:none}.fx3-sw button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}
-.fx3-js{display:flex;gap:4px;flex-wrap:wrap}.fx3-js button{border:1px solid rgba(255,255,255,.25);background:rgba(10,20,40,.75);color:#DCE4F0;border-radius:8px;padding:5px 9px 6px;font:600 12px Geist,system-ui,sans-serif;cursor:pointer;text-align:center;min-width:58px}.fx3-js button i{display:block;height:5px;border-radius:3px;margin-top:4px}.fx3-js button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}
-.fx3-d .fx3-top{position:absolute;z-index:2;left:max(24px,calc((100vw - 1240px)/2));top:22px;right:470px;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
-.fx3-pn{position:absolute;right:max(16px,calc((100vw - 1240px)/2));top:18px;max-height:calc(100% - 76px);width:380px;z-index:2;background:#fff;color:#13224A;border-radius:16px;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.28)}
-.fx3-sb{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;padding:9px max(16px,calc((100vw - 1240px)/2));background:rgba(9,18,36,.82);color:#C8D2E2;font-size:12.5px}.fx3-sb b{color:#fff;font-weight:600}.fx3-sb .fx3-sbl{margin-left:auto;color:#AEB9CB;display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
-.fx3-m .fx3-top{position:absolute;z-index:2;left:14px;right:14px;top:14px;display:flex;flex-direction:column;gap:9px;align-items:flex-start}.fx3-m .fx3-ti h1{font-size:28px}.fx3-m .fx3-ti p{font-size:12.5px;margin-top:3px}.fx3-m .fx3-vd{gap:7px}.fx3-m .fx3-vd b{font-size:17px;width:100%}.fx3-m .fx3-gr{height:230px}
-.fx3-bas{position:absolute;left:0;right:0;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.fx3-bas::-webkit-scrollbar{display:none}.fx3-m .fx3-sw{flex-wrap:nowrap}.fx3-m .fx3-sw button{flex:none;height:42px;font-size:14.5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.fx3-ti2{position:relative;background:#fff;color:#13224A;border-radius:18px 18px 0 0;z-index:3;box-shadow:0 -6px 18px rgba(0,0,0,.25)}.fx3-ti2::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#D5D0C6;margin:8px auto 0}
-.fx3-lgm{margin:0;padding:8px 16px 0;font-size:11.5px;color:#5B6680;line-height:1.4;display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px}.fx3-m .fx3-js{padding:10px 16px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.fx3-m .fx3-js::-webkit-scrollbar{display:none}.fx3-m .fx3-js button{min-width:46px;flex:none}.fx3-m .fx3-js button{background:#F1EEE7;color:#13224A;border-color:#E6E2DA}.fx3-m .fx3-js button[aria-pressed=true]{background:#13224A;color:#fff;border-color:#13224A}
-.fx3-cadre{position:absolute;inset:0;overflow:hidden}.fx3-cadre img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}.fx3-cadre svg{position:absolute;left:0;top:0;display:block}
-.fx3-cadre img.fx3-fondu{-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent),linear-gradient(transparent,#000 6%,#000 94%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent),linear-gradient(transparent,#000 6%,#000 94%,transparent);mask-composite:intersect}
-.fx3-ws{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.fx3-ws::-webkit-scrollbar{display:none}.fx3-wi{position:relative;height:100%}.fx3-wi img{position:absolute;top:0;height:100%;max-width:none}
-.fx3-mk{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;pointer-events:none}.fx3-mk i{display:block;width:12px;height:12px;border-radius:50%;background:#FF7A2E;border:2px solid #fff;box-shadow:0 0 0 5px rgba(255,122,46,.25)}.fx3-mk span{position:absolute;left:18px;white-space:nowrap;background:rgba(14,26,51,.86);color:#fff;border-radius:8px;padding:3px 8px;font:600 12.5px Geist,system-ui,sans-serif}.fx3-mk span em{font-style:normal;font-weight:400;color:#C8D2E2}
-.fx3-mk.fx3-ici i{background:#fff;border-color:#13224A;box-shadow:0 0 0 6px rgba(255,255,255,.3)}
-.fx3-fi{padding:18px 20px;display:flex;flex-direction:column;gap:13px;min-width:0}.fx3-lab{margin:0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5B6680}
-.fx3-nm h2{margin:0;font:700 30px/1.1 Geist,system-ui,sans-serif;letter-spacing:-.02em;color:#13224A}.fx3-nm span{display:block;font-size:13.5px;color:#5B6680;margin-top:3px}
-.fx3-et{display:flex;align-items:flex-start;gap:9px;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4}.fx3-et i{display:block;width:10px;height:10px;border-radius:50%;background:currentColor;flex:none;margin-top:5px}.fx3-et b{display:block;font-size:14.5px}.fx3-et span{display:block;color:#13224A;margin-top:1px;font-size:13px}
-.fx3-v0{background:#E6F4EC;color:#1D6B43}.fx3-v1{background:#FFF0DB;color:#8A4B00}.fx3-v2{background:#FDE3E0;color:#A5180B}.fx3-vx{background:#EEF1F6;color:#4A5875}
-.fx3-dg{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}.fx3-dg>span{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;text-align:center}.fx3-dg em{font-style:normal;font-size:11.5px;color:#5B6680;white-space:nowrap}.fx3-dg i{display:block;width:100%;height:22px;border-radius:5px}.fx3-dg b{font-size:10.5px;font-weight:600;color:#13224A;line-height:1.15;min-height:24px}
-.fx3-big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.fx3-big b{font:700 26px/1.1 Geist,system-ui,sans-serif;letter-spacing:-.01em}.fx3-big span{font-size:13px;color:#5B6680}
-.fx3-li{margin:0;padding:0;list-style:none;font-size:13.5px}.fx3-li li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #E6E2DA;padding:7px 0}.fx3-li li>span:last-child{color:#5B6680;text-align:right;flex:none}.fx3-li b{font-weight:600}
-.fx3-src{margin:0;font-size:12px;color:#5B6680;line-height:1.45}.fx3-mu{color:#5B6680}.fx3-ast{margin:0;font-size:13px;line-height:1.45;background:#F6F5F2;border-radius:10px;padding:9px 11px;color:#13224A}
-.fx3-lgi{display:inline-flex;align-items:center;gap:6px}.fx3-lgi i{display:inline-block;width:9px;height:9px;border-radius:50%}.fx3-lgc{display:inline-flex;gap:2px}.fx3-lgc i{display:block;width:14px;height:7px;border-radius:2px}
-.fx3-cl{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px 34px;align-items:start}
-@media (max-width:899px){.fx3-fi{padding:12px 16px 18px}.fx3-nm h2{font-size:27px}.fx3-cl{grid-template-columns:1fr}}`;
-  // interrupteur des repères posé sur la carte (comme les autres pages de suivi)
-  const CSS_REP = `.fx3-ou{position:absolute;z-index:3;display:flex;gap:6px}.fx3-rep{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 13px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25)}.fx3-rep[aria-checked=true]{background:#fff;color:#13224A}`;
-  // repères (anneaux et noms des plus gros foyers du jour sur la carte du monde) : masqués par défaut, choix mémorisé
-  const REP = 'emb-feux-reperes';
-  const repLu = () => { try { return localStorage.getItem(REP) === '1'; } catch (e) { return false; } };
-  // place vraiment libre sur la carte, mesurée sur les éléments posés dessus (titre et réponse, fiche à droite, outils, ruban, bandeau, tiroir) : [x0, y0, x1, y1] en px de la carte
-  const libreDe = el => { if (!el) return null; const r = el.getBoundingClientRect(); if (!r.width) return null; const q = s => [...el.querySelectorAll(s)].map(e => e.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
-    const top = q(':scope > [class$="-top"]'), cote = q(':scope > aside'), bas = q(':scope > [class$="-ou"], :scope > [class$="-sb"], :scope > [class$="-bas"]'), nx = el.nextElementSibling, sui = nx && nx.getBoundingClientRect();
-    const y0 = Math.max(0, ...top.map(b => b.bottom - r.top)) + 10, x1 = Math.min(r.width, ...cote.map(b => b.left - r.left)) - 14, y1 = Math.min(r.height, ...bas.map(b => b.top - r.top), sui && sui.top < r.bottom ? sui.top - r.top : r.height) - 10;
-    return [10, Math.round(y0), Math.round(x1), Math.round(y1)]; };
-  const css3 = () => { if (!document.getElementById('css-feux3')) { const s = document.createElement('style'); s.id = 'css-feux3'; s.textContent = CSS3 + CSS_REP; document.head.appendChild(s); } };
-  const R_PROCHE = 50, R_LISTE = 100;                     // km : « à moins de 50 km » dans la phrase, liste jusqu'à 100 km
-  const dkm = (a1, o1, a2, o2) => Math.hypot((o2 - o1) * Math.cos((a1 + a2) * Math.PI / 360), a2 - a1) * 111.2;
-  const DIRS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
-  const dirV = (a1, o1, a2, o2) => { const k = Math.round(((Math.atan2((o2 - o1) * Math.cos((a1 + a2) * Math.PI / 360), a2 - a1) * 180 / Math.PI) + 360) % 360 / 45) % 8, d = DIRS[k]; return d === 'est' || d === 'ouest' ? `à l’${d}` : `au ${d}`; };
-  const il = m => m == null ? '' : m < 60 ? `il y a ${Math.max(1, Math.round(m / 5) * 5)}${NB}min` : `il y a ${Math.round(m / 60)}${NB}h`;
-  const dateL = iso => { const p = paris(Date.parse(iso + 'T12:00:00Z')); return `${p.j} ${p.d === 1 ? '1er' : p.d} ${p.m}`; };
-  const heureL = iso => { const p = paris(Date.parse(iso)); return `${p.j} ${p.d === 1 ? '1er' : p.d} ${p.m} à ${p.h}${NB}h`; };
-  const oj = () => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(Date.now());
-  const s_ = (n, a, b) => n > 1 ? b : a;
-  const coulFrp = f => { const t = Math.min(1, Math.log10(1 + (f || 0)) / 3.2); return `rgb(255,${Math.round(228 - 168 * t)},${Math.round(130 - 115 * t)})`; };   // même couleur que les points des cartes
-  const ICOP = html`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg>`;
-  const ICOM = html`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>`;
-
-  // près de chez toi : danger au point de grille le plus proche, points chauds des cases de 5° autour de la ville
-  function useProche(J, ville) {
-    const [P, setP] = useState(null);
-    useEffect(() => {
-      if (!ville || !J) { setP(null); return; }
-      const v = J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', get = f => fetch(E.img('feux', f) + v, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); });
-      const F = J.france, Q = J.proches;
-      const dg = F && F.points ? get(F.points).catch(e => { console.warn(e); return null; }) : Promise.resolve(null);
-      let fx = Promise.resolve(null);
-      if (Q && Q.cases && J.monde) {   // cases de 5° qui touchent le cercle de 100 km ; une case absente de la liste n'a aucun point chaud
-        const p = Q.pas || 5, dla = R_LISTE / 111.2 + .05, dlo = R_LISTE / (111.2 * Math.max(.2, Math.cos(ville.la * Math.PI / 180))) + .05, ks = new Set();
-        for (let a = Math.floor((ville.la - dla) / p) * p; a <= ville.la + dla; a += p) for (let o = Math.floor((ville.lo - dlo) / p) * p; o <= ville.lo + dlo; o += p) ks.add(`${a}_${((o + 180) % 360 + 360) % 360 - 180}`);
-        const lus = [...ks].filter(k => Q.cases.includes(k));
-        fx = Promise.all(lus.map(k => get(`${Q.dossier || 'zones'}/${k}.json`))).then(T => ({ p: T.flatMap(t => t.p || []), f: T.flatMap(t => t.f || []) })).catch(e => { console.warn(e); return null; });
-      }
-      Promise.all([dg, fx]).then(([Z, T]) => setP({ Z, T }));
-    }, [J && J.maj, ville && ville.id]);
-    return P;
-  }
-  // tout ce que la page dit de la ville, sans rien inventer : null = la source manque
-  function analyse(J, ville, P, now) {
-    if (!ville) return null;
-    const CL = J.classes || [], niv = x => { for (const c of CL) if (c.fwi_max == null || x < c.fwi_max) return c.niv; return CL.length - 1; };
-    const age = J.maj ? (now - Date.parse(J.maj)) / 6e4 : 1e9, retard = age > 18 * 60;
-    const F = J.france || {}, Fb = F.bbox, dedans = Fb && ville.lo >= Fb[0] && ville.lo <= Fb[2] && ville.la >= Fb[1] && ville.la <= Fb[3];
-    // danger
-    let dg;
-    if (!J.france) dg = { etat: 'panne' };                       // prévisions muettes au dernier calcul
-    else if (!F.points) dg = { etat: 'ancien' };                 // calcul d'avant la version « près de chez toi »
-    else if (!P.Z || !P.Z.pts) dg = { etat: dedans ? 'panne' : 'hors' };
-    else {
-      let b = null, bd = 35; for (const p of P.Z.pts) { const d = dkm(ville.la, ville.lo, p[0], p[1]); if (d < bd) { bd = d; b = p; } }
-      const i0 = (P.Z.jours || []).indexOf(oj()), noms = Object.fromEntries([...(F.deps || []), ...(F.voisins || [])].map(d => [d.code, d.nom]));
-      if (!b) dg = { etat: dedans ? 'loin' : 'hors' };
-      else if (i0 < 0) dg = { etat: 'panne' };
-      else dg = { etat: 'ok', km: bd, code: b[2], zone: noms[b[2]] || '', jours: P.Z.jours.slice(i0).map((d, k) => ({ d, nom: k === 0 ? 'Auj.' : k === 1 ? 'Dem.' : MAJ(paris(Date.parse(d + 'T12:00:00Z')).j.slice(0, 3)) + '.', fwi: b[3][i0 + k], niv: ok(b[3][i0 + k]) ? niv(b[3][i0 + k]) : null })) };
-    }
-    // points chauds
-    let fx = { etat: 'panne' };
-    if (retard) fx = { etat: 'retard' };
-    else if (J.monde && J.proches && P && P.T) {
-      const dm = age;   // minutes entre le calcul et maintenant
-      const L = P.T.p.map(p => ({ la: p[0], lo: p[1], frp: p[2], m: p[3] == null ? null : p[3] + dm, n: p[4] || 1, d: dkm(ville.la, ville.lo, p[0], p[1]) })).filter(p => p.d <= R_LISTE).sort((a, b) => a.d - b.d);
-      const Fx = P.T.f.map(p => ({ la: p[0], lo: p[1], d: dkm(ville.la, ville.lo, p[0], p[1]) })).filter(p => p.d <= R_PROCHE);
-      fx = { etat: 'ok', L, n50: L.filter(p => p.d <= R_PROCHE).length, fixes: Fx.length, Fx };
-    } else if (J.monde && !J.proches) fx = { etat: 'ancien' };
-    // derniers feux cartographiés (EFFIS, France) à moins de 100 km
-    const eff = (J.derniers_feux_fr || []).filter(x => ok(x.la) && dkm(ville.la, ville.lo, x.la, x.lo) <= R_LISTE).slice(0, 3);
-    return { dg, fx, eff, retard, dedans, d0: dg.etat === 'ok' ? dg.jours[0] : null };
-  }
-  const nivC = (J, n) => (J.classes || [])[n] || {};
-  const phraseVille = (J, ville, A) => {
-    const nm = ville.nom, f = A.fx, d = A.d0;
-    const a = f.etat === 'ok' ? (f.n50 ? `${f.n50} point${s_(f.n50, '', 's')} chaud${s_(f.n50, '', 's')} à moins de ${R_PROCHE}${NB}km de ${nm}` : `Aucun feu repéré à moins de ${R_PROCHE}${NB}km de ${nm}`)
-      : `Feux autour de ${nm} : données ${f.etat === 'retard' ? 'en retard' : 'indisponibles'}`;
-    const b = d ? `danger ${nivC(J, d.niv).nom || '—'} aujourd’hui` : A.dg.etat === 'hors' ? 'danger d’incendie non calculé ici' : A.dg.etat === 'loin' ? '' : 'danger : données indisponibles';
-    return b ? `${a} · ${b}` : a;
+  // ---------- incidents : cases de 0,1° voisines réunies, nommées par les « grands » du calcul ou par le pays
+  const incidents = (P, grands, pays) => {
+    // comme le calcul (outils/feux.py, amas) : fenêtres de 0,75° (3 × 3 cases de 0,25°) les plus puissantes, éloignées les unes des autres :
+    // les feux de savane couvrent des régions entières, on suit donc des foyers d'au plus ~80 km, pas des contours
+    const pas = .25, M = new Map(), K = (i, j) => i * 4000 + j;
+    P.forEach(p => { const i = Math.floor((p[0] + 90) / pas), j = Math.floor((p[1] + 180) / pas), k = K(i, j); let e = M.get(k); if (!e) M.set(k, e = { i, j, n: 0, f: 0, c: [] }); e.n += p[5]; e.f += p[2]; e.c.push(p); });
+    const W = []; M.forEach(e => { let n = 0, f = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const x = M.get(K(e.i + a, e.j + b)); if (x) { n += x.n; f += x.f; } } if (n >= 12) W.push({ i: e.i, j: e.j, n, f }); });
+    W.sort((a, b) => b.f - a.f); const L = [];
+    for (const w of W) { const cla = (w.i + .5) * pas - 90, clo = (w.j + .5) * pas - 180; if (L.some(o => Math.abs(o.ci - cla) < 1.1 && Math.abs(o.cj - clo) < 1.1)) continue;
+      const g = { ci: cla, cj: clo, la: 0, lo: 0, frp: 0, n: 0, mn: 1e9, mx: 0, w: 0, c: [] };
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const x = M.get(K(w.i + a, w.j + b)); if (x) for (const p of x.c) { const q = Math.max(.1, p[2]); g.la += p[0] * q; g.lo += p[1] * q; g.w += q; g.frp += p[2]; g.n += p[5]; g.mn = Math.min(g.mn, p[3]); g.mx = Math.max(g.mx, p[4]); g.c.push(p); } }
+      g.la /= g.w; g.lo /= g.w; g.km2 = g.n * .14; L.push(g); if (L.length >= 400) break; }
+    L.forEach(g => { const gr = (grands || []).find(x => dist(x.la, x.lo, g.la, g.lo) < 60); if (gr) { g.nom = gr.pres; g.region = gr.region; g.pays = gr.pays; } else { g.pays = pays(g.la, g.lo); g.nom = null; } });
+    return L;
   };
+  // pays d'un point (fond vectoriel, point dans polygone)
+  const dansPoly = (x, y, R) => { let d = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, yi] = R[i], [xj, yj] = R[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) d = !d; } return d; };
+  const paysDe = geo => (la, lo) => { if (!geo) return ''; for (const ft of geo.features) { const g = ft.geometry, PP = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; for (const p of PP) if (dansPoly(lo, la, p[0])) return ft.properties.NAME_FR || ft.properties.NAME; } return ''; };
+  const nomInc = g => g.nom || (g.pays ? `Feu ${/^(Afghanistan|Angola|Argentine|Australie|Autriche|Algérie|Arabie|Arménie|Albanie|Allemagne|Inde|Indonésie|Irak|Iran|Italie|Espagne|Estonie|Éthiopie|Érythrée|Ouganda|Ouzbékistan|Ukraine|Égypte|Irlande|Islande|Israël|Haïti)/.test(g.pays) ? 'en ' : /^(États-Unis|Pays-Bas|Philippines|Émirats)/.test(g.pays) ? 'aux ' : /^(Bénin|Brésil|Burkina|Burundi|Cameroun|Canada|Chili|Congo|Gabon|Ghana|Guatemala|Honduras|Japon|Kenya|Laos|Liban|Libéria|Malawi|Mali|Maroc|Mexique|Mozambique|Myanmar|Népal|Niger|Nigeria|Pakistan|Panama|Paraguay|Pérou|Portugal|Rwanda|Sénégal|Soudan|Tchad|Togo|Venezuela|Vietnam|Zimbabwe|Botswana|Cambodge|Kazakhstan|Bangladesh|Sri)/.test(g.pays) ? 'au ' : 'en '}${g.pays}` : 'Feu sans nom');
 
-  // une image équirectangulaire (France, Europe) placée dans le cadre : en entier (contain) ou recadrée sur une zone (cover), points dessinés par-dessus
-  function Cadre({ src, b, t, vue, H, marge, dessin, alt }) {
-    const r = useRef(null), W = E.useW(r), [mt, mr, mb, ml] = marge, bw = Math.max(80, (W || 0) - ml - mr), bh = Math.max(80, H - mt - mb), [iw, ih] = t;
-    const ppl = iw / (b[2] - b[0]), ppa = ih / (b[3] - b[1]), P = (la, lo) => [(lo - b[0]) * ppl, (b[3] - la) * ppa];
-    let x0 = 0, y0 = 0, w = iw, h = ih; if (vue) { const p0 = P(vue[3], vue[0]), p1 = P(vue[1], vue[2]); x0 = p0[0]; y0 = p0[1]; w = p1[0] - p0[0]; h = p1[1] - p0[1]; }
-    const s = vue ? Math.max(bw / w, bh / h) : Math.min(bw / w, bh / h);
-    let ox = ml + bw / 2 - (x0 + w / 2) * s, oy = mt + bh / 2 - (y0 + h / 2) * s;
-    if (vue && W) { if (iw * s >= W) ox = Math.min(0, Math.max(W - iw * s, ox)); if (ih * s >= H) oy = Math.min(0, Math.max(H - ih * s, oy)); }   // zone près d'un bord : la carte reste pleine, la ville un peu décentrée
-    const X = (la, lo) => { const p = P(la, lo); return [p[0] * s + ox, p[1] * s + oy]; }, f = n => n.toFixed(1);
-    return html`<div class="fx3-cadre" ref=${r}>${W > 0 && html`<img src=${src} alt=${alt} class=${vue ? '' : 'fx3-fondu'} style=${`left:${f(ox)}px;top:${f(oy)}px;width:${f(iw * s)}px;height:${f(ih * s)}px`}/>
-      <svg width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} aria-hidden="true">${dessin && dessin(X, s * ppa)}</svg>`}</div>`;
+  // ---------- la carte (canevas) : fond vectoriel, danger par département, points chauds colorés selon l'âge, taille selon la puissance
+  function Carte({ fond, P, D, dt, cible, inc, sel, onSel, rep, ville, ages, onVue, H, dg, cercle, nomsDep }) {
+    const cv = useRef(null), s = useRef({ cx: 2.5, cy: MY(46.5), z: 40, ok: false }), raf = useRef(0), an = useRef(null), ptr = useRef(new Map()), mv = useRef(0), props = useRef({});
+    props.current = { fond, P, D, dt, inc, sel, rep, ville, ages, dg, cercle, nomsDep };
+    const zMin = () => { const c = cv.current; return c ? Math.max(1, c.clientWidth / 350) : 1; };
+    const fit = (b, mg = .9) => { const c = cv.current; if (!c || !c.clientWidth) return null; const W = c.clientWidth, Hh = c.clientHeight, y0 = MY(b[1]), y1 = MY(b[3]);
+      return { cx: (b[0] + b[2]) / 2, cy: (y0 + y1) / 2, z: Math.max(zMin(), Math.min(W / (b[2] - b[0]), Hh / (y1 - y0)) * mg) }; };
+    const pose = () => { if (!raf.current) raf.current = requestAnimationFrame(dessine); };
+    const borne = () => { const v = s.current, c = cv.current; if (!c) return; v.z = Math.max(zMin(), Math.min(1400, v.z)); v.cy = Math.max(MY(-62), Math.min(MY(80), v.cy)); v.cx = Math.max(-200, Math.min(200, v.cx)); };
+    const vers = (t, ms = 650) => { if (!t) return; const a = { cx: s.current.cx, cy: s.current.cy, z: s.current.z }, t0 = performance.now(); an.current = { a, t, t0, ms }; pose(); };
+    function dessine(now) {
+      raf.current = 0; const c = cv.current; if (!c) return; const p = props.current, v = s.current;
+      if (an.current) { const { a, t, t0, ms } = an.current, k = Math.min(1, ((now || performance.now()) - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, lz = Math.log(a.z) + (Math.log(t.z) - Math.log(a.z)) * e;
+        v.z = Math.exp(lz); v.cx = a.cx + (t.cx - a.cx) * e; v.cy = a.cy + (t.cy - a.cy) * e; if (k >= 1) an.current = null; else pose(); }
+      const dpr = Math.min(2.5, devicePixelRatio || 1), W = c.clientWidth, Hh = c.clientHeight;
+      if (c.width !== Math.round(W * dpr) || c.height !== Math.round(Hh * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(Hh * dpr); }
+      const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0A1524'; g.fillRect(0, 0, W, Hh);
+      const X = lo => W / 2 + (lo - v.cx) * v.z, Y = la => Hh / 2 - (MY(la) - v.cy) * v.z;
+      const geoT = () => g.setTransform(dpr * v.z, 0, 0, -dpr * v.z, dpr * (W / 2 - v.cx * v.z), dpr * (Hh / 2 + v.cy * v.z));
+      if (p.fond) { g.save(); geoT(); g.fillStyle = '#1A2A3E'; for (const q of p.fond) g.fill(q, 'evenodd'); g.restore(); }
+      // danger d'incendie par département (couleurs des classes EFFIS)
+      if (p.dg) { g.save(); geoT(); g.globalAlpha = .82; for (const d of p.dg) { g.fillStyle = d.c; g.fill(d.p, 'evenodd'); } g.globalAlpha = 1;
+        g.strokeStyle = 'rgba(10,21,36,.55)'; g.lineWidth = .9 / v.z; for (const d of p.dg) g.stroke(d.p); g.restore(); }
+      if (p.fond) { g.save(); geoT(); g.strokeStyle = p.dg ? 'rgba(10,21,36,.9)' : '#3A4E69'; g.lineWidth = (p.dg ? 1.4 : .7) / v.z; for (const q of p.fond) g.stroke(q); g.restore(); }
+      // noms des départements (repères), seulement assez près
+      if (p.rep && p.nomsDep && v.z > 170) { g.font = '600 11px Geist, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        for (const d of p.nomsDep) { const x = X(d.lo), y = Y(d.la); if (x < 0 || x > W || y < 0 || y > Hh) continue; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.7)'; g.strokeText(d.nom, x, y); g.fillStyle = '#13224A'; g.fillText(d.nom, x, y); }
+        g.textAlign = 'start'; }
+      // cercle autour du lieu (Mercator conforme : rayon en pixels = km / (111 cos φ) × zoom)
+      if (p.ville && p.cercle) { const x = X(p.ville.lo), y = Y(p.ville.la), r = p.cercle / (111.32 * Math.cos(p.ville.la * Math.PI / 180)) * v.z;
+        g.setLineDash([6, 5]); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.stroke(); g.setLineDash([]);
+        g.font = '600 12px Geist, system-ui, sans-serif'; g.textBaseline = 'middle'; const t = p.cercle + ' km', tw = g.measureText(t).width; g.fillStyle = 'rgba(9,18,34,.85)'; g.beginPath(); if (g.roundRect) g.roundRect(x - tw / 2 - 7, y - r - 11, tw + 14, 22, 7); else g.rect(x - tw / 2 - 7, y - r - 11, tw + 14, 22); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(t, x, y - r); g.textAlign = 'start'; }
+      // points : détaillés quand on est près, regroupés (0,1°) sinon ; les plus anciens d'abord, les plus récents dessus
+      const fin = v.z >= 45 && p.D && p.D.length, L = fin ? p.D : p.P || [], lo0 = v.cx - W / 2 / v.z - .5, lo1 = v.cx + W / 2 / v.z + .5, la0 = LA(v.cy - Hh / 2 / v.z) - .5, la1 = LA(v.cy + Hh / 2 / v.z) + .5;
+      for (let ai = 3; ai >= 0; ai--) { if (!p.ages[ai]) continue; g.fillStyle = AGES[ai][1]; g.beginPath(); const glow = [];
+        for (const q of L) { if (q[1] < lo0 || q[1] > lo1 || q[0] < la0 || q[0] > la1) continue; const m = q[3] + p.dt; if (ageI(m) !== ai) continue;
+          const x = X(q[1]), y = Y(q[0]), r = rayon(fin ? q[2] : q[2] / Math.max(1, Math.sqrt(q[5] || 1)), v.z) * (v.z > 150 ? 1.35 : 1); g.moveTo(x + r, y); g.arc(x, y, r, 0, 6.283); if (ai === 0 && q[2] > 40) glow.push([x, y, r]); }
+        if (p.dg) { g.lineWidth = 1.3; g.strokeStyle = '#0A1524'; g.stroke(); }
+        g.fill(); if (glow.length) { g.globalAlpha = .22; g.beginPath(); for (const [x, y, r] of glow) { g.moveTo(x + r * 2.6, y); g.arc(x, y, r * 2.6, 0, 6.283); } g.fill(); g.globalAlpha = 1; } }
+      // repères des incendies
+      g.font = '600 12.5px Geist, system-ui, sans-serif'; g.textBaseline = 'middle';
+      const lab = [], rings = []; (p.inc || []).forEach((q, i) => { const x = X(q.lo), y = Y(q.la), on = p.sel && p.sel.la === q.la && p.sel.lo === q.lo; if (x < -30 || x > W + 30 || y < -30 || y > Hh + 30) return; if (!p.rep && !on) return; if (!on && rings.some(b => Math.hypot(b[0] - x, b[1] - y) < 34)) return; rings.push([x, y]);
+        const R = on ? 18 : 13; g.lineWidth = on ? 3 : 2; g.strokeStyle = on ? '#FFFFFF' : 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(x, y, R, 0, 6.283); g.stroke();
+        if ((on || i < 8) && !lab.some(b => Math.abs(b[0] - x) < 170 && Math.abs(b[1] - y) < 24)) { lab.push([x, y]); const t = nomInc(q) + '  ·  ' + surf(q.km2), tw = g.measureText(t).width;
+          g.fillStyle = on ? '#FFFFFF' : 'rgba(9,18,34,.9)'; let bx = x + R + 6 + tw + 14 > W - 4 ? x - R - 6 - tw - 14 : x + R + 6, by = y;
+          if (bx < 4) { bx = Math.max(4, Math.min(W - tw - 18, x - tw / 2 - 7)); by = y + R + 16 > Hh - 40 ? y - R - 16 : y + R + 16; }
+          g.beginPath(); if (g.roundRect) g.roundRect(bx, by - 11, tw + 14, 22, 7); else g.rect(bx, by - 11, tw + 14, 22); g.fill();
+          g.fillStyle = on ? '#13224A' : '#FFFFFF'; g.fillText(t, bx + 7, by + .5); } });
+      if (p.ville) { const x = X(p.ville.lo), y = Y(p.ville.la); g.fillStyle = '#FFFFFF'; g.strokeStyle = '#13224A'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 6, 0, 6.283); g.fill(); g.stroke();
+        g.font = '700 13px Geist, system-ui, sans-serif'; g.lineWidth = 4; g.strokeStyle = '#0A1524'; g.strokeText(p.ville.nom, x + 10, y); g.fillStyle = '#FFFFFF'; g.fillText(p.ville.nom, x + 10, y); }
+      clearTimeout(mv.current); mv.current = setTimeout(() => onVue && onVue({ z: v.z, b: [lo0, la0, lo1, la1] }), 180);
+    }
+    useEffect(() => { pose(); });
+    useEffect(() => { const c = cv.current; if (!c) return; const ro = new ResizeObserver(() => { if (!s.current.ok && cible) { const t = fit(cible.b, cible.mg); if (t) { Object.assign(s.current, t); s.current.ok = true; } } borne(); pose(); }); ro.observe(c); return () => ro.disconnect(); }, []);
+    useEffect(() => { if (!cible || !s.current.ok) return; if (cible.b) vers(fit(cible.b, cible.mg)); }, [cible && cible.k]);
+    useEffect(() => { const c = cv.current; if (!c) return; const w = e => { e.preventDefault(); const r = c.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, v = s.current, f = Math.exp(-e.deltaY * .0016);
+      const lo = v.cx + (mx - r.width / 2) / v.z, y = v.cy - (my - r.height / 2) / v.z; an.current = null; v.z *= f; borne(); v.cx = lo - (mx - r.width / 2) / v.z; v.cy = y + (my - r.height / 2) / v.z; borne(); pose(); };
+      c.addEventListener('wheel', w, { passive: false }); return () => c.removeEventListener('wheel', w); }, []);
+    const down = e => { cv.current.setPointerCapture(e.pointerId); ptr.current.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); an.current = null; };
+    const move = e => { const P0 = ptr.current, a = P0.get(e.pointerId); if (!a) return; const v = s.current, c = cv.current, r = c.getBoundingClientRect();
+      if (P0.size === 1) { v.cx -= (e.clientX - a.x) / v.z; v.cy += (e.clientY - a.y) / v.z; }
+      else if (P0.size === 2) { const o = [...P0.entries()].find(([k]) => k !== e.pointerId)[1], d0 = Math.hypot(a.x - o.x, a.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y), mx = (o.x + e.clientX) / 2 - r.left, my = (o.y + e.clientY) / 2 - r.top;
+        const lo = v.cx + (mx - r.width / 2) / v.z, y = v.cy - (my - r.height / 2) / v.z; v.z *= d1 / Math.max(1, d0); borne(); v.cx = lo - (mx - r.width / 2) / v.z; v.cy = y + (my - r.height / 2) / v.z; }
+      a.x = e.clientX; a.y = e.clientY; borne(); pose(); };
+    const up = e => { const a = ptr.current.get(e.pointerId); ptr.current.delete(e.pointerId); if (!a || Math.hypot(e.clientX - a.x0, e.clientY - a.y0) > 6) return;
+      const c = cv.current, r = c.getBoundingClientRect(), v = s.current, X = lo => r.width / 2 + (lo - v.cx) * v.z, Y = la => r.height / 2 - (MY(la) - v.cy) * v.z, mx = e.clientX - r.left, my = e.clientY - r.top;
+      let best = null, bd = 24; (props.current.inc || []).forEach(q => { const d = Math.hypot(X(q.lo) - mx, Y(q.la) - my); if (d < bd) { bd = d; best = q; } }); if (best) onSel(best); };
+    const zoom = f => { const v = s.current; vers({ cx: v.cx, cy: v.cy, z: Math.max(zMin(), Math.min(1400, v.z * f)) }, 300); };
+    return html`<div class="fx1-cv" style=${`height:${H}px`}><canvas ref=${cv} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} aria-label="Carte du danger d’incendie et des points chauds repérés par satellite : faites glisser pour vous déplacer, molette ou deux doigts pour zoomer"></canvas>
+      <div class="fx1-zm"><button type="button" aria-label="Zoomer" onClick=${() => zoom(1.8)}>+</button><button type="button" aria-label="Dézoomer" onClick=${() => zoom(1 / 1.8)}>−</button></div></div>`;
   }
-  // près de chez toi sans fond de carte (ville hors de la carte du danger) : cercles de 25, 50 et 100 km et points chauds
-  function Schema({ ville, A, H, marge }) {
-    const r = useRef(null), W = E.useW(r), [mt, mr, mb, ml] = marge, bw = Math.max(80, (W || 0) - ml - mr), bh = Math.max(80, H - mt - mb);
-    const cx = ml + bw / 2, cy = mt + bh / 2, R = Math.min(bw, bh) / 2 - 8, k = R / R_LISTE, cos = Math.cos(ville.la * Math.PI / 180);
-    const X = (la, lo) => [cx + (lo - ville.lo) * cos * 111.2 * k, cy - (la - ville.la) * 111.2 * k];
-    return html`<div class="fx3-cadre" ref=${r} style="background:radial-gradient(circle at 50% 55%,#1C3358,#0F2038 70%)">${W > 0 && html`<svg width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`Points chauds à moins de 100 km de ${ville.nom}`}>
-      ${[25, 50, 100].map(km => html`<circle cx=${cx} cy=${cy} r=${km * k} fill="none" stroke="#fff" stroke-opacity=${km === 50 ? .7 : .28} stroke-dasharray=${km === 50 ? '5 5' : '2 4'}/><text x=${cx + 4} y=${cy - km * k - 5} font-size="11.5" fill="#C8D2E2">${km}${NB}km</text>`)}
-      <text x=${cx} y=${cy - R - 16} text-anchor="middle" font-size="12" font-weight="700" fill="#fff">N</text>
-      ${A && A.fx.etat === 'ok' && A.fx.L.map(p => { const q = X(p.la, p.lo); return html`<circle cx=${q[0]} cy=${q[1]} r=${4 + Math.min(4, Math.sqrt(p.n))} fill=${coulFrp(p.frp)} stroke="#0F2038" stroke-width="1.5"/>`; })}
-      <circle cx=${cx} cy=${cy} r="7" fill="#fff" stroke="#13224A" stroke-width="2.5"/><text x=${cx + 12} y=${cy + 4} font-size="13.5" font-weight="700" fill="#fff" paint-order="stroke" stroke="#0F2038" stroke-width="3">${ville.nom}</text>
-    </svg>`}</div>`;
-  }
+
+  // petit graphique : surfaces brûlées cumulées depuis janvier (année en cours, moyenne, plus faible à plus forte année)
+  const Cumul = ({ c, an, W = 560 }) => {
+    if (!c || !c.cumul || !c.moy) return html`<p class="fx1-mu">Surfaces brûlées : données indisponibles.</p>`;
+    const n = 53, H = 190, L = 44, R = 10, T = 16, B = 24, hi = Math.max(...(c.max || c.moy).filter(ok), ...c.cumul.filter(ok)) * 1.05 || 1;
+    const X = i => L + i / (n - 1) * (W - L - R), Y = v => T + (1 - v / hi) * (H - T - B), ligne = a => a.map((v, i) => ok(v) ? `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}` : '').join(' ');
+    const band = c.min && c.max ? 'M' + c.max.map((v, i) => `${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' L') + ' L' + c.min.map((v, i) => [i, v]).reverse().map(([i, v]) => `${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' L') + 'Z' : '';
+    const st = hi > 80000 ? 40000 : hi > 40000 ? 20000 : hi > 20000 ? 10000 : hi > 8000 ? 4000 : 1000, gr = []; for (let v = 0; v <= hi; v += st) gr.push(v);
+    const mois = ['janv.', 'mars', 'mai', 'juil.', 'sept.', 'nov.'], k = c.cumul.length - 1;
+    return html`<svg viewBox=${`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Surfaces brûlées cumulées depuis janvier, comparées aux années passées">
+      ${gr.map(v => html`<line x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke="#ECE8E0"/><text x=${L - 6} y=${Y(v) + 4} text-anchor="end" font-size="11" fill="#5B6680">${v >= 1000 ? ent(v / 1000) + NB + 'k' : v}</text>`)}
+      ${mois.map((m, i) => html`<text x=${X(i * 53 / 6)} y=${H - 6} font-size="11" fill="#5B6680">${m}</text>`)}
+      ${band && html`<path d=${band} fill="#F3E1CF" opacity=".7"/>`}
+      <path d=${ligne(c.moy)} fill="none" stroke="#9AA1B0" stroke-width="1.6" stroke-dasharray="5 4"/>
+      <path d=${ligne(c.cumul)} fill="none" stroke="#C4322B" stroke-width="2.6" stroke-linejoin="round"/>
+      ${ok(c.cumul[k]) && html`<circle cx=${X(k)} cy=${Y(c.cumul[k])} r="4" fill="#C4322B"/><text x=${X(k) + (k > 40 ? -8 : 8)} y=${Y(c.cumul[k]) - 9} text-anchor=${k > 40 ? 'end' : 'start'} font-size="12.5" font-weight="700" fill="#C4322B" paint-order="stroke" stroke="#fff" stroke-width="3">${an} : ${ent(c.cumul[k])}${NB}ha</text>`}
+    </svg>`;
+  };
+  const CSS = `.fx1{background:#F6F5F2;color:#13224A;min-height:70vh}.fx1-in{max-width:1320px;margin:0 auto;padding:18px 22px 30px;display:flex;flex-direction:column;gap:16px}
+.fx1-hd h1{margin:0;font:700 34px/1.1 Geist,system-ui,sans-serif;letter-spacing:-.02em}.fx1-hd p{margin:5px 0 0;color:#5B6680;font-size:14px}
+.fx1-g{display:grid;grid-template-columns:196px minmax(0,1fr) 370px;gap:14px;align-items:start}
+.fx1-me{display:flex;flex-direction:column;gap:16px}.fx1-gt{margin:0 0 6px;font-size:12px;font-weight:700;color:#5B6680}
+.fx1-it{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;border-radius:9px;padding:8px 10px;font:500 14px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}
+.fx1-it:hover{background:#ECE8E0}.fx1-it[aria-pressed=true]{background:#13224A;color:#fff}.fx1-it i{display:block;width:10px;height:10px;border-radius:50%;flex:none}.fx1-it.off{opacity:.4;text-decoration:line-through}
+.fx1-cw{position:relative;border-radius:14px;overflow:hidden;background:#0A1524}.fx1-cv{position:relative}.fx1-cv canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}.fx1-cv canvas:active{cursor:grabbing}
+.fx1-zm{position:absolute;right:10px;bottom:46px;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.35)}.fx1-zm button{width:36px;height:36px;border:0;background:rgba(10,20,40,.88);color:#fff;font:600 20px/1 Geist,system-ui,sans-serif;cursor:pointer}.fx1-zm button+button{border-top:1px solid rgba(255,255,255,.15)}
+.fx1-ou{position:absolute;top:10px;right:10px;display:flex;gap:6px}.fx1-tg{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.85);color:#fff;font:600 13px Geist,system-ui,sans-serif;cursor:pointer}.fx1-tg[aria-pressed=true]{background:#fff;color:#13224A}
+.fx1-lg{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 12px;background:rgba(8,16,30,.86);color:#C8D2E2;font-size:12px}.fx1-lg span{display:inline-flex;align-items:center;gap:6px}.fx1-lg i{display:block;width:9px;height:9px;border-radius:50%}.fx1-lg b{color:#fff;font-weight:600}
+.fx1-pn{background:#fff;border:1px solid #E6E2DA;border-radius:14px;overflow:auto;display:flex;flex-direction:column}
+.fx1-sec{padding:14px 16px;border-top:1px solid #EEEAE3}.fx1-sec:first-child{border-top:0}.fx1-st{margin:0 0 8px;font-size:12.5px;font-weight:700;color:#5B6680}
+.fx1-k{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}.fx1-k div{min-width:0}.fx1-k span{display:block;font-size:12px;color:#5B6680}.fx1-k b{display:block;font:700 22px/1.15 Geist,system-ui,sans-serif;letter-spacing:-.01em}.fx1-k em{display:block;font-style:normal;font-size:12px;color:#5B6680}
+.fx1-li{list-style:none;margin:0;padding:0}.fx1-li button{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:4px 10px;align-items:start;width:100%;text-align:left;border:0;border-top:1px solid #EEEAE3;background:none;padding:9px 2px;font:inherit;color:#13224A;cursor:pointer}
+.fx1-li li:first-child button{border-top:0}.fx1-li button:hover{background:#F8F6F2}.fx1-li i{display:block;width:11px;height:11px;border-radius:50%;margin-top:4px}.fx1-li b{display:block;font-size:14.5px}.fx1-li small{display:block;font-size:12.5px;color:#5B6680}.fx1-li .r{text-align:right}.fx1-li .r b{font-size:14px;white-space:nowrap}
+.fx1-fh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.fx1-fh h2{margin:0;font:700 24px/1.15 Geist,system-ui,sans-serif;letter-spacing:-.01em}.fx1-fh p{margin:3px 0 0;color:#5B6680;font-size:13.5px}
+.fx1-x{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:#F1EEE7;color:#13224A;font-size:20px;cursor:pointer}
+.fx1-et{display:flex;gap:9px;align-items:flex-start;border-radius:11px;padding:10px 12px;font-size:13.5px;line-height:1.4}.fx1-et i{display:block;width:10px;height:10px;border-radius:50%;margin-top:4px;flex:none;background:currentColor}.fx1-et b{display:block;font-size:14px}.fx1-et span{color:#13224A}
+.fx1-act{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#EEEAE3}.fx1-act i{display:block;height:100%}.fx1-al{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12px;color:#5B6680}.fx1-al span{display:inline-flex;align-items:center;gap:5px}.fx1-al i{width:9px;height:9px;border-radius:50%;display:block}
+.fx1-mu{margin:0;color:#5B6680;font-size:12.5px;line-height:1.45}.fx1-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;height:44px;border-radius:12px;border:0;background:#13224A;color:#fff;font:600 14.5px Geist,system-ui,sans-serif;cursor:pointer}
+.fx1-ok{margin:6px 0 0;font-size:12.5px;color:#1D6B43}.fx1-bas{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}
+.fx1-b{background:#fff;border:1px solid #E6E2DA;border-radius:14px;padding:16px 18px;min-width:0}.fx1-b h2{margin:0 0 4px;font:700 19px/1.2 Geist,system-ui,sans-serif}.fx1-b>p{margin:0 0 10px;color:#5B6680;font-size:13px}
+.fx1-lgg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:#5B6680;margin-top:4px}.fx1-lgg span{display:inline-flex;align-items:center;gap:6px}
+.fx1-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}.fx1-chips::-webkit-scrollbar{display:none}.fx1-chips button{flex:none;height:38px;padding:0 14px;border-radius:999px;border:1px solid #DCD7CC;background:#fff;color:#13224A;font:600 14px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.fx1-chips button[aria-pressed=true]{background:#13224A;color:#fff;border-color:#13224A}
+.fx1-m .fx1-in{padding:12px 14px 24px;gap:12px}.fx1-m .fx1-hd h1{font-size:28px}.fx1-m .fx1-hd p{font-size:13px}.fx1-m .fx1-cw{margin:0 -14px;border-radius:0}.fx1-m .fx1-pn{overflow:visible}.fx1-m .fx1-bas{grid-template-columns:1fr}.fx1-m .fx1-lg{font-size:11.5px;gap:3px 10px;padding:7px 10px}`;
+  const css = () => { if (document.getElementById('fx1-css')) return; const st = document.createElement('style'); st.id = 'fx1-css'; st.textContent = CSS; document.head.appendChild(st); };
+  const ICO_REP = html`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>`;
+  const ICO_CL = html`<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>`;
+
+
+  // alerte « feu à moins de 20 km » : pas encore de service d'envoi côté serveur → bouton masqué tant qu'il n'est pas branché
+  const ALERTE_FEUX = false;
+  const surf = v => v < 10 ? ent(v * 100) + NB + 'ha' : km2(v) + NB + 'km²';
+  const JS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], JL = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const jourC = (iso, k) => k === 0 ? 'Auj.' : k === 1 ? 'Dem.' : MAJ1(JS[new Date(iso + 'T12:00:00Z').getUTCDay()]) + ' ' + (+iso.slice(8, 10));
+  const jourL = (iso, k) => k === 0 ? 'aujourd’hui' : k === 1 ? 'demain' : JL[new Date(iso + 'T12:00:00Z').getUTCDay()];
+  const MAJ1 = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+  const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-'’]/g, ' ');
+  const COMM = { p: null }, communes = () => COMM.p || (COMM.p = fetch('communes.json').then(r => r.json()));
+  const encre = c => { const x = parseInt(c.slice(1), 16), l = .299 * (x >> 16) + .587 * (x >> 8 & 255) + .114 * (x & 255); return l > 150 ? '#13224A' : '#FFFFFF'; };
+
+  const CSS2 = `.fx2-h2{margin:6px 0 0;font:700 22px/1.2 Geist,system-ui,sans-serif;letter-spacing:-.01em}.fx2-sub{margin:2px 0 0;color:#5B6680;font-size:13.5px}
+.fx2-reg{display:grid;grid-template-columns:380px minmax(0,1fr) 340px;gap:14px;align-items:start}
+.fx2-c{background:#fff;border:1px solid #E6E2DA;border-radius:14px;padding:16px;min-width:0}.fx2-c h3{margin:0;font:700 16px/1.25 Geist,system-ui,sans-serif}.fx2-c .fx1-st{margin-bottom:6px}
+.fx2-auj{display:flex;align-items:center;gap:12px;margin:10px 0 4px}.fx2-nv{display:inline-flex;align-items:center;height:44px;padding:0 16px;border-radius:12px;font:700 22px/1 Geist,system-ui,sans-serif;letter-spacing:-.01em}
+.fx2-auj small{display:block;font-size:12.5px;color:#5B6680;line-height:1.35}
+.fx2-ph{margin:8px 0 12px;font-size:14.5px;line-height:1.45;color:#13224A}
+.fx2-7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.fx2-7 button{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid transparent;background:none;border-radius:10px;padding:6px 1px;font:inherit;color:#13224A;cursor:pointer;min-width:0}
+.fx2-7 button[aria-pressed=true]{border-color:#13224A;background:#F6F5F2}.fx2-7 span{font-size:11.5px;font-weight:600;white-space:nowrap}.fx2-7 i{display:block;width:100%;max-width:38px;height:22px;border-radius:7px}.fx2-7 small{font-size:10.5px;line-height:1.15;color:#5B6680;text-align:center;max-width:100%;overflow-wrap:anywhere}
+.fx2-mapr{border-radius:14px;overflow:hidden;position:relative;background:#0A1524}
+.fx2-inv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:center;background:#13224A;color:#fff;border-radius:16px;padding:20px 22px}.fx2-inv h2{margin:0;font:700 22px/1.2 Geist,system-ui,sans-serif}.fx2-inv p{margin:6px 0 0;color:#C8D2E2;font-size:14px;line-height:1.45}
+.fx2-geo{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:50px;border:0;border-radius:13px;background:#FFC94D;color:#13224A;font:700 16px Geist,system-ui,sans-serif;cursor:pointer}
+.fx2-q{position:relative;margin-top:10px}.fx2-q input{width:100%;box-sizing:border-box;height:48px;border-radius:13px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font:500 15.5px Geist,system-ui,sans-serif;padding:0 14px 0 42px;outline:none}
+.fx2-q input::placeholder{color:#AEBBD0}.fx2-q svg{position:absolute;left:14px;top:14px}.fx2-sug{position:absolute;left:0;right:0;top:52px;z-index:9;background:#fff;color:#13224A;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.3);margin:0;padding:4px 0;list-style:none}
+.fx2-sug button{display:flex;justify-content:space-between;width:100%;border:0;background:none;padding:10px 14px;font:500 15px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer;text-align:left}.fx2-sug button:hover{background:#F3F1EC}.fx2-sug small{color:#5B6680}
+.fx2-chg{border:1px solid #DCD7CC;background:#fff;border-radius:999px;padding:5px 12px;font:600 13px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}
+.fx2-dl{list-style:none;margin:0;padding:0}.fx2-dl button{display:grid;grid-template-columns:11px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;border:0;border-top:1px solid #EEEAE3;background:none;padding:8px 2px;font:inherit;font-size:14px;color:#13224A;cursor:pointer;text-align:left}
+.fx2-dl li:first-child button{border-top:0}.fx2-dl i{display:block;width:11px;height:11px;border-radius:3px}.fx2-dl small{color:#5B6680;font-size:12.5px;white-space:nowrap}
+.fx2-days{display:flex;flex-direction:column;gap:2px}.fx2-days .fx1-it i{border-radius:3px}
+.fx2-dc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}.fx2-dc::-webkit-scrollbar{display:none}.fx2-dc button{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:52px;padding:6px 8px;border-radius:11px;border:1px solid #DCD7CC;background:#fff;font:600 12.5px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}
+.fx2-dc button[aria-pressed=true]{border-color:#13224A;box-shadow:inset 0 0 0 1px #13224A}.fx2-dc i{display:block;width:30px;height:7px;border-radius:4px}
+.fx2-lgd{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:#5B6680}.fx2-lgd span{display:inline-flex;align-items:center;gap:5px}.fx2-lgd i{display:block;width:12px;height:12px;border-radius:3px}
+.fx2-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#FFF4D6;color:#6B4C00;font-size:11px;font-weight:700;vertical-align:2px}
+.fx2-mo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.fx2-mo b{display:block;font:700 22px/1.15 Geist,system-ui,sans-serif}.fx2-mo span{display:block;font-size:12px;color:#5B6680}
+.fx1-m .fx2-reg{grid-template-columns:1fr;gap:12px}.fx1-m .fx2-mapr{margin:0 -14px;border-radius:0}.fx1-m .fx2-inv{grid-template-columns:1fr;padding:18px 16px;margin:0 -2px}.fx1-m .fx2-h2{font-size:20px}.fx1-m .fx2-mo{grid-template-columns:1fr 1fr}`;
+  const css2 = () => { if (document.getElementById('fx2-css')) return; const st = document.createElement('style'); st.id = 'fx2-css'; st.textContent = CSS2; document.head.appendChild(st); };
+  const ICO_LOC = html`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`;
+  const ICO_Q = html`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#AEBBD0" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>`;
+  let CACHE = null, DEPS = null;
 
   return function Feux() {
-    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [jr, setJr] = useState(0), [comp, setComp] = useState(null), [pl, setPl] = useState(false), [vue, setVue] = useState(null);
-    const [ville] = useState(() => (E.ville && E.ville()) || null);
-    const [rep, setRep0] = useState(repLu), setRep = v => { setRep0(v); try { localStorage.setItem(REP, v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
-    const [lib, setLib] = useState(null), refMap = useRef(null);
-    useEffect(() => { const L = libreDe(refMap.current); if (L && L[3] - L[1] > 80 && (!lib || L.some((x, i) => Math.abs(x - lib[i]) > 6))) setLib(L); });
-    useEffect(() => { css3(); const t0 = document.title; document.title = 'Feux de forêt · Embellie'; document.body.classList.add('ocean'); E.charge('feux').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
-    const P = useProche(J, ville);
-    if (err) return html`<main class="stp"><p class="oc-err">Les données des feux de forêt ne se chargent pas. Reviens dans un moment.</p></main>`;
-    if (!J) return html`<main class="stp"><p class="oc-err">Chargement des feux de forêt…</p></main>`;
-    const now = Date.now(), F = J.france || {}, Mo = J.monde || {}, Eu = J.europe || {}, S = J.surfaces || {}, sf = S.france || {}, se = S.europe || {}, CL = J.classes || [], NIV = Object.fromEntries(CL.map(c => [c.niv, c]));
-    const v = J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', url = f => E.img('feux', f) + v, an = +(J.date || '2026').slice(0, 4);
-    const retard = J.maj && now - Date.parse(J.maj) > 18 * 36e5;
-    const JS = (F.jours || []).filter(Boolean), i0 = Math.max(0, JS.findIndex(j => j.date === oj())), JSv = JS.slice(i0), j0 = JSv[0] || {}, ij = Math.min(jr, Math.max(0, JSv.length - 1));
-    const A = ville && P ? analyse(J, ville, P, now) : null, attente = ville && !P;
-    // ---------- les vues de la carte
-    const vues = [ville && ['zone', ville.nom], J.monde && Mo.carte && ['monde', 'Monde'], J.europe && Eu.carte && ['europe', 'Europe'], J.france && F.carte && ['france', mob ? 'Danger' : 'Danger d’incendie']].filter(Boolean);
-    const vu = vues.find(x => x[0] === vue) ? vue : vues.length ? vues[0][0] : null;
-    const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
-    const Hm = mob ? Math.round(Math.min(560, Math.max(440, innerHeight * .58))) : Math.round(Math.min(820, Math.max(540, innerHeight - hh)));
-    const TIROIR = 64, hautT = mob ? 150 : 230;
-    const margeVue = mob ? [hautT + 6, 12, TIROIR + 58, 12] : [hautT, 440, 50, 40], margePlein = lib ? [lib[1], Wv - lib[2], Hm - lib[3], lib[0]] : mob ? [64, 0, TIROIR + 48, 0] : [20, 440, 46, 40];   // carte entière (Europe, danger) : dans la place vraiment libre, mesurée
-    const ici = (X, txt = true) => { const q = X(ville.la, ville.lo); return html`<circle cx=${q[0]} cy=${q[1]} r="7" fill="#fff" stroke="#13224A" stroke-width="2.5"/>${txt && html`<text x=${q[0] + 12} y=${q[1] + 4.5} font-size="13.5" font-weight="700" fill="#fff" paint-order="stroke" stroke="#0F2038" stroke-width="3.5" stroke-linejoin="round">${ville.nom}</text>`}`; };
-    const ptsFx = (X, L, ray = 4.5) => L.map(p => { const q = X(p.la, p.lo); return html`<circle cx=${q[0].toFixed(1)} cy=${q[1].toFixed(1)} r=${ray} fill=${coulFrp(p.frp)} stroke="#0F2038" stroke-width="1.4"/>`; });
-    let carte = null;
-    if (vu === 'zone') {
-      const bb = F.bbox, hd = F.carte_hd && F.taille_hd ? [F.carte_hd, F.taille_hd] : [F.carte, F.taille];
-      if (A && A.dedans && J.france && bb) {
-        const dla = 1.25, dlo = dla / Math.cos(ville.la * Math.PI / 180), vb = [ville.lo - dlo, ville.la - dla, ville.lo + dlo, ville.la + dla];
-        carte = html`<${Cadre} key=${'z' + Hm} src=${url(hd[0])} b=${bb} t=${hd[1]} vue=${vb} H=${Hm} marge=${margeVue} alt=${`Danger d’incendie aujourd’hui autour de ${ville.nom}`}
-          dessin=${(X, k) => { const q = X(ville.la, ville.lo), ry = R_PROCHE / 111.2 * k, rx = ry * Math.cos((F.lat_ref || 46.5) * Math.PI / 180) / Math.cos(ville.la * Math.PI / 180);
-            return html`<ellipse cx=${q[0]} cy=${q[1]} rx=${rx} ry=${ry} fill="rgba(15,32,56,.12)" stroke="#13224A" stroke-width="2" stroke-dasharray="6 5"/><text x=${q[0]} y=${q[1] - ry - 7} text-anchor="middle" font-size="12" font-weight="600" fill="#13224A" paint-order="stroke" stroke="#fff" stroke-width="3">${R_PROCHE}${NB}km</text>
-              ${A.fx.etat === 'ok' && A.fx.Fx.map(p => { const z = X(p.la, p.lo); return html`<circle cx=${z[0]} cy=${z[1]} r="4.5" fill="none" stroke="#5B6680" stroke-width="2"/>`; })}
-              ${A.fx.etat === 'ok' && ptsFx(X, A.fx.L, 6)}${ici(X)}`; }}/>`;
-      } else carte = html`<${Schema} key=${'s' + Hm} ville=${ville} A=${A} H=${Hm} marge=${margeVue}/>`;
-    } else if (vu === 'monde') {
-      const rM = Mo.taille_hd || Mo.taille || [2800, 1058], iw = Math.round(Hm * rM[0] / rM[1]), vis = mob ? Wv : Wv - 440, b = Mo.bbox || [-180, -58, 180, 78];
-      const G = (Mo.grands || []).filter(g => ok(g.x) && ok(g.y)).slice(0, mob ? 3 : 5), xv = ville ? (ville.lo - b[0]) / (b[2] - b[0]) : null, yv = ville ? (b[3] - ville.la) / (b[3] - b[1]) : null;
-      const lb = []; G.forEach(g => { const x = g.x * iw, y = g.y * Hm; g._e = !lb.some(q => Math.abs(q[0] - x) < 170 && Math.abs(q[1] - y) < 26); if (g._e) lb.push([x, y]); });   // étiquettes sans chevauchement
-      const cx = xv != null ? xv : G.length ? G[0].x : .55, dec = Math.round(cx * iw + iw - (mob ? Wv / 2 : vis / 2 + 20));
-      carte = html`<div class="fx3-ws" ref=${e => { if (e && e._d !== dec) { e._d = dec; const f = () => { e.scrollLeft = dec; }; f(); requestAnimationFrame(f); setTimeout(f, 150); } }}><div class="fx3-wi" style=${`width:${iw * 3}px`}>${[0, 1, 2].map(n => html`<img src=${url(Mo.carte_hd || Mo.carte)} alt=${n ? '' : 'Carte du monde des points chauds repérés par satellite ces dernières 24 heures'} style=${`left:${n * iw}px;width:${iw}px`}/>`)}
-        ${rep && [0, 1, 2].map(n => G.map((g, k) => html`<span class="fx3-mk" style=${`left:${n * iw + g.x * iw}px;top:${g.y * Hm}px`}><i></i>${g._e && html`<span>${g.pres || g.pays}${ok(g.km2) ? html` <em>${ent(g.km2)}${NB}km²</em>` : ''}</span>`}</span>`))}
-        ${xv != null && yv >= 0 && yv <= 1 && [0, 1, 2].map(n => html`<span class="fx3-mk fx3-ici" style=${`left:${n * iw + xv * iw}px;top:${yv * Hm}px`}><i></i><span>${ville.nom}</span></span>`)}</div></div>`;
-    } else if (vu === 'europe') {
-      carte = html`<${Cadre} key=${'e' + Hm} src=${url(Eu.carte)} b=${Eu.bbox} t=${Eu.taille} H=${Hm} marge=${margePlein} alt="Carte de l’Europe et de la Méditerranée : points chauds repérés par satellite ces dernières 24 heures" dessin=${ville && Eu.bbox && ville.lo > Eu.bbox[0] && ville.lo < Eu.bbox[2] && ville.la > Eu.bbox[1] && ville.la < Eu.bbox[3] ? X => ici(X) : null}/>`;
-    } else if (vu === 'france') {
-      const d = JSv[ij] || {}, hd = ij === 0 && F.carte_hd && F.taille_hd;
-      carte = html`<${Cadre} key=${'f' + Hm} src=${url(hd ? F.carte_hd : d.carte || F.carte)} b=${F.bbox} t=${hd ? F.taille_hd : F.taille} H=${Hm} marge=${margePlein} alt=${`Carte du danger d’incendie, ${(d.nom || '').toLowerCase()} : France, Belgique, Luxembourg et Suisse`}
-        dessin=${X => html`${ij === 0 && ptsFx(X, (F.feux || []).filter(e => ok(e.la)), 3.6)}${ville && F.bbox && ville.lo > F.bbox[0] && ville.lo < F.bbox[2] && ville.la > F.bbox[1] && ville.la < F.bbox[3] && ici(X)}`}/>`;
-    }
-    // ---------- la réponse en une ligne
-    const g0 = (Mo.grands || [])[0], n0 = NIV[j0.niv_max] || {};
-    const quoi = ville ? (A ? phraseVille(J, ville, A) : `Autour de ${ville.nom} : lecture des données…`) : (J.une && J.une.titre) || 'Suivi des feux de forêt';
-    let pill = null;
-    if (retard) pill = { c: '#F6A54C', t: `Données du ${heureL(J.maj)} : mise à jour en retard` };
-    else if (A && A.fx.etat === 'ok' && A.fx.L.length) { const p = A.fx.L[0]; pill = { c: coulFrp(p.frp), t: `Le plus proche : ${Math.round(p.d)}${NB}km ${dirV(ville.la, ville.lo, p.la, p.lo)}${p.m != null ? `, vu ${il(p.m)}` : ''}` }; }
-    else if (A && A.d0) { const su = A.dg.jours.slice(1), m = su.reduce((b, x) => (x.niv || 0) > (b ? b.niv || 0 : -1) ? x : b, null), j = m && m.niv > A.d0.niv ? m : null;
-      pill = { c: nivC(J, j ? j.niv : A.d0.niv).c, t: `${A.dg.zone ? A.dg.zone + ' · ' : ''}${!su.length ? '' : j ? `danger ${nivC(J, j.niv).nom} prévu ${j.nom === 'Dem.' ? 'demain' : paris(Date.parse(j.d + 'T12:00:00Z')).j}` : `pas de hausse prévue d’ici ${paris(Date.parse(su[su.length - 1].d + 'T12:00:00Z')).j}`}` }; }
-    else if (!ville && J.france && ok(j0.niv_max)) pill = { c: n0.c, t: `France : danger ${n0.nom} au plus fort aujourd’hui${j0.dep_max ? ` (${j0.dep_max})` : ''}` };
-    else if (!ville && g0) pill = { c: '#FF7A2E', t: `Plus gros feu du jour : ${g0.pres || g0.pays}${g0.pays && g0.pres ? ` (${g0.pays})` : ''}` };
-    if (pill && pill.t.endsWith(' · ')) pill.t = pill.t.slice(0, -3);
-    const titre = html`<div class="fx3-ti"><h1>Feux de forêt</h1><p>${mob ? `Feux en cours et danger · ${J.date ? dateL(J.date) : ''}` : `Feux en cours dans le monde et danger d’incendie · calcul du ${J.maj ? heureL(J.maj) : '—'}`}</p></div>`;
-    const verdict = html`<div class="fx3-vd"><b>${quoi}</b>${pill && pill.t && html`<span class="fx3-pl"><i style=${`background:${pill.c || '#C8D2E2'}`}></i>${pill.t}</span>`}</div>`;
-    const sw = vues.length > 1 && html`<div class="fx3-sw" role="group" aria-label="Choisir la carte">${vues.map(([k, lab]) => html`<button type="button" aria-pressed=${vu === k} onClick=${() => setVue(k)}>${k === 'zone' ? ICOP : k === 'monde' ? ICOM : null}${lab}</button>`)}</div>`;
-    const jours = vu === 'france' && JSv.length > 1 && html`<div class="fx3-js" role="group" aria-label="Jour affiché">${JSv.map((d, k) => html`<button type="button" aria-pressed=${k === ij} onClick=${() => setJr(k)}>${k === 0 ? 'Auj.' : k === 1 ? 'Demain' : d.nom.slice(0, 3) + '.'}<i style=${`background:${(NIV[d.niv_max] || {}).c || '#ccc'}`}></i></button>`)}</div>`;
-    const legDanger = html`<span class="fx3-lgi"><span class="fx3-lgc">${CL.map(c => html`<i style=${`background:${c.c}`} title=${c.nom}></i>`)}</span>danger : très faible → extrême</span>`;
-    const legPts = html`<span class="fx3-lgi"><i style="background:#FFB45A"></i><i style="background:#FF3C0F;margin-left:-3px"></i>points chauds 24${NB}h (couleur = puissance)</span>`;
-    const leg = vu === 'zone' ? html`${A && A.dedans ? legDanger : ''}${legPts}<span>cercle : ${R_PROCHE}${NB}km${A && A.fx.etat === 'ok' && A.fx.fixes ? ' · cercle gris : site industriel écarté' : ''}</span>` : vu === 'france' ? html`${legDanger}${ij === 0 && legPts}` : html`${legPts}${vu === 'monde' && rep ? html`<span>anneaux : plus gros foyers du jour</span>` : ''}`;
-    // ---------- la fiche (à droite ; tiroir sur mobile)
-    const etat = (cls, t, x) => html`<div class=${'fx3-et ' + cls}><i></i><div><b>${t}</b>${x && html`<span>${x}</span>`}</div></div>`;
-    const dep0 = J.proches && J.proches.depuis, fen = dep0 ? `depuis ${heureL(dep0)}` : 'ces dernières 24 heures';   // fenêtre réelle des passages satellites
-    const srcFx = `Points chauds : NASA FIRMS, satellites VIIRS, passages ${dep0 ? `du ${heureL(dep0)} au` : 'des 24 heures avant le'} calcul du ${J.maj ? heureL(J.maj) : '—'} (heure de Paris).`;
-    const ficheVille = () => {
-      if (!A) return html`<div class="fx3-fi"><p class="fx3-lab">Près de chez toi</p><div class="fx3-nm"><h2>${ville.nom}</h2></div><p class="fx3-mu">Lecture des données…</p></div>`;
-      const f = A.fx, d = A.dg, L5 = f.etat === 'ok' ? f.L.slice(0, 5) : [];
-      const fxE = f.etat === 'ok' ? (f.n50 ? etat(f.n50 >= 5 ? 'fx3-v2' : 'fx3-v1', `${f.n50} point${s_(f.n50, '', 's')} chaud${s_(f.n50, '', 's')} à moins de ${R_PROCHE}${NB}km`, `Repérés par satellite ${fen}. Un point chaud n’est pas forcément un incendie : brûlage agricole, feu de jardin… Suivez les consignes des pompiers et des autorités.`)
-          : etat('fx3-v0', `Aucun feu repéré à moins de ${R_PROCHE}${NB}km`, f.L.length ? `${MAJ(fen)} ; ${f.L.length} point${s_(f.L.length, '', 's')} chaud${s_(f.L.length, '', 's')} entre ${R_PROCHE} et ${R_LISTE}${NB}km` : `ni à moins de ${R_LISTE}${NB}km, ${fen}`))
-        : etat('fx3-vx', 'Feux autour de toi : données indisponibles', f.etat === 'retard' ? `Le dernier calcul date du ${heureL(J.maj)} : trop ancien pour dire s’il y a un feu en ce moment.` : f.etat === 'ancien' ? 'Le calcul en ligne ne donne pas encore les points chauds autour des villes : ils arrivent au prochain passage.' : 'La source des points chauds (NASA FIRMS) n’a pas répondu lors du dernier calcul : on ne peut pas dire s’il y a un feu près de chez toi.');
-      const dgB = d.etat === 'ok' ? html`<div><p class="fx3-lab" style="margin-bottom:6px">Danger météo d’incendie</p>
-          <div class="fx3-big"><b style=${`color:${A.d0.niv >= 3 ? nivC(J, A.d0.niv).c : '#13224A'}`}>${MAJ(nivC(J, A.d0.niv).nom || '—')}</b><span>aujourd’hui${ok(A.d0.fwi) ? ` · indice ${fr((+A.d0.fwi).toFixed(1))}` : ''}</span></div>
-          <div class="fx3-dg" style=${`--n:${d.jours.length};margin-top:9px`}>${d.jours.map(x => { const c = nivC(J, x.niv); return html`<span><em>${x.nom}</em><i style=${`background:${c.c || '#EFEAE2'}`} title=${ok(x.fwi) ? `indice ${fr((+x.fwi).toFixed(1))}` : ''}></i><b>${c.nom || '—'}</b></span>`; })}</div>
-          <p class="fx3-src" style="margin-top:6px">Indice forêt-météo (FWI) calculé par Embellie au point de grille le plus proche (à ${Math.max(1, Math.round(d.km))}${NB}km${d.zone ? `, ${d.zone}` : ''}), classes du service européen EFFIS.</p></div>`
-        : etat('fx3-vx', 'Danger météo d’incendie', d.etat === 'hors' ? 'Embellie le calcule pour la France, la Belgique, le Luxembourg et la Suisse. Ailleurs, voyez le service météo ou forestier de votre pays (au Québec : SOPFEU).' : d.etat === 'loin' ? 'Aucun point de calcul assez proche de cette ville (en mer ou en bordure de la carte).' : d.etat === 'ancien' ? 'Le danger au plus près de la ville arrive au prochain calcul : en attendant, voyez la carte du danger.' : 'Données indisponibles : les prévisions météo (Open-Meteo) n’ont pas répondu lors du dernier calcul.');
-      return html`<div class="fx3-fi"><p class="fx3-lab">Près de chez toi</p><div class="fx3-nm"><h2>${ville.nom}</h2><span>${d.zone ? `${d.zone} · ` : ''}rayon de ${R_PROCHE}${NB}km</span></div>
-        ${fxE}${dgB}
-        ${L5.length > 0 && html`<div><p class="fx3-lab">Les points chauds les plus proches</p><ul class="fx3-li">${L5.map(p => html`<li><span><b>${Math.round(p.d)}${NB}km</b> ${dirV(ville.la, ville.lo, p.la, p.lo)}</span><span>${p.m != null ? `vu ${il(p.m)}` : ''}${ok(p.frp) ? ` · ${fr(Math.round(p.frp))}${NB}MW` : ''}</span></li>`)}</ul></div>`}
-        ${f.etat === 'ok' && f.fixes > 0 && html`<p class="fx3-src">${f.fixes} site${s_(f.fixes, '', 's')} industriel${s_(f.fixes, '', 's')} connu${s_(f.fixes, '', 's')} (usine, torchère) à moins de ${R_PROCHE}${NB}km, écarté${s_(f.fixes, '', 's')} : ce ne sont pas des feux.</p>`}
-        ${A.eff.length > 0 && html`<div><p class="fx3-lab">Derniers feux cartographiés à moins de ${R_LISTE}${NB}km</p><ul class="fx3-li">${A.eff.map(x => html`<li><span><b>${x.commune}</b> <span class="fx3-mu">${x.dep}</span></span><span>${x.date ? jc(x.date) : ''}${ok(x.ha) ? ` · ${ent(x.ha)}${NB}ha` : ''}</span></li>`)}</ul></div>`}
-        <p class="fx3-src">${f.etat === 'ok' ? srcFx : ''}${A.eff.length ? ' Feux cartographiés : EFFIS (Copernicus).' : ''}</p></div>`;
-    };
-    const ficheMonde = () => {
-      const vs = (F.voisins || []).filter(x => x.niv && ok(x.niv[i0])), vm = vs.length ? vs.reduce((m, x) => x.niv[i0] > m.niv[i0] ? x : m) : null;
-      return html`<div class="fx3-fi"><p class="fx3-lab">Aujourd’hui</p>
-        ${J.france && ok(j0.niv_max) ? html`<div><p class="fx3-lab" style="margin-bottom:6px;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600">Danger d’incendie en France</p><div class="fx3-big"><b style=${`color:${j0.niv_max >= 3 ? n0.c : '#13224A'}`}>${MAJ(n0.nom || '—')}</b><span>au plus fort${j0.dep_max ? ` · ${j0.dep_max}` : ''}</span></div>
-            <p class="fx3-src" style="margin-top:5px">${ok(j0.n_eleve) ? `${j0.n_eleve ? `${j0.n_eleve} département${s_(j0.n_eleve, '', 's')} en danger élevé ou plus` : 'Aucun département en danger élevé'}, ${j0.n_modere || 'aucun'} en modéré ou plus.` : ''}${vm ? ` Belgique, Luxembourg, Suisse : ${(NIV[vm.niv[i0]] || {}).nom} au plus fort (${vm.nom}).` : ''}</p></div>`
-          : etat('fx3-vx', 'Danger d’incendie : données indisponibles', 'Les prévisions météo (Open-Meteo) n’ont pas répondu lors du dernier calcul.')}
-        ${J.monde ? html`<div><p class="fx3-lab" style="margin-bottom:6px;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600">Dans le monde, en 24${NB}h</p><div class="fx3-big"><b>${ent(Mo.n)}</b><span>points chauds repérés par satellite${ok(Mo.n_sud) && Mo.n ? ` · ${Math.round(100 * Mo.n_sud / Mo.n)}${NB}% dans l’hémisphère Sud` : ''}</span></div>
-            ${g0 && html`<p class="fx3-src" style="margin-top:5px">Plus gros foyer : <b style="color:#13224A">${g0.pres || '—'}</b>${g0.pays ? ` (${g0.pays})` : ''}${ok(g0.km2) ? `, environ ${ent(g0.km2)}${NB}km² en feu` : ''}.</p>`}</div>`
-          : etat('fx3-vx', 'Points chauds : données indisponibles', 'La source (NASA FIRMS) n’a pas répondu lors du dernier calcul : la carte des feux en cours n’est pas à jour.')}
-        ${ok(sf.ha) && html`<div><p class="fx3-lab" style="margin-bottom:6px;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600">Surface brûlée en France en ${sf.annee || an}</p><div class="fx3-big"><b style=${ok(sf.moy_ha) && sf.ha > sf.moy_ha ? 'color:#C4322B' : ''}>${ent(sf.ha)}${NB}ha</b><span>${ok(sf.moy_ha) ? `${ent(sf.moy_ha)} d’habitude à cette date` : ''}</span></div></div>`}
-        <p class="fx3-ast">Choisis ta ville (recherche en haut de la page) : la page montrera aussi les feux et le danger autour de chez toi.</p>
-        <p class="fx3-src">${J.monde ? srcFx : ''} Danger : indice forêt-météo calculé par Embellie (Open-Meteo), classes EFFIS.</p></div>`;
-    };
-    const fiche = ville ? ficheVille() : ficheMonde();
-    const rg = sf.rang && sf.rang[0] ? sf.rang : null;
-    const nG = vu === 'monde' ? (Mo.grands || []).filter(g => ok(g.x) && ok(g.y)).length : 0;
-    const btRep = nG > 0 && html`<div class="fx3-ou" style=${mob ? `right:12px;bottom:${TIROIR + 62}px` : 'left:max(24px,calc((100vw - 1240px)/2));bottom:52px'}><button type="button" class="fx3-rep" role="switch" aria-checked=${rep} title=${rep ? 'Masquer les plus gros foyers' : 'Afficher les plus gros foyers du jour'} onClick=${() => setRep(!rep)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>Grands feux</button></div>`;
-    const band = html`<div class="fx3-sb">${ok(sf.ha) && html`<span>France ${sf.annee || an} : <b>${ent(sf.ha)}${NB}ha brûlés</b>${ok(sf.moy_ha) ? html` (${ent(sf.moy_ha)} d’habitude${rg ? html`, ${stOrd(rg[0])} sur ${rg[1]} ans` : ''})` : ''}</span>`}${ok(se.ha) && html`<span>Union européenne : <b>${ent(se.ha)}${NB}ha</b></span>`}<span class="fx3-sbl">${leg}</span></div>`;
-    const haut = !vu ? html`<section class="fx3 fx3-d" style="margin-top:-22px;padding:30px 24px"><div class="fx3-ti"><h1>Feux de forêt</h1><p>Cartes indisponibles pour le moment.</p></div></section>`
-      : mob ? html`<section class="fx3 fx3-m" style="margin-top:-16px">
-        <div class="fx3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}<div class="fx3-gr"></div><div class="fx3-top">${titre}${verdict}</div>${btRep}
-          <div class="fx3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
-        <div class="fx3-ti2" style=${`margin-top:-${TIROIR}px`}>${jours}<p class="fx3-lgm">${leg}</p>${fiche}</div></section>`
-      : html`<section class="fx3 fx3-d" style="margin-top:-22px">
-        <div class="fx3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}<div class="fx3-gr"></div>${btRep}
-          <div class="fx3-top">${titre}${verdict}${sw}${jours}</div>
-          <aside class="fx3-pn">${fiche}</aside>${band}</div></section>`;
+    const mob = useMob(), [J0, setJ] = useState(null), [err, setErr] = useState(false), [Pm, setPm] = useState(null), [geo, setGeo] = useState(null), [fond, setFond] = useState(null), [ZD, setZD] = useState(null), [dep, setDep] = useState(DEPS);
+    const [lieu, setLieu] = useState(() => (E.ville && E.ville()) || null), [jour, setJour] = useState(0), [selR, setSelR] = useState(null), [selF, setSelF] = useState(null), [cibleR, setCibleR] = useState(null), [cibleF, setCibleF] = useState(null);
+    const [rep, setRep0] = useState(() => { try { return localStorage.getItem('emb-feux-reperes') !== '0'; } catch (e) { return true; } }), setRep = v => { setRep0(v); try { localStorage.setItem('emb-feux-reperes', v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+    const [cDanger, setCDanger] = useState(true), [cPts, setCPts] = useState(true), [ages, setAges] = useState([true, true, true, true]), [D, setD] = useState([]), [al, setAl] = useState(false), [q, setQ] = useState(''), [C, setC] = useState(null), [geoMsg, setGeoMsg] = useState('');
+    const cases = useRef(new Map()), refR = useRef(null), refF = useRef(null);
+    const v = J0 && J0.maj ? '?v=' + J0.maj.replace(/\D/g, '') : '', get = f => fetch(E.img('feux', f) + v, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); });
+    useEffect(() => { css(); css2(); const t0 = document.title; document.title = 'Feux de forêt · Embellie'; E.charge('feux').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; }; }, []);
+    const chemins = g => { const L = []; for (const ft of g.features) { const gm = ft.geometry, PP = gm.type === 'Polygon' ? [gm.coordinates] : gm.coordinates; const q2 = new Path2D(); for (const p of PP) for (const r of p) r.forEach(([lo, la], i) => i ? q2.lineTo(lo, MY(la)) : q2.moveTo(lo, MY(la))); L.push({ ft, p: q2 }); } return L; };
+    useEffect(() => { if (!J0) return;
+      // ordre : petits fichiers utiles en haut de page d'abord (danger autour de la ville, contours), puis les points chauds et le fond du monde
+      get('zone_danger.json').then(setZD).catch(e => { console.warn(e); setZD(false); });
+      get('geo_europe.json').then(g => setFond(chemins(g).map(x => x.p))).catch(e => console.warn(e));
+      get('points_monde.json').then(d => setPm((d.p || []).sort((a, b) => b[3] - a[3]))).catch(e => { console.warn(e); setPm(false); });
+      // pays du monde (sert seulement à nommer le pays des foyers) : geo_monde.json, sinon l'ancien chemin du cache ; à défaut, foyers sans pays
+      get('geo_monde.json').catch(() => get('cache/geo/pays_monde_110m.json')).then(setGeo).catch(e => { console.warn(e); setGeo(false); });
+      if (!DEPS) get('geo_fr.json').then(g => { DEPS = chemins(g).map(({ ft, p }) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9, sx = 0, sy = 0, n = 0; const gm = ft.geometry, PP = gm.type === 'Polygon' ? [gm.coordinates] : gm.coordinates;
+        for (const pp of PP) for (const [lo, la] of pp[0]) { a = Math.min(a, lo); c = Math.max(c, lo); b = Math.min(b, la); d = Math.max(d, la); sx += lo; sy += la; n++; } return { code: ft.properties.code, nom: ft.properties.nom, p, b: [a, b, c, d], la: sy / n, lo: sx / n }; }); setDep(DEPS); }).catch(e => console.warn(e)); }, [J0]);
+    const onVue = ({ z, b }) => { if (z < 45 || !J0 || !J0.proches) return; const Q = J0.proches, set = new Set(Q.cases || []), want = [];
+      for (let la = Math.floor(b[1] / 5) * 5; la <= b[3]; la += 5) for (let lo = Math.floor(b[0] / 5) * 5; lo <= b[2]; lo += 5) { const k = la + '_' + lo; if (set.has(k) && !cases.current.has(k)) want.push(k); }
+      if (!want.length) return; want.forEach(k => cases.current.set(k, null));
+      Promise.all(want.map(k => get(`${Q.dossier || 'zones'}/${k}.json`).then(t => cases.current.set(k, (t.p || []).map(p => [p[0], p[1], p[2], p[3], p[3], p[4]]))).catch(() => cases.current.delete(k)))).then(() => setD([...cases.current.values()].filter(Boolean).flat().sort((a, b) => b[3] - a[3]))); };
+    if (err) return html`<main class="fx1"><div class="fx1-in"><p class="fx1-mu">Les données des feux de forêt ne se chargent pas : données indisponibles pour l’instant. Reviens dans un moment.</p></div></main>`;
+    if (!J0) return html`<main class="fx1"><div class="fx1-in"><p class="fx1-mu">Chargement des feux de forêt…</p></div></main>`;
+    // ---------- données
+    const cent = {}; (dep || []).forEach(d => { cent[d.code] = [d.la, d.lo]; });
+    const J = J0;
+    const now = Date.now(), dt = J.maj ? Math.max(0, (now - Date.parse(J.maj)) / 6e4) : 0, Mo = J.monde || {}, F = J.france || {}, S = J.surfaces || {}, an = +(J.date || '2026').slice(0, 4), CL = J.classes || [];
+    const sansFeux = !J.proches || (J.erreurs || []).includes('feux') || Pm === false, sansDanger = (J.erreurs || []).includes('danger') || !F.deps;
+    const P = Pm || [], Dd = D;
+    if (Pm && geo !== null && (!CACHE || CACHE.P !== Pm || CACHE.simJ !== J0)) CACHE = { P: Pm, L: incidents(Pm, Mo.grands, paysDe(geo)), simJ: J0 };
+    const INC0 = CACHE && CACHE.P === Pm ? CACHE.L : (Mo.grands || []).map(g => ({ ...g, nom: g.pres, mn: null, c: [] })), INC = INC0;
+    const majL = J0.maj ? `${jP(Date.parse(J0.maj))}, ${hP(Date.parse(J0.maj))}` : '—';
+    const dates = (F.jours || []).map(x => x.date), cl = n => CL[n] || { nom: '—', c: '#DDD' };
+    const nivDe = f => { const i = CL.findIndex(c => c.fwi_max == null || f < c.fwi_max); return i < 0 ? CL.length - 1 : i; };
+    const depC = {}; (F.deps || []).forEach(d => { depC[d.code] = d; });
+    const dg = cDanger && dep && !sansDanger ? dep.filter(d => depC[d.code]).map(d => ({ p: d.p, c: cl(depC[d.code].niv[jour]).c })) : null;
+    const nomsDep = dep ? dep.map(d => ({ nom: d.nom, la: d.la, lo: d.lo })) : null;
+    const BX_FR = [-5.2, 40.7, 10.3, 51.3];
+    // ---------- le lieu : danger sur 7 jours (point de grille le plus proche, sinon le département)
+    const serie = (() => { if (!lieu) return null;
+      if (ZD && ZD.pts) { let b = null, bd = 1e9; for (const p of ZD.pts) { const d = dist(lieu.la, lieu.lo, p[0], p[1]); if (d < bd) { bd = d; b = p; } } if (b && bd < 45) return b[3]; }
+      return lieu.dep && depC[lieu.dep] ? depC[lieu.dep].fwi : null; })();
+    const nivL = serie ? serie.map(nivDe) : null;
+    const phrase = (() => { if (!nivL) return ''; const n0 = nivL[0], mx = Math.max(...nivL), kx = nivL.indexOf(mx), mn = Math.min(...nivL.slice(1)), sec = F.secheresse && F.secheresse.mot;
+      const k1 = nivL.findIndex(x => x !== n0); let t;
+      if (k1 < 0) t = `Danger ${cl(n0).nom} toute la semaine`;
+      else if (mx > n0) t = `Danger ${cl(n0).nom} aujourd’hui, qui monte à ${cl(mx).nom} ${jourL(dates[kx], kx)}`;
+      else t = k1 === 1 ? `Danger ${cl(n0).nom} aujourd’hui, puis ${cl(nivL[1]).nom} dès demain` : `Danger ${cl(n0).nom} jusqu’à ${jourL(dates[k1 - 1], k1 - 1)}, puis ${cl(nivL[k1]).nom}`;
+      return t + (sec ? `${NB}: ${sec}.` : '.'); })();
+    // près de chez toi : incidents et points chauds à moins de 50 km
+    const R50 = 50, incP = lieu ? INC.map(x => ({ ...x, d: dist(lieu.la, lieu.lo, x.la, x.lo) })).filter(x => x.d < R50 + 10).sort((a, b) => a.d - b.d) : [];
+    const ptsP = lieu ? P.map(p => ({ p, d: dist(lieu.la, lieu.lo, p[0], p[1]) })).filter(x => x.d < R50 && !incP.some(i => dist(i.la, i.lo, x.p[0], x.p[1]) < 8)).sort((a, b) => a.d - b.d) : [];
+    const ptsLoin = lieu && !incP.length && !ptsP.length ? P.reduce((b, p) => { const d = dist(lieu.la, lieu.lo, p[0], p[1]); return !b || d < b.d ? { p, d } : b; }, null) : null;
+    const boiteR = lieu ? [lieu.lo - .78 / Math.cos(lieu.la * Math.PI / 180), lieu.la - .62, lieu.lo + .78 / Math.cos(lieu.la * Math.PI / 180), lieu.la + .62] : null;
+    const zoomInc = (q2, set, setC2, ref) => { set(q2); const r = Math.max(.16, Math.sqrt(q2.km2 || 1) / 111 * 2.4 + .06); setC2({ k: Date.now(), b: [q2.lo - r / Math.cos(q2.la * Math.PI / 180), q2.la - r, q2.lo + r / Math.cos(q2.la * Math.PI / 180), q2.la + r], mg: .75 });
+      if (mob && ref.current) ref.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const ages0 = html`<div class="fx1-lg">${AGES.map(a => html`<span><i style=${`background:${a[1]}`}></i>${a[2]}</span>`)}<span>taille : puissance</span></div>`;
+    const togRep = html`<div class="fx1-ou"><button type="button" class="fx1-tg" aria-pressed=${rep} onClick=${() => setRep(!rep)}>${ICO_REP}Repères</button></div>`;
+    // ---------- fiche d'un incendie (comme V1)
+    const fiche = (q2, fermer) => { const Cc = q2.c || [], n = [0, 0, 0, 0]; Cc.forEach(p => { n[ageI(p[3] + dt)] += p[5]; }); const tot = n.reduce((a, b) => a + b, 0) || 1, mn = ok(q2.mn) ? q2.mn + dt : null, mx = ok(q2.mx) ? q2.mx + dt : null;
+      const vif = n[0] / tot, etat = mn == null ? null : mn < 360 && vif > .2 ? ['#FDE3E0', '#A5180B', 'Encore actif au dernier passage satellite', `${Math.round(vif * 100)}${NB}% des détections ont moins de 6${NB}h.`]
+        : mn < 720 ? ['#FFF0DB', '#8A4B00', 'Actif ces dernières heures', 'Encore vu dans la journée, plus calme depuis.'] : ['#EEF1F6', '#4A5875', 'Plus détecté depuis 12 h ou plus', 'Il peut être éteint, sous les nuages ou entre deux passages de satellite.'];
+      const pMax = Cc.reduce((b, p) => !b || p[2] > b[2] ? p : b, null), dg2 = q2.region && depC[(dep || []).find(d => d.nom === q2.region)?.code];
+      return html`<div class="fx1-sec"><div class="fx1-fh"><div><p class="fx1-st" style="margin:0 0 3px">Incendie</p><h2>${nomInc(q2)}</h2><p>${[q2.region, q2.pays].filter(Boolean).join(' · ') || '—'}${lieu ? ` · à ${ent(dist(lieu.la, lieu.lo, q2.la, q2.lo))}${NB}km ${dirV(lieu.la, lieu.lo, q2.la, q2.lo)} de ${lieu.nom}` : ''}</p></div>
+        <button type="button" class="fx1-x" aria-label="Fermer la fiche" onClick=${fermer}>×</button></div></div>
+      ${etat && html`<div class="fx1-sec"><div class="fx1-et" style=${`background:${etat[0]};color:${etat[1]}`}><i></i><div><b>${etat[2]}</b><span>${etat[3]}</span></div></div></div>`}
+      <div class="fx1-sec"><div class="fx1-k"><div><span>Surface en feu</span><b>≈${NB}${surf(q2.km2)}</b><em>estimée d’après les détections</em></div><div><span>Puissance</span><b>${ent(q2.frp)}${NB}MW</b><em>chaleur émise (FRP)</em></div>
+        <div><span>Dernière détection</span><b style="font-size:18px">${mn != null ? ilya(mn) : '—'}</b><em>${mn != null ? hP(now - mn * 6e4) + ', heure de Paris' : ''}</em></div><div><span>Première détection</span><b style="font-size:18px">${mx != null ? ilya(mx) : '—'}</b><em>${ent(q2.n)} détection${q2.n > 1 ? 's' : ''}</em></div>
+        ${dg2 && html`<div style="grid-column:1/-1"><span>Danger d’incendie dans le département</span><b style="font-size:17px"><i style=${`display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;background:${cl(dg2.niv[0]).c}`}></i>${MAJ1(cl(dg2.niv[0]).nom)} aujourd’hui</b><em>${dg2.niv[1] > dg2.niv[0] ? `${cl(dg2.niv[1]).nom} demain` : dg2.niv[1] < dg2.niv[0] ? `en baisse demain (${cl(dg2.niv[1]).nom})` : `toujours ${cl(dg2.niv[1]).nom} demain`}</em></div>`}</div></div>
+      ${Cc.length > 0 && html`<div class="fx1-sec"><p class="fx1-st">Détections selon leur âge</p><div class="fx1-act">${n.map((k, i) => k ? html`<i style=${`width:${k / tot * 100}%;background:${AGES[i][1]}`} title=${AGES[i][2]}></i>` : null)}</div>
+        <div class="fx1-al">${n.map((k, i) => html`<span><i style=${`background:${AGES[i][1]}`}></i>${AGES[i][2]} : ${ent(k)}</span>`)}</div>
+        ${pMax && html`<p class="fx1-mu" style="margin-top:8px">Foyer le plus intense : ${ent(pMax[2])}${NB}MW, vu ${ilya(pMax[3] + dt)}.</p>`}</div>`}
+      <div class="fx1-sec"><p class="fx1-mu">Pas encore sur la fiche : nom officiel, contour du feu, évacuations, vent sur place. Surface estimée d’après le nombre de détections (≈${NB}0,14${NB}km² chacune) : un ordre de grandeur. Suivez toujours les consignes des pompiers et de la préfecture.</p></div>`; };
+    const ligneInc = (q2, onC, ref) => { const m = ok(q2.mn) ? q2.mn + dt : null; return html`<li><button type="button" onClick=${() => onC(q2)}><i style=${`background:${m != null ? AGES[ageI(m)][1] : '#FF8A1A'}`}></i>
+      <span><b>${nomInc(q2)}</b><small>${[q2.d != null && lieu ? `${Math.round(q2.d)}${NB}km ${dirV(lieu.la, lieu.lo, q2.la, q2.lo)}` : null, q2.region].filter(Boolean).join(' · ') || q2.pays || ''}</small></span>
+      <span class="r"><b>${surf(q2.km2)}</b><small>${m != null ? `vu ${ilya(m)}` : `${ent(q2.frp)}${NB}MW`}</small></span></button></li>`; };
 
-    // ---------- dessous : la saison, le danger, les grands feux, la francophonie, comprendre
-    const chiffres = [ok(sf.ha) && { l: `Brûlé en France en ${sf.annee || an}`, v: `${ent(sf.ha)}${NB}ha`, c: ok(sf.moy_ha) && sf.ha > sf.moy_ha ? ROUGE : null, s: html`${ok(sf.moy_ha) ? `${ent(sf.moy_ha)} ha d’habitude à cette date` : ''}${rg ? html` · ${stOrd(rg[0])} sur ${rg[1]} ans` : ''}` },
-      ok(sf.feux) && { l: 'Feux cartographiés en France', v: ent(sf.feux), s: 'depuis le 1er janvier (EFFIS, Copernicus)' },
-      ok(se.ha) && { l: `Union européenne (27 pays)`, v: `${ent(se.ha)}${NB}ha`, c: ok(se.moy_ha) && se.ha > se.moy_ha * 1.1 ? ROUGE : null, s: html`${ok(se.moy_ha) ? `${ent(se.moy_ha)} ha d’habitude` : ''}${se.rang && se.rang[0] ? html` · ${stOrd(se.rang[0])} sur ${se.rang[1]} ans` : ''}` },
-      F.secheresse && ok(F.secheresse.dc_moy) && { l: 'Sécheresse des sols en France', v: String(F.secheresse.dc_moy), s: `${F.secheresse.mot || ''} (indice DC moyen)` }];
-    const deps = (F.deps || []).filter(d => d.fwi && ok(d.fwi[i0])).slice().sort((a, b) => b.fwi[i0] - a.fwi[i0]).slice(0, 8).concat((F.voisins || []).filter(d => d.fwi && ok(d.fwi[i0])).map(d => ({ ...d, voisin: true })));
-    const degs = deps.map(d => ({ ...d, fwi: d.fwi.slice(i0), niv: d.niv.slice(i0) }));
-    const tj = ['Département ou pays', ...JSv.map((d, k) => k > 1 ? d.nom.slice(0, 3) + '.' : mob && k === 0 ? 'Auj.' : d.nom)];
-    const ld = degs.map(d => [mob ? d.nom : html`${d.voisin ? html`<b>${d.nom}</b>` : d.nom} <span class="fx-ou">${d.voisin ? '· pays' : `(${d.code})`}</span>`, ...JSv.map((_, k) => { const n = d.niv && d.niv[k], c = NIV[n]; return c ? html`<i class="fx-c" style=${`background:${c.c}`} title=${`${MAJ(c.nom)}${ok(d.fwi[k]) ? ` · FWI ${fr((+d.fwi[k]).toFixed(1))}` : ''}`}></i>` : ''; })]);
-    const grF = (Mo.grands || []).slice(0, 6).map(x => ({ nom: x.pres, ou: `· ${x.pays}`, vals: [['En feu (env.)', html`<b>${ok(x.km2) ? `${ent(x.km2)}${NB}km²` : '—'}</b>`], ['Points chauds', ok(x.n) ? ent(x.n) : '—']] }));
-    const gr = (Mo.grands || []).slice(0, 6).map(x => [html`${x.pres} <span class="fx-ou">· ${x.pays}</span>`, ok(x.km2) ? `${ent(x.km2)}${NB}km²` : '—', ok(x.n) ? ent(x.n) : '—']);
-    const ys = sf.ans ? Object.keys(sf.ans).map(Number) : [], tot = sf.total_ans || {}, recA = Object.keys(tot).length ? +Object.entries(tot).reduce((m, x) => x[1] > m[1] ? x : m)[0] : null;
-    const cmp = comp || [recA, 2019, an - 1].filter((y, k, t) => y && ys.includes(y) && t.indexOf(y) === k), nomsA = recA ? { [recA]: rg && rg[0] === 1 ? 'ancien record' : 'record' } : {};
-    const okC = sf.cumul && sf.moy && sf.ans;
-    const cum = b => html`<${Cumul} A=${sf.ans} clim=${sf.moy} y=${sf.cumul} an=${sf.annee || an} comp=${cmp} setComp=${setComp} noms=${nomsA} mob=${mob} big=${b}/>`;
-    const souC = mob ? 'Surface brûlée cumulée en France depuis le 1er janvier, en hectares (EFFIS, Copernicus)' : 'Surface brûlée cumulée en France depuis le 1er janvier, en milliers d’hectares (EFFIS, Copernicus)';
-    const bars = Object.keys(tot).map(Number).sort((a, b) => a - b).map(a => [a, tot[a]]); if (ok(sf.ha) && !tot[sf.annee || an]) bars.push([sf.annee || an, sf.ha]);
-    const hiB = bars.length ? Math.ceil(Math.max(...bars.map(b => b[1])) * 1.05 / 20000) * 20000 : 120000;
-    const der = (J.derniers_feux_fr || []).slice(0, 6).map(x => [html`${x.commune} <span class="fx-ou">· ${x.dep}</span>`, x.date ? (mob ? jc(x.date) : jm(x.date)) : '—', ok(x.ha) ? `${ent(x.ha)}${NB}ha` : '—']);
-    const derF = (J.derniers_feux_fr || []).slice(0, 6).map(x => ({ nom: x.commune, ou: `· ${x.dep}`, vals: [['Le', x.date ? jm(x.date) : '—'], ['Surface', html`<b>${ok(x.ha) ? `${ent(x.ha)}${NB}ha` : '—'}</b>`]] }));
-    const haF = x => !ok(x) ? '—' : x >= 1e6 ? `${fr((x / 1e6).toFixed(1))}${NB}M${NB}ha` : `${ent(x)}${NB}ha`;
-    const cmpH = (x, m) => ok(x) && ok(m) && m > 0 ? html`<b style=${`color:${x > m * 1.1 ? ROUGE : x < m * .9 ? '#2563C9' : '#13224A'}`}>${haF(x)}</b>` : haF(x);
-    const pays = (S.francophonie || []).filter(x => ok(x.ha)), payF = pays.map(x => ({ nom: x.pays, vals: [[`Brûlé en ${an}`, cmpH(x.ha, x.moy_ha)], ['Moyenne', haF(x.moy_ha)]] })), payT = pays.map(x => [x.pays, cmpH(x.ha, x.moy_ha), haF(x.moy_ha)]);
-    const sudF = (S.sud || []).map(x => ({ nom: x.pays, vals: [[`Brûlé en ${an}`, cmpH(x.ha, x.moy_ha)], ['Moyenne', haF(x.moy_ha)]] })), sud = (S.sud || []).map(x => [x.pays, cmpH(x.ha, x.moy_ha), haF(x.moy_ha)]);
-    const mois = +(J.date || '').slice(5, 7), mn = J.date ? paris(Date.parse(J.date + 'T12:00:00Z')).m : '';
-    const q = [['Qu’est-ce qu’un point chaud ?', 'Un endroit anormalement chaud vu par les satellites VIIRS de la NASA et de la NOAA, qui passent plusieurs fois par jour au-dessus de chaque région. Chaque point couvre environ 375 m de côté. Un même incendie donne souvent plusieurs points ; un point chaud peut aussi être un brûlage agricole ou un feu de jardin. Les sites industriels connus (raffineries, torchères, aciéries) sont écartés en Europe et autour de la Méditerranée. Les nuages et la fumée épaisse peuvent cacher un feu : « aucun point chaud » ne garantit pas qu’il n’y a aucun feu.'],
-      ['Comment est calculé le danger ?', 'Avec l’indice forêt-météo canadien (FWI), le même que celui du service européen EFFIS et de la « météo des forêts » de Météo-France : il combine la température, l’humidité de l’air, le vent et la pluie des jours passés et prévus (Open-Meteo), sur une grille de 0,4° (environ 40 km) en France, en Belgique, au Luxembourg et en Suisse, puis il est classé de très faible à extrême avec les seuils d’EFFIS. Sur la carte, chaque département prend la valeur atteinte ou dépassée par un quart de ses points.'],
-      ...(j0.niv_max >= 3 && (mois < 6 || mois > 9) ? [[`Pourquoi un danger élevé en ${mn} ?`, 'L’échelle est faite pour l’été méditerranéen : un coup de vent sec sur une végétation sèche suffit à la faire monter, même en hiver.']] : []),
-      ['Pourquoi tant de feux en Afrique ?', 'En Afrique au nord de l’équateur, de novembre à mars, c’est la saison sèche : les feux de savane et les brûlis agricoles s’y comptent par dizaines de milliers chaque jour. Au sud de l’équateur, la saison des feux va plutôt de juin à octobre.'],
-      ['Que faire en cas de feu ?', 'Appelez les pompiers dès que vous voyez des flammes ou de la fumée : 18 ou 112 en France, 112 en Belgique, au Luxembourg et en Suisse (118 pour les pompiers en Suisse), 911 au Canada. Embellie aide à suivre la situation, mais les consignes officielles des pompiers et des autorités font foi.'],
-      ['D’où viennent les données ?', J.sources || 'Prévisions Open-Meteo pour le danger, NASA FIRMS pour les points chauds, EFFIS et GWIS (Copernicus) pour les surfaces brûlées.']];
-    const calme = J.saison === 'calme' && !(j0.niv_max >= 3);
-    return html`<main class="stp"><div class="st-in">${haut}
-      ${okC || chiffres.some(Boolean) ? html`<${StBloc} titre=${`La saison ${sf.annee || an}`} sous=${calme ? `En France, la saison est calme en ce moment : voici le bilan de l’année${sf.semaine ? `, jusqu’à la semaine ${sf.semaine}` : ''}.` : `Depuis le 1er janvier${sf.semaine ? `, jusqu’à la semaine ${sf.semaine}` : ''}`} droite=${okC && html`<button type="button" class="fx-agr" onClick=${() => setPl(true)}>${ICO(AGR, 15)}${mob ? 'Agrandir' : 'Agrandir le graphique'}</button>`}>
-          <${StChiffres} items=${chiffres}/>${okC && html`<p class="st-mu" style="margin:16px 0 8px;font-size:13px">${souC}</p>${cum(false)}`}</${StBloc}>` : null}
-      ${okC && pl && html`<${SvPlein} titre="La surface brûlée en France, semaine après semaine" close=${() => setPl(false)}><p class="st-mu">${souC}</p>${cum(true)}</${SvPlein}>`}
-      <div class="st-2">${degs.length > 0 && html`<${StBloc} titre="Le danger d’incendie, jour par jour" sous=${`Les départements les plus exposés, puis la Belgique, le Luxembourg et la Suisse (indice forêt-météo, ${JSv.length} jours)`}>${mob ? html`<${DepsMob} deps=${degs} JS=${JSv} NIV=${NIV}/>` : html`<div class="fx-tab"><${StTab} tetes=${tj} lignes=${ld}/></div>`}</${StBloc}>`}
-        ${gr.length > 0 && html`<${StBloc} titre="Les plus gros foyers du monde" sous=${`Dernières ${Mo.periode || '24 h'}${ok(Mo.n) ? ` · ${ent(Mo.n)} points chauds sur la planète` : ''}`}>${mob ? html`<${Fiches} items=${grF}/>` : html`<${StTab} tetes=${['Près de', 'En feu (env.)', 'Points chauds']} lignes=${gr}/>`}</${StBloc}>`}</div>
-      <div class="st-2">${pays.length > 0 && html`<${StBloc} titre="Dans les pays francophones" sous=${`Surface brûlée depuis le 1er janvier, face à la moyenne à la même date (GWIS, Copernicus) · en rouge : plus que d’habitude`}>${mob ? html`<${Fiches} items=${payF}/>` : html`<${StTab} tetes=${['Pays', `Brûlé en ${an}`, 'Moyenne']} lignes=${payT}/>`}</${StBloc}>`}
-        ${sud.length > 0 && html`<${StBloc} titre="Hémisphère Sud, la saison des feux" sous="Surface brûlée depuis le 1er janvier, face à la moyenne (GWIS, Copernicus)">${mob ? html`<${Fiches} items=${sudF}/>` : html`<${StTab} tetes=${['Pays', `Brûlé en ${an}`, 'Moyenne']} lignes=${sud}/>`}</${StBloc}>`}</div>
-      <div class="st-2">${bars.length > 3 && html`<${StBloc} titre=${`La France, chaque année depuis ${bars[0][0]}`} sous=${`Surface brûlée sur l’année, en milliers d’hectares${sf.semaine ? ` ; ${sf.annee || an} jusqu’à la semaine ${sf.semaine}` : ''}`}>
-          <${BarresAn} data=${bars} mob=${mob} lo=${0} hi=${hiB} pas=${20000} fmt=${(x, ax) => ax ? ent(x / 1000) : `${ent(x)}${NB}ha`} coul=${(a, x) => a === (sf.annee || an) ? SV_26 : pal(OC_STR, (-.42 + .9 * (x - 1e4) / 9e4) / .45)}/></${StBloc}>`}
-        ${der.length > 0 && html`<${StBloc} titre="Derniers feux cartographiés en France" sous="Feux relevés par EFFIS sur images satellites">${mob ? html`<${Fiches} items=${derF}/>` : html`<${StTab} tetes=${['Commune', 'Date', 'Surface']} lignes=${der}/>`}</${StBloc}>`}</div>
-      <${StComp} q=${q}/>
-    </div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
+    // ================= 1. Autour de chez toi =================
+    const choisit = l => { setLieu(l); setSelR(null); setCibleR(null); setQ(''); };
+    const proche = (L, la, lo) => { let b = null, d0 = 1e9; for (const c of L) { const d = (c[3] - la) ** 2 + ((c[4] - lo) * Math.cos(la * Math.PI / 180)) ** 2; if (d < d0) { d0 = d; b = c; } } return b; };
+    const enCommune = c => ({ nom: c[0], id: c[1], dep: c[2], la: c[3], lo: c[4] });
+    const parPosition = () => { if (!navigator.geolocation) { setGeoMsg('Ton navigateur ne donne pas ta position : tape ta commune.'); return; } setGeoMsg('Recherche de ta position…');
+      navigator.geolocation.getCurrentPosition(pos => communes().then(L => { const b = proche(L, pos.coords.latitude, pos.coords.longitude); if (b) { setGeoMsg(''); choisit(enCommune(b)); } }), () => setGeoMsg('Position refusée ou introuvable : tape ta commune.'), { timeout: 10000, maximumAge: 6e5 }); };
+    const sug = C && q.trim().length >= 2 ? (() => { const n = norm(q.trim()); return C.filter(c => norm(c[0]).startsWith(n)).sort((a, b) => (b[5] || 0) - (a[5] || 0)).slice(0, 6); })() : [];
+    const invite = html`<section class="fx2-inv" aria-label="Choisir ma commune"><div><h2>Le risque d’incendie près de chez toi</h2><p>Choisis ta commune : danger des 7 prochains jours, feux repérés par satellite à moins de 50${NB}km${ALERTE_FEUX ? ', et une alerte si un feu se déclare près de toi' : ''}.</p></div>
+      <div><button type="button" class="fx2-geo" onClick=${parPosition}>${ICO_LOC}Utiliser ma position</button>
+        <div class="fx2-q">${ICO_Q}<input type="search" placeholder="Ou tape ta commune" value=${q} onFocus=${() => communes().then(setC).catch(() => {})} onInput=${e => { setQ(e.target.value); if (!C) communes().then(setC).catch(() => {}); }} aria-label="Ta commune"/>
+          ${sug.length > 0 && html`<ul class="fx2-sug">${sug.map(c => html`<li><button type="button" onClick=${() => choisit(enCommune(c))}><span>${c[0]}</span><small>${c[2]}</small></button></li>`)}</ul>`}</div>
+        ${geoMsg && html`<p style="margin-top:8px;font-size:13px">${geoMsg}</p>`}</div></section>`;
+    const n0 = nivL ? nivL[0] : null;
+    const carteDanger = lieu && html`<div class="fx2-c"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><p class="fx1-st" style="margin:0">Risque d’incendie</p><h3>Autour de ${lieu.nom}</h3></div><button type="button" class="fx2-chg" onClick=${() => { setLieu(null); setSelR(null); }}>Changer</button></div>
+      ${nivL ? html`<div class="fx2-auj"><span class="fx2-nv" style=${`background:${cl(n0).c};color:${encre(cl(n0).c)}`}>${MAJ1(cl(n0).nom)}</span><small>aujourd’hui<br/>indice forêt-météo ${fr(Math.round(serie[0] * 10) / 10)}</small></div>
+        <p class="fx2-ph">${phrase}</p>
+        <div class="fx2-7" role="group" aria-label="Danger des 7 jours">${nivL.map((k, i) => html`<button type="button" aria-pressed=${jour === i} onClick=${() => setJour(i)} title=${`${jourL(dates[i], i)} : ${cl(k).nom}`}><span>${jourC(dates[i] || '', i)}</span><i style=${`background:${cl(k).c}`}></i><small>${cl(k).nom}</small></button>`)}</div>`
+        : html`<p class="fx2-ph">${sansDanger || ZD === false ? 'Danger d’incendie : données indisponibles pour l’instant.' : ZD === null ? 'Calcul du danger…' : 'Le danger d’incendie n’est calculé qu’en France, en Belgique, au Luxembourg et en Suisse.'}</p>`}
+      ${ALERTE_FEUX && html`<div style="margin-top:14px"><button type="button" class="fx1-btn" onClick=${() => setAl(true)}>${ICO_CL}Prévenez-moi d’un feu à moins de 20${NB}km</button>
+        ${!al && html`<p class="fx1-mu" style="margin-top:6px">Dès qu’un satellite repère un point chaud près de ${lieu.nom}, et quand le danger devient élevé.</p>`}</div>`}</div>`;
+    const Hr = mob ? 330 : 470;
+    const carteR = lieu && html`<div class="fx2-mapr" ref=${refR}><${Carte} fond=${fond} P=${cPts ? P : []} D=${cPts ? Dd : []} dt=${dt} cible=${cibleR || { k: 'r' + lieu.la, b: boiteR, mg: .95 }} inc=${incP.slice(0, 6)} sel=${selR} onSel=${x => zoomInc(x, setSelR, setCibleR, refR)} rep=${rep} ville=${lieu} ages=${ages} onVue=${onVue} H=${Hr} dg=${dg} cercle=${R50} nomsDep=${nomsDep}/>
+      ${togRep}<div class="fx1-lg"><span>danger ${jourL(dates[jour] || '', jour)}</span>${CL.slice(0, 5).map(c => html`<span><i style=${`background:${c.c};border-radius:2px`}></i>${c.nom}</span>`)}</div></div>`;
+    const listeR = lieu && html`<div class="fx2-c" style="padding:0">${selR ? fiche(selR, () => { setSelR(null); setCibleR({ k: Date.now(), b: boiteR, mg: .95 }); }) : html`<div class="fx1-sec"><p class="fx1-st">Près de chez toi · moins de ${R50}${NB}km, dernières 24${NB}h</p>
+      ${sansFeux ? html`<div class="fx1-et" style="background:#EEF1F6;color:#4A5875"><i></i><div><b>Points chauds : données indisponibles</b><span>La source satellite (NASA FIRMS) n’a pas répondu au dernier calcul.</span></div></div>`
+        : incP.length || ptsP.length ? html`<ul class="fx1-li">${incP.map(x => ligneInc(x, y => zoomInc(y, setSelR, setCibleR, refR)))}${ptsP.slice(0, 4).map(x => { const m = x.p[3] + dt; return html`<li><button type="button" style="cursor:default"><i style=${`background:${AGES[ageI(m)][1]}`}></i><span><b>Point chaud isolé</b><small>${Math.round(x.d)}${NB}km ${dirV(lieu.la, lieu.lo, x.p[0], x.p[1])}</small></span><span class="r"><b>${ent(x.p[2])}${NB}MW</b><small>vu ${ilya(m)}</small></span></button></li>`; })}</ul>`
+        : html`<p class="fx1-mu" style="font-size:14px;color:#13224A">Aucun point chaud repéré par satellite à moins de ${R50}${NB}km de ${lieu.nom} ces dernières 24${NB}h.</p>${ptsLoin && html`<p class="fx1-mu" style="margin-top:6px">Le plus proche : à ${ent(ptsLoin.d)}${NB}km ${dirV(lieu.la, lieu.lo, ptsLoin.p[0], ptsLoin.p[1])}, vu ${ilya(ptsLoin.p[3] + dt)}.</p>`}`}</div>
+      <div class="fx1-sec"><p class="fx1-mu">Un point chaud n’est pas forcément un incendie : brûlage agricole, feu de jardin, usine. En cas de feu, appelez le 18 ou le 112.</p></div>`}</div>`;
+    const region = lieu ? html`<section aria-label=${`Autour de ${lieu.nom}`}><div class="fx2-reg">${carteDanger}${carteR}${listeR}</div></section>` : invite;
+
+    // ================= 2. En France =================
+    const jF = (F.jours || [])[jour] || {}, depsJ = (F.deps || []).slice().sort((a, b) => b.fwi[jour] - a.fwi[jour]);
+    const incF = INC.filter(x => x.lo >= -5.5 && x.lo <= 9.8 && x.la >= 41.2 && x.la <= 51.3 && (x.pays || '').startsWith('France')).slice(0, 8);
+    const zDep = code => { const d = (dep || []).find(x => x.code === code); if (!d) return; setSelF(null); setCibleF({ k: Date.now(), b: d.b, mg: .8 }); if (mob && refF.current) refF.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const Hf = mob ? Math.round(Math.min(470, Math.max(380, innerHeight * .52))) : Math.round(Math.min(640, Math.max(520, innerHeight - 220)));
+    const carteF = html`<div class="fx1-cw" ref=${refF}><${Carte} fond=${fond} P=${cPts ? P : []} D=${cPts ? Dd : []} dt=${dt} cible=${cibleF || { k: 'f', b: BX_FR, mg: .97 }} inc=${incF} sel=${selF} onSel=${x => zoomInc(x, setSelF, setCibleF, refF)} rep=${rep} ville=${lieu} ages=${ages} onVue=${onVue} H=${Hf} dg=${dg} nomsDep=${nomsDep}/>
+      ${togRep}${cPts ? ages0 : html`<div class="fx1-lg"><span>danger d’incendie, ${jourL(dates[jour] || '', jour)}</span></div>`}</div>`;
+    const jourItem = (k, i) => html`<button type="button" class="fx1-it" aria-pressed=${jour === i} onClick=${() => setJour(i)}><i style=${`background:${cl(k.niv_max).c}`}></i>${i === 0 ? 'Aujourd’hui' : MAJ1(jourL(k.date, i)) + ' ' + (+k.date.slice(8, 10))}</button>`;
+    const menuF = html`<aside class="fx1-me"><div><p class="fx1-gt">Jour (danger prévu)</p><div class="fx2-days">${(F.jours || []).map(jourItem)}</div></div>
+      <div><p class="fx1-gt">Sur la carte</p><button type="button" class=${'fx1-it' + (cDanger ? '' : ' off')} aria-pressed="false" onClick=${() => setCDanger(!cDanger)}><i style="background:#F1953C;border-radius:3px"></i>Danger par département</button>
+        <button type="button" class=${'fx1-it' + (cPts ? '' : ' off')} aria-pressed="false" onClick=${() => setCPts(!cPts)}><i style="background:#FF3B1F"></i>Points chauds 24 h</button>
+        <button type="button" class=${'fx1-it' + (rep ? '' : ' off')} aria-pressed="false" onClick=${() => setRep(!rep)}><i style="background:#fff;border:2px solid #13224A;box-sizing:border-box"></i>Noms et repères</button></div>
+      <div><p class="fx1-gt">Âge des points</p>${AGES.map((a, i) => html`<button type="button" class=${'fx1-it' + (ages[i] ? '' : ' off')} aria-pressed="false" onClick=${() => setAges(ages.map((x, k) => k === i ? !x : x))}><i style=${`background:${a[1]}`}></i>${a[2]}</button>`)}</div>
+      <div><p class="fx1-gt">Danger</p><div class="fx2-lgd" style="flex-direction:column;gap:5px">${CL.map(c => html`<span><i style=${`background:${c.c}`}></i>${c.nom}</span>`)}</div></div></aside>`;
+    const chipsF = html`<div class="fx2-dc" role="group" aria-label="Jour">${(F.jours || []).map((k, i) => html`<button type="button" aria-pressed=${jour === i} onClick=${() => setJour(i)}>${jourC(k.date, i)}<i style=${`background:${cl(k.niv_max).c}`}></i></button>`)}</div>
+      <div class="fx1-chips" role="group" aria-label="Couches"><button type="button" aria-pressed=${cDanger} onClick=${() => setCDanger(!cDanger)}>Danger</button><button type="button" aria-pressed=${cPts} onClick=${() => setCPts(!cPts)}>Points chauds</button></div>`;
+    const panneauF = html`<div class="fx1-pn" style=${mob ? '' : `max-height:${Hf}px`}>${selF ? fiche(selF, () => { setSelF(null); setCibleF({ k: Date.now(), b: BX_FR, mg: .97 }); }) : html`
+      <div class="fx1-sec"><p class="fx1-st">En France, ${jourL(jF.date || '', jour)}</p>${sansDanger ? html`<p class="fx1-mu">Danger d’incendie : données indisponibles.</p>` : html`<div class="fx1-k">
+        <div style="grid-column:1/-1"><span>Danger au plus fort</span><b><i style=${`display:inline-block;width:13px;height:13px;border-radius:4px;margin-right:8px;background:${cl(jF.niv_max).c}`}></i>${MAJ1(cl(jF.niv_max).nom)}</b><em>${jF.dep_max ? `${/^[AEIOUYÉH]/.test(jF.dep_max) ? 'en ' : 'dans le département '}${jF.dep_max}` : ''}</em></div>
+        <div><span>Départements</span><b>${ok(jF.n_eleve) ? jF.n_eleve : '—'}</b><em>en danger élevé ou plus</em></div><div><span>Points chauds 24 h</span><b>${sansFeux ? '—' : ok(F.feux_n) ? ent(F.feux_n) : '—'}</b><em>${sansFeux ? 'données indisponibles' : `hors ${F.sources_fixes || 0} sites industriels`}</em></div>
+        <div style="grid-column:1/-1"><span>Sécheresse des sols</span><b style="font-size:16px">${F.secheresse ? MAJ1(F.secheresse.mot) : '—'}</b></div></div>`}</div>
+      <div class="fx1-sec"><p class="fx1-st">Départements les plus exposés</p><ul class="fx2-dl">${depsJ.slice(0, 6).map(d => html`<li><button type="button" onClick=${() => zDep(d.code)}><i style=${`background:${cl(d.niv[jour]).c}`}></i><span>${d.nom}</span><small>${cl(d.niv[jour]).nom}</small></button></li>`)}</ul></div>
+      <div class="fx1-sec"><p class="fx1-st">Incendies suivis en France</p>${sansFeux ? html`<p class="fx1-mu">Données indisponibles.</p>` : incF.length ? html`<ul class="fx1-li">${incF.map(x => ligneInc(lieu ? { ...x, d: dist(lieu.la, lieu.lo, x.la, x.lo) } : x, y => zoomInc(y, setSelF, setCibleF, refF)))}</ul>`
+        : html`<p class="fx1-mu">Pas d’incendie de 12 détections ou plus en France ces dernières 24${NB}h. Les petits points chauds (${ok(F.feux_n) ? ent(F.feux_n) : '—'}) restent sur la carte.</p>`}</div>`}</div>`;
+    const france = html`<section aria-label="En France"><h2 class="fx2-h2">En France</h2><p class="fx2-sub">Danger d’incendie prévu sur 7 jours, par département, et feux repérés par satellite · France, Belgique, Luxembourg, Suisse</p>
+      <div style="margin-top:12px">${mob ? html`<div style="display:flex;flex-direction:column;gap:10px">${chipsF}${carteF}${panneauF}</div>` : html`<div class="fx1-g">${menuF}${carteF}${panneauF}</div>`}</div></section>`;
+
+    // ================= 3. Saison et monde =================
+    const sf = S.france, se = S.europe, df = (J.derniers_feux_fr || []).slice(0, 6), pays3 = (Mo.pays || []).slice(0, 3), g0 = (Mo.grands || [])[0];
+    const bas = html`<div class="fx1-bas"><div class="fx1-b"><h2>Bilan de la saison en France</h2><p>${sf ? `${ent(sf.ha)}${NB}ha brûlés en ${sf.annee}, pour ${ent(sf.moy_ha)}${NB}ha en moyenne à cette date${sf.rang ? ` (${sf.rang[0] === 1 ? 'année la plus touchée' : sf.rang[0] + 'e année la plus touchée'} sur ${sf.rang[1]})` : ''}.` : 'Données indisponibles.'}</p>
+        ${sf && html`<${Cumul} c=${sf} an=${an} W=${mob ? 380 : 620}/>`}<div class="fx1-lgg"><span><svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke="#C4322B" stroke-width="2.6"/></svg>${an}</span><span><svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke="#9AA1B0" stroke-width="1.6" stroke-dasharray="4 3"/></svg>moyenne</span><span><svg width="14" height="9"><rect width="14" height="9" fill="#F3E1CF"/></svg>de la plus faible à la plus forte année</span></div>
+        ${se && html`<p class="fx1-mu" style="margin-top:8px">Union européenne : ${ent(se.ha)}${NB}ha en ${se.annee} (moyenne ${ent(se.moy_ha)}${NB}ha). Source : GWIS / EFFIS (Copernicus).</p>`}
+        <p class="fx1-st" style="margin-top:14px">Derniers feux cartographiés (EFFIS)</p>${df.length ? html`<${StTab} tetes=${['Commune', 'Département', 'Date', 'Surface']} al=${['l', 'l', 'r', 'r']} lignes=${df.map(x => [x.commune, x.dep, x.date ? new Date(x.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '', ok(x.ha) ? `${ent(x.ha)}${NB}ha` : '—'])}/>` : html`<p class="fx1-mu">Données indisponibles.</p>`}</div>
+      <div class="fx1-b"><h2>Dans le monde</h2><p>Points chauds repérés par satellite ces dernières 24${NB}h.</p>${sansFeux || !ok(Mo.n) ? html`<p class="fx1-mu">Données indisponibles.</p>` : html`
+        <div class="fx2-mo"><div><b>${ent(Mo.n)}</b><span>points chauds</span></div><div><b>${ok(Mo.n_sud) && Mo.n ? Math.round(Mo.n_sud / Mo.n * 100) + NB + '%' : '—'}</b><span>dans l’hémisphère Sud</span></div>${g0 && html`<div><b>${surf(g0.km2)}</b><span>plus gros foyer, près de ${g0.pres} (${g0.pays})</span></div>`}</div>
+        <p class="fx1-st" style="margin-top:14px">Pays les plus touchés</p><ul class="fx2-dl">${pays3.map(p => html`<li><button type="button" style="cursor:default"><i style="background:#FF8A1A;border-radius:50%"></i><span>${p.nom}</span><small>${ent(p.n)} points</small></button></li>`)}</ul>
+        <p class="fx1-mu" style="margin-top:8px">${J0.saison === 'calme' ? 'En décembre, la saison des feux est en Afrique au nord de l’équateur (savanes et brûlis) et dans l’hémisphère Sud (été austral).' : ''}</p>`}</div></div>`;
+    const comp = html`<${StComp} q=${[['D’où vient le danger d’incendie ?', 'Embellie calcule chaque jour l’indice forêt-météo (FWI, méthode canadienne utilisée par l’Europe) sur une grille de 0,4°, à partir des prévisions de température, d’humidité, de vent et de pluie. Les classes de couleur sont celles du service européen EFFIS. Ce n’est pas la vigilance officielle de Météo-France : suivez toujours les consignes de la préfecture.'],
+      ['Qu’est-ce qu’un point chaud ?', 'Un endroit où un satellite (VIIRS) mesure une chaleur anormale, sur une case d’environ 375 m. Plusieurs passages par jour. Ce peut être un incendie, un brûlage agricole ou un site industriel : les usines et torchères connues sont écartées.'],
+      ['Comment sont formés les « incendies » ?', 'Embellie réunit les points chauds voisins. À partir de 12 détections, ce foyer est suivi comme un incendie et sa surface en feu est estimée d’après le nombre de détections : un ordre de grandeur, pas un contour officiel.']]}/>`;
+    return html`<main class=${'fx1' + (mob ? ' fx1-m' : '')}><div class="fx1-in">
+      <div class="fx1-hd"><h1>Feux de forêt</h1><p>Danger d’incendie et feux repérés par satellite · calcul du ${majL}</p></div>
+      ${region}${france}${bas}${comp}</div></main>`;
   };
 };
