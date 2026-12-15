@@ -2184,7 +2184,11 @@ function Fil10({ S, c }) {
     </div></section>`;
 }
 // page ville : le fil (le tableau par jour, Tab7J, reste dans le code pour comparer)
-const Sept7 = Fil10;
+// page de test (demande de Raph) : le « fil des 10 jours » ne s'affiche qu'avec ?fil dans l'adresse (ex. embelliemeteo.com/?fil) ;
+// le choix tient pour la visite (sessionStorage) ; ?fil=0 revient au bloc habituel.
+const FIL_TEST = (() => { try { const q = new URLSearchParams(location.search); if (q.has('fil')) sessionStorage.setItem('embellie-fil', q.get('fil') === '0' ? '0' : '1');
+  return sessionStorage.getItem('embellie-fil') === '1'; } catch (e) { return /[?&]fil(=1)?(&|$)/.test(location.search); } })();
+const Sept7 = p => FIL_TEST ? html`<${Fil10} ...${p}/>` : html`<${Tab7J} ...${p}/>`;
 
 // navigation : cartes météo et pages de suivi, rangées par thème (titres seuls dans les menus)
 const SVI = { modele: 'M3 7c4-3 8 3 12 0s4-2 6-1M3 12c4-3 8 3 12 0s4-2 6-1M3 17c4-3 8 3 12 0s4-2 6-1', radar: 'M12 3.5c3.2 4.2 5.5 7.3 5.5 10a5.5 5.5 0 0 1-11 0c0-2.7 2.3-5.8 5.5-10z', vent: 'M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8',
