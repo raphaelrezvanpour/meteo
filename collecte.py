@@ -1,0 +1,726 @@
+"""Récupère la dernière prévision AROME de Météo-France (Licence Ouverte 2.0) et dessine les cartes des 48 prochaines heures."""
+import json, math, os, sys, time, datetime as dt
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np, requests, eccodes as ec
+from scipy.ndimage import map_coordinates, gaussian_filter, distance_transform_edt
+from PIL import Image
+import cv2
+
+BASE = ['https://files.data.gouv.fr/meteofrance-pnt/pnt', 'https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt']
+OUT, TMP = 'sortie', 'grib'; os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
+W, H = 2250, 1406                                  # la maille d'AROME : un pixel par centième de degré
+
+def chemin(run, res, pkg, ech): return f'{run}/arome/{res}/{pkg}/arome__{res}__{pkg}__{ech}__{run}.grib2'
+def existe(p):
+    for b in BASE[::-1]:
+        try:
+            r = requests.get(f'{b}/{p}', timeout=30, headers={'Range': 'bytes=0-3'})
+            if r.status_code == 206 and r.content == b'GRIB': return True
+        except requests.RequestException: pass
+    return False
+def dernier_run():
+    """Le run le plus récent qui couvre encore au moins 30 heures à partir de maintenant, sans trou."""
+    now = dt.datetime.now(dt.timezone.utc); t = now.replace(hour=now.hour // 3 * 3, minute=0, second=0, microsecond=0)
+    with ThreadPoolExecutor(16) as ex:
+        for i in range(12):
+            d = t - dt.timedelta(hours=3 * i); run = d.strftime('%Y-%m-%dT%H:00:00Z')
+            ok = list(ex.map(lambda h: all(existe(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2', 'SP3')), range(1, 52))); nh = ok.index(False) if False in ok else 51
+            print('run', run, nh, 'heures', flush=True)
+            if d + dt.timedelta(hours=nh) >= now + dt.timedelta(hours=30): return run, nh
+    sys.exit('Aucun run assez complet trouvé')
+def telecharge(p):
+    f = f'{TMP}/{os.path.basename(p)}'
+    for essai in range(6):
+        try:
+            with requests.get(f'{BASE[essai % 2]}/{p}', stream=True, timeout=90) as r:
+                r.raise_for_status()
+                with open(f, 'wb') as o:
+                    for c in r.iter_content(1 << 20): o.write(c)
+            with open(f, 'rb') as o: o.seek(-4, 2); assert o.read() == b'7777'
+            return f
+        except Exception as e: print('  nouvel essai', p[-60:], e, flush=True); time.sleep(4 * (essai + 1))
+    raise RuntimeError('Téléchargement impossible : ' + p)
+
+GRILLE, VU = {}, set()
+def lire(f, voulu):
+    """Renvoie {(nom, heure): champ} pour les paramètres voulus."""
+    o = {}
+    with open(f, 'rb') as fh:
+        while (g := ec.codes_grib_new_from_file(fh)) is not None:
+            k = lambda n: ec.codes_get(g, n)
+            nom = k('shortName'); cle = (nom, k('parameterCategory'), k('parameterNumber'), *((k('typeOfLevel'), k('level')) if k('productDefinitionTemplateNumber') != 32 else ('satellite', 0)))
+            if nom == 'tirf' and '__10H__' in f: print('    cumul sur', k('stepRange'), flush=True)
+            if (os.path.basename(f)[:17], cle) not in VU: VU.add((os.path.basename(f)[:17], cle)); print('   ', os.path.basename(f)[:17], *cle, k('stepRange'), flush=True)
+            n = voulu.get(nom) or voulu.get((cle[1], cle[2], cle[3]))
+            if n:
+                ni, nj = k('Ni'), k('Nj'); ec.codes_set(g, 'missingValue', -9999); v = ec.codes_get_values(g).reshape(nj, ni).astype('f4'); v[v == -9999] = np.nan
+                lo = k('longitudeOfFirstGridPointInDegrees'); lo -= 360 * (lo > 180); GRILLE[(nj, ni)] = (k('latitudeOfFirstGridPointInDegrees'), lo, k('jDirectionIncrementInDegrees'), k('iDirectionIncrementInDegrees'), 1 if k('jScansPositively') else -1)
+                o[n, int(ec.codes_get(g, 'endStep'))] = v
+            ec.codes_release(g)
+    return o
+
+my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
+K = W / 22.5; _y = my(51.5) - (np.arange(H) + .5) / K; LAT = np.degrees(2 * np.arctan(np.exp(np.radians(_y))) - np.pi / 2); LON = -12.6 + (np.arange(W) + .5) / K
+def en(ch, la, lo, ordre=1):
+    a, b, dj, di, s = GRILLE[ch.shape]; return map_coordinates(np.nan_to_num(ch), [np.ravel((la - a) / dj * s), np.ravel((lo - b) / di)], order=ordre, mode='nearest').reshape(np.shape(la))
+LA2, LO2 = np.meshgrid(LAT, LON, indexing='ij'); carte = lambda ch: en(ch, LA2, LO2)
+
+def flux(a, b):
+    """Déplacement entre deux heures (en pixels), lissé : sert à animer, pas à prévoir."""
+    q = lambda z: cv2.GaussianBlur(cv2.resize((np.clip(z, 0, 1) * 255).astype('uint8'), (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 2.2)
+    f = cv2.calcOpticalFlowFarneback(q(a), q(b), None, .5, 6, 45, 4, 7, 1.5, cv2.OPTFLOW_FARNEBACK_GAUSSIAN); p = cv2.resize(((q(a) > 8) | (q(b) > 8)).astype('f4'), (W // 4, H // 4)) + .004
+    return np.dstack([cv2.resize(cv2.GaussianBlur(f[..., c] * p, (0, 0), 16) / cv2.GaussianBlur(p, (0, 0), 16), (112, 70), interpolation=cv2.INTER_AREA) * 4 for c in (0, 1)])
+def flux2(a, b, grille=(112, 70), sig=0):
+    """Utilisé pour les cartes (validé par Raph le 12/12). Remplaçant de flux() : flot optique DIS (OpenCV) à demi-résolution, peu lissé, pondéré par l'intensité.
+    Mesuré sur le run du 12/12 15 h (41 paires d'heures) : accord à mi-heure entre l'image h et h+1 déplacées (pluie > 0,1 mm/h)
+    0,57 -> 0,64 (plus de 1 mm/h : 0,21 -> 0,26 ; nuages : 0,85 -> 0,87). Même format que flux() avec grille=(112, 70) :
+    flux.webp inchangé, rien à toucher côté site. grille=(224, 140) : +1 point seulement, et il faut adapter carte.js (voir l'étude)."""
+    w, h = W // 2, H // 2; qa, qb = [cv2.resize((np.clip(z, 0, 1) * 255).astype('uint8'), (w, h), interpolation=cv2.INTER_AREA) for z in (a, b)]
+    f = cv2.resize(cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM).calc(qa, qb, None), (W // 4, H // 4), interpolation=cv2.INTER_AREA) * 2
+    if sig:   # lissage facultatif, pondéré par l'intensité (les noyaux de pluie comptent plus que la bruine)
+        p = np.sqrt(cv2.resize(np.maximum(qa, qb), (W // 4, H // 4), interpolation=cv2.INTER_AREA).astype('f4') / 255) + .004
+        f = np.dstack([cv2.GaussianBlur(f[..., c] * p, (0, 0), sig) / cv2.GaussianBlur(p, (0, 0), sig) for c in (0, 1)])
+    return cv2.resize(f, grille, interpolation=cv2.INTER_AREA)
+def ecrire(dossier, h, panneaux, taille, q):
+    """Valeurs brutes en niveaux de gris, un panneau sous l'autre ; q=None : sans perte."""
+    os.makedirs(f'{OUT}/{dossier}', exist_ok=True); a = np.vstack([np.clip(cv2.resize(np.asarray(p, 'f4'), taille, interpolation=cv2.INTER_AREA) if taille != p.shape[::-1] else p, 0, 255) for p in panneaux]).round().astype('uint8')
+    Image.fromarray(a).convert('RGB').save(f'{OUT}/{dossier}/{h:02d}.webp', **(dict(lossless=True, quality=70, method=4) if q is None else dict(quality=q, method=5)))
+def cartes_melangees(S, GA, g0, GRr, GRc, bord, sortie='_mix'):
+    """Cartes nuages et températures corrigées par les autres modèles (sortie='' : à la place des cartes AROME ; sortie='_mix' : à part, pour comparer).
+    Nuages : le détail d'AROME + l'écart lissé « avis de la majorité des modèles - AROME » ; là où AROME fait pleuvoir, jamais moins nuageux qu'AROME.
+    Températures : le détail d'AROME + l'écart lissé « mélange - AROME » (autres modèles et stations)."""
+    t0 = time.time(); n = len(S['t']); ok = bord.ok[np.ix_(GRr, GRc)].astype('f4'); sh = (len(GRr), len(GRc))
+    def champ(d, taille):   # écart sur la grille grossière -> carte lissée, nulle hors du domaine AROME
+        d = np.nan_to_num(np.asarray(d, 'f4').reshape(sh)) * ok; d = cv2.GaussianBlur(d, (0, 0), 1.2)
+        return cv2.resize(d, taille, interpolation=cv2.INTER_LINEAR)
+    lit = lambda p: np.asarray(Image.open(p).convert('L'), 'f4')
+    mh = lambda m, h: 255 - (255 - np.asarray(m) * 2.55) * (255 - .6 * np.asarray(h) * 2.55) / 255
+    for i in range(n):
+        h = i + 1; fn, ft, fp = f'{OUT}/nuages/{h:02d}.webp', f'{OUT}/temp/{h:02d}.webp', f'{OUT}/pluie/{h:02d}.webp'
+        if os.path.exists(fn):
+            A = lit(fn); P = A.reshape(4, -1, A.shape[1]); w, hh = P.shape[2], P.shape[1]
+            pl = lit(fp)[:H] if os.path.exists(fp) else None; pl = cv2.resize(pl, (w, hh), interpolation=cv2.INTER_AREA) > 0 if pl is not None else np.zeros((hh, w), bool)
+            dl = champ((S['cl'][i][g0:] - GA['cl'][i]) * 2.55, (w, hh)); dm = champ(mh(S['cm'][i][g0:], S['ch'][i][g0:]) - mh(GA['cm'][i], GA['ch'][i]), (w, hh))
+            n0, n1 = np.clip(P[0] + dl, 0, 255), np.clip(P[1] + dm, 0, 255); n0 = np.where(pl, np.maximum(n0, P[0]), n0); n1 = np.where(pl, np.maximum(n1, P[1]), n1)
+            ecrire('nuages' + sortie, h, [n0, n1, P[2], P[3]], (w, hh), 80)
+        if os.path.exists(ft):
+            T = lit(ft); hh, w = T.shape; dt_ = champ((np.asarray(S['t'][i][g0:]) - GA['t'][i]) * 3.6, (w, hh)); ecrire('temp' + sortie, h, [np.clip(T + dt_, 0, 255)], (w, hh), 88)
+    print('cartes mélangées :', n, 'heures en', round(time.time() - t0), 's', flush=True)
+class Bord:
+    """Comble la zone hors du domaine AROME (coin ouest) et fond doucement vers elle."""
+    def __init__(s, ch):
+        v = carte(np.isfinite(ch).astype('f4')) > .99; s.ok = v; s.i = distance_transform_edt(~v, return_distances=False, return_indices=True) if not v.all() else None; d = distance_transform_edt(v) if not v.all() else np.full(v.shape, 999.); s.f = np.clip(d / (.8 * K), 0, 1) ** 1.3
+    def plein(s, m): return m[tuple(s.i)] if s.i is not None else m
+
+def elev_frac(la, lo, t0, heures, seuil=4., pas=5):
+    """Part de chaque intervalle [t0 + i h, t0 + (i + heures[i]) h[ où le soleil est à plus de `seuil` degrés au-dessus de l'horizon (échantillons toutes les `pas` min).
+    heures : liste de (début en heures après t0, durée en heures). Renvoie un tableau intervalles x points."""
+    L = np.radians(np.asarray(la, 'f8')); out = []
+    for d0, du in heures:
+        n, acc = 0, np.zeros(len(L))
+        for m in np.arange(pas / 2, du * 60, pas):
+            t = t0 + dt.timedelta(hours=d0, minutes=float(m)); j = t.timetuple().tm_yday; de = np.radians(-23.44 * math.cos(2 * math.pi * (j + 10) / 365))
+            ha = np.radians((t.hour + t.minute / 60 + t.second / 3600 - 12) * 15 + np.asarray(lo, 'f8'))
+            acc += np.sin(L) * math.sin(de) + np.cos(L) * math.cos(de) * np.cos(ha) > math.sin(math.radians(seuil)); n += 1
+        out.append(acc / max(n, 1))
+    return np.array(out)
+def soleil(run, NH, la, lo):
+    """Ensoleillement heure par heure (part de l'heure au soleil, en %), d'après le rayonnement solaire d'AROME (paquet SP3 à 0,025°) :
+    indice de ciel clair kc = rayonnement net / rayonnement net par ciel clair (même albédo, donc = rayonnement reçu / reçu par ciel clair),
+    part ensoleillée = (kc - 0,6) / 0,3 bornée à [0, 1], multipliée par la part de l'heure où le soleil dépasse 4° de hauteur (en dessous, le rayonnement
+    direct reste sous le seuil OMM de 120 W/m²). Réglage vérifié sur 150 stations qui mesurent l'ensoleillement (9-13/12/2026, 747 jours-stations) :
+    écart moyen 0,8 h par jour, sans biais marqué que le jour soit gris ou ensoleillé (l'estimation par la nébulosité sous-estimait les journées ensoleillées d'environ 1 h).
+    Valeur -1 : inconnue (paquet absent)."""
+    t0 = time.time(); blocs = ['00H06H'] + [f'{a:02d}H{min(a + 5, NH):02d}H' for a in range(7, NH + 1, 6)]; C = {}
+    def un(b):
+        try: return lire(telecharge(chemin(run, '0025', 'SP3', b)), {'ssr': 'ssr', 'ssrc': 'ssrc'})
+        except Exception as e: print('  ensoleillement : paquet', b, 'absent', repr(e)[:80], flush=True); return {}
+    with ThreadPoolExecutor(3) as ex:
+        for o in ex.map(un, blocs): C.update(o)
+    for f in os.listdir(TMP):
+        if '__0025__SP3__' in f: os.remove(f'{TMP}/{f}')
+    R0 = dt.datetime.fromisoformat(run.replace('Z', '+00:00')); P = elev_frac(la, lo, R0, [(h - 1, 1) for h in range(1, NH + 1)]); out = []
+    cum = lambda k, h: np.zeros(len(la)) if h == 0 else (en(C[k, h], la, lo) if (k, h) in C else None)
+    for h in range(1, NH + 1):
+        a1, a0, c1, c0 = cum('ssr', h), cum('ssr', h - 1), cum('ssrc', h), cum('ssrc', h - 1)
+        if any(x is None for x in (a1, a0, c1, c0)): out.append(np.full(len(la), -1.)); continue
+        G, Gc = (a1 - a0) / 3600, (c1 - c0) / 3600; kc = np.where(Gc > 1, G / np.maximum(Gc, 1e-6), 0)
+        out.append(np.where(Gc > 1, 100 * np.clip((kc - .6) / .3, 0, 1) * P[h - 1], 0))
+    print('ensoleillement :', sum(1 for x in out if x[0] >= 0), '/', NH, 'heures en', round(time.time() - t0), 's', flush=True); return out
+NOMS = {'tp': 'tp', 'tirf': 'rain', 'tsnowp': 'snow', 'tgrp': 'grau', (1, 8, 'surface'): 'tp', (1, 65, 'surface'): 'rain', (1, 66, 'surface'): 'snow', (1, 29, 'surface'): 'snow', (1, 75, 'surface'): 'grau',
+        '2t': 't', '2r': 'rh', '10si': 'ws', '10wdir': 'wd', '10u': 'u', '10v': 'v', 'prmsl': 'p', 'fg10': 'g', '10fg': 'g', 'max_i10fg': 'g', 'i10fg': 'g', 'gust': 'g', 'max_10efg': 'gu', 'max_10nfg': 'gv', '10efg': 'gu', '10nfg': 'gv', (16, 193, 'surface'): 'z', 'CAPE_INS': 'cape', (7, 6, 'unknown'): 'cape', (5, 7, 'satellite'): 'bt', 'lcc': 'l', 'mcc': 'm', 'hcc': 'h', 'tcc': 'tc'}
+# altitude de l'isotherme 0 °C et pression au niveau de la mer, heure par heure, aux points : AROME 0,025° (paquets IP1 et SP1, par groupes de 6 h).
+# Le calcul de l'isotherme est celui des cartes des modèles (outils/cartes_modeles_extrait.py) : en partant du haut, le premier niveau où T >= 0 °C,
+# interpolé avec le niveau du dessus (le 0 °C « libre », au-dessus d'une éventuelle inversion) ; 0 m si l'air est sous 0 °C à tous les niveaux.
+NIV0 = [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]   # de bas en haut
+GROUPES0 = ['00H06H', '07H12H', '13H18H', '19H24H', '25H30H', '31H36H', '37H42H', '43H48H', '49H51H']
+def croise_v(T, Z):
+    """Comme croise(T, Z, 0) (plus haut passage à 0 °C, en partant du haut), mais quand tout le profil est sous 0 °C : l'altitude où il passerait 0 °C
+    en le prolongeant vers le bas depuis le niveau le plus bas (-0,65 °C / 100 m), donc sous ce niveau, parfois sous la mer. Sert à MÉLANGER des iso 0
+    de modèles comme on mélange leurs températures (une moyenne avec un « sol » compté 0 m serait fausse) ; jamais affichée telle quelle (« sol » si < 0)."""
+    z = croise(T, Z, 0.); return np.where((T >= 0).any(0), z, Z[0] + T[0] / .0065)
+def croise(T, Z, seuil):
+    ok = T >= seuil; k = T.shape[0] - 1 - np.argmax(ok[::-1], 0); a = ok.any(0); k1 = np.minimum(k + 1, T.shape[0] - 1)
+    tk, tk1 = np.take_along_axis(T, k[None], 0)[0], np.take_along_axis(T, k1[None], 0)[0]; zk, zk1 = np.take_along_axis(Z, k[None], 0)[0], np.take_along_axis(Z, k1[None], 0)[0]
+    f = np.clip((tk - seuil) / np.where(np.abs(tk - tk1) < 1e-6, 1e-6, tk - tk1), 0, 1); z = zk + f * (zk1 - zk)
+    return np.where(a, np.where(k1 == k, zk, z), 0)
+def lire_niv(f, voulus, heures, pas=2):
+    """voulus : {(shortName, typeOfLevel, level): nom} ; renvoie {(nom, heure): champ} un point sur `pas` (0,05° pour pas=2), grille enregistrée pour en()."""
+    o = {}
+    with open(f, 'rb') as fh:
+        while (g := ec.codes_grib_new_from_file(fh)) is not None:
+            k = lambda n: ec.codes_get(g, n)
+            n = voulus.get((k('shortName'), k('typeOfLevel'), k('level'))); h = int(k('endStep'))
+            if n and h in heures:
+                ni, nj = k('Ni'), k('Nj'); ec.codes_set(g, 'missingValue', -9999); v = ec.codes_get_values(g).reshape(nj, ni).astype('f4'); v[v == -9999] = np.nan; v = v[::pas, ::pas]
+                lo0 = k('longitudeOfFirstGridPointInDegrees'); lo0 -= 360 * (lo0 > 180)
+                GRILLE[v.shape] = (k('latitudeOfFirstGridPointInDegrees'), lo0, k('jDirectionIncrementInDegrees') * pas, k('iDirectionIncrementInDegrees') * pas, 1 if k('jScansPositively') else -1); o[n, h] = v
+            ec.codes_release(g)
+    return o
+def iso0_pression(run, NH, la, lo):
+    """Renvoie (iso 0 °C en m, pression mer en hPa) : une liste par heure (1 à NH) de valeurs aux points, NaN si l'heure manque."""
+    t0 = time.time(); Z0, PM = [np.full(len(la), np.nan, 'f4') for _ in range(NH)], [np.full(len(la), np.nan, 'f4') for _ in range(NH)]
+    VP = {('prmsl', 'meanSea', 0): 'pm'}; VI = {**{('t', 'isobaricInhPa', n): f't{n}' for n in NIV0}, **{('z', 'isobaricInhPa', n): f'z{n}' for n in NIV0}}
+    gs = [(g, {h for h in range(max(int(g[:2]), 1), int(g[3:5]) + 1) if h <= NH}) for g in GROUPES0]; gs = [x for x in gs if x[1]]
+    def dl(x):   # téléchargements en avance (2 groupes à la fois) ; le décodage reste dans le fil principal
+        out = []
+        for pk in ('SP1', 'IP1'):
+            try: out.append(telecharge(chemin(run, '0025', pk, x[0])))
+            except Exception as e: print('  iso 0 / pression :', pk, x[0], repr(e)[:120], flush=True); out.append(None)
+        return x, out
+    nn = 0
+    with ThreadPoolExecutor(2) as ex:
+        for (g, hs), (fp, fi) in ex.map(dl, gs):
+            try:
+                if fp:
+                    o = lire_niv(fp, VP, hs)
+                    for (_, h), v in o.items(): PM[h - 1] = en(v / 100, la, lo)
+                if fi:
+                    o = lire_niv(fi, VI, hs)
+                    for h in sorted(hs):
+                        if any((f'{c}{lv}', h) not in o for c in 'tz' for lv in NIV0): print('  iso 0 : niveaux incomplets', h, flush=True); continue
+                        T = np.stack([o.pop((f't{lv}', h)) - 273.15 for lv in NIV0]); Zg = np.stack([o.pop((f'z{lv}', h)) / 9.80665 for lv in NIV0])
+                        Z0[h - 1] = en(croise(T, Zg, 0.), la, lo); nn += 1
+                    del o
+            except Exception as e: print('  iso 0 / pression : groupe', g, repr(e)[:150], flush=True)
+            for f in (fp, fi):
+                if f and os.path.exists(f): os.remove(f)
+    print('iso 0 °C et pression :', nn, 'heures sur', NH, 'en', round(time.time() - t0), 's', flush=True)
+    return Z0, PM
+ISO0_IFS = os.environ.get('ISO0_IFS', '1') != '0'; NIVI = (1000, 925, 850, 700, 600, 500)
+SFCI = ('2t', 'tp', '10u', '10v', 'tcc', '10fg', '10fg3', 'max_10fg3', 'sf', 'lcc', 'mcc', 'hcc', 'ssrd', 'msl', '2d')
+MIROIRS_IFS = ['https://data.ecmwf.int/forecasts']   # le miroir AWS (ecmwf-forecasts.s3.eu-central-1.amazonaws.com) a les mêmes chemins mais retarde de plusieurs heures (essai du 13/12) : pas utilisé
+def plages(E, trou=1 << 20):
+    """Regroupe les messages voulus (entrées d'index triées par position) en quelques requêtes Range : moins de requêtes, donc moins de risque d'être freiné par le serveur."""
+    E = sorted(E, key=lambda e: e['_offset']); G = []
+    for e in E:
+        if G and e['_offset'] - (G[-1][-1]['_offset'] + G[-1][-1]['_length']) <= trou: G[-1].append(e)
+        else: G.append([e])
+    return G
+def run_ifs(B, pas):
+    """Runs IFS candidats, du plus récent au plus ancien : un run n'est retenu que si le fichier de la dernière échéance est complet
+    (index publié ET dernier octet du dernier champ lisible : pendant la publication, l'index peut précéder les données)."""
+    now = dt.datetime.now(dt.timezone.utc); vus = []
+    for i in range(8):
+        d = now - dt.timedelta(hours=6 * i); d = d.replace(hour=d.hour // 12 * 12, minute=0, second=0, microsecond=0)
+        if d in vus: continue
+        vus.append(d); u = lambda s, e, b=B, d=d: f'{b}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d}{d:%H}0000-{s}h-oper-fc.{e}'
+        try:
+            r = requests.get(u(pas[-1], 'index'), timeout=30)
+            if r.status_code != 200: continue
+            fin = max(json.loads(l)['_offset'] + json.loads(l)['_length'] for l in r.text.splitlines() if l.strip())
+            if requests.get(u(pas[-1], 'grib2'), headers={'Range': f'bytes={fin - 4}-{fin - 1}'}, timeout=30).content == b'7777': yield d
+            else: print('IFS : run', f'{d:%Y-%m-%d %H} h', 'en cours de publication, ignoré', flush=True)
+        except Exception as x: print('IFS : run', f'{d:%Y-%m-%d %H} h', 'illisible', repr(x)[:80], flush=True)
+IFS_FAC = 216   # au-delà : échéances en plus pour couvrir les jours 9 et 10 ; une échéance absente y coupe la série sans faire échouer le run
+def fin_j10(d):
+    """Dernière échéance utile (h depuis le run IFS d) : le 10e jour affiché en entier, plus l'échéance du lendemain (pluie du dernier créneau).
+    Les jours du site partent de l'heure de consultation ; un run sert jusqu'à ~24 h après son heure (run suivant en retard, cache, marge de consultation) :
+    on couvre le 10e jour compté depuis d + 24 h. Ne dépend que du run (même run, même série) : 288 h pour 00 h, 276 h pour 12 h. Pas de 6 h, au plus 360 h."""
+    from zoneinfo import ZoneInfo
+    PZ = ZoneInfo('Europe/Paris'); j = (d + dt.timedelta(hours=24)).astimezone(PZ).date() + dt.timedelta(days=11)
+    h = (dt.datetime(j.year, j.month, j.day, tzinfo=PZ) - d).total_seconds() / 3600
+    return int(min(360, max(IFS_FAC, math.ceil(h / 6) * 6)))
+def semaine(la, lo, zt=None):
+    """Jours 3 à 10 : modèle européen IFS du CEPMMT (données ouvertes, CC BY 4.0), un point tous les 25 km. Si un run échoue en cours de route, le précédent (12 h plus tôt).
+    zt : altitude vraie des lieux (m, NaN si inconnue ; les points en plus, grille des cartes, sont sans altitude) -> 'tl', température de l'air libre d'IFS à cette altitude."""
+    pas = list(range(3, 145, 3)) + list(range(150, IFS_FAC + 1, 6)); n = 0
+    for d in run_ifs(MIROIRS_IFS[0], pas):   # run choisi sur l'échéance 216 h (comme avant) : les échéances en plus ne le retardent pas
+        try: return semaine_run(la, lo, d, pas + list(range(IFS_FAC + 6, fin_j10(d) + 1, 6)), zt)
+        except Exception as x:
+            print('IFS : run', f'{d:%Y-%m-%d %H} h', 'abandonné :', repr(x)[:150], flush=True); n += 1
+            if n >= 2: raise
+    raise RuntimeError('aucun run IFS')
+def t_libre(T, Z, zt):
+    """Température de l'air libre (°C) à l'altitude zt (m), lue dans le profil T (°C) / Z (m) des niveaux de pression (niveaux x points, du bas vers le haut),
+    par interpolation linéaire entre les deux niveaux qui l'encadrent : le même profil que l'isotherme 0 °C (croise), donc toujours cohérent avec lui.
+    Sous le niveau le plus bas : -0,65 °C / 100 m à partir de lui ; au-dessus du plus haut, ou altitude inconnue : NaN."""
+    zt = np.asarray(zt, 'f4'); o = np.full(zt.shape, np.nan, 'f4')
+    for k in range(T.shape[0] - 1):
+        m = (zt >= Z[k]) & (zt < Z[k + 1]); f = (zt - Z[k]) / np.maximum(Z[k + 1] - Z[k], 1)
+        o = np.where(m, T[k] + f * (T[k + 1] - T[k]), o)
+    return np.where(zt < Z[0], T[0] + .0065 * (Z[0] - zt), o)
+def semaine_run(la, lo, d, pas, zt=None):
+    """Niveaux de pression (isotherme 0 °C) : aux échéances multiples de 6 h, et toutes les 3 h de 33 à 78 h (jours affichés toutes les 3 h) ; interpolés entre deux ailleurs ; jamais bloquants."""
+    t0 = time.time(); z = d.hour; u = lambda s, e, b=MIROIRS_IFS[0]: f'{b}/{d:%Y%m%d}/{z:02d}z/ifs/0p25/oper/{d:%Y%m%d}{z:02d}0000-{s}h-oper-fc.{e}'
+    NR = [0, 0]; STOP = []   # requêtes faites, champs lus ; STOP : une échéance a échoué, les autres s'arrêtent vite
+    UN = {}   # unité de chaque champ, lue dans le GRIB (nuages : « % » ou « (0 - 1) »)
+    def champs(s, E, b, o, suffixe):
+        for G in plages(E):
+            if STOP: raise RuntimeError('arrêt')
+            a0, a1 = G[0]['_offset'], G[-1]['_offset'] + G[-1]['_length'] - 1
+            q = requests.get(u(s, 'grib2', b), headers={'Range': f'bytes={a0}-{a1}'}, timeout=90); assert q.status_code == 206, q.status_code; NR[0] += 1
+            for e in G:
+                g = ec.codes_new_from_message(q.content[e['_offset'] - a0: e['_offset'] - a0 + e['_length']]); v = ec.codes_get_values(g).reshape(721, 1440); NR[1] += 1
+                if e['param'] not in UN:
+                    try: UN[e['param']] = str(ec.codes_get(g, 'units'))
+                    except Exception: UN[e['param']] = ''
+                ec.codes_release(g)
+                o[e['param'] + suffixe(e)] = map_coordinates(v, [(90 - la) / .25, ((lo + 180) % 360) / .25], order=1, mode='grid-wrap')
+    def un(s):
+        o = {}
+        for essai in range(5 if s <= IFS_FAC else 2):
+            if STOP: raise RuntimeError('arrêt')
+            b = MIROIRS_IFS[essai % len(MIROIRS_IFS)]
+            try:
+                r = requests.get(u(s, 'index', b), timeout=60)
+                if s > IFS_FAC and r.status_code == 404: return s, None   # échéance en plus pas (encore) publiée
+                idx = [json.loads(l) for l in r.text.splitlines()]
+                champs(s, [e for e in idx if e['levtype'] == 'sfc' and e['param'] in SFCI and e['param'] not in o], b, o, lambda e: '')
+                break
+            except Exception as x:
+                if STOP: raise
+                print('  IFS', s, b[8:20], repr(x)[:90], flush=True); time.sleep(3 * (essai + 1))
+        else:
+            if s > IFS_FAC: return s, None
+            STOP.append(s); raise RuntimeError('IFS ' + str(s))
+        # niveaux de pression (température et géopotentiel) : altitude de l'isotherme 0 °C au-delà d'AROME ; un échec ici ne fait perdre que l'iso 0 de l'échéance
+        if ISO0_IFS and (s % 6 == 0 or 33 <= s <= 78):
+            for essai in range(3):
+                try:
+                    if essai: b = MIROIRS_IFS[(essai + 1) % len(MIROIRS_IFS)]; idx = [json.loads(l) for l in requests.get(u(s, 'index', b), timeout=60).text.splitlines()]
+                    champs(s, [e for e in idx if e['levtype'] == 'pl' and e['param'] in ('t', 'gh') and int(e.get('levelist') or 0) in NIVI and e['param'] + str(int(e['levelist'])) not in o], b, o, lambda e: str(int(e['levelist'])))
+                    break
+                except Exception as x:
+                    if STOP: raise
+                    print('  IFS niveaux', s, repr(x)[:90], flush=True); time.sleep(3)
+        return s, o
+    with ThreadPoolExecutor(int(os.environ.get('IFS_FILS') or 6)) as ex: R = list(ex.map(un, pas))
+    k = next((j for j, (_, o) in enumerate(R) if o is None), len(R))   # échéances en plus : la série s'arrête à la première qui manque
+    if k < len(R): print('IFS : échéance', pas[k], 'h absente, jours coupés à', pas[k - 1], 'h', flush=True); R, pas = R[:k], pas[:k]
+    print('IFS : jusqu\'à', pas[-1], 'h (', len(pas), 'échéances )', flush=True)
+    print('IFS :', NR[0], 'requêtes pour', NR[1], 'champs', flush=True)
+    print('IFS', f'{d:%Y-%m-%d}', z, 'h', sorted(R[0][1]), 'en', round(time.time() - t0), 's', flush=True); F = lambda k, c: [[round(c(float(x)), 1) for x in o[k]] if k in o else None for _, o in R]; col = lambda a: [list(x) for x in zip(*a)] if a[0] is not None else None
+    GN = ('10fg', '10fg3', 'max_10fg3', 'i10fg'); w = [[round(float(np.hypot(a, b)) * 3.6) for a, b in zip(o['10u'], o['10v'])] for _, o in R]; gs = [next((o[k] for k in GN if k in o), None) for _, o in R]
+    def en_pct(k):
+        """Facteur qui met le champ de nuages k en % : d'après l'unité écrite dans le GRIB (« % » ou « (0 - 1) »), sinon d'après la plus forte valeur
+        de toute la série (toutes échéances, tous points : au-delà de 1,5, ce sont des %). Chaque champ est jugé à part (tcc, lcc, mcc, hcc)."""
+        un_ = UN.get(k, '').replace(' ', '').lower()
+        if '%' in un_ or 'percent' in un_: return 1
+        if un_ in ('(0-1)', '0-1', 'proportion', 'fraction'): return 100
+        return 1 if max(float(np.nanmax(o[k])) for _, o in R if k in o) > 1.5 else 100
+    tc = en_pct('tcc')
+    # nébulosité : par étage quand IFS les donne, avec la même formule que l'heure par heure (nuages hauts comptés à 45 % : un ciel de cirrus n'est pas « couvert »)
+    # (corrigé le 14/12 : IFS donne ses nuages de 0 à 1 ; l'ancienne formule les divisait encore par 100, si bien qu'IFS voyait toujours un ciel clair, 0 à 2 %)
+    if all(k in o for _, o in R for k in ('lcc', 'mcc', 'hcc')):
+        f3 = {k: en_pct(k) for k in ('lcc', 'mcc', 'hcc')}
+        fr = lambda k, v: np.clip(np.asarray(v) * f3[k] / 100, 0, 1)
+        for _, o in R: o['c3'] = 100 * (1 - (1 - fr('lcc', o['lcc'])) * (1 - fr('mcc', o['mcc'])) * (1 - .45 * fr('hcc', o['hcc'])))
+        # contrôle : la nébulosité par étage doit suivre la couverture totale d'IFS (un peu en dessous : les cirrus comptent moins)
+        m3, mt = np.mean([o['c3'] for _, o in R]), np.mean([np.clip(o['tcc'] * tc, 0, 100) for _, o in R])
+        print('IFS : nébulosité par étage (unités', ', '.join(f'{k} {UN.get(k) or "?"}' for k in ('tcc', 'lcc', 'mcc', 'hcc')), ') : moyenne', round(float(m3)), '% ; couverture totale', round(float(mt)), '%', flush=True)
+        if mt > 10 and m3 < mt / 4: print('IFS : ATTENTION, nébulosité par étage bien plus faible que la couverture totale : unités à vérifier', flush=True)
+    cle = 'c3' if 'c3' in R[0][1] else 'tcc'
+    # ensoleillement de chaque pas (part du pas au soleil, en %) : rayonnement reçu IFS / ciel clair (formule de Haurwitz), réglage vérifié sur 150 stations
+    # (597 jours-stations, 10-13/12/2026, échéances 3 à 24 h) : (kc - 0,5) / 0,4 borné à [0, 1], fois la part du pas où le soleil dépasse 4°
+    so = None
+    if all('ssrd' in o for _, o in R):
+        try:
+            R0 = dt.datetime(d.year, d.month, d.day, z, tzinfo=dt.timezone.utc); so = []
+            for j, s in enumerate(pas):
+                s0 = pas[j - 1] if j else 0; Gm = (R[j][1]['ssrd'] - (R[j - 1][1]['ssrd'] if j else 0)) / ((s - s0) * 3600)
+                cz = []
+                for m in np.arange(5, (s - s0) * 60, 10):
+                    t = R0 + dt.timedelta(hours=s0, minutes=float(m)); jj = t.timetuple().tm_yday; de = np.radians(-23.44 * math.cos(2 * math.pi * (jj + 10) / 365))
+                    ha = np.radians((t.hour + t.minute / 60 - 12) * 15 + lo); cz.append(np.sin(np.radians(la)) * math.sin(de) + np.cos(np.radians(la)) * math.cos(de) * np.cos(ha))
+                cz = np.array(cz); Gc = np.where(cz > 0, 1098 * cz * np.exp(-.057 / np.maximum(cz, 1e-3)), 0).mean(0); P = (cz > math.sin(math.radians(4))).mean(0)
+                so.append(np.where(Gc > 5, 100 * np.clip((Gm / np.maximum(Gc, 1e-6) - .5) / .4, 0, 1) * P, 0))
+            so = [[round(float(x)) for x in r] for r in np.array(so).T]; print('IFS : ensoleillement', flush=True)
+        except Exception as e: print('IFS : ensoleillement indisponible', repr(e)[:120], flush=True); so = None
+    # pression au niveau de la mer (hPa) et isotherme 0 °C (m, même calcul qu'AROME sur les niveaux 1000 à 500 hPa d'IFS)
+    pm = col(F('msl', lambda x: x / 100)) if all('msl' in o for _, o in R) else None; z0 = tl = z0v = None
+    ok6 = [j for j, (_, o) in enumerate(R) if all(f'{c}{n}' in o for c in ('t', 'gh') for n in NIVI)]
+    if len(ok6) >= 2:   # isotherme aux échéances où les 6 niveaux sont là, puis interpolation dans le temps (pas de 3 h jusqu'à 144 h)
+        Zk = np.array([croise(np.stack([R[j][1][f't{n}'] - 273.15 for n in NIVI]), np.stack([R[j][1][f'gh{n}'] for n in NIVI]), 0.) for j in ok6], 'f4')
+        P = np.array([pas[j] for j in ok6], 'f4'); M = np.empty((len(pas), Zk.shape[1]), 'f4')
+        for j, s in enumerate(pas):
+            k = int(np.clip(np.searchsorted(P, s), 1, len(P) - 1)); f = float(np.clip((s - P[k - 1]) / (P[k] - P[k - 1]), 0, 1)); M[j] = Zk[k - 1] + f * (Zk[k] - Zk[k - 1])
+        z0 = np.rint(M).astype(int).T.tolist(); print('IFS : isotherme 0 °C sur', len(ok6), 'échéances sur', len(pas), '(niveaux', NIVI, ')', flush=True)
+        try:   # même iso 0, « virtuel » quand tout le profil est sous 0 °C (voir croise_v) : pour le mélange des modèles (modeles.melange)
+            Zv = np.array([croise_v(np.stack([R[j][1][f't{n}'] - 273.15 for n in NIVI]), np.stack([R[j][1][f'gh{n}'] for n in NIVI])) for j in ok6], 'f4'); Mv = np.empty_like(M)
+            for j, s in enumerate(pas):
+                k = int(np.clip(np.searchsorted(P, s), 1, len(P) - 1)); f = float(np.clip((s - P[k - 1]) / (P[k] - P[k - 1]), 0, 1)); Mv[j] = Zv[k - 1] + f * (Zv[k] - Zv[k - 1])
+            z0v = np.rint(Mv).astype(int).T.tolist()
+        except Exception as e: print('IFS : iso 0 virtuel indisponible', repr(e)[:120], flush=True); z0v = None
+        # température de l'air libre à l'altitude vraie de chaque lieu, dans le même profil (même interpolation dans le temps) : sert aux sommets,
+        # bien plus hauts que le relief lissé d'IFS, où la température à 2 m extrapolée depuis ce relief est trop froide quand le sol du modèle est refroidi
+        # (neige, pluie qui fond) ; voir communes()
+        if zt is not None and len(zt) == len(la) and np.isfinite(zt).any():
+            try:
+                Tk = np.array([t_libre(np.stack([R[j][1][f't{n}'] - 273.15 for n in NIVI]), np.stack([R[j][1][f'gh{n}'] for n in NIVI]), zt) for j in ok6], 'f4'); TL = np.empty((len(pas), Tk.shape[1]), 'f4')
+                for j, s in enumerate(pas):
+                    k = int(np.clip(np.searchsorted(P, s), 1, len(P) - 1)); f = float(np.clip((s - P[k - 1]) / (P[k] - P[k - 1]), 0, 1)); TL[j] = Tk[k - 1] + f * (Tk[k] - Tk[k - 1])
+                tl = [[None if not np.isfinite(x) else round(float(x), 1) for x in r] for r in TL.T]; print('IFS : air libre à l\'altitude des lieux pour', int(np.isfinite(zt).sum()), 'points', flush=True)
+            except Exception as e: print('IFS : air libre indisponible', repr(e)[:150], flush=True); tl = None
+    elif ISO0_IFS: print('IFS : niveaux de pression incomplets', len(ok6), 'échéances', flush=True)
+    # direction du vent (d'où il vient, degrés) et humidité relative (%, d'après le point de rosée à 2 m) : pour les tableaux des jours suivants
+    a = col([[int(round(float(x))) % 360 for x in np.degrees(np.arctan2(-o['10u'], -o['10v'])) % 360] for _, o in R])
+    hr = None
+    if all('2d' in o for _, o in R):
+        es = lambda t: np.exp(17.625 * t / (243.04 + t)); hr = col([[int(round(float(x))) for x in np.clip(100 * es(o['2d'] - 273.15) / es(o['2t'] - 273.15), 1, 100)] for _, o in R]); print('IFS : humidité', flush=True)
+    else: print('IFS : pas de point de rosée, humidité indisponible au-delà d\'AROME', flush=True)
+    return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', **({'pm': pm} if pm else {}), **({'z0': z0} if z0 else {}), **({'tl': tl} if tl else {}), **({'z0v': z0v} if z0v else {}), a=a, **({'h': hr} if hr else {}), t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F(cle, lambda x: x * (1 if cle == 'c3' else tc))), **({'so': so} if so else {}))
+# prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
+CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq', 'or', 'gl', 'so'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq', 'so'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
+# colonnes ajoutées après les tendances (pression mer, isotherme 0 °C) : un site plus ancien lit cles, jcles, tcles dans l'ordre et ignore la suite
+CC2, JC2 = ['pm', 'z0'], ['pm', 'z0', 'a', 'h']   # jours : aussi la direction du vent et l'humidité (absentes des colonnes jcles)
+def octet2(k, x):
+    """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité % (par 0,4)."""
+    x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5}[k](x)
+    return np.where(np.isfinite(y), np.clip(np.round(np.nan_to_num(y)), 0, 254), 255).astype('uint8')
+PRIVES = ('tl', 'z0v', 'z0mv', 'z0i')   # champs internes des jours : air libre d'IFS aux lieux, iso 0 virtuels (IFS, mélange), iso 0 d'IFS seul
+def signature(W, run, NH, jours, tend):
+    """Dernière ligne de chaque fichier c/ et s/ (une ligne de plus que de lieux) : runs et disposition des colonnes, pour que le site vérifie qu'il lit
+    le fichier avec le previsions.json du MÊME calcul. Sans elle, juste après une publication (caches de GitHub Pages et du navigateur), un fichier d'un
+    calcul lu avec l'en-tête d'un autre décale toutes les colonnes : températures d'une autre heure, iso 0 « sol » et pression 997 hPa lus dans les tendances
+    (La Scia, 14/12 vers 20 h). Octets : « EMB1 », run AROME (aa mm jj hh), heures, jours ? , run IFS, pas des jours, tendances ?, run des tendances, pas des
+    tendances, nombre de colonnes cles, jcles, tcles, cles2, jcles2 ; 255 = absent. Un site plus ancien lit les lieux par leur rang et ignore cette ligne."""
+    t = lambda s: [int(s[2:4]), int(s[5:7]), int(s[8:10]), int(s[11:13])] if s else [255] * 4
+    v = [69, 77, 66, 49, *t(run), NH, 1 if jours else 0, *t(jours['run'] if jours else None), len(jours['pas']) if jours else 255, 1 if tend else 0, *t(tend['run'] if tend else None),
+         len(tend['pas']) if tend else 255, len(CC), len(JC) if jours else 0, len(TC) if tend else 0, len(CC2), len(JC2) if jours else 0]
+    o = np.zeros(W, 'uint8'); o[:len(v)] = np.clip(v, 0, 255); return o
+def sans_signature(X):
+    """Image d'un fichier c/ ou s/ sans sa ligne de signature (si elle y est)."""
+    return X[:-1] if X.shape[0] > 1 and bytes(X[-1, :4].astype('uint8')) == b'EMB1' else X
+def octet(k, x, jour=False):
+    x = np.nan_to_num(np.asarray(x, 'f4'))
+    if k == 't' or k == 'tt': y = (x + 40) * 3
+    elif k in ('u', 'ts'): y = x * 20
+    elif k == 'tq': y = np.log1p(np.clip(x, 0, None) * 10) / np.log(2001) * 255
+    elif k in ('r', 'n', 'gl'): y = np.log1p(np.clip(x, 0, None) * 10) / np.log(501) * 255
+    elif k == 'tp': y = np.log1p(np.clip(x, 0, None) * 10) / np.log(2001) * 255
+    elif k == 'h': y = x * 2.5
+    elif k == 'so': y = np.where(x < 0, 255, np.clip(x, 0, 100) * 2.5)   # ensoleillement en % ; 255 = inconnu
+    elif k == 'a': y = (x % 360) / 360 * 255
+    elif k in ('cl', 'cm', 'ch', 'c', 'pq', 'or'): y = x * 2.55
+    else: y = x
+    return np.clip(np.round(y), 0, 255).astype('uint8')
+def four_villes(nV):
+    """Fourchettes par jour des villes (voir modeles.fourchettes) : {jours, v: villes x jours x [max bas, max haut, min bas, min haut (écarts °C), pluie, pluie basse, pluie haute (mm), modèles]}."""
+    try:
+        import modeles as MO
+        if MO.FOUR is None: return None
+        r = lambda x: None if not np.isfinite(x) else round(float(x), 1)
+        return dict(jours=MO.FOUR['jours'], v=[[[r(x) for x in d] for d in MO.FOUR['v'][i]] for i in range(nV)])
+    except Exception as e: print('fourchettes des villes indisponibles :', repr(e)[:150], flush=True); return None
+RELIEF = None
+def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
+    t0 = time.time(); nC = len(CO)
+    for dos, a, b, L in [('c', nV, nV + nC, CO), ('s', nV + nC, nV + nC + len(SO), SO)]:
+        if not len(L): continue
+        os.makedirs(f'{OUT}/{dos}', exist_ok=True); H = {k: (np.array(S[k])[:, a:b].T.astype('f4') if S.get(k) else np.full((b - a, len(S['t'])), -1 if k == 'so' else 0, 'f4')) for k in CC}
+        J = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.full((b - a, len(jours['pas'])), -1 if k == 'so' else 0, 'f4')) for k in JC} if jours else None
+        TT = {k: np.array(tend[k][a:b], 'f4') for k in TC} if tend else None
+        H2 = {k: (np.array(S[k])[:, a:b].T.astype('f4') if S.get(k) else np.full((b - a, len(S['t'])), np.nan, 'f4')) for k in CC2}
+        J2 = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.full((b - a, len(jours['pas'])), np.nan, 'f4')) for k in JC2} if jours else None
+        GH, GJ = gradients(S, a, b, H['t'].shape[1], run, jours)   # gradient vertical local d'AROME (°C/m, positif vers le bas), heure par heure ; -0,65 °C/100 m en secours
+        if dos == 'c' and len(L[0]) > 6:   # communes : prévision ramenée à l'altitude du village (le relief du modèle peut être bien plus haut ou plus bas)
+            try:
+                import modeles; za = np.asarray(modeles.ZA, 'f4')[a:b, None]; zv = np.array([x[6] if len(x) > 6 and x[6] is not None else np.nan for x in L], 'f4')[:, None]
+                dz = np.nan_to_num(np.clip(za - zv, -800, 800)); H['t'] = H['t'] + GH * dz
+                sm = np.where(H['r'] > .05, np.clip(H['n'] / np.maximum(H['r'], 1e-3), 0, 1), 0.); fT = np.clip((2.5 - H['t']) / 3., 0, 1)
+                pv = (sm < .3) & (H['t'] - GH * dz <= 0) & (H['r'] > .05)   # pluie d'AROME par air gelé au sol (pluie verglaçante) : la garder telle quelle
+                H['n'] = H['r'] * np.where(dz < -30, np.where(pv, sm, np.maximum(sm, fT)), np.where(dz > 30, np.minimum(sm, fT), sm))   # village plus haut : plus de neige ; plus bas : moins
+                if J: J['t'] = J['t'] + GJ * dz
+                if TT is not None: TT['t'] = TT['t'] + .0065 * dz; TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * dz, -40.)   # tendances (au-delà de 9 jours) : gradient standard
+                print('communes ramenées à l\'altitude du village : écart moyen', round(float(np.mean(np.abs(dz))), 0), 'm, max', round(float(np.max(np.abs(dz))), 0), 'm ; correction moyenne',
+                      round(float(np.mean(np.abs(GH * dz))), 2), '°C (gradient fixe :', round(float(np.mean(np.abs(.0065 * dz))), 2), '°C)', flush=True)
+            except Exception as e: print('altitude des villages non prise en compte :', repr(e)[:120], flush=True)
+        if dos == 's':   # sommets : le modèle voit un relief lissé ; on ramène la température à l'altitude vraie (-0,65° / 100 m) et on refait pluie ou neige
+            ze, zm, zi = (np.array([p[i] or p[2] for p in L], 'f4')[:, None] for i in (2, 6, 7))
+            try:   # relief réel du modèle AROME (champ « h » du paquet SP2 à 0,025°), à défaut le relief lissé calculé à part
+                if os.environ.get('REJOUER'): raise RuntimeError('rejeu local : relief lissé')
+                oro = RELIEF if RELIEF is not None else next(iter(lire(telecharge(chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'}).values()))   # RELIEF : déjà lu par la partie AROME (collecte en parallèle)
+                za = en(oro, np.array([p[3] for p in L]), np.array([p[4] for p in L]))[:, None]
+                print('relief AROME : max', round(float(np.nanmax(oro))), 'm ; Croix de Chamrousse', [round(float(za[i, 0])) for i, p in enumerate(L) if p[0] == 'Croix de Chamrousse'], 'contre', [p[6] for p in L if p[0] == 'Croix de Chamrousse'], flush=True)
+                if np.nanmax(oro) > 2500: zm = za
+            except Exception as e: print('relief AROME indisponible :', repr(e)[:120], flush=True)
+            H['t'] = H['t'] + GH * (zm - ze)
+            # pluie ou neige : on part du partage fait par le modèle lui-même (pluie, neige, grésil, qui tient compte de l'iso 0),
+            # corrigé seulement pour l'écart d'altitude : plus haut que le relief du modèle, jamais moins de neige ; plus bas, jamais plus
+            sm = np.where(H['r'] > .05, np.clip(H['n'] / np.maximum(H['r'], 1e-3), 0, 1), 0.); fT = np.clip((2.5 - H['t']) / 3., 0, 1)
+            H['n'] = H['r'] * np.where(ze >= zm, np.maximum(sm, fT), np.minimum(sm, fT))
+            if J:
+                J['t'] = J['t'] + GJ * ((zm if jours.get('u') is not None else zi) - ze)   # jours mélangés : déjà à l'altitude AROME
+                # Jours 3 à 10 : la température ci-dessus vient de la température à 2 m de modèles au relief lissé (IFS : souvent 500 à 1 000 m sous le sommet),
+                # remontée avec un gradient. Quand le sol du modèle est refroidi (neige, pluie qui fond, air froid en fond de vallée), elle devient bien trop froide
+                # pour un sommet et contredit l'iso 0 affiché (même modèle, mais pris dans l'air libre) : ex. La Scia 1 791 m, -2 °C annoncés sous un iso 0 à 2 050 m
+                # alors qu'IFS y voit +1 °C. Un sommet, un col ou une station de ski sont dans l'air libre : on passe progressivement à la température de l'air libre
+                # d'IFS à l'altitude du lieu (même profil que l'iso 0), d'autant plus que le lieu domine le relief d'IFS (rien sous 150 m, tout au-delà de 600 m) ;
+                # un peu moins pour un col et une station, plus souvent dans un creux où l'air froid stagne. Heures AROME (relief fin) : inchangées.
+                tl = jours.get('tl')
+                if tl is not None and len(tl) >= b:
+                    try:
+                        TLs = np.array([[np.nan if x is None else x for x in r] for r in tl[a:b]], 'f4')
+                        # (pas de décalage selon l'iso 0 mélangé : dans les couches presque isothermes vers 0 °C, les modèles s'écartent de plusieurs centaines
+                        # de mètres sur le 0 °C sans que la température bouge ; essai du 14/12 : décaler l'air libre faisait passer les cas « – » des sommets de 148 à 1 413)
+                        fty = np.array([{'col': .8, 'station': .6}.get(p[1], 1.) for p in L], 'f4')[:, None]
+                        wl = np.clip((ze - np.array([p[7] if len(p) > 7 and p[7] is not None else np.nan for p in L], 'f4')[:, None] - 150) / 450, 0, 1) * fty
+                        wl = np.where(np.isfinite(wl) & np.isfinite(TLs), wl, 0); avant = J['t'].copy(); J['t'] = (1 - wl) * J['t'] + wl * np.nan_to_num(TLs)
+                        print('sommets, jours : air libre d\'IFS pour', int((wl.max(1) > 0).sum()), 'lieux sur', len(L), '; écart moyen', round(float(np.mean((J['t'] - avant)[wl > 0])) if (wl > 0).any() else 0., 2), '°C',
+                              '; La Scia', [round(float(x), 1) for x in (J['t'] - avant)[[i for i, p in enumerate(L) if p[0] == 'La Scia'][:1]].ravel()[::6]] if any(p[0] == 'La Scia' for p in L) else '', flush=True)
+                    except Exception as e: print('sommets : air libre non pris en compte :', repr(e)[:150], flush=True)
+        if J and J2 and jours.get('z0i') and run:   # cohérence température / iso 0 des jours affichés (après AROME), iso 0 mélangé contre IFS seul : dans le journal
+            try:
+                RA = dt.datetime.fromisoformat(run.replace('Z', '+00:00')) + dt.timedelta(hours=NH); RJ = dt.datetime.fromisoformat(jours['run'].replace('Z', '+00:00'))
+                vis = np.array([RJ + dt.timedelta(hours=x) > RA for x in jours['pas']]); al = (np.array([x[6] if len(x) > 6 and x[6] is not None else np.nan for x in L], 'f4') if dos == 'c' else ze[:, 0])[:, None]
+                t = np.round(J['t'])[:, vis]; ok = np.isfinite(al)
+                for nom_, Z_ in (('IFS seul', np.array(jours['z0i'][a:b], 'f4')), ('mélange', np.array(J2['z0'], 'f4'))):
+                    Z_ = Z_[:, vis]; c1 = ((t >= 1) & ((Z_ < 50) | (ok & (Z_ < al - 200)))).sum(); c2 = (ok & (t <= -1) & (Z_ > al + 500)).sum()
+                    print(f'cohérence iso 0 / température ({dos}, jours après AROME, {nom_}) : {int(c1)} cas « >= 1 °C, iso 0 au sol ou sous le lieu », {int(c2)} cas « <= -1 °C, iso 0 > lieu + 500 m »', flush=True)
+                print(f'  écart moyen iso 0 mélangé - IFS seul ({dos}) :', round(float(np.nanmean(np.abs(np.array(J2["z0"], "f4") - np.array(jours["z0i"][a:b], "f4"))[:, vis])), 0), 'm', flush=True)
+            except Exception as e: print('cohérence iso 0 non mesurée :', repr(e)[:120], flush=True)
+        if TT is not None and dos == 's': TT['t'] = TT['t'] + .0065 * (zm - ze); TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * (zm - ze), -40.)
+        X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else []) + ([octet({'t': 'tt', 'o': 'tt', 'p': 'tq', 'q': 'tq', 's': 'ts'}[k], TT[k]) for k in TC] if TT else []) + [octet2(k, H2[k]) for k in CC2] + ([octet2(k, J2[k]) for k in JC2] if J2 else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
+        sig = signature(X.shape[1], run, NH, jours, tend if TT is not None else None)   # dernière ligne : de quel calcul vient le fichier
+        for d in sorted(set(dep)):
+            Image.fromarray(np.vstack([X[dep == d], sig[None]])).save(f'{OUT}/{dos}/{d}.webp', lossless=True, quality=100, method=4); n += 1
+        print(dos, ':', len(L), 'points en', n, 'départements,', round(sum(os.path.getsize(f'{OUT}/{dos}/{f}') for f in os.listdir(f'{OUT}/{dos}')) / 1e6, 1), 'Mo', flush=True)
+    print('communes et sommets en', round(time.time() - t0), 's', flush=True)
+def gradients(S, a, b, nh, run=None, jours=None):
+    """Gradients verticaux (°C/m, comptés positivement quand la température baisse en montant, comme l'ancien 0,0065) pour les points a:b :
+    GH (points x heures AROME) et GJ (points x échéances des jours). Heures : gradient local d'AROME (S['gam'], voir gradient.py).
+    Jours : à l'intérieur des heures AROME, le gradient de l'heure ; au-delà, le gradient moyen d'AROME à la même heure de la journée,
+    qui revient progressivement (sur ~2 jours) au gradient standard. Sans gradient AROME : 0,0065 partout (secours)."""
+    G = S.get('gam') or []
+    if len(G) < nh or run is None: GH = np.full((b - a, nh), .0065, 'f4')
+    else: GH = -np.array([np.asarray(g, 'f4')[a:b] for g in G[:nh]]).T
+    if not jours: return GH, None
+    pas = jours['pas']; GJ = np.full((b - a, len(pas)), .0065, 'f4')
+    if len(G) < nh or run is None: return GH, GJ
+    R0 = dt.datetime.fromisoformat(run.replace('Z', '+00:00')); RI = dt.datetime.fromisoformat(jours['run'].replace('Z', '+00:00')); TS = [R0 + dt.timedelta(hours=i + 1) for i in range(nh)]
+    for j, s in enumerate(pas):
+        T = RI + dt.timedelta(hours=s); h = int(round((T - R0).total_seconds() / 3600)) - 1
+        if 0 <= h < nh: GJ[:, j] = GH[:, h]; continue
+        if h < 0: continue
+        k = [i for i in range(max(0, nh - 24), nh) if TS[i].hour == T.hour] or [i for i in range(max(0, nh - 24), nh) if abs(TS[i].hour - T.hour) % 24 <= 1]
+        if not k: continue
+        f = np.exp(-(T - TS[-1]).total_seconds() / 3600 / 48); GJ[:, j] = .0065 + f * (GH[:, k].mean(1) - .0065)
+    return GH, GJ
+def villes_altitude(S, jours, V, nV, run):
+    """Grandes villes (villes.json) : prévision ramenée à l'altitude de la commune, comme les communes (elle restait à l'altitude du relief d'AROME)."""
+    try:
+        import modeles as MO
+        if MO.ZA is None or not S.get('gam'): return
+        zv = altitude_villes(V); dz = np.nan_to_num(np.clip(np.asarray(MO.ZA[:nV], 'f4') - zv, -800, 800)); GH, GJ = gradients(S, 0, nV, len(S['t']), run, jours)
+        for i in range(len(S['t'])): S['t'][i] = np.array(S['t'][i], 'f4'); S['t'][i][:nV] += GH[:, i] * dz
+        if jours and GJ is not None: T2 = np.array(jours['t'], 'f4'); T2[:nV] += GJ * dz[:, None]; jours['t'] = [[round(float(x), 1) for x in r] for r in T2]
+        print('villes ramenées à l\'altitude de la commune (relief AROME, commune, correction à la 1re heure) :', {v['id']: (round(float(MO.ZA[i])), None if np.isnan(zv[i]) else int(zv[i]), round(float(GH[i, 0] * dz[i]), 1)) for i, v in enumerate(V) if v['id'] in ('grenoble', 'lyon', 'paris', 'nice', 'clermont-ferrand')}, flush=True)
+    except Exception as e: print('villes non ramenées à leur altitude :', repr(e)[:150], flush=True)
+def altitude_villes(V):
+    """Altitude des grandes villes (villes.json n'en a pas) : celle de la commune la plus peuplée à moins de 4 km."""
+    try: CA = json.load(open('site/communes.json'))
+    except Exception: return np.full(len(V), np.nan)
+    o = []
+    for v in V:
+        L = [c for c in CA if len(c) > 6 and c[6] is not None and abs(c[3] - v['la']) < .04 and abs(c[4] - v['lo']) < .055 and math.hypot((c[3] - v['la']) * 111.2, (c[4] - v['lo']) * 78) < 4]
+        o.append(max(L, key=lambda c: c[5] or 0)[6] if L else np.nan)
+    return np.array(o, 'f4')
+def stations_obs():
+    """Dernières mesures des stations Météo-France (obs/dernieres.json.gz, moins de 3 h) -> points supplémentaires pour recaler les premières heures."""
+    import gzip, csv
+    f = 'obs/dernieres.json.gz'
+    if not os.path.exists(f) or time.time() - os.path.getmtime(f) > 3 * 3600: return None
+    alt, pack = {}, {}
+    if os.path.exists('obs/stations.csv'):
+        for r in csv.reader(open('obs/stations.csv', encoding='latin-1'), delimiter=';'):
+            try: alt[r[0]] = float(r[5]); pack[r[0]] = r[7] if len(r) > 7 else ''
+            except (ValueError, IndexError): pass
+    last = {}
+    for x in json.load(gzip.open(f, 'rt')):
+        if x.get('t') is None or x.get('lat') is None or x['geo_id_insee'] not in alt: continue
+        v = x['validity_time']
+        if x['geo_id_insee'] not in last or v > last[x['geo_id_insee']]['validity_time']: last[x['geo_id_insee']] = x
+    L = [x for x in last.values() if 41 < x['lat'] < 51.5 and -5.5 < x['lon'] < 10]
+    if not L: return None
+    print('stations mesurées :', len(L), flush=True)
+    return dict(id=[x['geo_id_insee'] for x in L], pack=[pack.get(x['geo_id_insee'], '') for x in L], la=np.array([x['lat'] for x in L]), lo=np.array([x['lon'] for x in L]), z=np.array([alt[x['geo_id_insee']] for x in L]),
+                T=[dt.datetime.fromisoformat(x['validity_time'].replace('Z', '+00:00')) for x in L], t=np.array([x['t'] - 273.15 for x in L]))
+def stabilite(jours, CO, SO, nV):
+    """Compare avec la prévision précédente (dossier precedent/, la dernière publiée) : si chaque nouveau run change d'avis, la confiance baisse."""
+    P = 'precedent'
+    if not jours or jours.get('u') is None or not os.path.exists(f'{P}/previsions.json'): return
+    m = json.load(open(f'{P}/previsions.json')); pj = m.get('jours') or {}; jc = (m.get('communes') or {}).get('jcles') or []
+    if 't' not in jc or 'tp' not in jc or not pj.get('pas'): return
+    nh, pp = m['heures'], pj['pas']; cc = (m.get('communes') or {}).get('cles') or []; n = len(pp); off = len(cc) * nh
+    def dec(X, k): b = X[:, off + jc.index(k) * n: off + (jc.index(k) + 1) * n].astype('f4'); return b / 3 - 40 if k == 't' else (np.exp(b / 255 * np.log(2001)) - 1) / 10
+    N = len(jours['t']); Tp, Pp = np.full((N, n), np.nan, 'f4'), np.full((N, n), np.nan, 'f4')
+    Tp[:nV], Pp[:nV] = np.array(pj['t'], 'f4')[:nV], np.array(pj['tp'], 'f4')[:nV]
+    for dos, a, L in (('c', nV, CO), ('s', nV + len(CO), SO)):
+        if not len(L): continue
+        dep = np.array([x[2] if dos == 'c' else x[5] for x in L])
+        for d in sorted(set(dep)):
+            f = f'{P}/{dos}/{d}.webp'
+            if not os.path.exists(f): continue
+            X = np.array(Image.open(f)); X = sans_signature(X[..., 0] if X.ndim == 3 else X); ix = a + np.nonzero(dep == d)[0]
+            if X.shape[0] != len(ix) or X.shape[1] < off + len(jc) * n: continue
+            Tp[ix], Pp[ix] = dec(X, 't'), dec(X, 'tp')
+    r0, r1 = dt.datetime.fromisoformat(pj['run'].replace('Z', '+00:00')), dt.datetime.fromisoformat(jours['run'].replace('Z', '+00:00'))
+    vp = {r0 + dt.timedelta(hours=s): i for i, s in enumerate(pp)}; T, Pc, U = np.array(jours['t'], 'f4'), np.array(jours['tp'], 'f4'), np.array(jours['u'], 'f4'); k = 0
+    for j, s in enumerate(jours['pas']):
+        v = r1 + dt.timedelta(hours=s); i = vp.get(v); i0 = vp.get(r1 + dt.timedelta(hours=jours['pas'][j - 1])) if j else None
+        if i is None or s < 48: continue
+        dT = np.abs(T[:, j] - Tp[:, i]); dP = np.abs((Pc[:, j] - (Pc[:, j - 1] if j else 0)) - (Pp[:, i] - (Pp[:, i0] if i0 is not None else 0))) if (not j or i0 is not None) else 0
+        ch = np.nan_to_num(np.minimum(dT, 6) + .3 * np.minimum(dP, 10)); U[:, j] += .4 * np.maximum(ch - 1, 0); k += 1   # 1° de flottement normal d'un run à l'autre
+    jours['u'] = [[round(float(x), 1) for x in r] for r in U]; print('stabilité : comparé au run', pj['run'], 'sur', k, 'échéances', flush=True)
+def zt_points(ZT, la):
+    """Altitude vraie de tous les points (NaN pour la grille des cartes, qui vient après les lieux) : pour l'air libre d'IFS (semaine)."""
+    return np.r_[np.asarray(ZT, 'f4'), np.full(len(la) - len(ZT), np.nan, 'f4')]
+def lieux_base():
+    """Villes, communes et sommets (mode rapide ZONE : quelques départements seulement)."""
+    V = json.load(open('villes.json')); CO = json.load(open('site/communes.json')); SO = json.load(open('site/sommets.json')) if os.path.exists('site/sommets.json') else []
+    ZONE = [z for z in os.environ.get('ZONE', '').split(',') if z]   # mode test rapide : quelques départements seulement
+    if ZONE: CO = [x for x in CO if x[2] in ZONE]; SO = [x for x in SO if x[5] in ZONE]; print('mode rapide : départements', ZONE, '-', len(CO), 'communes,', len(SO), 'sommets', flush=True)
+    return V, CO, SO
+def lieux(V, CO, SO, OB):
+    """Tous les points, dans l'ordre utilisé partout : villes, communes, sommets, stations (OB, en fin de liste, jamais publiées), grille grossière des cartes.
+    Renvoie (la, lo, g0, GRr, GRc, ZT) ; ZT : altitude vraie des points avant la grille."""
+    la, lo = np.array([v['la'] for v in V] + [c[3] for c in CO] + [p[3] for p in SO]), np.array([v['lo'] for v in V] + [c[4] for c in CO] + [p[4] for p in SO])
+    if OB: OB['i0'] = len(la); la, lo = np.r_[la, OB['la']], np.r_[lo, OB['lo']]   # les stations, en fin de liste (jamais publiées)
+    # grille grossière des cartes (un point tous les 15 pixels), en toute fin de liste : les autres modèles y sont lus avec les points,
+    # puis l'écart « mélange - AROME » corrige les cartes nuages et températures (voir cartes_melangees)
+    GRr, GRc = np.arange(7, H, 15), np.arange(7, W, 15); g0 = len(la); la, lo = np.r_[la, np.repeat(LAT[GRr], len(GRc))], np.r_[lo, np.tile(LON[GRc], len(GRr))]
+    # altitude vraie des points (villes : celle de la commune, communes : du village, sommets : du sommet, stations : de la station) -> gradient local
+    ZT = np.r_[altitude_villes(V), [c[6] if len(c) > 6 and c[6] is not None else np.nan for c in CO], [p[2] if p[2] is not None else np.nan for p in SO], OB['z'] if OB else []].astype('f4')
+    return la, lo, g0, GRr, GRc, ZT
+def phase_arome(run, NH, V, la, lo, g0, ZT, t0):
+    """AROME heure par heure : cartes (pluie, nuages, températures, vent, flux), valeurs aux points (S), page montagne (accumulation), limite pluie-neige,
+    puis ensoleillement, isotherme 0 °C et pression. Renvoie dict(S, bord, mont, Zo)."""
+    Zo = VG = None
+    bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch or gl gam pm z0'.split()}, {}, None, None, None, None, None, [], []
+    import montagne; mont, ntot = montagne.Arome(), 0
+    try:   # limite pluie-neige locale : relief du modèle en grille (0,025°)
+        oro = lire(telecharge(chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'}); Zo = next(iter(oro.values())); g0a, g0b, gdj, gdi, gsg = GRILLE[Zo.shape]
+        import lpn; LP = lpn.LPN(Zo, g0a + gsg * gdj * np.arange(Zo.shape[0]), g0b + gdi * np.arange(Zo.shape[1]), en); print('limite pluie-neige : relief', Zo.shape, flush=True)
+    except Exception as e: print('limite pluie-neige : relief indisponible', repr(e)[:150], flush=True); LP = None
+    def heure(h): return h, [telecharge(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2', 'SP3')]
+    with ThreadPoolExecutor(4) as ex:
+        for h, fs in ex.map(heure, range(1, NH + 1)):
+            C = {}
+            for f in fs: C.update({k: v for (k, _), v in lire(f, NOMS).items()}); os.remove(f)
+            if h in (1, NH): print('champs', h, sorted(C), flush=True)
+            cum = C['tp'] if 'tp' in C else sum(C[k] for k in ('rain', 'snow', 'grau') if k in C); d = lambda k, v: np.clip(v - prec.get(k, 0), 0, None); r = d('r', cum); prec['r'] = cum
+            if bord is None: bord = Bord(C['t'])
+            u, v = C['u'], C['v']; gu = C['g'] if 'g' in C else np.hypot(C['gu'], C['gv']); vt = np.hypot(u, v); pl = lambda x: bord.plein(carte(x))
+            # pluie à l'instant h : total des deux heures voisines, redistribué selon la structure fine instantanée du modèle (diagnostic de particules dans la colonne)
+            # risque d'éclairs : du grésil (graupel) dans une masse d'air instable, c'est le moteur de l'électricité des orages
+            gr = d('gr', C.get('grau', 0)); prec['gr'] = C.get('grau', 0); ca = np.nan_to_num(C.get('cape', np.zeros_like(r)))
+            orx = np.sqrt(np.clip(np.nan_to_num(gr) / .6, 0, 1) * np.clip((ca - 150) / 500, 0, 1));   # en hiver, la neige contient souvent du grésil sans orage : il faut une vraie instabilité orx[np.nan_to_num(gr) < .03] = 0; orx = cv2.GaussianBlur(orx.astype('f4'), (0, 0), 4) * 1.6
+            if h % 6 == 1 or orx.max() > .2: print('  orage', h, 'grésil max', round(float(np.nanmax(gr)), 2), 'cape max', round(float(ca.max())), 'risque max', round(float(orx.max()), 2), 'points >.2', int((orx > .2).sum()), flush=True)
+            def pluie(hh, r0, r1, g, o0=None, o1=None):
+                m = (np.nan_to_num(r0) + np.nan_to_num(r1)) / 2; fl = lambda x: cv2.GaussianBlur(x.astype('f4'), (0, 0), 13); gs = fl(g); p = np.clip(gs / .12, 0, 1) * .75; x = m * (1 - p) + p * fl(m) * np.clip(g / (gs + .03), 0, 5); x[cv2.dilate(m.astype('f4'), np.ones((7, 7), 'uint8')) < .04] = 0
+                Z = np.clip(np.log(np.maximum(carte(x), .01) / .06) / np.log(1000), 0, 1) * bord.ok; o = (np.nan_to_num(o0) + np.nan_to_num(o1)) / 2 if o0 is not None else np.zeros_like(m); ecrire('pluie', hh, [np.round(Z * 63) * 4, np.clip(carte(o), 0, 1) * 255 * bord.ok], (W, H), None); return Z
+            g = np.nan_to_num(C['z']); Z = pluie(h - 1, rav, r, gav, oav, orx) if h > 1 else None; rav, gav, oav = r, g, orx
+            e = [np.clip(pl(C[k]), 0, 100) * 2.55 for k in 'lmh']; BT = np.clip((295 - pl(C['bt'])) * 3, 0, 255); ecrire('nuages', h, [e[0], 255 - (255 - e[1]) * (255 - .6 * e[2]) / 255, BT, bord.f * 255], (1500, 938), 80)
+            ecrire('temp', h, [(pl(C['t'] - 273.15) + 25) * 3.6], (1500, 938), 88); ecrire('vent', h, [pl(gu * 3.6) * 1.25, pl(gaussian_filter(np.nan_to_num(u), 2)) * 3.6 + 128, pl(gaussian_filter(np.nan_to_num(v), 2)) * 3.6 + 128], (1200, 750), 85)
+            ci = (e[0] * .45 + e[1] * .25 + BT * .5) / 255
+            if zav is not None and Z is not None: FP.append(flux2(zav * 1.4, Z * 1.4))
+            if av is not None: FN.append(flux2(av, ci))
+            av, zav = ci, Z
+            nn = C['snow'] + C.get('grau', 0); mont.heure(dict(t=C['t'] - 273.15, r=r, n=np.clip(nn - ntot, 0, None), g=gu * 3.6, c=1 - (1 - C['l'] / 100) * (1 - C['m'] / 100) * (1 - .45 * C['h'] / 100), l=C['l'] / 100, lm=1 - (1 - C['l'] / 100) * (1 - C['m'] / 100), **({'h': C['rh']} if 'rh' in C else {})), en); ntot = nn
+            val = dict(r=r, t=C['t'] - 273.15, w=vt * 3.6, g=gu * 3.6, cl=C['l'], cm=C['m'], ch=C['h'], gl=np.nan_to_num(gr))
+            val['or'] = np.clip(orx, 0, 1) * 100   # risque d'orage (%) : grésil dans un air instable, comme pour la carte
+            if 'rh' in C: val['h'] = C['rh']
+            if 'snow' in C: sg = C['snow'] + C.get('grau', 0); val['n'] = d('n', sg); prec['n'] = sg   # neige + grésil : tous deux tombent « blancs »
+            if LP is not None: LP.heure(r, val['n']) if 'n' in val else LP.vide()
+            for k, x in val.items(): S[k].append(en(x, la, lo))
+            if LP is not None and VG is not False and os.environ.get('GRADIENT') != 'fixe':   # gradient vertical local d'AROME aux points (pas sur la grille grossière)
+                try:
+                    if VG is None:
+                        import gradient; VG = gradient.Voisins(GRILLE[C['t'].shape], C['t'].shape, la[:g0], lo[:g0]); VG.relief(en(Zo, VG.gla, VG.glo)); ZAg = en(Zo, la[:g0], lo[:g0])
+                        print('gradient local : voisins', VG.idx.shape, flush=True)
+                    S['gam'].append(VG.effectif(C['t'] - 273.15, np.asarray(S['t'][-1][:g0], 'f4'), ZAg, ZT))   # gradient « effectif » : voir gradient.py
+                    if h % 6 == 1: print('  gradient', h, '(°C/100 m) quantiles 5/50/95 %', np.round(np.percentile(S['gam'][-1], [5, 50, 95]) * 100, 2), 'part en inversion', round(float(np.mean(S['gam'][-1] > 0)), 3), flush=True)
+                except Exception as e: print('gradient local indisponible :', repr(e)[:150], flush=True); S['gam'] = []; VG = False
+            S['a'].append(np.degrees(np.arctan2(-en(u, la, lo), -en(v, la, lo))) % 360 if u is not None else en(C['wd'], la, lo))
+    Z = pluie(NH, rav, rav, gav, oav, oav); FP.append(flux2(zav * 1.4, Z * 1.4)); FX = [np.vstack([np.hstack([f[..., 0], f[..., 1]]) for f in (a, b)]) for a, b in zip(FP, FN)]
+    Image.fromarray(np.clip(np.vstack(FX) + 128, 0, 255).round().astype('uint8')).convert('RGB').save(f'{OUT}/flux.webp', lossless=True, quality=80)
+    print('cartes en', round(time.time() - t0), 's', flush=True)
+    try: S['so'] = soleil(run, NH, la, lo)
+    except Exception as e: print('ensoleillement indisponible :', repr(e)[:150], flush=True)
+    if os.environ.get('ISO0', '1') != '0':
+        try:
+            S['z0'], S['pm'] = iso0_pression(run, NH, la, lo); ig = next((i for i, v in enumerate(V) if v['id'] == 'grenoble'), 0)
+            print('  Grenoble toutes les 6 h : iso 0', [None if not np.isfinite(S['z0'][h][ig]) else int(S['z0'][h][ig]) for h in range(0, NH, 6)], 'm ; pression', [None if not np.isfinite(S['pm'][h][ig]) else round(float(S['pm'][h][ig]), 1) for h in range(0, NH, 6)], 'hPa', flush=True)
+        except Exception as e: print('iso 0 °C et pression indisponibles :', repr(e)[:200], flush=True); S['z0'], S['pm'] = [], []
+    if LP is not None:
+        try: LP.ecrit(f'{OUT}/lpn.json', (dt.datetime.fromisoformat(run.replace('Z', '+00:00')) + dt.timedelta(hours=1)).strftime('%Y-%m-%dT%H:00:00Z'))
+        except Exception as e: print('limite pluie-neige : écriture impossible', repr(e)[:150], flush=True)
+    return dict(S=S, bord=bord, mont=mont, Zo=Zo)
+def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours, t0, info=None, montpre=None):
+    """Mélange des modèles, cartes mélangées, page montagne, stabilité, communes et sommets, previsions.json.
+    info : modèles déjà téléchargés (collecte en parallèle), sinon modeles.melange les télécharge ; montpre : profils IFS et neige au sol de la page montagne, déjà lus."""
+    nV = len(V)
+    arr = lambda k, i: [None if not np.isfinite(x[i]) else round(float(x[i]), 1) if k in ('r', 'n', 't', 'gl') else int(round(float(x[i]))) for x in S[k]]
+    GA = {k: [np.array(x[g0:], 'f4') for x in S[k]] for k in ('cl', 'cm', 'ch', 't')}   # AROME seul sur la grille grossière, avant le mélange
+    try:
+        import modeles; modeles.REF = next((i for i, v in enumerate(V) if v['id'] == 'grenoble'), None)
+    except Exception: pass
+    try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, obs=OB, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz', info=info)
+    except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None
+    try: cartes_melangees(S, GA, g0, GRr, GRc, bord, sortie='')   # validé par Raph : les cartes mélangées remplacent celles d'AROME seul
+    except Exception as e: print('cartes mélangées indisponibles :', repr(e)[:200], flush=True)
+    # page montagne (après le mélange) : les nuages d'AROME autour de chaque station reçoivent la correction des autres modèles,
+    # lue au point publié le plus proche (écart entre nuages mélangés et nuages d'AROME, ou d'IFS au-delà d'AROME)
+    corr = None
+    try:
+        import modeles as MO
+        if MO.NEB_MIX is not None:
+            n0 = len(V) + len(CO) + len(SO); lp, op = np.radians(la[:n0]), np.radians(lo[:n0]); t0r = dt.datetime.fromisoformat(run.replace('Z', '+00:00'))
+            DH = np.array(MO.NEB_MIX) - np.array(MO.NEB_AROME)
+            DJ = (MO.JN_MIX - MO.JN_IFS, [(t - t0r).total_seconds() / 3600 for t in MO.JN_T]) if MO.JN_MIX is not None else None
+            def corr(sla, slo, H):
+                p = int(np.argmin((lp - np.radians(sla)) ** 2 + ((op - np.radians(slo)) * np.cos(np.radians(sla))) ** 2))
+                return np.array([DH[h - 1, p] if h <= len(DH) else (np.interp(h, DJ[1], DJ[0][:, p]) if DJ else 0) for h in H])
+    except Exception as e: print('montagne : correction des nuages indisponible', repr(e)[:150], flush=True)
+    # fourchettes (écart entre modèles) : celles du point publié le plus proche de chaque station
+    four = None
+    try:
+        import modeles as MO
+        if MO.FOUR is not None:
+            n0 = len(V) + len(CO) + len(SO); lp, op = np.radians(la[:n0]), np.radians(lo[:n0]); FV = MO.FOUR['v']
+            def four(sla, slo):
+                p = int(np.argmin((lp - np.radians(sla)) ** 2 + ((op - np.radians(slo)) * np.cos(np.radians(sla))) ** 2)); return MO.FOUR['jours'], FV[p]
+    except Exception as e: print('montagne : fourchettes indisponibles', repr(e)[:150], flush=True)
+    import montagne
+    try: json.dump(montagne.calcule(run, NH, mont, corr, four, pre=montpre), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
+    except Exception as e: print('montagne indisponible :', repr(e), flush=True)
+    try: stabilite(jours, CO, SO, nV)
+    except Exception as e: print('stabilité indisponible :', repr(e)[:200], flush=True)
+    villes_altitude(S, jours, V, nV, run)
+    try: communes(S, jours, CO, nV, NH, SO, run, tend)
+    except Exception as e: print('communes indisponibles :', repr(e), flush=True)
+    if jours: jours = {k: (v[:nV] if (k in JC or k in JC2) and v is not None else v) for k, v in jours.items() if k not in PRIVES}   # champs internes (sommets, mélange de l'iso 0), pas publiés
+    if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
+    json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else [], cles2=CC2, jcles2=JC2 if jours else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
+    print('fini en', round(time.time() - t0), 's', flush=True)
+def main():
+    run, NH = dernier_run(); NH = int(os.environ.get('HEURES') or NH); t0 = time.time(); V, CO, SO = lieux_base()
+    try: OB = stations_obs()
+    except Exception as e: print('mesures indisponibles :', repr(e)[:150], flush=True); OB = None
+    la, lo, g0, GRr, GRc, ZT = lieux(V, CO, SO, OB)
+    A = phase_arome(run, NH, V, la, lo, g0, ZT, t0)
+    try: jours = semaine(la, lo, zt_points(ZT, la))
+    except Exception as e: print('7 jours indisponibles :', repr(e), flush=True); jours = None
+    phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, A['S'], A['bord'], A['mont'], jours, t0)
+if __name__ == '__main__': main()

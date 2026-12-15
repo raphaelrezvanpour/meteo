@@ -1,0 +1,23 @@
+name: Photos
+on:
+  push:
+    branches: [essai]
+    paths: ['outils/photos.json']
+permissions:
+  contents: write
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p site/img/photos
+          for k in $(jq -r 'keys[]' outils/photos.json); do
+            b=$(jq -r --arg k "$k" '.[$k].base' outils/photos.json)
+            s="?"; case "$b" in *\?*) s="&";; esac
+            curl -sfL -o "site/img/photos/$k.jpg" "${b}${s}w=800&h=500&fit=crop&crop=entropy&q=74&fm=jpg" || echo "ECHEC $k"
+          done
+          ls -la site/img/photos
+          git add site/img/photos
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "photos : vignettes du bas de l’accueil" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin essai && git push -q origin HEAD:essai && break; sleep 5; done

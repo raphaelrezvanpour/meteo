@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Embellie – Météo locale, prévisions et climat</title><meta name="description" content="Retrouvez vos prévisions météo locales à 10 jours, explorez les océans et le climat, et comprenez les caprices du ciel."><meta property="og:title" content="Embellie – Météo locale, prévisions et climat"><meta property="og:description" content="Retrouvez vos prévisions météo locales à 10 jours, explorez les océans et le climat, et comprenez les caprices du ciel."><meta property="og:type" content="website"><meta property="og:site_name" content="Embellie"><meta property="og:url" content="https://embelliemeteo.com/"><meta name="twitter:card" content="summary_large_image">
+<meta name="emb-adresses" content="1"><link rel="canonical" href="https://embelliemeteo.com/">
+<script>/* Adresses (référencement). Sur embelliemeteo.com, le serveur sert cette page à chaque adresse (/meteo/grenoble-38, /carte…) et pose window.EMB_ADR
+   { route : ancre interne de l'adresse demandée } ; le chargeur y ajoute chemin=1 s'il voit la balise emb-adresses ci-dessus. Ailleurs (GitHub Pages,
+   copie locale) : les ancres #ville-…, comme avant. EMB_NAV.ancre = ancre interne courante, lue par app.js et par le chargement ci-dessous.
+   La copie GitHub Pages ne doit pas être référencée : noindex SEULEMENT sur github.io (le chargeur d'embelliemeteo.com ne recopie aucune balise robots). */
+(function(){var A=window.EMB_ADR,c=!!(A&&A.chemin&&history.pushState),a=location.hash.slice(1);try{a=decodeURIComponent(a)}catch(e){}
+if(c&&!a&&A.route)a=A.route;window.EMB_NAV={chemin:c,ancre:a};
+if(/(^|\.)github\.io$/.test(location.hostname)){var m=document.createElement('meta');m.name='robots';m.content='noindex';document.head.appendChild(m)}})()</script>
+<meta name="claude:search" content="Prototype cliquable d'un site météo français. On cherche une ville, on lit la prévision en une phrase, on fait défiler 48 heures sur une grande carte sombre de pluie, nuages, vent et température, on ouvre un mode neige en montagne, une tempête rejouée heure par heure et des alertes. Page blanche, cartes sombres. Alternative à Météociel ou Windy.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ffffff"><link rel="apple-touch-icon" href="img/icone-192.png"><meta name="apple-mobile-web-app-title" content="Embellie">
+<!-- page d'attente : ciel de l'heure (jour, aube, nuit) + squelette de l'accueil, affichés avant site.css et app.js -->
+<script>/* Garde de chargement. GitHub Pages sert parfois, juste après une publication, des fichiers VIDES (200, 0 octet) que son cache garde jusqu'à 10 min.
+   Chaque lecture du site (fetch) est vérifiée : vide, tronquée ou en erreur réseau -> copie brute du dépôt (raw.githubusercontent.com), sinon nouvel essai, sinon dernière bonne copie.
+   Les scripts sont lus de la même façon puis exécutés dans l'ordre : jamais d'écran blanc parce qu'un script est arrivé vide. */
+(function(){var F=window.fetch&&window.fetch.bind(window);if(!F||window.EMB_GARDE)return;window.EMB_GARDE=1;
+var RAW='https://raw.githubusercontent.com/raphaelrezvanpour/meteo/',BASE=new URL('.',document.baseURI).href,BON=new Map(),VS=null,
+BR='aurores|banquise|crues|cyclones|feux|neige|oceans|planete|pollens|sable|seismes|vagues|marees|ciel',
+TY={json:'application/json',js:'text/javascript',css:'text/css',html:'text/html',webp:'image/webp',png:'image/png',svg:'image/svg+xml',csv:'text/csv'},
+pause=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+function ver(){if(VS===null){var s=document.querySelector('script[data-src*="?v="]');VS=s?s.getAttribute('data-src').split('?v=')[1]:''}return VS||'essai'}
+// où trouver le même fichier, brut, dans le dépôt (branches copiées par outils/essai_site.sh et outils/assemble.py)
+function brut(p){var m;
+ if((m=/^d\/((?:sat|satn|pi)\/.+|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json)$/.exec(p)))return'satpi/'+m[1];
+ if((m=/^d\/(radar\.json|pluie1h\.json)$/.exec(p)))return'radar/'+m[1];
+ if((m=/^d\/modeles\/(.+)$/.exec(p)))return'modeles/'+m[1];
+ if((m=new RegExp('^d/((?:'+BR+')/.+)$').exec(p)))return m[1];
+ if((m=/^d\/((?:c|s|nuages|pluie|temp|vent)\/.+|previsions\.json|obs\.json|plus\.json|lpn\.json|stmod\.json|skiradar\.json|montagne\.json|flux\.webp|stations\.csv)$/.exec(p)))return'donnees-essai/'+m[1];
+ if(!/^d\//.test(p))return ver()+'/site/'+p;return null}
+function ty(p){return TY[(p.split('.').pop()||'').toLowerCase()]||'application/octet-stream'}
+// contenu acceptable ? (non vide ; JSON qui commence par { ou [ et finit par } ou ] ; page avec #app)
+function sain(b,p){var u=new Uint8Array(b),n=u.length,i=0,j=n-1;if(!n)return false;
+ if(/\.json$/.test(p)){while(i<n&&u[i]<=32)i++;while(j>i&&u[j]<=32)j--;return(u[i]===123&&u[j]===125)||(u[i]===91&&u[j]===93)}
+ if(/\.html$/.test(p))return new TextDecoder().decode(u).indexOf('id="app"')>=0;return true}
+// réponse vérifiée (la même, ou une copie) ou null si elle est vide/tronquée
+function verifie(r,p){if(r.headers.get('content-length')==='0')return Promise.resolve(null);
+ if(r.status!==200||(!/\.(json|js|css|html)$/.test(p)&&r.headers.get('content-length')))return Promise.resolve(r);
+ return r.clone().arrayBuffer().then(function(b){if(!sain(b,p))return null;if(b.byteLength<15e5)BON.set(p,b);return r},function(){return null})}
+function rep(b,p){return new Response(b,{status:200,headers:{'content-type':ty(p)}})}
+// lot d'images de la carte (d/nuages-03.json…) : refait à partir des images brutes de donnees-essai
+function lot(m){var c=+m[2],o={},L=[];for(var h=c*6+1;h<=c*6+6;h++)L.push(h);
+ return Promise.all(L.map(function(h){var q=('0'+h).slice(-2);return F(RAW+'donnees-essai/'+m[1]+'/'+q+'.webp').then(function(r){return r.ok?r.arrayBuffer():null}).then(function(b){if(!b||!b.byteLength)return;var u=new Uint8Array(b),s='';for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));o[h]=btoa(s)},function(){})}))
+ .then(function(){return Object.keys(o).length?rep(new TextEncoder().encode(JSON.stringify(o)),'x.json'):null})}
+function secours(p,input,init,err){var u=brut(p),m=/^d\/(nuages|pluie|temp|vent)-(\d\d)\.json$/.exec(p);
+ console.warn('Embellie : '+p+(err?' injoignable':' vide ou incomplet')+', copie de secours');
+ var raw=function(){return u?F(RAW+u,{cache:'no-cache'}).then(function(r){return r.ok?r.arrayBuffer():null}).then(function(b){return b&&sain(b,p)?rep(b,p):null},function(){return null}):Promise.resolve(null)};
+ var encore=function(){return pause(1500).then(function(){return F(input,Object.assign({},init||{},{cache:'reload'}))}).then(function(r){return r.ok?verifie(r,p):null},function(){return null})};
+ return raw().then(function(r){return r||encore()}).then(function(r){return r||(m?lot(m).catch(function(){return null}):null)}).then(function(r){
+  if(r)return r;var b=BON.get(p);if(b)return rep(b.slice(0),p);if(err)throw err;return new Response('',{status:503,statusText:'vide'})})}
+window.fetch=function(input,init){var q;try{q=new Request(input,init)}catch(e){return F(input,init)}
+ if(q.method!=='GET'||q.url.indexOf(BASE)!==0)return F(input,init);var p=q.url.slice(BASE.length).split(/[?#]/)[0]||'index.html';
+ return F(input,init).then(function(r){if(!r.ok){var u=r.status===404&&/^d\//.test(p)&&brut(p);return u?F(RAW+u,{cache:'no-cache'}).then(function(x){return x.ok?x.arrayBuffer().then(function(b){return sain(b,p)?rep(b,p):r}):r},function(){return r}):r}return verifie(r,p).then(function(v){return v||secours(p,input,init)})},
+  function(e){if(q.signal&&q.signal.aborted)throw e;return secours(p,input,init,e)})};
+// pages de suivi (site/pages/<nom>.js) : chargées à la demande par app.js (window.EMB_JS), sauf celle de l'adresse demandée, lue avec les autres scripts
+var PJ='aurores|banquise|ciel|crues|cyclones|feux|marees|modeles|montagne|neige|noel|oceans|planete|pollens|sable|seismes|vagues',JS={};
+window.EMB_JS=function(s){if(!JS[s]){ver();var u=s+(VS?'?v='+VS:'');JS[s]=window.fetch(u).then(function(r){return r.ok?r.text():null}).catch(function(){return null}).then(function(t){if(t==null){delete JS[s];return false}
+ var e=document.createElement('script');e.text=t+'\n//# sourceURL='+new URL(u,BASE).href;document.body.appendChild(e);return true})}return JS[s]};
+// scripts : lus en parallèle (vérifiés comme ci-dessus), exécutés dans l'ordre une fois la page et site.css prêts (les polices Google ne retiennent rien)
+window.EMB_SCRIPTS=function(){var hors=location.origin!==new URL(BASE).origin,L=[].slice.call(document.querySelectorAll('script[data-src]')).map(function(s){return s.getAttribute('data-src')}).filter(function(s){return!(hors&&/^apercu\.js/.test(s))});
+ var an=((window.EMB_NAV||{}).ancre||'').replace(/^marees-.+$/,'marees'),ia=L.findIndex(function(s){return/^app\.js/.test(s)});if(ia>=0&&new RegExp('^('+PJ+')$').test(an)){ver();L.splice(ia,0,'pages/'+an+'.js'+(VS?'?v='+VS:''))}
+ var T=L.map(function(s){return window.fetch(s).then(function(r){return r.ok?r.text():null}).catch(function(){return null})});
+ var dom=new Promise(function(r){document.readyState==='loading'?document.addEventListener('DOMContentLoaded',r,{once:true}):r()}),
+ css=dom.then(function(){return Promise.race([pause(6000),Promise.all([].slice.call(document.querySelectorAll('link[rel=stylesheet][href*="site.css"]')).map(function(l){return l.sheet?0:new Promise(function(r){l.addEventListener('load',r);l.addEventListener('error',r)})}))])}).then(function(){
+  // feuille de style du site arrivée vide : on la remplace par la copie de secours
+  [].slice.call(document.querySelectorAll('link[rel=stylesheet][href*="site.css"]')).forEach(function(l){var n=-1;try{n=l.sheet?l.sheet.cssRules.length:0}catch(e){}
+   if(n===0)window.fetch(l.getAttribute('href')).then(function(r){return r.ok?r.text():''}).then(function(t){if(t){var st=document.createElement('style');st.textContent=t;l.after(st)}}).catch(function(){})})});
+ var i=0,manque=[];(function suite(){if(i>=L.length){if(manque.length){console.error('Embellie : scripts introuvables',manque);if(/(^|\/)(preact|app|data)\.js/.test(manque.join(' '))&&window.chKo){chKo('Embellie n’a pas pu se charger');var k=+(sessionStorage.getItem('emb-rech')||0);if(k<3){sessionStorage.setItem('emb-rech',k+1);setTimeout(function(){location.reload()},20000)}}}else sessionStorage.removeItem('emb-rech');return}
+  var s=L[i++];Promise.all([T[i-1],css]).then(function(a){var t=a[0];if(t==null){manque.push(s);return suite()}
+   var e=document.createElement('script');e.text=t+'\n//# sourceURL='+new URL(s,BASE).href;document.body.appendChild(e);suite()})})()}
+})()</script>
+<script>/* données de la première image demandées tout de suite, en même temps que les scripts (et non après app.js) : prévisions et vigilance partout,
+   relevés, satellite, pluie dans l'heure… sur l'accueil et les pages ville. app.js les reprend une fois (EMB_PRE) ; mêmes requêtes qu'avant, plus tôt. */
+(function(){if(!window.fetch)return;var P=window.EMB_PRE={},a=(window.EMB_NAV||{}).ancre||'',L=['d/previsions.json','d/vigilance.json'];
+if(!a||/^(ville|jour|jours)-/.test(a))L=L.concat(['d/obs.json','d/plus.json','d/pluie1h.json','fetes.json','d/stmod.json','d/lpn.json','d/sat.json','d/pi/lpn.json','d/pearome.json']);
+L.forEach(function(f){P[f]=fetch(f,{cache:'no-cache'}).catch(function(){return null})});
+/* image satellite (nuages observés, attendue avant le premier affichage) : demandée dès que sat.json arrive, sans attendre app.js ; même adresse que satCharge (app.js), qui la reprend */
+if(P['d/sat.json'])P['d/sat.json'].then(function(r){if(r&&r.ok)return r.clone().json().then(function(j){if(!j||!j.t||!j.img||!Array.isArray(j.bbox)||j.bbox.length!==4)return;
+ var u='d/'+j.img+'?v='+(j.t_estime||j.t).replace(/\W/g,'');P[u]=fetch(u).catch(function(){return null})})}).catch(function(){});
+/* lieu hors des grandes villes (commune « c… », sommet « p… ») : ville mémorisée, villes suivies ou adresse demandée. app.js (demarre) lit alors communes.json
+   (et sommets.json) avant le premier affichage, une fois les scripts exécutés : demandés dès maintenant, repris par indexC / index (app.js) */
+try{var g=function(k){try{return JSON.parse(localStorage.getItem('embellie-'+k))}catch(e){return null}},su=g('suivies'),I=[g('ville')].concat(Array.isArray(su)?su:[],(/ville-([cp]\d\w+)|jour-([cp]\d\w+)-/.exec('#'+a)||[]).slice(1)).filter(function(x){return typeof x==='string'&&/^[cp]\d/.test(x)});
+ if(I.length){P['communes.json']=fetch('communes.json').catch(function(){return null});if(I.some(function(x){return x[0]==='p'}))P['sommets.json']=fetch('sommets.json').catch(function(){return null})}
+ /* et le fichier de prévisions de leur département (d/c/<dép>.webp?v=<collecte>, adresse de commune() dans app.js), dès que l'en-tête des prévisions arrive */
+ var DP={};I.forEach(function(x){var m=/^c(97\d|\w\w)/.exec(x);if(m)DP[m[1]]=1});
+ if(Object.keys(DP).length)P['d/previsions.json'].then(function(r){return r&&r.ok?r.clone().text():''}).then(function(t){var m=/^\s*\{"run":"[^"]*","collecte":"([^"]*)"/.exec(t);if(!m)return;var q='?v='+m[1].replace(/\W/g,'');
+  Object.keys(DP).forEach(function(d){var u='d/c/'+d+'.webp'+q;P[u]=fetch(u).catch(function(){return null})})}).catch(function(){})}catch(e){}})()</script>
+<script>(function(){var h=document.documentElement,d=new Date,t=d.getTime(),j=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()),n=Math.round((j-Date.UTC(d.getUTCFullYear(),0,0))/864e5),b=2*Math.PI*(n-81)/364,de=.4093*Math.sin(2*Math.PI*(284+n)/365),la=.8116,a=Math.acos(-.0145/(Math.cos(la)*Math.cos(de))-Math.tan(la)*Math.tan(de))*229.18,m=710-9.87*Math.sin(2*b)+7.53*Math.cos(b)+1.5*Math.sin(b),l=j+(m-a)*6e4,c=j+(m+a)*6e4,M=3e6,g=function(k){try{return JSON.parse(localStorage.getItem('embellie-'+k))}catch(e){}},an='#'+((window.EMB_NAV||{}).ancre||''),mv=/^#(?:ville-(.+)|jour-(.+)-[0-6])$/.exec(an),uv=mv&&(mv[1]||mv[2]),ux=!!uv&&uv!==g('ville'),cho=g('choisie')||(g('ville')&&!g('devinee')),ac=!ux&&!cho&&g('premiere')!=='ville';
+h.className+=(Math.abs(t-l)<M||Math.abs(t-c)<M?' ch-u':t>l&&t<c?' ch-j':' ch-n')+(/^#?(ville-|$)/.test(an)||(ac&&uv)?'':' ch-x')+(ac?' ch-a':!ux&&!cho?' ch-g':'');
+window.chKo=function(e){h.classList.add('ch-ko');var x=document.getElementById('ch-et');if(x&&e)x.textContent=e};
+addEventListener('error',function(e){var s=e.target&&e.target.src;if(s&&/\/(preact|data|app)\.js/.test(s))chKo()},true);
+setTimeout(function(){if(document.getElementById('ch'))chKo('Les prévisions tardent à arriver')},25000)})()</script>
+<style>
+body{margin:0}
+.vm-ciel{background:linear-gradient(#6F8DAE,#AFC0D2)}.ch-u .vm-ciel{background:linear-gradient(#4F5D80,#B98E80)}.ch-n .vm-ciel{background:linear-gradient(#141B30,#27304A)}
+#ch{--a:#6F8DAE;--b:#AFC0D2;min-height:100vh;background:#FCFAF6;color:#fff;font:16px/1.4 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.ch-u #ch{--a:#4F5D80;--b:#B98E80}.ch-n #ch{--a:#141B30;--b:#27304A}
+#ch i,#ch b{display:block}
+.ch-c{position:relative;height:427px;border-radius:0 0 22px 22px;background:linear-gradient(var(--a),var(--b));overflow:hidden}
+.ch-h{z-index:2;position:absolute;left:0;right:0;top:0;height:60px;display:flex;align-items:center;padding:0 18px;gap:9px;font:600 21px Poppins,Geist,sans-serif;letter-spacing:-.01em}
+.ch-h svg{flex:none}.ch-h .l{stroke:#fff}
+.ch-s{animation:chlev 1.1s cubic-bezier(.2,.7,.25,1) both}@keyframes chlev{from{transform:translateY(13px)}}
+.ch-r{margin-left:auto;margin-right:10px;display:flex;gap:35px}
+.ch-nv,.ch-q{display:none}
+.ch-in{position:relative;z-index:1;padding:76px 14px 0}
+.ch-c:after{content:"";position:absolute;top:0;bottom:0;left:-30%;right:-30%;background:radial-gradient(closest-side,rgba(255,255,255,.2),transparent) 8% 18%/44% 24% no-repeat,radial-gradient(closest-side,rgba(255,255,255,.14),transparent) 72% 50%/58% 28% no-repeat,radial-gradient(closest-side,rgba(255,255,255,.1),transparent) 35% 88%/52% 22% no-repeat;animation:chnu 36s ease-in-out infinite alternate;pointer-events:none}
+@keyframes chnu{to{transform:translateX(16%)}}.ch-n .ch-c:after{opacity:.35}.ch-x .ch-c:after{content:"Chargement…";left:0;right:0;top:calc(40% + 14px);bottom:auto;background:none;animation:none;text-align:center;font-size:14px;color:#536070}.ch-x.ch-ko .ch-c:after{display:none}
+.ch-b{background-color:rgba(255,255,255,.2);border-radius:8px}
+.ch-b,.ch-k b{background-image:linear-gradient(100deg,transparent 40%,rgba(255,255,255,.22) 50%,transparent 60%);background-size:200vw 100%;background-attachment:fixed;animation:chmv 1.8s linear infinite}
+@keyframes chmv{from{background-position:100vw 0}to{background-position:-100vw 0}}
+.ch-1{width:118px;height:26px}
+.ch-tt{display:flex;align-items:center;gap:16px;margin-top:22px}
+.ch-2{width:96px;height:68px;border-radius:12px}.ch-3{width:46px;height:46px;border-radius:50%}.ch-4{width:104px;height:16px;margin-top:10px}
+.ch-p{margin-top:26px}.ch-p i{height:23px;margin-bottom:9px}.ch-p i:nth-child(1){width:92%}.ch-p i:nth-child(2){width:78%}.ch-p i:nth-child(3){width:50%}
+.ch-d{display:flex;gap:22px;margin-top:22px}.ch-d i{width:84px;height:12px}
+.ch-o{padding:14px 14px 80px}
+.ch-gb{display:none;height:79px;border-radius:12px;background:#EEF4FF;margin-bottom:14px}.ch-g .ch-gb{display:block}
+.ch-k{background:#fff;border:1px solid #E9E4DA;border-radius:14px;padding:16px 14px;overflow:hidden}
+.ch-k b{background-color:#EDEAE4;border-radius:6px}
+.ch-k>b:nth-child(1){width:150px;height:20px}.ch-k>b:nth-child(2){width:210px;height:11px;margin-top:12px}
+.ch-hs{display:flex;gap:16px;margin-top:22px}.ch-hs span{flex:none;width:30px}.ch-hs b{height:11px;width:28px;margin:0 auto}.ch-hs b+b{width:28px;height:28px;border-radius:50%;margin-top:14px}.ch-hs b+b+b{width:30px;height:16px;border-radius:6px}
+.ch-z{display:none}
+.ch-nm{position:fixed;left:0;right:0;bottom:0;height:58px;display:flex;background:#fff;border-top:1px solid #DFE5EA}.ch-nm span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}.ch-nm b{width:22px;height:20px;border-radius:6px;background:#E8ECF0}.ch-nm b+b{width:44px;height:8px;border-radius:4px}
+.ch-lt{z-index:1;position:absolute;left:14px;bottom:20px;margin:0;font-size:14px;opacity:0;animation:chap .5s 7s forwards}@keyframes chap{to{opacity:.9}}
+.ch-e{z-index:2;display:none;position:absolute;inset:60px 14px 0;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding-bottom:30px}
+.ch-e strong{font:700 23px/1.2 Fraunces,Georgia,serif;max-width:20em;text-wrap:balance}.ch-e p{margin:8px 0 20px;opacity:.9;max-width:26em}
+.ch-e button{font:600 16px Geist,system-ui,sans-serif;color:#0C1522;background:#fff;border:0;border-radius:999px;min-height:46px;padding:0 26px;cursor:pointer;box-shadow:0 4px 18px rgba(8,18,40,.25)}
+.ch-e button:focus-visible{outline:3px solid #FFC85A;outline-offset:3px}
+.ch-ko .ch-e{display:flex}.ch-ko .ch-in,.ch-ko .ch-lt{visibility:hidden}.ch-ko .ch-k b{animation:none}.ch-ko .ch-o{opacity:.5}
+/* carte d'accueil « Où veux-tu la météo ? » à venir : le ciel seul, sans squelette de prévisions */
+.ch-a .ch-in,.ch-a .ch-o{visibility:hidden}.ch-a .ch-c{height:calc(100vh - 58px);border-radius:0 0 22px 22px}.ch-j.ch-a .ch-c{background:linear-gradient(#2B5DB2,#6893D3 62%,#B7CEEB)}
+.ch-v{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* autres pages que l'accueil : bandeau blanc et soleil qui se lève au centre */
+.ch-x #ch{background:#fff;color:#0C1522}.ch-x .ch-c{height:calc(100vh - 60px);border-radius:0;background:none;overflow:visible}
+.ch-x .ch-h{position:relative;color:#0C1522}.ch-x .ch-h .l{stroke:#0B5CF0}.ch-x .ch-r svg{stroke:#0C1522}.ch-x .ch-q{border-color:#DFE5EA;background:#fff}.ch-x .ch-nv i{background:#EEF1F4}
+.ch-x .ch-in,.ch-x .ch-o{display:none}.ch-x .ch-c:before{content:"";position:absolute;left:50%;top:40%;width:120px;height:3px;margin-left:-60px;border-radius:2px;background:linear-gradient(90deg,transparent,#F5A400,transparent) 0 0/50% 100% no-repeat,#EEF1F4;animation:chbr 1.2s linear infinite}
+@keyframes chbr{from{background-position:-60px 0,0 0}to{background-position:120px 0,0 0}}
+.ch-x .ch-e{inset:0}.ch-x .ch-e button{background:#0B5CF0;color:#fff}.ch-x.ch-ko .ch-c:before{display:none}.ch-x .ch-lt{left:0;right:0;bottom:auto;top:calc(40% + 40px);text-align:center;color:#536070}
+@media(min-width:901px){
+.ch-c{height:670px;border-radius:0 0 28px 28px}
+.ch-h{height:72px;padding:0 28px;font-size:26px;gap:9px}
+.ch-r{display:none}.ch-nv{display:flex;gap:36px;margin-left:30px}.ch-nv i{width:72px;height:14px;border-radius:7px;background:rgba(255,255,255,.22)}
+.ch-q{display:block;margin-left:auto;width:290px;height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12)}
+.ch-in,.ch-o{max-width:1320px;margin:0 auto;box-sizing:border-box}
+.ch-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:44px;padding:100px 0 0}
+.ch-1{width:150px;height:30px}.ch-tt{margin-top:20px;gap:22px}.ch-2{width:140px;height:100px;border-radius:16px}.ch-3{width:64px;height:64px}.ch-4{width:120px;height:20px}
+.ch-p{margin-top:30px}.ch-p i{height:38px;margin-bottom:12px}.ch-p i:nth-child(1){width:96%}.ch-p i:nth-child(2){width:84%}.ch-p i:nth-child(3){width:64%}
+.ch-d{margin-top:26px;gap:40px}.ch-d i{width:100px;height:14px}
+.ch-z{display:block;height:440px;border-radius:16px;background-color:rgba(8,18,40,.2)}
+.ch-o{padding:28px 0 40px;display:grid;grid-template-columns:minmax(0,1fr) 250px;column-gap:20px}
+.ch-gb{grid-column:1/-1;max-width:640px;height:64px;margin:-6px 0 28px}
+.ch-k{padding:18px 14px 16px}.ch-hs{gap:21px}
+.ch-t3{display:flex;flex-direction:column;gap:8px}.ch-t3 .ch-k{flex:1;padding:12px 14px}.ch-t3 b{width:60%;height:12px}.ch-t3 b+b{width:80%;height:18px;margin-top:8px}
+.ch-nm{display:none}
+.ch-lt{left:28px;bottom:24px}.ch-e{inset:72px 28px 0}.ch-e strong{font-size:30px}
+
+.ch-a .ch-c{height:680px;border-radius:0 0 28px 28px}}
+@media(min-width:901px) and (max-width:1380px){.ch-in,.ch-o{padding-left:28px;padding-right:28px}}
+@media(max-width:900px){.ch-t3{display:none}}
+@media(prefers-reduced-motion:reduce){#ch *,#ch *:before{animation:none!important}#ch .ch-lt{animation:chap 0s 7s forwards!important}}
+</style>
+</head>
+<body><div id="app"><div id="ch" role="status" aria-busy="true"><div class="ch-c"><div class="ch-h"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><clipPath id="ch-cp"><rect width="26" height="14"/></clipPath><path class="ch-s" clip-path="url(#ch-cp)" d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path class="l" d="M1 15.5h24M4 19.5h18M9 23.5h8" stroke-width="2.4"/></svg>embellie<span class="ch-nv"><i></i><i></i><i></i><i></i></span><i class="ch-q"></i><span class="ch-r"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg><svg width="24" height="24" viewBox="0 0 24 24" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></span></div>
+<div class="ch-in" aria-hidden="true"><div><i class="ch-b ch-1"></i><div class="ch-tt"><i class="ch-b ch-2"></i><div><i class="ch-b ch-3"></i><i class="ch-b ch-4"></i></div></div><div class="ch-p"><i class="ch-b"></i><i class="ch-b"></i><i class="ch-b"></i></div><div class="ch-d"><i class="ch-b"></i><i class="ch-b"></i><i class="ch-b"></i></div></div><i class="ch-b ch-z"></i></div>
+<p class="ch-lt">Connexion lente, encore un instant…</p><div class="ch-e" role="alert"><strong id="ch-et">Les prévisions ne se chargent pas</strong><p>La connexion a peut-être coupé. Réessaie dans un instant.</p><button type="button" onclick="location.reload()">Réessayer</button></div></div>
+<div class="ch-o" aria-hidden="true"><i class="ch-gb"></i><div class="ch-k"><b></b><b></b><div class="ch-hs"><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span><span><b></b><b></b><b></b></span></div></div><div class="ch-t3"><div class="ch-k"><b></b><b></b></div><div class="ch-k"><b></b><b></b></div><div class="ch-k"><b></b><b></b></div></div></div>
+<div class="ch-nm" aria-hidden="true"><span><b></b><b></b></span><span><b></b><b></b></span><span><b></b><b></b></span><span><b></b><b></b></span><span><b></b><b></b></span></div><span class="ch-v">Embellie se charge…</span></div></div>
+<!-- scripts lus dès maintenant (avant les feuilles de style, qui retiendraient ce script) ; exécutés une fois la page et site.css prêts -->
+<script data-src="preact.js"></script><script data-src="relief.js"></script><script data-src="carte.js"></script><script data-src="fluide.js"></script><script data-src="data.js"></script><script data-src="ciel.js"></script><script data-src="neigesol.js"></script><script data-src="app.js"></script><script data-src="apercu.js"></script><script>EMB_SCRIPTS()</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,700&family=Poppins:wght@600&family=Outfit:wght@600;700&display=swap"><link rel="stylesheet" href="site.css" crossorigin="anonymous">
+<script>if ('serviceWorker' in navigator && window.top === window) navigator.serviceWorker.register(window.ALR_SW || 'sw.js', window.ALR_SW ? { scope: location.origin + '/' } : undefined).catch(() => {});</script></body></html>

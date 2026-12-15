@@ -1,0 +1,575 @@
+"""Autres modèles, pour mélanger les prévisions aux points (villes, communes, sommets).
+- ARPEGE 0,1° (Météo-France, Licence Ouverte 2.0) : horaire jusqu'à 96 h
+- GFS 0,5° (NOAA, domaine public) : toutes les 3 h jusqu'à 240 h
+- GEFS 0,5° moyenne et dispersion (NOAA, domaine public) : toutes les 6 h, pour les tendances jusqu'à 14 jours
+- relief de chaque modèle, pour ramener les températures à la même altitude (celle d'AROME)
+Chaque source est facultative : en cas d'échec elle renvoie None et le mélange se fait sans elle."""
+import datetime as dt, io, json, os, re, time, numpy as np, requests, eccodes as ec
+from concurrent.futures import ThreadPoolExecutor
+from scipy.ndimage import map_coordinates
+import collecte as C
+
+UTC = dt.timezone.utc
+NEB_AROME = NEB_MIX = JN_IFS = JN_MIX = JN_T = REF = FOUR = None   # REF : indice du point de référence (Grenoble) pour le journal   # nuages aux points avant / après mélange (repris par la page montagne)
+def heure(s): return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+def iso(d): return d.strftime('%Y-%m-%dT%H:00:00Z')
+def pct(v):   # nébulosité en % (certaines sources la donnent de 0 à 1)
+    v = np.asarray(v, 'f4'); return np.clip(v * 100 if np.nanmax(v) <= 1.01 else v, 0, 100)
+def wmed(V, W):
+    """Médiane pondérée, point par point. V : modèles x points (NaN = pas de valeur), W : poids des modèles.
+    Contrairement à une moyenne, elle ne fabrique pas un ciel « moyen » : elle retient l'avis de la majorité (pondérée) des modèles.
+    Égalité parfaite (moitié contre moitié) : moyenne des deux avis du milieu."""
+    V = np.asarray(V, 'f4'); W = np.where(np.isfinite(V), np.asarray(W, 'f4')[:, None], 0); o = np.argsort(np.where(np.isfinite(V), V, np.inf), axis=0)
+    Vs, Ws = np.take_along_axis(V, o, 0), np.take_along_axis(W, o, 0); c = np.cumsum(Ws, 0); half = c[-1] / 2
+    i = np.argmax(c >= half - 1e-6, axis=0); j = np.minimum(i + 1, len(V) - 1); a = Vs[i, np.arange(V.shape[1])]; b = Vs[j, np.arange(V.shape[1])]
+    egal = (np.abs(c[i, np.arange(V.shape[1])] - half) < 1e-6) & np.isfinite(b)
+    return np.where(c[-1] > 0, np.where(egal, (a + b) / 2, a), np.nan)
+def avis(V, W, seuil=50, bas=.3, haut=.6):
+    """Nébulosité retenue d'après les modèles. p = part (pondérée) des modèles qui voient des nuages (>= seuil %).
+    Avis net (p < 0,3 ou p >= 0,6) : médiane pondérée, on suit le camp majoritaire. Avis partagé (entre les deux) : on ne tranche pas,
+    on prend le milieu entre les deux camps (ex. 0 % et 85 % -> 42 %), soit des éclaircies : le risque de nuages est affiché."""
+    V = np.asarray(V, 'f4'); W = np.asarray(W, 'f4'); ok = np.isfinite(V); Wm = np.where(ok, W[:, None], 0); vu = ok & (V >= seuil)
+    p = (Wm * vu).sum(0) / np.maximum(Wm.sum(0), 1e-6); med = wmed(V, W)
+    nu, cl_ = wmed(np.where(vu, V, np.nan), W), wmed(np.where(ok & ~vu, V, np.nan), W)
+    return np.where((p >= bas) & (p < haut) & np.isfinite(nu) & np.isfinite(cl_), (nu + cl_) / 2, med)
+def mondial(v, la, lo, pas):   # grille mondiale régulière, latitude 90 -> -90, longitude 0 -> 360
+    return map_coordinates(np.nan_to_num(v), [(90 - la) / pas, (lo % 360) / pas], order=1, mode='grid-wrap')
+
+# ---------------- AROME : relief du modèle
+def relief_arome(run, la, lo):
+    o = C.lire(C.telecharge(C.chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'})
+    return C.en(next(iter(o.values())), la, lo)
+
+# ---------------- ARPEGE 0,1°
+GA = ['000H012H', '013H024H', '025H036H', '037H048H', '049H060H', '061H072H', '073H084H', '085H096H']
+def arpege(la, lo):
+    t0 = time.time(); now = dt.datetime.now(UTC)
+    for i in range(1, 6):
+        d = now - dt.timedelta(hours=6 * i - 2); z = d.hour // 6 * 6; run = f'{d:%Y-%m-%d}T{z:02d}:00:00Z'
+        if C.existe(f'{run}/arpege/01/SP1/arpege__01__SP1__{GA[3]}__{run}.grib2'): break
+    else: print('ARPEGE : aucun run', flush=True); return None
+    R0 = heure(run); out = {k: {} for k in ('t', 'tp', 'sn', 'g', 'w', 'cl', 'cm', 'ch')}; NEB = {'lcc': 'cl', 'mcc': 'cm', 'hcc': 'ch'}; sp2 = False
+    for gr in GA:
+        p = f'{run}/arpege/01/SP1/arpege__01__SP1__{gr}__{run}.grib2'
+        if not C.existe(p): break
+        f = C.telecharge(p); o = C.lire(f, {'2t': 't', 'tp': 'tp', 'tsnowp': 'sn', 'max_i10fg': 'g', '10si': 'w', **NEB})
+        for (k, h), v in o.items(): out[k][h] = C.en(v, la, lo)
+        try: os.remove(f)
+        except Exception: pass
+        if gr == GA[0] and not out['cl']: sp2 = True   # nuages absents de SP1 : on les prend dans SP2
+        if sp2:
+            try:
+                f = C.telecharge(f'{run}/arpege/01/SP2/arpege__01__SP2__{gr}__{run}.grib2')
+                for (k, h), v in C.lire(f, NEB).items(): out[k][h] = C.en(v, la, lo)
+                os.remove(f)
+            except Exception as e: print('ARPEGE nuages', gr, 'indisponibles', repr(e)[:100], flush=True)
+    try:
+        o = C.lire(C.telecharge(f'{run}/arpege/01/SP2/arpege__01__SP2__000H012H__{run}.grib2'), {'h': 'oro'}); oro = C.en(next(iter(o.values())), la, lo)
+    except Exception as e: print('ARPEGE relief indisponible', repr(e)[:100], flush=True); oro = None
+    H = sorted(out['t']); print('ARPEGE', run, 'jusqu’à', H[-1] if H else 0, 'h en', round(time.time() - t0), 's', flush=True)
+    neb = {k: {h: pct(v) for h, v in out[k].items()} for k in ('cl', 'cm', 'ch')}; print('ARPEGE nuages :', len(neb['cl']), 'heures', '(SP2)' if sp2 else '', flush=True)
+    return dict(run=R0, oro=oro, h=H, t={h: out['t'][h] - 273.15 for h in H}, tp={h: out['tp'].get(h, 0) for h in H}, sn={h: out['sn'].get(h, 0) for h in H},
+                g={h: out['g'].get(h, np.nan) * 3.6 for h in H}, w={h: out['w'].get(h, np.nan) * 3.6 for h in H}, **neb)
+
+# ---------------- NOAA : GFS et GEFS par morceaux (index .idx + requêtes partielles)
+def morceaux(url, voulu):
+    """voulu : {nom: fonction(ligne idx) -> bool}. Renvoie {nom: champ 2D}."""
+    for essai in range(4):
+        try:
+            L = requests.get(url + '.idx', timeout=60).text.splitlines(); off = [int(l.split(':')[1]) for l in L]; o = {}
+            for nom, f in voulu.items():
+                i = next((i for i, l in enumerate(L) if f(l)), None)
+                if i is None: continue
+                a, b = off[i], (off[i + 1] - 1 if i + 1 < len(off) else '')
+                q = requests.get(url, headers={'Range': f'bytes={a}-{b}'}, timeout=90); assert q.status_code == 206
+                g = ec.codes_new_from_message(q.content); nj, ni = ec.codes_get(g, 'Nj'), ec.codes_get(g, 'Ni'); o[nom] = ec.codes_get_values(g).reshape(nj, ni); ec.codes_release(g)
+                m = re.search(r'(\d+)-(\d+) hour acc', L[i]); o['_' + nom] = (int(m.group(1)), int(m.group(2))) if m else None
+            return o
+        except Exception as e: err = e; time.sleep(4 * (essai + 1))
+    raise RuntimeError(f'{url} {err!r}'[:200])
+
+def gfs(la, lo, fin=384):
+    t0 = time.time(); now = dt.datetime.now(UTC); B = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com'
+    for i in range(6):
+        d = now - dt.timedelta(hours=6 * i + 4); z = d.hour // 6 * 6; u = lambda s: f'{B}/gfs.{d:%Y%m%d}/{z:02d}/atmos/gfs.t{z:02d}z.pgrb2.0p50.f{s:03d}'
+        if requests.head(u(fin) + '.idx', timeout=30).status_code == 200: break
+    else: print('GFS : aucun run', flush=True); return None
+    V = {'t': lambda l: ':TMP:2 m above ground:' in l and 'fcst' in l, 'p': lambda l: ':APCP:surface:' in l and 'hour acc' in l, 'g': lambda l: ':GUST:surface:' in l,
+         'u': lambda l: ':UGRD:10 m above ground:' in l, 'v': lambda l: ':VGRD:10 m above ground:' in l, 'c': lambda l: ':TCDC:entire atmosphere:' in l,
+         'cl': lambda l: ':LCDC:low cloud layer:' in l, 'cm': lambda l: ':MCDC:middle cloud layer:' in l, 'ch': lambda l: ':HCDC:high cloud layer:' in l,
+         'hz': lambda l: ':HGT:highest tropospheric freezing level:' in l}   # iso 0 de GFS (m, au-dessus de la mer) : même définition que le nôtre ; facultatif
+    pas = list(range(3, 241, 3)) + list(range(243 if requests.head(u(243) + '.idx', timeout=30).status_code == 200 else 252, fin + 1, 3 if requests.head(u(243) + '.idx', timeout=30).status_code == 200 else 12))
+    print('GFS : pas de', pas[-1] - pas[-2], 'h après 10 jours', flush=True)
+    def un(s):
+        o = morceaux(u(s), {**V, **({'z': lambda l: ':HGT:surface:' in l} if s == 3 else {})})
+        return s, {k: (mondial(v, la, lo, .5) if not k.startswith('_') else v) for k, v in o.items()}
+    with ThreadPoolExecutor(8) as ex: R = dict(ex.map(un, pas))
+    cum = {0: np.zeros(len(la))}
+    for s in pas:   # chaque fichier donne un cumul sur [a, b] : cumul(b) = cumul(a) + ce cumul
+        a = (R[s].get('_p') or (s - 3, s))[0]; cum[s] = cum.get(a, cum[max(k for k in cum if k <= a)]) + np.clip(R[s].get('p', 0), 0, None)
+    R0 = dt.datetime(d.year, d.month, d.day, z, tzinfo=UTC); print('GFS', iso(R0), 'jusqu’à', fin, 'h en', round(time.time() - t0), 's', flush=True)
+    return dict(run=R0, oro=R[3].get('z'), h=pas, t={s: R[s]['t'] - 273.15 for s in pas}, tp={s: cum[s] for s in pas}, g={s: R[s].get('g', np.nan) * 3.6 for s in pas},
+                w={s: np.hypot(R[s]['u'], R[s]['v']) * 3.6 for s in pas}, c={s: R[s].get('c', np.nan) for s in pas}, z0={s: R[s]['hz'] for s in pas if 'hz' in R[s]},
+                **{k: {s: pct(R[s][k]) for s in pas if k in R[s]} for k in ('cl', 'cm', 'ch')})
+
+def gefs(la, lo, de=210, fin=384):
+    """Run de contrôle de l'ensemble GEFS (une vraie prévision, pas lissée) et dispersion de l'ensemble (pour la confiance)."""
+    t0 = time.time(); now = dt.datetime.now(UTC); B = 'https://noaa-gefs-pds.s3.amazonaws.com'
+    for i in range(6):
+        d = now - dt.timedelta(hours=6 * i + 6); z = d.hour // 6 * 6; u = lambda k, s: f'{B}/gefs.{d:%Y%m%d}/{z:02d}/atmos/pgrb2ap5/{k}.t{z:02d}z.pgrb2a.0p50.f{s:03d}'
+        if requests.head(u('gec00', fin) + '.idx', timeout=30).status_code == 200: break
+    else: print('GEFS : aucun run', flush=True); return None
+    pas = list(range(de, fin + 1, 6)); V = {'t': lambda l: ':TMP:2 m above ground:' in l, 'p': lambda l: ':APCP:surface:' in l}
+    def un(s):
+        c = morceaux(u('gec00', s), V); sp = morceaux(u('gespr', s), {'t': V['t']})
+        return s, dict(t=mondial(c['t'], la, lo, .5), p=mondial(c['p'], la, lo, .5) if 'p' in c else np.zeros(len(la)), ts=mondial(sp['t'], la, lo, .5) if 't' in sp else np.full(len(la), np.nan))
+    with ThreadPoolExecutor(8) as ex: R = dict(ex.map(un, pas))
+    R0 = dt.datetime(d.year, d.month, d.day, z, tzinfo=UTC); print('GEFS contrôle', iso(R0), de, '->', fin, 'h en', round(time.time() - t0), 's', flush=True)
+    return dict(run=R0, h=pas, t={s: R[s]['t'] - 273.15 for s in pas}, ts={s: R[s]['ts'] for s in pas}, p={s: R[s]['p'] for s in pas})
+
+def gefs_dispersion(la, lo, de=6, fin=204):
+    """Dispersion de l'ensemble GEFS (écart type de la température à 2 m entre ses 31 membres), pour les fourchettes des premiers jours."""
+    t0 = time.time(); now = dt.datetime.now(UTC); B = 'https://noaa-gefs-pds.s3.amazonaws.com'
+    for i in range(6):
+        d = now - dt.timedelta(hours=6 * i + 6); z = d.hour // 6 * 6; u = lambda k, s: f'{B}/gefs.{d:%Y%m%d}/{z:02d}/atmos/pgrb2ap5/{k}.t{z:02d}z.pgrb2a.0p50.f{s:03d}'
+        if requests.head(u('gespr', fin) + '.idx', timeout=30).status_code == 200: break
+    else: print('GEFS dispersion : aucun run', flush=True); return None
+    pas = list(range(de, fin + 1, 6))
+    def un(s):
+        sp = morceaux(u('gespr', s), {'t': lambda l: ':TMP:2 m above ground:' in l}); return s, (mondial(sp['t'], la, lo, .5) if 't' in sp else None)
+    with ThreadPoolExecutor(8) as ex: R = {s: v for s, v in ex.map(un, pas) if v is not None}
+    R0 = dt.datetime(d.year, d.month, d.day, z, tzinfo=UTC); print('GEFS dispersion', iso(R0), de, '->', fin, 'h :', len(R), 'pas en', round(time.time() - t0), 's', flush=True)
+    return dict(run=R0, T=[R0 + dt.timedelta(hours=s) for s in sorted(R)], ts=[R[s] for s in sorted(R)]) if R else None
+
+# ---------------- ICON-EU (DWD, CC BY 4.0) : nouvelle arborescence v1, grille native (icosaèdre) -> point le plus proche
+DW = 'https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p'
+def icon_eu(la, lo):
+    t0 = time.time(); now = dt.datetime.now(UTC); from scipy.spatial import cKDTree
+    for i in range(1, 6):
+        d = now - dt.timedelta(hours=6 * i - 2); z = d.hour // 6 * 6; run = f'{d:%Y-%m-%d}T{z:02d}:00'
+        if requests.head(f'{DW}/T_2M/r/{run}/s/PT120H00M.grib2', timeout=30).status_code == 200: break
+    else: print('ICON-EU : aucun run', flush=True); return None
+    def champ(p, h):
+        for essai in range(4):
+            try:
+                q = requests.get(f'{DW}/{p}/r/{run}/s/PT{h:03d}H00M.grib2', timeout=90); q.raise_for_status(); g = ec.codes_new_from_message(q.content)
+                v = ec.codes_get_values(g).astype('f4'); typ = ec.codes_get(g, 'gridType'); ec.codes_release(g); return v, typ
+            except Exception as e: err = e; time.sleep(3 * (essai + 1))
+        raise RuntimeError(f'ICON-EU {p} {h} {err!r}'[:160])
+    v, typ = champ('T_2M', 0)
+    if typ == 'unstructured_grid':
+        cla, _ = champ('CLAT', 0); clo, _ = champ('CLON', 0); cl = np.radians(cla)
+        X = lambda a, o: np.c_[np.cos(np.radians(a)) * np.cos(np.radians(o)), np.cos(np.radians(a)) * np.sin(np.radians(o)), np.sin(np.radians(a))]
+        _, idx = cKDTree(X(cla, clo)).query(X(la, lo)); pt = lambda v: v[idx]
+    else: raise RuntimeError('ICON-EU grille ' + typ)
+    pas = list(range(1, 79)) + list(range(81, 121, 3))
+    if os.environ.get('HEURES'): pas = [h for h in pas if h <= int(os.environ['HEURES']) + 6]   # mode rapide
+    def un(h): return h, {k: pt(champ(p, h)[0]) for k, p in (('t', 'T_2M'), ('tp', 'TOT_PREC'), ('g', 'VMAX_10M'), ('u', 'U_10M'), ('v', 'V_10M'))}
+    with ThreadPoolExecutor(10) as ex: R = dict(ex.map(un, pas))
+    neb = {'cl': {}, 'cm': {}, 'ch': {}}
+    try:
+        hn = [h for h in pas if h <= 72]
+        def nb(h): return h, {k: pct(pt(champ(p, h)[0])) for k, p in (('cl', 'CLCL'), ('cm', 'CLCM'), ('ch', 'CLCH'))}
+        with ThreadPoolExecutor(10) as ex:
+            for h, d in ex.map(nb, hn):
+                for k in d: neb[k][h] = d[k]
+        print('ICON-EU nuages :', len(neb['cl']), 'heures', flush=True)
+    except Exception as e: print('ICON-EU nuages indisponibles :', repr(e)[:150], flush=True); neb = {}
+    try: oro = pt(champ('HSURF', 0)[0])
+    except Exception: oro = None
+    z0 = {}   # iso 0 d'ICON-EU (HZEROCL, m au-dessus de la mer, cherché depuis le haut : même définition que le nôtre) ; facultatif ; « pas de 0 °C » -> NaN
+    if os.environ.get('ISO0_MELANGE', '1') != '0':
+        try:
+            def hz(h): v = pt(champ('HZEROCL', h)[0]).astype('f4'); return h, np.where((v > -500) & (v < 9000), v, np.nan)
+            with ThreadPoolExecutor(10) as ex: z0 = dict(ex.map(hz, [h for h in pas if h >= 24]))
+            print('ICON-EU iso 0 :', len(z0), 'échéances', flush=True)
+        except Exception as e: print('ICON-EU iso 0 indisponible :', repr(e)[:150], flush=True); z0 = {}
+    R0 = dt.datetime.fromisoformat(run + ':00+00:00'); print('ICON-EU', run, 'jusqu’à 120 h en', round(time.time() - t0), 's', flush=True)
+    return dict(run=R0, oro=oro, h=pas, t={h: R[h]['t'] - 273.15 for h in pas}, tp={h: R[h]['tp'] for h in pas}, g={h: R[h]['g'] * 3.6 for h in pas}, w={h: np.hypot(R[h]['u'], R[h]['v']) * 3.6 for h in pas}, z0=z0, **neb)
+
+def relief_ifs(run_ifs, la, lo):
+    d = heure(run_ifs); B = 'https://data.ecmwf.int/forecasts'; u = f'{B}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d%H}0000-0h-oper-fc'
+    for l in requests.get(u + '.index', timeout=60).text.splitlines():
+        e = json.loads(l)
+        if e['param'] == 'z' and e['levtype'] == 'sfc':
+            q = requests.get(u + '.grib2', headers={'Range': f"bytes={e['_offset']}-{e['_offset'] + e['_length'] - 1}"}, timeout=60)
+            g = ec.codes_new_from_message(q.content); v = ec.codes_get_values(g).reshape(721, 1440) / 9.80665; ec.codes_release(g)
+            return map_coordinates(v, [(90 - la) / .25, ((lo + 180) % 360) / .25], order=1, mode='grid-wrap')
+
+# ---------------- le mélange
+ZA = None
+GR = .0065   # baisse de température avec l'altitude, °C par mètre (standard : secours, et pour passer d'un modèle à l'autre)
+def gr(S, h, ix):
+    """Gradient vertical local d'AROME (même convention que GR) à l'heure h (indice) pour les points ix ; GR à défaut."""
+    G = S.get('gam') or []
+    return -np.asarray(G[h], 'f8')[ix] if h < len(G) else GR
+# poids de départ (étude sur 61 jours, 100 stations : ARPEGE trop froid d'environ 0,5 °C, AROME le meilleur jusqu'à 24 h, ICON ensuite) ; le vent garde les anciens poids
+POIDS_FIXES = dict(h_t=dict(aro=.65, arp=.1, icon=.25), h_t2=dict(aro=.5, arp=.1, icon=.4), h_w=dict(aro=.5, arp=.25, icon=.25), j_t=dict(ifs=.3, arp=.15, icon=.4, gfs=.15))
+_POIDS = {}
+def poids_appris(partie, param, ech, zA, defaut, f=None):
+    """Poids des modèles appris sur les archives par outils/poids.py (biais/poids.json), pour une partie ('horaire' : échéance comptée depuis le run AROME ;
+    'jours' : depuis le run IFS), un paramètre et une échéance (h). Renvoie {modèle: poids}, un nombre ou un tableau par point
+    (poids propres à une zone d'altitude, d'après le relief AROME zA, quand ils ont été appris). Sans fichier, ou échéance non apprise : les poids fixes 'defaut'."""
+    f = f or os.environ.get('POIDS_MODELES', 'biais/poids.json')
+    if f not in _POIDS:
+        try: _POIDS[f] = json.load(open(f)) if os.path.exists(f) else None
+        except Exception as e: print('poids des modèles illisibles :', repr(e)[:120], flush=True); _POIDS[f] = None
+    P = _POIDS[f]; q = ((P or {}).get(partie) or {}).get(param)
+    if not q or sorted(q.get('modeles', [])) != sorted(defaut): return dict(defaut)
+    k = next((j for j, (a, b) in enumerate(q['echeances']) if a < ech <= b), None)
+    if k is None: return dict(defaut)
+    par = {z: v[k] for z, v in q['poids'].items() if v[k] is not None}   # zone -> poids (même ordre que q['modeles']) ; None : pas appris
+    if 'tous' not in par: return dict(defaut)
+    w = {m: float(par['tous'][j]) for j, m in enumerate(q['modeles'])}
+    Z = P.get('zones') or {}; lim, noms = Z.get('limites') or [], Z.get('noms') or []
+    if zA is not None and lim and len(noms) == len(lim) + 1 and any(n in par for n in noms):
+        iz = np.digitize(np.nan_to_num(np.asarray(zA, 'f4')), lim)
+        for j, m in enumerate(q['modeles']): w[m] = np.choose(iz, [par[n][j] if n in par else w[m] for n in noms]).astype('f4')
+    return {m: w[m] for m in defaut}
+def stations_archive(ob, n=200):
+    """Stations dont on archive les prévisions de chaque modèle (en plus des villes) : une par case de ~35 km, réseau principal d'abord, au plus n."""
+    if not ob or 'id' not in ob: return np.zeros(0, int)
+    o = sorted(range(len(ob['id'])), key=lambda k: (ob.get('pack', [''] * len(ob['id']))[k] != 'RADOME', ob['id'][k])); cases, choix = set(), []
+    for k in o:
+        c = (round(ob['la'][k] / .32), round(ob['lo'][k] / .45))
+        if c not in cases: cases.add(c); choix.append(k)
+    return np.array(sorted(choix[:n]), int)
+def poids_stations(sla, slo, sz, la, lo, zA, rayon=25):
+    """Matrice creuse points x stations : stations à moins de 25 km et d'altitude proche, poids rétrécis (peu de stations -> correction réduite)."""
+    from scipy.spatial import cKDTree; from scipy.sparse import csr_matrix
+    X = lambda a, o: np.c_[np.radians(a) * 6371, np.radians(o) * 6371 * np.cos(np.radians(46.5))]
+    sx = X(sla, slo); P = X(la, lo); L = cKDTree(sx).query_ball_point(P, rayon); I, J, V = [], [], []
+    for p, vs in enumerate(L):
+        if not vs: continue
+        vs = np.array(vs); w = np.exp(-np.hypot(*(sx[vs] - P[p]).T) / 10) * np.exp(-np.abs(sz[vs] - zA[p]) / 150); w = w / (w.sum() + .3)
+        I += [p] * len(vs); J += list(vs); V += list(w)
+    return csr_matrix((V, (I, J)), shape=(len(la), len(sla)))
+
+def debiaise(S, TS, jours, zA, la, lo, f='biais/biais.json'):
+    """Retire l'erreur habituelle du mélange (apprise station par station sur les semaines passées), selon le délai et l'heure."""
+    if not os.path.exists(f): return
+    b = json.load(open(f)); st = np.array(b['stations'], 'f8'); B = np.array(b['biais'], 'f4')   # stations x délai (1..5 j) x tranche de 3 h
+    if len(st) < 20: return
+    W = poids_stations(st[:, 0], st[:, 1], st[:, 2], la, lo, zA); m = [0]
+    for i, T in enumerate(TS if S else []):
+        R0 = TS[0] - dt.timedelta(hours=1)
+        d = min(5, max(1, int((T - R0).total_seconds() // 86400) + 1)); c = W @ B[:, d - 1, T.hour // 3]; S['t'][i] = S['t'][i] + c; m.append(np.abs(c).mean())
+    if jours:
+        RI = heure(jours['run']); T2 = np.array(jours['t'], 'f4')
+        for j, s in enumerate(jours['pas']):
+            T = RI + dt.timedelta(hours=s); d = min(5, max(1, s // 24 + 1)); T2[:, j] += W @ B[:, d - 1, T.hour // 3]
+        jours['t'] = [[round(float(x), 1) for x in r] for r in T2]
+    print('biais corrigés', 'heures' if S else 'jours', ':', len(st), 'stations apprises le', b['fait'], '; correction moyenne', round(float(np.mean(m)), 2), '°C', flush=True)
+
+def recale(S, TS, ob, zA, la, lo):
+    """Recalage des premières heures sur la dernière mesure : écart mesure - prévision aux stations, étendu aux points voisins
+    (moins de 25 km, altitude proche), effacé progressivement en 6 h environ."""
+    from scipy.spatial import cKDTree
+    i0 = ob['i0']; n = len(ob['t']); idx = np.arange(i0, i0 + n); R0 = TS[0] - dt.timedelta(hours=1); e = np.full(n, np.nan); To = max(ob['T'])
+    for k in range(n):
+        h = int(round((ob['T'][k] - R0).total_seconds() / 3600)) - 1
+        if 0 <= h < len(TS) and (To - ob['T'][k]).total_seconds() <= 3 * 3600:
+            f = S['t'][h][idx[k]] + gr(S, h, idx[k]) * (zA[idx[k]] - ob['z'][k])   # prévision ramenée à l'altitude de la station (gradient local d'AROME)
+            if abs(zA[idx[k]] - ob['z'][k]) < 250: e[k] = ob['t'][k] - f
+    ok = np.isfinite(e) & (np.abs(e) < 8)
+    if ok.sum() < 20: print('recalage : trop peu de stations', int(ok.sum()), flush=True); return
+    X = lambda a, o: np.c_[np.radians(a) * 6371, np.radians(o) * 6371 * np.cos(np.radians(46.5))]
+    sx, se, sz = X(ob['la'][ok], ob['lo'][ok]), e[ok], ob['z'][ok]; arb = cKDTree(sx)
+    P = X(la, lo); L = arb.query_ball_point(P, 25); E = np.zeros(len(la))
+    for p, vs in enumerate(L):
+        if not vs: continue
+        vs = np.array(vs); d = np.hypot(*(sx[vs] - P[p]).T); w = np.exp(-d / 10) * np.exp(-np.abs(sz[vs] - zA[p]) / 150)
+        E[p] = (w * se[vs]).sum() / (w.sum() + .3)   # peu de stations proches ou lointaines : correction réduite
+    # contrôle honnête : chaque station corrigée sans elle-même (laisser-un-dehors)
+    loo = []
+    for k, x in enumerate(sx):
+        vs = [v for v in arb.query_ball_point(x, 25) if v != k]
+        if vs: vs = np.array(vs); d = np.hypot(*(sx[vs] - x).T); w = np.exp(-d / 10) * np.exp(-np.abs(sz[vs] - sz[k]) / 150); loo.append(abs(se[k] - (w * se[vs]).sum() / (w.sum() + .3)))
+    print('recalage :', int(ok.sum()), 'stations, écart moyen mesure-prévision', round(float(np.mean(np.abs(se))), 2), '°C ->', round(float(np.mean(loo)), 2), '°C après recalage (stations voisines seules)', flush=True)
+    for i, T in enumerate(TS):
+        dh = (T - To).total_seconds() / 3600; f = 1 if dh <= 0 else np.exp(-dh / 3)
+        if f < .03: break
+        S['t'][i] = S['t'][i] + f * E
+
+def fourchettes(FH, FJ, n, GS=None):
+    """Fourchettes par jour (heure de Paris) d'après l'écart entre modèles : AROME, ARPEGE, ICON-EU heure par heure, puis IFS, ARPEGE, ICON-EU, GFS.
+    Pour chaque modèle : écart constant retiré (relief, résolution, comme pour l'incertitude), puis max et min du jour et pluie du jour,
+    comparés au mélange retenu sur les mêmes heures. Renvoie {jours: [dates], v: points x jours x 8} :
+    [écart bas et haut de la max, écart bas et haut de la min (°C, autour de la valeur affichée), pluie du mélange, pluie basse et haute (mm), nombre de modèles].
+    Températures : la fourchette couvre aussi ± 1 écart type de l'ensemble GEFS (31 membres) quand il est là : au-delà de 4 jours il ne reste
+    que deux modèles déterministes (IFS et GFS), l'ensemble prend le relais."""
+    from zoneinfo import ZoneInfo
+    PZ = ZoneInfo('Europe/Paris'); E = []   # échantillons : (jour, modèle, temp. du modèle, temp. du mélange, pluie du modèle, pluie du mélange)
+    fin = FH['T'][-1] if FH else None
+    for F in (FH, FJ):
+        if not F: continue
+        for j, T in enumerate(F['T']):
+            if F is FJ and fin is not None and T <= fin: continue
+            dt_ = F['dt'] if np.isscalar(F['dt']) else int(F['dt'][j]); jour = (T - dt.timedelta(hours=dt_ / 2)).astimezone(PZ).date().isoformat(); jt = T.astimezone(PZ).date().isoformat()
+            tm, pm = np.asarray(F['tm'][j], 'f4'), np.asarray(F['pm'][j], 'f4')
+            for k in F['t']:
+                tk, pk = F['t'][k][j], F['p'][k][j] if F['p'].get(k) is not None else None
+                if tk is None: continue
+                E.append((jt, jour, k, np.asarray(tk, 'f4'), tm, None if pk is None else np.asarray(pk, 'f4'), pm))
+    if not E: return None
+    mods = sorted({e[2] for e in E}); off = {k: np.nanmean([e[3] - e[4] for e in E if e[2] == k], axis=0) for k in mods}
+    J = sorted({e[0] for e in E}); V = np.full((n, len(J), 8), np.nan, 'f4')
+    for d, jour in enumerate(J):
+        Ej = [e for e in E if e[0] == jour]; Ep = [e for e in E if e[1] == jour]
+        if not Ej: continue
+        nmix = max(sum(1 for e in Ej if e[2] == k) for k in mods)
+        dx, dn, pk_, pmx = [], [], [], None
+        for k in mods:
+            ek = [e for e in Ej if e[2] == k]
+            if len(ek) < .75 * nmix or len(ek) < 2: continue
+            tk = np.array([e[3] - off[k] for e in ek]); tm = np.array([e[4] for e in ek])
+            dx.append(np.nanmax(tk, 0) - np.nanmax(tm, 0)); dn.append(np.nanmin(tk, 0) - np.nanmin(tm, 0))
+            ep = [e for e in Ep if e[2] == k and e[5] is not None]
+            if len(ep) >= .9 * max(1, max(sum(1 for e in Ep if e[2] == q) for q in mods)):
+                pk_.append(np.nansum([e[5] for e in ep], 0))
+        if not dx: continue
+        dx, dn = np.array(dx), np.array(dn); nm = len(dx)
+        if GS:   # écart type de l'ensemble, le plus fort de la journée
+            sj = [x for T, x in zip(GS['T'], GS['ts']) if T.astimezone(PZ).date().isoformat() == jour]
+            if sj: sg = np.nanmax(np.array(sj), 0); dx = np.r_[dx, -sg[None], sg[None]]; dn = np.r_[dn, -sg[None], sg[None]]
+        V[:, d, 0] = np.minimum(0, np.nanmin(dx, 0)); V[:, d, 1] = np.maximum(0, np.nanmax(dx, 0))
+        V[:, d, 2] = np.minimum(0, np.nanmin(dn, 0)); V[:, d, 3] = np.maximum(0, np.nanmax(dn, 0)); V[:, d, 7] = nm
+        if pk_:
+            kr = max(mods, key=lambda q: sum(1 for e in Ep if e[2] == q)); pmx = np.nansum([e[6] for e in Ep if e[2] == kr], 0)
+            P_ = np.clip(np.array(pk_), 0, None); V[:, d, 4] = pmx; V[:, d, 5] = np.minimum(pmx, np.nanmin(P_, 0)); V[:, d, 6] = np.maximum(pmx, np.nanmax(P_, 0))
+    return dict(jours=J, v=V)
+
+def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None, info=None):
+    """Modifie S (horaire AROME) et jours (IFS) en place. Renvoie les tendances GEFS (ou None).
+    info : sources déjà lues aux points (collecte en parallèle : za, arp, icon, gfs, gefs, gsp, zi ; None = absente) ; sinon téléchargées ici."""
+    t0 = time.time(); R0 = heure(run); zA = None; info = {k: (info or {}).get(k) for k in ('za', 'arp', 'icon', 'gfs', 'gefs', 'gsp', 'zi')} if info is not None else {}
+    if os.environ.get('REJOUER'):   # test local : on reprend les modèles déjà téléchargés (instantané) au lieu de tout retélécharger
+        import pickle, gzip; info = pickle.load(gzip.open(os.environ['REJOUER']))['info']
+    for nom, f in ([] if info else  [('za', lambda: relief_arome(run, la, lo)), ('arp', lambda: arpege(la, lo)), ('icon', lambda: icon_eu(la, lo)), ('gfs', lambda: gfs(la, lo)), ('gefs', lambda: gefs(la, lo)), ('gsp', lambda: gefs_dispersion(la, lo)),
+                   ('zi', lambda: relief_ifs(jours['run'], la, lo) if jours else None)]):
+        try: info[nom] = f()
+        except Exception as e: print(nom, 'indisponible :', repr(e)[:160], flush=True); info[nom] = None
+    if os.environ.get('INSTANTANE'):
+        import pickle, gzip, copy; pickle.dump(dict(run=run, NH=NH, S=copy.deepcopy(S), jours=copy.deepcopy(jours), la=la, lo=lo, nA=nA, obs=obs, info=info), gzip.open(os.environ['INSTANTANE'], 'wb')); print('instantané :', os.environ['INSTANTANE'], round(os.path.getsize(os.environ['INSTANTANE']) / 1e6, 1), 'Mo', flush=True)
+    global ZA; ZA = info.get('za')   # relief AROME aux points, repris pour ramener chaque commune à l'altitude de son village
+    zA, A, I, G, E, zI = info['za'], info['arp'], info['icon'], info['gfs'], info['gefs'], info['zi']
+    if zA is None: return None
+    def vers(src, k, T, oro=None):   # valeur d'une source à l'instant T (heure entière UTC), ramenée à l'altitude AROME pour la température
+        if src is None: return None
+        h = int(round((T - src['run']).total_seconds() / 3600)); v = src[k].get(h)
+        if v is None: return None
+        return v + GR * (src['oro'] - zA) if (k == 't' and src.get('oro') is not None) else v
+    def cumul(src, T):
+        if src is None: return None
+        h = int(round((T - src['run']).total_seconds() / 3600)); return src['tp'].get(h) if h > 0 else (np.zeros(len(la)) if h == 0 else None)
+    # 1) heures AROME. Température et vent : moyenne (AROME 50 %, ARPEGE et ICON-EU 25 %).
+    #    Pluie : AROME décide de l'heure. Les autres ne font que confirmer (même averse à ±2 h près) et ajuster la quantité.
+    #    'pq' = part des modèles qui voient de la pluie dans la fenêtre de ±2 h (sert au « risque d'averse » et à la confiance).
+    nH = len(S['t']); TS = [R0 + dt.timedelta(hours=i + 1) for i in range(nH)]; NAN = np.full(len(la), np.nan)
+    T0 = [np.array(x, 'f4').copy() for x in S['t']]   # températures AROME d'origine (pour garder pluie et neige cohérentes)
+    AR = {}   # historique (premiers nA points : les villes) pour apprendre plus tard les erreurs de chaque modèle
+    # stations archivées en plus des villes (prévisions de chaque modèle au point de la station) : vérification sans appariement, zones d'altitude
+    SA = (obs['i0'] + stations_archive(obs, int(os.environ.get('ARCHIVE_STATIONS', 200)))) if (obs and nA and archive) else np.zeros(0, int)
+    ix = np.r_[np.arange(nA), SA].astype(int) if nA else np.zeros(0, int)   # villes puis stations archivées
+    if nA:
+        AR.update(aro_t=np.array(S['t'], 'f4')[:, :nA], aro_r=np.array(S['r'], 'f4')[:, :nA], aro_w=np.array(S['w'], 'f4')[:, :nA], aro_g=np.array(S['g'], 'f4')[:, :nA], za=np.asarray(zA, 'f4')[:nA])
+        if len(SA):
+            AR.update(st_id=np.array([obs['id'][k - obs['i0']] for k in SA]), st_z=np.asarray(obs['z'], 'f4')[SA - obs['i0']], st_za=np.asarray(zA, 'f4')[SA],
+                      **{f'st_aro_{k}': np.array(S[k], 'f4')[:, SA].astype('f2') for k in ('t', 'r', 'w')})
+    def pluie_h(s, T):
+        c1, c0 = cumul(s, T), cumul(s, T - dt.timedelta(hours=1))
+        return np.clip(c1 - c0, 0, None) if (c1 is not None and c0 is not None) else NAN
+    AU = [(s, w) for s, w in ((A, .2), (I, .2)) if s is not None]
+    O = {id(s): np.array([pluie_h(s, T) for T in TS]) for s, _ in AU}   # heures x points, NaN si pas de valeur
+    RA = np.array(S['r'], 'f4'); fen = lambda X: np.array([np.nansum(X[max(0, i - 2): i + 3], axis=0) for i in range(nH)])
+    WA = fen(RA); SEUIL = .2; vu = (WA >= SEUIL).astype('f4'); nb = np.ones_like(WA)
+    num, den = .6 * WA, np.full_like(WA, .6)
+    for s, w in AU:
+        X = O[id(s)]; W = fen(np.nan_to_num(X)); dispo = ~np.isnan(X)
+        nb += dispo; vu += dispo & (W >= SEUIL); d = dispo & (W >= SEUIL) & (WA >= SEUIL)   # d'accord : même averse dans la fenêtre
+        num += np.where(d, w * W, 0); den += np.where(d, w, 0)
+    f = np.clip(np.where(WA > 0, num / np.maximum(den * WA, 1e-6), 1), .5, 2)   # facteur appliqué aux pluies d'AROME, sans en changer l'heure
+    n = 0
+    for i, T in enumerate(TS):
+        # poids : appris sur les archives par échéance (biais/poids.json, voir outils/poids.py), sinon fixes (AROME 50 %, ARPEGE et ICON-EU 25 %) ;
+        # un modèle absent laisse sa part à AROME
+        PT, PW = poids_appris('horaire', 't', i + 1, zA, POIDS_FIXES['h_t'] if i + 1 <= 24 else POIDS_FIXES['h_t2']), poids_appris('horaire', 'w', i + 1, zA, POIDS_FIXES['h_w'])
+        autres = [(s, nom) for s, nom in ((A, 'arp'), (I, 'icon')) if vers(s, 't', T) is not None]
+        if autres:
+            wa = 1 - sum(PT[nm] for _, nm in autres); S['t'][i] = wa * S['t'][i] + sum(PT[nm] * vers(s, 't', T) for s, nm in autres)
+            for k in ('w', 'g'):
+                L = [(PW[nm], vers(s, k, T)) for s, nm in autres if vers(s, k, T) is not None]
+                if L: S[k][i] = (1 - sum(w for w, _ in L)) * S[k][i] + sum(w * np.nan_to_num(v, nan=0) for w, v in L)
+            n += 1
+        fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), 0)
+        S['r'][i] = S['r'][i] * f[i]; S['n'][i] = S['r'][i] * fr
+    S['pq'] = [np.round(100 * vu[i] / nb[i]) for i in range(nH)]
+    # fourchettes (écart entre modèles) : chaque modèle seul, heure par heure, et le mélange retenu
+    FH = dict(T=TS, t={'aro': T0, **{n_: [vers(s_, 't', T) for T in TS] for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None}}, tm=[np.array(x, 'f4') for x in S['t']],
+              p={'aro': RA, **{n_: O[id(s_)] for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None}}, pm=np.array(S['r'], 'f4'), dt=1)
+    # nuages : AROME n'est plus seul juge. Pour chaque étage (bas, moyen, haut), on retient l'avis de la majorité pondérée des modèles
+    # (médiane pondérée : AROME 40 %, ARPEGE 25 %, ICON-EU 25 %, GFS 10 %, grille grossière). Une médiane, pas une moyenne :
+    # pas de ciel « moyen » fabriqué quand les modèles s'accordent ; si AROME voit le beau seul contre trois, on suit les trois.
+    def neb(src, k, T):
+        if src is None or not src.get(k): return None
+        h = int(round((T - src['run']).total_seconds() / 3600))
+        for dh in (0, -1, 1, -2, 2):   # GFS : toutes les 3 h
+            if h + dh in src[k]: return np.asarray(src[k][h + dh], 'f4')
+        return None
+    tot = lambda l, m, h: 1 - (1 - np.asarray(l) / 100) * (1 - np.asarray(m) / 100) * (1 - .45 * np.asarray(h) / 100)
+    global NEB_AROME, NEB_MIX; NEB_AROME = [tot(S['cl'][i], S['cm'][i], S['ch'][i]) for i in range(nH)]; NEB_MIX = NEB_AROME
+    LOG_A = [float(np.asarray(S['cl'][i])[REF]) for i in range(nH)] if REF is not None else None
+    try:
+        nn = 0
+        for i, T in enumerate(TS):
+            for k in ('cl', 'cm', 'ch'):
+                L = [(np.asarray(S[k][i], 'f4'), .4)] + [(v, w) for s, w in ((A, .25), (I, .25), (G, .1)) if (v := neb(s, k, T)) is not None]
+                if len(L) > 1:
+                    m = avis(np.array([v for v, _ in L]), [w for _, w in L]); m = np.where(np.isfinite(m), m, L[0][0]); S[k][i] = np.where(RA[i] >= .1, np.maximum(m, L[0][0]), m); nn += k == 'cl'   # là où AROME fait pleuvoir, jamais moins de nuages qu'AROME : pas de pluie sous un ciel clair
+        NEB_MIX = [tot(S['cl'][i], S['cm'][i], S['ch'][i]) for i in range(nH)]
+        if REF is not None:   # journal : nuages bas vus par chaque modèle au point de référence (Grenoble), pour contrôle
+            for i in range(0, min(nH, 24), 2):
+                T = TS[i]; L_ = [('AROME', LOG_A[i])] + [(n_, (neb(s_, 'cl', T)[REF] if neb(s_, 'cl', T) is not None else None)) for s_, n_ in ((A, 'ARPEGE'), (I, 'ICON'), (G, 'GFS'))]
+                print('  nuages bas', iso(T), ' '.join(f'{n_} {"-" if v is None else round(float(v))}' for n_, v in L_), '-> retenu', round(float(S['cl'][i][REF])), flush=True)
+        print('nuages : avis de la majorité des modèles sur', nn, 'heures sur', nH, flush=True)
+    except Exception as e: print('nuages non mélangés :', repr(e)[:150], flush=True)
+    try: debiaise(S, TS, None, zA, la, lo)
+    except Exception as e: print('biais non corrigés :', repr(e)[:150], flush=True)
+    if obs: recale(S, TS, obs, zA, la, lo)
+    if obs:   # prévision finale aux stations, ramenée à leur altitude : la page compare au relevé frais et reporte l'écart sur les lieux à moins de 7 km
+        try:
+            i0 = obs['i0']; n = len(obs['t']); zs = np.asarray(zA[i0:i0 + n], 'f8'); H = [k for k, T in enumerate(TS) if T <= R0 + dt.timedelta(hours=13)]
+            V = np.array([np.asarray(S['t'][k][i0:i0 + n], 'f8') + gr(S, k, slice(i0, i0 + n)) * (np.nan_to_num(zs, nan=0) - obs['z']) * np.isfinite(zs) for k in H])
+            json.dump(dict(t0=iso(TS[H[0]]), s=[[round(float(obs['la'][j]), 4), round(float(obs['lo'][j]), 4), round(float(obs['z'][j])), [round(float(x), 1) for x in V[:, j]]] for j in range(n)]),
+                      open('sortie/stmod.json', 'w'), separators=(',', ':'))
+            print('prévision aux stations :', n, 'stations,', len(H), 'heures', flush=True)
+        except Exception as e: print('prévision aux stations non écrite :', repr(e)[:150], flush=True)
+    # la température a pu bouger (mélange, recalage) : on garde le partage pluie / neige d'AROME, ajusté seulement dans le sens du changement
+    for i in range(nH):
+        r_, t_ = np.asarray(S['r'][i]), np.asarray(S['t'][i]); sm = np.where(r_ > .05, np.clip(np.asarray(S['n'][i]) / np.maximum(r_, 1e-3), 0, 1), 0); fT = np.clip((2.5 - t_) / 3, 0, 1); dt_ = t_ - T0[i]
+        # sauf la pluie qu'AROME fait tomber par air gelé au sol (couche douce au-dessus : pluie verglaçante) : un sol encore plus froid n'en fait pas de la neige
+        pv = (sm < .3) & (np.asarray(T0[i]) <= 0) & (r_ > .05)
+        S['n'][i] = r_ * np.where(dt_ < -.3, np.where(pv, sm, np.maximum(sm, fT)), np.where(dt_ > .3, np.minimum(sm, fT), sm))
+    if nA:
+        for s, nom in ((A, 'arp'), (I, 'icon')):
+            if s is not None:
+                AR[nom + '_t'] = np.array([(vers(s, 't', T) if vers(s, 't', T) is not None else NAN)[:nA] for T in TS], 'f4'); AR[nom + '_r'] = O[id(s)][:, :nA].astype('f4')
+        AR.update(mix_t=np.array(S['t'], 'f4')[:, :nA], mix_r=np.array(S['r'], 'f4')[:, :nA], mix_w=np.array(S['w'], 'f4')[:, :nA], mix_g=np.array(S['g'], 'f4')[:, :nA])
+        try:   # en plus (depuis le 13/12) : vent, rafales et nébulosité totale de chaque modèle, et les mêmes prévisions aux stations archivées
+            val = lambda s, k, T: (v if (v := vers(s, k, T)) is not None else NAN)
+            nebt = lambda s, T: tot(*(neb(s, k, T) for k in ('cl', 'cm', 'ch'))) * 100 if all(neb(s, k, T) is not None for k in ('cl', 'cm', 'ch')) else NAN
+            AR.update(aro_c=np.array(NEB_AROME, 'f4')[:, :nA] * 100, mix_c=np.array(NEB_MIX, 'f4')[:, :nA] * 100)
+            for s, nom in ((A, 'arp'), (I, 'icon')):
+                if s is None: continue
+                for k in ('w', 'g'): AR[f'{nom}_{k}'] = np.array([val(s, k, T)[:nA] for T in TS], 'f4')
+                if len(SA):
+                    AR[f'st_{nom}_t'] = np.array([val(s, 't', T)[SA] for T in TS], 'f2'); AR[f'st_{nom}_r'] = O[id(s)][:, SA].astype('f2'); AR[f'st_{nom}_w'] = np.array([val(s, 'w', T)[SA] for T in TS], 'f2')
+            for s, nom in ((A, 'arp'), (I, 'icon'), (G, 'gfs')):
+                if s is not None: AR[f'{nom}_c'] = np.array([nebt(s, T)[:nA] for T in TS], 'f4')
+            if len(SA): AR.update({f'st_mix_{k}': np.array(S[k], 'f4')[:, SA].astype('f2') for k in ('t', 'r', 'w')})
+        except Exception as e: print('historique : vent / nuages / stations non archivés :', repr(e)[:150], flush=True)
+    print('mélange horaire AROME', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', ':', n, 'heures', flush=True)
+    # 2) jours (échéances IFS) : IFS, ARPEGE et GFS, températures à l'altitude AROME, plus la dispersion entre modèles
+    if jours:
+        # iso 0 des jours : mélangé comme la température (mêmes modèles à chaque échéance, mêmes poids PJ), chaque modèle avec la même définition
+        # (plus haut passage à 0 °C, au-dessus de la mer ; « pas de 0 °C » : altitude virtuelle sous son relief, voir collecte.croise_v et z0m).
+        # ARPEGE n'a pas d'iso 0 léger (il faudrait tout son profil) : il n'entre pas dans ce mélange (comme au-delà de 96 h pour la température).
+        ZvI = np.array(jours['z0v'], 'f4').T if jours.get('z0v') and os.environ.get('ISO0_MELANGE', '1') != '0' else None; Z2, NZ = [], []
+        def z0m(src, T):
+            if src is None or not src.get('z0'): return None
+            h = int(round((T - src['run']).total_seconds() / 3600)); v = src['z0'].get(h); t2 = src['t'].get(h)
+            if v is None: return None
+            v = np.asarray(v, 'f4'); o = src.get('oro')
+            if o is None or t2 is None: return v
+            return np.where((~np.isfinite(v) | (v <= o + 50)) & (t2 < 0), o + t2 / GR, v)   # pas de 0 °C au-dessus du sol : altitude virtuelle (même règle qu'IFS)
+        def moyn(L):   # moyenne pondérée qui ignore, point par point, les modèles sans valeur
+            n = sum(np.asarray(w, 'f4') * np.where(np.isfinite(v), v, 0) for w, v in L); d = sum(np.asarray(w, 'f4') * np.isfinite(v) for w, v in L)
+            return np.where(d > 0, n / np.maximum(d, 1e-9), np.nan)
+        RI = heure(jours['run']); pas = jours['pas']; tI = np.array(jours['t'], 'f4').T; tpI = np.array(jours['tp'], 'f4').T; wI = np.array(jours['w'], 'f4').T; gI = np.array(jours['g'], 'f4').T; cI = np.array(jours['c'], 'f4').T
+        if zI is not None: tI = tI + GR * (zI - zA)[None, :]
+        T2, P2, W2, G2, C2, U2, MT, MP, PL, CD = [], [], [], [], [], [], [], [], [], []; prev = None
+        for j, s in enumerate(pas):
+            T = RI + dt.timedelta(hours=s); Tp = RI + dt.timedelta(hours=pas[j - 1] if j else 0)
+            mt = {'ifs': tI[j]}; srcs = [(s, n, w) for s, n, w in ((A, 'arp', .2), (I, 'icon', .2), (G, 'gfs', .25)) if vers(s, 't', T) is not None]; wi = .35
+            PJ = poids_appris('jours', 't', s, zA, POIDS_FIXES['j_t'])   # température : poids appris par échéance (biais/poids.json), sinon fixes
+            temps = [(PJ['ifs'], tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.4, cI[j])]
+            for src, nom, wt in srcs:
+                ts = vers(src, 't', T); temps.append((PJ[nom], ts)); mt[nom] = ts; c1, c0 = cumul(src, T), cumul(src, Tp)
+                if c1 is not None and c0 is not None: pl.append((wt, np.clip(c1 - c0, 0, None))); pd[nom] = pl[-1][1]
+                for L, k in ((vw, 'w'), (vg, 'g')):
+                    v = vers(src, k, T)
+                    if v is not None: L.append((wt, np.nan_to_num(v, nan=0)))
+                # GFS : par étage comme les autres (nuages hauts comptés à 45 %) : avec sa seule couverture totale, un simple voile de cirrus comptait
+                # comme un ciel couvert et tirait le mélange vers « nuageux ». Jamais plus que sa couverture totale (les étages se recouvrent) ;
+                # nuages bas toujours comptés en entier. Couverture totale seule si les étages manquent.
+                etages = all(src.get(k) and vers(src, k, T) is not None for k in ('cl', 'cm', 'ch'))
+                ct = pct(np.nan_to_num(vers(G, 'c', T))) if (src is G and G.get('c') and vers(G, 'c', T) is not None) else None
+                if etages:
+                    l_, m_, h_ = (np.nan_to_num(vers(src, k, T)) / 100 for k in ('cl', 'cm', 'ch')); c_ = 100 * (1 - (1 - l_) * (1 - m_) * (1 - .45 * h_))
+                    vc.append((.2, np.maximum(np.minimum(c_, ct), 100 * l_) if ct is not None else c_))
+                elif ct is not None: vc.append((.2, ct))
+            moy = lambda L: sum(w * v for w, v in L) / sum(w for w, _ in L)
+            T2.append(moy(temps)); PL.append(pd); W2.append(moy(vw)); G2.append(moy(vg))
+            if ZvI is not None:
+                zl = [(PJ['ifs'], ZvI[j])] + [(PJ[nom], z) for src, nom, _ in srcs if (z := z0m(src, T)) is not None]
+                Z2.append(moyn(zl)); NZ.append(len(zl))
+            # nuages : avis de la majorité pondérée (médiane : IFS 40 %, ARPEGE, ICON-EU et GFS 20 % chacun) ; un seul modèle qui voit le beau
+            # face aux autres ne suffit plus pour annoncer un ciel dégagé. Un fort désaccord compte dans l'incertitude.
+            if len(vc) > 1: V_ = np.array([v for _, v in vc]); ec = np.nanmax(V_, axis=0) - np.nanmin(V_, axis=0); md = avis(V_, [w for w, _ in vc]); C2.append(np.where(np.isfinite(md), md, vc[0][1])); CD.append(ec > 50)
+            else: C2.append(vc[0][1]); CD.append(np.zeros(len(la), bool))
+            # dispersion : écart entre modèles (température) et désaccord sur la pluie, ramenés à « degrés d'incertitude »
+            MT.append(mt); MP.append(np.std([v for _, v in pl], axis=0) if len(pl) > 1 else np.zeros(len(la)))
+        # incertitude : on retire d'abord l'écart constant de chaque modèle (relief, biais de résolution), puis on mesure ce qui varie d'un modèle à l'autre
+        off = {}
+        for k in ('ifs', 'arp', 'icon', 'gfs'):
+            d = [mt[k] - T2[j] for j, mt in enumerate(MT) if k in mt]
+            if d: off[k] = np.mean(d, axis=0)
+        for j, mt in enumerate(MT):
+            v = [mt[k] - off[k] for k in mt]; ec_t = np.std(v, axis=0) if len(v) > 1 else np.zeros(len(la)); U2.append(ec_t + .5 * np.minimum(MP[j], 6) + .8 * CD[j])
+        # pluie : pour chaque modèle, la pluie du pas et celle de la fenêtre ±1 pas (même perturbation un peu décalée) ;
+        # au moins la moitié des modèles la voient -> médiane des quantités de ceux qui la voient ; sinon 0 (mais la part 'pq' le signale)
+        NN = np.full(len(la), np.nan); X = np.array([[x.get(k, NN) for x in PL] for k in ('ifs', 'arp', 'icon', 'gfs')])   # modèles x pas x points (NaN : pas de valeur)
+        dispo = ~np.isnan(X); Wf = np.stack([np.nansum(X[:, max(0, j - 1): j + 2], axis=1) for j in range(X.shape[1])], axis=1)
+        vu = (Wf >= .3) & dispo; part = vu.sum(axis=0) / np.maximum(dispo.sum(axis=0), 1); Xv = np.where(vu, X, np.nan)
+        with np.errstate(all='ignore'): med = np.nan_to_num(np.nanmedian(Xv, axis=0)); med_tous = np.nan_to_num(np.nanmedian(X, axis=0))
+        # majorité -> médiane de ceux qui la voient ; moitié pile -> médiane de tous (les modèles secs comptent) ; minorité -> sec
+        P2 = np.where(part > .5, med, np.where(part == .5, med_tous, 0)); PQ = np.round(100 * part)
+        if nA:
+            NN2 = np.full(len(la), np.nan); AR['j_pas'] = np.array(pas)
+            for k in ('ifs', 'arp', 'icon', 'gfs'):
+                AR['j_' + k + '_t'] = np.array([mt.get(k, NN2)[:nA] for mt in MT], 'f4'); AR['j_' + k + '_p'] = np.array([x.get(k, NN2)[:nA] for x in PL], 'f4')
+            if len(SA): AR.update({f'j_st_{k}_t': np.array([mt.get(k, NN2)[SA] for mt in MT], 'f2') for k in ('ifs', 'arp', 'icon', 'gfs')}, j_st_mix_t=np.array(T2, 'f4')[:, SA].astype('f2'))
+            AR['j_mix_t'] = np.array(T2, 'f4')[:, :nA]; AR['j_mix_p'] = np.array(P2, 'f4')[:, :nA]; AR['j_run'] = np.array(jours['run'])
+        global JN_IFS, JN_MIX, JN_T; JN_IFS = cI / 100; JN_MIX = np.array(C2, 'f4') / 100; JN_T = [RI + dt.timedelta(hours=s) for s in pas]
+        FJ = dict(T=[RI + dt.timedelta(hours=x) for x in pas], t={k: [mt.get(k) for mt in MT] for k in ('ifs', 'arp', 'icon', 'gfs')}, tm=T2, p={k: [x.get(k) for x in PL] for k in ('ifs', 'arp', 'icon', 'gfs')}, pm=np.array(P2), dt=np.diff([0] + list(pas)))
+        P2 = np.cumsum(np.array(P2), axis=0); col = lambda X, d=1: [[round(float(x), d) for x in r] for r in np.array(X).T]
+        if ZvI is not None and len(Z2) == len(pas):
+            try:
+                Zm = np.array(Z2, 'f4'); Zm = np.where(np.isfinite(Zm), Zm, ZvI)
+                jours['z0i'] = jours['z0']; jours['z0mv'] = [[int(round(float(x))) for x in r] for r in Zm.T]
+                jours['z0'] = [[int(round(max(0., float(x)))) for x in r] for r in Zm.T]
+                nmod = NZ
+                print('iso 0 des jours mélangé (IFS', '+ ICON-EU' if I and I.get('z0') else '', '+ GFS' if G and G.get('z0') else '', ') : modèles par échéance', nmod[:4], '…', nmod[-4:],
+                      '; écart moyen au seul IFS', round(float(np.nanmean(np.abs(Zm - ZvI))), 0), 'm', flush=True)
+            except Exception as e: print('iso 0 des jours : mélange impossible, IFS seul :', repr(e)[:150], flush=True)
+        jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
+        try: debiaise(None, None, jours, zA, la, lo)
+        except Exception as e: print('biais des jours non corrigés :', repr(e)[:150], flush=True)
+        print('mélange des jours :', 'IFS', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', '+ GFS' if G else '', flush=True)
+    # 3) tendances au-delà : GFS (toutes les 12 h après 240 h) et run de contrôle GEFS (toutes les 6 h), températures à l'altitude AROME
+    tend = None
+    if E is not None and G is not None and G.get('oro') is not None:
+        c = GR * (G['oro'] - zA); TT, TO, PC, PO, SS = [], [], [], [], []
+        for s in E['h']:
+            T = E['run'] + dt.timedelta(hours=s); TT.append(E['t'][s] + c); PC.append(np.clip(np.nan_to_num(E['p'][s]), 0, None)); SS.append(np.nan_to_num(E['ts'][s]))
+            to = vers(G, 't', T); TO.append(to if to is not None else np.full(len(la), -40.))   # -40 : pas de valeur GFS à cette heure
+            c1, c0 = cumul(G, T), cumul(G, T - dt.timedelta(hours=12)); PO.append(np.clip(c1 - c0, 0, None) / 2 if (to is not None and c1 is not None and c0 is not None) else np.zeros(len(la)))
+        R1 = lambda X: [[round(float(x), 1) for x in r] for r in np.array(X).T]
+        tend = dict(run=iso(E['run']), pas=E['h'], t=R1(TT), o=R1(TO), p=R1(PC), q=R1(PO), s=R1(SS), source='NOAA : GFS et run de contrôle de l’ensemble GEFS')
+    global FOUR
+    try: FOUR = fourchettes(FH, FJ if jours else None, len(la), info.get('gsp')); print('fourchettes :', len(FOUR['jours']), 'jours', flush=True)
+    except Exception as e: print('fourchettes indisponibles :', repr(e)[:200], flush=True); FOUR = None
+    if nA and archive:
+        os.makedirs(os.path.dirname(archive), exist_ok=True); np.savez_compressed(archive, run=np.array(run), **AR); print('historique :', archive, round(os.path.getsize(archive) / 1e3), 'ko', flush=True)
+    print('mélange en', round(time.time() - t0), 's', flush=True)
+    return tend

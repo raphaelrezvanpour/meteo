@@ -1,0 +1,649 @@
+"""Compléments de la page Enneigement, appelés par outils/neige.py (chacun facultatif : une source en panne n'empêche rien d'autre).
+
+  - sud(...)        : hémisphère Sud d'après NOAA GMASI (Global Multisensor Automated Snow/Ice, 2 km, quotidien, satellites AVHRR et
+                      micro-ondes ; domaine public), carte polaire et surface enneigée des terres hors Antarctique ;
+  - montagnes(...)  : hauteurs de neige mesurées en montagne : Météo-France (bra.json : bulletins d'avalanche par massif et stations,
+                      repris de la branche satpi), SLF (stations IMIS et parcelles d'observation en Suisse, CC BY 4.0),
+                      Environnement et Changement climatique Canada (relevés climatologiques quotidiens du Québec et du Nouveau-Brunswick,
+                      Licence du gouvernement ouvert – Canada). Pour Météo-France, le calcul garde chaque jour une copie (cache/hist_*.json)
+                      pour l'évolution sur 7 jours ;
+  - grille(...)     : la carte IMS du jour autour des pays francophones (Europe de l'Ouest, Québec et Acadie, Maghreb), case par case,
+                      pour dire « neige au sol ou non » autour de la ville choisie.
+Rien n'est inventé : une valeur absente reste absente (null) et l'erreur est notée dans `erreurs`."""
+import base64, datetime as dt, glob, json, math, os, time, traceback
+import numpy as np
+
+UA = {'User-Agent': 'Embellie-neige (github.com/raphaelrezvanpour/meteo)'}
+
+
+def _get(url, log, timeout=90, essais=3, **kw):
+    import requests
+    err = None
+    for i in range(essais):
+        try:
+            h = {**UA, **(kw.get('headers') or {})}; k2 = {k: v for k, v in kw.items() if k != 'headers'}
+            r = requests.get(url, timeout=timeout, headers=h, **k2)
+            if r.status_code in (200, 206): return r
+            err = f'HTTP {r.status_code}'
+            if r.status_code in (400, 403, 404): break
+        except Exception as e: err = repr(e)[:200]
+        time.sleep(2 + 3 * i)
+    log('  ', url[:140], ':', err)
+    return None
+
+
+# ====================================================================== montagnes : hauteurs de neige mesurées
+def _hist(path, cle, valeur, garde=10):
+    """historique {jour: valeur} gardé dans le cache (garde jours)"""
+    H = {}
+    if os.path.exists(path):
+        try: H = json.load(open(path))
+        except Exception: H = {}
+    if valeur is not None: H[cle] = valeur
+    for k in sorted(H)[:-garde]: del H[k]
+    json.dump(H, open(path, 'w'), ensure_ascii=False, separators=(',', ':'))
+    return H
+
+
+def montagnes(CACHE, log, aujourdhui):
+    o = dict(maj=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), stations=[], massifs=[], erreurs=[], sources={})
+    jours = [(aujourdhui - dt.timedelta(days=k)).isoformat() for k in range(7, -1, -1)]   # 8 jours, du plus ancien à aujourd'hui
+    # ---- Météo-France : bulletins d'avalanche (enneigement par massif) et stations (hauteur de neige horaire), via bra.json de la branche satpi
+    try:
+        r = _get('https://raw.githubusercontent.com/raphaelrezvanpour/meteo/satpi/bra.json', log, 60)
+        B = r.json() if r is not None else None
+        if not B or not isinstance(B.get('massifs'), list): raise RuntimeError('bra.json illisible')
+        t = B.get('t'); log('Météo-France (bra.json) :', t, len(B['massifs']), 'massifs,', len(B.get('mesures') or []), 'stations')
+        # massifs : enneigement du dernier bulletin, gardé par date du bulletin (évolution sur 7 jours)
+        HB = _hist(os.path.join(CACHE, 'hist_bra.json'), None, None)
+        for m in B['massifs']:
+            e = m.get('enn')
+            if not e or not e.get('date'): continue
+            HB.setdefault(e['date'][:10], {})[str(m['c'])] = [e.get('nord'), e.get('sud'), e.get('niv')]
+        for k in sorted(HB)[:-10]: del HB[k]
+        json.dump(HB, open(os.path.join(CACHE, 'hist_bra.json'), 'w'), separators=(',', ':'))
+        for m in B['massifs']:
+            c = str(m['c']); h = [[d] + HB[d][c] for d in sorted(HB) if c in HB[d]]
+            o['massifs'].append(dict(c=m['c'], n=m.get('n'), reg=m.get('reg'), la=m.get('la'), lo=m.get('lo'), h=h[-8:]))
+        # stations : dernière mesure (moins de 6 h dans bra.json) et celle de 24 h avant ; une copie par jour pour la série de 7 jours
+        HM = _hist(os.path.join(CACHE, 'hist_mf.json'), aujourdhui.isoformat(), {x[0]: x[4] for x in (B.get('mesures') or []) if x[4] is not None})
+        hier = (aujourdhui - dt.timedelta(days=1)).isoformat()
+        for x in B.get('mesures') or []:
+            nom, la, lo, z, cm, iso, cm24 = x[:7]
+            if cm is None: continue
+            serie = [HM.get(d, {}).get(nom) for d in jours]
+            if serie[-2] is None and cm24 is not None: serie[-2] = cm24   # la veille : mesure de 24 h avant, donnée par bra.json
+            o['stations'].append(dict(n=nom, la=la, lo=lo, z=z, p='FR', src='mf', t=iso, hs=cm, h=serie))
+        o['sources']['mf'] = t
+    except Exception as e: o['erreurs'].append('mf'); log('Météo-France : échec', repr(e)[:200])
+    # ---- SLF (Suisse) : stations automatiques IMIS et parcelles d'observation, hauteur de neige journalière sur 7 jours
+    try:
+        A = 'https://measurement-api.slf.ch/public/api'
+        r = _get(f'{A}/imis/stations', log, 60); S = {x['code']: x for x in (r.json() if r is not None else [])}
+        r = _get(f'{A}/imis/daily-snow', log, 120, params={'period_in_days': 7}); D = r.json() if r is not None else []
+        log('SLF IMIS :', len(S), 'stations,', len(D), 'mesures journalières ; exemple', D[:1], list(S.values())[:1])
+        par = {}
+        for x in D:
+            if x.get('HS') is None or not x.get('measure_date'): continue
+            par.setdefault(x['station_code'], {})[x['measure_date'][:10]] = (x['HS'], x.get('HN_1D'), x['measure_date'])
+        n0 = len(o['stations'])
+        for k, v in par.items():
+            s = S.get(k)
+            if not s or s.get('lat') is None or 'test' in (s.get('label') or '').lower(): continue
+            last = max(v); serie = [round(v[d][0]) if d in v and v[d][0] is not None else None for d in jours]
+            o['stations'].append(dict(n=s.get('label') or k, la=round(s['lat'], 4), lo=round(s['lon'], 4), z=s.get('elevation'), p=s.get('country_code') or 'CH', src='slf',
+                                      t=v[last][2], hs=round(v[last][0]), hn=v[last][1], h=serie))
+        # parcelles d'observation (relevé manuel chaque matin, souvent dans les villages) : 7 jours par station
+        r = _get(f'{A}/study-plot/stations', log, 60); P = r.json() if r is not None else []
+        nb = 0
+        for s in P:
+            if s.get('lat') is None: continue
+            r = _get(f"{A}/study-plot/station/{s['code']}/measurements", log, 60, essais=1, params={'period_in_days': 7})
+            time.sleep(.25)
+            if r is None: continue
+            v = {}
+            for x in r.json():
+                if x.get('HS') is not None and x.get('measure_date'): v[x['measure_date'][:10]] = (x['HS'], x.get('HN_1D'), x['measure_date'])
+            if not v: continue
+            last = max(v); nb += 1
+            o['stations'].append(dict(n=s.get('label') or s['code'], la=round(s['lat'], 4), lo=round(s['lon'], 4), z=s.get('elevation'), p=s.get('country_code') or 'CH', src='slf', man=1,
+                                      t=v[last][2], hs=round(v[last][0]), hn=v[last][1], h=[round(v[d][0]) if d in v and v[d][0] is not None else None for d in jours]))
+        log('SLF :', len(o['stations']) - n0, 'stations gardées (dont', nb, 'parcelles d’observation)')
+        if len(o['stations']) == n0: raise RuntimeError('aucune mesure')
+        o['sources']['slf'] = o['maj']
+    except Exception as e: o['erreurs'].append('slf'); log('SLF : échec', repr(e)[:200])
+    # ---- Environnement et Changement climatique Canada : neige au sol des relevés quotidiens (Québec, Nouveau-Brunswick)
+    try:
+        A = 'https://api.weather.gc.ca/collections'
+        Z = {}
+        # altitude des stations : collection climate-stations, filtrée par rectangle (Québec et Nouveau-Brunswick)
+        r = _get(f'{A}/climate-stations/items', log, 120, params={'f': 'json', 'bbox': '-80,44,-57,63', 'limit': 10000})
+        F0 = (r.json().get('features') or []) if r is not None else []
+        if F0: log('ECCC stations : exemple de propriétés', sorted((F0[0].get('properties') or {}).keys())[:40])
+        for f in F0:
+            p = f.get('properties') or {}
+            k = p.get('CLIMATE_IDENTIFIER') or p.get('CLIMATE_ID')
+            if k: Z[k] = p.get('ELEVATION') if p.get('ELEVATION') not in (None, '') else p.get('ELEVATION_M')
+        log('ECCC : altitude connue pour', sum(v not in (None, '') for v in Z.values()), 'stations sur', len(Z))
+        n0 = len(o['stations']); par = {}
+        for pr in ('QC', 'NB'):
+            r = _get(f'{A}/climate-daily/items', log, 180, params={'f': 'json', 'PROVINCE_CODE': pr, 'datetime': f'{jours[0]}/{jours[-1]}', 'limit': 10000,
+                                                                   'properties': 'STATION_NAME,CLIMATE_IDENTIFIER,LOCAL_DATE,SNOW_ON_GROUND'})
+            F = (r.json().get('features') or []) if r is not None else []
+            log('ECCC', pr, ':', len(F), 'relevés ; exemple', F[:1])
+            for f in F:
+                p = f.get('properties') or {}; g = (f.get('geometry') or {}).get('coordinates')
+                if p.get('SNOW_ON_GROUND') is None or not g: continue
+                q = par.setdefault(p['CLIMATE_IDENTIFIER'], dict(n=p.get('STATION_NAME'), la=g[1], lo=g[0], v={}))
+                q['v'][str(p['LOCAL_DATE'])[:10]] = p['SNOW_ON_GROUND']
+        for k, q in par.items():
+            last = max(q['v']); z = Z.get(k)
+            o['stations'].append(dict(n=(q['n'] or k).title(), la=round(q['la'], 4), lo=round(q['lo'], 4), z=round(float(z)) if z not in (None, '') else None, p='CA', src='eccc',
+                                      t=last, hs=round(q['v'][last]), h=[round(q['v'][d]) if d in q['v'] else None for d in jours]))
+        log('ECCC :', len(o['stations']) - n0, 'stations avec la neige au sol')
+        if len(o['stations']) == n0: raise RuntimeError('aucune mesure')
+        o['sources']['eccc'] = o['maj']
+    except Exception as e: o['erreurs'].append('eccc'); log('ECCC : échec', repr(e)[:200])
+    o['jours'] = jours
+    return o
+
+
+# ====================================================================== grille IMS autour des pays francophones (ville choisie)
+BOITES = [('europe', 35.0, 56.0, -6.0, 17.5), ('quebec', 42.5, 60.0, -80.0, -57.0), ('maghreb', 27.5, 38.0, -10.0, 12.0)]
+
+
+def grille(G, a0, FREQ, CACHE, d0, fwd, log):
+    """pour chaque boîte : cases IMS [r0, r1) × [c0, c1) ; un octet par case = classe IMS du jour (0 hors zone, 1 mer, 2 terre, 3 glace de mer, 4 neige)
+    + 8 × nombre de jours enneigés sur les 7 derniers (0-7) + 64 si la case est d'habitude enneigée ce jour-là (au moins une année sur deux, 1998 → an dernier)"""
+    masques = []
+    for k in range(7):
+        p = os.path.join(CACHE, 'masques', f'{d0 - dt.timedelta(days=k):%Y%m%d}.npz')
+        if os.path.exists(p):
+            z = np.load(p); masques.append(np.unpackbits(z['b'])[:a0.size].reshape(a0.shape).astype(np.uint8))
+    nj = np.sum(masques, axis=0).astype(np.uint8) if masques else np.zeros(a0.shape, np.uint8)
+    hab = (FREQ >= .5).astype(np.uint8) if FREQ is not None else np.zeros(a0.shape, np.uint8)
+    o = dict(grille=G.d(), jours=len(masques), boites=[])
+    for nom, la0, la1, lo0, lo1 in BOITES:
+        la, lo = np.meshgrid(np.linspace(la0, la1, 60), np.linspace(lo0, lo1, 60))
+        r, c = G.rc(*fwd(la, lo, G.lon0))
+        r0, r1 = max(0, int(np.floor(r.min())) - 1), min(a0.shape[0], int(np.ceil(r.max())) + 2)
+        c0, c1 = max(0, int(np.floor(c.min())) - 1), min(a0.shape[1], int(np.ceil(c.max())) + 2)
+        b = (a0[r0:r1, c0:c1].astype(np.uint8) | (nj[r0:r1, c0:c1] << 3) | (hab[r0:r1, c0:c1] << 6)).astype(np.uint8)
+        o['boites'].append(dict(id=nom, r0=r0, c0=c0, nr=r1 - r0, nc=c1 - c0, b=base64.b64encode(b.tobytes()).decode()))
+    log('grille IMS :', [(x['id'], x['nr'], x['nc']) for x in o['boites']], '; masques', len(masques), 'jours')
+    return o
+
+
+# ====================================================================== hémisphère Sud : NOAA GMASI 2 km
+GMASI = 'https://coastwatch.noaa.gov/pub/smcd/emb/snow/gmasi_enterprise_2km_operational'
+REG_SUD = [('andes', 'Andes et Patagonie', -60, -10, -82, -34), ('afrique', 'Afrique australe', -36, -15, 10, 42),
+           ('australie', 'Australie', -45, -10, 112, 155), ('nz', 'Nouvelle-Zélande', -48, -33, 165, 179.99)]
+# carte polaire du Sud : l'Australie en haut, l'Afrique à gauche, l'Amérique du Sud en bas (loin du titre posé en haut à gauche) ; bord du carré à l'équateur au milieu des côtés (neiges des Andes du Pérou et de l'Équateur comprises)
+LON_SUD, BORD_SUD = 120.0, 0.5
+R_T, LATS = 6371.228, math.radians(60.0)
+def _rho(lat): return R_T * (1 + math.sin(LATS)) * np.tan(np.pi / 4 - np.radians(np.abs(lat)) / 2)
+def _lat(rho): return -np.degrees(np.pi / 2 - 2 * np.arctan(rho / (R_T * (1 + math.sin(LATS)))))
+def pos_sud(la, lo):
+    """position (en % de l'image carrée) d'un point de l'hémisphère Sud"""
+    hs = _rho(BORD_SUD); r = _rho(la); t = np.radians(lo - LON_SUD)
+    return round(float((r * np.sin(t) + hs) / (2 * hs) * 100), 1), round(float((hs - r * np.cos(t)) / (2 * hs) * 100), 1)
+ETIQ_SUD = {'Antarctique': (-80, 40, 'terre'), 'Andes': (-30, -70, 'terre'), 'Pérou': (-10, -75.5, 'terre'), 'Patagonie': (-47, -70, 'terre'), 'Afrique australe': (-27, 26, 'terre'),
+            'Madagascar': (-19, 46.5, 'terre'), 'La Réunion': (-21.1, 55.5, 'terre'), 'Kerguelen': (-49.3, 69.5, 'terre'), 'Australie': (-25, 134, 'terre'),
+            'Nouvelle-Zélande': (-43.5, 171, 'terre'), 'Nouvelle-Calédonie': (-21.3, 165.5, 'terre'), 'Pôle Sud': (-90, 0, 'pole')}
+def rendu_sud(n, A, neige, glace, eau):
+    from PIL import Image, ImageDraw
+    hs = _rho(BORD_SUD); t = (np.arange(n) + .5) / n * 2 * hs - hs; X, Y = np.meshgrid(t, -t)
+    la = _lat(np.hypot(X, Y)); lo = (LON_SUD + np.degrees(np.arctan2(X, Y)) + 180) % 360 - 180
+    N, M = A.shape; ri = np.clip(((90 - la) / (180.0 / N)).astype(int), 0, N - 1); ci = np.clip(((lo + 180) / (360.0 / M)).astype(int), 0, M - 1)
+    v = A[ri, ci]
+    rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
+    img = np.empty((n, n, 3)); img[:] = rgb('#33415C')
+    img[np.isin(v, eau)] = rgb('#0F2342')
+    img[np.isin(v, glace)] = rgb('#0F2342') * .55 + rgb('#7F9BC2') * .45
+    img[np.isin(v, neige)] = rgb('#F4F8FC')
+    im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).convert('RGBA')
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0)); dg = ImageDraw.Draw(ov); sc = n / (2 * hs); m = n / 2; wl = max(1, round(n / 700)); col = (200, 214, 235, 46)
+    for L in (15, 30, 45, 60, 75):
+        rr = float(_rho(L)) * sc; dg.ellipse([m - rr, m - rr, m + rr, m + rr], outline=col, width=wl)
+    for M_ in range(0, 360, 30):
+        a = math.radians(M_ - LON_SUD); r1, r2 = float(_rho(84)) * sc, float(_rho(5)) * sc
+        dg.line([(m + r1 * math.sin(a), m - r1 * math.cos(a)), (m + r2 * math.sin(a), m - r2 * math.cos(a))], fill=col, width=wl)
+    return Image.alpha_composite(im, ov).convert('RGB')
+
+
+def _gmasi_jour(d, log):
+    import re
+    base = f'{GMASI}/{d.year}/'
+    if not hasattr(_gmasi_jour, 'L'): _gmasi_jour.L = {}
+    if base not in _gmasi_jour.L:
+        r = _get(base, log, 90)
+        _gmasi_jour.L[base] = sorted(set(re.findall(r'href="(GMASI-Snowice-2km_[^"]+\.nc)"', r.text))) if r is not None else []
+    c = [f for f in _gmasi_jour.L[base] if f'_s{d:%Y%m%d}0000' in f]
+    if not c: return None
+    c.sort(key=lambda f: f.split('_c')[-1])
+    return base + c[-1]
+
+
+def _gmasi_lit(url, CACHE, log):
+    import h5py
+    p = os.path.join('/tmp', os.path.basename(url))
+    if not os.path.exists(p):
+        r = _get(url, log, 300)
+        if r is None: return None
+        open(p, 'wb').write(r.content)
+    f = h5py.File(p, 'r'); info = {}
+    def vu(nom, obj):
+        if isinstance(obj, h5py.Dataset): info[nom] = (obj.shape, str(obj.dtype), {k: (v.decode() if isinstance(v, bytes) else (v.tolist() if hasattr(v, 'tolist') else v)) for k, v in obj.attrs.items() if k not in ('DIMENSION_LIST', 'REFERENCE_LIST')})
+    f.visititems(vu)
+    if not hasattr(_gmasi_lit, 'dit'):
+        _gmasi_lit.dit = 1
+        for k, v in info.items(): log('  GMASI', k, v[0], v[1], str(v[2])[:400])
+    return f, info
+
+
+def sud(SORTIE, CACHE, log, aujourdhui):
+    f = url = d = None
+    for k in range(0, 8):
+        d = aujourdhui - dt.timedelta(days=k)
+        try: url = _gmasi_jour(d, log)
+        except Exception as e: log('GMASI liste :', repr(e)[:150]); url = None
+        if url: break
+    if not url: log('GMASI : aucun fichier sur 8 jours'); return None
+    log('GMASI :', d, url.rsplit('/', 1)[-1])
+    lu = _gmasi_lit(url, CACHE, log)
+    if lu is None: return None
+    f, info = lu
+    # la grille de classes : le plus grand tableau 2D entier (9000 × 18000) ; ses attributs disent quelle valeur est la neige
+    cand = [k for k, v in info.items() if len(v[0]) >= 2 and v[0][-2] >= 4000 and v[0][-1] >= 8000 and 'int' in v[1]]
+    if not cand: log('GMASI : pas de grille reconnue', list(info)); return None
+    k = sorted(cand, key=lambda k: ('snow' not in k.lower() and 'cover' not in k.lower(), k))[0]
+    A = np.asarray(f[k]); A = A.reshape(A.shape[-2:])
+    att = info[k][2]; log('GMASI grille :', k, A.shape, 'valeurs', {int(a): int(b) for a, b in zip(*np.unique(A[::7, ::7], return_counts=True))}, 'attributs', str(att)[:500])
+    fv, fm = att.get('flag_values'), att.get('flag_meanings')
+    if fv is None or not fm: log('GMASI : pas de légende (flag_values / flag_meanings)'); return None
+    fv = list(np.atleast_1d(fv)); fm = fm.split() if isinstance(fm, str) else list(fm)
+    leg = {int(v): m.lower() for v, m in zip(fv, fm)}
+    # Snow_cover_on_land = neige ; Ice_on_water = glace de mer ; Open_water et Undetermined_over_water = eau ; Land-no_snow = terre sans neige ;
+    # Undetermined_over_land : état inconnu (laissé en terre sans neige sur la carte, jamais compté comme neige)
+    neige = [v for v, m in leg.items() if 'snow' in m and 'no_snow' not in m and 'undetermined' not in m]
+    glace = [v for v, m in leg.items() if 'ice' in m and 'water' in m and 'snow' not in m]
+    eau = [v for v, m in leg.items() if 'water' in m and v not in glace]
+    log('GMASI légende :', leg, '→ neige', neige, 'glace', glace, 'eau', eau)
+    if not neige: return None
+    n, m_ = A.shape
+    # latitude de chaque ligne : 1re ligne au nord (90 → -90) sauf si les tableaux lat disent l'inverse
+    lat_k = [x for x in info if x.lower().split('/')[-1] in ('lat', 'latitude')]
+    lats = np.asarray(f[lat_k[0]]).ravel() if lat_k else None
+    nord_en_haut = True if lats is None or lats.size < 2 else bool(lats[0] > lats[-1])
+    log('GMASI : nord en haut' if nord_en_haut else 'GMASI : sud en haut', lats[:2] if lats is not None else '')
+    if not nord_en_haut: A = A[::-1]
+    pas = 180.0 / n
+    lat_l = 90 - (np.arange(n) + .5) * pas; lon_c = -180 + (np.arange(m_) + .5) * (360.0 / m_)
+    sud_ = lat_l < -0.0; A_s = A[sud_]; la_s = lat_l[sud_]
+    aire_l = (6371.0 * math.radians(pas)) * (6371.0 * math.radians(360.0 / m_)) * np.cos(np.radians(la_s))
+    est_neige = np.isin(A_s, neige)
+    hors_ant = la_s > -60
+    tot = float((est_neige[hors_ant] * aire_l[hors_ant, None]).sum())
+    regs = []
+    for rid, nom, la0, la1, lo0, lo1 in REG_SUD:
+        rr = (la_s > la0) & (la_s < la1); cc = (lon_c > lo0) & (lon_c < lo1)
+        regs.append(dict(id=rid, nom=nom, v=round(float((est_neige[rr][:, cc] * aire_l[rr, None]).sum()))))
+    # série gardée (évolution depuis hier et sur 7 jours)
+    def av(k): x = H.get((d - dt.timedelta(days=k)).isoformat()); return x['v'] if x else None
+    # surfaces publiées dans le fichier par la NOAA (km²) : on les garde telles quelles
+    off = {}
+    for cle, nom in (('SnowAreaExtentSouthernHemisphere', 'sh'), ('SnowAreaExtentSouthAmerica', 'am_sud'), ('SnowAreaExtentSouthernAfrica', 'afrique'), ('SnowAreaExtentAustraliaNZ', 'australie_nz'), ('SnowAreaExtentNorthernHemisphere', 'nh')):
+        if cle in f:
+            try:
+                x = float(np.asarray(f[cle]).ravel()[0])
+                if np.isfinite(x) and x >= 0: off[nom] = round(x)
+            except Exception: pass
+    log('GMASI surfaces publiées :', off, '; calcul Embellie hors Antarctique', round(tot), 'régions', regs)
+    # chiffres affichés : ceux publiés par la NOAA dans le fichier (hémisphère Sud hors Antarctique, par continent) ; à défaut, le calcul Embellie sur la carte
+    if 'sh' in off:
+        regs_o = [dict(id=k, nom=n, v=off[k]) for k, n in (('am_sud', 'Amérique du Sud'), ('afrique', 'Afrique australe'), ('australie_nz', 'Australie et Nouvelle-Zélande')) if k in off]
+        v_aff, src_v = off['sh'], 'noaa'
+    else: regs_o, v_aff, src_v = regs, round(tot), 'embellie'
+    H = _hist(os.path.join(CACHE, 'serie_sud.json'), d.isoformat(), dict(v=v_aff, r={r['id']: r['v'] for r in regs_o}, calc=round(tot)), garde=400)
+    o = dict(nom='Hémisphère Sud', date=d.isoformat(), v=v_aff, unite='km²', base='terres hors Antarctique', calcul=src_v,
+             d=round(v_aff - av(1)) if av(1) is not None else None, s=round(v_aff - av(7)) if av(7) is not None else None,
+             regions=regs_o, calc_embellie=dict(v=round(tot), regions=regs), src='NOAA GMASI 2 km', fichier=url.rsplit('/', 1)[-1])
+    try:
+        im = rendu_sud(1400, A, neige, glace, eau)
+        im.save(os.path.join(SORTIE, 'S_hd.webp'), 'WEBP', quality=80, method=6)
+        im.resize((760, 760)).save(os.path.join(SORTIE, 'S.webp'), 'WEBP', quality=84, method=6)
+        o['carte'], o['carte_hd'] = 'S.webp', 'S_hd.webp'
+    except Exception as e: log('GMASI carte : échec', e); traceback.print_exc()
+    o['etiq'] = [dict(nom=k, x=pos_sud(la, lo)[0], y=pos_sud(la, lo)[1], type=t) for k, (la, lo, t) in ETIQ_SUD.items()]
+    log('hémisphère Sud :', {k: v for k, v in o.items() if k != 'etiq'})
+    return o
+
+
+# ====================================================================== épaisseur de neige (modèles) : couche colorée de la carte
+# Sources retenues après essai (outils/neige_epaisseur_test.py, comparaison aux stations et aux bulletins d'avalanche) :
+#   - partout, hémisphères Nord et Sud : ECMWF IFS 0,25° (données ouvertes, CC BY 4.0), champs sd (équivalent en eau, m) et rsn (densité, kg/m³) :
+#     épaisseur = sd × 1000 / rsn ; analyse (échéance 0) puis prévision jour par jour jusqu'à +10 jours ;
+#   - en détail sur les Alpes, le Jura, les Vosges, les Ardennes et le Massif central : DWD ICON-D2 2,2 km (données ouvertes, CC BY 4.0), champ H_SNOW
+#     (m), grille icosaédrique (cellules CLAT / CLON).
+# Ce sont des estimations de modèles, pas des mesures : la page le dit. Rien n'est extrapolé : hors du domaine d'ICON-D2, l'image détaillée est transparente.
+EP_STOPS = [(1, '#2B5C8A'), (5, '#3C86B8'), (10, '#5BB0D6'), (25, '#8FD3E6'), (50, '#CFEFF5'), (100, '#FFFFFF'), (200, '#FFE59A'), (400, '#FFB35C')]   # cm → couleur (même échelle dans neige.js)
+def _hex(h): return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
+def couleur_ep(cm):
+    """épaisseur (cm, tableau) → couleurs RGB (échelle logarithmique continue) ; < 1 cm : NaN (pas de neige)"""
+    x = np.log(np.clip(cm, 1, 400)); xs = np.log([s[0] for s in EP_STOPS]); C = np.array([_hex(s[1]) for s in EP_STOPS])
+    return np.stack([np.interp(x, xs, C[:, k]) for k in range(3)], -1)
+
+_D2C = {}   # ICON-D2 lu par epaisseur(), repris par carte_france()
+R_T2, LATS2 = 6371.228, math.radians(60.0)
+def _rho2(lat): return R_T2 * (1 + math.sin(LATS2)) * np.tan(np.pi / 4 - np.radians(np.abs(lat)) / 2)
+def _lat2(rho): return np.degrees(np.pi / 2 - 2 * np.arctan(rho / (R_T2 * (1 + math.sin(LATS2)))))
+def vue_polaire(h, n, box=(0, 0, 1, 1), nx=None, ny=None):
+    """latitudes et longitudes des pixels d'une image polaire (mêmes projections que N.webp et S.webp) ; box = fractions [x0, y0, x1, y1] du carré"""
+    nx = nx or n; ny = ny or n
+    hs = _rho2(20.0) if h == 'N' else _rho2(BORD_SUD)
+    fx = box[0] + (np.arange(nx) + .5) / nx * (box[2] - box[0]); fy = box[1] + (np.arange(ny) + .5) / ny * (box[3] - box[1])
+    X, Y = np.meshgrid(fx * 2 * hs - hs, hs - fy * 2 * hs)
+    r = np.hypot(X, Y)
+    if h == 'N': la = _lat2(r); lo = 10.0 + np.degrees(np.arctan2(X, -Y))
+    else: la = -_lat2(r); lo = LON_SUD + np.degrees(np.arctan2(X, Y))
+    return la, (lo + 180) % 360 - 180
+def frac_polaire(h, la, lo):
+    hs = _rho2(20.0) if h == 'N' else _rho2(BORD_SUD); r = _rho2(np.asarray(la)); lo = np.asarray(lo, float)
+    if h == 'N': t = np.radians(lo - 10.0); return (r * np.sin(t) + hs) / (2 * hs), (hs + r * np.cos(t)) / (2 * hs)
+    t = np.radians(lo - LON_SUD); return (r * np.sin(t) + hs) / (2 * hs), (hs - r * np.cos(t)) / (2 * hs)
+
+def _grib_msgs(b):
+    import tempfile, eccodes as ec
+    tf = tempfile.NamedTemporaryFile(delete=False, suffix='.grib2'); tf.write(b); tf.close(); out = []
+    with open(tf.name, 'rb') as fh:
+        while True:
+            g = ec.codes_new_from_file(fh, ec.CODES_PRODUCT_GRIB)
+            if g is None: break
+            try:
+                k = {x: (ec.codes_get(g, x) if ec.codes_is_defined(g, x) else None) for x in ('shortName', 'gridType', 'Ni', 'Nj', 'latitudeOfFirstGridPointInDegrees', 'longitudeOfFirstGridPointInDegrees',
+                     'latitudeOfLastGridPointInDegrees', 'iDirectionIncrementInDegrees', 'missingValue', 'bitmapPresent')}
+                v = np.asarray(ec.codes_get_values(g), float)
+                if k.get('bitmapPresent') and k.get('missingValue') is not None: v[v == k['missingValue']] = np.nan
+                v[np.abs(v) > 1e20] = np.nan; k['v'] = v; out.append(k)
+            finally: ec.codes_release(g)
+    os.remove(tf.name); return out
+
+def _ifs(log, pas):
+    """épaisseur IFS (cm) aux échéances demandées : (run, {h: (champ 2D, la0, lo0, dla, dlo)})"""
+    import requests
+    U = 'https://data.ecmwf.int/forecasts'; now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+    for k in range(0, 6):
+        d = now - dt.timedelta(hours=12 * k + 7); d = d.replace(hour=d.hour // 12 * 12, minute=0, second=0, microsecond=0)
+        u = lambda s, e, d=d: f'{U}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d}{d:%H}0000-{s}h-oper-fc.{e}'
+        r = _get(u(max(pas), 'index'), log, 60, essais=1)
+        if r is not None: break
+    else: log('IFS : aucun run complet'); return None, {}
+    log('IFS : run', d)
+    def un(s):
+        r = _get(u(s, 'index'), log, 60)
+        if r is None: return s, None
+        idx = [json.loads(l) for l in r.text.splitlines() if l.strip()]; F = {}
+        for p in ('sd', 'rsn'):
+            x = [y for y in idx if y.get('levtype') == 'sfc' and y.get('param') == p]
+            if not x: continue
+            x = x[0]; q = _get(u(s, 'grib2'), log, 120, headers={'Range': f"bytes={x['_offset']}-{x['_offset'] + x['_length'] - 1}"})
+            if q is not None: F[p] = _grib_msgs(q.content)[0]
+        if 'sd' not in F: return s, None
+        k = F['sd']; V = k['v'].reshape(k['Nj'], k['Ni'])
+        rho = F['rsn']['v'].reshape(V.shape) if 'rsn' in F else np.full(V.shape, 250.0)
+        cm = V * 1000 / np.clip(rho, 50, 600) * 100
+        dla = (k['latitudeOfLastGridPointInDegrees'] - k['latitudeOfFirstGridPointInDegrees']) / (k['Nj'] - 1)
+        # calottes et glaciers (Groenland, Antarctique…) : le modèle y plafonne le manteau à 10 m d'équivalent en eau ; ce n'est pas de la neige saisonnière
+        cm[V >= 9.0] = -1.0
+        return s, (cm, k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], dla, k['iDirectionIncrementInDegrees'])
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(6) as ex: R = dict(ex.map(un, pas))
+    return d, {s: v for s, v in R.items() if v is not None}
+
+def _echant_ifs(f, la, lo):
+    from scipy.ndimage import map_coordinates
+    cm, la0, lo0, dla, dlo = f
+    r = (la - la0) / dla; c = ((lo - lo0) % 360) / dlo
+    v = map_coordinates(np.nan_to_num(np.maximum(cm, 0)), [r, c], order=1, mode='grid-wrap')
+    g = map_coordinates((cm < 0).astype(np.float32), [r, c], order=1, mode='grid-wrap') > .5
+    v[g] = -1.0   # -1 : calotte ou glacier
+    return v
+
+def _image_ep(cm, terre, mer_glace=None):
+    from PIL import Image
+    img = np.empty(cm.shape + (3,)); img[:] = _hex('#0F2342'); img[terre] = _hex('#33415C')
+    s = terre & (cm >= 1); img[s] = couleur_ep(cm[s]); img[terre & (cm < 0)] = _hex('#8E9DB4')   # calottes et glaciers : gris bleuté, hors échelle
+    return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+
+def _graticule(im, h):
+    from PIL import Image, ImageDraw
+    n = im.size[0]; ov = Image.new('RGBA', im.size, (0, 0, 0, 0)); dg = ImageDraw.Draw(ov); hs = _rho2(20.0) if h == 'N' else _rho2(BORD_SUD); sc = n / (2 * hs); m = n / 2
+    wl = max(1, round(n / 700)); col = (200, 214, 235, 46)
+    for L in ((30, 45, 60, 75) if h == 'N' else (15, 30, 45, 60, 75)):
+        rr = float(_rho2(L)) * sc; dg.ellipse([m - rr, m - rr, m + rr, m + rr], outline=col, width=wl)
+    return Image.alpha_composite(im.convert('RGBA'), ov).convert('RGB')
+
+def _icon_d2(log):
+    """ICON-D2 : (run, lat, lon, épaisseur cm, relief m) des cellules, ou None"""
+    import re
+    base = 'https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p'
+    def liste(u):
+        r = _get(u, log, 60); return sorted(set(re.findall(r'href="([^"]+)"', r.text)) - {'../'}) if r is not None else []
+    runs = liste(f'{base}/H_SNOW/r/')
+    for run in runs[::-1][:3]:
+        f = liste(f'{base}/H_SNOW/r/{run}s/')
+        if 'PT000H00M.grib2' not in f: continue
+        def champ(p):
+            r = _get(f'{base}/{p}/r/{run}s/PT000H00M.grib2', log, 300)
+            return _grib_msgs(r.content)[0]['v'] if r is not None else None
+        H, LA, LO, Z = champ('H_SNOW'), champ('CLAT'), champ('CLON'), champ('HSURF')
+        if H is None or LA is None or LO is None or len(LA) != len(H): continue
+        if np.nanmax(np.abs(LA)) < 3.2: LA, LO = np.degrees(LA), np.degrees(LO)
+        H[(H < 0) | (H >= 9999)] = np.nan
+        from urllib.parse import unquote
+        return unquote(run).strip('/'), LA, LO, H * 100, Z
+    return None
+
+def _xyz(la, lo):
+    R = np.radians; return np.c_[np.cos(R(la)) * np.cos(R(lo)), np.cos(R(la)) * np.sin(R(lo)), np.sin(R(la))]
+
+def _verif(st, cm, z=None):
+    """écarts modèle - mesure aux stations, par tranche d'altitude"""
+    o = {}
+    for nom, lo_, hi_ in (('tout', -1e9, 1e9), ('moins de 1 000 m', -1e9, 1000), ('1 000 à 2 000 m', 1000, 2000), ('2 000 m et plus', 2000, 1e9)):
+        m = np.array([lo_ <= (s['z'] if s.get('z') is not None else -1e9) < hi_ for s in st]) & np.isfinite(cm)
+        if m.sum() < 5: continue
+        obs = np.array([s['hs'] for s in st], float)[m]; e = cm[m] - obs
+        o[nom] = dict(n=int(m.sum()), ecart_moyen=round(float(np.abs(e).mean()), 0), biais=round(float(e.mean()), 0), obs_moy=round(float(obs.mean()), 0), mod_moy=round(float(cm[m].mean()), 0))
+    return o
+
+def epaisseur(SORTIE, log, stations, garde_d2=True):
+    """images de la couche « Épaisseur » (EN*, ES*) et leur description ; stations : mesures du jour pour la comparaison"""
+    from global_land_mask import globe
+    pas = list(range(0, 241, 24))
+    run, F = _ifs(log, pas)
+    if 0 not in F: log('épaisseur : IFS indisponible'); return None
+    _D2C['ifs'] = F[0]   # repli de la carte des massifs (carte_france) là où ni ICON-D2 ni ICON-EU ne couvrent
+    o = dict(src='ECMWF IFS 0,25°', run=f'{run:%Y-%m-%dT%HZ}', N={}, S={}, verif={}, detail=None)
+    ST = [s for s in (stations or []) if s.get('hs') is not None and s.get('la') is not None and (s['src'] != 'eccc' or s.get('t', '') >= (run - dt.timedelta(days=2)).strftime('%Y-%m-%d'))]
+    if ST:
+        la = np.array([s['la'] for s in ST]); lo = np.array([s['lo'] for s in ST])
+        v0 = _echant_ifs(F[0], la, lo); v0[v0 < 0] = np.nan; o['verif']['ifs'] = _verif(ST, v0)
+    for h in ('N', 'S'):
+        # vue d'ensemble 1 400 px et image agrandie 2 800 px (chargée seulement au zoom), puis une image par jour de prévision (1 400 px, comme la vue d'ensemble :
+        # la page les mêle en continu pendant l'animation, sans perdre en netteté)
+        for nom, n in (('hd', 1400), ('zoom', 2800)):
+            la, lo = vue_polaire(h, n); terre = globe.is_land(np.clip(la, -89.9, 89.9), lo)
+            im = _graticule(_image_ep(_echant_ifs(F[0], la, lo), terre), h); f_ = f'E{h}_{nom}.webp'; im.save(os.path.join(SORTIE, f_), 'WEBP', quality=82 if nom == 'hd' else 78, method=6); o[h]['carte_' + nom] = f_
+        la, lo = vue_polaire(h, 1400); terre = globe.is_land(np.clip(la, -89.9, 89.9), lo); o[h]['anim'] = []
+        for s in pas:
+            if s not in F: continue
+            f_ = f'E{h}_p{s:03d}.webp'; _graticule(_image_ep(_echant_ifs(F[s], la, lo), terre), h).save(os.path.join(SORTIE, f_), 'WEBP', quality=70, method=6)
+            o[h]['anim'].append(dict(f=f_, h=s, t=f'{run + dt.timedelta(hours=s):%Y-%m-%dT%HZ}'))
+        o[h]['carte'] = o[h]['anim'][0]['f'] if o[h]['anim'] else None
+    log('épaisseur : IFS', o['run'], len(o['N']['anim']), 'jours ; vérif', o['verif'].get('ifs'))
+    # détail ICON-D2 sur les Alpes et alentours : image polaire d'une partie du carré Nord, à environ 1,5 km par pixel ; transparente hors du domaine
+    if garde_d2:
+        try:
+            D2 = _icon_d2(log); _D2C['d2'] = D2   # gardé pour la carte des massifs (carte_france), qui le réutilise sans le retélécharger
+            if D2:
+                run2, CLA, CLO, CM, Z = D2; from scipy.spatial import cKDTree; from PIL import Image
+                T = cKDTree(_xyz(CLA, CLO))
+                bla, blo = np.meshgrid(np.linspace(CLA.min(), CLA.max(), 30), np.linspace(CLO.min(), CLO.max(), 30)); fx, fy = frac_polaire('N', bla.ravel(), blo.ravel())
+                box = [float(fx.min()), float(fy.min()), float(fx.max()), float(fy.max())]; EQ = 11200
+                nx, ny = int((box[2] - box[0]) * EQ), int((box[3] - box[1]) * EQ)
+                la, lo = vue_polaire('N', 0, box, nx, ny); dist, ii = T.query(_xyz(la.ravel(), lo.ravel())); dist = dist.reshape(la.shape) * 6371; ii = ii.reshape(la.shape)
+                cm = CM[ii]; terre = globe.is_land(la, lo); dedans = dist < 2.5
+                img = np.zeros(la.shape + (4,)); img[..., :3] = _hex('#0F2342'); img[terre, :3] = _hex('#33415C'); s = terre & (np.nan_to_num(cm) >= 1); img[s, :3] = couleur_ep(cm[s])
+                img[..., 3] = np.where(dedans, 255, 0); img[terre & np.isnan(cm), 3] = 0   # hors du domaine ou sans valeur : transparent (l'image IFS reste dessous)
+                Image.fromarray(img.astype(np.uint8), 'RGBA').save(os.path.join(SORTIE, 'EN_d2.webp'), 'WEBP', quality=80, method=6)
+                o['detail'] = dict(src='DWD ICON-D2 2,2 km', run=run2, carte='EN_d2.webp', box=[round(b, 5) for b in box], taille=[nx, ny])
+                if ST:
+                    dS, jS = T.query(_xyz(np.array([s['la'] for s in ST]), np.array([s['lo'] for s in ST]))); v = CM[jS].copy(); v[dS * 6371 > 3] = np.nan
+                    o['verif']['icon_d2'] = _verif(ST, v)
+                log('épaisseur : ICON-D2', run2, nx, 'x', ny, 'px ; vérif', o['verif'].get('icon_d2'))
+        except Exception as e: log('épaisseur : ICON-D2 échec', repr(e)[:200]); traceback.print_exc()
+    o['fichiers'] = sorted({v for h in ('N', 'S') for k, v in o[h].items() if k.startswith('carte') and v} | {a['f'] for h in ('N', 'S') for a in o[h].get('anim', [])} | ({o['detail']['carte']} if o['detail'] else set()))
+    return o
+
+
+# ====================================================================== carte des massifs français (page Montagne et ski)
+# Épaisseur de neige estimée par les modèles, sur un relief ombré, en projection de Mercator (comme les autres cartes du site) :
+#   - DWD ICON-D2 2,2 km (CC BY 4.0) là où il couvre (Alpes, Jura, Vosges, Massif central, Alpes du Sud) ;
+#   - DWD ICON-EU 6,5 km (CC BY 4.0) ailleurs (Pyrénées, Corse, bords du cadre) : moins fin, il lisse les sommets ;
+#   - relief : Terrain Tiles (Mapzen / AWS, zoom 9), calculé une fois puis gardé dans cache/relief_fr.png.
+# Ce sont des estimations de modèles, pas des mesures : la page le dit, et montre à côté les hauteurs mesurées et déclarées.
+FR_BOX = (-2.1, 41.3, 9.9, 49.0)   # ouest, sud, est, nord (degrés) ; même Mercator que img/contours.json (long. -12,6 à 9,9, haut 51,5)
+FR_W = (1400, 2800)                # largeur de la vue d'ensemble et de l'image agrandie (chargée au zoom)
+def _my(la): return np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
+def _iy(m): return np.degrees(2 * np.arctan(np.exp(np.radians(m))) - np.pi / 2)
+def fr_taille(w):
+    o, s, e, n = FR_BOX; return w, int(round(w * (_my(n) - _my(s)) / (e - o)))
+def fr_grille(w):
+    """latitudes et longitudes des centres de pixels de l'image de largeur w"""
+    o, s, e, n = FR_BOX; W, H = fr_taille(w)
+    lo = o + (np.arange(W) + .5) / W * (e - o); la = _iy(_my(n) - (np.arange(H) + .5) / H * (_my(n) - _my(s)))
+    return np.meshgrid(la, lo, indexing='ij')
+def _relief_fr(CACHE, log):
+    """ombrage (0-255, 128 = plat) et altitude grossière, à la taille de l'image agrandie ; calculés une fois (cache/relief_fr.png)"""
+    from PIL import Image
+    f = os.path.join(CACHE, 'relief_fr.png'); W, H = fr_taille(FR_W[1])
+    if os.path.exists(f):
+        a = np.asarray(Image.open(f)); 
+        if a.shape[:2] == (H, W): return a
+    import io
+    Z = 9; N = 2 ** Z; o, s, e, n = FR_BOX
+    tx = lambda lo: (lo + 180) / 360 * N
+    ty = lambda la: (1 - math.log(math.tan(math.radians(la)) + 1 / math.cos(math.radians(la))) / math.pi) / 2 * N
+    x0, x1, y0, y1 = int(tx(o)), int(tx(e)), int(ty(n)), int(ty(s))
+    M = np.zeros(((y1 - y0 + 1) * 256, (x1 - x0 + 1) * 256), 'f4'); manque = 0
+    from concurrent.futures import ThreadPoolExecutor
+    def tuile(xy):
+        x, y = xy; r = _get(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{Z}/{x}/{y}.png', log, 60)
+        return xy, (np.asarray(Image.open(io.BytesIO(r.content)).convert('RGB'), 'f4') if r is not None else None)
+    with ThreadPoolExecutor(8) as ex:
+        for (x, y), a in ex.map(tuile, [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]):
+            if a is None: manque += 1; continue
+            M[(y - y0) * 256:(y - y0 + 1) * 256, (x - x0) * 256:(x - x0 + 1) * 256] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+    if manque: log('relief France : tuiles manquantes', manque); return None
+    ox, oy = (tx(o) - x0) * 256, (ty(n) - y0) * 256; ex_ = (tx(e) - tx(o)) * 256 / W
+    z = np.asarray(Image.fromarray(M).transform((W, H), Image.AFFINE, (ex_, 0, ox, 0, ex_, oy), resample=Image.BILINEAR), 'f4')
+    # ombrage : lumière venant du nord-ouest, pente exagérée ; mètres par pixel d'après la latitude
+    la, _ = fr_grille(FR_W[1]); px = (e - o) / W * 111320 * np.cos(np.radians(la))
+    gy, gx = np.gradient(np.maximum(z, 0)); gx /= px; gy /= px
+    az, alt = math.radians(315), math.radians(42); k = 2.2
+    sl = np.arctan(k * np.hypot(gx, gy)); asp = np.arctan2(-gx, gy)
+    sh = np.sin(alt) * np.cos(sl) + np.cos(alt) * np.sin(sl) * np.cos(az - asp)
+    sh = np.clip((sh / math.sin(alt)) * 128, 0, 255)
+    alt_g = np.clip(z / 20, 0, 255)   # altitude / 20 m (0-255 : jusqu'à 5 100 m), sert seulement à distinguer terre et mer
+    out = np.stack([sh, alt_g, (z > 0.5).astype('f4') * 255], -1).astype(np.uint8)
+    Image.fromarray(out, 'RGB').save(f, optimize=True); log('relief France : calculé', W, 'x', H); return out
+def _icon_eu(log):
+    """ICON-EU 6,5 km, H_SNOW à l'échéance 0 : ('reg', run, champ cm, la0, lo0, dla, dlo) sur grille régulière, ou ('ico', run, lat, lon, cm) sur la grille
+    icosaédrique ; d'abord l'arborescence v1 de opendata.dwd.de (comme ICON-D2), puis l'ancienne (grib/HH/h_snow, fichiers .bz2) ; None si rien"""
+    import re, bz2
+    from urllib.parse import unquote
+    def liste(u):
+        r = _get(u, log, 60, essais=2); return sorted(set(re.findall(r'href="([^"]+)"', r.text)) - {'../'}) if r is not None else []
+    base = 'https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p'
+    for run in liste(f'{base}/H_SNOW/r/')[::-1][:3]:
+        f = liste(f'{base}/H_SNOW/r/{run}s/')
+        if 'PT000H00M.grib2' not in f: continue
+        r = _get(f'{base}/H_SNOW/r/{run}s/PT000H00M.grib2', log, 300)
+        if r is None: continue
+        k = _grib_msgs(r.content)[0]; v = k['v']; v[(v < 0) | (v >= 9999)] = np.nan; rn = unquote(run).strip('/')
+        if k.get('gridType') == 'regular_ll':
+            dla = (k['latitudeOfLastGridPointInDegrees'] - k['latitudeOfFirstGridPointInDegrees']) / (k['Nj'] - 1)
+            return ('reg', rn, v.reshape(k['Nj'], k['Ni']) * 100, k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], dla, k['iDirectionIncrementInDegrees'])
+        def champ(p_):
+            q = _get(f'{base}/{p_}/r/{run}s/PT000H00M.grib2', log, 300); return _grib_msgs(q.content)[0]['v'] if q is not None else None
+        LA, LO = champ('CLAT'), champ('CLON')
+        if LA is None or LO is None or len(LA) != len(v): continue
+        if np.nanmax(np.abs(LA)) < 3.2: LA, LO = np.degrees(LA), np.degrees(LO)
+        return ('ico', rn, LA, LO, v * 100)
+    old = 'https://opendata.dwd.de/weather/nwp/icon-eu/grib'; best = None
+    for hh in ('00', '06', '12', '18'):
+        r = _get(f'{old}/{hh}/h_snow/', log, 60, essais=1)
+        if r is None: continue
+        for f in re.findall(r'href="(icon-eu_europe_regular-lat-lon_single-level_(\d{10})_000_H_SNOW\.grib2\.bz2)"', r.text):
+            if not best or f[1] > best[1]: best = (f'{old}/{hh}/h_snow/{f[0]}', f[1])
+    if not best: return None
+    r = _get(best[0], log, 300)
+    if r is None: return None
+    k = _grib_msgs(bz2.decompress(r.content))[0]; V = k['v'].reshape(k['Nj'], k['Ni']); V[(V < 0) | (V >= 9999)] = np.nan
+    dla = (k['latitudeOfLastGridPointInDegrees'] - k['latitudeOfFirstGridPointInDegrees']) / (k['Nj'] - 1); b = best[1]
+    return ('reg', f'{b[:4]}-{b[4:6]}-{b[6:8]}T{b[8:]}:00', V * 100, k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], dla, k['iDirectionIncrementInDegrees'])
+def carte_france(SORTIE, CACHE, log):
+    """images FR_ep.webp (1 400 px) et FR_ep_zoom.webp (2 800 px) : épaisseur estimée sur relief ombré ; description, ou None"""
+    from PIL import Image
+    from scipy.ndimage import map_coordinates, zoom as nzoom
+    R = _relief_fr(CACHE, log)
+    if R is None: log('carte France : relief indisponible'); return None
+    W, H = fr_taille(FR_W[1]); la, lo = fr_grille(FR_W[1])
+    cm = np.full((H, W), np.nan, 'f4'); src = []
+    D2 = _D2C.get('d2') if '_D2C' in globals() else None
+    if D2 is None:
+        try: D2 = _icon_d2(log)
+        except Exception as e: log('carte France : ICON-D2 échec', repr(e)[:150]); D2 = None
+    if D2:
+        from scipy.spatial import cKDTree
+        run2, CLA, CLO, CM, Z = D2; m = (CLA > FR_BOX[1] - 1) & (CLA < FR_BOX[3] + 1) & (CLO > FR_BOX[0] - 1) & (CLO < FR_BOX[2] + 1)
+        T = cKDTree(_xyz(CLA[m], CLO[m])); v2 = CM[m]
+        d, ii = T.query(_xyz(la.ravel(), lo.ravel()), k=3); d = d * 6371
+        w = 1 / np.maximum(d, .3) ** 2; vv = v2[ii]; ok_ = np.isfinite(vv); w = np.where(ok_, w, 0)
+        val = (np.nan_to_num(vv) * w).sum(1) / np.maximum(w.sum(1), 1e-9)
+        val[(d[:, 0] > 2.5) | (w.sum(1) == 0)] = np.nan
+        cm = val.reshape(H, W).astype('f4'); src.append(dict(nom='DWD ICON-D2 2,2 km', run=run2))
+    try: EU = _icon_eu(log)
+    except Exception as e: log('carte France : ICON-EU échec', repr(e)[:150]); EU = None
+    trou = ~np.isfinite(cm)
+    if EU and trou.any():
+        if EU[0] == 'reg':
+            _, run3, V, la0, lo0, dla, dlo = EU; r = (la - la0) / dla; c = ((lo - lo0) % 360) / dlo
+            ve = map_coordinates(np.nan_to_num(V), [r, c], order=1, mode='nearest').astype('f4')
+        else:
+            from scipy.spatial import cKDTree
+            _, run3, ELA, ELO, EV = EU; m = (ELA > FR_BOX[1] - 1) & (ELA < FR_BOX[3] + 1) & (ELO > FR_BOX[0] - 1) & (ELO < FR_BOX[2] + 1)
+            T = cKDTree(_xyz(ELA[m], ELO[m])); d, ii = T.query(_xyz(la[trou], lo[trou]), k=3); w = 1 / np.maximum(d * 6371, 1) ** 2; vv = EV[m][ii]; w = np.where(np.isfinite(vv), w, 0)
+            ve = np.full(la.shape, np.nan, 'f4'); ve[trou] = (np.nan_to_num(vv) * w).sum(1) / np.maximum(w.sum(1), 1e-9); ve[trou] = np.where((d[:, 0] * 6371 > 8) | (w.sum(1) == 0), np.nan, ve[trou])
+        cm[trou] = ve[trou]; src.append(dict(nom='DWD ICON-EU 6,5 km', run=run3, ou='Pyrénées, Corse et bords de la carte' if D2 else 'toute la carte'))
+    trou = ~np.isfinite(cm)
+    if trou.any() and _D2C.get('ifs') is not None:
+        cm[trou] = _echant_ifs(_D2C['ifs'], la[trou], lo[trou]); cm[cm < 0] = np.nan
+        src.append(dict(nom='ECMWF IFS 25 km', ou='là où les modèles du DWD manquent (moins précis en montagne)'))
+    if not np.isfinite(cm).any(): src = []
+    if not src: log('carte France : aucun modèle'); return None
+    sh = R[..., 0].astype('f4') / 128; terre = R[..., 2] > 0
+    img = np.empty((H, W, 3), 'f4'); img[:] = _hex('#0F2342'); img[terre] = _hex('#3A475F')
+    s_ = terre & (np.nan_to_num(cm) >= 1); img[s_] = couleur_ep(cm[s_])
+    f = np.clip(.42 + .62 * sh, .3, 1.25)[..., None]; img = np.where(terre[..., None], img * f, img)
+    vide = terre & ~np.isfinite(cm); yy, xx = np.mgrid[0:H, 0:W]; hach = vide & (((xx + yy) // 6) % 3 == 0); img[hach] = img[hach] * .55 + _hex('#8E9AB0') * .45   # aucun modèle : hachures (« pas de donnée »)
+    o_vide = float(vide.sum() / max(1, terre.sum()))
+    o = dict(src=src, box=list(FR_BOX), taille=[W, H], fichiers=[], sans_donnee=round(o_vide, 3))
+    for nom, w in (('FR_ep.webp', FR_W[0]), ('FR_ep_zoom.webp', FR_W[1])):
+        im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+        if w != W: im = im.resize(fr_taille(w), Image.LANCZOS)
+        im.save(os.path.join(SORTIE, nom), 'WEBP', quality=80, method=6); o['fichiers'].append(nom)
+    o['carte'], o['carte_zoom'] = o['fichiers']; o['taille_vue'] = list(fr_taille(FR_W[0]))
+    log('carte France :', W, 'x', H, '; sources', [x['nom'] for x in src], '; pixels enneigés', int(s_.sum()))
+    return o

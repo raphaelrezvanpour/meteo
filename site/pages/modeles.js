@@ -1,0 +1,730 @@
+// Page Cartes des modèles (#modeles) : la prévision brute d'AROME (pression au niveau de la mer en couleur, limite pluie-neige, pluie et neige au rendu de l'accueil, géopotentiel 500 hPa, température 850 hPa…),
+const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return i; };   // les données peuvent venir d'un autre domaine (miroir embellie.lovable.app) : sans cela WebGL refuse les images
+// toutes les 3 h de +0 à +48 h. Fonds raster webp + isolignes vectorielles (SVG) calculés par outils/cartes_modeles_rendu.py (branche modeles → d/modeles/arome/).
+// Fond fixe : img/modeles-fond.json (côtes, frontières, départements, villes) et img/modeles-ombrage.webp (relief ombré).
+(window.EMB_PAGES = window.EMB_PAGES || {}).modeles = E => {
+  const { html, useEffect, useRef } = E;
+  const NS = 'http://www.w3.org/2000/svg', MQ = matchMedia('(max-width: 900px)');
+  const MODS = [['AROME', 1], ['ARPEGE', 0], ['IFS', 0], ['GFS', 0], ['ICON', 0]];
+  // les cartes, dans l'ordre du menu. fonce : fond sombre (lignes claires) ; lignes : [clé du json, ton, suffixe] ; v : lecture au point (champs de val_<carte>_hXX.bin)
+  const PL = [[.1, '#2F6FE0'], [.5, '#3D8BFF'], [1, '#2FC3E8'], [2, '#3DDC97'], [4, '#F2DE4A'], [8, '#FF9A3C'], [16, '#FF4D4D'], [32, '#E040FB']];
+  // limite pluie-neige (paliers de 200 m) : du violet (au ras du sol) au rouge (très haut), lisible d'un coup d'œil ; pression : bleus et violets (dépressions) -> jaunes et orangés (anticyclones)
+  const LPN = [[0, '#3A1C7A'], [300, '#3F33B8'], [600, '#2F5FE0'], [900, '#2E8BEA'], [1200, '#2DB7E0'], [1500, '#34CDB0'], [1800, '#5BCF72'], [2100, '#A6D84E'], [2400, '#EAD94A'], [2700, '#F6B13C'], [3000, '#F27A36'], [3300, '#E04436'], [3600, '#B5243F']];
+  const PMER = [[970, '#3B1E73'], [980, '#4A3AA8'], [990, '#3F67D0'], [1000, '#3E95DA'], [1007, '#5CC0D2'], [1013, '#8ED6B0'], [1018, '#CFE08A'], [1023, '#F2D36A'], [1028, '#F4AE55'], [1034, '#EE8448'], [1041, '#D65A40'], [1048, '#A8344A']];
+  // palettes communes du site (window.EMB_PAL de carte.js) : température par 2 °C (−20 à 40 °C, aussi la masse d'air 850 hPa), vent et rafales par 10 km/h ;
+  // isotherme 0 °C : la palette de la limite pluie-neige (mêmes couleurs aux mêmes altitudes), prolongée jusqu'à 4 400 m
+  const TPAL = EMB_PAL.pts(EMB_PAL.t), VPAL = EMB_PAL.pts(EMB_PAL.v), ISO0 = LPN.concat([[4000, '#8A1A4A'], [4400, '#62164F']]);
+  const ALT = [[0, '#E8EEF8'], [300, '#B9C8F0'], [600, '#8EA6E8'], [1000, '#6E86D8'], [1500, '#5E9AC8'], [2000, '#6CB89A'], [2500, '#B8C860'], [3000, '#E2B04A'], [3500, '#E07A3A'], [4000, '#C04A4A']];
+  const f1 = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toFixed(d).replace('.', ','), mm = x => f1(Math.max(0, x)) + ' mm', DIR = d => ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(((d % 360) + 360) % 360 / 45) % 8];
+  const hPa = x => f1(1000 + x) + ' hPa', m100 = x => (Math.round(x / 10) * 10).toLocaleString('fr-FR') + ' m';
+  const sg = n => (n < 0 ? '−' : '') + Math.abs(n), CH10 = [x => sg(Math.round(x / 10)), x => x / 10], CHM = [x => String(Math.max(0, Math.round(x / 100) * 100)), x => x];   // chiffres sur la carte : [texte, valeur dans l'unité de la palette] depuis la 1re valeur au point
+  // Nuages : deux rendus calculés ici (initNeb) à partir des champs bruts d'AROME (ciel_hXX : couverture basse, moyenne, haute), sur fond sombre uni.
+  // « etages » : chaque étage dans sa couleur ; « total » : couverture totale (recouvrement aléatoire des trois étages) en niveaux de gris, paliers de 10 %, façon Météociel.
+  // Rendu retenu : NEBT (l'autre reste disponible pour comparer : localStorage emb-modeles-nebt = "total" ou "etages").
+  const NEBC = [['Bas', '#F2F5F8'], ['Moyens', '#4F9BEA'], ['Hauts', '#D77BE0']], tot3 = x => 100 * (1 - (1 - x[0] / 100) * (1 - x[1] / 100) * (1 - x[2] / 100));
+  const NEBV = {
+    etages: { t: 'Nuages', s: 'Couverture des nuages bas (blanc), moyens (bleu) et hauts (violet) : plus la teinte est franche, plus le ciel est couvert à cet étage', fonce: 1, trait: 1, lignes: [], neb: 0,
+      couches: NEBC.map(([t, c]) => [t, `linear-gradient(90deg,#1B2B38,${c})`]), note: 'Bas : jusqu’à 2\u00A0000 m environ · moyens : de 2\u00A0000 à 6\u00A0000 m · hauts : au-delà (cirrus). Les nuages bas sont dessinés par-dessus les autres.',
+      v: x => [['Couverture totale', Math.round(tot3(x)) + ' %'], ['nuages bas', Math.round(x[0]) + ' %'], ['moyens', Math.round(x[1]) + ' %'], ['hauts', Math.round(x[2]) + ' %']] },
+    total: { t: 'Nuages', s: 'Couverture nuageuse totale (nuages bas, moyens et hauts réunis), par paliers de 10 % : sombre = ciel clair, blanc = ciel couvert', fonce: 1, trait: 1, lignes: [], neb: 1,
+      gr: [[0, '#1B2B38'], [100, '#F4F6F8']], pas: 10, u: '%', tk: [0, 25, 50, 75, 100], note: 'Les voiles d’altitude comptent comme des nuages.',
+      v: x => [['Couverture totale', Math.round(tot3(x)) + ' %'], ['nuages bas', Math.round(x[0]) + ' %'], ['moyens', Math.round(x[1]) + ' %'], ['hauts', Math.round(x[2]) + ' %']] } };
+  const NEBT = (() => { try { const v = JSON.parse(localStorage.getItem('emb-modeles-nebt')); return NEBV[v] ? v : 'etages'; } catch { return 'etages'; } })();
+  const PARS = {
+    cumul: { t: 'Cumul de précipitations', s: 'Tout ce qui tombe à partir de maintenant (l’heure de départ du curseur) : pluie, neige et grésil', depuis: 1, fonce: 1, lignes: [], gr: [[.5, '#1E4FB8'], [2, '#2F7DF0'], [5, '#2FC3E8'], [10, '#3DDC97'], [20, '#C8E04A'], [40, '#F2B23A'], [70, '#F0643C'], [100, '#D03B8C'], [150, '#9B3BD0']], log: 1, u: 'mm', tk: [.5, 2, 10, 40, 150],
+      types: [['Neige', 'linear-gradient(90deg,#6A30F0,#9C7BFF,#FFFFFF)'], ['Grésil', 'linear-gradient(90deg,#C87A2E,#FFC977)']], note: 'Neige en eau fondue ; en cm au survol (1 mm ≈ 0,6 à 1,5 cm selon le froid).',
+      v: x => [['Cumul total', mm(x[0] / 10)], ['pluie', mm(x[1] / 10)], ['neige', `${mm(x[2] / 10)} ≈ ${f1(Math.max(0, x[3] / 10), 0)} cm`], ['grésil', mm(x[4] / 10)]] },
+    precip: { t: 'Pluie et neige', s: 'Précipitations de l’heure écoulée, par type', fonce: 1, lignes: [], gr: PL, log: 1, u: 'mm/h', tk: [.1, 1, 4, 16, 32],
+      types: [['Neige', 'linear-gradient(90deg,#7F50F5,#B7A2FF,#FFFFFF)'], ['Grésil', 'linear-gradient(90deg,#C87A2E,#FFC977)'], ['Pluie sur sol gelé', '#FF3D7F']], note: 'Pluie sur sol gelé : pluie par température à 2 m sous 0 °C, risque de verglas.',
+      v: x => [['Précip. de l’heure', mm(x[0] / 10)], ['dont neige', mm(x[1] / 10)], ['grésil', mm(x[2] / 10)], ['pluie sur sol gelé', mm(x[3] / 10)]] },
+    t2m: { t: 'Température', s: 'Température de l’air à 2 m, par paliers de 2 °C ; isotherme 0 °C', lignes: [['t2m', 'b', 0, '', 1]], champ: { c: 't2m', fin: 1, pas: 2, omb: 1, mer: .95 }, gr: TPAL, u: '°C', tk: [-20, -10, 0, 10, 20, 30, 40], ch: CH10,
+      v: x => [['Température 2 m', f1(x[0] / 10) + ' °C']] },
+    rafales: { fleches: 1, clair: 1, t: 'Rafales', s: 'Rafale maximale de l’heure, par paliers de 10 km/h ; flèches : vent moyen à 10 m', lignes: [], champ: { c: 'rafales', fin: 1, pas: 10, omb: 1, flux: 1, mer: .95 }, gr: VPAL, u: 'km/h', tk: [0, 50, 70, 100, 150],
+      note: 'Seuils du site : rafales fortes dès 50 km/h, vent fort dès 70 km/h, très fort dès 100 km/h.', ch: [x => String(Math.round(x)), x => x],
+      v: x => [['Rafales', Math.round(x[0]) + ' km/h'], ['Vent moyen', Math.round(x[1]) + ' km/h'], ['Venant du', `${DIR(x[2])} (${Math.round(x[2])}°)`]] },
+    nuages: NEBV[NEBT],
+    neige: { t: 'Limite pluie-neige', s: 'Altitude de la limite pluie-neige, par paliers de 200 m ; hachures : relief au-dessus de la limite', lignes: [], champ: { c: 'lpn', pas: 200, hach: 1 }, gr: LPN, u: 'm', tk: [0, 1000, 2000, 3000], ch: CHM,
+      hach: 'Relief au-dessus de la limite : la neige peut tenir au sol', note: 'Limite estimée : altitude où la température humide passe 1 °C (niveaux de pression d’AROME).', v: x => [['Limite pluie-neige', '≈ ' + m100(x[0])], ['Isotherme 0 °C', m100(x[1])], ['Neige de l’heure', mm(x[2] / 10)]] },
+    orages: { t: 'Orages', s: 'Énergie disponible pour les orages (CAPE)', fonce: 1, lignes: [], gr: [[50, '#2D5A8C'], [200, '#3FC0A0'], [500, '#E2D15C'], [1000, '#F29A43'], [2000, '#E04A3A'], [3000, '#B0207A']], u: 'J/kg', tk: [50, 500, 1000, 2000, 3000],
+      note: 'Au-dessus de 500 J/kg, l’air peut nourrir des orages s’il se soulève.', v: x => [['CAPE', Math.round(x[0]) + ' J/kg']] },
+    pmer: { t: 'Pression', s: 'Pression au niveau de la mer, isobares tous les 5 hPa', lignes: [['pmer', 'w', 5]], champ: { c: 'pmer' }, gr: PMER, u: 'hPa', tk: [980, 1000, 1020],
+      v: x => [['Pression', hPa(x[0] / 10)]] },
+    iso0: { t: 'Isotherme 0 °C', s: 'Altitude où la température passe 0 °C, par paliers de 200 m (couleurs de la limite pluie-neige)', lignes: [], champ: { c: 'iso0', pas: 200, omb: 1, mer: .95 }, gr: ISO0, u: 'm', tk: [0, 1000, 2000, 3000, 4000], ch: CHM,
+      v: x => [['Isotherme 0 °C', m100(x[0])]] },
+    z500: { t: 'Altitude 500 hPa', s: 'Géopotentiel 500 hPa et pression au sol', lignes: [['z500', 'd', 40, '', 0, 10], ['pmer', 'w', 5]], gr: [[500, '#2A1660'], [516, '#3A2E9C'], [528, '#2F5FC4'], [540, '#2E92D2'], [550, '#36BCC0'], [558, '#76CE96'], [566, '#E2D15C'], [574, '#F29A43'], [582, '#DE5A3C'], [594, '#9C2338']], u: 'dam', tk: [500, 520, 540, 560, 580, 594], ch: CH10,
+      v: x => [['Géopotentiel 500', f1(x[0] / 10) + ' dam'], ['Pression', hPa(x[1] / 10)]] },
+    t850: { t: 'Masse d’air 850 hPa', s: 'Température vers 1 500 m, par paliers de 2 °C, et pression au sol', lignes: [['t850', 'b', 0, '', 1], ['pmer', 'w', 5]], champ: { c: 't850', pas: 2, omb: 1, mer: .95 }, gr: TPAL, u: '°C', tk: [-20, -10, 0, 10, 20, 30, 40], ch: CH10,
+      v: x => [['T 850 hPa', f1(x[0] / 10) + ' °C'], ['Pression', hPa(x[1] / 10)]] } };
+  // carte « ciel » de Pluie et neige (rendu de la carte Prévision ; la carte Nuages a son propre rendu, initNeb) : légende de la pluie (palette de carte.js, en mm/h), de la neige, du grésil et de la pluie sur sol gelé
+  const CIEL = {
+    precip: { s: 'Précipitations de l’heure écoulée, sous les nuages : le rendu de la carte de l’accueil', acc: 1, gr: [[.1, '#2B6FA8'], [.24, '#2F93D2'], [.48, '#4DB6EA'], [.95, '#93E3F2'], [1.9, '#FFE98F'], [3.8, '#FFB25C'], [7.5, '#FB6F5C'], [15, '#D9376E'], [34, '#9A1F86'], [60, '#5E1470']], tk: [.1, 1, 4, 15, 60],
+      types: [['Neige', 'linear-gradient(90deg,#B7A2FF,#9C7BFF,#8354FF,#6A30F0,#4F18C6)'], ['Grésil', 'radial-gradient(circle,#FFEFC7 .8px,transparent 1.2px) 0 0/4px 4px,linear-gradient(90deg,#C77A2E,#FFCC78)'], ['Pluie sur sol gelé', 'repeating-linear-gradient(135deg,#F5458F 0 2px,rgba(245,69,143,.3) 2px 5px)']],
+      note: 'Pluie sur sol gelé : pluie par température à 2 m sous 0 °C, risque de verglas. Nuages et nuit comme sur la carte Prévision.' } };
+  const LN = { w: 'isobares 5\u00A0hPa', d: { z500: 'isohypses 4\u00A0dam', lpn: 'limite tous les 500\u00A0m', iso0: 'courbes tous les 500\u00A0m' }, b: 'isotherme 0\u00A0°C' };
+  const TH = ['cumul', 'precip', 't2m', 'rafales', 'nuages', 'neige', 'orages', 'pmer', 'iso0', 'z500', 't850'];   // toutes les vignettes sont fixes (outils/vignettes_modeles.py)
+  const VILLES = [['Aucune', 0], ['Principales', 1], ['Plus', 2], ['Toutes', 3]];
+  const lit = (k, d) => { try { const v = localStorage.getItem('emb-modeles-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+  const garde = (k, v) => { try { localStorage.setItem('emb-modeles-' + k, JSON.stringify(v)); } catch { } };
+  const S = { p: lit('carte', 'precip'), t: null, v: lit('vitesse', 1), fil: lit('filets', false), leg: lit('legende', !matchMedia('(max-width: 900px)').matches), z: null, vil: null, play: 0, pt: null, chf: lit('chiffres', false), jn: true };   // gardé d'une visite de la page à l'autre
+  const paris = (iso, o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(iso));
+  const my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI;
+  const pad = h => String(h).padStart(2, '0');
+
+  function monte(root) {
+    const $ = k => root.querySelector(`[data-r="${k}"]`), el = (n, a = {}, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+    const BASE = (window.DATA_BASE || '') + 'd/modeles/arome/', mob = () => MQ.matches, L = {}, VAL = {}; let IX, FD, VQ = '', fini = false;
+    if (!PARS[S.p]) S.p = 'precip';
+    if (S.vil == null) S.vil = lit('villes', 1);
+    const img = (p, h) => `${BASE}${(PARS[p] || {}).im || p}_h${pad(h)}.webp${VQ}`;   // im : carte dessinée sur les images d'une autre (ex. pression sur le géopotentiel 500)
+    const grad = p => { const P = cielOn() && CIEL[p] ? { ...PARS[p], ...CIEL[p] } : PARS[p], f = P.log ? Math.log : x => x, a = f(P.gr[0][0]), b = f(P.gr[P.gr.length - 1][0]);
+      const pas = P.champ && P.champ.pas || P.pas; if (pas) { const n = Math.round((b - a) / pas), L = [], pc = k => (k / n * 100).toFixed(2) + '%'; for (let k = 0; k < n; k++) { const c = couleur(P.gr, a + (k + .5) * pas); L.push(`${c} ${pc(k)}`, `${c} ${pc(k + 1)}`); } return `linear-gradient(90deg,${L.join(',')})`; }   // paliers nets, comme sur la carte
+      return `linear-gradient(90deg,${P.gr.map(g => `${g[1]} ${((f(g[0]) - a) / (b - a) * 100).toFixed(1)}%`).join(',')})`; };
+    const couleur = (gr, x) => { let i = 1; while (i < gr.length - 1 && gr[i][0] < x) i++; const f = Math.max(0, Math.min(1, (x - gr[i - 1][0]) / (gr[i][0] - gr[i - 1][0])));
+      return '#' + [1, 3, 5].map(k => { const a = parseInt(gr[i - 1][1].slice(k, k + 2), 16), b = parseInt(gr[i][1].slice(k, k + 2), 16); return Math.round(a + (b - a) * f).toString(16).padStart(2, '0'); }).join(''); };
+    // légende de la carte « Pluie et neige » : celle de la carte de l'accueil (app.js : LEG.pluie, rangées Pluie / Neige, pluie verglaçante possible)
+    const LEGACC = 'rgba(43,111,168,.3),rgba(43,111,168,.38) 8%,#2F93D2 15%,#4DB6EA 24%,#93E3F2 34%,#FFE98F 45%,#FFB25C 56%,#FB6F5C 67%,#D9376E 78%,#9A1F86 91%,#5E1470';
+    // intensités en mm/h sous la barre, à leur place réelle sur la palette (même graduation que l'accueil, app.js : LEGMM)
+    const MMH = [['0,1', 7], ['1', 35], ['4', 57], ['15', 78]];
+    const legAcc = () => `<div class="lgr"><span>Pluie</span><i style="background:linear-gradient(90deg,${LEGACC})"></i><span>Neige</span><i class="nsw"></i><span></span><p class="lmm">${MMH.map(([v, q]) => `<span style="left:${q}%">${v}</span>`).join('')}<span class="lmu">mm/h</span></p><span></span><div>${['bruine', 'faible', 'modérée', 'forte', 'très forte'].map(x => `<span>${x}</span>`).join('')}</div></div><p class="orx vgl" data-r="vgl" hidden><b aria-hidden="true"></b>Pluie verglaçante possible</p>`;
+    const depuis = long => { const q = Date.parse(IX.run) + S.t0 * 36e5, hm = paris(q, { hour: '2-digit', minute: '2-digit' }).split(/\D+/); return `${long ? '' : paris(q, { weekday: 'short' }) + ' '}${hm[0]} h${hm[1] !== '00' ? ' ' + hm[1] : ''}`; };
+    function legende(p, ad) { const P = cielOn() && CIEL[p] ? { ...PARS[p], ...CIEL[p] } : PARS[p]; if (P.acc) return legAcc(); let o = P.depuis && S.t0 != null ? `<span class="mo-dp">Cumul depuis ${depuis()}</span>` : '';
+      if (P.gr) { const f = P.log ? Math.log : x => x, a = f(P.gr[0][0]), b = f(P.gr[P.gr.length - 1][0]);
+        // barre et graduations de même largeur ; l'unité à droite, sur la ligne des graduations (jamais seule sur une ligne, jamais coupée)
+        o += (P.types ? '<span class="mo-ty">Pluie</span>' : '') + `<div class="mo-gb"><div><i class="mo-gr" style="background:${grad(p)}"></i><div class="mo-tk">${P.tk.map(t => { const q = (f(t) - a) / (b - a) * 100; return `<span style="left:${q.toFixed(1)}%;transform:translateX(-${q.toFixed(0)}%)">${(P.tkf ? P.tkf(t) : String(t)).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}</span>`; }).join('')}</div></div><span class="mo-u">${P.u}</span></div>`; }
+      if (P.types) o += `<div class="mo-ln">${P.types.map(([t, bg]) => `<span><span class="mo-sw" style="background:${bg}"></span>${t}</span>`).join('')}</div>`;
+      if (P.couches) o += `<div class="mo-ln mo-cc">${P.couches.map(([t, c]) => `<span><span class="mo-sw" style="background:${c}"></span>${t}</span>`).join('')}</div>`;
+      if (P.hach) o += `<div class="mo-ln"><span><span class="mo-sw mo-hc"></span>${P.hach}</span></div>`;
+      // échantillon de chaque trait : le trait réel de la carte (couleur, épaisseur, pointillés, liseré), posé sur la couleur de la carte là où il passe
+      const ln = P.lignes.map(([k, t, pas]) => [t, t === 'd' ? LN.d[k] : t === 'w' ? `isobares ${pas}\u00A0hPa` : LN[t]]); if (P.filets || S.fil) ln.push(['f', 'filets : vent à 10 m']); else if (P.fleches) ln.push(['f', 'flèches : vent moyen à 10 m']);
+      const fondL = t => P.champ || !P.gr ? (P.champ ? couleur(P.gr, (P.gr[0][0] + P.gr[P.gr.length - 1][0]) / 2) : '#04121B') : couleur(P.gr, t === 'b' ? 0 : P.gr[Math.floor(P.gr.length / 2)][0]);
+      const ech = t => { const w = t === 'b' ? 2 : t === 'd' ? 1.1 : P.champ ? 1.9 : (P.lignes.length > 1 ? 1.15 : 1.25), c = t === 'd' ? 'rgba(12,21,34,.62)' : t === 'b' ? '#1F3F9E' : 'rgba(255,255,255,.92)', l = (s, wd, da) => `<line x1="1" y1="6" x2="27" y2="6" stroke="${s}" stroke-width="${wd}"${da ? ' stroke-dasharray="6 4"' : ''}/>`;
+        return `<b class="mo-lc" style="background:${fondL(t)}"><svg width="28" height="12" viewBox="0 0 28 12" aria-hidden="true">${t === 'w' && P.champ ? l('rgba(8,20,34,.38)', 4) : ''}${l(c, w, t === 'b')}</svg></b>`; };
+      if (ln.length) o += `<div class="mo-ln">${ln.map(l => `<span>${l[0] === 'f' ? '<b class="fl">➜</b>' : ech(l[0])}${l[1]}</span>`).join('')}</div>`;
+      if (ad && P.lignes.some(l => l[0] === 'pmer')) o += `<div class="mo-ln"><span><b class="ad" style="color:#FF8A7A">D</b>dépression</span><span><b class="ad" style="color:#8CC3FF">A</b>anticyclone</span></div>`;
+      if (P.note) o += `<p class="mo-nt">${P.note}</p>`;
+      return o; }
+    function vue() {   // la France remplit la carte (tout le domaine en largeur sur ordinateur, la France seule sur mobile), sans sortir du domaine AROME
+      const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), px = (lo, la) => [(lo - lo0) * sc, (my(la1) - my(la)) * sc], m = $('map'), r = m.clientWidth / Math.max(1, m.clientHeight);
+      const [x0, y0] = mob() ? px(-5.4, 51.4) : px(-7.8, 52.6), [x1, y1] = mob() ? px(9.9, 41.3) : px(12.2, 40.8);
+      let w = x1 - x0, h = y1 - y0; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; if (w / h < r) w = h * r; else h = w / r;
+      if (w > IX.W) { w = IX.W; h = w / r; } if (h > IX.H) { h = IX.H; w = h * r; }
+      return [Math.max(0, Math.min(IX.W - w, cx - w / 2)), Math.max(0, Math.min(IX.H - h, cy - h / 2)), w, h]; }
+    // une boîte touche-t-elle un segment ? (pour que les noms de villes évitent les isolignes)
+    const coupe = (b, x1, y1, x2, y2) => { if (Math.max(x1, x2) < b[0] || Math.min(x1, x2) > b[2] || Math.max(y1, y2) < b[1] || Math.min(y1, y2) > b[3]) return false;
+      if ((x1 >= b[0] && x1 <= b[2] && y1 >= b[1] && y1 <= b[3]) || (x2 >= b[0] && x2 <= b[2] && y2 >= b[1] && y2 <= b[3])) return true;
+      const s = (x, y) => Math.sign((x2 - x1) * (y - y1) - (y2 - y1) * (x - x1)), c = [s(b[0], b[1]), s(b[2], b[1]), s(b[0], b[3]), s(b[2], b[3])]; return Math.min(...c) <= 0 && Math.max(...c) >= 0; };
+    // ---- moteur v5 : comme la page Prévision, un vrai mouvement entre deux heures.
+    // Fonds : WebGL, les images des heures a et a+1 sont advectées vers l'instant t le long du champ de mouvement (flot optique calculé dans le workflow),
+    // puis mêlées ; le relief ombré est appliqué dans le même passage. Lignes : le champ lui-même (grille de 0,2°) est interpolé entre a et a+1 et les
+    // isolignes sont retracées à chaque image (marching squares), étiquettes comprises ; centres A/D et flèches du vent interpolés aussi.
+    const VIT = 1.6, PCU = new Map(), PCP = {}, CB = { a: null, v: null }, LP = {}, VENT = {}, VP = {}, ISO = {}, IP = {}, IMG = new Map(), TEX = new Map(), FLX = {}, DEJA = new Set();
+    let VB = null, K = 1, B0 = [], BV = [], tex = '', hPt = null, raf = 0, tPrec = 0, finT = 0, GL = null, ombOk = false; const stats = root.__stats = { images: 0, s: 0, ms: 0 };
+    const OMB = imgX(); OMB.src = 'img/modeles-ombrage.webp'; OMB.decode().then(() => { ombOk = true; if (GL) GL.omb = GL.tex(OMB); peins(); }).catch(() => {});
+    const TMAX = () => IX.echeances[IX.echeances.length - 1];
+    const TMIN = () => Math.max(IX.echeances[0], Math.min(TMAX(), Math.ceil((Date.now() - Date.parse(IX.run)) / 9e5 - .02) / 4));   // quart d'heure suivant, comme la page Prévision
+    const FLC = p => p === 'pmer' ? 'precip' : p, champs = () => [...new Set(PARS[S.p].lignes.map(l => l[0]).concat(PARS[S.p].champ && !PARS[S.p].champ.fin ? [PARS[S.p].champ.c] : []))];
+    // une donnée de l'heure affichée arrive après l'image (lignes, centres A/D, flèches) : on repeint, et on replace les villes autour des nouvelles lignes
+    let rafF = 0, vilF = 0; const frais = (h, vil) => { if (fini || !IX || S.p === 'cumul' || Math.abs(h - S.t) >= 2) return; vilF |= vil; if (rafF) return;
+      rafF = requestAnimationFrame(() => { rafF = 0; if (vilF && !geste && VB) villes0(); vilF = 0; if (!S.play) peins(); }); };
+    const chargeL = h => LP[h] || (LP[h] = fetch(`${BASE}lignes_h${pad(h)}.json${VQ}`).then(r => r.json()).then(j => { L[h] = j; frais(h, 0); return j; }).catch(e => { delete LP[h]; throw e; }));
+    const chargeV = h => VP[h] || (VP[h] = fetch(`${BASE}vent_h${pad(h)}.json${VQ}`).then(r => r.ok ? r.json() : []).catch(() => []).then(j => { VENT[h] = j; frais(h, 0); return j; }));
+    const chargeI = (c, h) => IP[c + h] || (IP[c + h] = fetch(`${BASE}iso_${c}_h${pad(h)}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { const z = ISO[c + h] = new Int16Array(b); if (champs().includes(c)) frais(h, 1); return z; }).catch(e => { delete IP[c + h]; throw e; }));
+    function chargeF(p) { const c = FLC(p); if (FLX[c] !== undefined || !(IX.flux && IX.flux.cartes.includes(c))) return; FLX[c] = null;   // un fichier par carte : toutes les paires d'heures
+      const im = imgX(); im.src = `${BASE}flux_${c}.webp${VQ}`; im.decode().then(() => { FLX[c] = im; peins(); }).catch(() => { delete FLX[c]; }); }
+    function image(p, h) { const q = p + '|' + h; let o = IMG.get(q); if (o) return o;
+      const im = imgX(); im.decoding = 'async'; o = { im, ok: false, h }; IMG.set(q, o); im.src = img(p, h);
+      im.decode().then(() => { o.ok = true; if (cour().includes(p) && Math.abs(h - S.t) < 2) peins(); }).catch(() => IMG.delete(q));
+      const cu = k2 => cour().includes(k2.split('|')[0]); if (IMG.size > 32) [...IMG.entries()].filter(([k2]) => !cu(k2)).concat([...IMG.entries()].filter(([k2, v]) => cu(k2) && Math.abs(v.h - S.t) > 6)).slice(0, IMG.size - 28).forEach(([k2]) => { IMG.delete(k2); const t = TEX.get(k2); if (t && GL) { GL.g.deleteTexture(t); TEX.delete(k2); } });
+      return o; }
+    // cumul « depuis maintenant » : pluie, neige et grésil de chaque heure (pcum_hXX.webp, codage log), additionnés ici depuis l'heure de départ S.t0
+    const LH = Math.log(401) / 255, DEC = Float32Array.from({ length: 256 }, (_, v) => (Math.exp(v * LH) - 1) / 4);
+    let NXC = 0, NYC = 0, FBI = null, FBok = false;
+    function chargeP(h) { if (PCU.has(h) || PCP[h]) return; const im = imgX(); PCP[h] = im; im.src = `${BASE}pcum_h${pad(h)}.webp${VQ}`;
+      im.decode().then(() => { const c = Object.assign(document.createElement('canvas'), { width: im.naturalWidth, height: im.naturalHeight }), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+        const d = x.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, a = new Uint8Array(n * 3); for (let i = 0; i < n; i++) { a[3 * i] = d[4 * i]; a[3 * i + 1] = d[4 * i + 1]; a[3 * i + 2] = d[4 * i + 2]; }
+        NXC = c.width; NYC = c.height; PCU.set(h, a); delete PCP[h]; if (S.p === 'cumul') peins(); }).catch(() => { delete PCP[h]; }); }
+    const h1 = () => Math.floor(S.t0) + 1;   // première heure (h-1, h] qui chevauche le cumul
+    function base(a) {   // cumul (mm) de S.t0 à l'heure a, par type ; null si une heure manque
+      if (CB.a === a && CB.v) return CB.v; const n = NXC * NYC; if (!n) return null;
+      const ajoute = (v, h) => { const H = PCU.get(h), w = Math.min(1, h - S.t0); if (!H) return false; for (let i = 0; i < 3 * n; i++) v[i] += DEC[H[i]] * w; return true; };
+      if (CB.v && CB.a === a - 1 && a >= h1()) { if (!ajoute(CB.v, a)) return null; CB.a = a; return CB.v; }
+      const v = new Float32Array(3 * n); for (let h = h1(); h <= a; h++) if (!ajoute(v, h)) return null; CB.a = a; CB.v = v; return v; }
+    const pretC = h => FBok && Array.from({ length: Math.max(0, Math.min(TMAX(), h + 1) - h1() + 1) }, (_, i) => h1() + i).every(x => PCU.has(x));
+    const pret = h => S.p === 'cumul' ? pretC(h) : !!((!chOn() || VALR[S.p + h]) && L[h] && (!PARS[S.p].fleches || VENT[h]) && champs().every(c => ISO[c + h]) && cour().every(p => (p !== S.p && h < 1) || (IMG.get(p + '|' + h) || {}).ok));
+    // images de la carte affichée : Pluie et neige (carte « ciel ») et Nuages (initNeb) se dessinent à partir des champs ciel_hXX (et pcum_hXX pour la pluie)
+    // cartes « champ » (limite pluie-neige, pression, isotherme 0 °C, masse d'air) : dessinées ici à partir de la grille de 0,2° (iso_*), sans image ;
+    // température et rafales : à partir des valeurs fines (fin_<carte>_hXX.webp, un octet par point, ≈ la maille d'AROME)
+    const cour = () => cielOn() ? ['ciel', 'pcum'] : nebOn() ? ['ciel'] : PARS[S.p].champ && GL && GL.champ ? (PARS[S.p].champ.fin ? ['fin_' + S.p] : []) : [S.p];
+    function precharge(t) { const a = Math.floor(t), P = PARS[S.p]; if (cielOn()) { chargeF('precip'); chargeF('nuages'); } else chargeF(S.p);
+      if ((S.p === 'cumul' || nebOn()) && !FBI) { FBI = imgX(); FBI.src = `${BASE}fond_base.webp${VQ}`; FBI.decode().then(() => { FBok = true; peins(); }).catch(() => { FBI = null; }); }
+      if (S.p === 'cumul') { if (!FBI) { FBI = imgX(); FBI.src = `${BASE}fond_base.webp${VQ}`; FBI.decode().then(() => { FBok = true; peins(); }).catch(() => { FBI = null; }); }
+        for (let h = Math.max(h1(), a - 1); h <= TMAX(); h++) chargeP(h); for (let h = h1(); h < a; h++) chargeP(h); return; }
+      for (const d of [0, 1, 2, -1, 3, 4, 5, 6, 7, 8, 9, 10]) { const h = a + d; if (h < IX.echeances[0] || h > TMAX()) continue; for (const q of cour()) if (!(q !== S.p && h < 1)) image(q, h); chargeL(h); if (P.fleches) chargeV(h); if (chOn() && d < 4 && h >= 1) valR(h); for (const c of champs()) chargeI(c, h); }
+      if (DEJA.has(S.p)) return; DEJA.add(S.p);   // puis tout le reste du run, en douceur, dans le cache du navigateur
+      const p = S.p, hs = IX.echeances.filter(h => h >= Math.floor(TMIN())); let i = 0;
+      const f = () => { if (fini || p !== S.p) { DEJA.delete(p); return; } for (let n = 0; n < 2 && i < hs.length; n++, i++) { for (const q of cour()) if (!(q !== S.p && hs[i] < 1)) fetch(img(q, hs[i])).catch(() => {}); chargeL(hs[i]); for (const c of champs()) chargeI(c, hs[i]); } if (i < hs.length) setTimeout(f, 250); }; setTimeout(f, 600); }
+    // --- WebGL : advection des deux images vers l'instant t (même principe que carte.js : A(q - d·u) mêlé à B(q + d·(1-u)))
+    function initGL() {
+      const cv = $('toile'), g = cv.getContext('webgl', { premultipliedAlpha: false, antialias: false }); if (!g) return null;
+      const sh = (t, src) => { const s = g.createShader(t); g.shaderSource(s, src); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(s)); return s; };
+      const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, 'attribute vec2 a; varying vec2 q; uniform vec4 vb; void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); gl_Position = vec4(a, 0., 1.); }'));
+      g.attachShader(pr, sh(g.FRAGMENT_SHADER, `precision highp float; varying vec2 q; uniform sampler2D A, B, F, O, C, Hh, Fb, Pal; uniform float u, avecF, oa, aOmb, mode, w, jn; uniform vec2 fx, sol; uniform vec4 dom;
+        vec2 d(){ vec2 m = vec2(.5/${2 * (IX.flux || {}).nx || 216}., .5/${(IX.flux || {}).ny || 130}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return (vec2(texture2D(F,t).r, texture2D(F,t+vec2(.5,0.)).r)*255.-128.)*fx; }
+        float sl(float b, float s){ float D = b <= .25 ? ((16.*b-12.)*b+4.)*b : sqrt(b); return s < .5 ? b - (1.-2.*s)*b*(1.-b) : b + (2.*s-1.)*(D-b); }
+        float dl(float v){ return (exp(v*255.*${LH.toFixed(9)})-1.)/4.; }
+        // cumul, jour et nuit (n'est plus utilisé : jn = 0, fond sombre uni) : A = img/modeles-jour.webp, B = img/modeles-terrain.webp (G = lumières des villes)
+        float jour(){ float lon = radians(dom.x + q.x*(dom.y-dom.x)), lat = 2.*atan(exp(radians(dom.z - q.y*(dom.z-dom.w)))) - 1.5708, ha = radians((sol.x-12.)*15.) + lon;
+          return smoothstep(-.15, .06, sin(lat)*sin(sol.y) + cos(lat)*cos(sol.y)*cos(ha)); }
+        vec3 fondJN(){ vec3 b = texture2D(A, q).rgb; float lum = pow(texture2D(B, q).g, 1.15); vec3 n = b*vec3(.10,.14,.24)+vec3(.006,.012,.03)+vec3(1.,.78,.46)*lum*1.15; n = mix(n, n*vec3(.85,.95,1.25), .5); return mix(n, b, jour()); }
+        vec3 cumul(){ vec4 cb = texture2D(C, q); vec3 h = texture2D(Hh, q).rgb; float bt = (exp(cb.r*log(4001.))-1.)/4., hr = dl(h.r), hs = dl(h.g), hg = dl(h.b);
+          float tot = bt + w*(hr+hs+hg), sn = bt*cb.g + w*hs, gr = bt*cb.b + w*hg, pl = max(tot-sn-gr, 0.), x = clamp(log(max(tot,.1)/.1)/log(2000.), 0., 1.);
+          vec3 col = (texture2D(Pal, vec2(x, 1./6.)).rgb*pl + texture2D(Pal, vec2(x, .5)).rgb*sn + texture2D(Pal, vec2(x, 5./6.)).rgb*gr)/max(tot, 1e-6);
+          return mix(jn > .5 ? fondJN() : texture2D(Fb, q).rgb, col, clamp((tot-.2)/1.2, 0., 1.)*.95); }
+        void main(){ vec2 e = avecF > .5 ? d() : vec2(0.); vec3 c = mode > .5 ? cumul() : mix(texture2D(A, q - e*u).rgb, texture2D(B, q + e*(1.-u)).rgb, u);
+          if (aOmb > .5) { float s = texture2D(O, q).r; c = mix(c, vec3(sl(c.r,s), sl(c.g,s), sl(c.b,s)), oa); } gl_FragColor = vec4(c, 1.); }`));
+      g.bindAttribLocation(pr, 0, 'a'); g.linkProgram(pr); g.useProgram(pr); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+      const at = g.getAttribLocation(pr, 'a'); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, 2, g.FLOAT, false, 0, 0); const U = n => g.getUniformLocation(pr, n);
+      ['A', 'B', 'F', 'O', 'C', 'Hh', 'Fb', 'Pal'].forEach((n, i) => g.uniform1i(U(n), i));
+      const tex = src => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, src);
+        for (const [k2, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k2, v); return t; };
+      const vide = tex(Object.assign(document.createElement('canvas'), { width: 2, height: 2 }));
+      const brut = (t, w, h, fmt, data) => { g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texImage2D(g.TEXTURE_2D, 0, fmt, w, h, 0, fmt, g.UNSIGNED_BYTE, data);
+        for (const [k2, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k2, v); return t; };
+      // palettes du cumul (mêmes points que cartes_modeles_rendu.py), indexées en log de 0,1 à 200 mm : pluie, neige, grésil
+      const rp = st => x => { if (x <= st[0][0]) return st[0][1]; for (let i = 1; i < st.length; i++) if (x <= st[i][0]) { const f = (x - st[i - 1][0]) / (st[i][0] - st[i - 1][0]); return st[i - 1][1].map((c, k) => c + f * (st[i][1][k] - c)); } return st[st.length - 1][1]; };
+      const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), RA = [[[.5, '#1E4FB8'], [2, '#2F7DF0'], [5, '#2FC3E8'], [10, '#3DDC97'], [20, '#C8E04A'], [40, '#F2B23A'], [70, '#F0643C'], [100, '#D03B8C'], [150, '#9B3BD0']],
+        [[.5, '#6A30F0'], [2, '#8354FF'], [5, '#9C7BFF'], [10, '#B7A2FF'], [20, '#E2D8FF'], [40, '#FFFFFF']], [[.1, '#C87A2E'], [1, '#F0A048'], [5, '#FFC977']]].map(st => rp(st.map(([v, c]) => [v, hx(c)])));
+      const pal = new Uint8Array(256 * 3 * 4); RA.forEach((f, r) => { for (let i = 0; i < 256; i++) { const c = f(.1 * Math.pow(2000, i / 255)); pal.set([...c.map(Math.round), 255], (r * 256 + i) * 4); } });
+      const palT = brut(g.createTexture(), 256, 3, g.RGBA, pal), cT = g.createTexture(), hT = g.createTexture();
+      const o = { g, pr, U, tex, vide, brut, palT, cT, hT, omb: ombOk ? tex(OMB) : null, fl: {}, fb: null, ca: null, ha: null }; try { o.ciel = initCiel(o); } catch (e) { console.warn('ciel', e); } try { o.champ = initChamp(o); } catch (e) { console.warn('champ', e); } try { o.neb = initNeb(o); } catch (e) { console.warn('nuages', e); } return o; }
+    // ---- carte « ciel » (Pluie et neige) : le rendu de la carte Prévision (carte.js : nuages blancs en volume, voiles d'altitude, pluie et neige
+    // par-dessus, relief, jour et nuit avec les lumières des villes), appliqué aux champs bruts d'AROME (ciel_hXX : nuages bas, moyens, hauts et pluie sur
+    // sol gelé ; pcum_hXX : pluie, neige et grésil de l'heure), avec en plus le grésil (ambre pointillé) et la pluie sur sol gelé (hachures roses).
+    // Fonds fixes : img/modeles-jour.webp (Sentinel-2 cloudless 2016, EOX) et img/modeles-terrain.webp (R relief ombré, G lumières NASA Black Marble, B terre).
+    function initCiel(GL) { const g = GL.g; g.getExtension('OES_standard_derivatives');
+      const sh = (t, src) => { const x = g.createShader(t); g.shaderSource(x, src); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); return x; };
+      const pr = g.createProgram(), rWH = (IX.W / IX.H).toFixed(6), nx = (IX.flux || {}).nx || 108, ny = (IX.flux || {}).ny || 130;
+      g.attachShader(pr, sh(g.VERTEX_SHADER, 'attribute vec2 a; varying vec2 q; uniform vec4 vb; void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); gl_Position = vec4(a, 0., 1.); }'));
+      g.attachShader(pr, sh(g.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives : enable
+        precision highp float; varying vec2 q; uniform sampler2D PA, PB, CA, CB, FP, FN, TR, J; uniform float u, mode, jn, px, acc; uniform vec2 fx, sol, af; uniform vec4 dom;
+        const float RWH = ${rWH};
+        vec2 cl2(vec2 p){ return clamp(p, vec2(.0008), vec2(.9992)); }
+        vec2 fl(sampler2D F, float k){ vec2 m = vec2(.5/${2 * nx}., .5/${ny}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return (vec2(texture2D(F,t).r, texture2D(F,t+vec2(.5,0.)).r)*255.-128.)*fx*k; }
+        float dl(float v){ return (exp(v*255.*${LH.toFixed(9)})-1.)/4.; }
+        vec2 EP, EN;
+        // précipitations de l'heure (mm) : pluie, neige, grésil, pluie sur sol gelé — images des deux heures glissées vers l'instant
+        // ciel_hXX : quatre panneaux l'un sous l'autre (nuages bas, moyens, hauts, pluie sur sol gelé), lus sans déborder d'un panneau sur l'autre
+        float pan(sampler2D C, vec2 p, float k){ return texture2D(C, vec2(clamp(p.x,.0014,.9986), (k + clamp(p.y,.0012,.9988))*.25)).r; }
+        vec4 P1(sampler2D T, sampler2D C, vec2 p){ vec3 h = texture2D(T, cl2(p)).rgb; return vec4(dl(h.r), dl(h.g), dl(h.b), dl(pan(C, p, 3.))); }
+        vec4 pr(vec2 p){ return mix(P1(PA, CA, p - EP*u), P1(PB, CB, p + EP*(1.-u)), u); }
+        float xr(vec4 v){ float t = v.r + v.g + v.b; return t < .02 ? 0. : clamp(log(t/.06)/6.9078, 0., 1.); }
+        float xp(vec2 p){ return mode > .5 ? xr(pr(p)) : 0.; }
+        vec3 N1(sampler2D C, vec2 p){ return vec3(pan(C, p, 0.), pan(C, p, 1.), pan(C, p, 2.)); }
+        vec3 nu0(vec2 p){ return mix(N1(CA, p - EN*u), N1(CB, p + EN*(1.-u)), u); }
+        vec3 nu(vec2 p){ vec3 c = nu0(p); return acc > .5 ? vec3(c.x, 1.-(1.-c.y)*(1.-.6*c.z), c.z) : c; }
+        // jour ou nuit, point par point : hauteur réelle du soleil (même formule que carte.js)
+        float jour(vec2 p){ float lon = radians(dom.x + p.x*(dom.y-dom.x)), lat = 2.*atan(exp(radians(dom.z - p.y*(dom.z-dom.w)))) - 1.5708, ha = radians((sol.x-12.)*15.) + lon;
+          float e = sin(lat)*sin(sol.y) + cos(lat)*cos(sol.y)*cos(ha); return jn > .5 ? smoothstep(-.15,.06,e) : 1.; }
+        float hc(vec2 p){ vec3 r = fract(p.xyx*.1031); r += dot(r, r.yzx+33.33); return fract((r.x+r.y)*r.z); }
+        float vn(vec2 p){ vec2 i = floor(p), w = fract(p); w = w*w*(3.-2.*w); return mix(mix(hc(i),hc(i+vec2(1.,0.)),w.x), mix(hc(i+vec2(0.,1.)),hc(i+vec2(1.,1.)),w.x), w.y); }
+        float fb(vec2 p){ return vn(p)*.62 + vn(p*2.17+vec2(7.3,1.9))*.38 - .5; }
+        vec3 PL(float x){ vec3 c0 = vec3(.169,.435,.659), c1 = vec3(.184,.576,.824), c2 = vec3(.302,.714,.918), c3 = vec3(.576,.89,.949), c4 = vec3(1.,.914,.561), c5 = vec3(1.,.698,.361), c6 = vec3(.984,.435,.361), c7 = vec3(.851,.216,.431), c8 = vec3(.604,.122,.525), c9 = vec3(.369,.078,.439);
+          return x < .2 ? mix(c0,c1,clamp((x-.085)/.115,0.,1.)) : x < .3 ? mix(c1,c2,(x-.2)*10.) : x < .4 ? mix(c2,c3,(x-.3)*10.) : x < .5 ? mix(c3,c4,(x-.4)*10.) : x < .6 ? mix(c4,c5,(x-.5)*10.) : x < .7 ? mix(c5,c6,(x-.6)*10.) : x < .8 ? mix(c6,c7,(x-.7)*10.) : x < .92 ? mix(c7,c8,(x-.8)/.12) : mix(c8,c9,clamp((x-.92)/.08,0.,1.)); }
+        vec3 palN(float x){ vec3 a = vec3(.718,.635,1.), b = vec3(.612,.482,1.), c = vec3(.514,.329,1.), d = vec3(.416,.188,.941), e = vec3(.310,.094,.776);
+          return x < .3 ? mix(a,b,smoothstep(.085,.3,x)) : x < .5 ? mix(b,c,smoothstep(.3,.5,x)) : x < .7 ? mix(c,d,smoothstep(.5,.7,x)) : mix(d,e,smoothstep(.7,.95,x)); }
+        vec3 palG(float x){ return mix(vec3(.78,.48,.18), vec3(1.,.80,.47), smoothstep(.1,.6,x)); }
+        // nuages vus de l'espace (carte.js) : bas = R, moyens = G, hauts = B ; la pluie dessinée épaissit les nuages au-dessus d'elle
+        vec3 cl3(vec2 p){ vec3 c = nu(p); if (mode > .5) { float z = xp(p); c.x = max(c.x, smoothstep(.0,.12,z)*.9); c.y = max(c.y, smoothstep(.2,.55,z)*.75); } return c; }   // là où il pleut, toujours un nuage épais (averses : AROME n'y met souvent que 50 % de nuages bas)
+        float ep(vec3 c){ float cov = 1.-(1.-c.x)*(1.-c.y); return clamp(.45*c.x + .3*c.y + (acc > .5 ? .5*smoothstep(.22,.6,c.z) : .35*smoothstep(.3,.8,c.z))*cov, 0., 1.); }
+        vec4 nuage(float jo){ vec2 e = vec2(.0025, .0025*RWH); vec3 c0 = cl3(q), x1 = cl3(q+vec2(e.x,0.)), x2 = cl3(q-vec2(e.x,0.)), y1 = cl3(q+vec2(0.,e.y)), y2 = cl3(q-vec2(0.,e.y)), m3 = (c0*2.+x1+x2+y1+y2)/6.;
+          vec2 qn = (q - EN*u)*vec2(1333., 1333./RWH); float nz = fb(qn*.45), ne = fb(qn*.2)-fb(qn*.2+vec2(.25,.25));
+          float E = ep(m3), cov = 1.-(1.-m3.x)*(1.-m3.y), sh = smoothstep(.12,.42, cov+nz*.3), Ex = E+nz*.12, ab = sh*(.15+.42*smoothstep(.05,.4,Ex)+.4*smoothstep(.38,.78,Ex)), body = smoothstep(.12,.6,E), th = smoothstep(.35,.85,E);
+          if (acc < .5) ab = max(ab, smoothstep(.25,.75,m3.x)*.62); if (mode > .5) ab = max(ab, smoothstep(.0,.12,xp(q))*.88);   // pas de trou de nuages sous la pluie   // brouillard et nuages bas jamais effacés (carte Nuages)
+          float gx = ep(x1)-ep(x2), gy = ep(y1)-ep(y2); vec3 nr = normalize(vec3(-gx*3.5, -gy*3.5, 1.)); float sd = clamp(dot(nr, normalize(vec3(-1.,-1.,1.2)))/.647-1., -.8, .6)*mix(.5,1.8,th)*body*mix(.35,1.,jo);
+          vec3 c = mix(vec3(.965,.975,.99), vec3(1.), smoothstep(.1,.45,E)) + (sd > 0. ? vec3(.1)*sd : vec3(.12,.11,.085)*sd*mix(.5,1.,th)) + ne*.15*body*mix(.3,1.,jo);
+          c = mix(c, vec3(.85,.88,.93), smoothstep(.75,1.,E)*.3);
+          // hauts : voiles en filaments étirés dans le sens du vent, nacrés
+          vec2 dr = normalize(EN+vec2(2e-4,6e-5)); float al = dot(qn,dr), ac = dot(qn,vec2(-dr.y,dr.x));
+          float fz = vn(vec2(al*.05, ac*.55)+vec2(fb(qn*.12)*1.6, 0.)), ri = pow(1.-abs(fz*2.-1.), 3.), fz2 = vn(vec2(al*.09, ac*1.1)+vec2(3.7,9.1)), ri2 = pow(1.-abs(fz2*2.-1.), 4.), fi = clamp(ri*.85+ri2*.55,0.,1.);
+          float vt = smoothstep(.1,.6, m3.z)*(1.-smoothstep(.3,.7,max(m3.x, m3.y))), ah = vt*(.12+.2*fi*smoothstep(.2,.8,vn(qn*.035+7.)))*(1.-.6*body);   // voiles plus discrets que sur la carte Prévision : AROME en met souvent sur de grandes étendues
+          if (acc > .5) { vt = smoothstep(.08,.45, m3.y)*smoothstep(.3,.58,m3.z)*(1.-smoothstep(.3,.7,m3.x)); ah = .45*vt*(.2+.8*fi)*(1.-.6*body); }   // voiles de la carte de l'accueil
+          float a = 1.-(1.-ab)*(1.-ah); vec3 ch = mix(vec3(.86,.9,.99), vec3(.97,.975,1.), fi); c = mix(ch, c, ab/max(a,.001));
+          return vec4(clamp(c,0.,1.), a); }
+        vec3 sol_(float jo){ vec3 b = texture2D(J, q).rgb; float lum = pow(texture2D(TR, q).g, 1.15), hb = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; hb += texture2D(TR, q+vec2(cos(an),sin(an)*RWH)*px*9.).g; }
+          vec3 n = b*vec3(.10,.14,.24)+vec3(.006,.012,.03)+vec3(1.,.78,.46)*lum*1.15 + vec3(1.,.62,.32)*pow(hb/6.,1.4)*.55; n = mix(n, n*vec3(.85,.95,1.25), .5); vec3 cj = mix(n, b, jo);
+          if (acc > .5) { float tb = exp(-pow((jo-.45)/.2,2.)); cj += vec3(.55,.28,.10)*tb*.35*(.4+.6*b.r); cj = mix(cj, cj*vec3(1.05,.92,.85), tb*.5); } return cj; }   // crépuscule de l'accueil (VARIANTE 2)
+        // pluie sur sol gelé : voile rose et hachures obliques ; grésil : pointillé clair
+        vec3 hach(vec3 c, float v, float a){ v *= a; if (v <= 0.) return c; float s = 1.-smoothstep(.7,1.6,abs(mod(gl_FragCoord.x+gl_FragCoord.y, 7.)-3.5)); return mix(c, vec3(.96,.27,.56), v*(.22+.55*s)); }
+        float poin(){ vec2 f = mod(gl_FragCoord.xy, 5.)-2.5; return 1.-smoothstep(.6,1.3,length(f)); }
+        void main(){ EP = fl(FP, af.x); EN = fl(FN, af.y); float jo = jour(q);
+          // de nuit, nuages gris-bleu sombres, éclairés par-dessous par les villes (halo des lumières) ; passage progressif du jour à la nuit, sans teinte rose ou orangée au coucher du soleil (demande de Raph)
+          vec4 cn = nuage(jo); float lu = texture2D(TR, q).g, hl = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; hl += texture2D(TR, q+vec2(cos(an),sin(an)*RWH)*px*14.).g; } hl /= 6.;
+          vec3 kn = cn.rgb*vec3(.25,.28,.36) + vec3(.035,.04,.055) + vec3(1.,.70,.42)*(pow(hl,1.1)*.42 + lu*.12)*cn.a;
+          vec3 k = mix(kn, cn.rgb, smoothstep(0.,1.,jo));
+          if (acc > .5) { k = mix(cn.rgb*vec3(.83,.86,.93), cn.rgb, jo); k = mix(k, k*vec3(.55,.62,.85), (1.-jo)*.35); }   // nuages de l'accueil (ciel())
+          vec3 t = texture2D(TR, q).rgb; float tr = smoothstep(.2,.6,t.b); vec3 fo = sol_(jo); fo *= mix(1., .55+.55*pow(clamp(t.r*2.,0.,1.6),1.2), tr*.9);
+          { vec2 so = vec2(-.002,-.002*RWH); vec3 a1 = nu(q+so), a0 = nu(q); float co = smoothstep(.1,.7,max(a1.x,a1.y*.85)) - smoothstep(.1,.7,max(a0.x,a0.y*.85))*.8; fo *= 1.-.3*max(co,0.)*jo*vec3(1.,.95,.86); }
+          { float ca = min(cn.a*1.4,1.)*jo; fo = mix(fo, mix(fo, vec3(dot(fo,vec3(.3,.59,.11)))*vec3(.95,.98,1.04), .6)*.88, .6*ca); }
+          fo = mix(fo, k, cn.a);
+          if (mode > .5) { vec2 r1 = vec2(.0005, .0005*RWH); vec4 v0 = pr(q); float x0 = xr(v0), xb = x0*2., xw = 0.;
+            for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 o = vec2(cos(an),sin(an))*r1; xb += xp(q+o*1.4); xw += xp(q+o*3.6); } xb /= 6.; xw /= 4.;
+            float x = mix(xb, x0, .4), tt = max(v0.r+v0.g+v0.b, 1e-5), sf = v0.g/tt, gf = v0.b/tt, vf = v0.a/tt; vec3 r = PL(x);
+            r = mix(r, palN(x), smoothstep(.25,.75,sf)); if (acc < .5) r = mix(r, palG(x), smoothstep(.25,.75,gf));
+            float a = smoothstep(.065,.105,xb)*mix(mix(.38,.72,sf),.95,smoothstep(.15,.27,xb)), rim = smoothstep(.06,.08,xb)*(1.-smoothstep(.085,.11,xb));
+            fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = mix(fo, r, a);
+            if (acc < .5) { fo = mix(fo, vec3(1.,.93,.78), poin()*smoothstep(.3,.6,gf)*a*.6); fo = hach(fo, smoothstep(.2,.5,vf), a); }
+            else { float hv = smoothstep(.2,.5,vf)*a, hs = 1.-smoothstep(.7,1.6,abs(mod(gl_FragCoord.x+gl_FragCoord.y, 7.)-3.5)); fo = mix(fo, vec3(.93,.30,.58), hv*(.16+.5*hs)); }
+            fo = mix(fo, mix(vec3(.10,.30,.52), vec3(.31,.094,.776), smoothstep(.25,.75,sf)), rim*.24);
+            float ls = 1.-smoothstep(0., fwidth(sf)*1.6+.002, abs(sf-.5)); fo = mix(fo, vec3(1.,.97,1.), ls*a*.75);
+            float gw = 0.; for (int i=0;i<6;i++){ float an = float(i)*1.047; gw += smoothstep(.5,.85, xp(q+vec2(cos(an),sin(an)*RWH)*px*7.)); } gw /= 6.; fo += PL(.72)*gw*.2*(1.-a*.5); }
+          gl_FragColor = vec4(clamp(fo,0.,1.), 1.); }`));
+      g.bindAttribLocation(pr, 0, 'a'); g.linkProgram(pr); if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(pr)); g.useProgram(pr); const U = n => g.getUniformLocation(pr, n);
+      ['PA', 'PB', 'CA', 'CB', 'FP', 'FN', 'TR', 'J'].forEach((n, i) => g.uniform1i(U(n), i)); g.useProgram(GL.pr);
+      const o = { pr, U, J: null, T: null }; const ch = (src, k) => { const im = imgX(); im.src = src; im.decode().then(() => { o[k] = GL.tex(im); peins(); }).catch(() => {}); };
+      ch('img/modeles-jour.webp', 'J'); ch('img/modeles-terrain.webp', 'T'); return o; }
+    // ---- cartes « champ » (limite pluie-neige, pression, isotherme 0 °C, masse d'air) : la grille de 0,2° d'AROME (iso_<c>_hXX.bin, celle des isolignes)
+    // est lissée en bicubique dans la carte graphique, interpolée entre deux heures et coloriée (paliers nets) ; hachures fixes à l'écran là où le relief
+    // (img/modeles-altitude.png, voir outils/cartes_modeles_altitude.py) dépasse la limite ; mer un peu plus sombre (img/modeles-terrain.webp, canal B).
+    // Température et rafales (img = 1) : mêmes paliers, mais à partir des valeurs fines (fin_<c>_hXX.webp, un octet par point sur toute la carte) ;
+    // rafales : les deux heures glissent l'une vers l'autre le long du champ de mouvement (flux_rafales), comme les images ; relief ombré si omb.
+    function initChamp(GL) { const g = GL.g; g.getExtension('OES_standard_derivatives');
+      const sh = (t, src) => { const x = g.createShader(t); g.shaderSource(x, src); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); return x; };
+      // latitude -> ligne de la grille calculée par sommet (bandes horizontales fines), pas par pixel : sur certaines cartes graphiques (Mac),
+      // atan/exp par pixel manquent de précision et la ligne lue saute par paliers -> traits horizontaux le long des limites de couleur
+      const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, `precision highp float; attribute vec2 a; varying vec2 q; varying float py; uniform vec4 vb, dom, gr;
+        void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); float lat = degrees(2.*atan(exp(radians(dom.z - q.y*(dom.z-dom.w)))) - 1.5707963); py = (gr.y - lat)/gr.z; gl_Position = vec4(a, 0., 1.); }`));
+      g.attachShader(pr, sh(g.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives : enable
+        precision highp float; varying vec2 q; varying float py; uniform sampler2D GA, GB, AL, PC, TR, F, O; uniform float u, hach, pas, tr, img, avecF, oa; uniform vec2 gn, cod, rg, fx; uniform vec4 dom, gr;
+        // valeur d'un nœud de la grille, dans l'unité de la carte : 16 bits (octet fort en L, faible en A) ou, valeurs fines (img), un octet (milieu du cran)
+        float nd(sampler2D T, vec2 ij){ vec4 c = texture2D(T, (clamp(ij, vec2(0.), gn-1.)+.5)/gn); if (img > .5) return (floor(c.r*255.+.5)+.5)/cod.x + cod.y;
+          return (floor(c.r*255.+.5)*256. + floor(c.a*255.+.5) - 32768.)/cod.x + cod.y; }
+        vec2 dep(){ vec2 m = vec2(.5/${2 * (IX.flux || {}).nx || 216}., .5/${(IX.flux || {}).ny || 130}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return (vec2(texture2D(F,t).r, texture2D(F,t+vec2(.5,0.)).r)*255.-128.)*fx; }
+        float sl(float b, float s){ float D = b <= .25 ? ((16.*b-12.)*b+4.)*b : sqrt(b); return s < .5 ? b - (1.-2.*s)*b*(1.-b) : b + (2.*s-1.)*(D-b); }   // lumière douce (relief), comme le fond des images
+        vec4 cr(float t){ float t2 = t*t, t3 = t2*t; return vec4(-.5*t3+t2-.5*t, 1.5*t3-2.5*t2+1., -1.5*t3+2.*t2+.5*t, .5*t3-.5*t2); }   // Catmull-Rom
+        float bic(sampler2D T, vec2 p){ vec2 b = floor(p), f = p-b; vec4 wx = cr(f.x), wy = cr(f.y); float s = 0.;
+          for (int j=0;j<4;j++){ float r = nd(T, b+vec2(-1.,float(j)-1.))*wx.x + nd(T, b+vec2(0.,float(j)-1.))*wx.y + nd(T, b+vec2(1.,float(j)-1.))*wx.z + nd(T, b+vec2(2.,float(j)-1.))*wx.w; s += r*(j==0?wy.x:j==1?wy.y:j==2?wy.z:wy.w); } return s; }
+        vec3 pal(float v){ return texture2D(PC, vec2(clamp((v-rg.x)/(rg.y-rg.x), 0., 1.)*.996+.002, .5)).rgb; }
+        void main(){ float lon = dom.x + q.x*(dom.y-dom.x);
+          vec2 p = vec2((lon - gr.x)/gr.z, py); float v; vec3 c;
+          if (img > .5) { vec2 e = avecF > .5 ? dep() : vec2(0.); v = mix(bic(GA, (q - e*u)*gn - .5), bic(GB, (q + e*(1.-u))*gn - .5), u); } else v = mix(bic(GA, p), bic(GB, p), u);
+          if (pas > 0.) { float t = (v - rg.x)/pas, k = floor(t), f = t-k, e = max(fwidth(t), 1e-4)*.8; c = pal(rg.x + (k+.5)*pas);
+            c = mix(c, pal(rg.x + (k+1.5)*pas), .5*smoothstep(1.-e, 1., f)); c = mix(c, pal(rg.x + (k-.5)*pas), .5*(1.-smoothstep(0., e, f))); }   // paliers nets, bords sans escalier
+          else c = pal(v);
+          if (oa > 0.) { float s = texture2D(O, q).r; c = mix(c, vec3(sl(c.r,s), sl(c.g,s), sl(c.b,s)), oa); }
+          if (tr > 0.) c *= mix(tr, 1., smoothstep(.2, .6, texture2D(TR, q).b));   // mer un peu plus sombre (tr : facteur sur la mer)
+          if (hach > .5) { float z = texture2D(AL, q).r*255.*20., d = z - max(v, 0.), w = fwidth(d)+1.;
+            float m = smoothstep(-w, w, d)*step(1., z), s = 1.-smoothstep(.9, 1.9, abs(mod(gl_FragCoord.x + gl_FragCoord.y, 7.) - 3.5));
+            c = mix(c, c*.82, m*.5); c = mix(c, vec3(1.), m*s*.9); }
+          gl_FragColor = vec4(c, 1.); }`));
+      g.bindAttribLocation(pr, 0, 'a'); g.linkProgram(pr); if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(pr)); g.useProgram(pr); const U = n => g.getUniformLocation(pr, n);
+      ['GA', 'GB', 'AL', 'PC', 'TR', 'F', 'O'].forEach((n, i) => g.uniform1i(U(n), i)); g.useProgram(GL.pr);
+      const NB = 512, bd = new Float32Array(NB * 12); for (let i = 0; i < NB; i++) { const y0 = 1 - 2 * i / NB, y1 = 1 - 2 * (i + 1) / NB; bd.set([-1, y0, 1, y0, -1, y1, 1, y0, 1, y1, -1, y1], i * 12); }   // bandes : 512 sur la hauteur
+      const bandes = g.createBuffer(), b0 = g.getParameter(g.ARRAY_BUFFER_BINDING); g.bindBuffer(g.ARRAY_BUFFER, bandes); g.bufferData(g.ARRAY_BUFFER, bd, g.STATIC_DRAW); g.bindBuffer(g.ARRAY_BUFFER, b0);
+      const o = { pr, U, AL: null, G: new Map(), P: {}, bandes, nb: NB * 6 }; const im = imgX(); im.src = 'img/modeles-altitude.png'; im.decode().then(() => { o.AL = GL.tex(im); peins(); }).catch(() => {}); return o; }
+    // ---- carte Nuages : couverture des trois étages (ciel_hXX, panneaux 0 à 2), glissée vers l'instant le long du mouvement des nuages, sur le fond sombre uni du cumul.
+    // tot = 0 : étages en couleur, mêlés au fond selon leur couverture (hauts, puis moyens, puis bas par-dessus) ; tot = 1 : couverture totale en gris, paliers de 10 %.
+    function initNeb(GL) { const g = GL.g; g.getExtension('OES_standard_derivatives');
+      const sh = (t, src) => { const x = g.createShader(t); g.shaderSource(x, src); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); return x; };
+      const nx = (IX.flux || {}).nx || 108, ny = (IX.flux || {}).ny || 130, hx = c => `vec3(${[1, 3, 5].map(k => (parseInt(c.slice(k, k + 2), 16) / 255).toFixed(4)).join(',')})`;
+      const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, 'attribute vec2 a; varying vec2 q; uniform vec4 vb; void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); gl_Position = vec4(a, 0., 1.); }'));
+      g.attachShader(pr, sh(g.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives : enable
+        precision highp float; varying vec2 q; uniform sampler2D CA, CB, FN, FB; uniform float u, tot; uniform vec2 fx, af;
+        vec2 fl(sampler2D F){ vec2 m = vec2(.5/${2 * nx}., .5/${ny}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return (vec2(texture2D(F,t).r, texture2D(F,t+vec2(.5,0.)).r)*255.-128.)*fx*af.y; }
+        float pan(sampler2D C, vec2 p, float k){ return texture2D(C, vec2(clamp(p.x,.0014,.9986), (k + clamp(p.y,.0012,.9988))*.25)).r; }
+        vec3 N1(sampler2D C, vec2 p){ return vec3(pan(C, p, 0.), pan(C, p, 1.), pan(C, p, 2.)); }
+        vec3 N5(sampler2D C, vec2 p){ vec2 d = vec2(1.3/360., 1.3/435.); return (N1(C, p)*2. + N1(C, p+vec2(d.x,0.)) + N1(C, p-vec2(d.x,0.)) + N1(C, p+vec2(0.,d.y)) + N1(C, p-vec2(0.,d.y)))/6.; }   // gris : champ adouci, sans paliers en escalier
+        float cv(float x){ return smoothstep(.06, .95, x); }
+        void main(){ vec2 e = fl(FN); vec3 n = tot > .5 ? mix(N5(CA, q - e*u), N5(CB, q + e*(1.-u)), u) : mix(N1(CA, q - e*u), N1(CB, q + e*(1.-u)), u); vec3 f = texture2D(FB, q).rgb, c;
+          if (tot > .5) { float t = 1.-(1.-n.x)*(1.-n.y)*(1.-n.z), v = t*10., k = floor(v), r = v-k, w = max(fwidth(v), 1e-4)*.8;
+            float s = (k + smoothstep(1.-w, 1., r))/10.; s = clamp(s, 0., 1.);   // paliers nets de 10 %, bords sans escalier
+            vec3 gris = mix(vec3(.106,.169,.22), vec3(.957,.965,.973), pow(s, .85)); c = mix(f, gris, smoothstep(.0, .1, s)); }
+          else { c = f; c = mix(c, ${hx(NEBC[2][1])}, .78*cv(n.z)); c = mix(c, ${hx(NEBC[1][1])}, .85*cv(n.y)); c = mix(c, ${hx(NEBC[0][1])}, .93*cv(n.x)); }
+          gl_FragColor = vec4(c, 1.); }`));
+      g.bindAttribLocation(pr, 0, 'a'); g.linkProgram(pr); if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(pr)); g.useProgram(pr); const U = n => g.getUniformLocation(pr, n);
+      ['CA', 'CB', 'FN', 'FB'].forEach((n, i) => g.uniform1i(U(n), i)); g.useProgram(GL.pr); return { pr, U }; }
+    function fondNeb(a, b, u) {
+      const g = GL.g, C = GL.neb, ok = h => (IMG.get('ciel|' + h) || {}).ok, ha = ok(a) ? a : proche(a, ok); if (ha == null || !FBok) return false;
+      const hb = ha === a && u > .002 && ok(b) ? b : ha, uu = hb === ha ? 0 : u, ca = texture('ciel', ha), cb = texture('ciel', hb) || ca, fn = tuileFlux('nuages', Math.min(ha, TMAX() - 1)); if (!ca) return false;
+      if (!GL.fb) GL.fb = GL.tex(FBI);
+      g.useProgram(C.pr); [ca, cb, fn || GL.vide, GL.fb].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
+      const U = C.U; g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), uu); g.uniform2f(U('af'), 0, fn ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]);
+      g.uniform1f(U('tot'), PARS.nuages.neb ? 1 : 0); g.drawArrays(g.TRIANGLES, 0, 3); g.useProgram(GL.pr); return true; }
+    function grilleTex(c, h) { const C = GL.champ, k = c + h; let t = C.G.get(k); if (t) return t; const Z = ISO[k]; if (!Z) return null; const { nlat, nlon } = IX.iso, d = new Uint8Array(nlat * nlon * 2);
+      for (let i = 0; i < Z.length; i++) { const v = Z[i] + 32768; d[2 * i] = v >> 8; d[2 * i + 1] = v & 255; }
+      const g = GL.g; t = GL.brut(g.createTexture(), nlon, nlat, g.LUMINANCE_ALPHA, d); for (const [k2, v] of [[g.TEXTURE_MIN_FILTER, g.NEAREST], [g.TEXTURE_MAG_FILTER, g.NEAREST]]) g.texParameteri(g.TEXTURE_2D, k2, v);
+      C.G.set(k, t); if (C.G.size > 8) for (const [k2, v] of C.G) { if (C.G.size <= 6) break; if (Math.abs(+k2.replace(/\D+/, '') - S.t) > 2 || !k2.startsWith(c)) { g.deleteTexture(v); C.G.delete(k2); } } return t; }
+    function palTex(p) { const C = GL.champ; if (C.P[p]) return C.P[p]; const gr = PARS[p].gr, a = gr[0][0], b = gr[gr.length - 1][0], d = new Uint8Array(256 * 4);
+      for (let i = 0; i < 256; i++) { const c = couleur(gr, a + (b - a) * i / 255); d.set([1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)).concat(255), 4 * i); }
+      return (C.P[p] = GL.brut(GL.g.createTexture(), 256, 1, GL.g.RGBA, d)); }
+    function fondChamp(a, b, u) { const g = GL.g, C = GL.champ, P = PARS[S.p], ch = P.champ, fin = ch.fin ? 'fin_' + S.p : null, ok = fin ? h => !!(IMG.get(fin + '|' + h) || {}).ok : h => !!ISO[ch.c + h], ha = ok(a) ? a : proche(a, ok); if (ha == null) return;
+      const hb = ha === a && u > .002 && ok(b) ? b : ha, T = GL.ciel && GL.ciel.T, nr = t => { if (t && !t.nr) { g.bindTexture(g.TEXTURE_2D, t); for (const k2 of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k2, g.NEAREST); t.nr = 1; } return t; };   // valeurs fines : lues point par point (bicubique dans le shader)
+      const ta = fin ? nr(texture(fin, ha)) : grilleTex(ch.c, ha), tb = (fin ? nr(texture(fin, hb)) : grilleTex(ch.c, hb)) || ta; if (!ta) return;
+      const tf = fin && ch.flux && hb !== ha ? tuileFlux(S.p, Math.min(ha, TMAX() - 1)) : null, om = ch.omb && GL.omb ? GL.omb : null;
+      g.useProgram(C.pr); [ta, tb, C.AL || GL.vide, palTex(S.p), T || GL.vide, tf || GL.vide, om || GL.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
+      const U = C.U, [lo0, lo1, la0, la1] = IX.fenetre, { pas, nlat, nlon } = IX.iso, [f, o] = fin ? IX.fin.cartes[S.p] : IX.iso.champs[ch.c];
+      g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), hb === ha ? 0 : u); g.uniform4f(U('dom'), lo0, lo1, my(la1), my(la0)); g.uniform4f(U('gr'), lo0, la1, pas, 0);
+      if (fin) g.uniform2f(U('gn'), IX.fin.image[0], IX.fin.image[1]); else g.uniform2f(U('gn'), nlon, nlat);
+      g.uniform1f(U('img'), fin ? 1 : 0); g.uniform1f(U('avecF'), tf ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]); g.uniform1f(U('oa'), om ? .9 : 0);
+      g.uniform2f(U('cod'), f, o); g.uniform2f(U('rg'), P.gr[0][0], P.gr[P.gr.length - 1][0]); g.uniform1f(U('pas'), ch.pas || 0); g.uniform1f(U('hach'), ch.hach && C.AL ? 1 : 0); g.uniform1f(U('tr'), T ? ch.mer || .86 : 0);
+      const b0 = g.getParameter(g.ARRAY_BUFFER_BINDING); g.bindBuffer(g.ARRAY_BUFFER, C.bandes); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.drawArrays(g.TRIANGLES, 0, C.nb);
+      g.bindBuffer(g.ARRAY_BUFFER, b0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.useProgram(GL.pr); }
+    // instant affiché -> heure UTC décimale et déclinaison du soleil
+    const soleil = ms => { const d = new Date(ms), an = (ms - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5; return [d.getUTCHours() + d.getUTCMinutes() / 60, -23.44 * Math.cos(2 * Math.PI * (an + 10) / 365) * Math.PI / 180]; };
+    function fondCiel(a, b, u) {
+      const g = GL.g, C = GL.ciel, pl = S.p === 'precip', ok = (p, h) => (IMG.get(p + '|' + h) || {}).ok, ha = ok('ciel', a) ? a : proche(a, h => ok('ciel', h)); if (ha == null || !C.J || !C.T) return false;
+      const hb = ha === a && u > .002 && ok('ciel', b) ? b : ha, uu = hb === ha ? 0 : u, ca = texture('ciel', ha), cb = texture('ciel', hb) || ca;
+      const pa = pl && ok('pcum', ha) ? texture('pcum', ha) : GL.vide, pb = pl && ok('pcum', hb) ? texture('pcum', hb) : pa, hf = Math.min(ha, TMAX() - 1), fp = pl ? tuileFlux('precip', hf) : null, fn = tuileFlux('nuages', hf);   // le mouvement sert aussi à orienter les voiles d'altitude : toujours lu
+      g.useProgram(C.pr); [pa, pb, ca, cb, fp || GL.vide, fn || GL.vide, C.T, C.J].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
+      const U = C.U, [lo0, lo1, la0, la1] = IX.fenetre, [hu, de] = soleil(Date.parse(IX.run) + S.t * 36e5);
+      g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), uu); g.uniform2f(U('af'), fp ? 1 : 0, fn ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]);
+      g.uniform1f(U('mode'), pl ? 1 : 0); g.uniform1f(U('acc'), accOn() ? 1 : 0); g.uniform1f(U('jn'), S.jn ? 1 : 0); g.uniform1f(U('px'), VB[2] / IX.W / $('toile').width); g.uniform2f(U('sol'), hu, de); g.uniform4f(U('dom'), lo0, lo1, my(la1), my(la0));
+      g.drawArrays(g.TRIANGLES, 0, 3); g.useProgram(GL.pr); return true; }
+
+    function texture(p, h) { const q = p + '|' + h; let t = TEX.get(q); if (t) return t; const o = IMG.get(q); if (!o || !o.ok) return null; t = GL.tex(o.im); TEX.set(q, t);
+      if (TEX.size > 8) for (const [k2, v] of TEX) { if (TEX.size <= 6) break; const hh = +k2.split('|')[1]; if (!cour().includes(k2.split('|')[0]) || Math.abs(hh - S.t) > 2) { GL.g.deleteTexture(v); TEX.delete(k2); } }
+      return t; }
+    function tuileFlux(p, a) { const c = FLC(p), im = FLX[c]; if (!im) return null; const q = c + a; if (GL.fl[q]) return GL.fl[q];
+      const nx = IX.flux.nx, ny = IX.flux.ny; if ((a + 1) * ny > im.naturalHeight) return null; const cv = Object.assign(document.createElement('canvas'), { width: 2 * nx, height: ny });
+      cv.getContext('2d').drawImage(im, 0, -a * ny); const keys = Object.keys(GL.fl); if (keys.length > 6) { GL.g.deleteTexture(GL.fl[keys[0]]); delete GL.fl[keys[0]]; } return (GL.fl[q] = GL.tex(cv)); }
+    // --- isolignes : marching squares sur la grille interpolée, segments raccordés en lignes (coordonnées de la carte vectorielle)
+    let XI = null, YI = null, GI = null;
+    function grilleXY() { const { pas, nlat, nlon } = IX.iso, [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0); XI = new Float32Array(nlon); YI = new Float32Array(nlat); GI = new Float32Array(nlat * nlon);
+      for (let j = 0; j < nlon; j++) XI[j] = j * pas * sc; for (let i = 0; i < nlat; i++) YI[i] = (my(la1) - my(la1 - i * pas)) * sc; }
+    function isolignes(Z, v) { const { nlat: ny, nlon: nx } = IX.iso, P = new Map(), out = [];
+      const pt = (e) => { const r = e >> 1, hz = !(e & 1), i = Math.floor(r / nx), j = r % nx; if (hz) { const a = Z[i * nx + j], b = Z[i * nx + j + 1], f = (v - a) / (b - a); return [XI[j] + f * (XI[j + 1] - XI[j]), YI[i]]; }
+        const a = Z[i * nx + j], b = Z[(i + 1) * nx + j], f = (v - a) / (b - a); return [XI[j], YI[i] + f * (YI[i + 1] - YI[i])]; };
+      const lie = (e1, e2) => { (P.get(e1) || P.set(e1, []).get(e1)).push(e2); (P.get(e2) || P.set(e2, []).get(e2)).push(e1); };
+      for (let i = 0; i < ny - 1; i++) for (let j = 0; j < nx - 1; j++) {
+        const a = Z[i * nx + j], b = Z[i * nx + j + 1], c = Z[(i + 1) * nx + j + 1], d = Z[(i + 1) * nx + j], k = (a > v) | (b > v) << 1 | (c > v) << 2 | (d > v) << 3; if (k === 0 || k === 15) continue;
+        const N = (i * nx + j) * 2, E = (i * nx + j + 1) * 2 + 1, Sd = ((i + 1) * nx + j) * 2, O = (i * nx + j) * 2 + 1;   // bords haut, droit, bas, gauche de la maille
+        switch (k) { case 1: case 14: lie(O, N); break; case 2: case 13: lie(N, E); break; case 3: case 12: lie(O, E); break; case 4: case 11: lie(E, Sd); break;
+          case 6: case 9: lie(N, Sd); break; case 7: case 8: lie(O, Sd); break;
+          case 5: case 10: { const m = (a + b + c + d) / 4 > v; if ((k === 5) === m) { lie(O, Sd); lie(N, E); } else { lie(O, N); lie(E, Sd); } break; } } }
+      const vu = new Set();
+      for (const [e0, l] of P) { if (vu.has(e0) || l.length !== 1) continue; const ch = [e0]; vu.add(e0); let c = l[0], pr = e0; while (c !== undefined && !vu.has(c)) { ch.push(c); vu.add(c); const n = P.get(c).find(x => x !== pr && !vu.has(x)); pr = c; c = n; } out.push([ch.map(pt), 0]); }
+      for (const [e0] of P) { if (vu.has(e0)) continue; const ch = [e0]; vu.add(e0); let pr = e0, c = P.get(e0)[0]; while (c !== undefined && !vu.has(c)) { ch.push(c); vu.add(c); const n = P.get(c).find(x => x !== pr && !vu.has(x)); pr = c; c = n; } ch.push(e0); out.push([ch.map(pt), 1]); }
+      return out; }
+    function champT(c, a, b, u) { const A = ISO[c + a], Bb = ISO[c + b] || A; if (!A) return null; const f = IX.iso.champs[c][0], o = IX.iso.champs[c][1];
+      for (let i = 0; i < GI.length; i++) GI[i] = (A[i] * (1 - u) + Bb[i] * u) / f + o; return GI; }
+    function traitsT(t) {   // toutes les lignes de la carte à l'instant t : [[polyligne, fermée, valeur, spec]]
+      const a = Math.floor(t + 1e-6), b = Math.min(TMAX(), a + 1), u = b > a ? t - a : 0, out = [];
+      for (const sp of PARS[S.p].lignes) { const [c, , pas, , seul0] = sp, Z = champT(c, a, b, u); if (!Z) continue; let mn = Infinity, mx = -Infinity; for (const x of Z) { if (x < mn) mn = x; if (x > mx) mx = x; }
+        const nv = seul0 ? [0] : (() => { const r = []; for (let v = Math.ceil(mn / pas) * pas; v <= mx; v += pas) if (!(sp[3] && v <= 0)) r.push(v); return r; })();
+        for (const v of nv) for (const [pl, f] of isolignes(Z, v + 1e-4)) out.push([pl, f, v, sp]); }
+      return out; }
+    // --- vue, fond vectoriel, villes
+    const pth = c => { let s = 'M'; for (let i = 0; i < c.length; i += 2) s += (i ? 'L' : '') + c[i] + ' ' + c[i + 1]; return s; };
+    const ns = { 'vector-effect': 'non-scaling-stroke' }, libre = (B, x0, y0, x1, y1) => !B.some(q => x0 < q[2] && x1 > q[0] && y0 < q[3] && y1 > q[1]);
+    const ecran = (x, y) => [(x - VB[0]) / K, (y - VB[1]) / K];   // carte vectorielle -> pixels CSS de la carte
+    const dansEcran = (x, y, m, W, H) => x > m && x < W - m && y > m && y < H - m;
+    // ---- zoom (molette, pincement, boutons) et déplacement (glisser) : S.z = { s : grossissement (1 = vue d'ensemble), cx, cy : centre, en unités de la carte }
+    let VB0 = null, geste = 0, finG = 0, rafV = 0;
+    function cadre() { const [x0, y0, w0, h0] = VB0, s = S.z.s, w = w0 / s, h = h0 / s;   // borné au domaine AROME (si la vue est plus grande que le domaine, on la centre)
+      const cl = (c, d, D) => d >= D ? D / 2 : Math.max(d / 2, Math.min(D - d / 2, c)); S.z.cx = cl(S.z.cx, w, IX.W); S.z.cy = cl(S.z.cy, h, IX.H); VB = [S.z.cx - w / 2, S.z.cy - h / 2, w, h]; K = w / $('map').clientWidth;
+      for (const sv of [$('svg'), $('haut')]) sv.setAttribute('viewBox', VB.join(' ')); }
+    const redessine = () => { if (rafV) return; rafV = requestAnimationFrame(() => { rafV = 0; cadre(); tex = ''; if (!S.play) peins(); }); };
+    const zoome = (f, x, y) => { const m = $('map'), W = m.clientWidth, H = m.clientHeight; if (x == null) { x = W / 2; y = H / 2; } const ax = VB[0] + x * K, ay = VB[1] + y * K, s = Math.max(1, Math.min(8, S.z.s * f)), k2 = VB0[2] / s / W;
+      S.z.s = s; S.z.cx = ax - x * k2 + VB0[2] / s / 2; S.z.cy = ay - y * k2 + VB0[3] / s / 2; bouge(); };
+    const bouge = () => { geste = 1; clearTimeout(finG); finG = setTimeout(() => { geste = 0; villes0(); tex = ''; peins(); }, 220); $('zm').disabled = S.z.s <= 1; $('zp').disabled = S.z.s >= 8; redessine(); };
+    function rebuild() {
+      const svg = $('svg'), hs = $('haut'), m = $('map'); if (!IX || !m.clientWidth) return;
+      VB0 = vue(); if (!S.z) S.z = { s: 1, cx: VB0[0] + VB0[2] / 2, cy: VB0[1] + VB0[3] / 2 }; cadre(); const P = { ...PARS[S.p], ...(cielOn() ? { trait: 1 } : {}) }, fonce = !!P.fonce;
+      for (const s of [svg, hs]) { s.setAttribute('preserveAspectRatio', 'xMidYMid slice'); s.textContent = ''; } tex = ''; hPt = null;
+      const dpr = Math.min(2, devicePixelRatio || 1); for (const c of [$('toile'), $('traits'), $('filets')]) { c.width = Math.round(m.clientWidth * dpr); c.height = Math.round(m.clientHeight * dpr); }
+      if (GL) GL.g.viewport(0, 0, $('toile').width, $('toile').height);
+      // fond vectoriel ; sur les nuages (fond clair), traits sombres fins avec un léger halo, au-dessus des nuages comme sur la page Prévision
+      // fond vectoriel ; carte « ciel » : deux jeux de traits, sombres avec un halo clair (jour), clairs et discrets (nuit), mêlés selon le soleil (voir jnTraits)
+      const dessine = (tr, fo, par) => { const g = el('g', { fill: 'none', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, par), geo = fo && !tr ? 'rgba(198,216,228,.55)' : 'rgba(12,21,34,.6)';
+        const trait = (c, st, w, da) => { if (tr) el('path', { d: pth(c), stroke: 'rgba(255,255,255,.55)', 'stroke-width': w + 1.6, ...ns }, g); el('path', { d: pth(c), stroke: st, 'stroke-width': w, ...(da ? { 'stroke-dasharray': da } : {}), ...ns }, g); };
+        for (const c of FD.dep || []) trait(c, tr ? 'rgba(12,21,34,.42)' : fo ? 'rgba(198,216,228,.2)' : 'rgba(12,21,34,.2)', .6);
+        for (const c of FD.cotes) trait(c, geo, .9); for (const c of FD.lacs) trait(c, geo, .7);
+        for (const c of FD.frontieres) trait(c, tr ? 'rgba(12,21,34,.7)' : fo ? 'rgba(198,216,228,.7)' : 'rgba(12,21,34,.65)', 1, '4 3'); return g; };
+      const acc = (pa, w, c, h) => { el('path', { d: pa, stroke: h, 'stroke-width': w + (w > 1.2 ? 2 : 1.5), fill: 'none', 'stroke-linejoin': 'round', ...ns }, gA); el('path', { d: pa, stroke: c, 'stroke-width': w, fill: 'none', 'stroke-linejoin': 'round', ...ns }, gA); }, gA = accOn() ? el('g', {}, hs) : null;
+      if (gA) { const dep = (FD.dep || []).map(pth).join(''), pays = FD.cotes.concat(FD.lacs, FD.frontieres).map(pth).join(''); acc(dep, 1.1, 'rgba(14,28,42,.62)', 'rgba(255,255,255,.42)'); acc(pays, 1.6, 'rgba(10,20,32,.9)', 'rgba(255,255,255,.42)'); GJN = null; }
+      else GJN = cielOn() ? [dessine(1, 0, hs), dessine(0, 1, hs)] : (dessine(!!P.trait, fonce, P.trait ? hs : svg), null); jnCle = -1;
+      B0 = []; { const r0 = m.getBoundingClientRect(); for (const o of m.querySelectorAll('.pn,.tools,.mo-lgb')) { if (o === $('pt') || o.hidden || !o.offsetWidth) continue; const r = o.getBoundingClientRect(); B0.push([r.left - r0.left - 4, r.top - r0.top - 4, r.right - r0.left + 4, r.bottom - r0.top + 4]); } }
+      villes0(); peins(); }
+    // jour/nuit des traits de la carte « ciel » : hauteur du soleil au centre de la vue (même formule que le shader), par paliers de 5 %
+    let GJN = null, jnCle = -1;
+    function jnTraits() { if (!GJN || !VB) return; const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), [hu, de] = soleil(Date.parse(IX.run) + S.t * 36e5);
+      const lon = lo0 + (VB[0] + VB[2] / 2) / sc, la = Math.atan(Math.sinh((my(la1) - (VB[1] + VB[3] / 2) / sc) * Math.PI / 180)), ha = ((hu - 12) * 15 + lon) * Math.PI / 180;
+      const e = Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha), x = Math.max(0, Math.min(1, (e + .15) / .21)), jo = S.jn ? x * x * (3 - 2 * x) : 1, k = Math.round(jo * 20);
+      if (k === jnCle) return; jnCle = k; GJN[0].style.opacity = k / 20; GJN[1].style.opacity = 1 - k / 20; }
+    let gV0 = null; const villes0 = () => { if (gV0) gV0.remove(); gV0 = villes(); };
+    // villes (selon le réglage) : fixes pendant la lecture, au-dessus de tout ; le nom évite les encarts et, si possible, les lignes de l'instant affiché
+    function villes() {
+      const P = PARS[S.p], fonce = !!P.fonce && !P.trait && !cielOn(), M = mob(), m = $('map'), W = m.clientWidth, H = m.clientHeight, A = accOn(), fv = A ? (M ? 13 : 15) : M ? 9 : 11.5, rp = A ? 4 : M ? 1.6 : 2.6, B = B0.slice(), gV = el('g', {}, $('haut')); BV = []; if (!S.vil) return gV;
+      const seg = []; for (const [pl] of traitsT(S.t)) for (let i = 1; i < pl.length; i++) seg.push([...ecran(...pl[i - 1]), ...ecran(...pl[i])]);
+      for (const [nom, X, Y, r] of FD.villes || []) { const [x, y] = ecran(X, Y); if (r > S.vil || !dansEcran(x, y, 6, W, H) || !libre(B, x - rp, y - rp, x + rp, y + rp)) continue;
+        const w = nom.length * fv * .56, hh = fv * 1.1, e = 4 + rp, cand = [[x + e, y - hh / 2, 'start'], [x - e - w, y - hh / 2, 'end'], [x - w / 2, y - e - hh, 'middle'], [x - w / 2, y + e, 'middle']]
+          .filter(([cx, cy]) => libre(B, cx - 2, cy, cx + w + 2, cy + hh) && dansEcran(cx, cy, 2, W, H) && dansEcran(cx + w, cy + hh, 2, W, H));
+        const c = cand.find(([cx, cy]) => { const b = [cx - 2, cy, cx + w + 2, cy + hh]; return !seg.some(s => coupe(b, ...s)); }) || cand[0];
+        B.push([x - rp - 1, y - rp - 1, x + rp + 1, y + rp + 1]); BV.push(B[B.length - 1]);
+        el('circle', { cx: X, cy: Y, r: rp * K, fill: fonce ? '#fff' : '#0C1522', stroke: fonce ? 'rgba(4,18,27,.9)' : A ? '#fff' : 'rgba(255,255,255,.85)', 'stroke-width': (A ? 2 : M ? 1 : 1.4) * K }, gV);   // carte « Pluie et neige » : les villes de l'accueil (.clair .town)
+        if (c) { B.push([c[0] - 2, c[1], c[0] + w + 2, c[1] + hh]); BV.push(B[B.length - 1]); const tx = c[2] === 'start' ? c[0] : c[2] === 'end' ? c[0] + w : c[0] + w / 2;
+          el('text', { class: 'mo-t', x: VB[0] + tx * K, y: VB[1] + (c[1] + hh * .78) * K, 'text-anchor': c[2], 'font-size': fv * K, 'font-weight': A ? 600 : 500, fill: fonce ? '#E9F0F4' : '#0C1522', stroke: fonce ? 'rgba(4,18,27,.85)' : A ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.75)', 'stroke-width': (A ? 4 : M ? 2.4 : 3) * K }, gV).textContent = nom; } } return gV; }
+    // --- une image : fond advecté (WebGL), puis lignes, étiquettes, centres et flèches sur le canevas du dessus
+    const proche = (h, ok) => { for (let d = 0; d <= 8; d++) for (const x of [h - d, h + d]) if (ok(x)) return x; return null; };
+    function fondCumul(t, a) {
+      const g = GL.g, v = base(a), hb = Math.min(TMAX(), a + 1), H = PCU.get(hb); if (!v || !FBok) return; const n = NXC * NYC;
+      if (GL.ca !== a) { const e = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const r = v[3 * i], sn = v[3 * i + 1], gr = v[3 * i + 2], tt = r + sn + gr;   // total en log, parts de neige et de grésil
+          e[4 * i] = Math.round(255 * Math.log1p(4 * tt) / Math.log(4001)); e[4 * i + 1] = tt > 0 ? Math.round(255 * sn / tt) : 0; e[4 * i + 2] = tt > 0 ? Math.round(255 * gr / tt) : 0; e[4 * i + 3] = 255; }
+        GL.brut(GL.cT, NXC, NYC, g.RGBA, e); GL.ca = a; }
+      if (GL.ha !== hb) { GL.brut(GL.hT, NXC, NYC, g.RGB, H || new Uint8Array(n * 3)); GL.ha = hb; }
+      if (!GL.fb) GL.fb = GL.tex(FBI);
+      g.uniform1f(GL.U('jn'), 0);   // cumul : fond sombre uni (fond_base.webp : terre et mer), sans jour/nuit ni relief (demande de Raph : comme la version du 13/12 après-midi, sans le relief)
+      [GL.vide, GL.vide, GL.vide, GL.omb || GL.vide, GL.cT, GL.hT, GL.fb, GL.palT].forEach((tx, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, tx); });
+      g.uniform4f(GL.U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(GL.U('mode'), 1); g.uniform1f(GL.U('w'), hb > a ? Math.max(0, t - Math.max(a, S.t0)) : 0);
+      g.uniform1f(GL.U('avecF'), 0); g.uniform1f(GL.U('aOmb'), 0); g.uniform1f(GL.U('oa'), 1); g.drawArrays(g.TRIANGLES, 0, 3); }   // fond sombre uni : ni relief, ni jour et nuit
+    function fond(a, b, u) {
+      if (S.p === 'cumul' && GL) return fondCumul(S.t, a);
+      if (PARS[S.p].champ && GL && GL.champ) return fondChamp(a, b, u);
+      if (nebOn() && fondNeb(a, b, u)) return;
+      if (cielOn() && fondCiel(a, b, u)) return;
+      if (GL) GL.g.uniform1f(GL.U('mode'), 0);
+      const ok = h => (IMG.get(S.p + '|' + h) || {}).ok, ha = ok(a) ? a : proche(a, ok); if (ha == null) return;
+      const P = PARS[S.p], hb = ha === a && u > .002 && ok(b) ? b : ha, uu = hb === ha ? 0 : u;
+      if (!GL) { const c = $('toile').getContext('2d'); if (!c) return; const tr = im => { const sx = im.naturalWidth / IX.W, sy = im.naturalHeight / IX.H; c.drawImage(im, VB[0] * sx, VB[1] * sy, VB[2] * sx, VB[3] * sy, 0, 0, c.canvas.width, c.canvas.height); };
+        c.globalAlpha = 1; tr(IMG.get(S.p + '|' + ha).im); if (uu) { c.globalAlpha = uu; tr(IMG.get(S.p + '|' + hb).im); } if (ombOk) { c.globalCompositeOperation = 'soft-light'; c.globalAlpha = P.fonce ? 1 : .9; tr(OMB); c.globalCompositeOperation = 'source-over'; } c.globalAlpha = 1; return; }
+      const g = GL.g, ta = texture(S.p, ha), tb = texture(S.p, hb) || ta, tf = uu && P.flux !== 0 ? tuileFlux(S.p, ha) : null; if (!ta) return;
+      [ta, tb, tf || GL.vide, GL.omb || GL.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
+      g.uniform4f(GL.U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(GL.U('u'), uu); g.uniform1f(GL.U('avecF'), tf ? 1 : 0);
+      g.uniform2f(GL.U('fx'), 1 / IX.image[0], 1 / IX.image[1]); g.uniform1f(GL.U('aOmb'), GL.omb ? 1 : 0); g.uniform1f(GL.U('oa'), P.fonce ? 1 : .9); g.drawArrays(g.TRIANGLES, 0, 3); }
+    // --- étiquettes des isolignes, stables d'une heure à l'autre : posées aux heures pleines en partant de celles de l'heure d'avant (gardées si la même
+    // ligne passe encore tout près), puis, entre deux heures, glissées de l'une à l'autre et recollées sur la ligne de l'instant ; celles qui naissent ou
+    // disparaissent s'effacent en fondu (une demi-heure). Reposées quand la vue change (après un zoom ou un déplacement).
+    const lisse = (S2, ferme) => { if (VB0[2] / VB[2] < 1.4 || S2.length < 3) return S2; let L2 = S2; for (let it = 0; it < 2; it++) { const o = ferme ? [] : [L2[0]]; for (let i = 0; i < L2.length - 1; i++) { const [a, b] = [L2[i], L2[i + 1]]; o.push([.75 * a[0] + .25 * b[0], .75 * a[1] + .25 * b[1]], [.25 * a[0] + .75 * b[0], .25 * a[1] + .75 * b[1]]); } if (!ferme) o.push(L2[L2.length - 1]); else o.push(o[0]); L2 = o; } return L2; };   // zoomé : lignes adoucies (Chaikin), la grille de 0,2° ne fait plus d'escaliers
+    function lignesEcran(t) { return traitsT(t).map(([pl, ferme, v, sp]) => { const S2 = lisse(pl.map(p => ecran(p[0], p[1])), ferme), cum = [0]; let ls = 0;
+      for (let i = 1; i < S2.length; i++) { ls += Math.hypot(S2[i][0] - S2[i - 1][0], S2[i][1] - S2[i - 1][1]); cum.push(ls); } return { k: sp[0] + '|' + v, v, sp, S2, ferme, cum, ls }; }); }
+    const groupe = LS => { const G = new Map(); for (const o of LS) (G.get(o.k) || G.set(o.k, []).get(o.k)).push(o); return G; };
+    const surL = (o, s) => { const { S2, cum } = o; let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const f = (s - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
+      return [S2[i - 1][0] + f * (S2[i][0] - S2[i - 1][0]), S2[i - 1][1] + f * (S2[i][1] - S2[i - 1][1]), Math.atan2(S2[i][1] - S2[i - 1][1], S2[i][0] - S2[i - 1][0])]; };
+    function proj(Ls, x, y) {   // point le plus proche de (x, y) sur des lignes (pixels) : { d, x, y, an, o, s }
+      let m = null; for (const o of Ls) { const { S2, cum } = o; for (let i = 1; i < S2.length; i++) { const ax = S2[i - 1][0], ay = S2[i - 1][1], dx = S2[i][0] - ax, dy = S2[i][1] - ay, l2 = dx * dx + dy * dy;
+        const f = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0, px = ax + f * dx, py = ay + f * dy, d = Math.hypot(x - px, y - py);
+        if (!m || d < m.d) m = { d, x: px, y: py, an: Math.atan2(dy, dx), o, s: cum[i - 1] + f * (cum[i] - cum[i - 1]) }; } } return m; }
+    const fsL = () => mob() ? 11 : 12;
+    const txtL = (v, sp) => { const [, ton, , suf, , dv] = sp; return ton === 'b' ? '0 °C' : suf ? Math.round(v).toLocaleString('fr-FR') + suf : String(Math.round(v / (dv || 1))); };
+    const boiteL = (x, y, txt) => { const r = (txt.length * fsL() * .6 + 6) / 2; return [x - r, y - r * .55, x + r, y + r * .55]; };
+    const loinS = (o, s, S) => S.every(w => { const d = Math.abs(w - s); return Math.min(d, o.ferme ? o.ls - d : d) >= 160; });
+    const KL = new Map(), KLan = new Map(); let KLcle = '', KLid = 0;
+    function pose(h, prev) {   // étiquettes de l'heure pleine h : [{ id, k, X, Y }] en unités de la carte
+      const m = $('map'), W = m.clientWidth, H = m.clientHeight, LS = lignesEcran(h), G = groupe(LS), B = B0.concat(BV), out = [], sur = new Map();
+      for (const [, X, Y] of (L[h] || {}).centres || []) { const [x, y] = ecran(X, Y); B.push([x - 16, y - 22, x + 18, y + 20]); }
+      const prend = (o, x, y, s, id) => { const bx = boiteL(x, y, txtL(o.v, o.sp)); if (!dansEcran(x, y, 20, W, H) || !libre(B, ...bx)) return false; const S = sur.get(o) || []; if (!loinS(o, s, S)) return false;
+        B.push(bx); S.push(s); sur.set(o, S); out.push({ id: id || ++KLid, k: o.k, X: VB[0] + x * K, Y: VB[1] + y * K }); return true; };
+      if (prev) for (const e of prev) { const Ls = G.get(e.k); if (!Ls) continue; const [x, y] = ecran(e.X, e.Y), p = proj(Ls.filter(o => o.ls >= 60), x, y); if (p && p.d < 70) prend(p.o, p.x, p.y, p.s, e.id); }
+      for (const o of LS) { if (o.ls < 110) continue; const voulu = o.ferme ? 2 : o.ls > 700 ? 3 : o.ls > 380 ? 2 : 1;
+        const ordre = [...(o.ferme ? [.25, .75, .5, 0, .15, .35, .65, .85] : voulu === 3 ? [.2, .5, .8] : voulu === 2 ? [.3, .7] : [.5]), ...Array.from({ length: 19 }, (_, i) => (i + 1) / 20)];
+        for (const f of ordre) { if ((sur.get(o) || []).length >= voulu) break; const [x, y] = surL(o, f * o.ls); prend(o, x, y, f * o.ls); } }
+      return out; }
+    function cles(h) {   // étiquettes de l'heure h, posées de proche en proche depuis une heure déjà calculée (12 h au plus en arrière)
+      const pretL = j => champs().every(c => ISO[c + j]), H0 = Math.floor(TMIN()); if (KL.has(h)) return KL.get(h); if (!pretL(h)) return null;
+      let k = h; while (k > H0 && h - k < 12 && !KL.has(k - 1) && pretL(k - 1)) k--;
+      for (let j = k; j <= h; j++) KL.set(j, pose(j, KL.get(j - 1) || null)); return KL.get(h); }
+    function etiquettes(t, a, b, u, LS) {   // [[texte, x, y, angle, ton, opacité]] à l'instant t
+      const cle = S.p + '|' + VB.map(x => Math.round(x)).join() + '|' + BV.map(q => q.map(Math.round).join()).join(';');
+      if (cle !== KLcle && !geste) { KL.clear(); KLcle = cle; }
+      const A = cles(a), Bk = b > a && u > .002 ? cles(b) || A : A; if (!A) return [];
+      const G = groupe(LS), mA = new Map(A.map(e => [e.id, e])), mB = new Map(Bk.map(e => [e.id, e])), out = [], sm = (e0, e1, x) => { const q = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return q * q * (3 - 2 * q); };
+      const met = (e, X, Y, al) => { const Ls = G.get(e.k); if (!Ls || al <= .01) return; const [x0, y0] = ecran(X, Y), p = proj(Ls, x0, y0); if (!p) return; al *= 1 - sm(16, 48, p.d); if (al <= .01) return;
+        let an = p.an; const pa = KLan.get(e.id); if (pa != null) { while (an - pa > Math.PI / 2) an -= Math.PI; while (pa - an > Math.PI / 2) an += Math.PI; }   // l'angle suit la ligne sans se retourner d'un coup
+        if (an > Math.PI * .56) an -= Math.PI; if (an < -Math.PI * .56) an += Math.PI; KLan.set(e.id, an); const sp = Ls[0].sp; out.push([txtL(Ls[0].v, sp), p.x, p.y, an, sp[1], al]); };
+      for (const e of A) { const f = mB.get(e.id); if (f) met(e, e.X + (f.X - e.X) * u, e.Y + (f.Y - e.Y) * u, 1); else met(e, e.X, e.Y, Math.max(0, 1 - 2 * u)); }
+      if (Bk !== A) for (const e of Bk) if (!mA.has(e.id)) met(e, e.X, e.Y, Math.max(0, 2 * u - 1));
+      if (KLan.size > 400) KLan.clear(); return out; }
+    // --- chiffres posés sur les cartes en couleur (comme Météociel) : valeurs aux nœuds de la grille de 0,25°, un nœud sur n selon le zoom (grille fixe sur la
+    // carte : elle ne glisse pas quand on déplace la carte), interpolées entre deux heures ; s'effacent en douceur près des étiquettes et des centres A/D
+    const VALR = {}; const valR = h => { const q = S.p + h; if (VALR[q]) return VALR[q]; if (VALR[q] !== null) { VALR[q] = null; valeurs(h).then(v => { VALR[q] = v; frais(h, 0); }).catch(() => { delete VALR[q]; }); } return null; };
+    const chOn = () => !!(S.chf && PARS[S.p] && PARS[S.p].ch);
+    const lum = (P, x) => { const g = P.gr; let i = 1; while (i < g.length - 1 && g[i][0] < x) i++; const f = Math.max(0, Math.min(1, (x - g[i - 1][0]) / (g[i][0] - g[i - 1][0]))), c = k => { const a = parseInt(g[i - 1][1].slice(k, k + 2), 16), b = parseInt(g[i][1].slice(k, k + 2), 16); return (a + (b - a) * f) / 255; };
+      return .2126 * c(1) + .7152 * c(3) + .0722 * c(5); };
+    function chiffres(c, a, b, u, W, H, T, cent) {
+      const P = PARS[S.p], A = valR(a), Bv = (u > .002 && valR(b)) || A; if (!A) return; const M = mob(), { pas, nlat, nlon } = IX.valeurs, [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0);
+      const yN = i => (my(la1) - my(la1 - i * pas)) * sc, dx = pas * sc / K, im = Math.round(nlat / 2), dy = (yN(im + 1) - yN(im)) / K;
+      const mx = Math.max(1, Math.ceil((M ? 38 : 50) / dx)), mz = Math.max(1, Math.ceil((M ? 27 : 32) / dy)), fs = M ? 10.5 : 11.5, BB = B0.concat(BV.map(q => [q[0] - 6, q[1] - 4, q[2] + 6, q[3] + 4])),   /* une marge autour des villes (point et nom) : aucun chiffre collé à un nom */ sm = (e0, e1, x) => { const q = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return q * q * (3 - 2 * q); };
+      const j0 = Math.max(0, Math.floor(VB[0] / (pas * sc) / mx) * mx), j1 = Math.min(nlon - 1, Math.ceil((VB[0] + VB[2]) / (pas * sc))), obst = T.map(e => [e[1], e[2], (e[0].length * 6.6 + 14)]).concat(cent.map(e => [...ecran(e[1], e[2]), 30]));
+      c.font = `600 ${fs}px Geist, system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+      for (let i = 0; i < nlat; i += mz) { const Y = yN(i); if (Y < VB[1] - 20 || Y > VB[1] + VB[3] + 20) continue;
+        for (let j = j0; j <= j1; j += mx) { const [x, y] = ecran(j * pas * sc, Y); if (!dansEcran(x, y, 12, W, H)) continue; const q = i * nlon + j, raw = A[q] * (1 - u) + Bv[q] * u, txt = P.ch[0](raw), w = txt.length * fs * .3 + 3;
+          if (!libre(BB, x - w, y - fs * .6, x + w, y + fs * .6)) continue; let al = 1; for (const [ox, oy, r] of obst) al = Math.min(al, sm(r * .7, r * 1.15, Math.hypot(ox - x, oy - y))); if (al < .02) continue;
+          const cl = lum(P, P.ch[1](raw)) > .5; c.globalAlpha = al; c.lineWidth = 2.6; c.strokeStyle = cl ? 'rgba(255,255,255,.55)' : 'rgba(4,18,27,.55)'; c.fillStyle = cl ? '#0C1522' : '#fff'; c.strokeText(txt, x, y); c.fillText(txt, x, y); } }
+      c.globalAlpha = 1; }
+    function traits(t, a, b, u) {
+      const cv = $('traits'), c = cv.getContext('2d'), dpr = cv.width / Math.max(1, $('map').clientWidth), W = cv.width / dpr, H = cv.height / dpr, P = PARS[S.p], fs = fsL(), ciel = cielOn();
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.lineJoin = c.lineCap = 'round';
+      // centres A/D : appariés d'une heure à l'autre (même type, à moins de 150 px de carte), position et valeur interpolées ; les autres apparaissent ou s'effacent
+      const CA = (L[a] || {}).centres || [], CB = (u > .002 && L[b] || {}).centres || [], cent = [];
+      if (P.lignes.some(l => l[0] === 'pmer')) { const pris = new Set();
+        for (const x of CA) { let m = null, dm = 150; CB.forEach((y, i) => { const d = Math.hypot(x[1] - y[1], x[2] - y[2]); if (y[0] === x[0] && !pris.has(i) && d < dm) { dm = d; m = i; } });
+          if (m != null) { pris.add(m); const y = CB[m]; cent.push([x[0], x[1] + (y[1] - x[1]) * u, x[2] + (y[2] - x[2]) * u, Math.round(x[3] + (y[3] - x[3]) * u), 1]); } else cent.push([...x, 1 - u]); }
+        CB.forEach((y, i) => { if (!pris.has(i)) cent.push([...y, u]); }); }
+      const LS = lignesEcran(t);
+      for (const { S2, sp } of LS) { const ton = sp[1], dk = ton === 'd', bl = ton === 'b';
+        c.beginPath(); S2.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.setLineDash(bl ? [6, 4] : []);
+        if ((ciel || P.champ) && !dk && !bl) { c.lineWidth = P.champ ? 4 : 3.4; c.strokeStyle = P.champ ? 'rgba(8,20,34,.38)' : 'rgba(8,20,34,.5)'; c.stroke(); }   // sur les nuages blancs ou les aplats : liseré sombre sous le trait blanc
+        c.lineWidth = bl ? 2 : dk ? 1.1 : P.champ ? 1.9 : (P.lignes.length > 1 ? 1.15 : 1.25); c.strokeStyle = dk ? 'rgba(12,21,34,.62)' : bl ? '#1F3F9E' : 'rgba(255,255,255,.92)'; c.stroke(); }
+      c.setLineDash([]); const T = etiquettes(t, a, b, u, LS); root.__T = T.map(e => [e[0], e[1], e[2], e[5]]);   // pour les essais automatiques
+      if (chOn()) chiffres(c, a, b, u, W, H, T, cent);
+      if (P.fleches && VENT[a]) { const Va = VENT[a], Vb = u > .002 && VENT[b] ? VENT[b] : Va, pas = 40.5 / K, n = Math.max(1, Math.ceil(30 / pas));   // une flèche sur n selon la place ; direction et force interpolées
+        for (let i = 0; i < Va.length; i++) { const [X, Y, aa, va, rr, cc] = Va[i]; if (cc % n || rr % n) continue; const [x, y] = ecran(X, Y); if (!dansEcran(x, y, 6, W, H)) continue;
+          const vb = Vb[i] && Vb[i][4] === rr && Vb[i][5] === cc ? Vb[i] : Va[i], ra = aa * Math.PI / 180, rb = vb[2] * Math.PI / 180, dx = Math.cos(ra) * va * (1 - u) + Math.cos(rb) * vb[3] * u, dy = Math.sin(ra) * va * (1 - u) + Math.sin(rb) * vb[3] * u;
+          const sp = Math.hypot(dx, dy), l = 7 + Math.min(sp, 90) / 90 * 9; c.save(); c.translate(x, y); c.rotate(Math.atan2(dy, dx)); c.beginPath(); c.moveTo(-l, 0); c.lineTo(l, 0); c.moveTo(l - 5, -4); c.lineTo(l, 0); c.lineTo(l - 5, 4);
+          c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 3.4; c.stroke(); c.strokeStyle = '#0C1522'; c.lineWidth = 1.5; c.stroke(); c.restore(); } }
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      for (const [txt, x, y, an, ton, al] of T) { const dk = ton === 'd', bl = ton === 'b'; c.globalAlpha = al; c.save(); c.translate(x, y); c.rotate(an); c.font = `600 ${fs}px Geist, system-ui, sans-serif`; c.lineWidth = 3.2; c.strokeStyle = dk || bl ? 'rgba(255,255,255,.75)' : 'rgba(4,18,27,.85)'; c.fillStyle = dk ? '#0C1522' : bl ? '#1F3F9E' : '#fff'; c.strokeText(txt, 0, 0); c.fillText(txt, 0, 0); c.restore(); }
+      c.globalAlpha = 1;
+      for (const [ty, X, Y, v, al] of cent) { const [x, y] = ecran(X, Y); c.globalAlpha = al; c.font = '700 24px Geist, system-ui, sans-serif'; c.lineWidth = 4; c.strokeStyle = 'rgba(4,18,27,.8)'; c.fillStyle = ty === 'D' ? '#FF8A7A' : '#8CC3FF'; c.strokeText(ty, x, y - 8); c.fillText(ty, x, y - 8);
+        c.font = '600 11.5px Geist, system-ui, sans-serif'; c.lineWidth = 3; c.strokeStyle = 'rgba(4,18,27,.85)'; c.fillStyle = '#fff'; c.strokeText(v, x, y + 9); c.fillText(v, x, y + 9); c.globalAlpha = 1; } }
+    function peins() {
+      if (!IX || !VB || fini) return; const t0 = performance.now(), t = S.t, a = Math.floor(t + 1e-6), b = Math.min(TMAX(), a + 1), u = b > a ? t - a : 0;
+      fond(a, b, u); traits(t, a, b, u); jnTraits(); stats.images++; stats.ms += performance.now() - t0;
+      const ms = Date.parse(IX.run) + Math.round(t * 4) * 9e5, q = Math.round(t * 4) / 4, cle = S.p + q;
+      if (cle !== tex) { tex = cle; const hm = paris(ms, { hour: '2-digit', minute: '2-digit' }).split(/\D+/), hh = `${hm[0]} h${hm[1] !== '00' ? ' ' + hm[1] : ''}`, e = Math.floor(q);
+        $('cv').textContent = `${paris(ms, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hh}`; $('cr').textContent = `AROME +${e} h · heure de Paris`;
+        const w = $('wait'), J = L[a]; if (J && (J.manque || []).includes(S.p)) { w.hidden = false; w.textContent = `Pas de donnée à +${a} h pour cette carte : elle commence à +1 h.`; } else w.hidden = true;  rienOrage(); }
+      frise(); const r = $('rng'); if (document.activeElement !== r || S.play) r.value = t; r.style.setProperty('--p', ((t - TMIN()) / Math.max(.25, TMAX() - TMIN()) * 100) + '%'); if (filOn()) FIL.majChamp();
+      if (S.pt && hPt !== Math.round(t * 4)) point();
+      if (accOn() && Math.round(t) !== vglH) { const h = vglH = Math.round(t), p0 = S.p; if (h >= 1) valeurs(h).then(V => { const n = IX.valeurs.nlat * IX.valeurs.nlon, e = $('vgl'); if (fini || p0 !== S.p || h !== vglH || !e) return; let o = false; for (let i = 3 * n; i < 4 * n && !o; i++) o = V[i] >= 1; e.hidden = !o; }).catch(() => {}); } }   // « Pluie verglaçante possible » : comme sur l'accueil, seulement s'il y en a à cette heure
+    let vglH = null;
+    // Orages : quand aucun point de la carte n'atteint 200 J/kg à l'heure affichée, la carte le dit, avec la prochaine heure du run où la CAPE dépasse
+    // 200 J/kg (bouton qui y mène) ou, s'il n'y en a pas, « aucun risque d'orage d'ici » la fin de l'échéance. Maximum de chaque heure lu dans val_orages_hXX.bin.
+    const SEUIL_OR = 200, CMAX = {}, capeMax = h => CMAX[h] || (CMAX[h] = fetch(`${BASE}val_orages_h${pad(h)}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(b => { const v = new Int16Array(b), n = IX.valeurs.nlat * IX.valeurs.nlon; let m = -1; for (let i = 0; i < Math.min(n, v.length); i++) if (v[i] > m) m = v[i]; return m; }).catch(() => -1));
+    const quand = h => { const ms = Date.parse(IX.run) + h * 36e5; return `${paris(ms, { weekday: 'short', day: 'numeric' })} · ${paris(ms, { hour: '2-digit' }).replace(/\D/g, '')} h`; };
+    let rienJ = 0;
+    async function rienOrage() { const e = $('rien'), j = ++rienJ, p0 = S.p; if (!e) return; if (S.p !== 'orages') { e.hidden = true; return; }
+      const h = Math.max(IX.echeances[0], Math.min(TMAX(), Math.round(S.t))), m = await capeMax(h); if (j !== rienJ || fini || p0 !== S.p) return;
+      if (m >= SEUIL_OR || m < 0) { e.hidden = true; return; }
+      let k = null; for (let x = h + 1; x <= TMAX(); x++) { if (await capeMax(x) >= SEUIL_OR) { k = x; break; } if (j !== rienJ || fini) return; }
+      if (j !== rienJ || fini || p0 !== S.p) return;
+      e.innerHTML = `<strong>Pas d’orage prévu à cette heure</strong>${k != null ? `<span>Prochain risque : <button type="button" data-h="${k}">${quand(k)}</button></span>` : `<span>Aucun risque d’orage d’ici ${quand(TMAX())}</span>`}`; e.hidden = false; }
+    // lecture au point : valeurs de la carte affichée sous le curseur ou le doigt (grille de 0,25°), à l'heure la plus proche ; suit l'échéance
+    const valeurs = h => { const q = S.p + h; return VAL[q] || (VAL[q] = fetch(`${BASE}val_${S.p}_h${pad(h)}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => new Int16Array(b)).catch(e => { delete VAL[q]; throw e; })); };
+    const valT = async tt => { const a = Math.floor(tt + 1e-6), u = tt - a, A = a >= 1 ? await valeurs(a) : null, B = u > .001 ? await valeurs(a + 1) : A;   // valeurs interpolées à l'instant tt (0 avant +1 h pour le cumul)
+      const n = (A || B).length, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = (A ? A[i] : 0) * (1 - u) + (B ? B[i] : 0) * u; return o; };
+    async function point() {
+      const pt = S.pt, h = Math.round(S.t * 4), p0 = S.p, t = S.t; hPt = h; let V;
+      try { if (S.p === 'cumul') { const [x, y] = await Promise.all([valT(t), valT(S.t0)]); V = x.map((v, i) => Math.max(0, v - y[i])); } else V = await valeurs(Math.round(t)); } catch { return; }
+      if (fini || pt !== S.pt || h !== Math.round(S.t * 4) || p0 !== S.p) return;
+      const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), { pas, nlat, nlon } = IX.valeurs, b = $('pt');
+      const lon = lo0 + pt.x / sc, lat = Math.atan(Math.sinh((my(la1) - pt.y / sc) * Math.PI / 180)) * 180 / Math.PI, fj = (la1 - lat) / pas, fi = (lon - lo0) / pas;
+      if (fj < 0 || fi < 0 || fj > nlat - 1 || fi > nlon - 1) { b.hidden = true; return; }
+      const j = Math.min(nlat - 2, Math.floor(fj)), i = Math.min(nlon - 2, Math.floor(fi)), u = fj - j, w = fi - i;
+      const v = c => { const o = c * nlat * nlon, q = (jj, ii) => V[o + jj * nlon + ii]; return (q(j, i) * (1 - u) + q(j + 1, i) * u) * (1 - w) + (q(j, i + 1) * (1 - u) + q(j + 1, i + 1) * u) * w; };
+      const Lg = PARS[S.p].v(Array.from({ length: Math.round(V.length / (nlat * nlon)) }, (_, c) => v(c))); if (PARS[S.p].depuis) Lg[0][0] = `Cumul depuis ${depuis(1)}`;
+      b.hidden = false; b.innerHTML = Lg.map(([n, t], i) => `<div${i ? '' : ' class="on"'}><span>${n}</span><b>${t}</b></div>`).join('');
+      const svg = $('haut'), Mx = svg.getScreenCTM(), s = svg.createSVGPoint(); s.x = pt.x; s.y = pt.y; const e = s.matrixTransform(Mx), m = $('map').getBoundingClientRect();   // position recalculée depuis la carte : juste même après un défilement
+      let X = e.x - m.left + 14, Y = e.y - m.top + 14; if (X + 190 > m.width) X -= 204; if (Y + 90 > m.height) Y -= 104; b.style.left = X + 'px'; b.style.top = Y + 'px';
+      let c = svg.querySelector('.mo-vise'); if (!c) c = el('circle', { class: 'mo-vise', fill: 'none', stroke: '#fff', 'vector-effect': 'non-scaling-stroke', 'stroke-width': 2 }, svg);
+      c.setAttribute('cx', pt.x); c.setAttribute('cy', pt.y); c.setAttribute('r', 5 / Mx.a); }
+    const vise = e => { const svg = $('haut'), p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); S.pt = { x: q.x, y: q.y }; point(); };
+    const quitte = e => { if (e.pointerType !== 'mouse') return; S.pt = null; $('pt').hidden = true; const c = $('haut').querySelector('.mo-vise'); if (c) c.remove(); };
+    // frise graduée sous la barre de lecture (jours, heures, « maintenant ») : la même que sur la carte de l'accueil (E.friseM), refaite seulement quand les bornes, la largeur ou la minute changent
+    let friK = ''; const frise = () => { const f = $('frz'); if (!f || !IX || !E.friseM) return; const w = f.clientWidth, a = TMIN(), z = TMAX(), k = [a, z, w, Math.floor(Date.now() / 6e4)].join('|'); if (k === friK) return; friK = k;
+      const r0 = Date.parse(IX.run); f.innerHTML = E.friseM(a, z, x => r0 + x * 36e5, w, false).map(m => `<span class="frz-${m.k}" style="left:${m.p.toFixed(3)}%">${m.s || ''}</span>`).join(''); };
+    function panneau() {
+      $('mods').innerHTML = MODS.map(([m, ok]) => ok ? `<button type="button" aria-pressed="${m === 'AROME'}">${m}</button>` : `<button type="button" class="mo-bt" disabled aria-label="${m} : bientôt disponible">${m}<small>bientôt</small></button>`).join('');
+      // vignettes : fixes (img/mo-th-*.webp) : mini-cartes de France dessinées dans le style de chaque carte (palette, paliers, isobares, flèches, hachures) par outils/vignettes_modeles.py
+      $('pars').innerHTML = Object.entries(PARS).map(([kk, P]) => `<button type="button" data-p="${kk}" aria-pressed="${kk === S.p}"><i style="${TH.includes(kk) ? `background:url(img/mo-th-${kk}.webp) center/cover` : P.champ ? `background:${grad(kk)}` : `background-image:url(${img(kk, Math.round(S.t))})`}"></i><strong>${P.t}</strong></button>`).join('') + `<p class="mo-ds">${(cielOn() && CIEL[S.p] || PARS[S.p]).s}</p>`;
+      if (mob()) { const par = $('pars'), b = par.querySelector('[aria-pressed=true]'); if (b) { const pr = par.getBoundingClientRect(), br = b.getBoundingClientRect(), x = par.scrollLeft + br.left - pr.left - (pr.width - br.width) / 2;   // mobile : le ruban montre la carte choisie
+        par.scrollTo({ left: Math.max(0, x), behavior: par.dataset.vu ? 'smooth' : 'auto' }); par.dataset.vu = 1; } }
+      $('fil').checked = filOn(); $('fil').disabled = !!PARS[S.p].filets; $('lgb').setAttribute('aria-expanded', S.leg); $('lgb').textContent = S.leg ? 'Fermer' : 'Légende'; $('lg').hidden = !S.leg;
+      root.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === S.v));
+      $('chw').hidden = !PARS[S.p].ch; $('chf').innerHTML = [['Couleur seule', 0], ['Couleur + chiffres', 1]].map(([t, n]) => `<button type="button" data-chf="${n}" aria-pressed="${!!n === !!S.chf}">${t}</button>`).join('');
+      $('vil').innerHTML = VILLES.map(([t, n]) => `<button type="button" data-vil="${n}" aria-pressed="${n === S.vil}">${t}</button>`).join('');
+      $('lg').innerHTML = legende(S.p, 1); $('lg').classList.toggle('mo-acc', accOn()); vglH = null;
+      const run = IX.run; $('src').innerHTML = `Run AROME du ${paris(run, { day: 'numeric', month: 'long' })} à ${pad(new Date(run).getUTCHours())} UTC (${paris(run, { hour: '2-digit' }).replace(/\D/g, '')} h à Paris), résolution 2,5 km.<br>Données Météo-France (Licence Ouverte 2.0) · relief Terrain Tiles · fond Natural Earth${cielOn() ? ' · vue du ciel Sentinel-2 cloudless 2016 par EOX (CC BY 4.0) · lumières NASA Black Marble' : ''}.`;
+      const a = TMIN(), z = TMAX(), r = $('rng'); r.min = a; r.max = z; r.step = .25; frise(); }
+    const va = t => { S.t = Math.max(TMIN(), Math.min(TMAX(), t)); precharge(S.t); peins(); };
+    function boucle(n) {   // lecture : avance au rythme VIT ; si l'image suivante n'est pas prête, on attend au lieu de sauter ; à la fin, petite pause puis retour à maintenant
+      if (!S.play || fini) return; raf = requestAnimationFrame(boucle); const dt = Math.min(80, n - (tPrec || n)) / 1000; tPrec = n; stats.s += dt;
+      if (S.t >= TMAX() - 1e-6) { finT += dt; if (finT > 1.1) { finT = 0; va(TMIN()); } return; }
+      const nt = Math.min(TMAX(), S.t + dt * VIT * S.v); if (pret(Math.floor(nt)) && pret(Math.min(TMAX(), Math.floor(nt) + 1))) { S.t = nt; peins(); } precharge(S.t); }
+    const lecture = on => { S.play = on; cancelAnimationFrame(raf); tPrec = 0; finT = 0; $('pi').setAttribute('d', on ? 'M5 3h3v12H5zM10 3h3v12h-3z' : 'M5 3l10 6-10 6z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Lecture');
+      if (on) { if (S.t >= TMAX()) va(TMIN()); raf = requestAnimationFrame(boucle); } else { S.t = Math.round(S.t * 4) / 4; peins(); } };
+    // ---- filets de vent animés, comme la carte Prévision (carte.js) : mêmes particules (une pour 560 px²), même pas, même traînée ;
+    // vent à 10 m de la grille 0,2° (iso_u10, iso_v10), interpolé entre deux heures ; arrêtés pendant un geste
+    const cielOn = () => !!(IX && GL && GL.ciel && IX.cartes.includes('ciel') && S.p === 'precip');
+    const nebOn = () => !!(IX && GL && GL.neb && IX.cartes.includes('ciel') && S.p === 'nuages');   // Nuages : rendu initNeb (étages en couleur ou couverture totale en gris)
+    const accOn = () => cielOn() && S.p === 'precip';   // « Pluie et neige » : exactement le rendu de la carte de l'accueil (couche Pluie et nuages)
+    const filOn = () => !!(PARS[S.p] && (PARS[S.p].filets || S.fil));
+    const FIL = { pts: [], U: null, V: null, cle: '', id: 0, sale: false,
+      majChamp() { if (!IX || !filOn()) return; const t = S.t, a = Math.floor(t + 1e-6), b = Math.min(TMAX(), a + 1), u = b > a ? t - a : 0, k = Math.round(t * 12) / 12;
+        for (const c of ['u10', 'v10']) for (const h of [a, b]) chargeI(c, h); const Ua = ISO['u10' + a], Va = ISO['v10' + a], Ub = ISO['u10' + b] || Ua, Vb = ISO['v10' + b] || Va; if (!Ua || !Va) return; if (this.cle === k && this.U) return;
+        const n = Ua.length; if (!this.U || this.U.length !== n) { this.U = new Float32Array(n); this.V = new Float32Array(n); } for (let i = 0; i < n; i++) { this.U[i] = (Ua[i] * (1 - u) + Ub[i] * u) * .36; this.V[i] = (Va[i] * (1 - u) + Vb[i] * u) * .36; } this.cle = k; },   // km/h
+      boucle() { this.id = requestAnimationFrame(() => this.boucle()); const c = $('filets'), m = $('map'), W = m.clientWidth, H = m.clientHeight, r = c.width / Math.max(1, W), g = c.getContext('2d');
+        if (!filOn() || geste || calme || !this.U || !VB) { if (this.sale) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); this.sale = false; } if (filOn() && !this.U) this.majChamp(); return; }
+        this.sale = true; stats.fil = (stats.fil || 0) + 1; g.setTransform(r, 0, 0, r, 0, 0); const n = Math.round(W * H / 560); if (this.pts.length !== n) this.pts = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, n: Math.random() * 70 }));
+        g.globalCompositeOperation = 'destination-in'; g.fillStyle = 'rgba(0,0,0,.93)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.strokeStyle = PARS[S.p].clair ? 'rgba(14,32,50,.5)' : PARS[S.p].fonce ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.78)';   // palette claire (vent) : filets sombres g.lineWidth = 1.2; g.beginPath();
+        const { pas, nlat, nlon } = IX.iso, [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), Y1 = my(la1);
+        for (const p of this.pts) { const lon = lo0 + (VB[0] + p.x * K) / sc, lat = Math.atan(Math.sinh((Y1 - (VB[1] + p.y * K) / sc) * Math.PI / 180)) * 180 / Math.PI, j = Math.max(0, Math.min(nlon - 1, Math.round((lon - lo0) / pas))), i = Math.max(0, Math.min(nlat - 1, Math.round((la1 - lat) / pas))), q = i * nlon + j;
+          const uu = this.U[q], vv = this.V[q], f = .35 / (Math.hypot(uu, vv) + 1) + .034, nx = p.x + uu * f, ny = p.y - vv * f; g.moveTo(p.x, p.y); g.lineTo(nx, ny); p.x = nx; p.y = ny;
+          if (++p.n > 80 || nx < 0 || ny < 0 || nx > W || ny > H) { p.x = Math.random() * W; p.y = Math.random() * H; p.n = Math.random() * 40; } }
+        g.stroke(); } };
+    const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // ---- gestes sur la carte : glisser = déplacer ; deux doigts = zoomer ; molette = zoomer autour du pointeur ; appui sans bouger = lire la valeur
+    const PT = new Map(); let g0 = null;
+    const pdown = e => { if (e.target.closest('button,input,.lec,.pn')) return; PT.set(e.pointerId, [e.clientX, e.clientY]); $('map').setPointerCapture(e.pointerId);
+      const L2 = [...PT.values()]; g0 = { z: { ...S.z }, vb: VB.slice(), pts: L2.map(p => p.slice()), d: L2.length > 1 ? Math.hypot(L2[0][0] - L2[1][0], L2[0][1] - L2[1][1]) : 0, bouge: false, x: e.clientX, y: e.clientY }; };
+    const pmove = e => { if (!PT.has(e.pointerId)) { if (e.pointerType === 'mouse' && !PT.size) vise(e); return; } PT.set(e.pointerId, [e.clientX, e.clientY]); const L2 = [...PT.values()], r0 = $('map').getBoundingClientRect();
+      if (!g0.bouge && Math.hypot(e.clientX - g0.x, e.clientY - g0.y) < 5 && L2.length === 1) return; g0.bouge = true; $('pt').hidden = true;
+      if (L2.length >= 2 && g0.d) { const d = Math.hypot(L2[0][0] - L2[1][0], L2[0][1] - L2[1][1]), mx = (L2[0][0] + L2[1][0]) / 2 - r0.left, my2 = (L2[0][1] + L2[1][1]) / 2 - r0.top, s = Math.max(1, Math.min(8, g0.z.s * d / g0.d)), kk = VB0[2] / s / r0.width;
+        const ax = g0.vb[0] + ((g0.pts[0][0] + g0.pts[1][0]) / 2 - r0.left) * (g0.vb[2] / r0.width), ay = g0.vb[1] + ((g0.pts[0][1] + g0.pts[1][1]) / 2 - r0.top) * (g0.vb[2] / r0.width);
+        S.z = { s, cx: ax - mx * kk + VB0[2] / s / 2, cy: ay - my2 * kk + VB0[3] / s / 2 }; }
+      else { const k0 = g0.vb[2] / r0.width; S.z = { s: g0.z.s, cx: g0.z.cx - (e.clientX - g0.pts[0][0]) * k0, cy: g0.z.cy - (e.clientY - g0.pts[0][1]) * k0 }; } bouge(); };
+    const pup = e => { if (!PT.delete(e.pointerId)) return; if (g0 && !g0.bouge && !PT.size) vise(e); if (PT.size) { const L2 = [...PT.values()]; g0 = { z: { ...S.z }, vb: VB.slice(), pts: L2.map(p => p.slice()), d: 0, bouge: true, x: L2[0][0], y: L2[0][1] }; } else g0 = null; };
+    const roue = e => { if (e.target.closest('.lec,.pn,button')) return; e.preventDefault(); const r0 = $('map').getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1; zoome(Math.exp(-Math.max(-.6, Math.min(.6, e.deltaY * k / (e.ctrlKey ? 100 : 250)))), e.clientX - r0.left, e.clientY - r0.top); };
+    const clavier = e => { if (e.target.closest && e.target.closest('input:not([type=range]),textarea')) return; if (e.key === 'ArrowRight') { lecture(false); va(Math.floor(S.t) + 1); } if (e.key === 'ArrowLeft') { lecture(false); va(Math.ceil(S.t) - 1); } };
+    const ro = new ResizeObserver(() => { if (IX) { rebuild(); frise(); } });
+    Promise.all([fetch(BASE + 'index.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('index ' + r.status); return r.json(); }), fetch('img/modeles-fond.json').then(r => r.json())]).then(([ix, fd]) => {
+      if (fini) return; IX = ix; FD = fd; VQ = '?v=' + IX.run.replace(/\D/g, ''); $('wait').hidden = true; if (!IX.cartes) IX.cartes = ['pmer', 'z500', 't850'];   // rendu d'avant la v4 (le temps que le workflow de main tourne)
+      for (const k of Object.keys(PARS)) if ( IX.cartes.includes(k) || k === S.p) continue; else delete PARS[k]; if (!PARS[S.p]) S.p = Object.keys(PARS)[0];
+      for (const k in PARS) if (PARS[k].champ && PARS[k].champ.fin && !(IX.fin && IX.fin.cartes[k])) PARS[k] = { ...PARS[k], champ: null };   // rendu sans valeurs fines (avant la v8) : les images, comme avant
+      if (S.t == null || S.t < TMIN() || S.t > TMAX()) S.t = TMIN();   // on commence maintenant : les heures passées ne sont pas proposées
+      S.t0 = TMIN();   // départ du cumul : l'instant de départ de la lecture (heures depuis le run)
+      try { GL = initGL(); } catch (e) { console.warn('WebGL', e); GL = null; } if (!GL) $('toile').getContext('2d');   // sans WebGL : fondu enchaîné simple
+      grilleXY(); panneau(); precharge(S.t); rebuild(); root.__va = t => { lecture(false); S.t = t; precharge(t); peins(); };
+      root.__cumul = (lon, lat) => { const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), a = Math.floor(S.t + 1e-6), v = base(a), H = PCU.get(Math.min(TMAX(), a + 1)); if (!v) return null;   // essais : cumul (mm) au point, tel que dessiné
+        const j = Math.round((lon - lo0) * sc / IX.W * NXC - .5), i = Math.round((my(la1) - my(lat)) * sc / IX.H * NYC - .5), q = i * NXC + j, w = Math.max(0, S.t - Math.max(a, S.t0)); return [0, 1, 2].reduce((x, k) => x + v[3 * q + k] + w * (H ? DEC[H[3 * q + k]] : 0), 0); };   // pour les essais automatiques
+      $('rng').oninput = e => { if (S.play) lecture(false); va(+e.target.value); };
+      $('pars').onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; S.p = b.dataset.p; garde('carte', S.p); panneau(); precharge(S.t); rebuild(); };
+      $('vil').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.vil = +b.dataset.vil; garde('villes', S.vil); panneau(); rebuild(); };
+      $('chf').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.chf = !!+b.dataset.chf; garde('chiffres', S.chf); panneau(); precharge(S.t); peins(); };
+      $('play').onclick = () => lecture(!S.play);
+      $('rien').onclick = e => { const b = e.target.closest('button[data-h]'); if (b) { lecture(false); va(+b.dataset.h); } };
+      const mp = $('map'); mp.addEventListener('pointerdown', pdown); mp.addEventListener('pointermove', pmove); mp.addEventListener('pointerup', pup); mp.addEventListener('pointercancel', pup); mp.addEventListener('pointerleave', quitte); mp.addEventListener('wheel', roue, { passive: false });
+      $('zp').onclick = () => zoome(1.5); $('zm').onclick = () => zoome(1 / 1.5); $('zm').disabled = true;
+      $('fil').onchange = e => { S.fil = e.target.checked; garde('filets', S.fil); FIL.cle = ''; FIL.majChamp(); };
+      $('lgb').onclick = () => { S.leg = !S.leg; garde('legende', S.leg); panneau(); rebuild(); };
+      root.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => { S.v = +b.dataset.v; garde('vitesse', S.v); panneau(); }; });
+      FIL.boucle();
+      addEventListener('keydown', clavier); ro.observe($('map'));
+    }).catch(e => { console.warn('modèles', e); const w = $('wait'); w.hidden = false; w.textContent = 'Les cartes des modèles ne sont pas disponibles pour le moment.'; });
+    return () => { fini = true; cancelAnimationFrame(raf); cancelAnimationFrame(FIL.id); clearTimeout(finG); S.play = 0; S.pt = null; ro.disconnect(); removeEventListener('keydown', clavier); };
+  }
+
+  return function Modeles() {
+    const ref = useRef(null);
+    useEffect(() => monte(ref.current), []);
+    return html`<main class="mo" ref=${ref}>
+      <div class="mo-pan">
+        <h1 class="mo-h1">Cartes des modèles</h1>
+        <div class="mo-mod"><span class="mo-lab">Modèle</span><div class="mo-seg" data-r="mods"></div></div>
+        <div class="mo-parw"><span class="mo-lab">Carte</span><div class="mo-par" data-r="pars"></div></div>
+        <div class="mo-opt"><div class="mo-vil"><span class="mo-lab">Villes</span><div class="mo-seg mo-segs" data-r="vil" role="group" aria-label="Villes affichées"></div></div>
+          <div class="mo-vil" data-r="chw"><span class="mo-lab">Valeurs</span><div class="mo-seg mo-segs" data-r="chf" role="group" aria-label="Chiffres sur la carte"></div></div>
+          <label class="mo-fil"><input type="checkbox" data-r="fil"/> Vent animé</label></div>
+        <p class="mo-src" data-r="src"></p>
+      </div>
+      <div class="mo-map" data-r="map"><canvas data-r="toile" aria-hidden="true"></canvas><svg data-r="svg" aria-hidden="true"></svg><canvas data-r="traits" aria-hidden="true"></canvas><canvas data-r="filets" aria-hidden="true"></canvas><svg data-r="haut" role="img" aria-label="Carte du modèle"></svg>
+        <div class="pn clk"><strong data-r="cv"></strong><span data-r="cr"></span></div>
+        <div class="tools"><button type="button" data-r="zm" aria-label="Dézoomer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button type="button" data-r="zp" aria-label="Zoomer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button></div>
+        <button type="button" class="pn mo-lgb" data-r="lgb" aria-expanded="false">Légende</button>
+        <div class="pn lg mo-lgd" data-r="lg"></div><div class="pn mo-pt" data-r="pt" hidden></div>
+        <p class="mo-wait" data-r="wait">Chargement des cartes…</p><div class="pn mo-rien" data-r="rien" role="status" hidden></div>
+        <div class="pn lec mo-lec"><button type="button" class="play" data-r="play" aria-label="Lecture"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path data-r="pi" d="M5 3l10 6-10 6z" fill="#fff"/></svg></button><div class="frw"><input class="rng" data-r="rng" type="range" min="0" step=".25" aria-label="Échéance"/><div class="frz" data-r="frz" aria-hidden="true"></div></div>
+          <div class="vit" role="group" aria-label="Vitesse de l’animation"><button type="button" data-v=".5" title="Lent" aria-label="Lent">½×</button><button type="button" data-v="1" title="Normal" aria-label="Normal">1×</button><button type="button" data-v="2" title="Rapide" aria-label="Rapide">2×</button></div></div></div>
+    </main>`;
+  };
+};

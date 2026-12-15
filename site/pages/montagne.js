@@ -1,0 +1,569 @@
+// Page Montagne et ski (#montagne), pour ceux qui veulent skier : où il y a de la neige, quelles stations sont ouvertes et à quel point, où trouver le soleil.
+// Disposition B (comme Cyclones, Banquise, Enneigement) : grande carte des massifs français qu'on déplace et qu'on zoome, titre et réponse posés dessus,
+// fiche à droite (tiroir sur mobile), puis des sections : la journée en chiffres, où trouver le soleil, trouver une station, risque d'avalanche, Comprendre.
+// Données :
+//   - d/skiradar.json (outils/skiradar.py) : stations de ski, hauteurs de neige, pistes et remontées ouvertes DÉCLARÉES par les stations, domaine skiable,
+//     relayés par skiradar.fr (attribution et lien vers la fiche obligatoires) ;
+//   - d/neige/jour.json « carte_fr » (outils/neige_monde.py, carte_france) : épaisseur de neige estimée par les modèles DWD ICON-D2 / ICON-EU sur relief ;
+//   - d/neige/montagnes.json : hauteurs MESURÉES (Météo-France, SLF) ;
+//   - d/montagne.json + d/bra.json (app.js, E.mont) : prévisions des 43 stations suivies (AROME, IFS), mer de nuages, bulletins d'avalanche.
+// Aucun chiffre n'est fabriqué ici : une donnée absente s'affiche « non publié » ou « données indisponibles ».
+// L'ancienne page (MontAccueil, app.js) reste le repli si ce fichier ne se charge pas ; les pages des stations (#montagne-<id>) ne changent pas.
+(window.EMB_PAGES = window.EMB_PAGES || {}).montagne = E => {
+  const { html, useState, useEffect, useRef, NB, fr, cl, paris, useMob, StChiffres, StBloc, StComp } = E, M = E.mont || {};
+  const ok = v => v != null && v !== '' && isFinite(v);
+  const NBm = z => String(Math.round(z)).replace(/\B(?=(\d{3})+(?!\d))/g, NB);
+  const mT = v => ok(v) ? `${NBm(v)}${NB}m` : '—', cmT = v => ok(v) ? `${Math.round(v)}${NB}cm` : '—';
+  const dkm = (a, b, c, d) => { const R = Math.PI / 180, x = Math.sin((c - a) * R / 2) ** 2 + Math.cos(a * R) * Math.cos(c * R) * Math.sin((d - b) * R / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+  const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const dC = iso => { if (!iso) return ''; const [, m, d] = String(iso).slice(0, 10).split('-').map(Number); return `${d === 1 ? '1er' : d} ${MOIS[m - 1]}`; };
+  const hP = t => { const p = paris(t); return `${p.h}${NB}h${String(new Date(t).getUTCMinutes()).padStart(2, '0')}`; };
+  const quand = t => { const p = paris(t), a = paris(Date.now()), hier = paris(Date.now() - 864e5); return p.k === a.k ? `aujourd’hui à ${hP(t)}` : p.k === hier.k ? `hier à ${hP(t)}` : `le ${dC(new Date(t).toISOString())} à ${hP(t)}`; };
+  const MAJ1 = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+
+  // ---- échelle de l'épaisseur (cm → couleur) : la même que le calcul (outils/neige_monde.py, EP_STOPS) et la page Enneigement
+  const EPS = [[1, '#2B5C8A'], [5, '#3C86B8'], [10, '#5BB0D6'], [25, '#8FD3E6'], [50, '#CFEFF5'], [100, '#FFFFFF'], [200, '#FFE59A'], [400, '#FFB35C']];
+  const coulEp = cm => { const x = Math.log(cl(cm, 1, 400)); let i = 0; while (i < EPS.length - 2 && x > Math.log(EPS[i + 1][0])) i++; const a = Math.log(EPS[i][0]), b = Math.log(EPS[i + 1][0]), f = cl((x - a) / (b - a), 0, 1), A = [1, 3, 5].map(k => parseInt(EPS[i][1].slice(k, k + 2), 16)), B = [1, 3, 5].map(k => parseInt(EPS[i + 1][1].slice(k, k + 2), 16)); return `rgb(${A.map((v, k) => Math.round(v + (B[k] - v) * f)).join(',')})`; };
+  const GRAD = `linear-gradient(90deg,${EPS.map(([v, c]) => `${c} ${(Math.log(v) / Math.log(400) * 100).toFixed(1)}%`).join(',')})`;
+  const Barre = () => html`<span class="mt-eb" aria-label="Échelle de l’épaisseur de neige, de 1 cm à 400 cm et plus"><i style=${`background:${GRAD}`}></i><span>${[1, 10, 50, 100, 400].map(v => html`<b style="font-weight:500">${v === 400 ? '400+' : v}</b>`)}</span></span>`;
+  // neige à venir (cm sur 3 jours) : violets, comme l'ancienne page et les pages des stations
+  const ccol = v => v >= 30 ? '#3F249A' : v >= 15 ? '#5B3FC4' : v >= 8 ? '#8B74E0' : v >= 3 ? '#B9AAF0' : v >= 1 ? '#DDD5F8' : '#EEF1F5';
+  const clair = c => !['#3F249A', '#5B3FC4', '#8B74E0'].includes(c);
+  // pistes par couleur (vertes, bleues, rouges, noires)
+  const NIV = [['vertes', '#2FA35B'], ['bleues', '#1E6FD9'], ['rouges', '#E5413A'], ['noires', '#141B24']];
+  const MASSIF = { 'alpes-du-nord': 'Alpes du Nord', 'alpes-du-sud': 'Alpes du Sud', pyrenees: 'Pyrénées', 'massif-central': 'Massif central', jura: 'Jura', vosges: 'Vosges', corse: 'Corse' };
+  // grandes villes, repères discrets pour se situer : 1 = vue d'ensemble, 2 = carte un peu agrandie, 3 = bien agrandie
+  const VILLES = [['Lyon', 45.764, 4.836, 1], ['Grenoble', 45.188, 5.724, 1], ['Genève', 46.204, 6.143, 1], ['Toulouse', 43.605, 1.444, 1], ['Marseille', 43.296, 5.370, 1], ['Nice', 43.710, 7.262, 1], ['Clermont-Ferrand', 45.778, 3.087, 1], ['Strasbourg', 48.573, 7.752, 1], ['Montpellier', 43.611, 3.877, 1], ['Dijon', 47.322, 5.041, 1],
+    ['Chambéry', 45.564, 5.918, 2], ['Annecy', 45.899, 6.129, 2], ['Gap', 44.559, 6.079, 2], ['Pau', 43.295, -0.371, 2], ['Perpignan', 42.699, 2.895, 2], ['Besançon', 47.238, 6.024, 2], ['Colmar', 48.079, 7.358, 2], ['Mulhouse', 47.750, 7.336, 2], ['Ajaccio', 41.919, 8.738, 2], ['Bastia', 42.697, 9.451, 2], ['Valence', 44.933, 4.892, 2], ['Lausanne', 46.520, 6.633, 2], ['Tarbes', 43.233, 0.078, 2], ['Bayonne', 43.493, -1.475, 2], ['Turin', 45.070, 7.687, 2], ['Saint-Étienne', 45.440, 4.387, 2], ['Avignon', 43.949, 4.806, 2], ['Sion', 46.233, 7.360, 2],
+    ['Albertville', 45.676, 6.392, 3], ['Briançon', 44.897, 6.635, 3], ['Sallanches', 45.936, 6.631, 3], ['Thonon-les-Bains', 46.371, 6.479, 3], ['Annemasse', 46.193, 6.234, 3], ['Le Bourg-d’Oisans', 45.055, 6.030, 3], ['Saint-Jean-de-Maurienne', 45.277, 6.346, 3], ['Moûtiers', 45.485, 6.531, 3], ['Embrun', 44.565, 6.495, 3], ['Barcelonnette', 44.387, 6.652, 3], ['Digne-les-Bains', 44.093, 6.236, 3], ['Voiron', 45.364, 5.589, 3], ['Die', 44.753, 5.370, 3], ['Sisteron', 44.195, 5.944, 3],
+    ['Lourdes', 43.095, -0.046, 3], ['Bagnères-de-Bigorre', 43.065, 0.150, 3], ['Oloron-Sainte-Marie', 43.194, -0.607, 3], ['Saint-Gaudens', 43.108, 0.723, 3], ['Foix', 42.965, 1.607, 3], ['Prades', 42.617, 2.422, 3], ['Andorre-la-Vieille', 42.507, 1.522, 3], ['Pontarlier', 46.904, 6.355, 3], ['Saint-Claude', 46.387, 5.864, 3], ['Oyonnax', 46.256, 5.655, 3], ['Belfort', 47.638, 6.863, 3], ['Épinal', 48.172, 6.450, 3], ['Gérardmer', 48.073, 6.878, 3], ['Saint-Dié-des-Vosges', 48.285, 6.949, 3],
+    ['Aurillac', 44.926, 2.444, 3], ['Le Puy-en-Velay', 45.043, 3.885, 3], ['Issoire', 45.544, 3.249, 3], ['Martigny', 46.102, 7.073, 3], ['Aoste', 45.737, 7.320, 3], ['Neuchâtel', 46.990, 6.931, 3], ['Fribourg', 46.806, 7.162, 3], ['Corte', 42.306, 9.150, 3], ['Porto-Vecchio', 41.591, 9.279, 3]];
+  const REG = [['Alpes du Nord', 45.75, 6.45], ['Alpes du Sud', 44.35, 6.55], ['Pyrénées', 42.75, 0.6], ['Massif central', 45.25, 2.75], ['Jura', 46.75, 6.05], ['Vosges', 48.05, 6.9], ['Corse', 42.15, 9.1]];
+
+  // ---- état d'une station (SkiRadar : compteurs publiés par la station elle-même ; absent = « non relevé », jamais « fermé »)
+  const H48 = 48 * 36e5;
+  const etat = s => { if (!s.rl || s.st == null && s.po == null) return 'nc'; if (Date.now() - Date.parse(s.rl) > H48) return 'nc';
+    if (s.st === 'ferme' || (s.po === 0 && s.pt)) return 'ferme'; if (s.st === 'ouvert') return 'ouvert'; if (s.st === 'partiel' || s.po > 0) return 'partiel'; return 'inconnu'; };
+  const pct = s => s.po != null && s.pt ? s.po / s.pt : null;
+  const ouv = s => ['ouvert', 'partiel'].includes(etat(s));
+  const ETAT = { ouvert: 'Ouverte', partiel: 'Ouverte en partie', ferme: 'Fermée', inconnu: 'État non publié', nc: 'Pas de bulletin récent' };
+  const coulEt = s => { const e = etat(s), p = pct(s); return e === 'ferme' ? '#9AA3B2' : e === 'ouvert' || (e === 'partiel' && p != null && p >= .6) ? '#2FA35B' : e === 'partiel' && p != null && p >= .25 ? '#A8CC3A' : e === 'partiel' ? '#F2A33A' : null; };
+  const srcH = s => s.src === 'bulletin-station' ? `bulletin de la station${s.ed ? ` (${s.ed})` : ''}` : s.src === 'anmsm' ? `déclaration de la station à l’ANMSM${s.ed ? ` (${String(s.ed).toLowerCase()})` : ''}` : s.src === 'meteo-france-nivo' ? `poste Météo-France ${s.po2 || ''}${ok(s.pz) ? ` (${mT(s.pz)})` : ''}` : 'déclaration de la station';
+
+  // ---- carte : même Mercator que le calcul (outils/neige_monde.py, FR_BOX) ; boîte par défaut si la carte manque (repères seuls)
+  const BOX0 = [-2.1, 41.3, 9.9, 49.0], myR = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360));
+  const proj = B => { const yN = myR(B[3]), yS = myR(B[1]); return (la, lo) => [(lo - B[0]) / (B[2] - B[0]), (yN - myR(la)) / (yN - yS)]; };
+  const ratioB = B => (myR(B[3]) - myR(B[1])) * 180 / Math.PI / (B[2] - B[0]);   // hauteur / largeur
+
+  const CSS = `.mts{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0B1A33;color:#fff}
+.mt-map{position:relative;overflow:hidden;background:#0F2342}
+.mt-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.mt-ge:active{cursor:grabbing}.mt-ws{position:absolute;inset:0;overflow:hidden}.mt-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}.mt-ws svg.mt-ct{position:absolute;pointer-events:none}
+.mt-gr{position:absolute;left:0;right:0;top:0;height:170px;background:linear-gradient(180deg,rgba(8,16,33,.92) 0%,rgba(8,16,33,.72) 36%,rgba(8,16,33,.3) 70%,rgba(8,16,33,0));pointer-events:none;z-index:1}
+.mt-top{position:absolute;z-index:2;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start}.mt-top>*{pointer-events:auto}
+.mt-ti h1{margin:0;color:#fff;font-size:40px;line-height:1.05;letter-spacing:-.02em}.mt-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
+.mt-vd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.mt-vd b{font-size:20px;color:#fff;letter-spacing:-.01em;line-height:1.25}
+.mt-pl{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:500;background:rgba(10,20,40,.72);color:#fff;border:1px solid rgba(255,255,255,.22)}.mt-pl i{display:block;width:9px;height:9px;border-radius:50%;background:#7FB2F0}.mt-p1 i{background:#F6A54C}.mt-p2 i{background:#E5483A}.mt-p3 i{background:#FFD45A}
+.mt-sw{display:flex;gap:8px;flex-wrap:wrap}.mt-sw button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.mt-sw button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}.mt-sw i{display:block;width:10px;height:10px;border-radius:50%;background:#FFD45A;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+.mt-pn{position:absolute;right:max(16px,calc((100vw - 1240px)/2));top:18px;width:390px;max-height:calc(100% - 76px);z-index:2;background:#fff;color:#13224A;border-radius:16px;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.28)}
+.mt-sb{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;padding:9px max(16px,calc((100vw - 1240px)/2));background:rgba(9,18,36,.86);color:#C8D2E2;font-size:12.5px;min-height:26px}
+.mt-lg{display:inline-flex;align-items:center;gap:6px}.mt-lg i{display:inline-block;width:10px;height:10px;border-radius:50%;border:1.5px solid #0B1A33;box-shadow:0 0 0 1px rgba(255,255,255,.6)}.mt-lg i.mt-v{width:7px;height:7px;background:rgba(200,210,226,.55);border:1px solid rgba(11,26,51,.8);box-shadow:none}.mt-lg i.mt-dm{border-radius:2px;transform:rotate(45deg);width:8px;height:8px}.mt-cr{color:#8E9AB0;margin-left:auto}
+.mt-eb{display:inline-flex;flex-direction:column;gap:2px;min-width:190px}.mt-eb>i{display:block;height:8px;border-radius:2px}.mt-eb>span{display:flex;justify-content:space-between;font-size:10.5px;opacity:.85}
+.mt-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.mt-ob,.mt-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.mt-ob{width:36px;padding:0}.mt-ob[aria-pressed=true]{color:#FFD45A}.mt-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.mt-ob:hover,.mt-ens:hover{background:rgba(25,40,70,.92)}
+.mt-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
+.mt-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
+.mt-pt{position:absolute;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:50%;border:1.5px solid #0B1A33;box-shadow:0 0 0 1px rgba(255,255,255,.75);pointer-events:none}.mt-pt.mt-v{width:6px;height:6px;background:rgba(200,210,226,.55)!important;border:1px solid rgba(11,26,51,.8);box-shadow:none}.mt-lb.mt-pc{text-align:center;padding:0;box-sizing:border-box;border:1px solid rgba(11,26,51,.55);font-size:11px;line-height:14px;border-radius:5px}
+.mt-pt.mt-pp{width:6px;height:6px;border-width:1px}.mt-pt.mt-sel{width:15px;height:15px;border:3px solid #fff;box-shadow:0 0 0 4px rgba(255,212,90,.85)}
+.mt-me{position:absolute;transform:translate(-50%,-50%) rotate(45deg);width:7px;height:7px;border:1.5px solid #0B1A33;box-shadow:0 0 0 1px rgba(255,255,255,.7);pointer-events:none}
+.mt-lb{position:absolute;white-space:nowrap;pointer-events:none;border-radius:6px;padding:1px 6px;box-sizing:border-box;height:18px;font:700 11.5px/16px Geist,system-ui,sans-serif;color:#13224A;box-shadow:0 1px 3px rgba(0,0,0,.45);font-variant-numeric:tabular-nums}.mt-lb em{font-style:normal;font-weight:500;opacity:.8}
+.mt-lb.mt-sl{background:#13224A!important;color:#fff!important;box-shadow:0 0 0 2px #FFD45A}
+.mt-lm{position:absolute;white-space:nowrap;pointer-events:none;line-height:14px;padding:0 2px;font:600 10.5px Geist,system-ui,sans-serif;color:#E6ECF5;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 6px rgba(9,23,48,.95)}
+.mt-vi{position:absolute;transform:translate(-50%,-50%);width:5px;height:5px;background:#fff;border:1px solid #0B1A33;pointer-events:none}.mt-vl{position:absolute;white-space:nowrap;pointer-events:none;font:italic 500 11px/15px Geist,system-ui,sans-serif;color:#E9EEF6;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 5px rgba(9,23,48,.95);padding:0 2px}
+.mt-cam{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}.mt-cam img,.mt-cam svg{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
+.mt-rpw{position:absolute;inset:0;pointer-events:none}.mt-rp{position:absolute;inset:0;pointer-events:none;animation:mtf .18s ease-out}@keyframes mtf{from{opacity:0}to{opacity:1}}.mt-rp>*{position:absolute;left:0;top:0}
+.mt-d5{box-sizing:border-box;border-radius:50%;border:1.5px solid #0B1A33;box-shadow:0 0 0 1px rgba(255,255,255,.75)}.mt-d5.mt-v{background:rgba(200,210,226,.6);border:1px solid rgba(11,26,51,.8);box-shadow:none}.mt-d5.mt-pp5{width:6px;height:6px;border-width:1px}.mt-d5.mt-sel{border:3px solid #fff;box-shadow:0 0 0 4px rgba(255,212,90,.85)}
+.mt-p5{box-sizing:border-box;height:15px;border-radius:4px;border:1px solid rgba(11,26,51,.55);font:700 10.5px/13px Geist,system-ui,sans-serif;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 1px 2px rgba(0,0,0,.4)}.mt-p5.mt-sl{box-shadow:0 0 0 2px #FFD45A}
+.mt-n5{white-space:nowrap;font:600 11px/14px Geist,system-ui,sans-serif;color:#fff;text-shadow:0 0 2px #06101F,0 0 4px rgba(6,14,30,.95),0 1px 2px rgba(0,0,0,.9),0 0 8px rgba(6,14,30,.85);padding:0 2px}.mt-n5.mt-g5{color:#C9D3E2;font-weight:500}.mt-n5.mt-sl{color:#FFD45A;font-weight:700}
+.mt-moi5{box-sizing:border-box;width:18px;height:18px;border-radius:50%;background:#FFD45A;border:2.5px solid #fff;box-shadow:0 0 0 5px rgba(255,212,90,.28)}.mt-vi5{width:6px;height:6px;box-sizing:border-box;background:#fff;border:1px solid #0B1A33}
+.mt-me5{width:10px;height:10px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}.mt-ml5{white-space:nowrap;font:italic 500 10.5px/13px Geist,system-ui,sans-serif;color:#BFE3F2;text-shadow:0 0 3px rgba(6,14,30,.95),0 1px 2px rgba(0,0,0,.9);padding:0 2px}
+.mt-lnm{font-size:11px;font-weight:600;color:#fff}
+.mt-lab{position:absolute;white-space:nowrap;pointer-events:none;font:600 12px Geist,system-ui,sans-serif;color:#DCE4F0;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 8px rgba(9,23,48,.95);letter-spacing:.03em;text-transform:uppercase}
+.mt-lab.mt-ms{text-transform:none;font-weight:500;font-size:11px;color:#AEBBD0;letter-spacing:.01em}
+.mt-ic{position:absolute;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.mt-moi{position:absolute;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;background:#FFD45A;border:2.5px solid #fff;box-shadow:0 0 0 5px rgba(255,212,90,.28);pointer-events:none;z-index:1}
+.mt-moil{position:absolute;white-space:nowrap;pointer-events:none;background:rgba(14,26,51,.88);color:#fff;border-radius:7px;padding:2px 8px;font:600 12.5px Geist,system-ui,sans-serif;z-index:1}
+.mt-vide{position:absolute;left:max(24px,calc((100vw - 1240px)/2));bottom:110px;max-width:340px;padding:10px 14px;border-radius:12px;background:rgba(8,16,33,.82);color:#DCE4F0;font-size:13.5px;line-height:1.4;pointer-events:none;z-index:1}.mt-m .mt-vide{left:14px;right:14px;bottom:auto;top:70px;max-width:none}
+.mt-sw button:disabled{opacity:.45;cursor:default}
+.mt-d .mt-top{left:max(24px,calc((100vw - 1240px)/2));top:22px;width:min(560px,calc(100vw - 540px));gap:14px}
+.mt-ti1{display:flex;align-items:baseline;gap:10px}.mt-d .mt-ti1 h1{font-size:30px}.mt-d .mt-ti1 p{margin:0;font-size:13px;white-space:nowrap}
+.mt-an{margin:0;font-size:16px;font-weight:600;color:#fff;line-height:1.3;white-space:nowrap}
+.mt-va.mt-top{top:16px;gap:6px}.mt-va .mt-seg{margin-top:4px}.mt-va~.mt-gr,.mt-va .mt-gr{height:160px}.mt-va .mt-pl{font-size:12.5px;padding:3px 10px}
+.mt-seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(10,20,40,.78);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}.mt-seg button{height:28px;padding:0 11px;border:0;border-radius:999px;background:transparent;color:#DCE4F0;font:600 13px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.mt-seg button[aria-pressed=true]{background:#fff;color:#13224A}.mt-seg button:disabled{opacity:.45;cursor:default}
+.mt-d.mt-vb .mt-bar{left:0;top:0;width:auto;right:calc(max(16px,calc((100vw - 1240px)/2)) + 404px);flex-direction:row;align-items:center;gap:12px;padding:10px 16px 10px max(24px,calc((100vw - 1240px)/2));background:rgba(8,16,33,.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-bottom:1px solid rgba(255,255,255,.08);flex-wrap:wrap}
+.mt-vb .mt-ti1 h1{font-size:22px}.mt-vb .mt-an{font-size:14.5px}.mt-sep{width:1px;height:18px;background:rgba(255,255,255,.25)}.mt-vb .mt-pl{font-size:12px;padding:2px 9px}
+.mt-vb .mt-sb{min-height:48px}.mt-vb .mt-sb .mt-seg{background:rgba(255,255,255,.06);margin-right:6px}.mt-vb .mt-sb .mt-seg button{height:24px;font-size:12.5px;padding:0 10px}
+.mt-m .mt-top{left:14px;right:14px;top:10px;gap:3px}.mt-m .mt-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.mt-m .mt-ti h1{font-size:22px;line-height:1.15}.mt-m .mt-ti p{margin:0;font-size:12.5px;white-space:nowrap}.mt-m .mt-gr{height:110px}
+.mt-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mt-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#7FB2F0}.mt-un i.mt-p1{background:#F6A54C}.mt-un i.mt-p2{background:#E5483A}.mt-un i.mt-p3{background:#FFD45A}
+.mt-bas{position:absolute;left:0;right:0;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.mt-bas::-webkit-scrollbar{display:none}.mt-m .mt-sw{flex-wrap:nowrap}.mt-m .mt-sw button{flex:none;height:36px;padding:0 12px;font-size:13.5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.mt-ti2{position:relative;background:#fff;color:#13224A;border-radius:18px 18px 0 0;z-index:3;box-shadow:0 -6px 18px rgba(0,0,0,.25)}.mt-ti2::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#D5D0C6;margin:8px auto 0}
+.mt-lgm{margin:0;padding:0 16px 16px;font-size:11.5px;color:#5B6680;line-height:1.5;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}.mt-lgm .mt-lg i{border-color:#fff;box-shadow:0 0 0 1px rgba(19,34,74,.35)}.mt-lgm .mt-lg i.mt-v{border-color:#8A93A6}
+/* fiche */
+.mt-fi{padding:18px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}.mt-lab2{margin:0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5B6680}
+.mt-nm{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}.mt-nm h2{margin:0;font:700 28px/1.1 Geist,system-ui,sans-serif;letter-spacing:-.02em;color:#13224A}.mt-nm span{display:block;font-size:13px;color:#5B6680;margin-top:3px}
+.mt-x{flex:none;border:1px solid #DCD6CA;background:#fff;border-radius:999px;width:32px;height:32px;cursor:pointer;color:#13224A;font-size:17px;line-height:1}
+.mt-bd{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:4px 11px;font-size:13px;font-weight:700;align-self:flex-start}.mt-bd i{display:block;width:9px;height:9px;border-radius:50%;background:currentColor}
+.mt-b-ouvert{background:#E3F4E8;color:#1D6B3B}.mt-b-partiel{background:#EEF6DA;color:#4B6512}.mt-b-ferme{background:#ECEEF2;color:#4D5566}.mt-b-nc,.mt-b-inconnu{background:#FFF3E0;color:#8A4B00}
+.mt-big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.mt-big b{font:700 32px/1.05 Geist,system-ui,sans-serif;letter-spacing:-.02em;color:#13224A;font-variant-numeric:tabular-nums}.mt-big span{font-size:13px;color:#5B6680}
+.mt-niv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.mt-niv>div{display:flex;flex-direction:column;gap:3px;min-width:0}.mt-niv em{font-style:normal;font-size:11.5px;color:#5B6680;display:flex;align-items:center;gap:5px}.mt-niv em i{display:block;width:9px;height:9px;border-radius:50%}.mt-niv b{font-size:15px;font-variant-numeric:tabular-nums}.mt-niv b small{font-weight:400;color:#5B6680;font-size:12px}.mt-niv span{display:block;height:5px;border-radius:3px;background:#EEF1F5;overflow:hidden}.mt-niv span i{display:block;height:100%}
+.mt-dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:0}.mt-dl div{min-width:0}.mt-dl dt{font-size:12px;color:#5B6680}.mt-dl dd{margin:1px 0 0;font-size:15.5px;font-weight:650;color:#13224A;line-height:1.3;font-variant-numeric:tabular-nums}.mt-dl dd small{display:block;font-size:12.5px;font-weight:400;color:#5B6680}
+.mt-src{margin:0;font-size:12px;color:#5B6680;line-height:1.45}.mt-src a{color:#13224A}
+.mt-na{background:#FFF6E8;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.45;color:#5C3A00}.mt-info{background:#EEF3FA;color:#2D4A7A}
+.mt-sec{border-top:1px solid #E6E2DA;padding-top:12px;display:flex;flex-direction:column;gap:8px}.mt-sec h3{margin:0;font-size:14.5px;color:#13224A;display:flex;justify-content:space-between;gap:10px;align-items:baseline}.mt-sec h3 small{font-weight:400;color:#5B6680;font-size:12px}
+.mt-jr{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:13.5px;line-height:1.35}.mt-jr b{font-weight:650}
+.mt-av{display:flex;align-items:center;gap:10px;font-size:13.5px;line-height:1.35}
+.mt-lk{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border:1px solid #DCD6CA;background:#fff;border-radius:999px;padding:6px 13px;font:600 13px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer;text-decoration:none}
+.mt-lks{display:flex;flex-wrap:wrap;gap:8px}
+.mt-ls{margin:0;padding:0;list-style:none;font-size:13.5px}.mt-ls li{border-top:1px solid #EEEAE3}.mt-ls button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center;width:100%;padding:8px 0;background:none;border:0;cursor:pointer;text-align:left;font:inherit;color:#13224A}.mt-ls button>span:nth-child(2){min-width:0}.mt-ls small{display:block;color:#5B6680;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mt-ls b{font-variant-numeric:tabular-nums}.mt-dot{display:block;width:11px;height:11px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(19,34,74,.35)}.mt-dot.mt-v{background:#fff;box-shadow:0 0 0 1.5px #8A93A6}
+/* sections */
+.mt-ch{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.mt-ch button{border:1px solid #DCD6CA;background:#fff;border-radius:999px;padding:6px 13px;font:600 13.5px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}.mt-ch button[aria-pressed=true]{background:#13224A;border-color:#13224A;color:#fff}
+.mt-q{display:flex;align-items:center;gap:8px;border:1px solid #DCD6CA;border-radius:12px;padding:0 12px;height:42px;max-width:420px;margin-bottom:12px;background:#fff}.mt-q input{flex:1;border:0;outline:0;font:500 15px Geist,system-ui,sans-serif;color:#13224A;background:none;min-width:0}
+.mt-tb{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}.mt-tb th{font-size:12px;font-weight:500;color:#5B6680;text-align:left;padding:6px 8px;border-bottom:1px solid #E6E2DA;white-space:nowrap}.mt-tb td{padding:9px 8px;border-bottom:1px solid #F0ECE5;vertical-align:middle}.mt-tb tr.mt-cl{cursor:pointer}.mt-tb tr.mt-cl:hover td{background:#F8F6F1}.mt-tb td small{display:block;color:#5B6680;font-size:12px}.mt-tw{overflow-x:auto}
+.mt-pv{display:inline-flex;gap:3px;vertical-align:middle;margin-left:6px}.mt-pv i{display:block;width:16px;height:5px;border-radius:2px;background:#EEF1F5;overflow:hidden;position:relative}.mt-pv i b{position:absolute;left:0;top:0;bottom:0}
+.mt-mer{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.mt-mer button{display:flex;gap:10px;align-items:center;border:1px solid #E6E2DA;border-radius:12px;background:#fff;padding:8px;cursor:pointer;text-align:left;font:inherit;color:#13224A}.mt-mer button>span:last-child{display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:1.35;min-width:0}
+.mt-g2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}.mt-mu{color:#5B6680}.mt-h3{margin:0 0 8px;font-size:15px}
+.mt-rg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.mt-rg>div{border:1px solid #E6E2DA;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}.mt-rg strong{display:block;font-size:14px;margin-bottom:2px}
+.mtn.mt-avw{max-width:none;margin:0;padding:0}.mtn.mt-avw .avl{margin-top:0;border-color:#E6E2DA}.mtn.mt-avw .avl h2{margin:0;font-size:20px}
+.mt-more{display:block;width:100%;margin-top:8px;border:1px solid #E6E2DA;background:#fff;border-radius:10px;padding:10px 12px;font:600 13.5px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}
+@media (max-width:899px){.mt-fi{padding:12px 16px 16px}.mt-nm h2{font-size:25px}.mt-big b{font-size:28px}.mt-g2{grid-template-columns:1fr}.mt-tb{font-size:13px}.mt-tb .mt-h{display:none}}`;
+  const css = () => { if (!document.getElementById('css-montagne2')) { const s = document.createElement('style'); s.id = 'css-montagne2'; s.textContent = CSS; document.head.appendChild(s); } };
+
+  // ---------- déplacement et zoom de la carte du haut : même code que la page Cyclones (Geste), avec une vue de départ facultative (v1, ta ville)
+  const REP = 'emb-montagne-reperes';   // « 0 » : repères masqués
+  const PINCE = 'emb-cy-pince';         // même clé que Cyclones : déjà zoomé une fois, l'aide « Pincez pour zoomer » ne revient plus
+  const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
+  function Geste({ v0, v1, borne, mob, rendu, outils, extra, onTap }) {
+    const [v, setV] = useState(() => borne(v1 || v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false, pal: PAL(v.s), k0: v.s, x0: v.x, y0: v.y }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
+    // fluidité : pendant un glisser ou un pincement, la vue est écrite directement dans trois variables CSS (--k zoom, --tx, --ty décalage) que lisent
+    // l'image et tous les repères ; pas de nouveau rendu Preact à chaque image. Rendu seulement à la fin du geste ou au passage d'un palier de zoom (PAL).
+    //  - glisser (zoom inchangé) : seulement deux « transform » posés directement (image, calque des repères), aucun recalcul de style des repères ;
+    //  - pincer ou molette (zoom qui change) : la variable --k (et --tx, --ty) change ; chaque repère se replace par calc(), sans rendu Preact.
+    const vars = (b, plein) => { const e = el.current; if (!e) return; const g = G.current, cam = e.querySelector('.mt-cam'), rp = e.querySelector('.mt-rp');
+      if (cam) cam.style.transform = `translate(${b.x}px,${b.y}px) scale(${b.s})`;
+      if (plein || Math.abs(b.s - g.k0) > 1e-6) { g.k0 = b.s; g.x0 = b.x; g.y0 = b.y; e.style.setProperty('--k', b.s); e.style.setProperty('--tx', b.x + 'px'); e.style.setProperty('--ty', b.y + 'px'); if (rp) rp.style.transform = ''; }
+      else if (rp) rp.style.transform = `translate(${(b.x - g.x0).toFixed(1)}px,${(b.y - g.y0).toFixed(1)}px)`; };
+    const pose = (n, net) => { const b = borne(n), g = G.current; vr.current = b; if (net) { cancelAnimationFrame(g.raf); g.raf = 0; vars(b, true); g.pal = PAL(b.s); setV(b); return; }
+      if (!g.raf) g.raf = requestAnimationFrame(() => { g.raf = 0; const c = vr.current; if (PAL(c.s) !== g.pal) { g.pal = PAL(c.s); vars(c, true); setV(c); } else vars(c); }); };
+    const zoomA = (f, px, py, net) => { const a = vr.current, s = borne({ ...a, s: a.s * f }).s; pose({ s, x: px - (px - a.x) * s / a.s, y: py - (py - a.y) * s / a.s }, net); };
+    const pince = () => { const [a, b] = [...G.current.p.values()], r = el.current.getBoundingClientRect(); return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2 - r.left, y: (a[1] + b[1]) / 2 - r.top }; };
+    const glisse = (id, x, y) => { G.current.dr = { id, x, y, vx: vr.current.x, vy: vr.current.y, bouge: false }; };
+    const cap = id => { try { if (el.current && !el.current.hasPointerCapture(id)) el.current.setPointerCapture(id); } catch (x) { /* pointeur déjà parti */ } };
+    const down = e => { if (e.pointerType === 'mouse' && e.button) return; const g = G.current, P = g.p; if (P.size >= 2) return;
+      P.set(e.pointerId, [e.clientX, e.clientY]);
+      if (P.size === 1) { g.multi = false; glisse(e.pointerId, e.clientX, e.clientY); }
+      else { P.forEach((_, id) => cap(id)); g.dr = null; g.multi = true; const q = pince(), a = vr.current; g.pin = { ...q, s: a.s, fx: (q.x - a.x) / a.s, fy: (q.y - a.y) / a.s }; } };
+    const move = e => { const g = G.current, P = g.p; if (!P.has(e.pointerId)) return; if (e.pointerType === 'mouse' && !e.buttons) { up(e); return; }
+      P.set(e.pointerId, [e.clientX, e.clientY]);
+      const q0 = g.pin; if (q0 && P.size === 2) { const q = pince(), s = borne({ ...vr.current, s: q0.s * q.d / q0.d }).s; pose({ s, x: q.x - q0.fx * s, y: q.y - q0.fy * s }); if (!deja && Math.abs(s - q0.s) > .05) { setDeja(true); try { localStorage.setItem(PINCE, '1'); } catch (x) { /* navigation privée */ } } return; }
+      const d = g.dr; if (!d || d.id !== e.pointerId) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.bouge && Math.abs(dx) + Math.abs(dy) > 5) { d.bouge = true; cap(e.pointerId); } if (!d.bouge) return;
+      pose({ s: vr.current.s, x: d.vx + dx, y: d.vy + dy }); };
+    const up = e => { const g = G.current, P = g.p; if (!P.delete(e.pointerId)) return;
+      if (P.size === 1) { g.pin = null; const [id, q] = [...P.entries()][0]; glisse(id, q[0], q[1]); return; }
+      const d = g.dr; g.dr = null; g.pin = null;
+      if (d && !d.bouge && !g.multi && e.type === 'pointerup' && el.current) { const n = performance.now(), t = g.tap, r = el.current.getBoundingClientRect();
+        if (t && n - t.n < 350 && Math.hypot(t.x - e.clientX, t.y - e.clientY) < 30) { g.tap = null; zoomA(2, e.clientX - r.left, e.clientY - r.top, true); return; }
+        g.tap = { n, x: e.clientX, y: e.clientY }; onTap && onTap(e.clientX - r.left, e.clientY - r.top, vr.current); }   // simple toucher : choisir la station la plus proche
+      pose(vr.current, true); };
+    useEffect(() => { const x = el.current; if (!x) return; let tAide = 0;
+      const f = e => { const r = x.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1;
+        if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomA(Math.pow(1.45, -cl(e.deltaY * k / 100, -.6, .6)), e.clientX - r.left, e.clientY - r.top); return; }
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); const a = vr.current; pose({ ...a, x: a.x - e.deltaX * k }); return; }
+        if (!mob) { setAide(true); clearTimeout(tAide); tAide = setTimeout(() => setAide(false), 1800); } };
+      x.addEventListener('wheel', f, { passive: false }); return () => { x.removeEventListener('wheel', f); clearTimeout(tAide); cancelAnimationFrame(G.current.raf); }; }, [mob]);
+    const vc = vr.current; Object.assign(G.current, { k0: vc.s, x0: vc.x, y0: vc.y });
+    const b0 = borne(v0), libre = Math.abs(vc.s - b0.s) > .01 || Math.abs(vc.x - b0.x) > 1 || Math.abs(vc.y - b0.y) > 1, zoome = Math.abs(vc.s - 1) > .01;
+    const r0 = () => { const r = el.current.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
+    const bt = (lab, d, f) => html`<button type="button" class="mt-ob" aria-label=${lab} title=${lab} onClick=${f}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d=${d}/></svg></button>`;
+    return html`<div class="mt-ge" ref=${el} style=${`touch-action:${zoome ? 'none' : 'pan-y'};--k:${vc.s};--tx:${vc.x}px;--ty:${vc.y}px`} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onLostPointerCapture=${up}>${rendu(vc)}</div>
+      <div class="mt-ou" style=${outils}>${extra}${!mob && bt('Dézoomer', 'M5 12h14', () => zoomA(1 / 1.6, ...r0(), true))}${!mob && bt('Zoomer', 'M5 12h14M12 5v14', () => zoomA(1.6, ...r0(), true))}
+        ${libre ? html`<button type="button" class="mt-ens" onClick=${() => pose(v0, true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vue d’ensemble</button>`
+          : mob && !deja && html`<span class="mt-ai">Pincez pour zoomer</span>`}</div>
+      ${aide && html`<div class="mt-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
+  }
+
+  // paliers de zoom : le placement des repères est calculé une fois par palier (en coordonnées de carte), puis seulement déplacé ; changer de palier = nouveau placement (fondu court)
+  const PALS = [1, 1.4, 2, 2.8, 4, 5.6, 8], PAL = s => PALS.reduce((a, p) => s >= p - 1e-3 ? p : a, 1);
+  // étiquettes sans chevauchement : obstacles {b: [x0, y0, x1, y1]} d'abord, puis étiquettes {x, y (milieu), t, t2 (texte court de repli), f, ancre, p, alt}, de la plus prioritaire à la moins ;
+  // celles qui ne tiennent pas (même raccourcies) ne sont pas posées : le point reste
+  const place = (L, W, H) => { const pris = L.filter(l => l.b).map(l => l.b), out = [];
+    L.filter(l => !l.b).sort((a, b) => b.p - a.p).forEach(l => {
+      for (const t of [l.t, l.t2].filter(Boolean)) { const w = String(t).length * l.f * .6 + (l.pad ?? 12), h = l.f + (l.padv ?? 6); let fait = false;
+        for (const [x, an, dy] of [[l.x, l.ancre || 'middle', 0], ...(l.alt || [])]) { const y = l.y + dy, x0 = an === 'start' ? x : an === 'end' ? x - w : x - w / 2, b = [x0 - 1, y - h / 2, x0 + w + 1, y + h / 2];
+          if (b[0] < 2 || b[2] > W - 2 || b[1] < 2 || b[3] > H - 2) continue;
+          if (!pris.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { pris.push(b); out.push({ ...l, t, court: t !== l.t, x0, y0: b[1], w, h }); fait = true; break; } }
+        if (fait) break; } });
+    return out; };
+
+  // contrôle des hauteurs MESURÉES (montagnes.json : Météo-France, SLF), sur les mesures de moins de 36 h (STm) :
+  //  - 0 cm : jamais affiché (pas de neige au point de mesure, rien à montrer) ;
+  //  - neige à basse altitude alors qu'une station à moins de 25 km, au moins 300 m plus haut, mesure 0 cm (et 15 cm au plus ici) : capteur douteux ;
+  //  - sous 900 m, 10 cm au plus, alors que toutes les stations à moins de 25 km et à ±300 m d'altitude mesurent 0 cm : isolée, douteuse ;
+  //  - saut de plus de 80 cm en 24 h dans la série du point : douteux ;
+  //  - très loin du bulletin d'avalanche du massif à la même altitude (±300 m) : moins de la moitié moins 10 cm, ou plus de 1,5 fois plus 15 cm.
+  // Retour : { ok : mesures affichables (≥ 1 cm, vraisemblables), ecart : [{ m, r : raison }], zero : nombre de 0 cm }
+  const verifMes = (STm, BR, massif) => { const ok2 = [], ecart = []; let zero = 0;
+    const dk = (a, b, c, d) => 111.2 * Math.hypot(a - c, (b - d) * Math.cos((a + c) * Math.PI / 360));
+    for (const m of STm) { if (!(m.hs >= 1)) { zero++; continue; } const z = m.z, V = ok(z) ? STm.filter(o => o !== m && ok(o.z) && ok(o.hs) && dk(m.la, m.lo, o.la, o.lo) < 25) : [];
+      let r = null;
+      const h0 = V.find(o => o.z >= z + 300 && o.hs < 1); if (!ok(z)) r = 'altitude du point inconnue';
+      else if (m.hs <= 15 && h0) r = `${Math.round(m.hs)} cm à ${NBm(z)} m alors que ${h0.n}, ${NBm(h0.z)} m, plus haut, mesure 0 cm`;
+      else { const P = V.filter(o => Math.abs(o.z - z) <= 300); if (z < 900 && m.hs <= 10 && P.length && P.every(o => o.hs < 1)) r = `${Math.round(m.hs)} cm à ${NBm(z)} m, seule : ${P.slice(0, 2).map(o => o.n).join(' et ')} (même altitude) ${P.length > 1 ? 'mesurent' : 'mesure'} 0 cm`; }
+      const h = (m.h || []).filter(ok); if (!r && h.length >= 2 && Math.abs(h[h.length - 1] - h[h.length - 2]) > 80) r = `saut de ${Math.round(h[h.length - 1] - h[h.length - 2])} cm en 24 h`;
+      if (!r && BR && ok(z) && m.src === 'mf') { const b = massif(m.la, m.lo), niv = b && b.enn && Array.isArray(b.enn.niv) ? b.enn.niv.filter(x => ok(x[0])).sort((x, y) => Math.abs(x[0] - z) - Math.abs(y[0] - z))[0] : null, v = niv ? [niv[1], niv[2]].filter(ok) : [];
+        if (niv && v.length && Math.abs(niv[0] - z) <= 300 && (m.hs < Math.min(...v) * .5 - 10 || m.hs > Math.max(...v) * 1.5 + 15)) r = `${Math.round(m.hs)} cm, loin du bulletin d’avalanche ${b.n} (${Math.min(...v)} à ${Math.max(...v)} cm vers ${NBm(niv[0])} m) : point exposé au vent ou capteur douteux`; }
+      if (r) ecart.push({ m, r }); else ok2.push(m); }
+    return { ok: ok2, ecart, zero }; };
+  // prévision du jour i d'une station suivie (montagne.json) : icône du ciel (même règle que la page de la station)
+  const icJ = d => d.rj > 1 ? (d.nei[1] > .5 ? 'neige' : 'pluie2') : M.ico ? M.ico(0, 0, d.c, true) : 'soleil';
+  const kDemain = () => paris(Date.now() + 864e5).k;
+
+  // variante A choisie par Raph (14/12) : titre + une ligne + couches compactes (le code de la variante B reste inactif)
+  const VAR = 'a';
+  return function Montagne() {
+    const mob = useMob(), topR = useRef(null), ficheR = useRef(null), PX = useRef([]), planC = useRef(new Map()),   // PX : positions à l'écran du dernier dessin (choisir une station d'un simple toucher)
+      [boite, setBoite] = useState(null), [, setPolice] = useState(0);
+    const [rep, setRep] = useState(() => { try { return localStorage.getItem(REP) !== '0'; } catch (e) { return true; } });
+    const basculeRep = () => { const n = !rep; setRep(n); try { localStorage.setItem(REP, n ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+    const [couche, setCouche] = useState('neige'), [sel, setSel] = useState(null), [vue, setVue] = useState(1), [zOk, setZOk] = useState(false), [filtre, setFiltre] = useState('ouvertes'), [q, setQ] = useState(''), [tout, setTout] = useState(false);
+    const [SK, setSK] = useState(undefined), [NJ, setNJ] = useState(undefined), [MO, setMO] = useState(undefined), [CT, setCT] = useState(null), [mg, setMg] = useState(undefined), [bra, setBra] = useState(undefined);
+    useEffect(() => { css(); const t0 = document.title; document.title = 'Montagne et ski · Embellie'; document.body.classList.add('ocean'); scrollTo(0, 0);
+      const J = u => fetch((window.DATA_BASE || '') + u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+      J('d/skiradar.json').then(o => setSK(o && Array.isArray(o.s) && o.s.length ? o : null));
+      (E.charge ? E.charge('neige').catch(() => null) : J('d/neige/jour.json')).then(j => setNJ(j || null));
+      fetch(E.img('neige', 'montagnes.json'), { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(o => setMO(o && o.montagnes ? o.montagnes : null)).catch(() => setMO(null));
+      fetch('img/contours.json').then(r => r.ok ? r.json() : null).then(setCT).catch(() => {});
+      if (M.chargeMG) M.chargeMG().then(() => setMg(M.MG())).catch(() => setMg(null)); else setMg(null);
+      if (M.chargeBRA) M.chargeBRA().then(b => setBra(b || null)); else setBra(null);
+      document.fonts && document.fonts.ready.then(() => setPolice(1)); const f = () => setPolice(x => x + 1); addEventListener('resize', f);
+      return () => { document.title = t0; document.body.classList.remove('ocean'); removeEventListener('resize', f); }; }, []);
+    // rectangles réellement occupés par le titre, la réponse et les boutons posés sur la carte : aucune étiquette ne se pose dessous
+    useEffect(() => { const e = topR.current; if (!e) return; const mp = e.parentElement.getBoundingClientRect(), R = [];
+      [...e.children].forEach(k => [...(k.children.length ? k.children : [k])].forEach(z => { const g = document.createRange(); g.selectNodeContents(z); const u = z.tagName === 'BUTTON' || z.tagName === 'SPAN' || z.tagName === 'DIV' ? z.getBoundingClientRect() : g.getBoundingClientRect();
+        if (u.width > 0) R.push([u.left - mp.left, u.top - mp.top, u.right - mp.left, u.bottom - mp.top].map(Math.round)); }));
+      const cle = JSON.stringify(R); if (cle !== JSON.stringify(boite && boite.R)) setBoite({ R, b: Math.max(0, ...R.map(q => q[3])) }); });
+    const CF = NJ && NJ.carte_fr && NJ.carte_fr.carte ? NJ.carte_fr : null, vq = NJ && NJ.maj ? '?v=' + NJ.maj.replace(/\D/g, '') : '', url = f => E.img('neige', f) + vq;
+    useEffect(() => { if (!CF || !CF.carte_zoom) return; let fini = false; const im = new Image(); im.onload = () => { if (!fini) setZOk(true); }; const t = setTimeout(() => { im.src = url(CF.carte_zoom); }, 1500); return () => { fini = true; clearTimeout(t); }; }, [!!CF]);
+
+    const charge = SK === undefined || NJ === undefined;
+    if (charge && mg === undefined) return html`<main class="stp"><p class="oc-err">Chargement de la montagne…</p></main>`;
+    const now = Date.now(), B = CF ? CF.box : BOX0, P = proj(B), RAT = ratioB(B);
+    const S = SK ? SK.s.filter(s => ok(s.la) && ok(s.lo)) : [], skT = SK ? Date.parse(SK.t || '') : NaN, skRetard = SK && ok(skT) && now - skT > 30 * 36e5;
+    // prévisions des stations suivies (montagne.json) : la même station chez SkiRadar (app.js, prepMG : même nom ou à moins de 5 km)
+    const MGS = mg && mg._ok ? mg.stations : [], fMap = new Map(); MGS.forEach(f => { if (f.sk && f.sk.id) fMap.set(f.sk.id, f); });
+    const prev = s => { const f = fMap.get(s.id); if (f) return { f, d: 0 }; let b = null, bd = 12; for (const g of MGS) { const d = dkm(s.la, s.lo, g.la, g.lo); if (d < bd) { bd = d; b = g; } } return b ? { f: b, d: bd < 3 ? 0 : bd } : null; };   // à moins de 3 km : la même station
+    const BR = bra || null, massif = (la, lo) => BR && M.massifDe ? M.massifDe(la, lo) : null;
+    const STm = MO && Array.isArray(MO.stations) ? MO.stations.filter(x => ok(x.hs) && ok(x.la) && x.src !== 'eccc' && (!x.t || now - Date.parse(x.t.length <= 10 ? x.t + 'T12:00:00Z' : x.t) < 36 * 36e5)) : [];
+    // hauteurs mesurées : contrôle de vraisemblance (jamais 0 cm affiché ; mesures douteuses écartées, avec leur raison, plutôt qu'un chiffre faux)
+    const VERIF = verifMes(STm.filter(m => m.lo >= B[0] - .3 && m.lo <= B[2] + .3 && m.la >= B[1] - .3 && m.la <= B[3] + .3), BR, massif), MOK = VERIF.ok;
+    const vi = E.ville ? E.ville() : null, proche = vi ? S.map(s => ({ s, d: dkm(vi.la, vi.lo, s.la, s.lo) })).sort((a, b) => a.d - b.d) : [], viOk = !!(vi && proche.length && proche[0].d < 150);
+    const selS = sel ? S.find(s => s.id === sel) || null : null;
+
+    // ---------- la réponse en une ligne ----------
+    // villages d'un même domaine qui partagent le même bulletin (Arc 1600, Arc 1800… : domaine relié et même nombre de pistes) : comptés une fois
+    const gk = s => s.rl && s.pt && s.po != null ? `b|${s.po}|${s.pt}|${s.ro}|${s.rt}|${s.rl}` : s.dr && s.pt ? `${s.dr}|${s.pt}` : s.id,   // même bulletin (mêmes compteurs relevés au même instant), sinon même domaine relié
+      GRP = new Map(); S.forEach(s => { const k = gk(s); GRP.set(k, (GRP.get(k) || 0) + 1); });
+    // le village qui représente un bulletin partagé : celui qui publie ses km de pistes, sinon le nom le plus court (Chamrousse plutôt que Le Recoin), comme sur la carte
+    const prefR = (a, b) => (ok(b.km) - ok(a.km)) || a.n.length - b.n.length, REPG = new Map(); [...S].sort(prefR).forEach(s => { if (!REPG.has(gk(s))) REPG.set(gk(s), s); });
+    const uniq = L => { const vu2 = new Set(); return L.filter(s => { const k = gk(s); if (vu2.has(k)) return false; vu2.add(k); return true; }).map(s => REPG.get(gk(s)) || s); }, autres = s => (GRP.get(gk(s)) || 1) - 1;
+    const avecB = uniq(S.filter(s => etat(s) !== 'nc')), O = uniq(S.filter(ouv)), O100 = O.filter(s => etat(s) === 'ouvert' || pct(s) >= .99), Hs = uniq(S.filter(s => ok(s.nh) && etat(s) !== 'nc').sort((a, b) => b.nh - a.nh || (b.km || 0) - (a.km || 0)));
+    const sPo = avecB.reduce((a, s) => a + (s.po || 0), 0), sPt = avecB.reduce((a, s) => a + (s.po != null && s.pt ? s.pt : 0), 0);
+    const A3 = MGS.filter(f => ok(f.a3)).sort((a, b) => b.a3 - a.a3), kD = kDemain(), dem = f => (f.J || []).find(d => d.p && d.p.k === kD), soleilD = MGS.filter(f => { const d = dem(f); return d && f.A && f.A[d.i] && f.A[d.i][0] === 3; });
+    const finJ = MGS[0] && MGS[0].J && MGS[0].J[Math.min(3, MGS[0].J.length - 1)] ? MGS[0].J[Math.min(3, MGS[0].J.length - 1)].p.j : '';
+    const quoi = !SK ? 'Ouverture des stations : données indisponibles' : avecB.length === 0 ? 'Aucune station n’a publié de bulletin récent' : `${O.length} station${O.length > 1 ? 's' : ''} ouverte${O.length > 1 ? 's' : ''}${Hs.length ? ` · jusqu’à ${Hs[0].nh}${NB}cm en haut des pistes` : ''}`;
+    const pill = !SK ? { n: 1, t: 'Les bulletins des stations ne se chargent pas : nouvel essai dans un moment' } : skRetard ? { n: 1, t: `Bulletins relevés le ${dC(SK.t)} : mise à jour en retard` }
+      : A3[0] && A3[0].a3 >= 5 ? { n: 0, t: `Neige à venir : jusqu’à +${A3[0].a3}${NB}cm d’ici ${finJ} (${A3[0].n})` } : soleilD.length >= 5 ? { n: 3, t: `Grand soleil demain sur ${soleilD.length} des ${MGS.length} stations suivies` } : mg === null ? { n: 1, t: 'Prévisions des stations indisponibles' } : null;
+
+    // ---------- géométrie du haut de page (mêmes règles que Cyclones et Enneigement) ----------
+    const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
+    const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36, BAND = !mob && VAR === 'b' ? 66 : 46, DROITE = 440;   // B : les couches sont dans la barre du bas, avec la légende (deux lignes)
+    const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(560, innerHeight - hh)));
+    const hautT = mob ? Math.max(58, boite ? boite.b + 6 : 58) : 0;
+    // zone visible (rien de posé dessus) : ordinateur, à gauche de la fiche et au-dessus du bandeau ; mobile, entre le titre et le ruban
+    const zv = mob ? [0, hautT, Wv, Hm - TIROIR - RUB - 16] : [0, 0, Wv - DROITE, Hm - BAND];
+    const zh = zv[3] - zv[1] - (mob ? 4 : 12), Sh = zh, Sw = Sh / RAT;
+    const ctr = (la, lo) => P(la, lo);
+    // mobile : la carte remplit la hauteur et déborde en largeur ; centrée au départ sur les Alpes
+    const [fxA] = ctr(45.3, 6.4), l0 = mob ? cl(Wv / 2 - fxA * Sw, Math.min(0, Wv - Sw), 0) : Math.max(zv[0] + 8, (zv[2] - zv[0] - Sw) / 2 + 30), t0 = zv[1] + (mob ? 2 : 6);
+    const borne = n => { const s = cl(n.s, 1, 9), w = Sw * s, h = Sh * s;
+      const ax = zv[2] - (l0 * s + w) + 0, bx = zv[0] - l0 * s, ay = zv[3] - (t0 * s + h), by = zv[1] - t0 * s;
+      // la carte peut glisser jusqu'à mettre chacun de ses bords contre le bord de la zone visible (rien d'important ne reste caché sous la fiche ou le titre)
+      return { s, x: cl(n.x, Math.min(ax, bx, 0) - (mob ? 0 : 0), Math.max(ax, bx, 0)), y: cl(n.y, Math.min(ay, by, 0), Math.max(ay, by, 0)) }; };
+    // départ sur ta ville (massif le plus proche) quand une station est à moins de 150 km : centre des stations proches, zoom ×2,2
+    const foyer = viOk ? (() => { const L = proche.filter(o => o.d < 70).slice(0, 8), la = L.length ? L.reduce((a, o) => a + o.s.la, 0) / L.length : vi.la, lo = L.length ? L.reduce((a, o) => a + o.s.lo, 0) / L.length : vi.lo; return [la * .7 + vi.la * .3, lo * .7 + vi.lo * .3]; })() : null;
+    const vcx = (zv[0] + zv[2]) / 2, vcy = (zv[1] + zv[3]) / 2;
+    const vSur = (la, lo, s) => { const [fx, fy] = ctr(la, lo), px = l0 + fx * Sw, py = t0 + fy * Sh; return { s, x: vcx - px * s, y: vcy - py * s }; };
+    const v1 = sel && selS && vue === 2 ? vSur(selS.la, selS.lo, 3.2) : foyer && vue === 1 ? vSur(foyer[0], foyer[1], 2.2) : null;
+    // zone interdite : sur ordinateur, tout le rectangle occupé par le titre, la réponse et les couches, du bord gauche, avec une marge dessous (aucune étiquette ne vient s'y coller)
+    const blocH = boite && boite.R.length ? [0, 0, Math.max(...boite.R.map(q => q[2])) + 14, Math.max(...boite.R.map(q => q[3])) + (VAR === 'b' ? 10 : 20)] : [0, 0, mob ? Wv : 600, mob ? 60 : 150];
+    const obst = [...(mob ? (boite ? boite.R : [[0, 0, Wv, 60]]).map(q => [q[0] - 6, q[1] - 6, q[2] + 6, q[3] + 10]) : [blocH]), ...(mob ? [[0, Hm - TIROIR - RUB - 18, Wv, Hm], [Wv - 200, Hm - TIROIR - RUB - 70, Wv, Hm]] : [[Wv - DROITE, 0, Wv, Hm], [0, Hm - BAND - 4, Wv, Hm], [0, Hm - BAND - 56, 330, Hm]])];
+    const Wz = mob ? Wv : Wv - DROITE, Hz = Hm - (mob ? TIROIR + RUB + 16 : BAND);
+    const dansZ = p => p[0] > 3 && p[0] < Wz - 3 && p[1] > 3 && p[1] < Hz - 3 && !obst.some(q => p[0] > q[0] && p[0] < q[2] && p[1] > q[1] && p[1] < q[3]);
+    const fcast = couche === 'avenir' || couche === 'soleil';
+    // points affichés selon la couche : stations SkiRadar (neige, ouverture) ou stations suivies (neige à venir, soleil)
+    const PTS = fcast ? MGS.map(f => ({ id: f.sk && f.sk.id ? f.sk.id : 'f-' + f.id, n: f.n, la: f.la, lo: f.lo, f, s: f.sk && S.find(x => x.id === f.sk.id) })) : (() => {
+      // villages d'un même bulletin à moins de 4 km l'un de l'autre (Chamrousse et Le Recoin, Arc 1600 et Arc 1800…) : un seul repère sur la carte, au nom de la station
+      // qui publie ses km (sinon le nom le plus court) ; avant, les deux repères se gênaient et l'un restait sans nom
+      const R = [], pref = (a, b) => (ok(b.km) - ok(a.km)) || a.n.length - b.n.length;
+      [...S].sort(pref).forEach(s => { const k = gk(s), g = k !== s.id && R.find(o => gk(o.s) === k && dkm(o.la, o.lo, s.la, s.lo) < 4); if (g) { g.m.push(s); return; } R.push({ id: s.id, n: s.n, la: s.la, lo: s.lo, s, m: [s] }); });
+      return R; })();
+    const pres1 = o => { if (!viOk) return 0; const d = dkm(vi.la, vi.lo, o.la, o.lo); return d < 45 ? 600 + (45 - d) * 20 : 0; };   // vue sur ta ville : les stations les plus proches passent d'abord
+    const estSel = o => o.id === sel || !!(o.m && o.m.some(x => x.id === sel));
+    const prio = o => pres1(o) + (estSel(o) ? 1e6 : couche === 'neige' ? (ok(o.s.nh) && etat(o.s) !== 'nc' ? 1000 + o.s.nh : (o.s.km || 0) / 10) : couche === 'ouv' ? (ouv(o.s) ? 1000 : etat(o.s) === 'ferme' ? 300 : 0) + (o.s.km || o.s.pt || 0) : couche === 'avenir' ? 100 + (o.f.a3 || 0) : 100);
+    // nom raccourci, seulement s'il est long : « Les Deux Alpes » reste entier, « Puy-Saint-Vincent » → « Puy-St-Vincent », « Saint-Colomban-des-Villards » → « St-Colomban »
+    const GEN = /^(saint|sainte|st|ste|col|val|mont|alpe|pra|pla|super|le|la|les|l’|l'|du|de|des|grand|petit|font|port|pic|haut|bas|notre)$/i;
+    const nomCourt = n => { if (n.length <= 15) return n; let t = n.replace(/\bSainte\b/g, 'Ste').replace(/\bSaint\b/g, 'St').replace(/\s+\d{3,4}$/, ''); if (t.length <= 16) return t;
+      t = t.replace(/^(Les|Le|La)\s+/, ''); if (t.length <= 16) return t; const m = t.split(/[\s-]+/).filter(Boolean); let r = m[0];
+      for (const x of m.slice(1)) { const sep = t.includes(r + '-' + x) ? '-' : ' '; if ((r + sep + x).length > 16) break; r += sep + x; } return r.replace(/[\s-](des|de|du|la|le|les|et)$/i, '').replace(/\s+\d{3,4}$/, ''); };
+    const val = o => { const s = o.s, f = o.f;
+      if (couche === 'neige') return ok(s.nh) && etat(s) !== 'nc' ? { t: `${s.nh}`, c: coulEp(s.nh) } : null;
+      if (couche === 'ouv') { const e = etat(s), p = pct(s); return e === 'nc' || e === 'inconnu' ? null : { t: e === 'ferme' ? 'fermée' : p != null ? `${Math.round(p * 100)}${NB}%` : 'ouverte', c: coulEt(s) || '#fff' }; }
+      if (couche === 'avenir') return f.a3 >= 1 ? { t: `+${f.a3}`, c: ccol(f.a3) } : null;   // pas de neige prévue : petit point gris
+      return null; };
+    const base = (la, lo) => { const [fx, fy] = ctr(la, lo); return [l0 + fx * Sw, t0 + fy * Sh]; };   // position à l'écran au zoom 1, sans décalage
+    // placement d'un palier P, en coordonnées de carte (base × P) : il ne dépend ni du cadrage ni de ce qui est posé sur la carte, donc rien n'apparaît ni ne
+    // disparaît pendant un déplacement (sauf au bord). Au-delà de P (jusqu'au palier suivant), les repères s'écartent : aucun nouveau chevauchement.
+    //  1. ta ville ; 2. les stations : en vue d'ensemble (P < 2), le chiffre dans une petite pastille ; dès P = 2, la pastille et le nom (court, puis complet
+    //     dès P = 4) à côté, en texte léger ; si le nom ne tient pas, un simple point, jamais un chiffre sans nom ; 3. grandes villes ; 4. hauteurs mesurées
+    //     vraisemblables (P ≥ 2,8) ; 5. noms des régions (P < 2) ou des massifs (P ≥ 2,8).
+    const calcule = P => { const pris = [], out = [], tap = [];
+      const libre = b => !pris.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+      const nomZ = P >= 2, plein = P >= 4, tw = (t, f) => String(t).length * f * .58 + 4;
+      // une étiquette de texte à côté d'un repère de demi-largeur r (q : position au palier) ; renvoie le décalage posé, ou null
+      const cote = (q, r, t, f, h, force) => { const w = tw(t, f);
+        for (const [dx, dy] of [[r + 3, -h / 2], [-r - 3 - w, -h / 2], [-w / 2, -r - 2 - h], [-w / 2, r + 2], [r, -r - h + 2], [r, r - 2], [-r - w, -r - h + 2], [-r - w, r - 2]]) {
+          const b = [q[0] + dx, q[1] + dy, q[0] + dx + w, q[1] + dy + h]; if (libre(b)) { pris.push(b); return [dx, dy]; } }
+        if (force) { const b = [q[0] + r + 3, q[1] - h / 2, q[0] + r + 3 + w, q[1] + h / 2]; pris.push(b); return [r + 3, -h / 2]; } return null; };
+      if (rep && viOk) { const b = base(vi.la, vi.lo), q = [b[0] * P, b[1] * P]; pris.push([q[0] - 10, q[1] - 10, q[0] + 10, q[1] + 10]); out.push({ k: 'moi', b });
+        const d = cote(q, 10, vi.nom, 12.5, 21, true); out.push({ k: 'moil', b, d, t: vi.nom }); }
+      const cand = rep ? PTS.map(o => { const b = base(o.la, o.lo); return { o, b, q: [b[0] * P, b[1] * P], k: prio(o), v: val(o) }; }).sort((x, y) => y.k - x.k) : [];
+      for (const z of cand) { const sl = estSel(z.o), [x, y] = z.q, v = z.v, nm = sl || plein ? [z.o.n, nomCourt(z.o.n)] : [nomCourt(z.o.n)];
+        if (couche === 'soleil') { const r = sl ? 17 : 13, bx = [x - r, y - r, x + r, y + r]; if (!sl && !libre(bx)) continue; pris.push(bx); out.push({ k: 'ic', z, sl, r }); tap.push(z);
+          if (nomZ || sl) { for (const t of nm) { const d = cote(z.q, r, t, 11, 14, sl && t === nm[nm.length - 1]); if (d) { out.push({ k: 'nom', b: z.b, d, t, sl }); z.lab = [d[0], d[1], tw(t, 11), 14]; break; } } } continue; }
+        if (v) { const w = tw(v.t, 10.5) + 3, h = 15, pb = [x - w / 2 - .5, y - h / 2 - .5, x + w / 2 + .5, y + h / 2 + .5];
+          if (!nomZ && !sl) { let fait = false;   // vue d'ensemble : pastille sur la station, sinon juste à côté (avec un petit point sur la station)
+            for (const [dx, dy] of [[0, 0], [w / 2 + 6, 0], [-w / 2 - 6, 0], [0, -15], [0, 15]]) { const b = [x + dx - w / 2 - .5, y + dy - h / 2 - .5, x + dx + w / 2 + .5, y + dy + h / 2 + .5], bp = [x - 3, y - 3, x + 3, y + 3];
+              if (libre(b) && (!dx && !dy || libre(bp))) { pris.push(b); if (dx || dy) { pris.push(bp); out.push({ k: 'pp', z }); } out.push({ k: 'pill', z, w, d: [dx - w / 2, dy - h / 2] }); tap.push(z); fait = true; break; } }
+            if (!fait) { const bp = [x - 4, y - 4, x + 4, y + 4]; if (libre(bp)) { pris.push(bp); out.push({ k: 'dot', z }); tap.push(z); } } continue; }
+          // carte agrandie : la pastille sur la station et le nom à côté ; sinon un point seul
+          if (sl || libre(pb)) { pris.push(pb); let d = null, t = null; for (const tt of nm) { d = cote(z.q, w / 2, tt, 11, 14, sl && tt === nm[nm.length - 1]); if (d) { t = tt; break; } }
+            if (d) { out.push({ k: 'pill', z, w, d: [-w / 2, -h / 2], sl }, { k: 'nom', b: z.b, d, t, sl }); z.lab = [d[0], d[1], tw(t, 11), 14]; tap.push(z); continue; }
+            pris.pop(); }
+          const bp = [x - 4, y - 4, x + 4, y + 4]; if (libre(bp)) { pris.push(bp); out.push({ k: 'dot', z }); tap.push(z); } continue; }
+        // sans bulletin (ou sans neige prévue) : petit point gris, et son nom une fois bien agrandie
+        const r = sl ? 8 : 3.5, bp = [x - r - 1, y - r - 1, x + r + 1, y + r + 1]; if (!sl && !libre(bp)) continue; pris.push(bp); out.push({ k: 'dot', z, sl }); tap.push(z);
+        if (plein || sl) { for (const t of nm) { const d = cote(z.q, r, t, 11, 14, sl && t === nm[nm.length - 1]); if (d) { out.push({ k: 'nom', b: z.b, d, t, sl, gris: !sl }); break; } } } }
+      // grandes villes : un petit carré et le nom, seulement si les deux tiennent
+      if (rep) VILLES.filter(([n, , , t]) => t <= (P < 1.4 ? 1 : P < 2.8 ? 2 : 3) && !(vi && n === vi.nom)).forEach(([n, la, lo]) => { const b = base(la, lo), q = [b[0] * P, b[1] * P], bx = [q[0] - 4, q[1] - 4, q[0] + 4, q[1] + 4];
+        if (!libre(bx)) return; pris.push(bx); const d = cote(q, 4, n, 11, 14); if (!d) { pris.pop(); return; } out.push({ k: 'vi', b }, { k: 'vl', b, d, t: n }); });
+      // hauteurs MESURÉES vraisemblables (losanges), couche neige, carte agrandie
+      if (rep && couche === 'neige' && P >= 2.8) MOK.forEach(m => { const b = base(m.la, m.lo), q = [b[0] * P, b[1] * P], bx = [q[0] - 5, q[1] - 5, q[0] + 5, q[1] + 5];
+        if (!libre(bx)) return; pris.push(bx); const d = cote(q, 5, `${Math.round(m.hs)} cm`, 10.5, 13); if (!d) { pris.pop(); return; } out.push({ k: 'me', b, m }, { k: 'mel', b, d, t: `${Math.round(m.hs)} cm` }); });
+      // noms des régions (vue d'ensemble) ou des massifs (carte bien agrandie), s'il reste de la place
+      if (rep) (P < 2 ? REG.map(([n, la, lo]) => [n, la, lo, 'reg']) : P >= 2.8 && BR ? BR.massifs.filter(m => ok(m.la)).map(m => [m.n, m.la, m.lo, 'ms']) : []).forEach(([n, la, lo, k]) => {
+        const b = base(la, lo), q = [b[0] * P, b[1] * P], w = tw(n, k === 'reg' ? 12 : 11) + (k === 'reg' ? 10 : 2), bx = [q[0] - w / 2, q[1] - 8, q[0] + w / 2, q[1] + 8]; if (libre(bx)) { pris.push(bx); out.push({ k, b, d: [-w / 2, -8], t: n }); } });
+      return { out, tap }; };
+    const cleP = [couche, rep, sel, vue === 1, S.length, MOK.length, MGS.length, Math.round(Sw), Math.round(l0), Math.round(t0), viOk ? vi.nom : '', (BR && BR.massifs.length) || 0].join('|');
+    const plan = P => { const C = planC.current, k = P + '|' + cleP; let r = C.get(k); if (!r) { if (C.size > 30) C.clear(); r = calcule(P); C.set(k, r); } return r; };
+    // position d'un repère : base × zoom + décalage de la vue + décalage en pixels (lu dans les variables CSS posées par Geste)
+    const ps = (b, dx = 0, dy = 0) => `transform:translate(calc(${b[0].toFixed(1)}px * var(--k) + var(--tx) + ${dx.toFixed(1)}px),calc(${b[1].toFixed(1)}px * var(--k) + var(--ty) + ${dy.toFixed(1)}px))`;
+    const alt = `Carte des massifs français : épaisseur de neige estimée par les modèles${rep ? ', stations de ski' : ''}`;
+    const Y1 = myR(51.5) * 180 / Math.PI, vb = [(B[0] + 12.6) / 22.5 * 10000, (Y1 - myR(B[3]) * 180 / Math.PI) / 14.0625 * 6250, (B[2] - B[0]) / 22.5 * 10000, (myR(B[3]) - myR(B[1])) * 180 / Math.PI / 14.0625 * 6250];
+    // sous le bloc du titre (en haut à gauche), les repères s'effacent en fondu au lieu de disparaître : masque fixe, qui ne bouge pas avec la carte,
+    // donc rien ne clignote pendant un déplacement, et le coin reste lisible
+    const mW = Math.round(blocH[2]), mH = Math.round(blocH[3]);
+    const masque = `-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.08) ${mH - 8}px,#000 ${mH + 22}px),linear-gradient(to right,transparent ${mW - 8}px,#000 ${mW + 22}px);mask-image:linear-gradient(to bottom,rgba(0,0,0,.08) ${mH - 8}px,#000 ${mH + 22}px),linear-gradient(to right,transparent ${mW - 8}px,#000 ${mW + 22}px);-webkit-mask-composite:source-over;mask-composite:add`;
+    const rendu = V => { const P = PAL(V.s), R = plan(P);
+      PX.current = R.tap.map(z => ({ id: z.o.id, b: z.b, lab: z.lab }));
+      const src = CF ? (zOk && P >= 1.4 && CF.carte_zoom ? url(CF.carte_zoom) : url(CF.carte)) : null;
+      // contours des pays (img/contours.json : Mercator long. -12,6 à 9,9, haut à 51,5° N, 10 000 × 6 250) recalés sur la boîte de la carte
+      const ct = CT && (rep || !CF) ? html`<svg class="mt-ct" aria-hidden="true" style=${`left:${l0.toFixed(1)}px;top:${t0.toFixed(1)}px;width:${Sw.toFixed(1)}px;height:${Sh.toFixed(1)}px`} viewBox=${vb.map(v => v.toFixed(1)).join(' ')} preserveAspectRatio="none"><path d=${CT.pays} fill="none" stroke="rgba(230,238,250,.55)" stroke-width="1.1" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>` : null;
+      return html`<div class="mt-ws"><div class="mt-cam" style=${`transform:translate(${V.x}px,${V.y}px) scale(${V.s})`}>${src && html`<img src=${src} alt=${alt} draggable="false" style=${`left:${l0.toFixed(1)}px;top:${t0.toFixed(1)}px;width:${Sw.toFixed(1)}px;height:${Sh.toFixed(1)}px`}/>`}${ct}</div>
+        <div class="mt-rpw" style=${masque}><div class="mt-rp" key=${'p' + P + '|' + couche + '|' + rep}>${R.out.map(e => {
+          const z = e.z;
+          if (e.k === 'pill') { const v = z.v; return html`<span class=${'mt-p5' + (e.sl ? ' mt-sl' : '')} style=${`${ps(z.b, e.d[0], e.d[1])};width:${e.w.toFixed(0)}px;background:${v.c};color:${clair(v.c) ? '#13224A' : '#fff'}`}>${v.t}</span>`; }
+          if (e.k === 'pp') return html`<span class="mt-d5 mt-pp5" style=${`${ps(z.b, -3, -3)};background:${z.v.c}`}></span>`;
+          if (e.k === 'dot') { const v = z.v, r = e.sl ? 8 : v ? 4 : 3; return html`<span class=${'mt-d5' + (v ? '' : ' mt-v') + (e.sl ? ' mt-sel' : '')} style=${`${ps(z.b, -r, -r)};width:${2 * r}px;height:${2 * r}px;${v ? `background:${v.c}` : ''}`}></span>`; }
+          if (e.k === 'nom') return html`<span class=${'mt-n5' + (e.sl ? ' mt-sl' : '') + (e.gris ? ' mt-g5' : '')} style=${ps(e.b, e.d[0], e.d[1])}>${e.t}</span>`;
+          if (e.k === 'ic') { const f = z.o.f, d = dem(f) || (f.J || [])[0], me = (M.merJours ? M.merJours(f) : []).find(x => d && x.d.i === d.i), w = e.sl ? 34 : 26;
+            return d ? html`<img class="mt-ic5" src=${'img/' + (me && me.z <= f.z[0] - 50 ? 'soleil' : icJ(d)) + '.svg'} alt="" width=${w} height=${w} style=${`${ps(z.b, -w / 2, -w / 2)}${e.sl ? ';filter:drop-shadow(0 0 4px #FFD45A)' : ''}`}/>` : null; }
+          if (e.k === 'moi') return html`<span class="mt-moi5" style=${ps(e.b, -9, -9)}></span>`;
+          if (e.k === 'moil') return html`<span class="mt-moil" style=${ps(e.b, e.d[0], e.d[1])}>${e.t}</span>`;
+          if (e.k === 'vi') return html`<span class="mt-vi5" style=${ps(e.b, -3, -3)}></span>`;
+          if (e.k === 'vl') return html`<span class="mt-vl" style=${ps(e.b, e.d[0], e.d[1])}>${e.t}</span>`;
+          if (e.k === 'me') return html`<span class="mt-me5" style=${`${ps(e.b, -5, -5)};background:${coulEp(e.m.hs)}`}></span>`;
+          if (e.k === 'mel') return html`<span class="mt-ml5" style=${ps(e.b, e.d[0], e.d[1])}>${e.t}</span>`;
+          return html`<span class=${'mt-lab' + (e.k === 'ms' ? ' mt-ms' : '')} style=${ps(e.b, e.d[0], e.d[1])}>${e.t}</span>`; })}</div></div></div>`; };
+    // un simple toucher (ou clic) choisit la station la plus proche du doigt, à moins de 24 px ; ailleurs, il ferme la fiche de la station
+    const onTap = (x, y, V) => { let b = null, bd = mob ? 26 : 18;
+      // toucher le NOM d'une station la choisit aussi (pas seulement son point)
+      for (const o of PX.current) { const l = o.lab; if (!l) continue; const px = o.b[0] * V.s + V.x + l[0], py = o.b[1] * V.s + V.y + l[1], m = mob ? 6 : 3; if (x >= px - m && x <= px + l[2] + m && y >= py - m && y <= py + l[3] + m) { choisir(o.id, false); return; } }
+      for (const o of PX.current) { const d = Math.hypot(o.b[0] * V.s + V.x - x, o.b[1] * V.s + V.y - y); if (d < bd) { bd = d; b = o; } } if (b) choisir(b.id, false); else if (sel) setSel(null); };
+    const choisir = (id, voir) => { setSel(id); if (voir) setVue(2); if (mob) setTimeout(() => { const e = ficheR.current; if (e) { const r = e.getBoundingClientRect(); if (r.top > innerHeight * .62) scrollBy({ top: r.top - innerHeight * .5, behavior: 'smooth' }); } }, 60); };
+    // « près de ta ville » : un petit bouton (épingle) avec les outils de zoom, et un bouton dans la fiche
+    const versVille = () => { setSel(null); setVue(x => x === 1 ? 0 : 1); };
+    const epingle = viOk ? html`<button type="button" class="mt-ob" aria-pressed=${vue === 1 && !sel} aria-label=${`Centrer la carte sur ${vi.nom}`} title=${`Centrer la carte sur ${vi.nom}`} onClick=${versVille}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/></svg></button>` : null;
+    const oeil = html`<button type="button" class="mt-ob" aria-pressed=${!rep} aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères (stations, chiffres, noms, frontières, ta ville)' : 'Afficher les repères (stations, chiffres, noms, frontières, ta ville)'} onClick=${basculeRep}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${!rep && html`<path d="M4 4l16 16"/>`}</svg></button>`;
+    const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:${BAND + 12}px`;
+    const carte = html`<${Geste} key=${'g' + Hm + Wv + Math.round(Sw) + (v1 ? 'v' + vue + (vue === 2 ? sel : '') : '')} v0=${{ s: 1, x: 0, y: 0 }} v1=${v1} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${[epingle, oeil]} onTap=${onTap}/>`;
+    // ---------- boutons de la carte ----------
+    const CO = [['neige', 'Neige'], ['ouv', mob ? 'Ouverture' : 'Pistes ouvertes'], ['avenir', 'Neige à venir'], ['soleil', 'Soleil demain']];
+    // couches : ruban en bas sur mobile ; sur ordinateur, petite commande compacte sur une ligne (A, sous la réponse) ou dans la barre du bas (B, avec la légende)
+    const sw = html`<div class=${mob ? 'mt-sw' : 'mt-seg'} role="group" aria-label="Choisir ce que montre la carte">${CO.map(([k, t]) => html`<button type="button" aria-pressed=${couche === k} disabled=${(k === 'avenir' || k === 'soleil') && !MGS.length} onClick=${() => setCouche(k)}>${t}</button>`)}</div>`;
+    const pj = paris(now);
+    const titre = html`<div class="mt-ti"><h1>Montagne et ski</h1><p>${mob ? `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOIS[new Date(now).getMonth()]}` : `Neige, stations ouvertes et soleil dans les massifs · ${pj.j} ${pj.d === 1 ? '1er' : pj.d} ${pj.m}`}</p></div>`;
+    const carteKO = NJ !== undefined && !CF ? 'Carte de la neige indisponible au dernier calcul : stations et frontières seules' : null;
+    const court = SK && !skRetard && avecB.length ? `${O.length} station${O.length > 1 ? 's' : ''} ouverte${O.length > 1 ? 's' : ''}${Hs.length ? ` · jusqu’à ${Hs[0].nh}${NB}cm` : ''}${pill && pill.n !== 1 ? ` · ${pill.t.replace(/^Neige à venir : /, '').replace(/ \(.*\)$/, '').replace(/^jusqu’à \+/, '+').replace(/ des \d+ stations suivies$/, ' stations')}` : ''}` : pill ? pill.t : quoi;
+    // ordinateur : une seule ligne de réponse ; les infos (neige à venir, soleil) vont dans la fiche ; seules les alertes sur les données restent posées sur la carte
+    const alerte = [pill && pill.n === 1 ? pill.t : null, carteKO].filter(Boolean);
+    const verdict = mob ? html`<p class="mt-un" title=${pill ? `${quoi} · ${pill.t}` : quoi}><i class=${'mt-p' + (alerte.length ? 1 : 0)}></i>${alerte.length ? alerte[0] : SK && avecB.length ? `${O.length} station${O.length > 1 ? 's' : ''} ouverte${O.length > 1 ? 's' : ''}${Hs.length ? ` · jusqu’à ${Hs[0].nh}${NB}cm en haut` : ''}` : quoi}</p>`
+      : html`<p class="mt-an">${quoi}</p>${alerte.map(t => html`<span class="mt-pl mt-p1"><i></i>${t}</span>`)}`;
+    const titreD = html`<div class="mt-ti mt-ti1"><h1>Montagne et ski</h1><p>${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOIS[new Date(now).getMonth()]}</p></div>`;
+    
+
+    // ---------- la fiche ----------
+    const Niv = ({ s }) => { const pv = s.pv && s.pv.some(v => v && v[1]) ? s.pv : null, pT = s.pT && s.pT.some(ok) ? s.pT : null; if (!pv && !pT) return null;
+      return html`<div class="mt-niv">${NIV.map(([n, c], j) => { const o = pv && pv[j] && pv[j][1] ? pv[j][0] ?? 0 : null, t = pv && pv[j] && pv[j][1] ? pv[j][1] : pT ? pT[j] : null; if (!ok(t) || !t) return html`<div><em><i style=${`background:${c}`}></i>${n}</em><b>—</b></div>`;
+        return html`<div><em><i style=${`background:${c}`}></i>${n}</em><b>${o != null && ouv(s) ? html`${o}<small> / ${t}</small>` : html`${t}<small> au total</small>`}</b>${o != null && ouv(s) && html`<span><i style=${`width:${Math.round(o / t * 100)}%;background:${c}`}></i></span>`}</div>`; })}</div>`; };
+    const Avalanche = ({ la, lo }) => { const m = massif(la, lo); if (bra === undefined) return null;
+      if (!m || !m.rmax) return html`<div class="mt-av"><span class="mt-mu">Risque d’avalanche : ${BR ? 'pas de bulletin pour ce secteur' : 'bulletins indisponibles'}.</span></div>`;
+      return html`<div class="mt-av">${M.Av && html`<${M.Av} r=${m.rmax} s=${30}/>`}<span>Risque d’avalanche <b>${m.rmax} sur 5, ${M.AVN[m.rmax].toLowerCase()}</b> · massif ${m.n}${m.r2 && m.alt ? html`<br/><span class="mt-mu" style="font-size:12.5px">${m.r1} sous ${mT(m.alt)}, ${m.r2} au-dessus · hors piste, lis le bulletin</span>` : ''}</span></div>`; };
+    const Meteo = ({ s }) => { const pr = prev(s); if (mg === undefined) return null;
+      if (!pr) return html`<div class="mt-sec"><h3>Météo</h3><p class="mt-src">${mg === null ? 'Prévisions des stations indisponibles pour le moment.' : 'Pas encore de prévision détaillée pour cette station (Embellie suit 43 stations ; les autres arriveront).'}</p></div>`;
+      const f = pr.f, J = f.J || [], d0 = J[0], d1 = dem(f), E3 = M.merJours ? M.merJours(f) : [], mer = E3.find(e => e.d.i <= 1), jl = d => d.i === 0 ? 'Aujourd’hui' : d.p.k === kD ? 'Demain' : MAJ1(d.p.j);
+      return html`<div class="mt-sec"><h3>Météo${pr.d ? html` à ${f.n}<small>à ${Math.round(pr.d)}${NB}km</small>` : html`<small>en haut des pistes (${mT(f.z[0])})</small>`}</h3>
+        <div class="mt-jr">${[d0, d1].filter((d, k, A) => d && A.indexOf(d) === k).map(d => html`${M.Ic && html`<${M.Ic} n=${icJ(d)} s=${30}/>`}<span><b>${jl(d)}</b> · ${f.A && f.A[d.i] ? f.A[d.i][1].toLowerCase() : ''}${d.nei[0] >= 1 ? html` · <b>+${Math.round(d.nei[0])}${NB}cm</b> en haut` : ''}<br/><span class="mt-mu" style="font-size:12.5px">${Math.round(d.tn[0])}° / ${Math.round(d.tx[0])}° en haut · rafales ${d.g}${NB}km/h</span></span>`)}</div>
+        ${mer && M.merTitre && html`<p class="mt-src" style="color:#13224A"><b>${M.merQuand(mer)}</b> : ${M.merTitre(f, mer.z, mer.v).join(', ')}.</p>`}
+        <dl class="mt-dl"><div><dt>Neige à venir (3 jours)</dt><dd>${f.a3 ? `+${f.a3}${NB}cm` : 'pas de neige'}<small>en haut des pistes</small></dd></div>
+          <div><dt>Pluie-neige</dt><dd>${f.lim0 ? `neige dès ${M.m100(f.lim0)}` : 'temps sec'}<small>0${NB}°C vers ${M.m100(f.iso[mg.i0] || f.iso[0])}</small></dd></div></dl>
+        <a class="mt-lk" href=${'#montagne-' + f.id}>Prévisions heure par heure${pr.d ? ` (${f.n})` : ''} ›</a></div>`; };
+    const Mesures = ({ s }) => { const L = MOK.map(m => ({ m, d: dkm(s.la, s.lo, m.la, m.lo) })).filter(o => o.d < 12).sort((a, b) => a.d - b.d).slice(0, 2); if (!L.length) return null;
+      return html`<p class="mt-src">Neige naturelle mesurée : ${L.map((o, k) => html`${k ? ' ; ' : ''}<b>${Math.round(o.m.hs)}${NB}cm</b> à ${o.m.n}${ok(o.m.z) ? ` (${mT(o.m.z)})` : ''}`)} (${L.some(o => o.m.src === 'slf') ? 'SLF, ' : ''}Météo-France).</p>`; };
+    const FicheS = ({ s }) => { const e = etat(s), p = pct(s), vieux = s.rl && now - Date.parse(s.rl) > 30 * 36e5;
+      return html`<div class="mt-fi" ref=${ficheR}><div class="mt-nm"><div><p class="mt-lab2">${MASSIF[s.m] || 'Station de ski'}</p><h2>${s.n}</h2><span>${ok(s.ab) && ok(s.as) ? `${mT(s.ab)} – ${mT(s.as)}` : ''}${s.dr && s.dr !== s.n ? ` · domaine ${s.dr}` : ''}</span></div><button type="button" class="mt-x" aria-label="Fermer la fiche de la station" onClick=${() => { setSel(null); if (vue === 2) setVue(0); }}>×</button></div>
+        <span class=${'mt-bd mt-b-' + e}><i></i>${ETAT[e]}${e === 'partiel' && p != null ? ` · ${Math.round(p * 100)}${NB}% des pistes` : ''}</span>
+        ${ouv(s) && s.po != null && s.pt ? html`<div class="mt-big"><b>${s.po} / ${s.pt}</b><span>pistes ouvertes${s.ro != null && s.rt ? html` · <b style="font-size:inherit;color:#13224A">${s.ro} / ${s.rt}</b> remontées` : ''}</span></div>` : ''}
+        <${Niv} s=${s}/>
+        <dl class="mt-dl">
+          <div><dt>Neige en haut / en bas</dt><dd>${e !== 'nc' && (ok(s.nh) || ok(s.nb)) ? `${ok(s.nh) ? s.nh : '—'} / ${ok(s.nb) ? s.nb : '—'}${NB}cm` : '—'}<small>${e !== 'nc' && (ok(s.nh) || ok(s.nb)) ? 'pistes, d’après la station' : 'non publié'}</small></dd></div>
+          <div><dt>Dernière chute</dt><dd>${s.dc && e !== 'nc' ? dC(s.dc) : '—'}<small>${s.dc && e !== 'nc' ? 'selon la station' : 'non publiée'}</small></dd></div>
+          <div><dt>Domaine skiable</dt><dd>${ok(s.km) ? `${s.km}${NB}km` : ok(s.kmr) ? `${s.kmr}${NB}km` : '—'}<small>${ok(s.km) ? (ok(s.kmr) && s.kmr > s.km ? `${s.kmr}${NB}km avec le domaine relié` : 'de pistes au total') : ok(s.kmr) ? 'domaine relié entier' : 'non publié'}${ok(s.km) && s.kms === 'osm' ? ' (OpenStreetMap)' : ''}</small></dd></div>
+          <div><dt>Remontées</dt><dd>${s.ro != null && s.rt && ouv(s) ? `${s.ro} / ${s.rt}` : ok(s.rT) ? `${s.rT}` : '—'}<small>${s.ro != null && s.rt && ouv(s) ? 'ouvertes' : ok(s.rT) ? 'au total' : 'non publié'}</small></dd></div></dl>
+        ${e === 'nc' && html`<div class="mt-na">Pas de bulletin de moins de 48${NB}h pour cette station : on ne sait pas si elle est ouverte. Vérifie sur son site.</div>`}
+        ${e !== 'nc' && s.rl && html`<p class="mt-src">${vieux ? html`<span style="color:#8A4B00;font-weight:600">Relevé ${quand(Date.parse(s.rl))} : pas plus récent.</span>` : `Relevé ${quand(Date.parse(s.rl))}`} · ${srcH(s)}, via <a href=${s.u || 'https://skiradar.fr'} target="_blank" rel="noopener">skiradar.fr</a>. Le bulletin officiel de la station fait foi.</p>`}
+        <${Mesures} s=${s}/>
+        <${Meteo} s=${s}/>
+        <div class="mt-sec"><${Avalanche} la=${s.la} lo=${s.lo}/></div>
+        <div class="mt-lks">${s.so && html`<a class="mt-lk" href=${s.so} target="_blank" rel="noopener">Site de la station ↗</a>`}<a class="mt-lk" href=${s.u || 'https://skiradar.fr'} target="_blank" rel="noopener">Fiche skiradar.fr ↗</a></div></div>`; };
+    const ligneS = (s, extra) => { const e = etat(s), c = couche === 'neige' && ok(s.nh) && e !== 'nc' ? coulEp(s.nh) : coulEt(s);
+      return html`<li><button type="button" onClick=${() => choisir(s.id, true)}><i class=${'mt-dot' + (c ? '' : ' mt-v')} style=${c ? `background:${c}` : ''}></i><span><b>${s.n}</b>${autres(s) > 0 ? html` <span class="mt-mu" style="font-size:12px">et ${autres(s)} autre${autres(s) > 1 ? 's' : ''}</span>` : ''}<small>${extra || ''}${ETAT[e]}${ouv(s) && s.po != null && s.pt ? ` · ${s.po}/${s.pt} pistes` : ''}</small></span><b>${ok(s.nh) && e !== 'nc' ? `${s.nh}${NB}cm` : '—'}</b></button></li>`; };
+    const FicheAcc = () => { if (!SK) return html`<div class="mt-fi" ref=${ficheR}><p class="mt-lab2">Stations de ski</p><div class="mt-big"><b style="font-size:24px">Données indisponibles</b></div><div class="mt-na">Les bulletins des stations (skiradar.fr) ne se chargent pas : la source ou notre copie est en panne. Nouvel essai dans un moment. La carte de la neige et les prévisions restent affichées.</div><div class="mt-sec"><${Avalanche} la=${45.3} lo=${6.3}/></div></div>`;
+      const pres = viOk ? (L => { const vu2 = new Set(); return L.filter(o => { const k = gk(o.s); if (vu2.has(k)) return false; vu2.add(k); return true; }).map(o => ({ ...o, s: REPG.get(gk(o.s)) || o.s })); })(proche.filter(o => o.d < 90).sort((a, b) => (etat(a.s) === 'nc' || etat(a.s) === 'inconnu') - (etat(b.s) === 'nc' || etat(b.s) === 'inconnu') || a.d - b.d)).slice(0, 6) : [];
+      return html`<div class="mt-fi" ref=${ficheR}>
+        <p class="mt-lab2">${pres.length ? `Près de chez toi · ${vi.nom}` : 'Aujourd’hui en montagne'}</p>
+        ${pres.length ? html`<ul class="mt-ls">${pres.map(o => ligneS(o.s, `${Math.round(o.d)}${NB}km · `))}</ul>${(() => { const m = massif(pres[0].s.la, pres[0].s.lo); return m && m.rmax ? html`<div class="mt-sec"><${Avalanche} la=${pres[0].s.la} lo=${pres[0].s.lo}/></div>` : null; })()}`
+          : html`<div class="mt-big"><b>${O.length}</b><span>stations ouvertes${O100.length ? `, dont ${O100.length} en entier` : ''}, sur ${avecB.length} avec un bulletin récent</span></div>
+            ${sPt > 0 && html`<p class="mt-src" style="font-size:13.5px;color:#13224A"><b>${NBm(sPo)}</b> pistes ouvertes sur ${NBm(sPt)} dans ces stations.</p>`}
+            <h3 class="mt-h3" style="margin:4px 0 0;font-size:14px">Le plus de neige, stations ouvertes</h3><ul class="mt-ls">${Hs.filter(ouv).slice(0, 5).map(s => ligneS(s, `${MASSIF[s.m] || ''} · `))}</ul>`}
+        ${pres.length > 0 && html`<button type="button" class="mt-lk" onClick=${versVille}>${vue === 1 ? 'Voir tous les massifs' : `Centrer la carte sur ${vi.nom}`}</button>`}
+        ${pill && pill.n !== 1 && html`<p class="mt-src" style="font-size:13.5px;color:#13224A">${pill.t.includes(' : ') ? html`<b>${pill.t.split(' : ')[0]}</b> : ${pill.t.split(' : ').slice(1).join(' : ')}` : html`<b>${pill.t}</b>.`}</p>`}
+        <p class="mt-src">Touche une station sur la carte pour sa fiche : pistes ouvertes par couleur, neige, météo et risque d’avalanche.</p>
+        <p class="mt-src">Ouverture et hauteurs : déclarées par les stations, relayées par <a href="https://skiradar.fr" target="_blank" rel="noopener">skiradar.fr</a>${SK.t ? `, flux du ${dC(SK.t)} à ${hP(Date.parse(SK.t))}` : ''}.</p></div>`; };
+    const fiche = selS ? html`<${FicheS} s=${selS}/>` : html`<${FicheAcc}/>`;
+    // ---------- légende ----------
+    const legC = couche === 'neige' ? html`${CF && html`<${Barre}/><span>épaisseur estimée par les modèles (cm)</span>`}${SK && html`<span class="mt-lg"><b style="display:inline-block;background:#CFEFF5;color:#13224A;border-radius:4px;padding:0 4px;font-size:10.5px;line-height:14px">90</b>neige en haut des pistes (cm), d’après la station</span><span class="mt-lg"><i class="mt-v"></i>pas de bulletin récent</span>`}${zOk && html`<span class="mt-lg"><i class="mt-dm" style="background:#CFEFF5"></i>hauteur mesurée (Météo-France, zoom)</span>`}`
+      : couche === 'ouv' ? html`<span class="mt-lg"><i style="background:#2FA35B"></i>60 % des pistes et plus</span><span class="mt-lg"><i style="background:#A8CC3A"></i>25 à 60 %</span><span class="mt-lg"><i style="background:#F2A33A"></i>moins de 25 %</span><span class="mt-lg"><i style="background:#9AA3B2"></i>fermée</span><span class="mt-lg"><i class="mt-v"></i>pas de bulletin</span>`
+      : couche === 'avenir' ? html`<span>Neige fraîche en haut sur 3 jours :</span><span class="mt-lg"><i class="mt-v"></i>pas de neige</span>${[[2, '1–3'], [5, '3–8'], [10, '8–15'], [20, '15–30'], [40, '30 cm et +']].map(([v, t]) => html`<span class="mt-lg"><i style=${'background:' + ccol(v)}></i>${t}</span>`)}`
+      : html`<span>Ciel prévu demain en journée, en haut des pistes ; soleil : au-dessus d’une mer de nuages ou ciel dégagé</span>`;
+    const credit = `Carte : ${CF ? CF.src.map(x => x.nom.replace('DWD ', '')).join(' et ') + ' (DWD), relief Mapzen' : 'contours'} · stations : skiradar.fr${fcast ? ' · prévisions : Météo-France, CEPMMT' : ''}`;
+    const haut = mob ? html`<section class="mts mt-m" style="margin-top:-16px">
+        <div class="mt-map" style=${`height:${Hm}px`}>${carte}<div class="mt-gr"></div><div class="mt-top" ref=${topR}>${titre}${verdict}</div>
+          <div class="mt-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
+        <div class="mt-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${carteKO && html`<div class="mt-na" style="margin:0 16px 12px">${carteKO}.</div>`}<p class="mt-lgm">${legC}<span>${credit}</span></p></div></section>`
+      : html`<section class=${'mts mt-d mt-v' + VAR} style="margin-top:-22px">
+        <div class="mt-map" style=${`height:${Hm}px`}>${carte}${VAR === 'a' && html`<div class="mt-gr"></div>`}
+          ${VAR === 'b' ? html`<div class="mt-top mt-bar" ref=${topR}>${titreD}<span class="mt-sep"></span>${verdict}</div>` : html`<div class="mt-top mt-va" ref=${topR}>${titreD}${verdict}${sw}</div>`}
+          <aside class="mt-pn">${fiche}</aside><div class="mt-sb">${VAR === 'b' ? sw : ''}${legC}<span class="mt-cr">${credit}</span></div></div></section>`;
+
+    // ---------- sections ----------
+    const brM = BR ? BR.massifs.filter(m => m.rmax) : [], rMax = brM.length ? Math.max(...brM.map(m => m.rmax)) : null;
+    const chiffres = [SK && { l: 'Stations ouvertes', v: `${O.length}`, s: `${O100.length ? `dont ${O100.length} en entier · ` : ''}${avecB.length} bulletins récents sur ${S.length} stations` },
+      SK && sPt > 0 && { l: 'Pistes ouvertes', v: NBm(sPo), s: `sur ${NBm(sPt)} dans ces stations (${Math.round(sPo / sPt * 100)}${NB}%)` },
+      Hs[0] && { l: 'Le plus de neige en haut', v: `${Hs[0].nh}${NB}cm`, s: `${Hs[0].n} (${MASSIF[Hs[0].m] || ''}), d’après la station` },
+      A3[0] && { l: 'Neige à venir (3 jours)', v: A3[0].a3 ? `+${A3[0].a3}${NB}cm` : 'pas de neige', s: A3[0].a3 ? `en haut à ${A3[0].n}` : `sur les ${MGS.length} stations suivies` },
+      rMax && { l: 'Risque d’avalanche le plus fort', v: `${rMax} sur 5`, s: `${M.AVN ? M.AVN[rMax].toLowerCase() : ''} : ${brM.filter(m => m.rmax === rMax).map(m => m.n).slice(0, 3).join(', ')}${brM.filter(m => m.rmax === rMax).length > 3 ? '…' : ''}` }].filter(Boolean);
+    // où trouver le soleil : mer de nuages (aujourd'hui, demain) et grand soleil demain
+    const MER = M.merJours ? MGS.map(f => ({ f, e: M.merJours(f)[0] })).filter(x => x.e && x.e.d.i <= 1).sort((a, b) => a.e.d.i - b.e.d.i || a.e.z - b.e.z) : [];
+    const selF = f => { const id = f.sk && f.sk.id; if (id && S.some(s => s.id === id)) { choisir(id, true); scrollTo({ top: 0, behavior: 'smooth' }); } else (window.EMB_GO || (h => { location.hash = h; }))('montagne-' + f.id); };
+    const merC = (f, z) => z <= f.z[2] + 50 ? html`soleil sur les pistes, nuages sous <b>${M.m100(z)}</b>` : z >= f.z[0] - 50 ? html`gris sur le domaine, nuages jusqu’à <b>${M.m100(z)}</b>` : html`soleil au-dessus de <b>${M.m100(z)}</b>, gris en bas`;
+    const RGS = ['Alpes du Nord', 'Alpes du Sud', 'Pyrénées', 'Massif central', 'Jura', 'Vosges'];
+    const regF = f => (f.sk && MASSIF[f.sk.m]) || f.r0 || '';
+    const soleilR = RGS.map(r => { const L = MGS.filter(f => regF(f) === r), T = L.filter(f => soleilD.includes(f)); return L.length ? { r, n: L.length, T } : null; }).filter(Boolean);
+    // trouver une station : recherche et filtres
+    const fav = M.MFAV ? M.MFAV() : [], favS = fav.map(id => MGS.find(f => f.id === id)).map(f => f && f.sk && S.find(s => s.id === f.sk.id)).filter(Boolean);
+    const FIL = [['ouvertes', 'Le plus de pistes ouvertes'], ['neige', 'Le plus de neige'], ['fraiche', 'Neige fraîche'], ['soleil', 'Soleil demain'], ...(viOk ? [['pres', `Près de ${vi.nom}`]] : []), ...(favS.length ? [['fav', 'Mes stations']] : [])];
+    const fil = FIL.some(x => x[0] === filtre) ? filtre : 'ouvertes', qn = q.trim().toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
+    const a3S = s => { const f = fMap.get(s.id); return f ? f.a3 : null; }, solS = s => { const f = fMap.get(s.id), d = f && dem(f); return d && f.A[d.i] ? [f.A[d.i][0], -d.c, f, d] : null; };
+    const jd = iso => iso ? Date.parse(iso + 'T12:00:00Z') : 0;
+    let LST = qn.length >= 2 ? S.filter(s => (s.n + ' ' + (s.co || '') + ' ' + (MASSIF[s.m] || '')).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').includes(qn)).sort((a, b) => a.n.localeCompare(b.n))
+      : fil === 'ouvertes' ? S.filter(ouv).sort((a, b) => (b.po || 0) - (a.po || 0) || (pct(b) ?? 0) - (pct(a) ?? 0))
+      : fil === 'neige' ? Hs.slice()
+      : fil === 'fraiche' ? S.filter(s => (a3S(s) || 0) >= 1 || (s.dc && etat(s) !== 'nc' && now - jd(s.dc) < 5 * 864e5)).sort((a, b) => (a3S(b) || 0) - (a3S(a) || 0) || jd(b.dc) - jd(a.dc))
+      : fil === 'soleil' ? S.filter(solS).sort((a, b) => { const x = solS(a), y = solS(b); return y[0] - x[0] || y[1] - x[1]; })
+      : fil === 'pres' ? uniq(proche.slice(0, 60).map(o => o.s)).slice(0, 40) : favS;
+    if (qn.length < 2 && ['ouvertes', 'fraiche', 'soleil'].includes(fil)) LST = uniq(LST);
+    const nL = LST.length; if (!tout) LST = LST.slice(0, mob ? 10 : 15);
+    const PV = ({ s }) => s.pv && s.pv.some(v => v && v[1]) && ouv(s) ? html`<span class="mt-pv" aria-hidden="true">${s.pv.map((v, j) => v && v[1] ? html`<i title=${NIV[j][0]}><b style=${`width:${Math.round((v[0] || 0) / v[1] * 100)}%;background:${NIV[j][1]}`}></b></i>` : '')}</span>` : null;
+    const ligneT = s => { const e = etat(s), f = fMap.get(s.id), so = solS(s), dP = viOk ? dkm(vi.la, vi.lo, s.la, s.lo) : null;
+      return html`<tr class="mt-cl" onClick=${() => { choisir(s.id, true); scrollTo({ top: 0, behavior: 'smooth' }); }}><td><b>${s.n}</b>${autres(s) > 0 && fil !== 'fav' && qn.length < 2 ? html` <span class="mt-mu" style="font-size:12px">et ${autres(s)} autre${autres(s) > 1 ? 's' : ''} du domaine</span>` : ''}<small>${MASSIF[s.m] || ''}${fil === 'pres' && dP != null ? ` · ${Math.round(dP)}${NB}km` : ''}${ok(s.ab) && ok(s.as) ? ` · ${mT(s.ab)}–${mT(s.as)}` : ''}</small></td>
+        <td><span class=${'mt-bd mt-b-' + e} style="font-size:12px;padding:2px 8px">${e === 'partiel' ? 'en partie' : ETAT[e].replace('Pas de bulletin récent', 'pas de bulletin').replace('Ouverte', 'ouverte').replace('Fermée', 'fermée').replace('État non publié', 'non publié')}</span></td>
+        <td>${ouv(s) && s.po != null && s.pt ? html`<b>${s.po}</b> / ${s.pt}<${PV} s=${s}/>` : '—'}</td>
+        <td>${ok(s.nh) && e !== 'nc' ? html`<b>${s.nh}</b>${ok(s.nb) ? ` / ${s.nb}` : ''}${NB}cm` : '—'}</td>
+        <td class="mt-h">${ok(s.km) ? `${s.km}${NB}km` : ok(s.kmr) ? html`${s.kmr}${NB}km<small>domaine relié</small>` : '—'}</td>
+        <td class="mt-h">${f ? (f.a3 ? `+${f.a3}${NB}cm` : '0') : s.dc && e !== 'nc' ? html`<small>chute le ${dC(s.dc)}</small>` : '—'}</td>
+        <td class="mt-h">${so ? html`<span style="display:inline-flex;align-items:center;gap:6px">${M.Ic && html`<${M.Ic} n=${icJ(so[3])} s=${24}/>`}${so[2].A[so[3].i][1].toLowerCase()}</span>` : '—'}</td></tr>`; };
+    // téléphone : une ligne par station (nom, état, pistes, neige), pas de tableau à faire défiler
+    const ligneM = s => { const e = etat(s), f = fMap.get(s.id), so = solS(s), dP = viOk ? dkm(vi.la, vi.lo, s.la, s.lo) : null, c = ok(s.nh) && e !== 'nc' ? coulEp(s.nh) : coulEt(s);
+      return html`<li><button type="button" onClick=${() => { choisir(s.id, true); scrollTo({ top: 0, behavior: 'smooth' }); }}><i class=${'mt-dot' + (c ? '' : ' mt-v')} style=${c ? `background:${c}` : ''}></i>
+        <span><b>${s.n}</b>${autres(s) > 0 && qn.length < 2 ? html` <span class="mt-mu" style="font-size:12px">et ${autres(s)} autre${autres(s) > 1 ? 's' : ''}</span>` : ''}
+          <small>${MASSIF[s.m] || ''}${fil === 'pres' && dP != null ? ` · ${Math.round(dP)}${NB}km` : ''} · ${ETAT[e].toLowerCase()}${ouv(s) && s.po != null && s.pt ? ` · ${s.po}/${s.pt} pistes` : ''}</small>
+          ${(f || so) && html`<small>${f ? (f.a3 ? `+${f.a3}${NB}cm à venir` : 'pas de neige à venir') : ''}${so ? `${f ? ' · ' : ''}demain : ${so[2].A[so[3].i][1].toLowerCase()}` : ''}</small>`}</span>
+        <b>${ok(s.nh) && e !== 'nc' ? `${s.nh}${ok(s.nb) ? ` / ${s.nb}` : ''}${NB}cm` : '—'}</b></button></li>`; };
+    const comprendre = [['D’où viennent l’ouverture des pistes et les hauteurs de neige ?', 'Ce sont les chiffres que chaque station publie elle-même (son bulletin neige, ou sa déclaration à l’Association nationale des maires des stations de montagne), relevés et datés par le site skiradar.fr, qui les partage librement. Le bulletin officiel de la station fait foi : un chiffre peut avoir changé depuis le relevé.'],
+      ['Pourquoi « pas de bulletin récent » ?', 'Quand une station n’a rien publié depuis plus de 48 heures (souvent avant son ouverture, ou si elle ne publie pas de bulletin en ligne), on ne sait pas si elle est ouverte : on ne l’écrit pas « fermée ». Vérifie sur son site.'],
+      ['Les kilomètres de pistes ouverts ?', 'Les stations publient le nombre de pistes ouvertes, par couleur, mais presque jamais les kilomètres ouverts. On donne donc la longueur totale du domaine (déclarée par la station, ou mesurée sur OpenStreetMap) et le nombre de pistes ouvertes.'],
+      ['La couleur de la carte, c’est une mesure ?', 'Non : c’est l’épaisseur de neige estimée par les modèles météo du service allemand DWD (ICON-D2, mailles de 2 km, et ICON-EU, 6,5 km, pour les Pyrénées et la Corse). Les modèles lissent le relief : un fond de vallée et un sommet se mélangent dans une même maille. Les chiffres posés sur la carte, eux, viennent des stations ; une fois la carte agrandie, les losanges sont des hauteurs mesurées par Météo-France.'],
+      ['Les hauteurs mesurées (losanges) sont-elles fiables ?', `Elles viennent des stations automatiques de Météo-France (et du SLF en Suisse) : un capteur mesure la neige en un seul point, à l’altitude de la station. Elles sont en général justes à quelques centimètres près et concordent avec les bulletins d’avalanche, mais un point ne représente pas toute une pente (vent, ombre, forêt), et à basse altitude un capteur peut afficher quelques centimètres qui n’existent pas. On n’affiche donc jamais 0 cm, et on écarte une mesure invraisemblable plutôt que de montrer un chiffre faux : de la neige en bas alors qu’une station plus haute n’en a pas, une valeur isolée à basse altitude, un saut brutal, ou un chiffre très loin du bulletin du massif. ${MO ? `Aujourd’hui : ${MOK.length} mesures affichées, ${VERIF.zero} à 0 cm non affichées${VERIF.ecart.length ? `, ${VERIF.ecart.length} écartée${VERIF.ecart.length > 1 ? 's' : ''} (${VERIF.ecart.map(x => `${x.m.n} : ${x.r}`).join(' ; ')})` : ', aucune écartée'}.` : 'Mesures indisponibles pour le moment.'}`],
+      ['Neige en haut, neige en bas ?', 'Les stations donnent la hauteur de neige sur les pistes en haut et en bas du domaine, damage et neige de culture compris. La neige naturelle hors piste est souvent plus faible en bas : les pages des stations suivies l’estiment à part.'],
+      ['Qu’est-ce qu’une mer de nuages ?', 'Par temps calme en hiver, l’air froid et humide reste coincé dans les vallées : une couche de nuages bas (grisaille, brouillard) s’y installe, avec grand soleil au-dessus. Les stations dont le haut dépasse le sommet de cette couche ont du soleil. On le repère avec le modèle AROME de Météo-France, le satellite pour l’heure en cours et les bulletins d’avalanche.'],
+      ['Et la Suisse, la Belgique, le Québec ?', 'Cette page couvre d’abord les massifs français. La carte de la neige montre déjà la Suisse romande et le nord de l’Italie ; les stations suisses et québécoises viendront quand on aura une source ouverte et fiable de leurs bulletins. La page Enneigement donne déjà les hauteurs mesurées en Suisse (SLF) et au Québec.']];
+    const sources = html`<footer class="oc-src"><b>Sources.</b> Stations de ski (ouverture, pistes par couleur, remontées, hauteurs de neige déclarées, domaine skiable) : <a href="https://skiradar.fr" target="_blank" rel="noopener">skiradar.fr</a>, d’après les bulletins publiés par les stations, l’ANMSM, le registre STRMTG des remontées mécaniques et OpenStreetMap (© contributeurs OpenStreetMap, ODbL). Carte de la neige : épaisseur estimée par les modèles ICON-D2 et ICON-EU du Deutscher Wetterdienst (DWD, CC BY 4.0)${CF && CF.src ? `, run du ${dC(CF.src[0].run)} à ${+String(CF.src[0].run).slice(11, 13)}${NB}h UTC` : ''} ; relief : Terrain Tiles (Mapzen, AWS). Hauteurs mesurées et bulletins d’estimation du risque d’avalanche : Météo-France (Licence Ouverte) ; SLF (CC BY 4.0). Prévisions des stations suivies : Météo-France (AROME) et CEPMMT (IFS). Risque d’avalanche : lis toujours le <a href="https://meteofrance.com/meteo-montagne" target="_blank" rel="noopener">bulletin officiel</a> avant une sortie hors piste.</footer>`;
+
+    return html`<main class="stp"><div class="st-in">${haut}
+      ${chiffres.length > 0 && html`<${StBloc} titre="La montagne aujourd’hui" sous=${SK ? `Bulletins des stations relevés jusqu’au ${dC(SK.t)} à ${hP(skT)}${skRetard ? ' : mise à jour en retard' : ''}` : 'Bulletins des stations indisponibles'}><${StChiffres} items=${chiffres}/></${StBloc}>`}
+      <${StBloc} titre="Où trouver le soleil" sous="Mer de nuages : grisaille dans les vallées, soleil plus haut. D’après AROME (Météo-France), le satellite pour l’heure en cours et les bulletins d’avalanche.">
+        ${mg === null ? html`<div class="mt-na">Prévisions des stations indisponibles pour le moment : nouvel essai dans un moment.</div>` : html`<div class="mt-g2"><div><h3 class="mt-h3">Mer de nuages aujourd’hui et demain</h3>
+          ${MER.length ? html`<div class="mt-mer">${MER.slice(0, mob ? 6 : 8).map(({ f, e }) => html`<button type="button" onClick=${() => selF(f)}><span dangerouslySetInnerHTML=${{ __html: M.merSvg(f, e.z, 64, 46) }}/><span><b>${f.n}</b><span>${merC(f, e.z)}</span><span class="mt-mu" style="font-size:12px">${M.merQuand(e)} · ${regF(f)}</span></span></button>`)}</div>${MER.length > (mob ? 6 : 8) ? html`<p class="mt-src" style="margin-top:8px">et ${MER.length - (mob ? 6 : 8)} autres stations suivies</p>` : ''}` : html`<p class="mt-src" style="font-size:13.5px">Pas de mer de nuages prévue aujourd’hui ni demain sur les ${MGS.length} stations suivies.</p>`}</div>
+          <div><h3 class="mt-h3">Grand soleil demain</h3><div class="mt-rg">${soleilR.map(o => html`<div><strong>${o.r}</strong>${o.T.length ? html`<span>${o.T.length} station${o.T.length > 1 ? 's' : ''} sur ${o.n} : ${o.T.slice(0, 4).map(f => f.n).join(', ')}${o.T.length > 4 ? '…' : ''}</span>` : html`<span class="mt-mu">pas de grand soleil prévu sur les ${o.n} station${o.n > 1 ? 's' : ''} suivie${o.n > 1 ? 's' : ''}</span>`}</div>`)}</div>
+            <p class="mt-src" style="margin-top:8px">Sur la carte, la couche « Soleil demain » montre le ciel prévu station par station.</p></div></div>`}</${StBloc}>
+      <${StBloc} titre="Trouver une station" sous=${SK ? `${S.length} stations de ski en France, d’après skiradar.fr` : 'Bulletins des stations indisponibles'}>
+        ${SK ? html`<label class="mt-q"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#536070" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input placeholder="Chercher une station" value=${q} onInput=${e => setQ(e.target.value)} aria-label="Chercher une station de ski"/></label>
+          <div class="mt-ch" role="group" aria-label="Trier les stations">${FIL.map(([k, t]) => html`<button type="button" aria-pressed=${fil === k && qn.length < 2} onClick=${() => { setFiltre(k); setQ(''); setTout(false); }}>${t}</button>`)}</div>
+          ${LST.length && mob ? html`<ul class="mt-ls mt-lsm">${LST.map(ligneM)}</ul>${nL > LST.length && html`<button type="button" class="mt-more" onClick=${() => setTout(true)}>Voir tout (${nL})</button>`}`
+          : LST.length ? html`<div class="mt-tw"><table class="mt-tb"><thead><tr><th>Station</th><th>État</th><th>Pistes ouvertes</th><th>Neige haut / bas</th><th class="mt-h">Domaine</th><th class="mt-h">Neige à venir</th><th class="mt-h">Demain</th></tr></thead><tbody>${LST.map(ligneT)}</tbody></table></div>
+            ${nL > LST.length && html`<button type="button" class="mt-more" onClick=${() => setTout(true)}>Voir tout (${nL})</button>`}` : html`<p class="mt-src" style="font-size:13.5px">${qn.length >= 2 ? `Aucune station de ce nom parmi les ${S.length}.` : fil === 'ouvertes' ? 'Aucune station n’a publié d’ouverture récente.' : fil === 'soleil' ? 'Prévisions du soleil indisponibles.' : 'Rien à afficher pour ce tri.'}</p>`}
+          <p class="mt-src" style="margin-top:8px">« Neige à venir » et « Demain » : seulement pour les ${MGS.length} stations dont Embellie calcule la prévision. Pistes : vertes, bleues, rouges, noires.</p>`
+        : html`<div class="mt-na">Les bulletins des stations (skiradar.fr) ne se chargent pas pour le moment : nouvel essai dans un moment.</div>`}</${StBloc}>
+      ${BR && M.AvListe ? html`<div class="mtn mt-avw"><${M.AvListe}/></div>` : bra === null ? html`<${StBloc} titre="Risque d’avalanche"><div class="mt-na">Bulletins d’avalanche indisponibles pour le moment. Lis le <a href="https://meteofrance.com/meteo-montagne" target="_blank" rel="noopener">bulletin officiel de Météo-France</a> avant toute sortie hors piste.</div></${StBloc}>` : ''}
+      <${StComp} q=${comprendre}/>
+      </div>${sources}</main>`;
+  };
+};
