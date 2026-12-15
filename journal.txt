@@ -1,0 +1,31 @@
+[    0 s] contours : 96 départements, 75 pays (Europe), 177 pays (monde)
+[    0 s] geo_fr.json : 96 contours, 139 Ko
+[    1 s] geo_europe.json : 69 contours, 132 Ko
+[    1 s] geo_monde.json : 177 contours, 141 Ko
+[    1 s] grille France, Belgique, Luxembourg, Suisse : 463 points
+[    1 s] état FWI au 2026-12-14 ; Open-Meteo : 3 jours passés + 8 à venir
+[    1 s] Open-Meteo : lot 1/11 (45 points)
+[    7 s] Open-Meteo : lot 2/11 (45 points)
+[   13 s] Open-Meteo : lot 3/11 (45 points)
+[   65 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=45.4,45.4,45.4,45.4,45.4,45.4,45.4,45.8,45.8,45.8,45 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  120 s] réseau 2 https://api.open-meteo.com/v1/forecast?latitude=45.4,45.4,45.4,45.4,45.4,45.4,45.4,45.8,45.8,45.8,45 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  140 s] Open-Meteo : lot 4/11 (45 points)
+[  146 s] Open-Meteo : lot 5/11 (45 points)
+[  152 s] Open-Meteo : lot 6/11 (45 points)
+[  204 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=47.4,47.4,47.4,47.4,47.4,47.4,47.4,47.4,47.4,47.8,47 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  214 s] Open-Meteo : lot 7/11 (45 points)
+[  265 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=48.2,48.2,48.2,48.2,48.2,48.2,48.2,48.2,48.2,48.2,48 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  275 s] Open-Meteo : lot 8/11 (45 points)
+[  326 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=48.6,48.6,48.6,48.6,48.6,48.6,48.6,49.0,49.0,49.0,49 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  337 s] Open-Meteo : lot 9/11 (45 points)
+[  388 s] réseau 1 https://api.open-meteo.com/v1/forecast?latitude=49.4,49.4,49.4,49.4,49.8,49.8,49.8,49.8,49.8,49.8,49 HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=45)
+[  398 s] Open-Meteo : lot 10/11 (45 points)
+[  404 s] Open-Meteo : lot 11/11 (13 points)
+[  406 s] danger : aujourd’hui faible au plus fort ( Pyrénées-Orientales ) ; dans 3 jours : faible
+[  408 s] FIRMS : 228089 détections (192969 de confiance nominale ou haute) — J1_VIIRS_C2_Global_24h.csv, J2_VIIRS_C2_Global_24h.csv
+[  408 s] volcans : 779 détections écartées
+[  412 s] cases de 5° : 515 fichiers, 102856 points chauds (réunis au km), 146 sources fixes
+[  414 s] points_monde.json : 32714 cases de 0,1°, 827 Ko
+[  414 s] feux : 192969 détections, 12 grands feux, France 21 (+56 sources fixes écartées)
+[  440 s] EFFIS, champs : ['agriareas', 'area_ha', 'artifsurf', 'broadlea', 'centroid', 'commune', 'conifer', 'country', 'countryful', 'firedate', 'id', 'lastfiredate', 'lastupdate', 'mixed', 'noneu', 'otherlc', 'othernatlc', 'percna2k', 'province', 'scleroph', 'transit']
+[  440 s] jour.json écrit : 40 Ko
