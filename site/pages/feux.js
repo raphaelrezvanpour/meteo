@@ -206,6 +206,7 @@
 .fx4-ou{position:absolute;z-index:2}
 .fx4-pu{display:flex;gap:8px;flex-wrap:nowrap}.fx4-pu button{flex:none;display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .fx4-pu button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}
+.fx4-pn{overflow:hidden;text-overflow:ellipsis;min-width:0}.fx4-m .fx4-pu button:first-child .fx4-pn{max-width:118px}
 .fx4-lg{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12px;line-height:1.4}.fx4-lgc{display:inline-flex;border-radius:3px;overflow:hidden}.fx4-lgc i{display:block;width:13px;height:8px}
 .fx4-lga{display:inline-flex;align-items:center;gap:4px;margin-left:6px}.fx4-lga i{display:block;width:8px;height:8px;border-radius:50%}
 .fx4-d .fx4-top{left:max(28px,calc((100vw - 1320px)/2 + 22px));top:26px;right:470px}
@@ -339,7 +340,9 @@
     // ================= 2. En France =================
     const jF = (F.jours || [])[jour] || {}, depsJ = (F.deps || []).slice().sort((a, b) => b.fwi[jour] - a.fwi[jour]);
     const incF = INC.filter(x => x.lo >= -5.5 && x.lo <= 9.8 && x.la >= 41.2 && x.la <= 51.3 && (x.pays || '').startsWith('France')).slice(0, 8);
-    const zDep = code => { const d = (dep || []).find(x => x.code === code); if (!d) return; setSelF(null); setCibleF({ k: Date.now(), b: d.b, mg: .8 }); if (mob && refF.current) refF.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const seuleH = !lieu; // sans ville, la carte du haut montre déjà la France : la section n'en refait pas une, elle la pilote
+    const zDep = code => { const d = (dep || []).find(x => x.code === code); if (!d) return; if (seuleH) { setSelR(null); setCibleR({ k: Date.now(), b: d.b, mg: .8, ins: INS }); if (refR.current) refR.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } setSelF(null); setCibleF({ k: Date.now(), b: d.b, mg: .8 }); if (mob && refF.current) refF.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const zIncF = y => seuleH ? zoomInc(y, setSelR, setCibleR, refR) : zoomInc(y, setSelF, setCibleF, refF);
     const Hf = mob ? Math.round(Math.min(470, Math.max(380, innerHeight * .52))) : Math.round(Math.min(640, Math.max(520, innerHeight - 220)));
     const carteF = html`<div class="fx1-cw" ref=${refF}><${Carte} fond=${fond} P=${cPts ? P : []} D=${cPts ? Dd : []} dt=${dt} cible=${cibleF || { k: 'f', b: BX_FR, mg: .97 }} inc=${incF} sel=${selF} onSel=${x => zoomInc(x, setSelF, setCibleF, refF)} rep=${rep} ville=${lieu} ages=${ages} onVue=${onVue} H=${Hf} dg=${dg} nomsDep=${nomsDep}/>
       ${togRep}${cPts ? ages0 : html`<div class="fx1-lg"><span>danger d’incendie, ${jourL(dates[jour] || '', jour)}</span></div>`}</div>`;
@@ -352,16 +355,16 @@
       <div><p class="fx1-gt">Danger</p><div class="fx2-lgd" style="flex-direction:column;gap:5px">${CL.map(c => html`<span><i style=${`background:${c.c}`}></i>${c.nom}</span>`)}</div></div></aside>`;
     const chipsF = html`<div class="fx2-dc" role="group" aria-label="Jour">${(F.jours || []).map((k, i) => html`<button type="button" aria-pressed=${jour === i} onClick=${() => setJour(i)}>${jourC(k.date, i)}<i style=${`background:${cl(k.niv_max).c}`}></i></button>`)}</div>
       <div class="fx1-chips" role="group" aria-label="Couches"><button type="button" aria-pressed=${cDanger} onClick=${() => setCDanger(!cDanger)}>Danger</button><button type="button" aria-pressed=${cPts} onClick=${() => setCPts(!cPts)}>Points chauds</button></div>`;
-    const panneauF = html`<div class="fx1-pn" style=${mob ? '' : `max-height:${Hf}px`}>${selF ? fiche(selF, () => { setSelF(null); setCibleF({ k: Date.now(), b: BX_FR, mg: .97 }); }) : html`
+    const panneauF = html`<div class="fx1-pn" style=${mob || seuleH ? '' : `max-height:${Hf}px`}>${selF && !seuleH ? fiche(selF, () => { setSelF(null); setCibleF({ k: Date.now(), b: BX_FR, mg: .97 }); }) : html`
       <div class="fx1-sec"><p class="fx1-st">En France, ${jourL(jF.date || '', jour)}</p>${sansDanger ? html`<p class="fx1-mu">Danger d’incendie : données indisponibles.</p>` : html`<div class="fx1-k">
         <div style="grid-column:1/-1"><span>Danger au plus fort</span><b><i style=${`display:inline-block;width:13px;height:13px;border-radius:4px;margin-right:8px;background:${cl(jF.niv_max).c}`}></i>${MAJ1(cl(jF.niv_max).nom)}</b><em>${jF.dep_max ? `${/^[AEIOUYÉH]/.test(jF.dep_max) ? 'en ' : 'dans le département '}${jF.dep_max}` : ''}</em></div>
         <div><span>Départements</span><b>${ok(jF.n_eleve) ? jF.n_eleve : '—'}</b><em>en danger élevé ou plus</em></div><div><span>Points chauds 24 h</span><b>${sansFeux ? '—' : ok(F.feux_n) ? ent(F.feux_n) : '—'}</b><em>${sansFeux ? 'données indisponibles' : `hors ${F.sources_fixes || 0} sites industriels`}</em></div>
         <div style="grid-column:1/-1"><span>Sécheresse des sols</span><b style="font-size:16px">${F.secheresse ? MAJ1(F.secheresse.mot) : '—'}</b></div></div>`}</div>
       <div class="fx1-sec"><p class="fx1-st">Départements les plus exposés</p><ul class="fx2-dl">${depsJ.slice(0, 6).map(d => html`<li><button type="button" onClick=${() => zDep(d.code)}><i style=${`background:${cl(d.niv[jour]).c}`}></i><span>${d.nom}</span><small>${cl(d.niv[jour]).nom}</small></button></li>`)}</ul></div>
-      <div class="fx1-sec"><p class="fx1-st">Incendies suivis en France</p>${sansFeux ? html`<p class="fx1-mu">Données indisponibles.</p>` : incF.length ? html`<ul class="fx1-li">${incF.map(x => ligneInc(lieu ? { ...x, d: dist(lieu.la, lieu.lo, x.la, x.lo) } : x, y => zoomInc(y, setSelF, setCibleF, refF)))}</ul>`
+      <div class="fx1-sec"><p class="fx1-st">Incendies suivis en France</p>${sansFeux ? html`<p class="fx1-mu">Données indisponibles.</p>` : incF.length ? html`<ul class="fx1-li">${incF.map(x => ligneInc(lieu ? { ...x, d: dist(lieu.la, lieu.lo, x.la, x.lo) } : x, zIncF))}</ul>`
         : html`<p class="fx1-mu">Pas d’incendie de 12 détections ou plus en France ces dernières 24${NB}h. Les petits points chauds (${ok(F.feux_n) ? ent(F.feux_n) : '—'}) restent sur la carte.</p>`}</div>`}</div>`;
     const france = html`<section aria-label="En France"><h2 class="fx2-h2">En France</h2><p class="fx2-sub">Danger d’incendie prévu sur 7 jours, par département, et feux repérés par satellite · France, Belgique, Luxembourg, Suisse</p>
-      <div style="margin-top:12px">${mob ? html`<div style="display:flex;flex-direction:column;gap:10px">${chipsF}${carteF}${panneauF}</div>` : html`<div class="fx1-g">${menuF}${carteF}${panneauF}</div>`}</div></section>`;
+      <div style="margin-top:12px">${mob ? html`<div style="display:flex;flex-direction:column;gap:10px">${chipsF}${seuleH ? null : carteF}${panneauF}</div>` : seuleH ? html`<div class="fx1-g" style="grid-template-columns:260px minmax(0,1fr)">${menuF}${panneauF}</div>` : html`<div class="fx1-g">${menuF}${carteF}${panneauF}</div>`}</div></section>`;
 
     // ================= 3. Saison et monde =================
     const sf = S.france, se = S.europe, df = (J.derniers_feux_fr || []).slice(0, 6), pays3 = (Mo.pays || []).slice(0, 3), g0 = (Mo.grands || [])[0];
@@ -396,7 +399,7 @@
     const vers2 = (k, b, mg) => { setVH(k); setSelR(null); setCibleR({ k: Date.now(), b, mg, ins: INS }); };
     const versMonde = () => { const el = document.getElementById('fx4-monde'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     const puces = html`<div class="fx4-pu" role="group" aria-label="Carte">
-      ${lieu && html`<button type="button" aria-pressed=${vH === 'v'} onClick=${() => vers2('v', boiteR, .95)}>${ICO_PIN}${lieu.nom}</button>`}
+      ${lieu && html`<button type="button" aria-pressed=${vH === 'v'} onClick=${() => vers2('v', boiteR, .95)}>${ICO_PIN}<span class="fx4-pn">${lieu.nom}</span></button>`}
       <button type="button" aria-pressed=${!lieu || vH === 'f'} onClick=${() => vers2('f', BX_FR, .97)}>France</button>
       <button type="button" aria-pressed="false" onClick=${versMonde}>${ICO_MONDE}Monde</button></div>`;
     const legH = html`<p class="fx4-lg"><span class="fx4-lgc">${CL.slice(0, 6).map(c => html`<i style=${`background:${c.c}`} title=${c.nom}></i>`)}</span>danger ${jourL(dates[jour] || '', jour)} : très faible → extrême${cPts && html`<span class="fx4-lga">${AGES.slice(0, 3).map(a => html`<i style=${`background:${a[1]}`}></i>`)}points chauds (rouge : moins de 6${NB}h)</span>`}</p>`;
