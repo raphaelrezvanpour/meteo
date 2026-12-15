@@ -25,15 +25,22 @@ for i in range(4):
     if S.head(f'{base}-240h-enfo-ep.index', timeout=30).status_code == 200: break
 run = dt.datetime(d.year, d.month, d.day, z, tzinfo=UTC); print('ENS run', run, flush=True)
 # 1) probabilités de pluie > 1 mm sur 24 h
-L = [json.loads(l) for l in S.get(f'{base}-240h-enfo-ep.index', timeout=30).text.splitlines()]
+def idxl(u):
+    for e in range(5):
+        q = S.get(u, timeout=30)
+        if q.status_code == 200: return [json.loads(l) for l in q.text.splitlines()]
+        print('  ', q.status_code, u[-40:], flush=True); time.sleep(3 * (e + 1))
+    raise RuntimeError(u)
+EP = base.replace(B, 'https://data.ecmwf.int/forecasts')
+L = idxl(f'{EP}-240h-enfo-ep.index')
 W = sorted({x['step'] for x in L if x['param'] == 'tpg1'}, key=lambda s: int(s.split('-')[0])); print('fenêtres tpg1', W)
 print('autres ep', sorted({x['param'] for x in L}))
 t1 = time.time(); PR = {}
-for x in [x for x in L if x['param'] == 'tpg1']: PR[x['step']] = lit(plage(f'{base}-240h-enfo-ep.grib2', x))
+for x in [x for x in L if x['param'] == 'tpg1']: PR[x['step']] = lit(plage(f'{EP}-240h-enfo-ep.grib2', x))
 print('tpg1 lu en', round(time.time()-t1,1), 's', flush=True)
 # 2) 2t des 51 membres à 06 et 12 UTC
 pas = [s for s in range(6, 241, 6) if (z + s) % 24 in (6, 12)] ; print('pas 2t', pas)
-idx = {s: [json.loads(l) for l in S.get(f'{base}-{s}h-enfo-ef.index', timeout=30).text.splitlines()] for s in pas}
+idx = {s: idxl(f'{base}-{s}h-enfo-ef.index') for s in pas}
 job = [(s, x) for s in pas for x in idx[s] if x.get('param') == '2t']
 t1 = time.time()
 def un(a): s, x = a; return s, lit(plage(f'{base}-{s}h-enfo-ef.grib2', x)) - 273.15
