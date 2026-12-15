@@ -1,5 +1,5 @@
 {
- "maj": "2026-12-15T22:41Z",
+ "maj": "2026-12-15T22:47Z",
  "carte_fr": {
   "src": [
    {
@@ -90,7 +90,7 @@
      "jour": "2026-12-19",
      "img": "FR_nf_J4.webp",
      "zoom": "FR_nf_J4_zoom.webp",
-     "max": 107,
+     "max": 108,
      "part": 0.083,
      "src": [
       "DWD ICON-D2 2,2 km",

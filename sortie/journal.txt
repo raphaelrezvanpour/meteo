@@ -1,24 +1,24 @@
-[   8.1 s] ICON-D2 épaisseur (déjà fait par epaisseur()) 8 s
-[  36.7 s] carte France : 2800 x 2553 ; sources ['DWD ICON-D2 2,2 km', 'DWD ICON-EU 6,5 km'] ; pixels enneigés 447508
-[  36.7 s] carte_france 29 s
-[  46.5 s] neige fraîche : runs [('icon-d2', '2026-12-15T21Z'), ('icon-eu', '2026-12-15T18Z'), ('ifs', '2026-12-15T12Z')]
-[  52.0 s]    icon-d2 : grille ico
-[  61.6 s] neige fraîche : icon-d2 17/17 échéances lues (25 s)
-[  66.3 s]    icon-eu : grille ico
-[  75.1 s] neige fraîche : icon-eu 17/17 échéances lues (38 s)
-[ 118.1 s] neige fraîche : ifs 22/22 échéances lues (81 s)
-[ 118.2 s]    icon-d2 : limite absente 35% (médiane 1744 m) ; 0 °C absent 34% (médiane 3380 m)
-[ 118.2 s]    icon-eu : limite absente 3% (médiane 1539 m) ; 0 °C absent 0% (médiane 3401 m)
-[ 118.3 s]    ifs : limite absente 0% (médiane 1593 m) ; 0 °C absent 0% (médiane 1960 m)
-[ 145.4 s] neige fraîche : cumul calculé (27 s pour 42 tranches de 3 ou 6 h)
-[ 156.8 s] neige fraîche : 7 jours, max [0, 18, 61, 107, 170, 171, 206] cm, 2694 Ko d'images, 120 s au total
-[ 156.8 s] neige_fraiche 120 s
+[   7.0 s] ICON-D2 épaisseur (déjà fait par epaisseur()) 7 s
+[  31.5 s] carte France : 2800 x 2553 ; sources ['DWD ICON-D2 2,2 km', 'DWD ICON-EU 6,5 km'] ; pixels enneigés 447508
+[  31.5 s] carte_france 24 s
+[  39.9 s] neige fraîche : runs [('icon-d2', '2026-12-15T21Z'), ('icon-eu', '2026-12-15T18Z'), ('ifs', '2026-12-15T12Z')]
+[  44.9 s]    icon-d2 : grille ico
+[  53.6 s] neige fraîche : icon-d2 17/17 échéances lues (22 s)
+[  58.2 s]    icon-eu : grille ico
+[  67.1 s] neige fraîche : icon-eu 17/17 échéances lues (36 s)
+[  99.6 s] neige fraîche : ifs 22/22 échéances lues (68 s)
+[  99.6 s]    icon-d2 : limite absente 35% (médiane 1744 m) ; 0 °C absent 34% (médiane 3380 m)
+[  99.6 s]    icon-eu : limite absente 3% (médiane 1539 m) ; 0 °C absent 0% (médiane 3401 m)
+[  99.7 s]    ifs : limite absente 0% (médiane 1593 m) ; 0 °C absent 0% (médiane 1960 m)
+[ 120.6 s] neige fraîche : cumul calculé (21 s pour 42 tranches de 3 ou 6 h)
+[ 129.7 s] neige fraîche : 7 jours, max [0, 18, 61, 108, 170, 171, 206] cm, 2694 Ko d'images, 98 s au total
+[ 129.8 s] neige_fraiche 98 s
 Métabief;1450;0/0.0;0/0.0;0/0.1;3/3.0;16/17.6;20/-;28/-
 La Bresse;1350;0/0.0;0/0.0;0/0.1;1/2.0;5/5.8;21/-;34/-
-Gérardmer;1120;0/0.0;0/0.0;0/0.0;0/0.2;0/0.5;7/-;17/-
+Gérardmer;1120;0/0.0;0/0.0;0/0.0;0/0.2;0/0.5;6/-;17/-
 J1 : n=43 moy carte 0.0 station 0.0 écart moyen 0.0 corr nan
 J2 : n=43 moy carte 1.5 station 1.9 écart moyen 0.6 corr 0.88
 J3 : n=43 moy carte 6.2 station 6.5 écart moyen 0.5 corr 0.99
 J4 : n=43 moy carte 11.0 station 11.2 écart moyen 0.5 corr 1.00
 J5 : n=43 moy carte 29.2 station 29.2 écart moyen 0.8 corr 1.00
-poids {'FR_ep.webp': 154616, 'FR_ep_zoom.webp': 494254, 'FR_nf_J1.webp': 3384, 'FR_nf_J1_zoom.webp': 25344, 'FR_nf_J2.webp': 79744, 'FR_nf_J2_zoom.webp': 144802, 'FR_nf_J3.webp': 105838, 'FR_nf_J3_zoom.webp': 186902, 'FR_nf_J4.webp': 124288, 'FR_nf_J4_zoom.webp': 216618, 'FR_nf_J5.webp': 148270, 'FR_nf_J5_zoom.webp': 261344, 'FR_nf_J6.webp': 165414, 'FR_nf_J6_zoom.webp': 288598, 'FR_nf_J7.webp': 202040, 'FR_nf_J7_zoom.webp': 370224, 'FR_nf_fond.webp': 94930, 'FR_nf_fond_zoom.webp': 275856}
+poids {'FR_ep.webp': 154616, 'FR_ep_zoom.webp': 494254, 'FR_nf_J1.webp': 3384, 'FR_nf_J1_zoom.webp': 25344, 'FR_nf_J2.webp': 79784, 'FR_nf_J2_zoom.webp': 145934, 'FR_nf_J3.webp': 105920, 'FR_nf_J3_zoom.webp': 186900, 'FR_nf_J4.webp': 124434, 'FR_nf_J4_zoom.webp': 216598, 'FR_nf_J5.webp': 148182, 'FR_nf_J5_zoom.webp': 261100, 'FR_nf_J6.webp': 165368, 'FR_nf_J6_zoom.webp': 288306, 'FR_nf_J7.webp': 201812, 'FR_nf_J7_zoom.webp': 370286, 'FR_nf_fond.webp': 94930, 'FR_nf_fond_zoom.webp': 275856}
