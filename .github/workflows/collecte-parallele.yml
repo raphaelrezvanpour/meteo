@@ -121,6 +121,7 @@ jobs:
           - { p: arpege,   b: 9,  t: 14 }
           - { p: icon,     b: 9,  t: 14 }
           - { p: noaa,     b: 9,  t: 14 }
+          - { p: ens,      b: 5,  t: 10 }   # fiabilité de chaque jour : scénarios des ensembles européen et américain (ens.py), ~15 s
     steps:
       - uses: actions/checkout@v4
         with: { ref: '${{ inputs.code }}' }
@@ -225,7 +226,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p sortie
-          { for f in journal_prep.txt parties/arome/journal.txt parties/ifs/journal.txt parties/montagne/journal.txt parties/arpege/journal.txt parties/icon/journal.txt parties/noaa/journal.txt journal_annexes.txt journal_melange.txt; do
+          { for f in journal_prep.txt parties/arome/journal.txt parties/ifs/journal.txt parties/montagne/journal.txt parties/arpege/journal.txt parties/icon/journal.txt parties/noaa/journal.txt parties/ens/journal.txt journal_annexes.txt journal_melange.txt; do
               echo "===== $f"; cat "$f" 2>/dev/null || echo "(absent)"; done; } > sortie/journal.txt
           grep -h "^résumé des durées\|^parties :" journal_melange.txt || true
       - uses: actions/upload-artifact@v4
