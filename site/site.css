@@ -1517,14 +1517,8 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7tp i{position:absolute;left:-4.5px;top:-4.5px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px #fff}
 .t7tp b{position:absolute;left:0;bottom:7px;transform:translateX(-50%);font-size:13px;font-weight:800;color:#13224A;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
 .t7rs{position:absolute;left:0;right:0;bottom:3px;font-size:9.5px;font-weight:600;color:#7A8394;white-space:nowrap}
-/* fourchette autour de la courbe (écart entre modèles) ; lever et coucher du soleil : trait doré à l'heure exacte, heure en tout petit dans une bande en haut de la ligne */
+/* fourchette autour de la courbe (écart entre modèles) */
 .t7bd{fill-opacity:.2}
-.t7ft.so{--t7ct:33px}.vd-b7 .t7ft.so{--t7ct:37px}
-.t7so{position:absolute;grid-column:1/-1;grid-row:1;inset:0;z-index:1;pointer-events:none}
-.t7sx{position:absolute;top:0;bottom:var(--t7cb);width:0}.t7sx::before{content:'';position:absolute;left:-.5px;top:12px;bottom:0;border-left:1px dashed rgba(214,150,40,.6)}
-.t7sx small{position:absolute;top:0;left:0;transform:translateX(-50%);display:inline-flex;align-items:center;gap:2px;font-size:9.5px;font-weight:700;line-height:11px;color:#9A6A12;white-space:nowrap}.t7sx svg{flex:none;color:#E2A23A}
-.t7sx.g small{left:-3px;transform:none}.t7sx.d small{left:3px;transform:translateX(-100%)}
-.vd-b7 .t7sx small{font-size:10.5px;line-height:13px}.vd-b7 .t7sx::before{top:14px}
 /* détail d'un créneau : une colonne transparente par créneau par-dessus la frise (le défilement de la page n'est pas gêné), bulle à côté */
 .t7fw{position:relative}
 .t7ov{position:absolute;inset:2px 5px 6px;z-index:4;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}.vd-b7 .t7ov{inset:4px 10px 8px}
@@ -1552,8 +1546,6 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7fp.pc.nl7{height:77px}.t7fp.pc.nl7::after{bottom:27px}.t7fp.pc.nl7 .t7c{padding-bottom:27px}.t7fp.pc.nl7 .t7c small{bottom:15px}
 .t7ln{position:absolute;left:0;right:0;bottom:3px;display:flex;align-items:center;justify-content:center;gap:1px;font-size:9.5px;font-weight:600;line-height:11px;color:#6B4FD6;white-space:nowrap;font-variant-numeric:tabular-nums}.t7fk{flex:none;width:8px;height:8px}
 @media (max-width:400px){.t7ln{font-size:9px;letter-spacing:-.15px;gap:0}.t7fk{width:7px;height:7px;margin-right:1px}}   /* 8 créneaux sur 360 px : ~40 px par colonne */
-/* « meilleur moment » du jour : une ligne sous la phrase */
-.t7bm{grid-column:1/-1;grid-row:3;font-size:11.5px;font-weight:600;color:#2F6B4F;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* vent : flèche et vitesse, rafales dessous ; en couleur seulement quand les rafales sont fortes */
 .t7fv .t7c{padding:13px 0 7px;font-size:12.5px;font-weight:700;color:#13224A}.t7fv .nw{display:inline-flex;align-items:center}.t7fv .fl{width:11px;height:11px;margin-right:2px;color:#3E4B5A}.t7fv .nw small{display:none}
 .t7fv .t7rf{font-size:9.5px;margin-top:1px;font-weight:500;color:#7A8394;white-space:nowrap}
@@ -1565,7 +1557,7 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .vd-b7 .t7fr{--t7ct:23px;--t7k:6px;padding:4px 10px 8px}.vd-b7 .t7lb{font-size:10.5px;left:4px}
 .vd-b7 .t7fh .t7c{font-size:13px;padding-top:9px}.vd-b7 .t7fi .t7c{height:48px}.vd-b7 .t7fi img,.vd-b7 .t7fi .icv{width:40px!important;height:40px!important}
 .vd-b7 .t7tp b{font-size:15px;bottom:8px}.vd-b7 .t7rs{font-size:11px}
-.vd-b7 .t7fp{height:56px}.vd-b7 .t7fp.pc{height:68px}.vd-b7 .t7fp .t7c b{font-size:12.5px}.vd-b7 .t7fp .t7c small{font-size:10.5px}.vd-b7 .t7fp .t7c>i{width:min(46%,30px)}.vd-b7 .t7sec{font-size:12px}.vd-b7 .t7pq{font-size:10.5px}.vd-b7 .t7fp.pq{height:30px}.vd-b7 .t7fp.nl7{height:72px}.vd-b7 .t7fp.pc.nl7{height:85px}.vd-b7 .t7ln{font-size:10.5px}.vd-b7 .t7fk{width:9px;height:9px}.vd-b7 .t7bm{font-size:12.5px}
+.vd-b7 .t7fp{height:56px}.vd-b7 .t7fp.pc{height:68px}.vd-b7 .t7fp .t7c b{font-size:12.5px}.vd-b7 .t7fp .t7c small{font-size:10.5px}.vd-b7 .t7fp .t7c>i{width:min(46%,30px)}.vd-b7 .t7sec{font-size:12px}.vd-b7 .t7pq{font-size:10.5px}.vd-b7 .t7fp.pq{height:30px}.vd-b7 .t7fp.nl7{height:72px}.vd-b7 .t7fp.pc.nl7{height:85px}.vd-b7 .t7ln{font-size:10.5px}.vd-b7 .t7fk{width:9px;height:9px}
 .vd-b7 .t7fv .t7c{font-size:14px;padding:16px 0 8px}.vd-b7 .t7fv .g1::before,.vd-b7 .t7fv .g2::before{top:14px}.vd-b7 .t7fv .fl{width:12px;height:12px}.vd-b7 .t7fv .t7rf{font-size:11px}
 .vd-b7 .t7fg .t7c{font-size:12.5px;padding:5px 0}.vd-b7 .t7fv+.t7fg .t7c{padding-top:18px}.vd-b7 .t7fg+.t7fg .t7c{padding-top:17px}.vd-b7 .t7fz .t7c{padding-bottom:10px}
 /* 7 jours repliés : le haut du 4e jour s'efface vers le fond (masque, donc sans bavure quel que soit le fond), un bouton déroule la suite */
