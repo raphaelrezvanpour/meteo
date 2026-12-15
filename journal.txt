@@ -1,0 +1,56 @@
+niveaux T : ['../', '10000/', '100000/', '15000/', '20000/', '25000/', '30000/', '40000/', '5000/', '50000/', '60000/', '7000/', '70000/', '77500/', '80000/', '82500/', '85000/', '87500/', '90000/', '92500/', '95000/']
+paramètres : ../ ALB_RAD/ ALHFL_S/ APAB_S/ ASHFL_S/ ASOB_S/ ASOB_S_CS/ ASOB_T/ ASWDIFD_S/ ASWDIFU_S/ ASWDIR_S/ ATHB_S/ ATHB_T/ AUMFL_S/ AVMFL_S/ CAPE_CON/ CAPE_ML/ CEILING/ CIN_ML/ CLAT/ CLC/ CLCH/ CLCL/ CLCM/ CLCT/ CLCT_MOD/ CLDEPTH/ CLON/ DEPTH_LK/ ELAT/ ELON/ FI/ FR_LAKE/ FR_LAND/ HBAS_CON/ HHL/ HSURF/ HTOP_CON/ HTOP_DC/ HZEROCL/ H_ICE/ H_SNOW/ LAI/ LPI_CON_MAX/ MH/ OMEGA/ P/ PLCOV/ PMSL/ PS/ QC/ QI/ QV/ QV_2M/ QV_S/ RAIN_CON/ RAIN_GSP/ RELHUM/ RELHUM_2M/ RHO_SNOW/ ROOTDP/ RUNOFF_G/ RUNOFF_S/ SNOWLMT/ SNOW_CON/ SNOW_GSP/ SOILTYP/ SYNMSG_BT_CL_IR10.8/ SYNMSG_BT_CL_WV6.2/ T/ TCH/ TCM/ TD_2M/ TKE/ TMAX_2M/ TMIN_2M/ TOT_PREC/ TQC/ TQI/ TQR/ TQS/ TQV/ T_2M/ T_G/ T_ICE/ T_SNOW/ T_SO/ U/ U_10M/ V/ VMAX_10M/ V_10M/ W/ WW/ W_SNOW/ W_SO/ W_SO_ICE/ Z0/
+RUN 2026-12-15T18:00:00Z
+[icon] grille native : 210949 cellules dans la fenêtre, interpolation prête en 3 s
+[icon] +0 h : 31/32 champs en 1 s
+== +0 h
+   grille {'la0': 60.0, 'lo0': -16.0, 'dla': 0.0625, 'dlo': 0.0625, 'nj': 417, 'ni': 609, 'jpos': 0}
+   pmer  min  99054.41 moy 102211.20 max 103706.81 nan 0.000
+   t2    min    262.73 moy    283.09 max    293.16 nan 0.000
+   u     min     -9.06 moy      2.38 max     14.59 nan 0.000
+   v     min    -14.01 moy      2.11 max     13.05 nan 0.000
+   cl    min      0.00 moy     50.43 max    100.00 nan 0.000
+   cm    min      0.00 moy     37.48 max    100.00 nan 0.000
+   ch    min      0.00 moy     33.87 max    100.00 nan 0.000
+   cape  min      0.00 moy      7.49 max    164.20 nan 0.000
+   tp    min      0.00 moy      0.00 max      0.00 nan 0.000
+   sn    min      0.00 moy      0.00 max      0.00 nan 0.000
+   gr    min      0.00 moy      0.00 max      0.00 nan 0.000
+   iso0  min     58.94 moy   2567.94 max   3985.90 nan 0.000
+   lpn   min     12.58 moy   1532.08 max   2926.67 nan 0.051
+   niv [1000, 925, 850, 700, 600, 500] {'t': ((6, 417, 609), 238.6328887939453, 295.5540466308594), 'z': ((6, 417, 609), -765.853515625, 57329.29296875), 'r': ((6, 417, 609), 1.6365450620651245, 100.0)}
+[icon] +3 h : 34/35 champs en 1 s
+== +3 h
+   grille {'la0': 60.0, 'lo0': -16.0, 'dla': 0.0625, 'dlo': 0.0625, 'nj': 417, 'ni': 609, 'jpos': 0}
+   pmer  min  99128.08 moy 102225.88 max 103706.97 nan 0.000
+   t2    min    263.50 moy    282.56 max    293.48 nan 0.000
+   u     min     -9.05 moy      2.38 max     14.35 nan 0.000
+   v     min    -14.78 moy      2.03 max     14.15 nan 0.000
+   cl    min      0.00 moy     51.88 max    100.00 nan 0.000
+   cm    min      0.00 moy     38.35 max    100.00 nan 0.000
+   ch    min      0.00 moy     36.32 max    100.00 nan 0.000
+   cape  min      0.00 moy      7.25 max    128.59 nan 0.000
+   tp    min      0.00 moy      0.28 max     13.99 nan 0.000
+   sn    min      0.00 moy      0.00 max      5.15 nan 0.000
+   raf   min      0.25 moy      8.98 max     29.44 nan 0.000
+   iso0  min     94.97 moy   2574.55 max   3994.98 nan 0.000
+   lpn   min     12.54 moy   1520.52 max   2863.47 nan 0.045
+   niv [1000, 925, 850, 700, 600, 500] {'t': ((6, 417, 609), 238.7854461669922, 295.255859375), 'z': ((6, 417, 609), -706.0901489257812, 57358.69921875), 'r': ((6, 417, 609), 1.2083425521850586, 100.00000762939453)}
+[icon] +24 h : 52/53 champs en 1 s
+== +24 h
+   grille {'la0': 60.0, 'lo0': -16.0, 'dla': 0.0625, 'dlo': 0.0625, 'nj': 417, 'ni': 609, 'jpos': 0}
+   pmer  min  98558.83 moy 101869.16 max 103415.16 nan 0.000
+   t2    min    267.55 moy    282.57 max    292.51 nan 0.000
+   u     min     -8.78 moy      2.86 max     14.36 nan 0.000
+   v     min    -12.58 moy      1.85 max     14.34 nan 0.000
+   cl    min      0.00 moy     46.40 max    100.00 nan 0.000
+   cm    min      0.00 moy     37.21 max    100.00 nan 0.000
+   ch    min      0.00 moy     41.39 max    100.00 nan 0.000
+   cape  min      0.00 moy      8.97 max    324.48 nan 0.000
+   tp    min      0.00 moy      2.80 max     41.47 nan 0.000
+   sn    min      0.00 moy      0.01 max     35.46 nan 0.000
+   raf   min      0.87 moy     11.34 max     34.44 nan 0.000
+   iso0  min    650.40 moy   2361.99 max   3989.33 nan 0.000
+   lpn   min    282.14 moy   1386.99 max   2653.55 nan 0.024
+   niv [1000, 925, 850, 700, 600, 500] {'t': ((6, 417, 609), 239.70074462890625, 293.5281066894531), 'z': ((6, 417, 609), -1169.0653076171875, 57208.2578125), 'r': ((6, 417, 609), 2.915544033050537, 100.00000762939453)}
+FINI 8 s
