@@ -1748,12 +1748,13 @@ const km7 = v => v < 50 ? 'sol' : (Math.round(v / 100) / 10).toFixed(1).replace(
 const Iso7 = ({ o, z }) => { const r = iso7(o, z);
   return html`<span title=${r.inc ? 'Iso 0 incertain : les modèles ne s’accordent pas' : r.v != null ? `Iso 0 : ${z07(r.v)}` : undefined}>${r.v == null ? '–' : km7(r.v)}</span>`; };
 // évolution d'une série sur le jour, en une ligne (pression) : « 1014 ↘ 989 », creux ou bosse au milieu « 1009 ↘ 1004 ↗ 1007 », sinon « 1009, stable ».
-// s : écart en dessous duquel on parle de stabilité ; f : écriture d'une valeur. Les valeurs de chaque créneau restent dans le détail (bulle).
-const evo7 = (v, s, f) => { v = v.filter(x => x != null); if (!v.length) return null; const a = v[0], b = v[v.length - 1], mn = Math.min(...v), mx = Math.max(...v), fl = x => x > 0 ? '↗' : '↘';
-  if (mn < Math.min(a, b) - s + .5) return `${f(a)} ↘ ${f(mn)} ↗ ${f(b)}`;
-  if (mx > Math.max(a, b) + s - .5) return `${f(a)} ↗ ${f(mx)} ↘ ${f(b)}`;
-  return Math.abs(b - a) < s ? `${f(Math.round((mn + mx) / 2))}, stable` : `${f(a)} ${fl(b - a)} ${f(b)}`; };
-const Pr7 = ({ L }) => { const t = evo7(L.map(o => o.pm == null ? null : Math.round(o.pm)), 3, String); return t && html`<p class="t7fs"><span class="t7fsl">Pression</span> ${t}${NB}hPa</p>`; };
+// Les valeurs de chaque créneau restent dans le détail (bulle).
+// s : écart en dessous duquel on parle de stabilité ; f : écriture d'une valeur ; u : unité.
+const evo7 = (v, s, f, u) => { v = v.filter(x => x != null); if (!v.length) return null; const a = v[0], b = v[v.length - 1], mn = Math.min(...v), mx = Math.max(...v), fl = x => x > 0 ? '↗' : '↘';
+  if (mn < Math.min(a, b) - s + .5) return `${f(a)} ↘ ${f(mn)} ↗ ${f(b)}${NB}${u}`;
+  if (mx > Math.max(a, b) + s - .5) return `${f(a)} ↗ ${f(mx)} ↘ ${f(b)}${NB}${u}`;
+  return Math.abs(b - a) < s ? `${f(Math.round((mn + mx) / 2))}${NB}${u}, stable` : `${f(a)} ${fl(b - a)} ${f(b)}${NB}${u}`; };
+const Pr7 = ({ L }) => { const t = evo7(L.map(o => o.pm == null ? null : Math.round(o.pm)), 3, String, 'hPa'); return t && html`<p class="t7fs"><span class="t7fsl">Pression</span> ${t}</p>`; };
 // iso 0 utile ce jour-là ? Masqué quand, sur tout le jour, il reste au moins ISO7M mètres au-dessus du lieu (altitude z, 0 si inconnue) : la neige tombe
 // en général 300 à 500 m sous l'iso 0 (jusqu'à 700-800 m sous une forte averse) et l'iso 0 peut baisser de quelques centaines de mètres entre deux
 // créneaux ; à 1 500 m au-dessus, ni neige ni gel ne concernent le lieu. Gardé dès qu'il descend, et en montagne (le lieu est plus haut, l'iso 0 plus près).
