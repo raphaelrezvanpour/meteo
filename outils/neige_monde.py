@@ -933,3 +933,258 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
     o['taille_vue'] = list(fr_taille(FR_W[0])); o['box'] = list(FR_BOX)
     log(f"neige fraîche : {len(J)} jours, max {[j['max'] for j in o['jours']]} cm, {poids / 1e3:.0f} Ko d'images, {time.time() - T0:.0f} s au total")
     return o
+
+
+# ====================================================================== soleil en montagne (page Montagne et ski, couche « Soleil »)
+# Heures de soleil de chaque jour J+1 … J+7 (jour de Paris), sur le relief de la carte des massifs (même cadrage et même relief que la neige fraîche).
+# Sources (données ouvertes, sans clé) : il n'y a pas de durée d'ensoleillement dans les données ouvertes ICON, on la tire du rayonnement solaire reçu au sol,
+# comme les prévisions des villes (collecte.py) :
+#   - J+1 : DWD ICON-D2 2,2 km (rayonnement direct ASWDIR_S + diffus ASWDIFD_S, moyennes depuis le début du run), ICON-EU 6,5 km hors de son domaine
+#     (Pyrénées, Corse), fondu sur 15 km au bord ;
+#   - J+2 … J+4 : DWD ICON-EU 6,5 km (mêmes champs, jusqu'à +120 h) : sa grille fine voit encore les vallées des grands massifs ;
+#   - J+5 … J+7 : ECMWF IFS 0,25° (rayonnement reçu ssrd, relief z), le meilleur modèle en moyenne à ces échéances, mais trop grossier pour bien voir une
+#     mer de nuages.
+#   Pour chaque tranche (1 h, puis 3 ou 6 h) : indice de ciel clair kc = rayonnement reçu / rayonnement par ciel clair (formule de Haurwitz, majorée de 6 % par km
+#   d'altitude), part au soleil = (kc - 0,5) / 0,4 bornée à [0, 1] (réglage vérifié pour IFS sur 150 stations, collecte.py), fois la part de la tranche
+#   où le soleil dépasse 4° de hauteur. La somme sur le jour donne les heures de soleil de chaque cellule du modèle, à l'altitude de la cellule.
+# Ramené au relief (MER DE NUAGES) : le relief sert de sonde verticale, comme pour les stations (montagne.py) : autour de chaque point de la carte, les cellules
+# du modèle à différentes altitudes donnent le soleil selon l'altitude (régression locale en x, y et altitude : 6 km et 150 m pour ICON-D2, 12 km et 200 m pour
+# ICON-EU, 30 km et 250 m pour IFS) ; chaque pixel (≈ 340 m) prend la valeur de son altitude. Une vallée sous le stratus reste grise et les sommets qui dépassent
+# sont au soleil ; l'altitude du sommet de la mer de nuages par massif est tirée du profil « soleil selon l'altitude » (mer_nuages ci-dessous).
+# Images : une carte complète par jour (relief ombré, couleur = part du jour au soleil, du gris au doré) : FR_so_J<k>.webp et FR_so_J<k>_zoom.webp.
+SOL_STOPS = [(0, '#4B5568'), (.2, '#737986'), (.4, '#A89E7E'), (.6, '#D8B85A'), (.8, '#F3C83F'), (1, '#FFE066')]   # part du jour au soleil → couleur (même échelle dans montagne.js, SOLS)
+SOL_ZK = np.arange(0, 4801, 200).astype('f4')   # altitudes des tables de la régression (m)
+SOL_MASSIFS = [('Alpes du Nord', 45.0, 46.45, 5.6, 7.2), ('Alpes du Sud', 43.75, 45.0, 5.6, 7.7), ('Pyrénées', 42.3, 43.25, -1.8, 3.2), ('Massif central', 44.6, 46.0, 2.2, 4.2),
+               ('Jura', 46.2, 47.4, 5.6, 7.0), ('Vosges', 47.7, 48.5, 6.6, 7.4), ('Corse', 41.3, 43.05, 8.5, 9.6)]   # (nom, sud, nord, ouest, est)
+SOL_TUILE = 24   # côté des tuiles de la régression, en pixels de l'image agrandie (≈ 8 km)
+
+def _ciel_clair(la, lo, z, t0, t1, pas_min=10):
+    """éclairement moyen par ciel clair (Haurwitz, majoré de 6 % par km d'altitude, W/m²) et part du temps où le soleil dépasse 4°, entre t0 et t1 (UTC)"""
+    la_r = np.radians(np.asarray(la, 'f8')); lo = np.asarray(lo, 'f8'); n = max(1, int(round((t1 - t0).total_seconds() / 60 / pas_min)))
+    G = np.zeros(la_r.shape); P = np.zeros(la_r.shape); s4 = math.sin(math.radians(4))
+    for i in range(n):
+        t = t0 + (t1 - t0) * ((i + .5) / n); j = t.timetuple().tm_yday; de = math.radians(-23.44 * math.cos(2 * math.pi * (j + 10) / 365))
+        cz = np.sin(la_r) * math.sin(de) + np.cos(la_r) * math.cos(de) * np.cos(np.radians((t.hour + t.minute / 60 + t.second / 3600 - 12) * 15 + lo))
+        G += np.where(cz > 0, 1098 * cz * np.exp(-.057 / np.maximum(cz, 1e-3)), 0); P += cz > s4
+    return (G / n * (1 + .06 * np.maximum(np.asarray(z, 'f8'), 0) / 1000)).astype('f4'), (P / n).astype('f4')
+
+def mer_nuages(z, f, n_min=40):
+    """sommet d'une mer de nuages d'après le profil d'un massif : z altitudes des pixels (m), f part du jour au soleil (0-1).
+    Mer de nuages si, sous une altitude Z, le soleil manque (part moyenne <= 0,35) et qu'au-dessus il domine (moyenne >= 0,65, aucune tranche de 100 m
+    sous 0,45), avec au moins 10 % du relief de chaque côté et 0,35 d'écart. Renvoie (Z arrondi à 100 m, part en bas, part en haut) ou None."""
+    ok = np.isfinite(f) & (z > 0); z, f = z[ok], f[ok]
+    if len(z) < 500: return None
+    q = (z // 100).astype(int); K = [k for k in np.unique(q) if (q == k).sum() >= n_min]
+    if len(K) < 4: return None
+    nb = np.array([(q == k).sum() for k in K], 'f8'); fb = np.array([f[q == k].mean() for k in K]); tot = nb.sum()
+    for i in range(1, len(K)):
+        b, h = slice(0, i), slice(i, None)
+        if nb[b].sum() < .1 * tot or nb[h].sum() < .1 * tot: continue
+        fbas, fhaut = (fb[b] * nb[b]).sum() / nb[b].sum(), (fb[h] * nb[h]).sum() / nb[h].sum()
+        if fbas <= .35 and fhaut >= .65 and fb[h].min() >= .45 and fhaut - fbas >= .35:
+            # sommet : là où le profil passe 0,5 entre la dernière tranche grise et la première ensoleillée
+            j = i; a0, a1 = fb[j - 1], fb[j]; Z = K[j - 1] * 100 + 50 + (K[j] - K[j - 1]) * 100 * (.5 - a0) / max(a1 - a0, 1e-3) if a0 < .5 <= a1 else K[j] * 100
+            return int(round(Z / 100) * 100), round(float(fbas), 2), round(float(fhaut), 2)
+    return None
+
+def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1, force=None):
+    """images des heures de soleil J+1 … J+7 (FR_so_*.webp) et leur description (jour.json → carte_fr.soleil), ou None.
+    stations : [{'id', 'la', 'lo', 'h', 'b'}] (stations3d.json) : heures de soleil en haut et en bas de chaque station, par jour.
+    diag : dict facultatif, rempli des profils « soleil selon l'altitude » de chaque massif ; debut : premier jour (1 = demain ; 0 = aujourd'hui, pour les essais) ;
+    force : {jour: [sources]} pour imposer un modèle (essais)."""
+    import re, zoneinfo
+    from urllib.parse import unquote
+    from concurrent.futures import ThreadPoolExecutor
+    from PIL import Image
+    from scipy.ndimage import map_coordinates, distance_transform_edt
+    from scipy.spatial import cKDTree
+    T0 = time.time(); R = _relief_fr(CACHE, log)
+    if R is None: log('soleil : relief indisponible'); return None
+    W, H = fr_taille(FR_W[1]); o_, s_, e_, n_ = FR_BOX
+    z = R[..., 1].astype('f4') * 20; terre = R[..., 2] > 0; sh = R[..., 0].astype('f4') / 128
+    # tuiles de la régression (centres), dans la même projection que l'image
+    Wt, Ht = int(math.ceil(W / SOL_TUILE)), int(math.ceil(H / SOL_TUILE))
+    tlo = o_ + ((np.arange(Wt) + .5) * SOL_TUILE) / W * (e_ - o_); tla = _iy(_my(n_) - ((np.arange(Ht) + .5) * SOL_TUILE) / H * (_my(n_) - _my(s_)))
+    LAt, LOt = np.meshgrid(tla, tlo, indexing='ij'); km_t = SOL_TUILE * (e_ - o_) / W * 111.32 * math.cos(math.radians(45))
+    PAR = zoneinfo.ZoneInfo('Europe/Paris'); now = dt.datetime.now(dt.timezone.utc).replace(minute=0, second=0, microsecond=0); d0 = now.astimezone(PAR).date()
+    JOURS = [d0 + dt.timedelta(days=k) for k in range(debut, debut + 7)]
+    bornes = lambda d: (dt.datetime.combine(d, dt.time(0), PAR).astimezone(dt.timezone.utc), dt.datetime.combine(d + dt.timedelta(days=1), dt.time(0), PAR).astimezone(dt.timezone.utc))
+    # ---- sources
+    def liste(u):
+        r = _get(u, log, 60, essais=2); return sorted(set(re.findall(r'href="([^"]+)"', r.text)) - {'../'}) if r is not None else []
+    def dwd(mod, hmin, nb_runs=6):
+        base = f'https://opendata.dwd.de/weather/nwp/v1/m/{mod}/p'
+        for run in liste(f'{base}/ASWDIR_S/r/')[::-1][:nb_runs]:
+            pas = {int(m.group(1)) for f in liste(f'{base}/ASWDIR_S/r/{run}s/') for m in [re.match(r'PT(\d{3})H00M\.grib2', f)] if m}
+            if pas and max(pas) >= hmin and f'PT{max(pas):03d}H00M.grib2' in liste(f'{base}/ASWDIFD_S/r/{run}s/'):
+                return dict(nom=mod, base=base, run=run, t=dt.datetime.fromisoformat(unquote(run).strip('/')).replace(tzinfo=dt.timezone.utc), pas=sorted(pas))
+        return None
+    def dwd_champ(S, p, h):
+        r = _get(f"{S['base']}/{p}/r/{S['run']}s/PT{h:03d}H00M.grib2", log, 120)
+        return None if r is None else _grib_msgs(r.content)[0]['v'].astype('f4')
+    def dwd_geo(S):
+        """cellules du modèle autour de la France : lat, lon, altitude (ICON-D2 : grille déjà lue par epaisseur(), sinon CLAT, CLON, HSURF)"""
+        g = _D2C.get('d2') if S['nom'] == 'icon-d2' else None
+        if g is not None: CLA, CLO, Z = g[1], g[2], g[4]
+        else:
+            with ThreadPoolExecutor(3) as ex: CLA, CLO, Z = ex.map(lambda p: dwd_champ(S, p, 0), ('CLAT', 'CLON', 'HSURF'))
+        if CLA is None or CLO is None or Z is None: return False
+        if np.nanmax(np.abs(CLA)) < 3.2: CLA, CLO = np.degrees(CLA), np.degrees(CLO)
+        S['m'] = np.where((CLA > s_ - 1.2) & (CLA < n_ + 1.2) & (CLO > o_ - 1.2) & (CLO < e_ + 1.2))[0]; S['la'], S['lo'], S['z'] = CLA[S['m']], CLO[S['m']], Z[S['m']].astype('f4'); return True
+    def ifs():
+        U = 'https://data.ecmwf.int/forecasts'
+        for k in range(0, 6):
+            d = now.replace(tzinfo=None) - dt.timedelta(hours=12 * k + 7); d = d.replace(hour=d.hour // 12 * 12)
+            u = lambda s, e, d=d: f'{U}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d}{d:%H}0000-{s}h-oper-fc.{e}'
+            if _get(u(240, 'index'), log, 60, essais=1) is not None:
+                return dict(nom='ifs', u=u, t=d.replace(tzinfo=dt.timezone.utc), pas=list(range(0, 145, 3)) + list(range(150, 241, 6)))
+        return None
+    IB = (slice(int((90 - 50.5) / .25), int((90 - 40.5) / .25) + 1), slice(int((180 - 4) / .25), int((180 + 12.5) / .25) + 1))
+    def ifs_champ(S, h, p):
+        r = _get(S['u'](h, 'index'), log, 60)
+        if r is None: return None
+        x = next((y for y in (json.loads(l) for l in r.text.splitlines() if l.strip()) if y.get('levtype') == 'sfc' and y.get('param') == p), None)
+        if x is None: return None
+        q = _get(S['u'](h, 'grib2'), log, 120, headers={'Range': f"bytes={x['_offset']}-{x['_offset'] + x['_length'] - 1}"})
+        if q is None: return None
+        k = _grib_msgs(q.content)[0]; v = k['v'].reshape(k['Nj'], k['Ni'])
+        if k['longitudeOfFirstGridPointInDegrees'] != -180 and k['longitudeOfFirstGridPointInDegrees'] < 1: v = np.roll(v, k['Ni'] // 2, 1)
+        return v[IB].astype('f4').ravel()
+    SRC = {}
+    for mod, hmin in (('icon-d2', 45), ('icon-eu', 100)):
+        try:
+            S = dwd(mod, hmin)
+            if S and dwd_geo(S): SRC[mod] = S
+        except Exception as e: log('soleil :', mod, 'échec', repr(e)[:150])
+    try:
+        S = ifs()
+        if S:
+            zz = ifs_champ(S, 0, 'z')
+            if zz is not None:
+                la_, lo_ = np.meshgrid(90 - np.arange(IB[0].start, IB[0].stop) * .25, -180 + np.arange(IB[1].start, IB[1].stop) * .25, indexing='ij')
+                S.update(la=la_.ravel().astype('f4'), lo=lo_.ravel().astype('f4'), z=(zz / 9.80665).astype('f4'), m=None); SRC['ifs'] = S
+    except Exception as e: log('soleil : IFS échec', repr(e)[:150])
+    if not SRC: log('soleil : aucun modèle'); return None
+    log('soleil : runs', [(k, f"{S['t']:%Y-%m-%dT%HZ}", len(S['la']), f"échéances {S['pas'][0]}…{S['pas'][-1]} ({len(S['pas'])})") for k, S in SRC.items()])
+    # ---- tranches de chaque jour pour une source : entre deux échéances disponibles, celles qui touchent la journée (soleil levé quelque part sur la carte) ;
+    # None si la source ne couvre pas toute la journée
+    coins = (np.array([s_, s_, n_, n_, (s_ + n_) / 2]), np.array([o_, e_, o_, e_, (o_ + e_) / 2])); CJ = {}
+    def journee(d):
+        if d not in CJ:
+            a, b = bornes(d); hs = [a + dt.timedelta(hours=i) for i in range(int(round((b - a).total_seconds() / 3600)))]
+            lev = [t for t in hs if float(_ciel_clair(*coins, 0, t, t + dt.timedelta(hours=1), 10)[0].max()) > 1]
+            CJ[d] = (lev[0], lev[-1] + dt.timedelta(hours=1))
+        return CJ[d]
+    def tranches(S, d):
+        a, b = journee(d); P_ = S['pas']; out = []
+        for h0, h1 in zip(P_[:-1], P_[1:]):
+            t0, t1 = S['t'] + dt.timedelta(hours=h0), S['t'] + dt.timedelta(hours=h1)
+            if t1 > a and t0 < b: out.append((h0, h1, t0, t1))
+        return out if out and out[0][2] <= a and out[-1][3] >= b else None
+    # ---- quel modèle pour quel jour
+    plan = {}
+    for k, d in enumerate(JOURS, 1):
+        L = []
+        for nom in (('icon-d2', 'icon-eu') if k == 1 else ('icon-eu',) if k <= 4 else ()) + ('ifs', 'icon-eu'):
+            if nom in SRC and nom not in L and tranches(SRC[nom], d): L.append(nom)
+        # J+1 : ICON-D2 et, hors de son domaine, ICON-EU (sinon IFS) ; les autres jours : la première source qui couvre
+        plan[k] = L[:2] if L[:1] == ['icon-d2'] else L[:1]
+        if force and k in force: plan[k] = [n for n in force[k] if n in SRC and tranches(SRC[n], d)]
+    log('soleil : plan', {k: v for k, v in plan.items()}, '; jours couverts', {n: [k for k, d in enumerate(JOURS, 1) if tranches(S, d)] for n, S in SRC.items()})
+    # ---- téléchargements (en parallèle) : énergie cumulée depuis le début du run à chaque échéance utile
+    besoin = {}
+    for k, L in plan.items():
+        for nom in L:
+            for h0, h1, *_ in tranches(SRC[nom], JOURS[k - 1]): besoin.setdefault(nom, set()).update({h0, h1})
+    EN = {}
+    def charge(cle):
+        nom, h = cle; S = SRC[nom]
+        try:
+            if h == 0: return cle, np.zeros(len(S['la']), 'f4')
+            if nom == 'ifs':
+                v = ifs_champ(S, h, 'ssrd'); return cle, (None if v is None else v / 3600)   # J/m² → Wh/m²
+            a, b = dwd_champ(S, 'ASWDIR_S', h), dwd_champ(S, 'ASWDIFD_S', h)
+            if a is None or b is None: return cle, None
+            return cle, ((a[S['m']] + b[S['m']]) * h).astype('f4')   # moyenne depuis le début (W/m²) × durée (h) = Wh/m²
+        except Exception as e: log('soleil :', nom, h, repr(e)[:120]); return cle, None
+    with ThreadPoolExecutor(12) as ex: EN.update(ex.map(charge, [(n, h) for n, hs in besoin.items() for h in sorted(hs)]))
+    log(f"soleil : {sum(v is not None for v in EN.values())}/{len(EN)} échéances lues ({time.time() - T0:.0f} s), " + ', '.join(f'{n} {len(hs)}' for n, hs in besoin.items()))
+    # ---- heures de soleil par cellule, puis régression vers les tuiles (table par altitude)
+    REG = {'icon-d2': (6., 150., 100), 'icon-eu': (12., 200., 60), 'ifs': (30., 250., 30)}
+    PT = _xyz(LAt.ravel(), LOt.ravel())
+    def heures(nom, d):
+        S = SRC[nom]; h_ = np.zeros(len(S['la']), 'f4')
+        for h0, h1, t0, t1 in tranches(S, d):
+            A, B = EN.get((nom, h0)), EN.get((nom, h1))
+            if A is None or B is None: return None
+            G = (B - A) / (h1 - h0); Gc, P = _ciel_clair(S['la'], S['lo'], S['z'], t0, t1)
+            h_ += np.where(Gc > 5, (h1 - h0) * P * np.clip((G / np.maximum(Gc, 1e-3) - .5) / .4, 0, 1), 0)
+        return h_
+    def table(nom, v):
+        S = SRC[nom]; Lh, sz, K = REG[nom]
+        if 'arbre' not in S: S['arbre'] = cKDTree(_xyz(S['la'], S['lo']))
+        out = np.empty((len(SOL_ZK), len(PT)), 'f4'); dist = np.empty(len(PT), 'f4')
+        for a in range(0, len(PT), 2500):
+            d_, ii = S['arbre'].query(PT[a:a + 2500], k=K); d_ = d_ * 6371; dist[a:a + 2500] = d_[:, 0]
+            vv = v[ii]; bon = np.isfinite(vv); vv = np.where(bon, vv, 0)   # cellules sans valeur (bord du domaine) : écartées
+            E = np.where(bon[:, None, :], (d_ / Lh)[:, None, :] ** 2 + ((S['z'][ii][:, None, :] - SOL_ZK[None, :, None]) / sz) ** 2, np.inf)
+            mn = E.min(2, keepdims=True); w = np.exp(-(E - np.where(np.isfinite(mn), mn, 0)))
+            with np.errstate(invalid='ignore', divide='ignore'): out[:, a:a + 2500] = ((w * vv[:, None, :]).sum(2) / w.sum(2)).T
+        return out.reshape(len(SOL_ZK), Ht, Wt), dist.reshape(Ht, Wt)
+    # pixels → coordonnées dans les tables (altitude, tuile)
+    yy, xx = np.mgrid[0:H, 0:W].astype('f4'); cz_ = np.clip(z / 200, 0, len(SOL_ZK) - 1); cy_ = (yy + .5) / SOL_TUILE - .5; cx_ = (xx + .5) / SOL_TUILE - .5; del yy, xx
+    def tuile_de(la, lo):
+        return (_my(n_) - _my(np.asarray(la))) / (_my(n_) - _my(s_)) * H / SOL_TUILE - .5, (np.asarray(lo) - o_) / (e_ - o_) * W / SOL_TUILE - .5
+    ST = [s for s in (stations or []) if s.get('la') is not None and o_ <= s['lo'] <= e_ and s_ <= s['la'] <= n_]
+    if ST: sy, sx = tuile_de([s['la'] for s in ST], [s['lo'] for s in ST])
+    o = dict(t0=f'{now:%Y-%m-%dT%HZ}', src=[], jours=[], paliers=[s[0] for s in SOL_STOPS], stations={s['id']: [] for s in ST}, fichiers=[])
+    NOMS = {'icon-d2': 'DWD ICON-D2 2,2 km', 'icon-eu': 'DWD ICON-EU 6,5 km', 'ifs': 'ECMWF IFS 0,25°'}
+    stops = np.array([s[0] for s in SOL_STOPS]); C_ = np.array([_hex(c) for _, c in SOL_STOPS], 'f4')
+    fond = np.empty((H, W, 3), 'f4'); fond[:] = _hex('#0F2342'); ombre = np.clip(.5 + .58 * sh, .4, 1.22)[..., None]
+    def sauve(img, nom, w, q):
+        im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGB')
+        if w != W: im = im.resize(fr_taille(w), Image.LANCZOS)
+        im.save(os.path.join(SORTIE, nom), 'WEBP', quality=q, method=6); o['fichiers'].append(nom); return os.path.getsize(os.path.join(SORTIE, nom))
+    poids = 0; utilises = set(); dur = dict(heures=0., tables=0., pixels=0., images=0.)
+    for k, d in enumerate(JOURS, 1):
+        L = plan.get(k) or []; T3 = None; t1_ = time.time()
+        HH = {nom: heures(nom, d) for nom in L}; L = [n for n in L if HH[n] is not None]; dur['heures'] += time.time() - t1_; t1_ = time.time()
+        if not L: log('soleil : jour', d, 'sans modèle'); break
+        T3, dist = table(L[0], HH[L[0]])
+        if len(L) == 2:   # ICON-D2 dans son domaine (cellule la plus proche à moins de 3 km), ICON-EU dehors, fondu sur 15 km
+            T3b, _ = table(L[1], HH[L[1]]); w = np.clip(distance_transform_edt(dist < 3) * km_t / 15, 0, 1).astype('f4')
+            T3 = np.where((w > 0) & np.isfinite(T3), np.nan_to_num(T3) * w + T3b * (1 - w), T3b)
+        dur['tables'] += time.time() - t1_; t1_ = time.time()
+        utilises.update(L)
+        # heures possibles (soleil au-dessus de 4°) de chaque tuile ce jour-là
+        a, b = bornes(d); _, Pj = _ciel_clair(LAt.ravel(), LOt.ravel(), 0, a, b, 10); poss = (Pj * (b - a).total_seconds() / 3600).reshape(Ht, Wt)
+        Hp = map_coordinates(T3, [cz_, cy_, cx_], order=1, mode='nearest'); Pp = map_coordinates(poss, [cy_, cx_], order=1, mode='nearest')
+        fr_ = np.clip(Hp / np.maximum(Pp, .5), 0, 1); dur['pixels'] += time.time() - t1_; t1_ = time.time()
+        if not np.isfinite(fr_[terre]).all(): log(f'soleil : {d} pixels sans valeur', int((~np.isfinite(fr_) & terre).sum()))
+        # massifs : mer de nuages, part moyenne au-dessus de 1 000 m
+        la_p = _iy(_my(n_) - (np.arange(0, H, 2) + .5) / H * (_my(n_) - _my(s_))); lo_p = o_ + (np.arange(0, W, 2) + .5) / W * (e_ - o_)
+        zs, fs, ts = z[::2, ::2], fr_[::2, ::2], terre[::2, ::2]; mers = []; mas = []
+        for nm, sud, nord, oue, est in SOL_MASSIFS:
+            m = ts & (la_p[:, None] >= sud) & (la_p[:, None] <= nord) & (lo_p[None, :] >= oue) & (lo_p[None, :] <= est)
+            r_ = mer_nuages(zs[m], fs[m])
+            if diag is not None: q_ = (zs[m] // 200).astype(int); diag.setdefault(d.isoformat(), {})[nm] = [(int(k * 200), round(float(np.nanmean(fs[m][q_ == k])), 2), int((q_ == k).sum())) for k in np.unique(q_)]
+            if r_: mers.append(dict(r=nm, z=r_[0], bas=r_[1], haut=r_[2]))
+            mh = m & (zs >= 1000)
+            if mh.sum() > 200: mas.append(dict(r=nm, h=round(float(np.mean(fs[mh] * Pp[::2, ::2][mh])), 1), p=round(float(np.mean(fs[mh])), 2)))
+        # stations : heures de soleil en haut et en bas
+        if ST:
+            for zk in ('h', 'b'):
+                zz = np.clip(np.array([s[zk] for s in ST], 'f4') / 200, 0, len(SOL_ZK) - 1); v = map_coordinates(T3, [zz, sy, sx], order=1, mode='nearest')
+                for s, x in zip(ST, v): (o['stations'][s['id']].append([round(float(x), 1)]) if zk == 'h' else o['stations'][s['id']][-1].append(round(float(x), 1)))
+        # image : relief ombré, couleur selon la part du jour au soleil
+        img = fond.copy(); col = np.stack([np.interp(np.nan_to_num(fr_, nan=.3), stops, C_[:, c]) for c in range(3)], -1).astype('f4')
+        col[~np.isfinite(fr_)] = _hex('#3A475F'); img[terre] = (col * ombre)[terre]; nom, nz_ = f'FR_so_J{k}.webp', f'FR_so_J{k}_zoom.webp'
+        pj = sauve(img, nom, FR_W[0], 74) + sauve(img, nz_, FR_W[1], 68); poids += pj; dur['images'] += time.time() - t1_
+        o['jours'].append(dict(jour=d.isoformat(), img=nom, zoom=nz_, src=[NOMS[x] for x in L], mer=mers, massifs=mas, poss=round(float(np.median(poss)), 1)))
+        log(f"soleil : {d} ({'+'.join(L)}) mer de nuages {[(x['r'], x['z']) for x in mers]} ; au-dessus de 1 000 m {[(x['r'], x['h']) for x in mas]} ; {pj / 1e3:.0f} Ko")
+    if not o['jours']: return None
+    for nom in ('icon-d2', 'icon-eu', 'ifs'):
+        if nom in utilises: S = SRC[nom]; o['src'].append(dict(nom=NOMS[nom], run=f"{S['t']:%Y-%m-%dT%HZ}"))
+    o['taille_vue'] = list(fr_taille(FR_W[0])); o['box'] = list(FR_BOX)
+    log(f"soleil : {len(o['jours'])} jours, {poids / 1e3:.0f} Ko d'images, {time.time() - T0:.0f} s au total ({', '.join(f'{k} {v:.0f} s' for k, v in dur.items())})")
+    return o

@@ -81,10 +81,24 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
                 "part": 0.037,             // part des terres de la carte avec au moins 1 cm
                 "src": ["DWD ICON-D2 2,2 km", "DWD ICON-EU 6,5 km"]}, …],
      "paliers": [1, 5, 10, 20, 30, 50, 80],   // cm : bas des classes de couleur (NF_STOPS)
+     "box": [-2.1, 41.3, 9.9, 49.0], "taille_vue": [1400, 1277]},
+   "soleil": {                             // heures de soleil prévues (couche « Soleil ») ; absent si le calcul a échoué (la page garde alors l'ancienne couche « Soleil demain »)
+     "t0": "2026-12-16T00Z",               // heure du calcul
+     "src": [{"nom": "DWD ICON-D2 2,2 km", "run": "2026-12-15T21Z"}, {"nom": "DWD ICON-EU 6,5 km", "run": "2026-12-15T18Z"}, {"nom": "ECMWF IFS 0,25°", "run": "2026-12-15T12Z"}],
+     "jours": [{"jour": "2026-12-17",      // jour de Paris ; 7 jours, J+1 … J+7
+                "img": "FR_so_J1.webp", "zoom": "FR_so_J1_zoom.webp",   // cartes complètes (pas de fond à poser dessous) : relief ombré, terres colorées selon la part
+                                                                       // du jour au soleil (SOL_STOPS, du gris au doré), mer #0F2342 ; mêmes cadrage et tailles que FR_ep*
+                "src": ["DWD ICON-D2 2,2 km", "DWD ICON-EU 6,5 km"],   // J+1 : ICON-D2 (ICON-EU hors de son domaine) ; J+2…J+4 : ICON-EU ; J+5…J+7 : IFS
+                "mer": [{"r": "Alpes du Nord", "z": 1700, "bas": 0.24, "haut": 0.78}],   // mer de nuages par massif : soleil au-dessus de z (m), part du jour
+                                                                                       // au soleil en dessous et au-dessus ; [] si aucune
+                "massifs": [{"r": "Alpes du Nord", "h": 4.8, "p": 0.62}, …],   // au-dessus de 1 000 m : heures de soleil et part du jour au soleil, en moyenne
+                "poss": 7.7}, …],          // heures possibles ce jour-là (soleil à plus de 4° de hauteur), au milieu de la carte
+     "stations": {"chamonix": [[6.6, 6.4], …], …},   // stations suivies (stations3d.json) : heures de soleil [en haut, en bas] du domaine, un couple par jour
+     "paliers": [0, 0.2, 0.4, 0.6, 0.8, 1],          // part du jour au soleil : points de la rampe de couleurs (SOL_STOPS)
      "box": [-2.1, 41.3, 9.9, 49.0], "taille_vue": [1400, 1277]}},
  "sources": "…"}
 ```
-`carte_fr` : estimations de modèles, jamais des mesures. `carte_fr.avenir` : neige TOMBÉE prévue (pas la hauteur au sol : ni tassement ni fonte), précipitations des modèles × part de neige à l'altitude du relief (limite pluie-neige des modèles, sigmoïde de 70 m) × rapport cm/mm selon la température (table CMM) ; méthode détaillée dans `neige_monde.py` (neige_fraiche). Relief : Terrain Tiles (Mapzen / AWS, zoom 9), calculé une fois et gardé dans `cache/relief_fr.png` (canal rouge : ombrage, vert : altitude / 20 m, bleu : terre).
+`carte_fr` : estimations de modèles, jamais des mesures. `carte_fr.avenir` : neige TOMBÉE prévue (pas la hauteur au sol : ni tassement ni fonte), précipitations des modèles × part de neige à l'altitude du relief (limite pluie-neige des modèles, sigmoïde de 70 m) × rapport cm/mm selon la température (table CMM) ; méthode détaillée dans `neige_monde.py` (neige_fraiche). `carte_fr.soleil` : heures de soleil tirées du rayonnement solaire prévu au sol (indice de ciel clair, même réglage que les prévisions des villes, collecte.py), ramenées au relief par une régression locale en position et en altitude sur les cellules des modèles (le relief sert de sonde verticale : mer de nuages) ; méthode détaillée dans `neige_monde.py` (soleil_montagne, mer_nuages). Relief : Terrain Tiles (Mapzen / AWS, zoom 9), calculé une fois et gardé dans `cache/relief_fr.png` (canal rouge : ombrage, vert : altitude / 20 m, bleu : terre).
 
 ## `montagnes.json` (lu par la seule page Enneigement ; `jour.json` reste léger car l'accueil le charge aussi)
 

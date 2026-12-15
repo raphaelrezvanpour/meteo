@@ -633,6 +633,17 @@ def main():
                     if JOUR['carte_fr'] is None: JOUR['carte_fr'] = dict(src=[], box=NF['box'], taille_vue=NF['taille_vue'])
                     JOUR['carte_fr']['avenir'] = NF
             except Exception as e: log('neige fraîche : échec', repr(e)[:200]); traceback.print_exc()
+            # heures de soleil J+1 … J+7 sur le relief, mer de nuages par massif, heures en haut et en bas des stations suivies (couche « Soleil ») : carte_fr.soleil ;
+            # facultative : si elle échoue, la page garde l'ancienne couche (icônes du ciel de demain)
+            try:
+                try: ST3 = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'stations3d.json')))
+                except Exception: ST3 = None
+                SO = NM.soleil_montagne(SORTIE, CACHE, log, ST3)
+                if SO:
+                    FICH += SO.pop('fichiers')
+                    if JOUR['carte_fr'] is None: JOUR['carte_fr'] = dict(src=[], box=SO['box'], taille_vue=SO['taille_vue'])
+                    JOUR['carte_fr']['soleil'] = SO
+            except Exception as e: log('soleil : échec', repr(e)[:200]); traceback.print_exc()
     JOUR['sources'] = ('Neige : NOAA/NSIDC IMS (Interactive Multisensor Snow and Ice Mapping System, G02156), carte quotidienne de l’hémisphère Nord à 24 km, '
                        'établie par des analystes à partir de satellites et de stations. Courbes et « d’habitude » (moyenne 1991-2020) : Rutgers University Global Snow Lab, '
                        'surface enneigée hebdomadaire de l’hémisphère Nord depuis 1966 (Groenland compris). Régions et bord habituel de la carte : même jour des années 1998 à ' + str(an - 1) + ' (IMS). Terres : global-land-mask.'
