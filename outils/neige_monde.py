@@ -987,10 +987,11 @@ def mer_nuages(z, f, n_min=40):
             return int(round(Z / 100) * 100), round(float(fbas), 2), round(float(fhaut), 2)
     return None
 
-def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1):
+def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1, force=None):
     """images des heures de soleil J+1 … J+7 (FR_so_*.webp) et leur description (jour.json → carte_fr.soleil), ou None.
     stations : [{'id', 'la', 'lo', 'h', 'b'}] (stations3d.json) : heures de soleil en haut et en bas de chaque station, par jour.
-    diag : dict facultatif, rempli des profils « soleil selon l'altitude » de chaque massif ; debut : premier jour (1 = demain ; 0 = aujourd'hui, pour les essais)."""
+    diag : dict facultatif, rempli des profils « soleil selon l'altitude » de chaque massif ; debut : premier jour (1 = demain ; 0 = aujourd'hui, pour les essais) ;
+    force : {jour: [sources]} pour imposer un modèle (essais)."""
     import re, zoneinfo
     from urllib.parse import unquote
     from concurrent.futures import ThreadPoolExecutor
@@ -1088,6 +1089,7 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1):
             if nom in SRC and nom not in L and tranches(SRC[nom], d): L.append(nom)
         # J+1 : ICON-D2 et, hors de son domaine, ICON-EU (sinon IFS) ; les autres jours : la première source qui couvre
         plan[k] = L[:2] if L[:1] == ['icon-d2'] else L[:1]
+        if force and k in force: plan[k] = [n for n in force[k] if n in SRC and tranches(SRC[n], d)]
     log('soleil : plan', {k: v for k, v in plan.items()}, '; jours couverts', {n: [k for k, d in enumerate(JOURS, 1) if tranches(S, d)] for n, S in SRC.items()})
     # ---- téléchargements (en parallèle) : énergie cumulée depuis le début du run à chaque échéance utile
     besoin = {}

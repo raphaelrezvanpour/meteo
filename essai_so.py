@@ -10,6 +10,16 @@ if o:
     json.dump(J, open('sortie/jour.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     json.dump(o, open('sortie/soleil.json', 'w'), ensure_ascii=False, indent=1)
     for s in ST[:43]: log(f"{s['n']:24s} haut {s['h']} bas {s['b']} :", ' '.join(f"{a:.1f}/{b:.1f}" for a, b in o['stations'].get(s['id'], [])))
+# comparaison : les mêmes jours avec IFS seul (réglage vérifié sur 150 stations dans collecte.py) et ICON-EU seul
+for nom, F in (('ifs', {k: ['ifs'] for k in range(1, 5)}), ('eu', {1: ['icon-eu']})):
+    os.makedirs(f'sortie/{nom}', exist_ok=True); oo = NM.soleil_montagne(f'sortie/{nom}', 'cache', log, ST, force=F)
+    for f in os.listdir(f'sortie/{nom}'): os.remove(os.path.join(f'sortie/{nom}', f))
+    if not oo or not o: continue
+    import numpy as np
+    for k in range(1, 5):
+        a = np.array([o['stations'][s['id']][k - 1] for s in ST if s['id'] in o['stations']]); b = np.array([oo['stations'][s['id']][k - 1] for s in ST if s['id'] in oo['stations']])
+        if len(a) != len(b) or k > len(oo['jours']): continue
+        log(f"COMPARAISON jour {k} {o['jours'][k-1]['src']} contre {nom} : haut moy. {a[:,0].mean():.1f} h contre {b[:,0].mean():.1f} h, écart moyen {np.abs(a[:,0]-b[:,0]).mean():.1f} h, corrélation {np.corrcoef(a[:,0], b[:,0])[0,1]:.2f} ; bas {a[:,1].mean():.1f} contre {b[:,1].mean():.1f}")
 # aujourd'hui (essai de la mer de nuages : ICON-D2 en voit une ce matin)
 os.makedirs('sortie/auj', exist_ok=True); D0 = {}
 o0 = NM.soleil_montagne('sortie/auj', 'cache', log, ST, diag=D0, debut=0)
