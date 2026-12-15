@@ -1517,6 +1517,26 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7tp i{position:absolute;left:-4.5px;top:-4.5px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px #fff}
 .t7tp b{position:absolute;left:0;bottom:7px;transform:translateX(-50%);font-size:13px;font-weight:800;color:#13224A;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
 .t7rs{position:absolute;left:0;right:0;bottom:3px;font-size:9.5px;font-weight:600;color:#7A8394;white-space:nowrap}
+/* fourchette autour de la courbe (écart entre modèles) ; lever et coucher du soleil : trait doré à l'heure exacte, heure en tout petit dans une bande en haut de la ligne */
+.t7bd{fill-opacity:.2}
+.t7ft.so{--t7ct:33px}.vd-b7 .t7ft.so{--t7ct:37px}
+.t7so{position:absolute;grid-column:1/-1;grid-row:1;inset:0;z-index:1;pointer-events:none}
+.t7sx{position:absolute;top:0;bottom:var(--t7cb);width:0}.t7sx::before{content:'';position:absolute;left:-.5px;top:12px;bottom:0;border-left:1px dashed rgba(214,150,40,.6)}
+.t7sx small{position:absolute;top:0;left:0;transform:translateX(-50%);display:inline-flex;align-items:center;gap:2px;font-size:9.5px;font-weight:700;line-height:11px;color:#9A6A12;white-space:nowrap}.t7sx svg{flex:none;color:#E2A23A}
+.t7sx.g small{left:-3px;transform:none}.t7sx.d small{left:3px;transform:translateX(-100%)}
+.vd-b7 .t7sx small{font-size:10.5px;line-height:13px}.vd-b7 .t7sx::before{top:14px}
+/* détail d'un créneau : une colonne transparente par créneau par-dessus la frise (le défilement de la page n'est pas gêné), bulle à côté */
+.t7fw{position:relative}
+.t7ov{position:absolute;inset:2px 5px 6px;z-index:4;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}.vd-b7 .t7ov{inset:4px 10px 8px}
+.t7ob{display:block;min-width:0;margin:0;padding:0;border:0;border-radius:8px;background:none;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.t7ob.on{box-shadow:inset 0 0 0 1.5px rgba(19,34,74,.3);background:rgba(19,34,74,.035)}.t7ob:focus-visible{outline:2px solid #3A86E4;outline-offset:-2px}
+@media (hover:hover){.t7ob:hover{background:rgba(19,34,74,.035)}}
+.t7bu{position:absolute;left:0;top:0;z-index:5;box-sizing:border-box;width:min(198px,calc(100% - 6px));padding:8px 10px 9px;border:1px solid #E2DDD3;border-radius:10px;background:#fff;box-shadow:0 6px 22px rgba(19,34,74,.16);font-size:12px;line-height:1.35;color:#13224A;text-align:left;pointer-events:none}
+.t7bu[hidden]{display:none}.t7bu.pin{pointer-events:auto}.t7bu:not(.pin) .t7bx{display:none}
+.t7bt{margin:0 22px 1px 0;font-size:12.5px;font-weight:800}.t7bc{display:flex;align-items:center;gap:5px;margin:0 0 6px;font-weight:600;color:#3E4B5A}
+.t7bu dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 8px;margin:0}.t7bu dt{padding-top:1px;font-size:10.5px;color:#7A8394}.t7bu dd{margin:0}.t7bu small{font-size:10.5px;color:#5D6578}
+.t7bx{position:absolute;top:3px;right:3px;width:30px;height:30px;padding:0;border:0;border-radius:7px;background:none;font:inherit;font-size:19px;line-height:1;color:#5D6578;cursor:pointer}.t7bx:hover{background:#F3F0EA}.t7bx:focus-visible{outline:2px solid #3A86E4}
+.vd-b7 .t7bu{width:218px;font-size:12.5px}
 /* pluie et neige : barres posées sur une ligne de base, chiffre au-dessus, risque en % dessous quand il est incertain */
 .t7fp{height:50px}.t7fp.pc{height:62px}
 .t7fp::after{content:'';position:absolute;left:0;right:0;bottom:0;z-index:1;border-top:1px solid #E6E2DA;pointer-events:none}.t7fp.pc::after{bottom:13px}.t7fp.sec::after,.t7fp.pq::after{display:none}
