@@ -1,5 +1,5 @@
 name: Essai ensembles (jetable)
-on: { push: { branches: [essai-ens], paths: ['d.py', '.github/workflows/d.yml'] } }
+on: { push: { branches: [essai-ens], paths: ["d.py", "ens.py", ".github/workflows/d.yml"] } }
 permissions: { contents: write }
 jobs:
   d:
