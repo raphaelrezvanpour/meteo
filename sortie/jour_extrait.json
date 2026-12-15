@@ -1,0 +1,156 @@
+{
+ "maj": "2026-12-15T22:35Z",
+ "carte_fr": {
+  "src": [
+   {
+    "nom": "DWD ICON-D2 2,2 km",
+    "run": "2026-12-15T21:00"
+   },
+   {
+    "nom": "DWD ICON-EU 6,5 km",
+    "run": "2026-12-15T18:00",
+    "ou": "Pyrénées, Corse et bords de la carte"
+   }
+  ],
+  "box": [
+   -2.1,
+   41.3,
+   9.9,
+   49.0
+  ],
+  "taille": [
+   2800,
+   2553
+  ],
+  "sans_donnee": 0.0,
+  "carte": "FR_ep.webp",
+  "carte_zoom": "FR_ep_zoom.webp",
+  "taille_vue": [
+   1400,
+   1277
+  ],
+  "avenir": {
+   "t0": "2026-12-15T22Z",
+   "src": [
+    {
+     "nom": "DWD ICON-D2 2,2 km",
+     "run": "2026-12-15T21Z",
+     "jusqua": "2026-12-17T21Z"
+    },
+    {
+     "nom": "DWD ICON-EU 6,5 km",
+     "run": "2026-12-15T18Z",
+     "jusqua": "2026-12-20T18Z"
+    },
+    {
+     "nom": "ECMWF IFS 0,25°",
+     "run": "2026-12-15T12Z",
+     "jusqua": "2026-12-22T23Z"
+    }
+   ],
+   "fond": "FR_nf_fond.webp",
+   "fond_zoom": "FR_nf_fond_zoom.webp",
+   "jours": [
+    {
+     "jour": "2026-12-16",
+     "img": "FR_nf_J1.webp",
+     "zoom": "FR_nf_J1_zoom.webp",
+     "max": 0,
+     "part": 0.0,
+     "src": [
+      "DWD ICON-D2 2,2 km",
+      "DWD ICON-EU 6,5 km"
+     ]
+    },
+    {
+     "jour": "2026-12-17",
+     "img": "FR_nf_J2.webp",
+     "zoom": "FR_nf_J2_zoom.webp",
+     "max": 18,
+     "part": 0.037,
+     "src": [
+      "DWD ICON-D2 2,2 km",
+      "DWD ICON-EU 6,5 km"
+     ]
+    },
+    {
+     "jour": "2026-12-18",
+     "img": "FR_nf_J3.webp",
+     "zoom": "FR_nf_J3_zoom.webp",
+     "max": 70,
+     "part": 0.06,
+     "src": [
+      "DWD ICON-D2 2,2 km",
+      "DWD ICON-EU 6,5 km"
+     ]
+    },
+    {
+     "jour": "2026-12-19",
+     "img": "FR_nf_J4.webp",
+     "zoom": "FR_nf_J4_zoom.webp",
+     "max": 122,
+     "part": 0.067,
+     "src": [
+      "DWD ICON-D2 2,2 km",
+      "DWD ICON-EU 6,5 km"
+     ]
+    },
+    {
+     "jour": "2026-12-20",
+     "img": "FR_nf_J5.webp",
+     "zoom": "FR_nf_J5_zoom.webp",
+     "max": 206,
+     "part": 0.109,
+     "src": [
+      "DWD ICON-D2 2,2 km",
+      "DWD ICON-EU 6,5 km",
+      "ECMWF IFS 0,25°"
+     ]
+    },
+    {
+     "jour": "2026-12-21",
+     "img": "FR_nf_J6.webp",
+     "zoom": "FR_nf_J6_zoom.webp",
+     "max": 207,
+     "part": 0.124,
+     "src": [
+      "DWD ICON-D2 2,2 km",
+      "DWD ICON-EU 6,5 km",
+      "ECMWF IFS 0,25°"
+     ]
+    },
+    {
+     "jour": "2026-12-22",
+     "img": "FR_nf_J7.webp",
+     "zoom": "FR_nf_J7_zoom.webp",
+     "max": 208,
+     "part": 0.18,
+     "src": [
+      "DWD ICON-D2 2,2 km",
+      "DWD ICON-EU 6,5 km",
+      "ECMWF IFS 0,25°"
+     ]
+    }
+   ],
+   "paliers": [
+    1,
+    5,
+    10,
+    20,
+    30,
+    50,
+    80
+   ],
+   "taille_vue": [
+    1400,
+    1277
+   ],
+   "box": [
+    -2.1,
+    41.3,
+    9.9,
+    49.0
+   ]
+  }
+ }
+}
