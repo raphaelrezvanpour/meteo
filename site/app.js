@@ -1988,7 +1988,200 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
       ${T.length > 0 && html`<p class="t7tc"><b>${lT}${NB}:</b> simple tendance (modèle américain GFS et son ensemble), sans le détail des heures ni le vent.</p><${TendJ} T=${T}/>`}</div></div>
     <button type="button" class=${'t7plus' + (ouv ? ' ouv' : '')} ref=${bRef} aria-expanded=${ouv} aria-controls=${id} onClick=${bascule}>${ouv ? 'Replier sur 3 jours' : 'Voir les 10 prochains jours'}${CHV}</button>
     ${LEG7}</section>`; }
-const Sept7 = Tab7J;
+
+/* ---------- les prochains jours par moments : matin, après-midi, soir, nuit (pistes 4a et 4b) ----------
+   Un moment = 6 h : matin 7–13 h, après-midi 13–19 h, soir 19–1 h, nuit 1–7 h (la nuit qui SUIT le jour : « cette nuit », « la nuit de vendredi à samedi »).
+   Ces bornes tombent pile sur les pas du mélange de modèles (1 h, 7 h, 13 h, 19 h) : un moment = deux créneaux de 3 h, ou un seul créneau de 6 h ;
+   rien n'est réparti ni inventé. Créneaux : ceux de la frise (pasN, grp7) ; aujourd'hui et les jours encore couverts heure par heure : AROME, par 3 h. */
+const MO4 = [['Matin', 'matin', `7–13${NB}h`], ['Après-midi', 'après-midi', `13–19${NB}h`], ['Soir', 'soir', `19${NB}h–1${NB}h`], ['Nuit', 'nuit', `1–7${NB}h`]];
+const mo4k = h => h >= 19 ? 2 : h >= 13 ? 1 : h >= 7 ? 0 : 3;
+// un jour heure par heure (indices hs de la série AROME), au format des jours de la frise (comme jourS)
+const gH4 = (S, hs) => { const z = a => a ? hs.map(k => a[k]) : null;
+  return { hr: hs.map(HN), a: z(S.a), t: z(S.t), f: z(S.f), r: z(S.r), n: z(S.n), w: z(S.w), g: z(S.g), h: z(S.h), i: z(S.i), c: z(S.c), vg: z(S.vg), tp: z(S.tt), cl: z(S.cl),
+    cm: hs.map(k => (S.n[k] || 0) * CMM(S.tt[k])), pq: z(S.pq), pp: z(S.pp), pm: z(S.pm), z0: z(S.z0), ts: hs.map(ms) }; };
+const isoJ4 = t => Date.parse(isoP(t) + 'T12:00:00Z');
+// tous les jours, d'aujourd'hui au 10e : { p, d (jour de la liste ou null), i (rang dans la liste des 7 + 3 jours, -1 sinon), L (créneaux), nu (jour/nuit), au (aujourd'hui), de (demain) }
+function jours4(S, c, zl) {
+  const pn = paris(Date.now()), pd = paris(Date.now() + 864e5), W7 = S.week.slice(0, 7), A = apres7(S), JX = A.filter(o => o.j).map(o => o.j), D8 = [...W7, ...JX], T = A.filter(o => !o.j && o.t).map(o => o.t);
+  const mo = mont7(c, zl), j0 = isoJ4(ms(0)), out = [], t0 = Date.now();
+  const nuI = t => nuit7(c, Math.round((isoJ4(t) - j0) / 864e5) - 1);
+  // créneaux d'un jour : heures de début, de fin (ms) ; limite pluie-neige (montagne) ; fourchette entre modèles (comme Tab7J)
+  const prep = (L, g, d) => { const f = d && d.f4, a = L.length ? Math.min(...L.map(o => o.t)) : 0, b = L.length ? Math.max(...L.map(o => o.t)) : 0;
+    L.forEach(o => { const ks = ks7(g, o); o.t0 = g.ts && ks.length ? g.ts[ks[0]] : null; o.t1 = o.t0 == null ? null : o.t0 + o.st * 36e5;
+      if (mo && d) o.ln = lim7(c, S, d, o, zl);
+      if (f && d && (d.fx || d.fn)) { const q = b > a ? (o.t - a) / (b - a) : .5; o.bd = [o.t + f[2] + q * (f[0] - f[2]), o.t + f[3] + q * (f[1] - f[3])]; } }); return L; };
+  // jours avant le premier jour de la liste : heure par heure (aujourd'hui, demain s'il n'y est pas encore), par créneaux de 3 h
+  const vus = new Set(D8.map(d => d.p.k)), hj = [];
+  for (let k = 0; k < N; k++) { const p = P(k); if (vus.has(p.k)) break; let o = hj.find(x => x.p.k === p.k); if (!o) hj.push(o = { p, hs: [] }); o.hs.push(k); }
+  if (!hj.length || hj[0].p.k !== pn.k) { if (!vus.has(pn.k)) hj.unshift({ p: pn, hs: [], t: t0 }); }
+  hj.forEach(o => { const g = gH4(S, o.hs), L = [];
+    for (let h = 1; h < 24; h += 3) { const ks = g.hr.map((x, k) => x >= h && x < h + 3 ? k : -1).filter(k => k >= 0); if (ks.length) L.push(grp7(g, ks, h, 3)); }
+    const dd = { p: o.p, v: g }; prep(L, g, dd); out.push({ p: o.p, d: null, i: -1, L, g, ts: o.hs.length ? ms(o.hs[0]) : o.t }); });
+  D8.forEach((d, i) => { const L = pasN(d, i < P37 ? 3 : 6); prep(L, d.v, d); out.push({ p: d.p, d, i, L, g: d.v, ts: d.v.ts && d.v.ts[0] }); });
+  out.forEach((r, j) => { r.au = r.p.k === pn.k; r.de = r.p.k === pd.k; r.nu = nuI(r.ts || t0); r.loin = r.i >= 7;
+    r.M = [0, 1, 2, 3].map(k => { const L = k < 3 ? r.L.filter(o => mo4k(o.h) === k) : (out[j + 1] ? out[j + 1].L.filter(o => mo4k(o.h) === 3) : []), nu = k < 3 ? r.nu : (out[j + 1] || r).nu;
+      return mom4(L, k, nu, t0); }); });
+  return { J: out.filter(r => r.M.some(m => m && !m.pa)), T, mo }; }
+// résumé d'un moment : créneaux L ; k : 0 matin … 3 nuit ; nu : lever et coucher du soleil (heures) ; t0 : maintenant
+function mom4(L, k, nu, t0) { if (!L.length) return null;
+  const R = sum(L.map(o => o.R)), sn = L.filter(o => o.ne), cm = sum(sn.map(o => o.cm || 0)), Rn = sum(sn.map(o => o.R)), ne = R >= .2 && Rn >= R - Rn, vg = L.some(o => o.vg && o.R >= .2) && !ne;
+  const ts = L.map(o => o.t), t = k === 3 ? Math.min(...ts) : Math.max(...ts), fs = L.filter(o => o.f != null && o.t - o.f >= 3).map(o => o.f);
+  const rep = R >= .3 ? L.reduce((a, o) => o.R > a.R ? o : a) : L[k === 0 ? L.length - 1 : 0], nt = k === 3 || rep.h < nu[0] || rep.h >= nu[1];
+  const rqs = L.map(o => o.rq).filter(x => x != null), lns = L.map(o => o.ln).filter(x => x != null), z0s = L.map(o => o.z0).filter(x => x != null), bds = L.map(o => o.bd).filter(Boolean);
+  const pa = L.every(o => o.t1 != null && o.t1 <= t0), ec = !pa && L.some(o => o.t0 != null && o.t0 <= t0);
+  return { L, k, R, ne, cm, vg, t, f: fs.length ? Math.min(...fs) : null, im: JN7(rep.im, nt), gu: Math.max(...L.map(o => o.gu)), w: Math.round(moy(L.map(o => o.w))), a: rep.a ?? (L.find(o => o.a != null) || {}).a ?? null,
+    rq: rqs.length ? Math.max(...rqs) : null, ln: lns.length ? Math.min(...lns) : null, z0: z0s.length ? Math.min(...z0s) : null, pm: L[0].pm,
+    bd: bds.length ? [Math.min(...bds.map(b => b[0])), Math.max(...bds.map(b => b[1]))] : null, pa, ec }; }
+// quantité tombée : neige en cm, sinon mm ; « 0,4 mm », « 6 mm »
+const q4 = m => m.ne ? cu(m.cm) + NB + 'cm' : (m.R < 1 ? fr(r1(Math.max(.2, m.R))) : Math.round(m.R)) + NB + 'mm';
+const pl4 = m => m && m.R >= .2;
+// teinte de la case selon ce qui tombe : plus il tombe, plus c'est soutenu ; d'un cran plus pâle quand c'est peu probable (moins de 50 %)
+const LAV4 = { p: ['#EDF4FD', '#DCEAFC', '#C3DBF9', '#A3C7F5'], n: ['#F1EDFF', '#E4DBFF', '#D2C4FF', '#BBA6FA'], v: ['#FBE8F1', '#F7D3E4', '#F1B9D3', '#E99CC0'] };
+const lav4 = m => { if (!pl4(m)) return null; let n = m.R < 1 ? 0 : m.R < 4 ? 1 : m.R < 10 ? 2 : 3; if (m.rq != null && m.rq < 50) n = Math.max(0, n - 1); return LAV4[m.vg ? 'v' : m.ne ? 'n' : 'p'][n]; };
+const fl4 = a => html`<svg class="fl4" width="12" height="12" viewBox="0 0 14 14" aria-hidden="true" style=${`transform:rotate(${a + 180}deg)`}><path d="M7 1.5l4 10-4-2.4-4 2.4z" fill="currentColor"/></svg>`;
+const ven4 = m => m.w < 2 ? 'vent presque nul' : `vent ${m.a != null ? DE7[Math.round(m.a / 45) % 8] + ' ' : ''}${m.w}${NB}km/h, rafales ${m.gu}`;
+// quand : « ce soir », « demain matin », « vendredi après-midi », « cette nuit », « la nuit de vendredi à samedi »
+const qd4 = (J, j, k) => { const r = J[j], n = J[j + 1], jd = x => `${x.p.j} ${x.p.d}`;
+  if (k === 3) return r.au ? 'cette nuit' : `la nuit de ${r.de ? r.p.j : jd(r)} à ${n ? n.p.j : paris(Date.parse(isoP(r.ts || Date.now()) + 'T12:00:00Z') + 864e5).j}`;
+  return r.au ? ['ce matin', 'cet après-midi', 'ce soir'][k] : (r.de ? 'demain' : jd(r)) + ' ' + (k === 0 ? 'au matin' : MO4[k][1]); };
+const jn4 = r => r.au ? 'Aujourd’hui' : r.de ? 'Demain' : MAJ(r.p.j);
+// en bref : prochaine pluie, gel, week-end, neige en montagne ; chaque réponse renvoie à sa case [rang du jour, moment]
+function bref4(J, T, mo) { const out = [], tous = [];
+  J.forEach((r, j) => r.M.forEach((m, k) => m && !m.pa && tous.push([j, k, m])));
+  const pq = tous.find(([, , m]) => m.R >= .5);
+  const pg = tous.find(([, , m]) => m.R >= .2), gt = pg && pq && pg[2] !== pq[2] ? pg : null;
+  if (pq) { const [j, k, m] = pq, r = J[j], d = r.d, tot = d && (m.ne ? d.fsn : d.frn); out.push({ c: [j, k], l: m.ne ? 'Neige' : m.vg ? 'Verglas' : 'Pluie',
+    x: html`${gt ? html`Quelques ${gt[2].ne ? 'flocons' : 'gouttes'} ${qd4(J, gt[0], gt[1])}, puis ${qd4(J, j, k)}` : MAJ(qd4(J, j, k))}, <b class=${m.ne ? 'qn' : 'qp'}>${q4(m)}</b>${tot ? html`<span class="mu"> · ${txQ(tot, m.ne ? 'cm' : 'mm')} sur la journée</span>` : ''}` }); }
+  else out.push({ c: null, l: 'Pluie', x: T.some(t => t.R >= 3) ? 'Rien de prévu avant le 10e jour' : 'Pas de pluie prévue sur 10 jours' });
+  const fr0 = tous.filter(([, k]) => k === 3 || k === 0), gl = fr0.find(([, , m]) => Math.round(Math.min(...m.L.map(o => o.t))) <= 0);
+  if (gl) { const [j, k, m] = gl, v = Math.round(Math.min(...m.L.map(o => o.t))); out.push({ c: [j, k], l: 'Gel', x: html`${MAJ(qd4(J, j, k))}${J[j].loin ? ' (moins sûr)' : ''}, <b class="fr4">${fr(v)}°</b>${m.f != null && m.f < v ? html`<span class="mu"> · ressenti ${fr(m.f)}°</span>` : ''}` }); }
+  else if (fr0.length) { const [j, k, m] = fr0.reduce((a, b) => b[2].t < a[2].t ? b : a); out.push({ c: [j, k], l: 'Gel', x: html`Pas de gel prévu<span class="mu"> · au plus froid ${fr(m.t)}°, ${qd4(J, j, k)}</span>` }); }
+  const js = J.findIndex(r => r.p.j === 'samedi'), jd = J.findIndex(r => r.p.j === 'dimanche'), we = [js, jd].filter(j => j >= 0).sort((a, b) => a - b);
+  if (we.length) { const R = we.map(j => J[j]), ce = R.some(r => r.au), ts = R.flatMap(r => r.L.map(o => o.t)), ph = r => r.d ? r.d.x.toLowerCase().replace(/’/g, '’') : phr4(r).toLowerCase();
+    out.push({ c: [we[0], 1], l: ce ? 'Ce week-end' : 'Le week-end', x: html`${R.map((r, i) => html`${i ? ', ' : ''}<b>${r.p.j}</b> ${ph(r)}`)}<span class="mu"> · ${fr(Math.min(...ts))} à ${fr(Math.max(...ts))}°</span>` }); }
+  if (mo) { const ln = tous.find(([, , m]) => m.ln != null), ns = tous.find(([, , m]) => m.ne);
+    const p = ln && (!ns || ln[0] * 4 + ln[1] <= ns[0] * 4 + ns[1]) ? ln : null;
+    if (p) { const [j, k, m] = p; out.push({ c: [j, k], l: 'Montagne', x: html`<b class="qn">Neige dès ${NBm(m.ln)}${NB}m</b> ${qd4(J, j, k)}${m.z0 != null ? html`<span class="mu"> · iso 0 ${z07(m.z0)}</span>` : ''}` }); }
+    else if (ns) { const [j, k, m] = ns; out.push({ c: [j, k], l: 'Montagne', x: html`<b class="qn">Neige jusqu’ici</b> ${qd4(J, j, k)}, ${q4(m)}` }); }
+    else { const z = tous.filter(([j]) => j < 4).filter(([, , m]) => m.z0 != null); if (z.length) { const [j, k, m] = z.reduce((a, b) => b[2].z0 < a[2].z0 ? b : a); out.push({ c: [j, k], l: 'Montagne', x: html`Pas de neige prévue<span class="mu"> · iso 0 au plus bas ${z07(m.z0)}, ${qd4(J, j, k)}</span>` }); } } }
+  return out; }
+// phrase d'un jour heure par heure (aujourd'hui, demain) : le ciel de l'après-midi, la pluie si elle compte
+const phr4 = r => { const M = r.M.slice(0, 3).filter(m => m && !m.pa), R = sum(M.map(m => m.R)); if (!M.length) return 'La nuit';
+  const pm = M.find(m => m.k === 1) || M[0]; return R >= 1 ? (M.some(m => m.ne) ? 'Neige' : 'Pluie') + ' ' + (M.filter(m => m.R >= .5).map(m => MO4[m.k][1]).join(' et ') || '') : (CIEL[pm.im] || 'Sec'); };
+// à revoir : les jours encore incertains (2e au 7e jour), et quand revenir (la prévision se resserre en général à deux jours)
+function revoir4(J) { const I = J.filter(r => r.d && r.i >= 1 && r.i < 7 && r.d.conf); if (!I.length) return null;
+  const r = I[0], d = r.d, tq = Date.parse(isoP(r.ts) + 'T12:00:00Z') - 2 * 864e5, pq = paris(tq), pn = paris(Date.now()), pd = paris(Date.now() + 864e5);
+  const quand = tq <= Date.now() ? 'dès demain' : pq.k === pd.k ? 'demain' : pq.k === pn.k ? 'dès demain' : pq.j;
+  const nm = I.slice(0, 2).map(x => x.p.j), fq = d.frn ? ` (${txQ(d.frn, 'mm')} de pluie selon les modèles)` : d.fx ? ` (maxi de ${fr(d.fx[0])} à ${fr(d.fx[1])}° selon les modèles)` : '';
+  return { r, t: `${MAJ(nm.join(' et '))} ${nm.length > 1 ? 'sont' : 'est'} encore incertain${nm.length > 1 ? 's' : ''}${fq}. En général, la prévision se resserre deux jours avant : reviens voir ${quand}.` }; }
+// détail d'un créneau (3 ou 6 h) : heure, ciel, température (ressenti, fourchette), pluie (probabilité), vent
+const Cr4 = ({ o, nu, z, mo }) => { const nt = o.h < nu[0] || o.h >= nu[1], n = JN7(o.im, nt), y = o.R >= .2, q = o.rq != null ? Math.round(o.rq / 10) * 10 : null, f = (o.h + o.st) % 24, r = iso7(o, z);
+  return html`<div class="cr4"><p class="cr4h"><b>${hh7(o.h)}</b><span class="mu"> – ${hh7(f)}</span></p><p class="cr4c"><${Ic} n=${n} s=${30} a=""/><span>${CIEL[n] || ''}</span></p>
+    <p class="cr4t"><b>${fr(o.t)}°</b>${o.f != null && o.t - o.f >= 3 ? html` <span class="mu">ressenti ${fr(o.f)}°</span>` : ''}${o.bd && o.bd[1] - o.bd[0] >= 3 ? html`<br/><small class="mu">entre ${fr(Math.round(o.bd[0]))} et ${fr(Math.round(o.bd[1]))}° selon les modèles</small>` : ''}</p>
+    <p>${y ? html`<b style=${`color:${PLF(o)[1]}`}>${o.vg ? 'Pluie verglaçante ' : o.ne ? 'Neige ' : 'Pluie '}${mm7(o)}</b>${q != null && q < 100 ? html`<span class="mu"> · ${q}${NB}%</span>` : ''}` : html`<span class="mu">Sec${q != null && q >= 20 && q <= 80 ? html` · risque ${q}${NB}%` : ''}</span>`}</p>
+    ${o.ln != null && html`<p class="qn">Neige dès ${NBm(o.ln)}${NB}m</p>`}
+    <p class=${o.gu >= 70 ? 'g2' : o.gu >= 50 ? 'g1' : ''}>${o.w < 2 ? 'Vent presque nul' : html`${o.a != null && fl4(o.a)}<span class="vh">${o.a != null ? 'vent ' + DE7[Math.round(o.a / 45) % 8] + ', ' : ''}</span>${o.w}${NB}km/h`}<span class=${o.gu >= 50 ? 'raf4 on' : 'raf4'}> · rafales ${o.gu}</span></p>
+    <p class="mu">${(mo || (r.v != null && r.v < (z || 0) + ISO7M)) && (r.v != null || r.inc) ? html`Iso 0 ${r.v != null ? z07(r.v) : 'incertain'} · ` : ''}${o.pm != null ? `Pression ${Math.round(o.pm)}${NB}hPa` : ''}</p></div>`; };
+// altitude du lieu (comme Tab7J)
+const useZ4 = c => { const [, maj] = useState(0); useEffect(() => { if (!CI && !(c.com && c.com.z != null)) indexC().then(() => maj(x => x + 1)).catch(() => {}); }, [c]);
+  return c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z ?? null : null; };
+const Tete4 = ({ gr, vue, nom }) => html`<div class="t7tete"><h2>Les prochains jours</h2><button type="button" class=${'t7gb' + (gr ? ' on' : '')} onClick=${vue} aria-label=${gr ? 'Revenir à la vue ' + nom.toLowerCase() : 'Voir en graphique'} title=${gr ? 'Revenir à la vue ' + nom.toLowerCase() : 'Voir en graphique'}>${gr ? G10T : G10I}<span>${gr ? nom : 'Graphique'}</span></button></div>`;
+
+/* ---------- piste 4b : « un jour à la fois » ----------
+   En haut, la semaine en pastilles (ciel, maxi, mini, ce qui tombe ; le week-end regroupé ; au-delà d'une semaine, bord pointillé). En dessous, UN jour,
+   en grand : sa phrase, ses quatre moments (matin, après-midi, soir, nuit) en tuiles, chacune avec ses créneaux de 3 h ; puis iso 0 et limite
+   pluie-neige, pression, fourchette entre modèles, et quand revenir voir si le jour est encore incertain. On passe d'un jour à l'autre en glissant
+   le doigt sur le jour, en touchant une pastille, ou au clavier (flèches dans les pastilles). */
+const FIA4 = d => d.conf === 'Incertain' ? ['#B8461A', 'incertain'] : d.conf ? ['#9A6400', 'moyen'] : ['#1E8A50', 'fiable'];
+const CAL4 = html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 14.5l2 2 4-4"/></svg>`;
+const CHG4 = html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>`;
+const CHD4 = html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
+// quand revenir voir un jour encore incertain : deux jours avant, la prévision se resserre en général
+const rdv4 = r => { const tq = Date.parse(isoP(r.ts) + 'T12:00:00Z') - 2 * 864e5, pq = paris(tq), pd = paris(Date.now() + 864e5);
+  return tq <= Date.now() + 864e5 * .5 ? 'demain' : pq.k === pd.k ? 'demain' : pq.j; };
+const seuleN4 = r => r.au && r.M.filter(m => m && !m.pa).every(m => m.k === 3);
+const nomJ4 = r => seuleN4(r) ? 'Cette nuit' : r.au ? 'Aujourd’hui' : r.de ? 'Demain' : MAJ(r.p.j) + ' ' + r.p.d;
+// résumé d'un jour pour sa pastille et son en-tête : ciel, mini, maxi, pluie, neige
+const res4 = (r, S) => { const M = r.M.filter(m => m && !m.pa), d = r.d, ts = (d ? r.L : M.flatMap(m => m.L)).map(o => o.t);
+  const R = d ? d.rn : sum(M.filter(m => !m.ne).map(m => m.R)), cm = d ? d.sn : sum(M.filter(m => m.ne).map(m => m.cm));
+  const im = d ? d.im : (M.find(m => m.k === 1) || M[0] || {}).im;
+  return { im, lo: d ? d.lo : Math.min(...ts), hi: d ? d.hi : Math.max(...ts), R, cm, x: d ? d.x : r.au ? S.say : phr4(r), fr: d && d.frn, fs: d && d.fsn, g: Math.max(0, ...M.map(m => m.gu)) }; };
+function Jour4({ S, c }) {
+  const zl = useZ4(c), { J, T, mo } = useMemo(() => jours4(S, c, zl), [S, c, zl]);
+  const E = useMemo(() => [...J.map(r => ({ r, s: res4(r, S) })), ...T.map(t => ({ t }))], [J, T, S]), n = E.length;
+  const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
+  const d0 = () => E.length > 1 && E[0].r && E[0].r.au && E[0].r.M.filter(m => m && !m.pa).length <= 1 ? 1 : 0;
+  const [sel, setSel] = useState(d0), car = useRef(null), bar = useRef(null), cib = useRef(null), id = 'j4-' + c.id;
+  const rm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  htmPreact.useLayoutEffect(() => { const j = d0(); setSel(j); if (car.current) car.current.scrollLeft = j * car.current.clientWidth; }, [c.id, gr]);
+  // aller au jour j : le jour glisse en place, la pastille suit ; f : le clavier suit aussi (pastille)
+  const va = (j, f) => { j = cl(j, 0, n - 1); setSel(j); const e = car.current; if (e) { cib.current = j; e.scrollTo({ left: j * e.clientWidth, behavior: rm ? 'auto' : 'smooth' }); }
+    if (f) requestAnimationFrame(() => { const t = document.getElementById(id + '-t' + j); if (t) t.focus(); }); };
+  // glissé au doigt : le jour le plus visible devient le jour choisi
+  const defile = () => { const e = car.current; if (!e || !e.clientWidth) return; const j = Math.round(e.scrollLeft / e.clientWidth);
+    if (cib.current != null) { if (j === cib.current && Math.abs(e.scrollLeft - j * e.clientWidth) < 2) cib.current = null; return; } if (j !== sel) setSel(cl(j, 0, n - 1)); };
+  // hauteur : celle du jour affiché (les autres jours peuvent être plus longs)
+  htmPreact.useLayoutEffect(() => { const e = car.current; if (!e) return; const m = () => { const p = e.children[sel]; if (p) e.style.height = p.offsetHeight + 'px'; }; m();
+    if (typeof ResizeObserver !== 'function') return; const o = new ResizeObserver(m); [...e.children].forEach(x => o.observe(x)); return () => o.disconnect(); }, [sel, E, gr]);
+  // la pastille choisie reste visible dans la bande
+  useEffect(() => { const b = bar.current, t = document.getElementById(id + '-t' + sel); if (!b || !t || b.scrollWidth <= b.clientWidth) return;
+    const bl = b.getBoundingClientRect().left, tr = t.getBoundingClientRect(), x = b.scrollLeft + tr.left - bl - (b.clientWidth - tr.width) / 2; b.scrollTo({ left: x, behavior: rm ? 'auto' : 'smooth' }); }, [sel]);
+  const clav = e => { const k = { ArrowRight: sel + 1, ArrowLeft: sel - 1, Home: 0, End: n - 1 }[e.key]; if (k == null) return; e.preventDefault(); va(k, 1); };
+  const tete = html`<${Tete4} gr=${gr} vue=${vue} nom="Jours"/>`;
+  if (gr) return html`<section class="vm-7 t7 j4">${tete}<${Graphe10} S=${S} c=${c}/></section>`;
+  const pas = (e, j) => { const on = j === sel, r = e.r, s = e.s, t = e.t;
+    const lab = r ? `${nomJ4(r)}${r.au || r.de ? ' ' + r.p.j + ' ' + r.p.d : ''} : ${s.x}, ${fr(s.lo)} à ${fr(s.hi)} degrés${r.d && r.d.conf ? ', fiabilité ' + FIA4(r.d)[1] : ''}${r.loin ? ', moins sûr' : ''}` : `${MAJ(t.p.j)} ${t.p.d} : tendance, ${t.x}`;
+    const p = r ? r.p : t.p, im = r ? s.im : t.im, hi = r ? s.hi : t.hi, lo = r ? s.lo : t.lo, R = r ? s.R : t.ne ? 0 : t.R, cm = r ? s.cm : t.ne ? t.R : 0;
+    return html`<button type="button" role="tab" id=${id + '-t' + j} aria-selected=${on} aria-controls=${id + '-p' + j} aria-label=${lab} tabindex=${on ? 0 : -1} class=${'j4p' + (on ? ' on' : '') + ((r && r.loin) || t ? ' loin' : '')} onClick=${() => va(j)}>
+      <span class="j4pd">${r && seuleN4(r) ? 'Nuit' : r && r.au ? 'Auj.' : r && r.de ? 'Dem.' : MAJ(p.j.slice(0, 3)) + '.'}</span><span class="j4pn">${p.d}</span>
+      ${im ? html`<${Ic} n=${im} s=${30}/>` : html`<span style="height:30px"/>`}<b class="j4ph">${fr(hi)}°</b><span class="j4pl">${fr(lo)}°</span>
+      <small class=${'j4pr' + (cm >= .5 && cm * 1.2 >= R ? ' qn' : ' qp')}>${cm >= .5 && cm * 1.2 >= R ? cu(cm) + NB + 'cm' : R >= .5 ? cu(R) + NB + 'mm' : NB}</small></button>`; };
+  // la bande des pastilles : samedi et dimanche regroupés (« week-end »)
+  const bande = []; for (let j = 0; j < n; j++) { const p = (E[j].r || E[j].t).p;
+    if (p.j === 'samedi' && E[j + 1] && (E[j + 1].r || E[j + 1].t).p.j === 'dimanche') { bande.push(html`<span class="j4we">${pas(E[j], j)}${pas(E[j + 1], j + 1)}<small aria-hidden="true">week-end</small></span>`); j++; }
+    else bande.push(pas(E[j], j)); }
+  const tuile = (m, k, r) => { const y = pl4(m), bg = lav4(m), q = m.rq != null ? Math.round(m.rq / 10) * 10 : null, nu = k < 3 ? r.nu : r.nuS;
+    return html`<div class=${'j4u' + (k >= 2 ? ' n4' : '') + (m.ec ? ' ec' : '')} style=${bg ? `--bg:${bg}` : undefined}>
+      <p class="j4ul"><b>${MO4[k][0]}</b><span>${MO4[k][2]}</span>${m.ec && html`<em>en cours</em>`}</p>
+      <div class="j4um"><${Ic} n=${m.im} s=${44} a=${CIEL[m.im] || ''} v=${m.gu >= VF}/><b>${fr(m.t)}°</b></div>
+      <p class="j4uc">${CIEL[m.im] || ''}${m.f != null ? html`<span class="j4rs"> · ressenti ${fr(m.f)}°</span>` : ''}</p>
+      <p class="j4up">${y ? html`<b class=${m.vg ? 'vg' : m.ne ? 'qn' : 'qp'}>${m.vg ? 'Verglas ' : m.ne ? 'Neige ' : 'Pluie '}${q4(m)}</b>${q != null && q <= 80 ? html`<span class="mu"> · ${q}${NB}%</span>` : ''}` : html`<span class="mu">Sec${q != null && q >= 30 && q <= 80 ? ` · risque ${q}${NB}%` : ''}</span>`}</p>
+      ${m.ln != null && html`<p class="j4ln">${FLK7} Neige dès ${NBm(m.ln)}${NB}m</p>`}
+      <p class="j4uv">${m.w < 2 ? html`<span class="mu">Vent presque nul</span>` : html`${m.a != null && fl4(m.a)}<span class="vh">${m.a != null ? 'vent ' + DE7[Math.round(m.a / 45) % 8] + ', ' : ''}</span>${m.w}${NB}km/h`}${m.gu >= 50 ? html` <b class=${'j4g ' + (m.gu >= 70 ? 'g2' : 'g1')}>rafales ${m.gu}</b>` : html`<span class="mu"> · rafales ${m.gu}</span>`}</p>
+      ${m.L.length > 1 && html`<ul class="j4cr" aria-label="Toutes les 3 heures">${m.L.map(o => { const n = JN7(o.im, k === 3 || o.h < nu[0] || o.h >= nu[1]); return html`<li><span class="mu">${o.h}${NB}h</span><${Ic} n=${n} s=${22} a=${CIEL[n] || ''}/><b>${fr(o.t)}°</b>${o.R >= .2 ? html`<small style=${`color:${PLF(o)[1]}`}>${mm7(o)}</small>` : html`<small/>`}</li>`; })}</ul>`}
+    </div>`; };
+  const jour = (e, j) => { const on = j === sel;
+    if (e.t) { const t = e.t; return html`<div class="j4pa" role="tabpanel" id=${id + '-p' + j} aria-labelledby=${id + '-t' + j} inert=${!on}>
+      <div class="j4h"><div><h3>${MAJ(t.p.j)} ${t.p.d} ${t.p.m}</h3><p class="j4x">${t.x}</p></div><div class="j4m"><b>${fr(t.hi)}°</b><span>${fr(t.lo)}°</span></div></div>
+      <p class="j4rv loin">Simple tendance (modèle américain GFS et son ensemble), sans le détail des moments : ${t.R >= 1 ? `${t.mx ? 'jusqu’à ' : ''}${cu(t.R)}${NB}${t.ne ? 'cm' : 'mm'}` : 'plutôt sec'}${t.sp != null && isFinite(t.sp) ? `, écart entre scénarios ±${NB}${t.sp}°` : ''}.</p>${nav(j)}</div>`; }
+    const r = e.r, s = e.s, d = r.d, f = d && FIA4(d), Mv = r.M.map((m, k) => [m, k]).filter(([m]) => m && !m.pa), Ls = Mv.flatMap(([m]) => m.L);
+    r.nuS = (J[J.indexOf(r) + 1] || r).nu;
+    const z0 = Ls.map(o => iso7(o, zl).v).filter(v => v != null), ln = Ls.map(o => o.ln).filter(v => v != null), pm = Ls.map(o => o.pm).filter(v => v != null);
+    const isoL = z0.length && (mo || Math.min(...z0) < (zl || 0) + ISO7M), zz = v => NBm(Math.round(v / 50) * 50);
+    return html`<div class="j4pa" role="tabpanel" id=${id + '-p' + j} aria-labelledby=${id + '-t' + j} inert=${!on}>
+      <div class="j4h"><div><h3>${nomJ4(r)}${r.au || r.de ? html`<span> ${r.p.j} ${r.p.d}</span>` : html`<span> ${r.p.m}</span>`}</h3>
+        <p class="j4x">${s.x}</p>
+        <p class="j4f">${f && html`<span class="j4fi" style=${`color:${f[0]}`}><i style=${`background:${f[0]}`}/>${f[1] === 'fiable' ? 'fiable' : f[1] === 'moyen' ? 'fiabilité moyenne' : 'incertain'}</span>`}${r.loin && html`<span class="j4fi" style="color:#8A5A1E">au-delà d’une semaine : moins sûr</span>`}</p></div>
+        <div class="j4m"><b>${fr(s.hi)}°</b><span>${fr(s.lo)}°</span>${s.R >= .2 && html`<small class="qp">${s.fr ? txQ(s.fr, 'mm') : cu(s.R) + NB + 'mm'}</small>`}${s.cm >= .2 && html`<small class="qn">${s.fs ? txQ(s.fs, 'cm') : cu(s.cm) + NB + 'cm'}</small>`}</div></div>
+      <div class=${'j4t' + (Mv.length < 3 ? ' j4t' + Mv.length : '')}>${Mv.map(([m, k]) => tuile(m, k, r))}</div>
+      <div class="j4z">
+        ${(isoL || ln.length > 0) && html`<p>${ln.length > 0 && html`<b class="qn">${FLK7} Neige dès ${NBm(Math.min(...ln))}${NB}m</b>${isoL ? ' · ' : ''}`}${isoL && html`Iso 0 ${Math.min(...z0) < 50 ? 'au sol' : Math.max(...z0) - Math.min(...z0) < 100 ? zz(Math.min(...z0)) + NB + 'm' : `${zz(Math.min(...z0))} à ${zz(Math.max(...z0))}${NB}m`}`}</p>`}
+        ${(d && (d.fx || d.fn)) && html`<p>Les modèles s’écartent : ${d.fx ? `maxi de ${fr(d.fx[0])} à ${fr(d.fx[1])}°` : ''}${d.fx && d.fn ? ', ' : ''}${d.fn ? `mini de ${fr(d.fn[0])} à ${fr(d.fn[1])}°` : ''}</p>`}
+        ${pm.length > 0 && html`<p class="mu">Pression ${Math.round(pm[0])}${Math.abs(pm[pm.length - 1] - pm[0]) >= 2 ? ` → ${Math.round(pm[pm.length - 1])}` : ''}${NB}hPa${pm[pm.length - 1] - pm[0] <= -6 ? ' (en baisse)' : pm[pm.length - 1] - pm[0] >= 6 ? ' (en hausse)' : ''}</p>`}
+      </div>
+      ${d && d.conf && r.i < 7 && html`<p class="j4rv">${CAL4}<span>Encore incertain : les modèles hésitent${d.frn ? ` (${txQ(d.frn, 'mm')} de pluie)` : ''}. En général, la prévision se resserre deux jours avant : reviens voir ${rdv4(r)}.</span></p>`}
+      ${r.loin && html`<p class="j4rv loin"><span>Au-delà d’une semaine, la prévision est moins sûre : elle donne la tendance, toutes les 6${NB}h.</span></p>`}
+      ${nav(j, r)}</div>`; };
+  const nav = (j, r) => { const a = E[j - 1], b = E[j + 1], nm = x => { const p = (x.r || x.t).p; return x.r && seuleN4(x.r) ? 'Cette nuit' : x.r && x.r.au ? 'Auj.' : x.r && x.r.de ? 'Demain' : MAJ(p.j.slice(0, 3)) + '. ' + p.d; };
+    return html`<div class="j4n">${a ? html`<button type="button" onClick=${() => va(j - 1)}>${CHG4}<span>${nm(a)}</span></button>` : html`<span/>`}
+      ${r && r.i >= 0 && r.i < 7 ? html`<a href=${`#jour-${c.id}-${r.i}`}>Détail heure par heure</a>` : html`<span/>`}
+      ${b ? html`<button type="button" onClick=${() => va(j + 1)}><span>${nm(b)}</span>${CHD4}</button>` : html`<span/>`}</div>`; };
+  return html`<section class="vm-7 t7 j4">${tete}
+    <div class="j4b" role="tablist" aria-label="Choisir un jour" ref=${bar} onKeyDown=${clav}>${bande}</div>
+    <div class="j4c" ref=${car} onScroll=${defile}>${E.map(jour)}</div>
+    <p class="t7leg"><span class="j4mob">Glisse le doigt sur le jour (ou touche une pastille) pour passer d’un jour à l’autre. </span><span class="j4ord">Clique sur une pastille (ou flèches gauche et droite du clavier) pour passer d’un jour à l’autre. </span>Température : la plus haute du moment, la plus basse la nuit · fond bleu : pluie, plus soutenu quand il pleut plus ; violet : neige · vent en km/h (flèche : vers où il souffle), rafales en couleur quand elles sont fortes · nuit : de 1${NB}h à 7${NB}h le lendemain.</p>
+  </section>`; }
+const Sept7 = Jour4;
 
 // navigation : cartes météo et pages de suivi, rangées par thème (titres seuls dans les menus)
 const SVI = { modele: 'M3 7c4-3 8 3 12 0s4-2 6-1M3 12c4-3 8 3 12 0s4-2 6-1M3 17c4-3 8 3 12 0s4-2 6-1', radar: 'M12 3.5c3.2 4.2 5.5 7.3 5.5 10a5.5 5.5 0 0 1-11 0c0-2.7 2.3-5.8 5.5-10z', vent: 'M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8',
