@@ -1,5 +1,5 @@
 name: Essai ensembles (jetable)
-on: { push: { branches: [essai-ens], paths: ["d.py", "ens.py", ".github/workflows/d.yml"] } }
+on: { push: { branches: [essai-ens], paths: ['d.py', '.github/workflows/d.yml'] } }
 permissions: { contents: write }
 jobs:
   d:
@@ -7,10 +7,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: fiabilite, path: code }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy requests eccodes
-      - run: python d.py 2>&1 | tee sortie.txt || true
+      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - run: |
+          cd code; mkdir -p obs; git fetch -q --depth 1 --filter=blob:none origin historique && git show FETCH_HEAD:obs/stations.csv > obs/stations.csv || true
+          git fetch -q --depth 1 origin donnees-essai && git show FETCH_HEAD:previsions.json > /tmp/prev.json
+          { time python parallele.py sonde ens; time python parallele.py partie ens; python ../d.py; } > ../sortie.txt 2>&1 || true
       - run: |
           git config user.name essai; git config user.email essai@x
           git add sortie.txt; git commit -qm "sortie" && git push -q
