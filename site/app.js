@@ -236,12 +236,12 @@ function serie(c) {
   // les 7 jours : AROME quand il couvre toute la journée, IFS ensuite
   const J = D.jours || { run: D.run, pas: [], t: [], tp: [], c: [] }, ir = Date.parse(J.run),   /* jours absents (collecte en panne) : seulement les jours couverts heure par heure */ it = J.pas.map(p => ir + p * 36e5), T = J.t[c.i], TP = J.tp[c.i], U = J.u ? J.u[c.i] : null;
   const jourS = (_, n) => { const p = paris(ms(0) + (n + 1) * 864e5), hs = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === p.k); let g, src;
-    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pm: s.pm ? z(s.pm) : null, z0: s.z0 ? z(s.z0) : null }; src = 'Météo-France, AROME'; }
+    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pm: s.pm ? z(s.pm) : null, z0: s.z0 ? z(s.z0) : null, ts: hs.map(ms) }; src = 'Météo-France, AROME'; }
     else { const x = it.map((t, i) => i).filter(i => i && paris(it[i]).k === p.k), R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100); g = { hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], T[i] < .8 ? R[k] : 0, cv[k], jour(c, it[i]), 3)), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
       // pression, isotherme 0 °C, direction du vent et humidité du mélange de modèles (IFS) : seulement si la série du jour est complète
       ...Object.fromEntries(['pm', 'z0', 'a', 'h'].map(k => [k, J[k] && J[k][c.i] && x.every(i => J[k][c.i][i] != null) ? x.map(i => J[k][c.i][i]) : (k === 'pm' || k === 'z0') && J[k] && J[k][c.i] ? x.map(i => J[k][c.i][i]) : null]).filter(([, v]) => v)),
       so: J.so && J.so[c.i] ? x.map(i => { const v = J.so[c.i][i + 1]; return v == null || v < 0 ? -1 : v * (J.pas[i + 1] - J.pas[i]); }) : null,
-      dt: x.map(i => J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : null) }; src = 'Mélange de modèles'; }   // dt : durée réelle de chaque pas (h), jusqu'à l'échéance suivante
+      dt: x.map(i => J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : null), ts: x.map(i => it[i]) }; src = 'Mélange de modèles'; }   // dt : durée réelle de chaque pas (h), jusqu'à l'échéance suivante ; ts : son heure (ms)
     const R = r1(sum(g.r)), de = g.c.filter((_, k) => g.hr[k] > 7 && g.hr[k] < 18), m = moy(de.length ? de : g.c), am = sum(g.r.filter((_, k) => g.hr[k] < 12)), gel = Math.min(...g.t) < 0, nei = g.i.filter(x => /neige/.test(x)).length > g.i.filter(x => /pluie|averse/.test(x)).length, ns = g.n || g.r.map((v, k) => /neige/.test(g.i[k]) ? v : 0), fn = sum(ns) / Math.max(.1, R), mi = ns.findIndex(v => v > .1), ordre = mi > 0 && g.r.slice(0, mi).some(v => v >= .2) ? 'Pluie puis neige' : 'Neige puis pluie';
     // part de neige : l'eau tombée pendant les heures (AROME) ou les pas (mélange de modèles) où il neige, et non plus « tout ou rien » selon le picto le plus fréquent (les jours mêlés perdaient leur neige)
     // brouillard (jours heure par heure seulement) : « le matin » si au moins 2 heures entre 6 h et 11 h, « persistant » si au moins 7 heures entre 8 h et 17 h
@@ -675,12 +675,17 @@ const lpnMG = (c, S, k0) => { if (!MG || !MG.stations || !((S.r[k0] || 0) >= .1)
   for (const s of MG.stations) { const d = dkm(c.la, c.lo, s.la, s.lo); if (d < bd) { bd = d; b = s; } } if (!b || !b.lim) return null;
   const h = cl(Math.round((Date.now() - Date.parse(MG.run)) / 36e5) - 1, 0, b.lim.length - 1), L = Math.round(b.lim[h] / 50) * 50, z = zde(c) ?? b.z[b.z.length - 1];
   if (z == null || Math.abs(L - z) > 1000) return null; return L > z ? `Neige dès ${NBm(L)}${NB}m` : `Neige jusqu’à ${NBm(L)}${NB}m`; };
-const lpn = (c, S, k0) => { if (!((S.r[k0] || 0) >= .1)) return null; const ks = [k0], pv = piLim(c, ms(k0));  // seulement quand il tombe quelque chose maintenant
-  if (pv == null && !LPN) return lpnMG(c, S, k0); const v = pv != null ? pv : lpnZ(c, ks[0]); if (v == null) return null;
-  const sh = pv == null && S.rec && S.rec.o && S.rec.o.m <= 90 ? cl(S.rec.d * 75, -150, 150) : 0, z = zde(c);
-  // s'il gèle presque sur place (relevé récent, sinon prévision), la neige tombe ici : la limite est forcément plus bas.
-  // estimation : altitude où l'air passe à +1 °C (0,65 °C par 100 m)
-  const tl = S.tt[ks[0]], vz = z != null && tl != null && tl <= 1 ? Math.min(v + sh, z + (tl - 1) / .0065) : v + sh, z30 = Math.max(0, Math.round(vz / 100) * 100);
+// limite pluie-neige du lieu à l'instant t (m, arrondie à 100 m), d'après la vraie donnée seulement : AROME-PI (6 premières heures), sinon AROME
+// (lpn.json, 48 h). Hors de leur portée, ou pluie partout autour (limite au-dessus du relief) : null. Sert au haut de page (lpn) ET à la frise des
+// prochains jours (lim7), pour que les deux disent la même chose à la même heure.
+// sh : écart mesuré aux stations proches (75 m par degré, 150 m au plus), entier jusqu'à l'heure qui vient puis effacé en ~5 h, comme le recalage des températures.
+// tl : température prévue au lieu ; s'il gèle presque sur place, la neige tombe ici : la limite est forcément plus bas
+// (estimation : altitude où l'air passe à +1 °C, 0,65 °C par 100 m). z : altitude du lieu (null si inconnue).
+const lpnK = (c, S, t, tl, z) => { const pv = piLim(c, t), v = pv != null ? pv : lpnT(c.la, c.lo, t); if (v == null) return null;
+  const sh = pv == null && S.rec && S.rec.o && S.rec.o.m <= 90 ? cl(S.rec.d * 75, -150, 150) * Math.exp(-Math.max(0, t - Date.now() - 36e5) / 18e6) : 0;
+  const vz = z != null && tl != null && tl <= 1 ? Math.min(v + sh, z + (tl - 1) / .0065) : v + sh; return Math.max(0, Math.round(vz / 100) * 100); };
+const lpn = (c, S, k0) => { if (!((S.r[k0] || 0) >= .1)) return null;  // seulement quand il tombe quelque chose maintenant
+  if (piLim(c, ms(k0)) == null && !LPN) return lpnMG(c, S, k0); const z = zde(c), z30 = lpnK(c, S, ms(k0), S.tt[k0], z);
   if (z == null || z30 == null || Math.abs(z30 - z) > 1000) return null; const m = `${NBm(z30)}${NB}m`;   // on n'affiche que la limite pluie-neige (début de la neige)
   return z >= z30 ? (z30 <= 100 ? 'Neige jusqu’en plaine' : `Neige jusqu’à ${m}`) : `Neige dès ${m}`; };
 // données déjà demandées par index.html (window.EMB_PRE, en même temps que les scripts) : reprises une seule fois, sinon lues normalement
@@ -1680,7 +1685,54 @@ const ech7 = (S, v) => { if (v <= S[0][0]) return S[0][1]; for (let i = 1; i < S
 // iso 0 toujours en mètres, arrondi aux 50 m
 const z07 = z => z == null ? '–' : z < 50 ? 'sol' : NBm(Math.round(z / 50) * 50) + NB + 'm';
 const DIR7 = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], dir7 = a => DIR7[Math.round(a / 45) % 8];
-const J7h = ({ d, c, i, L, p6 }) => html`<div class="t7jh"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span><span class="t7jx">${d.x}</span>
+// pas du jour (indices de d.v) couverts par un créneau de la frise
+const ks7 = (g, o) => g.hr.map((x, k) => x >= o.h && x < o.h + o.st ? k : -1).filter(k => k >= 0);
+// limite pluie-neige d'un créneau (région de montagne seulement, voir Tab7J) : altitude (m, arrondie à 100 m) où la pluie se change en neige, ou null.
+// Prise à l'heure la plus arrosée du créneau. 1) La vraie donnée quand elle existe : AROME-PI puis AROME (lpn.json, ~48 h), par lpnK, la même fonction
+// que le « Neige dès … » du haut de page (même valeur à la même heure). 2) Au-delà : iso 0 du créneau moins 300 m, 400 m dès 1 mm/h. Pourquoi :
+// sur les stations de la page Montagne (profils IFS, 1 311 heures pluvieuses du run du 14/12), la limite est 300 m sous l'iso 0 en médiane (moitié
+// des cas entre 220 et 410 m) ; sous une pluie soutenue, la fonte de la neige refroidit l'air et la fait descendre davantage (seuil de 1 mm/h repris
+// de montagne.py, « abaisse »). Même correction qu'en haut de page s'il gèle presque sur place.
+// Montrée seulement si elle sert : au moins 0,2 mm, pas déjà de la neige (ni pluie verglaçante) au lieu, limite au-dessus du lieu (en dessous, la barre
+// bleue dirait le contraire) et au plus LN7M au-dessus : 1 500 m, comme l'iso 0 (Grenoble, 210 m : jusqu'à 1 700 m, stations de Chamrousse et de
+// Chartreuse ; Saint-Pierre-de-Chartreuse : jusqu'à ~2 400 m, tous les sommets du massif). Plus haut, elle ne concerne que la haute montagne.
+const LN7M = 1500, lim7 = (c, S, d, o, z) => { if (z == null || !(o.R >= .2) || o.ne || o.vg) return null; const g = d.v, ks = ks7(g, o); if (!ks.length) return null;
+  const k = ks.reduce((a, j) => (g.r[j] || 0) > (g.r[a] || 0) ? j : a, ks[0]), tl = g.tp ? g.tp[k] : o.t;
+  let v = g.ts && g.ts[k] != null ? lpnK(c, S, g.ts[k], tl, z) : null;
+  if (v == null) { const z0 = g.z0 && g.z0[k] != null ? g.z0[k] : o.z0; if (z0 == null) return null;
+    const du = (g.dt && g.dt[k]) || pas7(g)[k] || 1, iz = z0 - ((g.r[k] || 0) / du >= 1 ? 400 : 300);
+    v = Math.max(0, Math.round((tl != null && tl <= 1 ? Math.min(iz, z + (tl - 1) / .0065) : iz) / 100) * 100); }
+  return v > z && v - z <= LN7M ? v : null; };
+const FLK7 = html`<svg class="t7fk" width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .6v8.8M1.2 2.8l7.6 4.4M1.2 7.2l7.6-4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+// « meilleur moment » du jour, une ligne sous la phrase (ou null : rien à dire). Créneaux de jour seulement : au moins la moitié du créneau entre le
+// lever et le coucher du soleil ; fenêtre affichée rognée au lever et au coucher (à l'heure près).
+// - jour pluvieux (au moins 1 mm, la phrase parle de pluie ou de neige) : la plus longue suite de créneaux de jour sans pluie (moins de 0,2 mm, la barre
+//   est absente, et risque de pluie sous 60 % : une petite goutte à 70 % n'est pas « sec »), à égalité le moins de risque, de nuages puis de vent -> « Le plus sec : 13 h–16 h » ; tous les créneaux de jour secs (il pleut la nuit)
+//   -> « Sec en journée » (« Plutôt sec en journée » si l'un d'eux a un risque de 40 ou 50 %) ; aucun -> rien (pluie sans répit). La phrase dit « le matin » ou « l'après-midi » : la fenêtre évite cette moitié du jour
+//   (avant ou après midi) pour ne jamais la contredire, d'où « Sec l'après-midi » ou « Sec le matin » quand tout le reste du jour est sec.
+// - jour sec (moins de 1 mm, phrase sans pluie) sous un ciel couvert ou très nuageux (picto du jour) : la plus longue suite de créneaux de jour au picto
+//   clair (soleil, peu nuageux, éclaircies, voilé) et nettement moins nuageux que le reste du jour (au plus 60 % de nuages et 20 points sous la moyenne)
+//   -> « Éclaircie : 10 h–13 h ». Brouillard dans la phrase : rien (les nuages ne le voient pas).
+// - sinon rien : jour sec et pareil du matin au soir (la rangée Pluie dit déjà « Pas de pluie »), ou moins de 2 créneaux de jour.
+//   Une fenêtre de moins d'une heure de jour (après rognage) n'est pas montrée.
+const bm7 = (d, c, i, L) => { const g = d.v, [lv, co] = nuit7(c, i), pn = paris(Date.now()), auj = d.p.k === pn.k;
+  let J = L.filter(o => Math.min(o.h + o.st, co) - Math.max(o.h, lv) >= o.st / 2 && (!auj || o.h + o.st > pn.h + 1)); if (J.length < 2) return null;
+  const nu = o => { const ks = ks7(g, o); return ks.length ? moy(ks.map(k => g.c[k] || 0)) : 1; }, f = (a, b) => `${a}${NB}h–${b}${NB}h`;
+  const plage = run => { const a = Math.max(run[0].h, Math.round(lv)), b = Math.min(run[run.length - 1].h + run[run.length - 1].st, Math.round(co)); return b > a ? f(a, b) : null; };
+  // plus longue suite de créneaux consécutifs (dans J) qui vérifient ok ; à égalité, la plus « agréable »
+  const suite = ok => { const R = []; let r = []; J.forEach(o => { if (ok(o)) r.push(o); else { if (r.length) R.push(r); r = []; } }); if (r.length) R.push(r);
+    const sc = r => [-r.length, Math.max(...r.map(o => o.rq || 0)), moy(r.map(nu)), moy(r.map(o => o.w))];
+    return R.sort((a, b) => { const x = sc(a), y = sc(b); for (let j = 0; j < 4; j++) if (Math.abs(x[j] - y[j]) > 1e-6) return x[j] - y[j]; return 0; })[0] || null; };
+  if (d.R >= 1) { const ma = /le matin/.test(d.x), am = /l’après-midi/.test(d.x), K = J.filter(o => ma ? o.h >= 12 : am ? o.h + o.st <= 13 : true);
+    const se = o => o.R < .2 && !((o.rq || 0) >= 60); if (!K.length || !J.some(se)) return null;
+    // une petite goutte à 40 ou 50 % sur ces créneaux : « Plutôt sec » (sec n'est pas sûr)
+    if (J.every(se)) { const K2 = ma || am ? K : J, pl = K2.some(o => (o.rq || 0) >= 40); return (pl ? 'Plutôt sec' : 'Sec') + (ma ? ' l’après-midi' : am ? ' le matin' : ' en journée'); }
+    J = K; const r = suite(se), p = r && plage(r); return p ? `Le plus sec${NB}: ${p}` : null; }
+  if (d.br || !/^(nuages|tresnuageux)$/.test(d.im)) return null;
+  const m = moy(J.map(nu)), r = suite(o => o.R < .2 && /^(soleil|passages|eclaircies|voile)$/.test(o.im) && nu(o) <= Math.min(.6, m - .2)), p = r && plage(r);
+  return p ? `Éclaircie${NB}: ${p}` : null; };
+const Bm7 = ({ d, c, i, L }) => { const t = bm7(d, c, i, L); return t && html`<span class="t7bm">${t}</span>`; };
+const J7h = ({ d, c, i, L, p6 }) => html`<div class="t7jh"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span><span class="t7jx">${d.x}</span><${Bm7} d=${d} c=${c} i=${i} L=${L}/>
   <span class="t7jm"><span class="mu">${fr(d.lo)}°</span> / <b>${fr(d.hi)}°</b>${d.rn >= .2 && html`<br/><b class="qp">${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${d.sn >= .2 && html` <b class="qn">${d.fsn ? txQ(d.fsn, 'cm') : cu(d.sn) + NB + 'cm'}</b>`}</span></div>`;
 // la nuit : de l'heure qui suit le coucher du soleil à celle qui précède le lever (lignes légèrement teintées)
 const nuit7 = (c, i) => { const s = soleil(c, i + 1); if (!s) return [7, 17]; const hd = t => paris(t).h + new Date(t).getUTCMinutes() / 60; return [hd(s.ms[0]), hd(s.ms[1])]; };
@@ -1719,7 +1771,7 @@ const GT7 = html`<svg class="t7gt" width="7" height="10" viewBox="0 0 7 10" aria
 // tr : fenêtre de température du jour { lo, hi, sp } (sp : hauteur de la courbe, en pas de --t7k, voir Tab7J) ; mt : heure actuelle (heure décimale) si ce jour est aujourd'hui
 const Tab7 = ({ L, nu, z, tr, k, al, mt, mo }) => { const N = L.length, { lo, hi, sp } = tr, F = t => cl((hi - t) / (hi - lo), 0, 1);
   // pc : un risque en % sous une barre de pluie ; pq : un risque sans pluie prévue (petite goutte) ; sec : ni l'un ni l'autre
-  const nt = L.map(o => o.h < nu[0] || o.h >= nu[1]), rs = L.some(o => o.f != null && o.t - o.f >= 3), pl = L.some(o => o.R >= .2), pc = L.some(o => o.R >= .2 && rq7(o) != null), pq = L.some(o => o.R < .2 && rq7(o) != null), sec = !pl && !pq, iso = mo || iso7u(L, z);
+  const nt = L.map(o => o.h < nu[0] || o.h >= nu[1]), rs = L.some(o => o.f != null && o.t - o.f >= 3), pl = L.some(o => o.R >= .2), pc = L.some(o => o.R >= .2 && rq7(o) != null), pq = L.some(o => o.R < .2 && rq7(o) != null), sec = !pl && !pq, iso = mo || iso7u(L, z), ln = L.some(o => o.ln != null);
   // créneau en cours (aujourd'hui seulement) : le dernier qui commence avant l'heure actuelle
   const im = mt == null ? -1 : Math.max(0, L.reduce((a, o, j) => o.h <= mt ? j : a, -1));
   const cc = (i, x = '') => 't7c' + (nt[i] ? ' t7nu' : '') + (i === im ? ' t7mt' : '') + x, C = (i, x, c = '') => html`<span role="cell" class=${cc(i, c)}>${x}</span>`;
@@ -1734,14 +1786,14 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo }) => { const N = L.length, { lo, hi
     <div role="row" class=${'t7fl t7ft' + (rs ? ' rs' : '')} style=${`--sp:${sp.toFixed(2)}`}><span role="rowheader" class="vh">Température</span>${L.map((o, i) => html`<span role="cell" class=${cc(i)}><span class="t7tp" style=${`--f:${F(o.t).toFixed(3)}`}><b>${fr(o.t)}°</b><i style=${`background:${ech7(ECF, o.t)}`}/></span>${o.f != null && o.t - o.f >= 3 && html`<small class="t7rs">ress. ${fr(o.f)}°</small>`}</span>`)}
       <span class="t7cz" aria-hidden="true">${N > 1 && html`<svg class="t7ca" viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><defs>${gr}</defs><path d=${d + `L${pts[N - 1][0]} 100L${pts[0][0]} 100Z`} fill=${`url(#${g})`} fill-opacity=".16"/></svg>
         <svg viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><path d=${d} fill="none" stroke=${`url(#${g})`} stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}</span></div>
-    ${R('t7fp' + (pc ? ' pc' : '') + (!pl && pq ? ' pq' : '') + (sec ? ' sec' : ''), 'Pluie ou neige', html`${L.map((o, i) => { const q = rq7(o), [cb, ct] = PLF(o), y = o.R >= .2, iv = o.R / Math.max(1, o.st);
-      return C(i, y ? html`<b style=${`color:${ct}`}>${mm7(o)}</b><i style=${`height:${Math.round(4 + 26 * Math.min(1, Math.sqrt(iv / 3)))}px;background:${cb};opacity:${opq7(o)}`}/>${q != null && html`<small><span class="vh">risque </span>${q}${NB}%</small>`}`
+    ${R('t7fp' + (pc ? ' pc' : '') + (!pl && pq ? ' pq' : '') + (sec ? ' sec' : '') + (ln ? ' nl7' : ''), 'Pluie ou neige', html`${L.map((o, i) => { const q = rq7(o), [cb, ct] = PLF(o), y = o.R >= .2, iv = o.R / Math.max(1, o.st);
+      return C(i, y ? html`<b style=${`color:${ct}`}>${mm7(o)}</b><i style=${`height:${Math.round(4 + 26 * Math.min(1, Math.sqrt(iv / 3)))}px;background:${cb};opacity:${opq7(o)}`}/>${q != null && html`<small><span class="vh">risque </span>${q}${NB}%</small>`}${o.ln != null && html`<span class="t7ln" title=${`Neige dès ${NBm(o.ln)} m`}>${FLK7}<span class="vh">neige dès </span>${NBm(o.ln)}<span class="vh"> m</span></span>`}`
         : q != null ? html`<span class="t7pq">${GT7}<span class="vh">pas de pluie prévue, risque </span>${q}${NB}%</span>` : html`<span class="vh">sec</span>`); })}
       ${sec && html`<span class="t7sec" aria-hidden="true">Pas de pluie</span>`}`)}
     ${R('t7fv', html`Vent <small>km/h</small>`, L.map((o, i) => C(i, html`<span class="nw">${o.a != null && html`<${Fl} a=${o.a}/>`}<b>${o.w}</b></span><small class="t7rf">raf. ${o.gu}</small>`, o.gu >= 70 ? ' g2' : o.gu >= 40 ? ' g1' : '')), 1)}
     ${iso && R('t7fg', html`Iso 0 <small>m</small>`, L.map((o, i) => C(i, html`<${Iso7} o=${o} z=${z}/>`)), 1)}
     ${R('t7fg t7fz', html`Pression <small>hPa</small>`, L.map((o, i) => C(i, o.pm == null ? '–' : Math.round(o.pm))), 1)}</div>`; };
-const LEG7 = html`<p class="t7leg">Courbe : température à l’heure indiquée (« ress. » : température ressentie), à la même échelle tous les jours (un degré a partout la même hauteur) · barres : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable, risque en % quand il est incertain · petite goutte : risque de pluie alors que rien n’est prévu · vent moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales · iso 0 : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu · pression au niveau de la mer (hPa) · colonnes teintées : la nuit ; colonne dorée : le créneau en cours</p>`;
+const LEG7 = html`<p class="t7leg">Courbe : température à l’heure indiquée (« ress. » : température ressentie), à la même échelle tous les jours (un degré a partout la même hauteur) · barres : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable, risque en % quand il est incertain · petite goutte : risque de pluie alors que rien n’est prévu · flocon (régions de montagne) : altitude à partir de laquelle la pluie se change en neige, en mètres (celle du modèle AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 400${NB}m sous l’iso 0) · sous la phrase du jour, le meilleur moment de la journée (entre le lever et le coucher du soleil) : le plus sec, ou une éclaircie · vent moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales · iso 0 : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu · pression au niveau de la mer (hPa) · colonnes teintées : la nuit ; colonne dorée : le créneau en cours</p>`;
 // jours 8 à 10 que le mélange de modèles ne couvre pas (collecte ancienne ou échéance manquante) : une ligne par jour, tendance seulement (mini, maxi, cumul, écart entre les scénarios de l'ensemble)
 const TendJ = ({ T }) => html`<div class="t7d t7td">${T.map(o => { const t = o.t; return html`<div class="t7jh t7th"><span class="t7jd"><b>${MAJ(o.p.j)} ${o.p.d}</b><small class="t7f"><i style="background:#D9653B"/>tendance</small></span>
   <span class="t7jx">${t ? html`${t.x}${t.sp != null && isFinite(t.sp) && html` <span class="t7sp">· écart entre scénarios ±${NB}${t.sp}°</span>`}` : 'Pas de prévision disponible pour ce jour'}</span>
@@ -1860,6 +1912,8 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   // altitude du lieu (iso 0) : commune ou sommet, sinon la commune de même nom dans l'index (comme l'en-tête) ; aujourd'hui : heure actuelle (frise du jour en cours)
   const [, maj] = useState(0); useEffect(() => { if (!CI && !(c.com && c.com.z != null)) indexC().then(() => maj(x => x + 1)).catch(() => {}); }, [c]);
   const zl = c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z ?? null : null, pn = paris(Date.now()), hn = pn.h + new Date().getUTCMinutes() / 60;
+  // limite pluie-neige de chaque créneau (o.ln, voir lim7) : en région de montagne seulement
+  if (mont7(c, zl)) L.forEach((l, i) => l.forEach(o => { o.ln = lim7(c, S, D8[i], o, zl); }));
   const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
   const [ouv, setOuv] = useState(T7O), sRef = useRef(null), bRef = useRef(null), av = useRef(null), id = 't7s-' + c.id;
   const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null}/></div>`;
