@@ -2165,7 +2165,204 @@ function Ruban7({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A
     ${(JX.length > 0 || T.length > 0) && html`<div class="rb-l rb-suite" id=${sid} hidden=${!ouv}>${JX.map((d, k) => J(d, 7 + k, true))}${T.map(o => html`<${RbTend} o=${o}/>`)}</div>
       <button type="button" class=${'t7plus rb-plus' + (ouv ? ' ouv' : '')} aria-expanded=${ouv} aria-controls=${sid} onClick=${bascule}>${ouv ? 'Replier sur 7 jours' : `Voir jusqu’au ${A[A.length - 1].p.j} ${A[A.length - 1].p.d}`}${CHV}</button>`}
     <${RbLeg}/></section>`; }
-const Sept7 = Ruban7;
+/* ---------- MIX B (maquette agent-mix-b) : « la semaine en couleurs, puis le jour qui m'intéresse » ----------
+   En haut, la heatmap des 10 jours : une ligne par jour (nom, mini et maxi) et une bande de cases, une par créneau (3 h jusqu'au 6e jour, puis 6 h :
+   les cases s'élargissent), colorées selon le temps — jaune doux le soleil, gris les nuages, bleus de plus en plus denses la pluie, lavande la neige,
+   rose le verglas, nuit assombrie. On voit d'un coup d'œil quand il pleut dans la semaine. Toucher une ligne ouvre en dessous la carte du jour
+   (un seul jour ouvert, demain par défaut) : mini et maxi, fiabilité, un bulletin écrit (rbPhrase, la phrase du « ruban du ciel », complétée du cumul
+   et des fourchettes), la montagne et le vent seulement s'ils comptent, puis la frise du jour qu'on fait glisser sous une tête de lecture fixe (le code
+   du « fil des 10 jours », limité au jour ouvert). Glisser au-delà de la fin du jour ouvre le jour suivant. Les jours dont la prévision a nettement
+   changé depuis la dernière visite portent un point orange (rvSuivi, mémoire locale). */
+const MXC = { sol: '#F3D57A', peu: '#F0E2B4', mix: '#DEDDD3', tn: '#C6CCD5', gris: '#AFB7C3', bro: '#D7D2C5', n0: '#414A72', n1: '#575F80', n2: '#6F7692',
+  p1: '#BAD6F6', av: '#A3C8F2', p2: '#5F9CE8', p3: '#2D63C6', or: '#4B4199', me: '#C6BCF2', ne1: '#E1D7FB', ne2: '#BBA7F6', ne3: '#9174E6', vg: '#EE9DC3' };
+const MXN = '#1B2441', MXV = 50, MXZ = 1500, MXCLR = { p2: 1, p3: 1, or: 1, ne3: 1, n0: 1, n1: 1, n2: 1 };   // cases foncées : chiffre en blanc
+// le temps d'un créneau (pasN) : couleur de la case, mot pour les lecteurs d'écran, s'il tombe quelque chose
+const mxCat = (g, o, nt) => { const ks = ks7(g, o), c = ks.length ? moy(ks.map(k => g.c[k] ?? .5)) : .5, ic = o.im || '', rt = o.R / Math.max(1, o.st);
+  if (o.R >= (o.st > 1 ? .3 : .1)) { const q = o.vg ? ['vg', 'pluie verglaçante'] : /orage|grele/.test(ic) ? ['or', 'orage'] : o.ne ? (rt < .3 ? ['ne1', 'un peu de neige'] : rt < 1.5 ? ['ne2', 'neige'] : ['ne3', 'forte neige'])
+      : /mele/.test(ic) ? ['me', 'pluie et neige mêlées'] : rt < 1 ? (/averse|nuitpluie/.test(ic) ? ['av', 'averses'] : ['p1', /bruine/.test(ic) ? 'bruine' : 'pluie faible']) : rt < 4 ? ['p2', 'pluie modérée'] : ['p3', 'forte pluie'];
+    return { ty: q[0], l: q[1], p: 1, col: nt ? mixH(MXC[q[0]], MXN, .12) : MXC[q[0]] }; }
+  if (/brouillard/.test(ic)) return { ty: 'bro', l: 'brouillard', p: 0, col: nt ? mixH(MXC.bro, MXN, .45) : MXC.bro };
+  const q = nt ? (c < .35 ? ['n0', 'nuit dégagée'] : c < .8 ? ['n1', 'nuit nuageuse'] : ['n2', 'nuit couverte']) : /voile/.test(ic) ? ['peu', 'soleil voilé'] : c < .15 ? ['sol', 'soleil'] : c < .35 ? ['peu', 'peu nuageux']
+    : c < .7 ? ['mix', 'soleil et nuages'] : c < .95 ? ['tn', 'très nuageux'] : ['gris', 'ciel gris'];
+  return { ty: q[0], l: q[1], p: 0, col: MXC[q[0]] }; };
+const mxNt = (o, nu) => { const m = o.h + o.st / 2; return m < nu[0] || m >= nu[1]; };
+// les cases d'un jour, posées sur 0–24 h (la première part de minuit, la dernière finit à minuit) ; le chiffre (mm, cm) sur la case la plus arrosée de chaque épisode
+const mxCel = (c, d, i) => { const L = pasN(d, i < P37 ? 3 : 6), nu = nuit7(c, i), n = L.length, g = d.v;
+  const C = L.map((o, k) => ({ o, k, x0: k ? o.h : 0, x1: k < n - 1 ? Math.min(24, L[k + 1].h) : 24, nt: mxNt(o, nu), ...mxCat(g, o, mxNt(o, nu)) })).filter(s => s.x1 > s.x0);
+  let e = null; const E = []; C.forEach(s => { if (s.p) { if (!e) E.push(e = []); e.push(s); } else e = null; });
+  E.forEach(l => { const ne = l.filter(s => s.o.ne).length * 2 > l.length, t = sum(l.map(s => ne ? s.o.cm || 0 : s.o.R)); if (t < 1) return; const m = l.reduce((a, s) => s.o.R > a.o.R ? s : a, l[0]); m.lab = String(Math.round(t)); m.une = ne ? 'cm' : 'mm'; });
+  return C; };
+const mxTxt = C => { const G = []; C.forEach(s => { const l = G[G.length - 1]; if (l && l.l === s.l) l.b = s.x1; else G.push({ a: s.x0, b: s.x1, l: s.l }); }); return G.map(x => `de ${x.a} h à ${x.b === 24 ? 'minuit' : x.b + ' h'}, ${x.l}`).join(' ; '); };
+const mxCu = d => [d.rn >= .2 && (d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'), d.sn >= .2 && (d.fsn ? txQ(d.fsn, 'cm') + ' de neige' : cu(d.sn) + NB + 'cm de neige')].filter(Boolean).join(' et ');
+// la tendance (jours 9-10, sans les heures) : une seule case pâle, hachurée
+const mxTcol = t => t.R >= 1 ? (t.ne ? MXC.ne1 : t.R >= 10 ? MXC.av : MXC.p1) : /soleil|passages/.test(t.im || '') ? MXC.peu : /eclaircies/.test(t.im || '') ? MXC.mix : MXC.tn;
+
+// le bulletin : la phrase du jour (rbPhrase), le cumul, puis en phrases courtes ce qui compte en plus (montagne, vent notable, ressenti, modèles qui hésitent)
+const mxBull = (c, S, d, i, zl, mo) => { const g = d.v, Sg = rbSeg(c, d, i), ph = rbPhrase(Sg, d).s, L = pasN(d, i < P37 ? 3 : 6), nu = nuit7(c, i), q = mxCu(d);
+  if (mo) L.forEach(o => { o.ln = lim7(c, S, d, o, zl); });
+  const x = [], mt = mo ? rbMont(L, zl, d) : null, v = rbVent(g);
+  if (mt) x.push(['mt', mt.replace(' · iso 0 ', ', iso 0 vers ').replace(/^iso 0 /, 'Iso 0 vers ') + '.']);
+  if (v && v.G >= 40) x.push(['vt', `${v.G >= 70 ? 'Vent violent, rafales' : v.G >= 50 ? 'Vent fort, rafales' : 'Du vent, rafales'} jusqu’à ${v.G}${NB}km/h ${v.m}.`]);
+  const R = L.filter(o => o.f != null && o.t - o.f >= 3 && !mxNt(o, nu)), r = R.length ? R.reduce((a, o) => o.f < a.f ? o : a, R[0]) : null;
+  if (r) x.push(['rs', `Ressenti ${fr(Math.round(r.f))}° ${rbMomH(r.h + r.st / 2)} avec le vent.`]);
+  const fo = [d.fx && `maxi entre ${fr(d.fx[0])} et ${fr(d.fx[1])}°`, d.fn && `mini entre ${fr(d.fn[0])} et ${fr(d.fn[1])}°`].filter(Boolean);
+  if (fo.length) x.push(['fo', `Les modèles hésitent : ${fo.join(', ')}.`]);
+  return { s: ph + (q ? ` ${MAJ(q)} sur la journée.` : ''), x, ph }; };
+
+// la frise du jour (code du « fil des 10 jours », limité à un jour) : créneaux posés à x = heure × px ; plus large qu'un écran de téléphone, on la fait glisser
+const mxFil = (S, c, d, i, zl, mo, pl) => { const l = pasN(d, i < P37 ? 3 : 6), six = !!(l.length && l[0].st >= 6), px = Math.max(six ? 22 : 30, pl || 0), nu = nuit7(c, i);   // pl : sur un grand écran, la journée remplit la largeur
+  if (mo) l.forEach(o => { o.ln = lim7(c, S, d, o, zl); });
+  const f = d.f4, a = Math.min(...l.map(o => o.t)), b = Math.max(...l.map(o => o.t)), BD = f && (d.fx || d.fn) ? l.map(o => { const q = b > a ? (o.t - a) / (b - a) : .5; return [o.t + f[2] + q * (f[0] - f[2]), o.t + f[3] + q * (f[1] - f[3])]; }) : null;
+  const SL = l.map((o, j) => ({ o, i, j, x: o.h * px, x1: Math.min(24, o.h + o.st) * px, b: BD && BD[j], nt: mxNt(o, nu) }));
+  const tv = SL.flatMap(s => [s.o.t, ...(s.b || [])]), lo = Math.min(...tv), hi = Math.max(...tv);
+  const iso = mo && SL.some(s => s.o.ln != null || (iso7(s.o, zl).v != null && iso7(s.o, zl).v - (zl ?? 0) <= MXZ));
+  return { d, i, px, nu, six, SL, W: 24 * px, mo: iso, iso: mo, lo: lo - 1, hi: Math.max(hi + 1, lo + 6), vent: SL.some(s => s.o.gu >= MXV), z: zl, id: String(c.id).replace(/\W/g, '') + i }; };
+const mxY = F => { const g = { ic: 6, t0: 50, t1: 108, pb: 156 }; let y = g.pb + 4; if (F.vent) { g.pv = y + 11; y += 24; } if (F.mo) { g.m0 = y + 6; g.m1 = y + 34; y += 40; } g.hx = y + 11; g.H = y + 16;
+  g.Y = t => g.t0 + (F.hi - t) / (F.hi - F.lo) * (g.t1 - g.t0); return g; };
+const mxAt = (F, x) => { if (x >= F.W + 20) return -2; let a = 0; for (let k = 0; k < F.SL.length; k++) { if (F.SL[k].x <= x + .5) a = k; else break; } return a; };
+const MXFL = a => html`<svg class="mx-fl" width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" style=${`transform:rotate(${Math.round(a + 180)}deg)`}><path d="M7 1.5l4 10-4-2.4-4 2.4z" fill="currentColor"/></svg>`;
+const mxUseBus = bus => { const [k, setK] = useState(bus.k ?? -1); useEffect(() => { const f = x => setK(x); bus.add(f); if (bus.k != null) f(bus.k); return () => bus.delete(f); }, [bus]); return k; };
+const MxTrame = (F, g) => { const { SL, W } = F, [a, b] = F.nu, f = h => cl(h, 0, 24) * F.px, e = .7, id = 'mxg' + F.id;
+  const st = [[0, '#E6EBF5'], [f(a - e), '#E6EBF5'], [f(a + e), '#FFFFFF'], [f(b - e), '#FFFFFF'], [f(b + e), '#E6EBF5'], [W, '#E6EBF5']];
+  const pts = SL.map(s => [(s.x + s.x1) / 2, g.Y(s.o.t)]), d = pts.length > 1 ? curve(pts) : '';
+  const bd = SL.filter(s => s.b), bp = bd.length > 1 ? curve(bd.map(s => [(s.x + s.x1) / 2, g.Y(s.b[1])])) + curve(bd.map(s => [(s.x + s.x1) / 2, g.Y(s.b[0])]).reverse()).replace(/^M/, 'L') + 'Z' : '';
+  const mx = SL.reduce((p, s) => s.o.t > p.o.t ? s : p, SL[0]), mn = SL.reduce((p, s) => s.o.t < p.o.t ? s : p, SL[0]);
+  const vt = []; let ep = null; SL.forEach((s, k) => { if (s.o.gu < MXV) { ep = null; return; } if (!ep) { ep = { s }; vt.push(ep); } else if (s.o.gu > ep.s.o.gu) ep.s = s; });
+  const zl = F.z ?? 0, Yz = v => g.m1 - cl((v - zl) / MXZ, 0, 1) * (g.m1 - g.m0), iz = F.mo ? SL.map(s => { const r = iso7(s.o, F.z); return r.v == null || r.v - zl > MXZ ? null : [(s.x + s.x1) / 2, Yz(r.v)]; }) : [];
+  const isoP = []; let sg = []; iz.forEach(p => { if (!p) { if (sg.length) isoP.push(sg); sg = []; } else sg.push(p); }); if (sg.length) isoP.push(sg);
+  return html`<svg class="mx-svg" width=${W} height=${g.H} viewBox=${`0 0 ${W} ${g.H}`} aria-hidden="true">
+    <defs><linearGradient id=${id + 'f'} gradientUnits="userSpaceOnUse" x1="0" x2=${W} y1="0" y2="0">${st.map(([x, c]) => html`<stop offset=${(x / W).toFixed(5)} stop-color=${c}/>`)}</linearGradient>
+      <linearGradient id=${id + 't'} gradientUnits="userSpaceOnUse" x1="0" x2=${W} y1="0" y2="0">${pts.map(([x], k) => html`<stop offset=${(x / W).toFixed(5)} stop-color=${ech7(ECF, SL[k].o.t)}/>`)}</linearGradient></defs>
+    <rect x="0" y="0" width=${W} height=${g.hx - 9} fill=${`url(#${id}f)`}/>
+    ${SL.map((s, k) => k > 0 && html`<line x1=${s.x} x2=${s.x} y1="0" y2=${g.hx - 9} stroke="#E3DDD1" stroke-width="1"/>`)}
+    ${[6, 12, 18].map(h => html`<text x=${h * F.px} y=${g.hx} text-anchor="middle" class="mx-hx">${h}${NB}h</text>`)}
+    ${SL.map(s => { const w = s.x1 - s.x, z = 24; return html`<image href=${'img/' + JN7(s.o.im, s.nt) + '.svg'} x=${s.x + (w - z) / 2} y=${g.ic} width=${z} height=${z}/>`; })}
+    <line x1="0" x2=${W} y1=${g.pb} y2=${g.pb} stroke="#DAD3C6" stroke-width="1"/>
+    ${SL.map(s => { const o = s.o; if (!(o.R >= .2)) return null; const iv = o.R / Math.max(1, o.st), h = Math.round(4 + 26 * Math.min(1, Math.sqrt(iv / 3))), w = s.x1 - s.x;
+      return html`<rect x=${s.x + 3} y=${g.pb - h} width=${Math.max(2, w - 6)} height=${h} rx="2.5" fill=${PLF(o)[0]} fill-opacity=${opq7(o)}/><text x=${(s.x + s.x1) / 2} y=${g.pb - h - 4} text-anchor="middle" class="mx-mm" style=${`fill:${PLF(o)[1]}`}>${mm7(o)}</text>`; })}
+    ${bp && html`<path d=${bp} fill=${`url(#${id}t)`} fill-opacity=".2"/>`}
+    ${d && html`<path d=${d} fill="none" stroke=${`url(#${id}t)`} stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`}
+    <text x=${(mx.x + mx.x1) / 2} y=${g.Y(mx.o.t) - 10} text-anchor="middle" class="mx-ex">${fr(Math.round(mx.o.t))}°</text>
+    ${Math.round(mn.o.t) < Math.round(mx.o.t) && html`<text x=${(mn.x + mn.x1) / 2} y=${g.Y(mn.o.t) + 19} text-anchor="middle" class="mx-ex mx-mn">${fr(Math.round(mn.o.t))}°</text>`}
+    ${vt.map(({ s }) => { const o = s.o, cx = (s.x + s.x1) / 2, tx = `${o.gu}`, w = 50 + tx.length * 7.4; return html`<g class=${'mx-vp' + (o.gu >= 70 ? ' fort' : '')} transform=${`translate(${cx.toFixed(1)},${g.pv})`}>
+      <rect x=${-w / 2} y="-9.5" width=${w} height="19" rx="9.5"/>${o.a != null && html`<path d="M0-5l3.6 9-3.6-2.2-3.6 2.2z" transform=${`translate(${(-w / 2 + 10).toFixed(1)},0) rotate(${Math.round(o.a + 180)})`}/>`}<text x=${-w / 2 + 18} y="4">${tx}<tspan class="u"> km/h</tspan></text></g>`; })}
+    ${F.mo && html`<rect x="0" y=${g.m0} width=${W} height=${g.m1 - g.m0} fill="#F5F7FB"/><line x1="0" x2=${W} y1=${g.m1} y2=${g.m1} stroke="#B9B0A0" stroke-width="1"/>
+      ${isoP.map(p => p.length > 1 ? html`<path d=${curve(p)} fill="none" stroke="#5A6BD6" stroke-width="1.6" stroke-linecap="round"/>` : html`<circle cx=${p[0][0]} cy=${p[0][1]} r="1.6" fill="#5A6BD6"/>`)}
+      ${SL.map(s => s.o.ln != null && html`<g transform=${`translate(${((s.x + s.x1) / 2).toFixed(1)},${Yz(s.o.ln).toFixed(1)})`} class="mx-ln"><path d="M0-4v8M-3.5-2l7 4M-3.5 2l7-4" stroke-width="1.4" stroke-linecap="round"/></g>`)}`}
+  </svg>`; };
+// la tête de lecture (trait fixe et point sur la courbe) et la lecture en clair du créneau visé
+function MxTete({ F, g, bus, PH }) { const k = mxUseBus(bus), s = F.SL[k];
+  return html`<span class="mx-tl" style=${`left:${PH}px;height:${g.hx - 9}px`} aria-hidden="true">${s && html`<i style=${`top:${g.Y(s.o.t).toFixed(1)}px;border-color:${ech7(ECF, s.o.t)}`}/>`}</span>`; }
+function MxLect({ F, bus, suiv }) { const k = mxUseBus(bus);
+  if (k === -2) return html`<div class="mx-lc mx-lcs" aria-live="polite"><p class="mx-q"><b>Fin de ${F.d.p.j}</b></p><p class="mx-cv">${suiv ? `On passe à ${suiv.p.j} ${suiv.p.d}…` : 'Pas de jour suivant détaillé.'}</p></div>`;
+  const s = F.SL[k]; if (!s) return html`<div class="mx-lc"/>`;
+  const o = s.o, n = JN7(o.im, s.nt), r = iso7(o, F.z), q = rq7(o), rs = o.f != null && o.t - o.f >= 3, b = s.b && Math.round(s.b[1]) - Math.round(s.b[0]) >= 3 ? s.b : null;
+  const fx = [[o.vg ? 'Pluie verglaçante' : o.ne ? 'Neige' : 'Pluie', o.R >= .2 ? html`<span style=${`color:${PLF(o)[1]}`}>${mm7(o)}</span>` : o.R >= .05 ? 'gouttes' : 'sec', q != null ? `risque ${q}${NB}%` : ''],
+    ['Vent', o.w < 2 ? 'calme' : html`${o.a != null && MXFL(o.a)}${o.w}${NB}km/h`, html`<span class=${o.gu >= 70 ? 'g2' : o.gu >= MXV ? 'g1' : ''}>rafales ${o.gu}</span>`],
+    F.iso && ['Iso 0', r.v == null ? '–' : z07(r.v), o.ln != null ? `neige dès ${NBm(o.ln)}${NB}m` : r.inc ? 'incertain' : r.inv ? 'plus doux en altitude' : ''],
+    ['Pression', o.pm == null ? '–' : `${Math.round(o.pm)}${NB}hPa`, '']].filter(Boolean);
+  return html`<div class="mx-lc" aria-live="polite" aria-atomic="true"><p class="mx-q"><b>De ${hh7(o.h)} à ${hh7((o.h + o.st) % 24)}</b></p>
+    <div class="mx-l1"><img src=${'img/' + n + '.svg'} alt="" width="38" height="38"/><b class="mx-tv" style=${`--tc:${ech7(ECF, o.t)}`}>${fr(Math.round(o.t))}°</b>
+      <span class="mx-cv">${CIEL[n] || ''}${(rs || b) && html`<small>${rs ? `ressenti ${fr(Math.round(o.f))}°` : ''}${rs && b ? ', ' : ''}${b ? `${fr(Math.round(b[0]))} à ${fr(Math.round(b[1]))}° selon les modèles` : ''}</small>`}</span></div>
+    <dl class=${'mx-f' + (fx.length < 4 ? ' f3' : '')}>${fx.map(([a, v, w]) => html`<div><dt>${a}</dt><dd>${v}${w ? html`<small>${w}</small>` : ''}</dd></div>`)}</dl></div>`; }
+function MxFrise({ S, c, d, i, zl, mo, suiv, onSuiv }) {
+  const [vw, setVw] = useState(0), pl = vw >= 640 ? Math.floor((vw * .7 - 150) / 24) : 0, F = useMemo(() => mxFil(S, c, d, i, zl, mo, pl), [d, i, zl, mo, pl]), g = useMemo(() => mxY(F), [F]);
+  const sc = useRef(null), bus = useMemo(() => new Set(), [F]), cur = useRef(-1), raf = useRef(0), fin = useRef(0), glis = useRef(false);
+  htmPreact.useLayoutEffect(() => { const e = sc.current; if (!e) return; const m = () => setVw(e.clientWidth); m(); if (typeof ResizeObserver !== 'function') return; const o = new ResizeObserver(m); o.observe(e); return () => o.disconnect(); }, []);
+  const PH = Math.round((vw || 340) * .3);
+  const emet = k => { if (k === cur.current) return; cur.current = bus.k = k; bus.forEach(f => f(k)); };
+  const lit = () => { raf.current = 0; const e = sc.current; if (!e) return; const k = mxAt(F, e.scrollLeft); emet(k); clearTimeout(fin.current);
+    if (k === -2 && suiv) fin.current = setTimeout(() => { if (sc.current && mxAt(F, sc.current.scrollLeft) === -2) onSuiv(); }, 650); };
+  useEffect(() => () => clearTimeout(fin.current), []);
+  const doux = () => !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const va = (k, lisse) => { const e = sc.current, s = F.SL[cl(k, 0, F.SL.length - 1)]; if (!e || !s) return; e.scrollTo({ left: s.x, behavior: lisse && doux() ? 'smooth' : 'auto' }); if (!lisse) emet(F.SL.indexOf(s)); };
+  // départ : le premier créneau où il tombe quelque chose dans la journée, sinon celui de 13 h
+  const k0 = () => { const w = F.SL.findIndex(s => s.o.R >= .2 && s.o.h >= 6); if (w >= 0) return w; let a = 0; F.SL.forEach((s, k) => { if (Math.abs(s.o.h + s.o.st / 2 - 14) < Math.abs(F.SL[a].o.h + F.SL[a].o.st / 2 - 14)) a = k; }); return a; };
+  htmPreact.useLayoutEffect(() => { if (!vw) return; cur.current = -1; va(k0()); }, [vw > 0, F]);
+  const clav = e => { const k = cur.current < 0 ? F.SL.length - 1 : cur.current;
+    if ((e.key === 'ArrowRight' && k >= F.SL.length - 1) || e.key === 'PageDown') { if (suiv) { e.preventDefault(); onSuiv(); } return; }
+    const n = e.key === 'ArrowRight' ? k + 1 : e.key === 'ArrowLeft' ? k - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? F.SL.length - 1 : null; if (n == null) return; e.preventDefault(); va(n); };
+  const vise = cx => { const e = sc.current; if (!e) return; const x = cx - e.getBoundingClientRect().left + e.scrollLeft - PH; if (x > F.W + 10) { if (suiv) onSuiv(); return; }
+    let a = 0; F.SL.forEach((s, j) => { if (Math.abs((s.x + s.x1) / 2 - x) < Math.abs((F.SL[a].x + F.SL[a].x1) / 2 - x)) a = j; }); va(a, 1); };
+  const down = e => { if (e.pointerType !== 'mouse' || e.button) return; const el = sc.current, x0 = e.clientX, s0 = el.scrollLeft; glis.current = false; el.style.scrollSnapType = 'none';
+    const mv = ev => { const dx = ev.clientX - x0; if (Math.abs(dx) > 4) glis.current = true; if (glis.current) el.scrollLeft = s0 - dx; };
+    const up = ev => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (glis.current) { const k = mxAt(F, el.scrollLeft + 10); if (k >= 0) va(k, 1); setTimeout(() => { el.style.scrollSnapType = ''; }, 450); } else { el.style.scrollSnapType = ''; vise(ev.clientX); } };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); };
+  const trame = useMemo(() => MxTrame(F, g), [F, g]), jn = `${d.p.j} ${d.p.d}`;
+  return html`<div class="mx-fr">
+    <${MxLect} F=${F} bus=${bus} suiv=${suiv}/>
+    <div class="mx-fw">
+      <div class="mx-sc" ref=${sc} tabindex="0" role="group" aria-label=${`Frise de ${jn}, créneau par créneau. Flèches gauche et droite : créneau précédent ou suivant${suiv ? ` ; au bout, ${suiv.p.j}` : ''}.`}
+        style=${`scroll-padding-left:${PH}px`} onScroll=${() => { if (!raf.current) raf.current = requestAnimationFrame(lit); }} onKeyDown=${clav} onPointerDown=${down}
+        onClick=${e => { if (e.pointerType === 'mouse' || e.detail === 0) return; vise(e.clientX); }}>
+        <div class="mx-in" style=${`width:${F.W + (vw || 340) + (suiv ? 60 : 0)}px;height:${g.H}px`}><span class="mx-av" style=${`width:${PH}px;height:${g.hx - 9}px`}/>
+          <div class="mx-tr" style=${`left:${PH}px`}>${trame}</div>
+          ${F.SL.map(s => html`<span class="mx-sn" style=${`left:${PH + s.x}px`}/>`)}
+          ${suiv && html`<span class="mx-sn" style=${`left:${PH + F.W + 40}px`}/><span class="mx-qu" style=${`left:${PH + F.W + 14}px;height:${g.hx - 9}px`} aria-hidden="true"><b>${MAJ(suiv.p.j)} ${suiv.p.d}</b><span>jour suivant</span><i>›</i></span>`}
+        </div>
+      </div>
+      <${MxTete} F=${F} g=${g} bus=${bus} PH=${PH}/>
+      ${F.mo && html`<span class="mx-mt" style=${`top:${g.m0 + 1}px`} aria-hidden="true">Iso 0</span>`}
+    </div></div>`; }
+
+// la carte du jour, ouverte sous sa ligne
+function MxCarte({ S, c, d, i, zl, mo, ch, sv, prec, suiv, ouvre, id }) {
+  const B = useMemo(() => mxBull(c, S, d, i, zl, mo), [d, i, zl, mo]), f = FIA(d), jn = `${MAJ(d.p.j)} ${d.p.d}`, sur = i >= 7;
+  const IC = { mt: FLK7, vt: LI('<path d="M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8"/>', 15), rs: LI('<path d="M12 3v11M9 17a3 3 0 1 0 6 0c0-1.2-.6-2.1-1.5-2.7V5.5a1.5 1.5 0 0 0-3 0v8.8C9.6 14.9 9 15.8 9 17z"/>', 15), fo: LI('<path d="M4 12h16M7 8l-3 4 3 4M17 8l3 4-3 4"/>', 15) };
+  return html`<div class="mx-c" id=${id} role="region" aria-label=${`${jn} en détail`}>
+    <div class="mx-ch"><div><h3 class="mx-cn">${jn}</h3><span class="mx-fi"><i style=${`background:${sur ? '#C9A46A' : f[0]}`}/>${sur ? 'au-delà d’une semaine, moins sûr' : `fiabilité ${f[1] === 'fiable' ? 'bonne' : f[1] === 'moyen' ? 'moyenne' : 'faible'}`}</span></div>
+      <p class="mx-ct"><span class="mx-lo">${fr(Math.round(d.lo))}°</span><span class="mx-hi">${fr(Math.round(d.hi))}°</span></p></div>
+    ${ch && html`<p class="mx-cg"><i aria-hidden="true"/><span>Depuis ta visite ${sv.lab}, ce jour ${ch.t}.</span></p>`}
+    <p class="mx-bu">${B.s}</p>
+    ${B.x.length > 0 && html`<ul class="mx-bx">${B.x.map(([k, t]) => html`<li class=${'mx-b-' + k}>${IC[k]}<span>${t}</span></li>`)}</ul>`}
+    <${MxFrise} S=${S} c=${c} d=${d} i=${i} zl=${zl} mo=${mo} suiv=${suiv && suiv.d} onSuiv=${() => suiv && ouvre(suiv.i, 1)}/>
+    <div class="mx-nav"><button type="button" class="mx-nb" disabled=${!prec} onClick=${() => prec && ouvre(prec.i, 1)}><span aria-hidden="true">‹ </span>${prec ? `${MAJ(prec.d.p.j.slice(0, 3))}. ${prec.d.p.d}` : ''}<span class="vh">${prec ? ' : jour précédent' : ''}</span></button>
+      ${i < 7 ? html`<a class="mx-dj" href=${`#jour-${c.id}-${i}`} onClick=${e => { e.preventDefault(); go(`jour-${c.id}-${i}`); }}>Toute la journée</a>` : html`<span/>`}
+      <button type="button" class="mx-nb" disabled=${!suiv} onClick=${() => suiv && ouvre(suiv.i, 1)}>${suiv ? `${MAJ(suiv.d.p.j.slice(0, 3))}. ${suiv.d.p.d}` : ''}<span class="vh">${suiv ? ' : jour suivant' : ''}</span><span aria-hidden="true"> ›</span></button></div>
+  </div>`; }
+// la tendance (jours sans détail des heures) : quelques mots, pas de frise
+const MxCarteT = ({ t, id }) => html`<div class="mx-c" id=${id} role="region" aria-label=${`${MAJ(t.p.j)} ${t.p.d} en détail`}>
+  <div class="mx-ch"><div><h3 class="mx-cn">${MAJ(t.p.j)} ${t.p.d}</h3><span class="mx-fi"><i style="background:#C9A46A"/>simple tendance, moins sûre</span></div><p class="mx-ct"><span class="mx-lo">${fr(t.lo)}°</span><span class="mx-hi">${fr(t.hi)}°</span></p></div>
+  <p class="mx-bu">${MAJ(t.x || '')}.${t.R >= 1 ? ` ${t.mx ? 'Jusqu’à ' : ''}${cu(t.R)}${NB}${t.ne ? 'cm de neige' : 'mm'} sur la journée.` : ''}${t.sp != null && isFinite(t.sp) && t.sp >= 3 ? ` Les scénarios s’écartent de ±${NB}${t.sp}°.` : ''}</p>
+  <p class="mx-bx mu">Pas encore de détail heure par heure : le modèle américain GFS et son ensemble ne donnent qu’une tendance à cette échéance.</p></div>`;
+
+function MixB({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.filter(o => o.j).map(o => o.j), T = A.filter(o => !o.j && o.t).map(o => o.t);
+  const [, maj] = useState(0); useEffect(() => { if (!CI && !(c.com && c.com.z != null)) indexC().then(() => maj(x => x + 1)).catch(() => {}); }, [c]);
+  const zl = c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z ?? null : null, mo = mont7(c, zl);
+  const sv = useMemo(() => { try { return rvSuivi(c, [...W7, ...JX]); } catch { return null; } }, [c.id]), CH = (sv && sv.ch) || {};
+  const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
+  const dk = paris(Date.now() + 864e5).k, i0 = Math.max(0, W7.findIndex(d => d.p.k === dk));   // demain ouvert par défaut (sinon le premier jour)
+  const [ouv, setOuv] = useState(i0), lr = useRef(null); useEffect(() => { setOuv(i0); }, [c.id]);
+  const tete = html`<div class="t7tete"><h2>Les prochains jours</h2><button type="button" class=${'t7gb' + (gr ? ' on' : '')} onClick=${vue} aria-label=${gr ? 'Voir les jours' : 'Voir en graphique'} title=${gr ? 'Voir les jours' : 'Voir en graphique'}>${gr ? G10T : G10I}<span>${gr ? 'Jours' : 'Graphique'}</span></button></div>`;
+  if (gr) return html`<section class="vm-7 t7 mx">${tete}<${Graphe10} S=${S} c=${c}/></section>`;
+  const R = [...W7.map((d, i) => ({ d, i })), ...JX.map((d, k) => ({ d, i: 7 + k })), ...T.map((t, k) => ({ t, d: t, i: 7 + JX.length + k }))];
+  const ouvre = (i, voir) => { setOuv(ouv === i && !voir ? -1 : i); if (voir) requestAnimationFrame(() => { const b = lr.current && lr.current.querySelector(`[data-i="${i}"]`); if (b) { const r = b.getBoundingClientRect(); if (r.top < 60 || r.top > innerHeight * .6) scrollBy({ top: r.top - 70, behavior: 'smooth' }); } }); };
+  const clav = (e, j) => { const n = e.key === 'ArrowDown' ? j + 1 : e.key === 'ArrowUp' ? j - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? R.length - 1 : null; if (n == null) return; e.preventDefault();
+    const b = lr.current && lr.current.querySelector(`[data-i="${R[cl(n, 0, R.length - 1)].i}"]`); if (b) b.focus(); };
+  const nch = Object.keys(CH).length, chJ = R.filter(r => CH[r.d.p.k]).map(r => r.d.p.k === dk ? 'demain' : r.d.p.j);
+  const ligne = (r, j) => { const { d, i, t } = r, on = ouv === i, m = CH[d.p.k], sur = i >= 7, id = `mx-${c.id}-${i}`, ab = `${MAJ(d.p.j.slice(0, 3))}.`;
+    const C = t ? null : mxCel(c, d, i), lo = Math.round(t ? t.lo : d.lo), hi = Math.round(t ? t.hi : d.hi), q = t ? (t.R >= 1 ? `${cu(t.R)} ${t.ne ? 'cm de neige' : 'mm'}` : '') : mxCu(d), gu = !t && d.g >= MXV;
+    const dm = d.p.k === dk, lab = `${MAJ(d.p.j)} ${d.p.d}${dm ? ', demain' : ''}${sur ? ', prévision moins sûre' : ''} : de ${fr(lo)} à ${fr(hi)}°. ${t ? `Tendance : ${t.x || ''}.` : MAJ(mxTxt(C)) + '.'}${q ? ` ${MAJ(q)}.` : ''}${gu ? ` Rafales jusqu’à ${d.g} km/h.` : ''}${m ? ' La prévision a changé depuis ta visite.' : ''}`;
+    const sep = sur && (j === 0 || R[j - 1].i < 7) ? html`<li class="mx-sep" aria-hidden="true"><span>Au-delà d’une semaine, moins sûr</span></li>` : null;
+    return html`${sep}<li class=${'mx-li' + (on ? ' on' : '') + (sur ? ' sur' : '')}>
+      <button type="button" class="mx-r" data-i=${i} aria-expanded=${on} aria-controls=${id} aria-label=${lab} onClick=${() => ouvre(i)} onKeyDown=${e => clav(e, j)}>
+        <span class="mx-n"><b>${dm ? 'Demain' : ab}</b><small>${dm ? `${d.p.j.slice(0, 3)}. ${d.p.d}` : d.p.d}</small>${m && html`<i class="mx-pt" title="A changé depuis ta visite"/>`}</span>
+        <span class="mx-b" aria-hidden="true">${t ? html`<span class="mx-k mx-kt" style=${`left:0;width:100%;background-color:${mxTcol(t)}`}><em>tendance</em></span>`
+          : C.map(s => html`<span class=${'mx-k' + (MXCLR[s.ty] ? ' fo' : '')} style=${`left:${(s.x0 / .24).toFixed(2)}%;width:${((s.x1 - s.x0) / .24).toFixed(2)}%;background:${s.col}`}>${s.lab && html`<em>${s.lab}</em>`}${s.ty === 'ne2' || s.ty === 'ne3' ? !s.lab && FLK7 : ''}</span>`)}
+          ${[6, 12, 18].map(h => html`<i class="mx-tk" style=${`left:${h / .24}%`}/>`)}</span>
+        <span class="mx-t"><b>${fr(hi)}°</b><small>${fr(lo)}°</small>${gu && html`<i class=${'mx-vt' + (d.g >= 70 ? ' g2' : '')} title=${`Rafales ${d.g} km/h`}>${LI('<path d="M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8"/>', 12)}</i>`}</span>
+      </button>
+      ${on && (t ? html`<${MxCarteT} t=${t} id=${id}/>` : html`<${MxCarte} S=${S} c=${c} d=${d} i=${i} zl=${zl} mo=${mo} ch=${m} sv=${sv} prec=${R[j - 1] && !R[j - 1].t ? R[j - 1] : null} suiv=${R[j + 1] && !R[j + 1].t ? R[j + 1] : null} ouvre=${ouvre} id=${id}/>`)}
+    </li>`; };
+  return html`<section class="vm-7 t7 mx">${tete}
+    ${sv && !sv.rien && html`<p class=${'mx-sv' + (nch ? ' on' : '')}>${nch ? html`<i aria-hidden="true"/><span>Depuis ta visite ${sv.lab}, la prévision a changé pour <b>${chJ.slice(0, -1).join(', ')}${chJ.length > 1 ? ' et ' : ''}${chJ[chJ.length - 1]}</b>.</span>` : html`<span>Depuis ta visite ${sv.lab}, la prévision se confirme.</span>`}</p>`}
+    <div class="mx-carte">
+      <div class="mx-hd" aria-hidden="true"><span/><span class="mx-hb">${[6, 12, 18].map(h => html`<span style=${`left:${h / .24}%`}>${h}${NB}h</span>`)}</span><span/></div>
+      <ul class="mx-l" ref=${lr}>${R.map(ligne)}</ul>
+      <div class="mx-lg"><p class="mx-lk" aria-hidden="true">${[['sol', 'soleil'], ['tn', 'nuages'], ['p1', 'pluie faible'], ['p3', 'forte pluie'], ['ne2', 'neige'], ['vg', 'verglas'], ['n0', 'nuit']].map(([k, n]) => html`<span><i style=${`background:${MXC[k]}`}/>${n}</span>`)}</p>
+        <p>Chaque case est un créneau de 3 h (de 6 h au-delà du 6e jour). Chiffres : mm de pluie (cm de neige) de l’averse. Touche un jour pour son bulletin et sa frise.${sv && sv.rien ? ' Reviens plus tard : un point orange marquera les jours dont la prévision a nettement changé.' : ''}</p></div>
+    </div></section>`; }
+const Sept7 = MixB;
 
 // navigation : cartes météo et pages de suivi, rangées par thème (titres seuls dans les menus)
 const SVI = { modele: 'M3 7c4-3 8 3 12 0s4-2 6-1M3 12c4-3 8 3 12 0s4-2 6-1M3 17c4-3 8 3 12 0s4-2 6-1', radar: 'M12 3.5c3.2 4.2 5.5 7.3 5.5 10a5.5 5.5 0 0 1-11 0c0-2.7 2.3-5.8 5.5-10z', vent: 'M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8',
