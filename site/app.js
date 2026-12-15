@@ -2122,7 +2122,7 @@ function Grille4({ S, c }) {
       aria-expanded=${on} aria-controls=${on ? id + '-d' : undefined} aria-label=${lab} onClick=${() => ouvre(j, k)} onKeyDown=${e => clav(e, j, k)}>
       <span class="g4l"><${Ic} n=${m.im} s=${26} v=${m.gu >= VF}/><b class="g4t">${fr(m.t)}°</b></span>${m.f != null && html`<small class="g4rs">ress. ${fr(m.f)}°</small>`}
       <span class="g4x2">${y ? html`<small class=${'g4q ' + (m.vg ? 'vg' : m.ne ? 'qn' : 'qp')}>${q4(m)}</small>` : m.rq != null && m.rq >= 30 && m.rq <= 80 ? html`<small class="g4pq">${GT7}${Math.round(m.rq / 10) * 10}${NB}%</small>` : ''}
-      <small class="g4w">${m.w >= 2 && m.a != null && fl4(m.a)}${m.w < 2 ? 'calme' : m.w}</small>${m.gu >= 50 && html`<small class=${'g4g ' + (m.gu >= 70 ? 'g2' : 'g1')}>raf. ${m.gu}</small>`}
+      <small class="g4w">${m.w >= 2 && m.a != null && fl4(m.a)}${m.w < 2 ? 'calme' : m.w}</small>${m.gu >= 50 && html`<small class=${'g4raf ' + (m.gu >= 70 ? 'g2' : 'g1')}>raf. ${m.gu}</small>`}
       ${m.ln != null && html`<small class="g4ln">${FLK7}${NBm(m.ln)}${NB}m</small>`}</span>
     </button>`; };
   const det = (() => { if (!sel || !ok(sel[0], sel[1])) return null; const [j, k] = sel, r = J[j], m = r.M[k], nu = k < 3 ? r.nu : (J[j + 1] || r).nu;
