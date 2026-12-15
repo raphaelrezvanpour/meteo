@@ -1,1 +1,17 @@
-carte_fr.soleil : présent 7 jours ; avenir : présent
+soleil : runs [('icon-d2', '2026-12-15T21Z', 160203, 'échéances 0…48 (49)'), ('icon-eu', '2026-12-15T18Z', 28397, 'échéances 0…120 (121)'), ('ifs', '2026-12-15T12Z', 2747, 'échéances 0…240 (65)')]
+soleil : plan {1: ['icon-d2', 'icon-eu'], 2: ['icon-eu'], 3: ['icon-eu'], 4: ['icon-eu'], 5: ['ifs'], 6: ['ifs'], 7: ['ifs']} ; jours couverts {'icon-d2': [1], 'icon-eu': [1, 2, 3, 4], 'ifs': [1, 2, 3, 4, 5, 6, 7]}
+soleil : 65/65 échéances lues (23 s), icon-d2 11, icon-eu 44, ifs 10
+soleil : 2026-12-17 (icon-d2+icon-eu) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 4.8), ('Alpes du Sud', 2.5), ('Pyrénées', 0.7), ('Massif central', 1.1), ('Jura', 4.6), ('Vosges', 1.2), ('Corse', 0.2)] ; 582 Ko
+soleil : 2026-12-18 (icon-eu) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 3.0), ('Alpes du Sud', 0.9), ('Pyrénées', 2.3), ('Massif central', 2.1), ('Jura', 1.9), ('Vosges', 0.2), ('Corse', 0.6)] ; 621 Ko
+soleil : 2026-12-19 (icon-eu) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 0.8), ('Alpes du Sud', 0.1), ('Pyrénées', 1.9), ('Massif central', 0.0), ('Jura', 0.3), ('Vosges', 0.0), ('Corse', 0.4)] ; 473 Ko
+soleil : 2026-12-20 (icon-eu) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 0.2), ('Alpes du Sud', 0.1), ('Pyrénées', 2.1), ('Massif central', 0.1), ('Jura', 0.2), ('Vosges', 1.4), ('Corse', 0.0)] ; 515 Ko
+soleil : 2026-12-21 (ifs) mer de nuages [('Alpes du Nord', 1700)] ; au-dessus de 1 000 m [('Alpes du Nord', 3.9), ('Alpes du Sud', 7.3), ('Pyrénées', 0.4), ('Massif central', 0.4), ('Jura', 0.3), ('Vosges', 0.0), ('Corse', 4.4)] ; 636 Ko
+soleil : 2026-12-22 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 1.0), ('Alpes du Sud', 3.9), ('Pyrénées', 0.6), ('Massif central', 1.7), ('Jura', 0.2), ('Vosges', 0.0), ('Corse', 0.0)] ; 617 Ko
+soleil : 2026-12-23 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 6.6), ('Alpes du Sud', 7.2), ('Pyrénées', 0.5), ('Massif central', 5.7), ('Jura', 3.2), ('Vosges', 0.0), ('Corse', 7.9)] ; 690 Ko
+soleil : 7 jours, 4133 Ko d'images, 42 s au total (heures 0 s, tables 2 s, pixels 4 s, images 13 s)
+==== normal : 43 s ; jours gardés ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23']
+soleil : runs [('icon-d2', '2026-12-15T21Z', 160203, 'échéances 0…48 (49)'), ('icon-eu', '2026-12-15T18Z', 28397, 'échéances 0…120 (121)'), ('ifs', '2026-12-15T12Z', 2747, 'échéances 0…240 (65)')]
+soleil : plan {1: ['icon-d2', 'icon-eu'], 2: ['icon-eu'], 3: ['icon-eu'], 4: ['icon-eu'], 5: ['ifs'], 6: ['ifs'], 7: ['ifs']} ; jours couverts {'icon-d2': [1], 'icon-eu': [1, 2, 3, 4], 'ifs': [1, 2, 3, 4, 5, 6, 7]}
+soleil : 0/65 échéances lues (12 s), icon-d2 11, icon-eu 44, ifs 10
+soleil : jour 2026-12-17 sans modèle
+==== limite10s : 12 s ; jours gardés None
