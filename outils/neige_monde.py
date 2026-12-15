@@ -16,10 +16,14 @@ import numpy as np
 UA = {'User-Agent': 'Embellie-neige (github.com/raphaelrezvanpour/meteo)'}
 
 
+_LIMITE = [None]   # heure (time.time()) au-delà de laquelle on ne télécharge plus rien (neige fraîche : temps maximal, pour ne jamais bloquer le reste du calcul)
 def _get(url, log, timeout=90, essais=3, **kw):
     import requests
     err = None
+    if _LIMITE[0] and time.time() > _LIMITE[0]: return None
+    if _LIMITE[0]: timeout = max(5, min(timeout, _LIMITE[0] - time.time() + 5))
     for i in range(essais):
+        if i and _LIMITE[0] and time.time() > _LIMITE[0]: break
         try:
             h = {**UA, **(kw.get('headers') or {})}; k2 = {k: v for k, v in kw.items() if k != 'headers'}
             r = requests.get(url, timeout=timeout, headers=h, **k2)
@@ -874,7 +878,7 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
     if points:
         pla = np.array([p[0] for p in points]); plo = np.array([p[1] for p in points]); pz = np.array([p[2] for p in points], 'f4')
         pr = (_my(n_) - _my(pla)) / (_my(n_) - _my(s_)) * Hc - .5; pc = (plo - o_) / (e_ - o_) * Wc - .5; pcum = np.zeros(len(points), 'f4'); PJ = []
-    acc = np.zeros((H, W), 'f4'); J = []; src_jour = [set() for _ in fins]; manque = 0; dur = {}
+    acc = np.zeros((H, W), 'f4'); J = []; src_jour = [set() for _ in fins]; manque = 0; dur = {}; trou = False
     for a, b, L in plan:
         tr = time.time(); parts = []
         for S in L:
@@ -882,7 +886,7 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
             if Pa is None or Pb is None: continue
             P = np.maximum(Pb - Pa, 0); Lm = (champ(S, a, 'SNOWLMT') + champ(S, b, 'SNOWLMT')) / 2; Z0 = (champ(S, a, 'HZEROCL') + champ(S, b, 'HZEROCL')) / 2
             parts.append((S, P, Lm, Z0))
-        if not parts: manque += 1
+        if not parts: manque += 1; trou = True   # une tranche sans modèle : les jours suivants seraient sous-estimés, on ne les montre pas
         for i, f in enumerate(fins):
             if a < f: src_jour[i].update(S['nom'] for S, *_ in parts)
         for S_, *_ in parts: S_['fin'] = max(S_.get('fin', b), b)   # dernière heure où la source a servi
@@ -901,8 +905,9 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
                 pcum += q(P) * (1 / (1 + np.exp(-(pz - q(Lm)) / 70))) * cmm((q(Z0) - pz) * .0065)
         dur['tranches'] = dur.get('tranches', 0) + time.time() - tr
         for i, f in enumerate(fins):
-            if b == f: J.append(acc.copy()); PJ.append(pcum.copy()) if points else None
-    if manque: log('neige fraîche : tranches sans modèle', manque)
+            if b == f and not trou: J.append(acc.copy()); PJ.append(pcum.copy()) if points else None
+    if manque: log('neige fraîche : tranches sans modèle', manque, '; jours gardés (complets) :', len(J))
+    if not J: log('neige fraîche : aucun jour complet'); return None
     log(f"neige fraîche : cumul calculé ({dur.get('tranches', 0):.0f} s pour {len(plan)} tranches de 3 ou 6 h)")
     # ---- images : fond (relief ombré sans neige) et calques par jour
     sh = R[..., 0].astype('f4') / 128; ombre = np.clip(.42 + .62 * sh, .3, 1.25)[..., None]
