@@ -278,6 +278,20 @@
     const AV = NJ && NJ.carte_fr && NJ.carte_fr.avenir && Array.isArray(NJ.carte_fr.avenir.jours) && NJ.carte_fr.avenir.jours.length ? NJ.carte_fr.avenir : null, NAV = AV ? AV.jours.length : 0;
     // soleil prévu (carte_fr.soleil) : couche « Soleil », heures de soleil de chaque jour J+1 … J+7 sur le relief (mer de nuages comprise) ; sans elle, l'ancienne couche (icônes du ciel de demain)
     const SO = NJ && NJ.carte_fr && NJ.carte_fr.soleil && Array.isArray(NJ.carte_fr.soleil.jours) && NJ.carte_fr.soleil.jours.length ? NJ.carte_fr.soleil : null;
+    // heures de soleil d'une station suivie pour un jour de sa prévision (d.p.k) : { h : heures en haut des pistes, plafonnées à la durée possible ; p : durée possible ; x : part du jour au soleil }
+    const soIdx = k => SO ? SO.jours.findIndex(j => { const [y, m, dd] = j.jour.split('-').map(Number); return paris(Date.UTC(y, m - 1, dd, 12)).k === k; }) : -1;
+    const soD = (f, d) => { const i = d && d.p ? soIdx(d.p.k) : -1, a = i >= 0 && f && SO.stations && SO.stations[f.id] && SO.stations[f.id][i]; if (!a || !ok(a[0])) return null;
+      const p = SO.jours[i].poss || 8.5, h = Math.min(a[0], p); return { h, p, x: cl(h / p, 0, 1) }; };
+    // heures affichées (pastilles, phrases, fiche) : jamais plus que la durée du jour possible (plafond, puis arrondi ; vers le bas si l'arrondi la dépasserait)
+    const hS = (h, p) => { h = Math.min(h, p); const n = Math.round(h); return n > p ? Math.floor(p) : n; };
+    // ciel d'une journée (fiche des stations, « Grand soleil demain », tri « Soleil demain ») : d'après les MÊMES heures de soleil que la carte quand elles existent,
+    // seuils SO_GS / SO_EC de la durée du jour possible : grand soleil ≥ 75 %, éclaircies 30 à 75 %, gris < 30 % ; vent fort, neige ou pluie : l'ancien avis reste.
+    // Sans heures de soleil (carte absente, jour au-delà) : l'ancien avis (nébulosité totale, app.js, avis)
+    const SO_GS = .75, SO_EC = .3;
+    const avisJ = (f, d) => { const a = f && f.A && d ? f.A[d.i] : null, s = soD(f, d); if (!s || !a || a[0] === 0 || d.rj > 4 || d.g >= 60) return a || null;
+      const nf = d.i > 0 && f.J[d.i - 1] && f.J[d.i - 1].nei[1] > 5;
+      return s.x >= SO_GS ? [3, nf ? 'Soleil et neige fraîche' : 'Grand soleil'] : s.x >= SO_EC ? [2, nf ? 'Éclaircies et neige fraîche' : 'Éclaircies'] : d.rj > 1 ? [1, 'Quelques flocons'] : [2, 'Gris mais sec']; };
+    const icS = (f, d) => { const s = d.rj > 1 ? null : soD(f, d); return s && M.ico ? M.ico(0, 0, 1 - s.x, true) : icJ(d); };   // icône du ciel : même règle, nébulosité = 1 - part au soleil
     // couche jour par jour affichée (même lecteur pour les deux) : SER ; NS jours ; jC jour choisi
     const nfOn = couche === 'avenir' && !!AV, soOn = couche === 'soleil' && !!SO, SER = nfOn ? AV : soOn ? SO : null, NS = SER ? SER.jours.length : 0, jC = SER ? Math.min(Math.max(jn, 1), NS) : 1;
     // une image chargée une fois (Image gardée) ; rappel à la fin du chargement (nouveau rendu)
@@ -316,7 +330,7 @@
     const uniq = L => { const vu2 = new Set(); return L.filter(s => { const k = gk(s); if (vu2.has(k)) return false; vu2.add(k); return true; }).map(s => REPG.get(gk(s)) || s); }, autres = s => (GRP.get(gk(s)) || 1) - 1;
     const avecB = uniq(S.filter(s => etat(s) !== 'nc')), O = uniq(S.filter(ouv)), O100 = O.filter(s => etat(s) === 'ouvert' || pct(s) >= .99), Hs = uniq(S.filter(s => ok(s.nh) && etat(s) !== 'nc').sort((a, b) => b.nh - a.nh || (b.km || 0) - (a.km || 0)));
     const sPo = avecB.reduce((a, s) => a + (s.po || 0), 0), sPt = avecB.reduce((a, s) => a + (s.po != null && s.pt ? s.pt : 0), 0);
-    const A3 = MGS.filter(f => ok(f.a3)).sort((a, b) => b.a3 - a.a3), kD = kDemain(), dem = f => (f.J || []).find(d => d.p && d.p.k === kD), soleilD = MGS.filter(f => { const d = dem(f); return d && f.A && f.A[d.i] && f.A[d.i][0] === 3; });
+    const A3 = MGS.filter(f => ok(f.a3)).sort((a, b) => b.a3 - a.a3), kD = kDemain(), dem = f => (f.J || []).find(d => d.p && d.p.k === kD), soleilD = MGS.filter(f => { const a = avisJ(f, dem(f)); return a && a[0] === 3; });
     const fJ = MGS[0] && MGS[0].J && MGS[0].J[Math.min(3, MGS[0].J.length - 1)] ? MGS[0].J[Math.min(3, MGS[0].J.length - 1)].p.j : '';
     const quoi = !SK ? 'Ouverture des stations : données indisponibles' : avecB.length === 0 ? 'Aucune station n’a publié de bulletin récent' : `${O.length} station${O.length > 1 ? 's' : ''} ouverte${O.length > 1 ? 's' : ''}${Hs.length ? ` · jusqu’à ${Hs[0].nh}${NB}cm en haut des pistes` : ''}`;
     const pill = !SK ? { n: 1, t: 'Les bulletins des stations ne se chargent pas : nouvel essai dans un moment' } : skRetard ? { n: 1, t: `Bulletins relevés le ${dC(SK.t)} : mise à jour en retard` }
@@ -379,8 +393,8 @@
     const soH = (f, k) => { const a = SO && SO.stations && f && SO.stations[f.id], v = a && a[k - 1]; return v && ok(v[0]) ? v : null; };
     // neige fraîche du jour choisi (pastille posée d'après le gabarit) ; { z: 1 } : pas de neige d'ici là (petit point gris) ; null : au-delà de la prévision de la station (rien)
     // soleil : heures de soleil en haut des pistes le jour choisi, couleur selon la part du jour au soleil
-    const valJ = z => { if (z.v.so) { const v = soH(z.o.f, jC); if (!v) return null; const p = (SO.jours[jC - 1] || {}).poss || 8.5, x = v[0] / p;
-        return { t: `${Math.round(v[0])}${NB}h`, c: coulSO(x), fg: x >= .4 ? '#13224A' : '#fff' }; }
+    const valJ = z => { if (z.v.so) { const v = soH(z.o.f, jC); if (!v) return null; const p = (SO.jours[jC - 1] || {}).poss || 8.5, x = cl(v[0] / p, 0, 1);
+        return { t: `${hS(v[0], p)}${NB}h`, c: coulSO(x), fg: x >= .4 ? '#13224A' : '#fff' }; }
       const n = cumJ(z.o.f, jC); return n == null ? null : n >= 1 ? { t: `+${n}`, c: coulNF(n) } : { z: 1 }; };
     const vJ = z => z.v && (z.v.nf || z.v.so) ? valJ(z) : z.v;
     const base = (la, lo) => { const [fx, fy] = ctr(la, lo); return [l0 + fx * Sw, t0 + fy * Sh]; };   // position à l'écran au zoom 1, sans décalage
@@ -494,7 +508,7 @@
         return html`${tete}soleil au-dessus de ${b - a < 200 ? mT(Math.round((a + b) / 200) * 100) : `${NBm(a)} à ${mT(b)}`}, gris en dessous${R.length <= 2 ? ` (${R.join(', ')})` : ''}${sur}`; }
       if (!P.length) return html`${tete}heures de soleil prévues${sur}`;
       const best = P.reduce((x, y) => y.h > x.h ? y : x);
-      const ou = `${DANS[best.r] || 'dans : ' + best.r} (${Math.round(best.h)}${NB}h)`;
+      const ou = `${DANS[best.r] || 'dans : ' + best.r} (${hS(best.h, d.poss || 8.5)}${NB}h)`;
       return html`${tete}${P.every(x => x.p >= .7) ? 'grand soleil sur tous les massifs' : best.p < .2 ? 'peu de soleil sur les massifs' : best.p < .4 ? `plutôt gris, quelques éclaircies ${ou}` : `le plus de soleil ${ou}`}${sur}`; };
     const lecteur = SER ? html`<div class="mt-nfp" role="group" aria-label=${soOn ? 'Soleil prévu : choisir le jour' : 'Neige fraîche prévue : choisir le jour'}>
         <p class=${'mt-nft' + (soOn ? ' mt-nfs' : '')} aria-live="polite">${soOn ? soTxt(jC) : html`Neige fraîche d’ici <b>${jLab(AV.jours[jC - 1].jour, true)}</b>${AV.jours[jC - 1].part === 0 ? ' · pas de neige prévue' : jC >= 4 ? html` · <em>moins sûr</em>` : ''}`}</p>
@@ -524,7 +538,7 @@
       if (!pr) return html`<div class="mt-sec"><h3>Météo</h3><p class="mt-src">${mg === null ? 'Prévisions des stations indisponibles pour le moment.' : 'Pas encore de prévision détaillée pour cette station (Embellie suit 43 stations ; les autres arriveront).'}</p></div>`;
       const f = pr.f, J = f.J || [], d0 = J[0], d1 = dem(f), E3 = M.merJours ? M.merJours(f) : [], mer = E3.find(e => e.d.i <= 1), jl = d => d.i === 0 ? 'Aujourd’hui' : d.p.k === kD ? 'Demain' : MAJ1(d.p.j);
       return html`<div class="mt-sec"><h3>Météo${pr.d ? html` à ${f.n}<small>à ${Math.round(pr.d)}${NB}km</small>` : html`<small>en haut des pistes (${mT(f.z[0])})</small>`}</h3>
-        <div class="mt-jr">${[d0, d1].filter((d, k, A) => d && A.indexOf(d) === k).map(d => html`${M.Ic && html`<${M.Ic} n=${icJ(d)} s=${30}/>`}<span><b>${jl(d)}</b> · ${f.A && f.A[d.i] ? f.A[d.i][1].toLowerCase() : ''}${d.nei[0] >= 1 ? html` · <b>+${Math.round(d.nei[0])}${NB}cm</b> en haut` : ''}<br/><span class="mt-mu" style="font-size:12.5px">${Math.round(d.tn[0])}° / ${Math.round(d.tx[0])}° en haut · rafales ${d.g}${NB}km/h</span></span>`)}</div>
+        <div class="mt-jr">${[d0, d1].filter((d, k, A) => d && A.indexOf(d) === k).map(d => html`${M.Ic && html`<${M.Ic} n=${icS(f, d)} s=${30}/>`}<span><b>${jl(d)}</b> · ${(avisJ(f, d) || [0, ''])[1].toLowerCase()}${(s_ => s_ ? ` · ${hS(s_.h, s_.p)}${NB}h de soleil` : '')(soD(f, d))}${d.nei[0] >= 1 ? html` · <b>+${Math.round(d.nei[0])}${NB}cm</b> en haut` : ''}<br/><span class="mt-mu" style="font-size:12.5px">${Math.round(d.tn[0])}° / ${Math.round(d.tx[0])}° en haut · rafales ${d.g}${NB}km/h</span></span>`)}</div>
         ${mer && M.merTitre && html`<p class="mt-src" style="color:#13224A"><b>${M.merQuand(mer)}</b> : ${M.merTitre(f, mer.z, mer.v).join(', ')}.</p>`}
         <dl class="mt-dl"><div><dt>Neige à venir (3 jours)</dt><dd>${f.a3 ? `+${f.a3}${NB}cm` : 'pas de neige'}<small>en haut des pistes</small></dd></div>
           <div><dt>Pluie-neige</dt><dd>${f.lim0 ? `neige dès ${M.m100(f.lim0)}` : 'temps sec'}<small>0${NB}°C vers ${M.m100(f.iso[mg.i0] || f.iso[0])}</small></dd></div></dl>
@@ -600,7 +614,7 @@
     const fav = M.MFAV ? M.MFAV() : [], favS = fav.map(id => MGS.find(f => f.id === id)).map(f => f && f.sk && S.find(s => s.id === f.sk.id)).filter(Boolean);
     const FIL = [['ouvertes', 'Le plus de pistes ouvertes'], ['neige', 'Le plus de neige'], ['fraiche', 'Neige fraîche'], ['soleil', 'Soleil demain'], ...(viOk ? [['pres', `Près de ${vi.nom}`]] : []), ...(favS.length ? [['fav', 'Mes stations']] : [])];
     const fil = FIL.some(x => x[0] === filtre) ? filtre : 'ouvertes', qn = q.trim().toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
-    const a3S = s => { const f = fMap.get(s.id); return f ? f.a3 : null; }, solS = s => { const f = fMap.get(s.id), d = f && dem(f); return d && f.A[d.i] ? [f.A[d.i][0], -d.c, f, d] : null; };
+    const a3S = s => { const f = fMap.get(s.id); return f ? f.a3 : null; }, solS = s => { const f = fMap.get(s.id), d = f && dem(f), a = d && avisJ(f, d), z = a && soD(f, d); return a ? [a[0], z ? z.x : -d.c, f, d, a] : null; };
     const jd = iso => iso ? Date.parse(iso + 'T12:00:00Z') : 0;
     let LST = qn.length >= 2 ? S.filter(s => (s.n + ' ' + (s.co || '') + ' ' + (MASSIF[s.m] || '')).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').includes(qn)).sort((a, b) => a.n.localeCompare(b.n))
       : fil === 'ouvertes' ? S.filter(ouv).sort((a, b) => (b.po || 0) - (a.po || 0) || (pct(b) ?? 0) - (pct(a) ?? 0))
@@ -618,13 +632,13 @@
         <td>${ok(s.nh) && e !== 'nc' ? html`<b>${s.nh}</b>${ok(s.nb) ? ` / ${s.nb}` : ''}${NB}cm` : '—'}</td>
         <td class="mt-h">${ok(s.km) ? `${s.km}${NB}km` : ok(s.kmr) ? html`${s.kmr}${NB}km<small>domaine relié</small>` : '—'}</td>
         <td class="mt-h">${f ? (f.a3 ? `+${f.a3}${NB}cm` : '0') : s.dc && e !== 'nc' ? html`<small>chute le ${dC(s.dc)}</small>` : '—'}</td>
-        <td class="mt-h">${so ? html`<span style="display:inline-flex;align-items:center;gap:6px">${M.Ic && html`<${M.Ic} n=${icJ(so[3])} s=${24}/>`}${so[2].A[so[3].i][1].toLowerCase()}</span>` : '—'}</td></tr>`; };
+        <td class="mt-h">${so ? html`<span style="display:inline-flex;align-items:center;gap:6px">${M.Ic && html`<${M.Ic} n=${icS(so[2], so[3])} s=${24}/>`}${so[4][1].toLowerCase()}</span>` : '—'}</td></tr>`; };
     // téléphone : une ligne par station (nom, état, pistes, neige), pas de tableau à faire défiler
     const ligneM = s => { const e = etat(s), f = fMap.get(s.id), so = solS(s), dP = viOk ? dkm(vi.la, vi.lo, s.la, s.lo) : null, c = ok(s.nh) && e !== 'nc' ? coulEp(s.nh) : coulEt(s);
       return html`<li><button type="button" onClick=${() => { choisir(s.id, true); scrollTo({ top: 0, behavior: 'smooth' }); }}><i class=${'mt-dot' + (c ? '' : ' mt-v')} style=${c ? `background:${c}` : ''}></i>
         <span><b>${s.n}</b>${autres(s) > 0 && qn.length < 2 ? html` <span class="mt-mu" style="font-size:12px">et ${autres(s)} autre${autres(s) > 1 ? 's' : ''}</span>` : ''}
           <small>${MASSIF[s.m] || ''}${fil === 'pres' && dP != null ? ` · ${Math.round(dP)}${NB}km` : ''} · ${ETAT[e].toLowerCase()}${ouv(s) && s.po != null && s.pt ? ` · ${s.po}/${s.pt} pistes` : ''}</small>
-          ${(f || so) && html`<small>${f ? (f.a3 ? `+${f.a3}${NB}cm à venir` : 'pas de neige à venir') : ''}${so ? `${f ? ' · ' : ''}demain : ${so[2].A[so[3].i][1].toLowerCase()}` : ''}</small>`}</span>
+          ${(f || so) && html`<small>${f ? (f.a3 ? `+${f.a3}${NB}cm à venir` : 'pas de neige à venir') : ''}${so ? `${f ? ' · ' : ''}demain : ${so[4][1].toLowerCase()}` : ''}</small>`}</span>
         <b>${ok(s.nh) && e !== 'nc' ? `${s.nh}${ok(s.nb) ? ` / ${s.nb}` : ''}${NB}cm` : '—'}</b></button></li>`; };
     const comprendre = [['D’où viennent l’ouverture des pistes et les hauteurs de neige ?', 'Ce sont les chiffres que chaque station publie elle-même (son bulletin neige, ou sa déclaration à l’Association nationale des maires des stations de montagne), relevés et datés par le site skiradar.fr, qui les partage librement. Le bulletin officiel de la station fait foi : un chiffre peut avoir changé depuis le relevé.'],
       ['Pourquoi « pas de bulletin récent » ?', 'Quand une station n’a rien publié depuis plus de 48 heures (souvent avant son ouverture, ou si elle ne publie pas de bulletin en ligne), on ne sait pas si elle est ouverte : on ne l’écrit pas « fermée ». Vérifie sur son site.'],
@@ -644,7 +658,7 @@
         ${mg === null ? html`<div class="mt-na">Prévisions des stations indisponibles pour le moment : nouvel essai dans un moment.</div>` : html`<div class="mt-g2"><div><h3 class="mt-h3">Mer de nuages aujourd’hui et demain</h3>
           ${MER.length ? html`<div class="mt-mer">${MER.slice(0, mob ? 6 : 8).map(({ f, e }) => html`<button type="button" onClick=${() => selF(f)}><span dangerouslySetInnerHTML=${{ __html: M.merSvg(f, e.z, 64, 46) }}/><span><b>${f.n}</b><span>${merC(f, e.z)}</span><span class="mt-mu" style="font-size:12px">${M.merQuand(e)} · ${regF(f)}</span></span></button>`)}</div>${MER.length > (mob ? 6 : 8) ? html`<p class="mt-src" style="margin-top:8px">et ${MER.length - (mob ? 6 : 8)} autres stations suivies</p>` : ''}` : html`<p class="mt-src" style="font-size:13.5px">Pas de mer de nuages prévue aujourd’hui ni demain sur les ${MGS.length} stations suivies.</p>`}</div>
           <div><h3 class="mt-h3">Grand soleil demain</h3><div class="mt-rg">${soleilR.map(o => html`<div><strong>${o.r}</strong>${o.T.length ? html`<span>${o.T.length} station${o.T.length > 1 ? 's' : ''} sur ${o.n} : ${o.T.slice(0, 4).map(f => f.n).join(', ')}${o.T.length > 4 ? '…' : ''}</span>` : html`<span class="mt-mu">pas de grand soleil prévu sur les ${o.n} station${o.n > 1 ? 's' : ''} suivie${o.n > 1 ? 's' : ''}</span>`}</div>`)}</div>
-            <p class="mt-src" style="margin-top:8px">Sur la carte, la couche « Soleil demain » montre le ciel prévu station par station.</p></div></div>`}</${StBloc}>
+            <p class="mt-src" style="margin-top:8px">${SO ? `Grand soleil : au moins ${Math.round(SO_GS * 100)}${NB}% de la durée du jour au soleil en haut des pistes, d’après la carte « Soleil », qui montre les heures de soleil jour par jour sur 7 jours.` : 'Sur la carte, la couche « Soleil demain » montre le ciel prévu station par station.'}</p></div></div>`}</${StBloc}>
       <${StBloc} titre="Trouver une station" sous=${SK ? `${S.length} stations de ski en France, d’après skiradar.fr` : 'Bulletins des stations indisponibles'}>
         ${SK ? html`<label class="mt-q"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#536070" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input placeholder="Chercher une station" value=${q} onInput=${e => setQ(e.target.value)} aria-label="Chercher une station de ski"/></label>
           <div class="mt-ch" role="group" aria-label="Trier les stations">${FIL.map(([k, t]) => html`<button type="button" aria-pressed=${fil === k && qn.length < 2} onClick=${() => { setFiltre(k); setQ(''); setTout(false); }}>${t}</button>`)}</div>

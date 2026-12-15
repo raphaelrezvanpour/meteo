@@ -1177,9 +1177,10 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1, force
             mh = m & (zs >= 1000)
             if mh.sum() > 200: mas.append(dict(r=nm, h=round(float(np.mean(fs[mh] * Pp[::2, ::2][mh])), 1), p=round(float(np.mean(fs[mh])), 2)))
         # stations : heures de soleil en haut et en bas
-        if ST:
+        if ST:   # plafonnées à la durée du jour possible à la station (soleil au-dessus de 4°) : jamais plus d'heures que de jour
+            _, Ps = _ciel_clair([s['la'] for s in ST], [s['lo'] for s in ST], 0, a, b, 10); Ps = Ps * (b - a).total_seconds() / 3600
             for zk in ('h', 'b'):
-                zz = np.clip(np.array([s[zk] for s in ST], 'f4') / 200, 0, len(SOL_ZK) - 1); v = map_coordinates(T3, [zz, sy, sx], order=1, mode='nearest')
+                zz = np.clip(np.array([s[zk] for s in ST], 'f4') / 200, 0, len(SOL_ZK) - 1); v = np.minimum(map_coordinates(T3, [zz, sy, sx], order=1, mode='nearest'), Ps)
                 for s, x in zip(ST, v): (o['stations'][s['id']].append([round(float(x), 1)]) if zk == 'h' else o['stations'][s['id']][-1].append(round(float(x), 1)))
         # image : relief ombré, couleur selon la part du jour au soleil
         img = fond.copy(); col = np.stack([np.interp(np.nan_to_num(fr_, nan=.3), stops, C_[:, c]) for c in range(3)], -1).astype('f4')
