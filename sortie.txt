@@ -1,0 +1,271 @@
+/home/runner/work/meteo/meteo/d.py:2: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  now = dt.datetime.utcnow()
+https://data.ecmwf.int/forecasts 2026-12-15 0 200
+ef ('pf', '100u', 'sfc', None) 50 taille moy 642201
+ef ('pf', '100v', 'sfc', None) 50 taille moy 715156
+ef ('pf', '10fg', 'sfc', None) 50 taille moy 650141
+ef ('pf', '10u', 'sfc', None) 50 taille moy 719982
+ef ('pf', '10v', 'sfc', None) 50 taille moy 731878
+ef ('pf', '2d', 'sfc', None) 50 taille moy 338727
+ef ('pf', '2t', 'sfc', None) 50 taille moy 317810
+ef ('pf', 'asn', 'sfc', None) 50 taille moy 152149
+ef ('pf', 'cp', 'sfc', None) 50 taille moy 323831
+ef ('pf', 'ewss', 'sfc', None) 50 taille moy 377862
+ef ('pf', 'hcc', 'sfc', None) 50 taille moy 388233
+ef ('pf', 'lcc', 'sfc', None) 50 taille moy 511183
+ef ('pf', 'lsm', 'sfc', None) 50 taille moy 187784
+ef ('pf', 'mcc', 'sfc', None) 50 taille moy 401827
+ef ('pf', 'mn2t3', 'sfc', None) 50 taille moy 315493
+ef ('pf', 'msl', 'sfc', None) 50 taille moy 515493
+ef ('pf', 'mucape', 'sfc', None) 50 taille moy 285414
+ef ('pf', 'mx2t3', 'sfc', None) 50 taille moy 306835
+ef ('pf', 'nsss', 'sfc', None) 50 taille moy 364185
+ef ('pf', 'ptype', 'sfc', None) 50 taille moy 978883
+ef ('pf', 'ro', 'sfc', None) 50 taille moy 103149
+ef ('pf', 'rsn', 'sfc', None) 50 taille moy 358147
+ef ('pf', 'sd', 'sfc', None) 50 taille moy 102441
+ef ('pf', 'sf', 'sfc', None) 50 taille moy 413443
+ef ('pf', 'sithick', 'sfc', None) 50 taille moy 184556
+ef ('pf', 'skt', 'sfc', None) 50 taille moy 328074
+ef ('pf', 'sp', 'sfc', None) 50 taille moy 542076
+ef ('pf', 'ssr', 'sfc', None) 50 taille moy 505670
+ef ('pf', 'ssrd', 'sfc', None) 50 taille moy 511890
+ef ('pf', 'str', 'sfc', None) 50 taille moy 552428
+ef ('pf', 'strd', 'sfc', None) 50 taille moy 548783
+ef ('pf', 'sve', 'sfc', None) 50 taille moy 566290
+ef ('pf', 'svn', 'sfc', None) 50 taille moy 547461
+ef ('pf', 'tcc', 'sfc', None) 50 taille moy 464988
+ef ('pf', 'tciw', 'sfc', None) 50 taille moy 380032
+ef ('pf', 'tclw', 'sfc', None) 50 taille moy 653318
+ef ('pf', 'tcrw', 'sfc', None) 50 taille moy 271879
+ef ('pf', 'tcw', 'sfc', None) 50 taille moy 363030
+ef ('pf', 'tcwv', 'sfc', None) 50 taille moy 355762
+ef ('pf', 'tp', 'sfc', None) 50 taille moy 368190
+ef ('pf', 'tprate', 'sfc', None) 50 taille moy 284756
+ef ('pf', 'ttr', 'sfc', None) 50 taille moy 484040
+ef ('pf', 'zos', 'sfc', None) 50 taille moy 436018
+ep 0-24 404
+ep 24-48 404
+ep 216-240 404
+ep 24 404
+ep 240 200
+   em t 24 221749
+   em t 9 233775
+   ep tpg1 0-24 784040
+   ep ptsa_gt_1stdev 216 528594
+   ep ptsa_gt_2stdev 216 308136
+   ep ptsa_lt_2stdev 216 131080
+   ep ptsa_lt_1stdev 216 386213
+   em ws 210 654741
+   em ws 33 641592
+   em ws 9 672899
+   em t 60 210235
+   em t 48 211206
+   em t 75 204076
+   ep ptsa_gt_1p5stdev 216 425748
+   em t 141 193980
+   em t 210 181354
+   em t 33 218561
+   em t 162 188510
+   es t 75 444302
+   em t 186 184009
+   ep ptsa_gt_1stdev 108 426162
+   ep ptsa_gt_1p5stdev 228 436891
+   em msl 141 583711
+   ep ptsa_gt_2stdev 108 233600
+   ep ptsa_gt_1p5stdev 108 324665
+   ep ptsa_lt_1stdev 108 293671
+   ep ptsa_lt_1p5stdev 108 191633
+   ep ptsa_lt_1p5stdev 216 250886
+   es t 24 546069
+   ep ptsa_lt_2stdev 228 140771
+   ep tpg25 84-108 111761
+   ep tpg50 180-204 82535
+   ep tpg25 168-192 136202
+   ep ptsa_lt_2stdev 108 97225
+   ep tpg50 96-120 51594
+   em msl 0 501890
+   ep ptsa_gt_2stdev 228 316737
+   ep tpg1 108-132 906950
+   em ws 114 581069
+   em msl 114 583356
+   em t 240 239843
+   ep 10fgg10 192-216 518644
+   em ws 126 573382
+   ep ptsa_lt_1p5stdev 228 266089
+   ep ptsa_lt_2stdev 12 79168
+   es t 60 444922
+   em ws 60 616042
+   es t 48 438611
+   em ws 141 686743
+   ep tpg100 156-180 36912
+   es t 210 351556
+   es ws 126 724110
+   em t 51 211274
+   em ws 186 661880
+   em ws 162 670618
+   es t 33 435524
+   em msl 210 547074
+   es ws 141 728851
+   es t 9 431544
+   em msl 24 483792
+pas 144 200
+pas 150 200
+pas 216 200
+pas 240 200
+pas 246 200
+2t 50 messages 15.0 Mo en 83.8 s
+https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com 2026-12-15 0 200
+ef ('pf', '100u', 'sfc', None) 50 taille moy 642201
+ef ('pf', '100v', 'sfc', None) 50 taille moy 715156
+ef ('pf', '10fg', 'sfc', None) 50 taille moy 650141
+ef ('pf', '10u', 'sfc', None) 50 taille moy 719982
+ef ('pf', '10v', 'sfc', None) 50 taille moy 731878
+ef ('pf', '2d', 'sfc', None) 50 taille moy 338727
+ef ('pf', '2t', 'sfc', None) 50 taille moy 317810
+ef ('pf', 'asn', 'sfc', None) 50 taille moy 152149
+ef ('pf', 'cp', 'sfc', None) 50 taille moy 323831
+ef ('pf', 'ewss', 'sfc', None) 50 taille moy 377862
+ef ('pf', 'hcc', 'sfc', None) 50 taille moy 388233
+ef ('pf', 'lcc', 'sfc', None) 50 taille moy 511183
+ef ('pf', 'lsm', 'sfc', None) 50 taille moy 187784
+ef ('pf', 'mcc', 'sfc', None) 50 taille moy 401827
+ef ('pf', 'mn2t3', 'sfc', None) 50 taille moy 315493
+ef ('pf', 'msl', 'sfc', None) 50 taille moy 515493
+ef ('pf', 'mucape', 'sfc', None) 50 taille moy 285414
+ef ('pf', 'mx2t3', 'sfc', None) 50 taille moy 306835
+ef ('pf', 'nsss', 'sfc', None) 50 taille moy 364185
+ef ('pf', 'ptype', 'sfc', None) 50 taille moy 978883
+ef ('pf', 'ro', 'sfc', None) 50 taille moy 103149
+ef ('pf', 'rsn', 'sfc', None) 50 taille moy 358147
+ef ('pf', 'sd', 'sfc', None) 50 taille moy 102441
+ef ('pf', 'sf', 'sfc', None) 50 taille moy 413443
+ef ('pf', 'sithick', 'sfc', None) 50 taille moy 184556
+ef ('pf', 'skt', 'sfc', None) 50 taille moy 328074
+ef ('pf', 'sp', 'sfc', None) 50 taille moy 542076
+ef ('pf', 'ssr', 'sfc', None) 50 taille moy 505670
+ef ('pf', 'ssrd', 'sfc', None) 50 taille moy 511890
+ef ('pf', 'str', 'sfc', None) 50 taille moy 552428
+ef ('pf', 'strd', 'sfc', None) 50 taille moy 548783
+ef ('pf', 'sve', 'sfc', None) 50 taille moy 566290
+ef ('pf', 'svn', 'sfc', None) 50 taille moy 547461
+ef ('pf', 'tcc', 'sfc', None) 50 taille moy 464988
+ef ('pf', 'tciw', 'sfc', None) 50 taille moy 380032
+ef ('pf', 'tclw', 'sfc', None) 50 taille moy 653318
+ef ('pf', 'tcrw', 'sfc', None) 50 taille moy 271879
+ef ('pf', 'tcw', 'sfc', None) 50 taille moy 363030
+ef ('pf', 'tcwv', 'sfc', None) 50 taille moy 355762
+ef ('pf', 'tp', 'sfc', None) 50 taille moy 368190
+ef ('pf', 'tprate', 'sfc', None) 50 taille moy 284756
+ef ('pf', 'ttr', 'sfc', None) 50 taille moy 484040
+ef ('pf', 'zos', 'sfc', None) 50 taille moy 436018
+ep 0-24 503
+ep 24-48 503
+ep 216-240 503
+ep 24 503
+ep 240 503
+pas 144 200
+pas 150 200
+pas 216 200
+pas 240 200
+pas 246 200
+2t 50 messages 4.0 Mo en 29.7 s
+GEFS gespr f024
+1:0:d=2026121506:HGT:10 mb:24 hour fcst:ens std dev
+2:136973:d=2026121506:TMP:10 mb:24 hour fcst:ens std dev
+3:208128:d=2026121506:RH:10 mb:24 hour fcst:ens std dev
+4:231444:d=2026121506:UGRD:10 mb:24 hour fcst:ens std dev
+5:399889:d=2026121506:VGRD:10 mb:24 hour fcst:ens std dev
+6:550303:d=2026121506:HGT:50 mb:24 hour fcst:ens std dev
+7:691628:d=2026121506:TMP:50 mb:24 hour fcst:ens std dev
+8:761650:d=2026121506:RH:50 mb:24 hour fcst:ens std dev
+9:815473:d=2026121506:UGRD:50 mb:24 hour fcst:ens std dev
+10:986286:d=2026121506:VGRD:50 mb:24 hour fcst:ens std dev
+11:1152378:d=2026121506:HGT:100 mb:24 hour fcst:ens std dev
+12:1294250:d=2026121506:TMP:100 mb:24 hour fcst:ens std dev
+13:1364207:d=2026121506:RH:100 mb:24 hour fcst:ens std dev
+14:1470099:d=2026121506:UGRD:100 mb:24 hour fcst:ens std dev
+15:1648814:d=2026121506:VGRD:100 mb:24 hour fcst:ens std dev
+16:1828695:d=2026121506:HGT:200 mb:24 hour fcst:ens std dev
+17:1972224:d=2026121506:TMP:200 mb:24 hour fcst:ens std dev
+18:2048044:d=2026121506:RH:200 mb:24 hour fcst:ens std dev
+19:2208303:d=2026121506:UGRD:200 mb:24 hour fcst:ens std dev
+20:2315489:d=2026121506:VGRD:200 mb:24 hour fcst:ens std dev
+21:2424510:d=2026121506:HGT:250 mb:24 hour fcst:ens std dev
+22:2571960:d=2026121506:TMP:250 mb:24 hour fcst:ens std dev
+23:2648905:d=2026121506:RH:250 mb:24 hour fcst:ens std dev
+24:2830275:d=2026121506:UGRD:250 mb:24 hour fcst:ens std dev
+25:2939626:d=2026121506:VGRD:250 mb:24 hour fcst:ens std dev
+26:3055620:d=2026121506:HGT:300 mb:24 hour fcst:ens std dev
+27:3202973:d=2026121506:UGRD:300 mb:24 hour fcst:ens std dev
+28:3319768:d=2026121506:VGRD:300 mb:24 hour fcst:ens std dev
+29:3442196:d=2026121506:UGRD:400 mb:24 hour fcst:ens std dev
+30:3557179:d=2026121506:VGRD:400 mb:24 hour fcst:ens std dev
+31:3681625:d=2026121506:HGT:500 mb:24 hour fcst:ens std dev
+32:3851115:d=2026121506:TMP:500 mb:24 hour fcst:ens std dev
+33:3930306:d=2026121506:RH:500 mb:24 hour fcst:ens std dev
+34:4126021:d=2026121506:UGRD:500 mb:24 hour fcst:ens std dev
+35:4334635:d=2026121506:VGRD:500 mb:24 hour fcst:ens std dev
+36:4549730:d=2026121506:HGT:700 mb:24 hour fcst:ens std dev
+37:4722680:d=2026121506:TMP:700 mb:24 hour fcst:ens std dev
+38:4805898:d=2026121506:RH:700 mb:24 hour fcst:ens std dev
+39:5000326:d=2026121506:UGRD:700 mb:24 hour fcst:ens std dev
+40:5203560:d=2026121506:VGRD:700 mb:24 hour fcst:ens std dev
+41:5410938:d=2026121506:HGT:850 mb:24 hour fcst:ens std dev
+42:5592106:d=2026121506:TMP:850 mb:24 hour fcst:ens std dev
+43:5683582:d=2026121506:RH:850 mb:24 hour fcst:ens std dev
+44:5881458:d=2026121506:VVEL:850 mb:24 hour fcst:ens std dev
+45:6127993:d=2026121506:UGRD:850 mb:24 hour fcst:ens std dev
+46:6336413:d=2026121506:VGRD:850 mb:24 hour fcst:ens std dev
+47:6551559:d=2026121506:HGT:925 mb:24 hour fcst:ens std dev
+48:6740512:d=2026121506:TMP:925 mb:24 hour fcst:ens std dev
+49:6833074:d=2026121506:RH:925 mb:24 hour fcst:ens std dev
+50:7019635:d=2026121506:UGRD:925 mb:24 hour fcst:ens std dev
+51:7225908:d=20261215
+GEFS gep01 f024
+1:0:d=2026121506:HGT:10 mb:24 hour fcst:ENS=+1
+2:195071:d=2026121506:TMP:10 mb:24 hour fcst:ENS=+1
+3:306220:d=2026121506:RH:10 mb:24 hour fcst:ENS=+1
+4:335636:d=2026121506:UGRD:10 mb:24 hour fcst:ENS=+1
+5:569953:d=2026121506:VGRD:10 mb:24 hour fcst:ENS=+1
+6:778823:d=2026121506:HGT:50 mb:24 hour fcst:ENS=+1
+7:980743:d=2026121506:TMP:50 mb:24 hour fcst:ENS=+1
+8:1092554:d=2026121506:RH:50 mb:24 hour fcst:ENS=+1
+9:1172436:d=2026121506:UGRD:50 mb:24 hour fcst:ENS=+1
+10:1401034:d=2026121506:VGRD:50 mb:24 hour fcst:ENS=+1
+11:1625460:d=2026121506:HGT:100 mb:24 hour fcst:ENS=+1
+12:1829216:d=2026121506:TMP:100 mb:24 hour fcst:ENS=+1
+13:1939083:d=2026121506:RH:100 mb:24 hour fcst:ENS=+1
+14:2077453:d=2026121506:UGRD:100 mb:24 hour fcst:ENS=+1
+15:2312805:d=2026121506:VGRD:100 mb:24 hour fcst:ENS=+1
+16:2548214:d=2026121506:HGT:200 mb:24 hour fcst:ENS=+1
+17:2755217:d=2026121506:TMP:200 mb:24 hour fcst:ENS=+1
+18:2868021:d=2026121506:RH:200 mb:24 hour fcst:ENS=+1
+19:3069265:d=2026121506:UGRD:200 mb:24 hour fcst:ENS=+1
+20:3226459:d=2026121506:VGRD:200 mb:24 hour fcst:ENS=+1
+21:3385347:d=2026121506:HGT:250 mb:24 hour fcst:ENS=+1
+22:3594381:d=2026121506:TMP:250 mb:24 hour fcst:ENS=+1
+23:3705221:d=2026121506:RH:250 mb:24 hour fcst:ENS=+1
+24:3928613:d=2026121506:UGRD:250 mb:24 hour fcst:ENS=+1
+25:4089182:d=2026121506:VGRD:250 mb:24 hour fcst:ENS=+1
+26:4254059:d=2026121506:HGT:300 mb:24 hour fcst:ENS=+1
+27:4465061:d=2026121506:UGRD:300 mb:24 hour fcst:ENS=+1
+28:4632712:d=2026121506:VGRD:300 mb:24 hour fcst:ENS=+1
+29:4806056:d=2026121506:UGRD:400 mb:24 hour fcst:ENS=+1
+30:4970911:d=2026121506:VGRD:400 mb:24 hour fcst:ENS=+1
+31:5141834:d=2026121506:HGT:500 mb:24 hour fcst:ENS=+1
+32:5377282:d=2026121506:TMP:500 mb:24 hour fcst:ENS=+1
+33:5494632:d=2026121506:RH:500 mb:24 hour fcst:ENS=+1
+34:5730289:d=2026121506:UGRD:500 mb:24 hour fcst:ENS=+1
+35:5991101:d=2026121506:VGRD:500 mb:24 hour fcst:ENS=+1
+36:6257523:d=2026121506:HGT:700 mb:24 hour fcst:ENS=+1
+37:6503119:d=2026121506:TMP:700 mb:24 hour fcst:ENS=+1
+38:6626579:d=2026121506:RH:700 mb:24 hour fcst:ENS=+1
+39:6862941:d=2026121506:UGRD:700 mb:24 hour fcst:ENS=+1
+40:7119506:d=2026121506:VGRD:700 mb:24 hour fcst:ENS=+1
+41:7380766:d=2026121506:HGT:850 mb:24 hour fcst:ENS=+1
+42:7634026:d=2026121506:TMP:850 mb:24 hour fcst:ENS=+1
+43:7773010:d=2026121506:RH:850 mb:24 hour fcst:ENS=+1
+44:8019190:d=2026121506:VVEL:850 mb:24 hour fcst:ENS=+1
+45:8323363:d=2026121506:UGRD:850 mb:24 hour fcst:ENS=+1
+46:8585770:d=2026121506:VGRD:850 mb:24 hour 
