@@ -383,7 +383,6 @@ const Lecteur = ({ t, setT, au, stopAu, plein }) => { const [on, setOn] = useFil
 const Traits = ({ L }) => { const [, up] = useState(0); useEffect(() => { if (!CT) fetch('img/contours.json').then(r => r.json()).then(j => { CT = j; up(1); }); }, []); if (!CT) return null;
   const S = L === 'pluie' ? ['rgba(160,205,228,.34)', 'rgba(205,232,245,.85)', 0] : L === 'nuages' || L === 'ciel' ? ['rgba(14,28,42,.62)', 'rgba(10,20,32,.9)', 'rgba(255,255,255,.42)'] : ['rgba(8,24,38,.42)', 'rgba(8,24,38,.9)', 0], P = (d, c, w) => html`<path d=${d} fill="none" stroke=${c} stroke-width=${w} stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
   return html`<svg class="tpl" aria-hidden="true" viewBox="0 0 10000 6250" preserveAspectRatio="none">${L === 'pluie' && P(CT.riv, 'rgba(70,150,190,.6)', 1)}${S[2] && [P(CT.dep, S[2], 2.6), P(CT.pays, S[2], 3.6)]}${P(CT.dep, S[0], 1.1)}${P(CT.pays, S[1], 1.6)}</svg>`; };
-// (téléphone : préfectures dès la vue de la ville, puis un niveau de plus à chaque cran de zoom ; vue France entière : rien de plus qu'avant)
 // largeur d'un texte à l'écran (étiquettes des villes), mesurée une fois par texte et par police
 const LARG = new Map(); let LCV = null; const larg = (s, f) => { const k = f + '|' + s; let x = LARG.get(k); if (x == null) { LCV = LCV || document.createElement('canvas').getContext('2d'); LCV.font = f; x = LCV.measureText(s).width; if (LARG.size > 3000) LARG.clear(); LARG.set(k, x); } return x; }, FONTE = () => FONTE.f || (FONTE.f = getComputedStyle(document.body).fontFamily || 'sans-serif');
 // rendu WebGL logiciel (SwiftShader, llvmpipe…) : pas de lecture automatique des cartes (lu une fois, petit canevas jetable)
@@ -432,14 +431,17 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     const WD = { s: -1, t: performance.now(), a: performance.now() };
     let a0 = performance.now(), hAff = null; const sobre = navigator.connection && navigator.connection.saveData;
     const ecrit = (a, b) => { const e = box.current.querySelector('.clk strong'), s2 = box.current.querySelector('.clk span'); if (e && e.firstChild) e.firstChild.nodeValue = a; if (s2 && s2.firstChild) s2.firstChild.nodeValue = b; };   // on change le texte en place (Preact garde ses nœuds)
+    // barre de lecture pendant la lecture automatique de l'accueil : le curseur avance avec l'image (changé en place, sans rendu Preact)
+    const barre = x => { const r = box.current && box.current.querySelector('.lec .rng'); if (!r) return; r.value = x; r.style.setProperty('--p', cl((x - TMIN()) / (TMAX() - TMIN()), 0, 1) * 100 + '%'); };
     // appareil sans carte graphique (rendu WebGL logiciel, ex. robot de mesure de Google ; choix de Raph) : la carte reste sur l'image de l'heure, comme avec « réduire les animations »
     // (pas de mesure de cadence : le chargement des premières images la faussait et coupait la lecture sur de vrais ordinateurs)
     const enAuto = (m, n, fige) => { const A = AU.current, dt = Math.min(80, n - a0) / 1000; a0 = n;
-      if (!m.auto || A.user || !A.vis || TM.on || m.rad || calme || sobre || CARTE_LENTE.v || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); majAuto(x => x + 1); } return null; }
+      if (!m.auto || A.user || !A.vis || TM.on || m.rad || calme || sobre || CARTE_LENTE.v || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) { ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); barre(m.t); } majAuto(x => x + 1); } return null; }
       if (fige) return A.t;   // geste en cours : la lecture automatique attend, à la même image (le dessin aussi est figé)
       const t0 = m.t, t1 = Math.min(TMAX(), t0 + APERCU); if (A.t == null) majAuto(x => x + 1); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; }
       if (A.fin) { A.fin += dt; A.f = cl((A.fin - .9) / .35, 0, 1); if (A.fin >= 1.25) { A.t = t0; A.fin = 0; A.ret = 1e-6; } }
       else { const r = Math.min(piPret(A.t + dt * PIV(A.t)), MOTEUR.prevPret(m.L, OFF + A.t + dt)); A.t += dt * PIV(A.t) *   /* animation automatique de l'accueil : 1 h par seconde (2 fois moins vite qu'avant, choix de Raph) */ (r === 2 ? 1 : r === 1 ? .5 : 0); if (A.t >= t1) { A.t = t1; A.fin = 1e-6; } if (A.ret) { A.ret += dt; A.f = 1 - cl(A.ret / .4, 0, 1); if (A.ret >= .4) A.ret = 0; } else A.f = 0; }
+      barre(A.t);
       const hh = Math.round(A.t * 4); if (hh !== hAff) { hAff = hh; ecrit(clock(A.t).join(' '), A.t - t0 < .5 ? 'Maintenant, selon la prévision' : 'Prévision'); }
       return A.t; };
     let nV = 0, cV = '', tV = 0;   // nV : image précédente ; cV, tV : vue visée et depuis quand
