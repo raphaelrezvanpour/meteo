@@ -1813,7 +1813,42 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn }) => { const N = L.length, 
       aria-label=${`Détail de ${o.h}${NB}h`} aria-expanded=${sel === j} aria-controls=${bid} onPointerMove=${e => e.pointerType === 'mouse' && !pin && sel !== j && Date.now() - tf.current > 400 && setSel(j)} onClick=${() => vise(j)} onKeyDown=${e => clav(e, j)}/>`)}</div>
     <div class=${'t7bu' + (pin ? ' pin' : '')} id=${bid} ref=${bu} role="group" aria-label=${sel != null ? `Détail : ${jn}, ${L[sel].h}${NB}h` : undefined} hidden=${sel == null}>${sel != null && html`<${Det7} o=${L[sel]} n=${JN7(L[sel].im, nt[sel])} z=${z} b=${bd && bd[sel]} jn=${jn}/>
       <button type="button" class="t7bx" aria-label="Fermer le détail" onClick=${() => { const j = sel; ferme(1); const b = ov.current && ov.current.children[j]; if (b) b.focus(); }}>×</button>`}</div></div>`; };
-const LEG7 = html`<p class="t7leg">Courbe : température à l’heure indiquée (« ress. » : température ressentie), à la même échelle tous les jours (un degré a partout la même hauteur) · barres : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable, risque en % quand il est incertain · petite goutte : risque de pluie alors que rien n’est prévu · flocon (régions de montagne) : altitude à partir de laquelle la pluie se change en neige, en mètres (celle du modèle AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 400${NB}m sous l’iso 0) · vent moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales · iso 0 : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu · pression au niveau de la mer (hPa) · colonnes teintées : la nuit ; colonne dorée : le créneau en cours · zone pâle autour de la courbe : fourchette selon les modèles, montrée quand ils s’écartent d’au moins 3${NB}°C · touche une colonne (ou passe la souris) pour le détail du créneau</p>`;
+/* ---------- Concept « tableau » : une ligne par créneau, de haut en bas ----------
+   L'essentiel en gros (heure, ciel, température, pluie, vent), le secondaire en petit et en gris, à droite (iso 0, pression) : chaque grandeur a sa
+   colonne, on lit une colonne de haut en bas (comme sur Météociel) et deux grands nombres ne se retrouvent jamais l'un sous l'autre dans une même case.
+   La température est aussi un fil : un point par ligne, placé de gauche (froid) à droite (doux), relié d'une ligne à l'autre (la courbe de la frise,
+   mise à la verticale), avec la fourchette entre modèles en zone pâle autour. Toucher une ligne déplie son détail juste en dessous. */
+// fil de température : UNE courbe lissée pour tout le jour (même tracé que la courbe de la frise, mise à la verticale), dans un repère où chaque ligne
+// fait 100 de haut ; chaque ligne n'en montre que sa tranche (viewBox décalé de 100 par ligne) : la courbe reste continue d'une ligne à l'autre.
+// x en % de la piste (froid à gauche, doux à droite)
+// tw : fenêtre de température du jour { lo, hi } (même largeur en degrés tous les jours, voir Tab7J) ; autres paramètres comme Tab7
+const TabT = ({ L, nu, z, tw, k, al, mt, mo, bd, jn }) => { const N = L.length, { lo, hi } = tw, X = t => 4 + 92 * cl((t - lo) / (hi - lo), 0, 1);
+  const nt = L.map(o => o.h < nu[0] || o.h >= nu[1]), iso = mo || iso7u(L, z), ps = L.some(o => o.pm != null);
+  const im = mt == null ? -1 : Math.max(0, L.reduce((a, o, j) => o.h <= mt ? j : a, -1));
+  const [ou, setOu] = useState(null), bid = j => `tt-${k}-${j}`;
+  const xs = L.map(o => X(o.t)), cv = curve(xs.map((x, i) => [x, i * 100 + 50])), g = 'ttg' + k;
+  // fourchette : bord chaud de haut en bas, puis bord froid de bas en haut (mêmes courbes lissées)
+  const bp = bd && N > 1 ? curve(bd.map((b, i) => [X(b[1]), i * 100 + 50])) + curve(bd.map((b, i) => [X(b[0]), i * 100 + 50]).reverse()).replace(/^M/, 'L') + 'Z' : null;
+  // dégradé de haut en bas, à la couleur de chaque point (repère de la courbe entière)
+  const gr = id => html`<linearGradient id=${id} gradientUnits="userSpaceOnUse" x1="0" y1="50" x2="0" y2=${N * 100 - 50}>${L.map((o, i) => html`<stop offset=${N > 1 ? i / (N - 1) : 0} stop-color=${ech7(ECF, o.t)}/>`)}</linearGradient>`;
+  const lig = (o, i) => { const n = JN7(o.im, nt[i]), q = rq7(o), [cb, ct] = PLF(o), y = o.R >= .2, iv = o.R / Math.max(1, o.st), ro = o.f != null && o.t - o.f >= 3, op = ou === i, gi = g + '-' + i;
+    return html`<tr class=${'ttl' + (nt[i] ? ' ttnu' : '') + (i === im ? ' ttmt' : '') + (op ? ' on' : '')} onClick=${() => setOu(op ? null : i)}>
+      <th scope="row" class="tth"><button type="button" aria-expanded=${op} aria-controls=${bid(i)} onClick=${e => { e.stopPropagation(); setOu(op ? null : i); }}>${o.h}${NB}h<span class="vh">${i === im ? ' (en ce moment)' : ''}, détail</span></button></th>
+      <td class="tti"><${Ic} n=${n} s=${30} a=${CIEL[n] || ''} v=${o.gu >= VF}/></td>
+      <td class="ttt"><span class="ttn"><b>${fr(o.t)}°</b>${ro && html`<small>ress. ${fr(o.f)}°</small>`}</span><span class="ttf" aria-hidden="true">${N > 1 && html`<svg viewBox=${`0 ${i * 100} 100 100`} preserveAspectRatio="none"><defs>${gr(gi)}</defs>
+        ${bp && html`<path d=${bp} fill=${`url(#${gi})`} fill-opacity=".2"/>`}<path d=${cv} fill="none" stroke=${`url(#${gi})`} stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`}
+        <i style=${`left:${xs[i].toFixed(2)}%;background:${ech7(ECF, o.t)}`}/></span></td>
+      <td class=${'ttp' + (y ? '' : ' ttp0')}>${y ? html`<b class="ttpm" style=${`color:${ct}`}>${mm7(o)}</b><span class="ttpb"><i style=${`width:${Math.round(8 + 52 * Math.min(1, Math.sqrt(iv / 3)))}%;background:${cb};opacity:${opq7(o)}`}/>${q != null && html`<small><span class="vh">risque </span>${q}${NB}%</small>`}</span>${o.ln != null && html`<span class="ttln">${FLK7}<span class="vh">neige dès </span>${NBm(o.ln)}${NB}m</span>`}`
+        : q != null ? html`<span class="t7pq">${GT7}<span class="vh">pas de pluie prévue, risque </span>${q}${NB}%</span>` : html`<span class="vh">sec</span>`}</td>
+      <td class="ttv"><span class=${'ttw' + (o.gu >= 70 ? ' g2' : o.gu >= 40 ? ' g1' : '')}><span class="nw">${o.a != null && html`<${Fl} a=${o.a}/>`}<b>${o.w}</b></span><small>raf. ${o.gu}</small></span></td>
+      ${iso && html`<td class="ttz"><${Iso7} o=${o} z=${z}/></td>`}
+      ${ps && html`<td class="ttm">${o.pm == null ? '–' : Math.round(o.pm)}</td>`}</tr>
+      ${op && html`<tr class="ttx" id=${bid(i)}><td colspan=${5 + (iso ? 1 : 0) + (ps ? 1 : 0)}><div class="ttxd"><${Det7} o=${o} n=${n} z=${z} b=${bd && bd[i]} jn=${jn}/>
+        <button type="button" class="t7bx" aria-label="Fermer le détail" onClick=${e => { e.stopPropagation(); setOu(null); }}>×</button></div></td></tr>`}`; };
+  return html`<table class=${'tt' + (iso ? ' ttiso' : '') + (ps ? ' ttps' : '')} aria-label=${al}><thead><tr><th scope="col"><span class="vh">Heure</span></th><th scope="col"><span class="vh">Ciel</span></th><th scope="col" class="ttt">Temp.</th>
+    <th scope="col" class="ttp">Pluie</th><th scope="col" class="ttv">Vent <small>km/h</small></th>${iso && html`<th scope="col" class="ttz">Iso 0 <small>m</small></th>`}${ps && html`<th scope="col" class="ttm"><span class="vh">Pression en </span>hPa</th>`}</tr></thead>
+    <tbody>${L.map(lig)}</tbody></table>`; };
+const LEG7 = html`<p class="t7leg">Une ligne par créneau de 3${NB}h (6${NB}h au-delà de 5 jours environ) ; l’heure est celle du début du créneau · température à cette heure (« ress. » : ressentie, quand elle est au moins 3${NB}°C plus basse) ; le fil coloré la suit de ligne en ligne, du plus froid (à gauche) au plus doux (à droite), à la même échelle tous les jours, et la zone pâle autour donne la fourchette selon les modèles quand ils s’écartent d’au moins 3${NB}°C · pluie sur le créneau (bleu) ou neige en cm (lavande), barre plus longue quand elle est plus forte, plus pâle quand elle est peu probable, risque en % quand il est incertain · petite goutte : risque de pluie alors que rien n’est prévu · flocon (régions de montagne) : altitude à partir de laquelle la pluie se change en neige (celle du modèle AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 400${NB}m sous l’iso 0) · vent moyen et rafales (raf.) en km/h, flèche : vers où il souffle, en couleur dès 40${NB}km/h de rafales · iso 0 : altitude où l’air passe sous 0${NB}°C (toujours montrée en région de montagne, ailleurs quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu) · hPa : pression au niveau de la mer · lignes teintées : la nuit ; ligne dorée : le créneau en cours · touche une ligne pour son détail</p>`;
 // jours 8 à 10 que le mélange de modèles ne couvre pas (collecte ancienne ou échéance manquante) : une ligne par jour, tendance seulement (mini, maxi, cumul, écart entre les scénarios de l'ensemble)
 const TendJ = ({ T }) => html`<div class="t7d t7td">${T.map(o => { const t = o.t; return html`<div class="t7jh t7th"><span class="t7jd"><b>${MAJ(o.p.j)} ${o.p.d}</b><small class="t7f"><i style="background:#D9653B"/>tendance</small></span>
   <span class="t7jx">${t ? html`${t.x}${t.sp != null && isFinite(t.sp) && html` <span class="t7sp">· écart entre scénarios ±${NB}${t.sp}°</span>`}` : 'Pas de prévision disponible pour ce jour'}</span>
@@ -1844,7 +1879,7 @@ const g10tk = (lo, hi, n = 4) => { const r = (hi - lo) / n, m = Math.pow(10, Mat
 const g10f = (v, d = 0) => v == null ? '–' : fr(d ? r1(v) : Math.round(v));
 // valeurs d'un point pour l'info-bulle
 const G10V = { t: o => g10f(o.T) + NB + '°C', f: o => g10f(o.F) + NB + '°C', r: o => (o.R >= .05 ? fr(r1(o.R)) + NB + 'mm' + (o.Sn > o.R * .5 ? ' (neige)' : '') : 'sec') + (o.dt > 1 ? ` en ${o.dt}${NB}h` : ''), q: o => fr(o.Q) + NB + 'mm', p: o => g10f(o.P) + NB + 'hPa',
-  w: o => g10f(o.W) + NB + 'km/h' + (o.A != null ? ' ' + dir7(o.A) : ''), g: o => g10f(o.G) + NB + 'km/h', c: o => g10f(o.C) + NB + '%', h: o => g10f(o.H) + NB + '%', z: o => o.Z == null || (o.T != null && Math.round(o.T) >= 1 && o.Z < 50) ? '–' : z07(o.Z) };   // jamais « sol » quand il fait au moins 1 °C (voir iso7)
+  w: o => g10f(o.W) + NB + 'km/h', g: o => g10f(o.G) + NB + 'km/h', c: o => g10f(o.C) + NB + '%', h: o => g10f(o.H) + NB + '%', z: o => o.Z == null || (o.T != null && Math.round(o.T) >= 1 && o.Z < 50) ? '–' : z07(o.Z) };   // jamais « sol » quand il fait au moins 1 °C (voir iso7)
 const G10I = html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M6.5 15.5l4-5 3.5 3 5-7"/></svg>`;
 const G10T = html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9.5h17M3.5 14.8h17M9.5 9.5V20"/></svg>`;
 function Graphe10({ S, c }) {
@@ -1934,6 +1969,10 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   const BD = L.map((l, i) => { const f = D8[i].f4, d = D8[i]; if (!f || !l.length || !(d.fx || d.fn)) return null;
     const a = Math.min(...l.map(o => o.t)), b = Math.max(...l.map(o => o.t)); return l.map(o => { const q = b > a ? (o.t - a) / (b - a) : .5; return [o.t + f[2] + q * (f[0] - f[2]), o.t + f[3] + q * (f[1] - f[3])]; }); });
   // la hauteur de chaque jour couvre aussi sa bande (le pas par degré, lui, reste celui des courbes)
+  // fil de température du tableau : une même largeur en degrés tous les jours (celle du jour le plus contrasté, fourchette comprise, 6 °C au moins),
+  // centrée sur chaque jour : les écarts se comparent d'un jour à l'autre et un jour régulier reste au milieu de la piste
+  const ex = L.map((l, i) => { const v = [...l.map(o => o.t), ...(BD[i] || []).flat()]; return v.length ? [Math.min(...v), Math.max(...v)] : [0, 1]; }), WD = Math.max(6, ...ex.map(e => e[1] - e[0])) + 1;
+  const tw = ex.map(([a, b]) => ({ lo: (a + b) / 2 - WD / 2, hi: (a + b) / 2 + WD / 2 }));
   const tr = L.map((l, i) => { const v = [...l.map(o => o.t), ...(BD[i] || []).flat()], t1 = v.length ? Math.min(...v) : 0, t2 = v.length ? Math.max(...v) : 1, sp = Math.max(T7m, (t2 - t1) * e7), w = sp / e7, m = (t1 + t2) / 2; return { lo: m - w / 2, hi: m + w / 2, sp }; });
   // altitude du lieu (iso 0) : commune ou sommet, sinon la commune de même nom dans l'index (comme l'en-tête) ; aujourd'hui : heure actuelle (frise du jour en cours)
   const [, maj] = useState(0); useEffect(() => { if (!CI && !(c.com && c.com.z != null)) indexC().then(() => maj(x => x + 1)).catch(() => {}); }, [c]);
@@ -1942,7 +1981,7 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   if (mont7(c, zl)) L.forEach((l, i) => l.forEach(o => { o.ln = lim7(c, S, D8[i], o, zl); }));
   const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
   const [ouv, setOuv] = useState(T7O), sRef = useRef(null), bRef = useRef(null), av = useRef(null), id = 't7s-' + c.id;
-  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/></div>`;
+  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)}/><${TabT} L=${L[i]} tw=${tw[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de haut en bas`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/></div>`;
   const bascule = () => { const s = sRef.current, b = bRef.current; av.current = { h: s ? s.getBoundingClientRect().height : 0, y: b ? b.getBoundingClientRect().top : 0, o: !ouv };
     try { sessionStorage.setItem(T7K, ouv ? '0' : '1'); } catch { } setOuv(!ouv); };
   // ouverture : de la hauteur coupée à la hauteur complète, le fondu se résorbe en même temps ; fermeture : immédiate, le bouton reste sous les yeux
