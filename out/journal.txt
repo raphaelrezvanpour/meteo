@@ -1,0 +1,13 @@
+lcm 200 https://www.lachainemeteo.com/robots.txt 4674
+mf 200 https://meteofrance.com/robots.txt 2027
+mc 200 https://www.meteociel.fr/robots.txt 9115
+lcm 403 https://www.lachainemeteo.com/ 375
+mc 200 https://www.meteociel.fr/ 113600
+mf 200 https://meteofrance.com/ 146047
+lcm cgu []
+mc cgu ['https://www.meteociel.fr/copyright/mentions.php']
+mc 200 https://www.meteociel.fr/copyright/mentions.php 65655
+mf cgu ['https://meteofrance.com/mentions-legales']
+mf 200 https://meteofrance.com/mentions-legales 88231
+mc 200 https://www.meteociel.fr/prevville.php?action=getville&ville=Saint-Pierre-de-Chartreuse&envoyer=OK 45625
+mf 200 https://meteofrance.com/previsions-meteo-france/saint-pierre-de-chartreuse/38380 145549
