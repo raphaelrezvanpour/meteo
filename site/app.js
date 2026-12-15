@@ -213,7 +213,7 @@ function serie(c) {
   // Les 2 heures suivantes : seulement si le modèle garde ici un air très humide (>= 95 %) et un vent faible (<= 15 km/h). Pluie prévue : on n'y touche pas.
   // Pourquoi ce garde-fou pour la suite (stations de visibilité, 8-13/12) : le brouillard est très local (station voisine à moins de 30 km : aussi dans le
   // brouillard 1 fois sur 5, 2 fois sur 5 si le modèle donne >= 97 % d'humidité) et il dure (encore là 1 h après : 69 %, 2 h : 55 %, 3 h : 46 %). N'ajoute que du brouillard.
-  { const bo = (typeof brObs === 'function' ? brObs(c) : null) || (typeof brHum === 'function' ? brHum(c) : null), hB = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1);
+  { const hB = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1), bo = (typeof brObs === 'function' ? brObs(c) : null) || (typeof brHum === 'function' ? brHum(c, s.h[hB]) : null);
     if (bo) { s.bro = bo; s.broK = []; for (let k = hB; k <= Math.min(N - 1, hB + 2); k++) { if ((s.r[k] || 0) >= .1 || (k > hB && !((s.h[k] || 0) >= 95 && (s.w[k] ?? 99) <= 15))) break; if (!/brouillard/.test(s.i[k])) { s.i[k] = s.tt[k] < 0 ? 'brouillardg' : 'brouillard'; s.broK.push(k); } } } }
   const tp = smooth(s.tt), mn = Math.min(...tp), mx = Math.max(...tp), hh = Math.max(3.5, mx - mn), TY = t => 94 - (t - mn) / hh * 70, gx = Math.max(70, ...s.g), GY = g => 59 - g / gx * 55;
   s.ty = tp.map(TY); s.tl = curve(tp.map((v, k) => [XU(k + .5) * 10, TY(v)])); s.gl = curve(smooth(s.g).map((v, k) => [XU(k + .5) * 10, GY(v)])); s.g1 = TY(16); s.g2 = TY(-3); s.rx = Math.max(2.5, ...s.r); s.gy1 = GY(90); s.gy2 = GY(20); s.zero = mn < 2.5 && mx > -2.5 ? TY(0) : null;
@@ -748,7 +748,7 @@ const brObs = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t,
 // régional : cuvette grenobloise, Voironnais, Beaujolais, Loire ; 23 par l'air sec au-dessus : Roanne, Issoire, Chamonix, Maurienne, nord de Montpellier…).
 // Une station de visibilité à moins de 10 km qui voit à 1 000 m ou plus l'emporte (pas de brouillard d'après l'humidité).
 // Relevés : 8e valeur = humidité (%), 9e = vent moyen (m/s), si la station les mesure (outils/obs_frais.py, outils/obs_export.py).
-const brHum = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), frais = s => { const ag = now - Date.parse(s[5]); return ag > -6e5 && ag < 54e5; }, dz = (s, zr) => zr == null || s[3] == null || Math.abs(s[3] - zr) < 150;
+const brHum = (c, hm) => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), frais = s => { const ag = now - Date.parse(s[5]); return ag > -6e5 && ag < 54e5; }, dz = (s, zr) => zr == null || s[3] == null || Math.abs(s[3] - zr) < 150;
   let h = null, hd = 10;
   for (const s of OBS.s) { if (!s || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= 10 || !dz(s, z) || !frais(s)) continue;
     if (s[6] != null) return null;   // visibilité mesurée tout près : brObs décide seul
@@ -763,11 +763,20 @@ const brHum = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t,
   // Pistes écartées parce qu'elles perdaient de vrais brouillards : visibilité lointaine dans la région (Saint-Geoirs voyait à 35-56 km pendant le brouillard
   // du matin à Grenoble : 11 des 29 vrais perdus), air très sec au-dessus ou AROME sec (Chambéry le 14/12 à 18 h : brouillard à 130 m sous un air à 26 %,
   // AROME à 77 %), écart de température seul (Marignane, Salon, Le Luc : brouillards locaux avec un voisin plus doux mais lui aussi saturé, 96 % ou plus).
-  if (!jour(c, now) && h[4] != null && zr != null) { let n = 0, um = 0, tm = -99;
-    for (const s of OBS.s) { if (!s || s === h || s[1] == null || s[3] == null || Math.abs(s[3] - zr) >= 150 || !frais(s) || dkm(c.la, c.lo, s[1], s[2]) >= 25) continue;
-      if (s[7] != null) { n++; um = Math.max(um, s[7]); } if (s[4] != null) tm = Math.max(tm, s[4]); }
-    if (n && um < 93 && tm - h[4] >= 2) return null; }
-  for (const s of OBS.s) { if (!s || s[6] == null || !(s[6] < 1000) || s[1] == null || !frais(s) || !dz(s, zr)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d < 60) return { n: h[0], u: h[7], ff: h[8], d: hd, t: h[5], r: s[0], vv: s[6], dr: d }; }
+  // Même garde-fou quand aucune voisine au même niveau ne mesure l'humidité (n = 0, ex. Saint-Pierre-de-Chartreuse) : il suffit d'une station au même niveau
+  // à moins de 15 km au moins 2 °C plus douce. Le 15/12 à 7 h 24 (faux brouillard givrant signalé par Raph, ciel clair) : Saint-Pierre-les-Égaux (950 m) à 100 %
+  // et -1,1 °C, Petites-Roches (990 m, 7 km) à 1,5 °C ; le 14/12 de 4 h à 8 h (nappe probable, Col de Porte saturé) l'écart restait entre 1,0 et 1,7 °C : gardé par ce garde-fou.
+  // Relevés horaires du 5 au 15/12 : ne change aucun cas des stations de visibilité (elles ont presque toutes une voisine qui mesure l'humidité).
+  const nuit = !jour(c, now), mat = paris(Math.floor(now / 36e5) * 36e5).h < 12;
+  if (nuit && h[4] != null && zr != null) { let n = 0, um = 0, tm = -99, tp = -99;
+    for (const s of OBS.s) { if (!s || s === h || s[1] == null || s[3] == null || Math.abs(s[3] - zr) >= 150 || !frais(s)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= 25) continue;
+      if (s[7] != null) { n++; um = Math.max(um, s[7]); } if (s[4] != null) { tm = Math.max(tm, s[4]); if (d < 15) tp = Math.max(tp, s[4]); } }
+    if (n && um < 93 && tm - h[4] >= 2) return null;
+    if (!n && tp - h[4] >= 2) return null; }
+  // Brouillard mesuré dans la région : à moins de 60 km, mais 40 km de minuit à midi. Le brouillard du matin naît sur place (refroidissement de la nuit) et
+  // reste très local : une station dans le brouillard à 40-60 km ne dit presque rien. Le 15/12 à 7 h 24, Grenoble (ciel clair) prenait le brouillard de
+  // Chambéry-Aix (52 km) alors que Saint-Geoirs (39 km, saturée aussi) voyait à 8 km. Stations de visibilité, 5-15/12, de minuit à midi : 62 faux retirés, 15 vrais perdus (de 3 h à 11 h : 51 et 8).
+  for (const s of OBS.s) { if (!s || s[6] == null || !(s[6] < 1000) || s[1] == null || !frais(s) || !dz(s, zr)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d < (mat ? 40 : 60)) return { n: h[0], u: h[7], ff: h[8], d: hd, t: h[5], r: s[0], vv: s[6], dr: d }; }
   // ou « mer de nuages » vue par les stations : air sec (90 % ou moins) dans une station au moins 300 m plus haut à moins de 50 km (inversion : nappe sous un ciel clair)
   // Une mer de nuages remplit les vallées par le bas : si une station au moins 150 m plus bas, à moins de 25 km, a un air franchement sec (moins de 85 %),
   // la nappe ne monte pas jusqu'ici ; l'air saturé du lieu vient alors de son propre refroidissement (rosée, givre d'une nuit claire), pas d'un brouillard.
@@ -775,6 +784,17 @@ const brHum = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t,
   // Le matin (vrai brouillard, soleil vers 1 000 m) : Coublevie, Grenoble-CEA et Montmélian entre 90 et 100 %, la règle garde le brouillard.
   // Ne change rien là où il n'y a pas de station plus bas (plaines, fonds de vallée : Grenoble, Chambéry…) ni au brouillard mesuré dans la région (ci-dessus).
   if (zr != null) for (const s of OBS.s) { if (!s || s[7] == null || s[3] == null || s[3] > zr - 150 || !(s[7] < 85) || s[1] == null || !frais(s)) continue; if (dkm(c.la, c.lo, s[1], s[2]) < 25) return null; }
+  // De minuit au lever du soleil, « air saturé en bas, sec au-dessus » est aussi la signature d'une nuit claire (air refroidi au ras du sol) : la mer de nuages
+  // n'est retenue que si AROME est lui-même presque saturé ici (hm : humidité du modèle à l'heure en cours, >= 95 %). Le 15/12 à 7 h 24, Grenoble et
+  // Saint-Pierre-de-Chartreuse (ciel clair, AROME à 88-89 %) passaient par ici (Chamrousse 1 730 m à 58 %, Petites-Roches 1 756 m à 64 %).
+  // Le soir, la règle reste telle quelle (mer de nuages du soir : 16 vraies sur 19 là où AROME ne voit pas de brouillard).
+  // Vérifié avec les deux changements ci-dessus (relevés horaires du 5 au 15/12, 141 stations de visibilité prises chacune comme un lieu sans visibilité
+  // à moins de 10 km, AROME 0,025° aux stations), là où AROME ne voit pas de brouillard (seuls cas où brHum change l'affichage) :
+  // brouillards affichés de 4 h à 9 h : 35 vrais et 69 faux -> 25 vrais et 20 faux (faux à 5 km de visibilité ou plus : 30 -> 4) ;
+  // nuit : 96 vrais, 66 faux -> 84, 45 ; jour : 68, 55 -> 63, 44 ; en tout 199 vrais et 190 faux -> 172 vrais et 109 faux.
+  // Pistes écartées : AROME sous 95 % pour les deux branches la nuit (perd plus de vrais qu'il ne retire de faux), plus de mer de nuages de minuit au lever
+  // (11 vrais de plus perdus pour 12 faux retirés, surtout des brumes), écart de température entre stations au même niveau (ne sépare pas : Le Luc, Marignane).
+  if (zr != null && nuit && mat && hm != null && hm < 95) return null;
   if (zr != null) for (const s of OBS.s) { if (!s || s[7] == null || s[3] == null || s[3] < zr + 300 || !(s[7] <= 90) || s[1] == null || !frais(s)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d < 50) return { n: h[0], u: h[7], ff: h[8], d: hd, t: h[5], r: s[0], ur: s[7], zr: s[3], dr: d, mer: 1 }; }
   return null; };
 const releve = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), dz = z != null && z > 800 ? 150 : 250; let b = null, bd = 7;
