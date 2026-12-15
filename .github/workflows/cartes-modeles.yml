@@ -2,8 +2,11 @@ name: Cartes des modèles
 # AROME 0,025° (Météo-France, Licence Ouverte 2.0) : 11 cartes (cumul et pluie de l'heure par type, température 2 m, rafales et vent,
 # nuages, limite pluie-neige, CAPE, pression, isotherme 0 °C, géopotentiel 500 hPa, température 850 hPa), toutes les heures de +0 à +48 h,
 # pour les runs 00, 06, 12 et 18 UTC (ceux qui vont à +48 h). Paquets SP1 + SP2 + IP1 (≈ 4 Go par run).
-# Toutes les 2 h : si un run plus récent est complet, on le calcule (≈ 6 min : extraction 2,5 min, rendu 3 min) et on publie le rendu (≈ 40 Mo : images, champs de mouvement, grilles des lignes et du vent, pluie de chaque heure pour le cumul) sur la branche « modeles »
-# (sans historique) ; sinon on s'arrête tout de suite. outils/essai_site.sh copie ce rendu dans le site (d/modeles/arome/).
+# Autres modèles (ARPEGE, IFS, GFS, ICON-EU) : extracteur outils/cartes_modeles_src_<mod>.py + socle outils/cartes_modeles_multi.py,
+# mêmes fichiers qu'AROME dans <mod>/ (3 h jusqu'à +48 h, puis 6 h) ; un modèle sans extracteur, en panne ou sans run neuf est simplement sauté.
+# Toutes les 2 h : chaque modèle dont un run plus récent est complet est calculé en parallèle (AROME ≈ 6 min) ; un seul job publie ensuite
+# sur la branche « modeles » (sans historique) : les dossiers recalculés remplacent les anciens, les autres sont gardés.
+# outils/essai_site.sh copie ce rendu dans le site (d/modeles/<mod>/).
 on:
   workflow_dispatch:
   schedule:
@@ -29,10 +32,62 @@ jobs:
       - name: Extraction AROME (SP1 + SP2 + IP1, toutes les heures)
         run: python outils/cartes_modeles_extrait.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
         shell: bash
-      - name: Rendu et publication (branche modeles)
+      - name: Rendu
         run: |
           if [ -f cartes_modeles/rien ]; then echo "rien de neuf ($DEJA)"; exit 0; fi
           python outils/cartes_modeles_rendu.py cartes_modeles pub/arome
-          cp journal.txt pub/ && cd pub && git init -q -b modeles && git add -A
-          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Cartes des modèles $(date -u +%FT%H:%MZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" modeles:modeles
+          cp journal.txt pub/journal.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: pub-arome, path: pub, if-no-files-found: ignore, retention-days: 1 }
+  autres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        mod: [arpege, ifs, gfs, icon]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Extracteur présent ?
+        run: if [ -f "outils/cartes_modeles_src_${{ matrix.mod }}.py" ]; then echo "OK=1" >> $GITHUB_ENV; else echo "pas encore d'extracteur pour ${{ matrix.mod }}"; fi
+      - if: env.OK == '1'
+        run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - name: Run déjà publié
+        if: env.OK == '1'
+        run: |
+          if git fetch -q --depth 1 origin modeles && git show FETCH_HEAD:${{ matrix.mod }}/index.json > ix.json 2>/dev/null; then echo "DEJA=$(python -c 'import json; print(json.load(open("ix.json"))["run"])')" >> $GITHUB_ENV; fi
+      - name: Extraction et rendu
+        if: env.OK == '1'
+        shell: bash
+        run: |
+          set -o pipefail
+          M=${{ matrix.mod }}
+          python outils/cartes_modeles_multi.py $M --sortie champs 2>&1 | tee journal.txt
+          if [ -f champs/rien ]; then echo "rien de neuf ($DEJA)"; exit 0; fi
+          python outils/cartes_modeles_rendu.py champs pub/$M 2>&1 | tee -a journal.txt
+          cp journal.txt pub/journal_$M.txt
+      - uses: actions/upload-artifact@v4
+        if: env.OK == '1'
+        with: { name: 'pub-${{ matrix.mod }}', path: pub, if-no-files-found: ignore, retention-days: 1 }
+  publier:
+    needs: [arome, autres]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'pub-*', path: neuf, merge-multiple: true }
+        continue-on-error: true
+      - name: Publication (branche modeles)
+        run: |
+          if [ -z "$(ls neuf 2>/dev/null)" ]; then echo "rien à publier"; exit 0; fi
+          R="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          mkdir pub && cd pub && git init -q -b modeles
+          # les dossiers déjà publiés (modèles non recalculés) sont gardés
+          if git fetch -q --depth 1 "$R" modeles 2>/dev/null; then git archive FETCH_HEAD | tar -x; fi
+          for d in ../neuf/*/; do m=$(basename "$d"); rm -rf "$m"; cp -r "$d" "$m"; echo "nouveau : $m $(python3 -c "import json; print(json.load(open('$m/index.json'))['run'])" 2>/dev/null)"; done
+          cp ../neuf/*.txt . 2>/dev/null || true
+          git add -A && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Cartes des modèles $(date -u +%FT%H:%MZ)"
+          git push -qf "$R" modeles:modeles

@@ -1,26 +1,44 @@
 name: Essai cartes modèles
-# Manuel uniquement : extrait d'un run AROME 0,025° la pression mer, le géopotentiel 500 hPa, T850, pluie et vent (outils/cartes_modeles_extrait.py
-# de la branche donnée) et pousse les champs sur la branche jetable essai-cartes-modeles. Ne publie rien sur le site.
+# Manuel uniquement.
+# mod = arome : extrait d'un run AROME 0,025° (script donné, de la branche donnée) et pousse les champs sur la branche jetable essai-cartes-modeles.
+# mod = arpege | ifs | gfs | icon : code du socle de la branche du workflow (--ref, par ex. agent-modeles-socle), avec l'extracteur
+# outils/cartes_modeles_src_<mod>.py pris sur la branche donnée ; extraction (outils/cartes_modeles_multi.py) puis rendu complet
+# (outils/cartes_modeles_rendu.py) ; rendu et journal poussés sur la branche jetable essai-cartes-modeles-<mod>.
+# Ne publie rien sur le site ni sur la branche « modeles ».
 on:
   workflow_dispatch:
     inputs:
-      branche: { description: 'branche du code', default: 'agent-cartes-modeles' }
-      script: { description: 'script à lancer', default: 'outils/cartes_modeles_extrait.py' }
+      branche: { description: 'branche du code (AROME) ou de l’extracteur (autres modèles)', default: 'agent-cartes-modeles' }
+      mod: { description: 'modèle : arome, arpege, ifs, gfs, icon', default: 'arome' }
+      script: { description: 'AROME seulement : script à lancer', default: 'outils/cartes_modeles_extrait.py' }
 permissions:
   contents: write
 jobs:
   essai:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ inputs.branche }}' }
+        with: { ref: "${{ inputs.mod == 'arome' && inputs.branche || github.ref_name }}" }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy scipy pillow requests matplotlib eccodes eccodeslib
-      - run: python ${{ inputs.script }} 2>&1 | tee journal.txt
+      - run: pip install -q numpy scipy pillow requests matplotlib opencv-python-headless eccodes eccodeslib
+      - name: AROME (champs seulement, comme avant)
+        if: inputs.mod == 'arome'
+        run: python ${{ inputs.script }} 2>&1 | tee journal.txt
+      - name: Autre modèle (extracteur de la branche donnée, extraction et rendu)
+        if: inputs.mod != 'arome'
+        shell: bash
+        run: |
+          set -o pipefail
+          M="${{ inputs.mod }}"; B="${{ inputs.branche }}"
+          if [ "$B" != "${{ github.ref_name }}" ]; then git fetch -q --depth 1 origin "$B" && git checkout FETCH_HEAD -- "outils/cartes_modeles_src_$M.py"; fi
+          python outils/cartes_modeles_multi.py "$M" --sortie champs 2>&1 | tee journal.txt
+          python outils/cartes_modeles_rendu.py champs "cartes_modeles/$M" 2>&1 | tee -a journal.txt
       - if: always()
+        shell: bash
         run: |
           mkdir -p cartes_modeles && cp journal.txt cartes_modeles/ && cd cartes_modeles && git init -q -b r && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm essai
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:essai-cartes-modeles
+          C=essai-cartes-modeles; [ "${{ inputs.mod }}" != arome ] && C="essai-cartes-modeles-${{ inputs.mod }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:$C

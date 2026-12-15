@@ -57,9 +57,11 @@ if (a.get('t') or '') > b and len(a.get('s', [])) >= 100:
     json.dump(a, open(sys.argv[2], 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('SkiRadar frais :', a['t'])
 PY
 fi
-# cartes des modèles (workflow cartes-modeles.yml, branche modeles) : d/modeles/arome/ (images, lignes, valeurs au point, index.json)
+# cartes des modèles (workflow cartes-modeles.yml, branche modeles) : d/modeles/<mod>/ (arome, arpege, ifs, gfs, icon : images, lignes, valeurs au point, index.json)
 rm -rf "$T/public/d/modeles"; mkdir -p "$T/public/d/modeles"
-if git fetch -q --depth 1 "$R" +modeles:refs/essai/modeles 2>/dev/null; then git archive refs/essai/modeles arome | tar -x -C "$T/public/d/modeles"; else echo "pas de cartes des modèles"; fi
+if git fetch -q --depth 1 "$R" +modeles:refs/essai/modeles 2>/dev/null; then
+  for m in arome arpege ifs gfs icon; do if git cat-file -e "refs/essai/modeles:$m/index.json" 2>/dev/null; then git archive refs/essai/modeles "$m" | tar -x -C "$T/public/d/modeles"; fi; done
+else echo "pas de cartes des modèles"; fi
 # plus de copie /essai/ : la page principale est la version d'essai (une seule copie, publication deux fois plus légère)
 # page principale = version d'essai (choix de Raph : le site n'est pas encore lancé officiellement)
 # contrôle avant publication : un fichier essentiel vide ou illisible -> échec, le site déjà en ligne reste tel quel
@@ -70,7 +72,7 @@ for d, _, F in os.walk(r):
     for f in F:
         p = os.path.join(d, f)
         if os.path.getsize(p) == 0: vides.append(os.path.relpath(p, r))
-ess = lambda q: q in ('index.html', 'sw.js', 'site.css') or q.endswith('.js') and '/' not in q.replace('pages/', '') or q.startswith('d/') and q.count('/') == 1 and q.endswith('.json') or q == 'd/modeles/arome/index.json'
+ess = lambda q: q in ('index.html', 'sw.js', 'site.css') or q.endswith('.js') and '/' not in q.replace('pages/', '') or q.startswith('d/') and q.count('/') == 1 and q.endswith('.json') or q.startswith('d/modeles/') and q.count('/') == 3 and q.endswith('/index.json')
 for q in ('index.html', 'app.js', 'preact.js', 'carte.js', 'site.css', 'd/previsions.json'):
     if not os.path.exists(os.path.join(r, q)): mauvais.append(q + ' (absent)')
 for d, _, F in os.walk(os.path.join(r, 'd')):
