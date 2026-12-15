@@ -29,7 +29,11 @@ for c in COUCHES:
     p = dict(service='WMS', version='1.3.0', request='GetMap', layers=c, styles='', crs='EPSG:4326', bbox=','.join(map(str, BB)),
              width=W, height=H, format='image/png', transparent='true', interpolations='nearest neighbor')
     try:
-        r = S.get(URL, params=p, timeout=60)
+        for essai in range(3):   # EUMETView coupe parfois le transfert en cours de route : on réessaie
+            try: r = S.get(URL, params=p, timeout=90); r.content; break
+            except requests.exceptions.RequestException as e:
+                if essai == 2: raise
+                log(c, 'nouvel essai', repr(e)[:80]); time.sleep(3)
         if r.status_code != 200 or not r.headers.get('content-type', '').startswith('image'): raise RuntimeError(f'HTTP {r.status_code} {r.text[:120]!r}')
         a = np.asarray(Image.open(io.BytesIO(r.content)).convert('RGBA')).astype('i2')
         # moyenne sur 3 × 3 pixels (~3 km) autour de chaque station : R, G, B, part de pixels valides (alpha > 0)
