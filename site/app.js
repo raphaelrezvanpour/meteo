@@ -1848,7 +1848,7 @@ const TabT = ({ L, nu, z, tw, k, al, mt, mo, bd, jn }) => { const N = L.length, 
   return html`<table class=${'tt' + (iso ? ' ttiso' : '') + (ps ? ' ttps' : '')} aria-label=${al}><thead><tr><th scope="col"><span class="vh">Heure</span></th><th scope="col"><span class="vh">Ciel</span></th><th scope="col" class="ttt">Temp.</th>
     <th scope="col" class="ttp">Pluie</th><th scope="col" class="ttv">Vent <small>km/h</small></th>${iso && html`<th scope="col" class="ttz">Iso 0 <small>m</small></th>`}${ps && html`<th scope="col" class="ttm"><span class="vh">Pression en </span>hPa</th>`}</tr></thead>
     <tbody>${L.map(lig)}</tbody></table>`; };
-const LEG7 = html`<p class="t7leg">Une ligne par créneau de 3${NB}h (6${NB}h au-delà de 5 jours environ) ; l’heure est celle du début du créneau · température à cette heure (« ress. » : ressentie, quand elle est au moins 3${NB}°C plus basse) ; le fil coloré la suit de ligne en ligne, du plus froid (à gauche) au plus doux (à droite), à la même échelle tous les jours, et la zone pâle autour donne la fourchette selon les modèles quand ils s’écartent d’au moins 3${NB}°C · pluie sur le créneau (bleu) ou neige en cm (lavande), barre plus longue quand elle est plus forte, plus pâle quand elle est peu probable, risque en % quand il est incertain · petite goutte : risque de pluie alors que rien n’est prévu · flocon (régions de montagne) : altitude à partir de laquelle la pluie se change en neige (celle du modèle AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 400${NB}m sous l’iso 0) · vent moyen et rafales (raf.) en km/h, flèche : vers où il souffle, en couleur dès 40${NB}km/h de rafales · iso 0 : altitude où l’air passe sous 0${NB}°C (toujours montrée en région de montagne, ailleurs quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu) · hPa : pression au niveau de la mer · lignes teintées : la nuit ; ligne dorée : le créneau en cours · touche une ligne pour son détail</p>`;
+const LEG7 = html`<p class="t7leg">Une ligne par créneau de 3${NB}h (6${NB}h au-delà de 5 jours environ) ; l’heure est celle du début du créneau · température à cette heure (« ress. » : ressentie, quand elle est au moins 3${NB}°C plus basse) ; le fil coloré la suit de ligne en ligne, du plus froid (à gauche) au plus doux (à droite), à la même échelle tous les jours, et la zone pâle autour donne la fourchette selon les modèles quand ils s’écartent d’au moins 3${NB}°C · pluie sur le créneau (bleu) ou neige en cm (lavande), barre plus longue quand elle est plus forte, plus pâle quand elle est peu probable, risque en % quand il est incertain · petite goutte : risque de pluie alors que rien n’est prévu · flocon (régions de montagne) : altitude à partir de laquelle la pluie se change en neige (celle du modèle AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 400${NB}m sous l’iso 0) · vent moyen et rafales (raf.) en km/h, flèche : vers où il souffle, en couleur dès 40${NB}km/h de rafales · iso 0 : altitude où l’air passe sous 0${NB}°C (toujours montrée en région de montagne, ailleurs quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu) · hPa : pression au niveau de la mer · lignes teintées : la nuit ; ligne dorée : le créneau en cours · touche une ligne pour son détail · à partir du 4e jour, une ligne par jour : ciel et température la nuit (1${NB}h), le matin (7${NB}h), l’après-midi (13${NB}h) et le soir (19${NB}h), pluie du jour, rafales quand elles dépassent 50${NB}km/h, limite pluie-neige la plus basse (montagne), maxi et mini ; touche la ligne pour le tableau du jour · « tendance » : modèle américain GFS et son ensemble, sans le détail des heures ni le vent (± : écart entre scénarios)</p>`;
 // jours 8 à 10 que le mélange de modèles ne couvre pas (collecte ancienne ou échéance manquante) : une ligne par jour, tendance seulement (mini, maxi, cumul, écart entre les scénarios de l'ensemble)
 const TendJ = ({ T }) => html`<div class="t7d t7td">${T.map(o => { const t = o.t; return html`<div class="t7jh t7th"><span class="t7jd"><b>${MAJ(o.p.j)} ${o.p.d}</b><small class="t7f"><i style="background:#D9653B"/>tendance</small></span>
   <span class="t7jx">${t ? html`${t.x}${t.sp != null && isFinite(t.sp) && html` <span class="t7sp">· écart entre scénarios ±${NB}${t.sp}°</span>`}` : 'Pas de prévision disponible pour ce jour'}</span>
@@ -1957,6 +1957,26 @@ const T7V = 'embellie-10vue', T7G = () => { try { return sessionStorage.getItem(
 const CHV = html`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
 // toutes les 3 h jusqu'au 6e jour (s'il est couvert en entier au pas de 3 h, voir pasN), puis toutes les 6 h
 const P37 = 6, T7A = 9, T7m = 2.4;
+/* ---------- Concept « hybride » : le détail pour les 3 prochains jours, puis une ligne par jour ----------
+   Au-delà du 3e jour, une ligne résume la journée en quatre moments (nuit 1 h, matin 7 h, après-midi 13 h, soir 19 h : ciel et température, les
+   heures des créneaux de 6 h), avec la pluie du jour, les rafales si elles sont fortes, la limite pluie-neige la plus basse en montagne, maxi et mini.
+   Toucher la ligne déplie le tableau du jour (le même que pour les 3 premiers jours). Les jours de simple tendance prennent la même forme. */
+const MOMJ = [[1, 'nuit'], [7, 'matin'], [13, 'après-midi'], [19, 'soir']];
+const JourL = ({ d, i, L, L6, nu, ouv, bascule, id, enfant }) => { const f = FIA(d), ln = L.map(o => o.ln).filter(v => v != null), lm = ln.length ? Math.min(...ln) : null;
+  const mo = MOMJ.map(([h]) => L6.find(o => o.h === h) || null), rn = d.rn >= .2, sn = d.sn >= .2, ic = o => JN7(o.im, o.h < nu[0] || o.h >= nu[1]);
+  return html`<div class=${'jl' + (ouv ? ' ouv' : '')}><button type="button" class="jlb" aria-expanded=${ouv} aria-controls=${id} onClick=${bascule}>
+    <span class="jld"><b>${d.d}</b>${(i < 7 || d.conf) && html`<small class="t7f"><i style=${`background:${f[0]}`}/>${f[1]}</small>`}</span>
+    ${mo.map((o, k) => html`<span class="jlm">${o ? html`<${Ic} n=${ic(o)} s=${26} a=${`${MOMJ[k][1]} : ${CIEL[ic(o)] || ''}`}/><b>${fr(o.t)}°</b>` : html`<span class="vh">${MOMJ[k][1]} : pas de donnée</span>`}</span>`)}
+    <span class="jlp">${rn && html`<b class="qp">${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${sn && html`<b class="qn">${d.fsn ? txQ(d.fsn, 'cm') : cu(d.sn) + NB + 'cm'}</b>`}${!rn && !sn && html`<span class="jls">sec</span>`}
+      ${lm != null && html`<span class="ttln">${FLK7}<span class="vh">neige dès </span>${NBm(lm)}${NB}m</span>`}${d.g >= 50 && html`<small class=${d.g >= 70 ? 'g2' : 'g1'}>raf. ${d.g}</small>`}</span>
+    <span class="jlt"><b>${fr(d.hi)}°</b><span class="mu">${fr(d.lo)}°</span></span>${CHV}</button>
+    ${ouv && html`<div class="jlx" id=${id}><p class="jlxx">${d.x}</p>${enfant}</div>`}</div>`; };
+// jours de simple tendance, même forme (sans détail)
+const TendL = ({ o }) => { const t = o.t; return html`<div class="jl jltd"><div class="jlb">
+  <span class="jld"><b>${court(o.p)}</b><small class="t7f"><i style="background:#D9653B"/>tendance</small></span>
+  <span class="jltx">${t ? html`<${Ic} n=${t.im} s=${26}/><span>${t.x}${t.sp != null && isFinite(t.sp) ? html`<small> · ±${NB}${t.sp}°</small>` : ''}</span>` : html`<span>Pas de prévision disponible</span>`}</span>
+  <span class="jlp">${t && t.R >= 1 ? html`<b class=${t.ne ? 'qn' : 'qp'}>${t.mx ? 'jusqu’à ' : ''}${cu(t.R)}${NB}${t.ne ? 'cm' : 'mm'}</b>` : t ? html`<span class="jls">sec</span>` : ''}</span>
+  <span class="jlt">${t ? html`<b>${fr(t.hi)}°</b><span class="mu">${fr(t.lo)}°</span>` : '–'}</span><span/></div></div>`; };
 function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.filter(o => o.j).map(o => o.j), D8 = [...W7, ...JX], L = D8.map((d, i) => pasN(d, i < P37 ? 3 : 6)), T = A.filter(o => !o.j);
   // échelle de température : un degré a la même hauteur tous les jours (les amplitudes et les pentes se comparent d'un jour à l'autre), mais chaque jour
   // ne réserve que la hauteur de sa propre amplitude (avant : une fenêtre commune à tous les jours laissait du blanc les jours doux et réguliers).
@@ -1981,6 +2001,9 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   if (mont7(c, zl)) L.forEach((l, i) => l.forEach(o => { o.ln = lim7(c, S, D8[i], o, zl); }));
   const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
   const [ouv, setOuv] = useState(T7O), sRef = useRef(null), bRef = useRef(null), av = useRef(null), id = 't7s-' + c.id;
+  const [dep, setDep] = useState({}), L6 = D8.map(d => pasN(d, 6));   // lignes de jour dépliées ; créneaux de 6 h pour les quatre moments
+  const tab = (d, i) => html`<${TabT} L=${L[i]} tw=${tw[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de haut en bas`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/>`;
+  const ligne = (d, i) => html`<${JourL} d=${d} i=${i} L=${L[i]} L6=${L6[i]} nu=${nuit7(c, i)} ouv=${!!dep[i]} bascule=${() => setDep({ ...dep, [i]: !dep[i] })} id=${'jl-' + c.id + '-' + i} enfant=${dep[i] && tab(d, i)}/>`;
   const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)}/><${TabT} L=${L[i]} tw=${tw[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de haut en bas`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/></div>`;
   const bascule = () => { const s = sRef.current, b = bRef.current; av.current = { h: s ? s.getBoundingClientRect().height : 0, y: b ? b.getBoundingClientRect().top : 0, o: !ouv };
     try { sessionStorage.setItem(T7K, ouv ? '0' : '1'); } catch { } setOuv(!ouv); };
@@ -1998,9 +2021,10 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   if (gr) return html`<section class="vm-7 t7 t7j">${tete}<${Graphe10} S=${S} c=${c}/></section>`;
   return html`<section class="vm-7 t7 t7j">${tete}
     <div class="t7jg">${W7.slice(0, 3).map(jour)}</div>
-    <div class=${'t7suite' + (ouv ? '' : ' t7cl')} id=${id} ref=${sRef} onClick=${ouv ? undefined : bascule}><div inert=${!ouv}>${W7.slice(3).map((d, k) => jour(d, k + 3))}
-      <p class="t7sep">Au-delà d’une semaine, la prévision est moins sûre</p>${JX.map((d, k) => jour(d, 7 + k))}
-      ${T.length > 0 && html`<p class="t7tc"><b>${lT}${NB}:</b> simple tendance (modèle américain GFS et son ensemble), sans le détail des heures ni le vent.</p><${TendJ} T=${T}/>`}</div></div>
+    <div class=${'t7suite' + (ouv ? '' : ' t7cl')} id=${id} ref=${sRef} onClick=${ouv ? undefined : bascule}><div inert=${!ouv}><div class="jll"><p class="jlh" aria-hidden="true"><span/>${MOMJ.map(m => html`<span>${m[1]}</span>`)}<span>pluie</span><span>max<br/>min</span><span/></p>
+      ${W7.slice(3).map((d, k) => ligne(d, k + 3))}
+      ${JX.length > 0 && html`<p class="t7sep jlsep">Au-delà d’une semaine, la prévision est moins sûre</p>`}${JX.map((d, k) => ligne(d, 7 + k))}
+      ${T.length > 0 && html`<p class="t7sep jlsep">${lT} : simple tendance</p>${T.map(o => html`<${TendL} o=${o}/>`)}`}</div></div></div>
     <button type="button" class=${'t7plus' + (ouv ? ' ouv' : '')} ref=${bRef} aria-expanded=${ouv} aria-controls=${id} onClick=${bascule}>${ouv ? 'Replier sur 3 jours' : 'Voir les 10 prochains jours'}${CHV}</button>
     ${LEG7}</section>`; }
 const Sept7 = Tab7J;
