@@ -277,6 +277,8 @@ function serie(c) {
     const lvJ = R >= 1 ? Math.max(intP(R, 24), ...pasK(g, n < P37 ? 3 : 6).map(o => nivP(g, o.ks, o.st))) : 0;
     const og = (g.o || 0) >= 50, im = R >= 1 ? (og ? 'orage' : fn >= .7 ? (R >= 10 ? 'neige3' : R >= 3 ? 'neige' : 'neige1') : fn > .3 ? 'mele' : 'pluie' + (1 + lvJ)) : ico(0, 0, m, true), part = am > R * .75 ? ' le matin' : am < R * .25 ? ' l’après-midi' : '';
     const uu = U ? it.map((x, i) => paris(x).k === p.k ? U[i] : null).filter(v => v !== null) : [], uj = uu.length ? moy(uu) : 0;
+    // fiabilité du jour (%) : accord des scénarios des ensembles européen et américain (ens.py) ; à défaut, l'ancien écart entre modèles (uj)
+    const FI = J.fi ? J.fi[c.i] : null, fv = FI ? it.map((x, i) => paris(x).k === p.k ? FI[i] : null).filter(v => v != null) : [], fi = fv.length ? Math.round(moy(fv)) : null;
     // eau tombée en neige (mm) puis épaisseur de neige fraîche (cm, table CMM heure par heure ; IFS : température moyenne des pas pluvieux)
     const sw = R >= .2 ? r1(R * cl(fn, 0, 1)) : 0, rn = R >= .2 ? r1(R - sw) : 0;
     const wn = g.r.map((v, k) => /neige/.test(g.i[k]) ? v : 0), Wn = sum(wn), tn = !g.tp ? 0 : Wn > 0 ? sum(wn.map((v, k) => v * g.tp[k])) / Wn : moy(g.tp);
@@ -284,7 +286,7 @@ function serie(c) {
     const sn = sw <= 0 ? 0 : r1(g.n ? sum(g.cm) : sw * CMM(tn));
     const vgw = g.vg ? sum(g.r.filter((_, k) => g.vg[k])) : 0, vgM = vgw >= .2 && vgw >= R * .5, imv = vgM && !og ? 'verglas' : brj === 'jour' ? (fgi ? 'brouillardg' : 'brouillard') : im;
     const APR = { nuages: 'ciel gris', tresnuageux: 'très nuageux', eclaircies: 'éclaircies', passages: 'peu nuageux', soleil: 'soleil', voile: 'soleil voilé' }, av = g.ra ? (Math.max(...g.t) <= 1 ? ', quelques flocons possibles' : ', une averse possible') : '';
-    return { p, d: court(p), im: imv, uj, sn, rn, so: soj, br: brj ? { t: brj, h: bdis, g: fgi } : null, conf: uj >= 2.6 ? 'Incertain' : uj >= 1.7 ? 'Assez incertain' : '', x: (vgM && !og ? (R >= 1 ? 'Pluie verglaçante' + part : 'Un peu de pluie verglaçante') : R >= 1 ? (og ? 'Orages' + part : fn >= .7 ? 'Neige' + part : fn > .3 ? ordre : (lvJ === 2 ? 'Forte pluie' : R > 3 || lvJ ? 'Pluie' : 'Un peu de pluie') + part)
+    return { p, d: court(p), im: imv, uj, sn, rn, so: soj, br: brj ? { t: brj, h: bdis, g: fgi } : null, fi, conf: fi != null ? (fi < 50 ? 'Incertain' : fi < 75 ? 'Assez incertain' : '') : uj >= 2.6 ? 'Incertain' : uj >= 1.7 ? 'Assez incertain' : '', x: (vgM && !og ? (R >= 1 ? 'Pluie verglaçante' + part : 'Un peu de pluie verglaçante') : R >= 1 ? (og ? 'Orages' + part : fn >= .7 ? 'Neige' + part : fn > .3 ? ordre : (lvJ === 2 ? 'Forte pluie' : R > 3 || lvJ ? 'Pluie' : 'Un peu de pluie') + part)
       : brj === 'jour' ? BR + ' persistant' + av : brj === 'matin' ? `${BR} le matin, puis ${APR[im] || CIEL[im].toLowerCase()}${av}`
       : (im === 'nuages' ? (g.ra ? 'Gris' : 'Gris mais sec') : CIEL[im]) + (g.ra ? av : gel && im !== 'nuages' ? ', gel le matin' : '')) + (vgw >= .2 && !vgM ? ', pluie verglaçante possible' : ''), lo: Math.min(...g.t), hi: Math.max(...g.t), R, g: Math.max(...g.g), v: g, src }; };
   s.week = Array.from({ length: 7 }, jourS);
@@ -578,7 +580,7 @@ DEC.so = b => b > 250 ? -1 : Math.round(b / 2.5);   // ensoleillement : part de 
 DEC.n = DEC.gl = DEC.r; DEC.cl = DEC.cm = DEC.ch = DEC.c = b => Math.round(b / 2.55); DEC.u = DEC.ts = b => b / 20; DEC.tt = DEC.t; DEC.tq = DEC.tp;
 // colonnes ajoutées après les tendances (cles2, jcles2) : pression au niveau de la mer (hPa, par demi-hPa), altitude de l'isotherme 0 °C (m, par 20 m),
 // et pour les jours : direction du vent et humidité ; 255 = inconnu (un site plus ancien s'arrête aux tendances et ne les lit pas)
-const DEC2 = { pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };
+const DEC2 = { pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5), fi: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };
 // Le fichier d'un département doit venir du MÊME calcul que previsions.json : sinon toutes les colonnes glissent (températures d'une autre heure,
 // iso 0 « sol » et pression 997 hPa lus dans les tendances : La Scia, 14/12 vers 20 h, juste après une publication). Dernière ligne du fichier
 // (collecte.signature) : runs et nombre de colonnes ; fichier plus ancien sans elle : on vérifie au moins sa largeur.
@@ -1708,11 +1710,11 @@ function HeuresV({ S, c, t, setT, grand }) {
     </section>`;
 }
 
-const FIA = d => d.conf === 'Incertain' ? ['#D9653B', 'incertain'] : d.conf ? ['#E9A21C', 'moyen'] : ['#2FA866', 'fiable'];
+const FIA = d => { const f = d.conf === 'Incertain' ? ['#D9653B', 'incertain'] : d.conf ? ['#E9A21C', 'moyen'] : ['#2FA866', 'fiable']; return d.fi != null ? [f[0], `${f[1]} · ${d.fi}${NB}%`, `${d.fi}${NB}%`] : [...f, f[1]]; };
 function SeptM({ S, c }) {
   const W7 = S.week.slice(0, 7), lo = Math.min(...W7.map(d => d.lo)) - 1, hi = Math.max(...W7.map(d => d.hi)) + 1, Q = v => (v - lo) / (hi - lo) * 100;
   return html`<section class="vm-7"><h2>Les 7 prochains jours</h2>${W7.map((d, i) => { const f = FIA(d); return html`<button type="button" class="vm-j" onClick=${() => go(`jour-${c.id}-${i}`)} aria-label=${`Détail du ${d.p.j} ${d.p.d}`}>
-      <span class="vm-jd"><b class="nw">${d.d}</b><small><i style=${`background:${f[0]}`}/>${f[1]}</small></span><${Ic} n=${d.im} s=${30} v=${d.g >= VF}/>
+      <span class="vm-jd"><b class="nw">${d.d}</b><small><i style=${`background:${f[0]}`}/>${f[2]}</small></span><${Ic} n=${d.im} s=${30} v=${d.g >= VF}/>
       <span class="vm-jx">${d.x}${d.so != null && d.so >= .5 && html`<span class="sol"> · ${Math.round(d.so)}${NB}h de soleil</span>`}${d.rn >= .2 && html`<b class="qp"> ${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${d.sn >= .2 && html`<b class="qn"> ${d.fsn ? txQ(d.fsn, 'cm') : cu(d.sn) + NB + 'cm'}</b>`}${d.fx && html`<small class="fq">max ${fr(d.fx[0])} à ${fr(d.fx[1])}°</small>`}${d.g >= 50 && html`<small class=${d.g >= 70 ? 'g2' : 'g1'}>rafales ${d.g}</small>`}</span>
       <span class="vm-lo">${fr(d.lo)}°</span><span class="vm-bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(6, Q(d.hi) - Q(d.lo))}%`}/></span><b class="vm-hi">${fr(d.hi)}°</b></button>`; })}
     <a class="vm-btn" href=${'#jours-' + c.id}>Voir les 10 prochains jours ${FLE}</a></section>`;

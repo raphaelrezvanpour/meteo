@@ -383,10 +383,10 @@ def semaine_run(la, lo, d, pas, zt=None):
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
 CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq', 'or', 'gl', 'so'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq', 'so'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
 # colonnes ajoutées après les tendances (pression mer, isotherme 0 °C) : un site plus ancien lit cles, jcles, tcles dans l'ordre et ignore la suite
-CC2, JC2 = ['pm', 'z0'], ['pm', 'z0', 'a', 'h']   # jours : aussi la direction du vent et l'humidité (absentes des colonnes jcles)
+CC2, JC2 = ['pm', 'z0'], ['pm', 'z0', 'a', 'h', 'fi']   # jours : aussi la direction du vent, l'humidité (absentes des colonnes jcles) et la fiabilité du jour (%, ens.py)
 def octet2(k, x):
-    """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité % (par 0,4)."""
-    x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5}[k](x)
+    """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité et fiabilité % (par 0,4)."""
+    x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5, 'fi': lambda v: v * 2.5}[k](x)
     return np.where(np.isfinite(y), np.clip(np.round(np.nan_to_num(y)), 0, 254), 255).astype('uint8')
 PRIVES = ('tl', 'z0v', 'z0mv', 'z0i')   # champs internes des jours : air libre d'IFS aux lieux, iso 0 virtuels (IFS, mélange), iso 0 d'IFS seul
 def signature(W, run, NH, jours, tend):
@@ -667,6 +667,13 @@ def phase_arome(run, NH, V, la, lo, g0, ZT, t0):
         try: LP.ecrit(f'{OUT}/lpn.json', (dt.datetime.fromisoformat(run.replace('Z', '+00:00')) + dt.timedelta(hours=1)).strftime('%Y-%m-%dT%H:00:00Z'))
         except Exception as e: print('limite pluie-neige : écriture impossible', repr(e)[:150], flush=True)
     return dict(S=S, bord=bord, mont=mont, Zo=Zo)
+def fiab_jours(E, jours):
+    """Fiabilité (%) de chaque pas des jours : celle de sa date à Paris (E : sortie de ens.fiabilite, points dans l'ordre des jours)."""
+    import zoneinfo; tz = zoneinfo.ZoneInfo('Europe/Paris'); r = dt.datetime.fromisoformat(jours['run'].replace('Z', '+00:00'))
+    pos = {d: i for i, d in enumerate(E['dates'])}; n = len(jours['t']); F = np.asarray(E['f'], 'f4')[:, :n]
+    cols = [pos.get((r + dt.timedelta(hours=h)).astimezone(tz).date().isoformat()) for h in jours['pas']]
+    M = np.array([F[c] if c is not None else np.full(n, np.nan, 'f4') for c in cols]).T
+    return [[int(round(float(x))) if np.isfinite(x) else None for x in row] for row in M]
 def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours, t0, info=None, montpre=None):
     """Mélange des modèles, cartes mélangées, page montagne, stabilité, communes et sommets, previsions.json.
     info : modèles déjà téléchargés (collecte en parallèle), sinon modeles.melange les télécharge ; montpre : profils IFS et neige au sol de la page montagne, déjà lus."""
@@ -705,6 +712,9 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     import montagne
     try: json.dump(montagne.calcule(run, NH, mont, corr, four, pre=montpre), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
     except Exception as e: print('montagne indisponible :', repr(e), flush=True)
+    if jours and (info or {}).get('ens'):   # fiabilité de chaque jour (%), d'après l'accord des scénarios des ensembles (ens.py) ; même valeur pour tous les pas d'un jour
+        try: jours['fi'] = fiab_jours(info['ens'], jours); print('fiabilité : pourcentages ajoutés pour', len(info['ens']['dates']), 'jours', flush=True)
+        except Exception as e: print('fiabilité indisponible :', repr(e)[:150], flush=True)
     try: stabilite(jours, CO, SO, nV)
     except Exception as e: print('stabilité indisponible :', repr(e)[:200], flush=True)
     villes_altitude(S, jours, V, nV, run)

@@ -3,6 +3,7 @@
 les étapes viennent de collecte.py (phase_arome, semaine, phase_fin…) et de modeles.py, rien n'est recopié.
 
   python parallele.py sonde <partie>    run du modèle disponible -> clé du cache (écrit dans GITHUB_OUTPUT : prefixe, cle, arome_run, arome_nh)
+  (parties : arome, ifs, arpege, icon, noaa, montagne, ens = fiabilité de chaque jour d'après les ensembles, voir ens.py)
   python parallele.py partie <partie>   calcul -> parties/<partie>/ (partie.pkl, meta.json ; AROME : aussi sortie/ = les cartes)
   python parallele.py etat <partie> <source>   source = calcul | cache | repris : note l'origine, écarte une reprise trop vieille
   python parallele.py melange           assemble les parties présentes -> sortie/ (previsions.json, c/, s/, cartes…) + résumé des durées
@@ -17,11 +18,11 @@ import numpy as np, requests
 import collecte as C
 
 UTC = dt.timezone.utc
-PARTIES = ('arome', 'ifs', 'arpege', 'icon', 'noaa', 'montagne')
+PARTIES = ('arome', 'ifs', 'arpege', 'icon', 'noaa', 'montagne', 'ens')
 FORMAT = 1                                    # à changer si le contenu d'une partie change de forme (les reprises d'un autre format sont écartées)
 DOS = os.environ.get('PARTIES', 'parties')
-AGE_MAX = dict(arome=15, ifs=48, arpege=36, icon=36, noaa=42, montagne=48)   # âge maximal (h, depuis l'heure du run) d'une partie reprise
-CODE = ('collecte.py', 'modeles.py', 'montagne.py', 'gradient.py', 'lpn.py', 'parallele.py', 'villes.json', 'site/communes.json', 'site/sommets.json', 'stations3d.json', 'grilles.json')
+AGE_MAX = dict(arome=15, ifs=48, arpege=36, icon=36, noaa=42, montagne=48, ens=36)   # âge maximal (h, depuis l'heure du run) d'une partie reprise
+CODE = ('collecte.py', 'modeles.py', 'ens.py', 'montagne.py', 'gradient.py', 'lpn.py', 'parallele.py', 'villes.json', 'site/communes.json', 'site/sommets.json', 'stations3d.json', 'grilles.json')
 ENVS = ('HEURES', 'ZONE', 'ISO0', 'ISO0_IFS', 'GRADIENT', 'ARCHIVE_STATIONS')
 log = lambda *a: print(*a, flush=True)
 heure = lambda s: dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
@@ -94,6 +95,9 @@ def sonde_run(nom):
                 if requests.head(u, timeout=30).status_code == 200: r.append(f'{d:%Y%m%d}{z:02d}'); break
             else: r.append('-')
         return '+'.join(r)
+    if nom == 'ens':   # fiabilité par jour : runs des ensembles européen et américain
+        import ens; a, b = ens.runs(now)
+        return f"{a:%Y%m%d%H}+{b:%Y%m%d%H}" if a and b else None   # un ensemble manquant : pas de cache, on recalcule (et on réessaie) à chaque passage
     raise ValueError(nom)
 def sonde(nom):
     _, _, _, _, _, _, _, meta = points(); p = prefixe(nom, meta); sortie_gh(prefixe=p)
@@ -146,6 +150,11 @@ def partie(nom):
         import montagne as M
         ir = M.ifs(np.array([s['la'] for s in M.ST]), np.array([s['lo'] for s in M.ST])); so = M.sol()
         d = dict(ifs=ir, sol=so); rt = ir[0]; rid = f"{heure(ir[0]):%Y%m%d%H}+{dt.datetime.now(UTC):%Y%m%d}"; complet = True
+    elif nom == 'ens':
+        import ens; r = ens.fiabilite(la, lo)
+        if r is None: raise RuntimeError('ensembles indisponibles')
+        d = dict(ens=r); rid = '+'.join(f'{x:%Y%m%d%H}' if x else '-' for x in (r['run_ens'], r['run_gefs'])); rt = iso(r['run_gefs'] or r['run_ens'])
+        complet = r['run_ens'] is not None and r['run_gefs'] is not None and len(r['dates']) >= 9
     else: raise ValueError(nom)
     meta.update(nom=nom, run=rid, run_t=rt, complet=bool(complet), duree=round(time.time() - t0), cree=dt.datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ'), code=code(), source='calcul')
     with open(f'{D}/partie.pkl', 'wb') as o: pickle.dump(d, o, protocol=5)
@@ -209,7 +218,7 @@ def melange():
     A = P['arome']; C.GRILLE.update(A['GRILLE']); C.RELIEF = A['Zo']
     if os.path.isdir(f'{DOS}/arome/sortie'): shutil.copytree(f'{DOS}/arome/sortie', C.OUT, dirs_exist_ok=True)   # cartes d'AROME (corrigées ensuite par le mélange)
     I, N_ = P.get('ifs') or {}, P.get('noaa') or {}
-    info = dict(za=A['za'], arp=(P.get('arpege') or {}).get('arp'), icon=(P.get('icon') or {}).get('icon'), gfs=N_.get('gfs'), gefs=N_.get('gefs'), gsp=N_.get('gsp'), zi=I.get('zi'))
+    info = dict(za=A['za'], arp=(P.get('arpege') or {}).get('arp'), icon=(P.get('icon') or {}).get('icon'), gfs=N_.get('gfs'), gefs=N_.get('gefs'), gsp=N_.get('gsp'), zi=I.get('zi'), ens=(P.get('ens') or {}).get('ens'))
     jours = I.get('jours')
     if jours is None: log('7 jours indisponibles : partie IFS absente')
     montpre = P.get('montagne') or dict(ifs=None, sol={})
