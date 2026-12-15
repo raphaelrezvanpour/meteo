@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+<script type="text/javascript">(function(){function i(e){if(!window.frames[e]){if(document.body&&document.body.firstChild){var t=document.body;var n=document.createElement("iframe");n.style.display="none";n.name=e;n.title=e;t.insertBefore(n,t.firstChild)}else{setTimeout(function(){i(e)},5)}}}function e(n,o,r,f,s){function e(e,t,n,i){if(typeof n!=="function"){return}if(!window[o]){window[o]=[]}var a=false;if(s){a=s(e,i,n)}if(!a){window[o].push({command:e,version:t,callback:n,parameter:i})}}e.stub=true;e.stubVersion=2;function t(i){if(!window[n]||window[n].stub!==true){return}if(!i.data){return}var a=typeof i.data==="string";var e;try{e=a?JSON.parse(i.data):i.data}catch(t){return}if(e[r]){var o=e[r];window[n](o.command,o.version,function(e,t){var n={};n[f]={returnValue:e,success:t,callId:o.callId};if(i.source){i.source.postMessage(a?JSON.stringify(n):n,"*")}},o.parameter)}}if(typeof window[n]!=="function"){window[n]=e;if(window.addEventListener){window.addEventListener("message",t,false)}else{window.attachEvent("onmessage",t)}}}e("__tcfapi","__tcfapiBuffer","__tcfapiCall","__tcfapiReturn");i("__tcfapiLocator")})();(function(){(function(e,i,o){var n=document.createElement("link");n.rel="preconnect";n.as="script";var t=document.createElement("link");t.rel="dns-prefetch";t.as="script";var r=document.createElement("script");r.id="spcloader";r.type="text/javascript";r["async"]=true;r.charset="utf-8";window.didomiConfig=window.didomiConfig||{};window.didomiConfig.sdkPath=window.didomiConfig.sdkPath||o||"https://sdk.privacy-center.org/";const d=window.didomiConfig.sdkPath;var a=d+e+"/loader.js?target_type=notice&target="+i;if(window.didomiConfig&&window.didomiConfig.user){var c=window.didomiConfig.user;var s=c.country;var f=c.region;if(s){a=a+"&country="+s;if(f){a=a+"&region="+f}}}n.href=d;t.href=d;r.src=a;var m=document.getElementsByTagName("script")[0];m.parentNode.insertBefore(n,m);m.parentNode.insertBefore(t,m);m.parentNode.insertBefore(r,m)})("8c880641-da9f-4e73-8a6a-4291d4268f52","C7TWAbzY")})();</script>
+<script type="text/javascript">
+          (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+          new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+          j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+          'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+          })(window,document,'script','dataLayer','GTM-KN7SN62');
+        </script>
+<meta name="description" content="METEO FRANCE - Configurez et intégrez directement nos WIDGETS METEO sur votre site Internet avec un code simple" />
+<link rel="canonical" href="https://meteofrance.com/widgets" />
+<meta name="MobileOptimized" content="width" />
+<meta name="HandheldFriendly" content="true" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="/sites/default/files/favicon_0.png" type="image/png" />
+<link rel="alternate" hreflang="fr" href="https://meteofrance.com/widgets" />
+<link rel="preconnect" href="https://rwg.meteofrance.com" crossorigin="anonymous" />
+<link rel="preload" as="font" href="/modules/custom/mf_utilities/modules/mf_tools_common_theme_public/fonts/fa.woff2?v=1.0.0" crossorigin="anonymous" type="font/woff2" />
+<link rel="preload" as="font" href="/modules/custom/mf_utilities/modules/mf_tools_common/fonts/Quicksand-Regular.woff2" crossorigin="anonymous" type="font/woff2" />
+<link rel="preload" as="font" href="/modules/custom/mf_utilities/modules/mf_tools_common/fonts/Roboto-Bold.woff2" crossorigin="anonymous" type="font/woff2" />
+<link rel="preload" as="font" href="/modules/custom/mf_utilities/modules/mf_tools_common/fonts/Roboto-Regular.woff2" crossorigin="anonymous" type="font/woff2" />
+<link rel="preload" as="font" href="/modules/custom/mf_utilities/modules/mf_tools_common/fonts/Quicksand-Bold.woff2" crossorigin="anonymous" type="font/woff2" />
+
+    <title>WIDGETS METEO par Météo-France</title>
+    <link rel="stylesheet" media="all" href="/modules/custom/mf_utilities/modules/mf_tools_common_theme_public/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/core/misc/components/progress.module.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/core/misc/components/ajax-progress.module.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_previsions/modules/mf_barre_favoris/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_ui/modules/mf_breadcrumbs/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_ui/modules/mf_editorial/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_ui/modules/mf_editorial/modules/mf_editorial_article/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_ui/modules/mf_editorial/modules/mf_editorial_paragraphs/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_utilities/modules/mf_informations_speciales/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_ui/modules/mf_logo/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_utilities/modules/mf_notifications/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_search/modules/mf_search_form/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_vigilance/modules/mf_vigilance_header/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_vigilance/modules/mf_vigilance_popup/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_widget/modules/mf_widget_prevision/scss/dist/style.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_widget/modules/mf_widget_prevision/scss/dist/widgets.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_widget/modules/mf_widget_prevision/css/monolith.min.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/custom/mf_youtube_cmp/css/youtube-cmp.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/modules/contrib/paragraphs/css/paragraphs.unpublished.css?tq2brj" />
+<link rel="stylesheet" media="all" href="/themes/custom/theme_public/dist/style.css?tq2brj" />
+
+    <script type="application/json" data-drupal-selector="drupal-settings-json">{"path":{"baseUrl":"\/","pathPrefix":"","currentPath":"node\/568453","currentPathIsAdmin":false,"isFront":false,"currentLanguage":"fr"},"pluralDelimiter":"\u0003","suppressDeprecationErrors":true,"ajaxPageState":{"libraries":"eJx1kFFuhDAMBS9E8ZEiE0ywlMSR41Bx-xJ2q13o9gu_eWNAxnmj7HcXLAG-5iEtbkJVcgtuolzhDk5DCWevLU2P_hV769GvBL9DJzSzHbsY4T1cGodq7CPBJ3g1CyoGxbJW-Id3n_MimtBYcnW1kD8UOjc-N30nShB4PnvOYrywf6hwB92ohOpX118I19hbE4nVeUlJMtzymCRRtq5tHDhi9uTW45Ck8IFdvSKlFfiLuvXNcyBzRWnjyo8P39mIzeT4jxLJzuvu0qxN5Hwq8DYPb7eetRWM44uMLZc2Ra4rzcM5eQhRJoxf1fbIOQx1r0YJJqz0A8y5-MA","theme":"public","theme_token":null},"ajaxTrustedUrl":[],"mf_editorial_article_details":{"id":"568453","title":"WIDGETS METEO FRANCE","categorie":null,"tag":null},"mf_widget":{},"mf_widget_host":"https:\/\/meteofrance.com","mf_site_details":{"title":""},"mf_informations_speciales":{"max_notif":5,"alerts":[]},"mf_breadcrumbs_path":[{"url":"\/","name":"Accueil"},{"url":"","name":"WIDGETS METEO FRANCE"}],"mf_barre_fav_current_poi":null,"mf_custom_logo":{"setting_name":"logo","image":"\/sites\/default\/files\/logo\/LOGO_MF.png","title":"M\u00e9t\u00e9o-France \u00e0 vos c\u00f4t\u00e9s, dans un climat qui change","alt":"M\u00e9t\u00e9o-France \u00e0 vos c\u00f4t\u00e9s, dans un climat qui change","href":"https:\/\/meteofrance.com"},"advency_gtm":{"config":{"gtm_id":"GTM-KN7SN62"}},"mf_search_form":{"config_base_urls":{"metropole":"meteofrance.com","reunion":"meteofrance.com","guadeloupe":"meteofrance.com","martinique":"meteofrance.com","nc":"meteofrance.com","pf":"meteofrance.com","mayotte":"meteofrance.com"}},"mf_tools_common":{"alias":"\/widgets","config":{"base_url":"meteofrance.com\/internet2018client\/2.0","site":"rwg","domain":"https:\/\/rwg.meteofrance.com"}},"mf_youtube_cmp":{"vendorId":"c:youtube","thumbnailPlaceholder":"https:\/\/meteofrance.com\/modules\/custom\/mf_youtube_cmp\/img\/youtube_logo.png","modal":{"title":"Consentement requis pour lire la vid\u00e9o","body":"La lecture de cette vid\u00e9o repose sur l\u0027utilisation du service YouTube, susceptible de d\u00e9poser des traceurs et de collecter des donn\u00e9es personnelles \u00e0 des fins de mesure d\u0027audience et de personnalisation. Conform\u00e9ment \u00e0 la r\u00e9glementation en vigueur, votre consentement pr\u00e9alable est requis avant tout chargement de la vid\u00e9o. Vous pouvez accepter ou refuser ce traitement. Votre choix pourra \u00eatre modifi\u00e9 \u00e0 tout moment dans les param\u00e8tres de l\u0027application.","accept":"Accepter","refuse":"Refuser"}},"user":{"uid":0,"permissionsHash":"a307b54c87b1bd2dfb40efd29ec5256fbe850429c2356a2f97a019390d4fe315"}}</script>
+<script src="/core/assets/vendor/once/once.min.js?v=1.0.1"></script>
+<script src="/sites/default/files/languages/fr_GQ5D5QBdv3jl2btG5FPnt_d-jw9Xs52Tsy3LXggUsRk.js?tq2brj"></script>
+<script src="/core/misc/drupalSettingsLoader.js?v=10.6.23"></script>
+<script src="/core/misc/drupal.js?v=10.6.23"></script>
+<script src="/core/misc/drupal.init.js?v=10.6.23"></script>
+<script src="/modules/custom/mf_youtube_cmp/js/youtube-cmp.js?tq2brj"></script>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="HandheldFriendly" content="true" />
+    <meta name="apple-touch-fullscreen" content="YES" />
+    <meta name="theme-color" content="#145e9a">
+    <meta name="google-site-verification" content="aXi6A82dpBwLkYa3Skx_4krUuHJXx04etiwHH9Zjbd8">
+  </head> 
+  <body>
+
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KN7SN62" height="0" width="0" style="display:none;visibility:hidden"></iframe>
+</noscript>
+      <div class="dialog-off-canvas-main-canvas" data-off-canvas-main-canvas>
+    <main id="page_wrapper" class="page_wrapper" role="main">
+    
+<header id="header" class="site_header" role="banner">
+    <section id="header_top" class="site_header__top">
+        <div class="site_header__top_container container container--large">
+            <div class="row">
+                <div id="header_top_left" class="site_header__top_left">
+                    <figure class="marianne">
+                        <a rel="noopener noreferrer" href="/">
+                            <img src="/themes/custom/theme_public/dist/img/marianne.svg" alt="République française" title="République française">
+                        </a>
+                    </figure>
+                      <div class="region region-header-left">
+    <div id="block-mflogo" class="block block-mf-logo">
+  
+    
+      <div id="custom-logo" class="site_header__logo">
+	<a href="/" title="Prévisions Météo-France">
+		<img src="/sites/default/files/logo/LOGO_MF.png" alt="Météo-France à vos côtés, dans un climat qui change" title="Météo-France à vos côtés, dans un climat qui change" class="logo" width="80px" height="80px">
+	</a>
+			<a href="/" title="Prévisions Météo-France"><span class="custom_title"></span></a>
+		
+</div>
+
+  </div>
+
+  </div>
+
+                </div>
+                <div id="header_top_middle" class="site_header__top_middle">
+                    <div class="region region-header-middle">
+    <nav role="navigation" aria-labelledby="block-publicmenusocialheader-menu" id="block-publicmenusocialheader" class="block block-menu navigation menu--public---menu-social-header">
+            
+  <span class="visually-hidden" id="block-publicmenusocialheader-menu">Menu Réseaux sociaux</span>
+  
+
+        
+              <ul class="menu">
+                    <li class="menu-icon-37 menu-item">
+        <a href="https://www.facebook.com/MeteoFrance/" class="fa fa-facebook-f-brands" rel="nofollow noopener" target="_blank" title="Nous suivre sur Facebook">Facebook</a>
+              </li>
+                <li class="menu-icon-38 menu-item">
+        <a href="https://twitter.com/meteofrance" class="fa fa-twitter-brands" rel="nofollow noopener" target="_blank" title="Nous suivre sur Twitter">Twitter</a>
+              </li>
+                <li class="menu-icon-142 menu-item">
+        <a href="https://fr.linkedin.com/company/meteo-france" class="fa fa-linkedin-brands" rel="nofollow noopener" target="_blank" title="Nous suivre sur Linkedin">Linkedin</a>
+              </li>
+                <li class="menu-icon-349 menu-item">
+        <a href="https://bsky.app/profile/meteofrance.com" class="fa fa-bluesky-brands" rel="nofollow noopener" target="_blank" title="Nous suivre sur Bluesky">Bluesky</a>
+              </li>
+        </ul>
+  
+
+
+  </nav>
+
+  </div>
+
+                </div>
+                <div id="header_top_right" class="site_header__top_right">
+
+                    <button class="site_header__mobile_button search" aria-label="Rechercher une ville, un pays..." ></button>
+                    <button class="site_header__mobile_button bookmarks site_header__bookmarks_open" id="open_bookmarks" aria-label="Ouvrir les favoris"></button>
+
+
+                      <div class="region region-header-right">
+    <div id="block-mfsearchform" class="block block-mf-search-form">
+  
+    
+      <style>
+
+</style>
+<form class="mf_search_form">
+    <label class="visually-hidden">Rechercher une ville, un pays...</label>
+    <input type="text" id="search_form_input" class="mf_search_form__input" placeholder="Rechercher dans le site" autocomplete="off"/>
+    <button type="submit" title="Lancer la recherche" aria-label="Lancer la recherche"></button>
+</form>
+
+<div id="search_results" class="mf_search_form__results">
+		<div class="container">
+		<div id="search_loader" class="mf_search_form__loader">
+			<div class="lds_ellipsis"><div></div><div></div><div></div><div></div></div>
+		</div>
+		<div id="results_forecast" class="mf_search_form__results_forecast">
+			<span class="h3">
+				<i class="fa fa-cloud-sun"></i>
+				Prévisions			</span>
+			<ul></ul>
+			<a class="mf_search_form__all_results" id="mf_search_form__all_results">Tous les résultats</a>
+		</div>
+	<!--
+		<div id="results_media" class="mf_search_form__results_media">
+			<span class="h3">
+				<i class="fa fa-photo-video"></i>
+				Médias			</span>
+			<ul></ul>
+		</div>
+	-->
+		<div id="results_articles" class="mf_search_form__results_articles">
+			<span class="h3">
+				<i class="fa fa-newspaper"></i>
+				Articles			</span>
+			<ul></ul>
+		</div>
+	</div>
+</div>
+
+  </div>
+<div id="block-mfnotifications" class="block block-mf-notifications">
+  
+    
+      <div class="mf_notifications" id="notifications" v-cloak v-if="notificationsStorage" >
+    <transition name="fade">
+        <button aria-label="Ouvrir les notifications" title="Ouvrir les notifications"  :class="{'has_notifications': getNbUnviewedNotifications() > 0 }" v-on:click="updateNotificationsDisplayed(); updateView();">
+            <span v-if="getNbUnviewedNotifications() > 0" :aria-label="getNbUnviewedNotifications()+' Notifications'" :class="{'new': getNbUnviewedNotifications() > 0 }">${getNbUnviewedNotifications()}</span>
+        </button>
+    </transition>
+    <transition name="fade">
+        <div class="notifications_container" v-if="notificationsDisplayed">
+            <ul>
+                <li v-for="(notification, index) in getUnviewedNotifications()" v-if="notification.message != ''">
+                    <a title="Ouvrir le lien de la notification" target="_blank" v-bind:href="notification.link" v-if="notification.link	&& notification.link != '' && notification.link_type != 'No Follow'">
+                        <span v-if="notification.start_date_enable == 1">${formatDate(notification.start_date)}</span><span v-if="notification.start_date_enable == 0">${formatDate(notification.date_created)}</span>
+                        ${notification.message}
+                    </a>
+                    <a title="Ouvrir le lien de la notification" rel="nofollow" target="_blank" v-bind:href="notification.link" v-if="notification.link && notification.link != ''	&& notification.link_type 	&& notification.link_type == 'No Follow'">
+                        <span v-if="notification.start_date_enable == 1">${formatDate(notification.start_date)}</span><span v-if="notification.start_date_enable == 0">${formatDate(notification.date_created)}</span>
+                        ${notification.message}
+                    </a>
+                    <p v-if="(!notification.link || notification.link == '')">
+                        <span v-if="notification.start_date_enable == 1">${formatDate(notification.start_date)}</span><span v-if="notification.start_date_enable == 0">${formatDate(notification.date_created)}</span>
+                        ${notification.message}
+                    </p>
+                </li>
+            </ul>
+        </div>
+    </transition>
+</div>
+
+  </div>
+<div id="block-mfvigilanceheader" class="block block-mf-vigilance-header">
+  
+    
+      <div v-cloak class="mf_vigilance_header" id="vigilance_header">
+        <div class="miniatures" v-if="device !== 'small'">    
+        <div>
+            <img src="/modules/custom/mf_vigilance/modules/mf_vigilance_header/img/logo-vigilance.PNG"/>
+        </div>
+        <div class="miniature_container">
+            <a v-if="miniatureToday" href="//vigilance.meteofrance.fr/fr" target="_blank" rel="nofollow noopener" title="Vigilance Météo-France">
+                <div class="mf_vigilance_map" v-if="miniatureToday"> 
+                    <img :src="miniatureToday" alt="Carte vigilance " title="Carte vigilance " />
+                
+                    <span 
+                    class="miniature_date"
+                    >
+                        <i v-if="vigilance_level_today && vigilance_level_today == 2" title="VIGILANCE JAUNE" aria-label="vigilance jaune" class="fa fa-exclamation-triangle vigilance jaune"></i>
+                        <i v-if="vigilance_level_today && vigilance_level_today == 3" title="VIGILANCE ORANGE" aria-label="vigilance orange" class="fa fa-exclamation-triangle vigilance orange"></i>
+                        <i v-if="vigilance_level_today && vigilance_level_today == 4" title="VIGILANCE ROUGE" aria-label="vigilance rouge" class="fa fa-exclamation-triangle vigilance rouge"></i>
+                        <i v-if="vigilance_level_today && vigilance_level_today < 2" title="VIGILANCE VERTE" aria-label="vigilance verte" class="fa fa-exclamation-triangle vigilance verte"></i>
+                        Aujourd'hui
+                    </span>
+                </div>
+            </a>
+
+        </div>
+
+        <div class="miniature_container">
+            <a v-if="miniatureTomorrow" href="//vigilance.meteofrance.fr/fr/demain" target="_blank" rel="nofollow noopener" title="Vigilance Météo-France Demain">
+                <div class="mf_vigilance_map" v-if="miniatureTomorrow"> 
+                    <img :src="miniatureTomorrow" alt="Carte vigilance " title="Carte vigilance " />
+            
+                    <span 
+                    class="miniature_date"
+                    >
+                        <i v-if="vigilance_level_tomorrow && vigilance_level_tomorrow == 2" title="VIGILANCE JAUNE" aria-label="vigilance jaune" class="fa fa-exclamation-triangle vigilance jaune"></i>
+                        <i v-if="vigilance_level_tomorrow && vigilance_level_tomorrow == 3" title="VIGILANCE ORANGE" aria-label="vigilance orange" class="fa fa-exclamation-triangle vigilance orange"></i>
+                        <i v-if="vigilance_level_tomorrow && vigilance_level_tomorrow == 4" title="VIGILANCE ROUGE" aria-label="vigilance rouge" class="fa fa-exclamation-triangle vigilance rouge"></i>
+                        <i v-if="vigilance_level_tomorrow && vigilance_level_tomorrow < 2" title="VIGILANCE VERTE" aria-label="vigilance verte" class="fa fa-exclamation-triangle vigilance verte"></i>
+                        Demain
+                    </span>
+                </div>
+            </a>
+                     </div>
+    </div>
+    <a
+        v-if="device === 'small'"
+        class="mf_vigilance_header__compact"
+        href="//vigilance.meteofrance.fr/fr"
+        target="_blank"
+        rel="nofollow noopener"
+        title="Vigilance Météo-France"
+    >
+        <span v-if="vigilance_level_today !== null" class="mf_vigilance_header__compact_icon">
+            <i v-if="vigilance_level_today == 2" title="VIGILANCE JAUNE" aria-label="vigilance jaune" class="fa fa-exclamation-triangle vigilance jaune"></i>
+            <i v-if="vigilance_level_today == 3" title="VIGILANCE ORANGE" aria-label="vigilance orange" class="fa fa-exclamation-triangle vigilance orange"></i>
+            <i v-if="vigilance_level_today == 4" title="VIGILANCE ROUGE" aria-label="vigilance rouge" class="fa fa-exclamation-triangle vigilance rouge"></i>
+            <i v-if="vigilance_level_today < 2" title="VIGILANCE VERTE" aria-label="vigilance verte" class="fa fa-exclamation-triangle vigilance verte"></i>
+        </span>
+        <span class="mf_vigilance_header__compact_label">Vigilance</span>
+    </a>
+</div>
+  </div>
+
+  </div>
+
+                    <button
+                        type="button"
+                        class="site_header__panel_close"
+                        data-js-page-header-mobile-close
+                        aria-label="Fermer"
+                        hidden
+                    >
+                        <span class="webfont webfont-close" aria-hidden="true"></span>
+                    </button>
+                                    </div>
+            </div>
+        </div>
+    </section>
+    <section id="header_middle" class="site_header__middle">
+        <div class="container container--large">
+            <div class="row">
+                <nav role="navigation" aria-labelledby="block-publicmenuprincipal-menu" id="block-publicmenuprincipal" class="block block-menu navigation menu--public---menu-main">
+            
+  <span class="visually-hidden" id="block-publicmenuprincipal-menu">PUBLIC - Menu principal</span>
+  
+
+          <div class="main_menu">
+    <ul class="main_menu__list">
+                                      <li class="menu-icon-1 main_menu__item menu-item main_menu__item--has_submenu menu-item--expanded">
+                      <button
+              type="button"
+              class="main_menu__trigger"
+              data-js-main-menu-trigger
+              aria-expanded="false"
+              aria-controls="main-menu-panel-menu_link_content-ca32debf-de16-4e3b-b303-523456b76e6b"
+              id="main-menu-panel-menu_link_content-ca32debf-de16-4e3b-b303-523456b76e6b-trigger"
+            >
+              <span class="main_menu__trigger_label">Prévisions</span>
+                          </button>
+            <div
+              id="main-menu-panel-menu_link_content-ca32debf-de16-4e3b-b303-523456b76e6b"
+              class="main_menu__panel"
+              role="region"
+              aria-labelledby="main-menu-panel-menu_link_content-ca32debf-de16-4e3b-b303-523456b76e6b-title"
+            >
+              <div class="main_menu__panel_inner">
+                <div class="main_menu__panel_toolbar">
+                  <button
+                    type="button"
+                    class="main_menu__panel_back"
+                    data-js-main-menu-back
+                  >
+                    <span class="main_menu__panel_back_label">Retour</span>
+                  </button>
+                  <p class="main_menu__panel_title" id="main-menu-panel-menu_link_content-ca32debf-de16-4e3b-b303-523456b76e6b-title">Prévisions</p>
+                </div>
+                                  <div class="main_menu__column">
+                                                                  <span class="main_menu__column_title">Hexagone et Corse</span>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/" class="main_menu__column_link">Carte des prévisions</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/meteo-des-forets" class="main_menu__column_link">Météo des Forêts</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/meteo-montagne" class="main_menu__column_link">Météo Montagne</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/meteo-plages" class="main_menu__column_link">Météo Plage</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/meteo-marine" class="main_menu__column_link">Météo Marine</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                                                  <span class="main_menu__column_title">Outre-mer</span>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="https://meteofrance.gp/fr" class="main_menu__column_link">Guadeloupe et Iles du Nord</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="https://meteofrance.gf/fr" class="main_menu__column_link">Guyane</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="https://meteofrance.re/fr" class="main_menu__column_link">La Réunion</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="https://meteofrance.mq/fr" class="main_menu__column_link">Martinique</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="https://meteofrance.yt/fr" class="main_menu__column_link">Mayotte</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                          <span class="main_menu__column_title main_menu__column_title--spacer" aria-hidden="true">&nbsp;</span>
+                                                              <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="https://meteo.nc/fr" class="main_menu__column_link">Nouvelle-Calédonie</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="https://meteo.pf/fr" class="main_menu__column_link">Polynésie Française</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="https://meteofrance.pm/fr" class="main_menu__column_link">Saint-Pierre-et-Miquelon</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="https://meteo.wf/fr" class="main_menu__column_link">Wallis et Futuna</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                                                  <span class="main_menu__column_title">Innovation</span>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/la-fabrique-prototypes" class="main_menu__column_link">Testez nos prototypes</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                              </div>
+            </div>
+                  </li>
+                                      <li class="menu-icon-352 main_menu__item menu-item main_menu__item--has_submenu menu-item--expanded">
+                      <button
+              type="button"
+              class="main_menu__trigger"
+              data-js-main-menu-trigger
+              aria-expanded="false"
+              aria-controls="main-menu-panel-menu_link_content-50b54a07-0c8e-455e-ac1e-7690656e4da1"
+              id="main-menu-panel-menu_link_content-50b54a07-0c8e-455e-ac1e-7690656e4da1-trigger"
+            >
+              <span class="main_menu__trigger_label">Vigilance et sécurité</span>
+                          </button>
+            <div
+              id="main-menu-panel-menu_link_content-50b54a07-0c8e-455e-ac1e-7690656e4da1"
+              class="main_menu__panel"
+              role="region"
+              aria-labelledby="main-menu-panel-menu_link_content-50b54a07-0c8e-455e-ac1e-7690656e4da1-title"
+            >
+              <div class="main_menu__panel_inner">
+                <div class="main_menu__panel_toolbar">
+                  <button
+                    type="button"
+                    class="main_menu__panel_back"
+                    data-js-main-menu-back
+                  >
+                    <span class="main_menu__panel_back_label">Retour</span>
+                  </button>
+                  <p class="main_menu__panel_title" id="main-menu-panel-menu_link_content-50b54a07-0c8e-455e-ac1e-7690656e4da1-title">Vigilance et sécurité</p>
+                </div>
+                                  <div class="main_menu__column">
+                                                                  <span class="main_menu__column_title">Comprendre la Vigilance météo</span>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="https://vigilance.meteofrance.fr/fr" class="main_menu__column_link">Accédez à la Vigilance</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites-et-dossiers/quest-ce-que-la-vigilance" class="main_menu__column_link">Qu&#039;est-ce que la Vigilance ?</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites/meteo-france-renforce-linformation-infra-departementale-de-la-vigilance-meteorologique" class="main_menu__column_link">L&#039;information infra-départementale de la Vigilance</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites-et-dossiers/comment-la-vigilance-de-meteo-france-est-elle-elaboree" class="main_menu__column_link">Comment la Vigilance est-elle élaborée ?</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites-et-dossiers/5-questions-sur-la-vigilance-meteorologique" class="main_menu__column_link">Vos questions fréquentes</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                                                  <span class="main_menu__column_title">Quels risques, comment agir ?</span>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo/temperatures/canicule-risques-et-conseils" class="main_menu__column_link">Canicule</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo/orages/orages-quels-dangers-et-comment-sen-proteger" class="main_menu__column_link">Orages</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites-et-dossiers/comprendre-la-meteo/pluie-inondation-quels-dangers-et-comment-se-proteger" class="main_menu__column_link">Pluie-inondation</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo/oceans/les-vagues-submersion" class="main_menu__column_link">Vagues-submersion</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites-et-dossiers/vent-quels-dangers-comment-se-proteger" class="main_menu__column_link">Vent</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                          <span class="main_menu__column_title main_menu__column_title--spacer" aria-hidden="true">&nbsp;</span>
+                                                              <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites-et-dossiers/comprendre-la-meteo/tempetes-les-dangers-restez-informes" class="main_menu__column_link">Tempêtes</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo/precipitations/avalanche-comment-sinformer" class="main_menu__column_link">Avalanches</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites-et-dossiers/neige-verglas-quels-dangers-et-comment-sen-proteger" class="main_menu__column_link">Neige-verglas</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo/temperatures/grand-froid-quels-risques-comment-se-proteger" class="main_menu__column_link">Grand froid</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                                                  <span class="main_menu__column_title">L&#039;utilité de la Vigilance</span>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites-et-dossiers/la-vigilance-premier-maillon-de-la-chaine-danticipation-des-dangers" class="main_menu__column_link">Référence nationale sur les dangers météo</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-vigilance/la-vigilance-vue-par-la-securite-civile" class="main_menu__column_link">La Vigilance vue par la Sécurité civile</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites-et-dossiers/la-vigilance-vue-par-les-autorites-locales" class="main_menu__column_link">La Vigilance vue par les autorités locales</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/vigilance-et-securite/la-vigilance-vue-par-un-organisateur-de-festival-de-musique-we-love-green" class="main_menu__column_link">La Vigilance vue par un organisateur de festival</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/vigilance-et-securite/lextension-dans-le-temps-de-la-vigilance-meteo-permet-dameliorer-notre" class="main_menu__column_link">La Vigilance vue par un sapeur-pompier</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                                                  <span class="main_menu__column_title">Les informations d&#039;avertissement et sécurité</span>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="https://vigilance.meteofrance.fr/fr" class="main_menu__column_link">Phénomènes dangereux de J+2 à J+7</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="https://apic.meteofrance.fr/" class="main_menu__column_link">Avertissement pluies intenses à l&#039;échelle des communes (Apic)</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/meteo-marine" class="main_menu__column_link">Bulletins Marine</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/meteo-montagne" class="main_menu__column_link">Bulletins d&#039;estimation du risque d&#039;avalanche</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/meteo-des-forets" class="main_menu__column_link">Météo des forêts</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                          <span class="main_menu__column_title main_menu__column_title--spacer" aria-hidden="true">&nbsp;</span>
+                                                              <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="https://www.vigicrues.gouv.fr/" class="main_menu__column_link">Vigicrues</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                              </div>
+            </div>
+                  </li>
+                                      <li class="menu-icon-353 main_menu__item menu-item main_menu__item--has_submenu menu-item--expanded">
+                      <button
+              type="button"
+              class="main_menu__trigger"
+              data-js-main-menu-trigger
+              aria-expanded="false"
+              aria-controls="main-menu-panel-menu_link_content-9a9d826c-960b-471f-abff-a89b1101eea9"
+              id="main-menu-panel-menu_link_content-9a9d826c-960b-471f-abff-a89b1101eea9-trigger"
+            >
+              <span class="main_menu__trigger_label">Changement climatique</span>
+                          </button>
+            <div
+              id="main-menu-panel-menu_link_content-9a9d826c-960b-471f-abff-a89b1101eea9"
+              class="main_menu__panel"
+              role="region"
+              aria-labelledby="main-menu-panel-menu_link_content-9a9d826c-960b-471f-abff-a89b1101eea9-title"
+            >
+              <div class="main_menu__panel_inner">
+                <div class="main_menu__panel_toolbar">
+                  <button
+                    type="button"
+                    class="main_menu__panel_back"
+                    data-js-main-menu-back
+                  >
+                    <span class="main_menu__panel_back_label">Retour</span>
+                  </button>
+                  <p class="main_menu__panel_title" id="main-menu-panel-menu_link_content-9a9d826c-960b-471f-abff-a89b1101eea9-title">Changement climatique</p>
+                </div>
+                                  <div class="main_menu__column">
+                                                                  <span class="main_menu__column_title">Le climat passé</span>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/changement-climatique/monde" class="main_menu__column_link">Le climat mondial</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/changement-climatique/france" class="main_menu__column_link">Le climat en France</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="https://meteofrance.fr/actualite/publications/les-publications-de-meteo-france" class="main_menu__column_link">Nos bilans climatiques</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                                                  <span class="main_menu__column_title">Le climat futur</span>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/le-changement-climatique/observer" class="main_menu__column_link">Les bases du changement climatique</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/changement-climatique/quel-climat-futur" class="main_menu__column_link">Quel climat futur ?</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/changement-climatique/ressources-utiles-sur-le-changement-climatique" class="main_menu__column_link">Ressources utiles</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                                                  <a href="/changement-climatique/nos-services-climatiques" class="main_menu__column_title">Outils et services climatiques</a>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/le-changement-climatique/climadiag-agriculture-un-service-pour-sadapter-au-rechauffement-climatique" class="main_menu__column_link">Climadiag Agriculture Forêt</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/le-changement-climatique/climadiag-chaleur-en-ville" class="main_menu__column_link">Climadiag Chaleur en ville</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/le-changement-climatique/climadiag-commune" class="main_menu__column_link">Climadiag Commune</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/climadiag-entreprise" class="main_menu__column_link">Climadiag Entreprise</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/climathd" class="main_menu__column_link">Climat HD</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                          <span class="main_menu__column_title main_menu__column_title--spacer" aria-hidden="true">&nbsp;</span>
+                                                              <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/le-changement-climatique/climsnow-le-service-pour-ladaptation-au-changement-climatique-en-montagne" class="main_menu__column_link">Climsnow</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="http://www.drias-climat.fr/" class="main_menu__column_link">DRIAS, les futurs du climat</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites-et-dossiers/actualites/drias-eau-quel-futur-pour-leau-en-2050" class="main_menu__column_link">DRIAS-Eau</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites/nouvelles-equipes-municipales-meteo-france-a-vos-cotes" class="main_menu__column_link">Outils pour les élus</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/changement-climatique/nos-services-climatiques" class="main_menu__column_link">Tous nos outils et services climatiques</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                              </div>
+            </div>
+                  </li>
+                                      <li class="menu-icon-354 main_menu__item menu-item">
+                      <a href="https://services.meteofrance.com/" rel="nofollow noopener" target="_blank" title="Nos services" class="main_menu__link">Nos services</a>
+                  </li>
+                                      <li class="menu-icon-355 main_menu__item menu-item">
+                      <a href="/actualites" title="Nos actualités" class="main_menu__link" data-drupal-link-system-path="node/42494">Nos actualités</a>
+                  </li>
+                                      <li class="menu-icon-356 main_menu__item menu-item main_menu__item--has_submenu menu-item--expanded">
+                      <button
+              type="button"
+              class="main_menu__trigger"
+              data-js-main-menu-trigger
+              aria-expanded="false"
+              aria-controls="main-menu-panel-menu_link_content-4f9ad285-bfc1-4a58-b2b9-c079bc214afb"
+              id="main-menu-panel-menu_link_content-4f9ad285-bfc1-4a58-b2b9-c079bc214afb-trigger"
+            >
+              <span class="main_menu__trigger_label">La météo de A à Z</span>
+                          </button>
+            <div
+              id="main-menu-panel-menu_link_content-4f9ad285-bfc1-4a58-b2b9-c079bc214afb"
+              class="main_menu__panel"
+              role="region"
+              aria-labelledby="main-menu-panel-menu_link_content-4f9ad285-bfc1-4a58-b2b9-c079bc214afb-title"
+            >
+              <div class="main_menu__panel_inner">
+                <div class="main_menu__panel_toolbar">
+                  <button
+                    type="button"
+                    class="main_menu__panel_back"
+                    data-js-main-menu-back
+                  >
+                    <span class="main_menu__panel_back_label">Retour</span>
+                  </button>
+                  <p class="main_menu__panel_title" id="main-menu-panel-menu_link_content-4f9ad285-bfc1-4a58-b2b9-c079bc214afb-title">La météo de A à Z</p>
+                </div>
+                                  <div class="main_menu__column">
+                                                                  <span class="main_menu__column_title">Les bases de la météo</span>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo/a-quoi-sert-la-meteo" class="main_menu__column_link">A quoi sert la météo ?</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo-/les-grandes-etapes-de-la-prevision" class="main_menu__column_link">Les grandes étapes de la prévision</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/magazine/meteo-questions" class="main_menu__column_link">Vos questions les plus fréquentes</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/meteo-a-z/saisons" class="main_menu__column_link">Les saisons</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                                                  <span class="main_menu__column_title">Les phénomènes météo</span>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/meteo-a-z/arc-en-ciel" class="main_menu__column_link">Arc-en-ciel et mirages</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/meteo-a-z/canicules-fortes-chaleurs" class="main_menu__column_link">Canicules et vagues de chaleur</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo/nuages" class="main_menu__column_link">Nuages et brouillard</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo/orages" class="main_menu__column_link">Orages</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo/precipitations" class="main_menu__column_link">Précipitations (pluie, neige, grêle...)</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                          <span class="main_menu__column_title main_menu__column_title--spacer" aria-hidden="true">&nbsp;</span>
+                                                              <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo/vagues-de-froid" class="main_menu__column_link">Vagues de froid</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo/le-vent" class="main_menu__column_link">Vent (tempêtes, tornades et cyclones)</a>
+                          </li>
+                                                  <li class="main_menu__column_item">
+                            <a href="/comprendre-la-meteo/oceans" class="main_menu__column_link">Océans et canicules marines</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                                  <div class="main_menu__column">
+                                                                  <span class="main_menu__column_title">Aide</span>
+                                                                                    <ul class="main_menu__column_links">
+                                                  <li class="main_menu__column_item">
+                            <a href="/actualites-et-dossiers/comprendre-la-meteo/glossaire" class="main_menu__column_link">Glossaire</a>
+                          </li>
+                                              </ul>
+                                      </div>
+                              </div>
+            </div>
+                  </li>
+          </ul>
+  </div>
+
+  </nav>
+
+                            </div>
+        </div>
+    </section>
+            <section id="header_bottom" class="site_header__bottom">
+            <div class="container container--large">
+                <div class="row">
+                    <div id="block-mfbarrefavoris" class="block block-mf-barre-favoris">
+  
+    
+      <div id="barre-favoris" class="mf-barre-favoris barre-favoris" v-cloak>
+  <div class="barre-favoris__content">
+    <p class="barre-favoris__label">Mes favoris :</p>
+    <p v-if="isEmpty" class="barre-favoris__empty">Vous n'avez pas de favoris</p>
+    <ul v-else id="barre-favoris-list" class="barre-favoris__list">
+      <li v-for="(favori, index) in favoris.getFavoris()" class="barre-favoris__item">
+        <a class="barre-favoris__link favori-link"
+          :href="favori.getPoi().path">
+          <img v-if="favori.getForecastNow() != null && favori.getForecastNow().weather_icon != null"
+            :src="'/modules/custom/mf_utilities/modules/mf_tools_common_theme_public/svg/weather/' + favori.getForecastNow().weather_icon + '.svg'"
+            :alt="'METEO '+favori.getPoi().name"
+            class="barre-favoris__weather-icon icon shape-weather"
+            :title="'METEO '+favori.getPoi().name"/>
+
+          <span class="barre-favoris__name" aria-label="Ville">
+            <span>${favori.getPoi().name.slice(0, maxlength)}<span v-if="favori.getPoi().name.length >= maxlength">...</span></span>
+            <span v-if="favori.getPoi().country != null && favori.getPoi().country != '' && favori.getPoi().country.substring(0, 2) != 'FR'"> (${favori.getPoi().country.substring(0, 2)})</span>
+            <span v-if="favori.getPoi().country == null && favori.getPoi().dpt != null && favori.getPoi().dpt != ''"> (${favori.getPoi().dpt})</span>
+          </span>
+
+          <i v-if="favori.warningColor == 2" title="VIGILANCE JAUNE" aria-label="vigilance jaune" class="barre-favoris__warning fa fa-exclamation-triangle vigilance jaune"></i>
+          <i v-if="favori.warningColor == 3" title="VIGILANCE ORANGE" aria-label="vigilance orange" class="barre-favoris__warning fa fa-exclamation-triangle vigilance orange"></i>
+          <i v-if="favori.warningColor == 4" title="VIGILANCE ROUGE" aria-label="vigilance rouge" class="barre-favoris__warning fa fa-exclamation-triangle vigilance rouge"></i>
+          <i v-if="favori.warningColor == 5" title="VIGILANCE VIOLETTE" aria-label="vigilance violette" class="barre-favoris__warning fa fa-exclamation-triangle vigilance violette"></i>
+          <i v-if="favori.warningColor == 1.5" title="VIGILANCE GRISE" aria-label="vigilance grise" class="barre-favoris__warning fa fa-exclamation-triangle vigilance grise"></i>
+          <i v-if="favori.warningColor == 6" title="VIGILANCE BLEU-GRIS CYCLONE" aria-label="vigilance bleu-gris cyclone" class="barre-favoris__warning fa fa-exclamation-triangle vigilance bleu-gris-cyclone"></i>
+          <i v-if="favori.warningColor == 7 && favori.getPoi().dpt == '976'" title="VIGILANCE BLANCHE CYCLONE" aria-label="vigilance blanche cyclone" class="barre-favoris__warning fa fa-exclamation-triangle vigilance blanc-cyclone"></i>
+          <i v-if="favori.warningColor == 7 && favori.getPoi().dpt != '976'" title="VIGILANCE JAUNE CYCLONE" aria-label="vigilance jaune cyclone" class="barre-favoris__warning fa fa-exclamation-triangle vigilance jaune-cyclone"></i>
+          <i v-if="favori.warningColor == 8" title="VIGILANCE ORANGE CYCLONE" aria-label="vigilance orange cyclone" class="barre-favoris__warning fa fa-exclamation-triangle vigilance orange-cyclone"></i>
+          <i v-if="favori.warningColor == 9" title="VIGILANCE ROUGE CYCLONE" aria-label="vigilance rouge cyclone" class="barre-favoris__warning fa fa-exclamation-triangle vigilance rouge-cyclone"></i>
+          <i v-if="favori.warningColor == 10" title="VIGILANCE VIOLETTE CYCLONE" aria-label="vigilance violette cyclone" class="barre-favoris__warning fa fa-exclamation-triangle vigilance violette-cyclone"></i>
+        </a>
+        <button type="button"
+          class="barre-favoris__remove"
+          :aria-label="'Retirer ' + favori.getPoi().name + ' from favorites'"
+          :title="'Retirer ' + favori.getPoi().name"
+          v-on:click.stop="removeItemFromFavoris(favori)">
+          <span class="barre-favoris__remove-icon" aria-hidden="true"></span>
+        </button>
+      </li>
+    </ul>
+  </div>
+
+  <div v-if="!isBarFull" class="barre-favoris__actions">
+    <button type="button"
+      class="barre-favoris__add"
+      :aria-expanded="stateSearch ? 'true' : 'false'"
+      aria-controls="barre-favoris-search"
+      v-on:click="toggleSearch">
+      <span class="barre-favoris__add-icon" aria-hidden="true"></span>
+      <span>Ajouter un favori</span>
+    </button>
+    <div v-if="stateSearch"
+      id="barre-favoris-search"
+      class="barre-favoris__search"
+      role="combobox"
+      :aria-expanded="stateSearch ? 'true' : 'false'">
+      <input
+        @blur="setFocus(false)"
+        @focus="setFocus(true)"
+        @keydown.escape="showSearch(false)"
+        id="barre-favoris-search-input"
+        name="newPOI"
+        placeholder="Ajouter une ville"
+        type="text"
+        aria-label="Rechercher une ville"
+        v-model="inputPoi"
+        autocomplete="off"
+        v-on:input="searchTest">
+      <ul v-if="inputPoi != '' && magic_flag" class="barre-favoris__search-results" role="listbox">
+        <li v-for="(poi, index) in getPoisList()"
+          class="barre-favoris__search-item"
+          role="option"
+          v-on:click="addFavoriteFromInput(poi)"
+          v-on:keydown.enter="addFavoriteFromInput(poi)"
+          tabindex="0">
+          ${poi.name ? poi.name.slice(0, 50) : (poi.real_name ? poi.real_name.slice(0, 50) : '')}
+        </li>
+        <li v-if="getPoisList().length == 0"
+          class="barre-favoris__search-item barre-favoris__search-item--empty"
+          role="option">
+          Aucun résultat        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+  </div>
+
+                </div>
+            </div>
+        </section>
+    </header>
+
+<nav class="page_header_mobile" aria-label="Navigation mobile">
+    <div class="page_header_mobile__container container">
+        <a
+            class="page_header_mobile__button"
+            href="/"
+                    >
+            <span class="page_header_mobile__icon page_header_mobile__icon--sun" aria-hidden="true"></span>
+            <span class="page_header_mobile__label">Prévisions</span>
+        </a>
+        <button
+            type="button"
+            class="page_header_mobile__button"
+            data-js-page-header-mobile-search
+            aria-expanded="false"
+            aria-controls="mf_search_form_panel"
+        >
+            <span class="page_header_mobile__icon page_header_mobile__icon--search" aria-hidden="true"></span>
+            <span class="page_header_mobile__label">Recherche</span>
+        </button>
+        <a
+            class="page_header_mobile__button"
+            href="/actualites"
+                    >
+            <span class="page_header_mobile__icon page_header_mobile__icon--news" aria-hidden="true"></span>
+            <span class="page_header_mobile__label">Actualités</span>
+        </a>
+        <button
+            type="button"
+            class="page_header_mobile__button"
+            data-js-page-header-mobile-menu
+            aria-expanded="false"
+            aria-controls="header_middle"
+        >
+            <span class="page_header_mobile__icon page_header_mobile__icon--burger" aria-hidden="true"></span>
+            <span class="page_header_mobile__label">Menu</span>
+        </button>
+    </div>
+</nav>
+
+
+    <div
+        class="page_wrapper__container" id="main_container">
+        
+                
+        
+                
+                    <section id="section_above_page" class="container page_wrapper__section_above">
+                
+            </section>
+        
+
+        <div id="page" class="page">
+
+            <div
+                class="page_sections_container">
+
+                                <section id="primary_section" class="container page_section--primary">
+                                            <aside id="ad_archer_autopromo" class="mf-ad-archer--autopromo">
+                            
+                        </aside>
+                    
+                    <div class="page_section__row page_section__row--has_sidebar">
+
+                        <div
+                            id="primary_content" class="page_section__content page_section__content--has_sidebar">
+                                                        
+                                                                                        <div id="page_content_header" class="page_section__content-header">
+                                      <div class="region region-content-header">
+    <div id="block-breadcrumbs-2" class="block block-mf-breadcrumbs block-breadcrumbs">
+  
+    
+        <nav class="breadcrumb" role="navigation" aria-labelledby="mf-breadcrumb-heading">
+    <h2 id="mf-breadcrumb-heading" class="visually-hidden">Fil d'Ariane</h2>
+    <ul>
+              <li>
+          <a href="/">          Accueil
+          </a>        </li>
+              <li>
+                    WIDGETS METEO FRANCE
+                  </li>
+          </ul>
+  </nav>
+
+  </div>
+<div id="block-mfinformationsspeciales-2" class="block block-mf-informations-speciales">
+  
+    
+      <div id="informations-speciales" class="mf_informations_speciales" v-cloak>
+
+  <ul class="infos_speciales_list" v-if="alertsApi && alertsApi.length > 0">
+    <template v-for="(alert, index) in alertsApi">
+      <li
+        v-if="index < max_alert"
+        :key="'api-' + index"
+        class="infos_speciales_alert"
+        role="button"
+        tabindex="0"
+        aria-label="Plus de détails à propos de l'alerte"
+        v-on:click="openDetailsApi(alert)"
+        v-on:keydown="openAlertFromKeyboard($event, openDetailsApi, alert)"
+      >
+        <span class="infos_speciales_alert__icon" aria-hidden="true">
+          <svg class="infos_speciales_alert__icon_svg" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/>
+  <path d="M12 10.5V16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="12" cy="7.5" r="1" fill="currentColor"/>
+</svg>
+        </span>
+        <p class="infos_speciales_alert__title">
+          <span>${alert.titre}</span>
+        </p>
+        <span class="infos_speciales_alert__action" aria-hidden="true">
+          <svg class="infos_speciales_alert__action_svg" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <circle cx="16" cy="16" r="15" stroke="currentColor" stroke-width="1.5"/>
+  <path d="M13 11L19 16L13 21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+        </span>
+      </li>
+    </template>
+  </ul>
+
+  <ul class="infos_speciales_list" v-if="alerts && alerts.length > 0">
+    <template v-for="(alert, index) in alerts">
+      <li
+        v-if="index < max_alert"
+        :key="'db-' + index"
+        class="infos_speciales_alert"
+        role="button"
+        tabindex="0"
+        aria-label="Plus de détails à propos de l'alerte"
+        v-on:click="openDetails(alert)"
+        v-on:keydown="openAlertFromKeyboard($event, openDetails, alert)"
+      >
+        <span class="infos_speciales_alert__icon" aria-hidden="true">
+          <svg class="infos_speciales_alert__icon_svg" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/>
+  <path d="M12 10.5V16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="12" cy="7.5" r="1" fill="currentColor"/>
+</svg>
+        </span>
+        <p class="infos_speciales_alert__title">
+          <span>${alert.title}</span>
+        </p>
+        <span class="infos_speciales_alert__action" aria-hidden="true">
+          <svg class="infos_speciales_alert__action_svg" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <circle cx="16" cy="16" r="15" stroke="currentColor" stroke-width="1.5"/>
+  <path d="M13 11L19 16L13 21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+        </span>
+      </li>
+    </template>
+  </ul>
+</div>
+
+  </div>
+
+  </div>
+
+                                </div>
+                            
+                                                          <div class="region region-content">
+    <div id="block-mfsitedetails" class="block block-mf-site-details">
+  
+    
+      
+  </div>
+
+<article class="mf-article__content article_content--full">
+	<div class="mf_article_header">
+		<div class="mf_article_header__content">
+			<h1 class="mf_article_header__title"><span class="field field--name-title field--type-string field--label-hidden">WIDGETS METEO FRANCE</span>
+</h1>
+						<span class="mf_article_header__date">
+				Publié le 15/12/2026			</span>
+		</div>
+			</div>
+		<div class="mf-content-paragraphs">
+
+
+  
+            <div class="mf_paragraph html">
+    
+
+
+          <p style="color: #130E0A;"><b>Météo-France vous propose d'afficher sur votre site Internet, les prévisions sur la ville de votre choix sous la forme d'un widget.</b> Ce widget indique, pour les 3 prochains jours, le type de temps prévu (à l'aide d'un pictogramme), la température ainsi que le vent. Il s'adapte automatiquement à l'emplacement dans votre site Internet (responsive/adaptative).
+          
+
+</div>
+        
+<div class="mf_paragraph_image">
+			
+	    
+	    <div class="mf_paragraph_image__image">
+	    	
+
+
+            <img loading="lazy" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-src="/sites/default/files/styles/free_crop/public/images/editorial/1_0.png?itok=NbBVRbD3" width="683" height="320" alt="Widgets Météo-France" title="Widgets Météo-France" class="lazyload image-style-free-crop" />
+
+
+
+          
+
+	    </div>
+				</div>
+
+        <div class="mf_paragraph html">
+    
+
+
+          <p style="color: #130E0A;"><u>Générez votre Widget Météo-France en 3 "clics" :</u>
+<br>
+<br>
+Saisissez le <b>nom de votre ville</b>.
+<br>
+<br>
+Choisissez <b>la couleur de fond</b> pour une meilleure intégration dans votre site Internet.</li>
+<br>
+<br>
+Récupérez <b>le code du Widget</b> : Vous pouvez adapter la taille en px dans le code OU enlever les tailles en px. Le widget s'adapte alors au container de votre site.
+<br>
+<br>
+<b>A vous de jouer !</b></p>
+          
+
+</div>
+          
+    
+</div>
+	</article>
+  </div>
+
+                        </div>
+
+                                                                            <div id="primary_sidebar" class="page_section__sidebar">
+                                  <div class="region region-primary-sidebar">
+    <div id="block-blocplaceholder" class="block block-block-content block-block-content834217af-2b52-45f6-bab5-952c216e8a71">
+  
+    
+      
+  </div>
+
+  </div>
+
+                            </div>
+                                            </div>
+                </section>
+                
+                                                    <section id="primary_bottom" class="page_section__bottom">
+                          <div class="region region-primary-bottom">
+    <div id="block-mfwidgetprevision" class="block block-mf-widget-prevision">
+  
+    
+      <div class="container_widget_config">
+        <label for="widget_autocomlete">Nom de la ville: </label>
+    <div class="mf_autocomplete__wrapper">
+	    <input type="text" id="widget_autocomlete">
+    	<ul id="widget_autocomplete_list" class="mf_widget__autocomplete_list"></ul>
+    </div>
+    <label for="widget_color">Choisir une couleur: </label>
+    <input type="text" id="widget_color">
+    <iframe id="widget_autocomplete_preview"  width="150" height="300" frameborder="0"> </iframe>
+    <textarea id="code" name="code" readonly="" id="code">
+
+    </textarea>
+</div>
+  </div>
+
+  </div>
+
+                    </section>
+                                
+                                
+                                
+                                
+                                                
+                                
+                                                    <section id="quaternary_section" class="container page_section--quaternary">
+                          <div class="region region-quaternary-content">
+    <div id="block-mfeditorialmorearticles" data-js-mf-cache-refresh="block" data-mf-cache-block-id="mfeditorialmorearticles" class="block block-mf-editorial-article block-mf-editorial-article-articles">
+  
+    
+      
+
+  </div>
+
+  </div>
+
+                    </section>
+                
+                                
+                                
+            </div>
+
+
+        </div>
+    </div>
+
+    <footer id="footer" class="site_footer" role="contentinfo">
+    <div class="site_footer__content">
+        <section id="footer_top" class="site_footer__top">
+            <div class="site_footer__top_inner">
+                <div class="site_footer__logos">
+                    <figure class="marianne">
+                        <img src="/themes/custom/theme_public/dist/img/marianne.svg" alt="République française" title="République française">
+                    </figure>
+                    <a id="logo_footer" class="site_footer__logo_link" rel="noopener noreferrer" href="https://meteofrance.com" target="_blank" title="METEO FRANCE" aria-label="Météo-France - page d'accueil">
+                        <img src="/themes/custom/theme_public/dist/img/logo_fond_bleu.svg" onerror="/themes/custom/theme_public/dist/img/logo.png" class="Logo" title="Météo-France : à vos côtés, dans un climat qui change" alt="Météo-France : à vos côtés, dans un climat qui change">
+                    </a>
+                </div>
+                <div class="site_footer__social mf_social_block">
+                    <p class="site_footer__social_title">Suivez nos réseaux sociaux !</p>
+                    
+              <ul class="menu footer__social_menu">
+                    <li class="menu-icon-7 menu-item">
+                                                  <a href="https://www.facebook.com/MeteoFrance/"
+          class="fa fa-facebook-f-brands"
+          aria-label="Facebook"
+           target="_blank" rel="noopener noreferrer">
+        </a>
+              </li>
+                <li class="menu-icon-8 menu-item">
+                                                  <a href="https://twitter.com/meteofrance"
+          class="fa fa-twitter-brands"
+          aria-label="Twitter"
+           target="_blank" rel="noopener noreferrer">
+        </a>
+              </li>
+                <li class="menu-icon-9 menu-item">
+                                                  <a href="https://fr.linkedin.com/company/meteo-france"
+          class="fa fa-linkedin-brands"
+          aria-label="Linkedin"
+           target="_blank" rel="noopener noreferrer">
+        </a>
+              </li>
+                <li class="menu-icon-52 menu-item">
+                                                  <a href="https://www.instagram.com/meteofrance/"
+          class="fa fa-instagram-brands"
+          aria-label="Instagram"
+           target="_blank" rel="noopener noreferrer">
+        </a>
+              </li>
+                <li class="menu-icon-10 menu-item">
+                                                  <a href="https://www.youtube.com/channel/UCnBToLuuyq7Qn5j7e5BRhaw"
+          class="fa fa-youtube-brands"
+          aria-label="YouTube"
+           target="_blank" rel="noopener noreferrer">
+        </a>
+              </li>
+                <li class="menu-icon-348 menu-item">
+                                                  <a href="https://bsky.app/profile/meteofrance.com"
+          class="fa fa-bluesky-brands"
+          aria-label="Bluesky"
+           target="_blank" rel="noopener noreferrer">
+        </a>
+              </li>
+        </ul>
+  
+
+
+                </div>
+                <div class="site_footer__contact">
+                    <a href="/contact" class="site_footer__contact_button">
+                        Contacter Météo-France                    </a>
+                </div>
+            </div>
+        </section>
+
+        <section id="footer_middle" class="site_footer__middle">
+            <div class="site_footer__middle_inner">
+                                                    <div class="site_footer__column">
+                        <h2 class="site_footer__column_title">À propos de Météo-France</h2>
+                        
+              <ul class="menu site_footer__menu">
+                    <li class="menu-icon-574 menu-item">
+          <a href="/carte-didentite-de-meteo-france" title="Qui sommes-nous ?" data-drupal-link-system-path="node/575359">Qui sommes-nous ?</a>
+              </li>
+                <li class="menu-icon-602 menu-item">
+          <a href="https://meteofrance.fr/" class="menu-link menu-link--external" target="_blank" rel="noopener noreferrer">
+    Notre site institutionnel
+    <span class="menu-link__external-icon" aria-hidden="true"></span>
+  </a>
+              </li>
+                <li class="menu-icon-575 menu-item">
+          <a href="https://meteofrance.fr/enm" class="menu-link menu-link--external" target="_blank" rel="noopener noreferrer">
+    École Nationale de la Météorologie (ENM)
+    <span class="menu-link__external-icon" aria-hidden="true"></span>
+  </a>
+              </li>
+                <li class="menu-icon-587 menu-item">
+          <a href="https://meteofrance.fr/enm/admission" class="menu-link menu-link--external" target="_blank" rel="noopener noreferrer">
+    Concours
+    <span class="menu-link__external-icon" aria-hidden="true"></span>
+  </a>
+              </li>
+                <li class="menu-icon-589 menu-item">
+          <a href="https://careers.flatchr.io/fr/company/meteofrance/" class="menu-link menu-link--external" target="_blank" rel="noopener noreferrer">
+    Nos offres d&#039;emploi, d&#039;apprentissage et de stage
+    <span class="menu-link__external-icon" aria-hidden="true"></span>
+  </a>
+              </li>
+                <li class="menu-icon-601 menu-item">
+          <a href="/presse" data-drupal-link-system-path="node/577280">Espace presse</a>
+              </li>
+                <li class="menu-icon-591 menu-item">
+          <a href="https://meteofrance.fr/etablissement/strategie/le-contrat-dobjectifs-et-de-performance" class="menu-link menu-link--external" target="_blank" rel="noopener noreferrer">
+    Stratégie RSE 2024-2026
+    <span class="menu-link__external-icon" aria-hidden="true"></span>
+  </a>
+              </li>
+                <li class="menu-icon-592 menu-item">
+          <a href="/informations-environnementales" title="Informations Environnementales" data-drupal-link-system-path="node/87150">Informations Environnementales</a>
+              </li>
+                <li class="menu-icon-594 menu-item">
+          <a href="/marches-publics" title="Marchés Publics" data-drupal-link-system-path="node/87151">Marchés Publics</a>
+              </li>
+        </ul>
+  
+
+
+                    </div>
+                                    <div class="site_footer__column">
+                        <h2 class="site_footer__column_title">Espace ressources</h2>
+                        
+              <ul class="menu site_footer__menu">
+                    <li class="menu-icon-576 menu-item">
+          <a href="/images-radar" title="Images RADAR" data-drupal-link-system-path="node/568457">Images RADAR</a>
+              </li>
+                <li class="menu-icon-578 menu-item">
+          <a href="/images-satellites" title="Animations Satellites" data-drupal-link-system-path="node/568461">Images Satellites</a>
+              </li>
+                <li class="menu-icon-579 menu-item">
+          <a href="/applications-mobiles" title="Applications mobiles" data-drupal-link-system-path="node/87147">Applications mobiles</a>
+              </li>
+                <li class="menu-icon-580 active-trail t_active menu-item menu-item--active-trail">
+          <a href="/widgets" title="Widgets Météo-France" data-drupal-link-system-path="node/568453" class="is-active" aria-current="page">Widgets</a>
+              </li>
+                <li class="menu-icon-581 menu-item">
+          <a href="https://meteo.data.gouv.fr/" class="menu-link menu-link--external" target="_blank" rel="noopener noreferrer">
+    Données publiques
+    <span class="menu-link__external-icon" aria-hidden="true"></span>
+  </a>
+              </li>
+                <li class="menu-icon-582 menu-item">
+          <a href="https://portail-api.meteofrance.fr/web/fr/" class="menu-link menu-link--external" target="_blank" rel="noopener noreferrer">
+    Accès aux API de Météo-France
+    <span class="menu-link__external-icon" aria-hidden="true"></span>
+  </a>
+              </li>
+                <li class="menu-icon-583 menu-item">
+          <a href="https://bibliotheque.meteo.fr/exl-php/accueil" class="menu-link menu-link--external" target="_blank" rel="noopener noreferrer">
+    Portail documentaire de Météo-France
+    <span class="menu-link__external-icon" aria-hidden="true"></span>
+  </a>
+              </li>
+                <li class="menu-icon-584 menu-item">
+          <a href="/education" title="Éducation" data-drupal-link-system-path="node/575014">Éducation</a>
+              </li>
+                <li class="menu-icon-586 menu-item">
+          <a href="/autres-sites" title="Autres sites internet de Météo-France" data-drupal-link-system-path="node/87153">Autres sites</a>
+              </li>
+        </ul>
+  
+
+
+                    </div>
+                                    <div class="site_footer__column">
+                        <h2 class="site_footer__column_title">Nos publications</h2>
+                        
+              <ul class="menu site_footer__menu">
+                    <li class="menu-icon-577 menu-item">
+          <a href="https://meteofrance.fr/actualite/publications/les-publications-de-meteo-france" class="menu-link menu-link--external" target="_blank" rel="noopener noreferrer">
+    Nos bilans climatiques
+    <span class="menu-link__external-icon" aria-hidden="true"></span>
+  </a>
+              </li>
+                <li class="menu-icon-585 menu-item">
+          <a href="/climat/normales/france" title="Normales et records" data-drupal-link-system-path="climat/normales/france">Normales et records</a>
+              </li>
+                <li class="menu-icon-588 menu-item">
+          <a href="/climat/releves/france" title="Relevés météorologiques" data-drupal-link-system-path="climat/releves/france">Relevés météorologiques</a>
+              </li>
+                <li class="menu-icon-593 menu-item">
+          <a href="https://meteofrance.fr/actualite/publications/les-tendances-climatiques-trois-mois" class="menu-link menu-link--external" target="_blank" rel="noopener noreferrer">
+    Les tendances à 3 mois
+    <span class="menu-link__external-icon" aria-hidden="true"></span>
+  </a>
+              </li>
+                <li class="menu-icon-595 menu-item">
+          <a href="https://meteofrance.fr/les-publications-scientifiques" class="menu-link menu-link--external" target="_blank" rel="noopener noreferrer">
+    Publications scientifiques
+    <span class="menu-link__external-icon" aria-hidden="true"></span>
+  </a>
+              </li>
+                <li class="menu-icon-596 menu-item">
+          <a href="https://meteofrance.fr/actualite/publications/les-brochures-de-nos-services" class="menu-link menu-link--external" target="_blank" rel="noopener noreferrer">
+    Nos brochures
+    <span class="menu-link__external-icon" aria-hidden="true"></span>
+  </a>
+              </li>
+        </ul>
+  
+
+
+                    </div>
+                            </div>
+        </section>
+
+        <section id="footer_bottom" class="site_footer__bottom">
+            
+              <ul class="menu site_footer__menu site_footer__menu--legal">
+                    <li class="menu-icon-67 menu-item">
+          <a href="/accessibilite" title="Accessibilité Site Météo-France" data-drupal-link-system-path="node/87148">Accessibilité : partiellement conforme</a>
+              </li>
+                <li class="menu-icon-29 menu-item">
+          <a href="/mentions-legales" target="_self" title="Mentions légales de Météo-France" data-drupal-link-system-path="node/87144">Mentions Légales</a>
+              </li>
+                <li class="menu-icon-73 menu-item">
+          <a href="/politique-de-confidentialite" title="Politique de Confidentialité" data-drupal-link-system-path="node/87145">Politique de Confidentialité</a>
+              </li>
+                <li class="menu-icon-33 menu-item">
+          <a href="/" rel="didomi_consent" target="_self" title="Consentement" data-drupal-link-system-path="&lt;front&gt;">Consentement</a>
+              </li>
+                <li class="menu-icon-62 menu-item">
+          <a href="/droits-de-reproduction" title="Droits de Reproduction" data-drupal-link-system-path="node/87146">Droits de Reproduction</a>
+              </li>
+                <li class="menu-icon-64 menu-item">
+          <a href="/gestion-des-temoins-de-connexion" title="Gestion des témoins de connexion" data-drupal-link-system-path="node/87149">Témoins de connexion</a>
+              </li>
+                <li class="menu-icon-28 menu-item">
+          <a href="/contact" title="Contacter Météo-France" data-drupal-link-system-path="node/87152">Contact</a>
+              </li>
+        </ul>
+  
+
+
+        </section>
+
+        <div class="site_footer__decoration" aria-hidden="true"></div>
+    </div>
+    <section id="footer_bottom_banner" class="site_footer__bottom-banner">
+        <div class="container">
+            <p>© 2026 Copyright - Météo-France</p>
+        </div>
+    </section>
+    <div class="modal_bulletin-vigilance">
+    <div class="mf_modal">
+        <div class="inner" id="targetDiv">
+        	<header>
+        		<img src="/themes/custom/theme_public/dist/img/logo.svg" width="50" class="Logo" alt="Météo-France">
+        		<h2>Vigilance rouge</h2>
+        		<button type="button" class="mf_modal__close cross" data-js-modal-close aria-label="Fermer"></button>
+        	</header>
+            <div class="details"></div>
+
+            <div class="mf_close__wrap">
+                <button type="button" class="mf_modal__close" data-js-modal-close>Accéder au site de Météo-France</button>
+            </div>
+        </div>
+    </div>
+    <div class="mf_modal__overlay" data-js-modal-overlay></div>
+</div>
+    </footer>
+</main>
+
+  </div>
+
+    
+    <script src="/modules/custom/mf_utilities/modules/mf_tools_common/js/libraries/moment.js?tq2brj"></script>
+<script src="/modules/custom/mf_utilities/modules/mf_tools_common/js/libraries/moment-timezone.min.js?tq2brj"></script>
+<script src="/modules/custom/mf_utilities/modules/mf_tools_common/js/libraries/moment-timezone-with-data-10-year-range.min.js?tq2brj"></script>
+<script src="/modules/contrib/jquery_once/lib/jquery_3.7.1_jquery.min.js?v=3.7.1"></script>
+<script src="/modules/custom/mf_utilities/modules/mf_tools_common/js/libraries/vue.min.js?tq2brj"></script>
+<script src="/modules/custom/mf_utilities/modules/mf_tools_common/js/libraries/vuex.min.js?tq2brj"></script>
+<script src="/modules/contrib/jquery_once/lib/jquery-once-2.2.3/jquery.once.min.js?v=2.2.3"></script>
+<script src="/core/assets/vendor/tabbable/index.umd.min.js?v=6.3.0"></script>
+<script src="/modules/custom/mf_marketing/modules/advency_gtm/js/src/gtm.js?tq2brj"></script>
+<script src="/modules/custom/mf_utilities/modules/mf_tools_common/js/dist/bundle.js?tq2brj"></script>
+<script src="/modules/custom/mf_previsions/modules/mf_barre_favoris/js/src/item.js?v=1.x"></script>
+<script src="/modules/custom/mf_previsions/modules/mf_barre_favoris/js/src/favoris-list.js?v=1.x"></script>
+<script src="/modules/custom/mf_previsions/modules/mf_barre_favoris/js/src/index.js?v=1.x"></script>
+<script src="/modules/custom/mf_utilities/modules/mf_cache/js/dist/bundle.js?v=1.x"></script>
+<script src="/modules/custom/mf_ui/modules/mf_editorial/js/src/index.js?v=1.x"></script>
+<script src="/modules/custom/mf_utilities/modules/mf_tools_common/js/libraries/lazysizes.js?tq2brj"></script>
+<script src="/modules/custom/mf_ui/modules/mf_editorial/modules/mf_editorial_paragraphs/js/src/index.js?v=1.x"></script>
+<script src="/modules/custom/mf_utilities/modules/mf_informations_speciales/js/dist/bundle.js?v=1.x"></script>
+<script src="/modules/custom/mf_ui/modules/mf_logo/js/dist/bundle.js?v=1.x"></script>
+<script src="/modules/custom/mf_utilities/modules/mf_notifications/js/dist/bundle.js?v=1.x"></script>
+<script src="/modules/custom/mf_search/modules/mf_search_form/js/dist/bundle.js?v=1.x"></script>
+<script src="/modules/custom/mf_utilities/modules/mf_tools_common/js/libraries/mobilecheck.js?tq2brj"></script>
+<script src="/modules/custom/mf_vigilance/modules/mf_vigilance_header/js/dist/bundle.js?v=1.x"></script>
+<script src="/modules/custom/mf_vigilance/modules/mf_vigilance_popup/js/dist/bundle.js?v=1.x"></script>
+<script src="/core/misc/progress.js?v=10.6.23"></script>
+<script src="/core/assets/vendor/loadjs/loadjs.min.js?v=4.3.0"></script>
+<script src="/core/misc/debounce.js?v=10.6.23"></script>
+<script src="/core/misc/announce.js?v=10.6.23"></script>
+<script src="/core/misc/message.js?v=10.6.23"></script>
+<script src="/core/misc/ajax.js?v=10.6.23"></script>
+<script src="/modules/custom/mf_utilities/modules/mf_tools_common/js/libraries/es6-promise.min.js?tq2brj"></script>
+<script src="/modules/custom/mf_widget/modules/mf_widget_prevision/js/src/autocomplete.js?tq2brj"></script>
+<script src="/modules/custom/mf_widget/modules/mf_widget_prevision/js/pickr.min.js?tq2brj"></script>
+<script src="/modules/custom/mf_widget/modules/mf_widget_prevision/js/pickr.es5.min.js?tq2brj"></script>
+<script src="/themes/custom/theme_public/js/header-scroll.js?v=8.0.0-adv"></script>
+<script src="/themes/custom/theme_public/js/zoom.js?v=8.0.0-adv"></script>
+<script src="/themes/custom/theme_public/js/menu-burger.js?v=8.0.0-adv"></script>
+<script src="/themes/custom/theme_public/js/lib/main-menu-state.js?v=8.0.0-adv"></script>
+<script src="/themes/custom/theme_public/js/menu-main.js?v=8.0.0-adv"></script>
+<script src="/themes/custom/theme_public/js/menu-header.js?v=8.0.0-adv"></script>
+<script src="/themes/custom/theme_public/js/menu-sidebar.js?v=8.0.0-adv"></script>
+<script src="/themes/custom/theme_public/js/share.js?v=8.0.0-adv"></script>
+<script src="/themes/custom/theme_public/js/lib/page-header-mobile-state.js?v=8.0.0-adv"></script>
+<script src="/themes/custom/theme_public/js/header-responsive.js?v=8.0.0-adv"></script>
+<script src="/themes/custom/theme_public/js/modal.js?v=8.0.0-adv"></script>
+
+  </body>
+</html>
