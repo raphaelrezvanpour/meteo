@@ -1288,14 +1288,25 @@ const alrNoel = () => mem('alertes-noel', null),
   alrReglN = a => { const n = alrNoel(); return { ...alrRegl(a), noel: n ? n.niveau || 0 : 0 }; };
 let ALR_CLE = null;   // clé publique VAPID du service (GET /api/alertes)
 const alrCle = () => ALR_CLE ? Promise.resolve(ALR_CLE) : fetch(ALR_API, { cache: 'no-store' }).then(r => { if (!r.ok) throw Object.assign(new Error('alertes ' + r.status), { st: r.status }); return r.json(); }).then(j => (ALR_CLE = j.cle));
+// marche à suivre pour autoriser les notifications, selon le navigateur (étapes courtes, à afficher en liste)
+const alrAide = () => { const u = navigator.userAgent, and = /Android/.test(u);
+  if (IOS) return ['Ouvre les Réglages de l’iPhone, puis « Notifications ».', 'Touche « Embellie » et active « Autoriser les notifications ».', 'Reviens ici et touche de nouveau « Activer ».'];
+  if (/SamsungBrowser/.test(u)) return ['Touche le menu ≡ en bas de l’écran, puis « Paramètres ».', 'Ouvre « Sites et téléchargements », puis « Notifications ».', 'Autorise embelliemeteo.com, puis reviens ici et touche de nouveau « Activer ».'];
+  if (/Firefox|FxiOS/.test(u)) return [and ? 'Touche le cadenas à gauche de l’adresse, en haut de l’écran.' : 'Clique sur l’icône à gauche de l’adresse.', 'Retire le blocage des notifications (ou mets-les sur « Autoriser »).', 'Recharge la page et touche de nouveau « Activer ».'];
+  if (and) return ['Touche l’icône à gauche de l’adresse, en haut de l’écran.', 'Touche « Autorisations », puis mets « Notifications » sur « Autoriser ».', 'Reviens ici et touche de nouveau « Activer ».', 'Toujours rien ? Dans les réglages du téléphone : Applications, puis Chrome, puis Notifications : active-les.'];
+  if (/Safari/.test(u) && !/Chrome|Chromium|Edg/.test(u)) return ['Menu Safari, puis « Réglages », onglet « Sites web ».', 'Choisis « Notifications » à gauche, puis « Autoriser » pour embelliemeteo.com.', 'Reviens ici et clique de nouveau sur « Activer ».'];
+  return ['Clique sur l’icône à gauche de l’adresse du site.', 'Mets « Notifications » sur « Autoriser ».', 'Recharge la page et clique de nouveau sur « Activer ».']; };
+const alrRefus = (txt) => Object.assign(new Error(txt), { aide: alrAide() });
 // depuis la page #noel : demande l'autorisation, s'abonne si besoin, ajoute la ville de Noël ; renvoie la phrase à afficher (ou lève une erreur lisible)
 async function alerteNoel(v, niveau) {
   const e = await alrEtat();
   if (e === 'ios') throw new Error('Sur iPhone : ajoute d’abord Embellie à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil »), ouvre-la depuis son icône et reviens ici.');
   if (e === 'vieux' || e === 'non') throw new Error('Ce navigateur ne sait pas recevoir de notifications. Essaie avec Chrome, Firefox, Edge ou Safari à jour.');
-  if (e === 'refuse') throw new Error('Les notifications d’Embellie sont bloquées dans ce navigateur : autorise-les dans ses réglages.');
+  if (e === 'refuse') throw alrRefus('Les notifications d’Embellie sont bloquées sur ce navigateur. Pour les débloquer :');
   const cle = await alrCle().catch(() => { throw new Error('Les alertes ouvrent très bientôt.'); });
-  if (await Notification.requestPermission() !== 'granted') throw new Error('Sans ton autorisation, on ne peut pas te prévenir.');
+  const pm = await Notification.requestPermission();
+  if (pm === 'denied') throw alrRefus('Les notifications d’Embellie sont bloquées sur ce navigateur. Pour les débloquer :');
+  if (pm !== 'granted') throw alrRefus('La demande d’autorisation n’a pas abouti. Touche de nouveau « Activer » puis « Autoriser ». Si rien ne s’affiche :');
   const reg = await alrSW(), k = alrOct(cle); let s = await reg.pushManager.getSubscription();
   if (s && s.options && s.options.applicationServerKey && new Uint8Array(s.options.applicationServerKey).join() !== k.join()) { await s.unsubscribe().catch(() => {}); s = null; }
   if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k });
@@ -1356,7 +1367,7 @@ const AlrCase = ({ e, c, a, act, desact, sync, versEmail }) => {
     pret: ['Alertes désactivées sur cet appareil', 'Ton navigateur va te demander l’autorisation d’afficher les notifications d’Embellie. ' + ALR_NUIT],
     attente: ['Activation…', 'Accepte la demande de ton navigateur.'],
     actif: ['Alertes activées sur cet appareil', nb.length ? `Pour ${c.n} : ${liste}. ${ALR_NUIT}` : 'Aucune alerte choisie : tu ne recevras rien tant que tu n’en actives pas une ci-dessous.'],
-    refuse: ['Notifications bloquées', IOS ? 'Pour les autoriser : Réglages de l’iPhone, puis Notifications, puis Embellie.' : 'Pour les autoriser : touche le cadenas ou les réglages à gauche de l’adresse du site, puis autorise les notifications, et recharge la page.'],
+    refuse: ['Notifications bloquées', IOS ? 'Pour les autoriser : Réglages de l’iPhone, puis Notifications, puis Embellie.' : 'Pour les autoriser : ' + alrAide().slice(0, 2).map(x => x.charAt(0).toLowerCase() + x.slice(1).replace(/\.$/, '')).join(', puis ') + ', puis recharge la page.'],
     ios: ['Sur iPhone : installe d’abord Embellie', 'Apple n’envoie les alertes qu’aux sites ajoutés à l’écran d’accueil. Ça prend 10 secondes, sans rien télécharger :'],
     vieux: ['Mets ton iPhone à jour', 'Les alertes demandent iOS 16.4 ou plus récent (Réglages, Général, Mise à jour logicielle).'],
     non: ['Pas d’alertes sur ce navigateur', 'Il ne sait pas recevoir de notifications. Essaie avec Chrome, Firefox, Edge ou Safari à jour.'],

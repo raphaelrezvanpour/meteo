@@ -62,7 +62,7 @@
 .nl-cn button{border:0;background:transparent;color:#5B6680;border-bottom:2px solid transparent;padding:4px 6px;font:600 13.5px Geist,system-ui,sans-serif;cursor:pointer}.nl-cn button[aria-pressed=true]{color:#13224A;border-bottom-color:#13224A}
 .nl-em{display:block;width:100%;height:42px;margin:0 0 10px;border:1px solid #C9D5E8;border-radius:10px;padding:0 12px;font:16px Geist,system-ui,sans-serif;color:#13224A;background:#fff}.nl-em:focus{outline:2px solid #2F66B8;outline-offset:1px}.nl-em[aria-invalid=true]{border-color:#C4561F}
 .nl-msg{margin:8px 0 0!important;font-weight:600;color:#13224A}.nl-on{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:10px;background:#EAF6EF;border:1px solid #BFE3CB;color:#13224A}.nl-on>span{flex:1}.nl-on b{color:#1B7F45}
-.nl-on button{flex:none;border:1px solid #8A97A5;background:#fff;color:#13224A;border-radius:999px;padding:6px 12px;font:600 13px Geist,system-ui,sans-serif;cursor:pointer}.nl-msg.ko{color:#B23A1A}.nl-vide{font-size:14px;color:#C8D2E2;line-height:1.5}
+.nl-on button{flex:none;border:1px solid #8A97A5;background:#fff;color:#13224A;border-radius:999px;padding:6px 12px;font:600 13px Geist,system-ui,sans-serif;cursor:pointer}.nl-msg.ko{color:#B23A1A}.nl-aide{margin:6px 0 0;padding-left:20px;color:#13224A;font-size:14px;line-height:1.45}.nl-aide li{margin:3px 0}.nl-vers{margin-top:8px;border:0;background:none;padding:0;color:#1F4FA8;font:600 14px Geist,system-ui,sans-serif;text-decoration:underline;cursor:pointer}.nl-vide{font-size:14px;color:#C8D2E2;line-height:1.5}
 .nl-b{max-width:1240px;margin:0 auto;padding:28px 24px 10px}.nl-b h2{font:700 24px/1.2 Fraunces,Georgia,serif;color:#13224A;margin:0 0 4px}.nl-b .nl-sub{margin:0 0 14px;color:#5B6680;font-size:14px}
 .nl-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .nl-ls{background:#fff;border:1px solid #ECE8E0;border-radius:16px;padding:6px 0}.nl-ls h3{margin:10px 16px 6px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:#5B6680}
@@ -245,7 +245,7 @@
 
   // ---------- fiche d'une commune ----------
   function Fiche({ J, ev, l, V, h, M, mode }) {
-    const [al, setAl] = useState(null), [msg, setMsg] = useState(''), [ko, setKo] = useState(false), [att, setAtt] = useState(false), [actM, setActM] = useState(false),
+    const [al, setAl] = useState(null), [msg, setMsg] = useState(''), [ko, setKo] = useState(false), [aide, setAide] = useState(null), [att, setAtt] = useState(false), [actM, setActM] = useState(false),
       [cn, setCn] = useState(() => E.alrCanal0 ? E.alrCanal0() : 'push'), [mel, setMel] = useState(() => { const m = E.alrEmail && E.alrEmail(); return m && m.a || ''; });
     if (!l || !V) return null;
     const i = l.i, g = k => { const a = V[ev.cle + k]; return a ? a[i] : null; }, nn = v => v === 255 || v == null ? null : v;
@@ -269,14 +269,14 @@
       <div class="nl-act"><button type="button" class="nl-btn nl-b1" onClick=${() => setAl(al ? null : 1)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16.5V11a5 5 0 0 1 10 0v5.5l1.3 1H5.7zM10.6 19.6h2.8"/></svg>M’alerter</button>
         <button type="button" class="nl-btn" onClick=${() => partage(J, ev, l, x, M, mode).catch(() => {})}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M6 11H5v10h14V11h-1"/></svg>Partager</button></div>
       ${al && html`<div class="nl-al"><p><b>Préviens-moi si la neige devient probable à ${l.n}</b> pour Noël et le Nouvel An. ${cn === 'email' ? 'Un email' : 'Une notification'} quand la chance franchit le seuil, puis la veille si elle se confirme. Rien d’autre.</p>
-        <div class="nl-cn" role="group" aria-label="Recevoir par"><span>Par</span>${[['push', 'Notification'], ['email', 'Email']].map(([k, t]) => html`<button type="button" aria-pressed=${cn === k} onClick=${() => { setCn(k); setMsg(''); }}>${t}</button>`)}</div>
+        <div class="nl-cn" role="group" aria-label="Recevoir par"><span>Par</span>${[['push', 'Notification'], ['email', 'Email']].map(([k, t]) => html`<button type="button" aria-pressed=${cn === k} onClick=${() => { setCn(k); setMsg(''); setAide(null); }}>${t}</button>`)}</div>
         ${cn === 'email' && html`<input class="nl-em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck=${false} placeholder="Ton adresse email" aria-label="Ton adresse email" value=${mel} onInput=${e => { setMel(e.target.value); setMsg(''); }} aria-invalid=${ko}/>`}
         <div class="nl-seg2">${[[1, 'dès 30 %'], [2, 'dès 60 %']].map(([v, t]) => html`<button type="button" aria-pressed=${al === v} onClick=${() => setAl(v)}>${t}</button>`)}
         <button type="button" class="nl-act2" disabled=${att} onClick=${() => { const lv = { id: l.id ? 'c' + l.id : 'x-' + norm(l.n).replace(/ /g, '-'), n: l.n, la: l.la, lo: l.lo, dep: l.dep || null }, f = cn === 'email' ? E.alerteNoelEmail : E.alerteNoel;
-          if (!f) return setMsg('Les alertes Noël ouvrent très bientôt.'); setKo(false); setAtt(true); setMsg(cn === 'email' ? 'Envoi…' : 'Activation…');
-          (cn === 'email' ? f(lv, al, mel) : f(lv, al)).then(r => { setMsg(r || 'C’est noté : tu seras prévenu.'); if (cn === 'email') setActM(true); }).catch(e => { setKo(true); const m = e && e.message || ''; setMsg(/[àâçéèêëîïôûùü’«]/.test(m) ? m : 'L’activation n’a pas marché sur ce navigateur. Réessaie dans un instant, ou choisis l’alerte par email.'); }).finally(() => setAtt(false)); }}>${att ? '…' : 'Activer'}</button></div>
+          if (!f) return setMsg('Les alertes Noël ouvrent très bientôt.'); setKo(false); setAide(null); setAtt(true); setMsg(cn === 'email' ? 'Envoi…' : 'Activation…');
+          (cn === 'email' ? f(lv, al, mel) : f(lv, al)).then(r => { setMsg(r || 'C’est noté : tu seras prévenu.'); if (cn === 'email') setActM(true); }).catch(e => { setKo(true); setAide(e && e.aide || null); const m = e && e.message || ''; setMsg(/[àâçéèêëîïôûùü’«]/.test(m) ? m : 'L’activation n’a pas marché sur ce navigateur. Réessaie dans un instant, ou choisis l’alerte par email.'); }).finally(() => setAtt(false)); }}>${att ? '…' : 'Activer'}</button></div>
         ${actM && cn === 'email' ? html`<div class="nl-on" role="status"><span><b>Alerte par email activée.</b> ${msg}</span><button type="button" onClick=${() => { setActM(false); setMsg('Alerte arrêtée.'); E.arretNoelEmail && E.arretNoelEmail(); }}>Arrêter</button></div>`
-          : msg && html`<p class=${'nl-msg' + (ko ? ' ko' : '')} role="status">${msg}</p>`}</div>`}</div>`;
+          : msg && html`<div role="status"><p class=${'nl-msg' + (ko ? ' ko' : '')}>${msg}</p>${aide && html`<ol class="nl-aide">${aide.map(x => html`<li>${x}</li>`)}</ol><button type="button" class="nl-vers" onClick=${() => { setCn('email'); setMsg(''); setAide(null); setKo(false); }}>Ou reçois l’alerte par email</button>`}</div>`}</div>`}</div>`;
   }
 
   // ---------- listes ----------
