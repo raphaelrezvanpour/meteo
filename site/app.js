@@ -74,7 +74,9 @@ const MESURE = { rempl: false, att: null, prec: location.href,
     const pret = () => { if (!(ga && fb())) { if (++n < 80) setTimeout(pret, 250); return; }
       setTimeout(() => { try { const u = new URL(location.href); [...u.searchParams.keys()].filter(k => /^utm_/i.test(k)).forEach(k => u.searchParams.delete(k)); if (u.href !== location.href) { History.prototype.replaceState.call(history, history.state, '', u.href); if (MESURE.prec !== u.href && !MESURE.att) MESURE.prec = u.href; } } catch (e) {} }, 1500); };
     pret(); } catch (e) {} } };
-const posa = (h, rempl) => { if (!NAVA.chemin) return; const c = CHEM(h), u = location.origin + (c || '/') + location.search + (c ? '' : h ? '#' + h : '');
+// paramètres propres à une page : ?c= (commune de départ de la page Noël) ne suit pas vers les autres pages ; le reste (utm_*, fbclid…) ne bouge pas
+const QPAGE = h => { const q = location.search; if (h === 'noel' || !/[?&]c(=|&|$)/.test(q)) return q; const r = q.slice(1).split('&').filter(x => !/^c(=|$)/.test(x)).join('&'); return r ? '?' + r : ''; };
+const posa = (h, rempl) => { if (!NAVA.chemin) return; const c = CHEM(h), u = location.origin + (c || '/') + QPAGE(h) + (c ? '' : h ? '#' + h : '');
   try { if (u !== location.href || !history.state || history.state.emb !== h) history[rempl || u === location.href ? 'replaceState' : 'pushState']({ emb: h }, '', u); } catch (e) {} };
 const go = (h, rempl) => { if (!NAVA.chemin) { location.hash = h; return; } const avant = NAVA.ancre; NAVA.ancre = h; posa(h, rempl); if (avant !== h) { MESURE.rempl = !!rempl; dispatchEvent(new HashChangeEvent('hashchange')); } };
 window.EMB_GO = go; window.EMB_H = H;
@@ -2452,9 +2454,12 @@ const EMB = { friseM, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MA
   mont: { chargeMG, chargeBRA, MG: () => MG, BRA: () => BRA, BRAF: () => BRAF, massifDe, merJours, merSvg, merQuand, merTitre, merZ, AvListe, Av, AVN, AVC, AvRisque, m100, MFAV, Ic, ico, dkm, nz, mem, keep, go },
   // page Noël : ouvre la page prévisions d'une commune (code INSEE), comme un lien « Autour de » (sans recharger)
   // (on attend l'adresse propre de la commune, /nom-code-postal, au plus 2,5 s : sinon l'adresse resterait « /#ville-c… »)
-  ouvreCommune: o => commune({ k: 'c', id: 'c' + o.id, n: o.n, dep: o.dep }).then(v => new Promise(ok => { if (!NAVA.chemin || slugLieu(v.id)) return ok(v);
+  // grande ville (Lyon, Grenoble…) : c'est la ville de base du site (id « lyon »), comme dans la recherche (enVille) ; sa commune INSEE
+  // (c69123) n'a pas d'adresse propre (absente de seo/ids). Cherbourg-en-Cotentin : nom différent de la ville de base, reconnue par son adresse.
+  ouvreCommune: o => { const s = slug(o.n), vb = V.find(v => !v.com && DEP(v) === o.dep && (slug(v.n) === s || new RegExp('^' + s + '-\\d{5}$').test(SLUGS.get(v.id) || '')));
+    return (vb ? Promise.resolve(vb) : commune({ k: 'c', id: 'c' + o.id, n: o.n, dep: o.dep })).then(v => new Promise(ok => { if (!NAVA.chemin || slugLieu(v.id)) return ok(v);
     const f = () => { if (slugLieu(v.id)) { removeEventListener('emb-adresses', f); clearTimeout(t); ok(v); } }, t = setTimeout(() => { removeEventListener('emb-adresses', f); ok(v); }, 2500); addEventListener('emb-adresses', f); }))
-    .then(v => { retiens(v); if (EMB.villeChoisie) EMB.villeChoisie(v); go('ville-' + v.id); }),
+    .then(v => { retiens(v); if (EMB.villeChoisie) EMB.villeChoisie(v); go('ville-' + v.id); }); },
   alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, mesure: (nom, p) => MESURE.ev(nom, p), alrEmail: () => mem('alertes-email', null) };
 // fichiers chargés à la demande (index.html, window.EMB_JS) : 'ch' pendant le chargement (page d'attente), 'ok', ou 'ko' (repli comme avant : page ville, MontAccueil)
 const PAGES_JS = ['aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues'], PJS = {};
