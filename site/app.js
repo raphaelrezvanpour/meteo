@@ -1708,11 +1708,15 @@ const Iso7 = ({ o, z }) => { const r = iso7(o, z);
 // créneaux ; à 1 500 m au-dessus, ni neige ni gel ne concernent le lieu. Gardé dès qu'il descend, et en montagne (le lieu est plus haut, l'iso 0 plus près).
 // Jour sans iso 0 connu : ligne masquée aussi (elle n'aurait que des « – »).
 const ISO7M = 1500, iso7u = (L, z) => L.some(o => o.z0 != null && o.z0 < (z || 0) + ISO7M);
+// région de montagne (demande de Raph : l'iso 0 n'y est jamais masqué) : lieu à 600 m ou plus, ou une commune à 900 m ou plus à moins de 20 km
+// (Grenoble, Chambéry, Annecy, Clermont-Ferrand, Saint-Étienne oui ; Lyon, Valence, Pau, Brest non). Index des communes pas encore chargé : on ne masque pas.
+const MONT7 = {}, mont7 = (c, z) => { if ((z ?? 0) >= 600) return true; if (!CI) return true; const k = c.id; if (k in MONT7) return MONT7[k];
+  return (MONT7[k] = CI.some(x => x.k === 'c' && x.z != null && x.z >= 900 && Math.abs(x.la - c.la) < .2 && dkm(c.la, c.lo, x.la, x.lo) < 20)); };
 const GT7 = html`<svg class="t7gt" width="7" height="10" viewBox="0 0 7 10" aria-hidden="true"><path d="M3.5.5C5 2.9 6.6 4.8 6.6 6.7a3.1 3.1 0 0 1-6.2 0C.4 4.8 2 2.9 3.5.5z" fill="currentColor"/></svg>`;
 // tr : fenêtre de température du jour { lo, hi, sp } (sp : hauteur de la courbe, en pas de --t7k, voir Tab7J) ; mt : heure actuelle (heure décimale) si ce jour est aujourd'hui
-const Tab7 = ({ L, nu, z, tr, k, al, mt }) => { const N = L.length, { lo, hi, sp } = tr, F = t => cl((hi - t) / (hi - lo), 0, 1);
+const Tab7 = ({ L, nu, z, tr, k, al, mt, mo }) => { const N = L.length, { lo, hi, sp } = tr, F = t => cl((hi - t) / (hi - lo), 0, 1);
   // pc : un risque en % sous une barre de pluie ; pq : un risque sans pluie prévue (petite goutte) ; sec : ni l'un ni l'autre
-  const nt = L.map(o => o.h < nu[0] || o.h >= nu[1]), rs = L.some(o => o.f != null && o.t - o.f >= 3), pl = L.some(o => o.R >= .2), pc = L.some(o => o.R >= .2 && rq7(o) != null), pq = L.some(o => o.R < .2 && rq7(o) != null), sec = !pl && !pq, iso = iso7u(L, z);
+  const nt = L.map(o => o.h < nu[0] || o.h >= nu[1]), rs = L.some(o => o.f != null && o.t - o.f >= 3), pl = L.some(o => o.R >= .2), pc = L.some(o => o.R >= .2 && rq7(o) != null), pq = L.some(o => o.R < .2 && rq7(o) != null), sec = !pl && !pq, iso = mo || iso7u(L, z);
   // créneau en cours (aujourd'hui seulement) : le dernier qui commence avant l'heure actuelle
   const im = mt == null ? -1 : Math.max(0, L.reduce((a, o, j) => o.h <= mt ? j : a, -1));
   const cc = (i, x = '') => 't7c' + (nt[i] ? ' t7nu' : '') + (i === im ? ' t7mt' : '') + x, C = (i, x, c = '') => html`<span role="cell" class=${cc(i, c)}>${x}</span>`;
@@ -1855,7 +1859,7 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   const zl = c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z ?? null : null, pn = paris(Date.now()), hn = pn.h + new Date().getUTCMinutes() / 60;
   const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
   const [ouv, setOuv] = useState(T7O), sRef = useRef(null), bRef = useRef(null), av = useRef(null), id = 't7s-' + c.id;
-  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} mt=${d.p.k === pn.k ? hn : null}/></div>`;
+  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null}/></div>`;
   const bascule = () => { const s = sRef.current, b = bRef.current; av.current = { h: s ? s.getBoundingClientRect().height : 0, y: b ? b.getBoundingClientRect().top : 0, o: !ouv };
     try { sessionStorage.setItem(T7K, ouv ? '0' : '1'); } catch { } setOuv(!ouv); };
   // ouverture : de la hauteur coupée à la hauteur complète, le fondu se résorbe en même temps ; fermeture : immédiate, le bouton reste sous les yeux
