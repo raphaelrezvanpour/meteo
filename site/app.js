@@ -1681,14 +1681,53 @@ const AIRN = [['bon', '0 à 20', 'Bon : profitez des activités en plein air.', 
   ['médiocre', '60 à 80', 'Médiocre : réduisez les efforts physiques intenses en plein air, surtout si vous ressentez une gêne.', 'Les personnes sensibles réduisent les activités en plein air.'],
   ['mauvais', '80 à 100', 'Mauvais : évitez les efforts physiques intenses en plein air.', 'Les personnes sensibles restent de préférence à l’intérieur.'],
   ['très mauvais', 'plus de 100', 'Très mauvais : évitez les activités physiques en plein air.', 'Les personnes sensibles restent à l’intérieur.']];
-let POLJ = null;
+let POLJ = null, AIRJ = null;
+// détail de l'air (air.json, écrit par outils/plus.py) : polluants du moment et indice heure par heure sur 3 jours, case de 0,5° la plus proche ; null si absent ou trop vieux
+const POLN = [['pm2_5', 'Particules fines', 'PM2,5'], ['pm10', 'Particules', 'PM10'], ['ozone', 'Ozone', 'O₃'], ['nitrogen_dioxide', 'Dioxyde d’azote', 'NO₂']];
+const airDet = c => { const A = AIRJ; if (!A || !Array.isArray(A.p) || Date.now() - Date.parse(A.run) > 216e5) return null; let b = null, bd = .5;
+  for (const q of A.p) { const d = (q[0] - c.la) ** 2 + ((q[1] - c.lo) * Math.cos(c.la * Math.PI / 180)) ** 2; if (d < bd) { bd = d; b = q; } }
+  if (!b) return null; const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})/.exec(A.t0 || ''); if (!m) return null;
+  const t0 = minuitP(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)) + +m[4] * 36e5, pol = (A.pol || []).map((k, i) => ({ k, v: b[2][i], s: b[3][i] })).filter(x => x.v != null);
+  const sm = Math.max(-1, ...pol.map(x => x.s == null ? -1 : x.s)), dom = sm >= 0 ? pol.find(x => x.s === sm) : null;
+  return { pol, dom, t0, h: b[4] || [] }; };
+const nvAir = q => q <= 20 ? 0 : q <= 40 ? 1 : q <= 60 ? 2 : q <= 80 ? 3 : q <= 100 ? 4 : 5;
+// courbe de l'indice sur 3 jours : bandes des classes en fond, nuits ombrées, repère sur l'heure actuelle
+const AirCourbe = ({ c, d }) => { const H0 = d.h, n = H0.length; if (n < 6) return null; const now = Date.now(), W = 340, H = 132, L = 26, R = 8, T = 8, B = 22;
+  const vmax = Math.max(60, Math.ceil(Math.max(...H0.filter(v => v != null)) / 20) * 20), X = i => L + (W - L - R) * i / (n - 1), Y = v => T + (H - T - B) * (1 - Math.min(v, vmax) / vmax);
+  const bandes = [0, 20, 40, 60, 80, 100].filter(v => v < vmax).map((v, i) => { const hi = i === 5 ? vmax : Math.min(v + 20, vmax); return html`<rect x=${L} width=${W - L - R} y=${Y(hi)} height=${Y(v) - Y(hi)} fill=${AIR6[i][1]} opacity=".55"/>`; });
+  const nd = Math.ceil(n / 24), sj = Array.from({ length: nd }, (_, j) => solZ(c, 90.833, Math.round((d.t0 + j * 864e5 - minuitP(now)) / 864e5))), hr = t => (t - d.t0) / 36e5;
+  // nuits : de minuit au lever, du coucher au lever suivant, du dernier coucher à la fin
+  const bornes = [0]; sj.forEach(s => { if (s.a && s.b) bornes.push(hr(s.a), hr(s.b)); }); bornes.push(n - 1);
+  const ombre = []; for (let k = 0; k + 1 < bornes.length; k += 2) { const x1 = X(Math.max(0, Math.min(n - 1, bornes[k]))), x2 = X(Math.max(0, Math.min(n - 1, bornes[k + 1]))); if (x2 > x1) ombre.push(html`<rect x=${x1} y=${T} width=${x2 - x1} height=${H - T - B} fill="#13224A" opacity=".07"/>`); }
+  const JC = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short' }), jours = sj.map((_, j) => [Math.min(j * 24 + 12, n - 1), j === 0 ? 'auj.' : JC.format(d.t0 + j * 864e5 + 12 * 36e5)]);
+  const pts = H0.map((v, i) => v == null ? null : [X(i), Y(v)]), seg = []; let cur = '';
+  pts.forEach(q => { if (!q) { if (cur) seg.push(cur); cur = ''; return; } cur += (cur ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1); }); if (cur) seg.push(cur);
+  const ia = (now - d.t0) / 36e5, va = ia >= 0 && ia <= n - 1 ? H0[Math.round(ia)] : null;
+  const gr = []; for (let v = 0; v <= vmax; v += vmax > 100 ? 40 : 20) gr.push(v);
+  return html`<svg class="dt-gr" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`Indice européen de la qualité de l’air à ${c.n}, heure par heure sur 3 jours`}>
+    ${bandes}${ombre}
+    ${gr.map(v => html`<text x=${L - 5} y=${Y(v) + 3.5} text-anchor="end" class="dt-k">${v}</text>`)}
+    ${[1, 2].filter(j => j * 24 < n).map(j => html`<line x1=${X(j * 24)} x2=${X(j * 24)} y1=${T} y2=${H - B} stroke="#13224A" stroke-opacity=".18"/>`)}
+    ${jours.map(([i, t]) => html`<text x=${X(i)} y=${H - 6} text-anchor="middle" class="dt-k">${t}</text>`)}
+    ${seg.map(dd => html`<path d=${dd} fill="none" stroke="#13224A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`)}
+    ${va != null && html`<line x1=${X(ia)} x2=${X(ia)} y1=${T} y2=${H - B} stroke="#13224A" stroke-width="1" stroke-dasharray="3 3"/><circle cx=${X(ia)} cy=${Y(va)} r="4.5" fill=${AIR6[nvAir(va)][0]} stroke="#fff" stroke-width="2"/>
+      <text x=${X(ia) + (ia > n * .75 ? -7 : 7)} y=${Math.max(T + 10, Y(va) - 8)} text-anchor=${ia > n * .75 ? 'end' : 'start'} class="dt-k dt-k2">maintenant · ${va}</text>`}
+  </svg>`; };
 const DetAir = ({ c, x }) => { const p = plus(c), nv = p.aq <= 20 ? 0 : p.aq <= 40 ? 1 : p.aq <= 60 ? 2 : p.aq <= 80 ? 3 : p.aq <= 100 ? 4 : 5, a = AIRN[nv], [pol, setPol] = useState(POLJ);
+  const [aj, setAj] = useState(AIRJ);
+  useEffect(() => { if (AIRJ) return; fetch((window.DATA_BASE || '') + 'd/air.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { AIRJ = j && Array.isArray(j.p) ? j : 0; setAj(AIRJ); }).catch(() => { AIRJ = 0; setAj(0); }); }, []);
+  const ad = aj ? airDet(c) : null, nomP = k => POLN.find(z => z[0] === k) || [k, k, ''];
   useEffect(() => { if (POLJ) return; fetch((window.DATA_BASE || '') + 'd/pollens/jour.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { POLJ = j && j.une ? j : 0; setPol(POLJ); }).catch(() => setPol(0)); }, []);
   const quand = PLUS && PLUS.run ? hmn(Date.parse(PLUS.run)) : null, ens = pol && pol.calendrier && pol.calendrier.en_saison || [];
   return html`<${Feuille} ic=${SVL.air} t="Qualité de l’air" sous=${c.n} x=${x}>
     <div class="dt-air"><p class="dt-big" style=${`color:${nv >= 2 ? '#13224A' : AIR6[nv][0]}`}><i style=${`background:${AIR6[nv][0]}`}/>${MAJ(a[0])}</p><p class="dt-mu">indice européen ${Math.round(p.aq)}${quand ? ` · valeur du moment, calcul de ${quand}` : ''}</p></div>
     <div class="dt-ech" role="img" aria-label=${`Échelle de l’indice européen : ${a[0]}`}>${AIR6.map((k, i) => html`<div class=${'dt-e' + (i === nv ? ' on' : '')}><u style=${`background:${i === nv ? k[0] : k[1]};${i === nv ? 'outline-color:' + k[0] : ''}`}/><span>${AIRN[i][0]}</span><small>${AIRN[i][1]}</small></div>`)}</div>
     <div class="dt-bl"><p class="dt-c">${a[2]}</p><p class="dt-c2"><b>Personnes sensibles</b> (asthme, maladies du cœur ou des poumons, enfants, personnes âgées) : ${a[3].replace(/^Les personnes sensibles /, '').replace(/^Rien/, 'rien')}</p></div>
+    ${ad && ad.pol.length > 0 && html`<div class="dt-bl"><p class="dt-st">Les polluants en ce moment</p>${ad.dom && html`<p class="dt-tx" style="margin:0 0 8px">C’est ${ad.dom.k === 'ozone' ? 'l’ozone' : ad.dom.k === 'nitrogen_dioxide' ? 'le dioxyde d’azote' : ad.dom.k === 'pm10' ? 'les particules (PM10)' : 'les particules fines (PM2,5)'} qui fixe${ad.dom.k.startsWith('pm1') ? 'nt' : ''} l’indice.</p>`}
+      <ul class="dt-pol">${ad.pol.map(q => { const nm = nomP(q.k), cl = q.s == null ? null : nvAir(q.s), dm = ad.dom && ad.dom.k === q.k;
+        return html`<li class=${dm ? 'dm' : ''}><span class="dt-pn">${nm[1]} <small>${nm[2]}</small>${dm && html`<em>fixe l’indice</em>`}</span><span class="dt-pv"><b>${q.v}</b> µg/m³</span>
+          <span class="dt-pb" aria-hidden="true"><u style=${`width:${q.s == null ? 0 : Math.max(4, Math.min(100, q.s))}%;background:${cl == null ? '#C9D3E1' : AIR6[cl][0]}`}/></span><span class="dt-pc">${cl == null ? '' : AIRN[cl][0]}</span></li>`; })}</ul></div>`}
+    ${ad && ad.h.filter(v => v != null).length >= 6 && html`<div class="dt-bl"><p class="dt-st">L’indice sur 3 jours</p><${AirCourbe} c=${c} d=${ad}/><p class="dt-tx" style="font-size:12px;color:#8A93A3;margin-top:4px">Prévision heure par heure · nuits ombrées</p></div>`}
     <div class="dt-bl"><p class="dt-st">Comment se lit l’indice</p><p class="dt-tx">Il retient le plus mauvais des polluants mesurés par le modèle : particules fines (PM2,5 et PM10), ozone, dioxyde d’azote et dioxyde de soufre. Plus il est bas, plus l’air est sain.</p></div>
     <a class="dt-lien" href="#pollens" onClick=${x}><span><b>Pollens</b>${pol === null ? html`<small>chargement…</small>` : pol ? html`<small>${ens.length ? `En ce moment : ${ens.map(e => e.nom || e).join(', ')}. ` : ''}${pol.une.titre}</small>` : html`<small>Prévisions des pollens en Europe</small>`}</span>${CHEVK}</a>
     <p class="dt-src">Indice européen de la qualité de l’air (Agence européenne pour l’environnement), calculé par le service Copernicus (CAMS) et servi par Open-Meteo.</p>
