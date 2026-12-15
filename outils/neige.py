@@ -640,7 +640,9 @@ def main():
             try:
                 try: ST3 = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'stations3d.json')))
                 except Exception: ST3 = None
-                SO = NM.soleil_montagne(SORTIE, CACHE, log, ST3)
+                NM._LIMITE[0] = time.time() + float(os.environ.get('NEIGE_SOLEIL_MAX_S', 180))   # au plus 3 min de téléchargements (d'habitude 15 à 40 s), puis les jours complets seulement
+                try: SO = NM.soleil_montagne(SORTIE, CACHE, log, ST3)
+                finally: NM._LIMITE[0] = None
                 if SO:
                     FICH += SO.pop('fichiers')
                     if JOUR['carte_fr'] is None: JOUR['carte_fr'] = dict(src=[], box=SO['box'], taille_vue=SO['taille_vue'])
