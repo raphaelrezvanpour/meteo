@@ -152,7 +152,7 @@ const plQ = (v, ra, rb) => { if (!(v >= .5) || ra == null || rb == null) return 
 const txQ = (q, u) => q[0] ? `${q[0]} à ${q[1]}${NB}${u}` : `jusqu’à ${q[1]}${NB}${u}`;
 function fourV(s, c) { const F = D.four; if (!F || !F.v || !D.villes[c.i] || D.villes[c.i].id !== c.id || !F.v[c.i]) return;
   [...s.week, ...(s.jx || [])].forEach((d, n) => { const j = F.jours.indexOf(isoP(ms(0) + (n + 1) * 864e5)), f = j >= 0 ? F.v[c.i][j] : null; if (!f || f[0] == null) return;
-    const ra = f[4] >= .5 ? f[5] / f[4] : null, rb = f[4] >= .5 ? f[6] / f[4] : null; d.fx = plT(d.hi, f[0], f[1]); if (d.fx) d.fx[0] = Math.max(d.fx[0], Math.round(d.lo)); if (d.fx && d.fx[1] - d.fx[0] < 3) d.fx = null; d.fn = plT(d.lo, f[2], f[3]); d.frn = plQ(d.rn, ra, rb); d.fsn = plQ(d.sn, ra, rb); }); }
+    const ra = f[4] >= .5 ? f[5] / f[4] : null, rb = f[4] >= .5 ? f[6] / f[4] : null; d.f4 = f; d.fx = plT(d.hi, f[0], f[1]); if (d.fx) d.fx[0] = Math.max(d.fx[0], Math.round(d.lo)); if (d.fx && d.fx[1] - d.fx[0] < 3) d.fx = null; d.fn = plT(d.lo, f[2], f[3]); d.frn = plQ(d.rn, ra, rb); d.fsn = plQ(d.sn, ra, rb); }); }
 function prepare(d) { D = d; const run = Date.parse(d.run), now = Math.round(Date.now() / 36e5) * 36e5, v = DEMO ? 1 : Math.round((now - run) / 36e5); OFF = cl(v, 1, d.heures - 18); /* prototype (données figées) : toute la prévision AROME, comme juste après sa sortie */ ANC = v > OFF + 1; T0 = run + OFF * 36e5; N = d.heures - OFF; }
 const quand = k => { const a = paris(Date.now()), b = P(k), dm = paris(Date.now() + 864e5), h = b.h === 0 ? 'minuit' : b.h + NB + 'h'; return b.k === a.k ? h : b.k === dm.k ? (b.h === 0 ? 'minuit' : b.h < 6 ? h + ' cette nuit' : 'demain ' + h) : b.j + ' ' + h; };
 const jour = (c, t) => { const d = new Date(t), n = (t - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5, de = -23.44 * Math.cos(2 * Math.PI * (n + 10) / 365) * Math.PI / 180, la = c.la * Math.PI / 180, ha = ((d.getUTCHours() + d.getUTCMinutes() / 60 - 12) * 15 + c.lo) * Math.PI / 180; return Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha) > -.01; };
@@ -236,7 +236,7 @@ function serie(c) {
   // les 7 jours : AROME quand il couvre toute la journée, IFS ensuite
   const J = D.jours || { run: D.run, pas: [], t: [], tp: [], c: [] }, ir = Date.parse(J.run),   /* jours absents (collecte en panne) : seulement les jours couverts heure par heure */ it = J.pas.map(p => ir + p * 36e5), T = J.t[c.i], TP = J.tp[c.i], U = J.u ? J.u[c.i] : null;
   const jourS = (_, n) => { const p = paris(ms(0) + (n + 1) * 864e5), hs = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === p.k); let g, src;
-    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pm: s.pm ? z(s.pm) : null, z0: s.z0 ? z(s.z0) : null }; src = 'Météo-France, AROME'; }
+    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cl: z(s.cl), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pm: s.pm ? z(s.pm) : null, z0: s.z0 ? z(s.z0) : null }; src = 'Météo-France, AROME'; }
     else { const x = it.map((t, i) => i).filter(i => i && paris(it[i]).k === p.k), R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100); g = { hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], T[i] < .8 ? R[k] : 0, cv[k], jour(c, it[i]), 3)), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
       // pression, isotherme 0 °C, direction du vent et humidité du mélange de modèles (IFS) : seulement si la série du jour est complète
       ...Object.fromEntries(['pm', 'z0', 'a', 'h'].map(k => [k, J[k] && J[k][c.i] && x.every(i => J[k][c.i][i] != null) ? x.map(i => J[k][c.i][i]) : (k === 'pm' || k === 'z0') && J[k] && J[k][c.i] ? x.map(i => J[k][c.i][i]) : null]).filter(([, v]) => v)),
@@ -1664,7 +1664,8 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   const rk = ks.map(k => g.pp && g.pp[k] != null ? g.pp[k] : g.pq && g.pq[k] != null ? g.pq[k] : null).filter(x => x != null), t = g.t[k0], w = Math.round(moy(ks.map(k => g.w[k])));
   return { h, st, R, ne, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: R >= .3 ? g.i[kr] : g.i[kc], t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(...ks.map(k => g.g[k])),
     a: g.a ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null, rq: rk.length ? Math.max(...rk) : null, hu: g.h ? Math.round(moy(ks.map(k => g.h[k]))) : null, vg: !!g.vg && ks.some(k => g.vg[k] && (g.r[k] || 0) >= .1),
-    pm: val7(g.pm, k0), z0: val7(g.z0, k0) }; };
+    pm: val7(g.pm, k0), z0: val7(g.z0, k0),
+    nb: g.cl ? Math.round(moy(ks.map(k => g.cl[k] || 0))) : null }; };   // nuages bas (%), jours heure par heure (AROME) seulement : détail du créneau
 // lignes toutes les n heures (1 h, 4 h, 7 h… ou 1 h, 7 h, 13 h, 19 h, les heures du mélange de modèles) ; un pas déjà plus long reste tel quel
 // n = 3 demandé mais le jour n'est pas couvert en entier au pas de 3 h (mélange de modèles : 3 h jusqu'à ~144 h après le run, puis 6 h ; jour charnière
 // mêlant les deux) : on passe à 6 h, en regroupant les pas de 3 h par deux, sans inventer de valeur intermédiaire
@@ -1683,7 +1684,11 @@ const DIR7 = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], dir7 = a => DIR7[Math
 const J7h = ({ d, c, i, L, p6 }) => html`<div class="t7jh"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span><span class="t7jx">${d.x}</span>
   <span class="t7jm"><span class="mu">${fr(d.lo)}°</span> / <b>${fr(d.hi)}°</b>${d.rn >= .2 && html`<br/><b class="qp">${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${d.sn >= .2 && html` <b class="qn">${d.fsn ? txQ(d.fsn, 'cm') : cu(d.sn) + NB + 'cm'}</b>`}</span></div>`;
 // la nuit : de l'heure qui suit le coucher du soleil à celle qui précède le lever (lignes légèrement teintées)
-const nuit7 = (c, i) => { const s = soleil(c, i + 1); if (!s) return [7, 17]; const hd = t => paris(t).h + new Date(t).getUTCMinutes() / 60; return [hd(s.ms[0]), hd(s.ms[1])]; };
+// lever et coucher du jour i de la frise : { h: heures décimales de Paris, t: « 8 h 21 » }, calculés pour la date même de ce jour (celle de jourS ; avant : aujourd'hui
+// + i + 1 jours en date UTC, un jour de décalage entre 23 h 30 et minuit, soit une minute ou deux d'écart). Null : nuit ou jour polaire.
+const sol7 = (c, i) => { const t = Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T12:00:00Z'), s = isNaN(t) ? null : soleil(c, (t - Date.now()) / 864e5); if (!s) return null;
+  const hd = t => paris(t).h + new Date(t).getUTCMinutes() / 60 + new Date(t).getUTCSeconds() / 3600; return { h: [hd(s.ms[0]), hd(s.ms[1])], t: [s[0], s[1]] }; };
+const nuit7 = (c, i) => (sol7(c, i) || { h: [7, 17] }).h;
 // jour ou nuit d'une ligne : d'après SON heure (« 16 h » en décembre : le soleil est encore levé), comme la teinte de la ligne ; l'icône suit (soleil ou lune),
 // même si le temps de la ligne a été pris à une autre heure du créneau (avant : 16 h affichait une lune un jour et un soleil le lendemain)
 const JN7D = { nuit: 'soleil', nuitpassages: 'passages', nuitnuages: 'eclaircies', nuittresnuageux: 'tresnuageux', nuitvoile: 'voile', nuitpluie: 'averse', nuitneige: 'averseneige' };
@@ -1716,8 +1721,23 @@ const ISO7M = 1500, iso7u = (L, z) => L.some(o => o.z0 != null && o.z0 < (z || 0
 const MONT7 = {}, mont7 = (c, z) => { if ((z ?? 0) >= 600) return true; if (!CI) return true; const k = c.id; if (k in MONT7) return MONT7[k];
   return (MONT7[k] = CI.some(x => x.k === 'c' && x.z != null && x.z >= 900 && Math.abs(x.la - c.la) < .2 && dkm(c.la, c.lo, x.la, x.lo) < 20)); };
 const GT7 = html`<svg class="t7gt" width="7" height="10" viewBox="0 0 7 10" aria-hidden="true"><path d="M3.5.5C5 2.9 6.6 4.8 6.6 6.7a3.1 3.1 0 0 1-6.2 0C.4 4.8 2 2.9 3.5.5z" fill="currentColor"/></svg>`;
+// lever (flèche montante) et coucher (descendante) : demi-soleil sur l'horizon
+const SL7 = html`<svg width="11" height="9" viewBox="0 0 11 9" aria-hidden="true"><path d="M2.3 8.4a3.2 3.2 0 0 1 6.4 0z" fill="currentColor"/><path d="M.4 8.5h10.2" stroke="currentColor" stroke-width="1"/><path d="M5.5.3l2 2.3h-4z" fill="currentColor"/></svg>`;
+const SC7 = html`<svg width="11" height="9" viewBox="0 0 11 9" aria-hidden="true"><path d="M2.3 8.4a3.2 3.2 0 0 1 6.4 0z" fill="currentColor"/><path d="M.4 8.5h10.2" stroke="currentColor" stroke-width="1"/><path d="M5.5 2.6l2-2.3h-4z" fill="currentColor"/></svg>`;
+// détail d'un créneau (colonne touchée, cliquée ou survolée) : tout ce que la colonne résume, en mots. b : fourchette [bas, haut] ou null
+const hh7 = h => h === 0 ? 'minuit' : h + NB + 'h', DE7 = ['du nord', 'de nord-est', 'd’est', 'de sud-est', 'du sud', 'de sud-ouest', 'd’ouest', 'de nord-ouest'];   // « vent du nord », « vent de sud-ouest »
+const Det7 = ({ o, n, z, b, jn }) => { const r = iso7(o, z), q = o.rq != null ? Math.round(o.rq / 10) * 10 : null, y = o.R >= .2, f = (o.h + o.st) % 24, ct = PLF(o)[1];
+  const pl = y ? html`<b style=${`color:${ct}`}>${mm7(o)}</b> de ${hh7(o.h)} à ${hh7(f)}${q != null ? html`<br/>probabilité ${q}${NB}%` : ''}` : html`rien de prévu${q != null && q >= 10 ? html`<br/>probabilité ${q}${NB}%` : ''}`;
+  const L = [['Température', html`<b>${fr(o.t)}°</b>${o.f != null ? ` · ressenti ${fr(o.f)}°` : ''}${b ? html`<br/><small>entre ${fr(Math.round(b[0]))} et ${fr(Math.round(b[1]))}° selon les modèles</small>` : ''}`],
+    [o.vg ? 'Pluie verglaçante' : o.ne ? 'Neige' : 'Pluie', pl],
+    ['Vent', html`${o.w < 2 ? 'presque nul' : html`${o.a != null ? `${DE7[Math.round(o.a / 45) % 8]}, ` : ''}<b>${o.w}${NB}km/h</b>`}<br/>rafales ${o.gu}${NB}km/h`],
+    r.v != null ? ['Iso 0', html`${z07(r.v)}${r.inv ? html`<br/><small>inversion : plus doux en altitude</small>` : ''}`] : r.inc ? ['Iso 0', 'incertain (les modèles ne s’accordent pas)'] : null,
+    o.pm != null ? ['Pression', `${Math.round(o.pm)}${NB}hPa`] : null,
+    o.nb != null ? ['Nuages bas', `${o.nb}${NB}%`] : null].filter(Boolean);
+  return html`<p class="t7bt">${jn}, ${hh7(o.h)}</p><p class="t7bc"><${Ic} n=${n} s=${22} a=""/>${CIEL[n] || ''}</p><dl>${L.map(([a, v]) => html`<dt>${a}</dt><dd>${v}</dd>`)}</dl>`; };
 // tr : fenêtre de température du jour { lo, hi, sp } (sp : hauteur de la courbe, en pas de --t7k, voir Tab7J) ; mt : heure actuelle (heure décimale) si ce jour est aujourd'hui
-const Tab7 = ({ L, nu, z, tr, k, al, mt, mo }) => { const N = L.length, { lo, hi, sp } = tr, F = t => cl((hi - t) / (hi - lo), 0, 1);
+// bd : fourchette de chaque créneau [bas, haut] (°C) ou null (voir Tab7J) ; sl : lever et coucher du soleil (sol7) ; jn : nom du jour (titre du détail)
+const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, sl, jn }) => { const N = L.length, { lo, hi, sp } = tr, F = t => cl((hi - t) / (hi - lo), 0, 1);
   // pc : un risque en % sous une barre de pluie ; pq : un risque sans pluie prévue (petite goutte) ; sec : ni l'un ni l'autre
   const nt = L.map(o => o.h < nu[0] || o.h >= nu[1]), rs = L.some(o => o.f != null && o.t - o.f >= 3), pl = L.some(o => o.R >= .2), pc = L.some(o => o.R >= .2 && rq7(o) != null), pq = L.some(o => o.R < .2 && rq7(o) != null), sec = !pl && !pq, iso = mo || iso7u(L, z);
   // créneau en cours (aujourd'hui seulement) : le dernier qui commence avant l'heure actuelle
@@ -1726,13 +1746,34 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo }) => { const N = L.length, { lo, hi
   // intitulé de ligne : toujours lu par les lecteurs d'écran ; à l'écran, seulement une petite légende en haut à gauche quand la ligne a besoin de son unité
   const R = (c, h, x, vu) => html`<div role="row" class=${'t7fl ' + c}><span role="rowheader" class=${vu ? 't7lb' : 'vh'}>${h}</span>${x}</div>`;
   const pts = L.map((o, i) => [(i + .5) * 100, F(o.t) * 100]), d = curve(pts), g = 't7g' + k;
+  // bande de fourchette : haut de gauche à droite, puis bas de droite à gauche (mêmes courbes lissées que la température)
+  const bp = bd && N > 1 ? curve(bd.map((b, i) => [(i + .5) * 100, F(b[1]) * 100])) + curve(bd.map((b, i) => [(i + .5) * 100, F(b[0]) * 100]).reverse()).replace(/^M/, 'L') + 'Z' : null;
+  // lever et coucher : position exacte sur l'axe du temps de la courbe (chaque point est au milieu de sa colonne, à l'heure de la colonne), interpolée entre deux créneaux
+  const H = L.map(o => o.h), xh = t => { let j = 0; while (j < N - 2 && t >= H[j + 1]) j++; return j + .5 + (t - H[j]) / ((H[j + 1] - H[j]) || 3); };
+  const so = sl && N > 1 ? sl.h.map((t, q) => [xh(t), sl.t[q], q]).filter(([x]) => x > .01 && x < N - .01) : [];   // en été, coucher vers 22 h : tout au bord droit des jours au pas de 6 h (colonne de 19 h, de 16 h à 22 h)
+  // détail d'un créneau : sel (colonne montrée), pin (gardé ouvert : touché, cliqué ou clavier ; sinon simple survol à la souris), fo (colonne qui reçoit le clavier)
+  const [sel, setSel] = useState(null), [pin, setPin] = useState(false), [fo, setFo] = useState(0), wr = useRef(null), ov = useRef(null), bu = useRef(null), tf = useRef(0), bid = 't7b-' + k;
+  // survol à la souris : sur un vrai mouvement (pointermove ; un défilement à la molette fait passer les colonnes sous le pointeur sans en ouvrir le détail) ;
+  // fermé à la souris (croix, ou clic sur la colonne ouverte) : la colonne qui se retrouve sous le pointeur ne rouvre pas aussitôt la bulle
+  const ferme = s => { setSel(null); setPin(false); if (s) tf.current = Date.now(); };
+  useEffect(() => { if (sel == null) return; const pd = e => { if (wr.current && !wr.current.contains(e.target)) ferme(); }, kd = e => { if (e.key === 'Escape') ferme(); };
+    document.addEventListener('pointerdown', pd, true); document.addEventListener('keydown', kd); return () => { document.removeEventListener('pointerdown', pd, true); document.removeEventListener('keydown', kd); }; }, [sel]);
+  // bulle à côté de la colonne (à droite, sinon à gauche, sinon par-dessus), sous la ligne des icônes, sans sortir du cadre du jour
+  htmPreact.useLayoutEffect(() => { const w = wr.current, b = bu.current, bt = ov.current && sel != null ? ov.current.children[sel] : null; if (!w || !b || !bt) return;
+    const rw = w.getBoundingClientRect(), rc = bt.getBoundingClientRect(), fi = w.querySelector('.t7fi'), W = w.clientWidth, Hh = w.clientHeight, BW = b.offsetWidth, BH = b.offsetHeight, x0 = rc.left - rw.left, x1 = rc.right - rw.left;
+    let x = x1 + 3; if (x + BW > W - 3) { x = x0 - 3 - BW; if (x < 3) x = cl((x0 + x1 - BW) / 2, 3, W - BW - 3); }
+    const y = cl(fi ? fi.getBoundingClientRect().bottom - rw.top + 2 : 4, 3, Math.max(3, Hh - BH - 3)); b.style.left = Math.round(x) + 'px'; b.style.top = Math.round(y) + 'px'; }, [sel, pin]);
+  const vise = j => { if (sel === j && pin) ferme(1); else { setSel(j); setPin(true); setFo(j); } };
+  const clav = (e, j) => { const n = e.key === 'ArrowRight' ? j + 1 : e.key === 'ArrowLeft' ? j - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? N - 1 : null; if (n == null) return; e.preventDefault();
+    const q = cl(n, 0, N - 1); setFo(q); if (sel != null) setSel(q); const b = ov.current && ov.current.children[q]; if (b) b.focus(); };
   // dégradé de gauche à droite, à la couleur de chaque point (un dégradé vertical « userSpaceOnUse » se dérègle dans Chrome avec un trait d'épaisseur constante)
   const gr = html`<linearGradient id=${g} x1="0" x2="1" y1="0" y2="0">${L.map((o, i) => html`<stop offset=${N > 1 ? i / (N - 1) : 0} stop-color=${ech7(ECF, o.t)}/>`)}</linearGradient>`;
-  return html`<div class="t7fr" role="table" aria-label=${al} style=${`--n:${N}`}>
+  return html`<div class="t7fw" ref=${wr}><div class="t7fr" role="table" aria-label=${al} style=${`--n:${N}`}>
     ${R('t7fh', 'Heure', L.map((o, i) => html`<span role="columnheader" class=${cc(i)}>${o.h}${NB}h${i === im && html`<span class="vh"> (en ce moment)</span>`}</span>`))}
     ${R('t7fi', 'Temps', L.map((o, i) => { const n = JN7(o.im, nt[i]); return C(i, html`<${Ic} n=${n} s=${40} a=${CIEL[n] || ''} v=${o.gu >= VF}/>`); }))}
-    <div role="row" class=${'t7fl t7ft' + (rs ? ' rs' : '')} style=${`--sp:${sp.toFixed(2)}`}><span role="rowheader" class="vh">Température</span>${L.map((o, i) => html`<span role="cell" class=${cc(i)}><span class="t7tp" style=${`--f:${F(o.t).toFixed(3)}`}><b>${fr(o.t)}°</b><i style=${`background:${ech7(ECF, o.t)}`}/></span>${o.f != null && o.t - o.f >= 3 && html`<small class="t7rs">ress. ${fr(o.f)}°</small>`}</span>`)}
-      <span class="t7cz" aria-hidden="true">${N > 1 && html`<svg class="t7ca" viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><defs>${gr}</defs><path d=${d + `L${pts[N - 1][0]} 100L${pts[0][0]} 100Z`} fill=${`url(#${g})`} fill-opacity=".16"/></svg>
+    <div role="row" class=${'t7fl t7ft' + (rs ? ' rs' : '') + (so.length ? ' so' : '')} style=${`--sp:${sp.toFixed(2)}`}><span role="rowheader" class="vh">Température${so.map(([, t, q]) => `, ${q ? 'coucher' : 'lever'} du soleil à ${t}`).join('')}${bp ? ', avec la fourchette selon les modèles' : ''}</span>${L.map((o, i) => html`<span role="cell" class=${cc(i)}><span class="t7tp" style=${`--f:${F(o.t).toFixed(3)}`}><b>${fr(o.t)}°</b><i style=${`background:${ech7(ECF, o.t)}`}/></span>${o.f != null && o.t - o.f >= 3 && html`<small class="t7rs">ress. ${fr(o.f)}°</small>`}</span>`)}
+      ${so.length > 0 && html`<span class="t7so" aria-hidden="true">${so.map(([x, t, q]) => html`<span class=${'t7sx' + (x < .6 ? ' g' : x > N - .6 ? ' d' : '')} style=${`left:${(x / N * 100).toFixed(2)}%`}><small>${q ? SC7 : SL7}${t}</small></span>`)}</span>`}
+      <span class="t7cz" aria-hidden="true">${N > 1 && html`${bp ? html`<svg viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><defs>${gr}</defs><path class="t7bd" d=${bp} fill=${`url(#${g})`}/></svg>` : html`<svg class="t7ca" viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><defs>${gr}</defs><path d=${d + `L${pts[N - 1][0]} 100L${pts[0][0]} 100Z`} fill=${`url(#${g})`} fill-opacity=".16"/></svg>`}
         <svg viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><path d=${d} fill="none" stroke=${`url(#${g})`} stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}</span></div>
     ${R('t7fp' + (pc ? ' pc' : '') + (!pl && pq ? ' pq' : '') + (sec ? ' sec' : ''), 'Pluie ou neige', html`${L.map((o, i) => { const q = rq7(o), [cb, ct] = PLF(o), y = o.R >= .2, iv = o.R / Math.max(1, o.st);
       return C(i, y ? html`<b style=${`color:${ct}`}>${mm7(o)}</b><i style=${`height:${Math.round(4 + 26 * Math.min(1, Math.sqrt(iv / 3)))}px;background:${cb};opacity:${opq7(o)}`}/>${q != null && html`<small><span class="vh">risque </span>${q}${NB}%</small>`}`
@@ -1740,8 +1781,12 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo }) => { const N = L.length, { lo, hi
       ${sec && html`<span class="t7sec" aria-hidden="true">Pas de pluie</span>`}`)}
     ${R('t7fv', html`Vent <small>km/h</small>`, L.map((o, i) => C(i, html`<span class="nw">${o.a != null && html`<${Fl} a=${o.a}/>`}<b>${o.w}</b></span><small class="t7rf">raf. ${o.gu}</small>`, o.gu >= 70 ? ' g2' : o.gu >= 40 ? ' g1' : '')), 1)}
     ${iso && R('t7fg', html`Iso 0 <small>m</small>`, L.map((o, i) => C(i, html`<${Iso7} o=${o} z=${z}/>`)), 1)}
-    ${R('t7fg t7fz', html`Pression <small>hPa</small>`, L.map((o, i) => C(i, o.pm == null ? '–' : Math.round(o.pm))), 1)}</div>`; };
-const LEG7 = html`<p class="t7leg">Courbe : température à l’heure indiquée (« ress. » : température ressentie), à la même échelle tous les jours (un degré a partout la même hauteur) · barres : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable, risque en % quand il est incertain · petite goutte : risque de pluie alors que rien n’est prévu · vent moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales · iso 0 : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu · pression au niveau de la mer (hPa) · colonnes teintées : la nuit ; colonne dorée : le créneau en cours</p>`;
+    ${R('t7fg t7fz', html`Pression <small>hPa</small>`, L.map((o, i) => C(i, o.pm == null ? '–' : Math.round(o.pm))), 1)}</div>
+    <div class="t7ov" ref=${ov} style=${`--n:${N}`} onPointerLeave=${e => e.pointerType === 'mouse' && !pin && sel != null && ferme()}>${L.map((o, j) => html`<button type="button" class=${'t7ob' + (sel === j ? ' on' : '')} tabindex=${j === (sel ?? fo) ? 0 : -1}
+      aria-label=${`Détail de ${o.h}${NB}h`} aria-expanded=${sel === j} aria-controls=${bid} onPointerMove=${e => e.pointerType === 'mouse' && !pin && sel !== j && Date.now() - tf.current > 400 && setSel(j)} onClick=${() => vise(j)} onKeyDown=${e => clav(e, j)}/>`)}</div>
+    <div class=${'t7bu' + (pin ? ' pin' : '')} id=${bid} ref=${bu} role="group" aria-label=${sel != null ? `Détail : ${jn}, ${L[sel].h}${NB}h` : undefined} hidden=${sel == null}>${sel != null && html`<${Det7} o=${L[sel]} n=${JN7(L[sel].im, nt[sel])} z=${z} b=${bd && bd[sel]} jn=${jn}/>
+      <button type="button" class="t7bx" aria-label="Fermer le détail" onClick=${() => { const j = sel; ferme(1); const b = ov.current && ov.current.children[j]; if (b) b.focus(); }}>×</button>`}</div></div>`; };
+const LEG7 = html`<p class="t7leg">Courbe : température à l’heure indiquée (« ress. » : température ressentie), à la même échelle tous les jours (un degré a partout la même hauteur) · barres : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable, risque en % quand il est incertain · petite goutte : risque de pluie alors que rien n’est prévu · vent moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales · iso 0 : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu · pression au niveau de la mer (hPa) · colonnes teintées : la nuit, trait doré : lever et coucher du soleil ; colonne dorée : le créneau en cours · zone pâle autour de la courbe : fourchette selon les modèles, montrée quand ils s’écartent d’au moins 3${NB}°C · touche une colonne (ou passe la souris) pour le détail du créneau</p>`;
 // jours 8 à 10 que le mélange de modèles ne couvre pas (collecte ancienne ou échéance manquante) : une ligne par jour, tendance seulement (mini, maxi, cumul, écart entre les scénarios de l'ensemble)
 const TendJ = ({ T }) => html`<div class="t7d t7td">${T.map(o => { const t = o.t; return html`<div class="t7jh t7th"><span class="t7jd"><b>${MAJ(o.p.j)} ${o.p.d}</b><small class="t7f"><i style="background:#D9653B"/>tendance</small></span>
   <span class="t7jx">${t ? html`${t.x}${t.sp != null && isFinite(t.sp) && html` <span class="t7sp">· écart entre scénarios ±${NB}${t.sp}°</span>`}` : 'Pas de prévision disponible pour ce jour'}</span>
@@ -1856,13 +1901,19 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   // Hauteur en pas de --t7k (5 px sur téléphone, 6 px sur ordinateur) : au plus T7A pas pour le jour le plus contrasté du lieu (au-delà, tous les jours
   // sont réduits d'autant), au moins T7m pas (un écart de 1 °C n'est pas grossi : la courbe reste plate au milieu).
   const AM = Math.max(1, ...L.map(l => l.length ? Math.max(...l.map(o => o.t)) - Math.min(...l.map(o => o.t)) : 0)), e7 = Math.min(1, T7A / AM);
-  const tr = L.map(l => { const t1 = l.length ? Math.min(...l.map(o => o.t)) : 0, t2 = l.length ? Math.max(...l.map(o => o.t)) : 1, sp = Math.max(T7m, (t2 - t1) * e7), w = sp / e7, m = (t1 + t2) / 2; return { lo: m - w / 2, hi: m + w / 2, sp }; });
+  // fourchette de température autour de la courbe : écart entre modèles du jour (previsions.json « four », voir fourV), qui ne donne que l'écart de la max
+  // et celui de la min ; chaque créneau prend un écart entre les deux selon sa place entre la min et la max du jour. Montrée seulement quand elle dit
+  // quelque chose : quand fourV a retenu une fourchette pour la max (« max 7 à 11° » de la liste des jours) ou pour la min (plT : 3 °C d'écart). Pas de donnée, pas de bande.
+  const BD = L.map((l, i) => { const f = D8[i].f4, d = D8[i]; if (!f || !l.length || !(d.fx || d.fn)) return null;
+    const a = Math.min(...l.map(o => o.t)), b = Math.max(...l.map(o => o.t)); return l.map(o => { const q = b > a ? (o.t - a) / (b - a) : .5; return [o.t + f[2] + q * (f[0] - f[2]), o.t + f[3] + q * (f[1] - f[3])]; }); });
+  // la hauteur de chaque jour couvre aussi sa bande (le pas par degré, lui, reste celui des courbes)
+  const tr = L.map((l, i) => { const v = [...l.map(o => o.t), ...(BD[i] || []).flat()], t1 = v.length ? Math.min(...v) : 0, t2 = v.length ? Math.max(...v) : 1, sp = Math.max(T7m, (t2 - t1) * e7), w = sp / e7, m = (t1 + t2) / 2; return { lo: m - w / 2, hi: m + w / 2, sp }; });
   // altitude du lieu (iso 0) : commune ou sommet, sinon la commune de même nom dans l'index (comme l'en-tête) ; aujourd'hui : heure actuelle (frise du jour en cours)
   const [, maj] = useState(0); useEffect(() => { if (!CI && !(c.com && c.com.z != null)) indexC().then(() => maj(x => x + 1)).catch(() => {}); }, [c]);
   const zl = c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z ?? null : null, pn = paris(Date.now()), hn = pn.h + new Date().getUTCMinutes() / 60;
   const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
   const [ouv, setOuv] = useState(T7O), sRef = useRef(null), bRef = useRef(null), av = useRef(null), id = 't7s-' + c.id;
-  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null}/></div>`;
+  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} sl=${sol7(c, i)} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/></div>`;
   const bascule = () => { const s = sRef.current, b = bRef.current; av.current = { h: s ? s.getBoundingClientRect().height : 0, y: b ? b.getBoundingClientRect().top : 0, o: !ouv };
     try { sessionStorage.setItem(T7K, ouv ? '0' : '1'); } catch { } setOuv(!ouv); };
   // ouverture : de la hauteur coupée à la hauteur complète, le fondu se résorbe en même temps ; fermeture : immédiate, le bouton reste sous les yeux
