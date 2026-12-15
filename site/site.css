@@ -1788,3 +1788,15 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 @media(max-width:900px){.pn-t1{padding-right:40px}.pn-t2{padding-right:146px;font-size:12px}.pn-na .pn-j{display:none}.pn-na .pn-t1 strong{font-size:14px}}
 @media(max-width:900px){.pn-b .pn-sc{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @media(max-width:900px){.pn-cc .pn-t2{padding-right:124px}}
+/* ---------- prochains jours, concept « frise allégée » : une seule ligne du bas (Alt7 en montagne, sinon la pression) ---------- */
+.t7fa{height:68px;--t7at:30px;--t7ab:12px}
+.t7fa .t7cza{top:var(--t7at);bottom:var(--t7ab)}
+.t7ici{stroke:#A3ABB8;stroke-width:1.2;stroke-dasharray:3 3;fill:none}
+.t7icl{position:absolute;left:3px;transform:translateY(2px);font-size:8.5px;font-weight:600;line-height:1;color:#8A93A3;white-space:nowrap}
+.t7za{position:absolute;left:50%;top:calc(var(--t7at) + (100% - var(--t7at) - var(--t7ab)) * var(--f));z-index:2;width:0;height:0}
+.t7za i{position:absolute;left:-3.5px;top:-3.5px;width:7px;height:7px;border-radius:50%;background:#6E74C9;box-shadow:0 0 0 2px #fff}
+.t7za b{position:absolute;left:0;bottom:5px;transform:translateX(-50%);font-size:11px;font-weight:700;color:#4A5374;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+.t7za0{font-size:11px;color:#A3ABB8}
+.t7fa .t7nu,.t7fa .t7mt{border-radius:0 0 7px 7px}.t7fv+.t7fa .t7lb{top:5px}
+@media (max-width:380px){.t7za b{font-size:10px}}
+.vd-b7 .t7fa{height:76px;--t7at:34px;--t7ab:13px}.vd-b7 .t7za b{font-size:12.5px}.vd-b7 .t7icl{font-size:10px;left:5px}
