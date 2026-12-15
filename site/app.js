@@ -497,10 +497,10 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     for (const v of cand) { if (!v || R.includes(v) || R.length >= cap) continue; const on = v === city && !fra, X = v.x * w + px, Y = v.y * h + py, b = [X - 5, Y - 10, X + 11 + larg(v.n, `${on ? 700 : 600} ${on ? 16 : f}px ${ff}`) + (val ? 6 + larg(val, `700 ${f}px ${ff}`) : 0), Y + 10];   /* point (8 px) à 4 px à gauche du lieu, nom 6 px après, valeur 6 px après le nom */
       if (!on && (b[0] < 2 || b[2] > sz[0] - 2 || b[1] < 2 || b[3] > sz[1] - 2)) continue; const touche = r => b[0] < r[2] + 5 && b[2] + 5 > r[0] && b[1] < r[3] + 1 && b[3] + 1 > r[1];
       if (!on && (pris.some(touche) || ob.some(touche))) continue; pris.push(b); R.push(v); }
-    const nv = VCN.filter(x => w / 22.5 >= x).length - 1, capT = Math.round(sz[0] * sz[1] / (mob ? 12e3 : 15e3)), fp = `500 ${pt ? 13 : 14}px ${ff}`;   // nv : niveau le plus fin permis (px par degré de longitude)
+    const nv = VCN.filter(x => w / 22.5 >= x).length - 1, capT = Math.round(sz[0] * sz[1] / (mob ? 12e3 : 15e3)), fp = `500 ${pt ? 11 : 12}px ${ff}`;   // nv : niveau le plus fin permis (px par degré de longitude)
     if (nv >= 0) { villesCarte(0, () => rel(x => x + 1)); if (nv >= 3) villesCarte(1, () => rel(x => x + 1)); }
     for (const Lv of nv >= 0 ? VC : []) for (const v of Lv || []) { if (R.length >= capT || v.nv > nv) break; const X = v.x * w + px, Y = v.y * h + py; if (X < 2 || X > sz[0] - 20 || Y < 11 || Y > sz[1] - 11 || R.some(r => r.id === v.id)) continue;
-      const b = [X - 4, Y - 9, X + 9 + larg(v.n, fp), Y + 9]; if (b[2] > sz[0] - 2) continue; const touche = r => b[0] < r[2] + 9 && b[2] + 9 > r[0] && b[1] < r[3] + 3 && b[3] + 3 > r[1];   /* point de 6 px, nom 5 px après */
+      const b = [X - 4, Y - 7, X + 8 + larg(v.n, fp), Y + 7]; if (b[2] > sz[0] - 2) continue; const touche = r => b[0] < r[2] + 9 && b[2] + 9 > r[0] && b[1] < r[3] + 3 && b[3] + 3 > r[1];   /* point de 6 px, nom 5 px après */
       if (pris.some(touche) || ob.some(touche)) continue; pris.push(b); R.push(v); }
     return R; }, [w, h, px, py, sz[0], sz[1], L, city, fra, obR.current, VC[0], VC[1]]);
   const montre = e => { if (!box.current || !tip.current) return;   /* carte déjà retirée (ville ouverte d'un toucher sur la carte d'accueil) */ const { px, py, w, h } = live.current, b = box.current.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, T = tip.current; if (e.target.closest('.pn,.tools,.lays,.lec')) { T.style.display = 'none'; return; }
