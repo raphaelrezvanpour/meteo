@@ -441,7 +441,7 @@ def volcans(la, lo):
 def points_monde(la, lo, frp, quand, fixe):
     """points chauds du monde réunis par case de 0,1° (la page Feux s'en sert pour la carte et pour regrouper les incendies) :
     [lat, lon, puissance totale MW, minutes avant le calcul de la détection la plus récente, de la plus ancienne, nombre de détections].
-    Sources fixes écartées ; minutes arrondies à 10, puissance au dixième sous 10 MW : le fichier reste léger (≈ 200 Ko compressé un jour chargé)."""
+    Sources fixes écartées ; minutes arrondies à 20, puissance au MW (au dixième sous 1 MW) : le fichier reste léger (≈ 200 Ko compressé un jour chargé)."""
     t = np.array([dt.datetime.strptime(q, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc).timestamp() if re.match(r'\d{4}-\d\d-\d\dT\d\d:\d\dZ$', q) else np.nan for q in quand], float)
     age = np.clip((NOW.timestamp() - t) / 60, 0, 99999)
     m = ~fixe & np.isfinite(age)
@@ -449,8 +449,8 @@ def points_monde(la, lo, frp, quand, fixe):
     u, inv = np.unique((ia + 900) * 4000 + (io_ + 1800), return_inverse=True)
     fs = np.bincount(inv, weights=frp[m]); n = np.bincount(inv)
     amin = np.full(len(u), np.inf); np.minimum.at(amin, inv, age[m]); amax = np.zeros(len(u)); np.maximum.at(amax, inv, age[m])
-    q = lambda v: int(round(v)) if v >= 10 else round(float(v), 1)
-    P = [[round(float(u[k] // 4000 - 900) / 10, 1), round(float(u[k] % 4000 - 1800) / 10, 1), q(fs[k]), int(round(amin[k] / 10) * 10), int(round(amax[k] / 10) * 10), int(n[k])]
+    q = lambda v: int(round(v)) if v >= 1 else round(float(v), 1)
+    P = [[round(float(u[k] // 4000 - 900) / 10, 1), round(float(u[k] % 4000 - 1800) / 10, 1), q(fs[k]), int(round(amin[k] / 20) * 20), int(round(amax[k] / 20) * 20), int(n[k])]
          for k in range(len(u))]
     ecrit(f'{OUT}/points_monde.json', {'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'pas': .1, 'champs': ['lat', 'lon', 'frp_mw', 'minutes_min', 'minutes_max', 'detections'], 'p': P})
     log(f'points_monde.json : {len(P)} cases de 0,1°, {os.path.getsize(f"{OUT}/points_monde.json") // 1024} Ko')
