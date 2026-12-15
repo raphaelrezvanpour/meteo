@@ -1,0 +1,16 @@
+name: Essai ensembles (jetable)
+on: { push: { branches: [essai-ens], paths: ['d.py', '.github/workflows/d.yml'] } }
+permissions: { contents: write }
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy requests eccodes
+      - run: python d.py 2>&1 | tee sortie.txt || true
+      - run: |
+          git config user.name essai; git config user.email essai@x
+          git add sortie.txt; git commit -qm "sortie" && git push -q
