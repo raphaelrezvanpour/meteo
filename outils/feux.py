@@ -50,8 +50,13 @@ def charge(nom, defaut):
     try: return json.load(open(f'{CACHE}/{nom}', encoding='utf-8'))
     except Exception: return defaut
 
-def garde(nom, obj):
-    json.dump(obj, open(f'{CACHE}/{nom}', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+def ecrit(chemin, obj):
+    """écriture atomique : fichier temporaire (suffixe .tmp, jamais copié par assemble.py) puis remplacement d'un coup"""
+    tmp = chemin + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f: json.dump(obj, f, ensure_ascii=False, separators=(',', ':'))
+    os.replace(tmp, chemin)
+
+def garde(nom, obj): ecrit(f'{CACHE}/{nom}', obj)
 
 def fr1(x, n=1): return f'{x:.{n}f}'.replace('.', ',')
 def entier(x): return f'{int(round(x)):,}'.replace(',', ' ')
@@ -412,6 +417,93 @@ def carte_feux(geo, pr, la, lo, frp, nom, pas, rmin=1.2):
     im = im.resize((pr.W, pr.H), Image.LANCZOS)
     im.save(f'{OUT}/{nom}', 'WEBP', quality=80, method=6)
 
+# volcans à activité persistante (Smithsonian GVP, éruptions continues ou très fréquentes ces dernières années) : leur chaleur (lave, lac de lave)
+# est vue par les satellites comme un « point chaud » ; on l'écarte comme une source fixe, dans le monde entier (rayon en degrés, plus large
+# à Hawaï où les coulées partent loin du sommet). Un vrai feu de végétation tout près d'un de ces volcans serait aussi écarté : c'est le prix.
+VOLCANS = [(19.41, -155.28, .25, 'Kīlauea'), (19.47, -155.60, .25, 'Mauna Loa'), (37.75, 14.99, .12, 'Etna'), (38.79, 15.21, .06, 'Stromboli'),
+           (13.60, 40.67, .1, 'Erta Ale'), (-1.52, 29.25, .15, 'Nyiragongo'), (-1.41, 29.20, .15, 'Nyamuragira'), (-2.76, 35.91, .08, 'Ol Doinyo Lengai'),
+           (-21.24, 55.71, .12, 'Piton de la Fournaise'), (63.88, -22.30, .15, 'Reykjanes'), (11.98, -86.16, .06, 'Masaya'), (12.42, -86.54, .06, 'Momotombo'),
+           (14.47, -90.88, .08, 'Fuego'), (14.38, -90.60, .06, 'Pacaya'), (14.76, -91.55, .06, 'Santiaguito'), (19.02, -98.62, .08, 'Popocatépetl'),
+           (19.51, -103.62, .06, 'Colima'), (-0.08, -77.66, .08, 'Reventador'), (-2.00, -78.34, .1, 'Sangay'), (-15.79, -71.86, .08, 'Sabancaya'),
+           (-23.37, -67.73, .06, 'Láscar'), (-39.42, -71.93, .06, 'Villarrica'), (-16.25, 168.12, .1, 'Ambrym'), (-19.53, 169.44, .06, 'Yasur'),
+           (-4.08, 145.04, .06, 'Manam'), (-6.14, 155.19, .06, 'Bagana'), (-77.53, 167.15, .06, 'Erebus'), (31.58, 130.66, .06, 'Sakurajima'),
+           (29.64, 129.71, .05, 'Suwanosejima'), (27.25, 140.87, .06, 'Nishinoshima'), (32.88, 131.10, .05, 'Aso'), (-6.10, 105.42, .06, 'Anak Krakatau'),
+           (-7.54, 110.45, .06, 'Merapi'), (-8.11, 112.92, .08, 'Semeru'), (-8.27, 123.51, .06, 'Lewotolok'), (1.49, 127.63, .06, 'Ibu'),
+           (1.69, 127.89, .06, 'Dukono'), (3.17, 98.39, .06, 'Sinabung'), (-0.38, 100.47, .06, 'Marapi'), (13.26, 123.69, .06, 'Mayon'),
+           (10.41, 123.13, .06, 'Kanlaon'), (14.00, 120.99, .06, 'Taal'), (56.06, 160.64, .12, 'Klioutchevskoï'), (56.65, 161.36, .12, 'Chivelouch'),
+           (55.97, 160.59, .08, 'Bezymianny'), (54.05, 159.44, .06, 'Karymsky'), (50.69, 156.01, .05, 'Ebeko'), (-37.52, 177.18, .05, 'Whakaari'),
+           (15.55, 41.83, .06, 'Jebel at Tair'), (-11.75, 43.38, .08, 'Karthala'), (4.20, 9.17, .08, 'Mont Cameroun')]
+def volcans(la, lo):
+    v = np.zeros(len(la), bool)
+    for a, b, r, _ in VOLCANS: v |= (np.abs(la - a) < r) & (np.abs(((lo - b + 180) % 360) - 180) < r / max(.2, math.cos(math.radians(a))))
+    return v
+
+def points_monde(la, lo, frp, quand, fixe):
+    """points chauds du monde réunis par case de 0,1° (la page Feux s'en sert pour la carte et pour regrouper les incendies) :
+    [lat, lon, puissance totale MW, minutes avant le calcul de la détection la plus récente, de la plus ancienne, nombre de détections].
+    Sources fixes écartées ; minutes arrondies à 10, puissance au dixième sous 10 MW : le fichier reste léger (≈ 200 Ko compressé un jour chargé)."""
+    t = np.array([dt.datetime.strptime(q, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc).timestamp() if re.match(r'\d{4}-\d\d-\d\dT\d\d:\d\dZ$', q) else np.nan for q in quand], float)
+    age = np.clip((NOW.timestamp() - t) / 60, 0, 99999)
+    m = ~fixe & np.isfinite(age)
+    ia = np.round(la[m] * 10).astype(np.int64); io_ = np.round(lo[m] * 10).astype(np.int64)
+    u, inv = np.unique((ia + 900) * 4000 + (io_ + 1800), return_inverse=True)
+    fs = np.bincount(inv, weights=frp[m]); n = np.bincount(inv)
+    amin = np.full(len(u), np.inf); np.minimum.at(amin, inv, age[m]); amax = np.zeros(len(u)); np.maximum.at(amax, inv, age[m])
+    q = lambda v: int(round(v)) if v >= 10 else round(float(v), 1)
+    P = [[round(float(u[k] // 4000 - 900) / 10, 1), round(float(u[k] % 4000 - 1800) / 10, 1), q(fs[k]), int(round(amin[k] / 10) * 10), int(round(amax[k] / 10) * 10), int(n[k])]
+         for k in range(len(u))]
+    ecrit(f'{OUT}/points_monde.json', {'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'pas': .1, 'champs': ['lat', 'lon', 'frp_mw', 'minutes_min', 'minutes_max', 'detections'], 'p': P})
+    log(f'points_monde.json : {len(P)} cases de 0,1°, {os.path.getsize(f"{OUT}/points_monde.json") // 1024} Ko')
+
+def dp(pts, tol):
+    """Douglas-Peucker itératif sur un anneau [[x, y], …] (premier et dernier points gardés)"""
+    P = np.asarray(pts, float); n = len(P)
+    if n < 4: return P
+    keep = np.zeros(n, bool); keep[0] = keep[-1] = True; pile = [(0, n - 1)]
+    while pile:
+        a, b = pile.pop()
+        if b - a < 2: continue
+        A, B = P[a], P[b]; sg = B - A; L = math.hypot(*sg); Q = P[a + 1:b]
+        d = np.abs(sg[0] * (Q[:, 1] - A[1]) - sg[1] * (Q[:, 0] - A[0])) / L if L > 0 else np.hypot(Q[:, 0] - A[0], Q[:, 1] - A[1])
+        k = int(np.argmax(d))
+        if d[k] > tol: mm = a + 1 + k; keep[mm] = True; pile += [(a, mm), (mm, b)]
+    return P[keep]
+
+def allege(geo, tol, nd, props=None, boite=None, aire_min=0.0):
+    """même structure GeoJSON, anneaux simplifiés, coordonnées arrondies à nd décimales, petites îles et anneaux hors boîte écartés"""
+    def anneau(r):
+        R = dp(r, tol)
+        if len(R) < 4: return None
+        x, y = R[:, 0], R[:, 1]
+        if boite and (x.max() < boite[0] or x.min() > boite[2] or y.max() < boite[1] or y.min() > boite[3]): return None
+        if aire_min and abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1))) / 2 < aire_min: return None
+        R = np.round(R, nd); R = R[np.r_[True, np.any(np.diff(R, axis=0) != 0, axis=1)]]
+        if len(R) < 4: return None
+        L = [[round(float(a), nd), round(float(b), nd)] for a, b in R]
+        if L[0] != L[-1]: L.append(L[0])
+        return L
+    def poly(p):
+        ext = anneau(p[0])
+        return None if ext is None else [ext] + [h for h in (anneau(r) for r in p[1:]) if h]
+    out = []
+    for ft in geo['features']:
+        g = ft['geometry']; t = g['type']
+        if t == 'Polygon': c = poly(g['coordinates']); typ = 'Polygon'
+        elif t == 'MultiPolygon':
+            c = [q for q in (poly(p) for p in g['coordinates']) if q]; typ = 'MultiPolygon'
+            if len(c) == 1: c, typ = c[0], 'Polygon'
+        else: continue
+        if not c: continue
+        out.append({'type': 'Feature', 'properties': ft['properties'] if props is None else {k: ft['properties'].get(k) for k in props}, 'geometry': {'type': typ, 'coordinates': c}})
+    return {'type': 'FeatureCollection', 'features': out}
+
+def contours_page(dep, ne50, ne110):
+    """contours allégés pour la page Feux (copiés tels quels par assemble.py) : départements (≈ 140 Ko), Europe (≈ 135 Ko), monde (≈ 145 Ko)"""
+    P = ['NAME_FR', 'NAME', 'ISO_A2', 'ISO_A3', 'CONTINENT']
+    for nom, g in (('geo_fr.json', allege(dep, .01, 3)), ('geo_europe.json', allege(ne50, .05, 3, P, (-32, 25, 50, 73), .01)),
+                   ('geo_monde.json', allege(ne110, .12, 2, P, None, .02))):
+        ecrit(f'{OUT}/{nom}', g); log(f'{nom} : {len(g["features"])} contours, {os.path.getsize(f"{OUT}/{nom}") // 1024} Ko')
+
 TUILE = 5
 def tuiles(la, lo, frp, quand, fixe, zone):
     """points chauds des dernières 24 h rangés par case de 5° × 5° (zones/<lat>_<lon>.json, coin sud-ouest) : la page lit seulement
@@ -436,8 +528,7 @@ def tuiles(la, lo, frp, quand, fixe, zone):
             e = T.setdefault(key, {'p': [], 'f': []})
             e[gr].append([round(float(ula[k]), 2), round(float(ulo[k]), 2), round(float(fmax[k]), 1), None if not np.isfinite(amin[k]) else int(amin[k]), int(n[k])])
     for key, e in T.items():
-        json.dump({'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'champs': ['lat', 'lon', 'frp_mw', 'minutes_avant_calcul', 'detections'], **e},
-                  open(f'{OUT}/zones/{key}.json', 'w', encoding='utf-8'), separators=(',', ':'))
+        ecrit(f'{OUT}/zones/{key}.json', {'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'champs': ['lat', 'lon', 'frp_mw', 'minutes_avant_calcul', 'detections'], **e})
     log(f'cases de {TUILE}° : {len(T)} fichiers, {sum(len(e["p"]) for e in T.values())} points chauds (réunis au km), {sum(len(e["f"]) for e in T.values())} sources fixes')
     t0 = np.nanmin(t) if np.isfinite(t).any() else None     # le fichier « 24 h » de FIRMS contient parfois des passages plus anciens : la page le dit
     return {'dossier': 'zones', 'pas': TUILE, 'cases': sorted(T), 'heures': 24, 'fixes_zone': [-25, 27, 45, 72],
@@ -616,12 +707,14 @@ def textes(J):
 def main():
     rapport = {}
     for f in os.listdir(OUT):
-        if f.endswith(('.webp', '.json')) and f != 'jour.json': os.remove(f'{OUT}/{f}')
+        if f.endswith(('.webp', '.json', '.tmp')) and f != 'jour.json': os.remove(f'{OUT}/{f}')
     shutil.rmtree(f'{OUT}/zones', ignore_errors=True)
     J = {'date': AUJ.isoformat(), 'maj': NOW.strftime('%Y-%m-%dT%H:%MZ'), 'version': VERSION, 'erreurs': [],
          'classes': [{'niv': i, 'nom': n, 'fwi_max': (s if s < 1e8 else None), 'c': c} for i, (s, n, c) in enumerate(CLASSES)]}
     dep, ne50, ne110 = contours()
     log('contours :', len(dep['features']), 'départements,', len(ne50['features']), 'pays (Europe),', len(ne110['features']), 'pays (monde)')
+    try: contours_page(dep, ne50, ne110)
+    except Exception as e: log('contours de la page : échec', e); traceback.print_exc()
     # ---------- danger en France
     try:
         pts, jours, dc = danger(dep, ne50, rapport)
@@ -646,9 +739,8 @@ def main():
                        'pluie_mm': round(float(np.mean(met['P'][fr_pts])), 1), 'vent_max': round(float(np.max(met['W'][fr_pts])))})
         sec = float(np.mean(dc[fr_pts]))
         # le danger point par point (pour « près de chez toi ») : fichier à part, lu par la page seulement quand une ville est choisie
-        json.dump({'maj': J['maj'], 'pas': .4, 'jours': [d.isoformat() for d, _, _ in jours],
-                   'pts': [[p[0], p[1], p[2], [round(float(fwi[k]), 1) for _, fwi, _ in jours]] for k, p in enumerate(pts)]},
-                  open(f'{OUT}/zone_danger.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        ecrit(f'{OUT}/zone_danger.json', {'maj': J['maj'], 'pas': .4, 'jours': [d.isoformat() for d, _, _ in jours],
+                   'pts': [[p[0], p[1], p[2], [round(float(fwi[k]), 1) for _, fwi, _ in jours]] for k, p in enumerate(pts)]})
         J['france'] = {'carte': anim[0], 'carte_hd': 'france_hd.webp', 'anim': anim, 'taille': [prf.W, prf.H], 'taille_hd': [1800, Proj(*FR_BOX, 1800, 46.5).H],
                        'bbox': list(FR_BOX), 'proj': 'equi', 'lat_ref': 46.5, 'jours': jl, 'deps': deps,
                        'secheresse': {'dc_moy': round(sec), 'mot': 'sols très secs en profondeur' if sec > 400 else 'sols secs en profondeur' if sec > 250 else 'sols bien humides en profondeur' if sec < 80 else 'sols moyennement secs en profondeur'},
@@ -675,6 +767,8 @@ def main():
             for c in v: vu[c] = vu.get(c, 0) + 1
         fixe = zone & np.array([vu.get(c, 0) >= 8 for c in cle_c], bool)
         for fa, fo, _ in FIXES_FR: fixe |= (np.abs(la - fa) < .035) & (np.abs(lo - fo) < .05)
+        vol = volcans(la, lo); fixe |= vol
+        log(f'volcans : {int(vol.sum())} détections écartées')
         frm = (la > 41.2) & (la < 51.3) & (lo > -5.6) & (lo < 10) & np.array([p > 0 and nom_pays(NOMS[p - 1]) == 'France' for p in pidx], bool)
         prf = Proj(*FR_BOX, 900, 46.5); fr_feux = []; n_fr = int((frm & ~fixe).sum())     # tous comptés, 80 points au plus dans la liste
         for k in np.nonzero(frm & ~fixe)[0][:80]:
@@ -700,6 +794,8 @@ def main():
                        'sources_fixes': int((zone & fixe).sum())}
         if J.get('france'): J['france'].update(feux=fr_feux, feux_n=n_fr, sources_fixes=int((frm & fixe).sum()))
         J['proches'] = tuiles(la, lo, frp, quand, fixe, zone)
+        try: points_monde(la, lo, frp, quand, fixe)
+        except Exception as e: log('points_monde : échec', e); traceback.print_exc()
         log(f'feux : {len(la)} détections, {len(grands)} grands feux, France {len(fr_feux)} (+{int((frm & fixe).sum())} sources fixes écartées)')
     except Exception as e:
         log('FEUX ACTIFS : échec', e); traceback.print_exc(); J['monde'] = None; J['europe'] = None; J['proches'] = None; J['erreurs'].append('feux')
@@ -717,7 +813,7 @@ def main():
                     f'Feux actifs : NASA FIRMS (LANCE, ESDIS), satellites VIIRS ({", ".join(sat)}), dernières 24 h. '
                     'Surfaces brûlées et feux cartographiés : EFFIS et GWIS, Copernicus, © Union européenne. Contours : france-geojson (Etalab), Natural Earth.')
     J['rapport'] = rapport
-    json.dump(J, open(f'{OUT}/jour.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    ecrit(f'{OUT}/jour.json', J)
     log('jour.json écrit :', os.path.getsize(f'{OUT}/jour.json') // 1024, 'Ko')
     if not J.get('france') and not J.get('monde'): sys.exit(1)
 
