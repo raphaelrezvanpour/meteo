@@ -1,3 +1,4 @@
+import sys; sys.path.insert(0, ".")
 import json, pickle, collecte as C
 d = pickle.load(open('parties/ens/partie.pkl', 'rb'))['ens']; m = json.load(open('parties/ens/meta.json'))
 p = json.load(open('/tmp/prev.json')); J = p['jours']; ids = [v['id'] for v in p['villes']]
