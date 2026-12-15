@@ -868,7 +868,8 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
     if D2 and 'grille' in D2 and any(S is D2 for _, _, L in plan for S in L):
         dedans = D2['grille'].dist < 2.5
         wD2 = np.clip(distance_transform_edt(dedans) * (e_ - o_) / Wc * 111 * math.cos(math.radians(45)) / 15, 0, 1).astype('f4')
-    cmm = lambda T: np.interp(T, _CMM_T, _CMM_V).astype('f4')
+    TAB = np.interp(np.arange(-160, 21) / 10, _CMM_T, _CMM_V).astype('f4')   # rapport cm/mm par dixième de degré, de -16 à +2 °C
+    cmm = lambda T: TAB[np.clip(np.rint(np.asarray(T, 'f4') * 10).astype(np.int16) + 160, 0, 180)]
     # points de comparaison (stations) : indices sur la grille grossière
     if points:
         pla = np.array([p[0] for p in points]); plo = np.array([p[1] for p in points]); pz = np.array([p[2] for p in points], 'f4')
@@ -892,7 +893,8 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
             else: _, P, Lm, Z0 = parts[0]
             if float(P.max()) > .05:
                 Pf, Lf, Zf = up(P), up(Lm), up(Z0)
-                part = 1 / (1 + np.exp(-(z - Lf) / 70)); acc += Pf * part * cmm((Zf - z) * .0065)
+                Lf -= z; Lf *= 1 / 70; np.minimum(Lf, 60, out=Lf); np.exp(Lf, out=Lf); Lf += 1   # 1 / part de neige, sans tableau intermédiaire
+                Zf -= z; Zf *= .0065; Pf *= cmm(Zf); Pf /= Lf; acc += Pf
             if points:
                 q = lambda X: map_coordinates(X, [pr, pc], order=1, mode='nearest')
                 pcum += q(P) * (1 / (1 + np.exp(-(pz - q(Lm)) / 70))) * cmm((q(Z0) - pz) * .0065)
