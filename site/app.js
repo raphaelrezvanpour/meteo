@@ -1268,6 +1268,9 @@ const Installer = () => { const [aide, setAide] = useState(false), [ok, setOk] =
    des alertes d'Embellie (embelliemeteo.com/api/alertes, projet Lovable) ; un workflow GitHub (alertes.yml) calcule toutes les
    5 minutes qui prévenir, d'après le radar, les prévisions et la vigilance, et envoie les notifications.
    iPhone : seulement depuis Embellie ajoutée à l'écran d'accueil (iOS 16.4 ou plus). Les réglages restent aussi sur l'appareil (localStorage). */
+// adresse de la page sur son propre domaine : avec <base> vers GitHub Pages (embelliemeteo.com), une adresse relative ou vide (getRegistration(),
+// scope « / ») serait résolue vers github.io et refusée (« origin … does not match ») ; le service worker vit à la racine du domaine de la page
+const SW_ICI = window.ALR_SW ? location.origin + '/' : new URL('.', document.baseURI).href;   // ailleurs (GitHub Pages) : le dossier du site, là où est sw.js
 const ALR_API = window.ALR_API || (/(^|\.)embelliemeteo\.com$/.test(location.hostname) ? location.origin : 'https://embelliemeteo.com') + '/api/alertes',
   ALR_SW = window.ALR_SW || 'sw.js', ALR_NUIT = 'Jamais entre 22\u202fh et 7\u202fh, sauf vigilance rouge.',
   IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
@@ -1276,7 +1279,7 @@ const ALR_API = window.ALR_API || (/(^|\.)embelliemeteo\.com$/.test(location.hos
   alrOct = s => b64u((s + '==='.slice((s.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/')),
   alrPost = o => fetch(ALR_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }).then(r => { if (!r.ok) throw Object.assign(new Error('alertes ' + r.status), { st: r.status }); return r.json(); }),
   // le service worker de cette page (déjà là, sinon on l'enregistre), prêt à recevoir
-  alrSW = () => navigator.serviceWorker.getRegistration().then(r => r || navigator.serviceWorker.register(ALR_SW)).then(() => Promise.race([navigator.serviceWorker.ready, new Promise((_, ko) => setTimeout(() => ko(new Error('service worker')), 1e4))])),
+  alrSW = () => navigator.serviceWorker.getRegistration(SW_ICI).then(r => r || navigator.serviceWorker.register(ALR_SW, { scope: SW_ICI })).then(() => Promise.race([navigator.serviceWorker.ready, new Promise((_, ko) => setTimeout(() => ko(new Error('service worker')), 1e4))])),
   alrVille = c => ({ id: c.id, n: c.n, la: c.la, lo: c.lo, dep: DEP(c) }), alrRegl = a => Object.fromEntries(ALR.map(x => [x[0], a[x[0]] || 0]));
 /* alerte « Neige à Noël » (page #noel) : une ville réservée à cette alerte (t: ['noel']) s'ajoute à l'abonnement de l'appareil, sans changer
    la ville ni les autres alertes choisies sur la page Alertes ; réglage noel : 1 = dès 30 %, 2 = dès 60 %. Gardée sous « alertes-noel ». */
@@ -1342,7 +1345,7 @@ async function alrEtat() {
   if (IOS && !APPLI()) return 'ios';
   if (!PUSH()) return IOS ? 'vieux' : 'non';
   if (Notification.permission === 'denied') return 'refuse';
-  const r = await navigator.serviceWorker.getRegistration(), s = r && await r.pushManager.getSubscription();
+  const r = await navigator.serviceWorker.getRegistration(SW_ICI), s = r && await r.pushManager.getSubscription();
   return s && Notification.permission === 'granted' && mem('alertes-actif', null) === s.endpoint ? 'actif' : 'pret';
 }
 const AlrCase = ({ e, c, a, act, desact, sync, versEmail }) => {
@@ -1419,10 +1422,10 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
       if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cle });
       await alrPost({ action: 'abonner', abonnement: s.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin });
       keep('alertes-actif', s.endpoint); keep('alertes-ville', v); prem.current = true; setSync(0); setE('actif'); MESURE.ev('alerte_creee', { type: 'notification', page: 'alertes' }); }).catch(x => { console.warn('alertes :', x); setE(x && x.st === 503 ? 'bientot' : 'erreur'); }); };
-  const desact = () => navigator.serviceWorker.getRegistration().then(r => r && r.pushManager.getSubscription()).then(s => { keep('alertes-actif', null); setE('pret'); if (!s) return; const ep = s.endpoint; return s.unsubscribe().catch(() => {}).then(() => alrPost({ action: 'desabonner', endpoint: ep })); }).catch(x => console.warn('alertes :', x));
+  const desact = () => navigator.serviceWorker.getRegistration(SW_ICI).then(r => r && r.pushManager.getSubscription()).then(s => { keep('alertes-actif', null); setE('pret'); if (!s) return; const ep = s.endpoint; return s.unsubscribe().catch(() => {}).then(() => alrPost({ action: 'desabonner', endpoint: ep })); }).catch(x => console.warn('alertes :', x));
   // alertes actives : chaque changement de ville ou de réglage est envoyé au service (un instant après le dernier)
   useEffect(() => { if (e !== 'actif') return; if (prem.current) { prem.current = false; return; } setSync(1);
-    const t = setTimeout(() => navigator.serviceWorker.getRegistration().then(r => r && r.pushManager.getSubscription()).then(s => { if (!s) { keep('alertes-actif', null); setE('pret'); return; } return alrPost({ action: 'abonner', abonnement: s.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin }).then(() => setSync(2)); }).catch(() => setSync(3)), 700);
+    const t = setTimeout(() => navigator.serviceWorker.getRegistration(SW_ICI).then(r => r && r.pushManager.getSubscription()).then(s => { if (!s) { keep('alertes-actif', null); setE('pret'); return; } return alrPost({ action: 'abonner', abonnement: s.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin }).then(() => setSync(2)); }).catch(() => setSync(3)), 700);
     return () => clearTimeout(t); }, [e, v.id, JSON.stringify(a)]);
   const choisit = x => { if (!x) return; const o = alrVille(x); setV(o); keep('alertes-ville', o); }, andro = /Android/.test(navigator.userAgent) && !APPLI();
   return html`<main class="pg"><h1>Préviens‑moi seulement quand ça compte</h1><p class="in">Choisis ta ville et ce qui t’intéresse. Le reste du temps, silence.</p>

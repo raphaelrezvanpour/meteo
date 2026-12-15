@@ -274,7 +274,7 @@
         <div class="nl-seg2">${[[1, 'dès 30 %'], [2, 'dès 60 %']].map(([v, t]) => html`<button type="button" aria-pressed=${al === v} onClick=${() => setAl(v)}>${t}</button>`)}
         <button type="button" class="nl-act2" disabled=${att} onClick=${() => { const lv = { id: l.id ? 'c' + l.id : 'x-' + norm(l.n).replace(/ /g, '-'), n: l.n, la: l.la, lo: l.lo, dep: l.dep || null }, f = cn === 'email' ? E.alerteNoelEmail : E.alerteNoel;
           if (!f) return setMsg('Les alertes Noël ouvrent très bientôt.'); setKo(false); setAtt(true); setMsg(cn === 'email' ? 'Envoi…' : 'Activation…');
-          (cn === 'email' ? f(lv, al, mel) : f(lv, al)).then(r => { setMsg(r || 'C’est noté : tu seras prévenu.'); if (cn === 'email') setActM(true); }).catch(e => { setKo(true); setMsg(e && e.message || 'L’activation n’a pas marché.'); }).finally(() => setAtt(false)); }}>${att ? '…' : 'Activer'}</button></div>
+          (cn === 'email' ? f(lv, al, mel) : f(lv, al)).then(r => { setMsg(r || 'C’est noté : tu seras prévenu.'); if (cn === 'email') setActM(true); }).catch(e => { setKo(true); const m = e && e.message || ''; setMsg(/[àâçéèêëîïôûùü’«]/.test(m) ? m : 'L’activation n’a pas marché sur ce navigateur. Réessaie dans un instant, ou choisis l’alerte par email.'); }).finally(() => setAtt(false)); }}>${att ? '…' : 'Activer'}</button></div>
         ${actM && cn === 'email' ? html`<div class="nl-on" role="status"><span><b>Alerte par email activée.</b> ${msg}</span><button type="button" onClick=${() => { setActM(false); setMsg('Alerte arrêtée.'); E.arretNoelEmail && E.arretNoelEmail(); }}>Arrêter</button></div>`
           : msg && html`<p class=${'nl-msg' + (ko ? ' ko' : '')} role="status">${msg}</p>`}</div>`}</div>`;
   }
