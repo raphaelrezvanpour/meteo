@@ -1,0 +1,24 @@
+[   5.0 s] ICON-D2 épaisseur (déjà fait par epaisseur()) 5 s
+[  27.0 s] carte France : 2800 x 2553 ; sources ['DWD ICON-D2 2,2 km', 'DWD ICON-EU 6,5 km'] ; pixels enneigés 447508
+[  27.0 s] carte_france 22 s
+[  32.5 s] neige fraîche : runs [('icon-d2', '2026-12-15T21Z'), ('icon-eu', '2026-12-15T18Z'), ('ifs', '2026-12-15T12Z')]
+[  36.5 s]    icon-d2 : grille ico
+[  42.7 s] neige fraîche : icon-d2 17/17 échéances lues (16 s)
+[  46.1 s]    icon-eu : grille ico
+[  52.6 s] neige fraîche : icon-eu 17/17 échéances lues (26 s)
+[  76.4 s] neige fraîche : ifs 22/22 échéances lues (49 s)
+[  76.4 s]    icon-d2 : limite absente 35% (médiane 1744 m) ; 0 °C absent 34% (médiane 3380 m)
+[  76.5 s]    icon-eu : limite absente 3% (médiane 1539 m) ; 0 °C absent 0% (médiane 3401 m)
+[  76.5 s]    ifs : limite absente 0% (médiane 1593 m) ; 0 °C absent 0% (médiane 1960 m)
+[  95.9 s] neige fraîche : cumul calculé (19 s pour 42 tranches de 3 ou 6 h)
+[ 105.7 s] neige fraîche : 7 jours, max [0, 18, 61, 108, 170, 171, 206] cm, 2694 Ko d'images, 79 s au total
+[ 105.7 s] neige_fraiche 79 s
+Métabief;1450;0/0.0;0/0.0;0/0.1;3/3.0;16/17.6;20/-;28/-
+La Bresse;1350;0/0.0;0/0.0;0/0.1;1/2.0;5/5.8;21/-;34/-
+Gérardmer;1120;0/0.0;0/0.0;0/0.0;0/0.2;0/0.5;6/-;17/-
+J1 : n=43 moy carte 0.0 station 0.0 écart moyen 0.0 corr nan
+J2 : n=43 moy carte 1.5 station 1.9 écart moyen 0.6 corr 0.88
+J3 : n=43 moy carte 6.2 station 6.5 écart moyen 0.5 corr 0.99
+J4 : n=43 moy carte 11.0 station 11.2 écart moyen 0.5 corr 1.00
+J5 : n=43 moy carte 29.2 station 29.2 écart moyen 0.8 corr 1.00
+poids {'FR_ep.webp': 154616, 'FR_ep_zoom.webp': 494254, 'FR_nf_J1.webp': 3384, 'FR_nf_J1_zoom.webp': 25344, 'FR_nf_J2.webp': 79784, 'FR_nf_J2_zoom.webp': 145934, 'FR_nf_J3.webp': 105920, 'FR_nf_J3_zoom.webp': 186900, 'FR_nf_J4.webp': 124434, 'FR_nf_J4_zoom.webp': 216598, 'FR_nf_J5.webp': 148182, 'FR_nf_J5_zoom.webp': 261100, 'FR_nf_J6.webp': 165368, 'FR_nf_J6_zoom.webp': 288306, 'FR_nf_J7.webp': 201812, 'FR_nf_J7_zoom.webp': 370286, 'FR_nf_fond.webp': 94930, 'FR_nf_fond_zoom.webp': 275856}
