@@ -614,7 +614,7 @@ def carte_france(SORTIE, CACHE, log):
         val = (np.nan_to_num(vv) * w).sum(1) / np.maximum(w.sum(1), 1e-9)
         val[(d[:, 0] > 2.5) | (w.sum(1) == 0)] = np.nan
         cm = val.reshape(H, W).astype('f4'); src.append(dict(nom='DWD ICON-D2 2,2 km', run=run2))
-    try: EU = _icon_eu(log)
+    try: EU = _icon_eu(log); _D2C['eu'] = EU   # gardé pour la neige fraîche (sa grille)
     except Exception as e: log('carte France : ICON-EU échec', repr(e)[:150]); EU = None
     trou = ~np.isfinite(cm)
     if EU and trou.any():
@@ -651,10 +651,12 @@ def carte_france(SORTIE, CACHE, log):
 
 # ====================================================================== neige fraîche prévue (page Montagne et ski, couche « Neige à venir »)
 # Neige fraîche CUMULÉE depuis maintenant jusqu'à la fin (minuit, heure de Paris) de chaque jour J+1 … J+7, en cm, sur le relief de la carte des massifs.
-# Sources (données ouvertes, sans clé), la plus fine d'abord, par tranches de 3 h :
-#   - DWD ICON-D2 2,2 km jusqu'à +48 h (Alpes, Jura, Vosges, Massif central ; fondu sur 15 km au bord de son domaine) ;
-#   - DWD ICON-EU 6,5 km jusqu'à +120 h (et dès le début là où ICON-D2 ne couvre pas : Pyrénées, Corse) ;
-#   - ECMWF IFS 0,25° ensuite (jusqu'à +240 h).
+# Sources (données ouvertes, sans clé), la plus fine d'abord :
+#   - jusqu'à +48 h, par tranches de 3 h : DWD ICON-D2 2,2 km (Alpes, Jura, Vosges, Massif central), DWD ICON-EU 6,5 km là où ICON-D2 ne couvre pas
+#     (Pyrénées, Corse), avec un fondu sur 15 km au bord du domaine d'ICON-D2 ;
+#   - ensuite, par tranches de 6 h : ECMWF IFS 0,25° (jusqu'à +240 h), le modèle que prennent aussi les prévisions des stations (montagne.py) après
+#     AROME : les chiffres « +N cm » des stations et la carte restent du même ordre. Au-delà de 2 jours, la finesse d'ICON-EU n'apporte pas grand-chose
+#     (les détails ne sont plus prévisibles) et IFS est en moyenne le meilleur modèle à ces échéances ; ICON-EU ne sert alors que si IFS manque.
 #   Champs : précipitations cumulées (ICON TOT_PREC, IFS tp), limite pluie-neige (ICON SNOWLMT ; IFS : plus haute altitude où la température du
 #   thermomètre mouillé dépasse 0,7 °C, profil 1000-500 hPa, même règle que les prévisions des stations, montagne.py) et isotherme 0 °C (ICON HZEROCL ;
 #   IFS : profil de température).
@@ -733,7 +735,8 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
                 dla = (k['latitudeOfLastGridPointInDegrees'] - k['latitudeOfFirstGridPointInDegrees']) / (k['Nj'] - 1)
                 S['shape'] = (k['Nj'], k['Ni']); S['grille'] = _Grille(LA, LO, 'reg', (k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], dla, k['iDirectionIncrementInDegrees']))
             else:
-                g = (_D2C.get('d2') if S['nom'] == 'icon-d2' else None)
+                g = _D2C.get('d2') if S['nom'] == 'icon-d2' else _D2C.get('eu') if S['nom'] == 'icon-eu' else None
+                if g is not None and S['nom'] == 'icon-eu': g = (None, g[2], g[3]) if g[0] == 'ico' else None   # carte_france : ('ico', run, lat, lon, cm)
                 if g is not None and len(g[1]) == len(v): CLA, CLO = g[1], g[2]
                 else:
                     def c(p_):
@@ -749,33 +752,43 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
             d = now.replace(tzinfo=None) - dt.timedelta(hours=12 * k + 7); d = d.replace(hour=d.hour // 12 * 12)
             u = lambda s, e, d=d: f'{U}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d}{d:%H}0000-{s}h-oper-fc.{e}'
             if _get(u(240, 'index'), log, 60, essais=1) is not None:
-                return dict(nom='ifs', u=u, t=d.replace(tzinfo=dt.timezone.utc), hmax=240, pas=list(range(0, 145, 3)) + list(range(150, 241, 6)))
+                return dict(nom='ifs', u=u, t=d.replace(tzinfo=dt.timezone.utc), hmax=240, pas=list(range(0, 241, 6)))
         return None
-    NIV = ['1000', '925', '850', '700', '600', '500']
+    NIV = ['1000', '925', '850', '700', '600']   # jusqu'à 4 200 m environ : au-dessus, la limite pluie-neige est posée à 4 200 m
     # IFS : la France seulement (lat 40-50, lon -4 à 12) découpée dans les champs mondiaux 0,25°
     IB = (slice(int((90 - 50.5) / .25), int((90 - 40.5) / .25) + 1), slice(int((180 - 4) / .25), int((180 + 12.5) / .25) + 1))
-    def ifs_lit(S, h):
-        r = _get(S['u'](h, 'index'), log, 60)
-        if r is None: return None
-        idx = [json.loads(l) for l in r.text.splitlines() if l.strip()]; F = {}
-        want = [x for x in idx if (x.get('levtype') == 'sfc' and x.get('param') in ('tp', 'sf')) or (x.get('levtype') == 'pl' and x.get('param') in ('t', 'r', 'gh') and x.get('levelist') in NIV)]
-        for x in want:
-            q = _get(S['u'](h, 'grib2'), log, 120, headers={'Range': f"bytes={x['_offset']}-{x['_offset'] + x['_length'] - 1}"})
-            if q is None: return None
+    def ifs_charge(S, hs):
+        """échéances hs d'IFS : index puis champs (un morceau du fichier par champ), tout en parallèle ; {h: champs}"""
+        with ThreadPoolExecutor(8) as ex: IX = dict(zip(hs, ex.map(lambda h: _get(S['u'](h, 'index'), log, 60), hs)))
+        T = []
+        for h, r in IX.items():
+            if r is None: continue
+            for x in (json.loads(l) for l in r.text.splitlines() if l.strip()):
+                if (x.get('levtype') == 'sfc' and x.get('param') == 'tp') or (x.get('levtype') == 'pl' and x.get('param') in ('t', 'r', 'gh') and x.get('levelist') in NIV):
+                    T.append((h, x['param'] + x.get('levelist', ''), x['_offset'], x['_length']))
+        def un(t):
+            h, cle, off, n = t; q = _get(S['u'](h, 'grib2'), log, 120, headers={'Range': f'bytes={off}-{off + n - 1}'})
+            if q is None: return t, None
             k = _grib_msgs(q.content)[0]; v = k['v'].reshape(k['Nj'], k['Ni'])
             if k['longitudeOfFirstGridPointInDegrees'] != -180 and k['longitudeOfFirstGridPointInDegrees'] < 1: v = np.roll(v, k['Ni'] // 2, 1)   # 0-360 → -180-180
-            F[x['param'] + x.get('levelist', '')] = v[IB].astype('f4')
+            return t, v[IB].astype('f4')
+        F = {h: {} for h in hs}
+        with ThreadPoolExecutor(16) as ex:
+            for (h, cle, _, _), v in ex.map(un, T):
+                if v is not None: F[h][cle] = v
         if 'grille' not in S: S['grille'] = _Grille(LA, LO, 'reg', (90 - IB[0].start * .25, -180 + IB[1].start * .25, -.25, .25))
-        o = dict(TOT_PREC=F['tp'] * 1000, SF=F.get('sf', F['tp'] * 0) * 1000)
-        if all('t' + n in F and 'gh' + n in F and 'r' + n in F for n in NIV):
-            Tt = np.stack([F['t' + n] for n in NIV]) - 273.15; G = np.stack([F['gh' + n] for n in NIV]); Rh = np.stack([F['r' + n] for n in NIV]); sh = Tt.shape[1:]
-            o['SNOWLMT'] = _haut(_tw(Tt, Rh).reshape(6, -1), G.reshape(6, -1), .7).reshape(sh); o['HZEROCL'] = _haut(Tt.reshape(6, -1), G.reshape(6, -1), 0).reshape(sh)
-        return o
+        out = {}
+        for h, f in F.items():
+            if 'tp' not in f or not all('t' + n in f and 'gh' + n in f and 'r' + n in f for n in NIV): out[h] = None; continue
+            Tt = np.stack([f['t' + n] for n in NIV]) - 273.15; G = np.stack([f['gh' + n] for n in NIV]); Rh = np.stack([f['r' + n] for n in NIV]); sh = Tt.shape[1:]; m = len(NIV)
+            out[h] = dict(TOT_PREC=f['tp'] * 1000, SNOWLMT=_haut(_tw(Tt, Rh).reshape(m, -1), G.reshape(m, -1), .7).reshape(sh), HZEROCL=_haut(Tt.reshape(m, -1), G.reshape(m, -1), 0).reshape(sh))
+        return out
     SRC = []
     try:
         D2 = dwd('icon-d2', 48)
         if D2: SRC.append(D2)
     except Exception as e: log('neige fraîche : ICON-D2 échec', repr(e)[:150])
+    EU = None
     try:
         EU = dwd('icon-eu', 120, 6)
         if EU: SRC.append(EU)
@@ -787,8 +800,11 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
     if not SRC: log('neige fraîche : aucun modèle'); return None
     log('neige fraîche : runs', [(S['nom'], f"{S['t']:%Y-%m-%dT%HZ}") for S in SRC])
     # ---- échéances nécessaires par source, puis téléchargement en parallèle
-    bornes = sorted({now + dt.timedelta(hours=3 * i) for i in range(0, 200) if now + dt.timedelta(hours=3 * i) <= fins[-1]} | set(fins))
-    bornes = [b for b in bornes if b <= fins[-1]]
+    D2 = next((S for S in SRC if S['nom'] == 'icon-d2'), None); IF = next((S for S in SRC if S['nom'] == 'ifs'), None)
+    court = D2['t'] + dt.timedelta(hours=48) if D2 else now + dt.timedelta(hours=48)   # fin du « court terme » (ICON-D2, sinon ICON-EU)
+    b3 = {now + dt.timedelta(hours=3 * i) for i in range(0, 17)}; b3 = {b for b in b3 if b <= court}
+    t6 = now.replace(hour=now.hour // 6 * 6); b6 = {t6 + dt.timedelta(hours=6 * i) for i in range(1, 40)}; b6 = {b for b in b6 if b > max(b3)}
+    bornes = sorted(b for b in b3 | b6 | set(fins) if now <= b <= fins[-1])
     def pas_de(S, t):
         h = (t - S['t']).total_seconds() / 3600
         if S['nom'] == 'ifs': P_ = S['pas']
@@ -796,13 +812,13 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
         if h < 0 or h > S['hmax'] or h > P_[-1]: return None
         a = max(p for p in P_ if p <= h); b = min(p for p in P_ if p >= h); return (a, b, 0. if b == a else (h - a) / (b - a))
     def couvre(S, a, b): return pas_de(S, a) is not None and pas_de(S, b) is not None
-    # tranche [a, b] → sources : ICON-D2 (avec ICON-EU dessous pour ses bords) tant qu'il couvre, puis ICON-EU, puis IFS
+    # tranche [a, b] → sources : court terme, ICON-D2 (avec ICON-EU dessous pour ses bords, sinon IFS) ; ensuite IFS, sinon ICON-EU
     plan = []
     for a, b in zip(bornes[:-1], bornes[1:]):
-        L = [S for S in SRC if couvre(S, a, b)]
-        if not L: plan.append((a, b, [])); continue
-        if L[0]['nom'] == 'icon-d2': L = L[:2]
-        else: L = L[:1]
+        ok_ = {S['nom']: S for S in SRC if couvre(S, a, b)}
+        if b <= court and 'icon-d2' in ok_: L = [ok_['icon-d2']] + [ok_[x] for x in ('icon-eu', 'ifs') if x in ok_][:1]
+        elif b <= court and 'icon-eu' in ok_: L = [ok_['icon-eu']]
+        else: L = [ok_[x] for x in ('ifs', 'icon-eu') if x in ok_][:1]
         plan.append((a, b, L))
     besoin = {}
     for a, b, L in plan:
@@ -812,14 +828,18 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
     C = {}
     def charge(S, h):
         try:
-            if S['nom'] == 'ifs': return (S['nom'], h), ifs_lit(S, h)
             o = {p: dwd_lit(S, p, h) for p in ('TOT_PREC', 'SNOWLMT', 'HZEROCL')}
             return (S['nom'], h), (o if all(v is not None for v in o.values()) else None)
         except Exception as e: log('neige fraîche :', S['nom'], h, repr(e)[:150]); return (S['nom'], h), None
     for S in SRC:   # la grille d'abord (CLAT/CLON une seule fois), puis le reste en parallèle
         hs = sorted(besoin.get(S['nom'], ()))
         if not hs: continue
+        if S['nom'] == 'ifs':
+            try: C.update({(S['nom'], h): v for h, v in ifs_charge(S, hs).items()})
+            except Exception as e: log('neige fraîche : IFS', repr(e)[:150])
+            log(f"neige fraîche : ifs {sum(1 for h in hs if C.get(('ifs', h)) is not None)}/{len(hs)} échéances lues ({time.time() - T0:.0f} s)"); continue
         C.update([charge(S, hs[0])])
+        if 'grille' in S: log(f"   {S['nom']} : grille {S['grille'].kind}")
         with ThreadPoolExecutor(8) as ex: C.update(ex.map(lambda h, S=S: charge(S, h), hs[1:]))
         n_ok = sum(1 for h in hs if C.get((S['nom'], h)) is not None)
         log(f"neige fraîche : {S['nom']} {n_ok}/{len(hs)} échéances lues ({time.time() - T0:.0f} s)")
@@ -845,7 +865,7 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
         return g(A) * (1 - f) + g(B) * f if f else g(A)
     # fondu au bord d'ICON-D2 : poids 0 hors domaine (cellule la plus proche à plus de 2,5 km), 1 à 15 km du bord
     wD2 = None
-    if D2 and 'grille' in D2:
+    if D2 and 'grille' in D2 and any(S is D2 for _, _, L in plan for S in L):
         dedans = D2['grille'].dist < 2.5
         wD2 = np.clip(distance_transform_edt(dedans) * (e_ - o_) / Wc * 111 * math.cos(math.radians(45)) / 15, 0, 1).astype('f4')
     cmm = lambda T: np.interp(T, _CMM_T, _CMM_V).astype('f4')
@@ -880,7 +900,7 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
         for i, f in enumerate(fins):
             if b == f: J.append(acc.copy()); PJ.append(pcum.copy()) if points else None
     if manque: log('neige fraîche : tranches sans modèle', manque)
-    log(f"neige fraîche : cumul calculé ({dur.get('tranches', 0):.0f} s pour {len(plan)} tranches de 3 h)")
+    log(f"neige fraîche : cumul calculé ({dur.get('tranches', 0):.0f} s pour {len(plan)} tranches de 3 ou 6 h)")
     # ---- images : fond (relief ombré sans neige) et calques par jour
     sh = R[..., 0].astype('f4') / 128; ombre = np.clip(.42 + .62 * sh, .3, 1.25)[..., None]
     fond = np.empty((H, W, 3), 'f4'); fond[:] = _hex('#0F2342'); fond[terre] = _hex('#3A475F'); fond = np.where(terre[..., None], fond * ombre, fond)
@@ -892,16 +912,16 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
         im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGBA' if rgba else 'RGB')
         if w != W: im = im.resize(fr_taille(w), Image.LANCZOS)
         kw = dict(quality=q, method=6)
-        if rgba: kw['alpha_quality'] = 70
+        if rgba: kw['alpha_quality'] = 60
         im.save(os.path.join(SORTIE, nom), 'WEBP', **kw); o['fichiers'].append(nom); return os.path.getsize(os.path.join(SORTIE, nom))
-    poids = sauve(fond, 'FR_nf_fond.webp', FR_W[0], 78) + sauve(fond, 'FR_nf_fond_zoom.webp', FR_W[1], 74)
+    poids = sauve(fond, 'FR_nf_fond.webp', FR_W[0], 76) + sauve(fond, 'FR_nf_fond_zoom.webp', FR_W[1], 72)
     C_ = np.array([_hex(c) for _, c in NF_STOPS], 'f4'); bins = np.array([s[0] for s in NF_STOPS], 'f4')
     for k, cm in enumerate(J):
         cm = np.where(terre, cm, 0); cls = np.clip(np.searchsorted(bins, cm, side='right') - 1, 0, len(bins) - 1)
         img = np.zeros((H, W, 4), 'f4'); img[..., :3] = C_[cls] * np.clip(.62 + .45 * sh, .45, 1.15).astype('f4')[..., None]
         img[..., 3] = np.clip((cm - .7) / .5, 0, 1) * 255
         nom = f'FR_nf_J{k + 1}.webp'; nz_ = f'FR_nf_J{k + 1}_zoom.webp'
-        poids += sauve(img, nom, FR_W[0], 76, True) + sauve(img, nz_, FR_W[1], 70, True)
+        poids += sauve(img, nom, FR_W[0], 72, True) + sauve(img, nz_, FR_W[1], 66, True)
         dj = (fins[k] - dt.timedelta(hours=1)).astimezone(PAR).date()
         m = terre & (cm >= 1)
         o['jours'].append(dict(jour=dj.isoformat(), img=nom, zoom=nz_, max=int(round(float(cm.max()))), part=round(float(m.sum() / max(1, terre.sum())), 3),
