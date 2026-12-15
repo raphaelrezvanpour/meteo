@@ -5,7 +5,7 @@ name: Neige
 # Essai sans toucher au site : lancé depuis une autre branche que main (gh workflow run neige.yml --ref <branche> -f code=<branche du code>),
 # le calcul prend le code de « code » et publie sur la branche essai-neige-<branche>, jamais sur « neige ».
 on:
-  push:   # une modification de ce fichier sur main relance le calcul tout de suite
+  push:   # une modification de ce fichier sur main relance le calcul tout de suite (neige fraîche : 5 min au plus)
     branches: [main]
     paths: ['.github/workflows/neige.yml']
   workflow_dispatch:
