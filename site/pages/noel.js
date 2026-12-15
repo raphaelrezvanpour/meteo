@@ -76,7 +76,24 @@
 .nl-src2{font-size:12.5px;color:#5B6680;line-height:1.55;margin:18px 0 30px}
 @media (max-width:900px){.nl-res{font-size:15px;margin:0 0 6px}.nl-in{grid-template-columns:1fr;padding:14px 14px 18px;gap:12px}.nl-t h1{font-size:27px;margin:12px 0 4px}.nl-pn{padding-top:0;margin-top:14px}.nl-q{margin-top:10px}.nl-tabs button{padding:7px 12px;font-size:13.5px}
  .nl-mapw{margin:12px -14px 0;border-radius:0}.nl-lab{font-size:11px}.nl-lab b{font-size:11.5px}.nl-lg{font-size:11.5px;gap:4px 9px;padding:8px 12px;flex-wrap:nowrap}.nl-lg i{width:13px;height:9px}.nl-lg span{gap:4px;white-space:nowrap}.nl-lg .nl-src{white-space:normal}.nl-lg .nl-src{display:none}.nl-srcm{display:block;padding:0 12px 8px;margin-top:-2px;background:rgba(8,16,33,.9);font-size:11px;color:#8E9AB0}
- .nl-card{padding:16px}.nl-b{padding:22px 14px 6px}.nl-g3,.nl-et{grid-template-columns:1fr}.nl-b h2{font-size:21px}.nl-row{padding:9px 14px}}`;
+ .nl-card{padding:16px}.nl-b{padding:22px 14px 6px}.nl-g3,.nl-et{grid-template-columns:1fr}.nl-b h2{font-size:21px}.nl-row{padding:9px 14px}}
+.nl-go{display:flex;flex-direction:column;gap:10px}
+.nl-pos{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:58px;border:0;border-radius:14px;background:#FFD27A;color:#0A1630;font:700 17.5px Geist,system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(255,210,122,.22);padding:8px 16px;text-align:left}
+.nl-pos span{display:flex;flex-direction:column;line-height:1.15}.nl-pos small{font-weight:500;font-size:12.5px;opacity:.72;margin-top:2px}.nl-pos:disabled{opacity:.85;cursor:default}.nl-pos:hover{filter:brightness(1.04)}
+.nl-gm{margin:0;font-size:13.5px;line-height:1.4;color:#FFD27A}
+.nl-go .nl-q input{height:48px}.nl-go .nl-q svg{top:14px}
+.nl-pz{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px 2px;scroll-padding:14px}.nl-pz::-webkit-scrollbar{display:none}
+.nl-pz button{flex:none;display:inline-flex;align-items:baseline;gap:7px;height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font:600 14.5px Geist,system-ui,sans-serif;cursor:pointer;line-height:38px}
+.nl-pz button b{color:#FFD27A;font-weight:700;font-size:13.5px;font-variant-numeric:tabular-nums}.nl-pz button:hover{background:rgba(255,255,255,.16)}
+.nl-cnh{flex-wrap:wrap}.nl-cn .nl-chg{margin-left:auto;border:1px solid #C9D5E8;border-radius:999px;padding:5px 12px;font:600 13px Geist,system-ui,sans-serif;color:#13224A;background:#fff;cursor:pointer}
+.nl-alq{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:#F4F7FC;font-size:14px;line-height:1.45;color:#13224A}.nl-alq b{font-weight:650}
+.nl-alq+.nl-act{margin-top:10px}
+.nl-card .nl-act .nl-b1{flex:1.4;height:48px;font-size:15.5px}
+.nl-nt{margin:4px 0 10px;padding:10px 12px;border-radius:12px;background:#FFF7E6;border:1px solid #F3DDB0}.nl-nt p{margin:0;font-size:13.5px;line-height:1.4;color:#5B4A22}.nl-nt b{color:#13224A}
+.nl-nt div{display:flex;gap:8px;margin-top:8px}.nl-nt button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;border-radius:10px;border:1px solid #D8C9A5;background:#fff;color:#13224A;font:600 13.5px Geist,system-ui,sans-serif;cursor:pointer}
+.nl-nt .nl-pos2{background:#13224A;color:#fff;border-color:#13224A}.nl-gm2{margin:6px 0 0!important;color:#B23A1A!important}
+@media (min-width:901px){.nl-pz{flex-wrap:wrap;overflow:visible;margin:0;padding:0}.nl-pn{padding-top:56px}}
+@media (max-width:900px){.nl-t .nl-pn{margin-top:14px}}`;
   const css = () => { if (!document.getElementById('css-nl')) { const s = document.createElement('style'); s.id = 'css-nl'; s.textContent = CSS; document.head.appendChild(s); } };
 
   // ---------- données ----------
@@ -119,7 +136,7 @@
     const l1 = p >= 75 ? `Neige très probable à ${n} : ${p}${NB}% de chances pour ${blanc}.` : p >= 10 ? `${p}${NB}% de chances pour ${blanc} à ${n}.` : `Peu de chances pour ${blanc} à ${n} (${p}${NB}%).`;
     let l2 = `D’habitude : ${hab}.`;
     if (ev.phase === 'detail' && ok(x.d)) l2 = x.d >= 1 ? `La prévision détaillée du site annonce environ ${Math.round(x.d)}${NB}cm${ok(x.dh) ? `, dès ${heureF(ev, x.dh)}` : ''}. ${l2}` : `La prévision détaillée du site ne voit pas de neige qui tombe. ${l2}`;
-    else if (ok(x.e) && ev.ens) { const k_ = Math.round(x.e * ev.ens.n / 100); l2 = `${k_ ? k_ + ' scénarios sur ' + ev.ens.n + ' voient' : 'Aucun des ' + ev.ens.n + ' scénarios ne voit'} de la neige. ${l2}${ev.poids_ensemble < 1 ? ' La chance tient compte des deux.' : ''}`; }
+    else if (ok(x.e) && ev.ens) { const k_ = Math.round(x.e * ev.ens.n / 100); l2 = `${k_ ? k_ + (k_ > 1 ? ' scénarios sur ' : ' scénario sur ') + ev.ens.n + (k_ > 1 ? ' voient' : ' voit') : 'Aucun des ' + ev.ens.n + ' scénarios ne voit'} de la neige. ${l2}${ev.poids_ensemble < 1 ? ' La chance tient compte des deux.' : ''}`; }
     return [l1, l2, k];
   }
   const heureF = (ev, h) => { const d = new Date(Date.parse(ev.fenetre[0] + ':00+01:00') + h * 36e5 + 36e5); return `le ${d.getUTCDate() === 1 ? '1er' : d.getUTCDate()} vers ${d.getUTCHours()}${NB}h`; };   // heure de Paris
@@ -244,8 +261,8 @@
 
 
   // ---------- fiche d'une commune ----------
-  function Fiche({ J, ev, l, V, h, M, mode }) {
-    const [al, setAl] = useState(null), [msg, setMsg] = useState(''), [ko, setKo] = useState(false), [aide, setAide] = useState(null), [att, setAtt] = useState(false), [actM, setActM] = useState(false),
+  function Fiche({ J, ev, l, V, h, M, mode, chg, note, al0, sans, haut }) {
+    const [al, setAl] = useState(al0 || null), [msg, setMsg] = useState(''), [ko, setKo] = useState(false), [aide, setAide] = useState(null), [att, setAtt] = useState(false), [actM, setActM] = useState(false),
       [cn, setCn] = useState(() => E.alrCanal0 ? E.alrCanal0() : 'push'), [mel, setMel] = useState(() => { const m = E.alrEmail && E.alrEmail(); return m && m.a || ''; });
     if (!l || !V) return null;
     const i = l.i, g = k => { const a = V[ev.cle + k]; return a ? a[i] : null; }, nn = v => v === 255 || v == null ? null : v;
@@ -255,18 +272,7 @@
     const ans = hh ? hexAns(hh.ans[l.r], J.ans) : [], recents = ans.slice(-3).reverse();
     const conf = CONF[ev.confiance] || CONF.statistique, hier = serie.length >= 2 ? serie[serie.length - 2][1] : null;
     const pv = ev.phase === 'clim' || mode === 'habitude' ? x.c : x.p;
-    const cmTxt = x.cm[1] != null ? (x.cm[0] !== x.cm[2] ? `${x.cm[0]} à ${x.cm[2]}${NB}cm` : `${x.cm[1]}${NB}cm`) : '—';
-    return html`<div class="nl-card" aria-live="polite">
-      <div class="nl-cn"><h2>${l.n}</h2><small>${lieuNom(l)}${ok(l.z) ? ` · ${l.z}${NB}m` : ''}</small></div>
-      <div class="nl-gz"><${Jauge} p=${pv} sur=${ev.phase === 'clim' || mode === 'habitude' ? 'd’habitude' : 'de chances'}/><div><p class="nl-ph">${l1}</p><p class="nl-ph2">${l2}</p></div></div>
-      <span class="nl-pill" style=${`color:${conf[1]}`}><i/>${ev.phase === 'clim' ? 'Statistique, pas une prévision' : `${conf[0]} · prévision à ${Math.max(0, Math.round(ev.avance_j))}${NB}jours`}</span>
-      ${ev.phase !== 'clim' ? html`<dl class="nl-dl"><div><dt>Neige au sol le ${jr(ev.matin)} au matin</dt><dd>${ok(x.s) ? x.s + NB + '%' : '—'}</dd></div><div><dt>Neige qui tombe (${jr(ev.fenetre[0])} soir et ${jr(ev.matin)})</dt><dd>${ok(x.f) ? x.f + NB + '%' : '—'}</dd></div>
-          <div><dt>Si elle tombe</dt><dd>${cmTxt}</dd></div><div><dt>D’habitude</dt><dd>${ok(x.c) ? x.c + NB + '%' : '—'}</dd></div></dl>`
-        : html`<dl class="nl-dl"><div><dt>Hivers avec neige</dt><dd>${ok(x.c) ? Math.round(x.c * 30 / 100) + ' sur 30' : '—'}</dd></div><div><dt>Les derniers</dt><dd>${recents.length ? recents.join(', ') : 'aucun depuis ' + J.ans[0]}</dd></div></dl>`}
-      ${ev.phase !== 'clim' && serie.length > 1 && html`<div class="nl-ev"><div class="nl-evt"><span>Jour après jour</span><b>${ok(hier) ? `Hier ${hier}${NB}%, aujourd’hui ${serie[serie.length - 1][1]}${NB}%` : ''}</b></div>
-        <div class="nl-bars">${(() => { const S8 = serie.slice(-8), mx = Math.max(20, ...S8.map(z => z[1])); return S8.map(([d, p]) => html`<div><em>${p}</em><i style=${`height:${Math.max(3, p / mx * 42)}px`}/><span>${dC(d)}</span></div>`); })()}</div></div>`}
-      ${ev.phase !== 'clim' && recents.length > 0 && html`<p class="nl-ph2" style="margin-top:10px">Derniers ${ev.cle === 'noel' ? 'Noëls blancs' : 'Nouvel An blancs'} ici : ${recents.join(', ')}.</p>`}
-      <div class="nl-act"><button type="button" class="nl-btn nl-b1" onClick=${() => setAl(al ? null : 1)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16.5V11a5 5 0 0 1 10 0v5.5l1.3 1H5.7zM10.6 19.6h2.8"/></svg>M’alerter</button>
+    const alerte = sans ? null : html`${!al && html`<p class="nl-alq">Ça peut changer d’ici ${ev.nom} : <b>on te prévient si la neige devient probable à ${l.n}</b>.</p>`}<div class="nl-act"><button type="button" class="nl-btn nl-b1" onClick=${() => setAl(al ? null : 1)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16.5V11a5 5 0 0 1 10 0v5.5l1.3 1H5.7zM10.6 19.6h2.8"/></svg>M’alerter</button>
         <button type="button" class="nl-btn" onClick=${() => partage(J, ev, l, x, M, mode).catch(() => {})}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M6 11H5v10h14V11h-1"/></svg>Partager</button></div>
       ${al && html`<div class="nl-al"><p><b>Préviens-moi si la neige devient probable à ${l.n}</b> pour Noël et le Nouvel An. ${cn === 'email' ? 'Un email' : 'Une notification'} quand la chance franchit le seuil, puis la veille si elle se confirme. Rien d’autre.</p>
         <div class="nl-cn" role="group" aria-label="Recevoir par"><span>Par</span>${[['push', 'Notification'], ['email', 'Email']].map(([k, t]) => html`<button type="button" aria-pressed=${cn === k} onClick=${() => { setCn(k); setMsg(''); setAide(null); }}>${t}</button>`)}</div>
@@ -276,19 +282,42 @@
           if (!f) return setMsg('Les alertes Noël ouvrent très bientôt.'); setKo(false); setAide(null); setAtt(true); setMsg(cn === 'email' ? 'Envoi…' : 'Activation…');
           (cn === 'email' ? f(lv, al, mel) : f(lv, al)).then(r => { setMsg(r || 'C’est noté : tu seras prévenu.'); if (cn === 'email') setActM(true); }).catch(e => { setKo(true); setAide(e && e.aide || null); const m = e && e.message || ''; setMsg(/[àâçéèêëîïôûùü’«]/.test(m) ? m : 'L’activation n’a pas marché sur ce navigateur. Réessaie dans un instant, ou choisis l’alerte par email.'); }).finally(() => setAtt(false)); }}>${att ? '…' : 'Activer'}</button></div>
         ${actM && cn === 'email' ? html`<div class="nl-on" role="status"><span><b>Alerte par email activée.</b> ${msg}</span><button type="button" onClick=${() => { setActM(false); setMsg('Alerte arrêtée.'); E.arretNoelEmail && E.arretNoelEmail(); }}>Arrêter</button></div>`
-          : msg && html`<div role="status"><p class=${'nl-msg' + (ko ? ' ko' : '')}>${msg}</p>${aide && html`<ol class="nl-aide">${aide.map(x => html`<li>${x}</li>`)}</ol><button type="button" class="nl-vers" onClick=${() => { setCn('email'); setMsg(''); setAide(null); setKo(false); }}>Ou reçois l’alerte par email</button>`}</div>`}</div>`}</div>`;
+          : msg && html`<div role="status"><p class=${'nl-msg' + (ko ? ' ko' : '')}>${msg}</p>${aide && html`<ol class="nl-aide">${aide.map(x => html`<li>${x}</li>`)}</ol><button type="button" class="nl-vers" onClick=${() => { setCn('email'); setMsg(''); setAide(null); setKo(false); }}>Ou reçois l’alerte par email</button>`}</div>`}</div>`}`;
+    const cmTxt = x.cm[1] != null ? (x.cm[0] !== x.cm[2] ? `${x.cm[0]} à ${x.cm[2]}${NB}cm` : `${x.cm[1]}${NB}cm`) : '—';
+    return html`<div class="nl-card" aria-live="polite">
+      <div class="nl-cn nl-cnh"><h2>${l.n}</h2><small>${lieuNom(l)}${ok(l.z) ? ` · ${l.z}${NB}m` : ''}</small>${chg && html`<button type="button" class="nl-chg" onClick=${chg}>Changer</button>`}</div>
+      <div class="nl-gz"><${Jauge} p=${pv} sur=${ev.phase === 'clim' || mode === 'habitude' ? 'd’habitude' : 'de chances'}/><div><p class="nl-ph">${l1}</p><p class="nl-ph2">${l2}</p></div></div>${note}
+      <span class="nl-pill" style=${`color:${conf[1]}`}><i/>${ev.phase === 'clim' ? 'Statistique, pas une prévision' : `${conf[0]} · prévision à ${Math.max(0, Math.round(ev.avance_j))}${NB}jours`}</span>${haut !== false && alerte}
+      ${ev.phase !== 'clim' ? html`<dl class="nl-dl"><div><dt>Neige au sol le ${jr(ev.matin)} au matin</dt><dd>${ok(x.s) ? x.s + NB + '%' : '—'}</dd></div><div><dt>Neige qui tombe (${jr(ev.fenetre[0])} soir et ${jr(ev.matin)})</dt><dd>${ok(x.f) ? x.f + NB + '%' : '—'}</dd></div>
+          <div><dt>Si elle tombe</dt><dd>${cmTxt}</dd></div><div><dt>D’habitude</dt><dd>${ok(x.c) ? x.c + NB + '%' : '—'}</dd></div></dl>`
+        : html`<dl class="nl-dl"><div><dt>Hivers avec neige</dt><dd>${ok(x.c) ? Math.round(x.c * 30 / 100) + ' sur 30' : '—'}</dd></div><div><dt>Les derniers</dt><dd>${recents.length ? recents.join(', ') : 'aucun depuis ' + J.ans[0]}</dd></div></dl>`}
+      ${ev.phase !== 'clim' && serie.length > 1 && html`<div class="nl-ev"><div class="nl-evt"><span>Jour après jour</span><b>${ok(hier) ? `Hier ${hier}${NB}%, aujourd’hui ${serie[serie.length - 1][1]}${NB}%` : ''}</b></div>
+        <div class="nl-bars">${(() => { const S8 = serie.slice(-8), mx = Math.max(20, ...S8.map(z => z[1])); return S8.map(([d, p]) => html`<div><em>${p}</em><i style=${`height:${Math.max(3, p / mx * 42)}px`}/><span>${dC(d)}</span></div>`); })()}</div></div>`}
+      ${ev.phase !== 'clim' && recents.length > 0 && html`<p class="nl-ph2" style="margin-top:10px">Derniers ${ev.cle === 'noel' ? 'Noëls blancs' : 'Nouvel An blancs'} ici : ${recents.join(', ')}.</p>`}${haut === false && alerte}
+</div>`;
   }
 
   // ---------- listes ----------
   const Ligne = ({ x, mode, ev, onClick }) => { const v = ev.phase === 'clim' || mode === 'habitude' ? x.c : x.p, c = cl(v), d = ok(x.hier) && ev.phase !== 'clim' && mode !== 'habitude' ? x.p - x.hier : null;
     return html`<button type="button" class="nl-row" onClick=${onClick}><span>${x.n}<small>${x.pays ? PAYS[x.pays] : x.st ? x.z + NB + 'm' : x.dep}</small></span><span class="nl-bar"><i style=${`width:${Math.max(2, v)}%;background:${c[3]}`}/></span><b>${v}${NB}%${d ? html`<small style=${`color:${d > 0 ? '#2F66B8' : '#8A94A8'}`}>${d > 0 ? '▲' : '▼'}${NB}${Math.abs(d)}</small>` : ''}</b></button>`; };
 
+
+  // grandes villes en puces : celles du pays du téléphone d'abord (fuseau horaire et langue : aucune demande, aucun service extérieur)
+  const PUCES = { FR: ['Paris', 'Lyon', 'Marseille', 'Lille', 'Toulouse', 'Bordeaux', 'Nantes', 'Strasbourg', 'Grenoble', 'Nice', 'Rennes', 'Montpellier', 'Clermont-Ferrand', 'Dijon'],
+    BE: ['Bruxelles:BE', 'Liège:BE', 'Namur:BE', 'Charleroi:BE', 'Mons:BE', 'Arlon:BE', 'Anvers:BE', 'Gand:BE', 'Lille', 'Paris'],
+    CH: ['Genève:CH', 'Lausanne:CH', 'Fribourg:CH', 'Neuchâtel:CH', 'Sion:CH', 'Berne:CH', 'Bâle:CH', 'Zurich:CH', 'Lyon', 'Annecy'],
+    LU: ['Luxembourg:LU', 'Esch-sur-Alzette:LU', 'Ettelbruck:LU', 'Arlon:BE', 'Metz', 'Nancy', 'Strasbourg', 'Paris'] };
+  const paysTel = () => { let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {} const lg = (navigator.languages || [navigator.language || '']).join(' ');
+    return tz === 'Europe/Brussels' || /-BE\b/.test(lg) ? 'BE' : tz === 'Europe/Zurich' || /-CH\b/.test(lg) ? 'CH' : tz === 'Europe/Luxembourg' || /-LU\b/.test(lg) ? 'LU' : 'FR'; };
+  const puces = L => !L ? [] : PUCES[paysTel()].map(s => { const [n, p] = s.split(':'), k = norm(n), c = L.filter(l => l.k === k && (p ? l.pays === p : !l.pays && !l.st)).sort((a, b) => b.pop - a.pop); return c[0]; }).filter(Boolean);
+  const PIN = s => html`<svg aria-hidden="true" width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-5.8 6.5-11.2a6.5 6.5 0 0 0-13 0C5.5 15.2 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></svg>`;
+
   // ---------- la page ----------
   return function Noel() {
     css(); const mob = useMob();
     const [J, setJ] = useState(null), [err, setErr] = useState(false), [ek, setEk] = useState(null), [mode, setMode] = useState('annee'), [V, setV] = useState(null), [L, setL] = useState(null), [lieu, setLieu] = useState(null), [q, setQ] = useState(''), [h, setH] = useState(null), [now, setNow] = useState(Date.now());
     // après un choix fait par la personne (pas au chargement) : clavier fermé, et la fiche amenée à l'écran (sur ordinateur seulement si elle n'est pas déjà visible)
-    const [saut, setSaut] = useState(0);
+    const [saut, setSaut] = useState(0), [gst, setGst] = useState(''), posAtt = useRef(null), [auto, setAuto] = useState(null), qRef = useRef(null);
     useEffect(() => { if (!saut) return; const a = document.activeElement; if (a && a.blur && a.tagName === 'INPUT') a.blur();
       let n = 0; const go = () => { const c = document.querySelector('.nl-pn .nl-card'); if (!c) { if (n++ < 20) requestAnimationFrame(go); return; }
         const hd = document.querySelector('header.top'), cs = hd && getComputedStyle(hd), haut = hd && (cs.position === 'fixed' || cs.position === 'sticky') ? hd.getBoundingClientRect().bottom : 0;
@@ -306,35 +335,45 @@
     useEffect(() => { if (!L || lieu) return; const qs = new URLSearchParams(location.search).get('c'), v = E.ville();
       const t = qs ? L.find(l => l.id === qs || l.st === qs || norm(l.n).replace(/ /g, '-') === qs) : v ? (L.find(l => 'c' + l.id === v.id || l.id === v.id) || L.find(l => l.k === norm(v.nom))) : null; if (t) setLieu(t); }, [L]);
     useEffect(() => { setH(null); if (lieu) hist(lieu.g).then(setH); }, [lieu && lieu.g]);
+    useEffect(() => { if (L && posAtt.current && J) { const [la, lo] = posAtt.current; posAtt.current = null; const b = proche(L, la, lo); if (b) choisit(b, 'position'); } }, [L, J]);
     if (err) return html`<main class="pg"><h1>Neige à Noël</h1><p>Les données ne sont pas disponibles pour l’instant. Reviens dans un moment.</p></main>`;
     if (!J) return html`<main class="nl"><section class="nl-h"><div class="nl-in"><p class="nl-vide">Chargement…</p></div></section></main>`;
     const evs = Object.values(J.evenements), k = ek || (evs.find(e => e.avance_j > -1) || evs[0]).cle, ev = J.evenements[k], M = J.carte;
     const md = ev.phase === 'clim' ? 'habitude' : mode;
     const sug = q.length >= 2 && L ? (() => { const s = norm(q); return L.filter(l => l.k.startsWith(s)).sort((a, b) => (b.pop - a.pop) || (a.n.length - b.n.length)).slice(0, 7); })() : [];
-    const choisit = l => { setLieu(l); setQ(''); setSaut(k => k + 1);   // choix de la personne : défilement vers la fiche
+    const choisit = (l, src = 'recherche') => { setLieu(l); setAuto(null); setQ(''); setSaut(k => k + 1);   // choix de la personne : défilement vers la fiche
       // mesure (Google, pixel Meta) : la commune et ses chances affichées (en %, arrondies)
-      try { const a = V && V[ev.cle + (md === 'habitude' ? '_c' : '')], p = a ? a[l.i] : null; E.mesure && E.mesure('noel_commune', { commune: l.n, chances: ok(p) ? Math.round(p) : undefined, evenement: ev.cle }); } catch (e) {} };
-    const geo = () => navigator.geolocation && navigator.geolocation.getCurrentPosition(p => { if (!L) return; let b = null, d0 = 1e9; for (const l of L) { const d = (l.la - p.coords.latitude) ** 2 + (l.lo - p.coords.longitude) ** 2; if (d < d0) { d0 = d; b = l; } } if (b) choisit(b); }, () => {});
+      try { const a = V && V[ev.cle + (md === 'habitude' ? '_c' : '')], p = a ? a[l.i] : null; E.mesure && E.mesure('noel_commune', { commune: l.n, chances: ok(p) ? Math.round(p) : undefined, evenement: ev.cle, source: src }); } catch (e) {} };
+    const proche = (L_, la, lo) => { let b = null, d0 = 1e9; for (const l of L_) { const d = (l.la - la) ** 2 + ((l.lo - lo) * Math.cos(la * Math.PI / 180)) ** 2; if (d < d0) { d0 = d; b = l; } } return b; };
+    const geo = () => { if (!navigator.geolocation) return setGst('Ton navigateur ne donne pas la position : tape ta commune ou touche une ville.'); setGst('…');
+      navigator.geolocation.getCurrentPosition(p => { setGst(''); if (L) { const b = proche(L, p.coords.latitude, p.coords.longitude); if (b) choisit(b, 'position'); } else posAtt.current = [p.coords.latitude, p.coords.longitude]; },
+        e => setGst(e && e.code === 1 ? 'Position refusée : tape ta commune ou touche une ville.' : 'Position introuvable pour l’instant : tape ta commune ou touche une ville.'), { timeout: 12000, maximumAge: 6e5 }); };
+    const chg = () => { setLieu(null); setAuto(null); setTimeout(() => { const i = document.querySelector('.nl-q input'); if (i) i.focus(); }, 50); };
     const rb = rebours(ev.matin, now);
     const titre = ev.cle === 'noel' ? 'Y aura-t-il de la neige à Noël ?' : 'De la neige pour le Nouvel An ?';
-    const ttop = (t, L_, ev_, vide) => html`<div class="nl-ls"><h3>${t}</h3>${vide && md !== 'habitude' && ev_.phase !== 'clim' && !L_.some(x => x.p >= 5) ? html`<p class="nl-ph2" style="margin:4px 16px 12px">Aucune ne dépasse 5${NB}% pour l’instant.</p>` : L_.map(x => html`<${Ligne} x=${x} ev=${ev_} mode=${md} onClick=${() => { const l = L && L[x.i]; if (l) choisit(l); }}/>`)}</div>`;
+    const ttop = (t, L_, ev_, vide) => html`<div class="nl-ls"><h3>${t}</h3>${vide && md !== 'habitude' && ev_.phase !== 'clim' && !L_.some(x => x.p >= 5) ? html`<p class="nl-ph2" style="margin:4px 16px 12px">Aucune ne dépasse 5${NB}% pour l’instant.</p>` : L_.map(x => html`<${Ligne} x=${x} ev=${ev_} mode=${md} onClick=${() => { const l = L && L[x.i]; if (l) choisit(l, 'liste'); }}/>`)}</div>`;
     const tri = (A, f) => md === 'habitude' ? [...A].sort((a, b) => b.c - a.c) : A;
     const etape = ev.phase === 'clim' ? 0 : ev.phase === 'ensemble' ? 1 : 2;
     const recherche = html`<div class="nl-q"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#AEBBD0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-        <input type="search" placeholder="Ta commune ou ta station" aria-label="Chercher ma commune" value=${q} onInput=${e => setQ(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter' && sug[0]) choisit(sug[0]); }}/>
-        ${sug.length > 0 && html`<ul class="nl-sug">${sug.map(l => html`<li><button type="button" onClick=${() => choisit(l)}><span>${l.n}</span><small>${lieuNom(l)}</small></button></li>`)}</ul>`}</div>`;
-    const fiche = html`${!lieu && html`<button type="button" class="nl-geo" onClick=${geo}>Utiliser ma position</button>`}
-      ${lieu ? html`<${Fiche} J=${J} ev=${ev} l=${lieu} V=${V} h=${h} M=${M} mode=${md}/>` : html`<div class="nl-card"><p class="nl-ph">Cherche ta commune pour voir tes chances, jour après jour.</p><p class="nl-ph2">${ev.phase === 'clim' ? 'D’habitude' : 'Aujourd’hui'}, ${ev.part_communes.p25}${NB}% des communes françaises ont au moins 25${NB}% de chances. Ou touche la carte.</p></div>`}`;
-    const panneau = html`<div class="nl-pn">${recherche}${fiche}</div>`;
+        <input type="search" placeholder="Ou tape ta commune, ta station" aria-label="Chercher ma commune" value=${q} onInput=${e => setQ(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter' && sug[0]) choisit(sug[0]); }}/>
+        ${sug.length > 0 && html`<ul class="nl-sug">${sug.map(l => html`<li><button type="button" onClick=${() => choisit(l, 'recherche')}><span>${l.n}</span><small>${lieuNom(l)}</small></button></li>`)}</ul>`}</div>`;
+    const vkL = l => { const a = V && V[ev.cle + (md === 'habitude' || ev.phase === 'clim' ? '_c' : '')]; return a ? a[l.i] : null; }, PZ = puces(L);
+    const choix = html`<div class="nl-go">
+        <button type="button" class="nl-pos" onClick=${geo} disabled=${gst === '…'}>${PIN(22)}<span>${gst === '…' ? 'Je cherche ta position…' : 'Voir mes chances ici'}<small>avec la position de ton ${mob ? 'téléphone' : 'ordinateur'}</small></span></button>
+        ${gst && gst !== '…' && html`<p class="nl-gm" role="status">${gst}</p>`}
+        ${recherche}
+        ${PZ.length > 0 && !mob && html`<div class="nl-pz" role="group" aria-label="Grandes villes">${PZ.map(l => { const v = vkL(l); return html`<button type="button" onClick=${() => choisit(l, 'puce')}>${l.n}${ok(v) && html`<b>${v}${NB}%</b>`}</button>`; })}</div>`}</div>`;
+    const fiche = lieu ? html`<${Fiche} J=${J} ev=${ev} l=${lieu} V=${V} h=${h} M=${M} mode=${md} chg=${chg} note=${null}/>` : choix;
+    const panneau = html`<div class="nl-pn">${fiche}</div>`;
     return html`<main class="nl">
       <section class="nl-h"><div class="nl-fl"/><div class="nl-in">
         <div class="nl-t"><div class="nl-tabs" role="group" aria-label="Quelle fête">${evs.map(e => html`<button type="button" aria-pressed=${e.cle === k} onClick=${() => setEk(e.cle)}>${e.nom}<small>${e.jour_fr.replace(/^\w+ /, '')}</small></button>`)}</div>
           <h1>${titre}</h1>
           ${ev.resume && html`<p class="nl-res">${md === 'habitude' && ev.resume_clim ? ev.resume_clim : ev.resume}</p>`}
           <div class="nl-cd">${rb ? html`<span>${ev.nom} dans <b>${rb}</b></span>` : html`<span>C’est ${ev.nom.toLowerCase() === 'noël' ? 'Noël' : 'le Nouvel An'} !</span>`}<span>· mis à jour chaque jour</span></div>
-          ${mob && recherche}
-          <${Carte} J=${J} ev=${ev} M=${M} mode=${md} setMode=${setMode} lieu=${lieu} choisit=${choisit} L=${L} V=${V} mob=${mob}/>
-          ${mob && html`<div class="nl-pn">${fiche}</div>`}</div>
+          ${mob && html`<div class="nl-pn">${fiche}</div>`}
+          <${Carte} J=${J} ev=${ev} M=${M} mode=${md} setMode=${setMode} lieu=${lieu} choisit=${l => choisit(l, 'carte')} L=${L} V=${V} mob=${mob}/>
+          </div>
         ${!mob && panneau}</div></section>
       <section class="nl-b"><h2>${md === 'habitude' ? `Où ${ev.cle === 'noel' ? 'Noël est le plus souvent blanc' : 'il neige le plus souvent au Nouvel An'}` : 'Les mieux placés cette année'}</h2>
         <p class="nl-sub">${md === 'habitude' ? `Part des hivers ${ev.ans_clim.join('-')} avec de la neige.` : `Chances de neige au sol le matin ou de neige qui tombe, ${ev.jour_fr}. Flèche : changement depuis hier.`}</p>
