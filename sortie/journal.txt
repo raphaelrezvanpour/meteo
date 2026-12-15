@@ -1,0 +1,11 @@
+mesures : fichiers lus depuis 20261213 ; 13439 valeurs
+versions archivées des prévisions : 75
+modèles bruts ajoutés 2026-12-10 collecte 2026-12-10T17:59Z
+modèles bruts ajoutés 2026-12-11 collecte 2026-12-11T16:23Z
+modèles bruts ajoutés 2026-12-12 collecte 2026-12-12T16:15Z
+modèles bruts ajoutés 2026-12-13 collecte 2026-12-13T16:21Z
+modèles bruts ajoutés 2026-12-14 collecte 2026-12-14T17:47Z
+modèles bruts ajoutés 2026-12-15 collecte 2026-12-15T16:04Z
+concurrents : 1 fichiers, 112 relevés
+verif.json écrit
+calcul 10 s
