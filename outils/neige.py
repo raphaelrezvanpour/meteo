@@ -627,7 +627,9 @@ def main():
             # neige fraîche prévue, cumulée jusqu'à J+1 … J+7 (couche « Neige à venir » de la page Montagne et ski) : carte_fr.avenir ;
             # facultative : si elle échoue, la page garde l'ancienne couche (épaisseur au sol et chiffres des stations)
             try:
-                NF = NM.neige_fraiche(SORTIE, CACHE, log)
+                NM._LIMITE[0] = time.time() + float(os.environ.get('NEIGE_FRAICHE_MAX_S', 300))   # au plus 5 min de téléchargements, puis on publie avec ce qu'on a
+                try: NF = NM.neige_fraiche(SORTIE, CACHE, log)
+                finally: NM._LIMITE[0] = None
                 if NF:
                     FICH += NF.pop('fichiers')
                     if JOUR['carte_fr'] is None: JOUR['carte_fr'] = dict(src=[], box=NF['box'], taille_vue=NF['taille_vue'])
