@@ -14,16 +14,14 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy pillow
-      - name: essai
+      - name: essai (part de la vraie branche verification, sans la modifier)
         shell: bash
         run: |
-          set -x
           R="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
-          mkdir -p V don
-          ( git fetch -q --depth 1 origin donnees-essai && git archive FETCH_HEAD previsions.json c | tar -x -C don && python outils/verif.py capture --donnees don --sortie V ) 2>&1 | tee journal.txt
-          T0=$(date +%s); git clone -q --bare --filter=blob:none --single-branch -b historique "$R" hist.git; echo "clone historique $(( $(date +%s) - T0 )) s" | tee -a journal.txt
-          C=""; if git -C hist.git fetch -q --filter=blob:none origin +releves-concurrents:refs/heads/releves-concurrents 2>/dev/null; then C=releves-concurrents; fi
-          T0=$(date +%s); python outils/verif.py calcul --hist hist.git --ref historique --conc "$C" --sortie V 2>&1 | tee -a journal.txt; echo "calcul $(( $(date +%s) - T0 )) s" | tee -a journal.txt
+          git clone -q --depth 1 -b verification "$R" V && rm -rf V/.git
+          git clone -q --bare --filter=blob:none --single-branch -b historique "$R" hist.git
+          C=""; if git -C hist.git fetch -q --filter=blob:none origin +releves-concurrents:refs/heads/releves-concurrents; then C=releves-concurrents; fi
+          T0=$(date +%s); python outils/verif.py calcul --hist hist.git --ref historique --conc "$C" --sortie V 2>&1 | tee journal.txt; echo "calcul $(( $(date +%s) - T0 )) s" | tee -a journal.txt
       - if: always()
         run: |
           mkdir -p sortie && cp -r V/. sortie/ 2>/dev/null; cp journal.txt sortie/ 2>/dev/null || true

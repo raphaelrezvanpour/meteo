@@ -12,6 +12,10 @@ J-1, J-2, J-3, J-5 et J-7, comparée à ce qui a été mesuré le jour D. Sortie
 V est le contenu de la branche « verification » (sa propre mémoire : l'historique git de la branche historique est remis à une seule version
 chaque dimanche, et ses mesures sont réduites ; ce que la vérification a déjà lu est donc gardé ici).
 
+Sources : Embellie (notre mélange, ce que le site affiche), chaque modèle brut archivé (AROME, ARPEGE, ICON, IFS, GFS : même collecte, même point,
+même logique d'affichage ci-dessous, pour répondre à « notre mélange fait-il mieux que chaque modèle seul ? ») et Météociel (branche
+releves-concurrents). Duels : pour chaque modèle, part des cas où Embellie est plus proche de la mesure (égalités pour moitié), mêmes cas.
+
 Prévision d'Embellie (même logique que site/app.js, jourS) :
  - mini / maxi = plus basse / plus haute des températures arrondies affichées pour la journée de minuit à minuit (heure de Paris) :
    heure par heure (AROME) quand la journée est couverte (au moins 18 heures, en pratique J-1), sinon les pas de 3 ou 6 h du mélange de modèles ;
@@ -46,7 +50,11 @@ import numpy as np
 PARIS, UTC = ZoneInfo('Europe/Paris'), dt.timezone.utc
 ECH = (1, 2, 3, 5, 7)
 EMB = 'Embellie'
-SOURCES = (EMB, 'Météociel', 'Météo-France', 'La Chaîne Météo')
+BRUTS_NOMS = ('AROME brut', 'ARPEGE brut', 'ICON brut', 'Européen IFS brut', 'GFS brut (≈ Météociel)')
+SITES = ('Météociel',)   # Météo-France et La Chaîne Météo ne sont pas relevés (conditions d'utilisation)
+SOURCES = (EMB, *BRUTS_NOMS, *SITES)
+GROUPE = {EMB: 'Embellie', **{b: 'Modèles bruts' for b in BRUTS_NOMS}, **{x: 'Autres sites' for x in SITES}}
+CONV = {'Météociel': 'journee'}   # Météociel : mini / maxi = extrêmes des pas affichés de la journée (relevé de outils/releves_concurrents.py)
 DEBUT = dt.date(2026, 12, 10)          # premières archives de prévisions
 ICI = os.path.dirname(os.path.abspath(__file__)); RACINE = os.path.dirname(ICI)
 log = lambda *a: print(*a, flush=True)
@@ -131,6 +139,8 @@ def lit_commune(dos, P, insee, communes):
 def capture(a):
     P = json.load(open(os.path.join(a.donnees, 'previsions.json'), encoding='utf-8')); communes = json.load(open(a.communes, encoding='utf-8'))
     vue = dt.datetime.now(UTC).replace(microsecond=0); run = heure(P['run']); J = P.get('jours')
+    if not (16 <= vue.hour <= 18) and not a.force:   # la prévision « de 18 h » seulement (un lancement à la main à une autre heure ne l'écrase pas)
+        log('capture : seulement entre 16 h et 19 h UTC (--force pour passer outre)'); return
     E = jour_paris(vue); out = dict(emis=E.isoformat(), origine='affiché', vue=vue.strftime('%Y-%m-%dT%H:%MZ'), run=P['run'], collecte=P.get('collecte'), st={}, point={})
     for s in stations():
         try:
@@ -143,6 +153,11 @@ def capture(a):
         except Exception as e: log('capture', s['nom'], 'impossible :', repr(e)[:200])
     os.makedirs(os.path.join(a.sortie, 'prev'), exist_ok=True); f = os.path.join(a.sortie, 'prev', E.isoformat() + '.json')
     json.dump(out, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); log('capture :', f, len(out['st']), 'stations ; run', P['run'], 'collecte', P.get('collecte'))
+    if a.hist and os.path.exists(a.hist):   # modèles bruts de la même collecte, tant que l'historique git la garde (remis à zéro le dimanche)
+        try:
+            H = Depot(a.hist, a.ref); vers = H.versions(); idx = index_collectes(a.sortie, vers)
+            ajoute_bruts(f, H, vers, stations(), json.load(open(os.path.join(RACINE, 'villes.json'), encoding='utf-8')), idx)
+        except Exception as e: log('modèles bruts non ajoutés à la capture :', repr(e)[:200])
 
 # ---------------------------------------------------------------- lecture de la branche historique (git)
 class Depot:
@@ -195,16 +210,29 @@ def mesure_jour(M, s, d):
 def proche(la, lo, V, km=20):
     d = [(math.hypot((v['la'] - la) * 111.2, (v['lo'] - lo) * 111.2 * math.cos(math.radians(la))), i) for i, v in enumerate(V)]
     d, i = min(d); return (i, d) if d <= km else (None, d)
-def reconstitue(D, E, vers, S, villes):
-    """Prévision émise le jour E d'après la collecte archivée la plus proche de 17 h UTC (sinon le fichier du run de 12 h UTC, heure supposée)."""
-    cible = dt.datetime(E.year, E.month, E.day, 17, tzinfo=UTC); ch = None
+# Modèles bruts archivés (prev/*.npz), chacun ramené à l'altitude d'AROME par la collecte : (nom, heures t, heures pluie, heures rafale (villes),
+# jours t, jours pluie (villes)) ; préfixe st_ / j_st_ : aux stations archivées. Pas de série horaire pour IFS et GFS (seulement les pas des jours).
+BRUTS = (('AROME brut', 'aro', True, False), ('ARPEGE brut', 'arp', True, True), ('ICON brut', 'icon', True, True),
+         ('Européen IFS brut', 'ifs', False, True), ('GFS brut (≈ Météociel)', 'gfs', False, True))
+def choisit(D, E, vers, cible=None, idx=None):
+    """Version archivée de la collecte la plus proche de « cible » (par défaut 17 h UTC le jour E) : (heure, commit, fichier, heure supposée ?).
+    Avec l'historique git : chaque version de chaque fichier. Sans (remis à zéro le dimanche) : le fichier actuel du jour (sa dernière version),
+    daté par l'index des heures de collecte gardé dans la branche verification (collectes.json), sinon le run de 12 h UTC daté « run + 4 h »."""
+    cible = cible or dt.datetime(E.year, E.month, E.day, 17, tzinfo=UTC)
     C = [(abs((t - cible).total_seconds()), t, h, f) for t, h, f in vers if abs((t - cible).total_seconds()) <= 6 * 3600]
-    if C: _, t, h, f = min(C); ch = (t, h, f, False)
-    else:
-        F = set(D.ls('prev'))
-        for hh in ('12', '09', '15', '06'):
-            f = f'{E:%Y%m%d}{hh}.npz'
-            if f in F: ch = (dt.datetime(E.year, E.month, E.day, int(hh) + 4, tzinfo=UTC), None, 'prev/' + f, True); break
+    if C: _, t, h, f = min(C); return t, h, f, False
+    F = set(D.ls('prev')); idx = idx or {}
+    C = [(abs((max(idx[f'prev/{x}']) - cible).total_seconds()), max(idx[f'prev/{x}']), x) for x in F
+         if re.fullmatch(rf'{E:%Y%m%d}\d\d\.npz', x) and idx.get(f'prev/{x}') and abs((max(idx[f'prev/{x}']) - cible).total_seconds()) <= 6 * 3600]
+    if C: _, t, x = min(C); return t, None, 'prev/' + x, False
+    for hh in ('12', '09', '15', '06'):
+        x = f'{E:%Y%m%d}{hh}.npz'
+        if x in F: return dt.datetime(E.year, E.month, E.day, int(hh) + 4, tzinfo=UTC), None, 'prev/' + x, True
+    return None
+def reconstitue(D, E, vers, S, villes, cible=None, idx=None):
+    """Prévisions émises le jour E d'après une collecte archivée (voir choisit) : celle d'Embellie (le mélange, « st ») et celle de chaque
+    modèle brut (« bruts »), mêmes points, même logique d'affichage (jours_site)."""
+    ch = choisit(D, E, vers, cible, idx)
     if not ch: return None
     t, h, f, sup = ch; A = np.load(io.BytesIO(D.lit(f, h)))
     run = heure(str(A['run'])); fi = None
@@ -213,28 +241,48 @@ def reconstitue(D, E, vers, S, villes):
         if F: fi = np.load(io.BytesIO(D.lit('prev/' + F[-1])))
     except Exception as e: log('fiabilité illisible', repr(e)[:100])
     ids = [str(x) for x in A['st_id']] if 'st_id' in A.files else []
-    def col(k, j): return None if k not in A.files else [float(x) for x in np.asarray(A[k], 'f8')[:, j]]
+    def col(k, j):
+        if j is None or k not in A.files: return None
+        v = np.asarray(A[k], 'f8')[:, j]; return None if not np.isfinite(v).any() else [float(x) for x in v]
     jrun = heure(str(A['j_run'])) if 'j_run' in A.files else None; pas = [int(x) for x in A['j_pas']] if 'j_pas' in A.files else None
-    heures = int(A['mix_t'].shape[0]); out = dict(emis=E.isoformat(), origine='reconstitué', run=str(A['run']), collecte=t.strftime('%Y-%m-%dT%H:%MZ'),
-                                                 heure_supposee=sup, fichier=f, st={}, point={})
+    heures = int(A['mix_t'].shape[0])
+    out = dict(emis=E.isoformat(), origine='reconstitué', run=str(A['run']), collecte=t.strftime('%Y-%m-%dT%H:%MZ'), heure_supposee=sup, fichier=f,
+               st={}, point={}, bruts={b[0]: {} for b in BRUTS})
+    def cum(L, nan=False):   # pluie cumulée ; pas d'avant le run du modèle (NaN en tête) comptés 0, trous ensuite gardés (jour sans pluie connue)
+        if L is None: return None
+        L = np.array(L, 'f8'); ok = np.isfinite(L)
+        if not ok.any(): return None
+        L[:np.argmax(ok)] = 0; return list(np.nancumsum(L) if nan else np.cumsum(L))
     for s in S:
         iv, dv = proche(s['lat'], s['lon'], villes, 12)   # ville voisine : au plus 12 km (au-delà, la pluie surtout n'a plus grand-chose à voir)
-        if s['id'] in ids and dv > 10: iv = None            # station archivée : pluie des jours et rafales seulement d'une ville à moins de 10 km
-        if s['id'] in ids:
-            j = ids.index(s['id']); ht, hr = col('st_mix_t', j), col('st_mix_r', j); jt = col('j_st_mix_t', j); pt = 'station'
-        elif iv is not None:
-            ht, hr, jt = col('mix_t', iv), col('mix_r', iv), col('j_mix_t', iv); pt = f"ville {villes[iv]['id']} ({dv:.0f} km)"
-        else: out['point'][s['id']] = 'aucun point archivé à moins de 12 km'; continue
-        hg = col('mix_g', iv) if iv is not None else None; jp = col('j_mix_p', iv) if iv is not None else None
-        TP = list(np.nancumsum(jp)) if jp is not None else None
+        ist = ids.index(s['id']) if s['id'] in ids else None
+        if ist is not None and dv > 10: iv = None            # station archivée : pluie des jours et rafales seulement d'une ville à moins de 10 km
+        if ist is None and iv is None: out['point'][s['id']] = 'aucun point archivé à moins de 12 km'; continue
+        pt = 'station' if ist is not None else f"ville {villes[iv]['id']} ({dv:.0f} km)"
+        if ist is not None and iv is not None: pt += f" ; pluie des jours et rafales : ville {villes[iv]['id']} ({dv:.0f} km)"
+        out['point'][s['id']] = pt
+        # sur la station si elle est archivée, sinon à la ville
+        X = lambda k: col('st_' + k, ist) if ist is not None else col(k, iv)
+        XJ = lambda k: col('j_st_' + k, ist) if ist is not None else col('j_' + k, iv)
         FI = None
         if fi is not None and s['id'] in [str(x) for x in fi['ids']]:
             k = [str(x) for x in fi['ids']].index(s['id']); fd = {str(d): float(fi['f'][n, k]) for n, d in enumerate(fi['dates'])}
             FI = [fd.get(jour_paris(jrun + dt.timedelta(hours=p)).isoformat(), np.nan) for p in pas] if pas else None
-        out['st'][s['id']] = jours_site(t, run, heures, ht, hr, hg, jrun, pas, jt, TP, None, FI)
-        out['point'][s['id']] = pt
-        if pt == 'station' and iv is not None: out['point'][s['id']] += f" ; pluie des jours et rafales : ville {villes[iv]['id']} ({dv:.0f} km)"
+        out['st'][s['id']] = jours_site(t, run, heures, X('mix_t'), X('mix_r'), col('mix_g', iv), jrun, pas, XJ('mix_t'), cum(col('j_mix_p', iv), True), None, FI)
+        for nom, k, hor, jr in BRUTS:
+            ht = X(f'{k}_t') if hor else None
+            R = jours_site(t, run, heures, ht, X(f'{k}_r') if hor else None, col(f'{k}_g', iv) if hor else None,
+                           jrun if jr else None, pas if jr else None, XJ(f'{k}_t') if jr else None, cum(col(f'j_{k}_p', iv)) if jr else None)
+            if R: out['bruts'][nom][s['id']] = R
     return out
+def index_collectes(V, vers):
+    """Heures de collecte de chaque fichier de prévision archivé, gardées dans la branche verification (collectes.json) : l'historique git
+    de la branche historique est remis à une seule version chaque dimanche, ces heures seraient perdues."""
+    f = os.path.join(V, 'collectes.json'); I = json.load(open(f)) if os.path.exists(f) else {}
+    for t, _, x in vers: L = I.setdefault(x, []); s_ = t.strftime('%Y-%m-%dT%H:%M:%SZ'); s_ in L or L.append(s_)
+    for L in I.values(): L.sort()
+    json.dump(I, open(f, 'w'), separators=(',', ':'), sort_keys=True)
+    return {k: [heure(x) for x in L] for k, L in I.items()}
 
 # ---------------------------------------------------------------- relevés des concurrents
 NOMS = {'meteociel': 'Météociel', 'mc': 'Météociel', 'meteofrance': 'Météo-France', 'mf': 'Météo-France', 'lachainemeteo': 'La Chaîne Météo', 'lcm': 'La Chaîne Météo', 'chainemeteo': 'La Chaîne Météo'}
@@ -296,17 +344,19 @@ def calcul(a):
     H = Depot(a.hist, a.ref); M = maj_mesures(H, M, S)
     lim = (dt.datetime.now(UTC) - dt.timedelta(days=400)).strftime('%Y-%m-%d'); M = {s: {k: v for k, v in x.items() if k >= lim} for s, x in M.items()}
     json.dump(M, open(fm, 'w'), separators=(',', ':'))
-    auj = jour_paris(dt.datetime.now(UTC)); vers = H.versions(); log('versions archivées des prévisions :', len(vers))
-    # prévisions d'Embellie de chaque jour d'émission : capture (affiché) sinon reconstitution (une fois pour toutes, gardée dans prev/)
+    auj = jour_paris(dt.datetime.now(UTC)); vers = H.versions(); log('versions archivées des prévisions :', len(vers)); idx = index_collectes(V, vers)
+    # prévisions de chaque jour d'émission : Embellie capturée (affiché) sinon reconstituée ; modèles bruts d'après la même collecte archivée.
+    # Une fois écrites dans prev/, elles ne sont plus recalculées.
     E = DEBUT
     while E < auj or (E == auj and dt.datetime.now(UTC).hour >= 18):
         f = os.path.join(V, 'prev', E.isoformat() + '.json')
-        if not os.path.exists(f):
-            try:
-                o = reconstitue(H, E, vers, S, villes)
+        try:
+            if not os.path.exists(f):
+                o = reconstitue(H, E, vers, S, villes, idx=idx)
                 if o: json.dump(o, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); log('reconstitué', E, 'collecte', o['collecte'], 'run', o['run'], '(heure supposée)' if o['heure_supposee'] else '')
                 else: log('pas d’archive pour le', E)
-            except Exception as e: log('reconstitution impossible', E, repr(e)[:200])
+            else: ajoute_bruts(f, H, vers, S, villes, idx)
+        except Exception as e: log('reconstitution impossible', E, repr(e)[:200])
         E += dt.timedelta(days=1)
     P = {}   # (source, station, jour, échéance) -> {tn, tx, rr, raf, fi?}
     EM = {}
@@ -318,6 +368,12 @@ def calcul(a):
             for j, v in J.items():
                 k = (dt.date.fromisoformat(j) - e).days
                 if k in ECH: P[(EMB, s, j, k)] = dict(v, conv='journee')
+        for nom, X in (o.get('bruts') or {}).items():
+            if nom not in SOURCES: continue
+            for s, J in X.items():
+                for j, v in J.items():
+                    k = (dt.date.fromisoformat(j) - e).days
+                    if k in ECH: P[(nom, s, j, k)] = dict(v, conv='journee')
     if a.conc:
         try:
             C = Depot(a.conc_depot or a.hist, a.conc); best = {}
@@ -325,11 +381,20 @@ def calcul(a):
                 k = (j - jour_paris(e)).days
                 if k not in ECH: continue
                 d = abs((e - datetime_17(jour_paris(e))).total_seconds())
-                if (src, s, j.isoformat(), k) not in best or d < best[(src, s, j.isoformat(), k)][0]: best[(src, s, j.isoformat(), k)] = (d, dict(v, conv=cv or 'matin', emis=e.strftime('%Y-%m-%dT%H:%MZ')))
+                if (src, s, j.isoformat(), k) not in best or d < best[(src, s, j.isoformat(), k)][0]: best[(src, s, j.isoformat(), k)] = (d, dict(v, conv=cv or CONV.get(src, 'matin'), emis=e.strftime('%Y-%m-%dT%H:%MZ')))
             for kk, (_, v) in best.items(): P[kk] = v
         except Exception as e: log('relevés des concurrents illisibles :', repr(e)[:200])
     json.dump(sortie(S, M, P, EM, auj), open(os.path.join(V, 'verif.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     log('verif.json écrit')
+def ajoute_bruts(f, H, vers, S, villes, idx):
+    """Modèles bruts d'un jour déjà écrit (capture ou reconstitution plus ancienne) : d'après la collecte archivée de la même heure."""
+    o = json.load(open(f, encoding='utf-8'))
+    if 'bruts' in o: return
+    E = dt.date.fromisoformat(o['emis']); c = heure(o['collecte']) if o.get('collecte') else None
+    r = reconstitue(H, E, vers, S, villes, cible=c, idx=idx)
+    if not r: log('modèles bruts : pas d’archive pour le', E); return
+    o.update(bruts=r['bruts'], bruts_collecte=r['collecte'], bruts_fichier=r['fichier'], bruts_heure_supposee=r['heure_supposee'])
+    json.dump(o, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); log('modèles bruts ajoutés', E, 'collecte', r['collecte'])
 def datetime_17(d): return dt.datetime(d.year, d.month, d.day, 17, tzinfo=UTC)
 
 def sortie(S, M, P, EM, auj):
@@ -348,7 +413,7 @@ def sortie(S, M, P, EM, auj):
         if not p or not m: return None
         jr = p.get('conv') == 'journee'; ref = dict(tn=m[0] if jr else m[2], tx=m[1] if jr else m[3], rr=m[4], raf=m[5])
         return {g: (p[g] - ref[g]) if p.get(g) is not None and ref[g] is not None else None for g in G}, ref
-    lignes, sc, vic, fb = [], {}, {}, {}
+    lignes, sc, fb, du = [], {}, {}, {}
     cles = sorted({(s, j, k) for (_, s, j, k) in P if j in mes.get(s, {})})
     for s, j, k in cles:
         L = {src: P[(src, s, j, k)] for src in SOURCES if (src, s, j, k) in P}; Ecarts = {src: ecart(src, s, j, k) for src in L}
@@ -357,7 +422,14 @@ def sortie(S, M, P, EM, auj):
             v = {src: abs(e[0][g]) for src, e in Ecarts.items() if e and e[0][g] is not None}
             if len(v) >= 2:
                 mn = min(v.values()); best[g] = [x for x in v if v[x] <= mn + 1e-9]
-                for x in v: vic.setdefault((x, k, g), [0, 0]); vic[(x, k, g)][1] += 1; vic[(x, k, g)][0] += (1 / len(best[g])) if x in best[g] else 0
+        eE = Ecarts.get(EMB)
+        for m in BRUTS_NOMS + SITES:   # duel : Embellie (notre mélange) contre chaque modèle seul, sur les mêmes cas
+            eM = Ecarts.get(m)
+            if not (eE and eM): continue
+            for g in ('tx', 'tn', 'rr', 'raf'):
+                a_, b_ = eE[0][g], eM[0][g]
+                if a_ is None or b_ is None: continue
+                o = du.setdefault((k, m, g), [0, 0, 0, 0., 0.]); o[0] += 1; o[1] += abs(a_) < abs(b_) - 1e-9; o[2] += abs(abs(a_) - abs(b_)) <= 1e-9; o[3] += abs(a_); o[4] += abs(b_)
         for src, e in Ecarts.items():
             if not e: continue
             d, ref = e; o = sc.setdefault((src, k), dict(n=0, tx=[], tn=[], rr=[], pj=[], raf=[]))
@@ -378,30 +450,37 @@ def sortie(S, M, P, EM, auj):
         scores.setdefault(src, {})[str(k)] = dict(n=o['n'], ntx=len(o['tx']), tx2=pc([abs(x) <= 2 for x in o['tx']]), mtx=moy(o['tx']), btx=round(sum(o['tx']) / len(o['tx']), 1) if o['tx'] else None,
                                                ntn=len(o['tn']), tn2=pc([abs(x) <= 2 for x in o['tn']]), mtn=moy(o['tn']), btn=round(sum(o['tn']) / len(o['tn']), 1) if o['tn'] else None,
                                                nrr=len(o['rr']), pj=pc(o['pj']), mrr=moy(o['rr']), nraf=len(o['raf']), mraf=moy(o['raf']))
+    # classement par échéance : écart moyen de chaque source sur les MÊMES cas (station, jour) pour chaque grandeur ; une source présente
+    # dans moins de la moitié des cas n'entre pas dans le classement de cette grandeur (sinon l'échantillon commun fondrait)
     classement = {}
     for k in ECH:
-        c = {}
+        c = {}; cas = [(s_, j) for (s_, j, kk) in cles if kk == k]
         for g in ('tx', 'tn', 'rr', 'raf'):
-            L = [dict(src=src, v=round(100 * vic[(src, k, g)][0] / vic[(src, k, g)][1]), n=vic[(src, k, g)][1]) for src in SOURCES if (src, k, g) in vic]
-            if L: c[g] = sorted(L, key=lambda x: -x['v'])
-        if c:
-            gl = {}
-            for g, L in c.items():
-                for x in L: gl.setdefault(x['src'], []).append(x['v'])
-            c['global'] = sorted([dict(src=s, v=round(sum(v) / len(v))) for s, v in gl.items()], key=lambda x: -x['v'])
+            E_ = {(s_, j): {src: e[0][g] for src in SOURCES if (e := ecart(src, s_, j, k)) and e[0][g] is not None} for s_, j in cas}
+            nb = {src: sum(src in x for x in E_.values()) for src in SOURCES}; tot = max(nb.values(), default=0)
+            L = [src for src in SOURCES if nb[src] and nb[src] * 2 >= tot]
+            com = [x for x in E_.values() if all(src in x for src in L)]
+            if len(L) >= 2 and com: c[g] = sorted([dict(src=src, mae=round(sum(abs(x[src]) for x in com) / len(com), 2), n=len(com)) for src in L], key=lambda x: x['mae'])
+        if c.get('tx') and c.get('tn'):
+            a_ = {x['src']: x['mae'] for x in c['tx']}; b_ = {x['src']: x['mae'] for x in c['tn']}
+            c['temp'] = sorted([dict(src=src, mae=round((a_[src] + b_[src]) / 2, 2)) for src in a_ if src in b_], key=lambda x: x['mae'])
         classement[str(k)] = c
+    duels = {}
+    for (k, m, g), (n, w, eg, se, sm) in du.items():
+        duels.setdefault(str(k), {}).setdefault(m, {})[g] = dict(n=n, v=round(100 * (w + eg / 2) / n), g=w, e=eg, me=round(se / n, 1), mm=round(sm / n, 1))
     fiab = [dict(t=t, n=len(fb[t]['tx']), tx2=pc([abs(x) <= 2 for x in fb[t]['tx']]), mtx=moy(fb[t]['tx']), mtn=moy(fb[t]['tn']), pj=pc(fb[t]['pj'])) for t in ('≥75', '50-74', '<50') if t in fb]
     present = sorted({src for (src, _, _, _) in P}, key=SOURCES.index)
     return dict(fait=dt.datetime.now(UTC).strftime('%Y-%m-%dT%H:%MZ'), echeances=list(ECH), sources=list(SOURCES), presentes=present,
                 stations=[{k: s[k] for k in ('id', 'nom', 'type', 'alt')} for s in S], emissions=EM, mesures=mes, lignes=lignes, scores=scores,
-                classement=classement, fiab=fiab, debut_concurrents='2026-12-16',
+                classement=classement, duels=duels, groupes=GROUPE, fiab=fiab, debut_concurrents='2026-12-16',
                 convention=dict(embellie='plus basse et plus haute de la journée, de minuit à minuit (heure de Paris), comme le site les affiche',
-                                concurrents='mini du matin (plus basse mesurée de 0 h à 12 h) et maxi de l’après-midi (plus haute de 8 h à 20 h)',
+                                bruts='chaque modèle seul, au même point, même logique d’affichage : journée de minuit à minuit, heure par heure (AROME, ARPEGE, ICON) quand l’heure par heure couvre la journée, sinon par pas de 3 ou 6 h (IFS et GFS toujours)',
+                                concurrents='Météociel : extrêmes de la journée (pas affichés) ; un site qui annonce la mini du matin et la maxi de l’après-midi serait comparé à la plus basse mesurée de 0 h à 12 h et à la plus haute de 8 h à 20 h',
                                 pluie='cumul de 0 h à 24 h ; jour de pluie dès 1 mm', mesures='stations Météo-France, valeurs horaires'))
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('mode', choices=('capture', 'calcul'))
     p.add_argument('--donnees'); p.add_argument('--communes', default=os.path.join(RACINE, 'site', 'communes.json')); p.add_argument('--sortie', default='verification')
-    p.add_argument('--hist', default='.'); p.add_argument('--ref', default='historique'); p.add_argument('--conc', default=''); p.add_argument('--conc-depot', default='')
+    p.add_argument('--hist', default=''); p.add_argument('--ref', default='historique'); p.add_argument('--conc', default=''); p.add_argument('--conc-depot', default=''); p.add_argument('--force', action='store_true')
     a = p.parse_args()
     capture(a) if a.mode == 'capture' else calcul(a)
