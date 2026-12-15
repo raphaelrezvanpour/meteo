@@ -2450,6 +2450,8 @@ const EMB = { friseM, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MA
   tete: h => { if (ANCR() === h) TETE(h, {}); },   // balises du référencement d'une page dont les textes dépendent de ses données (port des marées)
   // page Montagne et ski (site/pages/montagne.js) : prévisions des stations suivies (montagne.json), bulletins d'avalanche (bra.json), mer de nuages
   mont: { chargeMG, chargeBRA, MG: () => MG, BRA: () => BRA, BRAF: () => BRAF, massifDe, merJours, merSvg, merQuand, merTitre, merZ, AvListe, Av, AVN, AVC, AvRisque, m100, MFAV, Ic, ico, dkm, nz, mem, keep, go },
+  // page Noël : ouvre la page prévisions d'une commune (code INSEE), comme un lien « Autour de » (sans recharger)
+  ouvreCommune: o => commune({ k: 'c', id: 'c' + o.id, n: o.n, dep: o.dep }).then(v => { retiens(v); go('ville-' + v.id); }),
   alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, mesure: (nom, p) => MESURE.ev(nom, p), alrEmail: () => mem('alertes-email', null) };
 // fichiers chargés à la demande (index.html, window.EMB_JS) : 'ch' pendant le chargement (page d'attente), 'ok', ou 'ko' (repli comme avant : page ville, MontAccueil)
 const PAGES_JS = ['aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues'], PJS = {};
