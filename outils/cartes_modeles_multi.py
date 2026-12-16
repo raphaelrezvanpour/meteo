@@ -59,8 +59,9 @@ def ecrit(OUT, h, F, avant):
     for n in ('tp', 'sn', 'gr'):   # cumuls depuis le run, et précipitations depuis l'échéance précédente (« h » : de l'heure pour AROME)
         if n in F:
             c = np.clip(np.nan_to_num(F[n]), 0, None); d['c' + n] = c.astype('f2')
-            if n in avant: d['h' + n] = np.clip(c - avant[n], 0, None).astype('f2')
+            if avant.get('_vu'): d['h' + n] = np.clip(c - avant.get(n, 0), 0, None).astype('f2')   # champ apparu en cours de run : cumul depuis 0
             avant[n] = c
+    avant['_vu'] = True   # première échéance passée : les suivantes ont leurs précipitations « depuis l'échéance précédente »
     if 'tp' in F:   # neige et grésil absents : zéro (le rendu sépare la pluie)
         for n in ('sn', 'gr'):
             if 'c' + n not in d:
