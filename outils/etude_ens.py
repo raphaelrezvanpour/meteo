@@ -79,11 +79,16 @@ def jour_de_series(T0, h, t, p, d):
     return float(tt.max()), float(tt.min()), rr
 
 # ============================================================== réglages du 16/12 (copie EXACTE de modeles.py, branche melange-ens : à garder identiques)
-GLISSE_ENS = dict(ech=(4., 5., 6., 7., 8.), w=(0., .2, .4, .4, .5))
+GLISSE_ENS = dict(tx=((5., 6.), (0., .5)), tn=((4., 5.), (0., .2)), rr=((4., 5., 6., 7.), (0., .6, .6, .7)))   # poids par grandeur (étude --nouveau du 16/12, validés jour par jour) : maxi 50 % dès J+6, mini 20 % dès J+5, pluie 60 % à J+5-J+6 puis 70 % dès J+7
 ICON_MAXI = .6
-def poids_ens(l):
-    """Poids (0-1) de la médiane GEFS à l'échéance l (jours)."""
-    return 0. if l <= GLISSE_ENS['ech'][0] else float(np.interp(l, GLISSE_ENS['ech'], GLISSE_ENS['w']))
+def poids_ens(l, g=None):
+    """Poids (0-1) de la médiane GEFS à l'échéance l (jours) pour la grandeur g ('tx' maxi, 'tn' mini, 'rr' pluie) ; sans g : le plus grand des trois."""
+    if g is None: return max(poids_ens(l, k) for k in ('tx', 'tn', 'rr'))
+    e, w = GLISSE_ENS[g]
+    return 0. if l <= e[0] else float(np.interp(l, e, w))
+def poids_ens3(l):
+    """(maxi, mini, pluie) : poids de la médiane GEFS à l'échéance l (jours), pour glisse."""
+    return tuple(poids_ens(l, g) for g in ('tx', 'tn', 'rr'))
 def part_apres_midi(T):
     """0 la nuit, 1 de 12 à 15 h UTC (le maxi), entre deux de 9 à 12 h et de 15 à 18 h ; T : instant (datetime UTC)."""
     return float(np.interp(T.hour + T.minute / 60, (6., 9., 12., 15., 18., 21.), (0., .5, 1., 1., .5, 0.)))
@@ -98,20 +103,21 @@ def glisse(h, T, P, J, forme=None):
     h = np.asarray(h, 'f8'); T = np.array(T, 'f8'); P = np.array(P, 'f8'); ns, n = T.shape; col = np.arange(n); S = np.full((ns, n), np.nan)
     du = np.diff(np.r_[0., h])
     for a, b, w, tx, tn, rr in J:
+        wx, wn, wr = (w, w, w) if np.isscalar(w) else w; w = max(wx, wn, wr)   # poids par grandeur (maxi, mini, pluie)
         it = np.where((h >= a) & (h < b))[0]; ip = np.where((h > a) & (h <= b))[0]
         if len(it) >= 4:
             Tj = T[it]; ok = np.isfinite(Tj).all(0); Tz = np.where(ok, Tj, 0)
             kx, kn = it[Tz.argmax(0)], it[Tz.argmin(0)]; mx, mn = Tz.max(0), Tz.min(0)
             with np.errstate(invalid='ignore'):
-                dx = np.zeros(n) if w <= 0 else w * (np.asarray(tx, 'f8') - mx); dn = np.zeros(n) if w <= 0 else w * (np.asarray(tn, 'f8') - mn)
-            if w <= 0: S[it] = np.where(ok, 0., np.nan)   # jour sans ensemble : décalage nul à tous ses pas (le glissement ne commence qu'après)
+                dx = np.zeros(n) if wx <= 0 else wx * (np.asarray(tx, 'f8') - mx); dn = np.zeros(n) if wn <= 0 else wn * (np.asarray(tn, 'f8') - mn)
+            if wx <= 0 and wn <= 0: S[it] = np.where(ok, 0., np.nan)   # jour sans ensemble : décalage nul à tous ses pas (le glissement ne commence qu'après)
             else:
                 for k, d in ((kn, dn), (kx, dx)):
                     m = ok & np.isfinite(d); S[k[m], col[m]] = d[m]
-        if w > 0 and len(ip):
+        if wr > 0 and len(ip):
             Pj = P[ip]; r = np.asarray(rr, 'f8'); m = np.isfinite(r) & np.isfinite(Pj).all(0)
             if m.any():
-                Rm = Pj.sum(0); Rc = (1 - w) * Rm + w * np.clip(r, 0, None)
+                Rm = Pj.sum(0); Rc = (1 - wr) * Rm + wr * np.clip(r, 0, None)
                 Fo = np.clip(np.nan_to_num(np.asarray(forme, 'f8')[ip]), 0, None) if forme is not None else np.zeros_like(Pj)
                 sf = Fo.sum(0); eg = du[ip][:, None] / du[ip].sum()
                 rep = np.where(sf >= .01, Fo / np.maximum(sf, 1e-9), eg)   # où placer la pluie d'un jour sec dans le mélange
@@ -407,8 +413,8 @@ def variantes(run, jours, P, SER, GM, L):
         for x in ICON_GRILLE: ecrit(f'mixi{int(round(x * 100))}', serie_mix(run, hh, T, x), pm)
         for w in GLISSE_GRILLE:
             t2, p2 = glisse(hh_, tm[:, None], pm[:, None], jl(lambda k, w=w: w), forme); ecrit(f'glis{int(round(w * 100))}', t2[:, 0], p2[:, 0], lambda k: k in GM)
-        t2, p2 = glisse(hh_, tm[:, None], pm[:, None], jl(poids_ens), forme); ecrit('glis_cal', t2[:, 0], p2[:, 0], lambda k: poids_ens(k) <= 0 or k in GM)
-        tn_ = serie_mix(run, hh, T, ICON_MAXI); t2, p2 = glisse(hh_, tn_[:, None], pm[:, None], jl(poids_ens), forme)
+        t2, p2 = glisse(hh_, tm[:, None], pm[:, None], jl(poids_ens3), forme); ecrit('glis_cal', t2[:, 0], p2[:, 0], lambda k: poids_ens(k) <= 0 or k in GM)
+        tn_ = serie_mix(run, hh, T, ICON_MAXI); t2, p2 = glisse(hh_, tn_[:, None], pm[:, None], jl(poids_ens3), forme)
         ecrit('nouveau', t2[:, 0], p2[:, 0], lambda k: poids_ens(k) <= 0 or k in GM)   # sans médiane GEFS ce jour-là, pas de « nouveau » (il ne serait pas la recette)
     log(f'  variantes « nouveau » : {len(SER)} points, médiane GEFS pour {len(GM)} échéances, {round(time.time() - t0)} s')
 

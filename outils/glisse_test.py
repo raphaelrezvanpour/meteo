@@ -65,8 +65,8 @@ verif(all(abs(P0[m] - PJ[m]) < 1e-12 for m in PJ), 'la nuit (3 h UTC) : poids in
 verif(abs(P1['icon'] - max(PJ['icon'], MO.ICON_MAXI)) < 1e-12 and abs(sum(P1.values()) - 1) < 1e-12, f"12 h UTC : ICON-EU {P1['icon']:.2f}, somme {sum(P1.values()):.3f}")
 verif(abs(P1['ifs'] / P1['gfs'] - PJ['ifs'] / PJ['gfs']) < 1e-9, 'les autres modèles gardent leurs proportions')
 verif(abs(Ph['icon'] - (PJ['icon'] + MO.ICON_MAXI) / 2) < 1e-12, 'à mi-chemin (9 h ou 18 h UTC) : moitié du changement')
-verif(abs(MO.poids_ens(4) - 0) + abs(MO.poids_ens(5) - .2) + abs(MO.poids_ens(6.5) - .4) + abs(MO.poids_ens(9) - .5) + abs(MO.poids_ens(4.5) - .1) < 1e-12,
-      'poids de la médiane : J+4 0, J+4,5 0,1, J+5 0,2, J+6,5 0,4, J+9 0,5')
+verif(MO.poids_ens3(4) == (0., 0., 0.) and MO.poids_ens3(5) == (0., .2, .6) and MO.poids_ens3(6) == (.5, .2, .6) and MO.poids_ens3(9) == (.5, .2, .7),
+      'poids de la médiane (maxi, mini, pluie) : J+4 0/0/0, J+5 0/0,2/0,6, J+6 0,5/0,2/0,6, J+9 0,5/0,2/0,7')
 
 # ---------- 3. ens.fiabilite avec un faux GEFS
 import ens
@@ -114,6 +114,6 @@ def corps(src, nom):
 fe = os.path.join(RAC, 'outils', 'etude_ens.py')
 if os.path.exists(fe):
     sm, se = open(os.path.join(RAC, 'modeles.py')).read(), open(fe).read()
-    dif = [x for x in ('GLISSE_ENS', 'ICON_MAXI', 'poids_ens', 'part_apres_midi', 'poids_maxi', 'glisse') if corps(sm, x) != corps(se, x) or corps(sm, x) is None]
+    dif = [x for x in ('GLISSE_ENS', 'ICON_MAXI', 'poids_ens', 'poids_ens3', 'part_apres_midi', 'poids_maxi', 'glisse') if corps(sm, x) != corps(se, x) or corps(sm, x) is None]
     verif(not dif, 'outils/etude_ens.py : mêmes réglages et mêmes fonctions que modeles.py' + (f' (différents : {dif})' if dif else ''))
 print('tout est bon' if ok else 'ÉCHECS ci-dessus'); sys.exit(0 if ok else 1)
