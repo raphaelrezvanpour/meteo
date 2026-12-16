@@ -1294,7 +1294,7 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
 .mo-map>svg,.mo-map>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.mo-map .pn{z-index:2}.mo-map .tools{z-index:3}
 .mo-t{font-family:Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums;paint-order:stroke;stroke-linejoin:round}
 .mo-lgb{right:16px;top:68px;height:34px;padding:0 13px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:600;color:#fff;cursor:pointer;z-index:3!important}
-.mo-lgd{display:block;width:300px;bottom:62px!important}.mo-lgd.mo-acc{width:auto;min-width:300px}.mo-lgd.mo-acc .lgr i{width:240px}.mo-lgd[hidden]{display:none!important}.mo-lgd .mo-gr{width:100%}
+.mo-lgd{display:block;width:300px;bottom:62px!important}.mo-lgd.mo-cls{width:360px}.mo-lgd.mo-acc{width:auto;min-width:300px}.mo-lgd.mo-acc .lgr i{width:240px}.mo-lgd[hidden]{display:none!important}.mo-lgd .mo-gr{width:100%}
 .mo-gr{display:block;width:250px;max-width:100%;height:9px;border-radius:2px}
 .mo-tk{position:relative;height:34px;margin-top:4px;font-size:12px;color:#C6D5DD}.mo-tk span{position:absolute;top:0;white-space:nowrap}.mo-tk .mo-u{right:0;left:auto!important;top:17px;transform:none!important}
 .mo-lgd .mo-ln{justify-content:flex-start}.mo-ln{display:flex;gap:6px 14px;margin-top:4px;font-size:12px;color:#C6D5DD;flex-wrap:wrap}.mo-ln span{display:flex;align-items:center;gap:6px}
@@ -1333,6 +1333,16 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
   .mo-src{order:6;padding:10px 16px 20px}
   .mo-map .clk{left:10px;top:10px;padding:7px 11px}.mo-map .clk strong{font-size:17px}.mo-map .tools{right:10px;top:10px}.mo-lgb{right:10px;top:60px}
   .mo-lgd{left:10px!important;right:10px;width:auto;bottom:58px!important}
+  /* maquette « cartes nettes » : légende mobile en barre fine (barre + chiffres), toujours visible ; détail au toucher, sans manger la carte */
+  .mo-map .mo-lgb{display:none!important}
+  .mo-lgd.mo-cls{width:auto}
+  .mo-lgd{padding:5px 30px 3px 9px!important;border-radius:9px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .mo-lgd::after{content:"";position:absolute;right:11px;top:50%;width:7px;height:7px;margin-top:-6px;border:solid #C6D5DD;border-width:0 1.6px 1.6px 0;transform:rotate(-135deg)}
+  .mo-lgd.mo-ouv::after{transform:rotate(45deg);margin-top:-8px;top:auto;bottom:9px}
+  .mo-lgd .mo-gr{height:7px}.mo-lgd .mo-gb{gap:6px}.mo-lgd .mo-gb .mo-tk{height:13px;margin-top:2px;font-size:10.5px}.mo-lgd .mo-gb .mo-tk span,.mo-lgd .mo-gb .mo-u{line-height:13px;font-size:10.5px}
+  .mo-lgd:not(.mo-ouv) .mo-ln,.mo-lgd:not(.mo-ouv) .mo-nt,.mo-lgd:not(.mo-ouv) .mo-ty,.mo-lgd:not(.mo-ouv) .mo-dp,.mo-lgd:not(.mo-ouv) .vgl{display:none!important}
+  .mo-lgd.mo-ouv{max-height:38%;overflow:auto;padding-bottom:7px!important}.mo-lgd.mo-ouv .mo-nt{max-width:none;font-size:11.5px;margin-top:5px}.mo-lgd.mo-ouv .mo-ln{font-size:11.5px;gap:4px 12px}
+  .mo-lgd.mo-acc .lgr i{width:auto}.mo-lgd .lgr{column-gap:7px;row-gap:3px;font-size:11px}.mo-lgd .lgr i{height:6px}.mo-lgd .lmm{font-size:10.5px;height:12px;line-height:12px}.mo-lgd:not(.mo-ouv) .lgr>div{display:none}
 }
 .tools button.agr{padding:0 12px}
 

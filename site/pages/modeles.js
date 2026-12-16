@@ -14,6 +14,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     ifs: { source: 'CEPMMT', licence: 'Données ouvertes du CEPMMT (CC BY 4.0)', resolution: '0,25°' }, gfs: { source: 'NOAA', licence: 'Données NOAA (domaine public)', resolution: '0,25°' }, icon: { source: 'DWD', licence: 'Données DWD (CC BY 4.0)', resolution: '0,0625°' } };
   const DISPO = {};   // index.json de chaque modèle (null : pas de données), lu une fois par visite de la page
   // les cartes, dans l'ordre du menu. fonce : fond sombre (lignes claires) ; lignes : [clé du json, ton, suffixe] ; v : lecture au point (champs de val_<carte>_hXX.bin)
+  // Pluie et neige (rendu de l'accueil) en classes franches (« cartes nettes ») : seuils en mm par heure ; chaque classe prend la couleur de la palette au milieu de la classe
+  const PRB = [.1, .2, .5, 1, 2, 4, 7, 10, 15, 25, 40, 60], PRX = t => Math.log(t / .06) / 6.9078, PRXC = PRB.map((b, i) => PRX(Math.sqrt(b * (PRB[i + 1] || 90))));
   const PL = [[.1, '#2F6FE0'], [.5, '#3D8BFF'], [1, '#2FC3E8'], [2, '#3DDC97'], [4, '#F2DE4A'], [8, '#FF9A3C'], [16, '#FF4D4D'], [32, '#E040FB']];
   // limite pluie-neige (paliers de 200 m) : du violet (au ras du sol) au rouge (très haut), lisible d'un coup d'œil ; pression : bleus et violets (dépressions) -> jaunes et orangés (anticyclones)
   const LPN = [[0, '#3A1C7A'], [300, '#3F33B8'], [600, '#2F5FE0'], [900, '#2E8BEA'], [1200, '#2DB7E0'], [1500, '#34CDB0'], [1800, '#5BCF72'], [2100, '#A6D84E'], [2400, '#EAD94A'], [2700, '#F6B13C'], [3000, '#F27A36'], [3300, '#E04436'], [3600, '#B5243F']];
@@ -38,10 +40,21 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       v: x => [['Couverture totale', Math.round(tot3(x)) + ' %'], ['nuages bas', Math.round(x[0]) + ' %'], ['moyens', Math.round(x[1]) + ' %'], ['hauts', Math.round(x[2]) + ' %']] } };
   const NEBT = (() => { try { const v = JSON.parse(localStorage.getItem('emb-modeles-nebt')); return NEBV[v] ? v : 'etages'; } catch { return 'etages'; } })();
   // neige au sol et neige fraîche : une couleur par palier (0,5 · 1 · 2 · 3 · 5 · 10 · 20 · 50 · 100 · 200 cm), la même que outils/cartes_modeles_rendu.py (NSB, NSC)
+  // classes franches des cartes de neige (maquette « cartes nettes ») : une teinte bien distincte par classe, du cyan pâle (1 cm) au blanc (200 cm et plus) ; CLF : fond (pas de neige)
+  // cumul en classes franches (maquette « cartes nettes ») : seuils en mm, une couleur bien distincte par classe (pluie) ; neige et grésil : leurs teintes, par palier aussi
+  const CUMB = [.5, 1, 2, 4, 6, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200], CUMC = ['#9CCBFF', '#5FA8FF', '#2F7DF0', '#1D55C9', '#2FB3A0', '#46C95A', '#9AD93C', '#E5E03A', '#FFC23A', '#FF9330', '#F2582E', '#D62F4D', '#B2207F', '#8B2BB8', '#E0A6FF'];
+  const NCL = ['#C6F1FF', '#7FD8FF', '#33AFFF', '#2F7DF6', '#6C5CF0', '#A64CE8', '#E04BC4', '#FF6F91', '#FF9F5A', '#FFD34E', '#FFFFFF'], CLF = '#1B2B38';
+  // orages (CAPE, classes 250 · 500 · 750 · 1 000 · 1 500 · 2 000 · 2 500 · 3 000 · 4 000 J/kg) : une teinte franche par classe, du bleu (air peu instable) au magenta ;
+  // couleurs rangées par seuil (les classes viennent de l'index du rendu)
+  const ORC = { 100: '#3C6FC0', 250: '#2FA9CF', 500: '#3CC48E', 750: '#9AD84A', 1000: '#EEDD3C', 1500: '#F7A833', 2000: '#EE6A2E', 2500: '#D93445', 3000: '#B0207A', 4000: '#E07BE0' };
+  const CLSC = { neigesol: () => NCL, neigefr: () => NCL, orages: B => B.map(b => ORC[b] || '#E07BE0') }, TKS = { orages: [250, 500, 1000, 2000, 3000] };   // TKS : chiffres montrés sous la légende (sinon : un par classe)   // TKS : chiffres montrés sous la légende (sinon : un par classe)
+  // courant-jet : paliers de 20 km/h dès 100 km/h (dessous : le fond sombre), couleurs franches du bleu au mauve clair
+  const JETC = ['#2B5FC9', '#2C7FD2', '#2E9BD6', '#30B0C4', '#33C2A8', '#5ECB80', '#8BD45A', '#BDD84C', '#F0D43E', '#F2B73A', '#F39A35', '#EB7037', '#E2463A', '#CD3459', '#B8237A', '#D06EBD', '#E9B8FF'];
+  const JETG = [[0, CLF], [100, CLF]].concat(JETC.flatMap((c, i) => [[100 + 20 * i + .001, c], [120 + 20 * i, c]]));
   const NSOL = (() => { const b = [.5, 1, 2, 3, 5, 10, 20, 50, 100, 200, 300], c = ['#3F86C0', '#5FB4EA', '#8FD6FA', '#C4ECFF', '#FFFFFF', '#ECEFFF', '#DAD3FA', '#C4B6F0', '#A994E0', '#8E76CC'];
     return c.flatMap((x, i) => [[b[i] * (i ? 1.0001 : 1), x], [b[i + 1], x]]); })(), VNEI = 'radial-gradient(ellipse at 70% 75%,#C4B6F0 0 14%,#FFFFFF 24%,#8FD6FA 34%,#3F86C0 44%,#1B2B38 58%)', cmn = x => x < 5 ? '0 cm' : x < 100 ? f1(x / 10) + ' cm' : Math.round(x / 10) + ' cm';
   const PARS0 = {
-    cumul: { t: 'Cumul de précipitations', s: 'Tout ce qui tombe à partir de maintenant (l’heure de départ du curseur) : pluie, neige et grésil', depuis: 1, fonce: 1, lignes: [], gr: [[.5, '#1E4FB8'], [2, '#2F7DF0'], [5, '#2FC3E8'], [10, '#3DDC97'], [20, '#C8E04A'], [40, '#F2B23A'], [70, '#F0643C'], [100, '#D03B8C'], [150, '#9B3BD0']], log: 1, u: 'mm', tk: [.5, 2, 10, 40, 150],
+    cumul: { t: 'Cumul de précipitations', s: 'Tout ce qui tombe à partir de maintenant (l’heure de départ du curseur) : pluie, neige et grésil', depuis: 1, fonce: 1, lignes: [], gr: CUMB.flatMap((b, i) => [[b * (i ? 1.0001 : 1), CUMC[i]], [CUMB[i + 1] || 300, CUMC[i]]]), log: 1, u: 'mm', tk: [.5, 1, 2, 4, 10, 20, 50, 100, 200],
       types: [['Neige', 'linear-gradient(90deg,#6A30F0,#9C7BFF,#FFFFFF)'], ['Grésil', 'linear-gradient(90deg,#C87A2E,#FFC977)']], note: 'Neige en eau fondue ; en cm au survol (1 mm ≈ 0,6 à 1,5 cm selon le froid).',
       v: x => [['Cumul total', mm(x[0] / 10)], ['pluie', mm(x[1] / 10)], ['neige', `${mm(x[2] / 10)} ≈ ${f1(Math.max(0, x[3] / 10), 0)} cm`], ['grésil', mm(x[4] / 10)]] },
     precip: { t: 'Pluie et neige', s: 'Précipitations de l’heure écoulée, par type', fonce: 1, lignes: [], gr: PL, log: 1, u: 'mm/h', tk: [.1, 1, 4, 16, 32],
@@ -60,17 +73,17 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     neigefr: { vig: VNEI, t: 'Neige fraîche', s: 'Neige tombée pendant les 24 heures avant l’heure affichée, en cm', fonce: 1, lignes: [], gr: NSOL, log: 1, u: 'cm', tk: [1, 2, 5, 10, 20, 50, 100, 200],
       note: 'Neige en eau du modèle convertie selon la température : de 0,6 cm par mm vers 0 °C à 1,5 cm par mm à −15 °C. Avant 24 h d’échéance : depuis le début du run.', v: x => [['Neige fraîche en 24 h', cmn(x[0])], ['Neige au sol', cmn(x[1])]] },
     orages: { t: 'Orages', s: 'Énergie disponible pour les orages (CAPE)', fonce: 1, lignes: [], gr: [[50, '#2D5A8C'], [200, '#3FC0A0'], [500, '#E2D15C'], [1000, '#F29A43'], [2000, '#E04A3A'], [3000, '#B0207A']], u: 'J/kg', tk: [50, 500, 1000, 2000, 3000],
-      note: 'Au-dessus de 500 J/kg, l’air peut nourrir des orages s’il se soulève.', v: x => [['CAPE', Math.round(x[0]) + ' J/kg']] },
+      note: 'En couleur dès 250 J/kg. Au-dessus de 500 J/kg, l’air peut nourrir des orages s’il se soulève.', v: x => [['CAPE', Math.round(x[0]) + ' J/kg']] },
     pmer: { t: 'Pression', s: 'Pression au niveau de la mer, isobares tous les 5 hPa', lignes: [['pmer', 'w', 5]], champ: { c: 'pmer' }, gr: PMER, u: 'hPa', tk: [980, 1000, 1020],
       v: x => [['Pression', hPa(x[0] / 10)]] },
     iso0: { t: 'Isotherme 0 °C', s: 'Altitude où la température passe 0 °C, par paliers de 200 m (couleurs de la limite pluie-neige)', lignes: [], champ: { c: 'iso0', pas: 200, omb: 1, mer: .95 }, gr: ISO0, u: 'm', tk: [0, 1000, 2000, 3000, 4000], ch: CHM,
       v: x => [['Isotherme 0 °C', m100(x[0])]] },
-    z500: { t: 'Altitude 500 hPa', s: 'Géopotentiel 500 hPa et pression au sol', lignes: [['z500', 'd', 40, '', 0, 10], ['pmer', 'w', 5]], gr: [[500, '#2A1660'], [516, '#3A2E9C'], [528, '#2F5FC4'], [540, '#2E92D2'], [550, '#36BCC0'], [558, '#76CE96'], [566, '#E2D15C'], [574, '#F29A43'], [582, '#DE5A3C'], [594, '#9C2338']], u: 'dam', tk: [500, 520, 540, 560, 580, 594], ch: CH10,
+    z500: { t: 'Altitude 500 hPa', s: 'Géopotentiel 500 hPa, par paliers de 4 dam, et pression au sol', lignes: [['z500', 'd', 40, '', 0, 10], ['pmer', 'w', 5]], champ: { c: 'z500', pas: 4, omb: 1, mer: .9, div: 10 }, gr: [[500, '#2A1660'], [516, '#3A2E9C'], [528, '#2F5FC4'], [540, '#2E92D2'], [550, '#36BCC0'], [558, '#76CE96'], [566, '#E2D15C'], [574, '#F29A43'], [582, '#DE5A3C'], [594, '#9C2338']], u: 'dam', tk: [500, 520, 540, 560, 580, 594], ch: CH10,
       v: x => [['Géopotentiel 500', f1(x[0] / 10) + ' dam'], ['Pression', hPa(x[1] / 10)]] },
     t850: { t: 'Masse d’air 850 hPa', s: 'Température vers 1 500 m, par paliers de 2 °C, et pression au sol', lignes: [['t850', 'b', 0, '', 1], ['pmer', 'w', 5]], champ: { c: 't850', pas: 2, omb: 1, mer: .95 }, gr: TPAL, u: '°C', tk: [-20, -10, 0, 10, 20, 30, 40], ch: CH10,
       v: x => [['T 850 hPa', f1(x[0] / 10) + ' °C'], ['Pression', hPa(x[1] / 10)]] },
-    jet: { vig: 'radial-gradient(120% 90% at 30% 70%,#F6C443 0 12%,#7FD36B 24%,#2F8FE0 46%,#16345E 72%,#0B1526)', t: 'Courant-jet', s: 'Vent vers 9 000 m d’altitude (300 hPa), en couleur dès 100 km/h ; lignes : altitude du niveau 300 hPa ; filets : sens du vent', fonce: 1, filets: 1, fil: ['u300', 'v300', .12], filT: 'filets animés : vent à 300 hPa',
-      lignes: [['z300', 'j', 8]], filN: 4200, gr: [[100, '#2B5FC9'], [140, '#2E9BD6'], [180, '#33C2A8'], [220, '#8BD45A'], [260, '#F0D43E'], [300, '#F39A35'], [340, '#E2463A'], [380, '#B8237A'], [420, '#E9B8FF']], u: 'km/h', tk: [100, 200, 300, 400],
+    jet: { vig: 'radial-gradient(120% 90% at 30% 70%,#F6C443 0 12%,#7FD36B 24%,#2F8FE0 46%,#16345E 72%,#0B1526)', t: 'Courant-jet', s: 'Vent vers 9 000 m d’altitude (300 hPa), en couleur dès 100 km/h par paliers de 20 km/h ; lignes : altitude du niveau 300 hPa ; filets : sens du vent', fonce: 1, filets: 1, fil: ['u300', 'v300', .12], filT: 'filets animés : vent à 300 hPa',
+      lignes: [['z300', 'j', 8]], filN: 4200, champ: { c: 'vj', pas: 20, omb: 1, z0: 100 }, gr: JETG, lg0: 100, u: 'km/h', tk: [100, 200, 300, 400],
       note: 'Le courant-jet pousse les perturbations d’ouest en est ; les tempêtes se creusent souvent sous sa sortie, côté nord.',
       v: x => [['Vent à 300 hPa', Math.round(x[0]) + ' km/h'], ['Venant du', `${DIR(x[1])} (${Math.round(x[1])}°)`], ['Altitude 300 hPa', Math.round(x[2] / 10) * 10 + ' m']] } };
   // carte « ciel » de Pluie et neige (rendu de la carte Prévision ; la carte Nuages a son propre rendu, initNeb) : légende de la pluie (palette de carte.js, en mm/h), de la neige, du grésil et de la pluie sur sol gelé
@@ -97,7 +110,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   function monte(root) {
     const $ = k => root.querySelector(`[data-r="${k}"]`), el = (n, a = {}, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
     if (!MODS.some(m => m[0] === S.mod)) S.mod = 'arome';
-    const PARS = { ...PARS0 }, MID = S.mod, MNOM = MODS.find(m => m[0] === MID)[1];
+    const MOBL = matchMedia('(max-width: 900px)'), PARS = { ...PARS0 }, MID = S.mod, MNOM = MODS.find(m => m[0] === MID)[1];
     // zone : « france » (toutes les cartes) ou « europe » (vue Europe-Atlantique, 60 W - 40 E : <mod>/europe/, pour les modèles dont l'index l'annonce)
     let BASE = (window.DATA_BASE || '') + `d/modeles/${MID}/${CMP && CMP.prec ? 'prec/' : ''}`, ZE = false; const BASEF = BASE, mob = () => MQ.matches, L = {}, VAL = {}; let IX, FD, VQ = '', fini = false;
     // échéances : a = la dernière échéance <= t, b = la suivante ; u = part de l'intervalle (pas de 1, 3 ou 6 h selon le modèle)
@@ -110,19 +123,27 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     if (!PARS[S.p]) S.p = 'precip';
     if (S.vil == null) S.vil = lit('villes', 1);
     const img = (p, h) => `${BASE}${(PARS[p] || {}).im || p}_h${pad(h)}.webp${VQ}`;   // im : carte dessinée sur les images d'une autre (ex. pression sur le géopotentiel 500)
-    const grad = p => { const P = cielOn() && CIEL[p] ? { ...PARS[p], ...CIEL[p] } : PARS[p], f = P.log ? Math.log : x => x, a = f(P.gr[0][0]), b = f(P.gr[P.gr.length - 1][0]);
+    const grad = p => { const P = cielOn() && CIEL[p] ? { ...PARS[p], ...CIEL[p] } : PARS[p], f = P.log ? Math.log : x => x, a = f(P.lg0 != null ? P.lg0 : P.gr[0][0]), b = f(P.gr[P.gr.length - 1][0]);
       const pas = P.champ && P.champ.pas || P.pas; if (pas) { const n = Math.round((b - a) / pas), L = [], pc = k => (k / n * 100).toFixed(2) + '%'; for (let k = 0; k < n; k++) { const c = couleur(P.gr, a + (k + .5) * pas); L.push(`${c} ${pc(k)}`, `${c} ${pc(k + 1)}`); } return `linear-gradient(90deg,${L.join(',')})`; }   // paliers nets, comme sur la carte
       return `linear-gradient(90deg,${P.gr.map(g => `${g[1]} ${((f(g[0]) - a) / (b - a) * 100).toFixed(1)}%`).join(',')})`; };
     const couleur = (gr, x) => { let i = 1; while (i < gr.length - 1 && gr[i][0] < x) i++; const f = Math.max(0, Math.min(1, (x - gr[i - 1][0]) / (gr[i][0] - gr[i - 1][0])));
       return '#' + [1, 3, 5].map(k => { const a = parseInt(gr[i - 1][1].slice(k, k + 2), 16), b = parseInt(gr[i][1].slice(k, k + 2), 16); return Math.round(a + (b - a) * f).toString(16).padStart(2, '0'); }).join(''); };
     // légende de la carte « Pluie et neige » : celle de la carte de l'accueil (app.js : LEG.pluie, rangées Pluie / Neige, pluie verglaçante possible)
-    const LEGACC = 'rgba(43,111,168,.3),rgba(43,111,168,.38) 8%,#2F93D2 15%,#4DB6EA 24%,#93E3F2 34%,#FFE98F 45%,#FFB25C 56%,#FB6F5C 67%,#D9376E 78%,#9A1F86 91%,#5E1470';
-    // intensités en mm/h sous la barre, à leur place réelle sur la palette (même graduation que l'accueil, app.js : LEGMM)
-    const MMH = [['0,1', 7], ['1', 35], ['4', 57], ['15', 78]];
-    const legAcc = () => `<div class="lgr"><span>Pluie</span><i style="background:linear-gradient(90deg,${LEGACC})"></i><span>Neige</span><i class="nsw"></i><span></span><p class="lmm">${MMH.map(([v, q]) => `<span style="left:${q}%">${v}</span>`).join('')}<span class="lmu">mm/h</span></p><span></span><div>${['bruine', 'faible', 'modérée', 'forte', 'très forte'].map(x => `<span>${x}</span>`).join('')}</div></div><p class="orx vgl" data-r="vgl" hidden><b aria-hidden="true"></b>Pluie verglaçante possible</p>`;
+    // cartes nettes : une case par classe (PRB), dans la couleur exacte de la carte (PLJ et PNJ : les fonctions PL et palN du shader du ciel)
+    const mixc = (a, b, f) => a.map((x, i) => x + (b[i] - x) * Math.max(0, Math.min(1, f))), sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const PLJ = x => { const c = [[.169, .435, .659], [.184, .576, .824], [.302, .714, .918], [.576, .89, .949], [1, .914, .561], [1, .698, .361], [.984, .435, .361], [.851, .216, .431], [.604, .122, .525], [.369, .078, .439]];
+      return x < .2 ? mixc(c[0], c[1], (x - .085) / .115) : x < .8 ? (k => mixc(c[k], c[k + 1], (x - .1 * k - .1) * 10))(Math.floor(x * 10) - 1) : x < .92 ? mixc(c[7], c[8], (x - .8) / .12) : mixc(c[8], c[9], (x - .92) / .08); };
+    const PNJ = x => { const a = [.718, .635, 1], b = [.612, .482, 1], c = [.514, .329, 1], d = [.416, .188, .941], e = [.310, .094, .776];
+      return x < .3 ? mixc(a, b, sst(.085, .3, x)) : x < .5 ? mixc(b, c, sst(.3, .5, x)) : x < .7 ? mixc(c, d, sst(.5, .7, x)) : mixc(d, e, sst(.7, .95, x)); };
+    const rgbc = c => `rgb(${c.map(v => Math.round(v * 255)).join(',')})`, PRP = t => (PRX(t) - PRX(PRB[0])) / (PRX(90) - PRX(PRB[0])) * 100;   // place d'une intensité sur la barre (%)
+    const casesL = f => PRB.map((b, i) => `${rgbc(f(PRXC[i]))} ${PRP(b).toFixed(2)}% ${PRP(PRB[i + 1] || 90).toFixed(2)}%`).join(',');
+    const LEGACC = casesL(PLJ), LEGNEI = casesL(PNJ);
+    // intensités en mm/h sous la barre, à leur place réelle sur la palette
+    const MMH = [['0,1', PRP(.1)], ['1', PRP(1)], ['4', PRP(4)], ['15', PRP(15)]].map(([v, q]) => [v, +q.toFixed(1)]);
+    const legAcc = () => `<div class="lgr"><span>Pluie</span><i style="background:linear-gradient(90deg,${LEGACC})"></i><span>Neige</span><i class="nsw" style="background:linear-gradient(90deg,${LEGNEI})"></i><span></span><p class="lmm">${MMH.map(([v, q]) => `<span style="left:${q}%">${v}</span>`).join('')}<span class="lmu">mm/h</span></p><span></span><div>${['bruine', 'faible', 'modérée', 'forte', 'très forte'].map(x => `<span>${x}</span>`).join('')}</div></div><p class="orx vgl" data-r="vgl" hidden><b aria-hidden="true"></b>Pluie verglaçante possible</p>`;
     const depuis = long => { const q = Date.parse(IX.run) + S.t0 * 36e5, hm = paris(q, { hour: '2-digit', minute: '2-digit' }).split(/\D+/); return `${long ? '' : paris(q, { weekday: 'short' }) + ' '}${hm[0]} h${hm[1] !== '00' ? ' ' + hm[1] : ''}`; };
     function legende(p, ad) { const P = cielOn() && CIEL[p] ? { ...PARS[p], ...CIEL[p] } : PARS[p]; if (P.acc) return legAcc(); let o = P.depuis && S.t0 != null ? `<span class="mo-dp">Cumul depuis ${depuis()}</span>` : '';
-      if (P.gr) { const f = P.log ? Math.log : x => x, a = f(P.gr[0][0]), b = f(P.gr[P.gr.length - 1][0]);
+      if (P.gr) { const f = P.log ? Math.log : x => x, a = f(P.lg0 != null ? P.lg0 : P.gr[0][0]), b = f(P.gr[P.gr.length - 1][0]);
         // barre et graduations de même largeur ; l'unité à droite, sur la ligne des graduations (jamais seule sur une ligne, jamais coupée)
         o += (P.types ? '<span class="mo-ty">Pluie</span>' : '') + `<div class="mo-gb"><div><i class="mo-gr" style="background:${grad(p)}"></i><div class="mo-tk">${P.tk.map(t => { const q = (f(t) - a) / (b - a) * 100; return `<span style="left:${q.toFixed(1)}%;transform:translateX(-${q.toFixed(0)}%)">${(P.tkf ? P.tkf(t) : String(t)).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}</span>`; }).join('')}</div></div><span class="mo-u">${P.u}</span></div>`; }
       if (P.types) o += `<div class="mo-ln">${P.types.map(([t, bg]) => `<span><span class="mo-sw" style="background:${bg}"></span>${t}</span>`).join('')}</div>`;
@@ -209,7 +230,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const cv = $('toile'), g = cv.getContext('webgl', { premultipliedAlpha: false, antialias: false }); if (!g) return null;
       const sh = (t, src) => { const s = g.createShader(t); g.shaderSource(s, src); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(s)); return s; };
       const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, 'attribute vec2 a; varying vec2 q; uniform vec4 vb; void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); gl_Position = vec4(a, 0., 1.); }'));
-      g.attachShader(pr, sh(g.FRAGMENT_SHADER, `precision highp float; varying vec2 q; uniform sampler2D A, B, F, O, C, Hh, Fb, Pal; uniform float u, avecF, oa, aOmb, mode, w, jn; uniform vec2 fx, sol; uniform vec4 dom;
+      g.attachShader(pr, sh(g.FRAGMENT_SHADER, `precision highp float; varying vec2 q; uniform sampler2D A, B, F, O, C, Hh, Fb, Pal; uniform float u, avecF, oa, aOmb, mode, w, jn, CB[${CUMB.length}]; uniform vec2 fx, sol; uniform vec4 dom;
         vec2 d(){ vec2 m = vec2(.5/${2 * (IX.flux || {}).nx || 216}., .5/${(IX.flux || {}).ny || 130}.); vec2 t = clamp(vec2(q.x*.5, q.y), m, vec2(.5-m.x, 1.-m.y)); return (vec2(texture2D(F,t).r, texture2D(F,t+vec2(.5,0.)).r)*255.-128.)*fx; }
         float sl(float b, float s){ float D = b <= .25 ? ((16.*b-12.)*b+4.)*b : sqrt(b); return s < .5 ? b - (1.-2.*s)*b*(1.-b) : b + (2.*s-1.)*(D-b); }
         float dl(float v){ return (exp(v*255.*${LH.toFixed(9)})-1.)/4.; }
@@ -218,9 +239,10 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           return smoothstep(-.15, .06, sin(lat)*sin(sol.y) + cos(lat)*cos(sol.y)*cos(ha)); }
         vec3 fondJN(){ vec3 b = texture2D(A, q).rgb; float lum = pow(texture2D(B, q).g, 1.15); vec3 n = b*vec3(.10,.14,.24)+vec3(.006,.012,.03)+vec3(1.,.78,.46)*lum*1.15; n = mix(n, n*vec3(.85,.95,1.25), .5); return mix(n, b, jour()); }
         vec3 cumul(){ vec4 cb = texture2D(C, q); vec3 h = texture2D(Hh, q).rgb; float bt = (exp(cb.r*log(4001.))-1.)/4., hr = dl(h.r), hs = dl(h.g), hg = dl(h.b);
-          float tot = bt + w*(hr+hs+hg), sn = bt*cb.g + w*hs, gr = bt*cb.b + w*hg, pl = max(tot-sn-gr, 0.), x = clamp(log(max(tot,.1)/.1)/log(2000.), 0., 1.);
-          vec3 col = (texture2D(Pal, vec2(x, 1./6.)).rgb*pl + texture2D(Pal, vec2(x, .5)).rgb*sn + texture2D(Pal, vec2(x, 5./6.)).rgb*gr)/max(tot, 1e-6);
-          return mix(jn > .5 ? fondJN() : texture2D(Fb, q).rgb, col, clamp((tot-.2)/1.2, 0., 1.)*.95); }
+          float tot = bt + w*(hr+hs+hg), sn = bt*cb.g + w*hs, gr = bt*cb.b + w*hg, pl = max(tot-sn-gr, 0.), k = 0.;
+          for (int i = 0; i < ${CUMB.length}; i++) if (tot >= CB[i]) k = float(i);   // classe du total (paliers nets, comme sur Météociel)
+          float x = (k+.5)/${CUMB.length}.; vec3 col = (texture2D(Pal, vec2(x, 1./6.)).rgb*pl + texture2D(Pal, vec2(x, .5)).rgb*sn + texture2D(Pal, vec2(x, 5./6.)).rgb*gr)/max(tot, 1e-6);
+          return mix(jn > .5 ? fondJN() : texture2D(Fb, q).rgb, col, tot >= CB[0] ? .96 : 0.); }
         void main(){ vec2 e = avecF > .5 ? d() : vec2(0.); vec3 c = mode > .5 ? cumul() : mix(texture2D(A, q - e*u).rgb, texture2D(B, q + e*(1.-u)).rgb, u);
           if (aOmb > .5) { float s = texture2D(O, q).r; c = mix(c, vec3(sl(c.r,s), sl(c.g,s), sl(c.b,s)), oa); } gl_FragColor = vec4(c, 1.); }`));
       g.bindAttribLocation(pr, 0, 'a'); g.linkProgram(pr); g.useProgram(pr); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
@@ -235,8 +257,10 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const rp = st => x => { if (x <= st[0][0]) return st[0][1]; for (let i = 1; i < st.length; i++) if (x <= st[i][0]) { const f = (x - st[i - 1][0]) / (st[i][0] - st[i - 1][0]); return st[i - 1][1].map((c, k) => c + f * (st[i][1][k] - c)); } return st[st.length - 1][1]; };
       const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), RA = [[[.5, '#1E4FB8'], [2, '#2F7DF0'], [5, '#2FC3E8'], [10, '#3DDC97'], [20, '#C8E04A'], [40, '#F2B23A'], [70, '#F0643C'], [100, '#D03B8C'], [150, '#9B3BD0']],
         [[.5, '#6A30F0'], [2, '#8354FF'], [5, '#9C7BFF'], [10, '#B7A2FF'], [20, '#E2D8FF'], [40, '#FFFFFF']], [[.1, '#C87A2E'], [1, '#F0A048'], [5, '#FFC977']]].map(st => rp(st.map(([v, c]) => [v, hx(c)])));
-      const pal = new Uint8Array(256 * 3 * 4); RA.forEach((f, r) => { for (let i = 0; i < 256; i++) { const c = f(.1 * Math.pow(2000, i / 255)); pal.set([...c.map(Math.round), 255], (r * 256 + i) * 4); } });
-      const palT = brut(g.createTexture(), 256, 3, g.RGBA, pal), cT = g.createTexture(), hT = g.createTexture();
+      // une couleur par classe du cumul (CUMB) : pluie = CUMC, neige et grésil = leur rampe prise au milieu de la classe
+      const NC = CUMB.length, pal = new Uint8Array(NC * 3 * 4); RA.forEach((f, r) => { for (let i = 0; i < NC; i++) { const c = r ? f(Math.sqrt(CUMB[i] * (CUMB[i + 1] || 300))) : hx(CUMC[i]); pal.set([...c.map(Math.round), 255], (r * NC + i) * 4); } });
+      g.uniform1fv(U('CB'), new Float32Array(CUMB));
+      const palT = brut(g.createTexture(), NC, 3, g.RGBA, pal), cT = g.createTexture(), hT = g.createTexture();
       const o = { g, pr, U, tex, vide, brut, palT, cT, hT, omb: ombOk ? tex(OMB) : null, fl: {}, fb: null, ca: null, ha: null }; try { o.ciel = initCiel(o); } catch (e) { console.warn('ciel', e); } try { o.champ = initChamp(o); } catch (e) { console.warn('champ', e); } try { o.neb = initNeb(o); } catch (e) { console.warn('nuages', e); } return o; }
     // ---- carte « ciel » (Pluie et neige) : le rendu de la carte Prévision (carte.js : nuages blancs en volume, voiles d'altitude, pluie et neige
     // par-dessus, relief, jour et nuit avec les lumières des villes), appliqué aux champs bruts d'AROME (ciel_hXX : nuages bas, moyens, hauts et pluie sur
@@ -271,6 +295,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         float fb(vec2 p){ return vn(p)*.62 + vn(p*2.17+vec2(7.3,1.9))*.38 - .5; }
         vec3 PL(float x){ vec3 c0 = vec3(.169,.435,.659), c1 = vec3(.184,.576,.824), c2 = vec3(.302,.714,.918), c3 = vec3(.576,.89,.949), c4 = vec3(1.,.914,.561), c5 = vec3(1.,.698,.361), c6 = vec3(.984,.435,.361), c7 = vec3(.851,.216,.431), c8 = vec3(.604,.122,.525), c9 = vec3(.369,.078,.439);
           return x < .2 ? mix(c0,c1,clamp((x-.085)/.115,0.,1.)) : x < .3 ? mix(c1,c2,(x-.2)*10.) : x < .4 ? mix(c2,c3,(x-.3)*10.) : x < .5 ? mix(c3,c4,(x-.4)*10.) : x < .6 ? mix(c4,c5,(x-.5)*10.) : x < .7 ? mix(c5,c6,(x-.6)*10.) : x < .8 ? mix(c6,c7,(x-.7)*10.) : x < .92 ? mix(c7,c8,(x-.8)/.12) : mix(c8,c9,clamp((x-.92)/.08,0.,1.)); }
+        float xq(float t){ ${PRB.slice(1).map((b, i) => `if (t < ${b.toFixed(3)}) return ${PRXC[i].toFixed(5)};`).join(' ')} return ${PRXC[PRB.length - 1].toFixed(5)}; }   // classe de l'intensité (paliers nets)
         vec3 palN(float x){ vec3 a = vec3(.718,.635,1.), b = vec3(.612,.482,1.), c = vec3(.514,.329,1.), d = vec3(.416,.188,.941), e = vec3(.310,.094,.776);
           return x < .3 ? mix(a,b,smoothstep(.085,.3,x)) : x < .5 ? mix(b,c,smoothstep(.3,.5,x)) : x < .7 ? mix(c,d,smoothstep(.5,.7,x)) : mix(d,e,smoothstep(.7,.95,x)); }
         vec3 palG(float x){ return mix(vec3(.78,.48,.18), vec3(1.,.80,.47), smoothstep(.1,.6,x)); }
@@ -309,9 +334,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           fo = mix(fo, k, cn.a);
           if (mode > .5) { vec2 r1 = vec2(.0005, .0005*RWH); vec4 v0 = pr(q); float x0 = xr(v0), xb = x0*2., xw = 0.;
             for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 o = vec2(cos(an),sin(an))*r1; xb += xp(q+o*1.4); xw += xp(q+o*3.6); } xb /= 6.; xw /= 4.;
-            float x = mix(xb, x0, .4), tt = max(v0.r+v0.g+v0.b, 1e-5), sf = v0.g/tt, gf = v0.b/tt, vf = v0.a/tt; vec3 r = PL(x);
+            float tt = max(v0.r+v0.g+v0.b, 1e-5), x = xq(tt), sf = v0.g/tt, gf = v0.b/tt, vf = v0.a/tt; vec3 r = PL(x);   // couleur de la classe (cartes nettes)
             r = mix(r, palN(x), smoothstep(.25,.75,sf)); if (acc < .5) r = mix(r, palG(x), smoothstep(.25,.75,gf));
-            float a = smoothstep(.065,.105,xb)*mix(mix(.38,.72,sf),.95,smoothstep(.15,.27,xb)), rim = smoothstep(.06,.08,xb)*(1.-smoothstep(.085,.11,xb));
+            float e0 = max(fwidth(x0), 1e-4), x1 = ${PRX(PRB[0]).toFixed(5)}, a = smoothstep(x1-e0, x1+e0, x0)*mix(mix(.62,.8,sf),.95,smoothstep(.15,.27,x)), rim = 0.;   // bord net dès 0,1 mm/h
             fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = mix(fo, r, a);
             if (acc < .5) { fo = mix(fo, vec3(1.,.93,.78), poin()*smoothstep(.3,.6,gf)*a*.6); fo = hach(fo, smoothstep(.2,.5,vf), a); }
             else { float hv = smoothstep(.2,.5,vf)*a, hs = 1.-smoothstep(.7,1.6,abs(mod(gl_FragCoord.x+gl_FragCoord.y, 7.)-3.5)); fo = mix(fo, vec3(.93,.30,.58), hv*(.16+.5*hs)); }
@@ -335,7 +360,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, `precision highp float; attribute vec2 a; varying vec2 q; varying float py; uniform vec4 vb, dom, gr;
         void main(){ q = vec2(vb.x + (a.x*.5+.5)*vb.z, vb.y + (.5-a.y*.5)*vb.w); float lat = degrees(2.*atan(exp(radians(dom.z - q.y*(dom.z-dom.w)))) - 1.5707963); py = (gr.y - lat)/gr.z; gl_Position = vec4(a, 0., 1.); }`));
       g.attachShader(pr, sh(g.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives : enable
-        precision highp float; varying vec2 q; varying float py; uniform sampler2D GA, GB, AL, PC, TR, F, O; uniform float u, hach, pas, tr, img, avecF, oa; uniform vec2 gn, cod, rg, fx; uniform vec4 dom, gr;
+        precision highp float; varying vec2 q; varying float py; uniform sampler2D GA, GB, AL, PC, TR, F, O; uniform float u, hach, pas, tr, img, avecF, oa, z0, ter; uniform vec2 gn, cod, rg, fx; uniform vec4 dom, gr;
         // valeur d'un nœud de la grille, dans l'unité de la carte : 16 bits (octet fort en L, faible en A) ou, valeurs fines (img), un octet (milieu du cran)
         float nd(sampler2D T, vec2 ij){ vec4 c = texture2D(T, (clamp(ij, vec2(0.), gn-1.)+.5)/gn); if (img > .5) return (floor(c.r*255.+.5)+.5)/cod.x + cod.y;
           return (floor(c.r*255.+.5)*256. + floor(c.a*255.+.5) - 32768.)/cod.x + cod.y; }
@@ -351,8 +376,10 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           if (pas > 0.) { float t = (v - rg.x)/pas, k = floor(t), f = t-k, e = max(fwidth(t), 1e-4)*.8; c = pal(rg.x + (k+.5)*pas);
             c = mix(c, pal(rg.x + (k+1.5)*pas), .5*smoothstep(1.-e, 1., f)); c = mix(c, pal(rg.x + (k-.5)*pas), .5*(1.-smoothstep(0., e, f))); }   // paliers nets, bords sans escalier
           else c = pal(v);
-          if (oa > 0.) { float s = texture2D(O, q).r; c = mix(c, vec3(sl(c.r,s), sl(c.g,s), sl(c.b,s)), oa); }
-          if (tr > 0.) c *= mix(tr, 1., smoothstep(.2, .6, texture2D(TR, q).b));   // mer un peu plus sombre (tr : facteur sur la mer)
+          // sous le seuil z0 (pas de neige, CAPE faible, jet sous 100 km/h) : le fond sombre, terre et eau ; l'eau en bleu ardoise (pas noire : le Léman au milieu de la neige), bord net
+          if (z0 > -1e8) { float e0 = max(fwidth(v), 1e-4)*.8, b0 = 1.-smoothstep(z0-e0, z0, v); vec3 fo = mix(vec3(.086,.157,.227), vec3(.106,.169,.22), ter > .5 ? smoothstep(.2, .6, texture2D(TR, q).b) : 1.); c = mix(c, fo, b0); }
+          if (oa > 0.) { float s = texture2D(O, q).r; c = mix(c, vec3(sl(c.r,s), sl(c.g,s), sl(c.b,s)), oa*(ter > .5 ? smoothstep(.2, .6, texture2D(TR, q).b) : 1.)); }   // pas d'ombre de relief sur l'eau (lacs : le Léman n'est plus noir)
+          if (tr > 0. && z0 < -1e8) c *= mix(tr, 1., smoothstep(.2, .6, texture2D(TR, q).b));   // mer un peu plus sombre (tr : facteur sur la mer)
           if (hach > .5) { float z = texture2D(AL, q).r*255.*20., d = z - max(v, 0.), w = fwidth(d)+1.;
             float m = smoothstep(-w, w, d)*step(1., z), s = 1.-smoothstep(.9, 1.9, abs(mod(gl_FragCoord.x + gl_FragCoord.y, 7.) - 3.5));
             c = mix(c, c*.82, m*.5); c = mix(c, vec3(1.), m*s*.9); }
@@ -406,7 +433,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), hb === ha ? 0 : u); g.uniform4f(U('dom'), lo0, lo1, my(la1), my(la0)); g.uniform4f(U('gr'), lo0, la1, pas, 0);
       if (fin) g.uniform2f(U('gn'), IX.fin.image[0], IX.fin.image[1]); else g.uniform2f(U('gn'), nlon, nlat);
       g.uniform1f(U('img'), fin ? 1 : 0); g.uniform1f(U('avecF'), tf ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]); g.uniform1f(U('oa'), om ? .9 : 0);
-      g.uniform2f(U('cod'), f, o); g.uniform2f(U('rg'), P.gr[0][0], P.gr[P.gr.length - 1][0]); g.uniform1f(U('pas'), ch.pas || 0); g.uniform1f(U('hach'), ch.hach && C.AL ? 1 : 0); g.uniform1f(U('tr'), T ? ch.mer || .86 : 0);
+      const dv = ch.div || 1; g.uniform2f(U('cod'), f * dv, o / dv); g.uniform2f(U('rg'), P.gr[0][0], P.gr[P.gr.length - 1][0]); g.uniform1f(U('z0'), ch.z0 != null ? ch.z0 : -1e9); g.uniform1f(U('ter'), T ? 1 : 0); g.uniform1f(U('pas'), ch.pas || 0); g.uniform1f(U('hach'), ch.hach && C.AL ? 1 : 0); g.uniform1f(U('tr'), T ? ch.mer || .86 : 0);
       const b0 = g.getParameter(g.ARRAY_BUFFER_BINDING); g.bindBuffer(g.ARRAY_BUFFER, C.bandes); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.drawArrays(g.TRIANGLES, 0, C.nb);
       g.bindBuffer(g.ARRAY_BUFFER, b0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.useProgram(GL.pr); }
     // instant affiché -> heure UTC décimale et déclinaison du soleil
@@ -701,11 +728,11 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         par.scrollTo({ left: Math.max(0, x), behavior: par.dataset.vu ? 'smooth' : 'auto' }); par.dataset.vu = 1; } }
       const zl = (DISPO[MID] || {}).europe || [], zv = zl.includes(S.p); $('znw').style.display = zv ? '' : 'none';   // choix de la zone : seulement si ce modèle a la vue Europe pour cette carte
       if (zv) $('zn').innerHTML = [['france', 'France'], ['europe', 'Europe-Atlantique']].map(([z, t]) => `<button type="button" data-z="${z}" aria-pressed="${(z === 'europe') === ZE}">${t}</button>`).join('');
-      $('fil').checked = filOn(); $('fil').disabled = !!PARS[S.p].filets; $('flw').hidden = !(PARS[S.p].fleches && filOn()); $('fle').checked = fleOn(); $('lgb').setAttribute('aria-expanded', S.leg); $('lgb').textContent = S.leg ? 'Fermer' : 'Légende'; $('lg').hidden = !S.leg;
+      $('fil').checked = filOn(); $('fil').disabled = !!PARS[S.p].filets; $('flw').hidden = !(PARS[S.p].fleches && filOn()); $('fle').checked = fleOn(); $('lgb').setAttribute('aria-expanded', S.leg); $('lgb').textContent = S.leg ? 'Fermer' : 'Légende'; $('lg').hidden = !S.leg && !MOBL.matches;
       root.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === S.v));
       $('chw').hidden = !PARS[S.p].ch; $('chf').innerHTML = [['Couleur seule', 0], ['Couleur + chiffres', 1]].map(([t, n]) => `<button type="button" data-chf="${n}" aria-pressed="${!!n === !!S.chf}">${t}</button>`).join('');
       $('vil').innerHTML = VILLES.map(([t, n]) => `<button type="button" data-vil="${n}" aria-pressed="${n === S.vil}">${t}</button>`).join('');
-      $('lg').innerHTML = legende(S.p, 1); $('lg').classList.toggle('mo-acc', accOn()); vglH = null;
+      $('lg').innerHTML = legende(S.p, 1); $('lg').classList.toggle('mo-acc', accOn()); $('lg').classList.toggle('mo-cls', !!(PARS[S.p].cls || (PARS[S.p].tk || []).length > 7));   // légende plus large quand il y a beaucoup de chiffres (classes, cumul) vglH = null;
       const run = IX.run, MX = MODX[MID]; $('src').innerHTML = `${S.pv ? `<span class="mo-pv">${PARS0[S.pv] ? PARS0[S.pv].t : 'Cette carte'} n’est pas calculée pour ${MNOM} : ${PARS[S.p].t} affichée.</span><br>` : ''}Run ${MNOM} du ${paris(run, { day: 'numeric', month: 'long' })} à ${pad(new Date(run).getUTCHours())} UTC (${paris(run, { hour: '2-digit' }).replace(/\D/g, '')} h à Paris), résolution ${IX.res || IX.resolution || MX.resolution}${PASM() > 1 ? `, une carte toutes les ${[...new Set(IX.echeances.slice(1).map((h, i) => h - IX.echeances[i]))].join(' puis ')} h` : ''}.<br>${IX.licence || MX.licence} · relief Terrain Tiles · fond Natural Earth${cielOn() ? ' · vue du ciel Sentinel-2 cloudless 2016 par EOX (CC BY 4.0) · lumières NASA Black Marble' : ''}.`;
       const a = TMIN(), z = TMAX(), r = $('rng'); r.min = a; r.max = z; r.step = .25; frise(); if (root.__pan) root.__pan(); }
     const va = t => { S.t = Math.max(TMIN(), Math.min(TMAX(), t)); precharge(S.t); peins(); };
@@ -760,12 +787,18 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     .then(([ix, fd]) => fd ? [ix, fd] : lis('img/modeles-fond.json').then(f => [ix, f])).then(([ix, fd]) => {
       if (fini) return; IX = ix; FD = fd; if (!ZE) chargeOmb(); const zg = ZE ? 'eu' : 'fr'; if (S.zg !== zg) { S.z = null; S.zg = zg; } VQ = '?v=' + IX.run.replace(/\D/g, ''); $('wait').hidden = true; if (!IX.cartes) IX.cartes = ['pmer', 'z500', 't850'];   // rendu d'avant la v4 (le temps que le workflow de main tourne)
       DISPO[MID] = IX.fr || IX; const voulu = S.pv || S.p; S.pv = null;
+      // cartes à classes (neige au sol, neige fraîche ; maquette « cartes nettes ») : valeurs sans perte (fin_<carte>_hXX, coordonnée de classe), coloriées
+      // pixel par pixel dans la carte graphique, une couleur franche par classe : les limites restent nettes à tout zoom (au lieu d'une image déjà coloriée)
+      for (const [k, B] of Object.entries((IX.fin || {}).classes || {})) if (PARS[k] && (IX.fin.cartes || {})[k] && CLSC[k]) { const C = CLSC[k](B), gr = [[0, CLF], [1, CLF]];
+        B.forEach((_, i) => gr.push([i + 1.0001, C[i]], [i + 2, C[i]]));
+        PARS[k] = { ...PARS[k], champ: { c: k, fin: 1, pas: 1, omb: 1, z0: 1 }, gr, log: 0, tk: B.map((_, i) => i + 1).filter(i => !TKS[k] || TKS[k].includes(B[i - 1])), tkf: i => String(B[i - 1]), cls: B, lg0: 1 }; }
       if (IX.pas && IX.pas.some(x => x > 1)) {   // pluie cumulée depuis l'échéance précédente (3 ou 6 h) : image en intensité moyenne, lecture en cumul
         const ph = () => PASH(PRE(S.t + PASM() / 2)), V0 = PARS.precip.v;
         PARS.precip = { ...PARS.precip, s: 'Précipitations depuis la carte précédente (3 ou 6 h), en intensité moyenne par heure, par type', v: x => V0(x).map((r, i) => i === 0 ? [`Précip. sur ${ph()} h`, r[1]] : r) }; }
       for (const k of Object.keys(PARS)) if (!IX.cartes.includes(k) && !(k === 'precip' && IX.cartes.includes('ciel'))) PARS[k] = { ...PARS[k], absent: 1 };
       if (!PARS[voulu] || PARS[voulu].absent) { S.p = Object.keys(PARS).find(k => !PARS[k].absent) || 'precip'; if (PARS[voulu]) S.pv = voulu; } else S.p = voulu;
-      for (const k in PARS) if (PARS[k].champ && PARS[k].champ.fin && !(IX.fin && IX.fin.cartes[k])) PARS[k] = { ...PARS[k], champ: null };   // rendu sans valeurs fines (avant la v8) : les images, comme avant
+      for (const k in PARS) if (PARS[k].champ && PARS[k].champ.fin && !(IX.fin && IX.fin.cartes[k])) PARS[k] = { ...PARS[k], champ: null };
+      for (const k in PARS) if (PARS[k].champ && !PARS[k].champ.fin && !((IX.iso || {}).champs || {})[PARS[k].champ.c]) PARS[k] = { ...PARS[k], champ: null };   // rendu sans la grille voulue (courant-jet d'avant les cartes nettes) : les images   // rendu sans valeurs fines (avant la v8) : les images, comme avant
       if (S.tv != null) { S.t = (S.tv - Date.parse(IX.run)) / 36e5; S.tv = null; if (S.t > TMAX()) S.t = TMAX(); }   // changement de modèle : même instant (ou la dernière échéance)
       if (S.t == null || S.t < TMIN() || S.t > TMAX()) S.t = TMIN();   // on commence maintenant : les heures passées ne sont pas proposées
       S.t0 = TMIN();   // départ du cumul : l'instant de départ de la lecture (heures depuis le run)
@@ -797,6 +830,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       $('zp').onclick = () => zoome(1.5); $('zm').onclick = () => zoome(1 / 1.5); $('zm').disabled = true;
       $('fil').onchange = e => { if (PARS[S.p].filD) { S.filD = e.target.checked; garde('filetsRafales', S.filD); } else { S.fil = e.target.checked; garde('filets', S.fil); } FIL.cle = ''; FIL.majChamp(); panneau(); precharge(S.t); rebuild(); };
       $('fle').onchange = e => { S.fle = e.target.checked; garde('fleches', S.fle); panneau(); precharge(S.t); rebuild(); };
+      // mobile (maquette « cartes nettes ») : légende en barre fine toujours visible ; un toucher déplie le détail (types, traits, note), un autre le replie
+      for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchend', 'mousedown', 'mouseup']) $('lg').addEventListener(ev, e => { if (MOBL.matches) e.stopPropagation(); });   // le toucher sur la légende ne vise pas la carte
+      $('lg').onclick = e => { e.stopPropagation(); if (!MOBL.matches || e.target.closest('a,button,input')) return; const o = !$('lg').classList.contains('mo-ouv'); $('lg').classList.toggle('mo-ouv', o); $('lg').setAttribute('aria-expanded', o); };
       $('lgb').onclick = () => { S.leg = !S.leg; garde('legende', S.leg); panneau(); rebuild(); };
       root.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => { S.v = +b.dataset.v; garde('vitesse', S.v); panneau(); }; });
       FIL.boucle();
