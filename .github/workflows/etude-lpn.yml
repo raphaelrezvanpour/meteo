@@ -1,0 +1,23 @@
+# étude temporaire (branche agent-jours-etude-lpn seulement) : profils IFS face à la limite pluie-neige d'AROME ; sortie sur agent-jours-etude-lpn-sortie
+name: Etude limite pluie-neige (jetable)
+on:
+  push:
+    branches: [agent-jours-etude-lpn]
+    paths: ['.github/workflows/etude-lpn.yml', 'outils/etude_lpn.py']
+permissions:
+  contents: write
+jobs:
+  etude:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy requests eccodes eccodeslib
+      - run: mkdir -p d && git fetch -q --depth 1 origin donnees-essai && git show FETCH_HEAD:lpn.json > d/lpn.json && git show FETCH_HEAD:previsions.json > d/previsions.json
+      - run: python outils/etude_lpn.py 2>&1 | tee sortie_journal.txt
+      - if: always()
+        run: |
+          mkdir -p sortie && cp sortie_journal.txt sortie/ && cd sortie && git init -q -b s && git add -A
+          git -c user.name=essai -c user.email=essai@local commit -qm etude && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" s:agent-jours-etude-lpn-sortie
