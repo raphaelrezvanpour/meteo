@@ -415,6 +415,16 @@ def _echant_ifs(f, la, lo):
     v[g] = -1.0   # -1 : calotte ou glacier
     return v
 
+def _ep_val(cm, terre, SORTIE, nom, dedans=None):
+    """épaisseur en valeurs (image sans perte) pour la carte nette au zoom de la page Enneigement : v = 12 √cm (1-254), 0 sans neige ou en mer, 255 calottes
+    et glaciers (cm < 0) ; dedans (facultatif) : canal alpha, 0 hors du domaine du modèle"""
+    from PIL import Image
+    c = np.nan_to_num(np.asarray(cm, float), nan=0.0); v = np.where(c >= .01, np.clip(np.round(12 * np.sqrt(np.maximum(c, 0))), 1, 254), 0)
+    v = np.where(terre & (c < 0), 255, np.where(terre, v, 0)).astype(np.uint8)
+    if dedans is None: Image.fromarray(v, 'L').save(os.path.join(SORTIE, nom), 'WEBP', lossless=True, quality=80, method=4)
+    else: Image.fromarray(np.dstack([v, v, v, np.where(dedans, 255, 0).astype(np.uint8)]), 'RGBA').save(os.path.join(SORTIE, nom), 'WEBP', lossless=True, quality=80, method=4)
+    return nom
+
 def _image_ep(cm, terre, mer_glace=None):
     from PIL import Image
     img = np.empty(cm.shape + (3,)); img[:] = _hex('#0F2342'); img[terre] = _hex('#33415C')
@@ -481,6 +491,13 @@ def epaisseur(SORTIE, log, stations, garde_d2=True):
         for nom, n in (('hd', 1400), ('zoom', 2800)):
             la, lo = vue_polaire(h, n); terre = globe.is_land(np.clip(la, -89.9, 89.9), lo)
             im = _graticule(_image_ep(_echant_ifs(F[0], la, lo), terre), h); f_ = f'E{h}_{nom}.webp'; im.save(os.path.join(SORTIE, f_), 'WEBP', quality=82 if nom == 'hd' else 78, method=6); o[h]['carte_' + nom] = f_
+        # valeurs de l'analyse pour la carte nette au zoom (page Enneigement, hémisphère Nord) : épaisseur codée v = 12 √cm (1-254), 0 sans neige ou en mer,
+        # 255 calottes et glaciers ; 2 000 px (≈ 5,5 km par pixel, plus fin qu'IFS à 0,25°), image sans perte
+        if h == 'N':
+            try:
+                from PIL import Image
+                la, lo = vue_polaire(h, 2000); terre = globe.is_land(np.clip(la, -89.9, 89.9), lo); o[h]['val'] = _ep_val(_echant_ifs(F[0], la, lo), terre, SORTIE, 'EN_val.webp')
+            except Exception as e: log('épaisseur : valeurs pour le zoom, échec', repr(e)[:200])
         la, lo = vue_polaire(h, 1400); terre = globe.is_land(np.clip(la, -89.9, 89.9), lo); o[h]['anim'] = []
         for s in pas:
             if s not in F: continue
@@ -504,12 +521,15 @@ def epaisseur(SORTIE, log, stations, garde_d2=True):
                 img[..., 3] = np.where(dedans, 255, 0); img[terre & np.isnan(cm), 3] = 0   # hors du domaine ou sans valeur : transparent (l'image IFS reste dessous)
                 Image.fromarray(img.astype(np.uint8), 'RGBA').save(os.path.join(SORTIE, 'EN_d2.webp'), 'WEBP', quality=80, method=6)
                 o['detail'] = dict(src='DWD ICON-D2 2,2 km', run=run2, carte='EN_d2.webp', box=[round(b, 5) for b in box], taille=[nx, ny])
+                try: o['detail']['val'] = _ep_val(np.where(terre, cm, 0), terre, SORTIE, 'EN_d2_val.webp', dedans & ~(terre & np.isnan(cm)))
+                except Exception as e: log('épaisseur : valeurs ICON-D2 pour le zoom, échec', repr(e)[:200])
                 if ST:
                     dS, jS = T.query(_xyz(np.array([s['la'] for s in ST]), np.array([s['lo'] for s in ST]))); v = CM[jS].copy(); v[dS * 6371 > 3] = np.nan
                     o['verif']['icon_d2'] = _verif(ST, v)
                 log('épaisseur : ICON-D2', run2, nx, 'x', ny, 'px ; vérif', o['verif'].get('icon_d2'))
         except Exception as e: log('épaisseur : ICON-D2 échec', repr(e)[:200]); traceback.print_exc()
-    o['fichiers'] = sorted({v for h in ('N', 'S') for k, v in o[h].items() if k.startswith('carte') and v} | {a['f'] for h in ('N', 'S') for a in o[h].get('anim', [])} | ({o['detail']['carte']} if o['detail'] else set()))
+    o['fichiers'] = sorted({v for h in ('N', 'S') for k, v in o[h].items() if (k.startswith('carte') or k == 'val') and v} | {a['f'] for h in ('N', 'S') for a in o[h].get('anim', [])}
+                           | ({o['detail']['carte']} if o['detail'] else set()) | ({o['detail']['val']} if o['detail'] and o['detail'].get('val') else set()))
     return o
 
 

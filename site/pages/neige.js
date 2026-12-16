@@ -36,7 +36,8 @@
   // ---- échelle de l'épaisseur (cm → couleur), la même que le calcul (outils/neige_monde.py, EP_STOPS)
   const EPS = [[1, '#2B5C8A'], [5, '#3C86B8'], [10, '#5BB0D6'], [25, '#8FD3E6'], [50, '#CFEFF5'], [100, '#FFFFFF'], [200, '#FFE59A'], [400, '#FFB35C']];
   const coulEp = cm => { const x = Math.log(cl(cm, 1, 400)); let i = 0; while (i < EPS.length - 2 && x > Math.log(EPS[i + 1][0])) i++; const a = Math.log(EPS[i][0]), b = Math.log(EPS[i + 1][0]), f = cl((x - a) / (b - a), 0, 1), A = [1, 3, 5].map(k => parseInt(EPS[i][1].slice(k, k + 2), 16)), Bc = [1, 3, 5].map(k => parseInt(EPS[i + 1][1].slice(k, k + 2), 16)); return `rgb(${A.map((u, k) => Math.round(u + (Bc[k] - u) * f)).join(',')})`; };
-  const GRAD = `linear-gradient(90deg,${EPS.map(([v, c]) => `${c} ${(Math.log(v) / Math.log(400) * 100).toFixed(1)}%`).join(',')})`;
+  // légende en classes franches, comme la carte nette au zoom (méthode des « cartes nettes ») : une couleur par palier, de sa valeur à la suivante
+  const GRAD = `linear-gradient(90deg,${EPS.map(([v, c], k) => `${c} ${(Math.log(v) / Math.log(400) * 100).toFixed(1)}% ${(Math.log(k < EPS.length - 1 ? EPS[k + 1][0] : 400) / Math.log(400) * 100).toFixed(1)}%`).join(',')})`;
   const Barre = () => html`<span class="nv-eb" aria-label="Échelle de l’épaisseur de neige, de 1 cm à 400 cm et plus"><i style=${`background:${GRAD}`}></i><span>${[1, 10, 50, 100, 400].map(v => html`<b style="font-weight:500">${v === 400 ? '400+' : v}</b>`)}<b style="font-weight:500">cm</b></span></span>`;
   // ---- projections des cartes (mêmes réglages que le calcul : outils/neige.py pos() et outils/neige_monde.py pos_sud())
   const rho = la => Math.tan(Math.PI / 4 - Math.abs(la) * Math.PI / 360);
@@ -73,7 +74,7 @@
   // ---- CSS de la page (préfixe nv- ; la carte qu'on déplace et qu'on zoome reprend les règles de la page Cyclones)
   const CSS = `.nv{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0B1A33;color:#fff}
 .nv-map{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#132A50 0%,#0B1A33 60%,#081328 100%)}
-.nv-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.nv-ge:active{cursor:grabbing}.nv-ws{position:absolute;inset:0;overflow:hidden}.nv-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}.nv-ws img.nv-base{-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 64%,transparent 71%);mask-image:radial-gradient(circle at 50% 50%,#000 64%,transparent 71%)}
+.nv-nz{position:absolute;inset:0}.nv-nz canvas{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}.nv-nzb{position:absolute;z-index:4;transform:translate(12px,-50%);pointer-events:none;background:rgba(10,20,40,.88);color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.3;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25)}.nv-nzb b{display:block;font-weight:600}.nv-nzb small{display:block;color:#C9D3E3;font-size:11.5px}.nv-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.nv-ge:active{cursor:grabbing}.nv-ws{position:absolute;inset:0;overflow:hidden}.nv-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}.nv-ws img.nv-base{-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 64%,transparent 71%);mask-image:radial-gradient(circle at 50% 50%,#000 64%,transparent 71%)}
 .nv-gr{position:absolute;left:0;right:0;top:0;height:300px;background:linear-gradient(180deg,rgba(8,16,33,.94) 0%,rgba(8,16,33,.8) 36%,rgba(8,16,33,.38) 70%,rgba(8,16,33,0));pointer-events:none;z-index:1}
 .nv-top{position:absolute;z-index:2;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start}.nv-top>*{pointer-events:auto}
 .nv-ti h1{margin:0;color:#fff;font-size:40px;line-height:1.05;letter-spacing:-.02em}.nv-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
@@ -213,6 +214,127 @@ button.nv-lg.nv-bb{border:0;background:none;box-shadow:none;color:inherit;font:i
       ${aide && html`<div class="nv-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
   }
 
+  // ---------- carte nette au zoom (16/12, Raph : « même méthode que Montagne ») : au-delà du zoom ×2,5, hémisphère Nord, une toile couvre la carte visible,
+  // coloriée par le navigateur pixel par pixel : position → latitude et longitude (projection polaire de la carte, inverse de posN) → valeurs publiées
+  // sans perte (N_val.webp : part de neige IMS, glace de mer, terre / mer, bord habituel ; EN_val.webp et EN_d2_val.webp : épaisseur IFS et ICON-D2)
+  // et relief des tuiles d'altitude Terrain Tiles (Terrarium, AWS Open Data ; « relief Mapzen » déjà crédité), ombré comme la carte Montagne.
+  // Classes franches pour l'épaisseur (méthode des « cartes nettes »), bord de la neige net ; la toile suit la carte pendant un geste et se redessine
+  // 0,15 s après (zone visible seulement). Les données gardent leur maille (IMS 24 km, IFS 9 km, ICON-D2 2,2 km) : bords doux, jamais de pixels.
+  const TT = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+  const NZ = { tu: new Map(), att: 0, file: [], val: new Map() };
+  const tuileAlt = (z, x, y, pret) => { const k = z + '/' + x + '/' + y; let e = NZ.tu.get(k);
+    if (e) { if (e.a) return e.a; if (pret && !e.cb.includes(pret)) e.cb.push(pret); return null; }
+    e = { a: null, cb: pret ? [pret] : [] }; NZ.tu.set(k, e);
+    if (NZ.tu.size > 160) { for (const [kk, v] of NZ.tu) { if (v.a && NZ.tu.size > 120) NZ.tu.delete(kk); } }
+    const go = () => { NZ.att++; const im = new Image(); im.crossOrigin = 'anonymous';
+      const fin = ok => { NZ.att--; const n = NZ.file.shift(); if (n) n(); if (!ok) { NZ.tu.delete(k); return; }
+        try { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+          const D = g.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536); for (let i = 0; i < 65536; i++) a[i] = D[i * 4] * 256 + D[i * 4 + 1] + D[i * 4 + 2] / 256 - 32768;
+          e.a = a; const cb = e.cb; e.cb = []; cb.forEach(f => f()); } catch (x) { NZ.tu.delete(k); } };
+      im.onload = () => fin(true); im.onerror = () => fin(false); im.src = TT(z, x, y); };
+    if (NZ.att < 6) go(); else NZ.file.push(Object.assign(go, { k })); return null; };
+  // valeurs sans perte (image → tableau ; canaux gardés : 'r', 'rgb' ou 'ra') ; une fois par adresse
+  const chargeVal = (u, ca) => { let p = NZ.val.get(u); if (p) return p;
+    p = new Promise((ok, ko) => { const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => { try { const w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+        const D = g.getImageData(0, 0, w, h).data, n = w * h, o = { w, h, r: new Uint8Array(n) };
+        if (ca !== 'r') { o.g = new Uint8Array(n); o.b = new Uint8Array(n); } if (ca === 'ra') o.a = new Uint8Array(n);
+        for (let i = 0; i < n; i++) { o.r[i] = D[i * 4]; if (o.g) { o.g[i] = D[i * 4 + 1]; o.b[i] = D[i * 4 + 2]; } if (o.a) o.a[i] = D[i * 4 + 3]; }
+        c.width = c.height = 1; ok(o); } catch (x) { ko(x); } };
+      im.onerror = ko; im.src = u; }); NZ.val.set(u, p); p.catch(() => NZ.val.delete(u)); return p; };
+  // position dans la carte polaire du Nord (fractions du carré) → latitude, longitude : inverse de posN
+  const invN = (fx, fy, o) => { const hs = rho(20), X = fx * 2 * hs - hs, C = fy * 2 * hs - hs, r = Math.hypot(X, C);
+    o[0] = 90 - 2 * Math.atan(r) * 180 / Math.PI; let lo = 10 + Math.atan2(X, C) * 180 / Math.PI; o[1] = ((lo + 540) % 360) - 180; };
+  const hex3 = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  const C_MER = hex3('#0F2342'), C_TER = hex3('#33415C'), C_NEI = hex3('#F4F8FC'), C_GLA = hex3('#7F9BC2'), C_BRD = hex3('#F5B841'), C_CAL = hex3('#8E9DB4');
+  const EPC = EPS.map(e => hex3(e[1])), classeEp = cm => { let i = -1; for (let k = 0; k < EPS.length; k++) if (cm >= EPS[k][0]) i = k; return i; };
+  // échantillons : bilinéaire (valeurs continues) dans une grille w × h ; px, py en pixels de la grille (centre des pixels à +0,5)
+  const bil = (A, w, h, px, py) => { px -= .5; py -= .5; if (px < 0) px = 0; if (py < 0) py = 0; if (px > w - 1.001) px = w - 1.001; if (py > h - 1.001) py = h - 1.001;
+    const ix = px | 0, iy = py | 0, fx = px - ix, fy = py - iy, p = iy * w + ix; return (A[p] * (1 - fx) + A[p + 1] * fx) * (1 - fy) + (A[p + w] * (1 - fx) + A[p + w + 1] * fx) * fy; };
+  const pres = (A, w, h, px, py) => A[cl(py | 0, 0, h - 1) * w + cl(px | 0, 0, w - 1)];
+  // N_val, canal bleu : 0 hors de la zone IMS, sinon 1 + terre + 2 × (bord habituel, 0-100)
+  const terreN = b => b && ((b - 1) & 1), freqN = b => b ? ((b - 1) >> 1) / 100 : 0;
+  // altitude en un point (tuiles déjà chargées seulement) ; NaN si absente
+  const altEn = (z, la, lo) => { const N = 256 * 2 ** z, X = (lo + 180) / 360 * N, s = Math.sin(la * Math.PI / 180), Y = (1 - Math.log((1 + s) / (1 - s)) / (2 * Math.PI)) / 2 * N;
+    const tx = Math.floor(X / 256), ty = Math.floor(Y / 256), e = NZ.tu.get(z + '/' + (((tx % 2 ** z) + 2 ** z) % 2 ** z) + '/' + ty); if (!e || !e.a) return NaN;
+    return bil(e.a, 256, 256, X - tx * 256, Y - ty * 256); };
+  // valeur sous un point de la carte (fractions fx, fy), pour la bulle
+  const valeurEn = (fx, fy, D, ep, z) => { const L = [0, 0]; invN(fx, fy, L); const o = { la: L[0], lo: L[1] }, N = D.n;
+    if (N) { const b = pres(N.b, N.w, N.h, fx * N.w, fy * N.h); o.hors = !b; o.terre = !!terreN(b); o.neige = bil(N.r, N.w, N.h, fx * N.w, fy * N.h) / 254; o.glace = bil(N.g, N.w, N.h, fx * N.w, fy * N.h) / 254; }
+    if (ep && D.e) { let v = null, src = 'IFS'; const d2 = D.d2;
+      if (d2 && d2.v) { const qx = (fx - d2.box[0]) / (d2.box[2] - d2.box[0]) * d2.v.w, qy = (fy - d2.box[1]) / (d2.box[3] - d2.box[1]) * d2.v.h;
+        if (qx >= 0 && qy >= 0 && qx < d2.v.w && qy < d2.v.h && pres(d2.v.a, d2.v.w, d2.v.h, qx, qy) > 127) { v = pres(d2.v.r, d2.v.w, d2.v.h, qx, qy) === 255 ? 255 : bil(d2.v.r, d2.v.w, d2.v.h, qx, qy); src = 'ICON-D2'; } }
+      if (v == null) { const E_ = D.e, px = fx * E_.w, py = fy * E_.h; v = pres(E_.r, E_.w, E_.h, px, py) === 255 ? 255 : bil(E_.r, E_.w, E_.h, px, py); }
+      o.cal = v >= 254.5; o.cm = o.cal ? null : (v / 12) * (v / 12); o.src = src; }
+    if (z) { const a = altEn(z, o.la, o.lo); if (isFinite(a)) { o.alt = a; if (a <= 0 && o.terre === undefined) o.terre = false; } }
+    return o; };
+  function NetZoom({ V, l0, t0, Sz, Wv, Hm, D, ep, bord, mob }) {
+    const cv = useRef(null), [Vr, setVr] = useState(null), [n, setN] = useState(0), zR = useRef(0), [bul, setBul] = useState(null);
+    const q = mob ? 1 : Math.min(1.25, devicePixelRatio || 1);
+    // redessin 0,15 s après le dernier mouvement (et quand une tuile arrive)
+    useEffect(() => { const t = setTimeout(() => { const c = cv.current; if (!c) return; const W = Math.round(Wv * q), H = Math.round(Hm * q); c.width = W; c.height = H;
+      const g = c.getContext('2d'), I = g.createImageData(W, H), O = I.data, A = new Float32Array(W * H), Nv = D.n, Ev = ep ? D.e : null, d2 = ep ? D.d2 : null, L = [0, 0];
+      // échelle : mètres par pixel de la toile au centre ; niveau des tuiles : un pixel de tuile pour 1 à 2 pixels de la toile
+      const f2 = (sx, sy) => [((sx / q - V.x) / V.s - l0) / Sz, ((sy / q - V.y) / V.s - t0) / Sz];
+      const [ax, ay] = f2(W / 2, H / 2), [bx, by] = f2(W / 2 + 1, H / 2); const La = [0, 0], Lb = [0, 0]; invN(ax, ay, La); invN(bx, by, Lb);
+      const R_ = Math.PI / 180, dm = 12742e3 * Math.asin(Math.sqrt(Math.sin((Lb[0] - La[0]) * R_ / 2) ** 2 + Math.cos(La[0] * R_) * Math.cos(Lb[0] * R_) * Math.sin((Lb[1] - La[1]) * R_ / 2) ** 2)) || 1;
+      const z = cl(Math.floor(Math.log2(156543.03 * Math.cos(La[0] * R_) / dm)) - 1, 3, 12); zR.current = z;
+      const Nz = 256 * 2 ** z, rel = V.s >= 2.5, need = new Set();
+      const kE = 2.2 * Math.pow(Math.min(1, dm / 340), .2), az = 315 * R_, al = 42 * R_, sA = Math.sin(al), cA = Math.cos(al);
+      const FX = new Float32Array(W * H), FY = new Float32Array(W * H);
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const p = j * W + i, fx = ((((i + .5) / q - V.x) / V.s) - l0) / Sz, fy = ((((j + .5) / q - V.y) / V.s) - t0) / Sz; FX[p] = fx; FY[p] = fy;
+        if (!rel || fx < 0 || fy < 0 || fx > 1 || fy > 1) { A[p] = NaN; continue; }
+        invN(fx, fy, L); const X = (L[1] + 180) / 360 * Nz, sn = Math.sin(L[0] * R_), Y = (1 - Math.log((1 + sn) / (1 - sn)) / (2 * Math.PI)) / 2 * Nz;
+        const tx = Math.floor(X / 256), ty = Math.floor(Y / 256), kx = ((tx % 2 ** z) + 2 ** z) % 2 ** z, k = z + '/' + kx + '/' + ty, e = NZ.tu.get(k);
+        if (e && e.a) A[p] = bil(e.a, 256, 256, X - tx * 256, Y - ty * 256); else { A[p] = NaN; need.add(k); } }
+      need.forEach(k => { const [zz, xx, yy] = k.split('/').map(Number); tuileAlt(zz, xx, yy, () => setN(x => x + 1)); });
+      // bord habituel : lisse, sur la grille de N_val
+      const FR = bord && !ep && Nv ? new Float32Array(W * H) : null;
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const p = j * W + i, o = p * 4, fx = FX[p], fy = FY[p];
+        if (fx < 0 || fy < 0 || fx > 1 || fy > 1) { O[o + 3] = 0; continue; }
+        const nx = fx * Nv.w, ny = fy * Nv.h, b = pres(Nv.b, Nv.w, Nv.h, nx, ny), hors = !b;
+        // terre ou mer : le relief quand il est là (côtes nettes), sinon la grille
+        const h = A[p], terre = isFinite(h) ? h > 0 : !!terreN(b);
+        let r, gg, bb, f = 1;
+        if (!terre) { const gl = bil(Nv.g, Nv.w, Nv.h, nx, ny) / 254; [r, gg, bb] = C_MER; if (gl > .5) { r = r * .55 + C_GLA[0] * .45; gg = gg * .55 + C_GLA[1] * .45; bb = bb * .55 + C_GLA[2] * .45; } }
+        else {
+          // ombrage (même lumière que Montagne : nord-ouest de l'écran, 42°)
+          if (isFinite(h)) { const hl = A[j * W + Math.max(0, i - 1)], hr = A[j * W + Math.min(W - 1, i + 1)], hu = A[Math.max(0, j - 1) * W + i], hd = A[Math.min(H - 1, j + 1) * W + i];
+            if (isFinite(hl) && isFinite(hr) && isFinite(hu) && isFinite(hd)) { const gx = (Math.max(hr, 0) - Math.max(hl, 0)) / (2 * dm / q), gy = (Math.max(hd, 0) - Math.max(hu, 0)) / (2 * dm / q);
+              const sl = Math.atan(kE * Math.hypot(gx, gy)), as = Math.atan2(-gx, gy), sh = cl((sA * Math.cos(sl) + cA * Math.sin(sl) * Math.cos(az - as)) / sA, 0, 2); f = cl(.42 + .62 * sh, .3, 1.25); } }
+          if (ep) { let v = null;
+            if (d2 && d2.v) { const qx = (fx - d2.box[0]) / (d2.box[2] - d2.box[0]) * d2.v.w, qy = (fy - d2.box[1]) / (d2.box[3] - d2.box[1]) * d2.v.h;
+              if (qx >= 0 && qy >= 0 && qx < d2.v.w && qy < d2.v.h && pres(d2.v.a, d2.v.w, d2.v.h, qx, qy) > 127) v = pres(d2.v.r, d2.v.w, d2.v.h, qx, qy) === 255 ? 255 : bil(d2.v.r, d2.v.w, d2.v.h, qx, qy); }
+            if (v == null) { const px = fx * Ev.w, py = fy * Ev.h; v = pres(Ev.r, Ev.w, Ev.h, px, py) === 255 ? 255 : bil(Ev.r, Ev.w, Ev.h, px, py); }
+            if (v >= 254.5) { [r, gg, bb] = C_CAL; f = .7 + .3 * f; }
+            else { const k = classeEp((v / 12) * (v / 12)); if (k >= 0) { [r, gg, bb] = EPC[k]; f = .62 + .38 * f; } else [r, gg, bb] = C_TER; } }
+          else { const nv = bil(Nv.r, Nv.w, Nv.h, nx, ny) / 254, sN = cl((nv - .42) / .16, 0, 1);
+            r = C_TER[0] + (C_NEI[0] - C_TER[0]) * sN; gg = C_TER[1] + (C_NEI[1] - C_TER[1]) * sN; bb = C_TER[2] + (C_NEI[2] - C_TER[2]) * sN; f = f * (1 - sN) + sN * cl(.6 + .4 * f, 0, 1.1);
+            if (FR) { const q0 = Nv.b, w = Nv.w, hh = Nv.h, px = nx - .5, py = ny - .5, ix = cl(px | 0, 0, w - 2), iy = cl(py | 0, 0, hh - 2), ux = px - ix, uy = py - iy, P0 = iy * w + ix;
+              FR[p] = (freqN(q0[P0]) * (1 - ux) + freqN(q0[P0 + 1]) * ux) * (1 - uy) + (freqN(q0[P0 + w]) * (1 - ux) + freqN(q0[P0 + w + 1]) * ux) * uy; } } }
+        if (hors) { r *= .7; gg *= .7; bb *= .7; }
+        const m_ = terre ? f : 1; O[o] = Math.min(255, r * m_); O[o + 1] = Math.min(255, gg * m_); O[o + 2] = Math.min(255, bb * m_); O[o + 3] = 255; }
+      // trait du bord habituel (neige au moins une année sur deux ce jour-là), sur les terres seulement
+      if (FR) { const lw = Math.max(1, Math.round(1.6 * q)); for (let j = lw; j < H - lw; j++) for (let i = lw; i < W - lw; i++) { const p = j * W + i, a = FR[p] - .5; if (!isFinite(a)) continue;
+        if ((FR[p + lw] - .5) * a < 0 || (FR[p + lw * W] - .5) * a < 0) { const o = p * 4; if (O[o + 3] && isFinite(A[p]) ? A[p] > 0 : true) { O[o] = C_BRD[0]; O[o + 1] = C_BRD[1]; O[o + 2] = C_BRD[2]; } } } }
+      g.putImageData(I, 0, 0); setVr(V); }, Vr ? 150 : 0); return () => clearTimeout(t); }, [V.s, V.x, V.y, Wv, Hm, ep, bord, n, D]);
+    // la toile suit la carte pendant un geste : même transformation que l'image, depuis la vue où elle a été dessinée
+    const k = Vr ? V.s / Vr.s : 1, tx = Vr ? V.x - Vr.x * k : 0, ty = Vr ? V.y - Vr.y * k : 0;
+    // bulle de valeur : survol à la souris, toucher bref sur téléphone
+    const quoi = (cx, cy) => { const fx = ((cx - V.x) / V.s - l0) / Sz, fy = ((cy - V.y) / V.s - t0) / Sz; if (fx < 0 || fy < 0 || fx > 1 || fy > 1) return null; return { x: cx, y: cy, v: valeurEn(fx, fy, D, ep, zR.current) }; };
+    const surv = e => { if (e.pointerType !== 'mouse' || e.buttons) { if (e.buttons) setBul(null); return; } const r = e.currentTarget.getBoundingClientRect(); setBul(quoi(e.clientX - r.left, e.clientY - r.top)); };
+    const tap = e => { if (e.pointerType === 'mouse') return; const r = e.currentTarget.getBoundingClientRect(), b = quoi(e.clientX - r.left, e.clientY - r.top); setBul(b); };
+    useEffect(() => { if (!bul || !mob) return; const t = setTimeout(() => setBul(null), 3500); return () => clearTimeout(t); }, [bul]);
+    const txt = v => { if (!v) return null; const alt = ok(v.alt) && v.alt > 0 ? ` · ${NBm(Math.round(v.alt / 10) * 10)}${NB}m` : '';
+      if (v.terre === false || (v.alt != null && v.alt <= 0)) return [v.glace > .5 ? 'Glace de mer' : 'Mer', ''];
+      if (ep) return v.cal ? ['Glacier ou calotte', alt] : v.cm >= 1 ? [`≈ ${cmT(v.cm < 10 ? Math.round(v.cm) : Math.round(v.cm / 5) * 5)} de neige`, `${alt} · ${v.src}`] : ['Pas de neige', alt];
+      return [v.hors ? 'Hors de la carte IMS' : v.neige >= .5 ? 'Neige au sol' : 'Pas de neige', `${alt}${v.hors ? '' : ' · IMS 24 km'}`]; };
+    const tb = bul && txt(bul.v);
+    return html`<div class="nv-nz" onPointerMove=${surv} onPointerLeave=${() => setBul(null)} onPointerUp=${tap}>
+      <canvas ref=${cv} aria-hidden="true" style=${`width:${Wv}px;height:${Hm}px;transform:translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${k.toFixed(4)});opacity:${Vr ? 1 : 0}`}></canvas>
+      ${tb && html`<span class="nv-nzb" style=${`left:${bul.x.toFixed(0)}px;top:${bul.y.toFixed(0)}px`}><b>${tb[0]}</b>${tb[1] ? html`<small>${tb[1].replace(/^ · /, '')}</small>` : null}</span>`}</div>`;
+  }
+
   // étiquettes sans chevauchement : obstacles {b: [x0, y0, x1, y1]} d'abord, puis étiquettes {x, y (milieu), t, f, ancre, p, alt} de la plus prioritaire à la moins ; celles qui ne tiennent pas ne sont pas posées
   const place = (L, W, H) => { const pris = L.filter(l => l.b).map(l => l.b), out = [];
     L.filter(l => !l.b).sort((a, b) => b.p - a.p).forEach(l => { const w = String(l.t).length * l.f * .58 + (l.pad || 0), h = l.f + (l.padv || 4);
@@ -296,6 +418,7 @@ button.nv-lg.nv-bb{border:0;background:none;box-shadow:none;color:inherit;font:i
     const [rep, setRep] = useState(() => { try { return localStorage.getItem(REP) === '1'; } catch (e) { return false; } });
     const [bord, setBord0] = useState(() => { try { return localStorage.getItem(BORD) !== '0'; } catch (e) { return true; } }), setBord = x => { setBord0(x); try { localStorage.setItem(BORD, x ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     const basculeRep = () => { const n = !rep; setRep(n); try { localStorage.setItem(REP, n ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+    const [nzD, setNzD] = useState(null), [nzVeut, setNzVeut] = useState(false);   // valeurs de la carte nette au zoom (hémisphère Nord), chargées au premier zoom
     const [couche, setCouche] = useState('sol'), [zE, setZE] = useState(false), [dE, setDE] = useState(false), [zN, setZN] = useState({}), zReq = useRef({}), [epPret, setEpPret] = useState(null);
     const [J, setJ] = useState(null), [err, setErr] = useState(false), [B, setB] = useState(undefined), [MO, setMO] = useState(undefined), [h, setH] = useState('N'), [comp, setComp] = useState(null), [zone, setZone] = useState(null), [vue, setVue] = useState(0), [, setPolice] = useState(0);
     useEffect(() => { css(); const t0 = document.title; document.title = 'Enneigement · Embellie'; document.body.classList.add('ocean');
@@ -313,6 +436,11 @@ button.nv-lg.nv-bb{border:0;background:none;box-shadow:none;color:inherit;font:i
       const pn = e.parentElement.querySelector('.nv-pn'), sb = e.parentElement.querySelector('.nv-sb'), xp = pn ? Math.round(pn.getBoundingClientRect().left - mp.left) : null, ys = sb ? Math.round(sb.getBoundingClientRect().top - mp.top) : null;
       const cle = JSON.stringify([R, xp, ys]); if (cle !== JSON.stringify(boite && [boite.R, boite.xp, boite.ys])) setBoite({ R, b: Math.max(0, ...R.map(q => q[3])), xp, ys }); });
     const EPd = J && J.epaisseur ? J.epaisseur : null;
+    useEffect(() => { if (!nzVeut || !J || !J.hemis || !J.hemis.N || !J.hemis.N.val) return; let fini = false; const v = J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', u = f => E.img('neige', f) + v;
+      const ep = J.epaisseur && J.epaisseur.N && J.epaisseur.N.val, d2 = J.epaisseur && J.epaisseur.detail && J.epaisseur.detail.val ? J.epaisseur.detail : null;
+      Promise.all([chargeVal(u(J.hemis.N.val), 'rgb'), ep ? chargeVal(u(ep), 'r').catch(() => null) : null, d2 ? chargeVal(u(d2.val), 'ra').catch(() => null) : null])
+        .then(([n, e, dv]) => { if (!fini) setNzD({ n, e, d2: dv ? { v: dv, box: d2.box } : null }); }).catch(() => { if (!fini) setNzD(null); });
+      return () => { fini = true; }; }, [nzVeut, J && J.maj]);
     useEffect(() => { if (couche !== 'ep' || !EPd) return; let fini = false; const ch = (u, f) => { const im = new Image(); im.onload = () => { if (!fini) f(true); }; im.src = E.img('neige', u) + (J.maj ? '?v=' + J.maj.replace(/\D/g, '') : ''); };
       ['N', 'S'].forEach(k => EPd[k] && EPd[k].carte_zoom && ch(EPd[k].carte_zoom, setZE)); EPd.detail && ch(EPd.detail.carte, setDE);
       (EPd.N && EPd.N.anim || []).concat(EPd.S && EPd.S.anim || []).forEach(a => { const im = new Image(); im.src = E.img('neige', a.f); }); return () => { fini = true; }; }, [couche, !!EPd]);
@@ -355,7 +483,8 @@ button.nv-lg.nv-bb{border:0;background:none;box-shadow:none;color:inherit;font:i
     // zoom jusqu'au niveau où l'image la plus fine reste nette (≈ 1,3 pixel d'écran par pixel d'image) : 2 800 px (cartes « zoom ») ou 1 400 px ;
     // couche Épaisseur de l'hémisphère Nord avec le détail ICON-D2 (2 km) : jusqu'à ×8 (c'est là qu'on agrandit, sur les Alpes)
     const dpr = Math.min(2, devicePixelRatio || 1), pxMax = enEp ? (EP.carte_zoom ? 2800 : 1400) : P && P.carte_zoom && (bord ? true : P.carte_nu_zoom) ? 2800 : 1400;
-    const zMax = enEp && h === 'N' && EPd.detail ? 8 : cl(pxMax / (Sz * dpr) * 1.3, 1.5, 8);
+    // carte nette au zoom (valeurs + relief des tuiles) : jusqu'à ×32 dans l'hémisphère Nord, comme la page Montagne ; sinon jusqu'au zoom où l'image reste nette
+    const nzOk = h === 'N' && nzD && nzD.n && (!enEp || nzD.e), zMax = nzOk ? 32 : enEp && h === 'N' && EPd.detail ? 8 : cl(pxMax / (Sz * dpr) * 1.3, 1.5, 8);
     // bornes : de la vue d'ensemble au zoom net ; le centre de la zone visible reste toujours sur la carte (on peut amener n'importe quel point sous les yeux)
     const borne = n => { const s = cl(n.s, 1, zMax); return { s, x: cl(n.x, vcx - (l0 + Sz) * s, vcx - l0 * s), y: cl(n.y, vcy - (t0 + Sz) * s, vcy - t0 * s) }; };
     const pos = h === 'S' ? posS : posN, moiP = h === 'N' && P && P.carte && vi && ok(vi.la) && vi.la > 15 ? pos(vi.la, vi.lo) : null;
@@ -370,6 +499,8 @@ button.nv-lg.nv-bb{border:0;background:none;box-shadow:none;color:inherit;font:i
       if (zs && !zReq.current[zs]) { zReq.current[zs] = 1; const im = new Image(); im.onload = () => setZN(z => ({ ...z, [zs]: 1 })); im.src = url(zs); }
       const src = enEp ? (zE && V.s > 1.2 && EP.carte_zoom ? url(EP.carte_zoom) : url(EP.carte_hd)) : zs && zN[zs] ? url(zs) : !bord && h === 'N' && N.carte_nu ? url(N.carte_nu) : url(P.carte_hd || P.carte);
       const det = enEp && h === 'N' && iEa === 0 && dE && EPd.detail && V.s >= 1.8 ? EPd.detail : null;
+      if (h === 'N' && V.s > 1.6 && !nzVeut) setTimeout(() => setNzVeut(true), 0);
+      const nz = nzOk && V.s >= 2.5 && (!enEp || iEa === 0) ? html`<${NetZoom} V=${V} l0=${l0} t0=${t0} Sz=${Sz} Wv=${Wv} Hm=${Hm} D=${nzD} ep=${enEp} bord=${bord} mob=${mob}/>` : null;
       // couche Épaisseur, carte agrandie : hauteurs mesurées aux stations, même échelle de couleurs (repères masquables)
       const pts = enEp && h === 'N' && rep && iEa === 0 && V.s >= 2.2 ? STm.filter(x => ok(x.hs) && ok(x.la) && (x.src !== 'eccc' || !x.t || Date.now() - Date.parse(x.t + 'T12:00:00Z') < 3 * 864e5)).map(x => { const q = posN(x.la, x.lo), p = X(q[0], q[1]); return { x, p }; }) : [];
       const etq = rep ? (P.etiq || []).filter(e => e.type !== 'pole' && ok(e.x)).map(e => { const [x, y] = X(e.x / 100, e.y / 100); return { k: 't', x, y, t: e.nom, f: 11.5, p: 1, alt: [[x, 'middle', -14], [x, 'middle', 14]] }; }) : [];
@@ -385,6 +516,7 @@ button.nv-lg.nv-bb{border:0;background:none;box-shadow:none;color:inherit;font:i
         ${enEp && EA.length > 1 && FL.gl.ok && epPret !== false && html`<${FL.Fondu} key=${'ep' + h} urls=${EA.map(a => url(a.f))} H=${H2} w=${Wv} h=${Hm} masque=${[.4525, .502]} visible=${() => H2.t > .001}
           place=${() => [[l0 * V.s + V.x, t0 * V.s + V.y, Sz * V.s, Sz * V.s]]} onPret=${setEpPret}/>`}
         ${det && html`<img src=${url(det.carte)} alt="" draggable="false" style=${`left:${((l0 + det.box[0] * Sz) * V.s + V.x).toFixed(1)}px;top:${((t0 + det.box[1] * Sz) * V.s + V.y).toFixed(1)}px;width:${((det.box[2] - det.box[0]) * Sz * V.s).toFixed(1)}px;height:${((det.box[3] - det.box[1]) * Sz * V.s).toFixed(1)}px`}/>`}
+        ${nz}
         ${ptsV.map(o => html`<span class="nv-pt" style=${`left:${o.p[0].toFixed(1)}px;top:${o.p[1].toFixed(1)}px;background:${o.x.hs >= 1 ? coulEp(o.x.hs) : '#33415C'}`}></span>`)}
         ${moiOk && html`<span class="nv-moi" style=${`left:${moi[0].toFixed(1)}px;top:${moi[1].toFixed(1)}px`}></span>`}
         ${labs.map(e => e.k === 'moi' ? html`<span class="nv-moil" style=${`left:${e.x0.toFixed(0)}px;top:${e.y0.toFixed(0)}px`}>${e.t}</span>` : e.k === 'pt' ? html`<span class="nv-ptl" style=${`left:${e.x0.toFixed(0)}px;top:${(e.y0 + 1).toFixed(0)}px`}>${e.t}</span>` : html`<span class="nv-lab" style=${`left:${e.x0.toFixed(0)}px;top:${(e.y0 + 1).toFixed(0)}px`}>${e.t}</span>`)}</div>`; };

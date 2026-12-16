@@ -577,6 +577,17 @@ def main():
             sauve(rendu(2800, a0, G, FREQ, lw=6), 'N_zoom.webp', 76); sauve(rendu(2800, a0, G, None, lw=6), 'N_nu_zoom.webp', 76)
             o['carte_zoom'], o['carte_nu_zoom'] = 'N_zoom.webp', 'N_nu_zoom.webp'; FICH += ['N_zoom.webp', 'N_nu_zoom.webp']
         except Exception as e: log('cartes pour le zoom : échec', e)
+        # valeurs pour la carte nette au zoom (page Enneigement, demande de Raph le 16/12) : la page colorie elle-même, sur le relief des tuiles d'altitude,
+        # à partir de ces valeurs (image sans perte, 1 400 px suffisent : IMS est à 24 km) ; R = part de neige, V = part de glace de mer (0-254),
+        # B = 0 hors de la zone IMS, 128 mer, 255 terre
+        try:
+            la_, lo_, terre_, r_, c_ = geo_vue(1400, G)
+            nv = echant(a0 == 4, r_, c_); gl = echant(a0 == 3, r_, c_); de = echant(a0 > 0, r_, c_) > .5
+            V = np.zeros((1400, 1400, 3), np.uint8); V[..., 0] = np.round(np.clip(nv, 0, 1) * 254); V[..., 1] = np.round(np.clip(gl, 0, 1) * 254)
+            V[..., 2] = np.where(de, np.where(terre_, 255, 128), 0)
+            pv = os.path.join(SORTIE, 'N_val.webp'); Image.fromarray(V, 'RGB').save(pv, 'WEBP', lossless=True, quality=80, method=4)
+            o['val'] = 'N_val.webp'; FICH.append('N_val.webp'); log(f'valeurs pour le zoom : {os.path.getsize(pv) / 1e3:.0f} Ko')
+        except Exception as e: log('valeurs pour le zoom : échec', e)
         log(f'cartes : {t2 / 1e3:.0f} Ko et {t1 / 1e3:.0f} Ko')
         tot = 0
         for k in range(29, -1, -1):
