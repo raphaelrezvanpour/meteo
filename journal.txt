@@ -1,0 +1,7 @@
+[ciel] VizieR https://vizier.cds.unistra.fr/viz-bin/asu-tsv 404 Client Error: Not Found for url: https://vizier.cds.unistra.fr/viz-bin/asu-tsv?-source=I/239/hip
+[ciel] étoiles : VizieR https://vizier.cfa.harvard.edu/viz-bin/asu-tsv
+[ciel] étoiles : 1009
+[ciel] nuit.json : 18 heures, 49 villes
+[ciel] astres : Station spatiale, 34 survols, 1087 positions
+[ciel] astres : 8 éclipses de Soleil possibles en 3 ans
+[ciel] jour.json écrit : Ciel partagé cette nuit | Les meilleures chances : Strasbourg, Metz. | Lune éclairée à 46 % (premier quartier), à voir : Vénus, Mars, Jupiter, Saturne, nuit noire dès 18 h 50.
