@@ -50,7 +50,7 @@ def ecrit(OUT, h, F, avant):
     if 'pmer' in F: d['pmer'] = i2(F['pmer'], 1, 100000)                      # Pa - 100000 (0 = hors domaine)
     for n in ('z500', 'iso0', 'lpn'):
         if n in F: d[n] = i2(F[n])                                            # m
-    if 'sd' in F: d['sd'] = i2(np.clip(np.nan_to_num(F['sd']), 0, 60), 100)   # neige au sol (facultatif) : m → cm
+    if 'sd' in F: sd = np.nan_to_num(F['sd']); d['sd'] = i2(np.where((sd >= 0) & (sd < 50), sd, 0), 100)   # neige au sol (facultatif) : m → cm ; valeurs manquantes (énormes) → 0
     if 't850' in F: d['t850'] = i2(F['t850'], 100)                            # centièmes de °C
     if 't2' in F: d['t2'] = i2(F['t2'] - 273.15, 100)                         # centièmes de °C
     if 'raf' in F: d['raf'] = F['raf'].astype('f2')                           # m/s

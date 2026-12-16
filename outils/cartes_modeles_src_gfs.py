@@ -96,6 +96,7 @@ def champs(run, echs):
         N = {k: v[0] for k, v in morceaux(url(run, ech, '0p50'), NIVS).items()}
         F = {'_grille': dict(GRILLE)}
         F.update({k: S[k].astype('f4') for k in ('pmer', 't2', 'u', 'v', 'raf', 'cl', 'cm', 'ch', 'cape', 'sd') if k in S})
+        if 'sd' in F: F['sd'] = np.where(np.isfinite(F['sd']) & (F['sd'] >= 0) & (F['sd'] < 10), F['sd'], 0).astype('f4')   # SNOD : valeur manquante en mer
         ps = [n for n in NIV if f't{n}' in N and f'z{n}' in N]
         if 850 in ps and 500 in ps:
             nv = dict(p=ps, t=np.stack([N[f't{n}'] for n in ps]).astype('f4'), z=(np.stack([N[f'z{n}'] for n in ps]) * 9.80665).astype('f4'))   # HGT de GFS en m géopotentiels → m²/s²
