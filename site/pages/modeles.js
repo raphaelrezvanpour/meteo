@@ -942,7 +942,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const PT = new Map(); let g0 = null;
     const pdown = e => { if (e.target.closest('button,input,.lec,.pn')) return; PT.set(e.pointerId, [e.clientX, e.clientY]); $('map').setPointerCapture(e.pointerId);
       const L2 = [...PT.values()]; g0 = { z: { ...S.z }, vb: VB.slice(), pts: L2.map(p => p.slice()), d: L2.length > 1 ? Math.hypot(L2[0][0] - L2[1][0], L2[0][1] - L2[1][1]) : 0, bouge: false, x: e.clientX, y: e.clientY }; };
-    const pmove = e => { if (!PT.has(e.pointerId)) { if (e.pointerType === 'mouse' && !PT.size && !e.target.closest('button,input,.lec,.pn')) vise(e); return; }   // la souris sur les boutons (lecture…) ne lit pas la carte dessous (avant : valeurs téléchargées à chaque heure de la lecture) PT.set(e.pointerId, [e.clientX, e.clientY]); const L2 = [...PT.values()], r0 = $('map').getBoundingClientRect();
+    const pmove = e => { if (!PT.has(e.pointerId)) { if (e.pointerType === 'mouse' && !PT.size && !e.target.closest('button,input,.lec,.pn')) vise(e); return; }
+      PT.set(e.pointerId, [e.clientX, e.clientY]); const L2 = [...PT.values()], r0 = $('map').getBoundingClientRect();   // la souris sur les boutons (lecture…) ne lit pas la carte dessous (avant : valeurs téléchargées à chaque heure de la lecture)
       if (!g0.bouge && Math.hypot(e.clientX - g0.x, e.clientY - g0.y) < 5 && L2.length === 1) return; g0.bouge = true; $('pt').hidden = true;
       if (L2.length >= 2 && g0.d) { const d = Math.hypot(L2[0][0] - L2[1][0], L2[0][1] - L2[1][1]), mx = (L2[0][0] + L2[1][0]) / 2 - r0.left, my2 = (L2[0][1] + L2[1][1]) / 2 - r0.top, s = Math.max(1, Math.min(8, g0.z.s * d / g0.d)), kk = VB0[2] / s / r0.width;
         const ax = g0.vb[0] + ((g0.pts[0][0] + g0.pts[1][0]) / 2 - r0.left) * (g0.vb[2] / r0.width), ay = g0.vb[1] + ((g0.pts[0][1] + g0.pts[1][1]) / 2 - r0.top) * (g0.vb[2] / r0.width);
