@@ -1,0 +1,84 @@
+/home/runner/work/meteo/meteo/outils/neige.py:335: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  aujourdhui = dt.date.fromisoformat(os.environ['NEIGE_DATE']) if os.environ.get('NEIGE_DATE') else dt.datetime.utcnow().date()
+[   0.3 s] pas encore d’IMS pour le 2026-12-16
+[   0.3 s] dernier jour IMS : 2026-12-15 classes {0: 258403, 1: 500401, 2: 187699, 3: 18069, 4: 84004}
+[   0.3 s] grille IMS (cache) : {'lon0': 100, 'fl': 0, 'mi': 1, 'cell': 23.684997, 'n': 1024}
+[   0.5 s] série : 410 jours gardés, 0 à calculer
+[   0.5 s] années passées (cache) : 28
+[   1.0 s] Rutgers (wkcov.nhland.txt) : 3102 semaines, (1966, 40) → (2026, 48) ; exemple de ligne : '1966  40  15187919'
+[   1.0 s] coefficients IMS → Rutgers : {'nh': 1.22, 'nh_gl': 1.046} {'nh': 56, 'nh_gl': 56}
+/home/runner/work/meteo/meteo/outils/neige.py:451: RuntimeWarning: Mean of empty slice
+  clim = np.nanmean(M, axis=0) if len(M) else None
+[   1.0 s] surface du 2026-12-15 : 45.98 M km² (brut 43.94, coef 1.046, base nh_gl) ; écart 1.755307829387533 ; hier 650476.0623079903 ; semaine 2917568.7151931464 ; rang 8/61 (grande)
+[   1.1 s] nouveauté : {'sens': 'gagne', 'aire': 245146.56384453762, 'la': 39.39592827652065, 'lo': -89.60689408124654, 'lieu': 'les Grands Lacs'}
+/home/runner/work/meteo/meteo/outils/neige.py:559: RuntimeWarning: All-NaN slice encountered
+  rec = np.nanmin(Mh, axis=0); recmax = np.nanmax(Mh, axis=0)
+[   8.1 s] cartes : 52 Ko et 102 Ko
+[  14.8 s] animation : 30 images, 1069 Ko
+[  15.3 s] GMASI : 2026-12-15 GMASI-Snowice-2km_v1r1_blend_s202612150000000_e202612152359599_c202612160218197.nc
+[  16.3 s]   GMASI DaysSinceLastUpdate (9000, 18000) int16 {'_Netcdf4Coordinates': [0, 1], 'long_name': 'Days Since Last Update', 'coordinates': 'Latitude Longitude', 'Description': 'Number of days since the state of the grid cell was last updated'}
+[  16.3 s]   GMASI IceAreaExtentNorthernHemisphere () float32 {'long_name': 'Ice Area Extent Northern Hemisphere', 'Units': 'km2'}
+[  16.3 s]   GMASI IceAreaExtentSouthernHemisphere () float32 {'long_name': 'Ice Area Extent Southern Hemisphere', 'Units': 'km2'}
+[  16.3 s]   GMASI Latitude (9000,) float32 {'_Netcdf4Coordinates': [0], 'CLASS': 'DIMENSION_SCALE', 'NAME': 'Latitude', '_Netcdf4Dimid': 0, 'standard_name': 'latitude', 'units': 'degrees_north'}
+[  16.3 s]   GMASI Longitude (18000,) float32 {'_Netcdf4Coordinates': [1], 'CLASS': 'DIMENSION_SCALE', 'NAME': 'Longitude', '_Netcdf4Dimid': 1, 'standard_name': 'longitude', 'units': 'degrees_east'}
+[  16.3 s]   GMASI QualityFlag (9000, 18000) int8 {'_Netcdf4Coordinates': [0, 1], 'long_name': 'Quality Flag', 'coordinates': 'Latitude Longitude', 'flag_values': [0, 1, 2, 3, 4, 9], 'flag_meanings': 'Highest_confidence High_confidence Moderate_confidence Low_confidence Very_low_confidence Undetermined'}
+[  16.3 s]   GMASI SnowAreaExtentAustraliaNZ () float32 {'long_name': 'Snow Area Extent AustraliaNZ', 'Units': 'km2'}
+[  16.3 s]   GMASI SnowAreaExtentEurasia () float32 {'long_name': 'Snow Area Extent Eurasia', 'Units': 'km2'}
+[  16.3 s]   GMASI SnowAreaExtentNorthAmerica () float32 {'long_name': 'Snow Area Extent North America', 'Units': 'km2'}
+[  16.3 s]   GMASI SnowAreaExtentNorthernHemisphere () float32 {'long_name': 'Snow Area Extent Northern Hemisphere', 'Units': 'km2'}
+[  16.3 s]   GMASI SnowAreaExtentSouthAmerica () float32 {'long_name': 'Snow Area Extent South America', 'Units': 'km2'}
+[  16.3 s]   GMASI SnowAreaExtentSouthernAfrica () float32 {'long_name': 'Snow Area Extent Southern Africa', 'Units': 'km2'}
+[  16.3 s]   GMASI SnowAreaExtentSouthernHemisphere () float32 {'long_name': 'Snow Area Extent Southern Hemisphere', 'Units': 'km2'}
+[  16.3 s]   GMASI SnowIceMap (9000, 18000) int8 {'_Netcdf4Coordinates': [0, 1], 'long_name': 'Snow Ice Map', 'coordinates': 'Latitude Longitude', 'Description': 'Binary snow and ice cover map', 'flag_values': [0, 1, 2, 3, 100, 110], 'flag_meanings': 'Open_water Land-no_snow Snow_cover_on_land Ice_on_water Undetermined_over_land Undetermined_over_water'}
+[  16.3 s]   GMASI quality_information () |S1 {'long_name': 'total_number_retrievals, percentage_optimal_retrievals, percentage_sub_optimal_retrievals, percentage_bad_retrievals, percentage_unprocessed_retrievals', 'total_number_retrievals': [162000000], 'percentage_optimal_retrievals': [99.7462387084961], 'percentage_sub_optimal_retrievals': [0.25376296043395996], 'percentage_unprocessed_retrievals': [0.0], 'percentage_bad_retrievals': [0.0]
+[  16.5 s] GMASI grille : SnowIceMap (9000, 18000) valeurs {0: 1818911, 1: 435377, 2: 692542, 3: 360762} attributs {'_Netcdf4Coordinates': [0, 1], 'long_name': 'Snow Ice Map', 'coordinates': 'Latitude Longitude', 'Description': 'Binary snow and ice cover map', 'flag_values': [0, 1, 2, 3, 100, 110], 'flag_meanings': 'Open_water Land-no_snow Snow_cover_on_land Ice_on_water Undetermined_over_land Undetermined_over_water'}
+[  16.5 s] GMASI légende : {0: 'open_water', 1: 'land-no_snow', 2: 'snow_cover_on_land', 3: 'ice_on_water', 100: 'undetermined_over_land', 110: 'undetermined_over_water'} → neige [2] glace [3] eau [0, 110]
+[  16.5 s] GMASI : nord en haut [89.99 89.97]
+[  16.8 s] GMASI surfaces publiées : {'sh': 82022, 'am_sud': 75680, 'afrique': 0, 'australie_nz': 3214, 'nh': 41662468} ; calcul Embellie hors Antarctique 82354 régions [{'id': 'andes', 'nom': 'Andes et Patagonie', 'v': 77459}, {'id': 'afrique', 'nom': 'Afrique australe', 'v': 0}, {'id': 'australie', 'nom': 'Australie', 'v': 11}, {'id': 'nz', 'nom': 'Nouvelle-Zélande', 'v': 3194}]
+[  17.2 s] hémisphère Sud : {'nom': 'Hémisphère Sud', 'date': '2026-12-15', 'v': 82022, 'unite': 'km²', 'base': 'terres hors Antarctique', 'calcul': 'noaa', 'd': 4513, 's': None, 'regions': [{'id': 'am_sud', 'nom': 'Amérique du Sud', 'v': 75680}, {'id': 'afrique', 'nom': 'Afrique australe', 'v': 0}, {'id': 'australie_nz', 'nom': 'Australie et Nouvelle-Zélande', 'v': 3214}], 'calc_embellie': {'v': 82354, 'regions': [{'id': 'andes', 'nom': 'Andes et Patagonie', 'v': 77459}, {'id': 'afrique', 'nom': 'Afrique australe', 'v': 0}, {'id': 'australie', 'nom': 'Australie', 'v': 11}, {'id': 'nz', 'nom': 'Nouvelle-Zélande', 'v': 3194}]}, 'src': 'NOAA GMASI 2 km', 'fichier': 'GMASI-Snowice-2km_v1r1_blend_s202612150000000_e202612152359599_c202612160218197.nc', 'carte': 'S.webp', 'carte_hd': 'S_hd.webp'}
+[  17.4 s] Météo-France (bra.json) : 2026-12-16T10:03Z 35 massifs, 131 stations
+[ 212.9 s]    https://measurement-api.slf.ch/public/api/imis/stations : ConnectTimeout(MaxRetryError("HTTPSConnectionPool(host='measurement-api.slf.ch', port=443): Max retries exceeded with url: /public/api/imis/stations (Caused by ConnectTimeoutError(<HTTPSConnection(hos
+[ 588.6 s]    https://measurement-api.slf.ch/public/api/imis/daily-snow : ConnectTimeout(MaxRetryError("HTTPSConnectionPool(host='measurement-api.slf.ch', port=443): Max retries exceeded with url: /public/api/imis/daily-snow?period_in_days=7 (Caused by ConnectTimeoutError(<
+[ 588.6 s] SLF IMIS : 0 stations, 0 mesures journalières ; exemple [] []
+[ 783.9 s]    https://measurement-api.slf.ch/public/api/study-plot/stations : ConnectTimeout(MaxRetryError("HTTPSConnectionPool(host='measurement-api.slf.ch', port=443): Max retries exceeded with url: /public/api/study-plot/stations (Caused by ConnectTimeoutError(<HTTPSConnecti
+[ 783.9 s] SLF : 0 stations gardées (dont 0 parcelles d’observation)
+[ 783.9 s] SLF : échec RuntimeError('aucune mesure')
+[1159.1 s]    https://api.weather.gc.ca/collections/climate-stations/items : ConnectTimeout(MaxRetryError("HTTPSConnectionPool(host='api.weather.gc.ca', port=443): Max retries exceeded with url: /collections/climate-stations/items?f=json&bbox=-80%2C44%2C-57%2C63&limit=10000 (C
+[1159.1 s] ECCC : altitude connue pour 0 stations sur 0
+[1577.0 s]    https://api.weather.gc.ca/collections/climate-daily/items : ConnectTimeout(MaxRetryError("HTTPSConnectionPool(host='api.weather.gc.ca', port=443): Max retries exceeded with url: /collections/climate-daily/items?f=json&PROVINCE_CODE=QC&datetime=2026-12-09%2F202
+[1577.0 s] ECCC QC : 0 relevés ; exemple []
+[1994.8 s]    https://api.weather.gc.ca/collections/climate-daily/items : ConnectTimeout(MaxRetryError("HTTPSConnectionPool(host='api.weather.gc.ca', port=443): Max retries exceeded with url: /collections/climate-daily/items?f=json&PROVINCE_CODE=NB&datetime=2026-12-09%2F202
+[1994.8 s] ECCC NB : 0 relevés ; exemple []
+[1994.8 s] ECCC : 0 stations avec la neige au sol
+[1994.8 s] ECCC : échec RuntimeError('aucune mesure')
+[1994.8 s] grille IMS : [('europe', 110, 117), ('quebec', 101, 90), ('maghreb', 119, 79)] ; masques 7 jours
+[1994.8 s] montagnes.json écrit (71 Ko)
+[1996.1 s] IFS : run 2026-12-16 00:00:00
+[2020.0 s] épaisseur : IFS 2026-12-16T00Z 11 jours ; vérif {'tout': {'n': 131, 'ecart_moyen': 11.0, 'biais': 0.0, 'obs_moy': 17.0, 'mod_moy': 17.0}, 'moins de 1 000 m': {'n': 57, 'ecart_moyen': 4.0, 'biais': 4.0, 'obs_moy': 0.0, 'mod_moy': 4.0}, '1 000 à 2 000 m': {'n': 52, 'ecart_moyen': 12.0, 'biais': 4.0, 'obs_moy': 15.0, 'mod_moy': 19.0}, '2 000 m et plus': {'n': 22, 'ecart_moyen': 26.0, 'biais': -20.0, 'obs_moy': 66.0, 'mod_moy': 45.0}}
+[2032.0 s] épaisseur : ICON-D2 2026-12-16T09:00 1485 x 1262 px ; vérif {'tout': {'n': 114, 'ecart_moyen': 8.0, 'biais': -2.0, 'obs_moy': 19.0, 'mod_moy': 17.0}, 'moins de 1 000 m': {'n': 50, 'ecart_moyen': 0.0, 'biais': -0.0, 'obs_moy': 0.0, 'mod_moy': 0.0}, '1 000 à 2 000 m': {'n': 46, 'ecart_moyen': 11.0, 'biais': -5.0, 'obs_moy': 17.0, 'mod_moy': 12.0}, '2 000 m et plus': {'n': 18, 'ecart_moyen': 25.0, 'biais': -1.0, 'obs_moy': 77.0, 'mod_moy': 76.0}}
+[2055.4 s] carte France : bulletins 35 massifs ( 2026-12-15 ) ; mesures 57 ; part bulletin 0.049
+[2057.2 s] carte France : 2800 x 2553 ; sources ['Bulletins d’avalanche Météo-France (enneigement par massif)', 'DWD ICON-D2 2,2 km', 'DWD ICON-EU 6,5 km'] ; pixels enneigés 457942
+[2073.6 s]    https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/20261216/00z/ifs/0p25/oper/20261216000000-240h-oper-fc.index : HTTP 503
+[2074.6 s] neige fraîche : runs [('icon-d2', '2026-12-16T09Z'), ('icon-eu', '2026-12-16T06Z'), ('ifs', '2026-12-16T00Z')]
+[2080.9 s]    icon-d2 : grille ico
+[2091.7 s] neige fraîche : icon-d2 17/17 échéances lues (34 s)
+[2097.6 s]    icon-eu : grille ico
+[2109.0 s] neige fraîche : icon-eu 17/17 échéances lues (52 s)
+[2209.3 s] neige fraîche : ifs 24/24 échéances lues (152 s)
+[2209.3 s]    icon-d2 : limite absente 36% (médiane 1394 m) ; 0 °C absent 34% (médiane 3135 m)
+[2209.4 s]    icon-eu : limite absente 4% (médiane 1374 m) ; 0 °C absent 0% (médiane 3191 m)
+[2209.4 s]    ifs : limite absente 0% (médiane 1455 m) ; 0 °C absent 0% (médiane 1818 m)
+[2229.6 s] neige fraîche : cumul calculé (20 s pour 44 tranches de 3 ou 6 h)
+[2240.4 s] neige fraîche : 7 jours, max [17, 63, 96, 148, 203, 276, 280] cm, 4077 Ko d'images, 183 s au total
+[2253.0 s] soleil : runs [('icon-d2', '2026-12-16T09Z', 160203, 'échéances 0…48 (49)'), ('icon-eu', '2026-12-16T06Z', 28397, 'échéances 0…120 (121)'), ('ifs', '2026-12-16T00Z', 2747, 'échéances 0…240 (65)')]
+[2253.0 s] soleil : plan {1: ['icon-d2', 'icon-eu'], 2: ['icon-eu'], 3: ['icon-eu'], 4: ['icon-eu'], 5: ['ifs'], 6: ['ifs'], 7: ['ifs']} ; jours couverts {'icon-d2': [1], 'icon-eu': [1, 2, 3, 4], 'ifs': [1, 2, 3, 4, 5, 6, 7]}
+[2277.2 s] soleil : 66/66 échéances lues (37 s), icon-d2 11, icon-eu 44, ifs 11
+[2281.0 s] soleil : 2026-12-17 (icon-d2+icon-eu) mer de nuages [('Jura', 300)] ; au-dessus de 1 000 m [('Alpes du Nord', 4.1), ('Alpes du Sud', 2.2), ('Pyrénées', 0.7), ('Massif central', 0.8), ('Jura', 5.8), ('Vosges', 2.2), ('Corse', 0.2)] ; 677 Ko
+[2283.8 s] soleil : 2026-12-18 (icon-eu) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 1.9), ('Alpes du Sud', 0.3), ('Pyrénées', 1.5), ('Massif central', 0.3), ('Jura', 1.2), ('Vosges', 0.0), ('Corse', 0.2)] ; 594 Ko
+[2286.6 s] soleil : 2026-12-19 (icon-eu) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 1.3), ('Alpes du Sud', 1.4), ('Pyrénées', 2.0), ('Massif central', 0.5), ('Jura', 0.2), ('Vosges', 0.0), ('Corse', 0.8)] ; 632 Ko
+[2289.5 s] soleil : 2026-12-20 (icon-eu) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 0.1), ('Alpes du Sud', 0.7), ('Pyrénées', 2.5), ('Massif central', 1.2), ('Jura', 0.0), ('Vosges', 0.0), ('Corse', 1.2)] ; 628 Ko
+[2292.2 s] soleil : 2026-12-21 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 1.1), ('Alpes du Sud', 5.6), ('Pyrénées', 1.1), ('Massif central', 0.5), ('Jura', 0.1), ('Vosges', 0.0), ('Corse', 3.2)] ; 719 Ko
+[2294.9 s] soleil : 2026-12-22 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 6.7), ('Alpes du Sud', 4.1), ('Pyrénées', 1.2), ('Massif central', 0.0), ('Jura', 5.4), ('Vosges', 0.6), ('Corse', 0.1)] ; 788 Ko
+[2297.7 s] soleil : 2026-12-23 (ifs) mer de nuages [] ; au-dessus de 1 000 m [('Alpes du Nord', 6.4), ('Alpes du Sud', 7.1), ('Pyrénées', 3.1), ('Massif central', 0.9), ('Jura', 4.5), ('Vosges', 1.4), ('Corse', 3.8)] ; 859 Ko
+[2297.9 s] soleil : 7 jours, 5063 Ko d'images, 58 s au total (heures 0 s, tables 2 s, pixels 4 s, images 14 s)
+[2297.9 s] jour.json écrit (68 Ko)
