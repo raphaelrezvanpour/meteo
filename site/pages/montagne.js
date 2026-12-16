@@ -24,17 +24,10 @@
   const MAJ1 = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 
   // ---- échelle de l'épaisseur (cm → couleur) : la même que le calcul (outils/neige_monde.py, EP_STOPS) et la page Enneigement
-  // Maquette (?neigepal=a|b) : deux palettes plus vives en classes franches, pour voir les écarts d'épaisseur dans les Alpes (presque toutes blanches avec
-  // l'échelle continue, où 50 à 100 cm vont du bleu très pâle au blanc). Une couleur par classe, de sa valeur à la suivante :
-  //   a : les couleurs de « Neige au sol » des Cartes des modèles (mêmes classes 1 à 150 cm), puis 200 cm crème et 300 cm et plus blanc ;
-  //   b : « glacier », bleus sombres pour la neige mince (comme l'échelle actuelle et la page Enneigement), puis violets, roses, pêche ; blanc à 300 cm et plus.
-  // Sans réglage : l'échelle continue du calcul, inchangée. Les images de la vue d'ensemble sont coloriées par le calcul (EP_STOPS) : en maquette, la page
-  // les recolorie elle-même depuis la grille fine et le fond de relief sans neige (recolorieVue) ; pour la mise en ligne, il suffira de changer EP_STOPS.
-  const NPAL = (/[?&]neigepal=([ab])\b/.exec(location.search + location.hash) || [])[1] || '';
-  const EPAL = {
-    a: [[1, '#C6F1FF'], [2, '#7FD8FF'], [5, '#33AFFF'], [10, '#2F7DF6'], [20, '#6C5CF0'], [30, '#A64CE8'], [50, '#E04BC4'], [75, '#FF6F91'], [100, '#FF9F5A'], [150, '#FFD34E'], [200, '#FFF1CF'], [300, '#FFFFFF']],
-    b: [[1, '#2B5C8A'], [5, '#2F7FC8'], [10, '#3AA2E6'], [20, '#5EC3F2'], [30, '#7C9CF5'], [50, '#9B7CF0'], [75, '#C46BDE'], [100, '#E26FB8'], [150, '#F59A9A'], [200, '#FFC9A8'], [300, '#FFFFFF']] };
-  const EPS = EPAL[NPAL] || [[1, '#2B5C8A'], [5, '#3C86B8'], [10, '#5BB0D6'], [25, '#8FD3E6'], [50, '#CFEFF5'], [100, '#FFFFFF'], [200, '#FFE59A'], [400, '#FFB35C']], EPK = !!EPAL[NPAL];   // EPK : classes franches
+  // palette « A » (choix de Raph, 16/12) : couleurs de « Neige au sol » des Cartes des modèles, en classes franches (une couleur de sa valeur à la suivante),
+  // neige mince en bleus francs (jamais plus claire que les classes du milieu : plus de liseré pâle au bord de la neige), puis violets, roses, orange,
+  // jaune, 200 cm crème, 300 cm et plus blanc. Mêmes classes dans le calcul (outils/neige_monde.py, EP_STOPS, vue d'ensemble) et la page Enneigement.
+  const EPS = [[1, '#3B7FBF'], [2, '#2C8FDC'], [5, '#2F7DF6'], [10, '#4B5FE8'], [20, '#6C5CF0'], [30, '#A64CE8'], [50, '#E04BC4'], [75, '#FF6F91'], [100, '#FF9F5A'], [150, '#FFD34E'], [200, '#FFF1CF'], [300, '#FFFFFF']], EPK = true;   // EPK : classes franches
   const coulEp = cm => { if (EPK) { let c = EPS[0][1]; for (const [v, k] of EPS) if (cm >= v) c = k; return c; }
     const x = Math.log(cl(cm, 1, 400)); let i = 0; while (i < EPS.length - 2 && x > Math.log(EPS[i + 1][0])) i++; const a = Math.log(EPS[i][0]), b = Math.log(EPS[i + 1][0]), f = cl((x - a) / (b - a), 0, 1), A = [1, 3, 5].map(k => parseInt(EPS[i][1].slice(k, k + 2), 16)), B = [1, 3, 5].map(k => parseInt(EPS[i + 1][1].slice(k, k + 2), 16)); return `rgb(${A.map((v, k) => Math.round(v + (B[k] - v) * f)).join(',')})`; };
   const fgEp = cm => { const c = coulEp(cm), h = k => parseInt(c.slice(k, k + 2), 16) / 255; return .2126 * h(1) + .7152 * h(3) + .0722 * h(5) < .5 ? '#fff' : '#13224A'; };   // texte des pastilles : blanc sur les couleurs sombres
@@ -90,7 +83,7 @@
   // au niveau qui correspond au zoom, calcule l'ombrage (même lumière et mêmes couleurs que le calcul, outils/neige_monde.py) et pose dessus l'épaisseur
   // de neige fine (FR_ep_fin.webp, valeurs sans perte, ≈ 340 m) lissée entre ses points. L'image unique reste dessous : fond immédiat, puis net.
   const TT = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
-  const EP_ST = EPS;   // = EP_STOPS du calcul (sans réglage) ; en maquette, la palette choisie (classes franches)
+  const EP_ST = EPS;   // = EP_STOPS du calcul (classes franches)
   const hx = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
   const EPL = EP_ST.map(s => EPK ? s[0] : Math.log(s[0])), EPC = EP_ST.map(s => hx(s[1])), TERRE = hx('#3A475F'), MER = hx('#0F2342'), HACH = hx('#8E9AB0');
   const coulFin = (cm, o) => { if (EPK) { let c = EPC[0]; for (let k = 1; k < EPL.length; k++) if (cm >= EPL[k]) c = EPC[k]; o[0] = c[0]; o[1] = c[1]; o[2] = c[2]; return; }
@@ -731,13 +724,7 @@ void main(){
       im.onload = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
         const D = x.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = D[i * 4]; en.d = { w: c.width, h: c.height, a, B: CF.box, k: serK, f: serF }; setSerG(en.d); } catch (x) { C.delete(serF); } };
       im.onerror = () => C.delete(serF); im.src = url(serF); };
-    // maquette des palettes (?neigepal=a|b) : la vue d'ensemble (image coloriée par le calcul) recoloriée ici avec la palette choisie, depuis la grille fine
-    // d'épaisseur et le fond de relief sans neige de la neige à venir (même relief) ; calcul hors de la page (Worker), une fois
-    const [palIm, setPalIm] = useState(null);
-    useEffect(() => { const AVf = NJ && NJ.carte_fr && NJ.carte_fr.avenir && NJ.carte_fr.avenir.fond_zoom; if (!EPK || !CF || !CF.fin || !CF.fin.ep || !AVf) return; let fini = false;
-      const t = setTimeout(() => { if (!rpPool()) return; Promise.all([url(CF.fin.ep), url(AVf)].map(u => fetch(u).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))))
-        .then(([gr, fo]) => rpEnvoie({ op: 'pal', fond: fo, grille: gr, pal: EPS.map(([v, c]) => [v, hx(c)]) }, [gr, fo], m => { if (!fini && m.b) setPalIm(URL.createObjectURL(m.b)); else if (m.err) console.warn('palette', m.err); })).catch(() => {}); }, 600);
-      return () => { fini = true; clearTimeout(t); }; }, [!!CF]);
+    const palIm = null;   // (maquette des palettes retirée : la vue d'ensemble est coloriée par le calcul avec la palette définitive)
     useEffect(() => { if (!CF || !CF.carte_zoom) return; let fini = false; const im = new Image(); im.onload = () => { if (!fini) setZOk(true); }; const t = setTimeout(() => { im.src = url(CF.carte_zoom); }, 1500); return () => { fini = true; clearTimeout(t); }; }, [!!CF]);
 
     const charge = SK === undefined || NJ === undefined;
@@ -1075,7 +1062,7 @@ void main(){
         <p class="mt-src">Ouverture et hauteurs : déclarées par les stations, relayées par <a href="https://skiradar.fr" target="_blank" rel="noopener">skiradar.fr</a>${SK.t ? `, flux du ${dC(SK.t)} à ${hP(Date.parse(SK.t))}` : ''}.</p></div>`; };
     const fiche = selS ? html`<${FicheS} s=${selS}/>` : html`<${FicheAcc}/>`;
     // ---------- légende ----------
-    const legC = couche === 'neige' ? html`${CF && html`<${Barre}/><span>${CF && CF.bra ? 'épaisseur au sol (cm) : bulletins Météo-France dans les massifs, modèles ailleurs' : 'épaisseur estimée par les modèles (cm)'}</span>`}${SK && html`<span class="mt-lg"><b style="display:inline-block;background:#CFEFF5;color:#13224A;border-radius:4px;padding:0 4px;font-size:10.5px;line-height:14px">90</b>neige en haut des pistes (cm), d’après la station</span><span class="mt-lg"><i class="mt-v"></i>pas de bulletin récent</span>`}${zOk && html`<span class="mt-lg"><i class="mt-dm" style="background:#CFEFF5"></i>hauteur mesurée (Météo-France, zoom)</span>`}`
+    const legC = couche === 'neige' ? html`${CF && html`<${Barre}/><span>${CF && CF.bra ? 'épaisseur au sol (cm) : bulletins Météo-France dans les massifs, modèles ailleurs' : 'épaisseur estimée par les modèles (cm)'}</span>`}${SK && html`<span class="mt-lg"><b style=${`display:inline-block;background:${coulEp(90)};color:${fgEp(90)};border-radius:4px;padding:0 4px;font-size:10.5px;line-height:14px`}>90</b>neige en haut des pistes (cm), d’après la station</span><span class="mt-lg"><i class="mt-v"></i>pas de bulletin récent</span>`}${zOk && html`<span class="mt-lg"><i class="mt-dm" style="background:#CFEFF5"></i>hauteur mesurée (Météo-France, zoom)</span>`}`
       : couche === 'ouv' ? html`<span class="mt-lg"><i style="background:#2FA35B"></i>60 % des pistes et plus</span><span class="mt-lg"><i style="background:#A8CC3A"></i>25 à 60 %</span><span class="mt-lg"><i style="background:#F2A33A"></i>moins de 25 %</span><span class="mt-lg"><i style="background:#9AA3B2"></i>fermée</span><span class="mt-lg"><i class="mt-v"></i>pas de bulletin</span>`
       : nfOn ? html`<span>Neige fraîche prévue d’ici ${jLab(AV.jours[jC - 1].jour, true)} (cm) :</span><span class="mt-nfl">${NFS.map(([v, c], i) => html`<i style=${'background:' + c}></i><span>${i === NFS.length - 1 ? v + '+' : v}</span>`)}</span>${MGS.length > 0 && html`<span class="mt-lg"><b style=${`display:inline-block;background:${NFS[2][1]};color:#fff;border-radius:4px;padding:0 4px;font-size:10.5px;line-height:14px`}>+12</b>en haut des pistes, stations suivies${kMax && kMax < NAV && !AV.stations ? ` (jusqu’à ${jLab(AV.jours[kMax - 1].jour, true).replace(' au soir', '').replace(' soir', '')})` : ''}</span>`}`
       : soOn ? html`<span>Soleil ${jLabS(SO.jours[jC - 1].jour)} :</span><span class="mt-eb" style="min-width:170px" aria-label="Échelle de la part du jour au soleil, du gris au grand soleil"><i style=${`background:${GRADS}`}></i><span><b style="font-weight:500">gris</b><b style="font-weight:500">éclaircies</b><b style="font-weight:500">grand soleil</b></span></span>${MGS.length > 0 && html`<span class="mt-lg"><b style=${`display:inline-block;background:${coulSO(.9)};color:#13224A;border-radius:4px;padding:0 4px;font-size:10.5px;line-height:14px`}>7${NB}h</b>de soleil en haut des pistes, stations suivies</span>`}`

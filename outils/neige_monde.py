@@ -332,12 +332,13 @@ def sud(SORTIE, CACHE, log, aujourdhui):
 #   - en détail sur les Alpes, le Jura, les Vosges, les Ardennes et le Massif central : DWD ICON-D2 2,2 km (données ouvertes, CC BY 4.0), champ H_SNOW
 #     (m), grille icosaédrique (cellules CLAT / CLON).
 # Ce sont des estimations de modèles, pas des mesures : la page le dit. Rien n'est extrapolé : hors du domaine d'ICON-D2, l'image détaillée est transparente.
-EP_STOPS = [(1, '#2B5C8A'), (5, '#3C86B8'), (10, '#5BB0D6'), (25, '#8FD3E6'), (50, '#CFEFF5'), (100, '#FFFFFF'), (200, '#FFE59A'), (400, '#FFB35C')]   # cm → couleur (même échelle dans neige.js)
+EP_STOPS = [(1, '#3B7FBF'), (2, '#2C8FDC'), (5, '#2F7DF6'), (10, '#4B5FE8'), (20, '#6C5CF0'), (30, '#A64CE8'), (50, '#E04BC4'), (75, '#FF6F91'), (100, '#FF9F5A'), (150, '#FFD34E'), (200, '#FFF1CF'), (300, '#FFFFFF')]   # cm → couleur, en classes franches (palette « A » choisie par Raph : couleurs de « Neige au sol » des Cartes des modèles, neige mince en bleus francs, jamais plus claire que les classes du milieu ; même échelle dans montagne.js et neige.js)
 def _hex(h): return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
 def couleur_ep(cm):
-    """épaisseur (cm, tableau) → couleurs RGB (échelle logarithmique continue) ; < 1 cm : NaN (pas de neige)"""
-    x = np.log(np.clip(cm, 1, 400)); xs = np.log([s[0] for s in EP_STOPS]); C = np.array([_hex(s[1]) for s in EP_STOPS])
-    return np.stack([np.interp(x, xs, C[:, k]) for k in range(3)], -1)
+    """épaisseur (cm, tableau) → couleurs RGB, une couleur par classe (de sa valeur à la suivante) ; sous 1 cm : couleur de la 1re classe (la page masque)"""
+    vs = np.array([s[0] for s in EP_STOPS], float); C = np.array([_hex(s[1]) for s in EP_STOPS])
+    i = np.clip(np.searchsorted(vs, np.nan_to_num(np.asarray(cm, float), nan=0.0), side='right') - 1, 0, len(vs) - 1)
+    return C[i]
 
 _D2C = {}   # ICON-D2 lu par epaisseur(), repris par carte_france()
 R_T2, LATS2 = 6371.228, math.radians(60.0)
