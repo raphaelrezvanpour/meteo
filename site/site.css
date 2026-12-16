@@ -165,6 +165,9 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .vig.c3{background:#FFE6CC}.vig.c3 i{background:#FF8A00}.vig.c4{background:#FCD9D9}.vig.c4 i{background:#E0262A}.vig strong{font-weight:700}.vig .v2{color:#4A5562}.vig .vs{margin-left:auto;flex:none;font-weight:600;text-decoration:underline}
 .vg0{font-size:14px;color:var(--mu)}
 @media(max-width:900px){.vig{padding:8px 18px;font-size:14px}.vig .v2{display:none}}
+/* vigilance jaune sans doute ailleurs dans le département (notre prévision très en dessous du seuil) : bandeau discret, lien vers la carte détaillée de Météo-France */
+.vig.vig-loin{background:#FFFBE8;color:#4A5562;font-size:14px;padding:7px 32px;align-items:baseline}.vig.vig-loin i{width:10px;height:10px;background:#F2C318}.vig.vig-loin strong{font-weight:600;color:#2A3340}.vig.vig-loin .vl-ici{color:#2E7D5B;font-weight:600}.vig.vig-loin .vs{font-weight:600;color:#2A3340}
+@media(max-width:900px){.vig.vig-loin{padding:7px 18px;font-size:13px}}
 /* bloc « maintenant » teinté selon le ciel, moments de la journée en tuiles */
 
 .per{padding-top:6px}.per>div.pgr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
