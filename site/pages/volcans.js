@@ -136,7 +136,7 @@
 .vo-mg{display:flex;align-items:center;gap:12px}.vo-mg b{display:inline-flex;align-items:baseline;gap:4px;border-radius:12px;padding:6px 12px;font:700 26px/1 Geist,system-ui,sans-serif}.vo-mg b small{font-size:13px;font-weight:600}.vo-mg span{font-size:13.5px;line-height:1.35;color:#13224A}
 .vo-dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:0}.vo-dl div{min-width:0}.vo-dl dt{font-size:12px;color:#5B6680}.vo-dl dd{margin:1px 0 0;font-size:15px;font-weight:600;color:#13224A;line-height:1.3}.vo-dl dd small{display:block;font-size:12.5px;font-weight:400;color:#5B6680}
 .vo-mn{border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.4;background:#EEF3FA;color:#13224A}.vo-mn b{display:block;font-size:14px;color:#2563C9}.vo-mn.vo-av{background:#FFF0DB}.vo-mn.vo-av b{color:#8A4B00}
-.vo-src{margin:0;font-size:12px;color:#5B6680;line-height:1.45}.vo-src a{color:#13224A}.vo-x{border:0;background:none;padding:0;font:600 13px Geist,system-ui,sans-serif;color:#2563C9;cursor:pointer;text-align:left}
+.vo-src{margin:0;font-size:12px;color:#5B6680;line-height:1.45}.vo-hi{margin:0;padding:0;list-style:none;font-size:13.5px}.vo-hi li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #E6E2DA;padding:6px 0}.vo-hi li span:last-child{color:#5B6680;font-variant-numeric:tabular-nums}.vo-ln{display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:13.5px}.vo-ln a{color:#2563C9;font-weight:600;text-decoration:none}.vo-ln a:hover{text-decoration:underline}.vo-zv{margin-top:12px;align-self:flex-start;height:34px;padding:0 14px;border:1px solid #C9D3E3;border-radius:17px;background:#fff;color:#13224A;font:600 13px Geist,system-ui,sans-serif;cursor:pointer}.vo-zv:hover{background:#F1F4F9}.vo-src a{color:#13224A}.vo-x{border:0;background:none;padding:0;font:600 13px Geist,system-ui,sans-serif;color:#2563C9;cursor:pointer;text-align:left}
 .vo-ph{margin:0;font:700 21px/1.25 Geist,system-ui,sans-serif;letter-spacing:-.01em;color:#13224A}.vo-ok{color:#1D6B43}.vo-mu{color:#5B6680}
 .vo-ry{display:flex;gap:6px;flex-wrap:wrap}.vo-ry button{border:1px solid #DCD6CA;background:#fff;border-radius:999px;padding:5px 12px;font:600 13px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}.vo-ry button[aria-pressed=true]{background:#13224A;border-color:#13224A;color:#fff}
 .vo-li{margin:0;padding:0;list-style:none;font-size:13.5px}.vo-li li{display:flex;align-items:center;gap:10px;border-top:1px solid #E6E2DA;padding:8px 0}.vo-li li>span:nth-child(2){flex:1;min-width:0;line-height:1.35}.vo-li li em{font-style:normal;color:#5B6680;font-size:12.5px;display:block}.vo-li button{all:unset;cursor:pointer}
@@ -219,6 +219,14 @@
   // volcans des outre-mer français (et Karthala, voisin de Mayotte) : toujours listés, même calmes, avec leur position pour « Près de chez toi »
   const VFR_POS = { 'Piton de la Fournaise': [-21.244, 55.708], 'Soufrière Guadeloupe': [16.044, -61.664], 'Pelée': [14.809, -61.165], 'Fani Maoré': [-12.75, 45.6], 'Karthala': [-11.75, 43.38] };
   // distance à la ville : au-delà de 3 000 km, la direction (cap de départ sur le globe) ne parle plus à personne : seulement la distance
+  // fiche : année (mois en clair si l'éruption est récente), observatoire officiel du pays (niveau d'alerte, consignes)
+  const anH = d => { if (!d) return '?'; const y = +d.slice(0, 4), m = +d.slice(5, 7); return y >= new Date().getFullYear() - 1 && m ? `${['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][m - 1]} ${y}` : String(y); };
+  const OBS = { 'Italie': ['Observatoire INGV', 'https://www.ingv.it'], 'Islande': ['Office météo islandais (IMO)', 'https://en.vedur.is'], 'États-Unis': ['Observatoires de l’USGS', 'https://www.usgs.gov/programs/VHP'],
+    'Japon': ['Agence météo du Japon (JMA)', 'https://www.jma.go.jp'], 'Indonésie': ['Observatoire MAGMA Indonesia', 'https://magma.esdm.go.id'], 'Philippines': ['PHIVOLCS', 'https://www.phivolcs.dost.gov.ph'],
+    'Nouvelle-Zélande': ['GeoNet', 'https://www.geonet.org.nz'], 'Mexique': ['CENAPRED', 'https://www.gob.mx/cenapred'], 'Équateur': ['Institut géophysique (IG-EPN)', 'https://www.igepn.edu.ec'],
+    'Chili': ['SERNAGEOMIN', 'https://www.sernageomin.cl'], 'Colombie': ['Service géologique colombien', 'https://www.sgc.gov.co'], 'Pérou': ['Institut géophysique du Pérou', 'https://www.igp.gob.pe'],
+    'Guatemala': ['INSIVUMEH', 'https://insivumeh.gob.gt'], 'Vanuatu': ['VMGD', 'https://www.vmgd.gov.vu'] };
+  const obsDe = x => x.fr || /Réunion|Guadeloupe|Martinique|Mayotte/.test(x.pays || '') ? ['Observatoires de l’IPGP', 'https://www.ipgp.fr'] : OBS[(x.pays || '').split(',')[0].trim()] || null;
   const ouVo = (V, x) => { const d = km(V.la, V.lo, x.la, x.lo); return d > 3000 ? `à ${(Math.round(d / 100) * 100).toLocaleString('fr-FR')}${NB}km de ${V.nom}` : ouV(V, x); };
   const PROCHE = 300;   // km : un volcan plus loin n'est pas « près de chez toi »
   const dateD = s => s && /^\d{4}-\d\d-\d\d/.test(s) ? Date.parse(s + 'T12:00:00Z') : null;
@@ -233,7 +241,7 @@
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [F, setF] = useState(FOND), [errF, setErrF] = useState(false);
     const pnF = E.usePnx ? E.usePnx('volcans', mob) : false;   // panneau d'infos fermé par la croix (ordinateur), s'il existe
     const [V] = useState(() => { try { const v = E.ville ? E.ville() : null; return v && ok(v.la) && ok(v.lo) ? { nom: v.nom || v.n, la: +v.la, lo: +v.lo } : null; } catch (e) { return null; } });
-    const [filt, setFilt] = useState('tous'), [sel, setSel] = useState(null), [hov, setHov] = useState(null), [toutV, setToutV] = useState(false), [cen, setCen] = useState(null), topRef = useRef(null), [hT, setHT] = useState(0);
+    const [filt, setFilt] = useState('tous'), [sel, setSel] = useState(null), [hov, setHov] = useState(null), [toutV, setToutV] = useState(false), [cen, setCen] = useState(null), [zz, setZz] = useState(1), topRef = useRef(null), [hT, setHT] = useState(0);
     // noms des volcans : masqués par défaut (sauf les nouveaux et celui choisi), activables
     const [rep, setRep] = useState(false);
     useEffect(() => { css(); xk.css(); const t0 = document.title; document.title = 'Volcans en éruption · Embellie'; document.body.classList.add('ocean');
@@ -267,7 +275,7 @@
     // monde équirectangulaire, latitudes 72 N à 56 S (là où sont les volcans actifs) ; trois copies pour faire le tour de la Terre
     const LA1 = 72, LA0 = -56, ppd = zh / (LA1 - LA0), IW = 360 * ppd;
     const Pm = (lo, la) => [(lo + 180) * ppd, Z[1] + (LA1 - la) * ppd];
-    const vfV = f => ({ nom: f.nom, pays: f.ou, la: VFR_POS[f.nom][0], lo: VFR_POS[f.nom][1], etat: f.etat, calme: true });
+    const vfV = f => ({ ...f, nom: f.nom, pays: f.ou, la: VFR_POS[f.nom][0], lo: VFR_POS[f.nom][1], etat: f.etat, calme: true });
     const trouve = n => n && (VL.find(x => x.nom === n) || (VF.find(f => f.nom === n && VFR_POS[f.nom]) && vfV(VF.find(f => f.nom === n)))) || null;
     const selV = trouve(sel), cenV = trouve(cen);
     // centre : la ville choisie (si elle a un volcan proche), sinon le Pacifique ouest et l'Indonésie au milieu de l'Europe et des Amériques… on garde l'Europe-Afrique au centre
@@ -308,12 +316,16 @@
     // ---------- la fiche (panneau à droite, tiroir sur mobile) ----------
     const etatB = x => x.calme ? html`<span class="vo-et vo-c">calme</span>` : agite(x) ? html`<span class="vo-et vo-a">en agitation</span>` : html`<span class="vo-et vo-e">en éruption</span>`;
     const FicheV = ({ x }) => { const dv = V ? km(V.la, V.lo, x.la, x.lo) : null;
-      return html`<div class="vo-fi"><button type="button" class="vo-x" onClick=${() => { setSel(null); setHov(null); }}>← Tous les volcans</button><p class="vo-lab">Volcan choisi</p>
+      return html`<div class="vo-fi"><button type="button" class="vo-x" onClick=${() => { setSel(null); setHov(null); setZz(1); }}>← Tous les volcans</button><p class="vo-lab">Volcan choisi</p>
         <div class="vo-nm"><h2>${x.nom}</h2><span>${[x.pays, dv != null ? ouVo(V, x) : null].filter(Boolean).join(' · ')}</span></div>
         <div>${etatB(x)}${x.nouveau && html` <span class="vo-et vo-e" style="background:#13224A;color:#fff">nouveau cette semaine</span>`}</div>
         ${!x.calme && html`<dl class="vo-dl"><div><dt>${agite(x) ? 'Activité' : 'Éruption'}</dt><dd>${M1(depuisTxt(x, now))}</dd></div>
           <div><dt>Dernier signalement</dt><dd>${x.semaine ? M1(rapportTxt(x)) : 'pas dans le dernier rapport hebdomadaire'}<small>${x.semaine ? 'Smithsonian et USGS' : 'éruption toujours notée en cours'}</small></dd></div></dl>`}
+        ${(x.type || ok(x.alt)) && html`<dl class="vo-dl">${x.type && html`<div><dt>Type</dt><dd>${M1(x.type)}</dd></div>`}${ok(x.alt) && html`<div><dt>${x.alt < 0 ? 'Sommet' : 'Altitude'}</dt><dd>${x.alt < 0 ? html`${ent(-x.alt)}${NB}m<small>sous la mer</small>` : html`${ent(x.alt)}${NB}m`}</dd></div>`}${!x.calme && ok(x.vei) && html`<div><dt>Explosivité</dt><dd>VEI ${x.vei}<small>sur une échelle de 0 à 8</small></dd></div>`}</dl>`}
         ${x.calme && html`<p class="vo-src">Pas d’éruption ni de regain d’activité signalé en ce moment. L’observatoire volcanologique local publie le niveau d’alerte officiel.</p>`}
+        ${x.hist && x.hist.length > 0 && html`<div><p class="vo-lab" style="margin:12px 0 6px">Éruptions depuis 1960</p><ul class="vo-hi">${x.hist.slice(0, 5).map(h => html`<li><span>${anH(h[0])}${h[3] ? ' → en cours' : h[1] && h[1].slice(0, 4) !== h[0].slice(0, 4) ? ` → ${anH(h[1])}` : ''}</span><span>${ok(h[2]) ? `VEI ${h[2]}` : ''}</span></li>`)}</ul></div>`}
+        <div class="vo-ln">${x.lien && html`<a href=${x.lien} target="_blank" rel="noopener">Rapport de la semaine (en anglais) ↗</a>`}${x.vn && html`<a href=${`https://volcano.si.edu/volcano.cfm?vn=${encodeURIComponent(x.vn)}`} target="_blank" rel="noopener">Fiche du Smithsonian ↗</a>`}${obsDe(x) && html`<a href=${obsDe(x)[1]} target="_blank" rel="noopener">${obsDe(x)[0]} ↗</a>`}</div>
+        <button type="button" class="vo-zv" onClick=${() => { setCen(x.nom); setZz(6); if (mob) scrollTo({ top: 0, behavior: 'smooth' }); }}>Zoomer sur le volcan</button>
         ${agite(x) && !x.calme && html`<div class="vo-mn vo-av"><b>Agitation</b>Regain d’activité signalé (séismes, gaz, gonflement, petites explosions) sans éruption confirmée.</div>`}
         <p class="vo-src">Source : Smithsonian Institution, Global Volcanism Program. Pour les consignes et le niveau d’alerte, suivez l’observatoire et les autorités du pays.</p></div>`; };
     const ligneV = x => html`<li><span><svg width="12" height="11" viewBox="0 0 12 11" aria-hidden="true"><path d="M6 1L11 10H1z" fill=${x.calme ? '#8C9AB8' : coulV(x)}/></svg></span><span><button type="button" onClick=${() => { setSel(x.nom); setCen(x.nom); setHov(null); }}>${x.nom}</button><em>${[x.pays, x.calme ? 'calme' : agite(x) ? 'en agitation' : 'en éruption'].filter(Boolean).join(' · ')}</em></span></li>`;
@@ -347,7 +359,8 @@
       : html`<button type="button" class="vo-ens vo-rp" role="switch" aria-checked=${rep} onClick=${() => setRep(!rep)}>${rep ? 'Masquer les noms' : 'Afficher les noms'}</button>`;
     const vide = errF ? 'Le fond de carte ne se charge pas. Reviens dans un moment.' : panne ? 'Les volcans ne se chargent pas pour l’instant. Reviens dans un moment.' : null;
     const outils = c => html`<div class="vo-ou" style=${mob ? `position:absolute;z-index:4;right:12px;bottom:${TIROIR + 10 + RUB + 8}px` : 'position:absolute;z-index:4;left:max(16px,calc((100vw - 1240px)/2));bottom:8px'}>${c}${btRep}</div>`;
-    const carte = html`<${Geste} key=${`m${dec}|${Hm}|${Wv}|${Z[1]}|${Z[2]}`} v0=${{ s: 1, x: -dec, y: 0 }} borne=${bMonde} mob=${mob} outils=${outils} rendu=${rendu}/>`;
+    const vz = zz > 1 && cenV ? (() => { const b = Pm(cenV.lo, cenV.la); return { s: zz, x: Z[0] + zw / 2 - b[0] * zz, y: (Z[1] + Z[3]) / 2 - b[1] * zz }; })() : null;
+    const carte = html`<${Geste} key=${`m${dec}|${Hm}|${Wv}|${Z[1]}|${Z[2]}|${vz ? zz + cen : ''}`} v0=${vz || { s: 1, x: -dec, y: 0 }} borne=${bMonde} mob=${mob} outils=${outils} rendu=${rendu}/>`;
     // bulle : à droite du volcan, sinon à gauche, sinon dessous ; jamais sur le panneau d'infos ni sur le volcan lui-même
     const bw = Math.min(240, Wv - 16), bxD = hov && hov.x + 14, bxG = hov && hov.x - 14 - bw;
     const bpos = !hov ? '' : bxD + bw <= Z[2] - 4 ? `left:${bxD}px;top:${Math.max(8, hov.y - 22)}px` : bxG >= 8 ? `left:${bxG}px;top:${Math.max(8, hov.y - 22)}px` : `left:${Math.max(8, Math.min(Wv - bw - 8, hov.x - bw / 2))}px;top:${hov.y + 16}px`;
