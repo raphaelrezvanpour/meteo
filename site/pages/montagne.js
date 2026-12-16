@@ -24,10 +24,25 @@
   const MAJ1 = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 
   // ---- échelle de l'épaisseur (cm → couleur) : la même que le calcul (outils/neige_monde.py, EP_STOPS) et la page Enneigement
-  const EPS = [[1, '#2B5C8A'], [5, '#3C86B8'], [10, '#5BB0D6'], [25, '#8FD3E6'], [50, '#CFEFF5'], [100, '#FFFFFF'], [200, '#FFE59A'], [400, '#FFB35C']];
-  const coulEp = cm => { const x = Math.log(cl(cm, 1, 400)); let i = 0; while (i < EPS.length - 2 && x > Math.log(EPS[i + 1][0])) i++; const a = Math.log(EPS[i][0]), b = Math.log(EPS[i + 1][0]), f = cl((x - a) / (b - a), 0, 1), A = [1, 3, 5].map(k => parseInt(EPS[i][1].slice(k, k + 2), 16)), B = [1, 3, 5].map(k => parseInt(EPS[i + 1][1].slice(k, k + 2), 16)); return `rgb(${A.map((v, k) => Math.round(v + (B[k] - v) * f)).join(',')})`; };
+  // Maquette (?neigepal=a|b) : deux palettes plus vives en classes franches, pour voir les écarts d'épaisseur dans les Alpes (presque toutes blanches avec
+  // l'échelle continue, où 50 à 100 cm vont du bleu très pâle au blanc). Une couleur par classe, de sa valeur à la suivante :
+  //   a : les couleurs de « Neige au sol » des Cartes des modèles (mêmes classes 1 à 150 cm), puis 200 cm crème et 300 cm et plus blanc ;
+  //   b : « glacier », bleus sombres pour la neige mince (comme l'échelle actuelle et la page Enneigement), puis violets, roses, pêche ; blanc à 300 cm et plus.
+  // Sans réglage : l'échelle continue du calcul, inchangée. Les images de la vue d'ensemble sont coloriées par le calcul (EP_STOPS) : en maquette, la page
+  // les recolorie elle-même depuis la grille fine et le fond de relief sans neige (recolorieVue) ; pour la mise en ligne, il suffira de changer EP_STOPS.
+  const NPAL = (/[?&]neigepal=([ab])\b/.exec(location.search + location.hash) || [])[1] || '';
+  const EPAL = {
+    a: [[1, '#C6F1FF'], [2, '#7FD8FF'], [5, '#33AFFF'], [10, '#2F7DF6'], [20, '#6C5CF0'], [30, '#A64CE8'], [50, '#E04BC4'], [75, '#FF6F91'], [100, '#FF9F5A'], [150, '#FFD34E'], [200, '#FFF1CF'], [300, '#FFFFFF']],
+    b: [[1, '#2B5C8A'], [5, '#2F7FC8'], [10, '#3AA2E6'], [20, '#5EC3F2'], [30, '#7C9CF5'], [50, '#9B7CF0'], [75, '#C46BDE'], [100, '#E26FB8'], [150, '#F59A9A'], [200, '#FFC9A8'], [300, '#FFFFFF']] };
+  const EPS = EPAL[NPAL] || [[1, '#2B5C8A'], [5, '#3C86B8'], [10, '#5BB0D6'], [25, '#8FD3E6'], [50, '#CFEFF5'], [100, '#FFFFFF'], [200, '#FFE59A'], [400, '#FFB35C']], EPK = !!EPAL[NPAL];   // EPK : classes franches
+  const coulEp = cm => { if (EPK) { let c = EPS[0][1]; for (const [v, k] of EPS) if (cm >= v) c = k; return c; }
+    const x = Math.log(cl(cm, 1, 400)); let i = 0; while (i < EPS.length - 2 && x > Math.log(EPS[i + 1][0])) i++; const a = Math.log(EPS[i][0]), b = Math.log(EPS[i + 1][0]), f = cl((x - a) / (b - a), 0, 1), A = [1, 3, 5].map(k => parseInt(EPS[i][1].slice(k, k + 2), 16)), B = [1, 3, 5].map(k => parseInt(EPS[i + 1][1].slice(k, k + 2), 16)); return `rgb(${A.map((v, k) => Math.round(v + (B[k] - v) * f)).join(',')})`; };
+  const fgEp = cm => { const c = coulEp(cm), h = k => parseInt(c.slice(k, k + 2), 16) / 255; return .2126 * h(1) + .7152 * h(3) + .0722 * h(5) < .5 ? '#fff' : '#13224A'; };   // texte des pastilles : blanc sur les couleurs sombres
   const GRAD = `linear-gradient(90deg,${EPS.map(([v, c]) => `${c} ${(Math.log(v) / Math.log(400) * 100).toFixed(1)}%`).join(',')})`;
-  const Barre = () => html`<span class="mt-eb" aria-label="Échelle de l’épaisseur de neige, de 1 cm à 400 cm et plus"><i style=${`background:${GRAD}`}></i><span>${[1, 10, 50, 100, 400].map(v => html`<b style="font-weight:500">${v === 400 ? '400+' : v}</b>`)}</span></span>`;
+  // légende : l'échelle continue (sans réglage) ; en classes franches, une case égale par classe, la même largeur que l'échelle continue (la barre du bas
+  // ne s'allonge pas), les valeurs 1 · 10 · 50 · 100 · 300+ sous leur case (toutes dans la description pour les lecteurs d'écran)
+  const Barre = () => EPK ? html`<span class="mt-eb mt-ebk" aria-label=${`Échelle de l’épaisseur de neige, en classes : ${EPS.map(e => e[0]).join(', ')} cm et plus`}><i>${EPS.map(([, c]) => html`<u style=${`background:${c}`}></u>`)}</i><span>${EPS.map(([v], k) => html`<b style="font-weight:500">${k === EPS.length - 1 ? v + '+' : [1, 10, 50, 100].includes(v) ? v : ''}</b>`)}</span></span>`
+    : html`<span class="mt-eb" aria-label="Échelle de l’épaisseur de neige, de 1 cm à 400 cm et plus"><i style=${`background:${GRAD}`}></i><span>${[1, 10, 50, 100, 400].map(v => html`<b style="font-weight:500">${v === 400 ? '400+' : v}</b>`)}</span></span>`;
   // neige à venir (cm sur 3 jours) : violets, comme l'ancienne page et les pages des stations
   const ccol = v => v >= 30 ? '#3F249A' : v >= 15 ? '#5B3FC4' : v >= 8 ? '#8B74E0' : v >= 3 ? '#B9AAF0' : v >= 1 ? '#DDD5F8' : '#EEF1F5';
   const clair = c => !['#3F249A', '#5B3FC4', '#8B74E0', '#6F5FC8', '#8E6BE3', '#B072E6'].includes(c);
@@ -75,26 +90,78 @@
   // au niveau qui correspond au zoom, calcule l'ombrage (même lumière et mêmes couleurs que le calcul, outils/neige_monde.py) et pose dessus l'épaisseur
   // de neige fine (FR_ep_fin.webp, valeurs sans perte, ≈ 340 m) lissée entre ses points. L'image unique reste dessous : fond immédiat, puis net.
   const TT = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
-  const EP_ST = [[1, '#2B5C8A'], [5, '#3C86B8'], [10, '#5BB0D6'], [25, '#8FD3E6'], [50, '#CFEFF5'], [100, '#FFFFFF'], [200, '#FFE59A'], [400, '#FFB35C']];   // = EP_STOPS du calcul
+  const EP_ST = EPS;   // = EP_STOPS du calcul (sans réglage) ; en maquette, la palette choisie (classes franches)
   const hx = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
-  const EPL = EP_ST.map(s => Math.log(s[0])), EPC = EP_ST.map(s => hx(s[1])), TERRE = hx('#3A475F'), MER = hx('#0F2342'), HACH = hx('#8E9AB0');
-  const coulFin = (cm, o) => { const x = Math.log(Math.min(400, Math.max(1, cm))); let i = 0; while (i < EPL.length - 2 && x > EPL[i + 1]) i++;
+  const EPL = EP_ST.map(s => EPK ? s[0] : Math.log(s[0])), EPC = EP_ST.map(s => hx(s[1])), TERRE = hx('#3A475F'), MER = hx('#0F2342'), HACH = hx('#8E9AB0');
+  const coulFin = (cm, o) => { if (EPK) { let c = EPC[0]; for (let k = 1; k < EPL.length; k++) if (cm >= EPL[k]) c = EPC[k]; o[0] = c[0]; o[1] = c[1]; o[2] = c[2]; return; }
+    const x = Math.log(Math.min(400, Math.max(1, cm))); let i = 0; while (i < EPL.length - 2 && x > EPL[i + 1]) i++;
     const t = Math.max(0, Math.min(1, (x - EPL[i]) / (EPL[i + 1] - EPL[i]))), a = EPC[i], b = EPC[i + 1]; o[0] = a[0] + (b[0] - a[0]) * t; o[1] = a[1] + (b[1] - a[1]) * t; o[2] = a[2] + (b[2] - a[2]) * t; };
   // neige à venir et soleil sur le relief net : mêmes couleurs que leurs images (NFS en paliers francs, SOLS en dégradé)
   const NFR = NFS.map(([v, c]) => [v, hx(c)]), coulNFr = cm => { let c = NFR[0][1]; for (const [v, k] of NFR) if (cm >= v) c = k; return c; };
   const SOR = SOLS.map(([v, c]) => [v, hx(c)]), coulSOr = f => { f = Math.max(0, Math.min(1, f)); let i = 0; while (i < SOR.length - 2 && f > SOR[i + 1][0]) i++; const [a, A] = SOR[i], [bb, Bc] = SOR[i + 1], t = (f - a) / (bb - a); return [0, 1, 2].map(k => A[k] + (Bc[k] - A[k]) * t); };
+  // ---- relief net hors de la page : tuiles d'altitude décodées et ombrées par 1 à 3 Web Workers (la page reste fluide pendant le calcul) ----
+  // Même calcul que couleurTuile (version 'rel' : ombrage et relief local), même marge prise dans les 8 voisines ; l'ombrage s'écrit sans fonctions d'angle
+  // (cos(atan t) = 1/√(1+t²), cos(az − atan2(−gx, gy)) = (cos az·gy − sin az·gx)/|g|) : mêmes valeurs, 5 fois moins de calcul. Sans Worker ou OffscreenCanvas
+  // (vieux navigateurs), le calcul reste dans la page, comme avant.
+  const RW = `const MER = [15, 35, 66], TERRE = [58, 71, 95];
+onmessage = async e => { const m = e.data; try {
+  if (m.op === 'dec') { const bm = await createImageBitmap(new Blob([m.buf], { type: 'image/png' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = new OffscreenCanvas(256, 256), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bm, 0, 0); if (bm.close) bm.close();
+    const D = g.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536); for (let i = 0; i < 65536; i++) a[i] = D[i * 4] * 256 + D[i * 4 + 1] + D[i * 4 + 2] / 256 - 32768;
+    postMessage({ id: m.id, a }, [a.buffer]); return; }
+  if (m.op === 'pal') { const im = async b => { const bm = await createImageBitmap(new Blob([b]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bm, 0, 0); return g.getImageData(0, 0, bm.width, bm.height); };
+    const F = await im(m.fond), G = await im(m.grille), w = F.width, h = F.height, O = F.data, V = G.data, P = m.pal, lT = .3 * TERRE[0] + .59 * TERRE[1] + .11 * TERRE[2];
+    if (G.width !== w || G.height !== h) throw new Error('tailles');
+    for (let q = 0; q < w * h; q++) { const v = V[q * 4]; if (v === 0 || v === 255) continue; const cm = (v / 12) * (v / 12); if (cm < .6) continue; const o = q * 4;
+      let c = P[0][1]; for (let k = 1; k < P.length; k++) if (cm >= P[k][0]) c = P[k][1];
+      const f = Math.max(.3, Math.min(1.25, (.3 * O[o] + .59 * O[o + 1] + .11 * O[o + 2]) / lT)), t = Math.min(1, (cm - .6) / .8);
+      for (let k = 0; k < 3; k++) O[o + k] = O[o + k] + (Math.min(255, c[k] * f) - O[o + k]) * t; }
+    const c = new OffscreenCanvas(w, h); c.getContext('2d').putImageData(F, 0, 0); const b = await c.convertToBlob({ type: 'image/webp', quality: .9 }); postMessage({ id: m.id, b }); return; }
+  const { z, x, y, a, V } = m, N = 256 * 2 ** z, laC = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + .5) * 256 / N))) * 180 / Math.PI, mpp = 40075016.7 * Math.cos(laC * Math.PI / 180) / N;
+  const kE = 2.2 * Math.pow(Math.min(1, mpp / 340), .2), az = 315 * Math.PI / 180, al = 42 * Math.PI / 180, sA = Math.sin(al), cA = Math.cos(al), ca = Math.cos(az), sa = Math.sin(az);
+  const rM = Math.min(96, Math.round(170 / mpp)), M = Math.max(1, rM), L = 256 + 2 * M, E = new Float32Array(L * L);
+  for (let j = 0; j < L; j++) { const sj = j - M, ty = sj < 0 ? -1 : sj > 255 ? 1 : 0, lj = sj - ty * 256, cj = Math.min(255, Math.max(0, sj));
+    for (let i = 0; i < L; i++) { const si = i - M, tx = si < 0 ? -1 : si > 255 ? 1 : 0, li = si - tx * 256;
+      let v; if (!tx && !ty) v = a[lj * 256 + li]; else { const t = V[tx + ',' + ty]; v = t && t !== 'hors' ? t[lj * 256 + li] : a[cj * 256 + Math.min(255, Math.max(0, si))]; }
+      E[j * L + i] = v; } }
+  let Hm = null; if (rM >= 1) { const L1 = L + 1, S = new Float64Array(L1 * L1); for (let j = 0; j < L; j++) { let rs = 0; for (let i = 0; i < L; i++) { rs += Math.max(0, E[j * L + i]); S[(j + 1) * L1 + i + 1] = S[j * L1 + i + 1] + rs; } }
+    Hm = new Float32Array(65536); const n = (2 * rM + 1) * (2 * rM + 1); for (let j = 0; j < 256; j++) { const y0 = j + M - rM, y1 = j + M + rM + 1; for (let i = 0; i < 256; i++) { const x0 = i + M - rM, x1 = i + M + rM + 1;
+      Hm[j * 256 + i] = (S[y1 * L1 + x1] - S[y0 * L1 + x1] - S[y1 * L1 + x0] + S[y0 * L1 + x0]) / n; } } }
+  const O = new Uint8ClampedArray(262144), RL = new Uint8Array(131072), k2 = cA * kE / sA;
+  for (let q = 0; q < 65536; q++) { const h = a[q], o = q * 4; O[o + 3] = 255;
+    if (h <= .5) { O[o] = MER[0]; O[o + 1] = MER[1]; O[o + 2] = MER[2]; continue; }
+    const j = q >> 8, i = q & 255, qe = (j + M) * L + i + M, hl = E[qe - 1], hr = E[qe + 1], hu = E[qe - L], hd = E[qe + L];
+    const gx = (Math.max(hr, 0) - Math.max(hl, 0)) / (2 * mpp), gy = (Math.max(hd, 0) - Math.max(hu, 0)) / (2 * mpp), t = kE * Math.sqrt(gx * gx + gy * gy);
+    const sh = Math.max(0, Math.min(2, (1 + k2 * (ca * gy - sa * gx)) / Math.sqrt(1 + t * t))), f = Math.max(.3, Math.min(1.25, .42 + .62 * sh));
+    O[o] = TERRE[0] * f; O[o + 1] = TERRE[1] * f; O[o + 2] = TERRE[2] * f;
+    RL[q * 2] = Math.max(1, Math.round(f / 1.25 * 255)); RL[q * 2 + 1] = Math.round((Hm ? Math.max(0, Math.min(2.4, 1 + (h - Hm[q]) / 400)) : 1) / 2.4 * 255); }
+  postMessage({ id: m.id, o: O, rl: RL }, [O.buffer, RL.buffer]);
+} catch (x) { postMessage({ id: m.id, err: String(x && x.message || x) }); } };`;
+  const RP = { w: [], n: [], id: 0, cb: new Map(), ok: null, dec: true, calc: new Map(), abo: new Set(), veut: null };
+  const rpPool = () => { if (RP.ok === false) return null; if (RP.ok) return RP;
+    try { if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') throw new Error('sans worker');
+      const u = URL.createObjectURL(new Blob([RW], { type: 'text/javascript' })), n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+      for (let i = 0; i < n; i++) { const w = new Worker(u); w.onmessage = e => { const m = e.data, f = RP.cb.get(m.id); RP.cb.delete(m.id); RP.n[i]--; if (f) f(m); }; RP.w.push(w); RP.n.push(0); }
+      RP.ok = true; return RP; } catch (x) { RP.ok = false; return null; } };
+  const rpEnvoie = (msg, tr, f) => { let i = 0; for (let k = 1; k < RP.w.length; k++) if (RP.n[k] < RP.n[i]) i = k; const id = ++RP.id; RP.cb.set(id, f); RP.n[i]++; RP.w[i].postMessage(Object.assign(msg, { id }), tr || []); };
   const FIN = { tu: new Map(), co: new Map(), att: 0, file: [] };   // tuiles d'altitude décodées, tuiles coloriées (par version des données), file de chargement
-  const altTuile = (z, x, y, pret) => { const k = z + '/' + x + '/' + y; let e = FIN.tu.get(k);
-    if (e) { if (e.a) return e.a; if (pret) e.cb.push(pret); return null; }
-    e = { a: null, cb: pret ? [pret] : [] }; FIN.tu.set(k, e);
+  const coPose = (k, c) => { if (FIN.co.size > 260) { let n = 0; for (const kk of FIN.co.keys()) { FIN.co.delete(kk); if (++n > 80) break; } } FIN.co.set(k, c); };
+  // file de chargement : 6 téléchargements à la fois, la tuile la plus proche du centre de la vue d'abord (pr), plus de premier arrivé premier servi
+  const suite = () => { if (!FIN.file.length) return; let b = 0; for (let i = 1; i < FIN.file.length; i++) if (FIN.file[i].e.pr < FIN.file[b].e.pr) b = i; FIN.file.splice(b, 1)[0](); };
+  const altTuile = (z, x, y, pret, pr = 0) => { const k = z + '/' + x + '/' + y; let e = FIN.tu.get(k);
+    if (e) { if (e.a) return e.a; if (pret) e.cb.push(pret); if (pr < e.pr) e.pr = pr; return null; }
+    e = { a: null, cb: pret ? [pret] : [], pr }; FIN.tu.set(k, e);
     if (FIN.tu.size > 400) { for (const [kk, v] of FIN.tu) { if (v.a && FIN.tu.size > 300) FIN.tu.delete(kk); } }
-    const go = () => { FIN.att++; const im = new Image(); im.crossOrigin = 'anonymous';
-      const fin = ok => { FIN.att--; const n = FIN.file.shift(); if (n) n(); if (!ok) { FIN.tu.delete(k); return; }
-        try { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
-          const D = g.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536); for (let i = 0; i < 65536; i++) a[i] = D[i * 4] * 256 + D[i * 4 + 1] + D[i * 4 + 2] / 256 - 32768;
-          e.a = a; e.cb.forEach(f => f()); e.cb = []; } catch (x) { FIN.tu.delete(k); } };
-      im.onload = () => fin(true); im.onerror = () => fin(false); im.src = TT(z, x, y); };
-    if (FIN.att < 6) go(); else FIN.file.push(Object.assign(go, { k })); return null; };
+    const fin = a => { FIN.att--; suite(); if (!a) FIN.tu.delete(k); else { e.a = a; e.cb.forEach(f => f()); e.cb = []; } relArrivee(z, x, y); };
+    const parImage = () => { const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+        const D = g.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536); for (let i = 0; i < 65536; i++) a[i] = D[i * 4] * 256 + D[i * 4 + 1] + D[i * 4 + 2] / 256 - 32768; fin(a); } catch (x) { fin(null); } };
+      im.onerror = () => fin(null); im.src = TT(z, x, y); };
+    const go = () => { FIN.att++;
+      if (RP.dec && rpPool()) fetch(TT(z, x, y)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))).then(buf => rpEnvoie({ op: 'dec', buf }, [buf], m => { if (m.err) { RP.dec = false; parImage(); } else fin(m.a); })).catch(() => fin(null));
+      else parImage(); };
+    go.e = e; go.k = k;
+    if (FIN.att < 6) go(); else FIN.file.push(go); return null; };
   // vue quittée : les tuiles pas encore demandées qui ne servent plus sortent de la file (pas de données téléchargées pour rien)
   const garde = K => { FIN.file = FIN.file.filter(g => { if (K.has(g.k)) return true; FIN.tu.delete(g.k); return false; }); };
   // tuile coloriée : ombrage (lumière du nord-ouest, 42° de hauteur, pente exagérée comme le calcul mais moins au fort zoom, où le relief fin est déjà marqué)
@@ -156,6 +223,25 @@
       }
     }
     g.putImageData(I, 0, 0); c.nb = nbv; if (RL) c.rel = RL; FIN.co.set(k, c); return c; };
+  // relief ombré d'une tuile de la vue (RP.veut) : calculé dès qu'elle arrive (affichage au plus tôt, bords pris dans les voisines déjà là), puis une seule
+  // fois encore quand toutes ses voisines demandées sont arrivées (ou ont échoué), au lieu d'un nouveau calcul à chaque voisine qui arrive. RP.abo prévenus.
+  const RELG0 = { B: BOX0, w: 0, h: 0, k: 'rel' };
+  const relAtt = (z, x, y) => { const n = 2 ** z; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if ((!dx && !dy) || y + dy < 0 || y + dy >= n) continue;
+    const e = FIN.tu.get(z + '/' + (((x + dx) % n + n) % n) + '/' + (y + dy)); if (e && !e.a) return true; } return false; };   // une voisine demandée n'est pas encore là
+  const relEssai = (z, x, y) => { const k = z + '/' + x + '/' + y; if (!RP.veut || !RP.veut.has(k)) return; const e = FIN.tu.get(k); if (!e || !e.a) return;
+    const c = FIN.co.get('rel|' + k), nb = nbVoisins(z, x, y); if (c && (c.nb >= nb || relAtt(z, x, y))) return;
+    const q = RP.calc.get(k); if (q) { q.re = true; return; }   // déjà en calcul : refait ensuite avec la voisine de plus
+    const prevenir = () => RP.abo.forEach(f => f(z, x, y));
+    if (!rpPool()) { couleurTuile(z, x, y, RELG0, 'rel'); prevenir(); return; }
+    const V = {}; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) V[dx + ',' + dy] = altK(z, x + dx, y + dy);
+    const q2 = { re: false }; RP.calc.set(k, q2);
+    rpEnvoie({ op: 'rel', z, x, y, a: e.a, V }, null, m => { RP.calc.delete(k);
+      if (m.err) couleurTuile(z, x, y, RELG0, 'rel');
+      else { const cv = document.createElement('canvas'); cv.width = cv.height = 256; cv.getContext('2d').putImageData(new ImageData(m.o, 256, 256), 0, 0); cv.nb = nb; cv.rel = m.rl; coPose('rel|' + k, cv); }
+      prevenir(); if (q2.re) relEssai(z, x, y); }); };
+  const relArrivee = (z, x, y) => { const n = 2 ** z; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (y + dy >= 0 && y + dy < n) relEssai(z, ((x + dx) % n + n) % n, y + dy); };
+  // tuile plus grossière déjà ombrée (niveau z − 1 ou z − 2) qui couvre la tuile (x, y) du niveau z : affichée en attendant la tuile nette
+  const relParent = (z, x, y) => { for (let d = 1; d <= 2; d++) { const c = FIN.co.get('rel|' + (z - d) + '/' + (x >> d) + '/' + (y >> d)); if (c && c.rel) return { c, d, x: x >> d, y: y >> d }; } return null; };
   // calque net : une toile qui couvre exactement la partie visible de la carte (en coordonnées de la carte, sous la même transformation que l'image),
   // redessinée à chaque fin de geste ou palier de zoom ; pendant un glisser, elle suit la carte et l'image floue reste dessous ailleurs
   // cadre commun du relief net et de sa couche colorée (CoucheFin) : partie visible de la carte (coordonnées de la carte), taille de la toile, niveau et tuiles ;
@@ -176,6 +262,20 @@
     useEffect(() => { const c = cv.current; if (!c || bx1 <= bx0 || by1 <= by0) return; let vivant = true; c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
       const { z, X0, X1, Y0, Y1, sx, sy } = Q;
       if (z < 9) return () => { vivant = false; };   // niveaux 8 et moins : un pixel de tuile (≥ 430 m) est plus grossier que l'image unique (≈ 340 m), qui suffit
+      if (ver === 'rel') {   // relief seul (carte graphique) : tuiles calculées hors de la page, la plus proche du centre d'abord ; en attendant, le niveau inférieur
+        const cx = (X0 + X1) / 512, cy = (Y0 + Y1) / 512, L = [], K = new Set();
+        for (let y = Math.floor(Y0 / 256); y <= Math.floor((Y1 - 1e-6) / 256); y++) for (let x = Math.floor(X0 / 256); x <= Math.floor((X1 - 1e-6) / 256); x++) { L.push([x, y, (x + .5 - cx) ** 2 + (y + .5 - cy) ** 2]); K.add(z + '/' + x + '/' + y); }
+        L.sort((a, b) => a[2] - b[2]);
+        const pose = (t, x, y) => g.drawImage(t, (x * 256 - X0) * sx, (y * 256 - Y0) * sy, 256 * sx + .5, 256 * sy + .5);
+        let manque = 0;
+        for (const [x, y] of L) { const t = FIN.co.get('rel|' + z + '/' + x + '/' + y); if (t) { pose(t, x, y); continue; } manque++;
+          const p = relParent(z, x, y); if (p) { const s = 256 >> p.d; g.drawImage(p.c, (x - (p.x << p.d)) * s, (y - (p.y << p.d)) * s, s, s, (x * 256 - X0) * sx, (y * 256 - Y0) * sy, 256 * sx + .5, 256 * sy + .5); } }
+        const f = (zz, x, y) => { if (!vivant || zz !== z || !K.has(z + '/' + x + '/' + y)) return; const t = FIN.co.get('rel|' + z + '/' + x + '/' + y); if (t) pose(t, x, y); };
+        RP.abo.add(f);
+        // les tuiles manquantes ne sont demandées qu'une fois le zoom ou le déplacement posé (0,25 s) : pendant un pincement, les niveaux traversés ne se téléchargent pas
+        const tq = setTimeout(() => { if (!vivant) return; RP.veut = K; garde(K);
+          L.forEach(([x, y], i) => { const e = FIN.tu.get(z + '/' + x + '/' + y); if (e && e.a) relEssai(z, x, y); else altTuile(z, x, y, null, i); }); }, manque ? 250 : 0);
+        return () => { vivant = false; clearTimeout(tq); RP.abo.delete(f); }; }
       const dispo = (x, y) => { const k = z + '/' + x + '/' + y, e = FIN.tu.get(k); return FIN.co.has(ver + '|' + k) || !!(e && e.a); };   // déjà décodée : on la dessine sans rien télécharger
       const dessine = (x, y) => { const t = couleurTuile(z, x, y, G, ver); if (!t || !vivant) return !!t; g.drawImage(t, (x * 256 - X0) * sx, (y * 256 - Y0) * sy, 256 * sx + .5, 256 * sy + .5); return true; };
       const K = new Set(); for (let y = Math.floor(Y0 / 256); y <= Math.floor((Y1 - 1e-6) / 256); y++) for (let x = Math.floor(X0 / 256); x <= Math.floor((X1 - 1e-6) / 256); x++) K.add(z + '/' + x + '/' + y);
@@ -204,10 +304,11 @@
   const FS_FIN = `#version 300 es
 precision highp float; precision highp int;
 uniform sampler2D Rl, GA, GB; uniform vec4 Rt, Bx; uniform vec3 T; uniform vec2 C, Gs; uniform float f, kd, zA;
-uniform float EPv[8]; uniform vec3 EPc[8]; uniform float NFv[7]; uniform vec3 NFc[7]; uniform float SOv[6]; uniform vec3 SOc[6]; uniform vec3 HA;
+uniform float EPv[12]; uniform vec3 EPc[12]; uniform float nEp, eSt; uniform float NFv[7]; uniform vec3 NFc[7]; uniform float SOv[6]; uniform vec3 SOc[6]; uniform vec3 HA;
 out vec4 o;
 vec4 q4(sampler2D S, ivec2 i){ return floor(vec4(texelFetch(S, i, 0).r, texelFetch(S, i + ivec2(1, 0), 0).r, texelFetch(S, i + ivec2(0, 1), 0).r, texelFetch(S, i + ivec2(1, 1), 0).r) * 255. + .5); }
-vec3 cEp(float cm){ float x = log(clamp(cm, 1., 400.)); int i = 0; for (int k = 0; k < 6; k++) if (i == k && x > EPv[k + 1]) i = k + 1;
+vec3 cEp(float cm){ if (eSt > .5) { vec3 c = EPc[0]; for (int k = 1; k < 12; k++) if (float(k) < nEp && cm >= EPv[k]) c = EPc[k]; return c; }   // classes franches (maquette)
+  float x = log(clamp(cm, 1., 400.)); int i = 0; for (int k = 0; k < 10; k++) if (i == k && float(k) < nEp - 2. && x > EPv[k + 1]) i = k + 1;
   return mix(EPc[i], EPc[i + 1], clamp((x - EPv[i]) / (EPv[i + 1] - EPv[i]), 0., 1.)); }
 vec3 cSo(float p){ p = clamp(p, 0., 1.); int i = 0; for (int k = 0; k < 4; k++) if (i == k && p > SOv[k + 1]) i = k + 1;
   return mix(SOc[i], SOc[i + 1], clamp((p - SOv[i]) / (SOv[i + 1] - SOv[i]), 0., 1.)); }
@@ -244,20 +345,24 @@ void main(){
       g.useProgram(st.P.p); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, tA); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, tB);
       g.uniform1f(U.f, L.f); g.uniform1f(U.kd, L.kd); g.uniform1f(U.zA, L.zA ? 1 : 0); g.uniform2f(U.C, c.width, c.height); g.uniform2f(U.Gs, L.A.w, L.A.h);
       g.uniform4f(U.Bx, B[0], myR(B[3]), B[2], myR(B[1])); g.enable(g.SCISSOR_TEST); g.activeTexture(g.TEXTURE0); let manque = 0;
-      for (const [x, y] of Q.tu) { const k = Q.z + '/' + x + '/' + y; let rc = FIN.co.get('rel|' + k);
-        // tuile du relief pas encore ombrée : on la calcule (même cache que ReliefFin) si son altitude est là ; sinon on attend qu'elle arrive
-        if (!rc) { const e = FIN.tu.get(k); if (e && e.a) rc = couleurTuile(Q.z, x, y, relG, 'rel'); else { manque++; if (e && !st.cb.has(k)) { st.cb.add(k); altTuile(Q.z, x, y, () => { st.cb.delete(k); st.plus(); }); } continue; } }
+      for (const [x, y] of Q.tu) { const k = Q.z + '/' + x + '/' + y; let rc = FIN.co.get('rel|' + k), tx = x, ty = y, tz = Q.z, tk = k;
+        // sans Worker : tuile du relief pas encore ombrée calculée ici (même cache que ReliefFin) si son altitude est là ; sinon on attend qu'elle arrive
+        if (!rc && !rpPool()) { const e = FIN.tu.get(k); if (e && e.a) rc = couleurTuile(Q.z, x, y, relG, 'rel'); else { manque++; if (e && !st.cb.has(k)) { st.cb.add(k); altTuile(Q.z, x, y, () => { st.cb.delete(k); st.plus(); }); } continue; } }
+        // avec Worker : ReliefFin la demande ; en attendant, la tuile plus grossière déjà ombrée (niveau inférieur), découpée sur la place de la tuile
+        if (!rc) { manque++; const p = relParent(Q.z, x, y); if (!p) continue; rc = p.c; tx = p.x; ty = p.y; tz = Q.z - p.d; tk = tz + '/' + tx + '/' + ty; }
         if (!rc || !rc.rel) continue;
-        const rx = (x * 256 - Q.X0) * Q.sx, ry = (y * 256 - Q.Y0) * Q.sy, rw = 256 * Q.sx, rh = 256 * Q.sy;
-        const x0 = Math.max(0, Math.round(rx)), y0 = Math.max(0, Math.round(ry)), x1 = Math.min(c.width, Math.round(rx + rw)), y1 = Math.min(c.height, Math.round(ry + rh));   // bords arrondis pareil des deux côtés : deux tuiles voisines se touchent sans se recouvrir (plus de liseré à la couture) if (x1 <= x0 || y1 <= y0) continue;
-        g.bindTexture(g.TEXTURE_2D, st.tuile(k, rc.rel)); g.uniform4f(U.Rt, rx, ry, rw, rh); g.uniform3f(U.T, x, y, Q.z);
+        const mz = 2 ** (Q.z - tz), rx = (tx * 256 * mz - Q.X0) * Q.sx, ry = (ty * 256 * mz - Q.Y0) * Q.sy, rw = 256 * mz * Q.sx, rh = 256 * mz * Q.sy, ex = (x * 256 - Q.X0) * Q.sx, ey = (y * 256 - Q.Y0) * Q.sy;
+        // bords arrondis pareil des deux côtés : deux tuiles voisines se touchent sans se recouvrir (plus de liseré à la couture)
+        const x0 = Math.max(0, Math.round(ex)), y0 = Math.max(0, Math.round(ey)), x1 = Math.min(c.width, Math.round(ex + 256 * Q.sx)), y1 = Math.min(c.height, Math.round(ey + 256 * Q.sy));
+        if (x1 <= x0 || y1 <= y0) continue;
+        g.bindTexture(g.TEXTURE_2D, st.tuile(tk, rc.rel)); g.uniform4f(U.Rt, rx, ry, rw, rh); g.uniform3f(U.T, tx, ty, tz);
         g.scissor(x0, c.height - y1, x1 - x0, y1 - y0); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
       if (manque && !st.tq) st.tq = setTimeout(() => { st.tq = 0; st.plus(); }, 400); };
     useEffect(() => { const c = cv.current, F = window.EMB_FLUIDE, g = c && F.gl.ctx(c); if (!g) return; let P;
       try { P = F.gl.prog(g, FS_FIN); } catch (e) { console.warn('relief net', e); return; }
       g.useProgram(P.p); g.uniform1i(P.U.Rl, 0); g.uniform1i(P.U.GA, 1); g.uniform1i(P.U.GB, 2);
       const v3 = L => new Float32Array(L.flatMap(c => c.map(x => x / 255)));
-      g.uniform1fv(P.U['EPv[0]'], EPL); g.uniform3fv(P.U['EPc[0]'], v3(EPC)); g.uniform1fv(P.U['NFv[0]'], NFR.map(x => x[0])); g.uniform3fv(P.U['NFc[0]'], v3(NFR.map(x => x[1])));
+      const p12 = (A, z) => A.concat(Array(12 - A.length).fill(z)); g.uniform1fv(P.U['EPv[0]'], p12(EPL, 1e9)); g.uniform3fv(P.U['EPc[0]'], v3(p12(EPC, EPC[EPC.length - 1]))); g.uniform1f(P.U.nEp, EPL.length); g.uniform1f(P.U.eSt, EPK ? 1 : 0); g.uniform1fv(P.U['NFv[0]'], NFR.map(x => x[0])); g.uniform3fv(P.U['NFc[0]'], v3(NFR.map(x => x[1])));
       g.uniform1fv(P.U['SOv[0]'], SOR.map(x => x[0])); g.uniform3fv(P.U['SOc[0]'], v3(SOR.map(x => x[1]))); g.uniform3fv(P.U.HA, HACH.map(x => x / 255));
       g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
       const par = lin => { const k = lin ? g.LINEAR : g.NEAREST; g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, k); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, k); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); };
@@ -273,8 +378,8 @@ void main(){
           par(false); st.gr.set(G.id, t); return t; },
         plus() { if (!st.raf) st.raf = requestAnimationFrame(() => { st.raf = 0; dR.current(); }); } };
       const perte = e => { e.preventDefault(); st.perdu = true; }; c.addEventListener('webglcontextlost', perte);
-      const off = abo(() => dR.current()); dR.current();
-      return () => { off(); clearTimeout(st.tq); cancelAnimationFrame(st.raf); c.removeEventListener('webglcontextlost', perte); st.tu.forEach(t => g.deleteTexture(t)); st.gr.forEach(t => g.deleteTexture(t)); S.current = null;
+      const off = abo(() => dR.current()), fA = () => st.plus(); RP.abo.add(fA); dR.current();   // tuile du relief calculée : nouveau dessin
+      return () => { off(); RP.abo.delete(fA); clearTimeout(st.tq); cancelAnimationFrame(st.raf); c.removeEventListener('webglcontextlost', perte); st.tu.forEach(t => g.deleteTexture(t)); st.gr.forEach(t => g.deleteTexture(t)); S.current = null;
         const ex = g.getExtension('WEBGL_lose_context'); ex && ex.loseContext(); }; }, []);
     useEffect(() => { dessine(); });
     return html`<canvas ref=${cv} class="mt-fin" aria-hidden="true" style=${Q.vide ? 'display:none' : `transform:translate(${Q.bx0.toFixed(4)}px,${Q.by0.toFixed(4)}px) scale(${(Q.bx1 - Q.bx0).toFixed(4)},${(Q.by1 - Q.by0).toFixed(4)})`}></canvas>`;
@@ -295,6 +400,7 @@ void main(){
 .mt-sb{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;padding:9px max(16px,calc((100vw - 1240px)/2));background:rgba(9,18,36,.86);color:#C8D2E2;font-size:12.5px;min-height:26px}
 .mt-lg{display:inline-flex;align-items:center;gap:6px}.mt-lg i{display:inline-block;width:10px;height:10px;border-radius:50%;border:1.5px solid #0B1A33;box-shadow:0 0 0 1px rgba(255,255,255,.6)}.mt-lg i.mt-v{width:7px;height:7px;background:rgba(200,210,226,.55);border:1px solid rgba(11,26,51,.8);box-shadow:none}.mt-lg i.mt-dm{border-radius:2px;transform:rotate(45deg);width:8px;height:8px}.mt-cr{color:#8E9AB0;margin-left:auto}
 .mt-eb{display:inline-flex;flex-direction:column;gap:2px;min-width:190px}.mt-eb>i{display:block;height:8px;border-radius:2px}.mt-eb>span{display:flex;justify-content:space-between;font-size:10.5px;opacity:.85}
+.mt-ebk>i{display:flex;overflow:hidden;box-sizing:border-box;border:1px solid rgba(140,155,180,.5)}.mt-ebk>i>u{flex:1;height:100%}.mt-ebk>span{justify-content:flex-start}.mt-ebk>span>b{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;overflow:visible;font-variant-numeric:tabular-nums}
 .mt-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.mt-ob,.mt-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .mt-ob{width:36px;padding:0}.mt-ob[aria-pressed=true]{color:#FFD45A}.mt-obx{color:#FFD45A;border-color:rgba(255,212,90,.55)}.mt-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.mt-ob:hover,.mt-ens:hover{background:rgba(25,40,70,.92)}
 .mt-ai2{position:absolute;right:0;bottom:calc(100% + 8px);white-space:nowrap}.mt-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
@@ -536,12 +642,14 @@ void main(){
     const nfOn = couche === 'avenir' && !!AV, soOn = couche === 'soleil' && !!SO, SER = nfOn ? AV : soOn ? SO : null, NS = SER ? SER.jours.length : 0, jC = SER ? (nfOn ? Math.min(NS, jourH(nT)) : Math.min(Math.max(jn, 1), NS)) : 1;
     // une image chargée une fois (Image gardée) ; rappel à la fin du chargement (nouveau rendu)
     const nfCharge = f => { const C = nfC.current; let e = C.get(f); if (!e) { e = { ok: false, im: new Image() }; C.set(f, e); e.im.onload = () => { e.ok = true; setNfZ(x => x + 1); }; e.im.src = url(f); } return e.ok; };
-    useEffect(() => { if (!SER) { setLec(false); return; } SER.jours.forEach(j => nfCharge(j.img)); if (SER.fond) nfCharge(SER.fond);
+    useEffect(() => { if (!SER) { setLec(false); return; } if (!relVu.current) SER.jours.forEach(j => nfCharge(j.img)); if (SER.fond) nfCharge(SER.fond);   // zoomé : seulement l'image du jour montré (rendu)
       // à la première ouverture de chaque couche : les jours défilent une fois (de demain à J+7 ; le soleil revient ensuite à demain), sauf si l'animation est réduite dans les réglages
-      if (!nfVu.current.has(couche)) { nfVu.current.add(couche); const calme = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; setJn(calme && !soOn ? NS : 1); if (nfOn) { ntR.current = calme ? HT : 0; setNT(ntR.current); } nfAuto.current = !calme; setLec(!calme); }
+      // carte déjà zoomée (relief net affiché) : pas de défilement, qui chargerait les sept grilles fines et les sept images (≈ 7 Mo, 10 à 14 s) ;
+      // le jour montré d'emblée (demain pour le soleil, le cumul complet pour la neige à venir), seule sa grille se charge
+      if (!nfVu.current.has(couche)) { nfVu.current.add(couche); const calme = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || relVu.current; setJn(calme && !soOn ? NS : 1); if (nfOn) { ntR.current = calme ? HT : 0; setNT(ntR.current); } nfAuto.current = !calme; setLec(!calme); }
       else { nfAuto.current = false; setLec(false); setJn(soOn ? 1 : NS); if (nfOn) { ntR.current = HT; setNT(HT); } }   // couche rouverte : demain pour le soleil, le cumul complet pour la neige
       if (soOn) { cancelAnimationFrame(soA.current); soV.current = { a: 1, b: 1, f: 0 }; }
-      const t = setTimeout(() => { if (SER.fond_zoom) nfCharge(SER.fond_zoom); }, 1500); return () => clearTimeout(t); }, [couche, !!SER]);
+      const t = setTimeout(() => { if (SER.fond_zoom && !relVu.current) nfCharge(SER.fond_zoom); }, 1500); return () => clearTimeout(t); }, [couche, !!SER]);
     const momH = h => { if (!AV) return ''; if (h < .5) return 'maintenant'; const t = t0AV + h * 36e5, k = EJ.findIndex(e => Math.abs(e - t) < 30 * 6e4); if (k >= 0) return jLab(AV.jours[k].jour, true);
       const q = paris(t), a = paris(Date.now()); return `${q.k === a.k ? 'aujourd’hui' : q.k === paris(Date.now() + 864e5).k ? 'demain' : q.j + ' ' + q.d}, ${q.h}${NB}h`; };
     // un moment du curseur, à chaque image de l'écran (lecture, curseur tiré) : image du pas suivant (fondu), curseur, heure et couche nette mis à jour directement,
@@ -584,7 +692,9 @@ void main(){
         im.src = url(f); } return e.d; };
     // épaisseur fine (FR_ep_fin.webp) pour le relief net au zoom : chargée après l'image agrandie, une fois
     useEffect(() => { const f = CF && CF.fin && CF.fin.ep; if (!f) return; let fini = false; const t = setTimeout(() => { const im = new Image(); im.crossOrigin = 'anonymous';
-      im.onload = () => { if (fini) return; try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+      // carte graphique : l'image va telle quelle dans une texture (pas de lecture des 7 millions de points dans la page, ≈ 1 s sur un téléphone)
+      im.onload = () => { if (fini) return; if (window.EMB_FLUIDE && EMB_FLUIDE.gl && EMB_FLUIDE.gl.ok) { setFinG({ w: im.naturalWidth, h: im.naturalHeight, a: null, im, B: CF.box }); return; }
+        try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
         const D = x.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = D[i * 4]; setFinG({ w: c.width, h: c.height, a, B: CF.box }); } catch (x) { /* pas de relief net : l'image reste */ } };
       im.src = url(f); }, 1200); return () => { fini = true; clearTimeout(t); }; }, [CF && CF.fin && CF.fin.ep]);
     // neige à venir et soleil : grille fine du jour affiché (FR_nf_finK / FR_so_finK, valeurs sans perte, ≈ 340 m), chargée seulement une fois la carte zoomée
@@ -602,7 +712,7 @@ void main(){
     // couche nette du moment (lue par CoucheFin à chaque dessin) : grilles du pas courant et du suivant, part du suivant ; chk : tout est-il chargé ?
     // Pendant une lecture, la grille du pas d'après se charge à l'avance. Seules les grilles utiles sont demandées (moment posé sur un jour : une seule).
     litR.current = chk => {
-      if (!SER) { if (!finG) return chk ? true : null; const A = { id: 'ep' + vq, w: finG.w, h: finG.h, src: finG.a }; return chk ? true : { kd: 0, A, B: A, f: 0 }; }
+      if (!SER) { if (!finG) return chk ? true : null; const A = { id: 'ep' + vq, w: finG.w, h: finG.h, src: finG.im || finG.a }; return chk ? true : { kd: 0, A, B: A, f: 0 }; }
       let a, b, f, z0 = false;
       if (nfOn) { const [i, ff] = seg(ntR.current), eA = ET[i], eB = ET[i + 1]; f = eB ? ff : 0; z0 = !eA.j && f > .001;
         a = eA.j ? AV.jours[eA.j - 1].fin : null; b = eB && eB.j ? AV.jours[eB.j - 1].fin : a;
@@ -621,6 +731,13 @@ void main(){
       im.onload = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
         const D = x.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = D[i * 4]; en.d = { w: c.width, h: c.height, a, B: CF.box, k: serK, f: serF }; setSerG(en.d); } catch (x) { C.delete(serF); } };
       im.onerror = () => C.delete(serF); im.src = url(serF); };
+    // maquette des palettes (?neigepal=a|b) : la vue d'ensemble (image coloriée par le calcul) recoloriée ici avec la palette choisie, depuis la grille fine
+    // d'épaisseur et le fond de relief sans neige de la neige à venir (même relief) ; calcul hors de la page (Worker), une fois
+    const [palIm, setPalIm] = useState(null);
+    useEffect(() => { const AVf = NJ && NJ.carte_fr && NJ.carte_fr.avenir && NJ.carte_fr.avenir.fond_zoom; if (!EPK || !CF || !CF.fin || !CF.fin.ep || !AVf) return; let fini = false;
+      const t = setTimeout(() => { if (!rpPool()) return; Promise.all([url(CF.fin.ep), url(AVf)].map(u => fetch(u).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))))
+        .then(([gr, fo]) => rpEnvoie({ op: 'pal', fond: fo, grille: gr, pal: EPS.map(([v, c]) => [v, hx(c)]) }, [gr, fo], m => { if (!fini && m.b) setPalIm(URL.createObjectURL(m.b)); else if (m.err) console.warn('palette', m.err); })).catch(() => {}); }, 600);
+      return () => { fini = true; clearTimeout(t); }; }, [!!CF]);
     useEffect(() => { if (!CF || !CF.carte_zoom) return; let fini = false; const im = new Image(); im.onload = () => { if (!fini) setZOk(true); }; const t = setTimeout(() => { im.src = url(CF.carte_zoom); }, 1500); return () => { fini = true; clearTimeout(t); }; }, [!!CF]);
 
     const charge = SK === undefined || NJ === undefined;
@@ -719,7 +836,7 @@ void main(){
       t = t.replace(/^(Les|Le|La)\s+/, ''); if (t.length <= 16) return t; const m = t.split(/[\s-]+/).filter(Boolean); let r = m[0];
       for (const x of m.slice(1)) { const sep = t.includes(r + '-' + x) ? '-' : ' '; if ((r + sep + x).length > 16) break; r += sep + x; } return r.replace(/[\s-](des|de|du|la|le|les|et)$/i, '').replace(/\s+\d{3,4}$/, ''); };
     const val = o => { const s = o.s, f = o.f;
-      if (couche === 'neige') return ok(s.nh) && etat(s) !== 'nc' ? { t: `${s.nh}`, c: coulEp(s.nh) } : null;
+      if (couche === 'neige') return ok(s.nh) && etat(s) !== 'nc' ? { t: `${s.nh}`, c: coulEp(s.nh), fg: EPK ? fgEp(s.nh) : undefined } : null;
       if (couche === 'ouv') { const e = etat(s), p = pct(s); return e === 'nc' || e === 'inconnu' ? null : { t: e === 'ferme' ? 'fermée' : p != null ? `${Math.round(p * 100)}${NB}%` : 'ouverte', c: coulEt(s) || '#fff' }; }
       if (couche === 'avenir' && AV) { const n = cumK(f, NAV) ?? (kMax ? cumJ(f, kMax) : null); return n != null && n >= 1 ? { t: `+${n}`, c: coulNF(n), nf: true } : null; }   // gabarit (le plus grand cumul) : même place tous les jours
       if (couche === 'avenir') return f.a3 >= 1 ? { t: `+${f.a3}`, c: ccol(f.a3) } : null;   // pas de neige prévue : petit point gris
@@ -788,26 +905,29 @@ void main(){
     const masque = `-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.08) ${mH - 8}px,#000 ${mH + 22}px),linear-gradient(to right,transparent ${mW - 8}px,#000 ${mW + 22}px);mask-image:linear-gradient(to bottom,rgba(0,0,0,.08) ${mH - 8}px,#000 ${mH + 22}px),linear-gradient(to right,transparent ${mW - 8}px,#000 ${mW + 22}px);-webkit-mask-composite:source-over;mask-composite:add`;
     const rendu = V => { const P = PAL(V.s), R = plan(P); if (!GLF && SER && serF && V.s >= 1.8) chargeSer();   // neige à venir, soleil : grille fine du jour seulement une fois zoomé
       PX.current = R.tap.map(z => ({ id: z.o.id, b: z.b, lab: z.lab }));
-      const src = SER ? null : CF ? (zOk && P >= 1.4 && CF.carte_zoom ? url(CF.carte_zoom) : url(CF.carte)) : null;
+      const src = SER ? null : CF ? (palIm || (zOk && P >= 1.4 && CF.carte_zoom ? url(CF.carte_zoom) : url(CF.carte))) : null;
       // neige fraîche : fond (relief sans neige) et calque du jour choisi ; soleil : une carte complète par jour (pas de fond) ; carte agrandie : images de 2 800 px
       // dès qu'elles sont chargées. Image précédente gardée dessous pendant le fondu (neige : en avançant seulement, le cumul ne fait que grandir ; soleil : toujours)
+      // relief net (zoom ×2 et plus) affiché : les images agrandies des jours ne se voient plus dessous ; on ne les télécharge plus (celles déjà là servent)
+      const finK = GLF && relG && P >= 2 && (!SER || SER.jours.some(d => d.fin))   /* grilles fines pas encore publiées pour cette couche : l'ancien dessin (images) */, finV = !!(finK && (relVu.current || litR.current())); relVu.current = finV;
       const pos = `left:${l0.toFixed(1)}px;top:${t0.toFixed(1)}px;width:${Sw.toFixed(1)}px;height:${Sh.toFixed(1)}px`, gros = P >= 1.4;
-      const nfI = j => { const d = SER.jours[j - 1]; if (!d) return null; if (gros && d.zoom && nfCharge(d.zoom)) return url(d.zoom); return url(d.img); };
-      const fondI = SER && SER.fond ? html`<img key="nf-fond" src=${url(gros && SER.fond_zoom && nfCharge(SER.fond_zoom) ? SER.fond_zoom : SER.fond)} alt="" draggable="false" style=${pos}/>` : null;
-      const imE = e => gros && e.zoom && nfCharge(e.zoom) ? url(e.zoom) : url(e.img);
+      const zI = f => gros && f && (finV ? !!(nfC.current.get(f) || {}).ok : nfCharge(f));
+      const nfI = j => { const d = SER.jours[j - 1]; if (!d) return null; if (zI(d.zoom)) return url(d.zoom); return url(d.img); };
+      const fondI = SER && SER.fond ? html`<img key="nf-fond" src=${url(zI(SER.fond_zoom) ? SER.fond_zoom : SER.fond)} alt="" draggable="false" style=${pos}/>` : null;
+      const imE = e => zI(e.zoom) ? url(e.zoom) : url(e.img);
       const [si, sf] = nfOn ? seg(nT) : [0, 0], eA = ET[si], eB = ET[si + 1];
       const jP = nfP.current, nfImg = nfOn ? [fondI,
         eA && eA.img ? html`<img key=${'nf-' + eA.img} src=${imE(eA)} alt=${`Carte des massifs français : neige fraîche prévue, cumul jusqu’au ${new Date(t0AV + eA.h * 36e5).toISOString().slice(0, 13)} h UTC`} draggable="false" style=${pos}/>` : null,
         eB && eB.img ? html`<img key=${'nf-' + eB.img} ref=${nxImg} src=${imE(eB)} alt="" draggable="false" style=${pos + ';opacity:' + sf.toFixed(3)}/>` : null]
       : soOn ? SER.jours.map((d, i) => { const k = i + 1, cur = k === jC, v = soV.current;
-          return html`<img key=${'so-' + k} ref=${e => { soIm.current[k] = e; }} class="mt-soi" src=${nfI(k)} alt=${cur ? `Carte des massifs français : heures de soleil prévues le ${d.jour}` : ''} draggable="false" style=${pos + `;opacity:${k === v.b ? (v.a === v.b ? 1 : v.f) : k === v.a ? 1 : 0};z-index:${k === v.b ? 1 : 0}`}/>`; })
-      : SER ? [SER.fond ? html`<img key="nf-fond" src=${url(gros && SER.fond_zoom && nfCharge(SER.fond_zoom) ? SER.fond_zoom : SER.fond)} alt="" draggable="false" style=${pos}/>` : null,
+          // zoomé (relief net) : seulement les jours montrés (pas les sept images)
+          return html`<img key=${'so-' + k} ref=${e => { soIm.current[k] = e; }} class="mt-soi" src=${finV && k !== jC && k !== v.a && k !== v.b ? undefined : nfI(k)} alt=${cur ? `Carte des massifs français : heures de soleil prévues le ${d.jour}` : ''} draggable="false" style=${pos + `;opacity:${k === v.b ? (v.a === v.b ? 1 : v.f) : k === v.a ? 1 : 0};z-index:${k === v.b ? 1 : 0}`}/>`; })
+      : SER ? [SER.fond ? html`<img key="nf-fond" src=${url(zI(SER.fond_zoom) ? SER.fond_zoom : SER.fond)} alt="" draggable="false" style=${pos}/>` : null,
         jP >= 1 && jP <= NS && (SER.fond ? jP < jC : jP !== jC) ? html`<img key=${couche + '-p' + jP} src=${nfI(jP)} alt="" draggable="false" style=${pos}/>` : null,
         html`<img key=${couche + '-' + jC} class="mt-nfi" src=${nfI(jC)} alt=${soOn ? `Carte des massifs français : heures de soleil prévues le ${SER.jours[jC - 1].jour}` : `Carte des massifs français : neige fraîche prévue d’ici ${SER.jours[jC - 1].jour}`} draggable="false" style=${pos}/>`] : null;
       // contours des pays (img/contours.json : Mercator long. -12,6 à 9,9, haut à 51,5° N, 10 000 × 6 250) recalés sur la boîte de la carte
       // relief net (zoom ×2 et plus) : un seul fond pour les quatre couches (ombrage des mêmes tuiles, ni effacé ni rechargé quand on change de couche),
       // et par-dessus la couche colorée de la couche choisie (CoucheFin). Il apparaît quand la grille fine de la couche est là, puis reste tant qu'on reste zoomé.
-      const finK = GLF && relG && P >= 2 && (!SER || SER.jours.some(d => d.fin))   /* grilles fines pas encore publiées pour cette couche : l'ancien dessin (images) */, finV = !!(finK && (relVu.current || litR.current())); relVu.current = finV;
       const reliefE = GLF ? (finV ? [html`<${ReliefFin} key="rf" V=${V} l0=${l0} t0=${t0} Sw=${Sw} Sh=${Sh} B=${B} Wv=${Wv} Hm=${Hm} G=${relG} ver="rel"/>`,
           html`<${CoucheFin} key="cf" V=${V} l0=${l0} t0=${t0} Sw=${Sw} Sh=${Sh} B=${B} Wv=${Wv} Hm=${Hm} relG=${relG} lit=${litF} abo=${aboF}/>`] : null)
         : !SER && finG && P >= 2 ? html`<${ReliefFin} V=${V} l0=${l0} t0=${t0} Sw=${Sw} Sh=${Sh} B=${B} Wv=${Wv} Hm=${Hm} G=${finG} ver=${vq}/>` : SER && serG && serG.f === serF && P >= 2 ? html`<${ReliefFin} V=${V} l0=${l0} t0=${t0} Sw=${Sw} Sh=${Sh} B=${B} Wv=${Wv} Hm=${Hm} G=${serG} ver=${vq + '|' + serF}/>` : null;
