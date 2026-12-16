@@ -236,6 +236,51 @@
   // animation des 30 jours : carte dessinée par la carte graphique (EMB_FLUIDE.Champ, site/fluide.js) à partir des écarts de chaque jour (outils/oceans.py, ecarts30.webp),
   // deux jours mêlés pixel par pixel à chaque image comme le radar, côtes retracées nettes à tous les zooms ; lancée seulement une fois les données chargées
   const F = window.EMB_FLUIDE;
+  // >>> kit carte nette (copie identique dans vagues, ciel, aurores, oceans) : terres vectorielles (img/seismes-fond.json, Natural Earth 1:50 m, déjà utilisé par Séismes)
+  // et images de la carte peintes dans un canevas à la densité réelle de l'écran : nettes à tous les zooms ; l'animation passe d'une image à la suivante
+  // par un fondu continu, redessiné à chaque image de l'écran (~60 i/s, comme la carte radar de l'accueil), et ne part qu'une fois les images chargées
+  const KN = window.EMB_KN || (window.EMB_KN = (() => {
+    let FP = null, PL = null; const CH = new Map(), IM = new Map();
+    // terres : polygones décodés une fois en degrés [lo, la, lo, la…], avec leur cadre b = [lo0, la0, lo1, la1]
+    const fond = () => FP || (FP = fetch('img/seismes-fond.json').then(r => { if (!r.ok) throw new Error('fond ' + r.status); return r.json(); }).then(F => { const u = F.unite || .01;
+      PL = (F.terre || []).map(a => { const o = new Float32Array(a.length); let x = 0, y = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (let i = 0; i + 1 < a.length; i += 2) { x += a[i]; y += a[i + 1]; const lo = x * u, la = y * u; o[i] = lo; o[i + 1] = la; if (lo < x0) x0 = lo; if (lo > x1) x1 = lo; if (la < y0) y0 = la; if (la > y1) y1 = la; }
+        o.b = [x0, y0, x1, y1]; return o; }); return PL; }).catch(e => { FP = null; throw e; }));
+    // chemin des terres dans le repère de base de la carte (P(lo, la) → [x, y] en pixels de l'image d'origine), gardé en mémoire sous « cle » ;
+    // cen (cartes en longitude/latitude) : chaque contour est déroulé au passage de 180° (Russie, Fidji…) puis ramené au plus près de la longitude cen ;
+    // garde(b) : le contour de cadre b = [lo0, la0, lo1, la1] (après déroulage) touche-t-il la carte ?
+    const chemin = (cle, P, garde, cen) => { if (!PL) return null; let c = CH.get(cle); if (c) return c; c = new Path2D();
+      for (const o of PL) { const n = o.length >> 1, xs = new Float32Array(n); let ac = 0, x0 = 1e9, x1 = -1e9;
+        for (let i = 0; i < n; i++) { let lo = o[2 * i]; if (cen != null && i) { const dl = lo - o[2 * i - 2]; if (dl > 180) ac -= 360; else if (dl < -180) ac += 360; } lo += ac; xs[i] = lo; if (lo < x0) x0 = lo; if (lo > x1) x1 = lo; }
+        const k = cen == null ? 0 : Math.round((cen - (x0 + x1) / 2) / 360) * 360;
+        if (garde && !garde([x0 + k, o.b[1], x1 + k, o.b[3]])) continue;
+        for (let i = 0; i < n; i++) { const q = P(xs[i] + k, o[2 * i + 1]); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } c.closePath(); }
+      CH.set(cle, c); return c; };
+    // images : chargées et décodées une fois ; e.ok (prête), e.ko (introuvable) ; quand elle arrive, les fonctions de e.cb sont appelées (on redessine)
+    const img = u => { let e = IM.get(u); if (e) return e; e = { im: new Image(), ok: false, ko: false, cb: new Set() };
+      e.p = new Promise(res => { e.im.onload = () => { const fin = () => { e.ok = true; res(e); e.cb.forEach(f => f()); e.cb.clear(); }; e.im.decode ? e.im.decode().then(fin, fin) : fin(); };
+        e.im.onerror = () => { e.ko = true; res(e); e.cb.forEach(f => f()); e.cb.clear(); }; });
+      e.im.decoding = 'async'; e.im.src = u; IM.set(u, e); return e; };
+    // canevas à la taille W × H (css) et à la densité de l'écran (jusqu'à 3) ; renvoie le contexte, repère en pixels css
+    const toile = (cv, W, H) => { const r = Math.min(3, window.devicePixelRatio || 1), w = Math.max(1, Math.round(W * r)), h = Math.max(1, Math.round(H * r));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H);
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.r = r; cv._n = (cv._n || 0) + 1; return g; };
+    // terres peintes sur la carte (remplissage, trait de côte d'épaisseur constante) ; garder (vue fixe, pendant l'animation) : copie gardée et recollée telle quelle
+    const terres = (g, M, PT, sc, x, y, W, H, garder, st) => { const r = g.r, k = `${x.toFixed(2)}|${y.toFixed(2)}|${sc.toFixed(5)}|${W}|${H}|${r}|${st.f}`;
+      if (M.tc && M.tc.k === k) { g.drawImage(M.tc.cv, 0, 0, W, H); return; }
+      const peint = q => { q.setTransform(r * sc, 0, 0, r * sc, r * x, r * y); if (st.f) { q.fillStyle = st.f; q.fill(PT, 'evenodd'); } if (st.c) { q.lineJoin = 'round'; q.lineWidth = (st.w || 1) / sc; q.strokeStyle = st.c; q.stroke(PT); } q.setTransform(r, 0, 0, r, 0, 0); };
+      if (!garder) { peint(g); return; }
+      const cv = (M.tc && M.tc.cv) || document.createElement('canvas'); cv.width = Math.round(W * r); cv.height = Math.round(H * r); peint(cv.getContext('2d')); M.tc = { k, cv }; g.drawImage(cv, 0, 0, W, H); };
+    return { fond, chemin, img, toile, terres };
+  })());
+  const useLE = (window.htmPreact && window.htmPreact.useLayoutEffect) || useEffect;
+  // le canevas de la carte : M.dessine() est appelé après chaque rendu (déplacement, zoom) ; pendant l'animation, la boucle l'appelle à chaque image de l'écran
+  function Toile({ M, W, H }) { const c = useRef(null); M.cv = c; useLE(() => { if (M.dessine) M.dessine(); }); useEffect(() => () => { if (M.cv === c) M.cv = null; }, []);
+    return html`<canvas ref=${c} aria-hidden="true" style=${`position:absolute;left:0;top:0;width:${W}px;height:${H}px;pointer-events:none`}></canvas>`; }
+  // <<< kit carte nette
+  // carte agrandie et animation : le champ est peint sans terres (masque vide), puis les terres vectorielles (Natural Earth 1:50 m) par-dessus,
+  // remplissage et trait de côte nets à tous les zooms (le masque de 4096 px faisait des marches sur les côtes)
+  const SANS_TERRE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4XmNgAAAAAgAB3p6PvwAAAABJRU5ErkJggg==';
   const P_ANO_GL = P_ANO;   // = ANO_P d'outils/oceans.py
   const HJ = { t: 0, sub: () => () => {} };   // horloge figée : un seul jour (carte agrandie du jour)
   const MODE = 'emb-oc-mode', modeLu = () => { try { return localStorage.getItem(MODE) === 't' ? 't' : 'a'; } catch (e) { return 'a'; } };
@@ -256,7 +301,7 @@
     const [mode, setMode0] = useState(modeLu), [rep, setRep0] = useState(repLu), [C, setC] = useState(null), [cEtat, setCEtat] = useState('att'), [comp, setComp] = useState(null);
     const [anOn, setAnOn] = useState(false), [glPret, setGlPret] = useState(null), [jPret, setJPret] = useState({}), veut = useRef(false), [toutV, setToutV] = useState(false), [q, setQ] = useState(''), [reg, setReg] = useState(null);
     const topR = useRef(null), [boite, setBoite] = useState(null), [, setPolice] = useState(0);
-    const VU = useRef(null), [bul, setBul] = useState(null), tap = useRef(null), sonN = useRef(0);
+    const VU = useRef(null), MK = useRef({}).current, [bul, setBul] = useState(null), tap = useRef(null), sonN = useRef(0);
     const Mz = J && J.zones && J.zones.monde, H = F.useHorloge(Mz && Mz.gl && Mz.gl.jours ? Mz.gl.jours.length : Mz && Mz.anim ? Mz.anim.filter(Boolean).length : 0);
     const V = E.ville ? E.ville() : null;
     useEffect(() => { css(); const t0 = document.title; document.title = 'Température des océans · Embellie'; document.body.classList.add('ocean'); E.charge('oceans').then(setJ).catch(e => { console.warn(e); setErr(true); });
@@ -308,7 +353,7 @@
     const vueMer = sel && sel.k === 'm' ? merB((J.mers || []).find(m => m.id === sel.id)) : null;
     const v0 = poles ? { s: 1, x: 0, y: 0 } : cadre.k === 'chez' && chezB() ? cadreBoite(chezB(), 5) : cadre.k === 'mer' && vueMer ? cadreBoite(vueMer, 5) : cadre.k === 'zone' && id !== 'monde' && z && z.bbox ? cadreBoite(z.bbox, 4) : dep;
     // la carte du monde fait le tour de la Terre (image répétée) ; zoom de 1 à 6 ; à la verticale, une fois zoomé, on peut amener sous les yeux ce qui était sous le titre ou le ruban
-    const bMonde = n => { const s = cl(n.s, sMin, 6), W = iw * s, k = cl((s - 1) * 2, 0, 1), x = ((n.x % W) + W) % W - W;
+    const bMonde = n => { const s = cl(n.s, sMin, 10), W = iw * s, k = cl((s - 1) * 2, 0, 1), x = ((n.x % W) + W) % W - W;
       if (s < 1) return { s, x, y: Math.round(visH + (visB - visH - Hc * s) / 2) };   // dézoomé au-delà du plein cadre (ordinateur) : le monde entier, centré dans la zone libre
       return { s, x, y: cl(n.y, Math.min(Yo, Hm - Hc * s - mg[2] * k), Math.max(Yo, mg[0] * k)) }; };
     // pôles : une image (deux disques), posée dans la partie visible, qu'on agrandit jusqu'à ×5 sans la perdre de vue
@@ -356,15 +401,19 @@
       const coulR = r => r[0] === 'vague' ? NIVC[r[6].niv] || '#F08A3C' : r[0] === 'mer' ? (mode === 't' ? pal(P_TEMP, r[6].t) : pal(P_ANO, r[6].a)) : r[0] === 'plage' ? (mode === 't' ? pal(P_TEMP, r[6].t) : pal(P_ANO, r[6].a || 0)) : r[0] === 'cote' ? (mode === 't' ? pal(P_TEMP, P.t) : pal(P_ANO, P.a || 0)) : null;
       const actif = r => sel && ((sel.k === 'v' && r[0] === 'vague' && r[6].nom === sel.nom) || (sel.k === 'm' && r[0] === 'mer' && r[6].id === sel.id) || (sel.k === 'p' && r[0] === 'plage' && r[6].nom === sel.nom));
       const lab = r => r[0] === 'vague' ? `Vague de chaleur ${r[6].nom}, niveau ${(r[6].niv || '').toLowerCase()} : voir le détail` : r[0] === 'mer' ? `${r[6].nom} : ${deg(r[6].t)}, ${ec(r[6].a)} par rapport à d’habitude` : r[0] === 'plage' ? `${r[6].nom} : ${deg(r[6].t)}` : r[0] === 'ville' ? `${V.nom}, ta ville` : r[0] === 'cote' ? `Mer la plus proche : ${deg(P.t)}` : r[3];
+      MK.dessine = () => { const c = MK.cv && MK.cv.current; if (!c) return; const g = KN.toile(c, Wv, Hm), PT = KN.chemin('oc' + iw + '|' + Hc, (lo, la) => [FX(lo) * iw, FY(la) * Hc], null, 0);
+        if (!PT) { KN.fond().then(() => MK.dessine && MK.dessine(), () => {}); return; }
+        for (let n = 0; n < 3; n++) { const x = Vw.x + n * W; if (x < Wv && x + W > 0) KN.terres(g, MK, PT, Vw.s, x, Vw.y, Wv, Hm, false, { f: '#1E2A44', c: '#8A97AE', w: 1 }); } };
       return html`<div class="oc3-ws">${fond ? [0, 1, 2].map(n => html`<img key=${'f' + n} src=${url(fond)} alt=${n ? '' : mode === 't' ? `Carte du monde de la température de l’eau en surface, ${dL(J.date)}` : `Carte du monde : la mer plus chaude (orange) ou plus froide (bleu) que d’habitude, ${enAnim ? 'le ' + dL(joursA[Math.round(H.t)]) : dL(J.date)}`} draggable="false" style=${`left:${X(n).toFixed(1)}px;top:${Vw.y.toFixed(1)}px;width:${(W + .6).toFixed(1)}px;height:${Hs.toFixed(1)}px`}/>`)
           : html`<div class="oc3-vide">Carte de la température de l’eau indisponible au dernier calcul : choisis « Écart à d’habitude ».</div>`}
         ${fond && tuiles}
-        ${fond && GJ && html`<${F.Champ} key=${'j' + mode} atlas=${url(mode === 't' ? GJ.temp : GJ.ecart)} terre=${url(M.gl.terre)} meta=${{ cols: 1, rows: 1, w: GJ.w, h: GJ.h, min: mode === 't' ? GJ.tmin : GJ.amin, max: mode === 't' ? GJ.tmax : GJ.amax, jours: ['j'] }}
+        ${fond && GJ && html`<${F.Champ} key=${'j' + mode} atlas=${url(mode === 't' ? GJ.temp : GJ.ecart)} terre=${SANS_TERRE} meta=${{ cols: 1, rows: 1, w: GJ.w, h: GJ.h, min: mode === 't' ? GJ.tmin : GJ.amin, max: mode === 't' ? GJ.tmax : GJ.amax, jours: ['j'] }}
           palette=${mode === 't' ? P_TEMP : P_ANO_GL} H=${HJ} w=${Wv} h=${Hm} place=${() => [0, 1, 2].map(n => [X(n), Vw.y, W, Hs])} onPret=${x => setJPret(o => ({ ...o, [mode]: x }))}/>`}
         ${IA && anOn && mode === 'a' && html`<${F.Fondu} urls=${IA.map(url)} H=${H} w=${Wv} h=${Hm} visible=${() => H.on || H.t < nj - 1 - 1e-3}
           place=${() => [0, 1, 2].map(n => [X(n), Vw.y, W, Hs])} onPret=${x => { setGlPret(x); if (x && veut.current) { veut.current = false; H.joue(); } }}/>`}
-        ${G && anOn && mode === 'a' && html`<${F.Champ} atlas=${url(G.ecarts)} terre=${url(G.terre)} meta=${G} palette=${P_ANO_GL} H=${H} w=${Wv} h=${Hm} visible=${enAnim}
+        ${G && anOn && mode === 'a' && html`<${F.Champ} atlas=${url(G.ecarts)} terre=${SANS_TERRE} meta=${G} palette=${P_ANO_GL} H=${H} w=${Wv} h=${Hm} visible=${enAnim}
           place=${() => [0, 1, 2].map(n => [X(n), Vw.y, W, Hs])} onPret=${x => { setGlPret(x); if (x && veut.current) { veut.current = false; H.joue(); } }}/>`}
+        ${fond && (GJ || (G && anOn && mode === 'a' && enAnim)) && html`<${Toile} M=${MK} W=${Wv} H=${Hm}/>`}
         ${zok.map(l => html`<span class="oc3-zl" key=${'z' + l.n + l.t} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}>${l.t}${mode === 'a' && ok(l.r[6].a) && html`<em style=${`color:${l.r[6].a >= .25 ? '#FFB38A' : l.r[6].a <= -.25 ? '#9CC8FF' : '#E6EAF0'}`}>${sgn(l.r[6].a)}°</em>`}</span>`)}
         ${pts.map(l => { const r = l.r, f = clic(r), c = coulR(r); return html`<button type="button" key=${r[0] + l.n + r[3]} class=${`oc3-mk oc3-${r[0] === 'vague' ? 'vg' : r[0]}${actif(r) ? ' oc3-on' : ''}`} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`} onClick=${f} aria-label=${lab(r)}><i style=${c ? `background:${c}` : ''}></i>${eti(l)}</button>`; })}
       </div>`; };

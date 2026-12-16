@@ -86,6 +86,70 @@
   function Toile({ M, W, H }) { const c = useRef(null); M.cv = c; useLE(() => { if (M.dessine) M.dessine(); }); useEffect(() => () => { if (M.cv === c) M.cv = null; }, []);
     return html`<canvas ref=${c} aria-hidden="true" style=${`position:absolute;left:0;top:0;width:${W}px;height:${H}px;pointer-events:none`}></canvas>`; }
   // <<< kit carte nette
+  // >>> kit grille nette (copie identique dans vagues, banquise) : une grille de valeurs sans perte (codes 0-250 → min..max, 251-255 = pas de donnée),
+  // interpolée et coloriée par la carte graphique à la densité de l'écran : dégradé (palette interpolée) ou paliers nets (classes), lissés d'un pixel ;
+  // le bord des cases sans donnée est retracé net (mi-chemin entre deux cases). atlas : 3 images par case de l'atlas (rouge, vert, bleu), cases rangées en cols
+  const GR = window.EMB_GRILLE || (window.EMB_GRILLE = (() => {
+    const FS = `#version 300 es
+precision highp float;
+uniform sampler2D G, Pl; uniform vec4 R; uniform vec2 C, tuile; uniform float cols, kA, kB, f, vmin, vmax, p0, p1, bord;
+out vec4 o;
+float code(float k, ivec2 ij){ float tu = floor(k / 3. + .01), ch = k - tu * 3.; ivec2 o0 = ivec2(int(mod(tu, cols)) * int(tuile.x), int(floor(tu / cols + .01)) * int(tuile.y));
+  ij = clamp(ij, ivec2(0), ivec2(tuile) - 1); vec4 s = texelFetch(G, o0 + ij, 0); return floor((ch < .5 ? s.r : ch < 1.5 ? s.g : s.b) * 255. + .5); }
+vec2 val(float k, vec2 q){ vec2 p = q * tuile - .5, b = floor(p), fr = p - b; ivec2 i0 = ivec2(b); float v = 0., w = 0.;
+  for (int j = 0; j < 4; j++){ ivec2 d = ivec2(j % 2, j / 2); float c = code(k, i0 + d), wb = (d.x == 1 ? fr.x : 1. - fr.x) * (d.y == 1 ? fr.y : 1. - fr.y);
+    if (c < 250.5) { v += wb * (vmin + c / 250. * (vmax - vmin)); w += wb; } }
+  return vec2(w > 0. ? v / w : 0., w); }
+vec3 pal(float v){ return texture(Pl, vec2(clamp((v - p0) / (p1 - p0), 0., 1.) * (1023. / 1024.) + .5 / 1024., .5)).rgb; }
+void main(){
+  vec2 px = vec2(gl_FragCoord.x, C.y - gl_FragCoord.y), q = (px - R.xy) / R.zw;
+  if (bord < .5 && (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.)) { o = vec4(0.); return; }
+  vec2 a = val(kA, q), b = f > .002 ? val(kB, q) : a;
+  float v = a.y <= 0. ? b.x : b.y <= 0. ? a.x : mix(a.x, b.x, f), w = mix(a.y, b.y, f);
+  float fw = max(fwidth(w), 1e-4), al = smoothstep(.5 - fw * .7, .5 + fw * .7, w);
+  if (al <= 0.) { o = vec4(0.); return; }
+  float fv = fwidth(v) * .5; vec3 col = .5 * (pal(v - fv) + pal(v + fv));
+  o = vec4(col * al, al);
+}`;
+    const VS = `#version 300 es
+void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Position = vec4(p, 0., 1.); }`;
+    const hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    // palette : [[valeur, '#rrggbb'], …] ; paliers : chaque couleur vaut de sa valeur à la suivante (classes), sinon interpolée (comme np.interp)
+    const palette = (P, paliers) => { const a = P[0][0], b = P[P.length - 1][0] + (paliers ? (P[P.length - 1][0] - P[P.length - 2][0]) : 0), d = new Uint8Array(1024 * 4);
+      for (let i = 0; i < 1024; i++) { const v = a + (i + .5) / 1024 * (b - a); let j = 0; while (j < P.length - 2 && v >= P[j + 1][0]) j++;
+        let c; if (paliers) { const k = v >= P[P.length - 1][0] ? P.length - 1 : j; c = hx(P[k][1]); }
+        else { const u = Math.max(0, Math.min(1, (v - P[j][0]) / (P[j + 1][0] - P[j][0]))), c0 = hx(P[j][1]), c1 = hx(P[j + 1][1]); c = c0.map((x, n) => x + (c1[n] - x) * u); }
+        d.set([...c.map(Math.round), 255], i * 4); } return { d, a, b }; };
+    const ok = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } };
+    let OK = null;
+    // rend(cv, o) : dessine dans le canevas WebGL cv (taille W × H css, densité r) ; o = { im (image de l'atlas), meta { cols, w, h, min, max }, kA, kB, f,
+    // pal, paliers, rect [x, y, w, h] (px css : la grille entière, cases de bord comprises), bord (au-delà de la grille : valeurs du bord prolongées) } ; false si impossible
+    const rend = (cv, W, H, r, o) => {
+      if (OK === null) OK = ok(); if (!OK) return false;
+      let s = cv._gr; if (!s) { const g = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true }); if (!g) return false;
+        const sh = (t, src) => { const x = g.createShader(t); g.shaderSource(x, src); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); return x; };
+        const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, VS)); g.attachShader(p, sh(g.FRAGMENT_SHADER, FS)); g.linkProgram(p);
+        if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p));
+        const U = {}; ['G', 'Pl', 'R', 'C', 'tuile', 'cols', 'kA', 'kB', 'f', 'vmin', 'vmax', 'p0', 'p1', 'bord'].forEach(n => U[n] = g.getUniformLocation(p, n));
+        s = cv._gr = { g, p, U, tx: new Map(), pl: new Map() }; }
+      const g = s.g, U = s.U, w = Math.max(1, Math.round(W * r)), h = Math.max(1, Math.round(H * r)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      const tex = (im, d, n) => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); const fl = d ? g.LINEAR : g.NEAREST;
+        if (d) g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, n, 1, 0, g.RGBA, g.UNSIGNED_BYTE, d); else g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im);
+        [[g.TEXTURE_MIN_FILTER, fl], [g.TEXTURE_MAG_FILTER, fl], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(([k, v]) => g.texParameteri(g.TEXTURE_2D, k, v)); return t; };
+      let ta = s.tx.get(o.im); if (!ta) { if (s.tx.size > 3) { s.tx.forEach(t => g.deleteTexture(t)); s.tx.clear(); } ta = tex(o.im); s.tx.set(o.im, ta); }
+      const kp = JSON.stringify(o.pal) + !!o.paliers; let tp = s.pl.get(kp); if (!tp) { const P = palette(o.pal, o.paliers); tp = { t: tex(null, P.d, 1024), a: P.a, b: P.b }; s.pl.set(kp, tp); }
+      g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(s.p);
+      g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, ta); g.uniform1i(U.G, 0); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, tp.t); g.uniform1i(U.Pl, 1);
+      const R = o.rect, m = o.meta; g.uniform4f(U.R, R[0] * r, R[1] * r, R[2] * r, R[3] * r); g.uniform2f(U.C, w, h); g.uniform2f(U.tuile, m.w, m.h); g.uniform1f(U.cols, m.cols || 1);
+      g.uniform1f(U.kA, o.kA || 0); g.uniform1f(U.kB, o.kB == null ? o.kA || 0 : o.kB); g.uniform1f(U.f, o.f || 0); g.uniform1f(U.vmin, m.min); g.uniform1f(U.vmax, m.max);
+      g.uniform1f(U.p0, tp.a); g.uniform1f(U.p1, tp.b); g.uniform1f(U.bord, o.bord ? 1 : 0);
+      g.drawArrays(g.TRIANGLE_STRIP, 0, 4); return true; };
+    return { rend, palette };
+  })());
+  // <<< kit grille nette
+  // couleurs de la hauteur des vagues (m), les mêmes que les images du calcul (PAL d'outils/vagues.py)
+  const P_VAG = [[0, '#EAF4F7'], [.5, '#C4E4EE'], [1, '#8DCDE0'], [1.5, '#55B2D3'], [2, '#3194C6'], [3, '#2F6EB4'], [4, '#F2C14E'], [5, '#F08A3C'], [6, '#E0533A'], [8, '#B3172F'], [10, '#7A0E3A'], [14, '#3D0626']];
 
   const CSS = `
 .vgh{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0E1A33;color:#fff}
@@ -320,8 +384,10 @@
     const vq = J0 && J0.maj ? '?v=' + J0.maj.replace(/\D/g, '') : '', url0 = f => E.img('vagues', f) + vq;
     useEffect(() => { setI(0); setJeu(false); setPrets(0); setKo(false); M.pos = 0; M.der = null; M.koS = 0; }, [zone0]);
     useEffect(() => { let mort = false; KN.fond().then(() => { if (!mort) M.redess(); }, e => console.warn('vagues : terres', e)); return () => { mort = true; }; }, []);
-    useEffect(() => { if (!jeu || !J0 || !na) return; let mort = false; const L = an.map((a, k) => KN.img(url0(k === 0 ? Z.img : a.f)));
-      const compte = () => { if (mort) return; if (L.some(e => e.ko)) setKo(true); setPrets(L.filter(e => e.ok).length); };
+    // carte graphique : toutes les images de l'animation sont dans une seule image de valeurs (atlas) ; sinon les images coloriées une à une
+    const CHv = Z.champ && Z.champ.atlas && Z.champ.n === na && !M.glKo ? Z.champ : null;
+    useEffect(() => { if (!jeu || !J0 || !na) return; let mort = false; const L = CHv ? [KN.img(url0(CHv.atlas))] : an.map((a, k) => KN.img(url0(k === 0 ? Z.img : a.f)));
+      const compte = () => { if (mort) return; if (L.some(e => e.ko)) setKo(true); setPrets(CHv ? (L[0].ok ? na : 0) : L.filter(e => e.ok).length); };
       L.forEach(e => e.p.then(compte)); compte(); return () => { mort = true; }; }, [jeu, zone0, J0]);
     const charge = jeu && prets < na;
     useEffect(() => { if (!jeu || charge || ko || na < 2) return; let raf = 0; const t0 = performance.now(), p0 = M.pos || 0, PAS = 600;
@@ -369,7 +435,7 @@
     const fit = generique && spZ.length > 1 ? (() => { const xs = spZ.map(x => fx(x.lo) * IW), ys = spZ.map(x => fy(x.la) * IH), x0 = Math.min(...xs) - 50, x1 = Math.max(...xs) + 50, y0 = Math.min(...ys) - 40, y1 = Math.max(...ys) + 40;
       const sf = Math.max(mob ? .35 : .45, Math.min(1, (vis[1] - vis[0]) / (x1 - x0), (vis[3] - vis[2]) / (y1 - y0))); return { s: sf, x: (vis[0] + vis[1]) / 2 - (x0 + x1) / 2 * sf, y: (vis[2] + vis[3]) / 2 - (y0 + y1) / 2 * sf }; })() : null;
     const sBas = fit ? fit.s : 1;
-    const borne = n => { const s = E.cl(n.s, sBas, 6), w = IW * s, h = IH * s;
+    const borne = n => { const s = E.cl(n.s, sBas, 10), w = IW * s, h = IH * s;
       if (s < .999) return { s, x: E.cl(n.x, Math.min(vis[0], vis[1] - w), Math.max(vis[0], vis[1] - w)), y: E.cl(n.y, Math.min(vis[2], vis[3] - h), Math.max(vis[2], vis[3] - h)) };
       const ax = Math.min(0, Wv - w - mg[1]), bx = Math.max(0, mg[3] + (w < Wv ? Wv - w : 0)), ay = Math.min(0, Hm - h - mg[2]), by = mg[0] * Math.min(1, (s - 1) * 2 + (h > Hm + 4 ? 1 : 0));
       return { s, x: E.cl(n.x, Math.min(ax, bx), Math.max(ax, bx)), y: E.cl(n.y, Math.min(ay, by), Math.max(ay, by)) }; };
@@ -418,8 +484,21 @@
       const p = M.pos || 0, k0 = na ? Math.floor(p) % na : 0, f = na > 1 ? p - Math.floor(p) : 0, k1 = na ? (k0 + 1) % na : 0;
       const srcs = k => k === 0 || !na ? (W2.s > 1.35 && Z.hd ? [Z.hd, Z.img] : [Z.img]) : [an[k].f];
       const prend = k => { for (const x of srcs(k)) { const e = KN.img(url0(x)); if (e.ok) return e.im; if (!e.ko) e.cb.add(M.redess); } return null; };
-      const base = KN.img(url0(Z.img)); if (base.ko && !M.koS) { M.koS = 1; setKo(Z.img); }
-      let A = prend(k0); const B = f > .002 ? prend(k1) : null; if (!A) A = M.der; else M.der = A;
+      // le champ des hauteurs (valeurs sans perte, 0,25°) colorié par la carte graphique, net à tous les zooms ; à défaut (données anciennes, pas de WebGL2,
+      // image des valeurs absente) les images coloriées du calcul ; en attendant l'atlas, une image d'heure choisie à la main reste l'image coloriée
+      const CH = Z.champ && Z.champ.f0 && !M.glKo ? Z.champ : null; let GLc = null, GLp = null, att = false;
+      if (CH) { const eA = CH.atlas && CH.n === na && (jeu || k0 !== 0 || f > .002) ? KN.img(url0(CH.atlas)) : null, e0 = k0 === 0 && f <= .002 ? KN.img(url0(CH.f0)) : null;
+        const src = eA && eA.ok ? { im: eA.im, meta: { cols: CH.cols, w: CH.nx, h: CH.ny, min: CH.min, max: CH.max }, kA: k0, kB: k1, f }
+          : e0 && e0.ok ? { im: e0.im, meta: { cols: 1, w: CH.nx, h: CH.ny, min: CH.min, max: CH.max }, kA: 0, kB: 0, f: 0 } : null;
+        if (!src) { if (e0 && !e0.ok && !e0.ko) { e0.cb.add(M.redess); att = true; } if (eA && !eA.ok && !eA.ko) eA.cb.add(M.redess); if (e0 && e0.ko && !M.koS) { M.koS = 1; setKo(CH.f0); } }
+        else { const rect = [W2.x + (CH.lon0 - CH.pas / 2 - b[0]) / (b[2] - b[0]) * w, W2.y + (b[3] - CH.lat0 - CH.pas / 2) / (b[3] - b[1]) * h, CH.nx * CH.pas / (b[2] - b[0]) * w, CH.ny * CH.pas / (b[3] - b[1]) * h];
+          try { const c1 = M.gcv || (M.gcv = document.createElement('canvas')); if (GR.rend(c1, Wv, Hm, r, { ...src, pal: P_VAG, rect, bord: true })) GLc = c1; else M.glKo = 1;
+            if (GLc && !(W2.x <= .5 && W2.y <= .5 && W2.x + w >= Wv - .5 && W2.y + h >= Hm - .5)) { const c2 = M.gcv2 || (M.gcv2 = document.createElement('canvas'));   // bords prolongés : rendu au quart, adouci
+              if (GR.rend(c2, Wv / 4, Hm / 4, 1, { ...src, pal: P_VAG, rect: rect.map(x => x / 4), bord: true })) GLp = c2; }
+          } catch (e) { console.warn('vagues : carte graphique', e); M.glKo = 1; GLc = null; } } }
+      let A = null, B = null;
+      if (!GLc && !att) { const base = KN.img(url0(Z.img)); if (base.ko && !M.koS) { M.koS = 1; setKo(Z.img); }
+        A = prend(k0); B = f > .002 ? prend(k1) : null; if (!A) A = M.der; else M.der = A; }
       // hors du domaine des données (vue dézoomée, carte glissée jusqu'au bord) : les données restent entières ; au-delà de leur bord, la dernière rangée
       // de l'image est prolongée puis se fond dans la mer du fond (bleu nuit) sur F px, sans arête ; les terres vectorielles continuent la carte
       const dedans = W2.x <= .5 && W2.y <= .5 && W2.x + w >= Wv - .5 && W2.y + h >= Hm - .5, F = 90, NUIT = '#13294B';
@@ -428,8 +507,9 @@
         g.drawImage(im, 0, 0, 1, ih, x - F, y - E, F + E, h + 2 * E); g.drawImage(im, iw - 1, 0, 1, ih, x + w - E, y - E, F + E, h + 2 * E); g.drawImage(im, 0, 0, iw, 1, x - E, y - F, w + 2 * E, F + E); g.drawImage(im, 0, ih - 1, iw, 1, x - E, y + h - E, w + 2 * E, F + E);
         for (const [sx, sy, dx, dy] of [[0, 0, x - F, y - F], [iw - 1, 0, x + w, y - F], [0, ih - 1, x - F, y + h], [iw - 1, ih - 1, x + w, y + h]]) g.drawImage(im, sx, sy, 1, 1, dx, dy, F, F);
         g.filter = 'none'; g.globalAlpha = 1; };
-      if (!dedans) { g.fillStyle = NUIT; g.fillRect(0, 0, Wv, Hm); if (A) { bord(A, 1); if (B) bord(B, f); } }
-      if (A) { g.drawImage(A, W2.x, W2.y, w, h); if (B) { g.globalAlpha = f; g.drawImage(B, W2.x, W2.y, w, h); g.globalAlpha = 1; } }
+      if (!dedans) { g.fillStyle = NUIT; g.fillRect(0, 0, Wv, Hm); if (GLp) { g.filter = 'blur(3px)'; g.drawImage(GLp, 0, 0, Wv, Hm); g.filter = 'none'; } else if (A) { bord(A, 1); if (B) bord(B, f); } }
+      if (GLc) { if (dedans) g.drawImage(GLc, 0, 0, Wv, Hm); else { g.save(); g.beginPath(); g.rect(W2.x, W2.y, w, h); g.clip(); g.drawImage(GLc, 0, 0, Wv, Hm); g.restore(); } }
+      else if (A) { g.drawImage(A, W2.x, W2.y, w, h); if (B) { g.globalAlpha = f; g.drawImage(B, W2.x, W2.y, w, h); g.globalAlpha = 1; } }
       if (!dedans) { const x = W2.x, y = W2.y, nuit = a => `rgba(19,41,75,${a})`, lin = (x0, y0, x1, y1, rx, ry, rw, rh) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, nuit(0)); gr.addColorStop(1, nuit(1)); g.fillStyle = gr; g.fillRect(rx, ry, rw, rh); };
         lin(x, 0, x - F, 0, x - F, y, F, h); lin(x + w, 0, x + w + F, 0, x + w, y, F, h); lin(0, y, 0, y - F, x, y - F, w, F); lin(0, y + h, 0, y + h + F, x, y + h, w, F);
         for (const [cx, cy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, F); gr.addColorStop(0, nuit(0)); gr.addColorStop(1, nuit(1)); g.fillStyle = gr; g.fillRect(cx < x + 1 ? cx - F : cx, cy < y + 1 ? cy - F : cy, F, F); }
