@@ -42,14 +42,14 @@ def champ(b, la, lo):
 def url_ens(r): return f'{E}/{r:%Y%m%d}/{r:%H}z/ifs/0p25/enfo/{r:%Y%m%d%H}0000-240h-enfo-ep'
 def url_gefs(r, k, s): return f'{G}/gefs.{r:%Y%m%d}/{r:%H}/atmos/pgrb2ap5/{k}.t{r:%H}z.pgrb2a.0p50.f{s:03d}'
 def runs(now=None):
-    """Derniers runs complets : ENS (00 / 12 UTC, produits à 240 h) et GEFS (toutes les 6 h, dernier scénario à 264 h, pour le 10e jour)."""
+    """Derniers runs complets : ENS (00 / 12 UTC, produits à 240 h) et GEFS (toutes les 6 h, dernier scénario à 360 h, pour couvrir tous les jours affichés)."""
     now = now or dt.datetime.now(UTC); re_ = rg = None
     for i in range(6):
         d = now - dt.timedelta(hours=12 * i + 7); r = dt.datetime(d.year, d.month, d.day, d.hour // 12 * 12, tzinfo=UTC)
         if existe(url_ens(r) + '.index'): re_ = r; break
     for i in range(8):
         d = now - dt.timedelta(hours=6 * i + 5); r = dt.datetime(d.year, d.month, d.day, d.hour // 6 * 6, tzinfo=UTC)
-        if existe(url_gefs(r, 'gep30', 264) + '.idx'): rg = r; break
+        if existe(url_gefs(r, 'gep30', 360) + '.idx'): rg = r; break
     return re_, rg
 
 def note(pe, pa, st, ech):
@@ -84,7 +84,7 @@ def fiabilite(la, lo, now=None):
                     i = next((i for i, l in enumerate(Lx) if motif in l), None)
                     if i is not None: o[c] = champ(get(url_gefs(rg, k, s), off[i], off[i + 1] - 1 if i + 1 < len(off) else '').content, la, lo)
                 return a, o
-            pas = list(range(6, 265, 6))
+            pas = list(range(6, 361, 6))   # 15 jours : tous les jours affichés par le site (au-delà de 10 jours, seul l'ensemble américain)
             with ThreadPoolExecutor(24) as ex: R = dict(ex.map(un, [(k, s) for k in MEMBRES for s in pas]))
             jours = sorted({(rg + dt.timedelta(hours=s - 1)).date() for s in pas})
             for D in jours:   # pas dont la fin tombe dans ]D 00 h, D+1 00 h] (UTC) : 4 cumuls de 6 h
