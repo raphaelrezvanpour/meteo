@@ -151,7 +151,8 @@ def partie(nom):
         ir = M.ifs(np.array([s['la'] for s in M.ST]), np.array([s['lo'] for s in M.ST])); so = M.sol()
         d = dict(ifs=ir, sol=so); rt = ir[0]; rid = f"{heure(ir[0]):%Y%m%d%H}+{dt.datetime.now(UTC):%Y%m%d}"; complet = True
     elif nom == 'ens':
-        import ens; r = ens.fiabilite(la, lo)
+        import ens; r = ens.fiabilite(la, lo, ix_q=np.arange(meta['nfixe'], meta['nfixe'] + len(meta['ids'])) if meta['ids'] else None)
+        if r is not None and r.get('gq'): r['gq']['ids'] = list(meta['ids'])   # statistiques GEFS aux stations (étude ensemble, archivées par le mélange)
         if r is None: raise RuntimeError('ensembles indisponibles')
         d = dict(ens=r); rid = '+'.join(f'{x:%Y%m%d%H}' if x else '-' for x in (r['run_ens'], r['run_gefs'])); rt = iso(r['run_gefs'] or r['run_ens'])
         complet = r['run_ens'] is not None and r['run_gefs'] is not None and len(r['dates']) >= 9
@@ -229,6 +230,15 @@ def melange():
             np.savez_compressed(f"archive/fiab-{A['run'][:13].replace('-', '').replace('T', '')}.npz", ids=np.array(ob), dates=np.array(E['dates']),
                                 run_ens=str(E['run_ens']), run_gefs=str(E['run_gefs']), **{c: np.asarray(E[c], 'f4')[:, k].astype('f2') for c in ('f', 'pe', 'pa', 'st')})
         except Exception as e: log('fiabilité : archive impossible :', repr(e)[:150])
+    if E is not None and E.get('gq') and E.get('run_gefs'):   # étude ensemble : moyenne et quantiles GEFS aux stations, un fichier par run GEFS de 00 / 12 UTC
+        try:
+            G = E['gq']; rg = E['run_gefs']
+            if rg.hour in (0, 12):
+                os.makedirs('archive', exist_ok=True); i10 = lambda x: np.where(np.isfinite(x), np.round(np.asarray(x, 'f8') * 10), -32768).astype('i2')
+                np.savez_compressed(f"archive/gefs-{rg:%Y%m%d%H}.npz", ids=np.array(G['ids']), dates=np.array(G['dates']), run_gefs=str(rg), stats=np.array(['moy', 'q10', 'q25', 'q50', 'q75', 'q90']),
+                                    grandeurs=np.array(['tx', 'tn', 'rr']), v=i10(G['v']), zg=np.round(np.nan_to_num(G['zg'], nan=-9999)).astype('i2') if G.get('zg') is not None else np.zeros(0, 'i2'))   # relief GEFS (m)
+                log('étude ensemble : archive', f"gefs-{rg:%Y%m%d%H}.npz", len(G['dates']), 'jours,', len(G['ids']), 'stations (dixièmes de °C / mm ; -32768 = absent)')
+        except Exception as e: log('étude ensemble : archive impossible :', repr(e)[:150])
     C.phase_fin(A['run'], A['NH'], V, CO, SO, la, lo, g0, GRr, GRc, OB, A['S'], types.SimpleNamespace(ok=A['ok']), A['mont'], jours, t0, info=info, montpre=montpre)
     if not os.path.exists(f'{C.OUT}/montagne.json') and os.path.exists('precedent/montagne.json'):
         shutil.copy2('precedent/montagne.json', f'{C.OUT}/montagne.json'); log('montagne : page du passage précédent gardée')
