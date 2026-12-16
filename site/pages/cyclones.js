@@ -329,6 +329,7 @@
   }
 
   return function Cyclones() {
+    const pnF = E.usePnx('cyclones', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [bk, setBk] = useState(null), [noms, setNoms] = useState(true), [comp, setComp] = useState(null), [sel, setSel] = useState(null), [vue, setVue] = useState(null), limZ = E.useRef(null);
     // noms des systèmes récemment terminés (« Kaani, sans nouvelles depuis… ») : masqués par défaut, choix mémorisé ; les cyclones en cours gardent toujours nom et catégorie
     const [lib, setLib] = useState(null), refMap = E.useRef(null), [zs, setZs] = useState(null);
@@ -519,7 +520,7 @@
         <div class="cy3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}
           ${HAUT === 1 && html`<div class="cy3-gr"></div>`}
           <div class="cy3-top">${HAUT === 1 && html`${titre}${verdict}`}${sw}</div>
-          <aside class="cy2-pn">${fiche}</aside>${band}</div></section>`;
+          <aside class=${'cy2-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="cyclones"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="cyclones"/>`}${band}</div></section>`;
 
     return html`<main class="stp"><div class="st-in">${haut}
       ${blocRec}${saison()}

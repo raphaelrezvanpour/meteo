@@ -157,6 +157,7 @@
     return n >= 5 ? s / n : null; };
 
   return function Planete() {
+    const pnF = E.usePnx('planete', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [GR, setGR] = useState(null), [VI, setVI] = useState(null), [comp, setComp] = useState(null);
     const [mode, setMode] = useState('hier'), [cible, setCible] = useState(null), [rep, setRep0] = useState(repLu), [, tic] = useState(0), refChez = useRef(null);
     const [glPret, setGlPret] = useState(null), topR = useRef(null), [boite, setBoite] = useState(null);
@@ -199,7 +200,7 @@
     // ---------- le haut de page : carte plein cadre ----------
     const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0;
-    const TIROIR = 22, RUB = 36, PANEL = 380 + Math.max(16, (Wv - 1240) / 2) + 16;
+    const TIROIR = 22, RUB = 36, PANEL = pnF ? 24 : 380 + Math.max(16, (Wv - 1240) / 2) + 16;
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(540, innerHeight - hh)));
     const avecSw = !!(C && C.j30 && C.j30.fichier);
     const hautT = mob ? (alerte ? 84 : 62) : avecSw ? 214 : 172;   // place prise en haut par le titre (et les boutons sur ordinateur)
@@ -300,7 +301,7 @@
       : html`<section class="pl3 pl3-d" style="margin-top:-22px">
         <div class="pl3-map" style=${`height:${Hm}px`}>${carte}<div class="pl3-gr" style=${`height:${T0 + 10}px`}></div>
           <div class="pl3-top" ref=${topR}>${titre}${verdict}${sw}</div>
-          <aside class="pl3-pn">${fiche}</aside>${band}</div></section>`;
+          <aside class=${'pl3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="planete"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="planete"/>`}${band}</div></section>`;
 
     // ---------- l'année en chiffres ----------
     const c = J.courbe, ys = c && c.ans ? Object.keys(c.ans).map(Number) : [], rec = A.record && A.record.an;

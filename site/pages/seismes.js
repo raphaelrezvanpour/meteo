@@ -255,6 +255,7 @@
     return res; };
 
   return function Seismes() {
+    const pnF = E.usePnx('seismes', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [D, setD] = useState(null), [errD, setErrD] = useState(false), [N, setN] = useState(null), [errN, setErrN] = useState(false), [F, setF] = useState(FOND), [errF, setErrF] = useState(false);
     const [V] = useState(() => { try { const v = E.ville ? E.ville() : null; return v && ok(v.la) && ok(v.lo) ? { nom: v.nom || v.n, la: +v.la, lo: +v.lo } : null; } catch (e) { return null; } });
     const [per, setPer] = useState(V ? 720 : 168), [coul, setCoul] = useState('age'), [vue, setVue] = useState(V ? 'ville' : 'monde'), [sel, setSel] = useState(null), [rk, setRk] = useState(200);
@@ -320,7 +321,7 @@
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36;
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(560, innerHeight - hh)));
     const OUT = 44;   // téléphone : la rangée des outils (repères, vue d'ensemble), au-dessus du ruban, hors de la zone libre
-    const hautT = mob ? 62 : Math.max(150, hT + 26), basM = mob ? TIROIR + 10 + RUB + 8 + OUT : 52, droiteM = mob ? 0 : Math.min(Wv, Math.max(0, Wv - (Math.max(16, (Wv - 1240) / 2) + 384) - 16));
+    const hautT = mob ? 62 : Math.max(150, hT + 26), basM = mob ? TIROIR + 10 + RUB + 8 + OUT : 52, droiteM = mob ? 0 : pnF ? Wv - 16 : Math.min(Wv, Math.max(0, Wv - (Math.max(16, (Wv - 1240) / 2) + 384) - 16));
     const Z = [0, hautT, mob ? Wv : droiteM, Hm - basM];   // zone libre : aucun point ni étiquette ailleurs (titre, ruban, fiche, légende)
     const zw = Z[2] - Z[0], zh = Z[3] - Z[1];
     const coulE = e => coul === 'prof' ? coulProf(e) : coulAge(e, now), kR = mob ? 1.05 : 1;
@@ -432,7 +433,7 @@
       : html`<section class="sq sq-d" style="margin-top:-22px">
         <div class="sq-map" style=${`height:${Hm}px`}>${carte}<div class="sq-gr" style=${`height:${hautT}px`}></div>${vide && html`<div class="sq-vide" role="status" style=${`left:${Z[0] + zw / 2}px`}>${vide}</div>`}
           <div class="sq-top" ref=${topRef}>${titre}${verdict}${sw}</div>
-          <aside class="sq-pn">${fiche}</aside>
+          <aside class=${'sq-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="seismes"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="seismes"/>`}
           <div class="sq-sb"><div style="flex:none;width:300px"></div><div class="sq-sbt">${band}${leg}</div></div></div></section>`;
 
     // ---------- sous la carte ----------

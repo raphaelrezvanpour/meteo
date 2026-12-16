@@ -2703,6 +2703,23 @@ const CARTES_M = [['radar', 'Pluie et radar', '#carte', 'ciel'], ['vent', 'Vent'
 // tout de suite comment les remettre (audit du 16/12 : une icône seule se touchait par mégarde et l'on ne savait pas revenir).
 const OEIL = barre => html`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${barre && html`<path d="M4 4l16 16"/>`}</svg>`;
 const BtNoms = ({ on, tog, cls = '', mot = 'les noms', detail = '', alerte = false }) => html`<button type="button" class=${`${cls} emb-nm${!on && alerte ? ' emb-nm-x' : ''}`} role="switch" aria-checked=${on} title=${detail ? `${on ? 'Masquer' : 'Afficher'} ${detail}` : undefined} onClick=${tog}>${OEIL(!on)}<span>${on ? 'Masquer' : 'Afficher'} ${mot}</span></button>`;
+// panneau d'infos posé à droite des cartes des pages de suivi (ordinateur) : une croix le ferme pour laisser toute la carte, « Infos » le rouvre (demande de Raph, 16/12).
+// Le choix est retenu par page le temps de la visite (sessionStorage), jamais d'une visite à l'autre : on retrouve toujours les infos en revenant. Échap ferme.
+// Fermé, le panneau reste dans la page mais glisse hors de la carte (invisible, inerte) : les pages qui mesurent sa place voient la carte entière libre.
+const pnxK = id => 'embellie-pnx-' + id, pnxLit = id => { try { return sessionStorage.getItem(pnxK(id)) === '1'; } catch (e) { return false; } };
+const pnxMet = (id, f) => { try { f ? sessionStorage.setItem(pnxK(id), '1') : sessionStorage.removeItem(pnxK(id)); } catch (e) { /* navigation privée */ }
+  window.dispatchEvent(new CustomEvent('emb-pnx', { detail: { id, f } }));
+  setTimeout(() => { const b = document.querySelector(f ? '.pnx-o' : '.pnx-x'); b && b.focus({ preventScroll: true }); }, 80); };   // le focus suit : sur « Infos » une fois fermé, sur la croix une fois rouvert
+function usePnx(id, mob) {
+  const [f, setF] = useState(() => pnxLit(id));
+  useEffect(() => { const h = e => e.detail && e.detail.id === id && setF(e.detail.f); window.addEventListener('emb-pnx', h); return () => window.removeEventListener('emb-pnx', h); }, [id]);
+  useEffect(() => { if (mob || f) return;
+    const k = e => { if (e.key !== 'Escape' || e.defaultPrevented) return; const a = document.activeElement;
+      if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return; if (document.querySelector('[aria-modal="true"],dialog[open]')) return; pnxMet(id, true); };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [id, mob, f]);
+  return !mob && f; }
+const PnxX = ({ id }) => html`<button type="button" class="pnx-x" aria-label="Fermer le panneau pour voir toute la carte" title="Fermer (Échap)" onClick=${() => pnxMet(id, true)}><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+const PnxO = ({ id }) => html`<button type="button" class="pnx-o" aria-label="Afficher le panneau d’infos" onClick=${() => pnxMet(id, false)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16M18 8h-1M18 11h-1"/></svg><span>Infos</span></button>`;
 const SUIVIS = [['Risques et alertes', '#D9472B', [['alerte', 'Alertes pluie', 'alertes'], ['tempete', 'Tempêtes', 'tempete'], ['crue', 'Crues et rivières', 'crues'], ['feu', 'Feux de forêt', 'feux'], ['cyclone', 'Cyclones', 'cyclones'], ['seisme', 'Séismes', 'seismes'], ['volcan', 'Volcans', 'volcans']]],
   ['Mer', '#0E7C86', [['ocean', 'Température des océans', 'oceans'], ['vague', 'Vagues et houle', 'vagues'], ['maree', 'Marées', 'marees']]],
   ['Glace et neige', '#5B8DC9', [['sapin', 'Neige à Noël', 'noel'], ['glace', 'Banquise', 'banquise'], ['neige', 'Enneigement', 'neige']]],
@@ -3143,7 +3160,7 @@ const bqDate = f => { const m = /(\d{4})(\d{2})(\d{2})/.exec(f || ''); return m 
 // mise en valeur venue des données : seul <em>…</em> est reconnu, le reste reste du texte
 const EMP = t => String(t).split(/<em>(.*?)<\/em>/).map((x, i) => i % 2 ? html`<span style="color:#C4561F">${x}</span>` : x);
 // pages de suivi branchées depuis site/pages/*.js : chaque fichier enregistre une fabrique window.EMB_PAGES[nom] = E => Composant
-const EMB = { friseM, BtNoms, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris, useMob, StTog, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvAnnee, SvCourbe, SvLecture, SvPlein, useW, useLecture, Bulle, ticks, sansChevauchement, svJour, SV_26, SV_HL, stJourAns, stOrd, bqDate, EMP,
+const EMB = { friseM, BtNoms, usePnx, PnxX, PnxO, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris, useMob, StTog, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvAnnee, SvCourbe, SvLecture, SvPlein, useW, useLecture, Bulle, ticks, sansChevauchement, svJour, SV_26, SV_HL, stJourAns, stOrd, bqDate, EMP,
   charge: nom => chargeSuivi(nom, true),   // relu à l'ouverture de la page, et partagé avec les nouvelles de l'accueil et de la page ville
   ville: () => { const id = mem('ville', ''), v = id && V.find(x => x.id === id); return v && v.la != null ? { id: v.id, nom: v.n, la: v.la, lo: v.lo, dep: (v.com && v.com.dep) || (v.cp ? (v.cp.slice(0, 2) === '20' ? (v.la < 42.3 ? '2A' : '2B') : v.cp.slice(0, 2)) : null) } : null; },   // ville courante du site (feux : « près de chez toi » ; crues : « ma zone », dep pour nappes et restrictions), null sans ville
   // nuages vus par satellite au point, image de moins de 60 min (même échelle que satCorr) : { t, c (0-1) } ou null (page Ciel de nuit, heure en cours)
