@@ -1115,9 +1115,12 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
         nom = f'FR_nf_J{k + 1}.webp'; nz_ = f'FR_nf_J{k + 1}_zoom.webp'
         poids += sauve(img, nom, FR_W[0], 72, True) + sauve(img, nz_, FR_W[1], 66, True)
         nv, pv = valeurs_png(SORTIE, f'FR_nf_v{k + 1}.png', np.clip(np.rint(np.sqrt(np.maximum(cm, 0)) * 16), 0, 255)); o['fichiers'].append(nv); poids += pv   # cm = (v / 16)²
+        # grille fine (pleine taille, ≈ 340 m, sans perte) pour le relief net au zoom de la page Montagne : chargée seulement une fois zoomé, le jour affiché
+        nfin = f'FR_nf_fin{k + 1}.webp'; Image.fromarray(np.clip(np.rint(np.sqrt(np.maximum(cm, 0)) * 16), 0, 254).astype(np.uint8), 'L').save(os.path.join(SORTIE, nfin), 'WEBP', lossless=True, quality=100, method=6)
+        o['fichiers'].append(nfin); poids += os.path.getsize(os.path.join(SORTIE, nfin))
         dj = (fins[k] - dt.timedelta(hours=1)).astimezone(PAR).date()
         m = terre & (cm >= 1)
-        o['jours'].append(dict(jour=dj.isoformat(), img=nom, zoom=nz_, val=nv, max=int(round(float(cm.max()))), part=round(float(m.sum() / max(1, terre.sum())), 3),
+        o['jours'].append(dict(jour=dj.isoformat(), img=nom, zoom=nz_, val=nv, fin=nfin, max=int(round(float(cm.max()))), part=round(float(m.sum() / max(1, terre.sum())), 3),
                                src=[NOMS[x] for x in ('icon-d2', 'icon-eu', 'ifs') if x in src_jour[k]]))
     if points: o['_points'] = [[round(float(v), 1) for v in p] for p in PJ]
     na, pa = altitudes_png(SORTIE, R); o['fichiers'].append(na); poids += pa
@@ -1387,8 +1390,11 @@ def soleil_montagne(SORTIE, CACHE, log, stations=None, diag=None, debut=1, force
         col[~np.isfinite(fr_)] = _hex('#3A475F'); img[terre] = (col * ombre)[terre]; nom, nz_ = f'FR_so_J{k}.webp', f'FR_so_J{k}_zoom.webp'
         pj = sauve(img, nom, FR_W[0], 74) + sauve(img, nz_, FR_W[1], 68)
         nv, pv = valeurs_png(SORTIE, f'FR_so_v{k}.png', np.where(np.isfinite(Hp), np.clip(np.rint(np.minimum(np.nan_to_num(Hp), Pp) * 16), 0, 254), 255)); o['fichiers'].append(nv)
+        # grille fine (pleine taille, ≈ 340 m, sans perte) : part du jour au soleil × 250 par pas de 0,02 (255 : inconnu ou mer), pour le relief net au zoom
+        sfin = f'FR_so_fin{k}.webp'; Image.fromarray(np.where(terre & np.isfinite(fr_), np.rint(np.nan_to_num(fr_) * 50) * 5, 255).astype(np.uint8), 'L').save(os.path.join(SORTIE, sfin), 'WEBP', lossless=True, quality=100, method=6)
+        o['fichiers'].append(sfin); pj += os.path.getsize(os.path.join(SORTIE, sfin))
         pj += pv; poids += pj; dur['images'] += time.time() - t1_
-        o['jours'].append(dict(jour=d.isoformat(), img=nom, zoom=nz_, val=nv, src=[NOMS[x] for x in L], mer=mers, massifs=mas, poss=round(float(np.median(poss)), 1)))
+        o['jours'].append(dict(jour=d.isoformat(), img=nom, zoom=nz_, val=nv, fin=sfin, src=[NOMS[x] for x in L], mer=mers, massifs=mas, poss=round(float(np.median(poss)), 1)))
         log(f"soleil : {d} ({'+'.join(L)}) mer de nuages {[(x['r'], x['z']) for x in mers]} ; au-dessus de 1 000 m {[(x['r'], x['h']) for x in mas]} ; {pj / 1e3:.0f} Ko")
     if not o['jours']: return None
     for nom in ('icon-d2', 'icon-eu', 'ifs'):
