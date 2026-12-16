@@ -27,7 +27,7 @@
   // palette « A » (choix de Raph, 16/12) : couleurs de « Neige au sol » des Cartes des modèles, en classes franches (une couleur de sa valeur à la suivante),
   // neige mince en bleus francs (jamais plus claire que les classes du milieu : plus de liseré pâle au bord de la neige), puis violets, roses, orange,
   // jaune, 200 cm crème, 300 cm et plus blanc. Mêmes classes dans le calcul (outils/neige_monde.py, EP_STOPS, vue d'ensemble) et la page Enneigement.
-  const EPS = [[1, '#3B7FBF'], [2, '#2C8FDC'], [5, '#2F7DF6'], [10, '#4B5FE8'], [20, '#6C5CF0'], [30, '#A64CE8'], [50, '#E04BC4'], [75, '#FF6F91'], [100, '#FF9F5A'], [150, '#FFD34E'], [200, '#FFF1CF'], [300, '#FFFFFF']], EPK = true;   // EPK : classes franches
+  const EPS = [[1, '#2B6CB8'], [2, '#2E74D0'], [5, '#3A6CEC'], [10, '#5458E6'], [20, '#6C5CF0'], [30, '#A64CE8'], [50, '#E04BC4'], [75, '#FF6F91'], [100, '#FF9F5A'], [150, '#FFD34E'], [200, '#FFF1CF'], [300, '#FFFFFF']], EPK = true;   // EPK : classes franches
   const coulEp = cm => { if (EPK) { let c = EPS[0][1]; for (const [v, k] of EPS) if (cm >= v) c = k; return c; }
     const x = Math.log(cl(cm, 1, 400)); let i = 0; while (i < EPS.length - 2 && x > Math.log(EPS[i + 1][0])) i++; const a = Math.log(EPS[i][0]), b = Math.log(EPS[i + 1][0]), f = cl((x - a) / (b - a), 0, 1), A = [1, 3, 5].map(k => parseInt(EPS[i][1].slice(k, k + 2), 16)), B = [1, 3, 5].map(k => parseInt(EPS[i + 1][1].slice(k, k + 2), 16)); return `rgb(${A.map((v, k) => Math.round(v + (B[k] - v) * f)).join(',')})`; };
   const fgEp = cm => { const c = coulEp(cm), h = k => parseInt(c.slice(k, k + 2), 16) / 255; return .2126 * h(1) + .7152 * h(3) + .0722 * h(5) < .5 ? '#fff' : '#13224A'; };   // texte des pastilles : blanc sur les couleurs sombres
