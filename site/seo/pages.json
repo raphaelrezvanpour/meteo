@@ -277,52 +277,49 @@
   "methode": {
    "chemin": "/methode",
    "titre": "Méthode : comment Embellie calcule ses prévisions",
-   "description": "Comment Embellie calcule ses prévisions : AROME, ARPEGE, ICON-EU, IFS et GFS mélangés, ramenés à l’altitude du lieu et recalés sur les relevés des stations.",
+   "description": "Comment Embellie calcule ses prévisions : cinq modèles des grands services météorologiques (AROME, ARPEGE, ICON-EU, IFS, GFS) combinés, ramenés à l’altitude du lieu et corrigés par les mesures des stations.",
    "h1": "Comment Embellie calcule ses prévisions",
-   "intro": "Embellie ne fait pas tourner ses propres simulations de l’atmosphère. Il part des modèles numériques des services météorologiques publics, les mélange, ramène le résultat à l’altitude de chaque lieu et le recale sur les mesures des stations de Météo-France. Le calcul est refait toutes les 3 heures.",
+   "intro": "Embellie ne fait pas tourner ses propres simulations de l’atmosphère. Il part des modèles numériques des services météorologiques publics, les combine, ramène le résultat à l’altitude de chaque lieu et le corrige grâce aux mesures des stations de Météo-France. Le calcul est refait plusieurs fois par jour.",
    "corps": [
     [
-     "Les deux premiers jours, heure par heure",
+     "Cinq modèles, choisis selon l’échéance",
      [
-      "La base est **AROME**, le modèle à maille fine de Météo-France, mélangé à **ARPEGE** (Météo-France) et à **ICON-EU** (service météo allemand, DWD).",
-      "• **Température** : au départ AROME 65 %, ICON-EU 25 % et ARPEGE 10 % pour les 24 premières heures, puis AROME 50 %, ICON-EU 40 % et ARPEGE 10 %.",
-      "• **Vent** : AROME 50 %, ARPEGE et ICON-EU 25 % chacun.",
-      "• **Pluie** : l’heure des averses est celle d’AROME ; la quantité est corrigée (entre la moitié et le double) selon ce que voient ARPEGE et ICON-EU pour la même averse.",
-      "• **Nuages** : pour chaque étage (bas, moyen, haut), on suit l’avis de la majorité des modèles (AROME 40 %, ARPEGE et ICON-EU 25 % chacun, GFS 10 %), et non leur moyenne, qui fabriquerait un ciel « moyen » que personne ne prévoit.",
-      "Les parts de chaque modèle sont ajustées d’après leurs erreurs passées, mesurées sur les stations, seulement quand l’ajustement fait mieux que les parts de départ sur des jours mis de côté (voir [Fiabilité](/fiabilite))."
-     ]
-    ],
-    [
-     "Du 3ᵉ au 10ᵉ jour",
-     [
-      "Le mélange réunit **IFS** (Centre européen, CEPMMT), **ARPEGE**, **ICON-EU** et **GFS** (NOAA, États-Unis). Pour la température, les parts de départ sont IFS 30 %, ICON-EU 40 %, ARPEGE 15 % et GFS 15 %, ajustées de la même façon. La pluie n’est annoncée que si la majorité des modèles la voient ; sa quantité est alors la valeur du milieu parmi eux.",
-      "Au-delà, la tendance vient du modèle américain GFS et de son ensemble de 30 versions (GEFS) : elle est signalée comme « tendance moins fiable »."
+      "Embellie s’appuie sur cinq modèles : **AROME** et **ARPEGE** (Météo-France), **ICON-EU** (service météo allemand, DWD), **IFS** (Centre européen, CEPMMT) et **GFS** (NOAA, États-Unis), ainsi que sur l’ensemble de prévisions **GEFS** de la NOAA.",
+      "• **Les deux premiers jours, heure par heure** : nous nous appuyons surtout sur les modèles à maille fine, AROME en tête, qui voient le mieux le relief, les orages et les averses. Les autres modèles servent à confirmer ou à nuancer ce qu’ils prévoient.",
+      "• **Du 3ᵉ au 10ᵉ jour** : les modèles mondiaux (IFS, ICON-EU, ARPEGE, GFS) prennent le relais. La pluie n’est annoncée que lorsque les modèles s’accordent à la voir.",
+      "• **Au-delà** : la tendance vient de l’ensemble GEFS, et elle est signalée comme « tendance moins fiable ».",
+      "Pour les nuages, nous suivons l’avis majoritaire des modèles plutôt que leur moyenne, qui fabriquerait un ciel « moyen » que personne ne prévoit."
      ]
     ],
     [
      "Ramenées à l’altitude de chaque lieu",
      [
-      "Un modèle voit un relief lissé : un village de fond de vallée peut s’y trouver des centaines de mètres trop haut, un sommet bien trop bas. La température de chaque commune est ramenée à l’altitude réelle du village, avec la variation de température selon l’altitude calculée heure par heure par AROME (0,65 °C par 100 m à défaut), et la part de neige est revue en conséquence.",
-      "Pour les sommets, les cols et les stations de ski, la température est ramenée à leur altitude vraie, et pour les jours 3 à 10 on passe progressivement à la température de l’air libre du modèle IFS à cette altitude, plus juste qu’une température de sol remontée."
+      "Un modèle voit un relief lissé : un village de fond de vallée peut s’y trouver des centaines de mètres trop haut, un sommet bien trop bas. La température de chaque commune est ramenée à l’altitude réelle du lieu, et la limite pluie-neige est revue en conséquence.",
+      "Les sommets, les cols et les stations de ski reçoivent le même soin, avec une température adaptée à leur altitude vraie."
      ]
     ],
     [
      "Corrigées par les mesures",
      [
-      "• **Erreur habituelle** : sur 300 stations de Météo-France, Embellie compare les prévisions faites 1 à 5 jours avant aux mesures des 60 derniers jours, et retire l’erreur habituelle du mélange selon le délai et l’heure de la journée.",
-      "• **Recalage** : les premières heures sont recalées sur la dernière mesure des stations proches (à moins de 25 km et d’altitude voisine) ; la correction s’efface ensuite en quelques heures.",
-      "• **Pluie dans l’heure** : la carte montre le radar de pluie de Météo-France (une image toutes les 5 minutes) et le déplacement des averses, puis la prévision immédiate AROME-PI de Météo-France, au quart d’heure sur 6 heures.",
+      "• **Erreurs habituelles** : nos prévisions sont comparées en continu aux mesures de centaines de stations de Météo-France, et les erreurs qui reviennent régulièrement sont corrigées.",
+      "• **Premières heures** : elles sont recalées sur les dernières mesures des stations proches.",
+      "• **Pluie dans l’heure** : la carte montre le radar de pluie de Météo-France et le déplacement des averses, puis la prévision immédiate AROME-PI de Météo-France.",
       "• **Nuages observés** : les images des satellites Meteosat (EUMETSAT)."
+     ]
+    ],
+    [
+     "Des études de fiabilité régulières",
+     [
+      "Chaque prévision d’Embellie est archivée, puis comparée à ce qui s’est réellement passé. Ces études de fiabilité, refaites régulièrement, nous permettent de mesurer nos erreurs, de voir quel modèle se trompe le moins selon la situation et l’échéance, et d’améliorer pas à pas la qualité des prévisions."
      ]
     ],
     [
      "L’indice « fiable, moyen, incertain »",
      [
-      "Chaque jour des prévisions porte un indice. Il mesure le désaccord entre les modèles, pas une probabilité :",
-      "• l’écart entre les températures prévues par chaque modèle (après avoir retiré l’écart constant de chacun, dû par exemple à son relief), en degrés ;",
-      "• plus la moitié de l’écart entre leurs quantités de pluie (en millimètres, compté au plus 6) ;",
-      "• plus 0,8 quand les modèles sont en fort désaccord sur les nuages (plus de 50 points d’écart de couverture).",
-      "On fait la moyenne sur la journée : moins de 1,7, le jour est **fiable** ; de 1,7 à 2,6, **moyen** (« assez incertain ») ; 2,6 ou plus, **incertain**.",
+      "Chaque jour des prévisions porte un indice de fiabilité. Il dit à quel point les modèles sont d’accord entre eux, sur la température, la pluie et les nuages :",
+      "• **fiable** : les modèles prévoient à peu près la même chose ;",
+      "• **moyen** : ils divergent sur certains points ;",
+      "• **incertain** : ils proposent des scénarios nettement différents.",
       "Un jour « fiable » peut quand même se tromper si tous les modèles se trompent ensemble."
      ]
     ],
