@@ -1303,6 +1303,7 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
 .mo-dp{display:block;font-size:13px;font-weight:600;color:#fff;margin-bottom:6px}
 .mo-ln b.fl{border:0;width:auto;height:auto;font-size:14px;color:#fff}.mo-ln b.bl{border-top:2px dashed #1F3F9E;box-shadow:0 0 0 1px rgba(255,255,255,.55)}.mo-ln b.ad{border:0;width:auto;height:auto;font-weight:700;font-size:15px}
 .mo-pt{padding:8px 11px;font-size:13px;min-width:176px;pointer-events:none;z-index:4!important}.mo-pt div{display:flex;justify-content:space-between;gap:14px;color:#C6D5DD}.mo-pt b{font-weight:600;color:#fff}.mo-pt .on span{color:#fff}.mo-pt .on b{color:#FFD66B}
+.mo-pt.mo-ptc span,.mo-pt.mo-ptc b{white-space:nowrap}.mo-pt .mo-ps{justify-content:flex-end;margin-top:-1px}.mo-pt .mo-ps b{font-weight:500;color:#C6D5DD}   /* cumuls : « Cumul depuis 15 h 30 » sur une ligne ; « (12 mm d’eau) » sous les cm */
 .mo-wait{position:absolute;inset:45% 10% auto;text-align:center;color:#C6D5DD;z-index:2}
 .mo-lec{z-index:4!important}
 /* légendes des cartes des modèles : barre et graduations de même largeur, unité au bout de la ligne des graduations ; aucun nombre coupé ; échantillon de trait sur la couleur de la carte */
