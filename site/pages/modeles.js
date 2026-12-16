@@ -66,18 +66,22 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     z500: { t: 'Altitude 500 hPa', s: 'Géopotentiel 500 hPa et pression au sol', lignes: [['z500', 'd', 40, '', 0, 10], ['pmer', 'w', 5]], gr: [[500, '#2A1660'], [516, '#3A2E9C'], [528, '#2F5FC4'], [540, '#2E92D2'], [550, '#36BCC0'], [558, '#76CE96'], [566, '#E2D15C'], [574, '#F29A43'], [582, '#DE5A3C'], [594, '#9C2338']], u: 'dam', tk: [500, 520, 540, 560, 580, 594], ch: CH10,
       v: x => [['Géopotentiel 500', f1(x[0] / 10) + ' dam'], ['Pression', hPa(x[1] / 10)]] },
     t850: { t: 'Masse d’air 850 hPa', s: 'Température vers 1 500 m, par paliers de 2 °C, et pression au sol', lignes: [['t850', 'b', 0, '', 1], ['pmer', 'w', 5]], champ: { c: 't850', pas: 2, omb: 1, mer: .95 }, gr: TPAL, u: '°C', tk: [-20, -10, 0, 10, 20, 30, 40], ch: CH10,
-      v: x => [['T 850 hPa', f1(x[0] / 10) + ' °C'], ['Pression', hPa(x[1] / 10)]] } };
+      v: x => [['T 850 hPa', f1(x[0] / 10) + ' °C'], ['Pression', hPa(x[1] / 10)]] },
+    jet: { t: 'Courant-jet', s: 'Vent vers 9 000 m d’altitude (300 hPa), en couleur dès 100 km/h ; lignes : altitude du niveau 300 hPa ; filets : sens du vent', fonce: 1, filets: 1, fil: ['u300', 'v300', .12], filT: 'filets animés : vent à 300 hPa',
+      lignes: [['z300', 'j', 8]], filN: 4200, gr: [[100, '#2B5FC9'], [140, '#2E9BD6'], [180, '#33C2A8'], [220, '#8BD45A'], [260, '#F0D43E'], [300, '#F39A35'], [340, '#E2463A'], [380, '#B8237A'], [420, '#E9B8FF']], u: 'km/h', tk: [100, 200, 300, 400],
+      note: 'Le courant-jet pousse les perturbations d’ouest en est ; les tempêtes se creusent souvent sous sa sortie, côté nord.',
+      v: x => [['Vent à 300 hPa', Math.round(x[0]) + ' km/h'], ['Venant du', `${DIR(x[1])} (${Math.round(x[1])}°)`], ['Altitude 300 hPa', Math.round(x[2] / 10) * 10 + ' m']] } };
   // carte « ciel » de Pluie et neige (rendu de la carte Prévision ; la carte Nuages a son propre rendu, initNeb) : légende de la pluie (palette de carte.js, en mm/h), de la neige, du grésil et de la pluie sur sol gelé
   const CIEL = {
     precip: { s: 'Précipitations de l’heure écoulée, sous les nuages : le rendu de la carte de l’accueil', acc: 1, gr: [[.1, '#2B6FA8'], [.24, '#2F93D2'], [.48, '#4DB6EA'], [.95, '#93E3F2'], [1.9, '#FFE98F'], [3.8, '#FFB25C'], [7.5, '#FB6F5C'], [15, '#D9376E'], [34, '#9A1F86'], [60, '#5E1470']], tk: [.1, 1, 4, 15, 60],
       types: [['Neige', 'linear-gradient(90deg,#B7A2FF,#9C7BFF,#8354FF,#6A30F0,#4F18C6)'], ['Grésil', 'radial-gradient(circle,#FFEFC7 .8px,transparent 1.2px) 0 0/4px 4px,linear-gradient(90deg,#C77A2E,#FFCC78)'], ['Pluie sur sol gelé', 'repeating-linear-gradient(135deg,#F5458F 0 2px,rgba(245,69,143,.3) 2px 5px)']],
       note: 'Pluie sur sol gelé : pluie par température à 2 m sous 0 °C, risque de verglas. Nuages et nuit comme sur la carte Prévision.' } };
-  const LN = { w: 'isobares 5\u00A0hPa', d: { z500: 'isohypses 4\u00A0dam', lpn: 'limite tous les 500\u00A0m', iso0: 'courbes tous les 500\u00A0m' }, b: 'isotherme 0\u00A0°C' };
+  const LN = { w: 'isobares 5\u00A0hPa', d: { z500: 'isohypses 4\u00A0dam', lpn: 'limite tous les 500\u00A0m', iso0: 'courbes tous les 500\u00A0m' }, b: 'isotherme 0\u00A0°C', j: 'isohypses 8\u00A0dam' };   // j : isohypses claires sur fond sombre (courant-jet)
   const TH = ['cumul', 'precip', 't2m', 'rafales', 'nuages', 'neige', 'orages', 'pmer', 'iso0', 'z500', 't850'];   // toutes les vignettes sont fixes (outils/vignettes_modeles.py)
   const VILLES = [['Aucune', 0], ['Principales', 1], ['Plus', 2], ['Toutes', 3]];
   const lit = (k, d) => { try { const v = localStorage.getItem('emb-modeles-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   const garde = (k, v) => { try { localStorage.setItem('emb-modeles-' + k, JSON.stringify(v)); } catch { } };
-  const S = { p: lit('carte', 'precip'), t: null, v: lit('vitesse', 1), fil: lit('filets', false), leg: lit('legende', !matchMedia('(max-width: 900px)').matches), z: null, vil: null, play: 0, pt: null, chf: lit('chiffres', false), jn: true, filD: lit('filetsRafales', true), mod: lit('modele', 'arome'), fle: lit('fleches', false), tv: null, pv: null };   // gardé d'une visite de la page à l'autre
+  const S = { p: lit('carte', 'precip'), t: null, v: lit('vitesse', 1), fil: lit('filets', false), leg: lit('legende', !matchMedia('(max-width: 900px)').matches), z: null, vil: null, play: 0, pt: null, chf: lit('chiffres', false), jn: true, filD: lit('filetsRafales', true), mod: lit('modele', 'arome'), zone: lit('zone', 'france'), fle: lit('fleches', false), tv: null, pv: null };   // gardé d'une visite de la page à l'autre
   const paris = (iso, o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(iso));
   const my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI;
   const pad = h => String(h).padStart(2, '0');
@@ -86,7 +90,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const $ = k => root.querySelector(`[data-r="${k}"]`), el = (n, a = {}, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
     if (!MODS.some(m => m[0] === S.mod)) S.mod = 'arome';
     const PARS = { ...PARS0 }, MID = S.mod, MNOM = MODS.find(m => m[0] === MID)[1];
-    const BASE = (window.DATA_BASE || '') + `d/modeles/${MID}/`, mob = () => MQ.matches, L = {}, VAL = {}; let IX, FD, VQ = '', fini = false;
+    // zone : « france » (toutes les cartes) ou « europe » (vue Europe-Atlantique, 60 W - 40 E : <mod>/europe/, pour les modèles dont l'index l'annonce)
+    let BASE = (window.DATA_BASE || '') + `d/modeles/${MID}/`, ZE = false; const BASEF = BASE, mob = () => MQ.matches, L = {}, VAL = {}; let IX, FD, VQ = '', fini = false;
     // échéances : a = la dernière échéance <= t, b = la suivante ; u = part de l'intervalle (pas de 1, 3 ou 6 h selon le modèle)
     const PRE = t => { const E = IX.echeances; let r = E[0]; for (const h of E) { if (h <= t + 1e-6) r = h; else break; } return r; };
     const SUIV = a => { const E = IX.echeances, i = E.indexOf(a); return i >= 0 && i < E.length - 1 ? E[i + 1] : a; };
@@ -116,8 +121,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       if (P.couches) o += `<div class="mo-ln mo-cc">${P.couches.map(([t, c]) => `<span><span class="mo-sw" style="background:${c}"></span>${t}</span>`).join('')}</div>`;
       if (P.hach) o += `<div class="mo-ln"><span><span class="mo-sw mo-hc"></span>${P.hach}</span></div>`;
       // échantillon de chaque trait : le trait réel de la carte (couleur, épaisseur, pointillés, liseré), posé sur la couleur de la carte là où il passe
-      const ln = P.lignes.map(([k, t, pas]) => [t, t === 'd' ? LN.d[k] : t === 'w' ? `isobares ${pas}\u00A0hPa` : LN[t]]); if (filOn()) ln.push(['f', 'filets animés : vent moyen à 10 m']); if (fleOn()) ln.push(['f', 'flèches : vent moyen à 10 m']);
-      const fondL = t => P.champ || !P.gr ? (P.champ ? couleur(P.gr, (P.gr[0][0] + P.gr[P.gr.length - 1][0]) / 2) : '#04121B') : couleur(P.gr, t === 'b' ? 0 : P.gr[Math.floor(P.gr.length / 2)][0]);
+      const ln = P.lignes.map(([k, t, pas]) => [t, t === 'd' ? LN.d[k] : t === 'w' ? `isobares ${pas}\u00A0hPa` : LN[t]]); if (filOn()) ln.push(['f', P.filT || 'filets animés : vent moyen à 10 m']); if (fleOn()) ln.push(['f', 'flèches : vent moyen à 10 m']);
+      const fondL = t => t === 'j' ? '#0B1723' : P.champ || !P.gr ? (P.champ ? couleur(P.gr, (P.gr[0][0] + P.gr[P.gr.length - 1][0]) / 2) : '#04121B') : couleur(P.gr, t === 'b' ? 0 : P.gr[Math.floor(P.gr.length / 2)][0]);
       const ech = t => { const w = t === 'b' ? 2 : t === 'd' ? 1.1 : P.champ ? 1.9 : (P.lignes.length > 1 ? 1.15 : 1.25), c = t === 'd' ? 'rgba(12,21,34,.62)' : t === 'b' ? '#1F3F9E' : 'rgba(255,255,255,.92)', l = (s, wd, da) => `<line x1="1" y1="6" x2="27" y2="6" stroke="${s}" stroke-width="${wd}"${da ? ' stroke-dasharray="6 4"' : ''}/>`;
         return `<b class="mo-lc" style="background:${fondL(t)}"><svg width="28" height="12" viewBox="0 0 28 12" aria-hidden="true">${t === 'w' && P.champ ? l('rgba(8,20,34,.38)', 4) : ''}${l(c, w, t === 'b')}</svg></b>`; };
       if (ln.length) o += `<div class="mo-ln">${ln.map(l => `<span>${l[0] === 'f' ? '<b class="fl">➜</b>' : ech(l[0])}${l[1]}</span>`).join('')}</div>`;
@@ -126,7 +131,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       return o; }
     function vue() {   // la France remplit la carte (tout le domaine en largeur sur ordinateur, la France seule sur mobile), sans sortir du domaine AROME
       const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), px = (lo, la) => [(lo - lo0) * sc, (my(la1) - my(la)) * sc], m = $('map'), r = m.clientWidth / Math.max(1, m.clientHeight);
-      const [x0, y0] = mob() ? px(-5.4, 51.4) : px(-7.8, 52.6), [x1, y1] = mob() ? px(9.9, 41.3) : px(12.2, 40.8);
+      const [x0, y0] = ZE ? (mob() ? px(-28, 63) : px(-50, 68)) : mob() ? px(-5.4, 51.4) : px(-7.8, 52.6), [x1, y1] = ZE ? (mob() ? px(24, 34) : px(36, 30)) : mob() ? px(9.9, 41.3) : px(12.2, 40.8);   // vue Europe : l'Atlantique nord et l'Europe
       let w = x1 - x0, h = y1 - y0; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; if (w / h < r) w = h * r; else h = w / r;
       if (w > IX.W) { w = IX.W; h = w / r; } if (h > IX.H) { h = IX.H; w = h * r; }
       return [Math.max(0, Math.min(IX.W - w, cx - w / 2)), Math.max(0, Math.min(IX.H - h, cy - h / 2)), w, h]; }
@@ -140,7 +145,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     // isolignes sont retracées à chaque image (marching squares), étiquettes comprises ; centres A/D et flèches du vent interpolés aussi.
     const VIT = 1.6, PCU = new Map(), PCP = {}, CB = { a: null, v: null }, LP = {}, VENT = {}, VP = {}, ISO = {}, IP = {}, IMG = new Map(), TEX = new Map(), FLX = {}, DEJA = new Set();
     let vf = .4, preA = null, preN = 0, VB = null, K = 1, B0 = [], BV = [], tex = '', hPt = null, raf = 0, tPrec = 0, finT = 0, GL = null, ombOk = false; const stats = root.__stats = { images: 0, s: 0, ms: 0 };
-    const OMB = imgX(); OMB.src = 'img/modeles-ombrage.webp'; OMB.decode().then(() => { ombOk = true; if (GL) GL.omb = GL.tex(OMB); peins(); }).catch(() => {});
+    const OMB = imgX(), chargeOmb = () => { OMB.src = 'img/modeles-ombrage.webp'; OMB.decode().then(() => { ombOk = true; if (GL) GL.omb = GL.tex(OMB); peins(); }).catch(() => {}); };   // relief de la France : pas en vue Europe
     const TMAX = () => IX.echeances[IX.echeances.length - 1];
     const TMIN = () => Math.max(IX.echeances[0], Math.min(TMAX(), Math.ceil((Date.now() - Date.parse(IX.run)) / 9e5 - .02) / 4));   // quart d'heure suivant, comme la page Prévision
     const FLC = p => p === 'pmer' ? 'precip' : p, champs = () => [...new Set(PARS[S.p].lignes.map(l => l[0]).concat(PARS[S.p].champ && !PARS[S.p].champ.fin ? [PARS[S.p].champ.c] : []))];
@@ -385,7 +390,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       for (let i = 0; i < 256; i++) { const c = couleur(gr, a + (b - a) * i / 255); d.set([1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)).concat(255), 4 * i); }
       return (C.P[p] = GL.brut(GL.g.createTexture(), 256, 1, GL.g.RGBA, d)); }
     function fondChamp(a, b, u) { const g = GL.g, C = GL.champ, P = PARS[S.p], ch = P.champ, fin = ch.fin ? 'fin_' + S.p : null, ok = fin ? h => !!(IMG.get(fin + '|' + h) || {}).ok : h => !!ISO[ch.c + h], ha = ok(a) ? a : proche(a, ok); if (ha == null) return;
-      const hb = ha === a && u > .002 && ok(b) ? b : ha, T = GL.ciel && GL.ciel.T, nr = t => { if (t && !t.nr) { g.bindTexture(g.TEXTURE_2D, t); for (const k2 of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k2, g.NEAREST); t.nr = 1; } return t; };   // valeurs fines : lues point par point (bicubique dans le shader)
+      const hb = ha === a && u > .002 && ok(b) ? b : ha, T = !ZE && GL.ciel && GL.ciel.T, nr = t => { if (t && !t.nr) { g.bindTexture(g.TEXTURE_2D, t); for (const k2 of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k2, g.NEAREST); t.nr = 1; } return t; };   // valeurs fines : lues point par point (bicubique dans le shader)
       const ta = fin ? nr(texture(fin, ha)) : grilleTex(ch.c, ha), tb = (fin ? nr(texture(fin, hb)) : grilleTex(ch.c, hb)) || ta; if (!ta) return;
       const tf = fin && ch.flux && hb !== ha ? tuileFlux(S.p, Math.min(ha, TMAX() - 1)) : null, om = ch.omb && GL.omb ? GL.omb : null;
       g.useProgram(C.pr); [ta, tb, C.AL || GL.vide, palTex(S.p), T || GL.vide, tf || GL.vide, om || GL.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
@@ -661,9 +666,11 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     function panneau() {
       $('mods').innerHTML = MODS.map(([id, m]) => id === MID || DISPO[id] ? `<button type="button" data-m="${id}" aria-pressed="${id === MID}"${DISPO[id] ? ` title="${m} · ${MODX[id].source} · ${(DISPO[id].resolution || MODX[id].resolution)}"` : ''}>${m}</button>` : `<button type="button" class="mo-bt" disabled aria-label="${m} : bientôt disponible">${m}<small>${DISPO[id] === undefined ? '…' : 'bientôt'}</small></button>`).join('');
       // vignettes : fixes (img/mo-th-*.webp) : mini-cartes de France dessinées dans le style de chaque carte (palette, paliers, isobares, flèches, hachures) par outils/vignettes_modeles.py
-      $('pars').innerHTML = Object.entries(PARS).map(([kk, P]) => P.absent ? `<button type="button" class="mo-abs" disabled title="${P.t} : pas calculée pour ${MNOM}" aria-label="${P.t} : pas calculée pour ${MNOM}"><i style="${TH.includes(kk) ? `background:url(img/mo-th-${kk}.webp) center/cover` : ''}"></i><strong>${P.t}<small>pas pour ${MNOM}</small></strong></button>` : `<button type="button" data-p="${kk}" aria-pressed="${kk === S.p && !root.__ensOn}"><i style="${TH.includes(kk) ? `background:url(img/mo-th-${kk}.webp) center/cover` : P.vig ? `background:${P.vig}` : P.champ ? `background:${grad(kk)}` : `background-image:url(${img(kk, Math.round(S.t))})`}"></i><strong>${P.t}</strong></button>`).join('') + `<p class="mo-ds">${(cielOn() && CIEL[S.p] || PARS[S.p]).s}</p>`;
+      $('pars').innerHTML = Object.entries(PARS).map(([kk, P]) => P.absent ? `<button type="button" class="mo-abs" disabled title="${P.t} : ${ZE ? 'vue France seulement' : 'pas calculée pour ' + MNOM}" aria-label="${P.t} : ${ZE ? 'vue France seulement' : 'pas calculée pour ' + MNOM}"><i style="${TH.includes(kk) ? `background:url(img/mo-th-${kk}.webp) center/cover` : ''}"></i><strong>${P.t}<small>${ZE ? 'France seulement' : 'pas pour ' + MNOM}</small></strong></button>` : `<button type="button" data-p="${kk}" aria-pressed="${kk === S.p && !root.__ensOn}"><i style="${TH.includes(kk) ? `background:url(img/mo-th-${kk}.webp) center/cover` : P.vig ? `background:${P.vig}` : P.champ ? `background:${grad(kk)}` : `background-image:url(${img(kk, Math.round(S.t))})`}"></i><strong>${P.t}</strong></button>`).join('') + `<p class="mo-ds">${(cielOn() && CIEL[S.p] || PARS[S.p]).s}</p>`;
       if (mob()) { const par = $('pars'), b = par.querySelector('[aria-pressed=true]'); if (b) { const pr = par.getBoundingClientRect(), br = b.getBoundingClientRect(), x = par.scrollLeft + br.left - pr.left - (pr.width - br.width) / 2;   // mobile : le ruban montre la carte choisie
         par.scrollTo({ left: Math.max(0, x), behavior: par.dataset.vu ? 'smooth' : 'auto' }); par.dataset.vu = 1; } }
+      const zl = (DISPO[MID] || {}).europe || [], zv = zl.includes(S.p); $('znw').style.display = zv ? '' : 'none';   // choix de la zone : seulement si ce modèle a la vue Europe pour cette carte
+      if (zv) $('zn').innerHTML = [['france', 'France'], ['europe', 'Europe-Atlantique']].map(([z, t]) => `<button type="button" data-z="${z}" aria-pressed="${(z === 'europe') === ZE}">${t}</button>`).join('');
       $('fil').checked = filOn(); $('fil').disabled = !!PARS[S.p].filets; $('flw').hidden = !(PARS[S.p].fleches && filOn()); $('fle').checked = fleOn(); $('lgb').setAttribute('aria-expanded', S.leg); $('lgb').textContent = S.leg ? 'Fermer' : 'Légende'; $('lg').hidden = !S.leg;
       root.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === S.v));
       $('chw').hidden = !PARS[S.p].ch; $('chf').innerHTML = [['Couleur seule', 0], ['Couleur + chiffres', 1]].map(([t, n]) => `<button type="button" data-chf="${n}" aria-pressed="${!!n === !!S.chf}">${t}</button>`).join('');
@@ -690,12 +697,13 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const fleOn = () => !!(PARS[S.p] && PARS[S.p].fleches && (S.fle || !filOn()));   // flèches : en option quand le vent est animé, sinon toujours
     const FIL = { pts: [], U: null, V: null, cle: '', id: 0, sale: false,
       majChamp() { if (!IX || !filOn()) return; const t = S.t, [a, b, u] = AB(t), k = Math.round(t * 12) / 12;
-        for (const c of ['u10', 'v10']) for (const h of [a, b]) chargeI(c, h); const Ua = ISO['u10' + a], Va = ISO['v10' + a], Ub = ISO['u10' + b] || Ua, Vb = ISO['v10' + b] || Va; if (!Ua || !Va) return; if (this.cle === k && this.U) return;
-        const n = Ua.length; if (!this.U || this.U.length !== n) { this.U = new Float32Array(n); this.V = new Float32Array(n); } for (let i = 0; i < n; i++) { this.U[i] = (Ua[i] * (1 - u) + Ub[i] * u) * .36; this.V[i] = (Va[i] * (1 - u) + Vb[i] * u) * .36; } this.cle = k; },   // km/h
+        const [cu, cv, fv] = PARS[S.p].fil || ['u10', 'v10', .36], kc = cu + k;   // courant-jet : vent à 300 hPa, filets ralentis (fv)
+        for (const c of [cu, cv]) for (const h of [a, b]) chargeI(c, h); const Ua = ISO[cu + a], Va = ISO[cv + a], Ub = ISO[cu + b] || Ua, Vb = ISO[cv + b] || Va; if (!Ua || !Va) return; if (this.cle === kc && this.U) return;
+        const n = Ua.length; if (!this.U || this.U.length !== n) { this.U = new Float32Array(n); this.V = new Float32Array(n); } for (let i = 0; i < n; i++) { this.U[i] = (Ua[i] * (1 - u) + Ub[i] * u) * fv; this.V[i] = (Va[i] * (1 - u) + Vb[i] * u) * fv; } this.cle = kc; },   // km/h (10 m)
       boucle() { this.id = requestAnimationFrame(() => this.boucle()); const c = $('filets'), m = $('map'), W = m.clientWidth, H = m.clientHeight, r = c.width / Math.max(1, W), g = c.getContext('2d');
         if (!filOn() || geste || calme || !this.U || !VB) { if (this.sale) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); this.sale = false; } if (filOn() && !this.U) this.majChamp(); return; }
-        this.sale = true; stats.fil = (stats.fil || 0) + 1; g.setTransform(r, 0, 0, r, 0, 0); const n = Math.round(W * H / (PARS[S.p].filD ? 650 : 560)); if (this.pts.length !== n) this.pts = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, n: Math.random() * 70 }));
-        g.globalCompositeOperation = 'destination-in'; g.fillStyle = 'rgba(0,0,0,.93)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; const deux = !!PARS[S.p].filD; g.lineWidth = deux ? 1 : 1.2; g.strokeStyle = PARS[S.p].fonce ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.78)'; g.beginPath(); const P1 = deux ? new Path2D() : g, P2 = deux ? new Path2D() : g;   // Rafales : filets en deux tons (gris-bleu foncé sur le fond clair du vent faible, blancs sur les couleurs vives)   // filets blancs et fins sur la palette vive du vent ; beginPath : sans lui, les traits de toutes les images précédentes étaient redessinés (amas sombres)
+        this.sale = true; stats.fil = (stats.fil || 0) + 1; g.setTransform(r, 0, 0, r, 0, 0); const n = Math.round(W * H / (PARS[S.p].filN ? PARS[S.p].filN * (ZE ? 1 : 3.2) : PARS[S.p].filD ? 650 : 560)); if (this.pts.length !== n) this.pts = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, n: Math.random() * 70 }));   // courant-jet : moins de filets en vue France (le jet y couvre toute la carte)
+        g.globalCompositeOperation = 'destination-in'; g.fillStyle = `rgba(0,0,0,${PARS[S.p].filN ? (ZE ? .91 : .87) : .93})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; const deux = !!PARS[S.p].filD; g.lineWidth = PARS[S.p].filN ? (ZE ? 1 : .9) : deux ? 1 : 1.2; g.strokeStyle = PARS[S.p].filN ? (ZE ? 'rgba(255,255,255,.42)' : 'rgba(255,255,255,.38)') : PARS[S.p].fonce ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.78)'; g.beginPath(); const P1 = deux ? new Path2D() : g, P2 = deux ? new Path2D() : g;   // Rafales : filets en deux tons (gris-bleu foncé sur le fond clair du vent faible, blancs sur les couleurs vives)   // filets blancs et fins sur la palette vive du vent ; beginPath : sans lui, les traits de toutes les images précédentes étaient redessinés (amas sombres)
         const { pas, nlat, nlon } = IX.iso, [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), Y1 = my(la1);
         for (const p of this.pts) { const lon = lo0 + (VB[0] + p.x * K) / sc, lat = Math.atan(Math.sinh((Y1 - (VB[1] + p.y * K) / sc) * Math.PI / 180)) * 180 / Math.PI, j = Math.max(0, Math.min(nlon - 1, Math.round((lon - lo0) / pas))), i = Math.max(0, Math.min(nlat - 1, Math.round((la1 - lat) / pas))), q = i * nlon + j;
           const uu = this.U[q], vv = this.V[q], w = Math.hypot(uu, vv), f = .35 / (w + 1) + .034, nx = p.x + uu * f, ny = p.y - vv * f, P = w < 28 ? P1 : P2; P.moveTo(p.x, p.y); P.lineTo(nx, ny); p.x = nx; p.y = ny;
@@ -716,9 +724,12 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const roue = e => { if (e.target.closest('.lec,.pn,button')) return; e.preventDefault(); const r0 = $('map').getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1; zoome(Math.exp(-Math.max(-.6, Math.min(.6, e.deltaY * k / (e.ctrlKey ? 100 : 250)))), e.clientX - r0.left, e.clientY - r0.top); };
     const clavier = e => { if (e.target.closest && e.target.closest('input:not([type=range]),textarea')) return; if (e.key === 'ArrowRight') { lecture(false); va(IX.echeances.find(h => h > S.t + 1e-6) ?? TMAX()); } if (e.key === 'ArrowLeft') { lecture(false); va([...IX.echeances].reverse().find(h => h < S.t - 1e-6) ?? IX.echeances[0]); } };
     const ro = new ResizeObserver(() => { if (IX) { rebuild(); frise(); } });
-    Promise.all([fetch(BASE + 'index.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('index ' + r.status); return r.json(); }), fetch('img/modeles-fond.json').then(r => r.json())]).then(([ix, fd]) => {
-      if (fini) return; IX = ix; FD = fd; VQ = '?v=' + IX.run.replace(/\D/g, ''); $('wait').hidden = true; if (!IX.cartes) IX.cartes = ['pmer', 'z500', 't850'];   // rendu d'avant la v4 (le temps que le workflow de main tourne)
-      DISPO[MID] = IX; const voulu = S.pv || S.p; S.pv = null;
+    const lis = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
+    lis(BASE + 'index.json').then(ix => S.zone === 'europe' && (ix.europe || []).includes(S.pv || S.p)   // vue Europe : son index et son fond ; à défaut, la France
+      ? Promise.all([lis(BASE + 'europe/index.json'), lis('img/modeles-fond-europe.json')]).then(([e, fd]) => { ZE = true; BASE += 'europe/'; e.fr = ix; return [e, fd]; }).catch(() => [ix, null]) : [ix, null])
+    .then(([ix, fd]) => fd ? [ix, fd] : lis('img/modeles-fond.json').then(f => [ix, f])).then(([ix, fd]) => {
+      if (fini) return; IX = ix; FD = fd; if (!ZE) chargeOmb(); const zg = ZE ? 'eu' : 'fr'; if (S.zg !== zg) { S.z = null; S.zg = zg; } VQ = '?v=' + IX.run.replace(/\D/g, ''); $('wait').hidden = true; if (!IX.cartes) IX.cartes = ['pmer', 'z500', 't850'];   // rendu d'avant la v4 (le temps que le workflow de main tourne)
+      DISPO[MID] = IX.fr || IX; const voulu = S.pv || S.p; S.pv = null;
       if (IX.pas && IX.pas.some(x => x > 1)) {   // pluie cumulée depuis l'échéance précédente (3 ou 6 h) : image en intensité moyenne, lecture en cumul
         const ph = () => PASH(PRE(S.t + PASM() / 2)), V0 = PARS.precip.v;
         PARS.precip = { ...PARS.precip, s: 'Précipitations depuis la carte précédente (3 ou 6 h), en intensité moyenne par heure, par type', v: x => V0(x).map((r, i) => i === 0 ? [`Précip. sur ${ph()} h`, r[1]] : r) }; }
@@ -736,6 +747,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       $('pars').onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; if (root.__ensFerme) root.__ensFerme(); S.p = b.dataset.p; S.pv = null; garde('carte', S.p); panneau(); precharge(S.t); rebuild(); };
       for (const [id] of MODS) if (DISPO[id] === undefined) fetch((window.DATA_BASE || '') + `d/modeles/${id}/index.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)
         .then(j => { DISPO[id] = j && j.echeances && j.echeances.length && j.cartes ? j : null; if (!fini) panneau(); });
+      $('zn').onclick = e => { const b = e.target.closest('button[data-z]'); if (!b || (b.dataset.z === 'europe') === ZE) return;
+        S.zone = b.dataset.z; garde('zone', S.zone); S.tv = Date.parse(IX.run) + S.t * 36e5; S.pv = S.pv || S.p; lecture(false); if (root.__remonte) root.__remonte(); };
       $('mods').onclick = e => { const b = e.target.closest('button[data-m]'); if (b && root.__ensOn && DISPO[b.dataset.m] && root.__ensFerme) { root.__ensFerme(); panneau(); } if (!b || b.dataset.m === MID || !DISPO[b.dataset.m]) return;
         S.tv = Date.parse(IX.run) + S.t * 36e5; S.pv = S.pv || S.p; S.mod = b.dataset.m; garde('modele', S.mod); lecture(false); if (root.__remonte) root.__remonte(); };
       $('vil').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.vil = +b.dataset.vil; garde('villes', S.vil); panneau(); rebuild(); };
@@ -769,6 +782,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       <div class="mo-pan">
         <h1 class="mo-h1">Cartes des modèles</h1>
         <div class="mo-mod"><span class="mo-lab">Modèle</span><div class="mo-seg" data-r="mods"></div></div>
+        <div class="mo-mod mo-zone" data-r="znw" style="display:none"><span class="mo-lab">Zone</span><div class="mo-seg mo-segs" data-r="zn" role="group" aria-label="Zone de la carte"></div></div>
         <div class="mo-parw"><span class="mo-lab">Carte</span><div class="mo-par" data-r="pars"></div></div>
         <div class="mo-parw mo-ensw" data-r="ensw" hidden><span class="mo-lab">Probabilités<span class="mo-ens-n"> · 31 versions</span></span><div class="mo-par" data-r="ens"></div></div>
         <div class="mo-opt"><div class="mo-vil"><span class="mo-lab">Villes</span><div class="mo-seg mo-segs" data-r="vil" role="group" aria-label="Villes affichées"></div></div>
