@@ -39,7 +39,7 @@
 .sb3-pl{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:500;background:rgba(10,20,40,.72);color:#fff;border:1px solid rgba(255,255,255,.22)}.sb3-pl i{display:block;width:9px;height:9px;border-radius:50%;background:#58C4A4}
 .sb3-sw{display:flex;gap:8px;flex-wrap:wrap}.sb3-sw button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 14px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.sb3-sw button[aria-pressed=true]{background:#fff;color:#13224A;border-color:#fff}.sb3-sw button:disabled{opacity:.6;cursor:default}.sb3-sw em{font-style:normal;font-weight:500;color:#C8D2E2;font-size:12.5px}.sb3-sw button[aria-pressed=true] em{color:#5B6680}
 .sb3-bas{position:absolute;left:0;right:0;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.sb3-bas::-webkit-scrollbar{display:none}.sb3-m .sb3-sw{flex-wrap:nowrap}.sb3-m .sb3-sw button{flex:none;height:36px;padding:0 12px;font-size:13.5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.sb3-ws{position:absolute;inset:0;overflow:hidden}.sb3-bord{position:absolute;pointer-events:none;box-shadow:0 0 0 400px #1A2A45;background:linear-gradient(90deg,#1A2A45 0,rgba(26,42,69,0) 50px,rgba(26,42,69,0) calc(100% - 70px),#1A2A45 100%)}.sb3-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none;pointer-events:none}.sb3-cq{transition:opacity .45s linear}
+.sb3-ws{position:absolute;inset:0;overflow:hidden}.sb3-bul{position:absolute;z-index:4;pointer-events:none;background:rgba(10,20,40,.88);color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.3;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.3)}.sb3-bul span{color:#F4D277;margin-left:4px}.sb3-bul[hidden]{display:none}.sb3-bord{position:absolute;pointer-events:none;box-shadow:0 0 0 400px #1A2A45;background:linear-gradient(90deg,#1A2A45 0,rgba(26,42,69,0) 50px,rgba(26,42,69,0) calc(100% - 70px),#1A2A45 100%)}.sb3-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none;pointer-events:none}.sb3-cq{transition:opacity .45s linear}
 .sb3-mk{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;pointer-events:none}.sb3-mk i{display:block;width:10px;height:10px;border-radius:50%;border:1.5px solid rgba(255,255,255,.9);box-shadow:0 0 0 3px rgba(8,16,33,.35)}.sb3-mk>span{position:absolute;white-space:nowrap;background:rgba(14,26,51,.84);color:#fff;border-radius:7px;padding:2px 7px;font:600 12px Geist,system-ui,sans-serif}.sb3-mk em{font-style:normal;font-weight:500;color:#C8D2E2}
 .sb3-mk.sb3-moi i{width:16px;height:16px;border:3px solid #fff;box-shadow:0 0 0 5px rgba(255,255,255,.22)}.sb3-mk.sb3-moi>span{font-size:13px;background:#fff;color:#13224A}.sb3-mk.sb3-moi em{color:#5B6680}
 .sb3-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.sb3-ge:active{cursor:grabbing}
@@ -245,21 +245,47 @@
     const y0 = Math.max(0, ...top.map(b => b.bottom - r.top)) + 10, x1 = Math.min(r.width, ...cote.map(b => b.left - r.left)) - 14, y1 = Math.min(r.height, ...bas.map(b => b.top - r.top), sui && sui.top < r.bottom ? sui.top - r.top : r.height) - 10;
     return [10, Math.round(y0), Math.round(x1), Math.round(y1)]; };
   // étendue du panache (poussières au-dessus de ~50 µg/m³ : alpha du calque) dans un calque décodé, en fractions de l'image [x0, y0, x1, y1], ou null
-  const panache = im => { try { const W = 150, H = Math.round(150 * im.naturalHeight / im.naturalWidth), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H);
+  const panache = im => { try { const W = 150, H = Math.round(150 * (im.naturalHeight || im.height) / (im.naturalWidth || im.width)), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H);
     const d = g.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 110) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     return x1 < 0 ? null : [x0 / W, y0 / H, (x1 + 1) / W, (y1 + 1) / H]; } catch (e) { return null; } };
+  // >>> kit fond vectoriel (copie identique dans pollens et sable) : terres et frontières Natural Earth 1:50 m (img/seismes-fond.json, déjà utilisé par Séismes,
+  // Vagues, Ciel, Aurores), dessinées par le navigateur à la densité de l'écran : côtes et frontières nettes à tous les zooms (plus de fond déjà colorié qui floute)
+  const FV = window.EMB_FV || (window.EMB_FV = (() => {
+    let P = null; const CH = new Map();
+    const dec = (a, u) => { const o = new Float32Array(a.length); let x = 0, y = 0; for (let i = 0; i + 1 < a.length; i += 2) { x += a[i]; y += a[i + 1]; o[i] = x * u; o[i + 1] = y * u; } return o; };
+    const charge = () => P || (P = fetch('img/seismes-fond.json').then(r => { if (!r.ok) throw new Error('fond ' + r.status); return r.json(); })
+      .then(F => { const u = F.unite || .01; return { T: (F.terre || []).map(a => dec(a, u)), B: (F.frontieres || []).map(a => dec(a, u)) }; }).catch(e => { P = null; throw e; }));
+    // contour déroulé au passage de 180° (Russie, Fidji…) puis ramené au plus près de la longitude cen ; null s'il ne touche pas la boîte bb (marge 3°)
+    const deroule = (o, cen, bb) => { const n = o.length >> 1, xs = new Float32Array(n); let ac = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (let i = 0; i < n; i++) { let lo = o[2 * i]; if (i) { const dl = lo - o[2 * i - 2]; if (dl > 180) ac -= 360; else if (dl < -180) ac += 360; } lo += ac; xs[i] = lo; if (lo < x0) x0 = lo; if (lo > x1) x1 = lo; const la = o[2 * i + 1]; if (la < y0) y0 = la; if (la > y1) y1 = la; }
+      const k = Math.round((cen - (x0 + x1) / 2) / 360) * 360; if (x1 + k < bb[0] - 3 || x0 + k > bb[2] + 3 || y1 < bb[1] - 3 || y0 > bb[3] + 3) return null; for (let i = 0; i < n; i++) xs[i] += k; return xs; };
+    // chemins dans le repère de base de la carte : proj(lo, la) → [x, y] (px de la carte au zoom 1) ; t : terres (fermées), f : frontières (ouvertes)
+    const chemins = (D, cle, proj, bb) => { let c = CH.get(cle); if (c) return c; const t = new Path2D(), f = new Path2D(), cen = (bb[0] + bb[2]) / 2;
+      const trace = (L, p, ferme) => { for (const o of L) { const xs = deroule(o, cen, bb); if (!xs) continue; for (let i = 0; i < xs.length; i++) { const q = proj(xs[i], o[2 * i + 1]); i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1]); } if (ferme) p.closePath(); } };
+      trace(D.T, t, true); trace(D.B, f, false); c = { t, f }; if (CH.size > 12) CH.clear(); CH.set(cle, c); return c; };
+    // peint mer, terres, côtes et frontières sur le canevas cv (taille css W × H) ; vue : un point p de la carte de base est en p × s + (x, y) ; st : couleurs (mer ou terre nulles : canevas transparent, traits seuls, à poser par-dessus une couche)
+    const peint = (cv, W, H, C, V, st) => { const r = Math.min(3, window.devicePixelRatio || 1), w = Math.max(1, Math.round(W * r)), h = Math.max(1, Math.round(H * r));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); if (st.mer) { g.fillStyle = st.mer; g.fillRect(0, 0, W, H); } else g.clearRect(0, 0, W, H);
+      if (!C) return g; g.setTransform(r * V.s, 0, 0, r * V.s, r * V.x, r * V.y); g.lineJoin = 'round';
+      if (st.terre) { g.fillStyle = st.terre; g.fill(C.t, 'evenodd'); }
+      if (st.front) { g.lineWidth = (st.wf || 1) / V.s; g.strokeStyle = st.front; g.stroke(C.f); }
+      if (st.cote) { g.lineWidth = (st.wc || 1) / V.s; g.strokeStyle = st.cote; g.stroke(C.t); }
+      g.setTransform(r, 0, 0, r, 0, 0); return g; };
+    return { charge, chemins, peint };
+  })());
+  // <<< kit fond vectoriel
   // calques de poussières fondus l'un dans l'autre à chaque image (≈ 60 i/s, comme le radar de l'accueil) sur un canevas à la taille du cadre (× devicePixelRatio, net au zoom) :
   // entre deux calques A et B, à la fraction f, A × (1 − f) + B × f exactement (composition « lighter » de couleurs prémultipliées sur un canevas vide) ; kr.current : position (fractionnaire)
   function Fondu({ ims, kr, vr, bw, bh, dr, alt }) {
     const c = useRef(null);
     // densité du canevas : celle des calques (champ lisse de 750 px de large) suffit, l'écran agrandit le canevas sans rien perdre ; par paliers (pas de réallocation à chaque image du zoom)
-    const draw = () => { const cv = c.current; if (!cv || !cv.parentNode) return; const V0 = vr.current || { s: 1 }, iw = (ims[0] && ims[0].naturalWidth) || 750, d0 = Math.min(2, window.devicePixelRatio || 1, 1.6 * iw / (bw * V0.s)), d = [.35, .5, .75, 1, 1.5, 2].find(x => x >= d0 - .01) || 2;
+    const draw = () => { const cv = c.current; if (!cv || !cv.parentNode) return; const V0 = vr.current || { s: 1 }, iw = (ims[0] && (ims[0].naturalWidth || ims[0].width)) || 750, d0 = Math.min(2, window.devicePixelRatio || 1, 1.6 * iw / (bw * V0.s)), d = [.35, .5, .75, 1, 1.5, 2].find(x => x >= d0 - .01) || 2;
       const w = cv.parentNode.clientWidth, h = cv.parentNode.clientHeight, W = Math.round(w * d), H = Math.round(h * d);
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
       const n = ims.length, k = cl(kr.current || 0, 0, Math.max(0, n - 1)), i = Math.floor(k), f = k - i, V = vr.current; if (!V) return;
       g.setTransform(d, 0, 0, d, 0, 0); g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'low';   // agrandissement : bilinéaire, comme l'écran
-      const put = (im, a) => { if (!im || !im.complete || !im.naturalWidth || a <= .001) return; g.globalAlpha = a; g.drawImage(im, V.x, V.y, bw * V.s, bh * V.s); };
+      const put = (im, a) => { if (!im || (im.complete === false) || !(im.naturalWidth || im.width) || a <= .001) return; g.globalAlpha = a; g.drawImage(im, V.x, V.y, bw * V.s, bh * V.s); };
       put(ims[i], 1 - f); if (i + 1 < n) put(ims[i + 1], f); cv.dataset.t = k.toFixed(3); };
     dr.current = draw;
     window.htmPreact.useLayoutEffect(draw);
@@ -267,24 +293,63 @@
     return html`<canvas ref=${c} class="sb3-fondu" role="img" aria-label=${alt} style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>`;
   }
 
+  // calques de poussières fabriqués ICI à partir des valeurs (grille.png, 1,5°, une colonne par pas de 3 h) au lieu des images toutes coloriées c_*.webp (≈ 1 Mo de moins à charger) :
+  // même recette que le calcul (outils/sable.py, calque) : logarithme, lissage léger (σ ≈ 0,7 case), interpolation bilinéaire, couleurs et opacité SABLE_S ;
+  // 4 pixels par case : le champ CAMS est lisse, le canevas de la carte l'agrandit sans marches à tous les zooms
+  const SABLE_S = [[10, '#F7E08F', 0], [25, '#F6D06A', .45], [50, '#F2AE45', .7], [100, '#EA8231', .82], [200, '#D9542A', .88], [400, '#B8322E', .92], [800, '#8A1E3C', .95]];
+  const LUT_S = (() => { const xs = SABLE_S.map(p => Math.log10(p[0])), cs = SABLE_S.map(p => [1, 3, 5].map(i => parseInt(p[1].slice(i, i + 2), 16))), out = new Uint8ClampedArray(1024 * 4);
+    for (let q = 0; q < 1024; q++) { const lv = q / 1023 * Math.log10(2000); let k = 0; while (k < xs.length - 2 && lv > xs[k + 1]) k++; const u = Math.max(0, Math.min(1, (lv - xs[k]) / (xs[k + 1] - xs[k])));
+      for (let c = 0; c < 3; c++) out[q * 4 + c] = Math.round(cs[k][c] + (cs[k + 1][c] - cs[k][c]) * u); out[q * 4 + 3] = Math.round(255 * (lv <= xs[0] ? 0 : SABLE_S[k][2] + (SABLE_S[k + 1][2] - SABLE_S[k][2]) * u)); }
+    return out; })();
+  const calquesGrille = (gr, px, bb) => { const NL = gr.n_lat, NO = gr.n_lon, NT = gr.n_t, F = 4, W = Math.round((bb[2] - bb[0]) / gr.pas * F), H = Math.round((bb[3] - bb[1]) / gr.pas * F), K = [.2, .6, .2];
+    return Array.from({ length: NT }, (_, k) => { const g0 = new Float32Array(NL * NO), g1 = new Float32Array(NL * NO), g = new Float32Array(NL * NO);
+      for (let i = 0; i < NL * NO; i++) { const r = px[(i * NT + k) * 4]; g0[i] = r === 255 ? 0 : Math.log1p(5 * (Math.pow(2, r / 32) - 1)); }
+      for (let i = 0; i < NL; i++) for (let j = 0; j < NO; j++) { let a = 0; for (let d = -1; d <= 1; d++) a += K[d + 1] * g0[i * NO + Math.max(0, Math.min(NO - 1, j + d))]; g1[i * NO + j] = a; }
+      for (let i = 0; i < NL; i++) for (let j = 0; j < NO; j++) { let a = 0; for (let d = -1; d <= 1; d++) a += K[d + 1] * g1[Math.max(0, Math.min(NL - 1, i + d)) * NO + j]; g[i * NO + j] = a; }
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d'), im = ctx.createImageData(W, H), d = im.data, L10 = Math.log10(2000);
+      for (let y = 0; y < H; y++) { const la = bb[3] - (y + .5) / H * (bb[3] - bb[1]), fi = Math.max(0, Math.min(NL - 1.0001, (la - gr.lat0) / gr.pas)), i0 = Math.floor(fi), a = fi - i0;
+        for (let x = 0; x < W; x++) { const lo = bb[0] + (x + .5) / W * (bb[2] - bb[0]), fj = Math.max(0, Math.min(NO - 1.0001, (lo - gr.lon0) / gr.pas)), j0 = Math.floor(fj), b = fj - j0;
+          const v = (1 - a) * ((1 - b) * g[i0 * NO + j0] + b * g[i0 * NO + j0 + 1]) + a * ((1 - b) * g[(i0 + 1) * NO + j0] + b * g[(i0 + 1) * NO + j0 + 1]);
+          const lv = Math.log10(Math.max(1, Math.min(2000, Math.expm1(v)))), q = Math.round(lv / L10 * 1023) * 4, o = (y * W + x) * 4;
+          d[o] = LUT_S[q]; d[o + 1] = LUT_S[q + 1]; d[o + 2] = LUT_S[q + 2]; d[o + 3] = LUT_S[q + 3]; } }
+      ctx.putImageData(im, 0, 0); return cv; }); };
+
+  // fond de carte vectoriel (mer, terres, frontières), redessiné à chaque rendu de la vue (déplacement, zoom) : remplace l'image fond.webp (3 000 px, floue au-delà de ×1,25)
+  // dessous : mer et terres ; dessus (traits=true, au-dessus des poussières) : frontières et côtes, nettes à tous les zooms et lisibles même sous un panache épais
+  const ST_SB = { mer: '#1E426F', terre: '#22324F' }, ST_TR = { front: 'rgba(214,226,244,.5)', cote: 'rgba(214,226,244,.6)', wf: .8, wc: 1 };
+  function FondVec({ D, V, bw, bh, bb, traits }) {
+    const c = useRef(null);
+    window.htmPreact.useLayoutEffect(() => { const cv = c.current; if (!cv || !cv.parentNode) return; const W = cv.parentNode.clientWidth, H = cv.parentNode.clientHeight;
+      const C = FV.chemins(D, `sb|${bw.toFixed(2)}|${bh.toFixed(2)}|${bb.join(',')}`, (lo, la) => [(lo - bb[0]) / (bb[2] - bb[0]) * bw, (bb[3] - la) / (bb[3] - bb[1]) * bh], bb);
+      FV.peint(cv, W, H, C, V, traits ? ST_TR : ST_SB); });
+    return html`<canvas ref=${c} aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>`; }
+  // poussières (µg/m³) au point (la, lo) et au pas k : moyenne pondérée des 4 points de grille voisins (grille.png), comme auPoint mais pour un seul pas
+  const auPas = (gr, px, la, lo, k) => { if (!gr || !px) return null; const fi = (la - gr.lat0) / gr.pas, fj = (lo - gr.lon0) / gr.pas; if (fi < 0 || fj < 0 || fi > gr.n_lat - 1 || fj > gr.n_lon - 1) return null;
+    const i0 = Math.min(gr.n_lat - 2, Math.floor(fi)), j0 = Math.min(gr.n_lon - 2, Math.floor(fj)), a = fi - i0, b = fj - j0; let sv = 0, wv = 0;
+    for (const [i, j, w] of [[i0, j0, (1 - a) * (1 - b)], [i0 + 1, j0, a * (1 - b)], [i0, j0 + 1, (1 - a) * b], [i0 + 1, j0 + 1, a * b]]) { const r = px[((i * gr.n_lon + j) * gr.n_t + k) * 4]; if (r !== 255) { sv += w * 5 * (Math.pow(2, r / 32) - 1); wv += w; } }
+    return wv > .05 ? sv / wv : null; };
+
   return function Sable() {
     const pnF = E.usePnx('sable', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [B, setB] = useState(null), [px, setPx] = useState(null), [P, setP] = useState(null), [gErr, setGErr] = useState(false);
     const [lib, setLib] = useState(null), [pan, setPan] = useState(null), refMap = useRef(null), geR = useRef(null), imsR = useRef([]), kRef = useRef(0), vRef = useRef(null), drRef = useRef(null);
     useEffect(() => { const L = libreDe(refMap.current); if (L && L[3] - L[1] > 80 && (!lib || L.some((x, i) => Math.abs(x - lib[i]) > 6))) setLib(L); });
     const [rep, setRep] = useState(repLu), [ia, setIa] = useState(null), [joue, setJoue] = useState(false), [pret, setPret] = useState(0), [cible, setCible] = useState(null), [reg, setReg] = useState(null), [pl, setPl] = useState(false), [q, setQ] = useState(''), [topH, setTopH] = useState(0), refTop = useRef(null);
-    const ville = E.ville ? E.ville() : null;
+    const ville = E.ville ? E.ville() : null, [FD, setFD] = useState(null), bulR = useRef(null);
+    useEffect(() => { FV.charge().then(setFD, e => { console.warn(e); setFD(false); }); }, []);
     useEffect(() => { css(); const t0 = document.title; document.title = 'Sable du Sahara · Embellie'; document.body.classList.add('ocean');
       E.charge('sable').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     const v = J && J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', url = f => E.img('sable', f) + v, Z = (J && J.zone) || null, CQ = Z ? (Z.calques || []) : [];
     // bilan (bas de page), grille et pluie (ville choisie) : chargés à part, jour.json reste léger pour l'accueil
     useEffect(() => { if (!J || !Z) return; fetch(url('bilan.json')).then(r => r.ok ? r.json() : null).then(setB).catch(() => setB(null));
-      if (ville && Z.grille) chargeGrille(url(Z.grille.fichier), Z.grille.n_t, Z.grille.n_lat * Z.grille.n_lon).then(setPx).catch(e => { console.warn(e); setGErr(true); });
+      if (Z.grille) chargeGrille(url(Z.grille.fichier), Z.grille.n_t, Z.grille.n_lat * Z.grille.n_lon).then(setPx).catch(e => { console.warn(e); setGErr(true); });
       if (ville && Z.pluie) fetch(url(Z.pluie.fichier)).then(r => r.ok ? r.json() : null).then(setP).catch(() => setP(null)); }, [J]);
     // calques de l'animation : tous chargés et décodés avant de pouvoir lancer l'animation (jamais saccadée)
-    useEffect(() => { if (!CQ.length) return; let n = 0, fin = false; const garde = [];
+    useEffect(() => { if (!CQ.length || !Z.grille || !px || Z.grille.n_t < CQ.length) return; try { const cvs = calquesGrille(Z.grille, px, Z.bbox || (J.carte || {}).bbox || [-25, 12, 45, 62]).slice(0, CQ.length);
+      imsR.current = cvs; setPan(panache(cvs[Z.k_maintenant || 0]) || false); setPret(cvs.length); } catch (e) { console.warn('calques', e); setPret(-1); } }, [px]);
+    useEffect(() => { if (!CQ.length || (Z.grille && !gErr)) return; let n = 0, fin = false; const garde = [];
       CQ.forEach((c, i) => { const im = new Image(); garde.push(im); im.src = url(c.fichier); (im.decode ? im.decode() : new Promise((a, b) => { im.onload = a; im.onerror = b; })).then(() => { if (fin) return; if (i === (Z.k_maintenant || 0)) setPan(panache(im) || false); setPret(++n); }, () => { if (!fin) setPret(-1); }); });
-      imsR.current = garde; return () => { fin = true; }; }, [J]);
+      imsR.current = garde; return () => { fin = true; }; }, [J, gErr]);
     const tous = pret === CQ.length && CQ.length > 1;
     // lecture : position continue avancée à chaque image (700 ms par pas de 3 h), calques fondus par Fondu ; l'heure affichée et les valeurs des repères suivent le pas entier ;
     // lancée seulement quand tous les calques sont décodés (sinon le bouton attend : la carte reste figée) ; à la fin, courte pause puis retour au début
@@ -327,7 +392,7 @@
     let bw = Hm * RT, bh = Hm; if (bw < Wv && mob) { bw = Wv; bh = Wv / RT; }
     const FX = lo => (lo - bb[0]) / (bb[2] - bb[0]), FY = la => (bb[3] - la) / (bb[3] - bb[1]);
     // zoom net : jusqu'à 1,25 pixel d'écran par pixel du fond (3 000 px) ; au-delà le fond serait agrandi et flou (les poussières, champ continu, sont redessinées lissées)
-    const sNet = cl(1.25 * tf[0] / bw, 1, 5);
+    const sNet = FD ? 12 : cl(1.25 * tf[0] / bw, 1, 5);   // fond vectoriel : net à tous les zooms (les poussières, champ CAMS lisse à 1,5°, restent douces)
     // cadrage de départ (sans ville choisie) : le panache de poussières du moment et la France entiers dans la place libre mesurée
     const FRB = [-5.2, 41.3, 9.6, 51.2];
     let fit = null; if (lib && pan !== null && !cible && !(ville && ok(ville.la) && ville.lo >= bb[0] && ville.lo <= bb[2] && ville.la >= bb[1] && ville.la <= bb[3])) {
@@ -366,8 +431,12 @@
         ...(rep ? pts.map(p0 => { const p = kk === k ? p0 : { ...p0, v: p0.fr ? valFr(p0.src, tt) : valRep(p0.src, tt) }; return { p, x: X(p.lo), y: Y(p.la), t: `${p.nom} ${ok(p.v) ? ent(p.v) : '—'}`, c: p.nom, v: p.v }; }).sort((a, b) => (b.v || 0) - (a.v || 0)) : [])].filter(l => dans(l.x, l.y));
       const pl2 = placeEti(L, Wv, Hm, interdit), cache = new Set(pl2.cache || []), g = `left:${V.x.toFixed(1)}px;top:${V.y.toFixed(1)}px;width:${W.toFixed(1)}px;height:${Hs.toFixed(1)}px`;
       vRef.current = V;
-      return html`<div class="sb3-ws"><img src=${fondSrc} alt="" draggable="false" style=${g}/>
-        ${CQ.length > 0 && html`<${Fondu} ims=${imsR.current} kr=${kRef} vr=${vRef} bw=${bw} bh=${bh} dr=${drRef} alt=${`Poussières du Sahara, ${tLab(tt)}`} n=${pret}/>`}<div class="sb3-bord" style=${g}></div>
+      const survol = e => { const b = bulR.current, gr = Z && Z.grille; if (!b) return; if (!gr || !px) { b.hidden = true; return; } const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, VV = vRef.current || V;
+        const lo = bb[0] + (x - VV.x) / (bw * VV.s) * (bb[2] - bb[0]), la = bb[3] - (y - VV.y) / (bh * VV.s) * (bb[3] - bb[1]), kq = joue && CQ.length ? cl(Math.floor(kRef.current + 1e-6), 0, CQ.length - 1) : k, val = auPas(gr, px, la, lo, kq);
+        if (!ok(val)) { b.hidden = true; return; } const nv = nivDe(val); b.innerHTML = `<b>${ent(val)}${NB}µg/m³</b> <span>${nv ? nv[1] : ''}</span>`; b.hidden = false;
+        b.style.left = Math.min(x + 14, r.width - 190) + 'px'; b.style.top = Math.max(8, y - 38) + 'px'; clearTimeout(b._t); if (e.pointerType !== 'mouse') b._t = setTimeout(() => { b.hidden = true; }, 2600); };
+      return html`<div class="sb3-ws" onPointerMove=${e => { if (e.pointerType === 'mouse') survol(e); }} onPointerLeave=${() => { if (bulR.current) bulR.current.hidden = true; }} onClick=${survol}>${FD ? html`<${FondVec} D=${FD} V=${V} bw=${bw} bh=${bh} bb=${bb}/>` : html`<img src=${fondSrc} alt="" draggable="false" style=${g}/>`}
+        ${CQ.length > 0 && html`<${Fondu} ims=${imsR.current} kr=${kRef} vr=${vRef} bw=${bw} bh=${bh} dr=${drRef} alt=${`Poussières du Sahara, ${tLab(tt)}`} n=${pret}/>`}${FD && html`<${FondVec} D=${FD} V=${V} bw=${bw} bh=${bh} bb=${bb} traits/>`}<div class="sb3-bord" style=${g}></div><div class="sb3-bul" ref=${bulR} hidden></div>
         ${L.filter(l => !cache.has(l)).map(l => { const p2 = pl2.get(l), [nom, det] = l.moi ? [ville.nom, ok(l.v) ? `${ent(l.v)}${NB}µg/m³` : ''] : [l.p.nom, ok(l.v) ? ent(l.v) : '—'];
           return html`<span class=${'sb3-mk' + (l.moi ? ' sb3-moi' : '')} key=${l.moi ? 'moi' : l.p.id} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}><i style=${`background:${coulCarte(l.v, LEG)}`}></i>${p2 && html`<span style=${POS(p2.c, p2.e)}>${nom}${!p2.court && det && html` <em>${det}</em>`}</span>`}</span>`; })}</div>`; };
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:${BAS + 12}px`;
