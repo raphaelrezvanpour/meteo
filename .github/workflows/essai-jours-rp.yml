@@ -1,0 +1,22 @@
+# essai temporaire (branche agent-jours-essai-rp seulement) : collecte complète en mode rapide (Isère), avec la pluie de chaque pas (rp) dans c/ ;
+# sortie sur la branche jetable agent-jours-essai-rp-donnees, sans archivage, cache à part (préfixe jr). Branche à supprimer après l'essai.
+name: Essai jours rp (jetable)
+on:
+  push:
+    branches: [agent-jours-essai-rp]
+    paths: ['.github/workflows/essai-jours-rp.yml']
+permissions:
+  contents: write
+concurrency:
+  group: essai-jours-rp
+  cancel-in-progress: true
+jobs:
+  collecte:
+    uses: ./.github/workflows/collecte-parallele.yml
+    secrets: inherit
+    with:
+      code: agent-jours-essai-rp
+      sortie: agent-jours-essai-rp-donnees
+      archiver: false
+      cache: jr
+      zone: '38'
