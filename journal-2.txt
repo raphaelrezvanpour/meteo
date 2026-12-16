@@ -1,0 +1,22 @@
+points : 54
+run 2026-12-11 12 UTC
+  Single Runs indisponible : 400 {"error":true,"reason":"The requested model run is not available. Model: ncep_gfs013, run: 2026-12-11T12:00Z"}
+  modèles déterministes : repli sur Previous Runs (décalage fixe, pas exactement ce run)
+  GEFS 2026-12-11 12 UTC : 100% des valeurs ; TMAX/TMIN oui ; relief oui
+  486 cas point x échéance, 39 s
+run 2026-12-04 12 UTC
+  GEFS 2026-12-04 12 UTC : 100% des valeurs ; TMAX/TMIN oui ; relief oui
+  variantes « nouveau » : 54 points, médiane GEFS pour 9 échéances, 1 s
+  486 cas point x échéance, 28 s
+run 2026-11-27 12 UTC
+  GEFS 2026-11-27 12 UTC : 100% des valeurs ; TMAX/TMIN oui ; relief oui
+  variantes « nouveau » : 54 points, médiane GEFS pour 9 échéances, 1 s
+  486 cas point x échéance, 30 s
+run 2026-11-20 12 UTC
+  GEFS 2026-11-20 12 UTC : 100% des valeurs ; TMAX/TMIN oui ; relief oui
+  variantes « nouveau » : 54 points, médiane GEFS pour 9 échéances, 1 s
+  486 cas point x échéance, 28 s
+run 2026-11-13 12 UTC
+  GEFS 2026-11-13 12 UTC : 100% des valeurs ; TMAX/TMIN oui ; relief oui
+  variantes « nouveau » : 54 points, médiane GEFS pour 9 échéances, 1 s
+  486 cas point x échéance, 28 s

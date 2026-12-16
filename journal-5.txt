@@ -1,0 +1,21 @@
+points : 54
+run 2026-12-08 12 UTC
+  GEFS 2026-12-08 12 UTC : 100% des valeurs ; TMAX/TMIN oui ; relief oui
+  variantes « nouveau » : 54 points, médiane GEFS pour 9 échéances, 2 s
+  486 cas point x échéance, 30 s
+run 2026-12-01 12 UTC
+  GEFS 2026-12-01 12 UTC : 100% des valeurs ; TMAX/TMIN oui ; relief oui
+  variantes « nouveau » : 54 points, médiane GEFS pour 9 échéances, 2 s
+  486 cas point x échéance, 26 s
+run 2026-11-24 12 UTC
+  GEFS 2026-11-24 12 UTC : 100% des valeurs ; TMAX/TMIN oui ; relief oui
+  variantes « nouveau » : 54 points, médiane GEFS pour 9 échéances, 2 s
+  486 cas point x échéance, 26 s
+run 2026-11-17 12 UTC
+  GEFS 2026-11-17 12 UTC : 100% des valeurs ; TMAX/TMIN oui ; relief oui
+  variantes « nouveau » : 54 points, médiane GEFS pour 9 échéances, 2 s
+  486 cas point x échéance, 26 s
+run 2026-11-10 12 UTC
+  GEFS 2026-11-10 12 UTC : 100% des valeurs ; TMAX/TMIN oui ; relief oui
+  variantes « nouveau » : 54 points, médiane GEFS pour 9 échéances, 2 s
+  486 cas point x échéance, 27 s
