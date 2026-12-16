@@ -69,6 +69,92 @@
   const proj = B => { const yN = myR(B[3]), yS = myR(B[1]); return (la, lo) => [(lo - B[0]) / (B[2] - B[0]), (yN - myR(la)) / (yN - yS)]; };
   const ratioB = B => (myR(B[3]) - myR(B[1])) * 180 / Math.PI / (B[2] - B[0]);   // hauteur / largeur
 
+  // ---- relief net au zoom (16/12, Raph : « on devrait pouvoir plus zoomer, à condition que le fond ne devienne pas pixelisé et flou »)
+  // Au-delà du zoom ×2, le fond n'est plus l'image unique de 2 800 px (≈ 340 m par pixel, floue dès ×3) : le navigateur charge, pour la seule zone visible,
+  // les tuiles d'altitude Terrain Tiles (format Terrarium, AWS Open Data, licence ouverte ; attribution « Mapzen / Terrain Tiles » dans les crédits)
+  // au niveau qui correspond au zoom, calcule l'ombrage (même lumière et mêmes couleurs que le calcul, outils/neige_monde.py) et pose dessus l'épaisseur
+  // de neige fine (FR_ep_fin.webp, valeurs sans perte, ≈ 340 m) lissée entre ses points. L'image unique reste dessous : fond immédiat, puis net.
+  const TT = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+  const EP_ST = [[1, '#2B5C8A'], [5, '#3C86B8'], [10, '#5BB0D6'], [25, '#8FD3E6'], [50, '#CFEFF5'], [100, '#FFFFFF'], [200, '#FFE59A'], [400, '#FFB35C']];   // = EP_STOPS du calcul
+  const hx = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  const EPL = EP_ST.map(s => Math.log(s[0])), EPC = EP_ST.map(s => hx(s[1])), TERRE = hx('#3A475F'), MER = hx('#0F2342'), HACH = hx('#8E9AB0');
+  const coulFin = (cm, o) => { const x = Math.log(Math.min(400, Math.max(1, cm))); let i = 0; while (i < EPL.length - 2 && x > EPL[i + 1]) i++;
+    const t = Math.max(0, Math.min(1, (x - EPL[i]) / (EPL[i + 1] - EPL[i]))), a = EPC[i], b = EPC[i + 1]; o[0] = a[0] + (b[0] - a[0]) * t; o[1] = a[1] + (b[1] - a[1]) * t; o[2] = a[2] + (b[2] - a[2]) * t; };
+  const FIN = { tu: new Map(), co: new Map(), att: 0, file: [] };   // tuiles d'altitude décodées, tuiles coloriées (par version des données), file de chargement
+  const altTuile = (z, x, y, pret) => { const k = z + '/' + x + '/' + y; let e = FIN.tu.get(k);
+    if (e) { if (e.a) return e.a; if (pret) e.cb.push(pret); return null; }
+    e = { a: null, cb: pret ? [pret] : [] }; FIN.tu.set(k, e);
+    if (FIN.tu.size > 400) { for (const [kk, v] of FIN.tu) { if (v.a && FIN.tu.size > 300) FIN.tu.delete(kk); } }
+    const go = () => { FIN.att++; const im = new Image(); im.crossOrigin = 'anonymous';
+      const fin = ok => { FIN.att--; const n = FIN.file.shift(); if (n) n(); if (!ok) { FIN.tu.delete(k); return; }
+        try { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+          const D = g.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536); for (let i = 0; i < 65536; i++) a[i] = D[i * 4] * 256 + D[i * 4 + 1] + D[i * 4 + 2] / 256 - 32768;
+          e.a = a; e.cb.forEach(f => f()); e.cb = []; } catch (x) { FIN.tu.delete(k); } };
+      im.onload = () => fin(true); im.onerror = () => fin(false); im.src = TT(z, x, y); };
+    if (FIN.att < 6) go(); else FIN.file.push(Object.assign(go, { k })); return null; };
+  // vue quittée : les tuiles pas encore demandées qui ne servent plus sortent de la file (pas de données téléchargées pour rien)
+  const garde = K => { FIN.file = FIN.file.filter(g => { if (K.has(g.k)) return true; FIN.tu.delete(g.k); return false; }); };
+  // tuile coloriée : ombrage (lumière du nord-ouest, 42° de hauteur, pente exagérée comme le calcul mais moins au fort zoom, où le relief fin est déjà marqué)
+  // puis terre / neige / mer ; la neige vient de la grille fine, interpolée entre ses points (bords doux, jamais de marches)
+  const couleurTuile = (z, x, y, G, ver) => { const k = ver + '|' + z + '/' + x + '/' + y, c0 = FIN.co.get(k); if (c0) return c0;
+    const a = altTuile(z, x, y); if (!a) return null;
+    if (FIN.co.size > 260) { let n = 0; for (const kk of FIN.co.keys()) { FIN.co.delete(kk); if (++n > 80) break; } }
+    const N = 256 * 2 ** z, c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), I = g.createImageData(256, 256), O = I.data, col = [0, 0, 0];
+    const laC = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + .5) * 256 / N))) * 180 / Math.PI, mpp = 40075016.7 * Math.cos(laC * Math.PI / 180) / N;
+    const kE = 2.2 * Math.pow(Math.min(1, mpp / 340), .2), az = 315 * Math.PI / 180, al = 42 * Math.PI / 180, sA = Math.sin(al), cA = Math.cos(al);
+    const B = G.B, yN = myR(B[3]), yS = myR(B[1]), rM = Math.round(170 / mpp);
+    let Hm = null; if (rM >= 1) { const S = new Float64Array(257 * 257); for (let j = 0; j < 256; j++) { let rs = 0; for (let i = 0; i < 256; i++) { rs += Math.max(0, a[j * 256 + i]); S[(j + 1) * 257 + i + 1] = S[j * 257 + i + 1] + rs; } }
+      Hm = new Float32Array(65536); for (let j = 0; j < 256; j++) { const y0 = Math.max(0, j - rM), y1 = Math.min(256, j + rM + 1); for (let i = 0; i < 256; i++) { const x0 = Math.max(0, i - rM), x1 = Math.min(256, i + rM + 1);
+        Hm[j * 256 + i] = (S[y1 * 257 + x1] - S[y0 * 257 + x1] - S[y1 * 257 + x0] + S[y0 * 257 + x0]) / ((y1 - y0) * (x1 - x0)); } } }
+    for (let j = 0; j < 256; j++) {
+      const ym = Math.PI * (1 - 2 * (y * 256 + j + .5) / N), gy0 = (yN - ym) / (yN - yS) * G.h - .5;   // ligne de la grille fine (Mercator, comme les tuiles)
+      for (let i = 0; i < 256; i++) {
+        const q = j * 256 + i, h = a[q], o = q * 4;
+        if (h <= .5) { O[o] = MER[0]; O[o + 1] = MER[1]; O[o + 2] = MER[2]; O[o + 3] = 255; continue; }
+        const hl = a[j * 256 + Math.max(0, i - 1)], hr = a[j * 256 + Math.min(255, i + 1)], hu = a[Math.max(0, j - 1) * 256 + i], hd = a[Math.min(255, j + 1) * 256 + i];
+        const gx = (Math.max(hr, 0) - Math.max(hl, 0)) / ((i > 0 && i < 255 ? 2 : 1) * mpp), gy = (Math.max(hd, 0) - Math.max(hu, 0)) / ((j > 0 && j < 255 ? 2 : 1) * mpp);
+        const sl = Math.atan(kE * Math.hypot(gx, gy)), as = Math.atan2(-gx, gy), sh = Math.max(0, Math.min(2, (sA * Math.cos(sl) + cA * Math.sin(sl) * Math.cos(az - as)) / sA));
+        const f = Math.max(.3, Math.min(1.25, .42 + .62 * sh));
+        // épaisseur : bilinéaire dans la grille fine (codage cm = (v / 12)², 255 sans donnée, 0 mer)
+        const lo = (x * 256 + i + .5) / N * 360 - 180, gx0 = (lo - B[0]) / (B[2] - B[0]) * G.w - .5;
+        let r = TERRE[0], gg = TERRE[1], b = TERRE[2];
+        if (gx0 >= 0 && gy0 >= 0 && gx0 < G.w - 1 && gy0 < G.h - 1) {
+          const ix = gx0 | 0, iy = gy0 | 0, fx = gx0 - ix, fy = gy0 - iy, p0 = iy * G.w + ix, A = G.a;
+          const v00 = A[p0], v10 = A[p0 + 1], v01 = A[p0 + G.w], v11 = A[p0 + G.w + 1];
+          if (v00 === 255 && v10 === 255 && v01 === 255 && v11 === 255) { if (((x * 256 + i + y * 256 + j) / 6 | 0) % 3 === 0) { r = r * .55 + HACH[0] * .45; gg = gg * .55 + HACH[1] * .45; b = b * .55 + HACH[2] * .45; } }
+          else { const vv = t => t === 255 ? 0 : t, v = (vv(v00) * (1 - fx) + vv(v10) * fx) * (1 - fy) + (vv(v01) * (1 - fx) + vv(v11) * fx) * fy;
+            // la grille (≈ 340 m) ne voit pas les crêtes ni les fonds de vallée : on fait suivre la neige au relief fin, plus épaisse au-dessus de l'altitude
+            // moyenne du voisinage (≈ 340 m, moyenne glissante de la tuile), moins en dessous (≈ +25 % par 100 m, comme les profils des bulletins)
+            let cm = (v / 12) * (v / 12); if (cm > 0 && Hm) cm *= Math.max(0, Math.min(2.4, 1 + (h - Hm[q]) / 400));
+            if (cm >= .6) { coulFin(cm, col); const t = Math.min(1, (cm - .6) / .8); r += (col[0] - r) * t; gg += (col[1] - gg) * t; b += (col[2] - b) * t; } }
+        }
+        O[o] = Math.min(255, r * f); O[o + 1] = Math.min(255, gg * f); O[o + 2] = Math.min(255, b * f); O[o + 3] = 255;
+      }
+    }
+    g.putImageData(I, 0, 0); FIN.co.set(k, c); return c; };
+  // calque net : une toile qui couvre exactement la partie visible de la carte (en coordonnées de la carte, sous la même transformation que l'image),
+  // redessinée à chaque fin de geste ou palier de zoom ; pendant un glisser, elle suit la carte et l'image floue reste dessous ailleurs
+  function ReliefFin({ V, l0, t0, Sw, Sh, B, Wv, Hm, G, ver }) {
+    const cv = useRef(null), [n, setN] = useState(0), dpr = Math.min(1.5, devicePixelRatio || 1);
+    const bx0 = Math.max(l0, -V.x / V.s), by0 = Math.max(t0, -V.y / V.s), bx1 = Math.min(l0 + Sw, (Wv - V.x) / V.s), by1 = Math.min(t0 + Sh, (Hm - V.y) / V.s);
+    const W = Math.max(1, Math.round((bx1 - bx0) * V.s * dpr)), H = Math.max(1, Math.round((by1 - by0) * V.s * dpr));
+    useEffect(() => { const c = cv.current; if (!c || bx1 <= bx0 || by1 <= by0) return; let vivant = true; c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      // niveau des tuiles : un pixel de tuile pour 1 à 1,7 pixel d'écran (lissé, invisible sur un relief ombré ; 4 fois moins de tuiles qu'un niveau de plus) ;
+      // 14 au plus (≈ 7 m) : en Europe, les tuiles reprennent des altitudes de 25 à 30 m, plus fin n'apporte rien
+      const ppd = V.s * Sw / (B[2] - B[0]) * dpr, z = Math.max(6, Math.min(14, Math.ceil(Math.log2(ppd * 360 / 256) - .75))), N = 256 * 2 ** z, yN = myR(B[3]), yS = myR(B[1]);
+      const lon = bx => B[0] + (bx - l0) / Sw * (B[2] - B[0]), merc = by => yN - (by - t0) / Sh * (yN - yS);
+      const tx = lo => (lo + 180) / 360 * N, ty = ym => (1 - ym / Math.PI) / 2 * N;
+      const X0 = tx(lon(bx0)), X1 = tx(lon(bx1)), Y0 = ty(merc(by0)), Y1 = ty(merc(by1)), sx = W / (X1 - X0), sy = H / (Y1 - Y0);
+      const dessine = (x, y) => { const t = couleurTuile(z, x, y, G, ver); if (!t || !vivant) return !!t; g.drawImage(t, (x * 256 - X0) * sx, (y * 256 - Y0) * sy, 256 * sx + .5, 256 * sy + .5); return true; };
+      const K = new Set(); for (let y = Math.floor(Y0 / 256); y <= Math.floor((Y1 - 1e-6) / 256); y++) for (let x = Math.floor(X0 / 256); x <= Math.floor((X1 - 1e-6) / 256); x++) K.add(z + '/' + x + '/' + y);
+      garde(K);
+      for (let y = Math.floor(Y0 / 256); y <= Math.floor((Y1 - 1e-6) / 256); y++) for (let x = Math.floor(X0 / 256); x <= Math.floor((X1 - 1e-6) / 256); x++)
+        if (!dessine(x, y)) altTuile(z, x, y, () => { if (vivant) dessine(x, y); });
+      return () => { vivant = false; }; }, [V.s, V.x, V.y, W, H, ver, n]);
+    if (bx1 <= bx0 || by1 <= by0) return null;
+    return html`<canvas ref=${cv} class="mt-fin" aria-hidden="true" style=${`left:${bx0.toFixed(2)}px;top:${by0.toFixed(2)}px;width:${(bx1 - bx0).toFixed(2)}px;height:${(by1 - by0).toFixed(2)}px`}></canvas>`;
+  }
+
   const CSS = `.mts{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0B1A33;color:#fff}
 .mt-map{position:relative;overflow:hidden;background:#0F2342}
 .mt-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
@@ -95,7 +181,7 @@
 .mt-lb.mt-sl{background:#13224A!important;color:#fff!important;box-shadow:0 0 0 2px #FFD45A}
 .mt-lm{position:absolute;white-space:nowrap;pointer-events:none;line-height:14px;padding:0 2px;font:600 10.5px Geist,system-ui,sans-serif;color:#E6ECF5;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 6px rgba(9,23,48,.95)}
 .mt-vi{position:absolute;transform:translate(-50%,-50%);width:5px;height:5px;background:#fff;border:1px solid #0B1A33;pointer-events:none}.mt-vl{position:absolute;white-space:nowrap;pointer-events:none;font:italic 500 11px/15px Geist,system-ui,sans-serif;color:#E9EEF6;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 5px rgba(9,23,48,.95);padding:0 2px}
-.mt-cam{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}.mt-cam img,.mt-cam svg{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
+.mt-cam{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}.mt-cam canvas.mt-fin{position:absolute;pointer-events:none}.mt-cam img,.mt-cam svg{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
 .mt-rpw{position:absolute;inset:0;pointer-events:none}.mt-rp{position:absolute;inset:0;pointer-events:none;animation:mtf .18s ease-out}@keyframes mtf{from{opacity:0}to{opacity:1}}.mt-rp>*{position:absolute;left:0;top:0}
 .mt-d5{box-sizing:border-box;border-radius:50%;border:1.5px solid #0B1A33;box-shadow:0 0 0 1px rgba(255,255,255,.75)}.mt-d5.mt-v{background:rgba(200,210,226,.6);border:1px solid rgba(11,26,51,.8);box-shadow:none}.mt-d5.mt-pp5{width:6px;height:6px;border-width:1px}.mt-d5.mt-sel{border:3px solid #fff;box-shadow:0 0 0 4px rgba(255,212,90,.85)}
 .mt-p5{box-sizing:border-box;height:15px;border-radius:4px;border:1px solid rgba(11,26,51,.55);font:700 10.5px/13px Geist,system-ui,sans-serif;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 1px 2px rgba(0,0,0,.4)}.mt-p5.mt-sl{box-shadow:0 0 0 2px #FFD45A}
@@ -168,7 +254,9 @@
   try { localStorage.removeItem(REP); } catch (e) { /* navigation privée */ }
   const PINCE = 'emb-cy-pince';         // même clé que Cyclones : déjà zoomé une fois, l'aide « Pincez pour zoomer » ne revient plus
   const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
-  function Geste({ v0, v1, borne, mob, rendu, outils, extra, onTap, onSurvol }) {
+  function Geste({ v0, v1, borne: borneP, mob, rendu, outils, extra, onTap, onSurvol }) {
+    // bornes du zoom lues à chaque geste (la molette est branchée une fois : elle doit voir le zoom maximum relevé quand le relief net arrive)
+    const bR = useRef(borneP); bR.current = borneP; const borne = n => bR.current(n);
     const [v, setV] = useState(() => borne(v1 || v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false, pal: PAL(v.s), k0: v.s, x0: v.x, y0: v.y }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
     // fluidité : pendant un glisser ou un pincement, la vue est écrite directement dans trois variables CSS (--k zoom, --tx, --ty décalage) que lisent
     // l'image et tous les repères ; pas de nouveau rendu Preact à chaque image. Rendu seulement à la fin du geste ou au passage d'un palier de zoom (PAL).
@@ -206,8 +294,10 @@
       pose(vr.current, true); };
     useEffect(() => { const x = el.current; if (!x) return; let tAide = 0;
       const f = e => { const r = x.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1; if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) survol(null);
-        if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomA(Math.pow(1.45, -cl(e.deltaY * k / 100, -.6, .6)), e.clientX - r.left, e.clientY - r.top); return; }
-        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); const a = vr.current; pose({ ...a, x: a.x - e.deltaX * k }); return; }
+        // fin d'un mouvement de molette (0,18 s sans nouvel élan) : vue posée « nette », comme à la fin d'un geste (le relief net se redessine pour la zone visible)
+        const fin = () => { clearTimeout(G.current.wq); G.current.wq = setTimeout(() => pose(vr.current, true), 180); };
+        if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomA(Math.pow(1.45, -cl(e.deltaY * k / 100, -.6, .6)), e.clientX - r.left, e.clientY - r.top); fin(); return; }
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); const a = vr.current; pose({ ...a, x: a.x - e.deltaX * k }); fin(); return; }
         if (!mob) { setAide(true); clearTimeout(tAide); tAide = setTimeout(() => setAide(false), 1800); } };
       x.addEventListener('wheel', f, { passive: false }); return () => { x.removeEventListener('wheel', f); clearTimeout(tAide); cancelAnimationFrame(G.current.raf); }; }, [mob]);
     const vc = vr.current; Object.assign(G.current, { k0: vc.s, x0: vc.x, y0: vc.y });
@@ -222,7 +312,8 @@
   }
 
   // paliers de zoom : le placement des repères est calculé une fois par palier (en coordonnées de carte), puis seulement déplacé ; changer de palier = nouveau placement (fondu court)
-  const PALS = [1, 1.4, 2, 2.8, 4, 5.6, 8], PAL = s => PALS.reduce((a, p) => s >= p - 1e-3 ? p : a, 1);
+  const PALS = [1, 1.4, 2, 2.8, 4, 5.6, 8, 11.3, 16, 22.6, 32, 45, 64],   // au-delà de ×8 : zoom du relief net (tuiles d'altitude), jusqu'à un domaine skiable
+    PAL = s => PALS.reduce((a, p) => s >= p - 1e-3 ? p : a, 1);
   // étiquettes sans chevauchement : obstacles {b: [x0, y0, x1, y1]} d'abord, puis étiquettes {x, y (milieu), t, t2 (texte court de repli), f, ancre, p, alt}, de la plus prioritaire à la moins ;
   // celles qui ne tiennent pas (même raccourcies) ne sont pas posées : le point reste
   const place = (L, W, H) => { const pris = L.filter(l => l.b).map(l => l.b), out = [];
@@ -265,7 +356,7 @@
       [boite, setBoite] = useState(null), [, setPolice] = useState(0);
     const [rep, setRep] = useState(true);
     const basculeRep = () => setRep(x => !x);
-    const [couche, setCouche] = useState('neige'), [sel, setSel] = useState(null), [vue, setVue] = useState(1), [zOk, setZOk] = useState(false), [filtre, setFiltre] = useState('ouvertes'), [q, setQ] = useState(''), [tout, setTout] = useState(false);
+    const [couche, setCouche] = useState('neige'), [sel, setSel] = useState(null), [vue, setVue] = useState(1), [zOk, setZOk] = useState(false), [finG, setFinG] = useState(null), [filtre, setFiltre] = useState('ouvertes'), [q, setQ] = useState(''), [tout, setTout] = useState(false);
     const [jn, setJn] = useState(1), [lec, setLec] = useState(false), [nfZ, setNfZ] = useState(0), nfC = useRef(new Map()), nfP = useRef(1), nfVu = useRef(new Set()), nfAuto = useRef(false), [sv, setSv] = useState(null), valC = useRef(new Map()), [, setValZ] = useState(0);   // neige fraîche et soleil : jour choisi (1 = demain), lecture, images chargées, couches déjà ouvertes, défilement automatique
     const [SK, setSK] = useState(undefined), [NJ, setNJ] = useState(undefined), [MO, setMO] = useState(undefined), [CT, setCT] = useState(null), [mg, setMg] = useState(undefined), [bra, setBra] = useState(undefined);
     useEffect(() => { css(); const t0 = document.title; document.title = 'Montagne et ski · Embellie'; document.body.classList.add('ocean'); scrollTo(0, 0);
@@ -321,6 +412,11 @@
         im.onload = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
           const D = x.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = D[i * 4]; e.d = { w: c.width, h: c.height, a }; setValZ(z => z + 1); } catch (x) { /* image illisible : pas de bulle */ } };
         im.src = url(f); } return e.d; };
+    // épaisseur fine (FR_ep_fin.webp) pour le relief net au zoom : chargée après l'image agrandie, une fois
+    useEffect(() => { const f = CF && CF.fin && CF.fin.ep; if (!f) return; let fini = false; const t = setTimeout(() => { const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => { if (fini) return; try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+        const D = x.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = D[i * 4]; setFinG({ w: c.width, h: c.height, a, B: CF.box }); } catch (x) { /* pas de relief net : l'image reste */ } };
+      im.src = url(f); }, 1200); return () => { fini = true; clearTimeout(t); }; }, [CF && CF.fin && CF.fin.ep]);
     useEffect(() => { if (!CF || !CF.carte_zoom) return; let fini = false; const im = new Image(); im.onload = () => { if (!fini) setZOk(true); }; const t = setTimeout(() => { im.src = url(CF.carte_zoom); }, 1500); return () => { fini = true; clearTimeout(t); }; }, [!!CF]);
 
     const charge = SK === undefined || NJ === undefined;
@@ -363,7 +459,8 @@
     const ctr = (la, lo) => P(la, lo);
     // mobile : la carte remplit la hauteur et déborde en largeur ; centrée au départ sur les Alpes
     const [fxA] = ctr(45.3, 6.4), l0 = mob ? cl(Wv / 2 - fxA * Sw, Math.min(0, Wv - Sw), 0) : Math.max(zv[0] + 8, (zv[2] - zv[0] - Sw) / 2 + 30), t0 = zv[1] + (mob ? 2 : 6);
-    const borne = n => { const s = cl(n.s, 1, 9), w = Sw * s, h = Sh * s;
+    const sMax = finG && !SER ? 64 : 9,   // Neige à venir et Soleil restent des images : zoom ×9 au plus
+      borne = n => { const s = cl(n.s, 1, sMax), w = Sw * s, h = Sh * s;
       const ax = zv[2] - (l0 * s + w) + 0, bx = zv[0] - l0 * s, ay = zv[3] - (t0 * s + h), by = zv[1] - t0 * s;
       // la carte peut glisser jusqu'à mettre chacun de ses bords contre le bord de la zone visible (rien d'important ne reste caché sous la fiche ou le titre)
       return { s, x: cl(n.x, Math.min(ax, bx, 0) - (mob ? 0 : 0), Math.max(ax, bx, 0)), y: cl(n.y, Math.min(ay, by, 0), Math.max(ay, by, 0)) }; };
@@ -492,7 +589,7 @@
         html`<img key=${couche + '-' + jC} class="mt-nfi" src=${nfI(jC)} alt=${soOn ? `Carte des massifs français : heures de soleil prévues le ${SER.jours[jC - 1].jour}` : `Carte des massifs français : neige fraîche prévue d’ici ${SER.jours[jC - 1].jour}`} draggable="false" style=${pos}/>`] : null;
       // contours des pays (img/contours.json : Mercator long. -12,6 à 9,9, haut à 51,5° N, 10 000 × 6 250) recalés sur la boîte de la carte
       const ct = CT && (rep || !CF) ? html`<svg class="mt-ct" aria-hidden="true" style=${`left:${l0.toFixed(1)}px;top:${t0.toFixed(1)}px;width:${Sw.toFixed(1)}px;height:${Sh.toFixed(1)}px`} viewBox=${vb.map(v => v.toFixed(1)).join(' ')} preserveAspectRatio="none"><path d=${CT.pays} fill="none" stroke="rgba(230,238,250,.55)" stroke-width="1.1" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>` : null;
-      return html`<div class="mt-ws"><div class="mt-cam" style=${`transform:translate(${V.x}px,${V.y}px) scale(${V.s})`}>${src && html`<img src=${src} alt=${alt} draggable="false" style=${pos}/>`}${nfImg}${ct}</div>
+      return html`<div class="mt-ws"><div class="mt-cam" style=${`transform:translate(${V.x}px,${V.y}px) scale(${V.s})`}>${src && html`<img src=${src} alt=${alt} draggable="false" style=${pos}/>`}${nfImg}${!SER && finG && P >= 2 ? html`<${ReliefFin} V=${V} l0=${l0} t0=${t0} Sw=${Sw} Sh=${Sh} B=${B} Wv=${Wv} Hm=${Hm} G=${finG} ver=${vq}/>` : null}${ct}</div>
         <div class="mt-rpw" style=${masque}><div class="mt-rp" key=${'p' + P + '|' + couche + '|' + rep}>${R.out.map(e => {
           const z = e.z;
           if (e.k === 'pill') { const v = vJ(z);
