@@ -141,16 +141,21 @@
     useEffect(() => { const c = cv.current; if (!c || bx1 <= bx0 || by1 <= by0) return; let vivant = true; c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
       // niveau des tuiles : un pixel de tuile pour 1 à 1,7 pixel d'écran (lissé, invisible sur un relief ombré ; 4 fois moins de tuiles qu'un niveau de plus) ;
       // 14 au plus (≈ 7 m) : en Europe, les tuiles reprennent des altitudes de 25 à 30 m, plus fin n'apporte rien
-      const ppd = V.s * Sw / (B[2] - B[0]) * dpr, z = Math.max(6, Math.min(14, Math.ceil(Math.log2(ppd * 360 / 256) - .75))), N = 256 * 2 ** z, yN = myR(B[3]), yS = myR(B[1]);
+      const ppd = V.s * Sw / (B[2] - B[0]), z = Math.max(6, Math.min(14, Math.ceil(Math.log2(ppd * 360 / 256) - .75)))   /* niveau choisi en pixels CSS, sans la densité de l'écran : sur un téléphone, 2 à 4 fois moins de tuiles pour un relief ombré à peine plus doux */, N = 256 * 2 ** z, yN = myR(B[3]), yS = myR(B[1]);
+      if (z < 9) return () => { vivant = false; };   // niveaux 8 et moins : un pixel de tuile (≥ 430 m) est plus grossier que l'image unique (≈ 340 m), qui suffit
       const lon = bx => B[0] + (bx - l0) / Sw * (B[2] - B[0]), merc = by => yN - (by - t0) / Sh * (yN - yS);
       const tx = lo => (lo + 180) / 360 * N, ty = ym => (1 - ym / Math.PI) / 2 * N;
       const X0 = tx(lon(bx0)), X1 = tx(lon(bx1)), Y0 = ty(merc(by0)), Y1 = ty(merc(by1)), sx = W / (X1 - X0), sy = H / (Y1 - Y0);
+      const dispo = (x, y) => { const k = z + '/' + x + '/' + y, e = FIN.tu.get(k); return FIN.co.has(ver + '|' + k) || !!(e && e.a); };   // déjà décodée : on la dessine sans rien télécharger
       const dessine = (x, y) => { const t = couleurTuile(z, x, y, G, ver); if (!t || !vivant) return !!t; g.drawImage(t, (x * 256 - X0) * sx, (y * 256 - Y0) * sy, 256 * sx + .5, 256 * sy + .5); return true; };
       const K = new Set(); for (let y = Math.floor(Y0 / 256); y <= Math.floor((Y1 - 1e-6) / 256); y++) for (let x = Math.floor(X0 / 256); x <= Math.floor((X1 - 1e-6) / 256); x++) K.add(z + '/' + x + '/' + y);
-      garde(K);
+      const manq = [];
       for (let y = Math.floor(Y0 / 256); y <= Math.floor((Y1 - 1e-6) / 256); y++) for (let x = Math.floor(X0 / 256); x <= Math.floor((X1 - 1e-6) / 256); x++)
-        if (!dessine(x, y)) altTuile(z, x, y, () => { if (vivant) dessine(x, y); });
-      return () => { vivant = false; }; }, [V.s, V.x, V.y, W, H, ver, n]);
+        if (!(dispo(x, y) && dessine(x, y))) manq.push([x, y]);
+      // les tuiles manquantes ne sont demandées qu'une fois le zoom ou le déplacement posé (0,35 s) : pendant un pincement, les niveaux traversés
+      // ne se téléchargent plus ; la file garde seulement la vue en cours (garde)
+      const tq = setTimeout(() => { if (!vivant) return; garde(K); for (const [x, y] of manq) if (!dessine(x, y)) altTuile(z, x, y, () => { if (vivant) dessine(x, y); }); }, manq.length ? 350 : 0);
+      return () => { vivant = false; clearTimeout(tq); }; }, [V.s, V.x, V.y, W, H, ver, n]);
     if (bx1 <= bx0 || by1 <= by0) return null;
     return html`<canvas ref=${cv} class="mt-fin" aria-hidden="true" style=${`left:${bx0.toFixed(2)}px;top:${by0.toFixed(2)}px;width:${(bx1 - bx0).toFixed(2)}px;height:${(by1 - by0).toFixed(2)}px`}></canvas>`;
   }
@@ -312,7 +317,7 @@
   }
 
   // paliers de zoom : le placement des repères est calculé une fois par palier (en coordonnées de carte), puis seulement déplacé ; changer de palier = nouveau placement (fondu court)
-  const PALS = [1, 1.4, 2, 2.8, 4, 5.6, 8, 11.3, 16, 22.6, 32, 45, 64],   // au-delà de ×8 : zoom du relief net (tuiles d'altitude), jusqu'à un domaine skiable
+  const PALS = [1, 1.4, 2, 2.8, 4, 5.6, 8, 11.3, 16, 22.6, 32],   // au-delà de ×8 : zoom du relief net (tuiles d'altitude), jusqu'à ×32 (un massif ou un domaine ; ×64 chargeait deux fois plus, choix de Raph)
     PAL = s => PALS.reduce((a, p) => s >= p - 1e-3 ? p : a, 1);
   // étiquettes sans chevauchement : obstacles {b: [x0, y0, x1, y1]} d'abord, puis étiquettes {x, y (milieu), t, t2 (texte court de repli), f, ancre, p, alt}, de la plus prioritaire à la moins ;
   // celles qui ne tiennent pas (même raccourcies) ne sont pas posées : le point reste
@@ -459,7 +464,7 @@
     const ctr = (la, lo) => P(la, lo);
     // mobile : la carte remplit la hauteur et déborde en largeur ; centrée au départ sur les Alpes
     const [fxA] = ctr(45.3, 6.4), l0 = mob ? cl(Wv / 2 - fxA * Sw, Math.min(0, Wv - Sw), 0) : Math.max(zv[0] + 8, (zv[2] - zv[0] - Sw) / 2 + 30), t0 = zv[1] + (mob ? 2 : 6);
-    const sMax = finG && !SER ? 64 : 9,   // Neige à venir et Soleil restent des images : zoom ×9 au plus
+    const sMax = finG && !SER ? 32 : 9,   // Neige à venir et Soleil restent des images : zoom ×9 au plus
       borne = n => { const s = cl(n.s, 1, sMax), w = Sw * s, h = Sh * s;
       const ax = zv[2] - (l0 * s + w) + 0, bx = zv[0] - l0 * s, ay = zv[3] - (t0 * s + h), by = zv[1] - t0 * s;
       // la carte peut glisser jusqu'à mettre chacun de ses bords contre le bord de la zone visible (rien d'important ne reste caché sous la fiche ou le titre)
