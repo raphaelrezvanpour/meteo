@@ -52,7 +52,8 @@ SURF = {('prmsl', 'meanSea'): 'pmer', ('2t', 'heightAboveGround'): 't2', ('10u',
         ('max_i10fg', 'heightAboveGround'): 'raf', ('10fg', 'heightAboveGround'): 'raf', ('i10fg', 'heightAboveGround'): 'raf',
         ('tp', 'surface'): 'tp', ('tsnowp', 'surface'): 'sn', ('tgrp', 'surface'): 'gr', ('sf', 'surface'): 'sn',
         ('lcc', 'surface'): 'cl', ('mcc', 'surface'): 'cm', ('hcc', 'surface'): 'ch', ('lcc', 'unknown'): 'cl', ('mcc', 'unknown'): 'cm', ('hcc', 'unknown'): 'ch',
-        ('CAPE_INS', 'unknown'): 'cape', ('cape', 'surface'): 'cape', ('CAPE_INS', 'surface'): 'cape'}
+        ('CAPE_INS', 'unknown'): 'cape', ('cape', 'surface'): 'cape', ('CAPE_INS', 'surface'): 'cape',
+        ('sde', 'surface'): 'sd', ('sd', 'surface'): 'sdeq'}   # neige au sol, si publiée
 CUMULS = ('tp', 'sn', 'gr')
 NIV = [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400]
 _VU = set()
@@ -109,6 +110,8 @@ def champs(run, echs):
                 if (n, h) in D: F[n] = D[(n, h)][0]
             for n in CUMULS:
                 if vu.get(n) or (h == 0 and n == 'tp'): F[n] = cum[n] if isinstance(cum[n], np.ndarray) else np.zeros((_G['g']['nj'], _G['g']['ni']), 'f4')
+            if ('sd', h) in D: F['sd'] = np.clip(np.nan_to_num(D[('sd', h)][0]), 0, 60)
+            elif ('sdeq', h) in D: F['sd'] = np.clip(np.nan_to_num(D[('sdeq', h)][0]) / 300, 0, 60)
             if rafmax is not None and h > 0: F['raf'] = rafmax
             rafmax = None
             P = [p for p in NIV if all((c, p, h) in D for c in 'tz')]

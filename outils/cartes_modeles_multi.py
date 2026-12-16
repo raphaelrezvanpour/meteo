@@ -14,6 +14,7 @@ Interface d'un extracteur (outils/cartes_modeles_src_<mod>.py) :
     F['_grille'] = dict(la0, lo0, dla, dlo, nj, ni, jpos)   (lo0 entre -180 et 180, pas > 0, jpos = 1 si la latitude croît vers le bas)
     pmer Pa ; t2 K ; u, v m/s (10 m) ; raf m/s (rafale max depuis l'échéance précédente) ; tp, sn, gr mm cumulés depuis le run ;
     cl, cm, ch % (0-100 ou 0-1) ; cape J/kg ; niv = dict(p=[hPa...], t=(k,nj,ni) K, z=(k,nj,ni) m²/s², r=(k,nj,ni) % facultatif) ;
+    sd m : épaisseur de neige au sol (facultatif).
     iso0, lpn m (facultatifs, fournis par le modèle : prioritaires, NaN complétés par le calcul sur les niveaux).
   Seul pmer est obligatoire : une carte dont le champ manque est omise (l'index la liste dans « cartes » seulement si elle existe)."""
 import os, sys, json, time, importlib.util, numpy as np
@@ -49,6 +50,7 @@ def ecrit(OUT, h, F, avant):
     if 'pmer' in F: d['pmer'] = i2(F['pmer'], 1, 100000)                      # Pa - 100000 (0 = hors domaine)
     for n in ('z500', 'iso0', 'lpn'):
         if n in F: d[n] = i2(F[n])                                            # m
+    if 'sd' in F: d['sd'] = i2(np.clip(np.nan_to_num(F['sd']), 0, 60), 100)   # neige au sol (facultatif) : m → cm
     if 't850' in F: d['t850'] = i2(F['t850'], 100)                            # centièmes de °C
     if 't2' in F: d['t2'] = i2(F['t2'] - 273.15, 100)                         # centièmes de °C
     if 'raf' in F: d['raf'] = F['raf'].astype('f2')                           # m/s
@@ -82,7 +84,7 @@ def synthetique(INFO):
             yield h, {'_grille': G, 'pmer': (101300 + 900 * np.sin(LA / 4 + ph) * np.cos(LO / 6)).astype('f4'), 't2': T0.astype('f4'),
                       'u': (6 * np.cos(LA / 3 + ph)).astype('f4'), 'v': (4 * np.sin(LO / 4)).astype('f4'), 'raf': (12 + 6 * np.cos(LA / 3)).astype('f4'),
                       'tp': (np.clip(np.sin(LO / 3 + LA / 4), 0, None) * h).astype('f4'), 'sn': (np.clip(np.sin(LO / 3 + LA / 4), 0, None) * h * (LA > 50)).astype('f4'),
-                      'cl': (50 + 50 * np.sin(LA / 2 + ph)).astype('f4'), 'cm': (40 + 40 * np.cos(LO / 3)).astype('f4'), 'ch': np.full(LA.shape, 20, 'f4'), 'cape': np.clip(300 * np.sin(LO / 2), 0, None).astype('f4'),
+                      'cl': (50 + 50 * np.sin(LA / 2 + ph)).astype('f4'), 'cm': (40 + 40 * np.cos(LO / 3)).astype('f4'), 'ch': np.full(LA.shape, 20, 'f4'), 'cape': np.clip(300 * np.sin(LO / 2), 0, None).astype('f4'), 'sd': np.clip((LA - 42) / 10 + .4 * np.sin(LO), 0, 2).astype('f4'),
                       'niv': dict(p=P, t=np.stack([T0 - .0065 * 9.80665 * 0 - 6.5 * k for k in range(len(P))]).astype('f4'),
                                   z=np.stack([(110 + 1500 * k) * 9.80665 * np.ones_like(LA) for k in range(len(P))]).astype('f4'), r=np.full((len(P),) + LA.shape, 70, 'f4'))}
     return run_dispo, echeances, champs

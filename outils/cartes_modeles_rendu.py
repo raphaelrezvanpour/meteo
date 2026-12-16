@@ -1,5 +1,6 @@
 """Cartes des modèles : à partir des champs AROME extraits (cartes_modeles_extrait.py), fabrique pour chaque échéance
 - un fond raster webp par carte (cumul de précipitations, pluie et neige de l'heure, température 2 m, rafales, nuages, limite pluie-neige,
+  neige au sol (si le modèle la donne : champ sd), neige fraîche des 24 dernières heures,
   CAPE, pression, isotherme 0 °C, géopotentiel 500 hPa, température 850 hPa) ;
 - les champs lissés des isolignes (iso_<champ>_hXX.bin, 0,2°) : pression, géopotentiel 500, T 850, T 2 m, limite pluie-neige, isotherme 0 °C ;
   le navigateur les interpole entre deux heures et retrace les lignes à chaque image ;
@@ -66,6 +67,14 @@ ISO0 = lambda x: LPN((np.floor(np.clip(x, 0, 4399) / 200) + .5) * 200)
 ALT = rampe([(0, '#E8EEF8'), (300, '#B9C8F0'), (600, '#8EA6E8'), (1000, '#6E86D8'), (1500, '#5E9AC8'), (2000, '#6CB89A'), (2500, '#B8C860'), (3000, '#E2B04A'), (3500, '#E07A3A'), (4000, '#C04A4A')])
 CAPE = rampe([(50, '#2D5A8C'), (200, '#3FC0A0'), (500, '#E2D15C'), (1000, '#F29A43'), (2000, '#E04A3A'), (3000, '#B0207A')])
 Z5 = rampe([(500, '#2A1660'), (516, '#3A2E9C'), (528, '#2F5FC4'), (540, '#2E92D2'), (550, '#36BCC0'), (558, '#76CE96'), (566, '#E2D15C'), (574, '#F29A43'), (582, '#DE5A3C'), (594, '#9C2338')])
+# neige au sol et neige fraîche (cm) : paliers fins aux faibles épaisseurs (1 à 5 cm visibles en plaine), puis plus larges ; la même palette que site/pages/modeles.js
+NSB = [.5, 1, 2, 3, 5, 10, 20, 50, 100, 200]
+NSC = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in ('#3F86C0', '#5FB4EA', '#8FD6FA', '#C4ECFF', '#FFFFFF', '#E3D6FF', '#C2A8FF', '#9C78F2', '#7A4BD8', '#5A2CAE')], 'f4')
+def neige_sol(x):
+    """cm → image : une couleur par palier, transparent sous 0,5 cm, un peu transparent sous 1 cm (le relief ombré de la page reste visible), rien en mer."""
+    i = np.clip(np.searchsorted(NSB, x, side='right') - 1, 0, len(NSB) - 1); a = np.where(x < .5, 0, np.where(x < 1, .6, .92)) * np.clip(TERRE * 2 - .4, 0, 1)
+    return sur(FOND, NSC[i], a)
+CMH = {}   # neige fraîche en cm depuis le run, par échéance (pour les 24 h glissantes)
 CMM = lambda t: np.interp(t, [-15, -8, -3, 0, 1], [1.5, 1.25, 1, .75, .6])   # cm de neige par mm d'eau selon la température (table d'app.js)
 def webp(a, nom, q=74): Image.fromarray(np.clip(a, 0, 255).round().astype('u1')).save(f'{OUT}/{nom}.webp', quality=q, method=6)
 def aplat(rgb): return rgb * (0.90 + 0.10 * TERRE[..., None])   # mer un peu plus sombre sous les aplats
@@ -210,6 +219,18 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
     if 'iso0' in d:
         I0 = f32('iso0'); webp(aplat(ISO0(gaussian_filter(ech(comble(I0, H2)), 1))), f'iso0_h{h:02d}'); CARTES.add('iso0')
         iso('iso0', h, I0, H2); valeurs('iso0', h, [(I0, H2, 1)])
+    # neige au sol (champ facultatif sd des modèles, cm) et neige fraîche des 24 dernières heures (cm, depuis le run avant +24 h : la neige en eau
+    # convertie par la table cm/mm selon la température, comme le cumul)
+    fr = None
+    if 'ctp' in d:
+        CMH[h] = cm; av = [k for k in CMH if k <= h - 24]; fr = np.clip(cm - (CMH[max(av)] if av else 0), 0, None)
+        webp(neige_sol(gaussian_filter(ech(fr), .6)), f'neigefr_h{h:02d}'); CARTES.add('neigefr')
+    if 'sd' in d:
+        sdc = np.clip(np.nan_to_num(f32('sd')), 0, None); webp(neige_sol(gaussian_filter(ech(sdc), .6)), f'neigesol_h{h:02d}'); CARTES.add('neigesol')
+        valeurs('neigesol', h, [(sdc, H2, 10), (fr if fr is not None and fr.shape == sdc.shape else np.zeros_like(sdc), H2, 10)])
+    elif 'neigesol' in CARTES: J['manque'].append('neigesol'); webp(FOND, f'neigesol_h{h:02d}')
+    if fr is not None:
+        valeurs('neigefr', h, [(fr, H1, 10), (np.clip(np.nan_to_num(f32('sd')), 0, None) if 'sd' in d and d['sd'].shape == fr.shape else np.zeros_like(fr), H1, 10)])
     # instabilité (CAPE)
     if 'cape' in d:
         c = np.nan_to_num(f32('cape')); ce = ech(c); webp(sur(FOND, CAPE(np.clip(ce, 50, 3000)), np.clip((ce - 50) / 250, 0, 1) * .9), f'orages_h{h:02d}'); CARTES.add('orages')

@@ -69,7 +69,7 @@ def morceaux(u, voulu):
 has = lambda *m: (lambda l: all(x in l for x in m))
 SURF = {'pmer': has(':PRMSL:mean sea level:'), 't2': has(':TMP:2 m above ground:'), 'u': has(':UGRD:10 m above ground:'), 'v': has(':VGRD:10 m above ground:'),
         'raf': has(':GUST:surface:'), 'cl': has(':LCDC:low cloud layer:'), 'cm': has(':MCDC:middle cloud layer:'), 'ch': has(':HCDC:high cloud layer:'),
-        'cape': has(':CAPE:surface:'), 'csnow': has(':CSNOW:surface:', 'hour ave'), 'cicep': has(':CICEP:surface:', 'hour ave'),
+        'cape': has(':CAPE:surface:'), 'sd': has(':SNOD:surface:'), 'csnow': has(':CSNOW:surface:', 'hour ave'), 'cicep': has(':CICEP:surface:', 'hour ave'),
         'csnow_i': has(':CSNOW:surface:', 'hour fcst'), 'cicep_i': has(':CICEP:surface:', 'hour fcst')}   # types catégoriels : moyenne de l'intervalle, à défaut instantanés
 NIVS = {**{f't{n}': has(f':TMP:{n} mb:') for n in NIV}, **{f'r{n}': has(f':RH:{n} mb:') for n in NIV}, **{f'z{n}': has(f':HGT:{n} mb:') for n in NIV}}
 CUMUL = {}   # cumul de pluie depuis le début du run, par échéance (mm)
@@ -95,7 +95,7 @@ def champs(run, echs):
         if 'pmer' not in S: raise RuntimeError(f'GFS +{ech} h : pression au niveau de la mer absente')
         N = {k: v[0] for k, v in morceaux(url(run, ech, '0p50'), NIVS).items()}
         F = {'_grille': dict(GRILLE)}
-        F.update({k: S[k].astype('f4') for k in ('pmer', 't2', 'u', 'v', 'raf', 'cl', 'cm', 'ch', 'cape') if k in S})
+        F.update({k: S[k].astype('f4') for k in ('pmer', 't2', 'u', 'v', 'raf', 'cl', 'cm', 'ch', 'cape', 'sd') if k in S})
         ps = [n for n in NIV if f't{n}' in N and f'z{n}' in N]
         if 850 in ps and 500 in ps:
             nv = dict(p=ps, t=np.stack([N[f't{n}'] for n in ps]).astype('f4'), z=(np.stack([N[f'z{n}'] for n in ps]) * 9.80665).astype('f4'))   # HGT de GFS en m géopotentiels → m²/s²

@@ -83,7 +83,8 @@ def _reg(v):
     return r.reshape(NJ, NI)
 
 SIMPLES = {'pmer': 'PMSL', 't2': 'T_2M', 'u': 'U_10M', 'v': 'V_10M', 'tp': 'TOT_PREC', 'snowg': 'SNOW_GSP', 'snowc': 'SNOW_CON', 'gr': 'GRAU_GSP',
-           'cl': 'CLCL', 'cm': 'CLCM', 'ch': 'CLCH', 'cape': 'CAPE_ML', 'iso0': 'HZEROCL', 'lpn': 'SNOWLMT'}
+           'cl': 'CLCL', 'cm': 'CLCM', 'ch': 'CLCH', 'cape': 'CAPE_ML', 'iso0': 'HZEROCL', 'lpn': 'SNOWLMT',
+           'sd': 'H_SNOW'}   # sd : épaisseur de neige au sol (m)
 NIVX = {'t': 'T', 'z': 'FI', 'r': 'RELHUM'}
 def _heures_raf(prec, h):
     """Heures de sortie d'ICON-EU dans ]prec, h] (horaires jusqu'à 78 h, puis toutes les 3 h)."""
@@ -114,6 +115,7 @@ def champs(run, echs):
             # iso 0 et limite des chutes de neige d'ICON (m au-dessus de la mer) : NaN là où le modèle n'en donne pas
             for n in ('iso0', 'lpn'):
                 if V.get(n) is not None: F[n] = np.where((V[n] > -100) & (V[n] < 9000), np.maximum(V[n], 0), np.nan).astype('f4')
+            if V.get('sd') is not None: F['sd'] = np.where((V['sd'] >= 0) & (V['sd'] < 60), V['sd'], 0).astype('f4')   # neige au sol (m)
             if all(V.get(('t', n)) is not None and V.get(('z', n)) is not None for n in NIV):
                 niv = dict(p=list(NIV), t=np.stack([V['t', n] for n in NIV]).astype('f4'), z=np.stack([V['z', n] for n in NIV]).astype('f4'))
                 if all(V.get(('r', n)) is not None for n in NIV): niv['r'] = np.stack([V['r', n] for n in NIV]).astype('f4')
