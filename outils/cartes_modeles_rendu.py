@@ -220,7 +220,7 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
     else: J['manque'].append('orages'); webp(FOND, f'orages_h{h:02d}')
     # altitude : géopotentiel 500 hPa, température 850 hPa
     if 'z500' in d:
-        Z = f32('z500') / 10; webp(aplat(Z5(gaussian_filter(ech(comble(Z, H2)), 1.5))), f'z500_h{h:02d}'); iso('z500', h, Z * 10, H2)   # en m : la page trace tous les 40 m (4 dam) et affiche les dam; CARTES.add('z500')
+        Z = f32('z500') / 10; webp(aplat(Z5(gaussian_filter(ech(comble(Z, H2)), 1.5))), f'z500_h{h:02d}'); iso('z500', h, Z * 10, H2); CARTES.add('z500')   # isohypses en m : la page trace tous les 40 m (4 dam) et affiche les dam
         valeurs('z500', h, [(Z * 10, H2, 1), (P - 1000, H2, 10)])
     if 't850' in d:
         T = f32('t850') / 100; webp(aplat(T8(gaussian_filter(ech(comble(T, H2)), 1.5))), f't850_h{h:02d}'); iso('t850', h, T, H2); CARTES.add('t850')
