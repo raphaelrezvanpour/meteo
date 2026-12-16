@@ -604,13 +604,32 @@ def valeurs(z, k, fichier):
     B = np.where(vide | (d < 0), 255, np.clip(np.round((d % 360) / 2), 0, 179)).astype(np.uint8)
     Image.fromarray(np.dstack([R, V, B]), 'RGB').save(os.path.join(SORTIE, fichier), 'WEBP', lossless=True, quality=100, method=6)
     return {'f': fichier, 'pas': PAS_V, 'lon0': lo0, 'lat0': la1, 'nx': nx, 'ny': ny}
+# champ des hauteurs pour la carte graphique de la page (carte nette à tous les zooms) : grille native de 0,25° sur la zone (nœuds du modèle, ligne par ligne
+# du nord au sud ; terres comblées par la mer la plus proche, la page peint les terres vectorielles par-dessus) ; code 0-250 → 0 à 12,5 m (pas de 5 cm), sans perte.
+# h_<zone>.webp : maintenant (rouge) ; hs_<zone>.webp : toutes les images de l'animation, 3 par case (rouge, vert, bleu), cases rangées en cols × rows.
+PAS_C = .25
+def champ_codes(z, k):
+    lo0, la0, lo1, la1 = ZONES[z]['bbox']; nx = int(round((lo1 - lo0) / PAS_C)) + 1; ny = int(round((la1 - la0) / PAS_C)) + 1
+    LA, LO = np.meshgrid(la1 - PAS_C * np.arange(ny), lo0 + PAS_C * np.arange(nx), indexing='ij')
+    h = echant(hc(k), LA, LO)
+    return np.where(np.isfinite(h), np.clip(np.round(np.nan_to_num(h) / .05), 0, 250), 255).astype(np.uint8)
+def champ(z, cs):
+    ny, nx = cs[0].shape; n = len(cs); nt = (n + 2) // 3; cols = int(math.ceil(math.sqrt(nt * ny / nx))); cols = max(1, min(nt, cols)); rows = (nt + cols - 1) // cols
+    A = np.zeros((rows * ny, cols * nx, 3), np.uint8)
+    for i, c in enumerate(cs): t = i // 3; A[(t // cols) * ny:(t // cols + 1) * ny, (t % cols) * nx:(t % cols + 1) * nx, i % 3] = c
+    Image.fromarray(A, 'RGB').save(os.path.join(SORTIE, f'hs_{z}.webp'), 'WEBP', lossless=True, quality=100, method=6)
+    Image.fromarray(np.dstack([cs[0]] * 3), 'RGB').save(os.path.join(SORTIE, f'h_{z}.webp'), 'WEBP', lossless=True, quality=100, method=6)
+    lo0, la0, lo1, la1 = ZONES[z]['bbox']
+    return {'pas': PAS_C, 'lon0': lo0, 'lat0': la1, 'nx': nx, 'ny': ny, 'min': 0, 'max': 12.5, 'f0': f'h_{z}.webp', 'atlas': f'hs_{z}.webp', 'cols': cols, 'rows': rows, 'n': n}
 CARTES = {}
 try:
     for f in glob.glob(os.path.join(SORTIE, '*.webp')) + glob.glob(os.path.join(SORTIE, 'fleches_*.json')): os.remove(f)   # la branche ne garde que le run du jour
     for z, Z in ZONES.items():
         W = Z['larg']; taille = carte(z, K0, W, f'{z}.webp'); carte(z, K0, W * 2, f'{z}_hd.webp', q=72)
-        ks = FUT[::Z['pas_anim']]; anim = []
+        ks = FUT[::Z['pas_anim']]; anim = []; cs = []
         for k in ks:
+            try: cs.append(champ_codes(z, k))
+            except Exception as e: log('champ', z, k, ':', e)
             f = f'{z}_{(TT[k] - RUN).total_seconds() / 3600:03.0f}.webp'; carte(z, k, Z['larg_anim'], f, q=62); a_ = {'f': f, 't': iso(TT[k])}
             try: a_['v'] = valeurs(z, k, 'v_' + f)['f']
             except Exception as e: log('valeurs', z, f, ':', e)
@@ -618,6 +637,9 @@ try:
         json.dump(fleches(z, ks), open(os.path.join(SORTIE, f'fleches_{z}.json'), 'w'), separators=(',', ':'))
         CARTES[z] = {'nom': Z['nom'], 'img': f'{z}.webp', 'hd': f'{z}_hd.webp', 'bbox': Z['bbox'], 'taille': list(taille), 'taille_hd': [taille[0] * 2, taille[1] * 2],
                      'anim': anim, 'fleches': f'fleches_{z}.json'}
+        try:
+            if cs and len(cs) == len(anim): CARTES[z]['champ'] = champ(z, cs)
+        except Exception as e: log('champ', z, ':', e)
         try: CARTES[z]['val'] = valeurs(z, K0, f'v_{z}.webp'); CARTES[z]['val'].pop('f', None); CARTES[z]['val']['f0'] = f'v_{z}.webp'   # grille (pas, origine, taille) + l'image de « maintenant »
         except Exception as e: log('valeurs', z, ':', e)
         log(f'carte {z} {taille[0]}×{taille[1]}, animation {len(anim)} images')

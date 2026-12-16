@@ -571,6 +571,19 @@ def ep_carte(h, n, th, c, xc, yc):
     img = img * (1 - .18 * np.clip((r - .45 * 2 ** .5) / .3, 0, 1))[..., None]
     return Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), 'RGB')
 
+# valeurs pour la carte graphique de la page (classes nettes à tous les zooms) : même cadre que la carte, n × n cases (case la plus proche de la grille
+# CS2SMOS de 12,5 km), sans perte ; code 0-250 → 0 à 5 m (pas de 2 cm) là où il y a de la glace (au moins 15 %), 255 ailleurs (mer libre, terre, hors mesure)
+def ep_valeurs(h, n, th, c, xc, yc):
+    D = DOM[h]; xs = (np.arange(n) + .5) / n * 2 * D - D
+    X, Y = np.meshgrid(xs, -xs); ex, ey = tr(AFF[h], EP_EASE[h]).transform(X, Y)
+    col = np.rint((ex - xc[0]) / (xc[1] - xc[0])).astype(int); lig = np.rint((ey - yc[0]) / (yc[1] - yc[0])).astype(int)
+    dedans = (col >= 0) & (lig >= 0) & (col < th.shape[1]) & (lig < th.shape[0])
+    col, lig = np.clip(col, 0, th.shape[1] - 1), np.clip(lig, 0, th.shape[0] - 1)
+    t = np.where(dedans, th[lig, col], np.nan); cc = np.where(dedans, c[lig, col], np.nan)
+    glace = np.isfinite(t) & np.isfinite(cc) & (cc >= 15)
+    v = np.where(glace, np.clip(np.round(np.nan_to_num(t) / .02), 0, 250), 255).astype(np.uint8)
+    return Image.fromarray(np.dstack([v] * 3), 'RGB')
+
 def epaisseur(h, o, aujourdhui):
     t0 = time.time(); os.makedirs(EP_CACHE, exist_ok=True); fc = os.path.join(EP_CACHE, f'ep_{h}.json')
     try: C = json.load(open(fc))
@@ -582,6 +595,9 @@ def epaisseur(h, o, aujourdhui):
     fin = fins[-1]; ch = ep_fichier(h, fin); th, c, xc, yc = ep_lit(ch); st = ep_stats(th, c)
     hors = (aujourdhui - fin).days > 14
     im = ep_carte(h, 1400, th, c, xc, yc); a1 = sauve(im, f'{h}_ep_hd.webp', 80); a2 = sauve(im, f'{h}_ep.webp', 84, 760)
+    ev = None
+    try: im_v = ep_valeurs(h, 800, th, c, xc, yc); im_v.save(os.path.join(SORTIE, f'{h}_ep_v.webp'), 'WEBP', lossless=True, quality=100, method=6); FICHIERS.append(f'{h}_ep_v.webp'); ev = dict(f=f'{h}_ep_v.webp', n=800, max=5)
+    except Exception as e: log(f'  épaisseur {h} : valeurs : {str(e)[:200]}')
     FICHIERS.extend([f'{h}_ep_hd.webp', f'{h}_ep.webp']); log(f'  épaisseur {h} : semaine finie le {fin}, {a2 / 1e3:.0f} Ko / {a1 / 1e3:.0f} Ko')
     C[fin.isoformat()] = st
     # points de courbe : saison de la dernière mesure chaque semaine ; saisons passées depuis 2010 le 15 de chaque mois (et 7 jours après le début)
@@ -625,7 +641,7 @@ def epaisseur(h, o, aujourdhui):
     o['ep'] = dict(carte=f'{h}_ep.webp', carte_hd=f'{h}_ep_hd.webp', debut=(fin - dt.timedelta(days=6)).isoformat(), fin=fin.isoformat(), hors=hors,
                    moy=r2(st['moy']) if st else None, vol=r2(st['vol'], 1) if st else None, saison=lib, jour=jf,
                    ref_moy=r2(ref(1)), ref_vol=r2(ref(2), 1), prec=prec, prec_moy=r2(a_date(S.get(prec), jf, 1)), prec_vol=r2(a_date(S.get(prec), jf, 2), 1), rang=rang,
-                   classes=EP_B, couleurs=EP_C, series=S, deb_mois=EP_DEB[h][0])
+                   classes=EP_B, couleurs=EP_C, series=S, deb_mois=EP_DEB[h][0], gl=ev)
 
 # ====================================================================== données synthétiques (tests sans réseau)
 def synth_series(h):
