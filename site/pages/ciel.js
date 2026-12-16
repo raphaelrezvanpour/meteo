@@ -240,7 +240,7 @@
     </svg></div>`;
   }
   const cl0 = (v, a, b) => Math.max(a, Math.min(b, v));
-  const COMP = (b, J, srcN, pourVille) => [['Comment lire la carte des nuages ?', 'Elle montre les nuages prévus en moyenne pendant la nuit noire, jusqu’à 5 h du matin : plus c’est sombre, plus le ciel est dégagé. Chaque point est une ville : vert pour un ciel dégagé (moins de 25 % de nuages), jaune pour quelques nuages, orange pour nuageux, gris pour couvert.'],
+  const COMP = (b, J, srcN, pourVille) => [['Comment lire la carte des nuages ?', 'Elle montre les nuages prévus heure par heure, du coucher au lever du Soleil : choisis l’heure sur la frise, ou lance la lecture pour voir les nuages avancer. Sur les terres, quatre teintes : sombre pour un ciel dégagé (moins de 25 % de nuages), puis quelques nuages (25 à 50 %), nuageux (50 à 80 %) et blanc pour couvert. Chaque point est une ville, coloré selon son ciel à l’heure choisie : vert dégagé, jaune quelques nuages, orange nuageux, gris couvert. Survole ou touche la carte pour lire la part de nuages ; touche une ville pour voir sa nuit.'],
     ['Comment est choisi le meilleur créneau ?', 'Ce sont les heures de nuit noire qui se suivent avec moins de 25 % de nuages prévus ; s’il n’y en a pas, celles avec moins de 50 %. Pour l’heure en cours, les nuages vus par satellite comptent aussi : la nuit, le satellite voit mal les nuages bas, il peut donc en ajouter mais jamais en retirer.'],
     ['« Éclat » et magnitude, c’est-à-dire ?', `Plus le nombre est petit, plus l’astre est brillant${b ? ` : ${b.nom} (${fr(b.mag.toFixed(1))}) éblouit cette nuit` : ''} ; les étoiles les plus faibles qu’on voit en ville tournent autour de 3.`],
     ['Qu’est-ce que la nuit noire ?', 'Le moment où le Soleil est assez bas sous l’horizon (18°) pour que le ciel ne garde plus aucune lueur : c’est là qu’on voit le plus d’étoiles.'],
@@ -370,7 +370,20 @@
 .ci2-pl{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:4px 11px;font-size:13px;font-weight:600}.ci2-pl i{display:block;width:8px;height:8px;border-radius:50%;background:currentColor}.ci2-p0{background:#E6F4EC;color:#1D6B43}.ci2-p1{background:#FFF0DB;color:#8A4B00}.ci2-p2{background:#EEF1F6;color:#4A5568}
 .ci3 .ci2-pl.ci3-pl{background:rgba(10,20,40,.72);border:1px solid rgba(255,255,255,.22);font-weight:500;color:#fff}
 .ci2-bd svg{display:block;font-family:Geist,system-ui,sans-serif}.ci2-bdl{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:4px;font-size:11.5px;color:#5B6680}.ci2-bdl span{display:inline-flex;align-items:center;gap:5px}.ci2-bdl i{display:inline-block;width:14px;height:6px;border-radius:2px}
-@media (max-width:899px){.ci2-fi{padding:12px 16px 16px}.ci2-v h2{font-size:23px}}`;
+@media (max-width:899px){.ci2-fi{padding:12px 16px 16px}.ci2-v h2{font-size:23px}}
+/* carte des nuages heure par heure : villes cliquables, bulle, frise, légende des classes */
+.cn-pt{pointer-events:auto;cursor:pointer;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}.cn-pt::before{content:"";position:absolute;left:-11px;top:-11px;right:-11px;bottom:-11px}
+.cn-pt i{transition:transform .15s}.cn-pt:hover i,.cn-pt:focus-visible i{transform:scale(1.35);box-shadow:0 0 0 3px rgba(255,255,255,.28)}.cn-pt:focus-visible{outline:none}.cn-pt:focus-visible i{outline:2px solid #FFD45A;outline-offset:2px}
+.cn-bul{position:absolute;z-index:3;pointer-events:none;background:rgba(9,18,36,.92);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:7px 11px;font:13px/1.35 Geist,system-ui,sans-serif;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.cn-bul b{font-size:16px;font-variant-numeric:tabular-nums}.cn-bul span{display:flex;align-items:center;gap:6px;color:#C8D2E2;font-size:12.5px}.cn-bul i{display:inline-block;width:8px;height:8px;border-radius:50%}
+.cn-fr{display:flex;align-items:center;gap:12px;width:min(540px,100%);padding:7px 14px 3px 8px;border-radius:999px;background:rgba(9,18,36,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.14)}.cn-play{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:0;background:#FFD45A;color:#13224A;cursor:pointer}.cn-play:hover{background:#FFE08A}.cn-play[aria-pressed=true]{background:#fff}
+.cn-hl{flex:none;min-width:44px;color:#fff;font:600 15px Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.cn-rw{position:relative;flex:1;min-width:120px;padding-bottom:14px}.cn-rng{width:100%;margin:0;accent-color:#FFD45A;height:18px;cursor:pointer}
+.cn-tk{position:absolute;left:9px;right:9px;bottom:0;height:13px}.cn-tk em{position:absolute;transform:translateX(-50%);font-style:normal;font-size:11px;color:#AEB9CB;white-space:nowrap}
+.cn-lg{gap:14px}.cn-lgc{display:inline-flex;gap:10px}.cn-lgc span{display:inline-flex;align-items:center;gap:5px}.cn-lgc b{display:block;width:14px;height:10px;border-radius:3px;box-shadow:0 0 0 1px rgba(255,255,255,.28)}.cn-lgs{color:#8D9AB0}
+.cn-frm{position:absolute;left:12px;right:12px;z-index:2;width:auto;gap:10px;padding:6px 12px 2px 8px;border-radius:16px;background:rgba(9,18,36,.84)}.cn-frm .cn-play{width:32px;height:32px}.cn-frm .cn-hl{min-width:38px;font-size:14px}
+.cn-retour{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;margin:-4px 0 -4px -6px;padding:5px 10px 5px 6px;border:0;border-radius:999px;background:#EEF3FA;color:#2563C9;font:600 13px Geist,system-ui,sans-serif;cursor:pointer}.cn-retour:hover{background:#E1EAF7}
+@media (max-width:1180px){.cn-lgs{display:none}}`;
   const css3 = () => { if (!document.getElementById('css-ciel3')) { const s = document.createElement('style'); s.id = 'css-ciel3'; s.textContent = CSS3; document.head.appendChild(s); } };
 
   // ---------- nuages heure par heure au lieu (nuit.json de outils/ciel.py : même prévision que la carte et le tableau des villes) ----------
@@ -392,6 +405,45 @@
     if (!c) return null;
     const o = {}; T.forEach((t, k) => { if (c[k] != null) o[t] = c[k]; }); return { val: o, ville: !!v };
   }
+  // ---------- carte des nuages heure par heure (demande de Raph du 16/12 : « une carte de qualité ») : nuit.json (grille d'outils/ciel.py) ----------
+  // chaque heure : la grille est sur-échantillonnée (spline de Catmull-Rom, ×CNF), gardée en niveaux de gris (valeur 0-100 % → 0-255),
+  // puis, à chaque dessin, agrandie par le navigateur à la taille de l'écran et classée pixel par pixel (méthode des « cartes nettes » des Cartes des modèles) :
+  // les limites entre classes restent nettes à tous les zooms ; entre deux heures, les valeurs (pas les couleurs) sont mélangées, les contours glissent.
+  const CN_CL = [[25, [158, 176, 206, .42]], [50, [200, 211, 229, .66]], [80, [236, 240, 247, .9]]];   // quelques nuages, nuageux, couvert ; dégagé : rien (la terre sombre)
+  const CN_NOMS = [['dégagé', 'rgba(44,60,96,1)'], ['quelques nuages', 'rgba(158,176,206,.75)'], ['nuageux', 'rgba(200,211,229,.9)'], ['couvert', 'rgba(236,240,247,1)']];
+  const CN_LUT = (() => { const t = new Uint8ClampedArray(1024); for (let v = 0; v < 256; v++) { const pc = v / 2.55; let c = null; for (const [sl, q] of CN_CL) if (pc >= sl) c = q;
+    if (c) { t[v * 4] = c[0]; t[v * 4 + 1] = c[1]; t[v * 4 + 2] = c[2]; t[v * 4 + 3] = Math.round(c[3] * 255); } } return t; })();
+  const CNF = 10, N0 = N => (N && N.heures && N.heures[0]) || '';
+  let CNP = null;   // petit contexte pour savoir si un point est sur la terre
+  const cnGrille = N => { const G = N && N.grille; return G && G.c && G.pas && G.nx > 1 && G.ny > 1 ? G : null; };
+  // valeurs de l'heure k sur la grille (nord → sud, ouest → est), trous comblés par les voisins
+  const cnVal = (G, k) => { const { nx, ny } = G, a = new Float32Array(nx * ny), okv = new Uint8Array(nx * ny);
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const q = G.c[y] && G.c[y][x], v = q ? q[k] : null; if (v != null && isFinite(v)) { a[y * nx + x] = v; okv[y * nx + x] = 1; } }
+    for (let pas = 0; pas < 30; pas++) { let reste = 0; const b = okv.slice();
+      for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const i = y * nx + x; if (okv[i]) continue; let s = 0, n = 0;
+        for (const [dy, dx] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < ny && xx >= 0 && xx < nx && okv[yy * nx + xx]) { s += a[yy * nx + xx]; n++; } }
+        if (n) { a[i] = s / n; b[i] = 1; } else reste++; }
+      okv.set(b); if (!reste) break; }
+    return a; };
+  const cnCR = (p0, p1, p2, p3, t) => .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+  // la grille de l'heure k en image grise (W = (nx − 1)·CNF + 1 points), gardée en mémoire
+  const CNC = new Map();
+  const cnChamp = (N, k) => { const G = cnGrille(N); if (!G) return null; const cle = `${N.heures && N.heures[0]}|${k}`; let c = CNC.get(cle); if (c) return c;
+    const { nx, ny } = G, a = cnVal(G, k), W = (nx - 1) * CNF + 1, H = (ny - 1) * CNF + 1, rx = new Float32Array(W * ny), im = new ImageData(W, H), d = im.data;
+    const at = (x, y) => a[Math.max(0, Math.min(ny - 1, y)) * nx + Math.max(0, Math.min(nx - 1, x))];
+    for (let y = 0; y < ny; y++) for (let i = 0; i < W; i++) { const u = i / CNF, x = Math.min(nx - 2, Math.floor(u)), t = u - x; rx[y * W + i] = cnCR(at(x - 1, y), at(x, y), at(x + 1, y), at(x + 2, y), t); }
+    const ry = (i, y) => rx[Math.max(0, Math.min(ny - 1, y)) * W + i];
+    for (let j = 0; j < H; j++) { const u = j / CNF, y = Math.min(ny - 2, Math.floor(u)), t = u - y;
+      for (let i = 0; i < W; i++) { const v = Math.max(0, Math.min(100, cnCR(ry(i, y - 1), ry(i, y), ry(i, y + 1), ry(i, y + 2), t))), g = Math.round(v * 2.55), o = (j * W + i) * 4; d[o] = d[o + 1] = d[o + 2] = g; d[o + 3] = 255; } }
+    c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(im, 0, 0);
+    if (CNC.size > 40) CNC.clear(); CNC.set(cle, c); return c; };
+  // valeur (%) en un point, à l'heure t (fractionnaire : mélange de deux heures) ; null hors de la grille
+  const cnPoint = (N, t, la, lo) => { const G = cnGrille(N); if (!G) return null; const fy = (G.la_nord - la) / G.pas, fx = (lo - G.lo_ouest) / G.pas;
+    if (fy < 0 || fx < 0 || fy > G.ny - 1 || fx > G.nx - 1) return null;
+    const un = k => { const a = cnVal(G, k), x0 = Math.min(G.nx - 2, Math.floor(fx)), y0 = Math.min(G.ny - 2, Math.floor(fy)), wx = fx - x0, wy = fy - y0, A = (y, x) => a[y * G.nx + x];
+      return A(y0, x0) * (1 - wx) * (1 - wy) + A(y0, x0 + 1) * wx * (1 - wy) + A(y0 + 1, x0) * (1 - wx) * wy + A(y0 + 1, x0 + 1) * wx * wy; };
+    const k0 = Math.floor(t), f = t - k0, n = (N.heures || []).length, v0 = un(Math.max(0, Math.min(n - 1, k0)));
+    return f > .01 && k0 + 1 < n ? v0 * (1 - f) + un(k0 + 1) * f : v0; };
   // la nuit heure par heure : nuages (prévision ; heure en cours : satellite), Soleil, Lune ; le meilleur créneau et la phrase
   const VERD = c => c == null ? null : c < 25 ? 'dégagé' : c < 50 ? 'quelques nuages' : c < 80 ? 'nuageux' : 'couvert';   // seuils de outils/ciel.py
   const VCOUL = { 'dégagé': '#58C4A4', 'quelques nuages': '#F6D06A', 'nuageux': '#F6A54C', 'couvert': '#9AA6BA' };
@@ -457,6 +509,7 @@
     const M = useRef({}).current; if (!M.redess) M.redess = () => { if (M.dessine) M.dessine(); };
     useEffect(() => { let mort = false; KN.fond().then(() => { if (!mort) M.redess(); }, e => console.warn('ciel : terres', e)); return () => { mort = true; }; }, []);
     const pnF = E.usePnx('ciel', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
+    const [hi, setHi] = useState(null), [jeu, setJeu] = useState(false), [cib, setCib] = useState(null), bulR = useRef(null);
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [NJ, setNJ] = useState(undefined), [AJ, setAJ] = useState(null), [vue, setVue] = useState(null), lim = useRef(null), [, tic] = useState(0);
     useEffect(() => { css3(); const t0 = document.title; document.title = 'Ciel de nuit · Embellie'; document.body.classList.add('ocean');
       // jour.json, puis nuit.json (nuages heure par heure) et astres.json (Station spatiale, éclipses de Soleil, étoiles) : sans eux, repli sur les calculs pour Paris
@@ -464,14 +517,28 @@
       E.charge('ciel').then(j => { setJ(j); lit(j, 'nuit_h', setNJ); lit(j, 'astres', setAJ); }).catch(e => { console.warn(e); setErr(true); });
       const it = setInterval(() => tic(x => x + 1), 5 * 6e4);   // « maintenant » et le satellite de l'heure en cours avancent
       return () => { clearInterval(it); document.title = t0; document.body.classList.remove('ocean'); }; }, []);
+    useEffect(() => { if (!jeu || !NJ || !Array.isArray(NJ.heures)) return; let id, t0 = performance.now(), d0 = M.tf != null ? M.tf : (M.hlo || 0);
+      const f = n => { const lo = M.hlo || 0, hi1 = M.hhi != null ? M.hhi : NJ.heures.length - 1; let t = d0 + (n - t0) / 900;
+        if (t > hi1) { t0 = n; d0 = lo; t = lo; } M.tf = t; const k = Math.min(hi1, Math.floor(t + 1e-6)); if (k !== M.hk) { M.hk = k; if (bulR.current) bulR.current.hidden = true; setHi(k); } M.redess(); id = requestAnimationFrame(f); };
+      id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, [jeu, NJ]);
+    useEffect(() => { if (!mob || !cib) return; const f = document.querySelector('.ci3-ti2'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [cib]);
     if (err) return html`<main class="stp"><p class="oc-err">Les données du ciel ne se chargent pas. Reviens dans un moment.</p></main>`;
     if (!J) return html`<main class="stp"><p class="oc-err">Chargement du ciel…</p></main>`;
     const now = Date.now(), v = J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', url = f => E.img('ciel', f) + v;
     // le lieu : la ville choisie sur le site, sinon Paris (lieu de référence du calcul)
-    const vc = E.ville ? E.ville() : null, lieu = vc && ok(vc.la) && ok(vc.lo) ? { nom: vc.nom, la: vc.la, lo: vc.lo, moi: true } : { nom: J.ville_ref || 'Paris', la: 48.857, lo: 2.352, moi: false };
+    const vc = E.ville ? E.ville() : null, lieu0 = vc && ok(vc.la) && ok(vc.lo) ? { nom: vc.nom, la: vc.la, lo: vc.lo, moi: true } : { nom: J.ville_ref || 'Paris', la: 48.857, lo: 2.352, moi: false };
+    const lieu = cib ? { nom: cib.nom, la: cib.la, lo: cib.lo, moi: true, cible: true } : lieu0;
     const j0 = Date.parse(J.date + 'T11:00:00Z');
     let AS = null; try { AS = astroNuit(lieu.la, lieu.lo, j0, J); } catch (e) { console.warn('ciel : calcul de la nuit', e); }
     const S = (AS && AS.soleil) || J.soleil || {}, L = (AS && AS.lune) || J.lune || {}, PA = ((AS && AS.planetes) || J.planetes || []).filter(Boolean), PL = PA.filter(p => p.visible && p.debut && p.fin);
+    const HN = NJ && Array.isArray(NJ.heures) ? NJ.heures.map(h => Date.parse(h)) : [], nH = HN.length;
+    const hLo = (() => { const c0 = S.coucher ? Date.parse(S.coucher) : null, k = c0 ? HN.findIndex(t => t >= c0 - 18e5) : -1; return k >= 0 ? k : 0; })();
+    const hHi = (() => { const l0 = S.lever ? Date.parse(S.lever) : null; if (!l0) return Math.max(0, nH - 1); let k = nH - 1; while (k > hLo && HN[k] > l0 + 18e5) k--; return k; })();
+    const hDef = (() => { if (!nH) return 0; const k = HN.findIndex(t => now >= t && now < t + 36e5); if (k >= hLo && k <= hHi) return k;
+      const nn = S.nuit_noire ? Date.parse(S.nuit_noire) : null, k2 = nn ? HN.findIndex(t => t >= nn - 18e5) : -1; return k2 >= hLo && k2 <= hHi ? k2 : hLo; })();
+    const hIdx = hi != null && hi >= hLo && hi <= hHi ? hi : hDef; M.hlo = hLo; M.hhi = hHi; if (!jeu) M.tf = hIdx;
+    const hLab = k => HN[k] != null ? `${paris(HN[k]).h}${NB}h` : '';
+    const VH = new Map(((NJ && NJ.villes) || []).filter(x => x && x.c).map(x => [slugC(x.nom), x]));
     const NL = NJ ? nuagesLieu(NJ, lieu) : null, obs = E.nuagesObs ? E.nuagesObs(lieu.la, lieu.lo) : null;
     const R = AS ? analyse(AS, NL, obs, now) : null;
     const ES = (J.essaims || []).filter(Boolean), et = essaimTxt(ES), EC0 = (J.eclipses || []).filter(x => x && x.h), IS0 = ((J.iss || {}).passages || []).filter(x => x && x.debut);
@@ -503,8 +570,9 @@
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36;
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hH - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(540, innerHeight - hH)));
     // ordinateur : la réponse peut prendre 2 lignes, la zone de la carte commence dessous
-    const lgD = Math.max(1, Math.ceil(quoi.length * 10.4 / Math.max(300, Wv - 470 - Math.max(24, (Wv - 1240) / 2)))), hautT = mob ? 66 : 176 + 26 * (Math.min(3, lgD) - 1), pnD = pnF ? 24 : 380 + Math.max(16, (Wv - 1240) / 2) + 24, Lm = mob ? 8 : Math.max(24, (Wv - 1240) / 2);
-    const mg = mob ? [hautT, 0, TIROIR + RUB + 18, 0] : [hautT, pnD, 54, 0];
+    const lgD = Math.max(1, Math.ceil(quoi.length * 10.4 / Math.max(300, Wv - 470 - Math.max(24, (Wv - 1240) / 2)))), hautT = mob ? 66 : 176 + 26 * (Math.min(3, lgD) - 1) + (nH > 1 && vue !== 'ciel' ? 52 : 0), pnD = pnF ? 24 : 380 + Math.max(16, (Wv - 1240) / 2) + 24, Lm = mob ? 8 : Math.max(24, (Wv - 1240) / 2);
+    const FRm = mob && nH > 1 && vue !== 'ciel' ? 56 : 0;   // mobile : la frise des heures au-dessus des boutons du bas
+    const mg = mob ? [hautT, 0, TIROIR + RUB + 18 + FRm, 0] : [hautT, pnD, 54, 0];
     const CN = nuOk && J.carte_nuages && J.carte_nuages.fichier ? J.carte_nuages : null;
     // carte du ciel : dessinée dans la page pour le lieu (étoiles et lignes d'astres.json) à 21 h, ou à la nuit noire si elle est plus tardive ; sinon l'image de Paris
     const soirT = (() => { const t21 = Date.parse(J.date + 'T20:00:00Z') - (paris(Date.parse(J.date + 'T20:00:00Z')).h - 21) * 36e5, nn0 = S.nuit_noire ? Date.parse(S.nuit_noire) : null; return nn0 && nn0 > t21 ? nn0 : t21; })();
@@ -527,7 +595,7 @@
       return { s, x: E.cl(n.x, Math.min(ax, bx), Math.max(ax, bx)), y: E.cl(n.y, Math.min(ay, by), Math.max(ay, by)) }; };
     // étiquettes posées à droite, à gauche, dessous ou dessus, sans toucher une autre étiquette ni un point ; jamais sous le titre, la fiche ou le ruban ; sinon le nom seul, sinon rien
     // zones des boutons posés sur la carte (− + « Vue d'ensemble », aide « Pincez pour zoomer ») : aucune étiquette dessous
-    const bO = TIROIR + RUB + 22, ZI = mob ? [[Wv - 12 - 180, Hm - bO - 40, Wv, Hm - bO + 4]] : [[Lm - 4, Hm - 68 - 40, Lm + 260, Hm - 64]];
+    const bO = TIROIR + RUB + 22 + FRm, ZI = mob ? [[Wv - 12 - 180, Hm - bO - 40, Wv, Hm - bO + 4]] : [[Lm - 4, Hm - 68 - 40, Lm + 260, Hm - 64]];
     const placeEti = Ls => { const pris = Ls.map(l => [l.x - 8, l.y - 8, l.x + 8, l.y + 8, l]), lw = t => t.length * 6.6 + 16, H2 = 11, res = new Map(), yMin = mg[0] + 2, yMax = Hm - mg[2], xMax = mob ? Wv - 4 : Wv - mg[1] + 10;
       for (const l of Ls) { let r = null;
         for (const t of [l.t, l.c].filter(Boolean)) { const w = lw(t), e = l.moi ? 14 : 10;
@@ -547,16 +615,25 @@
     // le canevas : carte du ciel dessinée en vectoriel, ou carte des nuages = mer, terres et côtes vectorielles (Natural Earth) sous le voile des nuages calculé
     M.dessine = () => { const cv = M.cv && M.cv.current, Vw = M.vue; if (!cv || !Vw || !IMG || !B0) return; const g = KN.toile(cv, Wv, Hm), r = g.r, l = B0, k = l.s * Vw.s, x0 = l.L0 * Vw.s + Vw.x, y0 = l.T0 * Vw.s + Vw.y, iw = IMG.t[0], ih = IMG.t[1];
       if (IMG.peint) { g.save(); g.setTransform(r * k, 0, 0, r * k, r * x0, r * y0); g.beginPath(); g.rect(0, 0, iw, ih); g.clip(); IMG.peint(g, Vw.s); g.restore(); return; }
-      if (!IMG.voile || !CN) return; const C = IMG.coul || {}, [lo0, la0, lo1, la1] = CN.bbox || [-5.5, 41, 10, 51.5];
-      g.save(); g.beginPath(); g.rect(x0, y0, iw * k, ih * k); g.clip(); g.fillStyle = C.mer || '#0C162E'; g.fillRect(x0, y0, iw * k, ih * k);
-      const PT = KN.chemin(`ci|${lo0}|${la0}|${lo1}|${la1}|${iw}|${ih}`, (lo, la) => [(lo - lo0) / (lo1 - lo0) * iw, (la1 - la) / (la1 - la0) * ih], o => o[3] >= la0 - 1 && o[1] <= la1 + 1 && o[2] >= lo0 - 1 && o[0] <= lo1 + 1, (lo0 + lo1) / 2);
-      if (PT) KN.terres(g, M, PT, k, x0, y0, Wv, Hm, false, { f: C.terre || '#2C3C60' });
-      const e = KN.img(IMG.voile); if (e.ok) g.drawImage(e.im, x0, y0, iw * k, ih * k); else if (!e.ko) e.cb.add(M.redess);
-      if (PT) KN.terres(g, M, PT, k, x0, y0, Wv, Hm, false, { c: C.cote || '#FFC85A', w: 1 });
-      g.restore();
-      g.globalCompositeOperation = 'destination-in';   // bords adoucis (comme le masque de l'ancienne image)
-      for (const [a, b, c, d] of [[x0, 0, x0 + iw * k, 0], [0, y0, 0, y0 + ih * k]]) { const gr = g.createLinearGradient(a, b, c, d); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.05, '#000'); gr.addColorStop(.95, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, Wv, Hm); }
-      g.globalCompositeOperation = 'source-over'; };
+      if (!CN) return; const C = IMG.coul || {}, [lo0, la0, lo1, la1] = CN.bbox || [-5.5, 41, 10, 51.5];
+      g.fillStyle = C.mer || '#0C162E'; g.fillRect(0, 0, Wv, Hm);
+      const PT = KN.chemin(`ci|${lo0}|${la0}|${lo1}|${la1}|${iw}|${ih}`, (lo, la) => [(lo - lo0) / (lo1 - lo0) * iw, (la1 - la) / (la1 - la0) * ih], o => o[3] >= la0 - 8 && o[1] <= la1 + 8 && o[2] >= lo0 - 12 && o[0] <= lo1 + 12, (lo0 + lo1) / 2);
+      M.PT = PT; if (PT) KN.terres(g, M, PT, k, x0, y0, Wv, Hm, false, { f: C.terre || '#2C3C60' });
+      const G = cnGrille(NJ);
+      if (G && PT) { const n = NJ.heures.length, tf = E.cl(M.tf != null ? M.tf : 0, 0, n - 1), k0 = Math.floor(tf), f = tf - k0, A = cnChamp(NJ, k0), B = f > .01 && k0 + 1 < n ? cnChamp(NJ, k0 + 1) : null;
+        const sx = lo => x0 + (lo - lo0) / (lo1 - lo0) * iw * k, sy = la => y0 + (la1 - la) / (la1 - la0) * ih * k, dg = G.pas / CNF;
+        const ex0 = sx(G.lo_ouest - dg / 2), ex1 = sx(G.lo_ouest + (G.nx - 1) * G.pas + dg / 2), ey0 = sy(G.la_nord + dg / 2), ey1 = sy(G.la_nord - (G.ny - 1) * G.pas - dg / 2);
+        const rr = Math.min(2, r), cx0 = Math.max(0, Math.floor(ex0)), cy0 = Math.max(0, Math.floor(ey0)), cx1 = Math.min(Wv, Math.ceil(ex1)), cy1 = Math.min(Hm, Math.ceil(ey1));
+        if (A && cx1 > cx0 && cy1 > cy0) { const w = Math.round((cx1 - cx0) * rr), h = Math.round((cy1 - cy0) * rr), cle = [cx0, cy0, w, h, ex0.toFixed(1), ey0.toFixed(1), (ex1 - ex0).toFixed(1), tf.toFixed(3), N0(NJ)].join('|');
+          let O = M.cnO; if (!O || O.cle !== cle) { O = M.cnO = O || document.createElement('canvas'); O.width = w; O.height = h; const q = O.getContext('2d', { willReadFrequently: true });
+            q.imageSmoothingEnabled = true; q.imageSmoothingQuality = 'high'; q.clearRect(0, 0, w, h);
+            const dx = (ex0 - cx0) * rr, dy = (ey0 - cy0) * rr, dw = (ex1 - ex0) * rr, dh = (ey1 - ey0) * rr; q.globalAlpha = 1; q.drawImage(A, dx, dy, dw, dh); if (B) { q.globalAlpha = f; q.drawImage(B, dx, dy, dw, dh); q.globalAlpha = 1; }
+            const im = q.getImageData(0, 0, w, h), d = im.data;
+            for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) { d[i + 3] = 0; continue; } const o = d[i] << 2; d[i] = CN_LUT[o]; d[i + 1] = CN_LUT[o + 1]; d[i + 2] = CN_LUT[o + 2]; d[i + 3] = CN_LUT[o + 3]; }
+            q.putImageData(im, 0, 0); O.cle = cle; }
+          g.save(); g.setTransform(r * k, 0, 0, r * k, r * x0, r * y0); g.clip(PT, 'evenodd'); g.setTransform(r, 0, 0, r, 0, 0); g.drawImage(O, cx0, cy0, cx1 - cx0, cy1 - cy0); g.restore(); } }
+      else if (IMG.voile) { const e = KN.img(IMG.voile); g.save(); g.beginPath(); g.rect(x0, y0, iw * k, ih * k); g.clip(); if (e.ok) g.drawImage(e.im, x0, y0, iw * k, ih * k); else if (!e.ko) e.cb.add(M.redess); g.restore(); }
+      if (PT) KN.terres(g, M, PT, k, x0, y0, Wv, Hm, false, { c: C.cote || '#FFC85A', w: 1 }); };
     const rendu = Vw => { if (!IMG) return null; M.vue = Vw; const l = B0, X = px => (l.L0 + px * l.s) * Vw.s + Vw.x, Y = py => (l.T0 + py * l.s) * Vw.s + Vw.y;
       const altC = vu === 'nuages' ? 'Carte des nuages prévus en moyenne cette nuit, de la nuit noire à 5 h' : `Le ciel vers le sud à ${hCiel} h, vu de ${CC.lieu}`;
       const img = IMG.peint || IMG.voile ? html`<${Toile} M=${M} W=${Wv} H=${Hm}/><span role="img" aria-label=${altC}></span>` : html`<img class=${vu === 'nuages' ? 'ci3-fo' : ''} src=${IMG.src} alt=${vu === 'nuages' ? 'Carte des nuages prévus en moyenne cette nuit, de la nuit noire à 5 h' : `Le ciel vers le sud à ${hCiel} h, vu de ${CC.lieu}`} draggable="false" style=${`left:${X(0).toFixed(1)}px;top:${Y(0).toFixed(1)}px;width:${(IMG.t[0] * l.s * Vw.s).toFixed(1)}px;height:${(IMG.t[1] * l.s * Vw.s).toFixed(1)}px`}/>`;
@@ -565,12 +642,26 @@
         return html`<div class="ci3-ws">${img}${et2.map(e => html`<span class=${'ci3-as ' + (e.type === 'lune' ? 'ci3-lu' : 'ci3-pl')} style=${`left:${e.x.toFixed(1)}px;top:${(e.y - (e.type === 'lune' ? 30 : 18) * Vw.s ** .5).toFixed(1)}px`}>${e.nom}</span>`)}</div>`; }
       const [lo0, la0, lo1, la1] = CN.bbox || [-5.5, 41, 10, 51.5], P = (la, lo) => [X((lo - lo0) / (lo1 - lo0) * IMG.t[0]), Y((la1 - la) / (la1 - la0) * IMG.t[1])];
       const dans = (x, y) => x > -20 && x < Wv + 20 && y > -20 && y < Hm + 20;
-      const Ls = [];
-      if (lieu.moi && lieu.la > la0 && lieu.la < la1 && lieu.lo > lo0 && lieu.lo < lo1) { const [x, y] = P(lieu.la, lieu.lo); Ls.push({ x, y, moi: true, t: verdMoi ? `${lieu.nom} · ${verdMoi}` : lieu.nom, c: lieu.nom, nom: lieu.nom, det: verdMoi, col: '#fff' }); }
-      V.filter(x => !(lieu.moi && slugC(x.nom) === slugC(lieu.nom))).forEach(x => { const [px, py] = P(x.la, x.lo), gd = rep || slugC(x.nom) === slugC(lieu.nom); if (dans(px, py)) Ls.push({ x: px, y: py, t: gd ? `${x.nom} ${x.nuages}${NB}%` : '', c: gd ? x.nom : '', nom: x.nom, det: `${x.nuages}${NB}%`, col: VCOUL[x.verdict] || '#B8C4D6' }); });
+      const Ls = [], nuH = x => { const q = VH.get(slugC(x.nom)), v = q && q.c ? q.c[hIdx] : null; return v != null ? v : x.nuages; };
+      if (lieu.moi && lieu.la > la0 && lieu.la < la1 && lieu.lo > lo0 && lieu.lo < lo1) { const [x, y] = P(lieu.la, lieu.lo), vM = NL && NL.val ? NL.val[HN[hIdx]] : null;
+        const dM = vM != null ? `${vM}${NB}% à ${hLab(hIdx)}` : verdMoi; Ls.push({ x, y, moi: true, t: dM ? `${lieu.nom} · ${dM}` : lieu.nom, c: lieu.nom, nom: lieu.nom, det: dM, col: vM != null ? VCOUL[VERD(vM)] : null }); }
+      V.filter(x => !(lieu.moi && slugC(x.nom) === slugC(lieu.nom))).forEach(x => { const [px, py] = P(x.la, x.lo), gd = rep || slugC(x.nom) === slugC(lieu0.nom), vh = nuH(x);
+        if (dans(px, py)) Ls.push({ x: px, y: py, t: gd ? `${x.nom} ${vh}${NB}%` : '', c: gd ? x.nom : '', nom: x.nom, det: `${vh}${NB}%`, col: VCOUL[VERD(vh)] || '#B8C4D6', v: vh, la: x.la, lo: x.lo }); });
       const pl = placeEti(Ls);
-      return html`<div class="ci3-ws">${img}${Ls.map(m => { const p = pl.get(m); return html`<span class=${'ci3-mk' + (m.moi ? ' ci3-moi' : '')} style=${`left:${m.x.toFixed(1)}px;top:${m.y.toFixed(1)}px`}><i style=${`background:${m.moi ? (VCOUL[R && NL && R.moyN != null ? VERD(R.moyN) : vL ? vL.verdict : ''] || '#2563C9') : m.col}`}></i>${p && html`<span style=${posE(p.b, m)}>${m.nom}${!p.court && m.det && html` <em>${m.det}</em>`}</span>`}</span>`; })}</div>`; };
-    const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:68px`;
+      // survol (souris) ou toucher (doigt) sur la carte : la part de nuages à l'heure affichée, à cet endroit (sur la terre, dans la grille)
+      const montre = (e, doigt) => { const b = bulR.current; if (!b) return; if (e.target.closest && e.target.closest('.cn-pt')) { b.hidden = true; return; }
+        const r = e.currentTarget.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, ix = ((sx - Vw.x) / Vw.s - l.L0) / l.s, iy = ((sy - Vw.y) / Vw.s - l.T0) / l.s;
+        const lo = lo0 + ix / IMG.t[0] * (lo1 - lo0), la = la1 - iy / IMG.t[1] * (la1 - la0), v = cnPoint(NJ, M.tf != null ? M.tf : hIdx, la, lo);
+        const PT = M.PT; if (!CNP) CNP = document.createElement('canvas').getContext('2d');
+        if (v == null || !PT || !CNP.isPointInPath(PT, ix, iy, 'evenodd')) { b.hidden = true; return; }
+        const vr = Math.round(v), vd = VERD(vr); b.innerHTML = `<b>${vr}${NB}%</b> de nuages<span><i style="background:${VCOUL[vd]}"></i>${vd} · ${hLab(Math.round(M.tf != null ? M.tf : hIdx))}</span>`;
+        b.hidden = false; const bw = b.offsetWidth || 150, bh = b.offsetHeight || 44; let bx = sx + 14, by = sy - bh - 10; if (bx + bw > Wv - 8) bx = sx - bw - 14; if (by < 8) by = sy + 16;
+        b.style.left = bx.toFixed(0) + 'px'; b.style.top = by.toFixed(0) + 'px'; if (doigt) { clearTimeout(M.tB); M.tB = setTimeout(() => { b.hidden = true; }, 3500); } };
+      const ouvre = m => { if (bulR.current) bulR.current.hidden = true; if (slugC(m.nom) === slugC(lieu0.nom) && lieu0.moi) setCib(null); else setCib({ nom: m.nom, la: m.la, lo: m.lo }); };
+      return html`<div class="ci3-ws" onPointerMove=${e => { if (e.pointerType === 'mouse' && !e.buttons) montre(e); }} onPointerLeave=${e => { if (e.pointerType === 'mouse' && bulR.current) bulR.current.hidden = true; }} onClick=${e => { if (!e.target.closest('.cn-pt')) montre(e, e.pointerType !== 'mouse'); }}>${img}${Ls.map(m => { const p = pl.get(m), lab = p && html`<span style=${posE(p.b, m)}>${m.nom}${!p.court && m.det && html` <em>${m.det}</em>`}</span>`;
+        if (m.moi) return html`<span class="ci3-mk ci3-moi cn-moi" style=${`left:${m.x.toFixed(1)}px;top:${m.y.toFixed(1)}px`}><i style=${`background:${m.col || VCOUL[R && NL && R.moyN != null ? VERD(R.moyN) : vL ? vL.verdict : ''] || '#2563C9'}`}></i>${lab}</span>`;
+        return html`<button type="button" class="ci3-mk cn-pt" style=${`left:${m.x.toFixed(1)}px;top:${m.y.toFixed(1)}px`} aria-label=${`${m.nom} : ${m.det} de nuages à ${hLab(hIdx)}, voir sa nuit`} title=${`${m.nom} · ${m.det} à ${hLab(hIdx)}`} onClick=${() => ouvre(m)}><i style=${`background:${m.col}`}></i>${lab}</button>`; })}<div class="cn-bul" ref=${bulR} hidden></div></div>`; };
+    const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22 + FRm}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:68px`;
     const btRep = vu === 'nuages' && E.BtNoms({ on: rep, tog: () => setRep(!rep), cls: 'ci3-ens', detail: 'les noms des villes et la part de nuages' });
     const carte = IMG ? html`<${Geste} key=${vu + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${btRep}/>`
       : html`<div class="ci3-vide">La prévision des nuages n’est pas disponible pour le moment : la carte reviendra à la prochaine mise à jour.</div>`;
@@ -586,6 +677,7 @@
     const conseil = R && R.cr && R.cr.clair ? (luneG ? `La Lune, éclairée à ${illum}, est levée pendant ${luneG} des ${Math.round((R.cr.b - R.cr.a) / 36e5)} heures de ce créneau : elle pâlit les étoiles faibles.` : ok(L.illum) && L.illum < .4 ? 'Lune fine ou couchée pendant ce créneau : bonnes conditions, loin des lumières de la ville.' : 'Lune couchée pendant ce créneau : bonnes conditions, loin des lumières de la ville.') : null;
     const runT = J.nuages && J.nuages.run ? paris(Date.parse(J.nuages.run)) : null;
     const fiche = html`<div class="ci2-fi">
+      ${lieu.cible && html`<button type="button" class="cn-retour" onClick=${() => setCib(null)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>${lieu0.moi ? `Revenir à ${lieu0.nom}` : 'Revenir à la vue d’ensemble'}</button>`}
       <p class="ci2-lab">${lieu.moi ? `Cette nuit à ${lieu.nom}` : `Cette nuit · calculs pour ${lieu.nom}`}</p>
       <div class="ci2-v"><h2>${R && NL ? MAJ(R.txt) : nuOk && moyL ? MAJ(ciel1) : !nuOk || lieu.moi ? 'Prévision des nuages indisponible' : `Ciel dégagé dans ${nDeg} ville${nDeg > 1 ? 's' : ''} sur ${V.length}`}</h2>
         <span>${R && NL ? (R.moyN != null ? `${Math.round(R.moyN)}${NB}% de nuages en moyenne pendant la nuit noire (${VERD(R.moyN)})` : '') : !lieu.moi && nuOk && Vs.length ? `Le plus dégagé : ${Vs.slice(0, 3).map(x => `${x.nom} (${x.nuages}${NB}%)`).join(', ')}` : ''}</span></div>
@@ -599,17 +691,24 @@
       ${IS.length > 0 && html`<p class="ci2-src" style="font-size:13px;color:#13224A"><b>Station spatiale</b> : prochain passage visible ${jour(IS[0].debut).replace(/ \S+$/, '')} à ${hh(IS[0].debut)}, jusqu’à ${IS[0].haut}° de hauteur, ${IS[0].de} → ${IS[0].vers}${issL !== lieu.nom ? ` (vu de ${issL})` : ''}.</p>`}
       ${!lieu.moi && html`<div class="ci2-mn"><b>Les heures de chez toi</b>Choisis ta ville avec la recherche en haut de la page : la nuit, la Lune, les planètes et les nuages seront calculés pour elle.</div>`}
       <p class="ci2-src">${enRetard || ancien ? html`<span class="ci2-vx">Calcul du ${J.maj ? jourH(J.maj) : '—'} : mise à jour en retard. </span>` : ''}${!nuOk ? 'Nuages : prévision indisponible pour le moment' : html`Nuages : prévision ${srcN}${runT ? ` du ${runT.d} ${runT.m} à ${runT.h}${NB}h` : ''}${NL && !NL.ville ? ', interpolée entre les points de la carte' : ''}${R && R.obs ? ' ; heure en cours : satellite (EUMETSAT)' : ''}`}. Heures calculées pour ${lieu.nom}${AS ? '' : ' (calcul de la page indisponible : heures de Paris)'}.</p></div>`;
+    const frise = vu === 'nuages' && nH > 1 && html`<div class=${'cn-fr' + (mob ? ' cn-frm' : '')} style=${mob ? `bottom:${TIROIR + 10 + RUB + 8}px` : ''}>
+      <button type="button" class="cn-play" aria-pressed=${jeu} aria-label=${jeu ? 'Arrêter la lecture' : 'Faire défiler les heures de la nuit'} title=${jeu ? 'Arrêter' : 'Lecture'} onClick=${() => { if (!jeu) M.tf = hIdx >= hHi ? hLo : hIdx; setJeu(!jeu); }}>${jeu
+        ? html`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`
+        : html`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg>`}</button>
+      <span class="cn-hl">${hLab(hIdx)}</span>
+      <span class="cn-rw"><input type="range" class="cn-rng" min=${hLo} max=${hHi} step="1" value=${hIdx} aria-label="Heure affichée sur la carte" aria-valuetext=${hLab(hIdx)} onInput=${e => { setJeu(false); M.tf = null; if (bulR.current) bulR.current.hidden = true; setHi(+e.target.value); }}/>
+        <span class="cn-tk" aria-hidden="true">${HN.map((t, k) => k >= hLo && k <= hHi && (paris(t).h % 3 === 0) ? html`<em style=${`left:${((k - hLo) / Math.max(1, hHi - hLo) * 100).toFixed(2)}%`}>${paris(t).h}${mob ? '' : NB + 'h'}</em>` : null)}</span></span></div>`;
     const bandTxt = html`<span>Nuit noire <b>${nn ? `${hh(S.nuit_noire)} → ${hh(S.fin_nuit_noire)}` : '—'}</b> à ${lieu.nom}</span><span>Lune <b>${illum || '—'}</b></span>${nuOk && V.length > 0 && html`<span><b>${nDeg} ville${nDeg > 1 ? 's' : ''} sur ${V.length}</b> au ciel dégagé</span>`}`;
-    const legC = vu === 'nuages' ? html`<span class="ci3-sbl"><span class="ci3-lg"><i></i>nuages de la nuit : dégagé → couvert</span><span class="ci3-pts">${Object.entries(VCOUL).map(([k, c]) => html`<span><b style=${`background:${c}`}></b>${k}</span>`)}</span></span>`
+    const legC = vu === 'nuages' ? html`<span class="ci3-sbl cn-lg"><span class="cn-lgc">${CN_NOMS.map(([n, c]) => html`<span><b style=${`background:${c}`}></b>${n}</span>`)}</span><span class="cn-lgs">points : ciel à cette heure dans les villes</span></span>`
       : html`<span class="ci3-sbl">Vu de ${CC && CC.lieu} à ${hCiel}${NB}h · planètes en jaune · étoiles visibles à l’œil nu, reliées en constellations</span>`;
-    const legM = vu === 'nuages' ? `Sur la carte : nuages prévus en moyenne cette nuit (de la nuit noire à 5 h), sombre = dégagé, blanc = couvert · points : ${Object.keys(VCOUL).join(', ')}${lieu.moi ? ` · gros point : ${lieu.nom}` : ''}.`
+    const legM = vu === 'nuages' ? `Sur la carte : les nuages prévus à l’heure choisie sur la frise (${CN_NOMS.map(x => x[0]).join(', ')} : du sombre au blanc) · points : le ciel à cette heure dans les villes ; touche une ville pour voir sa nuit, ou la carte pour la part de nuages${lieu.moi ? ` · gros point : ${lieu.nom}` : ''}.`
       : `Sur la carte : le ciel vers le sud à ${hCiel} h, vu de ${CC && CC.lieu}${CC && CC.lieu !== lieu.nom ? ' (chez toi, décalé de quelques degrés)' : ''} · planètes en jaune · étoiles visibles à l’œil nu, reliées en constellations.`;
     const haut = mob ? html`<section class="ci3 ci3-m" style="margin-top:-16px">
         <div class="ci3-map" style=${`height:${Hm}px`}>${carte}<div class="ci3-gr"></div><div class="ci3-top">${titre}${verdict}</div>
-          <div class="ci3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
+          ${frise}<div class="ci3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
         <div class="ci3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}<p class="ci3-lgm">${legM}</p></div></section>`
       : html`<section class="ci3 ci3-d" style="margin-top:-22px"><div class="ci3-map" style=${`height:${Hm}px`}>${carte}<div class="ci3-gr"></div>
-          <div class="ci3-top">${titre}${verdict}${sw}</div><aside class=${'ci3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="ciel"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="ciel"/>`}<div class="ci3-sb">${bandTxt}${legC}</div></div></section>`;
+          <div class="ci3-top">${titre}${verdict}${sw}${frise}</div><aside class=${'ci3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="ciel"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="ciel"/>`}<div class="ci3-sb">${bandTxt}${legC}</div></div></section>`;
 
     // ---------- dessous : chiffres, la nuit heure par heure, planètes, Lune, étoiles filantes, Station spatiale, éclipses, villes ----------
     const chiffres = [illum && { l: 'Lune', v: illum, s: [L.phase && L.phase.toLowerCase(), luneTxt].filter(Boolean).join(' · ') },

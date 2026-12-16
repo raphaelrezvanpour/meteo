@@ -506,6 +506,9 @@ def carte_ciel(lieu, t, pl, lun):
     return dict(fichier='ciel.webp', heure=iso(t), taille=[W, H], azimut=[AZ0, AZ1], hauteur_max=ALT1, sol_px=sol, etiquettes=lab)
 
 BBOX = [-5.5, 41.0, 10.0, 51.5]
+# grille des nuages heure par heure (nuit.json, carte de la page) : plus large que la carte d'image (toute la vue de la page, voisins compris), au pas de 0,5°,
+# alignée sur BBOX (ses points dans BBOX servent aussi à l'image moyenne nuages.webp)
+BBOX_H = [-10.0, 37.0, 16.0, 56.0]; PAS_H = 0.5
 def carte_nuages(grille, valeurs, vil):
     lo0, la0, lo1, la1 = BBOX
     W = 900; H = int(W * (la1 - la0) / ((lo1 - lo0) * math.cos(math.radians(46.3))))
@@ -581,8 +584,8 @@ def main():
     # nuages : villes et grille France, moyenne de la nuit (coucher + 1 h → 5 h)
     vil = villes()
     a_unix = (loc(s['nuit_noire']) if s['nuit_noire'] is not None else soir).timestamp(); b_unix = dt.datetime(auj.year, auj.month, auj.day, 5, tzinfo=PARIS).timestamp() + 86400
-    lo0, la0, lo1, la1 = BBOX
-    grille = [(round(la, 2), round(lo, 2)) for la in np.arange(la0, la1 + 0.01, 0.75) for lo in np.arange(lo0, lo1 + 0.01, 0.75)]
+    lo0, la0, lo1, la1 = BBOX; g0, g1, g2, g3 = BBOX_H
+    grille = [(round(la, 2), round(lo, 2)) for la in np.arange(g1, g3 + 0.01, PAS_H) for lo in np.arange(g0, g2 + 0.01, PAS_H)]
     om = open_meteo([(v['la'], v['lo']) for v in vil] + grille)
     ov, og = om[:len(vil)], om[len(vil):]
     for v, x in zip(vil, ov):
@@ -592,7 +595,8 @@ def main():
         v['meilleure_heure'] = dt.datetime.fromtimestamp(best[0], PARIS).isoformat(timespec='minutes') if best else None
     res['villes'] = [dict(nom=v['nom'], la=v['la'], lo=v['lo'], nuages=v['nuages'], verdict=v['verdict'], meilleure_heure=v['meilleure_heure']) for v in vil]
     gv = [nuit_moyenne(x, a_unix, b_unix)[0] for x in og]
-    try: res['carte_nuages'] = carte_nuages(grille, gv, vil)
+    dans = [(g, v) for g, v in zip(grille, gv) if lo0 - 1e-6 <= g[1] <= lo1 + 1e-6 and la0 - 1e-6 <= g[0] <= la1 + 1e-6]   # l'image moyenne garde sa fenêtre BBOX
+    try: res['carte_nuages'] = carte_nuages([g for g, _ in dans], [v for _, v in dans], vil)
     except Exception as e: log('carte des nuages :', e); traceback.print_exc(); res['carte_nuages'] = None
     try: res['carte_ciel'] = carte_ciel(paris, t_soir, res['planetes'] or [], res['lune'] or dict(angle=0))
     except Exception as e: log('carte du ciel :', e); traceback.print_exc(); res['carte_ciel'] = None
