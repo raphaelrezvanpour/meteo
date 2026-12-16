@@ -573,8 +573,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const met = (e, X, Y, al) => { const Ls = G.get(e.k); if (!Ls || al <= .01) return; const [x0, y0] = ecran(X, Y), p = proj(Ls, x0, y0); if (!p) return; al *= 1 - sm(16, 48, p.d); if (al <= .01) return;
         let an = p.an; const pa = KLan.get(e.id); if (pa != null) { while (an - pa > Math.PI / 2) an -= Math.PI; while (pa - an > Math.PI / 2) an += Math.PI; }   // l'angle suit la ligne sans se retourner d'un coup
         if (an > Math.PI * .56) an -= Math.PI; if (an < -Math.PI * .56) an += Math.PI; KLan.set(e.id, an); const sp = Ls[0].sp; out.push([txtL(Ls[0].v, sp), p.x, p.y, an, sp[1], al]); };
-      for (const e of A) { const f = mB.get(e.id); if (f) met(e, e.X + (f.X - e.X) * u, e.Y + (f.Y - e.Y) * u, 1); else met(e, e.X, e.Y, Math.max(0, 1 - 2 * u)); }
-      if (Bk !== A) for (const e of Bk) if (!mA.has(e.id)) met(e, e.X, e.Y, Math.max(0, 2 * u - 1));
+      const net = !(S.play || S.pj), fa = net ? +(u < .5) : Math.max(0, 1 - 2 * u), fb = net ? +(u >= .5) : Math.max(0, 2 * u - 1);   // à l'arrêt entre deux échéances (modèle au pas de 3 ou 6 h) : les étiquettes de l'heure la plus proche, nettes, sans fondu
+      for (const e of A) { const f = mB.get(e.id); if (f) met(e, e.X + (f.X - e.X) * u, e.Y + (f.Y - e.Y) * u, 1); else met(e, e.X, e.Y, fa); }
+      if (Bk !== A) for (const e of Bk) if (!mA.has(e.id)) met(e, e.X, e.Y, fb);
       if (KLan.size > 400) KLan.clear(); return out; }
     // --- chiffres posés sur les cartes en couleur (comme Météociel) : valeurs aux nœuds de la grille de 0,25°, un nœud sur n selon le zoom (grille fixe sur la
     // carte : elle ne glisse pas quand on déplace la carte), interpolées entre deux heures ; s'effacent en douceur près des étiquettes et des centres A/D
@@ -600,8 +601,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const CA = (L[a] || {}).centres || [], CB = (u > .002 && L[b] || {}).centres || [], cent = [];
       if (P.lignes.some(l => l[0] === 'pmer')) { const pris = new Set();
         for (const x of CA) { let m = null, dm = 150; CB.forEach((y, i) => { const d = Math.hypot(x[1] - y[1], x[2] - y[2]); if (y[0] === x[0] && !pris.has(i) && d < dm) { dm = d; m = i; } });
-          if (m != null) { pris.add(m); const y = CB[m]; cent.push([x[0], x[1] + (y[1] - x[1]) * u, x[2] + (y[2] - x[2]) * u, Math.round(x[3] + (y[3] - x[3]) * u), 1]); } else cent.push([...x, 1 - u]); }
-        CB.forEach((y, i) => { if (!pris.has(i)) cent.push([...y, u]); }); }
+          if (m != null) { pris.add(m); const y = CB[m]; cent.push([x[0], x[1] + (y[1] - x[1]) * u, x[2] + (y[2] - x[2]) * u, Math.round(x[3] + (y[3] - x[3]) * u), 1]); } else cent.push([...x, S.play || S.pj ? 1 - u : +(u < .5)]); }
+        CB.forEach((y, i) => { if (!pris.has(i)) cent.push([...y, S.play || S.pj ? u : +(u >= .5)]); }); }   // centres A/D : nets à l'arrêt, comme les étiquettes
       const LS = lignesEcran(t);
       for (const { S2, sp } of LS) { const ton = sp[1], dk = ton === 'd', bl = ton === 'b';
         c.beginPath(); S2.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.setLineDash(bl ? [6, 4] : []);
@@ -634,9 +635,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     // ---- comparaison : état à copier (carte, instant réel, cadrage) et application sur l'autre carte, seulement si quelque chose change (pas d'aller-retour sans fin)
     let ATT = CMP ? { p: CMP.p, tv: CMP.tv, z: CMP.z } : null, manq = null, hors = false;
     root.__mid = MID; root.__ix = () => IX; root.__ze = () => ZE; if (!CMP) root.__pan0 = () => panneau();
-    root.__etat = () => IX && VB ? { p: S.p, tv: Date.parse(IX.run) + S.t * 36e5, z: { ...S.z } } : null;
+    root.__etat = () => IX && VB ? { p: S.p, tv: Date.parse(IX.run) + S.t * 36e5, z: { ...S.z }, joue: !!S.play } : null;
     root.__applique = o => applique(o);
-    function applique(o) { if (!IX || !VB || fini) { ATT = { ...ATT, ...o }; return; } let ch = false;
+    function applique(o) { if (!IX || !VB || fini) { ATT = { ...ATT, ...o }; return; } let ch = false; if (o.joue != null && !!o.joue !== !!S.pj) { S.pj = !!o.joue; ch = true; }
       if (o.p) { if (o.p === S.p) manq = null; else if (PARS[o.p] && !PARS[o.p].absent) { S.p = o.p; S.pv = null; manq = null; panneau(); precharge(S.t); rebuild(); ch = true; } else manq = o.p; }
       if (o.tv != null) { const t = (o.tv - Date.parse(IX.run)) / 36e5, E0 = IX.echeances[0]; hors = t < E0 - 1e-6 || t > TMAX() + 1e-6; const tt = Math.max(E0, Math.min(TMAX(), t)); if (Math.abs(tt - S.t) > 1e-4) { S.t = tt; precharge(tt); ch = true; } }
       const z = o.z; if (z && S.z && (Math.abs(z.s - S.z.s) > 1e-6 || Math.abs(z.cx - S.z.cx) > .01 || Math.abs(z.cy - S.z.cy) > .01)) { S.z = { ...z }; bouge(); }
