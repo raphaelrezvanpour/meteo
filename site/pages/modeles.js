@@ -558,14 +558,16 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       if (GL) GL.g.viewport(0, 0, $('toile').width, $('toile').height);
       // fond vectoriel ; sur les nuages (fond clair), traits sombres fins avec un léger halo, au-dessus des nuages comme sur la page Prévision
       // fond vectoriel ; carte « ciel » : deux jeux de traits, sombres avec un halo clair (jour), clairs et discrets (nuit), mêlés selon le soleil (voir jnTraits)
-      const dessine = (tr, fo, par) => { const g = el('g', { fill: 'none', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, par), geo = fo && !tr ? 'rgba(198,216,228,.55)' : 'rgba(12,21,34,.6)';
-        const trait = (c, st, w, da) => { if (tr) el('path', { d: pth(c), stroke: 'rgba(255,255,255,.55)', 'stroke-width': w + 1.6, ...ns }, g); el('path', { d: pth(c), stroke: st, 'stroke-width': w, ...(da ? { 'stroke-dasharray': da } : {}), ...ns }, g); };
-        for (const c of FD.dep || []) trait(c, tr ? 'rgba(12,21,34,.42)' : fo ? 'rgba(198,216,228,.2)' : 'rgba(12,21,34,.2)', .6);
-        for (const c of FD.cotes) trait(c, geo, .9); for (const c of FD.lacs) trait(c, geo, .7);
-        for (const c of FD.frontieres) trait(c, tr ? 'rgba(12,21,34,.7)' : fo ? 'rgba(198,216,228,.7)' : 'rgba(12,21,34,.65)', 1, '4 3'); return g; };
+      // cartes sombres à aplats (cumul, cumul de neige, neige au sol, neige fraîche, orages…) : li = trait sombre fin et liseré clair, comme Pluie et neige, lisible
+      // aussi bien sur le fond sombre (le liseré) que sur les bleus clairs, les jaunes et les violets foncés de l'échelle (le trait) ; avant : traits clairs à 20 %, effacés dès que la carte est coloriée
+      const dessine = (tr, fo, par, li) => { const g = el('g', { fill: 'none', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, par), geo = li ? 'rgba(8,17,28,.8)' : fo && !tr ? 'rgba(198,216,228,.55)' : 'rgba(12,21,34,.6)';
+        const trait = (c, st, w, da, h) => { if (tr || h) el('path', { d: pth(c), stroke: h || 'rgba(255,255,255,.55)', 'stroke-width': w + (h ? 1.4 : 1.6), ...ns }, g); el('path', { d: pth(c), stroke: st, 'stroke-width': w, ...(da ? { 'stroke-dasharray': da } : {}), ...ns }, g); };
+        for (const c of FD.dep || []) li ? trait(c, 'rgba(10,20,32,.58)', .75, 0, 'rgba(255,255,255,.26)') : trait(c, tr ? 'rgba(12,21,34,.42)' : fo ? 'rgba(198,216,228,.2)' : 'rgba(12,21,34,.2)', .6);
+        for (const c of FD.cotes) trait(c, geo, li ? 1.05 : .9, 0, li && 'rgba(255,255,255,.4)'); for (const c of FD.lacs) trait(c, geo, li ? .9 : .7, 0, li && 'rgba(255,255,255,.36)');
+        for (const c of FD.frontieres) trait(c, li ? 'rgba(8,17,28,.85)' : tr ? 'rgba(12,21,34,.7)' : fo ? 'rgba(198,216,228,.7)' : 'rgba(12,21,34,.65)', li ? 1.1 : 1, '4 3', li && 'rgba(255,255,255,.4)'); return g; };
       const acc = (pa, w, c, h) => { el('path', { d: pa, stroke: h, 'stroke-width': w + (w > 1.2 ? 2 : 1.5), fill: 'none', 'stroke-linejoin': 'round', ...ns }, gA); el('path', { d: pa, stroke: c, 'stroke-width': w, fill: 'none', 'stroke-linejoin': 'round', ...ns }, gA); }, gA = accOn() ? el('g', {}, hs) : null;
       if (gA) { const dep = (FD.dep || []).map(pth).join(''), pays = FD.cotes.concat(FD.lacs, FD.frontieres).map(pth).join(''); acc(dep, 1.1, 'rgba(14,28,42,.62)', 'rgba(255,255,255,.42)'); acc(pays, 1.6, 'rgba(10,20,32,.9)', 'rgba(255,255,255,.42)'); GJN = null; }
-      else GJN = cielOn() ? [dessine(1, 0, hs), dessine(0, 1, hs)] : (dessine(!!P.trait, fonce, P.trait ? hs : svg), null); jnCle = -1;
+      else GJN = cielOn() ? [dessine(1, 0, hs), dessine(0, 1, hs)] : (dessine(!!P.trait, fonce, P.trait ? hs : svg, fonce && !P.trait), null); jnCle = -1;
       B0 = []; { const r0 = m.getBoundingClientRect(); for (const o of m.querySelectorAll('.pn,.tools,.mo-lgb')) { if (o === $('pt') || o.hidden || !o.offsetWidth) continue; const r = o.getBoundingClientRect(); B0.push([r.left - r0.left - 4, r.top - r0.top - 4, r.right - r0.left + 4, r.bottom - r0.top + 4]); } }
       villes0(); peins(); }
     // jour/nuit des traits de la carte « ciel » : hauteur du soleil au centre de la vue (même formule que le shader), par paliers de 5 %
