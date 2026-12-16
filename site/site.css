@@ -1896,3 +1896,11 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 .dt-in2{width:100%;box-sizing:border-box;border:1px solid #D8DEE7;border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;color:#13224A;background:#fff}.dt-in2:focus{outline:2px solid #2F6FD6;outline-offset:0;border-color:transparent}
 .dt-res{margin-top:6px}.dt-vide{color:#5D6578;font-size:13px}
 .dt-l li{padding:6px 0}.dt-l li span{flex-direction:row;align-items:baseline;gap:7px;flex-wrap:wrap}
+
+/* fenêtre Air : polluants et courbe de l'indice sur 3 jours */
+.dt-pol{list-style:none;margin:0;padding:0}.dt-pol li{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'n v' 'b c';column-gap:10px;row-gap:5px;padding:9px 0;border-bottom:1px solid #EEEAE2}.dt-pol li:last-child{border-bottom:0}
+.dt-pn{grid-area:n;font-size:14px;color:#13224A;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.dt-pn small{font-size:11.5px;color:#8A93A3}.dt-pn em{font-style:normal;font-size:11px;font-weight:700;color:#13224A;background:#F1F4F8;border-radius:999px;padding:2px 7px}
+.dt-pol li.dm .dt-pn{font-weight:700}.dt-pv{grid-area:v;font-size:12.5px;color:#5D6578;text-align:right;white-space:nowrap}.dt-pv b{font-size:15px;color:#13224A}
+.dt-pb{grid-area:b;align-self:center;height:7px;border-radius:4px;background:#EEF1F5;overflow:hidden}.dt-pb u{display:block;height:100%;border-radius:4px;text-decoration:none}
+.dt-pc{grid-area:c;font-size:11.5px;color:#5D6578;text-align:right;min-width:64px}
+.dt-gr{display:block;width:100%;height:auto;margin-top:2px}.dt-k{font-size:9.5px;fill:#7A8394;font-family:inherit}.dt-k2{fill:#13224A;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
