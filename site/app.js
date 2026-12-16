@@ -286,8 +286,12 @@ function serie(c) {
   // ty : pluie, mêlée ou neige de chaque pas (typeP) : altitude du lieu et bande pluie-neige (AROME tant qu'il la donne, sinon z70 = iso 0 − 175 m, − 275 m dès 1 mm/h,
   // comme le ✱ du tableau, lim7), sinon thermomètre mouillé ; avant : neige sous 0,8 °C, pluie au-dessus, jamais mêlée
   const zM = zde(c), tyM = (i, r) => { if (!(r > 0)) return null; const du = J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, h = J.h && J.h[c.i] ? J.h[c.i][i] : null, z0 = J.z0 && J.z0[c.i] ? J.z0[c.i][i] : null;
-    let L = zM != null && typeof lpnB === 'function' ? lpnB(c, s, it[i]) : null; if (L == null && z0 != null) { const hi = z0 - (r / du >= 1 ? 275 : 175); L = { lo: hi - PNB, hi }; } return typeP(T[i], h, zM, L); };
+    let L = zM != null && typeof lpnB === 'function' ? lpnB(c, s, it[i]) : null; if (L == null) { const hi = l7J(i, z0, r / du); if (hi != null) L = { lo: hi - PNB, hi }; } return typeP(T[i], h, zM, L); };
+  // neige à 70 % d'un pas du mélange (m) : celle de la collecte (l7, profil IFS : thermomètre mouillé et intensité, voir collecte.limite_neige), sinon
+  // l'ancienne estimation iso 0 − 175 m (− 275 m dès 1 mm/h)
+  const L7 = J.l7 && J.l7[c.i] ? J.l7[c.i] : null, l7J = (i, z0, rh) => L7 && L7[i] != null ? L7[i] : z0 != null ? z0 - (rh >= 1 ? 275 : 175) : null;
   const mel = x => { const R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100), ty = x.map((i, k) => tyM(i, R[k])); return { ty, sn: R.map((r, k) => ty[k] === 2 ? r : 0), hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], R[k] * [0, .5, 1][ty[k] ?? 0], cv[k], jour(c, it[i]), 3, { du: J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, av: .5, ca: (J.c[c.i][i] + (J.c[c.i][i + 1] ?? J.c[c.i][i])) / 200 })), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
+      l7: x.map(i => { const du = J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, rr = Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]) / du; return l7J(i, J.z0 && J.z0[c.i] ? J.z0[c.i][i] : null, rr); }),
       // pression, isotherme 0 °C, direction du vent et humidité du mélange de modèles (IFS) : seulement si la série du jour est complète
       ...Object.fromEntries(['pm', 'z0', 'a', 'h'].map(k => [k, J[k] && J[k][c.i] && x.every(i => J[k][c.i][i] != null) ? x.map(i => J[k][c.i][i]) : (k === 'pm' || k === 'z0') && J[k] && J[k][c.i] ? x.map(i => J[k][c.i][i]) : null]).filter(([, v]) => v)),
       so: J.so && J.so[c.i] ? x.map(i => { const v = J.so[c.i][i + 1]; return v == null || v < 0 ? -1 : v * (J.pas[i + 1] - J.pas[i]); }) : null,
@@ -301,7 +305,7 @@ function serie(c) {
       for (const k of ['hr', 't', 'r', 'w', 'g', 'c', 'i', 'tp', 'ts', 'ty']) g[k] = [...g[k], ...m[k]];
       const mn = m.r.map((r, k) => r * [0, .5, 1][m.ty[k] ?? 0]);
       g.f = [...g.f, ...m.t.map((t, k) => RES7(t, m.w[k]))]; g.n = [...g.n, ...mn]; g.vg = [...g.vg, ...Array(nq).fill(false)];
-      ajoute('a', m.a); ajoute('h', m.h); ajoute('cl', null); ajoute('pq', m.pq); ajoute('pp', null); ajoute('pm', m.pm); ajoute('z0', m.z0);
+      ajoute('a', m.a); ajoute('h', m.h); ajoute('cl', null); ajoute('pq', m.pq); ajoute('pp', null); ajoute('pm', m.pm); ajoute('z0', m.z0); ajoute('l7', m.l7);
       if (g.so) g.so = [...g.so, ...(m.so || Array(nq).fill(-1))];
       g.dt = [...Array(nA).fill(1), ...m.dt]; src = `Météo-France, AROME jusqu’à ${g.hr[nA - 1] + 1}${NB}h, puis mélange de modèles`; } }
     else { g = mel(melX(p)); src = 'Mélange de modèles'; }
@@ -633,7 +637,7 @@ DEC.n = DEC.gl = DEC.r; DEC.cl = DEC.cm = DEC.ch = DEC.c = b => Math.round(b / 2
 // rp (jcles2, collecte du 16/12 et après) : pluie de chaque pas des jours (mm), de l'échéance i à i + 1, même échelle logarithmique que tp mais pour le pas seul
 // (~0,01 mm près sous 0,5 mm, 3 % au-delà). Avant, seul le cumul tp existait : vers 30 à 45 mm de cumul, un octet valait ~1 mm et un pas de 3 h ne pouvait
 // valoir que 0 ou ~1 mm (Saint-Pierre-de-Chartreuse, lundi 21/12). Prévision plus ancienne (pas de rp) : tp comme avant.
-const DEC2 = { rp: b => b == null || b >= 255 ? null : (Math.exp(b / 255 * Math.log(2001)) - 1) / 10, pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5), fi: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };
+const DEC2 = { l7: b => b == null || b >= 255 ? null : b * 20, rp: b => b == null || b >= 255 ? null : (Math.exp(b / 255 * Math.log(2001)) - 1) / 10, pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5), fi: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };
 // Le fichier d'un département doit venir du MÊME calcul que previsions.json : sinon toutes les colonnes glissent (températures d'une autre heure,
 // iso 0 « sol » et pression 997 hPa lus dans les tendances : La Scia, 14/12 vers 20 h, juste après une publication). Dernière ligne du fichier
 // (collecte.signature) : runs et nombre de colonnes ; fichier plus ancien sans elle : on vérifie au moins sa largeur.
@@ -2035,8 +2039,9 @@ const ks7 = (g, o) => g.hr.map((x, k) => x >= o.h && x < o.h + o.st ? k : -1).fi
 const LN7M = 1500, lim7 = (c, S, d, o, z) => { if (z == null || !(o.R >= .2) || o.ne || o.vg) return null; const g = d.v, ks = ks7(g, o); if (!ks.length) return null;
   const k = ks.reduce((a, j) => (g.r[j] || 0) > (g.r[a] || 0) ? j : a, ks[0]), tl = g.tp ? g.tp[k] : o.t;
   let v = g.ts && g.ts[k] != null ? lpnK(c, S, g.ts[k], tl, z) : null;
-  if (v == null) { const z0 = g.z0 && g.z0[k] != null ? g.z0[k] : o.z0; if (z0 == null) return null;
-    const du = (g.dt && g.dt[k]) || pas7(g)[k] || 1, iz = z0 - ((g.r[k] || 0) / du >= 1 ? 275 : 175);   // z70 (voir typeP)
+  if (v == null) { const z0 = g.z0 && g.z0[k] != null ? g.z0[k] : o.z0, du = (g.dt && g.dt[k]) || pas7(g)[k] || 1;
+    // z70 du pas : celle de la collecte (g.l7, profil IFS), sinon iso 0 − 175 m (− 275 m dès 1 mm/h)
+    const iz = g.l7 && g.l7[k] != null ? g.l7[k] : z0 != null ? z0 - ((g.r[k] || 0) / du >= 1 ? 275 : 175) : null; if (iz == null) return null;
     v = Math.max(0, Math.round((tl != null && tl <= 1 ? Math.min(iz, z + (tl - 1) / .0065) : iz) / 100) * 100); }
   return v > z && v - z <= LN7M ? v : null; };
 const FLK7 = html`<svg class="t7fk" width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .6v8.8M1.2 2.8l7.6 4.4M1.2 7.2l7.6-4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;

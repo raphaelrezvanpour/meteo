@@ -208,6 +208,7 @@ def iso0_pression(run, NH, la, lo):
     print('iso 0 °C et pression :', nn, 'heures sur', NH, 'en', round(time.time() - t0), 's', flush=True)
     return Z0, PM
 ISO0_IFS = os.environ.get('ISO0_IFS', '1') != '0'; NIVI = (1000, 925, 850, 700, 600, 500)
+NIVR = (1000, 925, 850, 700, 600)   # humidité relative (r) : thermomètre mouillé du profil, pour la limite pluie-neige des jours (voir limite_neige)
 SFCI = ('2t', 'tp', '10u', '10v', 'tcc', '10fg', '10fg3', 'max_10fg3', 'sf', 'lcc', 'mcc', 'hcc', 'ssrd', 'msl', '2d')
 MIROIRS_IFS = ['https://data.ecmwf.int/forecasts']   # le miroir AWS (ecmwf-forecasts.s3.eu-central-1.amazonaws.com) a les mêmes chemins mais retarde de plusieurs heures (essai du 13/12) : pas utilisé
 def plages(E, trou=1 << 20):
@@ -251,6 +252,17 @@ def semaine(la, lo, zt=None):
             print('IFS : run', f'{d:%Y-%m-%d %H} h', 'abandonné :', repr(x)[:150], flush=True); n += 1
             if n >= 2: raise
     raise RuntimeError('aucun run IFS')
+def limite_neige(T, H, Z, pluie):
+    """Altitude (m) à partir de laquelle il tombe surtout de la neige (70 %) d'après un profil de niveaux de pression (niveaux x points, du bas vers le haut) :
+    T (°C), H (humidité relative, %), Z (géopotentiel, m), pluie (mm/h) au même instant. Le site l'affiche (« neige dès … m ») au-delà d'AROME ; la pluie et
+    neige mêlées va jusqu'à 250 m plus bas. z70 = altitude du thermomètre mouillé 0 °C + 90 m − 90 m × ln(1 + 2 × pluie) (la fonte sous une pluie soutenue
+    refroidit l'air et fait descendre la neige). Réglée le 16/12 sur la limite d'AROME (lpn.py, z30 et z80 → z70), 1 236 cas case × heure à 18-57 h
+    d'IFS (une moitié des heures pour régler, l'autre pour juger) : écart médian 65 m, biais +10 m ; l'ancienne estimation (iso 0 − 175 m) : 92 m,
+    biais −75 m ; z30 (z70 − 250 m) : 69 m contre 125 m. Profil tout entier sous 0 °C (humide) : prolongé vers le bas (−0,65 °C / 100 m), borné à 0."""
+    H = np.clip(H, 5, 100)
+    tw = T * np.arctan(.151977 * np.sqrt(H + 8.313659)) + np.arctan(T + H) - np.arctan(H - 1.676331) + .00391838 * H ** 1.5 * np.arctan(.023101 * H) - 4.686035   # Stull 2011
+    w0 = np.where((tw >= 0).any(0), croise(tw, Z, 0.), Z[0] + tw[0] / .0065)
+    return np.maximum(0., w0 + 90 - 90 * np.log1p(2 * np.clip(np.nan_to_num(pluie), 0, None)))
 def t_libre(T, Z, zt):
     """Température de l'air libre (°C) à l'altitude zt (m), lue dans le profil T (°C) / Z (m) des niveaux de pression (niveaux x points, du bas vers le haut),
     par interpolation linéaire entre les deux niveaux qui l'encadrent : le même profil que l'isotherme 0 °C (croise), donc toujours cohérent avec lui.
@@ -299,7 +311,7 @@ def semaine_run(la, lo, d, pas, zt=None):
             for essai in range(3):
                 try:
                     if essai: b = MIROIRS_IFS[(essai + 1) % len(MIROIRS_IFS)]; idx = [json.loads(l) for l in requests.get(u(s, 'index', b), timeout=60).text.splitlines()]
-                    champs(s, [e for e in idx if e['levtype'] == 'pl' and e['param'] in ('t', 'gh') and int(e.get('levelist') or 0) in NIVI and e['param'] + str(int(e['levelist'])) not in o], b, o, lambda e: str(int(e['levelist'])))
+                    champs(s, [e for e in idx if e['levtype'] == 'pl' and ((e['param'] in ('t', 'gh') and int(e.get('levelist') or 0) in NIVI) or (e['param'] == 'r' and int(e.get('levelist') or 0) in NIVR)) and e['param'] + str(int(e['levelist'])) not in o], b, o, lambda e: str(int(e['levelist'])))
                     break
                 except Exception as x:
                     if STOP: raise
@@ -373,26 +385,40 @@ def semaine_run(la, lo, d, pas, zt=None):
                 tl = [[None if not np.isfinite(x) else round(float(x), 1) for x in r] for r in TL.T]; print('IFS : air libre à l\'altitude des lieux pour', int(np.isfinite(zt).sum()), 'points', flush=True)
             except Exception as e: print('IFS : air libre indisponible', repr(e)[:150], flush=True); tl = None
     elif ISO0_IFS: print('IFS : niveaux de pression incomplets', len(ok6), 'échéances', flush=True)
+    # altitude où il tombe surtout de la neige (70 %), au-delà d'AROME : voir limite_neige ; interpolée dans le temps comme l'iso 0
+    l7 = None
+    okr = [j for j in ok6 if all(f'r{n}' in R[j][1] for n in NIVR)]
+    if len(okr) >= 2 and all('tp' in o for _, o in R):
+        try:
+            t_ = time.time(); Lk = np.array([limite_neige(np.stack([R[j][1][f't{n}'] - 273.15 for n in NIVR]), np.stack([R[j][1][f'r{n}'] for n in NIVR]), np.stack([R[j][1][f'gh{n}'] for n in NIVR]),
+                                                      (R[j][1]['tp'] - (R[j - 1][1]['tp'] if j else 0)) * 1000 / (pas[j] - (pas[j - 1] if j else 0))) for j in okr], 'f4')
+            P7 = np.array([pas[j] for j in okr], 'f4'); M7 = np.empty((len(pas), Lk.shape[1]), 'f4')
+            for j, s in enumerate(pas):
+                k = int(np.clip(np.searchsorted(P7, s), 1, len(P7) - 1)); f = float(np.clip((s - P7[k - 1]) / (P7[k] - P7[k - 1]), 0, 1)); M7[j] = Lk[k - 1] + f * (Lk[k] - Lk[k - 1])
+            l7 = np.rint(M7).astype(int).T.tolist(); print('IFS : limite pluie-neige (neige à 70 %) sur', len(okr), 'échéances en', round(time.time() - t_, 1), 's', flush=True)
+        except Exception as e: print('IFS : limite pluie-neige indisponible', repr(e)[:150], flush=True); l7 = None
     # direction du vent (d'où il vient, degrés) et humidité relative (%, d'après le point de rosée à 2 m) : pour les tableaux des jours suivants
     a = col([[int(round(float(x))) % 360 for x in np.degrees(np.arctan2(-o['10u'], -o['10v'])) % 360] for _, o in R])
     hr = None
     if all('2d' in o for _, o in R):
         es = lambda t: np.exp(17.625 * t / (243.04 + t)); hr = col([[int(round(float(x))) for x in np.clip(100 * es(o['2d'] - 273.15) / es(o['2t'] - 273.15), 1, 100)] for _, o in R]); print('IFS : humidité', flush=True)
     else: print('IFS : pas de point de rosée, humidité indisponible au-delà d\'AROME', flush=True)
-    return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', **({'pm': pm} if pm else {}), **({'z0': z0} if z0 else {}), **({'tl': tl} if tl else {}), **({'z0v': z0v} if z0v else {}), a=a, **({'h': hr} if hr else {}), t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F(cle, lambda x: x * (1 if cle == 'c3' else tc))), **({'so': so} if so else {}))
+    return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', **({'pm': pm} if pm else {}), **({'z0': z0} if z0 else {}), **({'l7': l7} if l7 else {}), **({'tl': tl} if tl else {}), **({'z0v': z0v} if z0v else {}), a=a, **({'h': hr} if hr else {}), t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F(cle, lambda x: x * (1 if cle == 'c3' else tc))), **({'so': so} if so else {}))
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
 CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq', 'or', 'gl', 'so'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq', 'so'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
 # colonnes ajoutées après les tendances (pression mer, isotherme 0 °C) : un site plus ancien lit cles, jcles, tcles dans l'ordre et ignore la suite
-CC2, JC2 = ['pm', 'z0'], ['pm', 'z0', 'a', 'h', 'fi', 'rp']   # jours : aussi la direction du vent, l'humidité (absentes des colonnes jcles), la fiabilité du jour (%, ens.py)
+CC2, JC2 = ['pm', 'z0'], ['pm', 'z0', 'a', 'h', 'fi', 'rp', 'l7']   # jours : aussi la direction du vent, l'humidité (absentes des colonnes jcles), la fiabilité du jour (%, ens.py)
 # et la pluie de chaque pas (rp). Pourquoi rp : « tp » (jcles) est le cumul depuis le début du run, sur un octet à l'échelle logarithmique ; vers 30 à 45 mm de cumul,
 # un octet vaut ~1 mm, si bien que la pluie d'un pas de 3 h (différence de deux cumuls) ne pouvait valoir que 0 ou ~1 mm (Saint-Pierre-de-Chartreuse, lundi 21/12 :
 # créneaux à 0 ou 1 mm, risques de 100 % sur des créneaux « secs »). rp code la pluie du pas elle-même (de l'échéance i à i + 1, comme le site la calcule) sur la
 # même échelle : ~0,01 mm près sous 0,5 mm, 3 % près au-delà. « tp » reste dans jcles pour les pages déjà ouvertes (un site plus ancien ignore rp) ; le site
 # récent refait le cumul à partir de rp quand jcles2 le contient (et lit tp comme avant sur une prévision plus ancienne).
+# l7 : altitude où il tombe surtout de la neige (70 %), pas par pas, d'après le profil IFS (limite_neige), décalée comme l'iso 0 mélangé (modeles.melange) ;
+# le site s'en sert au-delà d'AROME (sinon iso 0 − 175 m comme avant).
 def octet2(k, x):
     """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité et fiabilité % (par 0,4)."""
     x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5, 'fi': lambda v: v * 2.5,
-         'rp': lambda v: np.log1p(np.clip(v, 0, None) * 10) / np.log(2001) * 255}[k](x)   # rp : pluie du pas (mm), 0 à ~196 mm (254)
+         'rp': lambda v: np.log1p(np.clip(v, 0, None) * 10) / np.log(2001) * 255, 'l7': lambda v: v / 20}[k](x)   # rp : pluie du pas (mm), 0 à ~196 mm (254)
     return np.where(np.isfinite(y), np.clip(np.round(np.nan_to_num(y)), 0, 254), 255).astype('uint8')
 def pluie_pas(jours, a, b):
     """Pluie de chaque pas des jours (mm) pour les points a:b : de l'échéance i à l'échéance i + 1 (cumul tp), comme le site la lit (TP[i + 1] - TP[i]) ;
