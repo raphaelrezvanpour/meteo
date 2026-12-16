@@ -250,11 +250,25 @@ onmessage = async e => { const m = e.data; try {
     const X0 = tx(lon(bx0)), X1 = tx(lon(bx1)), Y0 = ty(merc(by0)), Y1 = ty(merc(by1)), sx = W / (X1 - X0), sy = H / (Y1 - Y0), tu = [];
     if (bx1 > bx0 && by1 > by0) for (let y = Math.floor(Y0 / 256); y <= Math.floor((Y1 - 1e-6) / 256); y++) for (let x = Math.floor(X0 / 256); x <= Math.floor((X1 - 1e-6) / 256); x++) tu.push([x, y]);
     return { dpr, bx0, by0, bx1, by1, W, H, z, N, X0, X1, Y0, Y1, sx, sy, tu, vide: bx1 <= bx0 || by1 <= by0 }; };
+  // Zoom sans « dézoom » (double tampon) : une toile nette garde son cadre ET son image tant que l'image du nouveau cadre n'est pas prête ; le nouveau cadre
+  // et sa nouvelle image apparaissent ensemble, dans la même image de l'écran (jamais l'ancienne image étirée dans le nouveau cadre, jamais une toile vidée).
+  // Le cadre (transform) est donc posé par le dessin, pas par le rendu de la page. Prête : chaque tuile du relief est là, ou sa tuile parente (niveau
+  // inférieur) qui la remplace en attendant ; au plus 1,5 s d'attente.
+  const trFin = Q => `translate(${Q.bx0.toFixed(4)}px,${Q.by0.toFixed(4)}px) scale(${(Q.bx1 - Q.bx0).toFixed(4)},${(Q.by1 - Q.by0).toFixed(4)})`;
+  const cleFin = Q => Q.vide ? 'vide' : [Q.bx0, Q.by0, Q.bx1, Q.by1, Q.W, Q.H, Q.z].join('|');
+  const relPret = (z, x, y, sansPool) => { const k = z + '/' + x + '/' + y; if (FIN.co.get('rel|' + k)) return true; if (sansPool) { const e = FIN.tu.get(k); if (e && e.a) return true; } return !!relParent(z, x, y); };
+  const cadrePret = (Q, sansPool) => Q.vide || Q.z < 9 || Q.tu.every(([x, y]) => relPret(Q.z, x, y, sansPool));
+  const ATT_FIN = 1500;
   function ReliefFin({ V, l0, t0, Sw, Sh, B, Wv, Hm, G, ver }) {
-    const cv = useRef(null), [n, setN] = useState(0), Q = cadreFin(V, l0, t0, Sw, Sh, B, Wv, Hm), { bx0, by0, bx1, by1, W, H } = Q;
-    useEffect(() => { const c = cv.current; if (!c || bx1 <= bx0 || by1 <= by0) return; let vivant = true; c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    const c1 = useRef(null), c2 = useRef(null), A = useRef({ vis: 0 }), [n, setN] = useState(0), Q = cadreFin(V, l0, t0, Sw, Sh, B, Wv, Hm), { bx0, by0, bx1, by1, W, H } = Q;
+    useEffect(() => { const T = [c1.current, c2.current]; if (!T[0] || !T[1]) return; const st = A.current;
+      if (bx1 <= bx0 || by1 <= by0) { T.forEach(x => { x.style.display = 'none'; }); st.cle = 'vide'; return; }
+      // la nouvelle image se dessine dans la toile cachée ; la toile montrée garde son cadre et son image jusqu'à l'échange
+      const c = T[1 - st.vis]; let vivant = true, posee = false; c.width = W; c.height = H; c.dataset.img = trFin(Q); /* data-img : cadre de l'image contenue */ const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      const montre = () => { if (!vivant || posee) return; posee = true; clearTimeout(tm); c.style.transform = trFin(Q); c.style.display = ''; T[st.vis].style.display = 'none'; st.vis = 1 - st.vis; st.cle = cleFin(Q); };
+      const tm = setTimeout(montre, ATT_FIN);
       const { z, X0, X1, Y0, Y1, sx, sy } = Q;
-      if (z < 9) return () => { vivant = false; };   // niveaux 8 et moins : un pixel de tuile (≥ 430 m) est plus grossier que l'image unique (≈ 340 m), qui suffit
+      if (z < 9) { montre(); return () => { vivant = false; clearTimeout(tm); }; }   // niveaux 8 et moins : un pixel de tuile (≥ 430 m) est plus grossier que l'image unique (≈ 340 m), qui suffit
       if (ver === 'rel') {   // relief seul (carte graphique) : tuiles calculées hors de la page, la plus proche du centre d'abord ; en attendant, le niveau inférieur
         const cx = (X0 + X1) / 512, cy = (Y0 + Y1) / 512, L = [], K = new Set();
         for (let y = Math.floor(Y0 / 256); y <= Math.floor((Y1 - 1e-6) / 256); y++) for (let x = Math.floor(X0 / 256); x <= Math.floor((X1 - 1e-6) / 256); x++) { L.push([x, y, (x + .5 - cx) ** 2 + (y + .5 - cy) ** 2]); K.add(z + '/' + x + '/' + y); }
@@ -263,29 +277,30 @@ onmessage = async e => { const m = e.data; try {
         let manque = 0;
         for (const [x, y] of L) { const t = FIN.co.get('rel|' + z + '/' + x + '/' + y); if (t) { pose(t, x, y); continue; } manque++;
           const p = relParent(z, x, y); if (p) { const s = 256 >> p.d; g.drawImage(p.c, (x - (p.x << p.d)) * s, (y - (p.y << p.d)) * s, s, s, (x * 256 - X0) * sx, (y * 256 - Y0) * sy, 256 * sx + .5, 256 * sy + .5); } }
-        const f = (zz, x, y) => { if (!vivant || zz !== z || !K.has(z + '/' + x + '/' + y)) return; const t = FIN.co.get('rel|' + z + '/' + x + '/' + y); if (t) pose(t, x, y); };
-        RP.abo.add(f);
+        const f = (zz, x, y) => { if (!vivant || zz !== z || !K.has(z + '/' + x + '/' + y)) return; const t = FIN.co.get('rel|' + z + '/' + x + '/' + y); if (t) pose(t, x, y); if (!posee && cadrePret(Q)) montre(); };
+        RP.abo.add(f); if (cadrePret(Q)) montre();
         // les tuiles manquantes ne sont demandées qu'une fois le zoom ou le déplacement posé (0,25 s) : pendant un pincement, les niveaux traversés ne se téléchargent pas
         const tq = setTimeout(() => { if (!vivant) return; RP.veut = K; garde(K);
           L.forEach(([x, y], i) => { const e = FIN.tu.get(z + '/' + x + '/' + y); if (e && e.a) relEssai(z, x, y); else altTuile(z, x, y, null, i); }); }, manque ? 250 : 0);
-        return () => { vivant = false; clearTimeout(tq); RP.abo.delete(f); }; }
+        return () => { vivant = false; clearTimeout(tq); clearTimeout(tm); RP.abo.delete(f); }; }
       const dispo = (x, y) => { const k = z + '/' + x + '/' + y, e = FIN.tu.get(k); return FIN.co.has(ver + '|' + k) || !!(e && e.a); };   // déjà décodée : on la dessine sans rien télécharger
       const dessine = (x, y) => { const t = couleurTuile(z, x, y, G, ver); if (!t || !vivant) return !!t; g.drawImage(t, (x * 256 - X0) * sx, (y * 256 - Y0) * sy, 256 * sx + .5, 256 * sy + .5); return true; };
       const K = new Set(); for (let y = Math.floor(Y0 / 256); y <= Math.floor((Y1 - 1e-6) / 256); y++) for (let x = Math.floor(X0 / 256); x <= Math.floor((X1 - 1e-6) / 256); x++) K.add(z + '/' + x + '/' + y);
       const manq = [];
       for (let y = Math.floor(Y0 / 256); y <= Math.floor((Y1 - 1e-6) / 256); y++) for (let x = Math.floor(X0 / 256); x <= Math.floor((X1 - 1e-6) / 256); x++)
         if (!(dispo(x, y) && dessine(x, y))) manq.push([x, y]);
+      let reste = manq.length; if (!reste) montre();   // (coloriage par tuile, sans carte graphique) : échange quand toutes les tuiles sont dessinées
       // les tuiles manquantes ne sont demandées qu'une fois le zoom ou le déplacement posé (0,35 s) : pendant un pincement, les niveaux traversés
       // ne se téléchargent plus ; la file garde seulement la vue en cours (garde)
       // une tuile qui arrive complète ses voisines déjà dessinées : elles sont recalculées avec la bonne marge (plus de couture entre les deux)
       const voisinesAussi = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const xx = x + dx, yy = y + dy, c = FIN.co.get(ver + '|' + z + '/' + xx + '/' + yy);
         if (c && c.nb < 8 && K.has(z + '/' + xx + '/' + yy)) dessine(xx, yy); } };
-      const tq = setTimeout(() => { if (!vivant) return; garde(K); for (const [x, y] of manq) if (!dessine(x, y)) altTuile(z, x, y, () => { if (vivant && dessine(x, y)) voisinesAussi(x, y); }); }, manq.length ? 350 : 0);
-      return () => { vivant = false; clearTimeout(tq); }; }, [V.s, V.x, V.y, W, H, ver, n]);
-    if (bx1 <= bx0 || by1 <= by0) return null;
+      const tq = setTimeout(() => { if (!vivant) return; garde(K); for (const [x, y] of manq) if (!dessine(x, y)) altTuile(z, x, y, () => { if (vivant && dessine(x, y)) { voisinesAussi(x, y); if (--reste <= 0) montre(); } }); else if (--reste <= 0) montre(); }, manq.length ? 350 : 0);
+      return () => { vivant = false; clearTimeout(tq); clearTimeout(tm); }; }, [V.s, V.x, V.y, W, H, ver, n]);
     // boîte de 1 × 1 px agrandie par transform : le navigateur arrondit au pixel entier la position et la taille d'un élément AVANT le zoom de la caméra
-    // (184,63 px → 185 px, soit 7 pixels d'écran au zoom ×12, davantage au-delà) : la toile se décalait et laissait voir l'image floue au bord ; un transform n'est pas arrondi
-    return html`<canvas ref=${cv} class="mt-fin" aria-hidden="true" style=${`transform:translate(${bx0.toFixed(4)}px,${by0.toFixed(4)}px) scale(${(bx1 - bx0).toFixed(4)},${(by1 - by0).toFixed(4)})`}></canvas>`;
+    // (184,63 px → 185 px, soit 7 pixels d'écran au zoom ×12, davantage au-delà) : la toile se décalait et laissait voir l'image floue au bord ; un transform n'est pas arrondi.
+    // Deux toiles (double tampon) : cadre et affichage posés par le dessin (voir trFin)
+    return html`<canvas ref=${c1} class="mt-fin" aria-hidden="true" style="display:none"></canvas><canvas ref=${c2} class="mt-fin" aria-hidden="true" style="display:none"></canvas>`;
   }
 
   // ---- couche colorée du relief net, dessinée par la carte graphique (WebGL 2 ; fluide.js, EMB_FLUIDE.gl) ----
@@ -330,8 +345,13 @@ void main(){
   // abo(f) : la page demande un nouveau dessin (lecture, grille chargée), sans nouveau rendu
   function CoucheFin({ V, l0, t0, Sw, Sh, B, Wv, Hm, relG, lit, abo }) {
     const cv = useRef(null), S = useRef(null), q = useRef(null), dR = useRef(null), Q = q.current = cadreFin(V, l0, t0, Sw, Sh, B, Wv, Hm);
-    const dessine = dR.current = () => { const st = S.current, c = cv.current, Q = q.current; if (!st || !c || st.perdu) return; const g = st.g, U = st.P.U;
-      if (c.width !== Q.W || c.height !== Q.H) { c.width = Q.W; c.height = Q.H; }
+    const dessine = dR.current = () => { const st = S.current, c = cv.current; if (!st || !c || st.perdu) return; const g = st.g, U = st.P.U;
+      // double tampon (voir trFin) : le nouveau cadre n'est adopté (taille, place) qu'au moment où son image est prête ; d'ici là, l'image se redessine dans l'ancien cadre
+      const Qn = q.current, kn = cleFin(Qn); if (kn !== st.cle) { const t = performance.now(); if (!st.tA || st.kA !== kn) { st.tA = t; st.kA = kn; }
+        if (!st.Qa || cadrePret(Qn, !rpPool()) || t - st.tA >= ATT_FIN) { st.Qa = Qn; st.cle = kn; st.tA = 0; c.style.display = Qn.vide ? 'none' : ''; if (!Qn.vide) c.style.transform = trFin(Qn); }
+        else { clearTimeout(st.tB); st.tB = setTimeout(() => st.plus(), ATT_FIN - (t - st.tA) + 20); } }
+      const Q = st.Qa; if (Q.vide) return;
+      if (c.width !== Q.W || c.height !== Q.H) { c.width = Q.W; c.height = Q.H; } c.dataset.img = trFin(Q);   // data-img : cadre de l'image contenue
       g.disable(g.SCISSOR_TEST); g.viewport(0, 0, c.width, c.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
       const L = Q.vide || Q.z < 9 ? null : lit(); if (!L) return;
       const tA = st.grille(L.A), tB = L.B === L.A ? tA : st.grille(L.B);
@@ -350,7 +370,10 @@ void main(){
         if (x1 <= x0 || y1 <= y0) continue;
         g.bindTexture(g.TEXTURE_2D, st.tuile(tk, rc.rel)); g.uniform4f(U.Rt, rx, ry, rw, rh); g.uniform3f(U.T, tx, ty, tz);
         g.scissor(x0, c.height - y1, x1 - x0, y1 - y0); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
-      if (manque && !st.tq) st.tq = setTimeout(() => { st.tq = 0; st.plus(); }, 400); };
+      if (manque && !st.tq) st.tq = setTimeout(() => { st.tq = 0; st.plus(); }, 400);
+      // lecture : grille d'un pas suivant envoyée à la carte graphique entre deux images, avant qu'elle serve (pas d'envoi de 7 millions de points au moment du pas)
+      const G1 = L.pro && L.pro.find(G => G && !st.gr.has(G.id)); if (G1 && !st.pre) { st.pre = 1; const fait = () => { st.pre = 0; if (S.current === st && !st.perdu && !st.gr.has(G1.id)) st.grille(G1); };
+        if (window.requestIdleCallback) requestIdleCallback(fait, { timeout: 300 }); else setTimeout(fait, 16); } };
     useEffect(() => { const c = cv.current, F = window.EMB_FLUIDE, g = c && F.gl.ctx(c); if (!g) return; let P;
       try { P = F.gl.prog(g, FS_FIN); } catch (e) { console.warn('relief net', e); return; }
       g.useProgram(P.p); g.uniform1i(P.U.Rl, 0); g.uniform1i(P.U.GA, 1); g.uniform1i(P.U.GB, 2);
@@ -371,11 +394,12 @@ void main(){
           par(false); st.gr.set(G.id, t); return t; },
         plus() { if (!st.raf) st.raf = requestAnimationFrame(() => { st.raf = 0; dR.current(); }); } };
       const perte = e => { e.preventDefault(); st.perdu = true; }; c.addEventListener('webglcontextlost', perte);
-      const off = abo(() => dR.current()), fA = () => st.plus(); RP.abo.add(fA); dR.current();   // tuile du relief calculée : nouveau dessin
-      return () => { off(); RP.abo.delete(fA); clearTimeout(st.tq); cancelAnimationFrame(st.raf); c.removeEventListener('webglcontextlost', perte); st.tu.forEach(t => g.deleteTexture(t)); st.gr.forEach(t => g.deleteTexture(t)); S.current = null;
+      // tuile du relief calculée : nouveau dessin ; si un nouveau cadre attend, tout de suite (même image de l'écran que le relief, qui change de cadre au même appel)
+      const off = abo(() => dR.current()), fA = () => { if (st.Qa && cleFin(q.current) !== st.cle) dR.current(); else st.plus(); }; RP.abo.add(fA); dR.current();
+      return () => { off(); RP.abo.delete(fA); clearTimeout(st.tq); clearTimeout(st.tB); cancelAnimationFrame(st.raf); c.removeEventListener('webglcontextlost', perte); st.tu.forEach(t => g.deleteTexture(t)); st.gr.forEach(t => g.deleteTexture(t)); S.current = null;
         const ex = g.getExtension('WEBGL_lose_context'); ex && ex.loseContext(); }; }, []);
     useEffect(() => { dessine(); });
-    return html`<canvas ref=${cv} class="mt-fin" aria-hidden="true" style=${Q.vide ? 'display:none' : `transform:translate(${Q.bx0.toFixed(4)}px,${Q.by0.toFixed(4)}px) scale(${(Q.bx1 - Q.bx0).toFixed(4)},${(Q.by1 - Q.by0).toFixed(4)})`}></canvas>`;
+    return html`<canvas ref=${cv} class="mt-fin" aria-hidden="true" style="display:none"></canvas>`;
   }
 
   const CSS = `.mts{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0B1A33;color:#fff}
@@ -557,6 +581,7 @@ void main(){
   //  - saut de plus de 80 cm en 24 h dans la série du point : douteux ;
   //  - très loin du bulletin d'avalanche du massif à la même altitude (±300 m) : moins de la moitié moins 10 cm, ou plus de 1,5 fois plus 15 cm.
   // Retour : { ok : mesures affichables (≥ 1 cm, vraisemblables), ecart : [{ m, r : raison }], zero : nombre de 0 cm }
+  let VMC = null;   // dernier contrôle des mesures (voir STm dans la page)
   const verifMes = (STm, BR, massif) => { const ok2 = [], ecart = []; let zero = 0;
     const dk = (a, b, c, d) => 111.2 * Math.hypot(a - c, (b - d) * Math.cos((a + c) * Math.PI / 360));
     for (const m of STm) { if (!(m.hs >= 1)) { zero++; continue; } const z = m.z, V = ok(z) ? STm.filter(o => o !== m && ok(o.z) && ok(o.hs) && dk(m.la, m.lo, o.la, o.lo) < 25) : [];
@@ -654,10 +679,17 @@ void main(){
       finDessin(); };
     // zoomé (relief net affiché), la lecture attend que les grilles fines du moment soient chargées
     const finPret = () => !finAbo.current.size || !litR.current || litR.current(true);
+    // rythme de la lecture (fluidité) : le temps de l'horloge, sans plafond de 100 ms par image (une image lente ne ralentit plus la lecture) ; si la grille fine
+    // du pas suivant n'est pas encore là, freinage doux jusqu'au bord du pas (au lieu d'un arrêt net), puis reprise douce ; jamais plus vite que la normale.
+    // vit(v, dt, pret, reste) : nouvelle vitesse (0 à 1) ; reste : distance jusqu'au bord bloquant, en ms de lecture à vitesse normale (null : rien ne bloque)
+    const vit = (v, dt, pret, reste) => { const vm = !pret ? 0 : reste == null ? 1 : Math.min(1, Math.sqrt(2 * Math.max(0, reste) / 300)); return Math.min(vm, v + dt / 400); };
+    // la grille fine qui sera nécessaire au pas suivant (neige à venir : fin du jour i + 2 ; soleil : jour a + 2) est-elle chargée ? (seulement zoomé)
+    const finSuiv = fn => !finAbo.current.size || !litR.current || !fn || !!grR(fn);
     useEffect(() => { nfM.current.k = seg(nT)[0]; });
     useEffect(() => { if (!nfOn || !lec) return;   // lecture : un jour en 1,1 s (≈ 22 h par seconde), en continu, à chaque image de l'écran
-      let raf = 0, h = ntR.current >= HT - .01 ? 0 : ntR.current, tl = performance.now();
-      const pas = now => { const dt = Math.min(100, now - tl); tl = now; if (finPret()) h = Math.min(HT, h + dt / 1100 * 24);
+      let raf = 0, h = ntR.current >= HT - .01 ? 0 : ntR.current, tl = performance.now(), v = 1;
+      const pas = now => { const dt = Math.min(250, now - tl); tl = now; const [i] = seg(h), la = e => !e || !e.j || finSuiv(AV.jours[e.j - 1].fin), bord = !la(ET[i + 1]) ? h : !la(ET[i + 2]) ? ET[i + 1].h : null;
+        v = vit(v, dt, finPret(), bord == null ? null : (bord - h) / 24 * 1100); h = Math.min(HT, bord == null ? h + v * dt / 1100 * 24 : Math.min(bord, h + v * dt / 1100 * 24));
         if (h >= HT) { vise(HT, true); nfAuto.current = false; setLec(false); return; } vise(h); raf = requestAnimationFrame(pas); };
       raf = requestAnimationFrame(pas); return () => cancelAnimationFrame(raf); }, [nfOn, lec]);
     // soleil : les jours se suivent en fondu continu (un jour en 1,5 s, sans pause sur chaque jour), à chaque image de l'écran ; images des jours a et b
@@ -670,8 +702,9 @@ void main(){
       const d0 = performance.now(); const st = now => { const x = Math.min(1, (now - d0) / ms); soV.current = x < 1 ? { a, b: k, f: x * x * (3 - 2 * x) } : { a: k, b: k, f: 0 }; soPeint(); if (x < 1) soA.current = requestAnimationFrame(st); };
       soA.current = requestAnimationFrame(st); };
     useEffect(() => { if (!soOn || !lec) return; cancelAnimationFrame(soA.current);
-      const v = soV.current; let raf = 0, fin = 0, t = v.f < .5 ? v.a : v.b, tl = performance.now(); if (t >= NS) t = 1;
-      const pas = now => { const dt = Math.min(100, now - tl); tl = now; if (finPret()) t = Math.min(NS, t + dt / 1500);
+      const v = soV.current; let raf = 0, fin = 0, t = v.f < .5 ? v.a : v.b, tl = performance.now(), vt = 1; if (t >= NS) t = 1;
+      const pas = now => { const dt = Math.min(250, now - tl); tl = now; const a0 = Math.floor(t), la = k => k >= NS || finSuiv((SER.jours[k] || {}).fin), bord = !la(a0) ? t : !la(a0 + 1) ? a0 + 1 : null;
+        vt = vit(vt, dt, finPret(), bord == null ? null : (bord - t) * 1500); t = Math.min(NS, bord == null ? t + vt * dt / 1500 : Math.min(bord, t + vt * dt / 1500));
         const a = Math.floor(t); soV.current = { a, b: Math.min(NS, a + 1), f: t - a }; soPeint();
         if (t < NS) { raf = requestAnimationFrame(pas); return; }
         if (nfAuto.current) fin = setTimeout(() => { nfAuto.current = false; setLec(false); soVers(1, 900); }, 1500); else setLec(false); };   // première ouverture : retour à demain
@@ -706,19 +739,20 @@ void main(){
     // Pendant une lecture, la grille du pas d'après se charge à l'avance. Seules les grilles utiles sont demandées (moment posé sur un jour : une seule).
     litR.current = chk => {
       if (!SER) { if (!finG) return chk ? true : null; const A = { id: 'ep' + vq, w: finG.w, h: finG.h, src: finG.im || finG.a }; return chk ? true : { kd: 0, A, B: A, f: 0 }; }
-      let a, b, f, z0 = false;
+      let a, b, f, z0 = false, pro = null;   // pro : grilles des pas suivants déjà chargées, envoyées à l'avance à la carte graphique (CoucheFin), pas au moment du pas
       if (nfOn) { const [i, ff] = seg(ntR.current), eA = ET[i], eB = ET[i + 1]; f = eB ? ff : 0; z0 = !eA.j && f > .001;
         a = eA.j ? AV.jours[eA.j - 1].fin : null; b = eB && eB.j ? AV.jours[eB.j - 1].fin : a;
-        if (lec && ET[i + 2]) grR(AV.jours[ET[i + 2].j - 1].fin); }
-      else { const v = soV.current; a = (SER.jours[v.a - 1] || {}).fin; b = (SER.jours[v.b - 1] || {}).fin; f = v.f; if (lec && v.b < NS) grR(SER.jours[v.b].fin); }
+        if (lec && ET[i + 2]) pro = [b, AV.jours[ET[i + 2].j - 1].fin]; }
+      else { const v = soV.current; a = (SER.jours[v.a - 1] || {}).fin; b = (SER.jours[v.b - 1] || {}).fin; f = v.f; if (lec && v.b < NS) pro = [b, SER.jours[v.b].fin]; }
+      if (pro && !chk) pro = pro.map(grR).filter(Boolean); else if (pro) pro.forEach(grR);
       if (f >= .999 && b) { a = b; f = 0; z0 = false; } else if (f <= .001) b = a;
       if (!a && !b) return chk ? !z0 : null;   // pas de grille publiée (ou « maintenant », sans neige) : images seules
       const gA = z0 || !a ? null : grR(a), gB = b === a ? gA : grR(b);
       if (chk) return (z0 || !!gA) && !!gB;
       const kd = nfOn ? 1 : 2;
-      if (z0) return gB ? { kd, A: gB, B: gB, f, zA: 1 } : null;
-      if (gA && gB) return { kd, A: gA, B: gB, f, zA: 0 };
-      const g1 = gA || gB; return g1 ? { kd, A: g1, B: g1, f: 0, zA: 0 } : null; };
+      if (z0) return gB ? { kd, A: gB, B: gB, f, zA: 1, pro } : null;
+      if (gA && gB) return { kd, A: gA, B: gB, f, zA: 0, pro };
+      const g1 = gA || gB; return g1 ? { kd, A: g1, B: g1, f: 0, zA: 0, pro } : null; };
     const chargeSer = () => { if (!serF) return; const C = serC.current, e = C.get(serF); if (e) { if (e.d && (!serG || serG.f !== serF)) setTimeout(() => setSerG(e.d), 0); return; }
       const en = { d: null }; C.set(serF, en); const im = new Image(); im.crossOrigin = 'anonymous';
       im.onload = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
@@ -735,9 +769,13 @@ void main(){
     const MGS = mg && mg._ok ? mg.stations : [], fMap = new Map(); MGS.forEach(f => { if (f.sk && f.sk.id) fMap.set(f.sk.id, f); });
     const prev = s => { const f = fMap.get(s.id); if (f) return { f, d: 0 }; let b = null, bd = 12; for (const g of MGS) { const d = dkm(s.la, s.lo, g.la, g.lo); if (d < bd) { bd = d; b = g; } } return b ? { f: b, d: bd < 3 ? 0 : bd } : null; };   // à moins de 3 km : la même station
     const BR = bra || null, massif = (la, lo) => BR && M.massifDe ? M.massifDe(la, lo) : null;
-    const STm = MO && Array.isArray(MO.stations) ? MO.stations.filter(x => ok(x.hs) && ok(x.la) && x.src !== 'eccc' && (!x.t || now - Date.parse(x.t.length <= 10 ? x.t + 'T12:00:00Z' : x.t) < 36 * 36e5)) : [];
+    // mesures et leur contrôle (comparaisons entre toutes les mesures, massif de chaque point) : refaits seulement si les données, la carte ou la minute changent
+    // (la lecture redessine la page à chaque jour)
+    const vmK = [MO, BR, B, Math.floor(now / 6e4)], vmC = VMC && VMC.k.every((x, i) => x === vmK[i]) ? VMC : null;
+    const STm = vmC ? vmC.STm : MO && Array.isArray(MO.stations) ? MO.stations.filter(x => ok(x.hs) && ok(x.la) && x.src !== 'eccc' && (!x.t || now - Date.parse(x.t.length <= 10 ? x.t + 'T12:00:00Z' : x.t) < 36 * 36e5)) : [];
     // hauteurs mesurées : contrôle de vraisemblance (jamais 0 cm affiché ; mesures douteuses écartées, avec leur raison, plutôt qu'un chiffre faux)
-    const VERIF = verifMes(STm.filter(m => m.lo >= B[0] - .3 && m.lo <= B[2] + .3 && m.la >= B[1] - .3 && m.la <= B[3] + .3), BR, massif), MOK = VERIF.ok;
+    const VERIF = vmC ? vmC.V : verifMes(STm.filter(m => m.lo >= B[0] - .3 && m.lo <= B[2] + .3 && m.la >= B[1] - .3 && m.la <= B[3] + .3), BR, massif), MOK = VERIF.ok;
+    if (!vmC) VMC = { k: vmK, STm, V: VERIF };
     const vi = E.ville ? E.ville() : null, proche = vi ? S.map(s => ({ s, d: dkm(vi.la, vi.lo, s.la, s.lo) })).sort((a, b) => a.d - b.d) : [], viOk = !!(vi && proche.length && proche[0].d < 150);
     const selS = sel ? S.find(s => s.id === sel) || null : null;
 

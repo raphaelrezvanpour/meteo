@@ -437,6 +437,54 @@
       for (let i = 0; i < W; i++) { const v = Math.max(0, Math.min(100, cnCR(ry(i, y - 1), ry(i, y), ry(i, y + 1), ry(i, y + 2), t))), g = Math.round(v * 2.55), o = (j * W + i) * 4; d[o] = d[o + 1] = d[o + 2] = g; d[o + 3] = 255; } }
     c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(im, 0, 0);
     if (CNC.size > 40) CNC.clear(); CNC.set(cle, c); return c; };
+  // lecture (fluidité) : chaque heure est agrandie à la taille de l'écran UNE fois (même dessin que ci-dessus, lu une seule fois : valeurs grises gardées),
+  // puis, à chaque image de l'écran, les deux heures sont mêlées et classées directement dans un tableau gardé (pas de lecture de la toile, pas de déchet) :
+  // même méthode (valeurs mélangées, contours qui glissent), même résultat. Les heures suivantes se préparent à l'avance, par bandes, entre deux images.
+  // La découpe sur les terres (le tracé des côtes, refait à chaque image) devient un masque calculé une fois pour la vue : chaque point garde la part de terre.
+  const CN_L32 = (() => { const b = new Uint8Array(1024); b.set(CN_LUT); return new Uint32Array(b.buffer); })(), CN_LA = (() => { const t = new Uint8Array(256); for (let v = 0; v < 256; v++) t[v] = CN_LUT[v * 4 + 3]; return t; })();
+  const CN_BANDE = 160000;   // points préparés par pause (≈ 1/6 d'écran de téléphone)
+  const cnLecture = (M, N, O, gk, w, h, dx, dy, dw, dh, k0, f, n, masque) => {
+    let Gc = M.cnG; if (!Gc || Gc.k !== gk) Gc = M.cnG = { k: gk, h: new Map(), a: null, p: null, t: 0, m: undefined };
+    const m = w * h, S = M.cnS || (M.cnS = document.createElement('canvas')), bh = Math.max(16, Math.floor(CN_BANDE / w));
+    // une bande de l'heure kk (lignes y0 à y1) : même agrandissement que le dessin ordinaire, découpé en lignes entières
+    const bande = (P, y1) => { const C = cnChamp(N, P.kk); if (!C) return false; if (S.width !== w || S.height !== h) { S.width = w; S.height = h; }
+      const q = S.getContext('2d', { willReadFrequently: true }), y0 = P.y; q.save(); q.beginPath(); q.rect(0, y0, w, y1 - y0); q.clip();
+      q.imageSmoothingEnabled = true; q.imageSmoothingQuality = 'high'; q.globalAlpha = 1; q.clearRect(0, y0, w, y1 - y0); q.drawImage(C, dx, dy, dw, dh); q.restore();
+      const d = q.getImageData(0, y0, w, y1 - y0).data, o = y0 * w, nb = (y1 - y0) * w; for (let i = 0; i < nb; i++) P.v[o + i] = d[i << 2];
+      if (P.a) for (let i = 0; i < nb; i++) P.a[o + i] = d[(i << 2) + 3];
+      P.y = y1; return true; };
+    const fin = P => { if (Gc.p === P) Gc.p = null; if (P.a) Gc.a = P.a; if (Gc.h.size > 48) Gc.h.clear(); Gc.h.set(P.kk, P.v); return P.v; };
+    const neuve = kk => ({ kk, y: 0, v: new Uint8Array(m), a: Gc.a ? null : new Uint8Array(m) });
+    const gris = kk => { const v = Gc.h.get(kk); if (v) return v; let P = Gc.p && Gc.p.kk === kk ? Gc.p : neuve(kk); if (P.a == null && !Gc.a) P = neuve(kk);
+      if (!bande(P, h)) return null; return fin(P); };
+    const GA = gris(k0), GB = f > .01 && k0 + 1 < n ? gris(k0 + 1) : null, al = Gc.a;
+    // masque des terres (part de terre de chaque point, découpe adoucie comme celle du tracé) : une fois par vue
+    if (Gc.m === undefined) { Gc.m = null; if (masque) { const T = M.cnT || (M.cnT = document.createElement('canvas')); if (T.width !== w || T.height !== h) { T.width = w; T.height = h; }
+      const q = T.getContext('2d', { willReadFrequently: true }); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, w, h); masque(q); q.fillStyle = '#000'; q.fill(masque.PT, 'evenodd'); q.setTransform(1, 0, 0, 1, 0, 0);
+      const d = q.getImageData(0, 0, w, h).data, t = new Uint8Array(m); for (let i = 0; i < m; i++) t[i] = d[(i << 2) + 3]; Gc.m = t; } }
+    if (O.width !== w || O.height !== h) { O.width = w; O.height = h; } const q = O.getContext('2d', { willReadFrequently: true });
+    // points à recalculer (terre, dans la grille) : listés une fois pour la vue ; les autres restent vides
+    let im = M.cnI; if (!im || im.width !== w || im.height !== h || im.g !== Gc) { im = M.cnI = q.createImageData(w, h); im.u = new Uint32Array(im.data.buffer); im.g = Gc; im.L = null; }
+    const u = im.u, T = Gc.m;
+    if (GA && al) { if (!im.L) { let nL = 0; for (let i = 0; i < m; i++) if ((T ? T[i] : 255) && al[i]) nL++; const L = new Uint32Array(nL); nL = 0; for (let i = 0; i < m; i++) if ((T ? T[i] : 255) && al[i]) L[nL++] = i; im.L = L; }
+      const L = im.L, nL = L.length;
+      if (GB) { const fi = Math.round(f * 255), fa = 255 - fi;
+        for (let j = 0; j < nL; j++) { const i = L[j], a = al[i], t = T ? T[i] : 255;
+          if (a < 255 && a + ((fi * a * (255 - a) + 32512) / 65025 | 0) < 128) { u[i] = 0; continue; }
+          const x = GA[i] * fa + GB[i] * fi + 127, v = (x + (x >> 8) + 1) >> 8, c = CN_L32[v];   // ≈ x / 255 arrondi
+          u[i] = t === 255 || !c ? c : (c & 0xFFFFFF | ((CN_LA[v] * t + 127) / 255 << 24)) >>> 0; } }
+      else for (let j = 0; j < nL; j++) { const i = L[j], t = T ? T[i] : 255; if (al[i] < 128) { u[i] = 0; continue; } const v = GA[i], c = CN_L32[v];
+        u[i] = t === 255 || !c ? c : (c & 0xFFFFFF | ((CN_LA[v] * t + 127) / 255 << 24)) >>> 0; } }
+    else u.fill(0);
+    q.putImageData(im, 0, 0);
+    // heures suivantes préparées à l'avance, une bande par pause entre deux images
+    if (!Gc.t) { const suite = () => { Gc.t = 0; if (M.cnG !== Gc || !M.jeu) return; let P = Gc.p;
+        if (!P) { const k1 = (M.cnK != null ? M.cnK : k0); for (const kk of [k1 + 1, k1 + 2, k1 + 3]) if (kk < n && !Gc.h.has(kk)) { P = Gc.p = neuve(kk); break; } }
+        if (!P) return; if (!bande(P, Math.min(h, P.y + bh))) { Gc.p = null; return; } if (P.y >= h) fin(P);
+        Gc.t = window.requestIdleCallback ? requestIdleCallback(suite, { timeout: 120 }) : setTimeout(suite, 20); };
+      Gc.t = window.requestIdleCallback ? requestIdleCallback(suite, { timeout: 120 }) : setTimeout(suite, 20); }
+    M.cnK = k0;
+    return !!T; };
   // valeur (%) en un point, à l'heure t (fractionnaire : mélange de deux heures) ; null hors de la grille
   const cnPoint = (N, t, la, lo) => { const G = cnGrille(N); if (!G) return null; const fy = (G.la_nord - la) / G.pas, fx = (lo - G.lo_ouest) / G.pas;
     if (fy < 0 || fx < 0 || fy > G.ny - 1 || fx > G.nx - 1) return null;
@@ -448,6 +496,9 @@
   const VERD = c => c == null ? null : c < 25 ? 'dégagé' : c < 50 ? 'quelques nuages' : c < 80 ? 'nuageux' : 'couvert';   // seuils de outils/ciel.py
   const VCOUL = { 'dégagé': '#58C4A4', 'quelques nuages': '#F6D06A', 'nuageux': '#F6A54C', 'couvert': '#9AA6BA' };
   const hN = t => `${paris(t).h}${NB}h`;
+  // calculs de la nuit qui ne dépendent pas de l'heure affichée : refaits seulement si leurs données changent (la lecture redessine la page à chaque heure)
+  const memoD = fn => { let k = null, r; return (...a) => { if (k && k.length === a.length && k.every((x, i) => x === a[i])) return r; r = fn(...a); k = a; return r; }; };
+  const astroNuitM = memoD(astroNuit), eclipsesSoleilM = memoD(eclipsesSoleil), nuagesLieuM = memoD((N, la, lo, nom, lieu) => nuagesLieu(N, lieu));
   function analyse(AS, NL, obs, now) {
     const H = AS.heures.map(h => ({ ...h, c: NL && NL.val[h.t] != null ? NL.val[h.t] : null, noire: h.sol < -18, sombre: h.sol < -12 }));
     // heure en cours : l'observation prime ; la nuit, le satellite voit mal les nuages bas : il peut ajouter des nuages, jamais en retirer
@@ -529,23 +580,23 @@
     const vc = E.ville ? E.ville() : null, lieu0 = vc && ok(vc.la) && ok(vc.lo) ? { nom: vc.nom, la: vc.la, lo: vc.lo, moi: true } : { nom: J.ville_ref || 'Paris', la: 48.857, lo: 2.352, moi: false };
     const lieu = cib ? { nom: cib.nom, la: cib.la, lo: cib.lo, moi: true, cible: true } : lieu0;
     const j0 = Date.parse(J.date + 'T11:00:00Z');
-    let AS = null; try { AS = astroNuit(lieu.la, lieu.lo, j0, J); } catch (e) { console.warn('ciel : calcul de la nuit', e); }
+    let AS = null; try { AS = astroNuitM(lieu.la, lieu.lo, j0, J); } catch (e) { console.warn('ciel : calcul de la nuit', e); }
     const S = (AS && AS.soleil) || J.soleil || {}, L = (AS && AS.lune) || J.lune || {}, PA = ((AS && AS.planetes) || J.planetes || []).filter(Boolean), PL = PA.filter(p => p.visible && p.debut && p.fin);
     const HN = NJ && Array.isArray(NJ.heures) ? NJ.heures.map(h => Date.parse(h)) : [], nH = HN.length;
     const hLo = (() => { const c0 = S.coucher ? Date.parse(S.coucher) : null, k = c0 ? HN.findIndex(t => t >= c0 - 18e5) : -1; return k >= 0 ? k : 0; })();
     const hHi = (() => { const l0 = S.lever ? Date.parse(S.lever) : null; if (!l0) return Math.max(0, nH - 1); let k = nH - 1; while (k > hLo && HN[k] > l0 + 18e5) k--; return k; })();
     const hDef = (() => { if (!nH) return 0; const k = HN.findIndex(t => now >= t && now < t + 36e5); if (k >= hLo && k <= hHi) return k;
       const nn = S.nuit_noire ? Date.parse(S.nuit_noire) : null, k2 = nn ? HN.findIndex(t => t >= nn - 18e5) : -1; return k2 >= hLo && k2 <= hHi ? k2 : hLo; })();
-    const hIdx = hi != null && hi >= hLo && hi <= hHi ? hi : hDef; M.hlo = hLo; M.hhi = hHi; if (!jeu) M.tf = hIdx;
+    const hIdx = hi != null && hi >= hLo && hi <= hHi ? hi : hDef; M.hlo = hLo; M.hhi = hHi; M.jeu = jeu; if (!jeu) M.tf = hIdx;
     const hLab = k => HN[k] != null ? `${paris(HN[k]).h}${NB}h` : '';
     const VH = new Map(((NJ && NJ.villes) || []).filter(x => x && x.c).map(x => [slugC(x.nom), x]));
-    const NL = NJ ? nuagesLieu(NJ, lieu) : null, obs = E.nuagesObs ? E.nuagesObs(lieu.la, lieu.lo) : null;
+    const NL = NJ ? nuagesLieuM(NJ, lieu.la, lieu.lo, lieu.nom, lieu) : null, obs = E.nuagesObs ? E.nuagesObs(lieu.la, lieu.lo) : null;
     const R = AS ? analyse(AS, NL, obs, now) : null;
     const ES = (J.essaims || []).filter(Boolean), et = essaimTxt(ES), EC0 = (J.eclipses || []).filter(x => x && x.h), IS0 = ((J.iss || {}).passages || []).filter(x => x && x.debut);
     // Station spatiale et éclipses vues du lieu (astres.json) ; sans ce fichier : celles de Paris, et la page le dit
     let IS = null, EC = null; try { if (AJ && AJ.iss) IS = issPassages(AJ.iss, lieu.la, lieu.lo, Math.max(now, Date.parse(String(AJ.iss.t0).replace(' UTC', 'Z')) || 0)); } catch (e) { console.warn('ciel : Station spatiale', e); }
     try { if (AJ && AJ.eclipses_soleil) { const NOTE = {}; EC0.forEach(e => { if (e.note) NOTE[e.h.slice(0, 10)] = e.note; });
-      EC = [...eclipsesSoleil(AJ.eclipses_soleil, lieu.la, lieu.lo).map(e => ({ ...e, type: `Éclipse de Soleil ${e.totale ? 'totale' : 'partielle'} à ${lieu.nom}`, note: NOTE[e.h.slice(0, 10)] })),
+      EC = [...eclipsesSoleilM(AJ.eclipses_soleil, lieu.la, lieu.lo).map(e => ({ ...e, type: `Éclipse de Soleil ${e.totale ? 'totale' : 'partielle'} à ${lieu.nom}`, note: NOTE[e.h.slice(0, 10)] })),
         ...EC0.filter(e => e.corps === 'lune').map(e => eclipseLuneVue(e, lieu.la, lieu.lo))].sort((a, b) => Date.parse(a.h) - Date.parse(b.h)); } } catch (e) { console.warn('ciel : éclipses', e); EC = null; }
     const issL = IS ? lieu.nom : J.ville_ref || 'Paris', ecL = EC ? lieu.nom : J.ville_ref || 'Paris';
     if (!IS) IS = IS0; if (!EC) EC = EC0.map(e => ({ ...e, visible: e.visible_france }));
@@ -618,22 +669,27 @@
       if (!CN) return; const C = IMG.coul || {}, [lo0, la0, lo1, la1] = CN.bbox || [-5.5, 41, 10, 51.5];
       g.fillStyle = C.mer || '#0C162E'; g.fillRect(0, 0, Wv, Hm);
       const PT = KN.chemin(`ci|${lo0}|${la0}|${lo1}|${la1}|${iw}|${ih}`, (lo, la) => [(lo - lo0) / (lo1 - lo0) * iw, (la1 - la) / (la1 - la0) * ih], o => o[3] >= la0 - 8 && o[1] <= la1 + 8 && o[2] >= lo0 - 12 && o[0] <= lo1 + 12, (lo0 + lo1) / 2);
-      M.PT = PT; if (PT) KN.terres(g, M, PT, k, x0, y0, Wv, Hm, false, { f: C.terre || '#2C3C60' });
+      M.PT = PT; if (PT) KN.terres(g, M, PT, k, x0, y0, Wv, Hm, !!M.jeu, { f: C.terre || '#2C3C60' });   // lecture : terres et côtes peintes une fois, recollées à chaque image
       const G = cnGrille(NJ);
       if (G && PT) { const n = NJ.heures.length, tf = E.cl(M.tf != null ? M.tf : 0, 0, n - 1), k0 = Math.floor(tf), f = tf - k0, A = cnChamp(NJ, k0), B = f > .01 && k0 + 1 < n ? cnChamp(NJ, k0 + 1) : null;
         const sx = lo => x0 + (lo - lo0) / (lo1 - lo0) * iw * k, sy = la => y0 + (la1 - la) / (la1 - la0) * ih * k, dg = G.pas / CNF;
         const ex0 = sx(G.lo_ouest - dg / 2), ex1 = sx(G.lo_ouest + (G.nx - 1) * G.pas + dg / 2), ey0 = sy(G.la_nord + dg / 2), ey1 = sy(G.la_nord - (G.ny - 1) * G.pas - dg / 2);
         const rr = Math.min(2, r), cx0 = Math.max(0, Math.floor(ex0)), cy0 = Math.max(0, Math.floor(ey0)), cx1 = Math.min(Wv, Math.ceil(ex1)), cy1 = Math.min(Hm, Math.ceil(ey1));
         if (A && cx1 > cx0 && cy1 > cy0) { const w = Math.round((cx1 - cx0) * rr), h = Math.round((cy1 - cy0) * rr), cle = [cx0, cy0, w, h, ex0.toFixed(1), ey0.toFixed(1), (ex1 - ex0).toFixed(1), tf.toFixed(3), N0(NJ)].join('|');
-          let O = M.cnO; if (!O || O.cle !== cle) { O = M.cnO = O || document.createElement('canvas'); O.width = w; O.height = h; const q = O.getContext('2d', { willReadFrequently: true });
-            q.imageSmoothingEnabled = true; q.imageSmoothingQuality = 'high'; q.clearRect(0, 0, w, h);
-            const dx = (ex0 - cx0) * rr, dy = (ey0 - cy0) * rr, dw = (ex1 - ex0) * rr, dh = (ey1 - ey0) * rr; q.globalAlpha = 1; q.drawImage(A, dx, dy, dw, dh); if (B) { q.globalAlpha = f; q.drawImage(B, dx, dy, dw, dh); q.globalAlpha = 1; }
-            const im = q.getImageData(0, 0, w, h), d = im.data;
-            for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) { d[i + 3] = 0; continue; } const o = d[i] << 2; d[i] = CN_LUT[o]; d[i + 1] = CN_LUT[o + 1]; d[i + 2] = CN_LUT[o + 2]; d[i + 3] = CN_LUT[o + 3]; }
-            q.putImageData(im, 0, 0); O.cle = cle; }
-          g.save(); g.setTransform(r * k, 0, 0, r * k, r * x0, r * y0); g.clip(PT, 'evenodd'); g.setTransform(r, 0, 0, r, 0, 0); g.drawImage(O, cx0, cy0, cx1 - cx0, cy1 - cy0); g.restore(); } }
+          let O = M.cnO; if (!O || O.cle !== cle) { O = M.cnO = O || document.createElement('canvas'); const dx = (ex0 - cx0) * rr, dy = (ey0 - cy0) * rr, dw = (ex1 - ex0) * rr, dh = (ey1 - ey0) * rr;
+            if (M.jeu) { const ms = rr === r ? Object.assign(q => q.setTransform(rr * k, 0, 0, rr * k, rr * (x0 - cx0), rr * (y0 - cy0)), { PT }) : null;   // masque des terres (même pixel que la toile)
+              O.msq = cnLecture(M, NJ, O, [cx0, cy0, w, h, ex0.toFixed(1), ey0.toFixed(1), (ex1 - ex0).toFixed(1), N0(NJ), rr === r].join('|'), w, h, dx, dy, dw, dh, k0, f, n, ms); }
+            else { O.msq = false; if (O.width !== w || O.height !== h) { O.width = w; O.height = h; } const q = O.getContext('2d', { willReadFrequently: true });
+              q.imageSmoothingEnabled = true; q.imageSmoothingQuality = 'high'; q.clearRect(0, 0, w, h);
+              q.globalAlpha = 1; q.drawImage(A, dx, dy, dw, dh); if (B) { q.globalAlpha = f; q.drawImage(B, dx, dy, dw, dh); q.globalAlpha = 1; }
+              const im = q.getImageData(0, 0, w, h), d = im.data;
+              for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) { d[i + 3] = 0; continue; } const o = d[i] << 2; d[i] = CN_LUT[o]; d[i + 1] = CN_LUT[o + 1]; d[i + 2] = CN_LUT[o + 2]; d[i + 3] = CN_LUT[o + 3]; }
+              q.putImageData(im, 0, 0); }
+            O.cle = cle; }
+          if (O.msq) g.drawImage(O, cx0, cy0, cx1 - cx0, cy1 - cy0);   // lecture : terres déjà découpées par le masque
+          else { g.save(); g.setTransform(r * k, 0, 0, r * k, r * x0, r * y0); g.clip(PT, 'evenodd'); g.setTransform(r, 0, 0, r, 0, 0); g.drawImage(O, cx0, cy0, cx1 - cx0, cy1 - cy0); g.restore(); } } }
       else if (IMG.voile) { const e = KN.img(IMG.voile); g.save(); g.beginPath(); g.rect(x0, y0, iw * k, ih * k); g.clip(); if (e.ok) g.drawImage(e.im, x0, y0, iw * k, ih * k); else if (!e.ko) e.cb.add(M.redess); g.restore(); }
-      if (PT) KN.terres(g, M, PT, k, x0, y0, Wv, Hm, false, { c: C.cote || '#FFC85A', w: 1 }); };
+      if (PT) KN.terres(g, M.cot || (M.cot = {}), PT, k, x0, y0, Wv, Hm, !!M.jeu, { c: C.cote || '#FFC85A', w: 1 }); };
     const rendu = Vw => { if (!IMG) return null; M.vue = Vw; const l = B0, X = px => (l.L0 + px * l.s) * Vw.s + Vw.x, Y = py => (l.T0 + py * l.s) * Vw.s + Vw.y;
       const altC = vu === 'nuages' ? 'Carte des nuages prévus en moyenne cette nuit, de la nuit noire à 5 h' : `Le ciel vers le sud à ${hCiel} h, vu de ${CC.lieu}`;
       const img = IMG.peint || IMG.voile ? html`<${Toile} M=${M} W=${Wv} H=${Hm}/><span role="img" aria-label=${altC}></span>` : html`<img class=${vu === 'nuages' ? 'ci3-fo' : ''} src=${IMG.src} alt=${vu === 'nuages' ? 'Carte des nuages prévus en moyenne cette nuit, de la nuit noire à 5 h' : `Le ciel vers le sud à ${hCiel} h, vu de ${CC.lieu}`} draggable="false" style=${`left:${X(0).toFixed(1)}px;top:${Y(0).toFixed(1)}px;width:${(IMG.t[0] * l.s * Vw.s).toFixed(1)}px;height:${(IMG.t[1] * l.s * Vw.s).toFixed(1)}px`}/>`;
