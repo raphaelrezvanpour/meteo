@@ -2002,6 +2002,27 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
   .mo-fams{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-right:16px}.mo-fams button{flex:none}
 }
 
+/* pastille rouge sur l'onglet Suivis (tempête en cours ou événement près de chez toi), bandeau sobre en haut de l'accueil pendant une tempête */
+.nav a{position:relative}.nav-pt{position:absolute;top:9px;left:calc(50% + 7px);width:9px;height:9px;border-radius:50%;background:#D7263D;box-shadow:0 0 0 2px #fff}
+.navd .nd-tp{gap:6px}.navd .nd-tp .nav-pt{position:static;box-shadow:none;width:8px;height:8px}
+.tp-bd{position:relative;z-index:31;display:flex;align-items:center;gap:10px;padding:9px 16px;background:#FFF1E4;border-bottom:1px solid #F3C99A;color:#5A2C05;text-decoration:none;font-size:14px;line-height:1.3}
+.tp-bd i{flex:none;width:10px;height:10px;border-radius:50%;background:#D7263D;box-shadow:0 0 0 3px rgba(215,38,61,.18)}.tp-bd span{flex:1;min-width:0}.tp-bd b{margin-right:4px}.tp-bd em{flex:none;font-style:normal;font-weight:600;color:#B04A0A;white-space:nowrap}
+@media(max-width:900px){.tp-bd span{font-size:13px}}
+.vm-tp{display:flex;align-items:center;gap:12px;margin:4px 0 10px;padding:12px 14px;border-radius:12px;background:#FFF1E4;border:1px solid #F3C99A;color:#5A2C05;text-decoration:none}
+.vm-tp i{flex:none;width:10px;height:10px;border-radius:50%;background:#D7263D}.vm-tp span{display:flex;flex-direction:column;font-size:13px;color:#7A4A22}.vm-tp b{font-size:15px;color:#5A2C05}
+
+@media(min-width:901px){.tp-bd{display:none}}
+
+/* barre du bas (V2-bis) : Alertes en tête du menu ☰ ; « Près de chez toi » en tête de la feuille Suivis (ce qui allume la pastille rouge) */
+.vm-al{display:flex;align-items:center;gap:12px;margin:4px 0 10px;padding:12px 14px;border-radius:12px;background:#EEF3FC;border:1px solid #CFDDF6;color:#0F1B2D;text-decoration:none}
+.vm-al svg{flex:none;color:#2563C9}.vm-al span{display:flex;flex-direction:column;font-size:13px;color:#4A5A70}.vm-al b{font-size:15px;color:#0F1B2D}
+.vm-pres{margin:4px 0 12px;padding:10px 12px 6px;border-radius:12px;background:#FFF4F2;border:1px solid #F4CFC7}
+.vm-pres>p{margin:0 0 4px;font-size:12px;font-weight:700;color:#B3261E}
+.vm-pres a{display:flex;align-items:center;gap:11px;padding:8px 0;color:#0F1B2D;text-decoration:none}.vm-pres a+a{border-top:1px solid #F4D9D3}
+.vm-pres i{flex:none;width:10px;height:10px;border-radius:50%}.vm-pres span{flex:1;min-width:0;display:flex;flex-direction:column;font-size:12.5px;color:#5A6478;line-height:1.3}.vm-pres b{font-size:14.5px;color:#0F1B2D}.vm-pres svg{flex:none;color:#9AA3B2}
+/* bandeau tempête sur mobile : hauteur fixe, et l'en-tête posé sur l'image de l'accueil descend d'autant (sinon le bandeau le recouvre) */
+@media(max-width:900px){.tp-bd{box-sizing:border-box;height:56px;overflow:hidden}
+body.cielm:has(.tp-bd) .top{top:56px}body.pn-on.cielm:has(.tp-bd) .top{top:calc(var(--pnh) + 56px)}}
 /* bouton commun « Afficher / Masquer les noms » des cartes (BtNoms, app.js) : le texte dit l'action, blanc quand les noms sont affichés, jaune s'ils sont masqués alors qu'ils sont affichés d'habitude */
 .emb-nm{width:auto!important;padding:0 12px 0 10px!important;gap:6px!important;font:600 13px Geist,system-ui,sans-serif!important;white-space:nowrap}.emb-nm svg{flex:none}
 .emb-nm[aria-checked=true]{background:#fff!important;color:#13224A!important;border-color:#fff!important}.emb-nm[aria-checked=true]:hover{background:#EEF2F8!important}
