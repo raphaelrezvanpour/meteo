@@ -119,6 +119,12 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   const paris = (iso, o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(iso));
   const my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI;
   const pad = h => String(h).padStart(2, '0');
+  // run du modèle (IX.run, heure UTC) : court dans la vignette, comme les « Run 6h » de Météociel (« run 06 h », « run mer. 06 h » quand le run n'est pas du jour),
+  // en entier au survol et sous le menu (« run de 06 h UTC (07 h à Paris) du mercredi 16 décembre »)
+  const JS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], FJ = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }); let AUJ = [-1, ''];
+  const auj = () => { const m = Math.floor(Date.now() / 6e4); if (m !== AUJ[0]) { const o = {}; for (const x of FJ.formatToParts(Date.now())) o[x.type] = x.value; AUJ = [m, `${o.year}-${o.month}-${o.day}`]; } return AUJ[1]; };   // date du jour à Paris, revue chaque minute
+  const runC = iso => { const d = new Date(iso); return `run ${d.toISOString().slice(0, 10) !== auj() ? JS[d.getUTCDay()] + ' ' : ''}${pad(d.getUTCHours())} h`; };
+  const runL = iso => `run de ${pad(new Date(iso).getUTCHours())} h UTC (${paris(iso, { hour: '2-digit' }).replace(/\D/g, '')} h à Paris) du ${paris(iso, { weekday: 'long', day: 'numeric', month: 'long' })}`;
 
   function monte(root) {
     const $ = k => root.querySelector(`[data-r="${k}"]`), el = (n, a = {}, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
@@ -704,9 +710,10 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     function peins() {
       if (!IX || !VB || fini) return; if (ATT) { const o = ATT; ATT = null; applique(o); } const t0 = performance.now(), t = S.t, [a, b, u] = AB(t);
       fond(a, b, u); traits(t, a, b, u); jnTraits(); stats.images++; stats.ms += performance.now() - t0;
-      const ms = Date.parse(IX.run) + Math.round(t * 4) * 9e5, q = Math.round(t * 4) / 4, cle = S.p + q;
+      const ms = Date.parse(IX.run) + Math.round(t * 4) * 9e5, q = Math.round(t * 4) / 4, rc = runC(IX.run), cle = S.p + q + rc;
       if (cle !== tex) { tex = cle; const hm = paris(ms, { hour: '2-digit', minute: '2-digit' }).split(/\D+/), hh = `${hm[0]} h${hm[1] !== '00' ? ' ' + hm[1] : ''}`, e = Math.floor(q);
-        $('cv').textContent = `${paris(ms, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hh}`; const ph = S.p === 'precip' ? PASH(PRE(q + PASM() / 2)) : 1; $('cr').textContent = `${MNOM} +${e} h${ph > 1 ? ` · pluie sur ${ph} h` : ''} · heure de Paris`;
+        $('cv').textContent = `${paris(ms, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hh}`; const ph = S.p === 'precip' ? PASH(PRE(q + PASM() / 2)) : 1; $('cr').innerHTML = [MNOM, rc, `+${e} h`, ...(ph > 1 ? [`pluie sur ${ph} h`] : [])].map(x => `<span class="mo-ck">${x}</span>`).join(' · ') + '<span class="mo-hp"> · heure de Paris</span>';
+        $('cr').parentNode.title = `Heure de Paris. ${MNOM} : ${runL(IX.run)}, échéance +${e} h.`;   // « heure de Paris » : dans la vignette quand il y a la place (ordinateur, carte seule), sinon au survol
         const w = $('wait'), J = L[a]; if (J && (J.manque || []).includes(S.p)) { w.hidden = false; w.textContent = `Pas de donnée à +${a} h pour cette carte : elle commence à +1 h.`; } else w.hidden = true;  rienOrage(); }
       frise(); const r = $('rng'); if (document.activeElement !== r || S.play) r.value = t; r.style.setProperty('--p', ((t - TMIN()) / Math.max(.25, TMAX() - TMIN()) * 100) + '%'); if (filOn()) FIL.majChamp();
       if (S.pt && hPt !== Math.round(t * 4)) point();
@@ -782,7 +789,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       $('chw').hidden = !PARS[S.p].ch; $('chf').innerHTML = [['Couleur seule', 0], ['Couleur + chiffres', 1]].map(([t, n]) => `<button type="button" data-chf="${n}" aria-pressed="${!!n === !!S.chf}">${t}</button>`).join('');
       $('vil').innerHTML = VILLES.map(([t, n]) => `<button type="button" data-vil="${n}" aria-pressed="${n === S.vil}">${t}</button>`).join('');
       $('lg').innerHTML = legende(S.p, 1); $('lg').classList.toggle('mo-acc', accOn()); $('lg').classList.toggle('mo-cls', !!(PARS[S.p].cls || (PARS[S.p].tk || []).length > 7));   // légende plus large quand il y a beaucoup de chiffres (classes, cumul) vglH = null;
-      const run = IX.run, MX = MODX[MID]; $('src').innerHTML = `${S.pv ? `<span class="mo-pv">${PARS0[S.pv] ? PARS0[S.pv].t : 'Cette carte'} n’est pas calculée pour ${MNOM} : ${PARS[S.p].t} affichée.</span><br>` : ''}Run ${MNOM} du ${paris(run, { day: 'numeric', month: 'long' })} à ${pad(new Date(run).getUTCHours())} UTC (${paris(run, { hour: '2-digit' }).replace(/\D/g, '')} h à Paris), résolution ${IX.res || IX.resolution || MX.resolution}${PASM() > 1 ? `, une carte toutes les ${[...new Set(IX.echeances.slice(1).map((h, i) => h - IX.echeances[i]))].join(' puis ')} h` : ''}.<br>${IX.licence || MX.licence} · relief Terrain Tiles · fond Natural Earth${cielOn() ? ' · vue du ciel Sentinel-2 cloudless 2016 par EOX (CC BY 4.0) · lumières NASA Black Marble' : ''}.`;
+      const run = IX.run, MX = MODX[MID]; $('src').innerHTML = `${S.pv ? `<span class="mo-pv">${PARS0[S.pv] ? PARS0[S.pv].t : 'Cette carte'} n’est pas calculée pour ${MNOM} : ${PARS[S.p].t} affichée.</span><br>` : ''}Run ${MNOM} de ${pad(new Date(run).getUTCHours())} h UTC (${paris(run, { hour: '2-digit' }).replace(/\D/g, '')} h à Paris) du ${paris(run, { day: 'numeric', month: 'long' })}, résolution ${IX.res || IX.resolution || MX.resolution}${PASM() > 1 ? `, une carte toutes les ${[...new Set(IX.echeances.slice(1).map((h, i) => h - IX.echeances[i]))].join(' puis ')} h` : ''}.<br>${IX.licence || MX.licence} · relief Terrain Tiles · fond Natural Earth${cielOn() ? ' · vue du ciel Sentinel-2 cloudless 2016 par EOX (CC BY 4.0) · lumières NASA Black Marble' : ''}.`;
       const a = TMIN(), z = TMAX(), r = $('rng'); r.min = a; r.max = z; r.step = .25; frise(); if (root.__pan) root.__pan(); }
     const va = t => { S.t = Math.max(TMIN(), Math.min(TMAX(), t)); precharge(S.t); peins(); };
     function boucle(n) {   // lecture : avance au rythme VIT ; si l'image suivante n'est pas prête, on attend au lieu de sauter ; à la fin, petite pause puis retour à maintenant
@@ -899,7 +906,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const rideau = () => MQ.matches || C.vue === 'rideau';
     const zeOn = () => !!(root.__ze && root.__ze()), pCour = () => { const e = root.__etat && root.__etat(); return e ? e.p : null; };
     const autres = () => MODS.filter(([id]) => id !== root.__mid && DISPO[id] && (!zeOn() || (DISPO[id].europe || []).includes(pCour())));   // vue Europe : seulement les modèles qui l'ont pour cette carte
-    const runTxt = (ix, nom) => `${nom} · run ${paris(ix.run, { weekday: 'short', day: 'numeric' })} à ${pad(new Date(ix.run).getUTCHours())} h UTC`;
+    const runTxt = (ix, nom) => `<span title="${nom} : ${runL(ix.run)}">${nom} · <span class="mo-rl">run ${paris(ix.run, { weekday: 'short', day: 'numeric' })} à ${pad(new Date(ix.run).getUTCHours())} h UTC</span><span class="mo-rc">${runC(ix.run)}</span></span>`;   // mobile : forme courte de la vignette, pour lire les deux runs en entier
     // deux modèles de runs différents (ex. ICON 06 h, GFS encore 00 h : GFS sort ~1 h après ICON ; IFS n'a que 00 h et 12 h) : l'écart est dit clairement
     const CYC = { ifs: 12 }, ecart = (a, b, ida, idb, na, nb) => { const d = (Date.parse(a.run) - Date.parse(b.run)) / 36e5; if (!d) return '';
       const [nr, nv, idv] = d > 0 ? [na, nb, idb] : [nb, na, ida], r = new Date(d > 0 ? a.run : b.run).getUTCHours(), h = Math.abs(d);
@@ -910,7 +917,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const c2 = q('cmp2'); c2.hidden = C.m !== 'mod'; c2.innerHTML = autres().map(([id, n]) => `<button type="button" data-c2="${id}" aria-pressed="${id === C.mod}">${n}</button>`).join('');
       const cv = q('cmpv'); cv.hidden = !C.m || MQ.matches; cv.innerHTML = [['Côte à côte', 'cote'], ['Rideau', 'rideau']].map(([t, v]) => `<button type="button" data-cv="${v}" aria-pressed="${C.vue === v}">${t}</button>`).join('');
       const n = q('cmpn'); n.hidden = C.m !== 'prec'; n.textContent = 'Le run d’avant, à la même heure : pression, pluie et neige, température, 500 et 850 hPa.'; }
-    function legende() { const a = root.__ix && root.__ix(), b = h2.__ix && h2.__ix(); if (!a) return; const k = [a.run, b && b.run, C.cur, C.prec].join('|'); if (k === legK) return; legK = k;
+    function legende() { const a = root.__ix && root.__ix(), b = h2.__ix && h2.__ix(); if (!a) return; const k = [a.run, b && b.run, C.cur, C.prec, auj()].join('|'); if (k === legK) return; legK = k;
       const n1 = (MODS.find(m => m[0] === root.__mid) || [, ''])[1], n2 = (MODS.find(m => m[0] === C.cur) || [, ''])[1];
       cleg.innerHTML = `<span><b>À gauche</b> ${runTxt(a, n1)}</span><span><b>À droite</b> ${b ? runTxt(b, n2) : `${n2}${C.prec ? ' · run précédent' : ''}`}</span>${b && !C.prec ? ecart(a, b, root.__mid, C.cur, n1, n2) : ''}`; }
     function place() { duo.classList.toggle('rid', !!C.m && rideau()); rid.hidden = !C.m || !rideau(); duo.style.setProperty('--x', C.x + '%'); duo.style.setProperty('--w', duo.clientWidth + 'px'); }   // rideau : la 2e carte garde la largeur entière, seul son bord gauche bouge rid.setAttribute('aria-valuenow', Math.round(C.x));
