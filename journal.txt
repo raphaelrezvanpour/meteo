@@ -1,0 +1,14 @@
+[   0.2 s]   run 2026-12-16 12Z : pas encore complet (404)
+[   0.3 s] GFS-Wave : run 2026-12-16 06Z
+[  16.7 s]   41 échéances sur 41
+[  16.9 s] maintenant ≈ échéance 3 (16/12 15Z)
+[  17.8 s] côtes : belgique 1.8→2.3 m, manche 3.0→6.0 m, bretagne 3.8→8.8 m, gascogne 3.0→9.0 m, basque 2.9→9.1 m, lion 1.3→3.2 m, azur 0.6→3.0 m, corse 0.5→3.5 m, maghreb 0.6→4.4 m, maroc 2.2→6.5 m, senegal 1.4→2.2 m, guinee 0.9→1.1 m, gabon 1.0→1.3 m, quebec 3.5→5.5 m, guadeloupe 2.6→3.4 m, martinique 2.2→2.7 m, haiti 2.0→2.5 m, guyane 1.7→2.4 m, reunion 2.1→2.4 m, maurice 2.2→2.3 m, mayotte 1.1→1.1 m, caledonie 1.7→1.9 m, tahiti 2.0→3.1 m
+[  18.0 s] tempêtes : 14.2 m au large de l’Irlande (samedi matin); 10.4 m en plein Atlantique (dans la nuit de jeudi à vendredi); 9.2 m au large de l’Islande (dans la nuit de dimanche à lundi); 8.7 m dans le golfe de Gascogne (dimanche soir); 8.3 m au large de la Nouvelle-Écosse (cette nuit); 7.7 m en mer de Norvège (vendredi soir)
+[  18.1 s] spots : 117 sur 117
+[  94.6 s] carte atlmed 1600×1174, animation 38 images
+[ 106.0 s] carte indien 1200×1219, animation 19 images
+[ 116.1 s] carte pacifique 1500×892, animation 19 images
+[ 116.1 s] cartes : 4675 Ko au total
+[ 116.1 s] jour.json : 97 Ko · spots.json : 130 Ko · erreurs : aucune
+[ 116.1 s] une : Mer forte dans le golfe du Saint-Laurent : jusqu’à 5,5 m demain matin
+[ 116.1 s] fini
