@@ -263,9 +263,9 @@
     const chemins = (D, cle, proj, bb) => { let c = CH.get(cle); if (c) return c; const t = new Path2D(), f = new Path2D(), cen = (bb[0] + bb[2]) / 2;
       const trace = (L, p, ferme) => { for (const o of L) { const xs = deroule(o, cen, bb); if (!xs) continue; for (let i = 0; i < xs.length; i++) { const q = proj(xs[i], o[2 * i + 1]); i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1]); } if (ferme) p.closePath(); } };
       trace(D.T, t, true); trace(D.B, f, false); c = { t, f }; if (CH.size > 12) CH.clear(); CH.set(cle, c); return c; };
-    // peint mer, terres, côtes et frontières sur le canevas cv (taille css W × H) ; vue : un point p de la carte de base est en p × s + (x, y) ; st : couleurs (mer ou terre nulles : canevas transparent, traits seuls, à poser par-dessus une couche)
+    // peint mer, terres, côtes et frontières sur le canevas cv (taille css W × H) ; vue : un point p de la carte de base est en p × s + (x, y) ; st : couleurs (mer ou terre nulles : traits seuls, sur un canevas vidé, ou par-dessus ce qu'il contient déjà si garde)
     const peint = (cv, W, H, C, V, st) => { const r = Math.min(3, window.devicePixelRatio || 1), w = Math.max(1, Math.round(W * r)), h = Math.max(1, Math.round(H * r));
-      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); if (st.mer) { g.fillStyle = st.mer; g.fillRect(0, 0, W, H); } else g.clearRect(0, 0, W, H);
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); if (st.mer) { g.fillStyle = st.mer; g.fillRect(0, 0, W, H); } else if (!st.garde) g.clearRect(0, 0, W, H);
       if (!C) return g; g.setTransform(r * V.s, 0, 0, r * V.s, r * V.x, r * V.y); g.lineJoin = 'round';
       if (st.terre) { g.fillStyle = st.terre; g.fill(C.t, 'evenodd'); }
       if (st.front) { g.lineWidth = (st.wf || 1) / V.s; g.strokeStyle = st.front; g.stroke(C.f); }

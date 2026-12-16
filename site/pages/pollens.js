@@ -131,7 +131,7 @@
 
 @media (max-width:899px){.po3-fi{padding:12px 14px 16px}.po3-nm h2{font-size:23px}}
 /* carte qu'on déplace et qu'on zoome (Geste, même code que Cyclones) */
-.po3-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.po3-ge:active{cursor:grabbing}.po3-ge img{position:absolute;max-width:none;-webkit-user-drag:none}.po3-ge svg{position:absolute;left:0;top:0;display:block}
+.po3-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.po3-ge:active{cursor:grabbing}.po3-ge img{position:absolute;max-width:none;-webkit-user-drag:none}.po3-bul{position:absolute;z-index:4;pointer-events:none;background:rgba(19,34,74,.9);color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.3;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;gap:6px}.po3-bul i{width:10px;height:10px;border-radius:50%;flex:none}.po3-bul span{color:#C9D3E6}.po3-bul[hidden]{display:none}.po3-ge svg{position:absolute;left:0;top:0;display:block}
 .po3-top{pointer-events:none}.po3-top>*{pointer-events:auto}
 .po3-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.po3-ob,.po3-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .po3-ob{width:36px;padding:0}.po3-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.po3-ob:hover,.po3-ens:hover{background:rgba(25,40,70,.92)}
@@ -218,6 +218,75 @@
       ${aide && html`<div class="po3-aw" role="status">Pour zoomer : Ctrl + molette, ou pincez le pavé tactile</div>`}`;
   }
 
+  // >>> kit fond vectoriel (copie identique dans pollens et sable) : terres et frontières Natural Earth 1:50 m (img/seismes-fond.json, déjà utilisé par Séismes,
+  // Vagues, Ciel, Aurores), dessinées par le navigateur à la densité de l'écran : côtes et frontières nettes à tous les zooms (plus de fond déjà colorié qui floute)
+  const FV = window.EMB_FV || (window.EMB_FV = (() => {
+    let P = null; const CH = new Map();
+    const dec = (a, u) => { const o = new Float32Array(a.length); let x = 0, y = 0; for (let i = 0; i + 1 < a.length; i += 2) { x += a[i]; y += a[i + 1]; o[i] = x * u; o[i + 1] = y * u; } return o; };
+    const charge = () => P || (P = fetch('img/seismes-fond.json').then(r => { if (!r.ok) throw new Error('fond ' + r.status); return r.json(); })
+      .then(F => { const u = F.unite || .01; return { T: (F.terre || []).map(a => dec(a, u)), B: (F.frontieres || []).map(a => dec(a, u)) }; }).catch(e => { P = null; throw e; }));
+    // contour déroulé au passage de 180° (Russie, Fidji…) puis ramené au plus près de la longitude cen ; null s'il ne touche pas la boîte bb (marge 3°)
+    const deroule = (o, cen, bb) => { const n = o.length >> 1, xs = new Float32Array(n); let ac = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (let i = 0; i < n; i++) { let lo = o[2 * i]; if (i) { const dl = lo - o[2 * i - 2]; if (dl > 180) ac -= 360; else if (dl < -180) ac += 360; } lo += ac; xs[i] = lo; if (lo < x0) x0 = lo; if (lo > x1) x1 = lo; const la = o[2 * i + 1]; if (la < y0) y0 = la; if (la > y1) y1 = la; }
+      const k = Math.round((cen - (x0 + x1) / 2) / 360) * 360; if (x1 + k < bb[0] - 3 || x0 + k > bb[2] + 3 || y1 < bb[1] - 3 || y0 > bb[3] + 3) return null; for (let i = 0; i < n; i++) xs[i] += k; return xs; };
+    // chemins dans le repère de base de la carte : proj(lo, la) → [x, y] (px de la carte au zoom 1) ; t : terres (fermées), f : frontières (ouvertes)
+    const chemins = (D, cle, proj, bb) => { let c = CH.get(cle); if (c) return c; const t = new Path2D(), f = new Path2D(), cen = (bb[0] + bb[2]) / 2;
+      const trace = (L, p, ferme) => { for (const o of L) { const xs = deroule(o, cen, bb); if (!xs) continue; for (let i = 0; i < xs.length; i++) { const q = proj(xs[i], o[2 * i + 1]); i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1]); } if (ferme) p.closePath(); } };
+      trace(D.T, t, true); trace(D.B, f, false); c = { t, f }; if (CH.size > 12) CH.clear(); CH.set(cle, c); return c; };
+    // peint mer, terres, côtes et frontières sur le canevas cv (taille css W × H) ; vue : un point p de la carte de base est en p × s + (x, y) ; st : couleurs (mer ou terre nulles : traits seuls, sur un canevas vidé, ou par-dessus ce qu'il contient déjà si garde)
+    const peint = (cv, W, H, C, V, st) => { const r = Math.min(3, window.devicePixelRatio || 1), w = Math.max(1, Math.round(W * r)), h = Math.max(1, Math.round(H * r));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); if (st.mer) { g.fillStyle = st.mer; g.fillRect(0, 0, W, H); } else if (!st.garde) g.clearRect(0, 0, W, H);
+      if (!C) return g; g.setTransform(r * V.s, 0, 0, r * V.s, r * V.x, r * V.y); g.lineJoin = 'round';
+      if (st.terre) { g.fillStyle = st.terre; g.fill(C.t, 'evenodd'); }
+      if (st.front) { g.lineWidth = (st.wf || 1) / V.s; g.strokeStyle = st.front; g.stroke(C.f); }
+      if (st.cote) { g.lineWidth = (st.wc || 1) / V.s; g.strokeStyle = st.cote; g.stroke(C.t); }
+      g.setTransform(r, 0, 0, r, 0, 0); return g; };
+    return { charge, chemins, peint };
+  })());
+  // <<< kit fond vectoriel
+  // niveaux de la carte (v_*.webp, outils/pollens.py, valeurs) : 0–250 = niveau continu × 62,5, 255 = sans donnée ; décodés une fois puis coloriés ICI
+  // comme le calcul (couleur_niv) : couleurs des 5 niveaux interpolées, opacité nulle sous 0,35 puis jusqu'à 0,88 ; sans donnée (Afrique, terres loin de tout point) : gris
+  const NIVC = new Map();
+  const chargeNiv = (src, cols) => { let p = NIVC.get(src); if (p) return p;
+    p = new Promise((res, rej) => { const im = new Image(); im.decoding = 'async';
+      im.onload = () => { try { const w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+        const d = g.getImageData(0, 0, w, h), D = d.data, a = new Uint8Array(w * h), P = cols.map(x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)));
+        for (let i = 0; i < w * h; i++) { const o = i * 4, q = D[o]; a[i] = q;
+          if (q === 255) { D[o] = 0xE2; D[o + 1] = 0xE0; D[o + 2] = 0xDC; D[o + 3] = 255; continue; }
+          const f = q / 62.5, k = Math.min(3, Math.floor(f)), t = f - k; for (let m = 0; m < 3; m++) D[o + m] = Math.round(P[k][m] * (1 - t) + P[k + 1][m] * t); D[o + 3] = Math.round(255 * .88 * Math.max(0, Math.min(1, f - .35))); }
+        g.putImageData(d, 0, 0); res({ w, h, a, cv: c }); } catch (e) { rej(e); } };
+      im.onerror = () => rej(new Error('niveaux ' + src)); im.src = src; });
+    p.catch(() => NIVC.delete(src)); NIVC.set(src, p); if (NIVC.size > 24) NIVC.delete(NIVC.keys().next().value); return p; };
+  // carte nette : mer et terres vectorielles, niveaux coloriés posés sur les terres seulement, frontières et côtes par-dessus, redessinés à chaque vue (net à tous les zooms) ;
+  // valeur au survol (souris) ou au toucher : niveau au point ; repli sur l'image toute coloriée (fsrc) si les niveaux ou le fond ne se chargent pas
+  const ST_PO = { mer: '#DCE6EE', terre: '#F5F0E6' }, ST_PT = { front: 'rgba(40,50,70,.62)', cote: 'rgba(40,50,70,.5)', wf: 1, wc: 1, garde: true };
+  function CarteNiv({ src, fsrc, cols, NV, lab, vv, wi, hi, C, alt }) {
+    const c = E.useRef(null), bul = E.useRef(null), Q = E.useRef(null), [FD, setFD] = useState(null), [N, setN] = useState(null), [ko, setKo] = useState(false);
+    useEffect(() => { let vif = true; FV.charge().then(d => vif && setFD(d)).catch(e => { console.warn(e); vif && setKo(true); }); return () => { vif = false; }; }, []);
+    useEffect(() => { let vif = true; chargeNiv(src, cols).then(n => vif && setN(n)).catch(e => { console.warn(e); vif && setKo(true); }); return () => { vif = false; }; }, [src]);
+    window.htmPreact.useLayoutEffect(() => { const cv = c.current; if (!cv || !cv.parentNode || ko) return; const W = cv.parentNode.clientWidth, H = cv.parentNode.clientHeight, r = Math.min(3, window.devicePixelRatio || 1);
+      const myf = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)), Y0 = myf(C.lat_haut), Y1 = myf(C.lat_bas);
+      const P = FD && FV.chemins(FD, `po|${wi}|${hi}|${C.lon0},${C.lon1},${C.lat_bas},${C.lat_haut}`, (lo, la) => [(lo - C.lon0) / (C.lon1 - C.lon0) * wi, (Y0 - myf(la)) / (Y0 - Y1) * hi], [C.lon0, C.lat_bas, C.lon1, C.lat_haut]);
+      const g = FV.peint(cv, W, H, P, vv, ST_PO); Q.current = P ? { P, g, r } : null; if (!P) return;
+      if (N) { g.setTransform(r * vv.s, 0, 0, r * vv.s, r * vv.x, r * vv.y); g.save(); g.clip(P.t, 'evenodd'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(N.cv, 0, 0, wi, hi); g.restore(); }
+      FV.peint(cv, W, H, P, vv, ST_PT); });
+    // niveau au point (x, y) du cadre : interpolation bilinéaire des niveaux ; null en mer, -1 sans donnée
+    const auPt = (x, y) => { const q = Q.current; if (!q || !N) return null; const { P, g, r } = q;
+      g.setTransform(r * vv.s, 0, 0, r * vv.s, r * vv.x, r * vv.y); const terre = g.isPointInPath(P.t, x * r, y * r, 'evenodd'); g.setTransform(r, 0, 0, r, 0, 0); if (!terre) return null;
+      const fx = ((x - vv.x) / vv.s / wi) * N.w - .5, fy = ((y - vv.y) / vv.s / hi) * N.h - .5; if (fx < -.5 || fy < -.5 || fx > N.w - .5 || fy > N.h - .5) return null;
+      const x0 = Math.max(0, Math.min(N.w - 2, Math.floor(fx))), y0 = Math.max(0, Math.min(N.h - 2, Math.floor(fy))), a = Math.max(0, Math.min(1, fx - x0)), b = Math.max(0, Math.min(1, fy - y0));
+      const v = [N.a[y0 * N.w + x0], N.a[y0 * N.w + x0 + 1], N.a[(y0 + 1) * N.w + x0], N.a[(y0 + 1) * N.w + x0 + 1]], w4 = [(1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b];
+      let s = 0, sw = 0; v.forEach((q2, i) => { if (q2 !== 255) { s += q2 * w4[i]; sw += w4[i]; } }); return sw < .5 ? -1 : s / sw / 62.5; };
+    const survol = e => { const B = bul.current; if (!B) return; const R = e.currentTarget.getBoundingClientRect(), x = e.clientX - R.left, y = e.clientY - R.top, f = auPt(x, y);
+      if (f == null) { B.hidden = true; return; }
+      const n = Math.max(0, Math.min(4, Math.floor(f + 1e-6))), nv = NV[n] || {};
+      B.innerHTML = f < 0 ? 'Pas de prévision ici' : `<i style="background:${nv.c}"></i>Risque ${nv.nom}<span>· ${lab}</span>`;
+      B.hidden = false; const bw = B.offsetWidth, bh = B.offsetHeight; B.style.left = Math.max(4, Math.min(R.width - bw - 4, x + 14)) + 'px'; B.style.top = Math.max(4, y - bh - 12) + 'px';
+      clearTimeout(B._t); if (e.pointerType !== 'mouse') B._t = setTimeout(() => { B.hidden = true; }, 2600); };
+    if (ko) return html`<img src=${fsrc} alt=${alt} draggable="false" style=${`left:${vv.x.toFixed(1)}px;top:${vv.y.toFixed(1)}px;width:${(wi * vv.s).toFixed(1)}px;height:${(hi * vv.s).toFixed(1)}px`}/>`;
+    return html`<div style="position:absolute;inset:0" onPointerMove=${e => { if (e.pointerType === 'mouse') survol(e); }} onPointerLeave=${() => { if (bul.current) bul.current.hidden = true; }} onClick=${survol}>
+      <canvas ref=${c} role="img" aria-label=${alt} style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas><div class="po3-bul" ref=${bul} hidden></div></div>`; }
+
   return function Pollens() {
     const pnF = E.usePnx('pollens', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [pk, setPk] = useState('toutes'), [di, setDi] = useState(0), [G, setG] = useState(undefined);
@@ -303,8 +372,9 @@
     const focus = V && F && F.etat !== 'hors' ? [fx(V.lo), fy(V.la)] : [fx(4.5), fy(47.3)];
     const visX = mob ? Wv / 2 : (gx + Wv - pan - 16) / 2, visY = mob ? (hautT + Hm - TIROIR - RUB - 30) / 2 : (hautT + Hm - 58) / 2;
     // bornes : en vue de départ, la carte remplit le cadre ; une fois zoomé, on peut amener sous les yeux ce qui était sous le titre, le ruban ou la fiche
-    // zoom net : jusqu'à 1,25 pixel d'écran par pixel de l'image du calcul (au-delà, l'image serait agrandie et floue)
-    const sMax = Math.max(1, Math.min(5, 1.25 * ((J.cadre && J.cadre.taille && J.cadre.taille[0]) || 1400) / wi));
+    // zoom net de l'ancienne image toute coloriée : jusqu'à 1,25 pixel d'écran par pixel de l'image du calcul (au-delà, l'image serait agrandie et floue)
+    // cartes nettes (niveaux v_*.webp coloriés ici, fond vectoriel) : le champ est lisse et côtes et frontières restent nettes, on zoome jusqu'à ×10
+    const sMax = carteJ && carteJ.v ? 10 : Math.max(1, Math.min(5, 1.25 * ((J.cadre && J.cadre.taille && J.cadre.taille[0]) || 1400) / wi));
     const bP = n => { const s = E.cl(n.s, Math.min(sMin, s0), sMax), W = wi * s, H = hi * s, k = E.cl((s - 1) * 2, 0, 1);
       const ax = mob ? Wv - W - mg[1] * k : Wv - W - (Wv - Wvis) * k, bx = mob ? mg[3] * k : 0, ay = Hm - H - mg[2] * k, by = mg[0] * k;
       return { s, x: E.cl(n.x, Math.min(ax, bx), Math.max(ax, bx)), y: E.cl(n.y, Math.min(ay, by), Math.max(ay, by)) }; };
@@ -327,6 +397,7 @@
       return res; };
     const posE = c => ({ d: 'left:15px;top:50%;transform:translateY(-50%)', g: 'left:auto;right:15px;top:50%;transform:translateY(-50%)', b: 'left:50%;top:15px;transform:translateX(-50%)', h: 'left:50%;bottom:15px;transform:translateX(-50%)' })[c];
     const dansLibre = (x, y) => libres.some(z => x - 8 >= z[0] && x + 8 <= z[2] && y - 8 >= z[1] && y + 8 <= z[3]);
+    const altC = carteJ ? `Carte de l’Europe du risque de pollens, ${P ? P.nom.toLowerCase() : 'toutes plantes'}, ${nomJ(jourSel.jour)}` : '';
     const rendu = vv => { const X = x => vv.x + x * wi * vv.s, Y = y => vv.y + y * hi * vv.s;
       let L = [];
       if (carteJ) {   // la ville choisie reste toujours affichée ; les autres villes suivies seulement si on active « Villes »
@@ -341,7 +412,8 @@
       if (ma) { const p1 = placeEti([ma], pris, true), o = p1.get(ma); pl.set(ma, o);
         if (o) { const b = pris[0]; L = L.filter(l => l.ma || !(l.x > b[0] - 8 && l.x < b[2] + 8 && l.y > b[1] - 8 && l.y < b[3] + 8)); } }
       placeEti(L.filter(l => !l.ma), pris).forEach((o, l) => pl.set(l, o));
-      return html`<div style="position:absolute;inset:0">${carteJ ? html`<img src=${url(carteJ.f)} alt=${`Carte de l’Europe du risque de pollens, ${P ? P.nom.toLowerCase() : 'toutes plantes'}, ${nomJ(jourSel.jour)}`} draggable="false" style=${`left:${vv.x.toFixed(1)}px;top:${vv.y.toFixed(1)}px;width:${(wi * vv.s).toFixed(1)}px;height:${(hi * vv.s).toFixed(1)}px`}/>` : null}
+      return html`<div style="position:absolute;inset:0">${carteJ ? (carteJ.v ? html`<${CarteNiv} src=${url(carteJ.v)} fsrc=${url(carteJ.f)} cols=${[0, 1, 2, 3, 4].map(n => niv(n).c)} NV=${[0, 1, 2, 3, 4].map(niv)} lab=${P ? P.nom.toLowerCase() : 'toutes plantes'} vv=${vv} wi=${wi} hi=${hi} C=${C} alt=${altC}/>`
+        : html`<img src=${url(carteJ.f)} alt=${altC} draggable="false" style=${`left:${vv.x.toFixed(1)}px;top:${vv.y.toFixed(1)}px;width:${(wi * vv.s).toFixed(1)}px;height:${(hi * vv.s).toFixed(1)}px`}/>`) : null}
         ${L.map(l => { const q2 = pl.get(l), c2 = ok(l.n) ? niv(l.n).c : 'transparent'; return html`<span class=${'po3-mk' + (l.ma ? ' po3-ma' : '')} style=${`left:${l.x.toFixed(1)}px;top:${l.y.toFixed(1)}px`}><i style=${`background:${c2}`}></i>${q2 && html`<span style=${posE(q2.c)}>${q2.court ? l.c : l.t}</span>`}</span>`; })}</div>`; };
     const btRep = E.BtNoms({ on: rep, tog: () => setRep(!rep), cls: 'po3-ens', detail: 'les villes suivies et leur niveau' });
     const chJ = (j, i) => html`<button type="button" aria-pressed=${i === dd} onClick=${() => setDi(i)}>${M1(nomJ(j.jour))}${!mob && i > 1 && html`<em>${dateC(j.jour)}</em>`}</button>`;

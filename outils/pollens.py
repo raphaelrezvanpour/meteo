@@ -1,6 +1,6 @@
 """Suivi des pollens en Europe : niveaux par ville et par plante, cartes de l'Europe, grille pour la ville choisie, saison, calendrier, textes du jour.
 Source : Open-Meteo Air Quality (modèle CAMS Europe de Copernicus, prévisions horaires sur 4 jours), sans clé.
-Sortie : dossier sortie_pollens/ (jour.json, grille.json, cartes webp, cache/ avec l'historique qui s'accumule).
+Sortie : dossier sortie_pollens/ (jour.json, grille.json, cartes webp, niveaux v_*.webp coloriés par la page, cache/ avec l'historique qui s'accumule).
 Essai hors ligne : python outils/pollens.py --synthetique   (POLLENS_SAISON=hiver : tout à zéro, comme en décembre ; sinon printemps : bouleau, graminées…)
 Zone couverte : celle du modèle européen CAMS (l'Europe). Pas de prévision de pollens pour le Québec, l'Afrique (Maghreb compris, grisé
 sur les cartes), les Antilles, la Réunion… : la page le dit au lieu d'afficher « rien ».
@@ -308,18 +308,29 @@ def dessine(f, W, H, fichier):
     im.save(os.path.join(SORTIE, fichier), quality=80, method=5)
     return os.path.getsize(os.path.join(SORTIE, fichier))
 
+def valeurs(f, W, H, fichier):
+    """niveaux sans couleur pour la page, qui les colorie elle-même (cartes nettes à tous les zooms) : gris sans perte,
+    0–250 = niveau continu 0–4 (× 62,5), 255 = sans donnée (Afrique, terres loin de tout point) ; fond, côtes et frontières : dessinés par la page"""
+    LA2, LO2, terre, afr = fond(W, H)
+    v = np.where(np.isfinite(f) & ~afr, np.round(np.clip(np.nan_to_num(f, nan=0), 0, 4) * 62.5), 255).astype('uint8')
+    Image.fromarray(v, 'L').save(os.path.join(SORTIE, fichier), lossless=True, quality=100, method=6)
+    return os.path.getsize(os.path.join(SORTIE, fichier))
+
 for f in os.listdir(SORTIE):
     if f.endswith('.webp'): os.remove(os.path.join(SORTIE, f))
 W1 = int(os.environ.get('POLLENS_W', '1400')); H1 = int(round(W1 * RATIO))
-CARTES, TOUTES, TAILLE = {k: [] for k in KP}, [], 0
+WV = int(os.environ.get('POLLENS_WV', '700')); HV = int(round(WV * RATIO))   # niveaux : le champ est lisse (grille de 0,45° ≈ 15 px à 1 400 px), 700 px suffisent
+CARTES, TOUTES, TAILLE, TAILLE_V = {k: [] for k in KP}, [], 0, 0
 for d in JOURS_OK:
     nivs = []
     for kp, p in PLANTES.items():
         n = niveau_frac(DJ[d][1][:, KP.index(kp)], p['s']); nivs.append(n)
-        nom = f'{kp}_{d:%Y%m%d}.webp'; TAILLE += dessine(champ(n, W1, H1), W1, H1, nom); CARTES[kp].append(dict(jour=d.isoformat(), nom_jour=nom_jour(d), f=nom))
+        nom = f'{kp}_{d:%Y%m%d}.webp'; TAILLE += dessine(champ(n, W1, H1), W1, H1, nom)
+        nv = f'v_{kp}_{d:%Y%m%d}.webp'; TAILLE_V += valeurs(champ(n, WV, HV), WV, HV, nv); CARTES[kp].append(dict(jour=d.isoformat(), nom_jour=nom_jour(d), f=nom, v=nv))
     tout = np.nanmax(np.array(nivs), 0)
-    nom = f'toutes_{d:%Y%m%d}.webp'; TAILLE += dessine(champ(tout, W1, H1), W1, H1, nom); TOUTES.append(dict(jour=d.isoformat(), nom_jour=nom_jour(d), f=nom))
-log(f'cartes : {sum(len(c) for c in CARTES.values()) + len(TOUTES)} images {W1}×{H1}, {TAILLE / 1e6:.2f} Mo')
+    nom = f'toutes_{d:%Y%m%d}.webp'; TAILLE += dessine(champ(tout, W1, H1), W1, H1, nom)
+    nv = f'v_toutes_{d:%Y%m%d}.webp'; TAILLE_V += valeurs(champ(tout, WV, HV), WV, HV, nv); TOUTES.append(dict(jour=d.isoformat(), nom_jour=nom_jour(d), f=nom, v=nv))
+log(f'cartes : {sum(len(c) for c in CARTES.values()) + len(TOUTES)} images {W1}×{H1}, {TAILLE / 1e6:.2f} Mo ; niveaux {WV}×{HV} sans perte, {TAILLE_V / 1e6:.2f} Mo')
 
 # ====================================================================== grille.json : valeurs du jour et des jours suivants aux points de grille (pour la ville choisie)
 def r1(x): return None if x is None or not np.isfinite(x) else (0 if x < .05 else round(float(x), 1) if x < 100 else int(round(float(x))))
@@ -504,7 +515,7 @@ J = {
                         max=RES[k]['max'], villes_moyen_plus=RES[k]['villes_moyen_plus'], villes_eleve_plus=RES[k]['villes_eleve_plus'], moyenne_villes=RES[k]['moy'],
                         cartes=CARTES[k]) for k, p in PLANTES.items()},
     'toutes': dict(cartes=TOUTES),
-    'cadre': dict(proj='mercator', lon0=LON0, lon1=LON1, lat_haut=LAT_HAUT, lat_bas=LAT_BAS0, taille=[W1, H1]),
+    'cadre': dict(proj='mercator', lon0=LON0, lon1=LON1, lat_haut=LAT_HAUT, lat_bas=LAT_BAS0, taille=[W1, H1], taille_v=[WV, HV], code_v='0–250 = niveau continu × 62,5 ; 255 = sans donnée'),
     'zone': dict(texte='Le modèle européen CAMS prévoit les pollens sur toute l’Europe : France, Belgique, Suisse, Luxembourg, Monaco et les pays voisins, jusqu’à la Scandinavie et la mer Noire. '
                        'Il ne couvre pas le Québec, l’Afrique (Maghreb compris, en gris sur la carte), les Antilles, la Guyane, la Réunion, Mayotte ni le Pacifique : '
                        'pour ces régions, Embellie n’a pas de prévision de pollens.', bbox=[LON0, LAT_BAS0, LON1, LAT_HAUT]),
