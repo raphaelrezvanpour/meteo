@@ -492,6 +492,140 @@ def sauve(im, nom, q=82, taille=None):
     p = os.path.join(SORTIE, nom); im.save(p, 'WEBP', quality=q, method=6)
     return os.path.getsize(p)
 
+# ====================================================================== épaisseur de la glace (CS2SMOS, AWI : CryoSat-2 + Sentinel-3 + SMOS, moyenne de 7 jours)
+# PROTOTYPE (agent-banquise-epaisseur) : source lue sur le FTP anonyme de l'AWI (ftp.awi.de/sea_ice/product/cryosat2_smos/v300). Ces mêmes données existent
+# sous licence Copernicus Marine (usage commercial permis, compte gratuit) : produit SEAICE_ARC_PHY_L4_NRT_011_014. À basculer avant toute mise en ligne.
+# Saison de mesure : Arctique du 15 octobre au 15 avril, Antarctique du 15 avril au 15 octobre (la fonte fausse la mesure en été).
+# Carte : la dernière semaine mesurée, dans la projection d'affichage des cartes de la page (même cadre que {h}_hd.webp), en classes nettes.
+# Courbe : épaisseur moyenne (m, pondérée par la concentration, cases d'au moins 15 % de glace) et volume (milliers de km³) à date de saison,
+#   saison en cours chaque semaine, saisons passées une fois par mois (le 15) depuis 2010 ; gardé en cache entre deux calculs (BANQUISE_CACHE).
+EP_RAC = {'N': '/sea_ice/product/cryosat2_smos/v300/nh', 'S': '/sea_ice/product/cryosat2_smos/v300/sh'}
+EP_EASE = {'N': 'EPSG:6931', 'S': 'EPSG:6932'}
+EP_DEB = {'N': (10, 15), 'S': (4, 15)}   # début de saison (mois, jour) ; fin 6 mois plus tard
+EP_B = [0, .25, .5, 1, 1.5, 2, 2.5, 3, 4]
+EP_C = ['#D8F1F6', '#A9DDEB', '#6FC0DD', '#3E9BCB', '#2F72B8', '#4B4FA6', '#6E3D9C', '#94308F', '#C02C78']
+EP_CACHE = os.environ.get('BANQUISE_CACHE', 'cache_banquise')
+
+class _Ftp:
+    def __init__(s): s.f = None; s.ls = {}
+    def co(s):
+        import ftplib
+        if s.f is None: s.f = ftplib.FTP('ftp.awi.de', timeout=90); s.f.login()
+        return s.f
+    def nlst(s, d):
+        if d not in s.ls:
+            try: s.ls[d] = sorted(x.rsplit('/', 1)[-1] for x in s.co().nlst(d))
+            except Exception: s.ls[d] = []
+        return s.ls[d]
+    def lit(s, chemin):
+        b = io.BytesIO(); s.co().retrbinary('RETR ' + chemin, b.write); return b.getvalue()
+FTPA = _Ftp()
+
+def ep_saison(h, d):
+    """début de la saison de mesure qui contient (ou précède) le jour d"""
+    m, j = EP_DEB[h]; s = dt.date(d.year, m, j)
+    return s if d >= s else dt.date(d.year - 1, m, j)
+def ep_lib(h, s): return f'{s.year}-{(s.year + 1) % 100:02d}' if h == 'N' else str(s.year)
+
+def ep_fichier(h, fin):
+    """chemin du fichier qui finit le jour fin (archive retraitée « r », sinon opérationnel « o » de LATEST)"""
+    t = fin.strftime('%Y%m%d'); d = f'{EP_RAC[h]}/{fin:%Y}/{fin:%m}'
+    for n in FTPA.nlst(d):
+        if n.endswith('.nc') and f'_{t}_r_' in n: return f'{d}/{n}'
+    d = f'{EP_RAC[h]}/LATEST'
+    for n in FTPA.nlst(d):
+        if n.endswith('.nc') and f'_{t}_' in n: return f'{d}/{n}'
+    return None
+
+def ep_lit(chemin):
+    import netCDF4
+    ds = netCDF4.Dataset('ep', memory=FTPA.lit(chemin))
+    g = lambda k: np.ma.filled(ds.variables[k][:].astype(np.float64), np.nan)
+    th, c = g('sea_ice_thickness')[0], g('sea_ice_concentration')[0]; xc, yc = g('xc'), g('yc'); ds.close()
+    return th, c, xc, yc
+
+def ep_stats(th, c):
+    m = np.isfinite(th) & np.isfinite(c) & (c >= 15) & (th >= 0)
+    if m.sum() < 500: return None
+    w = c[m] / 100
+    return dict(moy=float((th[m] * w).sum() / w.sum()), vol=float((th[m] * w).sum() * 156.25 / 1000 / 1000))   # m ; milliers de km³ (cases de 12,5 km)
+
+def ep_carte(h, n, th, c, xc, yc):
+    g = geometrie(h, n); D = DOM[h]; xs = (np.arange(n) + .5) / n * 2 * D - D
+    X, Y = np.meshgrid(xs, -xs); ex, ey = tr(AFF[h], EP_EASE[h]).transform(X, Y)
+    col = np.rint((ex - xc[0]) / (xc[1] - xc[0])).astype(int); lig = np.rint((ey - yc[0]) / (yc[1] - yc[0])).astype(int)
+    dedans = (col >= 0) & (lig >= 0) & (col < th.shape[1]) & (lig < th.shape[0])
+    col, lig = np.clip(col, 0, th.shape[1] - 1), np.clip(lig, 0, th.shape[0] - 1)
+    t = np.where(dedans, th[lig, col], np.nan); cc = np.where(dedans, c[lig, col], np.nan)
+    terre = g['terre']; r = g['r']; k = np.clip(r / 1.02, 0, 1)[..., None]
+    img = rgb('#163763') * (1 - k) + rgb('#0A1A35') * k
+    glace = np.isfinite(t) & np.isfinite(cc) & (cc >= 15) & ~terre
+    cl = np.clip(np.searchsorted(EP_B, np.nan_to_num(t), side='right') - 1, 0, len(EP_C) - 1)
+    pal = np.array([rgb(x) for x in EP_C])
+    img = np.where(glace[..., None], pal[cl], img)
+    m = ndimage.gaussian_filter(terre.astype(float), n / 300); sh = -ndimage.sobel(m, 1) + ndimage.sobel(m, 0)
+    land = rgb('#323B4D') + np.clip(sh, -1, 1)[..., None] * .08
+    img = np.where(terre[..., None], land, img)
+    cote = terre & ~ndimage.binary_erosion(terre)
+    img = np.where(cote[..., None], img * .6 + rgb('#8C9AB5') * .4, img)
+    img = img * (1 - .18 * np.clip((r - .45 * 2 ** .5) / .3, 0, 1))[..., None]
+    return Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), 'RGB')
+
+def epaisseur(h, o, aujourdhui):
+    t0 = time.time(); os.makedirs(EP_CACHE, exist_ok=True); fc = os.path.join(EP_CACHE, f'ep_{h}.json')
+    try: C = json.load(open(fc))
+    except Exception: C = {}
+    # dernière semaine mesurée : le plus récent de LATEST
+    L = [n for n in FTPA.nlst(f'{EP_RAC[h]}/LATEST') if n.endswith('.nc')]
+    fins = sorted({dt.date(int(x[:4]), int(x[4:6]), int(x[6:8])) for n in L for x in re.findall(r'_\d{8}_(\d{8})_[or]_', n)})
+    if not fins: raise RuntimeError('aucun fichier CS2SMOS')
+    fin = fins[-1]; ch = ep_fichier(h, fin); th, c, xc, yc = ep_lit(ch); st = ep_stats(th, c)
+    hors = (aujourdhui - fin).days > 14
+    im = ep_carte(h, 1400, th, c, xc, yc); a1 = sauve(im, f'{h}_ep_hd.webp', 80); a2 = sauve(im, f'{h}_ep.webp', 84, 760)
+    FICHIERS.extend([f'{h}_ep_hd.webp', f'{h}_ep.webp']); log(f'  épaisseur {h} : semaine finie le {fin}, {a2 / 1e3:.0f} Ko / {a1 / 1e3:.0f} Ko')
+    C[fin.isoformat()] = st
+    # points de courbe : saison de la dernière mesure chaque semaine ; saisons passées depuis 2010 le 15 de chaque mois (et 7 jours après le début)
+    s_cour = ep_saison(h, fin); voulu = []
+    d = s_cour + dt.timedelta(days=6)
+    while d <= fin: voulu.append(d); d += dt.timedelta(days=7)
+    for an in range(2010, s_cour.year):
+        s = dt.date(an, *EP_DEB[h]); e = s + dt.timedelta(days=182)
+        voulu.append(s + dt.timedelta(days=6)); m_ = dt.date(s.year, s.month, 15) + dt.timedelta(days=31)
+        while m_ <= e:
+            voulu.append(dt.date(m_.year, m_.month, 15)); m_ = dt.date(m_.year + (m_.month == 12), m_.month % 12 + 1, 15)
+    lus = 0
+    for d in sorted(set(voulu), reverse=True):
+        k = d.isoformat()
+        if k in C or time.time() - t0 > float(os.environ.get('BANQUISE_EP_MAX_S', 900)): continue
+        try:
+            p = ep_fichier(h, d)
+            C[k] = ep_stats(*ep_lit(p)[:2]) if p else None; lus += 1
+        except Exception as e: log(f'  épaisseur {h} {d} : {str(e)[:120]}')
+    json.dump(C, open(fc, 'w'))
+    log(f'  épaisseur {h} : {lus} fichiers lus pour la courbe, {len(C)} en cache ({time.time() - t0:.0f} s)')
+    # courbes par saison : [jour de saison, épaisseur moyenne, volume]
+    S = {}
+    for k, v in C.items():
+        if not v: continue
+        d = dt.date.fromisoformat(k); s = ep_saison(h, d); j = (d - s).days
+        if j > 185: continue
+        S.setdefault(ep_lib(h, s), []).append([j, round(v['moy'], 3), round(v['vol'], 2)])
+    for v in S.values(): v.sort()
+    lib = ep_lib(h, s_cour); jf = (fin - s_cour).days
+    def a_date(serie, j, i):
+        if not serie or j < serie[0][0] - 10 or j > serie[-1][0] + 10: return None
+        return float(np.interp(j, [p[0] for p in serie], [p[i] for p in serie]))
+    ref_ans = [k for k in S if k != lib and k[:4].isdigit() and 2010 <= int(k[:4]) <= 2019]
+    ref = lambda i: (lambda xs: float(np.mean(xs)) if len(xs) >= 5 else None)([x for x in (a_date(S[k], jf, i) for k in ref_ans) if x is not None])
+    prec = ep_lib(h, dt.date(s_cour.year - 1, *EP_DEB[h]))
+    rang = None
+    vals = {k: a_date(v, jf, 1) for k, v in S.items()}; vals = {k: x for k, x in vals.items() if x is not None}
+    if lib in vals: tri = sorted(vals, key=lambda k: vals[k]); rang = [tri.index(lib) + 1, len(tri)]
+    o['ep'] = dict(carte=f'{h}_ep.webp', carte_hd=f'{h}_ep_hd.webp', debut=(fin - dt.timedelta(days=6)).isoformat(), fin=fin.isoformat(), hors=hors,
+                   moy=r2(st['moy']) if st else None, vol=r2(st['vol'], 1) if st else None, saison=lib, jour=jf,
+                   ref_moy=r2(ref(1)), ref_vol=r2(ref(2), 1), prec=prec, prec_moy=r2(a_date(S.get(prec), jf, 1)), prec_vol=r2(a_date(S.get(prec), jf, 2), 1), rang=rang,
+                   classes=EP_B, couleurs=EP_C, series=S, deb_mois=EP_DEB[h][0])
+
 # ====================================================================== données synthétiques (tests sans réseau)
 def synth_series(h):
     r = np.random.default_rng(1 if h == 'N' else 2)
@@ -864,6 +998,14 @@ try:
         log(f'total : {tot[an]:.3f} (moyenne {clim:.3f}), rang {tri.index(an) + 1}/{len(tri)}')
 except Exception as e: log('total : échec', e); traceback.print_exc()
 
+# --- épaisseur (prototype, source CS2SMOS de l'AWI)
+for h in 'NS':
+    o_ = JOUR['poles'].get(h)
+    if not o_ or SYNTH: continue
+    try: epaisseur(h, o_, dt.date.today())
+    except Exception as e: log('épaisseur', h, ': échec', str(e)[:300]); traceback.print_exc(); o_['ep'] = None
+JOUR['ep_sources'] = ('Épaisseur : CS2SMOS v3.0 (CryoSat-2, Sentinel-3A/B et SMOS, moyenne de 7 jours, grille de 12,5 km), Alfred-Wegener-Institut (AWI), '
+                      'Ricker et al. (2017), The Cryosphere 11, 1607-1623, doi:10.5194/tc-11-1607-2017 ; données de l’ESA. Calculs Embellie : épaisseur moyenne pondérée et volume.')
 JOUR['sources'] = ('Glace de mer : Fetterer, F., Knowles, K., Meier, W. N., Savoie, M., Windnagel, A. K. et Stafford, T. (2025), Sea Ice Index, version 4 (G02135), '
                    'National Snow and Ice Data Center (NSIDC), Boulder (Colorado), doi:10.7265/a98x-0f50 ; étendue quotidienne, régions, concentration et bord médian 1981-2010. '
                    'Second avis : EUMETSAT OSI SAF, Sea-Ice Index (OSI-420), doi:10.15770/EUM_SAF_OSI_0022, licence CC BY 4.0. '
