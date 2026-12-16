@@ -1,43 +1,21 @@
-name: Marées et ciel de nuit
+name: Essai ciel de nuit (agent-ciel-nuit)
 # Une fois par jour : marées et coefficients (prédictions harmoniques maison, constantes TICON-3) → branche marees,
 # et ciel de nuit (skyfield, Station spatiale, nuages Open-Meteo) → branche ciel. Branches sans historique.
 # Les tâches programmées partent rarement : outils/assemble.py (lancé par le workflow Radar) relance aussi ce calcul quand il a plus de 20 h.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '41 13 * * *'
-    - cron: '41 7 * * *'   # 8 h 41 à Paris (l'hiver) : après l'aube, le calcul porte sur la nuit qui vient (outils/ciel.py : heure locale − 6 h)
 permissions:
   contents: write
 concurrency:
-  group: marees-ciel
+  group: essai-ciel-agent
   cancel-in-progress: false
 jobs:
-  marees:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: essai }
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: pip install -q numpy requests pyTMD
-      - name: Reprendre la branche marees (constantes et zéro des cartes en cache)
-        run: mkdir -p sortie_marees && (git fetch -q --depth 1 origin marees && git archive FETCH_HEAD | tar -x -C sortie_marees) || echo "première fois, pas encore de branche marees"
-      - run: python outils/marees.py 2>&1 | tee journal_marees.txt; exit ${PIPESTATUS[0]}
-        shell: bash
-      - name: Publier sur la branche marees
-        run: |
-          cp journal_marees.txt sortie_marees/journal.txt
-          cd sortie_marees && git init -q -b marees && git add -A
-          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Marées $(date -u +%FT%H:%MZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" marees:marees
   ciel:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with: { ref: essai }
+        with: { ref: agent-ciel-nuit }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy requests pillow pandas skyfield skyfield-data global-land-mask
@@ -50,4 +28,4 @@ jobs:
           cp journal_ciel.txt sortie_ciel/journal.txt
           cd sortie_ciel && git init -q -b ciel && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Ciel $(date -u +%FT%H:%MZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ciel:ciel
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ciel:essai-ciel-agent-ciel-nuit
