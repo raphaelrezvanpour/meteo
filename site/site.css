@@ -1907,3 +1907,32 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 /* cartes des modèles : carte pas calculée pour ce modèle, carte demandée remplacée */
 .mo-par button.mo-abs{opacity:.5;cursor:default}.mo-par button.mo-abs small{display:block;font-size:10.5px;font-weight:500;color:#6B7785;margin-top:1px}
 .mo-pv{color:#9A4A12;font-weight:600}
+/* Cartes des modèles : groupe « Probabilités » et panache (pages/modeles-ens.js, ensemble GEFS) — calque posé sur la carte */
+.mo-ensw[hidden],.mo-ens[hidden]{display:none!important}
+.mo-ens-src{margin-top:0!important}.mo-ens-src:empty{display:none}
+.mo-ens-pi{position:relative;overflow:hidden}.mo-ens-pi svg{position:absolute;inset:0;width:100%;height:100%}
+.mo-ens{position:absolute;inset:0;z-index:6;background:#091621;cursor:default;touch-action:manipulation;user-select:none}
+.mo-ens>svg{position:absolute;inset:0;width:100%;height:calc(100% - 48px);display:block;cursor:crosshair}
+.mo-ens .mo-t{font-family:Geist,system-ui,sans-serif}
+.mo-ens-hd{left:16px;top:16px;padding:10px 14px 11px;max-width:min(440px,calc(100% - 32px));z-index:2}.mo-ens-hd strong{display:block;font-size:17px;font-weight:600;line-height:1.25;letter-spacing:-.01em}.mo-ens-hd>span{display:block;margin-top:3px;font-size:13.5px;color:#C6D5DD}
+.mo-ens-sl{display:flex;gap:0;margin-top:9px}.mo-ens-sl button{height:30px;padding:0 12px;border:1px solid rgba(198,213,221,.45);background:none;color:#fff;font:inherit;font-size:13.5px;font-weight:500;margin-left:-1px;cursor:pointer}
+.mo-ens-sl button:first-child{border-radius:6px 0 0 6px;margin:0}.mo-ens-sl button:last-child{border-radius:0 6px 6px 0}.mo-ens-sl button[aria-pressed=true]{background:#fff;border-color:#fff;color:#0C1522;font-weight:600;position:relative}
+.mo-ens-lg{right:16px;left:auto;bottom:62px!important;width:300px;padding:10px 12px}
+.mo-ens-lec{z-index:3!important}.mo-ens-lec .frw{position:relative;flex:1}
+.mo-ens-j{position:relative;height:13px;margin-top:-9px;font-size:11px;color:#AFC0CB;pointer-events:none}.mo-ens-j span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.mo-ens .mo-pt{position:absolute}
+.mo-ens-pan{display:flex;flex-direction:column;background:#0B1824}
+.mo-ens-ph{padding:14px 18px 8px;color:#fff;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}.mo-ens-ph strong{font-size:18px;font-weight:600;letter-spacing:-.01em}.mo-ens-ph>span{font-size:13.5px;color:#C6D5DD}
+.mo-ens-cle{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.mo-ens-cle b{display:inline-block;width:18px;height:0;margin-left:8px;border-top:1.4px solid #7FB0E0;opacity:.8}.mo-ens-cle b:first-child{margin-left:0}.mo-ens-cle b.c{border-top-color:#fff}.mo-ens-cle b.a{border-top:3px solid #FFD66B;opacity:1}
+.mo-ens-pc{position:relative;flex:1;min-height:0;padding:0 4px 4px}.mo-ens-pc svg{display:block;cursor:crosshair}
+.mo-ens-tt{font:600 13px Geist,system-ui,sans-serif;fill:#fff}.mo-ens-ax{font:11.5px Geist,system-ui,sans-serif;fill:#AFC0CB;font-variant-numeric:tabular-nums}
+.mo-ens-pc .mo-wait{color:#C6D5DD}
+@media(max-width:900px){
+  /* mobile : le groupe juste sous le ruban des cartes, au-dessus de la carte (et non plus sous elle) */
+  .mo-ensw{order:3;display:flex;align-items:center;padding:0 0 8px;margin-top:-2px}.mo-ensw .mo-lab{display:block!important;flex:none;margin:0;padding:0 0 0 16px;font-size:11px;letter-spacing:.03em;white-space:nowrap}.mo-ens-n{display:none}
+  .mo-ensw .mo-par{flex:1;min-width:0;padding:0 16px 0 10px}.mo-ensw .mo-par button{min-height:36px;padding:3px 10px 3px 3px}.mo-ensw .mo-par button i{width:28px;height:28px}
+  .mo:has(.mo-ensw:not([hidden])) .mo-map{height:calc(100dvh - var(--hh) - 58px - 148px)}
+  .mo-ens-hd{left:10px;top:10px;padding:8px 11px 9px}.mo-ens-hd strong{font-size:15px}.mo-ens-hd>span{font-size:12.5px}.mo-ens-sl button{height:28px;padding:0 10px;font-size:13px}
+  .mo-ens-lg{left:10px!important;right:10px;width:auto;bottom:56px!important}.mo-ens-lg .mo-nt{display:none}
+  .mo-ens-ph{padding:10px 12px 6px}.mo-ens-ph strong{font-size:16px}.mo-ens-ph>span{font-size:12.5px}
+}
