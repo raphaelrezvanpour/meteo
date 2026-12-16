@@ -48,6 +48,87 @@ const DEPUIS = p => { let m; try { p = decodeURI(p); } catch {} p = p.replace(/\
   return (m = /^\/([a-z0-9-]+)$/.exec(p)) ? m[1] : null; };
 // lien vers une ancre : vraie adresse en mode chemin (complète : avec le <base> du chargeur, « /carte » mènerait vers GitHub), « #… » sinon
 const H = h => { if (!NAVA.chemin) return '#' + h; const c = CHEM(h); if (!c) return '#' + h; const u = location.origin + c; ADRS.set(u, h); return u; };
+/* ---------- SUIVI:debut — mesure d'audience d'Embellie, à nous (embelliemeteo.com seulement), sans cookie ni consentement ----------
+   Exemption CNIL des mesures d'audience : finalité audience seule, données propres (jamais transmises ni croisées : ni Google, ni Meta), identifiant
+   anonyme tiré au hasard dans le stockage local (même appareil seulement, renouvelé après 13 mois), adresse IP jamais enregistrée (le serveur ne garde
+   que pays et ville approximative, lus dans les en-têtes de Cloudflare), conservation 13 mois, opposition possible (?suivi=non, bouton de la page
+   Confidentialité). Envoi groupé vers /api/suivi (serveur Lovable, même adresse que le site) : toutes les 20 s s'il y a du nouveau, un signe de vie par
+   minute tant que la page est visible (le « en direct » de la page Visiteurs), et navigator.sendBeacon quand la page est cachée ou fermée.
+   Rien n'est envoyé pour les robots (agent, webdriver, navigateur sans langue ni écran ; un navigateur sans JavaScript n'envoie jamais rien),
+   ni pour Raph : ?moi=1 une fois sur chaque appareil (ou connexion à la page /visiteurs) ; ?moi=0 pour annuler.
+   Temps par page : « visible » = onglet affiché ; « actif » = visible et utilisé (toucher, clic, touche, défilement, souris) dans la dernière minute.
+   Branché sur MESURE : vue() (nouvelle page), titre() (titre posé), ev() (actions : carte, recherche, alerte…), emb-ville (ville de l'accueil),
+   et Play (lecture d'une animation). Essai : node outils/suivi_test.js */
+const SUIVI_FAB = (W, o = {}) => {
+  const D = W.document, N = W.navigator || {}, L = W.location, now = o.now || (() => Date.now()), RIEN = { page() {}, titre() {}, act() {}, envoie() {}, etat: 'off' };
+  let LS = null; try { LS = W.localStorage; } catch (e) {}
+  const lit = k => { try { return JSON.parse(LS.getItem('embellie-' + k)); } catch (e) { return null; } }, ecrit = (k, v) => { try { LS.setItem('embellie-' + k, JSON.stringify(v)); } catch (e) {} },
+    oublie = k => { try { LS.removeItem('embellie-' + k); } catch (e) {} };
+  const q = new URLSearchParams(L.search || ''), hote = (L.hostname || '').replace(/^www\./, '');
+  if (q.get('moi') === '1') ecrit('moi', 1); else if (q.get('moi') === '0') oublie('moi');
+  if (q.get('suivi') === 'non') ecrit('suivi-non', 1); else if (q.get('suivi') === 'oui') oublie('suivi-non');
+  const URL_ = o.url || (/(^|\.)embelliemeteo\.com$/.test(L.hostname || '') ? L.origin + '/api/suivi' : '');
+  if (!URL_) return RIEN;
+  const poste = (txt, fin) => { if (lit('suivi-non') && txt.indexOf('"moi"') < 0) return; try { if (fin && N.sendBeacon && N.sendBeacon(URL_, new Blob([txt], { type: 'text/plain' }))) return; } catch (e) {}
+    try { const f = W.fetch; f(URL_, { method: 'POST', body: txt, keepalive: txt.length < 60000, headers: { 'content-type': 'text/plain' }, credentials: 'omit' }).catch(() => {}); } catch (e) {} };
+  const ua = N.userAgent || '', sc = W.screen || {};
+  const robot = N.webdriver || /bot\b|bot\/|crawl|spider|slurp|facebookexternalhit|facebookcatalog|meta-external|headless|lighthouse|pagespeed|inspectiontool|mediapartners|adsbot|feedfetcher|google-read-aloud|bingpreview|yandex|baidu|petalbot|ahrefs|semrush|mj12|dataforseo|bytespider|gptbot|claudebot|perplexity|python|curl\/|wget|httpclient|okhttp|phantom|puppeteer|playwright|selenium|prerender/i.test(ua)
+    || !(N.languages && N.languages.length) || !(sc.width > 0) || D.visibilityState === 'prerender';
+  if (robot) return Object.assign({}, RIEN, { etat: 'robot' });
+  if (lit('suivi-non')) return Object.assign({}, RIEN, { etat: 'refus' });
+  const t0 = now();
+  if (lit('moi')) { const m = lit('moi-vu'); if (m == null || !(t0 - m < 30 * 6e4)) { ecrit('moi-vu', t0); poste(JSON.stringify({ v: 1, moi: 1 }), true); } return Object.assign({}, RIEN, { etat: 'moi' }); }
+  const alea = () => { const a = new Uint8Array(12); try { W.crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < 12; i++) a[i] = Math.random() * 256; } return [...a].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 20); };
+  // visiteur (identifiant anonyme, 13 mois au plus) et visite (30 min sans rien = nouvelle visite ; partagée par les onglets et les rechargements)
+  let vi = lit('vid'); if (!vi || !vi.id || !(t0 - vi.t < 395 * 864e5)) vi = { id: alea(), t: t0, n: 0 };
+  let s = lit('visite'); if (!s || !s.id || !(t0 - s.d < 30 * 6e4)) {
+    vi.n = (vi.n || 0) + 1; ecrit('vid', vi);
+    const u = k => (q.get('utm_' + k) || '').slice(0, 100); let r = ''; try { r = D.referrer ? new URL(D.referrer).hostname.replace(/^www\./, '') : ''; } catch (e) {}
+    if (r === hote) r = '';
+    const so = u('source').toLowerCase(), meta = /^(fb|facebook|ig|instagram|meta|an|audience_network|messenger|msg|threads)$|facebook|instagram/.test(so);
+    const prov = meta || (!so && q.has('fbclid')) || /(^|\.)(facebook|instagram|messenger|threads)\.(com|net)$/.test(r) ? 'meta' : q.has('gclid') || q.has('gbraid') || q.has('wbraid') || /(^|\.)google\.[a-z.]+$/.test(r) || so === 'google' ? 'google'
+      : /(^|\.)(bing|duckduckgo|qwant|ecosia|yahoo|search\.brave|startpage|lilo)\.[a-z.]+$/.test(r) ? 'moteur' : so || r ? 'site' : 'direct';
+    const tab = /iPad|Tablet|PlayBook|Silk|Kindle/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (/Macintosh/.test(ua) && N.maxTouchPoints > 1);
+    const mob = !tab && (/Mobi|iPhone|iPod|Windows Phone/i.test(ua) || !!(N.userAgentData && N.userAgentData.mobile));
+    s = { id: alea(), d: t0, nv: vi.n === 1 ? 1 : 0, n: vi.n, i: 0, a: 0, v: 0, al: 0,
+      m: { ap: tab ? 'tablette' : mob ? 'mobile' : 'ordinateur', ew: Math.round(sc.width) || 0, eh: Math.round(sc.height) || 0, pr: prov,
+        us: u('source'), um: u('medium'), uc: u('campaign'), ua: u('content'), ut: u('term'), rf: r.slice(0, 100) } }; }
+  const garde = () => ecrit('visite', s); s.d = t0; garde();
+  // onglet resté ouvert plus de 30 min sans rien : la suite est une nouvelle visite (venue de l'intérieur du site : « direct »)
+  const relance = t => { if (t - s.d < 30 * 6e4) return; const l = lit('visite'); if (l && l.id !== s.id && t - l.d < 30 * 6e4) { s = l; return; }
+    vi = lit('vid') || vi; vi.n = (vi.n || 0) + 1; ecrit('vid', vi); s = { id: alea(), d: t, nv: 0, n: vi.n, i: 0, a: 0, v: 0, al: 0, m: Object.assign({}, s.m, { pr: 'direct', us: '', um: '', uc: '', ua: '', ut: '', rf: '' }) }; };
+  let P = null, geste = t0, dern = t0, villeEtat = null, sale = new Map(), E = [], mod = false, envoiDern = t0;
+  const pageRow = p => ({ i: p.i, ch: p.ch, ti: p.ti, de: p.de, a: Math.round(p.act / 1000), v: Math.round(p.vis / 1000), ac: p.ac || undefined });
+  const compte = () => { const t = now(), dt = Math.min(Math.max(t - dern, 0), 2000); dern = t; if (!P || D.visibilityState !== 'visible') return;
+    P.vis += dt; if (t - geste <= 6e4) P.act += dt; sale.set(P.i, P); };
+  const ferme = () => { if (!P) return; compte(); s.a += Math.round(P.act / 1000); s.v += Math.round(P.vis / 1000); sale.set(P.i, P); P.fin = 1; P = null; };
+  const ouvre = ch => { ferme(); const t = now(); if (t - s.d >= 30 * 6e4) envoie(true); relance(t); const l = lit('visite'); if (l && l.id === s.id && l.i > s.i) s.i = l.i; s.d = t; P = { i: s.i, ch: String(ch || '/').slice(0, 200), ti: '', de: t, act: 0, vis: 0 }; s.i += 1; geste = t; dern = t;
+    if (P.ch === '/' && villeEtat) P.ac = villeEtat; sale.set(P.i, P); mod = true; garde(); };
+  const envoie = fin => { compte(); if (!sale.size && !E.length && !(fin || now() - envoiDern > 55e3)) return; envoiDern = now();
+    const pg = [...sale.values()].map(pageRow); sale.clear(); const ev = E.splice(0, 60), cur = P ? pageRow(P) : null;
+    const corps = { v: 1, vid: vi.id, sid: s.id, nv: s.nv, n: s.n, m: s.m, pg, ev, tot: { p: s.i, a: s.a + (cur ? cur.a : 0), v: s.v + (cur ? cur.v : 0), al: s.al },
+      cur: P ? (P.ti || P.ch).slice(0, 120) : '', va: s.va || undefined, vc: s.vc || undefined };
+    if (P) sale.set(P.i, P);   // la page en cours repart au prochain envoi (son temps continue)
+    garde(); mod = false; poste(JSON.stringify(corps), fin); };
+  const ACT = { carte_ouverte: ['couche', 'depuis'], recherche_lieu: ['lieu', 'type', 'zone'], alerte_creee: ['type', 'page'], animation: ['quoi'], noel_commune: [], noel_meteo: [],
+    ville_devinee: ['mode', 'ville'], ville_choisie: ['depuis', 'ville'], ville_aucune: [] };
+  const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
+    E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
+  // ville de l'accueil (voir MESURE.ville) : état gardé pour la page d'accueil, première façon de la trouver et premier choix de la visite
+  W.addEventListener('emb-ville', e => { const d = e.detail || {}; const nom = d.type === 'aucune' ? 'ville_aucune' : 'ville_' + d.type;
+    act(nom, d.type === 'choisie' ? { depuis: d.mode, ville: d.ville } : { mode: d.mode, ville: d.ville });
+    if (d.type !== 'choisie') { villeEtat = (d.type === 'aucune' ? 'aucune' : d.mode) + (d.ville ? '|' + String(d.ville).slice(0, 60) : ''); if (!s.va) s.va = villeEtat; if (P && P.ch === '/') { P.ac = villeEtat; sale.set(P.i, P); } }
+    else if (!s.vc) s.vc = d.mode + (d.ville ? '|' + String(d.ville).slice(0, 60) : ''); });
+  const g = () => { const t = now(); if (t - geste > 1000) { geste = t; if (t - s.d > 5e3) { if (t - s.d >= 30 * 6e4) ouvre(P ? P.ch : (L.pathname || '/')); else { s.d = t; garde(); } } } }; for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'mousemove']) W.addEventListener(ev, g, { passive: true, capture: true });
+  D.addEventListener('visibilitychange', () => { compte(); if (D.visibilityState === 'hidden') envoie(true); else { dern = now(); geste = now(); if (P && now() - s.d >= 30 * 6e4) { const ti = P.ti; ouvre(P.ch); S.titre(ti); } } });
+  W.addEventListener('pagehide', () => { ferme(); envoie(true); }); W.addEventListener('pageshow', e => { if (e.persisted && !P) { ouvre(L.pathname || '/'); S.titre(D.title); } });
+  const it = W.setInterval(() => { compte(); if (D.visibilityState !== 'visible') return; const t = now(); if ((mod && t - envoiDern > 20e3) || (t - envoiDern > 60e3 && t - geste < 5 * 6e4)) envoie(false); }, 1000);
+  const S = { etat: 'on', page: ch => ouvre(ch), titre: t => { if (P && t && P.ti !== String(t).slice(0, 120)) { P.ti = String(t).slice(0, 120); sale.set(P.i, P); mod = true; } }, act, envoie, ferme, _it: it, _s: () => s };
+  ouvre(L.pathname || '/'); S.titre(D.title);
+  W.setTimeout(() => envoie(false), 3000);   // première nouvelle de la visite (en direct) après 3 s : un robot qui ne fait que passer n'en envoie souvent aucune
+  return S; };
+const SUIVI = (() => { try { return SUIVI_FAB(window); } catch (e) { return { page() {}, titre() {}, act() {}, envoie() {}, etat: 'erreur' }; } })();
+/* SUIVI:fin */
 /* ---------- mesure du parcours : pages vues et événements (Google Analytics ; pixel Meta s'il est chargé et pas refusé) ----------
    Google ne voit pas seul les changements de page du site (history.pushState puis hashchange) : une page vue part à chaque vraie navigation
    (go() sans remplacement, retour ou avance du navigateur, ancre tapée), dès que TETE a posé le titre de la nouvelle page, au plus tard 2,5 s après.
@@ -55,10 +136,10 @@ const H = h => { if (!NAVA.chemin) return '#' + h; const c = CHEM(h); if (!c) re
    Aucune donnée personnelle dans les événements (jamais l'email). Le pixel Meta compte lui-même les pages (il surveille l'historique). */
 const MESURE = { rempl: false, att: null, prec: location.href,
   ga(...a) { try { if (typeof window.gtag === 'function') window.gtag(...a); } catch (e) {} },
-  ev(nom, p) { MESURE.ga('event', nom, p); try { if (window.fbq && CK.etat() !== 'non') window.fbq('trackCustom', nom, p); } catch (e) {} },
+  ev(nom, p) { SUIVI.act(nom, p); MESURE.ga('event', nom, p); try { if (window.fbq && CK.etat() !== 'non') window.fbq('trackCustom', nom, p); } catch (e) {} },
   // nouvelle page : la précédente encore en attente part d'abord (avec son adresse) ; celle-ci attend son titre
-  vue() { MESURE.part(true); const a = { h: ANCR(), u: location.href }; a.t = setTimeout(() => MESURE.part(), 2500); MESURE.att = a; },
-  titre(h) { const a = MESURE.att; if (a && a.h === h) MESURE.part(); },
+  vue() { MESURE.part(true); const a = { h: ANCR(), u: location.href }; a.t = setTimeout(() => MESURE.part(), 2500); MESURE.att = a; SUIVI.page(location.pathname); },
+  titre(h) { SUIVI.titre(document.title); const a = MESURE.att; if (a && a.h === h) MESURE.part(); },
   part(vieille) { const a = MESURE.att; if (!a) return; MESURE.att = null; clearTimeout(a.t); const u = vieille ? a.u : location.href;
     MESURE.ga('event', 'page_view', { page_location: u, page_title: document.title, page_path: new URL(u).pathname, page_referrer: MESURE.prec }); MESURE.prec = u;
     if (a.h === 'carte') MESURE.carte(); },
@@ -376,7 +457,7 @@ const TNOW = () => T0 == null ? 0 : cl(Math.ceil((Date.now() - T0) / 9e5 - .02) 
 const clock = t => { const m = RADV(t) ? (RM.k === 'sat' ? satProche(t) - T0 : Math.round(t * 12) * 3e5) : PIQ(t) || t < 1 ? Math.round(t * 4) * 9e5 : Math.round(t * 2) * 18e5, q = new Date(T0 + m), p = paris(+q); return [MAJ(p.j), p.h + NB + 'h' + NB + String(q.getUTCMinutes()).padStart(2, '0')]; };
 
 /* ---------- petits outils ---------- */
-const Play = ({ on, go }) => html`<button type="button" class="play" onClick=${go} aria-label=${on ? 'Mettre en pause' : 'Lire l’animation'}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d=${on ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8l-13 8z'}/></svg></button>`;
+const Play = ({ on, go }) => html`<button type="button" class="play" onClick=${e => { if (!on) SUIVI.act('animation', { quoi: 'carte' }); go(e); }} aria-label=${on ? 'Mettre en pause' : 'Lire l’animation'}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d=${on ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8l-13 8z'}/></svg></button>`;
 const Range = ({ v, min = 0, max, step, set, l, txt }) => html`<input class="rng" type="range" min=${min} max=${max} step=${step} value=${v} aria-label=${l} aria-valuetext=${txt} style=${'--p:' + (v - min) / (max - min) * 100 + '%'} onInput=${e => set(+e.target.value)}/>`;
 // frise graduée sous la barre de lecture (carte de l'accueil, page Carte, Cartes des modèles) : a, b : bornes du curseur ; q(x) : instant (ms) de la valeur x ;
 // w : largeur de la barre (px) ; obs : mode Observé (le passé). Prévision : jours (trait blanc), une heure toutes les 6 h, petits traits toutes les 3 h, repère orange « maintenant » ;
@@ -3615,7 +3696,7 @@ const JUR = {
       ['•', 'Polices Geist, Fraunces, Poppins et Outfit (SIL Open Font License), servies par Google Fonts. Site construit avec Preact et htm (licence MIT).']]]],
   confidentialite: () => [
     ['En bref', ['Embellie n’a pas de compte ni d’inscription. Tes réglages restent sur ton appareil. Sur embelliemeteo.com, le site est gratuit grâce à la publicité de Google (AdSense) ; à ta première visite, un message de Google te demande ton accord pour les cookies et la publicité personnalisée.',
-      'Sur embelliemeteo.com seulement, un traceur de Meta (le « pixel » de Facebook et Instagram) est chargé dès ton arrivée pour mesurer les visites venues de nos publicités. Tu peux le refuser à tout moment : il s’arrête aussitôt, ses cookies sont effacés et il n’est plus chargé à tes visites suivantes. Pour compter les visites, embelliemeteo.com utilise aussi Google Analytics, pour tous les visiteurs (voir plus bas). Embellie n’utilise aucun autre cookie ni outil de mesure d’audience que ceux décrits sur cette page.',
+      'Sur embelliemeteo.com seulement, un traceur de Meta (le « pixel » de Facebook et Instagram) est chargé dès ton arrivée pour mesurer les visites venues de nos publicités. Tu peux le refuser à tout moment : il s’arrête aussitôt, ses cookies sont effacés et il n’est plus chargé à tes visites suivantes. Pour compter les visites, embelliemeteo.com utilise aussi Google Analytics, pour tous les visiteurs, et sa propre mesure d’audience, anonyme et sans cookie (voir plus bas). Embellie n’utilise aucun autre cookie ni outil de mesure d’audience que ceux décrits sur cette page.',
       html`${CK.pixel() ? html`Ton choix actuel : <b>${{ oui: 'accepté', non: 'refusé (traceur coupé)' }[CK.etat()] || 'pas de refus (traceur actif)'}</b>. <${CkLien} cls="jur-ck"/>` : 'À l’adresse où tu lis cette page, ce traceur n’est pas utilisé.'}`]],
     ['Le traceur de Meta (embelliemeteo.com)', [
       ['•', html`<b>Qui le reçoit</b> : Meta Platforms Ireland Limited, Merrion Road, Dublin 4, D04 X2K5, Irlande. Happy Tribe et Meta sont responsables conjoints de la collecte et de la transmission de ces données ; Meta les traite ensuite sous sa propre responsabilité (${LK('https://www.facebook.com/privacy/policy/', 'politique de confidentialité de Meta')}).`],
@@ -3643,7 +3724,15 @@ const JUR = {
       ['•', html`<b>Pour t’y opposer</b> : un bloqueur de traceurs, la navigation privée ou le ${LK('https://tools.google.com/dlpage/gaoptout', 'module de désactivation de Google Analytics')} empêchent cette mesure. Ça ne change rien au site.`],
       ['•', html`<b>Transferts hors de l’Union européenne</b> : Google peut transférer ces données aux États-Unis, sur la base du cadre de protection des données UE–États-Unis (Data Privacy Framework), auquel Google LLC adhère, et de clauses contractuelles types de la Commission européenne.`],
       ['•', html`<b>Conservation</b> : les données détaillées sont conservées 14 mois au plus dans Google Analytics, puis seules restent des statistiques globales.`]]],
-    ['Ce qui reste sur ton appareil', ['Le site enregistre dans la mémoire de ton navigateur (stockage local) : la dernière ville choisie ou consultée (c’est elle qui s’ouvre à ta visite suivante), les villes suivies, la couche de carte, les réglages des alertes et des cartes des modèles, les dernières communes consultées et, sur embelliemeteo.com, ton choix pour le traceur de Meta. Ces informations ne sont pas envoyées à Embellie (sauf pour les alertes, si tu les actives : voir ci-dessous). Elles servent seulement à retrouver tes réglages ; tu peux les effacer en supprimant les données du site dans ton navigateur.',
+    ['La mesure d’audience d’Embellie (embelliemeteo.com)', [
+      ['•', html`<b>Qui</b> : Happy Tribe seulement, pour Embellie. Ces statistiques ne sont transmises à personne, ni recoupées avec d’autres données (ni Google, ni Meta). Hébergement : Supabase, chez notre hébergeur (voir les mentions légales), comme les alertes.`],
+      ['•', html`<b>Pourquoi</b> : uniquement compter les visites et comprendre comment le site est utilisé, pour l’améliorer : pages vues et dans quel ordre, temps passé sur chacune, provenance de la visite, type d’appareil. Pas de publicité, pas de profil.`],
+      ['•', html`<b>Ce qui est enregistré</b> : les pages vues et le temps passé sur chacune (page affichée, page utilisée) ; d’où vient la visite (le nom du site, jamais l’adresse exacte de la page, et le nom de la campagne si tu arrives par une de nos publicités) ; mobile, tablette ou ordinateur et la taille de l’écran ; le pays et la ville approximative déduits de ton adresse IP par notre hébergeur au moment de la visite, ton adresse IP elle-même n’étant jamais enregistrée ; la façon dont la ville de l’accueil a été trouvée (devinée, dernière ville, choisie) ; quelques actions (ouvrir la carte, lancer une animation, chercher un lieu, créer une alerte, jamais ton adresse e-mail).`],
+      ['•', html`<b>Identifiant</b> : un numéro tiré au hasard, gardé dans la mémoire de ton navigateur (stockage local, pas un cookie), seulement pour savoir si tu reviens sur le même appareil. Il est renouvelé au plus tard après 13 mois et ne permet de te reconnaître ni sur un autre appareil ni sur un autre site.`],
+      ['•', html`<b>Sans consentement</b> : cette mesure respecte les conditions de la CNIL pour les mesures d’audience dispensées de consentement (finalité limitée à l’audience, données anonymes, ni recoupement ni transfert, conservation limitée).`],
+      ['•', html`<b>Conservation</b> : 13 mois au plus, puis effacement automatique.`],
+      ['•', html`<b>Pour t’y opposer</b> : <${SuiviChoix}/> Un bloqueur de traceurs ou la navigation privée l’empêchent aussi. Ça ne change rien au site.`]]],
+    ['Ce qui reste sur ton appareil', ['Le site enregistre dans la mémoire de ton navigateur (stockage local) : la dernière ville choisie ou consultée (c’est elle qui s’ouvre à ta visite suivante), les villes suivies, la couche de carte, les réglages des alertes et des cartes des modèles, les dernières communes consultées et, sur embelliemeteo.com, ton choix pour le traceur de Meta, l’identifiant anonyme de la mesure d’audience d’Embellie et ton éventuel refus de cette mesure. Ces informations ne sont pas envoyées à Embellie (sauf pour les alertes, si tu les actives : voir ci-dessous). Elles servent seulement à retrouver tes réglages ; tu peux les effacer en supprimant les données du site dans ton navigateur.',
       'Pour s’afficher plus vite et hors connexion, le site garde aussi une copie de ses fichiers dans le navigateur.']],
     ['Les alertes', ['Par email : seulement si tu saisis ton adresse sur la page Alertes ou dans « M’alerter » de Neige à Noël. Embellie enregistre ton adresse, la ville et les alertes choisies, et les alertes sont actives tout de suite ; un email de bienvenue part aussitôt, avec un lien pour te désabonner (utile si quelqu’un a saisi ton adresse à ta place). Ton navigateur garde une clé tirée au hasard qui permet à cet appareil de voir et changer tes réglages. Chaque email contient un lien pour gérer tes alertes ou te désabonner ; une fois désabonné, ton adresse est effacée sous 30 jours. Envoi des emails : Amazon Web Services (Amazon SES).',
       'Par notification : seulement si tu touches « Activer les alertes » et que tu acceptes les notifications : ton navigateur crée une adresse de notification propre à ton appareil (chez Google, Mozilla, Apple ou Microsoft selon ton navigateur), qu’Embellie enregistre avec la ville et les alertes choisies, pour savoir qui prévenir. Rien d’autre : ni nom, ni adresse e-mail, ni position. Le contenu des notifications est chiffré de bout en bout jusqu’à ton appareil.',
@@ -3657,7 +3746,11 @@ const JUR = {
       '• Google Analytics (googletagmanager.com et google-analytics.com), seulement sur embelliemeteo.com, dès ton arrivée (voir plus haut).']],
     ['Tes droits', [html`Responsable : Happy Tribe (voir les <a href="#mentions">mentions légales</a>). Pour toute question sur tes données ou pour exercer tes droits : ${MAIL}, ou par courrier à l’adresse du siège. Pour les données reçues par Meta, tu peux aussi t’adresser à Meta (${LK('https://www.facebook.com/privacy/policy/', 'facebook.com/privacy')}). Tu peux adresser une réclamation à la CNIL (${LK('https://www.cnil.fr', 'cnil.fr')}).`]]]
 };
-const JUR_MAJ = { confidentialite: '14 décembre 2026', mentions: '14 décembre 2026', 'a-propos': '16 décembre 2026', methode: '14 décembre 2026', contact: '14 décembre 2026' };
+// opposition à la mesure d'audience d'Embellie (bloc SUIVI) : refus gardé sur l'appareil (embellie-suivi-non), effet immédiat (plus aucun envoi)
+const SuiviChoix = () => { const [n, setN] = useState(() => { try { return !!localStorage.getItem('embellie-suivi-non'); } catch (e) { return false; } });
+  const bascule = () => { try { if (n) localStorage.removeItem('embellie-suivi-non'); else localStorage.setItem('embellie-suivi-non', '1'); } catch (e) {} setN(!n); };
+  return html`${n ? html`<b>tes visites ne sont plus comptées</b> sur cet appareil.` : html`touche ce bouton, tes visites ne seront plus comptées sur cet appareil.`} <button type="button" class="jur-ck" onClick=${bascule}>${n ? 'Compter de nouveau mes visites' : 'Ne pas compter mes visites'}</button>`; };
+const JUR_MAJ = { confidentialite: '16 décembre 2026', mentions: '14 décembre 2026', 'a-propos': '16 décembre 2026', methode: '14 décembre 2026', contact: '14 décembre 2026' };
 // texte des pages de confiance (seo/pages.json, « corps ») : **gras**, [texte](/page | https://… | mailto:…), « • » en tête = élément de liste (même règle que le serveur)
 const jurMd = s => { if (typeof s !== 'string') return s; const out = [], re = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g; let i = 0, m;
   while ((m = re.exec(s))) { if (m.index > i) out.push(s.slice(i, m.index)); const h = m[3];
