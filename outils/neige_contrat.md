@@ -79,7 +79,13 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
                 "img": "FR_nf_J1.webp", "zoom": "FR_nf_J1_zoom.webp",   // calques transparents à poser sur le fond : neige fraîche ≥ 1 cm, couleurs NF_STOPS, ombrées
                 "max": 18,                 // cm, maximum sur les terres de la carte (sommets compris)
                 "part": 0.037,             // part des terres de la carte avec au moins 1 cm
+                "val": "FR_nf_v1.png",     // grille de valeurs du survol (voir « valeurs »)
                 "src": ["DWD ICON-D2 2,2 km", "DWD ICON-EU 6,5 km"]}, …],
+     "stations": {"chamonix": [0.3, 2.3, 5.1, 21.8, 24.1, 38.3, 38.5], …},   // stations suivies (stations3d.json) : cumul de la carte en haut des pistes (altitude h), cm, par jour ;
+                                                                          // la page en prend le relais quand les prévisions des stations (≈ 141 h) s'arrêtent
+     "valeurs": {"alt": "FR_alt_v.png", "taille": [700, 638], "code": "cm = (v / 16)² ; altitude = v × 20 m (0 : mer)"},
+                                           // grilles du survol : PNG en niveaux de gris 8 bits sans perte, un pixel sur 4 de l'image agrandie (valeur et altitude au même point),
+                                           // chargées par la page au premier survol seulement (35 à 105 Ko par jour, 165 Ko pour les altitudes, communes aux deux couches)
      "paliers": [1, 5, 10, 20, 30, 50, 80],   // cm : bas des classes de couleur (NF_STOPS)
      "box": [-2.1, 41.3, 9.9, 49.0], "taille_vue": [1400, 1277]},
    "soleil": {                             // heures de soleil prévues (couche « Soleil ») ; absent si le calcul a échoué (la page garde alors l'ancienne couche « Soleil demain »)
@@ -92,8 +98,10 @@ Proche du contrat banquise (`poles` → `hemis`). Toute valeur peut valoir `null
                 "mer": [{"r": "Alpes du Nord", "z": 1700, "bas": 0.24, "haut": 0.78}],   // mer de nuages par massif : soleil au-dessus de z (m), part du jour
                                                                                        // au soleil en dessous et au-dessus ; [] si aucune
                 "massifs": [{"r": "Alpes du Nord", "h": 4.8, "p": 0.62}, …],   // au-dessus de 1 000 m : heures de soleil et part du jour au soleil, en moyenne
+                "val": "FR_so_v1.png",     // grille de valeurs du survol : heures de soleil = v / 16 (255 : inconnu), plafonnées à la durée possible
                 "poss": 7.7}, …],          // heures possibles ce jour-là (soleil à plus de 4° de hauteur), au milieu de la carte
      "stations": {"chamonix": [[6.6, 6.4], …], …},   // stations suivies (stations3d.json) : heures de soleil [en haut, en bas] du domaine, un couple par jour
+     "valeurs": {"alt": "FR_alt_v.png", "taille": [700, 638], "code": "heures de soleil = v / 16 (255 : inconnu) ; altitude = v × 20 m (0 : mer)"},
      "paliers": [0, 0.2, 0.4, 0.6, 0.8, 1],          // part du jour au soleil : points de la rampe de couleurs (SOL_STOPS)
      "box": [-2.1, 41.3, 9.9, 49.0], "taille_vue": [1400, 1277]}},
  "sources": "…"}
