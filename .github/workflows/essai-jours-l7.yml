@@ -1,0 +1,22 @@
+# essai temporaire (branche agent-jours-essai-l7 seulement) : collecte complète en mode rapide (Isère), avec la limite pluie-neige l7 (profil IFS) ;
+# sortie sur la branche jetable agent-jours-essai-l7-donnees, sans archivage, cache à part (préfixe jr). Branche à supprimer après l'essai.
+name: Essai jours l7 (jetable)
+on:
+  push:
+    branches: [agent-jours-essai-l7]
+    paths: ['.github/workflows/essai-jours-l7.yml']
+permissions:
+  contents: write
+concurrency:
+  group: essai-jours-l7
+  cancel-in-progress: true
+jobs:
+  collecte:
+    uses: ./.github/workflows/collecte-parallele.yml
+    secrets: inherit
+    with:
+      code: agent-jours-essai-l7
+      sortie: agent-jours-essai-l7-donnees
+      archiver: false
+      cache: jl
+      zone: '38'
