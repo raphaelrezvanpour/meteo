@@ -3,7 +3,7 @@ name: Etude limite pluie-neige (jetable)
 on:
   push:
     branches: [agent-jours-etude-lpn]
-    paths: ['.github/workflows/etude-lpn.yml', 'outils/etude_lpn.py']
+    paths: ['.github/workflows/etude-lpn.yml', 'outils/etude_lpn.py', 'outils/etude_poids.py']
 permissions:
   contents: write
 jobs:
@@ -16,7 +16,7 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy requests eccodes eccodeslib
       - run: mkdir -p d && git fetch -q --depth 1 origin donnees-essai && git show FETCH_HEAD:lpn.json > d/lpn.json && git show FETCH_HEAD:previsions.json > d/previsions.json
-      - run: python outils/etude_lpn.py 2>&1 | tee sortie_journal.txt
+      - run: pip install -q pillow opencv-python-headless && python outils/etude_poids.py 2>&1 | tee sortie_journal.txt
       - if: always()
         run: |
           mkdir -p sortie && cp sortie_journal.txt sortie/ && cd sortie && git init -q -b s && git add -A
