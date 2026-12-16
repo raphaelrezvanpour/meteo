@@ -2047,3 +2047,8 @@ aside.pnx-ferme{transform:translateX(calc(100% + 160px))!important;visibility:hi
 .pnx-o:hover{background:rgba(10,20,40,.96)}
 @media(max-width:900px){.pnx-x,.pnx-o{display:none}}
 .fx4-d .fx4-pn .fx2-chg{margin-right:34px}   /* Feux : le bouton « Changer » laisse la place à la croix */
+
+/* Qui fait Embellie : l'histoire, photo du fondateur à gauche (en haut sur mobile) */
+.jur-hist{display:grid;grid-template-columns:160px 1fr;gap:28px;align-items:start;margin-top:8px}.jur-hist .jur-s{margin-top:0}
+.jur-hist-ph{width:160px;height:160px;border-radius:50%;object-fit:cover;object-position:50% 30%;background:#E6ECF3;box-shadow:0 2px 12px rgba(13,30,60,.12);margin-top:6px}
+@media(max-width:700px){.jur-hist{grid-template-columns:1fr;gap:14px}.jur-hist-ph{width:120px;height:120px;margin:4px 0 0}}

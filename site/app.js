@@ -3361,6 +3361,9 @@ function NoelBandeau({ P }) {
 // A : dans le pied de page, en saison, un lien mis en avant (sous le logo) : on retrouve la page même après avoir fermé le bandeau ou la bulle
 const PiedNoel = () => !noelSaison() || ANCR() === 'noel' ? null : html`<a class="pd-nl" href="#noel"><span class="pd-nli">${PN_ICO(20)}</span><span><b>${noelCle() === 'noel' ? 'Neige à Noël ?' : 'Neige au Nouvel An ?'}</b><small>Les chances de neige commune par commune, mises à jour deux fois par jour</small></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`;
 // une section : titre + paragraphes (chaînes ou morceaux html) ; « • » en tête = élément de liste
+// page « Qui fait Embellie » : l'histoire du fondateur avec sa photo (la même que sur entrepotes.org/a-propos ; à remplacer par une copie locale img/fondateur.webp quand Raph l'envoie)
+const FONDATEUR_IMG = 'https://entrepotes.org/__l5e/assets-v1/38d08885-9fbd-4175-b592-45e745820ca6/histoire-fondateur.jpg';
+const JurHist = ({ t, p }) => html`<div class="jur-hist"><img class="jur-hist-ph" src=${FONDATEUR_IMG} alt="Raphaël Rezvanpour, fondateur d’Embellie" width="160" height="160" loading="lazy" onError=${e => { e.currentTarget.style.display = 'none'; }}/><${JurS} t=${t} p=${p}/></div>`;
 const JurS = ({ t, p }) => { const out = [], li = []; const vide = () => { if (li.length) { out.push(html`<ul>${li.splice(0).map(x => html`<li>${x}</li>`)}</ul>`); } };
   p.forEach(x => { if (typeof x === 'string' && x.startsWith('• ')) li.push(x.slice(2)); else if (Array.isArray(x) && x[0] === '•') li.push(x.slice(1)); else { vide(); out.push(html`<p>${x}</p>`); } }); vide();
   return html`<section class="jur-s">${t && html`<h2>${t}</h2>`}${out}</section>`; };
@@ -3454,7 +3457,7 @@ const JUR = {
       '• Google Analytics (googletagmanager.com et google-analytics.com), seulement sur embelliemeteo.com, dès ton arrivée (voir plus haut).']],
     ['Tes droits', [html`Responsable : Happy Tribe (voir les <a href="#mentions">mentions légales</a>). Pour toute question sur tes données ou pour exercer tes droits : ${MAIL}, ou par courrier à l’adresse du siège. Pour les données reçues par Meta, tu peux aussi t’adresser à Meta (${LK('https://www.facebook.com/privacy/policy/', 'facebook.com/privacy')}). Tu peux adresser une réclamation à la CNIL (${LK('https://www.cnil.fr', 'cnil.fr')}).`]]]
 };
-const JUR_MAJ = { confidentialite: '14 décembre 2026', mentions: '14 décembre 2026', 'a-propos': '14 décembre 2026', methode: '14 décembre 2026', contact: '14 décembre 2026' };
+const JUR_MAJ = { confidentialite: '14 décembre 2026', mentions: '14 décembre 2026', 'a-propos': '16 décembre 2026', methode: '14 décembre 2026', contact: '14 décembre 2026' };
 // texte des pages de confiance (seo/pages.json, « corps ») : **gras**, [texte](/page | https://… | mailto:…), « • » en tête = élément de liste (même règle que le serveur)
 const jurMd = s => { if (typeof s !== 'string') return s; const out = [], re = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g; let i = 0, m;
   while ((m = re.exec(s))) { if (m.index > i) out.push(s.slice(i, m.index)); const h = m[3];
@@ -3496,7 +3499,7 @@ function Legal({ k }) {
   const [lent, setLent] = useState(false); useEffect(() => { const t = setTimeout(() => setLent(true), 4000); return () => clearTimeout(t); }, [k]);
   const TOUT = [...CONF, ...LEGAL], [, t0] = TOUT.find(x => x[0] === k), conf = CONF.some(x => x[0] === k), sp = conf && SEOP && SEOP.pages ? SEOP.pages[k] : null, t = (sp && sp.h1) || t0;
   const corps = !conf ? JUR[k]().map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`) : k === 'fiabilite' ? html`<${Fiab} intro=${sp && sp.intro}/>`
-    : sp ? html`${sp.intro && html`<p class="jur-lead">${sp.intro}</p>`}${jurCorps(sp.corps).map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}`
+    : sp ? html`${sp.intro && html`<p class="jur-lead">${sp.intro}</p>`}${jurCorps(sp.corps).map(([st, p]) => k === 'a-propos' && st === 'L’histoire' ? html`<${JurHist} t=${st} p=${p}/>` : html`<${JurS} t=${st} p=${p}/>`)}`
     : html`<section class="jur-s"><p class="mu">${lent ? html`Cette page n’a pas pu être chargée. Pour nous écrire : ${MAIL}.` : 'Chargement…'}</p></section>`;
   return html`<main class="jur"><div class="jur-in"><nav class="jur-t" aria-label="À propos d’Embellie et informations légales">${TOUT.map(([id, x]) => html`<a href=${'#' + id} aria-current=${id === k ? 'page' : undefined}>${x}</a>`)}</nav>
     <h1>${t}</h1>${k === 'sources' && html`<p class="jur-cr">Prévisions Météo-France (Licence Ouverte Etalab 2.0) et CEPMMT/ECMWF (CC BY 4.0). Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()}.</p>`}
