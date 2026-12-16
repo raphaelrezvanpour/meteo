@@ -85,7 +85,7 @@
 .mt-lg{display:inline-flex;align-items:center;gap:6px}.mt-lg i{display:inline-block;width:10px;height:10px;border-radius:50%;border:1.5px solid #0B1A33;box-shadow:0 0 0 1px rgba(255,255,255,.6)}.mt-lg i.mt-v{width:7px;height:7px;background:rgba(200,210,226,.55);border:1px solid rgba(11,26,51,.8);box-shadow:none}.mt-lg i.mt-dm{border-radius:2px;transform:rotate(45deg);width:8px;height:8px}.mt-cr{color:#8E9AB0;margin-left:auto}
 .mt-eb{display:inline-flex;flex-direction:column;gap:2px;min-width:190px}.mt-eb>i{display:block;height:8px;border-radius:2px}.mt-eb>span{display:flex;justify-content:space-between;font-size:10.5px;opacity:.85}
 .mt-ou{position:absolute;z-index:3;display:flex;align-items:center;gap:6px}.mt-ob,.mt-ens{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.mt-ob{width:36px;padding:0}.mt-ob[aria-pressed=true]{color:#FFD45A}.mt-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.mt-ob:hover,.mt-ens:hover{background:rgba(25,40,70,.92)}
+.mt-ob{width:36px;padding:0}.mt-ob[aria-pressed=true]{color:#FFD45A}.mt-obx{color:#FFD45A;border-color:rgba(255,212,90,.55)}.mt-ens{padding:0 13px;font:600 13px Geist,system-ui,sans-serif;white-space:nowrap}.mt-ob:hover,.mt-ens:hover{background:rgba(25,40,70,.92)}
 .mt-ai{display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}
 .mt-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
 .mt-pt{position:absolute;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:50%;border:1.5px solid #0B1A33;box-shadow:0 0 0 1px rgba(255,255,255,.75);pointer-events:none}.mt-pt.mt-v{width:6px;height:6px;background:rgba(200,210,226,.55)!important;border:1px solid rgba(11,26,51,.8);box-shadow:none}.mt-lb.mt-pc{text-align:center;padding:0;box-sizing:border-box;border:1px solid rgba(11,26,51,.55);font-size:11px;line-height:14px;border-radius:5px}
@@ -162,7 +162,10 @@
   const css = () => { if (!document.getElementById('css-montagne2')) { const s = document.createElement('style'); s.id = 'css-montagne2'; s.textContent = CSS; document.head.appendChild(s); } };
 
   // ---------- déplacement et zoom de la carte du haut : même code que la page Cyclones (Geste), avec une vue de départ facultative (v1, ta ville)
-  const REP = 'emb-montagne-reperes';   // « 0 » : repères masqués
+  // repères (stations, chiffres, noms, frontières, ta ville) masqués d'un toucher sur l'œil : plus retenu d'une visite à l'autre (16/12, Raph : un œil touché
+  // par mégarde laissait la carte « sans rien » à chaque retour) ; l'ancien réglage gardé dans le navigateur est effacé
+  const REP = 'emb-montagne-reperes';
+  try { localStorage.removeItem(REP); } catch (e) { /* navigation privée */ }
   const PINCE = 'emb-cy-pince';         // même clé que Cyclones : déjà zoomé une fois, l'aide « Pincez pour zoomer » ne revient plus
   const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
   function Geste({ v0, v1, borne, mob, rendu, outils, extra, onTap, onSurvol }) {
@@ -259,8 +262,8 @@
   return function Montagne() {
     const mob = useMob(), topR = useRef(null), ficheR = useRef(null), PX = useRef([]), planC = useRef(new Map()),   // PX : positions à l'écran du dernier dessin (choisir une station d'un simple toucher)
       [boite, setBoite] = useState(null), [, setPolice] = useState(0);
-    const [rep, setRep] = useState(() => { try { return localStorage.getItem(REP) !== '0'; } catch (e) { return true; } });
-    const basculeRep = () => { const n = !rep; setRep(n); try { localStorage.setItem(REP, n ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+    const [rep, setRep] = useState(true);
+    const basculeRep = () => setRep(x => !x);
     const [couche, setCouche] = useState('neige'), [sel, setSel] = useState(null), [vue, setVue] = useState(1), [zOk, setZOk] = useState(false), [filtre, setFiltre] = useState('ouvertes'), [q, setQ] = useState(''), [tout, setTout] = useState(false);
     const [jn, setJn] = useState(1), [lec, setLec] = useState(false), [nfZ, setNfZ] = useState(0), nfC = useRef(new Map()), nfP = useRef(1), nfVu = useRef(new Set()), nfAuto = useRef(false), [sv, setSv] = useState(null), valC = useRef(new Map()), [, setValZ] = useState(0);   // neige fraîche et soleil : jour choisi (1 = demain), lecture, images chargées, couches déjà ouvertes, défilement automatique
     const [SK, setSK] = useState(undefined), [NJ, setNJ] = useState(undefined), [MO, setMO] = useState(undefined), [CT, setCT] = useState(null), [mg, setMg] = useState(undefined), [bra, setBra] = useState(undefined);
@@ -507,7 +510,7 @@
     // « près de ta ville » : un petit bouton (épingle) avec les outils de zoom, et un bouton dans la fiche
     const versVille = () => { setSel(null); setVue(x => x === 1 ? 0 : 1); };
     const epingle = viOk ? html`<button type="button" class="mt-ob" aria-pressed=${vue === 1 && !sel} aria-label=${`Centrer la carte sur ${vi.nom}`} title=${`Centrer la carte sur ${vi.nom}`} onClick=${versVille}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/></svg></button>` : null;
-    const oeil = html`<button type="button" class="mt-ob" aria-pressed=${!rep} aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères (stations, chiffres, noms, frontières, ta ville)' : 'Afficher les repères (stations, chiffres, noms, frontières, ta ville)'} onClick=${basculeRep}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${!rep && html`<path d="M4 4l16 16"/>`}</svg></button>`;
+    const oeil = html`<button type="button" class=${rep ? 'mt-ob' : 'mt-ens mt-obx'} aria-pressed=${!rep} aria-label=${rep ? 'Masquer les repères' : 'Afficher les repères'} title=${rep ? 'Masquer les repères (stations, chiffres, noms, frontières, ta ville)' : 'Afficher les repères (stations, chiffres, noms, frontières, ta ville)'} onClick=${basculeRep}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${!rep && html`<path d="M4 4l16 16"/>`}</svg>${!rep && html`<span>Afficher les stations</span>`}</button>`;
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22 + NFH}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:${BAND + 12}px`;
     const carte = html`<${Geste} key=${'g' + Hm + Wv + Math.round(Sw) + (v1 ? 'v' + vue + (vue === 2 ? sel : '') : '')} v0=${{ s: 1, x: 0, y: 0 }} v1=${v1} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${[epingle, oeil]} onTap=${onTap} onSurvol=${SER && SER.valeurs ? (x, y, V, t) => setSv(x == null ? null : { x, y, V, t }) : null}/>`;
     // ---------- boutons de la carte ----------
