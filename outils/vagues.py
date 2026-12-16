@@ -588,6 +588,22 @@ def fleches(z, ks):
         D.append(''.join(B36[int(round(x / 10)) % 36] if o else '.' for x, o in zip(d.ravel(), ok.ravel())))
         Pp.append(''.join(chr(65 + int(min(25, max(0, round(x))))) if np.isfinite(x) else 'A' for x in p.ravel()))
     return {'pas': PAS_F, 'lon0': lo0, 'lat0': la1, 'nx': nx, 'ny': ny, 't': [iso(TT[k]) for k in ks], 'd': D, 'p': Pp}
+# valeurs au survol de la carte : une petite image sans perte par échéance (grille de 0,5° sur la zone, ligne par ligne du nord au sud) :
+# rouge = hauteur des vagues (0-250 → 0 à 12,5 m, pas de 5 cm), vert = période principale (0-250 → 0 à 25 s), bleu = direction d'où vient la houle / 2 (0-179 → 0 à 358°) ;
+# 255 = terre ou pas de donnée. La page ne charge que l'image de l'heure affichée, au premier survol (v_<zone>_<échéance>.webp, ≈ 20 à 40 Ko).
+PAS_V = .5
+def valeurs(z, k, fichier):
+    lo0, la0, lo1, la1 = ZONES[z]['bbox']; nx = int(round((lo1 - lo0) / PAS_V)) + 1; ny = int(round((la1 - la0) / PAS_V)) + 1
+    LA, LO = np.meshgrid(la1 - PAS_V * np.arange(ny), lo0 + PAS_V * np.arange(nx), indexing='ij')
+    if (z, 'v') not in _MASQUES: _MASQUES[z, 'v'] = globe.is_land(LA, (LO + 180) % 360 - 180)
+    terre = _MASQUES[z, 'v']
+    h = echant(hc(k), LA, LO); p = echant(comble(G['p'][k]), LA, LO); d = echant(np.nan_to_num(G['d'][k], nan=-1), LA, LO, 0)
+    vide = terre | ~np.isfinite(h)
+    R = np.where(vide, 255, np.clip(np.round(np.nan_to_num(h) / .05), 0, 250)).astype(np.uint8)
+    V = np.where(vide | ~np.isfinite(p), 255, np.clip(np.round(np.nan_to_num(p) * 10), 0, 250)).astype(np.uint8)
+    B = np.where(vide | (d < 0), 255, np.clip(np.round((d % 360) / 2), 0, 179)).astype(np.uint8)
+    Image.fromarray(np.dstack([R, V, B]), 'RGB').save(os.path.join(SORTIE, fichier), 'WEBP', lossless=True, quality=100, method=6)
+    return {'f': fichier, 'pas': PAS_V, 'lon0': lo0, 'lat0': la1, 'nx': nx, 'ny': ny}
 CARTES = {}
 try:
     for f in glob.glob(os.path.join(SORTIE, '*.webp')) + glob.glob(os.path.join(SORTIE, 'fleches_*.json')): os.remove(f)   # la branche ne garde que le run du jour
@@ -595,10 +611,15 @@ try:
         W = Z['larg']; taille = carte(z, K0, W, f'{z}.webp'); carte(z, K0, W * 2, f'{z}_hd.webp', q=72)
         ks = FUT[::Z['pas_anim']]; anim = []
         for k in ks:
-            f = f'{z}_{(TT[k] - RUN).total_seconds() / 3600:03.0f}.webp'; carte(z, k, Z['larg_anim'], f, q=62); anim.append({'f': f, 't': iso(TT[k])})
+            f = f'{z}_{(TT[k] - RUN).total_seconds() / 3600:03.0f}.webp'; carte(z, k, Z['larg_anim'], f, q=62); a_ = {'f': f, 't': iso(TT[k])}
+            try: a_['v'] = valeurs(z, k, 'v_' + f)['f']
+            except Exception as e: log('valeurs', z, f, ':', e)
+            anim.append(a_)
         json.dump(fleches(z, ks), open(os.path.join(SORTIE, f'fleches_{z}.json'), 'w'), separators=(',', ':'))
         CARTES[z] = {'nom': Z['nom'], 'img': f'{z}.webp', 'hd': f'{z}_hd.webp', 'bbox': Z['bbox'], 'taille': list(taille), 'taille_hd': [taille[0] * 2, taille[1] * 2],
                      'anim': anim, 'fleches': f'fleches_{z}.json'}
+        try: CARTES[z]['val'] = valeurs(z, K0, f'v_{z}.webp'); CARTES[z]['val'].pop('f', None); CARTES[z]['val']['f0'] = f'v_{z}.webp'   # grille (pas, origine, taille) + l'image de « maintenant »
+        except Exception as e: log('valeurs', z, ':', e)
         log(f'carte {z} {taille[0]}×{taille[1]}, animation {len(anim)} images')
     tot = sum(os.path.getsize(f) for f in glob.glob(os.path.join(SORTIE, '*.webp')))
     log(f'cartes : {tot // 1024} Ko au total')

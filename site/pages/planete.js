@@ -71,7 +71,9 @@
 .pl-dec{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.pl-dec span{display:inline-flex;align-items:center;gap:6px;border:1px solid #E6E2DA;border-radius:999px;padding:4px 10px;font-size:12.5px;background:#fff}.pl-dec i{display:block;width:10px;height:10px;border-radius:3px}.pl-dec b{font-variant-numeric:tabular-nums}
 .pl-note{margin:10px 0 0;font-size:12.5px;line-height:1.45;color:#5B6680}
 @media (max-width:899px){.pl3-fi{padding:12px 14px 16px}.pl3-big b{font-size:34px}}`;
-  const css = () => { if (!document.getElementById('css-planete3')) { const s = document.createElement('style'); s.id = 'css-planete3'; s.textContent = CSS; document.head.appendChild(s); } };
+  const css = () => { if (!document.getElementById('css-planete3')) { const s = document.createElement('style'); s.id = 'css-planete3'; s.textContent = CSS + BUL_CSS; document.head.appendChild(s); } };
+  // bulle de la valeur au survol (souris) ou au toucher bref (téléphone), comme Océans
+  const BUL_CSS = `.pl3-bul{position:absolute;z-index:4;pointer-events:none;background:rgba(9,18,36,.92);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:6px 10px;font-size:12.5px;line-height:1.35;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35)}.pl3-bul b{font-size:15px;font-weight:700}.pl3-bul span{display:block;color:#C8D2E2}`;
 
   // le CO₂ mois par mois : une courbe simple, le dernier mois marqué ; mobile : haute, pleine largeur, axe dans le graphique, lecture au doigt
   function Co2({ dates, ppm, mob }) {
@@ -161,6 +163,7 @@
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [GR, setGR] = useState(null), [VI, setVI] = useState(null), [comp, setComp] = useState(null);
     const [mode, setMode] = useState('hier'), [cible, setCible] = useState(null), [rep, setRep0] = useState(repLu), [, tic] = useState(0), refChez = useRef(null);
     const [glPret, setGlPret] = useState(null), topR = useRef(null), [boite, setBoite] = useState(null);
+    const VU = useRef(null), [bul, setBul] = useState(null), tap = useRef(null);
     // bas réel du titre, de la phrase et des boutons posés sur la carte, et haut du bandeau du bas (mesurés) : la carte se cadre entre les deux
     useEffect(() => { const e = topR.current; if (!e) return; const mp = e.parentElement.getBoundingClientRect(); let b = 0;
       [...e.querySelectorAll('h1,p,b,span,button')].forEach(x => { const r = x.getBoundingClientRect(); if (r.width > 0) b = Math.max(b, r.bottom - mp.top); });
@@ -208,19 +211,24 @@
     // ordinateur : le monde entier (une fois) tient dans la zone libre, sous le titre (mesuré), au-dessus du bandeau (mesuré), à gauche de la fiche ; centré en hauteur ;
     // téléphone : la carte va du titre au ruban, on la fait glisser (le monde fait le tour)
     const Tm = !mob && boite && boite[0] > 0 ? boite[0] + 14 : mg[0], Bm = !mob ? Math.min(boite && boite[1] ? boite[1] - 10 : Hm - mg[2], Hm - 52 - 40 - 10) : Hm - mg[2];   // au-dessus des outils de zoom (bas : 52 px) et du bandeau
-    const Hi = mob ? Hm - mg[2] - mg[0] : Math.round(Math.min(Bm - Tm, (Wv - PANEL - 32) / 2)), T0 = mob ? mg[0] : Math.round(Tm + (Bm - Tm - Hi) / 2), B0 = T0 + Hi, iw = Hi * 2, visC = mob ? Wv / 2 : (Wv - PANEL) / 2;
+    // ordinateur : la carte remplit tout le cadre (comme Vagues) ; HiF = hauteur du monde entier dans la zone libre, gardée pour dézoomer jusqu'au monde entier et pour la netteté maximale
+    const HiF = mob ? Hm - mg[2] - mg[0] : Math.round(Math.min(Bm - Tm, (Wv - PANEL - 32) / 2)), Hi = mob ? HiF : Hm, T0 = mob ? mg[0] : 0, B0 = T0 + Hi, iw = Hi * 2, visC = mob ? Wv / 2 : (Wv - PANEL) / 2;
+    const Tz = mob ? T0 : Tm, Bz = mob ? B0 : Bm, sMin = mob ? 1 : HiF / Hi;   // zone libre (sous le titre, au-dessus du bandeau) ; dézoom minimal : le monde entier dans cette zone
     const cx = ville ? (ville.lo + 180) / 360 : (10 + 180) / 360;   // départ : centré sur la ville choisie, sinon sur l'Europe et l'Afrique
     // la carte fait le tour de la Terre (image répétée, décalage ramené dans [-largeur, 0[) ; zoom de 1 à 4 (grille de 1,5° : au-delà, on ne voit plus que des pavés flous) ; à la verticale, la carte reste entre le titre et le bas
-    const zMax = C && C.gl && FL && FL.gl.ok && glPret !== false ? 6 : 4;   // carte WebGL : côtes nettes, on peut agrandir davantage ; image du calcul : ×4 au plus
-    const borne = n => { const s = E.cl(n.s, 1, zMax), W = iw * s, Hs = Hi * s, x = ((n.x % W) + W) % W - W, y = Hs <= Hi + .5 ? T0 : E.cl(n.y, B0 - Hs, T0); return { s, x, y }; };
-    const v0 = { s: 1, x: (((visC - cx * iw) % iw) + iw) % iw - iw, y: T0 }, depart = cible ? { s: 3, x: visC - cible.x * iw * 3, y: (T0 + B0) / 2 - cible.y * Hi * 3 } : null;
+    const zMax = (C && C.gl && FL && FL.gl.ok && glPret !== false ? 6 : 4) * (mob ? 1 : HiF / Hi);   // même netteté maximale qu'avant, la carte de départ étant plus grande sur ordinateur   // carte WebGL : côtes nettes, on peut agrandir davantage ; image du calcul : ×4 au plus
+    const borne = n => { const s = E.cl(n.s, sMin, Math.max(1, zMax)), W = iw * s, Hs = Hi * s, x = ((n.x % W) + W) % W - W, y = s < 1 ? Math.round(Tz + (Bz - Tz - Hs) / 2) : Hs <= Hi + .5 ? T0 : E.cl(n.y, B0 - Hs, T0); return { s, x, y }; };
+    // départ : téléphone, le monde de haut en bas ; ordinateur, zoomé sur la ville choisie (sinon l'Europe et l'Afrique), centré dans la zone libre, sans bande vide
+    const s0 = mob ? 1 : Math.min(2.2, Math.max(1, zMax)), cy = ville ? (90 - ville.la + 6) / 180 : (90 - 38) / 180;
+    const v0 = { s: s0, x: (((visC - cx * iw * s0) % (iw * s0)) + iw * s0) % (iw * s0) - iw * s0, y: mob ? T0 : E.cl((Tz + Bz) / 2 - cy * Hi * s0, B0 - Hi * s0, T0) };
+    const sC = mob ? 3 : Math.max(1, Math.min(zMax, 3 * HiF / Hi)), depart = cible ? { s: sC, x: visC - cible.x * iw * sC, y: (Tz + Bz) / 2 - cible.y * Hi * sC } : null;
     // zones où rien ne se pose : titre, bas (ruban et tiroir, ou bandeau), fiche (ordinateur), outils de zoom
     const outils = mob ? `right:12px;bottom:${TIROIR + (avecSw ? RUB + 22 : 14)}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:52px`;
     const xo = mob ? Wv - 12 - 120 : Math.max(24, (Wv - 1240) / 2);
-    const interdits = mob ? [[0, 0, Wv, T0 - 2], [0, B0 + 2, Wv, Hm], [xo, Hm - TIROIR - (avecSw ? RUB + 22 : 14) - 40, Wv, Hm]] : [[0, 0, Wv, T0 - 2], [0, B0 + 2, Wv, Hm], [Wv - PANEL, 0, Wv, Hm], [xo, Hm - 52 - 40, xo + 270, Hm]];
+    const interdits = mob ? [[0, 0, Wv, T0 - 2], [0, B0 + 2, Wv, Hm], [xo, Hm - TIROIR - (avecSw ? RUB + 22 : 14) - 40, Wv, Hm]] : [[0, 0, Wv, Tz - 2], [0, Bz + 2, Wv, Hm], [Wv - PANEL, 0, Wv, Hm], [xo, Hm - 52 - 40, xo + 270, Hm]];
     const libre = (b) => !interdits.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) && b[0] >= 2 && b[2] <= Wv - 2;
     const gv = GR && GR.G ? (md === '30j' ? GR.m : GR.h) : null, vVille = ville && GR ? valeur(GR.G, gv, ville.la, ville.lo) : null;
-    const mondeV = V => { const W = iw * V.s, Hs = Hi * V.s, X = x => V.x + x * W, Y = y => V.y + y * Hs, dans = x => x > -40 && x < Wv + 40;
+    const mondeV = V => { VU.current = V; const W = iw * V.s, Hs = Hi * V.s, X = x => V.x + x * W, Y = y => V.y + y * Hs, dans = x => x > -40 && x < Wv + 40;
       const L = [];   // repères : {x, y, t (texte complet), c (texte court), k : 'p' point, 'v' ville, 'n' continent}
       [0, 1, 2].forEach(n => {
         if (ville) { const x = X(n + (ville.lo + 180) / 360), y = Y((90 - ville.la) / 180); if (dans(x)) L.push({ k: 'v', x, y, n, t: `${ville.nom}${ok(vVille) ? ` ${sg(vVille)}${NB}°C` : ''}`, c: ville.nom, nom: ville.nom, a: vVille }); }
@@ -294,12 +302,28 @@
       <p class="pl3-src">${retard ? html`<span class="pl3-vx">Dernier calcul ${jourH(J.maj)} : mise à jour en retard.</span> ` : ''}${carteVieille ? html`<span class="pl3-vx">Carte du ${jc(C.date)} : le modèle n’a pas été relu depuis.</span> ` : ''}Chiffres mondiaux : Copernicus ERA5${M.date ? ` (${jc(M.date)})` : ''} · carte : modèle GFS de la NOAA${C && C.date ? ` (${jc(C.date)})` : ''} comparé à la normale ERA5.</p>
     </div>`;
     const band = html`<div class="pl3-sb">${ok(A.a_pi) && html`<span>${A.an || an} depuis le 1er janvier : <b>${deg(A.a_pi)}</b> vs préindustriel${A.rang && A.rang[0] ? ` (${A.rang[0] === 1 ? '1re' : A.rang[0] + 'e'} sur ${A.rang[1]} ans)` : ''}</span>`}${ok(A.jours_15) && html`<span>Jours au-dessus de +1,5${NB}°C : <b>${A.jours_15}</b></span>`}${IM && html`<span class="pl3-lgd">${leg}</span>`}</div>`;
+    // ---------- valeur au survol : écart à la normale à l'endroit visé (grille de 1,5°, moyenne des 9 cases comme pour la ville), rien hors de la carte ----------
+    const sonde = (cx, cy, el) => { const V = VU.current; if (!V || !gv || !GR || !GR.G) { setBul(null); return; }
+      const r = el.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, W = iw * V.s, Hs = Hi * V.s, fy = (y - V.y) / Hs;
+      if (fy < 0 || fy >= 1) { setBul(null); return; }
+      const f0 = ((x - V.x) / W) % 1, fx = f0 < 0 ? f0 + 1 : f0, lo = -180 + fx * 360, la = 90 - fy * 180, a = valeur(GR.G, gv, la, lo);
+      if (!ok(a)) { setBul(null); return; }
+      const lat = `${fr(Math.abs(la).toFixed(1))}°${NB}${la >= 0 ? 'N' : 'S'}`, lon = `${fr(Math.abs(lo).toFixed(1))}°${NB}${lo >= 0 ? 'E' : 'O'}`;
+      setBul({ x, y, w: r.width, h: r.height, L: [html`<b style=${`color:${a >= .5 ? '#FFB8A8' : a <= -.5 ? '#A9C8F5' : '#fff'}`}>${deg(a, 1)}</b> par rapport à d’habitude`, html`<span>${md === '30j' ? 'moyenne de la période' : 'hier'} · ${lat}, ${lon}</span>`] }); };
+    const horsCarte = t => t && t.closest && t.closest('button,a,input,select,label,.pl3-pn,.pl3-top,.pl3-sb,.pl3-bas,.pl3-ti2');
+    const surCarte = {
+      onPointerMove: e => { if (e.pointerType !== 'mouse') { if (tap.current && Math.hypot(e.clientX - tap.current.x, e.clientY - tap.current.y) > 8) { tap.current = null; setBul(null); } return; }
+        if (e.buttons || horsCarte(e.target)) { setBul(null); return; } sonde(e.clientX, e.clientY, e.currentTarget); },
+      onPointerLeave: e => { if (e.pointerType === 'mouse') setBul(null); },
+      onPointerDown: e => { if (e.pointerType === 'mouse') { setBul(null); return; } tap.current = horsCarte(e.target) ? null : { x: e.clientX, y: e.clientY, t: Date.now() }; },
+      onPointerUp: e => { const tp = tap.current; tap.current = null; if (e.pointerType === 'mouse' || !tp || Date.now() - tp.t > 450) return; sonde(e.clientX, e.clientY, e.currentTarget); } };
+    const bulle = bul && html`<div class="pl3-bul" role="status" style=${`left:${Math.round(Math.min(bul.x + 14, bul.w - 230))}px;top:${Math.round(bul.y > bul.h - 120 ? bul.y - 64 : bul.y + 16)}px`}>${bul.L}</div>`;
     const haut = mob ? html`<section class="pl3 pl3-m" style="margin-top:-16px">
-        <div class="pl3-map" style=${`height:${Hm}px`}>${carte}<div class="pl3-gr"></div><div class="pl3-top">${titre}${verdict}</div>
+        <div class="pl3-map" style=${`height:${Hm}px`} ...${surCarte}>${carte}${bulle}<div class="pl3-gr"></div><div class="pl3-top">${titre}${verdict}</div>
           ${sw && html`<div class="pl3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div>`}</div>
         <div class="pl3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${IM && legM}</div></section>`
       : html`<section class="pl3 pl3-d" style="margin-top:-22px">
-        <div class="pl3-map" style=${`height:${Hm}px`}>${carte}<div class="pl3-gr" style=${`height:${T0 + 10}px`}></div>
+        <div class="pl3-map" style=${`height:${Hm}px`} ...${surCarte}>${carte}${bulle}<div class="pl3-gr" style=${`height:${Tz + 10}px`}></div>
           <div class="pl3-top" ref=${topR}>${titre}${verdict}${sw}</div>
           <aside class=${'pl3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="planete"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="planete"/>`}${band}</div></section>`;
 

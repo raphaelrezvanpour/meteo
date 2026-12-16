@@ -132,7 +132,7 @@
 .vg-agr{display:inline-flex;align-items:center;gap:6px;border:1px solid #E6E2DA;background:#fff;color:#13224A;border-radius:8px;padding:6px 10px;font:600 12.5px Geist,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .vg-cb svg{display:block;max-width:100%}.vg-2 .vg-a{flex:1.6}.vg-2 .vg-b{flex:1}
 @media (max-width:899px){.vg-fi{padding:12px 16px 14px}.vg-nm h2{font-size:25px}.vg-find input{width:100%}.vg-sp .st-find{width:100%}}`;
-  const css = () => { if (!document.getElementById('css-vagues3')) { const s = document.createElement('style'); s.id = 'css-vagues3'; s.textContent = CSS; document.head.appendChild(s); } };
+  const css = () => { if (!document.getElementById('css-vagues3')) { const s = document.createElement('style'); s.id = 'css-vagues3'; s.textContent = CSS + BUL_CSS; document.head.appendChild(s); } };
   const ICO = (p, s = 16) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: p }}/>`;
   const Niv = ({ t }) => { const [bg, fg] = NOTE[t] || ['#EFEAE2', INK]; return t ? html`<span class="vg-niv" style=${`background:${bg};color:${fg}`}>${t}</span>` : null; };
 
@@ -277,11 +277,22 @@
   const ORDRE_Z = ['atlmed', 'atlantique', 'france', 'indien', 'pacifique'];
   const CENTRE = { atlmed: [42, -18], indien: [-17, 53], pacifique: [-18, 180] };   // centre de la vue de départ sans ville ni nouvelle du jour dans la zone
 
+  // ---------- valeur au survol de la carte (souris sur ordinateur, toucher sur téléphone) ----------
+  // lue dans v_<zone>[_<échéance>].webp (outils/vagues.py, grille de 0,5°, sans perte : rouge = hauteur, vert = période, bleu = direction / 2 ; 255 = terre) ;
+  // seule l'image de l'heure affichée est chargée, au premier survol, puis gardée
+  const VALS = {};
+  const lit = u => VALS[u] || (VALS[u] = new Promise((ok_, ko) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.decoding = 'async';
+    im.onload = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(im, 0, 0); ok_({ w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data }); } catch (e) { ko(e); } };
+    im.onerror = ko; im.src = u; }).catch(e => { delete VALS[u]; throw e; }));
+  const BUL_CSS = `.vgh-bul{position:absolute;z-index:4;pointer-events:none;background:rgba(9,18,36,.92);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:6px 10px;font-size:12.5px;line-height:1.35;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.vgh-bul b{font-size:15px;font-weight:700}.vgh-bul span{display:block;color:#C8D2E2}`;
   return function Vagues() {
     const pnF = E.usePnx('vagues', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J0, setJ] = useState(null), [err, setErr] = useState(false), [zone, setZone] = useState(null), [i, setI] = useState(0), [jeu, setJeu] = useState(false), [prets, setPrets] = useState(0);
     const [sel, setSel] = useState(null), [cible, setCible] = useState(null), [rep, setRep0] = useState(repLu), [P, setP] = useState(null), [FL, setFL] = useState({}), [LT, setLT] = useState(null), [, tic] = useState(0);
     const [grp, setGrp] = useState(null), [gsp, setGsp] = useState(null), [q, setQ] = useState(''), [pl, setPl] = useState(false), [ko, setKo] = useState(false), haut = useRef(null);
+    const [bul, setBul] = useState(null), tap = useRef(null), sonN = useRef(0);
     const setRep = v => { setRep0(v); try { localStorage.setItem(REP, v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     useEffect(() => { css(); const t0 = document.title; document.title = 'Vagues et houle · Embellie'; document.body.classList.add('ocean');
       E.charge('vagues').then(j => setJ(adapte(j))).catch(e => { console.warn(e); setErr(true); });
@@ -469,12 +480,35 @@
     const fiche = selT ? html`<${FicheTempete} t=${selT} J=${J}/>` : fs ? html`<${FicheSpot} s=${fs} P=${P} J=${J} lab=${selS ? 'Spot choisi' : VI.loin ? 'La côte la plus proche' : 'Près de chez toi'} intro=${introV} voir=${voir(fs)}/>` : html`<${Defaut}/>`;
     const retour = (selS || selT) && html`<div style="padding:0 20px 14px"><button type="button" class="vg-bt" onClick=${() => setSel(null)}>${ville ? `Revenir à ${V.nom}` : 'Revenir au fait du jour'}</button></div>`;
     const band = html`<div class="vgh-sb">${btJeu}${na > 1 && html`<input type="range" min="0" max=${na - 1} value=${ia} aria-label="Moment affiché sur la carte" onInput=${e => { setJeu(false); setI(+e.target.value); }}/>`}<span class="vgh-tl">${lab(ia)}</span>${leg}<span style="margin-left:auto;color:#AEB9CB;overflow:hidden;text-overflow:ellipsis;min-width:0">${legCourt}</span></div>`;
+    // ---------- valeur au survol ----------
+    const sonde = (cx, cy, el) => { const W2 = M.vue, VA = Z.val; if (!W2 || !VA || !na) { setBul(null); return; }
+      const r = el.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, w = IW * W2.s, h = IH * W2.s, fxx = (x - W2.x) / w, fyy = (y - W2.y) / h;
+      if (fxx < 0 || fxx > 1 || fyy < 0 || fyy > 1) { setBul(null); return; }
+      const lo = b[0] + fxx * (b[2] - b[0]), la = b[3] - fyy * (b[3] - b[1]);
+      const k = jeu && !charge ? Math.round(M.pos || 0) % na : ia, f = k === 0 ? VA.f0 : an[k] && an[k].v; if (!f) { setBul(null); return; }
+      const n = ++sonN.current;
+      lit(url0(f)).then(I => { if (n !== sonN.current) return;
+        const gx = (lo - VA.lon0) / VA.pas, gy = (VA.lat0 - la) / VA.pas, i0 = Math.floor(gx), j0 = Math.floor(gy), at = (i, j, c) => i < 0 || j < 0 || i >= I.w || j >= I.h ? 255 : I.d[(j * I.w + i) * 4 + c];
+        const ip = Math.round(gx), jp = Math.round(gy); if (at(ip, jp, 0) === 255) { setBul(null); return; }   // terre ou hors des données
+        // hauteur : interpolée entre les 4 cases voisines de mer ; période et direction : la case la plus proche
+        let sw = 0, sh = 0; for (const [i, j] of [[i0, j0], [i0 + 1, j0], [i0, j0 + 1], [i0 + 1, j0 + 1]]) { const v = at(i, j, 0); if (v === 255) continue; const wt = (1 - Math.abs(gx - i)) * (1 - Math.abs(gy - j)); sw += wt; sh += wt * v * .05; }
+        const hs = sw > 0 ? sh / sw : at(ip, jp, 0) * .05, pc = at(ip, jp, 1), dc = at(ip, jp, 2), per = pc === 255 ? null : pc / 10, dir = dc === 255 ? null : dc * 2;
+        const L = [html`<b>${mm(hs)}</b>${hs >= .3 && ok(dir) ? html` <span style="display:inline">vagues ${DIRS[dirI(dir)]}${ok(per) ? `, ${Math.round(per)}${NB}s` : ''}</span>` : ''}`, html`<span>${court(tF(k), 'Europe/Paris')} (heure de Paris)</span>`];
+        setBul({ x, y, w: r.width, h: r.height, L }); }).catch(() => { if (n === sonN.current) setBul(null); }); };
+    const horsCarte = t => t && t.closest && t.closest('button,a,input,select,label,.vgh-pn,.vgh-top,.vgh-sb,.vgh-bas,.vgh-mk,.vgh-ou');
+    const surCarte = {
+      onPointerMove: e => { if (e.pointerType !== 'mouse') { if (tap.current && Math.hypot(e.clientX - tap.current.x, e.clientY - tap.current.y) > 8) { tap.current = null; setBul(null); } return; }
+        if (e.buttons || horsCarte(e.target)) { setBul(null); return; } sonde(e.clientX, e.clientY, e.currentTarget); },
+      onPointerLeave: e => { if (e.pointerType === 'mouse') { sonN.current++; setBul(null); } },
+      onPointerDown: e => { if (e.pointerType === 'mouse') { setBul(null); return; } tap.current = horsCarte(e.target) ? null : { x: e.clientX, y: e.clientY, t: Date.now() }; },
+      onPointerUp: e => { const tp = tap.current; tap.current = null; if (e.pointerType === 'mouse' || !tp || Date.now() - tp.t > 450) return; sonde(e.clientX, e.clientY, e.currentTarget); } };
+    const bulle = bul && html`<div class="vgh-bul" role="status" style=${`left:${Math.round(Math.min(bul.x + 14, bul.w - 230))}px;top:${Math.round(bul.y > bul.h - 120 ? bul.y - 66 : bul.y + 16)}px`}>${bul.L}</div>`;
     const hautP = mob ? html`<section class="vgh vgh-m" style="margin-top:-16px" ref=${haut}>
-        <div class="vgh-map" style=${`height:${Hm}px`}>${carte}<div class="vgh-gr"></div><div class="vgh-top">${titre}${verdict}</div>
+        <div class="vgh-map" style=${`height:${Hm}px`} ...${surCarte}>${carte}${bulle}<div class="vgh-gr"></div><div class="vgh-top">${titre}${verdict}</div>
           <div class="vgh-bas" style=${`bottom:${TIROIR + 10}px`}><div class="vgh-sw" role="group" aria-label="Moment et zone">${btJeu}${na > 1 && html`<button type="button" class="vgh-pa" disabled=${ia === 0} aria-label="Moment précédent" onClick=${() => { setJeu(false); setI(Math.max(0, ia - 1)); }}>‹</button><button type="button" class="vgh-tm" aria-label="Moment affiché" onClick=${jouer}>${lab(ia)}</button><button type="button" class="vgh-pa" disabled=${ia >= na - 1} aria-label="Moment suivant" onClick=${() => { setJeu(false); setI(Math.min(na - 1, ia + 1)); }}>›</button>`}${zonesSw}</div></div></div>
         <div class="vgh-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${retour}<div class="vgh-lgm">${leg && html`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">${leg}</div>`}${legTxt}.</div></div></section>`
       : html`<section class="vgh vgh-d" style="margin-top:-22px" ref=${haut}>
-        <div class="vgh-map" style=${`height:${Hm}px`}>${carte}<div class="vgh-gr"></div>
+        <div class="vgh-map" style=${`height:${Hm}px`} ...${surCarte}>${carte}${bulle}<div class="vgh-gr"></div>
           <div class="vgh-top">${titre}${verdict}${zonesSw && html`<div class="vgh-sw" role="group" aria-label="Zone">${zonesSw}</div>`}</div>
           <aside class=${'vgh-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="vagues"/>`}${fiche}${retour}</aside>${pnF && html`<${E.PnxO} id="vagues"/>`}${band}</div></section>`;
 
