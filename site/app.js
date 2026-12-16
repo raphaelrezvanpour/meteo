@@ -2400,7 +2400,7 @@ function ScD({ R, G, d }) { const [vp, setVp] = useState('jour');
       <tbody>${R.S.map(s => html`<tr><td><i style=${`background:${s.col}`}/>${s.t}</td><td>${s.n} sur ${G.M}</td><td>${s.mm || 'sec'}${s.Sn >= 1 ? html`<br/><small>dont ${Math.round(s.Sn)} en neige</small>` : ''}</td><td>${s.hi}°</td><td>${s.lo}°</td></tr>`)}</tbody></table>
     <h3>Ce que disent les modèles</h3>
     ${fx || rr ? html`<p class="sc-n">Les modèles de notre prévision donnent ${fx ? html`un maxi de <b>${fx[0]} à ${fx[1]}°</b>` : ''}${fx && rr ? ' et ' : ''}${rr ? html`<b>${rr[0]} à ${rr[1]}${NB}mm</b> de pluie` : ''}.</p>` : html`<p class="sc-n">Les modèles de notre prévision sont proches les uns des autres pour ce jour.</p>`}
-    ${(d.fm || []).length > 0 && html`<ul class="sc-m">${SC_MOD.filter(([k]) => d.fm.some(x => x[0] === k)).map(([k, n, sd]) => { const v = d.fm.find(x => x[0] === k)[1], r = v[2]; return html`<li><b>${n}</b><small>${sd}</small><span>${r == null ? '' : r >= .5 ? cu(r) + NB + 'mm · ' : 'sec · '}${v[1]}° / ${v[0]}°</span></li>`; })}</ul>`}
+    ${(d.fm || []).length > 0 && html`<ul class="sc-m">${SC_MOD.filter(([k]) => d.fm.some(x => x[0] === k)).map(([k, n, sd]) => { const v = d.fm.find(x => x[0] === k)[1], r = v[2]; return html`<li><b>${n}</b><small>${sd}</small><span>${r == null ? '' : r >= .5 ? cu(r) + NB + 'mm · ' : 'sec · '}maxi ${v[0]}° · mini ${v[1]}°</span></li>`; })}</ul>`}
     <p class="sc-src">Scénarios : ensemble GEFS de la NOAA, 31 versions du modèle américain (0,5°, domaine public), run du ${paris(G.run).d} ${paris(G.run).m} à ${paris(G.run).h}${NB}h. Températures recalées sur notre prévision.</p>
   </div>`; }
 // la nuit : de l'heure qui suit le coucher du soleil à celle qui précède le lever (lignes légèrement teintées)

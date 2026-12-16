@@ -2074,3 +2074,5 @@ aside.pnx-ferme{transform:translateX(calc(100% + 160px))!important;visibility:hi
 .sc-t td{padding:6px;border-bottom:1px solid #F0F3F8;vertical-align:top}.sc-t td i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.sc-t small{color:#7A5AE0}
 .sc-m{list-style:none;margin:0;padding:0}.sc-m li{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px solid #F0F3F8;font-size:13px}
 .sc-m small{color:#7A869E;font-size:12px}.sc-src{margin:12px 0 0;font-size:11.5px;color:#7A869E;line-height:1.4}
+/* scénarios ouverts depuis un jour de la liste repliée (« Voir les 10 prochains jours ») : le masque de fondu de la liste rognait la feuille, qui est fixée à l'écran */
+.t7cl:has(.sc-fw),.t7an:has(.sc-fw){-webkit-mask-image:none;mask-image:none}.t7cl:has(.sc-fw)::after{display:none}
