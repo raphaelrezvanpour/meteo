@@ -11,6 +11,11 @@ window.EMB_ENS = ({ root, ville, actif: signale }) => {
   const PAN = { t: 'Panache', i: 'linear-gradient(180deg,#0C1522,#1D3346)' };
   const fr1 = n => (Math.round(n * 10) / 10).toFixed(1).replace('.', ',').replace(/^-/, '−'), sg = n => (n < 0 ? '−' : '') + Math.abs(n);
   const paris = (ms, o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(ms));
+  // run de l'ensemble, comme la vignette des autres modèles (pages/modeles.js) : « GEFS · run 06 h », « run mer. 06 h » quand il n'est pas du jour ; en entier au survol
+  const JS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], p2 = h => String(h).padStart(2, '0');
+  const auj = () => { const o = {}; for (const x of new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(Date.now())) o[x.type] = x.value; return `${o.year}-${o.month}-${o.day}`; };
+  const runC = ms => { const d = new Date(ms); return `run ${d.toISOString().slice(0, 10) !== auj() ? JS[d.getUTCDay()] + ' ' : ''}${p2(d.getUTCHours())} h`; };
+  const runL = ms => `run de ${p2(new Date(ms).getUTCHours())} h UTC (${paris(ms, { hour: '2-digit' }).replace(/\D/g, '')} h à Paris) du ${paris(ms, { weekday: 'long', day: 'numeric', month: 'long' })}`;
   const my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI, iy = y => (2 * Math.atan(Math.exp(y * Math.PI / 180)) - Math.PI / 2) * 180 / Math.PI;
   const lit = () => { try { return JSON.parse(localStorage.getItem('emb-modeles-ens')) || {}; } catch { return {}; } };
   const garde = () => { try { localStorage.setItem('emb-modeles-ens', JSON.stringify({ k: S.on ? S.k : null, s: S.s })); } catch { } };
@@ -90,7 +95,7 @@ window.EMB_ENS = ({ root, ville, actif: signale }) => {
   function maj() {
     if (!S.on || S.k === 'panache') return; const K = KINDS[S.k], h = T(), s = S.s[S.k], pre = IX.ens.prefixes[S.k], [jour, per] = quand(h);
     $('ens-im').setAttribute('href', `${BASE}${pre}${s}_h${String(h).padStart(2, '0')}.webp${VQ}`);
-    $('ens-t').textContent = `Chance de ${K.q(s)}`; $('ens-d').textContent = `${jour[0].toUpperCase() + jour.slice(1)} · ${per}`;
+    $('ens-t').textContent = `Chance de ${K.q(s)}`; $('ens-d').innerHTML = `${jour[0].toUpperCase() + jour.slice(1)} · ${per} · <span class="mo-ck">GEFS · ${runC(run())}</span>`; $('ens-d').parentNode.title = `Heure de Paris. GEFS : ${runL(run())}.`;
     const rg = $('ens-rng'); rg.value = S.e; rg.style.setProperty('--p', (S.e / (IX.echeances.length - 1) * 100).toFixed(1) + '%');
     const P = IX.ens.paliers, C = IX.ens.couleurs, n = P.length;
     $('ens-lg').innerHTML = `<span class="mo-dp">Chance (part des ${IX.ens.membres} versions)</span><div class="mo-gb"><div><span class="mo-gr" style="background:linear-gradient(90deg,${C.map((c, i) => `${c} ${(i / n * 100).toFixed(1)}% ${((i + 1) / n * 100).toFixed(1)}%`).join(',')})"></span>

@@ -5,6 +5,7 @@
 - Prévisions prev/AAAAMMJJHH.npz : toutes les collectes pendant 60 jours (apprentissage des poids, outils/poids.py) ; au-delà, seulement
   la collecte la plus proche de 17 h UTC de chaque jour, celle de la comparaison quotidienne avec les mesures et les autres sites (outils/verif.py).
 - Fiabilité prev/fiab-*.npz, relevés des concurrents, biais, appr : gardés en entier (petits, et la comparaison en a besoin).
+- Ensemble GEFS prev/gefs-*.npz (étude « glisser vers l'ensemble », outils/etude_ens.py ; ~150 ko, deux par jour) : gardés 120 jours.
 Usage : python outils/archive_menage.py <dossier de la branche historique>"""
 import os, sys, glob, re, gzip, json, datetime as dt
 os.chdir(sys.argv[1] if len(sys.argv) > 1 else '.')
@@ -20,6 +21,8 @@ for j, L in groupes('obs/20*.json.gz', r'(\d{8})(\d{2})\.json\.gz').items():
     if j < auj: suppr += [f for h, f in sorted(L)[:-1]]
 for j, L in groupes('prev/20*.npz', r'(\d{8})(\d{2})\.npz').items():
     if j < limite: suppr += [f for h, f in sorted(L, key=lambda x: abs(x[0] - 17))[1:]]
+lim_g = (now - dt.timedelta(days=120)).strftime('%Y%m%d')
+suppr += [f for f in glob.glob('prev/gefs-*.npz') if os.path.basename(f)[5:13] < lim_g]
 for f in suppr: gain += os.path.getsize(f); os.remove(f)
 # mesures gardées : chaque heure une seule fois (le fichier d'un jour passé ne garde que ce qui suit le fichier gardé avant lui)
 G = sorted(f for f in glob.glob('obs/20*.json.gz') if os.path.basename(f)[:8] < auj); rogne = 0

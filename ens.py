@@ -2,7 +2,12 @@
 - européen (CEPMMT ENS, 51 scénarios, CC BY 4.0) : probabilité de plus de 1 mm de pluie sur 24 h (produit tpg1, fenêtres 00-24 UTC) ;
 - américain (NOAA GEFS, 31 scénarios, domaine public) : pluie de chaque scénario sur la journée et écart type de la température à 2 m.
 Plus les scénarios divergent (pluie à 50 %, températures éclatées, ensembles en désaccord), plus le pourcentage baisse ; il peut remonter
-d'un jour à l'autre si les scénarios se resserrent. Téléchargements partiels (quelques secondes), une fois par nouveau run (cache de la partie)."""
+d'un jour à l'autre si les scénarios se resserrent. Téléchargements partiels (quelques secondes), une fois par nouveau run (cache de la partie).
+Médiane GEFS du jour (maxi, mini d'après TMAX / TMIN sur 6 h, pluie), à tous les points, jusqu'à 300 h : notre prévision glisse vers elle au-delà
+de J+4 (modeles.glisse_jours, réglage validé par Raph le 16/12). Seul ajout téléchargé : TMAX / TMIN jusqu'à 300 h et un champ de relief.
+Archive pour l'étude « glisser vers l'ensemble » (outils/etude_ens.py) : aux points ix_q (les stations), pour chaque jour UTC jusqu'à 240 h,
+moyenne et quantiles (10, 25, 50, 75, 90 %) des 31 scénarios pour le maxi, le mini (°C) et la pluie du jour, plus le relief GEFS aux stations.
+Lecture par maille GEFS (0,5°) : quelques centaines de mailles au lieu de ~50 000 points, mêmes valeurs ramenées aux points à la fin."""
 import datetime as dt, json, time, requests, numpy as np, eccodes as ec
 from concurrent.futures import ThreadPoolExecutor
 UTC = dt.timezone.utc
@@ -40,7 +45,15 @@ def champ(b, la, lo):
     return v[j, i].astype('f4')
 
 def url_ens(r): return f'{E}/{r:%Y%m%d}/{r:%H}z/ifs/0p25/enfo/{r:%Y%m%d%H}0000-240h-enfo-ep'
-def url_gefs(r, k, s): return f'{G}/gefs.{r:%Y%m%d}/{r:%H}/atmos/pgrb2ap5/{k}.t{r:%H}z.pgrb2a.0p50.f{s:03d}'
+def url_gefs(r, k, s, b='a'): return f'{G}/gefs.{r:%Y%m%d}/{r:%H}/atmos/pgrb2{b}p5/{k}.t{r:%H}z.pgrb2{b}.0p50.f{s:03d}'
+Q = (None, .1, .25, .5, .75, .9)   # statistiques archivées : moyenne (None), puis quantiles
+FIN_XN = 300   # TMAX / TMIN lus jusqu'à 300 h : la médiane du maxi et du mini couvre tous les jours du mélange (jusqu'à 288 h après le run IFS)
+def cellules(la, lo, pas=.5):
+    """Mailles de la grille GEFS (0,5°, du nord au sud, longitudes 0 -> 360) qui contiennent les points : (latitudes, longitudes des centres, indice de la maille de chaque point).
+    champ() lu aux centres donne exactement les valeurs qu'il donne aux points (même maille la plus proche)."""
+    j = np.round((90 - np.asarray(la, 'f8')) / pas).astype(int); i = np.round((np.asarray(lo, 'f8') % 360) / pas).astype(int) % int(round(360 / pas))
+    u, inv = np.unique(j * 100000 + i, return_inverse=True)
+    return 90 - (u // 100000) * pas, (u % 100000) * pas, inv.ravel()
 def runs(now=None):
     """Derniers runs complets : ENS (00 / 12 UTC, produits à 240 h) et GEFS (toutes les 6 h, dernier scénario à 360 h, pour couvrir tous les jours affichés)."""
     now = now or dt.datetime.now(UTC); re_ = rg = None
@@ -63,8 +76,9 @@ def note(pe, pa, st, ech):
     f = 100 - 10 * st - 30 * 4 * p * (1 - p) - 20 * dp - 1.5 * ech
     return np.where((w > 0) & np.isfinite(st), np.clip(f, 15, 97), np.nan)
 
-def fiabilite(la, lo, now=None):
+def fiabilite(la, lo, now=None, ix_q=None):
     t0 = time.time(); now = now or dt.datetime.now(UTC); re_, rg = runs(now)
+    GQ, MED = {}, {}; zg = zc = None
     if re_ is None and rg is None: log('fiabilité : aucun ensemble disponible'); return None
     PE, PA, TA = {}, {}, {}
     if re_:
@@ -78,21 +92,37 @@ def fiabilite(la, lo, now=None):
     if rg:
         t1 = time.time()
         try:
+            lu, ou, inv = cellules(la, lo)   # une valeur par maille GEFS (0,5°) au lieu d'une par point : mêmes valeurs, bien moins de mémoire
             def un(a):
                 k, s = a; Lx = get(url_gefs(rg, k, s) + '.idx').text.splitlines(); off = [int(l.split(':')[1]) for l in Lx]; o = {}
-                for c, motif in (('p', ':APCP:surface:'), ('t', ':TMP:2 m above ground:')):
+                for c, motif in (('p', ':APCP:surface:'), ('t', ':TMP:2 m above ground:')) + ((('x', ':TMAX:2 m above ground:'), ('n', ':TMIN:2 m above ground:')) if s <= FIN_XN else ()):
                     i = next((i for i, l in enumerate(Lx) if motif in l), None)
-                    if i is not None: o[c] = champ(get(url_gefs(rg, k, s), off[i], off[i + 1] - 1 if i + 1 < len(off) else '').content, la, lo)
+                    if i is not None: o[c] = champ(get(url_gefs(rg, k, s), off[i], off[i + 1] - 1 if i + 1 < len(off) else '').content, lu, ou)
                 return a, o
             pas = list(range(6, 361, 6))   # 15 jours : tous les jours affichés par le site (au-delà de 10 jours, seul l'ensemble américain)
             with ThreadPoolExecutor(24) as ex: R = dict(ex.map(un, [(k, s) for k in MEMBRES for s in pas]))
-            jours = sorted({(rg + dt.timedelta(hours=s - 1)).date() for s in pas})
+            jours = sorted({(rg + dt.timedelta(hours=s - 1)).date() for s in pas}); iq = inv[ix_q] if ix_q is not None else None
             for D in jours:   # pas dont la fin tombe dans ]D 00 h, D+1 00 h] (UTC) : 4 cumuls de 6 h
                 ss = [s for s in pas if (rg + dt.timedelta(hours=s - 1)).date() == D]
                 if len(ss) < 4 or any('p' not in R[(k, s)] or 't' not in R[(k, s)] for k in MEMBRES for s in ss): continue
                 P = np.array([sum(R[(k, s)]['p'] for s in ss) for k in MEMBRES]); T = np.array([[R[(k, s)]['t'] for s in ss] for k in MEMBRES])
-                PA[D] = (P >= 1).mean(axis=0); TA[D] = T.std(axis=0).mean(axis=0)
-            log('fiabilité : ensemble américain', rg.strftime('%d/%m %Hh'), len(PA), 'jours en', round(time.time() - t1), 's')
+                PA[D] = (P >= 1).mean(axis=0)[inv]; TA[D] = T.std(axis=0).mean(axis=0)[inv]
+                if ss[-1] <= FIN_XN:   # maxi, mini (TMAX / TMIN sur 6 h, à défaut les instants), pluie du jour de chaque scénario, en °C et mm
+                    try:
+                        X = lambda c, f: np.array([f([R[(k, s)][c] if c in R[(k, s)] else R[(k, s)]['t'] for s in ss], axis=0) for k in MEMBRES]) - 273.15
+                        V = dict(tx=X('x', np.max), tn=X('n', np.min), rr=np.clip(P, 0, None))
+                        MED[D] = np.array([np.median(V[g], axis=0) for g in ('tx', 'tn', 'rr')], 'f4')   # médiane par maille (mélangée à notre prévision, modeles.glisse_jours)
+                        if iq is not None and ss[-1] <= 240:   # archive de l'étude, aux stations : moyenne et quantiles
+                            GQ[D] = np.array([[V[g][:, iq].mean(axis=0) if q is None else np.quantile(V[g][:, iq], q, axis=0) for q in Q] for g in ('tx', 'tn', 'rr')], 'f4')
+                    except Exception as e: log('ensemble américain : maxi, mini et pluie du jour indisponibles pour', D, repr(e)[:120])
+            try:   # relief GEFS (m), pour ramener ses températures à l'altitude de nos points
+                Lx = get(url_gefs(rg, 'gep01', 6, 'b') + '.idx').text.splitlines(); off = [int(l.split(':')[1]) for l in Lx]
+                i = next(i for i, l in enumerate(Lx) if ':HGT:surface:' in l)
+                zc = champ(get(url_gefs(rg, 'gep01', 6, 'b'), off[i], off[i + 1] - 1 if i + 1 < len(off) else '').content, lu, ou)
+                zg = zc[inv]
+            except Exception as e: log('ensemble américain : relief indisponible', repr(e)[:120]); zc = None
+            log('fiabilité : ensemble américain', rg.strftime('%d/%m %Hh'), len(PA), 'jours en', round(time.time() - t1), 's,', len(lu), 'mailles ; médianes du jour :', len(MED), 'jours',
+                f'; statistiques archivées : {len(GQ)} jours' if ix_q is not None else '')
         except Exception as e: log('fiabilité : ensemble américain indisponible :', repr(e)[:150]); rg = None
     dates = sorted(d for d in set(PE) | set(TA) if d in TA and d > now.date() - dt.timedelta(days=1))
     if not dates: return None
@@ -100,4 +130,8 @@ def fiabilite(la, lo, now=None):
     F = np.array([note(PE.get(D, NN), PA.get(D, NN), TA[D], (dt.datetime(D.year, D.month, D.day, 12, tzinfo=UTC) - now).total_seconds() / 86400) for D in dates], 'f4')
     log('fiabilité :', len(dates), 'jours, du', dates[0], 'au', dates[-1], 'en', round(time.time() - t0), 's')
     return dict(run_ens=re_, run_gefs=rg, dates=[d.isoformat() for d in dates], f=F,
-                pe=np.array([PE.get(D, NN) for D in dates], 'f4'), pa=np.array([PA.get(D, NN) for D in dates], 'f4'), st=np.array([TA[D] for D in dates], 'f4'))
+                pe=np.array([PE.get(D, NN) for D in dates], 'f4'), pa=np.array([PA.get(D, NN) for D in dates], 'f4'), st=np.array([TA[D] for D in dates], 'f4'),
+                gq=dict(dates=[d.isoformat() for d in sorted(GQ)], v=np.array([GQ[d] for d in sorted(GQ)], 'f4'), zg=zc[inv[ix_q]] if zc is not None else None) if GQ else None,
+                # médiane des 31 scénarios par jour UTC (maxi, mini en °C au relief GEFS zg, pluie en mm), aux points : glissement de notre prévision vers l'ensemble
+                med=dict(dates=[d.isoformat() for d in sorted(MED)], tx=np.array([MED[d][0] for d in sorted(MED)], 'f4')[:, inv], tn=np.array([MED[d][1] for d in sorted(MED)], 'f4')[:, inv],
+                         rr=np.array([MED[d][2] for d in sorted(MED)], 'f4')[:, inv], zg=zg, run=rg) if MED else None)

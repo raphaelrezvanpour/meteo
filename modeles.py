@@ -209,6 +209,85 @@ def gr(S, h, ix):
     return -np.asarray(G[h], 'f8')[ix] if h < len(G) else GR
 # poids de départ (étude sur 61 jours, 100 stations : ARPEGE trop froid d'environ 0,5 °C, AROME le meilleur jusqu'à 24 h, ICON ensuite) ; le vent garde les anciens poids
 POIDS_FIXES = dict(h_t=dict(aro=.65, arp=.1, icon=.25), h_t2=dict(aro=.5, arp=.1, icon=.4), h_w=dict(aro=.5, arp=.25, icon=.25), j_t=dict(ifs=.3, arp=.15, icon=.4, gfs=.15))
+# ---------------- réglages validés par Raph le 16/12 (étude ensembles : outils/etude_ens.py, branche etude-ens ; les fonctions ci-dessous y sont recopiées
+# telles quelles pour la comparaison avant / après, à garder identiques)
+# 1) la médiane des 31 scénarios GEFS (maxi, mini et pluie du jour) entre dans notre prévision des jours, selon l'échéance (J+k : jour UTC = date du run
+#    du mélange + k jours, comme dans l'étude) : 0 jusqu'à J+4, 20 % à J+5, 40 % à J+6 et J+7, 50 % dès J+8. Médiane et non moyenne : la moyenne
+#    étale la pluie (pluie oui / non moins juste), la médiane non. Données : ens.py (partie « ens », déjà téléchargée pour la fiabilité).
+GLISSE_ENS = dict(tx=((5., 6.), (0., .5)), tn=((4., 5.), (0., .2)), rr=((4., 5., 6., 7.), (0., .6, .6, .7)))   # poids par grandeur (étude --nouveau du 16/12, validés jour par jour) : maxi 50 % dès J+6, mini 20 % dès J+5, pluie 60 % à J+5-J+6 puis 70 % dès J+7
+# 2) ICON-EU pèse plus sur la température de l'après-midi, donc sur le maxi (seul, il fait mieux que le mélange : 1,01 °C contre 1,16 à J+1 sur 30 jours) :
+#    sa part passe à ICON_MAXI aux pas de 12 et 15 h UTC (moitié du changement à 9 et 18 h, rien la nuit : le mini ne bouge pas), les autres modèles
+#    réduits d'autant ; jusqu'à 120 h, là où ICON-EU existe. La valeur sort de l'étude (tableau « Meilleur poids ICON-EU », validé jour par jour).
+ICON_MAXI = .6   # étude --nouveau du 16/12 : gain net 0,03 à 0,06 °C sur le maxi jusqu'à J+4 (faible une fois les biais corrigés, mais jamais nuisible)
+def poids_ens(l, g=None):
+    """Poids (0-1) de la médiane GEFS à l'échéance l (jours) pour la grandeur g ('tx' maxi, 'tn' mini, 'rr' pluie) ; sans g : le plus grand des trois."""
+    if g is None: return max(poids_ens(l, k) for k in ('tx', 'tn', 'rr'))
+    e, w = GLISSE_ENS[g]
+    return 0. if l <= e[0] else float(np.interp(l, e, w))
+def poids_ens3(l):
+    """(maxi, mini, pluie) : poids de la médiane GEFS à l'échéance l (jours), pour glisse."""
+    return tuple(poids_ens(l, g) for g in ('tx', 'tn', 'rr'))
+def part_apres_midi(T):
+    """0 la nuit, 1 de 12 à 15 h UTC (le maxi), entre deux de 9 à 12 h et de 15 à 18 h ; T : instant (datetime UTC)."""
+    return float(np.interp(T.hour + T.minute / 60, (6., 9., 12., 15., 18., 21.), (0., .5, 1., 1., .5, 0.)))
+def poids_maxi(P, a, x=None):
+    """Poids {modèle: poids} de la température pour un pas : ceux de P, avec la part d'ICON-EU portée à x (ICON_MAXI) en proportion de a (part_apres_midi)."""
+    x = ICON_MAXI if x is None else x
+    if not a or 'icon' not in P: return dict(P)
+    pi = np.asarray(P['icon'], 'f8'); xi = np.maximum(pi, x); f = (1 - xi) / np.maximum(1 - pi, 1e-9)
+    return {m: (1 - a) * np.asarray(v, 'f8') + a * (xi if m == 'icon' else np.asarray(v, 'f8') * f) for m, v in P.items()}
+def glisse(h, T, P, J, forme=None):
+    """Glissement de la prévision vers une cible journalière (médiane d'ensemble). h : heures des pas (croissantes, depuis le run) ; T : températures
+    (pas x points) aux instants h ; P : pluie de chaque pas (pas x points, intervalle qui finit à h) ; J : liste de jours (a, b, w, tx, tn, rr) :
+    jour [a, b[ en heures depuis le run, poids w, cibles aux points (NaN : rien pour ce point) ; forme : pluie (pas x points) qui dit où placer la pluie
+    d'un jour sec dans le mélange (à défaut, à parts égales).
+    Températures : le maxi du jour vise (1 - w) maxi + w tx, le mini (1 - w) mini + w tn ; décalage posé au pas du maxi et au pas du mini de chaque jour,
+    puis interpolé dans le temps entre ces pas : courbe continue (pas de saut à minuit), forme de la journée gardée. Un jour à w = 0 reste tel quel
+    (décalage nul à tous ses pas).
+    Pluie du jour (intervalles qui finissent dans ]a, b]) : (1 - w) pluie + w rr, en gardant l'heure de la pluie du mélange (ou celle de forme s'il est sec).
+    Renvoie (T, P) nouveaux (les entrées ne sont pas modifiées)."""
+    h = np.asarray(h, 'f8'); T = np.array(T, 'f8'); P = np.array(P, 'f8'); ns, n = T.shape; col = np.arange(n); S = np.full((ns, n), np.nan)
+    du = np.diff(np.r_[0., h])
+    for a, b, w, tx, tn, rr in J:
+        wx, wn, wr = (w, w, w) if np.isscalar(w) else w; w = max(wx, wn, wr)   # poids par grandeur (maxi, mini, pluie)
+        it = np.where((h >= a) & (h < b))[0]; ip = np.where((h > a) & (h <= b))[0]
+        if len(it) >= 4:
+            Tj = T[it]; ok = np.isfinite(Tj).all(0); Tz = np.where(ok, Tj, 0)
+            kx, kn = it[Tz.argmax(0)], it[Tz.argmin(0)]; mx, mn = Tz.max(0), Tz.min(0)
+            with np.errstate(invalid='ignore'):
+                dx = np.zeros(n) if wx <= 0 else wx * (np.asarray(tx, 'f8') - mx); dn = np.zeros(n) if wn <= 0 else wn * (np.asarray(tn, 'f8') - mn)
+            if wx <= 0 and wn <= 0: S[it] = np.where(ok, 0., np.nan)   # jour sans ensemble : décalage nul à tous ses pas (le glissement ne commence qu'après)
+            else:
+                for k, d in ((kn, dn), (kx, dx)):
+                    m = ok & np.isfinite(d); S[k[m], col[m]] = d[m]
+        if wr > 0 and len(ip):
+            Pj = P[ip]; r = np.asarray(rr, 'f8'); m = np.isfinite(r) & np.isfinite(Pj).all(0)
+            if m.any():
+                Rm = Pj.sum(0); Rc = (1 - wr) * Rm + wr * np.clip(r, 0, None)
+                Fo = np.clip(np.nan_to_num(np.asarray(forme, 'f8')[ip]), 0, None) if forme is not None else np.zeros_like(Pj)
+                sf = Fo.sum(0); eg = du[ip][:, None] / du[ip].sum()
+                rep = np.where(sf >= .01, Fo / np.maximum(sf, 1e-9), eg)   # où placer la pluie d'un jour sec dans le mélange
+                nv = np.where(Rm >= .05, Pj * (Rc / np.maximum(Rm, 1e-9)), rep * Rc)
+                P[ip] = np.where(m, nv, Pj)
+    # décalage entre les pas posés : interpolation linéaire dans le temps ; avant le premier et après le dernier, la valeur la plus proche ; aucun : 0
+    has = np.isfinite(S); ix = np.arange(ns)[:, None]
+    av = np.maximum.accumulate(np.where(has, ix, -1), axis=0); ap = np.minimum.accumulate(np.where(has, ix, ns)[::-1], axis=0)[::-1]
+    Sz = np.where(has, S, 0); va = np.take_along_axis(Sz, np.clip(av, 0, ns - 1), 0); vp = np.take_along_axis(Sz, np.clip(ap, 0, ns - 1), 0)
+    ha, hp = h[np.clip(av, 0, ns - 1)], h[np.clip(ap, 0, ns - 1)]
+    f = np.where(hp > ha, (h[:, None] - ha) / np.maximum(hp - ha, 1e-9), 0)
+    D = np.where((av >= 0) & (ap < ns), va + f * (vp - va), np.where(av >= 0, va, np.where(ap < ns, vp, 0)))
+    return T + D, P
+GLIS = None   # dernier glissement fait (dates UTC, poids, médianes aux points à l'altitude AROME) : repris par collecte.four_villes
+def glisse_jours(RI, pas, T2, P2, med, zA, forme=None):
+    """Mélange des jours (T2 : pas x points à l'altitude AROME zA ; P2 : pluie de chaque pas) glissé vers la médiane GEFS du jour (ens.py, med).
+    Températures de la médiane ramenées du relief GEFS à zA (GR) ; sans relief GEFS, seule la pluie glisse. Renvoie (T2, P2, infos)."""
+    zg = med.get('zg'); c = GR * (np.asarray(zg, 'f8') - np.asarray(zA, 'f8')) if zg is not None else np.full(len(zA), np.nan)
+    J, W = [], []
+    for d_, D in enumerate(med['dates']):
+        d0 = dt.date.fromisoformat(D); a = (dt.datetime(d0.year, d0.month, d0.day, tzinfo=UTC) - RI).total_seconds() / 3600; w3 = poids_ens3((d0 - RI.date()).days); w = max(w3)
+        J.append((a, a + 24, w3, np.asarray(med['tx'][d_], 'f8') + c, np.asarray(med['tn'][d_], 'f8') + c, med['rr'][d_])); W.append(w)
+    T, P = glisse(pas, np.array(T2, 'f8'), np.array(P2, 'f8'), J, forme)
+    return [x for x in T], P, dict(dates=list(med['dates']), w=W, tx=np.array([j[3] for j in J], 'f4'), tn=np.array([j[4] for j in J], 'f4'), rr=np.asarray(med['rr'], 'f4'))
 _POIDS = {}
 def poids_appris(partie, param, ech, zA, defaut, f=None):
     """Poids des modèles appris sur les archives par outils/poids.py (biais/poids.json), pour une partie ('horaire' : échéance comptée depuis le run AROME ;
@@ -428,7 +507,7 @@ def densifie3(jours, src, la, lo, fin=None):
 def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None, info=None):
     """Modifie S (horaire AROME) et jours (IFS) en place. Renvoie les tendances GEFS (ou None).
     info : sources déjà lues aux points (collecte en parallèle : za, arp, icon, gfs, gefs, gsp, zi ; None = absente) ; sinon téléchargées ici."""
-    t0 = time.time(); R0 = heure(run); zA = None; info = {k: (info or {}).get(k) for k in ('za', 'arp', 'icon', 'gfs', 'gefs', 'gsp', 'zi')} if info is not None else {}
+    t0 = time.time(); R0 = heure(run); zA = None; info = {k: (info or {}).get(k) for k in ('za', 'arp', 'icon', 'gfs', 'gefs', 'gsp', 'zi', 'ens')} if info is not None else {}
     if os.environ.get('REJOUER'):   # test local : on reprend les modèles déjà téléchargés (instantané) au lieu de tout retélécharger
         import pickle, gzip; info = pickle.load(gzip.open(os.environ['REJOUER']))['info']
     for nom, f in ([] if info else  [('za', lambda: relief_arome(run, la, lo)), ('arp', lambda: arpege(la, lo)), ('icon', lambda: icon_eu(la, lo)), ('gfs', lambda: gfs(la, lo)), ('gefs', lambda: gefs(la, lo)), ('gsp', lambda: gefs_dispersion(la, lo)),
@@ -573,14 +652,15 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             return np.where(d > 0, n / np.maximum(d, 1e-9), np.nan)
         RI = heure(jours['run']); pas = jours['pas']; tI = np.array(jours['t'], 'f4').T; tpI = np.array(jours['tp'], 'f4').T; wI = np.array(jours['w'], 'f4').T; gI = np.array(jours['g'], 'f4').T; cI = np.array(jours['c'], 'f4').T
         if zI is not None: tI = tI + GR * (zI - zA)[None, :]
-        T2, P2, W2, G2, C2, U2, MT, MP, PL, CD = [], [], [], [], [], [], [], [], [], []; prev = None
+        T2, P2, W2, G2, C2, U2, MT, MP, PL, CD = [], [], [], [], [], [], [], [], [], []; prev = None; T20 = []   # T20 : température d'avant les réglages du 16/12 (archive)
         for j, s in enumerate(pas):
             T = RI + dt.timedelta(hours=s); Tp = RI + dt.timedelta(hours=pas[j - 1] if j else 0)
             mt = {'ifs': tI[j]}; srcs = [(s, n, w) for s, n, w in ((A, 'arp', .2), (I, 'icon', .2), (G, 'gfs', .25)) if vers(s, 't', T) is not None]; wi = .35
             PJ = poids_appris('jours', 't', s, zA, POIDS_FIXES['j_t'])   # température : poids appris par échéance (biais/poids.json), sinon fixes
-            temps = [(PJ['ifs'], tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.4, cI[j])]
+            PX = poids_maxi(PJ, part_apres_midi(T)) if vers(I, 't', T) is not None else PJ   # l'après-midi (le maxi), ICON-EU pèse plus là où il est (réglage du 16/12, voir ICON_MAXI)
+            temps = [(PX['ifs'], tI[j])]; temps0 = [(PJ['ifs'], tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.4, cI[j])]
             for src, nom, wt in srcs:
-                ts = vers(src, 't', T); temps.append((PJ[nom], ts)); mt[nom] = ts; c1, c0 = cumul(src, T), cumul(src, Tp)
+                ts = vers(src, 't', T); temps.append((PX[nom], ts)); temps0.append((PJ[nom], ts)); mt[nom] = ts; c1, c0 = cumul(src, T), cumul(src, Tp)
                 if c1 is not None and c0 is not None: pl.append((wt, np.clip(c1 - c0, 0, None))); pd[nom] = pl[-1][1]
                 for L, k in ((vw, 'w'), (vg, 'g')):
                     v = vers(src, k, T)
@@ -595,7 +675,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                     vc.append((.2, np.maximum(np.minimum(c_, ct), 100 * l_) if ct is not None else c_))
                 elif ct is not None: vc.append((.2, ct))
             moy = lambda L: sum(w * v for w, v in L) / sum(w for w, _ in L)
-            T2.append(moy(temps)); PL.append(pd); W2.append(moy(vw)); G2.append(moy(vg))
+            T2.append(moy(temps)); T20.append(moy(temps0)); PL.append(pd); W2.append(moy(vw)); G2.append(moy(vg))
             if ZvI is not None:
                 zl = [(PJ['ifs'], ZvI[j])] + [(PJ[nom], z) for src, nom, _ in srcs if (z := z0m(src, T)) is not None]
                 Z2.append(moyn(zl)); NZ.append(len(zl))
@@ -619,13 +699,27 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         vu = (Wf >= .3) & dispo; part = vu.sum(axis=0) / np.maximum(dispo.sum(axis=0), 1); Xv = np.where(vu, X, np.nan)
         with np.errstate(all='ignore'): med = np.nan_to_num(np.nanmedian(Xv, axis=0)); med_tous = np.nan_to_num(np.nanmedian(X, axis=0))
         # majorité -> médiane de ceux qui la voient ; moitié pile -> médiane de tous (les modèles secs comptent) ; minorité -> sec
-        P2 = np.where(part > .5, med, np.where(part == .5, med_tous, 0)); PQ = np.round(100 * part)
+        P2 = np.where(part > .5, med, np.where(part == .5, med_tous, 0)); PQ = np.round(100 * part); P20 = P2.copy()
+        # au-delà de J+4 : glissement vers la médiane GEFS du jour (maxi, mini, pluie ; réglage du 16/12, voir GLISSE_ENS), avant l'archive, les fourchettes,
+        # les pas de 3 h (densifie3) et la correction des biais : tout ce qui suit part de la prévision glissée
+        global GLIS; GLIS = None; EN = info.get('ens')
+        if EN is not None and EN.get('med') and os.environ.get('GLISSE_ENS', '1') != '0':
+            try:
+                with np.errstate(all='ignore'): forme = np.nanmean(X, axis=0)   # pluie moyenne des modèles à chaque pas : où placer la pluie d'un jour sec dans le mélange
+                T2, P2, GLIS = glisse_jours(RI, pas, T2, P2, EN['med'], zA, forme)
+                dT = np.abs(np.array(T2) - np.array(T20)); dP = np.abs(P2 - P20)
+                print('médiane GEFS (run', EN['med'].get('run'), ') mêlée aux jours :', ', '.join(f"{D[5:]} {round(100 * w)} %" for D, w in zip(GLIS['dates'], GLIS['w']) if w > 0),
+                      '; écart moyen à l\'ancien mélange', round(float(np.nanmean(dT)), 2), '°C (max', round(float(np.nanmax(dT)), 1), ') et', round(float(np.nanmean(dP)), 2), 'mm par pas', flush=True)
+            except Exception as e: print('médiane GEFS non mêlée aux jours :', repr(e)[:200], flush=True); GLIS = None
+        elif EN is None or not EN.get('med'): print('médiane GEFS absente (partie ens) : jours sans glissement vers l\'ensemble', flush=True)
         if nA:
             NN2 = np.full(len(la), np.nan); AR['j_pas'] = np.array(pas)
             for k in ('ifs', 'arp', 'icon', 'gfs'):
                 AR['j_' + k + '_t'] = np.array([mt.get(k, NN2)[:nA] for mt in MT], 'f4'); AR['j_' + k + '_p'] = np.array([x.get(k, NN2)[:nA] for x in PL], 'f4')
             if len(SA): AR.update({f'j_st_{k}_t': np.array([mt.get(k, NN2)[SA] for mt in MT], 'f2') for k in ('ifs', 'arp', 'icon', 'gfs')}, j_st_mix_t=np.array(T2, 'f4')[:, SA].astype('f2'))
             AR['j_mix_t'] = np.array(T2, 'f4')[:, :nA]; AR['j_mix_p'] = np.array(P2, 'f4')[:, :nA]; AR['j_run'] = np.array(jours['run'])
+            AR['j_mix0_t'] = np.array(T20, 'f4')[:, :nA]; AR['j_mix0_p'] = np.array(P20, 'f4')[:, :nA]   # recette d'avant le 16/12 (comparaison avant / après sur l'archive)
+            if len(SA): AR['j_st_mix0_t'] = np.array(T20, 'f4')[:, SA].astype('f2')
         global JN_IFS, JN_MIX, JN_T; JN_IFS = cI / 100; JN_MIX = np.array(C2, 'f4') / 100; JN_T = [RI + dt.timedelta(hours=s) for s in pas]
         FJ = dict(T=[RI + dt.timedelta(hours=x) for x in pas], t={k: [mt.get(k) for mt in MT] for k in ('ifs', 'arp', 'icon', 'gfs')}, tm=T2, p={k: [x.get(k) for x in PL] for k in ('ifs', 'arp', 'icon', 'gfs')}, pm=np.array(P2), dt=np.diff([0] + list(pas)))
         P2 = np.cumsum(np.array(P2), axis=0); col = lambda X, d=1: [[round(float(x), d) for x in r] for r in np.array(X).T]
@@ -642,6 +736,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                       '; écart moyen au seul IFS', round(float(np.nanmean(np.abs(Zm - ZvI))), 0), 'm', flush=True)
             except Exception as e: print('iso 0 des jours : mélange impossible, IFS seul :', repr(e)[:150], flush=True)
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
+        if GLIS and any(w > 0 for w in GLIS['w']): jours['source'] += ' ; au-delà de 4 jours, médiane des 31 scénarios de l’ensemble GEFS (NOAA)'
         # jours 6 à 8 au pas de 3 h : échéances intermédiaires d'après l'évolution de GFS (voir densifie3) ; avant la correction des biais, qui va par tranche de 3 h
         if G is not None and os.environ.get('DENSIFIE3', '1') != '0':
             try:
