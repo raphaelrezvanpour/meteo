@@ -51,7 +51,7 @@ const H = h => { if (!NAVA.chemin) return '#' + h; const c = CHEM(h); if (!c) re
 /* ---------- SUIVI:debut — mesure d'audience d'Embellie, à nous (embelliemeteo.com seulement), sans cookie ni consentement ----------
    Exemption CNIL des mesures d'audience : finalité audience seule, données propres (jamais transmises ni croisées : ni Google, ni Meta), identifiant
    anonyme tiré au hasard dans le stockage local (même appareil seulement, renouvelé après 13 mois), adresse IP jamais enregistrée (le serveur ne garde
-   que pays et ville approximative, lus dans les en-têtes de Cloudflare), conservation 13 mois, opposition possible (?suivi=non, bouton de la page
+   que pays et ville approximative, d'après l'IP : en-têtes de l'hébergeur ou GeoJS côté serveur), conservation 13 mois, opposition possible (?suivi=non, bouton de la page
    Confidentialité). Envoi groupé vers /api/suivi (serveur Lovable, même adresse que le site) : toutes les 20 s s'il y a du nouveau, un signe de vie par
    minute tant que la page est visible (le « en direct » de la page Visiteurs), et navigator.sendBeacon quand la page est cachée ou fermée.
    Rien n'est envoyé pour les robots (agent, webdriver, navigateur sans langue ni écran ; un navigateur sans JavaScript n'envoie jamais rien),
@@ -93,17 +93,29 @@ const SUIVI_FAB = (W, o = {}) => {
     s = { id: alea(), d: t0, nv: vi.n === 1 ? 1 : 0, n: vi.n, i: 0, a: 0, v: 0, al: 0,
       m: { ap: tab ? 'tablette' : mob ? 'mobile' : 'ordinateur', ew: Math.round(sc.width) || 0, eh: Math.round(sc.height) || 0, pr: prov,
         us: u('source'), um: u('medium'), uc: u('campaign'), ua: u('content'), ut: u('term'), rf: r.slice(0, 100) } }; }
-  const garde = () => ecrit('visite', s); s.d = t0; garde();
+  // garde aussi la dernière page de la visite (dp) : chemin + ancre (k), temps, onglet caché (h) ou page fermée (f, déjà comptée dans s.a/s.v)
+  const garde = () => { if (P) s.dp = { i: P.i, k: P.k, ch: P.ch, ti: P.ti, de: P.de, act: P.act, vis: P.vis, ac: P.ac, h: D.visibilityState !== 'visible' ? 1 : 0 }; ecrit('visite', s); };
+  let P = null; s.d = t0; garde();
   // onglet resté ouvert plus de 30 min sans rien : la suite est une nouvelle visite (venue de l'intérieur du site : « direct »)
   const relance = t => { if (t - s.d < 30 * 6e4) return; const l = lit('visite'); if (l && l.id !== s.id && t - l.d < 30 * 6e4) { s = l; return; }
     vi = lit('vid') || vi; vi.n = (vi.n || 0) + 1; ecrit('vid', vi); s = { id: alea(), d: t, nv: 0, n: vi.n, i: 0, a: 0, v: 0, al: 0, m: Object.assign({}, s.m, { pr: 'direct', us: '', um: '', uc: '', ua: '', ut: '', rf: '' }) }; };
-  let P = null, geste = t0, dern = t0, villeEtat = null, sale = new Map(), E = [], mod = false, envoiDern = t0;
+  let geste = t0, dern = t0, villeEtat = null, sale = new Map(), E = [], mod = false, envoiDern = t0;
   const pageRow = p => ({ i: p.i, ch: p.ch, ti: p.ti, de: p.de, a: Math.round(p.act / 1000), v: Math.round(p.vis / 1000), ac: p.ac || undefined });
   const compte = () => { const t = now(), dt = Math.min(Math.max(t - dern, 0), 2000); dern = t; if (!P || D.visibilityState !== 'visible') return;
     P.vis += dt; if (t - geste <= 6e4) P.act += dt; sale.set(P.i, P); };
-  const ferme = () => { if (!P) return; compte(); s.a += Math.round(P.act / 1000); s.v += Math.round(P.vis / 1000); sale.set(P.i, P); P.fin = 1; P = null; };
-  const ouvre = ch => { ferme(); const t = now(); if (t - s.d >= 30 * 6e4) envoie(true); relance(t); const l = lit('visite'); if (l && l.id === s.id && l.i > s.i) s.i = l.i; s.d = t; P = { i: s.i, ch: String(ch || '/').slice(0, 200), ti: '', de: t, act: 0, vis: 0 }; s.i += 1; geste = t; dern = t;
-    if (P.ch === '/' && villeEtat) P.ac = villeEtat; sale.set(P.i, P); mod = true; garde(); };
+  const ferme = () => { if (!P) return; compte(); s.a += Math.round(P.act / 1000); s.v += Math.round(P.vis / 1000); sale.set(P.i, P); P.fin = 1; garde(); s.dp.f = 1; ecrit('visite', s); P = null; };
+  /* nouvelle page. Même chemin (et même ancre) que la page en cours, ou que la dernière page de la visite si elle est fermée ou son onglet caché
+     (rechargement, retour depuis le cache, navigateur intégré de Facebook/Instagram qui recharge) : on continue cette page, sans en ouvrir une autre.
+     Après 30 min sans rien : toujours une nouvelle page (et une nouvelle visite, voir relance). */
+  const ouvre = ch => { const t = now(), c = String(ch || '/').slice(0, 200), k = c + (L.hash || '').slice(0, 100), suite = t - s.d < 30 * 6e4;
+    if (suite && P && P.k === k) { s.d = t; garde(); return; }
+    ferme(); if (!suite) envoie(true); relance(t); const l = lit('visite'); if (l && l.id === s.id && l.i > s.i) s.i = l.i; s.d = t;
+    const d = suite && ((l && l.id === s.id && l.dp) || s.dp);
+    if (d && d.k === k && (d.f || d.h) && d.i < s.i) {   // on reprend la dernière page : son temps continue (retiré des totaux s'il y était déjà)
+      if (d.f) { s.a -= Math.round(d.act / 1000); s.v -= Math.round(d.vis / 1000); }
+      P = { i: d.i, ch: d.ch, k, ti: d.ti || '', de: d.de, act: d.act || 0, vis: d.vis || 0 }; if (d.ac) P.ac = d.ac; }
+    else { P = { i: s.i, ch: c, k, ti: '', de: t, act: 0, vis: 0 }; s.i += 1; }
+    geste = t; dern = t; if (P.ch === '/' && villeEtat) P.ac = villeEtat; sale.set(P.i, P); mod = true; garde(); };
   const envoie = fin => { compte(); if (!sale.size && !E.length && !(fin || now() - envoiDern > 55e3)) return; envoiDern = now();
     const pg = [...sale.values()].map(pageRow); sale.clear(); const ev = E.splice(0, 60), cur = P ? pageRow(P) : null;
     const corps = { v: 1, vid: vi.id, sid: s.id, nv: s.nv, n: s.n, m: s.m, pg, ev, tot: { p: s.i, a: s.a + (cur ? cur.a : 0), v: s.v + (cur ? cur.v : 0), al: s.al },
@@ -3732,7 +3744,7 @@ const JUR = {
     ['La mesure d’audience d’Embellie (embelliemeteo.com)', [
       ['•', html`<b>Qui</b> : Happy Tribe seulement, pour Embellie. Ces statistiques ne sont transmises à personne, ni recoupées avec d’autres données (ni Google, ni Meta). Hébergement : Supabase, chez notre hébergeur (voir les mentions légales), comme les alertes.`],
       ['•', html`<b>Pourquoi</b> : uniquement compter les visites et comprendre comment le site est utilisé, pour l’améliorer : pages vues et dans quel ordre, temps passé sur chacune, provenance de la visite, type d’appareil. Pas de publicité, pas de profil.`],
-      ['•', html`<b>Ce qui est enregistré</b> : les pages vues et le temps passé sur chacune (page affichée, page utilisée) ; d’où vient la visite (le nom du site, jamais l’adresse exacte de la page, et le nom de la campagne si tu arrives par une de nos publicités) ; mobile, tablette ou ordinateur et la taille de l’écran ; le pays et la ville approximative déduits de ton adresse IP par notre hébergeur au moment de la visite, ton adresse IP elle-même n’étant jamais enregistrée ; la façon dont la ville de l’accueil a été trouvée (devinée, dernière ville, choisie) ; quelques actions (ouvrir la carte, lancer une animation, chercher un lieu, créer une alerte, jamais ton adresse e-mail).`],
+      ['•', html`<b>Ce qui est enregistré</b> : les pages vues et le temps passé sur chacune (page affichée, page utilisée) ; d’où vient la visite (le nom du site, jamais l’adresse exacte de la page, et le nom de la campagne si tu arrives par une de nos publicités) ; mobile, tablette ou ordinateur et la taille de l’écran ; le pays et la ville approximative déduits de ton adresse IP au moment de la visite (par notre hébergeur, ou en la soumettant au service GeoJS depuis notre serveur), ton adresse IP elle-même n’étant jamais enregistrée ; la façon dont la ville de l’accueil a été trouvée (devinée, dernière ville, choisie) ; quelques actions (ouvrir la carte, lancer une animation, chercher un lieu, créer une alerte, jamais ton adresse e-mail).`],
       ['•', html`<b>Identifiant</b> : un numéro tiré au hasard, gardé dans la mémoire de ton navigateur (stockage local, pas un cookie), seulement pour savoir si tu reviens sur le même appareil. Il est renouvelé au plus tard après 13 mois et ne permet de te reconnaître ni sur un autre appareil ni sur un autre site.`],
       ['•', html`<b>Sans consentement</b> : cette mesure respecte les conditions de la CNIL pour les mesures d’audience dispensées de consentement (finalité limitée à l’audience, données anonymes, ni recoupement ni transfert, conservation limitée).`],
       ['•', html`<b>Conservation</b> : 13 mois au plus, puis effacement automatique.`],
@@ -3746,7 +3758,7 @@ const JUR = {
       'Le bouton « Utiliser ma position » (ou « Me localiser ») utilise la position de ton appareil, seulement si tu le touches et que tu l’autorises. Si tu l’as déjà autorisée, Embellie s’en sert à chaque visite pour ouvrir ta commune, sans te redemander ; tu peux retirer cette autorisation à tout moment dans les réglages de ton navigateur. Elle sert, dans ton navigateur, à trouver la commune la plus proche ; elle n’est ni envoyée à Embellie, ni à Meta, ni conservée.']],
     ['Services contactés par ton navigateur', ['Comme pour toute page web, ces services reçoivent ton adresse IP pour te servir leurs fichiers :',
       '• les hébergeurs du site, GitHub Pages (GitHub, Inc.) et Lovable (Lovable Labs), qui peuvent garder des journaux techniques ; sur la page Fiabilité, les chiffres sont aussi lus chez GitHub (raw.githubusercontent.com) ;',
-      '• Google Fonts (Google), pour les polices de caractères ;', '• Unsplash, pour les photos ;', '• GeoJS, pour la position approximative de la première visite ;',
+      '• Google Fonts (Google), pour les polices de caractères ;', '• Unsplash, pour les photos ;', '• GeoJS, pour la position approximative de la première visite (et, depuis notre serveur, pour la ville approximative de la mesure d’audience) ;',
       '• Meta (connect.facebook.net et facebook.com), seulement sur embelliemeteo.com, dès ton arrivée, sauf si tu as refusé le traceur ;',
       '• Google Analytics (googletagmanager.com et google-analytics.com), seulement sur embelliemeteo.com, dès ton arrivée (voir plus haut).']],
     ['Tes droits', [html`Responsable : Happy Tribe (voir les <a href="#mentions">mentions légales</a>). Pour toute question sur tes données ou pour exercer tes droits : ${MAIL}, ou par courrier à l’adresse du siège. Pour les données reçues par Meta, tu peux aussi t’adresser à Meta (${LK('https://www.facebook.com/privacy/policy/', 'facebook.com/privacy')}). Tu peux adresser une réclamation à la CNIL (${LK('https://www.cnil.fr', 'cnil.fr')}).`]]]
