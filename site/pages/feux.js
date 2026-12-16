@@ -44,6 +44,7 @@
 
   // ---------- la carte (canevas) : fond vectoriel, danger par département, points chauds colorés selon l'âge, taille selon la puissance
   function Carte({ fond, P, D, dt, cible, inc, sel, onSel, rep, ville, ages, onVue, H, dg, cercle, nomsDep, sombre, zm }) {
+    const tel = matchMedia('(max-width: 900px)').matches, [pinceVu, setPinceVu] = useState(() => { try { return localStorage.getItem('emb-fx-pince') === '1'; } catch (e) { return true; } });   // téléphone : aide « Pincez pour zoomer » (règle commune des cartes) au lieu des boutons + et −, jusqu'au premier pincement
     const cv = useRef(null), s = useRef({ cx: 2.5, cy: MY(46.5), z: 40, ok: false }), raf = useRef(0), an = useRef(null), ptr = useRef(new Map()), mv = useRef(0), props = useRef({});
     props.current = { fond, P, D, dt, inc, sel, rep, ville, ages, dg, cercle, nomsDep, sombre };
     const zMin = () => { const c = cv.current; return c ? Math.max(1, c.clientWidth / 350) : 1; };
@@ -105,14 +106,14 @@
     const move = e => { const P0 = ptr.current, a = P0.get(e.pointerId); if (!a) return; const v = s.current, c = cv.current, r = c.getBoundingClientRect();
       if (P0.size === 1) { v.cx -= (e.clientX - a.x) / v.z; v.cy += (e.clientY - a.y) / v.z; }
       else if (P0.size === 2) { const o = [...P0.entries()].find(([k]) => k !== e.pointerId)[1], d0 = Math.hypot(a.x - o.x, a.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y), mx = (o.x + e.clientX) / 2 - r.left, my = (o.y + e.clientY) / 2 - r.top;
-        const lo = v.cx + (mx - r.width / 2) / v.z, y = v.cy - (my - r.height / 2) / v.z; v.z *= d1 / Math.max(1, d0); borne(); v.cx = lo - (mx - r.width / 2) / v.z; v.cy = y + (my - r.height / 2) / v.z; }
+        const lo = v.cx + (mx - r.width / 2) / v.z, y = v.cy - (my - r.height / 2) / v.z; v.z *= d1 / Math.max(1, d0); borne(); if (!pinceVu && Math.abs(d1 - d0) > 4) { setPinceVu(true); try { localStorage.setItem('emb-fx-pince', '1'); } catch (x) { /* navigation privée */ } } v.cx = lo - (mx - r.width / 2) / v.z; v.cy = y + (my - r.height / 2) / v.z; }
       a.x = e.clientX; a.y = e.clientY; borne(); pose(); };
     const up = e => { const a = ptr.current.get(e.pointerId); ptr.current.delete(e.pointerId); if (!a || Math.hypot(e.clientX - a.x0, e.clientY - a.y0) > 6) return;
       const c = cv.current, r = c.getBoundingClientRect(), v = s.current, X = lo => r.width / 2 + (lo - v.cx) * v.z, Y = la => r.height / 2 - (MY(la) - v.cy) * v.z, mx = e.clientX - r.left, my = e.clientY - r.top;
       let best = null, bd = 24; (props.current.inc || []).forEach(q => { const d = Math.hypot(X(q.lo) - mx, Y(q.la) - my); if (d < bd) { bd = d; best = q; } }); if (best) onSel(best); };
     const zoom = f => { const v = s.current; vers({ cx: v.cx, cy: v.cy, z: Math.max(zMin(), Math.min(1400, v.z * f)) }, 300); };
     return html`<div class="fx1-cv" style=${`height:${H}px`}><canvas ref=${cv} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} aria-label="Carte du danger d’incendie et des points chauds repérés par satellite : faites glisser pour vous déplacer, molette ou deux doigts pour zoomer"></canvas>
-      <div class="fx1-zm" style=${zm || ''}><button type="button" aria-label="Zoomer" onClick=${() => zoom(1.8)}>+</button><button type="button" aria-label="Dézoomer" onClick=${() => zoom(1 / 1.8)}>−</button></div></div>`;
+      ${tel ? !pinceVu && html`<span class="fx1-ai" style=${zm || ''} aria-hidden="true">Pincez pour zoomer</span>` : html`<div class="fx1-zm" style=${zm || ''}><button type="button" aria-label="Zoomer" onClick=${() => zoom(1.8)}>+</button><button type="button" aria-label="Dézoomer" onClick=${() => zoom(1 / 1.8)}>−</button></div>`}</div>`;
   }
 
   // petit graphique : surfaces brûlées cumulées depuis janvier (année en cours, moyenne, plus faible à plus forte année)
@@ -139,7 +140,7 @@
 .fx1-it{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;border-radius:9px;padding:8px 10px;font:500 14px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}
 .fx1-it:hover{background:#ECE8E0}.fx1-it[aria-pressed=true]{background:#13224A;color:#fff}.fx1-it i{display:block;width:10px;height:10px;border-radius:50%;flex:none}.fx1-it.off{opacity:.4;text-decoration:line-through}
 .fx1-cw{position:relative;border-radius:14px;overflow:hidden;background:#0A1524}.fx1-cv{position:relative}.fx1-cv canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}.fx1-cv canvas:active{cursor:grabbing}
-.fx1-zm{position:absolute;right:10px;bottom:46px;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.35)}.fx1-zm button{width:36px;height:36px;border:0;background:rgba(10,20,40,.88);color:#fff;font:600 20px/1 Geist,system-ui,sans-serif;cursor:pointer}.fx1-zm button+button{border-top:1px solid rgba(255,255,255,.15)}
+.fx1-ai{position:absolute;right:10px;bottom:46px;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}.fx1-zm{position:absolute;right:10px;bottom:46px;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.35)}.fx1-zm button{width:36px;height:36px;border:0;background:rgba(10,20,40,.88);color:#fff;font:600 20px/1 Geist,system-ui,sans-serif;cursor:pointer}.fx1-zm button+button{border-top:1px solid rgba(255,255,255,.15)}
 .fx1-ou{position:absolute;top:10px;right:10px;display:flex;gap:6px}.fx1-tg{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,20,40,.85);color:#fff;font:600 13px Geist,system-ui,sans-serif;cursor:pointer}.fx1-tg[aria-pressed=true]{background:#fff;color:#13224A}
 .fx1-lg{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 12px;background:rgba(8,16,30,.86);color:#C8D2E2;font-size:12px}.fx1-lg span{display:inline-flex;align-items:center;gap:6px}.fx1-lg i{display:block;width:9px;height:9px;border-radius:50%}.fx1-lg b{color:#fff;font-weight:600}
 .fx1-pn{background:#fff;border:1px solid #E6E2DA;border-radius:14px;overflow:auto;display:flex;flex-direction:column}
@@ -231,7 +232,8 @@
   return function Feux() {
     const mob = useMob(), [J0, setJ] = useState(null), [err, setErr] = useState(false), [Pm, setPm] = useState(null), [geo, setGeo] = useState(null), [fond, setFond] = useState(null), [ZD, setZD] = useState(null), [dep, setDep] = useState(DEPS);
     const [lieu, setLieu] = useState(() => (E.ville && E.ville()) || null), [jour, setJour] = useState(0), [selR, setSelR] = useState(null), [selF, setSelF] = useState(null), [cibleR, setCibleR] = useState(null), [cibleF, setCibleF] = useState(null);
-    const [rep, setRep0] = useState(() => { try { return localStorage.getItem('emb-feux-reperes') !== '0'; } catch (e) { return true; } }), setRep = v => { setRep0(v); try { localStorage.setItem('emb-feux-reperes', v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
+    const [rep, setRep] = useState(true);   // noms affichés à chaque visite : masqués, le choix ne revient plus tout seul la fois suivante (audit du 16/12)
+    useEffect(() => { try { localStorage.removeItem('emb-feux-reperes'); } catch (e) { /* navigation privée */ } }, []);   // ancien choix gardé : effacé
     const [cDanger, setCDanger] = useState(true), [cPts, setCPts] = useState(true), [ages, setAges] = useState([true, true, true, true]), [D, setD] = useState([]), [al, setAl] = useState(false), [q, setQ] = useState(''), [C, setC] = useState(null), [geoMsg, setGeoMsg] = useState(''), [vH, setVH] = useState('v');
     const cases = useRef(new Map()), refR = useRef(null), refF = useRef(null);
     const v = J0 && J0.maj ? '?v=' + J0.maj.replace(/\D/g, '') : '', get = f => fetch(E.img('feux', f) + v, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); });
@@ -288,7 +290,7 @@
     const zoomInc = (q2, set, setC2, ref) => { set(q2); const r = Math.max(.16, Math.sqrt(q2.km2 || 1) / 111 * 2.4 + .06); setC2({ k: Date.now(), b: [q2.lo - r / Math.cos(q2.la * Math.PI / 180), q2.la - r, q2.lo + r / Math.cos(q2.la * Math.PI / 180), q2.la + r], mg: .75, ins: ref === refR ? INS : undefined });
       if (mob && ref.current) ref.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     const ages0 = html`<div class="fx1-lg">${AGES.map(a => html`<span><i style=${`background:${a[1]}`}></i>${a[2]}</span>`)}<span>taille : puissance</span></div>`;
-    const togRep = html`<div class="fx1-ou"><button type="button" class="fx1-tg" aria-pressed=${rep} onClick=${() => setRep(!rep)}>${ICO_REP}Repères</button></div>`;
+    const togRep = html`<div class="fx1-ou">${E.BtNoms({ on: rep, tog: () => setRep(!rep), cls: 'fx1-tg', detail: 'les noms des villes, des départements et des feux', alerte: true })}</div>`;
     // ---------- fiche d'un incendie (comme V1)
     const fiche = (q2, fermer) => { const Cc = q2.c || [], n = [0, 0, 0, 0]; Cc.forEach(p => { n[ageI(p[3] + dt)] += p[5]; }); const tot = n.reduce((a, b) => a + b, 0) || 1, mn = ok(q2.mn) ? q2.mn + dt : null, mx = ok(q2.mx) ? q2.mx + dt : null;
       const vif = n[0] / tot, etat = mn == null ? null : mn < 360 && vif > .2 ? ['#FDE3E0', '#A5180B', 'Encore actif au dernier passage satellite', `${Math.round(vif * 100)}${NB}% des détections ont moins de 6${NB}h.`]
@@ -411,7 +413,7 @@
       <div class="fx4-vd"><b>${verdict}</b>${pastille && html`<span class="fx4-pl"><i style=${`background:${pastille.c}`}></i>${pastille.t}</span>`}</div></div>`;
     const hero = html`<section class=${'fx4-h' + (mob ? ' fx4-m' : ' fx4-d')} ref=${refR} aria-label=${lieu ? `Feux et danger autour de ${lieu.nom}` : 'Feux et danger en France'}>
       ${carteH}<div class="fx4-gr" aria-hidden="true"></div>${texteH}
-      <div class="fx4-ou"><button type="button" class="fx1-tg" aria-pressed=${rep} onClick=${() => setRep(!rep)}>${ICO_REP}Repères</button></div>
+      <div class="fx4-ou">${E.BtNoms({ on: rep, tog: () => setRep(!rep), cls: 'fx1-tg', detail: 'les noms des villes, des départements et des feux', alerte: true })}</div>
       ${mob ? html`<div class="fx4-bas">${puces}</div>` : html`<div class="fx4-sb">${puces}${legH}</div>
         <aside class=${'fx4-pn' + (lieu ? '' : ' fx4-pc')}>${lieu ? html`${carteDanger}${listeR}` : invite}</aside>`}</section>`;
     const feuille = mob && html`<div class="fx4-sh">${legH}${lieu ? html`${carteDanger}${listeR}` : invite}</div>`;
