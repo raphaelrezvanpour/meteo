@@ -1604,7 +1604,7 @@ const tempeteEnCours = () => { const now = Date.now(), vg = !!VIGI && Object.val
 // Près de chez toi (pastille rouge sur l'onglet Suivis, bloc en tête de la feuille Suivis) : ce qui concerne vraiment la ville choisie, à une distance qui compte.
 // Seuils choisis pour que la pastille reste rare (événement notable, pas l'état normal) :
 //  - vigilance Météo-France orange ou rouge du département (en cours ou dans les 24 h) ; vigilance.json absent : rien ;
-//  - feu détecté par satellite à 20 km au plus, depuis moins de 36 h, puissance d'au moins 5 MW (en dessous : brûlages agricoles) ; danger feux « élevé » ou plus dans le département ;
+//  - feu détecté par satellite à 40 km au plus (choix de Raph), depuis moins de 36 h, puissance d'au moins 5 MW (en dessous : brûlages agricoles) ; danger feux « élevé » ou plus dans le département ;
 //  - vigilance crues orange ou rouge sur un tronçon à 40 km au plus ; rivière à 35 km au plus qui monte d'au moins 50 cm en 24 h ;
 //  - air : indice européen d'au moins 60 (médiocre) dans les 24 prochaines heures ; pollens élevés ou plus à 80 km au plus ;
 //  - séisme de magnitude 3 ou plus à 80 km au plus, depuis moins de 48 h ; aurores : chance d'au moins 30 % ce soir sur une région de France (sans ville aussi).
@@ -1616,7 +1616,7 @@ const presChezToi = (c, J) => { const E = [], now = Date.now();
     const vg = typeof vigi === 'function' ? vigi(c) : null, vm = vg && vg.find(x => x[1] >= 3 && Date.parse(x[2]) - now < 864e5);
     if (vm) E.push({ k: 'alerte', t: `Vigilance ${COUL[vm[1]]} ${VIGI.noms[vm[0]]}`, s: Date.parse(vm[2]) > now ? 'à partir de ' + moment(vm[2]) : 'en cours', h: 'https://vigilance.meteofrance.fr/fr', col: vm[1] >= 4 ? '#C4322B' : '#E0703A' });
     const fx = J.feux && J.feux.france; if (fx) {
-      let fm = null, fd = 20; for (const f of fx.feux || []) { const d = dkm(c.la, c.lo, f.la, f.lo); if (d <= fd && (f.frp || 0) >= 5 && now - Date.parse(f.heure) < 1296e5) { fd = d; fm = f; } }
+      let fm = null, fd = 40; for (const f of fx.feux || []) { const d = dkm(c.la, c.lo, f.la, f.lo); if (d <= fd && (f.frp || 0) >= 5 && now - Date.parse(f.heure) < 1296e5) { fd = d; fm = f; } }
       if (fm) E.push({ k: 'feu', t: `Feu de forêt détecté à ${Math.max(1, Math.round(fd))}${NB}km`, s: `près de ${fm.pres}, ${moment(fm.heure)}`, h: '#feux', col: '#D9472B' });
       else if (fx.deps && fx.bbox) { const b = fx.bbox, oj = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(now), ij = Math.max(0, (fx.jours || []).findIndex(j => j.date === oj)); let dp = null, md = 90;
         for (const d of fx.deps) { const e = dkm(c.la, c.lo, b[3] - d.y * (b[3] - b[1]), b[0] + d.x * (b[2] - b[0])); if (e < md) { md = e; dp = d; } }
