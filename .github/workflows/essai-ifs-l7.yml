@@ -1,0 +1,22 @@
+# essai temporaire (branche agent-jours-essai-ifs seulement) : partie IFS avec et sans l7, à la suite, même run ; rien n'est publié (journal en artefact)
+name: Essai IFS l7 (jetable)
+on:
+  push:
+    branches: [agent-jours-essai-ifs]
+    paths: ['.github/workflows/essai-ifs-l7.yml', 'outils/essai_ifs_l7.py']
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - run: python outils/essai_ifs_l7.py 2>&1 | tee journal.txt
+        env: { ZONE: '38' }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: journal, path: journal.txt, retention-days: 3 }
