@@ -10,8 +10,9 @@
 - le vent à 10 m sur la grille des isolignes (iso_u10, iso_v10) pour les filets animés ;
 - les nuages bas, moyens, hauts et la pluie sur sol gelé en valeurs (ciel_hXX.webp), pour les cartes dessinées par le navigateur comme la carte Prévision ;
 - les valeurs au point de chaque carte (val_<carte>_hXX.bin, int16, grille de 0,25° sur la fenêtre) pour la lecture au survol ;
-- la température à 2 m et les rafales en valeurs, fines (fin_<carte>_hXX.webp, 8 bits sans perte, ≈ la maille d'AROME) : le navigateur les découpe
-  en paliers nets (2 °C, 10 km/h) avec la palette commune du site, sans escalier.
+- la température à 2 m, les rafales et le courant-jet en valeurs, fines (fin_<carte>_hXX.webp, 8 bits sans perte, ≈ la maille d'AROME) : le navigateur les découpe
+  en paliers nets (2 °C, 10 km/h, 20 km/h) avec la palette commune du site, sans escalier ; neige au sol, neige fraîche et orages en « coordonnée de classe »
+  (fin_<carte>, voir fincl) : plus d'image déjà coloriée pour ces cartes ni pour le 500 hPa (colorié à partir de iso_z500) — « cartes nettes », net à tout zoom.
 Les lignes et étiquettes sont dessinées par le navigateur. Usage : python outils/cartes_modeles_rendu.py <dossier des champs> <sortie>
 Entrées fixes (versionnées, faites une fois par cartes_modeles_fond.py) : outils/cartes_modeles_terre.png, outils/cartes_modeles_relief_h.npz."""
 import json, math, os, sys, time, datetime as dt, numpy as np
@@ -67,16 +68,6 @@ T2 = T8 = paliers(-20, 2, TCL); RAF = paliers(0, 10, VCL)
 LPN = rampe([(0, '#3A1C7A'), (300, '#3F33B8'), (600, '#2F5FE0'), (900, '#2E8BEA'), (1200, '#2DB7E0'), (1500, '#34CDB0'), (1800, '#5BCF72'), (2100, '#A6D84E'), (2400, '#EAD94A'), (2700, '#F6B13C'), (3000, '#F27A36'), (3300, '#E04436'), (3600, '#B5243F'), (4000, '#8A1A4A'), (4400, '#62164F')])
 ISO0 = lambda x: LPN((np.floor(np.clip(x, 0, 4399) / 200) + .5) * 200)
 ALT = rampe([(0, '#E8EEF8'), (300, '#B9C8F0'), (600, '#8EA6E8'), (1000, '#6E86D8'), (1500, '#5E9AC8'), (2000, '#6CB89A'), (2500, '#B8C860'), (3000, '#E2B04A'), (3500, '#E07A3A'), (4000, '#C04A4A')])
-CAPE = rampe([(50, '#2D5A8C'), (200, '#3FC0A0'), (500, '#E2D15C'), (1000, '#F29A43'), (2000, '#E04A3A'), (3000, '#B0207A')])
-JET = rampe([(100, '#2B5FC9'), (140, '#2E9BD6'), (180, '#33C2A8'), (220, '#8BD45A'), (260, '#F0D43E'), (300, '#F39A35'), (340, '#E2463A'), (380, '#B8237A'), (420, '#E9B8FF')])   # courant-jet, km/h
-Z5 = rampe([(500, '#2A1660'), (516, '#3A2E9C'), (528, '#2F5FC4'), (540, '#2E92D2'), (550, '#36BCC0'), (558, '#76CE96'), (566, '#E2D15C'), (574, '#F29A43'), (582, '#DE5A3C'), (594, '#9C2338')])
-# neige au sol et neige fraîche (cm) : paliers fins aux faibles épaisseurs (1 à 5 cm visibles en plaine), puis plus larges ; la même palette que site/pages/modeles.js
-NSB = [.5, 1, 2, 3, 5, 10, 20, 50, 100, 200]
-NSC = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in ('#3F86C0', '#5FB4EA', '#8FD6FA', '#C4ECFF', '#FFFFFF', '#ECEFFF', '#DAD3FA', '#C4B6F0', '#A994E0', '#8E76CC')], 'f4')
-def neige_sol(x):
-    """cm → image : une couleur par palier, transparent sous 0,5 cm, un peu transparent sous 1 cm (le relief ombré de la page reste visible), rien en mer."""
-    i = np.clip(np.searchsorted(NSB, x, side='right') - 1, 0, len(NSB) - 1); a = np.where(x < .5, 0, np.where(x < 1, .6, .92)) * np.clip(TERRE * 2 - .4, 0, 1)
-    return sur(FOND, NSC[i], a)
 CMH = {}   # neige fraîche en cm depuis le run, par échéance (pour les 24 h glissantes)
 CMM = lambda t: np.interp(t, [-15, -8, -3, 0, 1], [1.5, 1.25, 1, .75, .6])   # cm de neige par mm d'eau selon la température (table d'app.js)
 def webp(a, nom, q=74): Image.fromarray(np.clip(a, 0, 255).round().astype('u1')).save(f'{OUT}/{nom}.webp', quality=q, method=6)
@@ -118,12 +109,15 @@ def fin(carte, h, Z):
 # cartes à classes (neige au sol, neige fraîche ; maquette « cartes nettes ») : au lieu d'une image déjà coloriée, la « coordonnée de classe » sans perte
 # (0 = pas de neige, k = k-ième seuil atteint, la part entre deux seuils en continu, 20 crans par classe) ; le navigateur l'interpole et colorie chaque pixel
 # de l'écran par palier net : les limites restent nettes à tout zoom. Rien en mer (comme les images).
-CLS = {'neigesol': [1, 2, 5, 10, 20, 30, 50, 75, 100, 150, 200], 'neigefr': [1, 2, 5, 10, 15, 20, 30, 40, 50, 75, 100]}
+# Orages (CAPE, J/kg) : mêmes classes franches, sur terre comme en mer. Courant-jet : valeurs fines (fin_jet, 2 km/h par cran), paliers de 20 km/h dans la page.
+CLS = {'neigesol': [1, 2, 5, 10, 20, 30, 50, 75, 100, 150, 200], 'neigefr': [1, 2, 5, 10, 15, 20, 30, 40, 50, 75, 100],
+       'orages': [100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000]}
+FIN['jet'] = (.5, 0)
 TERF = cv2.resize(TERRE, (WF, HF), interpolation=cv2.INTER_AREA)
-def fincl(carte, h, Z):
+def fincl(carte, h, Z, terre=True):
     la, lo = axes(Z); R, C = np.meshgrid((LATF - la[0]) / (la[1] - la[0]), (LONF - lo[0]) / (lo[1] - lo[0]), indexing='ij'); B = CLS[carte]; FIN[carte] = (20, 0)
     v = gaussian_filter(map_coordinates(np.nan_to_num(Z.astype('f4')), [R, C], order=1, mode='nearest'), .5)
-    t = np.interp(v, [0] + B + [2 * B[-1]], np.arange(len(B) + 2)) * (TERF > .45)
+    t = np.interp(v, [0] + B + [2 * B[-1]], np.arange(len(B) + 2)) * ((TERF > .45) if terre else 1)
     Image.fromarray(np.clip(np.floor(t * 20), 0, 255).astype('u1'), 'L').save(f'{OUT}/fin_{carte}_h{h:02d}.webp', lossless=True, quality=80, method=4)
 PAS_I = .75 if EU else .2; LI, OI = np.arange(LA1, LA0 - 1e-6, -PAS_I), np.arange(LO0, LO1 + 1e-6, PAS_I)
 ISO = {'u300': (10, 0, 1), 'v300': (10, 0, 1), 'z300': (10, 0, 4), 'u10': (10, 0, 1), 'v10': (10, 0, 1), 'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
@@ -237,29 +231,29 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
     fr = None
     if 'ctp' in d:
         CMH[h] = cm; av = [k for k in CMH if k <= h - 24]; fr = np.clip(cm - (CMH[max(av)] if av else 0), 0, None)
-        webp(neige_sol(gaussian_filter(ech(fr), .6)), f'neigefr_h{h:02d}'); CARTES.add('neigefr'); fincl('neigefr', h, fr)
+        CARTES.add('neigefr'); fincl('neigefr', h, fr)   # cartes nettes : seulement les valeurs (fin_neigefr), coloriées par la page
     if 'sd' in d:
-        sdc = np.clip(np.nan_to_num(f32('sd')), 0, None); webp(neige_sol(gaussian_filter(ech(sdc), .6)), f'neigesol_h{h:02d}'); CARTES.add('neigesol'); fincl('neigesol', h, sdc)
+        sdc = np.clip(np.nan_to_num(f32('sd')), 0, None); CARTES.add('neigesol'); fincl('neigesol', h, sdc)
         valeurs('neigesol', h, [(sdc, H2, 10), (fr if fr is not None and fr.shape == sdc.shape else np.zeros_like(sdc), H2, 10)])
-    elif 'neigesol' in CARTES: J['manque'].append('neigesol'); webp(FOND, f'neigesol_h{h:02d}')
+    elif 'neigesol' in CARTES: J['manque'].append('neigesol')
     if fr is not None:
         valeurs('neigefr', h, [(fr, H1, 10), (np.clip(np.nan_to_num(f32('sd')), 0, None) if 'sd' in d and d['sd'].shape == fr.shape else np.zeros_like(fr), H1, 10)])
     # instabilité (CAPE)
     if 'cape' in d:
-        c = np.nan_to_num(f32('cape')); ce = ech(c); webp(sur(FOND, CAPE(np.clip(ce, 50, 3000)), np.clip((ce - 50) / 250, 0, 1) * .9), f'orages_h{h:02d}'); CARTES.add('orages')
+        c = np.clip(np.nan_to_num(f32('cape')), 0, None); fincl('orages', h, c, terre=False); CARTES.add('orages')   # cartes nettes : valeurs en classes (fin_orages)
         valeurs('orages', h, [(c, H2, 1)])
-    else: J['manque'].append('orages'); webp(FOND, f'orages_h{h:02d}')
+    else: J['manque'].append('orages')
     # altitude : géopotentiel 500 hPa, température 850 hPa
     if 'z500' in d:
-        Z = f32('z500') / 10; webp(aplat(Z5(gaussian_filter(ech(comble(Z, H2)), 1.5))), f'z500_h{h:02d}'); iso('z500', h, Z * 10, H2); CARTES.add('z500')   # isohypses en m : la page trace tous les 40 m (4 dam) et affiche les dam
+        Z = f32('z500') / 10; iso('z500', h, Z * 10, H2); CARTES.add('z500')   # isohypses en m : la page trace tous les 40 m (4 dam) et affiche les dam ; cartes nettes : la page colorie aussi la grille iso_z500 (paliers de 4 dam), plus d'image
         valeurs('z500', h, [(Z * 10, H2, 1), (P - 1000, H2, 10)])
     if 't850' in d:
         T = f32('t850') / 100; webp(aplat(T8(gaussian_filter(ech(comble(T, H2)), 1.5))), f't850_h{h:02d}'); iso('t850', h, T, H2); CARTES.add('t850')
         valeurs('t850', h, [(T, H2, 10), (P - 1000, H2, 10)])
     # courant-jet : vent à 300 hPa (≈ 9 000 m), couleur à partir de 100 km/h ; isohypses 300 hPa ; filets sur iso_u300 / iso_v300
     if 'u300' in d and 'z300' in d:
-        u3, v3, Z3 = f32('u300'), f32('v300'), f32('z300'); ve = np.hypot(u3, v3) * 3.6; vj = gaussian_filter(ech(comble(ve, H2)), 1.2)
-        webp(sur(FOND * .8, JET(np.clip(vj, 100, 420)), np.clip((vj - 85) / 35, 0, 1) * .93), f'jet_h{h:02d}'); CARTES.add('jet')
+        u3, v3, Z3 = f32('u300'), f32('v300'), f32('z300'); ve = np.hypot(u3, v3) * 3.6
+        fin('jet', h, comble(ve, H2)); CARTES.add('jet')   # cartes nettes : vitesse en valeurs fines (fin_jet), coloriée par la page en paliers de 20 km/h
         iso('u300', h, u3, H2); iso('v300', h, v3, H2); iso('z300', h, Z3 / 10, H2)
         valeurs('jet', h, [(ve, H2, 1), ((np.degrees(np.arctan2(-u3, -v3)) + 360) % 360, H2, 1), (Z3, H2, 1)])
     J['valide'] = (run + dt.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%MZ')

@@ -9,7 +9,8 @@ Usage : python outils/cartes_modeles_prec.py <ancien rendu> <nouveau rendu> <sor
 
 Fichiers gardés, d'après ce que lit site/pages/modeles.js pour ces cartes :
   ciel_hXX.webp et pcum_hXX.webp (Pluie et neige, rendu de l'accueil), flux_precip.webp et flux_nuages.webp (mouvement),
-  fin_t2m_hXX.webp (température), z500_hXX.webp, iso_{pmer,t2m,t850,z500}_hXX.bin (champs et isolignes),
+  fin_t2m_hXX.webp (température), iso_{pmer,t2m,t850,z500}_hXX.bin (champs et isolignes ; le 500 hPa est colorié à partir de iso_z500,
+  z500_hXX.webp seulement pour les rendus d'avant les « cartes nettes »),
   lignes_hXX.json (centres A/D), fond_base.webp, et pour les cartes sans « ciel » ni « fin » leurs images <carte>_hXX.webp.
 Pas les valeurs au point (val_*), ni le vent (iso_u10/v10, vent_*) : la 2e carte n'en a pas besoin, et la place compte.
 """
@@ -34,7 +35,9 @@ def garde(ix):
     """noms de fichiers (sans _hXX) à copier, selon l'index de l'ancien rendu"""
     cartes = set(ix.get('cartes') or [])
     fin = set(((ix.get('fin') or {}).get('cartes') or {}).keys())
-    k = {'lignes', 'iso_pmer', 'iso_t2m', 'iso_t850', 'iso_z500', 'z500'}
+    k = {'lignes', 'iso_pmer', 'iso_t2m', 'iso_t850', 'iso_z500'}
+    if 'z500' in cartes and not (ix.get('fin') or {}).get('classes'):
+        k.add('z500')   # rendus d'avant les « cartes nettes » : l'image du 500 hPa (depuis, la page le colorie à partir de iso_z500)
     if 'ciel' in cartes:
         k |= {'ciel', 'pcum'}
     elif 'precip' in cartes:
