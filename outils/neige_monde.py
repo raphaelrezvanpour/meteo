@@ -880,33 +880,54 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
     # IFS : la France seulement (lat 40-50, lon -4 à 12) découpée dans les champs mondiaux 0,25°
     IB = (slice(int((90 - 50.5) / .25), int((90 - 40.5) / .25) + 1), slice(int((180 - 4) / .25), int((180 + 12.5) / .25) + 1))
     def ifs_charge(S, hs):
-        """échéances hs d'IFS : index puis champs (un morceau du fichier par champ), tout en parallèle ; {h: champs}"""
-        def idx(h):
-            r = _get(S['u'](h, 'index'), log, 60)
-            for u2 in S.get('alt', []):
-                if r is not None: break
-                r = _get(u2(h, 'index'), log, 60, essais=2)
-            return r
-        with ThreadPoolExecutor(6) as ex: IX = dict(zip(hs, ex.map(idx, hs)))
+        """échéances hs d'IFS : index puis champs ; {h: champs}.
+        16/12 : la copie AWS répond « HTTP 503 » (ralentissement demandé) quand on lui envoie ~400 petites requêtes en parallèle ; avec trois essais
+        de suite sur le même serveur, le temps de la neige fraîche (NEIGE_FRAICHE_MAX_S) s'épuisait et 7 échéances sur 24 étaient perdues sans bruit
+        (5 jours au lieu de 7). Donc : morceaux voisins d'une même échéance regroupés en une seule requête (≈ 4 fois moins de requêtes),
+        moins de requêtes à la fois, et à chaque échec on passe à l'autre serveur (AWS ↔ ECMWF) après une courte attente qui s'allonge."""
+        import random
+        SERV = [S['u']] + list(S.get('alt', []))
+        coupe = [0]
+        def essai_serveurs(h, e, timeout, **kw):
+            for i in range(5):
+                if _LIMITE[0] and time.time() > _LIMITE[0]: coupe[0] += 1; return None
+                q = _get(SERV[i % len(SERV)](h, e), log, timeout, essais=1, **kw)
+                if q is not None: return q
+                time.sleep(min(12, 1.5 * 2 ** (i // len(SERV))) + random.random())
+            return None
+        with ThreadPoolExecutor(4) as ex: IX = dict(zip(hs, ex.map(lambda h: essai_serveurs(h, 'index', 60), hs)))
         T = []
         for h, r in IX.items():
             if r is None: continue
             for x in (json.loads(l) for l in r.text.splitlines() if l.strip()):
                 if (x.get('levtype') == 'sfc' and x.get('param') == 'tp') or (x.get('levtype') == 'pl' and x.get('param') in ('t', 'r', 'gh') and x.get('levelist') in NIV):
                     T.append((h, x['param'] + x.get('levelist', ''), x['_offset'], x['_length']))
-        def un(t):
-            h, cle, off, n = t; q = _get(S['u'](h, 'grib2'), log, 120, headers={'Range': f'bytes={off}-{off + n - 1}'})
-            for u2 in S.get('alt', []):   # même run, même fichier : les décalages de l'index sont les mêmes sur les deux serveurs
-                if q is not None: break
-                q = _get(u2(h, 'grib2'), log, 120, essais=2, headers={'Range': f'bytes={off}-{off + n - 1}'})
-            if q is None: return t, None
-            k = _grib_msgs(q.content)[0]; v = k['v'].reshape(k['Nj'], k['Ni'])
-            if k['longitudeOfFirstGridPointInDegrees'] != -180 and k['longitudeOfFirstGridPointInDegrees'] < 1: v = np.roll(v, k['Ni'] // 2, 1)   # 0-360 → -180-180
-            return t, v[IB].astype('f4')
+        # regroupement : par échéance, morceaux triés ; deux morceaux séparés de moins de 1,5 Mo vont dans la même requête (au plus 12 Mo par requête)
+        G = []
+        for h in sorted({t[0] for t in T}):
+            L = sorted((t for t in T if t[0] == h), key=lambda t: t[2])
+            for t in L:   # groupe : [échéance, début, fin, longueur, morceaux]
+                if G and G[-1][0] == h and t[2] - G[-1][2] <= 1.5e6 and max(G[-1][2], t[2] + t[3]) - G[-1][1] <= 12e6:
+                    G[-1][2] = max(G[-1][2], t[2] + t[3]); G[-1][3] = G[-1][2] - G[-1][1]; G[-1][4].append(t)
+                else: G.append([h, t[2], t[2] + t[3], t[3], [t]])
+        def un(g):
+            h, a, _, n, L = g; q = essai_serveurs(h, 'grib2', 120, headers={'Range': f'bytes={a}-{a + n - 1}'})   # même run, même fichier : mêmes décalages sur les deux serveurs
+            out = []
+            for t in L:
+                if q is None: out.append((t, None)); continue
+                try:
+                    b = q.content[t[2] - a: t[2] - a + t[3]]; k = _grib_msgs(b)[0]; v = k['v'].reshape(k['Nj'], k['Ni'])
+                    if k['longitudeOfFirstGridPointInDegrees'] != -180 and k['longitudeOfFirstGridPointInDegrees'] < 1: v = np.roll(v, k['Ni'] // 2, 1)   # 0-360 → -180-180
+                    out.append((t, v[IB].astype('f4')))
+                except Exception as e: log('   ifs', h, t[1], repr(e)[:120]); out.append((t, None))
+            return out
+        log(f"   ifs : {len(T)} champs en {len(G)} requêtes")
         F = {h: {} for h in hs}
-        with ThreadPoolExecutor(10) as ex:
-            for (h, cle, _, _), v in ex.map(un, T):
-                if v is not None: F[h][cle] = v
+        with ThreadPoolExecutor(5) as ex:
+            for R_ in ex.map(un, G):
+                for (h, cle, _, _), v in R_:
+                    if v is not None: F[h][cle] = v
+        if coupe[0]: log(f"   ifs : {coupe[0]} requêtes abandonnées, temps de la neige fraîche épuisé (NEIGE_FRAICHE_MAX_S)")
         if 'grille' not in S: S['grille'] = _Grille(LA, LO, 'reg', (90 - IB[0].start * .25, -180 + IB[1].start * .25, -.25, .25))
         out = {}
         for h, f in F.items():

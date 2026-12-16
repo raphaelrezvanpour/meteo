@@ -629,7 +629,7 @@ def main():
             try: ST3 = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'stations3d.json')))   # stations suivies (id, la, lo, h haut, b bas)
             except Exception: ST3 = None
             try:
-                NM._LIMITE[0] = time.time() + float(os.environ.get('NEIGE_FRAICHE_MAX_S', 300))   # au plus 5 min de téléchargements, puis on publie avec ce qu'on a
+                NM._LIMITE[0] = time.time() + float(os.environ.get('NEIGE_FRAICHE_MAX_S', 420))   # au plus 7 min de téléchargements (IFS jusqu'à J+7 compris), puis on publie avec ce qu'on a
                 try: NF = NM.neige_fraiche(SORTIE, CACHE, log, [(s['la'], s['lo'], s['h']) for s in ST3] if ST3 else None)
                 finally: NM._LIMITE[0] = None
                 if NF:
