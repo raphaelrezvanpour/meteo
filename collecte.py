@@ -476,6 +476,14 @@ def four_villes(nV):
         # ce que dit chaque modèle (feuille « scénarios ») : villes x jours x [max, min (°C), pluie (mm)], null là où le modèle ne va pas
         MM = MO.FOUR.get('m') or {}; ri = lambda x: None if not np.isfinite(x) else int(round(float(x)))
         o['m'] = {k: [[None if not np.isfinite(d[0]) else [ri(d[0]), ri(d[1]), r(d[2])] for d in MM[k][i]] for i in range(nV)] for k in MM}
+        # part de la médiane GEFS dans notre prévision (réglage du 16/12, modeles.glisse_jours), par jour de four.jours : w (0-1) et, par ville,
+        # [maxi, mini (°C, altitude AROME comme les modèles de m), pluie (mm)] de la médiane ; null quand elle n'entre pas. Pour que la feuille
+        # « scénarios » puisse la citer parmi « les modèles de notre prévision » (le site ne la lit pas encore)
+        G = MO.GLIS
+        if G:
+            gi = {D: k for k, D in enumerate(G['dates'])}; kk = [gi.get(D) for D in MO.FOUR['jours']]
+            o['ens'] = dict(source='médiane des 31 scénarios GEFS (NOAA)', w=[round(float(G['w'][k]), 2) if k is not None else 0 for k in kk],
+                            v=[[None if k is None or G['w'][k] <= 0 or not np.isfinite(G['tx'][k][i]) else [ri(G['tx'][k][i]), ri(G['tn'][k][i]), r(G['rr'][k][i])] for k in kk] for i in range(nV)])
         return o
     except Exception as e: print('fourchettes des villes indisponibles :', repr(e)[:150], flush=True); return None
 RELIEF = None
