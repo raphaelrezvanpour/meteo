@@ -79,7 +79,7 @@ def jour_de_series(T0, h, t, p, d):
     return float(tt.max()), float(tt.min()), rr
 
 # ============================================================== réglages du 16/12 (copie EXACTE de modeles.py, branche melange-ens : à garder identiques)
-GLISSE_ENS = dict(tx=((5., 6.), (0., .5)), tn=((4., 5.), (0., .2)), rr=((4., 5., 6., 7.), (0., .6, .6, .7)))   # poids par grandeur (étude --nouveau du 16/12, validés jour par jour) : maxi 50 % dès J+6, mini 20 % dès J+5, pluie 60 % à J+5-J+6 puis 70 % dès J+7
+GLISSE_ENS = dict(tx=((5., 6., 7., 9.), (0., .3, .3, .5)), tn=((4., 5.), (0., .2)), rr=((4., 5., 6., 7.), (0., .6, .6, .7)))   # poids par grandeur (étude --nouveau du 16/12, validés jour par jour) : maxi 30 % à J+6-J+7, 40 % à J+8, 50 % dès J+9 (baissé le 16/12 au soir : après correction des biais, 50 % dégradait un peu le maxi à J+6-J+7), mini 20 % dès J+5, pluie 60 % à J+5-J+6 puis 70 % dès J+7
 ICON_MAXI = .6
 def poids_ens(l, g=None):
     """Poids (0-1) de la médiane GEFS à l'échéance l (jours) pour la grandeur g ('tx' maxi, 'tn' mini, 'rr' pluie) ; sans g : le plus grand des trois."""

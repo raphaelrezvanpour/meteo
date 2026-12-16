@@ -1093,34 +1093,36 @@ main.stp{background:#F6F5F2;color:#13224A;padding-bottom:30px}
 html body .nav.navm a[aria-current]{color:#A35400}
 html body .nav.navm a[aria-current] svg{color:#E58A0C}
 /* ===== autour du lieu (bas des pages ville) : fil d'Ariane, communes voisines, sommets et cols, stations, page du département ===== */
-.aut{margin:8px 0 30px;padding-top:20px;border-top:1px solid #E9E4DA;color:#13224A}
-.aut h2{margin:4px 0 0;font-size:20px;font-weight:800}
+.aut{margin:8px 0 24px;padding-top:16px;border-top:1px solid #E9E4DA;color:#13224A}
 .ari ol{display:flex;flex-wrap:wrap;align-items:center;margin:0;padding:0;list-style:none;font-size:13px;color:#5D6578}
 .ari li{display:flex;align-items:center;min-width:0}
 .ari li+li::before{content:"›";margin:0 7px;color:#8A93A3}
 .ari a{display:inline-flex;align-items:center;min-height:28px;color:#5D6578;text-decoration:none}
 .ari a:hover{color:#13224A;text-decoration:underline}
 .ari [aria-current]{color:#13224A;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.aut-att{min-height:420px}
-.aut-g{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:12px}
-.aut h3{margin:0 0 2px;font-size:13px;font-weight:700;color:#5D6578}
-.aut-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;margin:0;padding:0;list-style:none}
-.aut-l a{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-height:44px;box-sizing:border-box;padding:12px 0 10px;border-top:1px solid #E9E4DA;color:#13224A;text-decoration:none;font-size:14.5px;font-weight:600;line-height:1.25}
-.aut-l a span{min-width:0;overflow-wrap:anywhere}
-.aut-l small{flex:none;font-size:12.5px;font-weight:500;color:#5D6578;font-variant-numeric:tabular-nums}
-.aut-l a:hover span{text-decoration:underline}
-.aut-m .aut-l a{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:52px;padding:8px 0}
-.aut-m .aut-l small{font-size:12px}
-.aut-dep{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;box-sizing:border-box;margin-top:18px;padding:12px 16px;border:1px solid #E2DCD0;border-radius:14px;background:#fff;color:#13224A;text-decoration:none;font-size:15px;font-weight:700}
-.aut-dep:hover{background:#F7F5F0}
-.aut-dep svg{flex:none;color:#5D6578}
-.vd-corps .aut{margin:34px 0 10px}
-.vd-corps .aut h2{font-size:22px}
-.vd-corps .aut-g{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);column-gap:32px;margin-top:16px}
-.vd-corps .aut-l{column-gap:24px}
-.vd-corps .aut-b:not(.aut-c) .aut-l{grid-template-columns:minmax(0,1fr)}
-.vd-corps .aut-dep{display:inline-flex;margin-top:22px}
-@media(max-width:1100px){.vd-corps .aut-g{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.vd-corps .aut-c{grid-column:1/-1}}
+/* « Autour de … » replié : une ligne discrète, façon pied de page ; ouvert : des lignes de liens texte serrées, séparées par « · » */
+.aut-d>summary{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;min-height:40px;cursor:pointer;list-style:none;color:#5D6578;font-size:13.5px}
+.aut-d>summary::-webkit-details-marker{display:none}
+.aut-d>summary h2{margin:0;font-size:14px;font-weight:700;color:#13224A}
+.aut-d>summary h2::after{content:" :";font-weight:400;color:#5D6578}
+.aut-d>summary svg{flex:none;color:#5D6578;transition:transform .2s}
+.aut-d[open]>summary svg{transform:rotate(180deg)}
+.aut-d>summary:hover h2,.aut-d>summary:hover .aut-s{text-decoration:underline}
+.aut-att{min-height:60px}
+.aut-g{display:grid;gap:8px;margin-top:4px}
+.aut-b{font-size:13.5px;line-height:1.8}
+.aut h3{display:inline;margin:0 12px 0 0;font-size:12.5px;font-weight:700;color:#5D6578}
+.aut-l{display:inline;margin:0;padding:0;list-style:none}
+.aut-l li{display:inline}
+.aut-l li+li::before{content:"·";margin:0 8px;color:#A8AFBB}
+.aut-l a{color:#13224A;text-decoration:none;font-weight:600}
+.aut-l a:hover{text-decoration:underline}
+.aut-l small{font-size:12px;color:#5D6578;font-variant-numeric:tabular-nums;white-space:nowrap}
+.aut-dep{display:inline-block;margin-top:10px;color:#2563C9;font-size:13.5px;font-weight:700;text-decoration:none}
+.aut-dep:hover{text-decoration:underline}
+.vd-corps .aut{margin:30px 0 10px}
+.aut-m .aut-b{font-size:14px;line-height:2.15}
+.aut-m h3{display:block;margin:0;line-height:1.6}
 /* ===== navigation : Cartes ▾ et Suivis ▾ (ordinateur), menu mobile par thème, bas de l'accueil ===== */
 .navm{display:none}
 @media(max-width:900px){.navd{display:none!important}.navm{display:flex}}
@@ -1302,6 +1304,7 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
 .mo-ln b{display:inline-block;width:18px;height:0;border-top:1.5px solid #fff}.mo-ln b.dk{border-top-color:#0C1522;box-shadow:0 0 0 1px rgba(255,255,255,.55)}
 .mo-sw{display:inline-block;width:22px;height:9px;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}.mo-sw.mo-hc{width:24px;height:12px;background:repeating-linear-gradient(135deg,#fff 0 1.6px,rgba(255,255,255,0) 1.6px 5px),#2F5FE0}.mo-ty{display:block;font-size:12px;color:#C6D5DD;margin-bottom:3px}.mo-nt{margin-top:7px;font-size:12px;line-height:1.35;color:#AFC0CB;max-width:300px}
 .mo-dp{display:block;font-size:13px;font-weight:600;color:#fff;margin-bottom:6px}
+.mo-pt .mo-ph{margin:0 0 4px;font-size:12px;line-height:1.3;color:#C6D5DD;white-space:nowrap}   /* cumuls et neige : la période en tête de la bulle (« De mer. 21 h à sam. 7 h ») */
 .mo-ln b.fl{border:0;width:auto;height:auto;font-size:14px;color:#fff}.mo-ln b.bl{border-top:2px dashed #1F3F9E;box-shadow:0 0 0 1px rgba(255,255,255,.55)}.mo-ln b.ad{border:0;width:auto;height:auto;font-weight:700;font-size:15px}
 .mo-pt{padding:8px 11px;font-size:13px;min-width:176px;pointer-events:none;z-index:4!important}.mo-pt div{display:flex;justify-content:space-between;gap:14px;color:#C6D5DD}.mo-pt b{font-weight:600;color:#fff}.mo-pt .on span{color:#fff}.mo-pt .on b{color:#FFD66B}
 .mo-pt.mo-ptc span,.mo-pt.mo-ptc b{white-space:nowrap}.mo-pt .mo-ps{justify-content:flex-end;margin-top:-1px}.mo-pt .mo-ps b{font-weight:500;color:#C6D5DD}   /* cumuls : « Cumul depuis 15 h 30 » sur une ligne ; « (12 mm d’eau) » sous les cm */
@@ -1344,6 +1347,7 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
   .mo-lgd.mo-ouv::after{transform:rotate(45deg);margin-top:-8px;top:auto;bottom:9px}
   .mo-lgd .mo-gr{height:7px}.mo-lgd .mo-gb{gap:6px}.mo-lgd .mo-gb .mo-tk{height:13px;margin-top:2px;font-size:10.5px}.mo-lgd .mo-gb .mo-tk span,.mo-lgd .mo-gb .mo-u{line-height:13px;font-size:10.5px}
   .mo-lgd:not(.mo-ouv) .mo-ln,.mo-lgd:not(.mo-ouv) .mo-nt,.mo-lgd:not(.mo-ouv) .mo-ty,.mo-lgd:not(.mo-ouv) .mo-dp,.mo-lgd:not(.mo-ouv) .vgl{display:none!important}
+  .mo .mo-lgd:not(.mo-ouv) .mo-dp{display:block!important;font-size:11.5px;margin-bottom:3px}   /* cumuls et neige : la période reste lisible légende fermée (« Neige tombée de ven. 7 h à sam. 7 h ») */
   .mo-lgd.mo-ouv{max-height:38%;overflow:auto;padding-bottom:7px!important}.mo-lgd.mo-ouv .mo-nt{max-width:none;font-size:11.5px;margin-top:5px}.mo-lgd.mo-ouv .mo-ln{font-size:11.5px;gap:4px 12px}
   .mo-lgd.mo-acc .lgr i{width:auto}.mo-lgd .lgr{column-gap:7px;row-gap:3px;font-size:11px}.mo-lgd .lgr i{height:6px}.mo-lgd .lmm{font-size:10.5px;height:12px;line-height:12px}.mo-lgd:not(.mo-ouv) .lgr>div{display:none}
 }
@@ -2022,6 +2026,13 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 .mo-ens .mo-pt{position:absolute}
 .mo-ens-pan{display:flex;flex-direction:column;background:#0B1824}
 .mo-ens-ph{padding:14px 18px 8px;color:#fff;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}.mo-ens-ph strong{font-size:18px;font-weight:600;letter-spacing:-.01em}.mo-ens-ph>span{font-size:13.5px;color:#C6D5DD}
+/* panache : le nom du lieu, avec un chevron comme l'en-tête de l'accueil, ouvre la recherche de lieu du site (EMB.rechercheLieu) */
+.mo-ens-lieu{position:relative;display:inline-flex;align-items:baseline;gap:6px;min-width:0;max-width:100%}
+.mo-ens-ville{display:inline-flex;align-items:center;gap:5px;min-width:0;margin:-3px -6px;padding:3px 6px;border:0;border-radius:7px;background:none;color:#fff;font-size:18px;font-weight:600;letter-spacing:-.01em;line-height:1.25;text-align:left;cursor:pointer}
+.mo-ens-ville:hover,.mo-ens-ville[aria-expanded=true]{background:rgba(255,255,255,.12)}.mo-ens-ville:focus-visible{outline:2px solid #8FB8FF;outline-offset:1px}
+.mo-ens-ville svg{flex:none;margin-top:2px;opacity:.9}
+.mo-ens-pop{position:absolute;left:-8px;top:calc(100% + 8px);z-index:20;width:min(360px,calc(100vw - 24px));padding:8px;border-radius:14px;background:#fff;color:var(--k);box-shadow:0 16px 44px rgba(0,0,0,.5);user-select:text;cursor:auto}
+.mo-ens-pop .accf .res{position:static;width:auto;max-width:none;margin-top:6px;border:0;border-radius:10px;box-shadow:none}
 .mo-ens-cle{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.mo-ens-cle b{display:inline-block;width:18px;height:0;margin-left:8px;border-top:1.4px solid #7FB0E0;opacity:.8}.mo-ens-cle b:first-child{margin-left:0}.mo-ens-cle b.c{border-top-color:#fff}.mo-ens-cle b.a{border-top:3px solid #FFD66B;opacity:1}
 .mo-ens-pc{position:relative;flex:1;min-height:0;padding:0 4px 4px}.mo-ens-pc svg{display:block;cursor:crosshair}
 .mo-ens-tt{font:600 13px Geist,system-ui,sans-serif;fill:#fff}.mo-ens-ax{font:11.5px Geist,system-ui,sans-serif;fill:#AFC0CB;font-variant-numeric:tabular-nums}
@@ -2057,7 +2068,9 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
   .mo .mo-maps{height:calc(100dvh - var(--hh) - 58px - 104px)!important}
   .mo:has(> .mo-pan > .mo-zone:not([style*="none"])) .mo-maps{height:calc(100dvh - var(--hh) - 58px - 144px)!important}
   /* comparer : un bouton sur la carte ; ses choix s'ouvrent en une rangée au-dessus de la carte */
-  .mo-cmpb{display:inline-flex;align-items:center;gap:6px;right:10px;top:104px;left:auto;height:38px;padding:0 12px;border:0;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  /* mobile : pas de boutons − / + (on zoome aux doigts) ; « Comparer » prend leur place, en haut à droite, à la hauteur de la vignette de date */
+  .mo-map .tools{display:none}.mo-map .clk{max-width:calc(100% - 124px);padding:5px 9px}.mo-map .clk strong{font-size:15px}.mo-map .clk>span{font-size:12.5px}
+  .mo-cmpb{display:inline-flex;align-items:center;gap:6px;right:max(10px,env(safe-area-inset-right));top:10px;left:auto;height:36px;padding:0 10px;gap:5px;border:0;color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
   .mo-cmpb[aria-expanded=true],.mo-duo.cmp .mo-cmpb{background:#fff;color:#0C1522}
   .mo-cmp{order:3;display:none!important;padding:8px 16px 0;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none}.mo-cmp::-webkit-scrollbar{display:none}
   .mo.mo-cmp-open .mo-cmp,.mo:has(.mo-duo.cmp) .mo-cmp{display:flex!important}.mo-cmp .mo-lab,.mo-cmp .mo-cnote{display:none!important}.mo-cmp .mo-seg+.mo-seg{margin:0}.mo-cmp .mo-seg{flex:none;flex-wrap:nowrap}

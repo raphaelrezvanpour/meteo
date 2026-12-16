@@ -214,7 +214,7 @@ POIDS_FIXES = dict(h_t=dict(aro=.65, arp=.1, icon=.25), h_t2=dict(aro=.5, arp=.1
 # 1) la médiane des 31 scénarios GEFS (maxi, mini et pluie du jour) entre dans notre prévision des jours, selon l'échéance (J+k : jour UTC = date du run
 #    du mélange + k jours, comme dans l'étude) : 0 jusqu'à J+4, 20 % à J+5, 40 % à J+6 et J+7, 50 % dès J+8. Médiane et non moyenne : la moyenne
 #    étale la pluie (pluie oui / non moins juste), la médiane non. Données : ens.py (partie « ens », déjà téléchargée pour la fiabilité).
-GLISSE_ENS = dict(tx=((5., 6.), (0., .5)), tn=((4., 5.), (0., .2)), rr=((4., 5., 6., 7.), (0., .6, .6, .7)))   # poids par grandeur (étude --nouveau du 16/12, validés jour par jour) : maxi 50 % dès J+6, mini 20 % dès J+5, pluie 60 % à J+5-J+6 puis 70 % dès J+7
+GLISSE_ENS = dict(tx=((5., 6., 7., 9.), (0., .3, .3, .5)), tn=((4., 5.), (0., .2)), rr=((4., 5., 6., 7.), (0., .6, .6, .7)))   # poids par grandeur (étude --nouveau du 16/12, validés jour par jour) : maxi 30 % à J+6-J+7, 40 % à J+8, 50 % dès J+9 (baissé le 16/12 au soir : après correction des biais, 50 % dégradait un peu le maxi à J+6-J+7), mini 20 % dès J+5, pluie 60 % à J+5-J+6 puis 70 % dès J+7
 # 2) ICON-EU pèse plus sur la température de l'après-midi, donc sur le maxi (seul, il fait mieux que le mélange : 1,01 °C contre 1,16 à J+1 sur 30 jours) :
 #    sa part passe à ICON_MAXI aux pas de 12 et 15 h UTC (moitié du changement à 9 et 18 h, rien la nuit : le mini ne bouge pas), les autres modèles
 #    réduits d'autant ; jusqu'à 120 h, là où ICON-EU existe. La valeur sort de l'étude (tableau « Meilleur poids ICON-EU », validé jour par jour).

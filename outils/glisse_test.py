@@ -111,8 +111,8 @@ verif(all(abs(P0[m] - PJ[m]) < 1e-12 for m in PJ), 'la nuit (3 h UTC) : poids in
 verif(abs(P1['icon'] - max(PJ['icon'], MO.ICON_MAXI)) < 1e-12 and abs(sum(P1.values()) - 1) < 1e-12, f"12 h UTC : ICON-EU {P1['icon']:.2f}, somme {sum(P1.values()):.3f}")
 verif(abs(P1['ifs'] / P1['gfs'] - PJ['ifs'] / PJ['gfs']) < 1e-9, 'les autres modèles gardent leurs proportions')
 verif(abs(Ph['icon'] - (PJ['icon'] + MO.ICON_MAXI) / 2) < 1e-12, 'à mi-chemin (9 h ou 18 h UTC) : moitié du changement')
-verif(MO.poids_ens3(4) == (0., 0., 0.) and MO.poids_ens3(5) == (0., .2, .6) and MO.poids_ens3(6) == (.5, .2, .6) and MO.poids_ens3(9) == (.5, .2, .7),
-      'poids de la médiane (maxi, mini, pluie) : J+4 0/0/0, J+5 0/0,2/0,6, J+6 0,5/0,2/0,6, J+9 0,5/0,2/0,7')
+verif(MO.poids_ens3(4) == (0., 0., 0.) and MO.poids_ens3(5) == (0., .2, .6) and MO.poids_ens3(6) == (.3, .2, .6) and abs(MO.poids_ens3(8)[0] - .4) < 1e-12 and MO.poids_ens3(9) == (.5, .2, .7),
+      'poids de la médiane (maxi, mini, pluie) : J+4 0/0/0, J+5 0/0,2/0,6, J+6 0,3/0,2/0,6, J+8 0,4, J+9 0,5/0,2/0,7')
 
 # ---------- 3. ens.fiabilite avec un faux GEFS
 import ens
