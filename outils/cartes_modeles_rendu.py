@@ -112,11 +112,14 @@ def fin(carte, h, Z):
 # de l'écran par palier net : les limites restent nettes à tout zoom. Rien en mer (comme les images).
 # Orages (CAPE, J/kg) : mêmes classes franches, sur terre comme en mer. Courant-jet : vitesse sur la grille des isolignes (iso_vj, 0,2°), paliers de 20 km/h dans la page.
 CLS = {'neigesol': [1, 2, 5, 10, 20, 30, 50, 75, 100, 150, 200], 'neigefr': [1, 2, 5, 10, 15, 20, 30, 40, 50, 75, 100],
-       'orages': [100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000]}
+       'orages': [250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000]}
 TERF = cv2.resize(TERRE, (WF, HF), interpolation=cv2.INTER_AREA)
 def fincl(carte, h, Z, terre=True):
     la, lo = axes(Z); R, C = np.meshgrid((LATF - la[0]) / (la[1] - la[0]), (LONF - lo[0]) / (lo[1] - lo[0]), indexing='ij'); B = CLS[carte]; FIN[carte] = (20, 0)
-    v = gaussian_filter(map_coordinates(np.nan_to_num(Z.astype('f4')), [R, C], order=1, mode='nearest'), .5)
+    # maille grossière (IFS, GFS : 0,25° ≈ 7 points de cette grille) : interpolation cubique et lissage à l'échelle de la maille, sinon les limites
+    # de classe suivent les carreaux du modèle (escaliers) ; maille fine (AROME, ARPEGE, ICON) : bilinéaire, presque sans lissage
+    k = res(Z) / ((LO1 - LO0) / WF); v = map_coordinates(np.nan_to_num(Z.astype('f4')), [R, C], order=3 if k > 3 else 1, mode='nearest')
+    v = np.clip(gaussian_filter(v, max(.5, .3 * k)), 0, None)
     t = np.interp(v, [0] + B + [2 * B[-1]], np.arange(len(B) + 2)) * ((TERF > .45) if terre else 1)
     Image.fromarray(np.clip(np.floor(t * 20), 0, 255).astype('u1'), 'L').save(f'{OUT}/fin_{carte}_h{h:02d}.webp', lossless=True, quality=80, method=4)
 PAS_I = .75 if EU else .2; LI, OI = np.arange(LA1, LA0 - 1e-6, -PAS_I), np.arange(LO0, LO1 + 1e-6, PAS_I)
