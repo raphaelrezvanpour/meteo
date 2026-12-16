@@ -15,6 +15,9 @@ B = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com'
 LO0, LO1, LA0, LA1 = -16.0, 22.0, 34.0, 60.0   # découpe commune de l'interface des extracteurs
 PAS = .25; LAT = np.round(np.arange(LA1, LA0 - 1e-6, -PAS), 4); LON = np.round(np.arange(LO0, LO1 + 1e-6, PAS), 4)
 GRILLE = dict(ni=len(LON), nj=len(LAT), la0=float(LAT[0]), lo0=float(LON[0]), dla=PAS, dlo=PAS, jpos=0)
+# vue Europe-Atlantique (60 W - 40 E, 25 - 72 N) : pression, 500 hPa et courant-jet (300 hPa), lus dans le fichier à 0,5°, gardés à 0,5°
+LAT_EU = np.round(np.arange(72, 25 - 1e-6, -.5), 4); LON_EU = np.round(np.arange(-60, 40 + 1e-6, .5), 4)
+GRILLE_EU = dict(ni=len(LON_EU), nj=len(LAT_EU), la0=72., lo0=-60., dla=.5, dlo=.5, jpos=0)
 NIV = [1000, 950, 925, 900, 850, 800, 700, 600, 500, 400]   # du bas vers le haut ; 400 hPa pour un 0 °C très haut l'été
 MESURES = {'telechargements': 0, 'octets': 0}
 INFO = {'mod': 'gfs', 'nom': 'GFS 0,25°', 'res': 0.25, 'source': 'NOAA (NCEP), miroir AWS', 'licence': 'domaine public'}
@@ -37,7 +40,7 @@ def trouve_run(fin=120):
         log('GFS run', r, 'incomplet')
     return None
 
-def decoupe(v, la0, lo0, dla, dlo, nj, ni):
+def decoupe(v, la0, lo0, dla, dlo, nj, ni, LAT=LAT, LON=LON):
     """Grille mondiale régulière (latitude 90 → -90, longitude 0 → 360) → fenêtre LAT x LON (bilinéaire : 0,5° sur 0,25°)."""
     v = v.reshape(nj, ni).astype('f4'); fi = (la0 - LAT) / dla; fj = ((LON - lo0) % 360) / dlo
     i0 = np.clip(np.floor(fi).astype(int), 0, nj - 2); j0 = np.floor(fj).astype(int) % ni; j1 = (j0 + 1) % ni; a = (fi - i0)[:, None]; b = (fj - np.floor(fj))[None, :]
@@ -61,7 +64,9 @@ def morceaux(u, voulu):
                 MESURES['telechargements'] += 1; MESURES['octets'] += len(q.content)
                 g = ec.codes_new_from_message(q.content); k = lambda n: ec.codes_get(g, n)
                 G = (k('latitudeOfFirstGridPointInDegrees'), k('longitudeOfFirstGridPointInDegrees'), k('jDirectionIncrementInDegrees'), k('iDirectionIncrementInDegrees'), k('Nj'), k('Ni'))
-                v = ec.codes_get_values(g); ec.codes_release(g); return nom, (decoupe(v, *G), L[i])
+                v = ec.codes_get_values(g); ec.codes_release(g)
+                if nom.startswith('eu_'): return nom, (decoupe(v, *G, LAT=LAT_EU, LON=LON_EU), L[i])   # vue Europe-Atlantique
+                return nom, (decoupe(v, *G), L[i])
             with ThreadPoolExecutor(8) as ex: return {n: x for n, x in ex.map(un, voulu.items()) if x is not None}
         except Exception as e: err = e; log('  nouvel essai', u[-40:], repr(e)[:120]); time.sleep(5 * (essai + 1))
     raise RuntimeError(f'{u} {err!r}'[:200])
@@ -71,7 +76,9 @@ SURF = {'pmer': has(':PRMSL:mean sea level:'), 't2': has(':TMP:2 m above ground:
         'raf': has(':GUST:surface:'), 'cl': has(':LCDC:low cloud layer:'), 'cm': has(':MCDC:middle cloud layer:'), 'ch': has(':HCDC:high cloud layer:'),
         'cape': has(':CAPE:surface:'), 'csnow': has(':CSNOW:surface:', 'hour ave'), 'cicep': has(':CICEP:surface:', 'hour ave'),
         'csnow_i': has(':CSNOW:surface:', 'hour fcst'), 'cicep_i': has(':CICEP:surface:', 'hour fcst')}   # types catégoriels : moyenne de l'intervalle, à défaut instantanés
-NIVS = {**{f't{n}': has(f':TMP:{n} mb:') for n in NIV}, **{f'r{n}': has(f':RH:{n} mb:') for n in NIV}, **{f'z{n}': has(f':HGT:{n} mb:') for n in NIV}}
+NIVS = {**{f't{n}': has(f':TMP:{n} mb:') for n in NIV}, **{f'r{n}': has(f':RH:{n} mb:') for n in NIV}, **{f'z{n}': has(f':HGT:{n} mb:') for n in NIV},
+        'u300': has(':UGRD:300 mb:'), 'v300': has(':VGRD:300 mb:'), 'z300': has(':HGT:300 mb:'),   # courant-jet
+        'eu_pmer': has(':PRMSL:mean sea level:'), 'eu_z500': has(':HGT:500 mb:'), 'eu_u300': has(':UGRD:300 mb:'), 'eu_v300': has(':VGRD:300 mb:'), 'eu_z300': has(':HGT:300 mb:')}
 CUMUL = {}   # cumul de pluie depuis le début du run, par échéance (mm)
 
 def apcp(u):
@@ -102,6 +109,10 @@ def champs(run, echs):
             if all(f'r{n}' in N for n in ps): nv['r'] = np.stack([N[f'r{n}'] for n in ps]).astype('f4')
             F['niv'] = nv
         else: log('GFS niveaux incomplets', ech)
+        if all(k in N for k in ('u300', 'v300', 'z300')): F.update(u300=N['u300'].astype('f4'), v300=N['v300'].astype('f4'), z300=(N['z300'] * 9.80665).astype('f4'))
+        if all('eu_' + k in N for k in ('pmer', 'z500', 'u300', 'v300', 'z300')):   # vue Europe-Atlantique : sa propre grille, mêmes unités que la vue France
+            F['europe'] = dict(_grille=dict(GRILLE_EU), pmer=N['eu_pmer'].astype('f4'), z500=N['eu_z500'].astype('f4'), u300=N['eu_u300'].astype('f4'),
+                               v300=N['eu_v300'].astype('f4'), z300=(N['eu_z300'] * 9.80665).astype('f4'))
         # pluie : cumul depuis le début du run, à partir des paquets de GFS
         if ech == 0 or prec is None:
             tp = np.zeros((len(LAT), len(LON)), 'f4'); CUMUL[ech] = tp; sn_c = np.zeros_like(tp); gr_c = np.zeros_like(tp)

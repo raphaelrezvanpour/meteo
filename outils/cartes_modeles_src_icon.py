@@ -96,6 +96,7 @@ def champs(run, echs):
             t0 = time.time()
             taches = {n: _url(p, run, h) for n, p in SIMPLES.items()}
             taches.update({(k, n): _url(p, run, h, n) for k, p in NIVX.items() for n in NIV})
+            taches.update({('jet', k): _url(p, run, h, 300) for k, p in (('u', 'U'), ('v', 'V'), ('z', 'FI'))})   # courant-jet (300 hPa)
             if prec is not None: taches.update({('raf', x): _url('VMAX_10M', run, x) for x in _heures_raf(prec, h)})
             elif h > 0: taches[('raf', h)] = _url('VMAX_10M', run, h)
             cles = list(taches); V = dict(zip(cles, ex.map(lambda k: _reg(_brut(taches[k])), cles)))
@@ -119,6 +120,7 @@ def champs(run, echs):
                 if all(V.get(('r', n)) is not None for n in NIV): niv['r'] = np.stack([V['r', n] for n in NIV]).astype('f4')
                 F['niv'] = niv
             else: log(f'+{h} h : niveaux de pression incomplets')
+            if all(V.get(('jet', k)) is not None for k in 'uvz'): F.update({k + '300': V['jet', k].astype('f4') for k in 'uvz'})   # FI : m²/s²
             log(f'+{h} h : {len([k for k in V if V[k] is not None])}/{len(V)} champs en {time.time() - t0:.0f} s')
             prec = h
             yield h, F

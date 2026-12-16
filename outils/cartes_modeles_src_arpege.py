@@ -67,6 +67,7 @@ def lire(f, heures):
                 if (sn, tl) not in _VU: _VU.add((sn, tl)); log('inventaire', os.path.basename(f)[:30], sn, tl, k('level'), 'pas', k('stepRange'))
                 if h not in heures: continue
                 if tl == 'isobaricInhPa' and sn in ('t', 'z', 'r', 'gh') and int(k('level')) in NIV: cle = ('z' if sn == 'gh' else sn, int(k('level')), h); fac = 9.80665 if sn == 'gh' else 1
+                elif tl == 'isobaricInhPa' and sn in ('u', 'v', 'z', 'gh') and int(k('level')) == 300: cle = ('j' + ('z' if sn == 'gh' else sn), h); fac = 9.80665 if sn == 'gh' else 1   # courant-jet
                 elif (sn, tl) in SURF: cle = (SURF[sn, tl], h); fac = 1
                 else: continue
                 ni, nj = k('Ni'), k('Nj'); lo0 = k('longitudeOfFirstGridPointInDegrees'); lo0 -= 360 * (lo0 > 180); la0 = k('latitudeOfFirstGridPointInDegrees')
@@ -110,6 +111,7 @@ def champs(run, echs):
             for n in CUMULS:
                 if vu.get(n) or (h == 0 and n == 'tp'): F[n] = cum[n] if isinstance(cum[n], np.ndarray) else np.zeros((_G['g']['nj'], _G['g']['ni']), 'f4')
             if rafmax is not None and h > 0: F['raf'] = rafmax
+            if all(('j' + c, h) in D for c in 'uvz'): F.update({c + '300': D[('j' + c, h)][0] for c in 'uvz'})   # z : m²/s²
             rafmax = None
             P = [p for p in NIV if all((c, p, h) in D for c in 'tz')]
             if len(P) >= 3:
