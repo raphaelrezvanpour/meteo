@@ -2089,6 +2089,16 @@ body.cielm:has(.tp-bd) .top{top:56px}body.pn-on.cielm:has(.tp-bd) .top{top:calc(
 .emb-nm{width:auto!important;padding:0 12px 0 10px!important;gap:6px!important;font:600 13px Geist,system-ui,sans-serif!important;white-space:nowrap}.emb-nm svg{flex:none}
 .emb-nm[aria-checked=true]{background:#fff!important;color:#13224A!important;border-color:#fff!important}.emb-nm[aria-checked=true]:hover{background:#EEF2F8!important}
 .emb-nm-x{color:#FFD45A!important;border-color:rgba(255,212,90,.6)!important}
+/* Banquise : bouton « Bord habituel » des outils de la carte (même gabarit que « Afficher les noms ») ; petit trait jaune comme sur la carte.
+   Affiché (aria-pressed=true) : fond blanc, bord jaune, trait plein. Masqué : fond sombre, texte grisé, trait estompé. */
+.emb-bd{padding:0 13px 0 11px!important;gap:7px!important;font:600 13px Geist,system-ui,sans-serif!important;white-space:nowrap}
+.emb-bd i{display:block;flex:none;width:16px;height:3px;border-radius:2px;background:#F5B841;box-shadow:0 0 0 1.5px rgba(10,26,53,.55)}
+.emb-bd[aria-pressed=true]{background:#fff!important;color:#13224A!important;border:1.5px solid #F5B841!important}.emb-bd[aria-pressed=true]:hover{background:#FFF8E8!important}
+.emb-bd[aria-pressed=true] i{width:18px;height:4px;box-shadow:0 0 0 1px rgba(10,26,53,.3)}
+.emb-bd[aria-pressed=false]{color:#C8D2E2!important}.emb-bd[aria-pressed=false] i{opacity:.4;box-shadow:none}
+/* téléphone : « Afficher les noms » et « Bord habituel » restent sur la ligne du bas, à droite ; l'aide « Pincez pour zoomer » ou « Vue d'ensemble »,
+   qui n'y tient plus à 390 px, passe sur une ligne au-dessus (wrap-reverse) au lieu d'écraser les boutons. La rangée laisse passer les gestes sur la carte. */
+.bq3-m .bq3-ou{left:12px;flex-wrap:wrap-reverse;justify-content:flex-end;row-gap:6px;pointer-events:none}.bq3-m .bq3-ou>*{pointer-events:auto}.bq3-m .bq3-ou>.bq3-ai{pointer-events:none}
 /* Carte principale sur téléphone : aide « Pincez pour zoomer » (comme sur les pages de suivi), jusqu'au premier pincement */
 .zai{display:none}
 @media(max-width:900px){.full .zai{display:block;position:absolute;right:12px;top:52px;z-index:3;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}}
