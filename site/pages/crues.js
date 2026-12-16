@@ -75,8 +75,13 @@
   const TENC = { monte: '#2563C9', baisse: '#2E8B57', stable: '#5B6680' }, TENA = { monte: '↑', baisse: '↓', stable: '→' };
   const dkm = (la1, lo1, la2, lo2) => { const k = Math.cos((la1 + la2) / 2 * Math.PI / 180); return Math.hypot((lo2 - lo1) * k * 111.2, (la2 - la1) * 111.2); };
   // « L'Isère à Grenoble [Bastille] » → « L’Isère à Grenoble » ; station suisse : « le Rhône à Genève »
-  const nomSt = s => { if (s.p === 'CH') { const r = s.r || ''; return r ? `${/^(lac|le |la |l')/i.test(r) ? '' : /^[aeiouyéèh]/i.test(r) ? 'L’' : /e$/.test(r) && !/^(Rhône|Rhin|Doubs|Tessin)$/.test(r) ? 'La ' : 'Le '}${r} à ${s.l || s.n}` : s.n; }
+  const nomBase = s => { if (s.p === 'CH') { const r = s.r || ''; return r ? `${/^(lac|le |la |l')/i.test(r) ? '' : /^[aeiouyéèh]/i.test(r) ? 'L’' : /e$/.test(r) && !/^(Rhône|Rhin|Doubs|Tessin)$/.test(r) ? 'La ' : 'Le '}${r} à ${s.l || s.n}` : s.n; }
     return String(s.n || '').replace(/^\[([^\]]+)\]/, '$1').replace(/\s*-\s+.*$/, '').replace(/\s*\[[^\]]*\]?\s*$/g, '').replace(/(.)\s*\[.*$/, '$1').replace(/'/g, '’').trim() || s.c; };
+  // deux capteurs au même endroit (« … [Le Port] - DREAL » et « … [Le Port] - EDF ») auraient le même nom affiché : on garde alors ce qui les distingue, entre parenthèses
+  // (le gestionnaire après le tiret, sinon le lieu entre crochets)
+  const DUPN = new Map(), compteNoms = L => { DUPN.clear(); L.forEach(x => { const b = nomBase(x); DUPN.set(b, (DUPN.get(b) || 0) + 1); }); };
+  const nomSt = s => { const b = nomBase(s); if (s.p === 'CH' || (DUPN.get(b) || 0) < 2) return b; const n = String(s.n || ''), cr = (/\[([^\]]+)\]\s*(?:-|$)/.exec(n) || [])[1], su = (/\s-\s+(.+)$/.exec(n) || [])[1], q = (su || cr || '').replace(/'/g, '’');
+    return q ? `${b} (${q})` : b; };
   const sousSt = s => s.p === 'CH' ? s.n : (/\[([^\]]+)\]/.exec(s.n || '') || [])[1] || '';
   const coursEau = s => (s.r || '').replace(/^(la |le |l['’])/i, '') || nomSt(s).split(' à ')[0].replace(/^(La |Le |L’)/, '');
   const hm = iso => { if (!iso) return ''; const p = paris(Date.parse(iso)); return `${p.h}${NB}h${NB}${String(new Date(Date.parse(iso)).getUTCMinutes()).padStart(2, '0')}`; };
@@ -133,7 +138,7 @@
 .cr3-d .cr3-lay{position:static;display:flex;gap:6px;flex-wrap:wrap}
 /* téléphone : titre et réponse compacts posés sur la carte, ruban plus bas, légende sous la fiche */
 .cr3-m .cr3-top{left:14px;right:14px;top:10px;gap:3px}.cr3-m .cr3-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.cr3-m .cr3-ti h1{font-size:22px;line-height:1.15}.cr3-m .cr3-ti p{margin:0;font-size:12.5px;white-space:nowrap}.cr3-m .cr3-gr{height:120px}
-.cr3-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cr3-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.cr3-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.cr3-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
 .cr3-m .cr3-sw button{height:36px;padding:0 12px;font-size:13.5px}.cr3-m .cr3-sw em{font-size:12px}
 .cr3-lgm{margin:0;padding:0 16px 16px;font-size:11.5px;color:#5B6680;line-height:1.4}
 .cr3-mk>span{z-index:1}
@@ -394,7 +399,7 @@
         if (!t.length) { setZ({ panne: true, s: [] }); return; }
         const vu = new Set(), s = [], trs = [], fond = { dep: [], pays: [], riv: [], lacs: [] };
         t.forEach(x => { (x.s || []).forEach(y => { if (!vu.has(y.c)) { vu.add(y.c); s.push(y); } }); trs.push(...(x.tr || [])); Object.keys(fond).forEach(k => fond[k].push(...((x.fond || {})[k] || []))); });
-        setZ({ s, tr: trs, fond, h0: t[0].h0, nh: t[0].nh || 50, maj: t[0].maj }); }); }, [J, V && V.id]);
+        compteNoms(s); setZ({ s, tr: trs, fond, h0: t[0].h0, nh: t[0].nh || 50, maj: t[0].maj }); }); }, [J, V && V.id]);
     if (err) return html`<main class="stp"><div class="st-in"><div class="cr3-vide" style="margin-top:20px"><b>Crues et rivières : données indisponibles</b>Les données des rivières ne se chargent pas pour l’instant (source ou réseau en panne). Reviens dans un moment. En cas de crue, suivez vigicrues.gouv.fr et les consignes des autorités.</div></div></main>`;
     if (!J) return html`<main class="stp"><p class="oc-err">Chargement des rivières…</p></main>`;
     const VG = J.vigilance || {}, R = (J.rivieres || []).filter(r => r && r.riviere), N = J.nappes || {}, RS = J.restrictions || {}, ET = J.etat || {};
@@ -456,7 +461,7 @@
         res.set(l, o); }
       return res; };
     const posE = c => ({ d: 'left:15px;top:50%;transform:translateY(-50%)', g: 'left:auto;right:15px;top:50%;transform:translateY(-50%)', b: 'left:50%;top:15px;transform:translateX(-50%)', h: 'left:50%;bottom:15px;transform:translateX(-50%)' })[c];
-    const btRep = html`<button type="button" class="cr3-ens cr3-rep" role="switch" aria-checked=${rep} title=${rep ? 'Masquer les repères' : zone ? 'Afficher le nom de toutes les stations' : 'Afficher les grandes stations et les rivières qui montent'} onClick=${() => setRep(!rep)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>${zone ? 'Noms' : 'Stations'}</button>`;
+    const btRep = E.BtNoms({ on: rep, tog: () => setRep(!rep), cls: 'cr3-ens', detail: zone ? 'le nom de toutes les stations' : 'les grandes stations et les rivières qui montent' });
     const pin = html`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/></svg>`;
     const bsc = !mob && V && html`<div class="cr3-bs" role="group" aria-label="Choisir la zone de la carte"><button type="button" aria-pressed=${!!zone} title=${`Les rivières autour de ${V.n}`} onClick=${() => setVue('zone')}>${pin}<span>${V.n}</span></button><button type="button" aria-pressed=${!zone} title="Toute la France" onClick=${() => setVue('france')}>France</button></div>`;
     let carte;

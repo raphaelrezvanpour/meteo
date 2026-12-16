@@ -1079,7 +1079,7 @@ main.stp{background:#F6F5F2;color:#13224A;padding-bottom:30px}
 }
 
 /* accueil mobile : prévisions d'abord, carte en vignette, haut revu */
-.vm-vignette{position:relative;margin-top:14px;border-radius:16px;overflow:hidden;height:220px}
+.vm-vignette{position:relative;isolation:isolate;z-index:0;margin-top:14px;border-radius:16px;overflow:hidden;height:220px}
 .vm-vign{margin:0!important;height:300px!important;pointer-events:none}.vm-vign .ctl,.vm-vign .bar,.vm-vign .tl,.vm-vign button{display:none!important}
 .vm-vlien{position:absolute;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:12px 14px;background:linear-gradient(transparent 55%,rgba(10,20,40,.65));color:#fff;text-decoration:none;font:600 15px Inter,sans-serif}
 .vm-vlien b{background:#fff;color:#13224A;border-radius:999px;padding:7px 13px;font-size:13.5px;white-space:nowrap}
@@ -1294,7 +1294,7 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
 .mo-map>svg,.mo-map>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.mo-map .pn{z-index:2}.mo-map .tools{z-index:3}
 .mo-t{font-family:Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums;paint-order:stroke;stroke-linejoin:round}
 .mo-lgb{right:16px;top:68px;height:34px;padding:0 13px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:600;color:#fff;cursor:pointer;z-index:3!important}
-.mo-lgd{display:block;width:300px;bottom:62px!important}.mo-lgd.mo-acc{width:auto;min-width:300px}.mo-lgd.mo-acc .lgr i{width:240px}.mo-lgd[hidden]{display:none!important}.mo-lgd .mo-gr{width:100%}
+.mo-lgd{display:block;width:300px;bottom:62px!important}.mo-lgd.mo-cls{width:360px}.mo-lgd.mo-acc{width:auto;min-width:300px}.mo-lgd.mo-acc .lgr i{width:240px}.mo-lgd[hidden]{display:none!important}.mo-lgd .mo-gr{width:100%}
 .mo-gr{display:block;width:250px;max-width:100%;height:9px;border-radius:2px}
 .mo-tk{position:relative;height:34px;margin-top:4px;font-size:12px;color:#C6D5DD}.mo-tk span{position:absolute;top:0;white-space:nowrap}.mo-tk .mo-u{right:0;left:auto!important;top:17px;transform:none!important}
 .mo-lgd .mo-ln{justify-content:flex-start}.mo-ln{display:flex;gap:6px 14px;margin-top:4px;font-size:12px;color:#C6D5DD;flex-wrap:wrap}.mo-ln span{display:flex;align-items:center;gap:6px}
@@ -1333,6 +1333,16 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
   .mo-src{order:6;padding:10px 16px 20px}
   .mo-map .clk{left:10px;top:10px;padding:7px 11px}.mo-map .clk strong{font-size:17px}.mo-map .tools{right:10px;top:10px}.mo-lgb{right:10px;top:60px}
   .mo-lgd{left:10px!important;right:10px;width:auto;bottom:58px!important}
+  /* maquette « cartes nettes » : légende mobile en barre fine (barre + chiffres), toujours visible ; détail au toucher, sans manger la carte */
+  .mo-map .mo-lgb{display:none!important}
+  .mo-lgd.mo-cls{width:auto}
+  .mo-lgd{padding:5px 30px 3px 9px!important;border-radius:9px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .mo-lgd::after{content:"";position:absolute;right:11px;top:50%;width:7px;height:7px;margin-top:-6px;border:solid #C6D5DD;border-width:0 1.6px 1.6px 0;transform:rotate(-135deg)}
+  .mo-lgd.mo-ouv::after{transform:rotate(45deg);margin-top:-8px;top:auto;bottom:9px}
+  .mo-lgd .mo-gr{height:7px}.mo-lgd .mo-gb{gap:6px}.mo-lgd .mo-gb .mo-tk{height:13px;margin-top:2px;font-size:10.5px}.mo-lgd .mo-gb .mo-tk span,.mo-lgd .mo-gb .mo-u{line-height:13px;font-size:10.5px}
+  .mo-lgd:not(.mo-ouv) .mo-ln,.mo-lgd:not(.mo-ouv) .mo-nt,.mo-lgd:not(.mo-ouv) .mo-ty,.mo-lgd:not(.mo-ouv) .mo-dp,.mo-lgd:not(.mo-ouv) .vgl{display:none!important}
+  .mo-lgd.mo-ouv{max-height:38%;overflow:auto;padding-bottom:7px!important}.mo-lgd.mo-ouv .mo-nt{max-width:none;font-size:11.5px;margin-top:5px}.mo-lgd.mo-ouv .mo-ln{font-size:11.5px;gap:4px 12px}
+  .mo-lgd.mo-acc .lgr i{width:auto}.mo-lgd .lgr{column-gap:7px;row-gap:3px;font-size:11px}.mo-lgd .lgr i{height:6px}.mo-lgd .lmm{font-size:10.5px;height:12px;line-height:12px}.mo-lgd:not(.mo-ouv) .lgr>div{display:none}
 }
 .tools button.agr{padding:0 12px}
 
@@ -1504,6 +1514,13 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7f{display:inline-flex;gap:3px;align-items:center;font-size:10.5px;font-weight:500;color:#5D6578}.t7f i{width:6px;height:6px;border-radius:50%}
 .t7p6{font-size:10.5px;font-weight:600;color:#8A6A2E;background:#F6EBD3;border-radius:4px;padding:0 5px}
 .t7leg{margin:8px 0 0;font-size:11px;line-height:1.4;color:#5D6578}
+/* légende du tableau repliée : « Comment lire ce tableau ? » puis une courte liste */
+.t7lg{margin-top:10px;font-size:12px;line-height:1.45}.t7lg summary{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 4px;font-size:13px;font-weight:700;color:#2B4A8C;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}.t7lg summary::-webkit-details-marker{display:none}
+.t7lg summary::before{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}.t7lg[open] summary::before{transform:rotate(45deg)}.t7lg summary:focus-visible{outline:2px solid #3A86E4;outline-offset:2px;border-radius:6px}
+.t7lg ul{margin:4px 0 0;padding:0 0 0 2px;list-style:none;display:grid;gap:5px}.t7lg li{padding-left:2px}.t7lg b{color:#3A4458}
+.t7lsw{display:inline-block;width:10px;height:10px;margin:0 3px -1px 0;border-radius:3px;border:1px solid rgba(19,34,74,.12)}
+.albt{margin-left:6px;padding:1px 6px;border-radius:999px;background:#EEF1F6;color:#5D6578;font-size:10.5px;font-weight:700;letter-spacing:.01em}
+@media (prefers-reduced-motion:reduce){.t7lg summary::before{transition:none}}
 /* en-tête d'un jour : date, phrase, mini / maxi et cumul */
 .t7jh{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:2px 10px;padding:9px 10px;background:#F3F0EA;color:#13224A;text-decoration:none}
 .t7jd{display:flex;align-items:baseline;gap:8px;white-space:nowrap;min-width:0;overflow:hidden}.t7jd b{font-size:14px;font-weight:800}.t7jx{grid-column:1;grid-row:2;font-size:12px;color:#3E4B5A;line-height:1.3}
@@ -2016,3 +2033,18 @@ html:has(.cx-ch){--hh:116px}body:has(.cx-ch) .full{height:calc(100dvh - 116px - 
 /* bandeau tempête sur mobile : hauteur fixe, et l'en-tête posé sur l'image de l'accueil descend d'autant (sinon le bandeau le recouvre) */
 @media(max-width:900px){.tp-bd{box-sizing:border-box;height:56px;overflow:hidden}
 body.cielm:has(.tp-bd) .top{top:56px}body.pn-on.cielm:has(.tp-bd) .top{top:calc(var(--pnh) + 56px)}}
+/* bouton commun « Afficher / Masquer les noms » des cartes (BtNoms, app.js) : le texte dit l'action, blanc quand les noms sont affichés, jaune s'ils sont masqués alors qu'ils sont affichés d'habitude */
+.emb-nm{width:auto!important;padding:0 12px 0 10px!important;gap:6px!important;font:600 13px Geist,system-ui,sans-serif!important;white-space:nowrap}.emb-nm svg{flex:none}
+.emb-nm[aria-checked=true]{background:#fff!important;color:#13224A!important;border-color:#fff!important}.emb-nm[aria-checked=true]:hover{background:#EEF2F8!important}
+.emb-nm-x{color:#FFD45A!important;border-color:rgba(255,212,90,.6)!important}
+/* Carte principale sur téléphone : aide « Pincez pour zoomer » (comme sur les pages de suivi), jusqu'au premier pincement */
+.zai{display:none}
+@media(max-width:900px){.full .zai{display:block;position:absolute;right:12px;top:52px;z-index:3;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}}
+/* page ville sur mobile : cartes Soleil, Lune, Air avec l'essentiel d'un coup d'œil (lever · coucher, phase, indice coloré, pollen du moment) */
+.vm-trio-m .vm-k strong.nw{display:flex;align-items:baseline;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.vm-trio-m .vm-slc::before{content:'';display:inline-block;width:3px;height:3px;border-radius:50%;background:#A39C8E;margin:0 4px 3px 0;vertical-align:middle}
+.vm-trio-m .vm-k>span{display:block;margin-top:1px;font-size:12px;line-height:1.3;color:#5D6578;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vm-trio-m .vm-aird{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 5px 1px 0;vertical-align:middle}
+.vm-trio-m .vm-pol{font-size:11.5px!important}
+@media(max-width:400px){.vm-trio-m{gap:6px}.vm-trio-m .vm-k{padding:8px 8px 9px}.vm-trio-m .vm-k strong{font-size:13px}.vm-trio-m .vm-kt{font-size:12px}}
+.vm-trio-m .vm-air{padding:0 3px}
