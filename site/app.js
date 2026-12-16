@@ -3615,7 +3615,7 @@ const avisEnvoie = async (note, texte) => {
   const ids = typeof SUIVI.ids === 'function' ? SUIVI.ids() : {}, sc = window.screen || {};
   const corps = { v: 1, note: note || null, texte: avisTexte(texte), page: location.pathname, vid: ids.vid || null, sid: ids.sid || null,
     ecran: `${Math.round(sc.width) || 0}x${Math.round(sc.height) || 0}`, appareil: SUIVI_APPAREIL(window) };
-  let r; try { r = await fetch('/api/avis', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) }); } catch (e) { return 'autre'; }
+  let r; try { r = await fetch(location.origin + '/api/avis', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) }); } catch (e) { return 'autre'; }
   let j = null; try { j = await r.json(); } catch (e) {}
   if (r.status === 200) return j && j.ok === false ? 'autre' : 'ok';
   if (r.status === 422 && j && j.refus === 'moderation') return 'moderation';
