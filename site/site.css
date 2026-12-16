@@ -1928,7 +1928,10 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 .mo-ens-tt{font:600 13px Geist,system-ui,sans-serif;fill:#fff}.mo-ens-ax{font:11.5px Geist,system-ui,sans-serif;fill:#AFC0CB;font-variant-numeric:tabular-nums}
 .mo-ens-pc .mo-wait{color:#C6D5DD}
 @media(max-width:900px){
-  .mo-ensw{order:5;padding:12px 0 0}.mo-ensw .mo-lab{display:block!important;padding:0 16px;margin-bottom:7px}
+  /* mobile : le groupe juste sous le ruban des cartes, au-dessus de la carte (et non plus sous elle) */
+  .mo-ensw{order:3;display:flex;align-items:center;padding:0 0 8px;margin-top:-2px}.mo-ensw .mo-lab{display:block!important;flex:none;margin:0;padding:0 0 0 16px;font-size:11px;letter-spacing:.03em;white-space:nowrap}.mo-ens-n{display:none}
+  .mo-ensw .mo-par{flex:1;min-width:0;padding:0 16px 0 10px}.mo-ensw .mo-par button{min-height:36px;padding:3px 10px 3px 3px}.mo-ensw .mo-par button i{width:28px;height:28px}
+  .mo:has(.mo-ensw:not([hidden])) .mo-map{height:calc(100dvh - var(--hh) - 58px - 148px)}
   .mo-ens-hd{left:10px;top:10px;padding:8px 11px 9px}.mo-ens-hd strong{font-size:15px}.mo-ens-hd>span{font-size:12.5px}.mo-ens-sl button{height:28px;padding:0 10px;font-size:13px}
   .mo-ens-lg{left:10px!important;right:10px;width:auto;bottom:56px!important}.mo-ens-lg .mo-nt{display:none}
   .mo-ens-ph{padding:10px 12px 6px}.mo-ens-ph strong{font-size:16px}.mo-ens-ph>span{font-size:12.5px}

@@ -746,7 +746,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         <h1 class="mo-h1">Cartes des modèles</h1>
         <div class="mo-mod"><span class="mo-lab">Modèle</span><div class="mo-seg" data-r="mods"></div></div>
         <div class="mo-parw"><span class="mo-lab">Carte</span><div class="mo-par" data-r="pars"></div></div>
-        <div class="mo-parw mo-ensw" data-r="ensw" hidden><span class="mo-lab">Probabilités · 31 versions</span><div class="mo-par" data-r="ens"></div></div>
+        <div class="mo-parw mo-ensw" data-r="ensw" hidden><span class="mo-lab">Probabilités<span class="mo-ens-n"> · 31 versions</span></span><div class="mo-par" data-r="ens"></div></div>
         <div class="mo-opt"><div class="mo-vil"><span class="mo-lab">Villes</span><div class="mo-seg mo-segs" data-r="vil" role="group" aria-label="Villes affichées"></div></div>
           <div class="mo-vil" data-r="chw"><span class="mo-lab">Valeurs</span><div class="mo-seg mo-segs" data-r="chf" role="group" aria-label="Chiffres sur la carte"></div></div>
           <label class="mo-fil"><input type="checkbox" data-r="fil"/> Vent animé</label><label class="mo-fil" data-r="flw" hidden><input type="checkbox" data-r="fle"/> Flèches du vent</label></div>

@@ -67,15 +67,16 @@ window.EMB_ENS = ({ root, ville, actif: signale }) => {
   const sc = () => IX.W / (IX.fenetre[1] - IX.fenetre[0]);
   const px = (lo, la) => [(lo - IX.fenetre[0]) * sc(), (my(IX.fenetre[3]) - my(la)) * sc()];
   function cadre() {
-    const svg = $('ens-svg'); if (!svg) return; const w = lay.clientWidth || 1, h = lay.clientHeight || 1, r = w / h;
+    const svg = $('ens-svg'); if (!svg) return; const w = svg.clientWidth || lay.clientWidth || 1, h = svg.clientHeight || lay.clientHeight || 1, r = w / h;   // la taille du dessin (la carte moins la barre de lecture), pas celle du calque
     const [x0, y0] = px(-5.4, 51.4), [x1, y1] = px(9.9, 41.2), mob = matchMedia('(max-width: 900px)').matches;
-    let bw = x1 - x0, bh = (y1 - y0) * (mob ? 1.12 : 1.1); const cx = (x0 + x1) / 2 + (mob ? 0 : -bw * .02), cy = (y0 + y1) / 2 + (mob ? (y1 - y0) * .02 : 0);
+    let bw = (x1 - x0) * (mob ? 1.08 : 1), bh = (y1 - y0) * (mob ? 1.12 : 1.1); const cx = (x0 + x1) / 2 + (mob ? 0 : -bw * .02), cy = (y0 + y1) / 2 + (mob ? (y1 - y0) * .02 : 0);
     if (bw / bh < r) bw = bh * r; else bh = bw / r;
+    if (bw > IX.W) { bw = IX.W; bh = bw / r; } if (bh > IX.H) { bh = IX.H; bw = bh * r; }   // jamais au-delà de l'image : pas de bande vide au bord ouest sur écran large
     const cl = (c, d, D) => d >= D ? D / 2 : Math.max(d / 2, Math.min(D - d / 2, c));   // la vue reste dans l'image quand elle y tient
     VB = [cl(cx, bw, IX.W) - bw / 2, cl(cy, bh, IX.H) - bh / 2, bw, bh]; svg.setAttribute('viewBox', VB.map(v => v.toFixed(1)).join(' ')); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   }
   function villes() {
-    const g = $('ens-vil'); if (!g) return; g.innerHTML = ''; const k = VB[2] / Math.max(1, lay.clientWidth), v = ville(), fs = 12.5 * k;
+    const g = $('ens-vil'); if (!g) return; g.innerHTML = ''; const k = VB[2] / Math.max(1, ($('ens-svg') || lay).clientWidth), v = ville(), fs = 12.5 * k;
     for (const [nom, X, Y, r] of FD.villes || []) { if (r > 1 || (v && nom === v.nom)) continue; el('circle', { cx: X, cy: Y, r: 2.2 * k, fill: '#fff' }, g);
       const t = el('text', { x: X + 5 * k, y: Y + 4 * k, 'font-size': fs, fill: '#fff', stroke: 'rgba(4,18,27,.85)', 'stroke-width': 3 * k, class: 'mo-t' }, g); t.textContent = nom; }
     if (v) { const [X, Y] = px(v.lo, v.la); el('circle', { cx: X, cy: Y, r: 4 * k, fill: '#FFD66B', stroke: '#04121B', 'stroke-width': 1.5 * k }, g);
