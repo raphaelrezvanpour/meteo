@@ -6,6 +6,7 @@ name: Cartes des modèles
 # mêmes fichiers qu'AROME dans <mod>/ (3 h jusqu'à +48 h, puis 6 h) ; un modèle sans extracteur, en panne ou sans run neuf est simplement sauté.
 # Toutes les 2 h : chaque modèle dont un run plus récent est complet est calculé en parallèle (AROME ≈ 6 min) ; un seul job publie ensuite
 # sur la branche « modeles » (sans historique) : les dossiers recalculés remplacent les anciens, les autres sont gardés.
+# Ensemble GEFS (job gefs) : cartes de probabilité et panaches dans gefs/ (outils/cartes_ensembles.py), seulement quand un run neuf est complet.
 # outils/essai_site.sh copie ce rendu dans le site (d/modeles/<mod>/).
 on:
   workflow_dispatch:
@@ -71,8 +72,29 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: env.OK == '1'
         with: { name: 'pub-${{ matrix.mod }}', path: pub, if-no-files-found: ignore, retention-days: 1 }
+  gefs:
+    # ensemble GEFS (NOAA, 31 membres, domaine public) : cartes de probabilité J+1 à J+10 et panaches jusqu'à J+16 (outils/cartes_ensembles.py, ≈ 1,2 Go lus par morceaux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests eccodes eccodeslib
+      - name: Run déjà publié
+        run: |
+          if git fetch -q --depth 1 origin modeles && git show FETCH_HEAD:gefs/index.json > ix.json 2>/dev/null; then echo "DEJA=$(python -c 'import json; print(json.load(open("ix.json"))["run"])')" >> $GITHUB_ENV; fi
+      - name: Calcul
+        shell: bash
+        run: |
+          set -o pipefail
+          python outils/cartes_ensembles.py pub/gefs --deja "$DEJA" 2>&1 | tee journal.txt
+          if [ -f ens_rien ]; then exit 0; fi
+          cp journal.txt pub/journal_gefs.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: pub-gefs, path: pub, if-no-files-found: ignore, retention-days: 1 }
   publier:
-    needs: [arome, autres]
+    needs: [arome, autres, gefs]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
