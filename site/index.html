@@ -55,7 +55,7 @@ window.fetch=function(input,init){var q;try{q=new Request(input,init)}catch(e){r
  return F(input,init).then(function(r){if(!r.ok){var u=r.status===404&&/^d\//.test(p)&&brut(p);return u?F(RAW+u,{cache:'no-cache'}).then(function(x){return x.ok?x.arrayBuffer().then(function(b){return sain(b,p)?rep(b,p):r}):r},function(){return r}):r}return verifie(r,p).then(function(v){return v||secours(p,input,init)})},
   function(e){if(q.signal&&q.signal.aborted)throw e;return secours(p,input,init,e)})};
 // pages de suivi (site/pages/<nom>.js) : chargées à la demande par app.js (window.EMB_JS), sauf celle de l'adresse demandée, lue avec les autres scripts
-var PJ='aurores|banquise|ciel|crues|cyclones|feux|marees|modeles|montagne|neige|noel|oceans|planete|pollens|sable|seismes|vagues',JS={};
+var PJ='aurores|banquise|ciel|crues|cyclones|feux|marees|modeles|montagne|neige|noel|oceans|planete|pollens|sable|seismes|vagues|volcans',JS={};
 window.EMB_JS=function(s){if(!JS[s]){ver();var u=s+(VS?'?v='+VS:'');JS[s]=window.fetch(u).then(function(r){return r.ok?r.text():null}).catch(function(){return null}).then(function(t){if(t==null){delete JS[s];return false}
  var e=document.createElement('script');e.text=t+'\n//# sourceURL='+new URL(u,BASE).href;document.body.appendChild(e);return true})}return JS[s]};
 // scripts : lus en parallèle (vérifiés comme ci-dessus), exécutés dans l'ordre une fois la page et site.css prêts (les polices Google ne retiennent rien)

@@ -2690,7 +2690,7 @@ const SVI = { modele: 'M3 7c4-3 8 3 12 0s4-2 6-1M3 12c4-3 8 3 12 0s4-2 6-1M3 17c
   temp: 'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z', sapin: 'M12 2l5 7h-3l5 7h-4l4 5H5l4-5H5l5-7H7zM12 21v2', neige: 'M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9', alerte: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
   tempete: 'M4 17a8 8 0 1 1 16 0M12 17l4-5', crue: 'M3 15c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 19c3 0 3-2 6-2s3 2 6 2 3-2 6-2M12 3v7M9 7l3 3 3-3',
   feu: 'M12 21c4 0 6-2.7 6-6 0-4-3-6-4-9-1 3-2 4-3.5 4C9 10 9 8 9 6c-2 2-3 5-3 9 0 3.3 2 6 6 6z', cyclone: 'M12 9.5C12 6 9 4 5 4M14.5 12C18 12 20 9 20 5M12 14.5c0 3.5 3 5.5 7 5.5M9.5 12C6 12 4 15 4 19M14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
-  seisme: 'M2 12h4l2-6 3 12 3-9 2 3h6', ocean: 'M3 9c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 14c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 19c3 0 3-2 6-2s3 2 6 2 3-2 6-2',
+  seisme: 'M2 12h4l2-6 3 12 3-9 2 3h6', volcan: 'M2 20l6-9 3 3.5 2-2.5 9 8zM11.5 8.5c0-2 1.5-2.5 1.5-4.5M15 8.5c.6-1.2 1.7-1.7 3-2', ocean: 'M3 9c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 14c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 19c3 0 3-2 6-2s3 2 6 2 3-2 6-2',
   vague: 'M2 16c2.5 0 3.5-6 8-6 3 0 4 3 2 4.5 4 1 6-2 6-6M2 20h20', maree: 'M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5', glace: 'M4 18l4-9 4 5 3-3 5 7zM2 20h20',
   aurore: 'M3 17c3-7 6-10 9-10s6 3 9 10M6 17c2-4 4-6 6-6s4 2 6 6', lune: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
   pollen: 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3', sable: 'M2 18c4-6 8-6 10-3s6 3 10-3M7 8h.01M12 6h.01M17 9h.01',
@@ -2703,7 +2703,7 @@ const CARTES_M = [['radar', 'Pluie et radar', '#carte', 'ciel'], ['vent', 'Vent'
 // tout de suite comment les remettre (audit du 16/12 : une icône seule se touchait par mégarde et l'on ne savait pas revenir).
 const OEIL = barre => html`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${barre && html`<path d="M4 4l16 16"/>`}</svg>`;
 const BtNoms = ({ on, tog, cls = '', mot = 'les noms', detail = '', alerte = false }) => html`<button type="button" class=${`${cls} emb-nm${!on && alerte ? ' emb-nm-x' : ''}`} role="switch" aria-checked=${on} title=${detail ? `${on ? 'Masquer' : 'Afficher'} ${detail}` : undefined} onClick=${tog}>${OEIL(!on)}<span>${on ? 'Masquer' : 'Afficher'} ${mot}</span></button>`;
-const SUIVIS = [['Risques et alertes', '#D9472B', [['alerte', 'Alertes pluie', 'alertes'], ['tempete', 'Tempêtes', 'tempete'], ['crue', 'Crues et rivières', 'crues'], ['feu', 'Feux de forêt', 'feux'], ['cyclone', 'Cyclones', 'cyclones'], ['seisme', 'Séismes et volcans', 'seismes']]],
+const SUIVIS = [['Risques et alertes', '#D9472B', [['alerte', 'Alertes pluie', 'alertes'], ['tempete', 'Tempêtes', 'tempete'], ['crue', 'Crues et rivières', 'crues'], ['feu', 'Feux de forêt', 'feux'], ['cyclone', 'Cyclones', 'cyclones'], ['seisme', 'Séismes', 'seismes'], ['volcan', 'Volcans', 'volcans']]],
   ['Mer', '#0E7C86', [['ocean', 'Température des océans', 'oceans'], ['vague', 'Vagues et houle', 'vagues'], ['maree', 'Marées', 'marees']]],
   ['Glace et neige', '#5B8DC9', [['sapin', 'Neige à Noël', 'noel'], ['glace', 'Banquise', 'banquise'], ['neige', 'Enneigement', 'neige']]],
   ['Ciel et air', '#7B3FA0', [['aurore', 'Aurores', 'aurores'], ['lune', 'Ciel de nuit', 'ciel'], ['pollen', 'Pollens', 'pollens'], ['sable', 'Sable du Sahara', 'sable']]],
@@ -3164,7 +3164,7 @@ const EMB = { friseM, BtNoms, html, useState, useEffect, useRef, useMemo, NB, fr
     .then(v => { retiens(v); if (EMB.villeChoisie) EMB.villeChoisie(v); go('ville-' + v.id); }); },
   alerteNoel, alerteNoelEmail, arretNoelEmail, alrCanal0, mesure: (nom, p) => MESURE.ev(nom, p), alrEmail: () => mem('alertes-email', null) };
 // fichiers chargés à la demande (index.html, window.EMB_JS) : 'ch' pendant le chargement (page d'attente), 'ok', ou 'ko' (repli comme avant : page ville, MontAccueil)
-const PAGES_JS = ['aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues'], PJS = {};
+const PAGES_JS = ['aurores', 'banquise', 'ciel', 'crues', 'cyclones', 'feux', 'marees', 'modeles', 'montagne', 'neige', 'noel', 'oceans', 'planete', 'pollens', 'sable', 'seismes', 'vagues', 'volcans'], PJS = {};
 const pageJS = h => { if (!PAGES_JS.includes(h) || typeof (window.EMB_PAGES || {})[h] === 'function') return 'ok'; if (!window.EMB_JS) return 'ko';
   if (!PJS[h]) { PJS[h] = 'ch'; window.EMB_JS('pages/' + h + '.js').then(ok => { PJS[h] = ok && typeof (window.EMB_PAGES || {})[h] === 'function' ? 'ok' : 'ko'; dispatchEvent(new Event('emb-page')); }); } return PJS[h]; };
 const PageAtt = () => html`<main class="pg-att" aria-busy="true" style="min-height:calc(100vh - 60px)"/>`;

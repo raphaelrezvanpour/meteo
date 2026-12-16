@@ -1,5 +1,5 @@
-// page de suivi « Séismes et volcans » (#seismes) : d/seismes/jour.json (résumé, partagé avec l'accueil), detail.json (séismes des 30 jours pour la carte, l'année), notables.json (avec une ville choisie)
-// carte plein cadre (disposition B, comme Cyclones) dessinée ici : fond vectoriel img/seismes-fond.json, séismes et volcans par-dessus ; focus sur la ville choisie
+// page de suivi « Séismes » (#seismes ; les volcans ont leur page, pages/volcans.js, depuis le 16/12) : d/seismes/jour.json (résumé, partagé avec l'accueil), detail.json (séismes des 30 jours pour la carte, l'année), notables.json (avec une ville choisie)
+// carte plein cadre (disposition B, comme Cyclones) dessinée ici : fond vectoriel img/seismes-fond.json, séismes par-dessus ; focus sur la ville choisie
 (window.EMB_PAGES = window.EMB_PAGES || {}).seismes = E => {
   const { html, useState, useEffect, useRef, NB, fr, useMob, StChiffres, StBloc, StTab, StComp, SvAnnee } = E;
   // <kit p3> petit kit mobile commun aux pages pollens, cyclones, séismes, crues (même code dans les quatre fichiers)
@@ -64,8 +64,7 @@
   const magC = m => m >= 7 ? '#8E1B2E' : m >= 6 ? '#D9472B' : m >= 5 ? '#F08A3C' : m >= 4 ? '#F6C35A' : '#E8E1D4';
   const mag = m => ok(m) ? html`<span class="st-niv" style=${`background:${magC(m)};color:${m >= 6 ? '#fff' : '#13224A'}`}>${d1(m)}</span>` : '—';
   const etatV = x => x.etat ? String(x.etat) : x.agitation ? 'en agitation' : 'en éruption';
-  const agite = x => /agit/i.test(etatV(x)), calmeC = e => /calme|normal/i.test(e) ? '#2E8B57' : /agit|vigil|surveill/i.test(e) ? '#E8962E' : '#C4322B';
-
+  
   // ---------- heures : à l'heure de l'appareil de chacun (la page sert toute la francophonie, pas seulement l'heure de Paris) ----------
   const loc = ms => { const d = new Date(ms); return { j: JOURS[d.getDay()], d: d.getDate(), mo: d.getMonth(), y: d.getFullYear(), h: d.getHours(), mi: d.getMinutes() }; };
   const minuit = ms => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
@@ -258,11 +257,11 @@
   return function Seismes() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [D, setD] = useState(null), [errD, setErrD] = useState(false), [N, setN] = useState(null), [errN, setErrN] = useState(false), [F, setF] = useState(FOND), [errF, setErrF] = useState(false);
     const [V] = useState(() => { try { const v = E.ville ? E.ville() : null; return v && ok(v.la) && ok(v.lo) ? { nom: v.nom || v.n, la: +v.la, lo: +v.lo } : null; } catch (e) { return null; } });
-    const [per, setPer] = useState(V ? 720 : 168), [coul, setCoul] = useState('age'), [volc, setVolc] = useState(true), [vue, setVue] = useState(V ? 'ville' : 'monde'), [sel, setSel] = useState(null), [rk, setRk] = useState(200);
-    // repères de décor (plaques, étiquettes secondaires, noms des volcans) : masqués par défaut, activables ; séismes, volcans, ville et plus fort restent toujours
+    const [per, setPer] = useState(V ? 720 : 168), [coul, setCoul] = useState('age'), [vue, setVue] = useState(V ? 'ville' : 'monde'), [sel, setSel] = useState(null), [rk, setRk] = useState(200);
+    // repères de décor (plaques, étiquettes secondaires) : masqués par défaut, activables ; séismes, ville et plus fort restent toujours
     const [rep, setRep] = useState(() => { try { return localStorage.getItem('emb-sq-reperes2') === '1'; } catch (e) { return false; } });
     const [toutS, setToutS] = useState(false), [toutV, setToutV] = useState(false), [toutP, setToutP] = useState(false), [comp, setComp] = useState(null), topRef = useRef(null), [hT, setHT] = useState(0), [cen, setCen] = useState(null);
-    useEffect(() => { css(); xk.css(); const t0 = document.title; document.title = 'Séismes et volcans · Embellie'; document.body.classList.add('ocean');
+    useEffect(() => { css(); xk.css(); const t0 = document.title; document.title = 'Séismes · Embellie'; document.body.classList.add('ocean');
       E.charge('seismes').then(setJ).catch(e => { console.warn(e); setErr(true); });
       fetch((window.DATA_BASE || '') + 'd/seismes/detail.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('detail ' + r.status); return r.json(); }).then(setD).catch(e => { console.warn(e); setErrD(true); });
       if (!FOND) chargeFond().then(setF).catch(e => { console.warn(e); setErrF(true); });
@@ -340,7 +339,7 @@
     const enVille = vue === 'ville' && V;
     const base = F ? baseDe(enVille ? `v${V.la},${V.lo},${ppdV.toFixed(3)},${Z[0]},${Z[1]},${zw},${zh}` : `m${ppd.toFixed(4)},${Z[1]}`, () => enVille ? chemins(F, Pv, 200 * kV * ppdV) : chemins(F, Pm, 180 * ppd)) : null;
 
-    // ce qu'on pose sur la carte : séismes de la période (les petits seulement de près), volcans, ville et cercle du rayon
+    // ce qu'on pose sur la carte : séismes de la période (les petits seulement de près), ville et cercle du rayon
     const evCarte = EV.filter(e => e.t >= tP).sort((a, b) => a.m - b.m);
     const rendu = Vw => {
       const pts = [], W1 = IW * Vw.s, dansZ = (x, y, r = 0) => x >= Z[0] - r && x <= Z[2] + r && y >= Z[1] - r && y <= Z[3] + r;
@@ -348,7 +347,6 @@
         for (let n = 0; n < 3; n++) { const x = b[0] * Vw.s + Vw.x + n * W1; if (x > Z[0] - 30 && x < Z[2] + 30) out.push([x, b[1] * Vw.s + Vw.y]); } return out; };
       const petits = enVille || Vw.s >= 3.5;
       for (const e of evCarte) { if (e.m < 4.5 && !petits) continue; const r = rayon(e.m) * kR; for (const [x, y] of ecran(e.lo, e.la)) if (dansZ(x, y, -1)) pts.push({ x, y, r, e, k: e.id + '|' + x.toFixed(0) }); }
-      const vpts = []; if (volc) for (const x of VL) for (const [px, py] of ecran(x.lo, x.la)) if (dansZ(px, py, -1)) vpts.push({ x: px, y: py, v: x, k: 'V:' + x.nom + px.toFixed(0) });
       const vc = enVille ? ecran(V.lo, V.la)[0] : null, rpx = rk / 111.2 * ppdV * Vw.s;
       // étiquettes : le séisme choisi, la ville, le plus fort de la période, puis les plus forts suivants (dans le monde, ou dans le rayon autour de la ville), s'il y a la place
       const selE = sel && EV.find(e => e.id === sel), lab = [];
@@ -357,9 +355,9 @@
         if (selE) ajE(selE, 9); if (vc && dansZ(vc[0], vc[1])) lab.push({ k: 'ville', x: vc[0], y: vc[1], r: 6, t: V.nom, pr: 8 });
         if (pf && pf !== selE) ajE(pf, 7);
         if (rep) (enVille ? evCarte.filter(e => km(V.la, V.lo, e.la, e.lo) <= rk * 1.6).sort((a, b) => b.m - a.m).slice(0, 8) : evCarte.filter(e => e.m >= 4.5).sort((a, b) => b.m - a.m).slice(0, 8)).forEach(e => e !== pf && e !== selE && ajE(e, 3));
-        if (rep && (enVille || Vw.s >= 4)) vpts.forEach(p => lab.push({ k: p.k, x: p.x, y: p.y, r: 6, t: p.v.nom, pr: 2 })); }
+      }
       lab.sort((a, b) => b.pr - a.pr);
-      const pl2 = placeEti(lab, [...pts, ...vpts.map(p => ({ ...p, r: 7 })), ...(vc ? [{ x: vc[0], y: vc[1], r: 7, k: 'ville' }] : [])], Z);
+      const pl2 = placeEti(lab, [...pts, ...(vc ? [{ x: vc[0], y: vc[1], r: 7, k: 'ville' }] : [])], Z);
       const f = n => n.toFixed(1);
       const copies = enVille ? [0] : [0, 1, 2];
       return html`<${FondC} B=${base} vw=${Vw} W=${Wv} H=${Hm} n=${copies.length} W1=${W1} Hb=${Z[3]} rep=${rep} mob=${mob}/><svg width=${Wv} height=${Hm} viewBox=${`0 0 ${Wv} ${Hm}`} role="img" aria-label=${enVille ? `Carte des séismes autour de ${V.nom}, rayon de ${rk} km` : `Carte du monde des séismes ${pl[3]}`}>
@@ -368,7 +366,6 @@
         <g clip-path="url(#sq-zl)">
           ${vc && html`<ellipse cx=${f(vc[0])} cy=${f(vc[1])} rx=${f(rpx)} ry=${f(rpx)} fill="#fff" fill-opacity=".05" stroke="#fff" stroke-opacity=".7" stroke-width="1.3" stroke-dasharray="5 5"/>`}
           ${pts.map(p => { const e = p.e, ch = selE === e, r = p.r; return html`<circle key=${p.k} cx=${f(p.x)} cy=${f(p.y)} r=${f(r)} fill=${coulE(e)} fill-opacity=${now - e.t < 864e5 ? .95 : .82} stroke=${ch ? '#fff' : now - e.t < 2592e5 ? 'rgba(255,255,255,.85)' : 'rgba(30,42,72,.85)'} stroke-width=${ch ? 2.5 : .8} style="cursor:pointer" onClick=${() => { setSel(e.id); }}><title>${`Magnitude ${d1(e.m)} ${e.l || ''}`}</title></circle>${ch && html`<circle cx=${f(p.x)} cy=${f(p.y)} r=${f(r + 6)} fill="none" stroke="#fff" stroke-width="1.5" stroke-opacity=".8"/>`}`; })}
-          ${vpts.map(p => html`<path key=${p.k} d=${`M${f(p.x)} ${f(p.y - 6)}L${f(p.x + 5.5)} ${f(p.y + 4)}L${f(p.x - 5.5)} ${f(p.y + 4)}Z`} fill=${agite(p.v) ? '#F6C35A' : '#FF6A3D'} stroke="#0E1A33" stroke-width="1"><title>${`${p.v.nom} (${p.v.pays || ''}) : ${etatV(p.v)}`}</title></path>`)}
           ${vc && html`<circle cx=${f(vc[0])} cy=${f(vc[1])} r="6" fill="#fff" stroke="#0E1A33" stroke-width="2"/>`}
           ${lab.map(l => { const q = pl2.get(l.k); if (!q) return null; const b = q.bx, an = q.c === 'd' ? 'start' : q.c === 'g' ? 'end' : 'middle'; return html`<text x=${f(an === 'start' ? b[0] + 2 : an === 'end' ? b[2] - 2 : (b[0] + b[2]) / 2)} y=${f(b[1] + 15)} text-anchor=${an} font-size=${l.k === 'ville' ? 14 : 12.5} font-weight=${l.k === 'ville' || l.pr >= 7 ? 700 : 600} fill=${l.k.startsWith('V:') ? '#FFD9C8' : '#fff'} paint-order="stroke" stroke="#0E1A33" stroke-width="3.5" stroke-linejoin="round" pointer-events="none">${q.t}</text>`; })}
         </g></svg>`; };
@@ -396,7 +393,7 @@
       <div class="sq-mn"><b>Dernier séisme notable de la région</b>${notable ? html`Magnitude ${d1(notable.m)} ${notable.jour ? `le ${dateL(notable.t)}` : quand(notable.t, now)}, ${ouV(V, notable)}${notable.c ? ` (${notable.c})` : ''}.`
         : errN ? 'Archives indisponibles pour l’instant.' : !N && J.notables ? 'Chargement des archives…' : J.notables ? `Aucun séisme de magnitude 4 ou plus à moins de 300${NB}km depuis 1990 dans les catalogues.` : 'Archives pas encore disponibles.'}
         <span class="sq-mu" style="display:block;font-size:12px;margin-top:3px">Magnitude 4 ou plus, à moins de 300${NB}km.</span></div>
-      ${volcV.length > 0 && html`<div class="sq-mn sq-av"><b>Volcan${volcV.length > 1 ? 's' : ''} actif${volcV.length > 1 ? 's' : ''} à moins de 300${NB}km</b>${volcV.map(o => `${o.x.nom} (${etatV(o.x)}, à ${kmR(o.d)} km)`).join(' ; ')}.</div>`}
+      ${volcV.length > 0 && html`<div class="sq-mn sq-av"><b>Volcan${volcV.length > 1 ? 's' : ''} actif${volcV.length > 1 ? 's' : ''} à moins de 300${NB}km</b>${volcV.map(o => `${o.x.nom} (${etatV(o.x)}, à ${kmR(o.d)} km)`).join(' ; ')}. <a href="#volcans">Voir la page Volcans</a></div>`}
       <p class="sq-src">${zoneV ? `Petits séismes suivis dans cette région (${zoneV.nom}) dès la magnitude ${d1(zoneV.m)} : ${zoneV.k === 'europe' ? 'RéNaSS et EMSC' : 'EMSC'}.` : 'Ici, seuls les séismes de magnitude 4,5 et plus (USGS) sont connus.'}</p></div>`;
     const ficheMonde = () => !D && !errD ? html`<div class="sq-fi"><p class="sq-mu">Chargement…</p></div>` : usgsKO ? html`<div class="sq-fi"><p class="sq-lab">Dans le monde</p><p class="sq-ph">Séismes dans le monde : données indisponibles</p><div class="sq-mn sq-av"><b>Source en panne</b>L’USGS, qui recense les séismes de magnitude 4,5 et plus dans le monde, ne répond pas. On ne peut pas dire combien il y en a eu. Nouvel essai dans l’heure.</div></div>`
       : pf ? html`<${FicheE} e=${pf} lab=${`Le plus fort ${pl[2]}`}/>` : html`<div class="sq-fi"><p class="sq-lab">Dans le monde</p><p class="sq-ph">Aucun séisme de magnitude 4,5 ou plus ${pl[3]}</p></div>`;
@@ -404,7 +401,7 @@
 
     // ---------- légende, ruban, titre ----------
     const echC = coul === 'prof' ? PROF : AGE.slice(0, per <= 24 ? 1 : per <= 168 ? 3 : 4);
-    const leg = html`<span class="sq-lg">${echC.map(a => html`<span><i style=${`background:${a[1]}`}></i>${a[2]}</span>`)}<span>cercle : magnitude</span>${volc && html`<span><i class="sq-tri"></i>volcan en éruption</span>`}${rep && html`<span><i class="sq-pq"></i>plaques</span>`}</span>`;
+    const leg = html`<span class="sq-lg">${echC.map(a => html`<span><i style=${`background:${a[1]}`}></i>${a[2]}</span>`)}<span>cercle : magnitude</span>${rep && html`<span><i class="sq-pq"></i>plaques</span>`}</span>`;
     const chip = (on, set, contenu, lab) => html`<button type="button" aria-pressed=${on} onClick=${set} aria-label=${lab}>${contenu}</button>`;
     const sw = html`<div class="sq-sw" role="group" aria-label="Choisir la vue">
       ${chip(!enVille, () => { setVue('monde'); setSel(null); }, html`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Monde`)}
@@ -413,11 +410,11 @@
       ${PERIODES.map(p => chip(per === p[0], () => setPer(p[0]), p[1], `Séismes ${p[3]}`))}
       <span class="sq-sep" aria-hidden="true"></span>
       ${chip(coul === 'prof', () => setCoul(coul === 'prof' ? 'age' : 'prof'), 'Profondeur', 'Couleur des cercles selon la profondeur')}
-      ${chip(volc, () => setVolc(!volc), html`<svg width="13" height="12" viewBox="0 0 13 12" aria-hidden="true"><path d="M6.5 1L12 11H1z" fill="#FF6A3D"/></svg>Volcans`, 'Volcans en éruption')}</div>`;
+      </div>`;
     // interrupteur des repères : pastille « Repères » (œil barré quand ils sont masqués), en blanc quand ils sont affichés
-    const btRep = html`<button type="button" class="sq-ens sq-rp" role="switch" aria-checked=${rep} aria-label=${rep ? 'Masquer les repères (plaques, noms)' : 'Afficher les repères (plaques, noms)'} title=${rep ? 'Masquer les repères' : 'Afficher les repères : plaques, noms des séismes et des volcans'} onClick=${() => setRepM(!rep)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>Repères</button>`;
+    const btRep = html`<button type="button" class="sq-ens sq-rp" role="switch" aria-checked=${rep} aria-label=${rep ? 'Masquer les repères (plaques, noms)' : 'Afficher les repères (plaques, noms)'} title=${rep ? 'Masquer les repères' : 'Afficher les repères : plaques, noms des séismes'} onClick=${() => setRepM(!rep)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>` : html`<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`}</svg>Repères</button>`;
     const pj = loc(Date.parse(J.date + 'T12:00:00'));
-    const titre = html`<div class="sq-ti"><h1>Séismes et volcans</h1><p>${mob ? `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOISA[pj.mo]}` : `Tremblements de terre et éruptions dans le monde entier · suivi du ${pj.j} ${dateL(Date.parse(J.date + 'T12:00:00'))}`}</p></div>`;
+    const titre = html`<div class="sq-ti"><h1>Séismes</h1><p>${mob ? `${pj.j.slice(0, 3)}. ${pj.d === 1 ? '1er' : pj.d} ${MOISA[pj.mo]}` : `Tremblements de terre autour de toi et dans le monde · suivi du ${pj.j} ${dateL(Date.parse(J.date + 'T12:00:00'))}`}</p></div>`;
     const alerte = retard || usgsKO || indispoV;
     const verdict = mob ? html`<p class=${'sq-un' + (alerte ? ' sq-unl' : '')} title=${pill ? `${quoi} · ${pill.t}` : quoi}><i class=${'sq-p' + (alerte ? 1 : pill ? pill.n : 0)}></i>${retard ? `${quoiC} · ${pill.t.replace(/^Données/, 'données')}` : quoiC}</p>`
       : html`<div class="sq-vd"><b>${quoi}</b>${pill && html`<span class=${'sq-pl sq-p' + pill.n}><i></i>${pill.t}</span>`}</div>`;
@@ -461,17 +458,6 @@
         sous=${`Monde entier · en pointillés, la moyenne 2001-2025${rec6 ? ` · année la plus active : ${rec6[0]} (${rec6[1]})` : ''}`}/></div>`}
       ${top.length > 0 && html`<div style="margin-top:16px"><p class="sq-lab" style="margin-bottom:6px">Les plus forts de l’année</p>${mob ? html`<${xk.Fiches} items=${top.map(s => ({ t: M1(s.lieu || s.court || '—'), d: mag(s.m), s: `${dateL(Date.parse(s.t))} · ${ok(s.prof) ? `${ent(s.prof)} km de profondeur` : ''}` }))}/>`
         : html`<div class="se-tw"><${StTab} tetes=${['Date', 'Magnitude', 'Où', 'Profondeur']} al=${['l', 'l', 'l', 'r']} lignes=${top.map(s => [dateL(Date.parse(s.t)), mag(s.m), M1(s.lieu || s.court || '—'), ok(s.prof) ? html`${ent(s.prof)}${NB}km <span class="se-h">· ${s.prof_mot || ''}</span>` : '—'])}/></div>`}</div>`}</${StBloc}>`;
-    // volcans : près de la ville d'abord, puis les nouveaux, les éruptions, l'agitation
-    const erup = VL.filter(x => !agite(x)), agit = VL.filter(agite), proV = new Set(volcV.map(o => o.x.nom));
-    const ordV = [...VL.filter(x => proV.has(x.nom)), ...VL.filter(x => !proV.has(x.nom) && x.nouveau), ...erup.filter(x => !proV.has(x.nom) && !x.nouveau), ...agit.filter(x => !proV.has(x.nom) && !x.nouveau)], Vv = toutV ? ordV : ordV.slice(0, 9);
-    const depuis = x => x.depuis && /^\d{4}-\d\d/.test(x.depuis) ? `depuis ${MOISA[+x.depuis.slice(5, 7) - 1]} ${x.depuis.slice(0, 4)}` : '';
-    const VF = (VO.france || []).filter(x => x && x.nom);
-    const blocV = J.volcans === null ? html`<${StBloc} titre="Volcans en éruption"><p class="se-av">Données indisponibles pour l’instant : le Global Volcanism Program (Smithsonian) ne répond pas.</p></${StBloc}>`
-      : VL.length > 0 && html`<${StBloc} titre="Volcans en éruption" sous=${`${ok(VO.n_eruption) ? VO.n_eruption : erup.length} volcans en éruption${(ok(VO.n_agitation) ? VO.n_agitation : agit.length) ? ` et ${ok(VO.n_agitation) ? VO.n_agitation : agit.length} en agitation` : ''} dans le monde${proV.size ? ` · en haut, près de ${V.nom}` : ''}`} droite=${ordV.length > 9 && !mob ? html`<button type="button" class="se-bt" onClick=${() => setToutV(!toutV)}>${toutV ? 'Voir moins' : `Voir les ${ordV.length}`}</button>` : null}>
-      ${VF.length > 0 && html`<div class="se-ch">${VF.map(x => html`<span><i style=${`background:${calmeC(x.etat || '')}`}></i>${x.nom} <em>${[x.ou, x.etat].filter(Boolean).join(' · ')}</em></span>`)}</div>`}
-      ${mob ? html`<${xk.Fiches} items=${ordV.map(x => ({ t: x.nom, d: x.nouveau ? html`<span class="st-niv" style="background:#F08A3C;color:#fff">nouveau</span>` : null, s: [x.pays, agite(x) ? etatV(x) : depuis(x) || etatV(x), proV.has(x.nom) ? `à ${kmR(km(V.la, V.lo, x.la, x.lo))} km de ${V.nom}` : ''].filter(Boolean).join(' · ') }))}/>`
-        : html`<${StTab} tetes=${['Volcan', 'Pays', 'État']} al=${['l', 'l', 'r']} lignes=${Vv.map(x => [x.nom, x.pays || '—', html`${x.nouveau && html`<span class="st-niv" style="background:#F08A3C;color:#fff;margin-right:6px">nouveau</span>`}${agite(x) ? html`<span class="se-mu">${etatV(x)}</span>` : depuis(x) || (x.nouveau ? '' : etatV(x))}${proV.has(x.nom) ? html` <span class="se-mu">· à ${kmR(km(V.la, V.lo, x.la, x.lo))} km de ${V.nom}</span>` : ''}`])}/>`}
-      ${VO.txt && html`<p class="se-p" style="margin-top:10px">${VO.txt}</p>`}</${StBloc}>`;
     // derniers séismes forts (période choisie)
     const S = forts.slice().sort((a, b) => b.t - a.t), Sv = toutS ? S : S.slice(0, 10);
     const voir = e => { setSel(e.id); setCen(e.id); setVue('monde'); scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -494,8 +480,9 @@
       ${av.length > 0 && html`<p class="se-av" style="margin-top:14px">Certaines données manquent pour l’instant (${av.join(', ')}) : les parties concernées le disent.</p>`}
       ${blocVille}${blocAn}
       <div class="se-row">${(M.jours30 || []).length > 1 && !usgsKO && html`<div class="se-l"><${StBloc} titre="Les 30 derniers jours" sous="Séismes de magnitude 4,5 ou plus par jour dans le monde · couleur : le plus fort du jour (jaune < 5,5, orange ≥ 5,5, rouge ≥ 6) · aujourd’hui en cours"><${Histo} jours=${M.jours30} hab=${M.jour && M.jour.hab} mob=${mob}/></${StBloc}></div>`}
-        ${blocV && html`<div>${blocV}</div>`}</div>
+</div>
       ${blocS}${blocH}
+      <p class="se-p" style="margin:14px 0 0">Les volcans en éruption ont leur page : <a href="#volcans">Volcans</a>.</p>
       <${StComp} q=${comprendre}/></div>${J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
   };
 };
