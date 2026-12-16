@@ -208,7 +208,8 @@
 .mt-nfd button b{font-size:14px;line-height:16px;font-weight:700;color:#fff}.mt-nfd button[aria-pressed=true]{background:#fff;color:#5B6680}.mt-nfd button[aria-pressed=true] b{color:#13224A}
 .mt-d .mt-nfd button{width:46px}.mt-m .mt-nft.mt-nfs{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:32px}.mt-nfm{position:absolute;left:14px;right:14px;z-index:2;display:flex;justify-content:center;pointer-events:none}.mt-nfm .mt-nfp{max-width:100%}
 .mt-nfl{display:inline-flex;align-items:center;gap:3px}.mt-nfl i{display:inline-block;width:22px;height:10px;border-radius:2px}.mt-nfl span{font-size:10.5px;opacity:.9;margin-right:5px}
-.mt-cam img.mt-nfi{animation:mtf .3s ease-out}@media (prefers-reduced-motion:reduce){.mt-cam img.mt-nfi{animation:none}}
+.mt-cam img.mt-nfi{animation:mtf .3s ease-out}.mt-cam img.mt-soc{transition:opacity .9s ease-in-out}.mt-cam .mt-ct{z-index:3}@media (prefers-reduced-motion:reduce){.mt-cam img.mt-nfi{animation:none}.mt-cam img.mt-soc{transition:none}}
+.mt-nfp2{width:100%;max-width:420px}.mt-slw{position:relative;flex:1;min-width:0;height:40px}.mt-slw .rng{position:absolute;left:0;right:0;top:0;width:100%;height:26px}.mt-slw .rng::-webkit-slider-runnable-track{background:linear-gradient(90deg,#4C8DFF var(--p),#3B4D59 var(--p))}.mt-slw .rng::-moz-range-track{background:linear-gradient(90deg,#4C8DFF var(--p),#3B4D59 var(--p))}.mt-slj{position:absolute;left:0;right:0;top:24px;height:16px;pointer-events:none}.mt-slj span{position:absolute;top:0;transform:translateX(-50%);font:500 10px/15px Geist,system-ui,sans-serif;color:#9FB0C6;white-space:nowrap;letter-spacing:-.01em;font-variant-numeric:tabular-nums}.mt-slj span b{margin-left:1px;font-weight:600;color:#C9D5E4}.mt-slj span.on,.mt-slj span.on b{color:#fff;font-weight:700}.mt-slj i{position:absolute;top:-15px;width:1px;height:8px;background:rgba(255,255,255,.5);transform:translateX(-.5px)}
 .mt-d .mt-top{left:max(24px,calc((100vw - 1240px)/2));top:22px;width:min(560px,calc(100vw - 540px));gap:14px}
 .mt-ti1{display:flex;align-items:baseline;gap:10px}.mt-d .mt-ti1 h1{font-size:30px}.mt-d .mt-ti1 p{margin:0;font-size:13px;white-space:nowrap}
 .mt-an{margin:0;font-size:16px;font-weight:600;color:#fff;line-height:1.3;white-space:nowrap}
@@ -363,6 +364,9 @@
     const basculeRep = () => setRep(x => !x);
     const [couche, setCouche] = useState('neige'), [sel, setSel] = useState(null), [vue, setVue] = useState(1), [zOk, setZOk] = useState(false), [finG, setFinG] = useState(null), [filtre, setFiltre] = useState('ouvertes'), [q, setQ] = useState(''), [tout, setTout] = useState(false);
     const [jn, setJn] = useState(1), [lec, setLec] = useState(false), [nfZ, setNfZ] = useState(0), nfC = useRef(new Map()), nfP = useRef(1), nfVu = useRef(new Set()), nfAuto = useRef(false), [sv, setSv] = useState(null), valC = useRef(new Map()), [, setValZ] = useState(0);   // neige fraîche et soleil : jour choisi (1 = demain), lecture, images chargées, couches déjà ouvertes, défilement automatique
+    // neige à venir : moment du curseur en heures depuis le début du calcul (nT, valeur « posée », redessin de la page) et sa valeur vivante (ntR, à chaque image) ;
+    // soleil : jour précédent gardé dessous pendant le fondu
+    const [nT, setNT] = useState(0), ntR = useRef(0), nfM = useRef({ k: -1, t: 0, maj: 0, raf: 0, att: null }), nxImg = useRef(null), nxRng = useRef(null), nxTxt = useRef(null), soPrev = useRef(null), soCur = useRef(null);
     const [SK, setSK] = useState(undefined), [NJ, setNJ] = useState(undefined), [MO, setMO] = useState(undefined), [CT, setCT] = useState(null), [mg, setMg] = useState(undefined), [bra, setBra] = useState(undefined);
     useEffect(() => { css(); const t0 = document.title; document.title = 'Montagne et ski · Embellie'; document.body.classList.add('ocean'); scrollTo(0, 0);
       const J = u => fetch((window.DATA_BASE || '') + u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
@@ -398,18 +402,39 @@
       const nf = d.i > 0 && f.J[d.i - 1] && f.J[d.i - 1].nei[1] > 5;
       return s.x >= SO_GS ? [3, nf ? 'Soleil et neige fraîche' : 'Grand soleil'] : s.x >= SO_EC ? [2, nf ? 'Éclaircies et neige fraîche' : 'Éclaircies'] : d.rj > 1 ? [1, 'Quelques flocons'] : [2, 'Gris mais sec']; };
     const icS = (f, d) => { const s = d.rj > 1 ? null : soD(f, d); return s && M.ico ? M.ico(0, 0, 1 - s.x, true) : icJ(d); };   // icône du ciel : même règle, nébulosité = 1 - part au soleil
+    // neige à venir sur un axe du temps réel (heures depuis t0) : étapes = maintenant (pas encore de neige), puis la fin de chaque jour (cumul) ;
+    // entre deux étapes, l'image suivante apparaît en fondu selon le moment. HT : fin du dernier jour.
+    const t0AV = AV ? Date.parse(String(AV.t0).replace(/T(\d\d)Z$/, 'T$1:00Z')) : NaN, EJ = AV ? AV.jours.map(j => finJ(j.jour)) : [], HT = AV ? (EJ[EJ.length - 1] - t0AV) / 36e5 : 0;
+    const ET = AV ? [{ h: 0, img: null }, ...AV.jours.map((j, k) => ({ h: (EJ[k] - t0AV) / 36e5, img: j.img, zoom: j.zoom, j: k + 1 }))] : [];
+    const seg = h => { let i = 0; while (i < ET.length - 2 && h >= ET[i + 1].h - 1e-6) i++; const a = ET[i], b = ET[i + 1]; return [i, b ? Math.min(1, Math.max(0, (h - a.h) / Math.max(1e-6, b.h - a.h))) : 0]; };
+    const jourH = h => { const t = t0AV + h * 36e5; const k = EJ.findIndex(e => t <= e + 6e4); return k < 0 ? EJ.length : k + 1; };
     // couche jour par jour affichée (même lecteur pour les deux) : SER ; NS jours ; jC jour choisi
-    const nfOn = couche === 'avenir' && !!AV, soOn = couche === 'soleil' && !!SO, SER = nfOn ? AV : soOn ? SO : null, NS = SER ? SER.jours.length : 0, jC = SER ? Math.min(Math.max(jn, 1), NS) : 1;
+    const nfOn = couche === 'avenir' && !!AV, soOn = couche === 'soleil' && !!SO, SER = nfOn ? AV : soOn ? SO : null, NS = SER ? SER.jours.length : 0, jC = SER ? (nfOn ? Math.min(NS, jourH(nT)) : Math.min(Math.max(jn, 1), NS)) : 1;
     // une image chargée une fois (Image gardée) ; rappel à la fin du chargement (nouveau rendu)
     const nfCharge = f => { const C = nfC.current; let e = C.get(f); if (!e) { e = { ok: false, im: new Image() }; C.set(f, e); e.im.onload = () => { e.ok = true; setNfZ(x => x + 1); }; e.im.src = url(f); } return e.ok; };
     useEffect(() => { if (!SER) { setLec(false); return; } SER.jours.forEach(j => nfCharge(j.img)); if (SER.fond) nfCharge(SER.fond);
       // à la première ouverture de chaque couche : les jours défilent une fois (de demain à J+7 ; le soleil revient ensuite à demain), sauf si l'animation est réduite dans les réglages
-      if (!nfVu.current.has(couche)) { nfVu.current.add(couche); const calme = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; setJn(calme && !soOn ? NS : 1); nfAuto.current = !calme; setLec(!calme); }
-      else { nfAuto.current = false; setLec(false); setJn(soOn ? 1 : NS); }   // couche rouverte : demain pour le soleil, le cumul complet pour la neige
+      if (!nfVu.current.has(couche)) { nfVu.current.add(couche); const calme = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; setJn(calme && !soOn ? NS : 1); if (nfOn) { ntR.current = calme ? HT : 0; setNT(ntR.current); } nfAuto.current = !calme; setLec(!calme); }
+      else { nfAuto.current = false; setLec(false); setJn(soOn ? 1 : NS); if (nfOn) { ntR.current = HT; setNT(HT); } }   // couche rouverte : demain pour le soleil, le cumul complet pour la neige
       const t = setTimeout(() => { if (SER.fond_zoom) nfCharge(SER.fond_zoom); }, 1500); return () => clearTimeout(t); }, [couche, !!SER]);
-    useEffect(() => { if (!SER || !lec) return;
+    const momH = h => { if (!AV) return ''; if (h < .5) return 'maintenant'; const t = t0AV + h * 36e5, k = EJ.findIndex(e => Math.abs(e - t) < 30 * 6e4); if (k >= 0) return jLab(AV.jours[k].jour, true);
+      const q = paris(t), a = paris(Date.now()); return `${q.k === a.k ? 'aujourd’hui' : q.k === paris(Date.now() + 864e5).k ? 'demain' : q.j + ' ' + q.d}, ${q.h}${NB}h`; };
+    const vise = (h, fin) => { const M_ = nfM.current; h = Math.min(HT, Math.max(0, h)); ntR.current = h; M_.att = h;
+      const applique = () => { M_.raf = 0; const x = M_.att, n = performance.now(); if (x == null) return; if (!fin && n - M_.t < 33) { M_.raf = requestAnimationFrame(applique); return; }
+        M_.t = n; M_.att = null; const [i, f] = seg(x);
+        if (i !== M_.k || fin || n - M_.maj > 250) { M_.maj = n; setNT(x); return; }   // nouvelle étape (autres images), pastilles (4 fois/s), ou fin : vrai rendu
+        const im = nxImg.current; if (im) im.style.opacity = f.toFixed(3);
+        const r = nxRng.current; if (r) { r.value = x; r.style.setProperty('--p', (x / HT * 100).toFixed(2) + '%'); }
+        const tx = nxTxt.current; if (tx && tx.firstChild) tx.firstChild.data = momH(x); };   // le nœud de texte de Preact lui-même : le rendu suivant le retrouve
+      if (fin) { cancelAnimationFrame(M_.raf); applique(); } else if (!M_.raf) M_.raf = requestAnimationFrame(applique); };
+    useEffect(() => { nfM.current.k = seg(nT)[0]; });
+    useEffect(() => { if (!nfOn || !lec) return;   // lecture : un jour en 1,1 s (≈ 22 h par seconde), en continu
+      let raf = 0; const h0 = ntR.current >= HT - .01 ? 0 : ntR.current, t0 = performance.now();
+      const pas = () => { const h = Math.min(HT, h0 + (performance.now() - t0) / 1100 * 24); if (h >= HT) { vise(HT, true); nfAuto.current = false; setLec(false); return; } vise(h); raf = requestAnimationFrame(pas); };
+      raf = requestAnimationFrame(pas); return () => cancelAnimationFrame(raf); }, [nfOn, lec]);
+    useEffect(() => { if (!SER || !lec || nfOn) return;
       if (jC >= NS) { if (soOn && nfAuto.current) { const t = setTimeout(() => { nfAuto.current = false; setLec(false); setJn(1); }, 1500); return () => clearTimeout(t); } nfAuto.current = false; setLec(false); return; }
-      const t = setTimeout(() => { const s = SER.jours[jC]; if (!s || nfCharge(s.img)) setJn(jC + 1); else setNfZ(x => x + 1); }, jC === 1 ? 1300 : 950); return () => clearTimeout(t); }, [couche, !!SER, lec, jC, nfZ]);
+      const t = setTimeout(() => { const s = SER.jours[jC]; if (!s || nfCharge(s.img)) setJn(jC + 1); else setNfZ(x => x + 1); }, soOn ? 1500 : jC === 1 ? 1300 : 950); return () => clearTimeout(t); }, [couche, !!SER, lec, jC, nfZ]);
     useEffect(() => { nfP.current = jC; });
     useEffect(() => { setSv(null); }, [couche]);
     // grilles de valeurs du survol (carte_fr.*.valeurs : PNG en niveaux de gris, un point sur 4 de l'image agrandie), lues une fois dans un canvas ; null tant qu'elles se chargent
@@ -497,6 +522,11 @@
     // au-delà (prévisions des stations : environ 141 h) : la carte de neige fraîche au point de la station, en haut des pistes (carte_fr.avenir.stations, même calcul que
     // la carte), ajoutée au dernier cumul des prévisions de la station : le chiffre continue sans saut et ne baisse jamais d'un jour au suivant
     const nfSt = (f, k) => { const a = AV && AV.stations && f && AV.stations[f.id]; return a && ok(a[k - 1]) ? a[k - 1] : null; };
+    // neige fraîche d'une station suivie au moment du curseur (nT) : cumul heure par heure de sa vraie prévision tant qu'elle couvre ce moment ;
+    // au-delà, le cumul du dernier jour complet (carte au point de la station) : jamais de chiffre inventé entre deux jours
+    const cumX = f => { if (!AV || !f) return null; if (nT <= .01) return 0; const ie = Math.round((t0AV + nT * 36e5 - runMG) / 36e5);
+      if (f.nei && ok(ie) && mg && ie <= mg.heures) { let x = 0; for (let i = Math.max(0, mg.i0 || 0); i < ie; i++) x += f.nei[0][i] || 0; return Math.round(x); }
+      const k = jourH(nT) - (EJ.some(e => Math.abs(e - (t0AV + nT * 36e5)) < 6e4) ? 0 : 1); return k >= 1 ? cumK(f, k) : null; };
     const cumK = (f, k) => { const c = cumJ(f, k); if (c != null) return c; const m = nfSt(f, k); if (m == null) return null; if (!kMax) return Math.round(m);
       const b = cumJ(f, kMax), m0 = nfSt(f, kMax); return b == null || m0 == null ? null : Math.round(b + Math.max(0, m - m0)); };
     // points affichés selon la couche : stations SkiRadar (neige, ouverture) ou stations suivies (neige à venir, soleil)
@@ -527,7 +557,7 @@
     // soleil : heures de soleil en haut des pistes le jour choisi, couleur selon la part du jour au soleil
     const valJ = z => { if (z.v.so) { const v = soH(z.o.f, jC); if (!v) return null; const p = (SO.jours[jC - 1] || {}).poss || 8.5, x = cl(v[0] / p, 0, 1);
         return { t: `${hS(v[0], p)}${NB}h`, c: coulSO(x), fg: x >= .4 ? '#13224A' : '#fff' }; }
-      const n = cumK(z.o.f, jC); return n == null ? null : n >= 1 ? { t: `+${n}`, c: coulNF(n) } : { z: 1 }; };
+      const n = nfOn ? cumX(z.o.f) : cumK(z.o.f, jC); return n == null ? null : n >= 1 ? { t: `+${n}`, c: coulNF(n) } : { z: 1 }; };
     const vJ = z => z.v && (z.v.nf || z.v.so) ? valJ(z) : z.v;
     const base = (la, lo) => { const [fx, fy] = ctr(la, lo); return [l0 + fx * Sw, t0 + fy * Sh]; };   // position à l'écran au zoom 1, sans décalage
     // placement d'un palier P, en coordonnées de carte (base × P) : il ne dépend ni du cadrage ni de ce qui est posé sur la carte, donc rien n'apparaît ni ne
@@ -589,7 +619,16 @@
       // dès qu'elles sont chargées. Image précédente gardée dessous pendant le fondu (neige : en avançant seulement, le cumul ne fait que grandir ; soleil : toujours)
       const pos = `left:${l0.toFixed(1)}px;top:${t0.toFixed(1)}px;width:${Sw.toFixed(1)}px;height:${Sh.toFixed(1)}px`, gros = P >= 1.4;
       const nfI = j => { const d = SER.jours[j - 1]; if (!d) return null; if (gros && d.zoom && nfCharge(d.zoom)) return url(d.zoom); return url(d.img); };
-      const jP = nfP.current, nfImg = SER ? [SER.fond ? html`<img key="nf-fond" src=${url(gros && SER.fond_zoom && nfCharge(SER.fond_zoom) ? SER.fond_zoom : SER.fond)} alt="" draggable="false" style=${pos}/>` : null,
+      if (soOn && soCur.current !== jC) { soPrev.current = soCur.current; soCur.current = jC; }
+      const fondI = SER && SER.fond ? html`<img key="nf-fond" src=${url(gros && SER.fond_zoom && nfCharge(SER.fond_zoom) ? SER.fond_zoom : SER.fond)} alt="" draggable="false" style=${pos}/>` : null;
+      const imE = e => gros && e.zoom && nfCharge(e.zoom) ? url(e.zoom) : url(e.img);
+      const [si, sf] = nfOn ? seg(nT) : [0, 0], eA = ET[si], eB = ET[si + 1];
+      const jP = nfP.current, nfImg = nfOn ? [fondI,
+        eA && eA.img ? html`<img key=${'nf-' + eA.img} src=${imE(eA)} alt=${`Carte des massifs français : neige fraîche prévue, cumul jusqu’au ${new Date(t0AV + eA.h * 36e5).toISOString().slice(0, 13)} h UTC`} draggable="false" style=${pos}/>` : null,
+        eB && eB.img ? html`<img key=${'nf-' + eB.img} ref=${nxImg} src=${imE(eB)} alt="" draggable="false" style=${pos + ';opacity:' + sf.toFixed(3)}/>` : null]
+      : soOn ? SER.jours.map((d, i) => { const k = i + 1, cur = k === jC, pr = k === soPrev.current;
+          return html`<img key=${'so-' + k} class=${cur ? 'mt-soi mt-soc' : 'mt-soi'} src=${nfI(k)} alt=${cur ? `Carte des massifs français : heures de soleil prévues le ${d.jour}` : ''} draggable="false" style=${pos + `;opacity:${cur || pr ? 1 : 0};z-index:${cur ? 2 : pr ? 1 : 0}`}/>`; })
+      : SER ? [SER.fond ? html`<img key="nf-fond" src=${url(gros && SER.fond_zoom && nfCharge(SER.fond_zoom) ? SER.fond_zoom : SER.fond)} alt="" draggable="false" style=${pos}/>` : null,
         jP >= 1 && jP <= NS && (SER.fond ? jP < jC : jP !== jC) ? html`<img key=${couche + '-p' + jP} src=${nfI(jP)} alt="" draggable="false" style=${pos}/>` : null,
         html`<img key=${couche + '-' + jC} class="mt-nfi" src=${nfI(jC)} alt=${soOn ? `Carte des massifs français : heures de soleil prévues le ${SER.jours[jC - 1].jour}` : `Carte des massifs français : neige fraîche prévue d’ici ${SER.jours[jC - 1].jour}`} draggable="false" style=${pos}/>`] : null;
       // contours des pays (img/contours.json : Mercator long. -12,6 à 9,9, haut à 51,5° N, 10 000 × 6 250) recalés sur la boîte de la carte
@@ -634,7 +673,7 @@
     // lecteur de jours (neige fraîche cumulée) : lecture / pause et un bouton par jour, de demain à J+7
     const kDem = paris(now + 864e5).k, jLab = (iso, long) => { const [y, m, d] = iso.split('-').map(Number), w = jSem(iso);
       return long ? (paris(Date.UTC(y, m - 1, d, 12)).k === kDem ? 'demain soir' : `${JSEM[w]} ${d === 1 ? '1er' : d} au soir`) : JSEM[w].slice(0, 3) + '.'; };
-    const lire = () => { nfAuto.current = false; if (lec) { setLec(false); return; } if (jC >= NS) setJn(1); setLec(true); };
+    const lire = () => { nfAuto.current = false; if (lec) { setLec(false); return; } if (nfOn) { if (ntR.current >= HT - .01) { ntR.current = 0; setNT(0); } } else if (jC >= NS) setJn(1); setLec(true); };
     // soleil : nom du jour (« demain », « samedi 20 ») et la phrase du jour : mer de nuages (soleil au-dessus de…), sinon où il y a le plus de soleil
     const DANS = { 'Alpes du Nord': 'dans les Alpes du Nord', 'Alpes du Sud': 'dans les Alpes du Sud', 'Pyrénées': 'dans les Pyrénées', 'Massif central': 'dans le Massif central', Jura: 'dans le Jura', Vosges: 'dans les Vosges', Corse: 'en Corse' };
     const jLabS = iso => { const [y, m, d] = iso.split('-').map(Number); return paris(Date.UTC(y, m - 1, d, 12)).k === kDem ? 'demain' : `${JSEM[jSem(iso)]} ${d === 1 ? '1er' : d}`; };
@@ -645,12 +684,16 @@
       const best = P.reduce((x, y) => y.h > x.h ? y : x);
       const ou = `${DANS[best.r] || 'dans : ' + best.r} (${hS(best.h, d.poss || 8.5)}${NB}h)`;
       return html`${tete}${P.every(x => x.p >= .7) ? 'grand soleil sur tous les massifs' : best.p < .2 ? 'peu de soleil sur les massifs' : best.p < .4 ? `plutôt gris, quelques éclaircies ${ou}` : `le plus de soleil ${ou}`}${sur}`; };
-    const lecteur = SER ? html`<div class="mt-nfp" role="group" aria-label=${soOn ? 'Soleil prévu : choisir le jour' : 'Neige fraîche prévue : choisir le jour'}>
-        <p class=${'mt-nft' + (soOn ? ' mt-nfs' : '')} aria-live="polite">${soOn ? soTxt(jC) : html`Neige fraîche d’ici <b>${jLab(AV.jours[jC - 1].jour, true)}</b>${AV.jours[jC - 1].part === 0 ? ' · pas de neige prévue' : jC >= 4 ? html` · <em>moins sûr</em>` : ''}`}</p>
+    const lecteur = SER ? html`<div class=${'mt-nfp' + (nfOn ? ' mt-nfp2' : '')} role="group" aria-label=${soOn ? 'Soleil prévu : choisir le jour' : 'Neige fraîche prévue : choisir le jour'}>
+        <p class=${'mt-nft' + (soOn ? ' mt-nfs' : '')} aria-live="polite">${soOn ? soTxt(jC) : html`Neige fraîche d’ici <b ref=${nxTxt}>${momH(nT)}</b>${AV.jours[jC - 1].part === 0 ? ' · pas de neige prévue' : jC >= 4 ? html` · <em>moins sûr</em>` : ''}`}</p>
         <div class="mt-nfr"><button type="button" class="mt-nfb" aria-label=${lec ? 'Mettre en pause' : 'Faire défiler les jours'} title=${lec ? 'Pause' : 'Faire défiler les jours'} onClick=${lire}>${lec
           ? html`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1.5" width="3.6" height="11" rx="1" fill="currentColor"/><rect x="8.4" y="1.5" width="3.6" height="11" rx="1" fill="currentColor"/></svg>`
           : html`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 1.8v10.4a.6.6 0 0 0 .9.5l8.2-5.2a.6.6 0 0 0 0-1L4.4 1.3a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>`}</button>
-          <div class="mt-nfd">${SER.jours.map((d, k) => html`<button type="button" aria-pressed=${jC === k + 1} aria-label=${soOn ? `Soleil ${jLabS(d.jour)}` : `D’ici ${jLab(d.jour, true)}`} onClick=${() => { nfAuto.current = false; setLec(false); setJn(k + 1); }}>${jLab(d.jour)}<b>${+d.jour.slice(8)}</b></button>`)}</div></div></div>` : null;
+          ${nfOn ? html`<div class="mt-slw"><input ref=${nxRng} class="rng" type="range" min="0" max=${HT} step="0.05" value=${nT} aria-label="Choisir le moment" aria-valuetext=${momH(nT)} style=${'--p:' + (nT / HT * 100).toFixed(2) + '%'}
+              onInput=${e => { nfAuto.current = false; if (lec) setLec(false); vise(+e.target.value); }} onChange=${e => vise(+e.target.value, true)}/>
+            <div class="mt-slj" aria-hidden="true">${AV.jours.map((d, k) => { const a = Math.max(0, (EJ[k] - 864e5 - t0AV) / 36e5), b = (EJ[k] - t0AV) / 36e5, P_ = h => `left:calc(11px + (100% - 22px) * ${(h / HT).toFixed(4)})`;
+              return html`${a > .5 && html`<i style=${P_(a)}></i>`}<span class=${jC === k + 1 ? 'on' : ''} style=${P_((a + b) / 2)}>${jLab(d.jour)}<b>${+d.jour.slice(8)}</b></span>`; })}</div></div>`
+          : html`<div class="mt-nfd">${SER.jours.map((d, k) => html`<button type="button" aria-pressed=${jC === k + 1} aria-label=${soOn ? `Soleil ${jLabS(d.jour)}` : `D’ici ${jLab(d.jour, true)}`} onClick=${() => { nfAuto.current = false; setLec(false); setJn(k + 1); }}>${jLab(d.jour)}<b>${+d.jour.slice(8)}</b></button>`)}</div>`}</div></div>` : null;
     // bulle du survol : position à l'écran → carte (même projection que les calques : vue V, puis boîte l0, t0, Sw, Sh) → point de la grille de valeurs
     const bulle = (() => { if (!sv) return null;
       if (couche === 'neige' && VALS && VALS.ep) {   // épaisseur au sol : cm = (v / 12)² (255 : sans donnée), source 1 modèle / 2 bulletin du massif
