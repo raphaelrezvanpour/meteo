@@ -3524,7 +3524,7 @@ function APropos({ sp }) {
   useEffect(() => { document.body.classList.add('ap-on'); return () => document.body.classList.remove('ap-on'); }, []);
   return html`<main class="ap">
     <header class="ap-hero">
-      <picture><source media="(max-width: 700px)" srcset=${AP_PAYS_M}/><img src=${AP_PAYS} alt="" width="1920" height="1080" fetchpriority="high"/></picture>
+      <picture><source media="(max-width: 700px)" srcset=${AP_PAYS_M}/><img src=${AP_PAYS} alt="" width="1920" height="1156" fetchpriority="high"/></picture>
       <div class="ap-hero-in">
         <h1>Qui fait Embellie</h1>
         <p class="ap-cit">${cit}</p>

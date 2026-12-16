@@ -2098,12 +2098,12 @@ aside.pnx-ferme{transform:translateX(calc(100% + 160px))!important;visibility:hi
 /* ---------- page « Qui fait Embellie » (v3) : paysage plein cadre, récit, frise, en bref, nous écrire ---------- */
 .ap{background:#FCFAF6;color:#13224A;overflow:hidden}
 .ap-hero{position:relative;min-height:clamp(520px,76vh,780px);display:flex;align-items:flex-end;color:#fff;isolation:isolate}
-.ap-hero picture,.ap-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 60%;z-index:-2}
+.ap-hero picture,.ap-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:20% 60%;z-index:-2}
 .ap-hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(8,20,48,.35) 0%,rgba(8,20,48,0) 30%,rgba(8,20,48,0) 48%,rgba(8,18,40,.62) 100%)}
 .ap-hero-in{width:100%;max-width:1180px;margin:0 auto;padding:0 48px 150px}
-.ap-hero h1{margin:0 0 18px;font-family:Geist,system-ui,sans-serif;font-size:16px;font-weight:600;letter-spacing:.01em;color:#FFD9A0;display:flex;align-items:center;gap:10px}
-.ap-hero h1::before{content:'';width:28px;height:2px;border-radius:2px;background:#F5A400}
-.ap-cit{margin:0;max-width:13em;font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;font-size:clamp(40px,6.2vw,84px);line-height:1.02;letter-spacing:-.02em;text-wrap:balance;text-shadow:0 2px 24px rgba(5,14,34,.35)}
+.ap-hero h1{margin:0 0 18px;font-family:Geist,system-ui,sans-serif;font-size:16px;font-weight:600;letter-spacing:.01em;color:#fff;text-shadow:0 1px 8px rgba(5,14,34,.45);display:flex;align-items:center;gap:10px}
+.ap-hero h1::before{content:'';width:28px;height:2px;border-radius:2px;background:#fff}
+.ap-cit{margin:0;max-width:12em;font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;font-size:clamp(40px,5.4vw,74px);line-height:1.02;letter-spacing:-.02em;text-wrap:balance;text-shadow:0 2px 24px rgba(5,14,34,.35)}
 .ap-sous{margin:22px 0 0;max-width:34em;font-size:17px;line-height:1.55;color:rgba(255,255,255,.88)}
 /* récit : la photo de Raph remonte sur le paysage */
 .ap-recit{position:relative;max-width:1180px;margin:0 auto;padding:0 48px;display:grid;grid-template-columns:minmax(260px,380px) minmax(0,1fr);gap:72px;align-items:start}
