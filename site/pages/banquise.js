@@ -47,6 +47,11 @@
 .bq3-m .bq3-top{position:absolute;z-index:3;left:14px;right:14px;top:10px;display:flex;flex-direction:column;gap:3px;align-items:flex-start}.bq3-m .bq3-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.bq3-m .bq3-ti h1{font-size:22px;line-height:1.15}.bq3-m .bq3-ti p{margin:0;font-size:12.5px;white-space:nowrap}.bq3-m .bq3-gr{height:120px}
 .bq3-bas{position:absolute;left:0;right:0;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.bq3-bas::-webkit-scrollbar{display:none}.bq3-m .bq3-sw{flex-wrap:nowrap}.bq3-m .bq3-sw button{flex:none;height:36px;padding:0 13px;font-size:13.5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}.bq3-m .bq3-sw em{font-size:12px}
 .bq3-ti2{position:relative;background:#fff;color:#13224A;border-radius:18px 18px 0 0;z-index:3;box-shadow:0 -6px 18px rgba(0,0,0,.25)}.bq3-ti2::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#D5D0C6;margin:8px auto 0}
+.bq3-sc{display:inline-flex;margin-top:8px;border:1px solid rgba(255,255,255,.3);border-radius:999px;overflow:hidden;background:rgba(10,20,40,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}.bq3-sc button{border:0;background:transparent;color:#DCE6F5;height:34px;padding:0 14px;font:600 13px Geist,system-ui,sans-serif;cursor:pointer}.bq3-sc button[aria-pressed=true]{background:#fff;color:#0C1C3A}.bq3-sc button:focus-visible{outline:2px solid #F5B841;outline-offset:-2px}
+.bq3-m .bq3-top .bq3-sc{margin-top:6px}.bq3-m .bq3-sc button{height:32px;padding:0 13px}
+.bq3-ep{display:inline-flex;align-items:center;gap:8px}.bq3-epb{display:inline-flex;border-radius:3px;overflow:hidden}.bq3-epb i{display:block;width:22px;height:10px}.bq3-epl{display:inline-flex;gap:0;font-size:11px;color:#C9D3E6}.bq3-epl span{width:22px;text-align:left;transform:translateX(-4px)}
+.bq-epc{display:block;width:100%;height:auto;margin-top:6px}.bq-epc text{font:11.5px Geist,system-ui,sans-serif;fill:#5B6680}.bq-epk{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12.5px;color:#5B6680}.bq-epk span{display:inline-flex;align-items:center;gap:6px}.bq-epk i{display:inline-block;width:16px;height:3px;border-radius:2px}
+.bq3-lgep{display:flex;flex-wrap:wrap;gap:4px 12px;padding:10px 16px 0;font-size:12px;color:#5B6680}.bq3-lgep .bq3-epl{color:#5B6680}
 .bq3-lgm{margin:0;padding:0 16px 16px;font-size:11.5px;color:#5B6680;line-height:1.45}.bq3-ti2 .sv-lec{margin:8px 12px 0;border-radius:10px}
 /* carte qu'on déplace et qu'on zoome (Geste, même code que Cyclones) */
 .bq3-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;cursor:grab}.bq3-ge:active{cursor:grabbing}.bq3-ge img{-webkit-user-drag:none}
@@ -310,12 +315,12 @@ void main(){
   // occ : rectangles déjà occupés (titre, boutons, ruban, outils) où l'on ne pose ni point ni étiquette ; zone [W, haut, bas] : où les étiquettes peuvent aller
   // rep (repères : points et noms des mers, noms des régions, parallèles) : masqués par défaut ; une mer choisie (sel) reste montrée ;
   // bord : trait jaune du bord habituel (sujet de la carte : la comparaison à d'habitude), affiché par défaut, masquable depuis la légende
-  function CarteBq({ P, V, url, cad, W, Wc, Hc, haut, bas, occ, mob, sel, setSel, enAnim, rep, bord, H, glOk, setGlOk }) {
-    const [zOk, setZOk] = useState(false), avecGl = !!(P.gl && glOk !== false && F && F.gl.ok), veut = V.s > 1.5;
+  function CarteBq({ P, V, url, cad, W, Wc, Hc, haut, bas, occ, mob, sel, setSel, enAnim, rep, bord, H, glOk, setGlOk, ep }) {
+    const [zOk, setZOk] = useState(false), avecGl = !ep && !!(P.gl && glOk !== false && F && F.gl.ok), veut = V.s > 1.5;
     const imgZ = !avecGl && bord && P.carte_zoom;
     useEffect(() => { if (!veut || zOk || !imgZ) return; let fini = false; const im = new Image(); im.onload = () => { if (!fini) setZOk(true); }; im.src = url(P.carte_zoom); return () => { fini = true; }; }, [veut, zOk, imgZ]);
     // image : tant que la carte WebGL n'est pas prête (ou à sa place) ; sans le trait jaune (carte_nu) quand le bord est masqué ou dessiné en vectoriel
-    const nu = P.carte_nu && (!bord || P.bord), src = nu ? url(P.carte_nu) : zOk && V.s > 1.2 ? url(P.carte_zoom) : url(P.carte_hd || P.carte);
+    const nu = P.carte_nu && (!bord || P.bord), src = ep ? url(P.ep.carte_hd || P.ep.carte) : nu ? url(P.carte_nu) : zOk && V.s > 1.2 ? url(P.carte_zoom) : url(P.carte_hd || P.carte);
     const S = cad.S * V.s, l = cad.l * V.s + V.x, t = cad.t * V.s + V.y, px = e => [l + e.x / 100 * S, t + e.y / 100 * S];
     const sous = ([x, y], m) => occ.some(q => x > q[0] - m && x < q[2] + m && y > q[1] - m && y < q[3] + m);
     const dedans = p => p[0] > 8 && p[0] < W - 8 && p[1] > haut && p[1] < bas - 4 && !sous(p, 4);
@@ -380,7 +385,7 @@ void main(){
     const [, setPolice] = useState(0);
     useEffect(() => { document.fonts && document.fonts.ready.then(() => setPolice(1)); const f = () => setPolice(x => x + 1); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);   // police chargée ou fenêtre changée : on remesure le titre
     const pnF = E.usePnx('banquise', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
-    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [h, setH] = useState('N'), [sel, setSel] = useState(null), [comp, setComp] = useState(null), [ext, setExt] = useState('min');
+    const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [h, setH] = useState('N'), [sel, setSel] = useState(null), [comp, setComp] = useState(null), [ext, setExt] = useState('min'), [cou, setCou] = useState('ext'), [epM, setEpM] = useState('moy');
     useEffect(() => { css(); const t0 = document.title; document.title = 'Banquise · Embellie'; document.body.classList.add('ocean'); E.charge('banquise').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     const H = F.useHorloge(J && J.poles && J.poles[h] && J.poles[h].gl ? J.poles[h].gl.jours.length : 0);
     useEffect(() => { setSel(null); H.stop(); H.pose(H.n - 1); setComp(null); setExt(h === 'N' ? 'min' : 'max'); }, [h]);
@@ -430,7 +435,12 @@ void main(){
     const alerte = !J || !P || retard;
     const verdict = mob ? html`<p class=${'bq3-un' + (alerte ? ' bq3-unl' : '')} title=${pill ? `${quoi} · ${pill.t}` : quoi}><i class=${'bq3-p' + (pill ? pill.n : 0)}></i>${alerte && pill ? `${quoi} · ${pill.t}` : quoi.replace(' de glace,', ',').replace(' plus faible étendue pour', ' plus faible pour')}</p>`
       : html`<div class="bq3-vd"><b>${quoi}</b>${pill && html`<span class=${'bq3-pl bq3-p' + pill.n}><i></i>${pill.t}</span>`}</div>`;
-    const lecture = G && glOk !== false ? html`<${F.Lecture} H=${H} pret=${glOk === true} lab=${k => dC(G.jours[k])}/>` : null;
+    const EP = P && P.ep && P.ep.carte ? P.ep : null, epOn = cou === 'ep' && !!EP;
+    const lecture = !epOn && G && glOk !== false ? html`<${F.Lecture} H=${H} pret=${glOk === true} lab=${k => dC(G.jours[k])}/>` : null;
+    const swC = EP ? html`<div class="bq3-sc" role="group" aria-label="Ce que montre la carte">${[['ext', 'Étendue'], ['ep', EP.hors ? `Épaisseur au ${dC(EP.fin)}` : 'Épaisseur']].map(([k, t]) => html`<button type="button" aria-pressed=${(k === 'ep') === epOn} onClick=${() => setCou(k)}>${t}</button>`)}</div>` : null;
+    const epSem = EP ? `semaine du ${dC(EP.debut)} au ${dC(EP.fin)}` : '';
+    const epHors = EP && EP.hors ? ` · hors saison : ${id === 'N' ? 'mesurée d’octobre à avril' : 'mesurée d’avril à octobre'}, dernière mesure` : '';
+    const legEp = EP ? html`<span class="bq3-ep">épaisseur<span><span class="bq3-epb">${EP.couleurs.map(c => html`<i style=${`background:${c}`}></i>`)}</span><span class="bq3-epl" aria-hidden="true">${EP.classes.map(v => html`<span>${fr(v)}</span>`)}</span></span>m</span><span>${epSem}${epHors}</span>` : null;
     const MB = P ? MOIS[(P.bord_mois || +(P.carte_date || P.date || '2000-01').slice(5, 7)) - 1] : '';
     const btBord = (cls = '') => html`<button type="button" class=${'bq3-bb ' + cls} aria-pressed=${bord} title=${bord ? 'Masquer le bord habituel' : 'Afficher le bord habituel'} onClick=${() => setBord(!bord)}><i class="bq3-g2"></i>bord habituel en ${MB} (médiane 1981-2010)<span class="bq3-sw2"><i></i></span></button>`;
     const legende = html`<span><i class="bq3-g1"></i>glace : 15 → 100 % de la surface</span>${P && P.bord_mois !== null && (P.bord ? btBord() : html`<span><i class="bq3-g2"></i>bord habituel en ${MB} (médiane 1981-2010)</span>`)}${mers.length > 0 && rep && html`<span><span class="bq3-g3">${[-60, -30, -15, 0, 15, 30].map(p => html`<i style=${`background:${coulPct(p)}`}></i>`)}</span>mers : moins ← → plus de glace que d’habitude</span>`}`;
@@ -443,16 +453,16 @@ void main(){
     const vide = msg => html`<div class="bq3-vide" style=${`padding-right:${droite + 30}px;padding-top:${boite ? boite.b : 64}px;padding-bottom:${Hm - bas}px`}>${msg}</div>`;
     const carte = !P ? vide('Carte indisponible : pas de données pour le moment.') : !P.carte && !P.gl ? vide('Carte du jour indisponible : l’image de la glace n’a pas pu être lue au dernier calcul.')
       : html`<${Geste} key=${'g' + id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} extra=${btRep}
-          rendu=${V => html`<${CarteBq} P=${P} V=${V} url=${url} cad=${cad} W=${W} haut=${hautL} bas=${bas} occ=${occ} mob=${mob} sel=${sel} setSel=${setSel} Wc=${Wv} Hc=${Hm} enAnim=${enAnim} rep=${rep} bord=${bord} H=${H} glOk=${glOk} setGlOk=${x => setGlP(o => ({ ...o, [id]: x }))}/>`}/>`;
+          rendu=${V => html`<${CarteBq} P=${P} V=${V} url=${url} cad=${cad} W=${W} haut=${hautL} bas=${bas} occ=${occ} mob=${mob} sel=${sel} setSel=${setSel} Wc=${Wv} Hc=${Hm} enAnim=${enAnim} rep=${rep} bord=${bord && !epOn} H=${H} glOk=${glOk} setGlOk=${x => setGlP(o => ({ ...o, [id]: x }))} ep=${epOn}/>`}/>`;
     const haut = mob ? html`<section class="bq3 bq3-m" style="margin-top:-16px">
-        <div class="bq3-map" style=${`height:${Hm}px`}>${carte}<div class="bq3-gr"></div><div class="bq3-top" ref=${topR}>${titre}${verdict}</div>
+        <div class="bq3-map" style=${`height:${Hm}px`}>${carte}<div class="bq3-gr"></div><div class="bq3-top" ref=${topR}>${titre}${verdict}${swC}</div>
           <div class="bq3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
-        <div class="bq3-ti2" style=${`margin-top:-${TIROIR}px`}>${lecture}${fiche}${P && P.carte && html`<p class="bq3-lgm">Sur la carte : glace du bleu (15 %) au blanc (100 %)${bord ? ' · trait jaune, bord habituel du mois (médiane 1981-2010)' : ''}${mers.length && rep ? ' · points, les mers (rouge : moins de glace que d’habitude, bleu : plus) ; touchez-en une pour son détail' : ''}. Crédit : Sea Ice Index, NSIDC.${P.bord && P.bord_mois !== null ? html` ${btBord('bq3-bbm')}` : ''}</p>`}</div></section>`
+        <div class="bq3-ti2" style=${`margin-top:-${TIROIR}px`}>${lecture}${epOn && html`<div class="bq3-lgep">${legEp}</div>`}${fiche}${P && P.carte && !epOn && html`<p class="bq3-lgm">Sur la carte : glace du bleu (15 %) au blanc (100 %)${bord ? ' · trait jaune, bord habituel du mois (médiane 1981-2010)' : ''}${mers.length && rep ? ' · points, les mers (rouge : moins de glace que d’habitude, bleu : plus) ; touchez-en une pour son détail' : ''}. Crédit : Sea Ice Index, NSIDC.${P.bord && P.bord_mois !== null ? html` ${btBord('bq3-bbm')}` : ''}</p>`}</div></section>`
       : html`<section class="bq3 bq3-d" style="margin-top:-22px">
         <div class="bq3-map" style=${`height:${Hm}px`}>${carte}<div class="bq3-gr"></div>
-          <div class="bq3-top" ref=${topR}>${titre}${verdict}${sw}</div>
+          <div class="bq3-top" ref=${topR}>${titre}${verdict}${sw}${swC}</div>
           <aside class=${'bq3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="banquise"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="banquise"/>`}
-          ${P && P.carte && html`<div class="bq3-sb"><div class="bq3-lg">${legende}<span class="bq3-cr">Crédit : Sea Ice Index, NSIDC</span></div>${lecture}</div>`}</div></section>`;
+          ${P && P.carte && html`<div class="bq3-sb"><div class="bq3-lg">${epOn ? legEp : legende}<span class="bq3-cr">${epOn ? 'Crédit : CS2SMOS, AWI' : 'Crédit : Sea Ice Index, NSIDC'}</span></div>${lecture}</div>`}</div></section>`;
     if (!J || !P) return html`<main class="stp"><div class="st-in">${haut}${J && html`<${StComp} q=${comprendre(id, P, J)}/>`}</div>${J && J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
 
     // ---------- la saison en chiffres ----------
@@ -483,11 +493,45 @@ void main(){
         droite=${html`<span class="bq-tg" role="group" aria-label="Maximum ou minimum">${[['max', 'Maximum'], ['min', 'Minimum']].map(([k, t]) => html`<button type="button" aria-pressed=${ext === k} onClick=${() => setExt(k)}>${t}</button>`)}</span>`}>
         <${StBarres} data=${data} mob=${mob} lo=${lo} hi=${hi} pas=${hi - lo > 8 ? 2 : 1} fmt=${(v_, ax) => ax ? String(v_) : Mk(v_)} coul=${coulAn} ligne=${X.dernier && ok(X.dernier.normale) ? { v: X.dernier.normale, label: 'moyenne 1981-2010', coul: '#13224A' } : null}/>
         <p class="bq-cred">Calcul Embellie sur les données quotidiennes du NSIDC (Sea Ice Index). ${an} en orange${X.dernier && X.dernier.prov ? ' (provisoire)' : ''}, record bas en rouge.</p></${StBloc}>`;
+    // ---------- épaisseur de la glace (prototype CS2SMOS, AWI) : chiffres de la dernière semaine et courbes par saison ----------
+    const EPg = P.ep && P.ep.series ? P.ep : null;
+    const km3 = v => fr(String(Math.round(+v * 10) * 100)).replace(/\B(?=(\d{3})+(?!\d))/g, NB);   // milliers de km³ → « 10 700 »
+    const blocEp = EPg && (() => {
+      const m = epM === 'moy' ? 1 : 2, unit = m === 1 ? 'm' : 'milliers de km³', fmtv = v => m === 1 ? `${fr((+v).toFixed(2))}${NB}m` : `${km3(v)}${NB}km³`;
+      const ecartTxt = (v, r) => ok(v) && ok(r) ? `${v - r >= 0 ? '+' : '−'}${fr(Math.abs(v - r).toFixed(2))}${NB}m (${pc((v - r) / r * 100)})` : '—';
+      const items = [{ l: `Épaisseur moyenne, ${dC(EPg.debut)} – ${dC(EPg.fin)}`, v: ok(EPg.moy) ? `${fr((+EPg.moy).toFixed(2))}${NB}m` : '—', s: EPg.hors ? 'dernière mesure de la saison' : 'moyenne sur 7 jours, glace d’au moins 15 %' },
+        { l: 'Volume de glace', v: ok(EPg.vol) ? `${km3(EPg.vol)}${NB}km³` : '—', s: 'épaisseur × surface couverte' },
+        ok(EPg.ref_moy) && { l: 'Écart à 2010-2019, même date', v: ecartTxt(EPg.moy, EPg.ref_moy), c: EPg.moy < EPg.ref_moy ? ROUGE : BLEU, s: `moyenne 2010-2019 : ${fr((+EPg.ref_moy).toFixed(2))}${NB}m` },
+        ok(EPg.prec_moy) && { l: `Comparé à la saison ${EPg.prec}`, v: ecartTxt(EPg.moy, EPg.prec_moy), c: EPg.moy < EPg.prec_moy ? ROUGE : BLEU, s: `${fr((+EPg.prec_moy).toFixed(2))}${NB}m à la même date` },
+        EPg.rang && (EPg.rang[0] <= EPg.rang[1] / 2 ? { l: 'Rang à cette date', v: html`${rangT(EPg.rang[0], EPg.rang[1])} plus mince`, c: EPg.rang[0] <= 3 ? ROUGE : null, s: `sur ${EPg.rang[1]} saisons mesurées, depuis ${id === 'N' ? '2010' : '2011'}` }
+          : { l: 'Rang à cette date', v: html`${rangT(EPg.rang[1] - EPg.rang[0] + 1, EPg.rang[1])} plus épaisse`, c: BLEU, s: `sur ${EPg.rang[1]} saisons mesurées, depuis ${id === 'N' ? '2010' : '2011'}` })].filter(Boolean);
+      const libs = Object.keys(EPg.series).sort(), cour = EPg.saison;
+      const Wc = mob ? 360 : 760, Hc = mob ? 230 : 280, g = 34, dr = 12, ht = 12, bs = 26, X = j => g + j / 182 * (Wc - g - dr);
+      const tous = libs.flatMap(k => EPg.series[k].map(q => q[m])), lo = Math.max(0, Math.floor(Math.min(...tous) * (m === 1 ? 4 : 1)) / (m === 1 ? 4 : 1)), hi = Math.ceil(Math.max(...tous) * (m === 1 ? 4 : 1)) / (m === 1 ? 4 : 1);
+      const Y = v => ht + (1 - (v - lo) / Math.max(1e-6, hi - lo)) * (Hc - ht - bs), pas = m === 1 ? (hi - lo > 2 ? .5 : .25) : (hi - lo > 12 ? 4 : 2);
+      const ligne = k => EPg.series[k].map((q, i) => `${i ? 'L' : 'M'}${X(q[0]).toFixed(1)} ${Y(q[m]).toFixed(1)}`).join('');
+      const MS = Array.from({ length: 7 }, (_, i) => (EPg.deb_mois - 1 + i) % 12);
+      const yt = []; for (let v = lo; v <= hi + 1e-9; v += pas) yt.push(v);
+      const svg = html`<svg class="bq-epc" viewBox=${`0 0 ${Wc} ${Hc}`} role="img" aria-label=${`${m === 1 ? 'Épaisseur moyenne' : 'Volume'} de la glace ${POLE[id].autour}, saison par saison depuis 2010`}>
+        ${yt.map(v => html`<line x1=${g} x2=${Wc - dr} y1=${Y(v)} y2=${Y(v)} stroke="#E8E4DA"/><text x=${g - 6} y=${Y(v) + 4} text-anchor="end">${m === 1 ? fr(v.toFixed(v % 1 ? 2 : 0)) : fr(String(v))}</text>`)}
+        ${MS.map((mo, i) => { const j = i === 0 ? 0 : 17 + (i - 1) * 30.4; return html`<text x=${X(Math.min(176, j + (i === 0 ? 4 : 15)))} y=${Hc - 8} text-anchor="middle">${MOISC[mo]}</text>`; })}
+        ${libs.filter(k => k !== cour && k !== EPg.prec).map(k => html`<path d=${ligne(k)} fill="none" stroke="#B9C6DA" stroke-width="1.2"/>`)}
+        ${EPg.series[EPg.prec] && html`<path d=${ligne(EPg.prec)} fill="none" stroke=${BLEU} stroke-width="1.8"/>`}
+        ${EPg.series[cour] && html`<path d=${ligne(cour)} fill="none" stroke=${ORANGE} stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`}
+      </svg>`;
+      return html`<${StBloc} titre=${`${POLE[id].Le} : l’épaisseur de la glace`} sous=${`Mesurée par satellite ${id === 'N' ? 'd’octobre à avril' : 'd’avril à octobre'} (la fonte fausse la mesure le reste de l’année) · semaine du ${dL(EPg.debut)} au ${dL(EPg.fin)}`}
+          droite=${html`<span class="bq-tg" role="group" aria-label="Épaisseur ou volume">${[['moy', 'Épaisseur'], ['vol', 'Volume']].map(([k, t]) => html`<button type="button" aria-pressed=${epM === k} onClick=${() => setEpM(k)}>${t}</button>`)}</span>`}>
+        <${StChiffres} items=${items}/>
+        <p class="bq-lab" style="margin-top:18px">${m === 1 ? 'Épaisseur moyenne, en mètres' : 'Volume de glace, en milliers de km³'}, saison par saison</p>${svg}
+        <p class="bq-epk"><span><i style=${`background:${ORANGE}`}></i>saison ${cour}</span>${EPg.series[EPg.prec] && html`<span><i style=${`background:${BLEU}`}></i>saison ${EPg.prec}</span>`}<span><i style="background:#B9C6DA"></i>saisons depuis ${libs[0] ? libs[0].slice(0, 4) : '2010'} (un point par mois)</span></p>
+        <p class="bq-cred">Calcul Embellie sur CS2SMOS (Alfred-Wegener-Institut, données CryoSat-2, Sentinel-3 et SMOS de l’ESA). Unité : ${unit}.</p></${StBloc}>`;
+    })();
     const osiTxt = ['N', 'S'].map(k => PS[k] && PS[k].osisaf && ok(PS[k].osisaf.v) ? null : POLE[k].nom).filter(Boolean);
 
     return html`<main class="stp"><div class="st-in">${haut}
       <${StBloc} titre=${`${POLE[id].Le} : la saison en chiffres`} sous=${`Données du ${dL(P.date)} · étendue de la glace de mer en millions de km²`}><${StChiffres} items=${chiffres}/>
         <p class="bq-lab" style="margin-top:18px">Les deux pôles, le même jour</p>${deuxPoles}</${StBloc}>
+      ${blocEp}
       ${c && c.clim && c.y && html`<section class="st-bloc st-an"><${SvAnnee} titre="Comparé aux normales, jour par jour" c=${c} an=${an} fmt=${(x, ax) => ax ? fr(+(+x).toFixed(1)) : Mk(x)} unite="Étendue de la glace" mob=${mob} comp=${cmp} setComp=${setComp} noms=${c.rec_an ? { [c.rec_an]: 'record bas' } : {}}
         sous=${`Étendue de la glace ${POLE[id].autour}, en millions de km², une ligne par année depuis ${ys[0] || 1979} · en pointillés, la moyenne 1981-2010 et le record bas de chaque jour`}/><p class="bq-cred">Crédit : Sea Ice Index, National Snow and Ice Data Center.</p></section>`}
       ${mers.length > 0 ? html`<${StBloc} titre="Mer par mer" sous=${`Les ${mers.length} régions du NSIDC, de la plus en retard à la plus en avance · étendue le ${dm} (moyenne 5 jours) · touchez une mer pour la voir sur la carte`}>
@@ -496,6 +540,6 @@ void main(){
       ${blocExt}
       ${osiTxt.length > 0 && html`<${StBloc} titre="Second avis : OSI SAF"><div class="bq-na">OSI SAF (EUMETSAT) : données indisponibles pour ${osiTxt.join(' et ').replace('Arctique', 'l’Arctique').replace('Antarctique', 'l’Antarctique')} au dernier calcul. Les chiffres de la page viennent du NSIDC.</div></${StBloc}>`}
       <${StComp} q=${comprendre(id, P, J)}/>
-      </div>${J.sources && html`<footer class="oc-src">${J.sources} Crédit : Sea Ice Index, National Snow and Ice Data Center ; EUMETSAT OSI SAF.</footer>`}</main>`;
+      </div>${J.sources && html`<footer class="oc-src">${J.sources} Crédit : Sea Ice Index, National Snow and Ice Data Center ; EUMETSAT OSI SAF.${J.ep_sources ? ' ' + J.ep_sources : ''}</footer>`}</main>`;
   };
 };
