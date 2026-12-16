@@ -83,7 +83,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   const FAM = [['pluie', 'Pluie et neige', ['precip', 'cumul', 'neigefr', 'neigesol', 'neige', 'iso0']], ['temp', 'Température', ['t2m', 't850']],
     ['vent', 'Vent', ['rafales', 'jet']], ['ciel', 'Nuages et orages', ['nuages', 'orages']], ['alt', 'Pression et altitude', ['pmer', 'z500']]];
   const FAMDE = k => (FAM.find(f => f[2].includes(k)) || FAM[0])[0];
-  let ORGA = 'a'; try { ORGA = localStorage.getItem('emb-modeles-orga') === 'b' ? 'b' : 'a'; } catch { }   // maquettes de Raph : A (modèle d'abord) ou B (famille d'abord)
+  try { localStorage.removeItem('emb-modeles-orga'); } catch { }   // ancien réglage des maquettes A/B (Raph a choisi B : famille d'abord)
   const TH = ['cumul', 'precip', 't2m', 'rafales', 'nuages', 'neige', 'orages', 'pmer', 'iso0', 'z500', 't850'];   // toutes les vignettes sont fixes (outils/vignettes_modeles.py)
   const VILLES = [['Aucune', 0], ['Principales', 1], ['Plus', 2], ['Toutes', 3]];
   const lit = (k, d) => { try { const v = localStorage.getItem('emb-modeles-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
@@ -693,9 +693,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       $('mods').innerHTML = MODS.map(([id, m]) => id === MID || DISPO[id] ? `<button type="button" data-m="${id}" aria-pressed="${id === MID && !EON}"${DISPO[id] ? ` title="${m} · ${MODX[id].source} · ${(DISPO[id].resolution || MODX[id].resolution)}"` : ''}>${m}</button>` : `<button type="button" class="mo-bt" disabled aria-label="${m} : bientôt disponible">${m}<small>${DISPO[id] === undefined ? '…' : 'bientôt'}</small></button>`).join('') + (EOK ? `<button type="button" class="mo-ensb" data-ens="1" aria-pressed="${EON}" title="Ensemble américain GEFS : 31 versions du même modèle, pour les probabilités">Ensemble<small>GEFS</small></button>` : '');
       // vignettes : fixes (img/mo-th-*.webp) : mini-cartes de France dessinées dans le style de chaque carte (palette, paliers, isobares, flèches, hachures) par outils/vignettes_modeles.py
       const btn = ([kk, P]) => P.absent ? `<button type="button" class="mo-abs" disabled title="${P.t} : ${ZE ? 'vue France seulement' : 'pas calculée pour ' + MNOM}" aria-label="${P.t} : ${ZE ? 'vue France seulement' : 'pas calculée pour ' + MNOM}"><i style="${TH.includes(kk) ? `background:url(img/mo-th-${kk}.webp) center/cover` : P.vig ? `background:${P.vig}` : ''}"></i><strong>${P.t}<small>${ZE ? 'France seulement' : 'pas pour ' + MNOM}</small></strong></button>` : `<button type="button" data-p="${kk}" aria-pressed="${kk === S.p && !root.__ensOn}"><i style="${TH.includes(kk) ? `background:url(img/mo-th-${kk}.webp) center/cover` : P.vig ? `background:${P.vig}` : P.champ ? `background:${grad(kk)}` : `background-image:url(${img(kk, Math.round(S.t))})`}"></i><strong>${P.t}</strong></button>`;
-      $('pars').innerHTML = (ORGA === 'b' ? FAM.filter(f => f[0] === S.fam) : FAM).map(([f, t, ks]) => (ORGA === 'b' ? '' : `<span class="mo-fam">${t}</span>`) + ks.filter(k => PARS[k]).map(k => btn([k, PARS[k]])).join('')).join('') + `<p class="mo-ds">${(cielOn() && CIEL[S.p] || PARS[S.p]).s}</p>`;
-      if (ORGA === 'b') { $('fams').innerHTML = FAM.map(([f, t]) => `<button type="button" data-f="${f}" aria-pressed="${f === S.fam && !EON}">${t}</button>`).join('') + (EOK ? `<button type="button" data-ens="1" aria-pressed="${EON}">Probabilités</button>` : '');
-        $('msel').innerHTML = MODS.filter(([id]) => id === MID || DISPO[id]).map(([id, m]) => `<option value="${id}"${id === MID && !EON ? ' selected' : ''}>${m}</option>`).join('') + (EOK ? `<option value="ens"${EON ? ' selected' : ''}>Ensemble</option>` : ''); }
+      $('pars').innerHTML = FAM.filter(f => f[0] === S.fam).map(([f, t, ks]) => ks.filter(k => PARS[k]).map(k => btn([k, PARS[k]])).join('')).join('') + `<p class="mo-ds">${(cielOn() && CIEL[S.p] || PARS[S.p]).s}</p>`;
+      $('fams').innerHTML = FAM.map(([f, t]) => `<button type="button" data-f="${f}" aria-pressed="${f === S.fam && !EON}">${t}</button>`).join('') + (EOK ? `<button type="button" data-ens="1" aria-pressed="${EON}">Probabilités</button>` : '');
+        $('msel').innerHTML = MODS.filter(([id]) => id === MID || DISPO[id]).map(([id, m]) => `<option value="${id}"${id === MID && !EON ? ' selected' : ''}>${m}</option>`).join('') + (EOK ? `<option value="ens"${EON ? ' selected' : ''}>Ensemble GEFS</option>` : '');
       if (mob()) { const par = $('pars'), b = par.querySelector('[aria-pressed=true]'); if (b) { const pr = par.getBoundingClientRect(), br = b.getBoundingClientRect(), x = par.scrollLeft + br.left - pr.left - (pr.width - br.width) / 2;   // mobile : le ruban montre la carte choisie
         par.scrollTo({ left: Math.max(0, x), behavior: par.dataset.vu ? 'smooth' : 'auto' }); par.dataset.vu = 1; } }
       const zl = (DISPO[MID] || {}).europe || [], zv = zl.includes(S.p); $('znw').style.display = zv ? '' : 'none';   // choix de la zone : seulement si ce modèle a la vue Europe pour cette carte
@@ -778,7 +778,10 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         .then(j => { DISPO[id] = j && j.echeances && j.echeances.length && j.cartes ? j : null; if (!fini) panneau(); });
       const choisit = k => { if (root.__ensFerme) root.__ensFerme(); S.p = k; S.fam = FAMDE(k); S.pv = null; garde('carte', S.p); panneau(); precharge(S.t); rebuild(); };
       $('fams').onclick = e => { if (e.target.closest('button[data-ens]')) { if (root.__ensOuvre) root.__ensOuvre(); return; } const b = e.target.closest('button[data-f]'); if (!b) return; S.fam = b.dataset.f;
-        const ks = FAM.find(f => f[0] === S.fam)[2]; if (ks.includes(S.p) && !root.__ensOn) return panneau(); const k = ks.find(k => PARS[k] && !PARS[k].absent); if (k) choisit(k); else { if (root.__ensFerme) root.__ensFerme(); panneau(); } };
+        const ks = FAM.find(f => f[0] === S.fam)[2]; if (ks.includes(S.p) && !root.__ensOn) return panneau(); const k = ks.find(k => PARS[k] && !PARS[k].absent); if (k) return choisit(k);
+        const kf = ZE && ks.find(k => PARS[k]); if (kf && root.__remonte) {   // vue Europe et famille sans carte Europe : on repasse sur la France avec la 1re carte de la famille
+          if (root.__ensFerme) root.__ensFerme(); S.tv = Date.parse(IX.run) + S.t * 36e5; S.pv = kf; garde('carte', kf); lecture(false); return root.__remonte(); }
+        if (root.__ensFerme) root.__ensFerme(); panneau(); };
       $('msel').onchange = e => { const v = e.target.value; if (v === 'ens') { if (root.__ensOuvre) root.__ensOuvre(); return; } const b = $('mods').querySelector(`button[data-m="${v}"]`); if (b) b.click(); else panneau(); };
       $('cmpb').onclick = () => { root.classList.toggle('mo-cmp-open'); $('cmpb').setAttribute('aria-expanded', root.classList.contains('mo-cmp-open')); };
       $('zn').onclick = e => { const b = e.target.closest('button[data-z]'); if (!b || (b.dataset.z === 'europe') === ZE) return;
@@ -857,7 +860,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       // changement de modèle : nouveau montage (caches propres), sur une toile neuve (un nouveau contexte WebGL plutôt que les textures de l'ancien modèle)
       root.__remonte = () => { stop(); const t = root.querySelector('[data-r="toile"]'), n = t.cloneNode(false); t.replaceWith(n); const w = root.querySelector('[data-r="wait"]'); w.hidden = false; w.textContent = 'Chargement des cartes…'; stop = monte(root); };
       return () => { vu = false; delete root.__remonte; delete root.__ensFerme; if (ens) ens.fin(); stopC(); stop(); }; }, []);
-    return html`<main class=${"mo mo-o-" + ORGA} ref=${ref}>
+    return html`<main class="mo" ref=${ref}>
       <div class="mo-pan">
         <h1 class="mo-h1">Cartes des modèles</h1>
         <div class="mo-mod"><span class="mo-lab">Modèle</span><div class="mo-seg" data-r="mods"></div></div>
