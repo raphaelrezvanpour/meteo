@@ -593,6 +593,7 @@ def epaisseur(h, o, aujourdhui):
         voulu.append(s + dt.timedelta(days=6)); m_ = dt.date(s.year, s.month, 15) + dt.timedelta(days=31)
         while m_ <= e:
             voulu.append(dt.date(m_.year, m_.month, 15)); m_ = dt.date(m_.year + (m_.month == 12), m_.month % 12 + 1, 15)
+        voulu.append(e)   # dernière semaine de la saison : la comparaison « à la même date » marche aussi hors saison (dernière mesure)
     lus = 0
     for d in sorted(set(voulu), reverse=True):
         k = d.isoformat()
@@ -620,7 +621,7 @@ def epaisseur(h, o, aujourdhui):
     prec = ep_lib(h, dt.date(s_cour.year - 1, *EP_DEB[h]))
     rang = None
     vals = {k: a_date(v, jf, 1) for k, v in S.items()}; vals = {k: x for k, x in vals.items() if x is not None}
-    if lib in vals: tri = sorted(vals, key=lambda k: vals[k]); rang = [tri.index(lib) + 1, len(tri)]
+    if lib in vals and len(vals) >= 5: tri = sorted(vals, key=lambda k: vals[k]); rang = [tri.index(lib) + 1, len(tri)]   # rang seulement s'il y a assez de saisons comparables
     o['ep'] = dict(carte=f'{h}_ep.webp', carte_hd=f'{h}_ep_hd.webp', debut=(fin - dt.timedelta(days=6)).isoformat(), fin=fin.isoformat(), hors=hors,
                    moy=r2(st['moy']) if st else None, vol=r2(st['vol'], 1) if st else None, saison=lib, jour=jf,
                    ref_moy=r2(ref(1)), ref_vol=r2(ref(2), 1), prec=prec, prec_moy=r2(a_date(S.get(prec), jf, 1)), prec_vol=r2(a_date(S.get(prec), jf, 2), 1), rang=rang,
