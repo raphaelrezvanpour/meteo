@@ -6,3 +6,4 @@ print('points', m['n'], 'dates', d['dates'], 'f', d['f'].shape)
 fi = C.fiab_jours(d, J); print('lignes', len(fi), 'pas', len(fi[0]), len(J['pas']))
 for v in ('grenoble', 'paris', 'lyon'):
     i = ids.index(v); print(v, [x for k, x in enumerate(fi[i]) if k % 4 == 0])
+# relance 1797396889
