@@ -221,7 +221,8 @@
 .fx4-sh{position:relative;z-index:3;margin-top:-24px;background:#fff;color:#13224A;border-radius:18px 18px 0 0;box-shadow:0 -6px 18px rgba(0,0,0,.25);padding-bottom:6px}
 .fx4-sh::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#D5D0C6;margin:8px auto 0}
 .fx4-sh .fx4-lg{padding:8px 16px 0;color:#5B6680;font-size:11.5px}.fx4-sh .fx2-c{border:0;border-radius:0;padding:14px 16px}.fx4-sh .fx2-c+.fx2-c{border-top:1px solid #EEEAE2}.fx4-sh .fx2-inv{margin:12px 14px 6px}
-.fx4-d .fx4-sb .fx4-lg{color:#C8D2E2;margin-left:auto;flex:1 1 320px;justify-content:flex-end;min-width:0}`;
+.fx4-d .fx4-sb .fx4-lg{color:#C8D2E2;margin-left:auto;flex:1 1 320px;justify-content:flex-end;min-width:0}
+.fx4-d.fx4-pnf .fx4-sb{padding-right:max(22px,calc((100vw - 1320px)/2 + 22px))}.fx4-d.fx4-pnf .fx4-ou{right:max(140px,calc((100vw - 1240px)/2 + 124px))}.fx4-d.fx4-pnf .fx4-top{right:max(300px,calc((100vw - 1240px)/2 + 290px))}`;
   const css2 = () => { if (document.getElementById('fx2-css')) return; const st = document.createElement('style'); st.id = 'fx2-css'; st.textContent = CSS2; document.head.appendChild(st); };
   const ICO_LOC = html`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`;
   const ICO_PIN = html`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`;
@@ -234,6 +235,8 @@
     const mob = useMob(), [J0, setJ] = useState(null), [err, setErr] = useState(false), [Pm, setPm] = useState(null), [geo, setGeo] = useState(null), [fond, setFond] = useState(null), [ZD, setZD] = useState(null), [dep, setDep] = useState(DEPS);
     const [lieu, setLieu] = useState(() => (E.ville && E.ville()) || null), [jour, setJour] = useState(0), [selR, setSelR] = useState(null), [selF, setSelF] = useState(null), [cibleR, setCibleR] = useState(null), [cibleF, setCibleF] = useState(null);
     const [rep, setRep] = useState(true);   // noms affichés à chaque visite : masqués, le choix ne revient plus tout seul la fois suivante (audit du 16/12)
+    // panneau fermé ou rouvert (ordinateur) : la carte du haut se recadre sur la place libre (marge de droite 40 px au lieu de 440)
+    useEffect(() => { if (mob) return; setCibleR(c => c ? { ...c, k: Date.now(), ins: [150, pnF ? 40 : 440, 60, 40] } : c); }, [pnF]);
     useEffect(() => { try { localStorage.removeItem('emb-feux-reperes'); } catch (e) { /* navigation privée */ } }, []);   // ancien choix gardé : effacé
     const [cDanger, setCDanger] = useState(true), [cPts, setCPts] = useState(true), [ages, setAges] = useState([true, true, true, true]), [D, setD] = useState([]), [al, setAl] = useState(false), [q, setQ] = useState(''), [C, setC] = useState(null), [geoMsg, setGeoMsg] = useState(''), [vH, setVH] = useState('v');
     const cases = useRef(new Map()), refR = useRef(null), refF = useRef(null);
@@ -283,7 +286,7 @@
       return t + (sec ? `${NB}: ${sec}.` : '.'); })();
     // près de chez toi : incidents et points chauds à moins de 50 km
     // haut immersif : marges de la carte cachées par le texte (en haut) et la feuille ou le panneau (en bas / à droite)
-    const INS = mob ? [214, 14, 92, 14] : [150, 440, 60, 40];
+    const INS = mob ? [214, 14, 92, 14] : [150, pnF ? 40 : 440, 60, 40];   // panneau fermé : plus de marge à droite
     const R50 = 50, incP = lieu ? INC.map(x => ({ ...x, d: dist(lieu.la, lieu.lo, x.la, x.lo) })).filter(x => x.d < R50 + 10).sort((a, b) => a.d - b.d) : [];
     const ptsP = lieu ? P.map(p => ({ p, d: dist(lieu.la, lieu.lo, p[0], p[1]) })).filter(x => x.d < R50 && !incP.some(i => dist(i.la, i.lo, x.p[0], x.p[1]) < 8)).sort((a, b) => a.d - b.d) : [];
     const ptsLoin = lieu && !incP.length && !ptsP.length ? P.reduce((b, p) => { const d = dist(lieu.la, lieu.lo, p[0], p[1]); return !b || d < b.d ? { p, d } : b; }, null) : null;
@@ -407,12 +410,12 @@
       <button type="button" aria-pressed="false" onClick=${versMonde}>${ICO_MONDE}Monde</button></div>`;
     const legH = html`<p class="fx4-lg"><span class="fx4-lgc">${CL.slice(0, 6).map(c => html`<i style=${`background:${c.c}`} title=${c.nom}></i>`)}</span>danger ${jourL(dates[jour] || '', jour)} : très faible → extrême${cPts && html`<span class="fx4-lga">${AGES.slice(0, 3).map(a => html`<i style=${`background:${a[1]}`}></i>`)}points chauds (rouge : moins de 6${NB}h)</span>`}</p>`;
     const Hh = mob ? Math.round(Math.max(520, Math.min(640, innerHeight * .76))) : Math.round(Math.max(560, Math.min(700, innerHeight - 150)));
-    const carteH = html`<${Carte} fond=${fond} P=${cPts ? P : []} D=${cPts ? Dd : []} dt=${dt} cible=${cibleR || (lieu ? { k: 'r' + lieu.la + lieu.lo, b: boiteR, mg: .95, ins: INS } : { k: 'f', b: BX_FR, mg: .97, ins: INS })}
+    const carteH = html`<${Carte} fond=${fond} P=${cPts ? P : []} D=${cPts ? Dd : []} dt=${dt} cible=${cibleR || (lieu ? { k: 'r' + lieu.la + lieu.lo + (pnF ? 'x' : ''), b: boiteR, mg: .95, ins: INS } : { k: 'f' + (pnF ? 'x' : ''), b: BX_FR, mg: .97, ins: INS })}
       inc=${lieu ? incP.slice(0, 6) : incF} sel=${selR} onSel=${x => zoomInc(x, setSelR, setCibleR, refR)} rep=${rep} ville=${lieu} ages=${ages} onVue=${onVue} H=${Hh} dg=${dg} cercle=${lieu ? R50 : 0} nomsDep=${nomsDep} sombre=${true}
-      zm=${mob ? `top:${INS[0] - 4}px;bottom:auto` : 'right:440px;bottom:70px'}/>`;
+      zm=${mob ? `top:${INS[0] - 4}px;bottom:auto` : pnF ? 'right:max(22px,calc((100vw - 1320px)/2 + 22px));bottom:70px' : 'right:440px;bottom:70px'}/>`;
     const texteH = html`<div class="fx4-top"><div class="fx4-ti"><h1>Feux de forêt</h1><p>${lieu ? `Autour de ${lieu.nom}` : 'En France'} · calcul du ${majL}</p></div>
       <div class="fx4-vd"><b>${verdict}</b>${pastille && html`<span class="fx4-pl"><i style=${`background:${pastille.c}`}></i>${pastille.t}</span>`}</div></div>`;
-    const hero = html`<section class=${'fx4-h' + (mob ? ' fx4-m' : ' fx4-d')} ref=${refR} aria-label=${lieu ? `Feux et danger autour de ${lieu.nom}` : 'Feux et danger en France'}>
+    const hero = html`<section class=${'fx4-h' + (mob ? ' fx4-m' : ' fx4-d') + (pnF && !mob ? ' fx4-pnf' : '')} ref=${refR} aria-label=${lieu ? `Feux et danger autour de ${lieu.nom}` : 'Feux et danger en France'}>
       ${carteH}<div class="fx4-gr" aria-hidden="true"></div>${texteH}
       <div class="fx4-ou">${E.BtNoms({ on: rep, tog: () => setRep(!rep), cls: 'fx1-tg', detail: 'les noms des villes, des départements et des feux', alerte: true })}</div>
       ${mob ? html`<div class="fx4-bas">${puces}</div>` : html`<div class="fx4-sb">${puces}${legH}</div>
