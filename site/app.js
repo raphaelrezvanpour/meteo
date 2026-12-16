@@ -218,7 +218,7 @@ const MESURE = { rempl: false, att: null, prec: location.href,
     if (a.h === 'carte') MESURE.carte(); },
   carte(depuis) { MESURE.ev('carte_ouverte', { couche: mem('couche', 'ciel'), depuis: depuis || 'site' }); },
   /* ville de l'accueil : comment elle a été obtenue. type 'devinee' (mode : ip, position, derniere) → événement Google ville_devinee { mode } ;
-     type 'choisie' (depuis : recherche, carte, position, liste, mes-villes, autour, noel) → ville_choisie { depuis } ; type 'aucune' : carte d'accueil
+     type 'choisie' (depuis : recherche, carte, position, liste, mes-villes, autour, noel, modeles) → ville_choisie { depuis } ; type 'aucune' : carte d'accueil
      « Où veux-tu la météo ? » sans ville (rien chez Google). Jamais le nom de la ville chez Google ni chez Meta ; relayé à la page (événement emb-ville)
      pour la mesure d'audience d'Embellie. */
   ville(type, mode, v) { if (type !== 'aucune') MESURE.ga('event', 'ville_' + type, type === 'devinee' ? { mode } : { depuis: mode });
@@ -1209,6 +1209,22 @@ const ASN_MOB = [51207, 47377, 15796], ASN_MIX = [3215, 15557, 5410, 5432, 6848,
 const TEL = () => matchMedia('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad/.test(navigator.userAgent);
 const typeCo = () => { const t = navigator.connection && navigator.connection.type; return t === 'cellular' ? 'mob' : t === 'wifi' || t === 'ethernet' ? 'box' : ''; };
 const reseau = g => { const t = typeCo(); if (t) return t; const a = +g.asn, o = String(g.organization_name || ''); return ASN_MOB.includes(a) || /mobil/i.test(o) || (ASN_MIX.includes(a) && TEL()) ? 'mob' : 'box'; };
+// ville devinée par l'adresse IP (GeoJS) : grande ville (50 000 hab.) à moins de 150 km, jamais sur un réseau mobile ; une seule demande par visite, partagée par l'accueil et le panache (pages/modeles-ens.js)
+let VIP = null; const villeIP = () => VIP || (VIP = typeCo() === 'mob' ? Promise.resolve(null) : new Promise(ok => { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 2500);
+  fetch('https://get.geojs.io/v1/ip/geo.json', { signal: ac.signal }).then(r => r.json()).then(g => { clearTimeout(tm); const la = +g.latitude, lo = +g.longitude; if (g.country_code !== 'FR' || !isFinite(la) || !isFinite(lo) || +g.accuracy >= 500 || reseau(g) === 'mob') return null; return indexC().then(() => proche(la, lo, 5e4, 150)).then(o => o && commune(o)); })
+    .then(v => ok(v || null), () => { clearTimeout(tm); ok(null); }); }));
+// position déjà autorisée par le navigateur (rien n'est demandé) : commune la plus proche à moins de 30 km, comme l'accueil ; null sinon
+let VPOS = null; const villePos = () => VPOS || (VPOS = (navigator.geolocation && navigator.permissions && navigator.permissions.query ? navigator.permissions.query({ name: 'geolocation' }) : Promise.reject(0))
+  .then(st => st.state !== 'granted' ? null : new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(ok, ko, { timeout: 10000, maximumAge: 6e5 }))
+    .then(p => indexC().then(() => { const o = proche(p.coords.latitude, p.coords.longitude, 0, 30); return o ? commune(o) : null; }))).catch(() => null));
+// un lieu retenu (commune « c… », sommet ou station « p… », grande ville) : nom et position, sans charger ses prévisions
+const lieuId = id => { const v = id && V.find(x => x.id === id); if (v && v.la != null) return Promise.resolve(v); const o = id && DEJA()[id]; if (o && o.la != null) return Promise.resolve(o);
+  return !/^[cp]\d/.test(id || '') ? Promise.resolve(null) : (id[0] === 'p' ? index() : indexC()).then(() => (CI || []).find(x => x.id === id) || null).catch(() => null); };
+// ville du site, dans l'ordre de l'accueil : ville courante ou dernière consultée, favoris, position déjà autorisée, ville devinée par l'adresse IP ;
+// { id, nom, la, lo, src } ou null (la page choisit son repli). Lue sans rien enregistrer : c'est l'accueil qui retient la ville devinée.
+const villeAuto = () => { const ids = [mem('ville', ''), ...mem('suivies', [])].filter(x => typeof x === 'string' && x);
+  const essai = k => k < ids.length ? lieuId(ids[k]).then(v => v ? [v, k ? 'favori' : 'ville'] : essai(k + 1)) : villePos().then(v => v ? [v, 'position'] : villeIP().then(v => v ? [v, 'ip'] : null));
+  return essai(0).then(r => r && { id: r[0].id, nom: r[0].n, la: r[0].la, lo: r[0].lo, src: r[1] }, () => null); };
 const VRAP = ['paris', 'lyon', 'marseille', 'toulouse', 'bordeaux', 'lille'];
 const ICLOC = html`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg>`;
 /* accueil sans ville choisie (réseau mobile, GeoJS muet) : le choix de la ville en haut, et dessous la France entière (carte animée, grandes villes,
@@ -1500,9 +1516,13 @@ const nuA = (s, a, i) => { let c = s.cn && s.cn[a] && s.cn[a][i] != null ? s.cn[
 const icoM = (s, a, i) => { const p = paris(msH(i)), m = merZ(s, i), sous = m && s.z[a] < m.z - 50, h = s.hn && s.hn[a] ? s.hn[a][i] : null;
   return ico(s.r[a][i], s.nei[a][i], nuA(s, a, i), p.h >= 8 && p.h < 17, 1, sous ? { h: h ?? 0, w: 0, cl: 100 } : {}); };
 // épisodes de jour (8 h - 17 h) des deux prochains jours : altitude médiane, moment, sources
-const merJours = s => { const o = []; for (const d of (s.J || []).slice(0, 3)) { const H = d.h.filter(x => x.h >= 8 && x.h <= 17 && x.i >= MG.i0), M = H.map(x => [x, merZ(s, x.i)]).filter(x => x[1]);
+// gardé par station tant que rien ne change (prévisions, bulletin, satellite, minute) : la page Montagne le demande pour chaque station à chaque rendu (liste « mer de nuages »,
+// pictogrammes de la carte), et chaque appel relit le bulletin heure par heure (fluidité de la lecture)
+const MERJC = new WeakMap(), merJours = s => { const m = Math.floor(Date.now() / 6e4), c = MERJC.get(s); if (c && c.mg === MG && c.i0 === MG.i0 && c.bra === BRA && c.sat === SATJ && c.m === m) return c.o;
+  const o = merJours0(s); MERJC.set(s, { mg: MG, i0: MG.i0, bra: BRA, sat: SATJ, m, o }); return o; };
+function merJours0(s) { const o = []; for (const d of (s.J || []).slice(0, 3)) { const H = d.h.filter(x => x.h >= 8 && x.h <= 17 && x.i >= MG.i0), M = H.map(x => [x, merZ(s, x.i)]).filter(x => x[1]);
     if (!M.length || M.length < Math.min(3, H.length)) continue; const z = M.map(x => x[1].z).sort((a, b) => a - b)[M.length >> 1], hs = M.map(x => x[0].h), src = [...new Set(M.map(x => x[1].src))];
-    const b = M.map(x => merBRA(s, x[0].i)).filter(Boolean); o.push({ d, z: Math.round(z / 100) * 100, h0: Math.min(...hs), h1: Math.max(...hs), src, v: moy(M.map(x => nuA(s, 0, x[0].i))), bra: b.length ? Math.round(b.sort((x, y) => x - y)[b.length >> 1] / 100) * 100 : 0 }); } return o; };
+    const b = M.map(x => merBRA(s, x[0].i)).filter(Boolean); o.push({ d, z: Math.round(z / 100) * 100, h0: Math.min(...hs), h1: Math.max(...hs), src, v: moy(M.map(x => nuA(s, 0, x[0].i))), bra: b.length ? Math.round(b.sort((x, y) => x - y)[b.length >> 1] / 100) * 100 : 0 }); } return o; }
 const merTitre = (s, z, v) => z <= s.z[2] + 50 ? ['Mer de nuages vers ' + m100(z) + ', sous la station', (v >= .45 ? 'soleil voilé' : 'soleil') + ' sur les pistes, gris dans la vallée'] : z >= s.z[0] - 50 ? ['Mer de nuages jusque vers ' + m100(z), 'gris sur tout le domaine, soleil au-dessus'] : ['Mer de nuages vers ' + m100(z), (v >= .45 ? 'soleil voilé' : 'soleil') + ' au sommet, gris en bas'];
 const merQuand = e => { const j = e.d.i === 0 ? 'aujourd’hui' : e.d.i === 1 ? 'demain' : e.d.p.j, m = e.h1 <= 12 ? (e.d.i === 0 ? 'ce matin' : 'le matin') : e.h0 >= 12 ? (e.d.i === 0 ? 'cet après-midi' : 'l’après-midi') : 'toute la journée'; return e.d.i === 0 ? MAJ(m === 'toute la journée' ? 'aujourd’hui, toute la journée' : m) : MAJ(j) + (m === 'toute la journée' ? '' : ', ' + m); };
 // petit dessin : ciel bleu et soleil en haut, nappe de nuages à l'altitude du sommet de la mer, pics qui dépassent
@@ -1788,14 +1808,14 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
 /* ---------- recherche et cadre ---------- */
 const PicR = ({ t }) => html`<svg class="ri" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t === 'sommet' || t === 'mont' ? html`<path d="M3 19L10 6l4 7 2-3 5 9z"/>` : t === 'col' ? html`<path d="M3 18c4-1 5-9 9-9s5 8 9 9"/><path d="M9 14h6"/>` : t === 'station' ? html`<path d="M4 20L20 6M8 8l2 2M3 15l6 6"/><circle cx="17" cy="16" r="2"/>` : html`<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>`}</svg>`;
 const DEPN = Object.fromEntries('01Ain,02Aisne,03Allier,04Alpes-de-Haute-Provence,05Hautes-Alpes,06Alpes-Maritimes,07Ardèche,08Ardennes,09Ariège,10Aube,11Aude,12Aveyron,13Bouches-du-Rhône,14Calvados,15Cantal,16Charente,17Charente-Maritime,18Cher,19Corrèze,2ACorse-du-Sud,2BHaute-Corse,21Côte-d’Or,22Côtes-d’Armor,23Creuse,24Dordogne,25Doubs,26Drôme,27Eure,28Eure-et-Loir,29Finistère,30Gard,31Haute-Garonne,32Gers,33Gironde,34Hérault,35Ille-et-Vilaine,36Indre,37Indre-et-Loire,38Isère,39Jura,40Landes,41Loir-et-Cher,42Loire,43Haute-Loire,44Loire-Atlantique,45Loiret,46Lot,47Lot-et-Garonne,48Lozère,49Maine-et-Loire,50Manche,51Marne,52Haute-Marne,53Mayenne,54Meurthe-et-Moselle,55Meuse,56Morbihan,57Moselle,58Nièvre,59Nord,60Oise,61Orne,62Pas-de-Calais,63Puy-de-Dôme,64Pyrénées-Atlantiques,65Hautes-Pyrénées,66Pyrénées-Orientales,67Bas-Rhin,68Haut-Rhin,69Rhône,70Haute-Saône,71Saône-et-Loire,72Sarthe,73Savoie,74Haute-Savoie,75Paris,76Seine-Maritime,77Seine-et-Marne,78Yvelines,79Deux-Sèvres,80Somme,81Tarn,82Tarn-et-Garonne,83Var,84Vaucluse,85Vendée,86Vienne,87Haute-Vienne,88Vosges,89Yonne,90Territoire de Belfort,91Essonne,92Hauts-de-Seine,93Seine-Saint-Denis,94Val-de-Marne,95Val-d’Oise'.split(',').map(x => [x.slice(0, 2), x.slice(2)]));
-function Find({ pick, cls = 'find', rid = 'res', ph = 'Ville, col ou sommet', lab = 'Ville, code postal ou station' }) { const [q, setQ] = useState(''), [i, setI] = useState(0), [open, setOpen] = useState(false), [, up] = useState(0), [att, setAtt] = useState(false), s = slug(q.trim()).replace(/^-|-$/g, '');
+function Find({ pick, cls = 'find', rid = 'res', ph = 'Ville, col ou sommet', lab = 'Ville, code postal ou station', zone, sansSt }) { const [q, setQ] = useState(''), [i, setI] = useState(0), [open, setOpen] = useState(false), [, up] = useState(0), [att, setAtt] = useState(false), s = slug(q.trim()).replace(/^-|-$/g, '');
   useEffect(() => { if (open) index().then(() => up(x => x + 1)).catch(console.warn); }, [open]);   // communes déjà là (démarrage) : sommets, cols et stations ajoutés à la première ouverture
   // résultats : communes d'abord (les plus peuplées en tête), puis sommets et cols, puis stations de ski ; chaque ligne dit où et à quelle altitude
-  const st = 'chamonix'.startsWith(s) ? [{ st: 1, n: 'Chamonix, la neige', d: 'Page Montagne', ic: 'mont', k: 'chamonix' }] : [], rang = x => x.k === 'c' ? 0 : x.ty === 'station' ? 2 : 1,
+  const st = !sansSt && 'chamonix'.startsWith(s) ? [{ st: 1, n: 'Chamonix, la neige', d: 'Page Montagne', ic: 'mont', k: 'chamonix' }] : [], rang = x => x.k === 'c' ? 0 : x.ty === 'station' ? 2 : 1,
     ligne = x => ({ c: x, n: x.n, ic: x.k === 'c' ? 'pin' : x.ty, d: [x.k === 'c' ? null : x.ty === 'station' ? 'Station de ski' : TYP[x.ty], x.z != null ? NBm(Math.round(x.z)) + NB + 'm' : null, DEPN[x.dep] || x.dep].filter(Boolean).join(' · ') }),
     R = !s ? [] : CI ? [...st, ...(/^\d/.test(s) ? V.filter(v => !v.com && v.cp.startsWith(s)).map(v => ({ v, n: v.n, d: v.cp, ic: 'pin' })) : []), ...CI.filter(x => !x.cache).map(x => [x.s === s ? -1 : x.s.startsWith(s) ? 0 : x.s.includes('-' + s) || (/^\d/.test(s) && (x.id.slice(1).startsWith(s) || x.dep === s)) ? 1 : 9, x]).filter(p => p[0] < 9)
       .sort((p, q) => p[0] - q[0] || rang(p[1]) - rang(q[1]) || (q[1].pop || 0) - (p[1].pop || 0) || (q[1].z || 0) - (p[1].z || 0)).slice(0, 8).map(p => ligne(p[1]))].slice(0, 8) : [...st, ...V.filter(v => slug(v.n).startsWith(s)).map(v => ({ v, n: v.n, d: DEPN[DEP(v)] || v.cp, ic: 'pin' }))].slice(0, 6),
-    ok = r => { if (!r) return; MESURE.ev('recherche_lieu', { lieu: r.n, type: r.st ? 'station' : r.c && r.c.k !== 'c' ? r.c.ty || 'sommet' : 'commune', zone: cls === 'find' ? 'haut' : 'accueil' }); if (r.c) { setAtt(true); commune(r.c).then(v => { setAtt(false); pick({ v, dep: 'recherche' }); setQ(''); setOpen(false); document.activeElement.blur(); }).catch(e => { console.warn(e); setAtt(false); }); return; } pick({ ...r, dep: 'recherche' }); setQ(''); setOpen(false); document.activeElement.blur(); };
+    ok = r => { if (!r) return; MESURE.ev('recherche_lieu', { lieu: r.n, type: r.st ? 'station' : r.c && r.c.k !== 'c' ? r.c.ty || 'sommet' : 'commune', zone: zone || (cls === 'find' ? 'haut' : 'accueil') }); if (r.c) { setAtt(true); commune(r.c).then(v => { setAtt(false); pick({ v, dep: 'recherche' }); setQ(''); setOpen(false); document.activeElement.blur(); }).catch(e => { console.warn(e); setAtt(false); }); return; } pick({ ...r, dep: 'recherche' }); setQ(''); setOpen(false); document.activeElement.blur(); };
   return html`<div class=${cls} onFocusOut=${e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0C1522" stroke-width="2.200" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></svg><input type="text" role="combobox" aria-expanded=${open && !!s} aria-controls=${rid} aria-label=${lab} placeholder=${ph} autocomplete="off" value=${q} onFocus=${() => setOpen(true)} onInput=${e => { setQ(e.target.value); setI(0); setOpen(true); }} onKeyDown=${e => { if (e.key === 'ArrowDown') { e.preventDefault(); setI(Math.min(R.length - 1, i + 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setI(Math.max(0, i - 1)); } else if (e.key === 'Enter') ok(R[i]); else if (e.key === 'Escape') { setQ(''); setOpen(false); } }}/>
   ${open && s && html`<div class="res" id=${rid} role="listbox">${R.map((r, j) => html`<button type="button" role="option" aria-selected=${j === i} onClick=${() => ok(r)}><${PicR} t=${r.ic}/><span class="rt"><strong>${r.n}</strong><span class="mu">${r.d}</span></span></button>`)}${att && html`<p>Chargement de la commune…</p>`}${!R.length && html`<p>${CI ? 'Aucune commune de ce nom en France métropolitaine.' : 'Chargement de la liste des communes…'}</p>`}</div>`}</div>`; }
 // tempête en cours ou attendue (même règle que la page Tempêtes) : vigilance vent orange ou rouge en cours, ou rafales d'au moins 100 km/h prévues dans une grande ville d'ici 48 h.
@@ -3333,7 +3353,10 @@ function useAutourDe(c, ref) { const [A, setA] = useState(null);
         // stations : fiches complètes (/montagne/<id>) à moins de 40 km, puis petites stations à moins de 15 km
         const ST = R[R.length - 1] || {}, fi = Object.entries(ST).map(([k, v]) => ({ k: 'm', id: k, n: v[0], d: dk(v[4], v[5]) })).filter(o => o.d <= 40).sort((a, b) => a.d - b.d).slice(0, 4);
         const nm = x => ESLUG(x).replace(/^domaine-skiable-/, ''), pt = P.filter(o => o.ty === 'station' && o.d <= 15 && !/^domaine skiable/i.test(o.n) && !fi.some(f => nm(o.n).includes(nm(f.n)) || nm(f.n).includes(nm(o.n)))).sort((a, b) => a.d - b.d);
-        const sta = [...fi, ...pt].slice(0, 5);
+        // stations retenues (fiches d'abord), puis rangées par distance ; celle qui porte le nom du lieu (« Saint-Pierre-de-Chartreuse », vraie station à 2 km du village) en tête
+        const moiN = ESLUG(c.n), sta = [...fi, ...pt].slice(0, 5).map(o => ({ ...o, ici: ESLUG(o.n) === moiN })).sort((a, b) => b.ici - a.ici || a.d - b.d);
+        // homonymes parmi les communes voisines (Saint-Pierre-d'Entremont, Isère et Savoie) : le département entre parenthèses
+        const nbN = {}; com.forEach(o => { nbN[o.n] = (nbN[o.n] || 0) + 1; }); com.forEach(o => { if (nbN[o.n] > 1 && DEPN[String(o.dep).toUpperCase()]) o.nd = o.n + ' (' + DEPN[String(o.dep).toUpperCase()] + ')'; });
         [...com, ...som, ...sta.filter(o => o.k === 's')].forEach(o => apprend(o.id, o.s));
         setA({ com, som, sta }); }); };
     const el = ref.current; if (!el || !('IntersectionObserver' in window)) { go(); return () => { fini = true; }; }
@@ -3344,16 +3367,19 @@ function Autour({ c, setCity, mob }) { const ref = useRef(null), A = useAutourDe
   // clic : on ouvre le lieu dans le site sans recharger (vraie adresse dans href pour les robots, nouvel onglet et clic droit)
   const vers = (e, o) => { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); const h = e.currentTarget.href;
     commune({ k: o.k, id: o.id, n: o.n, dep: o.dep }).then(v => { retiens(v); setCity(v, true, 'autour'); go('ville-' + v.id); }).catch(() => { location.href = h; }); };
-  const L = (o, x) => html`<li><a href=${'#ville-' + o.id} onClick=${e => vers(e, o)}><span>${o.n}</span><small>${x}</small></a></li>`;
+  const L = (o, x) => html`<li><a href=${'#ville-' + o.id} onClick=${e => vers(e, o)}>${o.nd || o.n}</a> <small>${x}</small></li>`;
+  const nomSt = o => o.ici ? 'Station ' + (/^[aeiouyàâéèêîôûh]/i.test(o.n) ? 'd’' : 'de ') + o.n : o.n;
+  const G = (t, l) => l.length > 0 && html`<div class="aut-b"><h3>${t}</h3><ul class="aut-l">${l}</ul></div>`;
+  // replié par défaut : le visiteur n'a qu'une ligne ; les liens restent dans la page (repliés, pas chargés au clic), Google les lit et les suit
   return html`<section class=${'aut' + (mob ? ' aut-m' : '')} ref=${ref} aria-labelledby="aut-t">
     <nav class="ari" aria-label="Fil d’Ariane"><ol><li><a href=${H('')}>Accueil</a></li>${dn && html`<li><a href=${depUrl(d)}>${dn}</a></li>`}<li><span aria-current="page">${c.n}</span></li></ol></nav>
-    <h2 id="aut-t">Autour de ${c.n}</h2>
+    <details class="aut-d"><summary><h2 id="aut-t">Autour de ${c.n}</h2><span class="aut-s">communes, sommets, stations</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
     ${!A ? html`<div class="aut-att" aria-hidden="true"/>` : html`<div class="aut-g">
-      ${A.com.length > 0 && html`<div class="aut-b aut-c"><h3>Communes voisines</h3><ul class="aut-l">${A.com.map(o => L(o, AUT_KM(o.d)))}</ul></div>`}
-      ${A.som.length > 0 && html`<div class="aut-b"><h3>Sommets et cols</h3><ul class="aut-l">${A.som.map(o => L(o, NBm(o.z) + NB + 'm'))}</ul></div>`}
-      ${A.sta.length > 0 && html`<div class="aut-b"><h3>Stations de ski</h3><ul class="aut-l">${A.sta.map(o => o.k === 'm' ? html`<li><a href=${'#montagne-' + o.id}><span>${o.n}</span><small>${AUT_KM(o.d)}</small></a></li>` : L(o, AUT_KM(o.d)))}</ul></div>`}
+      ${G('Communes voisines', A.com.map(o => L(o, AUT_KM(o.d))))}
+      ${G('Sommets et cols', A.som.map(o => L(o, NBm(o.z) + NB + 'm')))}
+      ${G('Stations de ski', A.sta.map(o => o.k === 'm' ? html`<li><a href=${'#montagne-' + o.id}>${nomSt(o)}</a> <small>${AUT_KM(o.d)}</small></li>` : L({ ...o, nd: nomSt(o) }, AUT_KM(o.d))))}
     </div>`}
-    ${dn && html`<a class="aut-dep" href=${depUrl(d)}><span>Toute la météo ${enDep(dn)}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`}
+    ${dn && html`<a class="aut-dep" href=${depUrl(d)}>Toute la météo ${enDep(dn)} ›</a>`}</details>
   </section>`; }
 
 function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
@@ -3578,6 +3604,10 @@ const pnxOuvre = id => { if (pnxLit(id)) pnxMet(id, false); };   // rouvre le pa
 const EMB = { friseM, BtNoms, usePnx, PnxX, PnxO, pnxOuvre, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris, useMob, StTog, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvAnnee, SvCourbe, SvLecture, SvPlein, useW, useLecture, Bulle, ticks, sansChevauchement, svJour, SV_26, SV_HL, stJourAns, stOrd, bqDate, EMP,
   charge: nom => chargeSuivi(nom, true),   // relu à l'ouverture de la page, et partagé avec les nouvelles de l'accueil et de la page ville
   ville: () => { const id = mem('ville', ''), v = id && V.find(x => x.id === id); return v && v.la != null ? { id: v.id, nom: v.n, la: v.la, lo: v.lo, dep: (v.com && v.com.dep) || (v.cp ? (v.cp.slice(0, 2) === '20' ? (v.la < 42.3 ? '2A' : '2B') : v.cp.slice(0, 2)) : null) } : null; },   // ville courante du site (feux : « près de chez toi » ; crues : « ma zone », dep pour nappes et restrictions), null sans ville
+  villeAuto,   // ville du site sans rien faire, dans l'ordre de l'accueil (voir villeAuto) : panache de l'ensemble GEFS (pages/modeles-ens.js)
+  // recherche de lieu du site (communes, sommets, cols, stations) posée dans un élément d'une page : le lieu choisi devient la ville du site, comme sur l'accueil
+  // (ville courante, retenue), sans changer de page ; pick reçoit { id, nom, la, lo }. Renvoie de quoi la retirer.
+  rechercheLieu: (el, pick, o = {}) => { render(html`<${Find} pick=${r => { const v = r && r.v; if (!v) return; retiens(v); if (EMB.villeChoisie) EMB.villeChoisie(v, o.depuis || 'recherche'); pick({ id: v.id, nom: v.n, la: v.la, lo: v.lo }); }} cls=${o.cls || 'accf'} rid=${o.rid || 'res-lieu'} ph=${o.ph || 'Commune, col ou sommet'} lab="Ville, col, sommet ou code postal" zone=${o.zone} sansSt=${true}/>`, el); return () => render(null, el); },
   // nuages vus par satellite au point, image de moins de 60 min (même échelle que satCorr) : { t, c (0-1) } ou null (page Ciel de nuit, heure en cours)
   nuagesObs: (la, lo) => { const S = SATG, ag = S ? Date.now() - S.t : -1e9; if (!S || !(ag < 36e5 && ag > -6e5)) return null; const o = satAt(la, lo); if (!o) return null; const bas = S.gok ? Math.min(o.b, o.r) : null; return { t: S.t, c: bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1) }; },
   img: (nom, f) => (window.DATA_BASE || '') + 'd/' + nom + '/' + f,
@@ -4045,7 +4075,7 @@ function App() {
   useEffect(() => { if (NAVA.chemin && !NAVA.attente && (!hash || CHEM(hash))) posa(hash, true); TETE(hash, c); }, [hash, c.id, NAVA.index, NAVA.n, SEOP]);   // carte d'accueil affichée : aucune ville n'est encore la sienne, rien à retenir
   const choisir = () => { touche.current = true; setCho(true); setAcc(false); keep('choisie', true); }, vers = v => { setCid(v.id); keep('ville', v.id); if (/^ville-/.test(ANCR())) go('ville-' + v.id); };
   const setCity = (v, stay, dep) => { MESURE.ville('choisie', dep || 'autre', v); choisir(); setCid(v.id); keep('ville', v.id); if (!stay && mv) go('ville-' + v.id); }, setFavs = f => { setF(f); keep('suivies', f); };
-  EMB.villeChoisie = v => setCity(v, true, 'noel');   // page Noël : même chemin qu'un lien « Autour de » (ville retenue, puis go)
+  EMB.villeChoisie = (v, dep) => setCity(v, true, dep || 'noel');   // page Noël : même chemin qu'un lien « Autour de » (ville retenue, puis go) ; panache de l'ensemble (dep 'modeles') : la ville change, la page reste
   const pick = r => { if (r.st) go('montagne-' + r.k); else { MESURE.ville('choisie', r.dep || 'autre', r.v); choisir(); retiens(r.v); setMode('pluie'); setCid(r.v.id); keep('ville', r.v.id); go('ville-' + r.v.id); } };
   // données en direct (relevés, UV et air, pluie dans l'heure) : chargées sans bloquer, puis toutes les 5 min
   useEffect(() => { const f = p => (p || charge()).then(() => { VIVE = true; bump(x => x + 1); }); f(CH0); setTimeout(() => { if (!VIVE) { VIVE = true; bump(x => x + 1); } }, 1000);   /* relevés en retard (réseau lent) : prévision affichée après 1 s, recalée à leur arrivée */ indexC().then(() => bump(x => x + 1)).catch(() => {}); const iv = setInterval(f, 3e5); return () => clearInterval(iv); }, []);
@@ -4057,9 +4087,7 @@ function App() {
     const ip = () => { if (ipFait || CHO0 || URL0 || mem('premiere', '')) return; ipFait = true;
       const fin = v => { keep('premiere', v ? 'ville' : 'carte'); keep('devinee', true); if (touche.current) return; if (v) { retiens(v); setCid(v.id); keep('ville', v.id); MESURE.ville('devinee', 'ip', v); } else MESURE.ville('aucune', ''); setAcc(!v); };
       if (typeCo() === 'mob') return fin(null);
-      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 2500);
-      fetch('https://get.geojs.io/v1/ip/geo.json', { signal: ac.signal }).then(r => r.json()).then(g => { clearTimeout(tm); const la = +g.latitude, lo = +g.longitude; if (g.country_code !== 'FR' || !isFinite(la) || !isFinite(lo) || +g.accuracy >= 500 || reseau(g) === 'mob') return null; return indexC().then(() => proche(la, lo, 5e4, 150)).then(o => o && commune(o)); })
-        .then(v => fin(v || null), () => { clearTimeout(tm); fin(null); }); };
+      villeIP().then(fin); };
     if (URL0 || !navigator.geolocation || !navigator.permissions || !navigator.permissions.query) return ip();
     const t0 = setTimeout(ip, 12000);   // position trop lente : la carte d'accueil ou la dernière ville restent, la position pourra encore arriver
     navigator.permissions.query({ name: 'geolocation' }).then(st => { if (st.state !== 'granted') { clearTimeout(t0); return ip(); }

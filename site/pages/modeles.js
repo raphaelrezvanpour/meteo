@@ -64,9 +64,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   const PARS0 = {
     // cu : carte cumulée depuis l'heure de départ (1 : toute l'eau, en mm ; 2 : la neige, en cm), dessinée ici à partir des pcum_hXX ; val : fichier des valeurs au point
     cumul: { t: 'Cumul de précipitations', s: 'Toute l’eau qui tombe à partir de maintenant (l’heure de départ du curseur) : pluie, neige fondue et grésil réunis', cu: 1, depuis: 'Cumul', fonce: 1, lignes: [], gr: pal(CUMB, CUMC), log: 1, u: 'mm', tk: [.5, 1, 2, 4, 10, 20, 50, 100, 200],
-      note: 'Neige et grésil comptés en eau fondue. La neige en cm : carte Cumul de neige.',
+      note: 'Neige et grésil comptés en eau fondue. La neige en cm : carte Neige à venir.',
       v: x => [['Cumul', mm(x[0] / 10)]].concat(x[2] >= .5 ? [['dont neige', `${mm(x[2] / 10)} ≈ ${cmv(x[3] / 10)}`]] : [], x[4] >= .5 ? [['dont grésil', mm(x[4] / 10)]] : []) },
-    cumneige: { t: 'Cumul de neige', s: 'Neige qui tombe à partir de maintenant (l’heure de départ du curseur), en cm : neige fraîche, sans tassement ni fonte', cu: 2, carte: 'cumul', val: 'cumul', depuis: 'Neige', fonce: 1, lignes: [], u: 'cm',
+    cumneige: { t: 'Neige à venir', s: 'Toute la neige qui tombera entre maintenant et l’heure choisie', cu: 2, carte: 'cumul', val: 'cumul', depuis: 'Neige', fonce: 1, lignes: [], u: 'cm',
       gr: [[0, CLF], [1, CLF]].concat(CNC.flatMap((c, i) => [[i + 1.0001, c], [i + 2, c]])), log: 0, lg0: 1, tk: CNB.map((_, i) => i + 1), tkf: i => String(CNB[i - 1]), cls: CNB,   // légende : une case égale par palier, comme Neige au sol
       note: 'Neige en eau des modèles convertie selon la température : de 0,6 cm par mm vers 0 °C à 1,5 cm par mm à −15 °C. Rien de dessiné sous 1 cm.',
       v: x => [['Neige', x[2] < .5 ? '0 cm' : cmv(x[3] / 10)]].concat(x[2] >= .5 ? [['', `(${mm(x[2] / 10)} d’eau)`]] : []) },   // ligne sans nom : suite de la ligne du dessus
@@ -81,10 +81,10 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     nuages: NEBV[NEBT],
     neige: { t: 'Limite pluie-neige', s: 'Altitude de la limite pluie-neige, par paliers de 200 m ; hachures : relief au-dessus de la limite', lignes: [], champ: { c: 'lpn', pas: 200, hach: 1 }, gr: LPN, u: 'm', tk: [0, 1000, 2000, 3000], ch: CHM,
       hach: 'Relief au-dessus de la limite : la neige peut tenir au sol', note: 'Limite estimée : altitude où la température humide passe 1 °C (niveaux de pression d’AROME).', v: x => [['Limite pluie-neige', '≈ ' + m100(x[0])], ['Isotherme 0 °C', m100(x[1])], ['Neige de l’heure', mm(x[2] / 10)]] },
-    neigesol: { vig: VNEI, t: 'Neige au sol', s: 'Épaisseur de neige au sol prévue, en cm : paliers fins jusqu’à 5 cm pour voir la neige en plaine, plus larges en montagne', fonce: 1, lignes: [], gr: NSOL, log: 1, u: 'cm', tk: [1, 2, 5, 10, 20, 50, 100, 200],
-      note: 'Neige tassée comprise. IFS publie un équivalent en eau : épaisseur estimée avec la densité de la neige (300 kg/m³ si elle n’est pas donnée).', v: x => [['Neige au sol', cmn(x[0])], ['Neige fraîche en 24 h', cmn(x[1])]] },
-    neigefr: { vig: VNEI, t: 'Neige fraîche', s: 'Neige tombée pendant les 24 heures avant l’heure affichée, en cm', fonce: 1, lignes: [], gr: NSOL, log: 1, u: 'cm', tk: [1, 2, 5, 10, 20, 50, 100, 200],
-      note: 'Neige en eau du modèle convertie selon la température : de 0,6 cm par mm vers 0 °C à 1,5 cm par mm à −15 °C. Avant 24 h d’échéance : depuis le début du run.', v: x => [['Neige fraîche en 24 h', cmn(x[0])], ['Neige au sol', cmn(x[1])]] },
+    neigesol: { vig: VNEI, t: 'Neige au sol', s: 'L’épaisseur de neige présente au sol, tassement et fonte compris', fonce: 1, lignes: [], gr: NSOL, log: 1, u: 'cm', tk: [1, 2, 5, 10, 20, 50, 100, 200],
+      note: 'Neige tassée comprise. IFS publie un équivalent en eau : épaisseur estimée avec la densité de la neige (300 kg/m³ si elle n’est pas donnée).', v: x => [['Neige au sol', cmn(x[0])], ['Neige en 24 h', cmn(x[1])]] },
+    neigefr: { vig: VNEI, t: 'Neige en 24\u00A0h', s: 'La neige tombée dans les 24 h avant l’heure choisie', fonce: 1, lignes: [], gr: NSOL, log: 1, u: 'cm', tk: [1, 2, 5, 10, 20, 50, 100, 200],
+      note: 'Neige en eau du modèle convertie selon la température : de 0,6 cm par mm vers 0 °C à 1,5 cm par mm à −15 °C. Avant 24 h d’échéance : depuis le début du run.', v: x => [['Neige en 24 h', cmn(x[0])], ['Neige au sol', cmn(x[1])]] },
     orages: { t: 'Orages', s: 'Énergie disponible pour les orages (CAPE)', fonce: 1, lignes: [], gr: [[50, '#2D5A8C'], [200, '#3FC0A0'], [500, '#E2D15C'], [1000, '#F29A43'], [2000, '#E04A3A'], [3000, '#B0207A']], u: 'J/kg', tk: [50, 500, 1000, 2000, 3000],
       note: 'En couleur dès 250 J/kg. Au-dessus de 500 J/kg, l’air peut nourrir des orages s’il se soulève.', v: x => [['CAPE', Math.round(x[0]) + ' J/kg']] },
     pmer: { t: 'Pression', s: 'Pression au niveau de la mer, isobares tous les 5 hPa', lignes: [['pmer', 'w', 5]], champ: { c: 'pmer' }, gr: PMER, u: 'hPa', tk: [980, 1000, 1020],
@@ -160,8 +160,12 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     // intensités en mm/h sous la barre, à leur place réelle sur la palette
     const MMH = [['0,1', PRP(.1)], ['1', PRP(1)], ['4', PRP(4)], ['15', PRP(15)]].map(([v, q]) => [v, +q.toFixed(1)]);
     const legAcc = () => `<div class="lgr"><span>Pluie</span><i style="background:linear-gradient(90deg,${LEGACC})"></i><span>Neige</span><i class="nsw" style="background:linear-gradient(90deg,${LEGNEI})"></i><span></span><p class="lmm">${MMH.map(([v, q]) => `<span style="left:${q}%">${v}</span>`).join('')}<span class="lmu">mm/h</span></p><span></span><div>${['bruine', 'faible', 'modérée', 'forte', 'très forte'].map(x => `<span>${x}</span>`).join('')}</div></div><p class="orx vgl" data-r="vgl" hidden><b aria-hidden="true"></b>Pluie verglaçante possible</p>`;
-    const depuis = long => { const q = Date.parse(IX.run) + S.t0 * 36e5, hm = paris(q, { hour: '2-digit', minute: '2-digit' }).split(/\D+/); return `${long ? '' : paris(q, { weekday: 'short' }) + ' '}${hm[0]} h${hm[1] !== '00' ? ' ' + hm[1] : ''}`; };
-    function legende(p, ad) { const P = cielOn() && CIEL[p] ? { ...PARS[p], ...CIEL[p] } : PARS[p]; if (P.acc) return legAcc(); let o = P.depuis && S.t0 != null ? `<span class="mo-dp">${P.depuis} depuis ${depuis()}</span>` : '';
+    // période exacte des cartes de cumul et de neige, en vraies dates (heure de Paris) : titre de la légende (l: 1) et 1re ligne de la bulle ; « Neige à venir » de l'heure
+    // de départ (maintenant) à l'heure affichée, « Neige en 24 h » sur les 24 h avant l'heure affichée (depuis le début du run avant +24 h), « Neige au sol » à l'heure affichée
+    const hP = h => { const q = Date.parse(IX.run) + Math.round(h * 4) * 9e5, hm = paris(q, { hour: '2-digit', minute: '2-digit' }).split(/\D+/); return `${paris(q, { weekday: 'short' })}\u00A0${+hm[0]}\u00A0h${hm[1] !== '00' ? '\u00A0' + hm[1] : ''}`; };   // espaces insécables : « sam. 7 h » jamais coupé
+    const periode = (p, l) => { const b = S.t, a = p === 'neigefr' ? Math.max(0, b - 24) : S.t0; if (!IX || b == null || a == null || !['cumul', 'cumneige', 'neigefr', 'neigesol'].includes(p)) return '';
+      return p === 'neigesol' ? (l ? 'Neige au sol, ' : 'Le ') + hP(b) : l ? (p === 'neigefr' ? `Neige tombée de ${hP(a)} à ${hP(b)}` : `${p === 'cumul' ? 'Cumul' : 'Neige'} depuis ${hP(a)} jusqu’à ${hP(b)}`) : `De ${hP(a)} à ${hP(b)}`; };
+    function legende(p, ad) { const P = cielOn() && CIEL[p] ? { ...PARS[p], ...CIEL[p] } : PARS[p]; if (P.acc) return legAcc(); const pe = periode(p, 1); let o = pe ? `<span class="mo-dp">${pe}</span>` : '';
       if (P.gr) { const f = P.log ? Math.log : x => x, a = f(P.lg0 != null ? P.lg0 : P.gr[0][0]), b = f(P.gr[P.gr.length - 1][0]);
         // barre et graduations de même largeur ; l'unité à droite, sur la ligne des graduations (jamais seule sur une ligne, jamais coupée)
         o += (P.types ? '<span class="mo-ty">Pluie</span>' : '') + `<div class="mo-gb"><div><i class="mo-gr" style="background:${grad(p)}"></i><div class="mo-tk">${P.tk.map(t => { const q = (f(t) - a) / (b - a) * 100; return `<span style="left:${q.toFixed(1)}%;transform:translateX(-${q.toFixed(0)}%)">${(P.tkf ? P.tkf(t) : String(t)).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}</span>`; }).join('')}</div></div><span class="mo-u">${P.u}</span></div>`; }
@@ -713,7 +717,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const ms = Date.parse(IX.run) + Math.round(t * 4) * 9e5, q = Math.round(t * 4) / 4, rc = runC(IX.run), cle = S.p + q + rc;
       if (cle !== tex) { tex = cle; const hm = paris(ms, { hour: '2-digit', minute: '2-digit' }).split(/\D+/), hh = `${hm[0]} h${hm[1] !== '00' ? ' ' + hm[1] : ''}`, e = Math.floor(q);
         $('cv').textContent = `${paris(ms, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hh}`; const ph = S.p === 'precip' ? PASH(PRE(q + PASM() / 2)) : 1; $('cr').innerHTML = [MNOM, rc, `+${e} h`, ...(ph > 1 ? [`pluie sur ${ph} h`] : [])].map(x => `<span class="mo-ck">${x}</span>`).join(' · ') + '<span class="mo-hp"> · heure de Paris</span>';
-        $('cr').parentNode.title = `Heure de Paris. ${MNOM} : ${runL(IX.run)}, échéance +${e} h.`;   // « heure de Paris » : dans la vignette quand il y a la place (ordinateur, carte seule), sinon au survol
+        $('cr').parentNode.title = `Heure de Paris. ${MNOM} : ${runL(IX.run)}, échéance +${e} h.`; const dp = $('lg').querySelector('.mo-dp'); if (dp) dp.textContent = periode(S.p, 1);   // période de la légende : suit l'heure affichée   // « heure de Paris » : dans la vignette quand il y a la place (ordinateur, carte seule), sinon au survol
         const w = $('wait'), J = L[a]; if (J && (J.manque || []).includes(S.p)) { w.hidden = false; w.textContent = `Pas de donnée à +${a} h pour cette carte : elle commence à +1 h.`; } else w.hidden = true;  rienOrage(); }
       frise(); const r = $('rng'); if (document.activeElement !== r || S.play) r.value = t; r.style.setProperty('--p', ((t - TMIN()) / Math.max(.25, TMAX() - TMIN()) * 100) + '%'); if (filOn()) FIL.majChamp();
       if (S.pt && hPt !== Math.round(t * 4)) point();
@@ -760,8 +764,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       if (fj < 0 || fi < 0 || fj > nlat - 1 || fi > nlon - 1) { b.hidden = true; return; }
       const j = Math.min(nlat - 2, Math.floor(fj)), i = Math.min(nlon - 2, Math.floor(fi)), u = fj - j, w = fi - i;
       const v = c => { const o = c * nlat * nlon, q = (jj, ii) => V[o + jj * nlon + ii]; return (q(j, i) * (1 - u) + q(j + 1, i) * u) * (1 - w) + (q(j, i + 1) * (1 - u) + q(j + 1, i + 1) * u) * w; };
-      const Lg = PARS[S.p].v(Array.from({ length: Math.round(V.length / (nlat * nlon)) }, (_, c) => v(c))); if (PARS[S.p].depuis) Lg[0][0] = `${PARS[S.p].depuis} depuis ${depuis(1)}`;
-      b.hidden = false; b.classList.toggle('mo-ptc', !!PARS[S.p].depuis); b.innerHTML = Lg.map(([n, t], i) => `<div${i ? n ? '' : ' class="mo-ps"' : ' class="on"'}><span>${n}</span><b>${t}</b></div>`).join('');
+      const Lg = PARS[S.p].v(Array.from({ length: Math.round(V.length / (nlat * nlon)) }, (_, c) => v(c))), pe = periode(S.p);   // cumuls et neige : la période en tête (« De mer. 21 h à sam. 7 h »)
+      b.hidden = false; b.classList.toggle('mo-ptc', !!PARS[S.p].depuis); b.innerHTML = (pe ? `<p class="mo-ph">${pe}</p>` : '') + Lg.map(([n, t], i) => `<div${i ? n ? '' : ' class="mo-ps"' : ' class="on"'}><span>${n}</span><b>${t}</b></div>`).join('');
       const svg = $('haut'), Mx = svg.getScreenCTM(), s = svg.createSVGPoint(); s.x = pt.x; s.y = pt.y; const e = s.matrixTransform(Mx), m = $('map').getBoundingClientRect();   // position recalculée depuis la carte : juste même après un défilement
       let X = e.x - m.left + 14, Y = e.y - m.top + 14; if (X + 190 > m.width) X -= 204; if (Y + 90 > m.height) Y -= 104; b.style.left = X + 'px'; b.style.top = Y + 'px';
       let c = svg.querySelector('.mo-vise'); if (!c) c = el('circle', { class: 'mo-vise', fill: 'none', stroke: '#fff', 'vector-effect': 'non-scaling-stroke', 'stroke-width': 2 }, svg);
@@ -860,7 +864,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       S.t0 = TMIN();   // départ du cumul : l'instant de départ de la lecture (heures depuis le run)
       try { GL = initGL(); } catch (e) { console.warn('WebGL', e); GL = null; } if (!GL) $('toile').getContext('2d');   // sans WebGL : fondu enchaîné simple
       if (!GL && PARS.cumneige && !PARS.cumneige.absent) { PARS.cumneige = { ...PARS.cumneige, absent: 1 }; if (S.p === 'cumneige') S.p = 'cumul'; }   // sans WebGL : pas de cumul de neige (il n'a pas d'images toutes faites)
-      grilleXY(); panneau(); precharge(S.t); rebuild(); root.__stopLecture = () => { if (S.play) lecture(false); }; root.__va = t => { lecture(false); S.t = t; precharge(t); peins(); };
+      grilleXY(); panneau(); precharge(S.t); rebuild(); root.__stopLecture = () => { if (S.play) lecture(false); }; root.__vitesse = () => VIT * S.v; root.__va = t => { lecture(false); S.t = t; precharge(t); peins(); };   // __vitesse : horloge partagée avec les cartes Probabilités (pages/modeles-ens.js)
       root.__cumul = (lon, lat) => { const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), [a, hb2] = AB(S.t), v = base(a), H = inter(hb2); if (!v || !cuOn()) return null;   // essais : cumul au point (mm ; cm sur Cumul de neige), avant lissage
         const j = Math.round((lon - lo0) * sc / IX.W * NXC - .5), i = Math.round((my(la1) - my(lat)) * sc / IX.H * NYC - .5), q = i * NXC + j, w = PART(S.t, a, hb2); return (NEI() ? [3] : [0, 1, 2]).reduce((x, k) => x + v[4 * q + k] + w * (H ? H[4 * q + k] : 0), 0); };   // pour les essais automatiques
       $('rng').oninput = e => { if (S.play) lecture(false); va(+e.target.value); };
@@ -952,7 +956,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     useEffect(() => { const root = ref.current, panG = root.querySelector('.mo-pan').cloneNode(true), mapG = root.querySelector('[data-r="map"]').cloneNode(true); let stop = monte(root), ens = null, vu = true;
       // groupe « Probabilités » et panache de la ville (ensemble GEFS) : pages/modeles-ens.js, calque posé sur la carte, indépendant du modèle choisi
       if (window.EMB_JS) window.EMB_JS('pages/modeles-ens.js').then(ok => { if (!ok || !window.EMB_ENS || !vu) return;
-        ens = window.EMB_ENS({ root, ville: E.ville || (() => null), actif: () => { root.__ensOn = true; root.classList.remove('mo-cmp-open'); try { if (root.__pan0) root.__pan0(); } catch { } root.querySelectorAll('[data-r="pars"] button[data-p]').forEach(b => b.setAttribute('aria-pressed', 'false')); if (root.__stopLecture) root.__stopLecture(); if (root.__cmp) root.__cmp({ m: 0 }); } });   // les probabilités se lisent sur une seule carte : la comparaison s'arrête
+        ens = window.EMB_ENS({ root, ville: E.ville || (() => null), villeAuto: E.villeAuto, recherche: E.rechercheLieu, actif: () => { root.__ensOn = true; root.classList.remove('mo-cmp-open'); try { if (root.__pan0) root.__pan0(); } catch { } root.querySelectorAll('[data-r="pars"] button[data-p]').forEach(b => b.setAttribute('aria-pressed', 'false')); if (root.__stopLecture) root.__stopLecture(); if (root.__cmp) root.__cmp({ m: 0 }); } });   // les probabilités se lisent sur une seule carte : la comparaison s'arrête
         root.__ensFerme = () => { root.__ensOn = false; ens.ferme(); root.classList.remove('mo-ens-on'); }; root.__ensOuvre = () => ens.ouvre(); });
       root.__ensPret = () => { root.__ensOk = true; try { if (root.__pan0) root.__pan0(); } catch { } };
       const stopC = comparer(root, panG, mapG);
