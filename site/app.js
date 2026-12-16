@@ -1478,9 +1478,13 @@ const nuA = (s, a, i) => { let c = s.cn && s.cn[a] && s.cn[a][i] != null ? s.cn[
 const icoM = (s, a, i) => { const p = paris(msH(i)), m = merZ(s, i), sous = m && s.z[a] < m.z - 50, h = s.hn && s.hn[a] ? s.hn[a][i] : null;
   return ico(s.r[a][i], s.nei[a][i], nuA(s, a, i), p.h >= 8 && p.h < 17, 1, sous ? { h: h ?? 0, w: 0, cl: 100 } : {}); };
 // épisodes de jour (8 h - 17 h) des deux prochains jours : altitude médiane, moment, sources
-const merJours = s => { const o = []; for (const d of (s.J || []).slice(0, 3)) { const H = d.h.filter(x => x.h >= 8 && x.h <= 17 && x.i >= MG.i0), M = H.map(x => [x, merZ(s, x.i)]).filter(x => x[1]);
+// gardé par station tant que rien ne change (prévisions, bulletin, satellite, minute) : la page Montagne le demande pour chaque station à chaque rendu (liste « mer de nuages »,
+// pictogrammes de la carte), et chaque appel relit le bulletin heure par heure (fluidité de la lecture)
+const MERJC = new WeakMap(), merJours = s => { const m = Math.floor(Date.now() / 6e4), c = MERJC.get(s); if (c && c.mg === MG && c.i0 === MG.i0 && c.bra === BRA && c.sat === SATJ && c.m === m) return c.o;
+  const o = merJours0(s); MERJC.set(s, { mg: MG, i0: MG.i0, bra: BRA, sat: SATJ, m, o }); return o; };
+function merJours0(s) { const o = []; for (const d of (s.J || []).slice(0, 3)) { const H = d.h.filter(x => x.h >= 8 && x.h <= 17 && x.i >= MG.i0), M = H.map(x => [x, merZ(s, x.i)]).filter(x => x[1]);
     if (!M.length || M.length < Math.min(3, H.length)) continue; const z = M.map(x => x[1].z).sort((a, b) => a - b)[M.length >> 1], hs = M.map(x => x[0].h), src = [...new Set(M.map(x => x[1].src))];
-    const b = M.map(x => merBRA(s, x[0].i)).filter(Boolean); o.push({ d, z: Math.round(z / 100) * 100, h0: Math.min(...hs), h1: Math.max(...hs), src, v: moy(M.map(x => nuA(s, 0, x[0].i))), bra: b.length ? Math.round(b.sort((x, y) => x - y)[b.length >> 1] / 100) * 100 : 0 }); } return o; };
+    const b = M.map(x => merBRA(s, x[0].i)).filter(Boolean); o.push({ d, z: Math.round(z / 100) * 100, h0: Math.min(...hs), h1: Math.max(...hs), src, v: moy(M.map(x => nuA(s, 0, x[0].i))), bra: b.length ? Math.round(b.sort((x, y) => x - y)[b.length >> 1] / 100) * 100 : 0 }); } return o; }
 const merTitre = (s, z, v) => z <= s.z[2] + 50 ? ['Mer de nuages vers ' + m100(z) + ', sous la station', (v >= .45 ? 'soleil voilé' : 'soleil') + ' sur les pistes, gris dans la vallée'] : z >= s.z[0] - 50 ? ['Mer de nuages jusque vers ' + m100(z), 'gris sur tout le domaine, soleil au-dessus'] : ['Mer de nuages vers ' + m100(z), (v >= .45 ? 'soleil voilé' : 'soleil') + ' au sommet, gris en bas'];
 const merQuand = e => { const j = e.d.i === 0 ? 'aujourd’hui' : e.d.i === 1 ? 'demain' : e.d.p.j, m = e.h1 <= 12 ? (e.d.i === 0 ? 'ce matin' : 'le matin') : e.h0 >= 12 ? (e.d.i === 0 ? 'cet après-midi' : 'l’après-midi') : 'toute la journée'; return e.d.i === 0 ? MAJ(m === 'toute la journée' ? 'aujourd’hui, toute la journée' : m) : MAJ(j) + (m === 'toute la journée' ? '' : ', ' + m); };
 // petit dessin : ciel bleu et soleil en haut, nappe de nuages à l'altitude du sommet de la mer, pics qui dépassent

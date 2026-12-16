@@ -165,6 +165,14 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
     return { rend, palette };
   })());
   // <<< kit grille nette
+  // la carte des vagues en calques (fluidité de la lecture) : le champ des hauteurs est dessiné par la carte graphique DIRECTEMENT dans une toile de la page
+  // (une seule fois par image, sans recopie dans la toile 2D) ; dessous, le bord prolongé et adouci (rendu au quart, flou de 3 px de la toile, fond bleu nuit) ;
+  // dessus, la toile 2D (fondu vers la nuit hors des données, terres, flèches de houle). Sans carte graphique : tout dans la toile 2D, comme avant.
+  function ToileV({ M, W, H }) { const c = useRef(null), gc = useRef(null), gp = useRef(null), gw = useRef(null); M.cv = c; M.glC = gc; M.glP = gp; M.glW = gw;
+    useLE(() => { if (M.dessine) M.dessine(); });
+    useEffect(() => () => { if (M.cv === c) M.cv = null; [gc, gp].forEach(x => { const e = x.current, s = e && e._gr; if (s) { try { const l = s.g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } catch (er) { /* rien */ } } }); }, []);
+    const st = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;pointer-events:none`;
+    return html`<div ref=${gw} aria-hidden="true" style=${st + ';display:none;overflow:hidden;background:#13294B'}><canvas ref=${gp} style=${st + ';display:none'}></canvas></div><canvas ref=${gc} aria-hidden="true" style=${st + ';display:none'}></canvas><canvas ref=${c} aria-hidden="true" style=${st}></canvas>`; }
   // couleurs de la hauteur des vagues (m), les mêmes que les images du calcul (PAL d'outils/vagues.py)
   const P_VAG = [[0, '#EAF4F7'], [.5, '#C4E4EE'], [1, '#8DCDE0'], [1.5, '#55B2D3'], [2, '#3194C6'], [3, '#2F6EB4'], [4, '#F2C14E'], [5, '#F08A3C'], [6, '#E0533A'], [8, '#B3172F'], [10, '#7A0E3A'], [14, '#3D0626']];
 
@@ -399,7 +407,7 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
     // puis fondu continu d'une image à la suivante (0,6 s par pas), redessiné à chaque image de l'écran dans le canevas (M.dessine)
     const M = useRef({}).current; if (!M.redess) M.redess = () => { if (M.dessine) M.dessine(); };
     const vq = J0 && J0.maj ? '?v=' + J0.maj.replace(/\D/g, '') : '', url0 = f => E.img('vagues', f) + vq;
-    useEffect(() => { setI(0); setJeu(false); setPrets(0); setKo(false); M.pos = 0; M.der = null; M.koS = 0; }, [zone0]);
+    useEffect(() => { setI(0); setJeu(false); setPrets(0); setKo(false); M.pos = 0; M.k = null; M.der = null; M.koS = 0; }, [zone0]);
     useEffect(() => { let mort = false; KN.fond().then(() => { if (!mort) M.redess(); }, e => console.warn('vagues : terres', e)); return () => { mort = true; }; }, []);
     // carte graphique : toutes les images de l'animation sont dans une seule image de valeurs (atlas) ; sinon les images coloriées une à une
     const CHv = Z.champ && Z.champ.atlas && Z.champ.n === na && !M.glKo ? Z.champ : null;
@@ -408,7 +416,8 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
       L.forEach(e => e.p.then(compte)); compte(); return () => { mort = true; }; }, [jeu, zone0, J0]);
     const charge = jeu && prets < na;
     useEffect(() => { if (!jeu || charge || ko || na < 2) return; let raf = 0; const t0 = performance.now(), p0 = M.pos || 0, PAS = 600;
-      const f = t => { M.pos = (p0 + Math.max(0, t - t0) / PAS) % na; const k = Math.floor(M.pos); if (k !== M.k) { M.k = k; setI(k); } else M.redess(); raf = requestAnimationFrame(f); };
+      // à chaque pas : seulement la carte, le curseur et l'heure (directement, sans nouveau rendu de la page) ; la page reprend le pas montré à l'arrêt
+      const f = t => { M.pos = (p0 + Math.max(0, t - t0) / PAS) % na; const k = Math.floor(M.pos); if (k !== M.k) { M.k = k; if (M.montreK) M.montreK(k); } M.redess(); raf = requestAnimationFrame(f); };
       raf = requestAnimationFrame(f); return () => cancelAnimationFrame(raf); }, [jeu, charge, ko, na]);
     if (err) return html`<main class="stp"><p class="oc-err">Les données des vagues ne se chargent pas : données indisponibles pour le moment. Reviens dans un moment.</p></main>`;
     if (!J0) return html`<main class="stp"><p class="oc-err">Chargement des vagues…</p></main>`;
@@ -487,7 +496,7 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
       const pl2 = placeEti(L, mk);
       const eti = (m, det) => { const p2 = pl2.get(m); return p2 && html`<span style=${POS[p2.c]}>${p2.court ? m.c : det}</span>`; };
       return html`<div class="vgh-ws">
-        <${Toile} M=${M} W=${Wv} H=${Hm}/><span role="img" aria-label=${`Carte de la hauteur des vagues, ${Z.nom || ''}, ${court(tF(ia), 'Europe/Paris')} (heure de Paris)`}></span>
+        <${ToileV} M=${M} W=${Wv} H=${Hm}/><span role="img" aria-label=${`Carte de la hauteur des vagues, ${Z.nom || ''}, ${court(tF(ia), 'Europe/Paris')} (heure de Paris)`}></span>
         <svg width=${Wv} height=${Hm} viewBox=${`0 0 ${Wv} ${Hm}`} aria-hidden="true" style="pointer-events:none">
           ${ville && rep && V && dans(zone0, V.la, V.lo) && VI.loin && html`<line x1=${f1(X(V.lo))} y1=${f1(Y(V.la))} x2=${f1(X(ville.lo))} y2=${f1(Y(ville.la))} stroke="#FFD45A" stroke-width="1.6" stroke-dasharray="4 4" stroke-opacity=".9"/>`}</svg>
         ${mk.map(m => m.k === 's' ? html`<button type="button" key=${'s' + m.s.id} class=${'vgh-mk' + (fs === m.s ? ' vgh-on' : '')} style=${`left:${f1(m.x)}px;top:${f1(m.y)}px`} onClick=${() => choisir('s', m.s.id)} aria-label=${`${m.s.nom}, ${mm((m.s.maintenant || {}).h)} : voir la fiche`}><i style=${`background:${(NOTE[m.s.note] || [])[2] || '#8DCDE0'}`}></i>${eti(m, m.t)}</button>`
@@ -504,29 +513,33 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
       // le champ des hauteurs (valeurs sans perte, 0,25°) colorié par la carte graphique, net à tous les zooms ; à défaut (données anciennes, pas de WebGL2,
       // image des valeurs absente) les images coloriées du calcul ; en attendant l'atlas, une image d'heure choisie à la main reste l'image coloriée
       const CH = Z.champ && Z.champ.f0 && !M.glKo ? Z.champ : null; let GLc = null, GLp = null, att = false;
-      if (CH) { const eA = CH.atlas && CH.n === na && (jeu || k0 !== 0 || f > .002) ? KN.img(url0(CH.atlas)) : null, e0 = k0 === 0 && f <= .002 ? KN.img(url0(CH.f0)) : null;
+      const eC = M.glC && M.glC.current, eP = M.glP && M.glP.current, eW = M.glW && M.glW.current, dedans = W2.x <= .5 && W2.y <= .5 && W2.x + w >= Wv - .5 && W2.y + h >= Hm - .5;
+      if (CH && eC) { const eA = CH.atlas && CH.n === na && (jeu || k0 !== 0 || f > .002) ? KN.img(url0(CH.atlas)) : null, e0 = k0 === 0 && f <= .002 ? KN.img(url0(CH.f0)) : null;
         const src = eA && eA.ok ? { im: eA.im, meta: { cols: CH.cols, w: CH.nx, h: CH.ny, min: CH.min, max: CH.max }, kA: k0, kB: k1, f }
           : e0 && e0.ok ? { im: e0.im, meta: { cols: 1, w: CH.nx, h: CH.ny, min: CH.min, max: CH.max }, kA: 0, kB: 0, f: 0 } : null;
         if (!src) { if (e0 && !e0.ok && !e0.ko) { e0.cb.add(M.redess); att = true; } if (eA && !eA.ok && !eA.ko) eA.cb.add(M.redess); if (e0 && e0.ko && !M.koS) { M.koS = 1; setKo(CH.f0); } }
         else { const rect = [W2.x + (CH.lon0 - CH.pas / 2 - b[0]) / (b[2] - b[0]) * w, W2.y + (b[3] - CH.lat0 - CH.pas / 2) / (b[3] - b[1]) * h, CH.nx * CH.pas / (b[2] - b[0]) * w, CH.ny * CH.pas / (b[3] - b[1]) * h];
-          try { const c1 = M.gcv || (M.gcv = document.createElement('canvas')); if (GR.rend(c1, Wv, Hm, r, { ...src, pal: P_VAG, rect, bord: true, remplir: 3 })) GLc = c1; else M.glKo = 1;
-            if (GLc && !(W2.x <= .5 && W2.y <= .5 && W2.x + w >= Wv - .5 && W2.y + h >= Hm - .5)) { const c2 = M.gcv2 || (M.gcv2 = document.createElement('canvas'));   // bords prolongés : rendu au quart, adouci
-              if (GR.rend(c2, Wv / 4, Hm / 4, 1, { ...src, pal: P_VAG, rect: rect.map(x => x / 4), bord: true, remplir: 3 })) GLp = c2; }
+          try { if (GR.rend(eC, Wv, Hm, r, { ...src, pal: P_VAG, rect, bord: true, remplir: 3 })) GLc = eC; else M.glKo = 1;
+            if (GLc && !dedans && eP) { if (GR.rend(eP, Wv / 4, Hm / 4, 1, { ...src, pal: P_VAG, rect: rect.map(x => x / 4), bord: true, remplir: 3 })) GLp = eP; }   // bords prolongés : rendu au quart, adouci
           } catch (e) { console.warn('vagues : carte graphique', e); M.glKo = 1; GLc = null; } } }
+      // calques de la carte graphique : montrés seulement quand ils servent ; le champ est coupé au bord de l'image (comme la découpe de la toile 2D)
+      const affC = (e, v) => { if (e && e.style.display !== (v ? '' : 'none')) e.style.display = v ? '' : 'none'; };
+      affC(eC, GLc); affC(eW, GLc && !dedans); affC(eP, GLp);
+      if (GLc) { const cp = dedans ? 'none' : `inset(${Math.max(0, W2.y)}px ${Math.max(0, Wv - W2.x - w)}px ${Math.max(0, Hm - W2.y - h)}px ${Math.max(0, W2.x)}px)`; if (eC.style.clipPath !== cp) eC.style.clipPath = cp; }
+      if (GLp) { const fl = `blur(${(3 / r).toFixed(3)}px)`; if (eP.style.filter !== fl) eP.style.filter = fl; }
       let A = null, B = null;
       if (!GLc && !att) { const base = KN.img(url0(Z.img)); if (base.ko && !M.koS) { M.koS = 1; setKo(Z.img); }
         A = prend(k0); B = f > .002 ? prend(k1) : null; if (!A) A = M.der; else M.der = A; }
       // hors du domaine des données (vue dézoomée, carte glissée jusqu'au bord) : les données restent entières ; au-delà de leur bord, la dernière rangée
       // de l'image est prolongée puis se fond dans la mer du fond (bleu nuit) sur F px, sans arête ; les terres vectorielles continuent la carte
-      const dedans = W2.x <= .5 && W2.y <= .5 && W2.x + w >= Wv - .5 && W2.y + h >= Hm - .5, F = 90, NUIT = '#13294B';
+      const F = 90, NUIT = '#13294B';
       const bord = (im, al) => { const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, x = W2.x, y = W2.y; g.globalAlpha = al; g.filter = 'blur(10px)';   // prolongement adouci (pas de traînées)
         const E = 30;   // les bandes floues mordent sous l'image (dessinée ensuite) : pas de creux sombre au bord
         g.drawImage(im, 0, 0, 1, ih, x - F, y - E, F + E, h + 2 * E); g.drawImage(im, iw - 1, 0, 1, ih, x + w - E, y - E, F + E, h + 2 * E); g.drawImage(im, 0, 0, iw, 1, x - E, y - F, w + 2 * E, F + E); g.drawImage(im, 0, ih - 1, iw, 1, x - E, y + h - E, w + 2 * E, F + E);
         for (const [sx, sy, dx, dy] of [[0, 0, x - F, y - F], [iw - 1, 0, x + w, y - F], [0, ih - 1, x - F, y + h], [iw - 1, ih - 1, x + w, y + h]]) g.drawImage(im, sx, sy, 1, 1, dx, dy, F, F);
         g.filter = 'none'; g.globalAlpha = 1; };
-      if (!dedans) { g.fillStyle = NUIT; g.fillRect(0, 0, Wv, Hm); if (GLp) { g.filter = 'blur(3px)'; g.drawImage(GLp, 0, 0, Wv, Hm); g.filter = 'none'; } else if (A) { bord(A, 1); if (B) bord(B, f); } }
-      if (GLc) { if (dedans) g.drawImage(GLc, 0, 0, Wv, Hm); else { g.save(); g.beginPath(); g.rect(W2.x, W2.y, w, h); g.clip(); g.drawImage(GLc, 0, 0, Wv, Hm); g.restore(); } }
-      else if (A) { g.drawImage(A, W2.x, W2.y, w, h); if (B) { g.globalAlpha = f; g.drawImage(B, W2.x, W2.y, w, h); g.globalAlpha = 1; } }
+      if (!dedans && !GLc) { g.fillStyle = NUIT; g.fillRect(0, 0, Wv, Hm); if (A) { bord(A, 1); if (B) bord(B, f); } }   // (carte graphique : fond, bord adouci et champ dans leurs calques, dessous)
+      if (!GLc && A) { g.drawImage(A, W2.x, W2.y, w, h); if (B) { g.globalAlpha = f; g.drawImage(B, W2.x, W2.y, w, h); g.globalAlpha = 1; } }
       if (!dedans) { const x = W2.x, y = W2.y, nuit = a => `rgba(19,41,75,${a})`, lin = (x0, y0, x1, y1, rx, ry, rw, rh) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, nuit(0)); gr.addColorStop(1, nuit(1)); g.fillStyle = gr; g.fillRect(rx, ry, rw, rh); };
         lin(x, 0, x - F, 0, x - F, y, F, h); lin(x + w, 0, x + w + F, 0, x + w, y, F, h); lin(0, y, 0, y - F, x, y - F, w, F); lin(0, y + h, 0, y + h + F, x, y + h, w, F);
         for (const [cx, cy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, F); gr.addColorStop(0, nuit(0)); gr.addColorStop(1, nuit(1)); g.fillStyle = gr; g.fillRect(cx < x + 1 ? cx - F : cx, cy < y + 1 ? cy - F : cy, F, F); }
@@ -554,7 +567,10 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
       : html`<div class="vgh-aw">Carte des vagues indisponible pour le moment.</div>`;
     // temps et zones
     const lab = k => court(tF(k), 'Europe/Paris');
-    const jouer = () => { if (jeu) { setJeu(false); return; } if (ia >= na - 1) setI(0); setJeu(true); };
+    const iaC = () => jeu && !charge && M.k != null && M.k >= 0 && M.k < na ? M.k : ia;   // pas montré (pendant la lecture, la page n'est pas redessinée à chaque pas)
+    const jouer = () => { if (jeu) { setI(iaC()); setJeu(false); return; } if (ia >= na - 1) setI(0); setJeu(true); };
+    const tlR = M.tlR || (M.tlR = { current: null }), tmR = M.tmR || (M.tmR = { current: null }), rgR = M.rgR || (M.rgR = { current: null });
+    M.montreK = k => { const t = lab(k); [tlR.current, tmR.current].forEach(e => { if (e && e.firstChild && e.firstChild.nodeType === 3) e.firstChild.data = t; }); if (rgR.current) rgR.current.value = k; };
     const btJeu = na > 1 && html`<button type="button" class=${mob ? 'vgh-pa' : 'vgh-play'} aria-pressed=${jeu} onClick=${jouer} aria-label=${jeu ? 'Arrêter l’animation' : 'Lancer l’animation des 5 prochains jours'} title=${jeu ? 'Arrêter' : 'Animation des 5 prochains jours'}>${jeu ? (ko === true ? '!' : charge ? html`<span style="font-size:11px">${Math.round(prets / na * 100)}${NB}%</span>` : ICO('<path d="M8 5v14M16 5v14"/>', 15)) : ICO('<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>', 15)}${!mob && (jeu ? (ko === true ? ' Animation indisponible' : charge ? ' Chargement…' : ' Pause') : ' Animation 5 jours')}</button>`;
     const zonesSw = ids.length > 1 && ids.map(k => html`<button type="button" aria-pressed=${k === zone0} onClick=${() => { setZone(k); setSel(null); setCible(null); }}>${ZS[k].nom}</button>`);
     const pal = ((J.legende || {}).palette || []).filter(p => [0, 1, 2, 3, 4, 5, 6, 8, 10, 14].includes(p[0]));
@@ -576,7 +592,7 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
       <p class="vg-src">${spotsKO ? 'Spots : données indisponibles pour le moment.' : `Touchez un point de la carte pour voir un spot et ses vagues des 5 prochains jours${V ? '' : ' ; en choisissant ta ville (en France), la page montre la côte la plus proche'}.`}</p></div>`;
     const fiche = selT ? html`<${FicheTempete} t=${selT} J=${J}/>` : fs ? html`<${FicheSpot} s=${fs} P=${P} J=${J} lab=${selS ? 'Spot choisi' : VI.loin ? 'La côte la plus proche' : 'Près de chez toi'} intro=${introV} voir=${voir(fs)}/>` : html`<${Defaut}/>`;
     const retour = (selS || selT) && html`<div style="padding:0 20px 14px"><button type="button" class="vg-bt" onClick=${() => setSel(null)}>${ville ? `Revenir à ${V.nom}` : 'Revenir au fait du jour'}</button></div>`;
-    const band = html`<div class="vgh-sb">${btJeu}${na > 1 && html`<input type="range" min="0" max=${na - 1} value=${ia} aria-label="Moment affiché sur la carte" onInput=${e => { setJeu(false); setI(+e.target.value); }}/>`}<span class="vgh-tl">${lab(ia)}</span>${leg}<span style="margin-left:auto;color:#AEB9CB;overflow:hidden;text-overflow:ellipsis;min-width:0">${legCourt}</span></div>`;
+    const band = html`<div class="vgh-sb">${btJeu}${na > 1 && html`<input ref=${rgR} type="range" min="0" max=${na - 1} value=${ia} aria-label="Moment affiché sur la carte" onInput=${e => { setJeu(false); setI(+e.target.value); }}/>`}<span ref=${tlR} class="vgh-tl">${lab(ia)}</span>${leg}<span style="margin-left:auto;color:#AEB9CB;overflow:hidden;text-overflow:ellipsis;min-width:0">${legCourt}</span></div>`;
     // ---------- valeur au survol ----------
     const sonde = (cx, cy, el) => { const W2 = M.vue, VA = Z.val; if (!W2 || !VA || !na) { setBul(null); return; }
       const r = el.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, w = IW * W2.s, h = IH * W2.s, fxx = (x - W2.x) / w, fyy = (y - W2.y) / h;
@@ -602,7 +618,7 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
     const bulle = bul && html`<div class="vgh-bul" role="status" style=${`left:${Math.round(Math.min(bul.x + 14, bul.w - 230))}px;top:${Math.round(bul.y > bul.h - 120 ? bul.y - 66 : bul.y + 16)}px`}>${bul.L}</div>`;
     const hautP = mob ? html`<section class="vgh vgh-m" style="margin-top:-16px" ref=${haut}>
         <div class="vgh-map" style=${`height:${Hm}px`} ...${surCarte}>${carte}${bulle}<div class="vgh-gr"></div><div class="vgh-top">${titre}${verdict}</div>
-          <div class="vgh-bas" style=${`bottom:${TIROIR + 10}px`}><div class="vgh-sw" role="group" aria-label="Moment et zone">${btJeu}${na > 1 && html`<button type="button" class="vgh-pa" disabled=${ia === 0} aria-label="Moment précédent" onClick=${() => { setJeu(false); setI(Math.max(0, ia - 1)); }}>‹</button><button type="button" class="vgh-tm" aria-label="Moment affiché" onClick=${jouer}>${lab(ia)}</button><button type="button" class="vgh-pa" disabled=${ia >= na - 1} aria-label="Moment suivant" onClick=${() => { setJeu(false); setI(Math.min(na - 1, ia + 1)); }}>›</button>`}${zonesSw}</div></div></div>
+          <div class="vgh-bas" style=${`bottom:${TIROIR + 10}px`}><div class="vgh-sw" role="group" aria-label="Moment et zone">${btJeu}${na > 1 && html`<button type="button" class="vgh-pa" disabled=${ia === 0} aria-label="Moment précédent" onClick=${() => { setJeu(false); setI(Math.max(0, iaC() - 1)); }}>‹</button><button ref=${tmR} type="button" class="vgh-tm" aria-label="Moment affiché" onClick=${jouer}>${lab(ia)}</button><button type="button" class="vgh-pa" disabled=${ia >= na - 1} aria-label="Moment suivant" onClick=${() => { setJeu(false); setI(Math.min(na - 1, iaC() + 1)); }}>›</button>`}${zonesSw}</div></div></div>
         <div class="vgh-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${retour}<div class="vgh-lgm">${leg && html`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">${leg}</div>`}${legTxt}.</div></div></section>`
       : html`<section class="vgh vgh-d" style="margin-top:-22px" ref=${haut}>
         <div class="vgh-map" style=${`height:${Hm}px`} ...${surCarte}>${carte}${bulle}<div class="vgh-gr"></div>
