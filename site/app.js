@@ -2550,6 +2550,8 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn }) => { const N = L.length, 
   // créneau en cours (aujourd'hui seulement) : le dernier qui commence avant l'heure actuelle
   const im = mt == null ? -1 : Math.max(0, L.reduce((a, o, j) => o.h <= mt ? j : a, -1));
   const cc = (i, x = '') => 't7c' + (nt[i] ? ' t7nu' : '') + (i === im ? ' t7mt' : '') + x, C = (i, x, c = '') => html`<span role="cell" class=${cc(i, c)}>${x}</span>`;
+  // ressenti (rs) : sa propre ligne sous la courbe, « Ressenti » écrit une fois en haut à gauche, la valeur seule sous chaque créneau, quand elle s'écarte d'au moins 3° de la température
+  // (avant : « ress. −24° » sous chaque point, illisible sur mobile : les libellés se chevauchaient dès deux chiffres et le signe moins)
   // intitulé de ligne : toujours lu par les lecteurs d'écran ; à l'écran, seulement une petite légende en haut à gauche quand la ligne a besoin de son unité
   const R = (c, h, x, vu) => html`<div role="row" class=${'t7fl ' + c}><span role="rowheader" class=${vu ? 't7lb' : 'vh'}>${h}</span>${x}</div>`;
   const pts = L.map((o, i) => [(i + .5) * 100, F(o.t) * 100]), d = curve(pts), g = 't7g' + k;
@@ -2576,9 +2578,10 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn }) => { const N = L.length, 
     ${R('t7fh', 'Heure', L.map((o, i) => html`<span role="columnheader" class=${cc(i)}>${o.h}${NB}h${i === im && html`<span class="vh"> (en ce moment)</span>`}</span>`))}
     ${R('t7fi', 'Temps', L.map((o, i) => { const n = JN7(o.im, nt[i]), rk = rk7(o), ic = html`<${Ic} n=${n} s=${40} a=${(CIEL[n] || '') + (rk ? `, risque de ${rk === 'n' ? 'neige' : 'pluie'} ${rq7s(o)}${NB}%` : '')} v=${o.gu >= VF}/>`;
       return C(i, rk ? html`<span class="t7ri">${ic}${RK7[rk]}</span>` : ic); }))}
-    <div role="row" class=${'t7fl t7ft' + (rs ? ' rs' : '')} style=${`--sp:${sp.toFixed(2)}`}><span role="rowheader" class="vh">Température${bp ? ', avec la fourchette selon les modèles' : ''}</span>${L.map((o, i) => html`<span role="cell" class=${cc(i)}><span class="t7tp" style=${`--f:${F(o.t).toFixed(3)}`}><b>${fr(o.t)}°</b><i style=${`background:${ech7(ECF, o.t)}`}/></span>${o.f != null && o.t - o.f >= 3 && html`<small class="t7rs">ress. ${fr(o.f)}°</small>`}</span>`)}
+    <div role="row" class="t7fl t7ft" style=${`--sp:${sp.toFixed(2)}`}><span role="rowheader" class="vh">Température${bp ? ', avec la fourchette selon les modèles' : ''}</span>${L.map((o, i) => html`<span role="cell" class=${cc(i)}><span class="t7tp" style=${`--f:${F(o.t).toFixed(3)}`}><b>${fr(o.t)}°</b><i style=${`background:${ech7(ECF, o.t)}`}/></span></span>`)}
       <span class="t7cz" aria-hidden="true">${N > 1 && html`${bp ? html`<svg viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><defs>${gr}</defs><path class="t7bd" d=${bp} fill=${`url(#${g})`}/></svg>` : html`<svg class="t7ca" viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><defs>${gr}</defs><path d=${d + `L${pts[N - 1][0]} 100L${pts[0][0]} 100Z`} fill=${`url(#${g})`} fill-opacity=".16"/></svg>`}
         <svg viewBox=${`0 0 ${N * 100} 100`} preserveAspectRatio="none"><path d=${d} fill="none" stroke=${`url(#${g})`} stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}</span></div>
+    ${rs && R('t7fs', 'Ressenti', L.map((o, i) => C(i, o.f != null && o.t - o.f >= 3 ? html`<span class="t7rs">${fr(o.f)}°</span>` : html`<span class="vh">proche de la température</span>`)), 1)}
     ${R('t7fp' + (pc ? ' pc' : '') + (!pl && pq ? ' pq' : '') + (sec ? ' sec' : '') + (ln ? ' nl7' : ''), 'Pluie ou neige', html`${L.map((o, i) => { const q = rq7(o), [cb, ct] = PLF(o), y = o.R >= .2, iv = o.R / Math.max(1, o.st);
       return C(i, y ? html`<b style=${`color:${ct}`}>${mm7(o)}</b><i style=${`height:${Math.round(4 + 26 * Math.min(1, Math.sqrt(iv / 3)))}px;background:${cb};opacity:${opq7(o)}`}/>${q != null && html`<small><span class="vh">risque </span>${q}${NB}%</small>`}${o.ln != null && html`<span class="t7ln" title=${`Neige dès ${NBm(o.ln)} m`}>${FLK7}<span class="vh">neige dès </span>${NBm(o.ln)}<span class="vh"> m</span></span>`}`
         : rq7s(o) != null ? html`<span class="t7pq">${GT7}<span class="vh">pas de pluie prévue, risque </span>${rq7s(o)}${NB}%</span>` : html`<span class="vh">sec</span>`); })}
@@ -2593,7 +2596,8 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn }) => { const N = L.length, 
 // légende du tableau : repliée derrière « Comment lire ce tableau ? » (audit du 16/12 : un paragraphe de 17 lignes sur mobile), en courte liste ; rien n'est retiré
 const LEG7SW = c => html`<i class="t7lsw" style=${`background:${c}`} aria-hidden="true"/>`;
 const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?</summary><ul>
-  <li><b>Courbe</b> : température à l’heure indiquée (« ress. » : ressentie), à la même échelle tous les jours (un degré a partout la même hauteur).</li>
+  <li><b>Courbe</b> : température à l’heure indiquée, à la même échelle tous les jours (un degré a partout la même hauteur).</li>
+  <li><b>Ressenti</b> (ligne sous la courbe) : température ressentie avec le vent, quand elle est d’au moins 3° plus froide.</li>
   <li>${LEG7SW('#4E8FEA')}${LEG7SW('#B7A2FF')}<b>Barres</b> : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable ; risque en % quand il est incertain.</li>
   <li><b>Petite goutte</b> : risque de pluie alors que rien n’est prévu (dès 50${NB}%, aussi une petite goutte ou un petit flocon pâles sous le picto du ciel).</li>
   <li><b>Flocon</b> (régions de montagne) : « neige dès », en mètres, altitude à partir de laquelle il tombe surtout de la neige ; pluie et neige mêlées sur environ 250${NB}m en dessous, pluie plus bas (d’après AROME tant qu’il la donne, environ deux jours, puis estimée 175 à 275${NB}m sous l’iso 0).</li>
