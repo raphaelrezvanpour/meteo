@@ -161,9 +161,17 @@
   "seismes": {
    "chemin": "/seismes",
    "titre": "Séismes aujourd’hui et tremblements de terre | Embellie",
-   "description": "La terre a-t-elle tremblé ? Les séismes du monde des 30 derniers jours, ceux ressentis près de chez toi, les volcans et les grands séismes de France.",
-   "h1": "Séismes et volcans",
-   "intro": "Cette page montre les tremblements de terre récents sur une carte du monde, avec les limites des plaques tectoniques et les volcans. Elle recense les séismes de magnitude 4,5 et plus dans le monde, d’après l’USGS, avec leur nombre jour par jour sur 30 jours et le bilan de l’année comparé aux années 2001 à 2025. Choisis ta ville : la page dit si la terre a tremblé autour de chez toi et quel a été le dernier séisme notable de ta région, grâce aux réseaux français (RéNaSS, BCSF) et européen (EMSC). Elle estime aussi s’il a pu être ressenti, selon la magnitude, la distance et la profondeur. Une section rappelle les grands séismes de l’histoire en France et outre-mer. Les données sont relues toutes les heures.",
+   "description": "La terre a-t-elle tremblé ? Les séismes du monde des 30 derniers jours, ceux ressentis près de chez toi et les grands séismes de France.",
+   "h1": "Séismes",
+   "intro": "Cette page montre les tremblements de terre récents sur une carte du monde, avec les limites des plaques tectoniques. Elle recense les séismes de magnitude 4,5 et plus dans le monde, d’après l’USGS, avec leur nombre jour par jour sur 30 jours et le bilan de l’année comparé aux années 2001 à 2025. Choisis ta ville : la page dit si la terre a tremblé autour de chez toi et quel a été le dernier séisme notable de ta région, grâce aux réseaux français (RéNaSS, BCSF) et européen (EMSC). Elle estime aussi s’il a pu être ressenti, selon la magnitude, la distance et la profondeur. Une section rappelle les grands séismes de l’histoire en France et outre-mer. Les données sont relues toutes les heures. Les volcans en éruption ont leur propre page.",
+   "image": "/og/seismes.png"
+  },
+  "volcans": {
+   "chemin": "/volcans",
+   "titre": "Volcans en éruption aujourd’hui : carte du monde | Embellie",
+   "description": "Quels volcans sont en éruption ? Carte du monde des éruptions en cours et des regains d’activité, nouveautés de la semaine et volcans français.",
+   "h1": "Volcans",
+   "intro": "Cette page montre sur une carte du monde les volcans en éruption et ceux en agitation (regain d’activité sans éruption), d’après le Global Volcanism Program du Smithsonian et son rapport hebdomadaire publié avec l’USGS. Les volcans qui ont une nouvelle activité cette semaine sont mis en avant. Pour chaque volcan : le pays, l’état et depuis quand dure l’éruption. Les volcans français d’outre-mer (Piton de la Fournaise, Soufrière de Guadeloupe, Montagne Pelée, Fani Maoré) sont toujours listés. Les données sont relues toutes les heures.",
    "image": "/og/seismes.png"
   },
   "sable": {
