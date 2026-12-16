@@ -80,6 +80,9 @@
   const EPL = EP_ST.map(s => Math.log(s[0])), EPC = EP_ST.map(s => hx(s[1])), TERRE = hx('#3A475F'), MER = hx('#0F2342'), HACH = hx('#8E9AB0');
   const coulFin = (cm, o) => { const x = Math.log(Math.min(400, Math.max(1, cm))); let i = 0; while (i < EPL.length - 2 && x > EPL[i + 1]) i++;
     const t = Math.max(0, Math.min(1, (x - EPL[i]) / (EPL[i + 1] - EPL[i]))), a = EPC[i], b = EPC[i + 1]; o[0] = a[0] + (b[0] - a[0]) * t; o[1] = a[1] + (b[1] - a[1]) * t; o[2] = a[2] + (b[2] - a[2]) * t; };
+  // neige à venir et soleil sur le relief net : mêmes couleurs que leurs images (NFS en paliers francs, SOLS en dégradé)
+  const NFR = NFS.map(([v, c]) => [v, hx(c)]), coulNFr = cm => { let c = NFR[0][1]; for (const [v, k] of NFR) if (cm >= v) c = k; return c; };
+  const SOR = SOLS.map(([v, c]) => [v, hx(c)]), coulSOr = f => { f = Math.max(0, Math.min(1, f)); let i = 0; while (i < SOR.length - 2 && f > SOR[i + 1][0]) i++; const [a, A] = SOR[i], [bb, Bc] = SOR[i + 1], t = (f - a) / (bb - a); return [0, 1, 2].map(k => A[k] + (Bc[k] - A[k]) * t); };
   const FIN = { tu: new Map(), co: new Map(), att: 0, file: [] };   // tuiles d'altitude décodées, tuiles coloriées (par version des données), file de chargement
   const altTuile = (z, x, y, pret) => { const k = z + '/' + x + '/' + y; let e = FIN.tu.get(k);
     if (e) { if (e.a) return e.a; if (pret) e.cb.push(pret); return null; }
@@ -121,7 +124,15 @@
         if (gx0 >= 0 && gy0 >= 0 && gx0 < G.w - 1 && gy0 < G.h - 1) {
           const ix = gx0 | 0, iy = gy0 | 0, fx = gx0 - ix, fy = gy0 - iy, p0 = iy * G.w + ix, A = G.a;
           const v00 = A[p0], v10 = A[p0 + 1], v01 = A[p0 + G.w], v11 = A[p0 + G.w + 1];
-          if (v00 === 255 && v10 === 255 && v01 === 255 && v11 === 255) { if (((x * 256 + i + y * 256 + j) / 6 | 0) % 3 === 0) { r = r * .55 + HACH[0] * .45; gg = gg * .55 + HACH[1] * .45; b = b * .55 + HACH[2] * .45; } }
+          if (G.k === 'so') {   // soleil : part du jour au soleil (v / 250 ; 255 inconnu), dégradé du calcul (SOLS), sur tout le relief
+            let sw = 0, sv = 0; const ws = [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy], vs = [v00, v10, v01, v11];
+            for (let q2 = 0; q2 < 4; q2++) if (vs[q2] !== 255) { sw += ws[q2]; sv += ws[q2] * vs[q2]; }
+            if (sw > .05) { const c2 = coulSOr(sv / sw / 250); r = c2[0]; gg = c2[1]; b = c2[2]; }
+          } else if (G.k === 'nf') {   // neige à venir : cm = (v / 16)², paliers francs (NFS), suit le relief fin comme l'épaisseur
+            const v = (v00 * (1 - fx) + v10 * fx) * (1 - fy) + (v01 * (1 - fx) + v11 * fx) * fy;
+            let cm = (v / 16) * (v / 16); if (cm > 0 && Hm) cm *= Math.max(0, Math.min(2.4, 1 + (h - Hm[q]) / 400));
+            if (cm >= .7) { const c2 = coulNFr(cm), t = Math.min(1, (cm - .7) / .5); r += (c2[0] - r) * t; gg += (c2[1] - gg) * t; b += (c2[2] - b) * t; }
+          } else if (v00 === 255 && v10 === 255 && v01 === 255 && v11 === 255) { if (((x * 256 + i + y * 256 + j) / 6 | 0) % 3 === 0) { r = r * .55 + HACH[0] * .45; gg = gg * .55 + HACH[1] * .45; b = b * .55 + HACH[2] * .45; } }
           else { const vv = t => t === 255 ? 0 : t, v = (vv(v00) * (1 - fx) + vv(v10) * fx) * (1 - fy) + (vv(v01) * (1 - fx) + vv(v11) * fx) * fy;
             // la grille (≈ 340 m) ne voit pas les crêtes ni les fonds de vallée : on fait suivre la neige au relief fin, plus épaisse au-dessus de l'altitude
             // moyenne du voisinage (≈ 340 m, moyenne glissante de la tuile), moins en dessous (≈ +25 % par 100 m, comme les profils des bulletins)
@@ -362,7 +373,7 @@
       [boite, setBoite] = useState(null), [, setPolice] = useState(0);
     const [rep, setRep] = useState(true);
     const basculeRep = () => setRep(x => !x);
-    const [couche, setCouche] = useState('neige'), [sel, setSel] = useState(null), [vue, setVue] = useState(1), [zOk, setZOk] = useState(false), [finG, setFinG] = useState(null), [filtre, setFiltre] = useState('ouvertes'), [q, setQ] = useState(''), [tout, setTout] = useState(false);
+    const [couche, setCouche] = useState('neige'), [sel, setSel] = useState(null), [vue, setVue] = useState(1), [zOk, setZOk] = useState(false), [finG, setFinG] = useState(null), [serG, setSerG] = useState(null), serC = useRef(new Map()), [filtre, setFiltre] = useState('ouvertes'), [q, setQ] = useState(''), [tout, setTout] = useState(false);
     const [jn, setJn] = useState(1), [lec, setLec] = useState(false), [nfZ, setNfZ] = useState(0), nfC = useRef(new Map()), nfP = useRef(1), nfVu = useRef(new Set()), nfAuto = useRef(false), [sv, setSv] = useState(null), valC = useRef(new Map()), [, setValZ] = useState(0);   // neige fraîche et soleil : jour choisi (1 = demain), lecture, images chargées, couches déjà ouvertes, défilement automatique
     // neige à venir : moment du curseur en heures depuis le début du calcul (nT, valeur « posée », redessin de la page) et sa valeur vivante (ntR, à chaque image) ;
     // soleil : jour précédent gardé dessous pendant le fondu
@@ -447,6 +458,14 @@
       im.onload = () => { if (fini) return; try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
         const D = x.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = D[i * 4]; setFinG({ w: c.width, h: c.height, a, B: CF.box }); } catch (x) { /* pas de relief net : l'image reste */ } };
       im.src = url(f); }, 1200); return () => { fini = true; clearTimeout(t); }; }, [CF && CF.fin && CF.fin.ep]);
+    // neige à venir et soleil : grille fine du jour affiché (FR_nf_finK / FR_so_finK, valeurs sans perte, ≈ 340 m), chargée seulement une fois la carte zoomée
+    // (au-delà de ×1,8), gardée pour les autres jours déjà vus ; sans elle, l'image du jour reste (zoom ×9 au plus)
+    const serF = SER && SER.jours[jC - 1] ? SER.jours[jC - 1].fin : null, serK = nfOn ? 'nf' : 'so';
+    const chargeSer = () => { if (!serF) return; const C = serC.current, e = C.get(serF); if (e) { if (e.d && (!serG || serG.f !== serF)) setTimeout(() => setSerG(e.d), 0); return; }
+      const en = { d: null }; C.set(serF, en); const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+        const D = x.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = D[i * 4]; en.d = { w: c.width, h: c.height, a, B: CF.box, k: serK, f: serF }; setSerG(en.d); } catch (x) { C.delete(serF); } };
+      im.onerror = () => C.delete(serF); im.src = url(serF); };
     useEffect(() => { if (!CF || !CF.carte_zoom) return; let fini = false; const im = new Image(); im.onload = () => { if (!fini) setZOk(true); }; const t = setTimeout(() => { im.src = url(CF.carte_zoom); }, 1500); return () => { fini = true; clearTimeout(t); }; }, [!!CF]);
 
     const charge = SK === undefined || NJ === undefined;
@@ -489,7 +508,7 @@
     const ctr = (la, lo) => P(la, lo);
     // mobile : la carte remplit la hauteur et déborde en largeur ; centrée au départ sur les Alpes
     const [fxA] = ctr(45.3, 6.4), l0 = mob ? cl(Wv / 2 - fxA * Sw, Math.min(0, Wv - Sw), 0) : Math.max(zv[0] + 8, (zv[2] - zv[0] - Sw) / 2 + 30), t0 = zv[1] + (mob ? 2 : 6);
-    const sMax = finG && !SER ? 32 : 9,   // Neige à venir et Soleil restent des images : zoom ×9 au plus
+    const sMax = (SER ? !!serF : !!finG) ? 32 : 9,   // relief net jusqu'à ×32 quand la grille fine existe (Neige, Neige à venir, Soleil) ; sinon les images : ×9 au plus
       borne = n => { const s = cl(n.s, 1, sMax), w = Sw * s, h = Sh * s;
       const ax = zv[2] - (l0 * s + w) + 0, bx = zv[0] - l0 * s, ay = zv[3] - (t0 * s + h), by = zv[1] - t0 * s;
       // la carte peut glisser jusqu'à mettre chacun de ses bords contre le bord de la zone visible (rien d'important ne reste caché sous la fiche ou le titre)
@@ -612,7 +631,7 @@
     // donc rien ne clignote pendant un déplacement, et le coin reste lisible
     const mW = Math.round(blocH[2]), mH = Math.round(blocH[3]);
     const masque = `-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.08) ${mH - 8}px,#000 ${mH + 22}px),linear-gradient(to right,transparent ${mW - 8}px,#000 ${mW + 22}px);mask-image:linear-gradient(to bottom,rgba(0,0,0,.08) ${mH - 8}px,#000 ${mH + 22}px),linear-gradient(to right,transparent ${mW - 8}px,#000 ${mW + 22}px);-webkit-mask-composite:source-over;mask-composite:add`;
-    const rendu = V => { const P = PAL(V.s), R = plan(P);
+    const rendu = V => { const P = PAL(V.s), R = plan(P); if (SER && serF && V.s >= 1.8) chargeSer();   // neige à venir, soleil : grille fine du jour seulement une fois zoomé
       PX.current = R.tap.map(z => ({ id: z.o.id, b: z.b, lab: z.lab }));
       const src = SER ? null : CF ? (zOk && P >= 1.4 && CF.carte_zoom ? url(CF.carte_zoom) : url(CF.carte)) : null;
       // neige fraîche : fond (relief sans neige) et calque du jour choisi ; soleil : une carte complète par jour (pas de fond) ; carte agrandie : images de 2 800 px
@@ -633,7 +652,7 @@
         html`<img key=${couche + '-' + jC} class="mt-nfi" src=${nfI(jC)} alt=${soOn ? `Carte des massifs français : heures de soleil prévues le ${SER.jours[jC - 1].jour}` : `Carte des massifs français : neige fraîche prévue d’ici ${SER.jours[jC - 1].jour}`} draggable="false" style=${pos}/>`] : null;
       // contours des pays (img/contours.json : Mercator long. -12,6 à 9,9, haut à 51,5° N, 10 000 × 6 250) recalés sur la boîte de la carte
       const ct = CT && (rep || !CF) ? html`<svg class="mt-ct" aria-hidden="true" style=${`left:${l0.toFixed(1)}px;top:${t0.toFixed(1)}px;width:${Sw.toFixed(1)}px;height:${Sh.toFixed(1)}px`} viewBox=${vb.map(v => v.toFixed(1)).join(' ')} preserveAspectRatio="none"><path d=${CT.pays} fill="none" stroke="rgba(230,238,250,.55)" stroke-width="1.1" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>` : null;
-      return html`<div class="mt-ws"><div class="mt-cam" style=${`transform:translate(${V.x}px,${V.y}px) scale(${V.s})`}>${src && html`<img src=${src} alt=${alt} draggable="false" style=${pos}/>`}${nfImg}${!SER && finG && P >= 2 ? html`<${ReliefFin} V=${V} l0=${l0} t0=${t0} Sw=${Sw} Sh=${Sh} B=${B} Wv=${Wv} Hm=${Hm} G=${finG} ver=${vq}/>` : null}${ct}</div>
+      return html`<div class="mt-ws"><div class="mt-cam" style=${`transform:translate(${V.x}px,${V.y}px) scale(${V.s})`}>${src && html`<img src=${src} alt=${alt} draggable="false" style=${pos}/>`}${nfImg}${!SER && finG && P >= 2 ? html`<${ReliefFin} V=${V} l0=${l0} t0=${t0} Sw=${Sw} Sh=${Sh} B=${B} Wv=${Wv} Hm=${Hm} G=${finG} ver=${vq}/>` : SER && serG && serG.f === serF && P >= 2 ? html`<${ReliefFin} V=${V} l0=${l0} t0=${t0} Sw=${Sw} Sh=${Sh} B=${B} Wv=${Wv} Hm=${Hm} G=${serG} ver=${vq + '|' + serF}/>` : null}${ct}</div>
         <div class="mt-rpw" style=${masque}><div class="mt-rp" key=${'p' + P + '|' + couche + '|' + rep}>${R.out.map(e => {
           const z = e.z;
           if (e.k === 'pill') { const v = vJ(z);
