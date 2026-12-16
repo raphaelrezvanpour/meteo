@@ -9,7 +9,7 @@ Variable : DEJA=<run déjà publié> (arrêt immédiat, fichier <sortie>/rien, s
 Interface d'un extracteur (outils/cartes_modeles_src_<mod>.py) :
   INFO = {'mod', 'nom', 'res', 'source', 'licence'}
   run_dispo() -> 'AAAA-MM-JJTHH:00:00Z' | None : run le plus récent complet jusqu'à la dernière échéance visée
-  echeances(run) -> [int] : croissantes, 0 compris (règle commune : 3 h de 0 à 48, puis 6 h jusqu'à +144 h ou la limite du modèle, puis 12 h jusqu'à +240 h au plus)
+  echeances(run) -> [int] : croissantes, 0 compris (règle commune : 3 h de 0 à 48, puis 6 h jusqu'à la limite du modèle, +240 h au plus)
   champs(run, echs) : générateur de (h, F), F = dict de np.ndarray float32 sur une même grille régulière lat/lon :
     F['_grille'] = dict(la0, lo0, dla, dlo, nj, ni, jpos)   (lo0 entre -180 et 180, pas > 0, jpos = 1 si la latitude croît vers le bas)
     pmer Pa ; t2 K ; u, v m/s (10 m) ; raf m/s (rafale max depuis l'échéance précédente) ; tp, sn, gr mm cumulés depuis le run ;

@@ -8,8 +8,7 @@ Champs pris :
             tp -> tp, sf -> sn (m d'eau cumulés depuis le run -> mm) ; lcc, mcc, hcc -> cl, cm, ch (0-1 -> %) ; mucape -> cape (J/kg) ;
   niveaux de pression 1000, 925, 850, 700, 600, 500, 400 hPa : t (K), gh (m géopotentiels -> z en m²/s²), r (%).
 Absent des données ouvertes : le grésil (gr non fourni), les niveaux 950, 900, 800, 750 hPa (iso 0 et limite pluie-neige sur 7 niveaux).
-Runs : 00 et 12 UTC vont à +240 h (3 h jusqu'à +144 h) ; 06 et 18 UTC s'arrêtent à +90 h : on ne les prend pas. Échéances : 3 h jusqu'à +48 h, 6 h jusqu'à +144 h, 12 h jusqu'à +240 h
-(au-delà de +144 h, la rafale est le maximum des 6 dernières heures de chaque tranche de 12 h).
+Runs : 00 et 12 UTC vont à +240 h (3 h jusqu'à +144 h) ; 06 et 18 UTC s'arrêtent à +90 h : on ne les prend pas. Échéances : 3 h jusqu'à +48 h, puis 6 h jusqu'à +240 h.
 Grille : 0,25°, découpée de -16 à 22° de longitude et de 34 à 60° de latitude (latitude décroissante, jpos = 0).
 Essai seul (avec réseau) : python outils/cartes_modeles_src_ifs.py [échéance] -> affiche les champs et leurs plages."""
 import os, sys, json, time, datetime as dt, numpy as np, requests, eccodes as ec
@@ -28,7 +27,7 @@ def log(*a): print(*a, flush=True)
 def _dt(run): return dt.datetime.fromisoformat(run.replace('Z', '+00:00'))
 def _url(run, s, e): d = _dt(run); return f'{B}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d%H}0000-{s}h-oper-fc.{e}'
 
-def echeances(run): return list(range(0, 49, 3)) + list(range(54, 145, 6)) + list(range(156, 241, 12))   # 10 jours : 3 h, puis 6 h jusqu'à +144 h, puis 12 h
+def echeances(run): return list(range(0, 49, 3)) + list(range(54, 241, 6))   # 10 jours : 3 h jusqu'à +48 h, puis 6 h jusqu'à +240 h (comme Météociel)
 
 def run_dispo():
     """Le run de 00 ou 12 UTC le plus récent dont la dernière échéance (+240 h) est publiée."""

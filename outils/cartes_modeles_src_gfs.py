@@ -21,7 +21,7 @@ INFO = {'mod': 'gfs', 'nom': 'GFS 0,25°', 'res': 0.25, 'source': 'NOAA (NCEP), 
 def log(*a): print(*a, flush=True)
 def url(run, ech, res='0p25'): return f'{B}/gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.{res}.f{ech:03d}'
 
-def echeances(run=None): return list(range(0, 49, 3)) + list(range(54, 145, 6)) + list(range(156, 241, 12))   # 10 jours : 3 h, puis 6 h jusqu'à +144 h, puis 12 h
+def echeances(run=None): return list(range(0, 49, 3)) + list(range(54, 241, 6))   # 10 jours : 3 h jusqu'à +48 h, puis 6 h jusqu'à +240 h (comme Météociel)
 
 def run_dispo():
     r = trouve_run(echeances()[-1]); return r.strftime('%Y-%m-%dT%H:00:00Z') if r else None
