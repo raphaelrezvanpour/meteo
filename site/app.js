@@ -142,6 +142,8 @@ const V = [['Nantes',-1.553,47.218,10,5,1,'44000'],['Paris',2.352,48.857,7,3,.8,
 const ONMAP = 15, CARD = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
 /* ---------- vraies prévisions : AROME (Météo-France) heure par heure, puis IFS (CEPMMT) ---------- */
 let D, T0, OFF, N, H0, ANC = false; const CACHE = {};
+// modèles de la feuille « scénarios » (clés de previsions.json four.m), dans l'ordre d'affichage
+const SC_MOD = [['aro', 'AROME', 'Météo-France, 1,3 km'], ['arp', 'ARPEGE', 'Météo-France'], ['ifs', 'IFS', 'Centre européen'], ['icon', 'ICON', 'Service allemand'], ['gfs', 'GFS', 'NOAA, américain']];
 const PZ = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', hourCycle: 'h23' }), MAJ = s => s[0].toUpperCase() + s.slice(1);
 // heure de Paris d'un instant : formatToParts est lent (des centaines d'appels au premier affichage) -> résultat gardé par instant, rendu en copie (même valeur qu'avant)
 const PZC = new Map(), paris = ms => { let r = PZC.get(ms); if (!r) { const o = {}; for (const p of PZ.formatToParts(new Date(ms))) o[p.type] = p.value; r = { h: +o.hour % 24, j: o.weekday, d: +o.day, m: o.month, k: o.day + o.month }; if (PZC.size > 5000) PZC.clear(); PZC.set(ms, r); } return { ...r }; };
@@ -154,7 +156,7 @@ const plQ = (v, ra, rb) => { if (!(v >= .5) || ra == null || rb == null) return 
 const txQ = (q, u) => q[0] ? `${q[0]} à ${q[1]}${NB}${u}` : `jusqu’à ${q[1]}${NB}${u}`;
 function fourV(s, c) { const F = D.four; if (!F || !F.v || !D.villes[c.i] || D.villes[c.i].id !== c.id || !F.v[c.i]) return;
   [...s.week, ...(s.jx || [])].forEach((d, n) => { const j = F.jours.indexOf(isoP(ms(0) + (n + 1) * 864e5)), f = j >= 0 ? F.v[c.i][j] : null; if (!f || f[0] == null) return;
-    const ra = f[4] >= .5 ? f[5] / f[4] : null, rb = f[4] >= .5 ? f[6] / f[4] : null; d.f4 = f; d.fx = plT(d.hi, f[0], f[1]); if (d.fx) d.fx[0] = Math.max(d.fx[0], Math.round(d.lo)); if (d.fx && d.fx[1] - d.fx[0] < 3) d.fx = null; d.fn = plT(d.lo, f[2], f[3]); d.frn = plQ(d.rn, ra, rb); d.fsn = plQ(d.sn, ra, rb); }); }
+    const ra = f[4] >= .5 ? f[5] / f[4] : null, rb = f[4] >= .5 ? f[6] / f[4] : null; d.f4 = f; d.fm = F.m ? Object.entries(F.m).map(([k, v]) => [k, v[c.i] && v[c.i][j]]).filter(x => x[1] && x[1][0] != null) : null; d.fx = plT(d.hi, f[0], f[1]); if (d.fx) d.fx[0] = Math.max(d.fx[0], Math.round(d.lo)); if (d.fx && d.fx[1] - d.fx[0] < 3) d.fx = null; d.fn = plT(d.lo, f[2], f[3]); d.frn = plQ(d.rn, ra, rb); d.fsn = plQ(d.sn, ra, rb); }); }
 function prepare(d) { D = d; const run = Date.parse(d.run), now = Math.round(Date.now() / 36e5) * 36e5, v = DEMO ? 1 : Math.round((now - run) / 36e5); OFF = cl(v, 1, d.heures - 18); /* prototype (données figées) : toute la prévision AROME, comme juste après sa sortie */ ANC = v > OFF + 1; T0 = run + OFF * 36e5; N = d.heures - OFF; }
 const quand = k => { const a = paris(Date.now()), b = P(k), dm = paris(Date.now() + 864e5), h = b.h === 0 ? 'minuit' : b.h + NB + 'h'; return b.k === a.k ? h : b.k === dm.k ? (b.h === 0 ? 'minuit' : b.h < 6 ? h + ' cette nuit' : 'demain ' + h) : b.j + ' ' + h; };
 const jour = (c, t) => { const d = new Date(t), n = (t - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5, de = -23.44 * Math.cos(2 * Math.PI * (n + 10) / 365) * Math.PI / 180, la = c.la * Math.PI / 180, ha = ((d.getUTCHours() + d.getUTCMinutes() / 60 - 12) * 15 + c.lo) * Math.PI / 180; return Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha) > -.01; };
@@ -2162,7 +2164,7 @@ function resume7(d, L, pv) {
   let eau = '', sec = true;
   if (W.length) { sec = false;
     const q = quand7(P), nN = W.filter(o => o.ne).length, neige = nN * 2 > W.length, og = W.some(o => /orage|grele/.test(o.im)), vg = W.some(o => o.vg);
-    const tot = neige ? d.sn : d.rn, u = neige ? 'cm' : 'mm', fq = neige ? d.fsn : d.frn, chif = fq ? txQ(fq, u) : tot >= 1 ? (neige ? cuN(tot) : cu(tot)) + NB + u : '';
+    const tot = neige ? d.sn : d.rn, u = neige ? 'cm' : 'mm', fq = neige ? d.fsn : d.frn, chif = tot >= 1 ? (neige ? cuN(tot) : cu(tot)) + NB + u : '';
     const peu = tot < 1, flou = fq && fq[1] > Math.max(1, tot) * 1.5 && fq[1] - tot >= 3, it = W.map(o => int7(d, o)), mx = Math.max(...it), ty = it.slice().sort((a, b) => a - b)[Math.floor((it.length - 1) / 2)];
     // créneaux pluvieux d'un seul tenant (dans l'ordre du tableau) ou entrecoupés de créneaux secs : pluie ou averses
     const ix = Wq.map(o => L.indexOf(o)), troue = ix.some((x, j) => j && x > ix[j - 1] + 1);
@@ -2232,11 +2234,175 @@ function resume7(d, L, pv) {
   const un = MAJ(eau) + (ventNotable ? ', ' + vent : '') + (temp.length && /^gel|^pas de dégel/.test(temp[0]) ? ', ' + temp[0] : '') + '.';
   return { un, p1: MAJ(eau) + '.', p2: MAJ([...temp, vent].join(', ')) + '.', sec, gx, wx };
 }
-// en-tête d'un jour (option A) : le jour en grand, mini / maxi et cumul à droite, puis une phrase qui résume la journée sur toute la largeur
+// en-tête d'un jour : le jour en grand, puis une phrase qui résume la journée sur toute la largeur. Plus de bloc « mini / maxi · pluie » à droite (choix de Raph, variante A) :
+// les jours de fiabilité moyenne ou basse, le bouton des scénarios prend sa place ; les jours fiables, rien (le graphique et la phrase donnent les valeurs)
 const J7h = ({ d, c, i, L, p6, pv }) => { const r = L && L.length ? resume7(d, L, pv) : null;
   return html`<div class="t7jh t7ja"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span>
-  <span class="t7jm"><span class="mu">${fr(d.lo)}°</span> / <b>${fr(d.hi)}°</b>${d.rn >= .2 && html`<br/><b class="qp">${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${d.sn >= .2 && html` <b class="qn">${d.fsn ? txQ(d.fsn, 'cm') : cuN(d.sn) + NB + 'cm'}</b>`}</span>
+  ${d.conf && html`<span class="t7jm t7jsc"><${ScBt} d=${d} c=${c} i=${i}/></span>`}
   <p class="t7jx">${r ? r.un : d.x}</p></div>`; };
+// ---------- scénarios d'un jour peu sûr (fiabilité moyenne ou basse) ----------
+// Les 31 versions de l'ensemble américain GEFS (NOAA, domaine public ; panaches publiés pour la page Cartes des modèles : d/modeles/gefs/panache/<i>_<j>.bin,
+// int16 [t850, t2m, pluie 6 h][membre][échéance], grille de 0,5°), interpolées au lieu, puis regroupées par type de temps du jour (sec, pluie, neige, mêlée).
+// Les températures sont recalées sur notre prévision (médiane des versions = maxi et mini du tableau) : le GEFS est trop grossier pour la valeur absolue.
+// Les fourchettes « 1 à 3 mm » de l'en-tête (écart entre modèles, D.four) passent dans la partie détaillée.
+const SC_B = () => (window.DATA_BASE || '') + 'd/modeles/gefs/'; let SC_IX = null; const SC_C = {};
+const scIx = () => SC_IX || (SC_IX = fetch(SC_B() + 'index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null));
+const scCase = (i, j) => SC_C[i + '_' + j] || (SC_C[i + '_' + j] = fetch(`${SC_B()}panache/${i}_${j}.bin`).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && new Int16Array(b)).catch(() => null));
+async function scLieu(la, lo) {
+  const IX = await scIx(), P = IX && IX.panache; if (!P) return null;
+  const fi = (P.nord - la) / P.pas, fj = (lo - P.ouest) / P.pas; if (fi < 0 || fj < 0 || fi > P.ny - 1 || fj > P.nx - 1) return null;
+  const i0 = Math.min(P.ny - 2, Math.floor(fi)), j0 = Math.min(P.nx - 2, Math.floor(fj)), a = fi - i0, b = fj - j0;
+  const C = await Promise.all([[i0, j0], [i0, j0 + 1], [i0 + 1, j0], [i0 + 1, j0 + 1]].map(([i, j]) => scCase(i, j))); if (C.some(x => !x)) return null;
+  const w = [(1 - a) * (1 - b), (1 - a) * b, a * (1 - b), a * b], E = P.echeances.length, M = P.membres;
+  const v = (c, m, e) => { let t = 0, ws = 0; for (let k = 0; k < 4; k++) { const x = C[k][(c * M + m) * E + e]; if (x !== P.manquant) { t += x * w[k]; ws += w[k]; } } return ws ? t / ws * P.echelle : NaN; };
+  const run = Date.parse(IX.run), T = P.echeances.map(h => run + h * 36e5);
+  return { run, T, M, t850: m => T.map((_, e) => v(0, m, e)), t2: m => T.map((_, e) => v(1, m, e)), p6: m => T.map((_, e) => v(2, m, e)) };
+}
+const SC_LC = {}, scLieuM = (la, lo) => SC_LC[la + ',' + lo] || (SC_LC[la + ',' + lo] = scLieu(la, lo).catch(() => null));
+// scénarios : 1, 2 ou 3 selon ce que disent vraiment les versions (jamais plus), chacun avec au moins 15 % des versions (5 sur 31).
+//  1) type de temps de chaque version (sec : moins de 1 mm ; pluie ; neige ; mêlée) ; les petits groupes rejoignent le plus proche ;
+//  2) un gros groupe n'est coupé que s'il a une vraie coupure naturelle (classes de Jenks sur la quantité de pluie, ou sur le maxi les jours secs :
+//     nettement mieux que des versions régulièrement étalées, ou versions très étalées, et des classes vraiment différentes : au moins deux fois plus de pluie et 4 mm d'écart, ou 3° d'écart) ;
+//     plus de partage à la médiane, qui fabriquait des « 50/50 » sur des versions qui se suivaient sans coupure ;
+//  3) deux groupes trop proches sont fusionnés (sec et « quelques gouttes » sous 2,5 mm, même pluie à moins du double, même maxi à 3° près) ; au-delà de 3, le plus petit rejoint le plus proche.
+const SC_COL = { sec: '#E0A11E', doux: '#E0782E', frais: '#2E7BD6', neige: '#7A5AE0', mele: '#3FA0A8' }, SC_BLEU = ['#8CC4F5', '#3F8FE0', '#12397F'];
+const scMed = a => { const b = a.filter(isFinite).sort((x, y) => x - y); return b.length ? (b.length % 2 ? b[b.length >> 1] : (b[b.length / 2 - 1] + b[b.length / 2]) / 2) : NaN; };
+const scQ = (a, q) => { const b = a.filter(isFinite).sort((x, y) => x - y); if (!b.length) return NaN; const p = (b.length - 1) * q, i = Math.floor(p); return b[i] + (b[Math.min(b.length - 1, i + 1)] - b[i]) * (p - i); };
+// coupure naturelle d'une liste triée en k classes d'au moins mn éléments (exacte : les listes font au plus 31 valeurs)
+function scCoupe(x, k, mn) { const n = x.length; if (n < k * mn) return null;
+  const ss = (a, b) => { let m = 0; for (let i = a; i < b; i++) m += x[i]; m /= b - a; let s = 0; for (let i = a; i < b; i++) s += (x[i] - m) ** 2; return s; };
+  let best = null; if (k === 2) { for (let c = mn; c <= n - mn; c++) { const v = ss(0, c) + ss(c, n); if (!best || v < best.v) best = { v, c: [c] }; } }
+  else for (let c1 = mn; c1 <= n - 2 * mn; c1++) for (let c2 = c1 + mn; c2 <= n - mn; c2++) { const v = ss(0, c1) + ss(c1, c2) + ss(c2, n); if (!best || v < best.v) best = { v, c: [c1, c2] }; }
+  const t = ss(0, n); return best && t > 1e-9 ? { c: best.c, gvf: 1 - best.v / t } : null; }
+const scHumide = g => g.k !== 'sec';
+const scDiffP = (a, b) => { const x = Math.min(a, b), y = Math.max(a, b); return y >= Math.max(x * 2, x + 4); };
+function scGroupes(V, mn) {
+  const med = (g, f) => scMed(g.a.map(f)), gP = g => med(g, v => v.P), gH = g => med(g, v => v.hi);
+  const dist = (a, b) => (a.k === b.k ? 0 : scHumide(a) && scHumide(b) ? 1.5 : 3) + Math.abs(Math.log1p(gP(a)) - Math.log1p(gP(b))) + Math.abs(gH(a) - gH(b)) / 3;
+  const proches = (a, b) => a.k === b.k ? (scHumide(a) ? !scDiffP(gP(a), gP(b)) && Math.abs(gH(a) - gH(b)) < 3 : Math.abs(gH(a) - gH(b)) < 3)
+    : !scHumide(a) && scHumide(b) ? gP(b) < 2.5 : scHumide(a) && !scHumide(b) ? gP(a) < 2.5 : false;
+  const fond = (G, i, j) => { G[j].a.push(...G[i].a); if (G[i].a.length > G[j].a.length && G[i].k !== G[j].k && !(scHumide(G[i]) && !scHumide(G[j]))) G[j].k = G[i].k; G.splice(i, 1); };
+  const absorbe = G => { let ch = true; while (ch && G.length > 1) { ch = false; G.sort((a, b) => a.a.length - b.a.length); if (G[0].a.length < mn) { let j = 1; for (let k = 2; k < G.length; k++) if (dist(G[0], G[k]) < dist(G[0], G[j])) j = k; fond(G, 0, j); ch = true; } } };
+  let G = ['sec', 'pluie', 'neige', 'mele'].map(k => ({ k, a: V.filter(v => v.k === k) })).filter(g => g.a.length); absorbe(G);
+  // coupure naturelle des gros groupes : nettement au-dessus de ce que donnent des versions régulièrement étalées (0,89 en 3 classes, 0,75 en 2),
+  // ou versions si étalées qu'un seul chiffre tromperait (de 2 à 40 mm…) : on coupe alors là où elles sont le moins serrées
+  G = G.flatMap(g => { if (g.a.length < 2 * mn) return [g]; const f = scHumide(g) ? v => Math.log1p(v.P) : v => v.hi, a = [...g.a].sort((u, w) => f(u) - f(w)), x = a.map(f);
+    const Pq = q => scQ(g.a.map(v => v.P), q), large = k => scHumide(g) && (k === 3 ? Pq(.9) >= 8 * Math.max(.5, Pq(.1)) && Pq(.9) - Pq(.1) >= 20 : Pq(.8) >= 3 * Math.max(.5, Pq(.2)) && Pq(.8) - Pq(.2) >= 6);
+    for (const k of [3, 2]) { const r = scCoupe(x, k, mn); if (!r || (r.gvf < (k === 3 ? .94 : .86) && !large(k))) continue; const b = [0, ...r.c, a.length], parts = b.slice(1).map((e, j) => ({ k: g.k, a: a.slice(b[j], e) }));
+      const ok = parts.slice(1).every((p, j) => scHumide(g) ? scDiffP(gP(parts[j]), gP(p)) : gH(p) - gH(parts[j]) >= 3); if (ok) return parts; }
+    return [g]; });
+  // fusion des groupes trop proches, puis 3 au plus
+  let ch = true; while (ch) { ch = false; for (let i = 0; i < G.length && !ch; i++) for (let j = i + 1; j < G.length && !ch; j++) if (proches(G[i], G[j])) { fond(G, G[i].a.length < G[j].a.length ? i : j, G[i].a.length < G[j].a.length ? j : i); ch = true; } }
+  absorbe(G); while (G.length > 3) { G.sort((a, b) => a.a.length - b.a.length); let j = 1; for (let k = 2; k < G.length; k++) if (dist(G[0], G[k]) < dist(G[0], G[j])) j = k; fond(G, 0, j); }
+  return G; }
+// tranches de 6 h du jour (échéances GEFS toutes les 6 h) : celles dont le milieu tombe dans le jour local
+const scTranches = (G, t0, t1) => G.T.map((t, e) => t - 108e5 >= t0 && t - 108e5 < t1 ? e : -1).filter(e => e >= 0);
+const scNomT = (G, e) => { const a = paris(G.T[e] - 216e5).h, b = paris(G.T[e]).h, m = (a + 3) % 24; return { n: m < 6 ? 'Nuit' : m < 12 ? 'Matin' : m < 18 ? 'Après-midi' : 'Soir', h: `${a} h–${b} h` }; };
+const scMoment = (q, N) => { const t = q.reduce((a, b) => a + b, 0), mx = Math.max(...q), i = q.indexOf(mx); if (t < 1 || mx < t * .45) return 'sur la journée'; const n = N[i].n; return n === 'Nuit' ? 'la nuit' : n === 'Matin' ? 'le matin' : n === 'Après-midi' ? 'l’après-midi' : 'le soir'; };
+function scenarios(G, d, i) {
+  const t0 = Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T00:00:00Z') - (paris(Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T12:00:00Z')).h - 12) * 36e5, t1 = t0 + 864e5;
+  const kp = scTranches(G, t0, t1), kt = G.T.map((t, e) => t >= t0 && t <= t1 ? e : -1).filter(e => e >= 0);
+  if (kp.length < 3 || kt.length < 3) return null;
+  const N = kp.map(e => scNomT(G, e)), MM = Array.from({ length: G.M }, (_, m) => m);
+  // écart entre la case du modèle (relief lissé) et notre prévision du lieu : appliqué aux températures avant de dire pluie ou neige
+  const hiR = m => Math.max(...kt.map(e => G.t2(m)[e])), loR = m => Math.min(...kt.map(e => G.t2(m)[e]));
+  const oH = d.hi - scMed(MM.map(hiR)), oL = d.lo - scMed(MM.map(loR)), oT = (oH + oL) / 2;
+  let V = MM.map(m => { const t2 = G.t2(m), t8 = G.t850(m), p6 = G.p6(m), q = kp.map(e => Math.max(0, p6[e] || 0)), P = q.reduce((a, b) => a + b, 0);
+    const S = kp.reduce((a, e, k) => a + (t8[e] <= -2 && t2[e] + oT <= 1.5 ? q[k] : 0), 0);
+    return { m, P, S, q, hi: hiR(m) + oH, lo: loR(m) + oL, t8: kt.reduce((a, e) => a + t8[e], 0) / kt.length, k: P < 1 ? 'sec' : S / P >= .6 ? 'neige' : S / P >= .2 ? 'mele' : 'pluie' }; });
+  const mn = Math.max(3, Math.ceil(G.M * .15));
+  const Gr = scGroupes(V, mn);
+  Gr.sort((a, b) => b.a.length - a.a.length);
+  const humides = Gr.filter(g => g.k === 'pluie').sort((a, b) => scMed(a.a.map(v => v.P)) - scMed(b.a.map(v => v.P))), secs = Gr.filter(g => g.k === 'sec').sort((a, b) => scMed(a.a.map(v => v.hi)) - scMed(b.a.map(v => v.hi)));
+  const S = Gr.map(g => { const a = g.a, P = scMed(a.map(x => x.P)), Sn = scMed(a.map(x => x.S)), hi = Math.round(scMed(a.map(x => x.hi))), lo = Math.round(scMed(a.map(x => x.lo))), qm = kp.map((_, j) => scMed(a.map(x => x.q[j])));
+    const mo = scMoment(qm, N), ih = humides.indexOf(g), is = secs.indexOf(g);
+    const col = g.k === 'pluie' ? SC_BLEU[humides.length === 1 ? 1 : humides.length === 2 ? [0, 2][ih] : ih] : g.k === 'sec' && secs.length > 1 ? (is ? SC_COL.doux : SC_COL.frais) : SC_COL[g.k];
+    const ic = g.k === 'sec' ? 'eclaircies' : g.k === 'neige' ? 'neige' : g.k === 'mele' ? 'mele' : P >= 10 ? 'pluie3' : 'pluie2';
+    let t = g.k === 'sec' ? (secs.length > 1 ? (is ? 'Sec et plus doux' : 'Sec et plus frais') : scQ(a.map(x => x.P), .8) >= 1 ? 'Sec ou quelques gouttes' : 'Temps sec') : g.k === 'neige' ? `Neige ${mo}, environ ${Math.max(1, Math.round(Sn * CMM(lo + 1)))}${NB}cm` : g.k === 'mele' ? `Pluie et neige mêlées ${mo}`
+      : `${P >= 10 ? 'Pluie soutenue' : P < 2 ? 'Quelques gouttes' : P < 5 ? 'Pluie faible' : 'Pluie'} ${mo}`;
+    return { k: g.k, n: a.length, pc: Math.round(a.length / G.M * 20) * 5, P, Sn, hi, lo, t, col, ic, qm, a, t8: scMed(a.map(x => x.t8)), P20: scQ(a.map(x => x.P), .2), P80: scQ(a.map(x => x.P), .8), mm: P >= 1 ? `${cu(P)}${NB}mm` : '', M: new Set(a.map(x => x.m)) }; });
+  // deux scénarios au même nom : on les distingue
+  S.forEach(s => { const L = S.filter(x => x.t === s.t); if (L.length > 1) L.sort((a, b) => a.P - b.P).forEach((x, j) => { x.t += j ? ', plus arrosée' : ', moins arrosée'; }); });
+  const tot = S.reduce((a, b) => a + b.pc, 0); if (S.length && tot !== 100) S[0].pc += 100 - tot;
+  // quantité affichée : la fourchette de la moitié centrale des versions (du 20e au 80e centile), plus parlante qu'une seule valeur
+  S.forEach(s => { const a = Math.round(s.P20), b = Math.round(s.P80); s.ra = [a, b]; s.mm = s.P80 < 1 ? '' : s.P20 < 1 ? `jusqu’à ${Math.max(1, b)}${NB}mm` : a === b ? `${a}${NB}mm` : `${a} à ${b}${NB}mm`; });
+  const ks = S.map(x => x.k), dt8 = Math.max(...S.map(x => x.t8)) - Math.min(...S.map(x => x.t8));
+  const pourquoi = S.length < 2 ? '' : (ks.includes('neige') || ks.includes('mele')) && dt8 >= 1.5 ? 'Tout se joue sur l’arrivée de l’air froid en altitude : plus il arrive tôt, plus la neige l’emporte sur la pluie.'
+    : ks.includes('sec') && ks.some(k => k !== 'sec') ? 'Tout dépend de la trajectoire de la perturbation : si elle passe un peu plus loin, la journée reste sèche.'
+    : ks.every(k => k === 'sec') ? 'Les versions hésitent sur la masse d’air : douce si le flux du sud-ouest tient, plus fraîche s’il tourne au nord.'
+    : 'Les versions sont d’accord sur la pluie, moins sur sa quantité : tout dépend de la vigueur de la perturbation.';
+  // notre prévision (celle de l'en-tête et de la phrase) : dans quel scénario tombe-t-elle ? (même type de temps, pluie dans la fourchette des versions du scénario)
+  // la même règle d'arrondi que l'affichage : « 7 mm » ne se range jamais dans un scénario « 8 à 20 mm »
+  const eau = d.rn + d.sn, ea = Math.round(eau), dedans = s => s.k === 'sec' ? eau < 1 || (s.P80 >= 1 && ea <= s.ra[1]) : eau >= 1 && ea >= (s.P20 < 1 ? 0 : s.ra[0]) && ea <= s.ra[1];
+  const In = S.filter(dedans), nous = In.length ? In.reduce((b, s) => Math.abs(Math.log1p(s.P) - Math.log1p(eau)) < Math.abs(Math.log1p(b.P) - Math.log1p(eau)) ? s : b, In[0]) : null;
+  const Pm = S.map(s => s.P), entre = !nous && S.length > 1 && eau > Math.min(...Pm) && eau < Math.max(...Pm);
+  return { S, V, N, kp, pourquoi, nous, entre, eau, oH, t0, i }; }
+// bouton à la place du bloc mini / maxi de l'en-tête (jours de fiabilité moyenne ou basse) : « 2 scénarios › », couleur de la fiabilité
+const ScBt = ({ d, c, i }) => { const [o, setO] = useState(false), [n, setN] = useState(0), inc = d.conf === 'Incertain';
+  useEffect(() => { let ok = true; const go = () => scLieuM(c.la, c.lo).then(G => { if (!ok || !G) return; const R = scenarios(G, d, i); if (R && ok) setN(R.S.length); });
+    const ri = window.requestIdleCallback, id = ri ? ri(go, { timeout: 2500 }) : setTimeout(go, 1200); return () => { ok = false; ri ? cancelIdleCallback(id) : clearTimeout(id); }; }, [c.id, i]);
+  return html`<button type="button" class=${'sc-bt' + (inc ? ' sc-bti' : '')} aria-label=${`Fiabilité ${inc ? 'incertaine' : 'moyenne'} : voir les scénarios du ${d.p.j} ${d.p.d}`} onClick=${e => { e.stopPropagation(); e.preventDefault(); setO(true); }}>${n > 1 ? `${n} scénarios` : 'Scénarios'}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    ${o && html`<span class="sc-fw" onClick=${e => e.stopPropagation()}><${ScF} d=${d} c=${c} i=${i} x=${() => setO(false)}/></span>`}`; };
+function ScF({ d, c, i, x }) {
+  const [G, setG] = useState(undefined), [plus, setPlus] = useState(false);
+  useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); return () => { ok = false; }; }, [c.id]);
+  const R = G ? scenarios(G, d, i) : null, lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
+  const titre = `${MAJ(d.p.j)} ${d.p.d} : ${R ? (R.S.length > 1 ? R.S.length + ' scénarios' : 'un seul scénario') : 'scénarios'}`;
+  const np = R ? (R.eau < 1 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm` : `${cu(d.rn)}${NB}mm de pluie`) : '';
+  return html`<${FenD} t=${titre} sous=${`Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')} : les prévisions ne sont pas toutes d’accord`} x=${x}>
+    ${G === undefined ? html`<p class="sc-att">Chargement des 31 versions…</p>` : !R ? html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>` : html`
+    <p class="sc-np">Notre prévision : <b>${np}</b>, maxi ${fr(d.hi)}°, mini ${fr(d.lo)}°${R.nous ? html` · <span>c’est le scénario « ${R.nous.t.toLowerCase()} »</span>` : R.entre ? html` · <span class="sc-npe">entre les scénarios ci-dessous</span>` : ''}</p>
+    <ul class="sc-l">${R.S.map((s, n) => html`<li class="sc-s" style=${`--sc:${s.col}`}><span class="sc-pc"><b>${s.pc}${NB}%</b><i style=${`width:${s.pc}%`}/></span>
+      <${Ic} n=${s.ic} s=${40}/><span class="sc-tx"><small>${lab(n)}${s === R.nous ? html` · <em>notre prévision</em>` : ''}</small><b>${s.t}</b><span>${s.mm && html`${s.mm} · `}maxi ${s.hi}° · mini ${s.lo}°</span></span></li>`)}</ul>
+    ${R.S.length === 1 && html`<p class="sc-pq"><b>Les 31 versions du modèle américain sont d’accord</b>Notre fiabilité baisse surtout parce que l’ensemble européen (51 versions) hésite, par exemple sur une averse. Ses scénarios ne sont pas encore affichés ici.</p>`}
+    ${R.pourquoi && html`<p class="sc-pq"><b>Ce qui fera pencher la balance</b>${R.pourquoi}</p>`}
+    <button type="button" class="sc-plus" aria-expanded=${plus} onClick=${() => setPlus(!plus)}>${plus ? 'Masquer les données' : 'Voir les données'}<span aria-hidden="true">${plus ? '▴' : '▾'}</span></button>
+    ${plus && html`<${ScD} R=${R} G=${G} d=${d}/>`}`}
+  </${FenD}>`; }
+// partie détaillée : panache des températures, pluie au fil de la journée (par scénario) ou total version par version, chiffres, accord des modèles
+function ScD({ R, G, d }) { const [vp, setVp] = useState('jour');
+  const col = m => { const s = R.S.find(s => s.M.has(m)); return s ? s.col : '#9AA6B8'; };
+  const W = 520, H = 170, pl = 30, pr = 8, pt = 10, pb = 22, a = R.t0 - 864e5, b = R.t0 + 2 * 864e5, E = G.T.map((t, e) => t >= a && t <= b ? e : -1).filter(e => e >= 0);
+  const L = Array.from({ length: G.M }, (_, m) => { const t = G.t2(m); return E.map(e => [G.T[e], t[e] + R.oH]); });
+  const all = L.flat().map(p => p[1]).filter(isFinite), y0 = Math.floor(Math.min(...all)) - 1, y1 = Math.ceil(Math.max(...all)) + 1;
+  const X = t => pl + (t - a) / (b - a) * (W - pl - pr), Y = v => pt + (y1 - v) / (y1 - y0) * (H - pt - pb), pas = y1 - y0 > 12 ? 5 : 2;
+  const P = [...R.V].sort((u, v) => u.P - v.P), pm = Math.max(5, ...P.map(v => v.P)), bw = (W - pl - pr) / P.length, H2 = 130;
+  // pluie au fil de la journée : une barre par scénario et par tranche de 6 h (valeur typique), trait = moitié centrale de ses versions
+  const nT = R.kp.length, H3 = 170, b3 = 34, gw = (W - pl - pr) / nT, S2 = R.S.filter(s => s.k !== 'sec' || s.P >= .5), nb = Math.max(1, S2.length), bw3 = Math.min(26, (gw - 14) / nb);
+  const qv = (s, j, q) => scQ(s.a.map(v => v.q[j]), q), m3 = Math.max(2, ...S2.flatMap(s => R.kp.map((_, j) => qv(s, j, .75)))), Y3 = v => H3 - b3 - v / m3 * (H3 - b3 - 14);
+  const f4 = d.f4, fx = f4 ? [Math.round(d.hi + f4[0]), Math.round(d.hi + f4[1])] : null, rn = f4 && f4[4] >= .5 ? [d.rn * f4[5] / f4[4], d.rn * f4[6] / f4[4]] : null, rr = rn && [rn[0] < 1 ? '0' : cu(rn[0]), cu(rn[1])];
+  return html`<div class="sc-d">
+    <h3>Température, version par version</h3><p class="sc-n">Chaque ligne est une des 31 versions du modèle américain, colorée selon son scénario. La bande claire est le jour choisi.</p>
+    <svg class="sc-g" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label="Panache des températures">
+      <rect x=${X(R.t0)} y=${pt} width=${X(R.t0 + 864e5) - X(R.t0)} height=${H - pt - pb} fill="#F2F5FA"/>
+      ${Array.from({ length: Math.floor((y1 - y0) / pas) + 1 }, (_, k) => Math.ceil(y0 / pas) * pas + k * pas).filter(v => v <= y1).map(v => html`<g><line x1=${pl} x2=${W - pr} y1=${Y(v)} y2=${Y(v)} stroke="#E4E9F1"/><text x=${pl - 5} y=${Y(v) + 4} text-anchor="end" class="sc-ax">${v}°</text></g>`)}
+      ${L.map((p, m) => html`<polyline fill="none" stroke=${col(m)} stroke-width="1.4" stroke-opacity=".75" points=${p.filter(q => isFinite(q[1])).map(q => X(q[0]).toFixed(1) + ',' + Y(q[1]).toFixed(1)).join(' ')}/>`)}
+      ${[a, R.t0, R.t0 + 864e5].map((t, k) => html`<text x=${X(t + 432e5)} y=${H - 6} text-anchor="middle" class=${'sc-ax' + (k === 1 ? ' sc-axj' : '')}>${k === 0 ? 'la veille' : k === 1 ? court(d.p) : 'le lendemain'}</text>`)}
+    </svg>
+    <div class="sc-ong"><h3>Pluie</h3><span role="tablist"><button type="button" role="tab" aria-selected=${vp === 'jour'} onClick=${() => setVp('jour')}>Au fil de la journée</button><button type="button" role="tab" aria-selected=${vp === 'tot'} onClick=${() => setVp('tot')}>Total par version</button></span></div>
+    ${vp === 'jour' ? html`<p class="sc-n">Pour chaque scénario, la pluie typique de chaque tranche de 6 h ; le trait va de la moins arrosée à la plus arrosée de la moitié centrale de ses versions.</p>
+    ${S2.length ? html`<svg class="sc-g" viewBox=${`0 0 ${W} ${H3}`} role="img" aria-label="Pluie de chaque scénario au fil de la journée">
+      ${[0, m3 / 2, m3].map(v => html`<g><line x1=${pl} x2=${W - pr} y1=${Y3(v)} y2=${Y3(v)} stroke="#E4E9F1"/><text x=${pl - 5} y=${Y3(v) + 4} text-anchor="end" class="sc-ax">${cu(v)}</text></g>`)}
+      ${R.kp.map((_, j) => html`<g>${S2.map((s, k) => { const x0 = pl + j * gw + (gw - nb * bw3 - (nb - 1) * 4) / 2 + k * (bw3 + 4), v = s.qm[j], lo = qv(s, j, .25), hi = qv(s, j, .75);
+          return html`<g><rect x=${x0} y=${Y3(v)} width=${bw3} height=${Math.max(v > .05 ? 1.5 : 0, Y3(0) - Y3(v))} rx="2" fill=${s.col}/>${hi - lo > .2 && html`<line x1=${x0 + bw3 / 2} x2=${x0 + bw3 / 2} y1=${Y3(lo)} y2=${Y3(hi)} stroke="#13224A" stroke-width="1.5" stroke-opacity=".55"/>`}${v >= .95 && html`<text x=${x0 + bw3 / 2} y=${Y3(Math.max(v, hi)) - 4} text-anchor="middle" class="sc-ax sc-axv">${Math.round(v)}</text>`}</g>`; })}
+        <text x=${pl + j * gw + gw / 2} y=${H3 - b3 + 15} text-anchor="middle" class="sc-ax sc-axj">${R.N[j].n}</text><text x=${pl + j * gw + gw / 2} y=${H3 - b3 + 28} text-anchor="middle" class="sc-ax">${R.N[j].h}</text></g>`)}
+      <text x=${W - pr} y=${10} text-anchor="end" class="sc-ax">mm</text>
+    </svg>
+    <ul class="sc-lg">${S2.map(s => html`<li><i style=${`background:${s.col}`}/>${s.t} · ${s.pc}${NB}%</li>`)}</ul>` : html`<p class="sc-n">Aucun scénario ne donne de pluie ce jour-là.</p>`}`
+    : html`<p class="sc-n">Une barre par version, de la plus sèche à la plus arrosée, colorée selon son scénario ; en violet, la part tombée en neige.</p>
+    <svg class="sc-g" viewBox=${`0 0 ${W} ${H2}`} role="img" aria-label="Pluie de chaque version">
+      ${[0, Math.round(pm / 2), Math.round(pm)].map(v => html`<g><line x1=${pl} x2=${W - pr} y1=${H2 - 18 - v / pm * (H2 - 28)} y2=${H2 - 18 - v / pm * (H2 - 28)} stroke="#E4E9F1"/><text x=${pl - 5} y=${H2 - 14 - v / pm * (H2 - 28)} text-anchor="end" class="sc-ax">${v}</text></g>`)}
+      ${P.map((v, k) => { const h = v.P / pm * (H2 - 28), hs = v.S / pm * (H2 - 28), x0 = pl + k * bw + 1; return html`<g><rect x=${x0} y=${H2 - 18 - h} width=${bw - 2} height=${Math.max(1, h)} fill=${col(v.m)} rx="1.5"/>${hs > .5 && html`<rect x=${x0} y=${H2 - 18 - hs} width=${bw - 2} height=${hs} fill="#7A5AE0" opacity=".85"/>`}</g>`; })}
+      <text x=${W - pr} y=${H2 - 4} text-anchor="end" class="sc-ax">mm</text>
+    </svg>`}
+    <h3>Les scénarios en chiffres</h3>
+    <table class="sc-t"><thead><tr><th>Scénario</th><th>Versions</th><th>Pluie</th><th>Maxi</th><th>Mini</th></tr></thead>
+      <tbody>${R.S.map(s => html`<tr><td><i style=${`background:${s.col}`}/>${s.t}</td><td>${s.n} sur ${G.M}</td><td>${s.mm || 'sec'}${s.Sn >= 1 ? html`<br/><small>dont ${Math.round(s.Sn)} en neige</small>` : ''}</td><td>${s.hi}°</td><td>${s.lo}°</td></tr>`)}</tbody></table>
+    <h3>Ce que disent les modèles</h3>
+    ${fx || rr ? html`<p class="sc-n">Les modèles de notre prévision donnent ${fx ? html`un maxi de <b>${fx[0]} à ${fx[1]}°</b>` : ''}${fx && rr ? ' et ' : ''}${rr ? html`<b>${rr[0]} à ${rr[1]}${NB}mm</b> de pluie` : ''}.</p>` : html`<p class="sc-n">Les modèles de notre prévision sont proches les uns des autres pour ce jour.</p>`}
+    ${(d.fm || []).length > 0 && html`<ul class="sc-m">${SC_MOD.filter(([k]) => d.fm.some(x => x[0] === k)).map(([k, n, sd]) => { const v = d.fm.find(x => x[0] === k)[1], r = v[2]; return html`<li><b>${n}</b><small>${sd}</small><span>${r == null ? '' : r >= .5 ? cu(r) + NB + 'mm · ' : 'sec · '}maxi ${v[0]}° · mini ${v[1]}°</span></li>`; })}</ul>`}
+    <p class="sc-src">Scénarios : ensemble GEFS de la NOAA, 31 versions du modèle américain (0,5°, domaine public), run du ${paris(G.run).d} ${paris(G.run).m} à ${paris(G.run).h}${NB}h. Températures recalées sur notre prévision.</p>
+  </div>`; }
 // la nuit : de l'heure qui suit le coucher du soleil à celle qui précède le lever (lignes légèrement teintées)
 // calculés pour la date même de ce jour (celle de jourS ; avant : aujourd'hui + i + 1 jours en date UTC, un jour de décalage entre 23 h 30 et minuit,
 // soit une minute ou deux d'écart). Nuit ou jour polaire : 7 h–17 h.
@@ -3361,6 +3527,25 @@ function NoelBandeau({ P }) {
 // A : dans le pied de page, en saison, un lien mis en avant (sous le logo) : on retrouve la page même après avoir fermé le bandeau ou la bulle
 const PiedNoel = () => !noelSaison() || ANCR() === 'noel' ? null : html`<a class="pd-nl" href="#noel"><span class="pd-nli">${PN_ICO(20)}</span><span><b>${noelCle() === 'noel' ? 'Neige à Noël ?' : 'Neige au Nouvel An ?'}</b><small>Les chances de neige commune par commune, mises à jour deux fois par jour</small></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`;
 // une section : titre + paragraphes (chaînes ou morceaux html) ; « • » en tête = élément de liste
+// page « Qui fait Embellie » : l'histoire du fondateur (texte dans seo/pages.json, section « L’histoire »), mise en page « lettre du fondateur » :
+// citation d'ouverture, texte, signature, photo de Raph (img/fondateur.webp, copie locale, noir et blanc avec une touche du ciel d'Embellie) et frise des étapes.
+// Maquette : ?hist=b pour la variante « ciel » (bandeau bleu, photo ronde) ; sans réglage, variante « lettre ».
+const FONDATEUR_IMG = 'img/fondateur.webp', FONDATEUR_IMG2 = 'img/fondateur@2x.webp';
+const DAUPHINE_2013 = 'https://www.ledauphine.com/haute-savoie/2013/08/21/une-meteo-exclusivement-chablaisienne';
+const HIST_V = /[?&]hist=b(&|$)/.test(location.search) ? 'b' : 'a';
+const HIST_ET = [['Enfance', 'Mes premières prévisions, sur papier, pour la famille'], ['2013', html`Météo Léman, dans ${LK(DAUPHINE_2013, 'Le Dauphiné libéré')}`], ['Plus tard', 'Météo Grenobloise'], ['Aujourd’hui', 'Embellie']];
+const JurHist = ({ t, p }) => {
+  const txt = x => Array.isArray(x) ? x.map(y => typeof y === 'string' ? y : '').join('') : typeof x === 'string' ? x : '';
+  const corps = p.filter(x => !txt(x).trim().startsWith('—')), p0 = typeof corps[0] === 'string' ? corps[0] : '', i = p0.indexOf('. ');
+  const cit = i > 0 ? p0.slice(0, i + 1) : null, suite = i > 0 ? p0.slice(i + 2) : corps[0], milieu = corps.slice(1, -1), fin = corps.length > 1 ? corps[corps.length - 1] : null;
+  const photo = html`<figure class="hi-ph"><img src=${FONDATEUR_IMG} srcset=${`${FONDATEUR_IMG} 1x, ${FONDATEUR_IMG2} 2x`} alt="Raphaël Rezvanpour, fondateur d’Embellie" width="480" height="600" loading="lazy" decoding="async"/></figure>`;
+  const sign = html`<p class="hi-sg"><span class="hi-sgn" aria-hidden="true">Raphaël</span><span class="hi-sgt"><b>Raphaël Rezvanpour</b>, fondateur d’Embellie</span></p>`;
+  const frise = html`<ol class="hi-fr" aria-label="Les étapes jusqu’à Embellie">${HIST_ET.map(([q, d], k) => html`<li class=${k === HIST_ET.length - 1 ? 'hi-fr-now' : ''}><b>${q}</b><span>${d}</span></li>`)}</ol>`;
+  const texte = html`${suite && html`<p>${suite}</p>`}${milieu.map(x => html`<p>${x}</p>`)}${fin && html`<p class="hi-fin">${fin}</p>`}`;
+  return HIST_V === 'b'
+    ? html`<section class="jur-s hi hi-b" aria-labelledby="hi-t"><div class="hi-ciel"><h2 id="hi-t">${t}</h2>${photo}${cit && html`<p class="hi-q">${cit}</p>`}</div>
+        <div class="hi-g"><div class="hi-tx">${texte}${sign}</div>${frise}</div></section>`
+    : html`<section class="jur-s hi hi-a" aria-labelledby="hi-t"><div class="hi-g"><div class="hi-tx"><h2 id="hi-t">${t}</h2>${cit && html`<p class="hi-q">${cit}</p>`}${texte}${sign}</div>${photo}</div>${frise}</section>`; };
 const JurS = ({ t, p }) => { const out = [], li = []; const vide = () => { if (li.length) { out.push(html`<ul>${li.splice(0).map(x => html`<li>${x}</li>`)}</ul>`); } };
   p.forEach(x => { if (typeof x === 'string' && x.startsWith('• ')) li.push(x.slice(2)); else if (Array.isArray(x) && x[0] === '•') li.push(x.slice(1)); else { vide(); out.push(html`<p>${x}</p>`); } }); vide();
   return html`<section class="jur-s">${t && html`<h2>${t}</h2>`}${out}</section>`; };
@@ -3454,7 +3639,7 @@ const JUR = {
       '• Google Analytics (googletagmanager.com et google-analytics.com), seulement sur embelliemeteo.com, dès ton arrivée (voir plus haut).']],
     ['Tes droits', [html`Responsable : Happy Tribe (voir les <a href="#mentions">mentions légales</a>). Pour toute question sur tes données ou pour exercer tes droits : ${MAIL}, ou par courrier à l’adresse du siège. Pour les données reçues par Meta, tu peux aussi t’adresser à Meta (${LK('https://www.facebook.com/privacy/policy/', 'facebook.com/privacy')}). Tu peux adresser une réclamation à la CNIL (${LK('https://www.cnil.fr', 'cnil.fr')}).`]]]
 };
-const JUR_MAJ = { confidentialite: '14 décembre 2026', mentions: '14 décembre 2026', 'a-propos': '14 décembre 2026', methode: '14 décembre 2026', contact: '14 décembre 2026' };
+const JUR_MAJ = { confidentialite: '14 décembre 2026', mentions: '14 décembre 2026', 'a-propos': '16 décembre 2026', methode: '14 décembre 2026', contact: '14 décembre 2026' };
 // texte des pages de confiance (seo/pages.json, « corps ») : **gras**, [texte](/page | https://… | mailto:…), « • » en tête = élément de liste (même règle que le serveur)
 const jurMd = s => { if (typeof s !== 'string') return s; const out = [], re = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g; let i = 0, m;
   while ((m = re.exec(s))) { if (m.index > i) out.push(s.slice(i, m.index)); const h = m[3];
@@ -3491,13 +3676,55 @@ function Fiab({ intro }) {
     ${jurCorps([['Comment c’est mesuré', ['Chaque prévision d’Embellie est archivée. Quand l’heure prévue est passée, elle est comparée à la mesure de la station de Météo-France la plus proche (à moins de 15 km et 150 m d’altitude d’écart pour une ville), ou à celle de l’une des quelque 200 stations suivies, après avoir ramené la prévision à l’altitude de la station.', 'L’erreur moyenne est la moyenne des écarts, sans tenir compte du sens : 1 °C veut dire que la prévision se trompe en moyenne d’un degré, trop chaud ou trop froid. Les colonnes AROME, ARPEGE, ICON-EU, IFS et GFS donnent l’erreur de chaque modèle seul, sur les mêmes cas.']],
       ['Ce que ces chiffres ne disent pas encore', ['L’archive a commencé le 10 décembre 2026 : les chiffres portent sur peu de jours et changeront au fil des semaines.', 'Ils mesurent le mélange de modèles avec ses parts de départ, avant la correction de l’erreur habituelle et le recalage sur les relevés, qui s’ajoutent ensuite à la prévision affichée (voir la [méthode](/methode)) : l’effet de ces corrections n’est pas encore mesuré ici. La pluie n’est pas encore évaluée.']]]).map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}`;
 }
+// page « Qui fait Embellie » (v3, demande de Raph : « une belle photo de paysage », rien collé aux bords) : ouverture plein cadre sur un paysage
+// de montagne à l'aube (img/apropos-paysage*.webp), puis le récit de Raph à côté de sa photo, la frise des étapes, « Embellie en bref » et « Nous écrire ».
+// Le texte vient de seo/pages.json (le même que lit le serveur) : rien n'est réécrit ici, seule la mise en page change.
+const AP_PAYS = 'img/apropos-paysage.webp', AP_PAYS_M = 'img/apropos-paysage-m.webp';
+function APropos({ sp }) {
+  const S = jurCorps(sp.corps), sec = t => (S.find(x => x[0] === t) || [t, []])[1];
+  const txt = x => Array.isArray(x) ? x.map(y => typeof y === 'string' ? y : '').join('') : typeof x === 'string' ? x : '';
+  const hist = sec('L’histoire').filter(x => !txt(x).trim().startsWith('—')), p0 = typeof hist[0] === 'string' ? hist[0] : '', i = p0.indexOf('. ');
+  const cit = i > 0 ? p0.slice(0, i + 1) : 'Je suis passionné de météo depuis tout petit.', debut = i > 0 ? p0.slice(i + 2) : hist[0];
+  const milieu = hist.slice(1, -1), fin = hist.length > 1 ? hist[hist.length - 1] : null;
+  const ed = sec('L’éditeur'), quoi = sec('Ce que fait Embellie'), pub = sec('Publicité et mesure d’audience');
+  useEffect(() => { document.body.classList.add('ap-on'); return () => document.body.classList.remove('ap-on'); }, []);
+  return html`<main class="ap">
+    <header class="ap-hero">
+      <picture><source media="(max-width: 700px)" srcset=${AP_PAYS_M}/><img src=${AP_PAYS} alt="" width="1920" height="1156" fetchpriority="high"/></picture>
+      <div class="ap-hero-in">
+        <h1>Qui fait Embellie</h1>
+        <p class="ap-cit">${cit}</p>
+        <p class="ap-sous">${sp.intro}</p>
+      </div>
+    </header>
+    <section class="ap-recit" aria-label="L’histoire">
+      <figure class="ap-por"><img src=${FONDATEUR_IMG} srcset=${`${FONDATEUR_IMG} 1x, ${FONDATEUR_IMG2} 2x`} alt="Raphaël Rezvanpour, fondateur d’Embellie" width="480" height="600" decoding="async"/>
+        <figcaption><b>Raphaël Rezvanpour</b>fondateur d’Embellie, à Saint-Pierre-de-Chartreuse</figcaption></figure>
+      <div class="ap-tx">
+        <h2>L’histoire</h2>
+        ${debut && html`<p class="ap-lead">${debut}</p>`}
+        ${milieu.map(x => html`<p>${x}</p>`)}
+        ${fin && html`<p class="ap-fin">${fin}</p>`}
+        <p class="ap-sg"><span aria-hidden="true">Raphaël</span></p>
+      </div>
+    </section>
+    <section class="ap-frise" aria-label="Les étapes jusqu’à Embellie"><ol>${HIST_ET.map(([q, d], k) => html`<li class=${k === HIST_ET.length - 1 ? 'ap-now' : ''}><span class="ap-pt" aria-hidden="true"></span><b>${q}</b><span>${d}</span></li>`)}</ol></section>
+    <section class="ap-bref">
+      <div class="ap-quoi"><h2>Ce que fait Embellie</h2>${quoi.map(x => html`<p>${x}</p>`)}</div>
+      <aside class="ap-ed"><h2>L’éditeur</h2>${ed.map(x => html`<p>${x}</p>`)}<h3>Publicité et mesure d’audience</h3>${pub.map(x => html`<p>${x}</p>`)}</aside>
+    </section>
+    <section class="ap-ecr"><div class="ap-ecr-in"><h2>Nous écrire</h2>${sec('Nous écrire').map(x => html`<p>${x}</p>`)}<a class="ap-mail" href=${'mailto:' + CONTACT}>Écrire à Embellie</a></div></section>
+    <nav class="ap-nav" aria-label="À propos d’Embellie et informations légales">${[...CONF, ...LEGAL].filter(x => x[0] !== 'a-propos').map(([id, x]) => html`<a href=${'#' + id}>${x}</a>`)}<span class="ap-maj">Dernière mise à jour : ${JUR_MAJ['a-propos']}</span></nav>
+  </main>`;
+}
 function Legal({ k }) {
   useCk();
   const [lent, setLent] = useState(false); useEffect(() => { const t = setTimeout(() => setLent(true), 4000); return () => clearTimeout(t); }, [k]);
   const TOUT = [...CONF, ...LEGAL], [, t0] = TOUT.find(x => x[0] === k), conf = CONF.some(x => x[0] === k), sp = conf && SEOP && SEOP.pages ? SEOP.pages[k] : null, t = (sp && sp.h1) || t0;
   const corps = !conf ? JUR[k]().map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`) : k === 'fiabilite' ? html`<${Fiab} intro=${sp && sp.intro}/>`
-    : sp ? html`${sp.intro && html`<p class="jur-lead">${sp.intro}</p>`}${jurCorps(sp.corps).map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}`
+    : sp ? html`${sp.intro && html`<p class="jur-lead">${sp.intro}</p>`}${jurCorps(sp.corps).map(([st, p]) => k === 'a-propos' && st === 'L’histoire' ? html`<${JurHist} t=${st} p=${p}/>` : html`<${JurS} t=${st} p=${p}/>`)}`
     : html`<section class="jur-s"><p class="mu">${lent ? html`Cette page n’a pas pu être chargée. Pour nous écrire : ${MAIL}.` : 'Chargement…'}</p></section>`;
+  if (k === 'a-propos' && sp && QS.get('ap') !== 'v2') return html`<${APropos} sp=${sp}/>`;
   return html`<main class="jur"><div class="jur-in"><nav class="jur-t" aria-label="À propos d’Embellie et informations légales">${TOUT.map(([id, x]) => html`<a href=${'#' + id} aria-current=${id === k ? 'page' : undefined}>${x}</a>`)}</nav>
     <h1>${t}</h1>${k === 'sources' && html`<p class="jur-cr">Prévisions Météo-France (Licence Ouverte Etalab 2.0) et CEPMMT/ECMWF (CC BY 4.0). Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()}.</p>`}
     ${corps}${k !== 'fiabilite' && html`<p class="jur-maj">Dernière mise à jour : ${JUR_MAJ[k] || '13 décembre 2026'}.</p>`}</div></main>`;

@@ -2047,3 +2047,172 @@ aside.pnx-ferme{transform:translateX(calc(100% + 160px))!important;visibility:hi
 .pnx-o:hover{background:rgba(10,20,40,.96)}
 @media(max-width:900px){.pnx-x,.pnx-o{display:none}}
 .fx4-d .fx4-pn .fx2-chg{margin-right:34px}   /* Feux : le bouton « Changer » laisse la place à la croix */
+
+/* scénarios d'un jour peu sûr (ScBt, ScF, ScD dans app.js) */
+.sc-bt{position:relative;display:inline-flex;align-items:center;gap:3px;min-height:34px;padding:0 9px 0 12px;border:1.5px solid #E9A21C;border-radius:17px;background:#FFF4DC;color:#7A4F00;font:700 13.5px Geist,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+.sc-bt::before{content:'';position:absolute;inset:-6px -4px}
+.sc-bt:hover{background:#FFEBC2}.sc-bt:focus-visible{outline:2px solid #2E7BD6;outline-offset:2px}
+.sc-bti{border-color:#D9653B;background:#FDEBE4;color:#8F3418}.sc-bti:hover{background:#FAD9CC}
+.t7ja .t7jsc{grid-column:2;grid-row:1;padding-top:0;align-self:center}.vd-b7 .t7ja .t7jsc{font-size:inherit}
+.sc-np{margin:4px 0 10px;font-size:13.5px;color:#3D4A66;line-height:1.4}.sc-np b{color:#13224A}.sc-np span{color:#2FA866;font-weight:600}.sc-np .sc-npe{color:#5B6680;font-weight:600}
+.t7jsc .sc-fw{text-align:left;white-space:normal;font-size:16px;line-height:normal;font-weight:400}
+.sc-ong{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:18px}.sc-ong h3{margin:0}
+.sc-ong span{display:inline-flex;border:1px solid #D5DCE7;border-radius:9px;padding:2px;gap:2px}
+.sc-ong button{border:0;background:none;padding:5px 9px;border-radius:7px;font:600 12.5px Geist,system-ui,sans-serif;color:#5B6680;cursor:pointer}.sc-ong button[aria-selected=true]{background:#13224A;color:#fff}
+.sc-lg{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:#3D4A66}.sc-lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.sc-axv{fill:#13224A;font-weight:600}
+.sc-att{padding:18px 0;color:#5B6680}
+.sc-l{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.sc-s{display:grid;grid-template-columns:56px 40px 1fr;align-items:center;gap:10px;padding:10px 12px;border:1px solid #E4E9F1;border-left:4px solid var(--sc);border-radius:12px}
+.sc-pc{display:grid;gap:4px}.sc-pc b{font-size:19px;color:#13224A}.sc-pc i{display:block;height:4px;border-radius:2px;background:var(--sc);max-width:100%}
+.sc-tx{display:grid;gap:1px}.sc-tx small{font-size:12px;color:#5B6680}.sc-tx small em{font-style:normal;color:#2FA866;font-weight:600}.sc-tx b{font-size:15.5px;line-height:1.25}.sc-tx>span{font-size:13px;color:#3D4A66}
+.sc-pq{margin:12px 0 0;padding:10px 12px;background:#F4F7FB;border-radius:10px;font-size:13.5px;line-height:1.4;color:#3D4A66}.sc-pq b{display:block;color:#13224A;margin-bottom:2px}
+.sc-plus{display:flex;width:100%;justify-content:center;gap:6px;margin-top:12px;padding:10px;border:1px solid #D5DCE7;border-radius:10px;background:#fff;color:#13224A;font:600 14px Geist,system-ui,sans-serif;cursor:pointer}
+.sc-d h3{margin:18px 0 2px;font-size:15px}.sc-n{margin:0 0 6px;font-size:12.5px;color:#5B6680;line-height:1.4}
+.sc-g{width:100%;height:auto;display:block}.sc-ax{font:11px Geist,system-ui,sans-serif;fill:#7A869E}.sc-axj{fill:#13224A;font-weight:600}
+.sc-t{width:100%;border-collapse:collapse;font-size:13px}.sc-t th{text-align:left;font-weight:600;color:#5B6680;font-size:12px;padding:4px 6px;border-bottom:1px solid #E4E9F1}
+.sc-t td{padding:6px;border-bottom:1px solid #F0F3F8;vertical-align:top}.sc-t td i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.sc-t small{color:#7A5AE0}
+.sc-m{list-style:none;margin:0;padding:0}.sc-m li{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px solid #F0F3F8;font-size:13px}
+.sc-m small{color:#7A869E;font-size:12px}.sc-src{margin:12px 0 0;font-size:11.5px;color:#7A869E;line-height:1.4}
+/* scénarios ouverts depuis un jour de la liste repliée (« Voir les 10 prochains jours ») : le masque de fondu de la liste rognait la feuille, qui est fixée à l'écran */
+.t7cl:has(.sc-fw),.t7an:has(.sc-fw){-webkit-mask-image:none;mask-image:none}.t7cl:has(.sc-fw)::after{display:none}
+/* Qui fait Embellie : « L'histoire », lettre du fondateur (app.js JurHist). Variante a « lettre » : texte à gauche, photo à droite (Raph regarde vers le texte),
+   posée sur un pan de ciel d'Embellie ; citation d'ouverture en Fraunces italique ; signature ; frise des étapes sous la lettre. Variante b (?hist=b) : bandeau de ciel, photo ronde. */
+.hi{margin-top:34px}
+.hi-a h2{margin-bottom:12px}
+.hi-b h2{font-size:13.5px;font-weight:600;letter-spacing:.02em;margin-bottom:10px}
+.hi .hi-g{display:grid;grid-template-columns:minmax(0,1fr) 236px;gap:44px;align-items:start}
+.hi .hi-q{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;font-size:29px;line-height:1.18;letter-spacing:-.01em;color:#13224A;margin:0 0 16px;text-wrap:balance}
+.hi .hi-tx p:not(.hi-q):not(.hi-sg){font-size:16.5px;line-height:1.68;color:#2B3850}
+.hi .hi-tx p+p{margin-top:12px}
+.hi .hi-fin{font-weight:600;color:#13224A!important}
+.hi .hi-tx a,.hi-fr a{color:#0B5CF0;text-decoration-thickness:1px;text-underline-offset:3px}
+.hi .hi-sg{display:flex;flex-direction:column;gap:2px;margin-top:22px!important}
+.hi .hi-sgn{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;font-size:34px;line-height:1;color:#1F55C4;transform:rotate(-3deg);transform-origin:left;display:inline-block;width:max-content}
+.hi .hi-sgt{font-size:13.5px;color:#5B6680}.hi .hi-sgt b{color:#13224A;font-weight:600}
+.hi-ph{position:relative;margin:6px 0 0;isolation:isolate}
+.hi-ph::before{content:'';position:absolute;inset:18px -14px -14px 18px;border-radius:20px;background:linear-gradient(165deg,#D6E6FB 0%,#8DB8EE 70%,#5C93E2 100%);z-index:-1}
+.hi-ph img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:18px;filter:grayscale(1) contrast(1.04)}
+.hi-ph::after{content:'';position:absolute;inset:0;border-radius:18px;background:linear-gradient(180deg,rgba(46,111,216,0) 45%,rgba(46,111,216,.22));mix-blend-mode:multiply;pointer-events:none}
+.hi-fr{list-style:none;margin:40px 0 0;padding:22px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;position:relative;counter-reset:none}
+.hi-fr::before{content:'';position:absolute;left:8px;right:8px;top:0;height:2px;background:linear-gradient(90deg,#C9D6E8,#7FAEEB 70%,#F5A400)}
+.hi-fr li{position:relative;padding-top:6px;font-size:14px;line-height:1.45;color:#3E4B5A}
+.hi-fr li::before{content:'';position:absolute;top:-28px;left:0;width:12px;height:12px;border-radius:50%;background:#FCFAF6;border:2px solid #7FAEEB}
+.hi-fr li.hi-fr-now::before{background:#F5A400;border-color:#F5A400;box-shadow:0 0 0 5px rgba(245,164,0,.18)}
+.hi-fr b{display:block;font-family:Outfit,Geist,sans-serif;font-weight:700;font-size:15px;color:#13224A;margin-bottom:2px}
+.hi-fr .hi-fr-now span{font-weight:600;color:#13224A}
+/* variante b : bandeau de ciel */
+.hi-b .hi-ciel{position:relative;display:grid;grid-template-columns:150px 1fr;grid-template-rows:auto 1fr;column-gap:28px;align-items:center;padding:26px 30px 30px;border-radius:24px;background:linear-gradient(170deg,#1F55C4 0%,#3C82E0 55%,#8EBDF2 100%);color:#fff;overflow:hidden}
+.hi-b .hi-ciel::after{content:'';position:absolute;right:-60px;top:-70px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,110,.55),rgba(255,214,110,0) 65%)}
+.hi-b .hi-ciel h2{grid-column:1/-1;color:rgba(255,255,255,.78)}
+.hi-b .hi-ph{grid-row:2;margin:0}.hi-b .hi-ph::before{display:none}
+.hi-b .hi-ph img{aspect-ratio:1;border-radius:50%;border:4px solid rgba(255,255,255,.9);object-position:50% 30%}.hi-b .hi-ph::after{border-radius:50%}
+.hi-b .hi-q{grid-row:2;color:#fff;font-size:30px;margin:0;position:relative;z-index:1}
+.hi-b .hi-g{grid-template-columns:minmax(0,1fr) 190px;margin-top:28px}
+.hi-b .hi-fr{margin:4px 0 0;padding:0 0 0 30px;grid-template-columns:1fr;gap:20px}
+.hi-b .hi-fr::before{left:9px;right:auto;top:6px;bottom:6px;width:2px;height:auto;background:linear-gradient(180deg,#C9D6E8,#7FAEEB 70%,#F5A400)}
+.hi-b .hi-fr li{padding-top:0}.hi-b .hi-fr li::before{top:3px;left:-28px}
+@media(max-width:760px){
+  .hi .hi-g{grid-template-columns:1fr;gap:0}
+  .hi-a .hi-ph{order:-1;margin:2px 12px 28px 0;max-width:340px}.hi-a .hi-ph img{aspect-ratio:1;object-position:50% 26%}.hi-a .hi-ph::before{inset:14px -12px -12px 14px}
+  .hi .hi-q{font-size:25px}
+  .hi-fr{grid-template-columns:1fr;gap:16px;padding:0 0 0 30px;margin-top:30px}
+  .hi-fr::before{left:9px;right:auto;top:6px;bottom:6px;width:2px;height:auto;background:linear-gradient(180deg,#C9D6E8,#7FAEEB 70%,#F5A400)}
+  .hi-fr li{padding-top:0}.hi-fr li::before{top:3px;left:-28px}
+  .hi-b .hi-ciel{grid-template-columns:96px 1fr;column-gap:16px;padding:20px 18px 22px}.hi-b .hi-q{font-size:22px}
+  .hi-b .hi-g{margin-top:22px}.hi-b .hi-fr{margin-top:28px}
+}
+
+/* ---------- page « Qui fait Embellie » (v3) : paysage plein cadre, récit, frise, en bref, nous écrire ---------- */
+.ap{background:#FCFAF6;color:#13224A;overflow:hidden}
+.ap-hero{position:relative;min-height:clamp(520px,76vh,780px);display:flex;align-items:flex-end;color:#fff;isolation:isolate}
+.ap-hero picture,.ap-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:20% 60%;z-index:-2}
+.ap-hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(8,20,48,.35) 0%,rgba(8,20,48,0) 30%,rgba(8,20,48,0) 48%,rgba(8,18,40,.62) 100%)}
+.ap-hero-in{width:100%;max-width:1180px;margin:0 auto;padding:0 48px 150px}
+.ap-hero h1{margin:0 0 18px;font-family:Geist,system-ui,sans-serif;font-size:16px;font-weight:600;letter-spacing:.01em;color:#fff;text-shadow:0 1px 8px rgba(5,14,34,.45);display:flex;align-items:center;gap:10px}
+.ap-hero h1::before{content:'';width:28px;height:2px;border-radius:2px;background:#fff}
+.ap-cit{margin:0;max-width:12em;font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;font-size:clamp(40px,5.4vw,74px);line-height:1.02;letter-spacing:-.02em;text-wrap:balance;text-shadow:0 2px 24px rgba(5,14,34,.35)}
+.ap-sous{margin:22px 0 0;max-width:34em;font-size:17px;line-height:1.55;color:rgba(255,255,255,.88)}
+/* récit : la photo de Raph remonte sur le paysage */
+.ap-recit{position:relative;max-width:1180px;margin:0 auto;padding:0 48px;display:grid;grid-template-columns:minmax(260px,380px) minmax(0,1fr);gap:72px;align-items:start}
+.ap-por{margin:-110px 0 0;position:sticky;top:96px}
+.ap-por img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:22px;filter:grayscale(1) contrast(1.04);box-shadow:0 30px 60px -28px rgba(11,31,69,.55);outline:8px solid #FCFAF6}
+.ap-por figcaption{margin-top:18px;font-size:14px;line-height:1.45;color:#5A6680}
+.ap-por figcaption b{display:block;font-size:16px;color:#13224A}
+.ap-tx{padding:64px 0 24px;max-width:36em}
+.ap-tx h2{margin:0 0 22px;font-size:15px;font-weight:600;color:#2F5FA8;display:flex;align-items:center;gap:10px}
+.ap-tx h2::before{content:'';width:28px;height:2px;border-radius:2px;background:#2F5FA8}
+.ap-tx p{margin:0 0 20px;font-size:18px;line-height:1.75;color:#2B3850}
+.ap-tx .ap-lead{font-family:Fraunces,Georgia,serif;font-size:25px;line-height:1.45;color:#13224A;font-weight:600}
+.ap-tx b{color:#13224A}
+.ap-tx a{color:#0B5CF0;text-underline-offset:3px}
+.ap-fin{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;font-size:30px!important;line-height:1.2!important;color:#13224A!important;margin-top:34px!important}
+.ap-fin::after{content:'';display:block;width:64px;height:4px;border-radius:4px;margin-top:14px;background:linear-gradient(90deg,#F5A400,#FFD27A)}
+.ap-sg{margin-top:26px!important}
+.ap-sg span{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;font-size:40px;color:#2F5FA8;transform:rotate(-4deg);display:inline-block}
+/* frise des étapes, sur une bande de ciel clair */
+.ap-frise{margin-top:72px;background:linear-gradient(180deg,#EAF1FA,#FCFAF6);padding:72px 48px 76px}
+.ap-frise ol{list-style:none;margin:0 auto;padding:0;max-width:1084px;display:grid;grid-template-columns:repeat(4,1fr);gap:28px;position:relative}
+.ap-frise ol::before{content:'';position:absolute;left:8px;right:8px;top:9px;height:2px;background:linear-gradient(90deg,#B8CBE6 0,#B8CBE6 70%,#F5A400 100%)}
+.ap-frise li{position:relative;display:flex;flex-direction:column;gap:8px;padding-top:38px}
+.ap-pt{position:absolute;top:2px;left:0;width:16px;height:16px;border-radius:50%;background:#FCFAF6;border:2px solid #7FA0D0}
+.ap-now .ap-pt{background:#F5A400;border-color:#F5A400;box-shadow:0 0 0 7px rgba(245,164,0,.2),0 0 26px rgba(245,164,0,.55)}
+.ap-frise b{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;font-size:30px;line-height:1;color:#13224A}
+.ap-frise li>span:last-child{font-size:15.5px;line-height:1.5;color:#3E4B66;max-width:15em}
+.ap-frise a{color:#0B5CF0;text-underline-offset:3px}
+.ap-now b{color:#C27E00}
+/* Embellie en bref */
+.ap-bref{max-width:1180px;margin:0 auto;padding:40px 48px 84px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:72px;align-items:start}
+.ap-bref h2{margin:0 0 16px;font-family:Fraunces,Georgia,serif;font-weight:700;font-size:32px;line-height:1.1;letter-spacing:-.01em;color:#13224A}
+.ap-quoi p{margin:0 0 16px;font-size:18px;line-height:1.7;color:#2B3850}
+.ap-quoi p:first-of-type{font-size:21px;line-height:1.55;color:#13224A}
+.ap-bref a{color:#0B5CF0;text-underline-offset:3px}
+.ap-ed{padding:28px 30px;border-radius:20px;background:#fff;box-shadow:0 1px 0 #E6E2DA,0 18px 40px -30px rgba(19,34,74,.35)}
+.ap-ed h2{font-size:22px;margin-bottom:12px}
+.ap-ed h3{margin:24px 0 8px;font-size:16px;color:#13224A}
+.ap-ed p{margin:0 0 10px;font-size:15px;line-height:1.6;color:#3E4B66}
+.ap-ed b{color:#13224A}
+/* nous écrire : bande nuit, comme le ciel avant l'aube */
+.ap-ecr{background:radial-gradient(120% 140% at 80% 120%,#2F5FA8 0%,#13224A 45%,#0B1630 100%);color:#fff;padding:88px 48px}
+.ap-ecr-in{max-width:760px;margin:0 auto;text-align:center}
+.ap-ecr h2{margin:0 0 16px;font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;font-size:44px;line-height:1.05}
+.ap-ecr p{margin:0 auto;max-width:34em;font-size:17px;line-height:1.65;color:rgba(255,255,255,.82)}
+.ap-ecr p a{color:#FFD9A0;text-underline-offset:3px}
+.ap-mail{display:inline-flex;align-items:center;justify-content:center;margin-top:30px;min-height:52px;padding:0 28px;border-radius:999px;background:#F5A400;color:#13224A;font-weight:700;font-size:17px;text-decoration:none;transition:transform .15s,box-shadow .15s}
+.ap-mail:hover{transform:translateY(-1px);box-shadow:0 10px 26px -10px rgba(245,164,0,.8)}
+.ap-mail:focus-visible,.ap-nav a:focus-visible{outline:3px solid #FFD9A0;outline-offset:3px}
+.ap-nav{max-width:1180px;margin:0 auto;padding:34px 48px 54px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;font-size:14.5px}
+.ap-nav a{color:#3E4B66;font-weight:600;text-decoration:none;border-bottom:1px solid #D9D4CA;padding-bottom:2px}
+.ap-nav a:hover{color:#13224A;border-color:#13224A}
+.ap-maj{margin-left:auto;color:var(--mu);font-size:13px}
+@media(max-width:900px){
+  .ap-hero{min-height:calc(100svh - var(--hh) - 40px);max-height:760px}
+  .ap-hero-in{padding:0 24px 120px}
+  .ap-cit{font-size:clamp(38px,11vw,54px)}
+  .ap-sous{font-size:15.5px;margin-top:16px}
+  .ap-recit{grid-template-columns:1fr;gap:0;padding:0 24px}
+  .ap-por{position:relative;top:auto;margin:-86px auto 0;width:min(78%,320px);text-align:center}
+  .ap-por img{border-radius:20px;outline-width:6px}
+  .ap-tx{padding:36px 0 8px}
+  .ap-tx p{font-size:17px;line-height:1.7}
+  .ap-tx .ap-lead{font-size:21px}
+  .ap-fin{font-size:25px!important}
+  .ap-frise{margin-top:40px;padding:48px 24px 52px}
+  .ap-frise ol{grid-template-columns:1fr;gap:26px;padding-left:34px}
+  .ap-frise ol::before{left:7px;right:auto;top:6px;bottom:6px;width:2px;height:auto;background:linear-gradient(180deg,#B8CBE6 0,#B8CBE6 70%,#F5A400 100%)}
+  .ap-frise li{padding-top:0}
+  .ap-pt{left:-34px;top:4px}
+  .ap-frise b{font-size:26px}
+  .ap-bref{grid-template-columns:1fr;gap:36px;padding:32px 24px 60px}
+  .ap-bref h2{font-size:27px}
+  .ap-quoi p:first-of-type{font-size:19px}
+  .ap-ed{padding:24px 22px}
+  .ap-ecr{padding:64px 24px}
+  .ap-ecr h2{font-size:36px}
+  .ap-nav{padding:28px 24px 44px}
+  .ap-maj{margin-left:0;width:100%}
+}
+@media(prefers-reduced-motion:reduce){.ap-mail{transition:none}}
+@media(max-width:700px){.ap-hero picture img{object-position:50% 100%}.ap-hero-in{padding-bottom:128px}.ap-hero::after{background:linear-gradient(180deg,rgba(8,20,48,.2) 0%,rgba(8,20,48,0) 30%,rgba(8,20,48,.05) 55%,rgba(8,18,40,.7) 100%)}}
+.ap-sous{text-shadow:0 1px 12px rgba(5,14,34,.55)}
+@media(max-width:900px){.ap-hero{min-height:min(78svh,700px)}}
