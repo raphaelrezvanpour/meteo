@@ -21,7 +21,7 @@ INFO = {'mod': 'gfs', 'nom': 'GFS 0,25°', 'res': 0.25, 'source': 'NOAA (NCEP), 
 def log(*a): print(*a, flush=True)
 def url(run, ech, res='0p25'): return f'{B}/gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.{res}.f{ech:03d}'
 
-def echeances(run=None): return list(range(0, 49, 3)) + list(range(54, 121, 6))
+def echeances(run=None): return list(range(0, 49, 3)) + list(range(54, 145, 6)) + list(range(156, 241, 12))   # 10 jours : 3 h, puis 6 h jusqu'à +144 h, puis 12 h
 
 def run_dispo():
     r = trouve_run(echeances()[-1]); return r.strftime('%Y-%m-%dT%H:00:00Z') if r else None
@@ -74,6 +74,15 @@ SURF = {'pmer': has(':PRMSL:mean sea level:'), 't2': has(':TMP:2 m above ground:
 NIVS = {**{f't{n}': has(f':TMP:{n} mb:') for n in NIV}, **{f'r{n}': has(f':RH:{n} mb:') for n in NIV}, **{f'z{n}': has(f':HGT:{n} mb:') for n in NIV}}
 CUMUL = {}   # cumul de pluie depuis le début du run, par échéance (mm)
 
+def cumul_inter(run, prec, a):
+    """Cumul à l'échéance a, non lue (pas de 12 h), à partir du cumul à prec et du paquet prec-a de la pluie seule du fichier a (une seule requête)."""
+    try:
+        for x, b, g in apcp(url(run, a)):
+            if b == a and x == 0: CUMUL[a] = np.maximum(np.clip(g, 0, None), CUMUL[prec]).astype('f4'); return True
+            if b == a and x == prec: CUMUL[a] = (CUMUL[prec] + np.clip(g, 0, None)).astype('f4'); return True
+    except Exception as e: log('GFS +', a, 'h : pluie intermédiaire illisible', repr(e)[:120])
+    return False
+
 def apcp(u):
     """Pluie totale de GFS : les fichiers donnent des cumuls par paquets de 6 h (« 0-3 hour acc », « 0-6 hour acc », « 6-9 hour acc »…) et parfois depuis le début.
     Renvoie [(a, b, grille)] pour toutes les lignes APCP trouvées."""
@@ -110,7 +119,10 @@ def champs(run, echs):
             if tot is None:
                 for a, b, g in sorted(P, key=lambda x: x[1] - x[0]):   # sinon : cumul au début du paquet + paquet
                     if b == ech and a in CUMUL: tot = CUMUL[a] + g; break
-            if tot is None:   # paquet qui commence à une échéance non lue (ex. 6 h) : on ne sait pas reconstituer, on garde le cumul précédent
+            if tot is None:   # paquet qui commence à une échéance non lue (pas de 12 h : paquet 150-156 h) : on lit la pluie de l'échéance intermédiaire
+                for a, b, g in sorted(P, key=lambda x: x[1] - x[0]):
+                    if b == ech and a not in CUMUL and prec is not None and prec < a and cumul_inter(run, prec, a): tot = CUMUL[a] + g; break
+            if tot is None:   # toujours pas : on ne sait pas reconstituer, on garde le cumul précédent
                 log('GFS +', ech, 'h : cumul de pluie non reconstituable', [(a, b) for a, b, _ in P]); tot = CUMUL[prec]
             tp = np.maximum(np.clip(tot, 0, None), CUMUL[prec]).astype('f4'); CUMUL[ech] = tp
             d = tp - CUMUL[prec]; fs = np.clip(S.get('csnow', S.get('csnow_i', 0)), 0, 1); fg = np.clip(S.get('cicep', S.get('cicep_i', 0)), 0, 1)
