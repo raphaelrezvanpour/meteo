@@ -384,6 +384,7 @@ void main(){
     const [glP, setGlP] = useState({});
     const [, setPolice] = useState(0);
     useEffect(() => { document.fonts && document.fonts.ready.then(() => setPolice(1)); const f = () => setPolice(x => x + 1); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);   // police chargée ou fenêtre changée : on remesure le titre
+    const pnF = E.usePnx('banquise', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [h, setH] = useState('N'), [sel, setSel] = useState(null), [comp, setComp] = useState(null), [ext, setExt] = useState('min'), [cou, setCou] = useState('ext'), [epM, setEpM] = useState('moy');
     useEffect(() => { css(); const t0 = document.title; document.title = 'Banquise · Embellie'; document.body.classList.add('ocean'); E.charge('banquise').then(setJ).catch(e => { console.warn(e); setErr(true); }); return () => { document.title = t0; document.body.classList.remove('ocean'); }; }, []);
     const H = F.useHorloge(J && J.poles && J.poles[h] && J.poles[h].gl ? J.poles[h].gl.jours.length : 0);
@@ -460,7 +461,7 @@ void main(){
       : html`<section class="bq3 bq3-d" style="margin-top:-22px">
         <div class="bq3-map" style=${`height:${Hm}px`}>${carte}<div class="bq3-gr"></div>
           <div class="bq3-top" ref=${topR}>${titre}${verdict}${sw}${swC}</div>
-          <aside class="bq3-pn">${fiche}</aside>
+          <aside class=${'bq3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="banquise"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="banquise"/>`}
           ${P && P.carte && html`<div class="bq3-sb"><div class="bq3-lg">${epOn ? legEp : legende}<span class="bq3-cr">${epOn ? 'Crédit : CS2SMOS, AWI' : 'Crédit : Sea Ice Index, NSIDC'}</span></div>${lecture}</div>`}</div></section>`;
     if (!J || !P) return html`<main class="stp"><div class="st-in">${haut}${J && html`<${StComp} q=${comprendre(id, P, J)}/>`}</div>${J && J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
 
