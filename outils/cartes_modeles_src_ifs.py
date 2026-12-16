@@ -19,7 +19,7 @@ B = 'https://data.ecmwf.int/forecasts'
 LO0, LO1, LA0, LA1 = -16., 22., 34., 60.
 NIV = [1000, 925, 850, 700, 600, 500, 400]   # de bas en haut
 RAF = ('10fg', '10fg3', 'max_10fg3', '10fg6', 'max_10fg6', 'i10fg', 'max_i10fg')   # rafale : le nom change selon l'échéance (le premier trouvé est pris)
-SFC = ('msl', '2t', '10u', '10v', 'tp', 'sf', 'lcc', 'mcc', 'hcc', 'mucape') + RAF
+SFC = ('msl', '2t', '10u', '10v', 'tp', 'sf', 'lcc', 'mcc', 'hcc', 'mucape', 'sd', 'rsn') + RAF
 NOM = {'msl': 'pmer', '2t': 't2', '10u': 'u', '10v': 'v', 'lcc': 'cl', 'mcc': 'cm', 'hcc': 'ch', 'mucape': 'cape'}
 GRILLE = dict(la0=LA1, lo0=LO0, dla=.25, dlo=.25, nj=int(round((LA1 - LA0) / .25)) + 1, ni=int(round((LO1 - LO0) / .25)) + 1, jpos=0)
 def log(*a): print(*a, flush=True)
@@ -86,6 +86,9 @@ def _forme(o, h):
     if 'cape' in F: F['cape'] = np.clip(np.nan_to_num(F['cape']), 0, None)
     if ('tp', 0) in o: F['tp'] = np.clip(o['tp', 0] * 1000, 0, None).astype('f4')
     if ('sf', 0) in o: F['sn'] = np.clip(o['sf', 0] * 1000, 0, None).astype('f4')
+    if ('sd', 0) in o:   # neige au sol : sd en m d'équivalent en eau ; épaisseur = sd × 1000 / densité (rsn si publiée, sinon 300 kg/m³)
+        rho = np.clip(o['rsn', 0], 100, 500) if ('rsn', 0) in o else 300.
+        F['sd'] = np.clip(np.nan_to_num(o['sd', 0]) * 1000 / rho, 0, 60).astype('f4')
     if h == 0:   # à +0 h, les cumuls valent 0 (IFS peut ne pas les fournir) ; pas de rafale
         for n in ('tp', 'sn'): F[n] = np.zeros((GRILLE['nj'], GRILLE['ni']), 'f4')
         F.pop('raf', None)
