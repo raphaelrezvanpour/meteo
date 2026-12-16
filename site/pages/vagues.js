@@ -86,7 +86,7 @@
   function Toile({ M, W, H }) { const c = useRef(null); M.cv = c; useLE(() => { if (M.dessine) M.dessine(); }); useEffect(() => () => { if (M.cv === c) M.cv = null; }, []);
     return html`<canvas ref=${c} aria-hidden="true" style=${`position:absolute;left:0;top:0;width:${W}px;height:${H}px;pointer-events:none`}></canvas>`; }
   // <<< kit carte nette
-  // >>> kit grille nette (copie identique dans vagues, banquise) : une grille de valeurs sans perte (codes 0-250 → min..max, 251-255 = pas de donnée),
+  // >>> kit grille nette (vagues ; à recopier tel quel dans une autre page, créé une seule fois sur window.EMB_GRILLE) : une grille de valeurs sans perte (codes 0-250 → min..max, 251-255 = pas de donnée),
   // interpolée et coloriée par la carte graphique à la densité de l'écran : dégradé (palette interpolée) ou paliers nets (classes), lissés d'un pixel ;
   // le bord des cases sans donnée est retracé net (mi-chemin entre deux cases). atlas : 3 images par case de l'atlas (rouge, vert, bleu), cases rangées en cols
   const GR = window.EMB_GRILLE || (window.EMB_GRILLE = (() => {

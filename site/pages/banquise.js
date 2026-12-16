@@ -247,8 +247,14 @@
   const F = window.EMB_FLUIDE;
   const FS_GLACE = `#version 300 es
 precision highp float;
-uniform sampler2D G, M, Rl; uniform vec4 R; uniform vec2 C, grille; uniform float kA, kB, f, px;
+uniform sampler2D G, M, Rl, Ep; uniform vec4 R; uniform vec2 C, grille; uniform float kA, kB, f, px, ep, epn, epmax; uniform float eb[9]; uniform vec3 ec[9];
 out vec4 o;
+// épaisseur (m) et part de cases mesurées au point q : interpolation bilinéaire faite à la main sur les valeurs sans perte (codes 0-250 → 0 à epmax, 255 = pas de glace)
+vec2 epv(vec2 q){ vec2 p = q * epn - .5, b = floor(p), fr = p - b; ivec2 i0 = ivec2(b); float v = 0., w = 0.;
+  for (int j = 0; j < 4; j++){ ivec2 d = ivec2(j % 2, j / 2); float c = floor(texelFetch(Ep, clamp(i0 + d, ivec2(0), ivec2(int(epn) - 1)), 0).r * 255. + .5), wb = (d.x == 1 ? fr.x : 1. - fr.x) * (d.y == 1 ? fr.y : 1. - fr.y);
+    if (c < 250.5) { v += wb * c / 250. * epmax; w += wb; } }
+  return vec2(w > 0. ? v / w : 0., w); }
+vec3 classe(float t){ vec3 c = ec[0]; for (int i = 1; i < 9; i++) if (t >= eb[i]) c = ec[i]; return c; }
 vec3 hx(float r, float g, float b){ return vec3(r, g, b) / 255.; }
 // concentration (0-1) du jour k au point q (0-1 de la carte) ; lod : niveau de flou (halo)
 float conc(float k, vec2 q, float lod){ float tu = floor(k / 3. + .01), ch = k - tu * 3.; vec2 cr = vec2(mod(tu, grille.x), floor(tu / grille.x + .01));
@@ -262,10 +268,13 @@ void main(){
   if (al <= 0.) { o = vec4(0.); return; }
   float r = d * 2.;
   vec3 col = mix(hx(22.,55.,99.), hx(10.,26.,53.), clamp(r / 1.02, 0., 1.));
+  if (ep > .5) { vec2 e = epv(q); float fw = max(fwidth(e.y), 1e-4), ice = smoothstep(.5 - fw * .7, .5 + fw * .7, e.y), fv = fwidth(e.x) * .5;   // classes nettes, bord de la glace retracé net
+    col = mix(col, .5 * (classe(e.x - fv) + classe(e.x + fv)), ice); }
+  else {
   float c = mix(conc(kA, q, 0.), conc(kB, q, 0.), f) * 100., hl = mix(conc(kA, q, 2.5), conc(kB, q, 2.5), f);
   float aa = max(fwidth(c), .01), ice = smoothstep(15. - aa * .6, 15. + aa * .6, c);
   col = mix(col, hx(42.,94.,153.), clamp(smoothstep(.02, .5, hl) * .75, 0., .55) * (1. - ice));
-  col = mix(col, degrade((c - 15.) / 85.), ice);
+  col = mix(col, degrade((c - 15.) / 85.), ice); }
   float m = texture(M, q).r, fm = max(fwidth(m), 1e-5), la = smoothstep(.5 - fm * .7, .5 + fm * .7, m);
   vec3 rl = texture(Rl, q).rgb, land = hx(50.,59.,77.) + (rl.r - .5) * 2. * .08 + (hx(65.,75.,96.) - hx(50.,59.,77.)) * rl.g * .6;
   col = mix(col, land, la);
@@ -275,7 +284,9 @@ void main(){
 }`;
   // P.gl : { glace, terre, terre_z, relief, px, cols, rows, jours } ; H : horloge de lecture (EMB_FLUIDE) ; vue : { l, t, S } (px CSS) ; Wc × Hc : taille du cadre ;
   // zoomZ : la carte est agrandie (masque des terres de 4096 px) ; onPret(true | false) : prête à être animée sans à-coups, ou impossible (la page garde l'image)
-  function CarteGlace({ P, url, H, vue, Wc, Hc, zoomZ, onPret }) {
+  // ep : épaisseur (P.ep.gl : valeurs sans perte, classes P.ep.classes / P.ep.couleurs) à la place de la concentration
+  function CarteGlace({ P, url, H, vue, Wc, Hc, zoomZ, onPret, ep }) {
+    const epR = useRef(ep); epR.current = ep;
     const cv = useRef(null), st = useRef({}), vr = useRef(vue); vr.current = { ...vue, Wc, Hc };
     const dessine = () => { const s = st.current, c = cv.current; if (!s.pret || !c) return; const g = s.g, v = vr.current, d = F.gl.taille(c, v.Wc, v.Hc), Gp = s.P, U = Gp.U;
       g.viewport(0, 0, c.width, c.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(Gp.p);
@@ -283,6 +294,9 @@ void main(){
       [[s.G, 'G'], [s.Mz || s.M, 'M'], [s.R, 'Rl']].forEach(([x, nm], i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, x); g.uniform1i(U[nm], i); });
       g.uniform4f(U.R, v.l * d, v.t * d, v.S * d, d); g.uniform2f(U.C, c.width, c.height); g.uniform2f(U.grille, P.gl.cols, P.gl.rows);
       g.uniform1f(U.kA, kA); g.uniform1f(U.kB, kB); g.uniform1f(U.f, t - kA); g.uniform1f(U.px, P.gl.px);
+      const eg = epR.current && P.ep && P.ep.gl; g.uniform1f(U.ep, eg ? 1 : 0); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, (eg && s.E) || s.M); g.uniform1i(U.Ep, 3);
+      if (eg) { g.uniform1f(U.epn, s.E ? eg.n : 1); g.uniform1f(U.epmax, s.E ? eg.max : 0); const cb = P.ep.classes, cc = P.ep.couleurs, hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+        g.uniform1fv(U.eb || U['eb[0]'], Array.from({ length: 9 }, (_, i) => i < cb.length ? cb[i] : 1e9)); g.uniform3fv(U.ec || U['ec[0]'], Array.from({ length: 9 }, (_, i) => hx(cc[Math.min(i, cc.length - 1)])).flat()); }
       // seulement le carré du disque visible (le reste du cadre est transparent) : moins de pixels à calculer quand la carte n'est pas agrandie
       const x0 = Math.max(0, Math.floor((v.l - .01 * v.S) * d)), y0 = Math.max(0, Math.floor((v.t - .01 * v.S) * d)), x1 = Math.min(c.width, Math.ceil((v.l + 1.01 * v.S) * d)), y1 = Math.min(c.height, Math.ceil((v.t + 1.01 * v.S) * d));
       if (x1 <= x0 || y1 <= y0) return;
@@ -295,7 +309,9 @@ void main(){
         s.G = F.gl.tex(g, a, { mip: true }); s.M = F.gl.tex(g, m, { mip: true }); s.R = F.gl.tex(g, r, { mip: true, brut: false }); s.pret = true; dessine(); onPret(true); })
         .catch(e => { console.warn('banquise : carte', e); if (!fini) onPret(false); });
       const off = H.sub(dessine);
-      return () => { fini = true; off(); [s.G, s.M, s.R, s.Mz].forEach(x => x && g.deleteTexture(x)); s.pret = false; const ex = g.getExtension('WEBGL_lose_context'); ex && ex.loseContext(); }; }, [P.id, P.gl.glace]);
+      return () => { fini = true; off(); [s.G, s.M, s.R, s.Mz, s.E].forEach(x => x && g.deleteTexture(x)); s.pret = false; const ex = g.getExtension('WEBGL_lose_context'); ex && ex.loseContext(); }; }, [P.id, P.gl.glace]);
+    useEffect(() => { const s = st.current, eg = ep && P.ep && P.ep.gl; if (!eg || !s.pret || s.chE) return; s.chE = 1;
+      F.gl.image(url(eg.f)).then(im => { if (st.current !== s || !s.pret) return; s.E = F.gl.tex(s.g, im); dessine(); }).catch(e => console.warn('banquise : épaisseur', e)); });
     useEffect(() => { const s = st.current; if (!zoomZ || !s.pret || s.chZ || !P.gl.terre_z) return; s.chZ = 1;
       F.gl.image(url(P.gl.terre_z)).then(im => { if (st.current !== s || !s.pret) return; s.Mz = F.gl.tex(s.g, im, { mip: true }); dessine(); }).catch(() => {}); });
     useEffect(() => { dessine(); });
@@ -316,11 +332,11 @@ void main(){
   // rep (repères : points et noms des mers, noms des régions, parallèles) : masqués par défaut ; une mer choisie (sel) reste montrée ;
   // bord : trait jaune du bord habituel (sujet de la carte : la comparaison à d'habitude), affiché par défaut, masquable depuis la légende
   function CarteBq({ P, V, url, cad, W, Wc, Hc, haut, bas, occ, mob, sel, setSel, enAnim, rep, bord, H, glOk, setGlOk, ep }) {
-    const [zOk, setZOk] = useState(false), avecGl = !ep && !!(P.gl && glOk !== false && F && F.gl.ok), veut = V.s > 1.5;
+    const [zOk, setZOk] = useState(false), avecGl = !!(P.gl && glOk !== false && F && F.gl.ok) && (!ep || !!(P.ep && P.ep.gl)), veut = V.s > 1.5;
     const imgZ = !avecGl && bord && P.carte_zoom;
     useEffect(() => { if (!veut || zOk || !imgZ) return; let fini = false; const im = new Image(); im.onload = () => { if (!fini) setZOk(true); }; im.src = url(P.carte_zoom); return () => { fini = true; }; }, [veut, zOk, imgZ]);
     // image : tant que la carte WebGL n'est pas prête (ou à sa place) ; sans le trait jaune (carte_nu) quand le bord est masqué ou dessiné en vectoriel
-    const nu = P.carte_nu && (!bord || P.bord), src = ep ? url(P.ep.carte_hd || P.ep.carte) : nu ? url(P.carte_nu) : zOk && V.s > 1.2 ? url(P.carte_zoom) : url(P.carte_hd || P.carte);
+    const nu = P.carte_nu && (!bord || P.bord), src = ep ? url(avecGl ? P.ep.carte : P.ep.carte_hd || P.ep.carte) : nu ? url(P.carte_nu) : zOk && V.s > 1.2 ? url(P.carte_zoom) : url(P.carte_hd || P.carte);
     const S = cad.S * V.s, l = cad.l * V.s + V.x, t = cad.t * V.s + V.y, px = e => [l + e.x / 100 * S, t + e.y / 100 * S];
     const sous = ([x, y], m) => occ.some(q => x > q[0] - m && x < q[2] + m && y > q[1] - m && y < q[3] + m);
     const dedans = p => p[0] > 8 && p[0] < W - 8 && p[1] > haut && p[1] < bas - 4 && !sous(p, 4);
@@ -340,7 +356,7 @@ void main(){
     useEffect(() => { setPret(false); }, [P.id]);
     const traits = (P.bord && bord) || rep;
     return html`${!(avecGl && pret) && html`<img class="bq3-img" src=${src} draggable="false" alt="" style=${`left:${l.toFixed(1)}px;top:${t.toFixed(1)}px;width:${S.toFixed(1)}px;height:${S.toFixed(1)}px`}/>`}
-      ${avecGl && html`<${CarteGlace} key=${P.id} P=${P} url=${url} H=${H} vue=${{ l, t, S }} Wc=${Wc} Hc=${Hc} zoomZ=${V.s > 1.5} onPret=${x => { setPret(x); setGlOk(x); }}/>`}
+      ${avecGl && html`<${CarteGlace} key=${P.id} P=${P} url=${url} H=${H} vue=${{ l, t, S }} Wc=${Wc} Hc=${Hc} zoomZ=${V.s > 1.5} ep=${ep} onPret=${x => { setPret(x); setGlOk(x); }}/>`}
       <span class="bq3-alt" role="img" aria-label=${`Carte de la glace de mer ${POLE[P.id].autour}${enAnim && P.gl ? `, le ${dL(P.gl.jours[Math.round(H.t)])}` : ''}${P.bord && bord ? ', avec le bord habituel en trait jaune' : ''}`}></span>
       ${traits && html`<svg class="bq3-svg" width=${Wc} height=${Hc} aria-hidden="true"><defs><radialGradient id=${'bqm' + P.id} cx=".5" cy=".5" r=".502" gradientUnits="userSpaceOnUse"><stop offset=".817" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
           <mask id=${'bqk' + P.id} maskUnits="userSpaceOnUse" x="0" y="0" width="1" height="1"><rect width="1" height="1" fill=${`url(#bqm${P.id})`}/></mask></defs>
@@ -419,7 +435,7 @@ void main(){
     // cadrage de départ : sur mobile, les points restent au-dessus de la rangée des outils de zoom (leurs étiquettes peuvent descendre à côté)
     const cad = P && (P.carte || P.gl) ? cadre(P, [0, mob ? (boite ? boite.b : 64) : 0, W, mob ? rOut[1] - 6 : bas], occ) : null;
     // limites du déplacement : la boîte du sujet et des mers peut aller jusqu'aux bords de la zone libre (sous le titre, au-dessus du ruban) et un peu au-delà, pas plus loin ; zoom de 1 à 5
-    const borne = n => { if (!cad) return n; const bm = sujet(P).bm, s = E.cl(n.s, 1, 5), C = [cad.l + bm[0] * cad.S, cad.t + bm[1] * cad.S, cad.l + bm[2] * cad.S, cad.t + bm[3] * cad.S];
+    const borne = n => { if (!cad) return n; const bm = sujet(P).bm, s = E.cl(n.s, 1, 8), C = [cad.l + bm[0] * cad.S, cad.t + bm[1] * cad.S, cad.l + bm[2] * cad.S, cad.t + bm[3] * cad.S];
       const zh = mob ? (boite ? boite.b : 64) + 8 : 8, zb = bas, zg = 8, zd = W - 8;
       // marge : une mer tout au bord (golfe du Saint-Laurent) peut venir assez loin dans la zone libre pour que son étiquette tienne à côté
       const mx = mob ? 110 : 160, my = 40;
