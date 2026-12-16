@@ -417,6 +417,9 @@ const LEG = { get ciel() { return this.pluie; }, pluie: ['rgba(43,111,168,.3),rg
 // APERCU : jusqu'où va la lecture automatique de l'accueil, en heures après maintenant (24 : jusqu'à demain même heure, ou la fin de la prévision si elle est plus proche ;
 // avant : 12). Aucun téléchargement en plus : toute la prévision est de toute façon préchargée ; la lecture attend les images qui ne sont pas encore là (prevPret)
 const APERCU = 18;
+// lecture automatique jusqu'au bout de la prévision (demande de Raph : « elle s'arrête avant la fin, ce n'est pas logique ») : à vitesse normale sur les 24 premières heures,
+// puis l'accélération ACC monte en douceur (de 22 h à 26 h après le départ) jusqu'à ACC_MAX : le curseur va jusqu'au bout sans boucle interminable
+const ACC_DEB = 22, ACC_FIN = 26, ACC = (dh, mx) => { const u = cl((dh - ACC_DEB) / (ACC_FIN - ACC_DEB), 0, 1); return 1 + (mx - 1) * u * u * (3 - 2 * u); };
 const GESTE = { t: 0 }, RES = { n: 0, f: [1, .8, .64, .5] };
 const VFIL = 28;   // filets du vent : au-dessus de ce vent moyen (km/h), le fond devient coloré et les filets passent au blanc
 const TM = { t: 0, on: false, v: mem('vitesse', 1) }, VIT = 1.6, RMV = () => RM.k === 'radar' && (MOTEUR.radar() || {}).fl ? .5 : .25; let CT = null;   // RMV : vitesse du mode Observé : 0,8 h de radar par seconde à 1× quand la pluie glisse (champ de mouvement), 0,4 h sinon (fondu) ; la prévision : 1,6 h
@@ -424,7 +427,7 @@ const TM = { t: 0, on: false, v: mem('vitesse', 1) }, VIT = 1.6, RMV = () => RM.
 const LO = () => TM.lo != null ? Math.max(TMIN(), TM.lo) : TMIN(), HI = () => TM.hi != null ? Math.min(TMAX(), TM.hi) : TMAX();
 function useFilm(t, setT) { const [on, set] = useState(false); TM.t = on ? TM.t : t;
   useEffect(() => { TM.on = on; window.ANIMJEU = on; if (!on) return; let id, a = performance.now(), d = 0; TM.t = TM.auto ? LO() : t >= HI() - .02 ? LO() : t; TM.nb = 0; const pret = x => RM.on && RM.k === 'radar' ? MOTEUR.radarPret(ms(x)) : RM.on ? 2 : Math.min(piPret(x), MOTEUR.prevPret(RM.L, OFF + x)); if (TM.t !== t && !pret(TM.t)) { TM.t = t; TM.deb = 1; }   // Observé : on ne repart du début qu'une fois ses images prêtes   // Prévision : la lecture attend aussi les images des heures pas encore téléchargées (comme la lecture automatique) ; avant, elle filait jusqu'au bout pendant que la carte restait figée sur la dernière image arrivée
-      const f = n => { id = requestAnimationFrame(f); const dt = Math.min(80, n - a) / 1000; a = n; if (n < GESTE.t) return; if (TM.deb) { if (pret(LO())) { TM.t = LO(); TM.deb = 0; } return; } if (!TM.fin) { const p = dt * VIT * TM.v * (RM.on ? RMV() : PIV(TM.t)), r = pret(Math.min(HI(), TM.t + p)); TM.t += r === 2 ? p : r === 1 ? p * .5 : 0; }   // mode Observé : plus lent (images toutes les 5 min) ; si l'image suivante n'est pas encore décodée, on ralentit puis on attend plutôt que de sauter
+      const f = n => { id = requestAnimationFrame(f); const dt = Math.min(80, n - a) / 1000; a = n; if (n < GESTE.t) return; if (TM.deb) { if (pret(LO())) { TM.t = LO(); TM.deb = 0; } return; } if (!TM.fin) { const p = dt * VIT * TM.v * (RM.on ? RMV() : PIV(TM.t) * (TM.auto ? ACC(TM.t - LO(), 2) : 1)), r = pret(Math.min(HI(), TM.t + p)); TM.t += r === 2 ? p : r === 1 ? p * .5 : 0; }   // mode Observé : plus lent (images toutes les 5 min) ; si l'image suivante n'est pas encore décodée, on ralentit puis on attend plutôt que de sauter
       // fin du film : on s'arrête un instant, fondu au noir, retour au début, fondu d'ouverture
       if (TM.t >= HI()) { TM.t = HI(); if (TM.auto && TM.nb >= LA_BOUCLES - 1 && TM.fini) { const x = RM.on ? HI() : LO(); cancelAnimationFrame(id); TM.fini(x); return; }   // lecture automatique : dernier passage fini, on se pose sur maintenant (dernière image observée, ou début de la prévision)
         TM.fin = (TM.fin || 0) + dt; TM.f = cl((TM.fin - .5) / .45, 0, 1); if (TM.fin >= 1.05 && pret(LO())) { TM.t = LO(); TM.fin = 0; TM.ret = 1e-6; TM.nb = (TM.nb || 0) + 1; } } else if (TM.ret) { TM.ret += dt; TM.f = 1 - cl(TM.ret / .55, 0, 1); if (TM.ret >= .55) TM.ret = 0; } else TM.f = 0; if (n - d > 100) { d = n; setT(TM.t); } }; id = requestAnimationFrame(f); return () => { cancelAnimationFrame(id); TM.on = false; window.ANIMJEU = false; TM.fin = TM.ret = TM.f = TM.deb = 0; setT(TM.t); }; }, [on]); return [on, set]; }
@@ -433,7 +436,7 @@ function useFilm(t, setT) { const [on, set] = useState(false); TM.t = on ? TM.t 
 // curseur : au bout de la barre (à moins d'un cran), on prend exactement la dernière image ; en mode Observé, 3 h 55 de radar ne tombent pas juste sur des crans de 45 s
 // et le curseur s'arrêtait 15 s avant la dernière image
 // lecture automatique de la page Carte (la : page Carte ; mode : prévision, radar ou satellite) : à l'ouverture (et quand on bascule Prévision / Observé), une fois les premières images prêtes,
-// la carte se lance toute seule : en Observé les 2 dernières heures, en Prévision les APERCU heures qui viennent ; LA_BOUCLES passages, puis elle se pose sur maintenant.
+// la carte se lance toute seule : en Observé les 2 dernières heures, en Prévision toute la prévision (accélérée après 24 h, ACC) ; LA_BOUCLES passages, puis elle se pose sur maintenant.
 // Jamais si le téléphone demande de réduire les animations ou d'économiser les données, ni en rendu logiciel (sauf ?lecture=1, pour les essais) ;
 // dès qu'on touche le bouton lecture/pause ou le curseur du temps, on garde la main et elle ne repart plus d'elle-même (choix de Raph)
 const LA_BOUCLES = 3, LA_FORCE = /[?&]lecture=1(&|$)/.test(location.search), LA_U = { user: false }, finLA = () => { TM.auto = false; TM.lo = TM.hi = null; TM.fini = null; MOTEUR.boucleRadar(null); };
@@ -444,7 +447,7 @@ const Lecteur = ({ t, setT, au, stopAu, plein, la, mode }) => { const [on, setOn
   useEffect(() => { if (!la || LA_U.user) return; if (TM.auto) { finLA(); setOn(false); }
     if (matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData) || (CARTE_LENTE.v && !LA_FORCE)) return;
     let vivant = true, pose = false; const id = setInterval(() => { if (!vivant || LA_U.user) { clearInterval(id); return; } if (TM.on && !TM.auto) return;   // lecture d'avant en train de s'arrêter (bascule Prévision / Observé) : on attend
-      const lo = RM.on ? Math.max(TMIN(), TMAX() - 2) : TNOW(), hi = RM.on ? TMAX() : Math.min(TMAX(), lo + APERCU);
+      const lo = RM.on ? Math.max(TMIN(), TMAX() - 2) : TNOW(), hi = TMAX();
       if (hi - lo < .5) return; if (RM.on && !pose) { pose = true; setT(lo); return; }   // Observé : on se place au début de la boucle, ce qui lance le décodage de ses premières images
       if (!(LA_FORCE || document.documentElement.classList.contains('anim-ok')) || (RM.on ? [0, .25] : [0, .25, .5, 1]).some(k => !laPret(Math.min(hi, lo + k)))) return;
       clearInterval(id); TM.auto = true; TM.lo = lo; TM.hi = hi; if (RM.on) MOTEUR.boucleRadar(ms(lo)); TM.fini = x => { finLA(); TM.t = x; setOn(false); setT(x); }; setT(lo); setOn(true); }, 250);
@@ -462,7 +465,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   useEffect(() => { const m = () => box.current && setSz([box.current.clientWidth, box.current.clientHeight - 48]); m(); const ro = new ResizeObserver(m); ro.observe(box.current); return () => ro.disconnect(); }, []);
   useEffect(() => setPan([0, 0]), [city.id]);
   const zMin = (() => { const fit = Math.max(sz[0] / .815, sz[1] / .625), base = Math.max(1500, sz[0] / .815, sz[1] * 1.6), zf = Math.log(fit / base) / Math.log(1.45); return Math.min(0, fra || (free && MQM.matches) ? zf : Math.ceil(zf - 1e-6)); })();   // dézoom jusqu'à voir toute la carte dans le cadre (France entière, et page Carte sur téléphone : exactement)
-  // lecture automatique (aperçu de l'accueil) : les APERCU (24) prochaines heures en boucle, seulement quand la carte est bien visible,
+  // lecture automatique (aperçu de l'accueil) : toute la prévision en boucle (1 h par seconde puis 3 h par seconde après 24 h, ACC), chargée au fil de la lecture, seulement quand la carte est bien visible,
   // que la page tourne de façon fluide (anim-ok) et sans réglage « réduire les animations » ; en pause pendant un geste (déplacement, zoom), elle reprend toute seule ;
   // elle ne s'arrête que sur le bouton pause ou quand on déplace soi-même le curseur du temps (choix de Raph)
   const AU = useRef({ vis: false, user: false, t: null, fin: 0 }), [, majAuto] = useState(0), GR = useRef(null), rv = useRef(null), reveil = () => rv.current && rv.current();
@@ -508,9 +511,9 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     const enAuto = (m, n, fige) => { const A = AU.current, dt = Math.min(80, n - a0) / 1000; a0 = n;
       if (!m.auto || A.user || !A.vis || TM.on || m.rad || calme || sobre || CARTE_LENTE.v || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) { ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); barre(m.t); } majAuto(x => x + 1); } return null; }
       if (fige) return A.t;   // geste en cours : la lecture automatique attend, à la même image (le dessin aussi est figé)
-      const t0 = m.t, t1 = Math.min(TMAX(), t0 + APERCU); if (A.t == null) majAuto(x => x + 1); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; }
+      const t0 = m.t, t1 = TMAX(); if (A.t == null) majAuto(x => x + 1); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; }
       if (A.fin) { A.fin += dt; A.f = cl((A.fin - .9) / .35, 0, 1); if (A.fin >= 1.25) { A.t = t0; A.fin = 0; A.ret = 1e-6; } }
-      else { const r = Math.min(piPret(A.t + dt * PIV(A.t)), MOTEUR.prevPret(m.L, OFF + A.t + dt)); A.t += dt * PIV(A.t) *   /* animation automatique de l'accueil : 1 h par seconde (2 fois moins vite qu'avant, choix de Raph) */ (r === 2 ? 1 : r === 1 ? .5 : 0); if (A.t >= t1) { A.t = t1; A.fin = 1e-6; } if (A.ret) { A.ret += dt; A.f = 1 - cl(A.ret / .4, 0, 1); if (A.ret >= .4) A.ret = 0; } else A.f = 0; }
+      else { const ac = ACC(A.t - t0, 3), r = Math.min(piPret(A.t + dt * PIV(A.t) * ac), MOTEUR.prevPret(m.L, OFF + A.t + dt * ac)); A.t += dt * PIV(A.t) * ac *   /* animation automatique de l'accueil : 1 h par seconde (2 fois moins vite qu'avant, choix de Raph) */ (r === 2 ? 1 : r === 1 ? .5 : 0); if (A.t >= t1) { A.t = t1; A.fin = 1e-6; } if (A.ret) { A.ret += dt; A.f = 1 - cl(A.ret / .4, 0, 1); if (A.ret >= .4) A.ret = 0; } else A.f = 0; }
       barre(A.t);
       const hh = Math.round(A.t * 4); if (hh !== hAff) { hAff = hh; ecrit(clock(A.t).join(' '), A.t - t0 < .5 ? 'Maintenant, selon la prévision' : 'Prévision'); }
       return A.t; };
