@@ -697,7 +697,7 @@ def pays_fr(p):
 # dernières éruptions depuis 1960 [début, fin ou None, VEI, en cours 0/1], lien vers son paragraphe du rapport hebdomadaire
 TYPE_FR = [('stratovolcano', 'stratovolcan'), ('shield', 'volcan bouclier'), ('caldera', 'caldeira'), ('complex', 'volcan complexe'),
            ('submarine', 'volcan sous-marin'), ('lava dome', 'dôme de lave'), ('volcanic field', 'champ volcanique'), ('pyroclastic cone', 'cône pyroclastique'),
-           ('fissure', 'fissures éruptives'), ('maar', 'maar'), ('tuff cone', 'cône de tuf'), ('lava cone', 'cône de lave'), ('compound', 'volcan composé')]
+           ('fissure', 'fissures éruptives'), ('maar', 'maar'), ('tuff cone', 'cône de tuf'), ('lava cone', 'cône de lave'), ('compound', 'volcan composé'), ('cone', 'cône volcanique')]
 def type_fr(t):
     t = (t or '').lower()
     for k, v in TYPE_FR:
@@ -717,7 +717,8 @@ def fiche_v(o, vn, nom):
         o['hist'] = h
         enc = [x for x in h if x[3]]
         if enc and enc[0][2] is not None: o['vei'] = enc[0][2]
-    if VOLC.get('liens', {}).get(vn): o['lien'] = VOLC['liens'][vn]
+    if VOLC.get('liens', {}).get(vn):   # le lien du flux mène à la page du rapport ; l'ancre #vn_ va au paragraphe du volcan
+        l_ = VOLC['liens'][vn]; o['lien'] = l_ if '#' in l_ or 'vn=' in l_ else l_.split('?')[0] + '#vn_' + vn
 VL = []
 if VOLC:
     sem = VOLC['semaine']
@@ -738,7 +739,8 @@ VFR = [{'nom': n, 'ou': ou, 'etat': ('en éruption' if any(v['nom'] == n and not
                                      'en agitation' if any(v['nom'] == n for v in VL) else 'calme')} for n, ou in VOLC_FR.items() if n in ('Piton de la Fournaise', 'Soufrière Guadeloupe', 'Pelée', 'Fani Maoré')]
 for o_ in VFR:   # fiche des volcans français, même au calme (nom GVP : « Soufriere Guadeloupe », « Pelee », « Fani Maore »)
     vnn = VOLC.get('vn_nom', {}) if VOLC else {}
-    nn = next((k for k in vnn if norm(k) == norm(o_['nom'])), None)
+    alias = {'piton de la fournaise': 'fournaise, piton de la'}
+    nn = next((k for k in vnn if norm(k) in (norm(o_['nom']), alias.get(norm(o_['nom']), '-'))), None)
     if nn: fiche_v(o_, vnn[nn], nn)
 
 # ====================================================================== 5. cartes

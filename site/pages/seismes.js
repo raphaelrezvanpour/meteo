@@ -162,7 +162,7 @@
 .sq-mg{display:flex;align-items:center;gap:12px}.sq-mg b{display:inline-flex;align-items:baseline;gap:4px;border-radius:12px;padding:6px 12px;font:700 26px/1 Geist,system-ui,sans-serif}.sq-mg b small{font-size:13px;font-weight:600}.sq-mg span{font-size:13.5px;line-height:1.35;color:#13224A}
 .sq-dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:0}.sq-dl div{min-width:0}.sq-dl dt{font-size:12px;color:#5B6680}.sq-dl dd{margin:1px 0 0;font-size:15px;font-weight:600;color:#13224A;line-height:1.3}.sq-dl dd small{display:block;font-size:12.5px;font-weight:400;color:#5B6680}
 .sq-mn{border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.4;background:#EEF3FA;color:#13224A}.sq-mn b{display:block;font-size:14px;color:#2563C9}.sq-mn.sq-av{background:#FFF0DB}.sq-mn.sq-av b{color:#8A4B00}
-.sq-src{margin:0;font-size:12px;color:#5B6680;line-height:1.45}.sq-src a{color:#13224A}.sq-x{border:0;background:none;padding:0;font:600 13px Geist,system-ui,sans-serif;color:#2563C9;cursor:pointer;text-align:left}
+.sq-src{margin:0;font-size:12px;color:#5B6680;line-height:1.45}.sq-zv{display:block;margin:12px 0 10px;height:34px;padding:0 14px;border:1px solid #C9D3E3;border-radius:17px;background:#fff;color:#13224A;font:600 13px Geist,system-ui,sans-serif;cursor:pointer}.sq-zv:hover{background:#F1F4F9}.sq-src a{color:#13224A}.sq-x{border:0;background:none;padding:0;font:600 13px Geist,system-ui,sans-serif;color:#2563C9;cursor:pointer;text-align:left}
 .sq-ph{margin:0;font:700 21px/1.25 Geist,system-ui,sans-serif;letter-spacing:-.01em;color:#13224A}.sq-ok{color:#1D6B43}.sq-mu{color:#5B6680}
 .sq-ry{display:flex;gap:6px;flex-wrap:wrap}.sq-ry button{border:1px solid #DCD6CA;background:#fff;border-radius:999px;padding:5px 12px;font:600 13px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}.sq-ry button[aria-pressed=true]{background:#13224A;border-color:#13224A;color:#fff}
 .sq-li{margin:0;padding:0;list-style:none;font-size:13.5px}.sq-li li{display:flex;align-items:center;gap:10px;border-top:1px solid #E6E2DA;padding:8px 0}.sq-li li>span:nth-child(2){flex:1;min-width:0;line-height:1.35}.sq-li li em{font-style:normal;color:#5B6680;font-size:12.5px;display:block}.sq-li button{all:unset;cursor:pointer}
@@ -261,7 +261,7 @@
     const [per, setPer] = useState(V ? 720 : 168), [coul, setCoul] = useState('age'), [vue, setVue] = useState(V ? 'ville' : 'monde'), [sel, setSel] = useState(null), [rk, setRk] = useState(200);
     // repères de décor (plaques, étiquettes secondaires) : masqués par défaut, activables ; séismes, ville et plus fort restent toujours
     const [rep, setRep] = useState(() => { try { return localStorage.getItem('emb-sq-reperes2') === '1'; } catch (e) { return false; } });
-    const [toutS, setToutS] = useState(false), [toutV, setToutV] = useState(false), [toutP, setToutP] = useState(false), [comp, setComp] = useState(null), topRef = useRef(null), [hT, setHT] = useState(0), [cen, setCen] = useState(null);
+    const [toutS, setToutS] = useState(false), [toutV, setToutV] = useState(false), [toutP, setToutP] = useState(false), [comp, setComp] = useState(null), topRef = useRef(null), [hT, setHT] = useState(0), [cen, setCen] = useState(null), [zz, setZz] = useState(1);
     useEffect(() => { css(); xk.css(); const t0 = document.title; document.title = 'Séismes · Embellie'; document.body.classList.add('ocean');
       E.charge('seismes').then(setJ).catch(e => { console.warn(e); setErr(true); });
       fetch((window.DATA_BASE || '') + 'd/seismes/detail.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('detail ' + r.status); return r.json(); }).then(setD).catch(e => { console.warn(e); setErrD(true); });
@@ -374,7 +374,7 @@
     // ---------- la fiche ----------
     const selE = sel && EV.find(e => e.id === sel);
     const FicheE = ({ e, lab, retour }) => { const lk = lien(e), dv = V ? km(V.la, V.lo, e.la, e.lo) : null, c = magC(e.m);
-      return html`<div class="sq-fi">${retour && html`<button type="button" class="sq-x" onClick=${() => setSel(null)}>← ${retour}</button>`}<p class="sq-lab">${lab}</p>
+      return html`<div class="sq-fi">${retour && html`<button type="button" class="sq-x" onClick=${() => { setSel(null); setZz(1); }}>← ${retour}</button>`}<p class="sq-lab">${lab}</p>
         <div class="sq-mg"><b style=${`background:${c};color:${e.m >= 6 ? '#fff' : '#13224A'}`}><small>M</small>${d1(e.m)}</b><span>${M1(motM(e.m))}</span></div>
         <div class="sq-nm"><h2>${M1(e.l || e.c || 'Lieu inconnu')}</h2><span>${M1(quand(e.t, now))}${dv != null ? ` · ${ouV(V, e)}` : ''}</span></div>
         <dl class="sq-dl"><div><dt>Profondeur</dt><dd>${ok(e.p) ? `${ent(e.p)}${NB}km` : '—'}${ok(e.p) && html`<small>${profMot(e.p)}</small>`}</dd></div>
@@ -382,6 +382,10 @@
           ${e.tem > 0 && html`<div><dt>Témoignages</dt><dd>${ent(e.tem)}<small>personnes l’ont signalé (USGS)</small></dd></div>`}
           ${V && ressentiA(V, e) && html`<div><dt>À ${V.nom}</dt><dd>probablement ressenti<small>estimation selon la magnitude et la distance</small></dd></div>`}</dl>
         ${e.ts && html`<div class="sq-mn sq-av"><b>Séisme fort en mer</b>Le centre d’alerte aux tsunamis publie des informations (tsunami.gov). En cas d’alerte, suivez les consignes des autorités locales.</div>`}
+        ${(() => { const rp = EV.filter(o => o !== e && o.t > e.t && o.t - e.t < 7 * 864e5 && o.m < e.m && km(e.la, e.lo, o.la, o.lo) <= Math.max(30, 10 * e.m)).sort((a, b) => b.m - a.m);
+          return rp.length > 0 ? html`<div><p class="sq-lab" style="margin:12px 0 6px">Répliques dans les 7 jours suivants</p><p class="sq-src" style="margin:0 0 6px">${rp.length} séisme${rp.length > 1 ? 's' : ''} plus faible${rp.length > 1 ? 's' : ''} à moins de ${ent(Math.max(30, 10 * e.m))}${NB}km, dans les catalogues suivis</p>
+            <ul class="sq-li">${rp.slice(0, 4).map(o => html`<li><span>${mag(o.m)}</span><span><button type="button" onClick=${() => { setSel(o.id); setZz(1); }}>${M1(quand(o.t, now))}</button></span></li>`)}</ul></div>` : null; })()}
+        <button type="button" class="sq-zv" onClick=${() => { setCen(e.id); setZz(vue === 'ville' && V ? 4 : 8); }}>Zoomer sur l’épicentre</button>
         <p class="sq-src">Source ${SRCN[e.s] || e.s}${lk && html` · <a href=${lk} target="_blank" rel="noopener">fiche détaillée ↗</a>`}. Les magnitudes des premières heures peuvent encore être corrigées.</p></div>`; };
     const FicheV = () => html`<div class="sq-fi"><p class="sq-lab">Autour de ${V.nom}</p>
       <p class=${'sq-ph' + (!indispoV && !nR ? ' sq-ok' : '')}>${phraseV}</p>
@@ -424,7 +428,9 @@
     const vide = errD ? 'La liste des séismes ne se charge pas : carte indisponible pour l’instant. Reviens dans un moment.' : errF ? 'Le fond de carte ne se charge pas. Reviens dans un moment.' : null;
     // outils de la carte (zoom, vue d'ensemble, repères) : hors de la zone libre, dans le bandeau du bas (ordinateur) ou au bout du ruban (téléphone)
     const outils = c => html`<div class="sq-ou" style=${mob ? `position:absolute;z-index:4;right:12px;bottom:${TIROIR + 10 + RUB + 8}px` : 'position:absolute;z-index:4;left:max(16px,calc((100vw - 1240px)/2));bottom:8px'}>${c}${btRep}</div>`;
-    const carte = html`<${Geste} key=${enVille ? `v${rk}|${Hm}|${Wv}|${Z[1]}` : `m${dec}|${Hm}|${Wv}|${Z[1]}`} v0=${{ s: 1, x: enVille ? 0 : -dec, y: 0 }} borne=${enVille ? bVille : bMonde} mob=${mob} outils=${outils} rendu=${rendu}/>`;
+    // « Zoomer sur l'épicentre » (fiche) : la vue de départ est centrée sur le séisme choisi et agrandie
+    const zE = zz > 1 && sel && EV.find(e => e.id === sel), vz = zE ? (() => { const b = enVille ? Pv(zE.lo, zE.la) : Pm(zE.lo, zE.la), s = enVille ? Math.min(zz, 8) : zz; return { s, x: Z[0] + zw / 2 - b[0] * s, y: (Z[1] + Z[3]) / 2 - b[1] * s }; })() : null;
+    const carte = html`<${Geste} key=${(enVille ? `v${rk}|${Hm}|${Wv}|${Z[1]}` : `m${dec}|${Hm}|${Wv}|${Z[1]}`) + (vz ? `|z${zz}${sel}` : '')} v0=${vz || { s: 1, x: enVille ? 0 : -dec, y: 0 }} borne=${enVille ? bVille : bMonde} mob=${mob} outils=${outils} rendu=${rendu}/>`;
     const haut = mob ? html`<section class="sq sq-m" style="margin-top:-16px">
         <div class="sq-map" style=${`height:${Hm}px`}>${carte}<div class="sq-gr" style=${`height:${hautT}px`}></div>${vide && html`<div class="sq-vide" role="status">${vide}</div>`}
           <div class="sq-top">${titre}${verdict}</div>
