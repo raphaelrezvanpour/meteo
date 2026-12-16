@@ -16,6 +16,11 @@ Trois modes :
                                                                - GEFS : 31 scénarios, archive NOAA sur AWS (noaa-gefs-pds, tous les runs) ;
                                                                - ENS : 51 scénarios, archive ECMWF open data sur AWS (ecmwf-forecasts).
                                                                Écrit S/prev-<tranche>.json (prévisions seules).
+  python outils/etude_ens.py retro ... --nouveau [--fin AAAA-MM-JJ]
+                                                               en plus : « nouveau mélange » (réglages du 16/12 : médiane GEFS au-delà de J+4,
+                                                               ICON-EU plus lourd l'après-midi), calculé sur les mêmes séries que « notre mélange »
+                                                               avec les fonctions de modeles.py (recopiées ci-dessous), et ses variantes de réglage ;
+                                                               --fin : dernier run étudié (mêmes jours que l'étude publiée : 2026-12-13)
   python outils/etude_ens.py rapport --sortie S [--stations obs/stations.csv]
                                                                mesures Météo-France (data.gouv, horaires : T, RR1) pour les jours prévus,
                                                                puis S/resultats.md, S/erreurs.png, S/scores.json, S/lignes.json
@@ -39,7 +44,7 @@ KMAX = 9
 POIDS_J = dict(ifs=.3, arp=.15, icon=.4, gfs=.15)          # modeles.POIDS_FIXES['j_t']
 FIN = dict(ifs=360, arp=102, icon=120, gfs=384)            # échéance maximale (h) de chaque modèle dans le mélange des jours
 MODELES = ('ifs', 'arp', 'icon', 'gfs')
-NOMS = dict(mix='Notre mélange', ifs='IFS', arp='ARPEGE', icon='ICON-EU', gfs='GFS', aro='AROME',
+NOMS = dict(mix='Notre mélange', nouveau='Nouveau mélange (16/12)', ifs='IFS', arp='ARPEGE', icon='ICON-EU', gfs='GFS', aro='AROME',
             gefs_moy='GEFS moyenne', gefs_med='GEFS médiane', ens_moy='ENS moyenne', ens_med='ENS médiane',
             tous_moy='GEFS+ENS moyenne', tous_med='GEFS+ENS médiane')
 
@@ -72,6 +77,66 @@ def jour_de_series(T0, h, t, p, d):
     if not np.isfinite(tt).all(): return None
     rr = float(np.clip(pp, 0, None).sum()) if pp is not None and len(pp) and np.isfinite(pp).all() else None
     return float(tt.max()), float(tt.min()), rr
+
+# ============================================================== réglages du 16/12 (copie EXACTE de modeles.py, branche melange-ens : à garder identiques)
+GLISSE_ENS = dict(ech=(4., 5., 6., 7., 8.), w=(0., .2, .4, .4, .5))
+ICON_MAXI = .6
+def poids_ens(l):
+    """Poids (0-1) de la médiane GEFS à l'échéance l (jours)."""
+    return 0. if l <= GLISSE_ENS['ech'][0] else float(np.interp(l, GLISSE_ENS['ech'], GLISSE_ENS['w']))
+def part_apres_midi(T):
+    """0 la nuit, 1 de 12 à 15 h UTC (le maxi), entre deux de 9 à 12 h et de 15 à 18 h ; T : instant (datetime UTC)."""
+    return float(np.interp(T.hour + T.minute / 60, (6., 9., 12., 15., 18., 21.), (0., .5, 1., 1., .5, 0.)))
+def poids_maxi(P, a, x=None):
+    """Poids {modèle: poids} de la température pour un pas : ceux de P, avec la part d'ICON-EU portée à x (ICON_MAXI) en proportion de a (part_apres_midi)."""
+    x = ICON_MAXI if x is None else x
+    if not a or 'icon' not in P: return dict(P)
+    pi = np.asarray(P['icon'], 'f8'); xi = np.maximum(pi, x); f = (1 - xi) / np.maximum(1 - pi, 1e-9)
+    return {m: (1 - a) * np.asarray(v, 'f8') + a * (xi if m == 'icon' else np.asarray(v, 'f8') * f) for m, v in P.items()}
+def glisse(h, T, P, J, forme=None):
+    """Glissement vers une cible journalière (voir modeles.glisse). Renvoie (T, P) nouveaux."""
+    h = np.asarray(h, 'f8'); T = np.array(T, 'f8'); P = np.array(P, 'f8'); ns, n = T.shape; col = np.arange(n); S = np.full((ns, n), np.nan)
+    du = np.diff(np.r_[0., h])
+    for a, b, w, tx, tn, rr in J:
+        it = np.where((h >= a) & (h < b))[0]; ip = np.where((h > a) & (h <= b))[0]
+        if len(it) >= 4:
+            Tj = T[it]; ok = np.isfinite(Tj).all(0); Tz = np.where(ok, Tj, 0)
+            kx, kn = it[Tz.argmax(0)], it[Tz.argmin(0)]; mx, mn = Tz.max(0), Tz.min(0)
+            with np.errstate(invalid='ignore'):
+                dx = np.zeros(n) if w <= 0 else w * (np.asarray(tx, 'f8') - mx); dn = np.zeros(n) if w <= 0 else w * (np.asarray(tn, 'f8') - mn)
+            if w <= 0: S[it] = np.where(ok, 0., np.nan)   # jour sans ensemble : décalage nul à tous ses pas (le glissement ne commence qu'après)
+            else:
+                for k, d in ((kn, dn), (kx, dx)):
+                    m = ok & np.isfinite(d); S[k[m], col[m]] = d[m]
+        if w > 0 and len(ip):
+            Pj = P[ip]; r = np.asarray(rr, 'f8'); m = np.isfinite(r) & np.isfinite(Pj).all(0)
+            if m.any():
+                Rm = Pj.sum(0); Rc = (1 - w) * Rm + w * np.clip(r, 0, None)
+                Fo = np.clip(np.nan_to_num(np.asarray(forme, 'f8')[ip]), 0, None) if forme is not None else np.zeros_like(Pj)
+                sf = Fo.sum(0); eg = du[ip][:, None] / du[ip].sum()
+                rep = np.where(sf >= .01, Fo / np.maximum(sf, 1e-9), eg)   # où placer la pluie d'un jour sec dans le mélange
+                nv = np.where(Rm >= .05, Pj * (Rc / np.maximum(Rm, 1e-9)), rep * Rc)
+                P[ip] = np.where(m, nv, Pj)
+    # décalage entre les pas posés : interpolation linéaire dans le temps ; avant le premier et après le dernier, la valeur la plus proche ; aucun : 0
+    has = np.isfinite(S); ix = np.arange(ns)[:, None]
+    av = np.maximum.accumulate(np.where(has, ix, -1), axis=0); ap = np.minimum.accumulate(np.where(has, ix, ns)[::-1], axis=0)[::-1]
+    Sz = np.where(has, S, 0); va = np.take_along_axis(Sz, np.clip(av, 0, ns - 1), 0); vp = np.take_along_axis(Sz, np.clip(ap, 0, ns - 1), 0)
+    ha, hp = h[np.clip(av, 0, ns - 1)], h[np.clip(ap, 0, ns - 1)]
+    f = np.where(hp > ha, (h[:, None] - ha) / np.maximum(hp - ha, 1e-9), 0)
+    D = np.where((av >= 0) & (ap < ns), va + f * (vp - va), np.where(av >= 0, va, np.where(ap < ns, vp, 0)))
+    return T + D, P
+ICON_GRILLE = (.5, .6, .7, .8, .9, 1.)                  # part d'ICON-EU l'après-midi essayée (0,4 = poids actuel = « notre mélange »)
+GLISSE_GRILLE = (.1, .2, .3, .4, .5, .6, .7)            # poids de la médiane GEFS essayé, le même à toutes les échéances (pour choisir échéance par échéance)
+def serie_mix(run, hh, T, x=None):
+    """Température du mélange des jours au pas hh (comme modeles.py) : poids POIDS_J, ICON-EU à x l'après-midi (None : poids actuels), renormalisés
+    sur les modèles présents ; NaN sans IFS."""
+    out = np.full(len(hh), np.nan)
+    for j, h in enumerate(hh):
+        if 'ifs' not in T or not np.isfinite(T['ifs'][j]): continue
+        P = POIDS_J if x is None or not ('icon' in T and np.isfinite(T['icon'][j])) else poids_maxi(POIDS_J, part_apres_midi(run + dt.timedelta(hours=h)), x)   # comme modeles.py : seulement là où ICON-EU est
+        L = [(float(P[m]), T[m][j]) for m in MODELES if m in T and np.isfinite(T[m][j])]
+        out[j] = sum(w * v for w, v in L) / sum(w for w, _ in L)
+    return out
 
 def melange_pluie(X):
     """X : modèles x pas (pluie de chaque pas, NaN si absent) -> pluie du mélange par pas (modeles.py : règle de la majorité, fenêtre ±1 pas)."""
@@ -239,6 +304,7 @@ def stats_membres(X):
 def retro(a):
     P = points(a.stations); log('points :', len(P))
     auj = dt.datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    if a.fin: auj = dt.datetime.fromisoformat(a.fin).replace(tzinfo=UTC) + dt.timedelta(days=3)   # mêmes runs qu'une étude passée (dernier run : --fin)
     runs = [auj - dt.timedelta(days=n) + dt.timedelta(hours=a.heure) for n in range(3, 3 + a.jours)]
     i, n = (int(x) for x in a.tranche.split('/')); runs = runs[i::n]
     out = []; f = os.path.join(a.sortie, f'prev-{i}.json'); os.makedirs(a.sortie, exist_ok=True)
@@ -247,6 +313,7 @@ def retro(a):
         t0 = time.time(); log(f'run {run:%Y-%m-%d %H} UTC')
         jours = [(run + dt.timedelta(days=k)).date() for k in range(1, KMAX + 1)]
         L = {}   # (point, k) -> {src: (tx, tn, rr)}
+        SER = {}  # point -> (hh, T, PR, tm, pm) : séries du mélange, pour les variantes « nouveau » (--nouveau)
         D = deterministes(run, P)
         if D:
             for p in P:
@@ -270,6 +337,7 @@ def retro(a):
                     for k, d in enumerate(jours, 1):
                         v = jour_de_series(run, hh, tm, pm, d)
                         if v: L.setdefault((p['id'], k), {})['mix'] = v
+                    if a.nouveau: SER[p['id']] = (hh, T, PR, tm, pm)
         else:
             log('  modèles déterministes : repli sur Previous Runs (décalage fixe, pas exactement ce run)')
             R = precedents(jours, P)
@@ -277,7 +345,7 @@ def retro(a):
                 for m in MODELES:
                     for pid, J in R.get(min(k, 7), {}).get(m, {}).items():
                         if d in J and k <= 7: L.setdefault((pid, k), {})[m] = J[d]
-        ens_src = {}
+        ens_src = {}; GM = {}
         try: G = gefs(run, P)
         except Exception as e: log('  GEFS en échec', repr(e)[:150]); G = None
         try: E = None if a.sans_ens else ens(run, P)
@@ -303,16 +371,46 @@ def retro(a):
                 jp = [E['hp'].index(s) for s in E['hp'] if run + dt.timedelta(hours=s) in (a0, b0)]
                 if tx is not None and len(jp) == 2: M_['ens'] = (tx + dz, tn + dz, np.clip(E['tp'][:, jp[1]] - E['tp'][:, jp[0]], 0, None))
             if 'gefs' in M_ and 'ens' in M_: M_['tous'] = tuple(np.concatenate([M_['gefs'][g], M_['ens'][g]]) for g in range(3))
+            if 'gefs' in M_: GM[k] = tuple(np.nanmedian(x, axis=0) for x in M_['gefs'])   # médiane du jour aux points (maxi, mini ramenés à l'altitude des stations, pluie)
             for nom, X in M_.items():
                 st = [stats_membres(x) for x in X]
                 for j, p in enumerate(P):
                     for q, suf in ((0, 'moy'), (1, 'med')):
                         v = tuple(float(st[g][q][j]) for g in range(3))
                         if all(np.isfinite(v)): L.setdefault((p['id'], k), {})[f'{nom}_{suf}'] = v
+        if a.nouveau and SER: variantes(run, jours, P, SER, GM, L)
         for (pid, k), S in L.items():
             d = (run + dt.timedelta(days=k)).date().isoformat()
             for src, v in S.items(): out.append(dict(run=f'{run:%Y-%m-%dT%H}', k=k, v=pid, d=d, src=src, tx=round(v[0], 2), tn=round(v[1], 2), rr=None if v[2] is None else round(v[2], 2)))
         json.dump(out, open(f, 'w'), separators=(',', ':')); log(f'  {len(L)} cas point x échéance, {round(time.time() - t0)} s')
+
+def variantes(run, jours, P, SER, GM, L):
+    """« Nouveau mélange » et variantes de réglage, aux mêmes points et sur les mêmes séries que « notre mélange » (src 'mix') :
+    mixi<x> : ICON-EU à x l'après-midi ; glis<w> : médiane GEFS à w à toutes les échéances ; glis_cal : médiane GEFS selon GLISSE_ENS seule ;
+    nouveau : ICON-EU à ICON_MAXI + médiane selon GLISSE_ENS (la recette de modeles.py, branche melange-ens)."""
+    ip = {p['id']: j for j, p in enumerate(P)}; t0 = time.time()
+    for pid, (hh, T, PR, tm, pm) in SER.items():
+        j = ip[pid]; hh_ = np.asarray(hh, 'f8')
+        with np.errstate(all='ignore'), __import__('warnings').catch_warnings():
+            __import__('warnings').simplefilter('ignore'); forme = np.nanmean(np.array([PR[m] for m in PR]), axis=0)[:, None] if PR else None
+        def jl(w_de_k):   # jours (a, b, w, tx, tn, rr) : jour UTC J+k = [24 k - heure du run, + 24 h[ ; cible absente : NaN
+            out = []
+            for k, d in enumerate(jours, 1):
+                a0 = (dt.datetime(d.year, d.month, d.day, tzinfo=UTC) - run).total_seconds() / 3600; g = GM.get(k)
+                out.append((a0, a0 + 24, w_de_k(k), *(np.array([g[i][j]]) if g is not None else np.array([np.nan]) for i in range(3))))
+            return out
+        def ecrit(src, t, p, seulement=None):
+            for k, d in enumerate(jours, 1):
+                if seulement and not seulement(k): continue
+                v = jour_de_series(run, hh, t, p, d)
+                if v: L.setdefault((pid, k), {})[src] = v
+        for x in ICON_GRILLE: ecrit(f'mixi{int(round(x * 100))}', serie_mix(run, hh, T, x), pm)
+        for w in GLISSE_GRILLE:
+            t2, p2 = glisse(hh_, tm[:, None], pm[:, None], jl(lambda k, w=w: w), forme); ecrit(f'glis{int(round(w * 100))}', t2[:, 0], p2[:, 0], lambda k: k in GM)
+        t2, p2 = glisse(hh_, tm[:, None], pm[:, None], jl(poids_ens), forme); ecrit('glis_cal', t2[:, 0], p2[:, 0], lambda k: poids_ens(k) <= 0 or k in GM)
+        tn_ = serie_mix(run, hh, T, ICON_MAXI); t2, p2 = glisse(hh_, tn_[:, None], pm[:, None], jl(poids_ens), forme)
+        ecrit('nouveau', t2[:, 0], p2[:, 0], lambda k: poids_ens(k) <= 0 or k in GM)   # sans médiane GEFS ce jour-là, pas de « nouveau » (il ne serait pas la recette)
+    log(f'  variantes « nouveau » : {len(SER)} points, médiane GEFS pour {len(GM)} échéances, {round(time.time() - t0)} s')
 
 # ============================================================== mode archive (collecte : prev/*.npz + prev/gefs-*.npz)
 def archive(a):
@@ -347,6 +445,7 @@ def archive(a):
                     if v: S[m] = v
                 if g is not None and sid in gi and d.isoformat() in gd:
                     n, di = gi[sid], gd.index(d.isoformat()); V = g['v'][di, :, :, n].astype('f8'); V[V == -32768] = np.nan; V /= 10
+                    if np.nanmean(V[:2]) > 150: V[:2] -= 273.15   # archives écrites par la première version d'ens.py : maxi et mini en kelvins
                     z = float(g['zg'][n]) if len(g['zg']) else np.nan; c = GR * (z - ST[sid][2]) if sid in ST and np.isfinite(z) and z > -9000 else 0
                     S['gefs_moy'] = (V[0, 0] + c, V[1, 0] + c, V[2, 0]); S['gefs_med'] = (V[0, 3] + c, V[1, 3] + c, V[2, 3])
                 for src, v in S.items():
@@ -471,18 +570,154 @@ def poids_optimal(L, ref, K):
                     gain_valide=round(float(sum(c[1] for c in cv) - sum(c[0] for c in cv)) / max(1, sum(c[2] for c in cv)), 3) if cv else None)
     return R
 
+# ============================================================== nouveau mélange contre mélange actuel (--nouveau)
+def cas_nouveau(L):
+    """{k: [cas]} ; cas = {src: (tx, tn, rr), 'o': (otx, otn, orr), 'd': jour, 'v': station, 'run': run}, pour les cas qui ont 'mix' et 'nouveau'."""
+    G = collections.defaultdict(dict)
+    for x in L: G[(x['k'], x['run'], x['v'])][x['src']] = x
+    K = collections.defaultdict(list)
+    for (k, run, v), S in G.items():
+        if 'mix' not in S or 'nouveau' not in S: continue
+        m = S['mix']; c = dict(o=(m.get('otx'), m.get('otn'), m.get('orr')), d=m['d'], v=v, run=run)
+        for src, x in S.items(): c[src] = (x['tx'], x['tn'], x['rr'])
+        K[k].append(c)
+    return K
+
+def eam(C, src, g):
+    e = [abs(c[src][g] - c['o'][g]) for c in C if src in c and c[src][g] is not None and c['o'][g] is not None]
+    return float(np.mean(e)) if e else None
+
+def valide(C, choix, base='mix', grand=(0, 1)):
+    """Validation jour par jour : pour chaque jour vérifié d, la meilleure variante parmi choix (src) est choisie sur les AUTRES jours (EAM moyenne des
+    grandeurs grand), puis appliquée au jour d. Renvoie (gain moyen par cas en °C contre base, variante la plus souvent choisie, nombre de jours)."""
+    ok = [c for c in C if all(s in c for s in choix + [base]) and all(c['o'][g] is not None and c[base][g] is not None for g in grand)]
+    if len(ok) < 30: return None, None, 0
+    E = lambda c, s: np.mean([abs(c[s][g] - c['o'][g]) for g in grand])
+    M = np.array([[E(c, s) for s in choix] for c in ok]); B = np.array([E(c, base) for c in ok]); dj = np.array([c['d'] for c in ok])
+    gain, n, pris = 0., 0, collections.Counter()
+    for d in sorted(set(dj)):
+        t = dj == d
+        if (~t).sum() < 20: continue
+        i = int(M[~t].mean(0).argmin()); pris[choix[i]] += 1; gain += (B[t] - M[t, i]).sum(); n += t.sum()
+    return (round(float(gain / n), 3) if n else None), (pris.most_common(1)[0][0] if pris else None), len(pris)
+
+def corrige_biais(C, src, g):
+    """EAM après retrait du biais appris SANS le jour vérifié (biais moyen de l'échéance, plus l'écart propre à la station, rétréci : n / (n + 5)),
+    comme la correction des biais de la collecte (biais/biais.json, appris station par station sur les jours passés)."""
+    ok = [c for c in C if src in c and c[src][g] is not None and c['o'][g] is not None]
+    if len(ok) < 30: return None
+    e = np.array([c[src][g] - c['o'][g] for c in ok]); dj = np.array([c['d'] for c in ok]); st = np.array([c['v'] for c in ok]); r = []
+    for d in sorted(set(dj)):
+        t = dj == d; bg = e[~t].mean()
+        for i in np.where(t)[0]:
+            u = (~t) & (st == st[i]); bs = (e[u] - bg).sum() / (u.sum() + 5)
+            r.append(abs(e[i] - bg - bs))
+    return float(np.mean(r))
+
+def rapport_nouveau(L, K):
+    """Tableaux « nouveau mélange contre mélange actuel » (mêmes cas), réglage d'ICON-EU et de la médiane GEFS, validés jour par jour."""
+    CK = cas_nouveau(L); R = {}
+    for k in K:
+        C = CK.get(k, [])
+        if not C: continue
+        Ct = [c for c in C if all(c[s][g] is not None for s in ('mix', 'nouveau') for g in (0, 1)) and None not in c['o'][:2]]
+        Cr = [c for c in C if c['mix'][2] is not None and c['nouveau'][2] is not None and c['o'][2] is not None]
+        o = dict(n_t=len(Ct), n_rr=len(Cr), jours=len({c['d'] for c in Ct}), runs=len({c['run'] for c in Ct}))
+        for s in ('mix', 'nouveau'):
+            o[s] = dict(tx=eam(Ct, s, 0), tn=eam(Ct, s, 1), rr=eam(Cr, s, 2),
+                        pluie_ok=round(100 * float(np.mean([(c[s][2] >= 1) == (c['o'][2] >= 1) for c in Cr])), 1) if Cr else None,
+                        tx_corr=corrige_biais(Ct, s, 0), tn_corr=corrige_biais(Ct, s, 1))
+        if Ct:
+            o['gain_t'] = round(((o['mix']['tx'] + o['mix']['tn']) - (o['nouveau']['tx'] + o['nouveau']['tn'])) / 2, 3)
+            # jours gagnants : jours où l'EAM (maxi + mini) / 2 du nouveau mélange est plus basse que celle du mélange actuel
+            dj = collections.defaultdict(list)
+            for c in Ct: dj[c['d']].append(sum(abs(c['mix'][g] - c['o'][g]) - abs(c['nouveau'][g] - c['o'][g]) for g in (0, 1)) / 2)
+            o['jours_gagnants'] = int(sum(np.mean(v) > .005 for v in dj.values())); o['jours_perdants'] = int(sum(np.mean(v) < -.005 for v in dj.values()))
+            # gain validé : les réglages sont rechoisis sans le jour vérifié (ICON-EU jusqu'à J+4 sur le maxi, médiane GEFS dès J+5 sur maxi + mini)
+            if k <= 4: o['gain_valide'], o['choix_valide'], _ = valide(Ct, ['mix'] + [f'mixi{int(round(x * 100))}' for x in ICON_GRILLE], grand=(0, 1))
+            else: o['gain_valide'], o['choix_valide'], _ = valide(Ct, ['mix'] + [f'glis{int(round(w * 100))}' for w in GLISSE_GRILLE], grand=(0, 1))
+        # réglage fin : meilleure part d'ICON-EU (maxi) et meilleur poids de la médiane pour chaque grandeur, dans l'échantillon et validé jour par jour
+        if k <= 5:
+            ch = ['mix'] + [f'mixi{int(round(x * 100))}' for x in ICON_GRILLE]; e = {s: eam(Ct, s, 0) for s in ch if any(s in c for c in Ct)}
+            if e:
+                b = min(e, key=lambda s: e[s] if e[s] is not None else 9e9); gv, cv, _ = valide(Ct, ch, grand=(0,))
+                o['icon'] = dict(meilleur=b, eam_tx=e, gain_tx=round(e['mix'] - e[b], 3), gain_tx_valide=gv, choix_valide=cv, tn_au_meilleur=eam(Ct, b, 1), tn_mix=eam(Ct, 'mix', 1))
+        if k >= 4:
+            ch = ['mix'] + [f'glis{int(round(w * 100))}' for w in GLISSE_GRILLE]; o['glis'] = {}
+            for g, nm, CC in ((0, 'tx', Ct), (1, 'tn', Ct), (2, 'rr', Cr)):
+                e = {s: eam(CC, s, g) for s in ch if any(s in c for c in CC)}
+                if len(e) < 2: continue
+                b = min(e, key=lambda s: e[s] if e[s] is not None else 9e9); gv, cv, _ = valide(CC, ch, grand=(g,))
+                o['glis'][nm] = dict(meilleur=b, gain=round(e['mix'] - e[b], 3), gain_valide=gv, choix_valide=cv)
+        R[k] = o
+    return R
+
+def poids_txt(s, mix='0,4 (actuel)'): return '–' if s is None else mix if s == 'mix' else (f"{int(s[4:]) / 100:.1f}".replace('.', ',') if s.startswith('mixi') else f"{int(s[4:]) / 100:.1f}".replace('.', ',') if s.startswith('glis') else s)
+
+def ecrit_nouveau(f, R):
+    fr = lambda x, d=2: '–' if x is None else f'{x:.{d}f}'.replace('.', ',')
+    sg = lambda x, d=2: '–' if x is None else ('+' if x > 0 else '') + fr(x, d)
+    T = ['', '# Nouveau mélange contre mélange actuel (réglages du 16/12)', '',
+         f'Nouveau mélange = ICON-EU à {fr(ICON_MAXI, 1)} l\'après-midi (12-15 h UTC, moitié à 9 et 18 h ; poids actuel 0,4) + médiane GEFS selon l\'échéance '
+         f'(J+5 {fr(poids_ens(5), 1)}, J+6 {fr(poids_ens(6), 1)}, J+7 {fr(poids_ens(7), 1)}, dès J+8 {fr(poids_ens(8), 1)}), recette de modeles.py (branche melange-ens). '
+         'Mêmes cas pour les deux. Gain = baisse de l\'écart moyen (maxi + mini) / 2, positif = mieux. '
+         'Gain validé jour par jour : le réglage (part d\'ICON-EU jusqu\'à J+4, poids de la médiane dès J+5) est rechoisi sur les autres jours, puis appliqué au jour vérifié ; '
+         'proche du gain du nouveau mélange ou au-dessus : le réglage tient hors de l\'échantillon ; nettement en dessous : il colle à ces 30 jours. '
+         'Jours gagnants / perdants : jours où le nouveau fait mieux / moins bien (à plus de 0,005 °C près).', '',
+         '| Échéance | Maxi (°C) actuel → nouveau | Mini (°C) actuel → nouveau | Pluie oui/non (% juste) | Cumul (mm) | Cas (temp. / pluie) | Jours | Gain du nouveau (°C) | Gain validé jour par jour (°C) | Jours gagnants / perdants |',
+         '|---|---|---|---|---|---|---|---|---|---|']
+    for k, o in R.items():
+        a, n = o['mix'], o['nouveau']
+        T.append(f"| J+{k} | {fr(a['tx'])} → {fr(n['tx'])} | {fr(a['tn'])} → {fr(n['tn'])} | {fr(a['pluie_ok'], 0)} → {fr(n['pluie_ok'], 0)} | {fr(a['rr'])} → {fr(n['rr'])} | "
+                 f"{o['n_t']} / {o['n_rr']} | {o['jours']} | {sg(o.get('gain_t'), 3)} | {sg(o.get('gain_valide'), 3)} | {o.get('jours_gagnants', 0)} / {o.get('jours_perdants', 0)} |")
+    T += ['', '## Après correction des biais (appris sans le jour vérifié)', '',
+          'La collecte retire déjà l\'erreur habituelle de chaque station (biais/biais.json) ; une part du gain peut venir d\'un simple biais (le mélange est trop froid '
+          'l\'après-midi). Ici, chaque option perd son biais moyen de l\'échéance et l\'écart propre à la station, appris sur les autres jours : ce qui reste est le gain que la correction des biais ne donne pas déjà.', '',
+          '| Échéance | Maxi actuel → nouveau | Mini actuel → nouveau | Gain (°C) |', '|---|---|---|---|']
+    for k, o in R.items():
+        a, n = o['mix'], o['nouveau']
+        g = None if None in (a['tx_corr'], a['tn_corr'], n['tx_corr'], n['tn_corr']) else round((a['tx_corr'] + a['tn_corr'] - n['tx_corr'] - n['tn_corr']) / 2, 3)
+        T.append(f"| J+{k} | {fr(a['tx_corr'])} → {fr(n['tx_corr'])} | {fr(a['tn_corr'])} → {fr(n['tn_corr'])} | {sg(g, 3)} |")
+    T += ['', '## Part d\'ICON-EU l\'après-midi (maxi)', '', '| Échéance | Meilleure part | Maxi : gain (°C) | Maxi : gain validé jour par jour | Part la plus choisie sans le jour | Mini (°C) actuel → à cette part | Maxi (°C) par part |', '|---|---|---|---|---|---|---|']
+    for k, o in R.items():
+        i = o.get('icon')
+        if not i: continue
+        T.append(f"| J+{k} | {poids_txt(i['meilleur'])} | {sg(i['gain_tx'], 3)} | {sg(i['gain_tx_valide'], 3)} | {poids_txt(i['choix_valide'])} | {fr(i['tn_mix'])} → {fr(i['tn_au_meilleur'])} | "
+                 + ' · '.join(f"{poids_txt(s)} {fr(v)}" for s, v in i['eam_tx'].items()) + ' |')
+    T += ['', '## Poids de la médiane GEFS, grandeur par grandeur', '', '| Échéance | Poids prévu | Maxi : meilleur poids (gain, validé) | Mini : meilleur poids (gain, validé) | Cumul de pluie : meilleur poids (gain, validé) |', '|---|---|---|---|---|']
+    for k, o in R.items():
+        g = o.get('glis')
+        if not g: continue
+        c = lambda nm: (lambda x: f"{poids_txt(x['meilleur'], '0')} ({sg(x['gain'], 3)}, {sg(x['gain_valide'], 3)})")(g[nm]) if nm in g else '–'
+        T.append(f"| J+{k} | {fr(poids_ens(k), 1)} | {c('tx')} | {c('tn')} | {c('rr')} |")
+    open(f, 'a', encoding='utf-8').write('\n'.join(T) + '\n')
+
+def cas_compacts(f, L):
+    """Cas individuels (point x échéance) de « notre mélange », du nouveau et des variantes, avec les mesures : de quoi refaire les comptes sans retélécharger."""
+    CK = cas_nouveau(L); srcs = sorted({s for C in CK.values() for c in C for s in c if s not in ('o', 'd', 'v', 'run') and not s.startswith(('bascule_', 'modeles_'))})
+    r = lambda x: None if x is None else round(float(x), 2)
+    out = dict(colonnes=['run', 'k', 'station', 'jour', 'mesure'] + srcs, note='chaque valeur : [maxi, mini, pluie] (°C, mm), null si absent',
+               cas=[[c['run'], k, c['v'], c['d'], [r(x) for x in c['o']]] + [[r(x) for x in c[s]] if s in c else None for s in srcs] for k, C in sorted(CK.items()) for c in C])
+    with gzip.open(f, 'wt', encoding='utf-8') as o: json.dump(out, o, separators=(',', ':'))
+    log('cas individuels :', len(out['cas']), '->', f)
+
 def rapport_commun(a, Lp, M):
     for x in Lp:
         o = mesure_jour(M, x['v'], dt.date.fromisoformat(x['d'])); x['otx'], x['otn'], x['orr'] = o
     L, ref = derive(Lp)   # les lignes dérivées héritent des mesures de la ligne « mix »
     K = list(range(1, KMAX + 1))
-    srcs = [s for s in ('mix',) + MODELES + ENS_SRC + ('modeles_moy', 'modeles_med') if any(x['src'] == s for x in L)]
+    srcs = [s for s in ('mix', 'nouveau') + MODELES + ENS_SRC + ('modeles_moy', 'modeles_med') if any(x['src'] == s for x in L)]
     srcs += sorted({x['src'] for x in L if x['src'].startswith('bascule_')})
     R = scores(L, srcs, K); W = poids_optimal(L, ref, K) if ref else {}
     os.makedirs(a.sortie, exist_ok=True)
     json.dump(dict(scores={str(k): v for k, v in R.items()}, poids=W, reference=ref), open(os.path.join(a.sortie, 'scores.json'), 'w'), ensure_ascii=False, indent=1)
     json.dump(Lp, open(os.path.join(a.sortie, 'lignes.json'), 'w'), separators=(',', ':'))   # prévisions + mesures (sans les options dérivées, recalculables)
     ecrit_md(os.path.join(a.sortie, 'resultats.md'), R, W, ref, srcs)
+    if any(x['src'] == 'nouveau' for x in Lp):
+        RN = rapport_nouveau(L, K); ecrit_nouveau(os.path.join(a.sortie, 'resultats.md'), RN)
+        S = json.load(open(os.path.join(a.sortie, 'scores.json'))); S['nouveau'] = {str(k): v for k, v in RN.items()}
+        json.dump(S, open(os.path.join(a.sortie, 'scores.json'), 'w'), ensure_ascii=False, indent=1)
+        cas_compacts(os.path.join(a.sortie, 'cas.json.gz'), L)
     try: graphique(os.path.join(a.sortie, 'erreurs.png'), R, srcs)
     except Exception as e: log('graphique impossible :', repr(e)[:150])
 
@@ -533,5 +768,6 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('mode', choices=('archive', 'retro', 'rapport'))
     p.add_argument('--sortie', default='etude-ens'); p.add_argument('--hist', default='historique'); p.add_argument('--stations', default='obs/stations.csv')
     p.add_argument('--jours', type=int, default=35); p.add_argument('--heure', type=int, default=12); p.add_argument('--tranche', default='0/1'); p.add_argument('--sans-ens', action='store_true')
+    p.add_argument('--nouveau', action='store_true'); p.add_argument('--fin', default='')
     a = p.parse_args()
     dict(archive=archive, retro=retro, rapport=rapport)[a.mode](a)
