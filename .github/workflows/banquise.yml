@@ -34,17 +34,21 @@ jobs:
         continue-on-error: true
         run: |
           python - <<'PY'
-          import ftplib, urllib.request, gzip, io
-          try:
-              f = ftplib.FTP('ftp.awi.de', timeout=60); f.login()
-              for d in ['/sea_ice/product', '/sea_ice/product/cryosat2_smos', '/sea_ice/product/cryosat2_smos/v300', '/sea_ice/product/cryosat2_smos/v206']:
-                  try: print(d, f.nlst(d)[-15:])
-                  except Exception as e: print(d, 'ERR', e)
-          except Exception as e: print('FTP ERR', e)
-          for u in ['https://psc.apl.uw.edu/wordpress/wp-content/uploads/schweiger/ice_volume/PIOMAS.vol.daily.1979.2026.Current.v2.1.dat.gz', 'https://psc.apl.uw.edu/wordpress/wp-content/uploads/schweiger/ice_volume/PIOMAS.thick.daily.1979.2026.Current.v2.1.dat.gz']:
-              try:
-                  b = urllib.request.urlopen(u, timeout=60).read(); t = gzip.decompress(b).decode().splitlines(); print(u, len(t), t[:2], t[-2:])
-              except Exception as e: print(u, 'ERR', e)
+          import ftplib
+          f = ftplib.FTP('ftp.awi.de', timeout=60); f.login()
+          def L(d, n=12):
+              try: x = f.nlst(d); print(d, len(x), x[:3], x[-n:]); return x
+              except Exception as e: print(d, 'ERR', e); return []
+          for h in ['nh', 'sh']:
+              a = L(f'/sea_ice/product/cryosat2_smos/v300/{h}')
+              for d in a[-3:]:
+                  b = L(d)
+                  for e in b[-2:]: L(e, 6)
+          for d in ['/sea_ice/product/cryosat2_smos', '/sea_ice/product/cryosat2_smos/v300', '/sea_ice']:
+              for x in f.nlst(d):
+                  if any(k in x.lower() for k in ('readme', 'licen', '.txt', '.pdf', 'terms')): print('DOC', x)
+          for x in f.nlst('/sea_ice/product/cryosat2_smos/v300'):
+              print('V300', x)
           PY
       - run: python outils/banquise.py 2>&1 | tee journal_banquise.txt; exit ${PIPESTATUS[0]}
         shell: bash
