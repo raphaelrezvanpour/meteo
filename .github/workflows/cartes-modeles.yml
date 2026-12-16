@@ -10,6 +10,8 @@ name: Cartes des modèles
 # outils/essai_site.sh copie ce rendu dans le site (d/modeles/<mod>/).
 on:
   workflow_dispatch:
+    inputs:
+      forcer: { description: 'tout recalculer, même un run déjà publié (après un changement des cartes)', type: boolean, default: false }
   schedule:
     - cron: '41 */2 * * *'
 permissions:
@@ -29,7 +31,7 @@ jobs:
       - name: Run déjà publié
         run: |
           # « déjà publié » seulement si le rendu en ligne est au format actuel (v8 : valeurs fines « fin » de la température et des rafales) : sinon on le refait
-          if git fetch -q --depth 1 origin modeles && git show FETCH_HEAD:arome/index.json | grep -q '"fin"'; then echo "DEJA=$(git show FETCH_HEAD:arome/index.json | python -c 'import json,sys; print(json.load(sys.stdin)["run"])')" >> $GITHUB_ENV; fi
+          if [ "${{ inputs.forcer }}" != true ] && git fetch -q --depth 1 origin modeles && git show FETCH_HEAD:arome/index.json | grep -q '"fin"'; then echo "DEJA=$(git show FETCH_HEAD:arome/index.json | python -c 'import json,sys; print(json.load(sys.stdin)["run"])')" >> $GITHUB_ENV; fi
       - name: Extraction AROME (SP1 + SP2 + IP1, toutes les heures)
         run: python outils/cartes_modeles_extrait.py 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
         shell: bash
@@ -58,7 +60,7 @@ jobs:
       - name: Run déjà publié
         if: env.OK == '1'
         run: |
-          if git fetch -q --depth 1 origin modeles && git show FETCH_HEAD:${{ matrix.mod }}/index.json > ix.json 2>/dev/null; then echo "DEJA=$(python -c 'import json; print(json.load(open("ix.json"))["run"])')" >> $GITHUB_ENV; fi
+          if [ "${{ inputs.forcer }}" != true ] && git fetch -q --depth 1 origin modeles && git show FETCH_HEAD:${{ matrix.mod }}/index.json > ix.json 2>/dev/null; then echo "DEJA=$(python -c 'import json; print(json.load(open("ix.json"))["run"])')" >> $GITHUB_ENV; fi
       - name: Extraction et rendu
         if: env.OK == '1'
         shell: bash
