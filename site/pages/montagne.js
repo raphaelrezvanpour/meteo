@@ -127,7 +127,7 @@
 .mt-vb .mt-ti1 h1{font-size:22px}.mt-vb .mt-an{font-size:14.5px}.mt-sep{width:1px;height:18px;background:rgba(255,255,255,.25)}.mt-vb .mt-pl{font-size:12px;padding:2px 9px}
 .mt-vb .mt-sb{min-height:48px}.mt-vb .mt-sb .mt-seg{background:rgba(255,255,255,.06);margin-right:6px}.mt-vb .mt-sb .mt-seg button{height:24px;font-size:12.5px;padding:0 10px}
 .mt-m .mt-top{left:14px;right:14px;top:10px;gap:3px}.mt-m .mt-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.mt-m .mt-ti h1{font-size:22px;line-height:1.15}.mt-m .mt-ti p{margin:0;font-size:12.5px;white-space:nowrap}.mt-m .mt-gr{height:110px}
-.mt-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mt-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#7FB2F0}.mt-un i.mt-p1{background:#F6A54C}.mt-un i.mt-p2{background:#E5483A}.mt-un i.mt-p3{background:#FFD45A}
+.mt-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.mt-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#7FB2F0}.mt-un i.mt-p1{background:#F6A54C}.mt-un i.mt-p2{background:#E5483A}.mt-un i.mt-p3{background:#FFD45A}
 .mt-bas{position:absolute;left:0;right:0;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.mt-bas::-webkit-scrollbar{display:none}.mt-m .mt-sw{flex-wrap:nowrap}.mt-m .mt-sw button{flex:none;height:36px;padding:0 12px;font-size:13.5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .mt-ti2{position:relative;background:#fff;color:#13224A;border-radius:18px 18px 0 0;z-index:3;box-shadow:0 -6px 18px rgba(0,0,0,.25)}.mt-ti2::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#D5D0C6;margin:8px auto 0}
 .mt-lgm{margin:0;padding:0 16px 16px;font-size:11.5px;color:#5B6680;line-height:1.5;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}.mt-lgm .mt-lg i{border-color:#fff;box-shadow:0 0 0 1px rgba(19,34,74,.35)}.mt-lgm .mt-lg i.mt-v{border-color:#8A93A6}
@@ -370,7 +370,16 @@
     const foyer = viOk ? (() => { const L = proche.filter(o => o.d < 70).slice(0, 8), la = L.length ? L.reduce((a, o) => a + o.s.la, 0) / L.length : vi.la, lo = L.length ? L.reduce((a, o) => a + o.s.lo, 0) / L.length : vi.lo; return [la * .7 + vi.la * .3, lo * .7 + vi.lo * .3]; })() : null;
     const vcx = (zv[0] + zv[2]) / 2, vcy = (zv[1] + zv[3]) / 2;
     const vSur = (la, lo, s) => { const [fx, fy] = ctr(la, lo), px = l0 + fx * Sw, py = t0 + fy * Sh; return { s, x: vcx - px * s, y: vcy - py * s }; };
-    const v1 = sel && selS && vue === 2 ? vSur(selS.la, selS.lo, 3.2) : foyer && vue === 1 ? vSur(foyer[0], foyer[1], 2.2) : null;
+    // téléphone : au départ, les stations proches (et ta ville) tiennent toutes dans la zone libre, avec de la place à droite pour leurs noms ;
+    // auparavant le zoom fixe ×2,2 centré sur la ville laissait la moitié de l'écran sans station et coupait les noms au bord (audit du 16/12)
+    const vFit = mob && viOk ? (() => { const L = proche.filter((o, i) => i < 3 || o.d < 45).slice(0, 8); if (!L.length) return null;
+      const pts = [...L.map(o => ctr(o.s.la, o.s.lo)), ctr(vi.la, vi.lo)].map(([fx, fy]) => [l0 + fx * Sw, t0 + fy * Sh]);
+      const x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+      const nf = SER ? (soOn ? 92 : 76) : 0, hT = (boite && boite.R.length ? Math.max(...boite.R.map(q => q[3])) : 60) + 24, hB = Hm - TIROIR - RUB - 84 - nf, gL = 26, gR = Wv - 128;
+      if (hB - hT < 120 || gR - gL < 120) return null;
+      const sc = cl(Math.min((gR - gL) / Math.max(x1 - x0, 1), (hB - hT) / Math.max(y1 - y0, 1)), 1, 4.5);
+      return { s: sc, x: (gL + gR) / 2 - (x0 + x1) / 2 * sc, y: (hT + hB) / 2 - (y0 + y1) / 2 * sc }; })() : null;
+    const v1 = sel && selS && vue === 2 ? vSur(selS.la, selS.lo, 3.2) : foyer && vue === 1 ? (vFit || vSur(foyer[0], foyer[1], 2.2)) : null;
     // zone interdite : sur ordinateur, tout le rectangle occupé par le titre, la réponse et les couches, du bord gauche, avec une marge dessous (aucune étiquette ne vient s'y coller)
     const blocH = boite && boite.R.length ? [0, 0, Math.max(...boite.R.map(q => q[2])) + 14, Math.max(...boite.R.map(q => q[3])) + (VAR === 'b' ? 10 : 20)] : [0, 0, mob ? Wv : 600, mob ? 60 : 150];
     const NFH = SER && mob ? (soOn ? 92 : 76) : 0;   // hauteur du lecteur de jours (téléphone, posé au-dessus du ruban des couches)

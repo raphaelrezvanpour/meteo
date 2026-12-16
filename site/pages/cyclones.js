@@ -145,7 +145,7 @@
 .cy3-aw{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);padding:12px 18px;border-radius:12px;background:rgba(8,16,33,.86);color:#fff;font-size:14.5px;text-align:center;pointer-events:none}
 /* téléphone : titre et réponse compacts posés sur la carte, ruban des systèmes plus bas */
 .cy3-m .cy3-top{left:14px;right:14px;top:10px;gap:3px}.cy3-m .cy3-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.cy3-m.cy3-h1 .cy3-ti h1{font-size:22px;line-height:1.15}.cy3-m.cy3-h1 .cy3-ti p{margin:0;font-size:12.5px;white-space:nowrap}.cy3-m.cy3-h1 .cy3-gr{height:120px}
-.cy3-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cy3-un.cy3-unl{white-space:normal}.cy3-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#58C4A4}.cy3-un i.cy3-p1{background:#F6A54C}.cy3-un i.cy3-p2{background:#E5612A}
+.cy3-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.cy3-un.cy3-unl{white-space:normal}.cy3-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#58C4A4}.cy3-un i.cy3-p1{background:#F6A54C}.cy3-un i.cy3-p2{background:#E5612A}
 .cy3-m .cy3-sw button{height:36px;padding:0 12px;font-size:13.5px}.cy3-m .cy3-sw button i{width:9px;height:9px}.cy3-m .cy3-sw em{font-size:12px}
 `;
   // symbole du cyclone qui tourne (sur la carte du monde et la carte zoomée) : rotation CSS (composée par la carte graphique, 60 i/s, presque rien pour le processeur),

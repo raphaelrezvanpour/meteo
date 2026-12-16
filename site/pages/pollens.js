@@ -140,7 +140,7 @@
 .po3-d .po3-lay{position:static;display:flex;gap:6px;flex-wrap:wrap}
 /* téléphone : titre et réponse compacts posés sur la carte, ruban plus bas, légende sous la fiche */
 .po3-m .po3-top{left:14px;right:14px;top:10px;gap:3px}.po3-m .po3-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.po3-m .po3-ti h1{font-size:22px;line-height:1.15}.po3-m .po3-ti p{margin:0;font-size:12.5px;white-space:nowrap}.po3-m .po3-gr{height:120px}
-.po3-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.po3-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.po3-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.po3-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
 .po3-m .po3-sw button{height:36px;padding:0 12px;font-size:13.5px}.po3-m .po3-sw em{font-size:12px}
 .po3-lgm{margin:0;padding:0 16px 16px;font-size:11.5px;color:#5B6680;line-height:1.4}`;
   const css = () => { if (!document.getElementById('css-pollens')) { const s = document.createElement('style'); s.id = 'css-pollens'; s.textContent = CSS; document.head.appendChild(s); } };

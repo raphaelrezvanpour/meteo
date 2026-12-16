@@ -137,7 +137,7 @@
 .au3-lgm{margin:0;padding:0 16px 16px;font-size:11.5px;color:#5B6680;line-height:1.4}.au3-lgm .au-leg{gap:4px}
 .au3-bas{position:absolute;left:0;right:0;z-index:2;overflow-x:auto;scrollbar-width:none;padding:0 14px}.au3-bas::-webkit-scrollbar{display:none}.au3-bas .au3-sw button{box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .au3-m .au3-top{left:14px;right:14px;top:10px;gap:3px}.au3-m .au3-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.au3-m .au3-ti h1{font-size:22px;line-height:1.15;white-space:nowrap}.au3-m .au3-ti p{margin:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}@media (max-width:389px){.au3-m .au3-ti h1{font-size:20px}}.au3-m .au3-gr{height:120px}
-.au3-m .au3-un{font-size:13px;font-weight:400;color:#E6ECF5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.au3-m .au3-un i{width:8px;height:8px;margin-right:7px}.au3-m .au3-un.au3-unl{white-space:normal}
+.au3-m .au3-un{font-size:13px;font-weight:400;color:#E6ECF5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.au3-m .au3-un i{width:8px;height:8px;margin-right:7px}.au3-m .au3-un.au3-unl{white-space:normal}
 .au3-d .au3-top{left:max(24px,calc((100vw - 1240px)/2));top:20px;right:450px;gap:10px}
 .au3-mk{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
 /* fiche */
