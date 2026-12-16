@@ -319,6 +319,7 @@
   const REP = 'emb-au-reperes2', repLu = () => { try { return localStorage.getItem(REP) === '1'; } catch (e) { return false; } };
 
   return function Aurores() {
+    const pnF = E.usePnx('aurores', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [CI, setCI] = useState(null), [hemi, setHemi] = useState(null), [, tic] = useState(0), [rep, setRep0] = useState(repLu);
     const setRep = v => { setRep0(v); try { localStorage.setItem(REP, v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     useEffect(() => { css(); const t0 = document.title; document.title = 'Aurores et tempêtes solaires · Embellie'; document.body.classList.add('ocean');
@@ -388,7 +389,7 @@
     const hh0 = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36;
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh0 - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(560, innerHeight - hh0)));
-    const hautT = mob ? 62 : 168, basT = mob ? TIROIR + RUB + 18 : 54, droiteT = mob ? 0 : Math.max(16, (Wv - 1240) / 2) + 380 + 24;   // fiche : 380 px à max(16 px, (écran − 1240) / 2) du bord droit (son CSS), plus 24 px d'écart
+    const hautT = mob ? 62 : 168, basT = mob ? TIROIR + RUB + 18 : 54, droiteT = mob ? 0 : pnF ? 24 : Math.max(16, (Wv - 1240) / 2) + 380 + 24;   // fiche : 380 px à max(16 px, (écran − 1240) / 2) du bord droit (son CSS), plus 24 px d'écart
     const zW = Wv - droiteT, zH = Hm - hautT - basT, D = Math.max(200, Math.min(zW - (mob ? 0 : 40), zH)), ox = (zW - D) / 2, oy = hautT + (zH - D) / 2;
     // limite de visibilité de la nuit : latitude magnétique où l'aurore se voit à l'horizon au Kp le plus fort des 24 h à venir
     const mV = k24 && kpOk ? bord(k24.max) - VUE : null;
@@ -487,7 +488,7 @@
           ${sw && html`<div class="au3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div>`}</div>
         <div class="au3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}<div class="au3-lgm"><${Leg} ligne=${mV != null}/>${tOva && html`<p style="margin:6px 0 0">Ovale prévu par la NOAA pour ${tOva.txt}${tzTxt}. Déplacez et zoomez la carte avec les doigts.</p>`}</div></div></section>`
       : html`<section class="au3 au3-d" style="margin-top:-22px"><div class="au3-map" style=${`height:${Hm}px`}>${carte}<div class="au3-gr"></div>
-          <div class="au3-top">${titre}${ligne1}${sw}</div><aside class="au3-pn">${fiche}</aside>${band}</div></section>`;
+          <div class="au3-top">${titre}${ligne1}${sw}</div><aside class=${'au3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="aurores"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="aurores"/>`}${band}</div></section>`;
 
     // ---------- sections ----------
     const indispo = (q, src) => html`<p class="au-na">${q} : données indisponibles${src ? ` (${src} n’a pas répondu)` : ''}. Nouvel essai dans l’heure.</p>`;

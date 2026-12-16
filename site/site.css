@@ -2038,3 +2038,12 @@ body.cielm:has(.tp-bd) .top{top:56px}body.pn-on.cielm:has(.tp-bd) .top{top:calc(
 .vm-trio-m .vm-pol{font-size:11.5px!important}
 @media(max-width:400px){.vm-trio-m{gap:6px}.vm-trio-m .vm-k{padding:8px 8px 9px}.vm-trio-m .vm-k strong{font-size:13px}.vm-trio-m .vm-kt{font-size:12px}}
 .vm-trio-m .vm-air{padding:0 3px}
+
+/* panneau d'infos des cartes de suivi (ordinateur) : croix pour le fermer, bouton « Infos » pour le rouvrir (usePnx, app.js) */
+.pnx-x{position:sticky;top:10px;float:right;z-index:6;width:30px;height:30px;margin:10px 10px -40px 4px;padding:0;border-radius:50%;border:1px solid #DDE3EC;background:#fff;color:#13224A;display:grid;place-items:center;cursor:pointer;box-shadow:0 1px 4px rgba(19,34,74,.1)}
+.pnx-x:hover{background:#EEF2F8}.pnx-x:focus-visible,.pnx-o:focus-visible{outline:2px solid #2E6BE6;outline-offset:2px}
+aside.pnx-ferme{transform:translateX(calc(100% + 160px))!important;visibility:hidden;pointer-events:none}
+.pnx-o{position:absolute;z-index:6;top:18px;right:max(16px,calc((100vw - 1240px)/2));height:38px;padding:0 15px 0 12px;display:inline-flex;align-items:center;gap:7px;border-radius:999px;border:1px solid rgba(255,255,255,.32);background:rgba(10,20,40,.84);color:#fff;font:600 13.5px Geist,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.pnx-o:hover{background:rgba(10,20,40,.96)}
+@media(max-width:900px){.pnx-x,.pnx-o{display:none}}
+.fx4-d .fx4-pn .fx2-chg{margin-right:34px}   /* Feux : le bouton « Changer » laisse la place à la croix */

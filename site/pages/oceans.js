@@ -240,6 +240,7 @@
   const HJ = { t: 0, sub: () => () => {} };   // horloge figée : un seul jour (carte agrandie du jour)
   const MODE = 'emb-oc-mode', modeLu = () => { try { return localStorage.getItem(MODE) === 't' ? 't' : 'a'; } catch (e) { return 'a'; } };
   return function Oceans() {
+    const pnF = E.usePnx('oceans', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [zone, setZone0] = useState('monde'), [sel, setSel] = useState(null), [cadre, setCadre] = useState({ k: 'depart', n: 0 });
     const [mode, setMode0] = useState(modeLu), [rep, setRep0] = useState(repLu), [C, setC] = useState(null), [cEtat, setCEtat] = useState('att'), [comp, setComp] = useState(null);
     const [anOn, setAnOn] = useState(false), [glPret, setGlPret] = useState(null), [jPret, setJPret] = useState({}), veut = useRef(false), [toutV, setToutV] = useState(false), [q, setQ] = useState(''), [reg, setReg] = useState(null);
@@ -275,7 +276,7 @@
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36;
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(540, innerHeight - hh)));
     const hautT = mob ? 58 : (boite ? boite.b + 10 : 200);
-    const mg = mob ? [hautT, 0, TIROIR + RUB + 14, 0] : [hautT, Wv - (Wv - Math.max(16, (Wv - 1240) / 2) - 380) + 12, 118, 0];   // [haut, droite (jusqu'au bord gauche de la fiche), bas (au-dessus des outils de zoom et du bandeau), gauche] : place prise par ce qui est posé sur la carte
+    const mg = mob ? [hautT, 0, TIROIR + RUB + 14, 0] : [hautT, pnF ? 24 : Wv - (Wv - Math.max(16, (Wv - 1240) / 2) - 380) + 12, 118, 0];   // [haut, droite (jusqu'au bord gauche de la fiche), bas (au-dessus des outils de zoom et du bandeau), gauche] : place prise par ce qui est posé sur la carte
     const visG = mg[3], visD = Wv - mg[1], visH = mg[0], visB = Hm - mg[2];
     // ordinateur : au départ, le monde entier (une fois) tient dans la zone libre — sous le titre (mesuré), à gauche de la fiche, au-dessus du bandeau —, centré en hauteur ;
     // téléphone : la carte va du haut au bas du cadre, on la fait glisser (le monde fait le tour)
@@ -301,7 +302,7 @@
     // obstacles : rien ne se pose sous le titre, la fiche, le ruban, les outils ou le bandeau
     // ordinateur : le titre (ses vrais rectangles), la fiche à droite, les outils et le bandeau du bas ; téléphone : le titre en haut, les outils, le ruban et le tiroir en bas
     const outilsR = mob ? [Wv - 230, Hm - TIROIR - RUB - 66, Wv, Hm - TIROIR - RUB - 16] : [Math.max(24, (Wv - 1240) / 2) - 6, Hm - 112, Math.max(24, (Wv - 1240) / 2) + 330, Hm - 58];
-    const ficheR = [Wv - Math.max(16, (Wv - 1240) / 2) - 388, 10, Wv, Hm - 50];
+    const ficheR = pnF ? [Wv, 0, Wv, 0] : [Wv - Math.max(16, (Wv - 1240) / 2) - 388, 10, Wv, Hm - 50];
     const lib = mob ? [hautT + 4, Wv - 4, visB - 4, 4, [outilsR]] : [6, Wv - 4, Hm - 50, 4, [...((boite && boite.R) || [[24, 0, 640, 200]]).map(q => [q[0] - 6, q[1] - 6, q[2] + 6, q[3] + 6]), ficheR, outilsR]];
     const libre = (x, y) => x > lib[3] + 6 && x < lib[1] - 6 && y > lib[0] + 6 && y < lib[2] - 6 && !lib[4].some(q => x > q[0] - 9 && x < q[2] + 9 && y > q[1] - 9 && y < q[3] + 9);
 
@@ -402,7 +403,7 @@
       : html`<section class="oc3 oc3-d" style="margin-top:-22px">
         <div class="oc3-map" style=${`height:${Hm}px`}>${carte}<div class="oc3-gr"></div>
           <div class="oc3-top" ref=${topR}>${titre}${verdict}${J && M && seg}</div>
-          <aside class="oc3-pn">${fiche}</aside>
+          <aside class=${'oc3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="oceans"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="oceans"/>`}
           ${J && M && html`<div class="oc3-sb"><div class="oc3-lg">${mode === 't' ? legT : legA}${legV}</div>${lecture}</div>`}</div></section>`;
     if (!J || !M) return html`<main class="stp"><div class="st-in">${hautP}<${StComp} q=${comprendre(J)}/></div>${J && J.sources && html`<footer class="oc-src">${J.sources}</footer>`}</main>`;
 

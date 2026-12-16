@@ -178,6 +178,7 @@
   const seoPort = (P, D, now) => { const src = D || P, auj = dateTz(now, P.tz), du = L => (L || []).filter(x => x && x.h && x.h.slice(0, 10) === auj), pm = du(src.pm), bm = du(src.bm), et = L => L.map(x => hh(x.h)).join(' et ') || null;
     const co = P.coef ? pm.map(x => x.coef).filter(ok) : []; return { nom: court(P.nom), nom_long: P.nom, pays: P.pays, jour: jour(auj), pm: et(pm), bm: et(bm), coef: co.length ? co.join(' puis ') : null, coef_ok: !!P.coef }; };
   return function Marees({ port }) {
+    const pnF = E.usePnx('marees', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [cotes, setCotes] = useState({}), [vue, setVue] = useState(null), [sel, setSel] = useState(port || null), [kj, setKj] = useState(0), [det, setDet] = useState({}), [zt, setZt] = useState(null);
     const litCotes = id => { if (cotes[id] !== undefined) return; setCotes(o => ({ ...o, [id]: null })); fetch('img/marees/cotes-' + id + '.json').then(r => r.ok ? r.json() : false).catch(() => false).then(x => setCotes(o => ({ ...o, [id]: x }))); };
     const [hT, setHT] = useState(null);   // [bas, droite] du titre posé sur la carte (ordinateur)
@@ -211,7 +212,7 @@
     const hhd = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36;
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hhd - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(540, innerHeight - hhd)));
-    const hautT = mob ? 66 : hT ? hT[0] + 10 : 250, PNd = Math.max(16, (Wv - 1240) / 2), PN = PNd + 380 + 24;   // hautT : hauteur du titre posé sur la carte (mesurée sur ordinateur, les boutons des régions peuvent tenir sur deux lignes) ; PN : de la fiche (380 px, à max(16 px, (écran − 1240) / 2) du bord droit) au bord droit, avec 24 px d'écart
+    const hautT = mob ? 66 : hT ? hT[0] + 10 : 250, PNd = Math.max(16, (Wv - 1240) / 2), PN = pnF ? 24 : PNd + 380 + 24;   // hautT : hauteur du titre posé sur la carte (mesurée sur ordinateur, les boutons des régions peuvent tenir sur deux lignes) ; PN : de la fiche (380 px, à max(16 px, (écran − 1240) / 2) du bord droit) au bord droit, avec 24 px d'écart
     const mg = mob ? [hautT + 8, 12, TIROIR + RUB + 24, 12] : [hautT, PN, 56, 30];   // [haut, droite, bas, gauche] : zone libre pour les points
     // ce qui est posé sur la carte (titre, boutons, fiche, bandeau) : ni point ni étiquette dessous
     const OBS = mob ? [[0, 0, Wv, hautT], [0, Hm - TIROIR - RUB - 14, Wv, Hm], [Wv - 250, Hm - TIROIR - RUB - 64, Wv, Hm]]
@@ -352,7 +353,7 @@
       : html`<section class="ma3 ma3-d" style="margin-top:-22px">
         <div class="ma3-map" style=${`height:${Hm}px`}>${carte}<div class="ma3-gr"></div>
           <div class="ma3-top" ref=${mesT}>${titreT}${verdict}${sw}</div>
-          <aside class="ma3-pn">${Fiche()}</aside>${band}</div></section>`;
+          <aside class=${'ma3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="marees"/>`}${Fiche()}</aside>${pnF && html`<${E.PnxO} id="marees"/>`}${band}</div></section>`;
     if (err || !J) return html`<main class="stp"><div class="st-in">${haut}${err && html`<${StComp} q=${[['D’où viennent les données ?', 'Les horaires sont calculés chaque jour par Embellie à partir des constantes harmoniques TICON-3 (mesures des marégraphes). Quand le calcul ne peut pas être chargé, la page le dit plutôt que de montrer de vieux horaires.']]}/>`}</div></main>`;
 
     // ---------- dessous : chiffres du jour, calendrier des coefficients, les 8 jours du port, grandes marées, tous les ports, Comprendre

@@ -385,6 +385,7 @@
     return null; };
 
   return function Crues() {
+    const pnF = E.usePnx('crues', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [ck, setCk] = useState('vigilance'), [rid, setRid] = useState('seine-paris'), [deb, setDeb] = useState(false), [deb2, setDeb2] = useState(false);
     const [V] = useState(() => { try { const v = E.ville ? E.ville() : null; return v && v.la != null ? { ...v, n: v.nom || v.n } : null; } catch { return null; } }), [vue, setVue] = useState(null), [Z, setZ] = useState(null), [sel, setSel] = useState(null);
     const [rep, setRep0] = useState(repLu), setRep = v => { setRep0(v); try { localStorage.setItem(REP, v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
@@ -431,7 +432,7 @@
     // ---------- le haut de page : carte plein cadre qu'on déplace et qu'on zoome, titre posé dessus, fiche à droite (tiroir sur mobile) ----------
     const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0;   // barre des rubriques collée en bas de l'écran (téléphone)
-    const TIROIR = mob ? 22 : 0, RUB = 36, pan = 440, gx = Math.max(24, (Wv - 1240) / 2);
+    const TIROIR = mob ? 22 : 0, RUB = 36, pan = pnF ? 24 : 440, gx = Math.max(24, (Wv - 1240) / 2);
     const CK = [['vigilance', 'Vigilance crues', VG], ['nappes', 'Nappes', N], ['restrictions', 'Restrictions d’eau', RS]].filter(x => x[2].carte), cur = CK.find(x => x[0] === ck) || CK[0] || [], C = cur[2] || {}, k = cur[0];
     const lay = !zone && CK.length > 1;
     // téléphone : la carte prend tout l'écran sous l'en-tête, moins le haut de la fiche ; ordinateur : tout l'écran sous l'en-tête
@@ -534,7 +535,7 @@
       : html`<section class="cr3 cr3-d" style="margin-top:-22px">
         <div class="cr3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}<div class="cr3-gr"></div>
           <div class="cr3-top">${titre}${verdict}${layD}</div>
-          <aside class="cr3-pn">${fiche}</aside>${band}</div></section>`;
+          <aside class=${'cr3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="crues"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="crues"/>`}${band}</div></section>`;
 
     // ---------- dessous : sections claires ----------
     const pn = RS.par_niveau || {}, avecQ = R.filter(r => r.mot), secs = avecQ.filter(r => sec(r.mot));
