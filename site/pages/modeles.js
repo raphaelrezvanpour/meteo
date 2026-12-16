@@ -640,7 +640,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     function panneau() {
       $('mods').innerHTML = MODS.map(([id, m]) => id === MID || DISPO[id] ? `<button type="button" data-m="${id}" aria-pressed="${id === MID}"${DISPO[id] ? ` title="${m} · ${MODX[id].source} · ${(DISPO[id].resolution || MODX[id].resolution)}"` : ''}>${m}</button>` : `<button type="button" class="mo-bt" disabled aria-label="${m} : bientôt disponible">${m}<small>${DISPO[id] === undefined ? '…' : 'bientôt'}</small></button>`).join('');
       // vignettes : fixes (img/mo-th-*.webp) : mini-cartes de France dessinées dans le style de chaque carte (palette, paliers, isobares, flèches, hachures) par outils/vignettes_modeles.py
-      $('pars').innerHTML = Object.entries(PARS).map(([kk, P]) => P.absent ? `<button type="button" class="mo-abs" disabled title="${P.t} : pas calculée pour ${MNOM}" aria-label="${P.t} : pas calculée pour ${MNOM}"><i style="${TH.includes(kk) ? `background:url(img/mo-th-${kk}.webp) center/cover` : ''}"></i><strong>${P.t}<small>pas pour ${MNOM}</small></strong></button>` : `<button type="button" data-p="${kk}" aria-pressed="${kk === S.p}"><i style="${TH.includes(kk) ? `background:url(img/mo-th-${kk}.webp) center/cover` : P.champ ? `background:${grad(kk)}` : `background-image:url(${img(kk, Math.round(S.t))})`}"></i><strong>${P.t}</strong></button>`).join('') + `<p class="mo-ds">${(cielOn() && CIEL[S.p] || PARS[S.p]).s}</p>`;
+      $('pars').innerHTML = Object.entries(PARS).map(([kk, P]) => P.absent ? `<button type="button" class="mo-abs" disabled title="${P.t} : pas calculée pour ${MNOM}" aria-label="${P.t} : pas calculée pour ${MNOM}"><i style="${TH.includes(kk) ? `background:url(img/mo-th-${kk}.webp) center/cover` : ''}"></i><strong>${P.t}<small>pas pour ${MNOM}</small></strong></button>` : `<button type="button" data-p="${kk}" aria-pressed="${kk === S.p && !root.__ensOn}"><i style="${TH.includes(kk) ? `background:url(img/mo-th-${kk}.webp) center/cover` : P.champ ? `background:${grad(kk)}` : `background-image:url(${img(kk, Math.round(S.t))})`}"></i><strong>${P.t}</strong></button>`).join('') + `<p class="mo-ds">${(cielOn() && CIEL[S.p] || PARS[S.p]).s}</p>`;
       if (mob()) { const par = $('pars'), b = par.querySelector('[aria-pressed=true]'); if (b) { const pr = par.getBoundingClientRect(), br = b.getBoundingClientRect(), x = par.scrollLeft + br.left - pr.left - (pr.width - br.width) / 2;   // mobile : le ruban montre la carte choisie
         par.scrollTo({ left: Math.max(0, x), behavior: par.dataset.vu ? 'smooth' : 'auto' }); par.dataset.vu = 1; } }
       $('fil').checked = filOn(); $('fil').disabled = !!PARS[S.p].filets; $('flw').hidden = !(PARS[S.p].fleches && filOn()); $('fle').checked = fleOn(); $('lgb').setAttribute('aria-expanded', S.leg); $('lgb').textContent = S.leg ? 'Fermer' : 'Légende'; $('lg').hidden = !S.leg;
@@ -705,14 +705,14 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       if (S.t == null || S.t < TMIN() || S.t > TMAX()) S.t = TMIN();   // on commence maintenant : les heures passées ne sont pas proposées
       S.t0 = TMIN();   // départ du cumul : l'instant de départ de la lecture (heures depuis le run)
       try { GL = initGL(); } catch (e) { console.warn('WebGL', e); GL = null; } if (!GL) $('toile').getContext('2d');   // sans WebGL : fondu enchaîné simple
-      grilleXY(); panneau(); precharge(S.t); rebuild(); root.__va = t => { lecture(false); S.t = t; precharge(t); peins(); };
+      grilleXY(); panneau(); precharge(S.t); rebuild(); root.__stopLecture = () => { if (S.play) lecture(false); }; root.__va = t => { lecture(false); S.t = t; precharge(t); peins(); };
       root.__cumul = (lon, lat) => { const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), [a, hb2, uu2] = AB(S.t), v = base(a), H = PCU.get(hb2); if (!v) return null;   // essais : cumul (mm) au point, tel que dessiné
         const j = Math.round((lon - lo0) * sc / IX.W * NXC - .5), i = Math.round((my(la1) - my(lat)) * sc / IX.H * NYC - .5), q = i * NXC + j, w = uu2 * Math.min(1, Math.max(0, (S.t - Math.max(a, S.t0)) / Math.max(1e-6, S.t - a))); return [0, 1, 2].reduce((x, k) => x + v[3 * q + k] + w * (H ? DEC[H[3 * q + k]] : 0), 0); };   // pour les essais automatiques
       $('rng').oninput = e => { if (S.play) lecture(false); va(+e.target.value); };
-      $('pars').onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; S.p = b.dataset.p; S.pv = null; garde('carte', S.p); panneau(); precharge(S.t); rebuild(); };
+      $('pars').onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; if (root.__ensFerme) root.__ensFerme(); S.p = b.dataset.p; S.pv = null; garde('carte', S.p); panneau(); precharge(S.t); rebuild(); };
       for (const [id] of MODS) if (DISPO[id] === undefined) fetch((window.DATA_BASE || '') + `d/modeles/${id}/index.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)
         .then(j => { DISPO[id] = j && j.echeances && j.echeances.length && j.cartes ? j : null; if (!fini) panneau(); });
-      $('mods').onclick = e => { const b = e.target.closest('button[data-m]'); if (!b || b.dataset.m === MID || !DISPO[b.dataset.m]) return;
+      $('mods').onclick = e => { const b = e.target.closest('button[data-m]'); if (b && root.__ensOn && DISPO[b.dataset.m] && root.__ensFerme) { root.__ensFerme(); panneau(); } if (!b || b.dataset.m === MID || !DISPO[b.dataset.m]) return;
         S.tv = Date.parse(IX.run) + S.t * 36e5; S.pv = S.pv || S.p; S.mod = b.dataset.m; garde('modele', S.mod); lecture(false); if (root.__remonte) root.__remonte(); };
       $('vil').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.vil = +b.dataset.vil; garde('villes', S.vil); panneau(); rebuild(); };
       $('chf').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.chf = !!+b.dataset.chf; garde('chiffres', S.chf); panneau(); precharge(S.t); peins(); };
@@ -733,21 +733,26 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
 
   return function Modeles() {
     const ref = useRef(null);
-    useEffect(() => { const root = ref.current; let stop = monte(root);
+    useEffect(() => { const root = ref.current; let stop = monte(root), ens = null, vu = true;
+      // groupe « Probabilités » et panache de la ville (ensemble GEFS) : pages/modeles-ens.js, calque posé sur la carte, indépendant du modèle choisi
+      if (window.EMB_JS) window.EMB_JS('pages/modeles-ens.js').then(ok => { if (!ok || !window.EMB_ENS || !vu) return;
+        ens = window.EMB_ENS({ root, ville: E.ville || (() => null), actif: () => { root.__ensOn = true; root.querySelectorAll('[data-r="pars"] button[data-p]').forEach(b => b.setAttribute('aria-pressed', 'false')); if (root.__stopLecture) root.__stopLecture(); } });
+        root.__ensFerme = () => { root.__ensOn = false; ens.ferme(); }; });
       // changement de modèle : nouveau montage (caches propres), sur une toile neuve (un nouveau contexte WebGL plutôt que les textures de l'ancien modèle)
       root.__remonte = () => { stop(); const t = root.querySelector('[data-r="toile"]'), n = t.cloneNode(false); t.replaceWith(n); const w = root.querySelector('[data-r="wait"]'); w.hidden = false; w.textContent = 'Chargement des cartes…'; stop = monte(root); };
-      return () => { delete root.__remonte; stop(); }; }, []);
+      return () => { vu = false; delete root.__remonte; delete root.__ensFerme; if (ens) ens.fin(); stop(); }; }, []);
     return html`<main class="mo" ref=${ref}>
       <div class="mo-pan">
         <h1 class="mo-h1">Cartes des modèles</h1>
         <div class="mo-mod"><span class="mo-lab">Modèle</span><div class="mo-seg" data-r="mods"></div></div>
         <div class="mo-parw"><span class="mo-lab">Carte</span><div class="mo-par" data-r="pars"></div></div>
+        <div class="mo-parw mo-ensw" data-r="ensw" hidden><span class="mo-lab">Probabilités · 31 versions</span><div class="mo-par" data-r="ens"></div></div>
         <div class="mo-opt"><div class="mo-vil"><span class="mo-lab">Villes</span><div class="mo-seg mo-segs" data-r="vil" role="group" aria-label="Villes affichées"></div></div>
           <div class="mo-vil" data-r="chw"><span class="mo-lab">Valeurs</span><div class="mo-seg mo-segs" data-r="chf" role="group" aria-label="Chiffres sur la carte"></div></div>
           <label class="mo-fil"><input type="checkbox" data-r="fil"/> Vent animé</label><label class="mo-fil" data-r="flw" hidden><input type="checkbox" data-r="fle"/> Flèches du vent</label></div>
-        <p class="mo-src" data-r="src"></p>
+        <p class="mo-src" data-r="src"></p><p class="mo-src mo-ens-src" data-r="ens-src"></p>
       </div>
-      <div class="mo-map" data-r="map"><canvas data-r="toile" aria-hidden="true"></canvas><svg data-r="svg" aria-hidden="true"></svg><canvas data-r="traits" aria-hidden="true"></canvas><canvas data-r="filets" aria-hidden="true"></canvas><svg data-r="haut" role="img" aria-label="Carte du modèle"></svg>
+      <div class="mo-map" data-r="map"><canvas data-r="toile" aria-hidden="true"></canvas><svg data-r="svg" aria-hidden="true"></svg><canvas data-r="traits" aria-hidden="true"></canvas><canvas data-r="filets" aria-hidden="true"></canvas><svg data-r="haut" role="img" aria-label="Carte du modèle"></svg><div class="mo-ens" data-r="ensl" hidden></div>
         <div class="pn clk"><strong data-r="cv"></strong><span data-r="cr"></span></div>
         <div class="tools"><button type="button" data-r="zm" aria-label="Dézoomer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button type="button" data-r="zp" aria-label="Zoomer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button></div>
         <button type="button" class="pn mo-lgb" data-r="lgb" aria-expanded="false">Légende</button>
