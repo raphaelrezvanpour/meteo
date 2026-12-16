@@ -184,6 +184,10 @@
       var tc = lum === 'aube' ? '40,22,52' : '10,22,46';
       s += '<defs><linearGradient id="' + gid + 'w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgb(' + tc + ')" stop-opacity="' + f3(a * .75) + '"/><stop offset="1" stop-color="rgb(' + tc + ')" stop-opacity="' + f3(Math.min(.92, a * 1.15)) + '"/></linearGradient></defs><rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'w)"/>';
     }
+    // lisibilité de la phrase (16/12, demande de Raph) : par temps gris et clair (neige, brouillard, couvert, pluie), un voile local, seulement derrière la phrase et la ligne du vent,
+    // fondu en haut et en bas (pas de voile sur tout le ciel) ; objectif : jaune ≥ 3:1 et blanc ≥ 4,5:1 sur le fond nu. Rien la nuit (déjà sombre) ni par beau temps (cielBeau).
+    var vt = lum === 'nuit' ? 0 : (VTX[kind] || 0);
+    if (vt > 0) s += '<defs>' + stops(gid + 'vt', [[0, '#0A1630', 0], [.4, '#0A1630', 0], [.52, '#0A1630', f2(vt)], [.8, '#0A1630', f2(vt)], [.92, '#0A1630', 0]]) + '</defs><rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'vt)"/>';
     return s + '</svg>';
   }
 
@@ -194,6 +198,8 @@
   // Essai : ?cielh=0..1 force la course du soleil (0 lever, 1 coucher) ; ?ciel=soleil-jour|passages-aube|… (DBG d'app.js) force le temps et le moment.
   var QSV = (function () { try { return new URLSearchParams(location.search); } catch (e) { return { get: function () { return null; } }; } })();
   var BEAU = { soleil: 1, passages: 1, eclaircies: 1 };
+  // voile local derrière la phrase, par temps clair et gris (voir plus haut) : intensité par temps
+  var VTX = { neige: .3, brouillard: .22, couvert: .18, pluie: .2, mele: .16, averses: .06, averses_neige: .06 };
   function beauOn(kind) { return !!BEAU[kind]; }
   function stops(id, arr) { return '<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' + arr.map(function (s) { return '<stop offset="' + s[0] + '" stop-color="' + s[1] + '"' + (s[2] != null ? ' stop-opacity="' + s[2] + '"' : '') + '/>'; }).join('') + '</linearGradient>'; }
   function halo(id, col, op) { return '<radialGradient id="' + id + '"><stop offset="0" stop-color="' + col + '" stop-opacity="' + op + '"/><stop offset=".18" stop-color="' + col + '" stop-opacity="' + f2(op * .55) + '"/><stop offset=".45" stop-color="' + col + '" stop-opacity="' + f2(op * .18) + '"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></radialGradient>'; }

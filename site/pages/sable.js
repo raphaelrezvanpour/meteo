@@ -268,6 +268,7 @@
   }
 
   return function Sable() {
+    const pnF = E.usePnx('sable', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [B, setB] = useState(null), [px, setPx] = useState(null), [P, setP] = useState(null), [gErr, setGErr] = useState(false);
     const [lib, setLib] = useState(null), [pan, setPan] = useState(null), refMap = useRef(null), geR = useRef(null), imsR = useRef([]), kRef = useRef(0), vRef = useRef(null), drRef = useRef(null);
     useEffect(() => { const L = libreDe(refMap.current); if (L && L[3] - L[1] > 80 && (!lib || L.some((x, i) => Math.abs(x - lib[i]) > 6))) setLib(L); });
@@ -408,7 +409,7 @@
         <div class="sb3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
         <div class="sb3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${legM}</div></section>`
       : html`<section class="sb3 sb3-d" style="margin-top:-22px"><div class="sb3-map" ref=${refMap} style=${`height:${Hm}px`}>${carte}<div class="sb3-gr"></div>
-        <div class="sb3-top" ref=${refTop}>${titre}${verdict}</div><aside class="sb3-pn">${fiche}</aside>${band}</div></section>`;
+        <div class="sb3-top" ref=${refTop}>${titre}${verdict}</div><aside class=${'sb3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="sable"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="sable"/>`}${band}</div></section>`;
 
     // ---------- dessous : bilan, prochains jours, l'année, villes, comprendre ----------
     const an = +(J.date || '2026').slice(0, 4), regsB = REGS.filter(r => r.an);
