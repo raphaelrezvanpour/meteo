@@ -323,15 +323,19 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const cour = () => cielOn() ? ['ciel', 'pcum'] : nebOn() ? ['ciel'] : PARS[S.p].champ && GL && GL.champ ? (PARS[S.p].champ.fin ? ['fin_' + S.p] : []) : [S.p];
     // fonds fixes dont la carte affichée se sert (relief ombré, vue du ciel, altitudes) : demandés seulement pour elle
     const fonds = () => { const P = PARS[S.p] || {}; if (cielOn()) GL.ciel.chJ(); if (GL && GL.champ && P.champ && P.champ.hach) GL.champ.chAL(); if ((P.champ && P.champ.omb && GL && GL.champ) || (!P.champ && !cuOn() && !cielOn() && !nebOn())) chargeOmb(); };
+    const chF = () => { if (cielOn()) { chargeF('precip'); chargeF('nuages'); } else chargeF(S.p); };   // mouvement entre deux heures (une fois par carte)
     let attPre = false;   // au lancement : rien d'autre tant que la première image n'est pas là (elle arrive plus vite, sans partager le débit)
     function precharge(t) { const a = PRE(t), P = PARS[S.p], EI = IX.echeances.indexOf(a); if (GL) fonds();
       const prem = !cuOn() && !cour().every(p => (p !== S.p && a < 1) || (IMG.get(p + '|' + a) || {}).ok);   // l'échéance affichée n'est pas encore là
       if ((cuOn() || nebOn()) && !FBI) { FBI = imgX(); FBI.src = `${BASE}fond_base.webp${VQ}`; FBI.decode().then(() => { FBok = true; peins(); }).catch(() => { FBI = null; }); }
-      if (prem) { attPre = true; for (const h of [a, SUIV(a)]) for (const q of cour()) if (!(q !== S.p && h < 1)) image(q, h); chargeL(a); for (const c of champs()) chargeI(c, a); return; }
-      attPre = false; if (cielOn()) { chargeF('precip'); chargeF('nuages'); } else chargeF(S.p);
+      if (prem) { attPre = true; for (const h of [a, SUIV(a)]) { chargeL(h); if (fleOn()) chargeV(h); for (const c of champs()) chargeI(c, h); for (const q of cour()) if (!(q !== S.p && h < 1)) image(q, h); } return; }
+      attPre = false; if (root.__ensOn) return;   // Probabilités ouvertes : la carte du modèle est cachée dessous, elle ne prend pas le débit de la lecture des probabilités
       if (cuOn()) { cumW(); return; }   // cumul : le fil de calcul charge lui-même tout le run, dans l'ordre des échéances
-      // images décodées 4 échéances devant (décodage hors du fil de la page), puis 9 de plus téléchargées d'avance dans le cache du navigateur (priorité basse)
-      for (const d of [0, 1, 2, -1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) { const h = IX.echeances[EI + d]; if (h == null) continue; for (const q of cour()) if (!(q !== S.p && h < 1)) { if (d <= 4) image(q, h); else if (!IMG.has(q + '|' + h) && !CHAUD.has(q + h)) { CHAUD.add(q + h); fetch(img(q, h), { priority: 'low' }).then(r => r.blob()).catch(() => CHAUD.delete(q + h)); } } chargeL(h); if (fleOn()) chargeV(h); if (chOn() && d < 4 && h >= 1) valR(h); for (const c of champs()) chargeI(c, h); }
+      // ordre des demandes : petits fichiers de la lecture (lignes, grilles) d'abord, puis les images décodées 4 échéances devant (décodage hors du fil de la page),
+      // puis le mouvement, puis 9 échéances de plus téléchargées d'avance dans le cache du navigateur (priorité basse)
+      const D = [0, 1, 2, -1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], HD = d => IX.echeances[EI + d];
+      for (const d of D) { const h = HD(d); if (h == null) continue; chargeL(h); if (fleOn()) chargeV(h); if (chOn() && d < 4 && h >= 1) valR(h); for (const c of champs()) chargeI(c, h); }
+      for (const d of D) { const h = HD(d); if (h == null) continue; for (const q of cour()) if (!(q !== S.p && h < 1)) { if (d <= 4) image(q, h); else if (!IMG.has(q + '|' + h) && !CHAUD.has(q + h)) { CHAUD.add(q + h); fetch(img(q, h), { priority: 'low' }).then(r => r.blob()).catch(() => CHAUD.delete(q + h)); } } if (d === 4) chF(); } chF();
       if (DEJA.has(S.p)) return; DEJA.add(S.p);   // puis tout le reste du run, dans le cache du navigateur : deux fichiers à la fois au plus, en priorité basse, pour ne jamais
       // prendre le débit des images dont la lecture a besoin tout de suite (avant : 4 à 8 demandes toutes les 250 ms, qui saturaient une connexion 4G au démarrage)
       const p = S.p, hs = IX.echeances.filter(h => h >= Math.floor(TMIN())); let i = 0, enV = 0;
