@@ -8,10 +8,13 @@ name: Cartes des modèles
 # sur la branche « modeles » (sans historique) : les dossiers recalculés remplacent les anciens, les autres sont gardés.
 # Ensemble GEFS (job gefs) : cartes de probabilité et panaches dans gefs/ (outils/cartes_ensembles.py), seulement quand un run neuf est complet.
 # outils/essai_site.sh copie ce rendu dans le site (d/modeles/<mod>/).
+# GitHub ne lance presque jamais les tâches programmées de ce dépôt (1 passage sur 12 le 16/12) : la boucle Radar (toutes les 5 min) regarde
+# si un modèle a un run plus récent complet que celui publié et relance alors ce workflow avec mods=<ces modèles> (les autres jobs sont sautés).
 on:
   workflow_dispatch:
     inputs:
       forcer: { description: 'tout recalculer, même un run déjà publié (après un changement des cartes)', type: boolean, default: false }
+      mods: { description: 'seulement ces modèles, séparés par des virgules (ex. gfs,icon) ; vide = tous', type: string, default: '' }
   schedule:
     - cron: '41 */2 * * *'
 permissions:
@@ -21,6 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   arome:
+    if: ${{ !inputs.mods || contains(format(',{0},', inputs.mods), ',arome,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -53,8 +57,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - name: Extracteur présent ?
-        run: if [ -f "outils/cartes_modeles_src_${{ matrix.mod }}.py" ]; then echo "OK=1" >> $GITHUB_ENV; else echo "pas encore d'extracteur pour ${{ matrix.mod }}"; fi
+      - name: Extracteur présent (et modèle demandé) ?
+        run: |
+          if [ -n "$MODS" ] && [[ ",$MODS," != *",${{ matrix.mod }},"* ]]; then echo "${{ matrix.mod }} pas demandé cette fois ($MODS)"; exit 0; fi
+          if [ -f "outils/cartes_modeles_src_${{ matrix.mod }}.py" ]; then echo "OK=1" >> $GITHUB_ENV; else echo "pas encore d'extracteur pour ${{ matrix.mod }}"; fi
+        env:
+          MODS: ${{ inputs.mods }}
       - if: env.OK == '1'
         run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
       - name: Run déjà publié
@@ -76,6 +84,7 @@ jobs:
         with: { name: 'pub-${{ matrix.mod }}', path: pub, if-no-files-found: ignore, retention-days: 1 }
   gefs:
     # ensemble GEFS (NOAA, 31 membres, domaine public) : cartes de probabilité J+1 à J+10 et panaches jusqu'à J+16 (outils/cartes_ensembles.py, ≈ 1,2 Go lus par morceaux)
+    if: ${{ !inputs.mods || contains(format(',{0},', inputs.mods), ',gefs,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

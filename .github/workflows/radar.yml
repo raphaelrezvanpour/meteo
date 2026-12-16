@@ -188,6 +188,74 @@ jobs:
                 if d > now: continue
                 h = min(51, math.ceil((now - d).total_seconds() / 3600) + 30); run = d.strftime('%Y-%m-%dT%H:00:00Z')
                 if all(ok(f'{run}/arome/001/{q}/arome__001__{q}__{h:02d}H__{run}.grib2') for q in ('SP1', 'SP2', 'SP3')): print(run); break
+      # Cartes des modèles : même problème (le cron toutes les 2 h de cartes-modeles.yml part ~1 fois par jour). Dès qu'un modèle a un run
+      # plus récent complet que celui publié sur la branche modeles, on relance le calcul pour ce(s) modèle(s) seulement (≈ 3 s par passage ici).
+      # Pas de relance si un calcul est en cours ou a été lancé il y a moins de 25 min (un extracteur en panne n'est pas relancé toutes les 5 min).
+      - name: "Nouveau run complet d'un modèle des cartes : relancer cartes-modeles"
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          MODS=$(python3 -c "$NEUF_CARTES" | tee /dev/stderr | tail -1)
+          if [ -z "$MODS" ]; then echo "cartes des modèles : rien de neuf"; exit 0; fi
+          D=$(gh run list --workflow cartes-modeles.yml --limit 1 --json status,createdAt --jq '.[0] | "\(.status) \(.createdAt)"' --repo ${{ github.repository }} || true)
+          S=${D%% *}; C=${D#* }; AGE=$(( $(date +%s) - $(date -d "${C:-1970-01-01T00:00:00Z}" +%s) ))
+          if [ -n "$D" ] && [ "$S" != completed ]; then echo "cartes-modeles déjà en cours ($S) : $MODS attendra"; exit 0; fi
+          if [ -n "$D" ] && [ $AGE -lt 1500 ]; then echo "cartes-modeles lancé il y a $(( AGE / 60 )) min : $MODS attendra"; exit 0; fi
+          gh workflow run cartes-modeles.yml --ref main -f mods="$MODS" --repo ${{ github.repository }} && echo "cartes-modeles relancé pour $MODS"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEUF_CARTES: |
+            # Cartes des modèles : quels modèles ont un run plus récent COMPLET que celui publié sur la branche modeles ?
+            # Mêmes critères que les extracteurs (outils/cartes_modeles_extrait.py, cartes_modeles_src_<mod>.py, cartes_ensembles.py) ;
+            # on ne regarde que les runs assez vieux pour pouvoir être finis (LAG), deux au plus par modèle. Sortie : « gfs,icon » (ou rien).
+            import os, json, datetime as dt, requests
+            from concurrent.futures import ThreadPoolExecutor
+            MF = ['https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt', 'https://files.data.gouv.fr/meteofrance-pnt/pnt']
+            def grib(p):   # Météo-France : 4 premiers octets « GRIB » sur l'un des deux miroirs
+                for b in MF:
+                    try:
+                        r = requests.get(f'{b}/{p}', timeout=15, headers={'Range': 'bytes=0-3'})
+                        if r.status_code == 206 and r.content == b'GRIB': return True
+                    except requests.RequestException: pass
+                return False
+            def la(u):
+                try: return requests.head(u, timeout=15).status_code == 200
+                except requests.RequestException: return False
+            I = lambda r: r.strftime('%Y-%m-%dT%H:00:00Z')
+            DW = 'https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p'
+            def icon(r, q): return f'{DW}/{q}/r/{r:%Y-%m-%dT%H}%3A00/s/PT120H00M.grib2'
+            GFS = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com'
+            # modèle : (cycle en h, délai minimal avant de regarder en h, test « run complet »)
+            M = {
+                'arome': (6, 2, lambda r: all(grib(f'{I(r)}/arome/0025/{p}/arome__0025__{p}__43H48H__{I(r)}.grib2') for p in ('SP1', 'SP2', 'IP1'))),
+                'arpege': (6, 2, lambda r: all(grib(f'{I(r)}/arpege/01/{p}/arpege__01__{p}__037H048H__{I(r)}.grib2') for p in ('SP1', 'SP2', 'IP1'))),
+                'icon': (6, 2, lambda r: la(icon(r, 'PMSL')) and la(icon(r, 'FI/lvt1/100/lv1/50000'))),
+                'gfs': (6, 3, lambda r: all(la(f'{GFS}/gfs.{r:%Y%m%d}/{r:%H}/atmos/gfs.t{r:%H}z.pgrb2.{s}.f240.idx') for s in ('0p25', '0p50'))),
+                'ifs': (12, 6, lambda r: requests.get(f'https://data.ecmwf.int/forecasts/{r:%Y%m%d}/{r:%H}z/ifs/0p25/oper/{r:%Y%m%d%H}0000-240h-oper-fc.index', timeout=15).status_code == 200),
+                'gefs': (6, 4, lambda r: la(f'https://noaa-gefs-pds.s3.amazonaws.com/gefs.{r:%Y%m%d}/{r:%H}/atmos/pgrb2ap5/gep30.t{r:%H}z.pgrb2a.0p50.f384.idx')),
+            }
+            REPO, TOK = os.environ['GITHUB_REPOSITORY'], os.environ.get('GH_TOKEN', '')
+            def publie(m):
+                try:
+                    r = requests.get(f'https://api.github.com/repos/{REPO}/contents/{m}/index.json', params={'ref': 'modeles'}, timeout=15,
+                                     headers={'Accept': 'application/vnd.github.raw', **({'Authorization': f'Bearer {TOK}'} if TOK else {})})
+                    return dt.datetime.fromisoformat(r.json()['run'].replace('Z', '+00:00')) if r.status_code == 200 else None
+                except Exception: return None
+            def neuf(m):
+                cyc, lag, ok = M[m]; p = publie(m)
+                if p is None: return m, None, 'run publié illisible'
+                t = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=lag); r = t.replace(hour=t.hour // cyc * cyc, minute=0, second=0, microsecond=0)
+                for _ in range(2):
+                    if r <= p: break
+                    try:
+                        if ok(r): return m, r, f'{I(r)} complet (publié : {I(p)})'
+                    except requests.RequestException: pass
+                    r -= dt.timedelta(hours=cyc)
+                return m, None, f'pas de run complet plus récent que {I(p)}'
+            with ThreadPoolExecutor(6) as ex: R = list(ex.map(neuf, M))
+            for m, r, t in R: print(f'  {m} : {t}', flush=True)
+            print(','.join(m for m, r, t in R if r))
       # GitHub lance mal les tâches programmées : chaque passage relance donc le suivant lui-même, calé sur les images radar
       # (une toutes les 5 min, publiée par Météo-France environ 2 à 3 min après) : relance pour arriver ~4 min 15 après chaque image (dernière image : API Ciblée Radar, ~4 min de retard)
       - name: Relancer pour la prochaine image radar
