@@ -1093,34 +1093,36 @@ main.stp{background:#F6F5F2;color:#13224A;padding-bottom:30px}
 html body .nav.navm a[aria-current]{color:#A35400}
 html body .nav.navm a[aria-current] svg{color:#E58A0C}
 /* ===== autour du lieu (bas des pages ville) : fil d'Ariane, communes voisines, sommets et cols, stations, page du département ===== */
-.aut{margin:8px 0 30px;padding-top:20px;border-top:1px solid #E9E4DA;color:#13224A}
-.aut h2{margin:4px 0 0;font-size:20px;font-weight:800}
+.aut{margin:8px 0 24px;padding-top:16px;border-top:1px solid #E9E4DA;color:#13224A}
 .ari ol{display:flex;flex-wrap:wrap;align-items:center;margin:0;padding:0;list-style:none;font-size:13px;color:#5D6578}
 .ari li{display:flex;align-items:center;min-width:0}
 .ari li+li::before{content:"›";margin:0 7px;color:#8A93A3}
 .ari a{display:inline-flex;align-items:center;min-height:28px;color:#5D6578;text-decoration:none}
 .ari a:hover{color:#13224A;text-decoration:underline}
 .ari [aria-current]{color:#13224A;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.aut-att{min-height:420px}
-.aut-g{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:12px}
-.aut h3{margin:0 0 2px;font-size:13px;font-weight:700;color:#5D6578}
-.aut-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;margin:0;padding:0;list-style:none}
-.aut-l a{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-height:44px;box-sizing:border-box;padding:12px 0 10px;border-top:1px solid #E9E4DA;color:#13224A;text-decoration:none;font-size:14.5px;font-weight:600;line-height:1.25}
-.aut-l a span{min-width:0;overflow-wrap:anywhere}
-.aut-l small{flex:none;font-size:12.5px;font-weight:500;color:#5D6578;font-variant-numeric:tabular-nums}
-.aut-l a:hover span{text-decoration:underline}
-.aut-m .aut-l a{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:52px;padding:8px 0}
-.aut-m .aut-l small{font-size:12px}
-.aut-dep{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;box-sizing:border-box;margin-top:18px;padding:12px 16px;border:1px solid #E2DCD0;border-radius:14px;background:#fff;color:#13224A;text-decoration:none;font-size:15px;font-weight:700}
-.aut-dep:hover{background:#F7F5F0}
-.aut-dep svg{flex:none;color:#5D6578}
-.vd-corps .aut{margin:34px 0 10px}
-.vd-corps .aut h2{font-size:22px}
-.vd-corps .aut-g{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);column-gap:32px;margin-top:16px}
-.vd-corps .aut-l{column-gap:24px}
-.vd-corps .aut-b:not(.aut-c) .aut-l{grid-template-columns:minmax(0,1fr)}
-.vd-corps .aut-dep{display:inline-flex;margin-top:22px}
-@media(max-width:1100px){.vd-corps .aut-g{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.vd-corps .aut-c{grid-column:1/-1}}
+/* « Autour de … » replié : une ligne discrète, façon pied de page ; ouvert : des lignes de liens texte serrées, séparées par « · » */
+.aut-d>summary{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;min-height:40px;cursor:pointer;list-style:none;color:#5D6578;font-size:13.5px}
+.aut-d>summary::-webkit-details-marker{display:none}
+.aut-d>summary h2{margin:0;font-size:14px;font-weight:700;color:#13224A}
+.aut-d>summary h2::after{content:" :";font-weight:400;color:#5D6578}
+.aut-d>summary svg{flex:none;color:#5D6578;transition:transform .2s}
+.aut-d[open]>summary svg{transform:rotate(180deg)}
+.aut-d>summary:hover h2,.aut-d>summary:hover .aut-s{text-decoration:underline}
+.aut-att{min-height:60px}
+.aut-g{display:grid;gap:8px;margin-top:4px}
+.aut-b{font-size:13.5px;line-height:1.8}
+.aut h3{display:inline;margin:0 12px 0 0;font-size:12.5px;font-weight:700;color:#5D6578}
+.aut-l{display:inline;margin:0;padding:0;list-style:none}
+.aut-l li{display:inline}
+.aut-l li+li::before{content:"·";margin:0 8px;color:#A8AFBB}
+.aut-l a{color:#13224A;text-decoration:none;font-weight:600}
+.aut-l a:hover{text-decoration:underline}
+.aut-l small{font-size:12px;color:#5D6578;font-variant-numeric:tabular-nums;white-space:nowrap}
+.aut-dep{display:inline-block;margin-top:10px;color:#2563C9;font-size:13.5px;font-weight:700;text-decoration:none}
+.aut-dep:hover{text-decoration:underline}
+.vd-corps .aut{margin:30px 0 10px}
+.aut-m .aut-b{font-size:14px;line-height:2.15}
+.aut-m h3{display:block;margin:0;line-height:1.6}
 /* ===== navigation : Cartes ▾ et Suivis ▾ (ordinateur), menu mobile par thème, bas de l'accueil ===== */
 .navm{display:none}
 @media(max-width:900px){.navd{display:none!important}.navm{display:flex}}

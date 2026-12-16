@@ -3311,7 +3311,10 @@ function useAutourDe(c, ref) { const [A, setA] = useState(null);
         // stations : fiches complètes (/montagne/<id>) à moins de 40 km, puis petites stations à moins de 15 km
         const ST = R[R.length - 1] || {}, fi = Object.entries(ST).map(([k, v]) => ({ k: 'm', id: k, n: v[0], d: dk(v[4], v[5]) })).filter(o => o.d <= 40).sort((a, b) => a.d - b.d).slice(0, 4);
         const nm = x => ESLUG(x).replace(/^domaine-skiable-/, ''), pt = P.filter(o => o.ty === 'station' && o.d <= 15 && !/^domaine skiable/i.test(o.n) && !fi.some(f => nm(o.n).includes(nm(f.n)) || nm(f.n).includes(nm(o.n)))).sort((a, b) => a.d - b.d);
-        const sta = [...fi, ...pt].slice(0, 5);
+        // stations retenues (fiches d'abord), puis rangées par distance ; celle qui porte le nom du lieu (« Saint-Pierre-de-Chartreuse », vraie station à 2 km du village) en tête
+        const moiN = ESLUG(c.n), sta = [...fi, ...pt].slice(0, 5).map(o => ({ ...o, ici: ESLUG(o.n) === moiN })).sort((a, b) => b.ici - a.ici || a.d - b.d);
+        // homonymes parmi les communes voisines (Saint-Pierre-d'Entremont, Isère et Savoie) : le département entre parenthèses
+        const nbN = {}; com.forEach(o => { nbN[o.n] = (nbN[o.n] || 0) + 1; }); com.forEach(o => { if (nbN[o.n] > 1 && DEPN[String(o.dep).toUpperCase()]) o.nd = o.n + ' (' + DEPN[String(o.dep).toUpperCase()] + ')'; });
         [...com, ...som, ...sta.filter(o => o.k === 's')].forEach(o => apprend(o.id, o.s));
         setA({ com, som, sta }); }); };
     const el = ref.current; if (!el || !('IntersectionObserver' in window)) { go(); return () => { fini = true; }; }
@@ -3322,16 +3325,19 @@ function Autour({ c, setCity, mob }) { const ref = useRef(null), A = useAutourDe
   // clic : on ouvre le lieu dans le site sans recharger (vraie adresse dans href pour les robots, nouvel onglet et clic droit)
   const vers = (e, o) => { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); const h = e.currentTarget.href;
     commune({ k: o.k, id: o.id, n: o.n, dep: o.dep }).then(v => { retiens(v); setCity(v, true, 'autour'); go('ville-' + v.id); }).catch(() => { location.href = h; }); };
-  const L = (o, x) => html`<li><a href=${'#ville-' + o.id} onClick=${e => vers(e, o)}><span>${o.n}</span><small>${x}</small></a></li>`;
+  const L = (o, x) => html`<li><a href=${'#ville-' + o.id} onClick=${e => vers(e, o)}>${o.nd || o.n}</a> <small>${x}</small></li>`;
+  const nomSt = o => o.ici ? 'Station ' + (/^[aeiouyàâéèêîôûh]/i.test(o.n) ? 'd’' : 'de ') + o.n : o.n;
+  const G = (t, l) => l.length > 0 && html`<div class="aut-b"><h3>${t}</h3><ul class="aut-l">${l}</ul></div>`;
+  // replié par défaut : le visiteur n'a qu'une ligne ; les liens restent dans la page (repliés, pas chargés au clic), Google les lit et les suit
   return html`<section class=${'aut' + (mob ? ' aut-m' : '')} ref=${ref} aria-labelledby="aut-t">
     <nav class="ari" aria-label="Fil d’Ariane"><ol><li><a href=${H('')}>Accueil</a></li>${dn && html`<li><a href=${depUrl(d)}>${dn}</a></li>`}<li><span aria-current="page">${c.n}</span></li></ol></nav>
-    <h2 id="aut-t">Autour de ${c.n}</h2>
+    <details class="aut-d"><summary><h2 id="aut-t">Autour de ${c.n}</h2><span class="aut-s">communes, sommets, stations</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
     ${!A ? html`<div class="aut-att" aria-hidden="true"/>` : html`<div class="aut-g">
-      ${A.com.length > 0 && html`<div class="aut-b aut-c"><h3>Communes voisines</h3><ul class="aut-l">${A.com.map(o => L(o, AUT_KM(o.d)))}</ul></div>`}
-      ${A.som.length > 0 && html`<div class="aut-b"><h3>Sommets et cols</h3><ul class="aut-l">${A.som.map(o => L(o, NBm(o.z) + NB + 'm'))}</ul></div>`}
-      ${A.sta.length > 0 && html`<div class="aut-b"><h3>Stations de ski</h3><ul class="aut-l">${A.sta.map(o => o.k === 'm' ? html`<li><a href=${'#montagne-' + o.id}><span>${o.n}</span><small>${AUT_KM(o.d)}</small></a></li>` : L(o, AUT_KM(o.d)))}</ul></div>`}
+      ${G('Communes voisines', A.com.map(o => L(o, AUT_KM(o.d))))}
+      ${G('Sommets et cols', A.som.map(o => L(o, NBm(o.z) + NB + 'm')))}
+      ${G('Stations de ski', A.sta.map(o => o.k === 'm' ? html`<li><a href=${'#montagne-' + o.id}>${nomSt(o)}</a> <small>${AUT_KM(o.d)}</small></li>` : L({ ...o, nd: nomSt(o) }, AUT_KM(o.d))))}
     </div>`}
-    ${dn && html`<a class="aut-dep" href=${depUrl(d)}><span>Toute la météo ${enDep(dn)}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`}
+    ${dn && html`<a class="aut-dep" href=${depUrl(d)}>Toute la météo ${enDep(dn)} ›</a>`}</details>
   </section>`; }
 
 function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
