@@ -17,20 +17,20 @@ const UA = { mobile: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) App
 
 // navigateur simulé : un stockage local partagé entre « chargements » (même appareil), horloge manuelle, envois capturés
 const appareil = () => ({ ls: new Map() });
-function charge(ap, { url = 'https://embelliemeteo.com/', ref = '', ua = UA.mobile, ecran = [390, 844], touch = 5, t = 0, webdriver = false } = {}) {
+function charge(ap, { url = 'https://embelliemeteo.com/', ref = '', ua = UA.mobile, ecran = [390, 844], touch = 5, t = 0, webdriver = false, arrivee = null } = {}) {
   const u = new URL(url), H = {}, DH = {}, envois = [], minut = [];
   const on = (o, k, f) => { (o[k] = o[k] || []).push(f); };
   const st = { t, vis: 'visible', inter: null };
   const W = {
     document: { visibilityState: 'visible', referrer: ref, title: 'Embellie', addEventListener: (k, f) => on(DH, k, f) },
     navigator: { userAgent: ua, languages: ['fr-FR'], maxTouchPoints: touch, webdriver, sendBeacon: (u2, b) => { envois.push({ u: u2, b, beacon: true }); return true; } },
-    location: { search: u.search, hostname: u.hostname, origin: u.origin, pathname: u.pathname },
+    location: { search: u.search, hostname: u.hostname, origin: u.origin, pathname: u.pathname, hash: u.hash },
     localStorage: { getItem: k => (ap.ls.has(k) ? ap.ls.get(k) : null), setItem: (k, v) => ap.ls.set(k, String(v)), removeItem: k => ap.ls.delete(k) },
     screen: { width: ecran[0], height: ecran[1] }, crypto: require('crypto').webcrypto,
     fetch: (u2, o) => { envois.push({ u: u2, b: o.body, beacon: false }); return Promise.resolve({}); },
     setInterval: f => { st.inter = f; return 1; }, setTimeout: (f, ms) => { minut.push([st.t + ms, f]); return 2; },
     addEventListener: (k, f) => on(H, k, f) };
-  const S = FAB(W, { now: () => st.t });
+  const S = FAB(W, { now: () => st.t, arrivee: arrivee && (() => arrivee(W.location)) });
   const avance = (s, gestes = 0) => { for (let k = 0; k < s; k++) { st.t += 1000; if (gestes && k % gestes === 0) (H.pointerdown || []).forEach(f => f({}));
       for (const m of minut.splice(0)) { if (m[0] <= st.t) m[1](); else minut.push(m); } if (st.inter) st.inter(); } };
   const cache = () => { W.document.visibilityState = 'hidden'; (DH.visibilitychange || []).forEach(f => f()); };
@@ -115,6 +115,22 @@ const evs = L => L.flatMap(c => c.ev || []);
   // ancre différente sur le même chemin (lieu dont l'adresse n'est pas encore connue : /#ville-…) : autre page
   const an = charge(appareil(), {}); an.avance(3, 1); an.W.location.hash = '#ville-c38185'; an.S.page('/'); an.avance(3, 1); an.cache();
   eq(pages(await an.lus()).map(p => p.i), [0, 1], 'même chemin, autre ancre : nouvelle page');
+  // 3e. pub Meta vers « /?utm…#carte » (première visite, navigateur intégré de Facebook) : comptée comme la carte « /carte », jamais comme l'accueil,
+  // même quand la ville est devinée ensuite ; rechargement de l'adresse de la pub ou de l'adresse réécrite : même page
+  const CH = l => l.hash ? { ch: '/' + l.hash.slice(1), h: '' } : null, PUB = 'https://embelliemeteo.com/?utm_source=meta&utm_medium=paid&utm_campaign=decouverte&utm_content=photo-carte#carte';
+  const Apu = appareil(), pu = charge(Apu, { url: PUB, arrivee: CH }); pu.S.titre('Radar de pluie en direct et carte météo | Embellie'); pu.avance(2, 1);
+  pu.ville({ type: 'devinee', mode: 'ip', ville: 'Bayonne' }); pu.W.location.pathname = '/carte'; pu.W.location.hash = ''; pu.S.adresse('/carte', ''); pu.avance(3, 1); pu.ferme();
+  const RT = 'Radar de pluie en direct et carte météo | Embellie', pu2 = charge(Apu, { url: PUB, t: pu.st.t + 36e3, arrivee: CH }); pu2.S.titre(RT); pu2.avance(3, 1); pu2.ferme();
+  const pu3 = charge(Apu, { url: 'https://embelliemeteo.com/carte?utm_source=meta', t: pu2.st.t + 5e3, arrivee: CH }); pu3.S.titre(RT); pu3.avance(3, 1); pu3.cache();
+  const Lpu = [...(await pu.lus()), ...(await pu2.lus()), ...(await pu3.lus())], Ppu = pages(Lpu);
+  eq([Ppu.map(p => [p.i, p.ch, p.ti, p.ac || null]), Lpu[Lpu.length - 1].tot.p, Lpu[0].va], [[[0, '/carte', 'Radar de pluie en direct et carte météo | Embellie', null]], 1, 'ip|Bayonne'], 'pub vers /#carte : une seule page, la carte, sans « ville devinée » (gardée pour la visite)');
+  // sans o.arrivee (adresse d'un lieu pas encore connue) : « /#ville-… » puis adresse réécrite par le site (SUIVI.adresse) : même page, nouvelle adresse
+  const ad = charge(appareil(), { url: 'https://embelliemeteo.com/#ville-c38185' }); ad.avance(2, 1); ad.ville({ type: 'devinee', mode: 'ip', ville: 'Bayonne' });
+  ad.S.adresse('/grenoble-38000', ''); ad.avance(2, 1); ad.S.adresse('/grenoble-38000', ''); ad.cache();
+  eq(pages(await ad.lus()).map(p => [p.i, p.ch, p.ac || null]), [[0, '/grenoble-38000', null]], 'adresse réécrite sur le même écran : même page, adresse corrigée');
+  // accueil : la ville devinée s'y attache toujours
+  const ac = charge(appareil(), { url: 'https://embelliemeteo.com/?utm_source=meta', arrivee: CH }); ac.avance(2, 1); ac.ville({ type: 'devinee', mode: 'ip', ville: 'Bayonne' }); ac.cache();
+  eq(pages(await ac.lus()).map(p => [p.ch, p.ac]), [['/', 'ip|Bayonne']], 'accueil : ville devinée attachée comme avant');
   // même page reprise après 30 min d'absence : nouvelle visite, nouvelle page
   const tr = charge(appareil(), {}); tr.avance(3, 1); tr.cache(); tr.st.t += 31 * 6e4; tr.montre(); tr.avance(3, 1); tr.cache();
   const Ltr = await tr.lus(); eq([new Set(Ltr.map(c => c.sid)).size, Ltr[Ltr.length - 1].tot.p], [2, 1], 'même page après 30 min : nouvelle visite, nouvelle page');

@@ -60,7 +60,7 @@ const H = h => { if (!NAVA.chemin) return '#' + h; const c = CHEM(h); if (!c) re
    Branché sur MESURE : vue() (nouvelle page), titre() (titre posé), ev() (actions : carte, recherche, alerte…), emb-ville (ville de l'accueil),
    et Play (lecture d'une animation). Essai : node outils/suivi_test.js */
 const SUIVI_FAB = (W, o = {}) => {
-  const D = W.document, N = W.navigator || {}, L = W.location, now = o.now || (() => Date.now()), RIEN = { page() {}, titre() {}, act() {}, envoie() {}, etat: 'off' };
+  const D = W.document, N = W.navigator || {}, L = W.location, now = o.now || (() => Date.now()), RIEN = { page() {}, adresse() {}, titre() {}, act() {}, envoie() {}, etat: 'off' };
   let LS = null; try { LS = W.localStorage; } catch (e) {}
   const lit = k => { try { return JSON.parse(LS.getItem('embellie-' + k)); } catch (e) { return null; } }, ecrit = (k, v) => { try { LS.setItem('embellie-' + k, JSON.stringify(v)); } catch (e) {} },
     oublie = k => { try { LS.removeItem('embellie-' + k); } catch (e) {} };
@@ -107,7 +107,7 @@ const SUIVI_FAB = (W, o = {}) => {
   /* nouvelle page. Même chemin (et même ancre) que la page en cours, ou que la dernière page de la visite si elle est fermée ou son onglet caché
      (rechargement, retour depuis le cache, navigateur intégré de Facebook/Instagram qui recharge) : on continue cette page, sans en ouvrir une autre.
      Après 30 min sans rien : toujours une nouvelle page (et une nouvelle visite, voir relance). */
-  const ouvre = ch => { const t = now(), c = String(ch || '/').slice(0, 200), k = c + (L.hash || '').slice(0, 100), suite = t - s.d < 30 * 6e4;
+  const ouvre = (ch, h) => { const t = now(), c = String(ch || '/').slice(0, 200), k = c + (h != null ? h : L.hash || '').slice(0, 100), suite = t - s.d < 30 * 6e4;
     if (suite && P && P.k === k) { s.d = t; garde(); return; }
     ferme(); if (!suite) envoie(true); relance(t); const l = lit('visite'); if (l && l.id === s.id && l.i > s.i) s.i = l.i; s.d = t;
     const d = suite && ((l && l.id === s.id && l.dp) || s.dp);
@@ -136,11 +136,20 @@ const SUIVI_FAB = (W, o = {}) => {
   D.addEventListener('visibilitychange', () => { compte(); if (D.visibilityState === 'hidden') envoie(true); else { dern = now(); geste = now(); if (P && now() - s.d >= 30 * 6e4) { const ti = P.ti; ouvre(P.ch); S.titre(ti); } } });
   W.addEventListener('pagehide', () => { ferme(); envoie(true); }); W.addEventListener('pageshow', e => { if (e.persisted && !P) { ouvre(L.pathname || '/'); S.titre(D.title); } });
   const it = W.setInterval(() => { compte(); if (D.visibilityState !== 'visible') return; const t = now(); if ((mod && t - envoiDern > 20e3) || (t - envoiDern > 60e3 && t - geste < 5 * 6e4)) envoie(false); }, 1000);
-  const S = { etat: 'on', page: ch => ouvre(ch), titre: t => { if (P && t && P.ti !== String(t).slice(0, 120)) { P.ti = String(t).slice(0, 120); sale.set(P.i, P); mod = true; } }, act, envoie, ferme, _it: it, _s: () => s };
-  ouvre(L.pathname || '/'); S.titre(D.title);
+  /* même écran, adresse réécrite (replaceState : « /#carte » devenu « /carte », adresse d'un lieu résolue, port des marées) : la page en cours prend
+     la nouvelle adresse, sans en ouvrir une autre ; la ville de l'accueil ne s'attache qu'à « / » */
+  const adresse = (ch, h) => { if (!P) return; const c = String(ch || '/').slice(0, 200), k = c + String(h || '').slice(0, 100); if (P.k === k) return;
+    P.ch = c; P.k = k; if (c === '/') { if (villeEtat) P.ac = villeEtat; } else delete P.ac; sale.set(P.i, P); mod = true; garde(); };
+  const S = { etat: 'on', page: ch => ouvre(ch), adresse, titre: t => { if (P && t && P.ti !== String(t).slice(0, 120)) { P.ti = String(t).slice(0, 120); sale.set(P.i, P); mod = true; } }, act, envoie, ferme, _it: it, _s: () => s };
+  /* page d'arrivée : l'adresse qu'elle aura une fois réécrite par le site (o.arrivee : « /?utm…#carte » d'une pub → « /carte »), sinon l'adresse telle quelle.
+     Sans ça, une arrivée sur « /#carte » était comptée comme l'accueil « / » (et la ville devinée s'y attachait : « Accueil · ville devinée »). */
+  let ar = null; try { ar = o.arrivee ? o.arrivee() : null; } catch (e) {}
+  if (ar && ar.ch) ouvre(ar.ch, ar.h || ''); else ouvre(L.pathname || '/'); S.titre(D.title);
   W.setTimeout(() => envoie(false), 3000);   // première nouvelle de la visite (en direct) après 3 s : un robot qui ne fait que passer n'en envoie souvent aucune
   return S; };
-const SUIVI = (() => { try { return SUIVI_FAB(window); } catch (e) { return { page() {}, titre() {}, act() {}, envoie() {}, etat: 'erreur' }; } })();
+// page d'arrivée en mode chemin avec une ancre (« /?utm…#carte » d'une pub, ancien lien « /#montagne ») : adresse que posa lui donnera (CHEM) ;
+// ancre d'un lieu pas encore connue (null, ou V pas encore défini) : adresse telle quelle, corrigée ensuite par SUIVI.adresse (posa)
+const SUIVI = (() => { try { return SUIVI_FAB(window, { arrivee: () => { if (!NAVA.chemin || !location.hash) return null; let c = null; try { c = CHEM(NAVA.ancre); } catch (e) {} return c ? { ch: c, h: '' } : null; } }); } catch (e) { return { page() {}, titre() {}, act() {}, envoie() {}, adresse() {}, etat: 'erreur' }; } })();
 /* SUIVI:fin */
 /* ---------- mesure du parcours : pages vues et événements (Google Analytics ; pixel Meta s'il est chargé et pas refusé) ----------
    Google ne voit pas seul les changements de page du site (history.pushState puis hashchange) : une page vue part à chaque vraie navigation
@@ -177,7 +186,7 @@ const MESURE = { rempl: false, att: null, prec: location.href,
 // paramètres propres à une page : ?c= (commune de départ de la page Noël) ne suit pas vers les autres pages ; le reste (utm_*, fbclid…) ne bouge pas
 const QPAGE = h => { const q = location.search; if (h === 'noel' || !/[?&]c(=|&|$)/.test(q)) return q; const r = q.slice(1).split('&').filter(x => !/^c(=|$)/.test(x)).join('&'); return r ? '?' + r : ''; };
 const posa = (h, rempl) => { if (!NAVA.chemin) return; const c = CHEM(h), u = location.origin + (c || '/') + QPAGE(h) + (c ? '' : h ? '#' + h : '');
-  try { if (u !== location.href || !history.state || history.state.emb !== h) history[rempl || u === location.href ? 'replaceState' : 'pushState']({ emb: h }, '', u); } catch (e) {} };
+  try { if (u !== location.href || !history.state || history.state.emb !== h) { const r = rempl || u === location.href; history[r ? 'replaceState' : 'pushState']({ emb: h }, '', u); if (r) SUIVI.adresse(location.pathname, location.hash); } } catch (e) {} };
 const go = (h, rempl) => { if (!NAVA.chemin) { location.hash = h; return; } const avant = NAVA.ancre; NAVA.ancre = h; posa(h, rempl); if (avant !== h) { MESURE.rempl = !!rempl; dispatchEvent(new HashChangeEvent('hashchange')); } };
 window.EMB_GO = go; window.EMB_H = H;
 // ancre tapée ou ancien lien (« /#ville-… », « #carte » du chargeur) : adresse propre, sans nouvel élément d'historique
