@@ -2024,6 +2024,13 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 .mo-ens .mo-pt{position:absolute}
 .mo-ens-pan{display:flex;flex-direction:column;background:#0B1824}
 .mo-ens-ph{padding:14px 18px 8px;color:#fff;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}.mo-ens-ph strong{font-size:18px;font-weight:600;letter-spacing:-.01em}.mo-ens-ph>span{font-size:13.5px;color:#C6D5DD}
+/* panache : le nom du lieu, avec un chevron comme l'en-tête de l'accueil, ouvre la recherche de lieu du site (EMB.rechercheLieu) */
+.mo-ens-lieu{position:relative;display:inline-flex;align-items:baseline;gap:6px;min-width:0;max-width:100%}
+.mo-ens-ville{display:inline-flex;align-items:center;gap:5px;min-width:0;margin:-3px -6px;padding:3px 6px;border:0;border-radius:7px;background:none;color:#fff;font-size:18px;font-weight:600;letter-spacing:-.01em;line-height:1.25;text-align:left;cursor:pointer}
+.mo-ens-ville:hover,.mo-ens-ville[aria-expanded=true]{background:rgba(255,255,255,.12)}.mo-ens-ville:focus-visible{outline:2px solid #8FB8FF;outline-offset:1px}
+.mo-ens-ville svg{flex:none;margin-top:2px;opacity:.9}
+.mo-ens-pop{position:absolute;left:-8px;top:calc(100% + 8px);z-index:20;width:min(360px,calc(100vw - 24px));padding:8px;border-radius:14px;background:#fff;color:var(--k);box-shadow:0 16px 44px rgba(0,0,0,.5);user-select:text;cursor:auto}
+.mo-ens-pop .accf .res{position:static;width:auto;max-width:none;margin-top:6px;border:0;border-radius:10px;box-shadow:none}
 .mo-ens-cle{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.mo-ens-cle b{display:inline-block;width:18px;height:0;margin-left:8px;border-top:1.4px solid #7FB0E0;opacity:.8}.mo-ens-cle b:first-child{margin-left:0}.mo-ens-cle b.c{border-top-color:#fff}.mo-ens-cle b.a{border-top:3px solid #FFD66B;opacity:1}
 .mo-ens-pc{position:relative;flex:1;min-height:0;padding:0 4px 4px}.mo-ens-pc svg{display:block;cursor:crosshair}
 .mo-ens-tt{font:600 13px Geist,system-ui,sans-serif;fill:#fff}.mo-ens-ax{font:11.5px Geist,system-ui,sans-serif;fill:#AFC0CB;font-variant-numeric:tabular-nums}
