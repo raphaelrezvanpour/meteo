@@ -107,7 +107,7 @@ def fin(carte, h, Z):
     v = gaussian_filter(map_coordinates(np.nan_to_num(Z.astype('f4')), [R, C], order=1, mode='nearest'), .5)
     Image.fromarray(np.clip(np.floor((v - o) * f), 0, 255).astype('u1'), 'L').save(f'{OUT}/fin_{carte}_h{h:02d}.webp', lossless=True, quality=80, method=4)
 PAS_I = .75 if EU else .2; LI, OI = np.arange(LA1, LA0 - 1e-6, -PAS_I), np.arange(LO0, LO1 + 1e-6, PAS_I)
-ISO = {'u300': (10, 0, 1), 'v300': (10, 0, 1), 'z300': (1, 0, 2), 'u10': (10, 0, 1), 'v10': (10, 0, 1), 'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
+ISO = {'u300': (10, 0, 1), 'v300': (10, 0, 1), 'z300': (10, 0, 4), 'u10': (10, 0, 1), 'v10': (10, 0, 1), 'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
 def iso(nom, h, Z, hors):
     """Champ lissé des isolignes, grille de 0,2° sur la fenêtre (int16) : le navigateur l'interpole entre deux heures et retrace les lignes à chaque image."""
     f, o, sg = ISO[nom]; la, lo = axes(Z); Zs = gaussian_filter(comble(Z, hors), sg * .05 / res(Z))
