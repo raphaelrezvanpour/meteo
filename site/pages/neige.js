@@ -175,7 +175,9 @@ button.nv-lg.nv-bb{border:0;background:none;box-shadow:none;color:inherit;font:i
   const FL = window.EMB_FLUIDE;
   const PINCE = 'emb-cy-pince';   // même clé que Cyclones : déjà zoomé une fois, l'aide « Pincez pour zoomer » ne revient plus
   const vu = () => { try { return localStorage.getItem(PINCE) === '1'; } catch (e) { return true; } };
-  function Geste({ v0, v1, borne, mob, rendu, outils, extra }) {
+  function Geste({ v0, v1, borne: borneP, mob, rendu, outils, extra }) {
+    // bornes du zoom lues à chaque geste (la molette est branchée une fois : elle doit voir le zoom maximum relevé quand la carte nette arrive)
+    const bR = useRef(borneP); bR.current = borneP; const borne = n => bR.current(n);
     const [v, setV] = useState(() => borne(v1 || v0)), vr = useRef(v), el = useRef(null), G = useRef({ p: new Map(), dr: null, pin: null, raf: 0, tap: null, multi: false }), [aide, setAide] = useState(false), [deja, setDeja] = useState(vu);
     const pose = (n, net) => { const b = borne(n), g = G.current; vr.current = b; if (net) { cancelAnimationFrame(g.raf); g.raf = 0; setV(b); return; } if (!g.raf) g.raf = requestAnimationFrame(() => { g.raf = 0; setV(vr.current); }); };
     const zoomA = (f, px, py, net) => { const a = vr.current, s = borne({ ...a, s: a.s * f }).s; pose({ s, x: px - (px - a.x) * s / a.s, y: py - (py - a.y) * s / a.s }, net); };
@@ -436,11 +438,12 @@ button.nv-lg.nv-bb{border:0;background:none;box-shadow:none;color:inherit;font:i
       const pn = e.parentElement.querySelector('.nv-pn'), sb = e.parentElement.querySelector('.nv-sb'), xp = pn ? Math.round(pn.getBoundingClientRect().left - mp.left) : null, ys = sb ? Math.round(sb.getBoundingClientRect().top - mp.top) : null;
       const cle = JSON.stringify([R, xp, ys]); if (cle !== JSON.stringify(boite && [boite.R, boite.xp, boite.ys])) setBoite({ R, b: Math.max(0, ...R.map(q => q[3])), xp, ys }); });
     const EPd = J && J.epaisseur ? J.epaisseur : null;
+    // valeurs de la carte nette : la neige au sol au premier zoom (≈ 250 Ko), l'épaisseur seulement si la couche Épaisseur est choisie (≈ 300 + 70 Ko)
     useEffect(() => { if (!nzVeut || !J || !J.hemis || !J.hemis.N || !J.hemis.N.val) return; let fini = false; const v = J.maj ? '?v=' + J.maj.replace(/\D/g, '') : '', u = f => E.img('neige', f) + v;
-      const ep = J.epaisseur && J.epaisseur.N && J.epaisseur.N.val, d2 = J.epaisseur && J.epaisseur.detail && J.epaisseur.detail.val ? J.epaisseur.detail : null;
+      const ep = couche === 'ep' && J.epaisseur && J.epaisseur.N && J.epaisseur.N.val, d2 = couche === 'ep' && J.epaisseur && J.epaisseur.detail && J.epaisseur.detail.val ? J.epaisseur.detail : null;
       Promise.all([chargeVal(u(J.hemis.N.val), 'rgb'), ep ? chargeVal(u(ep), 'r').catch(() => null) : null, d2 ? chargeVal(u(d2.val), 'ra').catch(() => null) : null])
-        .then(([n, e, dv]) => { if (!fini) setNzD({ n, e, d2: dv ? { v: dv, box: d2.box } : null }); }).catch(() => { if (!fini) setNzD(null); });
-      return () => { fini = true; }; }, [nzVeut, J && J.maj]);
+        .then(([n, e, dv]) => { if (!fini) setNzD(o => ({ n, e: e || (o && o.e) || null, d2: dv ? { v: dv, box: d2.box } : (o && o.d2) || null })); }).catch(() => { if (!fini) setNzD(null); });
+      return () => { fini = true; }; }, [nzVeut, couche, J && J.maj]);
     useEffect(() => { if (couche !== 'ep' || !EPd) return; let fini = false; const ch = (u, f) => { const im = new Image(); im.onload = () => { if (!fini) f(true); }; im.src = E.img('neige', u) + (J.maj ? '?v=' + J.maj.replace(/\D/g, '') : ''); };
       ['N', 'S'].forEach(k => EPd[k] && EPd[k].carte_zoom && ch(EPd[k].carte_zoom, setZE)); EPd.detail && ch(EPd.detail.carte, setDE);
       (EPd.N && EPd.N.anim || []).concat(EPd.S && EPd.S.anim || []).forEach(a => { const im = new Image(); im.src = E.img('neige', a.f); }); return () => { fini = true; }; }, [couche, !!EPd]);

@@ -582,7 +582,9 @@ def main():
         # B : voir plus bas (zone IMS, terre, bord habituel)
         try:
             la_, lo_, terre_, r_, c_ = geo_vue(1400, G)
-            nv = echant(a0 == 4, r_, c_); gl = echant(a0 == 3, r_, c_); de = echant(a0 > 0, r_, c_) > .5
+            # cases de 24 km légèrement lissées avant l'échantillonnage : bord de la neige arrondi au lieu d'escaliers une fois la carte agrandie
+            lis = lambda m: ndimage.gaussian_filter(m.astype(np.float32), .8)
+            nv = echant(lis(a0 == 4), r_, c_); gl = echant(lis(a0 == 3), r_, c_); de = echant(a0 > 0, r_, c_) > .5
             V = np.zeros((1400, 1400, 3), np.uint8); V[..., 0] = np.round(np.clip(nv, 0, 1) * 254); V[..., 1] = np.round(np.clip(gl, 0, 1) * 254)
             # B : 0 hors de la zone IMS, sinon 1 + terre + 2 × part des années enneigées ce jour-là (0-100, pour le trait du bord habituel)
             fq = echant(ndimage.gaussian_filter(FREQ.astype(np.float32), 1.0), r_, c_) if FREQ is not None else np.zeros_like(nv)
