@@ -2,7 +2,11 @@
 - européen (CEPMMT ENS, 51 scénarios, CC BY 4.0) : probabilité de plus de 1 mm de pluie sur 24 h (produit tpg1, fenêtres 00-24 UTC) ;
 - américain (NOAA GEFS, 31 scénarios, domaine public) : pluie de chaque scénario sur la journée et écart type de la température à 2 m.
 Plus les scénarios divergent (pluie à 50 %, températures éclatées, ensembles en désaccord), plus le pourcentage baisse ; il peut remonter
-d'un jour à l'autre si les scénarios se resserrent. Téléchargements partiels (quelques secondes), une fois par nouveau run (cache de la partie)."""
+d'un jour à l'autre si les scénarios se resserrent. Téléchargements partiels (quelques secondes), une fois par nouveau run (cache de la partie).
+Archive pour l'étude « glisser vers l'ensemble au-delà de J+4 » (outils/etude_ens.py) : aux points ix_q (les stations), pour chaque jour UTC,
+moyenne et quantiles (10, 25, 50, 75, 90 %) des 31 scénarios GEFS pour le maxi, le mini (TMAX / TMIN sur 6 h, à défaut les instants)
+et la pluie du jour, plus le relief GEFS aux points (pour ramener à l'altitude de la station). Rien de plus à télécharger que TMAX / TMIN
+jusqu'à 240 h aux seuls points ix_q."""
 import datetime as dt, json, time, requests, numpy as np, eccodes as ec
 from concurrent.futures import ThreadPoolExecutor
 UTC = dt.timezone.utc
@@ -40,7 +44,8 @@ def champ(b, la, lo):
     return v[j, i].astype('f4')
 
 def url_ens(r): return f'{E}/{r:%Y%m%d}/{r:%H}z/ifs/0p25/enfo/{r:%Y%m%d%H}0000-240h-enfo-ep'
-def url_gefs(r, k, s): return f'{G}/gefs.{r:%Y%m%d}/{r:%H}/atmos/pgrb2ap5/{k}.t{r:%H}z.pgrb2a.0p50.f{s:03d}'
+def url_gefs(r, k, s, b='a'): return f'{G}/gefs.{r:%Y%m%d}/{r:%H}/atmos/pgrb2{b}p5/{k}.t{r:%H}z.pgrb2{b}.0p50.f{s:03d}'
+Q = (None, .1, .25, .5, .75, .9)   # statistiques archivées : moyenne (None), puis quantiles
 def runs(now=None):
     """Derniers runs complets : ENS (00 / 12 UTC, produits à 240 h) et GEFS (toutes les 6 h, dernier scénario à 360 h, pour couvrir tous les jours affichés)."""
     now = now or dt.datetime.now(UTC); re_ = rg = None
@@ -63,8 +68,9 @@ def note(pe, pa, st, ech):
     f = 100 - 10 * st - 30 * 4 * p * (1 - p) - 20 * dp - 1.5 * ech
     return np.where((w > 0) & np.isfinite(st), np.clip(f, 15, 97), np.nan)
 
-def fiabilite(la, lo, now=None):
+def fiabilite(la, lo, now=None, ix_q=None):
     t0 = time.time(); now = now or dt.datetime.now(UTC); re_, rg = runs(now)
+    GQ = {}; zg = None; lq, oq = (np.asarray(la)[ix_q], np.asarray(lo)[ix_q]) if ix_q is not None else (None, None)
     if re_ is None and rg is None: log('fiabilité : aucun ensemble disponible'); return None
     PE, PA, TA = {}, {}, {}
     if re_:
@@ -80,9 +86,9 @@ def fiabilite(la, lo, now=None):
         try:
             def un(a):
                 k, s = a; Lx = get(url_gefs(rg, k, s) + '.idx').text.splitlines(); off = [int(l.split(':')[1]) for l in Lx]; o = {}
-                for c, motif in (('p', ':APCP:surface:'), ('t', ':TMP:2 m above ground:')):
+                for c, motif in (('p', ':APCP:surface:'), ('t', ':TMP:2 m above ground:')) + ((('x', ':TMAX:2 m above ground:'), ('n', ':TMIN:2 m above ground:')) if ix_q is not None and s <= 240 else ()):
                     i = next((i for i, l in enumerate(Lx) if motif in l), None)
-                    if i is not None: o[c] = champ(get(url_gefs(rg, k, s), off[i], off[i + 1] - 1 if i + 1 < len(off) else '').content, la, lo)
+                    if i is not None: o[c] = champ(get(url_gefs(rg, k, s), off[i], off[i + 1] - 1 if i + 1 < len(off) else '').content, *((lq, oq) if c in 'xn' else (la, lo)))
                 return a, o
             pas = list(range(6, 361, 6))   # 15 jours : tous les jours affichés par le site (au-delà de 10 jours, seul l'ensemble américain)
             with ThreadPoolExecutor(24) as ex: R = dict(ex.map(un, [(k, s) for k in MEMBRES for s in pas]))
@@ -92,7 +98,19 @@ def fiabilite(la, lo, now=None):
                 if len(ss) < 4 or any('p' not in R[(k, s)] or 't' not in R[(k, s)] for k in MEMBRES for s in ss): continue
                 P = np.array([sum(R[(k, s)]['p'] for s in ss) for k in MEMBRES]); T = np.array([[R[(k, s)]['t'] for s in ss] for k in MEMBRES])
                 PA[D] = (P >= 1).mean(axis=0); TA[D] = T.std(axis=0).mean(axis=0)
-            log('fiabilité : ensemble américain', rg.strftime('%d/%m %Hh'), len(PA), 'jours en', round(time.time() - t1), 's')
+                if ix_q is not None and ss[-1] <= 240:   # archive de l'étude : maxi, mini, pluie de chaque scénario -> moyenne et quantiles
+                    try:
+                        X = lambda c, f: np.array([f([R[(k, s)][c] if c in R[(k, s)] else R[(k, s)]['t'][ix_q] for s in ss], axis=0) for k in MEMBRES])
+                        V = dict(tx=X('x', np.max), tn=X('n', np.min), rr=P[:, ix_q])
+                        GQ[D] = np.array([[V[g].mean(axis=0) if q is None else np.quantile(V[g], q, axis=0) for q in Q] for g in ('tx', 'tn', 'rr')], 'f4')
+                    except Exception as e: log('ensemble américain : statistiques non archivées pour', D, repr(e)[:120])
+            if ix_q is not None:
+                try:   # relief GEFS aux points (m), pour ramener ses températures à l'altitude des stations
+                    Lx = get(url_gefs(rg, 'gep01', 6, 'b') + '.idx').text.splitlines(); off = [int(l.split(':')[1]) for l in Lx]
+                    i = next(i for i, l in enumerate(Lx) if ':HGT:surface:' in l)
+                    zg = champ(get(url_gefs(rg, 'gep01', 6, 'b'), off[i], off[i + 1] - 1 if i + 1 < len(off) else '').content, lq, oq)
+                except Exception as e: log('ensemble américain : relief indisponible', repr(e)[:120])
+            log('fiabilité : ensemble américain', rg.strftime('%d/%m %Hh'), len(PA), 'jours en', round(time.time() - t1), 's', f'; statistiques archivées : {len(GQ)} jours' if ix_q is not None else '')
         except Exception as e: log('fiabilité : ensemble américain indisponible :', repr(e)[:150]); rg = None
     dates = sorted(d for d in set(PE) | set(TA) if d in TA and d > now.date() - dt.timedelta(days=1))
     if not dates: return None
@@ -100,4 +118,5 @@ def fiabilite(la, lo, now=None):
     F = np.array([note(PE.get(D, NN), PA.get(D, NN), TA[D], (dt.datetime(D.year, D.month, D.day, 12, tzinfo=UTC) - now).total_seconds() / 86400) for D in dates], 'f4')
     log('fiabilité :', len(dates), 'jours, du', dates[0], 'au', dates[-1], 'en', round(time.time() - t0), 's')
     return dict(run_ens=re_, run_gefs=rg, dates=[d.isoformat() for d in dates], f=F,
-                pe=np.array([PE.get(D, NN) for D in dates], 'f4'), pa=np.array([PA.get(D, NN) for D in dates], 'f4'), st=np.array([TA[D] for D in dates], 'f4'))
+                pe=np.array([PE.get(D, NN) for D in dates], 'f4'), pa=np.array([PA.get(D, NN) for D in dates], 'f4'), st=np.array([TA[D] for D in dates], 'f4'),
+                gq=dict(dates=[d.isoformat() for d in sorted(GQ)], v=np.array([GQ[d] for d in sorted(GQ)], 'f4'), zg=zg) if GQ else None)
