@@ -383,11 +383,22 @@ def semaine_run(la, lo, d, pas, zt=None):
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
 CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq', 'or', 'gl', 'so'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq', 'so'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
 # colonnes ajoutées après les tendances (pression mer, isotherme 0 °C) : un site plus ancien lit cles, jcles, tcles dans l'ordre et ignore la suite
-CC2, JC2 = ['pm', 'z0'], ['pm', 'z0', 'a', 'h', 'fi']   # jours : aussi la direction du vent, l'humidité (absentes des colonnes jcles) et la fiabilité du jour (%, ens.py)
+CC2, JC2 = ['pm', 'z0'], ['pm', 'z0', 'a', 'h', 'fi', 'rp']   # jours : aussi la direction du vent, l'humidité (absentes des colonnes jcles), la fiabilité du jour (%, ens.py)
+# et la pluie de chaque pas (rp). Pourquoi rp : « tp » (jcles) est le cumul depuis le début du run, sur un octet à l'échelle logarithmique ; vers 30 à 45 mm de cumul,
+# un octet vaut ~1 mm, si bien que la pluie d'un pas de 3 h (différence de deux cumuls) ne pouvait valoir que 0 ou ~1 mm (Saint-Pierre-de-Chartreuse, lundi 21/12 :
+# créneaux à 0 ou 1 mm, risques de 100 % sur des créneaux « secs »). rp code la pluie du pas elle-même (de l'échéance i à i + 1, comme le site la calcule) sur la
+# même échelle : ~0,01 mm près sous 0,5 mm, 3 % près au-delà. « tp » reste dans jcles pour les pages déjà ouvertes (un site plus ancien ignore rp) ; le site
+# récent refait le cumul à partir de rp quand jcles2 le contient (et lit tp comme avant sur une prévision plus ancienne).
 def octet2(k, x):
     """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité et fiabilité % (par 0,4)."""
-    x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5, 'fi': lambda v: v * 2.5}[k](x)
+    x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5, 'fi': lambda v: v * 2.5,
+         'rp': lambda v: np.log1p(np.clip(v, 0, None) * 10) / np.log(2001) * 255}[k](x)   # rp : pluie du pas (mm), 0 à ~196 mm (254)
     return np.where(np.isfinite(y), np.clip(np.round(np.nan_to_num(y)), 0, 254), 255).astype('uint8')
+def pluie_pas(jours, a, b):
+    """Pluie de chaque pas des jours (mm) pour les points a:b : de l'échéance i à l'échéance i + 1 (cumul tp), comme le site la lit (TP[i + 1] - TP[i]) ;
+    dernier pas : 0 (rien après lui). Cumul inconnu : NaN (octet 255, le site garde alors tp)."""
+    tp = np.array(jours['tp'][a:b], 'f4') if jours.get('tp') is not None else np.full((b - a, len(jours['pas'])), np.nan, 'f4')
+    r = np.full_like(tp, np.nan); r[:, :-1] = np.maximum(tp[:, 1:] - tp[:, :-1], 0); r[:, -1] = np.where(np.isfinite(tp[:, -1]), 0, np.nan); return r
 PRIVES = ('tl', 'z0v', 'z0mv', 'z0i')   # champs internes des jours : air libre d'IFS aux lieux, iso 0 virtuels (IFS, mélange), iso 0 d'IFS seul
 def signature(W, run, NH, jours, tend):
     """Dernière ligne de chaque fichier c/ et s/ (une ligne de plus que de lieux) : runs et disposition des colonnes, pour que le site vérifie qu'il lit
@@ -432,7 +443,8 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
         J = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.full((b - a, len(jours['pas'])), -1 if k == 'so' else 0, 'f4')) for k in JC} if jours else None
         TT = {k: np.array(tend[k][a:b], 'f4') for k in TC} if tend else None
         H2 = {k: (np.array(S[k])[:, a:b].T.astype('f4') if S.get(k) else np.full((b - a, len(S['t'])), np.nan, 'f4')) for k in CC2}
-        J2 = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.full((b - a, len(jours['pas'])), np.nan, 'f4')) for k in JC2} if jours else None
+        J2 = {k: (np.array(jours[k][a:b], 'f4') if jours.get(k) is not None else np.full((b - a, len(jours['pas'])), np.nan, 'f4')) for k in JC2 if k != 'rp'} if jours else None
+        if J2 is not None: J2['rp'] = pluie_pas(jours, a, b)
         GH, GJ = gradients(S, a, b, H['t'].shape[1], run, jours)   # gradient vertical local d'AROME (°C/m, positif vers le bas), heure par heure ; -0,65 °C/100 m en secours
         if dos == 'c' and len(L[0]) > 6:   # communes : prévision ramenée à l'altitude du village (le relief du modèle peut être bien plus haut ou plus bas)
             try:
@@ -563,6 +575,8 @@ def stabilite(jours, CO, SO, nV):
     m = json.load(open(f'{P}/previsions.json')); pj = m.get('jours') or {}; jc = (m.get('communes') or {}).get('jcles') or []
     if 't' not in jc or 'tp' not in jc or not pj.get('pas'): return
     nh, pp = m['heures'], pj['pas']; cc = (m.get('communes') or {}).get('cles') or []; n = len(pp); off = len(cc) * nh
+    jc2, tcl, cc2 = (m.get('communes') or {}).get('jcles2') or [], (m.get('communes') or {}).get('tcles') or [], (m.get('communes') or {}).get('cles2') or []
+    o2 = off + len(jc) * n + len(tcl) * len((m.get('tend') or {}).get('pas') or []) + len(cc2) * nh + jc2.index('rp') * n if 'rp' in jc2 else None
     def dec(X, k): b = X[:, off + jc.index(k) * n: off + (jc.index(k) + 1) * n].astype('f4'); return b / 3 - 40 if k == 't' else (np.exp(b / 255 * np.log(2001)) - 1) / 10
     N = len(jours['t']); Tp, Pp = np.full((N, n), np.nan, 'f4'), np.full((N, n), np.nan, 'f4')
     Tp[:nV], Pp[:nV] = np.array(pj['t'], 'f4')[:nV], np.array(pj['tp'], 'f4')[:nV]
@@ -575,6 +589,9 @@ def stabilite(jours, CO, SO, nV):
             X = np.array(Image.open(f)); X = sans_signature(X[..., 0] if X.ndim == 3 else X); ix = a + np.nonzero(dep == d)[0]
             if X.shape[0] != len(ix) or X.shape[1] < off + len(jc) * n: continue
             Tp[ix], Pp[ix] = dec(X, 't'), dec(X, 'tp')
+            if o2 is not None and X.shape[1] >= o2 + n:   # pluie de chaque pas (rp) : cumul refait au pas près (tp seul : ~1 mm près vers 30 mm)
+                b2 = X[:, o2:o2 + n].astype('f4'); r_ = np.where(b2 >= 255, np.nan, (np.exp(b2 / 255 * np.log(2001)) - 1) / 10)
+                ok_ = np.isfinite(r_[:, :-1]).all(1); Pp[ix[ok_]] = np.c_[Pp[ix[ok_], :1], Pp[ix[ok_], :1] + np.cumsum(r_[ok_, :-1], 1)]
     r0, r1 = dt.datetime.fromisoformat(pj['run'].replace('Z', '+00:00')), dt.datetime.fromisoformat(jours['run'].replace('Z', '+00:00'))
     vp = {r0 + dt.timedelta(hours=s): i for i, s in enumerate(pp)}; T, Pc, U = np.array(jours['t'], 'f4'), np.array(jours['tp'], 'f4'), np.array(jours['u'], 'f4'); k = 0
     for j, s in enumerate(jours['pas']):
