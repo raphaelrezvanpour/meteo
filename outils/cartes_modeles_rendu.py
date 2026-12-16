@@ -69,7 +69,7 @@ CAPE = rampe([(50, '#2D5A8C'), (200, '#3FC0A0'), (500, '#E2D15C'), (1000, '#F29A
 Z5 = rampe([(500, '#2A1660'), (516, '#3A2E9C'), (528, '#2F5FC4'), (540, '#2E92D2'), (550, '#36BCC0'), (558, '#76CE96'), (566, '#E2D15C'), (574, '#F29A43'), (582, '#DE5A3C'), (594, '#9C2338')])
 # neige au sol et neige fraîche (cm) : paliers fins aux faibles épaisseurs (1 à 5 cm visibles en plaine), puis plus larges ; la même palette que site/pages/modeles.js
 NSB = [.5, 1, 2, 3, 5, 10, 20, 50, 100, 200]
-NSC = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in ('#3F86C0', '#5FB4EA', '#8FD6FA', '#C4ECFF', '#FFFFFF', '#E3D6FF', '#C2A8FF', '#9C78F2', '#7A4BD8', '#5A2CAE')], 'f4')
+NSC = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in ('#3F86C0', '#5FB4EA', '#8FD6FA', '#C4ECFF', '#FFFFFF', '#ECEFFF', '#DAD3FA', '#C4B6F0', '#A994E0', '#8E76CC')], 'f4')
 def neige_sol(x):
     """cm → image : une couleur par palier, transparent sous 0,5 cm, un peu transparent sous 1 cm (le relief ombré de la page reste visible), rien en mer."""
     i = np.clip(np.searchsorted(NSB, x, side='right') - 1, 0, len(NSB) - 1); a = np.where(x < .5, 0, np.where(x < 1, .6, .92)) * np.clip(TERRE * 2 - .4, 0, 1)
