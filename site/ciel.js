@@ -95,6 +95,7 @@
   }
 
   function voile(kind, lum) {
+    if (dirOn(kind)) return DIR === 'd' ? .04 : .07;
     lum = cielLum(kind, lum);
     var v = VOILE2[kind + '/' + lum];
     if (v !== undefined) return v;
@@ -184,6 +185,72 @@
       s += '<defs><linearGradient id="' + gid + 'w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgb(' + tc + ')" stop-opacity="' + f3(a * .75) + '"/><stop offset="1" stop-color="rgb(' + tc + ')" stop-opacity="' + f3(Math.min(.92, a * 1.15)) + '"/></linearGradient></defs><rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'w)"/>';
     }
     return s + '</svg>';
+  }
+
+  // ---------- maquettes « ciel du beau temps » (demande de Raph, 16/12) : ?cielv=a|b|c|d, et ?cielh=0..1 pour forcer l'heure du jour (0 lever, 1 coucher) ----------
+  // a : azur réaliste (zénith profond, horizon lumineux, halo du soleil) ; b : a + vrais cumulus dessinés ; c : teintes qui suivent l'heure ; d : affiche graphique à plat
+  var QSV = (function () { try { return new URLSearchParams(location.search); } catch (e) { return { get: function () { return null; } }; } })();
+  var DIR = /^[abcd]$/.test(QSV.get('cielv') || '') ? QSV.get('cielv') : null, BEAU = { soleil: 1, passages: 1, eclaircies: 1 };
+  function dirOn(kind) { return DIR && BEAU[kind]; }
+  function stops(id, arr, x2) { return '<linearGradient id="' + id + '" x1="0" y1="0" x2="' + (x2 ? 1 : 0) + '" y2="' + (x2 ? 0 : 1) + '">' + arr.map(function (s) { return '<stop offset="' + s[0] + '" stop-color="' + s[1] + '"' + (s[2] != null ? ' stop-opacity="' + s[2] + '"' : '') + '/>'; }).join('') + '</linearGradient>'; }
+  function halo(id, col, op) { return '<radialGradient id="' + id + '"><stop offset="0" stop-color="' + col + '" stop-opacity="' + op + '"/><stop offset=".18" stop-color="' + col + '" stop-opacity="' + f2(op * .55) + '"/><stop offset=".45" stop-color="' + col + '" stop-opacity="' + f2(op * .18) + '"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></radialGradient>'; }
+  function etoiles(R, w, h, n) { var s = '', i; for (i = 0; i < n; i++) s += '<circle' + (i % 3 ? '' : ' class="sc"') + ' cx="' + f0(R.u(0, w)) + '" cy="' + f0(R.u(0, h * .62)) + '" r="' + R.c([.5, .7, .9, 1.1]) + '" fill="#fff" opacity="' + f2(R.u(.45, .95)) + '"/>'; return s; }
+  // un cumulus : dôme de bulles, base plate, dessus éclairé et dessous ombré (dégradé), bord net
+  function cumulus(R, gid, x, y, s, k) {
+    var id = gid + 'cu' + k, b = '', n = 5 + Math.floor(R() * 3), i;
+    for (i = 0; i < n; i++) { var u = i / (n - 1), cx = x + (u - .5) * 92 * s, r = (16 + 20 * Math.sin(Math.PI * u) + R.u(-3, 4)) * s; b += '<circle cx="' + f1(cx) + '" cy="' + f1(y - r * .55) + '" r="' + f1(r) + '"/>'; }
+    b += '<rect x="' + f1(x - 58 * s) + '" y="' + f1(y - 14 * s) + '" width="' + f1(116 * s) + '" height="' + f1(14 * s) + '" rx="' + f1(7 * s) + '"/>';
+    return '<clipPath id="' + id + 'k"><rect x="' + f1(x - 80 * s) + '" y="' + f1(y - 90 * s) + '" width="' + f1(160 * s) + '" height="' + f1(90 * s) + '"/></clipPath><g clip-path="url(#' + id + 'k)" fill="url(#' + gid + 'cg)">' + b + '</g>';
+  }
+  function cielDir(dir, kind, lum, w, h, gid, t) {
+    var R = rng('dir' + dir + kind), s = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;display:block"><defs>', d = '', i;
+    var hp = QSV.get('cielh'); t = hp != null ? +hp : (t == null || isNaN(t) ? .5 : Math.max(0, Math.min(1, t)));
+    var e = Math.sin(Math.PI * t);   // hauteur du soleil, 0 au lever et au coucher, 1 à midi solaire
+    var nuit = lum === 'nuit', aube = lum === 'aube', pas = kind !== 'soleil';
+    // ----- d : affiche graphique, aplats nets -----
+    if (dir === 'd') {
+      var B = nuit ? ['#06102C', '#0A1838', '#0F2147', '#152B58', '#1C366A', '#24427C'] : aube ? ['#252A66', '#3A3578', '#523D84', '#6E4488', '#C46A7A', '#F29B66'] : ['#0B3F9C', '#104BAE', '#1758BF', '#1F64CA', '#3E86DC', '#7DB6EE'];
+      var BY = [0, .2, .38, .54, .76, .88];
+      B.forEach(function (c, j) { d += '<rect y="' + f1(BY[j] * h) + '" width="' + w + '" height="' + f1(h) + '" fill="' + c + '"/>'; });
+      if (nuit) { d += etoiles(R, w, h, 34) + '<circle cx="' + f0(w - 74) + '" cy="' + f0(h * .3) + '" r="30" fill="#F4ECD3"/><circle cx="' + f0(w - 62) + '" cy="' + f0(h * .3 - 8) + '" r="26" fill="' + B[2] + '"/>'; }
+      else { var sx = w - 74, sy = aube ? h - 70 : h * .3, sc = aube ? '#FFC46A' : '#FFD45A';
+        d += '<circle cx="' + f0(sx) + '" cy="' + f0(sy) + '" r="104" fill="' + sc + '" opacity=".1"/><circle cx="' + f0(sx) + '" cy="' + f0(sy) + '" r="74" fill="' + sc + '" opacity=".18"/><circle cx="' + f0(sx) + '" cy="' + f0(sy) + '" r="44" fill="' + sc + '"/>'; }
+      var PD = [[w - 104, h * .36, .8], [w * .5, h * .19, .6], [w * .22, h - 44, .5]], nC = pas ? 3 : 1, cl = '';
+      for (i = 0; i < nC; i++) { var x = PD[i][0], y = PD[i][1], sz = PD[i][2];
+        cl += '<g fill="' + (nuit ? '#2C3F6E' : aube ? '#F2C6B4' : '#FFFFFF') + '" opacity="' + (nuit ? .8 : .95) + '"><rect x="' + f0(x - 50 * sz) + '" y="' + f0(y - 14 * sz) + '" width="' + f0(100 * sz) + '" height="' + f0(16 * sz) + '" rx="' + f0(8 * sz) + '"/><circle cx="' + f0(x - 18 * sz) + '" cy="' + f0(y - 14 * sz) + '" r="' + f0(17 * sz) + '"/><circle cx="' + f0(x + 12 * sz) + '" cy="' + f0(y - 20 * sz) + '" r="' + f0(23 * sz) + '"/></g>';
+      }
+            // voile léger en haut et derrière le texte : lisibilité ; nuages par-dessus (bien blancs), qui dérivent lentement
+      s += stops(gid + 'tx', [[0, '#041235', .28], [.5, '#041235', .1], [.8, '#041235', 0]]);
+      return s + '</defs>' + d + '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'tx)"/><g class="nu-passages" style="--cw:' + w + 'px;animation-duration:' + Math.round(260 * w / W) + 's">' + cl + '<g transform="translate(' + (-w) + ',0)">' + cl + '</g></g></svg>';
+    }
+    // ----- a, b, c : dégradé réaliste -----
+    var C;
+    if (nuit) C = [[0, '#030A22'], [.5, '#0A1B47'], [.82, '#18326E'], [1, '#2B4A86']];
+    else if (aube) C = [[0, '#1B2A6A'], [.4, '#40418A'], [.7, '#7E4A86'], [.86, '#E3866E'], [1, '#FFC98A']];
+    else if (dir === 'c') { var m = function (a, b) { return mix(a, b, e); };   // doré bas sur l'horizon, azur franc quand le soleil est haut
+      C = [[0, m('#21407F', '#0A46A6')], [.45, m('#33558F', '#1866CE')], [.72, m('#4E6AAA', '#2C7DDA')], [.86, m('#F0A66E', '#7FBBF0')], [1, m('#FFCF8A', '#CFE9FC')]]; }
+    else C = [[0, '#0A46A6'], [.45, '#1866CE'], [.76, '#2C7DDA'], [.9, '#7FBBF0'], [1, '#CFE9FC']];
+    s += stops(gid + 'c', C);
+    // halo du soleil : en haut à droite le jour (hors cadre, la lumière vient de là), bas sur l'horizon à l'aube ; c : suit la course du soleil
+    var hx = w * .9, hy = h * .02, hc = '#FFF4D6', ho = .7, hr = w * .95;
+    if (aube) { hx = w * .74; hy = h * .86; hc = '#FFD08A'; ho = .75; hr = w * .95; }
+    if (dir === 'c' && !nuit && !aube) { hx = w * (.08 + .84 * t); hy = h * (.78 - .86 * e); hc = mix('#FFC27A', '#FFF4D6', e); ho = .5 + .3 * (1 - e); hr = w * (1.15 - .2 * e); }
+    if (!nuit) s += halo(gid + 'h', hc, f2(ho));
+    s += stops(gid + 'cg', nuit ? [[0, '#3A4E80'], [1, '#1E2C52']] : aube ? [[0, '#FFE3CF'], [.6, '#E9A9A0'], [1, '#9F6F93']] : [[0, '#FFFFFF'], [.55, '#F4F8FD'], [1, '#C9D9EC']]);
+    s += '<filter id="' + gid + 'b" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>';
+    s += stops(gid + 'tx', [[0, '#031033', .3], [.35, '#031033', .12], [.7, '#031033', .06], [.8, '#031033', 0]]);
+    d += '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'c)"/>';
+    if (nuit) d += etoiles(R, w, h, Math.round(52 * w / W));
+    else d += '<ellipse cx="' + f0(hx) + '" cy="' + f0(hy) + '" rx="' + f0(hr) + '" ry="' + f0(hr * .8) + '" fill="url(#' + gid + 'h)"/>';
+    // nuages : a et c, quelques nuages doux ; b, de vrais cumulus (bord net, base plate, dessous ombré)
+    var amas = '', nC2 = kind === 'soleil' ? (dir === 'b' ? 2 : 0) : kind === 'passages' ? 4 : 6;
+    for (i = 0; i < nC2; i++) {
+      var bas = kind === 'soleil' || i % 2 === 1, cx = bas ? R.u(.05, .95) * w : w * (w > W ? R.u(.3, .45) : R.u(.6, 1.02)), cy = bas ? h - R.u(38, 48) : (w > W ? R.u(.22, .3) : R.u(.24, .36)) * h, sz = bas ? R.u(.36, .48) : R.u(.5, .72);
+      if (dir === 'b') amas += cumulus(R, gid, cx, cy, sz, i);
+      else amas += '<g filter="url(#' + gid + 'b)" opacity="' + f2(R.u(.55, .8)) + '" fill="url(#' + gid + 'cg)"><ellipse cx="' + f0(cx) + '" cy="' + f0(cy) + '" rx="' + f0(46 * sz) + '" ry="' + f0(16 * sz) + '"/><circle cx="' + f0(cx - 12 * sz) + '" cy="' + f0(cy - 10 * sz) + '" r="' + f0(17 * sz) + '"/><circle cx="' + f0(cx + 14 * sz) + '" cy="' + f0(cy - 14 * sz) + '" r="' + f0(21 * sz) + '"/></g>';
+    }
+    var nu = amas ? '<g class="nu-passages" style="--cw:' + w + 'px;animation-duration:' + Math.round(220 * w / W) + 's">' + amas + '<g transform="translate(' + (-w) + ',0)">' + amas + '</g></g>' : '';
+    return s + '</defs>' + d + '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'tx)"/>' + nu + '</svg>';
   }
 
   // ---------- les massifs, bande fixe en bas (voile fondu dans leurs couleurs) ----------
@@ -538,10 +605,11 @@
     kind = okKind(kind); lum = okLum(lum);
     var h = Math.max(120, Math.round((opt && opt.h) || 470));
     var gid = 'cv' + Math.random().toString(36).slice(2, 8), w = Math.max(W, Math.round((opt && opt.w) || W));
-    if (w === W) return ciel(kind, lum, W, h, gid) + (function (d) { return d === 'mer' ? panoMerM(kind, lum, W, 96, gid + 'm') : d === 'plaine' ? panoPlaine(kind, lum, W, 92, gid + 'm') : d === 'ville' ? panoVille(kind, lum, W, 92, gid + 'm') : panorama(kind, lum, W, PMH, gid + 'm', 1000, 590); })((opt && opt.decor) || new URLSearchParams(location.search).get('decor')) + brume(kind, lum);
+    var CI = function (ww) { return dirOn(kind) ? cielDir(DIR, kind, lum, ww, h, gid, opt && opt.t) : ciel(kind, lum, ww, h, gid); };
+    if (w === W) return CI(W) + (function (d) { return d === 'mer' ? panoMerM(kind, lum, W, 96, gid + 'm') : d === 'plaine' ? panoPlaine(kind, lum, W, 92, gid + 'm') : d === 'ville' ? panoVille(kind, lum, W, 92, gid + 'm') : panorama(kind, lum, W, PMH, gid + 'm', 1000, 590); })((opt && opt.decor) || new URLSearchParams(location.search).get('decor')) + brume(kind, lum);
     // grand écran : ciel dessiné à la vraie largeur, massifs répétés (le 2ᵉ retourné) sans étirer leurs silhouettes
     var dec = (opt && opt.decor) || new URLSearchParams(location.search).get('decor');
-    return ciel(kind, lum, w, h, gid) + (dec === 'mer' ? panoMer(kind, lum, w, 140, gid + 'p') : dec === 'plaine' ? panoPlaine(kind, lum, w, 130, gid + 'p') : dec === 'ville' ? panoVille(kind, lum, w, 130, gid + 'p') : panorama(kind, lum, w, Math.round((opt && opt.hp) || 130), gid + 'p')) + brume(kind, lum);
+    return CI(w) + (dec === 'mer' ? panoMer(kind, lum, w, 140, gid + 'p') : dec === 'plaine' ? panoPlaine(kind, lum, w, 130, gid + 'p') : dec === 'ville' ? panoVille(kind, lum, w, 130, gid + 'p') : panorama(kind, lum, w, Math.round((opt && opt.hp) || 130), gid + 'p')) + brume(kind, lum);
   }
   function kindOf(icon, cc) {
     switch (icon) {
