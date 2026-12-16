@@ -104,4 +104,16 @@ verif(-30 < float(np.mean(M['tn'])) < 40 and M['tx'].shape == (len(M['dates']), 
 verif(M['tx'][0, 3000] == M['tx'][0, 3001] and np.allclose(M['zg'], 300 + 10 * grille['p'][np.round((90 - la) / .5).astype(int), np.round((lo % 360) / .5).astype(int) % 720], atol=1e-3),
       'même maille, même valeur ; relief GEFS à tous les points')
 gq = nouveau['gq']; verif(gq is not None and abs(gq['v'][2, 0, 3, 0] - M['tx'][2, 3000]) < 1e-4, 'archive de l\'étude (stations) : la médiane archivée est celle du mélange, en °C')
+# ---------- 4. l'étude (outils/etude_ens.py) recopie les mêmes fonctions et réglages : ils doivent rester identiques
+import ast
+def corps(src, nom):
+    for n in ast.walk(ast.parse(src)):
+        if isinstance(n, (ast.FunctionDef, ast.Assign)) and (getattr(n, 'name', None) == nom or (isinstance(n, ast.Assign) and any(getattr(t, 'id', None) == nom for t in n.targets))):
+            if isinstance(n, ast.FunctionDef) and n.body and isinstance(n.body[0], ast.Expr) and isinstance(getattr(n.body[0], 'value', None), ast.Constant): n.body = n.body[1:]   # sans la docstring
+            return ast.dump(n)
+fe = os.path.join(RAC, 'outils', 'etude_ens.py')
+if os.path.exists(fe):
+    sm, se = open(os.path.join(RAC, 'modeles.py')).read(), open(fe).read()
+    dif = [x for x in ('GLISSE_ENS', 'ICON_MAXI', 'poids_ens', 'part_apres_midi', 'poids_maxi', 'glisse') if corps(sm, x) != corps(se, x) or corps(sm, x) is None]
+    verif(not dif, 'outils/etude_ens.py : mêmes réglages et mêmes fonctions que modeles.py' + (f' (différents : {dif})' if dif else ''))
 print('tout est bon' if ok else 'ÉCHECS ci-dessus'); sys.exit(0 if ok else 1)
