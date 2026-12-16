@@ -872,6 +872,11 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const zeOn = () => !!(root.__ze && root.__ze()), pCour = () => { const e = root.__etat && root.__etat(); return e ? e.p : null; };
     const autres = () => MODS.filter(([id]) => id !== root.__mid && DISPO[id] && (!zeOn() || (DISPO[id].europe || []).includes(pCour())));   // vue Europe : seulement les modèles qui l'ont pour cette carte
     const runTxt = (ix, nom) => `${nom} · run ${paris(ix.run, { weekday: 'short', day: 'numeric' })} à ${pad(new Date(ix.run).getUTCHours())} h UTC`;
+    // deux modèles de runs différents (ex. ICON 06 h, GFS encore 00 h : GFS sort ~1 h après ICON ; IFS n'a que 00 h et 12 h) : l'écart est dit clairement
+    const CYC = { ifs: 12 }, ecart = (a, b, ida, idb, na, nb) => { const d = (Date.parse(a.run) - Date.parse(b.run)) / 36e5; if (!d) return '';
+      const [nr, nv, idv] = d > 0 ? [na, nb, idb] : [nb, na, ida], r = new Date(d > 0 ? a.run : b.run).getUTCHours(), h = Math.abs(d);
+      const pq = r % (CYC[idv] || 6) ? `${nv} n’a pas de run à ${pad(r)} h UTC` : `le run de ${pad(r)} h UTC ${/^[AEIOU]/.test(nv) ? 'd’' : 'de '}${nv} n’est pas encore disponible`;
+      return `<span class="mo-cdec">Pas le même run : ${h} h d’écart, ${nr} est plus récent (${pq}).</span>`; };
     function ui() { const m = q('cmpm'); if (!m) return;
       m.innerHTML = [['Non', 0], ['Autre modèle', 'mod'], ['Run précédent', 'prec']].map(([t, v]) => `<button type="button" data-cm="${v}" aria-pressed="${C.m === v}"${(v === 'mod' && !autres().length) || (v === 'prec' && zeOn()) ? ' disabled' : ''}>${t}</button>`).join('');
       const c2 = q('cmp2'); c2.hidden = C.m !== 'mod'; c2.innerHTML = autres().map(([id, n]) => `<button type="button" data-c2="${id}" aria-pressed="${id === C.mod}">${n}</button>`).join('');
@@ -879,7 +884,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const n = q('cmpn'); n.hidden = C.m !== 'prec'; n.textContent = 'Le run d’avant, à la même heure : pression, pluie et neige, température, 500 et 850 hPa.'; }
     function legende() { const a = root.__ix && root.__ix(), b = h2.__ix && h2.__ix(); if (!a) return; const k = [a.run, b && b.run, C.cur, C.prec].join('|'); if (k === legK) return; legK = k;
       const n1 = (MODS.find(m => m[0] === root.__mid) || [, ''])[1], n2 = (MODS.find(m => m[0] === C.cur) || [, ''])[1];
-      cleg.innerHTML = `<span><b>À gauche</b> ${runTxt(a, n1)}</span><span><b>À droite</b> ${b ? runTxt(b, n2) : `${n2}${C.prec ? ' · run précédent' : ''}`}</span>`; }
+      cleg.innerHTML = `<span><b>À gauche</b> ${runTxt(a, n1)}</span><span><b>À droite</b> ${b ? runTxt(b, n2) : `${n2}${C.prec ? ' · run précédent' : ''}`}</span>${b && !C.prec ? ecart(a, b, root.__mid, C.cur, n1, n2) : ''}`; }
     function place() { duo.classList.toggle('rid', !!C.m && rideau()); rid.hidden = !C.m || !rideau(); duo.style.setProperty('--x', C.x + '%'); duo.style.setProperty('--w', duo.clientWidth + 'px'); }   // rideau : la 2e carte garde la largeur entière, seul son bord gauche bouge rid.setAttribute('aria-valuenow', Math.round(C.x));
     function arrete() { if (C.stop) C.stop(); C.stop = null; C.cur = null; h2.textContent = ''; h2.hidden = true; for (const k of ['__lien', '__ix', '__etat', '__applique', '__mid']) delete h2[k]; delete root.__lien; duo.classList.remove('cmp', 'rid'); rid.hidden = cleg.hidden = true; legK = ''; }
     function lance() { arrete(); if (C.m === 'prec' && zeOn()) C.m = 0; ui(); if (!C.m) return; const e = root.__etat && root.__etat(); if (!e) return;   // run précédent : vue France seulement
