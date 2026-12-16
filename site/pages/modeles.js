@@ -42,6 +42,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   // neige au sol et neige fraîche : une couleur par palier (0,5 · 1 · 2 · 3 · 5 · 10 · 20 · 50 · 100 · 200 cm), la même que outils/cartes_modeles_rendu.py (NSB, NSC)
   // classes franches des cartes de neige (maquette « cartes nettes ») : une teinte bien distincte par classe, du cyan pâle (1 cm) au blanc (200 cm et plus) ; CLF : fond (pas de neige)
   // cumul en classes franches (maquette « cartes nettes ») : seuils en mm, une couleur bien distincte par classe (pluie) ; neige et grésil : leurs teintes, par palier aussi
+  // neige du cumul (mm d'eau fondue) : violet vif → lavande, sans jamais aller au blanc (le blanc, absent de la légende, faisait de grandes taches dès 30 à 40 mm)
+  const NEIGE_C = [[.5, '#5626D8'], [2, '#6A36F2'], [5, '#7E4FFF'], [10, '#9068FF'], [20, '#A283FF'], [40, '#B49DFF'], [80, '#C4B3FF'], [200, '#D2C5FF']];
   const CUMB = [.5, 1, 2, 4, 6, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200], CUMC = ['#9CCBFF', '#5FA8FF', '#2F7DF0', '#1D55C9', '#2FB3A0', '#46C95A', '#9AD93C', '#E5E03A', '#FFC23A', '#FF9330', '#F2582E', '#D62F4D', '#B2207F', '#8B2BB8', '#E0A6FF'];
   const NCL = ['#C6F1FF', '#7FD8FF', '#33AFFF', '#2F7DF6', '#6C5CF0', '#A64CE8', '#E04BC4', '#FF6F91', '#FF9F5A', '#FFD34E', '#FFFFFF'], CLF = '#1B2B38';
   // orages (CAPE, classes 250 · 500 · 750 · 1 000 · 1 500 · 2 000 · 2 500 · 3 000 · 4 000 J/kg) : une teinte franche par classe, du bleu (air peu instable) au magenta ;
@@ -55,7 +57,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     return c.flatMap((x, i) => [[b[i] * (i ? 1.0001 : 1), x], [b[i + 1], x]]); })(), VNEI = 'radial-gradient(ellipse at 70% 75%,#C4B6F0 0 14%,#FFFFFF 24%,#8FD6FA 34%,#3F86C0 44%,#1B2B38 58%)', cmn = x => x < 5 ? '0 cm' : x < 100 ? f1(x / 10) + ' cm' : Math.round(x / 10) + ' cm';
   const PARS0 = {
     cumul: { t: 'Cumul de précipitations', s: 'Tout ce qui tombe à partir de maintenant (l’heure de départ du curseur) : pluie, neige et grésil', depuis: 1, fonce: 1, lignes: [], gr: CUMB.flatMap((b, i) => [[b * (i ? 1.0001 : 1), CUMC[i]], [CUMB[i + 1] || 300, CUMC[i]]]), log: 1, u: 'mm', tk: [.5, 1, 2, 4, 10, 20, 50, 100, 200],
-      types: [['Neige', 'linear-gradient(90deg,#6A30F0,#9C7BFF,#FFFFFF)'], ['Grésil', 'linear-gradient(90deg,#C87A2E,#FFC977)']], note: 'Neige en eau fondue ; en cm au survol (1 mm ≈ 0,6 à 1,5 cm selon le froid).',
+      types: [['Neige', `linear-gradient(90deg,${NEIGE_C.map(x => x[1]).join(',')})`], ['Grésil', 'linear-gradient(90deg,#C87A2E,#FFC977)']], note: 'Neige en eau fondue ; en cm au survol (1 mm ≈ 0,6 à 1,5 cm selon le froid).',
       v: x => [['Cumul total', mm(x[0] / 10)], ['pluie', mm(x[1] / 10)], ['neige', `${mm(x[2] / 10)} ≈ ${f1(Math.max(0, x[3] / 10), 0)} cm`], ['grésil', mm(x[4] / 10)]] },
     precip: { t: 'Pluie et neige', s: 'Précipitations de l’heure écoulée, par type', fonce: 1, lignes: [], gr: PL, log: 1, u: 'mm/h', tk: [.1, 1, 4, 16, 32],
       types: [['Neige', 'linear-gradient(90deg,#7F50F5,#B7A2FF,#FFFFFF)'], ['Grésil', 'linear-gradient(90deg,#C87A2E,#FFC977)'], ['Pluie sur sol gelé', '#FF3D7F']], note: 'Pluie sur sol gelé : pluie par température à 2 m sous 0 °C, risque de verglas.',
@@ -206,6 +208,23 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         const d = x.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, a = new Uint8Array(n * 3); for (let i = 0; i < n; i++) { a[3 * i] = d[4 * i]; a[3 * i + 1] = d[4 * i + 1]; a[3 * i + 2] = d[4 * i + 2]; }
         NXC = c.width; NYC = c.height; PCU.set(h, a); delete PCP[h]; if (S.p === 'cumul') peins(); }).catch(() => { delete PCP[h]; }); }
     const h1 = () => IX.echeances.find(h => h > S.t0 + 1e-6) ?? TMAX();   // première échéance dont l'intervalle (précédente, h] chevauche le cumul
+    const PART = (t, a, b) => b > a ? Math.max(0, Math.min(1, (t - Math.max(a, S.t0)) / (b - a))) : 0;   // part de l'intervalle (a, b] tombée entre le départ et t (l'image de b = tout l'intervalle)
+    // textures du cumul : total (log, jusqu'à 1 000 mm), part de neige, part de grésil. Les parts sont lissées (moyenne pondérée par la quantité, rayon ≈ une maille
+    // du modèle) : la neige de GFS vient d'un type catégoriel, tout ou rien par maille de 0,25°, ce qui faisait des pavés ; le total n'est pas lissé.
+    function flou(a, nx, ny, r) { const t = new Float32Array(a.length), k = 1 / (2 * r + 1);
+      for (let p = 0; p < 3; p++) {
+        for (let y = 0; y < ny; y++) { const o = y * nx; let s = 0; for (let x = -r; x <= r; x++) s += a[o + Math.min(nx - 1, Math.max(0, x))];
+          for (let x = 0; x < nx; x++) { t[o + x] = s * k; s += a[o + Math.min(nx - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; } }
+        for (let x = 0; x < nx; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[Math.min(ny - 1, Math.max(0, y)) * nx + x];
+          for (let y = 0; y < ny; y++) { a[y * nx + x] = s * k; s += t[Math.min(ny - 1, y + r + 1) * nx + x] - t[Math.max(0, y - r) * nx + x]; } } }
+      return a; }
+    function texCumul(v) { const n = NXC * NYC, e = new Uint8Array(n * 4), T = new Float32Array(n), Sn = new Float32Array(n), Gr = new Float32Array(n);
+      for (let i = 0; i < n; i++) { Sn[i] = v[3 * i + 1]; Gr[i] = v[3 * i + 2]; T[i] = v[3 * i] + Sn[i] + Gr[i]; }
+      const r = Math.round((IX.res || 0) * NXC / (IX.fenetre[1] - IX.fenetre[0]) * .65), Tl = r ? flou(T.slice(), NXC, NYC, r) : T;
+      if (r) { flou(Sn, NXC, NYC, r); flou(Gr, NXC, NYC, r); }
+      for (let i = 0; i < n; i++) { const tt = T[i], d = Tl[i] > 1e-4 ? 1 / Tl[i] : 0, fs = Math.min(1, Sn[i] * d), fg = Math.min(1 - fs, Gr[i] * d);
+        e[4 * i] = Math.min(255, Math.round(255 * Math.log1p(4 * tt) / Math.log(4001))); e[4 * i + 1] = Math.round(255 * fs); e[4 * i + 2] = Math.round(255 * fg); e[4 * i + 3] = 255; }
+      return e; }
     function base(a) {   // cumul (mm) de S.t0 à l'heure a, par type ; null si une heure manque
       if (CB.a === a && CB.v) return CB.v; const n = NXC * NYC; if (!n) return null;
       const ajoute = (v, h) => { const H = PCU.get(h), hp = PREC(h), w = Math.max(0, Math.min(1, (h - Math.max(hp, S.t0)) / Math.max(1e-6, h - hp))); if (!H) return false; for (let i = 0; i < 3 * n; i++) v[i] += DEC[H[i]] * w; return true; };
@@ -238,10 +257,15 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         float jour(){ float lon = radians(dom.x + q.x*(dom.y-dom.x)), lat = 2.*atan(exp(radians(dom.z - q.y*(dom.z-dom.w)))) - 1.5708, ha = radians((sol.x-12.)*15.) + lon;
           return smoothstep(-.15, .06, sin(lat)*sin(sol.y) + cos(lat)*cos(sol.y)*cos(ha)); }
         vec3 fondJN(){ vec3 b = texture2D(A, q).rgb; float lum = pow(texture2D(B, q).g, 1.15); vec3 n = b*vec3(.10,.14,.24)+vec3(.006,.012,.03)+vec3(1.,.78,.46)*lum*1.15; n = mix(n, n*vec3(.85,.95,1.25), .5); return mix(n, b, jour()); }
-        vec3 cumul(){ vec4 cb = texture2D(C, q); vec3 h = texture2D(Hh, q).rgb; float bt = (exp(cb.r*log(4001.))-1.)/4., hr = dl(h.r), hs = dl(h.g), hg = dl(h.b);
-          float tot = bt + w*(hr+hs+hg), sn = bt*cb.g + w*hs, gr = bt*cb.b + w*hg, pl = max(tot-sn-gr, 0.), k = 0.;
+        // cumul : C = cumul jusqu'à l'échéance a, Hh = précipitations de l'intervalle (a, b] ; même codage (total en log, parts de neige et de grésil lissées) ;
+        // w = part de l'intervalle déjà écoulée (0 à 1), jamais des heures : l'image « h » est la quantité de tout l'intervalle (3 ou 6 h pour ICON, GFS, IFS, ARPEGE)
+        float dc(float v){ return (exp(v*log(4001.))-1.)/4.; }
+        vec3 cumul(){ vec4 cb = texture2D(C, q), h = texture2D(Hh, q); float bt = dc(cb.r), ht = dc(h.r);
+          float tot = bt + w*ht, sn = bt*cb.g + w*ht*h.g, gr = bt*cb.b + w*ht*h.b, pl = max(tot-sn-gr, 0.), k = 0.;
           for (int i = 0; i < ${CUMB.length}; i++) if (tot >= CB[i]) k = float(i);   // classe du total (paliers nets, comme sur Météociel)
-          float x = (k+.5)/${CUMB.length}.; vec3 col = (texture2D(Pal, vec2(x, 1./6.)).rgb*pl + texture2D(Pal, vec2(x, .5)).rgb*sn + texture2D(Pal, vec2(x, 5./6.)).rgb*gr)/max(tot, 1e-6);
+          // couleur du type dominant (pluie, neige ou grésil) dans la classe du total ; fondu étroit seulement là où deux types se valent (pas de teinte mêlée absente de la légende)
+          vec3 p = vec3(pl, sn, gr)/max(tot, 1e-6); p *= p; p *= p; p *= p; p /= max(p.x+p.y+p.z, 1e-9);
+          float x = (k+.5)/${CUMB.length}.; vec3 col = texture2D(Pal, vec2(x, 1./6.)).rgb*p.x + texture2D(Pal, vec2(x, .5)).rgb*p.y + texture2D(Pal, vec2(x, 5./6.)).rgb*p.z;
           return mix(jn > .5 ? fondJN() : texture2D(Fb, q).rgb, col, tot >= CB[0] ? .96 : 0.); }
         void main(){ vec2 e = avecF > .5 ? d() : vec2(0.); vec3 c = mode > .5 ? cumul() : mix(texture2D(A, q - e*u).rgb, texture2D(B, q + e*(1.-u)).rgb, u);
           if (aOmb > .5) { float s = texture2D(O, q).r; c = mix(c, vec3(sl(c.r,s), sl(c.g,s), sl(c.b,s)), oa); } gl_FragColor = vec4(c, 1.); }`));
@@ -256,7 +280,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       // palettes du cumul (mêmes points que cartes_modeles_rendu.py), indexées en log de 0,1 à 200 mm : pluie, neige, grésil
       const rp = st => x => { if (x <= st[0][0]) return st[0][1]; for (let i = 1; i < st.length; i++) if (x <= st[i][0]) { const f = (x - st[i - 1][0]) / (st[i][0] - st[i - 1][0]); return st[i - 1][1].map((c, k) => c + f * (st[i][1][k] - c)); } return st[st.length - 1][1]; };
       const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), RA = [[[.5, '#1E4FB8'], [2, '#2F7DF0'], [5, '#2FC3E8'], [10, '#3DDC97'], [20, '#C8E04A'], [40, '#F2B23A'], [70, '#F0643C'], [100, '#D03B8C'], [150, '#9B3BD0']],
-        [[.5, '#6A30F0'], [2, '#8354FF'], [5, '#9C7BFF'], [10, '#B7A2FF'], [20, '#E2D8FF'], [40, '#FFFFFF']], [[.1, '#C87A2E'], [1, '#F0A048'], [5, '#FFC977']]].map(st => rp(st.map(([v, c]) => [v, hx(c)])));
+        NEIGE_C, [[.1, '#C87A2E'], [1, '#F0A048'], [5, '#FFC977']]].map(st => rp(st.map(([v, c]) => [v, hx(c)])));
       // une couleur par classe du cumul (CUMB) : pluie = CUMC, neige et grésil = leur rampe prise au milieu de la classe
       const NC = CUMB.length, pal = new Uint8Array(NC * 3 * 4); RA.forEach((f, r) => { for (let i = 0; i < NC; i++) { const c = r ? f(Math.sqrt(CUMB[i] * (CUMB[i + 1] || 300))) : hx(CUMC[i]); pal.set([...c.map(Math.round), 255], (r * NC + i) * 4); } });
       g.uniform1fv(U('CB'), new Float32Array(CUMB));
@@ -542,14 +566,12 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const proche = (h, ok) => { for (let d = 0; d <= 8; d++) for (const x of [h - d, h + d]) if (ok(x)) return x; return null; };
     function fondCumul(t, a) {
       const g = GL.g, v = base(a), hb = SUIV(a), H = PCU.get(hb); if (!v || !FBok) return; const n = NXC * NYC;
-      if (GL.ca !== a) { const e = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const r = v[3 * i], sn = v[3 * i + 1], gr = v[3 * i + 2], tt = r + sn + gr;   // total en log, parts de neige et de grésil
-          e[4 * i] = Math.round(255 * Math.log1p(4 * tt) / Math.log(4001)); e[4 * i + 1] = tt > 0 ? Math.round(255 * sn / tt) : 0; e[4 * i + 2] = tt > 0 ? Math.round(255 * gr / tt) : 0; e[4 * i + 3] = 255; }
-        GL.brut(GL.cT, NXC, NYC, g.RGBA, e); GL.ca = a; }
-      if (GL.ha !== hb) { GL.brut(GL.hT, NXC, NYC, g.RGB, H || new Uint8Array(n * 3)); GL.ha = hb; }
+      if (GL.ca !== a) { GL.brut(GL.cT, NXC, NYC, g.RGBA, texCumul(v)); GL.ca = a; }   // cumul jusqu'à a : total en log, parts de neige et de grésil
+      if (GL.ha !== hb) { const d = new Float32Array(3 * n); if (H) for (let i = 0; i < 3 * n; i++) d[i] = DEC[H[i]]; GL.brut(GL.hT, NXC, NYC, g.RGBA, texCumul(d)); GL.ha = H ? hb : null; }   // intervalle (a, hb]
       if (!GL.fb) GL.fb = GL.tex(FBI);
       g.uniform1f(GL.U('jn'), 0);   // cumul : fond sombre uni (fond_base.webp : terre et mer), sans jour/nuit ni relief (demande de Raph : comme la version du 13/12 après-midi, sans le relief)
       [GL.vide, GL.vide, GL.vide, GL.omb || GL.vide, GL.cT, GL.hT, GL.fb, GL.palT].forEach((tx, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, tx); });
-      g.uniform4f(GL.U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(GL.U('mode'), 1); g.uniform1f(GL.U('w'), hb > a ? Math.max(0, t - Math.max(a, S.t0)) : 0);
+      g.uniform4f(GL.U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(GL.U('mode'), 1); g.uniform1f(GL.U('w'), PART(t, a, hb));
       g.uniform1f(GL.U('avecF'), 0); g.uniform1f(GL.U('aOmb'), 0); g.uniform1f(GL.U('oa'), 1); g.drawArrays(g.TRIANGLES, 0, 3); }   // fond sombre uni : ni relief, ni jour et nuit
     function fond(a, b, u) {
       if (S.p === 'cumul' && GL) return fondCumul(S.t, a);
@@ -804,8 +826,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       S.t0 = TMIN();   // départ du cumul : l'instant de départ de la lecture (heures depuis le run)
       try { GL = initGL(); } catch (e) { console.warn('WebGL', e); GL = null; } if (!GL) $('toile').getContext('2d');   // sans WebGL : fondu enchaîné simple
       grilleXY(); panneau(); precharge(S.t); rebuild(); root.__stopLecture = () => { if (S.play) lecture(false); }; root.__va = t => { lecture(false); S.t = t; precharge(t); peins(); };
-      root.__cumul = (lon, lat) => { const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), [a, hb2, uu2] = AB(S.t), v = base(a), H = PCU.get(hb2); if (!v) return null;   // essais : cumul (mm) au point, tel que dessiné
-        const j = Math.round((lon - lo0) * sc / IX.W * NXC - .5), i = Math.round((my(la1) - my(lat)) * sc / IX.H * NYC - .5), q = i * NXC + j, w = uu2 * Math.min(1, Math.max(0, (S.t - Math.max(a, S.t0)) / Math.max(1e-6, S.t - a))); return [0, 1, 2].reduce((x, k) => x + v[3 * q + k] + w * (H ? DEC[H[3 * q + k]] : 0), 0); };   // pour les essais automatiques
+      root.__cumul = (lon, lat) => { const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), [a, hb2] = AB(S.t), v = base(a), H = PCU.get(hb2); if (!v) return null;   // essais : cumul (mm) au point, tel que dessiné
+        const j = Math.round((lon - lo0) * sc / IX.W * NXC - .5), i = Math.round((my(la1) - my(lat)) * sc / IX.H * NYC - .5), q = i * NXC + j, w = PART(S.t, a, hb2); return [0, 1, 2].reduce((x, k) => x + v[3 * q + k] + w * (H ? DEC[H[3 * q + k]] : 0), 0); };   // pour les essais automatiques
       $('rng').oninput = e => { if (S.play) lecture(false); va(+e.target.value); };
       $('pars').onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; if (root.__ensFerme) root.__ensFerme(); S.p = b.dataset.p; S.fam = FAMDE(S.p); S.pv = null; garde('carte', S.p); panneau(); precharge(S.t); rebuild(); };
       if (!CMP) for (const [id] of MODS) if (DISPO[id] === undefined) fetch((window.DATA_BASE || '') + `d/modeles/${id}/index.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)
