@@ -2314,7 +2314,7 @@ const quand7 = P => { const i = P.map(p => PER7.indexOf(p)), suite = i.every((x,
 const cat7 = v => v == null ? null : v < .15 ? 0 : v <= .35 ? 1 : v <= .7 ? 2 : v < .95 ? 3 : 4;
 const MAT7 = ['matinée ensoleillée', 'matinée assez ensoleillée', 'matinée entre soleil et nuages', 'matinée très nuageuse', 'matinée grise'];
 const JOU7 = ['grand soleil toute la journée', 'belle journée, quelques nuages', 'soleil et nuages en alternance', 'ciel très nuageux', 'journée grise'];
-function resume7(d, L, pv) {
+function resume7(d, L, pv, z) {
   const g = d.v, moyC = (a, b) => { const v = g.c.filter((_, k) => g.hr[k] >= a && g.hr[k] < b); return v.length ? moy(v) : null; };
   const kM = cat7(moyC(7, 12)), kA = cat7(moyC(12, 18)), kJ = cat7(moyC(7, 18)), egal = kM == null || kA == null || Math.abs(kM - kA) <= 1;
   // le ciel, sans la pluie
@@ -2394,7 +2394,13 @@ function resume7(d, L, pv) {
   const temp = [d.hi <= 0 ? `pas de dégel (maxi ${fr(Math.round(d.hi))}°)` : tmin <= 0 ? `gel le matin (${fr(Math.round(tmin))}°)` : '',
     Math.abs(dv) >= 3 ? `${Math.abs(dv) >= 5 ? 'nettement ' : ''}${dv > 0 ? (d.hi >= 20 ? 'plus chaud' : 'plus doux') : 'plus frais'} que la veille (${dv > 0 ? '+' : '−'}${Math.abs(dv)}°)` : '',
     isFinite(fmin) && fmin <= 0 && tj - fmin >= 4 ? `ressenti ${fr(Math.round(fmin))}° avec le vent` : ''].filter(Boolean);
-  const un = MAJ(eau) + (ventNotable ? ', ' + vent : '') + (temp.length && /^gel|^pas de dégel/.test(temp[0]) ? ', ' + temp[0] : '') + '.';
+  // inversion (iso7 : −1° ou moins au lieu, 0 °C au moins 200 m plus haut) pendant au moins 6 h d'affilée dans la journée (deux créneaux de 3 h, ou un de 6 h
+  // au-delà du 6e jour) : « air plus doux en altitude le soir (0 °C vers 2 100 m) », iso 0 médian de ces créneaux arrondi à 100 m. Un seul créneau de 3 h :
+  // rien dans la phrase (le libellé de la ligne Iso 0 suffit)
+  const iv = L.map(o => iso7(o, z).inv), Lv = L.filter((o, j) => iv[j]);
+  let du = 0, dx = 0; L.forEach((o, j) => { du = iv[j] ? du + Math.max(1, o.st) : 0; dx = Math.max(dx, du); });
+  const inv = dx >= 6 ? `air plus doux en altitude ${quand7(PER7.filter(p => Lv.some(o => per7(o) === p)))} (0${NB}°C vers ${NBm(Math.round(scMed(Lv.map(o => o.z0)) / 100) * 100)}${NB}m)` : '';
+  const un = MAJ(eau) + (ventNotable ? ', ' + vent : '') + (temp.length && /^gel|^pas de dégel/.test(temp[0]) ? ', ' + temp[0] : '') + (inv ? ', ' + inv : '') + '.';
   return { un, p1: MAJ(eau) + '.', p2: MAJ([...temp, vent].join(', ')) + '.', sec, gx, wx };
 }
 // en-tête d'un jour : le jour en grand, puis une phrase qui résume la journée sur toute la largeur. Plus de bloc « mini / maxi · pluie » à droite (choix de Raph, variante A) :
@@ -2402,7 +2408,7 @@ function resume7(d, L, pv) {
 // Bouton seulement s'il y a au moins 2 scénarios ; un seul (les 31 versions donnent le même type de temps) : pas de bouton « Scénarios » qui n'ouvrirait
 // qu'un scénario, mais une ligne sous la phrase qui dit d'où vient le doute (scPourquoi1) : « incertain » avec un seul scénario semblait absurde
 // (Saint-Pierre-de-Chartreuse, vendredi 25/12 : incertain 36 %, maxi de −1 à 3° et mini de −5 à −2° selon les versions, 5 sur 31 avec un peu de neige).
-const J7h = ({ d, c, i, L, p6, pv }) => { const r = L && L.length ? resume7(d, L, pv) : null, R = useSc(d.conf ? c : null, d, i), n = R ? R.S.length : 0, why = n === 1 ? scPourquoi1(R) : '';
+const J7h = ({ d, c, i, L, p6, pv, z }) => { const r = L && L.length ? resume7(d, L, pv, z) : null, R = useSc(d.conf ? c : null, d, i), n = R ? R.S.length : 0, why = n === 1 ? scPourquoi1(R) : '';
   return html`<div class="t7jh t7ja"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span>
   ${d.conf && n > 1 && html`<span class="t7jm t7jsc"><${ScBt} d=${d} c=${c} i=${i} n=${n}/></span>`}
   <p class="t7jx">${r ? r.un : d.x}${why && html`<span class="t7ji">${why}</span>`}</p></div>`; };
@@ -2599,20 +2605,24 @@ const JN7 = (im, n) => (n ? JN7N[im] : JN7D[im]) || im;
 // iso 0 d'une ligne, lu avec l'altitude du lieu (z, m ; null si inconnue) et sa température :
 // - il fait au moins 1 °C au lieu mais l'iso 0 serait au sol ou sous le lieu : impossible dans un même profil (désaccord entre modèles : température du
 //   mélange, iso 0 d'IFS seul) -> « – » plutôt qu'un « sol » faux ;
-// - il gèle franchement au lieu (-1 °C ou moins) et le 0 °C est au moins 500 m au-dessus : l'air est plus doux en altitude (inversion, air froid piégé
-//   au sol) ; l'iso 0 affiché est bien celui du haut (le 0 °C « libre », celui qui compte pour la neige et le gel en altitude), avec la mention « inversion ».
+// - il gèle franchement au lieu (-1 °C ou moins) et le 0 °C est au moins 200 m au-dessus : l'air est plus doux en altitude (inversion, air froid piégé
+//   au sol) ; l'iso 0 affiché est bien celui du haut (le 0 °C « libre », celui qui compte pour la neige et le gel en altitude), avec la mention « inversion »
+//   (détail du créneau, petit libellé sous la valeur de la ligne Iso 0, et dans la phrase du jour quand elle dure au moins 6 h : voir resume7).
+//   Seuil abaissé de 500 à 200 m (demande de Raph du 16/12) : à Saint-Pierre-de-Chartreuse (891 m), lundi 21 à 22 h, −1° au lieu et 0 °C vers 1 200 m
+//   n'étaient pas signalés.
 //   Pas pour 0 °C sous un iso 0 un peu plus haut : sous la neige, c'est la couche de fonte habituelle (neige 300 à 500 m sous l'iso 0), pas une inversion.
 const iso7 = (o, z) => { const t = Math.round(o.t), v = o.z0; if (v == null) return { v: null };
   if (t >= 1 && (v < 50 || (z != null && v < z - 200))) return { v: null, inc: 1 };
-  return { v, inv: z != null && t <= -1 && v >= z + 500 }; };
+  return { v, inv: z != null && t <= -1 && v >= z + 200 }; };
 // variante « frise » : les créneaux du jour deviennent des colonnes, de gauche à droite (esprit météogramme) ; une vraie courbe de température,
 // la pluie et la neige en barres, le vent (en couleur seulement si les rafales sont fortes), puis une ligne discrète : humidité, iso 0, pression.
 // Échelle de température plus contrastée entre 0 et 15 °C (bleu, turquoise, vert, ocre, orange) que celle des cases colorées.
 const ECF = [[-10, '#6A5BD6'], [-4, '#4B72E0'], [0, '#2C8FE8'], [4, '#16A6BC'], [8, '#34AC6A'], [10, '#97BE36'], [12, '#E2AC22'], [16, '#EB8A2A'], [21, '#E2612E'], [27, '#CB3A43'], [33, '#A3245A']];
 const PLF = o => o.vg ? ['#E58AB5', '#A3245A'] : o.ne ? ['#9C7BFF', '#5B3FC4'] : ['#3A86E4', '#1F5FC4'];   // barre, chiffre : pluie bleue, neige lavande, pluie verglaçante rose
 const opq7 = o => o.rq == null || o.rq >= 70 ? 1 : o.rq >= 40 ? .62 : .38;   // barre plus pâle quand la pluie est peu probable
+// sous la valeur, petit libellé « inversion » quand l'air est plus doux en altitude (voir iso7)
 const Iso7 = ({ o, z }) => { const r = iso7(o, z);
-  return html`<span title=${r.inc ? 'Iso 0 incertain : les modèles ne s’accordent pas' : undefined}>${r.v == null ? '–' : r.v < 50 ? 'sol' : NBm(Math.round(r.v / 50) * 50)}</span>`; };   // en mètres (unité dans l'intitulé de la ligne)
+  return html`<span title=${r.inc ? 'Iso 0 incertain : les modèles ne s’accordent pas' : r.inv ? 'Inversion : plus doux en altitude qu’au sol' : undefined}>${r.v == null ? '–' : r.v < 50 ? 'sol' : NBm(Math.round(r.v / 50) * 50)}</span>${r.inv && html`<small class="t7iv"><span class="vh">, </span>inversion</small>`}`; };   // en mètres (unité dans l'intitulé de la ligne)
 // iso 0 utile ce jour-là ? Masqué quand, sur tout le jour, il reste au moins ISO7M mètres au-dessus du lieu (altitude z, 0 si inconnue) : la neige tombe
 // en général 300 à 500 m sous l'iso 0 (jusqu'à 700-800 m sous une forte averse) et l'iso 0 peut baisser de quelques centaines de mètres entre deux
 // créneaux ; à 1 500 m au-dessus, ni neige ni gel ne concernent le lieu. Gardé dès qu'il descend, et en montagne (le lieu est plus haut, l'iso 0 plus près).
@@ -2694,7 +2704,7 @@ const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?
   <li><b>Petite goutte</b> : risque de pluie alors que rien n’est prévu (dès 50${NB}%, aussi une petite goutte ou un petit flocon pâles sous le picto du ciel).</li>
   <li><b>Flocon</b> (régions de montagne) : « neige dès », en mètres, altitude à partir de laquelle il tombe surtout de la neige ; pluie et neige mêlées sur environ 250${NB}m en dessous, pluie plus bas (d’après AROME tant qu’il la donne, environ deux jours, puis estimée 175 à 275${NB}m sous l’iso 0).</li>
   <li><b>Vent</b> : moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales.</li>
-  <li><b>Iso 0</b> : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu.</li>
+  <li><b>Iso 0</b> : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu ; « inversion » dessous : il gèle au lieu mais il fait plus doux en altitude (air froid piégé au sol).</li>
   <li><b>Pression</b> : au niveau de la mer (hPa).</li>
   <li>${LEG7SW('#F0F2F8')}${LEG7SW('#FFF3DD')}<b>Colonnes</b> : teintées la nuit ; dorée pour le créneau en cours.</li>
   <li><b>Zone pâle autour de la courbe</b> : fourchette selon les modèles, montrée quand ils s’écartent d’au moins 3${NB}°C.</li>
@@ -2835,7 +2845,7 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   if (mont7(c, zl)) L.forEach((l, i) => l.forEach(o => { o.ln = lim7(c, S, D8[i], o, zl); }));
   const [gr, setGr] = useState(T7G), vue = () => { try { sessionStorage.setItem(T7V, gr ? 't' : 'g'); } catch { } setGr(!gr); };
   const [ouv, setOuv] = useState(T7O), sRef = useRef(null), bRef = useRef(null), av = useRef(null), id = 't7s-' + c.id;
-  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)} pv=${D8[i - 1]}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/></div>`;
+  const jour = (d, i) => html`<div class="t7d"><${J7h} d=${d} c=${c} i=${i} L=${L[i]} p6=${!!(L[i].length && L[i][0].st >= 6)} pv=${D8[i - 1]} z=${zl}/><${Tab7} L=${L[i]} tr=${tr[i]} k=${c.id + '-' + i} al=${`Prévisions du ${d.p.j} ${d.p.d}, de gauche à droite`} nu=${nuit7(c, i)} z=${zl} mo=${mont7(c, zl)} mt=${d.p.k === pn.k ? hn : null} bd=${BD[i]} jn=${`${MAJ(d.p.j)} ${d.p.d}`}/></div>`;
   const bascule = () => { const s = sRef.current, b = bRef.current; av.current = { h: s ? s.getBoundingClientRect().height : 0, y: b ? b.getBoundingClientRect().top : 0, o: !ouv };
     try { sessionStorage.setItem(T7K, ouv ? '0' : '1'); } catch { } setOuv(!ouv); };
   // ouverture : de la hauteur coupée à la hauteur complète, le fondu se résorbe en même temps ; fermeture : immédiate, le bouton reste sous les yeux
