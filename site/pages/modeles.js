@@ -132,7 +132,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     // puis mêlées ; le relief ombré est appliqué dans le même passage. Lignes : le champ lui-même (grille de 0,2°) est interpolé entre a et a+1 et les
     // isolignes sont retracées à chaque image (marching squares), étiquettes comprises ; centres A/D et flèches du vent interpolés aussi.
     const VIT = 1.6, PCU = new Map(), PCP = {}, CB = { a: null, v: null }, LP = {}, VENT = {}, VP = {}, ISO = {}, IP = {}, IMG = new Map(), TEX = new Map(), FLX = {}, DEJA = new Set();
-    let VB = null, K = 1, B0 = [], BV = [], tex = '', hPt = null, raf = 0, tPrec = 0, finT = 0, GL = null, ombOk = false; const stats = root.__stats = { images: 0, s: 0, ms: 0 };
+    let vf = .4, preA = null, preN = 0, VB = null, K = 1, B0 = [], BV = [], tex = '', hPt = null, raf = 0, tPrec = 0, finT = 0, GL = null, ombOk = false; const stats = root.__stats = { images: 0, s: 0, ms: 0 };
     const OMB = imgX(); OMB.src = 'img/modeles-ombrage.webp'; OMB.decode().then(() => { ombOk = true; if (GL) GL.omb = GL.tex(OMB); peins(); }).catch(() => {});
     const TMAX = () => IX.echeances[IX.echeances.length - 1];
     const TMIN = () => Math.max(IX.echeances[0], Math.min(TMAX(), Math.ceil((Date.now() - Date.parse(IX.run)) / 9e5 - .02) / 4));   // quart d'heure suivant, comme la page Prévision
@@ -145,10 +145,17 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const chargeI = (c, h) => IP[c + h] || (IP[c + h] = fetch(`${BASE}iso_${c}_h${pad(h)}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { const z = ISO[c + h] = new Int16Array(b); if (champs().includes(c)) frais(h, 1); return z; }).catch(e => { delete IP[c + h]; throw e; }));
     function chargeF(p) { const c = FLC(p); if (FLX[c] !== undefined || !(IX.flux && IX.flux.cartes.includes(c))) return; FLX[c] = null;   // un fichier par carte : toutes les paires d'heures
       const im = imgX(); im.src = `${BASE}flux_${c}.webp${VQ}`; im.decode().then(() => { FLX[c] = im; peins(); }).catch(() => { delete FLX[c]; }); }
+    // avec WebGL, l'image est décodée hors du fil principal (createImageBitmap) puis envoyée en texture à l'avance (prepare) : plus de décodage ni d'envoi
+    // de 1 300 × 1 100 points au moment où l'heure change, ce qui figeait la lecture une fraction de seconde à chaque heure ; l'image décodée est libérée
+    // dès qu'elle est en texture (la texture suffit ; si elle est jetée, l'image est rechargée depuis le cache)
+    const BMO = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; const CHAUD = new Set();   // images déjà demandées pour le cache
     function image(p, h) { const q = p + '|' + h; let o = IMG.get(q); if (o) return o;
-      const im = imgX(); im.decoding = 'async'; o = { im, ok: false, h }; IMG.set(q, o); im.src = img(p, h);
-      im.decode().then(() => { o.ok = true; if (cour().includes(p) && Math.abs(h - S.t) < 2 * PASM()) peins(); }).catch(() => IMG.delete(q));
-      const cu = k2 => cour().includes(k2.split('|')[0]); if (IMG.size > 32) [...IMG.entries()].filter(([k2]) => !cu(k2)).concat([...IMG.entries()].filter(([k2, v]) => cu(k2) && Math.abs(v.h - S.t) > 6)).slice(0, IMG.size - 28).forEach(([k2]) => { IMG.delete(k2); const t = TEX.get(k2); if (t && GL) { GL.g.deleteTexture(t); TEX.delete(k2); } });
+      o = { im: null, ok: false, h }; IMG.set(q, o); const pret_ = () => { o.ok = true; if (cour().includes(p) && Math.abs(h - S.t) < 2 * PASM() && !S.play) peins(); };
+      const classique = () => { if (IMG.get(q) !== o) return; const im = imgX(); im.decoding = 'async'; o.im = im; im.src = img(p, h); im.decode().then(pret_).catch(() => { if (IMG.get(q) === o) IMG.delete(q); }); };
+      if (GL && typeof createImageBitmap === 'function') fetch(img(p, h)).then(r => r.ok ? r.blob() : Promise.reject(new Error(r.status))).then(b => createImageBitmap(b, BMO))
+        .then(bm => { if (IMG.get(q) !== o) { bm.close(); return; } o.im = bm; pret_(); }, e => { if (/^\d+$/.test(e && e.message)) { if (IMG.get(q) === o) IMG.delete(q); } else classique(); });
+      else classique();
+      const cu = k2 => cour().includes(k2.split('|')[0]); if (IMG.size > 32) [...IMG.entries()].filter(([k2]) => !cu(k2)).concat([...IMG.entries()].filter(([k2, v]) => cu(k2) && Math.abs(v.h - S.t) > 6)).slice(0, IMG.size - 28).forEach(([k2, v]) => { IMG.delete(k2); if (v.im && v.im.close) v.im.close(); const t = TEX.get(k2); if (t && GL) { GL.g.deleteTexture(t); TEX.delete(k2); } });
       return o; }
     // cumul « depuis maintenant » : pluie, neige et grésil de chaque heure (pcum_hXX.webp, codage log), additionnés ici depuis l'heure de départ S.t0
     const LH = Math.log(401) / 255, DEC = Float32Array.from({ length: 256 }, (_, v) => (Math.exp(v * LH) - 1) / 4);
@@ -173,7 +180,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       if ((S.p === 'cumul' || nebOn()) && !FBI) { FBI = imgX(); FBI.src = `${BASE}fond_base.webp${VQ}`; FBI.decode().then(() => { FBok = true; peins(); }).catch(() => { FBI = null; }); }
       if (S.p === 'cumul') { if (!FBI) { FBI = imgX(); FBI.src = `${BASE}fond_base.webp${VQ}`; FBI.decode().then(() => { FBok = true; peins(); }).catch(() => { FBI = null; }); }
         for (const h of IX.echeances) if (h >= h1() && h >= PREC(a)) chargeP(h); for (const h of IX.echeances) if (h >= h1() && h < a) chargeP(h); return; }
-      for (const d of [0, 1, 2, -1, 3, 4, 5, 6, 7, 8, 9, 10]) { const h = IX.echeances[EI + d]; if (h == null) continue; for (const q of cour()) if (!(q !== S.p && h < 1)) image(q, h); chargeL(h); if (fleOn()) chargeV(h); if (chOn() && d < 4 && h >= 1) valR(h); for (const c of champs()) chargeI(c, h); }
+      for (const d of [0, 1, 2, -1, 3, 4, 5, 6, 7, 8, 9, 10]) { const h = IX.echeances[EI + d]; if (h == null) continue; for (const q of cour()) if (!(q !== S.p && h < 1)) { if (d <= 4) image(q, h); else if (!IMG.has(q + '|' + h) && !CHAUD.has(q + h)) { CHAUD.add(q + h); fetch(img(q, h)).catch(() => CHAUD.delete(q + h)); } } chargeL(h); if (fleOn()) chargeV(h); if (chOn() && d < 4 && h >= 1) valR(h); for (const c of champs()) chargeI(c, h); }
       if (DEJA.has(S.p)) return; DEJA.add(S.p);   // puis tout le reste du run, en douceur, dans le cache du navigateur
       const p = S.p, hs = IX.echeances.filter(h => h >= Math.floor(TMIN())); let i = 0;
       const f = () => { if (fini || p !== S.p) { DEJA.delete(p); return; } for (let n = 0; n < 2 && i < hs.length; n++, i++) { for (const q of cour()) if (!(q !== S.p && hs[i] < 1)) fetch(img(q, hs[i])).catch(() => {}); chargeL(hs[i]); for (const c of champs()) chargeI(c, hs[i]); } if (i < hs.length) setTimeout(f, 250); }; setTimeout(f, 600); }
@@ -394,9 +401,16 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       g.uniform1f(U('mode'), pl ? 1 : 0); g.uniform1f(U('acc'), accOn() ? 1 : 0); g.uniform1f(U('jn'), S.jn ? 1 : 0); g.uniform1f(U('px'), VB[2] / IX.W / $('toile').width); g.uniform2f(U('sol'), hu, de); g.uniform4f(U('dom'), lo0, lo1, my(la1), my(la0));
       g.drawArrays(g.TRIANGLES, 0, 3); g.useProgram(GL.pr); return true; }
 
-    function texture(p, h) { const q = p + '|' + h; let t = TEX.get(q); if (t) return t; const o = IMG.get(q); if (!o || !o.ok) return null; t = GL.tex(o.im); TEX.set(q, t);
-      if (TEX.size > 8) for (const [k2, v] of TEX) { if (TEX.size <= 6) break; const hh = +k2.split('|')[1]; if (!cour().includes(k2.split('|')[0]) || Math.abs(hh - S.t) > 2 * PASM()) { GL.g.deleteTexture(v); TEX.delete(k2); } }
+    const fenT = h => { const E = IX.echeances, i = E.indexOf(PRE(S.t)), j = E.indexOf(h); return j >= i - 1 && j <= i + 3; };   // textures gardées : échéance d'avant à 3 échéances après
+    function texture(p, h) { const q = p + '|' + h; let t = TEX.get(q); if (t) return t; const o = IMG.get(q); if (!o || !o.ok || !o.im) return null; t = GL.tex(o.im); TEX.set(q, t);
+      if (o.im.close) { o.im.close(); o.im = null; }
+      if (TEX.size > 10) for (const [k2, v] of TEX) { if (TEX.size <= 8) break; const [p2, h2] = k2.split('|'); if (!cour().includes(p2) || !fenT(+h2)) { GL.g.deleteTexture(v); TEX.delete(k2); const o2 = IMG.get(k2); if (o2 && !o2.im) IMG.delete(k2); } }
       return t; }
+    // pendant la lecture, une texture (ou une tuile de mouvement) d'avance par image : les 3 échéances suivantes sont prêtes avant d'être atteintes
+    function prepare() { if (!GL || !IX || S.p === 'cumul') return; const E = IX.echeances, i = E.indexOf(PRE(S.t));
+      for (let d = 0; d <= 3; d++) { const h = E[i + d]; if (h == null) break; for (const p of cour()) { const q = p + '|' + h, o = IMG.get(q); if (o && o.ok && o.im && !TEX.has(q)) { texture(p, h); return; } } }
+      const fl = cielOn() ? (S.p === 'precip' ? ['precip', 'nuages'] : ['nuages']) : [S.p];
+      for (let d = 1; d <= 2; d++) { const h = E[i + d]; if (h == null || h >= TMAX()) break; for (const c of fl) { const k = FLC(c), j = E.indexOf(h); if (FLX[k] && IX.flux && !GL.fl[k + j]) { tuileFlux(c, h); return; } } } }
     function tuileFlux(p, a0) { const c = FLC(p), im = FLX[c]; if (!im || !IX.flux) return null; const a = IX.echeances.indexOf(a0); if (a < 0) return null; const q = c + a; if (GL.fl[q]) return GL.fl[q];
       const nx = IX.flux.nx, ny = IX.flux.ny; if ((a + 1) * ny > im.naturalHeight) return null; const cv = Object.assign(document.createElement('canvas'), { width: 2 * nx, height: ny });
       cv.getContext('2d').drawImage(im, 0, -a * ny); const keys = Object.keys(GL.fl); if (keys.length > 6) { GL.g.deleteTexture(GL.fl[keys[0]]); delete GL.fl[keys[0]]; } return (GL.fl[q] = GL.tex(cv)); }
@@ -498,7 +512,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       if (GL) GL.g.uniform1f(GL.U('mode'), 0);
       const ok = h => (IMG.get(S.p + '|' + h) || {}).ok, ha = ok(a) ? a : proche(a, ok); if (ha == null) return;
       const P = PARS[S.p], hb = ha === a && u > .002 && ok(b) ? b : ha, uu = hb === ha ? 0 : u;
-      if (!GL) { const c = $('toile').getContext('2d'); if (!c) return; const tr = im => { const sx = im.naturalWidth / IX.W, sy = im.naturalHeight / IX.H; c.drawImage(im, VB[0] * sx, VB[1] * sy, VB[2] * sx, VB[3] * sy, 0, 0, c.canvas.width, c.canvas.height); };
+      if (!GL) { const c = $('toile').getContext('2d'); if (!c) return; const tr = im => { const sx = (im.naturalWidth || im.width) / IX.W, sy = (im.naturalHeight || im.height) / IX.H; c.drawImage(im, VB[0] * sx, VB[1] * sy, VB[2] * sx, VB[3] * sy, 0, 0, c.canvas.width, c.canvas.height); };
         c.globalAlpha = 1; tr(IMG.get(S.p + '|' + ha).im); if (uu) { c.globalAlpha = uu; tr(IMG.get(S.p + '|' + hb).im); } if (ombOk) { c.globalCompositeOperation = 'soft-light'; c.globalAlpha = P.fonce ? 1 : .9; tr(OMB); c.globalCompositeOperation = 'source-over'; } c.globalAlpha = 1; return; }
       const g = GL.g, ta = texture(S.p, ha), tb = texture(S.p, hb) || ta, tf = uu && P.flux !== 0 ? tuileFlux(S.p, ha) : null; if (!ta) return;
       [ta, tb, tf || GL.vide, GL.omb || GL.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
@@ -654,8 +668,11 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     function boucle(n) {   // lecture : avance au rythme VIT ; si l'image suivante n'est pas prête, on attend au lieu de sauter ; à la fin, petite pause puis retour à maintenant
       if (!S.play || fini) return; raf = requestAnimationFrame(boucle); const dt = Math.min(80, n - (tPrec || n)) / 1000; tPrec = n; stats.s += dt;
       if (S.t >= TMAX() - 1e-6) { finT += dt; if (finT > 1.1) { finT = 0; va(TMIN()); } return; }
-      const nt = Math.min(TMAX(), S.t + dt * VIT * S.v); if (pret(AB(nt)[0]) && pret(AB(nt)[1])) { S.t = nt; peins(); } precharge(S.t); }
-    const lecture = on => { S.play = on; cancelAnimationFrame(raf); tPrec = 0; finT = 0; $('pi').setAttribute('d', on ? 'M5 3h3v12H5zM10 3h3v12h-3z' : 'M5 3l10 6-10 6z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Lecture');
+      if (PRE(S.t) !== preA || ++preN > 20) { preA = PRE(S.t); preN = 0; precharge(S.t); }   // à chaque nouvelle échéance (et de temps en temps), pas à chaque image
+      const [, b0] = AB(S.t), cible = pret(SUIV(b0)) ? 1 : .3; vf += (cible - vf) * Math.min(1, dt * 3);   // ralentit si l'échéance d'après n'est pas encore là
+      const nt = Math.min(TMAX(), S.t + dt * VIT * S.v * vf); if (pret(AB(nt)[0]) && pret(AB(nt)[1])) { S.t = nt; peins(); } else vf = 0;   // attente : repart en douceur
+      if (preN > 1) prepare(); }   // pas le jour où l'échéance change : le travail est étalé sur les images suivantes
+    const lecture = on => { S.play = on; cancelAnimationFrame(raf); tPrec = 0; finT = 0; vf = .4; $('pi').setAttribute('d', on ? 'M5 3h3v12H5zM10 3h3v12h-3z' : 'M5 3l10 6-10 6z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Lecture');
       if (on) { if (S.t >= TMAX()) va(TMIN()); raf = requestAnimationFrame(boucle); } else { S.t = Math.round(S.t * 4) / 4; peins(); } };
     // ---- filets de vent animés, comme la carte Prévision (carte.js) : mêmes particules (une pour 560 px²), même pas, même traînée ;
     // vent à 10 m de la grille 0,2° (iso_u10, iso_v10), interpolé entre deux heures ; arrêtés pendant un geste
