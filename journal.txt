@@ -1,0 +1,120 @@
+===== journal_prep.txt
+observations : 159216 mesures, 1537 stations, API {'v2'} en 147 s ; 11 départements en erreur
+stations retenues : 300 sur 1518
+cache : 18300 jours de prévisions et 18282 jours de mesures déjà là (sur 18300 visés)
+mesures : rien à télécharger
+prévisions : 0 requêtes à faire (5 stations × 7 jours au plus chacune)
+prévisions : 0 requêtes réussies, 0 échouées, 0 remises au prochain passage
+cache après ce passage : 18300 jours de prévisions, 18282 jours de mesures (sur 18300 visés)
+biais appris pour 300 stations sur 300 ; erreur moyenne (seconde moitié de la période) 1.40 °C -> 1.37 °C après correction
+durée : 0.0 min
+poids : 51 prévisions archivées, 7 fichiers de mesures lus
+poids des modèles : erreur, poids fixes gardés KeyError('run is not a file in the archive')
+relevés exportés : 1476 stations, 1476 avec altitude, dernier 2026-12-16 08:00:00+00:00
+===== parties/arome/journal.txt
+partie arome : reprise du cache (même run, même code), run 2026-12-16T03:00:00Z-51h, âge 5.8 h, calcul 611 s
+===== parties/ifs/journal.txt
+mode rapide : départements ['38'] - 512 communes, 809 sommets
+  IFS 45 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 39 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 48 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS niveaux 36 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 90 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 93 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', ConnectionResetError(104, 'Connection
+  IFS 96 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 102 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 99 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS niveaux 75 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 93 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS niveaux 84 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 96 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 102 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 99 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS niveaux 75 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS niveaux 84 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS niveaux 75 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 93 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS niveaux 84 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 96 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 99 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS 102 data.ecmwf.i ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS niveaux 132 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS niveaux 126 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS niveaux 126 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+  IFS niveaux 186 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed
+IFS : jusqu'à 288 h ( 72 échéances )
+IFS : 1148 requêtes pour 1876 champs
+IFS 2026-12-16 0 h ['10fg', '10u', '10v', '2d', '2t', 'hcc', 'lcc', 'mcc', 'msl', 'sf', 'ssrd', 'tcc', 'tp'] en 516 s
+IFS : nébulosité par étage (unités tcc (0 - 1), lcc (0 - 1), mcc (0 - 1), hcc (0 - 1) ) : moyenne 72 % ; couverture totale 78 %
+IFS : ensoleillement
+IFS : isotherme 0 °C sur 55 échéances sur 72 (niveaux (1000, 925, 850, 700, 600, 500) )
+IFS : air libre à l'altitude des lieux pour 3188 points
+IFS : limite pluie-neige (neige à 70 %) sur 54 échéances en 0.4 s
+IFS : humidité
+partie ifs : run 2026-12-16T00:00:00Z, complète, 541 s, 73.1 Mo
+complet=true
+cle=jl-ifs-F1-c075986e07-2026-12-16T000000Z-6cdd31bdd3
+partie ifs : calculée, run 2026-12-16T00:00:00Z, âge 8.9 h, calcul 541 s
+===== parties/montagne/journal.txt
+partie montagne : reprise du cache (même run, même code), run 2026121600+20261216, âge 8.8 h, calcul 215 s
+===== parties/arpege/journal.txt
+partie arpege : reprise du cache (même run, même code), run 2026-12-16T00:00:00Z, âge 8.8 h, calcul 77 s
+===== parties/icon/journal.txt
+partie icon : reprise du cache (même run, même code), run 2026-12-16T00:00:00Z, âge 8.8 h, calcul 88 s
+===== parties/noaa/journal.txt
+partie noaa : reprise du cache (même run, même code), run 2026121600+2026121600+2026121600, âge 8.8 h, calcul 19 s
+===== parties/ens/journal.txt
+partie ens : reprise du cache (même run, même code), run 2026121600+2026121600, âge 8.8 h, calcul 34 s
+===== journal_annexes.txt
+détail de l’air : 310 points, 76 Ko
+UV et air : 310 points ; 310 avec UV, 310 avec qualité de l’air
+skiradar : 315 stations, 124 avec hauteur de neige ; flux du 2026-12-16T08:46:50.197Z
+===== journal_melange.txt
+mode rapide : départements ['38'] - 512 communes, 809 sommets
+parties : arome 611 s (cache, run 2026-12-16T03:00:00Z-51h) | ifs 541 s (calcul, run 2026-12-16T00:00:00Z) | arpege 77 s (cache, run 2026-12-16T00:00:00Z) | icon 88 s (cache, run 2026-12-16T00:00:00Z) | noaa 19 s (cache, run 2026121600+2026121600+2026121600) | montagne 215 s (cache, run 2026121600+20261216) | ens 34 s (cache, run 2026121600+2026121600)
+stations mesurées : 1518
+  nuages bas 2026-12-16T04:00:00Z AROME 97 ARPEGE 0 ICON 0 GFS 0 -> retenu 49
+  nuages bas 2026-12-16T06:00:00Z AROME 91 ARPEGE 0 ICON 0 GFS 0 -> retenu 46
+  nuages bas 2026-12-16T08:00:00Z AROME 91 ARPEGE 0 ICON 0 GFS 0 -> retenu 46
+  nuages bas 2026-12-16T10:00:00Z AROME 33 ARPEGE 0 ICON 0 GFS 0 -> retenu 0
+  nuages bas 2026-12-16T12:00:00Z AROME 23 ARPEGE 0 ICON 0 GFS 0 -> retenu 0
+  nuages bas 2026-12-16T14:00:00Z AROME 1 ARPEGE 0 ICON 0 GFS 0 -> retenu 0
+  nuages bas 2026-12-16T16:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 0 -> retenu 0
+  nuages bas 2026-12-16T18:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 9 -> retenu 0
+  nuages bas 2026-12-16T20:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 13 -> retenu 0
+  nuages bas 2026-12-16T22:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 13 -> retenu 0
+  nuages bas 2026-12-17T00:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 0 -> retenu 0
+  nuages bas 2026-12-17T02:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 0 -> retenu 0
+nuages : avis de la majorité des modèles sur 51 heures sur 51
+biais corrigés heures : 300 stations apprises le 2026-12-16T08:49Z ; correction moyenne 0.03 °C
+recalage : 1428 stations, écart moyen mesure-prévision 1.56 °C -> 1.22 °C après recalage (stations voisines seules)
+prévision aux stations : 1518 stations, 13 heures
+mélange horaire AROME + ARPEGE + ICON-EU : 1518 heures
+/home/runner/work/meteo/meteo/modeles.py:617: RuntimeWarning: All-NaN slice encountered
+  with np.errstate(all='ignore'): med = np.nan_to_num(np.nanmedian(Xv, axis=0)); med_tous = np.nan_to_num(np.nanmedian(X, axis=0))
+iso 0 des jours mélangé (IFS + ICON-EU + GFS ) : modèles par échéance [2, 2, 2, 2] … [2, 2, 2, 2] ; écart moyen au seul IFS 119.0 m
+jours au pas de 3 h : 12 échéances ajoutées (forme GFS) [147] … [213] ; fin visée 216 h
+biais corrigés jours : 300 stations apprises le 2026-12-16T08:49Z ; correction moyenne 0.0 °C
+mélange des jours : IFS + ARPEGE + ICON-EU + GFS
+fourchettes : 13 jours
+historique : archive/2026121603.npz 501 ko
+mélange en 12 s
+cartes mélangées : 51 heures en 27 s
+montagne faite
+fiabilité : pourcentages ajoutés pour 15 jours
+stabilité : comparé au run 2026-12-15T12:00:00Z sur 61 échéances
+villes ramenées à l'altitude de la commune (relief AROME, commune, correction à la 1re heure) : {'paris': (47, 44, 0.0), 'lyon': (194, 186, -0.0), 'nice': (36, 14, 0.3), 'clermont-ferrand': (406, 411, -0.1), 'grenoble': (247, 217, -0.2)}
+communes ramenées à l'altitude du village : écart moyen 65.0 m, max 593.0 m ; correction moyenne 0.38 °C (gradient fixe : 0.42 °C)
+cohérence iso 0 / température (c, jours après AROME, IFS seul) : 5 cas « >= 1 °C, iso 0 au sol ou sous le lieu », 344 cas « <= -1 °C, iso 0 > lieu + 500 m »
+cohérence iso 0 / température (c, jours après AROME, mélange) : 0 cas « >= 1 °C, iso 0 au sol ou sous le lieu », 431 cas « <= -1 °C, iso 0 > lieu + 500 m »
+  écart moyen iso 0 mélangé - IFS seul (c) : 131.0 m
+c : 512 points en 1 départements, 0.5 Mo
+relief AROME : max 4032 m ; Croix de Chamrousse [1974] contre [2029]
+sommets, jours : air libre d'IFS pour 723 lieux sur 809 ; écart moyen 2.34 °C ; La Scia [9.2, 6.6, 2.0, 0.7, 1.3, 1.6, 0.9, 0.7, 2.8, -0.4, 1.3, 1.3, 7.8, 2.2]
+cohérence iso 0 / température (s, jours après AROME, IFS seul) : 18 cas « >= 1 °C, iso 0 au sol ou sous le lieu », 299 cas « <= -1 °C, iso 0 > lieu + 500 m »
+cohérence iso 0 / température (s, jours après AROME, mélange) : 2 cas « >= 1 °C, iso 0 au sol ou sous le lieu », 491 cas « <= -1 °C, iso 0 > lieu + 500 m »
+  écart moyen iso 0 mélangé - IFS seul (s) : 140.0 m
+s : 809 points en 1 départements, 0.7 Mo
+communes et sommets en 2 s
+fini en 46 s
+résumé des durées : arome cache (611 s au calcul, âge 5.8 h) | ifs 541 s (calcul) | arpege cache (77 s au calcul, âge 8.8 h) | icon cache (88 s au calcul, âge 8.8 h) | noaa cache (19 s au calcul, âge 8.8 h) | montagne cache (215 s au calcul, âge 8.8 h) | ens cache (34 s au calcul, âge 8.8 h) | mélange 46 s
