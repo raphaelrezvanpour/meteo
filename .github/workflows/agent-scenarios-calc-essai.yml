@@ -1,0 +1,16 @@
+name: Essai scénarios valeurs par modèle (agent, jetable)
+# essai jetable : la collecte avec le code de agent-scenarios-final, publiée sur essai-scenarios-modeles (ni site ni historique)
+on:
+  push:
+    branches: [agent-scenarios-calc-essai]
+permissions:
+  contents: write
+jobs:
+  collecte:
+    uses: ./.github/workflows/collecte-parallele.yml
+    secrets: inherit
+    with:
+      code: agent-scenarios-final
+      sortie: essai-scenarios-modeles
+      precedent: 'donnees-essai donnees'
+      archiver: false
