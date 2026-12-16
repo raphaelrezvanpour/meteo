@@ -120,6 +120,23 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
         let c; if (paliers) { const k = v >= P[P.length - 1][0] ? P.length - 1 : j; c = hx(P[k][1]); }
         else { const u = Math.max(0, Math.min(1, (v - P[j][0]) / (P[j + 1][0] - P[j][0]))), c0 = hx(P[j][1]), c1 = hx(P[j + 1][1]); c = c0.map((x, n) => x + (c1[n] - x) * u); }
         d.set([...c.map(Math.round), 255], i * 4); } return { d, a, b }; };
+    // remplit(im, meta, n) : les cases sans donnée (codes > 250) à moins de n cases de la mer prennent la moyenne de leurs voisines déjà remplies (n passes) :
+    // le champ déborde un peu sous les terres vectorielles nettes, peintes par-dessus, et la mer touche le vrai trait de côte (plus d'escalier ni de bande vide le long des côtes) ;
+    // le résultat (canevas) est gardé pour chaque image de l'atlas
+    const RMP = new WeakMap();
+    const remplit = (im, m, n) => { const k = RMP.get(im); if (k) return k; let c;
+      try { c = document.createElement('canvas'); c.width = im.naturalWidth || im.width; c.height = im.naturalHeight || im.height; const x = c.getContext('2d', { willReadFrequently: true });
+        x.drawImage(im, 0, 0); const D = x.getImageData(0, 0, c.width, c.height), d = D.data, W = c.width, tw = m.w, th = m.h, cols = m.cols || 1, nt = Math.floor(W / tw) * Math.floor(c.height / th);
+        for (let t = 0; t < nt; t++) { const x0 = (t % cols) * tw, y0 = Math.floor(t / cols) * th;
+          for (let ch = 0; ch < 3; ch++) { let A = new Float32Array(tw * th); for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) A[j * tw + i] = d[((y0 + j) * W + x0 + i) * 4 + ch];
+            for (let p = 0; p < n; p++) { const B = A.slice(); let ch2 = 0;
+              for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) { const q = j * tw + i; if (A[q] <= 250) continue; let sm = 0, nb = 0;
+                for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= tw || jj >= th) continue; const v = A[jj * tw + ii]; if (v <= 250) { sm += v; nb++; } }
+                if (nb) { B[q] = Math.min(250, Math.round(sm / nb)); ch2++; } }
+              A = B; if (!ch2) break; }
+            for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) d[((y0 + j) * W + x0 + i) * 4 + ch] = A[j * tw + i]; } }
+        x.putImageData(D, 0, 0); } catch (e) { c = im; }
+      RMP.set(im, c); return c; };
     const ok = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } };
     let OK = null;
     // rend(cv, o) : dessine dans le canevas WebGL cv (taille W × H css, densité r) ; o = { im (image de l'atlas), meta { cols, w, h, min, max }, kA, kB, f,
@@ -137,7 +154,7 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
         g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); const fl = d ? g.LINEAR : g.NEAREST;
         if (d) g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, n, 1, 0, g.RGBA, g.UNSIGNED_BYTE, d); else g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im);
         [[g.TEXTURE_MIN_FILTER, fl], [g.TEXTURE_MAG_FILTER, fl], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(([k, v]) => g.texParameteri(g.TEXTURE_2D, k, v)); return t; };
-      let ta = s.tx.get(o.im); if (!ta) { if (s.tx.size > 3) { s.tx.forEach(t => g.deleteTexture(t)); s.tx.clear(); } ta = tex(o.im); s.tx.set(o.im, ta); }
+      let ta = s.tx.get(o.im); if (!ta) { if (s.tx.size > 3) { s.tx.forEach(t => g.deleteTexture(t)); s.tx.clear(); } ta = tex(o.remplir ? remplit(o.im, o.meta, o.remplir) : o.im); s.tx.set(o.im, ta); }
       const kp = JSON.stringify(o.pal) + !!o.paliers; let tp = s.pl.get(kp); if (!tp) { const P = palette(o.pal, o.paliers); tp = { t: tex(null, P.d, 1024), a: P.a, b: P.b }; s.pl.set(kp, tp); }
       g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(s.p);
       g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, ta); g.uniform1i(U.G, 0); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, tp.t); g.uniform1i(U.Pl, 1);
@@ -492,9 +509,9 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
           : e0 && e0.ok ? { im: e0.im, meta: { cols: 1, w: CH.nx, h: CH.ny, min: CH.min, max: CH.max }, kA: 0, kB: 0, f: 0 } : null;
         if (!src) { if (e0 && !e0.ok && !e0.ko) { e0.cb.add(M.redess); att = true; } if (eA && !eA.ok && !eA.ko) eA.cb.add(M.redess); if (e0 && e0.ko && !M.koS) { M.koS = 1; setKo(CH.f0); } }
         else { const rect = [W2.x + (CH.lon0 - CH.pas / 2 - b[0]) / (b[2] - b[0]) * w, W2.y + (b[3] - CH.lat0 - CH.pas / 2) / (b[3] - b[1]) * h, CH.nx * CH.pas / (b[2] - b[0]) * w, CH.ny * CH.pas / (b[3] - b[1]) * h];
-          try { const c1 = M.gcv || (M.gcv = document.createElement('canvas')); if (GR.rend(c1, Wv, Hm, r, { ...src, pal: P_VAG, rect, bord: true })) GLc = c1; else M.glKo = 1;
+          try { const c1 = M.gcv || (M.gcv = document.createElement('canvas')); if (GR.rend(c1, Wv, Hm, r, { ...src, pal: P_VAG, rect, bord: true, remplir: 3 })) GLc = c1; else M.glKo = 1;
             if (GLc && !(W2.x <= .5 && W2.y <= .5 && W2.x + w >= Wv - .5 && W2.y + h >= Hm - .5)) { const c2 = M.gcv2 || (M.gcv2 = document.createElement('canvas'));   // bords prolongés : rendu au quart, adouci
-              if (GR.rend(c2, Wv / 4, Hm / 4, 1, { ...src, pal: P_VAG, rect: rect.map(x => x / 4), bord: true })) GLp = c2; }
+              if (GR.rend(c2, Wv / 4, Hm / 4, 1, { ...src, pal: P_VAG, rect: rect.map(x => x / 4), bord: true, remplir: 3 })) GLp = c2; }
           } catch (e) { console.warn('vagues : carte graphique', e); M.glKo = 1; GLc = null; } } }
       let A = null, B = null;
       if (!GLc && !att) { const base = KN.img(url0(Z.img)); if (base.ko && !M.koS) { M.koS = 1; setKo(Z.img); }
@@ -603,11 +620,11 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
       R.length > 0 && { l: 'Côtes calmes d’ici demain', v: `${nCalme} sur ${R.length}`, s: 'moins d’un mètre de vagues' },
       { l: 'Tempêtes en mer (7 m et plus)', v: tpKO ? '—' : String(TP.length), c: TP.length ? ROUGE : null, s: tpKO ? 'données indisponibles' : t1 ? `la plus forte : ${mm(t1.hs)} ${t1.ou}` : 'sur 5 jours, dans les zones suivies' },
       { l: 'Spots en grosse mer ou dangereux', v: SP.length ? `${nGros} sur ${SP.length}` : '—', c: nGros ? ORANGE : null, s: SP.length ? 'en ce moment' : 'données indisponibles' }];
-    const GR = (J.groupes || []).filter(g => R.some(r => r.groupe === g[0]) || SP.some(s => s.groupe === g[0]));
-    const gDef = (ville && ville.groupe) || (J.une && R.find(r => J.une.titre && J.une.titre.includes(r.nom)) || {}).groupe || (GR[0] || [])[0];
-    const g1 = grp && GR.some(g => g[0] === grp) ? grp : gDef, Rg = R.filter(r => r.groupe === g1), tzg = (Rg[0] || {}).tz || 'Europe/Paris';
+    const GRPS = (J.groupes || []).filter(g => R.some(r => r.groupe === g[0]) || SP.some(s => s.groupe === g[0]));
+    const gDef = (ville && ville.groupe) || (J.une && R.find(r => J.une.titre && J.une.titre.includes(r.nom)) || {}).groupe || (GRPS[0] || [])[0];
+    const g1 = grp && GRPS.some(g => g[0] === grp) ? grp : gDef, Rg = R.filter(r => r.groupe === g1), tzg = (Rg[0] || {}).tz || 'Europe/Paris';
     const t0 = J.maintenant, sousC = `Plus hautes vagues près de chaque côte, toutes les 3 heures (hauteur significative, en mètres)${enLoc(tzg) ? ' · heure locale' : ''}`;
-    const chips = (cur, set, avecTout) => html`<div class="vg-ch" role="group" aria-label="Région">${avecTout && html`<button type="button" aria-pressed=${!cur} onClick=${() => set('')}>Tous</button>`}${GR.map(g => html`<button type="button" aria-pressed=${cur === g[0]} onClick=${() => set(g[0])}>${g[1]}</button>`)}</div>`;
+    const chips = (cur, set, avecTout) => html`<div class="vg-ch" role="group" aria-label="Région">${avecTout && html`<button type="button" aria-pressed=${!cur} onClick=${() => set('')}>Tous</button>`}${GRPS.map(g => html`<button type="button" aria-pressed=${cur === g[0]} onClick=${() => set(g[0])}>${g[1]}</button>`)}</div>`;
     // spots : recherche sur tous les spots ; sinon le groupe choisi (par défaut celui de la ville), surfs d'abord
     const sq = slug(q), gs = gsp == null ? (ville ? ville.groupe : '') : gsp;
     const liste = (sq ? SP.filter(x => slug(x.nom + ' ' + (x.ou || '')).includes(sq)) : SP.filter(x => !gs || x.groupe === gs)).slice().sort((x, y) => (y.type === 'surf') - (x.type === 'surf'));
@@ -620,7 +637,7 @@ void main(){ vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 2. - 1.; gl_Posit
       return mob ? { nom: r.nom, droite: ok(rp) ? html`<b style=${`color:${c}`}>${m1(rp)}×</b><span class="p2-fo"> l’habitude</span>` : '', vals: [['Maintenant', html`<b>${mm(r.maintenant)}</b>`], ['Max 24 h', mm(r.max24)], ['Max 5 j', mm(r.max5j)], ok(r.habitude) && ['D’habitude', mm(r.habitude)]], bas: ok(r.max5j) && q5 ? `Pic ${q5}${enLoc(r.tz) ? ' (heure locale)' : ''}` : '' }
         : [r.nom, mm(r.maintenant), mm(r.max24), ok(r.max5j) ? html`${mm(r.max5j)} <span class="vg-ou">· ${q5}</span>` : '—', ok(r.habitude) ? mm(r.habitude) : html`<span class="vg-ou">—</span>`, rap]; });
     const lt = TP.map((t, n) => [html`<button type="button" class="vg-lk" onClick=${() => versT(t, n)}>${MAJ(t.ou)}</button>`, html`<b>${mm(t.hs)}</b>`, ok(t.p) ? `${t.p}${NB}s` : '—', t.quand || '—']);
-    const nomG = id => (GR.find(g => g[0] === id) || [])[1] || '';
+    const nomG = id => (GRPS.find(g => g[0] === id) || [])[1] || '';
     const q4 = [['Qu’appelle-t-on « hauteur des vagues » ?', 'La hauteur moyenne du tiers des plus grosses vagues (hauteur significative). Certaines vagues isolées peuvent être presque deux fois plus hautes.'],
       ['Houle ou mer du vent ?', 'La houle vient de loin, avec des vagues régulières et espacées (longue période, plus de 10 secondes) : idéale pour surfer. La mer du vent est levée par le vent sur place : courte et désordonnée. Les flèches de la carte montrent vers où va la vague principale ; plus elles sont longues, plus la période est longue.'],
       ['Comment lire l’état d’un spot ?', 'Calme : moins de 60 cm. Belle houle : vagues rangées (période de 7 secondes ou plus). Mer agitée : vagues courtes. Grosse mer : 2,5 m et plus. Dangereux : 4,5 m et plus, ou vent moyen de 60 km/h et plus : baignade et sorties déconseillées.'],
