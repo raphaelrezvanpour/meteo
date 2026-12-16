@@ -137,7 +137,7 @@ window.EMB_ENS = ({ root, ville, villeAuto, recherche, actif: signale }) => {
   }
 
   // ---------- lecture : la même horloge que les autres cartes (pages/modeles.js : VIT heures par seconde × vitesse choisie, à chaque image de l'écran) ----------
-  const VIT = () => root.__vitesse ? root.__vitesse() : 1.6;
+  const VIT = () => 2 * (root.__vitesse ? root.__vitesse() : 1.6);   // ×2 (choix de Raph, 16/12) : GEFS n'a qu'une échéance toutes les 12 h, un passage dure ainsi autant qu'un passage de 6 h sur les autres cartes
   const pret = i => !!VS[S.k + IX.echeances[i]];
   // chargement des valeurs autour de t (l'échéance d'avant, les deux voisines, les deux d'après) ; à l'arrêt, la carte se redessine quand elles arrivent
   function precharge(t) {
