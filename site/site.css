@@ -1904,3 +1904,6 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 .dt-pb{grid-area:b;align-self:center;height:7px;border-radius:4px;background:#EEF1F5;overflow:hidden}.dt-pb u{display:block;height:100%;border-radius:4px;text-decoration:none}
 .dt-pc{grid-area:c;font-size:11.5px;color:#5D6578;text-align:right;min-width:64px}
 .dt-gr{display:block;width:100%;height:auto;margin-top:2px}.dt-k{font-size:9.5px;fill:#7A8394;font-family:inherit}.dt-k2{fill:#13224A;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+/* cartes des modèles : carte pas calculée pour ce modèle, carte demandée remplacée */
+.mo-par button.mo-abs{opacity:.5;cursor:default}.mo-par button.mo-abs small{display:block;font-size:10.5px;font-weight:500;color:#6B7785;margin-top:1px}
+.mo-pv{color:#9A4A12;font-weight:600}
