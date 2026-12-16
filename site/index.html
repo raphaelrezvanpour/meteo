@@ -50,8 +50,12 @@ function secours(p,input,init,err){var u=brut(p),m=/^d\/(nuages|pluie|temp|vent)
  var encore=function(){return pause(1500).then(function(){return F(input,Object.assign({},init||{},{cache:'reload'}))}).then(function(r){return r.ok?verifie(r,p):null},function(){return null})};
  return raw().then(function(r){return r||encore()}).then(function(r){return r||(m?lot(m).catch(function(){return null}):null)}).then(function(r){
   if(r)return r;var b=BON.get(p);if(b)return rep(b.slice(0),p);if(err)throw err;return new Response('',{status:503,statusText:'vide'})})}
-window.fetch=function(input,init){var q;try{q=new Request(input,init)}catch(e){return F(input,init)}
- if(q.method!=='GET'||q.url.indexOf(BASE)!==0)return F(input,init);var p=q.url.slice(BASE.length).split(/[?#]/)[0]||'index.html';
+// adresse et méthode de chaque lecture : pour une adresse texte (presque toutes), résolue une fois puis gardée (UC) au lieu de recréer une requête complète
+// (new Request) à chaque appel ; la lecture de la carte en fait des dizaines par seconde (images AROME-PI, radar, paquets)
+var UC=new Map();function abs(s){var u=UC.get(s);if(u===undefined){try{u=new URL(s,document.baseURI).href}catch(e){u=null}if(UC.size>2000)UC.clear();UC.set(s,u)}return u}
+window.fetch=function(input,init){var q,url,me;if(typeof input==='string'){url=abs(input);me=init&&init.method?String(init.method).toUpperCase():'GET';if(url===null)return F(input,init);q={signal:init&&init.signal}}
+ else{try{q=new Request(input,init)}catch(e){return F(input,init)}url=q.url;me=q.method}
+ if(me!=='GET'||url.indexOf(BASE)!==0)return F(input,init);var p=url.slice(BASE.length).split(/[?#]/)[0]||'index.html';
  return F(input,init).then(function(r){if(!r.ok){var u=r.status===404&&/^d\//.test(p)&&brut(p);return u?F(RAW+u,{cache:'no-cache'}).then(function(x){return x.ok?x.arrayBuffer().then(function(b){return sain(b,p)?rep(b,p):r}):r},function(){return r}):r}return verifie(r,p).then(function(v){return v||secours(p,input,init)})},
   function(e){if(q.signal&&q.signal.aborted)throw e;return secours(p,input,init,e)})};
 // pages de suivi (site/pages/<nom>.js) : chargées à la demande par app.js (window.EMB_JS), sauf celle de l'adresse demandée, lue avec les autres scripts

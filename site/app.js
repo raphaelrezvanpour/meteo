@@ -560,6 +560,13 @@ const Frise = ({ a, b, obs }) => { const r = useRef(null), w = useW(r), mn = Mat
 // AROME-PI (mode Prévision, couches pluie) : PIQ(t) = t tombe dans la période où la pluie vient (en partie) d'AROME-PI : frise et horloge au quart d'heure ;
 // PIV(t) : vitesse de lecture relative (la même partout, choix de Raph)
 const PIQ = t => !RM.on && RM.pl && MOTEUR.piPoids(ms(t)) > 0, PIV = t => 1 /* même vitesse partout (choix de Raph) */, piPret = t => RM.on || !RM.pl ? 2 : MOTEUR.piPret(ms(t));
+// lecture douce (choix de Raph : ni arrêt net, ni reprise brutale, ni accélération). vitL(L, x) = [facteur de vitesse voulu (0 à 1), position la plus loin possible]
+// d'après les images prêtes devant x (téléchargées, décodées et envoyées à la carte graphique ; voir MOTEUR.prevVit) ; avanceDoux : o.s suit ce facteur, tout de suite
+// quand il baisse (la lecture ralentit en douceur à l'approche du bord du chargé), progressivement quand il remonte (de 0 à 1 en 0,8 s au plus vite), jamais au-dessus de 1 :
+// la vitesse normale reste un plafond. Avant : arrêt net quand l'image suivante manquait, puis reprise d'un coup
+const vitL = (L, x) => { if (RM.on) { if (RM.k !== 'radar') return [1, 1e9]; const [f, q] = MOTEUR.radarVit(ms(x)); return [f, (q - T0) / 36e5]; }
+  const [f, h] = MOTEUR.prevVit(L, OFF + x), [g, q] = RM.pl ? MOTEUR.piVit(ms(x)) : [1, 1e15]; return [Math.min(f, g), Math.min(h - OFF, (q - T0) / 36e5)]; };
+const avanceDoux = (o, L, x, p, dt) => { const [f, lim] = vitL(L, x); o.s = f < o.s ? f : Math.min(f, o.s + dt / .8); return Math.max(x, Math.min(x + p * o.s, lim)); };
 // frise : pendant la période AROME-PI, on se cale sur les quarts d'heure (une flèche du clavier fait toujours avancer d'un cran)
 const piCale = (x, t) => { if (!PIQ(x)) return x; let s = Math.round(x * 4) / 4; if (s === t && x !== t) s += x > t ? .25 : -.25; s = cl(s, TMIN(), TMAX()); return PIQ(s) ? s : x; };
 const SATQ = /[?&]sat=1(&|$)/.test(location.search), RM = { on: false, k: 'radar', pl: false, L: 'ciel' }, RO = () => RM.k === 'sat' ? MOTEUR.sat() : MOTEUR.radar(), RT = k => { const r = RO(); return r ? Math.round((r.t[k < 0 ? r.obs + k : k] - T0) / 3e5) / 12 : 0; }, TMIN = () => RM.on ? RT(0) : TNOW(), TMAX = () => RM.on ? RT(-1) : N - 1, RADV = () => RM.on && !!RO();
@@ -588,11 +595,14 @@ const TM = { t: 0, on: false, v: mem('vitesse', 1) }, VIT = 1.6, RMV = () => RM.
 // lecture automatique de la page Carte (LA) : bornes propres (TM.lo, TM.hi), arrêt au bout de LA_BOUCLES passages (TM.nb compte les passages finis)
 const LO = () => TM.lo != null ? Math.max(TMIN(), TM.lo) : TMIN(), HI = () => TM.hi != null ? Math.min(TMAX(), TM.hi) : TMAX();
 function useFilm(t, setT) { const [on, set] = useState(false); TM.t = on ? TM.t : t;
-  useEffect(() => { TM.on = on; window.ANIMJEU = on; if (!on) return; let id, a = performance.now(), d = 0; TM.t = TM.auto ? LO() : t >= HI() - .02 ? LO() : t; TM.nb = 0; const pret = x => RM.on && RM.k === 'radar' ? MOTEUR.radarPret(ms(x)) : RM.on ? 2 : Math.min(piPret(x), MOTEUR.prevPret(RM.L, OFF + x)); if (TM.t !== t && !pret(TM.t)) { TM.t = t; TM.deb = 1; }   // Observé : on ne repart du début qu'une fois ses images prêtes   // Prévision : la lecture attend aussi les images des heures pas encore téléchargées (comme la lecture automatique) ; avant, elle filait jusqu'au bout pendant que la carte restait figée sur la dernière image arrivée
-      const f = n => { id = requestAnimationFrame(f); const dt = Math.min(80, n - a) / 1000; a = n; if (n < GESTE.t) return; if (TM.deb) { if (pret(LO())) { TM.t = LO(); TM.deb = 0; } return; } if (!TM.fin) { const p = dt * VIT * TM.v * (RM.on ? RMV() : PIV(TM.t) * (TM.auto ? ACC(TM.t - LO(), 2) : 1)), r = pret(Math.min(HI(), TM.t + p)); TM.t += r === 2 ? p : r === 1 ? p * .5 : 0; }   // mode Observé : plus lent (images toutes les 5 min) ; si l'image suivante n'est pas encore décodée, on ralentit puis on attend plutôt que de sauter
+  useEffect(() => { TM.on = on; window.ANIMJEU = on; if (!on) return; let id, a = performance.now(), d = null; TM.s = 1; TM.t = TM.auto ? LO() : t >= HI() - .02 ? LO() : t; TM.nb = 0; const pret = x => RM.on && RM.k === 'radar' ? MOTEUR.radarPret(ms(x)) : RM.on ? 2 : Math.min(piPret(x), MOTEUR.prevPret(RM.L, OFF + x)); if (TM.t !== t && !pret(TM.t)) { TM.t = t; TM.deb = 1; }   // Observé : on ne repart du début qu'une fois ses images prêtes   // Prévision : la lecture attend aussi les images des heures pas encore téléchargées (comme la lecture automatique) ; avant, elle filait jusqu'au bout pendant que la carte restait figée sur la dernière image arrivée
+      const f = n => { id = requestAnimationFrame(f); const dt = Math.min(80, n - a) / 1000; a = n; if (n < GESTE.t) return; if (TM.deb) { if (pret(LO())) { TM.t = LO(); TM.deb = 0; } return; } if (!TM.fin) { const p = dt * VIT * TM.v * (RM.on ? RMV() : PIV(TM.t) * (TM.auto ? ACC(TM.t - LO(), 2) : 1)); TM.t = avanceDoux(TM, RM.L, TM.t, p, dt); }   // mode Observé : plus lent (images toutes les 5 min) ; près du bord des images prêtes, la lecture ralentit en douceur (avanceDoux) plutôt que de sauter ou de s'arrêter net
       // fin du film : on s'arrête un instant, fondu au noir, retour au début, fondu d'ouverture
       if (TM.t >= HI()) { TM.t = HI(); if (TM.auto && TM.nb >= LA_BOUCLES - 1 && TM.fini) { const x = RM.on ? HI() : LO(); cancelAnimationFrame(id); TM.fini(x); return; }   // lecture automatique : dernier passage fini, on se pose sur maintenant (dernière image observée, ou début de la prévision)
-        TM.fin = (TM.fin || 0) + dt; TM.f = cl((TM.fin - .5) / .45, 0, 1); if (TM.fin >= 1.05 && pret(LO())) { TM.t = LO(); TM.fin = 0; TM.ret = 1e-6; TM.nb = (TM.nb || 0) + 1; } } else if (TM.ret) { TM.ret += dt; TM.f = 1 - cl(TM.ret / .55, 0, 1); if (TM.ret >= .55) TM.ret = 0; } else TM.f = 0; if (n - d > 100) { d = n; setT(TM.t); } }; id = requestAnimationFrame(f); return () => { cancelAnimationFrame(id); TM.on = false; window.ANIMJEU = false; TM.fin = TM.ret = TM.f = TM.deb = 0; setT(TM.t); }; }, [on]); return [on, set]; }
+        TM.fin = (TM.fin || 0) + dt; TM.f = cl((TM.fin - .5) / .45, 0, 1); if (TM.fin >= 1.05 && pret(LO())) { TM.t = LO(); TM.fin = 0; TM.ret = 1e-6; TM.nb = (TM.nb || 0) + 1; } } else if (TM.ret) { TM.ret += dt; TM.f = 1 - cl(TM.ret / .55, 0, 1); if (TM.ret >= .55) TM.ret = 0; } else TM.f = 0;
+        // curseur et heure : changés en place à chaque image par la boucle de la carte ; rendu Preact seulement quand l'heure entière change (étiquettes des villes)
+        // et à l'arrêt (avant : rendu de toute la page 10 fois par seconde)
+        const hh = Math.floor(TM.t); if (hh !== d) { d = hh; setT(TM.t); } }; id = requestAnimationFrame(f); return () => { cancelAnimationFrame(id); TM.on = false; window.ANIMJEU = false; TM.fin = TM.ret = TM.f = TM.deb = 0; setT(TM.t); }; }, [on]); return [on, set]; }
 // au : lecture automatique de l'accueil en cours (le bouton l'affiche comme une lecture) ; stopAu : l'arrêter (pause ou curseur du temps déplacé à la main)
 // plein : la carte charge toutes les heures (aperçu de l'accueil : seulement celles de la lecture automatique jusque-là) ; demandé dès qu'on lance la lecture soi-même
 // curseur : au bout de la barre (à moins d'un cran), on prend exactement la dernière image ; en mode Observé, 3 h 55 de radar ne tombent pas juste sur des crans de 45 s
@@ -657,7 +667,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     ox = (fz ? xc + (cl(sz[0] / 2 + (city.x - FRC.x) * w, 36, sz[0] - 150) - xc) * fz : xc) - city.x * w, oy = sz[1] * .48 - city.y * h; return { w, h, ox, oy, px: cl(ox + P[0], sz[0] - w, -CW * w), py: cl(oy + P[1], sz[1] - h, 0) }; };
   // gestes (déplacement, pincement, molette) : la vue en cours vit dans gv et la carte la suit à chaque image, sans rendu Preact ; l'état (z, pan) n'est écrit qu'à la fin du geste
   const { w, h, ox, oy, px, py } = vueDe(gv.current ? gv.current.z : z, gv.current ? gv.current.pan : pan);
-  live.current = { w, h, px, py, t, L, sz, free, rad: obs ? (rad === 'sat' ? 'sat' : true) : false, auto };
+  live.current = { w, h, px, py, t, L, sz, free, rad: obs ? (rad === 'sat' ? 'sat' : true) : false, auto, vRad, vSat, vObs };
   // encarts posés sur la carte (heure, outils, légende, couches) : relus après chaque rendu, pour que les noms des villes ne passent pas dessous
   const obR = useRef([]); useEffect(() => { const b = box.current; if (!b) return; const r0 = b.getBoundingClientRect(), o = [...b.children].filter(e => e.matches('.clk,.tools,.lgb,.lg,.lays') && e.offsetWidth).map(e => { const r = e.getBoundingClientRect(); return [r.left - r0.left, r.top - r0.top, r.right - r0.left, r.bottom - r0.top].map(Math.round); }), k = o.join(';'); if (k !== obR.k) { obR.k = k; obR.current = o; rel(x => x + 1); } });
   useEffect(() => { const G = GR.current = new MOTEUR.Carte(gl.current, { leger: auto && !free ? APERCU + 1 : 0, mob: !free && matchMedia('(max-width: 900px)').matches }), calme = matchMedia('(prefers-reduced-motion: reduce)').matches; if (G.mort) { setMort(true); return; } let id = 0, dirty = false, V = null;
@@ -665,17 +675,27 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     // garde-fou : s, t = avancement du chargement et depuis quand il n'a pas bougé (temps de page visible seulement) ; a : image précédente
     const WD = { s: -1, t: performance.now(), a: performance.now() };
     let a0 = performance.now(), hAff = null; const sobre = navigator.connection && navigator.connection.saveData;
-    const ecrit = (a, b) => { const e = box.current.querySelector('.clk strong'), s2 = box.current.querySelector('.clk span'); if (e && e.firstChild) e.firstChild.nodeValue = a; if (s2 && s2.firstChild) s2.firstChild.nodeValue = b; };   // on change le texte en place (Preact garde ses nœuds)
+    const ecrit = (a, b) => { const e = box.current.querySelector('.clk strong'), s2 = box.current.querySelector('.clk span'); if (e && e.firstChild && e.firstChild.nodeValue !== a) e.firstChild.nodeValue = a; if (b != null && s2 && s2.firstChild && s2.firstChild.nodeValue !== b) s2.firstChild.nodeValue = b; };   // on change le texte en place (Preact garde ses nœuds)
     // barre de lecture pendant la lecture automatique de l'accueil : le curseur avance avec l'image (changé en place, sans rendu Preact)
     const barre = x => { const r = box.current && box.current.querySelector('.lec .rng'); if (!r) return; r.value = x; r.style.setProperty('--p', cl((x - TMIN()) / (TMAX() - TMIN()), 0, 1) * 100 + '%'); };
+    // lecture en cours (bouton lecture, ou lecture automatique de la page Carte) : curseur et heure suivent chaque image, changés en place, mêmes textes que le rendu
+    // de la carte (avant : rendu Preact de toute la page 10 fois par seconde, le curseur avançait par à-coups de 0,1 s)
+    const hA2 = q => { const p = paris(q); return p.h + NB + 'h' + NB + String(new Date(q).getUTCMinutes()).padStart(2, '0'); };
+    const enLecture = (m, x) => { barre(x); const ck = clock(x); ecrit(m.vRad ? 'Pluie observée' + NB + '·' + NB + ck[1] : ck[0] + ' ' + ck[1], m.vRad || m.vSat ? null : x < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision');
+      if (m.vObs) { const e = box.current.querySelector('.clkn'), nc = MOTEUR.nobsChoix(ms(x)); if (e && e.firstChild) { const v = !nc ? 'nuages : pas d’image à cette heure' : `nuages${NB}: ${hA2(nc.t)}`, ti = !nc ? '' : nc.estime ? `nuages estimés à ${hA2(nc.t)}${nc.base ? ` d’après l’image satellite de ${hA2(nc.base)}` : ''}` : `image satellite de ${hA2(nc.t)}`;
+        if (e.firstChild.nodeValue !== v) e.firstChild.nodeValue = v; if (e.title !== ti) e.title = ti; } } };
     // appareil sans carte graphique (rendu WebGL logiciel, ex. robot de mesure de Google ; choix de Raph) : la carte reste sur l'image de l'heure, comme avec « réduire les animations »
     // (pas de mesure de cadence : le chargement des premières images la faussait et coupait la lecture sur de vrais ordinateurs)
     const enAuto = (m, n, fige) => { const A = AU.current, dt = Math.min(80, n - a0) / 1000; a0 = n;
       if (!m.auto || A.user || !A.vis || TM.on || m.rad || calme || sobre || CARTE_LENTE.v || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) { ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); barre(m.t); } majAuto(x => x + 1); } return null; }
       if (fige) return A.t;   // geste en cours : la lecture automatique attend, à la même image (le dessin aussi est figé)
-      const t0 = m.t, t1 = TMAX(); if (A.t == null) majAuto(x => x + 1); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; }
-      if (A.fin) { A.fin += dt; A.f = cl((A.fin - .9) / .35, 0, 1); if (A.fin >= 1.25) { A.t = t0; A.fin = 0; A.ret = 1e-6; } }
-      else { const ac = ACC(A.t - t0, 3), r = Math.min(piPret(A.t + dt * PIV(A.t) * ac), MOTEUR.prevPret(m.L, OFF + A.t + dt * ac)); A.t += dt * PIV(A.t) * ac *   /* animation automatique de l'accueil : 1 h par seconde (2 fois moins vite qu'avant, choix de Raph) */ (r === 2 ? 1 : r === 1 ? .5 : 0); if (A.t >= t1) { A.t = t1; A.fin = 1e-6; } if (A.ret) { A.ret += dt; A.f = 1 - cl(A.ret / .4, 0, 1); if (A.ret >= .4) A.ret = 0; } else A.f = 0; }
+      // départ seulement quand les images du début sont prêtes (comme la lecture automatique de la page Carte) : avant, l'heure partait pendant que la carte attendait encore ses images
+      // (et une petite avance prête devant, pour ne pas repartir aussitôt au ralenti)
+      if (A.t == null && (!(piPret(m.t) && MOTEUR.prevPret(m.L, OFF + m.t)) || vitL(m.L, m.t)[0] < .5)) return null;
+      const t0 = m.t, t1 = TMAX(); if (A.t == null) majAuto(x => x + 1); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; A.s = 1; }
+      // fin de la boucle : fondu au noir, retour au début une fois ses images prêtes (préparées pendant le fondu ; au plus 3 s d'attente de plus)
+      if (A.fin) { A.fin += dt; A.f = cl((A.fin - .9) / .35, 0, 1); const r0 = Math.min(piPret(t0), MOTEUR.prevPret(m.L, OFF + t0)); if (A.fin >= 1.25 && (r0 || A.fin > 4.25)) { A.t = t0; A.fin = 0; A.ret = 1e-6; } }
+      else { const ac = ACC(A.t - t0, 3); A.t = avanceDoux(A, m.L, A.t, dt * PIV(A.t) * ac, dt);   /* animation automatique de l'accueil : 1 h par seconde (2 fois moins vite qu'avant, choix de Raph) ; lecture douce comme la page Carte */ if (A.t >= t1) { A.t = t1; A.fin = 1e-6; } if (A.ret) { A.ret += dt; A.f = 1 - cl(A.ret / .4, 0, 1); if (A.ret >= .4) A.ret = 0; } else A.f = 0; }
       barre(A.t);
       const hh = Math.round(A.t * 4); if (hh !== hAff) { hAff = hh; ecrit(clock(A.t).join(' '), A.t - t0 < .5 ? 'Maintenant, selon la prévision' : 'Prévision'); }
       return A.t; };
@@ -693,7 +713,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
         for (const k in V) { V[k] = pose ? m[k] : V[k] + (m[k] - V[k]) * f; if (!(Math.abs(m[k] - V[k]) >= .3)) V[k] = m[k]; } }
       // geste en cours : doigt ou bouton posé, molette récente, ou vue qui glisse encore (zoom par les boutons) ; la lecture (manuelle ou automatique) et les animations reprennent 0,22 s après
       const geste = doigt || n0 < S.fin || Math.abs(V.w - m.w) > 0 || Math.abs(V.px - m.px) > 0 || Math.abs(V.py - m.py) > 0; if (geste) GESTE.t = n0 + 220; const fige = n0 < GESTE.t;   // (une vue non numérique ne bloque pas la lecture)
-      const xa = enAuto(m, n0, fige), x = TM.on ? TM.t : xa != null ? xa : m.t;
+      const xa = enAuto(m, n0, fige), x = TM.on ? TM.t : xa != null ? xa : m.t; if (TM.on) enLecture(m, x);
       // résolution pendant le geste : celle de la lecture (1 pixel par point), abaissée par paliers si les images tardent (appareil lent) ; le palier atteint sert de départ au geste suivant (un cran au-dessus)
       if (geste) { if (!S.on) { S.on = 1; RES.n = Math.max(0, RES.n - 1); S.k = 0; S.e = 16; } else { S.e += (Math.min(100, n0 - S.a) - S.e) * .2; if (++S.k > (S.e > 50 ? 3 : 8) && S.e > 24 && RES.n < RES.f.length - 1) { RES.n++; S.k = 0; } } S.a = n0; } else S.on = 0;
       const dp = Math.min(TM.on || geste ? 1 : 1.5, devicePixelRatio || 1) * (geste ? RES.f[RES.n] : 1);
@@ -712,7 +732,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
       // sans elles, le cache « Chargement des prévisions 9x % » revenait par-dessus une carte prête, figé sur le dernier pourcentage (cause principale du « bloqué à 99 % »)
       if (bx._pret && !bx.classList.contains('pret')) bx.classList.add('pret'); if (bx._fond && !bx.classList.contains('fond')) bx.classList.add('fond');
       if (!bx._pret) { if (G.fondPret && !bx._fond) { bx._fond = 1; bx.classList.add('fond'); } if (G.pret) { bx._pret = 1; bx.classList.add('pret'); } else { const q = Math.min(99, Math.round(MOTEUR.progres() * 100)), e = bx.querySelector('.charge b'); if (e && e._q !== q) { e._q = q; e.textContent = q + ' %'; } } } G.dessine(m.L, OFF + x, [-V.px / V.w, -V.py / V.h, W / V.w, H / V.h], ms(x), Math.round(W * dp), Math.round(H * dp), m.free, m.rad, fige);
-      const act = G.nd !== nd0 || geste || xa != null || TM.on || !bx._pret;   // quelque chose a bougé (ou peut bouger) à cette image
+      const act = G.nd !== nd0 || geste || xa != null || TM.on || !bx._pret || G.occupe;   // quelque chose a bougé (ou peut bouger) à cette image ; ou des textures restent à envoyer par bandes (temps morts)
       const c = cv.current; if (m.L !== 'vent' || calme || fige) { if (dirty) { c.width = c.width; dirty = false; } return act; } const F = MOTEUR.champ(OFF + x); if (!F) return act;
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } dirty = true; const g = c.getContext('2d'), n = Math.round(W * H / 650); if (pts.current.length !== n) pts.current = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, n: Math.random() * 70 }));
       g.globalCompositeOperation = 'destination-in'; g.fillStyle = 'rgba(0,0,0,.93)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.lineWidth = 1; const P1 = new Path2D(), P2 = new Path2D();   // filets en deux tons : gris-bleu foncé sur le fond clair (vent faible), blancs sur les couleurs vives
@@ -1460,7 +1480,9 @@ const grapheMont = (s, i0, w, h, mob) => { const n = Math.min(mob ? 36 : 48, MG.
    - le satellite (sat.json « mont », toutes les 5 à 15 min) : nuages bas en bas, clair en haut, pour l'heure en cours ;
    - le bulletin avalanche Météo-France (bra.json, altitude de la mer de nuages par massif et par tranche de 6 h) : garde-fou et relais au-delà.
    Règle : ces sources peuvent griser une altitude, jamais y retirer un nuage bas ou un brouillard. */
-const PISO = ms => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 13).replace(' ', 'T');
+const PISOF = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }), PISOC = new Map();
+// heure de Paris « AAAA-MM-JJTHH » ; un seul formateur et un cache (avant : toLocaleString créait un formateur à chaque appel)
+const PISO = ms => { let r = PISOC.get(ms); if (r === undefined) { const o = {}; for (const p of PISOF.formatToParts(new Date(ms))) o[p.type] = p.value; r = `${o.year}-${o.month}-${o.day}T${o.hour}`; if (PISOC.size > 2000) PISOC.clear(); PISOC.set(ms, r); } return r; };
 const msH = i => Date.parse(MG.run) + (i + 1) * 36e5;
 // bulletin : chaque échéance (6 h, 12 h, 18 h, 0 h, heure de Paris) vaut pour les 3 heures avant et après ; -1 ou absent = pas de mer de nuages annoncée
 let MASB = null, MASC = {}; const massifSt = s => { if (!BRA) return null; if (MASB !== BRA) { MASB = BRA; MASC = {}; } return s.id in MASC ? MASC[s.id] : (MASC[s.id] = massifDe(s.la, s.lo)); };

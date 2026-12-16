@@ -13,6 +13,31 @@ window.EMB_PAL.css = P => P.c.map((c, k) => `${c} ${(k / P.c.length * 100).toFix
 const MOTEUR = (() => {
 // base64 -> octets (images des cartes) : boucle simple, environ 40 fois plus rapide que Uint8Array.from(atob(s), x => x.charCodeAt(0)), même résultat
 const b64o = s => { const t = atob(s), n = t.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = t.charCodeAt(i); return u; };
+// décodage hors du fil principal (lecture fluide de la carte) : un ou deux workers lisent les paquets (JSON + base64 -> images webp) et décodent les images
+// en octets bruts (canal rouge, ou RGBA), prêts à être envoyés à la carte graphique par bandes (Carte.pompe) ; avant, base64, décodage et envoi d'une image entière
+// se faisaient d'un bloc sur le fil principal à chaque changement d'heure (50 à 100 ms sur un téléphone modeste, à-coups pendant la lecture). Sans worker ou
+// sans OffscreenCanvas (vieux navigateurs), ou si les décodages y échouent tous, on garde l'ancien chemin (image décodée par createImageBitmap, envoyée d'un bloc)
+const WSRC = `onmessage = async e => { const m = e.data; try {
+  if (m.op === 'lot') { const j = JSON.parse(await m.b.text()), L = []; for (const k in j) { const t = atob(j[k]), n = t.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = t.charCodeAt(i); L.push([+k, new Blob([u], { type: 'image/webp' })]); } postMessage({ id: m.id, L }); return; }
+  const O = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }; if (m.rs) { O.resizeWidth = m.rs[0]; O.resizeHeight = m.rs[1]; O.resizeQuality = 'medium'; }
+  const im = await (m.cr ? createImageBitmap(m.b, m.cr[0], m.cr[1], m.cr[2], m.cr[3], O) : createImageBitmap(m.b, O)), w = im.width, h = im.height, c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(im, 0, 0); im.close(); const d = x.getImageData(0, 0, w, h).data; let px; if (m.c === 4) px = new Uint8Array(d.buffer); else { px = new Uint8Array(w * h); for (let i = 0, j = 0; i < px.length; i++, j += 4) px[i] = d[j]; }
+  postMessage({ id: m.id, w, h, px }, [px.buffer]); } catch (x) { postMessage({ id: m.id, err: String(x && x.message || x) }); } };`;
+let WK = (() => { try { if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined' || /[?&]sansworker=1(&|$)/.test(location.search)) return null;
+  const u = URL.createObjectURL(new Blob([WSRC], { type: 'text/javascript' })), P = { w: [], n: [], cb: new Map(), id: 0, ok: 0, ko: 0 }, nw = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1));   // un cœur laissé au fil principal
+  for (let i = 0; i < nw; i++) { const w = new Worker(u); w.onmessage = e => { const m = e.data, c = P.cb.get(m.id); if (!c) return; P.cb.delete(m.id); P.n[i]--; c(m); };
+    w.onerror = () => { for (const [id, c] of P.cb) if (c.w === i) { P.cb.delete(id); P.n[i]--; c({ err: 'worker' }); } }; P.w.push(w); P.n.push(0); } return P; } catch (e) { return null; } })();
+// message au worker le moins chargé ; réponse { err } ou le résultat
+const wEnvoie = m => new Promise(ok => { const P = WK; let i = 0; for (let k = 1; k < P.w.length; k++) if (P.n[k] < P.n[i]) i = k; const id = ++P.id, c = r => ok(r); c.w = i; P.cb.set(id, c); P.n[i]++; P.w[i].postMessage(Object.assign(m, { id })); });
+// image décodée en octets bruts : DEC.get(id) = { w, h, px, b (image source), vu } ; DECA[id] : en cours ; au plus 2 décodages par worker à la fois, les demandes
+// sont refaites à chaque image dessinée (les plus urgentes d'abord) ; mémoire bornée (DECMAX octets, les moins récemment utilisées partent)
+const DEC = new Map(), DECA = {}, DECMAX = 12e7; let DECO = 0, DECN = 0;
+const decB = (id, b, o, ko) => { const e = DEC.get(id); if (e && e.b === b) { e.vu = performance.now(); return e; } if (e) { DECO -= e.px.length; DEC.delete(id); }
+  if (!WK || !b || DECA[id] || DECN >= 2 * WK.w.length) return null; DECA[id] = 1; DECN++;
+  wEnvoie(Object.assign({ op: 'img', b, c: 1 }, o)).then(m => { DECN--; delete DECA[id]; const P = WK;
+    if (m.err) { if (P) { P.ko++; if (!P.ok && P.ko >= 4) { WK = null; console.warn('Embellie : décodage hors du fil principal indisponible (' + m.err + '), ancien chemin'); } } if (ko) ko(m.err); dit(); return; }
+    if (P) P.ok++; const v = { w: m.w, h: m.h, px: m.px, b, vu: performance.now() }; DEC.set(id, v); DECO += v.px.length;
+    if (DECO > DECMAX) { const L = [...DEC.entries()].sort((x, y) => x[1].vu - y[1].vu); for (const [k, x] of L) { if (DECO <= DECMAX * .85) break; if (k === id) continue; DEC.delete(k); DECO -= x.px.length; } } dit(); }); return null; };
 const VS = `#version 300 es
 in vec2 a; uniform vec4 vue; out vec2 p; void main(){ p = vue.xy + (a*.5+.5)*vec2(1.,-1.)*vue.zw + vec2(0.,vue.w); gl_Position = vec4(a,0.,1.); }`;
 const FS = `#version 300 es
@@ -128,7 +153,7 @@ const PL = [[.085, '2B6FA8'], [.2, '2F93D2'], [.3, '4DB6EA'], [.4, '93E3F2'], [.
 const pc = P => EMB_PAL.pts(P).map(([v, c]) => [(v - P.a) / (P.pas * P.c.length), c.slice(1)]), TP = pc(EMB_PAL.t), VT = pc(EMB_PAL.v);   // palettes communes (en haut du fichier)
 const rampe = S => { const a = new Uint8Array(256 * 4); for (let i = 0; i < 256; i++) { const x = i / 255; let k = 1; while (k < S.length - 1 && S[k][0] < x) k++; const f = Math.max(0, Math.min(1, (x - S[k - 1][0]) / (S[k][0] - S[k - 1][0]))), c = hex(S[k - 1][1]), d = hex(S[k][1]); for (let j = 0; j < 3; j++) a[i * 4 + j] = c[j] + (d[j] - c[j]) * f; a[i * 4 + 3] = 255; } return a; };
 // ---- données partagées entre les cartes de la page
-let VER = ''; const DB = { im: {}, ask: {}, sub: new Set(), nh: 1, mq: {}, ie: {}, rl: {} }, LOT = 6, bmp = b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), dit = () => DB.sub.forEach(f => f());
+let VER = ''; const DB = { im: {}, ask: {}, sub: new Set(), nh: 1, mq: {}, ie: {}, rl: {}, cartes: new Set() }, LOT = 6, bmp = b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), dit = () => DB.sub.forEach(f => f());
 const brut = {}; // images compressées, par nom d'heure
 let RAD = null, SAT = null, NOB = null; const RCB = [];   // NOB : nuages observés (même format que les cartes nuages prévues), t : instants (ms), dir : préfixe dans brut   // SAT : images satellite observées (t : instants en ms, dir : préfixe des images dans brut)   // radar observé ; RCB : à prévenir quand il arrive. : instants des images (ms), images dans brut.radar1, radar2…
 // ---- téléchargements : chacun identifié et annulable (CHG : id -> { u, ctl, vu }), suivi octet par octet pour l'avancement du premier chargement.
@@ -152,46 +177,78 @@ const prendre = (u, o = {}) => { let k = 0; const essai = () => new Promise((ok,
   return go(); };
 // json entier ou erreur (fichier vide ou tronqué : nouvel essai)
 const jsonDe = b => b.text().then(JSON.parse);
-// prévision : images des heures qui encadrent x (heure du modèle) téléchargées pour la couche L ? 2 = oui (ou manquantes : on ne bloque pas), 0 = pas encore
-// (la lecture automatique de l'accueil attend au lieu de rester sur une image d'une autre heure)
-const prevPret = (L, x) => { const D = L === 'ciel' ? ['nuages', 'pluie'] : ['nuages', 'pluie', 'temp', 'vent'].includes(L) ? [L] : [], a = Math.max(1, Math.min(DB.nh - 1, Math.floor(x)));
-  for (const d of D) for (const h of [a, a + 1]) if (!brut[d + h] && !DB.mq[d + h]) { lot(d, Math.floor((h - 1) / LOT)); return 0; } return 2; };
+// couches de données dessinées pour la couche L (la pluie et « pluie et nuages » lisent aussi la température : pluie ou neige)
+const dirsL = L => L === 'ciel' ? ['nuages', 'pluie', 'temp'] : L === 'pluie' ? ['pluie', 'temp'] : ['nuages', 'temp', 'vent'].includes(L) ? [L] : [];
+// texture de l'image id entièrement envoyée à la carte graphique par l'une des cartes de la page ?
+const gpu = id => { for (const c of DB.cartes) { const o = c.tx && c.tx[id]; if (o && !o.px) return true; } return false; };
+// heure h de la couche dir décodée (octets bruts) ou null en attendant (décodage demandé) ; image illisible : voir illisible
+const decH = (dir, h) => decB(dir + h, brut[dir + h], null, e => illisible(dir, h, e));
+// image illisible : nouveaux essais, puis paquet rechargé une fois, puis heure manquante
+const illisible = (dir, h, e) => { const id = dir + h, n = DB.ie[id] = (DB.ie[id] || 0) + 1;
+  if (n >= 3) { const c = Math.floor((h - 1) / LOT); if (/^(nuages|pluie|temp|vent)$/.test(dir) && !DB.rl[id]) { DB.rl[id] = 1; DB.ie[id] = 0; delete brut[id]; delete DB.ask[dir + c]; } else DB.mq[id] = 1; console.warn('Embellie : image ' + id + ' illisible', e); } setTimeout(dit, 300); };
+// prévision : images des heures qui encadrent x (heure du modèle) prêtes pour la couche L ? 2 = oui (ou manquantes : on ne bloque pas), 0 = pas encore.
+// Prête = téléchargée et décodée (le dessin finit d'envoyer la texture s'il le faut) ; demandée ici si besoin, et gardée comme « cible » : les cartes l'envoient
+// par bandes à la carte graphique en avance (départ de la lecture, retour au début en fin de film), même si elles affichent une autre heure
+const prevPret = (L, x) => { const D = dirsL(L), a = Math.max(1, Math.min(DB.nh - 1, Math.floor(x))); DB.cible = { a, D, n: performance.now() };
+  for (const d of D) for (const h of [a, a + 1]) { const id = d + h; if (DB.mq[id]) continue; if (!brut[id]) { lot(d, Math.floor((h - 1) / LOT)); return 0; } if (WK && !gpu(id) && !decH(d, h)) return 0; } return 2; };
+// lecture douce (choix de Raph : ni arrêt net ni reprise brutale, et jamais plus vite que la vitesse normale) : [facteur de vitesse voulu de 0 à 1, position la plus loin
+// possible] pour une lecture en x (heure du modèle), couche L. Marges devant x, en heures : jusqu'à la première heure pas encore téléchargée (la lecture ralentit sur
+// les 4 dernières heures), pas encore décodée (1,5 h) ou pas encore envoyée à la carte graphique (0,75 h) ; au bord, elle avance encore, de moins en moins vite
+const doux = (m, z) => m >= z ? 1 : m <= 0 ? 0 : (u => u * (2 - u))(m / z);
+const prevVit = (L, x) => { const D = dirsL(L); if (!D.length) return [1, 1e9]; const a = Math.max(1, Math.min(DB.nh - 1, Math.floor(x))); let hT = 0, hD = 0, hR = 0;
+  for (let h = a; h <= DB.nh && !(hT && hD && hR); h++) for (const d of D) { const id = d + h; if (DB.mq[id]) continue; const t = !!brut[id], r = !WK ? t : gpu(id), e = DEC.get(id), dd = r || (!!e && e.b === brut[id]);
+    if (!t && !hT) hT = h; if (!dd && !hD) hD = h; if (!r && !hR) hR = h; }
+  const m = h => h ? h - 1 - x : 1e9; return [Math.min(doux(m(hT), 4), doux(m(hD), 1.5), doux(m(hR), .75)), hD ? hD - 1 - 1e-4 : 1e9]; };
 const progres = () => { let a = 0, b = 0; for (const k in PR) { a += Math.min(PR[k][0], PR[k][1]); b += PR[k][1]; } return b ? a / b : 0; };
 // relance propre (garde-fou de l'interface : rien n'a avancé depuis longtemps) : on annule les téléchargements en panne (voir suspect), on oublie les attentes et les manques, on redessine
 const relance = () => { const n = performance.now(); for (const [, C] of CHG) if (suspect(C, n)) C.ctl.abort(); for (const k in DB.ask) if (DB.ask[k].manque) delete DB.ask[k]; for (const k in FOND) if (FOND[k].manque) delete FOND[k]; DB.mq = {}; DB.ie = {}; dit(); };
 // paquet c (6 heures) d'une couche ; DB.mq[dir + h] : heure manquante (paquet introuvable après les essais, ou image illisible)
-// préchargement des heures suivantes (couches D, heure affichée a) : un seul paquet à la fois et seulement quand rien n'est en cours (paquets, fonds de carte),
-// les 6 h suivantes de chaque couche d'abord, puis les 6 d'après… Avant, tous les paquets partaient en même temps que ceux de l'heure affichée et se partageaient
-// le débit : sur un téléphone en 4G, la première image n'arrivait qu'avec tout le reste (≈ 35 s à 10 Mbit/s) et le pourcentage restait longtemps près de la fin
-const lotsEnCours = () => Object.values(DB.ask).some(o => !o.fini && !o.manque) || Object.values(FOND).some(o => !o.b && !o.manque);
-// lim : dernier paquet utile (aperçu léger : les heures de la lecture automatique seulement)
-const avance = (D, a, lim = 1e9) => { if (!D.size || lotsEnCours()) return; const c = Math.floor((a - 1) / LOT); for (let i = 1; i < 9; i++) for (const d of D) { const k = c + i; if (k * LOT + 1 > DB.nh || k > lim) return; if (!DB.ask[d + k]) { lot(d, k); return; } } };
+// préchargement des heures suivantes (couches D, heure affichée a) : tant que la carte n'a pas montré sa première image, un seul paquet à la fois et seulement quand
+// rien n'est en cours (paquets, fonds de carte) : la première image d'abord (sur un téléphone en 4G, tout demander d'un coup la faisait attendre ≈ 35 s à 10 Mbit/s).
+// Ensuite, jusqu'à 2 paquets en parallèle, sans attendre, dans l'ordre où la lecture en aura besoin : les 6 h suivantes de chaque couche, puis les 6 d'après…
+// (avant : un seul à la fois et seulement quand rien d'autre n'arrivait, la lecture rattrapait le téléchargement et s'arrêtait net à chaque paquet)
+const lotsEnCours = () => Object.values(DB.ask).filter(o => !o.fini && !o.manque).length + (Object.values(FOND).some(o => !o.b && !o.manque) ? 9 : 0);
+// lim : dernier paquet utile (aperçu léger : les heures de la lecture automatique seulement) ; vu : la carte a déjà montré une image
+// Images AROME-PI en cours de téléchargement (utiles tout de suite) : un seul paquet à la fois, pour ne pas leur prendre le débit
+const avance = (D, a, lim = 1e9, vu = false) => { if (!D.size) return; let n = lotsEnCours() + (PGET ? 1 : 0); if (vu ? n >= 2 : n) return; const c = Math.floor((a - 1) / LOT);
+  for (let i = 0; i < 9; i++) for (const d of D) { const k = c + i; if (k * LOT + 1 > DB.nh || k > lim) return; if (!DB.ask[d + k]) { lot(d, k); if (!vu || ++n >= 2) return; } } };
 function lot(dir, c) { const id = dir + c; if (c < 0 || c * LOT + 1 > DB.nh) return null; const q = DB.ask[id]; if (q) { if (!q.manque || Date.now() - q.manque < REPOS) return null; delete DB.ask[id]; }
   const o = DB.ask[id] = {}, H = []; for (let h = c * LOT + 1; h <= c * LOT + LOT; h++) H.push(dir + h);
-  return (o.p = prendre(`d/${dir}-${String(c).padStart(2, '0')}.json${VER}`, { est: { nuages: 15e5, pluie: 6e5, temp: 2e5, vent: 5e5 }[dir] || 5e5, lire: jsonDe }).then(j => { if (DB.ask[id] !== o) return; o.fini = 1; H.forEach(k => { delete DB.mq[k]; }); for (const k in j) brut[dir + +k] = new Blob([b64o(j[k])], { type: 'image/webp' }); dit(); },
+  // avec worker : JSON et base64 lus hors du fil principal (46 à 98 ms par paquet sur le fil principal à CPU x4 avant) ; paquet illisible : nouvel essai, comme un JSON tronqué
+  const lire = WK ? b => wEnvoie({ op: 'lot', b }).then(m => { if (m.err) throw m.err; return m.L; }) : b => jsonDe(b).then(j => Object.keys(j).map(k => [+k, new Blob([b64o(j[k])], { type: 'image/webp' })]));
+  return (o.p = prendre(`d/${dir}-${String(c).padStart(2, '0')}.json${VER}`, { est: { nuages: 15e5, pluie: 6e5, temp: 2e5, vent: 5e5 }[dir] || 5e5, lire }).then(L => { if (DB.ask[id] !== o) return; o.fini = 1; H.forEach(k => { delete DB.mq[k]; }); for (const [k, b] of L) brut[dir + k] = b; dit(); },
     () => { if (DB.ask[id] !== o) return; o.manque = Date.now(); H.forEach(k => { if (!brut[k]) DB.mq[k] = 1; }); dit(); setTimeout(dit, REPOS + 100); })); }
 // image décodée (ImageBitmap) de l'heure h, ou null en attendant ; image illisible : nouveaux essais, puis paquet rechargé une fois, puis heure manquante
 function image(dir, h) { const id = dir + h, q = DB.im[id]; if (q) { q.vu = performance.now(); return q.b; } if (!brut[id] || DB.mq[id]) return null; const o = DB.im[id] = { b: null, vu: performance.now() };
-  bmp(brut[id]).then(b => { if (DB.im[id] !== o) { b.close(); return; } o.b = b; delete DB.ie[id]; dit(); }, e => { if (DB.im[id] === o) delete DB.im[id]; const n = DB.ie[id] = (DB.ie[id] || 0) + 1;
-    if (n >= 3) { const c = Math.floor((h - 1) / LOT); if (/^(nuages|pluie|temp|vent)$/.test(dir) && !DB.rl[id]) { DB.rl[id] = 1; DB.ie[id] = 0; delete brut[id]; delete DB.ask[dir + c]; } else DB.mq[id] = 1; console.warn('Embellie : image ' + id + ' illisible', e); } setTimeout(dit, 300); });
+  bmp(brut[id]).then(b => { if (DB.im[id] !== o) { b.close(); return; } o.b = b; delete DB.ie[id]; dit(); }, e => { if (DB.im[id] === o) delete DB.im[id]; illisible(dir, h, e); });
   const L = Object.keys(DB.im).filter(k => DB.im[k].b); if (L.length > 14) { L.sort((a, b) => DB.im[a].vu - DB.im[b].vu).slice(0, L.length - 14).forEach(k => { DB.im[k].b.close(); delete DB.im[k]; }); } return null; }
 const un = document.createElement('canvas'); un.width = un.height = 1; const ux = un.getContext('2d', { willReadFrequently: true });
 const pixel = (b, x, y, k = 0, n = 1) => { const H = b.height / n; ux.drawImage(b, -Math.max(0, Math.min(b.width - 1, Math.floor(x * b.width))), -Math.floor(k * H + Math.max(0, Math.min(H - 1, y * H)))); return ux.getImageData(0, 0, 1, 1).data; };
 let FLX, TER; const FOND = {};
+// textures de données (worker) : bandes de BANDE octets ; décodées d'avance jusqu'à a + DAV, envoyées d'avance jusqu'à a + TAV ; au plus TXMAX textures par carte
+const BANDE = 5e5, DAV = 5, TAV = 3, TXMAX = 18;
 const chargeFlux = () => DB.flx || (DB.flx = prendre('d/flux.webp' + VER, { lire: bmp }).then(b => { FLX = b; dit(); }, () => { DB.flx = null; }));   // champ de mouvement : lu à la première carte affichée (464 Ko), pas au démarrage
 // fonds réduits à 2048 x 1280 pour les aperçus sur téléphone (3 Mo -> 0,75 Mo ; une carte de 390 px de large n'affiche pas plus de détail) ; TER (relief des valeurs sous le doigt) reste le fond complet
 const FMOB = { 'terrain.webp': 'terrain-m.webp', 'jour.jpg': 'jour-m.webp', 'lumieres.jpg': 'lumieres-m.webp' };
 // radar observé : chaque image (2 panneaux de 2250 x 1406, le 2e vide) est décodée recadrée sur le 1er panneau et réduite à 1500 px de large,
 // hors du fil principal (createImageBitmap) et en avance ; la carte en fait une texture dédiée puis libère l'image (fenêtre glissante, voir Carte.radar)
 const RW = 1500, RH = 938, RAV = 8, RDEC = {}, RCARTES = new Set(), RKO = {}; let RENC = 0, RATT = 0, RBOU = null;   // RBOU : début de la boucle de lecture (ms) quand elle ne part pas de la première image (lecture automatique de la page Carte : 2 dernières heures)   // RKO[k] : essais de décodage ratés (3 : image sautée)   // RDEC[k] : { b : image décodée (null en cours) } ; RENC : décodages en cours ; RATT : lecture retenue (mesure)
+// image recadrée sur le premier panneau (2250 x 1406) et réduite à RW x RH ; avec worker : octets bruts { px, w, h, c, close } envoyés ensuite par bandes (mêmes octets
+// qu'avant, vérifié), sinon ImageBitmap envoyée d'un bloc
+const decPan = (b, c) => WK ? wEnvoie({ op: 'img', b, c, cr: [0, 0, 2250, 1406], rs: [RW, RH] }).then(m => { if (m.err) throw m.err; return { px: m.px, w: m.w, h: m.h, c, close() {} }; })
+  : createImageBitmap(b, 0, 0, 2250, 1406, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: RW, resizeHeight: RH, resizeQuality: 'medium' });
 const rDec = k => { if (!RAD || k < 1 || k > RAD.t.length || RDEC[k] || RENC >= 2 || !brut['radar' + k] || RKO[k] >= 3) return; const o = RDEC[k] = { b: null, g: RAD.g }; RENC++;
-  createImageBitmap(brut['radar' + k], 0, 0, 2250, 1406, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: RW, resizeHeight: RH, resizeQuality: 'medium' })
+  decPan(brut['radar' + k], 1)
     // radar rechargé pendant le décodage (autre série d'images) : l'entrée est retirée, sinon RDEC[k] restait vide pour toujours (rDec ne relançait plus rien)
     // et la lecture attendait cette image sans fin, figée avant la dernière image
     .then(b => { RENC--; if (RDEC[k] !== o || !RAD || RAD.g !== o.g) { b.close(); if (RDEC[k] === o) delete RDEC[k]; dit(); return; } o.b = b; dit(); }, () => { RENC--; if (RDEC[k] === o) delete RDEC[k]; RKO[k] = (RKO[k] || 0) + 1; dit(); }); };
 // images prêtes pour l'instant q (ms) : 0 = la paire affichée manque, 1 = paire prête, 2 = paire et image suivante prêtes (sans carte en mode Observé : 2)
 const radarPret = q => { if (!RAD || !RCARTES.size) return 2; const T = RAD.t, n = T.length; let k = 0; while (k < n - 1 && T[k + 1] <= q) k++; const ok = j => j > n || RKO[j] >= 3 || [...RCARTES].some(c => c.rT[j]) || !!(RDEC[j] && RDEC[j].b);
   const r = ok(k + 1) && ok(k + 2) ? ok(k + 3) ? 2 : 1 : 0; if (r < 2) RATT = 1; return r; };
+// lecture douce en mode Observé (comme prevVit) : [facteur de vitesse voulu, instant (ms) le plus loin possible] ; ralentit sur le dernier quart d'heure prêt
+const radarVit = q => { if (!RAD || !RCARTES.size) return [1, 1e15]; const T = RAD.t, n = T.length; let k = 0; while (k < n - 1 && T[k + 1] <= q) k++;
+  const ok = j => j > n || RKO[j] >= 3 || [...RCARTES].some(c => c.rT[j]) || !!(RDEC[j] && RDEC[j].b); let j = k + 1; while (j <= n && ok(j)) j++; if (j > n) return [1, 1e15]; rDec(j);
+  const lim = T[Math.max(0, j - 2)]; return [doux((lim - q) / 36e5, .25), lim - 1]; };
 // champ de mouvement observé (webp, tuiles 224 x 70 empilées : moitié gauche = déplacement x, droite = y, en pixels de la grille 2250 x 1406, codé v + 128) -> octets du canal rouge ; null si absent ou s'il ne compte pas n tuiles
 const fluxObs = (b, n) => !b ? Promise.resolve(null) : createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).then(im => { if (im.width !== 224 || im.height !== 70 * n || n < 1) { im.close(); return null; }
   const c = document.createElement('canvas'); c.width = 224; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); im.close(); const d = x.getImageData(0, 0, 224, c.height).data, r = new Uint8Array(224 * c.height); for (let i = 0; i < r.length; i++) r[i] = d[i * 4]; return r; }).catch(() => null);
@@ -208,12 +265,21 @@ const piPoids = q => { const P = piActif(); if (!P) return 0; const T = P.t, n =
 const piK = (P, q) => { const T = P.t, n = T.length; let k = 0; while (k < n - 1 && T[k + 1] <= q) k++; return k; };
 const pGet = k => { const P = PI; if (!P || k < 1 || k > P.t.length || k in PBLOB || PGET >= 4) return; PBLOB[k] = null; PGET++;
   prendre(P.i[k - 1]).then(b => { PGET--; if (PI !== P) return; PBLOB[k] = b; brut['pi' + P.g + '_' + k] = b; dit(); }, () => { PGET--; if (PI !== P) return; PKO[P.g + '_' + k] = 3; dit(); setTimeout(() => { if (PI === P && PBLOB[k] === null) { delete PBLOB[k]; delete PKO[P.g + '_' + k]; dit(); } }, REPOS); }); };
-const pDec = k => { const P = PI; if (!P || k < 1 || k > P.t.length || PDEC[k] || PKO[P.g + '_' + k] >= 3) return; const b = PBLOB[k]; if (!b) { pGet(k); return; } if (PENC >= 2) return; const o = PDEC[k] = { b: null, g: P.g }; PENC++;
-  createImageBitmap(b, 0, 0, 2250, 1406, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: RW, resizeHeight: RH, resizeQuality: 'medium' })
+const pDec = k => { const P = PI; if (!P || k < 1 || k > P.t.length || PDEC[k] || PKO[P.g + '_' + k] >= 3) return; const b = PBLOB[k]; if (!b) { pGet(k); return; } if (PENC >= (WK ? 3 : 2)) return; const o = PDEC[k] = { b: null, g: P.g }; PENC++;
+  decPan(b, P.ne ? 4 : 1)
     .then(x => { PENC--; if (PDEC[k] !== o || PI !== P) { x.close(); return; } o.b = x; dit(); }, () => { PENC--; if (PDEC[k] === o) delete PDEC[k]; PKO[P.g + '_' + k] = (PKO[P.g + '_' + k] || 0) + 1; dit(); }); };
 // images prêtes pour l'instant q (ms), comme radarPret : 0 = la paire manque, 1 = paire prête, 2 = paire et suivante prêtes (2 aussi hors de la période AROME-PI)
-const piPret = q => { const P = piActif(); if (!P || !PCARTES.size || !(piPoids(q) > 0)) return 2; const n = P.t.length, k = piK(P, q), ok = j => j > n || PKO[P.g + '_' + j] >= 3 || [...PCARTES].some(c => c.pT && c.pT[j]) || !!(PDEC[j] && PDEC[j].b);
+// Les images qui manquent sont demandées ici et gardées (PVEUT) dans la fenêtre des cartes : avant, seule la carte préparait ses images, autour de l'instant
+// qu'elle dessinait ; la lecture, encore juste avant la période AROME-PI (carte calée sur « maintenant », plusieurs heures plus loin quand la prévision a du retard),
+// attendait les premières images de la période, que personne ne préparait : la carte restait figée pour de bon
+const piOk = (P, j) => j > P.t.length || PKO[P.g + '_' + j] >= 3 || [...PCARTES].some(c => c.pT && c.pT[j]) || !!(PDEC[j] && PDEC[j].b);
+let PVEUT = { g: 0, L: [] }; const piVeut = (P, L) => { PVEUT = { g: P.g, L }; for (const j of L) if (j >= 1 && j <= P.t.length && !piOk(P, j)) pDec(j); };
+const piPret = q => { const P = piActif(); if (!P || !PCARTES.size || !(piPoids(q) > 0)) return 2; const k = piK(P, q), ok = j => piOk(P, j); piVeut(P, [k + 1, k + 2, k + 3]);
   const r = ok(k + 1) && ok(k + 2) ? ok(k + 3) ? 2 : 1 : 0; if (r < 2) PATT = 1; return r; };
+// lecture douce pendant la période AROME-PI (comme prevVit) : [facteur de vitesse voulu, instant (ms) le plus loin possible] ; ralentit sur la dernière demi-heure prête
+const piFin = P => Math.min(P.run + 108e5, P.t[P.t.length - 1]);
+const piVit = q => { const P = piActif(); if (!P || !PCARTES.size || q >= piFin(P)) return [1, 1e15]; const T = P.t, n = T.length, j0 = q < T[0] ? 1 : piK(P, q) + 1; let j = j0; while (j <= n && piOk(P, j)) j++;
+  piVeut(P, [j0, j0 + 1, j0 + 2, j, j + 1, j + 2]); if (j > n) return [1, 1e15]; const lim = T[Math.max(0, j - 2)]; if (lim >= piFin(P)) return [1, 1e15]; return [doux((lim - q) / 36e5, .5), lim - 1]; };
 const chargePi = () => { if (DB.pi && Date.now() - DB.piT < 6e5) return DB.pi; DB.piT = Date.now();
   return (DB.pi = prendre('d/pi.json', { cache: 'no-cache', lire: jsonDe }).catch(() => null).then(o => { const run = o && Date.parse(o.run), T = o && Array.isArray(o.t) ? o.t.map(Date.parse) : [], pas = (o && o.pas || 15) * 6e4;
     // absent, ancien (run de plus de 3 h) ou incomplet : on garde la prévision seule
@@ -226,7 +292,7 @@ class Carte {
   // perte du contexte graphique (téléphone qui récupère sa mémoire, onglet en arrière-plan, pilote relancé) : on la signale (perdu = depuis quand),
   // et à la restauration tout l'état graphique est refait (programme, textures) à partir des images gardées en mémoire ; sans restauration, l'interface remplace le canevas
   // o.leger : aperçu (cartes des pages ville et d'accueil) : nombre d'heures lues d'avance au départ (au lieu de 48), puis la lecture tire les suivantes au fil de l'eau (9 h d'avance sur l'heure affichée) ; o.mob : fonds de carte réduits à 2048 px (petit écran, hors page Carte)
-  constructor(cv, o = {}) { this.cv = cv; this.leger = o.leger || 0; this.mob = !!o.mob; this.gen = 0; this.f = () => { this.neuf = true; if (this.reveil) this.reveil(); }; DB.sub.add(this.f); DB.nc = 1; if (DB.nh > 1) chargeFlux();
+  constructor(cv, o = {}) { this.cv = cv; this.leger = o.leger || 0; this.mob = !!o.mob; this.gen = 0; this.f = () => { this.neuf = true; if (this.reveil) this.reveil(); }; DB.sub.add(this.f); DB.cartes.add(this); DB.nc = 1; if (DB.nh > 1) chargeFlux();
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.mort = true; this.perdu = performance.now(); });
     cv.addEventListener('webglcontextrestored', () => { if (!this.fini) this.prepare(); }); this.prepare(); }
   prepare() { const cv = this.cv, g = this.g = this.g || cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!g || g.isContextLost()) { this.mort = true; return; } this.gen++;
@@ -238,32 +304,62 @@ class Carte {
     g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE);
     this.tx = {}; this.der = {}; this.rT = {}; this.rG = null; this.derR = this.derS = null; this.pT = null; this.pG = null; this.nobT = null; this.nobDir = null; RCARTES.delete(this); PCARTES.delete(this); for (const k in TYC) if (TYC[k].g === g) delete TYC[k];
     this.neuf = true; this.cle = null; this.mort = false; this.perdu = 0; this.vide = this.tex(null, 0, new Uint8Array([0, 128, 0, 255])); this.pal = [PL, null, TP, VT].map(S => S && this.tex(null, 0, rampe(S), 256)); }
-  fin() { this.fini = true; DB.sub.delete(this.f); RCARTES.delete(this); PCARTES.delete(this); if (this.g) { const e = this.g.getExtension('WEBGL_lose_context'); if (e && !this.g.isContextLost()) e.loseContext(); } this.mort = true; }
+  fin() { this.fini = true; DB.sub.delete(this.f); DB.cartes.delete(this); RCARTES.delete(this); PCARTES.delete(this); if (this.g) { const e = this.g.getExtension('WEBGL_lose_context'); if (e && !this.g.isContextLost()) e.loseContext(); } this.mort = true; }
   tex(b, mip, arr, w = 1) { const g = this.g, t = g.createTexture(); if (t) t._g = this.gen; g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, t); if (b) { const un = mip === 'r' ? [g.R8, g.RED] : [g.RGBA8, g.RGBA]; g.texImage2D(g.TEXTURE_2D, 0, un[0], un[1], g.UNSIGNED_BYTE, b); } else g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, 1, 0, g.RGBA, g.UNSIGNED_BYTE, arr); const m = mip === true; if (m) g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, m ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); return t; }
   // petit écran : fond réduit (FMOB) ; s'il manque, le fond complet
   fond(nom0) { const nom = this.mob && FMOB[nom0] || nom0; if (this.tx[nom]) return this.tx[nom].t; let q = FOND[nom]; if (q && q.manque && Date.now() - q.manque > REPOS) q = null;
     if (!q) { const o = q = FOND[nom] = {}; o.p = prendre('img/' + nom, { lire: bmp, est: nom === nom0 ? 4e5 : 1e5 }).then(b => { if (FOND[nom] !== o) return; o.b = b; if (nom === 'terrain.webp') TER = b; dit(); }, () => { if (FOND[nom] !== o) return; if (nom !== nom0) { FMOB[nom0] = null; delete FOND[nom]; dit(); return; } o.manque = Date.now(); dit(); setTimeout(dit, REPOS + 100); }); }
     if (!q.b) return null; let b = q.b; const mx = this.g.getParameter(this.g.MAX_TEXTURE_SIZE); if (b.width > mx) { const c = document.createElement('canvas'); c.width = 2048; c.height = 1280; c.getContext('2d').drawImage(b, 0, 0, 2048, 1280); b = c; } this.tx[nom] = { t: this.tex(b, true) }; return this.tx[nom].t; }
-  donnee(dir, h) { const id = dir + h; if (this.tx[id]) { this.tx[id].vu = performance.now(); return this.tx[id].t; } const b = image(dir, h); if (!b) return null; this.tx[id] = { t: this.tex(b, 'r'), vu: performance.now(), n: Math.max(1, Math.round(b.height / (b.width * .625))) }; const L = Object.keys(this.tx).filter(k => this.tx[k].vu); if (L.length > 12) { const k = L.sort((a, b) => this.tx[a].vu - this.tx[b].vu)[0]; this.g.deleteTexture(this.tx[k].t); delete this.tx[k]; } return this.tx[id].t; }
+  // texture de l'heure h (couche dir), ou null en attendant. Avec worker : texture créée vide puis remplie par bandes (pompe) au fil des images ; now : on en a besoin
+  // pour cette image (heure affichée, ou heure sautée d'un coup : curseur déplacé à la main) : ce qui manque est envoyé tout de suite
+  donnee(dir, h, now = true) { const id = dir + h, o = this.tx[id]; if (o) { o.vu = performance.now(); if (o.px) { if (!now) return null; this.finit(o); } return o.t; }
+    // première image de la carte : par l'ancien chemin (image décodée puis envoyée d'un bloc) si le worker ne l'a pas encore, pour ne pas retarder l'affichage
+    if (!WK || (now && !this.pret && !DEC.has(id))) { if (!now) return null; const b = image(dir, h); if (!b) return null; this.tx[id] = { t: this.tex(b, 'r'), vu: performance.now(), n: Math.max(1, Math.round(b.height / (b.width * .625))), hr: h, d: dir }; this.limite(); return this.tx[id].t; }
+    const e = decH(dir, h); if (!e) return null; const x = this.tx[id] = { t: this.texB(e.w, e.h, 1), vu: performance.now(), n: Math.max(1, Math.round(e.h / (e.w * .625))), w: e.w, h: e.h, c: 1, px: e.px, y: 0, hr: h, d: dir };
+    this.limite(); if (!now) return null; this.finit(x); return x.t; }
+  // au plus TXMAX textures de données : on retire d'abord celles hors des heures utiles (fenêtre de lecture, cible), les moins récemment vues
+  limite() { const L = Object.keys(this.tx).filter(k => this.tx[k].hr != null); if (L.length <= TXMAX) return; const W = this.win || {}, C = DB.cible && performance.now() - DB.cible.n < 3e3 ? DB.cible : null,
+      utile = o => (W[o.d] != null && o.hr >= W[o.d] && o.hr <= W[o.d] + TAV) || (C && C.D.includes(o.d) && (o.hr === C.a || o.hr === C.a + 1));
+    L.sort((a, b) => (utile(this.tx[a]) - utile(this.tx[b])) || this.tx[a].vu - this.tx[b].vu).slice(0, L.length - TXMAX).forEach(k => { this.g.deleteTexture(this.tx[k].t); delete this.tx[k]; }); }
+  // texture vide w x h (c = 1 : un canal, 4 : RGBA), remplie ensuite par bande()
+  texB(w, h, c) { const g = this.g, t = g.createTexture(); if (t) t._g = this.gen; g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1, c === 4 ? g.RGBA8 : g.R8, w, h);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); return t; }
+  // envoie la bande suivante (≈ BANDE octets : de l'ordre de 0,1 ms, contre 50 à 70 ms pour une image entière envoyée d'un bloc à CPU x4) ; octets envoyés
+  bande(o) { const g = this.g, L = o.w * o.c, n = Math.max(1, Math.min(o.h - o.y, Math.floor(BANDE / L))); g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, o.t);
+    g.texSubImage2D(g.TEXTURE_2D, 0, 0, o.y, o.w, n, o.c === 4 ? g.RGBA : g.RED, g.UNSIGNED_BYTE, o.px, o.y * L); o.y += n; if (o.y >= o.h) o.px = null; return n * L; }
+  finit(o) { while (o.px) this.bande(o); }
+  // temps morts de chaque image : décodages demandés d'avance (heures a à a + DAV de chaque couche, les plus proches d'abord), textures créées pour les heures a à a + TAV
+  // (et la cible : départ ou retour au début de la lecture), puis envoi de quelques bandes (au plus 4 par image, et 4 ms) ; renvoie vrai s'il reste du travail
+  pompe(fige) { if (!this.win) return false; const W = this.win, C = DB.cible && performance.now() - DB.cible.n < 3e3 ? DB.cible : null, D = Object.keys(W); let reste = false;
+    const dav = this.pret ? DAV : 1, tav = this.pret ? TAV : 1;   // tant que la carte n'a rien montré : seulement l'heure suivante, l'indispensable d'abord
+    for (let i = 0; i <= dav; i++) for (const d of D) { const h = W[d] + i; if (h <= DB.nh && !this.tx[d + h] && !DB.mq[d + h] && brut[d + h]) decH(d, h); }
+    if (C) for (const d of C.D) for (const h of [C.a, C.a + 1]) if (!DB.mq[d + h]) this.donnee(d, h, false);
+    for (let i = 0; i <= tav; i++) for (const d of D) { const h = W[d] + i; if (h <= DB.nh && !DB.mq[d + h]) this.donnee(d, h, false); }
+    const P = [...Object.values(this.tx), ...Object.values(this.rT || {}), ...Object.values(this.pT || {})].filter(o => o.px); if (!P.length) return false;
+    // ordre : les plus proches de l'instant affiché d'abord (en heures : prévision à l'heure, AROME-PI au quart d'heure, radar toutes les 5 min)
+    const pr = o => o.pk != null ? (o.pk - (this.pK || 0)) / 4 : o.rk != null ? (o.rk - (this.rK || 0)) / 12 : W[o.d] != null && o.hr >= W[o.d] ? o.hr - W[o.d] : C && o.hr <= C.a + 1 ? .5 : 99;
+    P.sort((a, b) => pr(a) - pr(b)); const t0 = performance.now(); let bud = fige ? 1 : 4;
+    for (const o of P) { while (o.px && bud > 0 && performance.now() - t0 < 4) { this.bande(o); bud--; } if (o.px) reste = true; } return reste; }
   flux(k) { const id = 'flux' + k; if (this.tx[id]) return this.tx[id].t; if (!FLX || k < 0 || (k + 1) * 140 > FLX.height) return this.vide; const c = document.createElement('canvas'); c.width = 224; c.height = 140; c.getContext('2d').drawImage(FLX, 0, -k * 140); this.tx[id] = { t: this.tex(c, 'r') }; return this.tx[id].t; }
   // x : heure du modèle (1 = première), vue : [x0, y0, largeur, hauteur] en fractions du monde
   // les deux images qui encadrent l'heure x, ou la dernière disponible en attendant le chargement
   // seuls les paquets des heures a et a + 1 sont demandés ici ; les suivants le sont par avance(), un à la fois, une fois l'indispensable arrivé
   paire(dir, x) { let a = Math.min(DB.nh - 1, Math.floor(x)), u = x - a; const c = Math.floor((a - 1) / LOT); lot(dir, c); lot(dir, Math.floor(a / LOT)); (this.av = this.av || new Set()).add(dir); this.avH = a; if (this.leger) this.x0 = Math.min(this.x0 ?? x, x);
-    let A = this.donnee(dir, a), B = this.donnee(dir, a + 1); if (a + 2 <= DB.nh) image(dir, a + 2);
-    // texture de l'heure suivante envoyée à la carte graphique d'avance, une seule par image dessinée (l'envoi coûte 15 à 20 ms sur une puce modeste) :
-    // au changement d'heure tout est déjà prêt, plus d'à-coup toutes les secondes pendant la lecture
-    if (a >= 1 && a + 2 <= DB.nh && !this.fige && this.upN !== this.nd && !this.tx[dir + (a + 2)] && image(dir, a + 2)) { this.upN = this.nd; this.donnee(dir, a + 2); } if ((!A || !B) && (DB.mq[dir + a] || DB.mq[dir + (a + 1)])) this.manque = true;   /* heure manquante (après les essais) : on montre ce qu'on a */ this.der = this.der || {}; const D = this.der[dir]; if (D && !this.g.isTexture(D)) delete this.der[dir];
+    let A = this.donnee(dir, a), B = this.donnee(dir, a + 1); if (WK) (this.win = this.win || {})[dir] = a;   // avec worker : les heures suivantes sont décodées et envoyées par bandes d'avance (pompe)
+    // sans worker : texture de l'heure suivante envoyée à la carte graphique d'avance, une seule par image dessinée (l'envoi coûte 15 à 20 ms sur une puce modeste)
+    else { if (a + 2 <= DB.nh) image(dir, a + 2); if (a >= 1 && a + 2 <= DB.nh && !this.fige && this.upN !== this.nd && !this.tx[dir + (a + 2)] && image(dir, a + 2)) { this.upN = this.nd; this.donnee(dir, a + 2); } } if ((!A || !B) && (DB.mq[dir + a] || DB.mq[dir + (a + 1)])) this.manque = true;   /* heure manquante (après les essais) : on montre ce qu'on a */ this.der = this.der || {}; const D = this.der[dir]; if (D && !this.g.isTexture(D)) delete this.der[dir];
     if (!A && !B) { A = B = this.der[dir] || null; a = -9; u = 0; } else if (!A) { A = B; u = 0; a = -9; } else if (!B) { B = A; u = 0; a = -9; } else this.der[dir] = A; const T = Object.values(this.tx).find(o => o.t === A); return [A, B, a, u, T ? T.n : PAN[dir]]; }
   // radar : texture de l'image k (1 = la plus ancienne) ; vient : la téléverser maintenant si elle est décodée
-  rTex(k, vient) { const o = this.rT[k]; if (o) { o.vu = performance.now(); return o.t; } const d = RDEC[k]; if (d && RAD && d.g !== RAD.g) { if (d.b) d.b.close(); delete RDEC[k]; } if (!RDEC[k] || !d.b) { rDec(k); return null; } if (!vient) return null;
-    const t = this.tex(d.b, 'r'); t._id = 'radar' + k; d.b.close(); delete RDEC[k]; this.rT[k] = { t, vu: performance.now() }; return t; }
+  // now : on en a besoin pour cette image (sinon, image décodée en octets : texture remplie par bandes au fil des images, voir pompe)
+  rTex(k, vient, now = true) { const o = this.rT[k]; if (o) { o.vu = performance.now(); if (o.px) { if (!now) return null; this.finit(o); } return o.t; } const d = RDEC[k]; if (d && RAD && d.g !== RAD.g) { if (d.b) d.b.close(); delete RDEC[k]; } if (!RDEC[k] || !d.b) { rDec(k); return null; } if (!vient) return null;
+    const x = d.b, t = x.px ? this.texB(x.w, x.h, 1) : this.tex(x, 'r'); t._id = 'radar' + k; x.close(); delete RDEC[k]; const e = this.rT[k] = x.px ? { t, vu: performance.now(), px: x.px, w: x.w, h: x.h, c: 1, y: 0, rk: k } : { t, vu: performance.now() };
+    if (e.px && now) this.finit(e); return e.px ? null : t; }
   // radar : les deux images observées qui encadrent l'instant (ms) ; les RAV suivantes (puis le début du film, qui reprend en boucle) sont décodées d'avance
   radar(q) { const T = RAD.t, n = T.length, g = this.g; if (this.rG !== RAD.g) { for (const j in this.rT || {}) g.deleteTexture(this.rT[j].t); this.rT = {}; this.rG = RAD.g; this.derR = null; } RCARTES.add(this);
     let k = 0; while (k < n - 1 && T[k + 1] <= q) k++; const u = k < n - 1 ? Math.max(0, Math.min(1, (q - T[k]) / (T[k + 1] - T[k]))) : 0, A = this.rTex(k + 1, true), B = k < n - 1 ? this.rTex(k + 2, true) : A;
     let k0 = 0; if (RBOU != null) while (k0 < n - 1 && T[k0 + 1] <= RBOU) k0++; if (k < k0) k0 = 0;   // la boucle reprend à k0 + 1 : c'est elle qu'on décode d'avance en fin de film
     const fen = []; for (let i = 1; i <= RAV + 2; i++) { const j = k0 + (k - k0 + i - 1) % (n - k0) + 1; if (!fen.includes(j)) fen.push(j); } if (k > 0 && !fen.includes(k)) fen.push(k);
-    let up = this.fige ? 0 : 1; for (const j of fen) if (!this.rT[j]) { if (RDEC[j] && RDEC[j].b) { if (up-- > 0) this.rTex(j, true); } else rDec(j); }   // au plus une texture d'avance téléversée par image
+    this.rK = k; let up = this.fige ? 0 : 1; for (const j of fen) if (!this.rT[j]) { if (RDEC[j] && RDEC[j].b) { if (RDEC[j].b.px) this.rTex(j, true, false); else if (up-- > 0) this.rTex(j, true); } else rDec(j); }   // sans worker : au plus une texture d'avance téléversée par image ; avec : par bandes (pompe)
     for (const j in this.rT) if (!fen.includes(+j)) { g.deleteTexture(this.rT[j].t); delete this.rT[j]; }
     for (const j in RDEC) if (!fen.includes(+j) && RDEC[j].b && RCARTES.size < 2) { RDEC[j].b.close(); delete RDEC[j]; }
     const ok = t => t && g.isTexture(t);
@@ -272,8 +368,9 @@ class Carte {
     if (this.derR && ok(this.derR[0]) && ok(this.derR[1])) return [this.derR[0], this.derR[1], -9, this.derR[2], 1, -1];
     return [this.vide, this.vide, -9, 0, 1, -1]; }
   // AROME-PI : texture de l'image k (1 = première échéance) ; vient : la téléverser maintenant si elle est décodée
-  pTex(k, vient) { const o = this.pT[k]; if (o) return o.t; const d = PDEC[k]; if (!d || !d.b) { pDec(k); return null; } if (!vient) return null;
-    const t = this.tex(d.b, PI && PI.ne ? 'rgba' : 'r'); t._id = 'pi' + k; d.b.close(); delete PDEC[k]; this.pT[k] = { t }; return t; }
+  pTex(k, vient, now = true) { const o = this.pT[k]; if (o) { if (o.px) { if (!now) return null; this.finit(o); } return o.t; } const d = PDEC[k]; if (!d || !d.b) { pDec(k); return null; } if (!vient) return null;
+    const x = d.b, t = x.px ? this.texB(x.w, x.h, x.c) : this.tex(x, PI && PI.ne ? 'rgba' : 'r'); t._id = 'pi' + k; x.close(); delete PDEC[k]; const e = this.pT[k] = x.px ? { t, px: x.px, w: x.w, h: x.h, c: x.c, y: 0, pk: k } : { t };
+    if (e.px && now) this.finit(e); return e.px ? null : t; }
   // mode Observé : part de neige partout (canal vert), d'après AROME-PI (theta'w au niveau du terrain) ; carte du run le plus proche de l'image radar
   tyTex(q) { const L = PI && PI.ty; if (!L || !L.length) return null; let e = L[0]; for (const x of L) if (Math.abs(x.t - q) < Math.abs(e.t - q)) e = x; if (Math.abs(e.t - q) > 3 * 36e5) return null;
     const c = TYC[e.i]; if (c && c.g === this.g && c.t) return c.t; if (c && c.g === this.g) return null;
@@ -282,10 +379,10 @@ class Carte {
   // AROME-PI pour l'instant q (ms) : [A, B, fraction, tuile de mouvement (k) ou -1, poids] ou null (hors période, pas de données, ou images pas encore prêtes) ;
   // les PAV images qui suivent sont préparées d'avance ; hors période, la fenêtre reste calée sur le début de la lecture (maintenant)
   pi(q) { const P = piActif(), g = this.g; if (!P) { this.piLibere(); return null; } if (this.pG !== P.g) { this.piLibere(); this.pT = {}; this.pG = P.g; } PCARTES.add(this);
-    const n = P.t.length, w = piPoids(q), k = piK(P, w > 0 ? q : Math.max(P.t[0], Date.now())), u = k < n - 1 ? Math.max(0, Math.min(1, (q - P.t[k]) / (P.t[k + 1] - P.t[k]))) : 0;
+    const n = P.t.length, w = piPoids(q), k = piK(P, w > 0 || q < P.t[0] ? q : Math.max(P.t[0], Date.now())), u = k < n - 1 ? Math.max(0, Math.min(1, (q - P.t[k]) / (P.t[k + 1] - P.t[k]))) : 0;
     const A = w > 0 ? this.pTex(k + 1, true) : null, B = w > 0 && k < n - 1 ? this.pTex(k + 2, true) : A;
-    const fen = []; for (let i = 0; i <= PAV + 1; i++) if (k + i < n) fen.push(k + i + 1); if (k > 0) fen.push(k);
-    let up = this.fige ? 0 : 1; for (const j of fen) if (!this.pT[j]) { if (PDEC[j] && PDEC[j].b) { if (up-- > 0) this.pTex(j, true); } else pDec(j); }   // au plus une texture d'avance téléversée par image
+    const fen = [], pav = WK && this.pret ? 12 : PAV; for (let i = 0; i <= pav + 1; i++) if (k + i < n) fen.push(k + i + 1);   // avec worker : toute la période AROME-PI (3 h) préparée d'avance, l'envoi par bandes ne coûte presque rien if (k > 0) fen.push(k); if (PVEUT.g === P.g) for (const j of PVEUT.L) if (j >= 1 && j <= n && !fen.includes(j)) fen.push(j);   // images attendues par la lecture
+    this.pK = k; let up = this.fige ? 0 : 1; for (const j of fen) if (!this.pT[j]) { if (PDEC[j] && PDEC[j].b) { if (PDEC[j].b.px) this.pTex(j, true, false); else if (up-- > 0) this.pTex(j, true); } else pDec(j); }   // au plus une texture d'avance téléversée par image
     for (const j in this.pT) if (!fen.includes(+j)) { g.deleteTexture(this.pT[j].t); delete this.pT[j]; }
     for (const j in PDEC) if (!fen.includes(+j) && PDEC[j].b && PCARTES.size < 2) { PDEC[j].b.close(); delete PDEC[j]; }
     if (!(w > 0) || !A) return null; return B ? [A, B, u, P.fl && k < n - 1 ? k : -1, w] : [A, A, 0, -1, w]; }
@@ -322,7 +419,7 @@ class Carte {
   // x : heure du modèle (1 = première), vue : [x0, y0, largeur, hauteur] en fractions du monde, quand : instant affiché (ms)
   // fige : geste en cours (déplacement, zoom) : on ne redessine que si la vue change, animations arrêtées, rien n'est préparé d'avance
   dessine(L, x, vue, quand, w, h, orx, rad, fige) { if (this.mort) return; const g = this.g; let l = NOMS.indexOf(L); const dir = l === 4 ? 'nuages' : L, cle = [L, x.toFixed(3), vue.map(v => v.toFixed(6)), Math.round(quand / 6e4), w, h, !!orx, String(rad), !!RAD, SAT ? SAT.dir : '', NOB ? NOB.dir : '', PI ? PI.g : 0].join(); const anime = !fige && (window.ANIMJEU || (l === 3 && window.ANIM));   // hors lecture, seul le vent bouge tout seul (filets) : les autres couches ne changent qu'avec l'heure ou la vue (flocons et paillettes sont retirés)
-    this.fige = !!fige; if (!this.neuf && cle === this.cle && !anime) return; this.nd = (this.nd || 0) + 1; this.cle = cle; this.neuf = false; this.manque = false;
+    this.fige = !!fige; if (!this.neuf && cle === this.cle && !anime) { this.occupe = this.pompe(fige); return; } this.nd = (this.nd || 0) + 1; this.cle = cle; this.neuf = false; this.manque = false; if (WK) this.win = {};   // fenêtre d'avance refaite par paire()
     x = Math.max(1, Math.min(DB.nh, x)); const vs = rad === 'sat' && SAT;   // mode satellite : les images observées remplacent la prévision (rien d'autre n'est chargé)
     let [A, B, a, u, nA] = vs ? this.sat(quand) : this.paire(dir, x), R = l === 4 && !vs ? this.paire('pluie', x) : [null, null, -9, 0, 1]; if (l === 4 && R[2] < 0) a = -9; if (vs) l = 5;
     const rd = rad && rad !== 'sat' && (l === 0 || l === 4) && RAD ? this.radar(quand) : null;   // mode radar : la pluie observée remplace la prévision
@@ -339,7 +436,7 @@ class Carte {
     g.uniform1f(this.U('wp'), pp ? pp[4] : 0); g.uniform1f(this.U('pn'), pp && PI && PI.ne ? 1 : 0); const tyT = rd && (l === 0 || l === 4) ? this.tyTex(quand) : null; g.uniform1f(this.U('ty'), tyT ? 1 : 0); g.uniform1f(this.U('up'), pp ? pp[2] : 0); g.uniform1f(this.U('fpo'), pp && pp[3] >= 0 ? 1 : 0); if (window.MESP && !rad) MESUREP(quand, pp);
     g.uniform1f(this.U('nt'), TT[0] ? TT[4] : 0); g.uniform1f(this.U('tm'), this.tm = fige && this.tm != null ? this.tm : (window.ANIM_T != null ? window.ANIM_T : (window.ANIM || window.ANIMJEU) ? performance.now() / 1000 : quand / 6e4 % 1e4)); g.uniform1f(this.U('px'), vue[2] / w);
     const dt = new Date(quand), hu = dt.getUTCHours() + dt.getUTCMinutes() / 60, an = (quand - Date.UTC(dt.getUTCFullYear(), 0, 0)) / 864e5, de = -23.44 * Math.cos(2 * Math.PI * (an + 10) / 365) * Math.PI / 180;
-    g.uniform4f(this.U('vue'), ...vue); g.uniform1f(this.U('u'), u); g.uniform1f(this.U('uv'), uv == null ? u : uv); g.uniform1f(this.U('n'), nA); g.uniform1f(this.U('n2'), R[4]); g.uniform1f(this.U('ox'), orx ? 1 : 0); g.uniform1f(this.U('cs'), Math.round(22 * Math.min(2, devicePixelRatio || 1))); g.uniform2f(this.U('sol'), hu, de); g.uniform1i(this.U('L'), l); g.uniform1f(this.U('rc'), vs ? 0 : 1); g.uniform1f(this.U('ob'), nb && nb[4] ? 1 : 0); /* nuages observés d'avant l'épaisseur infrarouge (sat.json « ep » absent, au plus 4 h) : nuages moyens et hauts rendus épais (bas = 0,85 x panneau 1) ; depuis, satellite.py met lui-même dans le panneau 0 la part opaque des nuages moyens et hauts (émissivité IR) : les voiles de cirrus restent transparents comme en prévision */ /* aussi en mode Observé : la nuit le satellite rate des nuages bas, le radar voit la pluie qui en tombe */ g.uniform2f(this.U('fl'), 0, FO || (a > 0 && l !== 2 && l !== 3 && FLX) ? 1 : 0); g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, tyT || this.vide); g.drawArrays(g.TRIANGLES, 0, 3); if ((A && (a > -9 || this.radarVu)) || this.manque) this.pret = true; if (this.av) { avance(this.av, this.avH, this.leger ? Math.floor(Math.max(this.x0 + this.leger - 1, this.avH + 9) / LOT) : 1e9); this.av.clear(); } if (window.MES && rd) MESURE(quand, rd[0], rd[1], nb, FO); }
+    g.uniform4f(this.U('vue'), ...vue); g.uniform1f(this.U('u'), u); g.uniform1f(this.U('uv'), uv == null ? u : uv); g.uniform1f(this.U('n'), nA); g.uniform1f(this.U('n2'), R[4]); g.uniform1f(this.U('ox'), orx ? 1 : 0); g.uniform1f(this.U('cs'), Math.round(22 * Math.min(2, devicePixelRatio || 1))); g.uniform2f(this.U('sol'), hu, de); g.uniform1i(this.U('L'), l); g.uniform1f(this.U('rc'), vs ? 0 : 1); g.uniform1f(this.U('ob'), nb && nb[4] ? 1 : 0); /* nuages observés d'avant l'épaisseur infrarouge (sat.json « ep » absent, au plus 4 h) : nuages moyens et hauts rendus épais (bas = 0,85 x panneau 1) ; depuis, satellite.py met lui-même dans le panneau 0 la part opaque des nuages moyens et hauts (émissivité IR) : les voiles de cirrus restent transparents comme en prévision */ /* aussi en mode Observé : la nuit le satellite rate des nuages bas, le radar voit la pluie qui en tombe */ g.uniform2f(this.U('fl'), 0, FO || (a > 0 && l !== 2 && l !== 3 && FLX) ? 1 : 0); g.activeTexture(g.TEXTURE15); g.bindTexture(g.TEXTURE_2D, tyT || this.vide); g.drawArrays(g.TRIANGLES, 0, 3); if ((A && (a > -9 || this.radarVu)) || this.manque) this.pret = true; this.occupe = this.pompe(fige); if (this.av) { avance(this.av, this.avH, this.leger ? Math.floor(Math.max(this.x0 + this.leger - 1, this.avH + 9) / LOT) : 1e9, !!this.pret && !this.radarVu); this.av.clear(); }   /* mode Observé : un paquet à la fois, le radar d'abord */ if (window.MES && rd) MESURE(quand, rd[0], rd[1], nb, FO); }
 }
 // mesure (banc d'essai, window.MES = []) : pour chaque dessin en mode Observé, la paire radar affichée est-elle celle de l'instant ?
 const MESURE = (q, A, B, nb, FO) => { const T = RAD.t; let k = 0; while (k < T.length - 1 && T[k + 1] <= q) k++; const ea = 'radar' + (k + 1), eb = k < T.length - 1 ? 'radar' + (k + 2) : ea; window.MES.push({ n: performance.now(), q, ok: !!A && A._id === ea && !!B && B._id === eb, nb: !!nb, fo: !!FO, w: RATT }); RATT = 0; };
@@ -397,7 +494,7 @@ let NOBG = 0; const chargeNuagesObs = (L, fl) => { const nL = (L || []).length; 
     const px = [], fil = async () => { for (let k; (k = px.length) < Bs.length;) { px[k] = null; px[k] = await canal(Bs[k]); } };   // 3 décodages en parallèle
     return Promise.all([fil(), fil(), fil(), vfl]).then(x => { NOB = { t: ok.map(f => Date.parse(f.t)), f: ok, dir, cle, px, W, H, fl: x[3] }; dit(); return NOB; }); });
   const o = DB.nob = { cle, p }; p.catch(() => null).then(r => { if (!r && DB.nob === o) DB.nob = null; }); return p.catch(() => null); };   // échec : rien de gardé, on réessaiera
-return { Carte, valeur, champ, progres, orage, verglas, piPoids, piPret, pi: () => piActif(), chargePi, radar: () => RAD, sat: () => SAT, chargeSat, nobs: () => NOB, nobsChoix, radarPret, boucleRadar: q => { RBOU = q; }, chargeNuagesObs, surRadar: f => { RCB.push(f); if (RAD) f(); return () => { const i = RCB.indexOf(f); if (i >= 0) RCB.splice(i, 1); }; }, chargeRadar() { if (DB.radar) return DB.radar; suiviRadar(); const q = DB.radar = prendre('d/radar.json' + VER, { cache: 'no-cache', est: 4e6, lire: jsonDe, entetes: h => { DB.radarLM = h.get('last-modified') || h.get('etag'); } }).then(o => { if (!o || !o.t || !o.t.length) return; o.i.forEach((b, k) => { brut['radar' + (k + 1)] = new Blob([b64o(b)], { type: 'image/webp' }); }); const n = o.obs || o.t.length, fb = typeof o.fl === 'string' ? new Blob([b64o(o.fl)], { type: 'image/webp' }) : null;   // fl : mouvement d'une image à la suivante (facultatif)
+return { Carte, valeur, champ, progres, orage, verglas, piPoids, piPret, prevVit, piVit, radarVit, pi: () => piActif(), chargePi, radar: () => RAD, sat: () => SAT, chargeSat, nobs: () => NOB, nobsChoix, radarPret, boucleRadar: q => { RBOU = q; }, chargeNuagesObs, surRadar: f => { RCB.push(f); if (RAD) f(); return () => { const i = RCB.indexOf(f); if (i >= 0) RCB.splice(i, 1); }; }, chargeRadar() { if (DB.radar) return DB.radar; suiviRadar(); const q = DB.radar = prendre('d/radar.json' + VER, { cache: 'no-cache', est: 4e6, lire: jsonDe, entetes: h => { DB.radarLM = h.get('last-modified') || h.get('etag'); } }).then(o => { if (!o || !o.t || !o.t.length) return; o.i.forEach((b, k) => { brut['radar' + (k + 1)] = new Blob([b64o(b)], { type: 'image/webp' }); }); const n = o.obs || o.t.length, fb = typeof o.fl === 'string' ? new Blob([b64o(o.fl)], { type: 'image/webp' }) : null;   // fl : mouvement d'une image à la suivante (facultatif)
     return fluxObs(fb, o.t.length - 1).then(fl => { RAD = { t: o.t.map(Date.parse), obs: n, fl, g: (RAD ? RAD.g : 0) + 1 }; for (const k in RKO) delete RKO[k]; for (const k in RDEC) { if (RDEC[k].b) RDEC[k].b.close(); delete RDEC[k]; } rDec(n);   /* images décodées de l'ancienne série oubliées : leurs numéros désignent maintenant d'autres heures (décalées de 3 à chaque mise à jour) */ rDec(Math.max(1, n - 1)); return new Promise(res => { const t0 = performance.now(), go = () => ((RDEC[n] || {}).b && (RDEC[Math.max(1, n - 1)] || {}).b) || performance.now() - t0 > 4000 ? res() : setTimeout(go, 40); go(); }); }).then(() => { dit(); RCB.forEach(f => f()); return RAD; }); }).catch(() => null).then(r => { if (!r && DB.radar === q) DB.radar = null; return r; });   // rien : on réessaiera à la prochaine demande
     return q; }, relance, prevPret, manque: () => Object.keys(DB.mq).length, init(nh, v) { DB.nh = nh; VER = v; DB.flx = null; if (DB.nc) chargeFlux(); }, lu: dir => Object.keys(brut).some(k => k.startsWith(dir)) };
 })();
