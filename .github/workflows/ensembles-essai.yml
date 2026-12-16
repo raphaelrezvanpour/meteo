@@ -1,0 +1,18 @@
+name: Essai ensembles (branche agent)
+# Jetable : lancé à chaque poussée sur agent-modeles-ensembles. Ne publie rien en production.
+on:
+  push:
+    branches: [agent-modeles-ensembles]
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - name: Sonde
+        run: python outils/ens_sonde.py 2>&1 | tee sonde.txt
