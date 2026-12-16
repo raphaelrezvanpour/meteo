@@ -1,8 +1,11 @@
 name: Essai ensembles (branche agent)
-# Essai sur la branche agent-modeles-ensembles : calcule le rendu GEFS et le garde en artefact (rien n'est publié).
+# Essai sur la branche agent-modeles-ensembles : calcule le rendu GEFS et le dépose sur la branche jetable agent-modeles-ensembles-donnees
+# (pour les captures ; rien n'est publié sur la branche modeles ni sur le site).
 on:
   push:
     branches: [agent-modeles-ensembles]
+permissions:
+  contents: write
 jobs:
   essai:
     runs-on: ubuntu-latest
@@ -15,5 +18,11 @@ jobs:
       - name: GEFS
         run: python outils/cartes_ensembles.py pub/gefs 2>&1 | tee journal.txt; exit ${PIPESTATUS[0]}
         shell: bash
-      - uses: actions/upload-artifact@v4
-        with: { name: essai-gefs, path: pub, retention-days: 3 }
+      - name: Dépôt sur la branche jetable (sans réécrire l'historique)
+        run: |
+          R="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          mkdir d && cd d && git init -q -b donnees
+          if git fetch -q --depth 1 "$R" agent-modeles-ensembles-donnees 2>/dev/null; then git reset -q --soft FETCH_HEAD; fi
+          cp -r ../pub/gefs gefs && cp ../journal.txt .
+          git add -A && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Essai GEFS $(date -u +%FT%H:%MZ)"
+          git push -q "$R" HEAD:refs/heads/agent-modeles-ensembles-donnees
