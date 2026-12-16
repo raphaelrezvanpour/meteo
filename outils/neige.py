@@ -621,7 +621,7 @@ def main():
             except Exception as e: log('épaisseur : échec', repr(e)[:200]); traceback.print_exc()
             # carte des massifs français (page Montagne et ski) : épaisseur ICON-D2 / ICON-EU sur relief ombré, en Mercator
             try:
-                FR = NM.carte_france(SORTIE, CACHE, log)
+                FR = NM.carte_france(SORTIE, CACHE, log, (MO['montagnes'] or {}).get('stations'))
                 if FR: FICH += FR.pop('fichiers'); JOUR['carte_fr'] = FR
             except Exception as e: log('carte France : échec', repr(e)[:200]); traceback.print_exc()
             # neige fraîche prévue, cumulée jusqu'à J+1 … J+7 (couche « Neige à venir » de la page Montagne et ski) : carte_fr.avenir ;
