@@ -2009,3 +2009,11 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 /* Carte principale sur téléphone : aide « Pincez pour zoomer » (comme sur les pages de suivi), jusqu'au premier pincement */
 .zai{display:none}
 @media(max-width:900px){.full .zai{display:block;position:absolute;right:12px;top:52px;z-index:3;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}}
+/* page ville sur mobile : cartes Soleil, Lune, Air avec l'essentiel d'un coup d'œil (lever · coucher, phase, indice coloré, pollen du moment) */
+.vm-trio-m .vm-k strong.nw{display:flex;align-items:baseline;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.vm-trio-m .vm-slc::before{content:'';display:inline-block;width:3px;height:3px;border-radius:50%;background:#A39C8E;margin:0 4px 3px 0;vertical-align:middle}
+.vm-trio-m .vm-k>span{display:block;margin-top:1px;font-size:12px;line-height:1.3;color:#5D6578;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vm-trio-m .vm-aird{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 5px 1px 0;vertical-align:middle}
+.vm-trio-m .vm-pol{font-size:11.5px!important}
+@media(max-width:400px){.vm-trio-m{gap:6px}.vm-trio-m .vm-k{padding:8px 8px 9px}.vm-trio-m .vm-k strong{font-size:13px}.vm-trio-m .vm-kt{font-size:12px}}
+.vm-trio-m .vm-air{padding:0 3px}
