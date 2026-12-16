@@ -1939,6 +1939,7 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
 .t7ja .t7jd{align-items:center}.t7ja .t7jd b{font-size:20px;line-height:1.2;letter-spacing:-.01em}
 .t7ja .t7jm{grid-column:2;grid-row:1;font-size:14px;padding-top:2px}
 .t7ja .t7jx{grid-column:1/-1;grid-row:2;margin:5px 0 0;font-size:13.5px;line-height:1.42;color:#2B3748}
+.t7ji{display:block;margin-top:4px;font-size:.9em;line-height:1.38;color:#6B5A3E}   /* un seul scénario, fiabilité moyenne ou basse : d'où vient le doute (scPourquoi1) */
 .vd-b7 .t7ja{padding:13px 16px 12px}.vd-b7 .t7ja .t7jd b{font-size:23px}.vd-b7 .t7ja .t7jm{font-size:15.5px}.vd-b7 .t7ja .t7jx{font-size:15px}
 
 /* cartes Soleil et Lune cliquables, et leur fenêtre de détail */

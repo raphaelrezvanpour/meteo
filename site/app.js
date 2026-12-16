@@ -2398,11 +2398,14 @@ function resume7(d, L, pv) {
   return { un, p1: MAJ(eau) + '.', p2: MAJ([...temp, vent].join(', ')) + '.', sec, gx, wx };
 }
 // en-tête d'un jour : le jour en grand, puis une phrase qui résume la journée sur toute la largeur. Plus de bloc « mini / maxi · pluie » à droite (choix de Raph, variante A) :
-// les jours de fiabilité moyenne ou basse, le bouton des scénarios prend sa place ; les jours fiables, rien (le graphique et la phrase donnent les valeurs)
-const J7h = ({ d, c, i, L, p6, pv }) => { const r = L && L.length ? resume7(d, L, pv) : null;
+// les jours de fiabilité moyenne ou basse, le bouton des scénarios prend sa place ; les jours fiables, rien (le graphique et la phrase donnent les valeurs).
+// Bouton seulement s'il y a au moins 2 scénarios ; un seul (les 31 versions donnent le même type de temps) : pas de bouton « Scénarios » qui n'ouvrirait
+// qu'un scénario, mais une ligne sous la phrase qui dit d'où vient le doute (scPourquoi1) : « incertain » avec un seul scénario semblait absurde
+// (Saint-Pierre-de-Chartreuse, vendredi 25/12 : incertain 36 %, maxi de −1 à 3° et mini de −5 à −2° selon les versions, 5 sur 31 avec un peu de neige).
+const J7h = ({ d, c, i, L, p6, pv }) => { const r = L && L.length ? resume7(d, L, pv) : null, R = useSc(d.conf ? c : null, d, i), n = R ? R.S.length : 0, why = n === 1 ? scPourquoi1(R) : '';
   return html`<div class="t7jh t7ja"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span>
-  ${d.conf && html`<span class="t7jm t7jsc"><${ScBt} d=${d} c=${c} i=${i}/></span>`}
-  <p class="t7jx">${r ? r.un : d.x}</p></div>`; };
+  ${d.conf && n > 1 && html`<span class="t7jm t7jsc"><${ScBt} d=${d} c=${c} i=${i} n=${n}/></span>`}
+  <p class="t7jx">${r ? r.un : d.x}${why && html`<span class="t7ji">${why}</span>`}</p></div>`; };
 // ---------- scénarios d'un jour peu sûr (fiabilité moyenne ou basse) ----------
 // Les 31 versions de l'ensemble américain GEFS (NOAA, domaine public ; panaches publiés pour la page Cartes des modèles : d/modeles/gefs/panache/<i>_<j>.bin,
 // int16 [t850, t2m, pluie 6 h][membre][échéance], grille de 0,5°), interpolées au lieu, puis regroupées par type de temps du jour (sec, pluie, neige, mêlée).
@@ -2500,11 +2503,28 @@ function scenarios(G, d, i) {
   const In = S.filter(dedans), nous = In.length ? In.reduce((b, s) => Math.abs(Math.log1p(s.P) - Math.log1p(eau)) < Math.abs(Math.log1p(b.P) - Math.log1p(eau)) ? s : b, In[0]) : null;
   const Pm = S.map(s => s.P), entre = !nous && S.length > 1 && eau > Math.min(...Pm) && eau < Math.max(...Pm);
   return { S, V, N, kp, pourquoi, nous, entre, eau, oH, t0, i }; }
-// bouton à la place du bloc mini / maxi de l'en-tête (jours de fiabilité moyenne ou basse) : « 2 scénarios › », couleur de la fiabilité
-const ScBt = ({ d, c, i }) => { const [o, setO] = useState(false), [n, setN] = useState(0), inc = d.conf === 'Incertain';
-  useEffect(() => { let ok = true; const go = () => scLieuM(c.la, c.lo).then(G => { if (!ok || !G) return; const R = scenarios(G, d, i); if (R && ok) setN(R.S.length); });
-    const ri = window.requestIdleCallback, id = ri ? ri(go, { timeout: 2500 }) : setTimeout(go, 1200); return () => { ok = false; ri ? cancelIdleCallback(id) : clearTimeout(id); }; }, [c.id, i]);
-  return html`<button type="button" class=${'sc-bt' + (inc ? ' sc-bti' : '')} aria-label=${`Fiabilité ${inc ? 'incertaine' : 'moyenne'} : voir les scénarios du ${d.p.j} ${d.p.d}`} onClick=${e => { e.stopPropagation(); e.preventDefault(); setO(true); }}>${n > 1 ? `${n} scénarios` : 'Scénarios'}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+// scénarios d'un jour peu sûr, calculés quand le navigateur a un moment (c : lieu, ou null pour ne rien calculer) : undefined en attendant, null si indisponibles
+const useSc = (c, d, i) => { const [R, setR] = useState(undefined);
+  useEffect(() => { if (!c) { setR(undefined); return; } let ok = true; setR(undefined);
+    const go = () => scLieuM(c.la, c.lo).then(G => { if (!ok) return; let r = null; try { r = G ? scenarios(G, d, i) : null; } catch { r = null; } setR(r); });
+    const ri = window.requestIdleCallback, id = ri ? ri(go, { timeout: 2500 }) : setTimeout(go, 1200); return () => { ok = false; ri ? cancelIdleCallback(id) : clearTimeout(id); }; }, [c ? c.id : '', i]);
+  return R; };
+// un seul scénario (tous les types de temps des 31 versions regroupés) alors que la fiabilité est moyenne ou basse : d'où vient le doute ?
+// La fiabilité (ens.py) baisse avec l'écart de température entre les versions GEFS (−10 points par degré d'écart type), la pluie incertaine (ensembles
+// européen et américain) et l'échéance ; les scénarios ne séparent que des types de temps (et une vraie coupure de 3° au moins). On dit donc :
+// 1) l'écart de température quand la moitié centrale des versions (20e au 80e centile) s'étale sur 3° ou plus pour le mini ou le maxi ;
+// 2) les versions d'un autre type de temps, trop peu nombreuses pour faire un scénario (moins de 15 %), dès 3 sur 31 ;
+// 3) sinon, c'est l'ensemble européen (51 versions, pas encore affiché) qui hésite.
+const scPourquoi1 = R => { const V = R.V, M = V.length, k = R.S[0].k, q = (f, p) => Math.round(scQ(V.map(f), p)) + 0, de = ([a, b]) => a === b ? `${fr(a)}°` : `de ${fr(a)} à ${fr(b)}°`;
+  const hi = [q(v => v.hi, .2), q(v => v.hi, .8)], lo = [q(v => v.lo, .2), q(v => v.lo, .8)], P = [];
+  if (Math.max(hi[1] - hi[0], lo[1] - lo[0]) >= 3) P.push(`l’incertitude porte sur la température : mini ${de(lo)}, maxi ${de(hi)} selon les versions`);
+  const A = V.filter(v => k === 'sec' ? v.k !== 'sec' : v.k === 'sec');
+  if (A.length >= 3) { const ne = A.filter(v => v.k === 'neige' || v.k === 'mele').length, pl = A.length - ne, peu = scMed(A.map(v => v.P)) < 5 ? 'un peu de ' : 'de la ';
+    P.push(k === 'sec' ? `${A.length} versions sur ${M} donnent ${peu}${ne && !pl ? 'neige' : pl && !ne ? 'pluie' : 'pluie ou neige'}` : `${A.length} versions sur ${M} restent sèches`); }
+  return P.length ? MAJ(P.join(' ; ')) + '.' : 'Les versions du modèle américain s’accordent : c’est l’ensemble européen (51 versions) qui hésite, sur une averse par exemple.'; };
+// bouton à la place du bloc mini / maxi de l'en-tête (jours de fiabilité moyenne ou basse, au moins 2 scénarios) : « 2 scénarios › », couleur de la fiabilité
+const ScBt = ({ d, c, i, n }) => { const [o, setO] = useState(false), inc = d.conf === 'Incertain';
+  return html`<button type="button" class=${'sc-bt' + (inc ? ' sc-bti' : '')} aria-label=${`Fiabilité ${inc ? 'incertaine' : 'moyenne'} : voir les ${n} scénarios du ${d.p.j} ${d.p.d}`} onClick=${e => { e.stopPropagation(); e.preventDefault(); setO(true); }}>${n} scénarios<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     ${o && html`<span class="sc-fw" onClick=${e => e.stopPropagation()}><${ScF} d=${d} c=${c} i=${i} x=${() => setO(false)}/></span>`}`; };
 function ScF({ d, c, i, x }) {
   const [G, setG] = useState(undefined), [plus, setPlus] = useState(false);
@@ -2517,7 +2537,7 @@ function ScF({ d, c, i, x }) {
     <p class="sc-np">Notre prévision : <b>${np}</b>, maxi ${fr(d.hi)}°, mini ${fr(d.lo)}°${R.nous ? html` · <span>c’est le scénario « ${R.nous.t.toLowerCase()} »</span>` : R.entre ? html` · <span class="sc-npe">entre les scénarios ci-dessous</span>` : ''}</p>
     <ul class="sc-l">${R.S.map((s, n) => html`<li class="sc-s" style=${`--sc:${s.col}`}><span class="sc-pc"><b>${s.pc}${NB}%</b><i style=${`width:${s.pc}%`}/></span>
       <${Ic} n=${s.ic} s=${40}/><span class="sc-tx"><small>${lab(n)}${s === R.nous ? html` · <em>notre prévision</em>` : ''}</small><b>${s.t}</b><span>${s.mm && html`${s.mm} · `}maxi ${s.hi}° · mini ${s.lo}°</span></span></li>`)}</ul>
-    ${R.S.length === 1 && html`<p class="sc-pq"><b>Les 31 versions du modèle américain sont d’accord</b>Notre fiabilité baisse surtout parce que l’ensemble européen (51 versions) hésite, par exemple sur une averse. Ses scénarios ne sont pas encore affichés ici.</p>`}
+    ${R.S.length === 1 && html`<p class="sc-pq"><b>Un seul type de temps pour les ${R.V.length} versions</b>${scPourquoi1(R)}</p>`}
     ${R.pourquoi && html`<p class="sc-pq"><b>Ce qui fera pencher la balance</b>${R.pourquoi}</p>`}
     <button type="button" class="sc-plus" aria-expanded=${plus} onClick=${() => setPlus(!plus)}>${plus ? 'Masquer les données' : 'Voir les données'}<span aria-hidden="true">${plus ? '▴' : '▾'}</span></button>
     ${plus && html`<${ScD} R=${R} G=${G} d=${d}/>`}`}
