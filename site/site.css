@@ -2048,7 +2048,49 @@ aside.pnx-ferme{transform:translateX(calc(100% + 160px))!important;visibility:hi
 @media(max-width:900px){.pnx-x,.pnx-o{display:none}}
 .fx4-d .fx4-pn .fx2-chg{margin-right:34px}   /* Feux : le bouton « Changer » laisse la place à la croix */
 
-/* Qui fait Embellie : l'histoire, photo du fondateur à gauche (en haut sur mobile) */
-.jur-hist{display:grid;grid-template-columns:160px 1fr;gap:28px;align-items:start;margin-top:8px}.jur-hist .jur-s{margin-top:0}
-.jur-hist-ph{width:160px;height:160px;border-radius:50%;object-fit:cover;object-position:50% 30%;background:#E6ECF3;box-shadow:0 2px 12px rgba(13,30,60,.12);margin-top:6px}
-@media(max-width:700px){.jur-hist{grid-template-columns:1fr;gap:14px}.jur-hist-ph{width:120px;height:120px;margin:4px 0 0}}
+/* Qui fait Embellie : « L'histoire », lettre du fondateur (app.js JurHist). Variante a « lettre » : texte à gauche, photo à droite (Raph regarde vers le texte),
+   posée sur un pan de ciel d'Embellie ; citation d'ouverture en Fraunces italique ; signature ; frise des étapes sous la lettre. Variante b (?hist=b) : bandeau de ciel, photo ronde. */
+.hi{margin-top:34px}
+.hi-a h2{margin-bottom:12px}
+.hi-b h2{font-size:13.5px;font-weight:600;letter-spacing:.02em;margin-bottom:10px}
+.hi .hi-g{display:grid;grid-template-columns:minmax(0,1fr) 236px;gap:44px;align-items:start}
+.hi .hi-q{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;font-size:29px;line-height:1.18;letter-spacing:-.01em;color:#13224A;margin:0 0 16px;text-wrap:balance}
+.hi .hi-tx p:not(.hi-q):not(.hi-sg){font-size:16.5px;line-height:1.68;color:#2B3850}
+.hi .hi-tx p+p{margin-top:12px}
+.hi .hi-fin{font-weight:600;color:#13224A!important}
+.hi .hi-tx a,.hi-fr a{color:#0B5CF0;text-decoration-thickness:1px;text-underline-offset:3px}
+.hi .hi-sg{display:flex;flex-direction:column;gap:2px;margin-top:22px!important}
+.hi .hi-sgn{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;font-size:34px;line-height:1;color:#1F55C4;transform:rotate(-3deg);transform-origin:left;display:inline-block;width:max-content}
+.hi .hi-sgt{font-size:13.5px;color:#5B6680}.hi .hi-sgt b{color:#13224A;font-weight:600}
+.hi-ph{position:relative;margin:6px 0 0;isolation:isolate}
+.hi-ph::before{content:'';position:absolute;inset:18px -14px -14px 18px;border-radius:20px;background:linear-gradient(165deg,#D6E6FB 0%,#8DB8EE 70%,#5C93E2 100%);z-index:-1}
+.hi-ph img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:18px;filter:grayscale(1) contrast(1.04)}
+.hi-ph::after{content:'';position:absolute;inset:0;border-radius:18px;background:linear-gradient(180deg,rgba(46,111,216,0) 45%,rgba(46,111,216,.22));mix-blend-mode:multiply;pointer-events:none}
+.hi-fr{list-style:none;margin:40px 0 0;padding:22px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;position:relative;counter-reset:none}
+.hi-fr::before{content:'';position:absolute;left:8px;right:8px;top:0;height:2px;background:linear-gradient(90deg,#C9D6E8,#7FAEEB 70%,#F5A400)}
+.hi-fr li{position:relative;padding-top:6px;font-size:14px;line-height:1.45;color:#3E4B5A}
+.hi-fr li::before{content:'';position:absolute;top:-28px;left:0;width:12px;height:12px;border-radius:50%;background:#FCFAF6;border:2px solid #7FAEEB}
+.hi-fr li.hi-fr-now::before{background:#F5A400;border-color:#F5A400;box-shadow:0 0 0 5px rgba(245,164,0,.18)}
+.hi-fr b{display:block;font-family:Outfit,Geist,sans-serif;font-weight:700;font-size:15px;color:#13224A;margin-bottom:2px}
+.hi-fr .hi-fr-now span{font-weight:600;color:#13224A}
+/* variante b : bandeau de ciel */
+.hi-b .hi-ciel{position:relative;display:grid;grid-template-columns:150px 1fr;grid-template-rows:auto 1fr;column-gap:28px;align-items:center;padding:26px 30px 30px;border-radius:24px;background:linear-gradient(170deg,#1F55C4 0%,#3C82E0 55%,#8EBDF2 100%);color:#fff;overflow:hidden}
+.hi-b .hi-ciel::after{content:'';position:absolute;right:-60px;top:-70px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,110,.55),rgba(255,214,110,0) 65%)}
+.hi-b .hi-ciel h2{grid-column:1/-1;color:rgba(255,255,255,.78)}
+.hi-b .hi-ph{grid-row:2;margin:0}.hi-b .hi-ph::before{display:none}
+.hi-b .hi-ph img{aspect-ratio:1;border-radius:50%;border:4px solid rgba(255,255,255,.9);object-position:50% 30%}.hi-b .hi-ph::after{border-radius:50%}
+.hi-b .hi-q{grid-row:2;color:#fff;font-size:30px;margin:0;position:relative;z-index:1}
+.hi-b .hi-g{grid-template-columns:minmax(0,1fr) 190px;margin-top:28px}
+.hi-b .hi-fr{margin:4px 0 0;padding:0 0 0 30px;grid-template-columns:1fr;gap:20px}
+.hi-b .hi-fr::before{left:9px;right:auto;top:6px;bottom:6px;width:2px;height:auto;background:linear-gradient(180deg,#C9D6E8,#7FAEEB 70%,#F5A400)}
+.hi-b .hi-fr li{padding-top:0}.hi-b .hi-fr li::before{top:3px;left:-28px}
+@media(max-width:760px){
+  .hi .hi-g{grid-template-columns:1fr;gap:0}
+  .hi-a .hi-ph{order:-1;margin:2px 12px 28px 0;max-width:340px}.hi-a .hi-ph img{aspect-ratio:1;object-position:50% 26%}.hi-a .hi-ph::before{inset:14px -12px -12px 14px}
+  .hi .hi-q{font-size:25px}
+  .hi-fr{grid-template-columns:1fr;gap:16px;padding:0 0 0 30px;margin-top:30px}
+  .hi-fr::before{left:9px;right:auto;top:6px;bottom:6px;width:2px;height:auto;background:linear-gradient(180deg,#C9D6E8,#7FAEEB 70%,#F5A400)}
+  .hi-fr li{padding-top:0}.hi-fr li::before{top:3px;left:-28px}
+  .hi-b .hi-ciel{grid-template-columns:96px 1fr;column-gap:16px;padding:20px 18px 22px}.hi-b .hi-q{font-size:22px}
+  .hi-b .hi-g{margin-top:22px}.hi-b .hi-fr{margin-top:28px}
+}

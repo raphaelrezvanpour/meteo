@@ -3361,9 +3361,25 @@ function NoelBandeau({ P }) {
 // A : dans le pied de page, en saison, un lien mis en avant (sous le logo) : on retrouve la page même après avoir fermé le bandeau ou la bulle
 const PiedNoel = () => !noelSaison() || ANCR() === 'noel' ? null : html`<a class="pd-nl" href="#noel"><span class="pd-nli">${PN_ICO(20)}</span><span><b>${noelCle() === 'noel' ? 'Neige à Noël ?' : 'Neige au Nouvel An ?'}</b><small>Les chances de neige commune par commune, mises à jour deux fois par jour</small></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`;
 // une section : titre + paragraphes (chaînes ou morceaux html) ; « • » en tête = élément de liste
-// page « Qui fait Embellie » : l'histoire du fondateur avec sa photo (la même que sur entrepotes.org/a-propos ; à remplacer par une copie locale img/fondateur.webp quand Raph l'envoie)
-const FONDATEUR_IMG = 'https://entrepotes.org/__l5e/assets-v1/38d08885-9fbd-4175-b592-45e745820ca6/histoire-fondateur.jpg';
-const JurHist = ({ t, p }) => html`<div class="jur-hist"><img class="jur-hist-ph" src=${FONDATEUR_IMG} alt="Raphaël Rezvanpour, fondateur d’Embellie" width="160" height="160" loading="lazy" onError=${e => { e.currentTarget.style.display = 'none'; }}/><${JurS} t=${t} p=${p}/></div>`;
+// page « Qui fait Embellie » : l'histoire du fondateur (texte dans seo/pages.json, section « L’histoire »), mise en page « lettre du fondateur » :
+// citation d'ouverture, texte, signature, photo de Raph (img/fondateur.webp, copie locale, noir et blanc avec une touche du ciel d'Embellie) et frise des étapes.
+// Maquette : ?hist=b pour la variante « ciel » (bandeau bleu, photo ronde) ; sans réglage, variante « lettre ».
+const FONDATEUR_IMG = 'img/fondateur.webp', FONDATEUR_IMG2 = 'img/fondateur@2x.webp';
+const DAUPHINE_2013 = 'https://www.ledauphine.com/haute-savoie/2013/08/21/une-meteo-exclusivement-chablaisienne';
+const HIST_V = /[?&]hist=b(&|$)/.test(location.search) ? 'b' : 'a';
+const HIST_ET = [['Enfance', 'Mes premières prévisions, sur papier, pour la famille'], ['2013', html`Météo Léman, dans ${LK(DAUPHINE_2013, 'Le Dauphiné libéré')}`], ['Plus tard', 'Météo Grenobloise'], ['Aujourd’hui', 'Embellie']];
+const JurHist = ({ t, p }) => {
+  const txt = x => Array.isArray(x) ? x.map(y => typeof y === 'string' ? y : '').join('') : typeof x === 'string' ? x : '';
+  const corps = p.filter(x => !txt(x).trim().startsWith('—')), p0 = typeof corps[0] === 'string' ? corps[0] : '', i = p0.indexOf('. ');
+  const cit = i > 0 ? p0.slice(0, i + 1) : null, suite = i > 0 ? p0.slice(i + 2) : corps[0], milieu = corps.slice(1, -1), fin = corps.length > 1 ? corps[corps.length - 1] : null;
+  const photo = html`<figure class="hi-ph"><img src=${FONDATEUR_IMG} srcset=${`${FONDATEUR_IMG} 1x, ${FONDATEUR_IMG2} 2x`} alt="Raphaël Rezvanpour, fondateur d’Embellie" width="480" height="600" loading="lazy" decoding="async"/></figure>`;
+  const sign = html`<p class="hi-sg"><span class="hi-sgn" aria-hidden="true">Raphaël</span><span class="hi-sgt"><b>Raphaël Rezvanpour</b>, fondateur d’Embellie</span></p>`;
+  const frise = html`<ol class="hi-fr" aria-label="Les étapes jusqu’à Embellie">${HIST_ET.map(([q, d], k) => html`<li class=${k === HIST_ET.length - 1 ? 'hi-fr-now' : ''}><b>${q}</b><span>${d}</span></li>`)}</ol>`;
+  const texte = html`${suite && html`<p>${suite}</p>`}${milieu.map(x => html`<p>${x}</p>`)}${fin && html`<p class="hi-fin">${fin}</p>`}`;
+  return HIST_V === 'b'
+    ? html`<section class="jur-s hi hi-b" aria-labelledby="hi-t"><div class="hi-ciel"><h2 id="hi-t">${t}</h2>${photo}${cit && html`<p class="hi-q">${cit}</p>`}</div>
+        <div class="hi-g"><div class="hi-tx">${texte}${sign}</div>${frise}</div></section>`
+    : html`<section class="jur-s hi hi-a" aria-labelledby="hi-t"><div class="hi-g"><div class="hi-tx"><h2 id="hi-t">${t}</h2>${cit && html`<p class="hi-q">${cit}</p>`}${texte}${sign}</div>${photo}</div>${frise}</section>`; };
 const JurS = ({ t, p }) => { const out = [], li = []; const vide = () => { if (li.length) { out.push(html`<ul>${li.splice(0).map(x => html`<li>${x}</li>`)}</ul>`); } };
   p.forEach(x => { if (typeof x === 'string' && x.startsWith('• ')) li.push(x.slice(2)); else if (Array.isArray(x) && x[0] === '•') li.push(x.slice(1)); else { vide(); out.push(html`<p>${x}</p>`); } }); vide();
   return html`<section class="jur-s">${t && html`<h2>${t}</h2>`}${out}</section>`; };
