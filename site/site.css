@@ -1954,3 +1954,11 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
   .mo-ens-lg{left:10px!important;right:10px;width:auto;bottom:56px!important}.mo-ens-lg .mo-nt{display:none}
   .mo-ens-ph{padding:10px 12px 6px}.mo-ens-ph strong{font-size:16px}.mo-ens-ph>span{font-size:12.5px}
 }
+
+/* bouton commun « Afficher / Masquer les noms » des cartes (BtNoms, app.js) : le texte dit l'action, blanc quand les noms sont affichés, jaune s'ils sont masqués alors qu'ils sont affichés d'habitude */
+.emb-nm{width:auto!important;padding:0 12px 0 10px!important;gap:6px!important;font:600 13px Geist,system-ui,sans-serif!important;white-space:nowrap}.emb-nm svg{flex:none}
+.emb-nm[aria-checked=true]{background:#fff!important;color:#13224A!important;border-color:#fff!important}.emb-nm[aria-checked=true]:hover{background:#EEF2F8!important}
+.emb-nm-x{color:#FFD45A!important;border-color:rgba(255,212,90,.6)!important}
+/* Carte principale sur téléphone : aide « Pincez pour zoomer » (comme sur les pages de suivi), jusqu'au premier pincement */
+.zai{display:none}
+@media(max-width:900px){.full .zai{display:block;position:absolute;right:12px;top:52px;z-index:3;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}}

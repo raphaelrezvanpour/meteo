@@ -388,8 +388,7 @@
       : html`${V && html`<div class="oc-fi" style="padding-bottom:4px"><${Chez} V=${V} P=${P} etat=${Pe} J=${J} voir=${voirChez}/></div>`}<${FicheZone} id=${id} z=${z} J=${J} an=${an} setZone=${setZone} mob=${mob}/>`;
 
     // ---------- le haut de page : carte plein cadre ----------
-    const labRep = rep ? 'Masquer les repères' : 'Afficher les repères';
-    const btRep = html`<button type="button" class="oc3-ob" aria-pressed=${!rep} aria-label=${labRep} title=${labRep} onClick=${() => setRep(!rep)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${rep ? html`<path d="M12 21s-6-5.4-6-10a6 6 0 0 1 12 0c0 4.6-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>` : html`<path d="M12 21s-6-5.4-6-10a6 6 0 0 1 9.5-4.9M18 11c0 4.6-6 10-6 10M4 4l16 16"/>`}</svg></button>`;
+    const btRep = E.BtNoms({ on: rep, tog: () => setRep(!rep), cls: 'oc3-ens', detail: 'les noms et les repères' });
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:68px`;
     const carte = !J || !M ? html`<div class="oc3-vide" style=${mob ? `padding-bottom:${TIROIR + 40}px` : 'padding-right:440px'}>${!J ? 'Carte indisponible : les données des océans ne se chargent pas.' : 'Carte indisponible : pas de données pour le moment.'}</div>`
       : poles ? html`<${Geste} key=${'p' + Hm + Wv + cadre.n} v0=${v0} borne=${bPole} mob=${mob} outils=${outils} extra=${btRep} rendu=${polesV}/>`
