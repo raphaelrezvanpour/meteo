@@ -730,6 +730,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                       '; écart moyen au seul IFS', round(float(np.nanmean(np.abs(Zm - ZvI))), 0), 'm', flush=True)
             except Exception as e: print('iso 0 des jours : mélange impossible, IFS seul :', repr(e)[:150], flush=True)
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
+        if GLIS and any(w > 0 for w in GLIS['w']): jours['source'] += ' ; au-delà de 4 jours, médiane des 31 scénarios de l’ensemble GEFS (NOAA)'
         # jours 6 à 8 au pas de 3 h : échéances intermédiaires d'après l'évolution de GFS (voir densifie3) ; avant la correction des biais, qui va par tranche de 3 h
         if G is not None and os.environ.get('DENSIFIE3', '1') != '0':
             try:
