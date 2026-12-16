@@ -36,9 +36,10 @@ function charge(ap, { url = 'https://embelliemeteo.com/', ref = '', ua = UA.mobi
   const cache = () => { W.document.visibilityState = 'hidden'; (DH.visibilitychange || []).forEach(f => f()); };
   const montre = () => { W.document.visibilityState = 'visible'; (DH.visibilitychange || []).forEach(f => f()); };
   const ferme = () => (H.pagehide || []).forEach(f => f({}));
+  const revient = () => (H.pageshow || []).forEach(f => f({ persisted: true }));
   const ville = d => (H['emb-ville'] || []).forEach(f => f({ detail: d }));
   const lus = async () => Promise.all(envois.map(async e => JSON.parse(typeof e.b === 'string' ? e.b : await e.b.text())));
-  return { S, W, st, avance, cache, montre, ferme, ville, envois, lus };
+  return { S, W, st, avance, cache, montre, ferme, revient, ville, envois, lus };
 }
 const pages = L => { const m = new Map(); for (const c of L) for (const p of c.pg || []) m.set(p.i, Object.assign(m.get(p.i) || {}, p)); return [...m.values()].sort((a, b) => a.i - b.i); };
 const evs = L => L.flatMap(c => c.ev || []);
@@ -90,6 +91,35 @@ const evs = L => L.flatMap(c => c.ev || []);
   // 3c. onglet laissé ouvert 40 min puis réutilisé : nouvelle visite
   const n3c = charge(appareil(), { url: 'https://embelliemeteo.com/' }); n3c.avance(5, 1); n3c.cache(); n3c.st.t += 40 * 6e4; n3c.montre(); n3c.S.page('/carte'); n3c.avance(4); n3c.cache();
   const L3c = await n3c.lus(); eq(new Set(L3c.map(c => c.sid)).size, 2, 'onglet repris après 40 min : nouvelle visite');
+
+  // 3d. même page deux fois (navigateur intégré de Facebook/Instagram) : une seule page, son temps continue
+  const d1 = charge(appareil(), { url: 'https://embelliemeteo.com/?utm_source=facebook&fbclid=x' }); d1.avance(5, 1); d1.S.page('/'); d1.avance(5, 1); d1.cache();
+  const Ld1 = await d1.lus(); eq([pages(Ld1).map(p => [p.ch, p.a]), Ld1[Ld1.length - 1].tot.p], [[['/', 10]], 1], 'même chemin deux fois : une seule page');
+  // rechargement de la même page dans la même visite (même sid) : la page continue, pas de page en plus
+  const Ar = appareil(), r0 = charge(Ar, { url: 'https://embelliemeteo.com/?utm_source=facebook' }); r0.avance(5, 1); r0.ferme();
+  const r1b = charge(Ar, { url: 'https://embelliemeteo.com/', t: r0.st.t + 38e3 }); r1b.avance(4, 1); r1b.cache();
+  const Lr0 = await r0.lus(), Lr1 = await r1b.lus(), Pr = pages([...Lr0, ...Lr1]), dr = Lr1[Lr1.length - 1];
+  eq([dr.sid === Lr0[0].sid, Pr.map(p => [p.i, p.ch, p.a]), dr.tot.p, dr.tot.a], [true, [[0, '/', 9]], 1, 9], 'rechargement, même sid : même page, temps cumulé');
+  // rechargement après un onglet caché sans pagehide (navigateur intégré tué puis relancé) : la page continue aussi
+  const Ak = appareil(), k0 = charge(Ak, {}); k0.avance(3, 1); k0.cache(); const k1 = charge(Ak, { t: k0.st.t + 6e4 }); k1.avance(3, 1); k1.cache();
+  eq(pages([...(await k0.lus()), ...(await k1.lus())]).map(p => [p.i, p.a]), [[0, 6]], 'onglet caché puis rechargé : même page');
+  // rechargement vers une autre page : nouvelle page (déjà vu en 2) ; retour depuis le cache (pageshow persisted) : la page continue
+  const ps = charge(appareil(), { url: 'https://embelliemeteo.com/carte' }); ps.avance(5, 1); ps.ferme(); ps.st.t += 2 * 6e4; ps.revient(); ps.avance(5, 1); ps.cache();
+  const Lps = await ps.lus(); eq([pages(Lps).map(p => [p.i, p.ch, p.a]), Lps[Lps.length - 1].tot.p, Lps[Lps.length - 1].tot.a], [[[0, '/carte', 10]], 1, 10], 'pageshow persisted : même page');
+  // retour au premier plan avant 30 min : même page
+  const vc = charge(appareil(), {}); vc.avance(3, 1); vc.cache(); vc.st.t += 10 * 6e4; vc.montre(); vc.avance(3, 1); vc.cache();
+  eq(pages(await vc.lus()).map(p => [p.i, p.a]), [[0, 6]], 'retour au premier plan : même page');
+  // vraie navigation A → B → A : trois pages
+  const ab = charge(appareil(), {}); ab.avance(3, 1); ab.S.page('/carte'); ab.avance(3, 1); ab.S.page('/'); ab.S.page('/'); ab.avance(3, 1); ab.cache();
+  const Lab = await ab.lus(); eq([pages(Lab).map(p => p.ch), Lab[Lab.length - 1].tot.p], [['/', '/carte', '/'], 3], 'A → B → A : trois pages');
+  // ancre différente sur le même chemin (lieu dont l'adresse n'est pas encore connue : /#ville-…) : autre page
+  const an = charge(appareil(), {}); an.avance(3, 1); an.W.location.hash = '#ville-c38185'; an.S.page('/'); an.avance(3, 1); an.cache();
+  eq(pages(await an.lus()).map(p => p.i), [0, 1], 'même chemin, autre ancre : nouvelle page');
+  // même page reprise après 30 min d'absence : nouvelle visite, nouvelle page
+  const tr = charge(appareil(), {}); tr.avance(3, 1); tr.cache(); tr.st.t += 31 * 6e4; tr.montre(); tr.avance(3, 1); tr.cache();
+  const Ltr = await tr.lus(); eq([new Set(Ltr.map(c => c.sid)).size, Ltr[Ltr.length - 1].tot.p], [2, 1], 'même page après 30 min : nouvelle visite, nouvelle page');
+  const Ar2 = appareil(), q0 = charge(Ar2, {}); q0.avance(3, 1); q0.ferme(); const q1 = charge(Ar2, { t: q0.st.t + 31 * 6e4 }); q1.avance(3, 1); q1.cache();
+  eq((await q1.lus())[0].sid !== (await q0.lus())[0].sid, true, 'rechargement après 30 min : nouvelle visite');
 
   // 4. provenances et appareils
   const prov = async (o) => { const n = charge(appareil(), o); n.avance(4); return (await n.lus())[0].m; };

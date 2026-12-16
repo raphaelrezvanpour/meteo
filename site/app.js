@@ -93,17 +93,29 @@ const SUIVI_FAB = (W, o = {}) => {
     s = { id: alea(), d: t0, nv: vi.n === 1 ? 1 : 0, n: vi.n, i: 0, a: 0, v: 0, al: 0,
       m: { ap: tab ? 'tablette' : mob ? 'mobile' : 'ordinateur', ew: Math.round(sc.width) || 0, eh: Math.round(sc.height) || 0, pr: prov,
         us: u('source'), um: u('medium'), uc: u('campaign'), ua: u('content'), ut: u('term'), rf: r.slice(0, 100) } }; }
-  const garde = () => ecrit('visite', s); s.d = t0; garde();
+  // garde aussi la dernière page de la visite (dp) : chemin + ancre (k), temps, onglet caché (h) ou page fermée (f, déjà comptée dans s.a/s.v)
+  const garde = () => { if (P) s.dp = { i: P.i, k: P.k, ch: P.ch, ti: P.ti, de: P.de, act: P.act, vis: P.vis, ac: P.ac, h: D.visibilityState !== 'visible' ? 1 : 0 }; ecrit('visite', s); };
+  let P = null; s.d = t0; garde();
   // onglet resté ouvert plus de 30 min sans rien : la suite est une nouvelle visite (venue de l'intérieur du site : « direct »)
   const relance = t => { if (t - s.d < 30 * 6e4) return; const l = lit('visite'); if (l && l.id !== s.id && t - l.d < 30 * 6e4) { s = l; return; }
     vi = lit('vid') || vi; vi.n = (vi.n || 0) + 1; ecrit('vid', vi); s = { id: alea(), d: t, nv: 0, n: vi.n, i: 0, a: 0, v: 0, al: 0, m: Object.assign({}, s.m, { pr: 'direct', us: '', um: '', uc: '', ua: '', ut: '', rf: '' }) }; };
-  let P = null, geste = t0, dern = t0, villeEtat = null, sale = new Map(), E = [], mod = false, envoiDern = t0;
+  let geste = t0, dern = t0, villeEtat = null, sale = new Map(), E = [], mod = false, envoiDern = t0;
   const pageRow = p => ({ i: p.i, ch: p.ch, ti: p.ti, de: p.de, a: Math.round(p.act / 1000), v: Math.round(p.vis / 1000), ac: p.ac || undefined });
   const compte = () => { const t = now(), dt = Math.min(Math.max(t - dern, 0), 2000); dern = t; if (!P || D.visibilityState !== 'visible') return;
     P.vis += dt; if (t - geste <= 6e4) P.act += dt; sale.set(P.i, P); };
-  const ferme = () => { if (!P) return; compte(); s.a += Math.round(P.act / 1000); s.v += Math.round(P.vis / 1000); sale.set(P.i, P); P.fin = 1; P = null; };
-  const ouvre = ch => { ferme(); const t = now(); if (t - s.d >= 30 * 6e4) envoie(true); relance(t); const l = lit('visite'); if (l && l.id === s.id && l.i > s.i) s.i = l.i; s.d = t; P = { i: s.i, ch: String(ch || '/').slice(0, 200), ti: '', de: t, act: 0, vis: 0 }; s.i += 1; geste = t; dern = t;
-    if (P.ch === '/' && villeEtat) P.ac = villeEtat; sale.set(P.i, P); mod = true; garde(); };
+  const ferme = () => { if (!P) return; compte(); s.a += Math.round(P.act / 1000); s.v += Math.round(P.vis / 1000); sale.set(P.i, P); P.fin = 1; garde(); s.dp.f = 1; ecrit('visite', s); P = null; };
+  /* nouvelle page. Même chemin (et même ancre) que la page en cours, ou que la dernière page de la visite si elle est fermée ou son onglet caché
+     (rechargement, retour depuis le cache, navigateur intégré de Facebook/Instagram qui recharge) : on continue cette page, sans en ouvrir une autre.
+     Après 30 min sans rien : toujours une nouvelle page (et une nouvelle visite, voir relance). */
+  const ouvre = ch => { const t = now(), c = String(ch || '/').slice(0, 200), k = c + (L.hash || '').slice(0, 100), suite = t - s.d < 30 * 6e4;
+    if (suite && P && P.k === k) { s.d = t; garde(); return; }
+    ferme(); if (!suite) envoie(true); relance(t); const l = lit('visite'); if (l && l.id === s.id && l.i > s.i) s.i = l.i; s.d = t;
+    const d = suite && ((l && l.id === s.id && l.dp) || s.dp);
+    if (d && d.k === k && (d.f || d.h) && d.i < s.i) {   // on reprend la dernière page : son temps continue (retiré des totaux s'il y était déjà)
+      if (d.f) { s.a -= Math.round(d.act / 1000); s.v -= Math.round(d.vis / 1000); }
+      P = { i: d.i, ch: d.ch, k, ti: d.ti || '', de: d.de, act: d.act || 0, vis: d.vis || 0 }; if (d.ac) P.ac = d.ac; }
+    else { P = { i: s.i, ch: c, k, ti: '', de: t, act: 0, vis: 0 }; s.i += 1; }
+    geste = t; dern = t; if (P.ch === '/' && villeEtat) P.ac = villeEtat; sale.set(P.i, P); mod = true; garde(); };
   const envoie = fin => { compte(); if (!sale.size && !E.length && !(fin || now() - envoiDern > 55e3)) return; envoiDern = now();
     const pg = [...sale.values()].map(pageRow); sale.clear(); const ev = E.splice(0, 60), cur = P ? pageRow(P) : null;
     const corps = { v: 1, vid: vi.id, sid: s.id, nv: s.nv, n: s.n, m: s.m, pg, ev, tot: { p: s.i, a: s.a + (cur ? cur.a : 0), v: s.v + (cur ? cur.v : 0), al: s.al },
