@@ -116,7 +116,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   const garde = (k, v) => { if (CMP) return; try { localStorage.setItem('emb-modeles-' + k, JSON.stringify(v)); } catch { } };
   const S = { p: lit('carte', 'precip'), t: null, v: lit('vitesse', 1), fil: lit('filets', false), leg: lit('legende', !matchMedia('(max-width: 900px)').matches), z: null, vil: null, play: 0, pt: null, chf: lit('chiffres', false), jn: true, filD: lit('filetsRafales', true), mod: lit('modele', 'arome'), zone: lit('zone', 'france'), fle: lit('fleches', false), tv: null, pv: null };   // gardé d'une visite de la page à l'autre
   if (CMP) Object.assign(S, { mod: CMP.mod, p: CMP.p, tv: CMP.tv, z: CMP.z ? { ...CMP.z } : null, vil: CMP.vil, chf: !!CMP.chf, leg: false, play: 0, fil: !CMP.prec && !!CMP.fil, filD: !CMP.prec && CMP.filD !== false, fle: !CMP.prec && !!CMP.fle, zone: CMP.prec ? 'france' : (CMP.zone || 'france') });   // 2e carte : même zone que la 1re (le run précédent n'existe qu'en vue France)
-  const paris = (iso, o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(iso));
+  const FMT = new Map(), paris = (iso, o) => { const k = JSON.stringify(o); let f = FMT.get(k); if (!f) FMT.set(k, f = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o })); return f.format(new Date(iso)); };   // formats gardés : en créer un coûte cher (plusieurs fois par seconde pendant la lecture)
   const my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI;
   const pad = h => String(h).padStart(2, '0');
   // run du modèle (IX.run, heure UTC) : court dans la vignette, comme les « Run 6h » de Météociel (« run 06 h », « run mer. 06 h » quand le run n'est pas du jour),
@@ -126,7 +126,77 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   const runC = iso => { const d = new Date(iso); return `run ${d.toISOString().slice(0, 10) !== auj() ? JS[d.getUTCDay()] + ' ' : ''}${pad(d.getUTCHours())} h`; };
   const runL = iso => `run de ${pad(new Date(iso).getUTCHours())} h UTC (${paris(iso, { hour: '2-digit' }).replace(/\D/g, '')} h à Paris) du ${paris(iso, { weekday: 'long', day: 'numeric', month: 'long' })}`;
 
+  // lissage (trois passes de moyenne glissante, rayon r) : la part de neige du cumul de neige (voir CUMW)
+  function flou(a, nx, ny, r) { const t = new Float32Array(a.length), k = 1 / (2 * r + 1);
+    for (let p = 0; p < 3; p++) {
+      for (let y = 0; y < ny; y++) { const o = y * nx; let s = 0; for (let x = -r; x <= r; x++) s += a[o + Math.min(nx - 1, Math.max(0, x))];
+        for (let x = 0; x < nx; x++) { t[o + x] = s * k; s += a[o + Math.min(nx - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; } }
+      for (let x = 0; x < nx; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[Math.min(ny - 1, Math.max(0, y)) * nx + x];
+        for (let y = 0; y < ny; y++) { a[y * nx + x] = s * k; s += t[Math.min(ny - 1, y + r + 1) * nx + x] - t[Math.max(0, y - r) * nx + x]; } } }
+    return a; }
+  // ---- fil de calcul (worker) du cumul « depuis maintenant » (cartes Cumul de précipitations et Cumul de neige). Avant, la page additionnait et codait
+  // ~350 000 points sur son propre fil à chaque échéance (≈ 130 ms sur mobile toutes les 0,6 s : la lecture sautait). Ici, à part : chargement et décodage
+  // des pcum_hXX (et fin_t2m_hXX pour la neige), dans l'ordre des échéances ; cumul(n) = cumul(n-1) + intervalle n ; puis, pour chaque échéance, les deux
+  // textures codées (cumul jusqu'à elle, intervalle qui finit à elle), un octet par point, envoyées à la page d'avance. Mêmes calculs qu'avant, au bit près.
+  // Reçoit { init }, { mode: { nei, t0 } }, { pt } (lecture d'un point, pour les essais), { dec } (décodage fait par la page si OffscreenCanvas manque).
+  // Ce code est envoyé tel quel au worker (avec CMM et flou) : il ne doit rien utiliser d'autre de ce fichier.
+  const CUMW = () => {
+    const LH = Math.log(401) / 255, DEC = Float32Array.from({ length: 256 }, (_, v) => (Math.exp(v * LH) - 1) / 4), p2 = h => String(h).padStart(2, '0');
+    let B = null, M = null, NX = 0, NY = 0, RT2 = null, enV = 0, DMi = 0; const PC = new Map(), TC = new Map(), ATT = new Set(), ESS = new Map(), DM = new Map(), CQ = {};
+    const PREC = h => { const i = B.E.indexOf(h); return i > 0 ? B.E[i - 1] : h - 1; };
+    const PRE = t => { let r = B.E[0]; for (const h of B.E) { if (h <= t + 1e-6) r = h; else break; } return r; };
+    // image -> octets (k par point) : décodée ici (createImageBitmap + OffscreenCanvas) ou, à défaut, par la page
+    const litM = (u, k) => new Promise((ok, ko) => { const id = ++DMi; DM.set(id, [ok, ko]); postMessage({ dec: { id, u, k } }); });
+    const lit = async (u, k) => { if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return litM(u, k);
+      const r = await fetch(u); if (!r.ok) throw new Error(r.status); const bm = await createImageBitmap(await r.blob()), c = new OffscreenCanvas(bm.width, bm.height), x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(bm, 0, 0); bm.close(); const d = x.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, a = new Uint8Array(n * k); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) a[k * i + j] = d[4 * i + j]; return { w: c.width, h: c.height, a }; };
+    const tPret = h => !B.t2m || (TC.has(h) && (PREC(h) < B.E[0] || TC.has(PREC(h))));
+    // fichiers encore à charger, dans l'ordre de la lecture (trois à la fois)
+    const besoins = () => { const o = []; for (const h of B.E) { if (h < M.h1) continue; if (!PC.has(h)) o.push(['p' + h, `${B.base}pcum_h${p2(h)}.webp${B.vq}`, 3, r => { PC.set(h, r.a); NX = r.w; NY = r.h; }]);
+      if (M.nei && B.t2m) for (const x of [PREC(h), h]) if (x >= B.E[0] && !TC.has(x)) o.push(['t' + x, `${B.base}fin_t2m_h${p2(x)}.webp${B.vq}`, 1, r => TC.set(x, r)]); } return o; };
+    function pompe() { if (!M) return; for (const [cle, u, k, fin] of besoins()) { if (enV >= 3) break; if (ATT.has(cle)) continue; ATT.add(cle); enV++;
+      lit(u, k).then(r => { if (!r) throw new Error('dec'); fin(r); ATT.delete(cle); enV--; avance(); pompe(); }, () => { enV--;
+        if (k === 1) { TC.set(+cle.slice(1), null); ATT.delete(cle); avance(); pompe(); return; }   // pas de température : 1 cm par mm, comme avant
+        const e = (ESS.get(cle) || 0) + 1; ESS.set(cle, e); if (e < 6) setTimeout(() => { ATT.delete(cle); pompe(); }, 2000 * e); }); } }   // pcum manquant : nouvel essai un peu plus tard
+    const idxT = T => { if (T.w === NX && T.h === NY) return null; if (T.ix && T.ix.length === NX * NY) return T.ix;   // autre grille que pcum : point le plus proche
+      const o = T.ix = new Int32Array(NX * NY); for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) o[y * NX + x] = Math.min(T.h - 1, Math.floor((y + .5) * T.h / NY)) * T.w + Math.min(T.w - 1, Math.floor((x + .5) * T.w / NX)); return o; };
+    // ajoute à v (4 valeurs par point : pluie, neige, grésil en mm d'eau ; neige en cm) la part w de l'intervalle qui finit à l'échéance h ; false si une donnée manque (rien d'ajouté)
+    function ajoute(v, h, w) { const H = PC.get(h), n = NX * NY, nei = M.nei; if (!H || (nei && !tPret(h))) return false;
+      for (let i = 0; i < n; i++) { v[4 * i] += DEC[H[3 * i]] * w; v[4 * i + 1] += DEC[H[3 * i + 1]] * w; v[4 * i + 2] += DEC[H[3 * i + 2]] * w; }
+      if (!nei) return true;
+      const Tb = TC.get(h) || null, Ta = PREC(h) < B.E[0] ? Tb : TC.get(PREC(h)) || null, A = Ta || Tb, Bt = Tb || Ta;   // un seul bout connu : sa température
+      if (!A) { for (let i = 0; i < n; i++) v[4 * i + 3] += DEC[H[3 * i + 1]] * w; return true; }
+      if (!RT2) { const [f, o] = B.t2m; RT2 = Float32Array.from({ length: 511 }, (_, s) => CMM((s / 2 + .5) / f + o)); }   // cm par mm selon la somme des deux octets
+      const ia = idxT(A), ib = idxT(Bt), a = A.a, b = Bt.a;
+      for (let i = 0; i < n; i++) { const s = DEC[H[3 * i + 1]]; if (s) v[4 * i + 3] += s * w * RT2[a[ia ? ia[i] : i] + b[ib ? ib[i] : i]]; }
+      return true; }
+    const part = h => { const hp = PREC(h); return Math.max(0, Math.min(1, (h - Math.max(hp, M.t0)) / Math.max(1e-6, h - hp))); };
+    // texture du cumul (total ou neige en cm, codage log jusqu'à 1 000). Cumul de neige : sa part du total est lissée (moyenne pondérée par la quantité, rayon ≈ une
+    // maille du modèle) puis appliquée au total, qui ne l'est pas : la neige de GFS vient d'un type catégoriel, tout ou rien par maille de 0,25°, ce qui faisait des pavés.
+    function code(v, nei) { const n = NX * NY, e = new Uint8Array(n), T = new Float32Array(n); for (let i = 0; i < n; i++) T[i] = v[4 * i] + v[4 * i + 1] + v[4 * i + 2];
+      let X = T; if (nei) { X = new Float32Array(n); for (let i = 0; i < n; i++) X[i] = v[4 * i + 3];
+        const r = Math.round(B.res * NX / B.fen * .65); if (r) { const Tl = flou(T.slice(), NX, NY, r); flou(X, NX, NY, r); for (let i = 0; i < n; i++) X[i] = Tl[i] > 1e-4 ? T[i] * X[i] / Tl[i] : 0; } }
+      for (let i = 0; i < n; i++) e[i] = Math.min(255, Math.round(255 * Math.log1p(4 * X[i]) / Math.log(4001)));
+      return e; }
+    // échéance après échéance, dès que ses données sont là : cumul jusqu'à elle (incrémental) et son intervalle, codés et envoyés
+    function avance() { if (!M || !NX) return; const n = NX * NY; if (!M.v) M.v = new Float32Array(4 * n);
+      while (M.i < B.E.length) { const a = B.E[M.i]; if (a >= M.h1 && !ajoute(M.v, a, part(a))) return;
+        let H = null; if (a >= M.h1) { const d = new Float32Array(4 * n); ajoute(d, a, 1); H = code(d, M.nei); }
+        const C = code(M.v, M.nei); postMessage({ a, nei: M.nei, nx: NX, ny: NY, C, H }, H ? [C.buffer, H.buffer] : [C.buffer]); M.i++; } }
+    // lecture d'un point (essais) : cumul de t0 à a plus la part w de l'intervalle qui finit à hb, avant lissage ; null si une donnée manque
+    function point(q, a, hb, w) { if (!M || !NX) return null; const n = NX * NY;
+      if (!(CQ.v && CQ.a === a && CQ.m === M)) { const v = new Float32Array(4 * n); for (const h of B.E) if (h >= M.h1 && h <= a && !ajoute(v, h, part(h))) return null; Object.assign(CQ, { v, a, m: M }); }
+      if (!(CQ.hm === M && CQ.hb === hb && CQ.h)) { const x = new Float32Array(4 * n); CQ.h = ajoute(x, hb, 1) ? x : null; CQ.hb = hb; CQ.hm = M; }
+      const v = CQ.v, H = CQ.h; return (M.nei ? [3] : [0, 1, 2]).reduce((x, k) => x + v[4 * q + k] + w * (H ? H[4 * q + k] : 0), 0); }
+    onmessage = ({ data: m }) => {
+      if (m.init) B = m.init;
+      else if (m.mode) { const { nei, t0 } = m.mode, h1 = B.E.find(h => h > t0 + 1e-6) ?? B.E[B.E.length - 1]; M = { nei, t0, h1, i: Math.max(0, B.E.indexOf(PRE(t0))), v: null }; pompe(); avance(); }
+      else if (m.pt) postMessage({ id: m.pt.id, v: point(m.pt.q, m.pt.a, m.pt.hb, m.pt.w) });
+      else if (m.dec) { const f = DM.get(m.dec.id); DM.delete(m.dec.id); if (f) m.dec.r ? f[0](m.dec.r) : f[1](new Error('dec')); } };
+  };
+
   function monte(root) {
+    const MC = {}, $$ = k => { let e = MC[k]; if (!e || !e.isConnected) e = MC[k] = $(k); return e; }, majT = (e, x) => { if (e.textContent !== x) e.textContent = x; };   // $$ : éléments fixes de la carte, cherchés une fois (lus à chaque image)
     const $ = k => root.querySelector(`[data-r="${k}"]`), el = (n, a = {}, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
     if (!MODS.some(m => m[0] === S.mod)) S.mod = 'arome';
     const MOBL = matchMedia('(max-width: 900px)'), PARS = { ...PARS0 }, MID = S.mod, MNOM = MODS.find(m => m[0] === MID)[1];
@@ -191,7 +261,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     // Fonds : WebGL, les images des heures a et a+1 sont advectées vers l'instant t le long du champ de mouvement (flot optique calculé dans le workflow),
     // puis mêlées ; le relief ombré est appliqué dans le même passage. Lignes : le champ lui-même (grille de 0,2°) est interpolé entre a et a+1 et les
     // isolignes sont retracées à chaque image (marching squares), étiquettes comprises ; centres A/D et flèches du vent interpolés aussi.
-    const VIT = 1.6, PCU = new Map(), PCP = {}, CB = { a: null, v: null }, LP = {}, VENT = {}, VP = {}, ISO = {}, IP = {}, IMG = new Map(), TEX = new Map(), FLX = {}, DEJA = new Set();
+    const VIT = 1.6, LP = {}, VENT = {}, VP = {}, ISO = {}, IP = {}, IMG = new Map(), TEX = new Map(), FLX = {}, DEJA = new Set();
     let vf = .4, preA = null, preN = 0, VB = null, K = 1, B0 = [], BV = [], tex = '', hPt = null, raf = 0, tPrec = 0, finT = 0, GL = null, ombOk = false; const stats = root.__stats = { images: 0, s: 0, ms: 0 };
     const OMB = imgX(), chargeOmb = () => { OMB.src = 'img/modeles-ombrage.webp'; OMB.decode().then(() => { ombOk = true; if (GL) GL.omb = GL.tex(OMB); peins(); }).catch(() => {}); };   // relief de la France : pas en vue Europe
     const TMAX = () => IX.echeances[IX.echeances.length - 1];
@@ -217,57 +287,30 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       else classique();
       const cu = k2 => cour().includes(k2.split('|')[0]); if (IMG.size > 32) [...IMG.entries()].filter(([k2]) => !cu(k2)).concat([...IMG.entries()].filter(([k2, v]) => cu(k2) && Math.abs(v.h - S.t) > 6)).slice(0, IMG.size - 28).forEach(([k2, v]) => { IMG.delete(k2); if (v.im && v.im.close) v.im.close(); const t = TEX.get(k2); if (t && GL) { GL.g.deleteTexture(t); TEX.delete(k2); } });
       return o; }
-    // cumul « depuis maintenant » : pluie, neige et grésil de chaque échéance (pcum_hXX.webp, codage log), additionnés ici depuis l'heure de départ S.t0.
+    // cumul « depuis maintenant » : pluie, neige et grésil de chaque échéance (pcum_hXX.webp, codage log), additionnés depuis l'heure de départ S.t0.
     // Cumul de neige : la neige en eau de chaque intervalle convertie en cm par la table CMM, à la température moyenne des deux bouts de l'intervalle
-    // (fin_t2m_hXX.webp, même grille que pcum) : le calcul de la bulle (val_cumul, fait par cartes_modeles_rendu.py avec la même table et la même moyenne)
-    const LH = Math.log(401) / 255, DEC = Float32Array.from({ length: 256 }, (_, v) => (Math.exp(v * LH) - 1) / 4);
+    // (fin_t2m_hXX.webp, même grille que pcum) : le calcul de la bulle (val_cumul, fait par cartes_modeles_rendu.py avec la même table et la même moyenne).
+    // Tout ce calcul se fait dans un fil à part (CUMW, plus haut) : la page reçoit, échéance par échéance et d'avance, les deux textures prêtes
+    // (cumul jusqu'à l'échéance, et l'intervalle qui finit à l'échéance), un octet par point ; elle n'a plus qu'à les envoyer à la carte graphique.
+    const LH = Math.log(401) / 255;
     let NXC = 0, NYC = 0, FBI = null, FBok = false;
     const cuOn = () => !!(PARS[S.p] && PARS[S.p].cu), NEI = () => !!(PARS[S.p] && PARS[S.p].cu === 2);
     const lirePx = (im, k) => { const c = Object.assign(document.createElement('canvas'), { width: im.naturalWidth, height: im.naturalHeight }), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
       const d = x.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, a = new Uint8Array(n * k); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) a[k * i + j] = d[4 * i + j]; return { w: c.width, h: c.height, a }; };
-    function chargeP(h) { if (PCU.has(h) || PCP[h]) return; const im = imgX(); PCP[h] = im; im.src = `${BASE}pcum_h${pad(h)}.webp${VQ}`;
-      im.decode().then(() => { const r = lirePx(im, 3); NXC = r.w; NYC = r.h; PCU.set(h, r.a); delete PCP[h]; if (cuOn()) peins(); }).catch(() => { delete PCP[h]; }); }
-    // température à 2 m de l'échéance h (un octet par point, valeur = (octet + 0,5) / f + o) ; null : pas de température (1 cm par mm, comme vers −3 °C)
-    const TCU = new Map(), TCP = {}; let RT2 = null;
-    function chargeT(h) { if (h < IX.echeances[0] || TCU.has(h) || TCP[h]) return; if (!((IX.fin || {}).cartes || {}).t2m) { TCU.set(h, null); return; }
-      const im = imgX(); TCP[h] = im; im.src = `${BASE}fin_t2m_h${pad(h)}.webp${VQ}`;
-      im.decode().then(() => { const r = lirePx(im, 1); TCU.set(h, r); delete TCP[h]; if (NEI()) peins(); }).catch(() => { TCU.set(h, null); delete TCP[h]; if (NEI()) peins(); }); }
-    const idxT = T => { if (T.w === NXC && T.h === NYC) return null; if (T.ix && T.ix.length === NXC * NYC) return T.ix;   // autre grille que pcum : point le plus proche
-      const o = T.ix = new Int32Array(NXC * NYC); for (let y = 0; y < NYC; y++) for (let x = 0; x < NXC; x++) o[y * NXC + x] = Math.min(T.h - 1, Math.floor((y + .5) * T.h / NYC)) * T.w + Math.min(T.w - 1, Math.floor((x + .5) * T.w / NXC)); return o; };
-    const tPret = h => TCU.has(h) && (PREC(h) < IX.echeances[0] || TCU.has(PREC(h)));
-    // ajoute à v (4 valeurs par point : pluie, neige, grésil en mm d'eau ; neige en cm) la part w de l'intervalle qui finit à l'échéance h ; false si une donnée manque (rien d'ajouté)
-    function ajoute(v, h, w) { const H = PCU.get(h), n = NXC * NYC, nei = NEI(); if (!H || (nei && !tPret(h))) return false;
-      for (let i = 0; i < n; i++) { v[4 * i] += DEC[H[3 * i]] * w; v[4 * i + 1] += DEC[H[3 * i + 1]] * w; v[4 * i + 2] += DEC[H[3 * i + 2]] * w; }
-      if (!nei) return true;
-      const Tb = TCU.get(h), Ta = PREC(h) < IX.echeances[0] ? Tb : TCU.get(PREC(h)), A = Ta || Tb, B = Tb || Ta;   // un seul bout connu : sa température
-      if (!A) { for (let i = 0; i < n; i++) v[4 * i + 3] += DEC[H[3 * i + 1]] * w; return true; }
-      if (!RT2) { const [f, o] = IX.fin.cartes.t2m; RT2 = Float32Array.from({ length: 511 }, (_, s) => CMM((s / 2 + .5) / f + o)); }   // cm par mm selon la somme des deux octets
-      const ia = idxT(A), ib = idxT(B), a = A.a, b = B.a;
-      for (let i = 0; i < n; i++) { const s = DEC[H[3 * i + 1]]; if (s) v[4 * i + 3] += s * w * RT2[a[ia ? ia[i] : i] + b[ib ? ib[i] : i]]; }
-      return true; }
     const h1 = () => IX.echeances.find(h => h > S.t0 + 1e-6) ?? TMAX();   // première échéance dont l'intervalle (précédente, h] chevauche le cumul
     const PART = (t, a, b) => b > a ? Math.max(0, Math.min(1, (t - Math.max(a, S.t0)) / (b - a))) : 0;   // part de l'intervalle (a, b] tombée entre le départ et t (l'image de b = tout l'intervalle)
-    // textures du cumul (total ou neige en cm, codage log jusqu'à 1 000). Cumul de neige : sa part du total est lissée (moyenne pondérée par la quantité, rayon ≈ une
-    // maille du modèle) puis appliquée au total, qui ne l'est pas : la neige de GFS vient d'un type catégoriel, tout ou rien par maille de 0,25°, ce qui faisait des pavés.
-    function flou(a, nx, ny, r) { const t = new Float32Array(a.length), k = 1 / (2 * r + 1);
-      for (let p = 0; p < 3; p++) {
-        for (let y = 0; y < ny; y++) { const o = y * nx; let s = 0; for (let x = -r; x <= r; x++) s += a[o + Math.min(nx - 1, Math.max(0, x))];
-          for (let x = 0; x < nx; x++) { t[o + x] = s * k; s += a[o + Math.min(nx - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; } }
-        for (let x = 0; x < nx; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[Math.min(ny - 1, Math.max(0, y)) * nx + x];
-          for (let y = 0; y < ny; y++) { a[y * nx + x] = s * k; s += t[Math.min(ny - 1, y + r + 1) * nx + x] - t[Math.max(0, y - r) * nx + x]; } } }
-      return a; }
-    function texCumul(v, nei) { const n = NXC * NYC, e = new Uint8Array(n * 4), T = new Float32Array(n); for (let i = 0; i < n; i++) T[i] = v[4 * i] + v[4 * i + 1] + v[4 * i + 2];
-      let X = T; if (nei) { X = new Float32Array(n); for (let i = 0; i < n; i++) X[i] = v[4 * i + 3];
-        const r = Math.round((IX.res || 0) * NXC / (IX.fenetre[1] - IX.fenetre[0]) * .65); if (r) { const Tl = flou(T.slice(), NXC, NYC, r); flou(X, NXC, NYC, r); for (let i = 0; i < n; i++) X[i] = Tl[i] > 1e-4 ? T[i] * X[i] / Tl[i] : 0; } }
-      for (let i = 0; i < n; i++) { e[4 * i] = Math.min(255, Math.round(255 * Math.log1p(4 * X[i]) / Math.log(4001))); e[4 * i + 3] = 255; }
-      return e; }
-    function base(a) {   // cumul de S.t0 à l'échéance a (4 valeurs par point, voir ajoute) ; null si une donnée manque
-      const nei = NEI(); if (CB.a === a && CB.v && CB.n === nei) return CB.v; const n = NXC * NYC; if (!n) return null;
-      const part = h => { const hp = PREC(h); return Math.max(0, Math.min(1, (h - Math.max(hp, S.t0)) / Math.max(1e-6, h - hp))); };
-      if (CB.v && CB.n === nei && CB.a === PREC(a) && a >= h1()) { if (!ajoute(CB.v, a, part(a))) return null; CB.a = a; return CB.v; }
-      const v = new Float32Array(4 * n); for (const h of IX.echeances) if (h >= h1() && h <= a && !ajoute(v, h, part(h))) return null; CB.a = a; CB.v = v; CB.n = nei; return v; }
-    const CI = { k: null, v: null }, inter = hb => { const k = hb + '|' + NEI(); if (CI.k === k) return CI.v; const v = new Float32Array(4 * NXC * NYC); if (!ajoute(v, hb, 1)) return null; CI.k = k; CI.v = v; return v; };   // tout l'intervalle qui finit à hb
-    const pretC = h => FBok && IX.echeances.filter(x => x >= h1() && x <= SUIV(h)).every(x => PCU.has(x) && (!NEI() || tPret(x)));
+    // CEN : textures reçues du fil de calcul (échéance -> { C : cumul jusqu'à elle, H : son intervalle }) ; CTX : les mêmes, déjà dans la carte graphique (quelques échéances autour de l'instant)
+    let CW = null, CWm = null, CWid = 0; const CEN = new Map(), CTX = new Map(), CWQ = new Map();
+    function cumW() {
+      if (!CW) { try { CW = new Worker(URL.createObjectURL(new Blob([`const CMM = ${CMM}, flou = ${flou};\n(${CUMW})();`], { type: 'text/javascript' }))); } catch (e) { console.warn('cumul', e); return; }
+        CW.onmessage = ({ data: m }) => {
+          if (m.dec) { const im = imgX(); im.src = m.dec.u; im.decode().then(() => { const r = lirePx(im, m.dec.k); CW.postMessage({ dec: { id: m.dec.id, r } }, [r.a.buffer]); }, () => CW.postMessage({ dec: { id: m.dec.id, r: null } })); return; }   // navigateur sans OffscreenCanvas : décodage ici
+          if (m.id != null) { const f = CWQ.get(m.id); CWQ.delete(m.id); if (f) f(m.v); return; }
+          if (fini || m.nei !== CWm) return; NXC = m.nx; NYC = m.ny; CEN.set(m.a, m);
+          if (cuOn() && !S.play && IX && (m.a === PRE(S.t) || m.a === SUIV(PRE(S.t)))) peins(); };
+        CW.postMessage({ init: { base: new URL(BASE, location.href).href, vq: VQ, E: IX.echeances, t2m: ((IX.fin || {}).cartes || {}).t2m || null, res: IX.res || 0, fen: IX.fenetre[1] - IX.fenetre[0] } }); }
+      if (CWm !== NEI()) { CWm = NEI(); CEN.clear(); if (GL) for (const t of CTX.values()) GL.g.deleteTexture(t); CTX.clear(); CW.postMessage({ mode: { nei: CWm, t0: S.t0 } }); } }
+    const pretC = h => FBok && CEN.has(h) && CEN.has(SUIV(h));
     const pret = h => cuOn() ? pretC(h) : !!((!chOn() || VALR[S.p + h]) && L[h] && (!fleOn() || VENT[h]) && champs().every(c => ISO[c + h]) && cour().every(p => (p !== S.p && h < 1) || (IMG.get(p + '|' + h) || {}).ok));
     // images de la carte affichée : Pluie et neige (carte « ciel ») et Nuages (initNeb) se dessinent à partir des champs ciel_hXX (et pcum_hXX pour la pluie)
     // cartes « champ » (limite pluie-neige, pression, isotherme 0 °C, masse d'air) : dessinées ici à partir de la grille de 0,2° (iso_*), sans image ;
@@ -275,12 +318,16 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const cour = () => cielOn() ? ['ciel', 'pcum'] : nebOn() ? ['ciel'] : PARS[S.p].champ && GL && GL.champ ? (PARS[S.p].champ.fin ? ['fin_' + S.p] : []) : [S.p];
     function precharge(t) { const a = PRE(t), P = PARS[S.p], EI = IX.echeances.indexOf(a); if (cielOn()) { chargeF('precip'); chargeF('nuages'); } else chargeF(S.p);
       if ((cuOn() || nebOn()) && !FBI) { FBI = imgX(); FBI.src = `${BASE}fond_base.webp${VQ}`; FBI.decode().then(() => { FBok = true; peins(); }).catch(() => { FBI = null; }); }
-      if (cuOn()) { const ch = h => { chargeP(h); if (NEI()) { chargeT(h); chargeT(PREC(h)); } };   // neige : la température des deux bouts de chaque intervalle
-        for (const h of IX.echeances) if (h >= h1() && h >= PREC(a)) ch(h); for (const h of IX.echeances) if (h >= h1() && h < a) ch(h); return; }
-      for (const d of [0, 1, 2, -1, 3, 4, 5, 6, 7, 8, 9, 10]) { const h = IX.echeances[EI + d]; if (h == null) continue; for (const q of cour()) if (!(q !== S.p && h < 1)) { if (d <= 4) image(q, h); else if (!IMG.has(q + '|' + h) && !CHAUD.has(q + h)) { CHAUD.add(q + h); fetch(img(q, h)).catch(() => CHAUD.delete(q + h)); } } chargeL(h); if (fleOn()) chargeV(h); if (chOn() && d < 4 && h >= 1) valR(h); for (const c of champs()) chargeI(c, h); }
-      if (DEJA.has(S.p)) return; DEJA.add(S.p);   // puis tout le reste du run, en douceur, dans le cache du navigateur
-      const p = S.p, hs = IX.echeances.filter(h => h >= Math.floor(TMIN())); let i = 0;
-      const f = () => { if (fini || p !== S.p) { DEJA.delete(p); return; } for (let n = 0; n < 2 && i < hs.length; n++, i++) { for (const q of cour()) if (!(q !== S.p && hs[i] < 1)) fetch(img(q, hs[i])).catch(() => {}); chargeL(hs[i]); for (const c of champs()) chargeI(c, hs[i]); } if (i < hs.length) setTimeout(f, 250); }; setTimeout(f, 600); }
+      if (cuOn()) { cumW(); return; }   // cumul : le fil de calcul charge lui-même tout le run, dans l'ordre des échéances
+      // images décodées 4 échéances devant (décodage hors du fil de la page), puis 9 de plus téléchargées d'avance dans le cache du navigateur (priorité basse)
+      for (const d of [0, 1, 2, -1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) { const h = IX.echeances[EI + d]; if (h == null) continue; for (const q of cour()) if (!(q !== S.p && h < 1)) { if (d <= 4) image(q, h); else if (!IMG.has(q + '|' + h) && !CHAUD.has(q + h)) { CHAUD.add(q + h); fetch(img(q, h), { priority: 'low' }).then(r => r.blob()).catch(() => CHAUD.delete(q + h)); } } chargeL(h); if (fleOn()) chargeV(h); if (chOn() && d < 4 && h >= 1) valR(h); for (const c of champs()) chargeI(c, h); }
+      if (DEJA.has(S.p)) return; DEJA.add(S.p);   // puis tout le reste du run, dans le cache du navigateur : deux fichiers à la fois au plus, en priorité basse, pour ne jamais
+      // prendre le débit des images dont la lecture a besoin tout de suite (avant : 4 à 8 demandes toutes les 250 ms, qui saturaient une connexion 4G au démarrage)
+      const p = S.p, hs = IX.echeances.filter(h => h >= Math.floor(TMIN())); let i = 0, enV = 0;
+      const f = () => { if (fini || p !== S.p) { DEJA.delete(p); return; } while (enV < 2 && i < hs.length) { const h = hs[i++], L2 = [];
+          for (const q of cour()) if (!(q !== S.p && h < 1) && !IMG.has(q + '|' + h) && !CHAUD.has(q + h)) { CHAUD.add(q + h); L2.push(fetch(img(q, h), { priority: 'low' }).then(r => r.blob()).catch(() => CHAUD.delete(q + h))); }
+          chargeL(h); for (const c of champs()) L2.push(chargeI(c, h).catch(() => {})); enV++; Promise.all(L2).then(() => { enV--; f(); }); } };
+      setTimeout(f, 600); }
     // --- WebGL : advection des deux images vers l'instant t (même principe que carte.js : A(q - d·u) mêlé à B(q + d·(1-u)))
     function initGL() {
       const cv = $('toile'), g = cv.getContext('webgl', { premultipliedAlpha: false, antialias: false }); if (!g) return null;
@@ -315,8 +362,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), pal = new Uint8Array(NCB * 2 * 4), sx = B => Float32Array.from({ length: NCB }, (_, i) => i < B.length ? B[i] : 1e9);
       [CUMC, CNC].forEach((C, r) => C.forEach((c, i) => pal.set([...hx(c), 255], (r * NCB + i) * 4)));
       g.uniform1fv(U('CB'), sx(CUMB)); g.uniform1fv(U('NB'), sx(CNB));
-      const palT = brut(g.createTexture(), NCB, 2, g.RGBA, pal), cT = g.createTexture(), hT = g.createTexture();
-      const o = { g, pr, U, tex, vide, brut, palT, cT, hT, omb: ombOk ? tex(OMB) : null, fl: {}, fb: null, ca: null, ha: null }; try { o.ciel = initCiel(o); } catch (e) { console.warn('ciel', e); } try { o.champ = initChamp(o); } catch (e) { console.warn('champ', e); } try { o.neb = initNeb(o); } catch (e) { console.warn('nuages', e); } return o; }
+      const palT = brut(g.createTexture(), NCB, 2, g.RGBA, pal);
+      const o = { g, pr, U, tex, vide, brut, palT, omb: ombOk ? tex(OMB) : null, fl: {}, fb: null }; try { o.ciel = initCiel(o); } catch (e) { console.warn('ciel', e); } try { o.champ = initChamp(o); } catch (e) { console.warn('champ', e); } try { o.neb = initNeb(o); } catch (e) { console.warn('nuages', e); } return o; }
     // ---- carte « ciel » (Pluie et neige) : le rendu de la carte Prévision (carte.js : nuages blancs en volume, voiles d'altitude, pluie et neige
     // par-dessus, relief, jour et nuit avec les lumières des villes), appliqué aux champs bruts d'AROME (ciel_hXX : nuages bas, moyens, hauts et pluie sur
     // sol gelé ; pcum_hXX : pluie, neige et grésil de l'heure), avec en plus le grésil (ambre pointillé) et la pluie sur sol gelé (hachures roses).
@@ -500,7 +547,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       g.useProgram(C.pr); [pa, pb, ca, cb, fp || GL.vide, fn || GL.vide, C.T, C.J].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
       const U = C.U, [lo0, lo1, la0, la1] = IX.fenetre, [hu, de] = soleil(Date.parse(IX.run) + S.t * 36e5);
       g.uniform4f(U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(U('u'), uu); g.uniform2f(U('af'), fp ? 1 : 0, fn ? 1 : 0); g.uniform2f(U('fx'), 1 / IX.image[0], 1 / IX.image[1]);
-      g.uniform1f(U('mode'), pl ? 1 : 0); g.uniform1f(U('acc'), accOn() ? 1 : 0); g.uniform1f(U('jn'), S.jn ? 1 : 0); g.uniform1f(U('px'), VB[2] / IX.W / $('toile').width); g.uniform2f(U('sol'), hu, de); g.uniform4f(U('dom'), lo0, lo1, my(la1), my(la0));
+      g.uniform1f(U('mode'), pl ? 1 : 0); g.uniform1f(U('acc'), accOn() ? 1 : 0); g.uniform1f(U('jn'), S.jn ? 1 : 0); g.uniform1f(U('px'), VB[2] / IX.W / $$('toile').width); g.uniform2f(U('sol'), hu, de); g.uniform4f(U('dom'), lo0, lo1, my(la1), my(la0));
       g.drawArrays(g.TRIANGLES, 0, 3); g.useProgram(GL.pr); return true; }
 
     const fenT = h => { const E = IX.echeances, i = E.indexOf(PRE(S.t)), j = E.indexOf(h); return j >= i - 1 && j <= i + 3; };   // textures gardées : échéance d'avant à 3 échéances après
@@ -509,38 +556,62 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       if (TEX.size > 10) for (const [k2, v] of TEX) { if (TEX.size <= 8) break; const [p2, h2] = k2.split('|'); if (!cour().includes(p2) || !fenT(+h2)) { GL.g.deleteTexture(v); TEX.delete(k2); const o2 = IMG.get(k2); if (o2 && !o2.im) IMG.delete(k2); } }
       return t; }
     // pendant la lecture, une texture (ou une tuile de mouvement) d'avance par image : les 3 échéances suivantes sont prêtes avant d'être atteintes
-    function prepare() { if (!GL || !IX || cuOn()) return; const E = IX.echeances, i = E.indexOf(PRE(S.t));
+    // cumul : ses textures, reçues du fil de calcul, envoyées à la carte graphique de la même façon, une par image, avant d'être affichées
+    function prepare() { if (!GL || !IX) return; const E = IX.echeances, i = E.indexOf(PRE(S.t));
+      if (cuOn()) { for (let d = 0; d <= 3; d++) { const h = E[i + d]; if (h == null) break; const c = CEN.get(h), hs = SUIV(h), s = CEN.get(hs);
+          if (c && !CTX.has('C' + h)) { texCu('C', h, c.C); return; } if (s && s.H && !CTX.has('H' + hs)) { texCu('H', hs, s.H); return; } } return; }
       for (let d = 0; d <= 3; d++) { const h = E[i + d]; if (h == null) break; for (const p of cour()) { const q = p + '|' + h, o = IMG.get(q); if (o && o.ok && o.im && !TEX.has(q)) { texture(p, h); return; } } }
       const fl = cielOn() ? (S.p === 'precip' ? ['precip', 'nuages'] : ['nuages']) : [S.p];
       for (let d = 1; d <= 2; d++) { const h = E[i + d]; if (h == null || h >= TMAX()) break; for (const c of fl) { const k = FLC(c), j = E.indexOf(h); if (FLX[k] && IX.flux && !GL.fl[k + j]) { tuileFlux(c, h); return; } } } }
     function tuileFlux(p, a0) { const c = FLC(p), im = FLX[c]; if (!im || !IX.flux) return null; const a = IX.echeances.indexOf(a0); if (a < 0) return null; const q = c + a; if (GL.fl[q]) return GL.fl[q];
       const nx = IX.flux.nx, ny = IX.flux.ny; if ((a + 1) * ny > im.naturalHeight) return null; const cv = Object.assign(document.createElement('canvas'), { width: 2 * nx, height: ny });
       cv.getContext('2d').drawImage(im, 0, -a * ny); const keys = Object.keys(GL.fl); if (keys.length > 6) { GL.g.deleteTexture(GL.fl[keys[0]]); delete GL.fl[keys[0]]; } return (GL.fl[q] = GL.tex(cv)); }
-    // --- isolignes : marching squares sur la grille interpolée, segments raccordés en lignes (coordonnées de la carte vectorielle)
-    let XI = null, YI = null, GI = null;
+    // --- isolignes : marching squares sur la grille interpolée, segments raccordés en lignes (coordonnées de la carte vectorielle).
+    // Tous les niveaux d'un champ d'un coup : chaque maille n'est visitée que pour les niveaux qui la traversent (avant : toute la grille pour chaque niveau),
+    // avec des tableaux gardés d'une image à l'autre (avant : une Map et des tableaux neufs par niveau, à chaque image) ; mêmes lignes, dans le même ordre, au point près.
+    let XI = null, YI = null, GI = null, IT = null;
     function grilleXY() { const { pas, nlat, nlon } = IX.iso, [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0); XI = new Float32Array(nlon); YI = new Float32Array(nlat); GI = new Float32Array(nlat * nlon);
-      for (let j = 0; j < nlon; j++) XI[j] = j * pas * sc; for (let i = 0; i < nlat; i++) YI[i] = (my(la1) - my(la1 - i * pas)) * sc; }
-    function isolignes(Z, v) { const { nlat: ny, nlon: nx } = IX.iso, P = new Map(), out = [];
-      const pt = (e) => { const r = e >> 1, hz = !(e & 1), i = Math.floor(r / nx), j = r % nx; if (hz) { const a = Z[i * nx + j], b = Z[i * nx + j + 1], f = (v - a) / (b - a); return [XI[j] + f * (XI[j + 1] - XI[j]), YI[i]]; }
-        const a = Z[i * nx + j], b = Z[(i + 1) * nx + j], f = (v - a) / (b - a); return [XI[j], YI[i] + f * (YI[i + 1] - YI[i])]; };
-      const lie = (e1, e2) => { (P.get(e1) || P.set(e1, []).get(e1)).push(e2); (P.get(e2) || P.set(e2, []).get(e2)).push(e1); };
-      for (let i = 0; i < ny - 1; i++) for (let j = 0; j < nx - 1; j++) {
-        const a = Z[i * nx + j], b = Z[i * nx + j + 1], c = Z[(i + 1) * nx + j + 1], d = Z[(i + 1) * nx + j], k = (a > v) | (b > v) << 1 | (c > v) << 2 | (d > v) << 3; if (k === 0 || k === 15) continue;
-        const N = (i * nx + j) * 2, E = (i * nx + j + 1) * 2 + 1, Sd = ((i + 1) * nx + j) * 2, O = (i * nx + j) * 2 + 1;   // bords haut, droit, bas, gauche de la maille
-        switch (k) { case 1: case 14: lie(O, N); break; case 2: case 13: lie(N, E); break; case 3: case 12: lie(O, E); break; case 4: case 11: lie(E, Sd); break;
-          case 6: case 9: lie(N, Sd); break; case 7: case 8: lie(O, Sd); break;
-          case 5: case 10: { const m = (a + b + c + d) / 4 > v; if ((k === 5) === m) { lie(O, Sd); lie(N, E); } else { lie(O, N); lie(E, Sd); } break; } } }
-      const vu = new Set();
-      for (const [e0, l] of P) { if (vu.has(e0) || l.length !== 1) continue; const ch = [e0]; vu.add(e0); let c = l[0], pr = e0; while (c !== undefined && !vu.has(c)) { ch.push(c); vu.add(c); const n = P.get(c).find(x => x !== pr && !vu.has(x)); pr = c; c = n; } out.push([ch.map(pt), 0]); }
-      for (const [e0] of P) { if (vu.has(e0)) continue; const ch = [e0]; vu.add(e0); let pr = e0, c = P.get(e0)[0]; while (c !== undefined && !vu.has(c)) { ch.push(c); vu.add(c); const n = P.get(c).find(x => x !== pr && !vu.has(x)); pr = c; c = n; } ch.push(e0); out.push([ch.map(pt), 1]); }
-      return out; }
+      for (let j = 0; j < nlon; j++) XI[j] = j * pas * sc; for (let i = 0; i < nlat; i++) YI[i] = (my(la1) - my(la1 - i * pas)) * sc;
+      const nc = (nlat - 1) * (nlon - 1), ne = 2 * nlat * nlon;
+      IT = { k0: new Int32Array(nc), k1: new Int32Array(nc), cnt: new Int32Array(1), deb: new Int32Array(1), cel: new Int32Array(1), L1: new Int32Array(ne), L2: new Int32Array(ne), N: new Uint8Array(ne), VU: new Uint8Array(ne), ORD: new Int32Array(ne) }; }
+    function isolignes(Z, V) {   // V : niveaux croissants -> pour chaque niveau v, [[polyligne, fermée]] (ce que donnait la version d'avant pour ce niveau)
+      const { nlat: ny, nlon: nx } = IX.iso, nv = V.length, { k0, k1, L1, L2, N, VU, ORD } = IT, res = [];
+      if (IT.cnt.length < nv + 1) { IT.cnt = new Int32Array(nv + 1); IT.deb = new Int32Array(nv + 1); }
+      const cnt = IT.cnt, deb = IT.deb; cnt.fill(0, 0, nv + 1);
+      const prem = x => { let lo = 0, hi = nv; while (lo < hi) { const m = (lo + hi) >> 1; if (V[m] < x) lo = m + 1; else hi = m; } return lo; };   // 1er niveau >= x
+      // niveaux qui traversent chaque maille : min <= v < max (sinon les quatre coins sont du même côté)
+      let tot = 0;
+      for (let i = 0, c = 0; i < ny - 1; i++) for (let j = 0; j < nx - 1; j++, c++) {
+        const a = Z[i * nx + j], b = Z[i * nx + j + 1], cc = Z[(i + 1) * nx + j + 1], d = Z[(i + 1) * nx + j], mn = Math.min(a, b, cc, d), mx = Math.max(a, b, cc, d);
+        const ka = prem(mn), kb = prem(mx); k0[c] = ka; k1[c] = kb; for (let k = ka; k < kb; k++) cnt[k]++; tot += kb - ka; }
+      if (IT.cel.length < tot) IT.cel = new Int32Array(tot + 1024); const cel = IT.cel;
+      for (let k = 0, s = 0; k < nv; k++) { deb[k] = s; s += cnt[k]; } cnt.fill(0, 0, nv);
+      for (let c = 0, nc = (ny - 1) * (nx - 1); c < nc; c++) for (let k = k0[c]; k < k1[c]; k++) cel[deb[k] + cnt[k]++] = c;   // mailles de chaque niveau, dans l'ordre de la grille
+      for (let k = 0; k < nv; k++) { const v = V[k], out = []; let no = 0;
+        const pt = (e) => { const r = e >> 1, hz = !(e & 1), i = Math.floor(r / nx), j = r % nx; if (hz) { const a = Z[i * nx + j], b = Z[i * nx + j + 1], f = (v - a) / (b - a); return [XI[j] + f * (XI[j + 1] - XI[j]), YI[i]]; }
+          const a = Z[i * nx + j], b = Z[(i + 1) * nx + j], f = (v - a) / (b - a); return [XI[j], YI[i] + f * (YI[i + 1] - YI[i])]; };
+        const lie1 = (e1, e2) => { if (N[e1] === 0) { ORD[no++] = e1; L1[e1] = e2; } else L2[e1] = e2; N[e1]++; };
+        const lie = (e1, e2) => { lie1(e1, e2); lie1(e2, e1); };
+        for (let s = deb[k], f = deb[k] + cnt[k]; s < f; s++) { const c = cel[s], i = (c / (nx - 1)) | 0, j = c - i * (nx - 1);
+          const a = Z[i * nx + j], b = Z[i * nx + j + 1], cc = Z[(i + 1) * nx + j + 1], d = Z[(i + 1) * nx + j], kk = (a > v) | (b > v) << 1 | (cc > v) << 2 | (d > v) << 3; if (kk === 0 || kk === 15) continue;
+          const No = (i * nx + j) * 2, Es = (i * nx + j + 1) * 2 + 1, Sd = ((i + 1) * nx + j) * 2, O = (i * nx + j) * 2 + 1;   // bords haut, droit, bas, gauche de la maille
+          switch (kk) { case 1: case 14: lie(O, No); break; case 2: case 13: lie(No, Es); break; case 3: case 12: lie(O, Es); break; case 4: case 11: lie(Es, Sd); break;
+            case 6: case 9: lie(No, Sd); break; case 7: case 8: lie(O, Sd); break;
+            case 5: case 10: { const m = (a + b + cc + d) / 4 > v; if ((kk === 5) === m) { lie(O, Sd); lie(No, Es); } else { lie(O, No); lie(Es, Sd); } break; } } }
+        const suiv = (c, pr) => { if (N[c] > 0 && L1[c] !== pr && !VU[L1[c]]) return L1[c]; if (N[c] > 1 && L2[c] !== pr && !VU[L2[c]]) return L2[c]; return -1; };
+        const suit = (e0, c0) => { const ch = [e0]; VU[e0] = 1; let pr = e0, c = c0; while (c >= 0 && !VU[c]) { ch.push(c); VU[c] = 1; const n = suiv(c, pr); pr = c; c = n; } return ch; };
+        for (let s = 0; s < no; s++) { const e0 = ORD[s]; if (VU[e0] || N[e0] !== 1) continue; out.push([suit(e0, L1[e0]).map(pt), 0]); }   // lignes ouvertes (qui sortent de la grille)
+        for (let s = 0; s < no; s++) { const e0 = ORD[s]; if (VU[e0]) continue; const ch = suit(e0, L1[e0]); ch.push(e0); out.push([ch.map(pt), 1]); }   // lignes fermées
+        for (let s = 0; s < no; s++) { const e = ORD[s]; N[e] = 0; VU[e] = 0; }
+        res.push(out); }
+      return res; }
     function champT(c, a, b, u) { const A = ISO[c + a], Bb = ISO[c + b] || A; if (!A) return null; const f = IX.iso.champs[c][0], o = IX.iso.champs[c][1];
       for (let i = 0; i < GI.length; i++) GI[i] = (A[i] * (1 - u) + Bb[i] * u) / f + o; return GI; }
     function traitsT(t) {   // toutes les lignes de la carte à l'instant t : [[polyligne, fermée, valeur, spec]]
       const [a, b, u] = AB(t), out = [];
       for (const sp of PARS[S.p].lignes) { const [c, , pas, , seul0] = sp, Z = champT(c, a, b, u); if (!Z) continue; let mn = Infinity, mx = -Infinity; for (const x of Z) { if (x < mn) mn = x; if (x > mx) mx = x; }
         const nv = seul0 ? [0] : (() => { const r = []; for (let v = Math.ceil(mn / pas) * pas; v <= mx; v += pas) if (!(sp[3] && v <= 0)) r.push(v); return r; })();
-        for (const v of nv) for (const [pl, f] of isolignes(Z, v + 1e-4)) out.push([pl, f, v, sp]); }
+        const R = isolignes(Z, nv.map(v => v + 1e-4)); nv.forEach((v, k) => { for (const [pl, f] of R[k]) out.push([pl, f, v, sp]); }); }
       return out; }
     // --- vue, fond vectoriel, villes
     const pth = c => { let s = 'M'; for (let i = 0; i < c.length; i += 2) s += (i ? 'L' : '') + c[i] + ' ' + c[i + 1]; return s; };
@@ -548,7 +619,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const ecran = (x, y) => [(x - VB[0]) / K, (y - VB[1]) / K];   // carte vectorielle -> pixels CSS de la carte
     const dansEcran = (x, y, m, W, H) => x > m && x < W - m && y > m && y < H - m;
     // ---- zoom (molette, pincement, boutons) et déplacement (glisser) : S.z = { s : grossissement (1 = vue d'ensemble), cx, cy : centre, en unités de la carte }
-    let VB0 = null, geste = 0, finG = 0, rafV = 0;
+    let VB0 = null, geste = 0, finG = 0, rafV = 0, MW = 0, MH = 0, FZW = 0;
     function cadre() { const [x0, y0, w0, h0] = VB0, s = S.z.s, w = w0 / s, h = h0 / s;   // borné au domaine AROME (si la vue est plus grande que le domaine, on la centre)
       const cl = (c, d, D) => d >= D ? D / 2 : Math.max(d / 2, Math.min(D - d / 2, c)); S.z.cx = cl(S.z.cx, w, IX.W); S.z.cy = cl(S.z.cy, h, IX.H); VB = [S.z.cx - w / 2, S.z.cy - h / 2, w, h]; K = w / $('map').clientWidth;
       for (const sv of [$('svg'), $('haut')]) sv.setAttribute('viewBox', VB.join(' ')); }
@@ -557,7 +628,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       S.z.s = s; S.z.cx = ax - x * k2 + VB0[2] / s / 2; S.z.cy = ay - y * k2 + VB0[3] / s / 2; bouge(); };
     const bouge = () => { geste = 1; clearTimeout(finG); finG = setTimeout(() => { geste = 0; villes0(); tex = ''; peins(); }, 220); $('zm').disabled = S.z.s <= 1; $('zp').disabled = S.z.s >= 8; redessine(); };
     function rebuild() {
-      const svg = $('svg'), hs = $('haut'), m = $('map'); if (!IX || !m.clientWidth) return;
+      const svg = $('svg'), hs = $('haut'), m = $('map'); if (!IX || !m.clientWidth) return; MW = m.clientWidth; MH = m.clientHeight;   // taille de la carte, gardée pour les images (relue ici à chaque changement de taille)
       VB0 = vue(); if (!S.z) S.z = { s: 1, cx: VB0[0] + VB0[2] / 2, cy: VB0[1] + VB0[3] / 2 }; cadre(); const P = { ...PARS[S.p], ...(cielOn() ? { trait: 1 } : {}) }, fonce = !!P.fonce;
       for (const s of [svg, hs]) { s.setAttribute('preserveAspectRatio', 'xMidYMid slice'); s.textContent = ''; } tex = ''; hPt = null;
       const dpr = Math.min(2, devicePixelRatio || 1); for (const c of [$('toile'), $('traits'), $('filets')]) { c.width = Math.round(m.clientWidth * dpr); c.height = Math.round(m.clientHeight * dpr); }
@@ -597,13 +668,16 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           el('text', { class: 'mo-t', x: VB[0] + tx * K, y: VB[1] + (c[1] + hh * .78) * K, 'text-anchor': c[2], 'font-size': fv * K, 'font-weight': A ? 600 : 500, fill: fonce ? '#E9F0F4' : '#0C1522', stroke: fonce ? 'rgba(4,18,27,.85)' : A ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.75)', 'stroke-width': (A ? 4 : M ? 2.4 : 3) * K }, gV).textContent = nom; } } return gV; }
     // --- une image : fond advecté (WebGL), puis lignes, étiquettes, centres et flèches sur le canevas du dessus
     const proche = (h, ok) => { for (let d = 0; d <= 8; d++) for (const x of [h - d, h + d]) if (ok(x)) return x; return null; };
+    // textures du cumul dans la carte graphique (un octet par point), gardées de l'échéance d'avant à 4 échéances après
+    const texCu = (k, h, d) => { const q = k + h; let t = CTX.get(q); if (t) return t; t = GL.brut(GL.g.createTexture(), NXC, NYC, GL.g.LUMINANCE, d); CTX.set(q, t);
+      if (CTX.size > 12) { const i = IX.echeances.indexOf(PRE(S.t)); for (const [k2, v] of CTX) { if (CTX.size <= 10) break; const j = IX.echeances.indexOf(+k2.slice(1)); if (k2 !== q && (j < i - 1 || j > i + 4)) { GL.g.deleteTexture(v); CTX.delete(k2); } } }
+      return t; };
     function fondCumul(t, a) {
-      const g = GL.g, v = base(a), hb = SUIV(a), nei = NEI(), ka = a + '|' + nei, kb = hb + '|' + nei; if (!v || !FBok) return;
-      if (GL.ca !== ka) { GL.brut(GL.cT, NXC, NYC, g.RGBA, texCumul(v, nei)); GL.ca = ka; }   // cumul jusqu'à a (toute l'eau en mm, ou la neige en cm)
-      if (GL.ha !== kb) { const d = inter(hb); GL.brut(GL.hT, NXC, NYC, g.RGBA, texCumul(d || new Float32Array(4 * NXC * NYC), nei)); GL.ha = d ? kb : null; }   // intervalle (a, hb]
+      const g = GL.g, hb = SUIV(a), nei = NEI(), A = CEN.get(a), Hb = CEN.get(hb); if (!A || !Hb || !FBok) return;
+      const cT = texCu('C', a, A.C), hT = Hb.H ? texCu('H', hb, Hb.H) : texCu('Z', -1, new Uint8Array(NXC * NYC));   // cumul jusqu'à a (toute l'eau en mm, ou la neige en cm) ; intervalle (a, hb]
       if (!GL.fb) GL.fb = GL.tex(FBI);
       g.uniform1f(GL.U('jn'), 0);   // cumul : fond sombre uni (fond_base.webp : terre et mer), sans jour/nuit ni relief (demande de Raph : comme la version du 13/12 après-midi, sans le relief)
-      [GL.vide, GL.vide, GL.vide, GL.omb || GL.vide, GL.cT, GL.hT, GL.fb, GL.palT].forEach((tx, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, tx); });
+      [GL.vide, GL.vide, GL.vide, GL.omb || GL.vide, cT, hT, GL.fb, GL.palT].forEach((tx, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, tx); });
       g.uniform4f(GL.U('vb'), VB[0] / IX.W, VB[1] / IX.H, VB[2] / IX.W, VB[3] / IX.H); g.uniform1f(GL.U('mode'), nei ? 2 : 1); g.uniform1f(GL.U('w'), PART(t, a, hb));
       g.uniform1f(GL.U('avecF'), 0); g.uniform1f(GL.U('aOmb'), 0); g.uniform1f(GL.U('oa'), 1); g.drawArrays(g.TRIANGLES, 0, 3); }   // fond sombre uni : ni relief, ni jour et nuit
     function fond(a, b, u) {
@@ -639,7 +713,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const loinS = (o, s, S) => S.every(w => { const d = Math.abs(w - s); return Math.min(d, o.ferme ? o.ls - d : d) >= 160; });
     const KL = new Map(), KLan = new Map(); let KLcle = '', KLid = 0;
     function pose(h, prev) {   // étiquettes de l'heure pleine h : [{ id, k, X, Y }] en unités de la carte
-      const m = $('map'), W = m.clientWidth, H = m.clientHeight, LS = lignesEcran(h), G = groupe(LS), B = B0.concat(BV), out = [], sur = new Map();
+      const W = MW, H = MH, LS = lignesEcran(h), G = groupe(LS), B = B0.concat(BV), out = [], sur = new Map();
       for (const [, X, Y] of (L[h] || {}).centres || []) { const [x, y] = ecran(X, Y); B.push([x - 16, y - 22, x + 18, y + 20]); }
       const prend = (o, x, y, s, id) => { const bx = boiteL(x, y, txtL(o.v, o.sp)); if (!dansEcran(x, y, 20, W, H) || !libre(B, ...bx)) return false; const S = sur.get(o) || []; if (!loinS(o, s, S)) return false;
         B.push(bx); S.push(s); sur.set(o, S); out.push({ id: id || ++KLid, k: o.k, X: VB[0] + x * K, Y: VB[1] + y * K }); return true; };
@@ -682,7 +756,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           const cl = lum(P, P.ch[1](raw)) > .5; c.globalAlpha = al; c.lineWidth = 2.6; c.strokeStyle = cl ? 'rgba(255,255,255,.55)' : 'rgba(4,18,27,.55)'; c.fillStyle = cl ? '#0C1522' : '#fff'; c.strokeText(txt, x, y); c.fillText(txt, x, y); } }
       c.globalAlpha = 1; }
     function traits(t, a, b, u) {
-      const cv = $('traits'), c = cv.getContext('2d'), dpr = cv.width / Math.max(1, $('map').clientWidth), W = cv.width / dpr, H = cv.height / dpr, P = PARS[S.p], fs = fsL(), ciel = cielOn();
+      const cv = $$('traits'), c = cv.getContext('2d'), dpr = cv.width / Math.max(1, MW), W = cv.width / dpr, H = cv.height / dpr, P = PARS[S.p], fs = fsL(), ciel = cielOn();
       c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.lineJoin = c.lineCap = 'round';
       // centres A/D : appariés d'une heure à l'autre (même type, à moins de 150 px de carte), position et valeur interpolées ; les autres apparaissent ou s'effacent
       const CA = (L[a] || {}).centres || [], CB = (u > .002 && L[b] || {}).centres || [], cent = [];
@@ -710,26 +784,29 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     function peins() {
       if (!IX || !VB || fini) return; if (ATT) { const o = ATT; ATT = null; applique(o); } const t0 = performance.now(), t = S.t, [a, b, u] = AB(t);
       fond(a, b, u); traits(t, a, b, u); jnTraits(); stats.images++; stats.ms += performance.now() - t0;
-      const ms = Date.parse(IX.run) + Math.round(t * 4) * 9e5, q = Math.round(t * 4) / 4, rc = runC(IX.run), cle = S.p + q + rc;
-      if (cle !== tex) { tex = cle; const hm = paris(ms, { hour: '2-digit', minute: '2-digit' }).split(/\D+/), hh = `${hm[0]} h${hm[1] !== '00' ? ' ' + hm[1] : ''}`, e = Math.floor(q);
-        $('cv').textContent = `${paris(ms, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hh}`; const ph = S.p === 'precip' ? PASH(PRE(q + PASM() / 2)) : 1; $('cr').innerHTML = [MNOM, rc, `+${e} h`, ...(ph > 1 ? [`pluie sur ${ph} h`] : [])].map(x => `<span class="mo-ck">${x}</span>`).join(' · ') + '<span class="mo-hp"> · heure de Paris</span>';
-        $('cr').parentNode.title = `Heure de Paris. ${MNOM} : ${runL(IX.run)}, échéance +${e} h.`;   // « heure de Paris » : dans la vignette quand il y a la place (ordinateur, carte seule), sinon au survol
-        const w = $('wait'), J = L[a]; if (J && (J.manque || []).includes(S.p)) { w.hidden = false; w.textContent = `Pas de donnée à +${a} h pour cette carte : elle commence à +1 h.`; } else w.hidden = true;  rienOrage(); }
-      frise(); const r = $('rng'); if (document.activeElement !== r || S.play) r.value = t; r.style.setProperty('--p', ((t - TMIN()) / Math.max(.25, TMAX() - TMIN()) * 100) + '%'); if (filOn()) FIL.majChamp();
-      if (S.pt && hPt !== Math.round(t * 4)) point();
+      // heure et vignette : refaites au quart d'heure, et chaque élément seulement si son texte change (la vignette du run : à l'heure pleine)
+      const q = Math.round(t * 4) / 4, cle = S.p + q + runC(IX.run);
+      if (cle !== tex) { tex = cle; const ms = Date.parse(IX.run) + q * 36e5, rc = runC(IX.run), hm = paris(ms, { hour: '2-digit', minute: '2-digit' }).split(/\D+/), hh = `${hm[0]} h${hm[1] !== '00' ? ' ' + hm[1] : ''}`, e = Math.floor(q);
+        majT($$('cv'), `${paris(ms, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hh}`); const ph = S.p === 'precip' ? PASH(PRE(q + PASM() / 2)) : 1, cr = $$('cr'), hc = [MNOM, rc, `+${e} h`, ...(ph > 1 ? [`pluie sur ${ph} h`] : [])].map(x => `<span class="mo-ck">${x}</span>`).join(' · ') + '<span class="mo-hp"> · heure de Paris</span>';
+        if (hc !== cr.__h) { cr.__h = hc; cr.innerHTML = hc; cr.parentNode.title = `Heure de Paris. ${MNOM} : ${runL(IX.run)}, échéance +${e} h.`; }   // « heure de Paris » : dans la vignette quand il y a la place (ordinateur, carte seule), sinon au survol
+        const w = $$('wait'), J = L[a]; if (J && (J.manque || []).includes(S.p)) { w.hidden = false; majT(w, `Pas de donnée à +${a} h pour cette carte : elle commence à +1 h.`); } else if (!w.hidden) w.hidden = true;
+        const ko = S.p + PRE(t + PASM() / 2); if (ko !== rienK) { rienK = ko; rienOrage(); } }
+      frise(); const r = $$('rng'); if ((document.activeElement !== r || S.play) && +r.value !== q) r.value = t; r.style.setProperty('--p', ((t - TMIN()) / Math.max(.25, TMAX() - TMIN()) * 100) + '%'); if (filOn()) FIL.majChamp();
+      if (S.pt && hPt !== clePt(t)) point();
       if (accOn() && PRE(t + PASM() / 2) !== vglH) { const h = vglH = PRE(t + PASM() / 2), p0 = S.p; if (h >= 1) valeurs(h).then(V => { const n = IX.valeurs.nlat * IX.valeurs.nlon, e = $('vgl'); if (fini || p0 !== S.p || h !== vglH || !e) return; let o = false; for (let i = 3 * n; i < 4 * n && !o; i++) o = V[i] >= 1; e.hidden = !o; }).catch(() => {}); }
       if (root.__lien) root.__lien(); }   // « Pluie verglaçante possible » ; __lien : la carte comparée suit : comme sur l'accueil, seulement s'il y en a à cette heure
-    let vglH = null;
+    let vglH = null, rienK = '';
     // ---- comparaison : état à copier (carte, instant réel, cadrage) et application sur l'autre carte, seulement si quelque chose change (pas d'aller-retour sans fin)
     let ATT = CMP ? { p: CMP.p, tv: CMP.tv, z: CMP.z } : null, manq = null, hors = false;
     root.__mid = MID; root.__ix = () => IX; root.__ze = () => ZE; if (!CMP) root.__pan0 = () => panneau();
     root.__etat = () => IX && VB ? { p: S.p, tv: Date.parse(IX.run) + S.t * 36e5, z: { ...S.z }, joue: !!S.play } : null;
     root.__applique = o => applique(o);
+    root.__lim = () => { if (!IX || !VB || fini) return null; const Lm = limite(S.t); return Lm >= TMAX() - 1e-6 ? Infinity : Date.parse(IX.run) + Lm * 36e5; };   // bout du chargé (heure réelle) : la carte comparée retient la lecture de la principale
     function applique(o) { if (!IX || !VB || fini) { ATT = { ...ATT, ...o }; return; } let ch = false; if (o.joue != null && !!o.joue !== !!S.pj) { S.pj = !!o.joue; ch = true; }
       if (o.p) { if (o.p === S.p) manq = null; else if (PARS[o.p] && !PARS[o.p].absent) { S.p = o.p; S.pv = null; manq = null; panneau(); precharge(S.t); rebuild(); ch = true; } else manq = o.p; }
-      if (o.tv != null) { const t = (o.tv - Date.parse(IX.run)) / 36e5, E0 = IX.echeances[0]; hors = t < E0 - 1e-6 || t > TMAX() + 1e-6; const tt = Math.max(E0, Math.min(TMAX(), t)); if (Math.abs(tt - S.t) > 1e-4) { S.t = tt; precharge(tt); ch = true; } }
+      if (o.tv != null) { const t = (o.tv - Date.parse(IX.run)) / 36e5, E0 = IX.echeances[0]; hors = t < E0 - 1e-6 || t > TMAX() + 1e-6; const tt = Math.max(E0, Math.min(TMAX(), t)); if (Math.abs(tt - S.t) > 1e-4) { S.t = tt; if (PRE(tt) !== preA || ++preN > 20) { preA = PRE(tt); preN = 0; precharge(tt); } ch = true; } }   // carte comparée : préchargement à chaque nouvelle échéance (avant : à chaque image)
       const z = o.z; if (z && S.z && (Math.abs(z.s - S.z.s) > 1e-6 || Math.abs(z.cx - S.z.cx) > .01 || Math.abs(z.cy - S.z.cy) > .01)) { S.z = { ...z }; bouge(); }
-      if (CMP) avis(); if (ch) peins(); }
+      if (CMP) avis(); if (ch) { peins(); if (S.pj && preN > 0) prepare(); } }   // et ses textures envoyées d'avance, une par image, comme pour la carte principale
     function avis() { const m = $('map'); let e = $('cmpa'); if (!e) { e = document.createElement('div'); e.className = 'pn mo-rien mo-cmpa'; e.dataset.r = 'cmpa'; e.setAttribute('role', 'status'); m.appendChild(e); }
       const run = `run de ${pad(new Date(IX.run).getUTCHours())} h UTC`;
       e.innerHTML = manq ? `<strong>${(PARS0[manq] || {}).t || 'Cette carte'} : pas pour ${MNOM}${CMP.prec ? ' (run précédent)' : ''}</strong><span>${CMP.prec ? 'Run précédent : pression, pluie, température, 500 et 850 hPa' : `${PARS[S.p].t} affichée`}</span>`
@@ -751,10 +828,12 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const valeurs = h => { const vn = PARS[S.p].val || S.p, q = vn + h; return VAL[q] || (VAL[q] = fetch(`${BASE}val_${vn}_h${pad(h)}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => new Int16Array(b)).catch(e => { delete VAL[q]; throw e; })); };
     const valT = async tt => { const [a, b, u] = AB(tt), A = a >= 1 ? await valeurs(a) : null, B = u > .001 ? await valeurs(b) : A;   // valeurs interpolées à l'instant tt (0 avant +1 h pour le cumul)
       const n = (A || B).length, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = (A ? A[i] : 0) * (1 - u) + (B ? B[i] : 0) * u; return o; };
+    // la bulle ne change qu'au quart d'heure (cumul : il grossit en continu) ou à l'échéance (les autres cartes : valeurs de l'échéance la plus proche)
+    const clePt = t => S.p + (cuOn() ? Math.round(t * 4) / 4 : PRE(t + PASM() / 2));
     async function point() {
-      const pt = S.pt, h = Math.round(S.t * 4), p0 = S.p, t = S.t; hPt = h; let V;
+      const pt = S.pt, h = clePt(S.t), p0 = S.p, t = S.t; hPt = h; let V;
       try { if (cuOn()) { const [x, y] = await Promise.all([valT(t), valT(S.t0)]); V = x.map((v, i) => Math.max(0, v - y[i])); } else V = await valeurs(PRE(t + PASM() / 2)); } catch { return; }
-      if (fini || pt !== S.pt || h !== Math.round(S.t * 4) || p0 !== S.p) return;
+      if (fini || pt !== S.pt || h !== clePt(S.t) || p0 !== S.p) return;
       const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), { pas, nlat, nlon } = IX.valeurs, b = $('pt');
       const lon = lo0 + pt.x / sc, lat = Math.atan(Math.sinh((my(la1) - pt.y / sc) * Math.PI / 180)) * 180 / Math.PI, fj = (la1 - lat) / pas, fi = (lon - lo0) / pas;
       if (fj < 0 || fi < 0 || fj > nlat - 1 || fi > nlon - 1) { b.hidden = true; return; }
@@ -769,7 +848,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const vise = e => { const svg = $('haut'), p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); S.pt = { x: q.x, y: q.y }; point(); };
     const quitte = e => { if (e.pointerType !== 'mouse') return; S.pt = null; $('pt').hidden = true; const c = $('haut').querySelector('.mo-vise'); if (c) c.remove(); };
     // frise graduée sous la barre de lecture (jours, heures, « maintenant ») : la même que sur la carte de l'accueil (E.friseM), refaite seulement quand les bornes, la largeur ou la minute changent
-    let friK = ''; const frise = () => { const f = $('frz'); if (!f || !IX || !E.friseM) return; const w = f.clientWidth, a = TMIN(), z = TMAX(), k = [a, z, w, Math.floor(Date.now() / 6e4)].join('|'); if (k === friK) return; friK = k;
+    let friK = ''; const frise = () => { const f = $$('frz'); if (!f || !IX || !E.friseM) return; const w = FZW, a = TMIN(), z = TMAX(), k = [a, z, w, Math.floor(Date.now() / 6e4)].join('|'); if (k === friK) return; friK = k;
       const r0 = Date.parse(IX.run); f.innerHTML = E.friseM(a, z, x => r0 + x * 36e5, w, false).map(m => `<span class="frz-${m.k}" style="left:${m.p.toFixed(3)}%">${m.s || ''}</span>`).join(''); };
     function panneau() {
       const EON = !!root.__ensOn, EOK = !!root.__ensOk; root.classList.toggle('mo-ens-on', EON); if (!S.fam) S.fam = FAMDE(S.p);
@@ -792,14 +871,23 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const run = IX.run, MX = MODX[MID]; $('src').innerHTML = `${S.pv ? `<span class="mo-pv">${PARS0[S.pv] ? PARS0[S.pv].t : 'Cette carte'} n’est pas calculée pour ${MNOM} : ${PARS[S.p].t} affichée.</span><br>` : ''}Run ${MNOM} de ${pad(new Date(run).getUTCHours())} h UTC (${paris(run, { hour: '2-digit' }).replace(/\D/g, '')} h à Paris) du ${paris(run, { day: 'numeric', month: 'long' })}, résolution ${IX.res || IX.resolution || MX.resolution}${PASM() > 1 ? `, une carte toutes les ${[...new Set(IX.echeances.slice(1).map((h, i) => h - IX.echeances[i]))].join(' puis ')} h` : ''}.<br>${IX.licence || MX.licence} · relief Terrain Tiles · fond Natural Earth${cielOn() ? ' · vue du ciel Sentinel-2 cloudless 2016 par EOX (CC BY 4.0) · lumières NASA Black Marble' : ''}.`;
       const a = TMIN(), z = TMAX(), r = $('rng'); r.min = a; r.max = z; r.step = .25; frise(); if (root.__pan) root.__pan(); }
     const va = t => { S.t = Math.max(TMIN(), Math.min(TMAX(), t)); precharge(S.t); peins(); };
-    function boucle(n) {   // lecture : avance au rythme VIT ; si l'image suivante n'est pas prête, on attend au lieu de sauter ; à la fin, petite pause puis retour à maintenant
+    // limite du chargé : la dernière échéance jusqu'où tout est prêt d'affilée depuis l'instant affiché (on regarde au plus 8 échéances devant)
+    const limite = t => { const E = IX.echeances; let i = E.indexOf(PRE(t)); if (i < 0 || !pret(E[i])) return t; for (let k = 0; k < 8 && i < E.length - 1 && pret(E[i + 1]); k++) i++; return E[i]; };
+    const FREIN = .6, REPRISE = 1.5; let att2 = 0;   // freinage : commence à 0,6 s (à l'allure normale) du bout du chargé ; reprise : de l'arrêt à l'allure normale en 0,7 s
+    function boucle(n) {   // lecture : avance au rythme VIT ; jamais au-delà de ce qui est chargé (on ralentit en douceur avant, on repart en douceur après) ; à la fin, petite pause puis retour à maintenant
       if (!S.play || fini) return; raf = requestAnimationFrame(boucle); const dt = Math.min(80, n - (tPrec || n)) / 1000; tPrec = n; stats.s += dt;
-      if (S.t >= TMAX() - 1e-6) { finT += dt; if (finT > 1.1) { finT = 0; va(TMIN()); } return; }
+      if (S.t >= TMAX() - 1e-6) { if (!finT) precharge(TMIN()); finT += dt; if (finT > 1.1) { finT = 0; va(TMIN()); } return; }   // pendant la pause de fin : le début du run se recharge déjà
       if (PRE(S.t) !== preA || ++preN > 20) { preA = PRE(S.t); preN = 0; precharge(S.t); }   // à chaque nouvelle échéance (et de temps en temps), pas à chaque image
-      const [, b0] = AB(S.t), cible = pret(SUIV(b0)) ? 1 : .3; vf += (cible - vf) * Math.min(1, dt * 3);   // ralentit si l'échéance d'après n'est pas encore là
-      const nt = Math.min(TMAX(), S.t + dt * VIT * S.v * vf); if (pret(AB(nt)[0]) && pret(AB(nt)[1])) { S.t = nt; peins(); } else vf = 0;   // attente : repart en douceur
-      if (preN > 1) prepare(); }   // pas le jour où l'échéance change : le travail est étalé sur les images suivantes
-    const lecture = on => { S.play = on; cancelAnimationFrame(raf); tPrec = 0; finT = 0; vf = .4; $('pi').setAttribute('d', on ? 'M5 3h3v12H5zM10 3h3v12h-3z' : 'M5 3l10 6-10 6z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Lecture');
+      // vitesse : l'allure normale tant que le chargé est loin ; près du bout, en racine de la distance (décélération régulière, sans arrêt net) ;
+      // quand la suite arrive, reprise progressive ; jamais plus vite que l'allure normale (pas d'accélération pour rattraper)
+      // comparaison : la 2e carte aussi doit avoir ses images (si elle bloque plus de 3 s, une donnée lui manque : on ne l'attend plus pendant cette lecture)
+      let Lm = limite(S.t), bout = Lm >= TMAX() - 1e-6, par2 = false; const l2 = att2 < 3 && root.__lim2 && root.__lim2();
+      if (l2 != null && l2 !== false && l2 !== Infinity) { const t2 = Math.max(S.t, (l2 - Date.parse(IX.run)) / 36e5); if (bout || t2 < Lm) { Lm = t2; bout = false; par2 = true; } }
+      const v0 = VIT * S.v, d = bout ? Infinity : Math.max(0, Lm - S.t - 1e-3), cible = Math.min(1, Math.sqrt(d / (v0 * FREIN))); att2 = par2 && d < 1e-3 ? att2 + dt : att2 < 3 ? 0 : att2;
+      vf = cible < vf ? cible : Math.min(cible, vf + dt * REPRISE);
+      const nt = Math.min(TMAX(), S.t + d, S.t + dt * v0 * vf); if (nt > S.t && pret(AB(nt)[0]) && pret(AB(nt)[1])) { S.t = nt; peins(); }
+      if (preN > 0) prepare(); }   // pas à l'image où l'échéance change : le travail est étalé sur les images suivantes
+    const lecture = on => { S.play = on; cancelAnimationFrame(raf); tPrec = 0; finT = 0; vf = .4; att2 = 0; $('pi').setAttribute('d', on ? 'M5 3h3v12H5zM10 3h3v12h-3z' : 'M5 3l10 6-10 6z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Lecture');
       if (on) { if (S.t >= TMAX()) va(TMIN()); raf = requestAnimationFrame(boucle); } else { S.t = Math.round(S.t * 4) / 4; peins(); } };
     // ---- filets de vent animés, comme la carte Prévision (carte.js) : mêmes particules (une pour 560 px²), même pas, même traînée ;
     // vent à 10 m de la grille 0,2° (iso_u10, iso_v10), interpolé entre deux heures ; arrêtés pendant un geste
@@ -813,7 +901,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         const [cu, cv, fv] = PARS[S.p].fil || ['u10', 'v10', .36], kc = cu + k;   // courant-jet : vent à 300 hPa, filets ralentis (fv)
         for (const c of [cu, cv]) for (const h of [a, b]) chargeI(c, h); const Ua = ISO[cu + a], Va = ISO[cv + a], Ub = ISO[cu + b] || Ua, Vb = ISO[cv + b] || Va; if (!Ua || !Va) return; if (this.cle === kc && this.U) return;
         const n = Ua.length; if (!this.U || this.U.length !== n) { this.U = new Float32Array(n); this.V = new Float32Array(n); } for (let i = 0; i < n; i++) { this.U[i] = (Ua[i] * (1 - u) + Ub[i] * u) * fv; this.V[i] = (Va[i] * (1 - u) + Vb[i] * u) * fv; } this.cle = kc; },   // km/h (10 m)
-      boucle() { this.id = requestAnimationFrame(() => this.boucle()); const c = $('filets'), m = $('map'), W = m.clientWidth, H = m.clientHeight, r = c.width / Math.max(1, W), g = c.getContext('2d');
+      boucle() { this.id = requestAnimationFrame(() => this.boucle()); const c = $$('filets'), W = MW, H = MH, r = c.width / Math.max(1, W), g = c.getContext('2d');
         if (!filOn() || geste || calme || !this.U || !VB) { if (this.sale) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); this.sale = false; } if (filOn() && !this.U) this.majChamp(); return; }
         this.sale = true; stats.fil = (stats.fil || 0) + 1; g.setTransform(r, 0, 0, r, 0, 0); const n = Math.round(W * H / (PARS[S.p].filN ? PARS[S.p].filN * (ZE ? .6 : 1.5) : PARS[S.p].filD ? 650 : 560)); if (this.pts.length !== n) this.pts = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, n: Math.random() * 70 }));   // courant-jet : moins de filets en vue France (le jet y couvre toute la carte)
         g.globalCompositeOperation = 'destination-in'; g.fillStyle = `rgba(0,0,0,${PARS[S.p].filN ? (ZE ? .97 : .97) : .93})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; const deux = !!PARS[S.p].filD; g.lineWidth = PARS[S.p].filN ? (ZE ? 1.15 : 1.25) : deux ? 1 : 1.2; g.strokeStyle = PARS[S.p].filN ? (ZE ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.78)') : PARS[S.p].fonce ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.78)'; g.beginPath(); const P1 = deux ? new Path2D() : g, P2 = deux ? new Path2D() : g;   // Rafales : filets en deux tons (gris-bleu foncé sur le fond clair du vent faible, blancs sur les couleurs vives)   // filets blancs et fins sur la palette vive du vent ; beginPath : sans lui, les traits de toutes les images précédentes étaient redessinés (amas sombres)
@@ -836,7 +924,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const pup = e => { if (!PT.delete(e.pointerId)) return; if (g0 && !g0.bouge && !PT.size) vise(e); if (PT.size) { const L2 = [...PT.values()]; g0 = { z: { ...S.z }, vb: VB.slice(), pts: L2.map(p => p.slice()), d: 0, bouge: true, x: L2[0][0], y: L2[0][1] }; } else g0 = null; };
     const roue = e => { if (e.target.closest('.lec,.pn,button')) return; e.preventDefault(); const r0 = $('map').getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1; zoome(Math.exp(-Math.max(-.6, Math.min(.6, e.deltaY * k / (e.ctrlKey ? 100 : 250)))), e.clientX - r0.left, e.clientY - r0.top); };
     const clavier = e => { if (e.target.closest && e.target.closest('input:not([type=range]),textarea')) return; if (e.key === 'ArrowRight') { lecture(false); va(IX.echeances.find(h => h > S.t + 1e-6) ?? TMAX()); } if (e.key === 'ArrowLeft') { lecture(false); va([...IX.echeances].reverse().find(h => h < S.t - 1e-6) ?? IX.echeances[0]); } };
-    const ro = new ResizeObserver(() => { if (IX) { rebuild(); frise(); } });
+    const ro = new ResizeObserver(() => { if (IX) { rebuild(); frise(); } }), roF = new ResizeObserver(() => { FZW = $('frz').clientWidth; frise(); });   // largeur de la frise : lue quand elle change, pas à chaque image
     const lis = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
     lis(BASE + 'index.json').then(ix => S.zone === 'europe' && (ix.europe || []).includes(S.pv || S.p)   // vue Europe : son index et son fond ; à défaut, la France
       ? Promise.all([lis(BASE + 'europe/index.json'), lis('img/modeles-fond-europe.json')]).then(([e, fd]) => { ZE = true; BASE += 'europe/'; e.fr = ix; return [e, fd]; }).catch(() => [ix, null]) : [ix, null])
@@ -861,8 +949,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       try { GL = initGL(); } catch (e) { console.warn('WebGL', e); GL = null; } if (!GL) $('toile').getContext('2d');   // sans WebGL : fondu enchaîné simple
       if (!GL && PARS.cumneige && !PARS.cumneige.absent) { PARS.cumneige = { ...PARS.cumneige, absent: 1 }; if (S.p === 'cumneige') S.p = 'cumul'; }   // sans WebGL : pas de cumul de neige (il n'a pas d'images toutes faites)
       grilleXY(); panneau(); precharge(S.t); rebuild(); root.__stopLecture = () => { if (S.play) lecture(false); }; root.__va = t => { lecture(false); S.t = t; precharge(t); peins(); };
-      root.__cumul = (lon, lat) => { const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), [a, hb2] = AB(S.t), v = base(a), H = inter(hb2); if (!v || !cuOn()) return null;   // essais : cumul au point (mm ; cm sur Cumul de neige), avant lissage
-        const j = Math.round((lon - lo0) * sc / IX.W * NXC - .5), i = Math.round((my(la1) - my(lat)) * sc / IX.H * NYC - .5), q = i * NXC + j, w = PART(S.t, a, hb2); return (NEI() ? [3] : [0, 1, 2]).reduce((x, k) => x + v[4 * q + k] + w * (H ? H[4 * q + k] : 0), 0); };   // pour les essais automatiques
+      root.__cumul = (lon, lat) => { const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), [a, hb2] = AB(S.t); if (!cuOn() || !CW || !NXC || CWm !== NEI()) return Promise.resolve(null);   // essais : cumul au point (mm ; cm sur Cumul de neige), avant lissage
+        const j = Math.round((lon - lo0) * sc / IX.W * NXC - .5), i = Math.round((my(la1) - my(lat)) * sc / IX.H * NYC - .5), q = i * NXC + j, w = PART(S.t, a, hb2), id = ++CWid;
+        return new Promise(ok => { CWQ.set(id, ok); CW.postMessage({ pt: { id, q, a, hb: hb2, w } }); }); };   // pour les essais automatiques (réponse du fil de calcul : une promesse)
       $('rng').oninput = e => { if (S.play) lecture(false); va(+e.target.value); };
       $('pars').onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; if (root.__ensFerme) root.__ensFerme(); S.p = b.dataset.p; S.fam = FAMDE(S.p); S.pv = null; garde('carte', S.p); panneau(); precharge(S.t); rebuild(); };
       if (!CMP) for (const [id] of MODS) if (DISPO[id] === undefined) fetch((window.DATA_BASE || '') + `d/modeles/${id}/index.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)
@@ -893,9 +982,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       $('lgb').onclick = () => { S.leg = !S.leg; garde('legende', S.leg); panneau(); rebuild(); };
       root.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => { S.v = +b.dataset.v; garde('vitesse', S.v); panneau(); }; });
       FIL.boucle();
-      if (!CMP) addEventListener('keydown', clavier); ro.observe($('map'));
+      if (!CMP) addEventListener('keydown', clavier); ro.observe($('map')); if ($('frz')) roF.observe($('frz'));
     }).catch(e => { console.warn('modèles', e); const w = $('wait'); w.hidden = false; w.textContent = CMP && CMP.prec ? `Pas encore de run précédent gardé pour ${MNOM}.` : 'Les cartes des modèles ne sont pas disponibles pour le moment.'; });
-    return () => { fini = true; cancelAnimationFrame(raf); cancelAnimationFrame(FIL.id); clearTimeout(finG); S.play = 0; S.pt = null; ro.disconnect(); removeEventListener('keydown', clavier);
+    return () => { fini = true; cancelAnimationFrame(raf); cancelAnimationFrame(FIL.id); clearTimeout(finG); S.play = 0; S.pt = null; ro.disconnect(); roF.disconnect(); removeEventListener('keydown', clavier); if (CW) { CW.terminate(); CW = null; }
       const mp = $('map'); if (mp) { mp.removeEventListener('pointerdown', pdown); mp.removeEventListener('pointermove', pmove); mp.removeEventListener('pointerup', pup); mp.removeEventListener('pointercancel', pup); mp.removeEventListener('pointerleave', quitte); mp.removeEventListener('wheel', roue); } };
   }
 
@@ -921,7 +1010,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const n1 = (MODS.find(m => m[0] === root.__mid) || [, ''])[1], n2 = (MODS.find(m => m[0] === C.cur) || [, ''])[1];
       cleg.innerHTML = `<span><b>À gauche</b> ${runTxt(a, n1)}</span><span><b>À droite</b> ${b ? runTxt(b, n2) : `${n2}${C.prec ? ' · run précédent' : ''}`}</span>${b && !C.prec ? ecart(a, b, root.__mid, C.cur, n1, n2) : ''}`; }
     function place() { duo.classList.toggle('rid', !!C.m && rideau()); rid.hidden = !C.m || !rideau(); duo.style.setProperty('--x', C.x + '%'); duo.style.setProperty('--w', duo.clientWidth + 'px'); }   // rideau : la 2e carte garde la largeur entière, seul son bord gauche bouge rid.setAttribute('aria-valuenow', Math.round(C.x));
-    function arrete() { if (C.stop) C.stop(); C.stop = null; C.cur = null; h2.textContent = ''; h2.hidden = true; for (const k of ['__lien', '__ix', '__etat', '__applique', '__mid']) delete h2[k]; delete root.__lien; duo.classList.remove('cmp', 'rid'); rid.hidden = cleg.hidden = true; legK = ''; }
+    function arrete() { if (C.stop) C.stop(); C.stop = null; C.cur = null; h2.textContent = ''; h2.hidden = true; for (const k of ['__lien', '__ix', '__etat', '__applique', '__mid', '__lim']) delete h2[k]; delete root.__lien; delete root.__lim2; duo.classList.remove('cmp', 'rid'); rid.hidden = cleg.hidden = true; legK = ''; }
     function lance() { arrete(); if (C.m === 'prec' && zeOn()) C.m = 0; ui(); if (!C.m) return; const e = root.__etat && root.__etat(); if (!e) return;   // run précédent : vue France seulement
       if (root.__ensOn && root.__ensFerme) { root.__ensFerme(); if (root.__pan0) root.__pan0(); } C.ze = zeOn();   // une seule chose sur la carte : la comparaison ferme les probabilités
       if (C.m === 'mod' && (!C.mod || C.mod === root.__mid || !DISPO[C.mod])) { const a = autres(); if (!a.length) { C.m = 0; return ui(); } C.mod = (a.find(m => m[0] === 'icon') || a[0])[0]; ui(); }
@@ -929,6 +1018,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       const pan = panG.cloneNode(true); pan.classList.add('mo-pan2'); h2.append(pan, mapG.cloneNode(true));
       const P2 = window.EMB_PAGES.modeles({ ...E, cmp: { mod: C.cur, prec: C.prec, p: e.p, tv: e.tv, z: e.z, vil: S.vil, chf: S.chf, fil: S.fil, filD: S.filD, fle: S.fle, zone: C.ze ? 'europe' : 'france' } });
       C.stop = P2.monte(h2);
+      root.__lim2 = () => h2.__lim ? h2.__lim() : null;
       root.__lien = () => { if (verrou) return; if (C.m && ((C.prec ? root.__mid !== C.cur : root.__mid === C.cur) || zeOn() !== C.ze)) return lance(); verrou = 1; try { const o = root.__etat(); if (o && h2.__applique) h2.__applique(o); } finally { verrou = 0; } legende(); };
       h2.__lien = () => { legende(); if (verrou || rideau()) return; verrou = 1; try { const o = h2.__etat(); if (o) root.__applique({ z: o.z }); } finally { verrou = 0; } };   // côte à côte : zoom et déplacement sur la 2e carte aussi
       legende(); }

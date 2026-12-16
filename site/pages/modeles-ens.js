@@ -10,7 +10,7 @@ window.EMB_ENS = ({ root, ville, actif: signale }) => {
     rafales: { t: 'Rafales', u: 'km/h', q: s => `des rafales de plus de ${s} km/h en 24 h`, i: 'linear-gradient(135deg,#F2C84B,#F09C3C 55%,#EC583C)', moy: 'rafale moyenne', f: x => Math.round(x) + ' km/h' } };
   const PAN = { t: 'Panache', i: 'linear-gradient(180deg,#0C1522,#1D3346)' };
   const fr1 = n => (Math.round(n * 10) / 10).toFixed(1).replace('.', ',').replace(/^-/, '−'), sg = n => (n < 0 ? '−' : '') + Math.abs(n);
-  const paris = (ms, o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(ms));
+  const FMT = new Map(), paris = (ms, o) => { const k = JSON.stringify(o); let f = FMT.get(k); if (!f) FMT.set(k, f = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o })); return f.format(new Date(ms)); };   // formats gardés (en créer un coûte cher)
   // run de l'ensemble, comme la vignette des autres modèles (pages/modeles.js) : « GEFS · run 06 h », « run mer. 06 h » quand il n'est pas du jour ; en entier au survol
   const JS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], p2 = h => String(h).padStart(2, '0');
   const auj = () => { const o = {}; for (const x of new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(Date.now())) o[x.type] = x.value; return `${o.year}-${o.month}-${o.day}`; };
@@ -94,15 +94,15 @@ window.EMB_ENS = ({ root, ville, actif: signale }) => {
   }
   function maj() {
     if (!S.on || S.k === 'panache') return; const K = KINDS[S.k], h = T(), s = S.s[S.k], pre = IX.ens.prefixes[S.k], [jour, per] = quand(h);
-    $('ens-im').setAttribute('href', `${BASE}${pre}${s}_h${String(h).padStart(2, '0')}.webp${VQ}`);
+    const u = urlE(S.e); if ($('ens-im').getAttribute('href') !== u) $('ens-im').setAttribute('href', u);
     $('ens-t').textContent = `Chance de ${K.q(s)}`; $('ens-d').innerHTML = `${jour[0].toUpperCase() + jour.slice(1)} · ${per} · <span class="mo-ck">GEFS · ${runC(run())}</span>`; $('ens-d').parentNode.title = `Heure de Paris. GEFS : ${runL(run())}.`;
     const rg = $('ens-rng'); rg.value = S.e; rg.style.setProperty('--p', (S.e / (IX.echeances.length - 1) * 100).toFixed(1) + '%');
     const P = IX.ens.paliers, C = IX.ens.couleurs, n = P.length;
-    $('ens-lg').innerHTML = `<span class="mo-dp">Chance (part des ${IX.ens.membres} versions)</span><div class="mo-gb"><div><span class="mo-gr" style="background:linear-gradient(90deg,${C.map((c, i) => `${c} ${(i / n * 100).toFixed(1)}% ${((i + 1) / n * 100).toFixed(1)}%`).join(',')})"></span>
+    const lg = `<span class="mo-dp">Chance (part des ${IX.ens.membres} versions)</span><div class="mo-gb"><div><span class="mo-gr" style="background:linear-gradient(90deg,${C.map((c, i) => `${c} ${(i / n * 100).toFixed(1)}% ${((i + 1) / n * 100).toFixed(1)}%`).join(',')})"></span>
       <span class="mo-tk">${[10, 30, 50, 70, 90].map(p => `<span style="left:${((P.indexOf(p)) / n * 100).toFixed(1)}%;transform:translateX(-50%)">${p}</span>`).join('')}</span></div><span class="mo-u">%</span></div>
-      <p class="mo-nt">Sous 10 % : rien de coloré. ${S.k === 'neige' ? 'Neige estimée : pluie du modèle quand il la donne en neige, 1 mm ≈ 0,6 à 1,5 cm selon le froid. ' : S.k === 'rafales' ? 'Rafales lues toutes les 6 h : un coup de vent bref entre deux peut manquer. ' : ''}Modèle américain GEFS (NOAA), maille de 50 km : le relief y est lissé.</p>`;
+      <p class="mo-nt">Sous 10 % : rien de coloré. ${S.k === 'neige' ? 'Neige estimée : pluie du modèle quand il la donne en neige, 1 mm ≈ 0,6 à 1,5 cm selon le froid. ' : S.k === 'rafales' ? 'Rafales lues toutes les 6 h : un coup de vent bref entre deux peut manquer. ' : ''}Modèle américain GEFS (NOAA), maille de 50 km : le relief y est lissé.</p>`; if ($('ens-lg').__h !== lg) { $('ens-lg').__h = lg; $('ens-lg').innerHTML = lg; }   // légende refaite seulement si elle change (pas à chaque pas de la lecture)
     // préchargement des voisines
-    for (const d of [1, 2, -1]) { const e = S.e + d; if (e >= 0 && e < IX.echeances.length) { const i = new Image(); i.src = `${BASE}${pre}${s}_h${String(IX.echeances[e]).padStart(2, '0')}.webp${VQ}`; } }
+    for (const d of [1, 2, 3, -1]) { const e = (S.e + d + IX.echeances.length) % IX.echeances.length; prete(urlE(e)); }   // les suivantes décodées d'avance (la lecture boucle)
     lit_();
   }
   function pointe(e) {
@@ -123,9 +123,12 @@ window.EMB_ENS = ({ root, ville, actif: signale }) => {
       mk.setAttribute('transform', `translate(${pt.x} ${pt.y})`); mk.setAttribute('visibility', 'visible');
     }).catch(() => { b.hidden = true; });
   }
+  // images de la carte de probabilité : décodées d'avance ; la lecture ne passe à la suivante que quand elle est prête (avant : la carte restait vide le temps du chargement)
+  let lecG = 0; const PRI = new Map(), prete = u => { let p = PRI.get(u); if (!p) { const i = new Image(); i.src = u; p = i.decode().then(() => i, () => { PRI.delete(u); return null; }); PRI.set(u, p); if (PRI.size > 24) PRI.delete(PRI.keys().next().value); } return p; };
+  const urlE = e => `${BASE}${IX.ens.prefixes[S.k]}${S.s[S.k]}_h${String(IX.echeances[e]).padStart(2, '0')}.webp${VQ}`;
   function lecture(on) {
     S.play = on ? 1 : 0; clearTimeout(raf); const pi = $('ens-pi'); if (pi) pi.setAttribute('d', on ? 'M5 3h3v12H5zM10 3h3v12h-3z' : 'M5 3l10 6-10 6z');
-    if (!on) return; const pas = () => { if (!S.play || fini) return; S.e = (S.e + 1) % IX.echeances.length; maj(); raf = setTimeout(pas, 900); }; raf = setTimeout(pas, 600);
+    const g = ++lecG; if (!on) return; const pas = () => { if (!S.play || fini || g !== lecG) return; const e = (S.e + 1) % IX.echeances.length; prete(urlE(e)).then(() => { if (!S.play || fini || g !== lecG) return; S.e = e; maj(); raf = setTimeout(pas, 900); }); }; raf = setTimeout(pas, 600);
   }
 
   // ---------- panache ----------

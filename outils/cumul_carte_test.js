@@ -51,7 +51,7 @@ let ok = 0, ko = 0; const vrai = (c, txt) => { if (c) ok++; else { ko++; console
     console.log(`— ${carte}`); let av = null, avP = null, dessine = [0, 0];
     for (const t of T) {
       await p.evaluate(t => document.querySelector('main.mo').__va(t), t); await p.waitForTimeout(3500);
-      const P = await p.evaluate(pts => { const r = document.querySelector('main.mo'); return pts.map(([lo, la]) => r.__cumul(lo, la)); }, pts);
+      const P = await p.evaluate(pts => { const r = document.querySelector('main.mo'); return Promise.all(pts.map(([lo, la]) => r.__cumul(lo, la))); }, pts);   // __cumul : une promesse (calcul dans le fil à part de la page)
       if (avP) P.forEach((v, i) => vrai(v != null && v >= avP[i] - .05, `${carte} ${M1} +${t} h : cumul au point ${pts[i]} ${v && v.toFixed(2)} < ${avP[i].toFixed(2)} ${u} (avant)`)); avP = P;
       const L = await lit();
       L.forEach((im, s) => { if (!im) return vrai(false, `carte ${s + 1} absente`); const [x, n] = etrangers(C, im); dessine[s] = Math.max(dessine[s], n);
