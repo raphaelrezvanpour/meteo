@@ -62,6 +62,12 @@ rm -rf "$T/public/d/modeles"; mkdir -p "$T/public/d/modeles"
 if git fetch -q --depth 1 "$R" +modeles:refs/essai/modeles 2>/dev/null; then
   for m in arome arpege ifs gfs icon gefs; do if git cat-file -e "refs/essai/modeles:$m/index.json" 2>/dev/null; then git archive refs/essai/modeles "$m" | tar -x -C "$T/public/d/modeles"; fi; done
 else echo "pas de cartes des modèles"; fi
+# vigilance officielle de Météo-France : outils/vigilance.py l'écrit dans sortie/ (dossier de l'ancienne page principale),
+# alors que la page publiée est construite ici dans $T et remplace public/ en entier : sans cette copie, d/vigilance.json n'était jamais publié
+# (« Bulletin Météo-France indisponible » partout, pastille « Près de chez toi » muette pour les vigilances)
+if [ -s sortie/vigilance.json ] && python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j.get('maj') and 'dep' in j" sortie/vigilance.json 2>/dev/null; then
+  cp sortie/vigilance.json "$T/public/d/vigilance.json"; echo "vigilance : copiée dans la page publiée"
+else rm -f "$T/public/d/vigilance.json"; echo "pas de vigilance (clé absente, réponse vide ou fichier illisible)"; fi
 # plus de copie /essai/ : la page principale est la version d'essai (une seule copie, publication deux fois plus légère)
 # page principale = version d'essai (choix de Raph : le site n'est pas encore lancé officiellement)
 # contrôle avant publication : un fichier essentiel vide ou illisible -> échec, le site déjà en ligne reste tel quel
