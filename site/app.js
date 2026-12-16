@@ -3510,6 +3510,47 @@ function Fiab({ intro }) {
     ${jurCorps([['Comment c’est mesuré', ['Chaque prévision d’Embellie est archivée. Quand l’heure prévue est passée, elle est comparée à la mesure de la station de Météo-France la plus proche (à moins de 15 km et 150 m d’altitude d’écart pour une ville), ou à celle de l’une des quelque 200 stations suivies, après avoir ramené la prévision à l’altitude de la station.', 'L’erreur moyenne est la moyenne des écarts, sans tenir compte du sens : 1 °C veut dire que la prévision se trompe en moyenne d’un degré, trop chaud ou trop froid. Les colonnes AROME, ARPEGE, ICON-EU, IFS et GFS donnent l’erreur de chaque modèle seul, sur les mêmes cas.']],
       ['Ce que ces chiffres ne disent pas encore', ['L’archive a commencé le 10 décembre 2026 : les chiffres portent sur peu de jours et changeront au fil des semaines.', 'Ils mesurent le mélange de modèles avec ses parts de départ, avant la correction de l’erreur habituelle et le recalage sur les relevés, qui s’ajoutent ensuite à la prévision affichée (voir la [méthode](/methode)) : l’effet de ces corrections n’est pas encore mesuré ici. La pluie n’est pas encore évaluée.']]]).map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`)}`;
 }
+// page « Qui fait Embellie » (v3, demande de Raph : « une belle photo de paysage », rien collé aux bords) : ouverture plein cadre sur un paysage
+// de montagne à l'aube (img/apropos-paysage*.webp), puis le récit de Raph à côté de sa photo, la frise des étapes, « Embellie en bref » et « Nous écrire ».
+// Le texte vient de seo/pages.json (le même que lit le serveur) : rien n'est réécrit ici, seule la mise en page change.
+const AP_PAYS = 'img/apropos-paysage.webp', AP_PAYS_M = 'img/apropos-paysage-m.webp';
+function APropos({ sp }) {
+  const S = jurCorps(sp.corps), sec = t => (S.find(x => x[0] === t) || [t, []])[1];
+  const txt = x => Array.isArray(x) ? x.map(y => typeof y === 'string' ? y : '').join('') : typeof x === 'string' ? x : '';
+  const hist = sec('L’histoire').filter(x => !txt(x).trim().startsWith('—')), p0 = typeof hist[0] === 'string' ? hist[0] : '', i = p0.indexOf('. ');
+  const cit = i > 0 ? p0.slice(0, i + 1) : 'Je suis passionné de météo depuis tout petit.', debut = i > 0 ? p0.slice(i + 2) : hist[0];
+  const milieu = hist.slice(1, -1), fin = hist.length > 1 ? hist[hist.length - 1] : null;
+  const ed = sec('L’éditeur'), quoi = sec('Ce que fait Embellie'), pub = sec('Publicité et mesure d’audience');
+  useEffect(() => { document.body.classList.add('ap-on'); return () => document.body.classList.remove('ap-on'); }, []);
+  return html`<main class="ap">
+    <header class="ap-hero">
+      <picture><source media="(max-width: 700px)" srcset=${AP_PAYS_M}/><img src=${AP_PAYS} alt="" width="1920" height="1080" fetchpriority="high"/></picture>
+      <div class="ap-hero-in">
+        <h1>Qui fait Embellie</h1>
+        <p class="ap-cit">${cit}</p>
+        <p class="ap-sous">${sp.intro}</p>
+      </div>
+    </header>
+    <section class="ap-recit" aria-label="L’histoire">
+      <figure class="ap-por"><img src=${FONDATEUR_IMG} srcset=${`${FONDATEUR_IMG} 1x, ${FONDATEUR_IMG2} 2x`} alt="Raphaël Rezvanpour, fondateur d’Embellie" width="480" height="600" decoding="async"/>
+        <figcaption><b>Raphaël Rezvanpour</b>fondateur d’Embellie, à Saint-Pierre-de-Chartreuse</figcaption></figure>
+      <div class="ap-tx">
+        <h2>L’histoire</h2>
+        ${debut && html`<p class="ap-lead">${debut}</p>`}
+        ${milieu.map(x => html`<p>${x}</p>`)}
+        ${fin && html`<p class="ap-fin">${fin}</p>`}
+        <p class="ap-sg"><span aria-hidden="true">Raphaël</span></p>
+      </div>
+    </section>
+    <section class="ap-frise" aria-label="Les étapes jusqu’à Embellie"><ol>${HIST_ET.map(([q, d], k) => html`<li class=${k === HIST_ET.length - 1 ? 'ap-now' : ''}><span class="ap-pt" aria-hidden="true"></span><b>${q}</b><span>${d}</span></li>`)}</ol></section>
+    <section class="ap-bref">
+      <div class="ap-quoi"><h2>Ce que fait Embellie</h2>${quoi.map(x => html`<p>${x}</p>`)}</div>
+      <aside class="ap-ed"><h2>L’éditeur</h2>${ed.map(x => html`<p>${x}</p>`)}<h3>Publicité et mesure d’audience</h3>${pub.map(x => html`<p>${x}</p>`)}</aside>
+    </section>
+    <section class="ap-ecr"><div class="ap-ecr-in"><h2>Nous écrire</h2>${sec('Nous écrire').map(x => html`<p>${x}</p>`)}<a class="ap-mail" href=${'mailto:' + CONTACT}>Écrire à Embellie</a></div></section>
+    <nav class="ap-nav" aria-label="À propos d’Embellie et informations légales">${[...CONF, ...LEGAL].filter(x => x[0] !== 'a-propos').map(([id, x]) => html`<a href=${'#' + id}>${x}</a>`)}<span class="ap-maj">Dernière mise à jour : ${JUR_MAJ['a-propos']}</span></nav>
+  </main>`;
+}
 function Legal({ k }) {
   useCk();
   const [lent, setLent] = useState(false); useEffect(() => { const t = setTimeout(() => setLent(true), 4000); return () => clearTimeout(t); }, [k]);
@@ -3517,6 +3558,7 @@ function Legal({ k }) {
   const corps = !conf ? JUR[k]().map(([st, p]) => html`<${JurS} t=${st} p=${p}/>`) : k === 'fiabilite' ? html`<${Fiab} intro=${sp && sp.intro}/>`
     : sp ? html`${sp.intro && html`<p class="jur-lead">${sp.intro}</p>`}${jurCorps(sp.corps).map(([st, p]) => k === 'a-propos' && st === 'L’histoire' ? html`<${JurHist} t=${st} p=${p}/>` : html`<${JurS} t=${st} p=${p}/>`)}`
     : html`<section class="jur-s"><p class="mu">${lent ? html`Cette page n’a pas pu être chargée. Pour nous écrire : ${MAIL}.` : 'Chargement…'}</p></section>`;
+  if (k === 'a-propos' && sp && QS.get('ap') !== 'v2') return html`<${APropos} sp=${sp}/>`;
   return html`<main class="jur"><div class="jur-in"><nav class="jur-t" aria-label="À propos d’Embellie et informations légales">${TOUT.map(([id, x]) => html`<a href=${'#' + id} aria-current=${id === k ? 'page' : undefined}>${x}</a>`)}</nav>
     <h1>${t}</h1>${k === 'sources' && html`<p class="jur-cr">Prévisions Météo-France (Licence Ouverte Etalab 2.0) et CEPMMT/ECMWF (CC BY 4.0). Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()}.</p>`}
     ${corps}${k !== 'fiabilite' && html`<p class="jur-maj">Dernière mise à jour : ${JUR_MAJ[k] || '13 décembre 2026'}.</p>`}</div></main>`;
