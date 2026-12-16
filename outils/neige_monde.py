@@ -759,8 +759,9 @@ def carte_france(SORTIE, CACHE, log, stations=None):
     ev = np.where(np.isfinite(cm), np.clip(np.rint(np.sqrt(np.maximum(np.nan_to_num(cm), 0)) * 12), 0, 254), 255)
     nv, _ = valeurs_png(SORTIE, 'FR_ep_v.png', np.where(terre, ev, 0)); o['fichiers'].append(nv)
     # épaisseur fine pour la carte zoomable (page Montagne, relief par tuiles calculé dans le navigateur) : même codage que FR_ep_v.png
-    # (cm = (v / 12)², 255 : sans donnée, 0 : mer) mais à la taille de l'image agrandie (≈ 340 m), sans perte, sans relief ni couleur
-    Image.fromarray(np.where(terre, ev, 0).astype(np.uint8), 'L').save(os.path.join(SORTIE, 'FR_ep_fin.webp'), 'WEBP', lossless=True, quality=100, method=6)
+    # (cm = (v / 12)², 255 : sans donnée, 0 : mer) mais à la taille de l'image agrandie (≈ 340 m), sans perte, sans ombrage ni couleur
+    # rouge : épaisseur ; vert : altitude du relief de la carte (m / 20), pour que le navigateur fasse suivre la neige au relief fin quand on zoome
+    Image.fromarray(np.dstack([np.where(terre, ev, 0), R[..., 1], np.zeros_like(R[..., 1])]).astype(np.uint8), 'RGB').save(os.path.join(SORTIE, 'FR_ep_fin.webp'), 'WEBP', lossless=True, quality=100, method=6)
     o['fichiers'].append('FR_ep_fin.webp'); o['fin'] = dict(ep='FR_ep_fin.webp', taille=[W, H])
     sv = np.where(terre, np.where(part_bra >= .5, 2, 1) if part_bra is not None else 1, 0)
     ns, _ = valeurs_png(SORTIE, 'FR_ep_s.png', sv); o['fichiers'].append(ns)
