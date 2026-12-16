@@ -80,6 +80,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { pattern: 'pub-*', path: neuf, merge-multiple: true }
         continue-on-error: true
+      - uses: actions/checkout@v4   # seulement le script du run précédent (prec/)
+        with: { path: src, sparse-checkout: outils/cartes_modeles_prec.py, sparse-checkout-cone-mode: false }
       - name: Publication (branche modeles)
         run: |
           if [ -z "$(ls neuf 2>/dev/null)" ]; then echo "rien à publier"; exit 0; fi
@@ -87,7 +89,9 @@ jobs:
           mkdir pub && cd pub && git init -q -b modeles
           # les dossiers déjà publiés (modèles non recalculés) sont gardés
           if git fetch -q --depth 1 "$R" modeles 2>/dev/null; then git archive FETCH_HEAD | tar -x; fi
-          for d in ../neuf/*/; do m=$(basename "$d"); rm -rf "$m"; cp -r "$d" "$m"; echo "nouveau : $m $(python3 -c "import json; print(json.load(open('$m/index.json'))['run'])" 2>/dev/null)"; done
+          # run précédent (comparaison sur la page) : les 5 cartes clés de l'ancien rendu dans <mod>/prec/ (gardé tel quel si le run n'a pas changé)
+          for d in ../neuf/*/; do m=$(basename "$d"); rm -rf prec_tmp; if [ -f "$m/index.json" ]; then python3 ../src/outils/cartes_modeles_prec.py "$m" "$d" prec_tmp || rm -rf prec_tmp; fi
+            rm -rf "$m"; cp -r "$d" "$m"; if [ -d prec_tmp ]; then rm -rf "$m/prec"; mv prec_tmp "$m/prec"; fi; echo "nouveau : $m $(python3 -c "import json; print(json.load(open('$m/index.json'))['run'])" 2>/dev/null)"; done
           cp ../neuf/*.txt . 2>/dev/null || true
           git add -A && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Cartes des modèles $(date -u +%FT%H:%MZ)"
           git push -qf "$R" modeles:modeles
