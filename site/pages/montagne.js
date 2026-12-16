@@ -96,23 +96,35 @@
   const garde = K => { FIN.file = FIN.file.filter(g => { if (K.has(g.k)) return true; FIN.tu.delete(g.k); return false; }); };
   // tuile coloriée : ombrage (lumière du nord-ouest, 42° de hauteur, pente exagérée comme le calcul mais moins au fort zoom, où le relief fin est déjà marqué)
   // puis terre / neige / mer ; la neige vient de la grille fine, interpolée entre ses points (bords doux, jamais de marches)
-  const couleurTuile = (z, x, y, G, ver) => { const k = ver + '|' + z + '/' + x + '/' + y, c0 = FIN.co.get(k); if (c0) return c0;
-    const a = altTuile(z, x, y); if (!a) return null;
+  // altitudes de la tuile avec une marge M prise dans ses 8 voisines déjà décodées (à défaut, le bord de la tuile est répété) : l'ombrage (pente)
+  // et la moyenne du voisinage (neige qui suit le relief) se calculent alors de part et d'autre d'un bord de tuile comme au milieu, sans couture
+  const altK = (z, x, y) => { const n = 2 ** z; if (y < 0 || y >= n) return 'hors'; const e = FIN.tu.get(z + '/' + (((x % n) + n) % n) + '/' + y); return (e && e.a) || null; };   // 'hors' : au-delà du pôle, rien à attendre
+  const nbVoisins = (z, x, y) => { let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && altK(z, x + dx, y + dy)) n++; return n; };   // voisines connues (8 : tuile complète)
+  const etend = (z, x, y, a, M) => { const L = 256 + 2 * M, E = new Float32Array(L * L), V9 = {};
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) V9[dx + ',' + dy] = altK(z, x + dx, y + dy);
+    for (let j = 0; j < L; j++) { const sj = j - M, ty = sj < 0 ? -1 : sj > 255 ? 1 : 0, lj = sj - ty * 256, cj = Math.min(255, Math.max(0, sj));
+      for (let i = 0; i < L; i++) { const si = i - M, tx = si < 0 ? -1 : si > 255 ? 1 : 0, li = si - tx * 256;
+        let v; if (!tx && !ty) v = a[lj * 256 + li]; else { const t = V9[tx + ',' + ty]; v = t && t !== 'hors' ? t[lj * 256 + li] : a[cj * 256 + Math.min(255, Math.max(0, si))]; }
+        E[j * L + i] = v; } }
+    return E; };
+  const couleurTuile = (z, x, y, G, ver) => { const k = ver + '|' + z + '/' + x + '/' + y, c0 = FIN.co.get(k); if (c0 && (c0.nb === 8 || nbVoisins(z, x, y) <= c0.nb)) return c0;   // recalculée seulement si une voisine de plus est arrivée
+    const a = altTuile(z, x, y); if (!a) return null; const nbv = nbVoisins(z, x, y);
     if (FIN.co.size > 260) { let n = 0; for (const kk of FIN.co.keys()) { FIN.co.delete(kk); if (++n > 80) break; } }
     const N = 256 * 2 ** z, c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), I = g.createImageData(256, 256), O = I.data, col = [0, 0, 0];
     const laC = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + .5) * 256 / N))) * 180 / Math.PI, mpp = 40075016.7 * Math.cos(laC * Math.PI / 180) / N;
     const kE = 2.2 * Math.pow(Math.min(1, mpp / 340), .2), az = 315 * Math.PI / 180, al = 42 * Math.PI / 180, sA = Math.sin(al), cA = Math.cos(al);
-    const B = G.B, yN = myR(B[3]), yS = myR(B[1]), rM = Math.round(170 / mpp);
-    let Hm = null; if (rM >= 1) { const S = new Float64Array(257 * 257); for (let j = 0; j < 256; j++) { let rs = 0; for (let i = 0; i < 256; i++) { rs += Math.max(0, a[j * 256 + i]); S[(j + 1) * 257 + i + 1] = S[j * 257 + i + 1] + rs; } }
-      Hm = new Float32Array(65536); for (let j = 0; j < 256; j++) { const y0 = Math.max(0, j - rM), y1 = Math.min(256, j + rM + 1); for (let i = 0; i < 256; i++) { const x0 = Math.max(0, i - rM), x1 = Math.min(256, i + rM + 1);
-        Hm[j * 256 + i] = (S[y1 * 257 + x1] - S[y0 * 257 + x1] - S[y1 * 257 + x0] + S[y0 * 257 + x0]) / ((y1 - y0) * (x1 - x0)); } } }
+    const B = G.B, yN = myR(B[3]), yS = myR(B[1]), rM = Math.min(96, Math.round(170 / mpp)), M = Math.max(1, rM), L = 256 + 2 * M, E = etend(z, x, y, a, M);
+    let Hm = null; if (rM >= 1) { const L1 = L + 1, S = new Float64Array(L1 * L1); for (let j = 0; j < L; j++) { let rs = 0; for (let i = 0; i < L; i++) { rs += Math.max(0, E[j * L + i]); S[(j + 1) * L1 + i + 1] = S[j * L1 + i + 1] + rs; } }
+      // fenêtre entière pour chaque pixel de la tuile (la marge la contient) : même moyenne de part et d'autre d'un bord de tuile
+      Hm = new Float32Array(65536); const n = (2 * rM + 1) * (2 * rM + 1); for (let j = 0; j < 256; j++) { const y0 = j + M - rM, y1 = j + M + rM + 1; for (let i = 0; i < 256; i++) { const x0 = i + M - rM, x1 = i + M + rM + 1;
+        Hm[j * 256 + i] = (S[y1 * L1 + x1] - S[y0 * L1 + x1] - S[y1 * L1 + x0] + S[y0 * L1 + x0]) / n; } } }
     for (let j = 0; j < 256; j++) {
       const ym = Math.PI * (1 - 2 * (y * 256 + j + .5) / N), gy0 = (yN - ym) / (yN - yS) * G.h - .5;   // ligne de la grille fine (Mercator, comme les tuiles)
       for (let i = 0; i < 256; i++) {
         const q = j * 256 + i, h = a[q], o = q * 4;
         if (h <= .5) { O[o] = MER[0]; O[o + 1] = MER[1]; O[o + 2] = MER[2]; O[o + 3] = 255; continue; }
-        const hl = a[j * 256 + Math.max(0, i - 1)], hr = a[j * 256 + Math.min(255, i + 1)], hu = a[Math.max(0, j - 1) * 256 + i], hd = a[Math.min(255, j + 1) * 256 + i];
-        const gx = (Math.max(hr, 0) - Math.max(hl, 0)) / ((i > 0 && i < 255 ? 2 : 1) * mpp), gy = (Math.max(hd, 0) - Math.max(hu, 0)) / ((j > 0 && j < 255 ? 2 : 1) * mpp);
+        const qe = (j + M) * L + i + M, hl = E[qe - 1], hr = E[qe + 1], hu = E[qe - L], hd = E[qe + L];   // voisins pris dans la marge : différence centrée partout, y compris au bord de la tuile
+        const gx = (Math.max(hr, 0) - Math.max(hl, 0)) / (2 * mpp), gy = (Math.max(hd, 0) - Math.max(hu, 0)) / (2 * mpp);
         const sl = Math.atan(kE * Math.hypot(gx, gy)), as = Math.atan2(-gx, gy), sh = Math.max(0, Math.min(2, (sA * Math.cos(sl) + cA * Math.sin(sl) * Math.cos(az - as)) / sA));
         const f = Math.max(.3, Math.min(1.25, .42 + .62 * sh));
         // épaisseur : bilinéaire dans la grille fine (codage cm = (v / 12)², 255 sans donnée, 0 mer)
@@ -131,12 +143,13 @@
         O[o] = Math.min(255, r * f); O[o + 1] = Math.min(255, gg * f); O[o + 2] = Math.min(255, b * f); O[o + 3] = 255;
       }
     }
-    g.putImageData(I, 0, 0); FIN.co.set(k, c); return c; };
+    g.putImageData(I, 0, 0); c.nb = nbv; FIN.co.set(k, c); return c; };
   // calque net : une toile qui couvre exactement la partie visible de la carte (en coordonnées de la carte, sous la même transformation que l'image),
   // redessinée à chaque fin de geste ou palier de zoom ; pendant un glisser, elle suit la carte et l'image floue reste dessous ailleurs
   function ReliefFin({ V, l0, t0, Sw, Sh, B, Wv, Hm, G, ver }) {
     const cv = useRef(null), [n, setN] = useState(0), dpr = Math.min(1.5, devicePixelRatio || 1);
-    const bx0 = Math.max(l0, -V.x / V.s), by0 = Math.max(t0, -V.y / V.s), bx1 = Math.min(l0 + Sw, (Wv - V.x) / V.s), by1 = Math.min(t0 + Sh, (Hm - V.y) / V.s);
+    // 2 pixels d'écran de plus de chaque côté : le bord de la toile ne tombe jamais au ras d'un bord de l'écran (plus de liseré où l'image floue de dessous transparaît)
+    const mg = 2 / V.s, bx0 = Math.max(l0, -V.x / V.s) - mg, by0 = Math.max(t0, -V.y / V.s) - mg, bx1 = Math.min(l0 + Sw, (Wv - V.x) / V.s) + mg, by1 = Math.min(t0 + Sh, (Hm - V.y) / V.s) + mg;
     const W = Math.max(1, Math.round((bx1 - bx0) * V.s * dpr)), H = Math.max(1, Math.round((by1 - by0) * V.s * dpr));
     useEffect(() => { const c = cv.current; if (!c || bx1 <= bx0 || by1 <= by0) return; let vivant = true; c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
       // niveau des tuiles : un pixel de tuile pour 1 à 1,7 pixel d'écran (lissé, invisible sur un relief ombré ; 4 fois moins de tuiles qu'un niveau de plus) ;
@@ -154,10 +167,15 @@
         if (!(dispo(x, y) && dessine(x, y))) manq.push([x, y]);
       // les tuiles manquantes ne sont demandées qu'une fois le zoom ou le déplacement posé (0,35 s) : pendant un pincement, les niveaux traversés
       // ne se téléchargent plus ; la file garde seulement la vue en cours (garde)
-      const tq = setTimeout(() => { if (!vivant) return; garde(K); for (const [x, y] of manq) if (!dessine(x, y)) altTuile(z, x, y, () => { if (vivant) dessine(x, y); }); }, manq.length ? 350 : 0);
+      // une tuile qui arrive complète ses voisines déjà dessinées : elles sont recalculées avec la bonne marge (plus de couture entre les deux)
+      const voisinesAussi = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const xx = x + dx, yy = y + dy, c = FIN.co.get(ver + '|' + z + '/' + xx + '/' + yy);
+        if (c && c.nb < 8 && K.has(z + '/' + xx + '/' + yy)) dessine(xx, yy); } };
+      const tq = setTimeout(() => { if (!vivant) return; garde(K); for (const [x, y] of manq) if (!dessine(x, y)) altTuile(z, x, y, () => { if (vivant && dessine(x, y)) voisinesAussi(x, y); }); }, manq.length ? 350 : 0);
       return () => { vivant = false; clearTimeout(tq); }; }, [V.s, V.x, V.y, W, H, ver, n]);
     if (bx1 <= bx0 || by1 <= by0) return null;
-    return html`<canvas ref=${cv} class="mt-fin" aria-hidden="true" style=${`left:${bx0.toFixed(2)}px;top:${by0.toFixed(2)}px;width:${(bx1 - bx0).toFixed(2)}px;height:${(by1 - by0).toFixed(2)}px`}></canvas>`;
+    // boîte de 1 × 1 px agrandie par transform : le navigateur arrondit au pixel entier la position et la taille d'un élément AVANT le zoom de la caméra
+    // (184,63 px → 185 px, soit 7 pixels d'écran au zoom ×12, davantage au-delà) : la toile se décalait et laissait voir l'image floue au bord ; un transform n'est pas arrondi
+    return html`<canvas ref=${cv} class="mt-fin" aria-hidden="true" style=${`transform:translate(${bx0.toFixed(4)}px,${by0.toFixed(4)}px) scale(${(bx1 - bx0).toFixed(4)},${(by1 - by0).toFixed(4)})`}></canvas>`;
   }
 
   const CSS = `.mts{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0B1A33;color:#fff}
@@ -186,7 +204,7 @@
 .mt-lb.mt-sl{background:#13224A!important;color:#fff!important;box-shadow:0 0 0 2px #FFD45A}
 .mt-lm{position:absolute;white-space:nowrap;pointer-events:none;line-height:14px;padding:0 2px;font:600 10.5px Geist,system-ui,sans-serif;color:#E6ECF5;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 6px rgba(9,23,48,.95)}
 .mt-vi{position:absolute;transform:translate(-50%,-50%);width:5px;height:5px;background:#fff;border:1px solid #0B1A33;pointer-events:none}.mt-vl{position:absolute;white-space:nowrap;pointer-events:none;font:italic 500 11px/15px Geist,system-ui,sans-serif;color:#E9EEF6;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 5px rgba(9,23,48,.95);padding:0 2px}
-.mt-cam{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}.mt-cam canvas.mt-fin{position:absolute;pointer-events:none}.mt-cam img,.mt-cam svg{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
+.mt-cam{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}.mt-cam canvas.mt-fin{position:absolute;left:0;top:0;width:1px;height:1px;transform-origin:0 0;pointer-events:none}.mt-cam img,.mt-cam svg{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
 .mt-rpw{position:absolute;inset:0;pointer-events:none}.mt-rp{position:absolute;inset:0;pointer-events:none;animation:mtf .18s ease-out}@keyframes mtf{from{opacity:0}to{opacity:1}}.mt-rp>*{position:absolute;left:0;top:0}
 .mt-d5{box-sizing:border-box;border-radius:50%;border:1.5px solid #0B1A33;box-shadow:0 0 0 1px rgba(255,255,255,.75)}.mt-d5.mt-v{background:rgba(200,210,226,.6);border:1px solid rgba(11,26,51,.8);box-shadow:none}.mt-d5.mt-pp5{width:6px;height:6px;border-width:1px}.mt-d5.mt-sel{border:3px solid #fff;box-shadow:0 0 0 4px rgba(255,212,90,.85)}
 .mt-p5{box-sizing:border-box;height:15px;border-radius:4px;border:1px solid rgba(11,26,51,.55);font:700 10.5px/13px Geist,system-ui,sans-serif;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 1px 2px rgba(0,0,0,.4)}.mt-p5.mt-sl{box-shadow:0 0 0 2px #FFD45A}
