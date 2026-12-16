@@ -16,6 +16,7 @@ import numpy as np
 UA = {'User-Agent': 'Embellie-neige (github.com/raphaelrezvanpour/meteo)'}
 
 
+_ECMWF = ['https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com', 'https://data.ecmwf.int/forecasts']   # IFS ouvert : copie AWS d'abord, puis ECMWF
 _LIMITE = [None]   # heure (time.time()) au-delà de laquelle on ne télécharge plus rien (neige fraîche : temps maximal, pour ne jamais bloquer le reste du calcul)
 def _get(url, log, timeout=90, essais=3, **kw):
     import requests
@@ -57,6 +58,7 @@ def montagnes(CACHE, log, aujourdhui):
         r = _get('https://raw.githubusercontent.com/raphaelrezvanpour/meteo/satpi/bra.json', log, 60)
         B = r.json() if r is not None else None
         if not B or not isinstance(B.get('massifs'), list): raise RuntimeError('bra.json illisible')
+        _D2C['bra'] = B   # repris par carte_france (épaisseur calée sur l'enneigement des bulletins, massif par massif)
         t = B.get('t'); log('Météo-France (bra.json) :', t, len(B['massifs']), 'massifs,', len(B.get('mesures') or []), 'stations')
         # massifs : enneigement du dernier bulletin, gardé par date du bulletin (évolution sur 7 jours)
         HB = _hist(os.path.join(CACHE, 'hist_bra.json'), None, None)
@@ -597,7 +599,106 @@ def _icon_eu(log):
     k = _grib_msgs(bz2.decompress(r.content))[0]; V = k['v'].reshape(k['Nj'], k['Ni']); V[(V < 0) | (V >= 9999)] = np.nan
     dla = (k['latitudeOfLastGridPointInDegrees'] - k['latitudeOfFirstGridPointInDegrees']) / (k['Nj'] - 1); b = best[1]
     return ('reg', f'{b[:4]}-{b[4:6]}-{b[6:8]}T{b[8:]}:00', V * 100, k['latitudeOfFirstGridPointInDegrees'], k['longitudeOfFirstGridPointInDegrees'], dla, k['iDirectionIncrementInDegrees'])
-def carte_france(SORTIE, CACHE, log):
+# ---- épaisseur calée sur les bulletins d'avalanche Météo-France (BRA) et sur les hauteurs mesurées
+# Les modèles du DWD (ICON-D2 2,2 km, ICON-EU 6,5 km) lissent le relief : dans un massif étroit et raide comme la Chartreuse, les cellules du modèle sont
+# 500 à 800 m plus basses que les crêtes, et la neige qu'il met au sol y est celle de 1 200 m, pas celle de 1 900 m. Dans chaque massif couvert par un
+# bulletin (Alpes, Pyrénées, Corse), l'épaisseur vient donc du bulletin : hauteur de neige selon l'altitude (tranches de 500 m, versants nord et sud,
+# limite de l'enneigement au nord et au sud), interpolée en altitude sur le relief fin de la carte (≈ 340 m), et versant nord ou sud selon l'exposition
+# de la pente (pente faible : moyenne des deux). Raccord doux (≈ 3 km) au bord des massifs, avec le modèle au-delà ; le modèle garde la main là où il n'y
+# a pas de bulletin (Jura, Vosges, Massif central, étranger). Enfin, les hauteurs mesurées (stations Météo-France et SLF de moins de 36 h) corrigent la carte
+# autour d'elles (facteur de 0,5 à 2, sur ≈ 12 km et ± 500 m d'altitude).
+BRA_FONDU_KM = 3.0
+def _profil_bra(niv, lim, cote):
+    """points (altitude, cm) d'un versant (cote 1 = nord, 2 = sud) d'après les tranches du bulletin et la limite de l'enneigement ; None si inutilisable"""
+    P = sorted((float(r[0]), float(r[cote])) for r in niv if r and len(r) > cote and r[0] is not None and r[cote] is not None)
+    if not P: return None
+    if lim is not None:
+        lim = float(lim); prem = next((a for a, v in P if v > 0), None)
+        if prem is not None and lim < prem: P = [(a, v) for a, v in P if a < lim and v == 0] + [(lim, 0.)] + [(a, v) for a, v in P if a > lim]
+    z = np.array([p[0] for p in P], 'f4'); v = np.array([p[1] for p in P], 'f4')
+    if v[0] > 0: z = np.concatenate([[z[0] - 300], z]); v = np.concatenate([[0], v])   # sous la tranche la plus basse, déjà enneigée : à 0 cm 300 m plus bas
+    return z, v
+def _masque_poly(rings, W, H, box):
+    """masque (H, W) d'un massif (anneaux [[lo, la], …]) dans la projection de la carte"""
+    from PIL import Image, ImageDraw
+    o, s, e, n = box; im = Image.new('L', (W, H), 0); d = ImageDraw.Draw(im)
+    for r in rings:
+        if len(r) < 3: continue
+        xy = [((lo - o) / (e - o) * W, (_my(n) - _my(la)) / (_my(n) - _my(s)) * H) for lo, la in r]
+        d.polygon(xy, fill=1)
+    return np.asarray(im, bool)
+def caler_bra(cm, R, log, stations=None):
+    """épaisseur du modèle (cm, NaN = sans donnée) → (épaisseur calée, part du bulletin 0-1, description) ; (cm, None, None) si pas de bulletin"""
+    from scipy.ndimage import distance_transform_edt, gaussian_filter, zoom as nzoom
+    B = _D2C.get('bra')
+    if B is None:
+        try: r = _get('https://raw.githubusercontent.com/raphaelrezvanpour/meteo/satpi/bra.json', log, 60); B = r.json() if r is not None else None
+        except Exception as e: log('carte France : bra.json illisible', repr(e)[:120]); B = None
+    if not B or not isinstance(B.get('massifs'), list): return cm, None, None
+    H, W = cm.shape; z = R[..., 1].astype('f4') * 20; terre = R[..., 2] > 0
+    o, s, e, n = FR_BOX; km_px = (e - o) / W * 111.32 * math.cos(math.radians(45)); F = BRA_FONDU_KM / km_px
+    # exposition : pente lissée (≈ 700 m) ; nord = la pente descend vers le nord ; part du versant nord 0-1 (pente faible → 0,5)
+    zs = gaussian_filter(z, 2.0); gy, gx = np.gradient(zs); px_m = km_px * 1000; gx /= px_m; gy /= px_m
+    pente = np.hypot(gx, gy); wN = .5 + .5 * np.clip(gy / np.maximum(pente, 1e-6), -1, 1) * np.clip(pente / .15, 0, 1); del zs, gx, gy, pente
+    num = np.zeros((H, W), 'f4'); den = np.zeros((H, W), 'f4'); vus = []
+    for m in B['massifs']:
+        en = m.get('enn') or {}; niv = en.get('niv'); p = m.get('p')
+        if not niv or not p: continue
+        rings = p if isinstance(p[0][0], (list, tuple)) else [p]
+        PN, PS = _profil_bra(niv, en.get('nord'), 1), _profil_bra(niv, en.get('sud'), 2)
+        if PN is None and PS is None: continue
+        PN = PN or PS; PS = PS or PN
+        allp = np.array([q for r in rings for q in r], 'f4')
+        x0 = int(max(0, (allp[:, 0].min() - o) / (e - o) * W - F - 4)); x1 = int(min(W, (allp[:, 0].max() - o) / (e - o) * W + F + 4))
+        y0 = int(max(0, (_my(n) - _my(allp[:, 1].max())) / (_my(n) - _my(s)) * H - F - 4)); y1 = int(min(H, (_my(n) - _my(allp[:, 1].min())) / (_my(n) - _my(s)) * H + F + 4))
+        if x1 <= x0 or y1 <= y0: continue
+        M = _masque_poly(rings, W, H, FR_BOX)[y0:y1, x0:x1]
+        if not M.any(): continue
+        sd = distance_transform_edt(M) - distance_transform_edt(~M)   # distance signée au bord (px), > 0 dedans
+        w = np.clip(.5 + sd / (2 * F), 0, 1).astype('f4')
+        zz = z[y0:y1, x0:x1]; wn = wN[y0:y1, x0:x1]
+        h = np.interp(zz, PN[0], PN[1]) * wn + np.interp(zz, PS[0], PS[1]) * (1 - wn)
+        num[y0:y1, x0:x1] += w * h; den[y0:y1, x0:x1] += w; vus.append(m.get('n'))
+    if not vus: log('carte France : aucun bulletin avec enneigement'); return cm, None, None
+    a = np.minimum(den, 1); hb = num / np.maximum(den, 1e-6)
+    mod = np.where(np.isfinite(cm), cm, hb)   # sans modèle : le bulletin seul
+    out = np.where(den > 0, a * hb + (1 - a) * mod, cm).astype('f4')
+    # ---- mesures : facteur de correction autour des stations (grille au quart, puis agrandie)
+    info = dict(massifs=len(vus), date=max(((m.get('enn') or {}).get('date') or '')[:10] for m in B['massifs']) or None, mesures=0)
+    if stations:
+        now = dt.datetime.now(dt.timezone.utc); ST = []
+        for x in stations:
+            try:
+                la, lo, zs_, hs = float(x['la']), float(x['lo']), float(x['z']), x.get('hs')
+                t = dt.datetime.fromisoformat(str(x.get('t', '')).replace('Z', '+00:00'))
+                if t.tzinfo is None: t = t.replace(tzinfo=dt.timezone.utc)
+            except Exception: continue
+            if hs is None or not (s <= la <= n and o <= lo <= e) or (now - t).total_seconds() > 36 * 3600: continue
+            c = int((lo - o) / (e - o) * W); r_ = int((_my(n) - _my(la)) / (_my(n) - _my(s)) * H)
+            if not (0 <= r_ < H and 0 <= c < W) or not terre[r_, c]: continue
+            ST.append((la, lo, zs_, float(hs), r_, c))
+        if ST:
+            # attendu : même calcul que la carte, à l'altitude de la station ; on le reprend sur la carte (pixel de la station) puis on corrige de l'écart d'altitude
+            # par la pente locale du profil (dérivée de la carte selon l'altitude dans un voisinage de 3 km)
+            Hc, Wc = H // 4, W // 4; zc = nzoom(z, (Hc / H, Wc / W), order=1)
+            la_c = _iy(_my(n) - (np.arange(Hc) + .5) / Hc * (_my(n) - _my(s))); lo_c = o + (np.arange(Wc) + .5) / Wc * (e - o)
+            LA_, LO_ = np.meshgrid(la_c, lo_c, indexing='ij'); S_ = np.zeros((Hc, Wc), 'f4'); Wt = np.zeros((Hc, Wc), 'f4'); n_ok = 0
+            for la, lo, zs_, hs, r_, c in ST:
+                # valeur attendue à l'altitude de la station : pixels proches (± 1,5 km) d'altitude voisine (± 150 m), sinon le pixel même
+                rr = slice(max(0, r_ - 5), r_ + 6); cc = slice(max(0, c - 5), c + 6); Z_ = z[rr, cc]; V_ = out[rr, cc]; ok_ = np.isfinite(V_) & (np.abs(Z_ - zs_) <= 150)
+                att = float(np.median(V_[ok_])) if ok_.any() else float(out[r_, c]) if np.isfinite(out[r_, c]) else None
+                if att is None: continue
+                if hs < 1 and att < 3: continue   # pas de neige ni mesurée ni attendue : rien à corriger
+                lr = math.log(min(2., max(.5, (hs + 5) / (att + 5))))
+                d2 = ((LA_ - la) * 111.32) ** 2 + ((LO_ - lo) * 111.32 * math.cos(math.radians(la))) ** 2
+                wk = np.exp(-d2 / 12 ** 2 - ((zc - zs_) / 500) ** 2) * (d2 < 30 ** 2)
+                S_ += wk * lr; Wt += wk; n_ok += 1
+            f = np.exp(S_ / (Wt + .5)).astype('f4'); f = nzoom(f, (H / Hc, W / Wc), order=1, grid_mode=True, mode='nearest')[:H, :W]
+            if f.shape != out.shape: f = np.pad(f, ((0, H - f.shape[0]), (0, W - f.shape[1])), mode='edge')
+            out = np.where(np.isfinite(out), out * f, out); info['mesures'] = n_ok
+    log('carte France : bulletins', len(vus), 'massifs (', info['date'], ') ; mesures', info['mesures'], '; part bulletin', round(float((a > .5).sum() / max(1, terre.sum())), 3))
+    return out, a, info
+def carte_france(SORTIE, CACHE, log, stations=None):
     """images FR_ep.webp (1 400 px) et FR_ep_zoom.webp (2 800 px) : épaisseur estimée sur relief ombré ; description, ou None"""
     from PIL import Image
     from scipy.ndimage import map_coordinates, zoom as nzoom
@@ -638,6 +739,11 @@ def carte_france(SORTIE, CACHE, log):
     if not np.isfinite(cm).any(): src = []
     if not src: log('carte France : aucun modèle'); return None
     sh = R[..., 0].astype('f4') / 128; terre = R[..., 2] > 0
+    # calage sur les bulletins d'avalanche et les mesures (facultatif : sans bulletin, la carte du modèle reste telle quelle)
+    part_bra = info_bra = None
+    try: cm, part_bra, info_bra = caler_bra(cm, R, log, stations)
+    except Exception as e: log('carte France : calage bulletins échec', repr(e)[:200]); traceback.print_exc()
+    if info_bra: src.insert(0, dict(nom='Bulletins d’avalanche Météo-France (enneigement par massif)', run=info_bra['date'], ou='Alpes, Pyrénées et Corse', mesures=info_bra['mesures']))
     img = np.empty((H, W, 3), 'f4'); img[:] = _hex('#0F2342'); img[terre] = _hex('#3A475F')
     s_ = terre & (np.nan_to_num(cm) >= 1); img[s_] = couleur_ep(cm[s_])
     f = np.clip(.42 + .62 * sh, .3, 1.25)[..., None]; img = np.where(terre[..., None], img * f, img)
@@ -649,6 +755,15 @@ def carte_france(SORTIE, CACHE, log):
         if w != W: im = im.resize(fr_taille(w), Image.LANCZOS)
         im.save(os.path.join(SORTIE, nom), 'WEBP', quality=80, method=6); o['fichiers'].append(nom)
     o['carte'], o['carte_zoom'] = o['fichiers']; o['taille_vue'] = list(fr_taille(FR_W[0]))
+    # valeurs du survol : épaisseur (cm = (v / 12)², jusqu'à 450 cm ; 255 : sans donnée) et source (0 : mer, 1 : modèle, 2 : bulletin du massif)
+    ev = np.where(np.isfinite(cm), np.clip(np.rint(np.sqrt(np.maximum(np.nan_to_num(cm), 0)) * 12), 0, 254), 255)
+    nv, _ = valeurs_png(SORTIE, 'FR_ep_v.png', np.where(terre, ev, 0)); o['fichiers'].append(nv)
+    sv = np.where(terre, np.where(part_bra >= .5, 2, 1) if part_bra is not None else 1, 0)
+    ns, _ = valeurs_png(SORTIE, 'FR_ep_s.png', sv); o['fichiers'].append(ns)
+    na, _ = altitudes_png(SORTIE, R)
+    if na not in o['fichiers']: o['fichiers'].append(na)
+    o['valeurs'] = dict(ep=nv, src=ns, alt=na, taille=taille_val(), code='cm = (v / 12)² (255 : sans donnée) ; source : 1 modèle, 2 bulletin du massif ; altitude = v × 20 m (0 : mer)')
+    if info_bra: o['bra'] = info_bra
     log('carte France :', W, 'x', H, '; sources', [x['nom'] for x in src], '; pixels enneigés', int(s_.sum()))
     return o
 
@@ -751,19 +866,28 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
         if 'shape' in S: v = v.reshape(S['shape'])
         return v
     def ifs():
-        U = 'https://data.ecmwf.int/forecasts'
+        # copie d'AWS (Open Data, même arborescence) d'abord : le serveur d'ECMWF coupe souvent les connexions quand on lui demande beaucoup de morceaux
+        # (16/12 : 14 échéances sur 24 perdues, donc 3 jours au lieu de 7) ; lui en secours, échéance par échéance
         for k in range(0, 6):
             d = now.replace(tzinfo=None) - dt.timedelta(hours=12 * k + 7); d = d.replace(hour=d.hour // 12 * 12)
-            u = lambda s, e, d=d: f'{U}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d}{d:%H}0000-{s}h-oper-fc.{e}'
-            if _get(u(240, 'index'), log, 60, essais=1) is not None:
-                return dict(nom='ifs', u=u, t=d.replace(tzinfo=dt.timezone.utc), hmax=240, pas=list(range(0, 241, 6)))
+            for b in _ECMWF:
+                u = lambda s, e, d=d, b=b: f'{b}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d}{d:%H}0000-{s}h-oper-fc.{e}'
+                if _get(u(240, 'index'), log, 60, essais=2) is not None:
+                    alt = [lambda s, e, d=d, c=c: f'{c}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d}{d:%H}0000-{s}h-oper-fc.{e}' for c in _ECMWF if c != b]
+                    return dict(nom='ifs', u=u, alt=alt, t=d.replace(tzinfo=dt.timezone.utc), hmax=240, pas=list(range(0, 241, 6)))
         return None
     NIV = ['1000', '925', '850', '700', '600']   # jusqu'à 4 200 m environ : au-dessus, la limite pluie-neige est posée à 4 200 m
     # IFS : la France seulement (lat 40-50, lon -4 à 12) découpée dans les champs mondiaux 0,25°
     IB = (slice(int((90 - 50.5) / .25), int((90 - 40.5) / .25) + 1), slice(int((180 - 4) / .25), int((180 + 12.5) / .25) + 1))
     def ifs_charge(S, hs):
         """échéances hs d'IFS : index puis champs (un morceau du fichier par champ), tout en parallèle ; {h: champs}"""
-        with ThreadPoolExecutor(8) as ex: IX = dict(zip(hs, ex.map(lambda h: _get(S['u'](h, 'index'), log, 60), hs)))
+        def idx(h):
+            r = _get(S['u'](h, 'index'), log, 60)
+            for u2 in S.get('alt', []):
+                if r is not None: break
+                r = _get(u2(h, 'index'), log, 60, essais=2)
+            return r
+        with ThreadPoolExecutor(6) as ex: IX = dict(zip(hs, ex.map(idx, hs)))
         T = []
         for h, r in IX.items():
             if r is None: continue
@@ -772,12 +896,15 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
                     T.append((h, x['param'] + x.get('levelist', ''), x['_offset'], x['_length']))
         def un(t):
             h, cle, off, n = t; q = _get(S['u'](h, 'grib2'), log, 120, headers={'Range': f'bytes={off}-{off + n - 1}'})
+            for u2 in S.get('alt', []):   # même run, même fichier : les décalages de l'index sont les mêmes sur les deux serveurs
+                if q is not None: break
+                q = _get(u2(h, 'grib2'), log, 120, essais=2, headers={'Range': f'bytes={off}-{off + n - 1}'})
             if q is None: return t, None
             k = _grib_msgs(q.content)[0]; v = k['v'].reshape(k['Nj'], k['Ni'])
             if k['longitudeOfFirstGridPointInDegrees'] != -180 and k['longitudeOfFirstGridPointInDegrees'] < 1: v = np.roll(v, k['Ni'] // 2, 1)   # 0-360 → -180-180
             return t, v[IB].astype('f4')
         F = {h: {} for h in hs}
-        with ThreadPoolExecutor(16) as ex:
+        with ThreadPoolExecutor(10) as ex:
             for (h, cle, _, _), v in ex.map(un, T):
                 if v is not None: F[h][cle] = v
         if 'grille' not in S: S['grille'] = _Grille(LA, LO, 'reg', (90 - IB[0].start * .25, -180 + IB[1].start * .25, -.25, .25))
@@ -823,9 +950,10 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
         if b <= court and 'icon-d2' in ok_: L = [ok_['icon-d2']] + [ok_[x] for x in ('icon-eu', 'ifs') if x in ok_][:1]
         elif b <= court and 'icon-eu' in ok_: L = [ok_['icon-eu']]
         else: L = [ok_[x] for x in ('ifs', 'icon-eu') if x in ok_][:1]
-        plan.append((a, b, L))
+        alt = [ok_['icon-eu']] if L and L[0]['nom'] == 'ifs' and 'icon-eu' in ok_ else []   # secours : ICON-EU (jusqu'à +120 h) si une échéance d'IFS manque
+        plan.append((a, b, L, alt))
     besoin = {}
-    for a, b, L in plan:
+    for a, b, L, _ in plan:
         for S in L:
             for t in (a, b):
                 x = pas_de(S, t); besoin.setdefault(S['nom'], set()).update({x[0], x[1]})
@@ -847,6 +975,17 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
         with ThreadPoolExecutor(8) as ex: C.update(ex.map(lambda h, S=S: charge(S, h), hs[1:]))
         n_ok = sum(1 for h in hs if C.get((S['nom'], h)) is not None)
         log(f"neige fraîche : {S['nom']} {n_ok}/{len(hs)} échéances lues ({time.time() - T0:.0f} s)")
+    # secours : tranches d'IFS incomplètes → ICON-EU, s'il les couvre (échéances en plus, téléchargées seulement si besoin)
+    def manque_(S, a, b): return any(C.get((S['nom'], h)) is None for t in (a, b) for h in pas_de(S, t)[:2])
+    sec = {}
+    for a, b, L, alt in plan:
+        if alt and L and manque_(L[0], a, b):
+            for t in (a, b): x = pas_de(alt[0], t); sec.setdefault(alt[0]['nom'], set()).update({x[0], x[1]})
+    for S in SRC:
+        hs = sorted(h for h in sec.get(S['nom'], ()) if (S['nom'], h) not in C)
+        if not hs: continue
+        with ThreadPoolExecutor(8) as ex: C.update(ex.map(lambda h, S=S: charge(S, h), hs))
+        log(f"neige fraîche : secours {S['nom']} {sum(1 for h in hs if C.get((S['nom'], h)) is not None)}/{len(hs)} échéances ({time.time() - T0:.0f} s)")
     # diagnostic : valeurs absentes de la limite et de l'isotherme sur la France
     for S in SRC:
         x = next((C[(S['nom'], h)] for h in sorted(besoin.get(S['nom'], ())) if C.get((S['nom'], h))), None)
@@ -869,7 +1008,7 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
         return g(A) * (1 - f) + g(B) * f if f else g(A)
     # fondu au bord d'ICON-D2 : poids 0 hors domaine (cellule la plus proche à plus de 2,5 km), 1 à 15 km du bord
     wD2 = None
-    if D2 and 'grille' in D2 and any(S is D2 for _, _, L in plan for S in L):
+    if D2 and 'grille' in D2 and any(S is D2 for _, _, L, _ in plan for S in L):
         dedans = D2['grille'].dist < 2.5
         wD2 = np.clip(distance_transform_edt(dedans) * (e_ - o_) / Wc * 111 * math.cos(math.radians(45)) / 15, 0, 1).astype('f4')
     TAB = np.interp(np.arange(-160, 21) / 10, _CMM_T, _CMM_V).astype('f4')   # rapport cm/mm par dixième de degré, de -16 à +2 °C
@@ -879,9 +1018,9 @@ def neige_fraiche(SORTIE, CACHE, log, points=None):
         pla = np.array([p[0] for p in points]); plo = np.array([p[1] for p in points]); pz = np.array([p[2] for p in points], 'f4')
         pr = (_my(n_) - _my(pla)) / (_my(n_) - _my(s_)) * Hc - .5; pc = (plo - o_) / (e_ - o_) * Wc - .5; pcum = np.zeros(len(points), 'f4'); PJ = []
     acc = np.zeros((H, W), 'f4'); J = []; src_jour = [set() for _ in fins]; manque = 0; dur = {}; trou = False
-    for a, b, L in plan:
+    for a, b, L, alt in plan:
         tr = time.time(); parts = []
-        for S in L:
+        for S in (L if not (alt and L and manque_(L[0], a, b)) else alt):
             Pa, Pb = champ(S, a, 'TOT_PREC'), champ(S, b, 'TOT_PREC')
             if Pa is None or Pb is None: continue
             P = np.maximum(Pb - Pa, 0); Lm = (champ(S, a, 'SNOWLMT') + champ(S, b, 'SNOWLMT')) / 2; Z0 = (champ(S, a, 'HZEROCL') + champ(S, b, 'HZEROCL')) / 2

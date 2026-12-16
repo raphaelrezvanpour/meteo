@@ -73,7 +73,7 @@
 .mt-map{position:relative;overflow:hidden;background:#0F2342}
 .mt-ge{position:absolute;inset:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
 .mt-bul{position:absolute;z-index:3;pointer-events:none;transform:translate(-50%,calc(-100% - 12px));white-space:nowrap;padding:5px 10px;border-radius:9px;background:rgba(10,20,40,.92);border:1px solid rgba(255,255,255,.22);box-shadow:0 2px 10px rgba(0,0,0,.35);color:#fff;font:500 13px/17px Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums}.mt-bul b{font-weight:700}.mt-bul span{color:#C8D2E2}
-.mt-bul::after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:rgba(10,20,40,.92)}.mt-ge:active{cursor:grabbing}.mt-ws{position:absolute;inset:0;overflow:hidden}.mt-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}.mt-ws svg.mt-ct{position:absolute;pointer-events:none}
+.mt-bul .mt-bso{font-size:11.5px;font-weight:500;color:#C9D4E6}.mt-bul::after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:rgba(10,20,40,.92)}.mt-ge:active{cursor:grabbing}.mt-ws{position:absolute;inset:0;overflow:hidden}.mt-ws img{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}.mt-ws svg.mt-ct{position:absolute;pointer-events:none}
 .mt-gr{position:absolute;left:0;right:0;top:0;height:170px;background:linear-gradient(180deg,rgba(8,16,33,.92) 0%,rgba(8,16,33,.72) 36%,rgba(8,16,33,.3) 70%,rgba(8,16,33,0));pointer-events:none;z-index:1}
 .mt-top{position:absolute;z-index:2;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start}.mt-top>*{pointer-events:auto}
 .mt-ti h1{margin:0;color:#fff;font-size:40px;line-height:1.05;letter-spacing:-.02em}.mt-ti p{margin:6px 0 0;color:#C8D2E2;font-size:13.5px;line-height:1.35}
@@ -509,19 +509,21 @@
           if (e.k === 'me') return html`<span class="mt-me5" style=${`${ps(e.b, -5, -5)};background:${coulEp(e.m.hs)}`}></span>`;
           if (e.k === 'mel') return html`<span class="mt-ml5" style=${ps(e.b, e.d[0], e.d[1])}>${e.t}</span>`;
           return html`<span class=${'mt-lab' + (e.k === 'ms' ? ' mt-ms' : '')} style=${ps(e.b, e.d[0], e.d[1])}>${e.t}</span>`; })}</div></div></div>`; };
+    // grilles du survol de la couche affichée : épaisseur au sol (carte_fr.valeurs : épaisseur, source, altitude), ou neige à venir / soleil (jour par jour)
+    const VALS = couche === 'neige' && CF && CF.valeurs && CF.valeurs.ep ? CF.valeurs : SER && SER.valeurs ? SER.valeurs : null;
     // un simple toucher (ou clic) choisit la station la plus proche du doigt, à moins de 24 px ; ailleurs, il ferme la fiche de la station
     const onTap = (x, y, V) => { let b = null, bd = mob ? 26 : 18;
       // toucher le NOM d'une station la choisit aussi (pas seulement son point)
       for (const o of PX.current) { const l = o.lab; if (!l) continue; const px = o.b[0] * V.s + V.x + l[0], py = o.b[1] * V.s + V.y + l[1], m = mob ? 6 : 3; if (x >= px - m && x <= px + l[2] + m && y >= py - m && y <= py + l[3] + m) { choisir(o.id, false); return; } }
       for (const o of PX.current) { const d = Math.hypot(o.b[0] * V.s + V.x - x, o.b[1] * V.s + V.y - y); if (d < bd) { bd = d; b = o; } }
-      if (b) { setSv(null); choisir(b.id, false); } else { if (sel) setSel(null); if (mob && SER && SER.valeurs) setSv({ x, y, V, t: true }); } };
+      if (b) { setSv(null); choisir(b.id, false); } else { if (sel) setSel(null); if (mob && VALS) setSv({ x, y, V, t: true }); } };
     const choisir = (id, voir) => { setSel(id); if (voir) setVue(2); if (mob) setTimeout(() => { const e = ficheR.current; if (e) { const r = e.getBoundingClientRect(); if (r.top > innerHeight * .62) scrollBy({ top: r.top - innerHeight * .5, behavior: 'smooth' }); } }, 60); };
     // « près de ta ville » : un petit bouton (épingle) avec les outils de zoom, et un bouton dans la fiche
     const versVille = () => { setSel(null); setVue(x => x === 1 ? 0 : 1); };
     const epingle = viOk ? html`<button type="button" class="mt-ob" aria-pressed=${vue === 1 && !sel} aria-label=${`Centrer la carte sur ${vi.nom}`} title=${`Centrer la carte sur ${vi.nom}`} onClick=${versVille}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/></svg></button>` : null;
     const oeil = E.BtNoms({ on: rep, tog: basculeRep, cls: 'mt-ens', mot: 'les stations', detail: 'les stations, les chiffres, les noms, les frontières et ta ville', alerte: true });
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22 + NFH}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:${BAND + 12}px`;
-    const carte = html`<${Geste} key=${'g' + Hm + Wv + Math.round(Sw) + (v1 ? 'v' + vue + (vue === 2 ? sel : '') : '')} v0=${{ s: 1, x: 0, y: 0 }} v1=${v1} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${[epingle, oeil]} onTap=${onTap} onSurvol=${SER && SER.valeurs ? (x, y, V, t) => setSv(x == null ? null : { x, y, V, t }) : null}/>`;
+    const carte = html`<${Geste} key=${'g' + Hm + Wv + Math.round(Sw) + (v1 ? 'v' + vue + (vue === 2 ? sel : '') : '')} v0=${{ s: 1, x: 0, y: 0 }} v1=${v1} borne=${borne} mob=${mob} outils=${outils} rendu=${rendu} extra=${[epingle, oeil]} onTap=${onTap} onSurvol=${VALS ? (x, y, V, t) => setSv(x == null ? null : { x, y, V, t }) : null}/>`;
     // ---------- boutons de la carte ----------
     const CO = [['neige', 'Neige'], ['ouv', mob ? 'Ouverture' : 'Pistes ouvertes'], ['avenir', 'Neige à venir'], ['soleil', SO ? 'Soleil' : 'Soleil demain']];
     // couches : ruban en bas sur mobile ; sur ordinateur, petite commande compacte sur une ligne (A, sous la réponse) ou dans la barre du bas (B, avec la légende)
@@ -547,7 +549,19 @@
           : html`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 1.8v10.4a.6.6 0 0 0 .9.5l8.2-5.2a.6.6 0 0 0 0-1L4.4 1.3a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>`}</button>
           <div class="mt-nfd">${SER.jours.map((d, k) => html`<button type="button" aria-pressed=${jC === k + 1} aria-label=${soOn ? `Soleil ${jLabS(d.jour)}` : `D’ici ${jLab(d.jour, true)}`} onClick=${() => { nfAuto.current = false; setLec(false); setJn(k + 1); }}>${jLab(d.jour)}<b>${+d.jour.slice(8)}</b></button>`)}</div></div></div>` : null;
     // bulle du survol : position à l'écran → carte (même projection que les calques : vue V, puis boîte l0, t0, Sw, Sh) → point de la grille de valeurs
-    const bulle = (() => { if (!sv || !SER || !SER.valeurs) return null; const J_ = SER.jours[jC - 1]; if (!J_ || !J_.val) return null;
+    const bulle = (() => { if (!sv) return null;
+      if (couche === 'neige' && VALS && VALS.ep) {   // épaisseur au sol : cm = (v / 12)² (255 : sans donnée), source 1 modèle / 2 bulletin du massif
+        const fx = ((sv.x - sv.V.x) / sv.V.s - l0) / Sw, fy = ((sv.y - sv.V.y) / sv.V.s - t0) / Sh; if (fx < 0 || fx >= 1 || fy < 0 || fy >= 1) return null;
+        const A = valG(VALS.alt), G = valG(VALS.ep), Sr = VALS.src ? valG(VALS.src) : null; if (!A || !G) return null;
+        const i = Math.min(G.h - 1, Math.floor(fy * G.h)) * G.w + Math.min(G.w - 1, Math.floor(fx * G.w)), za = A.a[i], v = G.a[i]; if (!za || v === 255) return null;
+        const c = (v / 12) ** 2, sr = Sr ? Sr.a[i] : 1;
+        // point visé → latitude, longitude (même Mercator que la carte), pour nommer le massif du bulletin
+        const yN = myR(B[3]), yS = myR(B[1]), laP = Math.atan(Math.sinh(yN - fy * (yN - yS))) * 180 / Math.PI, loP = B[0] + fx * (B[2] - B[0]);
+        const ms = sr === 2 && M.massifDe ? M.massifDe(laP, loP) : null;
+        const t = c < 1 ? html`pas de neige au sol` : html`<b>${Math.round(c)}${NB}cm</b> de neige au sol`;
+        const so = sr === 2 ? `d’après le bulletin Météo-France${ms && ms.n ? ` (${ms.n})` : ' du massif'}` : 'estimation des modèles';
+        const x = cl(sv.x, 110, Wv - 110); return html`<div class="mt-bul" aria-hidden="true" style=${`left:${x.toFixed(0)}px;top:${Math.max(48, sv.y).toFixed(0)}px`}>${t}<span> · ${mT(Math.round(za * 20 / 10) * 10)}</span><br/><span class="mt-bso">${so}</span></div>`; }
+      if (!SER || !SER.valeurs) return null; const J_ = SER.jours[jC - 1]; if (!J_ || !J_.val) return null;
       const fx = ((sv.x - sv.V.x) / sv.V.s - l0) / Sw, fy = ((sv.y - sv.V.y) / sv.V.s - t0) / Sh; if (fx < 0 || fx >= 1 || fy < 0 || fy >= 1) return null;
       const A = valG(SER.valeurs.alt), G = valG(J_.val); if (!A || !G) return null;
       const i = Math.min(G.h - 1, Math.floor(fy * G.h)) * G.w + Math.min(G.w - 1, Math.floor(fx * G.w)), za = A.a[i], v = G.a[i]; if (!za) return null;   // 0 : mer
@@ -616,7 +630,7 @@
         <p class="mt-src">Ouverture et hauteurs : déclarées par les stations, relayées par <a href="https://skiradar.fr" target="_blank" rel="noopener">skiradar.fr</a>${SK.t ? `, flux du ${dC(SK.t)} à ${hP(Date.parse(SK.t))}` : ''}.</p></div>`; };
     const fiche = selS ? html`<${FicheS} s=${selS}/>` : html`<${FicheAcc}/>`;
     // ---------- légende ----------
-    const legC = couche === 'neige' ? html`${CF && html`<${Barre}/><span>épaisseur estimée par les modèles (cm)</span>`}${SK && html`<span class="mt-lg"><b style="display:inline-block;background:#CFEFF5;color:#13224A;border-radius:4px;padding:0 4px;font-size:10.5px;line-height:14px">90</b>neige en haut des pistes (cm), d’après la station</span><span class="mt-lg"><i class="mt-v"></i>pas de bulletin récent</span>`}${zOk && html`<span class="mt-lg"><i class="mt-dm" style="background:#CFEFF5"></i>hauteur mesurée (Météo-France, zoom)</span>`}`
+    const legC = couche === 'neige' ? html`${CF && html`<${Barre}/><span>${CF && CF.bra ? 'épaisseur au sol (cm) : bulletins Météo-France dans les massifs, modèles ailleurs' : 'épaisseur estimée par les modèles (cm)'}</span>`}${SK && html`<span class="mt-lg"><b style="display:inline-block;background:#CFEFF5;color:#13224A;border-radius:4px;padding:0 4px;font-size:10.5px;line-height:14px">90</b>neige en haut des pistes (cm), d’après la station</span><span class="mt-lg"><i class="mt-v"></i>pas de bulletin récent</span>`}${zOk && html`<span class="mt-lg"><i class="mt-dm" style="background:#CFEFF5"></i>hauteur mesurée (Météo-France, zoom)</span>`}`
       : couche === 'ouv' ? html`<span class="mt-lg"><i style="background:#2FA35B"></i>60 % des pistes et plus</span><span class="mt-lg"><i style="background:#A8CC3A"></i>25 à 60 %</span><span class="mt-lg"><i style="background:#F2A33A"></i>moins de 25 %</span><span class="mt-lg"><i style="background:#9AA3B2"></i>fermée</span><span class="mt-lg"><i class="mt-v"></i>pas de bulletin</span>`
       : nfOn ? html`<span>Neige fraîche prévue d’ici ${jLab(AV.jours[jC - 1].jour, true)} (cm) :</span><span class="mt-nfl">${NFS.map(([v, c], i) => html`<i style=${'background:' + c}></i><span>${i === NFS.length - 1 ? v + '+' : v}</span>`)}</span>${MGS.length > 0 && html`<span class="mt-lg"><b style=${`display:inline-block;background:${NFS[2][1]};color:#fff;border-radius:4px;padding:0 4px;font-size:10.5px;line-height:14px`}>+12</b>en haut des pistes, stations suivies${kMax && kMax < NAV && !AV.stations ? ` (jusqu’à ${jLab(AV.jours[kMax - 1].jour, true).replace(' au soir', '').replace(' soir', '')})` : ''}</span>`}`
       : soOn ? html`<span>Soleil ${jLabS(SO.jours[jC - 1].jour)} :</span><span class="mt-eb" style="min-width:170px" aria-label="Échelle de la part du jour au soleil, du gris au grand soleil"><i style=${`background:${GRADS}`}></i><span><b style="font-weight:500">gris</b><b style="font-weight:500">éclaircies</b><b style="font-weight:500">grand soleil</b></span></span>${MGS.length > 0 && html`<span class="mt-lg"><b style=${`display:inline-block;background:${coulSO(.9)};color:#13224A;border-radius:4px;padding:0 4px;font-size:10.5px;line-height:14px`}>7${NB}h</b>de soleil en haut des pistes, stations suivies</span>`}`
