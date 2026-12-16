@@ -2216,3 +2216,39 @@ aside.pnx-ferme{transform:translateX(calc(100% + 160px))!important;visibility:hi
 @media(max-width:700px){.ap-hero picture img{object-position:50% 100%}.ap-hero-in{padding-bottom:128px}.ap-hero::after{background:linear-gradient(180deg,rgba(8,20,48,.2) 0%,rgba(8,20,48,0) 30%,rgba(8,20,48,.05) 55%,rgba(8,18,40,.7) 100%)}}
 .ap-sous{text-shadow:0 1px 12px rgba(5,14,34,.55)}
 @media(max-width:900px){.ap-hero{min-height:min(78svh,700px)}}
+/* ===== menu ordinateur (16/12) : Prévisions · En direct · Modèles · Montagne · Suivis ▾ ; cloche « Alertes » à droite ===== */
+.nd-ws{position:static}
+.nd-b{position:relative}
+.nd-pt{position:absolute;top:calc(50% - 13px);right:13px;width:8px;height:8px;border-radius:50%;background:#D7263D;box-shadow:0 0 0 2px #fff}
+body.cield .nd-pt{top:4px;right:20px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.nd-b:focus-visible,.navd>a:focus-visible,.nd-al:focus-visible{outline:2px solid #2563C9;outline-offset:2px;border-radius:6px}
+body.cield .nd-b:focus-visible,body.cield .navd>a:focus-visible,body.cield .nd-al:focus-visible{outline-color:#fff}
+.nd-al{display:flex;align-items:center;gap:7px;height:44px;padding:0 12px;margin-left:auto;border-radius:10px;color:var(--mu);font-weight:600;text-decoration:none;white-space:nowrap}
+.nd-al:hover{background:#F3F0E8;color:var(--k)}
+.nd-al[aria-current]{color:var(--k);background:#EEF3FC}
+.nd-al+.find{margin-left:0}
+body.cield .nd-al{color:#fff;text-shadow:0 1px 2px rgba(8,18,40,.4)}
+body.cield .nd-al:hover,body.cield .nd-al[aria-current]{background:rgba(255,255,255,.18)}
+@media(max-width:900px){.nd-al{display:none}.nd-al+.find{margin-left:auto}}
+@media(max-width:1180px) and (min-width:901px){.nd-al span{display:none}.nd-al{padding:0 10px}}
+.nd-pm{flex-direction:column;gap:14px}
+.nd-cols{display:flex;gap:18px}
+.nd-haut{display:flex;gap:14px;align-items:stretch}
+.nd-tpb{flex:0 0 300px;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:#FFF1E4;border:1px solid #F3C99A;color:#5A2C05;text-decoration:none}
+.nd-tpb i{flex:none;width:10px;height:10px;border-radius:50%;background:#D7263D;box-shadow:0 0 0 4px rgba(215,38,61,.18)}
+.nd-tpb span{display:flex;flex-direction:column;font-size:12.5px;line-height:1.35;color:#7A4A1E}.nd-tpb b{font-size:15px;color:#5A2C05}
+.nd-tpb:hover,.nd-tpb:focus-visible{background:#FFE8D3;outline:none}.nd-tpb:focus-visible{box-shadow:0 0 0 2px #2563C9}
+.nd-pres{flex:1;min-width:0;padding:10px 14px 8px;border-radius:12px;background:#FFF4F2;border:1px solid #F4CFC7}
+.nd-pres>p{margin:0 0 4px;font-size:12px;font-weight:700;color:#B3261E}
+.nd-pres>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 18px}
+.nd-pres a{display:flex;align-items:center;gap:10px;padding:7px 6px;margin:0 -6px;border-radius:8px;color:#0F1B2D;text-decoration:none}
+.nd-pres a:hover,.nd-pres a:focus-visible{background:#FCE5E0;outline:none}.nd-pres a:focus-visible{box-shadow:0 0 0 2px #2563C9}
+.nd-pres i{flex:none;width:10px;height:10px;border-radius:50%}
+.nd-pres span{flex:1;min-width:0;display:flex;flex-direction:column;font-size:12.5px;color:#5A6478;line-height:1.3}.nd-pres b{font-size:14.5px;color:#0F1B2D}
+.nd-p a,.nd-p b,.nd-p span{text-shadow:none}
+.navd>a,.nd-b{white-space:nowrap}
+@media(max-width:1100px) and (min-width:901px){.top{gap:8px 20px}.navd{gap:14px}body.cield .navd{gap:2px}body.cield .nav a,body.cield .nd-b{padding:0 9px}.find{width:200px}}
+/* liens du menu déroulant : pas des onglets (les styles .nav a de l'en-tête, y compris sur le ciel, ne s'appliquent pas) */
+.navd .nd-p .nd-tpb,body.cield .navd .nd-p .nd-tpb{height:auto;padding:12px 14px;border-radius:12px;background:#FFF1E4;color:#5A2C05;font-weight:400;text-shadow:none;box-shadow:none}
+.navd .nd-p .nd-pres a,body.cield .navd .nd-p .nd-pres a{height:auto;padding:7px 6px;border-radius:8px;background:none;color:#0F1B2D;font-weight:400;text-shadow:none;box-shadow:none}
+body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-p .nd-tpb:hover{background:#FFE8D3}
