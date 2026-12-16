@@ -115,6 +115,16 @@ def fin(carte, h, Z):
     la, lo = axes(Z); R, C = np.meshgrid((LATF - la[0]) / (la[1] - la[0]), (LONF - lo[0]) / (lo[1] - lo[0]), indexing='ij'); f, o = FIN[carte]
     v = gaussian_filter(map_coordinates(np.nan_to_num(Z.astype('f4')), [R, C], order=1, mode='nearest'), .5)
     Image.fromarray(np.clip(np.floor((v - o) * f), 0, 255).astype('u1'), 'L').save(f'{OUT}/fin_{carte}_h{h:02d}.webp', lossless=True, quality=80, method=4)
+# cartes à classes (neige au sol, neige fraîche ; maquette « cartes nettes ») : au lieu d'une image déjà coloriée, la « coordonnée de classe » sans perte
+# (0 = pas de neige, k = k-ième seuil atteint, la part entre deux seuils en continu, 20 crans par classe) ; le navigateur l'interpole et colorie chaque pixel
+# de l'écran par palier net : les limites restent nettes à tout zoom. Rien en mer (comme les images).
+CLS = {'neigesol': [1, 2, 5, 10, 20, 30, 50, 75, 100, 150, 200], 'neigefr': [1, 2, 5, 10, 15, 20, 30, 40, 50, 75, 100]}
+TERF = cv2.resize(TERRE, (WF, HF), interpolation=cv2.INTER_AREA)
+def fincl(carte, h, Z):
+    la, lo = axes(Z); R, C = np.meshgrid((LATF - la[0]) / (la[1] - la[0]), (LONF - lo[0]) / (lo[1] - lo[0]), indexing='ij'); B = CLS[carte]; FIN[carte] = (20, 0)
+    v = gaussian_filter(map_coordinates(np.nan_to_num(Z.astype('f4')), [R, C], order=1, mode='nearest'), .5)
+    t = np.interp(v, [0] + B + [2 * B[-1]], np.arange(len(B) + 2)) * (TERF > .45)
+    Image.fromarray(np.clip(np.floor(t * 20), 0, 255).astype('u1'), 'L').save(f'{OUT}/fin_{carte}_h{h:02d}.webp', lossless=True, quality=80, method=4)
 PAS_I = .75 if EU else .2; LI, OI = np.arange(LA1, LA0 - 1e-6, -PAS_I), np.arange(LO0, LO1 + 1e-6, PAS_I)
 ISO = {'u300': (10, 0, 1), 'v300': (10, 0, 1), 'z300': (10, 0, 4), 'u10': (10, 0, 1), 'v10': (10, 0, 1), 'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
 def iso(nom, h, Z, hors):
@@ -227,9 +237,9 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
     fr = None
     if 'ctp' in d:
         CMH[h] = cm; av = [k for k in CMH if k <= h - 24]; fr = np.clip(cm - (CMH[max(av)] if av else 0), 0, None)
-        webp(neige_sol(gaussian_filter(ech(fr), .6)), f'neigefr_h{h:02d}'); CARTES.add('neigefr')
+        webp(neige_sol(gaussian_filter(ech(fr), .6)), f'neigefr_h{h:02d}'); CARTES.add('neigefr'); fincl('neigefr', h, fr)
     if 'sd' in d:
-        sdc = np.clip(np.nan_to_num(f32('sd')), 0, None); webp(neige_sol(gaussian_filter(ech(sdc), .6)), f'neigesol_h{h:02d}'); CARTES.add('neigesol')
+        sdc = np.clip(np.nan_to_num(f32('sd')), 0, None); webp(neige_sol(gaussian_filter(ech(sdc), .6)), f'neigesol_h{h:02d}'); CARTES.add('neigesol'); fincl('neigesol', h, sdc)
         valeurs('neigesol', h, [(sdc, H2, 10), (fr if fr is not None and fr.shape == sdc.shape else np.zeros_like(sdc), H2, 10)])
     elif 'neigesol' in CARTES: J['manque'].append('neigesol'); webp(FOND, f'neigesol_h{h:02d}')
     if fr is not None:
@@ -265,7 +275,7 @@ for k, F in FLUX.items():   # un fichier par carte : les tuiles de mouvement des
 poids = {}
 for f in os.listdir(OUT): k = f.rsplit('_h', 1)[0]; poids[k] = poids.get(k, 0) + os.path.getsize(f'{OUT}/{f}')
 IX = {'modele': 'AROME 0,025°' if AROME else M.get('nom'), 'run': M['run'], 'echeances': ECH, 'cartes': sorted(CARTES), 'W': W, 'H': H, 'image': [WI, HI], 'fenetre': [LO0, LO1, LA0, LA1], 'iso': {'pas': PAS_I, 'nlat': len(LI), 'nlon': len(OI), 'champs': {k: v[:2] for k, v in ISO.items()}}, 'flux': {'nx': FX, 'ny': FY, 'cartes': sorted(k for k, F in FLUX.items() if F)},
-           'valeurs': {'pas': PAS_V, 'nlat': len(LV), 'nlon': len(OV)}, 'fin': {'image': [WF, HF], 'cartes': {k: v for k, v in FIN.items() if k in CARTES}}}
+           'valeurs': {'pas': PAS_V, 'nlat': len(LV), 'nlon': len(OV)}, 'fin': {'image': [WF, HF], 'cartes': {k: v for k, v in FIN.items() if k in CARTES}, 'classes': {k: v for k, v in CLS.items() if k in CARTES}}}
 if not AROME:   # autres modèles : qui, quelle maille, pas des précipitations ; le fichier de mouvement va d'une échéance à la suivante
     IX.update(mod=M.get('mod'), res=M.get('res'), source=M.get('source'), licence=M.get('licence'), pas=[h - p for p, h in zip([ECH[0]] + ECH[:-1], ECH)], flux_paires=True)
     IX['pas'][0] = IX['pas'][1] if len(ECH) > 1 else 1
