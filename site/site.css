@@ -1538,6 +1538,9 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7fp .t7c b{font-size:11px;font-weight:800;margin-bottom:2px;white-space:nowrap}.t7fp .t7c>i{display:block;width:min(60%,26px);border-radius:3px 3px 0 0}
 .t7fp .t7c small{position:absolute;left:0;right:0;bottom:1px;font-size:9.5px;font-weight:600;color:#7A8394}
 /* risque de pluie sans pluie prévue : petite goutte pâle et le %, posés sur la ligne de base ; ligne basse s'il ne pleut nulle part ce jour-là */
+/* risque notable sans pluie prévue (rk7) : petit flocon ou petite goutte, pâles, sous le picto du ciel */
+.t7ri{position:relative;display:block;line-height:0}.t7rk{position:absolute;left:50%;bottom:-3px;width:8px;height:8px;margin-left:-4px;pointer-events:none;color:#9FC9F3}.t7rk.p{width:6px;height:9px;margin-left:-3px}
+.vd-b7 .t7rk{bottom:-4px;width:10px;height:10px;margin-left:-5px}.vd-b7 .t7rk.p{width:7px;height:10px;margin-left:-3.5px}
 .t7pq{display:inline-flex;align-items:center;gap:2px;margin-bottom:3px;font-size:9.5px;font-weight:600;color:#8A93A3;white-space:nowrap}.t7gt{flex:none;color:#A9C4EA}
 .t7fp.pq{height:26px}
 .t7fp.sec{height:24px}.t7sec{position:absolute;grid-column:1/-1;grid-row:1;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#8A93A3;z-index:1}
