@@ -288,6 +288,7 @@
   const BUL_CSS = `.vgh-bul{position:absolute;z-index:4;pointer-events:none;background:rgba(9,18,36,.92);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:6px 10px;font-size:12.5px;line-height:1.35;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .vgh-bul b{font-size:15px;font-weight:700}.vgh-bul span{display:block;color:#C8D2E2}`;
   return function Vagues() {
+    const pnF = E.usePnx('vagues', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J0, setJ] = useState(null), [err, setErr] = useState(false), [zone, setZone] = useState(null), [i, setI] = useState(0), [jeu, setJeu] = useState(false), [prets, setPrets] = useState(0);
     const [sel, setSel] = useState(null), [cible, setCible] = useState(null), [rep, setRep0] = useState(repLu), [P, setP] = useState(null), [FL, setFL] = useState({}), [LT, setLT] = useState(null), [, tic] = useState(0);
     const [grp, setGrp] = useState(null), [gsp, setGsp] = useState(null), [q, setQ] = useState(''), [pl, setPl] = useState(false), [ko, setKo] = useState(false), haut = useRef(null);
@@ -348,7 +349,7 @@
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0;
     const TIROIR = 22, RUB = 36;
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(540, innerHeight - hh)));
-    const hautT = mob ? 62 : 252, PANEL = mob ? 0 : Math.max(16, (Wv - 1240) / 2) + 380 + 24,   // fiche : 380 px, à max(16 px, (écran − 1240) / 2) du bord droit (son CSS), plus 24 px d'écart
+    const hautT = mob ? 62 : 252, PANEL = mob ? 0 : pnF ? 24 : Math.max(16, (Wv - 1240) / 2) + 380 + 24,   // fiche : 380 px, à max(16 px, (écran − 1240) / 2) du bord droit (son CSS), plus 24 px d'écart
       BAND = mob ? 0 : 52;
     const mg = mob ? [hautT, 0, TIROIR + RUB + 16, 0] : [hautT, PANEL, BAND + 8, 0];
     const T = Z.taille_hd || Z.taille || [1600, 1174], tb = Z.taille || T, s0 = Math.max(Wv / tb[0], Hm / tb[1]), IW = tb[0] * s0, IH = tb[1] * s0;
@@ -509,7 +510,7 @@
       : html`<section class="vgh vgh-d" style="margin-top:-22px" ref=${haut}>
         <div class="vgh-map" style=${`height:${Hm}px`} ...${surCarte}>${carte}${bulle}<div class="vgh-gr"></div>
           <div class="vgh-top">${titre}${verdict}${zonesSw && html`<div class="vgh-sw" role="group" aria-label="Zone">${zonesSw}</div>`}</div>
-          <aside class="vgh-pn">${fiche}${retour}</aside>${band}</div></section>`;
+          <aside class=${'vgh-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="vagues"/>`}${fiche}${retour}</aside>${pnF && html`<${E.PnxO} id="vagues"/>`}${band}</div></section>`;
 
     // ---------- dessous : chiffres, côtes, tempêtes, spots, comprendre ----------
     const vers = s => { const z = zDe(s.la, s.lo); if (z) setZone(z); setSel({ k: 's', id: s.id }); setCible({ la: s.la, lo: s.lo, s: 3, z, n: Date.now() }); if (haut.current) haut.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); };

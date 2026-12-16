@@ -219,6 +219,7 @@
   }
 
   return function Pollens() {
+    const pnF = E.usePnx('pollens', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [pk, setPk] = useState('toutes'), [di, setDi] = useState(0), [G, setG] = useState(undefined);
     const [lib, setLib] = useState(null), refMap = E.useRef(null);
     useEffect(() => { const L = libreDe(refMap.current); if (L && L[3] - L[1] > 80 && (!lib || L.some((x, i) => Math.abs(x - lib[i]) > 6))) setLib(L); });
@@ -286,7 +287,7 @@
     // ---------- le haut de page : carte de l'Europe plein cadre qu'on déplace et qu'on zoome, titre posé dessus, fiche à droite (tiroir sur mobile) ----------
     const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0;
-    const TIROIR = mob ? 22 : 0, RUB = 36, pan = 440, gx = Math.max(24, (Wv - 1240) / 2);
+    const TIROIR = mob ? 22 : 0, RUB = 36, pan = pnF ? 24 : 440, gx = Math.max(24, (Wv - 1240) / 2);
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(580, innerHeight - hh)));
     const alerte = perime || retard || !dispo;   // alerte sur les données : sur téléphone, la réponse passe sur deux lignes
     const hautT = mob ? (alerte ? 86 : 66) : 226;   // place prise en haut par le titre, la réponse et les boutons
@@ -390,7 +391,7 @@
       : html`<section class="po3 po3-d" style="margin-top:-22px">
         <div class="po3-map" ref=${refMap} style=${`height:${Hm}px${carteJ ? '' : ';background:#0D1B2E'}`}>${carte}<div class="po3-gr"></div>
           <div class="po3-top">${titre}${verdict}${swP}</div>
-          <aside class="po3-pn">${fiche}</aside>${band}</div></section>`;
+          <aside class=${'po3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="pollens"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="pollens"/>`}${band}</div></section>`;
 
     // ---------- dessous : la saison, le calendrier, les jours à venir, les villes, comprendre ----------
     const S = J.saison || {}, an = S.an || +auj.slice(0, 4), sv = proche && proche[0] <= 60 ? proche[1] : null, SV = sv && sv.saison ? sv.saison : null;

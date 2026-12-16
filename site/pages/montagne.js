@@ -260,6 +260,7 @@
   // variante A choisie par Raph (14/12) : titre + une ligne + couches compactes (le code de la variante B reste inactif)
   const VAR = 'a';
   return function Montagne() {
+    const pnF = E.usePnx('montagne', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), topR = useRef(null), ficheR = useRef(null), PX = useRef([]), planC = useRef(new Map()),   // PX : positions à l'écran du dernier dessin (choisir une station d'un simple toucher)
       [boite, setBoite] = useState(null), [, setPolice] = useState(0);
     const [rep, setRep] = useState(true);
@@ -353,7 +354,7 @@
 
     // ---------- géométrie du haut de page (mêmes règles que Cyclones et Enneigement) ----------
     const hh = (document.querySelector('header.top') || {}).offsetHeight || (mob ? 60 : 72), Wv = document.documentElement.clientWidth || innerWidth;
-    const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36, BAND = !mob && VAR === 'b' ? 66 : 46, DROITE = 440;   // B : les couches sont dans la barre du bas, avec la légende (deux lignes)
+    const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36, BAND = !mob && VAR === 'b' ? 66 : 46, DROITE = pnF ? 24 : 440;   // B : les couches sont dans la barre du bas, avec la légende (deux lignes)
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hh - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(560, innerHeight - hh)));
     const hautT = mob ? Math.max(58, boite ? boite.b + 6 : 58) : 0;
     // zone visible (rien de posé dessus) : ordinateur, à gauche de la fiche et au-dessus du bandeau ; mobile, entre le titre et le ruban
@@ -633,7 +634,7 @@
       : html`<section class=${'mts mt-d mt-v' + VAR} style="margin-top:-22px">
         <div class="mt-map" style=${`height:${Hm}px`}>${carte}${bulle}${VAR === 'a' && html`<div class="mt-gr"></div>`}
           ${VAR === 'b' ? html`<div class="mt-top mt-bar" ref=${topR}>${titreD}<span class="mt-sep"></span>${verdict}</div>` : html`<div class="mt-top mt-va" ref=${topR}>${titreD}${verdict}${sw}${lecteur}</div>`}
-          <aside class="mt-pn">${fiche}</aside><div class="mt-sb">${VAR === 'b' ? sw : ''}${legC}<span class="mt-cr">${credit}</span></div></div></section>`;
+          <aside class=${'mt-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="montagne"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="montagne"/>`}<div class="mt-sb">${VAR === 'b' ? sw : ''}${legC}<span class="mt-cr">${credit}</span></div></div></section>`;
 
     // ---------- sections ----------
     const brM = BR ? BR.massifs.filter(m => m.rmax) : [], rMax = brM.length ? Math.max(...brM.map(m => m.rmax)) : null;

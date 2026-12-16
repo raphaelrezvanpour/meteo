@@ -95,6 +95,7 @@
   }
 
   function voile(kind, lum) {
+    if (beauOn(kind)) return .07;
     lum = cielLum(kind, lum);
     var v = VOILE2[kind + '/' + lum];
     if (v !== undefined) return v;
@@ -183,7 +184,65 @@
       var tc = lum === 'aube' ? '40,22,52' : '10,22,46';
       s += '<defs><linearGradient id="' + gid + 'w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgb(' + tc + ')" stop-opacity="' + f3(a * .75) + '"/><stop offset="1" stop-color="rgb(' + tc + ')" stop-opacity="' + f3(Math.min(.92, a * 1.15)) + '"/></linearGradient></defs><rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'w)"/>';
     }
+    // lisibilité de la phrase (16/12, demande de Raph) : par temps gris et clair (neige, brouillard, couvert, pluie), un voile local, seulement derrière la phrase et la ligne du vent,
+    // fondu en haut et en bas (pas de voile sur tout le ciel) ; objectif : jaune ≥ 3:1 et blanc ≥ 4,5:1 sur le fond nu. Rien la nuit (déjà sombre) ni par beau temps (cielBeau).
+    var vt = lum === 'nuit' ? 0 : (VTX[kind] || 0);
+    if (vt > 0) s += '<defs>' + stops(gid + 'vt', [[0, '#0A1630', 0], [.4, '#0A1630', 0], [.52, '#0A1630', f2(vt)], [.8, '#0A1630', f2(vt)], [.92, '#0A1630', 0]]) + '</defs><rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'vt)"/>';
     return s + '</svg>';
+  }
+
+  // ---------- ciel du beau temps (choix de Raph, 16/12) : soleil, peu nuageux et éclaircies ----------
+  // Azur réaliste (zénith profond, horizon lumineux derrière les massifs, halo du soleil) ; en fin d'après-midi, l'horizon se dore (le haut, derrière le texte, reste azur) ;
+  // par temps peu nuageux ou éclaircies seulement : quelques cumulus (base plate, dessous ombré) placés haut, dans la zone libre à droite de la température,
+  // jamais sur les massifs ni derrière le texte, qui flottent doucement sur place (pas de traversée de l'écran). Coucher et nuit claire de la même famille.
+  // Essai : ?cielh=0..1 force la course du soleil (0 lever, 1 coucher) ; ?ciel=soleil-jour|passages-aube|… (DBG d'app.js) force le temps et le moment.
+  var QSV = (function () { try { return new URLSearchParams(location.search); } catch (e) { return { get: function () { return null; } }; } })();
+  var BEAU = { soleil: 1, passages: 1, eclaircies: 1 };
+  // voile local derrière la phrase, par temps clair et gris (voir plus haut) : intensité par temps
+  var VTX = { neige: .3, brouillard: .22, couvert: .18, pluie: .2, mele: .16, averses: .06, averses_neige: .06 };
+  function beauOn(kind) { return !!BEAU[kind]; }
+  function stops(id, arr) { return '<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' + arr.map(function (s) { return '<stop offset="' + s[0] + '" stop-color="' + s[1] + '"' + (s[2] != null ? ' stop-opacity="' + s[2] + '"' : '') + '/>'; }).join('') + '</linearGradient>'; }
+  function halo(id, col, op) { return '<radialGradient id="' + id + '"><stop offset="0" stop-color="' + col + '" stop-opacity="' + op + '"/><stop offset=".18" stop-color="' + col + '" stop-opacity="' + f2(op * .55) + '"/><stop offset=".45" stop-color="' + col + '" stop-opacity="' + f2(op * .18) + '"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></radialGradient>'; }
+  function etoiles(R, w, h, n) { var s = '', i; for (i = 0; i < n; i++) s += '<circle' + (i % 3 ? '' : ' class="sc"') + ' cx="' + f0(R.u(0, w)) + '" cy="' + f0(R.u(0, h * .62)) + '" r="' + R.c([.5, .7, .9, 1.1]) + '" fill="#fff" opacity="' + f2(R.u(.45, .95)) + '"/>'; return s; }
+  // un cumulus : dôme de bulles, base plate, dessus éclairé et dessous ombré (dégradé), bord net ; s = taille (1 ≈ 116 px de large)
+  function cumulus(R, gid, x, y, s, k) {
+    var id = gid + 'cu' + k, b = '', n = 5 + Math.floor(R() * 3), i;
+    for (i = 0; i < n; i++) { var u = i / (n - 1), cx = x + (u - .5) * 92 * s, r = (16 + 20 * Math.sin(Math.PI * u) + R.u(-3, 4)) * s; b += '<circle cx="' + f1(cx) + '" cy="' + f1(y - r * .55) + '" r="' + f1(r) + '"/>'; }
+    b += '<rect x="' + f1(x - 58 * s) + '" y="' + f1(y - 14 * s) + '" width="' + f1(116 * s) + '" height="' + f1(14 * s) + '" rx="' + f1(7 * s) + '"/>';
+    return '<clipPath id="' + id + 'k"><rect x="' + f1(x - 80 * s) + '" y="' + f1(y - 90 * s) + '" width="' + f1(160 * s) + '" height="' + f1(90 * s) + '"/></clipPath><g clip-path="url(#' + id + 'k)" fill="url(#' + gid + 'cg)">' + b + '</g>';
+  }
+  // places des cumulus (fractions de la largeur et de la hauteur du bandeau) : mobile, à droite de la température, sous l'étoile des favoris, au-dessus de la phrase ;
+  // grand écran, entre la température et la carte. [x, y de la base, taille]
+  var CU_M = [[.83, .47, .42], [.68, .39, .3], [.92, .33, .26]], CU_L = [[.33, .33, .55], [.25, .26, .38], [.4, .24, .32]];
+  function cielBeau(kind, lum, w, h, gid, t) {
+    var R = rng('beau' + kind), s = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;display:block"><defs>', d = '', i;
+    var hp = QSV.get('cielh'); t = hp != null && hp !== '' && !isNaN(+hp) ? Math.max(0, Math.min(1, +hp)) : (t == null || isNaN(t) ? .5 : Math.max(0, Math.min(1, t)));
+    var nuit = lum === 'nuit', aube = lum === 'aube';
+    // doré de fin d'après-midi : de 0 à 1 entre 72 % et 94 % de la journée, plafonné (seul le bas du ciel se teinte, sous la phrase)
+    var g = !nuit && !aube ? Math.max(0, Math.min(1, (t - .72) / .22)) * .85 : 0, m = function (a, b) { return mix(a, b, g); };
+    var C;
+    if (nuit) C = [[0, '#030A22'], [.5, '#0A1B47'], [.82, '#18326E'], [1, '#2B4A86']];
+    else if (aube) C = [[0, '#1B2A6A'], [.4, '#40418A'], [.7, '#7E4A86'], [.86, '#E3866E'], [1, '#FFC98A']];
+    else C = [[0, '#0A46A6'], [.45, m('#1866CE', '#1A5FC0')], [.74, m('#2C7DDA', '#4F70B8')], [.84, m('#62A6EA', '#E59A78')], [.92, m('#A4D0F4', '#F8B978')], [1, m('#CFE9FC', '#FFD592')]];
+    s += stops(gid + 'c', C);
+    // halo : en haut à droite le jour (la lumière vient de là), bas sur l'horizon à l'aube et au coucher ; il descend vers l'horizon avec le doré
+    var hx = w * .9, hy = h * .02, hc = '#FFF4D6', ho = .7, hr = w * .95;
+    if (aube) { hx = w * .74; hy = h * .86; hc = '#FFD08A'; ho = .75; hr = w * .95; }
+    else if (g > 0) { hx = w * (.9 - .12 * g); hy = h * (.02 + 1.06 * g); hc = mix('#FFF4D6', '#FFC27A', g); ho = .7; hr = w * (.95 - .4 * g); }   // le soleil descend : halo plus petit, posé sur l'horizon, sous la phrase
+    if (!nuit) s += halo(gid + 'h', hc, f2(ho));
+    s += stops(gid + 'cg', nuit ? [[0, '#3A4E80'], [1, '#1E2C52']] : aube ? [[0, '#FFE3CF'], [.6, '#E9A9A0'], [1, '#9F6F93']] : [[0, '#FFFFFF'], [.55, m('#F4F8FD', '#FFF1E2')], [1, m('#C9D9EC', '#D9C3B4')]]);
+    // voile léger en haut et derrière le texte seulement (lisibilité), rien sur le bas du ciel
+    // en fin d'après-midi et au coucher, l'horizon s'éclaircit : le voile se renforce un peu derrière la phrase et la ligne du vent (jaune ≥ 3:1, blanc ≥ 4,5:1)
+    var vb = aube ? 1 : g / .85;
+    s += stops(gid + 'tx', [[0, '#031033', .3], [.35, '#031033', .12], [.52, '#031033', f2(.06 + .16 * vb)], [.8, '#031033', f2(.06 + .22 * vb)], [.9, '#031033', 0]]);
+    d += '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'c)"/>';
+    if (nuit) d += etoiles(R, w, h, Math.round(52 * w / W));
+    else d += '<ellipse cx="' + f0(hx) + '" cy="' + f0(hy) + '" rx="' + f0(hr) + '" ry="' + f0(hr * .8) + '" fill="url(#' + gid + 'h)"/>';
+    // cumulus : aucun par beau temps ; 2 par temps peu nuageux, 3 en éclaircies
+    var n = kind === 'passages' ? 2 : kind === 'eclaircies' ? 3 : 0, P = w > W ? CU_L : CU_M, k = w > W ? 1 : w / W, amas = '';
+    for (i = 0; i < n; i++) amas += cumulus(R, gid, P[i][0] * w, P[i][1] * h, P[i][2] * k * (nuit ? .9 : 1), i);
+    var nu = amas ? '<g class="nu-flotte" opacity="' + (nuit ? .75 : .96) + '">' + amas + '</g>' : '';
+    return s + '</defs>' + d + '<rect width="' + w + '" height="' + h + '" fill="url(#' + gid + 'tx)"/>' + nu + '</svg>';
   }
 
   // ---------- les massifs, bande fixe en bas (voile fondu dans leurs couleurs) ----------
@@ -506,6 +565,7 @@
     var k, o = '', nu = [], pf = [];
     for (k in VIT) { o += '.nu-' + k + '{animation:cv-nu ' + VIT[k] + 's linear infinite}'; nu.push('.nu-' + k); }
     o += '@keyframes cv-nu{from{transform:translateX(0)}to{transform:translateX(var(--cw,390px))}}';
+    o += '.nu-flotte{animation:cv-flotte 38s ease-in-out infinite alternate}@keyframes cv-flotte{from{transform:translateX(-7px)}to{transform:translateX(9px)}}'; nu.push('.nu-flotte');
     // pluie / neige : le déplacement d'un cycle = exactement le décalage entre deux rangées (sinon saut)
     for (k in VENT) {
       var dx = (60 * VENT[k][0]).toFixed(1), d = VENT[k][1], df = (k === 'neige' || k === 'averses_neige') ? d : 3.4;
@@ -538,10 +598,11 @@
     kind = okKind(kind); lum = okLum(lum);
     var h = Math.max(120, Math.round((opt && opt.h) || 470));
     var gid = 'cv' + Math.random().toString(36).slice(2, 8), w = Math.max(W, Math.round((opt && opt.w) || W));
-    if (w === W) return ciel(kind, lum, W, h, gid) + (function (d) { return d === 'mer' ? panoMerM(kind, lum, W, 96, gid + 'm') : d === 'plaine' ? panoPlaine(kind, lum, W, 92, gid + 'm') : d === 'ville' ? panoVille(kind, lum, W, 92, gid + 'm') : panorama(kind, lum, W, PMH, gid + 'm', 1000, 590); })((opt && opt.decor) || new URLSearchParams(location.search).get('decor')) + brume(kind, lum);
+    var CI = function (ww) { return beauOn(kind) ? cielBeau(kind, lum, ww, h, gid, opt && opt.t) : ciel(kind, lum, ww, h, gid); };
+    if (w === W) return CI(W) + (function (d) { return d === 'mer' ? panoMerM(kind, lum, W, 96, gid + 'm') : d === 'plaine' ? panoPlaine(kind, lum, W, 92, gid + 'm') : d === 'ville' ? panoVille(kind, lum, W, 92, gid + 'm') : panorama(kind, lum, W, PMH, gid + 'm', 1000, 590); })((opt && opt.decor) || new URLSearchParams(location.search).get('decor')) + brume(kind, lum);
     // grand écran : ciel dessiné à la vraie largeur, massifs répétés (le 2ᵉ retourné) sans étirer leurs silhouettes
     var dec = (opt && opt.decor) || new URLSearchParams(location.search).get('decor');
-    return ciel(kind, lum, w, h, gid) + (dec === 'mer' ? panoMer(kind, lum, w, 140, gid + 'p') : dec === 'plaine' ? panoPlaine(kind, lum, w, 130, gid + 'p') : dec === 'ville' ? panoVille(kind, lum, w, 130, gid + 'p') : panorama(kind, lum, w, Math.round((opt && opt.hp) || 130), gid + 'p')) + brume(kind, lum);
+    return CI(w) + (dec === 'mer' ? panoMer(kind, lum, w, 140, gid + 'p') : dec === 'plaine' ? panoPlaine(kind, lum, w, 130, gid + 'p') : dec === 'ville' ? panoVille(kind, lum, w, 130, gid + 'p') : panorama(kind, lum, w, Math.round((opt && opt.hp) || 130), gid + 'p')) + brume(kind, lum);
   }
   function kindOf(icon, cc) {
     switch (icon) {
