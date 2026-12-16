@@ -24,16 +24,19 @@ window.EMB_ENS = ({ root, ville, villeAuto, recherche, actif: signale }) => {
   const lit = () => { try { return JSON.parse(localStorage.getItem('emb-modeles-ens')) || {}; } catch { return {}; } };
   const garde = () => { try { localStorage.setItem('emb-modeles-ens', JSON.stringify({ k: S.on ? S.k : null, s: S.s })); } catch { } };
   const L0 = lit(), S = { on: false, k: KINDS[L0.k] || L0.k === 'panache' ? L0.k : 'pluie', s: { pluie: 10, neige: 1, rafales: 70, ...(L0.s || {}) }, e: 0, pt: null, play: 0 };
-  let IX, FD, VQ = '', fini = false, VB = [0, 0, 1, 1], raf = 0, fermeP = null;
+  let IX, FD, VQ = '', fini = false, VB = [0, 0, 1, 1], raf = 0, fermeP = null, tPrec = 0, finT = 0, vf = .4, preA = -1, GLX = null;
   const PARIS = { id: 'paris', nom: 'Paris', la: 48.857, lo: 2.352, src: 'defaut' }, esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const cherche = () => (villeAuto ? villeAuto() : Promise.resolve(ville())).then(v => v && v.la != null ? v : PARIS, () => ville() || PARIS);
   const CHEV = '<svg width="13" height="13" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const VAL = {}, PANC = {};
+  const VAL = {}, VS = {}, PANC = {};
   const lay = $('ensl'), grp = $('ensw'), bts = $('ens');
   for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'click']) lay.addEventListener(t, e => e.stopPropagation());   // la carte du modèle, dessous, ne réagit pas
   const el = (n, a = {}, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
-  const run = () => Date.parse(IX.run), T = () => IX.echeances[S.e];
-  const val = (k, h) => { const q = k + h; return VAL[q] || (VAL[q] = fetch(`${BASE}val_${IX.ens.prefixes[k]}_h${String(h).padStart(2, '0')}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => new Int16Array(b)).catch(e => { delete VAL[q]; throw e; })); };
+  const run = () => Date.parse(IX.run);
+  // temps des cartes en heures (S.t), continu comme sur les autres cartes : a = dernière échéance <= t, b = la suivante, u = part de l'intervalle (12 h)
+  const AB = t => { const E = IX.echeances, n = E.length; let a = 0; while (a < n - 2 && E[a + 1] <= t + 1e-6) a++; const b = Math.min(n - 1, a + 1); return [a, b, b > a ? Math.max(0, Math.min(1, (t - E[a]) / (E[b] - E[a]))) : 0]; };
+  // VS : les mêmes valeurs, gardées sous la main une fois arrivées (lecture image par image sans attente)
+  const val = (k, h) => { const q = k + h; return VAL[q] || (VAL[q] = fetch(`${BASE}val_${IX.ens.prefixes[k]}_h${String(h).padStart(2, '0')}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => (VS[q] = new Int16Array(b))).catch(e => { delete VAL[q]; throw e; })); };
 
   // ---------- boutons du panneau ----------
   function boutons() {
@@ -59,10 +62,11 @@ window.EMB_ENS = ({ root, ville, villeAuto, recherche, actif: signale }) => {
         <div class="mo-ens-sl" role="group" aria-label="Seuil">${seuils.map(s => `<button type="button" data-s="${s}" aria-pressed="${s === S.s[S.k]}">${s} ${K.u}</button>`).join('')}</div></div>
       <div class="pn lg mo-lgd mo-ens-lg" data-r="ens-lg"></div><div class="pn mo-pt" data-r="ens-pt" hidden></div>
       <div class="pn lec mo-lec mo-ens-lec"><button type="button" class="play" data-r="ens-play" aria-label="Lecture"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path data-r="ens-pi" d="M5 3l10 6-10 6z" fill="#fff"/></svg></button>
-        <div class="frw"><input class="rng" data-r="ens-rng" type="range" min="0" max="${IX.echeances.length - 1}" step="1" aria-label="Échéance"/><div class="mo-ens-j" data-r="ens-j" aria-hidden="true"></div></div></div>`;
+        <div class="frw"><input class="rng" data-r="ens-rng" type="range" min="${IX.echeances[0]}" max="${IX.echeances[IX.echeances.length - 1]}" step=".25" aria-label="Échéance"/><div class="mo-ens-j" data-r="ens-j" aria-hidden="true"></div></div></div>`;
     const svg = $('ens-svg'), g = el('g', {}, svg);
-    el('rect', { x: -4000, y: -4000, width: 9000, height: 9000, fill: '#091621' }, g);
-    const im = el('image', { x: 0, y: 0, width: IX.W, height: IX.H, preserveAspectRatio: 'none' }, g); im.dataset.r = 'ens-im';
+    el('rect', { x: -4000, y: -4000, width: 9000, height: 9000, fill: '#091621' }, g).dataset.r = 'ens-bg';
+    const im = el('image', { x: 0, y: 0, width: IX.W, height: IX.H, preserveAspectRatio: 'none' }, g); im.dataset.r = 'ens-im';   // image toute faite : avant l'arrivée des valeurs, ou sans WebGL 2
+    const X = glInit(); if (X) lay.insertBefore(X.cv, svg);   // carte fluide (WebGL) sous les traits de côte et les villes
     const pth = c => { let d = ''; for (let i = 0; i < c.length; i += 2) d += (i ? 'L' : 'M') + c[i] + ' ' + c[i + 1]; return d; };
     el('path', { d: (FD.dep || []).map(pth).join(''), fill: 'none', stroke: 'rgba(198,216,228,.22)', 'stroke-width': .9, 'vector-effect': 'non-scaling-stroke' }, g);
     el('path', { d: FD.cotes.concat(FD.lacs).map(pth).join(''), fill: 'none', stroke: 'rgba(214,228,238,.85)', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }, g);
@@ -70,11 +74,12 @@ window.EMB_ENS = ({ root, ville, villeAuto, recherche, actif: signale }) => {
     const vg = el('g', {}, svg); vg.dataset.r = 'ens-vil';
     const mk = el('g', { visibility: 'hidden' }, svg); el('circle', { r: 5, fill: 'none', stroke: '#fff', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }, mk); mk.dataset.r = 'ens-mk';
     cadre(); villes();
-    const rg = $('ens-rng'); rg.value = S.e; rg.oninput = () => { lecture(false); S.e = +rg.value; maj(); };
-    $('ens-play').onclick = () => lecture(!S.play);
+    const E = IX.echeances; if (!(S.t >= E[0] && S.t <= E[E.length - 1])) S.t = E[0]; S.tt = null;
+    const rg = $('ens-rng'); rg.value = S.t; rg.oninput = () => { const t = +rg.value; if (S.play) lecture(false); S.t = t; precharge(S.t); peint(); };
+    $('ens-play').onclick = () => lecture(!S.play); if (S.play) lecture(true);   // autre carte pendant la lecture : elle continue
     lay.querySelector('.mo-ens-sl').onclick = e => { const b = e.target.closest('button[data-s]'); if (!b) return; S.s[S.k] = +b.dataset.s; garde(); lay.querySelectorAll('.mo-ens-sl button').forEach(x => x.setAttribute('aria-pressed', x === b)); maj(); };
     svg.onpointermove = e => { if (e.pointerType === 'mouse') pointe(e); }; svg.onpointerdown = pointe; svg.onpointerleave = e => { if (e.pointerType === 'mouse') { S.pt = null; lit_(); } };
-    jours(); maj();
+    jours(); maj(); precharge(S.t);
   }
   const sc = () => IX.W / (IX.fenetre[1] - IX.fenetre[0]);
   const px = (lo, la) => [(lo - IX.fenetre[0]) * sc(), (my(IX.fenetre[3]) - my(la)) * sc()];
@@ -86,6 +91,7 @@ window.EMB_ENS = ({ root, ville, villeAuto, recherche, actif: signale }) => {
     if (bw > IX.W) { bw = IX.W; bh = bw / r; } if (bh > IX.H) { bh = IX.H; bw = bh * r; }   // jamais au-delà de l'image : pas de bande vide au bord ouest sur écran large
     const cl = (c, d, D) => d >= D ? D / 2 : Math.max(d / 2, Math.min(D - d / 2, c));   // la vue reste dans l'image quand elle y tient
     VB = [cl(cx, bw, IX.W) - bw / 2, cl(cy, bh, IX.H) - bh / 2, bw, bh]; svg.setAttribute('viewBox', VB.map(v => v.toFixed(1)).join(' ')); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    dessine();
   }
   function villes() {
     const g = $('ens-vil'); if (!g) return; g.innerHTML = ''; const k = VB[2] / Math.max(1, ($('ens-svg') || lay).clientWidth), v = ville(), fs = 12.5 * k;
@@ -96,21 +102,17 @@ window.EMB_ENS = ({ root, ville, villeAuto, recherche, actif: signale }) => {
   }
   const quand = h => { const f = run() + h * 36e5, d = f - 864e5; return [paris(f, { weekday: 'long', day: 'numeric', month: 'long' }), `du ${paris(d, { weekday: 'short' })} ${paris(d, { hour: '2-digit' }).replace(/\D/g, '')} h au ${paris(f, { weekday: 'short' })} ${paris(f, { hour: '2-digit' }).replace(/\D/g, '')} h`]; };
   function jours() {
-    const j = $('ens-j'); if (!j) return; const n = IX.echeances.length - 1;
-    j.innerHTML = IX.echeances.map((h, i) => { const f = run() + h * 36e5, hh = +paris(f, { hour: '2-digit' }).replace(/\D/g, ''); return hh < 12 ? `<span style="left:${(i / n * 100).toFixed(2)}%">${paris(f, { weekday: 'short' }).replace('.', '')} ${paris(f, { day: 'numeric' })}</span>` : ''; }).join('');
+    const j = $('ens-j'); if (!j) return; const E = IX.echeances, h0 = E[0], dh = Math.max(1, E[E.length - 1] - h0);
+    j.innerHTML = E.map(h => { const f = run() + h * 36e5, hh = +paris(f, { hour: '2-digit' }).replace(/\D/g, ''); return hh < 12 ? `<span style="left:${((h - h0) / dh * 100).toFixed(2)}%">${paris(f, { weekday: 'short' }).replace('.', '')} ${paris(f, { day: 'numeric' })}</span>` : ''; }).join('');
   }
   function maj() {
-    if (!S.on || S.k === 'panache') return; const K = KINDS[S.k], h = T(), s = S.s[S.k], pre = IX.ens.prefixes[S.k], [jour, per] = quand(h);
-    $('ens-im').setAttribute('href', `${BASE}${pre}${s}_h${String(h).padStart(2, '0')}.webp${VQ}`);
-    $('ens-t').textContent = `Chance de ${K.q(s)}`; $('ens-d').innerHTML = `${jour[0].toUpperCase() + jour.slice(1)} · ${per} · <span class="mo-ck">GEFS · ${runC(run())}</span>`; $('ens-d').parentNode.title = `Heure de Paris. GEFS : ${runL(run())}.`;
-    const rg = $('ens-rng'); rg.value = S.e; rg.style.setProperty('--p', (S.e / (IX.echeances.length - 1) * 100).toFixed(1) + '%');
+    if (!S.on || S.k === 'panache') return; const K = KINDS[S.k], s = S.s[S.k];
+    $('ens-t').textContent = `Chance de ${K.q(s)}`; S.tt = null;
     const P = IX.ens.paliers, C = IX.ens.couleurs, n = P.length;
     $('ens-lg').innerHTML = `<span class="mo-dp">Chance (part des ${IX.ens.membres} versions)</span><div class="mo-gb"><div><span class="mo-gr" style="background:linear-gradient(90deg,${C.map((c, i) => `${c} ${(i / n * 100).toFixed(1)}% ${((i + 1) / n * 100).toFixed(1)}%`).join(',')})"></span>
       <span class="mo-tk">${[10, 30, 50, 70, 90].map(p => `<span style="left:${((P.indexOf(p)) / n * 100).toFixed(1)}%;transform:translateX(-50%)">${p}</span>`).join('')}</span></div><span class="mo-u">%</span></div>
       <p class="mo-nt">Sous 10 % : rien de coloré. ${S.k === 'neige' ? 'Neige estimée : pluie du modèle quand il la donne en neige, 1 mm ≈ 0,6 à 1,5 cm selon le froid. ' : S.k === 'rafales' ? 'Rafales lues toutes les 6 h : un coup de vent bref entre deux peut manquer. ' : ''}Modèle américain GEFS (NOAA), maille de 50 km : le relief y est lissé.</p>`;
-    // préchargement des voisines
-    for (const d of [1, 2, -1]) { const e = S.e + d; if (e >= 0 && e < IX.echeances.length) { const i = new Image(); i.src = `${BASE}${pre}${s}_h${String(IX.echeances[e]).padStart(2, '0')}.webp${VQ}`; } }
-    lit_();
+    peint();
   }
   function pointe(e) {
     const svg = $('ens-svg'), m = svg.getScreenCTM(); if (!m) return; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
@@ -118,21 +120,108 @@ window.EMB_ENS = ({ root, ville, villeAuto, recherche, actif: signale }) => {
     if (lo < IX.fenetre[0] || lo > IX.fenetre[1] || la < IX.fenetre[2] || la > IX.fenetre[3]) { S.pt = null; lit_(); return; }
     S.pt = { lo, la, x: p.x, y: p.y }; lit_();
   }
+  // valeur au survol : mêmes valeurs que la carte, lissées de la même façon (bilinéaire entre les cases de 0,25°, puis mêlées entre les deux échéances voisines)
   function lit_() {
     const b = $('ens-pt'), mk = $('ens-mk'); if (!b) return; if (!S.pt) { b.hidden = true; mk.setAttribute('visibility', 'hidden'); return; }
-    const k0 = S.k, h = T(), pt = S.pt;
-    val(k0, h).then(V => {
-      if (fini || S.pt !== pt || S.k !== k0 || T() !== h) return; const { pas, nlat, nlon } = IX.valeurs, i = Math.round((IX.fenetre[3] - pt.la) / pas), j = Math.round((pt.lo - IX.fenetre[0]) / pas);
-      if (i < 0 || j < 0 || i >= nlat || j >= nlon) return; const n = nlat * nlon, q = i * nlon + j, x = r => V[r * n + q], K = KINDS[k0], sl = IX.ens.seuils[k0];
-      b.innerHTML = sl.map((s, r) => `<div class="${s === S.s[k0] ? 'on' : ''}"><span>Plus de ${s} ${K.u}</span><b>${x(r)} %</b></div>`).join('') + `<div><span>${K.moy}</span><b>${K.f(x(3))}</b></div><div><span>version la plus forte</span><b>${K.f(x(4))}</b></div>`;
-      b.hidden = false; const svg = $('ens-svg'), r = svg.getBoundingClientRect(), m = svg.getScreenCTM(), s = new DOMPoint(pt.x, pt.y).matrixTransform(m), L = s.x - r.left, Tp = s.y - r.top;
-      b.style.left = (L + 16 + b.offsetWidth > r.width - 8 ? L - 16 - b.offsetWidth : L + 16) + 'px'; b.style.top = Math.max(8, Math.min(r.height - b.offsetHeight - 60, Tp - b.offsetHeight / 2)) + 'px'; b.style.bottom = 'auto';
-      mk.setAttribute('transform', `translate(${pt.x} ${pt.y})`); mk.setAttribute('visibility', 'visible');
-    }).catch(() => { b.hidden = true; });
+    const k0 = S.k, pt = S.pt, E = IX.echeances, [ia, ib, u] = AB(S.t), A = VS[k0 + E[ia]], B = VS[k0 + E[ib]];
+    if (!A || !B) { Promise.all([val(k0, E[ia]), val(k0, E[ib])]).then(() => { if (!fini && S.pt === pt && S.k === k0) lit_(); }).catch(() => { b.hidden = true; }); return; }
+    const { pas, nlat, nlon } = IX.valeurs, n = nlat * nlon, gi = Math.max(0, Math.min(nlat - 1, (IX.fenetre[3] - pt.la) / pas)), gj = Math.max(0, Math.min(nlon - 1, (pt.lo - IX.fenetre[0]) / pas));
+    const i0 = Math.min(nlat - 2, Math.floor(gi)), j0 = Math.min(nlon - 2, Math.floor(gj)), fi = gi - i0, fj = gj - j0, q0 = i0 * nlon + j0;
+    const bil = (V, r) => { const o = r * n + q0; return (V[o] * (1 - fj) + V[o + 1] * fj) * (1 - fi) + (V[o + nlon] * (1 - fj) + V[o + nlon + 1] * fj) * fi; };
+    const x = r => bil(A, r) * (1 - u) + bil(B, r) * u, K = KINDS[k0], sl = IX.ens.seuils[k0];
+    const ht = sl.map((s, r) => `<div class="${s === S.s[k0] ? 'on' : ''}"><span>Plus de ${s} ${K.u}</span><b>${Math.round(x(r))} %</b></div>`).join('') + `<div><span>${K.moy}</span><b>${K.f(x(3))}</b></div><div><span>version la plus forte</span><b>${K.f(x(4))}</b></div>`;
+    if (b.innerHTML !== ht) b.innerHTML = ht;
+    b.hidden = false; const svg = $('ens-svg'), r = svg.getBoundingClientRect(), m = svg.getScreenCTM(), s = new DOMPoint(pt.x, pt.y).matrixTransform(m), L = s.x - r.left, Tp = s.y - r.top;
+    b.style.left = (L + 16 + b.offsetWidth > r.width - 8 ? L - 16 - b.offsetWidth : L + 16) + 'px'; b.style.top = Math.max(8, Math.min(r.height - b.offsetHeight - 60, Tp - b.offsetHeight / 2)) + 'px'; b.style.bottom = 'auto';
+    mk.setAttribute('transform', `translate(${pt.x} ${pt.y})`); mk.setAttribute('visibility', 'visible');
+  }
+
+  // ---------- lecture : la même horloge que les autres cartes (pages/modeles.js : VIT heures par seconde × vitesse choisie, à chaque image de l'écran) ----------
+  const VIT = () => root.__vitesse ? root.__vitesse() : 1.6;
+  const pret = i => !!VS[S.k + IX.echeances[i]];
+  // chargement des valeurs autour de t (l'échéance d'avant, les deux voisines, les deux d'après) ; à l'arrêt, la carte se redessine quand elles arrivent
+  function precharge(t) {
+    if (!IX || S.k === 'panache') return; const E = IX.echeances, [a] = AB(t), k0 = S.k;
+    for (let i = Math.max(0, a - 1); i <= Math.min(E.length - 1, a + 3); i++) val(k0, E[i]).then(() => { if (!fini && S.on && S.k === k0 && !S.play) { const [x, y] = AB(S.t); if (i === x || i === y) peint(); } }).catch(() => { });
+  }
+  function boucle(nw) {   // avance au rythme des autres cartes ; si l'échéance suivante n'est pas encore là, on attend au lieu de sauter ; à la fin, petite pause puis retour au début
+    if (!S.play || fini || !S.on || S.k === 'panache') return; raf = requestAnimationFrame(boucle); const dt = Math.min(80, nw - (tPrec || nw)) / 1000; tPrec = nw;
+    const E = IX.echeances, z = E[E.length - 1];
+    if (S.t >= z - 1e-6) { finT += dt; if (finT > 1.1) { finT = 0; S.t = E[0]; precharge(S.t); peint(); } return; }
+    const [a, b] = AB(S.t); if (a !== preA) { preA = a; precharge(S.t); }
+    const cible = pret(Math.min(E.length - 1, b + 1)) ? 1 : .3; vf += (cible - vf) * Math.min(1, dt * 3);   // ralentit si l'échéance d'après n'est pas encore là
+    const nt = Math.min(z, S.t + dt * VIT() * vf), [na, nb] = AB(nt); if (pret(na) && pret(nb)) { S.t = nt; peint(); } else vf = 0;   // attente : repart en douceur
   }
   function lecture(on) {
-    S.play = on ? 1 : 0; clearTimeout(raf); const pi = $('ens-pi'); if (pi) pi.setAttribute('d', on ? 'M5 3h3v12H5zM10 3h3v12h-3z' : 'M5 3l10 6-10 6z');
-    if (!on) return; const pas = () => { if (!S.play || fini) return; S.e = (S.e + 1) % IX.echeances.length; maj(); raf = setTimeout(pas, 900); }; raf = setTimeout(pas, 600);
+    S.play = on ? 1 : 0; cancelAnimationFrame(raf); tPrec = 0; finT = 0; vf = .4; preA = -1; const pi = $('ens-pi'); if (pi) pi.setAttribute('d', on ? 'M5 3h3v12H5zM10 3h3v12h-3z' : 'M5 3l10 6-10 6z');
+    if (!IX || S.t == null) return; const E = IX.echeances;
+    if (!on) { S.t = Math.round(S.t * 4) / 4; peint(); return; }   // à l'arrêt : au quart d'heure, comme les autres cartes
+    if (S.t >= E[E.length - 1] - 1e-6) S.t = E[0]; precharge(S.t); raf = requestAnimationFrame(boucle);
+  }
+
+  // ---------- une image : carte (WebGL), date, curseur et valeur au survol ----------
+  function peint() {
+    if (!S.on || S.k === 'panache' || !IX || !$('ens-svg')) return; const E = IX.echeances, [a, b, u] = AB(S.t), ok = dessine(), im = $('ens-im'), bg = $('ens-bg');
+    const vis = ok ? 'hidden' : 'visible'; if (im.getAttribute('visibility') !== vis) { im.setAttribute('visibility', vis); bg.setAttribute('visibility', vis); }
+    if (!ok) { const hr = `${BASE}${IX.ens.prefixes[S.k]}${S.s[S.k]}_h${String(E[u < .5 ? a : b]).padStart(2, '0')}.webp${VQ}`; if (im.getAttribute('href') !== hr) im.setAttribute('href', hr); }   // sans WebGL : l'image toute faite la plus proche
+    const h = Math.round(S.t); if (S.tt !== h) { S.tt = h; const [jour, per] = quand(h);   // 24 h qui finissent à l'heure affichée (entre deux échéances : mélange des deux fenêtres voisines)
+      $('ens-d').innerHTML = `${jour[0].toUpperCase() + jour.slice(1)} · ${per} · <span class="mo-ck">GEFS · ${runC(run())}</span>`; $('ens-d').parentNode.title = `Heure de Paris. GEFS : ${runL(run())}.`; }
+    const rg = $('ens-rng'); if (document.activeElement !== rg || S.play) rg.value = S.t; rg.style.setProperty('--p', ((S.t - E[0]) / Math.max(1, E[E.length - 1] - E[0]) * 100).toFixed(2) + '%');
+    lit_();
+  }
+  // probabilités (0-100 %, valeurs de val_*.bin, grille 0,25°) lues case par case, lissées en bilinéaire, mêlées entre les échéances a et b (u),
+  // puis coloriées en paliers de 10 % nets sur le fond terre et mer : le même calcul que les images toutes faites (outils/cartes_ensembles.py), à chaque image de l'écran
+  const FS = `#version 300 es
+precision highp float; uniform sampler2D A, B, TR; uniform float u, r, k, sc, d; uniform vec2 off, dim, C, gn; uniform vec4 vb, fen; uniform vec3 pal[10]; out vec4 o;
+const float PI = 3.14159265;
+float P(sampler2D T, ivec2 ij){ ij = clamp(ij, ivec2(0), ivec2(gn) - 1); vec4 s = texelFetch(T, ij, 0); return floor((r < .5 ? s.r : r < 1.5 ? s.g : s.b) * 255. + .5); }
+float bil(sampler2D T, vec2 g){ vec2 b = floor(g), f = g - b; ivec2 i = ivec2(b); return mix(mix(P(T, i), P(T, i + ivec2(1, 0)), f.x), mix(P(T, i + ivec2(0, 1)), P(T, i + ivec2(1, 1)), f.x), f.y); }
+void main(){ vec2 p = vec2(gl_FragCoord.x, C.y - gl_FragCoord.y) / d, m = vb.xy + (p - off) / k, q = m / dim;
+  if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) { o = vec4(9., 22., 33., 255.) / 255.; return; }
+  float lon = fen.x + m.x / sc, lat = (2. * atan(exp((fen.w - m.y / sc) * PI / 180.)) - PI / 2.) * 180. / PI;
+  vec2 g = vec2((lon - fen.x) / fen.z, (fen.y - lat) / fen.z);
+  float v = mix(bil(A, g), bil(B, g), u), e = max(fwidth(v) * .6, 1e-3);
+  vec3 fo = mix(vec3(9., 22., 33.), vec3(27., 43., 56.), texture(TR, q).b) / 255., c = fo;
+  for (int i = 0; i < 10; i++) { float s = 10. * float(i + 1); c = mix(c, mix(fo, pal[i], .86), smoothstep(s - e, s + e, v)); }   // paliers nets, bord adouci sur un pixel
+  o = vec4(c, 1.); }`;
+  function glInit() {
+    if (GLX !== null) return GLX; GLX = false;
+    const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none';
+    let g = null; try { g = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false }); } catch { } if (!g) return GLX;
+    try {
+      const sh = (t, src) => { const x = g.createShader(t); g.shaderSource(x, src); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); return x; };
+      const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, '#version 300 es\nin vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }')); g.attachShader(p, sh(g.FRAGMENT_SHADER, FS));
+      g.bindAttribLocation(p, 0, 'a'); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p)); g.useProgram(p);
+      g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+      const U = {}; for (let i = 0, n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i < n; i++) { const a = g.getActiveUniform(p, i); U[a.name.replace(/\[0\]$/, '')] = g.getUniformLocation(p, a.name); }
+      ['A', 'B', 'TR'].forEach((x, i) => g.uniform1i(U[x], i));
+      GLX = { cv, g, U, tex: new Map(), TR: null };
+      const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (fini) return; const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE);
+        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); filtre(g, g.LINEAR); GLX.TR = t; peint(); }; im.src = 'img/modeles-terrain.webp';   // canal B : terre (fond des images toutes faites)
+    } catch (e) { console.warn('probabilités : WebGL', e); GLX = false; }
+    return GLX;
+  }
+  const filtre = (g, f) => { g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, f); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, f); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); };
+  // une échéance → texture (rouge, vert, bleu : probabilités des seuils 1, 2, 3), faite une fois
+  function texE(k, h) {
+    const X = GLX, q = k + h; if (X.tex.has(q)) return X.tex.get(q); const V = VS[q]; if (!V) return null;
+    const { nlat, nlon } = IX.valeurs, n = nlat * nlon, D = new Uint8Array(n * 4), g = X.g;
+    for (let i = 0; i < n; i++) { D[i * 4] = Math.max(0, Math.min(100, V[i])); D[i * 4 + 1] = Math.max(0, Math.min(100, V[n + i])); D[i * 4 + 2] = Math.max(0, Math.min(100, V[2 * n + i])); D[i * 4 + 3] = 255; }
+    const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, nlon, nlat, 0, g.RGBA, g.UNSIGNED_BYTE, D); filtre(g, g.NEAREST);
+    X.tex.set(q, t); return t;
+  }
+  function dessine() {
+    const X = GLX, svg = $('ens-svg'); if (!X || !X.TR || !S.on || S.k === 'panache' || !svg || !X.cv.isConnected) return false;
+    const E = IX.echeances, [a, b, u] = AB(S.t), ta = texE(S.k, E[a]), tb = texE(S.k, E[b]); if (!ta || !tb) return false;
+    const w = svg.clientWidth, h = svg.clientHeight; if (!w || !h) return false;
+    const g = X.g, U = X.U, cv = X.cv, d = Math.min(2, devicePixelRatio || 1), W = Math.round(w * d), H = Math.round(h * d), k = Math.min(w / VB[2], h / VB[3]);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } if (cv.style.width !== w + 'px' || cv.style.height !== h + 'px') { cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
+    g.viewport(0, 0, W, H); [ta, tb, X.TR].forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); });
+    if (X.pal !== IX.ens.couleurs) { X.pal = IX.ens.couleurs; g.uniform3fv(U.pal, new Float32Array(X.pal.flatMap(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255)))); }
+    g.uniform1f(U.u, u); g.uniform1f(U.r, Math.max(0, IX.ens.seuils[S.k].indexOf(S.s[S.k]))); g.uniform1f(U.k, k); g.uniform1f(U.sc, sc()); g.uniform1f(U.d, W / w);
+    g.uniform2f(U.off, (w - VB[2] * k) / 2, (h - VB[3] * k) / 2); g.uniform2f(U.dim, IX.W, IX.H); g.uniform2f(U.C, W, H); g.uniform2f(U.gn, IX.valeurs.nlon, IX.valeurs.nlat);
+    g.uniform4f(U.vb, VB[0], VB[1], VB[2], VB[3]); g.uniform4f(U.fen, IX.fenetre[0], IX.fenetre[3], IX.valeurs.pas, my(IX.fenetre[3]));
+    g.drawArrays(g.TRIANGLES, 0, 3); root.__ensImages = (root.__ensImages || 0) + 1; return true;
   }
 
   // ---------- panache ----------
@@ -216,5 +305,5 @@ window.EMB_ENS = ({ root, ville, villeAuto, recherche, actif: signale }) => {
     const src = $('ens-src'); if (src) src.innerHTML = `Probabilités et panaches : ${IX.ens.membres} versions du modèle américain GEFS (NOAA, domaine public), run du ${paris(run(), { day: 'numeric', month: 'long' })} à ${String(new Date(run()).getUTCHours()).padStart(2, '0')} UTC, maille 0,5°.`;
     if (L0.k) ouvre(L0.k);
   }).catch(() => { grp.hidden = true; });
-  return { ouvre, ferme, actif: () => S.on, fin: () => { fini = true; if (fermeP) fermeP(); removeEventListener('emb-ville', surVille); lecture(false); ro.disconnect(); } };
+  return { ouvre, ferme, actif: () => S.on, fin: () => { fini = true; if (fermeP) fermeP(); removeEventListener('emb-ville', surVille); lecture(false); ro.disconnect(); if (GLX) { const x = GLX.g.getExtension('WEBGL_lose_context'); x && x.loseContext(); } } };
 };

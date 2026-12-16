@@ -860,7 +860,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       S.t0 = TMIN();   // départ du cumul : l'instant de départ de la lecture (heures depuis le run)
       try { GL = initGL(); } catch (e) { console.warn('WebGL', e); GL = null; } if (!GL) $('toile').getContext('2d');   // sans WebGL : fondu enchaîné simple
       if (!GL && PARS.cumneige && !PARS.cumneige.absent) { PARS.cumneige = { ...PARS.cumneige, absent: 1 }; if (S.p === 'cumneige') S.p = 'cumul'; }   // sans WebGL : pas de cumul de neige (il n'a pas d'images toutes faites)
-      grilleXY(); panneau(); precharge(S.t); rebuild(); root.__stopLecture = () => { if (S.play) lecture(false); }; root.__va = t => { lecture(false); S.t = t; precharge(t); peins(); };
+      grilleXY(); panneau(); precharge(S.t); rebuild(); root.__stopLecture = () => { if (S.play) lecture(false); }; root.__vitesse = () => VIT * S.v;   // horloge partagée avec les cartes Probabilités (pages/modeles-ens.js) root.__va = t => { lecture(false); S.t = t; precharge(t); peins(); };
       root.__cumul = (lon, lat) => { const [lo0, lo1, , la1] = IX.fenetre, sc = IX.W / (lo1 - lo0), [a, hb2] = AB(S.t), v = base(a), H = inter(hb2); if (!v || !cuOn()) return null;   // essais : cumul au point (mm ; cm sur Cumul de neige), avant lissage
         const j = Math.round((lon - lo0) * sc / IX.W * NXC - .5), i = Math.round((my(la1) - my(lat)) * sc / IX.H * NYC - .5), q = i * NXC + j, w = PART(S.t, a, hb2); return (NEI() ? [3] : [0, 1, 2]).reduce((x, k) => x + v[4 * q + k] + w * (H ? H[4 * q + k] : 0), 0); };   // pour les essais automatiques
       $('rng').oninput = e => { if (S.play) lecture(false); va(+e.target.value); };
