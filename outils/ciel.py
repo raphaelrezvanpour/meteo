@@ -506,9 +506,10 @@ def carte_ciel(lieu, t, pl, lun):
     return dict(fichier='ciel.webp', heure=iso(t), taille=[W, H], azimut=[AZ0, AZ1], hauteur_max=ALT1, sol_px=sol, etiquettes=lab)
 
 BBOX = [-5.5, 41.0, 10.0, 51.5]
-# grille des nuages heure par heure (nuit.json, carte de la page) : plus large que la carte d'image (toute la vue de la page, voisins compris), au pas de 0,5°,
-# alignée sur BBOX (ses points dans BBOX servent aussi à l'image moyenne nuages.webp)
-BBOX_H = [-10.0, 37.0, 16.0, 56.0]; PAS_H = 0.5
+# grille des nuages heure par heure (nuit.json, carte de la page) : plus large que la carte d'image (toute la vue de la page, voisins compris),
+# même pas de 0,75° et mêmes points que l'ancienne grille dans BBOX (ils servent aussi à l'image moyenne nuages.webp) ; 936 points (offre gratuite
+# d'Open-Meteo : 600 appels par minute, 5 000 par heure, un appel par point)
+BBOX_H = [-10.0, 37.25, 16.25, 56.0]; PAS_H = 0.75
 def carte_nuages(grille, valeurs, vil):
     lo0, la0, lo1, la1 = BBOX
     W = 900; H = int(W * (la1 - la0) / ((lo1 - lo0) * math.cos(math.radians(46.3))))
