@@ -183,7 +183,7 @@ window.EMB_ENS = ({ root, ville, actif: signale }) => {
   // ---------- démarrage ----------
   const ro = new ResizeObserver(() => { if (!S.on) return; if (S.k === 'panache') dessinePan(); else { cadre(); villes(); lit_(); } });
   Promise.all([fetch(BASE + 'index.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }), fetch('img/modeles-fond.json').then(r => r.json())]).then(([ix, fd]) => {
-    if (fini) return; IX = ix; FD = fd; VQ = '?v=' + IX.run.replace(/\D/g, ''); grp.hidden = false; boutons(); ro.observe(lay);
+    if (fini) return; IX = ix; FD = fd; VQ = '?v=' + IX.run.replace(/\D/g, ''); grp.hidden = false; boutons(); ro.observe(lay); if (root.__ensPret) root.__ensPret();
     const src = $('ens-src'); if (src) src.innerHTML = `Probabilités et panaches : ${IX.ens.membres} versions du modèle américain GEFS (NOAA, domaine public), run du ${paris(run(), { day: 'numeric', month: 'long' })} à ${String(new Date(run()).getUTCHours()).padStart(2, '0')} UTC, maille 0,5°.`;
     if (L0.k) ouvre(L0.k);
   }).catch(() => { grp.hidden = true; });

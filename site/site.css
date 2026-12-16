@@ -1954,3 +1954,35 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
   .mo-ens-lg{left:10px!important;right:10px;width:auto;bottom:56px!important}.mo-ens-lg .mo-nt{display:none}
   .mo-ens-ph{padding:10px 12px 6px}.mo-ens-ph strong{font-size:16px}.mo-ens-ph>span{font-size:12.5px}
 }
+/* cartes des modèles : organisation (maquettes A « modèle d'abord » et B « famille d'abord », pages/modeles.js ORGA) — familles de cartes, Ensemble GEFS traité comme un modèle, comparaison sous le modèle */
+.mo-par .mo-fam{grid-column:1/-1;margin:8px 0 1px;font-size:13px;font-weight:600;color:#3E4B5A}.mo-par .mo-fam:first-child{margin-top:0}
+.mo-mod .mo-seg button.mo-ensb{margin-left:8px;border-color:#B9A9EE;color:#4B2FB8;display:inline-flex;align-items:center;gap:6px}.mo-ensb small{font-size:10.5px;font-weight:600;padding:2px 5px;border-radius:4px;background:#EFEBFC;color:#5B3FC4}
+.mo-mod .mo-seg button.mo-ensb[aria-pressed=true]{background:#4B2FB8;border-color:#4B2FB8;color:#fff}.mo-ensb[aria-pressed=true] small{background:rgba(255,255,255,.2);color:#fff}
+.mo.mo-ens-on .mo-parw:not(.mo-ensw),.mo.mo-ens-on .mo-cmp,.mo.mo-ens-on .mo-zone,.mo.mo-ens-on .mo-famw .mo-fams~*{display:none!important}
+.mo:not(.mo-ens-on) .mo-ensw{display:none!important}
+.mo.mo-ens-on .mo-opt,.mo.mo-ens-on [data-r=src]{display:none!important}
+.mo-ens-ex{margin:-2px 0 8px;font-size:13px;line-height:1.4;color:var(--mu)}
+.mo-famw{display:none}.mo-o-b .mo-famw{display:block}.mo-o-b .mo-msel{display:none}
+.mo-fams{gap:5px}.mo-fams button{height:30px;padding:0 10px;font-size:13px;border-radius:15px}.mo-fams button[data-ens]{border-color:#B9A9EE;color:#4B2FB8}.mo-fams button[data-ens][aria-pressed=true]{background:#4B2FB8;border-color:#4B2FB8;color:#fff}
+.mo-o-b .mo-par .mo-ds{margin-top:6px}
+.mo-cmpb{display:none}
+@media(max-width:900px){
+  .mo-par .mo-fam{flex:none;align-self:center;margin:0 0 0 4px;padding-left:11px;border-left:1px solid #D5DCE3;font-size:11.5px;font-weight:600;color:#6B7785;white-space:nowrap}.mo-par .mo-fam:first-child{margin:0;padding:0;border:0}
+  .mo-mod .mo-seg{gap:4px}.mo-mod .mo-seg button{padding:0 9px;font-size:13px}.mo-mod .mo-seg button.mo-ensb{margin-left:4px;gap:4px}.mo-ensb small{display:none}.mo-ensb[aria-pressed=true] small{display:inline}
+  .mo-ens-ex{display:none}
+  /* Ensemble GEFS : ses quatre cartes prennent la place du ruban des cartes (une seule rangée, pas deux) */
+  .mo.mo-ens-on .mo-ensw{order:3;padding:8px 0}
+  .mo .mo-maps{height:calc(100dvh - var(--hh) - 58px - 104px)!important}
+  .mo:has(> .mo-pan > .mo-zone:not([style*="none"])) .mo-maps{height:calc(100dvh - var(--hh) - 58px - 144px)!important}
+  /* comparer : un bouton sur la carte ; ses choix s'ouvrent en une rangée au-dessus de la carte */
+  .mo-cmpb{display:inline-flex;align-items:center;gap:6px;right:10px;top:104px;left:auto;height:38px;padding:0 12px;border:0;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  .mo-cmpb[aria-expanded=true],.mo-duo.cmp .mo-cmpb{background:#fff;color:#0C1522}
+  .mo-cmp{order:3;display:none!important;padding:0 16px 8px;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none}.mo-cmp::-webkit-scrollbar{display:none}
+  .mo.mo-cmp-open .mo-cmp,.mo:has(.mo-duo.cmp) .mo-cmp{display:flex!important}.mo-cmp .mo-lab,.mo-cmp .mo-cnote{display:none!important}.mo-cmp .mo-seg+.mo-seg{margin:0}.mo-cmp .mo-seg{flex:none;flex-wrap:nowrap}
+  .mo.mo-cmp-open .mo-maps,.mo:has(.mo-duo.cmp) .mo-maps{height:calc(100dvh - var(--hh) - 58px - 144px)!important}
+  /* maquette B : une rangée « modèle + familles », puis les cartes de la famille */
+  .mo-o-b .mo-mod{display:none}
+  .mo-o-b .mo-famw{order:2;display:flex;align-items:center;gap:8px;padding:8px 0 0 16px}.mo-o-b .mo-msel{display:block;flex:none}.mo-msel .mo-lab{display:none}
+  .mo-msel select{height:32px;padding:0 26px 0 10px;border:1px solid var(--k);border-radius:6px;background:var(--k) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 9px center;color:#fff;font:inherit;font-size:13.5px;font-weight:600;appearance:none;-webkit-appearance:none}
+  .mo-o-b .mo-fams{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-right:16px}.mo-o-b .mo-fams button{flex:none}
+}
