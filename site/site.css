@@ -2048,6 +2048,34 @@ aside.pnx-ferme{transform:translateX(calc(100% + 160px))!important;visibility:hi
 @media(max-width:900px){.pnx-x,.pnx-o{display:none}}
 .fx4-d .fx4-pn .fx2-chg{margin-right:34px}   /* Feux : le bouton « Changer » laisse la place à la croix */
 
+/* scénarios d'un jour peu sûr (ScBt, ScF, ScD dans app.js) */
+.sc-bt{position:relative;display:inline-flex;align-items:center;gap:3px;min-height:34px;padding:0 9px 0 12px;border:1.5px solid #E9A21C;border-radius:17px;background:#FFF4DC;color:#7A4F00;font:700 13.5px Geist,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+.sc-bt::before{content:'';position:absolute;inset:-6px -4px}
+.sc-bt:hover{background:#FFEBC2}.sc-bt:focus-visible{outline:2px solid #2E7BD6;outline-offset:2px}
+.sc-bti{border-color:#D9653B;background:#FDEBE4;color:#8F3418}.sc-bti:hover{background:#FAD9CC}
+.t7ja .t7jsc{grid-column:2;grid-row:1;padding-top:0;align-self:center}.vd-b7 .t7ja .t7jsc{font-size:inherit}
+.sc-np{margin:4px 0 10px;font-size:13.5px;color:#3D4A66;line-height:1.4}.sc-np b{color:#13224A}.sc-np span{color:#2FA866;font-weight:600}.sc-np .sc-npe{color:#5B6680;font-weight:600}
+.t7jsc .sc-fw{text-align:left;white-space:normal;font-size:16px;line-height:normal;font-weight:400}
+.sc-ong{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:18px}.sc-ong h3{margin:0}
+.sc-ong span{display:inline-flex;border:1px solid #D5DCE7;border-radius:9px;padding:2px;gap:2px}
+.sc-ong button{border:0;background:none;padding:5px 9px;border-radius:7px;font:600 12.5px Geist,system-ui,sans-serif;color:#5B6680;cursor:pointer}.sc-ong button[aria-selected=true]{background:#13224A;color:#fff}
+.sc-lg{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:#3D4A66}.sc-lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.sc-axv{fill:#13224A;font-weight:600}
+.sc-att{padding:18px 0;color:#5B6680}
+.sc-l{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.sc-s{display:grid;grid-template-columns:56px 40px 1fr;align-items:center;gap:10px;padding:10px 12px;border:1px solid #E4E9F1;border-left:4px solid var(--sc);border-radius:12px}
+.sc-pc{display:grid;gap:4px}.sc-pc b{font-size:19px;color:#13224A}.sc-pc i{display:block;height:4px;border-radius:2px;background:var(--sc);max-width:100%}
+.sc-tx{display:grid;gap:1px}.sc-tx small{font-size:12px;color:#5B6680}.sc-tx small em{font-style:normal;color:#2FA866;font-weight:600}.sc-tx b{font-size:15.5px;line-height:1.25}.sc-tx>span{font-size:13px;color:#3D4A66}
+.sc-pq{margin:12px 0 0;padding:10px 12px;background:#F4F7FB;border-radius:10px;font-size:13.5px;line-height:1.4;color:#3D4A66}.sc-pq b{display:block;color:#13224A;margin-bottom:2px}
+.sc-plus{display:flex;width:100%;justify-content:center;gap:6px;margin-top:12px;padding:10px;border:1px solid #D5DCE7;border-radius:10px;background:#fff;color:#13224A;font:600 14px Geist,system-ui,sans-serif;cursor:pointer}
+.sc-d h3{margin:18px 0 2px;font-size:15px}.sc-n{margin:0 0 6px;font-size:12.5px;color:#5B6680;line-height:1.4}
+.sc-g{width:100%;height:auto;display:block}.sc-ax{font:11px Geist,system-ui,sans-serif;fill:#7A869E}.sc-axj{fill:#13224A;font-weight:600}
+.sc-t{width:100%;border-collapse:collapse;font-size:13px}.sc-t th{text-align:left;font-weight:600;color:#5B6680;font-size:12px;padding:4px 6px;border-bottom:1px solid #E4E9F1}
+.sc-t td{padding:6px;border-bottom:1px solid #F0F3F8;vertical-align:top}.sc-t td i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.sc-t small{color:#7A5AE0}
+.sc-m{list-style:none;margin:0;padding:0}.sc-m li{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px solid #F0F3F8;font-size:13px}
+.sc-m small{color:#7A869E;font-size:12px}.sc-src{margin:12px 0 0;font-size:11.5px;color:#7A869E;line-height:1.4}
+/* scénarios ouverts depuis un jour de la liste repliée (« Voir les 10 prochains jours ») : le masque de fondu de la liste rognait la feuille, qui est fixée à l'écran */
+.t7cl:has(.sc-fw),.t7an:has(.sc-fw){-webkit-mask-image:none;mask-image:none}.t7cl:has(.sc-fw)::after{display:none}
 /* Qui fait Embellie : « L'histoire », lettre du fondateur (app.js JurHist). Variante a « lettre » : texte à gauche, photo à droite (Raph regarde vers le texte),
    posée sur un pan de ciel d'Embellie ; citation d'ouverture en Fraunces italique ; signature ; frise des étapes sous la lettre. Variante b (?hist=b) : bandeau de ciel, photo ronde. */
 .hi{margin-top:34px}
@@ -2188,3 +2216,39 @@ aside.pnx-ferme{transform:translateX(calc(100% + 160px))!important;visibility:hi
 @media(max-width:700px){.ap-hero picture img{object-position:50% 100%}.ap-hero-in{padding-bottom:128px}.ap-hero::after{background:linear-gradient(180deg,rgba(8,20,48,.2) 0%,rgba(8,20,48,0) 30%,rgba(8,20,48,.05) 55%,rgba(8,18,40,.7) 100%)}}
 .ap-sous{text-shadow:0 1px 12px rgba(5,14,34,.55)}
 @media(max-width:900px){.ap-hero{min-height:min(78svh,700px)}}
+/* ===== menu ordinateur (16/12) : Prévisions · En direct · Modèles · Montagne · Suivis ▾ ; cloche « Alertes » à droite ===== */
+.nd-ws{position:static}
+.nd-b{position:relative}
+.nd-pt{position:absolute;top:calc(50% - 13px);right:13px;width:8px;height:8px;border-radius:50%;background:#D7263D;box-shadow:0 0 0 2px #fff}
+body.cield .nd-pt{top:4px;right:20px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.nd-b:focus-visible,.navd>a:focus-visible,.nd-al:focus-visible{outline:2px solid #2563C9;outline-offset:2px;border-radius:6px}
+body.cield .nd-b:focus-visible,body.cield .navd>a:focus-visible,body.cield .nd-al:focus-visible{outline-color:#fff}
+.nd-al{display:flex;align-items:center;gap:7px;height:44px;padding:0 12px;margin-left:auto;border-radius:10px;color:var(--mu);font-weight:600;text-decoration:none;white-space:nowrap}
+.nd-al:hover{background:#F3F0E8;color:var(--k)}
+.nd-al[aria-current]{color:var(--k);background:#EEF3FC}
+.nd-al+.find{margin-left:0}
+body.cield .nd-al{color:#fff;text-shadow:0 1px 2px rgba(8,18,40,.4)}
+body.cield .nd-al:hover,body.cield .nd-al[aria-current]{background:rgba(255,255,255,.18)}
+@media(max-width:900px){.nd-al{display:none}.nd-al+.find{margin-left:auto}}
+@media(max-width:1180px) and (min-width:901px){.nd-al span{display:none}.nd-al{padding:0 10px}}
+.nd-pm{flex-direction:column;gap:14px}
+.nd-cols{display:flex;gap:18px}
+.nd-haut{display:flex;gap:14px;align-items:stretch}
+.nd-tpb{flex:0 0 300px;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:#FFF1E4;border:1px solid #F3C99A;color:#5A2C05;text-decoration:none}
+.nd-tpb i{flex:none;width:10px;height:10px;border-radius:50%;background:#D7263D;box-shadow:0 0 0 4px rgba(215,38,61,.18)}
+.nd-tpb span{display:flex;flex-direction:column;font-size:12.5px;line-height:1.35;color:#7A4A1E}.nd-tpb b{font-size:15px;color:#5A2C05}
+.nd-tpb:hover,.nd-tpb:focus-visible{background:#FFE8D3;outline:none}.nd-tpb:focus-visible{box-shadow:0 0 0 2px #2563C9}
+.nd-pres{flex:1;min-width:0;padding:10px 14px 8px;border-radius:12px;background:#FFF4F2;border:1px solid #F4CFC7}
+.nd-pres>p{margin:0 0 4px;font-size:12px;font-weight:700;color:#B3261E}
+.nd-pres>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 18px}
+.nd-pres a{display:flex;align-items:center;gap:10px;padding:7px 6px;margin:0 -6px;border-radius:8px;color:#0F1B2D;text-decoration:none}
+.nd-pres a:hover,.nd-pres a:focus-visible{background:#FCE5E0;outline:none}.nd-pres a:focus-visible{box-shadow:0 0 0 2px #2563C9}
+.nd-pres i{flex:none;width:10px;height:10px;border-radius:50%}
+.nd-pres span{flex:1;min-width:0;display:flex;flex-direction:column;font-size:12.5px;color:#5A6478;line-height:1.3}.nd-pres b{font-size:14.5px;color:#0F1B2D}
+.nd-p a,.nd-p b,.nd-p span{text-shadow:none}
+.navd>a,.nd-b{white-space:nowrap}
+@media(max-width:1100px) and (min-width:901px){.top{gap:8px 20px}.navd{gap:14px}body.cield .navd{gap:2px}body.cield .nav a,body.cield .nd-b{padding:0 9px}.find{width:200px}}
+/* liens du menu déroulant : pas des onglets (les styles .nav a de l'en-tête, y compris sur le ciel, ne s'appliquent pas) */
+.navd .nd-p .nd-tpb,body.cield .navd .nd-p .nd-tpb{height:auto;padding:12px 14px;border-radius:12px;background:#FFF1E4;color:#5A2C05;font-weight:400;text-shadow:none;box-shadow:none}
+.navd .nd-p .nd-pres a,body.cield .navd .nd-p .nd-pres a{height:auto;padding:7px 6px;border-radius:8px;background:none;color:#0F1B2D;font-weight:400;text-shadow:none;box-shadow:none}
+body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-p .nd-tpb:hover{background:#FFE8D3}

@@ -318,6 +318,8 @@ def fourchettes(FH, FJ, n, GS=None):
     if not E: return None
     mods = sorted({e[2] for e in E}); off = {k: np.nanmean([e[3] - e[4] for e in E if e[2] == k], axis=0) for k in mods}
     J = sorted({e[0] for e in E}); V = np.full((n, len(J), 8), np.nan, 'f4')
+    # ce que dit chaque modèle, jour par jour (max, min, pluie du jour ; écart constant retiré comme ci-dessous) : affiché tel quel dans la feuille « scénarios »
+    M = {k: np.full((n, len(J), 3), np.nan, 'f4') for k in mods}
     for d, jour in enumerate(J):
         Ej = [e for e in E if e[0] == jour]; Ep = [e for e in E if e[1] == jour]
         if not Ej: continue
@@ -328,9 +330,10 @@ def fourchettes(FH, FJ, n, GS=None):
             if len(ek) < .75 * nmix or len(ek) < 2: continue
             tk = np.array([e[3] - off[k] for e in ek]); tm = np.array([e[4] for e in ek])
             dx.append(np.nanmax(tk, 0) - np.nanmax(tm, 0)); dn.append(np.nanmin(tk, 0) - np.nanmin(tm, 0))
+            M[k][:, d, 0] = np.nanmax(tk, 0); M[k][:, d, 1] = np.nanmin(tk, 0)
             ep = [e for e in Ep if e[2] == k and e[5] is not None]
             if len(ep) >= .9 * max(1, max(sum(1 for e in Ep if e[2] == q) for q in mods)):
-                pk_.append(np.nansum([e[5] for e in ep], 0))
+                pk_.append(np.nansum([e[5] for e in ep], 0)); M[k][:, d, 2] = np.clip(pk_[-1], 0, None)
         if not dx: continue
         dx, dn = np.array(dx), np.array(dn); nm = len(dx)
         if GS:   # écart type de l'ensemble, le plus fort de la journée
@@ -341,7 +344,7 @@ def fourchettes(FH, FJ, n, GS=None):
         if pk_:
             kr = max(mods, key=lambda q: sum(1 for e in Ep if e[2] == q)); pmx = np.nansum([e[6] for e in Ep if e[2] == kr], 0)
             P_ = np.clip(np.array(pk_), 0, None); V[:, d, 4] = pmx; V[:, d, 5] = np.minimum(pmx, np.nanmin(P_, 0)); V[:, d, 6] = np.maximum(pmx, np.nanmax(P_, 0))
-    return dict(jours=J, v=V)
+    return dict(jours=J, v=V, m=M)
 
 # ---------------- jours 6 à 8 au pas de 3 h
 # IFS (données ouvertes du CEPMMT) n'est publié que toutes les 6 h au-delà de 144 h ; le mélange des jours suit ses échéances, si bien que les tableaux

@@ -142,6 +142,8 @@ const V = [['Nantes',-1.553,47.218,10,5,1,'44000'],['Paris',2.352,48.857,7,3,.8,
 const ONMAP = 15, CARD = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
 /* ---------- vraies prévisions : AROME (Météo-France) heure par heure, puis IFS (CEPMMT) ---------- */
 let D, T0, OFF, N, H0, ANC = false; const CACHE = {};
+// modèles de la feuille « scénarios » (clés de previsions.json four.m), dans l'ordre d'affichage
+const SC_MOD = [['aro', 'AROME', 'Météo-France, 1,3 km'], ['arp', 'ARPEGE', 'Météo-France'], ['ifs', 'IFS', 'Centre européen'], ['icon', 'ICON', 'Service allemand'], ['gfs', 'GFS', 'NOAA, américain']];
 const PZ = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', hourCycle: 'h23' }), MAJ = s => s[0].toUpperCase() + s.slice(1);
 // heure de Paris d'un instant : formatToParts est lent (des centaines d'appels au premier affichage) -> résultat gardé par instant, rendu en copie (même valeur qu'avant)
 const PZC = new Map(), paris = ms => { let r = PZC.get(ms); if (!r) { const o = {}; for (const p of PZ.formatToParts(new Date(ms))) o[p.type] = p.value; r = { h: +o.hour % 24, j: o.weekday, d: +o.day, m: o.month, k: o.day + o.month }; if (PZC.size > 5000) PZC.clear(); PZC.set(ms, r); } return { ...r }; };
@@ -154,7 +156,7 @@ const plQ = (v, ra, rb) => { if (!(v >= .5) || ra == null || rb == null) return 
 const txQ = (q, u) => q[0] ? `${q[0]} à ${q[1]}${NB}${u}` : `jusqu’à ${q[1]}${NB}${u}`;
 function fourV(s, c) { const F = D.four; if (!F || !F.v || !D.villes[c.i] || D.villes[c.i].id !== c.id || !F.v[c.i]) return;
   [...s.week, ...(s.jx || [])].forEach((d, n) => { const j = F.jours.indexOf(isoP(ms(0) + (n + 1) * 864e5)), f = j >= 0 ? F.v[c.i][j] : null; if (!f || f[0] == null) return;
-    const ra = f[4] >= .5 ? f[5] / f[4] : null, rb = f[4] >= .5 ? f[6] / f[4] : null; d.f4 = f; d.fx = plT(d.hi, f[0], f[1]); if (d.fx) d.fx[0] = Math.max(d.fx[0], Math.round(d.lo)); if (d.fx && d.fx[1] - d.fx[0] < 3) d.fx = null; d.fn = plT(d.lo, f[2], f[3]); d.frn = plQ(d.rn, ra, rb); d.fsn = plQ(d.sn, ra, rb); }); }
+    const ra = f[4] >= .5 ? f[5] / f[4] : null, rb = f[4] >= .5 ? f[6] / f[4] : null; d.f4 = f; d.fm = F.m ? Object.entries(F.m).map(([k, v]) => [k, v[c.i] && v[c.i][j]]).filter(x => x[1] && x[1][0] != null) : null; d.fx = plT(d.hi, f[0], f[1]); if (d.fx) d.fx[0] = Math.max(d.fx[0], Math.round(d.lo)); if (d.fx && d.fx[1] - d.fx[0] < 3) d.fx = null; d.fn = plT(d.lo, f[2], f[3]); d.frn = plQ(d.rn, ra, rb); d.fsn = plQ(d.sn, ra, rb); }); }
 function prepare(d) { D = d; const run = Date.parse(d.run), now = Math.round(Date.now() / 36e5) * 36e5, v = DEMO ? 1 : Math.round((now - run) / 36e5); OFF = cl(v, 1, d.heures - 18); /* prototype (données figées) : toute la prévision AROME, comme juste après sa sortie */ ANC = v > OFF + 1; T0 = run + OFF * 36e5; N = d.heures - OFF; }
 const quand = k => { const a = paris(Date.now()), b = P(k), dm = paris(Date.now() + 864e5), h = b.h === 0 ? 'minuit' : b.h + NB + 'h'; return b.k === a.k ? h : b.k === dm.k ? (b.h === 0 ? 'minuit' : b.h < 6 ? h + ' cette nuit' : 'demain ' + h) : b.j + ' ' + h; };
 const jour = (c, t) => { const d = new Date(t), n = (t - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5, de = -23.44 * Math.cos(2 * Math.PI * (n + 10) / 365) * Math.PI / 180, la = c.la * Math.PI / 180, ha = ((d.getUTCHours() + d.getUTCMinutes() / 60 - 12) * 15 + c.lo) * Math.PI / 180; return Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha) > -.01; };
@@ -417,6 +419,9 @@ const LEG = { get ciel() { return this.pluie; }, pluie: ['rgba(43,111,168,.3),rg
 // APERCU : jusqu'où va la lecture automatique de l'accueil, en heures après maintenant (24 : jusqu'à demain même heure, ou la fin de la prévision si elle est plus proche ;
 // avant : 12). Aucun téléchargement en plus : toute la prévision est de toute façon préchargée ; la lecture attend les images qui ne sont pas encore là (prevPret)
 const APERCU = 18;
+// lecture automatique jusqu'au bout de la prévision (demande de Raph : « elle s'arrête avant la fin, ce n'est pas logique ») : à vitesse normale sur les 24 premières heures,
+// puis l'accélération ACC monte en douceur (de 22 h à 26 h après le départ) jusqu'à ACC_MAX : le curseur va jusqu'au bout sans boucle interminable
+const ACC = () => 1;   // pas d'accélération (choix de Raph : « ça doit rester tout le temps au même rythme ») : la lecture va jusqu'au bout à vitesse constante
 const GESTE = { t: 0 }, RES = { n: 0, f: [1, .8, .64, .5] };
 const VFIL = 28;   // filets du vent : au-dessus de ce vent moyen (km/h), le fond devient coloré et les filets passent au blanc
 const TM = { t: 0, on: false, v: mem('vitesse', 1) }, VIT = 1.6, RMV = () => RM.k === 'radar' && (MOTEUR.radar() || {}).fl ? .5 : .25; let CT = null;   // RMV : vitesse du mode Observé : 0,8 h de radar par seconde à 1× quand la pluie glisse (champ de mouvement), 0,4 h sinon (fondu) ; la prévision : 1,6 h
@@ -424,7 +429,7 @@ const TM = { t: 0, on: false, v: mem('vitesse', 1) }, VIT = 1.6, RMV = () => RM.
 const LO = () => TM.lo != null ? Math.max(TMIN(), TM.lo) : TMIN(), HI = () => TM.hi != null ? Math.min(TMAX(), TM.hi) : TMAX();
 function useFilm(t, setT) { const [on, set] = useState(false); TM.t = on ? TM.t : t;
   useEffect(() => { TM.on = on; window.ANIMJEU = on; if (!on) return; let id, a = performance.now(), d = 0; TM.t = TM.auto ? LO() : t >= HI() - .02 ? LO() : t; TM.nb = 0; const pret = x => RM.on && RM.k === 'radar' ? MOTEUR.radarPret(ms(x)) : RM.on ? 2 : Math.min(piPret(x), MOTEUR.prevPret(RM.L, OFF + x)); if (TM.t !== t && !pret(TM.t)) { TM.t = t; TM.deb = 1; }   // Observé : on ne repart du début qu'une fois ses images prêtes   // Prévision : la lecture attend aussi les images des heures pas encore téléchargées (comme la lecture automatique) ; avant, elle filait jusqu'au bout pendant que la carte restait figée sur la dernière image arrivée
-      const f = n => { id = requestAnimationFrame(f); const dt = Math.min(80, n - a) / 1000; a = n; if (n < GESTE.t) return; if (TM.deb) { if (pret(LO())) { TM.t = LO(); TM.deb = 0; } return; } if (!TM.fin) { const p = dt * VIT * TM.v * (RM.on ? RMV() : PIV(TM.t)), r = pret(Math.min(HI(), TM.t + p)); TM.t += r === 2 ? p : r === 1 ? p * .5 : 0; }   // mode Observé : plus lent (images toutes les 5 min) ; si l'image suivante n'est pas encore décodée, on ralentit puis on attend plutôt que de sauter
+      const f = n => { id = requestAnimationFrame(f); const dt = Math.min(80, n - a) / 1000; a = n; if (n < GESTE.t) return; if (TM.deb) { if (pret(LO())) { TM.t = LO(); TM.deb = 0; } return; } if (!TM.fin) { const p = dt * VIT * TM.v * (RM.on ? RMV() : PIV(TM.t) * (TM.auto ? ACC(TM.t - LO(), 2) : 1)), r = pret(Math.min(HI(), TM.t + p)); TM.t += r === 2 ? p : r === 1 ? p * .5 : 0; }   // mode Observé : plus lent (images toutes les 5 min) ; si l'image suivante n'est pas encore décodée, on ralentit puis on attend plutôt que de sauter
       // fin du film : on s'arrête un instant, fondu au noir, retour au début, fondu d'ouverture
       if (TM.t >= HI()) { TM.t = HI(); if (TM.auto && TM.nb >= LA_BOUCLES - 1 && TM.fini) { const x = RM.on ? HI() : LO(); cancelAnimationFrame(id); TM.fini(x); return; }   // lecture automatique : dernier passage fini, on se pose sur maintenant (dernière image observée, ou début de la prévision)
         TM.fin = (TM.fin || 0) + dt; TM.f = cl((TM.fin - .5) / .45, 0, 1); if (TM.fin >= 1.05 && pret(LO())) { TM.t = LO(); TM.fin = 0; TM.ret = 1e-6; TM.nb = (TM.nb || 0) + 1; } } else if (TM.ret) { TM.ret += dt; TM.f = 1 - cl(TM.ret / .55, 0, 1); if (TM.ret >= .55) TM.ret = 0; } else TM.f = 0; if (n - d > 100) { d = n; setT(TM.t); } }; id = requestAnimationFrame(f); return () => { cancelAnimationFrame(id); TM.on = false; window.ANIMJEU = false; TM.fin = TM.ret = TM.f = TM.deb = 0; setT(TM.t); }; }, [on]); return [on, set]; }
@@ -433,7 +438,7 @@ function useFilm(t, setT) { const [on, set] = useState(false); TM.t = on ? TM.t 
 // curseur : au bout de la barre (à moins d'un cran), on prend exactement la dernière image ; en mode Observé, 3 h 55 de radar ne tombent pas juste sur des crans de 45 s
 // et le curseur s'arrêtait 15 s avant la dernière image
 // lecture automatique de la page Carte (la : page Carte ; mode : prévision, radar ou satellite) : à l'ouverture (et quand on bascule Prévision / Observé), une fois les premières images prêtes,
-// la carte se lance toute seule : en Observé les 2 dernières heures, en Prévision les APERCU heures qui viennent ; LA_BOUCLES passages, puis elle se pose sur maintenant.
+// la carte se lance toute seule : en Observé les 2 dernières heures, en Prévision toute la prévision (accélérée après 24 h, ACC) ; LA_BOUCLES passages, puis elle se pose sur maintenant.
 // Jamais si le téléphone demande de réduire les animations ou d'économiser les données, ni en rendu logiciel (sauf ?lecture=1, pour les essais) ;
 // dès qu'on touche le bouton lecture/pause ou le curseur du temps, on garde la main et elle ne repart plus d'elle-même (choix de Raph)
 const LA_BOUCLES = 3, LA_FORCE = /[?&]lecture=1(&|$)/.test(location.search), LA_U = { user: false }, finLA = () => { TM.auto = false; TM.lo = TM.hi = null; TM.fini = null; MOTEUR.boucleRadar(null); };
@@ -444,7 +449,7 @@ const Lecteur = ({ t, setT, au, stopAu, plein, la, mode }) => { const [on, setOn
   useEffect(() => { if (!la || LA_U.user) return; if (TM.auto) { finLA(); setOn(false); }
     if (matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData) || (CARTE_LENTE.v && !LA_FORCE)) return;
     let vivant = true, pose = false; const id = setInterval(() => { if (!vivant || LA_U.user) { clearInterval(id); return; } if (TM.on && !TM.auto) return;   // lecture d'avant en train de s'arrêter (bascule Prévision / Observé) : on attend
-      const lo = RM.on ? Math.max(TMIN(), TMAX() - 2) : TNOW(), hi = RM.on ? TMAX() : Math.min(TMAX(), lo + APERCU);
+      const lo = RM.on ? Math.max(TMIN(), TMAX() - 2) : TNOW(), hi = TMAX();
       if (hi - lo < .5) return; if (RM.on && !pose) { pose = true; setT(lo); return; }   // Observé : on se place au début de la boucle, ce qui lance le décodage de ses premières images
       if (!(LA_FORCE || document.documentElement.classList.contains('anim-ok')) || (RM.on ? [0, .25] : [0, .25, .5, 1]).some(k => !laPret(Math.min(hi, lo + k)))) return;
       clearInterval(id); TM.auto = true; TM.lo = lo; TM.hi = hi; if (RM.on) MOTEUR.boucleRadar(ms(lo)); TM.fini = x => { finLA(); TM.t = x; setOn(false); setT(x); }; setT(lo); setOn(true); }, 250);
@@ -462,7 +467,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   useEffect(() => { const m = () => box.current && setSz([box.current.clientWidth, box.current.clientHeight - 48]); m(); const ro = new ResizeObserver(m); ro.observe(box.current); return () => ro.disconnect(); }, []);
   useEffect(() => setPan([0, 0]), [city.id]);
   const zMin = (() => { const fit = Math.max(sz[0] / .815, sz[1] / .625), base = Math.max(1500, sz[0] / .815, sz[1] * 1.6), zf = Math.log(fit / base) / Math.log(1.45); return Math.min(0, fra || (free && MQM.matches) ? zf : Math.ceil(zf - 1e-6)); })();   // dézoom jusqu'à voir toute la carte dans le cadre (France entière, et page Carte sur téléphone : exactement)
-  // lecture automatique (aperçu de l'accueil) : les APERCU (24) prochaines heures en boucle, seulement quand la carte est bien visible,
+  // lecture automatique (aperçu de l'accueil) : toute la prévision en boucle (1 h par seconde puis 3 h par seconde après 24 h, ACC), chargée au fil de la lecture, seulement quand la carte est bien visible,
   // que la page tourne de façon fluide (anim-ok) et sans réglage « réduire les animations » ; en pause pendant un geste (déplacement, zoom), elle reprend toute seule ;
   // elle ne s'arrête que sur le bouton pause ou quand on déplace soi-même le curseur du temps (choix de Raph)
   const AU = useRef({ vis: false, user: false, t: null, fin: 0 }), [, majAuto] = useState(0), GR = useRef(null), rv = useRef(null), reveil = () => rv.current && rv.current();
@@ -508,9 +513,9 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     const enAuto = (m, n, fige) => { const A = AU.current, dt = Math.min(80, n - a0) / 1000; a0 = n;
       if (!m.auto || A.user || !A.vis || TM.on || m.rad || calme || sobre || CARTE_LENTE.v || !document.documentElement.classList.contains('anim-ok')) { if (A.t != null) { A.t = null; A.fin = 0; hAff = null; if (!m.rad && !TM.on) { ecrit(clock(m.t).join(' '), m.t < .6 && !ANC ? 'Maintenant, selon la prévision' : 'Prévision'); barre(m.t); } majAuto(x => x + 1); } return null; }
       if (fige) return A.t;   // geste en cours : la lecture automatique attend, à la même image (le dessin aussi est figé)
-      const t0 = m.t, t1 = Math.min(TMAX(), t0 + APERCU); if (A.t == null) majAuto(x => x + 1); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; }
+      const t0 = m.t, t1 = TMAX(); if (A.t == null) majAuto(x => x + 1); if (A.t == null || A.t < t0) { A.t = t0; A.fin = 0; }
       if (A.fin) { A.fin += dt; A.f = cl((A.fin - .9) / .35, 0, 1); if (A.fin >= 1.25) { A.t = t0; A.fin = 0; A.ret = 1e-6; } }
-      else { const r = Math.min(piPret(A.t + dt * PIV(A.t)), MOTEUR.prevPret(m.L, OFF + A.t + dt)); A.t += dt * PIV(A.t) *   /* animation automatique de l'accueil : 1 h par seconde (2 fois moins vite qu'avant, choix de Raph) */ (r === 2 ? 1 : r === 1 ? .5 : 0); if (A.t >= t1) { A.t = t1; A.fin = 1e-6; } if (A.ret) { A.ret += dt; A.f = 1 - cl(A.ret / .4, 0, 1); if (A.ret >= .4) A.ret = 0; } else A.f = 0; }
+      else { const ac = ACC(A.t - t0, 3), r = Math.min(piPret(A.t + dt * PIV(A.t) * ac), MOTEUR.prevPret(m.L, OFF + A.t + dt * ac)); A.t += dt * PIV(A.t) * ac *   /* animation automatique de l'accueil : 1 h par seconde (2 fois moins vite qu'avant, choix de Raph) */ (r === 2 ? 1 : r === 1 ? .5 : 0); if (A.t >= t1) { A.t = t1; A.fin = 1e-6; } if (A.ret) { A.ret += dt; A.f = 1 - cl(A.ret / .4, 0, 1); if (A.ret >= .4) A.ret = 0; } else A.f = 0; }
       barre(A.t);
       const hh = Math.round(A.t * 4); if (hh !== hAff) { hAff = hh; ecrit(clock(A.t).join(' '), A.t - t0 < .5 ? 'Maintenant, selon la prévision' : 'Prévision'); }
       return A.t; };
@@ -1087,7 +1092,7 @@ function Ville({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), [tab, setTab] = useState(false), [ong, setOng0] = useState(() => mem('onglet', 'per')), setOng = v => { setOng0(v); try { localStorage.setItem('embellie-onglet', JSON.stringify(v)); } catch {} }, mv = v => { TM.t = v; setT(v); }, ck = clock(t), k = Math.round(t), rr = S.r[Math.min(N - 1, Math.floor(t))], fav = favs.includes(c.id), p0 = P(0), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
   const tous = [...S.week, ...S.tend], lo = Math.min(...tous.map(d => d.lo)), hi = Math.max(...tous.map(d => d.hi)), SC = [lo - 1, hi + 1], Q = v => (v - SC[0]) / (SC[1] - SC[0]) * 100, gm = Math.max(...S.g.slice(0, 24)), gk = S.g.indexOf(gm);
   return html`
-  <${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="hero"><section class="now"><button type="button" class="star" aria-pressed=${fav} aria-label=${fav ? `Retirer ${c.n} de mes villes` : `Ajouter ${c.n} à mes villes`} onClick=${() => setFavs(fav ? favs.filter(i => i !== c.id) : [...favs, c.id])}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill=${fav ? '#F5A400' : 'none'} stroke=${fav ? '#F5A400' : '#536070'} stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.900-4.300-4.100 5.900-.800z"/></svg></button>
+  <${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="hero" data-nosnippet><section class="now"><button type="button" class="star" aria-pressed=${fav} aria-label=${fav ? `Retirer ${c.n} de mes villes` : `Ajouter ${c.n} à mes villes`} onClick=${() => setFavs(fav ? favs.filter(i => i !== c.id) : [...favs, c.id])}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill=${fav ? '#F5A400' : 'none'} stroke=${fav ? '#F5A400' : '#536070'} stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.900-4.300-4.100 5.900-.800z"/></svg></button>
     <${Lieu} c=${c} favs=${favs} setCity=${setCity} suivie=${fav}/><div class="big">${!VIVE ? html`<b class="att" aria-label="Chargement"><i/></b>` : S.rec && S.rec.o.m <= 45 ? (v => html`<b>${v < 0 && v > -1 ? '-' : ''}${Math.trunc(v)}<small>,${Math.abs(Math.round(v * 10)) % 10}</small><sup class="dg">°C</sup></b>`)(Math.round((S.rec.o.tr ? tNow(S) : S.rec.o.t) * 10) / 10) : html`<b>${fr(S.t[k0])}<sup class="dg">°C</sup></b>`}<${Ic} n=${S.i[k0]} s=${80} v=${S.g[k0] >= VF}/><span>${CIEL[S.i[k0]]}${S.g[k0] >= VF ? ', vent fort' : ''}${(t => t && html`<br/><span class="lpn">${t}</span>`)(lpn(c, S, k0))}${Math.abs(S.f[k0] - S.tt[k0]) >= 2 ? html`<br/><span class="mu">Ressenti ${fr(S.f[k0])}°</span>` : ''}</span></div>${html`<${ObsL} o=${S.rec ? S.rec.o : releve(c)} cls="obs"/>`}<h1>${sayR(S, c, k0)}</h1><${PH} c=${c} S=${S} k0=${k0}/><dl class="dt"><div><dt>Vent</dt><dd><${Fl} a=${S.a[k0]}/>${S.w[k0]} <small>km/h</small></dd></div><div><dt>Rafales</dt><dd>${S.g[k0]} <small>km/h</small></dd></div><div><dt>Humidité</dt><dd>${S.h[k0]}<small>${NB}%</small></dd></div></dl></section>
   <${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} cls="mapa"/>
   <section class="per">
@@ -1096,7 +1101,7 @@ function Ville({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
     <div class="v"><span class="nw"><span class="mu">Ressenti</span> <strong>${fr(S.f[k])}°</strong></span>${rr >= .1 && html`<span class="nw"><span class="mu">Pluie</span> <strong>${fr(rr)}</strong> mm/h</span>`}<span><span class="mu">Vent de</span> <strong>${CARD[Math.round(S.a[k] / 45) % 8]} ${S.w[k]}</strong>, rafales ${S.g[k]} km/h</span><span class="nw"><span class="mu">Humidité</span> <strong>${S.h[k]}</strong> %</span></div>`}
     </div>
     
-    <section class="sj" style="margin-top:40px"><h2 style="margin-bottom:14px">Les 10 prochains jours à ${c.n}</h2>${S.week.map((d, i) => html`<button type="button" class="wk" onClick=${() => go(`jour-${c.id}-${i}`)} aria-label=${`Détail du ${d.p.j} ${d.p.d}`}><strong>${d.d}</strong><${Ic} n=${d.im} s=${38} v=${d.g >= VF}/><span class="x">${d.x}${d.so != null && d.so >= .5 && html`<span class="sol"> · ${Math.round(d.so)}${NB}h de soleil</span>`}${d.rn >= .2 && html`<span class="xm qp"> · ${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + ' mm'}</span>`}${d.sn >= .2 && html`<span class="xm qn"> · ${d.fsn ? txQ(d.fsn, 'cm') : cuN(d.sn) + ' cm'}</span>`}${d.fx && html`<span class="xm fq"> · max ${fr(d.fx[0])} à ${fr(d.fx[1])}°</span>`}${d.g >= 50 && html`<span class="xm"> · <span class=${d.g >= 70 ? 'gs g2' : 'gs g1'}>rafales ${d.g}</span></span>`}${d.conf && html` <em class="inc">${d.conf}</em>`}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.rn >= .2 && html`<span class="qp">${cu(d.rn)} mm</span>`}${d.sn >= .2 && html`<span class="qn">${cuN(d.sn)} cm</span>`}</span><span class="r q"><span class=${d.g >= 70 ? 'gs g2' : d.g >= 50 ? 'gs g1' : 'gs'}>rafales ${d.g}</span></span></button>`)}
+    <section class="sj" style="margin-top:40px" data-nosnippet><h2 style="margin-bottom:14px">Les 10 prochains jours à ${c.n}</h2>${S.week.map((d, i) => html`<button type="button" class="wk" onClick=${() => go(`jour-${c.id}-${i}`)} aria-label=${`Détail du ${d.p.j} ${d.p.d}`}><strong>${d.d}</strong><${Ic} n=${d.im} s=${38} v=${d.g >= VF}/><span class="x">${d.x}${d.so != null && d.so >= .5 && html`<span class="sol"> · ${Math.round(d.so)}${NB}h de soleil</span>`}${d.rn >= .2 && html`<span class="xm qp"> · ${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + ' mm'}</span>`}${d.sn >= .2 && html`<span class="xm qn"> · ${d.fsn ? txQ(d.fsn, 'cm') : cuN(d.sn) + ' cm'}</span>`}${d.fx && html`<span class="xm fq"> · max ${fr(d.fx[0])} à ${fr(d.fx[1])}°</span>`}${d.g >= 50 && html`<span class="xm"> · <span class=${d.g >= 70 ? 'gs g2' : 'gs g1'}>rafales ${d.g}</span></span>`}${d.conf && html` <em class="inc">${d.conf}</em>`}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.rn >= .2 && html`<span class="qp">${cu(d.rn)} mm</span>`}${d.sn >= .2 && html`<span class="qn">${cuN(d.sn)} cm</span>`}</span><span class="r q"><span class=${d.g >= 70 ? 'gs g2' : d.g >= 50 ? 'gs g1' : 'gs'}>rafales ${d.g}</span></span></button>`)}
     ${S.tend.length > 0 && (() => { const T = S.tend, mh = moy(T.map(d => d.hi)), wh = moy(S.week.map(d => d.hi)), nw = T.filter(d => d.R >= 1).length, ne = T.some(d => d.ne && d.R >= 1), te = mh - wh >= 3 ? 'plus doux' : wh - mh >= 3 ? 'plus frais' : 'températures sans grand changement', pl = ne ? 'de la neige par moments' : nw >= 5 ? 'souvent de la pluie' : nw >= 2 ? 'quelques jours de pluie' : 'plutôt sec';
       return html`<p class="tsep"><strong>Ensuite, tendance moins fiable</strong> : ${pl}, ${te}.</p>${T.map(d => html`<div class="wk wt"><strong>${d.d}</strong><${Ic} n=${d.im} s=${32}/><span class="x">${d.R >= 1 ? html`<span class=${d.ne ? 'xm qn' : 'xm qp'}>${d.mx ? 'jusqu’à ' : ''}${cu(d.R)} ${d.ne ? 'cm' : 'mm'}</span>` : ''}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.R >= 1 ? html`${d.mx ? html`<small class="jq">jusqu’à </small>` : ''}<span class=${d.ne ? 'qn' : 'qp'}>${cu(d.R)} ${d.ne ? 'cm' : 'mm'}</span>` : ''}</span><span class="r q"></span></div>`)}`; })()}
     <details class="src"><summary>D’où viennent ces prévisions ?</summary><p class="sm mu">Deux premiers jours : Météo-France, AROME (un point tous les kilomètres) mélangé à ARPEGE et ICON-EU. Ensuite : mélange du modèle européen (CEPMMT), d’ARPEGE, du modèle allemand ICON-EU et du modèle américain GFS. « Incertain » signale un jour où les modèles ne sont pas d’accord. Au-delà de 7 jours : tendance du modèle américain GFS et de son ensemble de 30 versions.</p></details></section>
@@ -1807,7 +1812,7 @@ function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
   const fq = useRef({}); if (fq.current.s !== fond) fq.current = { s: fond, f: !document.documentElement.classList.contains('anim-ok') };
   const o = S.rec ? S.rec.o : releve(c), lp = lpn(c, S, k0); const kt = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === P(k0).k), MM = { tx: Math.max(...kt.map(k => S.t[k])), tn: Math.min(...kt.map(k => S.t[k])), rr: kt.filter(k => k >= k0).reduce((a, k) => a + (S.r[k] || 0), 0) };
   const temp = !VIVE ? html`<b class="att" aria-label="Chargement"><i/></b>` : S.rec && S.rec.o.m <= 45 ? (v => html`${v < 0 ? html`<span class="vm-moins">−</span>` : ''}${Math.abs(Math.trunc(v))}<small class="vm-dec">,${Math.abs(Math.round(v * 10)) % 10}</small>`)(Math.round((S.rec.o.tr ? tNow(S) : S.rec.o.t) * 10) / 10) : fr(S.t[k0]);
-  return html`<div class=${'vm-ciel vm-' + kind + (large ? ' vd-ciel' : '')}><div class=${'vm-fond' + (fq.current.f ? ' vm-fige' : '')} dangerouslySetInnerHTML=${{ __html: fond }}/>
+  return html`<div class=${'vm-ciel vm-' + kind + (large ? ' vd-ciel' : '')} data-nosnippet><div class=${'vm-fond' + (fq.current.f ? ' vm-fige' : '')} dangerouslySetInnerHTML=${{ __html: fond }}/>
     <div class=${large ? 'vd-in' : ''}><div class="vm-in">
       <div class=${'vm-lieu' + (c.n.length > 22 ? ' vm-l3' : c.n.length > 14 ? ' vm-l2' : '')}><svg class="vm-pin" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="#fff"/><circle cx="12" cy="10" r="2.6" fill="rgba(40,60,100,.55)"/></svg><${Lieu} c=${c} favs=${favs} setCity=${setCity} suivie=${fav} h1/><button type="button" class="star" aria-pressed=${fav} aria-label=${fav ? `Retirer ${c.n} de mes villes` : `Ajouter ${c.n} à mes villes`} onClick=${() => setFavs(fav ? favs.filter(i => i !== c.id) : [...favs, c.id])}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill=${fav ? '#FFC85A' : 'none'} stroke=${fav ? '#FFC85A' : '#fff'} stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>
       <div class="vm-now"><p class="vm-t">${temp}<span class="vm-dg">°C</span></p><div class="vm-c">${!pret ? html`<span class="vm-pic vm-att"/>` : window.CIELV && html`<${Brut} s=${CIELV.picto(kind, lum)} cls="vm-pic"/>`}<p class=${'vm-cl' + (lp && pret ? ' vm-cll' : '')}>${!pret ? html`<b class="att vm-attl" aria-label="Chargement"><i/></b>` : html`<span>${dk ? kind : CIEL[ic]}${S.g[k0] >= VF ? ', vent fort' : ''}</span>${lp ? html`<span class="vm-lpi">${LI(P_NEI)}<span class="lpl">${lp.replace(/^Neige/, 'neige')}</span><span class="lpc">${lp.replace(/^Neige\s*/, '')}</span></span>` : ''}`}</p>${Math.abs(S.f[k0] - S.tt[k0]) >= 1 && html`<p class="vm-res">Ressenti ${fr(S.f[k0])}${NB}°C</p>`}${pret && S.brR && S.brR.k === k0 && !/brouillard/.test(ic) && html`<p class="vm-res vm-brr"><b>Risque de brouillard${S.brR.g ? ' givrant' : ''}</b> par endroits</p>`}</div></div>
@@ -2162,7 +2167,7 @@ function resume7(d, L, pv) {
   let eau = '', sec = true;
   if (W.length) { sec = false;
     const q = quand7(P), nN = W.filter(o => o.ne).length, neige = nN * 2 > W.length, og = W.some(o => /orage|grele/.test(o.im)), vg = W.some(o => o.vg);
-    const tot = neige ? d.sn : d.rn, u = neige ? 'cm' : 'mm', fq = neige ? d.fsn : d.frn, chif = fq ? txQ(fq, u) : tot >= 1 ? (neige ? cuN(tot) : cu(tot)) + NB + u : '';
+    const tot = neige ? d.sn : d.rn, u = neige ? 'cm' : 'mm', fq = neige ? d.fsn : d.frn, chif = tot >= 1 ? (neige ? cuN(tot) : cu(tot)) + NB + u : '';
     const peu = tot < 1, flou = fq && fq[1] > Math.max(1, tot) * 1.5 && fq[1] - tot >= 3, it = W.map(o => int7(d, o)), mx = Math.max(...it), ty = it.slice().sort((a, b) => a - b)[Math.floor((it.length - 1) / 2)];
     // créneaux pluvieux d'un seul tenant (dans l'ordre du tableau) ou entrecoupés de créneaux secs : pluie ou averses
     const ix = Wq.map(o => L.indexOf(o)), troue = ix.some((x, j) => j && x > ix[j - 1] + 1);
@@ -2232,11 +2237,175 @@ function resume7(d, L, pv) {
   const un = MAJ(eau) + (ventNotable ? ', ' + vent : '') + (temp.length && /^gel|^pas de dégel/.test(temp[0]) ? ', ' + temp[0] : '') + '.';
   return { un, p1: MAJ(eau) + '.', p2: MAJ([...temp, vent].join(', ')) + '.', sec, gx, wx };
 }
-// en-tête d'un jour (option A) : le jour en grand, mini / maxi et cumul à droite, puis une phrase qui résume la journée sur toute la largeur
+// en-tête d'un jour : le jour en grand, puis une phrase qui résume la journée sur toute la largeur. Plus de bloc « mini / maxi · pluie » à droite (choix de Raph, variante A) :
+// les jours de fiabilité moyenne ou basse, le bouton des scénarios prend sa place ; les jours fiables, rien (le graphique et la phrase donnent les valeurs)
 const J7h = ({ d, c, i, L, p6, pv }) => { const r = L && L.length ? resume7(d, L, pv) : null;
   return html`<div class="t7jh t7ja"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span>
-  <span class="t7jm"><span class="mu">${fr(d.lo)}°</span> / <b>${fr(d.hi)}°</b>${d.rn >= .2 && html`<br/><b class="qp">${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${d.sn >= .2 && html` <b class="qn">${d.fsn ? txQ(d.fsn, 'cm') : cuN(d.sn) + NB + 'cm'}</b>`}</span>
+  ${d.conf && html`<span class="t7jm t7jsc"><${ScBt} d=${d} c=${c} i=${i}/></span>`}
   <p class="t7jx">${r ? r.un : d.x}</p></div>`; };
+// ---------- scénarios d'un jour peu sûr (fiabilité moyenne ou basse) ----------
+// Les 31 versions de l'ensemble américain GEFS (NOAA, domaine public ; panaches publiés pour la page Cartes des modèles : d/modeles/gefs/panache/<i>_<j>.bin,
+// int16 [t850, t2m, pluie 6 h][membre][échéance], grille de 0,5°), interpolées au lieu, puis regroupées par type de temps du jour (sec, pluie, neige, mêlée).
+// Les températures sont recalées sur notre prévision (médiane des versions = maxi et mini du tableau) : le GEFS est trop grossier pour la valeur absolue.
+// Les fourchettes « 1 à 3 mm » de l'en-tête (écart entre modèles, D.four) passent dans la partie détaillée.
+const SC_B = () => (window.DATA_BASE || '') + 'd/modeles/gefs/'; let SC_IX = null; const SC_C = {};
+const scIx = () => SC_IX || (SC_IX = fetch(SC_B() + 'index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null));
+const scCase = (i, j) => SC_C[i + '_' + j] || (SC_C[i + '_' + j] = fetch(`${SC_B()}panache/${i}_${j}.bin`).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && new Int16Array(b)).catch(() => null));
+async function scLieu(la, lo) {
+  const IX = await scIx(), P = IX && IX.panache; if (!P) return null;
+  const fi = (P.nord - la) / P.pas, fj = (lo - P.ouest) / P.pas; if (fi < 0 || fj < 0 || fi > P.ny - 1 || fj > P.nx - 1) return null;
+  const i0 = Math.min(P.ny - 2, Math.floor(fi)), j0 = Math.min(P.nx - 2, Math.floor(fj)), a = fi - i0, b = fj - j0;
+  const C = await Promise.all([[i0, j0], [i0, j0 + 1], [i0 + 1, j0], [i0 + 1, j0 + 1]].map(([i, j]) => scCase(i, j))); if (C.some(x => !x)) return null;
+  const w = [(1 - a) * (1 - b), (1 - a) * b, a * (1 - b), a * b], E = P.echeances.length, M = P.membres;
+  const v = (c, m, e) => { let t = 0, ws = 0; for (let k = 0; k < 4; k++) { const x = C[k][(c * M + m) * E + e]; if (x !== P.manquant) { t += x * w[k]; ws += w[k]; } } return ws ? t / ws * P.echelle : NaN; };
+  const run = Date.parse(IX.run), T = P.echeances.map(h => run + h * 36e5);
+  return { run, T, M, t850: m => T.map((_, e) => v(0, m, e)), t2: m => T.map((_, e) => v(1, m, e)), p6: m => T.map((_, e) => v(2, m, e)) };
+}
+const SC_LC = {}, scLieuM = (la, lo) => SC_LC[la + ',' + lo] || (SC_LC[la + ',' + lo] = scLieu(la, lo).catch(() => null));
+// scénarios : 1, 2 ou 3 selon ce que disent vraiment les versions (jamais plus), chacun avec au moins 15 % des versions (5 sur 31).
+//  1) type de temps de chaque version (sec : moins de 1 mm ; pluie ; neige ; mêlée) ; les petits groupes rejoignent le plus proche ;
+//  2) un gros groupe n'est coupé que s'il a une vraie coupure naturelle (classes de Jenks sur la quantité de pluie, ou sur le maxi les jours secs :
+//     nettement mieux que des versions régulièrement étalées, ou versions très étalées, et des classes vraiment différentes : au moins deux fois plus de pluie et 4 mm d'écart, ou 3° d'écart) ;
+//     plus de partage à la médiane, qui fabriquait des « 50/50 » sur des versions qui se suivaient sans coupure ;
+//  3) deux groupes trop proches sont fusionnés (sec et « quelques gouttes » sous 2,5 mm, même pluie à moins du double, même maxi à 3° près) ; au-delà de 3, le plus petit rejoint le plus proche.
+const SC_COL = { sec: '#E0A11E', doux: '#E0782E', frais: '#2E7BD6', neige: '#7A5AE0', mele: '#3FA0A8' }, SC_BLEU = ['#8CC4F5', '#3F8FE0', '#12397F'];
+const scMed = a => { const b = a.filter(isFinite).sort((x, y) => x - y); return b.length ? (b.length % 2 ? b[b.length >> 1] : (b[b.length / 2 - 1] + b[b.length / 2]) / 2) : NaN; };
+const scQ = (a, q) => { const b = a.filter(isFinite).sort((x, y) => x - y); if (!b.length) return NaN; const p = (b.length - 1) * q, i = Math.floor(p); return b[i] + (b[Math.min(b.length - 1, i + 1)] - b[i]) * (p - i); };
+// coupure naturelle d'une liste triée en k classes d'au moins mn éléments (exacte : les listes font au plus 31 valeurs)
+function scCoupe(x, k, mn) { const n = x.length; if (n < k * mn) return null;
+  const ss = (a, b) => { let m = 0; for (let i = a; i < b; i++) m += x[i]; m /= b - a; let s = 0; for (let i = a; i < b; i++) s += (x[i] - m) ** 2; return s; };
+  let best = null; if (k === 2) { for (let c = mn; c <= n - mn; c++) { const v = ss(0, c) + ss(c, n); if (!best || v < best.v) best = { v, c: [c] }; } }
+  else for (let c1 = mn; c1 <= n - 2 * mn; c1++) for (let c2 = c1 + mn; c2 <= n - mn; c2++) { const v = ss(0, c1) + ss(c1, c2) + ss(c2, n); if (!best || v < best.v) best = { v, c: [c1, c2] }; }
+  const t = ss(0, n); return best && t > 1e-9 ? { c: best.c, gvf: 1 - best.v / t } : null; }
+const scHumide = g => g.k !== 'sec';
+const scDiffP = (a, b) => { const x = Math.min(a, b), y = Math.max(a, b); return y >= Math.max(x * 2, x + 4); };
+function scGroupes(V, mn) {
+  const med = (g, f) => scMed(g.a.map(f)), gP = g => med(g, v => v.P), gH = g => med(g, v => v.hi);
+  const dist = (a, b) => (a.k === b.k ? 0 : scHumide(a) && scHumide(b) ? 1.5 : 3) + Math.abs(Math.log1p(gP(a)) - Math.log1p(gP(b))) + Math.abs(gH(a) - gH(b)) / 3;
+  const proches = (a, b) => a.k === b.k ? (scHumide(a) ? !scDiffP(gP(a), gP(b)) && Math.abs(gH(a) - gH(b)) < 3 : Math.abs(gH(a) - gH(b)) < 3)
+    : !scHumide(a) && scHumide(b) ? gP(b) < 2.5 : scHumide(a) && !scHumide(b) ? gP(a) < 2.5 : false;
+  const fond = (G, i, j) => { G[j].a.push(...G[i].a); if (G[i].a.length > G[j].a.length && G[i].k !== G[j].k && !(scHumide(G[i]) && !scHumide(G[j]))) G[j].k = G[i].k; G.splice(i, 1); };
+  const absorbe = G => { let ch = true; while (ch && G.length > 1) { ch = false; G.sort((a, b) => a.a.length - b.a.length); if (G[0].a.length < mn) { let j = 1; for (let k = 2; k < G.length; k++) if (dist(G[0], G[k]) < dist(G[0], G[j])) j = k; fond(G, 0, j); ch = true; } } };
+  let G = ['sec', 'pluie', 'neige', 'mele'].map(k => ({ k, a: V.filter(v => v.k === k) })).filter(g => g.a.length); absorbe(G);
+  // coupure naturelle des gros groupes : nettement au-dessus de ce que donnent des versions régulièrement étalées (0,89 en 3 classes, 0,75 en 2),
+  // ou versions si étalées qu'un seul chiffre tromperait (de 2 à 40 mm…) : on coupe alors là où elles sont le moins serrées
+  G = G.flatMap(g => { if (g.a.length < 2 * mn) return [g]; const f = scHumide(g) ? v => Math.log1p(v.P) : v => v.hi, a = [...g.a].sort((u, w) => f(u) - f(w)), x = a.map(f);
+    const Pq = q => scQ(g.a.map(v => v.P), q), large = k => scHumide(g) && (k === 3 ? Pq(.9) >= 8 * Math.max(.5, Pq(.1)) && Pq(.9) - Pq(.1) >= 20 : Pq(.8) >= 3 * Math.max(.5, Pq(.2)) && Pq(.8) - Pq(.2) >= 6);
+    for (const k of [3, 2]) { const r = scCoupe(x, k, mn); if (!r || (r.gvf < (k === 3 ? .94 : .86) && !large(k))) continue; const b = [0, ...r.c, a.length], parts = b.slice(1).map((e, j) => ({ k: g.k, a: a.slice(b[j], e) }));
+      const ok = parts.slice(1).every((p, j) => scHumide(g) ? scDiffP(gP(parts[j]), gP(p)) : gH(p) - gH(parts[j]) >= 3); if (ok) return parts; }
+    return [g]; });
+  // fusion des groupes trop proches, puis 3 au plus
+  let ch = true; while (ch) { ch = false; for (let i = 0; i < G.length && !ch; i++) for (let j = i + 1; j < G.length && !ch; j++) if (proches(G[i], G[j])) { fond(G, G[i].a.length < G[j].a.length ? i : j, G[i].a.length < G[j].a.length ? j : i); ch = true; } }
+  absorbe(G); while (G.length > 3) { G.sort((a, b) => a.a.length - b.a.length); let j = 1; for (let k = 2; k < G.length; k++) if (dist(G[0], G[k]) < dist(G[0], G[j])) j = k; fond(G, 0, j); }
+  return G; }
+// tranches de 6 h du jour (échéances GEFS toutes les 6 h) : celles dont le milieu tombe dans le jour local
+const scTranches = (G, t0, t1) => G.T.map((t, e) => t - 108e5 >= t0 && t - 108e5 < t1 ? e : -1).filter(e => e >= 0);
+const scNomT = (G, e) => { const a = paris(G.T[e] - 216e5).h, b = paris(G.T[e]).h, m = (a + 3) % 24; return { n: m < 6 ? 'Nuit' : m < 12 ? 'Matin' : m < 18 ? 'Après-midi' : 'Soir', h: `${a} h–${b} h` }; };
+const scMoment = (q, N) => { const t = q.reduce((a, b) => a + b, 0), mx = Math.max(...q), i = q.indexOf(mx); if (t < 1 || mx < t * .45) return 'sur la journée'; const n = N[i].n; return n === 'Nuit' ? 'la nuit' : n === 'Matin' ? 'le matin' : n === 'Après-midi' ? 'l’après-midi' : 'le soir'; };
+function scenarios(G, d, i) {
+  const t0 = Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T00:00:00Z') - (paris(Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T12:00:00Z')).h - 12) * 36e5, t1 = t0 + 864e5;
+  const kp = scTranches(G, t0, t1), kt = G.T.map((t, e) => t >= t0 && t <= t1 ? e : -1).filter(e => e >= 0);
+  if (kp.length < 3 || kt.length < 3) return null;
+  const N = kp.map(e => scNomT(G, e)), MM = Array.from({ length: G.M }, (_, m) => m);
+  // écart entre la case du modèle (relief lissé) et notre prévision du lieu : appliqué aux températures avant de dire pluie ou neige
+  const hiR = m => Math.max(...kt.map(e => G.t2(m)[e])), loR = m => Math.min(...kt.map(e => G.t2(m)[e]));
+  const oH = d.hi - scMed(MM.map(hiR)), oL = d.lo - scMed(MM.map(loR)), oT = (oH + oL) / 2;
+  let V = MM.map(m => { const t2 = G.t2(m), t8 = G.t850(m), p6 = G.p6(m), q = kp.map(e => Math.max(0, p6[e] || 0)), P = q.reduce((a, b) => a + b, 0);
+    const S = kp.reduce((a, e, k) => a + (t8[e] <= -2 && t2[e] + oT <= 1.5 ? q[k] : 0), 0);
+    return { m, P, S, q, hi: hiR(m) + oH, lo: loR(m) + oL, t8: kt.reduce((a, e) => a + t8[e], 0) / kt.length, k: P < 1 ? 'sec' : S / P >= .6 ? 'neige' : S / P >= .2 ? 'mele' : 'pluie' }; });
+  const mn = Math.max(3, Math.ceil(G.M * .15));
+  const Gr = scGroupes(V, mn);
+  Gr.sort((a, b) => b.a.length - a.a.length);
+  const humides = Gr.filter(g => g.k === 'pluie').sort((a, b) => scMed(a.a.map(v => v.P)) - scMed(b.a.map(v => v.P))), secs = Gr.filter(g => g.k === 'sec').sort((a, b) => scMed(a.a.map(v => v.hi)) - scMed(b.a.map(v => v.hi)));
+  const S = Gr.map(g => { const a = g.a, P = scMed(a.map(x => x.P)), Sn = scMed(a.map(x => x.S)), hi = Math.round(scMed(a.map(x => x.hi))), lo = Math.round(scMed(a.map(x => x.lo))), qm = kp.map((_, j) => scMed(a.map(x => x.q[j])));
+    const mo = scMoment(qm, N), ih = humides.indexOf(g), is = secs.indexOf(g);
+    const col = g.k === 'pluie' ? SC_BLEU[humides.length === 1 ? 1 : humides.length === 2 ? [0, 2][ih] : ih] : g.k === 'sec' && secs.length > 1 ? (is ? SC_COL.doux : SC_COL.frais) : SC_COL[g.k];
+    const ic = g.k === 'sec' ? 'eclaircies' : g.k === 'neige' ? 'neige' : g.k === 'mele' ? 'mele' : P >= 10 ? 'pluie3' : 'pluie2';
+    let t = g.k === 'sec' ? (secs.length > 1 ? (is ? 'Sec et plus doux' : 'Sec et plus frais') : scQ(a.map(x => x.P), .8) >= 1 ? 'Sec ou quelques gouttes' : 'Temps sec') : g.k === 'neige' ? `Neige ${mo}, environ ${Math.max(1, Math.round(Sn * CMM(lo + 1)))}${NB}cm` : g.k === 'mele' ? `Pluie et neige mêlées ${mo}`
+      : `${P >= 10 ? 'Pluie soutenue' : P < 2 ? 'Quelques gouttes' : P < 5 ? 'Pluie faible' : 'Pluie'} ${mo}`;
+    return { k: g.k, n: a.length, pc: Math.round(a.length / G.M * 20) * 5, P, Sn, hi, lo, t, col, ic, qm, a, t8: scMed(a.map(x => x.t8)), P20: scQ(a.map(x => x.P), .2), P80: scQ(a.map(x => x.P), .8), mm: P >= 1 ? `${cu(P)}${NB}mm` : '', M: new Set(a.map(x => x.m)) }; });
+  // deux scénarios au même nom : on les distingue
+  S.forEach(s => { const L = S.filter(x => x.t === s.t); if (L.length > 1) L.sort((a, b) => a.P - b.P).forEach((x, j) => { x.t += j ? ', plus arrosée' : ', moins arrosée'; }); });
+  const tot = S.reduce((a, b) => a + b.pc, 0); if (S.length && tot !== 100) S[0].pc += 100 - tot;
+  // quantité affichée : la fourchette de la moitié centrale des versions (du 20e au 80e centile), plus parlante qu'une seule valeur
+  S.forEach(s => { const a = Math.round(s.P20), b = Math.round(s.P80); s.ra = [a, b]; s.mm = s.P80 < 1 ? '' : s.P20 < 1 ? `jusqu’à ${Math.max(1, b)}${NB}mm` : a === b ? `${a}${NB}mm` : `${a} à ${b}${NB}mm`; });
+  const ks = S.map(x => x.k), dt8 = Math.max(...S.map(x => x.t8)) - Math.min(...S.map(x => x.t8));
+  const pourquoi = S.length < 2 ? '' : (ks.includes('neige') || ks.includes('mele')) && dt8 >= 1.5 ? 'Tout se joue sur l’arrivée de l’air froid en altitude : plus il arrive tôt, plus la neige l’emporte sur la pluie.'
+    : ks.includes('sec') && ks.some(k => k !== 'sec') ? 'Tout dépend de la trajectoire de la perturbation : si elle passe un peu plus loin, la journée reste sèche.'
+    : ks.every(k => k === 'sec') ? 'Les versions hésitent sur la masse d’air : douce si le flux du sud-ouest tient, plus fraîche s’il tourne au nord.'
+    : 'Les versions sont d’accord sur la pluie, moins sur sa quantité : tout dépend de la vigueur de la perturbation.';
+  // notre prévision (celle de l'en-tête et de la phrase) : dans quel scénario tombe-t-elle ? (même type de temps, pluie dans la fourchette des versions du scénario)
+  // la même règle d'arrondi que l'affichage : « 7 mm » ne se range jamais dans un scénario « 8 à 20 mm »
+  const eau = d.rn + d.sn, ea = Math.round(eau), dedans = s => s.k === 'sec' ? eau < 1 || (s.P80 >= 1 && ea <= s.ra[1]) : eau >= 1 && ea >= (s.P20 < 1 ? 0 : s.ra[0]) && ea <= s.ra[1];
+  const In = S.filter(dedans), nous = In.length ? In.reduce((b, s) => Math.abs(Math.log1p(s.P) - Math.log1p(eau)) < Math.abs(Math.log1p(b.P) - Math.log1p(eau)) ? s : b, In[0]) : null;
+  const Pm = S.map(s => s.P), entre = !nous && S.length > 1 && eau > Math.min(...Pm) && eau < Math.max(...Pm);
+  return { S, V, N, kp, pourquoi, nous, entre, eau, oH, t0, i }; }
+// bouton à la place du bloc mini / maxi de l'en-tête (jours de fiabilité moyenne ou basse) : « 2 scénarios › », couleur de la fiabilité
+const ScBt = ({ d, c, i }) => { const [o, setO] = useState(false), [n, setN] = useState(0), inc = d.conf === 'Incertain';
+  useEffect(() => { let ok = true; const go = () => scLieuM(c.la, c.lo).then(G => { if (!ok || !G) return; const R = scenarios(G, d, i); if (R && ok) setN(R.S.length); });
+    const ri = window.requestIdleCallback, id = ri ? ri(go, { timeout: 2500 }) : setTimeout(go, 1200); return () => { ok = false; ri ? cancelIdleCallback(id) : clearTimeout(id); }; }, [c.id, i]);
+  return html`<button type="button" class=${'sc-bt' + (inc ? ' sc-bti' : '')} aria-label=${`Fiabilité ${inc ? 'incertaine' : 'moyenne'} : voir les scénarios du ${d.p.j} ${d.p.d}`} onClick=${e => { e.stopPropagation(); e.preventDefault(); setO(true); }}>${n > 1 ? `${n} scénarios` : 'Scénarios'}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    ${o && html`<span class="sc-fw" onClick=${e => e.stopPropagation()}><${ScF} d=${d} c=${c} i=${i} x=${() => setO(false)}/></span>`}`; };
+function ScF({ d, c, i, x }) {
+  const [G, setG] = useState(undefined), [plus, setPlus] = useState(false);
+  useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); return () => { ok = false; }; }, [c.id]);
+  const R = G ? scenarios(G, d, i) : null, lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
+  const titre = `${MAJ(d.p.j)} ${d.p.d} : ${R ? (R.S.length > 1 ? R.S.length + ' scénarios' : 'un seul scénario') : 'scénarios'}`;
+  const np = R ? (R.eau < 1 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm` : `${cu(d.rn)}${NB}mm de pluie`) : '';
+  return html`<${FenD} t=${titre} sous=${`Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')} : les prévisions ne sont pas toutes d’accord`} x=${x}>
+    ${G === undefined ? html`<p class="sc-att">Chargement des 31 versions…</p>` : !R ? html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>` : html`
+    <p class="sc-np">Notre prévision : <b>${np}</b>, maxi ${fr(d.hi)}°, mini ${fr(d.lo)}°${R.nous ? html` · <span>c’est le scénario « ${R.nous.t.toLowerCase()} »</span>` : R.entre ? html` · <span class="sc-npe">entre les scénarios ci-dessous</span>` : ''}</p>
+    <ul class="sc-l">${R.S.map((s, n) => html`<li class="sc-s" style=${`--sc:${s.col}`}><span class="sc-pc"><b>${s.pc}${NB}%</b><i style=${`width:${s.pc}%`}/></span>
+      <${Ic} n=${s.ic} s=${40}/><span class="sc-tx"><small>${lab(n)}${s === R.nous ? html` · <em>notre prévision</em>` : ''}</small><b>${s.t}</b><span>${s.mm && html`${s.mm} · `}maxi ${s.hi}° · mini ${s.lo}°</span></span></li>`)}</ul>
+    ${R.S.length === 1 && html`<p class="sc-pq"><b>Les 31 versions du modèle américain sont d’accord</b>Notre fiabilité baisse surtout parce que l’ensemble européen (51 versions) hésite, par exemple sur une averse. Ses scénarios ne sont pas encore affichés ici.</p>`}
+    ${R.pourquoi && html`<p class="sc-pq"><b>Ce qui fera pencher la balance</b>${R.pourquoi}</p>`}
+    <button type="button" class="sc-plus" aria-expanded=${plus} onClick=${() => setPlus(!plus)}>${plus ? 'Masquer les données' : 'Voir les données'}<span aria-hidden="true">${plus ? '▴' : '▾'}</span></button>
+    ${plus && html`<${ScD} R=${R} G=${G} d=${d}/>`}`}
+  </${FenD}>`; }
+// partie détaillée : panache des températures, pluie au fil de la journée (par scénario) ou total version par version, chiffres, accord des modèles
+function ScD({ R, G, d }) { const [vp, setVp] = useState('jour');
+  const col = m => { const s = R.S.find(s => s.M.has(m)); return s ? s.col : '#9AA6B8'; };
+  const W = 520, H = 170, pl = 30, pr = 8, pt = 10, pb = 22, a = R.t0 - 864e5, b = R.t0 + 2 * 864e5, E = G.T.map((t, e) => t >= a && t <= b ? e : -1).filter(e => e >= 0);
+  const L = Array.from({ length: G.M }, (_, m) => { const t = G.t2(m); return E.map(e => [G.T[e], t[e] + R.oH]); });
+  const all = L.flat().map(p => p[1]).filter(isFinite), y0 = Math.floor(Math.min(...all)) - 1, y1 = Math.ceil(Math.max(...all)) + 1;
+  const X = t => pl + (t - a) / (b - a) * (W - pl - pr), Y = v => pt + (y1 - v) / (y1 - y0) * (H - pt - pb), pas = y1 - y0 > 12 ? 5 : 2;
+  const P = [...R.V].sort((u, v) => u.P - v.P), pm = Math.max(5, ...P.map(v => v.P)), bw = (W - pl - pr) / P.length, H2 = 130;
+  // pluie au fil de la journée : une barre par scénario et par tranche de 6 h (valeur typique), trait = moitié centrale de ses versions
+  const nT = R.kp.length, H3 = 170, b3 = 34, gw = (W - pl - pr) / nT, S2 = R.S.filter(s => s.k !== 'sec' || s.P >= .5), nb = Math.max(1, S2.length), bw3 = Math.min(26, (gw - 14) / nb);
+  const qv = (s, j, q) => scQ(s.a.map(v => v.q[j]), q), m3 = Math.max(2, ...S2.flatMap(s => R.kp.map((_, j) => qv(s, j, .75)))), Y3 = v => H3 - b3 - v / m3 * (H3 - b3 - 14);
+  const f4 = d.f4, fx = f4 ? [Math.round(d.hi + f4[0]), Math.round(d.hi + f4[1])] : null, rn = f4 && f4[4] >= .5 ? [d.rn * f4[5] / f4[4], d.rn * f4[6] / f4[4]] : null, rr = rn && [rn[0] < 1 ? '0' : cu(rn[0]), cu(rn[1])];
+  return html`<div class="sc-d">
+    <h3>Température, version par version</h3><p class="sc-n">Chaque ligne est une des 31 versions du modèle américain, colorée selon son scénario. La bande claire est le jour choisi.</p>
+    <svg class="sc-g" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label="Panache des températures">
+      <rect x=${X(R.t0)} y=${pt} width=${X(R.t0 + 864e5) - X(R.t0)} height=${H - pt - pb} fill="#F2F5FA"/>
+      ${Array.from({ length: Math.floor((y1 - y0) / pas) + 1 }, (_, k) => Math.ceil(y0 / pas) * pas + k * pas).filter(v => v <= y1).map(v => html`<g><line x1=${pl} x2=${W - pr} y1=${Y(v)} y2=${Y(v)} stroke="#E4E9F1"/><text x=${pl - 5} y=${Y(v) + 4} text-anchor="end" class="sc-ax">${v}°</text></g>`)}
+      ${L.map((p, m) => html`<polyline fill="none" stroke=${col(m)} stroke-width="1.4" stroke-opacity=".75" points=${p.filter(q => isFinite(q[1])).map(q => X(q[0]).toFixed(1) + ',' + Y(q[1]).toFixed(1)).join(' ')}/>`)}
+      ${[a, R.t0, R.t0 + 864e5].map((t, k) => html`<text x=${X(t + 432e5)} y=${H - 6} text-anchor="middle" class=${'sc-ax' + (k === 1 ? ' sc-axj' : '')}>${k === 0 ? 'la veille' : k === 1 ? court(d.p) : 'le lendemain'}</text>`)}
+    </svg>
+    <div class="sc-ong"><h3>Pluie</h3><span role="tablist"><button type="button" role="tab" aria-selected=${vp === 'jour'} onClick=${() => setVp('jour')}>Au fil de la journée</button><button type="button" role="tab" aria-selected=${vp === 'tot'} onClick=${() => setVp('tot')}>Total par version</button></span></div>
+    ${vp === 'jour' ? html`<p class="sc-n">Pour chaque scénario, la pluie typique de chaque tranche de 6 h ; le trait va de la moins arrosée à la plus arrosée de la moitié centrale de ses versions.</p>
+    ${S2.length ? html`<svg class="sc-g" viewBox=${`0 0 ${W} ${H3}`} role="img" aria-label="Pluie de chaque scénario au fil de la journée">
+      ${[0, m3 / 2, m3].map(v => html`<g><line x1=${pl} x2=${W - pr} y1=${Y3(v)} y2=${Y3(v)} stroke="#E4E9F1"/><text x=${pl - 5} y=${Y3(v) + 4} text-anchor="end" class="sc-ax">${cu(v)}</text></g>`)}
+      ${R.kp.map((_, j) => html`<g>${S2.map((s, k) => { const x0 = pl + j * gw + (gw - nb * bw3 - (nb - 1) * 4) / 2 + k * (bw3 + 4), v = s.qm[j], lo = qv(s, j, .25), hi = qv(s, j, .75);
+          return html`<g><rect x=${x0} y=${Y3(v)} width=${bw3} height=${Math.max(v > .05 ? 1.5 : 0, Y3(0) - Y3(v))} rx="2" fill=${s.col}/>${hi - lo > .2 && html`<line x1=${x0 + bw3 / 2} x2=${x0 + bw3 / 2} y1=${Y3(lo)} y2=${Y3(hi)} stroke="#13224A" stroke-width="1.5" stroke-opacity=".55"/>`}${v >= .95 && html`<text x=${x0 + bw3 / 2} y=${Y3(Math.max(v, hi)) - 4} text-anchor="middle" class="sc-ax sc-axv">${Math.round(v)}</text>`}</g>`; })}
+        <text x=${pl + j * gw + gw / 2} y=${H3 - b3 + 15} text-anchor="middle" class="sc-ax sc-axj">${R.N[j].n}</text><text x=${pl + j * gw + gw / 2} y=${H3 - b3 + 28} text-anchor="middle" class="sc-ax">${R.N[j].h}</text></g>`)}
+      <text x=${W - pr} y=${10} text-anchor="end" class="sc-ax">mm</text>
+    </svg>
+    <ul class="sc-lg">${S2.map(s => html`<li><i style=${`background:${s.col}`}/>${s.t} · ${s.pc}${NB}%</li>`)}</ul>` : html`<p class="sc-n">Aucun scénario ne donne de pluie ce jour-là.</p>`}`
+    : html`<p class="sc-n">Une barre par version, de la plus sèche à la plus arrosée, colorée selon son scénario ; en violet, la part tombée en neige.</p>
+    <svg class="sc-g" viewBox=${`0 0 ${W} ${H2}`} role="img" aria-label="Pluie de chaque version">
+      ${[0, Math.round(pm / 2), Math.round(pm)].map(v => html`<g><line x1=${pl} x2=${W - pr} y1=${H2 - 18 - v / pm * (H2 - 28)} y2=${H2 - 18 - v / pm * (H2 - 28)} stroke="#E4E9F1"/><text x=${pl - 5} y=${H2 - 14 - v / pm * (H2 - 28)} text-anchor="end" class="sc-ax">${v}</text></g>`)}
+      ${P.map((v, k) => { const h = v.P / pm * (H2 - 28), hs = v.S / pm * (H2 - 28), x0 = pl + k * bw + 1; return html`<g><rect x=${x0} y=${H2 - 18 - h} width=${bw - 2} height=${Math.max(1, h)} fill=${col(v.m)} rx="1.5"/>${hs > .5 && html`<rect x=${x0} y=${H2 - 18 - hs} width=${bw - 2} height=${hs} fill="#7A5AE0" opacity=".85"/>`}</g>`; })}
+      <text x=${W - pr} y=${H2 - 4} text-anchor="end" class="sc-ax">mm</text>
+    </svg>`}
+    <h3>Les scénarios en chiffres</h3>
+    <table class="sc-t"><thead><tr><th>Scénario</th><th>Versions</th><th>Pluie</th><th>Maxi</th><th>Mini</th></tr></thead>
+      <tbody>${R.S.map(s => html`<tr><td><i style=${`background:${s.col}`}/>${s.t}</td><td>${s.n} sur ${G.M}</td><td>${s.mm || 'sec'}${s.Sn >= 1 ? html`<br/><small>dont ${Math.round(s.Sn)} en neige</small>` : ''}</td><td>${s.hi}°</td><td>${s.lo}°</td></tr>`)}</tbody></table>
+    <h3>Ce que disent les modèles</h3>
+    ${fx || rr ? html`<p class="sc-n">Les modèles de notre prévision donnent ${fx ? html`un maxi de <b>${fx[0]} à ${fx[1]}°</b>` : ''}${fx && rr ? ' et ' : ''}${rr ? html`<b>${rr[0]} à ${rr[1]}${NB}mm</b> de pluie` : ''}.</p>` : html`<p class="sc-n">Les modèles de notre prévision sont proches les uns des autres pour ce jour.</p>`}
+    ${(d.fm || []).length > 0 && html`<ul class="sc-m">${SC_MOD.filter(([k]) => d.fm.some(x => x[0] === k)).map(([k, n, sd]) => { const v = d.fm.find(x => x[0] === k)[1], r = v[2]; return html`<li><b>${n}</b><small>${sd}</small><span>${r == null ? '' : r >= .5 ? cu(r) + NB + 'mm · ' : 'sec · '}maxi ${v[0]}° · mini ${v[1]}°</span></li>`; })}</ul>`}
+    <p class="sc-src">Scénarios : ensemble GEFS de la NOAA, 31 versions du modèle américain (0,5°, domaine public), run du ${paris(G.run).d} ${paris(G.run).m} à ${paris(G.run).h}${NB}h. Températures recalées sur notre prévision.</p>
+  </div>`; }
 // la nuit : de l'heure qui suit le coucher du soleil à celle qui précède le lever (lignes légèrement teintées)
 // calculés pour la date même de ce jour (celle de jourS ; avant : aujourd'hui + i + 1 jours en date UTC, un jour de décalage entre 23 h 30 et minuit,
 // soit une minute ou deux d'écart). Nuit ou jour polaire : 7 h–17 h.
@@ -2748,25 +2917,33 @@ const SUIVI_IDS = SUIVIS.flatMap(g => g[2].map(i => i[2]));
 const SUIVI_DE = h => SUIVI_IDS.includes(h) || /^marees-[a-z0-9-]+$/.test(h);   // page de suivi, y compris la page d'un port (/marees/<port>)
 const CHEV = html`<svg class="nd-ch" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const SvItem = ({ k, t, h, c, onClick }) => html`<a class="nd-it" href=${h} onClick=${onClick} aria-current=${'#' + ANCR() === h ? 'page' : undefined}><span class="nd-ic" style=${`background:${c}17;color:${c}`}>${SVG_I(k, 18, c)}</span><span>${t}</span></a>`;
-// menu ordinateur : Prévisions · Cartes ▾ · Suivis ▾ · Montagne · Alertes (au survol, au clic et au clavier)
-function NavD({ c, vh = 'ville-' + c.id, base, hash, setL }) {
+// menu ordinateur (même logique que la barre du bas mobile, choix de Raph 16/12) : Prévisions · En direct · Modèles · Montagne · Suivis ▾, cloche « Alertes » à droite près de la recherche.
+// Suivis ▾ : pastille rouge quand une tempête est en cours ou qu'il se passe quelque chose près de la ville choisie (même calcul que mobile), bloc « Près de chez toi » et
+// « Tempête en cours » en tête, puis les suivis par thème. Ouverture au survol, au clic et au clavier (Échap referme et rend le focus au bouton).
+// L'ancien « Cartes ▾ » disparaît : Pluie et radar, Vent, Températures sont dans En direct (choix des couches sur la carte), Neige et ski dans Montagne,
+// Cartes des modèles dans Modèles ; Sources et Mentions légales restent dans le pied de page.
+const CLOCHE = html`<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1h-15zM10.500 20.500h3"/></svg>`;
+const NavAl = ({ base }) => html`<a class="nd-al" href="#alertes" aria-current=${base === 'alertes' ? 'page' : undefined} title="Alertes pluie, orage, neige pour ta ville">${CLOCHE}<span>Alertes</span></a>`;
+function NavD({ c, vh = 'ville-' + c.id, base, hash, pres = [] }) {
   const [o, setO] = useState(null), ref = useRef(null), tm = useRef(0);
   useEffect(() => { setO(null); }, [hash]);
   useEffect(() => { if (!o) return; const k = e => { if (e.key === 'Escape') { setO(null); const b = ref.current && ref.current.querySelector(`[data-m="${o}"]`); b && b.focus(); } }, d = e => { if (ref.current && !ref.current.contains(e.target)) setO(null); };
     document.addEventListener('keydown', k); document.addEventListener('mousedown', d); return () => { document.removeEventListener('keydown', k); document.removeEventListener('mousedown', d); }; }, [o]);
   const th = useRef(0), en = k => () => { clearTimeout(tm.current); if (o !== k) th.current = Date.now(); setO(k); }, lv = () => { clearTimeout(tm.current); tm.current = setTimeout(() => setO(null), 200); }, ferme = () => setO(null);
-  const suivi = SUIVI_DE(hash) && hash !== 'alertes', cur = v => v ? 'page' : undefined;
+  const suivi = SUIVI_DE(hash) && hash !== 'alertes', cur = v => v ? 'page' : undefined, TP = tempeteEnCours(), pt = !!TP || pres.length > 0;
   const fo = e => { if (!e.currentTarget.contains(e.relatedTarget)) setO(null); };
-  const bt = (k, t, on) => html`<button type="button" class="nd-b" data-m=${k} aria-expanded=${o === k} aria-haspopup="true" aria-controls=${'nd-' + k} aria-current=${cur(on)} onClick=${() => setO(o === k && Date.now() - th.current > 600 ? null : k)}>${t}${CHEV}</button>`;
   return html`<nav class="nav navd" aria-label="Rubriques" ref=${ref}>
     <a href=${'#' + vh} aria-current=${cur((!base || base === 'jour') && !suivi && hash !== 'modeles')}>Prévisions</a>
-    <div class="nd-w nd-wc" onMouseEnter=${en('cartes')} onMouseLeave=${lv} onFocusOut=${fo}>${bt('cartes', 'Cartes', base === 'carte' || hash === 'modeles')}
-      ${o === 'cartes' && html`<div class="nd-p nd-pc" id="nd-cartes">${CARTES_M.map(([k, t, h, l]) => html`<${SvItem} k=${k} t=${t} h=${h} c="#2563C9" onClick=${() => { l && setL(l); ferme(); }}/>`)}<p class="nd-lg"><a href="#sources" onClick=${ferme}>Sources et crédits</a> · <a href="#mentions" onClick=${ferme}>Mentions légales</a></p></div>`}</div>
-    <div class="nd-w" onMouseEnter=${en('suivis')} onMouseLeave=${lv} onFocusOut=${fo}>${bt('suivis', 'Suivis', suivi)}
-      ${o === 'suivis' && html`<div class="nd-p nd-pm" id="nd-suivis">${SUIVIS.map(([g, col, its]) => html`<div class="nd-col"><p class="nd-g" style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${ferme}/>`)}</div>`)}</div>`}</div>
-    ${tempeteEnCours() && html`<a href="#tempete" class="nd-tp" aria-current=${cur(hash === 'tempete')}>Tempête<i class="nav-pt" aria-label="en cours"/></a>`}
+    <a href="#carte" aria-current=${cur(base === 'carte')}>En direct</a>
+    <a href="#modeles" aria-current=${cur(hash === 'modeles')}>Modèles</a>
     <a href="#montagne" aria-current=${cur(base === 'montagne')}>Montagne</a>
-    <a href="#alertes" aria-current=${cur(base === 'alertes')}>Alertes</a></nav>`;
+    <div class="nd-w nd-ws" onMouseEnter=${en('suivis')} onMouseLeave=${lv} onFocusOut=${fo}>
+      <button type="button" class="nd-b" data-m="suivis" aria-expanded=${o === 'suivis'} aria-haspopup="true" aria-controls="nd-suivis" aria-current=${cur(suivi)} onClick=${() => setO(o === 'suivis' && Date.now() - th.current > 600 ? null : 'suivis')}>Suivis${pt && html`<i class="nd-pt" aria-hidden="true"/><span class="vh">${TP ? ' (tempête en cours)' : ' (à signaler près de chez toi)'}</span>`}${CHEV}</button>
+      ${o === 'suivis' && html`<div class="nd-p nd-pm" id="nd-suivis">
+        ${(pres.length > 0 || TP) && html`<div class="nd-haut">
+          ${TP && html`<a class="nd-tpb" href="#tempete" onClick=${ferme}><i aria-hidden="true"/><span><b>Tempête en cours</b>rafales, vigilance et villes touchées heure par heure</span></a>`}
+          ${pres.length > 0 && html`<div class="nd-pres"><p>Près de chez toi</p><div>${pres.map(e => html`<a href=${e.h} onClick=${ferme} rel=${/^http/.test(e.h) ? 'noopener' : undefined}><i style=${`background:${e.col}`} aria-hidden="true"/><span><b>${e.t}</b>${e.s}</span></a>`)}</div></div>`}</div>`}
+        <div class="nd-cols">${SUIVIS.map(([g, col, its]) => html`<div class="nd-col"><p class="nd-g" style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${ferme}/>`)}</div>`)}</div></div>`}</div></nav>`;
 }
 // bas de l'accueil : raccourcis des cartes, puis la nouvelle du jour de chaque page de suivi (chargée quand on approche)
 // cyclones : la une suit le monde entier (calcul) ; si le calcul a plus de 18 h, on ne la montre pas (une liste périmée pourrait dire « aucun cyclone » à tort) ; de même pour les feux (la page dit alors « mise à jour en retard »)
@@ -2967,8 +3144,8 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}/>
-    <div class="vm-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/><${TrioM} c=${c}/></div>
-    <div class="vm-corps"><div class="vm-vignette"><${CarteVue} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
+    <div class="vm-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/><${TrioM} c=${c}/></div>
+    <div class="vm-corps" data-nosnippet><div class="vm-vignette"><${CarteVue} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
     <a href="#carte" class="vm-vlien"><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
     <${Sept7} S=${S} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/><${Autour} c=${c} setCity=${setCity} mob/></div>`;
 }
@@ -2978,7 +3155,7 @@ function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cield'); return () => document.body.classList.remove('cield'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vd-carte"/></${CielM}>
-    <div class="vd-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="vd-duo"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
+    <div class="vd-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="vd-duo"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>
       <${TrioM} c=${c} quatre/></div>
       <${BasCote} c=${c} S=${S} setL=${setL} sept=${html`<${Sept7} S=${S} c=${c}/>`}/><${Autour} c=${c} setCity=${setCity}/></div>`;
 }
@@ -2988,7 +3165,7 @@ function Jours10({ c }) {
   const S = serie(c), A = apres7(S), JX = A.filter(o => o.j).map(o => o.j), TD = A.filter(o => !o.j && o.t).map(o => o.t), tous = [...S.week, ...JX, ...TD], lo = Math.min(...tous.map(d => d.lo)), hi = Math.max(...tous.map(d => d.hi)), SC = [lo - 1, hi + 1], Q = v => (v - SC[0]) / (SC[1] - SC[0]) * 100;
   // contenu d'une ligne : les 7 jours (cliquables, vers le détail du jour) et les jours 8 à 10 du mélange de modèles
   const L = d => html`<strong>${d.d}</strong><${Ic} n=${d.im} s=${38} v=${d.g >= VF}/><span class="x">${d.x}${d.so != null && d.so >= .5 && html`<span class="sol"> · ${Math.round(d.so)}${NB}h de soleil</span>`}${d.rn >= .2 && html`<span class="xm qp"> · ${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + ' mm'}</span>`}${d.sn >= .2 && html`<span class="xm qn"> · ${d.fsn ? txQ(d.fsn, 'cm') : cuN(d.sn) + ' cm'}</span>`}${d.fx && html`<span class="xm fq"> · max ${fr(d.fx[0])} à ${fr(d.fx[1])}°</span>`}${d.g >= 50 && html`<span class="xm"> · <span class=${d.g >= 70 ? 'gs g2' : 'gs g1'}>rafales ${d.g}</span></span>`}${d.conf && html` <em class="inc">${d.conf}</em>`}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.rn >= .2 && html`<span class="qp">${cu(d.rn)} mm</span>`}${d.sn >= .2 && html`<span class="qn">${cuN(d.sn)} cm</span>`}</span><span class="r q"><span class=${d.g >= 70 ? 'gs g2' : d.g >= 50 ? 'gs g1' : 'gs'}>rafales ${d.g}</span></span>`;
-  return html`<main class="wrap"><section class="sj" style="margin-top:18px"><p class="jnav2"><a href=${'#ville-' + c.id}>‹ ${c.n}</a></p><h2 style="margin-bottom:14px">Les 10 prochains jours à ${c.n}</h2>${S.week.map((d, i) => html`<button type="button" class="wk" onClick=${() => go(`jour-${c.id}-${i}`)} aria-label=${`Détail du ${d.p.j} ${d.p.d}`}>${L(d)}</button>`)}
+  return html`<main class="wrap"><section class="sj" style="margin-top:18px" data-nosnippet><p class="jnav2"><a href=${'#ville-' + c.id}>‹ ${c.n}</a></p><h2 style="margin-bottom:14px">Les 10 prochains jours à ${c.n}</h2>${S.week.map((d, i) => html`<button type="button" class="wk" onClick=${() => go(`jour-${c.id}-${i}`)} aria-label=${`Détail du ${d.p.j} ${d.p.d}`}>${L(d)}</button>`)}
     ${JX.length > 0 && html`<p class="tsep"><strong>Au-delà d’une semaine, la prévision est moins sûre</strong></p>${JX.map(d => html`<div class="wk">${L(d)}</div>`)}`}
     ${TD.length > 0 && html`<p class="tsep"><strong>Ensuite, tendance moins fiable</strong></p>${TD.map(d => html`<div class="wk wt"><strong>${d.d}</strong><${Ic} n=${d.im} s=${32}/><span class="x">${d.R >= 1 ? html`<span class=${d.ne ? 'xm qn' : 'xm qp'}>${d.mx ? 'jusqu’à ' : ''}${cu(d.R)} ${d.ne ? 'cm' : 'mm'}</span>` : ''}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.R >= 1 ? html`<span class=${d.ne ? 'qn' : 'qp'}>${cu(d.R)} ${d.ne ? 'cm' : 'mm'}</span>` : ''}</span><span class="r q"></span></div>`)}`}
   </section></main>`;
@@ -3181,7 +3358,8 @@ const bqDate = f => { const m = /(\d{4})(\d{2})(\d{2})/.exec(f || ''); return m 
 // mise en valeur venue des données : seul <em>…</em> est reconnu, le reste reste du texte
 const EMP = t => String(t).split(/<em>(.*?)<\/em>/).map((x, i) => i % 2 ? html`<span style="color:#C4561F">${x}</span>` : x);
 // pages de suivi branchées depuis site/pages/*.js : chaque fichier enregistre une fabrique window.EMB_PAGES[nom] = E => Composant
-const EMB = { friseM, BtNoms, usePnx, PnxX, PnxO, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris, useMob, StTog, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvAnnee, SvCourbe, SvLecture, SvPlein, useW, useLecture, Bulle, ticks, sansChevauchement, svJour, SV_26, SV_HL, stJourAns, stOrd, bqDate, EMP,
+const pnxOuvre = id => { if (pnxLit(id)) pnxMet(id, false); };   // rouvre le panneau (clic sur un élément de la carte qui ouvre sa fiche)
+const EMB = { friseM, BtNoms, usePnx, PnxX, PnxO, pnxOuvre, html, useState, useEffect, useRef, useMemo, NB, fr, cl, MAJ, paris, useMob, StTog, StMenu, StDate, StCarte, StChiffres, StBloc, StTab, StBarres, StComp, SvAnnee, SvCourbe, SvLecture, SvPlein, useW, useLecture, Bulle, ticks, sansChevauchement, svJour, SV_26, SV_HL, stJourAns, stOrd, bqDate, EMP,
   charge: nom => chargeSuivi(nom, true),   // relu à l'ouverture de la page, et partagé avec les nouvelles de l'accueil et de la page ville
   ville: () => { const id = mem('ville', ''), v = id && V.find(x => x.id === id); return v && v.la != null ? { id: v.id, nom: v.n, la: v.la, lo: v.lo, dep: (v.com && v.com.dep) || (v.cp ? (v.cp.slice(0, 2) === '20' ? (v.la < 42.3 ? '2A' : '2B') : v.cp.slice(0, 2)) : null) } : null; },   // ville courante du site (feux : « près de chez toi » ; crues : « ma zone », dep pour nappes et restrictions), null sans ville
   // nuages vus par satellite au point, image de moins de 60 min (même échelle que satCorr) : { t, c (0-1) } ou null (page Ciel de nuit, heure en cours)
@@ -3601,7 +3779,7 @@ function App() {
   const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? (pageJS('montagne') === 'ch' ? html`<${PageAtt}/>` : pageExt('montagne') ? html`<${pageExt('montagne')} key="montagne"/>` : html`<${MontAccueil} c=${c}/>`) : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : /^marees-[a-z0-9-]+$/.test(hash) && pageJS('marees') === 'ch' ? html`<${PageAtt}/>` : /^marees-[a-z0-9-]+$/.test(hash) && pageExt('marees') ? html`<${pageExt('marees')} key="marees" port=${hash.slice(7)}/>` : hash === 'marees' && pageExt('marees') ? html`<${pageExt('marees')} key="marees"/>` : pageJS(hash) === 'ch' ? html`<${PageAtt}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
   const TP = tempeteEnCours(), PCT = usePresChezToi(cho || !acc ? c : null);
   const PN = usePromoNoel({ c, ville: !acc || !!mv || !!mj || !!mjo, hash });
-  return html`${PN && html`<${NoelBandeau} P=${PN}/>`}${TP && !base && !SUIVI_DE(hash) && hash !== 'modeles' && html`<a class="tp-bd" href="#tempete"><i aria-hidden="true"/><span><b>${TP.vg ? 'Vigilance orange vent en cours' : 'Coup de vent attendu'}</b> ${TP.r >= 100 ? `rafales jusqu’à ${Math.round(TP.r)}${NB}km/h prévues d’ici 48${NB}h` : 'suis la tempête heure par heure'}</span><em>Voir la tempête ›</em></a>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} setL=${setL}/><nav class="nav navm" aria-label="Rubriques">${navOnglets().map(n => n[0] === 'suivis' ? html`<a href="#" role="button" aria-haspopup="dialog" aria-current=${SUIVI_DE(hash) && hash !== 'alertes' ? 'page' : undefined} onClick=${e => { e.preventDefault(); window.dispatchEvent(new CustomEvent('emb-menu', { detail: 'suivis' })); }}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${(TP || PCT.length > 0) && html`<i class="nav-pt" aria-label=${TP ? 'tempête en cours' : 'à signaler près de chez toi'}/>`}${n[1]}</a>` : html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? (n[0] === 'modeles' ? hash === 'modeles' : base === n[0]) : (!base || base === 'jour') && !SUIVI_DE(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${Find} pick=${pick}/><${MenuM} c=${c} pres=${PCT}/></header>${page}
+  return html`${PN && html`<${NoelBandeau} P=${PN}/>`}${TP && !base && !SUIVI_DE(hash) && hash !== 'modeles' && html`<a class="tp-bd" href="#tempete"><i aria-hidden="true"/><span><b>${TP.vg ? 'Vigilance orange vent en cours' : 'Coup de vent attendu'}</b> ${TP.r >= 100 ? `rafales jusqu’à ${Math.round(TP.r)}${NB}km/h prévues d’ici 48${NB}h` : 'suis la tempête heure par heure'}</span><em>Voir la tempête ›</em></a>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} pres=${PCT}/><nav class="nav navm" aria-label="Rubriques">${navOnglets().map(n => n[0] === 'suivis' ? html`<a href="#" role="button" aria-haspopup="dialog" aria-current=${SUIVI_DE(hash) && hash !== 'alertes' ? 'page' : undefined} onClick=${e => { e.preventDefault(); window.dispatchEvent(new CustomEvent('emb-menu', { detail: 'suivis' })); }}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${(TP || PCT.length > 0) && html`<i class="nav-pt" aria-label=${TP ? 'tempête en cours' : 'à signaler près de chez toi'}/>`}${n[1]}</a>` : html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? (n[0] === 'modeles' ? hash === 'modeles' : base === n[0]) : (!base || base === 'jour') && !SUIVI_DE(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${NavAl} base=${base}/><${Find} pick=${pick}/><${MenuM} c=${c} pres=${PCT}/></header>${page}
   ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/>`;
 }
 const app = document.getElementById('app');
