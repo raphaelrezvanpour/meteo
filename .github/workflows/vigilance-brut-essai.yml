@@ -19,7 +19,15 @@ jobs:
           import os, json, requests, time
           cle = os.environ['METEOFRANCE_CLE'].strip()
           B = 'https://public-api.meteofrance.fr/public/DPVigilance/v1'
-          for nom, ch in [('carte', '/cartevigilance/encours'), ('textes', '/textesvigilance/encours')]:
+          for ch in ['/swagger.json', '/openapi.json', '/api-docs', '/', '/cartevigilance/encours/infra', '/cartevigilanceinfra/encours', '/zonesvigilance/encours', '/zonages/encours', '/cartevigilance/encours/zones', '/infradepartementale/encours', '/vignettenationale-J/encours', '/textesvigilance/encours']:
+              try:
+                  r = requests.get(B + ch, headers={'apikey': cle}, timeout=60)
+                  print('SONDE', ch, r.status_code, r.headers.get('content-type'), len(r.content), r.text[:160].replace(chr(10),' ') if 'json' in (r.headers.get('content-type') or '') or 'text' in (r.headers.get('content-type') or '') else '')
+                  if r.status_code == 200 and len(r.content) < 3_000_000:
+                      open('brut/sonde' + ch.replace('/','_') + ('.json' if 'json' in (r.headers.get('content-type') or '') else '.bin'), 'wb').write(r.content)
+              except Exception as x: print('SONDE', ch, 'erreur', repr(x)[:100])
+              time.sleep(2)
+          for nom, ch in [('carte', '/cartevigilance/encours')]:
               for e in range(8):
                   try:
                       r = requests.get(B + ch, headers={'apikey': cle, 'accept': 'application/json'}, timeout=90)
