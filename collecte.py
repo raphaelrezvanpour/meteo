@@ -472,7 +472,11 @@ def four_villes(nV):
         import modeles as MO
         if MO.FOUR is None: return None
         r = lambda x: None if not np.isfinite(x) else round(float(x), 1)
-        return dict(jours=MO.FOUR['jours'], v=[[[r(x) for x in d] for d in MO.FOUR['v'][i]] for i in range(nV)])
+        o = dict(jours=MO.FOUR['jours'], v=[[[r(x) for x in d] for d in MO.FOUR['v'][i]] for i in range(nV)])
+        # ce que dit chaque modèle (feuille « scénarios ») : villes x jours x [max, min (°C), pluie (mm)], null là où le modèle ne va pas
+        MM = MO.FOUR.get('m') or {}; ri = lambda x: None if not np.isfinite(x) else int(round(float(x)))
+        o['m'] = {k: [[None if not np.isfinite(d[0]) else [ri(d[0]), ri(d[1]), r(d[2])] for d in MM[k][i]] for i in range(nV)] for k in MM}
+        return o
     except Exception as e: print('fourchettes des villes indisponibles :', repr(e)[:150], flush=True); return None
 RELIEF = None
 def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
