@@ -10,9 +10,10 @@
 - le vent à 10 m sur la grille des isolignes (iso_u10, iso_v10) pour les filets animés ;
 - les nuages bas, moyens, hauts et la pluie sur sol gelé en valeurs (ciel_hXX.webp), pour les cartes dessinées par le navigateur comme la carte Prévision ;
 - les valeurs au point de chaque carte (val_<carte>_hXX.bin, int16, grille de 0,25° sur la fenêtre) pour la lecture au survol ;
-- la température à 2 m, les rafales et le courant-jet en valeurs, fines (fin_<carte>_hXX.webp, 8 bits sans perte, ≈ la maille d'AROME) : le navigateur les découpe
-  en paliers nets (2 °C, 10 km/h, 20 km/h) avec la palette commune du site, sans escalier ; neige au sol, neige fraîche et orages en « coordonnée de classe »
-  (fin_<carte>, voir fincl) : plus d'image déjà coloriée pour ces cartes ni pour le 500 hPa (colorié à partir de iso_z500) — « cartes nettes », net à tout zoom.
+- la température à 2 m et les rafales en valeurs, fines (fin_<carte>_hXX.webp, 8 bits sans perte, ≈ la maille d'AROME) : le navigateur les découpe
+  en paliers nets (2 °C, 10 km/h) avec la palette commune du site, sans escalier ; neige au sol, neige fraîche et orages en « coordonnée de classe »
+  (fin_<carte>, voir fincl) ; 500 hPa et courant-jet coloriés à partir de leur grille d'isolignes (iso_z500, iso_vj) : plus d'image déjà coloriée
+  pour ces cartes — « cartes nettes », nettes à tout zoom.
 Les lignes et étiquettes sont dessinées par le navigateur. Usage : python outils/cartes_modeles_rendu.py <dossier des champs> <sortie>
 Entrées fixes (versionnées, faites une fois par cartes_modeles_fond.py) : outils/cartes_modeles_terre.png, outils/cartes_modeles_relief_h.npz."""
 import json, math, os, sys, time, datetime as dt, numpy as np
@@ -109,10 +110,9 @@ def fin(carte, h, Z):
 # cartes à classes (neige au sol, neige fraîche ; maquette « cartes nettes ») : au lieu d'une image déjà coloriée, la « coordonnée de classe » sans perte
 # (0 = pas de neige, k = k-ième seuil atteint, la part entre deux seuils en continu, 20 crans par classe) ; le navigateur l'interpole et colorie chaque pixel
 # de l'écran par palier net : les limites restent nettes à tout zoom. Rien en mer (comme les images).
-# Orages (CAPE, J/kg) : mêmes classes franches, sur terre comme en mer. Courant-jet : valeurs fines (fin_jet, 2 km/h par cran), paliers de 20 km/h dans la page.
+# Orages (CAPE, J/kg) : mêmes classes franches, sur terre comme en mer. Courant-jet : vitesse sur la grille des isolignes (iso_vj, 0,2°), paliers de 20 km/h dans la page.
 CLS = {'neigesol': [1, 2, 5, 10, 20, 30, 50, 75, 100, 150, 200], 'neigefr': [1, 2, 5, 10, 15, 20, 30, 40, 50, 75, 100],
        'orages': [100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000]}
-FIN['jet'] = (.5, 0)
 TERF = cv2.resize(TERRE, (WF, HF), interpolation=cv2.INTER_AREA)
 def fincl(carte, h, Z, terre=True):
     la, lo = axes(Z); R, C = np.meshgrid((LATF - la[0]) / (la[1] - la[0]), (LONF - lo[0]) / (lo[1] - lo[0]), indexing='ij'); B = CLS[carte]; FIN[carte] = (20, 0)
@@ -120,7 +120,7 @@ def fincl(carte, h, Z, terre=True):
     t = np.interp(v, [0] + B + [2 * B[-1]], np.arange(len(B) + 2)) * ((TERF > .45) if terre else 1)
     Image.fromarray(np.clip(np.floor(t * 20), 0, 255).astype('u1'), 'L').save(f'{OUT}/fin_{carte}_h{h:02d}.webp', lossless=True, quality=80, method=4)
 PAS_I = .75 if EU else .2; LI, OI = np.arange(LA1, LA0 - 1e-6, -PAS_I), np.arange(LO0, LO1 + 1e-6, PAS_I)
-ISO = {'u300': (10, 0, 1), 'v300': (10, 0, 1), 'z300': (10, 0, 4), 'u10': (10, 0, 1), 'v10': (10, 0, 1), 'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
+ISO = {'vj': (1, 0, 1), 'u300': (10, 0, 1), 'v300': (10, 0, 1), 'z300': (10, 0, 4), 'u10': (10, 0, 1), 'v10': (10, 0, 1), 'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
 def iso(nom, h, Z, hors):
     """Champ lissé des isolignes, grille de 0,2° sur la fenêtre (int16) : le navigateur l'interpole entre deux heures et retrace les lignes à chaque image."""
     f, o, sg = ISO[nom]; la, lo = axes(Z); Zs = gaussian_filter(comble(Z, hors), sg * .05 / res(Z))
@@ -253,7 +253,7 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
     # courant-jet : vent à 300 hPa (≈ 9 000 m), couleur à partir de 100 km/h ; isohypses 300 hPa ; filets sur iso_u300 / iso_v300
     if 'u300' in d and 'z300' in d:
         u3, v3, Z3 = f32('u300'), f32('v300'), f32('z300'); ve = np.hypot(u3, v3) * 3.6
-        fin('jet', h, comble(ve, H2)); CARTES.add('jet')   # cartes nettes : vitesse en valeurs fines (fin_jet), coloriée par la page en paliers de 20 km/h
+        iso('vj', h, ve, H2); CARTES.add('jet')   # cartes nettes : vitesse (km/h) sur la grille des isolignes, coloriée par la page en paliers de 20 km/h
         iso('u300', h, u3, H2); iso('v300', h, v3, H2); iso('z300', h, Z3 / 10, H2)
         valeurs('jet', h, [(ve, H2, 1), ((np.degrees(np.arctan2(-u3, -v3)) + 360) % 360, H2, 1), (Z3, H2, 1)])
     J['valide'] = (run + dt.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%MZ')
