@@ -293,7 +293,8 @@
     // ordinateur : au départ, le monde entier (une fois) tient dans la zone libre — sous le titre (mesuré), à gauche de la fiche, au-dessus du bandeau —, centré en hauteur ;
     // téléphone : la carte va du haut au bas du cadre, on la fait glisser (le monde fait le tour)
     const tl = M && (M.taille_hd || M.taille) || [2800, 1128], asp = tl[0] / tl[1], BB = (M && M.bbox) || BB0;
-    const Hc = mob ? Hm : Math.round(Math.min(visB - visH, (visD - visG - 24) / asp)), Yo = mob ? 0 : Math.round(visH + (visB - visH - Hc) / 2), iw = Math.round(Hc * asp);
+    // la carte remplit tout le cadre, comme Vagues (téléphone et ordinateur) ; sur ordinateur, on peut encore dézoomer jusqu'au monde entier dans la zone libre (sMin)
+    const Hc = Hm, Yo = 0, iw = Math.round(Hc * asp), sMin = mob ? 1 : Math.min(1, (visD - visG - 24) / iw, (visB - visH) / Hc);
     const FX = lo => (lo - BB[0]) / (BB[2] - BB[0]), FY = la => (BB[3] - la) / (BB[3] - BB[1]);
     // cadrage d'une boîte [lon0, lat0, lon1, lat1] dans la partie visible de la carte
     const cadreBoite = (b, smax = 6) => { const s = cl(Math.min((visD - visG) / ((b[2] - b[0]) / 360 * iw), (visB - visH) / ((b[3] - b[1]) / (BB[3] - BB[1]) * Hc)), 1, smax), fx = FX((b[0] + b[2]) / 2), fy = FY((b[1] + b[3]) / 2);
@@ -301,11 +302,15 @@
     const merB = m => m && m.boite ? [m.boite[2], m.boite[0], m.boite[3] < m.boite[2] ? m.boite[3] + 360 : m.boite[3], m.boite[1]] : null;
     const chezB = () => { if (!P) return null; const a = [V.la, P.la], b = [V.lo, P.lo], pad = P.km > LOIN ? 2 : 4; return [Math.min(...b) - pad * 1.6, Math.min(...a) - pad, Math.max(...b) + pad * 1.6, Math.max(...a) + pad]; };
     // vue de départ du monde : l'Atlantique, de l'Amérique à l'océan Indien (toute la francophonie), ou la ville choisie
-    const lonC = V ? (P ? (V.lo + P.lo) / 2 : V.lo) : (mob ? -5 : -10), dep = { s: 1, x: ((((visG + visD) / 2 - FX(lonC) * iw) % iw) + iw) % iw - iw, y: Yo };
+    // ordinateur : départ zoomé sur l'Atlantique et l'Europe (ou la ville choisie), centré dans la zone libre, sans bande vide en haut ni en bas
+    const lonC = V ? (P ? (V.lo + P.lo) / 2 : V.lo) : (mob ? -5 : -10), latC = V ? (P ? (V.la + P.la) / 2 : V.la) - 6 : 38, s0 = mob ? 1 : 2.4,
+      dep = { s: s0, x: ((((visG + visD) / 2 - FX(lonC) * iw * s0) % (iw * s0)) + iw * s0) % (iw * s0) - iw * s0, y: mob ? Yo : cl((visH + visB) / 2 - FY(latC) * Hc * s0, Hm - Hc * s0, 0) };
     const vueMer = sel && sel.k === 'm' ? merB((J.mers || []).find(m => m.id === sel.id)) : null;
     const v0 = poles ? { s: 1, x: 0, y: 0 } : cadre.k === 'chez' && chezB() ? cadreBoite(chezB(), 5) : cadre.k === 'mer' && vueMer ? cadreBoite(vueMer, 5) : cadre.k === 'zone' && id !== 'monde' && z && z.bbox ? cadreBoite(z.bbox, 4) : dep;
     // la carte du monde fait le tour de la Terre (image répétée) ; zoom de 1 à 6 ; à la verticale, une fois zoomé, on peut amener sous les yeux ce qui était sous le titre ou le ruban
-    const bMonde = n => { const s = cl(n.s, 1, 6), W = iw * s, k = cl((s - 1) * 2, 0, 1), x = ((n.x % W) + W) % W - W; return { s, x, y: cl(n.y, Math.min(Yo, Hm - Hc * s - mg[2] * k), Math.max(Yo, mg[0] * k)) }; };
+    const bMonde = n => { const s = cl(n.s, sMin, 6), W = iw * s, k = cl((s - 1) * 2, 0, 1), x = ((n.x % W) + W) % W - W;
+      if (s < 1) return { s, x, y: Math.round(visH + (visB - visH - Hc * s) / 2) };   // dézoomé au-delà du plein cadre (ordinateur) : le monde entier, centré dans la zone libre
+      return { s, x, y: cl(n.y, Math.min(Yo, Hm - Hc * s - mg[2] * k), Math.max(Yo, mg[0] * k)) }; };
     // pôles : une image (deux disques), posée dans la partie visible, qu'on agrandit jusqu'à ×5 sans la perdre de vue
     const pt = z && z.taille ? z.taille : [1200, 600], pS = Math.min((visD - visG - 24) / pt[0], (visB - visH - 12) / pt[1]), PW = pt[0] * pS, PH = pt[1] * pS, PX0 = (visG + visD - PW) / 2, PY0 = (visH + visB - PH) / 2;
     const bPole = n => { const s = cl(n.s, 1, 5); let ax = Wv - (PX0 + PW) * s - 40, bx = -PX0 * s + 40, ay = Hm - (PY0 + PH) * s - 40, by = -PY0 * s + 40;

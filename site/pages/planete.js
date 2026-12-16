@@ -211,16 +211,21 @@
     // ordinateur : le monde entier (une fois) tient dans la zone libre, sous le titre (mesuré), au-dessus du bandeau (mesuré), à gauche de la fiche ; centré en hauteur ;
     // téléphone : la carte va du titre au ruban, on la fait glisser (le monde fait le tour)
     const Tm = !mob && boite && boite[0] > 0 ? boite[0] + 14 : mg[0], Bm = !mob ? Math.min(boite && boite[1] ? boite[1] - 10 : Hm - mg[2], Hm - 52 - 40 - 10) : Hm - mg[2];   // au-dessus des outils de zoom (bas : 52 px) et du bandeau
-    const Hi = mob ? Hm - mg[2] - mg[0] : Math.round(Math.min(Bm - Tm, (Wv - PANEL - 32) / 2)), T0 = mob ? mg[0] : Math.round(Tm + (Bm - Tm - Hi) / 2), B0 = T0 + Hi, iw = Hi * 2, visC = mob ? Wv / 2 : (Wv - PANEL) / 2;
+    // ordinateur : la carte remplit tout le cadre (comme Vagues) ; HiF = hauteur du monde entier dans la zone libre, gardée pour dézoomer jusqu'au monde entier et pour la netteté maximale
+    const HiF = mob ? Hm - mg[2] - mg[0] : Math.round(Math.min(Bm - Tm, (Wv - PANEL - 32) / 2)), Hi = mob ? HiF : Hm, T0 = mob ? mg[0] : 0, B0 = T0 + Hi, iw = Hi * 2, visC = mob ? Wv / 2 : (Wv - PANEL) / 2;
+    const Tz = mob ? T0 : Tm, Bz = mob ? B0 : Bm, sMin = mob ? 1 : HiF / Hi;   // zone libre (sous le titre, au-dessus du bandeau) ; dézoom minimal : le monde entier dans cette zone
     const cx = ville ? (ville.lo + 180) / 360 : (10 + 180) / 360;   // départ : centré sur la ville choisie, sinon sur l'Europe et l'Afrique
     // la carte fait le tour de la Terre (image répétée, décalage ramené dans [-largeur, 0[) ; zoom de 1 à 4 (grille de 1,5° : au-delà, on ne voit plus que des pavés flous) ; à la verticale, la carte reste entre le titre et le bas
-    const zMax = C && C.gl && FL && FL.gl.ok && glPret !== false ? 6 : 4;   // carte WebGL : côtes nettes, on peut agrandir davantage ; image du calcul : ×4 au plus
-    const borne = n => { const s = E.cl(n.s, 1, zMax), W = iw * s, Hs = Hi * s, x = ((n.x % W) + W) % W - W, y = Hs <= Hi + .5 ? T0 : E.cl(n.y, B0 - Hs, T0); return { s, x, y }; };
-    const v0 = { s: 1, x: (((visC - cx * iw) % iw) + iw) % iw - iw, y: T0 }, depart = cible ? { s: 3, x: visC - cible.x * iw * 3, y: (T0 + B0) / 2 - cible.y * Hi * 3 } : null;
+    const zMax = (C && C.gl && FL && FL.gl.ok && glPret !== false ? 6 : 4) * (mob ? 1 : HiF / Hi);   // même netteté maximale qu'avant, la carte de départ étant plus grande sur ordinateur   // carte WebGL : côtes nettes, on peut agrandir davantage ; image du calcul : ×4 au plus
+    const borne = n => { const s = E.cl(n.s, sMin, Math.max(1, zMax)), W = iw * s, Hs = Hi * s, x = ((n.x % W) + W) % W - W, y = s < 1 ? Math.round(Tz + (Bz - Tz - Hs) / 2) : Hs <= Hi + .5 ? T0 : E.cl(n.y, B0 - Hs, T0); return { s, x, y }; };
+    // départ : téléphone, le monde de haut en bas ; ordinateur, zoomé sur la ville choisie (sinon l'Europe et l'Afrique), centré dans la zone libre, sans bande vide
+    const s0 = mob ? 1 : Math.min(2.2, Math.max(1, zMax)), cy = ville ? (90 - ville.la + 6) / 180 : (90 - 38) / 180;
+    const v0 = { s: s0, x: (((visC - cx * iw * s0) % (iw * s0)) + iw * s0) % (iw * s0) - iw * s0, y: mob ? T0 : E.cl((Tz + Bz) / 2 - cy * Hi * s0, B0 - Hi * s0, T0) };
+    const sC = mob ? 3 : Math.max(1, Math.min(zMax, 3 * HiF / Hi)), depart = cible ? { s: sC, x: visC - cible.x * iw * sC, y: (Tz + Bz) / 2 - cible.y * Hi * sC } : null;
     // zones où rien ne se pose : titre, bas (ruban et tiroir, ou bandeau), fiche (ordinateur), outils de zoom
     const outils = mob ? `right:12px;bottom:${TIROIR + (avecSw ? RUB + 22 : 14)}px` : `left:max(24px,calc((100vw - 1240px)/2));bottom:52px`;
     const xo = mob ? Wv - 12 - 120 : Math.max(24, (Wv - 1240) / 2);
-    const interdits = mob ? [[0, 0, Wv, T0 - 2], [0, B0 + 2, Wv, Hm], [xo, Hm - TIROIR - (avecSw ? RUB + 22 : 14) - 40, Wv, Hm]] : [[0, 0, Wv, T0 - 2], [0, B0 + 2, Wv, Hm], [Wv - PANEL, 0, Wv, Hm], [xo, Hm - 52 - 40, xo + 270, Hm]];
+    const interdits = mob ? [[0, 0, Wv, T0 - 2], [0, B0 + 2, Wv, Hm], [xo, Hm - TIROIR - (avecSw ? RUB + 22 : 14) - 40, Wv, Hm]] : [[0, 0, Wv, Tz - 2], [0, Bz + 2, Wv, Hm], [Wv - PANEL, 0, Wv, Hm], [xo, Hm - 52 - 40, xo + 270, Hm]];
     const libre = (b) => !interdits.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) && b[0] >= 2 && b[2] <= Wv - 2;
     const gv = GR && GR.G ? (md === '30j' ? GR.m : GR.h) : null, vVille = ville && GR ? valeur(GR.G, gv, ville.la, ville.lo) : null;
     const mondeV = V => { VU.current = V; const W = iw * V.s, Hs = Hi * V.s, X = x => V.x + x * W, Y = y => V.y + y * Hs, dans = x => x > -40 && x < Wv + 40;
@@ -318,7 +323,7 @@
           ${sw && html`<div class="pl3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div>`}</div>
         <div class="pl3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${IM && legM}</div></section>`
       : html`<section class="pl3 pl3-d" style="margin-top:-22px">
-        <div class="pl3-map" style=${`height:${Hm}px`} ...${surCarte}>${carte}${bulle}<div class="pl3-gr" style=${`height:${T0 + 10}px`}></div>
+        <div class="pl3-map" style=${`height:${Hm}px`} ...${surCarte}>${carte}${bulle}<div class="pl3-gr" style=${`height:${Tz + 10}px`}></div>
           <div class="pl3-top" ref=${topR}>${titre}${verdict}${sw}</div>
           <aside class=${'pl3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="planete"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="planete"/>`}${band}</div></section>`;
 
