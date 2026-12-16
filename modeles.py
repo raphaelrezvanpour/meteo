@@ -381,10 +381,10 @@ def densifie3(jours, src, la, lo, fin=None):
         aj.append(s)
     if not aj: return []
     neuf = sorted(pas + aj); ix = {s: i for i, s in enumerate(pas)}
-    ENT = ('z0', 'z0i', 'z0v', 'z0mv', 'a', 'h', 'so', 'w', 'g', 'c', 'pq')   # valeurs entières (comme les colonnes d'origine) ; les autres à 0,1 près
-    TRAN = ('t', 'w', 'c', 'pm', 'z0', 'a', 'h', 'u', 'tl', 'z0i', 'z0v', 'z0mv')   # valeurs à l'instant de l'échéance ; tp cumulé ; pq, g, so : sur le pas qui finit à l'échéance
-    GFS = {'t': 't', 'w': 'w', 'c': 'c', 'pm': 'pm', 'z0': 'z0', 'h': 'rh'}   # champ du mélange -> champ GFS qui donne la forme à 3 h
-    BORNE = {'w': (0, None), 'c': (0, 100), 'h': (1, 100), 'z0': (0, None), 'g': (0, None)}
+    ENT = ('z0', 'z0i', 'z0v', 'z0mv', 'l7', 'a', 'h', 'so', 'w', 'g', 'c', 'pq')   # valeurs entières (comme les colonnes d'origine) ; les autres à 0,1 près
+    TRAN = ('t', 'w', 'c', 'pm', 'z0', 'a', 'h', 'u', 'tl', 'z0i', 'z0v', 'z0mv', 'l7')   # valeurs à l'instant de l'échéance ; tp cumulé ; pq, g, so : sur le pas qui finit à l'échéance
+    GFS = {'t': 't', 'w': 'w', 'c': 'c', 'pm': 'pm', 'z0': 'z0', 'l7': 'z0', 'h': 'rh'}   # l7 (limite pluie-neige) : suit l'iso 0 de GFS   # champ du mélange -> champ GFS qui donne la forme à 3 h
+    BORNE = {'w': (0, None), 'c': (0, 100), 'h': (1, 100), 'z0': (0, None), 'l7': (0, None), 'g': (0, None)}
     cles = [k for k, v in jours.items() if isinstance(v, list) and len(v) == n and v and isinstance(v[0], list) and len(v[0]) == len(pas)]
     out = {}
     for k in cles:
@@ -631,6 +631,9 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 Zm = np.array(Z2, 'f4'); Zm = np.where(np.isfinite(Zm), Zm, ZvI)
                 jours['z0i'] = jours['z0']; jours['z0mv'] = [[int(round(float(x))) for x in r] for r in Zm.T]
                 jours['z0'] = [[int(round(max(0., float(x)))) for x in r] for r in Zm.T]
+                # limite pluie-neige d'IFS (l7, collecte.limite_neige) : décalée comme l'iso 0 (mélangé moins IFS), pour rester sous l'iso 0 affiché
+                if jours.get('l7') and len(jours['l7']) == Zm.shape[1] and len(jours['l7'][0]) == Zm.shape[0]:
+                    jours['l7'] = [[int(round(max(0., float(x)))) for x in r] for r in (np.array(jours['l7'], 'f4').T + (Zm - ZvI)).T]
                 nmod = NZ
                 print('iso 0 des jours mélangé (IFS', '+ ICON-EU' if I and I.get('z0') else '', '+ GFS' if G and G.get('z0') else '', ') : modèles par échéance', nmod[:4], '…', nmod[-4:],
                       '; écart moyen au seul IFS', round(float(np.nanmean(np.abs(Zm - ZvI))), 0), 'm', flush=True)
