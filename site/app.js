@@ -2733,10 +2733,10 @@ const Vign = ({ src, b, c, r }) => { const p = b && c && c.la != null ? [(c.lo -
 const BxPres = ({ c, X }) => html`<div class="ba-h"><h2>Près de ${c.n}</h2></div>
   ${X ? html`<div class="bx-cg">${X.A.filter(a => !a.l).map(a => html`<a class=${'bx-k' + (a.n === 2 ? ' n2' : a.n ? ' n1' : '')} href=${a.h}>${a.img ? html`<${Vign} src=${a.img} b=${a.b} c=${c}/>` : html`<span class="bx-v bx-p"><${Photo} id=${a.ph} cls="ba-ph"/></span>`}<span class="bx-kt">${SVG_I(a.k, 16, '#2563C9')}${a.t}</span><b class="bx-f">${a.f}</b>${a.s && html`<span class="bx-s">${a.s}</span>`}</a>`)}</div><${Calme} L=${X.calme}/>` : html`<div class="bx-cg bx-att" aria-hidden="true"/>`}`;
 // cartes météo : une vignette de fond de carte par couche (comme le sélecteur de la carte), juste le titre
-const VG = { radar: 'pluie', vent: 'vent', temp: 'temp' };
+const VG_CARTE = { radar: 'pluie', vent: 'vent', temp: 'temp' };
 const VgImg = ({ n }) => html`<img class="ba-ph" src=${'img/vg_' + n + '.webp'} alt="" loading="lazy" decoding="async" width="640" height="320" onError=${e => { e.currentTarget.style.visibility = 'hidden'; }}/>`;
 const BxCartes = ({ X, setL }) => html`<div class="ba-h bx-h2"><h2>Cartes météo</h2></div>
-  <div class="bx-pg">${(X ? X.A.filter(a => a.l) : []).map(a => html`<a class="bx-ph" href=${a.h} onClick=${() => a.l && setL(a.l)}><${VgImg} n=${VG[a.k] || a.k}/><span><b>${a.t}</b></span></a>`)}<a class="bx-ph" href="#modeles"><${VgImg} n="modeles"/><span><b>Cartes des modèles</b></span></a></div>`;
+  <div class="bx-pg">${(X ? X.A.filter(a => a.l) : []).map(a => html`<a class="bx-ph" href=${a.h} onClick=${() => a.l && setL(a.l)}><${VgImg} n=${VG_CARTE[a.k] || a.k}/><span><b>${a.t}</b></span></a>`)}<a class="bx-ph" href="#modeles"><${VgImg} n="modeles"/><span><b>Cartes des modèles</b></span></a></div>`;
 // téléphone (et ordinateur étroit) : les trois blocs l'un sous l'autre
 function BasV2({ c, S, setL, mob, cote }) { const ref = useRef(null), J = useAutour(c, ref), X = J ? autour(c, S, J) : null;
   return html`<section class=${'bx bx2' + (mob ? ' bx-m' : cote ? ' bx-a' : ' bx-d')} ref=${ref} aria-label="Cartes et pages de suivi près de la ville">
