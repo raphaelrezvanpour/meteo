@@ -57,10 +57,10 @@ if (a.get('t') or '') > b and len(a.get('s', [])) >= 100:
     json.dump(a, open(sys.argv[2], 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('SkiRadar frais :', a['t'])
 PY
 fi
-# cartes des modèles (workflow cartes-modeles.yml, branche modeles) : d/modeles/<mod>/ (arome, arpege, ifs, gfs, icon : images, lignes, valeurs au point, index.json)
+# cartes des modèles (workflow cartes-modeles.yml, branche modeles) : d/modeles/<mod>/ (arome, arpege, ifs, gfs, icon, et gefs : probabilités et panaches de l'ensemble ; images, lignes, valeurs au point, index.json)
 rm -rf "$T/public/d/modeles"; mkdir -p "$T/public/d/modeles"
 if git fetch -q --depth 1 "$R" +modeles:refs/essai/modeles 2>/dev/null; then
-  for m in arome arpege ifs gfs icon; do if git cat-file -e "refs/essai/modeles:$m/index.json" 2>/dev/null; then git archive refs/essai/modeles "$m" | tar -x -C "$T/public/d/modeles"; fi; done
+  for m in arome arpege ifs gfs icon gefs; do if git cat-file -e "refs/essai/modeles:$m/index.json" 2>/dev/null; then git archive refs/essai/modeles "$m" | tar -x -C "$T/public/d/modeles"; fi; done
 else echo "pas de cartes des modèles"; fi
 # plus de copie /essai/ : la page principale est la version d'essai (une seule copie, publication deux fois plus légère)
 # page principale = version d'essai (choix de Raph : le site n'est pas encore lancé officiellement)
