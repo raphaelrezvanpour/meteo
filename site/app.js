@@ -421,7 +421,7 @@ const LEG = { get ciel() { return this.pluie; }, pluie: ['rgba(43,111,168,.3),rg
 const APERCU = 18;
 // lecture automatique jusqu'au bout de la prévision (demande de Raph : « elle s'arrête avant la fin, ce n'est pas logique ») : à vitesse normale sur les 24 premières heures,
 // puis l'accélération ACC monte en douceur (de 22 h à 26 h après le départ) jusqu'à ACC_MAX : le curseur va jusqu'au bout sans boucle interminable
-const ACC_DEB = 22, ACC_FIN = 26, ACC = (dh, mx) => { const u = cl((dh - ACC_DEB) / (ACC_FIN - ACC_DEB), 0, 1); return 1 + (mx - 1) * u * u * (3 - 2 * u); };
+const ACC = () => 1;   // pas d'accélération (choix de Raph : « ça doit rester tout le temps au même rythme ») : la lecture va jusqu'au bout à vitesse constante
 const GESTE = { t: 0 }, RES = { n: 0, f: [1, .8, .64, .5] };
 const VFIL = 28;   // filets du vent : au-dessus de ce vent moyen (km/h), le fond devient coloré et les filets passent au blanc
 const TM = { t: 0, on: false, v: mem('vitesse', 1) }, VIT = 1.6, RMV = () => RM.k === 'radar' && (MOTEUR.radar() || {}).fl ? .5 : .25; let CT = null;   // RMV : vitesse du mode Observé : 0,8 h de radar par seconde à 1× quand la pluie glisse (champ de mouvement), 0,4 h sinon (fondu) ; la prévision : 1,6 h
