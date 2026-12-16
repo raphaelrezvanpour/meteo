@@ -1504,6 +1504,13 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7f{display:inline-flex;gap:3px;align-items:center;font-size:10.5px;font-weight:500;color:#5D6578}.t7f i{width:6px;height:6px;border-radius:50%}
 .t7p6{font-size:10.5px;font-weight:600;color:#8A6A2E;background:#F6EBD3;border-radius:4px;padding:0 5px}
 .t7leg{margin:8px 0 0;font-size:11px;line-height:1.4;color:#5D6578}
+/* légende du tableau repliée : « Comment lire ce tableau ? » puis une courte liste */
+.t7lg{margin-top:10px;font-size:12px;line-height:1.45}.t7lg summary{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 4px;font-size:13px;font-weight:700;color:#2B4A8C;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}.t7lg summary::-webkit-details-marker{display:none}
+.t7lg summary::before{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}.t7lg[open] summary::before{transform:rotate(45deg)}.t7lg summary:focus-visible{outline:2px solid #3A86E4;outline-offset:2px;border-radius:6px}
+.t7lg ul{margin:4px 0 0;padding:0 0 0 2px;list-style:none;display:grid;gap:5px}.t7lg li{padding-left:2px}.t7lg b{color:#3A4458}
+.t7lsw{display:inline-block;width:10px;height:10px;margin:0 3px -1px 0;border-radius:3px;border:1px solid rgba(19,34,74,.12)}
+.albt{margin-left:6px;padding:1px 6px;border-radius:999px;background:#EEF1F6;color:#5D6578;font-size:10.5px;font-weight:700;letter-spacing:.01em}
+@media (prefers-reduced-motion:reduce){.t7lg summary::before{transition:none}}
 /* en-tête d'un jour : date, phrase, mini / maxi et cumul */
 .t7jh{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:2px 10px;padding:9px 10px;background:#F3F0EA;color:#13224A;text-decoration:none}
 .t7jd{display:flex;align-items:baseline;gap:8px;white-space:nowrap;min-width:0;overflow:hidden}.t7jd b{font-size:14px;font-weight:800}.t7jx{grid-column:1;grid-row:2;font-size:12px;color:#3E4B5A;line-height:1.3}

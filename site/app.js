@@ -1409,6 +1409,7 @@ const ALR_API = window.ALR_API || (/(^|\.)embelliemeteo\.com$/.test(location.hos
 const alrNoel = () => mem('alertes-noel', null),
   alrAvecNoel = v => { const n = alrNoel(); return n && n.v && n.v.id !== v.id ? [v, n.v] : n && n.v && n.v.id === v.id ? [{ ...v, t: undefined }] : [v]; },
   alrReglN = a => { const n = alrNoel(); return { ...alrRegl(a), noel: n ? n.niveau || 0 : 0 }; };
+const ALR_PUSH_OUVERT = false;   // service des notifications pas encore en ligne : l'email passe en premier sur la page Alertes
 let ALR_CLE = null;   // clé publique VAPID du service (GET /api/alertes)
 const alrCle = () => ALR_CLE ? Promise.resolve(ALR_CLE) : fetch(ALR_API, { cache: 'no-store' }).then(r => { if (!r.ok) throw Object.assign(new Error('alertes ' + r.status), { st: r.status }); return r.json(); }).then(j => (ALR_CLE = j.cle));
 // marche à suivre pour autoriser les notifications, selon le navigateur (étapes courtes, à afficher en liste)
@@ -1451,6 +1452,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.]{2,}$/,
   alrMail = (action, email, o = {}) => fetch(ALR_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, email, appareil: alrApp(), origine: location.origin, ...o }) })
     .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error('alertes ' + r.status), { st: r.status, err: j.erreur }); return j; }),
   // canal proposé d'abord : le choix déjà fait, sinon l'email sur iPhone (les notifications y demandent d'installer Embellie) et sans notifications
+  // page Alertes : l'email par défaut tant que le service des notifications n'est pas ouvert (ALR_PUSH_OUVERT à passer à true à son ouverture) ;
+  // un choix déjà fait ou une notification déjà active sur l'appareil est gardé. La page Noël garde alrCanal0.
+  alrCanalA = () => { const c = mem('alertes-canal', null); if (c === 'email' || c === 'push') return c; if (mem('alertes-actif', null)) return 'push'; return ALR_PUSH_OUVERT ? alrCanal0() : 'email'; },
   alrCanal0 = () => { const c = mem('alertes-canal', null); if (c === 'email' || c === 'push') return c; const m = mem('alertes-email', null); if (m && m.s) return 'email'; if (mem('alertes-actif', null)) return 'push'; return (IOS && !APPLI()) || !PUSH() ? 'email' : 'push'; },
   alrErr = x => !x || !x.st ? 'erreur' : x.st === 429 ? (x.err === 'occupe' ? 'occupe' : 'trop') : x.st === 503 || x.err === 'action' ? 'bientot' : x.err === 'email' ? 'adresse' : 'erreur',
   ALR_EMSG = { adresse: 'Cette adresse email ne semble pas valide.', trop: 'Cette adresse a déjà été inscrite plusieurs fois aujourd’hui. Réessaie demain.', occupe: 'Beaucoup de demandes en ce moment : réessaie dans quelques minutes.', bientot: 'Les alertes par email ouvrent très bientôt.', erreur: 'L’envoi n’a pas marché. Vérifie ta connexion et réessaie.' };
@@ -1504,7 +1508,7 @@ const AlrCase = ({ e, c, a, act, desact, sync, versEmail }) => {
     ${ok && html`<div class="alok"><button type="button" class="ibt ib2" onClick=${desact}>Désactiver</button>${sync > 0 && html`<span class="sm mu">${sync === 1 ? 'Enregistrement…' : sync === 2 ? 'Réglages enregistrés.' : 'Réglages non enregistrés, nouvel essai au prochain changement.'}</span>`}</div>`}</section>`; };
 const ICO_NOTIF = html`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16.5V11a5 5 0 0 1 10 0v5.5l1.3 1H5.7zM10.6 19.6h2.8"/></svg>`,
   ICO_MAIL = (s = 18, c = 'currentColor', w = 2) => html`<svg aria-hidden="true" width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke=${c} stroke-width=${w} stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/></svg>`;
-const AlrCanal = ({ cn, set }) => html`<div class="alcw"><span class="alcl" id="alcl">Recevoir les alertes par</span><div class="alcn" role="group" aria-labelledby="alcl">${[['push', 'Notification', ICO_NOTIF], ['email', 'Email', ICO_MAIL()]].map(([k, t, ic]) => html`<button type="button" aria-pressed=${cn === k} onClick=${() => set(k)}>${ic}${t}</button>`)}</div></div>`;
+const AlrCanal = ({ cn, set }) => html`<div class="alcw"><span class="alcl" id="alcl">Recevoir les alertes par</span><div class="alcn" role="group" aria-labelledby="alcl">${(ALR_PUSH_OUVERT ? [['push', 'Notification', ICO_NOTIF], ['email', 'Email', ICO_MAIL()]] : [['email', 'Email', ICO_MAIL()], ['push', 'Notification', ICO_NOTIF]]).map(([k, t, ic]) => html`<button type="button" aria-pressed=${cn === k} onClick=${() => set(k)}>${ic}${t}${k === 'push' && !ALR_PUSH_OUVERT && html`<small class="albt">bientôt</small>`}</button>`)}</div></div>`;
 const AlrMailCase = ({ em, m, c, a, adr, setAdr, msg, inscrire, arreter, sync, hp }) => {
   const nb = ALR.filter(x => a[x[0]]).map(x => x[1].replace(/ dans l’heure| Météo-France/, '').toLowerCase()), liste = nb.length ? nb.slice(0, -1).join(', ') + (nb.length > 1 ? ' et ' : '') + nb[nb.length - 1] : '';
   const T = {
@@ -1530,7 +1534,7 @@ const AlrApercuMail = ({ ex, v, txt }) => html`<div class="mlp" aria-hidden="tru
 function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { pluie: 1, vigi: 1 })), [v, setV] = useState(() => { const o = mem('alertes-ville', null); return o && o.id && o.la ? o : alrVille(c); }), [last, setLast] = useState('pluie'), [e, setE] = useState('charge'), [sync, setSync] = useState(0), prem = useRef(true),
   up = (k, v) => { const n = { ...a, [k]: v }; setA(n); keep('alertes', n); if (v) setLast(k); }, ex = ALR.find(x => x[0] === last && a[last]) || ALR.find(x => a[x[0]]);
   // par email : canal choisi, état (charge, saisie, envoi, attente, actif, bientot), adresse, message (erreur ou info)
-  const [cn, setCn0] = useState(alrCanal0), setCn = k => { setCn0(k); keep('alertes-canal', k); },
+  const [cn, setCn0] = useState(alrCanalA), setCn = k => { setCn0(k); keep('alertes-canal', k); },
     [m, setM0] = useState(() => mem('alertes-email', null)), setM = o => { setM0(o); keep('alertes-email', o); },
     [em, setEm] = useState(() => m && m.s ? 'charge' : 'saisie'), [adr, setAdr] = useState(() => m ? m.a : ''), [msg, setMsg] = useState(''), [syncM, setSyncM] = useState(0), premM = useRef(true), hp = useRef(null);
   useEffect(() => { if (!m || !m.s) return; alrMail('email-etat', m.a).then(j => { if (j.statut === 'actif') { setM({ ...m, s: 'actif' }); setEm('actif'); } else { setM(null); setEm('saisie'); } })
@@ -1730,7 +1734,7 @@ function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
       <${ObsL} o=${o} cls="vm-obs"/>
       <p class="vm-h1">${pret ? html`<${Phrase} s=${phrase(S, c, k0)}/>` : html`<span class="vm-skp" aria-label="Chargement"><i/><i/></span>`}</p>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
-      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${large ? html`<b>${S.h[k0]}${NB}%</b>` : MM.rr >= .2 ? html`Pluie <b>${cu(MM.rr)}</b>${NB}mm` : html`<b>Sec</b> d’ici ce soir`}</span>${false && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
+      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${MM.rr >= .2 ? html`Pluie <b>${cu(MM.rr)}</b>${NB}mm` : html`<b>Sec</b> d’ici ce soir`}</span>${false && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
 }
 
@@ -1914,13 +1918,16 @@ const LuneD = ({ c }) => { const now = Date.now(), m0 = minuitP(now), il = lunIl
     <p class="dtsrc">Lever et coucher calculés pour ${c.n} à quelques minutes près ; relief non pris en compte.</p></div>`; };
 
 const hm2 = t => t.replace(/^(\d+)\s*h\s*(\d*)$/, (_, h, m) => `${h}:${m || '00'}`);
+// phase de lune en court pour les petites cartes du mobile (le nom entier y était coupé par « … ») ; sur ordinateur (quatre cartes) le nom entier tient ;
+// il reste aussi dans la fenêtre de détail et pour les lecteurs d'écran
+const LUNC = { 'Premier croissant': '1er croissant', 'Premier quartier': '1er quartier', 'Gibbeuse croissante': 'Gibbeuse', 'Gibbeuse décroissante': 'Gibbeuse', 'Dernier quartier': 'Der. quartier', 'Dernier croissant': 'Der. croissant' };
 function TrioM({ c, quatre }) {
   const s = soleil(c), x = plus(c), l = lune(), g = gain(c), f = fete(), f1 = fete(1), [det, setDet] = useState(null), fer = () => setDet(null), ferme = fer;
   const CHV = html`<i class="vm-chv" aria-hidden="true">›</i>`;
   const nv = x.air ? (x.aq <= 20 ? 0 : x.aq <= 40 ? 1 : x.aq <= 60 ? 2 : x.aq <= 80 ? 3 : x.aq <= 100 ? 4 : 5) : -1;
   return html`<div class="vm-trio">
-    ${s && html`<button type="button" class="vm-k vm-kb" onClick=${() => setDet('soleil')} aria-label=${`Soleil : lever ${s[0]}, coucher ${s[1]}. Voir plus`}>${CHV}<p class="vm-kt">${SVL.lev}Soleil</p><strong class="nw">${hm2(s[0])} – ${hm2(s[1])}</strong>${g && html`<span>Jour ${g}</span>`}</button>`}
-    <button type="button" class="vm-k vm-kb" onClick=${() => setDet('lune')} aria-label=${`Lune : ${l.n.toLowerCase()}, éclairée à ${l.f} %. Voir plus`}>${CHV}<p class="vm-kt">${l.svg}Lune</p><strong class="nw">${l.n.replace('Premier croissant', '1er croissant').replace('Dernier croissant', 'Dernier crois.')}</strong><span>Éclairée à ${l.f}${NB}%</span></button>
+    ${s && html`<button type="button" class="vm-k vm-kb" onClick=${() => setDet('soleil')} aria-label=${`Soleil : lever ${s[0]}, coucher ${s[1]}. Voir plus`}>${CHV}<p class="vm-kt">${SVL.lev}Soleil</p><strong class="nw">${hm2(s[0])} – ${hm2(s[1])}</strong>${g && html`<span>${g === 'comme hier' ? 'Jour comme hier' : `${g} depuis hier`}</span>`}</button>`}
+    <button type="button" class="vm-k vm-kb" onClick=${() => setDet('lune')} aria-label=${`Lune : ${l.n.toLowerCase()}, éclairée à ${l.f} %. Voir plus`}>${CHV}<p class="vm-kt">${l.svg}Lune</p><strong class="nw">${quatre ? l.n : LUNC[l.n] || l.n}</strong><span>Éclairée à ${l.f}${NB}%</span></button>
     ${nv >= 0 ? html`<button type="button" class="vm-k vm-kb" onClick=${() => setDet('air')} aria-label=${`Qualité de l’air : ${x.air}, voir le détail`}>${CHV}<p class="vm-kt">${SVL.air}Air</p><strong>${MAJ(x.air)}</strong><span class="vm-air" aria-hidden="true">${AIR6.map((k, i) => html`<u class=${i === nv ? 'on' : ''} style=${`background:${i === nv ? k[0] : k[1]};${i === nv ? 'outline-color:' + k[0] : ''}`}/>`)}</span></button>`
       : x.uv ? html`<div class="vm-k"><p class="vm-kt">${SVL.uv}UV</p><strong>${x.uv.v}</strong><span>${x.uv.m}</span></div>` : ''}
     ${quatre && html`<button type="button" class="vm-k vm-kb" onClick=${() => setDet('fete')} aria-label=${`Fête du jour : ${f || 'aucune'}, voir les prochaines fêtes`}>${CHV}<p class="vm-kt">${LI('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 18)}Fête du jour</p><strong>${f || '—'}</strong>${f1 && html`<span>Demain ${f1}</span>`}</button>`}
@@ -2242,7 +2249,19 @@ const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn }) => { const N = L.length, 
       aria-label=${`Détail de ${o.h}${NB}h`} aria-expanded=${sel === j} aria-controls=${bid} onPointerMove=${e => e.pointerType === 'mouse' && !pin && sel !== j && Date.now() - tf.current > 400 && setSel(j)} onClick=${() => vise(j)} onKeyDown=${e => clav(e, j)}/>`)}</div>
     <div class=${'t7bu' + (pin ? ' pin' : '')} id=${bid} ref=${bu} role="group" aria-label=${sel != null ? `Détail : ${jn}, ${L[sel].h}${NB}h` : undefined} hidden=${sel == null}>${sel != null && html`<${Det7} o=${L[sel]} n=${JN7(L[sel].im, nt[sel])} z=${z} b=${bd && bd[sel]} jn=${jn}/>
       <button type="button" class="t7bx" aria-label="Fermer le détail" onClick=${() => { const j = sel; ferme(1); const b = ov.current && ov.current.children[j]; if (b) b.focus(); }}>×</button>`}</div></div>`; };
-const LEG7 = html`<p class="t7leg">Courbe : température à l’heure indiquée (« ress. » : température ressentie), à la même échelle tous les jours (un degré a partout la même hauteur) · barres : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable, risque en % quand il est incertain · petite goutte : risque de pluie alors que rien n’est prévu (dès 50${NB}%, aussi une petite goutte ou un petit flocon pâles sous le picto du ciel) · flocon (régions de montagne) : « neige dès », en mètres : altitude à partir de laquelle il tombe surtout de la neige ; pluie et neige mêlées sur environ 250${NB}m en dessous, pluie plus bas (d’après le modèle AROME tant qu’il la donne, environ deux jours, puis estimée 175 à 275${NB}m sous l’iso 0) · vent moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales · iso 0 : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu · pression au niveau de la mer (hPa) · colonnes teintées : la nuit ; colonne dorée : le créneau en cours · zone pâle autour de la courbe : fourchette selon les modèles, montrée quand ils s’écartent d’au moins 3${NB}°C · touche une colonne (ou passe la souris) pour le détail du créneau</p>`;
+// légende du tableau : repliée derrière « Comment lire ce tableau ? » (audit du 16/12 : un paragraphe de 17 lignes sur mobile), en courte liste ; rien n'est retiré
+const LEG7SW = c => html`<i class="t7lsw" style=${`background:${c}`} aria-hidden="true"/>`;
+const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?</summary><ul>
+  <li><b>Courbe</b> : température à l’heure indiquée (« ress. » : ressentie), à la même échelle tous les jours (un degré a partout la même hauteur).</li>
+  <li>${LEG7SW('#4E8FEA')}${LEG7SW('#B7A2FF')}<b>Barres</b> : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable ; risque en % quand il est incertain.</li>
+  <li><b>Petite goutte</b> : risque de pluie alors que rien n’est prévu (dès 50${NB}%, aussi une petite goutte ou un petit flocon pâles sous le picto du ciel).</li>
+  <li><b>Flocon</b> (régions de montagne) : « neige dès », en mètres, altitude à partir de laquelle il tombe surtout de la neige ; pluie et neige mêlées sur environ 250${NB}m en dessous, pluie plus bas (d’après AROME tant qu’il la donne, environ deux jours, puis estimée 175 à 275${NB}m sous l’iso 0).</li>
+  <li><b>Vent</b> : moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales.</li>
+  <li><b>Iso 0</b> : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu.</li>
+  <li><b>Pression</b> : au niveau de la mer (hPa).</li>
+  <li>${LEG7SW('#F0F2F8')}${LEG7SW('#FFF3DD')}<b>Colonnes</b> : teintées la nuit ; dorée pour le créneau en cours.</li>
+  <li><b>Zone pâle autour de la courbe</b> : fourchette selon les modèles, montrée quand ils s’écartent d’au moins 3${NB}°C.</li>
+  <li>Touche une colonne (ou passe la souris) pour le détail du créneau.</li></ul></details>`;
 // jours 8 à 10 que le mélange de modèles ne couvre pas (collecte ancienne ou échéance manquante) : une ligne par jour, tendance seulement (mini, maxi, cumul, écart entre les scénarios de l'ensemble)
 const TendJ = ({ T }) => html`<div class="t7d t7td">${T.map(o => { const t = o.t; return html`<div class="t7jh t7th"><span class="t7jd"><b>${MAJ(o.p.j)} ${o.p.d}</b><small class="t7f"><i style="background:#D9653B"/>tendance</small></span>
   <span class="t7jx">${t ? html`${t.x}${t.sp != null && isFinite(t.sp) && html` <span class="t7sp">· écart entre scénarios ±${NB}${t.sp}°</span>`}` : 'Pas de prévision disponible pour ce jour'}</span>
@@ -2836,10 +2855,10 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}/>
-    <div class="vm-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/></div>
+    <div class="vm-corps"><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/><${TrioM} c=${c}/></div>
     <div class="vm-corps"><div class="vm-vignette"><${CarteVue} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
     <a href="#carte" class="vm-vlien"><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
-    <${Sept7} S=${S} c=${c}/><${TrioM} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/><${Autour} c=${c} setCity=${setCity} mob/></div>`;
+    <${Sept7} S=${S} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/><${Autour} c=${c} setCity=${setCity} mob/></div>`;
 }
 
 // accueil sur ordinateur : le même ciel vivant, la carte posée dedans à droite (version A validée)
