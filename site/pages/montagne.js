@@ -264,8 +264,8 @@ onmessage = async e => { const m = e.data; try {
     useEffect(() => { const T = [c1.current, c2.current]; if (!T[0] || !T[1]) return; const st = A.current;
       if (bx1 <= bx0 || by1 <= by0) { T.forEach(x => { x.style.display = 'none'; }); st.cle = 'vide'; return; }
       // la nouvelle image se dessine dans la toile cachée ; la toile montrée garde son cadre et son image jusqu'à l'échange
-      const c = T[1 - st.vis]; let vivant = true, posee = false; c.width = W; c.height = H; c.dataset.img = trFin(Q);   // data-img : cadre de l'image contenue const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-      const montre = () => { if (!vivant || posee) return; posee = true; clearTimeout(tm); c.style.transform = trFin(Q); c.style.display = ''; T[st.vis].style.display = 'none'; st.vis = 1 - st.vis; st.cle = cleFin(Q); window.__mtFin = (window.__mtFin || 0) + 1; };
+      const c = T[1 - st.vis]; let vivant = true, posee = false; c.width = W; c.height = H; c.dataset.img = trFin(Q); /* data-img : cadre de l'image contenue */ const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      const montre = () => { if (!vivant || posee) return; posee = true; clearTimeout(tm); c.style.transform = trFin(Q); c.style.display = ''; T[st.vis].style.display = 'none'; st.vis = 1 - st.vis; st.cle = cleFin(Q); };
       const tm = setTimeout(montre, ATT_FIN);
       const { z, X0, X1, Y0, Y1, sx, sy } = Q;
       if (z < 9) { montre(); return () => { vivant = false; clearTimeout(tm); }; }   // niveaux 8 et moins : un pixel de tuile (≥ 430 m) est plus grossier que l'image unique (≈ 340 m), qui suffit
