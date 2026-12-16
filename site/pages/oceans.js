@@ -52,7 +52,7 @@
 .oc3-sb{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:center;gap:6px 22px;padding:0 0 0 max(16px,calc((100vw - 1240px)/2));background:rgba(9,18,36,.86);color:#C8D2E2;font-size:12.5px;min-height:44px}
 .oc3-lg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:7px 0;flex:1 1 auto;min-width:0}.oc3-lg>span{display:inline-flex;align-items:center;gap:7px}.oc3-lgb{display:block;width:150px;height:9px;border-radius:3px}.oc3-lgs{color:#8E9AB0}
 .oc3-niv{display:inline-flex;gap:3px}.oc3-niv i{display:block;width:9px;height:9px;border-radius:50%;border:1.5px solid #fff;box-sizing:border-box}
-.oc3-sb .sv-lec{margin-left:auto;background:transparent;padding:6px max(16px,calc((100vw - 1240px)/2)) 6px 10px;width:400px;flex:none;border-radius:0;box-sizing:border-box}
+.oc3-sb .sv-lec{margin-left:auto;background:transparent;padding:6px max(16px,calc((100vw - 1240px)/2)) 6px 10px;width:calc(500px + max(16px,calc((100vw - 1240px)/2)));min-width:0;flex:0 1 auto;border-radius:0;box-sizing:border-box;font-size:13px}.oc3-sb .sv-lec input[type=range]{min-width:140px}.oc3-sb .oc3-lg{flex:1 1 0}
 .oc3-an{margin-left:auto;margin-right:max(16px,calc((100vw - 1240px)/2));flex:none;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;border-radius:999px;padding:6px 13px;font:600 12.5px Geist,system-ui,sans-serif;cursor:pointer}.oc3-an[disabled]{opacity:.7;cursor:wait}
 .oc3-m .oc3-top{position:absolute;z-index:3;left:14px;right:14px;top:10px;display:flex;flex-direction:column;gap:3px;align-items:flex-start}.oc3-m .oc3-ti{display:flex;align-items:baseline;gap:9px;min-width:0}.oc3-m .oc3-ti h1{font-size:22px;line-height:1.15;white-space:nowrap}.oc3-m .oc3-ti p{margin:0;font-size:12.5px;white-space:nowrap}.oc3-m .oc3-gr{height:120px}
 .oc3-un{margin:0;max-width:100%;font-size:13px;line-height:1.35;color:#E6ECF5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.oc3-un.oc3-unl{white-space:normal}.oc3-un i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#58C4A4}.oc3-un i.oc3-q1{background:#F6A54C}.oc3-un i.oc3-q2{background:#E5483A}
@@ -90,7 +90,7 @@
 .oc-reg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.oc-reg button{border:1px solid #DCD6CA;background:#fff;border-radius:999px;padding:5px 11px;font:600 13px Geist,system-ui,sans-serif;color:#13224A;cursor:pointer}.oc-reg button[aria-pressed=true]{background:#13224A;border-color:#13224A;color:#fff}
 .oc-find{display:inline-flex;align-items:center;gap:7px;border:1px solid #DCD6CA;border-radius:999px;padding:0 12px;background:#fff;height:34px}.oc-find input{border:0;outline:0;font:14px Geist,system-ui,sans-serif;width:170px;background:transparent;color:#13224A}
 @media (max-width:899px){.oc-fi{padding:12px 16px 16px}.oc-big b{font-size:32px}.oc-nm h2{font-size:24px}.oc-find input{width:130px}}`;
-  const css = () => { if (!document.getElementById('css-oceans')) { const s = document.createElement('style'); s.id = 'css-oceans'; s.textContent = CSS; document.head.appendChild(s); } };
+  const css = () => { if (!document.getElementById('css-oceans')) { const s = document.createElement('style'); s.id = 'css-oceans'; s.textContent = CSS + BUL_CSS; document.head.appendChild(s); } };
 
   // ---------- déplacement et zoom de la carte (code de la page Cyclones, site/pages/cyclones.js, Geste) ----------
   // téléphone : en vue d'ensemble, un doigt déplace la carte à l'horizontale et la page défile à la verticale (touch-action: pan-y), deux doigts zooment ;
@@ -239,11 +239,23 @@
   const P_ANO_GL = P_ANO;   // = ANO_P d'outils/oceans.py
   const HJ = { t: 0, sub: () => () => {} };   // horloge figée : un seul jour (carte agrandie du jour)
   const MODE = 'emb-oc-mode', modeLu = () => { try { return localStorage.getItem(MODE) === 't' ? 't' : 'a'; } catch (e) { return 'a'; } };
+  // ---------- valeur au survol de la carte (souris sur ordinateur, toucher sur téléphone) ----------
+  // lues dans les fichiers de valeurs déjà publiés, sans perte : temp_jour.webp et ecart_jour.webp (0,25°, le jour le plus récent), ecarts30.webp (0,5°, chaque jour de l'animation),
+  // terre_monde.webp (masque des terres) ; chaque fichier n'est chargé qu'au premier survol, puis gardé
+  const VALS = {};
+  const lit = u => VALS[u] || (VALS[u] = new Promise((ok_, ko) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.decoding = 'async';
+    im.onload = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(im, 0, 0); ok_({ w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data }); } catch (e) { ko(e); } };
+    im.onerror = ko; im.src = u; }).catch(e => { delete VALS[u]; throw e; }));
+  const px = (I, x, y, ch = 0) => I.d[(Math.max(0, Math.min(I.h - 1, y)) * I.w + Math.max(0, Math.min(I.w - 1, x))) * 4 + ch];
+  const BUL_CSS = `.oc3-bul{position:absolute;z-index:4;pointer-events:none;background:rgba(9,18,36,.92);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:6px 10px;font-size:12.5px;line-height:1.35;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.oc3-bul b{font-size:15px;font-weight:700}.oc3-bul span{display:block;color:#C8D2E2}`;
   return function Oceans() {
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [zone, setZone0] = useState('monde'), [sel, setSel] = useState(null), [cadre, setCadre] = useState({ k: 'depart', n: 0 });
     const [mode, setMode0] = useState(modeLu), [rep, setRep0] = useState(repLu), [C, setC] = useState(null), [cEtat, setCEtat] = useState('att'), [comp, setComp] = useState(null);
     const [anOn, setAnOn] = useState(false), [glPret, setGlPret] = useState(null), [jPret, setJPret] = useState({}), veut = useRef(false), [toutV, setToutV] = useState(false), [q, setQ] = useState(''), [reg, setReg] = useState(null);
     const topR = useRef(null), [boite, setBoite] = useState(null), [, setPolice] = useState(0);
+    const VU = useRef(null), [bul, setBul] = useState(null), tap = useRef(null), sonN = useRef(0);
     const Mz = J && J.zones && J.zones.monde, H = F.useHorloge(Mz && Mz.gl && Mz.gl.jours ? Mz.gl.jours.length : Mz && Mz.anim ? Mz.anim.filter(Boolean).length : 0);
     const V = E.ville ? E.ville() : null;
     useEffect(() => { css(); const t0 = document.title; document.title = 'Température des océans · Embellie'; document.body.classList.add('ocean'); E.charge('oceans').then(setJ).catch(e => { console.warn(e); setErr(true); });
@@ -307,7 +319,7 @@
 
     // ---------- le dessin de la carte ----------
     const nomMer = id_ => { const m = (J.mers || []).find(x => x.id === id_); return m ? m.nom : ''; };
-    const mondeV = Vw => {
+    const mondeV = Vw => { VU.current = Vw;
       const W = iw * Vw.s, Hs = Hc * Vw.s, X = fx => Vw.x + fx * W, Y = fy => Vw.y + fy * Hs, dans = (x, y) => x > -40 && x < Wv + 40 && y > -40 && y < Hm + 40;
       const fond = mode === 't' ? (M.carte_t_hd || null) : (M.carte_hd || M.carte);
       // carte agrandie : le jour même dessiné par la carte graphique (0,25°, champ interpolé, côtes nettes à tous les zooms) ; sinon (données anciennes, pas de WebGL) les tuiles
@@ -395,12 +407,39 @@
       : html`<${Geste} key=${'m' + Hm + Wv + Hc + '-' + Yo + cadre.k + cadre.n + (sel && sel.k === 'm' ? sel.id : '') + (P ? 'p' : '')} v0=${v0} borne=${bMonde} mob=${mob} outils=${outils} extra=${btRep} rendu=${mondeV}/>`;
     const lgMob = J && M && html`<div class="oc3-lgm"><i class="oc3-lgb" style=${`display:block;height:9px;border-radius:3px;background:${mode === 't' ? grad(P_TEMP, -2, 32) : grad(P_ANO, -4, 4)}`}></i><span class="oc3-lgx">${mode === 't' ? html`<span>0${NB}°C</span><span>température de l’eau</span><span>30${NB}°C</span>` : html`<span>plus froide</span><span>que d’habitude (−4 à +4${NB}°C)</span><span>plus chaude</span>`}</span>
       ${rep && !poles && html`<span style="display:block;margin-top:4px">Sur la carte : ${VL.length ? 'points cerclés, vagues de chaleur (jaune à rouge sombre selon le niveau) · ' : ''}zoomez pour voir les mers et les plages${V ? ' · point jaune : ta ville' : ''}.</span>`}</div>`;
+    // ---------- valeur au survol ----------
+    // ordinateur : la souris ; téléphone : un toucher bref (sans glisser) ; rien sur la terre, sur les repères, les boutons et la fiche
+    const sonde = (cx, cy, el) => { const Vw = VU.current, Gj = M && M.gl && M.gl.jour; if (!Vw || poles || !Gj) { setBul(null); return; }
+      const r = el.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, W = iw * Vw.s, Hs = Hc * Vw.s;
+      const fy = (y - Vw.y) / Hs; if (fy < 0 || fy >= 1) { setBul(null); return; }
+      const fx0 = ((x - Vw.x) / W) % 1, fx = fx0 < 0 ? fx0 + 1 : fx0, lo = BB[0] + fx * (BB[2] - BB[0]), la = BB[3] - fy * (BB[3] - BB[1]);
+      const kj = G ? Math.round(H.t) : nj - 1, jourA = G && (enAnim || kj < nj - 1) ? G.jours[kj] : null;   // jour affiché par l'animation (sinon le jour le plus récent)
+      const n = ++sonN.current, jour = Gj.date || J.date;
+      Promise.all([lit(url(G ? G.terre : M.gl.terre)), lit(url(Gj.temp)), lit(url(Gj.ecart)), jourA && jourA !== jour ? lit(url(G.ecarts)) : null]).then(([TM, TT, TA, AT]) => {
+        if (n !== sonN.current) return;
+        if (px(TM, Math.floor(fx * TM.w), Math.floor(fy * TM.h)) > 127) { setBul(null); return; }   // terre
+        const i = Math.floor(fx * Gj.w), j = Math.floor(fy * Gj.h), ct = px(TT, i, j), ca = px(TA, i, j);
+        let t = ct === 255 ? null : Gj.tmin + ct / 250 * (Gj.tmax - Gj.tmin), a = ca === 255 ? null : Gj.amin + ca / 250 * (Gj.amax - Gj.amin), glace = ct === 255 || ca === 255, quand = jour;
+        if (AT) { const k = G.jours.indexOf(jourA), tl = Math.floor(k / 3), i5 = Math.floor(fx * G.w), j5 = Math.floor(fy * G.h);
+          const c5 = px(AT, (tl % G.cols) * G.w + i5, Math.floor(tl / G.cols) * G.h + j5, k % 3); t = null; a = c5 === 255 ? null : G.min + c5 / 250 * (G.max - G.min); glace = c5 === 255; quand = jourA; }
+        const lat = `${Math.abs(la).toFixed(1).replace('.', ',')}°${NB}${la >= 0 ? 'N' : 'S'}`, lon = `${Math.abs(((lo + 540) % 360) - 180).toFixed(1).replace('.', ',')}°${NB}${((lo + 540) % 360) - 180 >= 0 ? 'E' : 'O'}`;
+        const L = glace ? [html`<b>Glace de mer</b>`] : mode === 't' && !AT ? [html`<b>${deg(t)}</b>`, ok(a) && html`<span style=${`color:${a >= .25 ? '#FFB8A8' : a <= -.25 ? '#A9C8F5' : '#C8D2E2'}`}>${ec(a)} par rapport à d’habitude</span>`]
+          : [html`<b style=${`color:${a >= .25 ? '#FFB8A8' : a <= -.25 ? '#A9C8F5' : '#fff'}`}>${ec(a)}</b> <span style="display:inline">par rapport à d’habitude</span>`, ok(t) && html`<span>eau à ${deg(t)}</span>`];
+        setBul({ x, y, w: r.width, h: r.height, L: [...L.filter(Boolean), html`<span>${dC(quand)} · ${lat}, ${lon}</span>`] }); }).catch(() => { if (n === sonN.current) setBul(null); }); };
+    const horsCarte = t => t && t.closest && t.closest('button,a,input,select,label,.oc3-pn,.oc3-top,.oc3-sb,.oc3-bas,.oc3-mk');
+    const surCarte = {
+      onPointerMove: e => { if (e.pointerType !== 'mouse') { if (tap.current && Math.hypot(e.clientX - tap.current.x, e.clientY - tap.current.y) > 8) { tap.current = null; setBul(null); } return; }
+        if (e.buttons || horsCarte(e.target)) { setBul(null); return; } sonde(e.clientX, e.clientY, e.currentTarget); },
+      onPointerLeave: e => { if (e.pointerType === 'mouse') { sonN.current++; setBul(null); } },
+      onPointerDown: e => { if (e.pointerType === 'mouse') { setBul(null); return; } tap.current = horsCarte(e.target) ? null : { x: e.clientX, y: e.clientY, t: Date.now() }; },
+      onPointerUp: e => { const tp = tap.current; tap.current = null; if (e.pointerType === 'mouse' || !tp || Date.now() - tp.t > 450) return; sonde(e.clientX, e.clientY, e.currentTarget); } };
+    const bulle = bul && html`<div class="oc3-bul" role="status" style=${`left:${Math.round(Math.min(bul.x + 14, bul.w - 190))}px;top:${Math.round(bul.y > bul.h - 120 ? bul.y - 78 : bul.y + 16)}px`}>${bul.L}</div>`;
     const hautP = mob ? html`<section class="oc3 oc3-m" style="margin-top:-16px">
-        <div class="oc3-map" style=${`height:${Hm}px`}>${carte}<div class="oc3-gr"></div><div class="oc3-top">${titre}${verdict}</div>
+        <div class="oc3-map" style=${`height:${Hm}px`} ...${surCarte}>${carte}${bulle}<div class="oc3-gr"></div><div class="oc3-top">${titre}${verdict}</div>
           ${J && html`<div class="oc3-bas" style=${`bottom:${TIROIR + 10}px`}><div class="oc3-sw" role="group" aria-label="Carte et zone">${seg}${zonesSw}</div></div>`}</div>
         <div class="oc3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}${lecture && html`<div>${lecture}</div>`}${lgMob}</div></section>`
       : html`<section class="oc3 oc3-d" style="margin-top:-22px">
-        <div class="oc3-map" style=${`height:${Hm}px`}>${carte}<div class="oc3-gr"></div>
+        <div class="oc3-map" style=${`height:${Hm}px`} ...${surCarte}>${carte}${bulle}<div class="oc3-gr"></div>
           <div class="oc3-top" ref=${topR}>${titre}${verdict}${J && M && seg}</div>
           <aside class="oc3-pn">${fiche}</aside>
           ${J && M && html`<div class="oc3-sb"><div class="oc3-lg">${mode === 't' ? legT : legA}${legV}</div>${lecture}</div>`}</div></section>`;
