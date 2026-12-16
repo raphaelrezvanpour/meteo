@@ -288,6 +288,13 @@ def glisse_jours(RI, pas, T2, P2, med, zA, forme=None):
         J.append((a, a + 24, w3, np.asarray(med['tx'][d_], 'f8') + c, np.asarray(med['tn'][d_], 'f8') + c, med['rr'][d_])); W.append(w)
     T, P = glisse(pas, np.array(T2, 'f8'), np.array(P2, 'f8'), J, forme)
     return [x for x in T], P, dict(dates=list(med['dates']), w=W, tx=np.array([j[3] for j in J], 'f4'), tn=np.array([j[4] for j in J], 'f4'), rr=np.asarray(med['rr'], 'f4'))
+def suit_glisse(Z, dT):
+    """Altitude (m) d'une limite liée à la température de l'air (iso 0 virtuelle, limite pluie-neige) déplacée comme le glissement des jours vers la
+    médiane GEFS : dT (°C, pas x points) / GR. Le glissement corrige surtout la masse d'air (arrivée de l'air froid ou doux, plus juste dans l'ensemble au-delà
+    de J+4) : toute la colonne bouge, donc le 0 °C aussi. Sans cela, la température glissée et l'iso 0 / la limite d'avant se contredisaient (simulation du
+    16/12 sur les 34 746 communes, mêmes pas pluvieux dès J+5 : « neige à +2° ou plus » 990 -> 1 588 pas, « 1° ou plus, iso 0 sous le lieu » 76 -> 145 ;
+    avec ce décalage 1 115 et 98). dT NaN : rien ; NaN de Z gardés."""
+    return np.asarray(Z, 'f8') + np.nan_to_num(np.asarray(dT, 'f8')) / GR
 _POIDS = {}
 def poids_appris(partie, param, ech, zA, defaut, f=None):
     """Poids des modèles appris sur les archives par outils/poids.py (biais/poids.json), pour une partie ('horaire' : échéance comptée depuis le run AROME ;
@@ -702,11 +709,12 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         P2 = np.where(part > .5, med, np.where(part == .5, med_tous, 0)); PQ = np.round(100 * part); P20 = P2.copy()
         # au-delà de J+4 : glissement vers la médiane GEFS du jour (maxi, mini, pluie ; réglage du 16/12, voir GLISSE_ENS), avant l'archive, les fourchettes,
         # les pas de 3 h (densifie3) et la correction des biais : tout ce qui suit part de la prévision glissée
-        global GLIS; GLIS = None; EN = info.get('ens')
+        global GLIS; GLIS = None; EN = info.get('ens'); DG = None   # DG : décalage de température du glissement (pas x points), repris par l'iso 0 et la limite pluie-neige
         if EN is not None and EN.get('med') and os.environ.get('GLISSE_ENS', '1') != '0':
             try:
                 with np.errstate(all='ignore'): forme = np.nanmean(X, axis=0)   # pluie moyenne des modèles à chaque pas : où placer la pluie d'un jour sec dans le mélange
-                T2, P2, GLIS = glisse_jours(RI, pas, T2, P2, EN['med'], zA, forme)
+                T2a = np.array(T2, 'f8'); T2, P2, GLIS = glisse_jours(RI, pas, T2, P2, EN['med'], zA, forme); DG = np.array(T2, 'f8') - T2a
+                if not np.isfinite(DG).any() or not np.abs(np.nan_to_num(DG)).max() > 0: DG = None
                 dT = np.abs(np.array(T2) - np.array(T20)); dP = np.abs(P2 - P20)
                 print('médiane GEFS (run', EN['med'].get('run'), ') mêlée aux jours :', ', '.join(f"{D[5:]} {round(100 * w)} %" for D, w in zip(GLIS['dates'], GLIS['w']) if w > 0),
                       '; écart moyen à l\'ancien mélange', round(float(np.nanmean(dT)), 2), '°C (max', round(float(np.nanmax(dT)), 1), ') et', round(float(np.nanmean(dP)), 2), 'mm par pas', flush=True)
@@ -726,6 +734,10 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         if ZvI is not None and len(Z2) == len(pas):
             try:
                 Zm = np.array(Z2, 'f4'); Zm = np.where(np.isfinite(Zm), Zm, ZvI)
+                # au-delà de J+4 : l'iso 0 (virtuelle, donc même sous le relief) suit le glissement de la température ; la limite pluie-neige l7 aussi,
+                # par l'écart mélangé moins IFS ci-dessous (voir suit_glisse)
+                if DG is not None and DG.shape == Zm.shape:
+                    Zm = suit_glisse(Zm, DG).astype('f4'); print('iso 0 et limite pluie-neige des jours : déplacées avec le glissement (écart moyen', round(float(np.nanmean(np.abs(DG))) / GR), 'm, max', round(float(np.nanmax(np.abs(DG))) / GR), 'm)', flush=True)
                 jours['z0i'] = jours['z0']; jours['z0mv'] = [[int(round(float(x))) for x in r] for r in Zm.T]
                 jours['z0'] = [[int(round(max(0., float(x)))) for x in r] for r in Zm.T]
                 # limite pluie-neige d'IFS (l7, collecte.limite_neige) : décalée comme l'iso 0 (mélangé moins IFS), pour rester sous l'iso 0 affiché
@@ -735,6 +747,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 print('iso 0 des jours mélangé (IFS', '+ ICON-EU' if I and I.get('z0') else '', '+ GFS' if G and G.get('z0') else '', ') : modèles par échéance', nmod[:4], '…', nmod[-4:],
                       '; écart moyen au seul IFS', round(float(np.nanmean(np.abs(Zm - ZvI))), 0), 'm', flush=True)
             except Exception as e: print('iso 0 des jours : mélange impossible, IFS seul :', repr(e)[:150], flush=True)
+        elif DG is not None:   # pas d'iso 0 virtuelle d'IFS (pas de mélange) : l'iso 0 d'IFS et l7 suivent quand même le glissement ; « sol » (0) gardé, faute de valeur sous le relief
+            try:
+                for k in ('z0', 'l7'):
+                    if jours.get(k) and len(jours[k]) == DG.shape[1] and len(jours[k][0]) == DG.shape[0]:
+                        Z = np.array([[np.nan if x is None else x for x in r] for r in jours[k]], 'f8').T
+                        Z = np.where(np.isfinite(Z) & (Z > 0), np.maximum(0., suit_glisse(Z, DG)), Z)
+                        jours[k] = [[None if not np.isfinite(x) else int(round(float(x))) for x in r] for r in Z.T]
+            except Exception as e: print('iso 0 des jours : glissement non suivi :', repr(e)[:150], flush=True)
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
         if GLIS and any(w > 0 for w in GLIS['w']): jours['source'] += ' ; au-delà de 4 jours, médiane des 31 scénarios de l’ensemble GEFS (NOAA)'
         # jours 6 à 8 au pas de 3 h : échéances intermédiaires d'après l'évolution de GFS (voir densifie3) ; avant la correction des biais, qui va par tranche de 3 h
