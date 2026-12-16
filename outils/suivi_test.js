@@ -61,6 +61,7 @@ const evs = L => L.flatMap(c => c.ev || []);
   n1.S.page('/alertes'); n1.avance(20, 5); n1.S.act('alerte_creee', { type: 'notification', page: 'alertes' });
   n1.avance(10, 5); n1.cache(); n1.avance(600); n1.montre(); n1.avance(5, 1); n1.cache();
   const L1 = await n1.lus(), P1 = pages(L1), E1 = evs(L1), der = L1[L1.length - 1];
+  if (process.env.SUIVI_DUMP) fs.writeFileSync(process.env.SUIVI_DUMP, JSON.stringify(L1));   // envois réels, rejoués contre /api/suivi par les essais du dépôt embellie
   eq(P1.map(p => p.ch), ['/carte', '/', '/lyon-69000', '/alertes'], 'parcours page par page');
   eq(P1.map(p => p.ti), ['Carte météo en direct | Embellie', 'Embellie : la météo du jour', 'Météo Lyon | Embellie', ''], 'titres');
   eq(P1.map(p => [p.a, p.v]), [[125, 125], [32, 32], [60, 120], [35, 35]], 'temps actif / visible par page (onglet caché non compté)');
@@ -71,6 +72,7 @@ const evs = L => L.flatMap(c => c.ev || []);
   eq(E1.map(e => [e.i, e.n]), [[0, 'carte_ouverte'], [0, 'animation'], [0, 'animation'], [0, 'ville_devinee'], [1, 'recherche_lieu'], [1, 'ville_choisie'], [3, 'alerte_creee']], 'actions rattachées à leur page');
   eq(E1[0].x, { couche: 'neige', depuis: 'arrivee' }, 'paramètres filtrés (jamais d’email)');
   vrai(n1.envois.some(e => e.beacon), 'sendBeacon quand la page est cachée');
+  eq(L1.map(c => c.prem || 0).join(''), '1' + '0'.repeat(L1.length - 1), 'premier envoi de la visite marqué une seule fois');
   vrai(L1.every(c => c.vid === L1[0].vid && c.sid === L1[0].sid), 'même visiteur, même visite');
   vrai(/^[a-z0-9]{12,20}$/.test(L1[0].vid) && L1[0].vid !== L1[0].sid, 'identifiants aléatoires');
   vrai(!JSON.stringify(L1).includes('abc'), 'fbclid jamais envoyé');

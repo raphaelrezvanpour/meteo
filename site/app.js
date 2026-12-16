@@ -108,6 +108,7 @@ const SUIVI_FAB = (W, o = {}) => {
     const pg = [...sale.values()].map(pageRow); sale.clear(); const ev = E.splice(0, 60), cur = P ? pageRow(P) : null;
     const corps = { v: 1, vid: vi.id, sid: s.id, nv: s.nv, n: s.n, m: s.m, pg, ev, tot: { p: s.i, a: s.a + (cur ? cur.a : 0), v: s.v + (cur ? cur.v : 0), al: s.al },
       cur: P ? (P.ti || P.ch).slice(0, 120) : '', va: s.va || undefined, vc: s.vc || undefined };
+    if (!s.e) { corps.prem = 1; s.e = 1; }   // premier envoi de la visite (le serveur compte une fois les visites écartées)
     if (P) sale.set(P.i, P);   // la page en cours repart au prochain envoi (son temps continue)
     garde(); mod = false; poste(JSON.stringify(corps), fin); };
   const ACT = { carte_ouverte: ['couche', 'depuis'], recherche_lieu: ['lieu', 'type', 'zone'], alerte_creee: ['type', 'page'], animation: ['quoi'], noel_commune: [], noel_meteo: [],
