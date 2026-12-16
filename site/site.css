@@ -2058,8 +2058,8 @@ body.pn-on.cielm .top,body.pn-on.cield .top{top:var(--pnh)}
   .mo:has(> .mo-pan > .mo-zone:not([style*="none"])) .mo-maps{height:calc(100dvh - var(--hh) - 58px - 144px)!important}
   /* comparer : un bouton sur la carte ; ses choix s'ouvrent en une rangée au-dessus de la carte */
   /* mobile : pas de boutons − / + (on zoome aux doigts) ; « Comparer » prend leur place, en haut à droite, à la hauteur de la vignette de date */
-  .mo-map .tools{display:none}.mo-map .clk{max-width:calc(100% - 140px)}
-  .mo-cmpb{display:inline-flex;align-items:center;gap:6px;right:max(10px,env(safe-area-inset-right));top:10px;left:auto;height:44px;padding:0 12px;border:0;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  .mo-map .tools{display:none}.mo-map .clk{max-width:calc(100% - 124px);padding:5px 9px}.mo-map .clk strong{font-size:15px}.mo-map .clk>span{font-size:12.5px}
+  .mo-cmpb{display:inline-flex;align-items:center;gap:6px;right:max(10px,env(safe-area-inset-right));top:10px;left:auto;height:36px;padding:0 10px;gap:5px;border:0;color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
   .mo-cmpb[aria-expanded=true],.mo-duo.cmp .mo-cmpb{background:#fff;color:#0C1522}
   .mo-cmp{order:3;display:none!important;padding:8px 16px 0;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none}.mo-cmp::-webkit-scrollbar{display:none}
   .mo.mo-cmp-open .mo-cmp,.mo:has(.mo-duo.cmp) .mo-cmp{display:flex!important}.mo-cmp .mo-lab,.mo-cmp .mo-cnote{display:none!important}.mo-cmp .mo-seg+.mo-seg{margin:0}.mo-cmp .mo-seg{flex:none;flex-wrap:nowrap}
