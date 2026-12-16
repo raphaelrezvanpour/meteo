@@ -29,27 +29,14 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy pillow requests pyproj global-land-mask tifffile openpyxl pyshp netCDF4
-      - name: Sonde épaisseur (temporaire)
-        if: github.ref_name != 'main'
-        continue-on-error: true
-        run: |
-          python - <<'PY'
-          import ftplib, io, netCDF4, numpy as np
-          f = ftplib.FTP('ftp.awi.de', timeout=60); f.login()
-          d = '/sea_ice/product/cryosat2_smos/v300/nh/LATEST'; L = sorted(x for x in f.nlst(d) if x.endswith('.nc')); u = L[-1]
-          sz = f.size(u); print('FICHIER', u, sz)
-          b = io.BytesIO(); f.retrbinary('RETR ' + u, b.write)
-          ds = netCDF4.Dataset('x', memory=b.getvalue())
-          print('DIMS', {k: len(v) for k, v in ds.dimensions.items()})
-          for k, v in ds.variables.items(): print('VAR', k, v.dimensions, v.shape, getattr(v, 'units', ''), getattr(v, 'long_name', '')[:80], getattr(v, 'grid_mapping', ''))
-          for k in ds.ncattrs(): print('ATTR', k, str(ds.getncattr(k))[:300])
-          for k, v in ds.variables.items():
-              if 'proj' in k.lower() or 'crs' in k.lower() or 'grid' in k.lower(): print('CRS', k, {a: str(v.getncattr(a))[:200] for a in v.ncattrs()})
-          for k in ('xc', 'yc', 'x', 'y'):
-              if k in ds.variables: x = ds.variables[k][:]; print('COORD', k, x[:3], x[-3:])
-          PY
+      # épaisseur de la glace : les points de courbe déjà lus sont gardés d'un calcul à l'autre (cache_banquise/ep_N.json, ep_S.json)
+      - uses: actions/cache/restore@v4
+        with: { path: cache_banquise, key: 'banquise-ep-${{ github.ref_name }}-${{ github.run_id }}', restore-keys: 'banquise-ep-${{ github.ref_name }}-' }
       - run: python outils/banquise.py 2>&1 | tee journal_banquise.txt; exit ${PIPESTATUS[0]}
         shell: bash
+      - uses: actions/cache/save@v4
+        if: always()
+        with: { path: cache_banquise, key: 'banquise-ep-${{ github.ref_name }}-${{ github.run_id }}' }
       - name: Publier sur la branche banquise (ou essai-banquise-<branche> pour un essai)
         run: |
           cp journal_banquise.txt sortie_banquise/journal.txt
