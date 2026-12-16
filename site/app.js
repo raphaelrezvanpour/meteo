@@ -2022,7 +2022,7 @@ function resume7(d, L, pv) {
           t = ne ? d.sn : d.rn, f = ne ? d.fsn : d.frn, u = ne ? 'cm' : 'mm', n = t < 1 ? 0 : t < 3 ? 1 : 2;
         return { P: Pp, a: Math.min(...i), b: Math.max(...i), ne, c: f ? txQ(f, u) : t >= 1 ? (ne ? cuN(t) : cu(t)) + NB + u : '',
           n: (ne ? ['quelques flocons', 'un peu de neige', 'neige'] : ['quelques gouttes', 'un peu de pluie', 'pluie'])[n], av: (ne ? ['quelques flocons', 'un peu de neige', 'de la neige'] : ['quelques gouttes', 'un peu de pluie', 'de la pluie'])[n] }; };
-      const [A, B] = [pt(true), pt(false)].sort((x, y) => x.a - y.a), fin = o => ` ${quand7(o.P)}${o.c ? ` (${o.c})` : ''}`, dans = (x, y) => x.P.every(p => y.P.includes(p));
+      const [A, B] = [pt(true), pt(false)].sort((x, y) => x.a - y.a), fin = o => { const c = [o.c, !o.ne && isFinite(ln) ? `neige dès ${NBm(ln)}${NB}m` : ''].filter(Boolean).join(' ; '); return ` ${quand7(o.P)}${c ? ` (${c})` : ''}`; }, dans = (x, y) => x.P.every(p => y.P.includes(p));
       if (A.b < B.a) return `${A.n}${fin(A)}, puis ${B.n}${fin(B)}`;   // l'une après l'autre
       if (dans(B, A) !== dans(A, B)) { const [M, m] = dans(B, A) ? [A, B] : [B, A]; return `${M.n}${fin(M)}, avec ${m.av}${fin(m)}`; }   // l'une pendant l'autre
       return `pluie et neige mêlées ${q}${A.c || B.c ? ` (${[A.c, B.c].filter(Boolean).join(', ')})` : ''}`; })() : null;
@@ -2038,7 +2038,9 @@ function resume7(d, L, pv) {
     if (chif && !mix && !/prudence/.test(mot)) mot += ` (${chif})`;
     // un créneau plus intense que le reste : on le dit, avec le mot juste (« forte » seulement au seuil de 10 mm sur 3 h)
     if (!og && !vg && !neige && !mele && !peu && !troue && mx > ty) mot += `, ${mx === 2 ? 'forte' : 'plus soutenue'} ${MOM7[per7(W[it.indexOf(mx)])]}`;
-    if (isFinite(ln)) mot += `, neige dès ${NBm(ln)}${NB}m`;
+    // limite pluie-neige : celle des créneaux de pluie ; un jour de neige ET de pluie, elle est dite avec la pluie (« pluie l'après-midi (1 mm ; neige dès 1 000 m) ») :
+    // la neige du matin, elle, est tombée plus bas (signalé par Raph le 16/12)
+    if (isFinite(ln) && !mix) mot += `, neige dès ${NBm(ln)}${NB}m`;
     // le ciel des moments secs de la journée, quand la pluie ne prend pas toute la journée
     const jM = P.includes('m'), jA = P.includes('a');
     const cj = ciel.replace(' toute la journée', ' en journée');
