@@ -1,0 +1,257 @@
+===== journal_prep.txt
+observations : 165376 mesures, 1537 stations, API {'v2'} en 118 s ; 11 départements en erreur
+stations retenues : 300 sur 1518
+cache : 18300 jours de prévisions et 18282 jours de mesures déjà là (sur 18300 visés)
+mesures : rien à télécharger
+prévisions : 0 requêtes à faire (5 stations × 7 jours au plus chacune)
+prévisions : 0 requêtes réussies, 0 échouées, 0 remises au prochain passage
+cache après ce passage : 18300 jours de prévisions, 18282 jours de mesures (sur 18300 visés)
+biais appris pour 300 stations sur 300 ; erreur moyenne (seconde moitié de la période) 1.40 °C -> 1.37 °C après correction
+durée : 0.0 min
+poids : 52 prévisions archivées, 7 fichiers de mesures lus
+poids des modèles : erreur, poids fixes gardés KeyError('run is not a file in the archive')
+relevés exportés : 1478 stations, 1478 avec altitude, dernier 2026-12-16 12:00:00+00:00
+===== parties/arome/journal.txt
+    arome__0025__SP2_ 2d 0 6 heightAboveGround 2 0
+    arome__0025__SP2_ 2sh 1 0 heightAboveGround 2 0
+    arome__0025__SP2_ sp 3 0 surface 0 0
+    arome__0025__SP2_ t 0 0 surface 0 0
+    arome__0025__SP2_ lcc 6 3 surface 0 1
+    arome__0025__SP2_ hcc 6 5 surface 0 1
+    arome__0025__SP2_ mcc 6 4 surface 0 1
+    arome__0025__SP2_ h 3 6 surface 0 0
+    arome__0025__SP2_ CAPE_INS 7 6 unknown 0 0
+    arome__0025__SP2_ blh 3 18 surface 0 0
+    arome__0025__SP2_ tirf 1 65 surface 0 0-1
+    arome__0025__SP2_ min_2t 0 0 heightAboveGround 2 0-1
+    arome__0025__SP2_ max_2t 0 0 heightAboveGround 2 0-1
+limite pluie-neige : relief (717, 1121)
+    arome__001__SP1__ 2t 0 0 heightAboveGround 2 1
+    arome__001__SP1__ 2r 1 1 heightAboveGround 2 1
+    arome__001__SP1__ 10u 2 2 heightAboveGround 10 1
+    arome__001__SP1__ 10v 2 3 heightAboveGround 10 1
+    arome__001__SP1__ max_10efg 2 23 heightAboveGround 10 0-1
+    arome__001__SP1__ max_10nfg 2 24 heightAboveGround 10 0-1
+    arome__001__SP2__ CAPE_INS 7 6 unknown 0 1
+    arome__001__SP2__ unknown 16 193 surface 0 1
+    arome__001__SP2__ tgrp 1 75 surface 0 0-1
+    arome__001__SP2__ sp 3 0 surface 0 1
+    arome__001__SP2__ lcc 6 3 surface 0 1
+    arome__001__SP2__ hcc 6 5 surface 0 1
+    arome__001__SP2__ mcc 6 4 surface 0 1
+    arome__001__SP2__ tirf 1 65 surface 0 0-1
+    arome__001__SP2__ tsnowp 1 66 surface 0 0-1
+    arome__001__SP3__ unknown 5 7 satellite 0 1
+champs 1 ['bt', 'cape', 'grau', 'gu', 'gv', 'h', 'l', 'm', 'rain', 'rh', 'snow', 't', 'u', 'v', 'z']
+  orage 1 grésil max 0.14 cape max 366 risque max 0.01 points >.2 0
+limite pluie-neige : heure 1 cases valides 0 médianes z30 - z80 - en 0.67 s/heure
+gradient local : voisins (49346, 212)
+  gradient 1 (°C/100 m) quantiles 5/50/95 % [-1.42 -0.57  0.75] part en inversion 0.159
+  orage 7 grésil max 0.47 cape max 299 risque max 0.0 points >.2 0
+limite pluie-neige : heure 7 cases valides 25 médianes z30 1600 z80 1930 en 0.82 s/heure
+  gradient 7 (°C/100 m) quantiles 5/50/95 % [-1.11 -0.59  0.29] part en inversion 0.094
+    cumul sur 0-10
+  orage 13 grésil max 2.13 cape max 375 risque max 0.0 points >.2 0
+limite pluie-neige : heure 13 cases valides 39 médianes z30 1600 z80 1860 en 0.9 s/heure
+  gradient 13 (°C/100 m) quantiles 5/50/95 % [-1.47 -0.59  0.5 ] part en inversion 0.134
+  orage 19 grésil max 2.16 cape max 450 risque max 0.0 points >.2 0
+limite pluie-neige : heure 19 cases valides 58 médianes z30 1660 z80 1880 en 0.93 s/heure
+  gradient 19 (°C/100 m) quantiles 5/50/95 % [-1.57 -0.58  0.64] part en inversion 0.15
+  orage 25 grésil max 2.55 cape max 378 risque max 0.01 points >.2 0
+limite pluie-neige : heure 25 cases valides 158 médianes z30 1400 z80 1600 en 0.96 s/heure
+  gradient 25 (°C/100 m) quantiles 5/50/95 % [-1.46 -0.57  0.55] part en inversion 0.139
+  orage 31 grésil max 2.36 cape max 1132 risque max 0.02 points >.2 0
+limite pluie-neige : heure 31 cases valides 313 médianes z30 1500 z80 1780 en 1.04 s/heure
+  gradient 31 (°C/100 m) quantiles 5/50/95 % [-1.05 -0.6   0.05] part en inversion 0.058
+  orage 37 grésil max 4.74 cape max 1051 risque max 0.0 points >.2 0
+limite pluie-neige : heure 37 cases valides 682 médianes z30 1500 z80 1760 en 1.19 s/heure
+  gradient 37 (°C/100 m) quantiles 5/50/95 % [-1.14 -0.59  0.1 ] part en inversion 0.067
+  orage 41 grésil max 2.56 cape max 1452 risque max 0.21 points >.2 1
+  orage 42 grésil max 3.75 cape max 1356 risque max 0.26 points >.2 19
+  orage 43 grésil max 10.31 cape max 1119 risque max 0.31 points >.2 38
+limite pluie-neige : heure 43 cases valides 680 médianes z30 1360 z80 1640 en 1.31 s/heure
+  gradient 43 (°C/100 m) quantiles 5/50/95 % [-1.25 -0.59  0.24] part en inversion 0.086
+  orage 45 grésil max 19.34 cape max 972 risque max 0.27 points >.2 5
+  orage 47 grésil max 8.28 cape max 912 risque max 0.32 points >.2 67
+  orage 49 grésil max 9.11 cape max 752 risque max 0.16 points >.2 0
+limite pluie-neige : heure 49 cases valides 945 médianes z30 1200 z80 1460 en 1.44 s/heure
+  gradient 49 (°C/100 m) quantiles 5/50/95 % [-1.25 -0.58  0.29] part en inversion 0.094
+  orage 50 grésil max 7.09 cape max 627 risque max 0.32 points >.2 6
+champs 51 ['bt', 'cape', 'grau', 'gu', 'gv', 'h', 'l', 'm', 'rain', 'rh', 'snow', 't', 'u', 'v', 'z']
+cartes en 550 s
+    arome__0025__SP3_ unknown 1 64 surface 0 7
+    arome__0025__SP3_ unknown 1 6 surface 0 0-7
+    arome__0025__SP3_ slhf 0 10 surface 0 0-7
+    arome__0025__SP3_ sshf 0 11 surface 0 0-7
+    arome__0025__SP3_ strd 5 3 surface 0 0-7
+    arome__0025__SP3_ ssr 4 9 surface 0 0-7
+    arome__0025__SP3_ str 5 5 surface 0 0-7
+    arome__0025__SP3_ ssrc 4 11 surface 0 0-7
+    arome__0025__SP3_ strc 5 6 surface 0 0-7
+    arome__0025__SP3_ iews 2 38 surface 0 0-7
+    arome__0025__SP3_ inss 2 37 surface 0 0-7
+ensoleillement : 51 / 51 heures en 14 s
+iso 0 °C et pression : 51 heures sur 51 en 67 s
+  Grenoble toutes les 6 h : iso 0 [3197, 3294, 3212, 2982, 2613, 2592, 2195, 2149, 1965] m ; pression [1030.5, 1026.3, 1024.1, 1021.2, 1019.0, 1013.3, 1011.6, 1008.0, 1005.8] hPa
+limite pluie-neige : 51 heures, 75 s au total
+partie arome : run 2026-12-16T06:00:00Z-51h, complète, 630 s, 242.2 Mo
+complet=true
+cle=p-arome-F1-f4f12fd5a7-2026-12-16T060000Z-51h-c21ddd7819
+partie arome : calculée, run 2026-12-16T06:00:00Z-51h, âge 6.6 h, calcul 630 s
+===== parties/ifs/journal.txt
+IFS : jusqu'à 288 h ( 72 échéances )
+IFS : 1016 requêtes pour 1692 champs
+IFS 2026-12-16 0 h ['10fg', '10u', '10v', '2d', '2t', 'hcc', 'lcc', 'mcc', 'msl', 'sf', 'ssrd', 'tcc', 'tp'] en 223 s
+IFS : nébulosité par étage (unités tcc (0 - 1), lcc (0 - 1), mcc (0 - 1), hcc (0 - 1) ) : moyenne 74 % ; couverture totale 79 %
+IFS : ensoleillement
+IFS : isotherme 0 °C sur 56 échéances sur 72 (niveaux (1000, 925, 850, 700, 600, 500) )
+IFS : air libre à l'altitude des lieux pour 48524 points
+IFS : humidité pour la limite pluie-neige : 28 échéances, 0 échecs
+IFS : limite pluie-neige (neige à 70 %) sur 28 échéances en 5.6 s
+IFS : humidité
+partie ifs : run 2026-12-16T00:00:00Z, complète, 271 s, 285.1 Mo
+complet=true
+cle=p-ifs-F1-f4f12fd5a7-2026-12-16T000000Z-c21ddd7819
+partie ifs : calculée, run 2026-12-16T00:00:00Z, âge 12.5 h, calcul 271 s
+===== parties/montagne/journal.txt
+partie montagne : run 2026121600+20261216, complète, 142 s, 0.3 Mo
+complet=true
+cle=p-montagne-F1-f4f12fd5a7-2026121600+20261216-c21ddd7819
+partie montagne : calculée, run 2026121600+20261216, âge 12.4 h, calcul 142 s
+===== parties/arpege/journal.txt
+    arpege__01__SP1__ 10wdir 2 0 heightAboveGround 10 0
+    arpege__01__SP1__ 10si 2 1 heightAboveGround 10 0
+    arpege__01__SP1__ tsnowp 1 66 surface 0 0-1
+    arpege__01__SP1__ tp 1 52 surface 0 0-1
+    arpege__01__SP1__ prmsl 3 1 meanSea 0 0
+    arpege__01__SP1__ 10u 2 2 heightAboveGround 10 0
+    arpege__01__SP1__ 10v 2 3 heightAboveGround 10 0
+    arpege__01__SP1__ 2t 0 0 heightAboveGround 2 0
+    arpege__01__SP1__ 2r 1 1 heightAboveGround 2 0
+    arpege__01__SP1__ unknown 6 1 surface 0 0
+    arpege__01__SP1__ max_i10fg 2 22 heightAboveGround 10 0-1
+    arpege__01__SP1__ tirf 1 65 surface 0 0-1
+    arpege__01__SP1__ cp 1 37 surface 0 0-1
+    arpege__01__SP1__ lsp 1 54 surface 0 0-1
+    arpege__01__SP1__ crr 1 76 surface 0 0-1
+    arpege__01__SP1__ lsrr 1 77 surface 0 0-1
+    arpege__01__SP1__ csfwe 1 55 surface 0 0-1
+    arpege__01__SP1__ lsfwe 1 56 surface 0 0-1
+    arpege__01__SP1__ max_10efg 2 23 heightAboveGround 10 0-1
+    arpege__01__SP1__ max_10nfg 2 24 heightAboveGround 10 0-1
+    arpege__01__SP1__ ssrd 4 7 surface 0 0-1
+    arpege__01__SP1__ unknown 3 254 surface 0 0
+    arpege__01__SP1__ sd 1 60 surface 0 0
+    arpege__01__SP1__ unknown 7 199 atmosphere 0 0
+    arpege__01__SP1__ unknown 3 192 surface 0 0
+    arpege__01__SP1__ unknown 3 193 surface 0 0
+    arpege__01__SP2__ h 3 6 surface 0 0
+    arpege__01__SP2__ 2d 0 6 heightAboveGround 2 0
+    arpege__01__SP2__ lcc 6 3 surface 0 0
+    arpege__01__SP2__ hcc 6 5 surface 0 0
+    arpege__01__SP2__ mcc 6 4 surface 0 0
+    arpege__01__SP2__ strd 5 3 surface 0 0-1
+    arpege__01__SP2__ ssr 4 9 surface 0 0-1
+    arpege__01__SP2__ 2sh 1 0 heightAboveGround 2 0
+    arpege__01__SP2__ t 0 0 surface 0 0
+    arpege__01__SP2__ sp 3 0 surface 0 0
+    arpege__01__SP2__ unknown 1 64 surface 0 0
+    arpege__01__SP2__ CAPE_INS 7 6 unknown 0 0
+    arpege__01__SP2__ blh 3 18 surface 0 0
+    arpege__01__SP2__ unknown 1 6 surface 0 0-1
+    arpege__01__SP2__ slhf 0 10 surface 0 0-1
+    arpege__01__SP2__ sshf 0 11 surface 0 0-1
+    arpege__01__SP2__ str 5 5 surface 0 0-1
+    arpege__01__SP2__ ssrc 4 11 surface 0 0-1
+    arpege__01__SP2__ strc 5 6 surface 0 0-1
+    arpege__01__SP2__ iews 2 38 surface 0 0-1
+    arpege__01__SP2__ inss 2 37 surface 0 0-1
+    arpege__01__SP2__ min_2t 0 0 heightAboveGround 2 0-3
+    arpege__01__SP2__ max_2t 0 0 heightAboveGround 2 0-3
+    arpege__01__SP2__ ptype 1 19 surface 0 0-1
+    arpege__01__SP2__ max_clwc 1 83 surface 0 0-1
+    arpege__01__SP2__ min_vis 19 0 surface 0 0-1
+    arpege__01__SP2__ unknown 19 201 surface 0 0-1
+ARPEGE 2026-12-16T06:00:00Z jusqu’à 96 h en 80 s
+ARPEGE nuages : 97 heures (SP2)
+partie arpege : run 2026-12-16T06:00:00Z, complète, 81 s, 196.5 Mo
+complet=true
+cle=p-arpege-F1-f4f12fd5a7-2026-12-16T060000Z-c21ddd7819
+partie arpege : calculée, run 2026-12-16T06:00:00Z, âge 6.4 h, calcul 81 s
+===== parties/icon/journal.txt
+ICON-EU nuages : 72 heures
+ICON-EU iso 0 : 69 échéances
+ICON-EU 2026-12-16T06:00 jusqu’à 120 h en 131 s
+partie icon : run 2026-12-16T06:00:00Z, complète, 131 s, 166.0 Mo
+complet=true
+cle=p-icon-F1-f4f12fd5a7-2026-12-16T060000Z-c21ddd7819
+partie icon : calculée, run 2026-12-16T06:00:00Z, âge 6.4 h, calcul 131 s
+===== parties/noaa/journal.txt
+GFS : pas de 3 h après 10 jours
+GFS 2026-12-16T06:00:00Z jusqu’à 384 h en 50 s
+gefs indisponible : RuntimeError("https://noaa-gefs-pds.s3.amazonaws.com/gefs.20261216/06/atmos/pgrb2ap5/gespr.t06z.pgrb2a.0p50.f366 IndexError('list index out of range')")
+GEFS dispersion 2026-12-16T06:00:00Z 6 -> 204 h : 34 pas en 2 s
+partie noaa : run 2026121606+-+2026121606, incomplète (pas gardée en cache), 97 s, 619.8 Mo
+complet=false
+cle=p-noaa-F1-f4f12fd5a7-2026121606+-+2026121606-c21ddd7819
+partie noaa : calculée, run 2026121606+-+2026121606, âge 6.4 h, calcul 97 s
+===== parties/ens/journal.txt
+fiabilité : ensemble européen 16/12 00h 10 jours en 8 s
+fiabilité : ensemble américain 16/12 06h 14 jours en 15 s
+fiabilité : 14 jours, du 2026-12-17 au 2026-12-30 en 23 s
+partie ens : run 2026121600+2026121606, complète, 23 s, 14.2 Mo
+complet=true
+cle=p-ens-F1-f4f12fd5a7-2026121600+2026121606-c21ddd7819
+partie ens : calculée, run 2026121600+2026121606, âge 6.4 h, calcul 23 s
+===== journal_annexes.txt
+détail de l’air : 310 points, 76 Ko
+UV et air : 310 points ; 310 avec UV, 310 avec qualité de l’air
+skiradar : 315 stations, 122 avec hauteur de neige ; flux du 2026-12-16T12:22:59.717Z
+===== journal_melange.txt
+parties : arome 630 s (calcul, run 2026-12-16T06:00:00Z-51h) | ifs 271 s (calcul, run 2026-12-16T00:00:00Z) | arpege 81 s (calcul, run 2026-12-16T06:00:00Z) | icon 131 s (calcul, run 2026-12-16T06:00:00Z) | noaa 97 s (calcul, run 2026121606+-+2026121606) | montagne 142 s (calcul, run 2026121600+20261216) | ens 23 s (calcul, run 2026121600+2026121606)
+stations mesurées : 1518
+  nuages bas 2026-12-16T07:00:00Z AROME 95 ARPEGE 0 ICON 0 GFS 0 -> retenu 48
+  nuages bas 2026-12-16T09:00:00Z AROME 100 ARPEGE 0 ICON 0 GFS 0 -> retenu 50
+  nuages bas 2026-12-16T11:00:00Z AROME 70 ARPEGE 0 ICON 0 GFS 0 -> retenu 35
+  nuages bas 2026-12-16T13:00:00Z AROME 45 ARPEGE 0 ICON 0 GFS 0 -> retenu 0
+  nuages bas 2026-12-16T15:00:00Z AROME 1 ARPEGE 0 ICON 0 GFS 1 -> retenu 0
+  nuages bas 2026-12-16T17:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 10 -> retenu 0
+  nuages bas 2026-12-16T19:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 10 -> retenu 0
+  nuages bas 2026-12-16T21:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 17 -> retenu 0
+  nuages bas 2026-12-16T23:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 0 -> retenu 0
+  nuages bas 2026-12-17T01:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 0 -> retenu 0
+  nuages bas 2026-12-17T03:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 0 -> retenu 0
+  nuages bas 2026-12-17T05:00:00Z AROME 0 ARPEGE 0 ICON 0 GFS 0 -> retenu 0
+nuages : avis de la majorité des modèles sur 51 heures sur 51
+biais corrigés heures : 300 stations apprises le 2026-12-16T12:24Z ; correction moyenne 0.04 °C
+recalage : 1465 stations, écart moyen mesure-prévision 1.57 °C -> 0.94 °C après recalage (stations voisines seules)
+prévision aux stations : 1518 stations, 13 heures
+mélange horaire AROME + ARPEGE + ICON-EU : 1518 heures
+/home/runner/work/meteo/meteo/modeles.py:620: RuntimeWarning: All-NaN slice encountered
+  with np.errstate(all='ignore'): med = np.nan_to_num(np.nanmedian(Xv, axis=0)); med_tous = np.nan_to_num(np.nanmedian(X, axis=0))
+iso 0 des jours mélangé (IFS + ICON-EU + GFS ) : modèles par échéance [1, 1, 2, 2] … [2, 2, 2, 2] ; écart moyen au seul IFS 142.0 m
+jours au pas de 3 h : 12 échéances ajoutées (forme GFS) [147] … [213] ; fin visée 216 h
+biais corrigés jours : 300 stations apprises le 2026-12-16T12:24Z ; correction moyenne 0.0 °C
+mélange des jours : IFS + ARPEGE + ICON-EU + GFS
+fourchettes : 13 jours
+historique : archive/2026121606.npz 505 ko
+mélange en 53 s
+cartes mélangées : 51 heures en 25 s
+montagne faite
+fiabilité : pourcentages ajoutés pour 14 jours
+stabilité : comparé au run 2026-12-16T00:00:00Z sur 69 échéances
+villes ramenées à l'altitude de la commune (relief AROME, commune, correction à la 1re heure) : {'paris': (47, 44, 0.0), 'lyon': (194, 186, -0.0), 'nice': (36, 14, 0.2), 'clermont-ferrand': (406, 411, -0.1), 'grenoble': (247, 217, -0.2)}
+communes ramenées à l'altitude du village : écart moyen 27.0 m, max 593.0 m ; correction moyenne 0.15 °C (gradient fixe : 0.17 °C)
+cohérence iso 0 / température (c, jours après AROME, IFS seul) : 44 cas « >= 1 °C, iso 0 au sol ou sous le lieu », 8856 cas « <= -1 °C, iso 0 > lieu + 500 m »
+cohérence iso 0 / température (c, jours après AROME, mélange) : 74 cas « >= 1 °C, iso 0 au sol ou sous le lieu », 7378 cas « <= -1 °C, iso 0 > lieu + 500 m »
+  écart moyen iso 0 mélangé - IFS seul (c) : 170.0 m
+c : 34746 points en 96 départements, 27.9 Mo
+relief AROME : max 4032 m ; Croix de Chamrousse [1974] contre [2029]
+sommets, jours : air libre d'IFS pour 10766 lieux sur 12732 ; écart moyen 2.31 °C ; La Scia [12.6, 7.0, 2.0, 0.1, 1.7, 0.4, 0.2, 0.5, 3.1, 1.1, 0.4, 1.4, 7.0, 2.1]
+cohérence iso 0 / température (s, jours après AROME, IFS seul) : 64 cas « >= 1 °C, iso 0 au sol ou sous le lieu », 13930 cas « <= -1 °C, iso 0 > lieu + 500 m »
+cohérence iso 0 / température (s, jours après AROME, mélange) : 2990 cas « >= 1 °C, iso 0 au sol ou sous le lieu », 6594 cas « <= -1 °C, iso 0 > lieu + 500 m »
+  écart moyen iso 0 mélangé - IFS seul (s) : 166.0 m
+s : 12732 points en 52 départements, 10.4 Mo
+communes et sommets en 50 s
+fini en 144 s
+résumé des durées : arome 630 s (calcul) | ifs 271 s (calcul) | arpege 81 s (calcul) | icon 131 s (calcul) | noaa 97 s (calcul) | montagne 142 s (calcul) | ens 23 s (calcul) | mélange 144 s
