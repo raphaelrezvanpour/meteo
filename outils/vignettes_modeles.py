@@ -195,4 +195,11 @@ OR = [[50, '#2D5A8C'], [200, '#3FC0A0'], [500, '#E2D15C'], [1000, '#F29A43'], [2
 Ca = 3400 * np.exp(-((xx - .72) ** 2 / .035 + (yy - .95) ** 2 / .025)) + 1100 * np.exp(-((xx - .42) ** 2 / .03 + (yy - .85) ** 2 / .02)) + 30 * bruit(.05, 1, 111)
 col, ok = bins_pal(Ca, OR); rgb = np.where(ok[..., None], col, np.where(TERRE[..., None] > 0, np.array([34, 46, 60], np.float32), np.array([16, 26, 38], np.float32)))
 s, c = ctx_from(rgb); fond(c, (.75, .82, .9, .45), .9); sortie(s, 'orages')
+# ---------- 12. Cumul de neige : de la neige sur les massifs (Alpes, Pyrénées, Massif central, Vosges, Jura, Corse), un peu en plaine au nord-est ; fond sombre uni.
+# Paliers et couleurs : ceux de la page (CNB, CNC de site/pages/modeles.js)
+_mj = open('site/pages/modeles.js', encoding='utf8').read()
+CNB = [float(x) for x in re.search(r"CNB = \[([^\]]+)\]", _mj).group(1).split(',')]; CNC = re.findall(r"'(#[0-9A-Fa-f]{6})'", re.search(r"CNC = \[([^\]]+)\]", _mj).group(1))
+Ne = RELIEF / 2600 * 85 * (1 + bruit(.03, .25, 121)) + 4 * np.exp(-((xx - .85) ** 2 / .05 + (yy - .12) ** 2 / .04)) * (1 + bruit(.05, .4, 122))
+col, ok = bins_pal(Ne, list(zip(CNB, CNC))); rgb = np.where(ok[..., None], col, np.where(TERRE[..., None] > 0, np.array([34, 46, 60], np.float32), np.array([16, 26, 38], np.float32)))
+s, c = ctx_from(rgb); fond(c, (.75, .82, .9, .45), .9); sortie(s, 'cumneige')
 print('ok')

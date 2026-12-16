@@ -23,6 +23,7 @@
   const coulPct = p => !ok(p) ? '#9AA3B5' : p <= -50 ? '#8E1B2E' : p <= -25 ? '#C4322B' : p <= -10 ? '#EE8A5B' : p < 10 ? '#D5DAE3' : p < 25 ? '#86B6EA' : '#2E6FD0';
   const POLE = { N: { nom: 'Arctique', le: 'l’Arctique', Le: 'L’Arctique', autour: 'autour du pôle Nord' }, S: { nom: 'Antarctique', le: 'l’Antarctique', Le: 'L’Antarctique', autour: 'autour de l’Antarctique' } };
 
+  const WBB_D = 135, WBB_M = 134;   // largeur du bouton « Bord habituel » des outils (ordinateur, téléphone), mesurée : réservée aux étiquettes
   const CSS = `.bq3{position:relative;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#091730;color:#fff}
 .bq3-map{position:relative;overflow:hidden;background:radial-gradient(ellipse at 45% 55%,#10264A 0%,#0A1A35 55%,#081328 100%)}
 .bq3-img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 58%,transparent 71%);mask-image:radial-gradient(circle at 50% 50%,#000 58%,transparent 71%)}
@@ -392,10 +393,13 @@ void main(){
       const pn = e.parentElement.querySelector('.bq3-pn'), sb = e.parentElement.querySelector('.bq3-sb'), xp = pn ? Math.round(pn.getBoundingClientRect().left - mp.left) : null, ys = sb ? Math.round(sb.getBoundingClientRect().top - mp.top) : null;
       const cle = JSON.stringify([R, xp, ys]); if (cle !== JSON.stringify(boite && [boite.R, boite.xp, boite.ys])) setBoite({ R, b: Math.max(0, ...R.map(q => q[3])), xp, ys }); });
     // repères posés sur la carte (points et noms des mers, noms des régions, parallèles) : MASQUÉS par défaut (nouvelle clé : l'ancien choix « affichés » ne compte plus),
-    // activables par le bouton « calques » ; le trait du bord habituel (la comparaison à d'habitude, sujet de la carte) est affiché par défaut, masquable depuis la légende
+    // activables par le bouton « calques » ; le trait du bord habituel (la comparaison à d'habitude, sujet de la carte) est affiché à chaque arrivée, masquable par le bouton « Bord habituel » (outils de la carte) et depuis la légende
     const lit = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch (e) { return d; } }, ecrit = (k, x) => { try { localStorage.setItem(k, x ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     const [rep, setRepE] = useState(() => lit('embellie-banquise-reperes2', false)), setRep = x => { setRepE(x); ecrit('embellie-banquise-reperes2', x); };
-    const [bord, setBordE] = useState(() => lit('embellie-banquise-bord', true)), setBord = x => { setBordE(x); ecrit('embellie-banquise-bord', x); };
+    // bord habituel : TOUJOURS affiché en arrivant (demande du propriétaire) ; le masquer ne vaut que pour la visite de la page, rien n'est retenu.
+    // L'ancienne clé (choix « masqué » retenu d'une visite à l'autre) est effacée.
+    const [bord, setBord] = useState(true);
+    useEffect(() => { try { localStorage.removeItem('embellie-banquise-bord'); } catch (e) { /* navigation privée */ } }, []);
     // carte WebGL prête (true), impossible (false) ou en chargement, pour chaque pôle ; horloge de l'animation (EMB_FLUIDE)
     const [glP, setGlP] = useState({});
     const [, setPolice] = useState(0);
@@ -428,7 +432,10 @@ void main(){
     // zones occupées par ce qui est posé sur la carte : texte du titre et boutons (mesurés), ruban (mobile), outils de zoom ; bas : limite des étiquettes
     const bas = mob ? Hm - TIROIR - 10 - RUB - 8 : (boite && boite.ys ? boite.ys : Hm - 44) - 4;
     const outils = mob ? `right:12px;bottom:${TIROIR + RUB + 22}px` : `left:${Lo}px;bottom:58px`;
-    const rOut = mob ? [Wv - 12 - 192, Hm - TIROIR - RUB - 22 - 36, Wv - 12, Hm - TIROIR - RUB - 22] : [Lo, Hm - 58 - 36, Lo + 292, Hm - 58];
+    // bouton « Bord habituel » des outils (Étendue seulement, quand le trait existe) : sa place s'ajoute à la zone des outils ;
+    // sur téléphone, « Pincez pour zoomer » ou « Vue d'ensemble » passe alors sur une ligne au-dessus (site.css) : on réserve aussi cette ligne
+    const avecBB = !!(P && P.bord && !(cou === 'ep' && P.ep && P.ep.carte)), lBB = avecBB ? (mob ? WBB_M : WBB_D) + 6 : 0;
+    const rOut = mob ? [Wv - 12 - 192 - lBB, Hm - TIROIR - RUB - 22 - 36 - (avecBB ? 40 : 0), Wv - 12, Hm - TIROIR - RUB - 22] : [Lo, Hm - 58 - 36, Lo + 292 + lBB, Hm - 58];
     // le bloc du titre compte d'un seul tenant (rectangle qui englobe le titre, la réponse et les boutons) : pas de mer glissée entre deux lignes
     const R0 = boite && boite.R.length ? [[Math.min(...boite.R.map(q => q[0])), Math.min(...boite.R.map(q => q[1])), Math.max(...boite.R.map(q => q[2])), boite.b]] : [[0, 0, mob ? Wv : 520, mob ? 64 : 320]], hautL = 4;
     const occ = [...R0, rOut, ...(mob ? [[0, Hm - TIROIR - 10 - RUB, Wv, Hm]] : [])];
@@ -466,9 +473,11 @@ void main(){
       : mSel ? html`<${FicheMer} m=${mSel} P=${P} an=${an} retour=${() => setSel(null)}/>` : html`<${FichePole} id=${id} P=${P} J=${J} an=${an} etat=${etat}/>`;
     // bouton « calques » rangé avec les outils de zoom : masque ou affiche les repères (barré quand ils sont masqués)
     const btRep = E.BtNoms({ on: rep, tog: () => setRep(!rep), cls: 'bq3-ens', detail: 'les noms des mers et les repères' });
+    // bouton « Bord habituel » rangé à côté (Étendue seulement, quand le trait existe) : même état que l'interrupteur de la légende
+    const btBB = avecBB && html`<button type="button" class="bq3-ens emb-bd" aria-pressed=${bord} title=${`${bord ? 'Masquer' : 'Afficher'} le trait jaune du bord habituel en ${MB} (médiane 1981-2010)`} onClick=${() => setBord(!bord)}><i aria-hidden="true"></i><span>Bord habituel</span></button>`;
     const vide = msg => html`<div class="bq3-vide" style=${`padding-right:${droite + 30}px;padding-top:${boite ? boite.b : 64}px;padding-bottom:${Hm - bas}px`}>${msg}</div>`;
     const carte = !P ? vide('Carte indisponible : pas de données pour le moment.') : !P.carte && !P.gl ? vide('Carte du jour indisponible : l’image de la glace n’a pas pu être lue au dernier calcul.')
-      : html`<${Geste} key=${'g' + id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} extra=${btRep}
+      : html`<${Geste} key=${'g' + id + Hm + Wv} v0=${{ s: 1, x: 0, y: 0 }} borne=${borne} mob=${mob} outils=${outils} extra=${[btRep, btBB]}
           rendu=${V => html`<${CarteBq} P=${P} V=${V} url=${url} cad=${cad} W=${W} haut=${hautL} bas=${bas} occ=${occ} mob=${mob} sel=${sel} setSel=${setSel} Wc=${Wv} Hc=${Hm} enAnim=${enAnim} rep=${rep} bord=${bord && !epOn} H=${H} glOk=${glOk} setGlOk=${x => setGlP(o => ({ ...o, [id]: x }))} ep=${epOn}/>`}/>`;
     const haut = mob ? html`<section class="bq3 bq3-m" style="margin-top:-16px">
         <div class="bq3-map" style=${`height:${Hm}px`}>${carte}<div class="bq3-gr"></div><div class="bq3-top" ref=${topR}>${titre}${verdict}${swC}</div>

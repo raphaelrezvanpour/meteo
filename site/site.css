@@ -1303,6 +1303,7 @@ small.fq,.vm-jx small.fq{display:block;font-size:12px;margin-top:1px;color:var(-
 .mo-dp{display:block;font-size:13px;font-weight:600;color:#fff;margin-bottom:6px}
 .mo-ln b.fl{border:0;width:auto;height:auto;font-size:14px;color:#fff}.mo-ln b.bl{border-top:2px dashed #1F3F9E;box-shadow:0 0 0 1px rgba(255,255,255,.55)}.mo-ln b.ad{border:0;width:auto;height:auto;font-weight:700;font-size:15px}
 .mo-pt{padding:8px 11px;font-size:13px;min-width:176px;pointer-events:none;z-index:4!important}.mo-pt div{display:flex;justify-content:space-between;gap:14px;color:#C6D5DD}.mo-pt b{font-weight:600;color:#fff}.mo-pt .on span{color:#fff}.mo-pt .on b{color:#FFD66B}
+.mo-pt.mo-ptc span,.mo-pt.mo-ptc b{white-space:nowrap}.mo-pt .mo-ps{justify-content:flex-end;margin-top:-1px}.mo-pt .mo-ps b{font-weight:500;color:#C6D5DD}   /* cumuls : « Cumul depuis 15 h 30 » sur une ligne ; « (12 mm d’eau) » sous les cm */
 .mo-wait{position:absolute;inset:45% 10% auto;text-align:center;color:#C6D5DD;z-index:2}
 .mo-lec{z-index:4!important}
 /* légendes des cartes des modèles : barre et graduations de même largeur, unité au bout de la ligne des graduations ; aucun nombre coupé ; échantillon de trait sur la couleur de la carte */
@@ -2088,6 +2089,16 @@ body.cielm:has(.tp-bd) .top{top:56px}body.pn-on.cielm:has(.tp-bd) .top{top:calc(
 .emb-nm{width:auto!important;padding:0 12px 0 10px!important;gap:6px!important;font:600 13px Geist,system-ui,sans-serif!important;white-space:nowrap}.emb-nm svg{flex:none}
 .emb-nm[aria-checked=true]{background:#fff!important;color:#13224A!important;border-color:#fff!important}.emb-nm[aria-checked=true]:hover{background:#EEF2F8!important}
 .emb-nm-x{color:#FFD45A!important;border-color:rgba(255,212,90,.6)!important}
+/* Banquise : bouton « Bord habituel » des outils de la carte (même gabarit que « Afficher les noms ») ; petit trait jaune comme sur la carte.
+   Affiché (aria-pressed=true) : fond blanc, bord jaune, trait plein. Masqué : fond sombre, texte grisé, trait estompé. */
+.emb-bd{padding:0 13px 0 11px!important;gap:7px!important;font:600 13px Geist,system-ui,sans-serif!important;white-space:nowrap}
+.emb-bd i{display:block;flex:none;width:16px;height:3px;border-radius:2px;background:#F5B841;box-shadow:0 0 0 1.5px rgba(10,26,53,.55)}
+.emb-bd[aria-pressed=true]{background:#fff!important;color:#13224A!important;border:1.5px solid #F5B841!important}.emb-bd[aria-pressed=true]:hover{background:#FFF8E8!important}
+.emb-bd[aria-pressed=true] i{width:18px;height:4px;box-shadow:0 0 0 1px rgba(10,26,53,.3)}
+.emb-bd[aria-pressed=false]{color:#C8D2E2!important}.emb-bd[aria-pressed=false] i{opacity:.4;box-shadow:none}
+/* téléphone : « Afficher les noms » et « Bord habituel » restent sur la ligne du bas, à droite ; l'aide « Pincez pour zoomer » ou « Vue d'ensemble »,
+   qui n'y tient plus à 390 px, passe sur une ligne au-dessus (wrap-reverse) au lieu d'écraser les boutons. La rangée laisse passer les gestes sur la carte. */
+.bq3-m .bq3-ou{left:12px;flex-wrap:wrap-reverse;justify-content:flex-end;row-gap:6px;pointer-events:none}.bq3-m .bq3-ou>*{pointer-events:auto}.bq3-m .bq3-ou>.bq3-ai{pointer-events:none}
 /* Carte principale sur téléphone : aide « Pincez pour zoomer » (comme sur les pages de suivi), jusqu'au premier pincement */
 .zai{display:none}
 @media(max-width:900px){.full .zai{display:block;position:absolute;right:12px;top:52px;z-index:3;padding:5px 10px;border-radius:999px;background:rgba(10,20,40,.7);color:#DCE6F5;font-size:12px;pointer-events:none}}
