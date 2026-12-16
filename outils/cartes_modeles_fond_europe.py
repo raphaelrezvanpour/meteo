@@ -26,11 +26,14 @@ def anneau(A, ids):
         s = A[i] if i >= 0 else A[~i][::-1]
         p += s[1:] if p else s
     return p
+def suit(r):   # anneau qui passe l'antiméridien (Russie, Tchoukotka) : longitudes rendues continues (sinon une bande traverse toute la carte)
+    saut = any(abs(a[0] - b[0]) > 300 for a, b in zip(r, r[1:]))
+    return [(lo + 360 if lo < -150 else lo, la) for lo, la in r] if saut else r
 def polygones(T, obj):
     A = arcs(T); o = []
     for g in T['objects'][obj]['geometries']:
         ps = g['arcs'] if g['type'] == 'MultiPolygon' else [g['arcs']] if g['type'] == 'Polygon' else []
-        for poly in ps: o.append([anneau(A, r) for r in poly])
+        for poly in ps: o.append([suit(anneau(A, r)) for r in poly])
     return o, A
 def dans(p, m=4): return any(LO0 - m <= lo <= LO1 + m and LA0 - m <= la <= LA1 + m for lo, la in p)
 def plat(p, tol=1.2, m=40):
