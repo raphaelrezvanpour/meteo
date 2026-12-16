@@ -289,6 +289,7 @@ button.nv-lg.nv-bb{border:0;background:none;box-shadow:none;color:inherit;font:i
     J && J.sources && ['D’où viennent les données ?', J.sources]].filter(Boolean);
 
   return function Neige() {
+    const pnF = E.usePnx('neige', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), topR = useRef(null), [boite, setBoite] = useState(null);
     // repères posés sur la carte (noms des régions, stations mesurées) : masqués par défaut, activables, choix mémorisé ; ta ville reste toujours montrée ;
     // le trait jaune du bord habituel (comparaison à d'habitude, sujet de la carte) est affiché par défaut et masquable depuis la légende
@@ -455,7 +456,7 @@ button.nv-lg.nv-bb{border:0;background:none;box-shadow:none;color:inherit;font:i
       : html`<section class="nv nv-d" style="margin-top:-22px">
         <div class="nv-map" style=${`height:${Hm}px`}>${carte}<div class="nv-gr"></div>
           <div class="nv-top" ref=${topR}>${titre}${verdict}${sw}</div>
-          <aside class="nv-pn">${fiche}</aside>
+          <aside class=${'nv-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="neige"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="neige"/>`}
           <div class="nv-sb">${aCarte ? (enEp ? legendeEp : legende) : html`<span>Carte indisponible</span>`}<span class="nv-cr">${credit}</span></div></div></section>`;
     if (!J) return html`<main class="stp"><div class="st-in">${haut}<${StComp} q=${comprendre(J)}/></div></main>`;
 

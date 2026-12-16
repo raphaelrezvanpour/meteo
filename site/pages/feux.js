@@ -230,6 +230,7 @@
   let CACHE = null, DEPS = null;
 
   return function Feux() {
+    const pnF = E.usePnx('feux', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J0, setJ] = useState(null), [err, setErr] = useState(false), [Pm, setPm] = useState(null), [geo, setGeo] = useState(null), [fond, setFond] = useState(null), [ZD, setZD] = useState(null), [dep, setDep] = useState(DEPS);
     const [lieu, setLieu] = useState(() => (E.ville && E.ville()) || null), [jour, setJour] = useState(0), [selR, setSelR] = useState(null), [selF, setSelF] = useState(null), [cibleR, setCibleR] = useState(null), [cibleF, setCibleF] = useState(null);
     const [rep, setRep] = useState(true);   // noms affichés à chaque visite : masqués, le choix ne revient plus tout seul la fois suivante (audit du 16/12)
@@ -415,7 +416,7 @@
       ${carteH}<div class="fx4-gr" aria-hidden="true"></div>${texteH}
       <div class="fx4-ou">${E.BtNoms({ on: rep, tog: () => setRep(!rep), cls: 'fx1-tg', detail: 'les noms des villes, des départements et des feux', alerte: true })}</div>
       ${mob ? html`<div class="fx4-bas">${puces}</div>` : html`<div class="fx4-sb">${puces}${legH}</div>
-        <aside class=${'fx4-pn' + (lieu ? '' : ' fx4-pc')}>${lieu ? html`${carteDanger}${listeR}` : invite}</aside>`}</section>`;
+        <aside class=${'fx4-pn' + (lieu ? '' : ' fx4-pc') + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="feux"/>`}${lieu ? html`${carteDanger}${listeR}` : invite}</aside>${pnF && html`<${E.PnxO} id="feux"/>`}`}</section>`;
     const feuille = mob && html`<div class="fx4-sh">${legH}${lieu ? html`${carteDanger}${listeR}` : invite}</div>`;
     return html`<main class=${'fx1' + (mob ? ' fx1-m' : '')}>${hero}${feuille}<div class="fx1-in">
       ${france}${bas}${comp}</div></main>`;

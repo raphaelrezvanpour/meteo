@@ -456,6 +456,7 @@
     const [rep, setRep0] = useState(() => { try { return localStorage.getItem('emb-ci-reperes') === '1'; } catch (e) { return false; } }), setRep = v => { setRep0(v); try { localStorage.setItem('emb-ci-reperes', v ? '1' : '0'); } catch (e) { /* navigation privée */ } };
     const M = useRef({}).current; if (!M.redess) M.redess = () => { if (M.dessine) M.dessine(); };
     useEffect(() => { let mort = false; KN.fond().then(() => { if (!mort) M.redess(); }, e => console.warn('ciel : terres', e)); return () => { mort = true; }; }, []);
+    const pnF = E.usePnx('ciel', E.useMob());   // panneau d'infos fermé par la croix (ordinateur ; app.js usePnx)
     const mob = useMob(), [J, setJ] = useState(null), [err, setErr] = useState(false), [NJ, setNJ] = useState(undefined), [AJ, setAJ] = useState(null), [vue, setVue] = useState(null), lim = useRef(null), [, tic] = useState(0);
     useEffect(() => { css3(); const t0 = document.title; document.title = 'Ciel de nuit · Embellie'; document.body.classList.add('ocean');
       // jour.json, puis nuit.json (nuages heure par heure) et astres.json (Station spatiale, éclipses de Soleil, étoiles) : sans eux, repli sur les calculs pour Paris
@@ -502,7 +503,7 @@
     const nav = mob ? ((document.querySelector('.navm') || {}).offsetHeight || 0) : 0, TIROIR = 22, RUB = 36;
     const Hm = mob ? Math.round(Math.min(760, Math.max(420, innerHeight - hH - nav - 72 + TIROIR))) : Math.round(Math.min(860, Math.max(540, innerHeight - hH)));
     // ordinateur : la réponse peut prendre 2 lignes, la zone de la carte commence dessous
-    const lgD = Math.max(1, Math.ceil(quoi.length * 10.4 / Math.max(300, Wv - 470 - Math.max(24, (Wv - 1240) / 2)))), hautT = mob ? 66 : 176 + 26 * (Math.min(3, lgD) - 1), pnD = 380 + Math.max(16, (Wv - 1240) / 2) + 24, Lm = mob ? 8 : Math.max(24, (Wv - 1240) / 2);
+    const lgD = Math.max(1, Math.ceil(quoi.length * 10.4 / Math.max(300, Wv - 470 - Math.max(24, (Wv - 1240) / 2)))), hautT = mob ? 66 : 176 + 26 * (Math.min(3, lgD) - 1), pnD = pnF ? 24 : 380 + Math.max(16, (Wv - 1240) / 2) + 24, Lm = mob ? 8 : Math.max(24, (Wv - 1240) / 2);
     const mg = mob ? [hautT, 0, TIROIR + RUB + 18, 0] : [hautT, pnD, 54, 0];
     const CN = nuOk && J.carte_nuages && J.carte_nuages.fichier ? J.carte_nuages : null;
     // carte du ciel : dessinée dans la page pour le lieu (étoiles et lignes d'astres.json) à 21 h, ou à la nuit noire si elle est plus tardive ; sinon l'image de Paris
@@ -608,7 +609,7 @@
           <div class="ci3-bas" style=${`bottom:${TIROIR + 10}px`}>${sw}</div></div>
         <div class="ci3-ti2" style=${`margin-top:-${TIROIR}px`}>${fiche}<p class="ci3-lgm">${legM}</p></div></section>`
       : html`<section class="ci3 ci3-d" style="margin-top:-22px"><div class="ci3-map" style=${`height:${Hm}px`}>${carte}<div class="ci3-gr"></div>
-          <div class="ci3-top">${titre}${verdict}${sw}</div><aside class="ci3-pn">${fiche}</aside><div class="ci3-sb">${bandTxt}${legC}</div></div></section>`;
+          <div class="ci3-top">${titre}${verdict}${sw}</div><aside class=${'ci3-pn' + (pnF ? ' pnx-ferme' : '')} inert=${pnF}>${!mob && html`<${E.PnxX} id="ciel"/>`}${fiche}</aside>${pnF && html`<${E.PnxO} id="ciel"/>`}<div class="ci3-sb">${bandTxt}${legC}</div></div></section>`;
 
     // ---------- dessous : chiffres, la nuit heure par heure, planètes, Lune, étoiles filantes, Station spatiale, éclipses, villes ----------
     const chiffres = [illum && { l: 'Lune', v: illum, s: [L.phase && L.phase.toLowerCase(), luneTxt].filter(Boolean).join(' · ') },
