@@ -1,0 +1,5 @@
+index 15 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote 
+index 27 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote 
+index 69 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote 
+index 99 ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote 
+run 2026-12-16 00:00:00+00:00 : {'sfc': '438 requêtes, 497 Mo', 'pl': '324 requêtes, 254 Mo', 'pl+r': '490 requêtes, 359 Mo'}
