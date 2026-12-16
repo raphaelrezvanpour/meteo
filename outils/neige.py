@@ -626,15 +626,31 @@ def main():
             except Exception as e: log('carte France : échec', repr(e)[:200]); traceback.print_exc()
             # neige fraîche prévue, cumulée jusqu'à J+1 … J+7 (couche « Neige à venir » de la page Montagne et ski) : carte_fr.avenir ;
             # facultative : si elle échoue, la page garde l'ancienne couche (épaisseur au sol et chiffres des stations)
+            try: ST3 = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'stations3d.json')))   # stations suivies (id, la, lo, h haut, b bas)
+            except Exception: ST3 = None
             try:
                 NM._LIMITE[0] = time.time() + float(os.environ.get('NEIGE_FRAICHE_MAX_S', 300))   # au plus 5 min de téléchargements, puis on publie avec ce qu'on a
-                try: NF = NM.neige_fraiche(SORTIE, CACHE, log)
+                try: NF = NM.neige_fraiche(SORTIE, CACHE, log, [(s['la'], s['lo'], s['h']) for s in ST3] if ST3 else None)
                 finally: NM._LIMITE[0] = None
                 if NF:
+                    # cumul de la carte au point de chaque station suivie, en haut des pistes, jour par jour (la page en prend le relais quand les prévisions des stations s'arrêtent)
+                    P = NF.pop('_points', None)
+                    if P and ST3: NF['stations'] = {s['id']: [p[i] for p in P] for i, s in enumerate(ST3)}
                     FICH += NF.pop('fichiers')
                     if JOUR['carte_fr'] is None: JOUR['carte_fr'] = dict(src=[], box=NF['box'], taille_vue=NF['taille_vue'])
                     JOUR['carte_fr']['avenir'] = NF
             except Exception as e: log('neige fraîche : échec', repr(e)[:200]); traceback.print_exc()
+            # heures de soleil J+1 … J+7 sur le relief, mer de nuages par massif, heures en haut et en bas des stations suivies (couche « Soleil ») : carte_fr.soleil ;
+            # facultative : si elle échoue, la page garde l'ancienne couche (icônes du ciel de demain)
+            try:
+                NM._LIMITE[0] = time.time() + float(os.environ.get('NEIGE_SOLEIL_MAX_S', 180))   # au plus 3 min de téléchargements (d'habitude 15 à 40 s), puis les jours complets seulement
+                try: SO = NM.soleil_montagne(SORTIE, CACHE, log, ST3)
+                finally: NM._LIMITE[0] = None
+                if SO:
+                    FICH += SO.pop('fichiers')
+                    if JOUR['carte_fr'] is None: JOUR['carte_fr'] = dict(src=[], box=SO['box'], taille_vue=SO['taille_vue'])
+                    JOUR['carte_fr']['soleil'] = SO
+            except Exception as e: log('soleil : échec', repr(e)[:200]); traceback.print_exc()
     JOUR['sources'] = ('Neige : NOAA/NSIDC IMS (Interactive Multisensor Snow and Ice Mapping System, G02156), carte quotidienne de l’hémisphère Nord à 24 km, '
                        'établie par des analystes à partir de satellites et de stations. Courbes et « d’habitude » (moyenne 1991-2020) : Rutgers University Global Snow Lab, '
                        'surface enneigée hebdomadaire de l’hémisphère Nord depuis 1966 (Groenland compris). Régions et bord habituel de la carte : même jour des années 1998 à ' + str(an - 1) + ' (IMS). Terres : global-land-mask.'
@@ -643,7 +659,7 @@ def main():
                        + (' ; WSL Institut pour l’étude de la neige et des avalanches SLF (www.slf.ch, CC BY 4.0)' if JOUR.get('montagnes') and 'slf' in JOUR['montagnes']['sources'] else '')
                        + (' ; Environnement et Changement climatique Canada (contient des informations visées par la Licence du gouvernement ouvert – Canada)' if JOUR.get('montagnes') and 'eccc' in JOUR['montagnes']['sources'] else '')
                        + ('.' if JOUR.get('montagnes') and JOUR['montagnes']['sources'] else ''))
-    for f in glob.glob(os.path.join(SORTIE, '*.webp')):
+    for f in glob.glob(os.path.join(SORTIE, '*.webp')) + glob.glob(os.path.join(SORTIE, 'FR_*_v*.png')):   # images, et grilles de valeurs du survol
         if os.path.basename(f) not in FICH: os.remove(f)
     json.dump(JOUR, open(os.path.join(SORTIE, 'jour.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), default=lambda x: x.item() if hasattr(x, 'item') else str(x))
     log(f'jour.json écrit ({os.path.getsize(os.path.join(SORTIE, "jour.json")) / 1e3:.0f} Ko)')
