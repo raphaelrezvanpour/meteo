@@ -18,8 +18,9 @@ INFO = {'mod': 'ifs', 'nom': 'IFS 0,25°', 'res': 0.25, 'source': 'CEPMMT (ECMWF
 B = 'https://data.ecmwf.int/forecasts'
 LO0, LO1, LA0, LA1 = -16., 22., 34., 60.
 NIV = [1000, 925, 850, 700, 600, 500, 400]   # de bas en haut
-SFC = ('msl', '2t', '10u', '10v', '10fg', 'tp', 'sf', 'lcc', 'mcc', 'hcc', 'mucape')
-NOM = {'msl': 'pmer', '2t': 't2', '10u': 'u', '10v': 'v', '10fg': 'raf', 'lcc': 'cl', 'mcc': 'cm', 'hcc': 'ch', 'mucape': 'cape'}
+RAF = ('10fg', '10fg3', 'max_10fg3', '10fg6', 'max_10fg6', 'i10fg', 'max_i10fg')   # rafale : le nom change selon l'échéance (le premier trouvé est pris)
+SFC = ('msl', '2t', '10u', '10v', 'tp', 'sf', 'lcc', 'mcc', 'hcc', 'mucape') + RAF
+NOM = {'msl': 'pmer', '2t': 't2', '10u': 'u', '10v': 'v', 'lcc': 'cl', 'mcc': 'cm', 'hcc': 'ch', 'mucape': 'cape'}
 GRILLE = dict(la0=LA1, lo0=LO0, dla=.25, dlo=.25, nj=int(round((LA1 - LA0) / .25)) + 1, ni=int(round((LO1 - LO0) / .25)) + 1, jpos=0)
 def log(*a): print(*a, flush=True)
 
@@ -65,6 +66,7 @@ def _echeance(run, s):
             idx = [json.loads(l) for l in requests.get(_url(run, s, 'index'), timeout=60).text.splitlines() if l.strip()]
             voulus = [e for e in idx if (e.get('levtype') == 'sfc' and e['param'] in SFC) or (e.get('levtype') == 'pl' and e['param'] in ('t', 'gh', 'r') and int(e.get('levelist', 0)) in NIV)]
             o = {}
+            if s and not any(e['param'] in RAF for e in voulus): log('  IFS +', s, 'h : pas de rafale dans l\'index ; champs de surface :', sorted({e['param'] for e in idx if e.get('levtype') == 'sfc'}))
             for a, b, es in _plages(voulus):
                 q = requests.get(_url(run, s, 'grib2'), headers={'Range': f'bytes={a}-{b - 1}'}, timeout=120)
                 if q.status_code != 206: raise RuntimeError(f'HTTP {q.status_code}')
@@ -77,6 +79,8 @@ def _forme(o, h):
     F = {'_grille': dict(GRILLE)}
     for p, n in NOM.items():
         if (p, 0) in o: F[n] = o[p, 0].astype('f4')
+    r = next((p for p in RAF if (p, 0) in o), None)
+    if r: F['raf'] = o[r, 0].astype('f4')
     for n in ('cl', 'cm', 'ch'):
         if n in F and np.nanmax(F[n]) <= 1.5: F[n] = F[n] * 100
     if 'cape' in F: F['cape'] = np.clip(np.nan_to_num(F['cape']), 0, None)
