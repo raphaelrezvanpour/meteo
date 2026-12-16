@@ -633,7 +633,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 jours['z0'] = [[int(round(max(0., float(x)))) for x in r] for r in Zm.T]
                 # limite pluie-neige d'IFS (l7, collecte.limite_neige) : décalée comme l'iso 0 (mélangé moins IFS), pour rester sous l'iso 0 affiché
                 if jours.get('l7') and len(jours['l7']) == Zm.shape[1] and len(jours['l7'][0]) == Zm.shape[0]:
-                    jours['l7'] = [[int(round(max(0., float(x)))) for x in r] for r in (np.array(jours['l7'], 'f4').T + (Zm - ZvI)).T]
+                    jours['l7'] = [[None if not np.isfinite(x) else int(round(max(0., float(x)))) for x in r] for r in (np.array(jours['l7'], 'f4').T + (Zm - ZvI)).T]
                 nmod = NZ
                 print('iso 0 des jours mélangé (IFS', '+ ICON-EU' if I and I.get('z0') else '', '+ GFS' if G and G.get('z0') else '', ') : modèles par échéance', nmod[:4], '…', nmod[-4:],
                       '; écart moyen au seul IFS', round(float(np.nanmean(np.abs(Zm - ZvI))), 0), 'm', flush=True)

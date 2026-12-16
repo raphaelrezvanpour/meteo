@@ -208,8 +208,11 @@ def iso0_pression(run, NH, la, lo):
     print('iso 0 °C et pression :', nn, 'heures sur', NH, 'en', round(time.time() - t0), 's', flush=True)
     return Z0, PM
 ISO0_IFS = os.environ.get('ISO0_IFS', '1') != '0'; NIVI = (1000, 925, 850, 700, 600, 500)
-NIVR = (1000, 925, 850, 700, 600)   # humidité relative (r) : thermomètre mouillé du profil, pour la limite pluie-neige des jours (voir limite_neige) ;
-# à partir de 42 h seulement (avant : AROME donne la limite) : +~140 requêtes et +~90 Mo sur ~760 requêtes et ~750 Mo (mesuré sur les index du run du 16/12 0 h)
+# limite pluie-neige des jours (l7, voir limite_neige) : humidité relative (r) à 925, 850 et 700 hPa seulement (1000 hPa : humidité à 2 m, déjà lue ;
+# 600 hPa : celle de 700), aux échéances de 48 à 180 h seulement (avant : AROME donne la limite ; après 7 jours : estimation du site), en UNE requête
+# à part par échéance, après l'iso 0, sans nouvel essai : un échec ne touche ni l'iso 0 ni le reste ; après 3 échecs, ou passé L7_BUDGET secondes depuis
+# le début d'IFS, plus de requête d'humidité (le site retombe sur iso 0 − 175 / 275 m). L7_IFS=0 : désactivé.
+L7_IFS = os.environ.get('L7_IFS', '1') != '0'; NIVR = (925, 850, 700); L7_S = (48, 180); L7_BUDGET = int(os.environ.get('L7_BUDGET') or 330)
 SFCI = ('2t', 'tp', '10u', '10v', 'tcc', '10fg', '10fg3', 'max_10fg3', 'sf', 'lcc', 'mcc', 'hcc', 'ssrd', 'msl', '2d')
 MIROIRS_IFS = ['https://data.ecmwf.int/forecasts']   # le miroir AWS (ecmwf-forecasts.s3.eu-central-1.amazonaws.com) a les mêmes chemins mais retarde de plusieurs heures (essai du 13/12) : pas utilisé
 def plages(E, trou=1 << 20):
@@ -276,13 +279,13 @@ def t_libre(T, Z, zt):
 def semaine_run(la, lo, d, pas, zt=None):
     """Niveaux de pression (isotherme 0 °C) : aux échéances multiples de 6 h, et toutes les 3 h de 33 à 78 h (jours affichés toutes les 3 h) ; interpolés entre deux ailleurs ; jamais bloquants."""
     t0 = time.time(); z = d.hour; u = lambda s, e, b=MIROIRS_IFS[0]: f'{b}/{d:%Y%m%d}/{z:02d}z/ifs/0p25/oper/{d:%Y%m%d}{z:02d}0000-{s}h-oper-fc.{e}'
-    NR = [0, 0]; STOP = []   # requêtes faites, champs lus ; STOP : une échéance a échoué, les autres s'arrêtent vite
+    NR = [0, 0]; STOP = []; FR = [0, 0]   # requêtes faites, champs lus ; STOP : une échéance a échoué, les autres s'arrêtent vite ; FR : échecs et réussites de l'humidité (l7)
     UN = {}   # unité de chaque champ, lue dans le GRIB (nuages : « % » ou « (0 - 1) »)
-    def champs(s, E, b, o, suffixe):
+    def champs(s, E, b, o, suffixe, delai=90):
         for G in plages(E):
             if STOP: raise RuntimeError('arrêt')
             a0, a1 = G[0]['_offset'], G[-1]['_offset'] + G[-1]['_length'] - 1
-            q = requests.get(u(s, 'grib2', b), headers={'Range': f'bytes={a0}-{a1}'}, timeout=90); assert q.status_code == 206, q.status_code; NR[0] += 1
+            q = requests.get(u(s, 'grib2', b), headers={'Range': f'bytes={a0}-{a1}'}, timeout=delai); assert q.status_code == 206, q.status_code; NR[0] += 1
             for e in G:
                 g = ec.codes_new_from_message(q.content[e['_offset'] - a0: e['_offset'] - a0 + e['_length']]); v = ec.codes_get_values(g).reshape(721, 1440); NR[1] += 1
                 if e['param'] not in UN:
@@ -312,11 +315,17 @@ def semaine_run(la, lo, d, pas, zt=None):
             for essai in range(3):
                 try:
                     if essai: b = MIROIRS_IFS[(essai + 1) % len(MIROIRS_IFS)]; idx = [json.loads(l) for l in requests.get(u(s, 'index', b), timeout=60).text.splitlines()]
-                    champs(s, [e for e in idx if e['levtype'] == 'pl' and ((e['param'] in ('t', 'gh') and int(e.get('levelist') or 0) in NIVI) or (e['param'] == 'r' and s >= 42 and int(e.get('levelist') or 0) in NIVR)) and e['param'] + str(int(e['levelist'])) not in o], b, o, lambda e: str(int(e['levelist'])))
+                    champs(s, [e for e in idx if e['levtype'] == 'pl' and e['param'] in ('t', 'gh') and int(e.get('levelist') or 0) in NIVI and e['param'] + str(int(e['levelist'])) not in o], b, o, lambda e: str(int(e['levelist'])))
                     break
                 except Exception as x:
                     if STOP: raise
                     print('  IFS niveaux', s, repr(x)[:90], flush=True); time.sleep(3)
+            # humidité pour la limite pluie-neige (voir L7_IFS) : seulement si l'iso 0 de l'échéance est là ; une tentative, délai court, jamais bloquante
+            if L7_IFS and L7_S[0] <= s <= L7_S[1] and FR[0] < 3 and time.time() - t0 < L7_BUDGET and all(f'{c}{n}' in o for c in ('t', 'gh') for n in NIVI):
+                try: champs(s, [e for e in idx if e['levtype'] == 'pl' and e['param'] == 'r' and int(e.get('levelist') or 0) in NIVR], b, o, lambda e: str(int(e['levelist'])), 30); FR[1] += 1
+                except Exception as x:
+                    if STOP: raise
+                    FR[0] += 1; print('  IFS humidité', s, repr(x)[:90], '(limite pluie-neige : repli du site)' + (' ; plus d\'humidité demandée' if FR[0] >= 3 else ''), flush=True)
         return s, o
     with ThreadPoolExecutor(int(os.environ.get('IFS_FILS') or 6)) as ex: R = list(ex.map(un, pas))
     k = next((j for j, (_, o) in enumerate(R) if o is None), len(R))   # échéances en plus : la série s'arrête à la première qui manque
@@ -388,15 +397,19 @@ def semaine_run(la, lo, d, pas, zt=None):
     elif ISO0_IFS: print('IFS : niveaux de pression incomplets', len(ok6), 'échéances', flush=True)
     # altitude où il tombe surtout de la neige (70 %), au-delà d'AROME : voir limite_neige ; interpolée dans le temps comme l'iso 0
     l7 = None
-    okr = [j for j in ok6 if all(f'r{n}' in R[j][1] for n in NIVR)]
+    okr = [j for j in ok6 if all(f'r{n}' in R[j][1] for n in NIVR) and '2t' in R[j][1] and '2d' in R[j][1]]
+    es_ = lambda t: np.exp(17.625 * t / (243.04 + t)); N5 = (1000, 925, 850, 700, 600)
+    H5 = lambda o: np.stack([np.clip(100 * es_(o['2d'] - 273.15) / es_(o['2t'] - 273.15), 1, 100), o['r925'], o['r850'], o['r700'], o['r700']])   # 1000 hPa : humidité à 2 m ; 600 : celle de 700
+    print('IFS : humidité pour la limite pluie-neige :', FR[1], 'échéances,', FR[0], 'échecs', flush=True)
     if len(okr) >= 2 and all('tp' in o for _, o in R):
         try:
-            t_ = time.time(); Lk = np.array([limite_neige(np.stack([R[j][1][f't{n}'] - 273.15 for n in NIVR]), np.stack([R[j][1][f'r{n}'] for n in NIVR]), np.stack([R[j][1][f'gh{n}'] for n in NIVR]),
+            t_ = time.time(); Lk = np.array([limite_neige(np.stack([R[j][1][f't{n}'] - 273.15 for n in N5]), H5(R[j][1]), np.stack([R[j][1][f'gh{n}'] for n in N5]),
                                                       (R[j][1]['tp'] - (R[j - 1][1]['tp'] if j else 0)) * 1000 / (pas[j] - (pas[j - 1] if j else 0))) for j in okr], 'f4')
             P7 = np.array([pas[j] for j in okr], 'f4'); M7 = np.empty((len(pas), Lk.shape[1]), 'f4')
             for j, s in enumerate(pas):
+                if s < P7[0] or s > P7[-1]: M7[j] = np.nan; continue   # hors des échéances d'humidité : vide (le site garde son estimation)
                 k = int(np.clip(np.searchsorted(P7, s), 1, len(P7) - 1)); f = float(np.clip((s - P7[k - 1]) / (P7[k] - P7[k - 1]), 0, 1)); M7[j] = Lk[k - 1] + f * (Lk[k] - Lk[k - 1])
-            l7 = np.rint(M7).astype(int).T.tolist(); print('IFS : limite pluie-neige (neige à 70 %) sur', len(okr), 'échéances en', round(time.time() - t_, 1), 's', flush=True)
+            l7 = [[None if not np.isfinite(x) else int(round(float(x))) for x in r] for r in M7.T]; print('IFS : limite pluie-neige (neige à 70 %) sur', len(okr), 'échéances en', round(time.time() - t_, 1), 's', flush=True)
         except Exception as e: print('IFS : limite pluie-neige indisponible', repr(e)[:150], flush=True); l7 = None
     # direction du vent (d'où il vient, degrés) et humidité relative (%, d'après le point de rosée à 2 m) : pour les tableaux des jours suivants
     a = col([[int(round(float(x))) % 360 for x in np.degrees(np.arctan2(-o['10u'], -o['10v'])) % 360] for _, o in R])
