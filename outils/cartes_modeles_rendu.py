@@ -54,7 +54,7 @@ MER, SOL = np.array([9, 22, 33], 'f4'), np.array([27, 43, 56], 'f4'); FOND = SOL
 PL_H = rampe([(.1, '#2F6FE0'), (.5, '#3D8BFF'), (1, '#2FC3E8'), (2, '#3DDC97'), (4, '#F2DE4A'), (8, '#FF9A3C'), (16, '#FF4D4D'), (32, '#E040FB')])
 NE_H = rampe([(.1, '#7F50F5'), (.5, '#9C7BFF'), (1, '#B7A2FF'), (2, '#E2D8FF'), (4, '#FFFFFF')])   # neige : violet vif (variante B)
 PL_C = rampe([(.5, '#1E4FB8'), (2, '#2F7DF0'), (5, '#2FC3E8'), (10, '#3DDC97'), (20, '#C8E04A'), (40, '#F2B23A'), (70, '#F0643C'), (100, '#D03B8C'), (150, '#9B3BD0')])
-NE_C = rampe([(.5, '#6A30F0'), (2, '#8354FF'), (5, '#9C7BFF'), (10, '#B7A2FF'), (20, '#E2D8FF'), (40, '#FFFFFF')])
+NE_C = rampe([(.5, '#5626D8'), (2, '#6A36F2'), (5, '#7E4FFF'), (10, '#9068FF'), (20, '#A283FF'), (40, '#B49DFF'), (80, '#C4B3FF'), (200, '#D2C5FF')])   # même palette que NEIGE_C de site/pages/modeles.js (violette jusqu'au bout, plus de blanc)
 GRE = rampe([(.1, '#C87A2E'), (1, '#F0A048'), (5, '#FFC977')]); VERG = np.array([255, 61, 127], 'f4')
 # palettes communes du site, une couleur par palier (les mêmes classes que window.EMB_PAL de site/carte.js : accueil et Cartes des modèles)
 TCL = ['#3D1159', '#521A79', '#672696', '#6E3DB4', '#5C55CB', '#476DDA', '#3A85E5', '#3E9DEE', '#5DB5F3', '#93CFF6', '#3AAE95', '#55BA74', '#7CC65B', '#A4D04D', '#CAD947',
