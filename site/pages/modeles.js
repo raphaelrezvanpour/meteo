@@ -4,6 +4,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
 // Fond fixe : img/modeles-fond.json (côtes, frontières, départements, villes) et img/modeles-ombrage.webp (relief ombré).
 (window.EMB_PAGES = window.EMB_PAGES || {}).modeles = E => {
   const { html, useEffect, useRef } = E;
+  // comparaison : la même fabrique, appelée une 2e fois avec E.cmp = { mod, prec, p, tv, z } (2e carte, sans panneau ni lecture, pilotée par la 1re ; rien n'est gardé)
+  const CMP = E.cmp || null;
   const NS = 'http://www.w3.org/2000/svg', MQ = matchMedia('(max-width: 900px)');
   // les modèles : dossier d/modeles/<id>/ ; un bouton n'est actif que si son index.json existe (sinon « bientôt »). Tous les modèles partagent la fenêtre,
   // les grilles et les noms de fichiers d'AROME ; leurs échéances peuvent être espacées (3 h, 6 h) ; flux_* (mouvement entre deux échéances) et fin_* facultatifs.
@@ -80,8 +82,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   const TH = ['cumul', 'precip', 't2m', 'rafales', 'nuages', 'neige', 'orages', 'pmer', 'iso0', 'z500', 't850'];   // toutes les vignettes sont fixes (outils/vignettes_modeles.py)
   const VILLES = [['Aucune', 0], ['Principales', 1], ['Plus', 2], ['Toutes', 3]];
   const lit = (k, d) => { try { const v = localStorage.getItem('emb-modeles-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
-  const garde = (k, v) => { try { localStorage.setItem('emb-modeles-' + k, JSON.stringify(v)); } catch { } };
+  const garde = (k, v) => { if (CMP) return; try { localStorage.setItem('emb-modeles-' + k, JSON.stringify(v)); } catch { } };
   const S = { p: lit('carte', 'precip'), t: null, v: lit('vitesse', 1), fil: lit('filets', false), leg: lit('legende', !matchMedia('(max-width: 900px)').matches), z: null, vil: null, play: 0, pt: null, chf: lit('chiffres', false), jn: true, filD: lit('filetsRafales', true), mod: lit('modele', 'arome'), zone: lit('zone', 'france'), fle: lit('fleches', false), tv: null, pv: null };   // gardé d'une visite de la page à l'autre
+  if (CMP) Object.assign(S, { mod: CMP.mod, p: CMP.p, tv: CMP.tv, z: CMP.z ? { ...CMP.z } : null, vil: CMP.vil, chf: !!CMP.chf, leg: false, play: 0, fil: !CMP.prec && !!CMP.fil, filD: !CMP.prec && CMP.filD !== false, fle: !CMP.prec && !!CMP.fle, zone: CMP.prec ? 'france' : (CMP.zone || 'france') });   // 2e carte : même zone que la 1re (le run précédent n'existe qu'en vue France)
   const paris = (iso, o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(iso));
   const my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI;
   const pad = h => String(h).padStart(2, '0');
@@ -91,7 +94,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     if (!MODS.some(m => m[0] === S.mod)) S.mod = 'arome';
     const PARS = { ...PARS0 }, MID = S.mod, MNOM = MODS.find(m => m[0] === MID)[1];
     // zone : « france » (toutes les cartes) ou « europe » (vue Europe-Atlantique, 60 W - 40 E : <mod>/europe/, pour les modèles dont l'index l'annonce)
-    let BASE = (window.DATA_BASE || '') + `d/modeles/${MID}/`, ZE = false; const BASEF = BASE, mob = () => MQ.matches, L = {}, VAL = {}; let IX, FD, VQ = '', fini = false;
+    let BASE = (window.DATA_BASE || '') + `d/modeles/${MID}/${CMP && CMP.prec ? 'prec/' : ''}`, ZE = false; const BASEF = BASE, mob = () => MQ.matches, L = {}, VAL = {}; let IX, FD, VQ = '', fini = false;
     // échéances : a = la dernière échéance <= t, b = la suivante ; u = part de l'intervalle (pas de 1, 3 ou 6 h selon le modèle)
     const PRE = t => { const E = IX.echeances; let r = E[0]; for (const h of E) { if (h <= t + 1e-6) r = h; else break; } return r; };
     const SUIV = a => { const E = IX.echeances, i = E.indexOf(a); return i >= 0 && i < E.length - 1 ? E[i + 1] : a; };
@@ -617,7 +620,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       for (const [ty, X, Y, v, al] of cent) { const [x, y] = ecran(X, Y); c.globalAlpha = al; c.font = '700 24px Geist, system-ui, sans-serif'; c.lineWidth = 4; c.strokeStyle = 'rgba(4,18,27,.8)'; c.fillStyle = ty === 'D' ? '#FF8A7A' : '#8CC3FF'; c.strokeText(ty, x, y - 8); c.fillText(ty, x, y - 8);
         c.font = '600 11.5px Geist, system-ui, sans-serif'; c.lineWidth = 3; c.strokeStyle = 'rgba(4,18,27,.85)'; c.fillStyle = '#fff'; c.strokeText(v, x, y + 9); c.fillText(v, x, y + 9); c.globalAlpha = 1; } }
     function peins() {
-      if (!IX || !VB || fini) return; const t0 = performance.now(), t = S.t, [a, b, u] = AB(t);
+      if (!IX || !VB || fini) return; if (ATT) { const o = ATT; ATT = null; applique(o); } const t0 = performance.now(), t = S.t, [a, b, u] = AB(t);
       fond(a, b, u); traits(t, a, b, u); jnTraits(); stats.images++; stats.ms += performance.now() - t0;
       const ms = Date.parse(IX.run) + Math.round(t * 4) * 9e5, q = Math.round(t * 4) / 4, cle = S.p + q;
       if (cle !== tex) { tex = cle; const hm = paris(ms, { hour: '2-digit', minute: '2-digit' }).split(/\D+/), hh = `${hm[0]} h${hm[1] !== '00' ? ' ' + hm[1] : ''}`, e = Math.floor(q);
@@ -625,8 +628,24 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         const w = $('wait'), J = L[a]; if (J && (J.manque || []).includes(S.p)) { w.hidden = false; w.textContent = `Pas de donnée à +${a} h pour cette carte : elle commence à +1 h.`; } else w.hidden = true;  rienOrage(); }
       frise(); const r = $('rng'); if (document.activeElement !== r || S.play) r.value = t; r.style.setProperty('--p', ((t - TMIN()) / Math.max(.25, TMAX() - TMIN()) * 100) + '%'); if (filOn()) FIL.majChamp();
       if (S.pt && hPt !== Math.round(t * 4)) point();
-      if (accOn() && PRE(t + PASM() / 2) !== vglH) { const h = vglH = PRE(t + PASM() / 2), p0 = S.p; if (h >= 1) valeurs(h).then(V => { const n = IX.valeurs.nlat * IX.valeurs.nlon, e = $('vgl'); if (fini || p0 !== S.p || h !== vglH || !e) return; let o = false; for (let i = 3 * n; i < 4 * n && !o; i++) o = V[i] >= 1; e.hidden = !o; }).catch(() => {}); } }   // « Pluie verglaçante possible » : comme sur l'accueil, seulement s'il y en a à cette heure
+      if (accOn() && PRE(t + PASM() / 2) !== vglH) { const h = vglH = PRE(t + PASM() / 2), p0 = S.p; if (h >= 1) valeurs(h).then(V => { const n = IX.valeurs.nlat * IX.valeurs.nlon, e = $('vgl'); if (fini || p0 !== S.p || h !== vglH || !e) return; let o = false; for (let i = 3 * n; i < 4 * n && !o; i++) o = V[i] >= 1; e.hidden = !o; }).catch(() => {}); }
+      if (root.__lien) root.__lien(); }   // « Pluie verglaçante possible » ; __lien : la carte comparée suit : comme sur l'accueil, seulement s'il y en a à cette heure
     let vglH = null;
+    // ---- comparaison : état à copier (carte, instant réel, cadrage) et application sur l'autre carte, seulement si quelque chose change (pas d'aller-retour sans fin)
+    let ATT = CMP ? { p: CMP.p, tv: CMP.tv, z: CMP.z } : null, manq = null, hors = false;
+    root.__mid = MID; root.__ix = () => IX; root.__ze = () => ZE; if (!CMP) root.__pan0 = () => panneau();
+    root.__etat = () => IX && VB ? { p: S.p, tv: Date.parse(IX.run) + S.t * 36e5, z: { ...S.z } } : null;
+    root.__applique = o => applique(o);
+    function applique(o) { if (!IX || !VB || fini) { ATT = { ...ATT, ...o }; return; } let ch = false;
+      if (o.p) { if (o.p === S.p) manq = null; else if (PARS[o.p] && !PARS[o.p].absent) { S.p = o.p; S.pv = null; manq = null; panneau(); precharge(S.t); rebuild(); ch = true; } else manq = o.p; }
+      if (o.tv != null) { const t = (o.tv - Date.parse(IX.run)) / 36e5, E0 = IX.echeances[0]; hors = t < E0 - 1e-6 || t > TMAX() + 1e-6; const tt = Math.max(E0, Math.min(TMAX(), t)); if (Math.abs(tt - S.t) > 1e-4) { S.t = tt; precharge(tt); ch = true; } }
+      const z = o.z; if (z && S.z && (Math.abs(z.s - S.z.s) > 1e-6 || Math.abs(z.cx - S.z.cx) > .01 || Math.abs(z.cy - S.z.cy) > .01)) { S.z = { ...z }; bouge(); }
+      if (CMP) avis(); if (ch) peins(); }
+    function avis() { const m = $('map'); let e = $('cmpa'); if (!e) { e = document.createElement('div'); e.className = 'pn mo-rien mo-cmpa'; e.dataset.r = 'cmpa'; e.setAttribute('role', 'status'); m.appendChild(e); }
+      const run = `run de ${pad(new Date(IX.run).getUTCHours())} h UTC`;
+      e.innerHTML = manq ? `<strong>${(PARS0[manq] || {}).t || 'Cette carte'} : pas pour ${MNOM}${CMP.prec ? ' (run précédent)' : ''}</strong><span>${CMP.prec ? 'Run précédent : pression, pluie, température, 500 et 850 hPa' : `${PARS[S.p].t} affichée`}</span>`
+        : hors ? `<strong>Pas de carte ${MNOM} à cette heure</strong><span>Le ${run} s’arrête ${S.t > IX.echeances[0] ? 'avant' : 'après'} : ${S.t > IX.echeances[0] ? 'dernière' : 'première'} carte affichée</span>` : '';
+      e.hidden = !manq && !hors; m.classList.toggle('mo-hors', !!(manq || hors)); }
     // Orages : quand aucun point de la carte n'atteint 200 J/kg à l'heure affichée, la carte le dit, avec la prochaine heure du run où la CAPE dépasse
     // 200 J/kg (bouton qui y mène) ou, s'il n'y en a pas, « aucun risque d'orage d'ici » la fin de l'échéance. Maximum de chaque heure lu dans val_orages_hXX.bin.
     const SEUIL_OR = 200, CMAX = {}, capeMax = h => CMAX[h] || (CMAX[h] = fetch(`${BASE}val_orages_h${pad(h)}.bin${VQ}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
@@ -677,7 +696,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       $('vil').innerHTML = VILLES.map(([t, n]) => `<button type="button" data-vil="${n}" aria-pressed="${n === S.vil}">${t}</button>`).join('');
       $('lg').innerHTML = legende(S.p, 1); $('lg').classList.toggle('mo-acc', accOn()); vglH = null;
       const run = IX.run, MX = MODX[MID]; $('src').innerHTML = `${S.pv ? `<span class="mo-pv">${PARS0[S.pv] ? PARS0[S.pv].t : 'Cette carte'} n’est pas calculée pour ${MNOM} : ${PARS[S.p].t} affichée.</span><br>` : ''}Run ${MNOM} du ${paris(run, { day: 'numeric', month: 'long' })} à ${pad(new Date(run).getUTCHours())} UTC (${paris(run, { hour: '2-digit' }).replace(/\D/g, '')} h à Paris), résolution ${IX.res || IX.resolution || MX.resolution}${PASM() > 1 ? `, une carte toutes les ${[...new Set(IX.echeances.slice(1).map((h, i) => h - IX.echeances[i]))].join(' puis ')} h` : ''}.<br>${IX.licence || MX.licence} · relief Terrain Tiles · fond Natural Earth${cielOn() ? ' · vue du ciel Sentinel-2 cloudless 2016 par EOX (CC BY 4.0) · lumières NASA Black Marble' : ''}.`;
-      const a = TMIN(), z = TMAX(), r = $('rng'); r.min = a; r.max = z; r.step = .25; frise(); }
+      const a = TMIN(), z = TMAX(), r = $('rng'); r.min = a; r.max = z; r.step = .25; frise(); if (root.__pan) root.__pan(); }
     const va = t => { S.t = Math.max(TMIN(), Math.min(TMAX(), t)); precharge(S.t); peins(); };
     function boucle(n) {   // lecture : avance au rythme VIT ; si l'image suivante n'est pas prête, on attend au lieu de sauter ; à la fin, petite pause puis retour à maintenant
       if (!S.play || fini) return; raf = requestAnimationFrame(boucle); const dt = Math.min(80, n - (tPrec || n)) / 1000; tPrec = n; stats.s += dt;
@@ -745,7 +764,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         const j = Math.round((lon - lo0) * sc / IX.W * NXC - .5), i = Math.round((my(la1) - my(lat)) * sc / IX.H * NYC - .5), q = i * NXC + j, w = uu2 * Math.min(1, Math.max(0, (S.t - Math.max(a, S.t0)) / Math.max(1e-6, S.t - a))); return [0, 1, 2].reduce((x, k) => x + v[3 * q + k] + w * (H ? DEC[H[3 * q + k]] : 0), 0); };   // pour les essais automatiques
       $('rng').oninput = e => { if (S.play) lecture(false); va(+e.target.value); };
       $('pars').onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; if (root.__ensFerme) root.__ensFerme(); S.p = b.dataset.p; S.pv = null; garde('carte', S.p); panneau(); precharge(S.t); rebuild(); };
-      for (const [id] of MODS) if (DISPO[id] === undefined) fetch((window.DATA_BASE || '') + `d/modeles/${id}/index.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)
+      if (!CMP) for (const [id] of MODS) if (DISPO[id] === undefined) fetch((window.DATA_BASE || '') + `d/modeles/${id}/index.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)
         .then(j => { DISPO[id] = j && j.echeances && j.echeances.length && j.cartes ? j : null; if (!fini) panneau(); });
       $('zn').onclick = e => { const b = e.target.closest('button[data-z]'); if (!b || (b.dataset.z === 'europe') === ZE) return;
         S.zone = b.dataset.z; garde('zone', S.zone); S.tv = Date.parse(IX.run) + S.t * 36e5; S.pv = S.pv || S.p; lecture(false); if (root.__remonte) root.__remonte(); };
@@ -762,22 +781,66 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       $('lgb').onclick = () => { S.leg = !S.leg; garde('legende', S.leg); panneau(); rebuild(); };
       root.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => { S.v = +b.dataset.v; garde('vitesse', S.v); panneau(); }; });
       FIL.boucle();
-      addEventListener('keydown', clavier); ro.observe($('map'));
-    }).catch(e => { console.warn('modèles', e); const w = $('wait'); w.hidden = false; w.textContent = 'Les cartes des modèles ne sont pas disponibles pour le moment.'; });
+      if (!CMP) addEventListener('keydown', clavier); ro.observe($('map'));
+    }).catch(e => { console.warn('modèles', e); const w = $('wait'); w.hidden = false; w.textContent = CMP && CMP.prec ? `Pas encore de run précédent gardé pour ${MNOM}.` : 'Les cartes des modèles ne sont pas disponibles pour le moment.'; });
     return () => { fini = true; cancelAnimationFrame(raf); cancelAnimationFrame(FIL.id); clearTimeout(finG); S.play = 0; S.pt = null; ro.disconnect(); removeEventListener('keydown', clavier);
       const mp = $('map'); if (mp) { mp.removeEventListener('pointerdown', pdown); mp.removeEventListener('pointermove', pmove); mp.removeEventListener('pointerup', pup); mp.removeEventListener('pointercancel', pup); mp.removeEventListener('pointerleave', quitte); mp.removeEventListener('wheel', roue); } };
   }
 
+  // ---- comparaison (carte principale seulement) : un 2e modèle, ou le run précédent du même modèle, à la même heure réelle, même carte, même cadrage ;
+  // côte à côte (ordinateur) ou rideau (glisser la poignée ; toujours sur mobile). La 2e carte est un 2e montage de cette page (fabrique rappelée avec E.cmp).
+  function comparer(root, panG, mapG) {
+    const q = k => root.querySelector(`[data-r="${k}"]`), duo = q('duo'), h2 = q('map2'), rid = q('rid'), cleg = q('cleg'), C = { m: 0, mod: null, vue: 'cote', x: 50, stop: null, cur: null, prec: false, ze: false }; let verrou = 0, legK = '';
+    const rideau = () => MQ.matches || C.vue === 'rideau';
+    const zeOn = () => !!(root.__ze && root.__ze()), pCour = () => { const e = root.__etat && root.__etat(); return e ? e.p : null; };
+    const autres = () => MODS.filter(([id]) => id !== root.__mid && DISPO[id] && (!zeOn() || (DISPO[id].europe || []).includes(pCour())));   // vue Europe : seulement les modèles qui l'ont pour cette carte
+    const runTxt = (ix, nom) => `${nom} · run ${paris(ix.run, { weekday: 'short', day: 'numeric' })} à ${pad(new Date(ix.run).getUTCHours())} h UTC`;
+    function ui() { const m = q('cmpm'); if (!m) return;
+      m.innerHTML = [['Non', 0], ['Autre modèle', 'mod'], ['Run précédent', 'prec']].map(([t, v]) => `<button type="button" data-cm="${v}" aria-pressed="${C.m === v}"${(v === 'mod' && !autres().length) || (v === 'prec' && zeOn()) ? ' disabled' : ''}>${t}</button>`).join('');
+      const c2 = q('cmp2'); c2.hidden = C.m !== 'mod'; c2.innerHTML = autres().map(([id, n]) => `<button type="button" data-c2="${id}" aria-pressed="${id === C.mod}">${n}</button>`).join('');
+      const cv = q('cmpv'); cv.hidden = !C.m || MQ.matches; cv.innerHTML = [['Côte à côte', 'cote'], ['Rideau', 'rideau']].map(([t, v]) => `<button type="button" data-cv="${v}" aria-pressed="${C.vue === v}">${t}</button>`).join('');
+      const n = q('cmpn'); n.hidden = C.m !== 'prec'; n.textContent = 'Le run d’avant, à la même heure : pression, pluie et neige, température, 500 et 850 hPa.'; }
+    function legende() { const a = root.__ix && root.__ix(), b = h2.__ix && h2.__ix(); if (!a) return; const k = [a.run, b && b.run, C.cur, C.prec].join('|'); if (k === legK) return; legK = k;
+      const n1 = (MODS.find(m => m[0] === root.__mid) || [, ''])[1], n2 = (MODS.find(m => m[0] === C.cur) || [, ''])[1];
+      cleg.innerHTML = `<span><b>À gauche</b> ${runTxt(a, n1)}</span><span><b>À droite</b> ${b ? runTxt(b, n2) : `${n2}${C.prec ? ' · run précédent' : ''}`}</span>`; }
+    function place() { duo.classList.toggle('rid', !!C.m && rideau()); rid.hidden = !C.m || !rideau(); duo.style.setProperty('--x', C.x + '%'); duo.style.setProperty('--w', duo.clientWidth + 'px'); }   // rideau : la 2e carte garde la largeur entière, seul son bord gauche bouge rid.setAttribute('aria-valuenow', Math.round(C.x));
+    function arrete() { if (C.stop) C.stop(); C.stop = null; C.cur = null; h2.textContent = ''; h2.hidden = true; for (const k of ['__lien', '__ix', '__etat', '__applique', '__mid']) delete h2[k]; delete root.__lien; duo.classList.remove('cmp', 'rid'); rid.hidden = cleg.hidden = true; legK = ''; }
+    function lance() { arrete(); if (C.m === 'prec' && zeOn()) C.m = 0; ui(); if (!C.m) return; const e = root.__etat && root.__etat(); if (!e) return;   // run précédent : vue France seulement
+      if (root.__ensOn && root.__ensFerme) { root.__ensFerme(); if (root.__pan0) root.__pan0(); } C.ze = zeOn();   // une seule chose sur la carte : la comparaison ferme les probabilités
+      if (C.m === 'mod' && (!C.mod || C.mod === root.__mid || !DISPO[C.mod])) { const a = autres(); if (!a.length) { C.m = 0; return ui(); } C.mod = (a.find(m => m[0] === 'icon') || a[0])[0]; ui(); }
+      C.prec = C.m === 'prec'; C.cur = C.prec ? root.__mid : C.mod; h2.hidden = false; cleg.hidden = false; duo.classList.add('cmp'); place();
+      const pan = panG.cloneNode(true); pan.classList.add('mo-pan2'); h2.append(pan, mapG.cloneNode(true));
+      const P2 = window.EMB_PAGES.modeles({ ...E, cmp: { mod: C.cur, prec: C.prec, p: e.p, tv: e.tv, z: e.z, vil: S.vil, chf: S.chf, fil: S.fil, filD: S.filD, fle: S.fle, zone: C.ze ? 'europe' : 'france' } });
+      C.stop = P2.monte(h2);
+      root.__lien = () => { if (verrou) return; if (C.m && ((C.prec ? root.__mid !== C.cur : root.__mid === C.cur) || zeOn() !== C.ze)) return lance(); verrou = 1; try { const o = root.__etat(); if (o && h2.__applique) h2.__applique(o); } finally { verrou = 0; } legende(); };
+      h2.__lien = () => { legende(); if (verrou || rideau()) return; verrou = 1; try { const o = h2.__etat(); if (o) root.__applique({ z: o.z }); } finally { verrou = 0; } };   // côte à côte : zoom et déplacement sur la 2e carte aussi
+      legende(); }
+    const clic = e => { const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.dataset.cm != null) { const v = b.dataset.cm === '0' ? 0 : b.dataset.cm; if (v !== C.m) { C.m = v; lance(); } }
+      else if (b.dataset.c2) { if (b.dataset.c2 !== C.mod) { C.mod = b.dataset.c2; lance(); } }
+      else if (b.dataset.cv) { C.vue = b.dataset.cv; ui(); place(); } };
+    const pan = root.querySelector('.mo-cmp'); pan.addEventListener('click', clic); root.__pan = ui; ui();
+    let gl = null; const glisse = e => { const r = duo.getBoundingClientRect(); C.x = Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100)); place(); };
+    rid.onpointerdown = e => { gl = e.pointerId; rid.setPointerCapture(e.pointerId); glisse(e); e.preventDefault(); };
+    rid.onpointermove = e => { if (gl === e.pointerId) glisse(e); }; rid.onpointerup = rid.onpointercancel = e => { if (gl === e.pointerId) gl = null; };
+    rid.onkeydown = e => { const d = e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0; if (!d) return; e.preventDefault(); e.stopPropagation(); C.x = Math.max(0, Math.min(100, C.x + d)); place(); };
+    const mq = () => { ui(); place(); }; MQ.addEventListener('change', mq); const roD = new ResizeObserver(() => place()); roD.observe(duo);   // rideau : la 2e carte garde la largeur des deux (seul son bord gauche bouge)
+    root.__cmp = (o = {}) => { Object.assign(C, o); lance(); if (o.x != null) place(); };   // pour les essais automatiques
+    return () => { MQ.removeEventListener('change', mq); roD.disconnect(); pan.removeEventListener('click', clic); delete root.__pan; delete root.__cmp; arrete(); };
+  }
+
+  if (CMP) return { monte };
   return function Modeles() {
     const ref = useRef(null);
-    useEffect(() => { const root = ref.current; let stop = monte(root), ens = null, vu = true;
+    useEffect(() => { const root = ref.current, panG = root.querySelector('.mo-pan').cloneNode(true), mapG = root.querySelector('[data-r="map"]').cloneNode(true); let stop = monte(root), ens = null, vu = true;
       // groupe « Probabilités » et panache de la ville (ensemble GEFS) : pages/modeles-ens.js, calque posé sur la carte, indépendant du modèle choisi
       if (window.EMB_JS) window.EMB_JS('pages/modeles-ens.js').then(ok => { if (!ok || !window.EMB_ENS || !vu) return;
-        ens = window.EMB_ENS({ root, ville: E.ville || (() => null), actif: () => { root.__ensOn = true; root.querySelectorAll('[data-r="pars"] button[data-p]').forEach(b => b.setAttribute('aria-pressed', 'false')); if (root.__stopLecture) root.__stopLecture(); } });
+        ens = window.EMB_ENS({ root, ville: E.ville || (() => null), actif: () => { root.__ensOn = true; root.querySelectorAll('[data-r="pars"] button[data-p]').forEach(b => b.setAttribute('aria-pressed', 'false')); if (root.__stopLecture) root.__stopLecture(); if (root.__cmp) root.__cmp({ m: 0 }); } });   // les probabilités se lisent sur une seule carte : la comparaison s'arrête
         root.__ensFerme = () => { root.__ensOn = false; ens.ferme(); }; });
+      const stopC = comparer(root, panG, mapG);
       // changement de modèle : nouveau montage (caches propres), sur une toile neuve (un nouveau contexte WebGL plutôt que les textures de l'ancien modèle)
       root.__remonte = () => { stop(); const t = root.querySelector('[data-r="toile"]'), n = t.cloneNode(false); t.replaceWith(n); const w = root.querySelector('[data-r="wait"]'); w.hidden = false; w.textContent = 'Chargement des cartes…'; stop = monte(root); };
-      return () => { vu = false; delete root.__remonte; delete root.__ensFerme; if (ens) ens.fin(); stop(); }; }, []);
+      return () => { vu = false; delete root.__remonte; delete root.__ensFerme; if (ens) ens.fin(); stopC(); stop(); }; }, []);
     return html`<main class="mo" ref=${ref}>
       <div class="mo-pan">
         <h1 class="mo-h1">Cartes des modèles</h1>
@@ -788,8 +851,11 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         <div class="mo-opt"><div class="mo-vil"><span class="mo-lab">Villes</span><div class="mo-seg mo-segs" data-r="vil" role="group" aria-label="Villes affichées"></div></div>
           <div class="mo-vil" data-r="chw"><span class="mo-lab">Valeurs</span><div class="mo-seg mo-segs" data-r="chf" role="group" aria-label="Chiffres sur la carte"></div></div>
           <label class="mo-fil"><input type="checkbox" data-r="fil"/> Vent animé</label><label class="mo-fil" data-r="flw" hidden><input type="checkbox" data-r="fle"/> Flèches du vent</label></div>
+        <div class="mo-cmp"><span class="mo-lab">Comparer</span><div class="mo-seg mo-segs" data-r="cmpm" role="group" aria-label="Comparer"></div>
+          <div class="mo-seg" data-r="cmp2" role="group" aria-label="Deuxième modèle" hidden></div><div class="mo-seg mo-segs" data-r="cmpv" role="group" aria-label="Affichage de la comparaison" hidden></div><p class="mo-cnote" data-r="cmpn" hidden></p></div>
         <p class="mo-src" data-r="src"></p><p class="mo-src mo-ens-src" data-r="ens-src"></p>
       </div>
+      <div class="mo-maps"><div class="mo-cleg" data-r="cleg" hidden></div><div class="mo-duo" data-r="duo">
       <div class="mo-map" data-r="map"><canvas data-r="toile" aria-hidden="true"></canvas><svg data-r="svg" aria-hidden="true"></svg><canvas data-r="traits" aria-hidden="true"></canvas><canvas data-r="filets" aria-hidden="true"></canvas><svg data-r="haut" role="img" aria-label="Carte du modèle"></svg><div class="mo-ens" data-r="ensl" hidden></div>
         <div class="pn clk"><strong data-r="cv"></strong><span data-r="cr"></span></div>
         <div class="tools"><button type="button" data-r="zm" aria-label="Dézoomer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button type="button" data-r="zp" aria-label="Zoomer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button></div>
@@ -798,6 +864,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         <p class="mo-wait" data-r="wait">Chargement des cartes…</p><div class="pn mo-rien" data-r="rien" role="status" hidden></div>
         <div class="pn lec mo-lec"><button type="button" class="play" data-r="play" aria-label="Lecture"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path data-r="pi" d="M5 3l10 6-10 6z" fill="#fff"/></svg></button><div class="frw"><input class="rng" data-r="rng" type="range" min="0" step=".25" aria-label="Échéance"/><div class="frz" data-r="frz" aria-hidden="true"></div></div>
           <div class="vit" role="group" aria-label="Vitesse de l’animation"><button type="button" data-v=".5" title="Lent" aria-label="Lent">½×</button><button type="button" data-v="1" title="Normal" aria-label="Normal">1×</button><button type="button" data-v="2" title="Rapide" aria-label="Rapide">2×</button></div></div></div>
+        <div class="mo-map2" data-r="map2" hidden></div><div class="mo-rid" data-r="rid" role="slider" tabindex="0" aria-label="Rideau entre les deux cartes" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden><span><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M7 2L2 7l5 5M15 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div></div>
     </main>`;
   };
 };
