@@ -20,14 +20,16 @@ jobs:
           cle = os.environ['METEOFRANCE_CLE'].strip()
           B = 'https://public-api.meteofrance.fr/public/DPVigilance/v1'
           for nom, ch in [('carte', '/cartevigilance/encours'), ('textes', '/textesvigilance/encours')]:
-              for e in range(5):
-                  r = requests.get(B + ch, headers={'apikey': cle, 'accept': 'application/json'}, timeout=40)
-                  print(nom, r.status_code, len(r.content))
-                  if r.status_code == 200:
-                      open(f'brut/{nom}.json', 'wb').write(r.content); break
-                  time.sleep(4)
+              for e in range(8):
+                  try:
+                      r = requests.get(B + ch, headers={'apikey': cle, 'accept': 'application/json'}, timeout=90)
+                      print(nom, r.status_code, len(r.content))
+                      if r.status_code == 200:
+                          open(f'brut/{nom}.json', 'wb').write(r.content); break
+                  except Exception as x: print(nom, 'erreur', repr(x)[:120])
+                  time.sleep(6)
           PY
-          ls -la brut
+          ls -la brut; touch brut/.garde
       - name: Publier sur une branche jetable
         run: |
           cd brut && git init -q && git checkout -q -b essai-vigilance-brut && git add . && git -c user.name=agent -c user.email=agent@local commit -qm "vigilance brute" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" essai-vigilance-brut
