@@ -1,10 +1,12 @@
 // moteur de carte : les valeurs du modèle sont interpolées puis coloriées par la carte graphique
 // palettes communes du site (accueil et Cartes des modèles ; mêmes classes dans outils/cartes_modeles_rendu.py, branche main) : une couleur par palier,
 // a = début, pas = largeur d'un palier. Température : −20 à 40 °C par 2 °C, vrai changement de teinte à 0 °C (bleu pâle / vert d'eau).
-// Vent et rafales : 0 à 180 km/h par 10 km/h, fond clair, cassures nettes à 50 (rafales fortes), 70 (vent fort, VF d'app.js) et 100 km/h.
+// Vent et rafales : 0 à 180 km/h par 10 km/h, palette façon Windy (presque blanc au calme, bleus clairs jusqu'à 40 km/h, couleurs vives ensuite), cassures nettes à 50 (rafales fortes), 70 (vent fort, VF d'app.js) et 100 km/h.
 window.EMB_PAL = { t: { a: -20, pas: 2, c: ['#3D1159', '#521A79', '#672696', '#6E3DB4', '#5C55CB', '#476DDA', '#3A85E5', '#3E9DEE', '#5DB5F3', '#93CFF6', '#3AAE95', '#55BA74', '#7CC65B', '#A4D04D', '#CAD947',
   '#EBDB46', '#F5C842', '#F6B23C', '#F49B37', '#F08433', '#EA6D30', '#E1572F', '#D44331', '#C33236', '#B0263F', '#9B1F49', '#861A53', '#721659', '#5E135A', '#4A1052'] },
-  v: { a: 0, pas: 10, c: ['#E6EDF3', '#D0DEEB', '#B6CDE5', '#97B8DD', '#769DD2', '#45B48E', '#8DCB55', '#F6D23E', '#F6AC3A', '#EF8333', '#D8333A', '#B92241', '#9C1B4F', '#83205F', '#6E2774', '#8A40A2', '#A75CC2', '#C27BDE'] } };
+  // vent : palette façon Windy (demande de Raph : « un fond coloré selon la puissance du vent » ; puis « en blanc le fond quand il n'y a pas de vent ») : presque blanc au calme,
+  // bleus clairs qui se renforcent jusqu'à 40 km/h, puis cassures nettes aux seuils du site : vert-jaune dès 50 km/h (rafales fortes), orange dès 70 (vent fort), rouge cramoisi dès 100 (très fort), violets au-delà
+  v: { a: 0, pas: 10, c: ['#F8FAFD', '#E1ECF7', '#C2DAF0', '#9CC2E6', '#6FA3D6', '#8CC84B', '#D9D23F', '#F4A63A', '#EF8030', '#E1572E', '#C8303F', '#AB2350', '#8E2163', '#7A2778', '#87389A', '#A055BB', '#BC77D6', '#D79DEB'] } };
 // en points d'une palette continue [valeur, couleur], deux par palier (aplats nets), et en dégradé CSS à paliers pour les légendes
 window.EMB_PAL.pts = P => P.c.flatMap((c, k) => [[P.a + k * P.pas, c], [P.a + (k + 1) * P.pas, c]]);
 window.EMB_PAL.css = P => P.c.map((c, k) => `${c} ${(k / P.c.length * 100).toFixed(2)}% ${((k + 1) / P.c.length * 100).toFixed(2)}%`).join(',');
