@@ -384,8 +384,8 @@
         ${e.ts && html`<div class="sq-mn sq-av"><b>Séisme fort en mer</b>Le centre d’alerte aux tsunamis publie des informations (tsunami.gov). En cas d’alerte, suivez les consignes des autorités locales.</div>`}
         ${(() => { const rp = EV.filter(o => o !== e && o.t > e.t && o.t - e.t < 7 * 864e5 && o.m < e.m && km(e.la, e.lo, o.la, o.lo) <= Math.max(30, 10 * e.m)).sort((a, b) => b.m - a.m);
           return rp.length > 0 ? html`<div><p class="sq-lab" style="margin:12px 0 6px">Répliques dans les 7 jours suivants</p><p class="sq-src" style="margin:0 0 6px">${rp.length} séisme${rp.length > 1 ? 's' : ''} plus faible${rp.length > 1 ? 's' : ''} à moins de ${ent(Math.max(30, 10 * e.m))}${NB}km, dans les catalogues suivis</p>
-            <ul class="sq-li">${rp.slice(0, 4).map(o => html`<li><span>${mag(o.m)}</span><span><button type="button" onClick=${() => { setSel(o.id); setZz(1); }}>${M1(quand(o.t, now))}</button></span></li>`)}</ul></div>` : null; })()}
-        <button type="button" class="sq-zv" onClick=${() => { setCen(e.id); setZz(vue === 'ville' && V ? 4 : 8); }}>Zoomer sur l’épicentre</button>
+            <ul class="sq-li">${rp.slice(0, 4).map(o => html`<li><span>${mag(o.m)}</span><span><button type="button" onClick=${() => { setSel(o.id); setZz(1); }}>${M1(quand(o.t, now))} à ${hm(loc(o.t))}</button></span></li>`)}</ul></div>` : null; })()}
+        <button type="button" class="sq-zv" onClick=${() => { setCen(e.id); setZz(vue === 'ville' && V ? 4 : 8); if (mob) scrollTo({ top: 0, behavior: 'smooth' }); }}>Zoomer sur l’épicentre</button>
         <p class="sq-src">Source ${SRCN[e.s] || e.s}${lk && html` · <a href=${lk} target="_blank" rel="noopener">fiche détaillée ↗</a>`}. Les magnitudes des premières heures peuvent encore être corrigées.</p></div>`; };
     const FicheV = () => html`<div class="sq-fi"><p class="sq-lab">Autour de ${V.nom}</p>
       <p class=${'sq-ph' + (!indispoV && !nR ? ' sq-ok' : '')}>${phraseV}</p>
