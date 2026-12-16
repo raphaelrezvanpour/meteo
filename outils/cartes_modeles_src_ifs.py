@@ -22,6 +22,9 @@ RAF = ('10fg', '10fg3', 'max_10fg3', '10fg6', 'max_10fg6', 'i10fg', 'max_i10fg')
 SFC = ('msl', '2t', '10u', '10v', 'tp', 'sf', 'lcc', 'mcc', 'hcc', 'mucape', 'sd', 'rsn') + RAF
 NOM = {'msl': 'pmer', '2t': 't2', '10u': 'u', '10v': 'v', 'lcc': 'cl', 'mcc': 'cm', 'hcc': 'ch', 'mucape': 'cape'}
 GRILLE = dict(la0=LA1, lo0=LO0, dla=.25, dlo=.25, nj=int(round((LA1 - LA0) / .25)) + 1, ni=int(round((LO1 - LO0) / .25)) + 1, jpos=0)
+# courant-jet (vent et géopotentiel à 300 hPa) et vue Europe-Atlantique (60 W - 40 E, 25 - 72 N : pression, 500 hPa, 300 hPa)
+JET = ('u', 'v', 'gh'); EU = {('msl', 0), ('gh', 500), ('u', 300), ('v', 300), ('gh', 300)}
+GRILLE_EU = dict(la0=72., lo0=-60., dla=.25, dlo=.25, nj=int(round((72 - 25) / .25)) + 1, ni=int(round((40 + 60) / .25)) + 1, jpos=0)
 def log(*a): print(*a, flush=True)
 
 def _dt(run): return dt.datetime.fromisoformat(run.replace('Z', '+00:00'))
@@ -40,7 +43,7 @@ def run_dispo():
         log('run IFS', r, 'incomplet')
     return None
 
-def _decoupe(msg):
+def _decoupe(msg, GR=GRILLE):
     """Message GRIB2 global -> grille découpée (latitude décroissante, longitudes de LO0 à LO1 sans coupure)."""
     g = ec.codes_new_from_message(msg)
     try:
@@ -48,7 +51,7 @@ def _decoupe(msg):
         dla, dlo = ec.codes_get(g, 'jDirectionIncrementInDegrees'), ec.codes_get(g, 'iDirectionIncrementInDegrees'); jpos = ec.codes_get(g, 'jScansPositively')
         v = ec.codes_get_values(g).reshape(nj, ni).astype('f4')
     finally: ec.codes_release(g)
-    las = GRILLE['la0'] - .25 * np.arange(GRILLE['nj']); los = GRILLE['lo0'] + .25 * np.arange(GRILLE['ni'])
+    las = GR['la0'] - .25 * np.arange(GR['nj']); los = GR['lo0'] + .25 * np.arange(GR['ni'])
     jj = np.round(((las - la0) if jpos else (la0 - las)) / dla).astype(int); ii = np.round(((los - lo0) % 360) / dlo).astype(int) % ni
     return v[np.ix_(jj, ii)]
 
@@ -64,13 +67,17 @@ def _echeance(run, s):
     for essai in range(6):
         try:
             idx = [json.loads(l) for l in requests.get(_url(run, s, 'index'), timeout=60).text.splitlines() if l.strip()]
-            voulus = [e for e in idx if (e.get('levtype') == 'sfc' and e['param'] in SFC) or (e.get('levtype') == 'pl' and e['param'] in ('t', 'gh', 'r') and int(e.get('levelist', 0)) in NIV)]
+            voulus = [e for e in idx if (e.get('levtype') == 'sfc' and e['param'] in SFC) or (e.get('levtype') == 'pl' and e['param'] in ('t', 'gh', 'r') and int(e.get('levelist', 0)) in NIV)
+                      or (e.get('levtype') == 'pl' and e['param'] in JET and int(e.get('levelist', 0)) == 300)]
             o = {}
             if s and not any(e['param'] in RAF for e in voulus): log('  IFS +', s, 'h : pas de rafale dans l\'index ; champs de surface :', sorted({e['param'] for e in idx if e.get('levtype') == 'sfc'}))
             for a, b, es in _plages(voulus):
                 q = requests.get(_url(run, s, 'grib2'), headers={'Range': f'bytes={a}-{b - 1}'}, timeout=120)
                 if q.status_code != 206: raise RuntimeError(f'HTTP {q.status_code}')
-                for e in es: o[e['param'], int(e.get('levelist', 0)) if e.get('levtype') == 'pl' else 0] = _decoupe(q.content[e['_offset'] - a:e['_offset'] - a + e['_length']])
+                for e in es:
+                    cle = (e['param'], int(e.get('levelist', 0)) if e.get('levtype') == 'pl' else 0); m = q.content[e['_offset'] - a:e['_offset'] - a + e['_length']]
+                    o[cle] = _decoupe(m)
+                    if cle in EU: o[('eu',) + cle] = _decoupe(m, GRILLE_EU)
             return o
         except Exception as x: log('  IFS +', s, 'h : nouvel essai', repr(x)[:120]); time.sleep(5 * (essai + 1))
     raise RuntimeError(f'IFS +{s} h impossible')
@@ -96,6 +103,10 @@ def _forme(o, h):
     if 850 in niv and 500 in niv:
         F['niv'] = dict(p=niv, t=np.stack([o['t', n] for n in niv]).astype('f4'), z=np.stack([o['gh', n] * 9.80665 for n in niv]).astype('f4'))
         if all(('r', n) in o for n in niv): F['niv']['r'] = np.stack([o['r', n] for n in niv]).astype('f4')
+    if all((c, 300) in o for c in JET): F.update(u300=o['u', 300].astype('f4'), v300=o['v', 300].astype('f4'), z300=(o['gh', 300] * 9.80665).astype('f4'))
+    if all(('eu',) + c in o for c in EU):   # vue Europe-Atlantique : sa propre grille, mêmes unités que la vue France
+        F['europe'] = dict(_grille=dict(GRILLE_EU), pmer=o['eu', 'msl', 0].astype('f4'), z500=o['eu', 'gh', 500].astype('f4'),
+                           u300=o['eu', 'u', 300].astype('f4'), v300=o['eu', 'v', 300].astype('f4'), z300=(o['eu', 'gh', 300] * 9.80665).astype('f4'))
     return F
 
 def champs(run, echs):

@@ -21,9 +21,11 @@ import cv2
 SRC, OUT = sys.argv[1:3]; os.makedirs(OUT, exist_ok=True); t0 = time.time(); RAC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 M = json.load(open(f'{SRC}/mesures.json')); AROME = '0025' in M['grilles']; G = M['grilles']['0025' if AROME else 'fin']   # autres modèles : outils/cartes_modeles_multi.py, une seule grille native
 LO0, LO1, LA0, LA1 = -7.8, 12.2, 38.4, 54.8; W = 1620   # fenêtre et largeur de la carte : les mêmes que cartes_modeles_fond.py (site/img/modeles-fond.json)
+EU = M.get('zone') == 'europe'   # vue Europe-Atlantique (outils/cartes_modeles_multi.py, <champs>/europe/) : pression, 500 hPa et courant-jet seulement
+if EU: LO0, LO1, LA0, LA1 = -60., 40., 25., 72.   # le même cadre que site/img/modeles-fond-europe.json (outils/cartes_modeles_fond_europe.py)
 SC = W / (LO1 - LO0); H = round((math.degrees(math.log(math.tan(math.pi / 4 + math.radians(LA1) / 2))) - math.degrees(math.log(math.tan(math.pi / 4 + math.radians(LA0) / 2)))) * SC)
 WI, HI = round(W * 2 / 3), round(H * 2 / 3)   # images : 2/3 de la carte vectorielle (≈ 1,4 pixel par maille AROME), agrandies par le navigateur
-TERRE = np.asarray(Image.open(f'{RAC}/outils/cartes_modeles_terre.png').resize((WI, HI), Image.BOX)).astype('f4') / 255
+TERRE = np.asarray(Image.open(f'{RAC}/outils/cartes_modeles_terre{"_europe" if EU else ""}.png').resize((WI, HI), Image.BOX)).astype('f4') / 255
 HA = np.load(f'{RAC}/outils/cartes_modeles_relief_h.npz')['h'].astype('f4'); HA[HA > 9000] = 0   # relief du modèle AROME (m), 0,05°
 my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
 iy = lambda y: np.degrees(2 * np.arctan(np.exp(np.radians(y))) - np.pi / 2)
@@ -66,6 +68,7 @@ LPN = rampe([(0, '#3A1C7A'), (300, '#3F33B8'), (600, '#2F5FE0'), (900, '#2E8BEA'
 ISO0 = lambda x: LPN((np.floor(np.clip(x, 0, 4399) / 200) + .5) * 200)
 ALT = rampe([(0, '#E8EEF8'), (300, '#B9C8F0'), (600, '#8EA6E8'), (1000, '#6E86D8'), (1500, '#5E9AC8'), (2000, '#6CB89A'), (2500, '#B8C860'), (3000, '#E2B04A'), (3500, '#E07A3A'), (4000, '#C04A4A')])
 CAPE = rampe([(50, '#2D5A8C'), (200, '#3FC0A0'), (500, '#E2D15C'), (1000, '#F29A43'), (2000, '#E04A3A'), (3000, '#B0207A')])
+JET = rampe([(100, '#2B5FC9'), (140, '#2E9BD6'), (180, '#33C2A8'), (220, '#8BD45A'), (260, '#F0D43E'), (300, '#F39A35'), (340, '#E2463A'), (380, '#B8237A'), (420, '#E9B8FF')])   # courant-jet, km/h
 Z5 = rampe([(500, '#2A1660'), (516, '#3A2E9C'), (528, '#2F5FC4'), (540, '#2E92D2'), (550, '#36BCC0'), (558, '#76CE96'), (566, '#E2D15C'), (574, '#F29A43'), (582, '#DE5A3C'), (594, '#9C2338')])
 # neige au sol et neige fraîche (cm) : paliers fins aux faibles épaisseurs (1 à 5 cm visibles en plaine), puis plus larges ; la même palette que site/pages/modeles.js
 NSB = [.5, 1, 2, 3, 5, 10, 20, 50, 100, 200]
@@ -112,8 +115,8 @@ def fin(carte, h, Z):
     la, lo = axes(Z); R, C = np.meshgrid((LATF - la[0]) / (la[1] - la[0]), (LONF - lo[0]) / (lo[1] - lo[0]), indexing='ij'); f, o = FIN[carte]
     v = gaussian_filter(map_coordinates(np.nan_to_num(Z.astype('f4')), [R, C], order=1, mode='nearest'), .5)
     Image.fromarray(np.clip(np.floor((v - o) * f), 0, 255).astype('u1'), 'L').save(f'{OUT}/fin_{carte}_h{h:02d}.webp', lossless=True, quality=80, method=4)
-PAS_I = .2; LI, OI = np.arange(LA1, LA0 - 1e-6, -PAS_I), np.arange(LO0, LO1 + 1e-6, PAS_I)
-ISO = {'u10': (10, 0, 1), 'v10': (10, 0, 1), 'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
+PAS_I = .75 if EU else .2; LI, OI = np.arange(LA1, LA0 - 1e-6, -PAS_I), np.arange(LO0, LO1 + 1e-6, PAS_I)
+ISO = {'u300': (10, 0, 1), 'v300': (10, 0, 1), 'z300': (10, 0, 4), 'u10': (10, 0, 1), 'v10': (10, 0, 1), 'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
 def iso(nom, h, Z, hors):
     """Champ lissé des isolignes, grille de 0,2° sur la fenêtre (int16) : le navigateur l'interpole entre deux heures et retrace les lignes à chaque image."""
     f, o, sg = ISO[nom]; la, lo = axes(Z); Zs = gaussian_filter(comble(Z, hors), sg * .05 / res(Z))
@@ -131,7 +134,7 @@ def mouvement(carte, h, champ):
         f = np.dstack([cv2.GaussianBlur(f[..., c] * p, (0, 0), 6) / cv2.GaussianBlur(p, (0, 0), 6) for c in (0, 1)])
         FLUX[carte][hp] = cv2.resize(f, (FX, FY), interpolation=cv2.INTER_AREA)
     PREC[carte, h] = q
-PAS_V = .25; LV, OV = np.arange(LA1, LA0 - 1e-6, -PAS_V), np.arange(LO0, LO1 + 1e-6, PAS_V)
+PAS_V = 1. if EU else .25; LV, OV = np.arange(LA1, LA0 - 1e-6, -PAS_V), np.arange(LO0, LO1 + 1e-6, PAS_V)
 def point(Z, hors):
     la, lo = axes(Z); R, C = np.meshgrid((LV - la[0]) / (la[1] - la[0]), (OV - lo[0]) / (lo[1] - lo[0]), indexing='ij')
     return map_coordinates(comble(Z, hors), [R, C], order=1, mode='nearest')
@@ -238,14 +241,23 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
     else: J['manque'].append('orages'); webp(FOND, f'orages_h{h:02d}')
     # altitude : géopotentiel 500 hPa, température 850 hPa
     if 'z500' in d:
-        Z = f32('z500') / 10; webp(aplat(Z5(gaussian_filter(ech(comble(Z, H2)), 1.5))), f'z500_h{h:02d}'); iso('z500', h, Z, H2); CARTES.add('z500')
+        Z = f32('z500') / 10; webp(aplat(Z5(gaussian_filter(ech(comble(Z, H2)), 1.5))), f'z500_h{h:02d}'); iso('z500', h, Z * 10, H2); CARTES.add('z500')   # isohypses en m : la page trace tous les 40 m (4 dam) et affiche les dam
         valeurs('z500', h, [(Z * 10, H2, 1), (P - 1000, H2, 10)])
     if 't850' in d:
         T = f32('t850') / 100; webp(aplat(T8(gaussian_filter(ech(comble(T, H2)), 1.5))), f't850_h{h:02d}'); iso('t850', h, T, H2); CARTES.add('t850')
         valeurs('t850', h, [(T, H2, 10), (P - 1000, H2, 10)])
+    # courant-jet : vent à 300 hPa (≈ 9 000 m), couleur à partir de 100 km/h ; isohypses 300 hPa ; filets sur iso_u300 / iso_v300
+    if 'u300' in d and 'z300' in d:
+        u3, v3, Z3 = f32('u300'), f32('v300'), f32('z300'); ve = np.hypot(u3, v3) * 3.6; vj = gaussian_filter(ech(comble(ve, H2)), 1.2)
+        webp(sur(FOND * .8, JET(np.clip(vj, 100, 420)), np.clip((vj - 85) / 35, 0, 1) * .93), f'jet_h{h:02d}'); CARTES.add('jet')
+        iso('u300', h, u3, H2); iso('v300', h, v3, H2); iso('z300', h, Z3 / 10, H2)
+        valeurs('jet', h, [(ve, H2, 1), ((np.degrees(np.arctan2(-u3, -v3)) + 360) % 360, H2, 1), (Z3, H2, 1)])
     J['valide'] = (run + dt.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%MZ')
     json.dump(J, open(f'{OUT}/lignes_h{h:02d}.json', 'w'), separators=(',', ':')); ECH.append(h); print('h', h, round(time.time() - t0, 1), 's', flush=True)
-webp(FOND, 'fond_base', 90)   # terre et mer seules : fond du cumul dessiné par le navigateur
+if EU:   # vue Europe-Atlantique : les cartes absentes ne sont pas gardées (le rendu commun les remplace par le fond)
+    for f in os.listdir(OUT):
+        if f.rsplit('_h', 1)[0] in ('precip', 'cumul', 'rafales', 'nuages', 'orages'): os.remove(f'{OUT}/{f}')
+else: webp(FOND, 'fond_base', 90)   # terre et mer seules : fond du cumul dessiné par le navigateur
 for k, F in FLUX.items():   # un fichier par carte : les tuiles de mouvement des paires d'heures, empilées (x à gauche, y à droite, v + 128 en pixels d'image)
     if not F: continue
     T = [np.hstack([F[i][..., 0], F[i][..., 1]]) if i in F else np.zeros((FY, 2 * FX), 'f4') for i in (range(ECH[-1]) if AROME else ECH[:-1])]
@@ -257,5 +269,9 @@ IX = {'modele': 'AROME 0,025°' if AROME else M.get('nom'), 'run': M['run'], 'ec
 if not AROME:   # autres modèles : qui, quelle maille, pas des précipitations ; le fichier de mouvement va d'une échéance à la suivante
     IX.update(mod=M.get('mod'), res=M.get('res'), source=M.get('source'), licence=M.get('licence'), pas=[h - p for p, h in zip([ECH[0]] + ECH[:-1], ECH)], flux_paires=True)
     IX['pas'][0] = IX['pas'][1] if len(ECH) > 1 else 1
+if EU: IX['zone'] = 'europe'
+elif os.path.isfile(f'{SRC}/europe/mesures.json'):   # vue Europe-Atlantique (IFS, GFS) : rendue dans <sortie>/europe/, annoncée dans l'index de la vue France
+    import subprocess; subprocess.run([sys.executable, os.path.abspath(__file__), f'{SRC}/europe', f'{OUT}/europe'], check=True)
+    IX['europe'] = json.load(open(f'{OUT}/europe/index.json'))['cartes']
 json.dump(IX, open(f'{OUT}/index.json', 'w'))
 print('rendu', len(ECH), 'échéances en', round(time.time() - t0, 1), 's ; poids (Mo) :', {k: round(v / 1e6, 2) for k, v in sorted(poids.items())}, 'total', round(sum(poids.values()) / 1e6, 1), flush=True)

@@ -16,6 +16,9 @@ Interface d'un extracteur (outils/cartes_modeles_src_<mod>.py) :
     cl, cm, ch % (0-100 ou 0-1) ; cape J/kg ; niv = dict(p=[hPa...], t=(k,nj,ni) K, z=(k,nj,ni) m²/s², r=(k,nj,ni) % facultatif) ;
     sd m : épaisseur de neige au sol (facultatif).
     iso0, lpn m (facultatifs, fournis par le modèle : prioritaires, NaN complétés par le calcul sur les niveaux).
+    u300, v300 m/s, z300 m²/s² (facultatifs) : vent et géopotentiel à 300 hPa, pour la carte du courant-jet.
+    europe (facultatif) = dict(_grille, pmer Pa, z500 m, u300, v300 m/s, z300 m²/s²) sur un cadre Europe-Atlantique (60 W - 40 E, 25 - 72 N) :
+      écrit dans <sortie>/europe/ (h<HH>.npz + mesures.json), rendu par cartes_modeles_rendu.py dans <carte>/europe/.
   Seul pmer est obligatoire : une carte dont le champ manque est omise (l'index la liste dans « cartes » seulement si elle existe)."""
 import os, sys, json, time, importlib.util, numpy as np
 RAC = os.path.dirname(os.path.abspath(__file__))
@@ -55,6 +58,8 @@ def ecrit(OUT, h, F, avant):
     if 't2' in F: d['t2'] = i2(F['t2'] - 273.15, 100)                         # centièmes de °C
     if 'raf' in F: d['raf'] = F['raf'].astype('f2')                           # m/s
     if 'u' in F and 'v' in F: d['u'], d['v'] = F['u'].astype('f2'), F['v'].astype('f2')
+    if 'u300' in F and 'v300' in F: d['u300'], d['v300'] = F['u300'].astype('f2'), F['v300'].astype('f2')   # m/s, courant-jet
+    if 'z300' in F: d['z300'] = i2(F['z300'] / 9.80665)                     # m
     for n in ('cl', 'cm', 'ch'):
         if n in F: d[n] = np.round(np.clip(np.nan_to_num(pct(F[n])), 0, 100)).astype('u1')
     if 'cape' in F: d['cape'] = np.clip(np.nan_to_num(F['cape']), 0, 60000).astype('f2')
@@ -72,9 +77,23 @@ def ecrit(OUT, h, F, avant):
     np.savez_compressed(f'{OUT}/h{h:02d}.npz', **d)
     return sorted(d)
 
+def europe(OUT, h, E, G):
+    """Vue Europe-Atlantique : pression, 500 hPa et 300 hPa sur la grille du cadre large, dans <sortie>/europe/ (mêmes codages que ecrit)."""
+    g = {k: (int(v) if k in ('nj', 'ni', 'jpos') else float(v)) for k, v in E.pop('_grille').items()}
+    if G.setdefault('g', g) != g or any(np.shape(E.get(k)) != (g['nj'], g['ni']) for k in ('pmer', 'z500', 'u300', 'v300', 'z300')): log(f'+{h} h : vue Europe incohérente, ignorée'); return False
+    os.makedirs(f'{OUT}/europe', exist_ok=True)
+    np.savez_compressed(f'{OUT}/europe/h{h:02d}.npz', pmer=i2(E['pmer'], 1, 100000), z500=i2(E['z500']), u300=E['u300'].astype('f2'), v300=E['v300'].astype('f2'), z300=i2(E['z300'] / 9.80665))
+    return True
+
 def synthetique(INFO):
     """Extracteur factice (contrôle sans réseau) : grille 0,25° de -16 à 22 E, 60 à 34 N, échéances 0, 3, 6."""
     la, lo = np.arange(60, 33.99, -.25), np.arange(-16, 22.01, .25); LO, LA = np.meshgrid(lo, la); G = dict(la0=60., lo0=-16., dla=.25, dlo=.25, nj=len(la), ni=len(lo), jpos=0)
+    la2, lo2 = np.arange(72, 24.99, -.5), np.arange(-60, 40.01, .5); LO2, LA2 = np.meshgrid(lo2, la2)
+    def eu(ph):   # cadre Europe-Atlantique : un jet ondulé et une dépression qui avance vers l'est
+        axe = 50 + 6 * np.sin(LO2 / 15 + ph); vit = 70 * np.exp(-((LA2 - axe) / 5) ** 2)
+        return dict(_grille=dict(la0=72., lo0=-60., dla=.5, dlo=.5, nj=len(la2), ni=len(lo2), jpos=0), pmer=(101500 - 3500 * np.exp(-(((LO2 + 30 - 10 * ph) / 9) ** 2 + ((LA2 - 55) / 6) ** 2))).astype('f4'),
+                    z500=(5600 - 12 * (LA2 - 45) + 60 * np.sin(LO2 / 15 + ph)).astype('f4'), u300=(vit * .95).astype('f4'), v300=(vit * .3 * np.cos(LO2 / 15 + ph)).astype('f4'),
+                    z300=((9200 - 18 * (LA2 - 45) + 80 * np.sin(LO2 / 15 + ph)) * 9.80665).astype('f4'))
     def run_dispo(): return '2026-12-15T00:00:00Z'
     def echeances(run): return [0, 3, 6]
     def champs(run, echs):
@@ -86,7 +105,9 @@ def synthetique(INFO):
                       'tp': (np.clip(np.sin(LO / 3 + LA / 4), 0, None) * h).astype('f4'), 'sn': (np.clip(np.sin(LO / 3 + LA / 4), 0, None) * h * (LA > 50)).astype('f4'),
                       'cl': (50 + 50 * np.sin(LA / 2 + ph)).astype('f4'), 'cm': (40 + 40 * np.cos(LO / 3)).astype('f4'), 'ch': np.full(LA.shape, 20, 'f4'), 'cape': np.clip(300 * np.sin(LO / 2), 0, None).astype('f4'), 'sd': np.clip((LA - 42) / 10 + .4 * np.sin(LO), 0, 2).astype('f4'),
                       'niv': dict(p=P, t=np.stack([T0 - .0065 * 9.80665 * 0 - 6.5 * k for k in range(len(P))]).astype('f4'),
-                                  z=np.stack([(110 + 1500 * k) * 9.80665 * np.ones_like(LA) for k in range(len(P))]).astype('f4'), r=np.full((len(P),) + LA.shape, 70, 'f4'))}
+                                  z=np.stack([(110 + 1500 * k) * 9.80665 * np.ones_like(LA) for k in range(len(P))]).astype('f4'), r=np.full((len(P),) + LA.shape, 70, 'f4')),
+                      'u300': (35 + 35 * np.cos((LA - 48) / 4 + ph)).astype('f4'), 'v300': (12 * np.sin(LO / 6)).astype('f4'), 'z300': ((9150 - 40 * (LA - 45)) * 9.80665).astype('f4'),
+                      'europe': eu(ph)}
     return run_dispo, echeances, champs
 
 def main():
@@ -100,12 +121,14 @@ def main():
     if not run: sys.exit(f'{mod} : aucun run complet')
     log(mod.upper(), 'RUN', run)
     if os.environ.get('DEJA') == run: open(f'{OUT}/rien', 'w').write(run); log('run déjà publié, rien à faire'); return
-    echs = sorted(set(int(h) for h in echeances(run))); G, faits, avant, forme = None, [], {}, None
+    echs = sorted(set(int(h) for h in echeances(run))); G, faits, avant, forme = None, [], {}, None; GE, faits_eu = {}, []
     for h, F in champs(run, echs):
         g = F.pop('_grille'); g = {k: (int(v) if k in ('nj', 'ni', 'jpos') else float(v)) for k, v in g.items()}
         if G is None: G = g; forme = (G['nj'], G['ni'])
         elif g != G: sys.exit(f'grille changée à +{h} h : {g} au lieu de {G}')
         if 'pmer' not in F: log(f'+{h} h : pas de pression mer, échéance ignorée'); continue
+        E = F.pop('europe', None)
+        if E is not None and europe(OUT, h, E, GE): faits_eu.append(h)
         N = F.pop('niv', None); dir_ = {k: F.pop(k) for k in ('iso0', 'lpn') if k in F}   # iso0 / lpn fournis par le modèle (m, NaN là où il n'en donne pas)
         if N is not None:
             try: F.update(niveaux(N))
@@ -118,6 +141,7 @@ def main():
     if not faits: sys.exit(f'{mod} : aucune échéance écrite')
     M = {'run': run, 'mod': mod, 'nom': INFO.get('nom', mod), 'res': INFO.get('res'), 'source': INFO.get('source'), 'licence': INFO.get('licence'),
          'echeances': faits, 'grilles': {'fin': G}, 'total_s': round(time.time() - t0)}
+    if faits_eu: json.dump({**M, 'echeances': faits_eu, 'grilles': {'fin': GE['g']}, 'zone': 'europe'}, open(f'{OUT}/europe/mesures.json', 'w'), indent=0)
     json.dump(M, open(f'{OUT}/mesures.json', 'w'), indent=0); log('FINI', mod, len(faits), 'échéances en', M['total_s'], 's')
 
 if __name__ == '__main__': main()
