@@ -28,27 +28,25 @@ jobs:
         with: { ref: "${{ github.ref_name == 'main' && 'essai' || inputs.code || 'essai' }}" }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy scipy pillow requests pyproj global-land-mask tifffile openpyxl pyshp
+      - run: pip install -q numpy scipy pillow requests pyproj global-land-mask tifffile openpyxl pyshp netCDF4
       - name: Sonde épaisseur (temporaire)
         if: github.ref_name != 'main'
         continue-on-error: true
         run: |
           python - <<'PY'
-          import ftplib
+          import ftplib, io, netCDF4, numpy as np
           f = ftplib.FTP('ftp.awi.de', timeout=60); f.login()
-          def L(d, n=12):
-              try: x = f.nlst(d); print(d, len(x), x[:3], x[-n:]); return x
-              except Exception as e: print(d, 'ERR', e); return []
-          for h in ['nh', 'sh']:
-              a = L(f'/sea_ice/product/cryosat2_smos/v300/{h}')
-              for d in a[-3:]:
-                  b = L(d)
-                  for e in b[-2:]: L(e, 6)
-          for d in ['/sea_ice/product/cryosat2_smos', '/sea_ice/product/cryosat2_smos/v300', '/sea_ice']:
-              for x in f.nlst(d):
-                  if any(k in x.lower() for k in ('readme', 'licen', '.txt', '.pdf', 'terms')): print('DOC', x)
-          for x in f.nlst('/sea_ice/product/cryosat2_smos/v300'):
-              print('V300', x)
+          d = '/sea_ice/product/cryosat2_smos/v300/nh/LATEST'; L = sorted(x for x in f.nlst(d) if x.endswith('.nc')); u = L[-1]
+          sz = f.size(u); print('FICHIER', u, sz)
+          b = io.BytesIO(); f.retrbinary('RETR ' + u, b.write)
+          ds = netCDF4.Dataset('x', memory=b.getvalue())
+          print('DIMS', {k: len(v) for k, v in ds.dimensions.items()})
+          for k, v in ds.variables.items(): print('VAR', k, v.dimensions, v.shape, getattr(v, 'units', ''), getattr(v, 'long_name', '')[:80], getattr(v, 'grid_mapping', ''))
+          for k in ds.ncattrs(): print('ATTR', k, str(ds.getncattr(k))[:300])
+          for k, v in ds.variables.items():
+              if 'proj' in k.lower() or 'crs' in k.lower() or 'grid' in k.lower(): print('CRS', k, {a: str(v.getncattr(a))[:200] for a in v.ncattrs()})
+          for k in ('xc', 'yc', 'x', 'y'):
+              if k in ds.variables: x = ds.variables[k][:]; print('COORD', k, x[:3], x[-3:])
           PY
       - run: python outils/banquise.py 2>&1 | tee journal_banquise.txt; exit ${PIPESTATUS[0]}
         shell: bash
