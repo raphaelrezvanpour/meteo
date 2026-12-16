@@ -599,7 +599,10 @@ DEC.so = b => b > 250 ? -1 : Math.round(b / 2.5);   // ensoleillement : part de 
 DEC.n = DEC.gl = DEC.r; DEC.cl = DEC.cm = DEC.ch = DEC.c = b => Math.round(b / 2.55); DEC.u = DEC.ts = b => b / 20; DEC.tt = DEC.t; DEC.tq = DEC.tp;
 // colonnes ajoutées après les tendances (cles2, jcles2) : pression au niveau de la mer (hPa, par demi-hPa), altitude de l'isotherme 0 °C (m, par 20 m),
 // et pour les jours : direction du vent et humidité ; 255 = inconnu (un site plus ancien s'arrête aux tendances et ne les lit pas)
-const DEC2 = { pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5), fi: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };
+// rp (jcles2, collecte du 16/12 et après) : pluie de chaque pas des jours (mm), de l'échéance i à i + 1, même échelle logarithmique que tp mais pour le pas seul
+// (~0,01 mm près sous 0,5 mm, 3 % au-delà). Avant, seul le cumul tp existait : vers 30 à 45 mm de cumul, un octet valait ~1 mm et un pas de 3 h ne pouvait
+// valoir que 0 ou ~1 mm (Saint-Pierre-de-Chartreuse, lundi 21/12). Prévision plus ancienne (pas de rp) : tp comme avant.
+const DEC2 = { rp: b => b == null || b >= 255 ? null : (Math.exp(b / 255 * Math.log(2001)) - 1) / 10, pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5), fi: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };
 // Le fichier d'un département doit venir du MÊME calcul que previsions.json : sinon toutes les colonnes glissent (températures d'une autre heure,
 // iso 0 « sol » et pression 997 hPa lus dans les tendances : La Scia, 14/12 vers 20 h, juste après une publication). Dernière ligne du fichier
 // (collecte.signature) : runs et nombre de colonnes ; fichier plus ancien sans elle : on vérifie au moins sa largeur.
@@ -637,7 +640,11 @@ function commune(o) { if (Array.isArray(o)) o = lieu(o, 'c'); const v0 = enVille
     D.villes.push(q); if (D.jours) { const np = D.jours.pas.length; for (const k of JC) { if (D.jours[k]) D.jours[k].push(Array.from({ length: np }, (_, h) => DEC[k](b(p + h)))); p += np; } }
     if (D.tend && (D.communes.tcles || []).length) { const nt = D.tend.pas.length; for (const k of D.communes.tcles) { D.tend[k].push(Array.from({ length: nt }, (_, h) => DEC[({ t: 'tt', o: 'tt', s: 'ts', p: 'tq', q: 'tq' })[k]](b(p + h)))); p += nt; } }
     for (const k of D.communes.cles2 || []) { if (DEC2[k]) q[k] = Array.from({ length: NH }, (_, h) => DEC2[k](b(p + h))); p += NH; }
-    if (D.jours) { const np = D.jours.pas.length; for (const k of D.communes.jcles2 || []) { if (D.jours[k] && DEC2[k]) D.jours[k].push(Array.from({ length: np }, (_, h) => DEC2[k](b(p + h)))); p += np; } }
+    if (D.jours) { const np = D.jours.pas.length; for (const k of D.communes.jcles2 || []) { if (D.jours[k] && DEC2[k]) D.jours[k].push(Array.from({ length: np }, (_, h) => DEC2[k](b(p + h))));
+      // rp : pluie de chaque pas (collecte récente) ; le cumul tp de la commune, lu plus haut (~1 mm près vers 30 mm), est refait pas à pas (voir DEC2.rp)
+      if (k === 'rp' && D.jours.tp && D.jours.tp.length === D.villes.length) { const r = Array.from({ length: np }, (_, h) => DEC2.rp(b(p + h))), t = D.jours.tp[D.jours.tp.length - 1];
+        if (t && r.slice(0, -1).every(v => v != null)) { const u = [t[0]]; for (let h = 1; h < np; h++) u.push(u[h - 1] + r[h - 1]); D.jours.tp[D.jours.tp.length - 1] = u; } }
+      p += np; } }
     const v = { n: f.n, id: o.id, i: D.villes.length - 1, lo: f.lo, la: f.la, x: (f.lo + 12.6) * 64 / 1440, y: (Y1 - my(f.la)) * 64 / 900, cp: f.dep, com: { k: f.k, n: f.n, id: f.id, dep: f.dep, la: f.la, lo: f.lo, ty: f.ty, z: f.z } }; V.push(v); return v; }); }
 const DEJA = () => { try { return JSON.parse(localStorage.getItem('embellie-communes')) || {}; } catch { return {}; } }, retiens = v => { if (!v.com) return; const o = DEJA(); o[v.id] = v.com; try { localStorage.setItem('embellie-communes', JSON.stringify(o)); } catch {} };
 
