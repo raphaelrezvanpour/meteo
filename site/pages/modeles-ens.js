@@ -14,7 +14,7 @@ window.EMB_ENS = ({ root, ville, villeAuto, recherche, actif: signale }) => {
     rafales: { t: 'Rafales', u: 'km/h', q: s => `des rafales de plus de ${s} km/h en 24 h`, i: 'linear-gradient(135deg,#F2C84B,#F09C3C 55%,#EC583C)', moy: 'rafale moyenne', f: x => Math.round(x) + ' km/h' } };
   const PAN = { t: 'Panache', i: 'linear-gradient(180deg,#0C1522,#1D3346)' };
   const fr1 = n => (Math.round(n * 10) / 10).toFixed(1).replace('.', ',').replace(/^-/, '−'), sg = n => (n < 0 ? '−' : '') + Math.abs(n);
-  const paris = (ms, o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(ms));
+  const FMT = new Map(), paris = (ms, o) => { const k = JSON.stringify(o); let f = FMT.get(k); if (!f) FMT.set(k, f = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o })); return f.format(new Date(ms)); };   // formats gardés (en créer un coûte cher, plusieurs fois par seconde pendant la lecture)
   // run de l'ensemble, comme la vignette des autres modèles (pages/modeles.js) : « GEFS · run 06 h », « run mer. 06 h » quand il n'est pas du jour ; en entier au survol
   const JS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], p2 = h => String(h).padStart(2, '0');
   const auj = () => { const o = {}; for (const x of new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(Date.now())) o[x.type] = x.value; return `${o.year}-${o.month}-${o.day}`; };
