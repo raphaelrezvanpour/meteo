@@ -595,7 +595,8 @@ def volcans():
                               ('Piton de la Fournaise', 'France', -21.24, 55.71, '2026-12-08'), ('Sakurajima', 'Japan', 31.59, 130.66, '1955-10-13'),
                               ('Popocatépetl', 'Mexico', 19.02, -98.62, '2005-01-09'), ('Merapi', 'Indonesia', -7.54, 110.45, '1768-01-01'),
                               ('Fuego', 'Guatemala', 14.47, -90.88, '2002-01-04'), ('Reykjanes', 'Iceland', 63.85, -22.57, '2023-12-18')],
-                'semaine': {'Piton de la Fournaise': 'nouvelle', 'Etna': 'suite', 'Kīlauea': 'suite', 'Sakurajima': 'suite'}}
+                'semaine': {'Piton de la Fournaise': 'nouvelle', 'Etna': 'suite', 'Kīlauea': 'suite', 'Sakurajima': 'suite'},
+                'info': {}, 'hist': {}, 'liens': {}}
 
     # référence des volcans (nom, pays) : catalogue des volcans de l'Holocène, gardé en cache
     REF = lit_json('volcans_ref.json', None)
@@ -608,8 +609,39 @@ def volcans():
             REF[str(vn)] = [_champ(p, 'Volcano_Name', 'VolcanoName'), _champ(p, 'Country') or '', _champ(p, 'Latitude') or g[1], _champ(p, 'Longitude') or g[0]]
         log('  GVP volcans de référence :', len(REF))
         if REF: ecrit_json('volcans_ref.json', REF)
+    # fiche détaillée (page Volcans) : type et altitude de chaque volcan (catalogue de l'Holocène), gardés en cache 30 jours
+    INFO = lit_json('volcans_info.json', {})
+    if not INFO.get('fait') or (NOW - dt.datetime.fromisoformat(INFO['fait'])).days > 30:
+        try:
+            iv = {}
+            for f in wfs('Smithsonian_VOTW_Holocene_Volcanoes', n=3000):
+                p = f.get('properties', {}); vn = _champ(p, 'Volcano_Number', 'VolcanoNumber')
+                if vn is None: continue
+                el = _champ(p, 'Elevation', 'Elevation_m', 'ElevationMeters')
+                try: el = int(round(float(el))) if el not in (None, '') else None
+                except Exception: el = None
+                iv[str(vn)] = [_champ(p, 'Primary_Volcano_Type', 'PrimaryVolcanoType', 'Volcano_Type') or '', el]
+            if iv: INFO = {'fait': NOW.isoformat(timespec='minutes'), 'v': iv}; ecrit_json('volcans_info.json', INFO)
+            log('  GVP types et altitudes :', len(iv))
+        except Exception as e: log('  GVP types et altitudes :', e)
     # éruptions en cours : catalogue des éruptions depuis 1960, drapeau « ContinuingEruption »
     feats = wfs('E3WebApp_Eruptions1960', n=20000)
+    if feats: log('  GVP champs des éruptions :', sorted(feats[0].get('properties', {}).keys())[:40])
+    # historique par volcan (fiche) : éruptions depuis 1960, début, fin, VEI
+    def _date(p, q):
+        y, m_, d_ = _champ(p, q + 'Year'), _champ(p, q + 'Month'), _champ(p, q + 'Day')
+        try: return f'{int(y):04d}-{int(m_ or 1):02d}-{int(d_ or 1):02d}' if y not in (None, '') and int(y) > 0 else None
+        except Exception: return None
+    hist = {}
+    for f in feats:
+        p = f.get('properties', {}); vn = str(_champ(p, 'VolcanoNumber', 'Volcano_Number'))
+        vei = _champ(p, 'ExplosivityIndexMax', 'VEI', 'ExplosivityIndex')
+        try: vei = int(vei) if vei not in (None, '') else None
+        except Exception: vei = None
+        cont = str(_champ(p, 'ContinuingEruption')).strip().lower() in ('true', '1', 'yes', 'y', 'continuing')
+        d0 = _date(p, 'StartDate')
+        if d0: hist.setdefault(vn, []).append([d0, None if cont else _date(p, 'EndDate'), vei, 1 if cont else 0])
+    for vn in hist: hist[vn] = sorted(hist[vn], key=lambda h: h[0], reverse=True)[:6]
     vals = {}
     for f in feats: c_ = str(f.get('properties', {}).get('ContinuingEruption')); vals[c_] = vals.get(c_, 0) + 1
     log('  GVP éruptions :', len(feats), '; ContinuingEruption :', vals)
@@ -627,7 +659,7 @@ def volcans():
         if nom and la is not None and (nom not in erup or (deb or '') > (erup[nom][4] or '')):
             erup[nom] = (nom, ref[1], float(la), float(lo), deb, vn)
     # cette semaine : flux RSS du rapport hebdomadaire (titre « Nom (Pays) - Report for … - New Eruptive Activity | New Activity/Unrest | Continuing Activity »)
-    sem = {}
+    sem = {}; liens = {}
     if True:
         try:
             x = ET.fromstring(_get(GVP_RSS, timeout=60).content)
@@ -643,6 +675,7 @@ def volcans():
                     try: fin_ = dt.datetime.strptime(f'{mm.group(1)} {mm.group(2)} {mm.group(3)}', '%d %B %Y').date().isoformat()
                     except Exception: fin_ = None
                 if vn: sem[vn] = ('nouvelle' if re.search(r'-\s*new\b', ti.lower()) or 'new activity' in cat.lower() else 'suite', fin_)
+                if vn and (it.findtext('link') or '').startswith('http'): liens[vn] = it.findtext('link').strip()
             log('  GVP RSS :', len(items), 'éléments,', len(sem), 'volcans reconnus,', sum(v == 'nouvelle' for v in sem.values()), 'nouveaux')
         except Exception as e: log('  GVP RSS :', e)
     semn = {}
@@ -653,12 +686,38 @@ def volcans():
     for vn, st in sem.items():
         r_ = REF.get(vn)
         if r_ and r_[0] not in erup and r_[2] is not None: erup[r_[0]] = (r_[0], r_[1], float(r_[2]), float(r_[3]), None, vn, True)
-    return {'eruptions': list(erup.values()), 'semaine': semn}
+    return {'eruptions': list(erup.values()), 'semaine': semn, 'info': INFO.get('v', {}), 'hist': hist, 'liens': liens,
+            'vn_nom': {v[0]: vn for vn, v in REF.items() if v[0]}}
 VOLC = essai('volcans (GVP)', volcans)
 ETAT['gvp'] = 'ok' if VOLC is not None else 'panne'
 def pays_fr(p):
     k = _cle(p.split(',')[0].split('-')[0] if p else '')
     return PAYS.get(k, (p, ''))[0] if p else None
+# fiche détaillée d'un volcan (page Volcans) : numéro GVP (lien vers sa fiche), type en français, altitude, VEI de l'éruption en cours,
+# dernières éruptions depuis 1960 [début, fin ou None, VEI, en cours 0/1], lien vers son paragraphe du rapport hebdomadaire
+TYPE_FR = [('stratovolcano', 'stratovolcan'), ('shield', 'volcan bouclier'), ('caldera', 'caldeira'), ('complex', 'volcan complexe'),
+           ('submarine', 'volcan sous-marin'), ('lava dome', 'dôme de lave'), ('volcanic field', 'champ volcanique'), ('pyroclastic cone', 'cône pyroclastique'),
+           ('fissure', 'fissures éruptives'), ('maar', 'maar'), ('tuff cone', 'cône de tuf'), ('lava cone', 'cône de lave'), ('compound', 'volcan composé')]
+def type_fr(t):
+    t = (t or '').lower()
+    for k, v in TYPE_FR:
+        if k in t: return v
+    return t or None
+def fiche_v(o, vn, nom):
+    if not VOLC: return
+    vn = str(vn) if vn not in (None, 'None') else VOLC.get('vn_nom', {}).get(nom)
+    if not vn: return
+    o['vn'] = vn
+    inf = VOLC.get('info', {}).get(vn)
+    if inf:
+        if type_fr(inf[0]): o['type'] = type_fr(inf[0])
+        if inf[1] is not None: o['alt'] = inf[1]
+    h = VOLC.get('hist', {}).get(vn)
+    if h:
+        o['hist'] = h
+        enc = [x for x in h if x[3]]
+        if enc and enc[0][2] is not None: o['vei'] = enc[0][2]
+    if VOLC.get('liens', {}).get(vn): o['lien'] = VOLC['liens'][vn]
 VL = []
 if VOLC:
     sem = VOLC['semaine']
@@ -672,10 +731,15 @@ if VOLC:
              'nouveau': etat == 'nouvelle', 'semaine': etat is not None, 'fr': bool(f_), 'rapport': rap}
         if agit: o['agitation'] = True
         o['etat'] = 'en agitation' if agit else 'en éruption'
+        fiche_v(o, e_[5] if len(e_) > 5 else None, nom)
         VL.append(o)
     VL.sort(key=lambda v: (not v['fr'], not v['nouveau'], not v['semaine'], v['nom']))
 VFR = [{'nom': n, 'ou': ou, 'etat': ('en éruption' if any(v['nom'] == n and not v.get('agitation') for v in VL) else
                                      'en agitation' if any(v['nom'] == n for v in VL) else 'calme')} for n, ou in VOLC_FR.items() if n in ('Piton de la Fournaise', 'Soufrière Guadeloupe', 'Pelée', 'Fani Maoré')]
+for o_ in VFR:   # fiche des volcans français, même au calme (nom GVP : « Soufriere Guadeloupe », « Pelee », « Fani Maore »)
+    vnn = VOLC.get('vn_nom', {}) if VOLC else {}
+    nn = next((k for k in vnn if norm(k) == norm(o_['nom'])), None)
+    if nn: fiche_v(o_, vnn[nn], nn)
 
 # ====================================================================== 5. cartes
 FOND, TERRE, COTE, PLAQUE, TERRE_FR = (19, 33, 61), (43, 58, 92), (112, 128, 160), (231, 182, 99), (60, 78, 118)
