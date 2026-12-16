@@ -1761,6 +1761,66 @@ body.accb .top .find{visibility:hidden}   /* la recherche est dans le choix de l
   .ck-C{left:10px;right:10px;width:auto;transform:none;grid-template-columns:auto minmax(0,1fr);border-radius:20px;padding:12px 14px;gap:10px 12px;animation-name:ck-in}.ck-C .ck-b{grid-column:1/-1}.ck-C .ck-c{font-size:13px}.ck-C .ck-i{width:40px;height:35px}.ck-C .ck-h{align-self:start;margin-top:2px}}
 @media(prefers-reduced-motion:reduce){.ck,.ck-ray{animation:none!important}.ck-b button{transition:none}}
 @media print{.ck{display:none}}
+/* « Ton avis » (maquette validée par Raph le 16/12) : bulle repliée, panneau de note (pictos météo) + commentaire, merci, feuille du bas sur téléphone,
+   lien du pied de page. Mêmes couleurs, rayons, ombres et boutons que le bandeau cookies (.ck) et les feuilles de détail (.dt-f / .dt-p).
+   Préfixe avis- (la classe .av existe déjà dans le tableau des prochains jours). */
+.avis{position:fixed;z-index:58;right:24px;bottom:24px;width:360px;padding:14px 16px 14px;border-radius:22px;background:#fff;color:var(--k);box-shadow:0 18px 48px rgba(12,21,34,.16),0 2px 6px rgba(12,21,34,.06);font-size:14px;line-height:1.45;animation:ck-in .5s cubic-bezier(.2,.8,.2,1) both}
+.avis-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;border-radius:50%;background:none;color:var(--mu);font-size:15px}.avis-x:hover{background:#F2F5F8}
+.avis-i{flex:none;width:40px;height:40px;border-radius:12px;background:#FFF5DE;display:flex;align-items:center;justify-content:center}.avis-i img{width:30px;height:30px}
+.avis-h{display:flex;align-items:center;gap:12px;padding-right:30px}
+.avis-t strong{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:1.25}
+.avis-t>span{display:block;margin-top:2px;color:#46525F;font-size:13.5px;line-height:1.4}
+.avis-go{height:40px;padding:0 18px;border:0;border-radius:999px;background:var(--bl);color:#fff;font-weight:600;font-size:14.5px;white-space:nowrap;transition:background .15s,transform .15s}.avis-go:hover{background:#0A4FD0;transform:translateY(-1px)}
+.avis-r .avis-go{margin:12px 0 0 52px}
+.avis-o{width:392px;padding:18px 20px 16px}
+.avis-o h2,.avis-m h2{font-size:18px;line-height:1.2;letter-spacing:-.015em}
+.avis-l{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 8px;font-weight:600;font-size:13.5px}.avis-l small{font-weight:400;color:var(--mu);font-size:12.5px}
+.avis-n{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.avis-n button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0 6px;border:1px solid #DFE5EA;border-radius:14px;background:#fff;color:var(--mu);font-size:11.5px;font-weight:500;line-height:1.15;transition:border-color .15s,background .15s}
+.avis-n button:hover{border-color:#B9C6D6}
+.avis-n img{width:38px;height:38px}
+.avis-n button[aria-checked=true]{border-color:var(--bl);background:#EAF1FE;color:var(--k);font-weight:600;box-shadow:inset 0 0 0 1px var(--bl)}
+.avis-n.avis-choisi button:not([aria-checked=true]) img{opacity:.55;filter:saturate(.6)}
+.avis-c{position:relative}
+.avis-c textarea{display:block;width:100%;height:96px;padding:10px 12px 22px;border:1px solid #8A97A5;border-radius:12px;background:#fff;font:inherit;font-size:15px;line-height:1.4;color:var(--k);resize:none}
+.avis-c textarea::placeholder{color:var(--mu)}
+.avis-c textarea:focus{outline:none;border-color:var(--bl);box-shadow:0 0 0 3px rgba(11,92,240,.18)}
+.avis-c textarea[aria-invalid=true]{border-color:#C2410C}
+.avis-c small{position:absolute;right:11px;bottom:6px;font-size:11.5px;color:#8A97A5;font-variant-numeric:tabular-nums}
+.avis-err{margin-top:8px;color:#B42318;font-size:13px;line-height:1.4}
+.avis-s{display:block;width:100%;height:44px;margin-top:14px;border:0;border-radius:999px;background:var(--bl);color:#fff;font-weight:600;font-size:15px}
+.avis-s:disabled{background:#C9D3DD;color:#fff}
+.avis-a{margin-top:9px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;color:var(--mu)}.avis-a svg{flex:none}
+.avis-m{width:360px;padding:18px 20px 16px}
+.avis-m p{margin-top:8px;color:#46525F;font-size:14px}
+.avis-m .avis-f{margin-top:12px;height:40px;padding:0 18px;border:1px solid #DFE5EA;border-radius:999px;background:#fff;color:var(--k);font-weight:600;font-size:14.5px}
+/* lien permanent du pied de page (colonne À propos) */
+.pd-avis{display:inline-flex;align-items:center;white-space:nowrap;padding:5px 0;border:0;background:none;color:#D5DDEA;font-size:inherit;text-align:left}.pd-avis:hover{color:#fff;text-decoration:underline}
+.pd-avis b{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:rgba(255,210,122,.16);color:#FFD27A;font-size:11.5px;font-weight:700}
+/* téléphone : bulle et merci posés au-dessus de la barre d'onglets, comme le bandeau cookies */
+@media(max-width:900px){
+  .avis{left:10px;right:10px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom));border-radius:20px;font-size:13.5px}
+  .avis-r{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 12px 11px 14px}
+  .avis-r .avis-h{padding:0;gap:0}.avis-r .avis-i{display:none}
+  .avis-r .avis-t strong{font-size:14px}.avis-r .avis-t>span{font-size:12.5px;line-height:1.35}
+  .avis-r .avis-go{margin:0;height:38px;padding:0 14px;font-size:14px}
+  .avis-r .avis-x{top:-12px;right:-6px;width:30px;height:30px;font-size:12px;background:#fff;box-shadow:0 2px 8px rgba(12,21,34,.18)}
+  .pd-avis{padding:8px 0}
+  .avis-o,.avis-m{padding:16px 16px 14px}
+  .avis-n img{width:34px;height:34px}
+  .avis-c textarea{height:84px;font-size:16px}
+}
+/* feuille du bas (téléphone) : même voile et même feuille que les détails Air / Fête du jour (.dt-f, .dt-p) */
+.avis-v{position:fixed;inset:0;z-index:59;background:rgba(15,25,45,.42)}
+.avis.avis-fb{left:0;right:0;bottom:0;width:auto;max-height:92vh;overflow:auto;z-index:61;border-radius:20px 20px 0 0;padding:8px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.18);animation:none}
+.avis-fb::before{content:"";display:block;width:40px;height:4px;margin:0 auto 12px;border-radius:2px;background:#D5DCE4}
+.avis-fb .avis-x{top:18px;right:12px;width:34px;height:34px;background:#F1F4F8;color:var(--k);font-size:14px;box-shadow:none}
+.avis-fb h2{font-size:20px}
+.avis-fb .avis-n img{width:40px;height:40px}.avis-fb .avis-n button{padding:9px 0 7px;font-size:12px}
+.avis-fb .avis-c textarea{height:120px}
+.avis-fb .avis-s{height:48px;font-size:16px}
+@media(prefers-reduced-motion:reduce){.avis{animation:none}.avis-go{transition:none}}
+@media print{.avis,.avis-v{display:none}}
 /* frise graduée sous la barre de lecture : jours, heures, « maintenant » (accueil, page Carte, Cartes des modèles) */
 .lec .frw{flex:1;min-width:0;position:relative;align-self:stretch}
 .lec .frw .rng{position:absolute;left:0;right:0;top:0;width:100%;height:33px}

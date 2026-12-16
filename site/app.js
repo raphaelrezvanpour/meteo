@@ -59,6 +59,14 @@ const H = h => { if (!NAVA.chemin) return '#' + h; const c = CHEM(h); if (!c) re
    Temps par page : « visible » = onglet affiché ; « actif » = visible et utilisé (toucher, clic, touche, défilement, souris) dans la dernière minute.
    Branché sur MESURE : vue() (nouvelle page), titre() (titre posé), ev() (actions : carte, recherche, alerte…), emb-ville (ville de l'accueil),
    et Play (lecture d'une animation). Essai : node outils/suivi_test.js */
+// robots (agent, webdriver, navigateur sans langue ni écran, préchargement) et type d'appareil : mêmes règles pour le traceur et pour « Ton avis » (AVIS_FAB)
+const SUIVI_ROBOT = W => { const D = W.document || {}, N = W.navigator || {}, ua = N.userAgent || '', sc = W.screen || {};
+  return !!N.webdriver || /bot\b|bot\/|crawl|spider|slurp|facebookexternalhit|facebookcatalog|meta-external|headless|lighthouse|pagespeed|inspectiontool|mediapartners|adsbot|feedfetcher|google-read-aloud|bingpreview|yandex|baidu|petalbot|ahrefs|semrush|mj12|dataforseo|bytespider|gptbot|claudebot|perplexity|python|curl\/|wget|httpclient|okhttp|phantom|puppeteer|playwright|selenium|prerender/i.test(ua)
+    || !(N.languages && N.languages.length) || !(sc.width > 0) || D.visibilityState === 'prerender'; };
+const SUIVI_APPAREIL = W => { const N = W.navigator || {}, ua = N.userAgent || '';
+  const tab = /iPad|Tablet|PlayBook|Silk|Kindle/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (/Macintosh/.test(ua) && N.maxTouchPoints > 1);
+  const mob = !tab && (/Mobi|iPhone|iPod|Windows Phone/i.test(ua) || !!(N.userAgentData && N.userAgentData.mobile));
+  return tab ? 'tablette' : mob ? 'mobile' : 'ordinateur'; };
 const SUIVI_FAB = (W, o = {}) => {
   const D = W.document, N = W.navigator || {}, L = W.location, now = o.now || (() => Date.now()), RIEN = { page() {}, adresse() {}, titre() {}, act() {}, envoie() {}, etat: 'off' };
   let LS = null; try { LS = W.localStorage; } catch (e) {}
@@ -72,9 +80,7 @@ const SUIVI_FAB = (W, o = {}) => {
   const poste = (txt, fin) => { if (lit('suivi-non') && txt.indexOf('"moi"') < 0) return; try { if (fin && N.sendBeacon && N.sendBeacon(URL_, new Blob([txt], { type: 'text/plain' }))) return; } catch (e) {}
     try { const f = W.fetch; f(URL_, { method: 'POST', body: txt, keepalive: txt.length < 60000, headers: { 'content-type': 'text/plain' }, credentials: 'omit' }).catch(() => {}); } catch (e) {} };
   const ua = N.userAgent || '', sc = W.screen || {};
-  const robot = N.webdriver || /bot\b|bot\/|crawl|spider|slurp|facebookexternalhit|facebookcatalog|meta-external|headless|lighthouse|pagespeed|inspectiontool|mediapartners|adsbot|feedfetcher|google-read-aloud|bingpreview|yandex|baidu|petalbot|ahrefs|semrush|mj12|dataforseo|bytespider|gptbot|claudebot|perplexity|python|curl\/|wget|httpclient|okhttp|phantom|puppeteer|playwright|selenium|prerender/i.test(ua)
-    || !(N.languages && N.languages.length) || !(sc.width > 0) || D.visibilityState === 'prerender';
-  if (robot) return Object.assign({}, RIEN, { etat: 'robot' });
+  if (SUIVI_ROBOT(W)) return Object.assign({}, RIEN, { etat: 'robot' });
   if (lit('suivi-non')) return Object.assign({}, RIEN, { etat: 'refus' });
   const t0 = now();
   if (lit('moi')) { const m = lit('moi-vu'); if (m == null || !(t0 - m < 30 * 6e4)) { ecrit('moi-vu', t0); poste(JSON.stringify({ v: 1, moi: 1 }), true); } return Object.assign({}, RIEN, { etat: 'moi' }); }
@@ -88,10 +94,8 @@ const SUIVI_FAB = (W, o = {}) => {
     const so = u('source').toLowerCase(), meta = /^(fb|facebook|ig|instagram|meta|an|audience_network|messenger|msg|threads)$|facebook|instagram/.test(so);
     const prov = meta || (!so && q.has('fbclid')) || /(^|\.)(facebook|instagram|messenger|threads)\.(com|net)$/.test(r) ? 'meta' : q.has('gclid') || q.has('gbraid') || q.has('wbraid') || /(^|\.)google\.[a-z.]+$/.test(r) || so === 'google' ? 'google'
       : /(^|\.)(bing|duckduckgo|qwant|ecosia|yahoo|search\.brave|startpage|lilo)\.[a-z.]+$/.test(r) ? 'moteur' : so || r ? 'site' : 'direct';
-    const tab = /iPad|Tablet|PlayBook|Silk|Kindle/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (/Macintosh/.test(ua) && N.maxTouchPoints > 1);
-    const mob = !tab && (/Mobi|iPhone|iPod|Windows Phone/i.test(ua) || !!(N.userAgentData && N.userAgentData.mobile));
     s = { id: alea(), d: t0, nv: vi.n === 1 ? 1 : 0, n: vi.n, i: 0, a: 0, v: 0, al: 0,
-      m: { ap: tab ? 'tablette' : mob ? 'mobile' : 'ordinateur', ew: Math.round(sc.width) || 0, eh: Math.round(sc.height) || 0, pr: prov,
+      m: { ap: SUIVI_APPAREIL(W), ew: Math.round(sc.width) || 0, eh: Math.round(sc.height) || 0, pr: prov,
         us: u('source'), um: u('medium'), uc: u('campaign'), ua: u('content'), ut: u('term'), rf: r.slice(0, 100) } }; }
   // garde aussi la dernière page de la visite (dp) : chemin + ancre (k), temps, onglet caché (h) ou page fermée (f, déjà comptée dans s.a/s.v)
   const garde = () => { if (P) s.dp = { i: P.i, k: P.k, ch: P.ch, ti: P.ti, de: P.de, act: P.act, vis: P.vis, ac: P.ac, h: D.visibilityState !== 'visible' ? 1 : 0 }; ecrit('visite', s); };
@@ -99,10 +103,10 @@ const SUIVI_FAB = (W, o = {}) => {
   // onglet resté ouvert plus de 30 min sans rien : la suite est une nouvelle visite (venue de l'intérieur du site : « direct »)
   const relance = t => { if (t - s.d < 30 * 6e4) return; const l = lit('visite'); if (l && l.id !== s.id && t - l.d < 30 * 6e4) { s = l; return; }
     vi = lit('vid') || vi; vi.n = (vi.n || 0) + 1; ecrit('vid', vi); s = { id: alea(), d: t, nv: 0, n: vi.n, i: 0, a: 0, v: 0, al: 0, m: Object.assign({}, s.m, { pr: 'direct', us: '', um: '', uc: '', ua: '', ut: '', rf: '' }) }; };
-  let geste = t0, dern = t0, villeEtat = null, sale = new Map(), E = [], mod = false, envoiDern = t0;
+  let geste = t0, dern = t0, villeEtat = null, sale = new Map(), E = [], mod = false, envoiDern = t0, actC = 0;   // actC : temps actif depuis le chargement (ms), lu par « Ton avis »
   const pageRow = p => ({ i: p.i, ch: p.ch, ti: p.ti, de: p.de, a: Math.round(p.act / 1000), v: Math.round(p.vis / 1000), ac: p.ac || undefined });
   const compte = () => { const t = now(), dt = Math.min(Math.max(t - dern, 0), 2000); dern = t; if (!P || D.visibilityState !== 'visible') return;
-    P.vis += dt; if (t - geste <= 6e4) P.act += dt; sale.set(P.i, P); };
+    P.vis += dt; if (t - geste <= 6e4) { P.act += dt; actC += dt; } sale.set(P.i, P); };
   const ferme = () => { if (!P) return; compte(); s.a += Math.round(P.act / 1000); s.v += Math.round(P.vis / 1000); sale.set(P.i, P); P.fin = 1; garde(); s.dp.f = 1; ecrit('visite', s); P = null; };
   /* nouvelle page. Même chemin (et même ancre) que la page en cours, ou que la dernière page de la visite si elle est fermée ou son onglet caché
      (rechargement, retour depuis le cache, navigateur intégré de Facebook/Instagram qui recharge) : on continue cette page, sans en ouvrir une autre.
@@ -124,7 +128,7 @@ const SUIVI_FAB = (W, o = {}) => {
     if (P) sale.set(P.i, P);   // la page en cours repart au prochain envoi (son temps continue)
     garde(); mod = false; poste(JSON.stringify(corps), fin); };
   const ACT = { carte_ouverte: ['couche', 'depuis'], recherche_lieu: ['lieu', 'type', 'zone'], alerte_creee: ['type', 'page'], animation: ['quoi'], noel_commune: [], noel_meteo: [],
-    ville_devinee: ['mode', 'ville'], ville_choisie: ['depuis', 'ville'], ville_aucune: [] };
+    ville_devinee: ['mode', 'ville'], ville_choisie: ['depuis', 'ville'], ville_aucune: [], avis: ['note'] };
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
   // ville de l'accueil (voir MESURE.ville) : état gardé pour la page d'accueil, première façon de la trouver et premier choix de la visite
@@ -140,7 +144,8 @@ const SUIVI_FAB = (W, o = {}) => {
      la nouvelle adresse, sans en ouvrir une autre ; la ville de l'accueil ne s'attache qu'à « / » */
   const adresse = (ch, h) => { if (!P) return; const c = String(ch || '/').slice(0, 200), k = c + String(h || '').slice(0, 100); if (P.k === k) return;
     P.ch = c; P.k = k; if (c === '/') { if (villeEtat) P.ac = villeEtat; } else delete P.ac; sale.set(P.i, P); mod = true; garde(); };
-  const S = { etat: 'on', page: ch => ouvre(ch), adresse, titre: t => { if (P && t && P.ti !== String(t).slice(0, 120)) { P.ti = String(t).slice(0, 120); sale.set(P.i, P); mod = true; } }, act, envoie, ferme, _it: it, _s: () => s };
+  const S = { etat: 'on', page: ch => ouvre(ch), adresse, titre: t => { if (P && t && P.ti !== String(t).slice(0, 120)) { P.ti = String(t).slice(0, 120); sale.set(P.i, P); mod = true; } }, act, envoie, ferme, _it: it, _s: () => s,
+    actif: () => { compte(); return actC; }, ids: () => ({ vid: vi.id, sid: s.id }) };
   /* page d'arrivée : l'adresse qu'elle aura une fois réécrite par le site (o.arrivee : « /?utm…#carte » d'une pub → « /carte »), sinon l'adresse telle quelle.
      Sans ça, une arrivée sur « /#carte » était comptée comme l'accueil « / » (et la ville devinée s'y attachait : « Accueil · ville devinée »). */
   let ar = null; try { ar = o.arrivee ? o.arrivee() : null; } catch (e) {}
@@ -151,6 +156,52 @@ const SUIVI_FAB = (W, o = {}) => {
 // ancre d'un lieu pas encore connue (null, ou V pas encore défini) : adresse telle quelle, corrigée ensuite par SUIVI.adresse (posa)
 const SUIVI = (() => { try { return SUIVI_FAB(window, { arrivee: () => { if (!NAVA.chemin || !location.hash) return null; let c = null; try { c = CHEM(NAVA.ancre); } catch (e) {} return c ? { ch: c, h: '' } : null; } }); } catch (e) { return { page() {}, titre() {}, act() {}, envoie() {}, adresse() {}, etat: 'erreur' }; } })();
 /* SUIVI:fin */
+/* ---------- AVIS:debut — « Ton avis » : une bulle propose de noter Embellie (pictos météo, de l'orage au grand soleil) et de laisser une idée ----------
+   Moteur d'apparition, sans affichage (composant Avis plus bas ; essai : node outils/avis_test.js). La bulle se montre :
+   • sur embelliemeteo.com seulement (comme le traceur), jamais pour un robot (SUIVI_ROBOT) ni sur un appareil de Raph (?moi=1, voir SUIVI) ;
+   • après 40 s d'utilisation active depuis le chargement (onglet visible et geste dans la minute : le temps « actif » du traceur SUIVI, ou le même
+     compte fait ici si le traceur est refusé), ou dès la 2e page vue ; jamais dans les 10 premières secondes ;
+   • jamais sur la page d'arrivée d'une pub (utm_* ou fbclid dans l'adresse au chargement) : à une autre page de la même visite, si ;
+   • pas tant que le bandeau cookies, le message de Google, une feuille de détail ou un menu plein écran est ouvert (o.bloque) ; sur mobile, elle
+     s'efface tant que la frise d'une carte est dans le bas de l'écran (o.cache) ;
+   • une fois par appareil (embellie-avis) : la croix, Échap ou l'envoi la ferment pour de bon, et aussi trois visites où elle s'est montrée sans clic.
+   Le lien « Donner mon avis » du pied de page ouvre toujours le panneau (ouvre('pied')). */
+const AVIS_FAB = (W, o = {}) => {
+  const D = W.document, L = W.location, now = o.now || (() => Date.now()), S = o.suivi || {};
+  let LS = null; try { LS = W.localStorage; } catch (e) {}
+  const lit = k => { try { return JSON.parse(LS.getItem('embellie-' + k)); } catch (e) { return null; } }, ecrit = (k, v) => { try { LS.setItem('embellie-' + k, JSON.stringify(v)); } catch (e) {} };
+  const q = new URLSearchParams(L.search || ''), hote = o.hote != null ? o.hote : /(^|\.)embelliemeteo\.com$/.test(L.hostname || '');
+  const pub = [...q.keys()].some(k => /^(utm_|fbclid$)/i.test(k)), moi = q.get('moi') === '1' || (q.get('moi') !== '0' && !!lit('moi'));
+  const bloque = o.bloque || (() => false), cache = o.cache || (() => false), FN = new Set(), dit = () => FN.forEach(f => f());
+  let e = lit('avis') || {}; const t0 = now();
+  let fin = !hote || SUIVI_ROBOT(W) || moi || !!e.fin, pages = 1, vue = false, ouvert = false, vis = false;
+  // temps actif depuis le chargement : celui du traceur s'il tourne ; sinon même règle ici (onglet visible, geste dans la minute)
+  const duTraceur = S.etat === 'on' && typeof S.actif === 'function';
+  let actif = 0, geste = t0, dern = t0;
+  if (!duTraceur && !fin) for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'mousemove']) W.addEventListener(ev, () => { geste = now(); }, { passive: true, capture: true });
+  const tempsActif = () => { if (duTraceur) return S.actif(); const t = now(), dt = Math.min(Math.max(t - dern, 0), 2000); dern = t;
+    if (D.visibilityState === 'visible' && t - geste <= 6e4) actif += dt; return actif; };
+  const montre = () => vue && !fin && !ouvert && !bloque() && !cache();
+  const maj = () => { const v = montre(); if (v !== vis) { vis = v; dit(); } };
+  const tick = () => { const ta = fin || vue ? 0 : tempsActif(); if (fin || vue) return maj(); const t = now();
+    if (t - t0 < 10e3 || !(ta >= 40e3 || pages >= 2) || (pub && pages === 1) || bloque() || cache()) return;
+    // visite : celle du traceur (sid) ; sans traceur, 30 min sans voir la bulle = nouvelle visite
+    const sid = typeof S.ids === 'function' ? S.ids().sid : null, nouvelle = sid ? sid !== e.sid : !(e.d && t - e.d < 30 * 6e4);
+    if (nouvelle) { if ((e.n || 0) >= 3 && !e.o) { e.fin = 'ignoree'; ecrit('avis', e); fin = true; return; } e.n = (e.n || 0) + 1; if (sid) e.sid = sid; }
+    e.d = t; ecrit('avis', e); vue = true; maj(); };
+  const it = W.setInterval(tick, 1000);
+  const ferme = pourquoi => { e = lit('avis') || e; e.fin = pourquoi === 'envoi' || !e.fin ? pourquoi : e.fin; e.d = now(); ecrit('avis', e); fin = true; ouvert = false; maj(); };
+  return { montre: () => vis, abonne: f => { FN.add(f); return () => FN.delete(f); }, maj, _tick: tick, _it: it, _e: () => e, _actif: () => tempsActif(),
+    page: () => { pages += 1; if (vue && !fin) { e.d = now(); ecrit('avis', e); } tick(); },
+    ouvre: depuis => { ouvert = true; if (depuis === 'bulle') { e.o = 1; ecrit('avis', e); } maj(); },
+    ferme: () => ferme('croix'), envoye: () => ferme('envoi'), etat: () => (ouvert ? 'ouvert' : fin ? 'fin' : vis ? 'bulle' : vue ? 'cachee' : 'attente') }; };
+// bloque : bandeau cookies, message de consentement de Google, feuille de détail (Air, Fête du jour…), menu ou panneau plein écran (hors « Ton avis »)
+const AVIS_BLOQUE = () => { try { return [...document.querySelectorAll('section.ck, .dt-f, .fc-consent-root, [aria-modal]')].some(n => !n.closest('.avis') && n.getClientRects().length > 0); } catch (e) { return false; } };
+// cache (téléphone) : la barre de lecture et la frise d'une carte sont dans le bas de l'écran, là où se pose la bulle (au-dessus de la barre d'onglets) ;
+// pas celle de la vignette de l'accueil, coupée par son cadre (invisible)
+const AVIS_CACHE = () => { try { if (!MQM.matches) return false; const h = innerHeight; return [...document.querySelectorAll('.lec')].some(n => { if (n.closest('.vm-vign')) return false; const r = n.getBoundingClientRect(); return r.height > 0 && r.bottom > h - 200 && r.top < h; }); } catch (e) { return false; } };
+const AVIS = (() => { try { return AVIS_FAB(window, { suivi: SUIVI, bloque: AVIS_BLOQUE, cache: AVIS_CACHE }); } catch (e) { return { montre: () => false, abonne: () => () => {}, maj() {}, page() {}, ouvre() {}, ferme() {}, envoye() {}, etat: () => 'erreur' }; } })();
+/* AVIS:fin */
 /* ---------- mesure du parcours : pages vues et événements (Google Analytics ; pixel Meta s'il est chargé et pas refusé) ----------
    Google ne voit pas seul les changements de page du site (history.pushState puis hashchange) : une page vue part à chaque vraie navigation
    (go() sans remplacement, retour ou avance du navigateur, ancre tapée), dès que TETE a posé le titre de la nouvelle page, au plus tard 2,5 s après.
@@ -160,7 +211,7 @@ const MESURE = { rempl: false, att: null, prec: location.href,
   ga(...a) { try { if (typeof window.gtag === 'function') window.gtag(...a); } catch (e) {} },
   ev(nom, p) { SUIVI.act(nom, p); MESURE.ga('event', nom, p); try { if (window.fbq && CK.etat() !== 'non') window.fbq('trackCustom', nom, p); } catch (e) {} },
   // nouvelle page : la précédente encore en attente part d'abord (avec son adresse) ; celle-ci attend son titre
-  vue() { MESURE.part(true); const a = { h: ANCR(), u: location.href }; a.t = setTimeout(() => MESURE.part(), 2500); MESURE.att = a; SUIVI.page(location.pathname); },
+  vue() { MESURE.part(true); const a = { h: ANCR(), u: location.href }; a.t = setTimeout(() => MESURE.part(), 2500); MESURE.att = a; SUIVI.page(location.pathname); AVIS.page(); },
   titre(h) { SUIVI.titre(document.title); const a = MESURE.att; if (a && a.h === h) MESURE.part(); },
   part(vieille) { const a = MESURE.att; if (!a) return; MESURE.att = null; clearTimeout(a.t); const u = vieille ? a.u : location.href;
     MESURE.ga('event', 'page_view', { page_location: u, page_title: document.title, page_path: new URL(u).pathname, page_referrer: MESURE.prec }); MESURE.prec = u;
@@ -3549,6 +3600,71 @@ const CK_V = { A: 'A', B: 'B', C: 'C' }[(QS.get('ck') || '').toUpperCase()] || '
 // arrivée : utm_* retirés de l'adresse une fois la page vue d'arrivée partie (voir MESURE.nettoie) ; arrivée directe sur la carte en grand
 MESURE.nettoie(); if (ANCR() === 'carte') MESURE.carte('arrivee');
 const CK_TXT = 'Embellie est gratuit. Ce cookie de Meta nous aide à le faire connaître : il nous dit quelles annonces font venir du monde. Tu peux le refuser, ta météo reste exactement la même.';   // honnête : le seul cookie est celui de Meta (pas « nécessaire au fonctionnement »)
+/* ---------- « Ton avis » : bulle repliée, panneau (feuille du bas sur téléphone), merci — maquette validée par Raph (16/12), pictos météo seulement ----------
+   Apparition : AVIS (en haut). Envoi : POST /api/avis { v: 1, note (1 à 5, ou null si seulement un commentaire), texte (500 caractères au plus),
+   page, vid, sid (identifiants anonymes du traceur SUIVI, sinon null), ecran ('LxH'), appareil } ; réponses : 200 { ok: true } -> merci, refermé seul
+   après 4 s ; 422 { refus: 'moderation' } -> message sous le champ, panneau ouvert ; 429 -> trop d'envois ; autre -> envoi impossible.
+   Mesure : SUIVI.act('avis', { note }) et l'événement Google avis_envoye { note }. Le lien du pied de page ouvre le panneau (événement emb-avis). */
+const AVIS_NOTES = [['orage', 'Orage'], ['pluie2', 'Pluie'], ['nuages', 'Mitigé'], ['eclaircies', 'Éclaircies'], ['soleil', 'Soleil']];
+const AVIS_ERR = { moderation: 'Ton message n’a pas pu être envoyé : reformule-le sans propos choquants.', trop: 'Trop d’envois, réessaie plus tard.', autre: 'Envoi impossible pour l’instant, réessaie dans un moment.' };
+const AVIS_ICO = html`<span class="avis-i" aria-hidden="true"><img src="img/favicon.svg" alt="" width="30" height="30"/></span>`;
+const AVIS_CAD = html`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
+// espaces en trop retirés (début, fin, suites d'espaces, lignes vides en série), 500 caractères au plus
+const avisTexte = t => String(t || '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 500);
+const avisEnvoie = async (note, texte) => {
+  const ids = typeof SUIVI.ids === 'function' ? SUIVI.ids() : {}, sc = window.screen || {};
+  const corps = { v: 1, note: note || null, texte: avisTexte(texte), page: location.pathname, vid: ids.vid || null, sid: ids.sid || null,
+    ecran: `${Math.round(sc.width) || 0}x${Math.round(sc.height) || 0}`, appareil: SUIVI_APPAREIL(window) };
+  let r; try { r = await fetch('/api/avis', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) }); } catch (e) { return 'autre'; }
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (r.status === 200) return j && j.ok === false ? 'autre' : 'ok';
+  if (r.status === 422 && j && j.refus === 'moderation') return 'moderation';
+  return r.status === 429 ? 'trop' : 'autre'; };
+const AvisPied = () => html`<button type="button" class="pd-avis" onClick=${() => dispatchEvent(new Event('emb-avis'))}>Donner mon avis<b>nouveau</b></button>`;
+function Avis() {
+  const mob = useMob(), [, maj] = useState(0), [pan, setPan] = useState(null), [note, setNote] = useState(0), [txt, setTxt] = useState(''), [err, setErr] = useState(''), [env, setEnv] = useState(false);
+  const r = useRef(null), retour = useRef(null);
+  useEffect(() => AVIS.abonne(() => maj(x => x + 1)), []);
+  const ouvre = depuis => { retour.current = document.activeElement; AVIS.ouvre(depuis); setErr(''); setPan('ouvert'); };
+  useEffect(() => { const f = () => ouvre('pied'); addEventListener('emb-avis', f); return () => removeEventListener('emb-avis', f); }, []);
+  // téléphone : la bulle s'efface dès que la frise d'une carte passe dans le bas de l'écran (sans attendre la vérification de chaque seconde)
+  useEffect(() => { let a = 0; const f = () => { if (!a) a = requestAnimationFrame(() => { a = 0; AVIS.maj(); }); };
+    addEventListener('scroll', f, { passive: true, capture: true }); addEventListener('resize', f); return () => { removeEventListener('scroll', f, { capture: true }); removeEventListener('resize', f); }; }, []);
+  const ferme = () => { if (pan === 'ouvert') AVIS.ferme(); setPan(null); const b = retour.current; retour.current = null; if (b && b.focus && b !== document.body && document.contains(b)) b.focus(); };
+  // focus dans le panneau à l'ouverture (la note choisie, sinon la première), sur « Fermer » au merci ; Échap ferme ; sur téléphone, Tab reste dans la feuille
+  useEffect(() => { const p = r.current; if (!p) return; const c = pan === 'merci' ? p.querySelector('.avis-f') : p.querySelector('[role=radio][tabindex="0"]'); if (c) c.focus(); }, [pan]);
+  useEffect(() => { if (!pan) return; const k = e => { if (e.key === 'Escape') { e.preventDefault(); ferme(); return; }
+      const p = r.current; if (e.key !== 'Tab' || !mob || pan !== 'ouvert' || !p) return; const f = [...p.querySelectorAll('button:not([disabled]),textarea')].filter(n => n.tabIndex >= 0);
+      if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } };
+    document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [pan, mob]);
+  useEffect(() => { if (pan !== 'merci') return; const t = setTimeout(ferme, 4000); return () => clearTimeout(t); }, [pan]);
+  const choisit = k => { setNote(k); if (err && err !== 'moderation') setErr(''); };
+  const fleches = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d && e.key !== 'Home' && e.key !== 'End') return; e.preventDefault();
+    let k = e.key === 'Home' ? 1 : e.key === 'End' ? 5 : (note || 1) + d; k = k < 1 ? 5 : k > 5 ? 1 : k; choisit(k);
+    const b = e.currentTarget.querySelectorAll('[role=radio]')[k - 1]; if (b) b.focus(); };
+  const pret = (note > 0 || avisTexte(txt).length > 0) && !env;
+  const envoie = async () => { if (!pret) return; setEnv(true); setErr(''); const n = note || null, rep = await avisEnvoie(n, txt); setEnv(false);
+    if (rep !== 'ok') { setErr(rep); return; }
+    const p = n ? { note: n } : {}; SUIVI.act('avis', p); MESURE.ga('event', 'avis_envoye', p); AVIS.envoye(); setNote(0); setTxt(''); setPan('merci'); };
+  const X = (f, lab = 'Fermer') => html`<button type="button" class="avis-x" aria-label=${lab} onClick=${f}>✕</button>`;
+  if (pan === 'merci') return html`<section class="avis avis-m" ref=${r} role="status" aria-labelledby="avis-mt">${X(ferme)}
+    <div class="avis-h"><span class="avis-i" aria-hidden="true"><img src="img/soleil.svg" alt="" width="30" height="30"/></span><div class="avis-t"><h2 id="avis-mt">Merci${NB}!</h2></div></div>
+    <p>Ton avis est bien arrivé. On lit tout, et ça nous aide à faire grandir Embellie.</p>
+    <button type="button" class="avis-f" onClick=${ferme}>Fermer</button></section>`;
+  if (pan === 'ouvert') return html`${mob && html`<div class="avis-v" onClick=${ferme}/>`}<section class=${'avis avis-o' + (mob ? ' avis-fb' : '')} ref=${r} role="dialog" aria-modal=${mob ? 'true' : undefined} aria-labelledby="avis-t" aria-describedby="avis-d">${X(ferme)}
+    <div class="avis-h">${AVIS_ICO}<div class="avis-t"><h2 id="avis-t">Ton avis sur Embellie</h2><span id="avis-d">On lit tous les messages. C’est anonyme${NB}: pas besoin d’adresse e-mail.</span></div></div>
+    <p class="avis-l"><span id="avis-nl">Ta note</span><small>de l’orage au grand soleil</small></p>
+    <div class=${'avis-n' + (note ? ' avis-choisi' : '')} role="radiogroup" aria-label="Ta note, de l’orage au grand soleil" onKeyDown=${fleches}>${AVIS_NOTES.map(([f, t], i) => html`<button type="button" role="radio" aria-checked=${note === i + 1 ? 'true' : 'false'} aria-label=${`${t}, ${i + 1} sur 5`} tabindex=${(note ? note === i + 1 : i === 0) ? 0 : -1} onClick=${() => choisit(i + 1)}><img src=${'img/' + f + '.svg'} alt="" width="38" height="38"/>${t}</button>`)}</div>
+    <p class="avis-l"><label for="avis-c">Une idée, une suggestion${NB}?</label><small>facultatif</small></p>
+    <div class="avis-c"><textarea id="avis-c" maxlength="500" placeholder="Ce qui te plaît, ce qui manque, ce qui cloche…" value=${txt} aria-describedby=${err ? 'avis-err' : undefined} aria-invalid=${err === 'moderation' ? 'true' : undefined} onInput=${e => { setTxt(e.currentTarget.value); if (err) setErr(''); }}/><small aria-hidden="true">${txt.length} / 500</small></div>
+    ${err && html`<p class="avis-err" id="avis-err" role="alert">${AVIS_ERR[err]}</p>`}
+    <button type="button" class="avis-s" disabled=${!pret} onClick=${envoie}>${env ? 'Envoi…' : 'Envoyer'}</button>
+    <p class="avis-a">${AVIS_CAD}Anonyme · ni e-mail ni compte</p></section>`;
+  if (!AVIS.montre()) return null;
+  return html`<aside class="avis avis-r" ref=${r} aria-label="Ton avis sur Embellie">${X(() => AVIS.ferme(), 'Fermer, ne plus proposer')}
+    <div class="avis-h">${AVIS_ICO}<div class="avis-t"><strong>Embellie vient d’être lancé</strong><span>Une idée, une suggestion${NB}? <span class="nw">Dis-nous</span> ce que tu en penses.</span></div></div>
+    <button type="button" class="avis-go" onClick=${() => ouvre('bulle')}>Donner mon avis</button></aside>`;
+}
 function Cookies() {
   useCk(); const r = useRef(null);
   const lu = ckLu(), vis = !(GFC && GFC_OK) && CK.pixel() && (CK.ouvert || (!lu && !CK.vu()));   // embelliemeteo.com : le message de Google remplace ce bandeau
@@ -3580,7 +3696,7 @@ function Pied({ c, vh = 'ville-' + c.id }) {
   return html`<footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#' + vh} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de chez toi, du village au sommet.</p><${PiedNoel}/></div>
     ${col('Embellie', [['#' + vh, 'Prévisions'], ['#jours-' + c.id, '10 jours'], ['#carte', 'Carte'], ['#modeles', 'Cartes des modèles'], ['#montagne', 'Montagne et ski']])}
     ${col('Suivis', [['#alertes', 'Alertes pluie'], ['#tempete', 'Tempêtes'], ['#crues', 'Crues et rivières'], ['#oceans', 'Température des océans'], ['#ciel', 'Ciel de nuit']], 'pd-sv')}
-    ${col('À propos', CONF.map(([k, t]) => ['#' + k, t]))}
+    ${col('À propos', CONF.map(([k, t]) => ['#' + k, t]), '', html`<${AvisPied}/>`)}
     ${col('Légal', LEGAL.map(([k, t]) => ['#' + k, t]), '', html`<${CkLien} cls="pd-ck"/>`)}</div>
     ${ANC && html`<p class="pd-anc">Ces prévisions datent du ${paris(Date.parse(D.run)).j} ${paris(Date.parse(D.run)).d} ${paris(Date.parse(D.run)).m} à ${paris(Date.parse(D.run)).h}${NB}h : la mise à jour a du retard.</p>`}
     <p class="pd-cr">${CREDITS()}</p>
@@ -3757,8 +3873,9 @@ const JUR = {
       ['•', html`<b>Identifiant</b> : un numéro tiré au hasard, gardé dans la mémoire de ton navigateur (stockage local, pas un cookie), seulement pour savoir si tu reviens sur le même appareil. Il est renouvelé au plus tard après 13 mois et ne permet de te reconnaître ni sur un autre appareil ni sur un autre site.`],
       ['•', html`<b>Sans consentement</b> : cette mesure respecte les conditions de la CNIL pour les mesures d’audience dispensées de consentement (finalité limitée à l’audience, données anonymes, ni recoupement ni transfert, conservation limitée).`],
       ['•', html`<b>Conservation</b> : 13 mois au plus, puis effacement automatique.`],
+      ['•', html`<b>Tes avis</b> : si tu donnes ton avis sur Embellie (« Donner mon avis »), nous enregistrons ta note, ton texte, la page d’où tu l’envoies et le type d’appareil (avec la taille de l’écran et l’identifiant anonyme décrit ci-dessus). Ces avis sont anonymes, ton adresse IP n’est pas enregistrée, et ils sont gardés 13 mois.`],
       ['•', html`<b>Pour t’y opposer</b> : <${SuiviChoix}/> Un bloqueur de traceurs ou la navigation privée l’empêchent aussi. Ça ne change rien au site.`]]],
-    ['Ce qui reste sur ton appareil', ['Le site enregistre dans la mémoire de ton navigateur (stockage local) : la dernière ville choisie ou consultée (c’est elle qui s’ouvre à ta visite suivante), les villes suivies, la couche de carte, les réglages des alertes et des cartes des modèles, les dernières communes consultées et, sur embelliemeteo.com, ton choix pour le traceur de Meta, l’identifiant anonyme de la mesure d’audience d’Embellie et ton éventuel refus de cette mesure. Ces informations ne sont pas envoyées à Embellie (sauf pour les alertes, si tu les actives : voir ci-dessous). Elles servent seulement à retrouver tes réglages ; tu peux les effacer en supprimant les données du site dans ton navigateur.',
+    ['Ce qui reste sur ton appareil', ['Le site enregistre dans la mémoire de ton navigateur (stockage local) : la dernière ville choisie ou consultée (c’est elle qui s’ouvre à ta visite suivante), les villes suivies, la couche de carte, les réglages des alertes et des cartes des modèles, les dernières communes consultées et, sur embelliemeteo.com, ton choix pour le traceur de Meta, l’identifiant anonyme de la mesure d’audience d’Embellie, ton éventuel refus de cette mesure et le fait d’avoir déjà donné ou refusé ton avis (pour ne pas te le redemander). Ces informations ne sont pas envoyées à Embellie (sauf pour les alertes, si tu les actives : voir ci-dessous). Elles servent seulement à retrouver tes réglages ; tu peux les effacer en supprimant les données du site dans ton navigateur.',
       'Pour s’afficher plus vite et hors connexion, le site garde aussi une copie de ses fichiers dans le navigateur.']],
     ['Les alertes', ['Par email : seulement si tu saisis ton adresse sur la page Alertes ou dans « M’alerter » de Neige à Noël. Embellie enregistre ton adresse, la ville et les alertes choisies, et les alertes sont actives tout de suite ; un email de bienvenue part aussitôt, avec un lien pour te désabonner (utile si quelqu’un a saisi ton adresse à ta place). Ton navigateur garde une clé tirée au hasard qui permet à cet appareil de voir et changer tes réglages. Chaque email contient un lien pour gérer tes alertes ou te désabonner ; une fois désabonné, ton adresse est effacée sous 30 jours. Envoi des emails : Amazon Web Services (Amazon SES).',
       'Par notification : seulement si tu touches « Activer les alertes » et que tu acceptes les notifications : ton navigateur crée une adresse de notification propre à ton appareil (chez Google, Mozilla, Apple ou Microsoft selon ton navigateur), qu’Embellie enregistre avec la ville et les alertes choisies, pour savoir qui prévenir. Rien d’autre : ni nom, ni adresse e-mail, ni position. Le contenu des notifications est chiffré de bout en bout jusqu’à ton appareil.',
@@ -3907,7 +4024,7 @@ function App() {
   const TP = tempeteEnCours(), PCT = usePresChezToi(cho || !acc ? c : null);
   const PN = usePromoNoel({ c, ville: !acc || !!mv || !!mj || !!mjo, hash });
   return html`${PN && html`<${NoelBandeau} P=${PN}/>`}${TP && !base && !SUIVI_DE(hash) && hash !== 'modeles' && html`<a class="tp-bd" href="#tempete"><i aria-hidden="true"/><span><b>${TP.vg ? 'Vigilance orange vent en cours' : 'Coup de vent attendu'}</b> ${TP.r >= 100 ? `rafales jusqu’à ${Math.round(TP.r)}${NB}km/h prévues d’ici 48${NB}h` : 'suis la tempête heure par heure'}</span><em>Voir la tempête ›</em></a>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} pres=${PCT}/><nav class="nav navm" aria-label="Rubriques">${navOnglets().map(n => n[0] === 'suivis' ? html`<a href="#" role="button" aria-haspopup="dialog" aria-current=${SUIVI_DE(hash) && hash !== 'alertes' ? 'page' : undefined} onClick=${e => { e.preventDefault(); window.dispatchEvent(new CustomEvent('emb-menu', { detail: 'suivis' })); }}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${(TP || PCT.length > 0) && html`<i class="nav-pt" aria-label=${TP ? 'tempête en cours' : 'à signaler près de chez toi'}/>`}${n[1]}</a>` : html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? (n[0] === 'modeles' ? hash === 'modeles' : base === n[0]) : (!base || base === 'jour') && !SUIVI_DE(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${NavAl} base=${base}/><${Find} pick=${pick}/><${MenuM} c=${c} pres=${PCT}/></header>${page}
-  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/>`;
+  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/><${Avis}/>`;
 }
 const app = document.getElementById('app');
 // démarrage ; prévisions indisponibles (fichier vide, réseau…) : message clair et nouvel essai automatique, sans recharger la page
