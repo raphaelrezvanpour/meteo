@@ -1,0 +1,33 @@
+name: Vigilance brute (essai agent, jetable)
+on:
+  push:
+    branches: [agent-vigilance-zones-wf]
+permissions:
+  contents: write
+jobs:
+  brut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Réponses brutes de l'API Vigilance
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+        run: |
+          mkdir -p brut
+          python3 - <<'PY'
+          import os, json, requests, time
+          cle = os.environ['METEOFRANCE_CLE'].strip()
+          B = 'https://public-api.meteofrance.fr/public/DPVigilance/v1'
+          for nom, ch in [('carte', '/cartevigilance/encours'), ('textes', '/textesvigilance/encours')]:
+              for e in range(5):
+                  r = requests.get(B + ch, headers={'apikey': cle, 'accept': 'application/json'}, timeout=40)
+                  print(nom, r.status_code, len(r.content))
+                  if r.status_code == 200:
+                      open(f'brut/{nom}.json', 'wb').write(r.content); break
+                  time.sleep(4)
+          PY
+          ls -la brut
+      - name: Publier sur une branche jetable
+        run: |
+          cd brut && git init -q && git checkout -q -b essai-vigilance-brut && git add . && git -c user.name=agent -c user.email=agent@local commit -qm "vigilance brute" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" essai-vigilance-brut
