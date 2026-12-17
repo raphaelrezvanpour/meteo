@@ -463,7 +463,9 @@ def archive(a):
 def mesures_archive(H, ids):
     import glob; M = collections.defaultdict(dict)
     for f in sorted(glob.glob(f'{H}/obs/*.json.gz')):
-        for r in json.load(gzip.open(f)):
+        L = json.load(gzip.open(f))
+        if not isinstance(L, list): continue   # relevés Météo-France seulement (listes) : pas les fichiers des stations des pays voisins (obs/voisins-*.json.gz)
+        for r in L:
             s, vt = r.get('geo_id_insee'), r.get('validity_time')
             if s in ids and vt:
                 o = M[s].get(vt[:13], [None, None]); t, rr = r.get('t'), r.get('rr1')

@@ -317,9 +317,10 @@ def poids_appris(partie, param, ech, zA, defaut, f=None):
         for j, m in enumerate(q['modeles']): w[m] = np.choose(iz, [par[n][j] if n in par else w[m] for n in noms]).astype('f4')
     return {m: w[m] for m in defaut}
 def stations_archive(ob, n=200):
-    """Stations dont on archive les prévisions de chaque modèle (en plus des villes) : une par case de ~35 km, réseau principal d'abord, au plus n."""
+    """Stations dont on archive les prévisions de chaque modèle (en plus des villes) : une par case de ~35 km, réseau principal d'abord, au plus n.
+    Stations Météo-France seulement (la vérification et l'apprentissage des poids les comparent aux relevés Météo-France) : pas celles des pays voisins (« ch:… »)."""
     if not ob or 'id' not in ob: return np.zeros(0, int)
-    o = sorted(range(len(ob['id'])), key=lambda k: (ob.get('pack', [''] * len(ob['id']))[k] != 'RADOME', ob['id'][k])); cases, choix = set(), []
+    o = sorted((k for k in range(len(ob['id'])) if ':' not in str(ob['id'][k])), key=lambda k: (ob.get('pack', [''] * len(ob['id']))[k] != 'RADOME', ob['id'][k])); cases, choix = set(), []
     for k in o:
         c = (round(ob['la'][k] / .32), round(ob['lo'][k] / .45))
         if c not in cases: cases.add(c); choix.append(k)
@@ -353,7 +354,8 @@ def debiaise(S, TS, jours, zA, la, lo, f='biais/biais.json'):
 
 def recale(S, TS, ob, zA, la, lo):
     """Recalage des premières heures sur la dernière mesure : écart mesure - prévision aux stations, étendu aux points voisins
-    (moins de 25 km, altitude proche), effacé progressivement en 6 h environ."""
+    (moins de 25 km, altitude proche), effacé progressivement en 6 h environ. Stations Météo-France et, en fin de liste, celles des pays voisins
+    (MétéoSuisse, IRM, MeteoLux : relevés à l'heure pile, jamais plus récents que ceux de Météo-France, voir collecte.stations_voisines)."""
     from scipy.spatial import cKDTree
     i0 = ob['i0']; n = len(ob['t']); idx = np.arange(i0, i0 + n); R0 = TS[0] - dt.timedelta(hours=1); e = np.full(n, np.nan); To = max(ob['T'])
     for k in range(n):
@@ -376,6 +378,11 @@ def recale(S, TS, ob, zA, la, lo):
         vs = [v for v in arb.query_ball_point(x, 25) if v != k]
         if vs: vs = np.array(vs); d = np.hypot(*(sx[vs] - x).T); w = np.exp(-d / 10) * np.exp(-np.abs(sz[vs] - sz[k]) / 150); loo.append(abs(se[k] - (w * se[vs]).sum() / (w.sum() + .3)))
     print('recalage :', int(ok.sum()), 'stations, écart moyen mesure-prévision', round(float(np.mean(np.abs(se))), 2), '°C ->', round(float(np.mean(loo)), 2), '°C après recalage (stations voisines seules)', flush=True)
+    vo = ok & np.array([':' in str(s) for s in ob.get('id', [''] * n)])   # stations des pays voisins (MétéoSuisse, IRM, MeteoLux)
+    if vo.any():
+        lv = [x for x, s in zip(loo, np.asarray(ob['id'])[ok]) if ':' in str(s)] if len(loo) == ok.sum() else []
+        print('  dont', int(vo.sum()), 'stations des pays voisins, écart moyen mesure-prévision', round(float(np.mean(np.abs(e[vo]))), 2), '°C'
+              + (f' -> {np.mean(lv):.2f} °C après recalage (stations voisines seules)' if lv else ''), flush=True)
     for i, T in enumerate(TS):
         dh = (T - To).total_seconds() / 3600; f = 1 if dh <= 0 else np.exp(-dh / 3)
         if f < .03: break
