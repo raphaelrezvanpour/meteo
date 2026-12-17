@@ -1,23 +1,83 @@
 name: Essai ensembles ECMWF (jetable)
-# Essai seulement : ne publie rien, résultats en artefact. Déclenché par un envoi sur la branche essai-ens-ecmwf-wf.
+# Essai seulement : ne touche ni main, ni essai, ni modeles. Résultats dans les journaux et sur la branche essai-ens-ecmwf-resultats.
+# Déclenché par un envoi sur la branche essai-ens-ecmwf-wf ; ETAPES (ci-dessous) choisit ce qui tourne.
 on:
   push:
     branches: [essai-ens-ecmwf-wf]
     paths: ['outils/essai_ens*', '.github/workflows/essai-ens-ecmwf.yml']
 permissions:
-  contents: read
+  contents: write
 env:
   PYTHONUNBUFFERED: '1'
+  ETAPES: 'cout'
 jobs:
-  sonde:
+  choix:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.c.outputs.run }}
+    steps:
+      - id: c
+        run: |
+          python3 - <<'PY' >> $GITHUB_OUTPUT
+          import datetime as dt, urllib.request
+          B = 'https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com'
+          def ok(u):
+              try: return urllib.request.urlopen(urllib.request.Request(u, method='HEAD'), timeout=30).status == 200
+              except Exception: return False
+          t = dt.datetime.utcnow().replace(minute=0, second=0, microsecond=0); t -= dt.timedelta(hours=t.hour % 12)
+          for k in range(6):
+              r = t - dt.timedelta(hours=12 * k); d = f'{r:%Y%m%d}/{r:%H}z'; x = f'{r:%Y%m%d%H}0000-360h-enfo'
+              if ok(f'{B}/{d}/ifs/0p25/enfo/{x}-ef.index') and ok(f'{B}/{d}/aifs-ens/0p25/enfo/{x}-pf.index') and \
+                 ok(f'https://noaa-gefs-pds.s3.amazonaws.com/gefs.{r:%Y%m%d}/{r:%H}/atmos/pgrb2ap5/gep30.t{r:%H}z.pgrb2a.0p50.f360.idx'):
+                  print(f'run={r:%Y%m%d%H}'); break
+          PY
+          cat $GITHUB_OUTPUT
+  cout:
+    needs: choix
+    if: contains(env.ETAPES, 'cout')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mod: [ifs, aifs, gefs]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy requests
-      - run: python outils/essai_ens_sonde.py 2>&1 | tee sonde.txt
+      - run: pip install -q numpy requests eccodes eccodeslib
+      - name: Téléchargement et sorties (mesuré)
+        run: |
+          nproc; free -g | head -2; df -h . | tail -1
+          /usr/bin/time -v python outils/essai_ens_ecmwf.py ${{ matrix.mod }} res/${{ matrix.mod }} --run ${{ needs.choix.outputs.run }} 2>&1 | tee res/journal_${{ matrix.mod }}.txt || true
+        shell: bash
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: sonde, path: sonde.txt, retention-days: 5 }
+        with: { name: 'res-${{ matrix.mod }}', path: res, retention-days: 3 }
+  synthese:
+    needs: [choix, cout]
+    if: always() && contains(env.ETAPES, 'cout')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'res-*', path: res, merge-multiple: true }
+      - name: Synthèse (si le script existe)
+        run: |
+          ls -R res | head -50
+          git show origin/essai:site/app.js > /tmp/app.js || true
+          if [ -f outils/essai_ens_synthese.py ]; then python outils/essai_ens_synthese.py res /tmp/app.js 2>&1 | tee res/synthese.txt; fi
+      - name: Résultats sur la branche essai-ens-ecmwf-resultats (jamais main, essai ni modeles)
+        run: |
+          mkdir -p /tmp/pub && cp -r res /tmp/pub/cout-${{ needs.choix.outputs.run }}
+          git config user.name "essai-ens" && git config user.email "essai-ens@users.noreply.github.com"
+          if git fetch -q origin essai-ens-ecmwf-resultats; then git checkout -q -B resu FETCH_HEAD; else git checkout -q --orphan resu && git rm -rq --cached . && git clean -fdxq; fi
+          rm -rf cout-${{ needs.choix.outputs.run }} && cp -r /tmp/pub/cout-${{ needs.choix.outputs.run }} .
+          find cout-${{ needs.choix.outputs.run }} -name '*.npz' -size +40M -delete
+          git add cout-${{ needs.choix.outputs.run }} && git commit -qm "Essai ensembles ECMWF : run ${{ needs.choix.outputs.run }}" && git push -q origin resu:essai-ens-ecmwf-resultats
