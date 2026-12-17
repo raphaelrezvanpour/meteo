@@ -282,12 +282,12 @@ def glisse_jours(RI, pas, T2, P2, med, zA, forme=None):
     """Mélange des jours (T2 : pas x points à l'altitude AROME zA ; P2 : pluie de chaque pas) glissé vers la médiane GEFS du jour (ens.py, med).
     Températures de la médiane ramenées du relief GEFS à zA (GR) ; sans relief GEFS, seule la pluie glisse. Renvoie (T2, P2, infos)."""
     zg = med.get('zg'); c = GR * (np.asarray(zg, 'f8') - np.asarray(zA, 'f8')) if zg is not None else np.full(len(zA), np.nan)
-    J, W = [], []
+    J, W, W3 = [], [], []
     for d_, D in enumerate(med['dates']):
         d0 = dt.date.fromisoformat(D); a = (dt.datetime(d0.year, d0.month, d0.day, tzinfo=UTC) - RI).total_seconds() / 3600; w3 = poids_ens3((d0 - RI.date()).days); w = max(w3)
-        J.append((a, a + 24, w3, np.asarray(med['tx'][d_], 'f8') + c, np.asarray(med['tn'][d_], 'f8') + c, med['rr'][d_])); W.append(w)
+        J.append((a, a + 24, w3, np.asarray(med['tx'][d_], 'f8') + c, np.asarray(med['tn'][d_], 'f8') + c, med['rr'][d_])); W.append(w); W3.append(w3)
     T, P = glisse(pas, np.array(T2, 'f8'), np.array(P2, 'f8'), J, forme)
-    return [x for x in T], P, dict(dates=list(med['dates']), w=W, tx=np.array([j[3] for j in J], 'f4'), tn=np.array([j[4] for j in J], 'f4'), rr=np.asarray(med['rr'], 'f4'))
+    return [x for x in T], P, dict(dates=list(med['dates']), w=W, w3=[list(map(float, x)) for x in W3], tx=np.array([j[3] for j in J], 'f4'), tn=np.array([j[4] for j in J], 'f4'), rr=np.asarray(med['rr'], 'f4'))
 def suit_glisse(Z, dT):
     """Altitude (m) d'une limite liée à la température de l'air (iso 0 virtuelle, limite pluie-neige) déplacée comme le glissement des jours vers la
     médiane GEFS : dT (°C, pas x points) / GR. Le glissement corrige surtout la masse d'air (arrivée de l'air froid ou doux, plus juste dans l'ensemble au-delà
@@ -501,6 +501,75 @@ def fourchettes(FH, FJ, n, GS=None):
             kr = max(mods, key=lambda q: sum(1 for e in Ep if e[2] == q)); pmx = np.nansum([e[6] for e in Ep if e[2] == kr], 0)
             P_ = np.clip(np.array(pk_), 0, None); V[:, d, 4] = pmx; V[:, d, 5] = np.minimum(pmx, np.nanmin(P_, 0)); V[:, d, 6] = np.maximum(pmx, np.nanmax(P_, 0))
     return dict(jours=J, v=V, m=M)
+
+# ---------------- ce que voit chaque modèle, pour tous les lieux (fenêtre « Scénarios », aperçu ?scen=v2 du site)
+# Pour chaque jour (heure de Paris), les modèles qui font VRAIMENT notre prévision ce jour-là :
+#  - jour « heure par heure » (au moins 18 heures d'AROME dans la journée, même règle que le site) : AROME, ARPEGE, ICON-EU heure par heure ;
+#  - sinon, jour du mélange des jours : IFS, ARPEGE, ICON-EU, GFS (chacun là où il existe), et la médiane GEFS quand elle entre (GLIS, au-delà de J+4).
+# Par lieu et par modèle : maxi et mini du jour en écart au maxi et au mini du mélange sur les mêmes heures (écart constant de chaque modèle retiré
+# comme dans fourchettes : relief, résolution), et la pluie des 4 moments (nuit 0-6 h, matin 6-12 h, après-midi 12-18 h, soir 18-24 h).
+# Jours heure par heure : aussi la fiabilité d'après l'accord de ces trois modèles (fiab_aro.py, sans PE-AROME : le site l'ajoute) et le nombre de
+# modèles qui voient au moins 1 mm. Repris par collecte.par_modele_ecrire (fichiers m/<dép>.json).
+PARMOD = None
+def par_modele(FH, FJ, n, glis=None):
+    from zoneinfo import ZoneInfo
+    PZ = ZoneInfo('Europe/Paris'); loc = lambda T: T.astimezone(PZ)
+    def tab(L):   # liste (pas) de tableaux ou None -> pas x points (NaN)
+        return np.array([np.full(n, np.nan, 'f4') if x is None else np.asarray(x, 'f4') for x in L], 'f4')
+    out = dict(jours=[], mode=[], nh=[], mods=[], ens=[], v={}, fi={})
+    blocs = []
+    if FH:
+        TH = FH['T']; jt = [loc(T).date().isoformat() for T in TH]; jr = [loc(T - dt.timedelta(minutes=30)) for T in TH]
+        for D in sorted(set(x.date().isoformat() for x in jr)):
+            ir = [i for i, x in enumerate(jr) if x.date().isoformat() == D]; it = [i for i, x in enumerate(jt) if x == D]
+            if len(ir) >= 18: blocs.append((D, 'h', len(ir), it, ir, [jr[i].hour for i in ir]))
+    if FJ:
+        TJ = FJ['T']; dts = FJ['dt'] if not np.isscalar(FJ['dt']) else [FJ['dt']] * len(TJ)
+        jt = [loc(T).date().isoformat() for T in TJ]; jm = [loc(T - dt.timedelta(hours=float(d) / 2)) for T, d in zip(TJ, dts)]
+        faits = {b[0] for b in blocs}
+        for D in sorted(set(x.date().isoformat() for x in jm)):
+            if D in faits: continue
+            ir = [i for i, x in enumerate(jm) if x.date().isoformat() == D]; it = [i for i, x in enumerate(jt) if x == D]
+            if len(it) >= 4 and sum(float(dts[i]) for i in ir) >= 21: blocs.append((D, 'j', 0, it, ir, [jm[i].hour for i in ir]))
+    blocs.sort()
+    cache = {}
+    def series(F, k):
+        if (id(F), k) not in cache:
+            T_ = tab(F['t'][k]) if F['t'].get(k) is not None else None
+            P_ = F['p'].get(k); P_ = (np.asarray(P_, 'f4') if not isinstance(P_, list) else tab(P_)) if P_ is not None else None
+            off = np.nanmean(T_ - tab(F['tm']), 0) if T_ is not None else None   # écart constant du modèle au mélange (relief, résolution)
+            cache[(id(F), k)] = (T_, P_, off)
+        return cache[(id(F), k)]
+    gi = {D: k for k, D in enumerate(glis['dates'])} if glis else {}
+    for D, mode, nh, it, ir, hr in blocs:
+        F = FH if mode == 'h' else FJ; mods = ['aro', 'arp', 'icon'] if mode == 'h' else ['ifs', 'arp', 'icon', 'gfs']
+        TM = tab(F['tm'])[it]; PM = np.asarray(F['pm'], 'f4')[ir]; mxm, mnm = np.nanmax(TM, 0), np.nanmin(TM, 0)
+        mo = np.array(hr) // 6; V, brut, gard = {}, {}, []
+        for k in mods:
+            T_, P_, off = series(F, k)
+            if T_ is None or P_ is None: continue
+            Tk, Pk = T_[it], P_[ir]
+            if np.isfinite(Tk).all(1).sum() < .75 * len(it) or np.isfinite(Pk).all(1).sum() < .9 * len(ir): continue
+            ok = np.isfinite(Pk).any(0) & np.isfinite(Tk).any(0)
+            with np.errstate(all='ignore'):
+                tx, tn = np.nanmax(Tk, 0), np.nanmin(Tk, 0)
+                M4 = np.array([np.nansum(np.clip(Pk[mo == q], 0, None), 0) for q in range(4)])
+            V[k] = np.vstack([np.where(ok, (tx - off) - mxm, np.nan), np.where(ok, (tn - off) - mnm, np.nan), np.where(ok, M4, np.nan)])   # 6 x points
+            brut[k] = dict(r=M4.sum(0), tx=tx, tn=tn, mo=M4); gard.append(k)
+        if not gard: continue
+        w3 = [0., 0., 0.]; ech = (dt.date.fromisoformat(D) - loc((FH or FJ)['T'][0] - dt.timedelta(hours=1)).date()).days
+        if mode == 'j' and glis and D in gi and float(np.max(glis['w'][gi[D]])) > 0:
+            g = gi[D]; w3 = [round(float(x), 2) for x in (glis.get('w3') or [[glis['w'][g]] * 3] * len(glis['dates']))[g]]   # poids (maxi, mini, pluie) : le site n'en dit que l'ordre de grandeur
+            r = np.asarray(glis['rr'][g], 'f4'); mo4 = np.full((4, n), np.nan, 'f4'); mo4[0] = r   # médiane GEFS : pluie du jour seule, dans la 1re case (pas de moments)
+            V['ens'] = np.vstack([np.asarray(glis['tx'][g], 'f4') - mxm, np.asarray(glis['tn'][g], 'f4') - mnm, mo4]); gard.append('ens')
+        out['jours'].append(D); out['mode'].append(mode); out['nh'].append(nh); out['mods'].append(gard); out['ens'].append(w3)
+        for k in gard: out['v'][(D, k)] = V[k]
+        if mode == 'h' and all(k in brut for k in ('aro', 'arp', 'icon')):
+            import fiab_aro as FA
+            x = FA.entrees([brut[k] for k in ('aro', 'arp', 'icon')]); k0 = dict(FA.K)
+            f = 100 - k0['st'] * x[0] - k0['pf'] * 4 * x[1] * (1 - x[1]) - k0['q'] * x[2] - k0['hr'] * x[3] - k0['ech'] * ech + k0['decal']   # non borné : le site y ajoute PE-AROME
+            out['fi'][D] = np.vstack([f, np.round(x[1] * 3)])
+    return out
 
 # ---------------- jours 6 à 8 au pas de 3 h
 # IFS (données ouvertes du CEPMMT) n'est publié que toutes les 6 h au-delà de 144 h ; le mélange des jours suit ses échéances, si bien que les tableaux
@@ -872,7 +941,9 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             c1, c0 = cumul(G, T), cumul(G, T - dt.timedelta(hours=12)); PO.append(np.clip(c1 - c0, 0, None) / 2 if (to is not None and c1 is not None and c0 is not None) else np.zeros(len(la)))
         R1 = lambda X: [[round(float(x), 1) for x in r] for r in np.array(X).T]
         tend = dict(run=iso(E['run']), pas=E['h'], t=R1(TT), o=R1(TO), p=R1(PC), q=R1(PO), s=R1(SS), source='NOAA : GFS et run de contrôle de l’ensemble GEFS')
-    global FOUR
+    global FOUR, PARMOD
+    try: PARMOD = par_modele(FH, FJ if jours else None, len(la), GLIS if jours else None); print('par modèle :', len(PARMOD['jours']), 'jours', ', '.join(f"{D[5:]} {m}" for D, m in zip(PARMOD['jours'], PARMOD['mode'])), flush=True)
+    except Exception as e: print('par modèle indisponible :', repr(e)[:200], flush=True); PARMOD = None
     try: FOUR = fourchettes(FH, FJ if jours else None, len(la), info.get('gsp')); print('fourchettes :', len(FOUR['jours']), 'jours', flush=True)
     except Exception as e: print('fourchettes indisponibles :', repr(e)[:200], flush=True); FOUR = None
     if nA and archive:

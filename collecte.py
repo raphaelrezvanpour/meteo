@@ -789,6 +789,46 @@ def fiab_jours(E, jours):
     cols = [pos.get((r + dt.timedelta(hours=h)).astimezone(tz).date().isoformat()) for h in jours['pas']]
     M = np.array([F[c] if c is not None else np.full(n, np.nan, 'f4') for c in cols]).T
     return [[int(round(float(x))) if np.isfinite(x) else None for x in row] for row in M]
+def par_modele_json(P, a, b, run, jrun, j0=None):
+    """Fichier m/<dép>.json (fenêtre « Scénarios » du site, aperçu ?scen=v2) pour les points a:b (communes d'un département, dans l'ordre des lignes de
+    c/<dép>.webp) : ce que voit chaque modèle de notre prévision, jour par jour à partir de j0 (date ; défaut : lendemain du run AROME, heure de Paris),
+    voir modeles.par_modele. Entiers, null = pas de valeur ; unités dans « u » : températures au demi-degré, pluie au dixième de mm (au demi-mm dès 2 mm).
+    x[jour][modèle] = [écart du maxi au mélange, écart du mini, pluie de la nuit (0-6 h), du matin, de l'après-midi, du soir], chaque champ étant une
+    liste sur les communes ; à partir du 5e jour, et pour « ens » (médiane GEFS), la 3e liste est la pluie du jour et les 3 suivantes sont vides.
+    fi[jour] (jours heure par heure) = [fiabilité d'après l'accord AROME / ARPEGE / ICON (%, non bornée, sans PE-AROME), modèles voyant 1 mm (0-3)]."""
+    import zoneinfo
+    if j0 is None: j0 = (dt.datetime.fromisoformat(run.replace('Z', '+00:00')).astimezone(zoneinfo.ZoneInfo('Europe/Paris')).date() + dt.timedelta(days=1)).isoformat()
+    qt = lambda A: [None if not np.isfinite(v) else int(round(float(v) * 2)) for v in A]
+    qp = lambda A: [None if not np.isfinite(v) else (lambda x: x if x < 20 else int(round(x / 5)) * 5)(int(round(max(0., float(v)) * 10))) for v in A]
+    o = dict(v=1, run=run, jrun=jrun, u=[2, 10], jours=[], mode=[], nh=[], mods=[], ens=[], x=[], fi=[])
+    for d, (D, mods) in enumerate(zip(P['jours'], P['mods'])):
+        if D < j0: continue
+        n = len(o['jours']); o['jours'].append(D)
+        for k in ('mode', 'nh', 'mods', 'ens'): o[k].append(P[k][d])
+        X = []
+        for k in mods:
+            V = P['v'][(D, k)][:, a:b]
+            if k == 'ens' or n >= 4:   # pluie du jour seule
+                r = V[2] if k == 'ens' else np.where(np.isfinite(V[2:6]).any(0), np.nansum(V[2:6], 0), np.nan)
+                X.append([qt(V[0]), qt(V[1]), qp(r), [], [], []])
+            else: X.append([qt(V[0]), qt(V[1])] + [qp(V[j]) for j in range(2, 6)])
+        o['x'].append(X)
+        F = P['fi'].get(D); o['fi'].append(None if F is None else [[None if not np.isfinite(v) else int(round(float(v))) for v in F[0, a:b]], [None if not np.isfinite(v) else int(v) for v in F[1, a:b]]])
+    return o
+def par_modele_ecrire(CO, nV, run, jours):
+    """m/<dép>.json pour toutes les communes (voir par_modele_json) ; rien si le mélange n'a pas pu le calculer."""
+    import modeles as MO
+    P = MO.PARMOD
+    if not P or not P['jours']: print('par modèle : rien à écrire', flush=True); return
+    t0 = time.time(); os.makedirs(f'{OUT}/m', exist_ok=True); dep = np.array([c[2] for c in CO]); tot = 0; n = 0
+    for d in sorted(set(dep)):
+        ix = np.where(dep == d)[0]
+        # les communes d'un département se suivent dans CO (même ordre que les lignes de c/<dép>.webp) : un seul morceau a:b
+        if len(ix) and ix[-1] - ix[0] + 1 == len(ix): a, b = nV + int(ix[0]), nV + int(ix[-1]) + 1; o = par_modele_json(P, a, b, run, jours['run'] if jours else None)
+        else:
+            o = par_modele_json({**P, 'v': {k: v[:, nV + ix] for k, v in P['v'].items()}, 'fi': {k: v[:, nV + ix] for k, v in P['fi'].items()}}, 0, len(ix), run, jours['run'] if jours else None)
+        f = f'{OUT}/m/{d}.json'; json.dump(o, open(f, 'w'), separators=(',', ':')); tot += os.path.getsize(f); n += 1
+    print('par modèle :', n, 'départements,', round(tot / 1e6, 1), 'Mo (avant compression) en', round(time.time() - t0), 's', flush=True)
 def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours, t0, info=None, montpre=None):
     """Mélange des modèles, cartes mélangées, page montagne, stabilité, communes et sommets, previsions.json.
     info : modèles déjà téléchargés (collecte en parallèle), sinon modeles.melange les télécharge ; montpre : profils IFS et neige au sol de la page montagne, déjà lus."""
@@ -835,6 +875,8 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     villes_altitude(S, jours, V, nV, run)
     try: communes(S, jours, CO, nV, NH, SO, run, tend)
     except Exception as e: print('communes indisponibles :', repr(e), flush=True)
+    try: par_modele_ecrire(CO, nV, run, jours)   # fenêtre « Scénarios » (aperçu ?scen=v2) : ce que voit chaque modèle, toutes les communes
+    except Exception as e: print('par modèle non écrit :', repr(e)[:200], flush=True)
     if jours: jours = {k: (v[:nV] if (k in JC or k in JC2) and v is not None else v) for k, v in jours.items() if k not in PRIVES}   # champs internes (sommets, mélange de l'iso 0), pas publiés
     if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
     json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else [], cles2=CC2, jcles2=JC2 if jours else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
