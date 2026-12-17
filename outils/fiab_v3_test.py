@@ -27,7 +27,7 @@ n, s, p = jour((.5, 15, 3)); verifie(f'quelques gouttes / 15 mm : incertaine ({p
 n, s, p = jour((1, 4, 2)); verifie(f'1 / 4 / 2 mm : fiable, la quantité varie un peu ({p})', n == 0 and 'quantité' in p)
 a, _, _ = jour((.9, 1.1, 1)); b, _, _ = jour((1.1, 1.1, 1)); verifie('pas d’effet de seuil à 1 mm (0,9 / 1,1 comme 1,1 / 1,1)', a == b == 0)
 z = np.zeros(24); A = z.copy(); A[19:22] = 1; B = z.copy(); B[20:23] = 1.2; C = z.copy(); C[18:21] = .8
-n, s, p = jour((3, 3.6, 2.4), h=(A, B, C)); verifie(f'pluie le soir, à une heure près : fiable ({p})', n == 0 and 'soir' in p)
+n, s, p = jour((3, 3.6, 2.4), h=(A, B, C)); verifie(f'pluie le soir, à une heure près : fiable ({p})', n == 0 and 'Pluie pour tous' in p)
 D = z.copy(); D[7:10] = 1
 n, s, p = jour((3, 3.6, 3), h=(A, B, D)); verifie(f'pluie le matin pour l’un, le soir pour les autres : moyenne, jamais incertaine ({p})', n == 1 and 'matin' in p and 'soir' in p)
 n, s, p = jour((0, 0, 0), tx=(4, 8, 6)); verifie(f'écart de 4° sur le maxi : moyenne ({p})', n == 1 and '4°' in p)
@@ -60,7 +60,7 @@ P = MO.par_modele(FH, FJ, n)
 verifie('écarts bruts v3 pour chaque jour', set(P['f3']) == set(P['jours']) and P['f3src']['2026-12-18'] == 'h' and P['f3src']['2026-12-20'] == 'j')
 o = CO.par_modele_json(P, 0, n, '2026-12-17T09:00:00Z', '2026-12-17T00:00:00Z')
 j18 = o['jours'].index('2026-12-18'); f = o['f3'][j18]; ph = [o['f3t'][i] for i in f[1]]
-verifie(f'18/12 lieu 0 : pluie le soir pour tous, une heure d’écart : fiable ({ph[0]})', f[0][0] == 0 and 'soir' in ph[0])
+verifie(f'18/12 lieu 0 : pluie le soir pour tous, une heure d’écart : fiable ({ph[0]})', f[0][0] == 0 and 'Pluie pour tous' in ph[0])
 verifie(f'18/12 lieu 1 : sec pour tous ({ph[1]})', f[0][1] == 0 and 'sec' in ph[1].lower())
 verifie(f'18/12 lieu 2 : sec ou 8 mm selon les modèles : incertaine ({ph[2]})', f[0][2] == 2 and '8' in ph[2])
 j20 = o['jours'].index('2026-12-20'); f = o['f3'][j20]

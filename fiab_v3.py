@@ -166,7 +166,7 @@ def phrase(o, N, j, dec):
     # fiable : ce sur quoi tous s'accordent
     if rmax < .2: base = f'Temps sec pour {tous}'
     elif rmin >= .5 and rmax >= 1:
-        m = _moment(mo); base = f'Pluie{m} pour {tous}'
+        base = f'Pluie pour {tous}'   # sans le moment : il venait de la moyenne des modèles et pouvait contredire la phrase du jour (« averses du matin au soir » / « pluie le soir »)
         d = ip(rmax) - ip(rmin)
         if d >= 1 or rmax - rmin >= 5: return base + f' ; seule la quantité varie ({_de(rmin, rmax, "mm")}).'
         if d >= .3: return base + f' ; seule la quantité varie un peu ({_de(rmin, rmax, "mm")}).'

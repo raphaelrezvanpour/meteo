@@ -3486,7 +3486,7 @@ const s2Jour = (L, D) => { if (!L) return null; const { M, row } = L, j = M.jour
 // sans pourcentage : sur les jours archivés, aucun taux « juste X fois sur 10 » n'est encore assez sûr (outils/fiab_v3_cale.py, relancé chaque semaine).
 // Lue dans le même fichier que la fenêtre Scénarios (d/m/<dép>.json) ; posée sur les jours (d.f3, d.conf), si bien que la liste des jours, son bouton
 // Scénarios et la fenêtre montrent toujours la même chose. Sans ?fiab=v3 : rien ne change.
-const FIAB3 = QS.get('fiab') === 'v3', F3N = ['fiable', 'moyenne', 'incertaine'], F3C = ['#2FA866', '#E9A21C', '#D9653B'], F3CONF = ['', 'Assez incertain', 'Incertain'], F3L = {};
+const FIAB3 = QS.get('fiab') !== 'v2', F3N = ['fiable', 'moyenne', 'incertaine'], F3C = ['#2FA866', '#E9A21C', '#D9653B'], F3CONF = ['', 'Assez incertain', 'Incertain'], F3L = {};
 const f3Charge = (c, S) => !FIAB3 ? Promise.resolve(false) : (F3L[c.id] || (F3L[c.id] = s2Lieu(c).catch(() => null))).then(L => { if (!L || !L.M.f3 || !L.M.f3t) return false; const { M, row } = L; let n = 0;
   [...S.week, ...(S.jx || [])].forEach((d, i) => { if (d.f3) return; const j = (M.f3j || M.jours).indexOf(isoP(s2T0(i) + 432e5)), f = j >= 0 ? M.f3[j] : null, v = f ? f[0][row] : null;
     if (v == null || f[1][row] == null) { if (i >= 7 && d.fi != null) { d.conf = ''; d.fi = null; n++; } return; }   // jour sans fiabilité v3 : pas d'ancien pourcentage à côté des nouveaux mots
