@@ -284,7 +284,7 @@
     [
      "Cinq modèles, choisis selon l’échéance",
      [
-      "Embellie s’appuie sur cinq modèles : **AROME** et **ARPEGE** (Météo-France), **ICON-EU** (service météo allemand, DWD), **IFS (ECMWF)** du Centre européen (ECMWF, ou CEP) et **GFS** (NOAA, États-Unis), ainsi que sur l’ensemble de prévisions **GEFS** de la NOAA.",
+      "Embellie s’appuie sur cinq modèles : **AROME** et **ARPEGE** (Météo-France), **ICON-EU** (service météo allemand, DWD), **IFS (ECMWF)** du Centre européen (ECMWF, ou CEP) et **GFS** (NOAA, États-Unis), ainsi que sur trois prévisions d’ensemble : **GEFS** de la NOAA, **IFS ENS** et **AIFS ENS** du Centre européen (AIFS est son modèle fondé sur l’intelligence artificielle).",
       "• **Les deux premiers jours, heure par heure** : nous nous appuyons surtout sur les modèles à maille fine, AROME en tête, qui voient le mieux le relief, les orages et les averses. Les autres modèles servent à confirmer ou à nuancer ce qu’ils prévoient.",
       "• **Du 3ᵉ au 10ᵉ jour** : les modèles mondiaux (IFS (ECMWF), ICON-EU, ARPEGE, GFS) prennent le relais. La pluie n’est annoncée que lorsque les modèles s’accordent à la voir.",
       "• **Au-delà** : la tendance vient de l’ensemble GEFS, et elle est signalée comme « tendance moins fiable ».",
@@ -316,11 +316,11 @@
     [
      "L’indice « fiable, moyen, incertain »",
      [
-      "Chaque jour des prévisions porte un indice de fiabilité. Il dit à quel point les modèles sont d’accord entre eux, sur la température, la pluie et les nuages :",
-      "• **fiable** : les modèles prévoient à peu près la même chose ;",
+      "Chaque jour des prévisions porte un indice de fiabilité. Il s’appuie sur 133 scénarios : les prévisions d’ensemble des modèles américain (GEFS) et européens (IFS ENS et AIFS ENS), chacun relancé des dizaines de fois en partant d’un état de l’atmosphère très légèrement différent. L’indice dit à quel point ces scénarios sont d’accord entre eux, sur la température et la pluie :",
+      "• **fiable** : les scénarios prévoient à peu près la même chose ;",
       "• **moyen** : ils divergent sur certains points ;",
-      "• **incertain** : ils proposent des scénarios nettement différents.",
-      "Un jour « fiable » peut quand même se tromper si tous les modèles se trompent ensemble."
+      "• **incertain** : ils dessinent des issues nettement différentes.",
+      "Les jours moyens ou incertains, le bouton « scénarios » montre ces issues possibles et leur part. Un jour « fiable » peut quand même se tromper si tous les modèles se trompent ensemble."
      ]
     ],
     [
@@ -387,7 +387,7 @@
    "titre": "Sources des données et crédits | Embellie",
    "description": "D’où viennent les prévisions et les pages d’Embellie : Météo-France, ECMWF, DWD, NOAA, Copernicus, EUMETSAT, NASA… et les licences de chaque source.",
    "h1": "Sources et crédits",
-   "intro": "Embellie calcule ses prévisions et ses pages à partir de données publiques. Cette page liste chacune de ces sources et les mentions que leurs licences demandent : les modèles de Météo-France (AROME, AROME-PI, PE-AROME, ARPÈGE), son radar, ses stations, sa vigilance et ses bulletins d’avalanche ; le modèle IFS et la réanalyse ERA5 du Centre européen (ECMWF, Copernicus) ; ICON-EU du service météo allemand (DWD) ; GFS et GEFS de la NOAA ; les satellites Meteosat d’EUMETSAT et les données de la NASA. Elle cite aussi les sources de chaque page de suivi : Vigicrues et Hub’Eau pour les crues, NASA FIRMS et EFFIS pour les feux, GDACS pour les cyclones, USGS et RéNaSS pour les séismes, NSIDC pour la banquise, CAMS pour les pollens et le sable, et bien d’autres.",
+   "intro": "Embellie calcule ses prévisions et ses pages à partir de données publiques. Cette page liste chacune de ces sources et les mentions que leurs licences demandent : les modèles de Météo-France (AROME, AROME-PI, PE-AROME, ARPÈGE), son radar, ses stations, sa vigilance et ses bulletins d’avalanche ; le modèle IFS, les prévisions d’ensemble IFS ENS et AIFS ENS et la réanalyse ERA5 du Centre européen (ECMWF, Copernicus) ; ICON-EU du service météo allemand (DWD) ; GFS et GEFS de la NOAA ; les satellites Meteosat d’EUMETSAT et les données de la NASA. Elle cite aussi les sources de chaque page de suivi : Vigicrues et Hub’Eau pour les crues, NASA FIRMS et EFFIS pour les feux, GDACS pour les cyclones, USGS et RéNaSS pour les séismes, NSIDC pour la banquise, CAMS pour les pollens et le sable, et bien d’autres.",
    "image": "/og/sources.png"
   },
   "confidentialite": {
