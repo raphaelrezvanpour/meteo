@@ -58,7 +58,7 @@ jobs:
           for v in K KP KA KK; do [ -n "${!v}" ] || { echo "::error::secret de signature manquant (voir l'en-tête du workflow)"; exit 1; }; done
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci --no-audit --no-fund
       - name: Fichier Firebase

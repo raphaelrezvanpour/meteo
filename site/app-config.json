@@ -1,0 +1,5 @@
+{
+  "_note": "Appli mobile Embellie (dossier app/ de la branche app) : versions « aa.mm.jj ». Version installée plus ancienne que min = écran « Mettre à jour » bloquant ; plus ancienne que conseil = bandeau refermable. lien = fiche du store (iOS : https://apps.apple.com/fr/app/id<numéro> quand l'appli aura son numéro). Lu par site/app.js (bloc NATIF) au lancement et au retour dans l'appli.",
+  "android": { "min": "0", "conseil": "0", "lien": "https://play.google.com/store/apps/details?id=com.embelliemeteo.app" },
+  "ios": { "min": "0", "conseil": "0", "lien": "" }
+}

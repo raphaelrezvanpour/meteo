@@ -106,6 +106,72 @@ const NATIF = (() => {
   /* déjà autorisé : jeton rafraîchi à chaque lancement (un jeton changé est signalé au service, voir NATIF.surJeton) */
   setTimeout(() => etatPerm().then(p => p === 'granted' && enregistre()).catch(() => {}), 1500);
 
+  /* ----- fenêtres de l'appli (mise à jour, note) : HTML simple, styles posés ici seulement dans l'appli ----- */
+  const st = document.createElement('style');
+  st.textContent = '.emb-n{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(12,21,34,.45);font:inherit}'
+    + '.emb-n.plein{background:#fff}.emb-n-b{background:#fff;border-radius:22px;max-width:360px;width:100%;padding:26px 22px 20px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.2)}'
+    + '.emb-n.plein .emb-n-b{box-shadow:none}.emb-n-b svg{width:64px;height:64px}.emb-n-b h2{font-size:20px;line-height:1.25;margin:10px 0 8px;color:#0C1522}'
+    + '.emb-n-b p{margin:0 0 18px;color:#5B6675;font-size:15px;line-height:1.45}.emb-n-b button,.emb-n-b a.bt{display:block;width:100%;box-sizing:border-box;border:0;border-radius:999px;padding:14px;font:600 16px/1.2 inherit;margin-top:10px;cursor:pointer;text-decoration:none}'
+    + '.emb-n-b .p{background:#0B5CF0;color:#fff}.emb-n-b .s{background:#EEF2F7;color:#0C1522}.emb-n-b .t{background:none;color:#5B6675;font-weight:500;padding:8px}'
+    + '.emb-maj-b{position:fixed;left:10px;right:10px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:2147482000;display:flex;gap:10px;align-items:center;background:#0C1522;color:#fff;border-radius:16px;padding:10px 10px 10px 16px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2)}'
+    + '.emb-maj-b span{flex:1}.emb-maj-b button{border:0;border-radius:999px;font:600 14px inherit;padding:9px 14px;background:#F2A81D;color:#0C1522}.emb-maj-b .x{background:none;color:#fff;padding:6px 8px;font-size:18px}';
+  document.head.appendChild(st);
+  const LOGO_N = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.5h24M4 19.5h18M9 23.5h8" stroke="#0B5CF0" stroke-width="2.4"/></svg>';
+  const fenetre = (id, html, plein) => { const d = document.createElement('div'); d.id = id; d.className = 'emb-n' + (plein ? ' plein' : '');
+    d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.innerHTML = '<div class="emb-n-b">' + LOGO_N + html + '</div>'; document.body.appendChild(d); return d; };
+
+  /* ----- version de l'appli : statistiques, mise à jour obligatoire ou conseillée -----
+     site/app-config.json (publié avec le site) : { android: { min, conseil, lien }, ios: { min, conseil, lien } }, versions « aa.mm.jj ».
+     Version installée plus ancienne que min : écran bloquant « Mettre à jour » (fiche du store) ; plus ancienne que conseil : bandeau refermable.
+     Fichier absent, illisible ou hors connexion : rien n'est bloqué. Versions de test (« test-12 ») : jamais concernées. */
+  const info = appel('App', 'getInfo').catch(() => ({}));
+  info.then(i => { try { if (i.version && typeof window.gtag === 'function') { window.gtag('set', { appli_version: i.version }); window.gtag('set', 'user_properties', { appli_version: i.version }); } } catch (e) {} });
+  const num = v => /^\d+(\.\d+)*$/.test(String(v || '')) ? String(v).split('.').map(Number) : null;
+  const plusVieille = (a, b) => { a = num(a); b = num(b); if (!a || !b) return false;
+    for (let k = 0; k < Math.max(a.length, b.length); k++) { const x = a[k] || 0, y = b[k] || 0; if (x !== y) return x < y; } return false; };
+  const STORE = { android: 'https://play.google.com/store/apps/details?id=com.embelliemeteo.app', ios: 'https://apps.apple.com/fr/search?term=embellie%20m%C3%A9t%C3%A9o' };
+  let majVue = 0;
+  const majVerifie = () => { if (Date.now() - majVue < 20 * 6e4) return; majVue = Date.now();
+    const u = new URL('app-config.json', document.baseURI).href + '?t=' + Math.floor(Date.now() / 6e5);
+    Promise.all([info, fetch(u, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)]).then(([i, c]) => {
+      const p = c && c[OS]; if (!p || !i || !i.version) return; const lien = p.lien || STORE[OS];
+      if (plusVieille(i.version, p.min)) { if (document.getElementById('emb-maj')) return;
+        const d = fenetre('emb-maj', '<h2>Une nouvelle version d’Embellie est disponible</h2><p>Mets l’appli à jour pour continuer à recevoir les prévisions et les alertes.</p><button type="button" class="p">Mettre à jour</button>', true);
+        d.querySelector('button').onclick = () => { location.href = lien; }; return; }
+      if (plusVieille(i.version, p.conseil) && lit('maj-refus', '') !== p.conseil && !document.querySelector('.emb-maj-b')) {
+        const b = document.createElement('div'); b.className = 'emb-maj-b'; b.setAttribute('role', 'status');
+        b.innerHTML = '<span>Une nouvelle version d’Embellie est disponible.</span><button type="button">Mettre à jour</button><button type="button" class="x" aria-label="Fermer">×</button>';
+        b.querySelector('button').onclick = () => { location.href = lien; }; b.querySelector('.x').onclick = () => { garde('maj-refus', p.conseil); b.remove(); };
+        document.body.appendChild(b); } }); };
+  setTimeout(majVerifie, 2500);
+
+  /* ----- note dans le store : « Tu aimes Embellie ? » -----
+     Après 5 ouvertures de l'appli sur 3 jours différents au moins ; jamais au lancement (2 min d'utilisation d'abord, et un changement de page),
+     ni sur la page Alertes, ni juste après une notification ou une pub, ni par-dessus une autre fenêtre. Oui -> fenêtre de note du téléphone
+     (plugin InAppReview ; Apple la limite à 3 fois par an) ; Pas vraiment -> email à contact@embelliemeteo.com ; Plus tard -> 30 jours.
+     Une réponse (oui ou non) : plus rien pendant 1 an. */
+  let pubVue = 0, dernierPlan = Date.now();
+  const ouverture = () => { const n = lit('appli-note', {}), j = new Date().toISOString().slice(0, 10);
+    n.ouv = (n.ouv || 0) + 1; n.jours = [...new Set([...(n.jours || []), j])].slice(-10); garde('appli-note', n); };
+  ouverture();
+  ecoute('App', 'appStateChange', s => { if (s && s.isActive) { if (Date.now() - dernierPlan > 30 * 6e4) ouverture(); majVerifie(); } else dernierPlan = Date.now(); });
+  const noteTente = () => { const n = lit('appli-note', {}), t = Date.now();
+    if ((n.ouv || 0) < 5 || (n.jours || []).length < 3 || t - debut < 120e3 || t - touche < 120e3 || t - pubVue < 120e3) return false;
+    if (n.rep && t - n.rep < 365 * 864e5) return false;
+    if (n.tard && t - n.tard < 30 * 864e5) return false;
+    if (/alertes/.test(location.hash) || document.querySelector('[aria-modal="true"],dialog[open],.avis,#emb-maj') || document.visibilityState !== 'visible') return false;
+    const d = fenetre('emb-note', '<h2>Tu aimes Embellie ?</h2><p>Ton avis nous aide beaucoup.</p><button type="button" class="p" data-r="oui">Oui, beaucoup !</button><button type="button" class="s" data-r="non">Pas vraiment</button><button type="button" class="t" data-r="tard">Plus tard</button>');
+    const fin = (k) => { const m = lit('appli-note', {}); if (k === 'tard') m.tard = Date.now(); else { m.rep = Date.now(); m.r = k; } garde('appli-note', m); };
+    const ferme = () => { d.remove(); removeEventListener('keydown', esc, true); };
+    const esc = e => { if (e.key === 'Escape') { fin('tard'); ferme(); } };
+    addEventListener('keydown', esc, true);
+    d.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; const k = b.dataset.r;
+      if (k === 'oui') { fin('oui'); ferme(); appel('InAppReview', 'requestReview').catch(() => {}); try { MESURE.ev('appli_note', { reponse: 'oui' }); } catch (x) {} }
+      else if (k === 'non') { fin('non'); try { MESURE.ev('appli_note', { reponse: 'non' }); } catch (x) {}
+        d.querySelector('.emb-n-b').innerHTML = LOGO_N + '<h2>Dis-nous ce qui cloche</h2><p>Un mot suffit : on lit tous les messages et on corrige ce qu’on peut.</p><a class="bt p" href="mailto:contact@embelliemeteo.com?subject=Appli%20Embellie">Écrire à Embellie</a><button type="button" class="t" data-r="fermer">Fermer</button>'; }
+      else { if (k === 'tard') fin('tard'); ferme(); } };
+    return true; };
+
   /* ----- publicité AdMob : consentement (UMP) puis interstitiels ----- */
   let pubPrete = false, pubChargee = false, pubOptions = false, derniere = Date.now(), adresse = location.pathname + location.hash;
   const pubEssai = () => firebase().then(i => !!i.essai || lit('pub-essai', false) === true);
@@ -122,15 +188,16 @@ const NATIF = (() => {
   setTimeout(consentement, 4000);
   /* à chaque changement de page : interstitiel si tout le permet */
   setInterval(() => { const a = location.pathname + location.hash; if (a === adresse) return; adresse = a;
+    if (noteTente()) return;
     const t = Date.now(), j = new Date().toISOString().slice(0, 10), c = lit('pub-jour', {});
     if (!pubPrete || !pubChargee || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash)) return;
     if (t - debut < PUB.apresLancement || t - derniere < PUB.ecart || t - touche < 120e3 || (c.d === j ? c.n : 0) >= PUB.parJour) return;
     if (document.querySelector('[aria-modal="true"],dialog[open]')) return;
-    pubChargee = false; derniere = t; garde('pub-jour', { d: j, n: (c.d === j ? c.n : 0) + 1 });
+    pubChargee = false; derniere = pubVue = t; garde('pub-jour', { d: j, n: (c.d === j ? c.n : 0) + 1 });
     appel('AdMob', 'showInterstitial').catch(() => setTimeout(prepare, 60e3)); }, 1000);
 
   return {
-    os: OS, appel,
+    os: OS, appel, info,
     /* page Alertes : autorisation, « enregistrement » (comme navigator.serviceWorker), aide pour débloquer */
     perm: etatPerm,
     demande: () => firebase().then(i => { if (!i.firebase) throw Object.assign(new Error('notifications pas encore prêtes'), { st: 503 }); return appel('PushNotifications', 'requestPermissions'); })
@@ -223,7 +290,7 @@ const SUIVI_FAB = (W, o = {}) => {
     const prov = meta || (!so && q.has('fbclid')) || /(^|\.)(facebook|instagram|messenger|threads)\.(com|net)$/.test(r) ? 'meta' : q.has('gclid') || q.has('gbraid') || q.has('wbraid') || /(^|\.)google\.[a-z.]+$/.test(r) || so === 'google' ? 'google'
       : /(^|\.)(bing|duckduckgo|qwant|ecosia|yahoo|search\.brave|startpage|lilo)\.[a-z.]+$/.test(r) ? 'moteur' : so || r ? 'site' : 'direct';
     s = { id: alea(), d: t0, nv: vi.n === 1 ? 1 : 0, n: vi.n, i: 0, a: 0, v: 0, al: 0,
-      m: { ap: SUIVI_APPAREIL(W), ew: Math.round(sc.width) || 0, eh: Math.round(sc.height) || 0, pr: prov,
+      m: { ap: o.ap || SUIVI_APPAREIL(W), ew: Math.round(sc.width) || 0, eh: Math.round(sc.height) || 0, pr: prov,
         us: u('source'), um: u('medium'), uc: u('campaign'), ua: u('content'), ut: u('term'), rf: r.slice(0, 100) } }; }
   // garde aussi la dernière page de la visite (dp) : chemin + ancre (k), temps, onglet caché (h) ou page fermée (f, déjà comptée dans s.a/s.v)
   const garde = () => { if (P) s.dp = { i: P.i, k: P.k, ch: P.ch, ti: P.ti, de: P.de, act: P.act, vis: P.vis, ac: P.ac, h: D.visibilityState !== 'visible' ? 1 : 0 }; ecrit('visite', s); };
@@ -282,7 +349,7 @@ const SUIVI_FAB = (W, o = {}) => {
   return S; };
 // page d'arrivée en mode chemin avec une ancre (« /?utm…#carte » d'une pub, ancien lien « /#montagne ») : adresse que posa lui donnera (CHEM) ;
 // ancre d'un lieu pas encore connue (null, ou V pas encore défini) : adresse telle quelle, corrigée ensuite par SUIVI.adresse (posa)
-const SUIVI = (() => { try { return SUIVI_FAB(window, { arrivee: () => { if (!NAVA.chemin || !location.hash) return null; let c = null; try { c = CHEM(NAVA.ancre); } catch (e) {} return c ? { ch: c, h: '' } : null; } }); } catch (e) { return { page() {}, titre() {}, act() {}, envoie() {}, adresse() {}, etat: 'erreur' }; } })();
+const SUIVI = (() => { try { return SUIVI_FAB(window, { ap: NATIF ? 'appli-' + NATIF.os : undefined, arrivee: () => { if (!NAVA.chemin || !location.hash) return null; let c = null; try { c = CHEM(NAVA.ancre); } catch (e) {} return c ? { ch: c, h: '' } : null; } }); } catch (e) { return { page() {}, titre() {}, act() {}, envoie() {}, adresse() {}, etat: 'erreur' }; } })();
 /* SUIVI:fin */
 /* ---------- AVIS:debut — « Ton avis » : une bulle propose de noter Embellie (pictos météo, de l'orage au grand soleil) et de laisser une idée ----------
    Moteur d'apparition, sans affichage (composant Avis plus bas ; essai : node outils/avis_test.js). La bulle se montre :
@@ -2042,7 +2109,7 @@ const AlrCase = ({ e, c, a, act, desact, sync, versEmail }) => {
     ${ok && html`<div class="alok"><button type="button" class="ibt ib2" onClick=${desact}>Désactiver</button>${sync > 0 && html`<span class="sm mu">${sync === 1 ? 'Enregistrement…' : sync === 2 ? 'Réglages enregistrés.' : 'Réglages non enregistrés, nouvel essai au prochain changement.'}</span>`}</div>`}</section>`; };
 const ICO_NOTIF = html`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16.5V11a5 5 0 0 1 10 0v5.5l1.3 1H5.7zM10.6 19.6h2.8"/></svg>`,
   ICO_MAIL = (s = 18, c = 'currentColor', w = 2) => html`<svg aria-hidden="true" width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke=${c} stroke-width=${w} stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/></svg>`;
-const AlrCanal = ({ cn, set }) => html`<div class="alcw"><span class="alcl" id="alcl">Recevoir les alertes par</span><div class="alcn" role="group" aria-labelledby="alcl">${(ALR_PUSH_OUVERT ? [['push', 'Notification', ICO_NOTIF], ['email', 'Email', ICO_MAIL()]] : [['email', 'Email', ICO_MAIL()], ['push', 'Notification', ICO_NOTIF]]).map(([k, t, ic]) => html`<button type="button" aria-pressed=${cn === k} onClick=${() => set(k)}>${ic}${t}${k === 'push' && !ALR_PUSH_OUVERT && html`<small class="albt">bientôt</small>`}</button>`)}</div></div>`;
+const AlrCanal = ({ cn, set }) => html`<div class="alcw"><span class="alcl" id="alcl">Recevoir les alertes par</span><div class="alcn" role="group" aria-labelledby="alcl">${(ALR_PUSH_OUVERT || NATIF ? [['push', 'Notification', ICO_NOTIF], ['email', 'Email', ICO_MAIL()]] : [['email', 'Email', ICO_MAIL()], ['push', 'Notification', ICO_NOTIF]]).map(([k, t, ic]) => html`<button type="button" aria-pressed=${cn === k} onClick=${() => set(k)}>${ic}${t}${k === 'push' && !ALR_PUSH_OUVERT && !NATIF && html`<small class="albt">bientôt</small>`}</button>`)}</div></div>`;
 const AlrMailCase = ({ em, m, c, a, adr, setAdr, msg, inscrire, arreter, sync, hp }) => {
   const nb = ALR.filter(x => a[x[0]]).map(x => x[1].replace(/ dans l’heure| Météo-France/, '').toLowerCase()), liste = nb.length ? nb.slice(0, -1).join(', ') + (nb.length > 1 ? ' et ' : '') + nb[nb.length - 1] : '';
   const T = {
@@ -3993,7 +4060,10 @@ const CK_ILL = html`<svg class="ck-i" aria-hidden="true" viewBox="0 0 64 56" wid
 const CK_V = { A: 'A', B: 'B', C: 'C' }[(QS.get('ck') || '').toUpperCase()] || 'A';
 // mesure d'audience Google Analytics (propriété embelliemeteo.com, ID de mesure G-8ZYSDESKW1) : sur embelliemeteo.com seulement, pour tous les visiteurs (choix de Raph, 14/12 : non liée au bandeau)
 // les changements de page du site (history.pushState puis hashchange) ne sont PAS vus par la mesure améliorée de Google : MESURE (en haut) envoie leurs pages vues
-(() => { try { if (!/(^|\.)embelliemeteo\.com$/.test(location.hostname) || window.EMB_GA) return; window.EMB_GA = 1; window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date()); gtag('config', 'G-8ZYSDESKW1');
+(() => { try { if (!/(^|\.)embelliemeteo\.com$/.test(location.hostname) || window.EMB_GA) return; window.EMB_GA = 1; window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date());
+  /* appli mobile : plateforme (android, ios) sur chaque événement et en propriété d'utilisateur (dimension personnalisée « plateforme » à déclarer dans Google Analytics) ; la version suit (bloc NATIF) */
+  if (NATIF) { gtag('set', { plateforme: NATIF.os }); gtag('set', 'user_properties', { plateforme: NATIF.os }); }
+  gtag('config', 'G-8ZYSDESKW1');
   const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=G-8ZYSDESKW1'; document.head.appendChild(s); } catch (e) { } })();
 // arrivée : utm_* retirés de l'adresse une fois la page vue d'arrivée partie (voir MESURE.nettoie) ; arrivée directe sur la carte en grand
 MESURE.nettoie(); if (ANCR() === 'carte') MESURE.carte('arrivee');
