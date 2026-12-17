@@ -1375,8 +1375,8 @@ const accord = im => { const cv = document.createElement('canvas'), n = Math.min
   const p = g.getImageData(0, 0, n, 1).data, b = k => p[k * 4];
   if (b(0) === 69 && b(1) === 77 && b(2) === 66 && b(3) === 49) return SIGD().every((v, k) => v === b(k));
   return im.width === LARGD(); };
-// fichier du département déjà demandé par index.html (EMB_PRE : commune affichée au démarrage) : repris tel quel (même adresse), sinon lu par l'image comme avant
-const imgDep = (dos, dep, q) => { const f = `d/${dos}/${dep}.webp${q}`, P = window.EMB_PRE, pre = P && P[f], lit = s => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('fichier ' + dos + dep)); i.crossOrigin = 'anonymous'; i.src = s; }), net = () => lit((window.DATA_BASE || '') + f);
+// fichier du département déjà demandé par index.html (EMB_PRE : commune affichée au démarrage) : repris tel quel (même adresse) ; sinon lu par fetch (la garde le prend dans R2 quand il est actif, comme previsions.json : pas de désaccord de version), l'image en dernier recours
+const imgDep = (dos, dep, q) => { const f = `d/${dos}/${dep}.webp${q}`, P = window.EMB_PRE, pre = P && P[f], lit = s => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('fichier ' + dos + dep)); i.crossOrigin = 'anonymous'; i.src = s; }), u = (window.DATA_BASE || '') + f, net = () => fetch(u).then(r => r.ok ? r.blob() : null).then(b => b && b.size ? lit(URL.createObjectURL(b)) : lit(u), () => lit(u));
   if (!pre) return net(); delete P[f]; return pre.then(r => r && r.ok ? r.blob() : null).then(b => b && b.size ? lit(URL.createObjectURL(b)) : net(), net); };
 // Désaccord (rare depuis que les fichiers portent la version du calcul : seulement un en-tête ancien gardé en cache alors que son fichier ne l'est plus,
 // pendant les minutes qui suivent une publication) : nouvel essai sans cache ; toujours en désaccord, c'est l'en-tête qui est en retard. Au démarrage :
