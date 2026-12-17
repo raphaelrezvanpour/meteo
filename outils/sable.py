@@ -810,7 +810,7 @@ jour = {
     'seuils': {'peu': SEUIL_PEU, 'net': SEUIL_NET, 'fort': SEUIL_FORT, 'tres_fort': SEUIL_TRES, 'jour_de_sable': f'au moins 5 des {len(VILLES)} villes au-dessus de {SEUIL_JOUR} µg/m³ sur une heure'},
     'sources': (f'Poussières désertiques et épaisseur optique des aérosols : prévisions CAMS (Copernicus Atmosphere Monitoring Service, ECMWF), '
                 f'servies par Open-Meteo (open-meteo.com, CC BY 4.0) ; contient des informations modifiées du service Copernicus de surveillance de l’atmosphère ({an}). '
-                'Pluie : prévisions d’Embellie (Météo-France AROME, ECMWF IFS) pour les villes de France, Open-Meteo ailleurs. Frontières : Natural Earth. '
+                'Pluie : prévisions d’Embellie (Météo-France AROME, IFS (ECMWF)) pour les villes de France, Open-Meteo ailleurs. Frontières : Natural Earth. '
                 'Les valeurs sont des prévisions de modèle, pas des mesures ; « jour de sable » : en France, au moins 5 des 49 villes au-dessus de 40 µg/m³ sur une heure ; '
                 'ailleurs, au moins une ville repère au-dessus du seuil de sa région.'),
 }

@@ -9,7 +9,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   const NS = 'http://www.w3.org/2000/svg', MQ = matchMedia('(max-width: 900px)');
   // les modèles : dossier d/modeles/<id>/ ; un bouton n'est actif que si son index.json existe (sinon « bientôt »). Tous les modèles partagent la fenêtre,
   // les grilles et les noms de fichiers d'AROME ; leurs échéances peuvent être espacées (3 h, 6 h) ; flux_* (mouvement entre deux échéances) et fin_* facultatifs.
-  const MODS = [['arome', 'AROME'], ['arpege', 'ARPEGE'], ['ifs', 'IFS'], ['gfs', 'GFS'], ['icon', 'ICON']];
+  const MODS = [['arome', 'AROME'], ['arpege', 'ARPEGE'], ['ifs', 'IFS (ECMWF)'], ['gfs', 'GFS'], ['icon', 'ICON']];
   const MODX = { arome: { source: 'Météo-France', licence: 'Données Météo-France (Licence Ouverte 2.0)', resolution: '2,5 km' }, arpege: { source: 'Météo-France', licence: 'Données Météo-France (Licence Ouverte 2.0)', resolution: '0,1°' },
     ifs: { source: 'CEPMMT', licence: 'Données ouvertes du CEPMMT (CC BY 4.0)', resolution: '0,25°' }, gfs: { source: 'NOAA', licence: 'Données NOAA (domaine public)', resolution: '0,25°' }, icon: { source: 'DWD', licence: 'Données DWD (CC BY 4.0)', resolution: '0,0625°' } };
   const DISPO = {};   // index.json de chaque modèle (null : pas de données), lu une fois par visite de la page
@@ -82,7 +82,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     neige: { t: 'Limite pluie-neige', s: 'Altitude de la limite pluie-neige, par paliers de 200 m ; hachures : relief au-dessus de la limite', lignes: [], champ: { c: 'lpn', pas: 200, hach: 1 }, gr: LPN, u: 'm', tk: [0, 1000, 2000, 3000], ch: CHM,
       hach: 'Relief au-dessus de la limite : la neige peut tenir au sol', note: 'Limite estimée : altitude où la température humide passe 1 °C (niveaux de pression d’AROME).', v: x => [['Limite pluie-neige', '≈ ' + m100(x[0])], ['Isotherme 0 °C', m100(x[1])], ['Neige de l’heure', mm(x[2] / 10)]] },
     neigesol: { vig: VNEI, t: 'Neige au sol', s: 'L’épaisseur de neige présente au sol, tassement et fonte compris', fonce: 1, lignes: [], gr: NSOL, log: 1, u: 'cm', tk: [1, 2, 5, 10, 20, 50, 100, 200],
-      note: 'Neige tassée comprise. IFS publie un équivalent en eau : épaisseur estimée avec la densité de la neige (300 kg/m³ si elle n’est pas donnée).', v: x => [['Neige au sol', cmn(x[0])], ['Neige en 24 h', cmn(x[1])]] },
+      note: 'Neige tassée comprise. IFS (ECMWF) publie un équivalent en eau : épaisseur estimée avec la densité de la neige (300 kg/m³ si elle n’est pas donnée).', v: x => [['Neige au sol', cmn(x[0])], ['Neige en 24 h', cmn(x[1])]] },
     neigefr: { vig: VNEI, t: 'Neige en 24\u00A0h', s: 'La neige tombée dans les 24 h avant l’heure choisie', fonce: 1, lignes: [], gr: NSOL, log: 1, u: 'cm', tk: [1, 2, 5, 10, 20, 50, 100, 200],
       note: 'Neige en eau du modèle convertie selon la température : de 0,6 cm par mm vers 0 °C à 1,5 cm par mm à −15 °C. Avant 24 h d’échéance : depuis le début du run.', v: x => [['Neige en 24 h', cmn(x[0])], ['Neige au sol', cmn(x[1])]] },
     orages: { t: 'Orages', s: 'Énergie disponible pour les orages (CAPE)', fonce: 1, lignes: [], gr: [[50, '#2D5A8C'], [200, '#3FC0A0'], [500, '#E2D15C'], [1000, '#F29A43'], [2000, '#E04A3A'], [3000, '#B0207A']], u: 'J/kg', tk: [50, 500, 1000, 2000, 3000],
@@ -807,7 +807,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       // heure et vignette : refaites au quart d'heure, et chaque élément seulement si son texte change (la vignette du run : à l'heure pleine)
       const q = Math.round(t * 4) / 4, cle = S.p + q + runC(IX.run);
       if (cle !== tex) { tex = cle; const ms = Date.parse(IX.run) + q * 36e5, rc = runC(IX.run), hm = paris(ms, { hour: '2-digit', minute: '2-digit' }).split(/\D+/), hh = `${hm[0]} h${hm[1] !== '00' ? ' ' + hm[1] : ''}`, e = Math.floor(q);
-        majT($$('cv'), `${paris(ms, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hh}`); const ph = S.p === 'precip' ? PASH(PRE(q + PASM() / 2)) : 1, cr = $$('cr'), hc = [MNOM, rc, `+${e} h`, ...(ph > 1 ? [`pluie sur ${ph} h`] : [])].map(x => `<span class="mo-ck">${x}</span>`).join(' · ') + '<span class="mo-hp"> · heure de Paris</span>';
+        // vignette de la carte : nom court du modèle (« IFS » et non « IFS (ECMWF) », qui la faisait passer sur 3 lignes sur téléphone) ; le nom complet est dans le choix du modèle
+        majT($$('cv'), `${paris(ms, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hh}`); const ph = S.p === 'precip' ? PASH(PRE(q + PASM() / 2)) : 1, cr = $$('cr'), hc = [MNOM.split(' (')[0], rc, `+${e} h`, ...(ph > 1 ? [`pluie sur ${ph} h`] : [])].map(x => `<span class="mo-ck">${x}</span>`).join(' · ') + '<span class="mo-hp"> · heure de Paris</span>';
         if (hc !== cr.__h) { cr.__h = hc; cr.innerHTML = hc; cr.parentNode.title = `Heure de Paris. ${MNOM} : ${runL(IX.run)}, échéance +${e} h.`; }   // « heure de Paris » : dans la vignette quand il y a la place (ordinateur, carte seule), sinon au survol
         const dp = $('lg').querySelector('.mo-dp'); if (dp) majT(dp, periode(S.p, 1));   // période de la légende : suit l'heure affichée
         const w = $$('wait'), J = L[a]; if (J && (J.manque || []).includes(S.p)) { w.hidden = false; majT(w, `Pas de donnée à +${a} h pour cette carte : elle commence à +1 h.`); } else if (!w.hidden) w.hidden = true;

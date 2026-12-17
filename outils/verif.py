@@ -474,7 +474,7 @@ def sortie(S, M, P, EM, auj):
                 stations=[{k: s[k] for k in ('id', 'nom', 'type', 'alt')} for s in S], emissions=EM, mesures=mes, lignes=lignes, scores=scores,
                 classement=classement, duels=duels, groupes=GROUPE, fiab=fiab, debut_concurrents='2026-12-16',
                 convention=dict(embellie='plus basse et plus haute de la journée, de minuit à minuit (heure de Paris), comme le site les affiche',
-                                bruts='chaque modèle seul, au même point, même logique d’affichage : journée de minuit à minuit, heure par heure (AROME, ARPEGE, ICON) quand l’heure par heure couvre la journée, sinon par pas de 3 ou 6 h (IFS et GFS toujours)',
+                                bruts='chaque modèle seul, au même point, même logique d’affichage : journée de minuit à minuit, heure par heure (AROME, ARPEGE, ICON) quand l’heure par heure couvre la journée, sinon par pas de 3 ou 6 h (IFS (ECMWF) et GFS toujours)',
                                 concurrents='Météociel : extrêmes de la journée (pas affichés) ; un site qui annonce la mini du matin et la maxi de l’après-midi serait comparé à la plus basse mesurée de 0 h à 12 h et à la plus haute de 8 h à 20 h',
                                 pluie='cumul de 0 h à 24 h ; jour de pluie dès 1 mm', mesures='stations Météo-France, valeurs horaires'))
 

@@ -662,7 +662,7 @@ def ecrit(now, E, res, C, CI, H):
                definition="De la neige au sol le matin (7 h), ou au moins 1 cm de neige qui tombe entre la veille au soir (19 h) et la nuit suivante (1 h).",
                carte=dict(w=GW, h=GH, lon=[LON0, LON1], lat=[LATS, LATN], k=K, zoom=ZOOM, fond='fond.webp', traits='traits.json', paliers=[s for s, _ in PAL[1:]]),
                sources=dict(clim='ERA5 (Copernicus Climate Change Service / ECMWF), copie ARCO de Google Cloud, CC BY 4.0', gefs='NOAA GEFS (domaine public)',
-                            ecmwf='ECMWF ENS, données ouvertes (CC BY 4.0)', detail='Prévision Embellie (Météo-France AROME et ARPEGE, ECMWF IFS, NOAA GFS)', relief='Terrain Tiles (Mapzen, AWS)', traits='Natural Earth'))
+                            ecmwf='ECMWF ENS, données ouvertes (CC BY 4.0)', detail='Prévision Embellie (Météo-France AROME et ARPEGE, IFS (ECMWF), NOAA GFS)', relief='Terrain Tiles (Mapzen, AWS)', traits='Natural Earth'))
     json.dump(out, open(os.path.join(SORTIE, 'jour.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     log('une :', une)
     for k in jours: log(k, jours[k]['phase'], 'top villes', [(x['n'], x['p']) for x in jours[k]['top_villes'][:5]], 'grandes', [(x['n'], x['p'], x['c']) for x in jours[k]['grandes'][:8]])
