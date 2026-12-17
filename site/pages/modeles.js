@@ -16,7 +16,12 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   // les cartes, dans l'ordre du menu. fonce : fond sombre (lignes claires) ; lignes : [clé du json, ton, suffixe] ; v : lecture au point (champs de val_<carte>_hXX.bin)
   // Pluie et neige (rendu de l'accueil) en classes franches (« cartes nettes ») : seuils en mm par heure ; chaque classe prend la couleur de la palette au milieu de la classe
   const PRB = [.1, .2, .5, 1, 2, 4, 7, 10, 15, 25, 40, 60], PRX = t => Math.log(t / .06) / 6.9078, PRXC = PRB.map((b, i) => PRX(Math.sqrt(b * (PRB[i + 1] || 90))));
-  const PL = [[.1, '#2F6FE0'], [.5, '#3D8BFF'], [1, '#2FC3E8'], [2, '#3DDC97'], [4, '#F2DE4A'], [8, '#FF9A3C'], [16, '#FF4D4D'], [32, '#E040FB']];
+  // pluie en paliers nets, couleurs douces (choix de Raph, 17/12) : bleus pour la bruine, vert doux dès 1 mm/h, puis jaune, orange, corail, framboise, prune ; une couleur par classe PRB (mm/h)
+  const PLC = ['#9CC6EA', '#5FA2DE', '#3478CC', '#5DBB7A', '#E6D25E', '#F2A453', '#E8735A', '#D24E63', '#B7417D', '#94388E', '#6C338A', '#4C2D78'];
+  const clx = (C, B) => { const T = B.slice(0, -1).map((b, i) => (b + B[i + 1]) / 2); return x => { let i = 0; while (i < T.length && x >= T[i]) i++; return C[i]; }; };
+  const h3 = c => [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16) / 255);
+  const glc = (C, B) => { const T = B.slice(0, -1).map((b, i) => (b + B[i + 1]) / 2), v = c => `vec3(${h3(c).map(x => x.toFixed(4)).join(',')})`; return T.map(t => `if (x < ${t.toFixed(5)}) return ${v(C[T.indexOf(t)])};`).join(' ') + ` return ${v(C[C.length - 1])};`; };
+  const PL = PRB.map((b, i) => [[b * (i ? 1.0001 : 1), PLC[i]], [PRB[i + 1] || 90, PLC[i]]]).flat();
   // limite pluie-neige (paliers de 200 m) : du violet (au ras du sol) au rouge (très haut), lisible d'un coup d'œil ; pression : bleus et violets (dépressions) -> jaunes et orangés (anticyclones)
   const LPN = [[0, '#3A1C7A'], [300, '#3F33B8'], [600, '#2F5FE0'], [900, '#2E8BEA'], [1200, '#2DB7E0'], [1500, '#34CDB0'], [1800, '#5BCF72'], [2100, '#A6D84E'], [2400, '#EAD94A'], [2700, '#F6B13C'], [3000, '#F27A36'], [3300, '#E04436'], [3600, '#B5243F']];
   const PMER = [[970, '#3B1E73'], [980, '#4A3AA8'], [990, '#3F67D0'], [1000, '#3E95DA'], [1007, '#5CC0D2'], [1013, '#8ED6B0'], [1018, '#CFE08A'], [1023, '#F2D36A'], [1028, '#F4AE55'], [1034, '#EE8448'], [1041, '#D65A40'], [1048, '#A8344A']];
@@ -220,7 +225,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     // légende de la carte « Pluie et neige » : celle de la carte de l'accueil (app.js : LEG.pluie, rangées Pluie / Neige, pluie verglaçante possible)
     // cartes nettes : une case par classe (PRB), dans la couleur exacte de la carte (PLJ et PNJ : les fonctions PL et palN du shader du ciel)
     const mixc = (a, b, f) => a.map((x, i) => x + (b[i] - x) * Math.max(0, Math.min(1, f))), sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-    const PLJ = x => { const c = [[.169, .435, .659], [.184, .576, .824], [.302, .714, .918], [.576, .89, .949], [1, .914, .561], [1, .698, .361], [.984, .435, .361], [.851, .216, .431], [.604, .122, .525], [.369, .078, .439]];
+    const PLJ = x => h3(clx(PLC, PRXC)(x)), PLJ_DEGRADE = x => { const c = [[.169, .435, .659], [.184, .576, .824], [.302, .714, .918], [.576, .89, .949], [1, .914, .561], [1, .698, .361], [.984, .435, .361], [.851, .216, .431], [.604, .122, .525], [.369, .078, .439]];
       return x < .2 ? mixc(c[0], c[1], (x - .085) / .115) : x < .8 ? (k => mixc(c[k], c[k + 1], (x - .1 * k - .1) * 10))(Math.floor(x * 10) - 1) : x < .92 ? mixc(c[7], c[8], (x - .8) / .12) : mixc(c[8], c[9], (x - .92) / .08); };
     const PNJ = x => { const a = [.718, .635, 1], b = [.612, .482, 1], c = [.514, .329, 1], d = [.416, .188, .941], e = [.310, .094, .776];
       return x < .3 ? mixc(a, b, sst(.085, .3, x)) : x < .5 ? mixc(b, c, sst(.3, .5, x)) : x < .7 ? mixc(c, d, sst(.5, .7, x)) : mixc(d, e, sst(.7, .95, x)); };
@@ -410,8 +415,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         float hc(vec2 p){ vec3 r = fract(p.xyx*.1031); r += dot(r, r.yzx+33.33); return fract((r.x+r.y)*r.z); }
         float vn(vec2 p){ vec2 i = floor(p), w = fract(p); w = w*w*(3.-2.*w); return mix(mix(hc(i),hc(i+vec2(1.,0.)),w.x), mix(hc(i+vec2(0.,1.)),hc(i+vec2(1.,1.)),w.x), w.y); }
         float fb(vec2 p){ return vn(p)*.62 + vn(p*2.17+vec2(7.3,1.9))*.38 - .5; }
-        vec3 PL(float x){ vec3 c0 = vec3(.169,.435,.659), c1 = vec3(.184,.576,.824), c2 = vec3(.302,.714,.918), c3 = vec3(.576,.89,.949), c4 = vec3(1.,.914,.561), c5 = vec3(1.,.698,.361), c6 = vec3(.984,.435,.361), c7 = vec3(.851,.216,.431), c8 = vec3(.604,.122,.525), c9 = vec3(.369,.078,.439);
-          return x < .2 ? mix(c0,c1,clamp((x-.085)/.115,0.,1.)) : x < .3 ? mix(c1,c2,(x-.2)*10.) : x < .4 ? mix(c2,c3,(x-.3)*10.) : x < .5 ? mix(c3,c4,(x-.4)*10.) : x < .6 ? mix(c4,c5,(x-.5)*10.) : x < .7 ? mix(c5,c6,(x-.6)*10.) : x < .8 ? mix(c6,c7,(x-.7)*10.) : x < .92 ? mix(c7,c8,(x-.8)/.12) : mix(c8,c9,clamp((x-.92)/.08,0.,1.)); }
+        vec3 PL(float x){ ${glc(PLC, PRXC)} }   // pluie : paliers nets (PLC)
         float xq(float t){ ${PRB.slice(1).map((b, i) => `if (t < ${b.toFixed(3)}) return ${PRXC[i].toFixed(5)};`).join(' ')} return ${PRXC[PRB.length - 1].toFixed(5)}; }   // classe de l'intensité (paliers nets)
         vec3 palN(float x){ vec3 a = vec3(.718,.635,1.), b = vec3(.612,.482,1.), c = vec3(.514,.329,1.), d = vec3(.416,.188,.941), e = vec3(.310,.094,.776);
           return x < .3 ? mix(a,b,smoothstep(.085,.3,x)) : x < .5 ? mix(b,c,smoothstep(.3,.5,x)) : x < .7 ? mix(c,d,smoothstep(.5,.7,x)) : mix(d,e,smoothstep(.7,.95,x)); }
