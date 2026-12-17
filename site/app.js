@@ -434,14 +434,16 @@ const AVIS = (() => { try { return AVIS_FAB(window, { suivi: SUIVI, bloque: AVIS
    (go() sans remplacement, retour ou avance du navigateur, ancre tapée), dès que TETE a posé le titre de la nouvelle page, au plus tard 2,5 s après.
    Rien à l'arrivée (gtag('config') l'envoie) ni pour un remplacement d'adresse sur le même écran (go(h, true) : port des marées, adresse résolue).
    Aucune donnée personnelle dans les événements (jamais l'email). Le pixel Meta compte lui-même les pages (il surveille l'historique). */
-// mesure des cartes (carte_vue, carte_utilisee) : une fois par page affichée, par surface (et par type d'action) ; n change à chaque nouvelle page (MESURE.vue)
-const CARTE_MES = { n: 0, vu: new Set() }, carteMes = (nom, surface, action, e) => { const k = CARTE_MES.n + '|' + nom + '|' + surface + '|' + (action || ''); if (CARTE_MES.vu.has(k)) return; CARTE_MES.vu.add(k);
+// mesure des cartes (carte_vue, carte_utilisee) : une fois par page affichée, par surface et par type d'action (carte_utilisee) ou par couple
+// mode + couche regardé (carte_vue, cle) ; au plus CARTE_VUES carte_vue par page ; n change à chaque nouvelle page (MESURE.vue)
+const CARTE_VUES = 12, CARTE_MES = { n: 0, vu: new Set(), nv: 0 }, carteMes = (nom, surface, action, e, cle) => { const k = CARTE_MES.n + '|' + nom + '|' + surface + '|' + (action || '') + '|' + (cle || ''); if (CARTE_MES.vu.has(k)) return;
+  if (nom === 'carte_vue') { if (CARTE_MES.nv >= CARTE_VUES) return; CARTE_MES.nv++; } CARTE_MES.vu.add(k);
   try { MESURE.ev(nom, action ? { surface, action, ...e } : { surface, ...e }); } catch (x) {} };
 const MESURE = { rempl: false, att: null, prec: location.href,
   ga(...a) { try { if (typeof window.gtag === 'function') window.gtag(...a); } catch (e) {} },
   ev(nom, p) { SUIVI.act(nom, p); MESURE.ga('event', nom, p); try { if (window.fbq && CK.etat() !== 'non') window.fbq('trackCustom', nom, p); } catch (e) {} },
   // nouvelle page : la précédente encore en attente part d'abord (avec son adresse) ; celle-ci attend son titre
-  vue() { CARTE_MES.n++; CARTE_MES.vu.clear(); MESURE.part(true); const a = { h: ANCR(), u: location.href }; a.t = setTimeout(() => MESURE.part(), 2500); MESURE.att = a; SUIVI.page(location.pathname); AVIS.page(); },
+  vue() { CARTE_MES.n++; CARTE_MES.vu.clear(); CARTE_MES.nv = 0; MESURE.part(true); const a = { h: ANCR(), u: location.href }; a.t = setTimeout(() => MESURE.part(), 2500); MESURE.att = a; SUIVI.page(location.pathname); AVIS.page(); },
   titre(h) { SUIVI.titre(document.title); const a = MESURE.att; if (a && a.h === h) MESURE.part(); },
   part(vieille) { const a = MESURE.att; if (!a) return; MESURE.att = null; clearTimeout(a.t); const u = vieille ? a.u : location.href;
     MESURE.ga('event', 'page_view', { page_location: u, page_title: document.title, page_path: new URL(u).pathname, page_referrer: MESURE.prec }); MESURE.prec = u;
@@ -1254,7 +1256,9 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   // carte de l'accueil ordinateur : la barre des couches tient sur une ligne ; si la carte est trop étroite elle glisse, et son bord droit s'estompe tant qu'il reste des pastilles à voir
   const ovd = cls && cls.includes('vd-carte'); useEffect(() => { const l = ovd && box.current && box.current.querySelector('.lays'); if (!l) return; const f = () => l.classList.toggle('dbd', l.scrollLeft + l.clientWidth < l.scrollWidth - 2); f(); l.addEventListener('scroll', f, { passive: true }); return () => l.removeEventListener('scroll', f); }, [ovd, !!(vSt || vRad), sz[0]]);
   // mesure d'audience (Raph, 17/12 : quelles cartes servent vraiment) : surface = où est la carte et sur quel appareil ; carte_vue quand elle est
-  // vue (à moitié au moins, 2 s d'affilée, onglet affiché), carte_utilisee à la première action de chaque type ; une fois par page affichée (CARTE_MES)
+  // vue (à moitié au moins, 2 s d'affilée, onglet affiché, MÊME couple mode + couche pendant ces 2 s : chaque couche réellement regardée compte une fois),
+  // carte_utilisee à la première action de chaque type ; une fois par page affichée (CARTE_MES). Couches : prévision ciel, temp, vent, cumul, neigecm ;
+  // observé radar, sat, et stations st_t, st_tn, st_tx, st_v (vent moyen), st_fx (rafales), st_rj (pluie depuis minuit)
   const surf = () => (free ? 'en_direct' : fra ? 'france' : ANCR() ? 'ville' : 'accueil') + (MQM.matches ? '_mobile' : '_ordi'),
     etat = () => ({ mode: obs || rad === 'st' ? 'observe' : 'prevision', couche: rad === 'st' ? 'st_' + op : obs ? RM.k : L }),
     mesC = action => carteMes('carte_utilisee', surf(), action, etat()), MES = useRef({}), gst = useRef(0);
@@ -1262,7 +1266,9 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   useEffect(() => { const el = box.current; if (!el) return; let vis = 0, dep = 0; const f = () => { gst.current = performance.now(); };
     el.addEventListener('pointerdown', f, true); el.addEventListener('keydown', f, true); el.addEventListener('wheel', f, { capture: true, passive: true });
     const io = 'IntersectionObserver' in window ? new IntersectionObserver(e => { vis = e[e.length - 1].intersectionRatio; }, { threshold: [0, .5, 1] }) : null; if (io) io.observe(el); else vis = 1;
-    const id = setInterval(() => { if (vis >= .5 && document.visibilityState === 'visible') { if (!dep) dep = performance.now(); else if (performance.now() - dep >= 1900) { const m = MES.current; carteMes('carte_vue', m.surf(), null, m.etat()); } } else dep = 0; }, 500);
+    let cle = '';   // couple mode + couche regardé depuis dep
+    const id = setInterval(() => { const m = MES.current, e = m.etat(), c = e.mode + '|' + e.couche; if (c !== cle) { cle = c; dep = 0; }
+      if (vis >= .5 && document.visibilityState === 'visible') { if (!dep) dep = performance.now(); else if (performance.now() - dep >= 1900) carteMes('carte_vue', m.surf(), null, e, c); } else dep = 0; }, 500);
     return () => { clearInterval(id); if (io) io.disconnect(); el.removeEventListener('pointerdown', f, true); el.removeEventListener('keydown', f, true); el.removeEventListener('wheel', f, { capture: true }); }; }, []);
   // changements d'état comptés seulement juste après un geste sur la carte (pas les changements automatiques : mémoire, lecture, arrivée des données)
   const MCH = useRef(null), vg = () => performance.now() - gst.current < 4000;
