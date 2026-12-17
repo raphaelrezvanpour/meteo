@@ -393,7 +393,10 @@ def calcul(a):
                 if (src, s, j.isoformat(), k) not in best or d < best[(src, s, j.isoformat(), k)][0]: best[(src, s, j.isoformat(), k)] = (d, dict(v, conv=cv or CONV.get(src, 'matin'), emis=e.strftime('%Y-%m-%dT%H:%MZ')))
             for kk, (_, v) in best.items(): P[kk] = v
         except Exception as e: log('relevés des concurrents illisibles :', repr(e)[:200])
-    json.dump(sortie(S, M, P, EM, auj), open(os.path.join(V, 'verif.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    o = sortie(S, M, P, EM, auj)
+    try: o['pluie_recettes'] = pluie_recettes(H, V, villes, auj)
+    except Exception as e: log('pluie, comparaison des recettes impossible :', repr(e)[:200])
+    json.dump(o, open(os.path.join(V, 'verif.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     log('verif.json écrit')
 def ajoute_bruts(f, H, vers, S, villes, idx):
     """Modèles bruts d'un jour déjà écrit (capture ou reconstitution plus ancienne) : d'après la collecte archivée de la même heure."""
@@ -405,6 +408,115 @@ def ajoute_bruts(f, H, vers, S, villes, idx):
     o.update(bruts=r['bruts'], bruts_collecte=r['collecte'], bruts_fichier=r['fichier'], bruts_heure_supposee=r['heure_supposee'])
     json.dump(o, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); log('modèles bruts ajoutés', E, 'collecte', r['collecte'])
 def datetime_17(d): return dt.datetime(d.year, d.month, d.day, 17, tzinfo=UTC)
+
+# ---------------------------------------------------------------- pluie heure par heure : nouvelle recette (3b) contre l'ancienne, chaque jour
+DEBUT_PLUIE = dt.date.fromisoformat(os.environ.get('VERIF_PLUIE_DEBUT') or '2026-12-17')   # premières archives avec les deux recettes (r_old, r_3b) ; VERIF_PLUIE_DEBUT : essais
+RECETTES = (('nouvelle', 'r_3b'), ('ancienne', 'r_old'), ('affichée', 'mix_r'), ('AROME seul', 'aro_r'))
+def pluie_obs(D, jours, ids, cache):
+    """Pluie horaire mesurée (rr1) : {station: {AAAA-MM-JJTHH (UTC, fin de l'heure): mm}} et positions {station: (lat, lon)}, d'après les fichiers obs/
+    de la branche historique qui couvrent les jours voulus (un fichier contient les heures qui précèdent son heure ; on lit jusqu'à 2 jours après)."""
+    F = sorted(f for f in D.ls('obs') if re.fullmatch(r'\d{10}\.json\.gz', f))
+    lo_, hi_ = min(jours).strftime('%Y%m%d'), (max(jours) + dt.timedelta(days=3)).strftime('%Y%m%d')
+    R, POS = {}, {}
+    for f in F:
+        if not (lo_ <= f[:8] <= hi_): continue
+        if f not in cache:
+            try: cache[f] = json.load(gzip.open(io.BytesIO(D.lit('obs/' + f))))
+            except Exception as e: log('mesures illisibles', f, repr(e)[:100]); cache[f] = []
+        for r in cache[f]:
+            s = r.get('geo_id_insee')
+            if s is None or r.get('lat') is None: continue
+            POS[s] = (r['lat'], r['lon'])
+            if r.get('rr1') is not None and r.get('validity_time') and (ids is None or s in ids): R.setdefault(s, {})[r['validity_time'][:13]] = float(r['rr1'])
+    return R, POS
+def pluie_sommes(A, OBS, POS, villes, D):
+    """Sommes du jour D (heure de Paris, heures qui finissent de 1 h à 24 h) pour chaque recette, sur les stations archivées de la collecte A
+    (prévision au point de la station) et les villes (station de mesure la plus proche, à moins de 10 km, si elle n'est pas déjà archivée)."""
+    run = heure(str(A['run'])); NH = int(A['mix_r'].shape[0]); h0 = dt.datetime(D.year, D.month, D.day, tzinfo=PARIS)
+    ks = [int(round((h0 + dt.timedelta(hours=k) - run).total_seconds() / 3600)) - 1 for k in range(1, 25)]   # indice horaire de chaque heure du jour
+    if ks[-1] < 0 or ks[0] >= NH: return None   # jour hors de la prévision ; en partie couvert : heures et tranches de 3 h seulement
+    cle = [(h0 + dt.timedelta(hours=k)).astimezone(UTC).strftime('%Y-%m-%dT%H') for k in range(1, 25)]
+    pts = []   # (série mesurée, {recette: série prévue})
+    ids = [str(x) for x in A['st_id']] if 'st_id' in A.files else []
+    for j, sid in enumerate(ids):
+        if sid in OBS: pts.append((sid, {n: np.asarray(A['st_' + k], 'f8')[:, j] for n, k in RECETTES if 'st_' + k in A.files}))
+    deja = set(ids)
+    for i, v in enumerate(villes):
+        if i >= A['mix_r'].shape[1]: break
+        b = None
+        for sid, (la, lo) in POS.items():
+            if sid not in OBS: continue
+            d = math.hypot((la - v['la']) * 111.2, (lo - v['lo']) * 111.2 * math.cos(math.radians(v['la'])))
+            if d <= 10 and (b is None or d < b[1]): b = (sid, d)
+        if b and b[0] not in deja: deja.add(b[0]); pts.append((b[0], {n: np.asarray(A[k], 'f8')[:, i] for n, k in RECETTES if k in A.files}))
+    S_ = {}
+    for sid, FX in pts:
+        o = np.array([OBS[sid].get(c, np.nan) for c in cle]); m = np.isfinite(o)
+        for n, X in FX.items():
+            f = np.array([X[k] if 0 <= k < len(X) else np.nan for k in ks], 'f8'); mm = m & np.isfinite(f)
+            if not mm.any(): continue
+            z = S_.setdefault(n, dict(nj=0, eaj=0., bj=0., npl=0, fpl=0., opl=0., ctj=[0, 0, 0, 0], nb=0, ctb=[0, 0, 0, 0], nh=0, fah=0, eah=0.))
+            def ct(t, a, b): t[0] += int(a and b); t[1] += int(a and not b); t[2] += int(b and not a); t[3] += int(not a and not b)
+            z['nh'] += int(mm.sum()); z['fah'] += int(((f >= .1) & (o < .1) & mm).sum()); z['eah'] += float(np.abs(f - o)[mm].sum())
+            if np.isfinite(f).all() and mm.sum() >= 22:   # cumul du jour vérifiable : jour entier prévu, 22 heures mesurées sur 24 au moins (cumul sur les heures mesurées)
+                F_, O_ = float(f[mm].sum()), float(o[mm].sum()); z['nj'] += 1; z['eaj'] += abs(F_ - O_); z['bj'] += F_ - O_
+                if O_ >= 1: z['npl'] += 1; z['fpl'] += F_; z['opl'] += O_
+                ct(z['ctj'], F_ >= 1, O_ >= 1)
+            for b in range(8):   # tranches de 3 h complètes
+                mb = mm[3 * b:3 * b + 3]
+                if mb.all(): z['nb'] += 1; ct(z['ctb'], f[3 * b:3 * b + 3].sum() >= .2, o[3 * b:3 * b + 3].sum() >= .2)
+    return S_
+def pluie_scores(L):
+    """Scores d'une liste de sommes (pluie_sommes) : écart moyen du cumul du jour (mm), biais, ratio des jours de pluie (prévu / mesuré les jours
+    mesurés >= 1 mm), ETS jour >= 1 mm, ETS 3 h >= 0,2 mm, réussis / fausses alertes / ratés, fausses alertes horaires (>= 0,1 mm prévu, < 0,1 mesuré)."""
+    if not L: return None
+    g = lambda k: sum(x[k] for x in L); gt = lambda k: [sum(x[k][i] for x in L) for i in range(4)]
+    def ets(t):
+        h, f, m, n = t; T = h + f + m + n; r = (h + f) * (h + m) / T if T else 0
+        return round((h - r) / (h + f + m - r), 3) if (h + f + m - r) > 0 else None
+    nj = g('nj'); tj, tb = gt('ctj'), gt('ctb')
+    return dict(n_jours=nj, eam_jour=round(g('eaj') / nj, 3) if nj else None, biais_jour=round(g('bj') / nj, 3) if nj else None,
+                ratio_jours_pluie=round(g('fpl') / g('opl'), 3) if g('opl') > 0 else None, ets_jour_1mm=ets(tj), reussis_jour=tj[0], fausses_alertes_jour=tj[1], rates_jour=tj[2],
+                n_3h=g('nb'), ets_3h_02mm=ets(tb), reussis_3h=tb[0], fausses_alertes_3h=tb[1], rates_3h=tb[2],
+                n_heures=g('nh'), fausses_alertes_heure_01mm=g('fah'), eam_heure=round(g('eah') / g('nh'), 4) if g('nh') else None)
+def pluie_recettes(H, V, villes, auj):
+    """Comparaison quotidienne des deux recettes de pluie heure par heure (archives prev/AAAAMMJJHH.npz des collectes depuis DEBUT_PLUIE) :
+    pour chaque jour D (heure de Paris), toutes les collectes dont D est le lendemain (J+1, comme l'étude du 17/12), aux stations archivées et aux villes.
+    Sommes des jours terminés depuis 2 jours gardées dans V/pluie_recettes.json (la branche historique ne garde au-delà de 60 jours qu'une collecte par jour)."""
+    fc = os.path.join(V, 'pluie_recettes.json'); C = json.load(open(fc)) if os.path.exists(fc) else {}
+    F = sorted(f for f in H.ls('prev') if re.fullmatch(r'\d{10}\.npz', f) and dt.date(int(f[:4]), int(f[4:6]), int(f[6:8])) >= DEBUT_PLUIE)
+    jour_de = lambda f: (heure(f'{f[:4]}-{f[4:6]}-{f[6:8]}T{f[8:10]}:00:00Z') + dt.timedelta(hours=1)).astimezone(PARIS).date() + dt.timedelta(days=1)
+    neufs = [f for f in F if f not in C and jour_de(f) < auj]
+    if neufs:
+        OBS, POS = pluie_obs(H, [jour_de(f) for f in neufs], None, {})
+        for f in neufs:
+            D = jour_de(f)
+            try: A = np.load(io.BytesIO(H.lit('prev/' + f)))
+            except Exception as e: log('pluie : archive illisible', f, repr(e)[:100]); continue
+            if 'r_old' not in A.files: C[f] = dict(jour=D.isoformat(), sans='r_old'); continue
+            S_ = pluie_sommes(A, OBS, POS, villes, D)
+            o = dict(jour=D.isoformat(), methode=str(A['pluie_methode']) if 'pluie_methode' in A.files else None, sommes=S_)
+            if D <= auj - dt.timedelta(days=2): C[f] = o   # jour terminé et mesures complètes : gardé
+            else: C.setdefault('_provisoire', {})[f] = o
+    prov = C.pop('_provisoire', {})
+    json.dump(C, open(fc, 'w'), separators=(',', ':'), sort_keys=True)
+    tout = {**{k: v for k, v in C.items() if isinstance(v, dict) and v.get('sommes')}, **{k: v for k, v in prov.items() if v.get('sommes')}}
+    J = {}
+    for f, o in sorted(tout.items()): J.setdefault(o['jour'], []).append((f, o))
+    jours = []
+    for d, L in sorted(J.items()):
+        r = dict(jour=d, collectes=len(L), affichee={m: sum(o.get('methode') == m for _, o in L) for m in ('3b', 'ancienne')}, provisoire=any(f in prov for f, _ in L))
+        for n, _ in RECETTES: r[n] = pluie_scores([o['sommes'][n] for _, o in L if n in o['sommes']])
+        jours.append(r)
+    tot = {n: pluie_scores([o['sommes'][n] for o in tout.values() if n in o['sommes']]) for n, _ in RECETTES}
+    ec = {k: round(tot['nouvelle'][k] - tot['ancienne'][k], 3) for k in ('eam_jour', 'ratio_jours_pluie', 'ets_jour_1mm', 'ets_3h_02mm', 'fausses_alertes_jour', 'fausses_alertes_3h', 'fausses_alertes_heure_01mm')
+          if tot.get('nouvelle') and tot.get('ancienne') and tot['nouvelle'].get(k) is not None and tot['ancienne'].get(k) is not None}
+    log('pluie, recettes comparées :', len(jours), 'jours,', len(tout), 'collectes ; nouvelle - ancienne :', ec)
+    return dict(explication='Pluie heure par heure, J+1 (lendemain de la collecte, heure de Paris), toutes les collectes depuis le ' + DEBUT_PLUIE.isoformat()
+                + ' : nouvelle recette (3b : heure du consensus AROME 0,6 / ARPEGE 0,2 / ICON-EU 0,2, intensités des trois modèles) contre l’ancienne (heures d’AROME, quantité corrigée), '
+                + 'et ce qui a été affiché ; stations archivées (prévision au point) et villes (station à moins de 10 km). Jour de pluie dès 1 mm, tranche de 3 h pluvieuse dès 0,2 mm, '
+                + 'heure dès 0,1 mm ; cumul du jour sur les heures mesurées (22 sur 24 au moins).', debut=DEBUT_PLUIE.isoformat(), recettes=[n for n, _ in RECETTES],
+                jours=jours, total=tot, ecart_nouvelle_moins_ancienne=ec)
 
 def sortie(S, M, P, EM, auj):
     """verif.json : mesures, prévisions de chaque source, écarts, scores, meilleurs, classement, fiabilité."""
