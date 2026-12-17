@@ -2490,3 +2490,24 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 .v2nu>span{height:32px;flex-direction:column;justify-content:center;gap:4px}
 .v2nu i.jg{display:block;width:68%;max-width:34px;height:6px;border-radius:3px;background:#DDE2E9;overflow:hidden}.v2nu i.jg>i{display:block;height:100%;background:#7D8696}
 .v2nu small{font-size:10.5px;line-height:11px;color:#4A5670}.v2nu em{font-style:normal;font-size:9px;color:#7C8AA5}
+/* fenêtre « Scénarios » v2 (aperçu ?scen=v2) : ce qui fait notre prévision, puis le deuxième avis des ensembles mondiaux */
+.s2-t{margin:16px 0 2px;font-size:15px;color:#13224A}
+.s2{margin-top:6px}
+.s2-r{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(150px,1.6fr) 62px 40px 40px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #F0F3F8;font-size:13px;color:#13224A}
+.s2-r.s2-nd{grid-template-columns:minmax(0,1.4fr) minmax(90px,1fr) 64px 64px}
+.s2-h{padding:4px 0;font-size:11.5px;font-weight:600;color:#5B6680;border-bottom-color:#E4E9F1}
+.s2-f{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}.s2-h .s2-f span{text-align:center}
+.s2-c{display:flex;align-items:center;justify-content:center;height:24px;border-radius:5px;font-size:11.5px;font-variant-numeric:tabular-nums;background:color-mix(in srgb,#2E6FD0 calc(var(--p,0)*100%),#F1F4F9);color:#13224A}
+.s2-c[style*="--p:0.6"],.s2-c[style*="--p:0.7"],.s2-c[style*="--p:0.8"],.s2-c[style*="--p:0.9"],.s2-c[style*="--p:1"]{color:#fff}
+.s2-cv{color:#A3AEC2;background:#F7F9FC}
+.s2-cp{background:color-mix(in srgb,#E0A11E calc(var(--q,0)*85%),#FBF6EA);font-weight:600}
+.s2-p{font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap}.s2-p small{display:block;color:#7A869E;font-size:11px;white-space:normal}.s2-pn{font-size:11px;color:#7A869E;white-space:normal;grid-column:span 3}
+.s2-nous{background:#F4F7FB;border-radius:8px;border-bottom-color:transparent;padding-left:8px;padding-right:8px;margin:2px -8px}.s2-nous .scm-v,.s2-nous .s2-p{font-weight:700}
+.s2-pe{border-bottom:0;padding-top:9px}
+.s2-mq{margin:-4px 0 8px;padding:6px 9px;border:1px dashed #C9D3E3;border-radius:8px;font-size:12px;color:#5B6680}
+.s2-av{margin-top:16px;border:1px solid #D5DCE7;border-radius:12px;overflow:hidden}
+.s2-avb{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:11px 13px;border:0;background:#F7F9FC;color:#13224A;font:500 14px Geist,system-ui,sans-serif;text-align:left;cursor:pointer}
+.s2-avb b{display:block;font-weight:600}.s2-avb small{display:block;margin-top:2px;color:#B4531F;font-size:12.5px;font-weight:600}
+.s2-avc{padding:4px 13px 13px}.s2-contre{margin:6px 0;color:#B4531F;font-size:13px;font-weight:600}
+@media (max-width:520px){.s2-r{grid-template-columns:minmax(0,1fr) 128px 44px 30px 30px;gap:5px;font-size:12.5px}.s2-r.s2-nd{grid-template-columns:minmax(0,1.2fr) minmax(70px,1fr) 52px 52px}
+  .s2-c{height:22px;font-size:10.5px}.s2-h .s2-f span{font-size:10px}.scm-n small{white-space:normal}}
