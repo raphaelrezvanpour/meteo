@@ -1,0 +1,11 @@
+[     0 s] stations : 54
+[     0 s] runs : ['11-24', '12-02', '12-10']
+[    20 s]   2026-12-10 12 gefs : 100% des températures, pluie 100%, vent 100%, relief oui ; 0.46 Go, 3660 requêtes, 20 s ; erreurs {}
+[    21 s]   2026-12-02 12 gefs : 100% des températures, pluie 100%, vent 100%, relief oui ; 0.46 Go, 3660 requêtes, 21 s ; erreurs {}
+[    21 s]   2026-11-24 12 gefs : 100% des températures, pluie 100%, vent 100%, relief oui ; 0.46 Go, 3660 requêtes, 21 s ; erreurs {}
+[   298 s]   2026-11-24 12 ifs : 100% des températures, pluie 100%, vent 100%, relief oui ; 1.26 Go, 2771 requêtes, 277 s ; erreurs {'http503': 165}
+[   323 s]   2026-12-02 12 ifs : 100% des températures, pluie 100%, vent 100%, relief oui ; 1.25 Go, 2742 requêtes, 302 s ; erreurs {'http503': 229}
+[   370 s]   2026-12-10 12 ifs : 100% des températures, pluie 100%, vent 100%, relief oui ; 1.21 Go, 2773 requêtes, 350 s ; erreurs {'http503': 187, 'exc': 1}
+[   501 s]   2026-11-24 12 aifs : 100% des températures, pluie 100%, vent 100%, relief oui ; 1.16 Go, 2792 requêtes, 203 s ; erreurs {'http503': 299}
+[   518 s]   2026-12-10 12 aifs : 100% des températures, pluie 100%, vent 100%, relief oui ; 1.16 Go, 2784 requêtes, 148 s ; erreurs {'http503': 303, 'exc': 1}
+[   523 s]   2026-12-02 12 aifs : 100% des températures, pluie 100%, vent 100%, relief oui ; 1.16 Go, 2816 requêtes, 200 s ; erreurs {'http503': 369}
