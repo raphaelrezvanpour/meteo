@@ -1,0 +1,44 @@
+# Bilan rétrospectif des modèles fins ICON-D2, ICON-CH1, ICON-CH2 face à AROME, ARPEGE et ICON-EU, sur les 45 derniers jours (demande de Raph du 17/12).
+# Prévisions : fichiers OUVERTS d'Open-Meteo sur AWS (dépôt « openmeteo », licence CC BY 4.0, usage commercial permis), PAS leur API gratuite
+# (réservée aux usages non commerciaux). Mesures : data.gouv.fr (Météo-France, Licence Ouverte). Lancé à la main uniquement ; résultats dans la
+# branche « etude-icon-fin » (créée au premier passage) et en pièce jointe de l'exécution. Ne touche ni au site ni aux autres branches.
+name: Étude modèles fins (bilan sur 45 jours)
+on:
+  workflow_dispatch:
+    inputs:
+      jours: { description: 'nombre de jours', default: '45' }
+permissions:
+  contents: write
+concurrency:
+  group: etude-icon-fin
+  cancel-in-progress: false
+env:
+  DEPOT: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+jobs:
+  bilan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy requests omfiles fsspec aiohttp
+      - name: "Essai hors ligne du lecteur (faux dépôt local)"
+        run: cd etude-icon-fin && python test_retro_s3_hors_ligne.py
+      - name: "Sonde : accès aux fichiers ouverts et métadonnées"
+        run: python etude-icon-fin/retro_s3.py --sonde 2>&1 | tee sonde.txt
+      - name: "Bilan, zone ICON-CH puis zone ICON-D2"
+        run: |
+          python etude-icon-fin/retro_s3.py --stations etude-icon-fin/stations_etude.json --zone ch --jours ${{ inputs.jours }} --max-stations 120 --sortie retro/ch 2>&1 | tee -a retro_journal.txt
+          python etude-icon-fin/retro_s3.py --stations etude-icon-fin/stations_etude.json --zone d2 --jours ${{ inputs.jours }} --max-stations 120 --sortie retro/d2 2>&1 | tee -a retro_journal.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bilan-modeles-fins, path: "retro/**/resultats.*\nsonde.txt\nretro_journal.txt" }
+      - name: "Enregistrer dans la branche etude-icon-fin"
+        if: always()
+        run: |
+          mkdir archive && cd archive && git init -q -b etude-icon-fin
+          git fetch -q --depth 1 "$DEPOT" etude-icon-fin && git reset -q --hard FETCH_HEAD || true
+          mkdir -p retro && cp -r ../retro/* retro/ 2>/dev/null; cp ../sonde.txt ../retro_journal.txt retro/ 2>/dev/null
+          git add -A && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Bilan modèles fins (fichiers ouverts Open-Meteo) $(date -u +%F)" || exit 0
+          git push -q "$DEPOT" etude-icon-fin:etude-icon-fin
