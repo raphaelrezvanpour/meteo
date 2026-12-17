@@ -39,6 +39,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+          # appli mobile (Android, iOS) : compte de service Firebase (JSON) pour envoyer par FCM ; absent = appli laissée de côté
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - name: Domaine dans Amazon SES (DKIM)
         if: ${{ inputs.ses }}
         run: python outils/alertes.py --ses-domaine ${{ inputs.ses }}

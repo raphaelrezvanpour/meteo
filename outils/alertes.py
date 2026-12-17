@@ -10,13 +10,16 @@ Lancé par .github/workflows/alertes.yml (après chaque image radar, soit toutes
      état gardé avec l'abonnement), jamais entre 22 h et 7 h (heure de Paris) sauf vigilance rouge, 6 alertes par jour au plus
      (vigilance non comptée) ; le reste du temps, silence ;
   4. envoie (pywebpush, contenu chiffré), retire les abonnements morts (404/410) et renvoie l'état anti-doublons au service ;
+     appli mobile Embellie (Android, iOS, dossier app/ de la branche app) : ses abonnements ont pour adresse « fcm:<jeton> » et partent
+     par Firebase Cloud Messaging (API HTTP v1), avec le compte de service Firebase du secret FIREBASE_SERVICE_ACCOUNT ; sans ce
+     secret, ils sont simplement laissés de côté (rien n'est envoyé, leur état ne bouge pas) ;
   5. alertes PAR EMAIL (abonnés actifs, listés sans leur adresse) : mêmes règles, au plus un email par jour et par alerte et par ville
      (une vigilance qui monte d'un cran repart), 4 emails par jour au plus (vigilance non comptée), les alertes d'un même passage
      regroupées en un seul email ; le service les met en file (emails-file) puis les envoie par Amazon SES, vigilances d'abord
      (emails-envoi, appelé jusqu'à ce que la file soit vide).
 
 Essai en local, sans rien envoyer :
-  python outils/alertes.py --donnees DOSSIER --abonnements abos.json [--emails emails.json] --maintenant 2026-12-14T07:30Z [--simuler | --push-local URL]
+  python outils/alertes.py --donnees DOSSIER --abonnements abos.json [--emails emails.json] --maintenant 2026-12-14T07:30Z [--simuler | --push-local URL] [--fcm-local URL]
 DOSSIER : previsions.json, pluie1h.json, communes.json, c/<dép>.webp, vigilance.json (facultatif)."""
 import argparse, base64, datetime as dt, io, json, math, os, re, sys, time, unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -444,6 +447,63 @@ def envoie(abo, n, vapid, local=None):
     except Exception as e:
         print(f'  envoi impossible : {e!r}'[:200]); return False
 
+# ---------- appli mobile : Firebase Cloud Messaging (API HTTP v1) ----------
+class FCM:
+    """envoi aux jetons de l'appli (abonnements « fcm:<jeton> ») avec le compte de service Firebase (JSON, ou JSON en base64).
+    local : adresse d'essai qui reçoit les messages à la place de Firebase (sans compte de service)."""
+    def __init__(self, brut=None, local=None):
+        self.local, self.compte, self.jeton, self.fin = local, None, None, 0
+        brut = (brut or '').strip()
+        if brut and not local:
+            self.compte = json.loads(brut if brut.startswith('{') else base64.b64decode(brut))
+            self.url = f"https://fcm.googleapis.com/v1/projects/{self.compte['project_id']}/messages:send"
+        self.s = requests.Session()
+    @classmethod
+    def depuis_env(cls, local=None):
+        if local: return cls(local=local)
+        brut = os.environ.get('FIREBASE_SERVICE_ACCOUNT')
+        if not brut: return None
+        try: return cls(brut)
+        except Exception as e: print(f'FIREBASE_SERVICE_ACCOUNT illisible ({type(e).__name__}) : pas d’envoi vers l’appli'); return None
+    def auth(self):
+        if self.jeton and time.time() < self.fin - 300: return self.jeton
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import padding
+        b = lambda x: base64.urlsafe_b64encode(x).rstrip(b'=').decode()
+        t = int(time.time()); uri = self.compte.get('token_uri') or 'https://oauth2.googleapis.com/token'
+        m = b(json.dumps({'alg': 'RS256', 'typ': 'JWT'}).encode()) + '.' + b(json.dumps({'iss': self.compte['client_email'], 'aud': uri, 'iat': t, 'exp': t + 3600,
+            'scope': 'https://www.googleapis.com/auth/firebase.messaging'}).encode())
+        cle = serialization.load_pem_private_key(self.compte['private_key'].encode(), password=None)
+        r = self.s.post(uri, data={'grant_type': 'urn:ietf:params:oauth:grant-type:jwt-bearer', 'assertion': m + '.' + b(cle.sign(m.encode(), padding.PKCS1v15(), hashes.SHA256()))}, timeout=30)
+        r.raise_for_status(); j = r.json()
+        self.jeton, self.fin = j['access_token'], time.time() + int(j.get('expires_in', 3600))
+        print('::add-mask::' + self.jeton)
+        return self.jeton
+    @staticmethod
+    def message(jeton, n):
+        """notification visible sur le téléphone ; data.ville : toucher la notification ouvre la ville (site/app.js, bloc NATIF)"""
+        tag = re.sub(r'[^A-Za-z0-9_-]', '', n['tag'])[:60]
+        haute = n.get('urgence') == 'high'
+        return {'message': {'token': jeton,
+            'notification': {'title': n['titre'], 'body': n['texte']},
+            'data': {k: str(n[k]) for k in ('ville', 'type', 'tag', 't') if n.get(k) is not None},
+            'android': {'priority': 'high' if haute else 'normal', 'ttl': f"{int(n['ttl'])}s", 'collapse_key': tag,
+                        'notification': {'tag': tag, 'channel_id': 'alertes', 'icon': 'ic_stat_embellie', 'color': '#0B5CF0', 'sound': 'default'}},
+            'apns': {'headers': {'apns-priority': '10' if haute else '5', 'apns-expiration': str(int(time.time()) + int(n['ttl'])), 'apns-collapse-id': tag},
+                     'payload': {'aps': {'sound': 'default', 'thread-id': n.get('type') or 'alertes'}}}}}
+    def envoie(self, abo, n):
+        """True envoyé, False échec passager, 'mort' jeton à retirer."""
+        corps = self.message(abo['endpoint'][4:], n)
+        try:
+            if self.local: r = self.s.post(self.local, json=corps, timeout=20)
+            else: r = self.s.post(self.url, json=corps, headers={'authorization': 'Bearer ' + self.auth()}, timeout=20)
+        except Exception as e:
+            print(f'  appli : envoi impossible : {e!r}'[:200]); return False
+        if r.ok: return True
+        t = r.text[:300]
+        if r.status_code == 404 or 'UNREGISTERED' in t or (r.status_code == 400 and 'registration token' in t.lower()): return 'mort'
+        print(f'  appli : envoi refusé ({r.status_code}) : {t[:160]}'); return False
+
 # ---------- le service des alertes (Lovable) ----------
 def jeton_oidc():
     u, t = os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL'), os.environ.get('ACTIONS_ID_TOKEN_REQUEST_TOKEN')
@@ -494,6 +554,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--donnees'); ap.add_argument('--abonnements'); ap.add_argument('--emails'); ap.add_argument('--maintenant')
     ap.add_argument('--simuler', action='store_true'); ap.add_argument('--push-local'); ap.add_argument('--vapid')
+    ap.add_argument('--fcm-local', help='essai : adresse qui reçoit les messages de l’appli (FCM) à la place de Firebase')
     ap.add_argument('--ses-domaine', choices=['etat', 'creer'], help='identité embelliemeteo.com dans Amazon SES : état, ou création, et enregistrements DKIM à ajouter')
     a = ap.parse_args()
     if a.ses_domaine:
@@ -515,6 +576,11 @@ def main():
     print(f'{len(L)} abonnement(s) aux notifications, {len(LE)} par email')
     actifs = lambda X: [x for x in X if x.get('villes') and any(int(v or 0) for v in (x.get('reglages') or {}).values())]
     L, LE = actifs(L), actifs(LE)
+    # appli mobile (fcm:…) : sans compte de service Firebase, ses abonnements sont laissés de côté (état inchangé, rien d'envoyé)
+    a.fcm = FCM.depuis_env(a.fcm_local)
+    nf = sum(1 for x in L if str(x.get('endpoint', '')).startswith('fcm:'))
+    if nf: print(f'{nf} abonnement(s) de l’appli mobile' + ('' if a.fcm or a.simuler else ' laissés de côté : secret FIREBASE_SERVICE_ACCOUNT absent'))
+    if nf and not a.fcm and not a.simuler: L = [x for x in L if not str(x.get('endpoint', '')).startswith('fcm:')]
     if not L and not LE: return
     D = Donnees(a.donnees)
     M = Meteo(D)
@@ -532,10 +598,10 @@ def notifications(jeton, L, M, now, a, vapid):
     print(f'{len(A)} notification(s) à envoyer')
     morts = set()
     if a.simuler:
-        for abo, n in A: print(f'  [{n["type"]}] {n["titre"]} — {n["texte"]}')
+        for abo, n in A: print(f'  [{n["type"]}]' + (' [appli]' if str(abo.get('endpoint', '')).startswith('fcm:') else '') + f' {n["titre"]} — {n["texte"]}')
     else:
         with ThreadPoolExecutor(16) as ex:
-            res = list(ex.map(lambda x: envoie(x[0], x[1], vapid, a.push_local), A))
+            res = list(ex.map(lambda x: a.fcm.envoie(x[0], x[1]) if str(x[0].get('endpoint', '')).startswith('fcm:') else envoie(x[0], x[1], vapid, a.push_local), A))
         for (abo, n), r in zip(A, res):
             print(f'  [{n["type"]}] {n["titre"]} : {"envoyée" if r is True else "abonnement disparu" if r == "mort" else "échec"}')
             if r == 'mort': morts.add(abo['id'])
