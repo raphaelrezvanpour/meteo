@@ -1,0 +1,14 @@
+node_modules/
+# fichiers de configuration Firebase : propres au projet Firebase d'Embellie, ajoutés par les workflows depuis les secrets
+android/app/google-services.json
+ios/App/App/GoogleService-Info.plist
+# clés de signature : jamais dans le dépôt
+*.jks
+*.keystore
+keystore.properties
+android/app/build/
+android/build/
+android/.gradle/
+android/capacitor-cordova-android-plugins/build/
+ios/App/build/
+ios/DerivedData/

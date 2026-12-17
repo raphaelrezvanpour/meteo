@@ -1,0 +1,98 @@
+# Appli iOS d'Embellie (dossier app/, branche app) : fabrication sur Codemagic puis envoi sur TestFlight.
+# Calqué sur le workflow ios-testflight de l'appli Entre Potes (Capacitor 8, Swift Package Manager, Firebase ajouté
+# au paquet CapApp-SPM, version aa.mm.jj, chaînes de confidentialité vérifiées dans l'IPA finale).
+# Rien ne part tant que le workflow n'est pas lancé à la main dans Codemagic (aucun déclenchement automatique).
+#
+# À régler dans Codemagic avant le premier lancement :
+#  - Teams > Integrations > Developer Portal : clé API App Store Connect ; son NOM remplace « embellie_app_store » ci-dessous ;
+#  - Code signing identities : certificat de distribution Apple + profil App Store de com.embelliemeteo.app
+#    (ou « Fetch » automatique par la clé API) ;
+#  - Environment variables, groupe « embellie » : FIREBASE_SERVICE_ACCOUNT (compte de service Firebase, JSON, coché « Secure »).
+#    Sans lui : appli fabriquée sans notifications, sans échec.
+workflows:
+  ios-testflight:
+    name: Embellie iOS TestFlight
+    max_build_duration: 60
+    working_directory: app
+    environment:
+      node: 22
+      xcode: latest
+      groups:
+        - embellie
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.embelliemeteo.app
+    integrations:
+      app_store_connect: embellie_app_store
+    scripts:
+      - name: Modules
+        script: |
+          npm ci --no-audit --no-fund || { echo "npm ci a échoué : package-lock.json n'est plus d'accord avec package.json (lancer npm install dans app/ et pousser package-lock.json)"; exit 1; }
+
+      - name: Fichier Firebase (GoogleService-Info.plist, si FIREBASE_SERVICE_ACCOUNT existe)
+        script: |
+          python3 outils/firebase_config.py ios
+          P=ios/App/App/GoogleService-Info.plist
+          if [ -f "$P" ]; then
+            B=$(/usr/libexec/PlistBuddy -c "Print :BUNDLE_ID" "$P")
+            [ "$B" = "com.embelliemeteo.app" ] || { echo "GoogleService-Info.plist pour $B, pas com.embelliemeteo.app : retiré"; rm -f "$P"; }
+          fi
+
+      - name: Capacitor iOS
+        script: |
+          npx cap sync ios
+
+      - name: Firebase dans le paquet CapApp-SPM (comme Entre Potes)
+        script: |
+          bash outils/ios-firebase.sh
+          cat ios/App/CapApp-SPM/Package.swift
+
+      - name: Version (aa.mm.jj) et numéro de fabrication
+        script: |
+          set -e
+          PL=ios/App/App/Info.plist
+          V="$(TZ=Europe/Paris date +%y.%m.%d)"; B="$(TZ=Europe/Paris date +%Y%m%d%H%M)"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $V" "$PL" || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $V" "$PL"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $B" "$PL" || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $B" "$PL"
+          echo "version $V ($B)"
+
+      - name: Chaînes de confidentialité (position, quand l'appli est ouverte seulement)
+        script: |
+          set -e
+          PL=ios/App/App/Info.plist
+          T="Embellie utilise ta position, seulement quand l’appli est ouverte, pour afficher la météo de l’endroit où tu te trouves."
+          /usr/libexec/PlistBuddy -c "Set :NSLocationWhenInUseUsageDescription $T" "$PL" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string $T" "$PL"
+          /usr/libexec/PlistBuddy -c "Print :GADApplicationIdentifier" "$PL"
+
+      - name: Signature
+        script: |
+          xcode-project use-profiles
+
+      - name: Fabrication de l'IPA
+        script: |
+          set -euo pipefail
+          xcode-project build-ipa --project "$CM_BUILD_DIR/app/ios/App/App.xcodeproj" --scheme App
+          ls -la build/ios/ipa || true
+
+      - name: Vérification de l'IPA finale
+        script: |
+          set -euo pipefail
+          IPA="$(ls -1 build/ios/ipa/*.ipa | head -n 1)"
+          rm -rf /tmp/ipa && mkdir -p /tmp/ipa && unzip -q "$IPA" -d /tmp/ipa
+          PL="$(find /tmp/ipa/Payload -maxdepth 2 -name Info.plist | head -n 1)"
+          for k in NSLocationWhenInUseUsageDescription GADApplicationIdentifier SKAdNetworkItems; do
+            plutil -convert xml1 -o - "$PL" | grep -q "$k" || { echo "ERREUR : $k absent de l'IPA"; exit 1; }
+          done
+          APP="$(dirname "$PL")"
+          [ -f "$APP/GoogleService-Info.plist" ] && echo "Firebase : présent" || echo "Firebase : absent (appli sans notifications)"
+          codesign -d --entitlements :- "$APP" 2>/dev/null | grep -q aps-environment && echo "notifications (aps-environment) : OK" || echo "ATTENTION : aps-environment absent (activer Push Notifications sur l'identifiant com.embelliemeteo.app)"
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - app/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

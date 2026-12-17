@@ -1,0 +1,30 @@
+{
+  "name": "embellie-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Applications Android et iOS d'Embellie (Capacitor) : elles ouvrent embelliemeteo.com et y ajoutent le natif (notifications, position, partage, pubs AdMob).",
+  "scripts": {
+    "sync": "cap sync && bash outils/ios-firebase.sh",
+    "icones": "python3 outils/icones.py",
+    "firebase:android": "python3 outils/firebase_config.py android",
+    "firebase:ios": "python3 outils/firebase_config.py ios"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^8.5.1",
+    "@capacitor/android": "^8.0.1",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/browser": "^8.0.1",
+    "@capacitor/cli": "^8.0.1",
+    "@capacitor/core": "^8.0.1",
+    "@capacitor/geolocation": "^8.0.0",
+    "@capacitor/ios": "^8.0.1",
+    "@capacitor/keyboard": "^8.0.0",
+    "@capacitor/push-notifications": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "@capacitor/splash-screen": "^8.0.0",
+    "@capacitor/status-bar": "^8.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

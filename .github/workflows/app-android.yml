@@ -1,0 +1,70 @@
+name: Appli Android (version de test)
+# Fabrique l'appli Android d'Embellie (dossier app/, branche app) sans rien publier :
+#  - embellie-test.apk : à installer directement sur un téléphone Android (pubs de TEST de Google) ;
+#  - embellie-test.aab : le même paquet au format Google Play, signé avec une clé de TEST créée ici et jetée aussitôt
+#    (il ne peut pas être envoyé sur Google Play ; la vraie version passe par app-android-play.yml).
+# Fichier Firebase (notifications) : récupéré par outils/firebase_config.py si le secret FIREBASE_SERVICE_ACCOUNT existe ;
+# sinon l'appli est fabriquée sans notifications, sans échec. Les deux fichiers sont déposés en « artefacts » du passage.
+on:
+  workflow_dispatch:
+  push:
+    branches: [app]
+    paths: ['app/**', '.github/workflows/app-android.yml']
+permissions:
+  contents: read
+concurrency:
+  group: app-android-test
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            app
+            .github
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Modules
+        run: npm ci --no-audit --no-fund
+      - name: Fichier Firebase (si le secret existe)
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: python3 outils/firebase_config.py android
+      - name: Capacitor (copie de la config et des plugins)
+        run: npx cap sync android
+      - name: Clé de signature de TEST (temporaire)
+        run: |
+          P=$(openssl rand -hex 16)
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/test.jks" -alias test -keyalg RSA -keysize 2048 -validity 30 \
+            -storepass "$P" -keypass "$P" -dname "CN=Embellie test, O=Happy Tribe, C=FR" >/dev/null 2>&1
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=test\nkeyPassword=%s\n' "$RUNNER_TEMP/test.jks" "$P" "$P" > android/keystore.properties
+      - name: Fabrication (APK de test + AAB)
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon -q assembleDebug bundleRelease -PversionCode=${{ github.run_number }} -PversionName="test-${{ github.run_number }}" -PadmobEssai=true
+          mkdir -p ../sortie
+          cp app/build/outputs/apk/debug/app-debug.apk ../sortie/embellie-test.apk
+          cp app/build/outputs/bundle/release/app-release.aab ../sortie/embellie-test.aab
+          rm -f keystore.properties "$RUNNER_TEMP/test.jks"
+          ls -la ../sortie
+      - name: Vérifications
+        run: |
+          unzip -p sortie/embellie-test.apk AndroidManifest.xml >/dev/null
+          unzip -l sortie/embellie-test.apk | grep -q 'assets/capacitor.config.json'
+          unzip -l sortie/embellie-test.apk | grep -q 'assets/public/hors-ligne.html'
+          unzip -p sortie/embellie-test.apk assets/capacitor.config.json | grep -q '"url": "https://embelliemeteo.com"'
+          echo "Firebase dans l'appli : $([ -f android/app/google-services.json ] && echo oui || echo non)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: embellie-android-test-${{ github.run_number }}
+          path: app/sortie/
+          retention-days: 30

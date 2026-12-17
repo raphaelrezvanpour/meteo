@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Embellie</title>
+<!-- Page locale de l'appli (server.errorPath) : affichée quand embelliemeteo.com ne répond pas (pas de réseau, mode avion…).
+     Nouvel essai au toucher de « Réessayer », et tout seul dès que la connexion revient. -->
+<style>
+html,body{margin:0;height:100%;background:#fff;color:#1B2430;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(24px + env(safe-area-inset-top)) 28px calc(24px + env(safe-area-inset-bottom))}
+svg{width:84px;height:84px;margin-bottom:18px}
+.m{font:600 30px/1 Poppins,-apple-system,sans-serif;letter-spacing:-.01em;margin:0 0 28px}.m i{color:#F2A81D;font-style:normal}
+h1{font-size:20px;margin:0 0 8px}
+p{margin:0 0 26px;color:#5B6675;max-width:320px}
+button{appearance:none;border:0;border-radius:999px;background:#0B5CF0;color:#fff;font:600 16px/1 inherit;padding:15px 30px;min-width:180px}
+button:active{opacity:.85}
+.att{display:none;color:#5B6675;font-size:14px;margin-top:16px}
+.att.on{display:block}
+</style></head>
+<body><main>
+<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.5h24M4 19.5h18M9 23.5h8" stroke="#0B5CF0" stroke-width="2.4"/></svg>
+<p class="m">embellie<i>.</i></p>
+<h1>Pas de connexion</h1>
+<p>Embellie a besoin d’internet pour afficher les prévisions et le radar du moment. Vérifie le Wi-Fi ou les données mobiles.</p>
+<button type="button" id="r">Réessayer</button>
+<span class="att" id="a">Connexion en cours…</span>
+</main>
+<script>
+(function () {
+  var SITE = 'https://embelliemeteo.com/', b = document.getElementById('r'), a = document.getElementById('a');
+  function essaie() { a.className = 'att on'; b.disabled = true; location.replace(SITE); setTimeout(function () { a.className = 'att'; b.disabled = false; }, 8000); }
+  b.addEventListener('click', essaie);
+  window.addEventListener('online', function () { setTimeout(essaie, 800); });
+  try { if (window.Capacitor && Capacitor.nativePromise) Capacitor.nativePromise('SplashScreen', 'hide', {}); } catch (e) {}
+})();
+</script>
+</body></html>

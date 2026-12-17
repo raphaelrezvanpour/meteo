@@ -1,0 +1,96 @@
+apply plugin: 'com.android.application'
+
+/* Signature de la version Play : clé d'envoi lue dans android/keystore.properties (créé par le workflow app-android-play.yml
+   depuis les secrets, jamais dans le dépôt). Sans ce fichier : version non signée (ou signée avec la clé de test du workflow d'essai). */
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+/* numéro de version : -PversionCode=… -PversionName=… (donnés par les workflows) */
+def vCode = project.hasProperty('versionCode') ? project.property('versionCode').toInteger() : 1
+def vName = project.hasProperty('versionName') ? project.property('versionName') : "1.0"
+/* AdMob : version de test (build debug, ou -PadmobEssai=true) = identifiants de TEST de Google ; version Play = vrais identifiants d'Embellie.
+   L'identifiant d'interstitiel est dans le site (site/app.js, PUB) ; le site lit « essai » par le plugin Embellie (EmbelliePlugin.java). */
+def admobVrai = "ca-app-pub-6047115060954947~4015340893"
+def admobTest = "ca-app-pub-3940256099942544~3347511713"
+def admobEssaiForce = project.hasProperty('admobEssai') && project.property('admobEssai').toString() == 'true'
+
+android {
+    buildFeatures {
+        buildConfig true
+    }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+    namespace = "com.embelliemeteo.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.embelliemeteo.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode vCode
+        versionName vName
+        manifestPlaceholders = [admobAppId: admobEssaiForce ? admobTest : admobVrai]
+        buildConfigField "boolean", "ADMOB_ESSAI", admobEssaiForce ? "true" : "false"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            manifestPlaceholders = [admobAppId: admobTest]
+            buildConfigField "boolean", "ADMOB_ESSAI", "true"
+        }
+        release {
+            if (keystorePropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

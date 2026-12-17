@@ -1,0 +1,102 @@
+name: Appli Android (Google Play)
+# Version Google Play de l'appli Embellie (dossier app/), SIGNÉE avec la clé d'envoi, puis envoyée sur Google Play.
+# Lancement à la main seulement (onglet Actions, « Run workflow » sur la branche app), ou en poussant une étiquette app-android-v*.
+# Rien n'est publié tant que ce workflow n'est pas lancé. Piste choisie au lancement (internal par défaut = test interne).
+#
+# Secrets à créer (Settings > Secrets and variables > Actions) :
+#   ANDROID_KEYSTORE_BASE64     la clé d'envoi (.jks) en base64 (base64 -w0 embellie-envoi.jks)
+#   ANDROID_KEYSTORE_PASSWORD   son mot de passe
+#   ANDROID_KEY_ALIAS           l'alias de la clé (ex. embellie)
+#   ANDROID_KEY_PASSWORD        le mot de passe de la clé (souvent le même)
+#   PLAY_SERVICE_ACCOUNT_JSON   compte de service Google Cloud invité dans la Play Console (droit « Publier sur les pistes de test »)
+#   FIREBASE_SERVICE_ACCOUNT    compte de service Firebase (notifications) ; absent = appli sans notifications
+# Premier envoi : Google exige que la toute première version soit déposée à la main dans la Play Console
+# (télécharger l'artefact embellie-play-*.aab de ce workflow lancé avec « envoyer » = non).
+on:
+  workflow_dispatch:
+    inputs:
+      piste:
+        description: 'Piste Google Play'
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+      envoyer:
+        description: 'Envoyer sur Google Play (non = fabriquer seulement, le .aab reste en artefact)'
+        type: boolean
+        default: true
+      brouillon:
+        description: 'Version en brouillon (obligatoire tant que l’appli n’a jamais été validée par Google)'
+        type: boolean
+        default: true
+  push:
+    tags: ['app-android-v*']
+permissions:
+  contents: read
+concurrency:
+  group: app-android-play
+  cancel-in-progress: false
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            app
+            .github
+      - name: Secrets présents ?
+        env:
+          K: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KK: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for v in K KP KA KK; do [ -n "${!v}" ] || { echo "::error::secret de signature manquant (voir l'en-tête du workflow)"; exit 1; }; done
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci --no-audit --no-fund
+      - name: Fichier Firebase
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: python3 outils/firebase_config.py android
+      - run: npx cap sync android
+      - name: Clé d'envoi
+        env:
+          K: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KK: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$K" | base64 -d > "$RUNNER_TEMP/envoi.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/envoi.jks" "$KP" "$KA" "$KK" > android/keystore.properties
+      - name: Fabrication (AAB signé, vrais identifiants AdMob)
+        id: f
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          # numéro de version : date et heure de Paris (aa.mm.jj comme l'appli Entre Potes ; code aammjjHH, toujours croissant)
+          V=$(TZ=Europe/Paris date +%y.%m.%d); C=$(TZ=Europe/Paris date +%y%m%d%H)
+          ./gradlew --no-daemon -q bundleRelease -PversionCode=$C -PversionName=$V
+          rm -f keystore.properties "$RUNNER_TEMP/envoi.jks"
+          mkdir -p ../sortie && cp app/build/outputs/bundle/release/app-release.aab ../sortie/embellie-play-$V.aab
+          echo "aab=app/sortie/embellie-play-$V.aab" >> "$GITHUB_OUTPUT"; echo "version $V ($C)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: embellie-android-play-${{ github.run_number }}
+          path: app/sortie/
+          retention-days: 90
+      - name: Envoi sur Google Play
+        if: ${{ github.event_name == 'push' || inputs.envoyer }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.embelliemeteo.app
+          releaseFiles: ${{ steps.f.outputs.aab }}
+          track: ${{ inputs.piste || 'internal' }}
+          status: ${{ (github.event_name == 'push' || inputs.brouillon) && 'draft' || 'completed' }}
