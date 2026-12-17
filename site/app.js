@@ -4095,7 +4095,7 @@ const gfs7 = (D8, L) => { const J = D && D.jours; if (!J || !J.pas_gfs || !J.pas
 const P37 = 7, T7A = 9, T7m = 2.4;
 /* ---------- ce qui a changé dans la prévision depuis la dernière visite (mémoire de ce navigateur, par lieu ; ?evol=0 pour la cacher) ----------
    Sous le titre « Les prochains jours » : une ligne repliée qui résume en une phrase (« plus humide vendredi, un peu plus doux samedi ») et se déroule
-   jour par jour (« 6 mm au lieu de 2 mm »). Référence : ce que CE navigateur a vu lors d'une visite précédente du lieu (dernier relevé d'au moins EVT,
+   jour par jour (« 6 mm au lieu de 2 mm »). Référence : ce que CE navigateur a vu lors d'une visite précédente du lieu (dernière version de la prévision vue, voir evMemo ; avant : relevé d'au moins EVT,
    comme le fil des 10 jours), mémorisé pour tous les lieux consultés ; à défaut, plus tard peut-être, la prévision précédente calculée côté serveur.
    ?evol=1 : vraie mémoire du navigateur ; ?evol=demo : visite d'hier soir simulée ; ?evol=demo-run : prévision précédente (modèle 3 h plus tôt)
    simulée ; ?evol=demo-rien : rien de notable. Les valeurs « avant » des démonstrations sont fabriquées à partir de la prévision actuelle.
@@ -4103,9 +4103,17 @@ const P37 = 7, T7A = 9, T7m = 2.4;
 const EVQ = (() => { try { return new URLSearchParams(location.search).get('evol'); } catch (e) { return null; } })(), EVK = 'embellie-evol', EVT = 2 * 36e5;
 // par jour : [maxi, mini, pluie mm, neige cm, rafale maxi km/h]
 const evSnap = K => { const j = {}; K.forEach(d => { j[d.p.k] = [d.hi, d.lo, r1(d.rn || 0), r1(d.sn || 0), d.g ?? null]; }); return j; };
+// Référence (correction du 17/12, remarque de Raph) : la dernière version de la prévision (D.run) que ce navigateur a montrée pour ce lieu, autre que celle
+// affichée. Avant : le dernier relevé d'au moins 2 h, et une visite moins de 2 h après la précédente n'était pas retenue ; un changement déjà montré
+// (visite de 18 h -> données de 18 h 30) revenait donc à la visite suivante (20 h), comparé de nouveau à 18 h. Chaque relevé garde sa version (r) ;
+// on remplace le relevé de la version affichée, on en ajoute un à chaque nouvelle version. Anciens relevés sans version : référence seulement s'ils ont 2 h.
 const evMemo = (id, j) => { let M = {}; try { M = JSON.parse(localStorage.getItem(EVK)) || {}; } catch { M = {}; } if (!M || typeof M !== 'object') M = {};
-  const now = Date.now(), H = Array.isArray(M[id]) ? M[id].filter(o => o && o.t && o.j && o.t <= now) : [], ref = H.filter(o => now - o.t >= EVT).pop() || null;
-  if (!H.length || now - H[H.length - 1].t >= EVT) H.push({ t: now, j }); M[id] = H.slice(-3);
+  const now = Date.now(), run = String(D.run || ''), H = Array.isArray(M[id]) ? M[id].filter(o => o && o.t && o.j && o.t <= now) : [];
+  // relevé de la version affichée ? Ancien relevé sans version : oui s'il date d'après la publication de ces données (D.collecte), sinon il a vu une version plus ancienne
+  const pub = D.collecte ? Date.parse(D.collecte) : NaN, meme = o => o.r ? o.r === run : isFinite(pub) ? o.t >= pub : now - o.t < EVT;
+  const ref = H.filter(o => !meme(o)).pop() || null, der = H[H.length - 1];
+  if (der && meme(der)) H[H.length - 1] = { t: der.t, r: run, j: der.j };   // même version revue : on garde l'heure et les valeurs de la première fois
+  else H.push({ t: now, r: run, j }); M[id] = H.slice(-3);
   const ks = Object.keys(M).filter(k => Array.isArray(M[k]) && M[k].length).sort((a, b) => M[b][M[b].length - 1].t - M[a][M[a].length - 1].t).slice(0, 20), M2 = {}; ks.forEach(k => { M2[k] = M[k]; });
   try { localStorage.setItem(EVK, JSON.stringify(M2)); } catch { } return ref; };
 // démonstration : la prévision actuelle, avec quelques valeurs décalées (un jour de pluie, un jour de douceur, un jour de vent, une nuit)
