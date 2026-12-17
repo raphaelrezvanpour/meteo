@@ -4,7 +4,7 @@
 # Rien ne part tant que le workflow n'est pas lancé à la main dans Codemagic (aucun déclenchement automatique).
 #
 # À régler dans Codemagic avant le premier lancement :
-#  - Teams > Integrations > Developer Portal : clé API App Store Connect ; son NOM remplace « embellie_app_store » ci-dessous ;
+#  - Teams > Integrations > Developer Portal : clé API App Store Connect ; on réutilise celle d’Entre Potes (même compte Apple) : entrepotes_deploy_prod_team ;
 #  - Code signing identities : certificat de distribution Apple + profil App Store de com.embelliemeteo.app
 #    (ou « Fetch » automatique par la clé API) ;
 #  - Environment variables, groupe « embellie » : FIREBASE_SERVICE_ACCOUNT (compte de service Firebase, JSON, coché « Secure »).
@@ -23,7 +23,7 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.embelliemeteo.app
     integrations:
-      app_store_connect: embellie_app_store
+      app_store_connect: entrepotes_deploy_prod_team
     scripts:
       - name: Modules
         script: |
