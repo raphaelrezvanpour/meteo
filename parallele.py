@@ -8,8 +8,9 @@ les étapes viennent de collecte.py (phase_arome, semaine, phase_fin…) et de m
   python parallele.py etat <partie> <source>   source = calcul | cache | repris : note l'origine, écarte une reprise trop vieille
   python parallele.py melange           assemble les parties présentes -> sortie/ (previsions.json, c/, s/, cartes…) + résumé des durées
 
-Points : les parties calculent aux villes, communes, sommets, à TOUTES les stations Météo-France connues (obs/stations.csv) et à la grille des
-cartes ; le mélange ne garde que les stations qui ont mesuré, dans l'ordre de stations_obs() : mêmes points, même ordre que d'un seul tenant.
+Points : les parties calculent aux villes, communes, sommets, à TOUTES les stations Météo-France connues (obs/stations.csv), à celles des pays voisins
+(obs/voisins_stations.json, liste stable lue dans la branche historique comme obs/stations.csv) et à la grille des cartes ; le mélange ne garde que
+les stations qui ont mesuré, dans l'ordre de stations_obs() : mêmes points, même ordre que d'un seul tenant.
 Une partie absente (panne, budget de temps dépassé) est reprise du passage précédent (cache), si elle n'est pas trop vieille, sinon laissée de côté :
 le mélange se fait sans elle, comme modeles.melange le fait déjà quand une source manque. Sans AROME, la prévision précédente est republiée.
 Essai : PANNE=icon (échec forcé), PANNE=icon:lent (dépasse son budget), plusieurs séparées par des virgules."""
@@ -41,14 +42,19 @@ def code():
         if os.path.exists(f): h.update(open(f, 'rb').read())
     for e in ENVS: h.update(f'{e}={os.environ.get(e, "")};'.encode())
     return h.hexdigest()[:10]
-def stations_toutes(f='obs/stations.csv'):
-    """Toutes les stations de la liste Météo-France, avec le même filtre que collecte.stations_obs (altitude connue, même cadre), triées."""
-    if not os.path.exists(f): log('liste des stations absente : parties calculées sans les stations (pas de recalage)'); return None
+def stations_toutes(f='obs/stations.csv', fv='obs/voisins_stations.json'):
+    """Toutes les stations de la liste Météo-France, avec le même filtre que collecte.stations_obs (altitude connue, même cadre), puis celles des pays voisins
+    (liste stable obs/voisins_stations.json, voir outils/voisins_prep.py ; identifiants « ch:… », « be:… », « lu:… », rangés après les codes Météo-France), triées."""
     D = {}
-    for r in csv.reader(open(f, encoding='latin-1'), delimiter=';'):
-        try: z, a, b = float(r[5]), float(r[3]), float(r[4])
-        except (ValueError, IndexError): continue
-        if 41 < a < 51.5 and -5.5 < b < 10: D[r[0]] = (a, b, z)
+    if not os.path.exists(f): log('liste des stations absente : parties calculées sans les stations Météo-France (pas de recalage par elles)')
+    else:
+        for r in csv.reader(open(f, encoding='latin-1'), delimiter=';'):
+            try: z, a, b = float(r[5]), float(r[3]), float(r[4])
+            except (ValueError, IndexError): continue
+            if 41 < a < 51.5 and -5.5 < b < 10: D[r[0]] = (a, b, z)
+    VO = C.voisins_catalogue(fv)
+    if VO: log('stations des pays voisins calculées par cette partie :', len(VO))
+    D.update(VO)
     ids = sorted(D)
     return dict(id=ids, la=np.array([D[i][0] for i in ids]), lo=np.array([D[i][1] for i in ids]), z=np.array([D[i][2] for i in ids])) if ids else None
 def points():
@@ -151,8 +157,9 @@ def partie(nom):
         ir = M.ifs(np.array([s['la'] for s in M.ST]), np.array([s['lo'] for s in M.ST])); so = M.sol()
         d = dict(ifs=ir, sol=so); rt = ir[0]; rid = f"{heure(ir[0]):%Y%m%d%H}+{dt.datetime.now(UTC):%Y%m%d}"; complet = True
     elif nom == 'ens':
-        import ens; r = ens.fiabilite(la, lo, ix_q=np.arange(meta['nfixe'], meta['nfixe'] + len(meta['ids'])) if meta['ids'] else None)
-        if r is not None and r.get('gq'): r['gq']['ids'] = list(meta['ids'])   # statistiques GEFS aux stations (étude ensemble, archivées par le mélange)
+        iq = [i for i, s in enumerate(meta['ids']) if ':' not in s]   # stations Météo-France seulement (l'étude ensemble les compare aux relevés Météo-France)
+        import ens; r = ens.fiabilite(la, lo, ix_q=meta['nfixe'] + np.array(iq, int) if iq else None)
+        if r is not None and r.get('gq'): r['gq']['ids'] = [meta['ids'][i] for i in iq]   # statistiques GEFS aux stations (étude ensemble, archivées par le mélange)
         if r is None: raise RuntimeError('ensembles indisponibles')
         d = dict(ens=r); rid = '+'.join(f'{x:%Y%m%d%H}' if x else '-' for x in (r['run_ens'], r['run_gefs']) + ((r['run_union'],) if r.get('run_union') else ())); rt = iso(r['run_gefs'] or r['run_ens'])
         complet = r['run_ens'] is not None and r['run_gefs'] is not None and len(r['dates']) >= 9
@@ -224,10 +231,11 @@ def melange():
     if jours is None: log('7 jours indisponibles : partie IFS absente')
     montpre = P.get('montagne') or dict(ifs=None, sol={})
     E = info.get('ens')
-    if E is not None and ob:   # fiabilité aux stations mesurées, archivée (branche historique, prev/) pour la comparer plus tard aux mesures et recaler le barème
+    if E is not None and any(':' not in s for s in ob):   # fiabilité aux stations mesurées, archivée (branche historique, prev/) pour la comparer plus tard aux mesures et recaler le barème
         try:
-            os.makedirs('archive', exist_ok=True); k = slice(nfixe, nfixe + len(ob))
-            np.savez_compressed(f"archive/fiab-{A['run'][:13].replace('-', '').replace('T', '')}.npz", ids=np.array(ob), dates=np.array(E['dates']),
+            kf = [i for i, s in enumerate(ob) if ':' not in s]   # stations Météo-France seulement (comparées plus tard aux relevés Météo-France)
+            os.makedirs('archive', exist_ok=True); k = nfixe + np.array(kf, int)
+            np.savez_compressed(f"archive/fiab-{A['run'][:13].replace('-', '').replace('T', '')}.npz", ids=np.array([ob[i] for i in kf]), dates=np.array(E['dates']),
                                 run_ens=str(E['run_ens']), run_gefs=str(E['run_gefs']), **{c: np.asarray(E[c], 'f4')[:, k].astype('f2') for c in ('f', 'pe', 'pa', 'st')})
         except Exception as e: log('fiabilité : archive impossible :', repr(e)[:150])
     if E is not None and E.get('gq') and E.get('run_gefs'):   # étude ensemble : moyenne et quantiles GEFS aux stations, un fichier par run GEFS de 00 / 12 UTC

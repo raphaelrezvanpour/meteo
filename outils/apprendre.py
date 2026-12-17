@@ -1,7 +1,10 @@
 """Apprend les erreurs habituelles des modèles (biais de température) station par station, petit à petit.
 
 - Anciennes prévisions : Open-Meteo « Previous Runs » (prévisions faites 1 à 5 jours avant, ramenées à l'altitude de la station).
-- Mesures : fichiers horaires de Météo-France sur data.gouv (Licence Ouverte).
+- Mesures : fichiers horaires de Météo-France sur data.gouv (Licence Ouverte) ; stations des pays voisins (MétéoSuisse, IRM, MeteoLux) : relevés horaires
+  des 32 dernières heures préparés à chaque passage par outils/voisins_prep.py (obs/voisins_horaires.json.gz), gardés jour après jour dans le cache :
+  leurs biais apparaissent d'eux-mêmes après quelques jours (8 cas par délai et tranche de 3 h au moins, soit ~3 jours de relevés,
+  les jours étant pris jusqu'à la veille), avec un poids qui grandit avec le nombre de cas (rétréci vers 0 au début).
 - Cache : appr/<station>.npz (gardé dans la branche historique ; la prévision y est déjà mélangée, une série par délai) ; à chaque passage on ne demande que les jours manquants,
   par petits paquets, avec un temps maximal : ce qui n'est pas fini reprend au passage suivant.
 - Résultat : biais/biais.json = pour chaque station, l'écart moyen mesure - prévision du mélange Embellie,
@@ -27,8 +30,10 @@ reste = lambda: BUDGET - (time.time() - T0)
 log = lambda *a: print(*a, flush=True)
 
 # ---------- cache par station : jours de prévisions (pj, pv) et de mesures (mj, mv), en dixièmes de degré ----------
+MAXSTV = int(os.environ.get('STATIONS_APPRENTISSAGE_VOISINS', 250))
+fic = lambda sid: os.path.join(CACHE, f"{str(sid).replace(':', '_')}.npz")   # « ch:GVE » -> appr/ch_GVE.npz (pas de « : » dans un nom de fichier : artefacts GitHub)
 def lit(sid):
-    f = os.path.join(CACHE, f'{sid}.npz')
+    f = fic(sid)
     if os.path.exists(f):
         try:
             z = np.load(f); return {k: z[k] for k in ('pj', 'pv', 'mj', 'mv')}
@@ -38,7 +43,7 @@ def lit(sid):
 def ecrit(sid, c, garder):
     for j, v in (('pj', 'pv'), ('mj', 'mv')):
         k = c[j] >= garder; c[j], c[v] = c[j][k], c[v][k]
-    os.makedirs(CACHE, exist_ok=True); np.savez_compressed(os.path.join(CACHE, f'{sid}.npz'), **c)
+    os.makedirs(CACHE, exist_ok=True); np.savez_compressed(fic(sid), **c)
 
 def ajoute(c, j, v, jour, val):
     """Ajoute ou remplace un jour ; val : tableau int16 déjà au bon format."""
@@ -68,6 +73,33 @@ def stations():
         if c not in cases: cases.add(c); choix.append(s)
     choix = choix[:MAXST]; os.makedirs(CACHE, exist_ok=True); json.dump(choix, open(f, 'w'))
     log('stations retenues :', len(choix), 'sur', len(S)); return choix
+
+def stations_voisines():
+    """Stations des pays voisins (liste stable obs/voisins_stations.json) : toutes, au plus MAXSTV (environ 180 aujourd'hui : leurs mesures sont déjà là,
+    seules les anciennes prévisions sont demandées à Open-Meteo, une requête par paquet de 5 stations et par jour nouveau) ; la sélection française ne change pas."""
+    f = os.path.join(CACHE, '_stations_voisins.json')
+    try:
+        L = (json.load(open('obs/voisins_stations.json', encoding='utf-8')) or {}).get('st') or {}
+        S = sorted((k, float(x[0]), float(x[1]), float(x[2])) for k, x in L.items() if ':' in k and len(x) >= 3 and None not in x[:3] and 41 < x[0] < 52 and -5.5 < x[1] < 11)
+        if not S: raise ValueError('liste vide')
+    except Exception as e:
+        if os.path.exists(f): log('stations voisines : liste reprise du cache :', repr(e)[:100]); return [tuple(s) for s in json.load(open(f))]
+        return []
+    choix = S[:MAXSTV]; os.makedirs(CACHE, exist_ok=True); json.dump(choix, open(f, 'w'))
+    log('stations des pays voisins retenues :', len(choix), 'sur', len(S)); return choix
+
+def mesures_voisines(st, C, f='obs/voisins_horaires.json.gz'):
+    """Relevés horaires des stations des pays voisins (32 dernières heures, préparés par outils/voisins_prep.py) -> cache mj/mv (dixièmes de degré)."""
+    if not st: return
+    if not os.path.exists(f): log('mesures des pays voisins : pas de relevés frais ce passage'); return
+    H = (json.load(gzip.open(f, 'rt', encoding='utf-8')) or {}).get('h') or {}; nh = 0
+    for s in st:
+        J = {}
+        for h, x in (H.get(s[0]) or {}).items():
+            if not x or x[0] is None: continue
+            J.setdefault(int(h[:10].replace('-', '')), np.full(24, VIDE, np.int16))[int(h[11:13])] = round(float(x[0]) * 10)
+        for jour, v in J.items(): ajoute(C[s[0]], 'mj', 'mv', jour, v); nh += int((v != VIDE).sum())
+    log(f'mesures des pays voisins : {nh} heures lues (cache complété)')
 
 def get(u, essais=3, **kw):
     """GET avec délai long, reprises et attente croissante ; None si échec."""
@@ -181,6 +213,25 @@ def calcule(st, C, jours):
         if n.sum(): B.append(np.round(b, 2).tolist()); N.append(n.astype(int).tolist()); Lst.append([s[1], s[2], s[3]])
     return B, N, Lst, avant, apres
 
+def voisines(j0):
+    """Apprentissage pour les stations des pays voisins : mesures du cache complétées par les relevés frais, anciennes prévisions (Open-Meteo, comme
+    pour la France) seulement pour les jours qui ont des mesures, avec le temps qui reste ; renvoie calcule(...) pour ces stations."""
+    stv = stations_voisines()
+    if not stv: log('stations des pays voisins : aucune (liste absente)'); return [], [], [], [], []
+    hier = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1); d0 = dt.datetime.strptime(str(j0), '%Y%m%d').replace(tzinfo=dt.timezone.utc)
+    jv = [int((d0 + dt.timedelta(days=i)).strftime('%Y%m%d')) for i in range((hier - d0).days + 1)]
+    CV = {s[0]: lit(s[0]) for s in stv}
+    mesures_voisines(stv, CV)
+    avec = sorted(set(jv) & set().union(*[set(CV[s[0]]['mj'].tolist()) for s in stv]))
+    if avec and reste() > 90:
+        try: previsions(stv, CV, avec)
+        except Exception as e: log('prévisions des pays voisins : erreur', repr(e)[:150])
+    garder = int((d0 - dt.timedelta(days=5)).strftime('%Y%m%d'))
+    for s in stv: ecrit(s[0], CV[s[0]], garder)
+    nm = sum(len(set(CV[s[0]]['mj'].tolist()) & set(jv)) for s in stv); npv = sum(len(set(CV[s[0]]['pj'].tolist()) & set(jv)) for s in stv)
+    log(f'stations des pays voisins : {len(stv)} stations, {nm} jours de mesures et {npv} jours de prévisions en cache (sur {len(jv) * len(stv)} visés)')
+    return calcule(stv, CV, jv)
+
 def main():
     fin = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=2); deb = fin - dt.timedelta(days=JOURS)
     jours = [int((deb + dt.timedelta(days=i)).strftime('%Y%m%d')) for i in range(JOURS + 1)]
@@ -200,11 +251,19 @@ def main():
     B, N, Lst, avant, apres = calcule(st, C, jours)
     vieux = os.path.exists('biais/biais.json') and os.path.getsize('biais/biais.json') > 10
     if len(B) < 20 and vieux: log(f'seulement {len(B)} stations exploitables : ancien biais.json gardé'); return
+    # stations des pays voisins : à la suite, après les françaises (jamais à leur place), jours jusqu'à la veille (relevés frais, pas le délai de data.gouv)
+    nf = len(B)
+    try:
+        BV, NV, LV, av_v, ap_v = voisines(jours[0])
+        if BV:
+            B, N, Lst = B + BV, N + NV, Lst + LV
+            log(f'biais appris pour {len(BV)} stations des pays voisins' + (f' ; erreur moyenne {np.mean(av_v):.2f} °C -> {np.mean(ap_v):.2f} °C après correction' if av_v else ''))
+    except Exception as e: log('stations des pays voisins : erreur, biais français seuls', repr(e)[:150])
     if not B: log('aucun biais appris (pas encore assez de données en cache)'); return
     os.makedirs('biais', exist_ok=True); tmp = 'biais/biais.json.tmp'
     json.dump(dict(fait=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), jours=JOURS, stations=Lst, biais=B, n=N), open(tmp, 'w'), separators=(',', ':')); os.replace(tmp, 'biais/biais.json')
-    log(f'biais appris pour {len(B)} stations sur {len(st)} ; erreur moyenne (seconde moitié de la période) {np.mean(avant):.2f} °C -> {np.mean(apres):.2f} °C après correction'
-        if avant else f'biais écrit pour {len(B)} stations')
+    log(f'biais appris pour {nf} stations sur {len(st)} ; erreur moyenne (seconde moitié de la période) {np.mean(avant):.2f} °C -> {np.mean(apres):.2f} °C après correction'
+        if avant else f'biais écrit pour {nf} stations')
     log(f'durée : {(time.time() - T0) / 60:.1f} min')
 
 if __name__ == '__main__':

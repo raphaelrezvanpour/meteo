@@ -600,26 +600,60 @@ def altitude_villes(V):
         L = [c for c in CA if len(c) > 6 and c[6] is not None and abs(c[3] - v['la']) < .04 and abs(c[4] - v['lo']) < .055 and math.hypot((c[3] - v['la']) * 111.2, (c[4] - v['lo']) * 78) < 4]
         o.append(max(L, key=lambda c: c[5] or 0)[6] if L else np.nan)
     return np.array(o, 'f4')
+VOISINS_CADRE = (41., 52., -5.5, 11.)   # stations des pays voisins gardées (domaine d'AROME, autour de la France), mêmes bornes que outils/voisins_prep.py
+def voisins_catalogue(f='obs/voisins_stations.json'):
+    """Liste stable des stations des pays voisins (outils/voisins_prep.py, lue par les tâches dans la branche historique) -> {id: (lat, lon, altitude)} ; {} si absente."""
+    if not os.path.exists(f): return {}
+    a, b, c, d = VOISINS_CADRE
+    try:
+        L = (json.load(open(f, encoding='utf-8')) or {}).get('st') or {}
+        return {k: (float(x[0]), float(x[1]), float(x[2])) for k, x in L.items() if ':' in k and len(x) >= 3 and None not in x[:3] and a < float(x[0]) < b and c < float(x[1]) < d}
+    except Exception as e: print('liste des stations voisines illisible :', repr(e)[:120], flush=True); return {}
+def stations_voisines(ref=None, f='obs/voisins_horaires.json.gz'):
+    """Relevés des stations officielles des pays voisins (MétéoSuisse, IRM, MeteoLux ; valeurs à l'heure pile préparées par outils/voisins_prep.py) :
+    pour chaque station, la valeur de l'heure ref (heure du dernier relevé Météo-France), sinon la plus récente avant elle, à 3 h près ; sans ref, la dernière heure du fichier.
+    Jamais plus récentes que les relevés Météo-France : le recalage garde la même heure de départ. Fichier absent, ancien (plus de 3 h) ou illisible : liste vide."""
+    import gzip
+    if not os.path.exists(f) or time.time() - os.path.getmtime(f) > 3 * 3600: return []
+    o = json.load(gzip.open(f, 'rt', encoding='utf-8')); M, H = o.get('st') or {}, o.get('h') or {}
+    T = lambda s: dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+    if ref is None: ref = max((T(h) for x in H.values() for h in x), default=None)
+    if ref is None: return []
+    a, b, c, d = VOISINS_CADRE; L = []
+    for k in sorted(H):
+        m = M.get(k)
+        if ':' not in k or not m or len(m) < 4 or m[3] is None or not (a < m[1] < b and c < m[2] < d): continue
+        ok = [(T(h), x[0]) for h, x in H[k].items() if x and x[0] is not None and 0 <= (ref - T(h)).total_seconds() <= 3 * 3600]
+        if ok: Tk, tk = max(ok); L.append((k, float(m[1]), float(m[2]), float(m[3]), Tk, float(tk)))
+    return L
 def stations_obs():
-    """Dernières mesures des stations Météo-France (obs/dernieres.json.gz, moins de 3 h) -> points supplémentaires pour recaler les premières heures."""
+    """Dernières mesures des stations Météo-France (obs/dernieres.json.gz, moins de 3 h) -> points supplémentaires pour recaler les premières heures,
+    puis, en fin de liste, celles des stations officielles des pays voisins (stations_voisines : identifiants « ch:GVE », « be:6447 », « lu:06590 »)."""
     import gzip, csv
-    f = 'obs/dernieres.json.gz'
-    if not os.path.exists(f) or time.time() - os.path.getmtime(f) > 3 * 3600: return None
-    alt, pack = {}, {}
-    if os.path.exists('obs/stations.csv'):
-        for r in csv.reader(open('obs/stations.csv', encoding='latin-1'), delimiter=';'):
-            try: alt[r[0]] = float(r[5]); pack[r[0]] = r[7] if len(r) > 7 else ''
-            except (ValueError, IndexError): pass
-    last = {}
-    for x in json.load(gzip.open(f, 'rt')):
-        if x.get('t') is None or x.get('lat') is None or x['geo_id_insee'] not in alt: continue
-        v = x['validity_time']
-        if x['geo_id_insee'] not in last or v > last[x['geo_id_insee']]['validity_time']: last[x['geo_id_insee']] = x
-    L = [x for x in last.values() if 41 < x['lat'] < 51.5 and -5.5 < x['lon'] < 10]
-    if not L: return None
-    print('stations mesurées :', len(L), flush=True)
-    return dict(id=[x['geo_id_insee'] for x in L], pack=[pack.get(x['geo_id_insee'], '') for x in L], la=np.array([x['lat'] for x in L]), lo=np.array([x['lon'] for x in L]), z=np.array([alt[x['geo_id_insee']] for x in L]),
-                T=[dt.datetime.fromisoformat(x['validity_time'].replace('Z', '+00:00')) for x in L], t=np.array([x['t'] - 273.15 for x in L]))
+    f = 'obs/dernieres.json.gz'; L, pack, alt = [], {}, {}
+    if os.path.exists(f) and time.time() - os.path.getmtime(f) <= 3 * 3600:
+        if os.path.exists('obs/stations.csv'):
+            for r in csv.reader(open('obs/stations.csv', encoding='latin-1'), delimiter=';'):
+                try: alt[r[0]] = float(r[5]); pack[r[0]] = r[7] if len(r) > 7 else ''
+                except (ValueError, IndexError): pass
+        last = {}
+        for x in json.load(gzip.open(f, 'rt')):
+            if x.get('t') is None or x.get('lat') is None or x['geo_id_insee'] not in alt: continue
+            v = x['validity_time']
+            if x['geo_id_insee'] not in last or v > last[x['geo_id_insee']]['validity_time']: last[x['geo_id_insee']] = x
+        L = [x for x in last.values() if 41 < x['lat'] < 51.5 and -5.5 < x['lon'] < 10]
+    TF = [dt.datetime.fromisoformat(x['validity_time'].replace('Z', '+00:00')) for x in L]
+    try: VO = stations_voisines(max(TF) if TF else None)
+    except Exception as e: print('stations voisines indisponibles :', repr(e)[:150], flush=True); VO = []
+    if not L and not VO: return None
+    if L: print('stations mesurées :', len(L), flush=True)
+    if VO:
+        par = {}
+        for s in VO: par[s[0][:2]] = par.get(s[0][:2], 0) + 1
+        print('stations des pays voisins mesurées :', len(VO), par, 'relevés de', min(s[4] for s in VO).strftime('%d %H:%M'), 'à', max(s[4] for s in VO).strftime('%d %H:%M'), 'UTC', flush=True)
+    return dict(id=[x['geo_id_insee'] for x in L] + [s[0] for s in VO], pack=[pack.get(x['geo_id_insee'], '') for x in L] + [''] * len(VO),
+                la=np.array([x['lat'] for x in L] + [s[1] for s in VO]), lo=np.array([x['lon'] for x in L] + [s[2] for s in VO]), z=np.array([alt[x['geo_id_insee']] for x in L] + [s[3] for s in VO]),
+                T=TF + [s[4] for s in VO], t=np.array([x['t'] - 273.15 for x in L] + [s[5] for s in VO]))
 def stabilite(jours, CO, SO, nV):
     """Compare avec la prévision précédente (dossier precedent/, la dernière publiée) : si chaque nouveau run change d'avis, la confiance baisse."""
     P = 'precedent'

@@ -40,6 +40,12 @@ const decB = (id, b, o, ko) => { const e = DEC.get(id); if (e && e.b === b) { e.
     if (DECO > DECMAX) { const L = [...DEC.entries()].sort((x, y) => x[1].vu - y[1].vu); for (const [k, x] of L) { if (DECO <= DECMAX * .85) break; if (k === id) continue; DEC.delete(k); DECO -= x.px.length; } } dit(); }); return null; };
 const VS = `#version 300 es
 in vec2 a; uniform vec4 vue; out vec2 p; void main(){ p = vue.xy + (a*.5+.5)*vec2(1.,-1.)*vue.zw + vec2(0.,vue.w); gl_Position = vec4(a,0.,1.); }`;
+// maquette du fond de la carte Observé (?fond=A, B ou C) : teintes d'altitude ; sans paramètre, le fond actuel
+const FOBS = (new URLSearchParams(location.search).get('fond') || '').toUpperCase();
+const HYP0 = `  vec3 c = z < 300. ? mix(vec3(.875,.914,.835), vec3(.902,.925,.820), z/300.) : z < 800. ? mix(vec3(.902,.925,.820), vec3(.937,.922,.800), (z-300.)/500.) : z < 1400. ? mix(vec3(.937,.922,.800), vec3(.910,.851,.737), (z-800.)/600.)
+    : z < 2100. ? mix(vec3(.910,.851,.737), vec3(.835,.757,.667), (z-1400.)/700.) : z < 2900. ? mix(vec3(.835,.757,.667), vec3(.800,.765,.737), (z-2100.)/800.) : mix(vec3(.800,.765,.737), vec3(.965,.965,.975), clamp((z-2900.)/900.,0.,1.));
+  c *= .60+.40*clamp(sh,0.,1.35); return mix(vec3(.812,.871,.910), c, terre); }`;
+const HYPF = { C: `const int NH = 10; float ZH[10] = float[10](0.0,150.0,400.0,700.0,1000.0,1400.0,1900.0,2500.0,3100.0,3800.0); vec3 CH[10] = vec3[10](vec3(0.651,0.800,0.569),vec3(0.725,0.831,0.616),vec3(0.827,0.875,0.671),vec3(0.918,0.894,0.702),vec3(0.902,0.820,0.643),vec3(0.839,0.714,0.576),vec3(0.753,0.631,0.533),vec3(0.702,0.643,0.604),vec3(0.824,0.808,0.792),vec3(0.965,0.965,0.965)); vec3 c = CH[0]; for (int i = 1; i < NH; i++) c = mix(c, CH[i], clamp((z-ZH[i-1])/(ZH[i]-ZH[i-1]), 0., 1.)); c *= .56+.44*clamp(sh,0.,1.38); return mix(vec3(0.702,0.816,0.894), c, terre); }`, A: `const int NH = 10; float ZH[10] = float[10](0.0,150.0,400.0,700.0,1000.0,1400.0,1900.0,2500.0,3100.0,3800.0); vec3 CH[10] = vec3[10](vec3(0.553,0.749,0.451),vec3(0.651,0.796,0.514),vec3(0.788,0.851,0.584),vec3(0.910,0.875,0.627),vec3(0.886,0.776,0.549),vec3(0.804,0.635,0.459),vec3(0.690,0.525,0.404),vec3(0.620,0.545,0.498),vec3(0.784,0.765,0.749),vec3(0.969,0.969,0.976)); vec3 c = CH[0]; for (int i = 1; i < NH; i++) c = mix(c, CH[i], clamp((z-ZH[i-1])/(ZH[i]-ZH[i-1]), 0., 1.)); c *= .52+.48*clamp(sh,0.,1.4); return mix(vec3(0.663,0.800,0.890), c, terre); }`, B: `const int NH = 10; float ZH[10] = float[10](0.0,150.0,400.0,700.0,1000.0,1400.0,1900.0,2500.0,3100.0,3800.0); vec3 CH[10] = vec3[10](vec3(0.729,0.839,0.663),vec3(0.784,0.863,0.698),vec3(0.859,0.894,0.737),vec3(0.925,0.906,0.761),vec3(0.914,0.851,0.718),vec3(0.871,0.776,0.671),vec3(0.808,0.714,0.639),vec3(0.769,0.725,0.690),vec3(0.859,0.847,0.827),vec3(0.961,0.957,0.953)); vec3 c = CH[0]; for (int i = 1; i < NH; i++) c = mix(c, CH[i], clamp((z-ZH[i-1])/(ZH[i]-ZH[i-1]), 0., 1.)); c *= .60+.40*clamp(sh,0.,1.35); return mix(vec3(0.749,0.839,0.902), c, terre); }` };
 const FS = `#version 300 es
 precision highp float; in vec2 p; out vec4 o;
 uniform sampler2D A,B,F,T,J,N,P,C,D,Q,TA,TB,PA,PB,FP; uniform float u,uv,n,n2,cs,ox,ut,nt,tm,px,wp,up,fpo; uniform int L; uniform float rc, pn, ty, ob, oc, ap; uniform sampler2D TY; uniform vec2 fl,sol;
@@ -90,11 +96,9 @@ vec3 gris(float terre, float sh){ vec3 c = mix(vec3(.70,.75,.80), vec3(.84,.85,.
   float h = 1.-smoothstep(.5,1.3,abs(mod(gl_FragCoord.x-gl_FragCoord.y, 10.)-5.)); return mix(c, c*.82, h*terre); }
 // mode Observé : fond de relief en teintes d'altitude (hypso.webp dans J : altitude / 4 700 m), sobre, ombré par le relief fin ; les étiquettes des stations, colorées, passent devant
 vec3 hyp(float terre, float sh){ float z = texture(J, clamp(p, vec2(.0006), vec2(.9994))).r*4700.;
-  vec3 c = z < 300. ? mix(vec3(.875,.914,.835), vec3(.902,.925,.820), z/300.) : z < 800. ? mix(vec3(.902,.925,.820), vec3(.937,.922,.800), (z-300.)/500.) : z < 1400. ? mix(vec3(.937,.922,.800), vec3(.910,.851,.737), (z-800.)/600.)
-    : z < 2100. ? mix(vec3(.910,.851,.737), vec3(.835,.757,.667), (z-1400.)/700.) : z < 2900. ? mix(vec3(.835,.757,.667), vec3(.800,.765,.737), (z-2100.)/800.) : mix(vec3(.800,.765,.737), vec3(.965,.965,.975), clamp((z-2900.)/900.,0.,1.));
-  c *= .60+.40*clamp(sh,0.,1.35); return mix(vec3(.812,.871,.910), c, terre); }
+${HYPF[FOBS] || HYP0}
 // part non mesurée (aucune station à moins de 40-50 km : pays voisins, mer, trous du réseau) : voile gris et fines hachures
-vec3 nonMes(vec3 c, float cv, float terre){ float h = 1.-smoothstep(.5,1.3,abs(mod(gl_FragCoord.x-gl_FragCoord.y, 10.)-5.)); vec3 g = mix(c, vec3(dot(c,vec3(.3,.59,.11)))*vec3(.97,.98,1.), .75)*.97; g = mix(g, g*.86, h*terre); return mix(g, c, cv); }
+vec3 nonMes(vec3 c, float cv, float terre){ float h = 1.-smoothstep(.5,1.3,abs(mod(gl_FragCoord.x-gl_FragCoord.y, 10.)-5.)); vec3 g = mix(c, vec3(dot(c,vec3(.3,.59,.11)))*vec3(.97,.98,1.), .75)*.97; g = mix(g, g*.86, h*terre); return mix(g, c, ${FOBS ? 'max(cv, 1.-terre)' : 'cv'}); }
 // palette à paliers (n classes sur la texture P) : t = position en classes ; bord adouci sur un pixel d'écran, sans escalier
 vec3 palier(float t, float n){ float k = floor(t), f = t-k, e = max(fwidth(t),1e-4)*.8; vec3 c = pal((k+.5)/n);
   c = mix(c, pal((k+1.5)/n), .5*smoothstep(1.-e,1.,f)); return mix(c, pal((k-.5)/n), .5*(1.-smoothstep(0.,e,f))); }

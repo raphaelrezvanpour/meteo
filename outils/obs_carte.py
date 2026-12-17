@@ -15,6 +15,9 @@ Sorties (dans RADAR_DIR, radar/ par défaut), recopiées dans d/ par la publicat
   - obsh.json : 24 derniers relevés horaires par station (h : heures ; t °C, r pluie de l'heure mm), pour la courbe de la fiche station.
   Fond de relief de la carte « Observé » : python3 outils/obs_carte.py --hypso (site/img/hypso.webp, à refaire seulement si relief_carte.npz change).
   Entrées : OBS_FRAIS (RADAR_DIR/obs.json), OBS_HORAIRE (obs/dernieres.json.gz, branche historique), OBS_STATIONS (obs/stations.csv, ou RADAR_DIR/stations.csv).
+  Stations des pays voisins (Suisse : MétéoSuisse, Belgique : IRM, Luxembourg : MeteoLux ; outils/obs_voisins.py) : en fin de liste de obs.json (clé « voisins »),
+  identifiées par « ch:GVE », « be:6447 »… ; leurs mini, maxi, pluie et rafale du jour et la courbe de leur fiche viennent de leurs séries (RADAR_DIR/obs_voisins_etat.json.gz) ;
+  dans obsc.json : 6e valeur de st = service (« ch », « be », « lu »), c.q = heure de leur relevé, voisins = nombre de stations par service.
 Méthode (choisie par validation croisée, chaque station retirée puis prédite par les autres ; voir --verif) :
   chaque point de la carte prend la moyenne des stations voisines, pondérée par la distance (gaussienne, 18 km) ET par l'écart d'altitude (gaussienne, 120 m),
   chaque relevé ramené à l'altitude du point avec −6,5 °C/km. Les fonds de vallée prennent ainsi les stations de fond de vallée, les versants celles des versants :
@@ -31,6 +34,11 @@ LON0, DLON, LAT0 = -12.6, 22.5, 51.5
 my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2)))
 Y1, DY = float(my(LAT0)), 14.0625
 GAMMA = -.0065                          # °C par mètre (atmosphère standard)
+# emprise des stations retenues : France et pays voisins couverts par la grille d'affichage (Belgique, Luxembourg, Suisse) ; les stations un peu à l'est du bord
+# de la carte (Grisons, jusqu'à 10,6° E) ne sont pas dessinées mais servent encore aux valeurs estimées près du bord
+EMPRISE = lambda la, lo: 41 < la < 51.6 and -5.6 < lo < 10.6
+# stations des services étrangers (outils/obs_voisins.py) : préfixe de leur identifiant -> nom du service (fiche station, légende, attribution)
+SOURCES = {'ch': 'MétéoSuisse', 'be': 'IRM', 'lu': 'MeteoLux'}
 ST = dict(sh=18., sz=120., plein=25., zero=50.)   # température : portée horizontale (km), verticale (m), part mesurée pleine jusqu'à 25 km, nulle à 50 km
 SV = dict(sh=15., sz=150., plein=20., zero=40.)   # vent : plus local
 
@@ -88,7 +96,7 @@ def ecrit_webp(nom, planes):
     Image.fromarray(a.astype('u1'), 'RGB').save(nom, 'WEBP', lossless=True, quality=100, method=4)
 
 def temperature(o, P=ST):
-    S = [s for s in o['s'] if s[3] is not None and s[4] is not None and 41 < s[1] < 51.6 and -5.6 < s[2] < 10.2]
+    S = [s for s in o['s'] if s[3] is not None and s[4] is not None and EMPRISE(s[1], s[2])]
     sla, slo, sz, t = (np.array([s[i] for s in S], 'f8') for i in (1, 2, 3, 4))
     w, h = 1500, 938; lo, la = grille(w, h); z = relief(w, h)
     T, cov = champ(sla, slo, sz, t, la, lo, z, P, GAMMA)
@@ -154,6 +162,48 @@ def horaire(fobs):
         par.setdefault(str(x['geo_id_insee']), {})[x['validity_time']] = x
     return par, sorted({h for r in par.values() for h in r})
 
+def etat_voisins():
+    """Séries des stations des pays voisins (RADAR_DIR/obs_voisins_etat.json.gz, outils/obs_voisins.py) : {id: {n, la, lo, z, r (pas en min), v: {iso: [t, u, ff, dd, g, rr, p]}}}."""
+    try: return json.load(gzip.open(os.path.join(D, 'obs_voisins_etat.json.gz'), 'rt', encoding='utf-8')).get('st') or {}
+    except Exception: return {}
+
+def jour_voisin(st, a, b, hier):
+    """Mini, maxi, pluie et rafale maxi du jour d'une station étrangère, sur ses relevés (pas de 10 min, 30 min ou 1 h) de a à b (hier) ou à son dernier relevé.
+    Mêmes règles que pour Météo-France : mini et maxi s'il ne manque pas plus d'une heure de relevés, pluie seulement si aucun relevé ne manque.
+    Relevés de 10 min : la rafale et la pluie de chacun couvrent les 10 minutes qui finissent à son heure (MétéoSuisse, IRM)."""
+    if not st or not st.get('v'): return {}
+    r = int(st.get('r') or 10); pas = dt.timedelta(minutes=r); tol = max(1, 60 // r)
+    D_ = lambda q: dt.datetime.fromisoformat(q.replace('Z', '+00:00'))
+    P = sorted((D_(q), v) for q, v in st['v'].items() if a <= D_(q) <= b + dt.timedelta(minutes=30))
+    P = [(d, v) for d, v in P if d <= b] if hier else P
+    if not P: return {}
+    der = P[-1][0]
+    if hier and der < b - pas: return {}               # journée d'hier pas finie pour cette station
+    n_int = int((der - a) / pas)                       # périodes qui finissent dans (a, der]
+    out = {}
+    T = [v[0] for d, v in P if v and v[0] is not None]
+    if T and len(T) >= n_int + 1 - tol: out['tn'], out['tx'] = round(min(T), 1), round(max(T), 1)
+    R = [v[5] if len(v) > 5 else None for d, v in P if d > a]
+    if r <= 10 and n_int and len(R) == n_int and all(x is not None for x in R): out['rj'] = round(sum(max(0., x) for x in R), 1)
+    G = [v[4] for d, v in P if d > a and len(v) > 4 and v[4] is not None]
+    if G and len(G) >= n_int - tol: out['fx'] = int(round(max(G) * 3.6))
+    return out
+
+def horaires_voisin(st, H24):
+    """Courbe de la fiche d'une station étrangère : température à chaque heure pile de H24 et pluie de l'heure (si ses 10 min sont tous là)."""
+    if not st or not st.get('v') or not H24: return None
+    V = st['v']; r = int(st.get('r') or 10)
+    q = lambda d: d.strftime('%Y-%m-%dT%H:%MZ')
+    D_ = lambda h: dt.datetime.fromisoformat(h.replace('Z', '+00:00'))
+    t, p = [], []
+    for h in H24:
+        x = V.get(q(D_(h))); t.append(None if not x or x[0] is None else round(x[0], 1))
+        if r <= 10:
+            L = [V.get(q(D_(h) - dt.timedelta(minutes=m))) for m in range(0, 60, r)]
+            p.append(round(sum(max(0., x[5]) for x in L), 1) if all(x and len(x) > 5 and x[5] is not None for x in L) else None)
+        else: p.append(None)
+    return (t, p) if any(x is not None for x in t) else None
+
 def paris(d):
     try:
         from zoneinfo import ZoneInfo; return d.astimezone(ZoneInfo('Europe/Paris'))
@@ -175,10 +225,13 @@ def releves(o, fobs, fst):
     C = nomsta.communes(os.path.join(ICI, '..', 'site', 'communes.json'))
     # stations du paquet 6 min (nom déjà lisible, pas d'identifiant) rapprochées de la liste Météo-France par la position (moins de 300 m)
     ids = sorted(k for k in meta if not nomsta.exclue(meta[k][0])); tr = cKDTree(np.array([[meta[k][1], meta[k][2]] for k in ids]))
+    # stations des pays voisins (outils/obs_voisins.py) : en fin de liste, identifiant « ch:GVE », « be:6447 »… donné par obs.json (clé « voisins »)
+    vo = o.get('voisins') or {}; i0 = vo['i0'] if isinstance(vo.get('i0'), int) else len(o['s']); vid = vo.get('id') or []
     St, six = {}, {}
-    for x in o['s']:
-        if x[3] is None or not (41 < x[1] < 51.6 and -5.6 < x[2] < 10.2): continue
-        d, i = tr.query([x[1], x[2]]); k = ids[i] if d < .003 else 'x' + x[0]
+    for j, x in enumerate(o['s']):
+        if x[3] is None or not EMPRISE(x[1], x[2]): continue
+        if i0 <= j < i0 + len(vid): k = vid[j - i0]
+        else: d, i = tr.query([x[1], x[2]]); k = ids[i] if d < .003 else 'x' + x[0]
         St[k] = [x[0], x[1], x[2], round(x[3])]; six[k] = x
     iso = lambda d: d.strftime('%Y-%m-%dT%H:%M:%SZ'); D = lambda s: dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
     t6 = D(o['t']); tH = D(HS[-1]) if HS else None; dern = max(t6, tH) if tH else t6
@@ -194,7 +247,7 @@ def releves(o, fobs, fst):
     for k, rel in par.items():
         if k in St or k not in meta or nomsta.exclue(meta[k][0]) or not any(h in rel for h in HJ): continue
         n, la, lo, al = meta[k]
-        if 41 < la < 51.6 and -5.6 < lo < 10.2: St[k] = [nomsta.nom_station(n, k, C) or k.title(), round(la, 4), round(lo, 4), round(al)]
+        if EMPRISE(la, lo): St[k] = [nomsta.nom_station(n, k, C) or k.title(), round(la, 4), round(lo, 4), round(al)]
     K = sorted(St, key=lambda k: St[k][0]); N = len(K)
     hv = lambda k, h, c: (par.get(k, {}).get(h) or {}).get(c)
     # pluie de l'heure : quelques stations envoient −0,1 mm (code, pas une mesure : traces ou pluviomètre en défaut) ; compté comme 0
@@ -221,6 +274,14 @@ def releves(o, fobs, fst):
     dd = [None if f is None else int(round(hv(k, tv, 'dd'))) % 360 for k, f in zip(K, ff)] if tv else [None] * N
     if sum(1 for k in K if v6(k, 9) is not None and v6(k, 8) is not None) >= 100:
         ff = [None if v6(k, 9) is None or v6(k, 8) is None else int(round(v6(k, 8) * 3.6)) for k in K]; dd = [v6(k, 9) for k in K]; tv = o['t']
+    # stations des pays voisins : vent du dernier relevé s'il n'est pas déjà pris ; mini, maxi, pluie et rafale du jour d'après leurs séries (obs_voisins.py)
+    EV = etat_voisins(); VS = [i for i, k in enumerate(K) if ':' in k]
+    for i in VS:
+        k = K[i]
+        if ff[i] is None and v6(k, 9) is not None and v6(k, 8) is not None: ff[i], dd[i] = int(round(v6(k, 8) * 3.6)), int(v6(k, 9)) % 360
+        r = jour_voisin(EV.get(k), a, b, hier)
+        tn[i], tx[i], rj[i] = r.get('tn'), r.get('tx'), r.get('rj')
+        if r.get('fx') is not None and (fx[i] is None or r['fx'] > fx[i]): fx[i], dx[i] = r['fx'], None
     prio = [1 if (k in six and len(six[k]) > 6) else 0 for k in K]   # station principale (mesure aussi l'humidité, le vent…), montrée d'abord à faible zoom
     fin = iso(b if hier or not avec6 else t6) if HJ or avec6 else None
     raf6 = avec6 and any(v6(k, 10) is not None for k in K)   # rafale du paquet 6 min lue : la journée des rafales va jusqu'à lui, sinon jusqu'au dernier relevé horaire
@@ -251,13 +312,22 @@ def releves(o, fobs, fst):
         if db and D(db) > a + dt.timedelta(minutes=20): jr['debut_raf'] = db[:16] + 'Z'   # suivi commencé après minuit (premier jour) : la carte le dit
         if raf6 or hier: jr['fin_raf'] = fin
     nfx = sum(x is not None for x in fx)
-    obsc = {'st': [St[k] + [p] for k, p in zip(K, prio)], 'id': K, 'th': HS[-1][:16] + 'Z' if HS else None, 'tv': tv[:16] + 'Z' if tv else None, 'jour': jr,
+    # 6e valeur de st (stations étrangères seulement) : préfixe du service (« ch », « be », « lu ») ; c.q : heure du relevé de ces stations (null = celle de t)
+    obsc = {'st': [St[k] + [p] + ([k.split(':')[0]] if ':' in k else []) for k, p in zip(K, prio)], 'id': K, 'th': HS[-1][:16] + 'Z' if HS else None, 'tv': tv[:16] + 'Z' if tv else None, 'jour': jr,
             'c': {'t': t_now, 'tn': tn, 'tx': tx, 'ff': ff, 'dd': dd, 'fx': fx if nfx else None, 'dx': dx if nfx else None, 'rj': rj},
             'rafales': nfx}
+    if VS:
+        obsc['c']['q'] = [six[k][5] if ':' in k and k in six else None for k in K]
+        n_ = {}
+        for i in VS: p_ = K[i].split(':')[0]; n_[p_] = n_.get(p_, 0) + 1
+        obsc['voisins'] = {p_: {'n': n_[p_], 'nom': SOURCES.get(p_, p_)} for p_ in sorted(n_)}
     # fiche station : 24 derniers relevés horaires (température, pluie de l'heure)
     H24 = HS[-HEURES:]
     obsh = {'h': [h[:16] + 'Z' for h in H24], 't': [[None if hv(k, h, 't') is None else round(hv(k, h, 't') - 273.15, 1) for h in H24] for k in K],
             'r': [[None if hr1(k, h) is None else round(hr1(k, h), 1) for h in H24] for k in K]}
+    for i in VS:   # stations des pays voisins : température à l'heure pile et pluie de l'heure tirées de leurs séries
+        ht = horaires_voisin(EV.get(K[i]), H24)
+        if ht: obsh['t'][i], obsh['r'][i] = ht
     champs = {}
     for nom, col in (('tn', tn), ('tx', tx)):
         ii = [i for i, v in enumerate(col) if v is not None]
