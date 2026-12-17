@@ -5044,13 +5044,13 @@ const AvisPied = () => html`<button type="button" class="pd-avis" onClick=${() =
    (embellie-nouveautes-2026-12, posé à l'affichage), jusqu'à NV.fin ; pas pour les robots, ni sur Alertes / Noël, ni par-dessus le message de
    consentement, un panneau ou la carte d'accueil « Où veux-tu la météo ? », ni dans l'appli juste après une notification ou une pub ; 2 s après la page.
    ?nouveautes=1 : aperçu forcé (rien n'est retenu). Images chargées seulement à l'ouverture (img/nouveautes/). Mesure : nouveautes { action, diapo }. */
-// actif : false tant que Raph n'a pas donné son accord pour l'afficher aux visiteurs (17/12) ; ?nouveautes=1 montre l'aperçu
-const NV = { actif: false, cle: 'embellie-nouveautes-2026-12', depuis: Date.parse('2026-12-17T00:00:00+01:00'), fin: Date.parse('2027-01-31T23:59:59+01:00'),
+// actif : lancé par Raph le 17/12 (21 h 36) ; ?nouveautes=1 montre l'aperçu
+const NV = { actif: true, cle: 'embellie-nouveautes-2026-12', depuis: Date.parse('2026-12-17T00:00:00+01:00'), fin: Date.parse('2027-01-31T23:59:59+01:00'),
   force: (() => { try { return new URLSearchParams(location.search).get('nouveautes') === '1'; } catch (e) { return false; } })() };
 const NV_DIAPOS = [
   { img: 'releves', pos: 'center 42%', t: 'Les relevés en direct, station par station', p: 'Près de 1 900 stations : température, mini et maxi du jour, vent moyen, rafales et pluie depuis minuit. Météo-France, MétéoSuisse, l’IRM et MeteoLux.', b: 'Voir les relevés', va: 'obs' },
   { img: 'cumul', pos: 'center 45%', t: 'Cumul de pluie et neige fraîche', p: 'Deux nouvelles couches sur la carte des prévisions : ce qui va tomber d’ici l’heure choisie, en millimètres et en centimètres.', b: 'Voir la carte', va: 'cumul' },
-  { img: 'scenarios', pos: 'center 55%', t: 'Quand les modèles hésitent, tous les scénarios', p: 'Chaque scénario avec sa probabilité, et ce qui fera pencher la balance. Touche « Scénarios » sur un jour.', b: 'Voir les prochains jours', va: 'jours' },
+  { img: 'scenarios', pos: 'center 75%', t: 'Quand les modèles hésitent, tous les scénarios', p: 'Chaque scénario avec sa probabilité, et ce qui fera pencher la balance. Touche « Scénarios » sur un jour.', b: 'Voir les prochains jours', va: 'jours' },
   { img: 'depuis', pos: 'center 30%', t: 'Ce qui a changé depuis ta dernière visite', p: 'Plus humide samedi, un peu plus doux dimanche : en une ligne, les écarts nets de la prévision depuis ta dernière visite, puis jour par jour.', b: 'Voir les prochains jours', va: 'jours' },
   { img: 'versions', pos: 'center center', t: '133 versions des modèles', p: 'Les ensembles européens IFS ENS et AIFS ENS rejoignent l’américain GEFS : 133 versions jusqu’à 15 jours, pour les probabilités, les scénarios et les panaches.', b: 'Voir le panache', va: 'panache' }];
 const nvDejaVenu = () => { const a = NV_AVANT; return a.ancien || (a.t != null ? a.t < NV.depuis : a.ville); };
@@ -5117,7 +5117,7 @@ function Nouveautes({ acc, hash }) {
       <div class="nv-n"><button type="button" class="nv-f" aria-label="Nouveauté précédente" disabled=${i === 0} onClick=${() => va(i - 1)}>${fl(false)}</button>
         <div class="nv-pts">${NV_DIAPOS.map((x, k) => html`<button type="button" class=${'nv-pt' + (k === i ? ' on' : '')} aria-label=${`Nouveauté ${k + 1} sur ${N}`} aria-current=${k === i ? 'true' : undefined} onClick=${() => va(k)}><i aria-hidden="true"></i></button>`)}</div>
         ${i < N - 1 ? html`<button type="button" class="nv-f" aria-label="Nouveauté suivante" onClick=${() => va(i + 1)}>${fl(true)}</button>` : html`<button type="button" class="nv-fin" onClick=${ferme}>Terminer</button>`}</div>
-      <p class="nv-aussi"><b>Et aussi :</b> Belgique, Suisse et Luxembourg, Montagne en relief net, page Volcans.</p>
+      <p class="nv-aussi"><b>Et aussi :</b> Belgique, Suisse et Luxembourg, Montagne en relief net, page Volcans. Et une application mobile en préparation.</p>
     </div></div>`;
 }
 function Avis() {
