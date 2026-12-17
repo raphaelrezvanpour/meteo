@@ -15,12 +15,23 @@ if(/(^|\.)github\.io$/.test(location.hostname)){var m=document.createElement('me
 <!-- page d'attente : ciel de l'heure (jour, aube, nuit) + squelette de l'accueil, affichés avant site.css et app.js -->
 <script>/* Garde de chargement. GitHub Pages sert parfois, juste après une publication, des fichiers VIDES (200, 0 octet) que son cache garde jusqu'à 10 min.
    Chaque lecture du site (fetch) est vérifiée : vide, tronquée ou en erreur réseau -> copie brute du dépôt (raw.githubusercontent.com), sinon nouvel essai, sinon dernière bonne copie.
-   Les scripts sont lus de la même façon puis exécutés dans l'ordre : jamais d'écran blanc parce qu'un script est arrivé vide. */
+   Les scripts sont lus de la même façon puis exécutés dans l'ordre : jamais d'écran blanc parce qu'un script est arrivé vide.
+   Cloudflare R2 (donnees.embelliemeteo.com, mis à jour toutes les 5 min par radar.yml) : quand la page vient de R2 (chargeur Lovable d'embelliemeteo.com),
+   tout y est lu, avec GitHub Pages puis le dépôt en secours ; quand la page vient de GitHub Pages et que R2 est actif (<meta name="emb-donnees">, posé par
+   outils/essai_site.sh seulement si R2 répond et est à jour), les données (d/…) sont lues d'abord dans R2. R2 en panne : les copies de secours pendant 2 min.
+   Sans R2 : rien ne change. */
 (function(){var F=window.fetch&&window.fetch.bind(window);if(!F||window.EMB_GARDE)return;window.EMB_GARDE=1;
 var RAW='https://raw.githubusercontent.com/raphaelrezvanpour/meteo/',BASE=new URL('.',document.baseURI).href,BON=new Map(),VS=null,
+PAGES=window.EMB_PAGES||'https://raphaelrezvanpour.github.io/meteo/',
+R2=(function(){var m=document.querySelector('meta[name="emb-donnees"]'),u=window.EMB_DONNEES||(m&&m.getAttribute('content'))||'';try{return u?new URL(u,location.href).href.replace(/\/?$/,'/'):''}catch(e){return''}})(),
+SUR=!!R2&&BASE.indexOf(R2)===0,R2KO=0,DER={},   // SUR : page servie depuis R2 ; R2KO : heure de la dernière panne de R2 ; DER : dernière donnée rapide servie
+RAPIDE=/^d\/(radar\.json|pluie1h\.json|obs\.json|skiradar\.json|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json|(?:sat|satn|pi)\/.+)$/,
 BR='aurores|banquise|crues|cyclones|feux|neige|oceans|planete|pollens|sable|seismes|vagues|marees|ciel',
 TY={json:'application/json',js:'text/javascript',css:'text/css',html:'text/html',webp:'image/webp',png:'image/png',svg:'image/svg+xml',csv:'text/csv'},
 pause=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+// panne de R2 gardée pour l'onglet (un rechargement ne réessaie pas R2 avant 2 min) ; pas pendant le départ de la page : ses lectures coupées ne sont pas des pannes
+var PART=0;if(R2){try{R2KO=+sessionStorage.getItem('emb-r2ko')||0;if(R2KO>Date.now())R2KO=0}catch(e){}addEventListener('pagehide',function(){PART=1});addEventListener('pageshow',function(){PART=0})}
+function panne(e){if(PART||e&&e.name==='AbortError')return;R2KO=Date.now();try{sessionStorage.setItem('emb-r2ko',R2KO)}catch(x){}}
 function ver(){if(VS===null){var s=document.querySelector('script[data-src*="?v="]');VS=s?s.getAttribute('data-src').split('?v=')[1]:''}return VS||'essai'}
 // où trouver le même fichier, brut, dans le dépôt (branches copiées par outils/essai_site.sh et outils/assemble.py)
 function brut(p){var m;
@@ -44,20 +55,47 @@ function rep(b,p){return new Response(b,{status:200,headers:{'content-type':ty(p
 function lot(m){var c=+m[2],o={},L=[];for(var h=c*6+1;h<=c*6+6;h++)L.push(h);
  return Promise.all(L.map(function(h){var q=('0'+h).slice(-2);return F(RAW+'donnees-essai/'+m[1]+'/'+q+'.webp').then(function(r){return r.ok?r.arrayBuffer():null}).then(function(b){if(!b||!b.byteLength)return;var u=new Uint8Array(b),s='';for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));o[h]=btoa(s)},function(){})}))
  .then(function(){return Object.keys(o).length?rep(new TextEncoder().encode(JSON.stringify(o)),'x.json'):null})}
-function secours(p,input,init,err){var u=brut(p),m=/^d\/(nuages|pluie|temp|vent)-(\d\d)\.json$/.exec(p);
+function secours(p,input,init,err,reste){var u=brut(p),m=/^d\/(nuages|pluie|temp|vent)-(\d\d)\.json$/.exec(p);
  console.warn('Embellie : '+p+(err?' injoignable':' vide ou incomplet')+', copie de secours');
  var raw=function(){return u?F(RAW+u,{cache:'no-cache'}).then(function(r){return r.ok?r.arrayBuffer():null}).then(function(b){return b&&sain(b,p)?rep(b,p):null},function(){return null}):Promise.resolve(null)};
  var encore=function(){return pause(1500).then(function(){return F(input,Object.assign({},init||{},{cache:'reload'}))}).then(function(r){return r.ok?verifie(r,p):null},function(){return null})};
- return raw().then(function(r){return r||encore()}).then(function(r){return r||(m?lot(m).catch(function(){return null}):null)}).then(function(r){
+ // page servie depuis R2 : la copie de GitHub Pages aussi (d'abord, sauf pour les données rapides, plus fraîches dans le dépôt)
+ var pages=function(){return SUR&&reste!=null?F(PAGES+reste,{cache:'no-cache'}).then(function(r){return r.ok?r.arrayBuffer():null}).then(function(b){return b&&sain(b,p)?rep(b,p):null},function(){return null}):Promise.resolve(null)};
+ var a=SUR&&!RAPIDE.test(p)?pages:raw,z=a===raw?pages:raw;
+ return a().then(function(r){return r||z()}).then(function(r){return r||encore()}).then(function(r){return r||(m?lot(m).catch(function(){return null}):null)}).then(function(r){
   if(r)return r;var b=BON.get(p);if(b)return rep(b.slice(0),p);if(err)throw err;return new Response('',{status:503,statusText:'vide'})})}
 // adresse et méthode de chaque lecture : pour une adresse texte (presque toutes), résolue une fois puis gardée (UC) au lieu de recréer une requête complète
 // (new Request) à chaque appel ; la lecture de la carte en fait des dizaines par seconde (images AROME-PI, radar, paquets)
 var UC=new Map();function abs(s){var u=UC.get(s);if(u===undefined){try{u=new URL(s,document.baseURI).href}catch(e){u=null}if(UC.size>2000)UC.clear();UC.set(s,u)}return u}
-window.fetch=function(input,init){var q,url,me;if(typeof input==='string'){url=abs(input);me=init&&init.method?String(init.method).toUpperCase():'GET';if(url===null)return F(input,init);q={signal:init&&init.signal}}
+// heure de la donnée rapide, lue dans les 4 premiers ko : premier champ "t" (texte, ou dernier élément d'une liste ; radar : dernière image observée, "obs")
+function cle(b){try{var x=new TextDecoder().decode(new Uint8Array(b,0,Math.min(4096,b.byteLength))),m=/"t":\[([^\]]*)\],"obs":(\d+)/.exec(x);
+ if(m){var L=JSON.parse('['+m[1]+']');return L[Math.min(L.length,+m[2])-1]||''}m=/"t":(?:"([^"]*)"|\[[^\]]*"([^"]*)"\])/.exec(x);return m?m[1]||m[2]:''}catch(e){return''}}
+// donnée rapide (radar, pluie dans l'heure, relevés…) : jamais de retour en arrière quand une copie de secours est plus ancienne que ce qu'on a déjà montré
+function frais(p,pr){if(!RAPIDE.test(p)||p.indexOf('.json',p.length-5)<0)return pr;return pr.then(function(r){if(!r||!r.ok||r.status!==200)return r;
+ return r.clone().arrayBuffer().then(function(b){if(!b.byteLength)return r;var k=cle(b),d=DER[p],h={'content-type':ty(p)},lm=r.headers.get('last-modified');
+  if(d&&k&&d.cle&&k<d.cle){if(d.lm)h['last-modified']=d.lm;return new Response(d.b.slice(0),{status:200,headers:h})}
+  DER[p]={b:b,cle:k,lm:lm};return r},function(){return r})})}
+// chemin normal : l'adresse demandée (GitHub Pages, ou R2 si la page en vient), vérifiée, puis les copies de secours
+function normal(q,p,reste,input,init){
+ if(SUR&&Date.now()-R2KO<12e4)return secours(p,input,init,null,reste);    // R2 en panne il y a moins de 2 min : directement les copies de secours
+ return F(input,init).then(function(r){if(!r.ok){if(SUR){if(r.status>=500||r.status===429)panne();return secours(p,input,init,null,reste).then(function(x){return x.status===503&&x.statusText==='vide'?r:x})}
+   var u=r.status===404&&/^d\//.test(p)&&brut(p);return u?F(RAW+u,{cache:'no-cache'}).then(function(x){return x.ok?x.arrayBuffer().then(function(b){return sain(b,p)?rep(b,p):r}):r},function(){return r}):r}return verifie(r,p).then(function(v){return v||secours(p,input,init,null,reste)})},
+  function(e){if(q.signal&&q.signal.aborted)throw e;if(SUR)panne(e);return secours(p,input,init,e,reste)})}
+// page servie par GitHub Pages, R2 actif : données lues d'abord dans R2 (même chemin), puis le chemin normal ; options réduites à méthode, cache et
+// annulation (pas d'en-têtes : aucune requête préalable CORS) ; adresse texte sans options : aucun objet d'options créé
+function deR2(q,me,p,reste,input,init){
+ return F(R2+reste,init||typeof input!=='string'?{method:me,cache:q.cache,signal:q.signal}:void 0)
+ .then(function(r){if(r.status>=500||r.status===429)panne();return!r.ok?null:me==='HEAD'?r:verifie(r,p)},
+  function(e){if(q.signal&&q.signal.aborted)throw e;panne(e);return null})
+ .then(function(r){return r||(me==='HEAD'?F(input,init):normal(q,p,reste,input,init))})}
+window.fetch=function(input,init){var q,url,me;if(typeof input==='string'){url=abs(input);me=init&&init.method?String(init.method).toUpperCase():'GET';if(url===null)return F(input,init);q={signal:init&&init.signal,cache:init&&init.cache}}
  else{try{q=new Request(input,init)}catch(e){return F(input,init)}url=q.url;me=q.method}
- if(me!=='GET'||url.indexOf(BASE)!==0)return F(input,init);var p=url.slice(BASE.length).split(/[?#]/)[0]||'index.html';
- return F(input,init).then(function(r){if(!r.ok){var u=r.status===404&&/^d\//.test(p)&&brut(p);return u?F(RAW+u,{cache:'no-cache'}).then(function(x){return x.ok?x.arrayBuffer().then(function(b){return sain(b,p)?rep(b,p):r}):r},function(){return r}):r}return verifie(r,p).then(function(v){return v||secours(p,input,init)})},
-  function(e){if(q.signal&&q.signal.aborted)throw e;return secours(p,input,init,e)})};
+ // GET seulement ; HEAD aussi quand la page lit R2 depuis GitHub Pages (suivi du radar : carte.js compare last-modified toutes les 60 s)
+ if(url.indexOf(BASE)!==0||me!=='GET'&&(me!=='HEAD'||!R2||SUR))return F(input,init);
+ var reste=url.slice(BASE.length),p=reste.split(/[?#]/)[0]||'index.html';
+ if(R2&&!SUR&&p.lastIndexOf('d/',0)===0&&Date.now()-R2KO>12e4)return me==='HEAD'?deR2(q,me,p,reste,input,init):frais(p,deR2(q,me,p,reste,input,init));
+ if(me!=='GET')return F(input,init);
+ return R2?frais(p,normal(q,p,reste,input,init)):normal(q,p,reste,input,init)};
 // pages de suivi (site/pages/<nom>.js) : chargées à la demande par app.js (window.EMB_JS), sauf celle de l'adresse demandée, lue avec les autres scripts
 var PJ='aurores|banquise|ciel|crues|cyclones|feux|marees|modeles|montagne|neige|noel|oceans|planete|pollens|sable|seismes|vagues|volcans',JS={};
 window.EMB_JS=function(s){if(!JS[s]){ver();var u=s+(VS?'?v='+VS:'');JS[s]=window.fetch(u).then(function(r){return r.ok?r.text():null}).catch(function(){return null}).then(function(t){if(t==null){delete JS[s];return false}
