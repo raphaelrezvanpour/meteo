@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       jours: { description: 'nombre de jours', default: '45' }
+      bilan: { description: 'lendemain (J+1, modèles fins) ou jours (J+2 à J+4, ICON-CH2 face au mélange des jours)', type: choice, options: [lendemain, jours], default: lendemain }
 permissions:
   contents: write
 concurrency:
@@ -24,10 +25,14 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -q numpy requests omfiles fsspec s3fs aiohttp
       - name: "Essai hors ligne du lecteur (faux dépôt local)"
-        run: cd etude-icon-fin && python test_retro_s3_hors_ligne.py
+        run: cd etude-icon-fin && python test_retro_s3_hors_ligne.py && python test_retro_jours_hors_ligne.py
       - name: "Sonde : accès aux fichiers ouverts et métadonnées"
-        run: python etude-icon-fin/retro_s3.py --sonde 2>&1 | tee sonde.txt
+        run: python etude-icon-fin/${{ inputs.bilan == 'jours' && 'retro_jours.py' || 'retro_s3.py' }} --sonde 2>&1 | tee sonde.txt
+      - name: "Bilan J+2 à J+4 (ICON-CH2 face au mélange des jours), zone ICON-CH"
+        if: inputs.bilan == 'jours'
+        run: python etude-icon-fin/retro_jours.py --stations etude-icon-fin/stations_etude.json --zone ch --jours ${{ inputs.jours }} --max-stations 120 --sortie retro/jours 2>&1 | tee -a retro_journal.txt
       - name: "Bilan, zone ICON-CH puis zone ICON-D2"
+        if: inputs.bilan != 'jours'
         run: |
           python etude-icon-fin/retro_s3.py --stations etude-icon-fin/stations_etude.json --zone ch --jours ${{ inputs.jours }} --max-stations 120 --sortie retro/ch 2>&1 | tee -a retro_journal.txt
           python etude-icon-fin/retro_s3.py --stations etude-icon-fin/stations_etude.json --zone d2 --jours ${{ inputs.jours }} --max-stations 120 --sortie retro/d2 2>&1 | tee -a retro_journal.txt
@@ -39,6 +44,6 @@ jobs:
         run: |
           mkdir archive && cd archive && git init -q -b etude-icon-fin
           git fetch -q --depth 1 "$DEPOT" etude-icon-fin && git reset -q --hard FETCH_HEAD || true
-          mkdir -p retro && cp -r ../retro/* retro/ 2>/dev/null; cp ../sonde.txt ../retro_journal.txt retro/ 2>/dev/null
+          mkdir -p retro && cp -r ../retro/* retro/ 2>/dev/null; cp ../sonde.txt retro/sonde-${{ inputs.bilan }}.txt 2>/dev/null; cp ../retro_journal.txt retro/journal-${{ inputs.bilan }}.txt 2>/dev/null
           git add -A && git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Bilan modèles fins (fichiers ouverts Open-Meteo) $(date -u +%F)" || exit 0
           git push -q "$DEPOT" etude-icon-fin:etude-icon-fin
