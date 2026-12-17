@@ -2609,3 +2609,19 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 .vm-hh.hpm .v2x>span{height:19px}.vm-hh.hpm .v2nb>span{height:17px}.vm-hh.hpm .v2nb b{line-height:12px;font-size:10px}
 .vm-hh.hpm .v2f.v2nt{margin-top:5px}.vm-hh.hpm .v2f.v2nt:first-child{margin-top:0}.vm-hh.hpm .v2f.v2nt .v2p,.vm-hh.hpm .v2f.v2nt .v2b{padding-top:6px;padding-bottom:6px}
 .hp-ch{gap:5px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.hp-ch::-webkit-scrollbar{display:none}.hp-c{flex:none;padding:0 10px;font-size:11.5px}
+
+/* maquettes ?scb=1 à 4 : bouton « Scénarios » plus petit et plus discret (cible de toucher gardée par .sc-bt::before) */
+.sc-bt.scv1,.sc-bt.scv2,.sc-bt.scv3,.sc-bt.scv4{min-height:26px;gap:3px;padding:0 6px 0 10px;border-radius:13px;font:600 12px Geist,system-ui,sans-serif}
+.sc-bt.scv1::before,.sc-bt.scv2::before,.sc-bt.scv3::before,.sc-bt.scv4::before{inset:-5px -4px}
+.sc-bt.scv1 svg,.sc-bt.scv2 svg,.sc-bt.scv3 svg,.sc-bt.scv4 svg{width:12px;height:12px}
+.sc-bt.scv1 .sc-nb,.sc-bt.scv2 .sc-nb,.sc-bt.scv3 .sc-nb,.sc-bt.scv4 .sc-nb{min-width:15px;height:15px;padding:0 4px;border-radius:8px;font-size:10px}
+.sc-bt.scv1{border:1px solid #EDCB85;background:#FFF9EC;color:#835600}.sc-bt.scv1:hover{background:#FFF1D6}.sc-bt.scv1 .sc-nb{background:#DDA640}
+.sc-bt.scv1.sc-bti{border-color:#EDB59E;background:#FEF4EF;color:#963A1A}.sc-bt.scv1.sc-bti:hover{background:#FCE6DC}.sc-bt.scv1.sc-bti .sc-nb{background:#D9774F}
+.sc-bt.scv1.sc-btf{border-color:#D3DCE8;background:#fff;color:#46546B}.sc-bt.scv1.sc-btf:hover{background:#F4F7FB}
+.sc-bt.scv2,.sc-bt.scv2.sc-bti,.sc-bt.scv2.sc-btf{border:1px solid #C9D4E3;background:transparent;color:#0B5CF0}
+.sc-bt.scv2:hover{background:#F2F6FE;border-color:#A9BCE0}.sc-bt.scv2 .sc-nb,.sc-bt.scv2.sc-bti .sc-nb{background:#0B5CF0}
+.sc-bt.scv3,.sc-bt.scv3.sc-bti,.sc-bt.scv3.sc-btf{min-height:24px;padding:0 2px;border:0;border-radius:6px;background:none;color:#0B5CF0;font-size:12.5px}
+.sc-bt.scv3:hover{text-decoration:underline;text-underline-offset:3px;background:none}.sc-bt.scv3 .sc-nb,.sc-bt.scv3.sc-bti .sc-nb{background:#E6EEFE;color:#0B5CF0}
+.sc-bt.scv4{min-height:24px;padding-left:19px;border:1px solid #DCE3ED;background:#fff radial-gradient(circle at 10px 50%,#E9A21C 3.5px,transparent 4px) no-repeat;color:#46546B}.sc-bt.scv4:hover{border-color:#B9C6DA;background-color:#F6F8FB}.sc-bt.scv4 .sc-nb{background:#97A3B8}
+.sc-bt.scv4.sc-bti{border-color:#DCE3ED;background-image:radial-gradient(circle at 10px 50%,#D9653B 3.5px,transparent 4px);color:#46546B}.sc-bt.scv4.sc-bti .sc-nb{background:#97A3B8}
+.sc-bt.scv4.sc-btf{background-image:radial-gradient(circle at 10px 50%,#2FA866 3.5px,transparent 4px)}

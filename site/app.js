@@ -3367,10 +3367,12 @@ const scPourquoi1 = R => { const V = R.V, M = V.length, k = R.S[0].k, q = (f, p)
 // Aperçu ?scen=bouton (demande de Raph du 17/12) : bouton « Scénarios › » sur TOUS les jours, pour voir ce que prévoit chaque modèle même quand c'est fiable :
 // contour gris-bleu les jours fiables, couleur de la fiabilité sinon, et une petite pastille avec le nombre de scénarios quand il y en a plusieurs.
 const SCB = QS.get('scen') !== '0';   // bouton « Scénarios » sur tous les jours (17/12) ; ?scen=0 : ancien affichage
+// maquettes du bouton « Scénarios » plus discret (Raph, 17/12) : ?scb=1 à 4 ; sans paramètre, le bouton actuel
+const SCBV = (q => /^[1-4]$/.test(q || '') ? ' scv' + q : '')(QS.get('scb'));
 const ScBt = ({ d, c, i, n }) => { const [o, setO] = useState(false), inc = d.conf === 'Incertain';
   const chev = html`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
   const ouvre = e => { e.stopPropagation(); e.preventDefault(); setO(true); };
-  return html`${SCB ? html`<button type="button" class=${'sc-bt sc-b2' + (!d.conf ? ' sc-btf' : inc ? ' sc-bti' : '')} aria-label=${`Fiabilité ${!d.conf ? 'bonne' : inc ? 'incertaine' : 'moyenne'} : voir les scénarios et ce que prévoit chaque modèle pour le ${d.p.j} ${d.p.d}${n > 1 ? ` (${n} scénarios)` : ''}`} onClick=${ouvre}>Scénarios${n > 1 && html`<span class="sc-nb" aria-hidden="true">${n}</span>`}${chev}</button>`
+  return html`${SCB ? html`<button type="button" class=${'sc-bt sc-b2' + (!d.conf ? ' sc-btf' : inc ? ' sc-bti' : '') + SCBV} aria-label=${`Fiabilité ${!d.conf ? 'bonne' : inc ? 'incertaine' : 'moyenne'} : voir les scénarios et ce que prévoit chaque modèle pour le ${d.p.j} ${d.p.d}${n > 1 ? ` (${n} scénarios)` : ''}`} onClick=${ouvre}>Scénarios${n > 1 && html`<span class="sc-nb" aria-hidden="true">${n}</span>`}${chev}</button>`
     : html`<button type="button" class=${'sc-bt' + (inc ? ' sc-bti' : '')} aria-label=${`Fiabilité ${inc ? 'incertaine' : 'moyenne'} : voir les ${n} scénarios du ${d.p.j} ${d.p.d}`} onClick=${ouvre}>${n} scénarios${chev}</button>`}
     ${o && html`<span class="sc-fw" onClick=${e => e.stopPropagation()}>${SCV2 ? html`<${ScF2} d=${d} c=${c} i=${i} x=${() => setO(false)}/>` : html`<${ScF} d=${d} c=${c} i=${i} x=${() => setO(false)}/>`}</span>`}`; };
 function ScF({ d, c, i, x }) {
