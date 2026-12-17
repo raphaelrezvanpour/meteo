@@ -3371,7 +3371,7 @@ const SCB = QS.get('scen') !== '0';   // bouton « Scénarios » sur tous les jo
 // choix de Raph (17/12) : variante 4 (petite pastille neutre, point de la couleur de la fiabilité) par défaut ; ?scb=0 : ancien bouton, ?scb=1..3 : autres maquettes
 const SCBV = (q => q === '0' ? '' : /^[1-4]$/.test(q || '') ? ' scv' + q : ' scv4')(QS.get('scb'));
 const ScBt = ({ d, c, i, n }) => { const [o, setO] = useState(false), inc = d.conf === 'Incertain', vus = useRef(null);
-  // mesure (Raph, 17/12) : scenarios { action : ouvre | avis | donnees | ferme, jour (0 = aujourd'hui), fiabilite, endroit }, une fois par feuille ouverte et par action
+  // mesure (Raph, 17/12) : scenarios { action : ouvre | avis | detail | donnees | ferme, jour (0 = aujourd'hui), fiabilite, endroit }, une fois par feuille ouverte et par action
   const ev = a => { const V = vus.current; if (!V || V.has(a)) return; V.add(a); MESURE.ev('scenarios', { action: a, jour: i, fiabilite: !d.conf ? 'fiable' : inc ? 'incertain' : 'moyen', endroit: MQM.matches ? 'mobile' : 'ordi' }); };
   const ferme = () => { ev('ferme'); vus.current = null; setO(false); };
   const chev = html`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
@@ -3720,8 +3720,9 @@ function S3Det({ L, J, d, pea, P3, ens }) {
     <p class="sc-pq"><b>Comment on fait</b>${s2Role(J)}</p>
     ${ens && html`<h4 class="s3-t s3-te">L’avis des ensembles mondiaux</h4>${ens}`}
   </div>`; }
-function ScF3({ d, c, i, x }) {
-  const [G, setG] = useState(undefined), [L, setL] = useState(undefined), [av, setAv] = useState(false), [plus, setPlus] = useState(false), [det, setDet] = useState(false), [H, setH] = useState(undefined);
+function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouverture du détail des modèles (avec l'avis des ensembles), « donnees » pour le tableau brut
+  const [G, setG] = useState(undefined), [L, setL] = useState(undefined), [plus, setPlus0] = useState(false), [det, setDet0] = useState(false), [H, setH] = useState(undefined);
+  const setPlus = v => { if (v && ev) ev('donnees'); setPlus0(v); }, setDet = v => { if (v && ev) ev('detail'); setDet0(v); };
   useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); s2Lieu(c).then(l => ok && setL(l || null)).catch(() => ok && setL(null)); return () => { ok = false; }; }, [c.id]);
   useEffect(() => { if (!det || !L || H !== undefined) return; let ok = true; s3Dep(L.dep).then(h => ok && setH(h)); return () => { ok = false; }; }, [det, L]);
   const jour = isoP(s2T0(i) + 432e5), J = L ? s2Jour(L, jour) : null, R = G ? scenarios(G, d, i) : null, nous = s2Nous(d), pea = J && J.mode === 'h' ? s2Pea(c, i) : null;
