@@ -2847,9 +2847,9 @@ const hpLignes = (S, c, ks) => {
   const pm = k => val(S.pm, 'pm', k);
   if (ks.some(k => pm(k) != null)) L.push({ n: 'Pression', u: 'hPa', c: cel(k => { const p = pm(k), p3 = pm(k - 3), d = p != null && p3 != null ? p - p3 : 0;
     return html`<span class="vm-xp">${p == null ? '–' : html`${Math.round(p)}${Math.abs(d) >= 1.5 ? html`<i class="tp" title=${`${d > 0 ? '+' : '−'}${fr(Math.abs(Math.round(d * 2) / 2))} hPa en 3 h`}>${d > 0 ? '↗' : '↘'}</i>` : ''}`}</span>`; }) });
-  // nuages hauts, moyens, bas (%) : trois bandes, plus foncées quand la couche couvre plus le ciel
-  if (q.cm && q.ch) { const nv = (v, n) => html`<i style=${`opacity:${Math.max(.07, Math.min(1, (v || 0) / 100)).toFixed(2)}`} title=${`${n} : ${Math.round(v || 0)} %`}/>`;
-    L.push({ n: 'Nuages', u: 'hauts · moyens · bas', k: 'vm-nu', c: cel(k => html`<span>${nv(q.ch[OFF - 1 + k], 'Nuages hauts')}${nv(q.cm[OFF - 1 + k], 'Nuages moyens')}${nv(S.cl[k], 'Nuages bas')}</span>`) }); }
+  // nuages : couverture totale du ciel (%), les trois étages réunis (couches supposées indépendantes : 1 − (1 − bas)(1 − moyens)(1 − hauts))
+  if (q.cm && q.ch) L.push({ n: 'Nuages', u: '%', c: cel(k => { const f = v => Math.min(1, Math.max(0, (v || 0) / 100)), b = S.cl[k], m = q.cm[OFF - 1 + k], h = q.ch[OFF - 1 + k];
+    return html`<span>${b == null && m == null && h == null ? '–' : Math.round((1 - (1 - f(b)) * (1 - f(m)) * (1 - f(h))) * 100)}</span>`; }) });
   return L; };
 function HeuresV({ S, c, t, setT, grand }) {
   const k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), ks = MH().filter(k => k >= k0), ref = useRef(null), [lw, setLw] = useState(0);
