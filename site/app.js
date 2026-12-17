@@ -14,6 +14,205 @@ const my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Ma
 const Ic = ({ n, s = 36, a = '', v = false }) => v ? html`<span class="icv" style=${`position:relative;display:block;flex:none;width:${s}px;height:${s}px`} title="Vent fort"><img src=${'img/' + n + '.svg'} alt=${a} width=${s} height=${s} style="display:block"/><img src="img/vent.svg" alt="vent fort" width=${Math.round(s * .45)} height=${Math.round(s * .45)} style=${`position:absolute;right:${-Math.round(s * .14)}px;bottom:${-Math.round(s * .04)}px`}/></span>` : html`<img src=${'img/' + n + '.svg'} alt=${a} width=${s} height=${s} style="display:block;flex:none"/>`;
 const VF = 70;   // rafales à partir desquelles on signale le vent fort (km/h)
 const mem = (k, d) => { try { return JSON.parse(localStorage.getItem('embellie-' + k)) ?? d; } catch { return d; } }, keep = (k, v) => { try { localStorage.setItem('embellie-' + k, JSON.stringify(v)); } catch {} };
+/* ---------- Application mobile Embellie (Android, iOS : Capacitor 8, dossier app/ de la branche app) ----------
+   L'appli ouvre ce site (embelliemeteo.com) dans sa vue web et y ajoute le natif. Tout ce bloc ne fait RIEN hors de l'appli
+   (pas de window.Capacitor natif : NATIF = null) ; ailleurs dans ce fichier, chaque ajout pour l'appli est derrière « NATIF ».
+   Les plugins sont appelés directement par le pont de Capacitor (nativePromise, nativeCallback), sans paquet npm dans le site :
+     • position : navigator.geolocation et navigator.permissions (géolocalisation) passent par le plugin Geolocation
+       (une seule demande d'autorisation, celle du téléphone) ;
+     • liens vers d'autres sites et window.open : navigateur intégré (plugin Browser) ; partage : feuille de partage du téléphone ;
+     • iPhone : la page va jusqu'en bas de l'écran (viewport-fit=cover) ; bouton retour d'Android : ferme la fenêtre ouverte,
+       sinon page précédente, sinon l'appli passe en arrière-plan ;
+     • notifications d'alertes (Firebase) : jeton FCM, autorisation demandée seulement quand on active les alertes (page Alertes,
+       Neige à Noël), jamais au lancement ; toucher une notification ouvre la ville ;
+     • publicité AdMob : consentement RGPD (UMP de Google) puis interstitiels, jamais au lancement, au plus PUB.parJour par jour,
+       espacés de PUB.ecart, jamais sur la page Alertes ni par-dessus une fenêtre ouverte. Identifiants de TEST de Google dans la
+       version de test Android (et si localStorage « embellie-pub-essai » = true), vrais identifiants sinon. */
+const PUB = {
+  android: 'ca-app-pub-6047115060954947/5256958735', ios: 'ca-app-pub-6047115060954947/3257481350',
+  essai: { android: 'ca-app-pub-3940256099942544/1033173712', ios: 'ca-app-pub-3940256099942544/4411468910' },
+  ecart: 3 * 60e3, parJour: 2, apresLancement: 3 * 60e3,
+};
+const NATIF = (() => {
+  const C = window.Capacitor;
+  if (!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform() || typeof C.nativePromise !== 'function') return null;
+  const OS = C.getPlatform(), appel = (p, m, o) => C.nativePromise(p, m, o || {}),
+    ecoute = (p, ev, f) => { try { C.nativeCallback(p, 'addListener', { eventName: ev }, f); } catch (e) { console.warn('appli :', p, ev, e); } },
+    lit = (k, d) => { try { const v = JSON.parse(localStorage.getItem('embellie-' + k)); return v == null ? d : v; } catch (e) { return d; } },
+    garde = (k, v) => { try { localStorage.setItem('embellie-' + k, JSON.stringify(v)); } catch (e) {} },
+    h = document.documentElement, debut = Date.now();
+  h.classList.add('emb-app', 'emb-' + OS);
+  setTimeout(() => appel('SplashScreen', 'hide', { fadeOutDuration: 250 }).catch(() => {}), 300);
+  /* iPhone : la vue web commence sous la barre d'état (StatusBar overlaysWebView: false) ; viewport-fit=cover donne la marge du bas
+     (barre d'accueil) à env(safe-area-inset-bottom), déjà utilisée par la barre de navigation du site */
+  if (OS === 'ios') { const m = document.querySelector('meta[name="viewport"]'); if (m && !/viewport-fit/.test(m.content)) m.content += ',viewport-fit=cover'; }
+
+  /* ----- position (plugin Geolocation) ----- */
+  try {
+    const G = navigator.geolocation, P = navigator.permissions;
+    const pos = p => ({ coords: { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy, altitude: p.coords.altitude ?? null, altitudeAccuracy: p.coords.altitudeAccuracy ?? null, heading: p.coords.heading ?? null, speed: p.coords.speed ?? null }, timestamp: p.timestamp || Date.now() });
+    /* localisation du téléphone coupée (GPS) : OS-PLUG-GLOC-0007 « services not enabled », 0009 activation refusée, 0016 réglages, 0017 GPS et réseau coupés */
+    const gpsOff = t => /GLOC-00(07|09|16|17)|not enabled|turned off|location settings/i.test(t);
+    const erreur = e => { const t = String(e && e.code || '') + ' ' + String(e && e.message || e || ''), off = gpsOff(t); return { code: !off && /denied|refus|permission|not authorized|disabled/i.test(t) ? 1 : !off && /time/i.test(t) ? 3 : 2, gpsOff: off, message: t, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }; };
+    /* Android : si la localisation est coupée, une 2e demande en haute précision fait afficher par le système la fenêtre « Activer la localisation ? » */
+    const cur = (ok, ko, o) => { o = o || {}; const dem = hp => appel('Geolocation', 'getCurrentPosition', { enableHighAccuracy: hp, timeout: o.timeout || 15000, maximumAge: o.maximumAge || 0 });
+      dem(!!o.enableHighAccuracy).catch(e => OS === 'android' && !o.enableHighAccuracy && erreur(e).gpsOff ? dem(true) : Promise.reject(e)).then(p => ok && ok(pos(p)), e => ko && ko(erreur(e))); };
+    if (G) Object.defineProperty(G, 'getCurrentPosition', { value: cur, configurable: true, writable: true });
+    if (P && P.query) { const q = P.query.bind(P);
+      Object.defineProperty(P, 'query', { configurable: true, writable: true, value: d => d && d.name === 'geolocation'
+        ? appel('Geolocation', 'checkPermissions').then(r => ({ state: r.location === 'granted' || r.coarseLocation === 'granted' ? 'granted' : r.location === 'denied' ? 'denied' : 'prompt', onchange: null }), () => ({ state: 'prompt', onchange: null }))
+        : q(d) }); }
+  } catch (e) { console.warn('appli : position', e); }
+
+  /* ----- liens vers d'autres sites : navigateur intégré ; partage ----- */
+  const NOTRE = /^(www\.)?embelliemeteo\.com$/i;
+  const externe = u => { try { const x = new URL(u, document.baseURI); return /^https?:$/.test(x.protocol) && !NOTRE.test(x.hostname) && x.hostname !== location.hostname ? x.href : null; } catch (e) { return null; } };
+  const ouvre = u => appel('Browser', 'open', { url: u, presentationStyle: 'popover', toolbarColor: '#ffffff' }).catch(() => { location.href = u; });
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a || e.defaultPrevented) return;
+    const hr = a.getAttribute('href') || ''; if (!hr || hr[0] === '#' || /^(javascript|mailto|tel|sms):/i.test(hr)) return;
+    const u = externe(a.href); if (u) { e.preventDefault(); e.stopPropagation(); ouvre(u); } }, true);
+  const wo = window.open;
+  window.open = function (u, t, f) { const x = u && externe(u); if (x) { ouvre(x); return null; } return wo.call(window, u, t, f); };
+  try { Object.defineProperty(navigator, 'share', { configurable: true, value: d => appel('Share', 'share', { title: d && d.title, text: d && d.text, url: d && d.url, dialogTitle: 'Partager' }).then(() => undefined) });
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true }); } catch (e) {}
+
+  /* ----- bouton retour (Android) ----- */
+  ecoute('App', 'backButton', e => {
+    if (document.querySelector('[aria-modal="true"],dialog[open]')) { (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return; }
+    if (e && e.canGoBack) history.back(); else appel('App', 'minimizeApp').catch(() => {});
+  });
+
+  /* ----- notifications d'alertes (Firebase Cloud Messaging) -----
+     Le jeton FCM tient lieu d'abonnement Web Push : même service des alertes (embelliemeteo.com/api/alertes), adresse « fcm:<jeton> » ;
+     outils/alertes.py (branche main) envoie à ces adresses par FCM HTTP v1. */
+  let jeton = lit('alertes-fcm', null), infos = null, touche = 0;
+  const attente = [], suivis = [];
+  const recu = t => { if (!t || typeof t !== 'string') return; const ancien = lit('alertes-fcm', null); jeton = t; garde('alertes-fcm', t);
+    attente.splice(0).forEach(f => f[0](t)); if (ancien && ancien !== t) suivis.forEach(f => { try { f(t, ancien); } catch (e) {} }); };
+  ecoute('PushNotifications', 'registration', x => { if (OS === 'android') recu(x && x.value); });
+  ecoute('PushNotifications', 'registrationError', x => attente.splice(0).forEach(f => f[1](new Error('notifications : ' + (x && x.error || 'refus')))));
+  addEventListener('native-fcm-token', e => recu(e.detail && e.detail.token));
+  if (window.__embFcm) recu(window.__embFcm);
+  ecoute('PushNotifications', 'pushNotificationActionPerformed', a => { touche = Date.now(); const d = (a && a.notification && a.notification.data) || {};
+    if (d.ville && /^[a-z0-9-]{1,60}$/.test(d.ville)) location.hash = 'ville-' + d.ville; });
+  const firebase = () => infos || (infos = OS === 'android' ? appel('Embellie', 'infos').catch(() => ({ firebase: false })) : Promise.resolve({ firebase: true }));
+  const etatPerm = () => appel('PushNotifications', 'checkPermissions').then(r => r.receive === 'granted' ? 'granted' : r.receive === 'denied' ? 'denied' : 'default');
+  const attend = ms => new Promise((ok, ko) => { if (jeton && ms === 0) return ok(jeton); const f = [ok, ko]; attente.push(f);
+    setTimeout(() => { const i = attente.indexOf(f); if (i >= 0) { attente.splice(i, 1); jeton ? ok(jeton) : ko(new Error('notifications : pas de jeton')); } }, ms || 20000); });
+  const enregistre = () => firebase().then(i => { if (!i.firebase) throw Object.assign(new Error('notifications pas encore prêtes dans cette version de l’appli'), { st: 503 }); return appel('PushNotifications', 'register'); });
+  const sub = t => ({ endpoint: 'fcm:' + t, options: null, toJSON: () => ({ endpoint: 'fcm:' + t, fcm: t, plateforme: OS }), unsubscribe: () => Promise.resolve(true) });
+  /* même forme que l'abonnement Web Push du navigateur (registration.pushManager), pour que la page Alertes marche telle quelle */
+  const pushManager = {
+    getSubscription: () => etatPerm().then(p => p !== 'granted' ? null : jeton ? sub(jeton) : enregistre().then(() => attend(8000)).then(sub)).catch(() => null),
+    subscribe: () => enregistre().then(() => attend(20000)).then(sub),
+  };
+  if (OS === 'android') appel('PushNotifications', 'createChannel', { id: 'alertes', name: 'Alertes météo', description: 'Pluie, neige, gel, vent et vigilances pour ta ville', importance: 4, visibility: 1, vibration: true, lights: true, lightColor: '#0B5CF0' }).catch(() => {});
+  /* déjà autorisé : jeton rafraîchi à chaque lancement (un jeton changé est signalé au service, voir NATIF.surJeton) */
+  setTimeout(() => etatPerm().then(p => p === 'granted' && enregistre()).catch(() => {}), 1500);
+
+  /* ----- fenêtres de l'appli (mise à jour, note) : HTML simple, styles posés ici seulement dans l'appli ----- */
+  const st = document.createElement('style');
+  st.textContent = '.emb-n{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(12,21,34,.45);font:inherit}'
+    + '.emb-n.plein{background:#fff}.emb-n-b{background:#fff;border-radius:22px;max-width:360px;width:100%;padding:26px 22px 20px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.2)}'
+    + '.emb-n.plein .emb-n-b{box-shadow:none}.emb-n-b svg{width:64px;height:64px}.emb-n-b h2{font-size:20px;line-height:1.25;margin:10px 0 8px;color:#0C1522}'
+    + '.emb-n-b p{margin:0 0 18px;color:#5B6675;font-size:15px;line-height:1.45}.emb-n-b button,.emb-n-b a.bt{display:block;width:100%;box-sizing:border-box;border:0;border-radius:999px;padding:14px;font:600 16px/1.2 inherit;margin-top:10px;cursor:pointer;text-decoration:none}'
+    + '.emb-n-b .p{background:#0B5CF0;color:#fff}.emb-n-b .s{background:#EEF2F7;color:#0C1522}.emb-n-b .t{background:none;color:#5B6675;font-weight:500;padding:8px}'
+    + '.emb-maj-b{position:fixed;left:10px;right:10px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:2147482000;display:flex;gap:10px;align-items:center;background:#0C1522;color:#fff;border-radius:16px;padding:10px 10px 10px 16px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2)}'
+    + '.emb-maj-b span{flex:1}.emb-maj-b button{border:0;border-radius:999px;font:600 14px inherit;padding:9px 14px;background:#F2A81D;color:#0C1522}.emb-maj-b .x{background:none;color:#fff;padding:6px 8px;font-size:18px}';
+  document.head.appendChild(st);
+  const LOGO_N = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.5h24M4 19.5h18M9 23.5h8" stroke="#0B5CF0" stroke-width="2.4"/></svg>';
+  const fenetre = (id, html, plein) => { const d = document.createElement('div'); d.id = id; d.className = 'emb-n' + (plein ? ' plein' : '');
+    d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.innerHTML = '<div class="emb-n-b">' + LOGO_N + html + '</div>'; document.body.appendChild(d); return d; };
+
+  /* ----- version de l'appli : statistiques, mise à jour obligatoire ou conseillée -----
+     site/app-config.json (publié avec le site) : { android: { min, conseil, lien }, ios: { min, conseil, lien } }, versions « aa.mm.jj ».
+     Version installée plus ancienne que min : écran bloquant « Mettre à jour » (fiche du store) ; plus ancienne que conseil : bandeau refermable.
+     Fichier absent, illisible ou hors connexion : rien n'est bloqué. Versions de test (« test-12 ») : jamais concernées. */
+  const info = appel('App', 'getInfo').catch(() => ({}));
+  info.then(i => { try { if (i.version && typeof window.gtag === 'function') { window.gtag('set', { appli_version: i.version }); window.gtag('set', 'user_properties', { appli_version: i.version }); } } catch (e) {} });
+  const num = v => /^\d+(\.\d+)*$/.test(String(v || '')) ? String(v).split('.').map(Number) : null;
+  const plusVieille = (a, b) => { a = num(a); b = num(b); if (!a || !b) return false;
+    for (let k = 0; k < Math.max(a.length, b.length); k++) { const x = a[k] || 0, y = b[k] || 0; if (x !== y) return x < y; } return false; };
+  const STORE = { android: 'https://play.google.com/store/apps/details?id=com.embelliemeteo.app', ios: 'https://apps.apple.com/fr/search?term=embellie%20m%C3%A9t%C3%A9o' };
+  let majVue = 0;
+  const majVerifie = () => { if (Date.now() - majVue < 20 * 6e4) return; majVue = Date.now();
+    const u = new URL('app-config.json', document.baseURI).href + '?t=' + Math.floor(Date.now() / 6e5);
+    Promise.all([info, fetch(u, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)]).then(([i, c]) => {
+      const p = c && c[OS]; if (!p || !i || !i.version) return; const lien = p.lien || STORE[OS];
+      if (plusVieille(i.version, p.min)) { if (document.getElementById('emb-maj')) return;
+        const d = fenetre('emb-maj', '<h2>Une nouvelle version d’Embellie est disponible</h2><p>Mets l’appli à jour pour continuer à recevoir les prévisions et les alertes.</p><button type="button" class="p">Mettre à jour</button>', true);
+        d.querySelector('button').onclick = () => { location.href = lien; }; return; }
+      if (plusVieille(i.version, p.conseil) && lit('maj-refus', '') !== p.conseil && !document.querySelector('.emb-maj-b')) {
+        const b = document.createElement('div'); b.className = 'emb-maj-b'; b.setAttribute('role', 'status');
+        b.innerHTML = '<span>Une nouvelle version d’Embellie est disponible.</span><button type="button">Mettre à jour</button><button type="button" class="x" aria-label="Fermer">×</button>';
+        b.querySelector('button').onclick = () => { location.href = lien; }; b.querySelector('.x').onclick = () => { garde('maj-refus', p.conseil); b.remove(); };
+        document.body.appendChild(b); } }); };
+  setTimeout(majVerifie, 2500);
+
+  /* ----- note dans le store : « Tu aimes Embellie ? » -----
+     Après 5 ouvertures de l'appli sur 3 jours différents au moins ; jamais au lancement (2 min d'utilisation d'abord, et un changement de page),
+     ni sur la page Alertes, ni juste après une notification ou une pub, ni par-dessus une autre fenêtre. Oui -> fenêtre de note du téléphone
+     (plugin InAppReview ; Apple la limite à 3 fois par an) ; Pas vraiment -> email à contact@embelliemeteo.com ; Plus tard -> 30 jours.
+     Une réponse (oui ou non) : plus rien pendant 1 an. */
+  let pubVue = 0, dernierPlan = Date.now();
+  const ouverture = () => { const n = lit('appli-note', {}), j = new Date().toISOString().slice(0, 10);
+    n.ouv = (n.ouv || 0) + 1; n.jours = [...new Set([...(n.jours || []), j])].slice(-10); garde('appli-note', n); };
+  ouverture();
+  ecoute('App', 'appStateChange', s => { if (s && s.isActive) { if (Date.now() - dernierPlan > 30 * 6e4) ouverture(); majVerifie(); } else dernierPlan = Date.now(); });
+  const noteTente = () => { const n = lit('appli-note', {}), t = Date.now();
+    if ((n.ouv || 0) < 5 || (n.jours || []).length < 3 || t - debut < 120e3 || t - touche < 120e3 || t - pubVue < 120e3) return false;
+    if (n.rep && t - n.rep < 365 * 864e5) return false;
+    if (n.tard && t - n.tard < 30 * 864e5) return false;
+    if (/alertes/.test(location.hash) || document.querySelector('[aria-modal="true"],dialog[open],.avis,#emb-maj') || document.visibilityState !== 'visible') return false;
+    const d = fenetre('emb-note', '<h2>Tu aimes Embellie ?</h2><p>Ton avis nous aide beaucoup.</p><button type="button" class="p" data-r="oui">Oui, beaucoup !</button><button type="button" class="s" data-r="non">Pas vraiment</button><button type="button" class="t" data-r="tard">Plus tard</button>');
+    const fin = (k) => { const m = lit('appli-note', {}); if (k === 'tard') m.tard = Date.now(); else { m.rep = Date.now(); m.r = k; } garde('appli-note', m); };
+    const ferme = () => { d.remove(); removeEventListener('keydown', esc, true); };
+    const esc = e => { if (e.key === 'Escape') { fin('tard'); ferme(); } };
+    addEventListener('keydown', esc, true);
+    d.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; const k = b.dataset.r;
+      if (k === 'oui') { fin('oui'); ferme(); appel('InAppReview', 'requestReview').catch(() => {}); try { MESURE.ev('appli_note', { reponse: 'oui' }); } catch (x) {} }
+      else if (k === 'non') { fin('non'); try { MESURE.ev('appli_note', { reponse: 'non' }); } catch (x) {}
+        d.querySelector('.emb-n-b').innerHTML = LOGO_N + '<h2>Dis-nous ce qui cloche</h2><p>Un mot suffit : on lit tous les messages et on corrige ce qu’on peut.</p><a class="bt p" href="mailto:contact@embelliemeteo.com?subject=Appli%20Embellie">Écrire à Embellie</a><button type="button" class="t" data-r="fermer">Fermer</button>'; }
+      else { if (k === 'tard') fin('tard'); ferme(); } };
+    return true; };
+
+  /* ----- publicité AdMob : consentement (UMP) puis interstitiels ----- */
+  let pubPrete = false, pubChargee = false, pubOptions = false, derniere = Date.now(), adresse = location.pathname + location.hash;
+  const pubEssai = () => firebase().then(i => !!i.essai || lit('pub-essai', false) === true);
+  const prepare = () => pubEssai().then(es => appel('AdMob', 'prepareInterstitial', { adId: es ? PUB.essai[OS] : PUB[OS], isTesting: es }))
+    .then(() => { pubChargee = true; }, () => { pubChargee = false; setTimeout(() => pubPrete && !pubChargee && prepare(), 120e3); });
+  const consentement = () => appel('AdMob', 'requestConsentInfo', {})
+    .then(c => c && c.status === 'REQUIRED' && c.isConsentFormAvailable ? appel('AdMob', 'showConsentForm') : c)
+    .then(c => { pubOptions = !!(c && c.privacyOptionsRequirementStatus === 'REQUIRED');
+      if (c && c.canRequestAds === false) return;
+      return appel('AdMob', 'initialize', { initializeForTesting: false }).then(() => { pubPrete = true; prepare(); }); })
+    .catch(e => console.warn('appli : publicité', e));
+  ecoute('AdMob', 'interstitialAdDismissed', () => { derniere = Date.now(); pubChargee = false; setTimeout(prepare, 5000); });
+  ecoute('AdMob', 'interstitialAdFailedToShow', () => { pubChargee = false; setTimeout(prepare, 60e3); });
+  setTimeout(consentement, 4000);
+  /* à chaque changement de page : interstitiel si tout le permet */
+  setInterval(() => { const a = location.pathname + location.hash; if (a === adresse) return; adresse = a;
+    if (noteTente()) return;
+    const t = Date.now(), j = new Date().toISOString().slice(0, 10), c = lit('pub-jour', {});
+    if (!pubPrete || !pubChargee || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash)) return;
+    if (t - debut < PUB.apresLancement || t - derniere < PUB.ecart || t - touche < 120e3 || (c.d === j ? c.n : 0) >= PUB.parJour) return;
+    if (document.querySelector('[aria-modal="true"],dialog[open]')) return;
+    pubChargee = false; derniere = pubVue = t; garde('pub-jour', { d: j, n: (c.d === j ? c.n : 0) + 1 });
+    appel('AdMob', 'showInterstitial').catch(() => setTimeout(prepare, 60e3)); }, 1000);
+
+  return {
+    os: OS, appel, info,
+    /* page Alertes : autorisation, « enregistrement » (comme navigator.serviceWorker), aide pour débloquer */
+    perm: etatPerm,
+    demande: () => firebase().then(i => { if (!i.firebase) throw Object.assign(new Error('notifications pas encore prêtes'), { st: 503 }); return appel('PushNotifications', 'requestPermissions'); })
+      .then(r => r.receive === 'granted' ? 'granted' : r.receive === 'denied' ? 'denied' : 'default'),
+    reg: () => Promise.resolve({ pushManager }),
+    surJeton: f => suivis.push(f),
+    /* pied de page : « Choix publicitaires » (exigé par Google quand le consentement s'applique) */
+    choixPub: () => appel('AdMob', 'showPrivacyOptionsForm').catch(() => {}),
+    choixPubDispo: () => pubOptions,
+  };
+})();
 /* ---------- adresses (référencement) : /grenoble-38000, /grenoble-38000/jour-1, /sommet/mont-aiguille-38, /carte, /montagne/chamonix… sur embelliemeteo.com ;
    #ancres ailleurs (GitHub Pages, copie locale), comme avant. L'état interne reste l'« ancre » d'avant (ville-grenoble, jour-c38442-1, carte,
    montagne-chamonix…) : ANCR(). En mode chemin, go() change l'adresse sans recharger (history.pushState) et prévient le site comme avant
@@ -95,7 +294,7 @@ const SUIVI_FAB = (W, o = {}) => {
     const prov = meta || (!so && q.has('fbclid')) || /(^|\.)(facebook|instagram|messenger|threads)\.(com|net)$/.test(r) ? 'meta' : q.has('gclid') || q.has('gbraid') || q.has('wbraid') || /(^|\.)google\.[a-z.]+$/.test(r) || so === 'google' ? 'google'
       : /(^|\.)(bing|duckduckgo|qwant|ecosia|yahoo|search\.brave|startpage|lilo)\.[a-z.]+$/.test(r) ? 'moteur' : so || r ? 'site' : 'direct';
     s = { id: alea(), d: t0, nv: vi.n === 1 ? 1 : 0, n: vi.n, i: 0, a: 0, v: 0, al: 0,
-      m: { ap: SUIVI_APPAREIL(W), ew: Math.round(sc.width) || 0, eh: Math.round(sc.height) || 0, pr: prov,
+      m: { ap: o.ap || SUIVI_APPAREIL(W), ew: Math.round(sc.width) || 0, eh: Math.round(sc.height) || 0, pr: prov,
         us: u('source'), um: u('medium'), uc: u('campaign'), ua: u('content'), ut: u('term'), rf: r.slice(0, 100) } }; }
   // garde aussi la dernière page de la visite (dp) : chemin + ancre (k), temps, onglet caché (h) ou page fermée (f, déjà comptée dans s.a/s.v)
   const garde = () => { if (P) s.dp = { i: P.i, k: P.k, ch: P.ch, ti: P.ti, de: P.de, act: P.act, vis: P.vis, ac: P.ac, h: D.visibilityState !== 'visible' ? 1 : 0 }; ecrit('visite', s); };
@@ -154,7 +353,7 @@ const SUIVI_FAB = (W, o = {}) => {
   return S; };
 // page d'arrivée en mode chemin avec une ancre (« /?utm…#carte » d'une pub, ancien lien « /#montagne ») : adresse que posa lui donnera (CHEM) ;
 // ancre d'un lieu pas encore connue (null, ou V pas encore défini) : adresse telle quelle, corrigée ensuite par SUIVI.adresse (posa)
-const SUIVI = (() => { try { return SUIVI_FAB(window, { arrivee: () => { if (!NAVA.chemin || !location.hash) return null; let c = null; try { c = CHEM(NAVA.ancre); } catch (e) {} return c ? { ch: c, h: '' } : null; } }); } catch (e) { return { page() {}, titre() {}, act() {}, envoie() {}, adresse() {}, etat: 'erreur' }; } })();
+const SUIVI = (() => { try { return SUIVI_FAB(window, { ap: NATIF ? 'appli-' + NATIF.os : undefined, arrivee: () => { if (!NAVA.chemin || !location.hash) return null; let c = null; try { c = CHEM(NAVA.ancre); } catch (e) {} return c ? { ch: c, h: '' } : null; } }); } catch (e) { return { page() {}, titre() {}, act() {}, envoie() {}, adresse() {}, etat: 'erreur' }; } })();
 /* SUIVI:fin */
 /* ---------- AVIS:debut — « Ton avis » : une bulle propose de noter Embellie (pictos météo, de l'orage au grand soleil) et de laisser une idée ----------
    Moteur d'apparition, sans affichage (composant Avis plus bas ; essai : node outils/avis_test.js). La bulle se montre :
@@ -1798,12 +1997,16 @@ const SW_ICI = window.ALR_SW ? location.origin + '/' : new URL('.', document.bas
 const ALR_API = window.ALR_API || (/(^|\.)embelliemeteo\.com$/.test(location.hostname) ? location.origin : 'https://embelliemeteo.com') + '/api/alertes',
   ALR_SW = window.ALR_SW || 'sw.js', ALR_NUIT = 'Jamais entre 22\u202fh et 7\u202fh, sauf vigilance rouge.',
   IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
-  APPLI = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
-  PUSH = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
+  APPLI = () => !!NATIF || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+  PUSH = () => !!NATIF || ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window),
   alrOct = s => b64u((s + '==='.slice((s.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/')),
   alrPost = o => fetch(ALR_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }).then(r => { if (!r.ok) throw Object.assign(new Error('alertes ' + r.status), { st: r.status }); return r.json(); }),
   // le service worker de cette page (déjà là, sinon on l'enregistre), prêt à recevoir
-  alrSW = () => navigator.serviceWorker.getRegistration(SW_ICI).then(r => r || navigator.serviceWorker.register(ALR_SW, { scope: SW_ICI })).then(() => Promise.race([navigator.serviceWorker.ready, new Promise((_, ko) => setTimeout(() => ko(new Error('service worker')), 1e4))])),
+  /* dans l'appli mobile : notifications du téléphone (Firebase), mêmes appels que le Web Push du navigateur (bloc NATIF en tête de fichier) */
+  alrReg = () => NATIF ? NATIF.reg() : navigator.serviceWorker.getRegistration(SW_ICI),
+  alrPerm = () => NATIF ? NATIF.perm() : Promise.resolve(Notification.permission),
+  alrDemande = () => NATIF ? NATIF.demande() : Notification.requestPermission(),
+  alrSW = () => NATIF ? NATIF.reg() : navigator.serviceWorker.getRegistration(SW_ICI).then(r => r || navigator.serviceWorker.register(ALR_SW, { scope: SW_ICI })).then(() => Promise.race([navigator.serviceWorker.ready, new Promise((_, ko) => setTimeout(() => ko(new Error('service worker')), 1e4))])),
   alrVille = c => ({ id: c.id, n: c.n, la: c.la, lo: c.lo, dep: DEP(c) }), alrRegl = a => Object.fromEntries(ALR.map(x => [x[0], a[x[0]] || 0]));
 /* alerte « Neige à Noël » (page #noel) : une ville réservée à cette alerte (t: ['noel']) s'ajoute à l'abonnement de l'appareil, sans changer
    la ville ni les autres alertes choisies sur la page Alertes ; réglage noel : 1 = dès 30 %, 2 = dès 60 %. Gardée sous « alertes-noel ». */
@@ -1811,10 +2014,15 @@ const alrNoel = () => mem('alertes-noel', null),
   alrAvecNoel = v => { const n = alrNoel(); return n && n.v && n.v.id !== v.id ? [v, n.v] : n && n.v && n.v.id === v.id ? [{ ...v, t: undefined }] : [v]; },
   alrReglN = a => { const n = alrNoel(); return { ...alrRegl(a), noel: n ? n.niveau || 0 : 0 }; };
 const ALR_PUSH_OUVERT = false;   // service des notifications pas encore en ligne : l'email passe en premier sur la page Alertes
+/* appli mobile : jeton FCM renouvelé par le téléphone -> le service garde la ville et les réglages avec la nouvelle adresse */
+if (NATIF) NATIF.surJeton((t, ancien) => { if (mem('alertes-actif', null) !== 'fcm:' + ancien) return;
+  alrPost({ action: 'remplacer', abonnement: { endpoint: 'fcm:' + t, fcm: t, plateforme: NATIF.os }, ancien: 'fcm:' + ancien }).then(() => keep('alertes-actif', 'fcm:' + t)).catch(() => {}); });
 let ALR_CLE = null;   // clé publique VAPID du service (GET /api/alertes)
 const alrCle = () => ALR_CLE ? Promise.resolve(ALR_CLE) : fetch(ALR_API, { cache: 'no-store' }).then(r => { if (!r.ok) throw Object.assign(new Error('alertes ' + r.status), { st: r.status }); return r.json(); }).then(j => (ALR_CLE = j.cle));
 // marche à suivre pour autoriser les notifications, selon le navigateur (étapes courtes, à afficher en liste)
 const alrAide = () => { const u = navigator.userAgent, and = /Android/.test(u);
+  if (NATIF && NATIF.os === 'ios') return ['Ouvre les Réglages de l’iPhone, puis « Notifications ».', 'Touche « Embellie » et active « Autoriser les notifications ».', 'Reviens ici et touche de nouveau « Activer ».'];
+  if (NATIF) return ['Ouvre les Paramètres du téléphone, puis « Applications ».', 'Touche « Embellie », puis « Notifications », et active-les.', 'Reviens ici et touche de nouveau « Activer ».'];
   if (IOS) return ['Ouvre les Réglages de l’iPhone, puis « Notifications ».', 'Touche « Embellie » et active « Autoriser les notifications ».', 'Reviens ici et touche de nouveau « Activer ».'];
   if (/SamsungBrowser/.test(u)) return ['Touche le menu ≡ en bas de l’écran, puis « Paramètres ».', 'Ouvre « Sites et téléchargements », puis « Notifications ».', 'Autorise embelliemeteo.com, puis reviens ici et touche de nouveau « Activer ».'];
   if (/Firefox|FxiOS/.test(u)) return [and ? 'Touche le cadenas à gauche de l’adresse, en haut de l’écran.' : 'Clique sur l’icône à gauche de l’adresse.', 'Retire le blocage des notifications (ou mets-les sur « Autoriser »).', 'Recharge la page et touche de nouveau « Activer ».'];
@@ -1829,7 +2037,7 @@ async function alerteNoel(v, niveau) {
   if (e === 'vieux' || e === 'non') throw new Error('Ce navigateur ne sait pas recevoir de notifications. Essaie avec Chrome, Firefox, Edge ou Safari à jour.');
   if (e === 'refuse') throw alrRefus('Les notifications d’Embellie sont bloquées sur ce navigateur. Pour les débloquer :');
   const cle = await alrCle().catch(() => { throw new Error('Les alertes ouvrent très bientôt.'); });
-  const pm = await Notification.requestPermission();
+  const pm = await alrDemande();
   if (pm === 'denied') throw alrRefus('Les notifications d’Embellie sont bloquées sur ce navigateur. Pour les débloquer :');
   if (pm !== 'granted') throw alrRefus('La demande d’autorisation n’a pas abouti. Touche de nouveau « Activer » puis « Autoriser ». Si rien ne s’affiche :');
   const reg = await alrSW(), k = alrOct(cle); let s = await reg.pushManager.getSubscription();
@@ -1855,7 +2063,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.]{2,}$/,
   // canal proposé d'abord : le choix déjà fait, sinon l'email sur iPhone (les notifications y demandent d'installer Embellie) et sans notifications
   // page Alertes : l'email par défaut tant que le service des notifications n'est pas ouvert (ALR_PUSH_OUVERT à passer à true à son ouverture) ;
   // un choix déjà fait ou une notification déjà active sur l'appareil est gardé. La page Noël garde alrCanal0.
-  alrCanalA = () => { const c = mem('alertes-canal', null); if (c === 'email' || c === 'push') return c; if (mem('alertes-actif', null)) return 'push'; return ALR_PUSH_OUVERT ? alrCanal0() : 'email'; },
+  alrCanalA = () => { const c = mem('alertes-canal', null); if (c === 'email' || c === 'push') return c; if (mem('alertes-actif', null)) return 'push'; return ALR_PUSH_OUVERT || NATIF ? alrCanal0() : 'email'; },
   alrCanal0 = () => { const c = mem('alertes-canal', null); if (c === 'email' || c === 'push') return c; const m = mem('alertes-email', null); if (m && m.s) return 'email'; if (mem('alertes-actif', null)) return 'push'; return (IOS && !APPLI()) || !PUSH() ? 'email' : 'push'; },
   alrErr = x => !x || !x.st ? 'erreur' : x.st === 429 ? (x.err === 'occupe' ? 'occupe' : 'trop') : x.st === 503 || x.err === 'action' ? 'bientot' : x.err === 'email' ? 'adresse' : 'erreur',
   ALR_EMSG = { adresse: 'Cette adresse email ne semble pas valide.', trop: 'Cette adresse a déjà été inscrite plusieurs fois aujourd’hui. Réessaie demain.', occupe: 'Beaucoup de demandes en ce moment : réessaie dans quelques minutes.', bientot: 'Les alertes par email ouvrent très bientôt.', erreur: 'L’envoi n’a pas marché. Vérifie ta connexion et réessaie.' };
@@ -1883,16 +2091,17 @@ async function arretNoelEmail() {
 async function alrEtat() {
   if (IOS && !APPLI()) return 'ios';
   if (!PUSH()) return IOS ? 'vieux' : 'non';
-  if (Notification.permission === 'denied') return 'refuse';
-  const r = await navigator.serviceWorker.getRegistration(SW_ICI), s = r && await r.pushManager.getSubscription();
-  return s && Notification.permission === 'granted' && mem('alertes-actif', null) === s.endpoint ? 'actif' : 'pret';
+  const pe = await alrPerm();
+  if (pe === 'denied') return 'refuse';
+  const r = await alrReg(), s = r && await r.pushManager.getSubscription();
+  return s && pe === 'granted' && mem('alertes-actif', null) === s.endpoint ? 'actif' : 'pret';
 }
 const AlrCase = ({ e, c, a, act, desact, sync, versEmail }) => {
   const nb = ALR.filter(x => a[x[0]]).map(x => x[1].replace(/ dans l’heure| Météo-France/, '').toLowerCase()), liste = nb.length ? nb.slice(0, -1).join(', ') + (nb.length > 1 ? ' et ' : '') + nb[nb.length - 1] : '';
   const T = {
     charge: ['Alertes', 'Un instant…'],
     bientot: ['Les alertes ouvrent très bientôt', 'Le service qui envoie les notifications n’est pas encore en ligne. Tes choix ci-dessous sont gardés : tu pourras activer les alertes dès son ouverture.'],
-    pret: ['Alertes désactivées sur cet appareil', 'Ton navigateur va te demander l’autorisation d’afficher les notifications d’Embellie. ' + ALR_NUIT],
+    pret: ['Alertes désactivées sur cet appareil', (NATIF ? 'Ton téléphone' : 'Ton navigateur') + ' va te demander l’autorisation d’afficher les notifications d’Embellie. ' + ALR_NUIT],
     attente: ['Activation…', 'Accepte la demande de ton navigateur.'],
     actif: ['Alertes activées sur cet appareil', nb.length ? `Pour ${c.n} : ${liste}. ${ALR_NUIT}` : 'Aucune alerte choisie : tu ne recevras rien tant que tu n’en actives pas une ci-dessous.'],
     refuse: ['Notifications bloquées', IOS ? 'Pour les autoriser : Réglages de l’iPhone, puis Notifications, puis Embellie.' : 'Pour les autoriser : ' + alrAide().slice(0, 2).map(x => x.charAt(0).toLowerCase() + x.slice(1).replace(/\.$/, '')).join(', puis ') + ', puis recharge la page.'],
@@ -1909,7 +2118,7 @@ const AlrCase = ({ e, c, a, act, desact, sync, versEmail }) => {
     ${ok && html`<div class="alok"><button type="button" class="ibt ib2" onClick=${desact}>Désactiver</button>${sync > 0 && html`<span class="sm mu">${sync === 1 ? 'Enregistrement…' : sync === 2 ? 'Réglages enregistrés.' : 'Réglages non enregistrés, nouvel essai au prochain changement.'}</span>`}</div>`}</section>`; };
 const ICO_NOTIF = html`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16.5V11a5 5 0 0 1 10 0v5.5l1.3 1H5.7zM10.6 19.6h2.8"/></svg>`,
   ICO_MAIL = (s = 18, c = 'currentColor', w = 2) => html`<svg aria-hidden="true" width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke=${c} stroke-width=${w} stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/></svg>`;
-const AlrCanal = ({ cn, set }) => html`<div class="alcw"><span class="alcl" id="alcl">Recevoir les alertes par</span><div class="alcn" role="group" aria-labelledby="alcl">${(ALR_PUSH_OUVERT ? [['push', 'Notification', ICO_NOTIF], ['email', 'Email', ICO_MAIL()]] : [['email', 'Email', ICO_MAIL()], ['push', 'Notification', ICO_NOTIF]]).map(([k, t, ic]) => html`<button type="button" aria-pressed=${cn === k} onClick=${() => set(k)}>${ic}${t}${k === 'push' && !ALR_PUSH_OUVERT && html`<small class="albt">bientôt</small>`}</button>`)}</div></div>`;
+const AlrCanal = ({ cn, set }) => html`<div class="alcw"><span class="alcl" id="alcl">Recevoir les alertes par</span><div class="alcn" role="group" aria-labelledby="alcl">${(ALR_PUSH_OUVERT || NATIF ? [['push', 'Notification', ICO_NOTIF], ['email', 'Email', ICO_MAIL()]] : [['email', 'Email', ICO_MAIL()], ['push', 'Notification', ICO_NOTIF]]).map(([k, t, ic]) => html`<button type="button" aria-pressed=${cn === k} onClick=${() => set(k)}>${ic}${t}${k === 'push' && !ALR_PUSH_OUVERT && !NATIF && html`<small class="albt">bientôt</small>`}</button>`)}</div></div>`;
 const AlrMailCase = ({ em, m, c, a, adr, setAdr, msg, inscrire, arreter, sync, hp }) => {
   const nb = ALR.filter(x => a[x[0]]).map(x => x[1].replace(/ dans l’heure| Météo-France/, '').toLowerCase()), liste = nb.length ? nb.slice(0, -1).join(', ') + (nb.length > 1 ? ' et ' : '') + nb[nb.length - 1] : '';
   const T = {
@@ -1954,17 +2163,17 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
     Promise.all([alrCle(), alrSW()]).then(([, reg]) => { if (fini) return; setE(s); if (s === 'actif') reg.pushManager.getSubscription().then(x => x && alrPost({ action: 'abonner', abonnement: x.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin })).catch(() => {}); }).catch(x => !fini && setE(x && x.st === 503 || x && x.st === 404 || (x instanceof TypeError) ? 'bientot' : s)); }).catch(() => !fini && setE('non')); return () => { fini = true; }; }, []);
   const act = () => { if (!ALR_CLE) return setE('bientot'); setE('attente');
     // demande d'autorisation en tout premier, dans le geste du clic
-    Notification.requestPermission().then(async p => { if (p !== 'granted') return setE(p === 'denied' ? 'refuse' : 'pret');
+    alrDemande().then(async p => { if (p !== 'granted') return setE(p === 'denied' ? 'refuse' : 'pret');
       const reg = await alrSW(), cle = alrOct(ALR_CLE); let s = await reg.pushManager.getSubscription();
       // abonnement d'une ancienne clé : on le remplace
       if (s && s.options && s.options.applicationServerKey && new Uint8Array(s.options.applicationServerKey).join() !== cle.join()) { await s.unsubscribe().catch(() => {}); s = null; }
       if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cle });
       await alrPost({ action: 'abonner', abonnement: s.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin });
       keep('alertes-actif', s.endpoint); keep('alertes-ville', v); prem.current = true; setSync(0); setE('actif'); MESURE.ev('alerte_creee', { type: 'notification', page: 'alertes' }); }).catch(x => { console.warn('alertes :', x); setE(x && x.st === 503 ? 'bientot' : 'erreur'); }); };
-  const desact = () => navigator.serviceWorker.getRegistration(SW_ICI).then(r => r && r.pushManager.getSubscription()).then(s => { keep('alertes-actif', null); setE('pret'); if (!s) return; const ep = s.endpoint; return s.unsubscribe().catch(() => {}).then(() => alrPost({ action: 'desabonner', endpoint: ep })); }).catch(x => console.warn('alertes :', x));
+  const desact = () => alrReg().then(r => r && r.pushManager.getSubscription()).then(s => { keep('alertes-actif', null); setE('pret'); if (!s) return; const ep = s.endpoint; return s.unsubscribe().catch(() => {}).then(() => alrPost({ action: 'desabonner', endpoint: ep })); }).catch(x => console.warn('alertes :', x));
   // alertes actives : chaque changement de ville ou de réglage est envoyé au service (un instant après le dernier)
   useEffect(() => { if (e !== 'actif') return; if (prem.current) { prem.current = false; return; } setSync(1);
-    const t = setTimeout(() => navigator.serviceWorker.getRegistration(SW_ICI).then(r => r && r.pushManager.getSubscription()).then(s => { if (!s) { keep('alertes-actif', null); setE('pret'); return; } return alrPost({ action: 'abonner', abonnement: s.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin }).then(() => setSync(2)); }).catch(() => setSync(3)), 700);
+    const t = setTimeout(() => alrReg().then(r => r && r.pushManager.getSubscription()).then(s => { if (!s) { keep('alertes-actif', null); setE('pret'); return; } return alrPost({ action: 'abonner', abonnement: s.toJSON(), villes: alrAvecNoel(v), reglages: alrReglN(a), origine: location.origin }).then(() => setSync(2)); }).catch(() => setSync(3)), 700);
     return () => clearTimeout(t); }, [e, v.id, JSON.stringify(a)]);
   const choisit = x => { if (!x) return; const o = alrVille(x); setV(o); keep('alertes-ville', o); }, andro = /Android/.test(navigator.userAgent) && !APPLI();
   return html`<main class="pg"><h1>Préviens‑moi seulement quand ça compte</h1><p class="in">Choisis ta ville et ce qui t’intéresse. Le reste du temps, silence.</p>
@@ -3850,7 +4059,7 @@ const ckOuvre = () => { if (GFC && GFC_OK) { try { googlefc.callbackQueue.push((
 window.EMB_CONSENT = { etat: () => CK.etat() || null, accepte: () => CK.choisit('oui'), refuse: () => CK.choisit('non'), ouvre: ckOuvre };
 CK.applique();   // au démarrage : refus encore valable -> le traceur reste coupé ; sinon il est (déjà) chargé par le chargeur
 const useCk = () => { const [, maj] = useState(0); useEffect(() => { const f = () => maj(x => x + 1); CK_FN.add(f); return () => CK_FN.delete(f); }, []); };
-const CkLien = ({ cls = 'ck-l' }) => CK.pixel() && html`<button type="button" class=${cls} onClick=${ckOuvre}>Gérer les cookies</button>`;
+const CkLien = ({ cls = 'ck-l' }) => CK.pixel() ? html`<button type="button" class=${cls} onClick=${ckOuvre}>Gérer les cookies</button>` : NATIF && NATIF.choixPubDispo() && html`<button type="button" class=${cls} onClick=${() => NATIF.choixPub()}>Choix publicitaires</button>`;
 // petit cookie posé sur un nuage, comme le soleil du logo (couleurs du logo)
 const CK_ILL = html`<svg class="ck-i" aria-hidden="true" viewBox="0 0 64 56" width="64" height="56"><g class="ck-ray" stroke="#F5A400" stroke-width="3" stroke-linecap="round"><path d="M36 3v5M53 10l-3.500 3.500M60 26h-5M19 10l3.500 3.500M12 26h5"/></g>
   <circle cx="36" cy="28" r="17" fill="#F5B83C"/><circle cx="36" cy="28" r="17" fill="none" stroke="#E09A12" stroke-width="2"/><g fill="#7A4A12"><circle cx="29" cy="21" r="2.600"/><circle cx="41" cy="19" r="2.200"/><circle cx="44" cy="30" r="2.600"/><circle cx="33" cy="31" r="2.200"/></g>
@@ -3860,7 +4069,10 @@ const CK_ILL = html`<svg class="ck-i" aria-hidden="true" viewBox="0 0 64 56" wid
 const CK_V = { A: 'A', B: 'B', C: 'C' }[(QS.get('ck') || '').toUpperCase()] || 'A';
 // mesure d'audience Google Analytics (propriété embelliemeteo.com, ID de mesure G-8ZYSDESKW1) : sur embelliemeteo.com seulement, pour tous les visiteurs (choix de Raph, 14/12 : non liée au bandeau)
 // les changements de page du site (history.pushState puis hashchange) ne sont PAS vus par la mesure améliorée de Google : MESURE (en haut) envoie leurs pages vues
-(() => { try { if (!/(^|\.)embelliemeteo\.com$/.test(location.hostname) || window.EMB_GA) return; window.EMB_GA = 1; window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date()); gtag('config', 'G-8ZYSDESKW1');
+(() => { try { if (!/(^|\.)embelliemeteo\.com$/.test(location.hostname) || window.EMB_GA) return; window.EMB_GA = 1; window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date());
+  /* appli mobile : plateforme (android, ios) sur chaque événement et en propriété d'utilisateur (dimension personnalisée « plateforme » à déclarer dans Google Analytics) ; la version suit (bloc NATIF) */
+  if (NATIF) { gtag('set', { plateforme: NATIF.os }); gtag('set', 'user_properties', { plateforme: NATIF.os }); }
+  gtag('config', 'G-8ZYSDESKW1');
   const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=G-8ZYSDESKW1'; document.head.appendChild(s); } catch (e) { } })();
 // arrivée : utm_* retirés de l'adresse une fois la page vue d'arrivée partie (voir MESURE.nettoie) ; arrivée directe sur la carte en grand
 MESURE.nettoie(); if (ANCR() === 'carte') MESURE.carte('arrivee');
@@ -4283,7 +4495,9 @@ function App() {
   const ou = () => acc && !base ? 'ci-dessous' : 'en haut';
   const loc = () => { if (!navigator.geolocation) return setGm({ msg: `Ton navigateur ne donne pas la position. Cherche ta ville ${ou()}.` }); setGm({ busy: true });
     navigator.geolocation.getCurrentPosition(p => indexC().then(() => { const o = proche(p.coords.latitude, p.coords.longitude, 0, 30); if (!o) throw 0; return commune(o); }).then(v => { MESURE.ville('choisie', 'position', v); retiens(v); choisir(); vers(v); setGm({}); }).catch(() => setGm({ msg: `Aucune commune française trouvée près de toi. Cherche ta ville ${ou()}.` })),
-      e => setGm({ msg: e && e.code === 1 ? `Position refusée. Cherche ta ville ${ou()}.` : `Position non disponible. Cherche ta ville ${ou()}.` }), { timeout: 12000, maximumAge: 6e5 }); };
+      e => setGm({ msg: e && e.gpsOff ? `La localisation de ton téléphone est désactivée : active-la, puis touche à nouveau le bouton. Ou cherche ta ville ${ou()}.`
+        : e && e.code === 1 ? `Position refusée. Cherche ta ville ${ou()}.`
+        : `Position introuvable : vérifie que la localisation (GPS) de ton téléphone est activée, puis réessaie. Ou cherche ta ville ${ou()}.` }), { timeout: 12000, maximumAge: 6e5 }); };
   const geo = { aff: !cho && !URL0, loc, ...gm };
   const mst = /^montagne-(.+)$/.exec(hash), base = mj ? 'jour' : mst ? 'montagne' : ['carte', 'montagne', 'tempete', 'alertes', 'oceans', 'banquise', ...LEGAL_IDS].includes(hash) ? hash : '', PR = { c, setCity, t, setT, L, setL, favs, setFavs, geo };
   const vh = acc ? '' : 'ville-' + c.id, page = acc && !hash ? html`<${Accueil} pick=${pick} geo=${geo} mob=${mob} t=${t} setT=${setT} setL=${setL}/>` : mjo ? html`<${Jours10} c=${c}/>` : base === 'jour' ? html`<${Jour} c=${c} i=${+mj[2]}/>` : base === 'carte' ? html`<${CartePage} ...${PR}/>` : mst ? html`<${MontStation} id=${mst[1]}/>` : base === 'montagne' || (!base && mode === 'neige') ? (pageJS('montagne') === 'ch' ? html`<${PageAtt}/>` : pageExt('montagne') ? html`<${pageExt('montagne')} key="montagne"/>` : html`<${MontAccueil} c=${c}/>`) : base === 'tempete' ? html`<${TempeteJour}/><${Tempete} key="r"/>` : !base && mode === 'tempete' ? html`<${Tempete} key="j" jourJ=${true}/>` : base === 'alertes' ? html`<${Alertes} ...${PR}/>` : LEGAL_IDS.includes(base) ? html`<${Legal} k=${base}/>` : /^marees-[a-z0-9-]+$/.test(hash) && pageJS('marees') === 'ch' ? html`<${PageAtt}/>` : /^marees-[a-z0-9-]+$/.test(hash) && pageExt('marees') ? html`<${pageExt('marees')} key="marees" port=${hash.slice(7)}/>` : hash === 'marees' && pageExt('marees') ? html`<${pageExt('marees')} key="marees"/>` : pageJS(hash) === 'ch' ? html`<${PageAtt}/>` : pageExt(hash) ? html`<${pageExt(hash)} key=${hash}/>` : mob ? html`<${VilleM} ...${PR}/>` : html`<${VilleD} ...${PR}/>`;
