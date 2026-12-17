@@ -2625,3 +2625,7 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 .sc-bt.scv4{min-height:24px;padding-left:19px;border:1px solid #DCE3ED;background:#fff radial-gradient(circle at 10px 50%,#E9A21C 3.5px,transparent 4px) no-repeat;color:#46546B}.sc-bt.scv4:hover{border-color:#B9C6DA;background-color:#F6F8FB}.sc-bt.scv4 .sc-nb{background:#97A3B8}
 .sc-bt.scv4.sc-bti{border-color:#DCE3ED;background-image:radial-gradient(circle at 10px 50%,#D9653B 3.5px,transparent 4px);color:#46546B}.sc-bt.scv4.sc-bti .sc-nb{background:#97A3B8}
 .sc-bt.scv4.sc-btf{background-image:radial-gradient(circle at 10px 50%,#2FA866 3.5px,transparent 4px)}
+/* maquette ?g10=1 v2 (17/12) : étiquettes posées sur les lignes, fourchette du cumul, titres plus aérés */
+.g10-li{font-size:11px;font-weight:700;font-family:Geist,system-ui,sans-serif}.g10-fo{font-size:10.5px;font-weight:600;fill:#1F5FC4;fill-opacity:.8;font-family:Geist,system-ui,sans-serif}
+.g10-tt2{background:transparent;font-size:12px}.g10-tt2 b{font-family:Outfit,Geist,sans-serif;font-weight:700;font-size:13px}
+.g10-rb{font-size:10px;font-weight:700;letter-spacing:.02em;font-family:Geist,system-ui,sans-serif}
