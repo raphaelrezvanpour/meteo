@@ -3742,6 +3742,9 @@ const TendJ = ({ T }) => html`<div class="t7d t7td">${T.map(o => { const t = o.t
    De maintenant à la fin du 10e jour, avec les mêmes données que le tableau : heure par heure (AROME) tant que le tableau l'utilise, puis le mélange
    de modèles toutes les 3 h et 6 h. Rien au-delà du dernier jour du tableau. Une courbe par série, une échelle par panneau (jamais deux échelles sur un panneau). */
 const G10K = 'embellie-graphe10', G10D = ['t', 'r', 'p'];   // séries cochées par défaut : température, pluie, pression
+// maquette ?g10=1 (17/12, demandée par Raph) : fourchette des versions d'ensemble (température, cumul), pluie et neige séparées, fond plus calme,
+// iso 0 et limite pluie-neige face à l'altitude du lieu. Sans le paramètre, rien ne change.
+const G10V2 = QS.get('g10') === '1', G10NG = '#8E6CF0';
 const G10S = [   // clé, nom, panneau, couleur, trait pointillé
   ['t', 'Température', 'temp', '#E07A2E'], ['f', 'Ressenti', 'temp', '#9A3412', 1], ['r', 'Pluie', 'pluie', '#3A86E4'], ['q', 'Cumul', 'cumul', '#1F5FC4'],
   ['p', 'Pression', 'pres', '#7A5CC0'], ['w', 'Vent', 'vent', '#2E9E6B'], ['g', 'Rafales', 'vent', '#D9653B', 1], ['c', 'Nuages', 'ciel', '#8D99AE'], ['h', 'Humidité', 'ciel', '#1A8F96', 1], ['z', 'Iso 0 °C', 'iso', '#4F5FD0']];
@@ -3752,9 +3755,9 @@ const G10L = () => { try { const a = JSON.parse(localStorage.getItem(G10K)); if 
 const g10res = (t, v) => t <= 10 && v > 4.8 ? Math.min(t, 13.12 + .6215 * t + (.3965 * t - 11.37) * Math.pow(v, .16)) : t;   // ressenti non arrondi (même formule que le tableau)
 const g10pts = (S, c) => { const J = D.jours, s = S, pts = [], h0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), vj = (a, i) => a && a[c.i] && a[c.i][i] != null && isFinite(a[c.i][i]) ? a[c.i][i] : null;
   const va = (a, k) => a && a[k] != null && isFinite(a[k]) ? a[k] : null, it = J ? J.pas.map(p => Date.parse(J.run) + p * 36e5) : [];
-  const pA = k => { const t = ms(k); if (pts.length && t <= pts[pts.length - 1].t) return; pts.push({ t, dt: 1, T: va(s.tt, k), F: va(s.tt, k) != null && va(s.w, k) != null ? g10res(s.tt[k], s.w[k]) : null, R: s.r[k] || 0, Sn: Math.min(s.r[k] || 0, s.n[k] || 0), W: va(s.w, k), G: va(s.g, k), A: va(s.a, k), C: s.c[k] != null ? s.c[k] * 100 : null, H: va(s.h, k), P: va(s.pm, k), Z: va(s.z0, k), A1: 1 }); };
+  const pA = k => { const t = ms(k); if (pts.length && t <= pts[pts.length - 1].t) return; pts.push({ t, dt: 1, T: va(s.tt, k), F: va(s.tt, k) != null && va(s.w, k) != null ? g10res(s.tt[k], s.w[k]) : null, R: s.r[k] || 0, Sn: Math.min(s.r[k] || 0, s.n[k] || 0), W: va(s.w, k), G: va(s.g, k), A: va(s.a, k), C: s.c[k] != null ? s.c[k] * 100 : null, H: va(s.h, k), P: va(s.pm, k), Z: va(s.z0, k), A1: 1, k, Rq: s.pp && s.pp[k] != null ? s.pp[k] : s.pq && s.pq[k] != null ? s.pq[k] : null }); };
   const pI = i => { const t = it[i]; if (pts.length && t <= pts[pts.length - 1].t) return; const T = vj(J.t, i), W = vj(J.w, i), tp = J.tp[c.i], R = r1(Math.max(0, ((i + 1 < tp.length ? tp[i + 1] : tp[i]) ?? 0) - (tp[i] ?? 0)));
-    pts.push({ t, dt: ((it[i + 1] ?? it[i] + (it[i] - it[i - 1])) - t) / 36e5, T, F: T != null && W != null ? g10res(T, W) : null, R, Sn: T != null && T < .8 ? R : 0, W, G: vj(J.g, i + 1) ?? vj(J.g, i), A: vj(J.a, i), C: vj(J.c, i), H: vj(J.h, i), P: vj(J.pm, i), Z: vj(J.z0, i) }); };
+    pts.push({ t, dt: ((it[i + 1] ?? it[i] + (it[i] - it[i - 1])) - t) / 36e5, T, F: T != null && W != null ? g10res(T, W) : null, R, Sn: T != null && T < .8 ? R : 0, W, G: vj(J.g, i + 1) ?? vj(J.g, i), A: vj(J.a, i), C: vj(J.c, i), H: vj(J.h, i), P: vj(J.pm, i), Z: vj(J.z0, i), ji: i }); };
   const auj = P(h0).k; for (let k = h0; k < N && P(k).k === auj; k++) pA(k);
   // jour AROME complété en fin de journée par le mélange (d.v.dt) : ses heures AROME puis les pas suivants du mélange (pI ignore ceux d'avant le dernier point)
   for (const d of [...S.week, ...(S.jx || [])]) { if (/AROME/.test(d.src)) { for (let k = 0; k < N; k++) if (P(k).k === d.p.k) pA(k); } if ((!/AROME/.test(d.src) || d.v.dt) && J) it.forEach((t, i) => { if (i && paris(t).k === d.p.k) pI(i); }); }
@@ -3768,12 +3771,50 @@ const G10V = { t: o => g10f(o.T) + NB + '°C', f: o => g10f(o.F) + NB + '°C', r
   w: o => g10f(o.W) + NB + 'km/h', g: o => g10f(o.G) + NB + 'km/h', c: o => g10f(o.C) + NB + '%', h: o => g10f(o.H) + NB + '%', z: o => o.Z == null || (o.T != null && Math.round(o.T) >= 1 && o.Z < 50) ? '–' : z07(o.Z) };   // jamais « sol » quand il fait au moins 1 °C (voir iso7)
 const G10I = html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M6.5 15.5l4-5 3.5 3 5-7"/></svg>`;
 const G10T = html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9.5h17M3.5 14.8h17M9.5 9.5V20"/></svg>`;
+// --- maquette ?g10=1 ---
+// fourchette : versions d'ensemble (scLieuM, comme les scénarios) aux échéances de 6 h, seulement après l'heure par heure d'AROME (sinon 24 h) ;
+// température : chaque échéance recalée sur notre courbe (médiane des versions = notre valeur, comme les scénarios recalent sur maxi et mini) ;
+// cumul : ce que les versions ajoutent à partir de ce moment, posé sur notre cumul à ce moment (jamais de valeur sans versions derrière)
+const g10interp = (pts, t, f) => { for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (t >= a.t && t <= b.t) { const u = f(a), v = f(b); return u == null || v == null ? null : u + (v - u) * (t - a.t) / (b.t - a.t); } } return null; };
+function g10v2(S, c, pts, E) {
+  const t0 = pts[0].t, l = pts[pts.length - 1], tN = l.t + l.dt * 36e5, h1 = pts.find(q => q.dt > 1), tS = h1 ? h1.t : t0 + 24 * 36e5, out = { bt: [], bq: [], M: 0, src: '', qs: [], ln: [], pas: [], z: zde(c) };
+  // pluie et neige : cumul de neige (eau) et centimètres, pas à pas
+  let qs = 0, qc = 0; out.cm = []; pts.forEach(q => { qs += q.Sn || 0; qc += (q.Sn || 0) * CMM(q.T); out.qs.push(r1(qs)); out.cm.push(qc); });
+  // changements de pas de la prévision (1 h → 3 h → 6 h)
+  pts.forEach((q, j) => { if (j && Math.round(q.dt) !== Math.round(pts[j - 1].dt) && q.dt > 1 && j < pts.length - 1) out.pas.push([q.t, Math.round(q.dt)]); });
+  // limite pluie-neige : même source que « Neige dès » (heures AROME : hpVal ; pas du mélange : l7 de la collecte, sinon iso 0 − 300 / 375 m), quand il tombe quelque chose
+  const J = D.jours, L7 = J && J.l7 && J.l7[c.i] ? J.l7[c.i] : null;
+  out.ln = pts.map(q => { if (out.z == null) return null; if (q.k != null) { if (!(q.R >= .1)) return null; const v = hpVal(S, c, q.k).ln; return v == null ? null : v; }
+    if (!(q.R >= .2)) return null; const rh = q.R / q.dt, v = L7 && L7[q.ji] != null ? capI(L7[q.ji], q.Z, q.T, out.z) : q.Z != null ? q.Z - LNE(rh) : null; return v == null ? null : Math.max(0, Math.round(v / 50) * 50); });
+  if (!E) return out;
+  const M = E.M, T2 = Array.from({ length: M }, (_, m) => E.t2(m)), P6 = Array.from({ length: M }, (_, m) => E.p6(m));
+  out.M = M; out.src = E.fam.map(f => f.nom).join(', ');
+  E.T.forEach((t, e) => { if (t < tS || t > tN) return; const a = T2.map(x => x[e]).filter(isFinite); if (a.length < M * .6) return; const ours = g10interp(pts, t, q => q.T); if (ours == null) return;
+    const off = ours - scMed(a); out.bt.push({ t, q: [.1, .25, .75, .9].map(p => scQ(a, p) + off) }); });
+  const e0 = E.T.findIndex(t => t - 6 * 36e5 >= tS - 1); if (e0 >= 0) { const qa = t => { let v = 0; for (const q of pts) if (q.t + q.dt * 36e5 <= t + 1) v = q.Q; return v; }, base = qa(E.T[e0] - 6 * 36e5), cum = Array(M).fill(0);
+    for (let e = e0; e < E.T.length && E.T[e] <= tN; e++) { for (let m = 0; m < M; m++) cum[m] = isFinite(P6[m][e]) && isFinite(cum[m]) ? cum[m] + Math.max(0, P6[m][e]) : NaN; const a = cum.filter(isFinite); if (a.length < M * .6) break;
+      out.bq.push({ t: E.T[e], q: [.1, .25, .75, .9].map(p => base + scQ(a, p)) }); }
+    if (out.bq.length) out.bq.unshift({ t: E.T[e0] - 6 * 36e5, q: [base, base, base, base] }); }
+  return out; }
+// deux bandes (10-90 % claire, 25-75 % plus foncée), lissées comme les courbes
+const g10bande = (B, X, Y, col) => { if (B.length < 2) return null; const z = (i, j) => { const top = B.map(b => [X(b.t), Y(b.q[j])]), bot = B.map(b => [X(b.t), Y(b.q[i])]).reverse(); return curve(top) + 'L' + curve(bot).slice(1) + 'Z'; };
+  return html`<path d=${z(0, 3)} fill=${col} fill-opacity=".13"/><path d=${z(1, 2)} fill=${col} fill-opacity=".20"/>`; };
+const g10op = q => q.Rq == null || q.Rq >= 70 ? 1 : q.Rq >= 40 ? .6 : .35;   // barre plus pâle quand la pluie est peu probable (risque PE-AROME, heures AROME seulement)
+const g10at = (B, t) => { if (!B.length || t < B[0].t || t > B[B.length - 1].t) return null; for (let i = 0; i < B.length - 1; i++) if (t <= B[i + 1].t) { const a = B[i], b = B[i + 1], u = (t - a.t) / (b.t - a.t || 1); return a.q.map((v, j) => v + (b.q[j] - v) * u); } return B[B.length - 1].q; };
+const G10V2V = {
+  r: (o, j, V) => { const ps = o.dt > 1 ? ` en ${o.dt}${NB}h` : ''; if (!(o.R >= .05)) return 'pas de pluie' + ps; if (o.Sn > o.R * .5) { const cm = (o.Sn || 0) * CMM(o.T); return `${cm >= 1 ? fr(Math.round(cm)) : fr(r1(cm))}${NB}cm de neige${ps}`; } return fr(r1(o.R)) + NB + 'mm' + ps; },
+  q: (o, j, V) => { const cm = V.cm[j]; return fr(o.Q) + NB + 'mm' + (cm >= .5 ? `, dont ${fr(Math.round(cm))}${NB}cm de neige` : ''); },
+  z: (o, j, V) => G10V.z(o) + (V.ln[j] != null ? ` · neige dès ${NBm(V.ln[j])}${NB}m` : '') };
+const g10bul = (q, j, V) => { const t = q.t + (q.dt > 1 ? q.dt * 18e5 : 0), bt = g10at(V.bt, q.t), bq = g10at(V.bq, q.t + q.dt * 36e5); if (!bt && !bq) return null;
+  return html`<small class="g10-ve">Selon les ${V.M} versions${bt ? html`<br/>température : ${fr(Math.round(bt[0]))} à ${fr(Math.round(bt[3]))}${NB}°C` : ''}${bq ? html`<br/>cumul : ${fr(Math.round(bq[0]))} à ${fr(Math.round(bq[3]))}${NB}mm` : ''}</small>`; };
 function Graphe10({ S, c }) {
-  const pts = useMemo(() => g10pts(S, c), [S, c]), [on, setOn] = useState(G10L), [W, setW] = useState(0), [sel, setSel] = useState(null), [yb, setYb] = useState(0), cad = useRef(null), def = useRef(null), typ = useRef('mouse');
+  const pts = useMemo(() => g10pts(S, c), [S, c]), [ens, setEns] = useState(null), [on, setOn] = useState(G10L), [W, setW] = useState(0), [sel, setSel] = useState(null), [yb, setYb] = useState(0), cad = useRef(null), def = useRef(null), typ = useRef('mouse');
   // jour et nuit (pas de 10 min), minuits et heures rondes (heure de Paris)
   const fonds = useMemo(() => { const N1 = [], M = [], Hs = []; if (pts.length < 2) return { N1, M, Hs }; const t0 = pts[0].t, tN = pts[pts.length - 1].t + pts[pts.length - 1].dt * 36e5; let d0 = null;
     for (let t = t0; t <= tN; t += 6e5) { const j = jour(c, t); if (!j && d0 == null) d0 = t; if ((j || t + 6e5 > tN) && d0 != null) { N1.push([d0, j ? t : tN]); d0 = null; } }
     for (let t = Math.ceil(t0 / 36e5) * 36e5; t <= tN; t += 36e5) { const p = paris(t); if (p.h === 0) M.push([t, p]); else if (p.h % 6 === 0) Hs.push([t, p.h]); } return { N1, M, Hs }; }, [pts, c]);
+  useEffect(() => { if (!G10V2 || c.la == null) return; let ok = true; scLieuM(c.la, c.lo).then(r => { if (ok) setEns(r); }); return () => { ok = false; }; }, [c.la, c.lo]);
+  const V2 = useMemo(() => G10V2 && pts.length > 1 ? g10v2(S, c, pts, ens) : null, [S, c, pts, ens]);
   htmPreact.useLayoutEffect(() => { const e = cad.current; if (!e) return; const m = () => setW(e.clientWidth); m(); if (typeof ResizeObserver !== 'function') return; const o = new ResizeObserver(m); o.observe(e); return () => o.disconnect(); }, []);
   const coche = k => { const a = on.includes(k) ? on.filter(x => x !== k) : G10S.map(s => s[0]).filter(x => x === k || on.includes(x)); setOn(a); try { localStorage.setItem(G10K, JSON.stringify(a)); } catch { } };
   if (pts.length < 2) return html`<p class="g10-vide">Pas de données à mettre en graphique pour le moment.</p>`;
@@ -3785,31 +3826,39 @@ function Graphe10({ S, c }) {
   const HT = y - GAP + BT;
   // échelle de chaque panneau
   const ech = o => { const v = (k, f) => o.S.some(s => s[0] === k) ? pts.map(f).filter(x => x != null) : [], ex = a => [Math.min(...a), Math.max(...a)];
-    if (o.p === 'temp') { const a = [...v('t', q => q.T), ...v('f', q => q.F)]; let [lo, hi] = ex(a); const m = (lo + hi) / 2; if (hi - lo < 6) { lo = m - 3; hi = m + 3; } return [Math.floor(lo - 1), Math.ceil(hi + 1)]; }
+    if (o.p === 'temp') { const a = [...v('t', q => q.T), ...v('f', q => q.F)]; let [lo, hi] = ex(a); const m = (lo + hi) / 2; if (hi - lo < 6) { lo = m - 3; hi = m + 3; } if (V2 && V2.bt.length && o.S.some(s => s[0] === 't')) { lo = Math.min(lo, ...V2.bt.map(b => b.q[0])); hi = Math.max(hi, ...V2.bt.map(b => b.q[3])); } return [Math.floor(lo - 1), Math.ceil(hi + 1)]; }
     if (o.p === 'pluie') return [0, Math.max(1, ...pts.map(q => q.R / q.dt)) * 1.08];
-    if (o.p === 'cumul') return [0, Math.max(2, pts[pts.length - 1].Q) * 1.08];
+    if (o.p === 'cumul') return [0, Math.max(2, pts[pts.length - 1].Q, ...(V2 ? V2.bq.map(b => b.q[3]) : [])) * 1.08];
     if (o.p === 'pres') { let [lo, hi] = ex(v('p', q => q.P)); const m = (lo + hi) / 2; if (hi - lo < 12) { lo = m - 6; hi = m + 6; } return [Math.floor(lo - 1), Math.ceil(hi + 1)]; }
     if (o.p === 'vent') return [0, Math.max(30, ...v('w', q => q.W), ...v('g', q => q.G)) * 1.08];
     if (o.p === 'ciel') return [0, 100];
-    return [0, Math.max(1000, ...v('z', q => q.Z)) * 1.08]; };
+    return [0, Math.max(1000, ...v('z', q => q.Z), ...(V2 && V2.z != null ? [V2.z + 200, ...V2.ln.filter(x => x != null)] : [])) * 1.08]; };
   PN.forEach(o => { const [lo, hi] = ech(o); o.lo = lo; o.hi = hi; o.Y = v => o.y0 + o.h - (v - lo) / (hi - lo) * o.h; o.tk = g10tk(lo, hi, o.h > 120 ? 5 : o.h >= 100 ? 4 : 3).filter(v => v >= lo && v <= hi); });
   // dessin d'une série : courbe lissée, coupée là où la donnée manque
   const ligne = (o, f, col, pt) => { const seg = []; let a = []; for (const q of pts) { const v = f(q); if (v == null) { if (a.length) seg.push(a); a = []; } else a.push([X(q.t), o.Y(v)]); } if (a.length) seg.push(a);
     return seg.map(sg => html`<path d=${sg.length > 1 ? curve(sg) : `M${sg[0]}h1`} fill="none" stroke=${col} stroke-width=${pt ? 1.8 : 2.2} stroke-dasharray=${pt ? '5 4' : null} stroke-linecap="round" stroke-linejoin="round"/>`); };
   const corps = o => { const k = s => o.S.some(x => x[0] === s), b = o.y0 + o.h, out = [];
+    if (o.p === 'temp' && V2 && k('t')) out.push(g10bande(V2.bt, X, o.Y, '#E07A2E'));
     if (o.p === 'temp') { if (o.lo < 0 && o.hi > 0) out.push(html`<line x1="0" x2=${PW} y1=${o.Y(0)} y2=${o.Y(0)} stroke="#5DA2EE" stroke-width="1.2" stroke-dasharray="3 3"/>`); if (k('f')) out.push(ligne(o, q => q.F, '#9A3412', 1)); if (k('t')) out.push(ligne(o, q => q.T, '#E07A2E')); }
-    if (o.p === 'pluie') pts.forEach(q => { if (q.R < .05) return; const x = X(q.t), w = Math.max(1, q.dt * ph - (q.dt * ph > 4 ? 1.2 : .4)), yv = o.Y(q.R / q.dt); out.push(html`<rect x=${x + .3} y=${yv} width=${w} height=${Math.max(1, b - yv)} rx=${w > 6 ? 2 : 0} fill=${q.Sn > q.R * .5 ? '#9C7BFF' : '#3A86E4'}/>`); });
-    if (o.p === 'cumul') { const a = [[0, b], ...pts.map(q => [X(q.t + q.dt * 36e5), o.Y(q.Q)])]; out.push(html`<path d=${'M' + a.map(p => p.map(n => n.toFixed(1)).join(',')).join('L') + `L${a[a.length - 1][0].toFixed(1)},${b}Z`} fill="#1F5FC4" fill-opacity=".10" stroke="#1F5FC4" stroke-width="2" stroke-linejoin="round"/>`);
+    if (o.p === 'pluie') pts.forEach(q => { if (q.R < .05) return; const x = X(q.t), w = Math.max(1, q.dt * ph - (q.dt * ph > 4 ? 1.2 : .4)), yv = o.Y(q.R / q.dt); out.push(html`<rect x=${x + .3} y=${V2 ? Math.min(yv, b - 3) : yv} width=${w} height=${Math.max(V2 ? 3 : 1, b - yv)} rx=${w > 6 ? 2 : 0} fill=${q.Sn > q.R * .5 ? (V2 ? G10NG : '#9C7BFF') : '#3A86E4'} fill-opacity=${V2 ? g10op(q) : null}/>`); });
+    if (o.p === 'cumul' && V2) { out.push(g10bande(V2.bq, X, o.Y, '#1F5FC4')); const ar = [[0, b], ...pts.map((q, j) => [X(q.t + q.dt * 36e5), o.Y(q.Q - V2.qs[j])])], an = pts.map((q, j) => [X(q.t + q.dt * 36e5), o.Y(q.Q)]);
+      out.push(html`<path d=${'M' + ar.map(p => p.map(n => n.toFixed(1)).join(',')).join('L') + `L${ar[ar.length - 1][0].toFixed(1)},${b}Z`} fill="#3A86E4" fill-opacity=".16"/>`);
+      if (V2.qs[V2.qs.length - 1] > 0) out.push(html`<path d=${'M' + an.map(p => p.map(n => n.toFixed(1)).join(',')).join('L') + 'L' + ar.slice(1).reverse().map(p => p.map(n => n.toFixed(1)).join(',')).join('L') + 'Z'} fill=${G10NG} fill-opacity=".30"/>`); }
+    if (o.p === 'cumul') { const a = [[0, b], ...pts.map(q => [X(q.t + q.dt * 36e5), o.Y(q.Q)])]; out.push(html`<path d=${'M' + a.map(p => p.map(n => n.toFixed(1)).join(',')).join('L') + `L${a[a.length - 1][0].toFixed(1)},${b}Z`} fill="#1F5FC4" fill-opacity=${V2 ? 0 : .10} stroke="#1F5FC4" stroke-width="2" stroke-linejoin="round"/>`);
       fonds.M.forEach(([t]) => { const q = pts.filter(x => x.t + x.dt * 36e5 <= t).pop(); if (q && q.Q >= .5) out.push(html`<text x=${X(t) - 3} y=${o.Y(q.Q) - 5} text-anchor="end" class="g10-et">${fr(Math.round(q.Q))}</text>`); }); }
     if (o.p === 'pres' && k('p')) out.push(ligne(o, q => q.P, '#7A5CC0'));
     if (o.p === 'vent') { if (k('g')) out.push(ligne(o, q => q.G, '#D9653B', 1)); if (k('w')) { out.push(ligne(o, q => q.W, '#2E9E6B')); let xa = -99; pts.forEach(q => { const x = X(q.t + q.dt * 18e5); if (q.A == null || q.W == null || x - xa < 24 || x > PW - 6) return; xa = x; out.push(html`<path d="M0-5l3.6 9-3.6-2.2-3.6 2.2z" fill="#3E4B5A" transform=${`translate(${x.toFixed(1)},${o.y0 + 9}) rotate(${Math.round(q.A + 180)})`}/>`); }); } }
     if (o.p === 'ciel') { if (k('c')) { const a = pts.filter(q => q.C != null).map(q => [X(q.t), o.Y(q.C)]); if (a.length > 1) out.push(html`<path d=${'M' + a.map(p => p.map(n => n.toFixed(1)).join(',')).join('L') + `L${a[a.length - 1][0].toFixed(1)},${b}L${a[0][0].toFixed(1)},${b}Z`} fill="#8D99AE" fill-opacity=".28" stroke="#8D99AE" stroke-width="1.6"/>`); } if (k('h')) out.push(ligne(o, q => q.H, '#1A8F96', 1)); }
+    if (o.p === 'iso' && k('z') && V2 && V2.z != null) { const yz = o.Y(V2.z);
+      pts.forEach((q, j) => { const l = V2.ln[j]; if (l != null && l < V2.z) out.push(html`<rect x=${X(q.t)} y=${yz} width=${Math.max(1, q.dt * ph)} height=${Math.max(0, o.Y(Math.max(o.lo, l)) - yz)} fill=${G10NG} fill-opacity=".18"/>`); });
+      out.push(html`<line x1="0" x2=${PW} y1=${yz} y2=${yz} stroke="#5B6577" stroke-width="1.3" stroke-dasharray="6 4"/>`, html`<text x="6" y=${yz - 5} class="g10-alt">${c.n} · ${NBm(V2.z)}${NB}m</text>`);
+      out.push(ligne(o, (q, j) => V2.ln[pts.indexOf(q)], G10NG, 1)); }
     if (o.p === 'iso' && k('z')) out.push(ligne(o, q => q.Z, '#4F5FD0'));
     return out; };
   // info-bulle : le point le plus proche de l'endroit visé (souris, doigt ou flèches du clavier)
   const vise = (e, garde) => { const r = e.currentTarget.getBoundingClientRect(), t = t0 + (e.clientX - r.left) / ph * 36e5; let i = 0; pts.forEach((q, j) => { if (Math.abs(q.t - t) < Math.abs(pts[i].t - t)) i = j; }); setYb(e.clientY - r.top); setSel(garde && sel === i ? null : i); };
   const clav = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const i = cl((sel == null ? -1 : sel) + (e.key === 'ArrowRight' ? 1 : -1), 0, pts.length - 1); setSel(i); const d = def.current, x = X(pts[i].t); if (d && (x < d.scrollLeft + 20 || x > d.scrollLeft + d.clientWidth - 20)) d.scrollLeft = x - d.clientWidth / 2; } else if (e.key === 'Escape') setSel(null); };
-  const q = sel != null ? pts[sel] : null, d = def.current, sl = d ? d.scrollLeft : 0, vw = d ? d.clientWidth : vis, BW = 178, BH = 30 + SV.length * 19, by = cl(yb - BH / 2, HD - 4, Math.max(HD - 4, HT - BT - BH)), xq = q ? X(q.t) : 0, bx = q ? (xq + 14 + BW <= sl + vw ? xq + 14 : Math.max(sl + 4, xq - 14 - BW)) : 0;
+  const q = sel != null ? pts[sel] : null, d = def.current, sl = d ? d.scrollLeft : 0, vw = d ? d.clientWidth : vis, BW = V2 ? 196 : 178, BH = 30 + SV.length * 19 + (V2 ? 46 : 0), by = cl(yb - BH / 2, HD - 4, Math.max(HD - 4, HT - BT - BH)), xq = q ? X(q.t) : 0, bx = q ? (xq + 14 + BW <= sl + vw ? xq + 14 : Math.max(sl + 4, xq - 14 - BW)) : 0;
   const pq = q && paris(q.t), fin = pts[pts.length - 1], lA = pts.filter(o => o.A1).pop();
   return html`<div class="g10">
     <div class="g10-ch" role="group" aria-label="Courbes à afficher">${G10S.map(([k, n, , col, pt]) => html`<label class=${'g10-c' + (dispo(k) ? '' : ' g10-x')}><input type="checkbox" checked=${on.includes(k) && dispo(k)} disabled=${!dispo(k)} onChange=${() => coche(k)}/><i style=${pt ? `border-top:2.5px dashed ${col};height:0` : `background:${col}`}/>${n}</label>`)}</div>
@@ -3818,22 +3867,23 @@ function Graphe10({ S, c }) {
       <div class="g10-def" ref=${def} tabindex="0" role="group" aria-label=${`Graphique des prochains jours à ${c.n}, de maintenant au ${fin && paris(fin.t).j} ${fin && paris(fin.t).d} : ${PN.map(o => G10P[o.p][0].toLowerCase()).join(', ')}. Flèches gauche et droite pour lire les valeurs.`} onKeyDown=${clav}>
         <div class="g10-in" style=${`width:${PW}px;height:${HT}px`} onPointerDown=${e => { typ.current = e.pointerType; }} onPointerMove=${e => e.pointerType === 'mouse' && vise(e)} onPointerLeave=${e => e.pointerType === 'mouse' && setSel(null)} onClick=${e => typ.current !== 'mouse' && vise(e, true)}>
           <svg width=${PW} height=${HT} aria-hidden="true">
-            ${PN.map(o => html`<rect x="0" y=${o.y0} width=${PW} height=${o.h} fill="#fff"/>${fonds.N1.map(([a, b]) => html`<rect x=${X(a)} y=${o.y0} width=${Math.max(0, X(b) - X(a))} height=${o.h} fill="#E9EDF6"/>`)}
-              ${o.tk.map(v => html`<line x1="0" x2=${PW} y1=${o.Y(v)} y2=${o.Y(v)} stroke="#E4E0D8" stroke-width="1"/>`)}${fonds.Hs.map(([t, h]) => h === 12 && html`<line x1=${X(t)} x2=${X(t)} y1=${o.y0} y2=${o.y0 + o.h} stroke="#EAE6DE" stroke-width="1"/>`)}`)}
-            ${fonds.M.map(([t]) => html`<line x1=${X(t)} x2=${X(t)} y1=${HD - 4} y2=${HT - BT + 4} stroke="#B9B2A6" stroke-width="1"/>`)}
+            ${PN.map(o => html`<rect x="0" y=${o.y0} width=${PW} height=${o.h} fill="#fff"/>${fonds.N1.map(([a, b]) => html`<rect x=${X(a)} y=${o.y0} width=${Math.max(0, X(b) - X(a))} height=${o.h} fill=${V2 ? '#F2F3F5' : '#E9EDF6'}/>`)}
+              ${o.tk.map(v => html`<line x1="0" x2=${PW} y1=${o.Y(v)} y2=${o.Y(v)} stroke="#E4E0D8" stroke-width="1"/>`)}${fonds.Hs.map(([t, h]) => h === 12 && !V2 && html`<line x1=${X(t)} x2=${X(t)} y1=${o.y0} y2=${o.y0 + o.h} stroke="#EAE6DE" stroke-width="1"/>`)}`)}
+            ${fonds.M.map(([t]) => html`<line x1=${X(t)} x2=${X(t)} y1=${HD - 4} y2=${HT - BT + 4} stroke=${V2 ? '#D6D1C8' : '#B9B2A6'} stroke-width="1"/>`)}
             ${fonds.M.map(([t, p], j) => { const nx = (fonds.M[j + 1] || [tN])[0], cx = (X(t) + X(nx)) / 2; const lg = X(nx) - X(t) >= 70; return html`<text x=${lg ? cx : X(t) + 4} y="17" text-anchor=${lg ? 'middle' : 'start'} class="g10-j">${MAJ(p.j.slice(0, 3))}. ${p.d}</text>`; })}
             ${X(fonds.M.length ? fonds.M[0][0] : tN) > 52 && html`<text x="4" y="17" class="g10-j">Auj.</text>`}
             ${PN.map(corps)}
             ${ph * 6 >= 22 && fonds.Hs.map(([t, h]) => html`<text x=${X(t)} y=${HT - 7} text-anchor="middle" class="g10-h">${h}${NB}h</text>`)}
-            ${lA && lA !== fin && html`<line x1=${X(lA.t + 36e5)} x2=${X(lA.t + 36e5)} y1=${HD} y2=${HT - BT} stroke="#8A6A2E" stroke-width="1" stroke-dasharray="2 3" opacity=".6"/>`}
+            ${V2 && V2.pas.map(([t, h]) => html`<line x1=${X(t)} x2=${X(t)} y1=${HD - 4} y2=${HT - BT} stroke="#7D8696" stroke-width="1" stroke-dasharray="3 3"/><text x=${X(t) + 4} y=${HD - 1} class="g10-pas">toutes les ${h}${NB}h</text>`)}
+            ${!V2 && lA && lA !== fin && html`<line x1=${X(lA.t + 36e5)} x2=${X(lA.t + 36e5)} y1=${HD} y2=${HT - BT} stroke="#8A6A2E" stroke-width="1" stroke-dasharray="2 3" opacity=".6"/>`}
             ${q && html`<line x1=${xq} x2=${xq} y1=${HD - 4} y2=${HT - BT} stroke="#13224A" stroke-width="1.2"/>${PN.map(o => o.S.filter(s => s[2] !== 'pluie').map(s => { const v = { t: q.T, f: q.F, q: q.Q, p: q.P, w: q.W, g: q.G, c: q.C, h: q.H, z: q.Z }[s[0]]; return v != null && html`<circle cx=${s[0] === 'q' ? X(q.t + q.dt * 36e5) : xq} cy=${o.Y(v)} r="4" fill=${s[3]} stroke="#fff" stroke-width="2"/>`; }))}`}
           </svg>
-          ${q && html`<div class="g10-bulle" style=${`left:${bx}px;top:${by}px;width:${BW}px`}><b>${MAJ(pq.j)} ${pq.d}, ${pq.h}${NB}h${q.dt > 1 ? `–${paris(q.t + q.dt * 36e5).h}${NB}h` : ''}</b>${SV.map(([k, n, , col, pt]) => html`<span><i style=${pt ? `border-top:2.5px dashed ${col};height:0` : `background:${k === 'r' && q.Sn > q.R * .5 ? '#9C7BFF' : col}`}/>${n}<em>${G10V[k](q)}</em></span>`)}</div>`}
+          ${q && html`<div class="g10-bulle" style=${`left:${bx}px;top:${by}px;width:${BW}px`}><b>${MAJ(pq.j)} ${pq.d}, ${pq.h}${NB}h${q.dt > 1 ? `–${paris(q.t + q.dt * 36e5).h}${NB}h` : ''}</b>${SV.map(([k, n, , col, pt]) => html`<span><i style=${pt ? `border-top:2.5px dashed ${col};height:0` : `background:${k === 'r' && q.Sn > q.R * .5 ? (V2 ? G10NG : '#9C7BFF') : col}`}/>${n}<em>${V2 && G10V2V[k] ? G10V2V[k](q, sel, V2) : G10V[k](q)}</em></span>`)}${V2 && g10bul(q, sel, V2)}</div>`}
         </div></div>
       ${PN.map(o => html`<div class="g10-tt" style=${`top:${o.y0 - TB + 3}px;left:${AX + 2}px`}><b>${G10P[o.p][0]}</b> <span>${G10P[o.p][1]}</span>${o.S.length > 1 && o.S.map(([, n, , col, pt]) => html`<span class="g10-lg"><i style=${pt ? `border-top:2.5px dashed ${col};height:0` : `background:${col}`}/>${n}</span>`)}</div>`)}
       ${!PN.length && html`<p class="g10-vide">Coche au moins une courbe ci-dessus.</p>`}`}
     </div>
-    <p class="t7leg">${mob ? 'Fais glisser le graphique vers la gauche pour voir la suite ; touche-le pour lire les valeurs. ' : 'Passe la souris sur le graphique pour lire les valeurs. '}Fond bleuté : la nuit.${lA && lA !== fin ? ` Heure par heure (modèle AROME) jusqu’au ${paris(lA.t).j} ${paris(lA.t).h}${NB}h (trait pointillé), puis toutes les 3 h et 6 h (mélange de modèles).` : ''} Pluie en mm par heure (neige en violet, en eau fondue) ; iso 0 : altitude où l’air passe sous 0${NB}°C.</p></div>`;
+    ${V2 ? html`<p class="t7leg">${mob ? 'Fais glisser le graphique vers la gauche pour voir la suite ; touche-le pour lire les valeurs. ' : 'Passe la souris sur le graphique pour lire les valeurs. '}Fond gris : la nuit ; trait pointillé : la prévision passe à un pas de 3 h ou de 6 h.${V2.bt.length ? ` Zone pâle autour de la température et du cumul : ce que donnent les ${V2.M} versions des modèles d’ensemble (${V2.src}), la plus foncée pour la moitié centrale des versions, la plus claire pour 8 versions sur 10 ; recalées sur notre prévision pour la température.` : ''} Pluie en bleu, neige en lavande (barres en eau fondue, centimètres dans le détail), plus pâles quand elle est peu probable.${V2.z != null ? ` Iso 0 : trait pointillé gris à l’altitude de ${c.n} (${NBm(V2.z)}${NB}m), limite pluie-neige en lavande ; zone lavande : la limite passe sous ${c.n}, il neige au lieu.` : ''}</p>` : html`<p class="t7leg">${mob ? 'Fais glisser le graphique vers la gauche pour voir la suite ; touche-le pour lire les valeurs. ' : 'Passe la souris sur le graphique pour lire les valeurs. '}Fond bleuté : la nuit.${lA && lA !== fin ? ` Heure par heure (modèle AROME) jusqu’au ${paris(lA.t).j} ${paris(lA.t).h}${NB}h (trait pointillé), puis toutes les 3 h et 6 h (mélange de modèles).` : ''} Pluie en mm par heure (neige en violet, en eau fondue) ; iso 0 : altitude où l’air passe sous 0${NB}°C.</p>`}</div>`;
 }
 // un tableau par jour : toutes les 3 h jusqu'au 7e jour (heures AROME regroupées par 3, puis mélange de modèles s'il couvre le jour au pas de 3 h), puis toutes les 6 h ; jusqu'au 10e jour.
 // Replié par défaut : les 3 premiers jours, puis le haut du 4e qui s'efface vers le fond ; « Voir les 10 prochains jours » déroule la suite sur place (état gardé le temps de la visite).
