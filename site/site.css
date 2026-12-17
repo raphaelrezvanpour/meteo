@@ -2202,6 +2202,24 @@ aside.pnx-ferme{transform:translateX(calc(100% + 160px))!important;visibility:hi
 .sc-m small{color:#7A869E;font-size:12px}.sc-src{margin:12px 0 0;font-size:11.5px;color:#7A869E;line-height:1.4}
 /* scénarios ouverts depuis un jour de la liste repliée (« Voir les 10 prochains jours ») : le masque de fondu de la liste rognait la feuille, qui est fixée à l'écran */
 .t7cl:has(.sc-fw),.t7an:has(.sc-fw){-webkit-mask-image:none;mask-image:none}.t7cl:has(.sc-fw)::after{display:none}
+/* aperçu ?scen=bouton : bouton « Scénarios › » sur tous les jours (sobre les jours fiables), pastille du nombre de scénarios, comparatif des modèles */
+.sc-b2{gap:5px;padding:0 8px 0 13px}
+.sc-btf{border-color:#B9C6DA;background:#fff;color:#33415E}.sc-btf:hover{background:#F2F5FA;border-color:#9FB0CA}
+.sc-nb{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#E9A21C;color:#fff;font-size:11.5px;font-weight:700;line-height:1;margin-left:1px}
+.sc-bti .sc-nb{background:#D9653B}
+.scm{margin-top:14px}.scm h3{margin:0 0 2px;font-size:15px}
+.scm-r{display:grid;grid-template-columns:minmax(0,1.3fr) 54px minmax(36px,1fr) 54px 112px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #F0F3F8;font-size:13px;color:#13224A}
+.scm-h{padding:4px 0;font-size:12px;font-weight:600;color:#5B6680;border-bottom-color:#E4E9F1}
+.scm-n{min-width:0;line-height:1.2}.scm-n b{display:block;font-size:13px}.scm-n small{display:block;color:#7A869E;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scm-v{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scm-b{position:relative;height:6px;border-radius:3px;background:#F0F3F8}.scm-b i{position:absolute;top:0;bottom:0;border-radius:3px;background:#8AA0C2}.scm-nous .scm-b i{background:#2E5FA8}
+.scm-p{font-variant-numeric:tabular-nums;line-height:1.2}.scm-p em{display:block;height:4px;margin-bottom:3px;border-radius:2px;background:#EEF3FA}.scm-p em i{display:block;height:100%;border-radius:2px;background:#3F8FE0}
+.scm-p small{display:block;color:#7A869E;font-size:11px}
+.scm-nous{background:#F4F7FB;border-radius:8px;border-bottom-color:transparent;padding-left:8px;padding-right:8px;margin:2px -8px}.scm-nous .scm-v{font-weight:700}
+.scm-0 .scm-v,.scm-0 .scm-p{color:#A3AEC2}
+.scm-e .scm-v{font-size:12px}.scm-e .scm-b i{background:#C3D0E3}
+.scm-note{margin:6px 0 0;font-size:11.5px;color:#7A869E}
+@media (max-width:520px){.scm-r{grid-template-columns:minmax(0,1fr) 46px minmax(20px,.6fr) 46px 78px;gap:6px;font-size:12.5px}.scm-e .scm-v{font-size:11.5px;white-space:normal;line-height:1.15}.scm-n small{font-size:11px;white-space:normal}}
 /* Qui fait Embellie : « L'histoire », lettre du fondateur (app.js JurHist). Variante a « lettre » : texte à gauche, photo à droite (Raph regarde vers le texte),
    posée sur un pan de ciel d'Embellie ; citation d'ouverture en Fraunces italique ; signature ; frise des étapes sous la lettre. Variante b (?hist=b) : bandeau de ciel, photo ronde. */
 .hi{margin-top:34px}
