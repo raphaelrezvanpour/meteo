@@ -332,7 +332,7 @@ def sud(SORTIE, CACHE, log, aujourdhui):
 #   - en détail sur les Alpes, le Jura, les Vosges, les Ardennes et le Massif central : DWD ICON-D2 2,2 km (données ouvertes, CC BY 4.0), champ H_SNOW
 #     (m), grille icosaédrique (cellules CLAT / CLON).
 # Ce sont des estimations de modèles, pas des mesures : la page le dit. Rien n'est extrapolé : hors du domaine d'ICON-D2, l'image détaillée est transparente.
-EP_STOPS = [(1, '#2B6CB8'), (2, '#2E74D0'), (5, '#3A6CEC'), (10, '#5458E6'), (20, '#6C5CF0'), (30, '#A64CE8'), (50, '#E04BC4'), (75, '#FF6F91'), (100, '#FF9F5A'), (150, '#FFD34E'), (200, '#FFF1CF'), (300, '#FFFFFF')]   # cm → couleur, en classes franches (palette « A » choisie par Raph : couleurs de « Neige au sol » des Cartes des modèles, neige mince en bleus francs, jamais plus claire que les classes du milieu ; même échelle dans montagne.js et neige.js)
+EP_STOPS = [(1, '#2B6CB8'), (2, '#2E74D0'), (5, '#3A6CEC'), (10, '#4A62E8'), (20, '#5A5CEA'), (30, '#6E5AE8'), (40, '#8556E2'), (50, '#9C54D8'), (60, '#B356C8'), (75, '#C860B4'), (100, '#DB729F'), (125, '#EA8C8C'), (150, '#F3A982'), (200, '#F8CC9E'), (250, '#FCE6C8'), (300, '#FFFFFF')]   # cm → couleur, en classes franches (palette « A » choisie par Raph : couleurs de « Neige au sol » des Cartes des modèles, neige mince en bleus francs, jamais plus claire que les classes du milieu ; même échelle dans montagne.js et neige.js)
 def _hex(h): return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
 def couleur_ep(cm):
     """épaisseur (cm, tableau) → couleurs RGB, une couleur par classe (de sa valeur à la suivante) ; sous 1 cm : couleur de la 1re classe (la page masque)"""

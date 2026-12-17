@@ -34,7 +34,7 @@
   const mT = v => ok(v) ? `${NBm(v)}${NB}m` : '—';
 
   // ---- échelle de l'épaisseur (cm → couleur), la même que le calcul (outils/neige_monde.py, EP_STOPS)
-  const EPS = [[1, '#2B6CB8'], [2, '#2E74D0'], [5, '#3A6CEC'], [10, '#5458E6'], [20, '#6C5CF0'], [30, '#A64CE8'], [50, '#E04BC4'], [75, '#FF6F91'], [100, '#FF9F5A'], [150, '#FFD34E'], [200, '#FFF1CF'], [300, '#FFFFFF']];   // palette « A » (Raph, 16/12), en classes franches, comme Montagne
+  const EPS = [[1, '#2B6CB8'], [2, '#2E74D0'], [5, '#3A6CEC'], [10, '#4A62E8'], [20, '#5A5CEA'], [30, '#6E5AE8'], [40, '#8556E2'], [50, '#9C54D8'], [60, '#B356C8'], [75, '#C860B4'], [100, '#DB729F'], [125, '#EA8C8C'], [150, '#F3A982'], [200, '#F8CC9E'], [250, '#FCE6C8'], [300, '#FFFFFF']];   // palette « A » (Raph, 16/12), en classes franches, comme Montagne
   const coulEp = cm => { let c = EPS[0][1]; for (const [v, k] of EPS) if (cm >= v) c = k; return c; };   // une couleur par classe, de sa valeur à la suivante
   // légende en classes franches, comme la carte nette au zoom (méthode des « cartes nettes ») : une couleur par palier, de sa valeur à la suivante
   const GRAD = `linear-gradient(90deg,${EPS.map(([v, c], k) => `${c} ${(Math.log(v) / Math.log(400) * 100).toFixed(1)}% ${(Math.log(k < EPS.length - 1 ? EPS[k + 1][0] : 400) / Math.log(400) * 100).toFixed(1)}%`).join(',')})`;

@@ -26,8 +26,8 @@
   // ---- échelle de l'épaisseur (cm → couleur) : la même que le calcul (outils/neige_monde.py, EP_STOPS) et la page Enneigement
   // palette « A » (choix de Raph, 16/12) : couleurs de « Neige au sol » des Cartes des modèles, en classes franches (une couleur de sa valeur à la suivante),
   // neige mince en bleus francs (jamais plus claire que les classes du milieu : plus de liseré pâle au bord de la neige), puis violets, roses, orange,
-  // jaune, 200 cm crème, 300 cm et plus blanc. Mêmes classes dans le calcul (outils/neige_monde.py, EP_STOPS, vue d'ensemble) et la page Enneigement.
-  const EPS = [[1, '#2B6CB8'], [2, '#2E74D0'], [5, '#3A6CEC'], [10, '#5458E6'], [20, '#6C5CF0'], [30, '#A64CE8'], [50, '#E04BC4'], [75, '#FF6F91'], [100, '#FF9F5A'], [150, '#FFD34E'], [200, '#FFF1CF'], [300, '#FFFFFF']], EPK = true;   // EPK : classes franches
+  // jaune, 200 cm crème, 300 cm et plus blanc. Version progressive (choix de Raph, 17/12) : 16 classes, bleus → violets → mauves jusqu'à 100 cm, puis vieux rose, saumon, pêche, crème et blanc pour les grosses couches. Mêmes classes dans le calcul (outils/neige_monde.py, EP_STOPS, vue d'ensemble) et la page Enneigement.
+  const EPS = [[1, '#2B6CB8'], [2, '#2E74D0'], [5, '#3A6CEC'], [10, '#4A62E8'], [20, '#5A5CEA'], [30, '#6E5AE8'], [40, '#8556E2'], [50, '#9C54D8'], [60, '#B356C8'], [75, '#C860B4'], [100, '#DB729F'], [125, '#EA8C8C'], [150, '#F3A982'], [200, '#F8CC9E'], [250, '#FCE6C8'], [300, '#FFFFFF']], EPK = true;   // EPK : classes franches
   const coulEp = cm => { if (EPK) { let c = EPS[0][1]; for (const [v, k] of EPS) if (cm >= v) c = k; return c; }
     const x = Math.log(cl(cm, 1, 400)); let i = 0; while (i < EPS.length - 2 && x > Math.log(EPS[i + 1][0])) i++; const a = Math.log(EPS[i][0]), b = Math.log(EPS[i + 1][0]), f = cl((x - a) / (b - a), 0, 1), A = [1, 3, 5].map(k => parseInt(EPS[i][1].slice(k, k + 2), 16)), B = [1, 3, 5].map(k => parseInt(EPS[i + 1][1].slice(k, k + 2), 16)); return `rgb(${A.map((v, k) => Math.round(v + (B[k] - v) * f)).join(',')})`; };
   const fgEp = cm => { const c = coulEp(cm), h = k => parseInt(c.slice(k, k + 2), 16) / 255; return .2126 * h(1) + .7152 * h(3) + .0722 * h(5) < .5 ? '#fff' : '#13224A'; };   // texte des pastilles : blanc sur les couleurs sombres
@@ -312,11 +312,11 @@ onmessage = async e => { const m = e.data; try {
   const FS_FIN = `#version 300 es
 precision highp float; precision highp int;
 uniform sampler2D Rl, GA, GB; uniform vec4 Rt, Bx; uniform vec3 T; uniform vec2 C, Gs; uniform float f, kd, zA;
-uniform float EPv[12]; uniform vec3 EPc[12]; uniform float nEp, eSt; uniform float NFv[7]; uniform vec3 NFc[7]; uniform float SOv[6]; uniform vec3 SOc[6]; uniform vec3 HA;
+uniform float EPv[16]; uniform vec3 EPc[16]; uniform float nEp, eSt; uniform float NFv[7]; uniform vec3 NFc[7]; uniform float SOv[6]; uniform vec3 SOc[6]; uniform vec3 HA;
 out vec4 o;
 vec4 q4(sampler2D S, ivec2 i){ return floor(vec4(texelFetch(S, i, 0).r, texelFetch(S, i + ivec2(1, 0), 0).r, texelFetch(S, i + ivec2(0, 1), 0).r, texelFetch(S, i + ivec2(1, 1), 0).r) * 255. + .5); }
-vec3 cEp(float cm){ if (eSt > .5) { vec3 c = EPc[0]; for (int k = 1; k < 12; k++) if (float(k) < nEp && cm >= EPv[k]) c = EPc[k]; return c; }   // classes franches (maquette)
-  float x = log(clamp(cm, 1., 400.)); int i = 0; for (int k = 0; k < 10; k++) if (i == k && float(k) < nEp - 2. && x > EPv[k + 1]) i = k + 1;
+vec3 cEp(float cm){ if (eSt > .5) { vec3 c = EPc[0]; for (int k = 1; k < 16; k++) if (float(k) < nEp && cm >= EPv[k]) c = EPc[k]; return c; }   // classes franches (maquette)
+  float x = log(clamp(cm, 1., 400.)); int i = 0; for (int k = 0; k < 14; k++) if (i == k && float(k) < nEp - 2. && x > EPv[k + 1]) i = k + 1;
   return mix(EPc[i], EPc[i + 1], clamp((x - EPv[i]) / (EPv[i + 1] - EPv[i]), 0., 1.)); }
 vec3 cSo(float p){ p = clamp(p, 0., 1.); int i = 0; for (int k = 0; k < 4; k++) if (i == k && p > SOv[k + 1]) i = k + 1;
   return mix(SOc[i], SOc[i + 1], clamp((p - SOv[i]) / (SOv[i + 1] - SOv[i]), 0., 1.)); }
@@ -378,7 +378,7 @@ void main(){
       try { P = F.gl.prog(g, FS_FIN); } catch (e) { console.warn('relief net', e); return; }
       g.useProgram(P.p); g.uniform1i(P.U.Rl, 0); g.uniform1i(P.U.GA, 1); g.uniform1i(P.U.GB, 2);
       const v3 = L => new Float32Array(L.flatMap(c => c.map(x => x / 255)));
-      const p12 = (A, z) => A.concat(Array(12 - A.length).fill(z)); g.uniform1fv(P.U['EPv[0]'], p12(EPL, 1e9)); g.uniform3fv(P.U['EPc[0]'], v3(p12(EPC, EPC[EPC.length - 1]))); g.uniform1f(P.U.nEp, EPL.length); g.uniform1f(P.U.eSt, EPK ? 1 : 0); g.uniform1fv(P.U['NFv[0]'], NFR.map(x => x[0])); g.uniform3fv(P.U['NFc[0]'], v3(NFR.map(x => x[1])));
+      const p12 = (A, z) => A.concat(Array(16 - A.length).fill(z)); g.uniform1fv(P.U['EPv[0]'], p12(EPL, 1e9)); g.uniform3fv(P.U['EPc[0]'], v3(p12(EPC, EPC[EPC.length - 1]))); g.uniform1f(P.U.nEp, EPL.length); g.uniform1f(P.U.eSt, EPK ? 1 : 0); g.uniform1fv(P.U['NFv[0]'], NFR.map(x => x[0])); g.uniform3fv(P.U['NFc[0]'], v3(NFR.map(x => x[1])));
       g.uniform1fv(P.U['SOv[0]'], SOR.map(x => x[0])); g.uniform3fv(P.U['SOc[0]'], v3(SOR.map(x => x[1]))); g.uniform3fv(P.U.HA, HACH.map(x => x / 255));
       g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
       const par = lin => { const k = lin ? g.LINEAR : g.NEAREST; g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, k); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, k); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); };
