@@ -1,0 +1,4010 @@
+{
+ "fait": "2026-12-17T22:27Z",
+ "periode": [
+  "2026-10-31",
+  "2026-12-14"
+ ],
+ "stations": 120,
+ "source": "fichiers ouverts Open-Meteo sur AWS (data_run, CC BY 4.0) ; mesures data.gouv.fr",
+ "tableaux": {
+  "J+2 | toutes | IFS + ARPEGE + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 3957,
+     "eam": 1.29,
+     "biais": -0.78,
+     "a2": 79.7
+    },
+    "mini": {
+     "n": 3957,
+     "eam": 1.45,
+     "biais": 0.21,
+     "a2": 75.2
+    },
+    "pluie_jour": {
+     "n": 3945,
+     "eam_mm": 2.71,
+     "biais_mm": 0.87,
+     "reussite_oui_non": 84.3,
+     "ets_1mm": 0.515,
+     "reussis": 1342,
+     "fausses_alertes": 440,
+     "rates": 178
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ARPEGE": {
+    "maxi": {
+     "n": 3957,
+     "eam": 1.55,
+     "biais": -1.01,
+     "a2": 72.5
+    },
+    "mini": {
+     "n": 3957,
+     "eam": 1.45,
+     "biais": 0.01,
+     "a2": 75.2
+    },
+    "pluie_jour": {
+     "n": 3945,
+     "eam_mm": 2.7,
+     "biais_mm": 0.62,
+     "reussite_oui_non": 85.6,
+     "ets_1mm": 0.54,
+     "reussis": 1303,
+     "fausses_alertes": 350,
+     "rates": 217
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 3957,
+     "eam": 1.28,
+     "biais": -0.64,
+     "a2": 82.3
+    },
+    "mini": {
+     "n": 3957,
+     "eam": 1.5,
+     "biais": 0.36,
+     "a2": 73.8
+    },
+    "pluie_jour": {
+     "n": 3945,
+     "eam_mm": 2.67,
+     "biais_mm": 0.4,
+     "reussite_oui_non": 83.7,
+     "ets_1mm": 0.494,
+     "reussis": 1278,
+     "fausses_alertes": 403,
+     "rates": 242
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 3957,
+     "eam": 1.13,
+     "biais": -0.28,
+     "a2": 85.4
+    },
+    "mini": {
+     "n": 3957,
+     "eam": 1.39,
+     "biais": 0.2,
+     "a2": 77.0
+    },
+    "pluie_jour": {
+     "n": 3945,
+     "eam_mm": 2.91,
+     "biais_mm": -0.28,
+     "reussite_oui_non": 81.5,
+     "ets_1mm": 0.425,
+     "reussis": 1032,
+     "fausses_alertes": 243,
+     "rates": 488
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+2 | toutes | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 5397,
+     "jours": 45,
+     "ecart": -0.214,
+     "ic90": [
+      -0.277,
+      -0.15
+     ]
+    },
+    "mini": {
+     "n": 5397,
+     "jours": 45,
+     "ecart": -0.068,
+     "ic90": [
+      -0.118,
+      -0.016
+     ]
+    },
+    "pluie_jour": {
+     "n": 5383,
+     "jours": 45,
+     "ecart": 0.159,
+     "ic90": [
+      -0.013,
+      0.354
+     ]
+    }
+   }
+  },
+  "Duels J+2 | toutes | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 3957,
+     "jours": 33,
+     "ecart": -0.153,
+     "ic90": [
+      -0.217,
+      -0.089
+     ]
+    },
+    "mini": {
+     "n": 3957,
+     "jours": 33,
+     "ecart": -0.118,
+     "ic90": [
+      -0.166,
+      -0.067
+     ]
+    },
+    "pluie_jour": {
+     "n": 3945,
+     "jours": 33,
+     "ecart": 0.245,
+     "ic90": [
+      -0.121,
+      0.625
+     ]
+    }
+   }
+  },
+  "J+2 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | IFS + ARPEGE + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 528,
+     "eam": 1.47,
+     "biais": -0.77,
+     "a2": 71.2
+    },
+    "mini": {
+     "n": 528,
+     "eam": 1.69,
+     "biais": -0.32,
+     "a2": 67.8
+    },
+    "pluie_jour": {
+     "n": 527,
+     "eam_mm": 3.45,
+     "biais_mm": 2.01,
+     "reussite_oui_non": 81.4,
+     "ets_1mm": 0.461,
+     "reussis": 194,
+     "fausses_alertes": 81,
+     "rates": 17
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ARPEGE": {
+    "maxi": {
+     "n": 528,
+     "eam": 1.91,
+     "biais": -0.93,
+     "a2": 64.8
+    },
+    "mini": {
+     "n": 528,
+     "eam": 1.63,
+     "biais": -0.06,
+     "a2": 67.4
+    },
+    "pluie_jour": {
+     "n": 527,
+     "eam_mm": 3.92,
+     "biais_mm": 2.27,
+     "reussite_oui_non": 82.2,
+     "ets_1mm": 0.473,
+     "reussis": 189,
+     "fausses_alertes": 72,
+     "rates": 22
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 528,
+     "eam": 1.68,
+     "biais": -1.13,
+     "a2": 73.1
+    },
+    "mini": {
+     "n": 528,
+     "eam": 1.81,
+     "biais": 0.26,
+     "a2": 66.9
+    },
+    "pluie_jour": {
+     "n": 527,
+     "eam_mm": 3.24,
+     "biais_mm": 1.48,
+     "reussite_oui_non": 81.6,
+     "ets_1mm": 0.465,
+     "reussis": 194,
+     "fausses_alertes": 80,
+     "rates": 17
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 528,
+     "eam": 1.67,
+     "biais": -0.41,
+     "a2": 72.7
+    },
+    "mini": {
+     "n": 528,
+     "eam": 1.68,
+     "biais": 0.14,
+     "a2": 69.7
+    },
+    "pluie_jour": {
+     "n": 527,
+     "eam_mm": 3.49,
+     "biais_mm": 0.67,
+     "reussite_oui_non": 85.2,
+     "ets_1mm": 0.53,
+     "reussis": 175,
+     "fausses_alertes": 42,
+     "rates": 36
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+2 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 720,
+     "jours": 45,
+     "ecart": 0.099,
+     "ic90": [
+      -0.01,
+      0.216
+     ]
+    },
+    "mini": {
+     "n": 720,
+     "jours": 45,
+     "ecart": -0.081,
+     "ic90": [
+      -0.196,
+      0.028
+     ]
+    },
+    "pluie_jour": {
+     "n": 719,
+     "jours": 45,
+     "ecart": 0.04,
+     "ic90": [
+      -0.323,
+      0.404
+     ]
+    }
+   }
+  },
+  "Duels J+2 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 528,
+     "jours": 33,
+     "ecart": -0.008,
+     "ic90": [
+      -0.144,
+      0.144
+     ]
+    },
+    "mini": {
+     "n": 528,
+     "jours": 33,
+     "ecart": -0.131,
+     "ic90": [
+      -0.237,
+      -0.023
+     ]
+    },
+    "pluie_jour": {
+     "n": 527,
+     "jours": 33,
+     "ecart": 0.247,
+     "ic90": [
+      -0.25,
+      0.759
+     ]
+    }
+   }
+  },
+  "J+2 | montagne (>= 800 m) | IFS + ARPEGE + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 726,
+     "eam": 1.38,
+     "biais": -0.92,
+     "a2": 77.0
+    },
+    "mini": {
+     "n": 726,
+     "eam": 1.33,
+     "biais": 0.03,
+     "a2": 78.8
+    },
+    "pluie_jour": {
+     "n": 726,
+     "eam_mm": 3.37,
+     "biais_mm": 0.55,
+     "reussite_oui_non": 84.4,
+     "ets_1mm": 0.528,
+     "reussis": 294,
+     "fausses_alertes": 90,
+     "rates": 23
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ARPEGE": {
+    "maxi": {
+     "n": 726,
+     "eam": 1.35,
+     "biais": -0.51,
+     "a2": 78.1
+    },
+    "mini": {
+     "n": 726,
+     "eam": 1.35,
+     "biais": 0.24,
+     "a2": 78.1
+    },
+    "pluie_jour": {
+     "n": 726,
+     "eam_mm": 3.91,
+     "biais_mm": 1.0,
+     "reussite_oui_non": 84.4,
+     "ets_1mm": 0.523,
+     "reussis": 276,
+     "fausses_alertes": 72,
+     "rates": 41
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 726,
+     "eam": 1.19,
+     "biais": -0.54,
+     "a2": 83.2
+    },
+    "mini": {
+     "n": 726,
+     "eam": 1.55,
+     "biais": 0.98,
+     "a2": 73.6
+    },
+    "pluie_jour": {
+     "n": 726,
+     "eam_mm": 3.81,
+     "biais_mm": 0.18,
+     "reussite_oui_non": 82.8,
+     "ets_1mm": 0.487,
+     "reussis": 273,
+     "fausses_alertes": 81,
+     "rates": 44
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 726,
+     "eam": 1.13,
+     "biais": -0.26,
+     "a2": 85.3
+    },
+    "mini": {
+     "n": 726,
+     "eam": 1.41,
+     "biais": 0.76,
+     "a2": 76.6
+    },
+    "pluie_jour": {
+     "n": 726,
+     "eam_mm": 4.08,
+     "biais_mm": 0.53,
+     "reussite_oui_non": 84.0,
+     "ets_1mm": 0.509,
+     "reussis": 255,
+     "fausses_alertes": 54,
+     "rates": 62
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+2 | montagne (>= 800 m) | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 990,
+     "jours": 45,
+     "ecart": -0.348,
+     "ic90": [
+      -0.433,
+      -0.259
+     ]
+    },
+    "mini": {
+     "n": 990,
+     "jours": 45,
+     "ecart": 0.117,
+     "ic90": [
+      0.025,
+      0.209
+     ]
+    },
+    "pluie_jour": {
+     "n": 990,
+     "jours": 45,
+     "ecart": 0.549,
+     "ic90": [
+      0.202,
+      0.998
+     ]
+    }
+   }
+  },
+  "Duels J+2 | montagne (>= 800 m) | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 726,
+     "jours": 33,
+     "ecart": -0.066,
+     "ic90": [
+      -0.156,
+      0.021
+     ]
+    },
+    "mini": {
+     "n": 726,
+     "jours": 33,
+     "ecart": -0.14,
+     "ic90": [
+      -0.205,
+      -0.071
+     ]
+    },
+    "pluie_jour": {
+     "n": 726,
+     "jours": 33,
+     "ecart": 0.271,
+     "ic90": [
+      -0.322,
+      0.957
+     ]
+    }
+   }
+  },
+  "J+2 | plaine (< 400 m) | IFS + ARPEGE + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 2439,
+     "eam": 1.24,
+     "biais": -0.68,
+     "a2": 82.0
+    },
+    "mini": {
+     "n": 2439,
+     "eam": 1.45,
+     "biais": 0.29,
+     "a2": 74.9
+    },
+    "pluie_jour": {
+     "n": 2427,
+     "eam_mm": 2.4,
+     "biais_mm": 1.0,
+     "reussite_oui_non": 84.8,
+     "ets_1mm": 0.516,
+     "reussis": 757,
+     "fausses_alertes": 254,
+     "rates": 115
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ARPEGE": {
+    "maxi": {
+     "n": 2439,
+     "eam": 1.66,
+     "biais": -1.2,
+     "a2": 70.0
+    },
+    "mini": {
+     "n": 2439,
+     "eam": 1.46,
+     "biais": -0.01,
+     "a2": 75.2
+    },
+    "pluie_jour": {
+     "n": 2427,
+     "eam_mm": 2.22,
+     "biais_mm": 0.55,
+     "reussite_oui_non": 86.6,
+     "ets_1mm": 0.556,
+     "reussis": 747,
+     "fausses_alertes": 200,
+     "rates": 125
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 2439,
+     "eam": 1.34,
+     "biais": -0.67,
+     "a2": 81.8
+    },
+    "mini": {
+     "n": 2439,
+     "eam": 1.52,
+     "biais": 0.21,
+     "a2": 73.1
+    },
+    "pluie_jour": {
+     "n": 2427,
+     "eam_mm": 2.16,
+     "biais_mm": 0.46,
+     "reussite_oui_non": 84.2,
+     "ets_1mm": 0.498,
+     "reussis": 729,
+     "fausses_alertes": 241,
+     "rates": 143
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 2439,
+     "eam": 1.14,
+     "biais": -0.29,
+     "a2": 85.5
+    },
+    "mini": {
+     "n": 2439,
+     "eam": 1.41,
+     "biais": 0.04,
+     "a2": 76.4
+    },
+    "pluie_jour": {
+     "n": 2427,
+     "eam_mm": 2.38,
+     "biais_mm": -0.46,
+     "reussite_oui_non": 81.6,
+     "ets_1mm": 0.409,
+     "reussis": 555,
+     "fausses_alertes": 129,
+     "rates": 317
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+2 | plaine (< 400 m) | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 3327,
+     "jours": 45,
+     "ecart": -0.116,
+     "ic90": [
+      -0.187,
+      -0.045
+     ]
+    },
+    "mini": {
+     "n": 3327,
+     "jours": 45,
+     "ecart": -0.051,
+     "ic90": [
+      -0.12,
+      0.017
+     ]
+    },
+    "pluie_jour": {
+     "n": 3313,
+     "jours": 45,
+     "ecart": -0.016,
+     "ic90": [
+      -0.159,
+      0.146
+     ]
+    }
+   }
+  },
+  "Duels J+2 | plaine (< 400 m) | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 2439,
+     "jours": 33,
+     "ecart": -0.2,
+     "ic90": [
+      -0.277,
+      -0.126
+     ]
+    },
+    "mini": {
+     "n": 2439,
+     "jours": 33,
+     "ecart": -0.109,
+     "ic90": [
+      -0.178,
+      -0.042
+     ]
+    },
+    "pluie_jour": {
+     "n": 2427,
+     "jours": 33,
+     "ecart": 0.221,
+     "ic90": [
+      -0.111,
+      0.571
+     ]
+    }
+   }
+  },
+  "J+2 | Saint-Pierre-de-Chartreuse (38442008) | IFS + ARPEGE + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 33,
+     "eam": 1.18,
+     "biais": -0.82,
+     "a2": 81.8
+    },
+    "mini": {
+     "n": 33,
+     "eam": 1.48,
+     "biais": -1.25,
+     "a2": 72.7
+    },
+    "pluie_jour": {
+     "n": 33,
+     "eam_mm": 5.91,
+     "biais_mm": 0.74,
+     "reussite_oui_non": 87.9,
+     "ets_1mm": 0.607,
+     "reussis": 16,
+     "fausses_alertes": 2,
+     "rates": 2
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ARPEGE": {
+    "maxi": {
+     "n": 33,
+     "eam": 1.9,
+     "biais": 0.3,
+     "a2": 57.6
+    },
+    "mini": {
+     "n": 33,
+     "eam": 1.57,
+     "biais": 0.99,
+     "a2": 69.7
+    },
+    "pluie_jour": {
+     "n": 33,
+     "eam_mm": 4.93,
+     "biais_mm": 2.5,
+     "reussite_oui_non": 90.9,
+     "ets_1mm": 0.689,
+     "reussis": 17,
+     "fausses_alertes": 2,
+     "rates": 1
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 33,
+     "eam": 1.14,
+     "biais": 0.3,
+     "a2": 93.9
+    },
+    "mini": {
+     "n": 33,
+     "eam": 2.24,
+     "biais": 2.15,
+     "a2": 45.5
+    },
+    "pluie_jour": {
+     "n": 33,
+     "eam_mm": 4.46,
+     "biais_mm": 0.42,
+     "reussite_oui_non": 84.8,
+     "ets_1mm": 0.526,
+     "reussis": 17,
+     "fausses_alertes": 4,
+     "rates": 1
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 33,
+     "eam": 1.35,
+     "biais": 0.72,
+     "a2": 81.8
+    },
+    "mini": {
+     "n": 33,
+     "eam": 1.24,
+     "biais": 0.12,
+     "a2": 75.8
+    },
+    "pluie_jour": {
+     "n": 33,
+     "eam_mm": 3.93,
+     "biais_mm": 1.11,
+     "reussite_oui_non": 93.9,
+     "ets_1mm": 0.782,
+     "reussis": 17,
+     "fausses_alertes": 1,
+     "rates": 1
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+2 | Saint-Pierre-de-Chartreuse (38442008) | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 45,
+     "jours": 45,
+     "ecart": 0.262,
+     "ic90": [
+      -0.182,
+      0.756
+     ]
+    },
+    "mini": {
+     "n": 45,
+     "jours": 45,
+     "ecart": -0.147,
+     "ic90": [
+      -0.524,
+      0.253
+     ]
+    },
+    "pluie_jour": {
+     "n": 45,
+     "jours": 45,
+     "ecart": -2.029,
+     "ic90": [
+      -4.136,
+      0.073
+     ]
+    }
+   }
+  },
+  "Duels J+2 | Saint-Pierre-de-Chartreuse (38442008) | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 33,
+     "jours": 33,
+     "ecart": 0.212,
+     "ic90": [
+      -0.048,
+      0.479
+     ]
+    },
+    "mini": {
+     "n": 33,
+     "jours": 33,
+     "ecart": -1.0,
+     "ic90": [
+      -1.431,
+      -0.533
+     ]
+    },
+    "pluie_jour": {
+     "n": 33,
+     "jours": 33,
+     "ecart": -0.53,
+     "ic90": [
+      -2.215,
+      1.209
+     ]
+    }
+   }
+  },
+  "J+2 | toutes | mélange des jours sans / avec ICON-CH2 à 20 %": {
+   "sans": {
+    "maxi": {
+     "n": 3957,
+     "eam": 1.19,
+     "biais": -0.76,
+     "a2": 83.3
+    },
+    "mini": {
+     "n": 3957,
+     "eam": 1.3,
+     "biais": 0.24,
+     "a2": 78.4
+    },
+    "pluie_jour": {
+     "n": 3945,
+     "eam_mm": 2.44,
+     "biais_mm": 0.6,
+     "reussite_oui_non": 84.9,
+     "ets_1mm": 0.53,
+     "reussis": 1365,
+     "fausses_alertes": 439,
+     "rates": 155
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 3957,
+     "eam": 1.12,
+     "biais": -0.65,
+     "a2": 85.4
+    },
+    "mini": {
+     "n": 3957,
+     "eam": 1.26,
+     "biais": 0.23,
+     "a2": 79.6
+    },
+    "pluie_jour": {
+     "n": 3945,
+     "eam_mm": 2.37,
+     "biais_mm": 0.4,
+     "reussite_oui_non": 85.3,
+     "ets_1mm": 0.537,
+     "reussis": 1356,
+     "fausses_alertes": 416,
+     "rates": 164
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+2 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | mélange des jours sans / avec ICON-CH2 à 20 %": {
+   "sans": {
+    "maxi": {
+     "n": 528,
+     "eam": 1.51,
+     "biais": -0.97,
+     "a2": 73.5
+    },
+    "mini": {
+     "n": 528,
+     "eam": 1.53,
+     "biais": -0.0,
+     "a2": 72.0
+    },
+    "pluie_jour": {
+     "n": 527,
+     "eam_mm": 3.1,
+     "biais_mm": 1.81,
+     "reussite_oui_non": 79.5,
+     "ets_1mm": 0.427,
+     "reussis": 197,
+     "fausses_alertes": 94,
+     "rates": 14
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 528,
+     "eam": 1.47,
+     "biais": -0.84,
+     "a2": 76.5
+    },
+    "mini": {
+     "n": 528,
+     "eam": 1.49,
+     "biais": 0.03,
+     "a2": 72.3
+    },
+    "pluie_jour": {
+     "n": 527,
+     "eam_mm": 2.95,
+     "biais_mm": 1.55,
+     "reussite_oui_non": 81.2,
+     "ets_1mm": 0.46,
+     "reussis": 198,
+     "fausses_alertes": 86,
+     "rates": 13
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+2 | montagne (>= 800 m) | mélange des jours sans / avec ICON-CH2 à 20 %": {
+   "sans": {
+    "maxi": {
+     "n": 726,
+     "eam": 1.14,
+     "biais": -0.67,
+     "a2": 83.7
+    },
+    "mini": {
+     "n": 726,
+     "eam": 1.25,
+     "biais": 0.51,
+     "a2": 80.9
+    },
+    "pluie_jour": {
+     "n": 726,
+     "eam_mm": 3.36,
+     "biais_mm": 0.46,
+     "reussite_oui_non": 84.0,
+     "ets_1mm": 0.518,
+     "reussis": 291,
+     "fausses_alertes": 90,
+     "rates": 26
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 726,
+     "eam": 1.08,
+     "biais": -0.58,
+     "a2": 85.8
+    },
+    "mini": {
+     "n": 726,
+     "eam": 1.22,
+     "biais": 0.57,
+     "a2": 81.5
+    },
+    "pluie_jour": {
+     "n": 726,
+     "eam_mm": 3.35,
+     "biais_mm": 0.47,
+     "reussite_oui_non": 85.4,
+     "ets_1mm": 0.549,
+     "reussis": 290,
+     "fausses_alertes": 79,
+     "rates": 27
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+2 | toutes | mélange des jours sans / avec ICON-CH2 à 35 %": {
+   "sans": {
+    "maxi": {
+     "n": 3957,
+     "eam": 1.19,
+     "biais": -0.76,
+     "a2": 83.3
+    },
+    "mini": {
+     "n": 3957,
+     "eam": 1.3,
+     "biais": 0.24,
+     "a2": 78.4
+    },
+    "pluie_jour": {
+     "n": 3945,
+     "eam_mm": 2.44,
+     "biais_mm": 0.6,
+     "reussite_oui_non": 84.9,
+     "ets_1mm": 0.53,
+     "reussis": 1365,
+     "fausses_alertes": 439,
+     "rates": 155
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 3957,
+     "eam": 1.1,
+     "biais": -0.57,
+     "a2": 86.0
+    },
+    "mini": {
+     "n": 3957,
+     "eam": 1.25,
+     "biais": 0.23,
+     "a2": 79.8
+    },
+    "pluie_jour": {
+     "n": 3945,
+     "eam_mm": 2.37,
+     "biais_mm": 0.26,
+     "reussite_oui_non": 85.5,
+     "ets_1mm": 0.54,
+     "reussis": 1336,
+     "fausses_alertes": 388,
+     "rates": 184
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+2 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | mélange des jours sans / avec ICON-CH2 à 35 %": {
+   "sans": {
+    "maxi": {
+     "n": 528,
+     "eam": 1.51,
+     "biais": -0.97,
+     "a2": 73.5
+    },
+    "mini": {
+     "n": 528,
+     "eam": 1.53,
+     "biais": -0.0,
+     "a2": 72.0
+    },
+    "pluie_jour": {
+     "n": 527,
+     "eam_mm": 3.1,
+     "biais_mm": 1.81,
+     "reussite_oui_non": 79.5,
+     "ets_1mm": 0.427,
+     "reussis": 197,
+     "fausses_alertes": 94,
+     "rates": 14
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 528,
+     "eam": 1.48,
+     "biais": -0.75,
+     "a2": 75.8
+    },
+    "mini": {
+     "n": 528,
+     "eam": 1.48,
+     "biais": 0.05,
+     "a2": 73.9
+    },
+    "pluie_jour": {
+     "n": 527,
+     "eam_mm": 2.9,
+     "biais_mm": 1.37,
+     "reussite_oui_non": 82.4,
+     "ets_1mm": 0.484,
+     "reussis": 200,
+     "fausses_alertes": 82,
+     "rates": 11
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+2 | montagne (>= 800 m) | mélange des jours sans / avec ICON-CH2 à 35 %": {
+   "sans": {
+    "maxi": {
+     "n": 726,
+     "eam": 1.14,
+     "biais": -0.67,
+     "a2": 83.7
+    },
+    "mini": {
+     "n": 726,
+     "eam": 1.25,
+     "biais": 0.51,
+     "a2": 80.9
+    },
+    "pluie_jour": {
+     "n": 726,
+     "eam_mm": 3.36,
+     "biais_mm": 0.46,
+     "reussite_oui_non": 84.0,
+     "ets_1mm": 0.518,
+     "reussis": 291,
+     "fausses_alertes": 90,
+     "rates": 26
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 726,
+     "eam": 1.06,
+     "biais": -0.51,
+     "a2": 85.7
+    },
+    "mini": {
+     "n": 726,
+     "eam": 1.22,
+     "biais": 0.61,
+     "a2": 81.0
+    },
+    "pluie_jour": {
+     "n": 726,
+     "eam_mm": 3.4,
+     "biais_mm": 0.49,
+     "reussite_oui_non": 85.7,
+     "ets_1mm": 0.555,
+     "reussis": 290,
+     "fausses_alertes": 77,
+     "rates": 27
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+3 | toutes | IFS + ARPEGE + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 4077,
+     "eam": 1.43,
+     "biais": -0.78,
+     "a2": 75.8
+    },
+    "mini": {
+     "n": 4077,
+     "eam": 1.63,
+     "biais": 0.1,
+     "a2": 70.8
+    },
+    "pluie_jour": {
+     "n": 4063,
+     "eam_mm": 2.68,
+     "biais_mm": 0.58,
+     "reussite_oui_non": 82.0,
+     "ets_1mm": 0.463,
+     "reussis": 1327,
+     "fausses_alertes": 521,
+     "rates": 209
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ARPEGE": {
+    "maxi": {
+     "n": 4077,
+     "eam": 1.66,
+     "biais": -1.05,
+     "a2": 69.8
+    },
+    "mini": {
+     "n": 4077,
+     "eam": 1.63,
+     "biais": 0.04,
+     "a2": 69.9
+    },
+    "pluie_jour": {
+     "n": 4063,
+     "eam_mm": 2.85,
+     "biais_mm": 0.56,
+     "reussite_oui_non": 83.4,
+     "ets_1mm": 0.489,
+     "reussis": 1308,
+     "fausses_alertes": 445,
+     "rates": 228
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 4077,
+     "eam": 1.49,
+     "biais": -0.83,
+     "a2": 75.4
+    },
+    "mini": {
+     "n": 4077,
+     "eam": 1.69,
+     "biais": 0.37,
+     "a2": 68.0
+    },
+    "pluie_jour": {
+     "n": 4063,
+     "eam_mm": 2.57,
+     "biais_mm": -0.22,
+     "reussite_oui_non": 81.3,
+     "ets_1mm": 0.441,
+     "reussis": 1264,
+     "fausses_alertes": 489,
+     "rates": 272
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 4077,
+     "eam": 1.37,
+     "biais": -0.42,
+     "a2": 78.1
+    },
+    "mini": {
+     "n": 4077,
+     "eam": 1.55,
+     "biais": 0.2,
+     "a2": 72.4
+    },
+    "pluie_jour": {
+     "n": 4063,
+     "eam_mm": 2.87,
+     "biais_mm": -0.63,
+     "reussite_oui_non": 80.7,
+     "ets_1mm": 0.41,
+     "reussis": 1074,
+     "fausses_alertes": 324,
+     "rates": 462
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+3 | toutes | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 5397,
+     "jours": 45,
+     "ecart": -0.118,
+     "ic90": [
+      -0.206,
+      -0.027
+     ]
+    },
+    "mini": {
+     "n": 5397,
+     "jours": 45,
+     "ecart": -0.08,
+     "ic90": [
+      -0.144,
+      -0.019
+     ]
+    },
+    "pluie_jour": {
+     "n": 5383,
+     "jours": 45,
+     "ecart": 0.125,
+     "ic90": [
+      -0.046,
+      0.335
+     ]
+    }
+   }
+  },
+  "Duels J+3 | toutes | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 4077,
+     "jours": 34,
+     "ecart": -0.125,
+     "ic90": [
+      -0.236,
+      -0.008
+     ]
+    },
+    "mini": {
+     "n": 4077,
+     "jours": 34,
+     "ecart": -0.139,
+     "ic90": [
+      -0.242,
+      -0.044
+     ]
+    },
+    "pluie_jour": {
+     "n": 4063,
+     "jours": 34,
+     "ecart": 0.297,
+     "ic90": [
+      -0.045,
+      0.631
+     ]
+    }
+   }
+  },
+  "J+3 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | IFS + ARPEGE + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 544,
+     "eam": 1.65,
+     "biais": -0.63,
+     "a2": 68.0
+    },
+    "mini": {
+     "n": 544,
+     "eam": 1.85,
+     "biais": -0.25,
+     "a2": 64.5
+    },
+    "pluie_jour": {
+     "n": 543,
+     "eam_mm": 3.41,
+     "biais_mm": 0.97,
+     "reussite_oui_non": 80.8,
+     "ets_1mm": 0.441,
+     "reussis": 182,
+     "fausses_alertes": 75,
+     "rates": 29
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ARPEGE": {
+    "maxi": {
+     "n": 544,
+     "eam": 1.93,
+     "biais": -0.86,
+     "a2": 64.5
+    },
+    "mini": {
+     "n": 544,
+     "eam": 1.77,
+     "biais": -0.14,
+     "a2": 63.4
+    },
+    "pluie_jour": {
+     "n": 543,
+     "eam_mm": 3.66,
+     "biais_mm": 1.78,
+     "reussite_oui_non": 84.2,
+     "ets_1mm": 0.513,
+     "reussis": 189,
+     "fausses_alertes": 64,
+     "rates": 22
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 544,
+     "eam": 1.82,
+     "biais": -1.24,
+     "a2": 69.1
+    },
+    "mini": {
+     "n": 544,
+     "eam": 1.94,
+     "biais": 0.31,
+     "a2": 62.5
+    },
+    "pluie_jour": {
+     "n": 543,
+     "eam_mm": 3.03,
+     "biais_mm": 0.5,
+     "reussite_oui_non": 82.3,
+     "ets_1mm": 0.477,
+     "reussis": 193,
+     "fausses_alertes": 78,
+     "rates": 18
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 544,
+     "eam": 1.82,
+     "biais": -0.54,
+     "a2": 65.8
+    },
+    "mini": {
+     "n": 544,
+     "eam": 1.75,
+     "biais": 0.17,
+     "a2": 68.4
+    },
+    "pluie_jour": {
+     "n": 543,
+     "eam_mm": 3.79,
+     "biais_mm": 0.76,
+     "reussite_oui_non": 83.2,
+     "ets_1mm": 0.482,
+     "reussis": 171,
+     "fausses_alertes": 51,
+     "rates": 40
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+3 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 720,
+     "jours": 45,
+     "ecart": 0.113,
+     "ic90": [
+      -0.012,
+      0.242
+     ]
+    },
+    "mini": {
+     "n": 720,
+     "jours": 45,
+     "ecart": -0.127,
+     "ic90": [
+      -0.221,
+      -0.032
+     ]
+    },
+    "pluie_jour": {
+     "n": 719,
+     "jours": 45,
+     "ecart": 0.299,
+     "ic90": [
+      -0.116,
+      0.75
+     ]
+    }
+   }
+  },
+  "Duels J+3 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 544,
+     "jours": 34,
+     "ecart": -0.0,
+     "ic90": [
+      -0.149,
+      0.16
+     ]
+    },
+    "mini": {
+     "n": 544,
+     "jours": 34,
+     "ecart": -0.189,
+     "ic90": [
+      -0.318,
+      -0.054
+     ]
+    },
+    "pluie_jour": {
+     "n": 543,
+     "jours": 34,
+     "ecart": 0.768,
+     "ic90": [
+      0.068,
+      1.463
+     ]
+    }
+   }
+  },
+  "J+3 | montagne (>= 800 m) | IFS + ARPEGE + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 748,
+     "eam": 1.53,
+     "biais": -0.97,
+     "a2": 71.3
+    },
+    "mini": {
+     "n": 748,
+     "eam": 1.48,
+     "biais": -0.04,
+     "a2": 75.7
+    },
+    "pluie_jour": {
+     "n": 748,
+     "eam_mm": 3.43,
+     "biais_mm": 0.41,
+     "reussite_oui_non": 83.8,
+     "ets_1mm": 0.513,
+     "reussis": 291,
+     "fausses_alertes": 95,
+     "rates": 26
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ARPEGE": {
+    "maxi": {
+     "n": 748,
+     "eam": 1.47,
+     "biais": -0.57,
+     "a2": 73.1
+    },
+    "mini": {
+     "n": 748,
+     "eam": 1.43,
+     "biais": 0.23,
+     "a2": 75.4
+    },
+    "pluie_jour": {
+     "n": 748,
+     "eam_mm": 3.96,
+     "biais_mm": 0.88,
+     "reussite_oui_non": 83.8,
+     "ets_1mm": 0.512,
+     "reussis": 287,
+     "fausses_alertes": 91,
+     "rates": 30
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 748,
+     "eam": 1.37,
+     "biais": -0.72,
+     "a2": 77.3
+    },
+    "mini": {
+     "n": 748,
+     "eam": 1.7,
+     "biais": 1.05,
+     "a2": 69.0
+    },
+    "pluie_jour": {
+     "n": 748,
+     "eam_mm": 3.77,
+     "biais_mm": -0.65,
+     "reussite_oui_non": 82.0,
+     "ets_1mm": 0.471,
+     "reussis": 284,
+     "fausses_alertes": 102,
+     "rates": 33
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 748,
+     "eam": 1.37,
+     "biais": -0.47,
+     "a2": 76.3
+    },
+    "mini": {
+     "n": 748,
+     "eam": 1.51,
+     "biais": 0.75,
+     "a2": 73.7
+    },
+    "pluie_jour": {
+     "n": 748,
+     "eam_mm": 3.94,
+     "biais_mm": -0.19,
+     "reussite_oui_non": 82.1,
+     "ets_1mm": 0.466,
+     "reussis": 258,
+     "fausses_alertes": 75,
+     "rates": 59
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+3 | montagne (>= 800 m) | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 990,
+     "jours": 45,
+     "ecart": -0.23,
+     "ic90": [
+      -0.344,
+      -0.12
+     ]
+    },
+    "mini": {
+     "n": 990,
+     "jours": 45,
+     "ecart": 0.055,
+     "ic90": [
+      -0.029,
+      0.142
+     ]
+    },
+    "pluie_jour": {
+     "n": 990,
+     "jours": 45,
+     "ecart": 0.363,
+     "ic90": [
+      0.051,
+      0.674
+     ]
+    }
+   }
+  },
+  "Duels J+3 | montagne (>= 800 m) | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 748,
+     "jours": 34,
+     "ecart": 0.002,
+     "ic90": [
+      -0.134,
+      0.15
+     ]
+    },
+    "mini": {
+     "n": 748,
+     "jours": 34,
+     "ecart": -0.187,
+     "ic90": [
+      -0.278,
+      -0.095
+     ]
+    },
+    "pluie_jour": {
+     "n": 748,
+     "jours": 34,
+     "ecart": 0.173,
+     "ic90": [
+      -0.451,
+      0.698
+     ]
+    }
+   }
+  },
+  "J+3 | plaine (< 400 m) | IFS + ARPEGE + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 2513,
+     "eam": 1.37,
+     "biais": -0.68,
+     "a2": 78.4
+    },
+    "mini": {
+     "n": 2513,
+     "eam": 1.67,
+     "biais": 0.15,
+     "a2": 69.2
+    },
+    "pluie_jour": {
+     "n": 2499,
+     "eam_mm": 2.37,
+     "biais_mm": 0.63,
+     "reussite_oui_non": 81.5,
+     "ets_1mm": 0.442,
+     "reussis": 742,
+     "fausses_alertes": 321,
+     "rates": 141
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ARPEGE": {
+    "maxi": {
+     "n": 2513,
+     "eam": 1.77,
+     "biais": -1.22,
+     "a2": 67.3
+    },
+    "mini": {
+     "n": 2513,
+     "eam": 1.68,
+     "biais": 0.02,
+     "a2": 68.5
+    },
+    "pluie_jour": {
+     "n": 2499,
+     "eam_mm": 2.41,
+     "biais_mm": 0.57,
+     "reussite_oui_non": 83.0,
+     "ets_1mm": 0.47,
+     "reussis": 737,
+     "fausses_alertes": 280,
+     "rates": 146
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 2513,
+     "eam": 1.57,
+     "biais": -0.88,
+     "a2": 74.2
+    },
+    "mini": {
+     "n": 2513,
+     "eam": 1.74,
+     "biais": 0.19,
+     "a2": 66.5
+    },
+    "pluie_jour": {
+     "n": 2499,
+     "eam_mm": 2.03,
+     "biais_mm": -0.05,
+     "reussite_oui_non": 81.3,
+     "ets_1mm": 0.429,
+     "reussis": 700,
+     "fausses_alertes": 285,
+     "rates": 183
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 2513,
+     "eam": 1.39,
+     "biais": -0.42,
+     "a2": 78.1
+    },
+    "mini": {
+     "n": 2513,
+     "eam": 1.61,
+     "biais": 0.04,
+     "a2": 71.0
+    },
+    "pluie_jour": {
+     "n": 2499,
+     "eam_mm": 2.45,
+     "biais_mm": -0.57,
+     "reussite_oui_non": 80.9,
+     "ets_1mm": 0.397,
+     "reussis": 585,
+     "fausses_alertes": 180,
+     "rates": 298
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+3 | plaine (< 400 m) | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 3327,
+     "jours": 45,
+     "ecart": -0.029,
+     "ic90": [
+      -0.124,
+      0.071
+     ]
+    },
+    "mini": {
+     "n": 3327,
+     "jours": 45,
+     "ecart": -0.058,
+     "ic90": [
+      -0.141,
+      0.027
+     ]
+    },
+    "pluie_jour": {
+     "n": 3313,
+     "jours": 45,
+     "ecart": 0.051,
+     "ic90": [
+      -0.125,
+      0.25
+     ]
+    }
+   }
+  },
+  "Duels J+3 | plaine (< 400 m) | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 2513,
+     "jours": 34,
+     "ecart": -0.176,
+     "ic90": [
+      -0.306,
+      -0.039
+     ]
+    },
+    "mini": {
+     "n": 2513,
+     "jours": 34,
+     "ecart": -0.133,
+     "ic90": [
+      -0.263,
+      -0.014
+     ]
+    },
+    "pluie_jour": {
+     "n": 2499,
+     "jours": 34,
+     "ecart": 0.422,
+     "ic90": [
+      0.072,
+      0.796
+     ]
+    }
+   }
+  },
+  "J+3 | Saint-Pierre-de-Chartreuse (38442008) | IFS + ARPEGE + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 34,
+     "eam": 1.46,
+     "biais": -0.61,
+     "a2": 76.5
+    },
+    "mini": {
+     "n": 34,
+     "eam": 1.72,
+     "biais": -1.27,
+     "a2": 61.8
+    },
+    "pluie_jour": {
+     "n": 34,
+     "eam_mm": 6.31,
+     "biais_mm": -0.21,
+     "reussite_oui_non": 85.3,
+     "ets_1mm": 0.545,
+     "reussis": 15,
+     "fausses_alertes": 2,
+     "rates": 3
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ARPEGE": {
+    "maxi": {
+     "n": 34,
+     "eam": 1.63,
+     "biais": 0.6,
+     "a2": 64.7
+    },
+    "mini": {
+     "n": 34,
+     "eam": 1.68,
+     "biais": 0.96,
+     "a2": 58.8
+    },
+    "pluie_jour": {
+     "n": 34,
+     "eam_mm": 4.86,
+     "biais_mm": 1.46,
+     "reussite_oui_non": 91.2,
+     "ets_1mm": 0.698,
+     "reussis": 17,
+     "fausses_alertes": 2,
+     "rates": 1
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 34,
+     "eam": 1.14,
+     "biais": 0.07,
+     "a2": 82.4
+    },
+    "mini": {
+     "n": 34,
+     "eam": 2.37,
+     "biais": 2.17,
+     "a2": 47.1
+    },
+    "pluie_jour": {
+     "n": 34,
+     "eam_mm": 4.24,
+     "biais_mm": -0.64,
+     "reussite_oui_non": 91.2,
+     "ets_1mm": 0.698,
+     "reussis": 17,
+     "fausses_alertes": 2,
+     "rates": 1
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 34,
+     "eam": 1.4,
+     "biais": 0.57,
+     "a2": 64.7
+    },
+    "mini": {
+     "n": 34,
+     "eam": 1.27,
+     "biais": -0.01,
+     "a2": 79.4
+    },
+    "pluie_jour": {
+     "n": 34,
+     "eam_mm": 4.49,
+     "biais_mm": 1.95,
+     "reussite_oui_non": 91.2,
+     "ets_1mm": 0.7,
+     "reussis": 16,
+     "fausses_alertes": 1,
+     "rates": 2
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+3 | Saint-Pierre-de-Chartreuse (38442008) | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 45,
+     "jours": 45,
+     "ecart": 0.062,
+     "ic90": [
+      -0.422,
+      0.556
+     ]
+    },
+    "mini": {
+     "n": 45,
+     "jours": 45,
+     "ecart": -0.4,
+     "ic90": [
+      -0.747,
+      -0.053
+     ]
+    },
+    "pluie_jour": {
+     "n": 45,
+     "jours": 45,
+     "ecart": -2.011,
+     "ic90": [
+      -4.225,
+      -0.102
+     ]
+    }
+   }
+  },
+  "Duels J+3 | Saint-Pierre-de-Chartreuse (38442008) | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 34,
+     "jours": 34,
+     "ecart": 0.265,
+     "ic90": [
+      -0.047,
+      0.594
+     ]
+    },
+    "mini": {
+     "n": 34,
+     "jours": 34,
+     "ecart": -1.1,
+     "ic90": [
+      -1.571,
+      -0.606
+     ]
+    },
+    "pluie_jour": {
+     "n": 34,
+     "jours": 34,
+     "ecart": 0.244,
+     "ic90": [
+      -1.888,
+      2.283
+     ]
+    }
+   }
+  },
+  "J+3 | toutes | mélange des jours sans / avec ICON-CH2 à 20 %": {
+   "sans": {
+    "maxi": {
+     "n": 4077,
+     "eam": 1.34,
+     "biais": -0.85,
+     "a2": 78.0
+    },
+    "mini": {
+     "n": 4077,
+     "eam": 1.45,
+     "biais": 0.21,
+     "a2": 72.7
+    },
+    "pluie_jour": {
+     "n": 4063,
+     "eam_mm": 2.35,
+     "biais_mm": 0.2,
+     "reussite_oui_non": 82.3,
+     "ets_1mm": 0.473,
+     "reussis": 1383,
+     "fausses_alertes": 567,
+     "rates": 153
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 4077,
+     "eam": 1.28,
+     "biais": -0.75,
+     "a2": 79.7
+    },
+    "mini": {
+     "n": 4077,
+     "eam": 1.41,
+     "biais": 0.21,
+     "a2": 74.2
+    },
+    "pluie_jour": {
+     "n": 4063,
+     "eam_mm": 2.31,
+     "biais_mm": 0.01,
+     "reussite_oui_non": 82.7,
+     "ets_1mm": 0.481,
+     "reussis": 1370,
+     "fausses_alertes": 536,
+     "rates": 166
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+3 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | mélange des jours sans / avec ICON-CH2 à 20 %": {
+   "sans": {
+    "maxi": {
+     "n": 544,
+     "eam": 1.6,
+     "biais": -0.96,
+     "a2": 71.1
+    },
+    "mini": {
+     "n": 544,
+     "eam": 1.67,
+     "biais": 0.03,
+     "a2": 66.5
+    },
+    "pluie_jour": {
+     "n": 543,
+     "eam_mm": 2.98,
+     "biais_mm": 0.89,
+     "reussite_oui_non": 81.6,
+     "ets_1mm": 0.466,
+     "reussis": 198,
+     "fausses_alertes": 87,
+     "rates": 13
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 544,
+     "eam": 1.58,
+     "biais": -0.86,
+     "a2": 72.6
+    },
+    "mini": {
+     "n": 544,
+     "eam": 1.61,
+     "biais": 0.06,
+     "a2": 69.7
+    },
+    "pluie_jour": {
+     "n": 543,
+     "eam_mm": 3.03,
+     "biais_mm": 0.86,
+     "reussite_oui_non": 83.1,
+     "ets_1mm": 0.495,
+     "reussis": 197,
+     "fausses_alertes": 78,
+     "rates": 14
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+3 | montagne (>= 800 m) | mélange des jours sans / avec ICON-CH2 à 20 %": {
+   "sans": {
+    "maxi": {
+     "n": 748,
+     "eam": 1.27,
+     "biais": -0.78,
+     "a2": 79.4
+    },
+    "mini": {
+     "n": 748,
+     "eam": 1.38,
+     "biais": 0.52,
+     "a2": 77.3
+    },
+    "pluie_jour": {
+     "n": 748,
+     "eam_mm": 3.3,
+     "biais_mm": -0.01,
+     "reussite_oui_non": 82.4,
+     "ets_1mm": 0.484,
+     "reussis": 298,
+     "fausses_alertes": 113,
+     "rates": 19
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 748,
+     "eam": 1.24,
+     "biais": -0.71,
+     "a2": 80.9
+    },
+    "mini": {
+     "n": 748,
+     "eam": 1.33,
+     "biais": 0.58,
+     "a2": 78.7
+    },
+    "pluie_jour": {
+     "n": 748,
+     "eam_mm": 3.3,
+     "biais_mm": -0.05,
+     "reussite_oui_non": 84.0,
+     "ets_1mm": 0.518,
+     "reussis": 298,
+     "fausses_alertes": 101,
+     "rates": 19
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+3 | toutes | mélange des jours sans / avec ICON-CH2 à 35 %": {
+   "sans": {
+    "maxi": {
+     "n": 4077,
+     "eam": 1.34,
+     "biais": -0.85,
+     "a2": 78.0
+    },
+    "mini": {
+     "n": 4077,
+     "eam": 1.45,
+     "biais": 0.21,
+     "a2": 72.7
+    },
+    "pluie_jour": {
+     "n": 4063,
+     "eam_mm": 2.35,
+     "biais_mm": 0.2,
+     "reussite_oui_non": 82.3,
+     "ets_1mm": 0.473,
+     "reussis": 1383,
+     "fausses_alertes": 567,
+     "rates": 153
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 4077,
+     "eam": 1.27,
+     "biais": -0.68,
+     "a2": 79.8
+    },
+    "mini": {
+     "n": 4077,
+     "eam": 1.4,
+     "biais": 0.21,
+     "a2": 74.8
+    },
+    "pluie_jour": {
+     "n": 4063,
+     "eam_mm": 2.34,
+     "biais_mm": -0.12,
+     "reussite_oui_non": 82.9,
+     "ets_1mm": 0.484,
+     "reussis": 1359,
+     "fausses_alertes": 516,
+     "rates": 177
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+3 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | mélange des jours sans / avec ICON-CH2 à 35 %": {
+   "sans": {
+    "maxi": {
+     "n": 544,
+     "eam": 1.6,
+     "biais": -0.96,
+     "a2": 71.1
+    },
+    "mini": {
+     "n": 544,
+     "eam": 1.67,
+     "biais": 0.03,
+     "a2": 66.5
+    },
+    "pluie_jour": {
+     "n": 543,
+     "eam_mm": 2.98,
+     "biais_mm": 0.89,
+     "reussite_oui_non": 81.6,
+     "ets_1mm": 0.466,
+     "reussis": 198,
+     "fausses_alertes": 87,
+     "rates": 13
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 544,
+     "eam": 1.6,
+     "biais": -0.8,
+     "a2": 71.9
+    },
+    "mini": {
+     "n": 544,
+     "eam": 1.59,
+     "biais": 0.08,
+     "a2": 71.3
+    },
+    "pluie_jour": {
+     "n": 543,
+     "eam_mm": 3.1,
+     "biais_mm": 0.84,
+     "reussite_oui_non": 84.2,
+     "ets_1mm": 0.518,
+     "reussis": 196,
+     "fausses_alertes": 71,
+     "rates": 15
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+3 | montagne (>= 800 m) | mélange des jours sans / avec ICON-CH2 à 35 %": {
+   "sans": {
+    "maxi": {
+     "n": 748,
+     "eam": 1.27,
+     "biais": -0.78,
+     "a2": 79.4
+    },
+    "mini": {
+     "n": 748,
+     "eam": 1.38,
+     "biais": 0.52,
+     "a2": 77.3
+    },
+    "pluie_jour": {
+     "n": 748,
+     "eam_mm": 3.3,
+     "biais_mm": -0.01,
+     "reussite_oui_non": 82.4,
+     "ets_1mm": 0.484,
+     "reussis": 298,
+     "fausses_alertes": 113,
+     "rates": 19
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 748,
+     "eam": 1.23,
+     "biais": -0.66,
+     "a2": 80.9
+    },
+    "mini": {
+     "n": 748,
+     "eam": 1.33,
+     "biais": 0.61,
+     "a2": 78.1
+    },
+    "pluie_jour": {
+     "n": 748,
+     "eam_mm": 3.35,
+     "biais_mm": -0.08,
+     "reussite_oui_non": 84.1,
+     "ets_1mm": 0.521,
+     "reussis": 297,
+     "fausses_alertes": 99,
+     "rates": 20
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+4 | toutes | IFS + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 4197,
+     "eam": 1.64,
+     "biais": -0.92,
+     "a2": 68.1
+    },
+    "mini": {
+     "n": 4197,
+     "eam": 1.83,
+     "biais": 0.0,
+     "a2": 65.5
+    },
+    "pluie_jour": {
+     "n": 4183,
+     "eam_mm": 3.19,
+     "biais_mm": 0.74,
+     "reussite_oui_non": 79.4,
+     "ets_1mm": 0.401,
+     "reussis": 1237,
+     "fausses_alertes": 562,
+     "rates": 299
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 4197,
+     "eam": 1.82,
+     "biais": -1.0,
+     "a2": 66.2
+    },
+    "mini": {
+     "n": 4197,
+     "eam": 1.9,
+     "biais": 0.46,
+     "a2": 62.4
+    },
+    "pluie_jour": {
+     "n": 4183,
+     "eam_mm": 3.19,
+     "biais_mm": 0.35,
+     "reussite_oui_non": 79.5,
+     "ets_1mm": 0.398,
+     "reussis": 1205,
+     "fausses_alertes": 528,
+     "rates": 331
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 4197,
+     "eam": 1.6,
+     "biais": -0.41,
+     "a2": 71.2
+    },
+    "mini": {
+     "n": 4197,
+     "eam": 1.69,
+     "biais": 0.16,
+     "a2": 68.9
+    },
+    "pluie_jour": {
+     "n": 4183,
+     "eam_mm": 3.28,
+     "biais_mm": -1.0,
+     "reussite_oui_non": 78.1,
+     "ets_1mm": 0.336,
+     "reussis": 887,
+     "fausses_alertes": 266,
+     "rates": 649
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+4 | toutes | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 5397,
+     "jours": 45,
+     "ecart": -0.141,
+     "ic90": [
+      -0.286,
+      0.019
+     ]
+    },
+    "mini": {
+     "n": 5397,
+     "jours": 45,
+     "ecart": -0.117,
+     "ic90": [
+      -0.215,
+      -0.016
+     ]
+    },
+    "pluie_jour": {
+     "n": 5383,
+     "jours": 45,
+     "ecart": 0.039,
+     "ic90": [
+      -0.327,
+      0.454
+     ]
+    }
+   }
+  },
+  "Duels J+4 | toutes | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 4197,
+     "jours": 35,
+     "ecart": -0.218,
+     "ic90": [
+      -0.358,
+      -0.073
+     ]
+    },
+    "mini": {
+     "n": 4197,
+     "jours": 35,
+     "ecart": -0.214,
+     "ic90": [
+      -0.347,
+      -0.085
+     ]
+    },
+    "pluie_jour": {
+     "n": 4183,
+     "jours": 35,
+     "ecart": 0.091,
+     "ic90": [
+      -0.399,
+      0.598
+     ]
+    }
+   }
+  },
+  "J+4 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | IFS + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 560,
+     "eam": 1.79,
+     "biais": -0.76,
+     "a2": 63.0
+    },
+    "mini": {
+     "n": 560,
+     "eam": 2.02,
+     "biais": -0.44,
+     "a2": 58.0
+    },
+    "pluie_jour": {
+     "n": 559,
+     "eam_mm": 3.97,
+     "biais_mm": 1.24,
+     "reussite_oui_non": 78.5,
+     "ets_1mm": 0.389,
+     "reussis": 172,
+     "fausses_alertes": 81,
+     "rates": 39
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 560,
+     "eam": 2.05,
+     "biais": -1.32,
+     "a2": 61.8
+    },
+    "mini": {
+     "n": 560,
+     "eam": 2.08,
+     "biais": 0.49,
+     "a2": 58.6
+    },
+    "pluie_jour": {
+     "n": 559,
+     "eam_mm": 4.3,
+     "biais_mm": 0.83,
+     "reussite_oui_non": 78.2,
+     "ets_1mm": 0.389,
+     "reussis": 180,
+     "fausses_alertes": 91,
+     "rates": 31
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 560,
+     "eam": 1.94,
+     "biais": -0.55,
+     "a2": 62.1
+    },
+    "mini": {
+     "n": 560,
+     "eam": 1.79,
+     "biais": 0.17,
+     "a2": 68.4
+    },
+    "pluie_jour": {
+     "n": 559,
+     "eam_mm": 4.1,
+     "biais_mm": -0.17,
+     "reussite_oui_non": 82.3,
+     "ets_1mm": 0.44,
+     "reussis": 145,
+     "fausses_alertes": 33,
+     "rates": 66
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+4 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 720,
+     "jours": 45,
+     "ecart": 0.015,
+     "ic90": [
+      -0.161,
+      0.206
+     ]
+    },
+    "mini": {
+     "n": 720,
+     "jours": 45,
+     "ecart": -0.203,
+     "ic90": [
+      -0.344,
+      -0.062
+     ]
+    },
+    "pluie_jour": {
+     "n": 719,
+     "jours": 45,
+     "ecart": 0.038,
+     "ic90": [
+      -0.777,
+      1.004
+     ]
+    }
+   }
+  },
+  "Duels J+4 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 560,
+     "jours": 35,
+     "ecart": -0.114,
+     "ic90": [
+      -0.308,
+      0.107
+     ]
+    },
+    "mini": {
+     "n": 560,
+     "jours": 35,
+     "ecart": -0.291,
+     "ic90": [
+      -0.423,
+      -0.151
+     ]
+    },
+    "pluie_jour": {
+     "n": 559,
+     "jours": 35,
+     "ecart": -0.2,
+     "ic90": [
+      -1.347,
+      0.964
+     ]
+    }
+   }
+  },
+  "J+4 | montagne (>= 800 m) | IFS + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 770,
+     "eam": 1.69,
+     "biais": -1.1,
+     "a2": 66.8
+    },
+    "mini": {
+     "n": 770,
+     "eam": 1.64,
+     "biais": -0.13,
+     "a2": 71.4
+    },
+    "pluie_jour": {
+     "n": 770,
+     "eam_mm": 4.4,
+     "biais_mm": 0.77,
+     "reussite_oui_non": 82.3,
+     "ets_1mm": 0.476,
+     "reussis": 277,
+     "fausses_alertes": 96,
+     "rates": 40
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 770,
+     "eam": 1.66,
+     "biais": -0.93,
+     "a2": 70.8
+    },
+    "mini": {
+     "n": 770,
+     "eam": 1.87,
+     "biais": 1.14,
+     "a2": 65.5
+    },
+    "pluie_jour": {
+     "n": 770,
+     "eam_mm": 4.2,
+     "biais_mm": 0.07,
+     "reussite_oui_non": 79.5,
+     "ets_1mm": 0.412,
+     "reussis": 257,
+     "fausses_alertes": 98,
+     "rates": 60
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 770,
+     "eam": 1.55,
+     "biais": -0.6,
+     "a2": 72.5
+    },
+    "mini": {
+     "n": 770,
+     "eam": 1.56,
+     "biais": 0.73,
+     "a2": 72.2
+    },
+    "pluie_jour": {
+     "n": 770,
+     "eam_mm": 4.66,
+     "biais_mm": -0.42,
+     "reussite_oui_non": 82.2,
+     "ets_1mm": 0.457,
+     "reussis": 232,
+     "fausses_alertes": 52,
+     "rates": 85
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+4 | montagne (>= 800 m) | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 990,
+     "jours": 45,
+     "ecart": -0.238,
+     "ic90": [
+      -0.398,
+      -0.084
+     ]
+    },
+    "mini": {
+     "n": 990,
+     "jours": 45,
+     "ecart": -0.095,
+     "ic90": [
+      -0.209,
+      0.019
+     ]
+    },
+    "pluie_jour": {
+     "n": 990,
+     "jours": 45,
+     "ecart": 0.195,
+     "ic90": [
+      -0.416,
+      0.821
+     ]
+    }
+   }
+  },
+  "Duels J+4 | montagne (>= 800 m) | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 770,
+     "jours": 35,
+     "ecart": -0.105,
+     "ic90": [
+      -0.269,
+      0.073
+     ]
+    },
+    "mini": {
+     "n": 770,
+     "jours": 35,
+     "ecart": -0.311,
+     "ic90": [
+      -0.489,
+      -0.142
+     ]
+    },
+    "pluie_jour": {
+     "n": 770,
+     "jours": 35,
+     "ecart": 0.454,
+     "ic90": [
+      -0.283,
+      1.252
+     ]
+    }
+   }
+  },
+  "J+4 | plaine (< 400 m) | IFS + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 2587,
+     "eam": 1.6,
+     "biais": -0.83,
+     "a2": 70.1
+    },
+    "mini": {
+     "n": 2587,
+     "eam": 1.88,
+     "biais": 0.07,
+     "a2": 64.5
+    },
+    "pluie_jour": {
+     "n": 2573,
+     "eam_mm": 2.64,
+     "biais_mm": 0.69,
+     "reussite_oui_non": 79.1,
+     "ets_1mm": 0.385,
+     "reussis": 695,
+     "fausses_alertes": 350,
+     "rates": 188
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 2587,
+     "eam": 1.91,
+     "biais": -1.04,
+     "a2": 64.2
+    },
+    "mini": {
+     "n": 2587,
+     "eam": 1.95,
+     "biais": 0.28,
+     "a2": 60.3
+    },
+    "pluie_jour": {
+     "n": 2573,
+     "eam_mm": 2.81,
+     "biais_mm": 0.51,
+     "reussite_oui_non": 79.8,
+     "ets_1mm": 0.395,
+     "reussis": 687,
+     "fausses_alertes": 324,
+     "rates": 196
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 2587,
+     "eam": 1.64,
+     "biais": -0.36,
+     "a2": 70.6
+    },
+    "mini": {
+     "n": 2587,
+     "eam": 1.77,
+     "biais": -0.02,
+     "a2": 66.6
+    },
+    "pluie_jour": {
+     "n": 2573,
+     "eam_mm": 2.6,
+     "biais_mm": -1.16,
+     "reussite_oui_non": 77.4,
+     "ets_1mm": 0.297,
+     "reussis": 455,
+     "fausses_alertes": 154,
+     "rates": 428
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+4 | plaine (< 400 m) | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 3327,
+     "jours": 45,
+     "ecart": -0.042,
+     "ic90": [
+      -0.196,
+      0.13
+     ]
+    },
+    "mini": {
+     "n": 3327,
+     "jours": 45,
+     "ecart": -0.065,
+     "ic90": [
+      -0.192,
+      0.06
+     ]
+    },
+    "pluie_jour": {
+     "n": 3313,
+     "jours": 45,
+     "ecart": -0.083,
+     "ic90": [
+      -0.412,
+      0.292
+     ]
+    }
+   }
+  },
+  "Duels J+4 | plaine (< 400 m) | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 2587,
+     "jours": 35,
+     "ecart": -0.27,
+     "ic90": [
+      -0.422,
+      -0.118
+     ]
+    },
+    "mini": {
+     "n": 2587,
+     "jours": 35,
+     "ecart": -0.18,
+     "ic90": [
+      -0.33,
+      -0.038
+     ]
+    },
+    "pluie_jour": {
+     "n": 2573,
+     "jours": 35,
+     "ecart": -0.208,
+     "ic90": [
+      -0.652,
+      0.239
+     ]
+    }
+   }
+  },
+  "J+4 | Saint-Pierre-de-Chartreuse (38442008) | IFS + ICON-EU + ICON-CH2": {
+   "IFS": {
+    "maxi": {
+     "n": 35,
+     "eam": 1.34,
+     "biais": -0.7,
+     "a2": 77.1
+    },
+    "mini": {
+     "n": 35,
+     "eam": 1.95,
+     "biais": -1.52,
+     "a2": 51.4
+    },
+    "pluie_jour": {
+     "n": 35,
+     "eam_mm": 6.79,
+     "biais_mm": 0.14,
+     "reussite_oui_non": 85.7,
+     "ets_1mm": 0.556,
+     "reussis": 15,
+     "fausses_alertes": 2,
+     "rates": 3
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-EU": {
+    "maxi": {
+     "n": 35,
+     "eam": 1.15,
+     "biais": 0.04,
+     "a2": 82.9
+    },
+    "mini": {
+     "n": 35,
+     "eam": 2.46,
+     "biais": 2.34,
+     "a2": 45.7
+    },
+    "pluie_jour": {
+     "n": 35,
+     "eam_mm": 7.88,
+     "biais_mm": 1.51,
+     "reussite_oui_non": 82.9,
+     "ets_1mm": 0.489,
+     "reussis": 15,
+     "fausses_alertes": 3,
+     "rates": 3
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "ICON-CH2": {
+    "maxi": {
+     "n": 35,
+     "eam": 1.34,
+     "biais": 0.47,
+     "a2": 74.3
+    },
+    "mini": {
+     "n": 35,
+     "eam": 1.35,
+     "biais": -0.32,
+     "a2": 71.4
+    },
+    "pluie_jour": {
+     "n": 35,
+     "eam_mm": 5.89,
+     "biais_mm": 1.06,
+     "reussite_oui_non": 88.6,
+     "ets_1mm": 0.629,
+     "reussis": 15,
+     "fausses_alertes": 1,
+     "rates": 3
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "Duels J+4 | Saint-Pierre-de-Chartreuse (38442008) | référence IFS": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 45,
+     "jours": 45,
+     "ecart": 0.156,
+     "ic90": [
+      -0.284,
+      0.604
+     ]
+    },
+    "mini": {
+     "n": 45,
+     "jours": 45,
+     "ecart": -0.422,
+     "ic90": [
+      -0.716,
+      -0.098
+     ]
+    },
+    "pluie_jour": {
+     "n": 45,
+     "jours": 45,
+     "ecart": -1.158,
+     "ic90": [
+      -3.487,
+      1.056
+     ]
+    }
+   }
+  },
+  "Duels J+4 | Saint-Pierre-de-Chartreuse (38442008) | référence ICON-EU": {
+   "ICON-CH2": {
+    "maxi": {
+     "n": 35,
+     "jours": 35,
+     "ecart": 0.183,
+     "ic90": [
+      -0.074,
+      0.451
+     ]
+    },
+    "mini": {
+     "n": 35,
+     "jours": 35,
+     "ecart": -1.103,
+     "ic90": [
+      -1.612,
+      -0.6
+     ]
+    },
+    "pluie_jour": {
+     "n": 35,
+     "jours": 35,
+     "ecart": -1.991,
+     "ic90": [
+      -4.714,
+      0.469
+     ]
+    }
+   }
+  },
+  "J+4 | toutes | mélange des jours sans / avec ICON-CH2 à 20 %": {
+   "sans": {
+    "maxi": {
+     "n": 4197,
+     "eam": 1.63,
+     "biais": -0.96,
+     "a2": 69.5
+    },
+    "mini": {
+     "n": 4197,
+     "eam": 1.72,
+     "biais": 0.26,
+     "a2": 66.9
+    },
+    "pluie_jour": {
+     "n": 4183,
+     "eam_mm": 2.96,
+     "biais_mm": 0.51,
+     "reussite_oui_non": 79.4,
+     "ets_1mm": 0.406,
+     "reussis": 1289,
+     "fausses_alertes": 616,
+     "rates": 247
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 4197,
+     "eam": 1.55,
+     "biais": -0.82,
+     "a2": 71.9
+    },
+    "mini": {
+     "n": 4197,
+     "eam": 1.61,
+     "biais": 0.24,
+     "a2": 69.5
+    },
+    "pluie_jour": {
+     "n": 4183,
+     "eam_mm": 2.81,
+     "biais_mm": 0.12,
+     "reussite_oui_non": 80.2,
+     "ets_1mm": 0.42,
+     "reussis": 1288,
+     "fausses_alertes": 582,
+     "rates": 248
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+4 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | mélange des jours sans / avec ICON-CH2 à 20 %": {
+   "sans": {
+    "maxi": {
+     "n": 560,
+     "eam": 1.85,
+     "biais": -1.08,
+     "a2": 63.6
+    },
+    "mini": {
+     "n": 560,
+     "eam": 1.84,
+     "biais": 0.09,
+     "a2": 62.7
+    },
+    "pluie_jour": {
+     "n": 559,
+     "eam_mm": 3.93,
+     "biais_mm": 1.0,
+     "reussite_oui_non": 76.6,
+     "ets_1mm": 0.363,
+     "reussis": 182,
+     "fausses_alertes": 102,
+     "rates": 29
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 560,
+     "eam": 1.78,
+     "biais": -0.94,
+     "a2": 65.5
+    },
+    "mini": {
+     "n": 560,
+     "eam": 1.71,
+     "biais": 0.11,
+     "a2": 67.3
+    },
+    "pluie_jour": {
+     "n": 559,
+     "eam_mm": 3.78,
+     "biais_mm": 0.7,
+     "reussite_oui_non": 78.9,
+     "ets_1mm": 0.405,
+     "reussis": 185,
+     "fausses_alertes": 92,
+     "rates": 26
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+4 | montagne (>= 800 m) | mélange des jours sans / avec ICON-CH2 à 20 %": {
+   "sans": {
+    "maxi": {
+     "n": 770,
+     "eam": 1.58,
+     "biais": -1.0,
+     "a2": 71.7
+    },
+    "mini": {
+     "n": 770,
+     "eam": 1.59,
+     "biais": 0.6,
+     "a2": 71.3
+    },
+    "pluie_jour": {
+     "n": 770,
+     "eam_mm": 3.99,
+     "biais_mm": 0.37,
+     "reussite_oui_non": 80.5,
+     "ets_1mm": 0.44,
+     "reussis": 277,
+     "fausses_alertes": 110,
+     "rates": 40
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 770,
+     "eam": 1.49,
+     "biais": -0.9,
+     "a2": 74.5
+    },
+    "mini": {
+     "n": 770,
+     "eam": 1.48,
+     "biais": 0.63,
+     "a2": 75.2
+    },
+    "pluie_jour": {
+     "n": 770,
+     "eam_mm": 3.94,
+     "biais_mm": 0.16,
+     "reussite_oui_non": 80.9,
+     "ets_1mm": 0.446,
+     "reussis": 275,
+     "fausses_alertes": 105,
+     "rates": 42
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+4 | toutes | mélange des jours sans / avec ICON-CH2 à 35 %": {
+   "sans": {
+    "maxi": {
+     "n": 4197,
+     "eam": 1.63,
+     "biais": -0.96,
+     "a2": 69.5
+    },
+    "mini": {
+     "n": 4197,
+     "eam": 1.72,
+     "biais": 0.26,
+     "a2": 66.9
+    },
+    "pluie_jour": {
+     "n": 4183,
+     "eam_mm": 2.96,
+     "biais_mm": 0.51,
+     "reussite_oui_non": 79.4,
+     "ets_1mm": 0.406,
+     "reussis": 1289,
+     "fausses_alertes": 616,
+     "rates": 247
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 4197,
+     "eam": 1.52,
+     "biais": -0.72,
+     "a2": 72.5
+    },
+    "mini": {
+     "n": 4197,
+     "eam": 1.58,
+     "biais": 0.22,
+     "a2": 70.5
+    },
+    "pluie_jour": {
+     "n": 4183,
+     "eam_mm": 2.79,
+     "biais_mm": -0.14,
+     "reussite_oui_non": 80.9,
+     "ets_1mm": 0.432,
+     "reussis": 1270,
+     "fausses_alertes": 533,
+     "rates": 266
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+4 | Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74) | mélange des jours sans / avec ICON-CH2 à 35 %": {
+   "sans": {
+    "maxi": {
+     "n": 560,
+     "eam": 1.85,
+     "biais": -1.08,
+     "a2": 63.6
+    },
+    "mini": {
+     "n": 560,
+     "eam": 1.84,
+     "biais": 0.09,
+     "a2": 62.7
+    },
+    "pluie_jour": {
+     "n": 559,
+     "eam_mm": 3.93,
+     "biais_mm": 1.0,
+     "reussite_oui_non": 76.6,
+     "ets_1mm": 0.363,
+     "reussis": 182,
+     "fausses_alertes": 102,
+     "rates": 29
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 560,
+     "eam": 1.78,
+     "biais": -0.85,
+     "a2": 65.9
+    },
+    "mini": {
+     "n": 560,
+     "eam": 1.67,
+     "biais": 0.13,
+     "a2": 68.8
+    },
+    "pluie_jour": {
+     "n": 559,
+     "eam_mm": 3.76,
+     "biais_mm": 0.49,
+     "reussite_oui_non": 80.1,
+     "ets_1mm": 0.426,
+     "reussis": 182,
+     "fausses_alertes": 82,
+     "rates": 29
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  },
+  "J+4 | montagne (>= 800 m) | mélange des jours sans / avec ICON-CH2 à 35 %": {
+   "sans": {
+    "maxi": {
+     "n": 770,
+     "eam": 1.58,
+     "biais": -1.0,
+     "a2": 71.7
+    },
+    "mini": {
+     "n": 770,
+     "eam": 1.59,
+     "biais": 0.6,
+     "a2": 71.3
+    },
+    "pluie_jour": {
+     "n": 770,
+     "eam_mm": 3.99,
+     "biais_mm": 0.37,
+     "reussite_oui_non": 80.5,
+     "ets_1mm": 0.44,
+     "reussis": 277,
+     "fausses_alertes": 110,
+     "rates": 40
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   },
+   "avec ICON-CH2": {
+    "maxi": {
+     "n": 770,
+     "eam": 1.47,
+     "biais": -0.83,
+     "a2": 75.1
+    },
+    "mini": {
+     "n": 770,
+     "eam": 1.45,
+     "biais": 0.65,
+     "a2": 76.1
+    },
+    "pluie_jour": {
+     "n": 770,
+     "eam_mm": 3.97,
+     "biais_mm": 0.03,
+     "reussite_oui_non": 81.3,
+     "ets_1mm": 0.452,
+     "reussis": 269,
+     "fausses_alertes": 96,
+     "rates": 48
+    },
+    "pluie_3h": {
+     "n": 0,
+     "eam_mm": null,
+     "reussite_oui_non": null,
+     "ets_02mm": null,
+     "reussis": 0,
+     "fausses_alertes": 0,
+     "rates": 0
+    }
+   }
+  }
+ }
+}
