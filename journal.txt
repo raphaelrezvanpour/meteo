@@ -1,0 +1,48 @@
+base : fichiers du site de la branche voisins-robuste (voisins-donnees n'a pas de données marquées complètes)
+wikidata P1567 base : 566 lignes
+wikidata P1567 population : 884 lignes
+wikidata P1567 codes postaux : 1230 lignes
+source be_wikidata : Wikidata, communes de Belgique (code INS P1567) : coordonnées, codes postaux, noms fr/nl/de, population de repli | https://query.wikidata.org/ | CC0 1.0
+source be_population : Statbel, population par lieu de résidence au 1er janvier 2026 (TF_SOC_POP_STRUCT_2026) | https://statbel.fgov.be/sites/default/files/files/opendata/bevolking%20naar%20woonplaats%2C%20nationaliteit%20burgelijke%20staat%20%2C%20leeftijd%20en%20geslacht/TF_SOC_POP_STRUCT_2026.zip | Licence Open Data de Statbel (réutilisation libre, mention de la source : Statbel)
+BE : 565 communes relues, 11867634 habitants
+répertoire des localités : AMTOVZ_CSV_WGS84/AMTOVZ_CSV_WGS84.csv 5719 lignes ; colonnes ['Ortschaftsname', 'PLZ4', 'Zusatzziffer', 'ZIP_ID', 'Gemeindename', 'BFS-Nr', 'Kantonskürzel', 'Adressenanteil', 'E', 'N', 'Sprache', 'Validity']
+source ch_localites : swisstopo, Répertoire officiel des localités avec NPA (WGS 84), AMTOVZ_CSV_WGS84/AMTOVZ_CSV_WGS84.csv | https://data.geo.admin.ch/ch.swisstopo-vd.ortschaftenverzeichnis_plz/ortschaftenverzeichnis_plz/ortschaftenverzeichnis_plz_4326.csv.zip | Open use. Must provide the source (Office fédéral de topographie swisstopo)
+Liechtenstein laissé de côté : 11 communes ['Balzers', 'Eschen', 'Gamprin', 'Mauren', 'Planken', 'Ruggell', 'Schaan', 'Schellenberg', 'Triesen', 'Triesenberg', 'Vaduz']
+wikidata P771 base : 2189 lignes
+wikidata P771 population : 21032 lignes
+wikidata P771 codes postaux : 2643 lignes
+source ch_wikidata : Wikidata, communes suisses (numéro OFS P771) : noms français, point du centre, population de repli | https://query.wikidata.org/ | CC0 1.0
+swissBOUNDARIES3D : https://data.geo.admin.ch/ch.swisstopo.swissboundaries3d/swissboundaries3d_2027-01/swissboundaries3d_2027-01_2056_5728.shp.zip
+source ch_population : swisstopo swissBOUNDARIES3D (habitants par commune, chiffres de l'OFS), swissboundaries3d_2027-01 | https://data.geo.admin.ch/ch.swisstopo.swissboundaries3d/swissboundaries3d_2027-01/swissboundaries3d_2027-01_2056_5728.shp.zip | Open use. Must provide the source (Office fédéral de topographie swisstopo)
+ATTENTION : Suisse : 2 communes placées sur une de leurs localités (ni centre dans Wikidata, ni localité du même nom) : ['Staatswald Galm', 'Comunanza Cadenazzo/Monteceneri']
+ATTENTION : Suisse : 2 territoires sans habitants ni localité laissés de côté : ['Staatswald Galm', 'Comunanza Cadenazzo/Monteceneri']
+CH : 2110 communes relues, 9131296 habitants
+RNPP : https://download.data.public.lu/resources/registre-national-des-personnes-physiques-rnpp-population-par-commune-population-per-municipality/20261002-164356/01-10-2026-rnrpp-population-commune.csv ; colonnes ['COMMUNE_CODE', 'COMMUNE_NOM', 'FEMMES_MINEURES', 'HOMMES_MINEURS', 'FEMMES_MAJEURES', 'HOMMES_MAJEURS'] ; exemple [['1101', 'Beaufort', '309', '306', '1277', '1270'], ['1102', 'Bech', '101', '136', '571', '573']]
+source lu_population : Registre national des personnes physiques (CTIE), population par commune | https://download.data.public.lu/resources/registre-national-des-personnes-physiques-rnpp-population-par-commune-population-per-municipality/20261002-164356/01-10-2026-rnrpp-population-commune.csv | CC0 1.0 (data.public.lu)
+wikidata communes du Luxembourg : 151 lignes
+source lu_wikidata : Wikidata, communes du Luxembourg (rapprochées par le nom) : coordonnées, codes postaux, noms luxembourgeois et allemands | https://query.wikidata.org/ | CC0 1.0
+LU : 100 communes relues, 696267 habitants
+BE : 0 populations changées sur 565 communes ; total 11867634 -> 11867634 ; plus grands changements : []
+CH : 0 populations changées sur 2096 communes ; total 9107384 -> 9107384 ; plus grands changements : []
+LU : 99 populations changées sur 99 communes ; total 281987 -> 693107 ; plus grands changements : [('Luxembourg', 57315, 138818), ('Esch-sur-Alzette', 15517, 38305), ('Differdange', 12428, 31424), ('Dudelange', 9323, 22460), ('Pétange', 8606, 21396)]
+  Luxembourg [['Luxembourg', 'LULUXEMBOURG', 'LU', 49.611, 6.13, 138818]]
+  Esch-sur-Alzette [['Esch-sur-Alzette', 'LUESCHSURALZETTE', 'LU', 49.497, 5.981, 38305]]
+  Genève [['Genève', 'CH6621', 'CH-GE', 46.2, 6.15, 211152]]
+  Zurich [['Zurich', 'CH261', 'CH-ZH', 47.374, 8.541, 440935]]
+  Namur [['Namur', 'BE92094', 'BE-WNA', 50.467, 4.867, 115457]]
+  Anvers [['Anvers', 'BE11002', 'BE-VAN', 51.221, 4.4, 565615]]
+grande ville Cherbourg : pas de commune du même nom, commune la plus proche : Cherbourg-en-Cotentin (1.4 km)
+3 lieux de sommets.json au même id (mêmes coordonnées) ignorés
+lieux complémentaires : 7344 communes et localités étrangères, 7956 sommets/cols/stations étrangers, 2426 sommets français de 1 000 à 1 500 m, 205 redirections ; complements.json 41.5 ko
+42090 communes (dont 49 grandes villes, 1790 à plusieurs codes postaux -> 4021 redirections), 22906 sommets/cols/stations, 43 fiches de stations de ski
+adresses de sommets/cols hors règle simple : 405 ; plans : [('communes-1.xml', 10000), ('communes-2.xml', 10000), ('communes-3.xml', 10000), ('communes-4.xml', 4746), ('montagne-1.xml', 10000), ('montagne-2.xml', 4946), ('etranger-1.xml', 10000), ('etranger-2.xml', 5300)]
+lieux.json : 6.34 Mo ; index.json : 22.5 ko ; fichiers par code postal : 0.7 à 65 ko
+  grenoble -> /grenoble-38000
+  paris -> /paris-75001
+  cherbourg -> /cherbourg-en-cotentin-50100
+  ajaccio -> /ajaccio-20000
+  bastia -> /bastia-20200
+  c38442 -> /saint-pierre-de-chartreuse-38380
+  cBE92094 -> /belgique/namur-5000
+  cCH6621 -> /suisse/geneve-1201
+  cLULUXEMBOURG -> /luxembourg/luxembourg

@@ -1,0 +1,1847 @@
+[
+{
+"id": "p45933470385",
+"nom": "Pointe de la Fouly",
+"type": "sommet",
+"alt": 3608,
+"ancienne": "sommet/pointe-de-la-fouly-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p45955970354",
+"nom": "Col du Tour Noir",
+"type": "col",
+"alt": 3534,
+"ancienne": "col/col-du-tour-noir-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p45958270227",
+"nom": "Flèche Rousse",
+"type": "sommet",
+"alt": 3879,
+"ancienne": "sommet/fleche-rousse-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p45971370097",
+"nom": "Fenêtre Supérieure du Tour",
+"type": "col",
+"alt": 3458,
+"ancienne": "col/fenetre-superieure-du-tour-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p45973270102",
+"nom": "Aiguille Forbes",
+"type": "sommet",
+"alt": 3488,
+"ancienne": "sommet/aiguille-forbes-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p45974970148",
+"nom": "Fenêtre du Tour",
+"type": "col",
+"alt": 3414,
+"ancienne": "col/fenetre-du-tour-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p45999869964",
+"nom": "Col des Grands",
+"type": "col",
+"alt": 3080,
+"ancienne": "col/col-des-grands-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46002969906",
+"nom": "Pointes des Grands",
+"type": "sommet",
+"alt": 3101,
+"ancienne": "sommet/pointes-des-grands-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46004670158",
+"nom": "Col du Pissoir",
+"type": "col",
+"alt": 3149,
+"ancienne": "col/col-du-pissoir-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46005969844",
+"nom": "Pointe des Berons",
+"type": "sommet",
+"alt": 2964,
+"ancienne": "sommet/pointe-des-berons-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46007569935",
+"nom": "Croix des Berons",
+"type": "sommet",
+"alt": 2902,
+"ancienne": "sommet/croix-des-berons-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46019769812",
+"nom": "Les Grandes Otanes",
+"type": "sommet",
+"alt": 2679,
+"ancienne": "sommet/les-grandes-otanes-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46022569898",
+"nom": "Pointe du Midi",
+"type": "sommet",
+"alt": 2656,
+"ancienne": "sommet/pointe-du-midi-2656-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46023869525",
+"nom": "Balme - Vallorcine",
+"type": "station",
+"alt": 1992,
+"ancienne": "station/balme-vallorcine-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46026469703",
+"nom": "Col de Balme",
+"type": "col",
+"alt": 2191,
+"ancienne": "col/col-de-balme-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46026470039",
+"nom": "Tronc du Berger",
+"type": "sommet",
+"alt": 2238,
+"ancienne": "sommet/tronc-du-berger-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46031269665",
+"nom": "Tête de Balme",
+"type": "sommet",
+"alt": 2321,
+"ancienne": "sommet/tete-de-balme-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46033869698",
+"nom": "L'Arolette",
+"type": "sommet",
+"alt": 2330,
+"ancienne": "sommet/l-arolette-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46036369761",
+"nom": "Croix de Fer",
+"type": "sommet",
+"alt": 2343,
+"ancienne": "sommet/croix-de-fer-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46040469761",
+"nom": "Pointe du Van",
+"type": "sommet",
+"alt": 2278,
+"ancienne": "sommet/pointe-du-van-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46045968917",
+"nom": "Col de la Terrasse",
+"type": "col",
+"alt": 2648,
+"ancienne": "col/col-de-la-terrasse-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46046269753",
+"nom": "Carraye",
+"type": "sommet",
+"alt": 2132,
+"ancienne": "sommet/carraye-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46047570160",
+"nom": "Croix de Prélayes",
+"type": "sommet",
+"alt": 2365,
+"ancienne": "sommet/croix-de-prelayes-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46048268952",
+"nom": "Aiguille du Charmoz",
+"type": "sommet",
+"alt": 2654,
+"ancienne": "sommet/aiguille-du-charmoz-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46049769773",
+"nom": "Pas des Moutons",
+"type": "col",
+"alt": 1996,
+"ancienne": "col/pas-des-moutons-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46051469099",
+"nom": "Brèche du Perron",
+"type": "col",
+"alt": 2496,
+"ancienne": "col/breche-du-perron-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46051968728",
+"nom": "Le Cheval Blanc",
+"type": "sommet",
+"alt": 2831,
+"ancienne": "sommet/le-cheval-blanc-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46054169112",
+"nom": "Pointe de l'Ifala",
+"type": "sommet",
+"alt": 2651,
+"ancienne": "sommet/pointe-de-l-ifala-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46057568972",
+"nom": "La Veudale",
+"type": "sommet",
+"alt": 2492,
+"ancienne": "sommet/la-veudale-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46057769792",
+"nom": "Troutse à l'Aye",
+"type": "sommet",
+"alt": 2002,
+"ancienne": "sommet/troutse-a-l-aye-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46057770013",
+"nom": "Col de la Forclaz",
+"type": "col",
+"alt": 1527,
+"ancienne": "col/col-de-la-forclaz-1527-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46058069413",
+"nom": "Tête du Loup",
+"type": "sommet",
+"alt": 1665,
+"ancienne": "sommet/tete-du-loup-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46062268764",
+"nom": "Col du Grenairon",
+"type": "col",
+"alt": 2685,
+"ancienne": "col/col-du-grenairon-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46065069190",
+"nom": "Tête du Largey",
+"type": "sommet",
+"alt": 2022,
+"ancienne": "sommet/tete-du-largey-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46065268993",
+"nom": "Tête des Goilles",
+"type": "sommet",
+"alt": 2351,
+"ancienne": "sommet/tete-des-goilles-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46066068790",
+"nom": "Bas des Cavales",
+"type": "col",
+"alt": 2648,
+"ancienne": "col/bas-des-cavales-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46067169404",
+"nom": "Six Jeurs",
+"type": "sommet",
+"alt": 2062,
+"ancienne": "sommet/six-jeurs-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46068669373",
+"nom": "Col de la Gueulaz",
+"type": "col",
+"alt": 1965,
+"ancienne": "col/col-de-la-gueulaz-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46070868990",
+"nom": "Oeil de Bœuf",
+"type": "sommet",
+"alt": 2651,
+"ancienne": "sommet/oeil-de-boeuf-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46071469059",
+"nom": "Tête à Lugon",
+"type": "sommet",
+"alt": 2373,
+"ancienne": "sommet/tete-a-lugon-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46073668922",
+"nom": "Pointe de la Finive",
+"type": "sommet",
+"alt": 2838,
+"ancienne": "sommet/pointe-de-la-finive-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46078269482",
+"nom": "Tête à Gay",
+"type": "sommet",
+"alt": 2070,
+"ancienne": "sommet/tete-a-gay-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46078969369",
+"nom": "Bel Oiseau",
+"type": "sommet",
+"alt": 2631,
+"ancienne": "sommet/bel-oiseau-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46082669043",
+"nom": "Tête des Pelottes",
+"type": "sommet",
+"alt": 1997,
+"ancienne": "sommet/tete-des-pelottes-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46085369373",
+"nom": "Col du Bel Oiseau",
+"type": "col",
+"alt": 2560,
+"ancienne": "col/col-du-bel-oiseau-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46087368961",
+"nom": "Vers l'Homme",
+"type": "sommet",
+"alt": 2505,
+"ancienne": "sommet/vers-l-homme-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46087768885",
+"nom": "Col du Tenneverge",
+"type": "col",
+"alt": 2484,
+"ancienne": "col/col-du-tenneverge-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46096469528",
+"nom": "Dent de Fenestral",
+"type": "sommet",
+"alt": 2579,
+"ancienne": "sommet/dent-de-fenestral-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46096869494",
+"nom": "Col de Fenestral",
+"type": "col",
+"alt": 2451,
+"ancienne": "col/col-de-fenestral-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46099569562",
+"nom": "Tête Carrée",
+"type": "sommet",
+"alt": 2483,
+"ancienne": "sommet/tete-carree-2483-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46099769388",
+"nom": "Fontanabran",
+"type": "sommet",
+"alt": 2703,
+"ancienne": "sommet/fontanabran-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46101969324",
+"nom": "Col de Barberine",
+"type": "col",
+"alt": 2481,
+"ancienne": "col/col-de-barberine-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46102068902",
+"nom": "Tête des Rosses",
+"type": "sommet",
+"alt": 2935,
+"ancienne": "sommet/tete-des-rosses-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46131968276",
+"nom": "Grande Brèche",
+"type": "col",
+"alt": 2602,
+"ancienne": "col/grande-breche-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46132368297",
+"nom": "Dent des Sex Vernays",
+"type": "sommet",
+"alt": 2662,
+"ancienne": "sommet/dent-des-sex-vernays-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46133168373",
+"nom": "Corne à Tournier",
+"type": "sommet",
+"alt": 2738,
+"ancienne": "sommet/corne-a-tournier-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46134368098",
+"nom": "Col de Bostan",
+"type": "col",
+"alt": 2290,
+"ancienne": "col/col-de-bostan-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46137668157",
+"nom": "Tête de la Lanche des Aulx",
+"type": "sommet",
+"alt": 2233,
+"ancienne": "sommet/tete-de-la-lanche-des-aulx-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46142867959",
+"nom": "Col de Bretolet",
+"type": "col",
+"alt": 1936,
+"ancienne": "col/col-de-bretolet-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46147867945",
+"nom": "La Berthe",
+"type": "sommet",
+"alt": 1989,
+"ancienne": "sommet/la-berthe-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46150367929",
+"nom": "Col de Coux",
+"type": "col",
+"alt": 1920,
+"ancienne": "col/col-de-coux-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46151768174",
+"nom": "Croix d'Incrène",
+"type": "sommet",
+"alt": 1838,
+"ancienne": "sommet/croix-d-increne-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46153668255",
+"nom": "Sé Blanc",
+"type": "sommet",
+"alt": 1729,
+"ancienne": "sommet/se-blanc-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46154667905",
+"nom": "Le Vanet",
+"type": "sommet",
+"alt": 2134,
+"ancienne": "sommet/le-vanet-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46156567914",
+"nom": "Pointe de la Léchère",
+"type": "sommet",
+"alt": 2175,
+"ancienne": "sommet/pointe-de-la-lechere-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46166867979",
+"nom": "Pas de Bassachaux",
+"type": "sommet",
+"alt": 2125,
+"ancienne": "sommet/pas-de-bassachaux-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46169568213",
+"nom": "Pointe de Ripaille",
+"type": "sommet",
+"alt": 1927,
+"ancienne": "sommet/pointe-de-ripaille-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46172868055",
+"nom": "Pas de Chavanette",
+"type": "sommet",
+"alt": 2200,
+"ancienne": "sommet/pas-de-chavanette-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46175868455",
+"nom": "Croix du Culet",
+"type": "sommet",
+"alt": 1962,
+"ancienne": "sommet/croix-du-culet-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46177968070",
+"nom": "Pointe de Chavanette",
+"type": "sommet",
+"alt": 2219,
+"ancienne": "sommet/pointe-de-chavanette-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46180368201",
+"nom": "Pauvre Conche",
+"type": "sommet",
+"alt": 1977,
+"ancienne": "sommet/pauvre-conche-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46183168152",
+"nom": "Grande Conche",
+"type": "sommet",
+"alt": 2130,
+"ancienne": "sommet/grande-conche-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46185568670",
+"nom": "Sur Cou",
+"type": "col",
+"alt": 1350,
+"ancienne": "col/sur-cou-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46189767589",
+"nom": "Avoriaz",
+"type": "station",
+"alt": 1229,
+"ancienne": "station/avoriaz-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46190668165",
+"nom": "Pointe des Mossettes",
+"type": "sommet",
+"alt": 2277,
+"ancienne": "sommet/pointe-des-mossettes-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46190868285",
+"nom": "Collines des Crosets",
+"type": "sommet",
+"alt": 2033,
+"ancienne": "sommet/collines-des-crosets-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46191868213",
+"nom": "Portes de l'Hiver",
+"type": "col",
+"alt": 2096,
+"ancienne": "col/portes-de-l-hiver-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46192968232",
+"nom": "Croix de l'Hiver",
+"type": "sommet",
+"alt": 2155,
+"ancienne": "sommet/croix-de-l-hiver-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46194568313",
+"nom": "Col des Portes du Soleil",
+"type": "col",
+"alt": 1950,
+"ancienne": "col/col-des-portes-du-soleil-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46194868545",
+"nom": "Pas de Croisette",
+"type": "col",
+"alt": 1820,
+"ancienne": "col/pas-de-croisette-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46196468597",
+"nom": "La Croix de l'Aiguille",
+"type": "sommet",
+"alt": 1867,
+"ancienne": "sommet/la-croix-de-l-aiguille-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46200068411",
+"nom": "Point de l'Au",
+"type": "sommet",
+"alt": 2152,
+"ancienne": "sommet/point-de-l-au-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46202368451",
+"nom": "Col de l'Au",
+"type": "col",
+"alt": 2022,
+"ancienne": "col/col-de-l-au-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46206568325",
+"nom": "Champéry – Les Crosets – Champoussin – Morgins",
+"type": "station",
+"alt": 1822,
+"ancienne": "station/champery-les-crosets-champoussin-morgins-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46209068460",
+"nom": "Grande Aiguille",
+"type": "sommet",
+"alt": 1944,
+"ancienne": "sommet/grande-aiguille-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46211368475",
+"nom": "Pas des Champeys",
+"type": "col",
+"alt": 1893,
+"ancienne": "col/pas-des-champeys-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46214868114",
+"nom": "Pointe de Boccor",
+"type": "sommet",
+"alt": 2203,
+"ancienne": "sommet/pointe-de-boccor-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46218168506",
+"nom": "Pertuis Chetrain",
+"type": "col",
+"alt": 1851,
+"ancienne": "col/pertuis-chetrain-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46221567161",
+"nom": "Les Portes du Soleil",
+"type": "station",
+"alt": 1685,
+"ancienne": "station/les-portes-du-soleil-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46222668552",
+"nom": "La Truche",
+"type": "sommet",
+"alt": 1901,
+"ancienne": "sommet/la-truche-1901-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46227768672",
+"nom": "La Foilleuse",
+"type": "sommet",
+"alt": 1820,
+"ancienne": "sommet/la-foilleuse-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46228268752",
+"nom": "Col de l'Abréviau",
+"type": "col",
+"alt": 1628,
+"ancienne": "col/col-de-l-abreviau-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46230068208",
+"nom": "Tête de Linga",
+"type": "sommet",
+"alt": 2156,
+"ancienne": "sommet/tete-de-linga-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46239468351",
+"nom": "Plan des Mûres",
+"type": "sommet",
+"alt": 1895,
+"ancienne": "sommet/plan-des-mures-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46249768459",
+"nom": "Pas de Morgins",
+"type": "col",
+"alt": 1371,
+"ancienne": "col/pas-de-morgins-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46253868630",
+"nom": "Bec du Corbeau",
+"type": "sommet",
+"alt": 1992,
+"ancienne": "sommet/bec-du-corbeau-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46257768876",
+"nom": "Pointe de Bellevue",
+"type": "sommet",
+"alt": 2042,
+"ancienne": "sommet/pointe-de-bellevue-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46258268731",
+"nom": "Portes de Culet",
+"type": "col",
+"alt": 1787,
+"ancienne": "col/portes-de-culet-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46261568581",
+"nom": "Rocher de la Tête Noire",
+"type": "sommet",
+"alt": 1688,
+"ancienne": "sommet/rocher-de-la-tete-noire-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46262368178",
+"nom": "Espace Liberté",
+"type": "station",
+"alt": 1540,
+"ancienne": "station/espace-liberte-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46262868949",
+"nom": "Pointe de Dréveneuse",
+"type": "sommet",
+"alt": 2009,
+"ancienne": "sommet/pointe-de-dreveneuse-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46263968563",
+"nom": "Snowpark de Chatel Secteur SUPER CHATEL",
+"type": "station",
+"alt": 1589,
+"ancienne": "station/snowpark-de-chatel-secteur-super-chatel-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46278668631",
+"nom": "Col de Folière",
+"type": "col",
+"alt": 1908,
+"ancienne": "col/col-de-foliere-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46280068649",
+"nom": "Pointe des Ombrieux",
+"type": "sommet",
+"alt": 1981,
+"ancienne": "sommet/pointe-des-ombrieux-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46283668643",
+"nom": "Portes d'Onne",
+"type": "col",
+"alt": 1911,
+"ancienne": "col/portes-d-onne-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46290068615",
+"nom": "Tour de Don",
+"type": "sommet",
+"alt": 1998,
+"ancienne": "sommet/tour-de-don-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46290468510",
+"nom": "Tête du Tronchey",
+"type": "sommet",
+"alt": 1913,
+"ancienne": "sommet/tete-du-tronchey-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46292368541",
+"nom": "Crête de Chaux Longe",
+"type": "sommet",
+"alt": 1882,
+"ancienne": "sommet/crete-de-chaux-longe-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46294368439",
+"nom": "Pointe de Mouet",
+"type": "sommet",
+"alt": 1934,
+"ancienne": "sommet/pointe-de-mouet-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46296268385",
+"nom": "Saix Rouge",
+"type": "sommet",
+"alt": 1943,
+"ancienne": "sommet/saix-rouge-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46298068358",
+"nom": "Col de Chétillon / Col de la Basse",
+"type": "col",
+"alt": 1873,
+"ancienne": "col/col-de-chetillon-col-de-la-basse-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46298068558",
+"nom": "Païeux",
+"type": "col",
+"alt": 1677,
+"ancienne": "col/paieux-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46299868348",
+"nom": "Haut Sex",
+"type": "sommet",
+"alt": 1961,
+"ancienne": "sommet/haut-sex-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46303368285",
+"nom": "Col de Recon / Col de Rapenaz",
+"type": "col",
+"alt": 1735,
+"ancienne": "col/col-de-recon-col-de-rapenaz-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46303968584",
+"nom": "La Jorette",
+"type": "sommet",
+"alt": 1643,
+"ancienne": "sommet/la-jorette-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46306168303",
+"nom": "La Truche",
+"type": "sommet",
+"alt": 1828,
+"ancienne": "sommet/la-truche-1828-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46312268244",
+"nom": "Aiguille de Braitaz",
+"type": "sommet",
+"alt": 1910,
+"ancienne": "sommet/aiguille-de-braitaz-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46312768295",
+"nom": "Corne de Conches",
+"type": "sommet",
+"alt": 1831,
+"ancienne": "sommet/corne-de-conches-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46313068215",
+"nom": "Col d'Outanne",
+"type": "col",
+"alt": 1856,
+"ancienne": "col/col-d-outanne-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46316868259",
+"nom": "Lanche du Brêlon",
+"type": "col",
+"alt": 1815,
+"ancienne": "col/lanche-du-brelon-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46319068399",
+"nom": "La Braye",
+"type": "sommet",
+"alt": 1788,
+"ancienne": "sommet/la-braye-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46320468063",
+"nom": "Pointe d'Arvoin",
+"type": "sommet",
+"alt": 2019,
+"ancienne": "sommet/pointe-d-arvoin-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46322568508",
+"nom": "Le Planellet",
+"type": "sommet",
+"alt": 1695,
+"ancienne": "sommet/le-planellet-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46323368185",
+"nom": "Pertuis",
+"type": "col",
+"alt": 1718,
+"ancienne": "col/pertuis-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46324968256",
+"nom": "Les Sés du Palatieu",
+"type": "sommet",
+"alt": 1786,
+"ancienne": "sommet/les-ses-du-palatieu-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46325568458",
+"nom": "Col du Blancsex",
+"type": "col",
+"alt": 1567,
+"ancienne": "col/col-du-blancsex-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46325668293",
+"nom": "Sex du Palatieu",
+"type": "sommet",
+"alt": 1757,
+"ancienne": "sommet/sex-du-palatieu-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46326868365",
+"nom": "Blancsex",
+"type": "sommet",
+"alt": 1747,
+"ancienne": "sommet/blancsex-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46331067966",
+"nom": "Saix de la Calaz",
+"type": "sommet",
+"alt": 2179,
+"ancienne": "sommet/saix-de-la-calaz-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46332467907",
+"nom": "Rochers de Chaudin",
+"type": "sommet",
+"alt": 2300,
+"ancienne": "sommet/rochers-de-chaudin-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46335267999",
+"nom": "Col de Chaudin",
+"type": "col",
+"alt": 2096,
+"ancienne": "col/col-de-chaudin-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46336567844",
+"nom": "Tête de Lanche Noir",
+"type": "sommet",
+"alt": 2350,
+"ancienne": "sommet/tete-de-lanche-noir-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46336568087",
+"nom": "Sur l'Enfer",
+"type": "sommet",
+"alt": 2132,
+"ancienne": "sommet/sur-l-enfer-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46338968168",
+"nom": "Chambairy",
+"type": "sommet",
+"alt": 2202,
+"ancienne": "sommet/chambairy-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46343368393",
+"nom": "Col de Taney",
+"type": "col",
+"alt": 1440,
+"ancienne": "col/col-de-taney-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46344668478",
+"nom": "Le Tâche",
+"type": "sommet",
+"alt": 1691,
+"ancienne": "sommet/le-tache-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46346967794",
+"nom": "Col d'Ugeon",
+"type": "col",
+"alt": 2018,
+"ancienne": "col/col-d-ugeon-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46348567885",
+"nom": "Pas de Lovenex",
+"type": "col",
+"alt": 1850,
+"ancienne": "col/pas-de-lovenex-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46349268606",
+"nom": "La Suche",
+"type": "sommet",
+"alt": 1541,
+"ancienne": "sommet/la-suche-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46350267995",
+"nom": "Mont Gardy",
+"type": "sommet",
+"alt": 2201,
+"ancienne": "sommet/mont-gardy-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46351168330",
+"nom": "Alamont",
+"type": "sommet",
+"alt": 1900,
+"ancienne": "sommet/alamont-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46351768400",
+"nom": "Le Fratsi",
+"type": "sommet",
+"alt": 1764,
+"ancienne": "sommet/le-fratsi-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46352367828",
+"nom": "Grande Miette",
+"type": "sommet",
+"alt": 1937,
+"ancienne": "sommet/grande-miette-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46352368141",
+"nom": "Grande Jumelle",
+"type": "sommet",
+"alt": 2215,
+"ancienne": "sommet/grande-jumelle-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46353668021",
+"nom": "Mont Valeur",
+"type": "sommet",
+"alt": 2147,
+"ancienne": "sommet/mont-valeur-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46354167834",
+"nom": "Col de la Croix",
+"type": "col",
+"alt": 1755,
+"ancienne": "col/col-de-la-croix-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46354868188",
+"nom": "Col des Crosses",
+"type": "col",
+"alt": 1970,
+"ancienne": "col/col-des-crosses-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46356967812",
+"nom": "Plan du Pré",
+"type": "sommet",
+"alt": 1877,
+"ancienne": "sommet/plan-du-pre-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46357468212",
+"nom": "Grammont",
+"type": "sommet",
+"alt": 2172,
+"ancienne": "sommet/grammont-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46361568210",
+"nom": "Pointe de la Chaumény",
+"type": "sommet",
+"alt": 2068,
+"ancienne": "sommet/pointe-de-la-chaumeny-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46364568367",
+"nom": "Croix de la Lé",
+"type": "sommet",
+"alt": 1872,
+"ancienne": "sommet/croix-de-la-le-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46364668435",
+"nom": "Tête du Praillon",
+"type": "sommet",
+"alt": 1632,
+"ancienne": "sommet/tete-du-praillon-74",
+"ancien_dep": "74",
+"dep": "CH-VS"
+},
+{
+"id": "p46411560933",
+"nom": "La Baudichonne",
+"type": "col",
+"alt": 1401,
+"ancienne": "col/la-baudichonne-01",
+"ancien_dep": "01",
+"dep": "CH-VD"
+},
+{
+"id": "p46425660996",
+"nom": "La Dôle",
+"type": "sommet",
+"alt": 1678,
+"ancienne": "sommet/la-dole-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46429961257",
+"nom": "La Barillette",
+"type": "col",
+"alt": 1528,
+"ancienne": "col/la-barillette-01",
+"ancien_dep": "01",
+"dep": "CH-VD"
+},
+{
+"id": "p46430561231",
+"nom": "La Barillette",
+"type": "sommet",
+"alt": 1528,
+"ancienne": "sommet/la-barillette-01",
+"ancien_dep": "01",
+"dep": "CH-VD"
+},
+{
+"id": "p46432661036",
+"nom": "Col de Porte",
+"type": "col",
+"alt": 1557,
+"ancienne": "col/col-de-porte-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46434761068",
+"nom": "Pointe de Poêle Chaud",
+"type": "sommet",
+"alt": 1628,
+"ancienne": "sommet/pointe-de-poele-chaud-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46438861133",
+"nom": "Pointe de Fin Château",
+"type": "sommet",
+"alt": 1555,
+"ancienne": "sommet/pointe-de-fin-chateau-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46439660792",
+"nom": "Dôle-Tuffes",
+"type": "station",
+"alt": 1291,
+"ancienne": "station/dole-tuffes-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46444261522",
+"nom": "Saint-Cergue",
+"type": "station",
+"alt": 1111,
+"ancienne": "station/saint-cergue-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46446560479",
+"nom": "Les Rousses",
+"type": "station",
+"alt": 1179,
+"ancienne": "station/les-rousses-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46451561051",
+"nom": "La Trélasse",
+"type": "station",
+"alt": 1195,
+"ancienne": "station/la-trelasse-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46454660877",
+"nom": "Col de la Givrine",
+"type": "col",
+"alt": 1226,
+"ancienne": "col/col-de-la-givrine-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46484261157",
+"nom": "Le Noirmont",
+"type": "sommet",
+"alt": 1567,
+"ancienne": "sommet/le-noirmont-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46491561182",
+"nom": "Le Noirmont-des-Français",
+"type": "sommet",
+"alt": 1547,
+"ancienne": "sommet/le-noirmont-des-francais-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46498561481",
+"nom": "Mont Pelé",
+"type": "sommet",
+"alt": 1531,
+"ancienne": "sommet/mont-pele-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46499761313",
+"nom": "Crêt des Danses",
+"type": "sommet",
+"alt": 1533,
+"ancienne": "sommet/cret-des-danses-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46502761565",
+"nom": "Mont Sâla",
+"type": "sommet",
+"alt": 1511,
+"ancienne": "sommet/mont-sala-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46575162201",
+"nom": "Le Brassus",
+"type": "station",
+"alt": 1224,
+"ancienne": "station/le-brassus-39",
+"ancien_dep": "39",
+"dep": "CH-VD"
+},
+{
+"id": "p46659163481",
+"nom": "Col de Pétra Félix",
+"type": "col",
+"alt": 1144,
+"ancienne": "col/col-de-petra-felix-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46680763569",
+"nom": "Dent de Vaulion – Le Morez",
+"type": "station",
+"alt": 1325,
+"ancienne": "station/dent-de-vaulion-le-morez-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46685363370",
+"nom": "Col du Mont d'Orzeires",
+"type": "col",
+"alt": 1060,
+"ancienne": "col/col-du-mont-d-orzeires-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46749363565",
+"nom": "Métabief",
+"type": "station",
+"alt": 1369,
+"ancienne": "station/metabief-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46772464662",
+"nom": "Le Suchet",
+"type": "sommet",
+"alt": 1588,
+"ancienne": "sommet/le-suchet-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46789364596",
+"nom": "Col routier de l'Aiguillon",
+"type": "col",
+"alt": 1283,
+"ancienne": "col/col-routier-de-l-aiguillon-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46791264724",
+"nom": "Aiguilles de Baulmes",
+"type": "sommet",
+"alt": 1560,
+"ancienne": "sommet/aiguilles-de-baulmes-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46791764662",
+"nom": "Col de l'Aiguillon",
+"type": "col",
+"alt": 1324,
+"ancienne": "col/col-de-l-aiguillon-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46829964950",
+"nom": "Col des Etroits",
+"type": "col",
+"alt": 1152,
+"ancienne": "col/col-des-etroits-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46834465306",
+"nom": "Sainte-Croix / Les Rasses",
+"type": "station",
+"alt": 1385,
+"ancienne": "station/sainte-croix-les-rasses-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46842965279",
+"nom": "Petites Roches",
+"type": "sommet",
+"alt": 1583,
+"ancienne": "sommet/petites-roches-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46851865383",
+"nom": "Le Chasseron",
+"type": "sommet",
+"alt": 1607,
+"ancienne": "sommet/le-chasseron-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46868865489",
+"nom": "La Robella",
+"type": "station",
+"alt": 1415,
+"ancienne": "station/la-robella-25",
+"ancien_dep": "25",
+"dep": "CH-VD"
+},
+{
+"id": "p46978965613",
+"nom": "Col France",
+"type": "col",
+"alt": 1121,
+"ancienne": "col/col-france-25",
+"ancien_dep": "25",
+"dep": "CH-NE"
+},
+{
+"id": "p47030567480",
+"nom": "Sommartel / Le Locle",
+"type": "station",
+"alt": 1206,
+"ancienne": "station/sommartel-le-locle-25",
+"ancien_dep": "25",
+"dep": "CH-NE"
+},
+{
+"id": "p47036766711",
+"nom": "Site du Meix Musy",
+"type": "station",
+"alt": 1161,
+"ancienne": "station/site-du-meix-musy-25",
+"ancien_dep": "25",
+"dep": "CH-NE"
+},
+{
+"id": "p47050867202",
+"nom": "Col des Roches",
+"type": "col",
+"alt": 920,
+"ancienne": "col/col-des-roches-25",
+"ancien_dep": "25",
+"dep": "CH-NE"
+},
+{
+"id": "p47099868043",
+"nom": "Chapeau-Râblé - La Chaux-de-Fonds",
+"type": "station",
+"alt": 1176,
+"ancienne": "station/chapeau-rable-la-chaux-de-fonds-25",
+"ancien_dep": "25",
+"dep": "CH-NE"
+},
+{
+"id": "p47131268887",
+"nom": "Le Crêt de la Borne",
+"type": "col",
+"alt": 1069,
+"ancienne": "col/le-cret-de-la-borne-25",
+"ancien_dep": "25",
+"dep": "CH-BE"
+},
+{
+"id": "p47172968601",
+"nom": "Haut de la Montée",
+"type": "col",
+"alt": 828,
+"ancienne": "col/haut-de-la-montee-25",
+"ancien_dep": "25",
+"dep": "CH-JU"
+},
+{
+"id": "p47370170514",
+"nom": "Col de Montvoie",
+"type": "col",
+"alt": 858,
+"ancienne": "col/col-de-montvoie-25",
+"ancien_dep": "25",
+"dep": "CH-JU"
+},
+{
+"id": "p47372971414",
+"nom": "Col de la Croix",
+"type": "col",
+"alt": 789,
+"ancienne": "col/col-de-la-croix-25",
+"ancien_dep": "25",
+"dep": "CH-JU"
+},
+{
+"id": "p47384872191",
+"nom": "Col des Rangiers",
+"type": "col",
+"alt": 856,
+"ancienne": "col/col-des-rangiers-68",
+"ancien_dep": "68",
+"dep": "CH-JU"
+},
+{
+"id": "p47450474588",
+"nom": "Challpass",
+"type": "col",
+"alt": 746,
+"ancienne": "col/challpass-68",
+"ancien_dep": "68",
+"dep": "CH-BL"
+},
+{
+"id": "p47457274846",
+"nom": "Mätzlerchrüz",
+"type": "col",
+"alt": 788,
+"ancienne": "col/matzlerchruz-68",
+"ancien_dep": "68",
+"dep": "CH-SO"
+},
+{
+"id": "p49758651454",
+"nom": "Col des Quatre Chemins",
+"type": "col",
+"alt": 426,
+"ancienne": "col/col-des-quatre-chemins-08",
+"ancien_dep": "08",
+"dep": "BE-WLX"
+},
+{
+"id": "p49767451374",
+"nom": "Col du Monument Dubois",
+"type": "col",
+"alt": 417,
+"ancienne": "col/col-du-monument-dubois-08",
+"ancien_dep": "08",
+"dep": "BE-WLX"
+},
+{
+"id": "p49795150135",
+"nom": "Col de Corbion",
+"type": "col",
+"alt": 392,
+"ancienne": "col/col-de-corbion-08",
+"ancien_dep": "08",
+"dep": "BE-WLX"
+},
+{
+"id": "p49801750965",
+"nom": "Col du Saty",
+"type": "col",
+"alt": 365,
+"ancienne": "col/col-du-saty-08",
+"ancien_dep": "08",
+"dep": "BE-WLX"
+},
+{
+"id": "p49811750873",
+"nom": "Col de la Sentinelle",
+"type": "col",
+"alt": 382,
+"ancienne": "col/col-de-la-sentinelle-08",
+"ancien_dep": "08",
+"dep": "BE-WLX"
+},
+{
+"id": "p49823548913",
+"nom": "Col de la Bonne idée",
+"type": "col",
+"alt": 341,
+"ancienne": "col/col-de-la-bonne-idee-08",
+"ancien_dep": "08",
+"dep": "BE-WNA"
+},
+{
+"id": "p49843750164",
+"nom": "Col du Routi",
+"type": "col",
+"alt": 375,
+"ancienne": "col/col-du-routi-08",
+"ancien_dep": "08",
+"dep": "BE-WLX"
+},
+{
+"id": "p49892248871",
+"nom": "Col de Hérisson",
+"type": "col",
+"alt": 350,
+"ancienne": "col/col-de-herisson-08",
+"ancien_dep": "08",
+"dep": "BE-WNA"
+},
+{
+"id": "p49895349020",
+"nom": "Col de Conrad",
+"type": "col",
+"alt": 372,
+"ancienne": "col/col-de-conrad-08",
+"ancien_dep": "08",
+"dep": "BE-WNA"
+},
+{
+"id": "p49909648904",
+"nom": "Col de la Barrière de Moiterne",
+"type": "col",
+"alt": 382,
+"ancienne": "col/col-de-la-barriere-de-moiterne-08",
+"ancien_dep": "08",
+"dep": "BE-WNA"
+}
+]

@@ -1,0 +1,179 @@
+{
+ "mode": "population seulement",
+ "date": "2026-12-17 13:38 UTC",
+ "pays": {
+  "BE": {
+   "communes": 565,
+   "retrouvees": 565,
+   "sans_population_gardees": 0,
+   "absentes_de_la_source": [],
+   "total_avant": 11867634,
+   "total_apres": 11867634,
+   "changees": 0,
+   "plus_grands_changements": [],
+   "applique": true
+  },
+  "CH": {
+   "communes": 2096,
+   "retrouvees": 2096,
+   "sans_population_gardees": 0,
+   "absentes_de_la_source": [],
+   "total_avant": 9107384,
+   "total_apres": 9107384,
+   "changees": 0,
+   "plus_grands_changements": [],
+   "applique": true
+  },
+  "LU": {
+   "communes": 99,
+   "retrouvees": 99,
+   "sans_population_gardees": 0,
+   "absentes_de_la_source": [],
+   "total_avant": 281987,
+   "total_apres": 693107,
+   "changees": 99,
+   "plus_grands_changements": [
+    [
+     "Luxembourg",
+     57315,
+     138818
+    ],
+    [
+     "Esch-sur-Alzette",
+     15517,
+     38305
+    ],
+    [
+     "Differdange",
+     12428,
+     31424
+    ],
+    [
+     "Dudelange",
+     9323,
+     22460
+    ],
+    [
+     "Pétange",
+     8606,
+     21396
+    ],
+    [
+     "Sanem",
+     8076,
+     19778
+    ],
+    [
+     "Hesperange",
+     7090,
+     17392
+    ],
+    [
+     "Mamer",
+     4736,
+     11855
+    ],
+    [
+     "Schifflange",
+     4877,
+     11860
+    ],
+    [
+     "Bettembourg",
+     4838,
+     11718
+    ],
+    [
+     "Käerjeng",
+     4828,
+     11443
+    ],
+    [
+     "Mersch",
+     4370,
+     10947
+    ],
+    [
+     "Strassen",
+     4595,
+     11093
+    ],
+    [
+     "Ettelbruck",
+     4180,
+     10099
+    ],
+    [
+     "Kayl",
+     4127,
+     10007
+    ]
+   ],
+   "applique": true
+  }
+ },
+ "sources": {
+  "be_wikidata": {
+   "nom": "Wikidata, communes de Belgique (code INS P1567) : coordonnées, codes postaux, noms fr/nl/de, population de repli",
+   "url": "https://query.wikidata.org/",
+   "licence": "CC0 1.0",
+   "communes": 566
+  },
+  "be_population": {
+   "nom": "Statbel, population par lieu de résidence au 1er janvier 2026 (TF_SOC_POP_STRUCT_2026)",
+   "url": "https://statbel.fgov.be/sites/default/files/files/opendata/bevolking%20naar%20woonplaats%2C%20nationaliteit%20burgelijke%20staat%20%2C%20leeftijd%20en%20geslacht/TF_SOC_POP_STRUCT_2026.zip",
+   "licence": "Licence Open Data de Statbel (réutilisation libre, mention de la source : Statbel)",
+   "communes": 565
+  },
+  "ch_localites": {
+   "nom": "swisstopo, Répertoire officiel des localités avec NPA (WGS 84), AMTOVZ_CSV_WGS84/AMTOVZ_CSV_WGS84.csv",
+   "url": "https://data.geo.admin.ch/ch.swisstopo-vd.ortschaftenverzeichnis_plz/ortschaftenverzeichnis_plz/ortschaftenverzeichnis_plz_4326.csv.zip",
+   "licence": "Open use. Must provide the source (Office fédéral de topographie swisstopo)",
+   "lignes": 5719
+  },
+  "ch_wikidata": {
+   "nom": "Wikidata, communes suisses (numéro OFS P771) : noms français, point du centre, population de repli",
+   "url": "https://query.wikidata.org/",
+   "licence": "CC0 1.0",
+   "communes": 2168
+  },
+  "ch_population": {
+   "nom": "swisstopo swissBOUNDARIES3D (habitants par commune, chiffres de l'OFS), swissboundaries3d_2027-01",
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissboundaries3d/swissboundaries3d_2027-01/swissboundaries3d_2027-01_2056_5728.shp.zip",
+   "licence": "Open use. Must provide the source (Office fédéral de topographie swisstopo)",
+   "communes": 2111
+  },
+  "lu_population": {
+   "nom": "Registre national des personnes physiques (CTIE), population par commune",
+   "url": "https://download.data.public.lu/resources/registre-national-des-personnes-physiques-rnpp-population-par-commune-population-per-municipality/20261002-164356/01-10-2026-rnrpp-population-commune.csv",
+   "licence": "CC0 1.0 (data.public.lu)",
+   "communes": 100,
+   "colonnes": [
+    "COMMUNE_CODE",
+    "COMMUNE_NOM",
+    "FEMMES_MINEURES",
+    "HOMMES_MINEURS",
+    "FEMMES_MAJEURES",
+    "HOMMES_MAJEURS"
+   ],
+   "colonne_nom": "COMMUNE_NOM",
+   "colonnes_population": [
+    "FEMMES_MINEURES",
+    "HOMMES_MINEURS",
+    "FEMMES_MAJEURES",
+    "HOMMES_MAJEURS"
+   ]
+  },
+  "lu_wikidata": {
+   "nom": "Wikidata, communes du Luxembourg (rapprochées par le nom) : coordonnées, codes postaux, noms luxembourgeois et allemands",
+   "url": "https://query.wikidata.org/",
+   "licence": "CC0 1.0",
+   "objets": 104
+  }
+ },
+ "avertissements": [
+  "Suisse : 2 communes placées sur une de leurs localités (ni centre dans Wikidata, ni localité du même nom) : ['Staatswald Galm', 'Comunanza Cadenazzo/Monteceneri']",
+  "Suisse : 2 territoires sans habitants ni localité laissés de côté : ['Staatswald Galm', 'Comunanza Cadenazzo/Monteceneri']"
+ ],
+ "comptes": {}
+}
