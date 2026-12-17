@@ -23,7 +23,8 @@ PARTIES = ('arome', 'ifs', 'arpege', 'icon', 'noaa', 'montagne', 'ens')
 FORMAT = 1                                    # à changer si le contenu d'une partie change de forme (les reprises d'un autre format sont écartées)
 DOS = os.environ.get('PARTIES', 'parties')
 AGE_MAX = dict(arome=15, ifs=48, arpege=36, icon=36, noaa=42, montagne=48, ens=36)   # âge maximal (h, depuis l'heure du run) d'une partie reprise
-CODE = ('collecte.py', 'modeles.py', 'ens.py', 'montagne.py', 'gradient.py', 'lpn.py', 'parallele.py', 'villes.json', 'site/communes.json', 'site/sommets.json', 'stations3d.json', 'grilles.json')
+CODE = ('collecte.py', 'modeles.py', 'ens.py', 'montagne.py', 'gradient.py', 'lpn.py', 'parallele.py', 'villes.json', 'site/communes.json', 'site/sommets.json', 'stations3d.json', 'grilles.json',
+        'site/complements/sommets-bas.json', 'site/complements/be.json', 'site/complements/ch.json', 'site/complements/lu.json')   # lieux lus à la demande (collecte.complements)
 ENVS = ('HEURES', 'ZONE', 'ISO0', 'ISO0_IFS', 'GRADIENT', 'ARCHIVE_STATIONS')
 log = lambda *a: print(*a, flush=True)
 heure = lambda s: dt.datetime.fromisoformat(s.replace('Z', '+00:00'))

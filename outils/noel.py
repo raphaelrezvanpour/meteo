@@ -55,7 +55,7 @@ GLO = LON0 + (np.arange(GW) + .5) / K
 GLA = iy(my(LATN) - (np.arange(GH) + .5) / K)
 
 # ---------------------------------------------------------------- points : communes françaises, villes et stations voisines
-COM = [c for c in json.load(open('site/communes.json')) if c[2][:1].isdigit()]   # [nom, insee, dép, lat, lon, population, altitude] ; communes françaises seulement (la Belgique, la Suisse et le Luxembourg sont dans ETR ; elles sont à la fin de communes.json, les rangs par département ne bougent pas)
+COM = json.load(open('site/communes.json'))          # [nom, insee, dép, lat, lon, population, altitude]
 ST3 = json.load(open('site/st/stations3d.json'))
 # Belgique, Suisse, Luxembourg : villes et stations (coordonnées du centre ; altitude None = lue sur le relief)
 ETR = [
