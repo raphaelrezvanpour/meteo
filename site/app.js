@@ -2875,6 +2875,9 @@ const TST = [[25, '#F0A818'], [16, '#7DBB3C'], [8, '#19B09A'], [0, '#2686F0'], [
 // rangées par intérêt. Seulement ce que le site a vraiment heure par heure pour le lieu (fichier du département, AROME) ; iso 0 et pression d'AROME,
 // sinon (heure manquante dans la collecte) interpolés entre les pas de 3 h du mélange de modèles, comme dans les cartes des jours.
 // Lignes « Neige dès » et « Orage » : seulement quand elles disent quelque chose (il tombe quelque chose, risque d'orage d'au moins 20 %).
+// maquettes du bouton « Plus de données » (17/12, rien par défaut) : ?pd=a reflet qui le traverse 2 fois à la première vue ; ?pd=b bouton bleu pâle, icône +
+// et libellé détaillé ; ?pd=c les deux, un seul reflet. Reflet seulement tant que « Plus de données » n'a jamais été ouvert dans ce navigateur (clé hplus-vu)
+const PD = (() => { try { const q = new URLSearchParams(location.search).get('pd'); return q === 'a' || q === 'b' || q === 'c' ? q : ''; } catch (e) { return ''; } })();
 const HPLUS = (() => { try { return new URLSearchParams(location.search).get('hplus') !== '0'; } catch (e) { return true; } })();   // « Plus de données » pour tous (17/12) ; ?hplus=0 : sans
 const rosee = (t, h) => { if (t == null || !(h > 0)) return null; const g = Math.log(Math.min(h, 100) / 100) + 17.62 * t / (243.12 + t); return 243.12 * g / (17.62 - g); };   // point de rosée (formule de Magnus)
 // iso 0 et « neige dès » d'une heure k (lignes Iso 0 et Neige dès) : même iso 0 pour l'affichage et pour borner la limite (capI)
@@ -2980,6 +2983,10 @@ function HeuresV({ S, c, t, setT, grand }) {
   const k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), ks = MH().filter(k => k >= k0), ref = useRef(null), [lw, setLw] = useState(0);
   useEffect(() => { const el = ref.current; if (!el || !window.ResizeObserver) return; const ro = new ResizeObserver(() => setLw(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);
   const [hp, setHp] = useState(() => HPLUS && !!mem('hplus', false)), LW = HPV2 && HPLUS && hp ? 92 : 0;
+  const pdB = useRef(null), [brille, setBrille] = useState(false);
+  useEffect(() => { if (!PD || PD === 'b' || hp || brille || mem('hplus-vu', false)) return; const el = pdB.current; if (!el || !window.IntersectionObserver) return;
+    let t = 0; const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); t = setTimeout(() => setBrille(true), 400); } }, { threshold: 1 });
+    io.observe(el); return () => { io.disconnect(); clearTimeout(t); }; }, [hp]);
   // v2 dépliée : colonnes jusqu'à 44 px pour voir autant d'heures qu'avant malgré la colonne de gauche
   const CW = Math.max(LW ? 44 : grand ? 50 : 46, lw ? Math.floor((lw - 2 - LW) / ks.length * 10) / 10 : 0), W = ks.length * CW, H = 78, ts = ks.map(k => S.tt[k]), lo = Math.min(...ts), hi = Math.max(...ts), sp = Math.max(4, hi - lo), Y = v => 26 + (H - 34) * (hi - v) / sp;
   const pts = ks.map((k, i) => [CW * (i + .5), Y(S.tt[k])]), d = curve(pts);
@@ -2988,7 +2995,7 @@ function HeuresV({ S, c, t, setT, grand }) {
   const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) ? ks.indexOf(t) : 0, pp = S.pp && ks.some(k => S.pp[k] != null), cf = pp ? peaConf(S, k0) : null;
   const glisse = dx => ref.current && ref.current.scrollBy({ left: dx, behavior: 'smooth' });
   const choisir = k => setT && setT(k);
-  const basc = () => { const v = !hp; setHp(v); keep('hplus', v); MESURE.ev('plus_donnees', { action: v ? 'ouvre' : 'ferme', endroit: MQM.matches ? 'mobile' : 'ordi' }); }, XL = HPLUS && hp && !HPV2 ? hpLignes(S, c, ks) : null, V2 = HPV2 && HPLUS && hp;
+  const basc = () => { const v = !hp; setHp(v); keep('hplus', v); if (v) keep('hplus-vu', 1); MESURE.ev('plus_donnees', { action: v ? 'ouvre' : 'ferme', endroit: MQM.matches ? 'mobile' : 'ordi' }); }, XL = HPLUS && hp && !HPV2 ? hpLignes(S, c, ks) : null, V2 = HPV2 && HPLUS && hp;
   // v2 dépliée : colonne de gauche collée (libellés de la frise et des familles), la frise et les familles commencent à sa droite
   const LG = (ic, t, tc) => html`<span class="v2lb">${ic && html`<svg class="v2ic" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ic }}/>`}<span>${tc || t}</span></span>`;
   const RW = (lb, v) => V2 ? html`<div class="v2l"><div class="v2g">${lb}</div>${v}</div>` : v;
@@ -3006,7 +3013,7 @@ function HeuresV({ S, c, t, setT, grand }) {
       ${RW(LG(IC2.v, 'Vent et rafales', 'Vent'), html`<div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">raf.</i>${S.g[k]}</b>` : html`<small><i class="rafl">raf.</i>${S.g[k]}</small>`}</span>`)}</div>`)}</div>
       ${HPV2 && HPLUS && hp ? html`<${HpPlus2} S=${S} c=${c} ks=${ks} CW=${CW} LW=${LW} grand=${grand}/>` : XL && html`<div class="vm-plus" id="vm-plus">${XL.map(l => html`<div class="vm-xl"><span class="vm-xn">${l.n}<small>${l.u}</small></span></div><div class=${'vm-row vm-x' + (l.k ? ' ' + l.k : '')} style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${l.c}</div>`)}</div>`}
     </div></div></div>
-    <p class=${'vm-leg' + (HPLUS ? ' vm-leg2' : '')}><span>Pluie (mm)${pp ? ' · risque (%)' : ''} · vent et <b>rafales</b> (km/h)${DH < N ? ` · toutes les 3 h au-delà de ${titre(DH)}` : ''}</span>${HPLUS && html`<button type="button" class="vm-hp" aria-expanded=${hp} aria-controls="vm-plus" onClick=${basc}>${hp ? 'Moins de données' : 'Plus de données'}<i aria-hidden="true">${hp ? '▴' : '▾'}</i></button>`}${!grand && !HPLUS && html`<span>Faites glisser →</span>`}</p>
+    <p class=${'vm-leg' + (HPLUS ? ' vm-leg2' : '')}><span>Pluie (mm)${pp ? ' · risque (%)' : ''} · vent et <b>rafales</b> (km/h)${DH < N ? ` · toutes les 3 h au-delà de ${titre(DH)}` : ''}</span>${HPLUS && html`<button type="button" ref=${pdB} class=${'vm-hp' + (PD ? ' pd-' + PD : '') + (brille && !hp ? ' pd-brille' : '')} aria-expanded=${hp} aria-controls="vm-plus" onClick=${basc}>${PD === 'b' || PD === 'c' ? html`<svg class="pd-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d=${hp ? 'M4 7h6' : 'M4 7h6M7 4v6'} stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>${hp ? 'Moins de données' : html`<span>Plus de données</span><span class="pd-d"> : altitude, humidité, nuages, pression</span>`}` : html`${hp ? 'Moins de données' : 'Plus de données'}<i aria-hidden="true">${hp ? '▴' : '▾'}</i>`}</button>`}${!grand && !HPLUS && html`<span>Faites glisser →</span>`}</p>
     </section>`;
 }
 
