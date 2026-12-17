@@ -650,6 +650,59 @@ def densifie3(jours, src, la, lo, fin=None):
         else: Z = Z.astype(object); Z[~fi] = None; out[k] = Z.tolist()   # valeur inconnue : None, comme à l'origine
     jours.update(out, pas=neuf, pas_gfs=aj)   # tout d'un coup (une erreur en route laisse les jours intacts) ; pas_gfs : échéances ajoutées, le site peut le dire
     return aj
+# ---------- pluie heure par heure : méthode (3b) de l'étude du 17/12 (« l'heure vient du consensus, les intensités des trois modèles ») ----------
+# Validée par Raph le 17/12 (poids 0,6 / 0,2 / 0,2). Sur 10/12 12Z -> 17/12 09Z (stations archivées + villes, J+1), contre la recette d'avant
+# (heures d'AROME, quantité corrigée par les modèles d'accord) : ETS 3 h (>= 0,2 mm) 0,238 contre 0,219, fausses alertes 3 h 1 704 contre 2 192,
+# fausses alertes « jour >= 1 mm » 304 contre 342, ETS jour 0,450 contre 0,449, écart moyen du cumul du jour 0,498 contre 0,511 mm.
+# PLUIE_METHODE=ancienne : retour immédiat à la recette d'avant (qui reste calculée à chaque passage et archivée : r_old, st_r_old).
+PLUIE_POIDS = (.6, .2, .2)   # AROME, ARPEGE, ICON-EU
+def lisse1(X):
+    """Moyenne glissante ±1 h (axe 0 = heures) ; bords : moyenne des heures présentes ; NaN = absent."""
+    ok = ~np.isnan(X); Y = np.where(ok, X, 0); n = ok.astype('f4')
+    s = Y.copy(); c = n.copy(); s[1:] += Y[:-1]; s[:-1] += Y[1:]; c[1:] += n[:-1]; c[:-1] += n[1:]
+    return np.where(c > 0, s / np.maximum(c, 1), np.nan)
+def pluie_consensus(RA, autres, wA=PLUIE_POIDS[0], bloc=2000):
+    """Pluie horaire (heures x points) selon la méthode (3b). RA : AROME (heures x points) ; autres : [(X, poids)] ARPEGE, ICON-EU (NaN = absent).
+    1) quand : moyenne pondérée des modèles, chacun lissé ±1 h (un modèle absent laisse sa part aux autres) ;
+    2) combien : point par point, sur les heures où les trois modèles sont là, les quantiles pondérés de l'ensemble de leurs valeurs horaires,
+       redistribués dans l'ordre du consensus (appariement des probabilités) : la plus forte heure du consensus reçoit la plus forte valeur, etc.
+    Point où un modèle manque à une heure : ces heures-là gardent la pluie d'AROME ; moins de 6 heures communes : AROME seul.
+    Même calcul que proposition_modeles.py de l'étude (vérifié à 0,0005 mm près), fait par paquets de points (les points complets) pour aller vite."""
+    XS = [(np.asarray(RA, 'f8'), wA)] + [(np.asarray(X, 'f8'), w) for X, w in autres]; nH, nP = XS[0][0].shape
+    out = XS[0][0].copy()
+    if len(XS) < 2 or nH < 6: return out
+    L = [lisse1(X) for X, _ in XS]
+    num = sum(np.where(np.isnan(l), 0, w * l) for l, (_, w) in zip(L, XS)); den = sum(np.where(np.isnan(l), 0, w) for l, (_, w) in zip(L, XS))
+    C = num / np.maximum(den, 1e-9)
+    tous = np.all([~np.isnan(X) for X, _ in XS], axis=0)   # heures x points où tous les modèles sont là
+    plein = tous.all(0); q = (np.arange(nH) + .5) / nH
+    wv = np.concatenate([np.full(nH, w) for _, w in XS])
+    for a in range(0, nP, bloc):   # points complets : tout l'horizon, par paquets
+        p = np.where(plein[a:a + bloc])[0] + a
+        if not len(p): continue
+        V = np.concatenate([X[:, p] for X, _ in XS], 0); o = np.argsort(V, axis=0, kind='stable')
+        v = np.take_along_axis(V, o, 0); cw = np.cumsum(wv[o], 0); cw = cw / cw[-1:]
+        k = (cw[None, :, :] < q[:, None, None]).sum(1).clip(0, len(wv) - 1)   # = np.searchsorted(cw, q) colonne par colonne
+        r = np.take_along_axis(v, k, 0); oc = np.argsort(C[:, p], axis=0, kind='stable')
+        R = np.empty_like(r); np.put_along_axis(R, oc, r, 0); out[:, p] = R
+    for p in np.where(~plein)[0]:   # points incomplets (un modèle absent à certaines heures) : un par un
+        h = np.where(tous[:, p])[0]
+        if len(h) < 6: continue
+        v = np.concatenate([X[h, p] for X, _ in XS]); w = np.concatenate([np.full(len(h), wi) for _, wi in XS])
+        o = np.argsort(v, kind='stable'); v, w = v[o], w[o]; cw = np.cumsum(w) / w.sum()
+        qq = v[np.searchsorted(cw, (np.arange(len(h)) + .5) / len(h)).clip(0, len(v) - 1)]
+        r = np.empty(len(h)); r[np.argsort(C[h, p], kind='stable')] = qq; out[h, p] = r
+    return out
+def pluie_ancienne(RA, autres, wA=.6):
+    """Recette d'avant le 17/12 : heures d'AROME ; quantité corrigée (facteur borné à 0,5-2) par les modèles qui voient la même averse à ±2 h.
+    Renvoie (pluie, facteur)."""
+    nH = len(RA); fen = lambda X: np.array([np.nansum(X[max(0, i - 2): i + 3], axis=0) for i in range(nH)])
+    WA = fen(RA); SEUIL = .2; num, den = wA * WA, np.full_like(WA, wA)
+    for X, w in autres:
+        W = fen(np.nan_to_num(X)); d = ~np.isnan(X) & (W >= SEUIL) & (WA >= SEUIL)   # d'accord : même averse dans la fenêtre
+        num += np.where(d, w * W, 0); den += np.where(d, w, 0)   # en place (mêmes arrondis que la recette d'avant : tableaux de la précision d'AROME)
+    f = np.clip(np.where(WA > 0, num / np.maximum(den * WA, 1e-6), 1), .5, 2)
+    return RA * f, f
 def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None, info=None):
     """Modifie S (horaire AROME) et jours (IFS) en place. Renvoie les tendances GEFS (ou None).
     info : sources déjà lues aux points (collecte en parallèle : za, arp, icon, gfs, gefs, gsp, zi ; None = absente) ; sinon téléchargées ici."""
@@ -693,13 +746,20 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     AU = [(s, w) for s, w in ((A, .2), (I, .2)) if s is not None]
     O = {id(s): np.array([pluie_h(s, T) for T in TS]) for s, _ in AU}   # heures x points, NaN si pas de valeur
     RA = np.array(S['r'], 'f4'); fen = lambda X: np.array([np.nansum(X[max(0, i - 2): i + 3], axis=0) for i in range(nH)])
+    # risque affiché (pq) : part des modèles qui voient de la pluie dans la fenêtre de ±2 h (inchangé)
     WA = fen(RA); SEUIL = .2; vu = (WA >= SEUIL).astype('f4'); nb = np.ones_like(WA)
-    num, den = .6 * WA, np.full_like(WA, .6)
     for s, w in AU:
-        X = O[id(s)]; W = fen(np.nan_to_num(X)); dispo = ~np.isnan(X)
-        nb += dispo; vu += dispo & (W >= SEUIL); d = dispo & (W >= SEUIL) & (WA >= SEUIL)   # d'accord : même averse dans la fenêtre
-        num += np.where(d, w * W, 0); den += np.where(d, w, 0)
-    f = np.clip(np.where(WA > 0, num / np.maximum(den * WA, 1e-6), 1), .5, 2)   # facteur appliqué aux pluies d'AROME, sans en changer l'heure
+        X = O[id(s)]; W = fen(np.nan_to_num(X)); dispo = ~np.isnan(X); nb += dispo; vu += dispo & (W >= SEUIL)
+    # pluie : méthode (3b) (l'heure du consensus, les intensités des trois modèles) ; la recette d'avant est calculée aussi (archivée, PLUIE_METHODE=ancienne)
+    PM = 'ancienne' if os.environ.get('PLUIE_METHODE', '').strip().lower() in ('ancienne', 'old', '0') else '3b'
+    R_OLD, f = pluie_ancienne(RA, [(O[id(s)], w) for s, w in AU])
+    try: R_3B = pluie_consensus(RA, [(O[id(s)], w) for s, w in AU]).astype('f4') if AU else RA.copy()
+    except Exception as e: print('pluie (3b) impossible, recette d\'avant :', repr(e)[:200], flush=True); R_3B = None; PM = 'ancienne'
+    R_NEW = R_OLD if PM == 'ancienne' else R_3B
+    with np.errstate(all='ignore'):
+        print('pluie heure par heure : méthode', '(3b) consensus 0,6 / 0,2 / 0,2' if PM == '3b' else 'd\'avant (PLUIE_METHODE=ancienne)', '; cumul moyen AROME', round(float(np.nanmean(np.nansum(RA, 0))), 2),
+              'mm, recette d\'avant', round(float(np.nanmean(np.nansum(R_OLD, 0))), 2), 'mm', ', (3b) ' + str(round(float(np.nanmean(np.nansum(R_3B, 0))), 2)) + ' mm' if R_3B is not None else '',
+              '; heures >= 0,1 mm : AROME', int((RA >= .1).sum()), 'avant', int((R_OLD >= .1).sum()), '(3b)', int((R_3B >= .1).sum()) if R_3B is not None else '-', flush=True)
     n = 0
     for i, T in enumerate(TS):
         # poids : appris sur les archives par échéance (biais/poids.json, voir outils/poids.py), sinon fixes (AROME 50 %, ARPEGE et ICON-EU 25 %) ;
@@ -713,7 +773,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 if L: S[k][i] = (1 - sum(w for w, _ in L)) * S[k][i] + sum(w * np.nan_to_num(v, nan=0) for w, v in L)
             n += 1
         fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), 0)
-        S['r'][i] = S['r'][i] * f[i]; S['n'][i] = S['r'][i] * fr
+        S['r'][i] = R_NEW[i]; S['n'][i] = S['r'][i] * fr
     S['pq'] = [np.round(100 * vu[i] / nb[i]) for i in range(nH)]
     # fourchettes (écart entre modèles) : chaque modèle seul, heure par heure, et le mélange retenu
     FH = dict(T=TS, t={'aro': T0, **{n_: [vers(s_, 't', T) for T in TS] for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None}}, tm=[np.array(x, 'f4') for x in S['t']],
