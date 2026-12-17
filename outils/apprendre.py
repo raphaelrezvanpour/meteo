@@ -21,8 +21,14 @@ PAQ_ST, PAQ_J = int(os.environ.get('APPR_PAQUET_STATIONS', 5)), int(os.environ.g
 CACHE = os.environ.get('APPR_CACHE', 'appr')
 MOD = {'aro': 'meteofrance_arome_france_hd', 'arp': 'meteofrance_arpege_europe', 'icon': 'icon_eu', 'ifs': 'ecmwf_ifs025', 'gfs': 'gfs_global'}
 SER = [(k, d) for k in MOD for d in range(1, 6)]                # 25 séries : modèle × délai
-# poids du mélange Embellie selon le délai (mêmes que modeles.py) : jours 1-2 horaire AROME/ARPEGE/ICON, ensuite IFS/ARPEGE/ICON/GFS
-POIDS = {1: dict(aro=.5, arp=.25, icon=.25), 2: dict(aro=.5, arp=.25, icon=.25), 3: dict(ifs=.35, arp=.2, icon=.2, gfs=.25), 4: dict(ifs=.35, arp=.2, icon=.2, gfs=.25), 5: dict(ifs=.35, arp=.2, icon=.2, gfs=.25)}
+# poids du mélange Embellie selon le délai : jour 1 horaire AROME/ARPEGE/ICON, ensuite IFS/ARPEGE/ICON/GFS. Délai 2 (24 à 47 h) : Open-Meteo n'a pas
+# AROME à cette échéance (previous_day2) ; avec AROME à 50 %, les autres ne faisaient que 50 % (< 60 % demandés) et le délai 2 n'était JAMAIS appris
+# (biais 0 entre deux délais corrigés). Depuis le 17/12 : sans AROME, poids des jours de modeles.py (POIDS_FIXES['j_t'], ICON-EU en tête comme l'après-midi
+# des heures 24 à 47), et les jours déjà en cache sans délai 2 sont redemandés une fois (voir RATTR_D2).
+POIDS = {1: dict(aro=.5, arp=.25, icon=.25), 2: dict(ifs=.3, arp=.15, icon=.4, gfs=.15), 3: dict(ifs=.35, arp=.2, icon=.2, gfs=.25), 4: dict(ifs=.35, arp=.2, icon=.2, gfs=.25), 5: dict(ifs=.35, arp=.2, icon=.2, gfs=.25)}
+# rattrapage du délai 2 : jours les plus récents (au plus RATTR_D2) déjà en cache sans délai 2, redemandés une seule fois par station (appr/_rattrapage_d2.json),
+# au plus RATTR_MAX requêtes par passage, après les jours manquants (coût Open-Meteo : 14 jours = 2 requêtes par paquet de 5 stations, ~200 en tout)
+RATTR_D2 = int(os.environ.get('APPR_RATTRAPAGE_D2', 14)); RATTR_MAX = int(os.environ.get('APPR_RATTRAPAGE_MAX', 40))
 VIDE = -32768
 LECT = float(os.environ.get('APPR_DELAI_LECTURE', 100))   # délai de lecture d'une réponse (s)
 T0 = time.time()
@@ -149,19 +155,34 @@ def mesures(st, C, jours, budget):
     json.dump(etat, open(etat_f, 'w')); log(f'mesures : {nf} fichiers, {nh} heures ajoutées')
 
 # ---------- anciennes prévisions (Open-Meteo Previous Runs), par petits paquets ----------
+def sans_d2(c, J):
+    """Jours du cache (parmi J) dont la prévision du délai 2 est entièrement vide."""
+    return {int(j) for i, j in enumerate(c['pj']) if int(j) in J and (c['pv'][i, 1] == VIDE).all()}
+
 def previsions(st, C, jours):
     u = 'https://previous-runs-api.open-meteo.com/v1/forecast'; V = [f'temperature_2m_previous_day{d}' for d in range(1, 6)]
-    tous = set(jours); a_faire = []
+    tous = set(jours); a_faire = []; rattr = []
+    fr = os.path.join(CACHE, '_rattrapage_d2.json')
+    try: deja = {k: set(v) for k, v in (json.load(open(fr)) if os.path.exists(fr) else {}).items()}
+    except Exception as e: log('rattrapage du délai 2 : état illisible, repris à zéro', repr(e)[:80]); deja = {}
+    recents = set(sorted(tous)[-RATTR_D2:]) if RATTR_D2 > 0 else set()
+    def tranches(L):   # tranches de jours consécutifs, PAQ_J jours au plus
+        k, out = 0, []
+        while k < len(L):
+            j0 = L[k]; j1 = j0; k += 1
+            while k < len(L) and (dt.datetime.strptime(str(L[k]), '%Y%m%d') - dt.datetime.strptime(str(j0), '%Y%m%d')).days < PAQ_J: j1 = L[k]; k += 1
+            out.append((j0, j1))
+        return out
     for i in range(0, len(st), PAQ_ST):
         lot = st[i:i + PAQ_ST]; manque = sorted(set().union(*[tous - set(C[s[0]]['pj'].tolist()) for s in lot]))
-        k = 0
-        while k < len(manque):   # tranches de jours consécutifs, PAQ_J jours au plus
-            j0 = manque[k]; j1 = j0; k += 1
-            while k < len(manque) and (dt.datetime.strptime(str(manque[k]), '%Y%m%d') - dt.datetime.strptime(str(j0), '%Y%m%d')).days < PAQ_J: j1 = manque[k]; k += 1
-            a_faire.append((lot, j0, j1))
+        a_faire += [(lot, j0, j1, False) for j0, j1 in tranches(manque)]
+        r = sorted(set().union(*[(sans_d2(C[s[0]], recents) - deja.get(s[0], set())) for s in lot]) - set(manque))
+        rattr += [(lot, j0, j1, True) for j0, j1 in tranches(r)]
+    if rattr: log(f'rattrapage du délai 2 : {len(rattr)} requêtes en attente, {min(len(rattr), RATTR_MAX)} au plus ce passage (jours récents déjà en cache, une seule fois chacun)')
+    a_faire += rattr[:RATTR_MAX]
     log(f'prévisions : {len(a_faire)} requêtes à faire ({PAQ_ST} stations × {PAQ_J} jours au plus chacune)')
-    faites = rates = suite = 0; dur = []
-    for lot, j0, j1 in a_faire:
+    faites = rates = suite = 0; dur = []; nd2 = 0
+    for lot, j0, j1, est_r in a_faire:
         if reste() < 60: log('prévisions : temps écoulé, la suite au prochain passage'); break
         if suite >= 3: log('prévisions : Open-Meteo ne répond plus, on s\'arrête pour ce passage'); break
         f = lambda j: f'{str(j)[:4]}-{str(j)[4:6]}-{str(j)[6:]}'
@@ -186,9 +207,17 @@ def previsions(st, C, jours):
                     w = np.array([POIDS[d].get(k, 0) if k in POIDS[d] else 0 for k, dd in SER if dd == d]); v = np.array([x[n] for n, (k, dd) in enumerate(SER) if dd == d])
                     ok = ~np.isnan(v); sw = (w[:, None] * ok).sum(0); m = (np.nan_to_num(v) * w[:, None]).sum(0) / np.where(sw > 0, sw, 1)
                     mel[d - 1] = np.where(sw >= .6, np.round(m), VIDE).astype(np.int16)
-                ajoute(C[s[0]], 'pj', 'pv', jr, mel)
+                ajoute(C[s[0]], 'pj', 'pv', jr, mel); nd2 += int((mel[1] != VIDE).any())
+            if est_r:   # rattrapage : jours redemandés une fois, qu'Open-Meteo ait donné le délai 2 ou non (pas de boucle sans fin)
+                deja.setdefault(s[0], set()).update(j for j in range(j0, j1 + 1) if j in tous)
         time.sleep(min(6, max(0, reste() - 60)))   # reste bien sous la limite gratuite de 600 appels par minute
-    log(f'prévisions : {faites} requêtes réussies, {rates} échouées, {len(a_faire) - faites - rates} remises au prochain passage' + (f' ; {np.median(dur):.0f} s par requête en médiane' if dur else ''))
+    log(f'prévisions : {faites} requêtes réussies, {rates} échouées, {len(a_faire) - faites - rates} remises au prochain passage' + (f' ; {np.median(dur):.0f} s par requête en médiane' if dur else '')
+        + f' ; {nd2} jours x stations reçus avec le délai 2')
+    if rattr or deja:
+        try:
+            j_min = min(tous) if tous else 0; os.makedirs(CACHE, exist_ok=True)
+            json.dump({k: sorted(j for j in v if j >= j_min) for k, v in deja.items() if any(j >= j_min for j in v)}, open(fr, 'w'), separators=(',', ':'))
+        except Exception as e: log('rattrapage du délai 2 : état non écrit', repr(e)[:80])
     return len(a_faire) - faites
 
 # ---------- calcul du biais à partir du cache ----------

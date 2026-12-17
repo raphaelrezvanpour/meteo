@@ -384,11 +384,26 @@ def poids_stations(sla, slo, sz, la, lo, zA, rayon=25):
         I += [p] * len(vs); J += list(vs); V += list(w)
     return csr_matrix((V, (I, J)), shape=(len(la), len(sla)))
 
+def comble_delais(B, N):
+    """Biais (stations x délai x tranche) d'un délai sans aucun cas appris (n = 0) : moyenne des délais voisins (d - 1, d + 1) pondérée par leur nombre
+    de cas, station par station et tranche par tranche (rien si les voisins n'ont rien non plus). Le délai 2 (24 à 47 h) n'était jamais appris (AROME
+    absent d'Open-Meteo à cette échéance, voir outils/apprendre.py) : sa correction valait 0 entre deux délais corrigés. Les délais appris restent tels quels."""
+    B = np.array(B, 'f4'); N = np.array(N, 'f4'); out = B.copy()
+    if N.shape != B.shape: return out
+    for d in range(B.shape[1]):
+        vide = N[:, d] <= 0
+        if not vide.any(): continue
+        num = np.zeros(B[:, d].shape, 'f4'); den = np.zeros(B[:, d].shape, 'f4')
+        for v in (d - 1, d + 1):
+            if 0 <= v < B.shape[1]: w = np.clip(N[:, v], 0, None); num += w * B[:, v]; den += w
+        out[:, d] = np.where(vide & (den > 0), num / np.maximum(den, 1e-9), B[:, d])
+    return out
 def debiaise(S, TS, jours, zA, la, lo, f='biais/biais.json'):
     """Retire l'erreur habituelle du mélange (apprise station par station sur les semaines passées), selon le délai et l'heure."""
     if not os.path.exists(f): return
     b = json.load(open(f)); st = np.array(b['stations'], 'f8'); B = np.array(b['biais'], 'f4')   # stations x délai (1..5 j) x tranche de 3 h
     if len(st) < 20: return
+    if b.get('n') is not None: B = comble_delais(B, np.array(b['n'], 'f4'))
     W = poids_stations(st[:, 0], st[:, 1], st[:, 2], la, lo, zA); m = [0]
     for i, T in enumerate(TS if S else []):
         R0 = TS[0] - dt.timedelta(hours=1)
