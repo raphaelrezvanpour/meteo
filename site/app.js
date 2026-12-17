@@ -3718,7 +3718,7 @@ function S3Det({ L, J, d, pea, P3, ens }) {
     ${za != null && html`<h4 class="s3-t">Iso 0 °C</h4><p class="s3-p">${za === zb ? `Vers ${sm(za)}${NB}m` : `De ${sm(za)} à ${sm(zb)}${NB}m`} dans la journée (notre prévision).</p>`}
     ${pea && html`<h4 class="s3-t">Chances de pluie <small>ensemble AROME, au moins 1${NB}mm en 3${NB}h</small></h4><div class="s3-pe">${pea.map((v, q) => html`<span class="s2-c s2-cp" style=${`--q:${(v / 100).toFixed(2)}`}>${v}${NB}%</span>`)}</div><div class="s3-ax s3-axm">${S3MOM.map(a => html`<span>${a}</span>`)}</div>`}
     <p class="sc-pq"><b>Comment on fait</b>${s2Role(J)}</p>
-    ${ens && html`<h4 class="s3-t s3-te">L’avis des ensembles mondiaux</h4><${S3Ens} ...${ens}/>`}
+    ${ens && html`<h4 class="s3-t s3-te">L’avis des ensembles mondiaux</h4>${ens}`}
   </div>`; }
 function ScF3({ d, c, i, x }) {
   const [G, setG] = useState(undefined), [L, setL] = useState(undefined), [av, setAv] = useState(false), [plus, setPlus] = useState(false), [det, setDet] = useState(false), [H, setH] = useState(undefined);
@@ -3735,6 +3735,13 @@ function ScF3({ d, c, i, x }) {
   const liste = () => html`<ul class="sc-l">${R.S.map((s, n) => html`<li class="sc-s" style=${`--sc:${s.col}`}><span class="sc-pc"><b>${s.pc}${NB}%</b><i style=${`width:${s.pc}%`}/></span>
       <${Ic} n=${s.ic} s=${40}/><span class="sc-tx"><small>${lab(n)}${ensP && s === R.nous ? html` · <em>notre prévision</em>` : ''}</small><b>${s.t}</b><span>${s.mm && html`${s.mm} · `}maxi ${fr(s.hi)}° · mini ${fr(s.lo)}°</span></span></li>`)}</ul>`;
   const contre = !ensP ? s2Contre(R, d) : null, nV = G ? G.M : 133, P3 = J && det ? s3Pas(H, L.row, jour) : null;
+  // avis des ensembles dans le détail : présentation de la fenêtre précédente (préférée par Raph le 17/12 ; S3Ens, en barres, gardé pour une nouvelle version)
+  const ensB = html`<p class="sc-n">${nV} versions de modèles mondiaux, à maille plus large (environ 50${NB}km) : elles ne servent pas à notre prévision à cette échéance, mais donnent un autre avis.</p>
+    ${contre && html`<p class="s2-contre">${contre}</p>`}
+    ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : !R ? html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>` : html`${liste()}
+      ${R.pourquoi && html`<p class="sc-pq"><b>Ce qui les fait hésiter</b>${R.pourquoi}</p>`}
+      <h3 class="s2-t">Les ensembles, un par un</h3><${S2Ens} R=${R} G=${G}/>
+      <button type="button" class="sc-plus" aria-expanded=${plus} onClick=${() => setPlus(!plus)}>${plus ? 'Masquer les données' : 'Voir les données'}<span aria-hidden="true">${plus ? '▴' : '▾'}</span></button>${plus && html`<${ScD} R=${R} G=${G} d=${d}/>`}`}`;
   return html`<${FenD} t=${titre} sous=${sous} x=${x}>
     ${L === undefined ? html`<p class="sc-att">Chargement…</p>` : html`
     <p class="s3-np">Notre prévision : <b>${np}</b> · <span class="s3-nw">${fr(Math.round(d.lo))}° → ${fr(Math.round(d.hi))}°</span></p>
@@ -3748,7 +3755,7 @@ function ScF3({ d, c, i, x }) {
       ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : R ? liste() : html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>`}
       ${R && R.pourquoi && html`<p class="sc-pq"><b>Ce qui fera pencher la balance</b>${R.pourquoi}</p>`}`}
     <button type="button" class="s3-lk" aria-expanded=${det} onClick=${() => setDet(!det)}>${det ? 'Masquer le détail des modèles' : 'Voir le détail des modèles'}<span aria-hidden="true">${det ? '▴' : '▾'}</span></button>
-    ${det && html`<${S3Det} L=${Ln} J=${J} d=${d} pea=${pea} P3=${P3} ens=${ensP ? null : { R, G, nV }}/>`}
+    ${det && html`<${S3Det} L=${Ln} J=${J} d=${d} pea=${pea} P3=${P3} ens=${ensP ? null : ensB}/>`}
 `}
   </${FenD}>`; }
 // la nuit : de l'heure qui suit le coucher du soleil à celle qui précède le lever (lignes légèrement teintées)
