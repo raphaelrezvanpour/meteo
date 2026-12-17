@@ -3676,8 +3676,25 @@ function S3Tab({ L, d, nous }) { const det = L.every(m => m.mo), tot = r => r < 
     <span/><span class="s3-h">Pluie</span><span class="s3-h">Mini</span><span class="s3-h">Maxi</span>
     <b class="s3-l">Notre prév.</b><b class="s3-tt">${(d.R || 0) < .05 ? 'sec' : s2mm(d.R) + NB + 'mm'}</b><b class="s3-tt">${fr(Math.round(d.lo))}°</b><b class="s3-tt">${fr(Math.round(d.hi))}°</b>
     ${L.map(m => html`<span class="s3-l"><i style=${`background:${S3COL[m.k]}`}/>${s3Nom(m)}</span><span class="s3-tt">${m.r < .05 ? 'sec' : s2mm(m.r) + NB + 'mm'}</span><span class="s3-tt">${fr(Math.round(d.lo + m.dn))}°</span><span class="s3-tt">${fr(Math.round(d.hi + m.dx))}°</span>`)}</div>`; }
+// avis des ensembles mondiaux, dernière partie du détail (jours où ils n'entrent pas dans notre prévision) : scénarios en barres, puis chaque ensemble
+// en deux petits traits (pluie et températures de la moitié centrale de ses versions), comme les modèles plus haut
+const S3ENS = { gefs: ['Américain', 'GEFS, NOAA', '#C98A2B'], ifs: ['Européen', 'IFS ENS, ECMWF', '#5C6BC0'], aifs: ['Européen IA', 'AIFS ENS, ECMWF', '#8D6BB8'] };
+function S3Ens({ R, G, nV }) {
+  if (G === undefined) return html`<p class="sc-att">Chargement des versions…</p>`;
+  if (!R) return html`<p class="sc-att">Avis des ensembles indisponible pour ce jour ou ce lieu.</p>`;
+  const q = (a, p) => scQ(a, p), E = (G.fam || []).map(f => { const a = R.V.filter(v => v.m >= f.debut && v.m < f.debut + f.n); if (a.length < 3) return null; const P = a.map(v => v.P);
+    const N = S3ENS[f.id] || [f.nom, f.centre || '', '#7A869E']; return { n: N[0], sd: `${N[1]}, ${a.length} versions`, col: N[2], p: [q(P, .2), q(P, .8)], lo: q(a.map(v => v.lo), .5), hi: q(a.map(v => v.hi), .5) }; }).filter(Boolean);
+  const pmx = Math.max(1, ...E.map(e => e.p[1])), t0 = Math.floor(Math.min(...E.map(e => e.lo))) - 1, t1 = Math.ceil(Math.max(...E.map(e => e.hi))) + 1;
+  const mm = ([a, b]) => b < 1 ? 'sec' : a < 1 ? `jusqu’à ${Math.max(1, Math.round(b))}${NB}mm` : Math.round(a) === Math.round(b) ? `${Math.round(a)}${NB}mm` : `${Math.round(a)} à ${Math.round(b)}${NB}mm`;
+  const ligne = (e, a, w, txt) => html`<div class="s3-rg s3-rge"><span>${e.n}</span><div class="s3-trk"><span style=${`left:${a}%;width:${Math.max(2, w)}%;background:${e.col}`}/></div><span>${txt}</span></div>`;
+  return html`<p class="s3-p s3-pe2">${nV} versions de modèles mondiaux, à maille plus large (environ 50${NB}km). Elles ne servent pas à notre prévision à cette échéance, mais donnent un autre avis.</p>
+    <div class="s3-scl">${R.S.map(s => html`<div class="s3-sc2"><span class="s3-sct"><b>${s.t}</b><small>${s.mm ? s.mm + ' · ' : ''}${fr(s.lo)} → ${fr(s.hi)}°${s === R.nous ? ' · le plus proche de notre prévision' : ''}</small></span><div class="s3-trk"><span style=${`left:0;width:${s.pc}%;background:${s.col}`}/></div><b>${s.pc}${NB}%</b></div>`)}</div>
+    ${R.pourquoi && html`<p class="s3-p s3-pq2"><b>Ce qui les fait hésiter : </b>${R.pourquoi.charAt(0).toLowerCase() + R.pourquoi.slice(1)}</p>`}
+    ${E.length > 1 && html`<p class="s3-sub">Pluie <small>(moitié centrale des versions)</small></p>${E.map(e => ligne(e, 100 * e.p[0] / pmx, 100 * (e.p[1] - e.p[0]) / pmx, mm(e.p)))}
+      <p class="s3-sub">Températures <small>(mini → maxi, version du milieu)</small></p>${E.map(e => ligne(e, 100 * (e.lo - t0) / (t1 - t0), 100 * (e.hi - e.lo) / (t1 - t0), `${fr(Math.round(e.lo))} → ${fr(Math.round(e.hi))}°`))}
+      <p class="s3-leg2">${E.map(e => html`<span><i style=${`background:${e.col}`}/>${e.n} · ${e.sd}</span>`)}</p>`}`; }
 // détail des modèles : un petit graphique par donnée, une couleur par modèle
-function S3Det({ L, J, d, pea, P3 }) {
+function S3Det({ L, J, d, pea, P3, ens }) {
   const M = L, leg = html`<p class="s3-leg">${M.map(m => html`<span><i style=${`background:${S3COL[m.k]}`}/>${s3Nom(m)}</span>`)}</p>`;
   const barres = (G, ax) => { const vx = Math.max(1, ...G.flat().filter(v => v != null)); return html`<div class="s3-bars">${G.map(g => html`<div class="s3-bg">${g.map((v, k) => html`<i style=${`height:${v == null ? 0 : v < .05 ? 0 : Math.max(4, 100 * v / vx)}%;background:${S3COL[M[k].k]}`} title=${v == null ? '' : s2mm(v) + ' mm'}/>`)}</div>`)}</div>
     <div class=${'s3-ax' + (ax.length === G.length ? ' s3-axm' : '')}>${ax.map(a => html`<span>${a}</span>`)}</div><p class="s3-sc">hauteur maxi : ${s2mm(vx)}${NB}mm</p>`; };
@@ -3701,6 +3718,7 @@ function S3Det({ L, J, d, pea, P3 }) {
     ${za != null && html`<h4 class="s3-t">Iso 0 °C</h4><p class="s3-p">${za === zb ? `Vers ${sm(za)}${NB}m` : `De ${sm(za)} à ${sm(zb)}${NB}m`} dans la journée (notre prévision).</p>`}
     ${pea && html`<h4 class="s3-t">Chances de pluie <small>ensemble AROME, au moins 1${NB}mm en 3${NB}h</small></h4><div class="s3-pe">${pea.map((v, q) => html`<span class="s2-c s2-cp" style=${`--q:${(v / 100).toFixed(2)}`}>${v}${NB}%</span>`)}</div><div class="s3-ax s3-axm">${S3MOM.map(a => html`<span>${a}</span>`)}</div>`}
     <p class="sc-pq"><b>Comment on fait</b>${s2Role(J)}</p>
+    ${ens && html`<h4 class="s3-t s3-te">L’avis des ensembles mondiaux</h4><${S3Ens} ...${ens}/>`}
   </div>`; }
 function ScF3({ d, c, i, x }) {
   const [G, setG] = useState(undefined), [L, setL] = useState(undefined), [av, setAv] = useState(false), [plus, setPlus] = useState(false), [det, setDet] = useState(false), [H, setH] = useState(undefined);
@@ -3724,21 +3742,14 @@ function ScF3({ d, c, i, x }) {
     <p class="s3-ph">${s3Phrase(Ln, d)}</p>
     ${chance && html`<p class="s3-li">${chance}</p>`}
     ${s3Lignes(Ln, d).map(t => html`<p class="s3-li s3-wa">${t}</p>`)}
+    ${contre && html`<p class="s3-li s3-wa">${contre}</p>`}
     ${J.mode === 'h' && J.nh < 24 && html`<p class="scm-note">Les modèles couvrent ${J.nh} heures de cette journée ; la fin de soirée vient du mélange des jours.</p>`}
     ${ensP && html`<h3 class="s2-t">Les scénarios des ensembles</h3><p class="sc-n">À cette échéance, ${nV} versions des ensembles mondiaux entrent aussi dans notre prévision.</p>
       ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : R ? liste() : html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>`}
       ${R && R.pourquoi && html`<p class="sc-pq"><b>Ce qui fera pencher la balance</b>${R.pourquoi}</p>`}`}
     <button type="button" class="s3-lk" aria-expanded=${det} onClick=${() => setDet(!det)}>${det ? 'Masquer le détail des modèles' : 'Voir le détail des modèles'}<span aria-hidden="true">${det ? '▴' : '▾'}</span></button>
-    ${det && html`<${S3Det} L=${Ln} J=${J} d=${d} pea=${pea} P3=${P3}/>`}
-    ${!ensP && html`<button type="button" class="s3-lk s3-lk2" aria-expanded=${av} onClick=${() => setAv(!av)}><span>Deuxième avis : les ensembles mondiaux${contre && !av ? html`<small class="s3-ct">${contre}</small>` : R && !av ? html`<small>${R.S.length > 1 ? `${R.S.length} scénarios envisagés` : 'un seul scénario envisagé'}</small>` : ''}</span><span aria-hidden="true">${av ? '▴' : '▾'}</span></button>
-      ${av && html`<div class="s3-av">
-        <p class="sc-n">${nV} versions de modèles mondiaux, à maille plus large (environ 50${NB}km) : elles ne servent pas à notre prévision à cette échéance, mais donnent un autre avis.</p>
-        ${contre && html`<p class="s2-contre">${contre}</p>`}
-        ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : !R ? html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>` : html`${liste()}
-          ${R.pourquoi && html`<p class="sc-pq"><b>Ce qui les fait hésiter</b>${R.pourquoi}</p>`}
-          <h3 class="s2-t">Les ensembles, un par un</h3><${S2Ens} R=${R} G=${G}/>
-          <button type="button" class="sc-plus" aria-expanded=${plus} onClick=${() => setPlus(!plus)}>${plus ? 'Masquer les données' : 'Voir les données'}<span aria-hidden="true">${plus ? '▴' : '▾'}</span></button>${plus && html`<${ScD} R=${R} G=${G} d=${d}/>`}`}
-      </div>`}`}`}
+    ${det && html`<${S3Det} L=${Ln} J=${J} d=${d} pea=${pea} P3=${P3} ens=${ensP ? null : { R, G, nV }}/>`}
+`}
   </${FenD}>`; }
 // la nuit : de l'heure qui suit le coucher du soleil à celle qui précède le lever (lignes légèrement teintées)
 // calculés pour la date même de ce jour (celle de jourS ; avant : aujourd'hui + i + 1 jours en date UTC, un jour de décalage entre 23 h 30 et minuit,
