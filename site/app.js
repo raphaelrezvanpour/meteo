@@ -799,7 +799,7 @@ function usePlay(step, ms) { const [on, set] = useState(false), f = useRef(step)
 // légende de la couche Nuages : ce que montre la carte (nuages bas et moyens en blanc, voiles d'altitude en filaments)
 const LEGMM = [['0,1', 7], ['1', 35], ['4', 57], ['15', 78]], LEGN = [['nbm', 'Nuages bas et moyens'], ['nvo', 'Voiles d’altitude (nuages hauts)']];
 const LAY = [['ciel', 'Pluie et nuages'], ['neige', 'Neige'], ['cumul', 'Cumul'], ['vent', 'Vent'], ['temp', 'Température']];   // couches Neige (variante A choisie par Raph, 17/12) et Cumul ajoutées ; couches « pluie seule » puis « nuages seuls » retirées (peu utiles à côté de pluie + nuages ; demande de Raph, 17/12)
-const LEG = { get ciel() { return this.pluie; }, neige: ['#60707e 0% 14%,#8CC7F4 14% 36%,#DCEFFF 36% 64%,#FFFFFF 64% 100%', ['pluie', 'neige faible', 'modérée', 'forte']], pluie: ['rgba(43,111,168,.3),rgba(43,111,168,.38) 8%,#2F93D2 15%,#4DB6EA 24%,#93E3F2 34%,#FFE98F 45%,#FFB25C 56%,#FB6F5C 67%,#D9376E 78%,#9A1F86 91%,#5E1470', ['bruine', 'faible', 'modérée', 'forte', 'très forte']], vent: [EMB_PAL.css(EMB_PAL.v), ['0', '50', '70', '100', '150 km/h'], [0, 27.8, 38.9, 55.6, 83.3]], temp: [EMB_PAL.css(EMB_PAL.t), ['−20', '−10', '0', '10', '20', '30', '40°'], [0, 16.7, 33.3, 50, 66.7, 83.3, 100]], get cumul() { const C = CUMUL.C, n = C.length; return [C.map((c, i) => `rgb(${c}) ${(i * 100 / n).toFixed(2)}%,rgb(${c}) ${((i + 1) * 100 / n).toFixed(2)}%`).join(','), ['1', '4', '10', '20', '50', '100', '200 mm'], [1, 3, 5, 7, 10, 12, 14].map(k => +(k * 100 / n).toFixed(1))]; } };   // palettes communes à paliers (carte.js) ; 3e élément : place des repères (%) sous le dégradé
+const LEG = { get ciel() { return this.pluie; }, neige: ['#60707e 0% 14%,#8CC7F4 14% 36%,#DCEFFF 36% 64%,#FFFFFF 64% 100%', ['pluie', 'neige faible', 'modérée', 'forte']], pluie: ['rgba(43,111,168,.3),rgba(43,111,168,.38) 8%,#2F93D2 15%,#4DB6EA 24%,#93E3F2 34%,#FFE98F 45%,#FFB25C 56%,#FB6F5C 67%,#D9376E 78%,#9A1F86 91%,#5E1470', ['bruine', 'faible', 'modérée', 'forte', 'très forte']], vent: [EMB_PAL.css(EMB_PAL.v), ['0', '50', '70', '100', '150 km/h'], [0, 27.8, 38.9, 55.6, 83.3]], temp: [EMB_PAL.css(EMB_PAL.t), ['−20', '−10', '0', '10', '20', '30', '40°'], [0, 16.7, 33.3, 50, 66.7, 83.3, 100]], get cumul() { const C = CUMUL.C, n = C.length; return [C.map((c, i) => `rgb(${c}) ${(i * 100 / n).toFixed(2)}%,rgb(${c}) ${((i + 1) * 100 / n).toFixed(2)}%`).join(','), ['1', '4', '10', '20', '50', '200 mm'], [1, 3, 5, 7, 10, 14].map(k => +(k * 100 / n).toFixed(1))]; } };   // palettes communes à paliers (carte.js) ; 3e élément : place des repères (%) sous le dégradé
 /* le temps de l'animation vit hors de l'interface : la carte le suit à chaque image, les chiffres 10 fois par seconde */
 // GESTE.t : jusqu'à quand la lecture reste en pause (geste sur une carte en cours, plus un petit délai) ; RES : palier de résolution pendant les gestes (abaissé sur un appareil lent)
 // APERCU : jusqu'où va la lecture automatique de l'accueil, en heures après maintenant (24 : jusqu'à demain même heure, ou la fin de la prévision si elle est plus proche ;
@@ -1005,11 +1005,14 @@ const CUMUL = (() => {
   const a = H => { const S = IX.h; if (H <= 0) return [null, null, 0]; let k = 0; while (k < S.length && S[k] <= H) k++; const h0 = k ? S[k - 1] : 0, h1 = S[Math.min(k, S.length - 1)];
     if (k >= S.length) return [charge(h1), null, 0]; const u = (H - h0) / (h1 - h0); return [h0 ? charge(h0) : null, charge(h1), u]; };
   // champ du cumul entre l'heure xa (maintenant) et xb (heure choisie), à la résolution des images ; null tant qu'il manque une image
-  const champ = (xa, xb) => { if (!IX) { index(); return null; } const cle = xa.toFixed(2) + '/' + xb.toFixed(2); if (cle === cleF) return F; const P = [a(xa), a(xb)];
+  // (heures arrondies au 1/5 d'heure : pendant la lecture automatique, le champ et le dessin ne sont refaits que quelques fois par seconde)
+  const champ = (xa, xb) => { if (!IX) { index(); return null; } xa = Math.round(xa * 5) / 5; xb = Math.round(xb * 5) / 5; const cle = xa.toFixed(1) + '/' + xb.toFixed(1); if (cle === cleF) return F; const P = [a(xa), a(xb)];
     for (const [p, q] of P) for (const o of [p, q]) if (o && !o.d) return null; const r = (P[1][1] || P[1][0] || P[0][1] || P[0][0]); if (!r) return null; const n = r.w * r.h, f = new Float32Array(n);
     const vA = P[0], vB = P[1], g = (t, i) => (t[0] && t[0].d ? t[0].d[i] : 0) * (t[1] ? 1 - t[2] : 1) + (t[1] && t[1].d ? t[1].d[i] * t[2] : 0);
     for (let i = 0; i < n; i++) { const v = g(vB, i) - g(vA, i); f[i] = v > 0 ? v : 0; }
     F = { f, w: r.w, h: r.h }; cleF = cle; return F; };
+  // bord extérieur des zones adouci : de B0 au premier palier, la première couleur passe du transparent au plein (les paliers suivants restent nets)
+  const B0 = .3;
   const val = (G, fx, fy) => { const x = Math.min(G.w - 1.001, Math.max(0, fx * G.w - .5)), y = Math.min(G.h - 1.001, Math.max(0, fy * G.h - .5)), i = x | 0, j = y | 0, u = x - i, v = y - j, w = G.w, f = G.f, k = j * w + i;
     return (f[k] * (1 - u) + f[k + 1] * u) * (1 - v) + (f[k + w] * (1 - u) + f[k + w + 1] * u) * v; };
   return {
@@ -1018,8 +1021,8 @@ const CUMUL = (() => {
     dessine(cv, V, W, H, xa, xb) { const G = champ(xa, xb); if (!G) return false; const cle = [cleF, Math.round(V.px), Math.round(V.py), Math.round(V.w), W, H].join();
       if (cle === cleD && cv.width === W && cv.height === H) return true; cleD = cle; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       const g = cv.getContext('2d'), im = g.createImageData(W, H), d = im.data;
-      for (let y = 0; y < H; y++) { const fy = (y + .5 - V.py) / V.h; if (fy < 0 || fy > 1) continue; for (let x = 0; x < W; x++) { const fx = (x + .5 - V.px) / V.w; if (fx < 0 || fx > 1) continue; const v = val(G, fx, fy); if (v < B[0]) continue;
-        let k = 0; while (k < B.length - 1 && v >= B[k + 1]) k++; const c = C[k], o = (y * W + x) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; } }
+      for (let y = 0; y < H; y++) { const fy = (y + .5 - V.py) / V.h; if (fy < 0 || fy > 1) continue; for (let x = 0; x < W; x++) { const fx = (x + .5 - V.px) / V.w; if (fx < 0 || fx > 1) continue; const v = val(G, fx, fy); if (v < B0) continue;
+        let k = 0; while (k < B.length - 1 && v >= B[k + 1]) k++; const c = C[k], o = (y * W + x) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = v >= B[0] ? 255 : 255 * (v - B0) / (B[0] - B0); } }
       g.putImageData(im, 0, 0); return true; },
     valeur(fx, fy, xa, xb) { const G = champ(xa, xb); return G && fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1 ? val(G, fx, fy) : null; },
     pret: () => !!IX,

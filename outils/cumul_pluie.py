@@ -6,8 +6,8 @@ additionne les heures (pluie et neige en équivalent eau) et écrit, toutes les 
 première heure du modèle :
   d/cumul/index.json  { "pas": 3, "h": [3, 6, ...], "w": ..., "hh": ..., "run": ... }
   d/cumul/cHH.webp     cumul en niveaux de gris, échelle logarithmique : n = round(K x log2(1 + mm)), K = 29,5
-                       (0 à 255 pour 0 à ~400 mm, pas de ~2,4 %) ; WebP sans perte
-Demi-résolution de la grille de pluie : la couche reste légère et ne se charge que si on la choisit.
+                       (0 à 255 pour 0 à ~400 mm, pas de ~2,4 %) ; WebP qualité 90 (écart invisible sur les paliers)
+Un tiers de la résolution de la grille de pluie (moyenne par blocs de 3 x 3, puis léger lissage des bords) : la couche reste légère et ne se charge que si on la choisit.
 Le site calcule le cumul « d'ici l'heure choisie » par différence de deux images (cumul à l'heure choisie moins
 cumul à maintenant), avec un passage en douceur entre deux paliers.
 Usage : python outils/cumul_pluie.py <dossier d>
@@ -40,6 +40,24 @@ def mm(b64):
     return v
 
 
+def reduit(a):
+    """moyenne par blocs de 3 x 3 (et non un pixel sur 3) : pas de grain dû à l'échantillonnage"""
+    a = np.pad(a, ((0, -a.shape[0] % 3), (0, -a.shape[1] % 3)), mode='edge')
+    h, w = a.shape
+    return a.reshape(h // 3, 3, w // 3, 3).mean(axis=(1, 3))
+
+
+def lisse(a):
+    """léger lissage (noyau 0,2 - 0,6 - 0,2 dans chaque sens, sigma ~0,6 pixel) en échelle logarithmique : adoucit les bords des zones sans changer
+    les valeurs au cœur des zones (les paliers de couleurs restent nets à l'affichage)"""
+    v = np.log2(1 + a)
+    g = np.array([.2, .6, .2])
+    p = np.pad(v, 1, mode='edge')
+    v = g[0] * p[:-2, 1:-1] + g[1] * p[1:-1, 1:-1] + g[2] * p[2:, 1:-1]
+    p = np.pad(v, ((0, 0), (1, 1)), mode='edge')
+    return g[0] * p[:, :-2] + g[1] * p[:, 1:-1] + g[2] * p[:, 2:]
+
+
 def main():
     os.makedirs(f'{D}/cumul', exist_ok=True)
     tot = None
@@ -50,8 +68,7 @@ def main():
             tot = np.zeros_like(v)
         tot += v
         if h % PAS == 0:
-            pt = tot[::3, ::3]
-            d = np.clip(np.round(K * np.log2(1 + pt)), 0, 255).astype(np.uint8)
+            d = np.clip(np.round(K * lisse(reduit(tot))), 0, 255).astype(np.uint8)
             Image.fromarray(d, 'L').save(f'{D}/cumul/c{h:02d}.webp', quality=90, method=6)
             liste.append(h)
             hh, w = d.shape
