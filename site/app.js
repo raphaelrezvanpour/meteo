@@ -3836,7 +3836,8 @@ const Det7 = ({ o, n, z, b, jn }) => { const r = iso7(o, z), q = o.rq != null ? 
 // Le chiffre (o.lb, lim7 brute) ne s'écrit que s'il change d'au moins NL7P mètres depuis le dernier écrit du jour, au premier créneau où il tombe
 // quelque chose et à chaque passage sous / au-dessus du lieu ; sinon un trait de continuité. Pluie au lieu avec une limite inconnue, sous le lieu
 // (contraire au picto) ou à plus de LN7M au-dessus : tiret, comme l'ancien ✱ qui ne s'affichait pas. Aucune valeur estimée en plus de lim7.
-const LPN1 = QS.get('lpn') === '1', NL7P = 200;
+// choix de Raph (17/12) : ligne « Neige dès » par défaut ; ?lpn=0 : ancien ✱ sous les barres
+const LPN1 = QS.get('lpn') !== '0', NL7P = 200;
 const nl7 = (L, z, nm) => { if (z == null) return null; let lw = null, ls = null, ok = false; const lieu = nm ? `${nm} (${NBm(z)}${NB}m)` : `le lieu (${NBm(z)}${NB}m)`;
   const r = L.map(o => { if (!(o.R >= .2) || o.vg) return { k: 'x', t: o.vg ? 'pluie verglaçante' : 'rien ne tombe' };
     const v = o.lb, s = o.ne ? 'n' : o.me ? 'm' : 'p';
@@ -3908,7 +3909,7 @@ const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?
   <li><b>Ressenti</b> (ligne sous la courbe) : température ressentie avec le vent, quand elle est d’au moins 3° plus froide.</li>
   <li>${LEG7SW('#4E8FEA')}${LEG7SW('#B7A2FF')}<b>Barres</b> : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable ; risque en % quand il est incertain.</li>
   <li><b>Petite goutte</b> : risque de pluie alors que rien n’est prévu (dès 50${NB}%, aussi une petite goutte ou un petit flocon pâles sous le picto du ciel).</li>
-  <li><b>Flocon</b> (régions de montagne) : « neige dès », en mètres, altitude à partir de laquelle il tombe surtout de la neige ; pluie et neige mêlées sur environ 250${NB}m en dessous, pluie plus bas (d’après AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 375${NB}m sous l’iso 0).</li>
+  ${LPN1 ? html`<li><b>Neige dès</b> (régions de montagne) : altitude à partir de laquelle il tombe surtout de la neige, écrite quand elle change d’au moins 200${NB}m ; <b>case lavande avec un flocon</b> : il neige au niveau du lieu (plus pâle : pluie et neige mêlées).</li>` : html`<li><b>Flocon</b> (régions de montagne) : « neige dès », en mètres, altitude à partir de laquelle il tombe surtout de la neige ; pluie et neige mêlées sur environ 250${NB}m en dessous, pluie plus bas (d’après AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 375${NB}m sous l’iso 0).</li>`}
   <li><b>Vent</b> : moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales.</li>
   <li><b>Iso 0</b> : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu ; « inversion » dessous : il gèle au lieu mais il fait plus doux en altitude (air froid piégé au sol).</li>
   <li><b>Pression</b> : au niveau de la mer (hPa).</li>
