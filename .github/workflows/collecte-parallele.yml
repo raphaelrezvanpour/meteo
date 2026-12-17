@@ -23,6 +23,10 @@ env:
   # pluie heure par heure (modeles.melange) : vide = méthode (3b) du 17/12 ; « ancienne » = recette d'avant, pour revenir en arrière sans toucher au code
   # (variable du dépôt PLUIE_METHODE, réglages > Secrets and variables > Actions > Variables ; prise en compte au passage suivant)
   PLUIE_METHODE: ${{ vars.PLUIE_METHODE }}
+  # ICON-CH2 (MeteoSwiss, 2 km) dans le mélange des jours de J+2 à J+4 (modeles.py, ICH2_POIDS) : vide = oui (30 %) ; « 0 » = coupé, pour revenir en arrière
+  # sans toucher au code (ICON-CH2 reste lu et archivé pour la vérification) ; un nombre entre 0 et 1 (ex. 0.35) = autre part. Variable du dépôt ICH2,
+  # même endroit que PLUIE_METHODE, prise en compte au passage suivant
+  ICH2: ${{ vars.ICH2 }}
   PYTHONUNBUFFERED: '1'
 jobs:
   # mesures des stations (recalage), biais appris, derniers relevés : seul le mélange en a besoin, les modèles partent sans attendre
@@ -146,12 +150,15 @@ jobs:
           - { p: icon,     b: 9,  t: 14 }
           - { p: noaa,     b: 9,  t: 14 }
           - { p: ens,      b: 5,  t: 10 }   # fiabilité de chaque jour : scénarios des ensembles européen et américain (ens.py), ~15 s
+          # ICON-CH2 (MeteoSwiss, 2 km, 120 h) : fichiers ouverts d'Open-Meteo sur AWS (bucket public « openmeteo », CC BY 4.0, PAS leur API), lus par ich2.py ;
+          # deux fichiers téléchargés (température, pluie), puis le bloc de la France ; ~1 min attendue. En panne ou trop lent : laissé de côté (mélange d'avant)
+          - { p: ch2,      b: 6,  t: 11 }
     steps:
       - uses: actions/checkout@v4
         with: { ref: '${{ inputs.code }}' }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib
+      - run: pip install -q numpy scipy pillow requests opencv-python-headless eccodes eccodeslib ${{ matrix.p == 'ch2' && 'omfiles s3fs' || '' }}
       - name: Liste des stations (les parties calculent à toutes ; le mélange garde celles qui ont mesuré)
         continue-on-error: true
         run: |
@@ -260,7 +267,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p sortie
-          { for f in journal_prep.txt parties/arome/journal.txt parties/ifs/journal.txt parties/montagne/journal.txt parties/arpege/journal.txt parties/icon/journal.txt parties/noaa/journal.txt parties/ens/journal.txt journal_annexes.txt journal_melange.txt; do
+          { for f in journal_prep.txt parties/arome/journal.txt parties/ifs/journal.txt parties/montagne/journal.txt parties/arpege/journal.txt parties/icon/journal.txt parties/noaa/journal.txt parties/ens/journal.txt parties/ch2/journal.txt journal_annexes.txt journal_melange.txt; do
               echo "===== $f"; cat "$f" 2>/dev/null || echo "(absent)"; done; } > sortie/journal.txt
           grep -h "^résumé des durées\|^parties :" journal_melange.txt || true
       - uses: actions/upload-artifact@v4
