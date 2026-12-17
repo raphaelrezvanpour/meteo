@@ -1710,7 +1710,10 @@ const brHum = (c, hm) => { if (!OBS) return null; const z = zde(c), now = MAINT(
   if (zr != null && nuit && mat && hm != null && hm < 95) return null;
   if (zr != null) for (const s of OBS.s) { if (!s || s[7] == null || s[3] == null || s[3] < zr + 300 || !(s[7] <= 90) || s[1] == null || !frais(s)) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d < 50) return { n: h[0], u: h[7], ff: h[8], d: hd, t: h[5], r: s[0], ur: s[7], zr: s[3], dr: d, mer: 1 }; }
   return null; };
-const releve = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), dz = z != null && z > 800 ? 150 : 250; let b = null, bd = 7;
+// « sur place » en montagne (lieu au-dessus de 800 m) : 3 km au plus (17/12, Raph, après le mail d'un visiteur : Lans-en-Vercors affichait Villard-de-Lans, à 6 km,
+// alors que le Vercors a plein de microclimats) ; ailleurs 6-7 km comme avant
+const SPKM = z => z != null && z > 800 ? 3 : 6;
+const releve = c => { if (!OBS) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), dz = z != null && z > 800 ? 150 : 250; let b = null, bd = z != null && z > 800 ? 3 : 7;
   for (const s of OBS.s) { if (!s || s[4] == null || s[1] == null) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d >= bd) continue; if (z != null && s[3] != null && Math.abs(s[3] - z) >= dz) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 108e5)) continue; b = s; bd = d; }
   if (!b) return null; const m = Math.max(0, Math.round((now - Date.parse(b[5])) / 6e4)); return { m, t: b[4], n: lieuSt(joli(b[0])), il: m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}` }; };
 const ecart = c => { if (!OBS || !SM) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), t0 = Date.parse(SM.t0); let b = null, bd = 7;
@@ -1734,7 +1737,7 @@ const ilDe = m => m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60
 const ObsL = ({ o, cls }) => { if (!o) return null;
   if (!o.tr) return o.m <= 45 ? html`<p class=${cls}><i></i>Mesuré à ${o.n} il y a ${o.il}</p>` : html`<p class=${cls}><i></i>${fr(Math.round(o.t * 10) / 10)}° mesurés à ${o.n} il y a ${o.il}</p>`;
   if (o.sp) return o.m <= 45 ? html`<p class=${cls}><i></i>Mesuré à ${stCourt(o.n)} il y a ${o.il}</p>` : html`<p class=${cls}><i></i>${fr(Math.round(o.t * 10) / 10)}° mesurés à ${stCourt(o.n)} il y a ${o.il}</p>`;
-  return null; };   // point vert et nom seulement pour une station SUR PLACE (moins de 6 km, même altitude, relevé de moins de 45 min) ; correction tirée d'une autre station ou de plusieurs : rien (choix de Raph, 14/12)
+  return null; };   // point vert et nom seulement pour une station SUR PLACE (moins de 6 km, 3 km en montagne, même altitude, relevé de moins de 45 min) ; correction tirée d'une autre station ou de plusieurs : rien (choix de Raph, 14/12)
 const recal = c => { if (!OBS || !SM) return null; const z = zde(c), now = MAINT(OBS.t, 6e5), t0 = Date.parse(SM.t0); let L = [];
   for (const s of OBS.s) { if (!s || s[4] == null || s[1] == null || Math.abs(s[1] - c.la) > .25 || Math.abs(s[2] - c.lo) > .36) continue; const d = dkm(c.la, c.lo, s[1], s[2]); if (d > 25) continue;
     const dz = z != null && s[3] != null ? Math.abs(s[3] - z) : 0; if (dz > 400) continue; const ag = now - Date.parse(s[5]); if (!(ag > -6e5 && ag < 15e6)) continue;
@@ -1743,7 +1746,7 @@ const recal = c => { if (!OBS || !SM) return null; const z = zde(c), now = MAINT
   if (!L.length) return null; L = L.sort((a, b) => b.w - a.w).slice(0, 5);
   // une station sur place (moins de 6 km, moins de 150 m d'écart d'altitude, relevé de moins de 45 min) : elle seule fait foi, pas besoin des voisines
   // (6 km : la station est souvent à l'écart du centre, ex. Grenoble (CEA) à 5 km du point de Grenoble, Challes-les-Eaux à 3,9 km de Chambéry)
-  let sp = 0; { const p = L.find(x => x.d <= 6 && x.ag <= 27e5 && (z == null || x.s[3] == null || Math.abs(x.s[3] - z) <= 150)); if (p) { L = [p]; sp = 1; } }
+  let sp = 0; { const p = L.find(x => x.d <= SPKM(z) && x.ag <= 27e5 && (z == null || x.s[3] == null || Math.abs(x.s[3] - z) <= 150)); if (p) { L = [p]; sp = 1; } }
   if (L.length >= 3) { const t = [...L].sort((a, b) => a.e - b.e), W = sum(L.map(x => x.w)); let q = 0, med = t[0].e; for (const x of t) { q += x.w; if (q >= W / 2) { med = x.e; break; } } L = L.filter(x => Math.abs(x.e - med) <= 3); }
   const W = sum(L.map(x => x.w)), b = L.reduce((a, x) => x.w > a.w ? x : a), m = Math.max(0, Math.round(b.ag / 6e4));   // b : la station qui compte le plus (nommée sur la page)
   // l'écart mesuré vieillit comme la correction des heures suivantes (÷e toutes les 5 h) : un relevé de 2 h n'en garde que ~73 % (après 30 min de grâce)
