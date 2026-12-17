@@ -3747,7 +3747,9 @@ const G10S = [   // clé, nom, panneau, couleur, trait pointillé
   ['p', 'Pression', 'pres', '#7A5CC0'], ['w', 'Vent', 'vent', '#2E9E6B'], ['g', 'Rafales', 'vent', '#D9653B', 1], ['c', 'Nuages', 'ciel', '#8D99AE'], ['h', 'Humidité', 'ciel', '#1A8F96', 1], ['z', 'Iso 0 °C', 'iso', '#4F5FD0']];
 const G10P = { temp: ['Températures', '°C', 150], pluie: ['Pluie et neige', 'mm/h', 104], cumul: ['Cumul depuis maintenant', 'mm', 92], pres: ['Pression au niveau de la mer', 'hPa', 104],
   vent: ['Vent et rafales', 'km/h', 116], ciel: ['Nuages et humidité', '%', 92], iso: ['Iso 0 °C', 'm', 96] };
-const G10L = () => { try { const a = JSON.parse(localStorage.getItem(G10K)); if (Array.isArray(a) && a.every(k => G10S.some(s => s[0] === k))) return a; } catch { } return G10D; };
+const G10L = () => { try { const a = JSON.parse(localStorage.getItem(G10K)); if (Array.isArray(a) && a.every(k => G10S.some(s => s[0] === k))) return a; } catch { } return G10M ? G10D.filter(k => k !== 'p') : G10D; };
+// maquette ?g10=6 (Raph, 17/12) : bulle lisible (« Pas de pluie (6 h) », « 2,4 mm en 6 h »), pression décochée par défaut, sur mobile une seule courbe à la fois, plus haute
+const G10M = QS.get('g10') === '6', G10MK = 'embellie-graphe10-m', G10MN = { z: 'Altitude du 0 °C' };
 // les points : reste d'aujourd'hui en AROME, puis chaque jour du tableau avec la même source que lui ; dt : durée du pas (h), pluie sur [t, t + dt]
 const g10res = (t, v) => t <= 10 && v > 4.8 ? Math.min(t, 13.12 + .6215 * t + (.3965 * t - 11.37) * Math.pow(v, .16)) : t;   // ressenti non arrondi (même formule que le tableau)
 const g10pts = (S, c) => { const J = D.jours, s = S, pts = [], h0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), vj = (a, i) => a && a[c.i] && a[c.i][i] != null && isFinite(a[c.i][i]) ? a[c.i][i] : null;
@@ -3766,22 +3768,24 @@ const g10f = (v, d = 0) => v == null ? '–' : fr(d ? r1(v) : Math.round(v));
 // valeurs d'un point pour l'info-bulle
 const G10V = { t: o => g10f(o.T) + NB + '°C', f: o => g10f(o.F) + NB + '°C', r: o => (o.R >= .05 ? fr(r1(o.R)) + NB + 'mm' + (o.Sn > o.R * .5 ? ' (neige)' : '') : 'sec') + (o.dt > 1 ? ` en ${o.dt}${NB}h` : ''), q: o => fr(o.Q) + NB + 'mm', p: o => g10f(o.P) + NB + 'hPa',
   w: o => g10f(o.W) + NB + 'km/h', g: o => g10f(o.G) + NB + 'km/h', c: o => g10f(o.C) + NB + '%', h: o => g10f(o.H) + NB + '%', z: o => o.Z == null || (o.T != null && Math.round(o.T) >= 1 && o.Z < 50) ? '–' : z07(o.Z) };   // jamais « sol » quand il fait au moins 1 °C (voir iso7)
+const G10V6 = { ...G10V, r: o => o.R >= .05 ? fr(r1(o.R)) + NB + 'mm' + (o.Sn > o.R * .5 ? ' de neige (en eau)' : '') + (o.dt > 1 ? ` en ${o.dt}${NB}h` : '') : 'Pas de pluie' + (o.dt > 1 ? ` (${o.dt}${NB}h)` : '') };
 const G10I = html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M6.5 15.5l4-5 3.5 3 5-7"/></svg>`;
 const G10T = html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9.5h17M3.5 14.8h17M9.5 9.5V20"/></svg>`;
 function Graphe10({ S, c }) {
-  const pts = useMemo(() => g10pts(S, c), [S, c]), [on, setOn] = useState(G10L), [W, setW] = useState(0), [sel, setSel] = useState(null), [yb, setYb] = useState(0), cad = useRef(null), def = useRef(null), typ = useRef('mouse');
+  const pts = useMemo(() => g10pts(S, c), [S, c]), [on, setOn] = useState(G10L), [un, setUn] = useState(() => { try { return localStorage.getItem(G10MK) || 't'; } catch { return 't'; } }), [W, setW] = useState(0), [sel, setSel] = useState(null), [yb, setYb] = useState(0), cad = useRef(null), def = useRef(null), typ = useRef('mouse');
   // jour et nuit (pas de 10 min), minuits et heures rondes (heure de Paris)
   const fonds = useMemo(() => { const N1 = [], M = [], Hs = []; if (pts.length < 2) return { N1, M, Hs }; const t0 = pts[0].t, tN = pts[pts.length - 1].t + pts[pts.length - 1].dt * 36e5; let d0 = null;
     for (let t = t0; t <= tN; t += 6e5) { const j = jour(c, t); if (!j && d0 == null) d0 = t; if ((j || t + 6e5 > tN) && d0 != null) { N1.push([d0, j ? t : tN]); d0 = null; } }
     for (let t = Math.ceil(t0 / 36e5) * 36e5; t <= tN; t += 36e5) { const p = paris(t); if (p.h === 0) M.push([t, p]); else if (p.h % 6 === 0) Hs.push([t, p.h]); } return { N1, M, Hs }; }, [pts, c]);
   htmPreact.useLayoutEffect(() => { const e = cad.current; if (!e) return; const m = () => setW(e.clientWidth); m(); if (typeof ResizeObserver !== 'function') return; const o = new ResizeObserver(m); o.observe(e); return () => o.disconnect(); }, []);
+  const coche1 = k => { setUn(k); try { localStorage.setItem(G10MK, k); } catch { } };
   const coche = k => { const a = on.includes(k) ? on.filter(x => x !== k) : G10S.map(s => s[0]).filter(x => x === k || on.includes(x)); setOn(a); try { localStorage.setItem(G10K, JSON.stringify(a)); } catch { } };
   if (pts.length < 2) return html`<p class="g10-vide">Pas de données à mettre en graphique pour le moment.</p>`;
-  const t0 = pts[0].t, tN = pts[pts.length - 1].t + pts[pts.length - 1].dt * 36e5, nh = (tN - t0) / 36e5, AX = 40, mob = W < 700, vis = Math.max(120, W - AX);
+  const t0 = pts[0].t, tN = pts[pts.length - 1].t + pts[pts.length - 1].dt * 36e5, nh = (tN - t0) / 36e5, AX = 40, mob = W < 700, vis = Math.max(120, W - AX), one = G10M && mob;
   const ph = Math.max(mob ? 4.2 : 2.6, vis / nh), PW = Math.round(nh * ph), X = t => (t - t0) / 36e5 * ph;
   // panneaux affichés : ceux dont au moins une série est cochée (et disponible)
-  const dispo = k => k === 'p' ? pts.some(o => o.P != null) : k === 'z' ? pts.some(o => o.Z != null) : k === 'h' ? pts.some(o => o.H != null) : true, SV = G10S.filter(s => on.includes(s[0]) && dispo(s[0]));
-  const HD = 30, BT = 22, TB = 22, GAP = 10; let y = HD; const PN = Object.keys(G10P).filter(p => SV.some(s => s[2] === p)).map(p => { const h = G10P[p][2] + (mob ? 6 : 0), o = { p, y0: y + TB, h, S: SV.filter(s => s[2] === p) }; y += TB + h + GAP; return o; });
+  const dispo = k => k === 'p' ? pts.some(o => o.P != null) : k === 'z' ? pts.some(o => o.Z != null) : k === 'h' ? pts.some(o => o.H != null) : true, un1 = dispo(un) && G10S.some(s => s[0] === un) ? un : 't', SV = G10S.filter(s => (one ? s[0] === un1 : on.includes(s[0])) && dispo(s[0]));
+  const HD = 30, BT = 22, TB = 22, GAP = 10; let y = HD; const PN = Object.keys(G10P).filter(p => SV.some(s => s[2] === p)).map(p => { const h = one ? Math.round(G10P[p][2] * 1.9) : G10P[p][2] + (mob ? 6 : 0), o = { p, y0: y + TB, h, S: SV.filter(s => s[2] === p) }; y += TB + h + GAP; return o; });
   const HT = y - GAP + BT;
   // échelle de chaque panneau
   const ech = o => { const v = (k, f) => o.S.some(s => s[0] === k) ? pts.map(f).filter(x => x != null) : [], ex = a => [Math.min(...a), Math.max(...a)];
@@ -3812,7 +3816,7 @@ function Graphe10({ S, c }) {
   const q = sel != null ? pts[sel] : null, d = def.current, sl = d ? d.scrollLeft : 0, vw = d ? d.clientWidth : vis, BW = 178, BH = 30 + SV.length * 19, by = cl(yb - BH / 2, HD - 4, Math.max(HD - 4, HT - BT - BH)), xq = q ? X(q.t) : 0, bx = q ? (xq + 14 + BW <= sl + vw ? xq + 14 : Math.max(sl + 4, xq - 14 - BW)) : 0;
   const pq = q && paris(q.t), fin = pts[pts.length - 1], lA = pts.filter(o => o.A1).pop();
   return html`<div class="g10">
-    <div class="g10-ch" role="group" aria-label="Courbes à afficher">${G10S.map(([k, n, , col, pt]) => html`<label class=${'g10-c' + (dispo(k) ? '' : ' g10-x')}><input type="checkbox" checked=${on.includes(k) && dispo(k)} disabled=${!dispo(k)} onChange=${() => coche(k)}/><i style=${pt ? `border-top:2.5px dashed ${col};height:0` : `background:${col}`}/>${n}</label>`)}</div>
+    <div class="g10-ch" role="group" aria-label=${one ? 'Courbe à afficher (une à la fois)' : 'Courbes à afficher'}>${G10S.map(([k, n, , col, pt]) => html`<label class=${'g10-c' + (dispo(k) ? '' : ' g10-x')}><input type=${one ? 'radio' : 'checkbox'} name=${one ? 'g10un' : null} checked=${(one ? un1 === k : on.includes(k)) && dispo(k)} disabled=${!dispo(k)} onChange=${() => one ? coche1(k) : coche(k)}/><i style=${pt ? `border-top:2.5px dashed ${col};height:0` : `background:${col}`}/>${n}</label>`)}</div>
     <div class="g10-cadre" ref=${cad} style=${`height:${HT}px`}>${W > 0 && html`
       <svg class="g10-ax" width=${AX} height=${HT} aria-hidden="true">${PN.map(o => o.tk.map(v => html`<text x=${AX - 5} y=${o.Y(v) + 3.5} text-anchor="end">${o.p === 'iso' ? NBm(v) : fr(v)}</text>`))}</svg>
       <div class="g10-def" ref=${def} tabindex="0" role="group" aria-label=${`Graphique des prochains jours à ${c.n}, de maintenant au ${fin && paris(fin.t).j} ${fin && paris(fin.t).d} : ${PN.map(o => G10P[o.p][0].toLowerCase()).join(', ')}. Flèches gauche et droite pour lire les valeurs.`} onKeyDown=${clav}>
@@ -3828,7 +3832,7 @@ function Graphe10({ S, c }) {
             ${lA && lA !== fin && html`<line x1=${X(lA.t + 36e5)} x2=${X(lA.t + 36e5)} y1=${HD} y2=${HT - BT} stroke="#8A6A2E" stroke-width="1" stroke-dasharray="2 3" opacity=".6"/>`}
             ${q && html`<line x1=${xq} x2=${xq} y1=${HD - 4} y2=${HT - BT} stroke="#13224A" stroke-width="1.2"/>${PN.map(o => o.S.filter(s => s[2] !== 'pluie').map(s => { const v = { t: q.T, f: q.F, q: q.Q, p: q.P, w: q.W, g: q.G, c: q.C, h: q.H, z: q.Z }[s[0]]; return v != null && html`<circle cx=${s[0] === 'q' ? X(q.t + q.dt * 36e5) : xq} cy=${o.Y(v)} r="4" fill=${s[3]} stroke="#fff" stroke-width="2"/>`; }))}`}
           </svg>
-          ${q && html`<div class="g10-bulle" style=${`left:${bx}px;top:${by}px;width:${BW}px`}><b>${MAJ(pq.j)} ${pq.d}, ${pq.h}${NB}h${q.dt > 1 ? `–${paris(q.t + q.dt * 36e5).h}${NB}h` : ''}</b>${SV.map(([k, n, , col, pt]) => html`<span><i style=${pt ? `border-top:2.5px dashed ${col};height:0` : `background:${k === 'r' && q.Sn > q.R * .5 ? '#9C7BFF' : col}`}/>${n}<em>${G10V[k](q)}</em></span>`)}</div>`}
+          ${q && html`<div class="g10-bulle" style=${`left:${bx}px;top:${by}px;width:${BW}px`}><b>${MAJ(pq.j)} ${pq.d}, ${pq.h}${NB}h${q.dt > 1 ? `–${paris(q.t + q.dt * 36e5).h}${NB}h` : ''}</b>${SV.map(([k, n, , col, pt]) => html`<span><i style=${pt ? `border-top:2.5px dashed ${col};height:0` : `background:${k === 'r' && q.Sn > q.R * .5 ? '#9C7BFF' : col}`}/>${(G10M && G10MN[k]) || n}<em>${(G10M ? G10V6 : G10V)[k](q)}</em></span>`)}</div>`}
         </div></div>
       ${PN.map(o => html`<div class="g10-tt" style=${`top:${o.y0 - TB + 3}px;left:${AX + 2}px`}><b>${G10P[o.p][0]}</b> <span>${G10P[o.p][1]}</span>${o.S.length > 1 && o.S.map(([, n, , col, pt]) => html`<span class="g10-lg"><i style=${pt ? `border-top:2.5px dashed ${col};height:0` : `background:${col}`}/>${n}</span>`)}</div>`)}
       ${!PN.length && html`<p class="g10-vide">Coche au moins une courbe ci-dessus.</p>`}`}
