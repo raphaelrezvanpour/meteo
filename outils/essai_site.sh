@@ -57,6 +57,12 @@ if (a.get('t') or '') > b and len(a.get('s', [])) >= 100:
     json.dump(a, open(sys.argv[2], 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('SkiRadar frais :', a['t'])
 PY
 fi
+# cartes « Observé » d'En direct (outils/obs_carte.py, branche radar) : obsc.json, ses images et les relevés horaires de la fiche station,
+# copiés ensemble (obsc.json cite ses images) ; sans obsc.json, aucun (le bouton Observé dit « indisponible »)
+rm -f "$T"/public/d/obsc*.* "$T/public/d/obsh.json"
+if copie refs/essai/radar:obsc.json "$T/public/d/obsc.json"; then
+  for f in obsc_t.webp obsc_v.webp obsc_tn.webp obsc_tx.webp obsh.json; do copie refs/essai/radar:$f "$T/public/d/$f" || echo "cartes des stations : pas de $f"; done
+else echo "pas de cartes des stations"; fi
 # cartes des modèles (workflow cartes-modeles.yml, branche modeles) : d/modeles/<mod>/ (arome, arpege, ifs, gfs, icon, et gefs : probabilités et panaches de l'ensemble ; images, lignes, valeurs au point, index.json)
 rm -rf "$T/public/d/modeles"; mkdir -p "$T/public/d/modeles"
 if git fetch -q --depth 1 "$R" +modeles:refs/essai/modeles 2>/dev/null; then

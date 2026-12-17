@@ -31,7 +31,7 @@ jobs:
         with: { ref: essai }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy h5py pyproj pillow opencv-python-headless requests
+      - run: pip install -q numpy scipy h5py pyproj pillow opencv-python-headless requests
       - name: Reprendre les images déjà gardées
         run: mkdir -p radar && (git fetch -q --depth 1 origin radar && git archive FETCH_HEAD | tar -x -C radar) || true
       - name: Dernière prévision publiée (pour enchaîner radar et prévision)
@@ -47,6 +47,17 @@ jobs:
           python outils/obs_frais.py
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      # cartes « Observé » d'En direct (outils/obs_carte.py) : étiquettes des stations, mini, maxi, vent, rafales et pluie depuis minuit, aplats, fiche station ;
+      # relevés horaires des dernières heures : obs/dernieres.json.gz de la branche historique (lu sans télécharger le reste de la branche) ; sorties dans radar/
+      - name: Cartes des stations (mode Observé)
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          mkdir -p obs && (git fetch -q --depth 1 --filter=blob:none origin historique && git show FETCH_HEAD:obs/dernieres.json.gz > obs/dernieres.json.gz) || rm -f obs/dernieres.json.gz
+          [ -s obs/stations.csv ] || cp radar/stations.csv obs/stations.csv 2>/dev/null || true
+          [ -s radar/obs.json ] && python outils/obs_carte.py || echo "cartes des stations : pas de relevés frais"
+        env:
+          RADAR_DIR: radar
       - name: Hauteurs de neige (SkiRadar, une fois par heure)
         continue-on-error: true
         timeout-minutes: 4

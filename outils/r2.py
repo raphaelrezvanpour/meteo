@@ -21,7 +21,7 @@ REGLES = 'r2-v1'          # à changer si les durées de cache ci-dessous change
 ETAT = '_r2/etat.json'    # petit fichier d'état dans le stockage (version des règles, dernier envoi)
 
 # ---------- durées de cache ----------
-RAPIDE = re.compile(r'^d/(radar\.json|pluie1h\.json|obs\.json|skiradar\.json|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json|(?:sat|satn|pi|suite)/.+)$')
+RAPIDE = re.compile(r'^d/(radar\.json|pluie1h\.json|obs\.json|obsc\.json|obsc_\w+\.webp|obsh\.json|skiradar\.json|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json|(?:sat|satn|pi|suite)/.+)$')
 FIXE = re.compile(r'^(img|st)/|^(communes|decors|sommets|littoral|fetes)\.json$|^favicon')
 def cache(p):
     if p.startswith('fonts/'): return 'public, max-age=31536000, immutable'
