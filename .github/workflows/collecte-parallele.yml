@@ -38,6 +38,27 @@ jobs:
         run: python outils/observations.py 2>&1 | tee -a journal_prep.txt
         env:
           METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+      # stations officielles des pays voisins (MétéoSuisse, IRM, MeteoLux), lues UNE fois ici dans la branche radar (outils/obs_voisins.py les y relève à chaque passage) :
+      # relevés à l'heure pile pour le recalage et l'apprentissage des biais, archive horaire par jour, liste stable des stations
+      # (archivée dans la branche historique ; les tâches des modèles la relisent au passage suivant, toutes la même, comme obs/stations.csv)
+      - name: Stations des pays voisins (Suisse, Belgique, Luxembourg)
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          mkdir -p obs voisins_src
+          # sans --filter : un « --filter » ici rendrait aussi partiel le téléchargement de la branche historique de l'étape des biais (appr/ lu fichier par fichier)
+          if git fetch -q --depth 1 origin radar; then
+            git show FETCH_HEAD:obs_voisins_etat.json.gz > voisins_src/etat.json.gz 2>/dev/null || rm -f voisins_src/etat.json.gz
+            git show FETCH_HEAD:obs.json > voisins_src/obs.json 2>/dev/null || rm -f voisins_src/obs.json
+          fi
+          if git fetch -q --depth 1 origin historique; then   # même téléchargement que l'étape des biais, qui suit (déjà là pour elle)
+            for f in voisins_stations.json voisins-$(date -u +%Y%m%d).json.gz voisins-$(date -u -d '1 day ago' +%Y%m%d).json.gz; do
+              git show FETCH_HEAD:obs/$f > obs/$f 2>/dev/null || rm -f obs/$f
+            done
+          else
+            export VOISINS_HISTORIQUE=0   # branche historique illisible : relevés frais seulement, liste et archive laissées telles quelles
+          fi
+          python outils/voisins_prep.py voisins_src/etat.json.gz voisins_src/obs.json 2>&1 | tee -a journal_prep.txt
       - name: Biais (appris petit à petit, cache gardé dans la branche historique)
         continue-on-error: true
         timeout-minutes: 12
@@ -133,6 +154,8 @@ jobs:
         run: |
           mkdir -p obs
           git fetch -q --depth 1 --filter=blob:none origin historique && git show FETCH_HEAD:obs/stations.csv > obs/stations.csv || rm -f obs/stations.csv
+          # stations des pays voisins (liste stable, même version de la branche historique que obs/stations.csv : mêmes points dans toutes les tâches)
+          [ -f obs/stations.csv ] && git show FETCH_HEAD:obs/voisins_stations.json > obs/voisins_stations.json 2>/dev/null || rm -f obs/voisins_stations.json
       - name: Run disponible (clé du cache)
         id: sonde
         continue-on-error: true
