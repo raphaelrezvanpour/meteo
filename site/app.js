@@ -1325,8 +1325,8 @@ let FETES = null, SM = null, LPN = null, LPI = null, PEA = null, VIVE = false;  
 /* limite pluie-neige (lpn.json) : la neige fait 30 % (a) et 80 % (b) de ce qui tombe ; q : part de neige voulue, interpolée entre les deux.
    Affichée (défaut) : 70 % (z70), décision de Raph du 16/12 : « neige dès 1 000 m » doit vouloir dire qu'à 1 000 m il tombe surtout de la neige ;
    q = 0,3 : bas de la pluie et neige mêlées (z30). Avant : 50 %. */
-// bulle de la carte (valeur sous le doigt ou la souris) : à droite du point, sinon à gauche, et toujours entière dans le cadre
-const bulleCarte = (T, x, y, W) => { const wT = T.offsetWidth, g = x + 16 + wT > W - 8 ? x - 16 - wT : x + 16; T.style.transform = `translate(${Math.max(8, Math.min(W - wT - 8, g))}px,${y > 60 ? y - 40 : y + 18}px)`; };
+// bulle de la carte (valeur sous le doigt ou la souris) : à droite du point, sinon à gauche, et toujours entière dans le cadre (sur deux lignes si elle est plus large que la carte, sur mobile)
+const bulleCarte = (T, x, y, W) => { T.style.maxWidth = (W - 16) + 'px'; T.style.whiteSpace = ''; if (T.scrollWidth > T.clientWidth + 1) T.style.whiteSpace = 'normal'; const wT = T.offsetWidth, hT = T.offsetHeight, g = x + 16 + wT > W - 8 ? x - 16 - wT : x + 16; T.style.transform = `translate(${Math.max(8, Math.min(W - wT - 8, g))}px,${y > hT + 24 ? y - Math.max(40, hT + 12) : y + 18}px)`; };
 const lpnT = (la, lo, t, q = .7) => { const L = LPN; if (!L) return null; const h = Math.round((t - L.t) / 36e5); if (h < 0 || h >= L.n) return null;
   const j = Math.round((L.la0 - la) / L.pas), i = Math.round((lo - L.lo0) / L.pas); if (j < 0 || i < 0 || j >= L.nj || i >= L.ni) return null;
   const P = L.nj * L.ni, o = (h * 2) * P + j * L.ni + i, a = L.b[o]; let b = L.b[o + P]; if (a >= 254) return null;
