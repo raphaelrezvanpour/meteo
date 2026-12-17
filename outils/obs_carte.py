@@ -225,6 +225,31 @@ def releves(o, fobs, fst):
     fin = iso(b if hier or not avec6 else t6) if HJ or avec6 else None
     raf6 = avec6 and any(v6(k, 10) is not None for k in K)   # rafale du paquet 6 min lue : la journée des rafales va jusqu'à lui, sinon jusqu'au dernier relevé horaire
     jr = {'debut': iso(a), 'fin': fin, 'fin_raf': fin if raf6 or hier else (iso(min(b, tH)) if tH else None), 'hier': hier, 'heures': len(HJ), 'avec6': avec6, 'dernier_horaire': HS[-1] if HS else None}
+    # rafale maxi du jour suivie passage après passage : le paquet 6 min donne la rafale maxi des 10 dernières minutes (raf10), à chaque passage du radar
+    # (toutes les 5 à 6 min, donc sans trou) ; le maximum depuis minuit est gardé dans RADAR_DIR/obs_raf_jour.json (branche radar, reprise à chaque passage).
+    # Les relevés horaires n'ont pas de rafale à ce jour ; s'ils en ont un jour, le plus fort des deux est pris.
+    fr = os.path.join(os.environ.get('RADAR_DIR', 'radar'), 'obs_raf_jour.json'); cle = paris(a).strftime('%Y-%m-%d')
+    try: RJ = json.load(open(fr, encoding='utf-8'))
+    except Exception: RJ = {}
+    if RJ.get('jour') != cle and not hier:   # nouvelle journée : l'ancienne devient la veille (pour l'affichage « hier » entre 0 h et 1 h)
+        RJ = {'jour': cle, 'debut': o['t'], 'm': {}, 'veille': RJ if RJ.get('jour') else None}
+    cour = RJ if RJ.get('jour') == cle else (RJ.get('veille') or {}) if hier else RJ
+    if not hier and avec6:
+        for k in K:
+            g = v6(k, 10)
+            if g is None: continue
+            g = int(round(g * 3.6)); d = v6(k, 9); m = RJ['m'].get(k)
+            if m is None or g > m[0]: RJ['m'][k] = [g, None if d is None else int(d) % 360]
+        try: json.dump(RJ, open(fr, 'w', encoding='utf-8'), separators=(',', ':'))
+        except Exception: pass
+    suivi = (cour or {}).get('m') or {}
+    if suivi:
+        for i, k in enumerate(K):
+            m = suivi.get(k)
+            if m and (fx[i] is None or m[0] > fx[i]): fx[i], dx[i] = m[0], m[1]
+        db = (cour or {}).get('debut')
+        if db and D(db) > a + dt.timedelta(minutes=20): jr['debut_raf'] = db[:16] + 'Z'   # suivi commencé après minuit (premier jour) : la carte le dit
+        if raf6 or hier: jr['fin_raf'] = fin
     nfx = sum(x is not None for x in fx)
     obsc = {'st': [St[k] + [p] for k, p in zip(K, prio)], 'id': K, 'th': HS[-1][:16] + 'Z' if HS else None, 'tv': tv[:16] + 'Z' if tv else None, 'jour': jr,
             'c': {'t': t_now, 'tn': tn, 'tx': tx, 'ff': ff, 'dd': dd, 'fx': fx if nfx else None, 'dx': dx if nfx else None, 'rj': rj},

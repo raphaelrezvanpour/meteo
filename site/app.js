@@ -666,8 +666,8 @@ const MOISC = { janvier: 'janv.', février: 'févr.', avril: 'avr.', juillet: 'j
 // journée des mini, maxi, rafales et pluie (obsc.json « jour ») : depuis minuit jusqu'au dernier relevé ; avant 1 h du matin, la veille entière (« hier »)
 const obJour = O => O.j.jour || {}, obHier = O => !!obJour(O).hier;
 const obFin = (O, k) => { const J = obJour(O), f = k === 'fx' && J.fin_raf ? J.fin_raf : J.fin; if (!f) return ''; const b = Date.parse(f); return obHier(O) ? `de 0${NB}h${NB}00 à ${paris(b).h === 0 ? '24' + NB + 'h' + NB + '00' : hObsM(b)}` : `jusqu’à ${hObsM(b)}`; };
-const obPer = (O, k) => { const f = obFin(O, k); return !f ? '' : obHier(O) ? 'hier, ' + f : 'depuis minuit, ' + f; };
-const obTitre = (O, k) => k === 'tn' ? (obHier(O) ? 'Mini d’hier' : 'Mini depuis minuit') : k === 'tx' ? (obHier(O) ? 'Maxi d’hier' : 'Maxi depuis minuit') : k === 'fx' ? (obHier(O) ? 'Rafale maxi d’hier' : 'Rafale maxi depuis minuit') : k === 'rj' ? (obHier(O) ? 'Pluie d’hier' : 'Pluie depuis minuit') : OBK[k][2];
+const obPer = (O, k) => { const f = obFin(O, k); return !f ? '' : obHier(O) ? 'hier, ' + f : (k === 'fx' && obJour(O).debut_raf ? 'depuis ' + hObsM(Date.parse(obJour(O).debut_raf)) : 'depuis minuit') + ', ' + f; };   // rafales : suivi commencé après minuit (premier jour)
+const obTitre = (O, k) => k === 'tn' ? (obHier(O) ? 'Mini d’hier' : 'Mini depuis minuit') : k === 'tx' ? (obHier(O) ? 'Maxi d’hier' : 'Maxi depuis minuit') : k === 'fx' ? (obHier(O) ? 'Rafale maxi d’hier' : obJour(O).debut_raf ? 'Rafale maxi depuis ' + hObsM(Date.parse(obJour(O).debut_raf)) : 'Rafale maxi depuis minuit') : k === 'rj' ? (obHier(O) ? 'Pluie d’hier' : 'Pluie depuis minuit') : OBK[k][2];
 // instant du relevé montré (ms) : 6 min pour la température, dernier relevé avec direction pour le vent, fin de la journée pour les autres
 const obQuand = (O, k) => k === 't' ? Date.parse(O.j.t) : k === 'v' ? Date.parse(O.j.tv) : Date.parse((k === 'fx' && obJour(O).fin_raf) || obJour(O).fin || O.j.th);
 // étiquettes : position et taille (px), triangle au point exact ; places essayées : à droite, à gauche, au-dessus, au-dessous
