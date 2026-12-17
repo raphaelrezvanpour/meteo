@@ -16,7 +16,9 @@ def pl(T, k):
         if k == 'icon' and 13 <= h.hour - 1 < 15: v[0] += .35; v[2] = 1.
     return v
 FH = dict(T=TS, t={k: [tj(T) + d for T in TS] for k, d in (('aro', 0.), ('arp', 1.), ('icon', -.5))}, tm=[tj(T) + .1 for T in TS],
-          p={k: np.array([pl(T, k) for T in TS]) for k in ('aro', 'arp', 'icon')}, pm=np.array([pl(T, 'aro') * 1.5 for T in TS]), dt=1)
+          p={k: np.array([pl(T, k) for T in TS]) for k in ('aro', 'arp', 'icon')}, pm=np.array([pl(T, 'aro') * 1.5 for T in TS]), dt=1,
+          g={k: [np.full(n, v + (25. if (T + dt.timedelta(hours=1)).hour == 19 else 0.)) for T in TS] for k, v in (('aro', 30.), ('arp', 35.), ('icon', 40.))},
+          c={k: [np.full(n, v) for T in TS] for k, v in (('aro', 90.), ('arp', 100.), ('icon', 62.))})
 PAS = list(range(3, 145, 3)) + list(range(150, 241, 6)); TJ = [RI + dt.timedelta(hours=s) for s in PAS]
 dts = np.diff([0] + PAS)
 fin = {'ifs': 240, 'arp': 96 + 6, 'icon': 120 + 6, 'gfs': 240}
@@ -40,7 +42,14 @@ verifie('ens' not in P['mods'][P['jours'].index('2026-12-21')], '21/12 (J+4) : p
 verifie('arp' not in P['mods'][P['jours'].index('2026-12-22')], 'ARPEGE absent au-delà de sa portée')
 o = C.par_modele_json(P, 0, n, R0.strftime('%Y-%m-%dT%H:00:00Z'), RI.strftime('%Y-%m-%dT%H:00:00Z'))
 verifie(o['jours'][0] == '2026-12-18', 'le fichier commence au lendemain du run')
-i18 = o['jours'].index('2026-12-18'); x = o['x'][i18][o['mods'][i18].index('aro')]; verifie(x[5] == [12, 0, 0] and len(x) == 6, f'encodage : soir d\'AROME en dixièmes de mm {x[5]}')
+i18 = o['jours'].index('2026-12-18'); x = o['x'][i18][o['mods'][i18].index('aro')]; verifie(x[5] == [12, 0, 0] and len(x) == 7 and x[6] == [55, 55, 55], f'encodage : soir d\'AROME en dixièmes de mm {x[5]}, rafale du jour {x[6]}')
 i5 = 4; verifie(all(len(c[3]) == 0 for c in o['x'][i5]), 'à partir du 5e jour : pluie du jour seule')
+h = C.par_modele_h3_json(P, 0, n, R0.strftime('%Y-%m-%dT%H:00:00Z'), RI.strftime('%Y-%m-%dT%H:00:00Z'), o['jours'])
+verifie(h and h['jours'] == ['2026-12-18'] and h['mods'][0] == ['aro', 'arp', 'icon'], f"détail de 3 h : jours heure par heure seulement {h and h['jours']}")
+A3 = h['h3'][0][0]; verifie([A3[0][q][0] for q in range(8)] == [0, 0, 0, 0, 0, 0, 6, 6], f"pluie d'AROME par pas de 3 h, lieu 0 (dixièmes) : {[A3[0][q][0] for q in range(8)]}")
+verifie(max(A3[2][q][0] for q in range(8)) == 55 and A3[2][0][0] == 30, f"rafales d'AROME par pas : {[A3[2][q][0] for q in range(8)]}")
+verifie(h['h3'][0][2][3][3][0] == 6 and h['h3'][0][1][3][3][0] == 10, 'nuages en dizaines de % (ICON 62 % -> 6, ARPEGE 100 % -> 10)')
+verifie(all(v is not None and abs(v) <= 3 for v in h['h3'][0][1][1][4]), f"écart de température d'ARPEGE au mélange (demi-degrés, écart constant retiré) : {h['h3'][0][1][1][4]}")
+bh = json.dumps(h, separators=(',', ':')).encode(); print('  détail de 3 h pour 3 lieux :', len(bh), 'octets,', len(gzip.compress(bh)), 'compressés')
 b = json.dumps(o, separators=(',', ':')).encode(); print('  poids pour 3 lieux :', len(b), 'octets,', len(gzip.compress(b)), 'compressés')
 print('tout est bon' if all(ok) else 'ÉCHECS', f'({sum(ok)}/{len(ok)})'); sys.exit(0 if all(ok) else 1)
