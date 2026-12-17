@@ -397,7 +397,7 @@ def urbain(la, lo, C):
 def localites_osm(pays, communes, deja=()):
     """Villes, villages et hameaux habités (place=town|village|hamlet) d'OpenStreetMap qui ne sont ni une commune, ni une localité déjà connue
     (deja : localités officielles de swisstopo), ni un quartier (place=suburb|quarter|neighbourhood : jamais demandés ; voir aussi urbain())."""
-    E = overpass(ZONE[pays] + 'node["place"~"^(town|village|hamlet)$"]["name"](area.a);out body;', f'localités {pays}')
+    E = overpass(ZONE[pays] + 'node["place"~"^(town|village)$"]["name"](area.a);out body;', f'localités {pays}')
     C = [c for c in communes if c['id'].startswith(pays)]; out = []; cla, clo = np.array([c['la'] for c in C]), np.array([c['lo'] for c in C])
     noms = defaultdict(list)
     for c in list(C) + list(deja):

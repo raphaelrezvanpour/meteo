@@ -77,6 +77,10 @@ def main():
             n = list(s); n[5] = a_deplacer[i]; deplaces.append(n)
             DEP.setdefault(i, {'id': i, 'nom': s[0], 'type': s[1], 'alt': s[2], 'ancienne': (ANC.get(i) or [None])[0], 'ancien_dep': s[5], 'dep': n[5]})
         else: garde.append(s)
+    # Liechtenstein (présent dans le répertoire suisse des localités, sans canton) : hors du périmètre (Belgique, Suisse, Luxembourg), laissé de côté
+    hors = [x[0] for x in CV if base(x[2]) not in P] + [x[0] for x in SV if base(x[5]) not in P]
+    if hors: print('laissés de côté (ni province, ni canton : Liechtenstein…) :', len(hors), hors[:20])
+    CV[:] = [x for x in CV if base(x[2]) in P]; SV[:] = [x for x in SV if base(x[5]) in P]
     ids, err = set(), []
     for c in CV:
         if c[1] in ids: err.append('identifiant en double ' + c[1])
