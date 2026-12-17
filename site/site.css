@@ -2406,3 +2406,5 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 
 /* couche Cumul (aperçu) : fond sombre uni, sans relief ni jour-nuit ; le canevas du moteur est caché */
 .map.cumul{background:#0E1621}.map.cumul canvas:first-child{visibility:hidden}.map.cumul .charge{display:none}
+/* couche Neige : message quand la partie visible n'a pas de neige fraîche (au-dessus des boutons de couches, sans cacher la ville) */
+.map .cu-vide{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);z-index:3;width:max-content;max-width:calc(100% - 32px);margin:0;padding:9px 16px;border-radius:18px;background:rgba(6,11,18,.82);color:#E8F0FA;font-size:14px;font-weight:500;line-height:1.35;text-align:center;pointer-events:none}.map .cu-vide[hidden]{display:none}
