@@ -3145,8 +3145,11 @@ const tr3 = g => !g.dt || (g.hr.length >= 8 && g.dt.every(v => v != null && v <=
 // pasK : les créneaux (pas ks du jour, heure h, durée st) ; pasN : les lignes. pasK sert aussi à l'intensité de la pluie du jour (jourS, lvJ)
 const pasK = (g, n) => { if (n < 6 && !tr3(g)) n = 6; const st = g.dt && g.dt.every(v => v != null) ? g.dt : pas7(g);
   if (st[0] >= n) return g.hr.map((h, k) => ({ ks: [k], h, st: st[k] }));
-  return Array.from({ length: 24 / n }, (_, j) => 1 + j * n).map(h => ({ ks: g.hr.map((x, k) => x >= h && x < h + n ? k : -1).filter(k => k >= 0), h, st: n })).filter(o => o.ks.length); };
-const pasN = (d, n) => pasK(d.v, n).map(o => grp7(d.v, o.ks, o.h, o.st)).filter(Boolean);
+  // le 1er créneau prend aussi les heures d'avant 1 h (minuit à 1 h des jours AROME, heure par heure) : avant, la pluie de minuit à 1 h n'était dans
+  // aucune case, mais comptée dans le cumul du jour (Marseille, vendredi 18 : 2 mm de 0 à 1 h, « (8 mm) » au-dessus de cases qui font 5,8 mm ; audit du 18/12)
+  return Array.from({ length: 24 / n }, (_, j) => 1 + j * n).map((h, j) => { const ks = g.hr.map((x, k) => (j === 0 || x >= h) && x < h + n ? k : -1).filter(k => k >= 0);
+    return { ks, h, st: n + h - Math.min(h, ...ks.map(k => g.hr[k])) }; }).filter(o => o.ks.length); };
+const pasN = (d, n) => pasK(d.v, n).map(o => { const r = grp7(d.v, o.ks, o.h, o.st); if (r) r.ks = o.ks; return r; }).filter(Boolean);
 const mm7 = o => o.ne ? cuN(o.cm) + NB + 'cm' : (o.R < 1 ? fr(r1(Math.max(.2, o.R))) : Math.round(o.R)) + NB + 'mm';
 const rq7 = o => o.rq != null && o.rq >= 20 && o.rq <= 80 ? Math.round(o.rq / 10) * 10 : null;   // risque montré seulement quand il est incertain
 // créneau sans pluie prévue (moins de 0,2 mm) : risque montré dès 20 %, même au-delà de 80 % (avant : rien sous un risque de 100 %, lundi 21/12 19 h et 22 h)
@@ -3163,7 +3166,7 @@ const ech7 = (S, v) => { if (v <= S[0][0]) return S[0][1]; for (let i = 1; i < S
 const z07 = z => z == null ? '–' : z < 50 ? 'sol' : NBm(Math.round(z / 50) * 50) + NB + 'm';
 const DIR7 = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], dir7 = a => DIR7[Math.round(a / 45) % 8];
 // pas du jour (indices de d.v) couverts par un créneau de la frise
-const ks7 = (g, o) => g.hr.map((x, k) => x >= o.h && x < o.h + o.st ? k : -1).filter(k => k >= 0);
+const ks7 = (g, o) => o.ks || g.hr.map((x, k) => x >= o.h && x < o.h + o.st ? k : -1).filter(k => k >= 0);
 // limite pluie-neige d'un créneau (région de montagne seulement, voir Tab7J) : altitude (m, arrondie à 100 m) à partir de laquelle il tombe surtout de
 // la neige (70 %, voir typeP), ou null.
 // Prise à l'heure la plus arrosée du créneau. 1) La vraie donnée quand elle existe : AROME-PI puis AROME (lpn.json, ~48 h), par lpnK, la même fonction
