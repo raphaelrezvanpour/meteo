@@ -30,7 +30,7 @@ const J0 = A.s2Jour({ M, row: 0 }, D), J1 = A.s2Jour({ M, row: 1 }, D), J2 = A.s
 console.log('1. lignes du tableau');
 vrai(J0.mods.map(m => m.k).join() === 'ifs,arp,icon,gfs,ch2' && J0.c2 === 30, `cœur de la zone : ICON-CH2 dans le tableau, part ${J0.c2} %`);
 vrai(J2.mods.map(m => m.k).join() === 'ifs,arp,icon,gfs', 'hors zone : pas de ligne ICON-CH2 (valeurs absentes)');
-vrai(A.S2N.ch2[0] === 'ICON-CH2' && /MeteoSwiss/.test(A.S2N.ch2[1]) && A.S3COL.ch2 && A.S3MAIL.ch2 === '2 km' && A.S3ORD.indexOf('ch2') === A.S3ORD.indexOf('icon') + 1, 'nom, couleur, maille, ordre (après ICON)');
+vrai(A.S2N.ch2[0] === 'ICON-CH2' && /suisse/.test(A.S2N.ch2[1]) && A.S3COL.ch2 && A.S3MAIL.ch2 === '2 km' && A.S3ORD.indexOf('ch2') === A.S3ORD.indexOf('icon') + 1, 'nom, couleur, maille, ordre (après ICON)');
 vrai(A.SC_MOD.some(x => x[0] === 'ch2') && A.FIAB_MOD.ch2 === 'ICON-CH2', 'ancienne fenêtre (four.m) et page Fiabilité');
 console.log('2. rôle des modèles');
 const avant = 'Au-delà de la portée d’AROME, notre prévision mélange ces modèles : ICON et IFS comptent le plus pour la température ; pour la pluie, elle suit ce que voit la majorité.';

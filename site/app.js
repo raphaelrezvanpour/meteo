@@ -3490,7 +3490,7 @@ function ScD({ R, G, d }) { const [vp, setVp] = useState('jour');
 //  - quand la médiane GEFS entre dans le mélange (au-delà de J+4) : les scénarios des ensembles redeviennent le bloc principal.
 // Avant cela, les ensembles mondiaux (133 versions) restent dans un repli fermé « Deuxième avis », présentés comme un autre avis.
 const SCV2 = QS.get('scen') !== 'v1';   // fenêtre Scénarios v2 pour tous (17/12) ; ?scen=v1 : ancienne fenêtre
-const S2N = { aro: ['AROME', 'Météo-France, maille de 1,3 km'], arp: ['ARPEGE', 'Météo-France'], icon: ['ICON', 'Service météo allemand'], ch2: ['ICON-CH2', 'MeteoSwiss (suisse), maille de 2 km'], ifs: ['IFS', 'Centre européen (ECMWF)'], gfs: ['GFS', 'NOAA, américain'], ens: ['Ensemble GEFS', 'NOAA, valeur médiane de ses versions'] };
+const S2N = { aro: ['AROME', 'Météo-France, maille de 1,3 km'], arp: ['ARPEGE', 'Météo-France'], icon: ['ICON', 'Service météo allemand'], ch2: ['ICON-CH2', 'Service météo suisse, 2 km'], ifs: ['IFS', 'Centre européen (ECMWF)'], gfs: ['GFS', 'NOAA, américain'], ens: ['Ensemble GEFS', 'NOAA, valeur médiane de ses versions'] };
 const S2MOM = ['Nuit', 'Matin', 'Après-midi', 'Soir'], S2MOML = ['la nuit', 'le matin', 'l’après-midi', 'le soir'], S2PF = 20;   // S2PF : poids de la pluie à pile ou face (fiab_aro.K['pf'])
 const S2C = {}, s2Dep = dep => S2C[dep] || (S2C[dep] = fetch((window.DATA_BASE || '') + `d/m/${dep}.json?v=${String(D.run).replace(/\D/g, '')}`).then(r => r.ok ? r.json() : null)
   .then(o => o && o.v === 1 && o.run === D.run && (!D.jours || o.jrun === D.jours.run) ? o : null).catch(() => null));
