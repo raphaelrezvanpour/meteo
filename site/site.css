@@ -2475,7 +2475,8 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 .v2b{flex:none;padding:31px 0 9px;border-radius:0 14px 14px 0}
 .v2f.f-alt .v2p,.v2f.f-alt .v2b,.v2f.f-ciel .v2p,.v2f.f-ciel .v2b{background:#F3F6FA}.v2f.f-air .v2p,.v2f.f-air .v2b{background:#FBF7F0}
 .v2t{display:block;height:22px;font:700 15.5px/1.15 Fraunces,Georgia,serif;color:#13224A;letter-spacing:-.1px;white-space:nowrap}
-.v2ls{display:flex;flex-direction:column}.v2p .v2lb{color:#4A5670}
+.v2ls{display:flex;flex-direction:column}
+.v2f.v2nt{margin-top:7px}.v2f.v2nt:first-child{margin-top:0}.v2f.v2nt .v2p{padding-top:9px}.v2f.v2nt .v2b{padding-top:9px}.v2p .v2lb{color:#4A5670}
 .v2s{display:block;overflow:visible}
 .v2v.a0{text-anchor:start}.v2v.a1,.v2fl.a1{text-anchor:end}
 .v2iso{fill:none;stroke:#E08A2E;stroke-width:1.7;stroke-linecap:round}.v2isp{fill:#fff;stroke:#E08A2E;stroke-width:1.5}
@@ -2489,6 +2490,8 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 .v2x b.fd{font-weight:700;color:#2F6FD0}.v2x b.or1{font-weight:700;color:#B07A12}.v2x b.or2{font-weight:700;color:#fff;background:#C9372C;border-radius:4px;padding:0 4px}
 .v2nu>span{height:32px;flex-direction:column;justify-content:center;gap:4px}
 .v2nu i.jg{display:block;width:68%;max-width:34px;height:6px;border-radius:3px;background:#DDE2E9;overflow:hidden}.v2nu i.jg>i{display:block;height:100%;background:#7D8696}
+.v2na i.jg{display:flex}.v2na i.jg>i.bm{background:#6E7889;flex:none}.v2na i.jg>i.vh{background:#AEBCD3;flex:none}
+.v2nb>span{height:20px;justify-content:center}.v2nb b{display:inline-block;min-width:26px;padding:1px 0;border-radius:4px;font-size:10.5px;font-weight:600;line-height:14px;text-align:center;color:#26324A;font-variant-numeric:tabular-nums}.v2nb b.fo{color:#fff}
 .v2nu small{font-size:10.5px;line-height:11px;color:#4A5670}.v2nu em{font-style:normal;font-size:9px;color:#7C8AA5}
 /* fenêtre « Scénarios » v2 (aperçu ?scen=v2) : ce qui fait notre prévision, puis le deuxième avis des ensembles mondiaux */
 .s2-t{margin:16px 0 2px;font-size:15px;color:#13224A}

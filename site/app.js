@@ -2923,12 +2923,16 @@ const IC2 = { t: '<path d="M8 2.5a1.6 1.6 0 0 1 1.6 1.6v5.7a3 3 0 1 1-3.2 0V4.1A
   v: '<path d="M2 6h7.5a2 2 0 1 0-2-2M2 9.5h10a2 2 0 1 1-2 2M2 13h5"/>', n: '<path d="M4.6 12.5h6.9a2.7 2.7 0 0 0 .3-5.4A3.8 3.8 0 0 0 4.7 8a2.3 2.3 0 0 0-.1 4.5z"/>',
   b: '<path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"/><path d="M8 11.5l2.4-3.2"/>', o: '<path d="M9.2 1.8 4.6 9h3.1l-1 5.2L11.4 7H8.3z"/>',
   i: '<path d="M1.5 8h13" stroke="#E08A2E" stroke-width="1.8"/>', s: '<path d="M1.5 8h13" stroke="#7A5BE0" stroke-width="1.6" stroke-dasharray="3 2.4"/>' };
+// MAQUETTE ligne Nuages (17/12, rien en ligne) : ?nuages=a (barre en deux teintes : foncé = bas + moyens, clair = voile d'altitude ; « voile » sous le chiffre),
+// ?nuages=b (trois étages à la Météociel : Hauts, Moyens, Bas en %, case grisée d'autant plus foncée que le ciel est couvert) ; sans paramètre : inchangé
+// MAQUETTE ?titres=0 (17/12, demande de Raph) : sans les intertitres En altitude, Air, Ciel (bandeaux colorés gardés, nom de la famille pour les lecteurs d'écran), pour gagner de la hauteur
+const TIT0 = QS.get('titres') === '0', NUV = (q => q === 'a' || q === 'b' ? q : '')(QS.get('nuages')), nuGris = v => { const t = Math.min(1, Math.max(0, (v || 0) / 100)), m = (a, b) => Math.round(a + (b - a) * t); return `rgb(${m(255, 88)},${m(255, 100)},${m(255, 118)})`; };
 const HpPlus2 = ({ S, c, ks, CW, LW, grand }) => {
   const z = zde(c), q = D.villes[c.i] || {}, n = ks.length, W = n * CW, X = i => CW * (i + .5), HV = ks.map(k => hpVal(S, c, k)), cols = `grid-template-columns:repeat(${n},${CW}px)`;
   const rep = i => i === 0 || (HN(ks[i]) % 3 === 0 && i > 1 && i < n - 1);   // repères : la première heure, puis toutes les 3 h (pas collées au bord)
   const lb = (ic, t, tc, h) => html`<span class="v2lb" style=${`height:${h}px`} title=${t !== tc ? t : undefined}>${ic && html`<svg class="v2ic" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ic }}/>`}<span>${tc}</span></span>`;
   // bandeau d'une famille : panneau collé à gauche (intertitre + libellés, hauteurs des lignes h) et corps aligné sur les heures
-  const fam = (k, nom, L, corps) => html`<div class=${'v2f ' + k}><div class="v2g v2p"><b class="v2t">${nom}</b><span class="v2ls">${L.map(l => lb(...l))}</span></div><div class="v2b" style=${`width:${W}px`}>${corps}</div></div>`;
+  const fam = (k, nom, L, corps) => html`<div class=${'v2f ' + k + (TIT0 ? ' v2nt' : '')} aria-label=${TIT0 ? nom : undefined} role=${TIT0 ? 'group' : undefined}><div class="v2g v2p">${!TIT0 && html`<b class="v2t">${nom}</b>`}<span class="v2ls">${L.map(l => lb(...l))}</span></div><div class="v2b" style=${`width:${W}px`}>${corps}</div></div>`;
   const m = v => `${NBm(v)}${NB}m`;
   // --- en altitude ---
   const iv = HV.map(o => o.r.v == null ? null : Math.max(0, Math.round(o.r.v / 50) * 50)), ln = HV.map(o => o.ln), neige = ln.some(v => v != null);
@@ -2952,7 +2956,7 @@ const HpPlus2 = ({ S, c, ks, CW, LW, grand }) => {
   const AIR = html`${rs && html`<div class="vm-row v2x" style=${cols}>${ks.map(k => html`<span title=${`${HN(k)} h : ressenti ${fr(S.f[k])} °C`}>${S.tt[k] - S.f[k] >= 3 ? html`<b class="fd">${fr(S.f[k])}°</b>` : ''}</span>`)}</div>`}
     ${hu.some(v => v != null) && html`<div class="vm-row v2x" style=${cols}>${hu.map((v, i) => { const d = rosee(S.tt[ks[i]], S.h[ks[i]]); return html`<span title=${v == null ? undefined : `${HN(ks[i])} h : humidité ${v} %${d != null ? `, point de rosée ${fr(Math.round(d))} °C` : ''}`}>${v == null ? '–' : `${v}${NB}%`}</span>`; })}</div>`}`;
   // --- ciel ---
-  const f = v => Math.min(1, Math.max(0, (v || 0) / 100)), nu = q.cm && q.ch ? ks.map(k => { const b = S.cl[k], mo = q.cm[OFF - 1 + k], h = q.ch[OFF - 1 + k]; return b == null && mo == null && h == null ? null : { v: Math.round((1 - (1 - f(b)) * (1 - f(mo)) * (1 - f(h))) * 100), vo: f(h) >= .5 && 1 - (1 - f(b)) * (1 - f(mo)) < .3, t: `bas ${Math.round(b || 0)} · moyens ${Math.round(mo || 0)} · hauts ${Math.round(h || 0)}` }; }) : null;
+  const f = v => Math.min(1, Math.max(0, (v || 0) / 100)), nu = q.cm && q.ch ? ks.map(k => { const b = S.cl[k], mo = q.cm[OFF - 1 + k], h = q.ch[OFF - 1 + k]; const bm = 1 - (1 - f(b)) * (1 - f(mo)); return b == null && mo == null && h == null ? null : { v: Math.round((1 - (1 - f(b)) * (1 - f(mo)) * (1 - f(h))) * 100), vo: f(h) >= .5 && bm < (NUV === 'a' ? .35 : .3), bm: Math.round(bm * 100), e: [Math.round(h || 0), Math.round(mo || 0), Math.round(b || 0)], t: `bas ${Math.round(b || 0)} · moyens ${Math.round(mo || 0)} · hauts ${Math.round(h || 0)}` }; }) : null;
   const pmv = k => { const a = S.pm; return a && a[k] != null ? a[k] : melI(c, ms(k), 'pm'); }, pm = ks.map(pmv);
   let PR = null;
   if (pm.some(v => v != null)) { const V = pm.filter(v => v != null), lo = Math.min(...V), hi = Math.max(...V), sp = Math.max(4, hi - lo), H = 44, Y = v => 10 + 14 * (hi - v) / sp,
@@ -2964,11 +2968,11 @@ const HpPlus2 = ({ S, c, ks, CW, LW, grand }) => {
       ${iL.map(i => { const fin = i === n - 1, x = fin ? X(i) + CW / 2 - 18 : i === 0 ? X(i) - CW / 2 + 4 : X(i); return html`<circle cx=${X(i)} cy=${Y(pm[i])} r="2.4" class="v2prp"/><text x=${x} y=${Y(pm[i]) + 17} class=${'v2v pr' + (fin ? ' a1' : i === 0 ? ' a0' : '')}>${NBm(Math.round(pm[i]))}${NB}hPa</text>${fin && html`<text x=${X(i) + CW / 2 - 4} y=${Y(pm[i]) + 18} class=${'v2fl a1 ' + fl[1]}><title>${`${d6 > 0 ? '+' : d6 < 0 ? '−' : ''}${fr(Math.abs(Math.round(d6 * 2) / 2))} hPa en 6 h`}</title>${fl[0]}</text>`}`; })}
     </svg>`; }
   const orage = ks.some(k => (S.or[k] || 0) >= 20);
-  const LA = [[IC2.i, 'Iso 0 (m)', 'Iso 0', 50], ...(neige ? [[IC2.s, 'Neige dès (m)', 'Neige dès', 36]] : [])], LC = [...(nu ? [[IC2.n, 'Couverture nuageuse', 'Nuages', 32]] : []), ...(PR ? [[IC2.b, 'Pression', 'Pression', 44]] : []), ...(orage ? [[IC2.o, 'Risque d’orage', 'Orage', 22]] : [])];
+  const LA = [[IC2.i, 'Iso 0 (m)', 'Iso 0', 50], ...(neige ? [[IC2.s, 'Neige dès (m)', 'Neige dès', 36]] : [])], LC = [...(nu ? (NUV === 'b' ? [[IC2.n, 'Nuages hauts (voiles d’altitude), % du ciel', 'Hauts', 20], [null, 'Nuages moyens, % du ciel', 'Moyens', 20], [null, 'Nuages bas, % du ciel', 'Bas', 20]] : [[IC2.n, NUV === 'a' ? 'Couverture nuageuse : foncé, nuages qui cachent le soleil (bas et moyens) ; clair, voile d’altitude' : 'Couverture nuageuse', 'Nuages', 32]]) : []), ...(PR ? [[IC2.b, 'Pression', 'Pression', 44]] : []), ...(orage ? [[IC2.o, 'Risque d’orage', 'Orage', 22]] : [])];
   return html`<div class="vm-p3" id="vm-plus">
     ${ALT && fam('f-alt', 'En altitude', neige ? LA : [[IC2.i, 'Iso 0', 'Iso 0', 54]], ALT)}
     ${(rs || hu.some(v => v != null)) && fam('f-air', 'Air', [...(rs ? [[IC2.t, 'Ressenti', 'Ressenti', 22]] : []), ...(hu.some(v => v != null) ? [[IC2.p, 'Humidité', 'Humidité', 22]] : [])], AIR)}
-    ${LC.length > 0 && fam('f-ciel', 'Ciel', LC, html`${nu && html`<div class="vm-row v2x v2nu" style=${cols}>${nu.map((o, i) => html`<span title=${o ? `${HN(ks[i])} h : ${o.v} % (${o.t})` : undefined}>${o && html`<i class="jg"><i style=${`width:${o.v}%`}/></i><small>${o.v}${NB}%${o.vo ? html` <em>voile</em>` : ''}</small>`}</span>`)}</div>`}${PR}
+    ${LC.length > 0 && fam('f-ciel', 'Ciel', LC, html`${nu && NUV === 'b' ? html`${['hauts', 'moyens', 'bas'].map((et, j) => html`<div class="vm-row v2x v2nb" style=${cols}>${nu.map((o, i) => { const v = o ? o.e[j] : null; return html`<span title=${o ? `${HN(ks[i])} h : nuages ${et} ${v} % (${o.t})` : undefined}>${o ? html`<b class=${v >= 55 ? 'fo' : ''} style=${`background:${nuGris(v)}`}>${v}</b>` : '–'}</span>`; })}</div>`)}` : nu && html`<div class=${'vm-row v2x v2nu' + (NUV === 'a' ? ' v2na' : '')} style=${cols}>${nu.map((o, i) => html`<span title=${o ? `${HN(ks[i])} h : ${o.v} %${NUV === 'a' ? `, dont ${o.bm} % qui cachent le soleil` : ''} (${o.t})` : undefined}>${o && html`<i class="jg">${NUV === 'a' ? html`<i class="bm" style=${`width:${o.bm}%`}/><i class="vh" style=${`width:${Math.max(0, o.v - o.bm)}%`}/>` : html`<i style=${`width:${o.v}%`}/>`}</i><small>${o.v}${NB}%${o.vo ? html` <em>voile</em>` : ''}</small>`}</span>`)}</div>`}${PR}
       ${orage && html`<div class="vm-row v2x" style=${cols}>${ks.map(k => { const v = S.or[k] || 0; return html`<span>${v >= 10 ? html`<b class=${v >= 50 ? 'or2' : 'or1'}>${Math.round(v / 10) * 10}${NB}%</b>` : ''}</span>`; })}</div>`}`)}
   </div>`; };
 function HeuresV({ S, c, t, setT, grand }) {
@@ -3693,6 +3697,7 @@ const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?
   <li><b>Vent</b> : moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales.</li>
   <li><b>Iso 0</b> : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu ; « inversion » dessous : il gèle au lieu mais il fait plus doux en altitude (air froid piégé au sol).</li>
   <li><b>Pression</b> : au niveau de la mer (hPa).</li>
+  ${NUV === 'a' && html`<li>${LEG7SW('#7D8696')}${LEG7SW('#AEBCD3')}<b>Nuages</b> : part du ciel couverte ; foncé, les nuages qui cachent le soleil (bas et moyens), clair, le voile d’altitude qui le laisse passer.</li>`}${NUV === 'b' && html`<li><b>Nuages hauts, moyens, bas</b> : part du ciel couverte par chaque étage, en % ; plus la case est foncée, plus l’étage est couvert. Les nuages hauts (voiles d’altitude) laissent passer le soleil.</li>`}
   <li>${LEG7SW('#F0F2F8')}${LEG7SW('#FFF3DD')}<b>Colonnes</b> : teintées la nuit ; dorée pour le créneau en cours.</li>
   <li><b>Zone pâle autour de la courbe</b> : fourchette selon les modèles, montrée quand ils s’écartent d’au moins 3${NB}°C.</li>
   <li>Touche une colonne (ou passe la souris) pour le détail du créneau.</li></ul></details>`;
