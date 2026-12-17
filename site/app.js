@@ -367,7 +367,10 @@ const SUIVI_FAB = (W, o = {}) => {
   W.addEventListener('emb-ville', e => { const d = e.detail || {}; const nom = d.type === 'aucune' ? 'ville_aucune' : 'ville_' + d.type;
     act(nom, Object.assign({}, d.x, d.type === 'choisie' ? { depuis: d.mode, ville: d.ville } : { mode: d.mode, ville: d.ville }));   // x : co, pr, km, res (voir ipMes)
     if (d.type !== 'choisie') { villeEtat = (d.type === 'aucune' ? 'aucune' : d.mode) + (d.ville ? '|' + String(d.ville).slice(0, 60) : ''); if (!s.va) s.va = villeEtat; if (P && P.ch === '/') { P.ac = villeEtat; sale.set(P.i, P); } }
-    else if (!s.vc) s.vc = d.mode + (d.ville ? '|' + String(d.ville).slice(0, 60) : ''); });
+    else { if (!s.vc) s.vc = d.mode + (d.ville ? '|' + String(d.ville).slice(0, 60) : '');
+      // ville choisie : l'accueil s'ouvre désormais sur elle (« dernière ville retenue »). Avant, l'état restait « aucune » et un retour à l'accueil
+      // après un choix s'affichait « Où veux-tu la météo ? » dans le suivi des visites, alors que l'écran montrait la ville (remarque de Raph du 17/12)
+      if (d.ville) villeEtat = 'derniere|' + String(d.ville).slice(0, 60); } });
   const g = () => { const t = now(); if (t - geste > 1000) { geste = t; if (t - s.d > 5e3) { if (t - s.d >= 30 * 6e4) ouvre(P ? P.ch : (L.pathname || '/')); else { s.d = t; garde(); } } } }; for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'mousemove']) W.addEventListener(ev, g, { passive: true, capture: true });
   D.addEventListener('visibilitychange', () => { compte(); if (D.visibilityState === 'hidden') envoie(true); else { dern = now(); geste = now(); if (P && now() - s.d >= 30 * 6e4) { const ti = P.ti; ouvre(P.ch); S.titre(ti); } } });
   W.addEventListener('pagehide', () => { ferme(); envoie(true); }); W.addEventListener('pageshow', e => { if (e.persisted && !P) { ouvre(L.pathname || '/'); S.titre(D.title); } });

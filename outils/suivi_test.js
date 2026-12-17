@@ -161,6 +161,11 @@ const evs = L => L.flatMap(c => c.ev || []);
   eq([avant, o2.envois.length], [1, 1], 'refus pendant la visite (bouton de la page Confidentialité) : plus rien n’est envoyé');
   eq(charge(appareil(), { url: 'https://raphaelrezvanpour.github.io/meteo/' }).S.etat, 'off', 'pas de mesure hors embelliemeteo.com');
 
+  // retour à l'accueil après un choix de ville (remarque de Raph du 17/12 : « Où veux-tu la météo ? » affiché alors que l'écran montrait la ville choisie)
+  const rv = charge(appareil(), {}); rv.avance(3, 1); rv.ville({ type: 'aucune', mode: '' }); rv.avance(3, 1); rv.ville({ type: 'choisie', mode: 'recherche', ville: 'Saint-Alban-de-Roche' });
+  rv.S.page('/saint-alban-de-roche-38080'); rv.avance(3, 1); rv.S.page('/'); rv.avance(3, 1); rv.cache();
+  eq(pages(await rv.lus()).map(p => [p.ch, p.ac || null]), [['/', 'aucune'], ['/saint-alban-de-roche-38080', null], ['/', 'derniere|Saint-Alban-de-Roche']], 'retour à l’accueil après un choix : la ville choisie, plus « aucune »');
+
   // 6. poids : un envoi reste petit
   const tailles = n1.envois.map(e => (typeof e.b === 'string' ? e.b.length : e.b.size)); vrai(Math.max(...tailles) < 4000, `envois légers (max ${Math.max(...tailles)} octets)`);
   console.log(`${ok} essais réussis, ${ko} en échec`); process.exit(ko ? 1 : 0);
