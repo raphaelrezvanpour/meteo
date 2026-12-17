@@ -605,7 +605,7 @@ const twb = (T, H) => { if (T == null) return 9; if (H == null) return T; const 
 // - AROME (lpn.py → lpnT) : pas un champ du modèle ; la collecte calcule, d'après la neige + grésil d'AROME rapportés à toute la précipitation et le relief
 //   du modèle à ~10 km, les altitudes où la neige atteint 30 % (z30) et 80 % (z80) ; z70 interpolé entre les deux. Mesuré le 16/12 aux communes (65 heures
 //   pluvieuses) : z70 − z30 = 256 m en médiane (quartiles 240-272 m) ;
-// - au-delà (~48 h) : z70 = iso 0 − 175 m (− 275 m dès 1 mm/h) et z30 = z70 − 250 m. Mesuré le 16/12 : iso 0 − z70 = 156 m en médiane (quartiles 64-224 m) ;
+// - au-delà (~48 h) ou heure sans donnée : z70 = iso 0 − 300 m (− 375 m dès 1 mm/h, LNE, recalé le 17/12 : voir lpnR) et z30 = z70 − 250 m. Mesuré le 16/12 : iso 0 − z70 = 156 m en médiane (quartiles 64-224 m, heures décalées d'une heure, voir lpnR) ;
 //   et la limite 50/50 à 300 m sous l'iso 0 sur 1 311 heures des profils IFS (voir lim7), plus ~125 m de 50 à 70 % chez AROME : ~175 m.
 // Lieu au-dessus de z70 : neige ; entre z30 et z70 : mêlée ; sous z30 : pluie. Sans altitude ou sans limite : thermomètre mouillé au lieu (température et
 // humidité), même règle qu'AROME-PI : neige sous 0,8 °C, mêlée de 0,8 à 1,2 °C, pluie au-delà. Garde-fous : thermomètre mouillé ≤ 0 °C neige, ≥ 2,5 °C pluie.
@@ -684,14 +684,14 @@ function serie(c) {
   const J = D.jours || { run: D.run, pas: [], t: [], tp: [], c: [] }, ir = Date.parse(J.run),   /* jours absents (collecte en panne) : seulement les jours couverts heure par heure */ it = J.pas.map(p => ir + p * 36e5), T = J.t[c.i], TP = J.tp[c.i], U = J.u ? J.u[c.i] : null;
   // pas du mélange de modèles (IFS, complété par GFS) d'un jour p, après l'heure t0 (ms) ; mel : la série du jour faite de ces pas
   const melX = (p, t0 = -Infinity) => it.map((t, i) => i).filter(i => i && paris(it[i]).k === p.k && it[i] > t0);
-  // ty : pluie, mêlée ou neige de chaque pas (typeP) : altitude du lieu et bande pluie-neige (AROME tant qu'il la donne, sinon z70 = iso 0 − 175 m, − 275 m dès 1 mm/h,
+  // ty : pluie, mêlée ou neige de chaque pas (typeP) : altitude du lieu et bande pluie-neige (AROME tant qu'il la donne, sinon z70 = iso 0 − 300 m, − 375 m dès 1 mm/h (LNE),
   // comme le ✱ du tableau, lim7), sinon thermomètre mouillé ; avant : neige sous 0,8 °C, pluie au-dessus, jamais mêlée
   const zM = zde(c), tyM = (i, r) => { if (!(r > 0)) return null; const du = J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, h = J.h && J.h[c.i] ? J.h[c.i][i] : null, z0 = J.z0 && J.z0[c.i] ? J.z0[c.i][i] : null;
     let L = zM != null && typeof lpnB === 'function' ? lpnB(c, s, it[i], z0, T[i], zM) : null; if (L == null) { const hi = l7J(i, z0, r / du); if (hi != null) L = { lo: hi - PNB, hi }; } return typeP(T[i], h, zM, L); };
   // neige à 70 % d'un pas du mélange (m) : celle de la collecte (l7, profil IFS : thermomètre mouillé et intensité, voir collecte.limite_neige), sinon
-  // l'ancienne estimation iso 0 − 175 m (− 275 m dès 1 mm/h)
+  // l'estimation iso 0 − 300 m (− 375 m dès 1 mm/h, LNE ; avant le 17/12 : − 175 / − 275 m)
   // l7 vient du profil d'IFS seul, l'iso 0 affiché du mélange : borné à LNI sous cet iso 0 (capI)
-  const L7 = J.l7 && J.l7[c.i] ? J.l7[c.i] : null, l7J = (i, z0, rh) => L7 && L7[i] != null ? capI(L7[i], z0, T[i], zM) : z0 != null ? z0 - (rh >= 1 ? 275 : 175) : null;
+  const L7 = J.l7 && J.l7[c.i] ? J.l7[c.i] : null, l7J = (i, z0, rh) => L7 && L7[i] != null ? capI(L7[i], z0, T[i], zM) : z0 != null ? z0 - LNE(rh) : null;
   const mel = x => { const R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100), ty = x.map((i, k) => tyM(i, R[k])); return { ty, sn: R.map((r, k) => ty[k] === 2 ? r : 0), hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], R[k] * [0, .5, 1][ty[k] ?? 0], cv[k], jour(c, it[i]), 3, { du: J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, av: .5, ca: (J.c[c.i][i] + (J.c[c.i][i + 1] ?? J.c[c.i][i])) / 200 })), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
       l7: x.map(i => { const du = J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, rr = Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]) / du; return l7J(i, J.z0 && J.z0[c.i] ? J.z0[c.i][i] : null, rr); }),
       // pression, isotherme 0 °C, direction du vent et humidité du mélange de modèles (IFS) : seulement si la série du jour est complète
@@ -1537,10 +1537,26 @@ const lpnMG = (c, S, k0) => { if (!MG || !MG.stations || !((S.r[k0] || 0) >= .1)
 // tl : température prévue au lieu ; s'il gèle presque sur place, la neige tombe ici : la limite est forcément plus bas
 // (estimation : altitude où l'air passe à +1 °C, 0,65 °C par 100 m). z : altitude du lieu (null si inconnue).
 const lpnSh = (S, t) => S.rec && S.rec.o && S.rec.o.m <= 90 ? cl(S.rec.d * 75, -150, 150) * Math.exp(-Math.max(0, t - Date.now() - 36e5) / 18e6) : 0;
-// iso : iso 0 affiché à la même heure (isoT) ; la limite reste au moins LNI sous lui (capI, voir plus bas).
-const lpnK = (c, S, t, tl, z, iso) => { const pv = piLim(c, t), v = pv != null ? pv : lpnT(c.la, c.lo, t); if (v == null) return null;
-  const sh = pv == null ? lpnSh(S, t) : 0;
-  const vz = capI(z != null && tl != null && tl <= 1 ? Math.min(v + sh, z + (tl - 1) / .0065) : v + sh, iso, tl, z); return Math.max(0, Math.round(vz / 100) * 100); };
+// ---------- limite pluie-neige à chaque heure où il tombe quelque chose (17/12) ----------
+// Question de Raph : « pourquoi la limite pluie-neige n'apparaît pas toujours quand il y a des précipitations ? » (Tréminis : pluie à 19 h, 0 h, 1 h, 5 h
+// et 6 h sans « neige dès »). Trois causes :
+// 1) décalage d'une heure : lpn.json range chaque heure à sa FIN (t0 = run + 1 h : l'entrée h est la pluie de run + h à run + h + 1), alors que la pluie
+//    affichée à l'heure k (S.r[k]) est celle de ms(k) à ms(k) + 1 h. Lu à ms(k), lpnT donnait la limite de l'heure PRÉCÉDENTE : à 19 h, celle de 18-19 h,
+//    sèche (rien autour), donc pas de limite ; en fin de pluie, une limite affichée sur une heure déjà sèche. Corrigé : lpnT lu à t + 1 h (lpnR) ;
+// 2) heures où la grille n'a pas de valeur : rien ne tombe dans le rayon de ~10 km (255, pluie très locale), ou la neige n'atteint 30 % sur aucun relief
+//    du modèle autour (254 : il pleut jusqu'aux sommets, limite plus haute que le relief) ; 3) au-delà de la portée de lpn.json (~42 h).
+// Règle : AROME-PI à l'heure, sinon AROME à l'heure, sinon AROME à l'heure voisine (1 h, puis 2 h ; la plus proche), sinon estimation par l'iso 0 affiché à
+// la même heure : iso 0 − 300 m, − 375 m dès 1 mm/h (LNE). Calage sur les données du 16/12 (Isère, 143 heures pluvieuses où AROME donne la limite,
+// lue à la bonne heure) : iso 0 − z70 = 313 m en médiane (391 m dès 1 mm/h) ; écart absolu médian de la règle 66 m (iso 0 − 175 m : 137 m ; thermomètre
+// mouillé du lieu : 204 m, l'humidité au sol ne dit pas celle de l'iso 0). Toujours au plus LNI sous l'iso 0 (capI), arrondie à 100 m ; affichée même
+// au-dessus des sommets voisins (il pleut jusqu'en haute montagne).
+const LNE = r => r >= 1 ? 375 : 300;
+// valeur brute d'AROME-PI ou d'AROME (m, neige à q) pour la pluie qui commence à t ; d : heures d'écart (0 : la même heure) ; null si aucune à ±2 h
+const lpnR = (c, S, t, q = .7) => { const p = piLim(c, t, q); if (p != null) return { v: p, d: 0, pi: 1 };
+  for (const d of [0, 1, -1, 2, -2]) { const v = lpnT(c.la, c.lo, t + (1 + d) * 36e5, q); if (v != null) return { v: v + lpnSh(S, t), d }; } return null; };
+// iso : iso 0 affiché à la même heure (isoT) ; o : { r: pluie (mm/h) } pour l'estimation ; la limite reste au moins LNI sous l'iso 0 (capI)
+const lpnK = (c, S, t, tl, z, iso, o) => { const R = lpnR(c, S, t), v = R ? R.v : isoOk(iso, tl, z) ? iso - LNE(o && o.r) : null; if (v == null) return null;
+  const vz = capI(z != null && tl != null && tl <= 1 ? Math.min(v, z + (tl - 1) / .0065) : v, iso, tl, z); return Math.max(0, Math.round(vz / 100) * 100); };
 // ---------- limite pluie-neige toujours sous l'iso 0 (17/12) ----------
 // Bug vu par Raph le 17/12 (lieu de montagne) : « Neige dès 1 700 m » à 19 h et 20 h sous un iso 0 de 1 650 m. Cause : les deux ne sont pas calculés de la
 // même façon. L'iso 0 est lu dans la colonne d'air au lieu (AROME, niveaux de pression ; sinon le mélange de modèles toutes les 3 h), la limite vient de
@@ -1562,11 +1578,12 @@ const isoT = (c, S, t) => { const k = Math.round((t - ms(0)) / 36e5); return S &
 // bande pluie-neige brute du lieu (m, sans arrondi ni correction « il gèle sur place ») pour typeP : hi = neige à 70 % (altitude affichée), lo = 30 %
 // (bas de la pluie et neige mêlées). AROME-PI, sinon AROME (z30 et z70 de lpn.json), null hors de leur portée
 // iso, tl, z : iso 0 de la même heure, température et altitude du lieu ; la bande entière descend pour rester au moins LNI sous l'iso 0 (capI)
-const lpnB = (c, S, t, iso, tl, z) => { const p7 = piLim(c, t); let B;
-  if (p7 != null) B = { lo: piLim(c, t, .3), hi: p7 }; else { const h7 = lpnT(c.la, c.lo, t); if (h7 == null) return null; const sh = lpnSh(S, t); B = { lo: lpnT(c.la, c.lo, t, .3) + sh, hi: h7 + sh }; }
+// (données d'AROME seulement, même heure ou voisine comme lpnK : sans elles, le type vient de la part de neige d'AROME au lieu ou du thermomètre mouillé)
+const lpnB = (c, S, t, iso, tl, z) => { const R = lpnR(c, S, t); if (!R) return null; let B;
+  if (R.pi) B = { lo: piLim(c, t, .3), hi: R.v }; else { const lo = lpnT(c.la, c.lo, t + (1 + R.d) * 36e5, .3); B = { lo: lo == null ? R.v - PNB : lo + lpnSh(S, t), hi: R.v }; }
   const d = B.hi - capI(B.hi, iso, tl, z); return d > 0 ? { lo: B.lo - d, hi: B.hi - d } : B; };
 const lpn = (c, S, k0) => { if (!((S.r[k0] || 0) >= .1)) return null;  // seulement quand il tombe quelque chose maintenant
-  if (piLim(c, ms(k0)) == null && !LPN) return lpnMG(c, S, k0); const z = zde(c), z30 = lpnK(c, S, ms(k0), S.tt[k0], z, isoT(c, S, ms(k0)));   // (nom ancien : c'est l'altitude de la neige à 70 %, voir typeP)
+  if (piLim(c, ms(k0)) == null && !LPN) return lpnMG(c, S, k0); const z = zde(c), z30 = lpnK(c, S, ms(k0), S.tt[k0], z, isoT(c, S, ms(k0)), { r: S.r[k0] });   // (nom ancien : c'est l'altitude de la neige à 70 %, voir typeP)
   if (z == null || z30 == null || Math.abs(z30 - z) > 1000) return null; const m = `${NBm(z30)}${NB}m`;   // on n'affiche que l'altitude où il tombe surtout de la neige (70 %, voir typeP)
   return z >= z30 ? (z30 <= 100 ? 'Neige jusqu’en plaine' : `Neige jusqu’à ${m}`) : `Neige dès ${m}`; };
 // données déjà demandées par index.html (window.EMB_PRE, en même temps que les scripts) : reprises une seule fois, sinon lues normalement
@@ -2851,7 +2868,7 @@ const HPLUS = (() => { try { return new URLSearchParams(location.search).get('hp
 const rosee = (t, h) => { if (t == null || !(h > 0)) return null; const g = Math.log(Math.min(h, 100) / 100) + 17.62 * t / (243.12 + t); return 243.12 * g / (17.62 - g); };   // point de rosée (formule de Magnus)
 // iso 0 et « neige dès » d'une heure k (lignes Iso 0 et Neige dès) : même iso 0 pour l'affichage et pour borner la limite (capI)
 const hpVal = (S, c, k) => { const z = zde(c), i0 = isoT(c, S, ms(k)), r = iso7({ t: S.tt[k], z0: i0 }, z);
-  return { r, iso: r.v == null ? null : Math.round(r.v / 50) * 50, ln: (S.r[k] || 0) >= .1 ? lpnK(c, S, ms(k), S.tt[k], z, i0) : null }; };
+  return { r, iso: r.v == null ? null : Math.round(r.v / 50) * 50, ln: (S.r[k] || 0) >= .1 ? lpnK(c, S, ms(k), S.tt[k], z, i0, { r: S.r[k] }) : null }; };
 const hpLignes = (S, c, ks) => {
   const q = D.villes[c.i] || {}, z = zde(c), L = [];
   const val = (a, cle, k) => a && a[k] != null ? a[k] : melI(c, ms(k), cle);
@@ -3040,7 +3057,7 @@ const ks7 = (g, o) => g.hr.map((x, k) => x >= o.h && x < o.h + o.st ? k : -1).fi
 // limite pluie-neige d'un créneau (région de montagne seulement, voir Tab7J) : altitude (m, arrondie à 100 m) à partir de laquelle il tombe surtout de
 // la neige (70 %, voir typeP), ou null.
 // Prise à l'heure la plus arrosée du créneau. 1) La vraie donnée quand elle existe : AROME-PI puis AROME (lpn.json, ~48 h), par lpnK, la même fonction
-// que le « Neige dès … » du haut de page (même valeur à la même heure). 2) Au-delà : iso 0 du créneau moins 175 m, 275 m dès 1 mm/h (z70, voir typeP :
+// que le « Neige dès … » du haut de page (même valeur à la même heure). 2) Au-delà : iso 0 du créneau moins 300 m, 375 m dès 1 mm/h (LNE, voir lpnR ; avant : 175 / 275 m, z70, voir typeP :
 // la limite 50/50 plus ~125 m). Pour la limite 50/50 : sur les stations de la page Montagne (profils IFS, 1 311 heures pluvieuses du run du 14/12), la limite est 300 m sous l'iso 0 en médiane (moitié
 // des cas entre 220 et 410 m) ; sous une pluie soutenue, la fonte de la neige refroidit l'air et la fait descendre davantage (seuil de 1 mm/h repris
 // de montagne.py, « abaisse »). Même correction qu'en haut de page s'il gèle presque sur place.
@@ -3052,10 +3069,13 @@ const LN7M = 1500, lim7 = (c, S, d, o, z) => { if (z == null || !(o.R >= .2) || 
   // iso 0 de référence (capI : limite au moins LNI dessous) : le plus bas de celui de l'heure prise (k) et de celui affiché sur la ligne (o.z0, début du
   // créneau) ; à défaut, celui du lieu à cette heure (isoT)
   const zi = [g.z0 && g.z0[k], o.z0].filter(v => v != null && isFinite(v)), ic = zi.length ? Math.min(...zi) : g.ts && g.ts[k] != null ? isoT(c, S, g.ts[k]) : null;
-  let v = g.ts && g.ts[k] != null ? lpnK(c, S, g.ts[k], tl, z, ic) : null;
-  if (v == null) { const z0 = g.z0 && g.z0[k] != null ? g.z0[k] : o.z0, du = (g.dt && g.dt[k]) || pas7(g)[k] || 1;
-    // z70 du pas : celle de la collecte (g.l7, profil IFS), sinon iso 0 − 175 m (− 275 m dès 1 mm/h)
-    const iz = g.l7 && g.l7[k] != null ? g.l7[k] : z0 != null ? z0 - ((g.r[k] || 0) / du >= 1 ? 275 : 175) : null; if (iz == null) return null;
+  const du = (g.dt && g.dt[k]) || pas7(g)[k] || 1, rh = (g.r[k] || 0) / du;
+  // heures AROME (pas d'une heure) : lpnK, données d'AROME à l'heure ou voisine, sinon estimation par l'iso 0 ; pas du mélange : IFS (l7) d'abord
+  let v = g.ts && g.ts[k] != null && du <= 1 ? lpnK(c, S, g.ts[k], tl, z, ic, { r: rh }) : null;
+  if (v == null && g.ts && g.ts[k] != null && !(g.l7 && g.l7[k] != null)) { const R = lpnR(c, S, g.ts[k]); if (R) v = lpnK(c, S, g.ts[k], tl, z, ic, { r: rh }); }
+  if (v == null) { const z0 = g.z0 && g.z0[k] != null ? g.z0[k] : o.z0;
+    // z70 du pas : celle de la collecte (g.l7, profil IFS), sinon iso 0 − 300 m (− 375 m dès 1 mm/h, LNE)
+    const iz = g.l7 && g.l7[k] != null ? g.l7[k] : z0 != null ? z0 - LNE(rh) : null; if (iz == null) return null;
     v = Math.max(0, Math.round(capI(tl != null && tl <= 1 ? Math.min(iz, z + (tl - 1) / .0065) : iz, ic, tl, z) / 100) * 100); }
   return v > z && v - z <= LN7M ? v : null; };
 const FLK7 = html`<svg class="t7fk" width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .6v8.8M1.2 2.8l7.6 4.4M1.2 7.2l7.6-4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
@@ -3520,7 +3540,7 @@ const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?
   <li><b>Ressenti</b> (ligne sous la courbe) : température ressentie avec le vent, quand elle est d’au moins 3° plus froide.</li>
   <li>${LEG7SW('#4E8FEA')}${LEG7SW('#B7A2FF')}<b>Barres</b> : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable ; risque en % quand il est incertain.</li>
   <li><b>Petite goutte</b> : risque de pluie alors que rien n’est prévu (dès 50${NB}%, aussi une petite goutte ou un petit flocon pâles sous le picto du ciel).</li>
-  <li><b>Flocon</b> (régions de montagne) : « neige dès », en mètres, altitude à partir de laquelle il tombe surtout de la neige ; pluie et neige mêlées sur environ 250${NB}m en dessous, pluie plus bas (d’après AROME tant qu’il la donne, environ deux jours, puis estimée 175 à 275${NB}m sous l’iso 0).</li>
+  <li><b>Flocon</b> (régions de montagne) : « neige dès », en mètres, altitude à partir de laquelle il tombe surtout de la neige ; pluie et neige mêlées sur environ 250${NB}m en dessous, pluie plus bas (d’après AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 375${NB}m sous l’iso 0).</li>
   <li><b>Vent</b> : moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales.</li>
   <li><b>Iso 0</b> : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu ; « inversion » dessous : il gèle au lieu mais il fait plus doux en altitude (air froid piégé au sol).</li>
   <li><b>Pression</b> : au niveau de la mer (hPa).</li>
