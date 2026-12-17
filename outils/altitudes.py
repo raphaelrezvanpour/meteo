@@ -3,7 +3,7 @@ La prévision est ensuite ramenée à cette altitude : en montagne, le relief du
 import io, json, math, os, time, requests
 import numpy as np
 from PIL import Image
-CO = json.load(open('site/communes.json')); DEPS = [d for d in os.environ.get('DEPS', '').split(',') if d] or sorted({c[2] for c in CO})
+CO = json.load(open('site/communes.json')); DEPS = [d for d in os.environ.get('DEPS', '').split(',') if d] or sorted({c[2] for c in CO if c[2][:1].isdigit()})   # départements français (geo.api.gouv.fr) ; Belgique, Suisse, Luxembourg : outils/voisins.py
 Z = 11; T = {}   # zoom 11 : un pixel ≈ 55 m, largement assez pour l'altitude d'un village
 def tuile(x, y):
     if (x, y) not in T:
