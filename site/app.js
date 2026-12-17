@@ -3530,6 +3530,8 @@ function ScF2({ d, c, i, x }) {
   useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); s2Lieu(c).then(l => ok && setL(l || null)).catch(() => ok && setL(null)); return () => { ok = false; }; }, [c.id]);
   const D_ = isoP(s2T0(i) + 432e5), J = L ? s2Jour(L, D_) : null, R = G ? scenarios(G, d, i) : null, nous = s2Nous(d), pea = J && J.mode === 'h' ? s2Pea(c, i) : null;
   const ensP = J && J.mode === 'j' && Math.max(...J.w) > 0, fi = null;   // nouvelle fiabilité (s2Fi : accord AROME / ARPEGE / ICON) : à afficher seulement quand la liste des jours l'aura aussi, pour ne jamais montrer deux chiffres différents
+  // pas encore de détail par modèle pour ce lieu (fichier m/ absent : avant la première collecte qui l'écrit, ou jour hors du fichier) : l'ancienne fenêtre
+  if (L === null || (L && !J)) return html`<${ScF} d=${d} c=${c} i=${i} x=${x}/>`;
   const titre = `${MAJ(d.p.j)} ${d.p.d}`, np = (d.R || 0) < .3 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm` : `${s2mm(d.rn)}${NB}mm de pluie`;
   const sous = fi != null ? `Fiabilité ${s2Conf(fi)} · ${fi}${NB}% : accord d’AROME, ARPEGE et ICON${pea ? ' et de l’ensemble AROME' : ''}` : !d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')}`;
   const lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
