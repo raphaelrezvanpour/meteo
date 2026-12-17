@@ -357,7 +357,7 @@ const SUIVI_FAB = (W, o = {}) => {
     garde(); mod = false; poste(JSON.stringify(corps), fin); };
   const ACT = { carte_ouverte: ['couche', 'depuis'], recherche_lieu: ['lieu', 'type', 'zone'], alerte_creee: ['type', 'page'], animation: ['quoi'], noel_commune: [], noel_meteo: [],
     ville_devinee: ['mode', 'ville'], ville_choisie: ['depuis', 'ville'], ville_aucune: [], avis: ['note'], plus_donnees: ['action', 'endroit'],
-    carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'] };   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
+    carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'], scenarios: ['action', 'jour', 'fiabilite', 'endroit'] };   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
   // ville de l'accueil (voir MESURE.ville) : état gardé pour la page d'accueil, première façon de la trouver et premier choix de la visite
@@ -3370,14 +3370,17 @@ const SCB = QS.get('scen') !== '0';   // bouton « Scénarios » sur tous les jo
 // maquettes du bouton « Scénarios » plus discret (Raph, 17/12) : ?scb=1 à 4 ; sans paramètre, le bouton actuel
 // choix de Raph (17/12) : variante 4 (petite pastille neutre, point de la couleur de la fiabilité) par défaut ; ?scb=0 : ancien bouton, ?scb=1..3 : autres maquettes
 const SCBV = (q => q === '0' ? '' : /^[1-4]$/.test(q || '') ? ' scv' + q : ' scv4')(QS.get('scb'));
-const ScBt = ({ d, c, i, n }) => { const [o, setO] = useState(false), inc = d.conf === 'Incertain';
+const ScBt = ({ d, c, i, n }) => { const [o, setO] = useState(false), inc = d.conf === 'Incertain', vus = useRef(null);
+  // mesure (Raph, 17/12) : scenarios { action : ouvre | avis | donnees | ferme, jour (0 = aujourd'hui), fiabilite, endroit }, une fois par feuille ouverte et par action
+  const ev = a => { const V = vus.current; if (!V || V.has(a)) return; V.add(a); MESURE.ev('scenarios', { action: a, jour: i, fiabilite: !d.conf ? 'fiable' : inc ? 'incertain' : 'moyen', endroit: MQM.matches ? 'mobile' : 'ordi' }); };
+  const ferme = () => { ev('ferme'); vus.current = null; setO(false); };
   const chev = html`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
-  const ouvre = e => { e.stopPropagation(); e.preventDefault(); setO(true); };
+  const ouvre = e => { e.stopPropagation(); e.preventDefault(); vus.current = new Set(); ev('ouvre'); setO(true); };
   return html`${SCB ? html`<button type="button" class=${'sc-bt sc-b2' + (!d.conf ? ' sc-btf' : inc ? ' sc-bti' : '') + SCBV} aria-label=${`Fiabilité ${!d.conf ? 'bonne' : inc ? 'incertaine' : 'moyenne'} : voir les scénarios et ce que prévoit chaque modèle pour le ${d.p.j} ${d.p.d}${n > 1 ? ` (${n} scénarios)` : ''}`} onClick=${ouvre}>Scénarios${n > 1 && html`<span class="sc-nb" aria-hidden="true">${n}</span>`}${chev}</button>`
     : html`<button type="button" class=${'sc-bt' + (inc ? ' sc-bti' : '')} aria-label=${`Fiabilité ${inc ? 'incertaine' : 'moyenne'} : voir les ${n} scénarios du ${d.p.j} ${d.p.d}`} onClick=${ouvre}>${n} scénarios${chev}</button>`}
-    ${o && html`<span class="sc-fw" onClick=${e => e.stopPropagation()}>${SCV2 ? html`<${ScF2} d=${d} c=${c} i=${i} x=${() => setO(false)}/>` : html`<${ScF} d=${d} c=${c} i=${i} x=${() => setO(false)}/>`}</span>`}`; };
-function ScF({ d, c, i, x }) {
-  const [G, setG] = useState(undefined), [plus, setPlus] = useState(false);
+    ${o && html`<span class="sc-fw" onClick=${e => e.stopPropagation()}>${SCV2 ? html`<${ScF2} d=${d} c=${c} i=${i} x=${ferme} ev=${ev}/>` : html`<${ScF} d=${d} c=${c} i=${i} x=${ferme} ev=${ev}/>`}</span>`}`; };
+function ScF({ d, c, i, x, ev }) {
+  const [G, setG] = useState(undefined), [plus, setPlus0] = useState(false), setPlus = v => { if (v && ev) ev('donnees'); setPlus0(v); };
   useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); return () => { ok = false; }; }, [c.id]);
   const R = G ? scenarios(G, d, i) : null, lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : SCB && R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
   const titre = `${MAJ(d.p.j)} ${d.p.d} : ${R ? (R.S.length > 1 ? R.S.length + ' scénarios' : 'un seul scénario') : 'scénarios'}`;
@@ -3573,13 +3576,14 @@ const s2Contre = (R, d) => { if (!R || !R.V || !R.V.length) return null; const e
   if (m >= Math.max(2 * eau, eau + 2) && scQ(P, .2) > eau) return `Les ensembles mondiaux voient plus de pluie : ${fo}.`;
   if (eau >= 2 && m <= eau / 2 && scQ(P, .8) < eau) return `Les ensembles mondiaux voient moins de pluie : ${b < 1 ? 'presque rien' : fo}.`;
   return null; };
-function ScF2({ d, c, i, x }) {
-  const [G, setG] = useState(undefined), [L, setL] = useState(undefined), [av, setAv] = useState(false), [plus, setPlus] = useState(false);
+function ScF2({ d, c, i, x, ev }) {
+  const [G, setG] = useState(undefined), [L, setL] = useState(undefined), [av, setAv0] = useState(false), [plus, setPlus0] = useState(false);
+  const setAv = v => { if (v && ev) ev('avis'); setAv0(v); }, setPlus = v => { if (v && ev) ev('donnees'); setPlus0(v); };
   useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); s2Lieu(c).then(l => ok && setL(l || null)).catch(() => ok && setL(null)); return () => { ok = false; }; }, [c.id]);
   const D_ = isoP(s2T0(i) + 432e5), J = L ? s2Jour(L, D_) : null, R = G ? scenarios(G, d, i) : null, nous = s2Nous(d), pea = J && J.mode === 'h' ? s2Pea(c, i) : null;
   const ensP = J && J.mode === 'j' && Math.max(...J.w) > 0, fi = null;   // nouvelle fiabilité (s2Fi : accord AROME / ARPEGE / ICON) : à afficher seulement quand la liste des jours l'aura aussi, pour ne jamais montrer deux chiffres différents
   // pas encore de détail par modèle pour ce lieu (fichier m/ absent : avant la première collecte qui l'écrit, ou jour hors du fichier) : l'ancienne fenêtre
-  if (L === null || (L && !J)) return html`<${ScF} d=${d} c=${c} i=${i} x=${x}/>`;
+  if (L === null || (L && !J)) return html`<${ScF} d=${d} c=${c} i=${i} x=${x} ev=${ev}/>`;
   const titre = `${MAJ(d.p.j)} ${d.p.d}`, np = (d.R || 0) < .3 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm` : `${s2mm(d.rn)}${NB}mm de pluie`;
   const sous = f3Sous(d) || (fi != null ? `Fiabilité ${s2Conf(fi)} · ${fi}${NB}% : accord d’AROME, ARPEGE et ICON${pea ? ' et de l’ensemble AROME' : ''}` : !d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')}`);
   const lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
