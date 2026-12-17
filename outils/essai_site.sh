@@ -36,6 +36,8 @@ copie $SP:pearome.json "$T/public/d/pearome.json" || { rm -f "$T/public/d/pearom
 rm -rf "$T/public/d/pi" "$T/public/d/pi.json"
 if copie $SP:pi.json "$T/public/d/pi.json"; then git archive $SP pi 2>/dev/null | tar -x -C "$T/public/d" 2>/dev/null || { rm -rf "$T/public/d/pi.json" "$T/public/d/pi"; echo "pas d'images AROME-PI"; }
 else rm -f "$T/public/d/pi.json"; echo "pas d'AROME-PI"; fi
+# couche Cumul de la carte de prévision (outils/cumul_pluie.py) : images du cumul d'après les paquets d/pluie-XX.json ; jamais bloquant (sans elle, la couche reste vide)
+python3 outils/cumul_pluie.py "$T/public/d" || echo "cumul : échec, pas de couche Cumul"
 # relevés frais (toutes les 15 min, branche radar) : remplacent ceux du pipeline 3 h s'ils sont plus récents
 if git show FETCH_HEAD:obs.json > "$T/obs_frais.json" 2>/dev/null; then python3 - "$T/obs_frais.json" "$T/public/d/obs.json" <<'PY' || true
 import json, sys
