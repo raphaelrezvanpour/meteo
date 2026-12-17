@@ -18,7 +18,7 @@ Ce qui compte (écart entre le plus haut et le plus bas des modèles ; pour les 
   - rafales : seulement si un modèle dépasse 60 km/h (indice 0 sous 45, 1 à 60, 2 à 80, 3 à 100, 4 à 120 km/h).
 Chaque composante donne une note s (0 à 1 : fiable ; 1 à 2 : moyenne ; 2 et plus : incertaine) ; le jour prend la plus mauvaise, et la phrase
 vient de celle-là. Seuils : SEUILS, calés sur les jours archivés (outils/fiab_v3_cale.py ; voir son rapport).
-Échéances : J+1 et J+2 (jours « heure par heure ») : AROME, ARPEGE, ICON ; J+3 et J+4 : IFS, ARPEGE, ICON, GFS (mélange des jours) ;
+Échéances : J+1 et J+2 (jours « heure par heure ») : AROME, ARPEGE, ICON ; J+3 et J+4 : IFS, ARPEGE, ICON, GFS (mélange des jours ; ICON-CH2 en plus dans sa zone, voir modeles.ICH2_POIDS) ;
 J+5 et au-delà : versions de l'ensemble américain GEFS (31) et probabilité de pluie de l'ensemble européen (51 versions)."""
 import numpy as np
 
@@ -78,7 +78,8 @@ def brut_modeles(M, mid=None, dur=None):
         o['heures'] = np.where(nb > 0, acc2 / np.maximum(nb, 1), 0); o['heures0'] = np.where(nb > 0, acc0 / np.maximum(nb, 1), 0)
         # pluie de chaque moment (nuit, matin, après-midi, soir), moyenne des modèles : pour la phrase
         q = np.clip((np.asarray(mid, 'f8') // 6).astype(int), 0, 3); M4 = np.array([H[:, q == k].sum(1) for k in range(4)])   # 4 x modèles x points
-        o['mo'] = M4.mean(1); o['mom'] = np.where(mo, M4.argmax(0), -1)   # moment le plus arrosé de chaque modèle qui voit 1 mm (-1 sinon)
+        # moyenne des modèles qui ont une valeur à ce point (ICON-CH2 n'existe que sur une partie des points ; les autres partout : même chose qu'avant)
+        o['mo'] = (M4 * ok[None]).sum(1) / np.maximum(ok.sum(0), 1)[None]; o['mom'] = np.where(mo, M4.argmax(0), -1)   # moment le plus arrosé de chaque modèle qui voit 1 mm (-1 sinon)
     # neige (cm) : dès qu'un modèle voit 1 cm
     if all(m.get('cm') is not None for m in M):
         CM = np.array([np.asarray(m['cm'], 'f8') for m in M])

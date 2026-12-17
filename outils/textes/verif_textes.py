@@ -30,9 +30,9 @@ for o in R:
     for a in re.findall(r'\(([\d,]+) mm\)', ph):
         pass
     # 3. « Les N modèles voient … » : tous au-dessus du seuil
-    m = re.search(r'Les (deux|trois|quatre|\d+) modèles voient (la pluie|de la pluie|des précipitations|les précipitations)', ph)
+    m = re.search(r'Les (deux|trois|quatre|cinq|\d+) modèles voient (la pluie|de la pluie|des précipitations|les précipitations)', ph)
     if m:
-        n = {'deux': 2, 'trois': 3, 'quatre': 4}.get(m.group(1), None) or int(m.group(1))
+        n = {'deux': 2, 'trois': 3, 'quatre': 4, 'cinq': 5}.get(m.group(1), None) or int(m.group(1))   # cinq : ICON-CH2 en plus (J+2 à J+4, moitié est)
         if n != len(mods): err(f"« {m.group(0)} » mais {len(mods)} modèles dans le tableau")
         if any((x or 0) < .3 for x in rm) and 'moments' not in ph and not re.search(r'voient (la pluie|les précipitations) (la nuit|le matin|l’après-midi|le soir)', ph): err(f"« {m.group(0)} » mais pluies {rm}")
     if re.search(r'modèles voient un temps sec', ph) and any((x or 0) >= .3 for x in rm): err(f"« temps sec » mais pluies {rm}")

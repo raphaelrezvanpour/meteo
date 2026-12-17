@@ -2,6 +2,7 @@
 - ARPEGE 0,1° (Météo-France, Licence Ouverte 2.0) : horaire jusqu'à 96 h
 - GFS 0,5° (NOAA, domaine public) : toutes les 3 h jusqu'à 240 h
 - GEFS 0,5° moyenne et dispersion (NOAA, domaine public) : toutes les 6 h, pour les tendances jusqu'à 14 jours
+- ICON-CH2 2 km (MeteoSwiss, via les données ouvertes d'Open-Meteo, CC BY 4.0) : mélange des jours de J+2 à J+4 (ich2.py ; ICH2=0 le coupe)
 - relief de chaque modèle, pour ramener les températures à la même altitude (celle d'AROME)
 Chaque source est facultative : en cas d'échec elle renvoie None et le mélange se fait sans elle."""
 import datetime as dt, io, json, os, re, time, numpy as np, requests, eccodes as ec
@@ -343,6 +344,54 @@ def suit_jours(jours, D):
     elif Z0 is not None: ecrit('z0', np.where(bouge & np.isfinite(Z0) & (Z0 > 0), np.maximum(0., suit_glisse(Z0, D)), Z0))
     if L7 is not None: ecrit('l7', np.where(bouge & np.isfinite(L7), np.maximum(0., suit_glisse(L7, D)), L7))
     return float(np.abs(D).max() / GR)
+# 4) ICON-CH2 (MeteoSwiss, 2 km, 120 h ; ich2.py) dans le mélange des jours de J+2 à J+4 (étude du 17/12, branche etude-icon-fin : maxi J+4 1,63 -> 1,52 °C,
+#    Alpes pluie oui / non 76,6 -> 80,1 % ; mieux à 35 % qu'à 20 %). Préparé à la demande de Raph, à lui montrer avant toute mise en ligne.
+#  - jours J+2 à J+4 (heure de Paris, J = date du run AROME, comme la fenêtre Scénarios) : le lendemain reste aux modèles d'avant, rien au-delà de
+#    J+4 (ni au-delà de la portée du run : 120 h) ;
+#  - température : part ICH2_POIDS du mélange, prise en proportion sur les autres modèles (poids fixes ou appris, part d'ICON-EU l'après-midi comprise) ;
+#    montée sur les 3 premières heures de J+2 et descente sur les 3 dernières de J+4 (pas de saut de la courbe à minuit) ;
+#  - pluie : un modèle de plus dans le vote, avec la même part (voir melange) ;
+#  - part ramenée linéairement à 0 entre 80 et 30 km du bord du domaine utile (mesuré dans la grille tournée, ich2.points / bord_utile), nulle hors domaine :
+#    hors de la zone, tout reste exactement comme avant ;
+#  - ICH2=0 (variable d'environnement, variable du dépôt ICH2 dans la collecte) : coupé, sans toucher au code ; ICH2=0.35 : autre part (entre 0 et 1).
+ICH2_POIDS = .30
+ICH2_BORD = (30., 80.)   # km : part nulle à 30 km du bord ou moins, pleine à 80 km ou plus
+ICH2_JOURS = (2, 4)      # J+2 à J+4
+ICH2_RAMPE = 3.          # h
+def ich2_part():
+    """Part d'ICON-CH2 au cœur de son domaine : ICH2_POIDS, 0 si ICH2=0 (ou non, off), la valeur donnée si ICH2 est un nombre entre 0 et 1 exclus."""
+    v = os.environ.get('ICH2', '').strip().lower().replace(',', '.')
+    if v in ('0', '0.0', 'non', 'off', 'false', 'aucun'): return 0.
+    try: x = float(v)
+    except ValueError: return ICH2_POIDS
+    return x if 0 < x < 1 else ICH2_POIDS
+def ich2_poids_points(src, part=None):
+    """Part d'ICON-CH2 à chaque point (sans la fenêtre des jours) : part au cœur, ramenée à 0 entre 80 et 30 km du bord (src['bord'], km)."""
+    part = ich2_part() if part is None else part; a, b = ICH2_BORD
+    return part * np.clip((np.nan_to_num(np.asarray(src['bord'], 'f8'), nan=0.) - a) / (b - a), 0, 1)
+def ich2_bornes(d0):
+    """Début de J+2 et fin de J+4 (minuits de Paris, en UTC) ; d0 : date de Paris du run AROME."""
+    from zoneinfo import ZoneInfo
+    PZ = ZoneInfo('Europe/Paris'); a, b = d0 + dt.timedelta(days=ICH2_JOURS[0]), d0 + dt.timedelta(days=ICH2_JOURS[1] + 1)
+    return dt.datetime(a.year, a.month, a.day, tzinfo=PZ).astimezone(UTC), dt.datetime(b.year, b.month, b.day, tzinfo=PZ).astimezone(UTC)
+def ich2_fenetre(T, d0):
+    """Température à l'instant T : 0 avant J+2 et après J+4, 1 dedans, montée sur les ICH2_RAMPE premières heures de J+2 et descente sur les dernières de J+4."""
+    a, b = ich2_bornes(d0); x = min((T - a).total_seconds(), (b - T).total_seconds()) / 3600
+    return float(np.clip(x / ICH2_RAMPE, 0, 1))
+def ich2_jour(T, Tp, d0):
+    """Pluie du pas ]Tp, T] : 1 si le milieu du pas tombe de J+2 à J+4 (heure de Paris, comme la pluie d'un jour dans par_modele), sinon 0."""
+    a, b = ich2_bornes(d0); m = Tp + (T - Tp) / 2
+    return 1. if a <= m < b else 0.
+def wmedp(V, W):
+    """Médiane pondérée le long du 1er axe avec des poids propres à chaque case (W de même forme que V, ou diffusable) ; NaN ou poids 0 = absent.
+    Même règle que wmed (égalité parfaite : moyenne des deux avis du milieu)."""
+    V = np.asarray(V, 'f8'); W = np.where(np.isfinite(V), np.broadcast_to(np.asarray(W, 'f8'), V.shape), 0.)
+    o = np.argsort(np.where(np.isfinite(V) & (W > 0), V, np.inf), axis=0); Vs, Ws = np.take_along_axis(V, o, 0), np.take_along_axis(W, o, 0)
+    c = np.cumsum(Ws, 0); half = c[-1] / 2; i = np.argmax(c >= half - 1e-9, axis=0)[None]; j = np.minimum(i + 1, len(V) - 1)
+    a, b, ci = np.take_along_axis(Vs, i, 0)[0], np.take_along_axis(Vs, j, 0)[0], np.take_along_axis(c, i, 0)[0]
+    bj = np.take_along_axis(Ws, j, 0)[0]
+    egal = (np.abs(ci - half) < 1e-9) & np.isfinite(b) & (bj > 0) & (j[0] != i[0])
+    return np.where(c[-1] > 0, np.where(egal, (a + b) / 2, a), np.nan)
 _POIDS = {}
 def poids_appris(partie, param, ech, zA, defaut, f=None):
     """Poids des modèles appris sur les archives par outils/poids.py (biais/poids.json), pour une partie ('horaire' : échéance comptée depuis le run AROME ;
@@ -472,7 +521,9 @@ def fourchettes(FH, FJ, n, GS=None):
                 if tk is None: continue
                 E.append((jt, jour, k, np.asarray(tk, 'f4'), tm, None if pk is None else np.asarray(pk, 'f4'), pm))
     if not E: return None
-    mods = sorted({e[2] for e in E}); off = {k: np.nanmean([e[3] - e[4] for e in E if e[2] == k], axis=0) for k in mods}
+    import warnings
+    with warnings.catch_warnings():   # ICON-CH2 : points sans valeur (hors de son domaine) -> NaN, sans avertissement
+        warnings.simplefilter('ignore', RuntimeWarning); mods = sorted({e[2] for e in E}); off = {k: np.nanmean([e[3] - e[4] for e in E if e[2] == k], axis=0) for k in mods}
     J = sorted({e[0] for e in E}); V = np.full((n, len(J), 8), np.nan, 'f4')
     # ce que dit chaque modèle, jour par jour (max, min, pluie du jour ; écart constant retiré comme ci-dessous) : affiché tel quel dans la feuille « scénarios »
     M = {k: np.full((n, len(J), 3), np.nan, 'f4') for k in mods}
@@ -480,18 +531,23 @@ def fourchettes(FH, FJ, n, GS=None):
         Ej = [e for e in E if e[0] == jour]; Ep = [e for e in E if e[1] == jour]
         if not Ej: continue
         nmix = max(sum(1 for e in Ej if e[2] == k) for k in mods)
-        dx, dn, pk_, pmx = [], [], [], None
+        dx, dn, pk_, pmx = [], [], [], None; nc2 = 0   # nc2 : ICON-CH2 compté là où il a une valeur (une partie de la France seulement)
         for k in mods:
             ek = [e for e in Ej if e[2] == k]
             if len(ek) < .75 * nmix or len(ek) < 2: continue
             tk = np.array([e[3] - off[k] for e in ek]); tm = np.array([e[4] for e in ek])
+            if k == 'ch2':
+                import warnings
+                with warnings.catch_warnings(): warnings.simplefilter('ignore', RuntimeWarning); ok2 = np.isfinite(tk).sum(0) >= .75 * len(ek); tk = np.where(ok2, tk, np.nan); nc2 = ok2.astype('f4')
             dx.append(np.nanmax(tk, 0) - np.nanmax(tm, 0)); dn.append(np.nanmin(tk, 0) - np.nanmin(tm, 0))
             M[k][:, d, 0] = np.nanmax(tk, 0); M[k][:, d, 1] = np.nanmin(tk, 0)
             ep = [e for e in Ep if e[2] == k and e[5] is not None]
             if len(ep) >= .9 * max(1, max(sum(1 for e in Ep if e[2] == q) for q in mods)):
-                pk_.append(np.nansum([e[5] for e in ep], 0)); M[k][:, d, 2] = np.clip(pk_[-1], 0, None)
+                pk_.append(np.nansum([e[5] for e in ep], 0))
+                if k == 'ch2': pk_[-1] = np.where(np.isfinite([e[5] for e in ep]).sum(0) >= .9 * len(ep), pk_[-1], np.nan)   # hors de sa zone : pas de valeur (pas 0 mm)
+                M[k][:, d, 2] = np.clip(pk_[-1], 0, None)
         if not dx: continue
-        dx, dn = np.array(dx), np.array(dn); nm = len(dx)
+        dx, dn = np.array(dx), np.array(dn); nm = len(dx) - (1 if np.ndim(nc2) else 0) + nc2
         if GS:   # écart type de l'ensemble, le plus fort de la journée
             sj = [x for T, x in zip(GS['T'], GS['ts']) if T.astimezone(PZ).date().isoformat() == jour]
             if sj: sg = np.nanmax(np.array(sj), 0); dx = np.r_[dx, -sg[None], sg[None]]; dn = np.r_[dn, -sg[None], sg[None]]
@@ -517,6 +573,7 @@ def par_modele(FH, FJ, n, glis=None):
     def tab(L):   # liste (pas) de tableaux ou None -> pas x points (NaN)
         return np.array([np.full(n, np.nan, 'f4') if x is None else np.asarray(x, 'f4') for x in L], 'f4')
     out = dict(jours=[], mode=[], nh=[], mods=[], ens=[], v={}, fi={}, f3={}, f3src={}, ech=[], h3={})   # f3 : écarts bruts pour la fiabilité v3 (fiab_v3.py)
+    if FJ and FJ.get('w2') is not None: out['w2'] = np.asarray(FJ['w2'], 'f4')   # part d'ICON-CH2 à chaque point (texte du rôle des modèles)
     blocs = []
     if FH:
         TH = FH['T']; jt = [loc(T).date().isoformat() for T in TH]; jr = [loc(T - dt.timedelta(minutes=30)) for T in TH]
@@ -537,20 +594,28 @@ def par_modele(FH, FJ, n, glis=None):
         if (id(F), k) not in cache:
             T_ = tab(F['t'][k]) if F['t'].get(k) is not None else None
             P_ = F['p'].get(k); P_ = (np.asarray(P_, 'f4') if not isinstance(P_, list) else tab(P_)) if P_ is not None else None
-            off = np.nanmean(T_ - tab(F['tm']), 0) if T_ is not None else None   # écart constant du modèle au mélange (relief, résolution)
+            import warnings
+            with warnings.catch_warnings():   # ICON-CH2 : NaN hors de sa zone
+                warnings.simplefilter('ignore', RuntimeWarning); off = np.nanmean(T_ - tab(F['tm']), 0) if T_ is not None else None   # écart constant du modèle au mélange (relief, résolution)
             cache[(id(F), k)] = (T_, P_, off)
         return cache[(id(F), k)]
     gi = {D: k for k, D in enumerate(glis['dates'])} if glis else {}
     for D, mode, nh, it, ir, hr in blocs:
-        F = FH if mode == 'h' else FJ; mods = ['aro', 'arp', 'icon'] if mode == 'h' else ['ifs', 'arp', 'icon', 'gfs']
+        F = FH if mode == 'h' else FJ; mods = ['aro', 'arp', 'icon'] if mode == 'h' else ['ifs', 'arp', 'icon', 'gfs', 'ch2']   # ch2 : ICON-CH2, J+2 à J+4, une partie de la France
         TM = tab(F['tm'])[it]; PM = np.asarray(F['pm'], 'f4')[ir]; mxm, mnm = np.nanmax(TM, 0), np.nanmin(TM, 0)
         mo = np.array(hr) // 6; V, brut, gard, v3 = {}, {}, [], {}
         for k in mods:
             T_, P_, off = series(F, k)
             if T_ is None or P_ is None: continue
             Tk, Pk = T_[it], P_[ir]
-            if np.isfinite(Tk).all(1).sum() < .75 * len(it) or np.isfinite(Pk).all(1).sum() < .9 * len(ir): continue
-            ok = np.isfinite(Pk).any(0) & np.isfinite(Tk).any(0)
+            if k == 'ch2':   # n'existe que sur une partie des points : pas comptés là où il a une valeur, et au moins autant de pas par point qu'aux autres modèles
+                if np.isfinite(Tk).any(1).sum() < .75 * len(it) or np.isfinite(Pk).any(1).sum() < .9 * len(ir): continue
+                ok = (np.isfinite(Tk).sum(0) >= .75 * len(it)) & (np.isfinite(Pk).sum(0) >= .9 * len(ir))
+                if not ok.any(): continue
+                Tk, Pk = np.where(ok, Tk, np.nan), np.where(ok, Pk, np.nan)
+            else:
+                if np.isfinite(Tk).all(1).sum() < .75 * len(it) or np.isfinite(Pk).all(1).sum() < .9 * len(ir): continue
+                ok = np.isfinite(Pk).any(0) & np.isfinite(Tk).any(0)
             with np.errstate(all='ignore'):
                 tx, tn = np.nanmax(Tk, 0), np.nanmin(Tk, 0)
                 M4 = np.array([np.nansum(np.clip(Pk[mo == q], 0, None), 0) for q in range(4)])
@@ -858,11 +923,11 @@ def pluie_ancienne(RA, autres, wA=.6):
 def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None, info=None):
     """Modifie S (horaire AROME) et jours (IFS) en place. Renvoie les tendances GEFS (ou None).
     info : sources déjà lues aux points (collecte en parallèle : za, arp, icon, gfs, gefs, gsp, zi ; None = absente) ; sinon téléchargées ici."""
-    t0 = time.time(); R0 = heure(run); zA = None; info = {k: (info or {}).get(k) for k in ('za', 'arp', 'icon', 'gfs', 'gefs', 'gsp', 'zi', 'ens')} if info is not None else {}
+    t0 = time.time(); R0 = heure(run); zA = None; info = {k: (info or {}).get(k) for k in ('za', 'arp', 'icon', 'gfs', 'gefs', 'gsp', 'zi', 'ens', 'ch2')} if info is not None else {}
     if os.environ.get('REJOUER'):   # test local : on reprend les modèles déjà téléchargés (instantané) au lieu de tout retélécharger
         import pickle, gzip; info = pickle.load(gzip.open(os.environ['REJOUER']))['info']
     for nom, f in ([] if info else  [('za', lambda: relief_arome(run, la, lo)), ('arp', lambda: arpege(la, lo)), ('icon', lambda: icon_eu(la, lo)), ('gfs', lambda: gfs(la, lo)), ('gefs', lambda: gefs(la, lo)), ('gsp', lambda: gefs_dispersion(la, lo)),
-                   ('zi', lambda: relief_ifs(jours['run'], la, lo) if jours else None)]):
+                   ('zi', lambda: relief_ifs(jours['run'], la, lo) if jours else None), ('ch2', lambda: __import__('ich2').lire(la, lo) if (jours and ich2_part() > 0) else None)]):
         try: info[nom] = f()
         except Exception as e: print(nom, 'indisponible :', repr(e)[:160], flush=True); info[nom] = None
     if os.environ.get('INSTANTANE'):
@@ -1052,6 +1117,17 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         RI = heure(jours['run']); pas = jours['pas']; tI = np.array(jours['t'], 'f4').T; tpI = np.array(jours['tp'], 'f4').T; wI = np.array(jours['w'], 'f4').T; gI = np.array(jours['g'], 'f4').T; cI = np.array(jours['c'], 'f4').T
         if zI is not None: tI = tI + GR * (zI - zA)[None, :]
         T2, P2, W2, G2, C2, U2, MT, MP, PL, CD = [], [], [], [], [], [], [], [], [], []; prev = None; T20 = []   # T20 : température d'avant les réglages du 16/12 (archive)
+        # ICON-CH2 (réglage 4, voir ICH2_POIDS) : CH2r = partie lue (archivée même si coupée), CH2 = celle qui entre dans le mélange ; WC = part par point
+        from zoneinfo import ZoneInfo
+        CH2r = info.get('ch2'); CH2 = CH2r if (CH2r is not None and ich2_part() > 0) else None; d0 = R0.astimezone(ZoneInfo('Europe/Paris')).date()
+        WC = ich2_poids_points(CH2) if CH2 is not None else None
+        if WC is not None and not (WC > 0).any(): WC = CH2 = None
+        C2T, C2P, C2W, C2WP, TS0, PLV = [], [], [], [], [], {}   # ICON-CH2 brut (température, pluie du pas), parts appliquées (température, pluie), mélange sans ICON-CH2
+        ch2_ko = None   # erreur pendant le mélange d'ICON-CH2 : tout est défait après la boucle (mélange d'avant), jamais d'échec de la collecte
+        if CH2r is not None:
+            try:   # partie lisible : mêmes points, valeurs par heure
+                assert len(CH2r['bord']) == len(la) and len(CH2r['oro']) == len(la) and CH2r['h'] and all(len(CH2r['t'][h]) == len(la) for h in CH2r['h'][:1])
+            except Exception as e: print('ICON-CH2 : partie illisible, laissée de côté :', repr(e)[:150], flush=True); CH2r = CH2 = WC = None
         for j, s in enumerate(pas):
             T = RI + dt.timedelta(hours=s); Tp = RI + dt.timedelta(hours=pas[j - 1] if j else 0)
             mt = {'ifs': tI[j]}; srcs = [(s, n, w) for s, n, w in ((A, 'arp', .2), (I, 'icon', .2), (G, 'gfs', .25)) if vers(s, 't', T) is not None]; wi = .35
@@ -1074,7 +1150,20 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                     vc.append((.2, np.maximum(np.minimum(c_, ct), 100 * l_) if ct is not None else c_))
                 elif ct is not None: vc.append((.2, ct))
             moy = lambda L: sum(w * v for w, v in L) / sum(w for w, _ in L)
-            T2.append(moy(temps)); T20.append(moy(temps0)); PL.append(pd); W2.append(moy(vw)); G2.append(moy(vg))
+            Tsans = moy(temps); Tj = Tsans; NC = np.full(len(la), np.nan, 'f4'); z_ = np.zeros(len(la), 'f4'); t2r = p2r = None; wt_ = wp_ = z_
+            if CH2r is not None and ch2_ko is None:
+                try:
+                    t2r = vers(CH2r, 't', T); c1, c0 = cumul(CH2r, T), cumul(CH2r, Tp); p2r = np.clip(c1 - c0, 0, None) if (c1 is not None and c0 is not None) else None
+                    if CH2 is not None:
+                        if t2r is not None:   # température : part wt_ du mélange, les autres réduits d'autant (en proportion)
+                            wt_ = np.where(np.isfinite(t2r), WC * ich2_fenetre(T, d0), 0.).astype('f4')
+                            if (wt_ > 0).any(): Tj = np.where(wt_ > 0, (1 - wt_) * Tsans + wt_ * np.nan_to_num(t2r), Tsans); mt['ch2'] = np.where(wt_ > 0, t2r, np.nan)
+                        if p2r is not None:   # pluie : un modèle de plus dans le vote (plus bas), là où sa part n'est pas nulle
+                            wp_ = np.where(np.isfinite(p2r), WC * ich2_jour(T, Tp, d0), 0.).astype('f4')
+                            if (wp_ > 0).any(): pd['ch2'] = np.where(wp_ > 0, p2r, np.nan); PLV[j] = [v for _, v in pl]
+                except Exception as e: ch2_ko = repr(e)[:200]; Tj = Tsans; t2r = p2r = None; wt_ = wp_ = z_; mt.pop('ch2', None); pd.pop('ch2', None)
+            C2T.append(t2r if t2r is not None else NC); C2P.append(p2r if p2r is not None else NC); C2W.append(wt_); C2WP.append(wp_); TS0.append(Tsans)
+            T2.append(Tj); T20.append(moy(temps0)); PL.append(pd); W2.append(moy(vw)); G2.append(moy(vg))
             if ZvI is not None:
                 zl = [(PJ['ifs'], ZvI[j])] + [(PJ[nom], z) for src, nom, _ in srcs if (z := z0m(src, T)) is not None]
                 Z2.append(moyn(zl)); NZ.append(len(zl))
@@ -1084,13 +1173,26 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             else: C2.append(vc[0][1]); CD.append(np.zeros(len(la), bool))
             # dispersion : écart entre modèles (température) et désaccord sur la pluie, ramenés à « degrés d'incertitude »
             MT.append(mt); MP.append(np.std([v for _, v in pl], axis=0) if len(pl) > 1 else np.zeros(len(la)))
+        if ch2_ko is not None:   # erreur : mélange d'avant partout (aucune trace d'ICON-CH2 dans la prévision), ICON-CH2 non archivé
+            print('ICON-CH2 : erreur pendant le mélange, laissé de côté :', ch2_ko, flush=True); T2 = list(TS0); CH2r = CH2 = WC = None; PLV = {}
+            for x in MT + PL: x.pop('ch2', None)
+            C2W = [np.zeros(len(la), 'f4') for _ in pas]; C2WP = [np.zeros(len(la), 'f4') for _ in pas]
+        for j, L_ in PLV.items():   # désaccord sur la pluie avec ICON-CH2 en plus, là où il compte (ailleurs : inchangé)
+            MP[j] = np.where(np.isfinite(PL[j]['ch2']), np.std(L_ + [np.nan_to_num(PL[j]['ch2'])], axis=0), MP[j])
         # incertitude : on retire d'abord l'écart constant de chaque modèle (relief, biais de résolution), puis on mesure ce qui varie d'un modèle à l'autre
         off = {}
         for k in ('ifs', 'arp', 'icon', 'gfs'):
             d = [mt[k] - T2[j] for j, mt in enumerate(MT) if k in mt]
             if d: off[k] = np.mean(d, axis=0)
+        if any('ch2' in mt for mt in MT):   # ICON-CH2 : seulement aux pas et aux points où il compte (NaN ailleurs)
+            import warnings
+            with warnings.catch_warnings(), np.errstate(all='ignore'):
+                warnings.simplefilter('ignore', RuntimeWarning); off['ch2'] = np.nanmean([mt['ch2'] - T2[j] for j, mt in enumerate(MT) if 'ch2' in mt], axis=0)
         for j, mt in enumerate(MT):
-            v = [mt[k] - off[k] for k in mt]; ec_t = np.std(v, axis=0) if len(v) > 1 else np.zeros(len(la)); U2.append(ec_t + .5 * np.minimum(MP[j], 6) + .8 * CD[j])
+            v = [mt[k] - off[k] for k in mt if k != 'ch2']; ec_t = np.std(v, axis=0) if len(v) > 1 else np.zeros(len(la))
+            if 'ch2' in mt and 'ch2' in off:   # écart entre modèles avec ICON-CH2 en plus, là où il compte (ailleurs : inchangé)
+                with np.errstate(all='ignore'): e2 = mt['ch2'] - off['ch2']; ec_t = np.where(np.isfinite(e2), np.std(v + [np.nan_to_num(e2)], axis=0), ec_t)
+            U2.append(ec_t + .5 * np.minimum(MP[j], 6) + .8 * CD[j])
         # pluie : pour chaque modèle, la pluie du pas et celle de la fenêtre ±1 pas (même perturbation un peu décalée) ;
         # au moins la moitié des modèles la voient -> médiane des quantités de ceux qui la voient ; sinon 0 (mais la part 'pq' le signale)
         NN = np.full(len(la), np.nan); X = np.array([[x.get(k, NN) for x in PL] for k in ('ifs', 'arp', 'icon', 'gfs')])   # modèles x pas x points (NaN : pas de valeur)
@@ -1098,9 +1200,33 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         vu = (Wf >= .3) & dispo; part = vu.sum(axis=0) / np.maximum(dispo.sum(axis=0), 1); Xv = np.where(vu, X, np.nan)
         with np.errstate(all='ignore'): med = np.nan_to_num(np.nanmedian(Xv, axis=0)); med_tous = np.nan_to_num(np.nanmedian(X, axis=0))
         # majorité -> médiane de ceux qui la voient ; moitié pile -> médiane de tous (les modèles secs comptent) ; minorité -> sec
-        P2 = np.where(part > .5, med, np.where(part == .5, med_tous, 0)); PQ = np.round(100 * part); P20 = P2.copy()
+        P2 = np.where(part > .5, med, np.where(part == .5, med_tous, 0)); PQ = np.round(100 * part)
+        # ICON-CH2 dans le vote (J+2 à J+4, là où sa part wc n'est pas nulle) : un modèle de plus, avec sa part wc ; les autres modèles disponibles se
+        # partagent le reste à parts égales (comme dans le vote d'avant, où ils comptent tous pareil). Part qui voit la pluie = (1 - wc) x part d'avant
+        # + wc x (ICON-CH2 la voit) ; même règle ensuite (majorité -> médiane pondérée des quantités de ceux qui la voient ; moitié pile -> médiane
+        # pondérée de tous ; minorité -> sec). À 30 % avec quatre autres modèles, c'est exactement la majorité de cinq modèles ; avec trois (ARPEGE au bout
+        # de sa portée), ICON-CH2 départage les égalités. Ailleurs (wc = 0) : rien ne change.
+        PS = P2.copy(); CH2_P = None   # pluie du mélange sans ICON-CH2 (archive)
+        if CH2 is not None and np.array(C2WP).any():
+            try:
+                Xc0 = np.array(C2P, 'f8'); Wc0 = np.array(C2WP, 'f8'); js = np.where((Wc0 > 0).any(1))[0]; ks = np.where((Wc0 > 0).any(0))[0]   # pas et points où il compte (mémoire)
+                Wfc = np.stack([np.nansum(Xc0[max(0, j - 1): j + 2][:, ks], axis=0) for j in js])   # pluie brute d'ICON-CH2, fenêtre ±1 pas comme les autres
+                Wc, Xc = Wc0[np.ix_(js, ks)], Xc0[np.ix_(js, ks)]; dc = np.isfinite(Xc); vuc = (Wfc >= .3) & dc
+                Xs, Ds, Vs = X[:, js][:, :, ks], dispo[:, js][:, :, ks], vu[:, js][:, :, ks]   # modèles x pas x points
+                nd = Ds.sum(axis=0); wo = np.where(Ds, ((1 - Wc) / np.maximum(nd, 1))[None], 0.)
+                wc = np.where(dc, Wc, 0.); tot = wo.sum(0) + wc; partW = ((wo * Vs).sum(0) + wc * vuc) / np.maximum(tot, 1e-9)
+                Va, Wa, Ua = np.concatenate([Xs, Xc[None]]), np.concatenate([wo, wc[None]]), np.concatenate([Vs, vuc[None]])
+                with np.errstate(all='ignore'): medW = np.nan_to_num(wmedp(np.where(Ua, Va, np.nan), Wa)); medWt = np.nan_to_num(wmedp(Va, Wa))
+                PW = np.where(partW > .5 + 1e-9, medW, np.where(np.abs(partW - .5) <= 1e-9, medWt, 0)); mk = wc > 0
+                m_ = np.zeros(P2.shape, bool); m_[np.ix_(js, ks)] = mk; P2 = np.array(P2); PQ = np.array(PQ)
+                P2[np.ix_(js, ks)] = np.where(mk, PW, P2[np.ix_(js, ks)]); PQ[np.ix_(js, ks)] = np.where(mk, np.round(100 * partW), PQ[np.ix_(js, ks)]); CH2_P = m_
+                print('ICON-CH2 dans le vote de la pluie :', int(m_.any(0).sum()), 'points,', int(m_.any(1).sum()), 'pas ; pas pluvieux (>= 0,1 mm) sans / avec :',
+                      int(((PS >= .1) & m_).sum()), '/', int(((P2 >= .1) & m_).sum()), '; cumul moyen là où il compte', round(float(PS[m_].mean()), 3), '->', round(float(P2[m_].mean()), 3), 'mm par pas', flush=True)
+            except Exception as e: print('ICON-CH2 : pluie non mêlée (vote d\'avant) :', repr(e)[:200], flush=True); P2 = PS.copy(); CH2_P = None
+        P20 = PS.copy()   # recette d'avant le 16/12 : sans ICON-CH2 non plus (comme T20)
         # au-delà de J+4 : glissement vers la médiane GEFS du jour (maxi, mini, pluie ; réglage du 16/12, voir GLISSE_ENS), avant l'archive, les fourchettes,
         # les pas de 3 h (densifie3) et la correction des biais : tout ce qui suit part de la prévision glissée
+        T20b = np.array(T2, 'f4') if CH2 is not None else None   # avec ICON-CH2, avant le glissement (mélange sans ICON-CH2 archivé = TS0 + glissement)
         global GLIS; GLIS = None; EN = info.get('ens'); DG = None   # DG : décalage de température du glissement (pas x points), repris par l'iso 0 et la limite pluie-neige
         if EN is not None and EN.get('med') and os.environ.get('GLISSE_ENS', '1') != '0':
             try:
@@ -1120,8 +1246,20 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             AR['j_mix_t'] = np.array(T2, 'f4')[:, :nA]; AR['j_mix_p'] = np.array(P2, 'f4')[:, :nA]; AR['j_run'] = np.array(jours['run'])
             AR['j_mix0_t'] = np.array(T20, 'f4')[:, :nA]; AR['j_mix0_p'] = np.array(P20, 'f4')[:, :nA]   # recette d'avant le 16/12 (comparaison avant / après sur l'archive)
             if len(SA): AR['j_st_mix0_t'] = np.array(T20, 'f4')[:, SA].astype('f2')
+            if CH2r is not None:   # ICON-CH2 brut (altitude AROME) à tous ses pas, même coupé (ICH2=0) : la vérification (outils/verif.py) mesure ce qu'il vaut
+                try:
+                    AR.update(ch2_run=np.array(iso(CH2r['run'])), j_ch2_t=np.array(C2T, 'f4')[:, :nA], j_ch2_p=np.array(C2P, 'f4')[:, :nA],
+                              j_ch2_w=np.array(C2W, 'f4')[:, :nA].astype('f2'), j_ch2_wp=np.array(C2WP, 'f4')[:, :nA].astype('f2'))   # parts appliquées (température, pluie), 0 = n'entre pas
+                    if len(SA): AR.update(j_st_ch2_t=np.array(C2T, 'f4')[:, SA].astype('f2'), j_st_ch2_p=np.array(C2P, 'f4')[:, SA].astype('f2'), j_st_ch2_w=np.array(C2W, 'f4')[:, SA].astype('f2'))
+                    if CH2 is not None:   # mélange SANS ICON-CH2, mêmes pas (après le glissement GEFS, qui ne touche pas J+2 à J+4) : le gain se lit par différence
+                        DT = np.array(T2, 'f4') - (np.array(T20b, 'f4') if T20b is not None else np.array(T2, 'f4'))   # T2 : après glissement ; T20b : avec ICON-CH2, avant
+                        TSs = np.array(TS0, 'f4') + DT; AR.update(j_mixs_t=TSs[:, :nA], j_mixs_p=(np.where(CH2_P, PS, P2) if CH2_P is not None else np.array(P2))[:, :nA].astype('f4'))
+                        if len(SA): AR['j_st_mixs_t'] = TSs[:, SA].astype('f2')
+                except Exception as e: print('historique : ICON-CH2 non archivé :', repr(e)[:150], flush=True)
         global JN_IFS, JN_MIX, JN_T; JN_IFS = cI / 100; JN_MIX = np.array(C2, 'f4') / 100; JN_T = [RI + dt.timedelta(hours=s) for s in pas]
-        FJ = dict(T=[RI + dt.timedelta(hours=x) for x in pas], t={k: [mt.get(k) for mt in MT] for k in ('ifs', 'arp', 'icon', 'gfs')}, tm=T2, p={k: [x.get(k) for x in PL] for k in ('ifs', 'arp', 'icon', 'gfs')}, pm=np.array(P2), dt=np.diff([0] + list(pas)))
+        MJ = ('ifs', 'arp', 'icon', 'gfs') + (('ch2',) if any('ch2' in mt for mt in MT) else ())   # ICON-CH2 : aux pas et aux points où il compte (NaN ailleurs)
+        FJ = dict(T=[RI + dt.timedelta(hours=x) for x in pas], t={k: [mt.get(k) for mt in MT] for k in MJ}, tm=T2, p={k: [x.get(k) for x in PL] for k in MJ}, pm=np.array(P2), dt=np.diff([0] + list(pas)))
+        if 'ch2' in MJ: FJ['w2'] = np.asarray(WC, 'f4')   # part d'ICON-CH2 à chaque point (fenêtre Scénarios : texte du rôle de chaque modèle)
         P2 = np.cumsum(np.array(P2), axis=0); col = lambda X, d=1: [[round(float(x), d) for x in r] for r in np.array(X).T]
         if ZvI is not None and len(Z2) == len(pas):
             try:
@@ -1148,6 +1286,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                         jours[k] = [[None if not np.isfinite(x) else int(round(float(x))) for x in r] for r in Z.T]
             except Exception as e: print('iso 0 des jours : glissement non suivi :', repr(e)[:150], flush=True)
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
+        if 'ch2' in MJ: jours['source'] += ' ; de J+2 à J+4, sur la moitié est de la France, ICON-CH2 (MeteoSwiss, via les données ouvertes d’Open-Meteo, CC BY 4.0)'
         if GLIS and any(w > 0 for w in GLIS['w']): jours['source'] += ' ; au-delà de 4 jours, médiane des 31 scénarios de l’ensemble GEFS (NOAA)'
         # jours 6 à 8 au pas de 3 h : échéances intermédiaires d'après l'évolution de GFS (voir densifie3) ; avant la correction des biais, qui va par tranche de 3 h
         if G is not None and os.environ.get('DENSIFIE3', '1') != '0':
@@ -1184,6 +1323,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 if len(SA): AR['j_st_mixf_t'] = TF[:, SA].astype('f2')
             except Exception as e: print('historique : version finale des jours non archivée :', repr(e)[:150], flush=True)
         print('mélange des jours :', 'IFS', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', '+ GFS' if G else '', flush=True)
+        if CH2r is None: print('ICON-CH2 : absent (partie ch2), mélange des jours d\'avant', flush=True)
+        elif CH2 is None: print('ICON-CH2 :', 'coupé (ICH2=0)' if ich2_part() <= 0 else 'aucun point à plus de 30 km du bord de son domaine', '; archivé seulement', flush=True)
+        else:
+            try:
+                wt_ = np.array(C2W, 'f8'); TSa = np.array(TS0, 'f8'); m_ = wt_ > 0; dT = (np.array(T20b, 'f8') - TSa)[m_]
+                print('ICON-CH2 (run', iso(CH2r['run']), ') dans le mélange des jours, part', ich2_part(), ':', int((WC > 0).sum()), 'points sur', len(la), '(part pleine :', int((WC >= ich2_part() - 1e-9).sum()), ') ;',
+                      int(m_.any(1).sum()), 'pas de température ; écart moyen au mélange sans lui', round(float(np.abs(dT).mean()), 2) if dT.size else 0, '°C (max', round(float(np.abs(dT).max()), 1) if dT.size else 0, ')', flush=True)
+            except Exception as e: print('ICON-CH2 : résumé impossible :', repr(e)[:120], flush=True)
     # 3) tendances au-delà : GFS (toutes les 12 h après 240 h) et run de contrôle GEFS (toutes les 6 h), températures à l'altitude AROME
     tend = None
     if E is not None and G is not None and G.get('oro') is not None:

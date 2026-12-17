@@ -800,7 +800,9 @@ def par_modele_json(P, a, b, run, jrun, j0=None):
     voir modeles.par_modele. Entiers, null = pas de valeur ; unités dans « u » : températures au demi-degré, pluie au dixième de mm (au demi-mm dès 2 mm).
     x[jour][modèle] = [écart du maxi au mélange, écart du mini, pluie de la nuit (0-6 h), du matin, de l'après-midi, du soir], chaque champ étant une
     liste sur les communes ; à partir du 5e jour, et pour « ens » (médiane GEFS), la 3e liste est la pluie du jour et les 3 suivantes sont vides.
-    fi[jour] (jours heure par heure) = [fiabilité d'après l'accord AROME / ARPEGE / ICON (%, non bornée, sans PE-AROME), modèles voyant 1 mm (0-3)]."""
+    fi[jour] (jours heure par heure) = [fiabilité d'après l'accord AROME / ARPEGE / ICON (%, non bornée, sans PE-AROME), modèles voyant 1 mm (0-3)].
+    ICON-CH2 (« ch2 », J+2 à J+4, une partie de la France) : seulement dans les fichiers des départements où il a une valeur (ailleurs, fichier comme avant),
+    et alors c2 = sa part dans notre prévision à chaque commune (%, 0 = n'entre pas), pour le texte du rôle des modèles."""
     import zoneinfo
     if j0 is None: j0 = (dt.datetime.fromisoformat(run.replace('Z', '+00:00')).astimezone(zoneinfo.ZoneInfo('Europe/Paris')).date() + dt.timedelta(days=1)).isoformat()
     qt = lambda A: [None if not np.isfinite(v) else int(round(float(v) * 2)) for v in A]
@@ -809,8 +811,10 @@ def par_modele_json(P, a, b, run, jrun, j0=None):
     o = dict(v=1, run=run, jrun=jrun, u=[2, 10], jours=[], mode=[], nh=[], mods=[], ens=[], x=[], fi=[])
     for d, (D, mods) in enumerate(zip(P['jours'], P['mods'])):
         if D < j0: continue
+        mods = [k for k in mods if k != 'ch2' or np.isfinite(P['v'][(D, k)][:2, a:b]).any()]   # ICON-CH2 hors de sa zone : pas de ligne vide
         n = len(o['jours']); o['jours'].append(D)
-        for k in ('mode', 'nh', 'mods', 'ens'): o[k].append(P[k][d])
+        for k in ('mode', 'nh', 'ens'): o[k].append(P[k][d])
+        o['mods'].append(mods)
         X = []
         for k in mods:
             V = P['v'][(D, k)][:, a:b]
@@ -820,6 +824,7 @@ def par_modele_json(P, a, b, run, jrun, j0=None):
             else: X.append([qt(V[0]), qt(V[1])] + [qp(V[j]) for j in range(2, 6)] + ([qi(V[6])] if len(V) > 6 else []))   # 7e champ : rafale la plus forte (km/h)
         o['x'].append(X)
         F = P['fi'].get(D); o['fi'].append(None if F is None else [[None if not np.isfinite(v) else int(round(float(v))) for v in F[0, a:b]], [None if not np.isfinite(v) else int(v) for v in F[1, a:b]]])
+    if any('ch2' in m for m in o['mods']) and P.get('w2') is not None: o['c2'] = [int(round(100 * float(x))) for x in np.nan_to_num(np.asarray(P['w2'], 'f8')[a:b])]
     fiab3_json(o, P, a, b)
     return o
 def par_modele_h3_json(P, a, b, run, jrun, jours_m):
@@ -880,6 +885,7 @@ def par_modele_ecrire(CO, nV, run, jours):
         else:
             import fiab_v3 as F3
             o = par_modele_json({**P, 'v': {k: v[:, nV + ix] for k, v in P['v'].items()}, 'fi': {k: v[:, nV + ix] for k, v in P['fi'].items()},
+                                 **({'w2': np.asarray(P['w2'])[nV + ix]} if P.get('w2') is not None else {}),
                                  'f3': {k: F3.tranche(v, nV + ix) for k, v in (P.get('f3') or {}).items()}}, 0, len(ix), run, jours['run'] if jours else None)
         f = f'{OUT}/m/{d}.json'; json.dump(o, open(f, 'w'), separators=(',', ':')); tot += os.path.getsize(f); n += 1
         try:   # détail par modèle, pas de 3 h (fichier à part, lu seulement à l'ouverture du détail)

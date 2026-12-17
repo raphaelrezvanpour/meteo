@@ -12,7 +12,7 @@ J-1, J-2, J-3, J-5 et J-7, comparée à ce qui a été mesuré le jour D. Sortie
 V est le contenu de la branche « verification » (sa propre mémoire : l'historique git de la branche historique est remis à une seule version
 chaque dimanche, et ses mesures sont réduites ; ce que la vérification a déjà lu est donc gardé ici).
 
-Sources : Embellie (notre mélange, ce que le site affiche), chaque modèle brut archivé (AROME, ARPEGE, ICON, IFS, GFS : même collecte, même point,
+Sources : Embellie (notre mélange, ce que le site affiche), chaque modèle brut archivé (AROME, ARPEGE, ICON, IFS, GFS, ICON-CH2 depuis le 18/12 : même collecte, même point,
 même logique d'affichage ci-dessous, pour répondre à « notre mélange fait-il mieux que chaque modèle seul ? ») et Météociel (branche
 releves-concurrents). Duels : pour chaque modèle, part des cas où Embellie est plus proche de la mesure (égalités pour moitié), mêmes cas.
 
@@ -50,7 +50,7 @@ import numpy as np
 PARIS, UTC = ZoneInfo('Europe/Paris'), dt.timezone.utc
 ECH = (1, 2, 3, 5, 7)
 EMB = 'Embellie'
-BRUTS_NOMS = ('AROME brut', 'ARPEGE brut', 'ICON brut', 'Européen IFS brut', 'GFS brut (≈ Météociel)')
+BRUTS_NOMS = ('AROME brut', 'ARPEGE brut', 'ICON brut', 'Européen IFS brut', 'GFS brut (≈ Météociel)', 'ICON-CH2 brut')
 SITES = ('Météociel',)   # Météo-France et La Chaîne Météo ne sont pas relevés (conditions d'utilisation)
 SOURCES = (EMB, *BRUTS_NOMS, *SITES)
 GROUPE = {EMB: 'Embellie', **{b: 'Modèles bruts' for b in BRUTS_NOMS}, **{x: 'Autres sites' for x in SITES}}
@@ -214,7 +214,9 @@ def proche(la, lo, V, km=20):
 # Modèles bruts archivés (prev/*.npz), chacun ramené à l'altitude d'AROME par la collecte : (nom, heures t, heures pluie, heures rafale (villes),
 # jours t, jours pluie (villes)) ; préfixe st_ / j_st_ : aux stations archivées. Pas de série horaire pour IFS et GFS (seulement les pas des jours).
 BRUTS = (('AROME brut', 'aro', True, False), ('ARPEGE brut', 'arp', True, True), ('ICON brut', 'icon', True, True),
-         ('Européen IFS brut', 'ifs', False, True), ('GFS brut (≈ Météociel)', 'gfs', False, True))
+         ('Européen IFS brut', 'ifs', False, True), ('GFS brut (≈ Météociel)', 'gfs', False, True),
+         ('ICON-CH2 brut', 'ch2', False, True))   # MeteoSwiss, 2 km, archivé depuis le 18/12 aux pas des jours (j_ch2_t, j_ch2_p, j_st_ch2_t) ; moitié est seulement, jusqu'à 120 h
+ESSAI_CH2 = 'Embellie sans ICON-CH2'   # même prévision sans la part d'ICON-CH2 (j_mixs_*) : le gain réel, à part (ich2_gain), pas affiché parmi les sources
 def choisit(D, E, vers, cible=None, idx=None):
     """Version archivée de la collecte la plus proche de « cible » (par défaut 17 h UTC le jour E) : (heure, commit, fichier, heure supposée ?).
     Avec l'historique git : chaque version de chaque fichier. Sans (remis à zéro le dimanche) : le fichier actuel du jour (sa dernière version),
@@ -253,7 +255,7 @@ def reconstitue(D, E, vers, S, villes, cible=None, idx=None):
     jrun = heure(str(A['j_run'])) if 'j_run' in A.files else None; pas = [int(x) for x in A['j_pas']] if 'j_pas' in A.files else None
     heures = int(A['mix_t'].shape[0])
     out = dict(emis=E.isoformat(), origine='reconstitué', run=str(A['run']), collecte=t.strftime('%Y-%m-%dT%H:%MZ'), heure_supposee=sup, fichier=f,
-               st={}, point={}, bruts={b[0]: {} for b in BRUTS})
+               st={}, point={}, bruts={b[0]: {} for b in BRUTS}, essais={ESSAI_CH2: {}})
     def cum(L, nan=False):   # pluie cumulée ; pas d'avant le run du modèle (NaN en tête) comptés 0, trous ensuite gardés (jour sans pluie connue)
         if L is None: return None
         L = np.array(L, 'f8'); ok = np.isfinite(L)
@@ -283,6 +285,13 @@ def reconstitue(D, E, vers, S, villes, cible=None, idx=None):
             R = jours_site(t, run, heures, ht, X(f'{k}_r') if hor else None, col(f'{k}_g', iv) if hor else None,
                            jrun if jr else None, pas if jr else None, XJ(f'{k}_t') if jr else None, cum(col(f'j_{k}_p', iv)) if jr else None)
             if R: out['bruts'][nom][s['id']] = R
+        # Embellie sans ICON-CH2 : la version affichée moins la part d'ICON-CH2 (mélange avec - sans, archivés par la collecte), même lecture
+        if TJ is not None and 'j_mixs_t' in A.files:
+            av, sa = (col('j_st_mix_t', ist), col('j_st_mixs_t', ist)) if ist is not None else (col('j_mix_t', iv), col('j_mixs_t', iv))
+            if av is not None and sa is not None and any(abs(x - y) > 1e-3 for x, y in zip(av, sa) if np.isfinite(x) and np.isfinite(y)):
+                TJs = [t_ - (x - y if np.isfinite(x) and np.isfinite(y) else 0.) for t_, x, y in zip(TJ, av, sa)]
+                R = jours_site(t, run, heures, TH, X('mix_r'), col('mix_g', iv), jrun, pas, TJs, cum(col('j_mixs_p', iv), True), None, FI)
+                if R: out['essais'][ESSAI_CH2][s['id']] = R
     return out
 def index_collectes(V, vers):
     """Heures de collecte de chaque fichier de prévision archivé, gardées dans la branche verification (collectes.json) : l'historique git
@@ -368,7 +377,7 @@ def calcul(a):
         except Exception as e: log('reconstitution impossible', E, repr(e)[:200])
         E += dt.timedelta(days=1)
     P = {}   # (source, station, jour, échéance) -> {tn, tx, rr, raf, fi?}
-    EM = {}
+    EM = {}; PE = {}   # PE : essais (Embellie sans ICON-CH2), à part
     for f in sorted(os.listdir(os.path.join(V, 'prev'))):
         if not f.endswith('.json'): continue
         o = json.load(open(os.path.join(V, 'prev', f), encoding='utf-8')); e = dt.date.fromisoformat(o['emis'])
@@ -377,6 +386,11 @@ def calcul(a):
             for j, v in J.items():
                 k = (dt.date.fromisoformat(j) - e).days
                 if k in ECH: P[(EMB, s, j, k)] = dict(v, conv='journee')
+        for nom, X in (o.get('essais') or {}).items():
+            for s, J in X.items():
+                for j, v in J.items():
+                    k = (dt.date.fromisoformat(j) - e).days
+                    if k in ECH: PE[(nom, s, j, k)] = v
         for nom, X in (o.get('bruts') or {}).items():
             if nom not in SOURCES: continue
             for s, J in X.items():
@@ -394,6 +408,8 @@ def calcul(a):
             for kk, (_, v) in best.items(): P[kk] = v
         except Exception as e: log('relevés des concurrents illisibles :', repr(e)[:200])
     o = sortie(S, M, P, EM, auj)
+    try: o['ich2'] = ich2_gain(M, P, PE, auj)
+    except Exception as e: log('ICON-CH2, gain non calculé :', repr(e)[:200])
     try: o['pluie_recettes'] = pluie_recettes(H, V, villes, auj)
     except Exception as e: log('pluie, comparaison des recettes impossible :', repr(e)[:200])
     json.dump(o, open(os.path.join(V, 'verif.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
@@ -405,8 +421,23 @@ def ajoute_bruts(f, H, vers, S, villes, idx):
     E = dt.date.fromisoformat(o['emis']); c = heure(o['collecte']) if o.get('collecte') else None
     r = reconstitue(H, E, vers, S, villes, cible=c, idx=idx)
     if not r: log('modèles bruts : pas d’archive pour le', E); return
-    o.update(bruts=r['bruts'], bruts_collecte=r['collecte'], bruts_fichier=r['fichier'], bruts_heure_supposee=r['heure_supposee'])
+    o.update(bruts=r['bruts'], essais=r.get('essais') or {}, bruts_collecte=r['collecte'], bruts_fichier=r['fichier'], bruts_heure_supposee=r['heure_supposee'])
     json.dump(o, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); log('modèles bruts ajoutés', E, 'collecte', r['collecte'])
+def ich2_gain(M, P, PE, auj):
+    """Gain réel d'ICON-CH2 dans notre prévision : Embellie (affichée) contre Embellie sans ICON-CH2, mêmes stations, mêmes jours, même lecture ;
+    seulement là où ICON-CH2 a compté (stations de sa zone, J+2 à J+4). Erreur absolue moyenne du maxi, du mini (°C, entiers affichés) et de la pluie du jour (mm)."""
+    R = {}
+    for (nom, s, j, k), v in PE.items():
+        e, d = P.get((EMB, s, j, k)), dt.date.fromisoformat(j)
+        if nom != ESSAI_CH2 or not e or d >= auj: continue
+        m = mesure_jour(M, s, d)
+        for g, im in (('tx', 1), ('tn', 0), ('rr', 4)):
+            if m[im] is None or e.get(g) is None or v.get(g) is None: continue
+            o = R.setdefault(k, {}).setdefault(g, [0, 0., 0., 0]); o[0] += 1; o[1] += abs(e[g] - m[im]); o[2] += abs(v[g] - m[im]); o[3] += e[g] != v[g]
+    out = {str(k): {g: dict(n=o[0], differents=o[3], eam_avec=round(o[1] / o[0], 3), eam_sans=round(o[2] / o[0], 3), gain=round((o[2] - o[1]) / o[0], 3)) for g, o in G.items()} for k, G in sorted(R.items())}
+    if out: log('ICON-CH2, gain réel (EAM sans - avec, > 0 : mieux avec) :', {k: {g: x['gain'] for g, x in G.items()} for k, G in out.items()})
+    return dict(explication='Embellie telle qu’affichée contre la même prévision sans la part d’ICON-CH2 (MeteoSwiss), aux stations de sa zone, aux échéances suivies ici où il compte (J-2 et J-3) ; '
+                + 'erreur absolue moyenne (maxi, mini en °C, pluie du jour en mm) ; gain > 0 : ICON-CH2 améliore.', echeances=out)
 def datetime_17(d): return dt.datetime(d.year, d.month, d.day, 17, tzinfo=UTC)
 
 # ---------------------------------------------------------------- pluie heure par heure : nouvelle recette (3b) contre l'ancienne, chaque jour
@@ -595,7 +626,7 @@ def sortie(S, M, P, EM, auj):
                 stations=[{k: s[k] for k in ('id', 'nom', 'type', 'alt')} for s in S], emissions=EM, mesures=mes, lignes=lignes, scores=scores,
                 classement=classement, duels=duels, groupes=GROUPE, fiab=fiab, debut_concurrents='2026-12-16',
                 convention=dict(embellie='plus basse et plus haute de la journée, de minuit à minuit (heure de Paris), comme le site les affiche',
-                                bruts='chaque modèle seul, au même point, même logique d’affichage : journée de minuit à minuit, heure par heure (AROME, ARPEGE, ICON) quand l’heure par heure couvre la journée, sinon par pas de 3 ou 6 h (IFS (ECMWF) et GFS toujours)',
+                                bruts='chaque modèle seul, au même point, même logique d’affichage : journée de minuit à minuit, heure par heure (AROME, ARPEGE, ICON) quand l’heure par heure couvre la journée, sinon par pas de 3 ou 6 h (IFS (ECMWF), GFS et ICON-CH2 toujours)',
                                 concurrents='Météociel : extrêmes de la journée (pas affichés) ; un site qui annonce la mini du matin et la maxi de l’après-midi serait comparé à la plus basse mesurée de 0 h à 12 h et à la plus haute de 8 h à 20 h',
                                 pluie='cumul de 0 h à 24 h ; jour de pluie dès 1 mm', mesures='stations Météo-France, valeurs horaires'))
 

@@ -3,7 +3,8 @@
 les étapes viennent de collecte.py (phase_arome, semaine, phase_fin…) et de modeles.py, rien n'est recopié.
 
   python parallele.py sonde <partie>    run du modèle disponible -> clé du cache (écrit dans GITHUB_OUTPUT : prefixe, cle, arome_run, arome_nh)
-  (parties : arome, ifs, arpege, icon, noaa, montagne, ens = fiabilité de chaque jour d'après les ensembles, voir ens.py)
+  (parties : arome, ifs, arpege, icon, noaa, montagne, ens = fiabilité de chaque jour d'après les ensembles, voir ens.py,
+   ch2 = ICON-CH2 de MeteoSwiss pour le mélange des jours de J+2 à J+4, lu dans les fichiers ouverts d'Open-Meteo sur AWS, voir ich2.py)
   python parallele.py partie <partie>   calcul -> parties/<partie>/ (partie.pkl, meta.json ; AROME : aussi sortie/ = les cartes)
   python parallele.py etat <partie> <source>   source = calcul | cache | repris : note l'origine, écarte une reprise trop vieille
   python parallele.py melange           assemble les parties présentes -> sortie/ (previsions.json, c/, s/, cartes…) + résumé des durées
@@ -19,11 +20,11 @@ import numpy as np, requests
 import collecte as C
 
 UTC = dt.timezone.utc
-PARTIES = ('arome', 'ifs', 'arpege', 'icon', 'noaa', 'montagne', 'ens')
+PARTIES = ('arome', 'ifs', 'arpege', 'icon', 'noaa', 'montagne', 'ens', 'ch2')
 FORMAT = 1                                    # à changer si le contenu d'une partie change de forme (les reprises d'un autre format sont écartées)
 DOS = os.environ.get('PARTIES', 'parties')
-AGE_MAX = dict(arome=15, ifs=48, arpege=36, icon=36, noaa=42, montagne=48, ens=36)   # âge maximal (h, depuis l'heure du run) d'une partie reprise
-CODE = ('collecte.py', 'modeles.py', 'ens.py', 'montagne.py', 'gradient.py', 'lpn.py', 'parallele.py', 'villes.json', 'site/communes.json', 'site/sommets.json', 'stations3d.json', 'grilles.json',
+AGE_MAX = dict(arome=15, ifs=48, arpege=36, icon=36, noaa=42, montagne=48, ens=36, ch2=30)   # âge maximal (h, depuis l'heure du run) d'une partie reprise ; ch2 : un run de 30 h couvre encore J+2 et J+3 (120 h)
+CODE = ('collecte.py', 'modeles.py', 'ens.py', 'ich2.py', 'montagne.py', 'gradient.py', 'lpn.py', 'parallele.py', 'villes.json', 'site/communes.json', 'site/sommets.json', 'stations3d.json', 'grilles.json',
         'site/complements/sommets-bas.json', 'site/complements/be.json', 'site/complements/ch.json', 'site/complements/lu.json')   # lieux lus à la demande (collecte.complements)
 ENVS = ('HEURES', 'ZONE', 'ISO0', 'ISO0_IFS', 'GRADIENT', 'ARCHIVE_STATIONS')
 log = lambda *a: print(*a, flush=True)
@@ -102,6 +103,8 @@ def sonde_run(nom):
                 if requests.head(u, timeout=30).status_code == 200: r.append(f'{d:%Y%m%d}{z:02d}'); break
             else: r.append('-')
         return '+'.join(r)
+    if nom == 'ch2':   # ICON-CH2 : dernier run complet du dépôt ouvert d'Open-Meteo ; la sonde liste aussi ses fichiers (journal)
+        import ich2; r = ich2.sonde(); return iso(r) if r else None
     if nom == 'ens':   # fiabilité par jour : runs des ensembles européen et américain
         import ens; a, b = ens.runs(now); u = ens.run_union()   # réunion des 133 scénarios publiée par cartes-modeles (ens/) : un nouveau run refait la partie
         return f"{a:%Y%m%d%H}+{b:%Y%m%d%H}+{u:%Y%m%d%H}" if a and b and u else f"{a:%Y%m%d%H}+{b:%Y%m%d%H}" if a and b else None   # un ensemble manquant : pas de cache, on recalcule (et on réessaie) à chaque passage
@@ -157,6 +160,10 @@ def partie(nom):
         import montagne as M
         ir = M.ifs(np.array([s['la'] for s in M.ST]), np.array([s['lo'] for s in M.ST])); so = M.sol()
         d = dict(ifs=ir, sol=so); rt = ir[0]; rid = f"{heure(ir[0]):%Y%m%d%H}+{dt.datetime.now(UTC):%Y%m%d}"; complet = True
+    elif nom == 'ch2':   # ICON-CH2 (MeteoSwiss, 2 km) : mélange des jours de J+2 à J+4 (modeles.melange) ; absent -> mélange d'avant
+        import ich2; r = ich2.lire(la, lo)
+        if r is None: raise RuntimeError('ICON-CH2 : aucun run complet')
+        d = dict(ch2=r); rid = rt = iso(r['run']); complet = bool(r['h']) and r['h'][-1] >= 96 and len(r['tp']) > 1
     elif nom == 'ens':
         iq = [i for i, s in enumerate(meta['ids']) if ':' not in s]   # stations Météo-France seulement (l'étude ensemble les compare aux relevés Météo-France)
         import ens; r = ens.fiabilite(la, lo, ix_q=meta['nfixe'] + np.array(iq, int) if iq else None)
@@ -207,7 +214,7 @@ def melange():
     try: OB = C.stations_obs()
     except Exception as e: log('mesures indisponibles :', repr(e)[:150]); OB = None
     if OB:   # stations connues de toutes les parties (normalement toutes : les parties calculent à toutes les stations de la liste)
-        connues = set.intersection(*[set(m['ids']) for n, m in M.items() if n != 'montagne'])
+        connues = set.intersection(*[set(m['ids']) for n, m in M.items() if n not in ('montagne', 'ch2')])   # ch2 (facultatif, une partie de la France) : ne retire jamais de station
         garde = [i for i, s in enumerate(OB['id']) if s in connues]
         if len(garde) < len(OB['id']): log('stations mesurées absentes de la liste des parties, laissées de côté :', [s for s in OB['id'] if s not in connues][:20])
         OB = {k: ([v[i] for i in garde] if isinstance(v, list) else v[garde]) for k, v in OB.items()} if garde else None
@@ -217,8 +224,16 @@ def melange():
         if m['nom'] == 'montagne': return d
         pos = {s: i for i, s in enumerate(m['ids'])}; ngr = m['n'] - m['g0']
         if ngr != len(la) - g0: raise RuntimeError(f'partie {nom} : autre grille')
-        ix = np.r_[np.arange(nfixe), nfixe + np.array([pos[s] for s in ob], int), m['g0'] + np.arange(ngr)].astype(int)
-        return choix(d, ix, m['n'], ix[:g0], m['g0'])
+        manque = [k for k, s in enumerate(ob) if s not in pos]   # seulement ch2 (voir connues) : stations absentes de sa liste -> sans valeur
+        if manque and nom != 'ch2': raise RuntimeError(f'partie {nom} : stations absentes')
+        ix = np.r_[np.arange(nfixe), nfixe + np.array([pos.get(s, 0) for s in ob], int), m['g0'] + np.arange(ngr)].astype(int)
+        d = choix(d, ix, m['n'], ix[:g0], m['g0'])
+        if manque and d.get('ch2'):
+            r = d['ch2']; k = nfixe + np.array(manque, int); r['bord'] = np.array(r['bord'], 'f4'); r['bord'][k] = 0.; r['oro'] = np.array(r['oro'], 'f4'); r['oro'][k] = np.nan
+            for c in ('t', 'tp'):
+                for h in r[c]: r[c][h] = np.array(r[c][h], 'f4'); r[c][h][k] = np.nan
+            log(f'partie ch2 : {len(manque)} stations mesurées absentes de sa liste, sans ICON-CH2')
+        return d
     P = {}
     for nom in M:
         try: P[nom] = charge(nom)
@@ -227,7 +242,8 @@ def melange():
     A = P['arome']; C.GRILLE.update(A['GRILLE']); C.RELIEF = A['Zo']
     if os.path.isdir(f'{DOS}/arome/sortie'): shutil.copytree(f'{DOS}/arome/sortie', C.OUT, dirs_exist_ok=True)   # cartes d'AROME (corrigées ensuite par le mélange)
     I, N_ = P.get('ifs') or {}, P.get('noaa') or {}
-    info = dict(za=A['za'], arp=(P.get('arpege') or {}).get('arp'), icon=(P.get('icon') or {}).get('icon'), gfs=N_.get('gfs'), gefs=N_.get('gefs'), gsp=N_.get('gsp'), zi=I.get('zi'), ens=(P.get('ens') or {}).get('ens'))
+    info = dict(za=A['za'], arp=(P.get('arpege') or {}).get('arp'), icon=(P.get('icon') or {}).get('icon'), gfs=N_.get('gfs'), gefs=N_.get('gefs'), gsp=N_.get('gsp'), zi=I.get('zi'), ens=(P.get('ens') or {}).get('ens'),
+                ch2=(P.get('ch2') or {}).get('ch2'))
     jours = I.get('jours')
     if jours is None: log('7 jours indisponibles : partie IFS absente')
     montpre = P.get('montagne') or dict(ifs=None, sol={})
