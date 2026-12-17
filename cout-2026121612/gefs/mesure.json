@@ -8,37 +8,34 @@
   "2t",
   "tp",
   "t850",
-  "msl",
   "vent"
  ],
  "volume_messages_Mo": {
   "t850": 260.4,
   "2t": 441.1,
   "tp": 171.3,
-  "msl": 364.8,
   "vent": 217.7
  },
- "volume_total_Mo": 1455.2,
- "duree_telechargement_s": 226,
- "decodage_cpu_s": 30,
+ "volume_total_Mo": 1090.4,
+ "duree_telechargement_s": 119,
+ "decodage_cpu_s": 32,
  "processus": 4,
  "fils": 12,
  "manquants": {
   "2t": 0,
   "tp": 0,
   "t850": 0,
-  "msl": 0,
   "vent": 620
  },
- "octets_recus_Mo": 1506.6,
- "requetes": 11780,
+ "octets_recus_Mo": 1141.8,
+ "requetes": 9920,
  "reponses_503": 0,
  "autres_erreurs": 0,
  "miroirs": {
   "noaa-gefs-pds.s3.amazonaws.com": {
-   "requetes": 11780,
-   "Mo": 1506.6
+   "requetes": 9920,
+   "Mo": 1141.8
   }
  },
- "duree_par_echeance_s": 14.8
+ "duree_par_echeance_s": 7.8
 }

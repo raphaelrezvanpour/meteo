@@ -8,41 +8,34 @@
   "2t",
   "tp",
   "t850",
-  "msl",
   "vent"
  ],
  "volume_messages_Mo": {
-  "msl": 1597.2,
   "vent": 1657.3,
   "tp": 1509.7,
   "2t": 984.4,
   "t850": 824.6
  },
- "volume_total_Mo": 6573.3,
- "duree_telechargement_s": 1194,
- "decodage_cpu_s": 154,
+ "volume_total_Mo": 4976.0,
+ "duree_telechargement_s": 221,
+ "decodage_cpu_s": 103,
  "processus": 4,
  "fils": 12,
  "manquants": {
   "2t": 0,
   "tp": 0,
   "t850": 0,
-  "msl": 0,
   "vent": 459
  },
- "octets_recus_Mo": 6700.9,
- "requetes": 13712,
- "reponses_503": 1655,
+ "octets_recus_Mo": 5103.6,
+ "requetes": 11070,
+ "reponses_503": 0,
  "autres_erreurs": 0,
  "miroirs": {
-  "ecmwf-forecasts.s3.eu-central-1.amazonaws.com": {
-   "requetes": 12651,
-   "Mo": 6182.7
-  },
-  "storage.googleapis.com": {
-   "requetes": 1061,
-   "Mo": 518.2
+  "data.ecmwf.int": {
+   "requetes": 11070,
+   "Mo": 5103.6
   }
  },
- "duree_par_echeance_s": 73.5
+ "duree_par_echeance_s": 14.2
 }

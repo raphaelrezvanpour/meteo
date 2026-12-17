@@ -1,0 +1,42 @@
+[   0.0 s] aifs : run 2026-12-16 12 UTC, 51 membres, 60 échéances (6 à 360 h), champs ['2t', 'tp', 't850'], 4 processus × 12 fils
+[   1.0 s]   ordre des messages (20261216120000-12h-enfo-cf) : [('t850', 0, 4251417), ('2t', 0, 47100620), ('tp', 0, 52988720)] … 3 messages ; requêtes regroupées : 3 ; avec trou de 2 Mo : 3 pour 1 Mo au lieu de 1
+[   3.4 s]   ordre des messages (20261216120000-12h-enfo-pf) : [('t850', 18, 769258), ('t850', 27, 1604869), ('t850', 9, 4543732), ('t850', 36, 4793708), ('2t', 17, 5043142), ('t850', 45, 10495840), ('tp', 2, 12266126), ('2t', 35, 12715421)] … 150 messages ; requêtes regroupées : 144 ; avec trou de 2 Mo : 126 pour 63 Mo au lieu de 45
+[  14.0 s]   6/60 échéances ; 299 Mo, 874 requêtes, 0 réponses 503
+[  23.6 s]   12/60 échéances ; 612 Mo, 1752 requêtes, 0 réponses 503
+[  47.8 s]   18/60 échéances ; 942 Mo, 2630 requêtes, 0 réponses 503
+[  70.6 s]   24/60 échéances ; 1280 Mo, 3510 requêtes, 0 réponses 503
+[  79.0 s]   30/60 échéances ; 1617 Mo, 4396 requêtes, 0 réponses 503
+[  93.0 s]   36/60 échéances ; 1957 Mo, 5285 requêtes, 0 réponses 503
+[ 118.3 s]   42/60 échéances ; 2298 Mo, 6168 requêtes, 0 réponses 503
+[ 147.7 s]   48/60 échéances ; 2641 Mo, 7056 requêtes, 0 réponses 503
+[ 183.7 s]   54/60 échéances ; 2987 Mo, 7939 requêtes, 0 réponses 503
+[ 201.3 s]   60/60 échéances ; 3338 Mo, 8816 requêtes, 0 réponses 503
+[ 201.3 s] manquants (membre × échéance) : {'2t': 0, 'tp': 0, 't850': 0}
+[ 201.3 s] stepRange de tp (exemples) : ['0-102', '0-108', '0-114', '0-12', '0-120', '0-126']
+[ 201.3 s] tp cumulé depuis le départ : True
+[ 201.3 s] tp : maximum brut 444 -> unité mm
+[ 201.7 s] MESURE {"modele": "aifs", "run": "2026-12-16T12", "volume_messages_Mo": {"t850": 766.5, "2t": 879.1, "tp": 1607.4}, "octets_recus_Mo": 3337.8, "requetes": 8816, "reponses_503": 0, "autres_erreurs": 0, "miroirs": {"data.ecmwf.int": {"requetes": 8816, "Mo": 3337.8}}, "duree_telechargement_s": 201, "decodage_cpu_s": 98, "manquants": {"2t": 0, "tp": 0, "t850": 0}}
+[ 201.7 s] fin, sortie 2.09433 Mo
+	Command being timed: "python outils/essai_ens_ecmwf.py aifs res/aifs --run 2026121612 --champs 2t,tp,t850"
+	User time (seconds): 121.66
+	System time (seconds): 7.43
+	Percent of CPU this job got: 63%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:22.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 363428
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 2
+	Minor (reclaiming a frame) page faults: 163508
+	Voluntary context switches: 654757
+	Involuntary context switches: 7315
+	Swaps: 0
+	File system inputs: 1360
+	File system outputs: 4768
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

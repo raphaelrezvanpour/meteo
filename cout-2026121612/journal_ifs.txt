@@ -1,0 +1,42 @@
+[   0.0 s] ifs : run 2026-12-16 12 UTC, 51 membres, 60 échéances (6 à 360 h), champs ['2t', 'tp', 't850', 'vent'], 4 processus × 12 fils
+[   2.6 s]   ordre des messages (20261216120000-12h-oper-fc) : [('vent', 0, 6141843), ('tp', 0, 12035629), ('2t', 0, 21726979), ('t850', 0, 44977593)] … 4 messages ; requêtes regroupées : 4 ; avec trou de 2 Mo : 4 pour 2 Mo au lieu de 2
+[  14.2 s]   ordre des messages (20261216120000-12h-enfo-ef) : [('tp', 10, 11554978), ('tp', 29, 29910904), ('tp', 24, 34884354), ('2t', 26, 40359546), ('vent', 11, 43376006), ('vent', 3, 44030339), ('vent', 25, 54080166), ('vent', 20, 57661696)] … 200 messages ; requêtes regroupées : 189 ; avec trou de 2 Mo : 141 pour 125 Mo au lieu de 78
+[  45.3 s]   6/60 échéances ; 500 Mo, 1158 requêtes, 0 réponses 503
+[  57.6 s]   12/60 échéances ; 1019 Mo, 2302 requêtes, 0 réponses 503
+[  75.4 s]   18/60 échéances ; 1455 Mo, 3308 requêtes, 0 réponses 503
+[  85.8 s]   24/60 échéances ; 1799 Mo, 4181 requêtes, 0 réponses 503
+[ 106.1 s]   30/60 échéances ; 2347 Mo, 5317 requêtes, 0 réponses 503
+[ 120.7 s]   36/60 échéances ; 2897 Mo, 6465 requêtes, 0 réponses 503
+[ 159.2 s]   42/60 échéances ; 3447 Mo, 7621 requêtes, 0 réponses 503
+[ 177.5 s]   48/60 échéances ; 3999 Mo, 8782 requêtes, 0 réponses 503
+[ 194.2 s]   54/60 échéances ; 4551 Mo, 9919 requêtes, 0 réponses 503
+[ 220.8 s]   60/60 échéances ; 5104 Mo, 11070 requêtes, 0 réponses 503
+[ 220.8 s] manquants (membre × échéance) : {'2t': 0, 'tp': 0, 't850': 0, 'vent': 459}
+[ 220.8 s] stepRange de tp (exemples) : ['0-102', '0-108', '0-114', '0-12', '0-120', '0-126']
+[ 220.8 s] tp cumulé depuis le départ : True
+[ 220.8 s] tp : maximum brut 0.437 -> unité m
+[ 221.1 s] MESURE {"modele": "ifs", "run": "2026-12-16T12", "volume_messages_Mo": {"vent": 1657.3, "tp": 1509.7, "2t": 984.4, "t850": 824.6}, "octets_recus_Mo": 5103.6, "requetes": 11070, "reponses_503": 0, "autres_erreurs": 0, "miroirs": {"data.ecmwf.int": {"requetes": 11070, "Mo": 5103.6}}, "duree_telechargement_s": 221, "decodage_cpu_s": 103, "manquants": {"2t": 0, "tp": 0, "t850": 0, "vent": 459}}
+[ 221.1 s] fin, sortie 1.993438 Mo
+	Command being timed: "python outils/essai_ens_ecmwf.py ifs res/ifs --run 2026121612 --champs 2t,tp,t850,vent"
+	User time (seconds): 133.66
+	System time (seconds): 16.29
+	Percent of CPU this job got: 67%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:41.41
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 429352
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 2
+	Minor (reclaiming a frame) page faults: 209847
+	Voluntary context switches: 857203
+	Involuntary context switches: 15314
+	Swaps: 0
+	File system inputs: 1888
+	File system outputs: 4576
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,42 @@
+{
+ "modele": "ifs",
+ "run": "2026-12-16T12",
+ "membres": 51,
+ "echeances": 60,
+ "hmax": 360,
+ "champs": [
+  "2t",
+  "tp",
+  "t850"
+ ],
+ "volume_messages_Mo": {
+  "tp": 1509.7,
+  "2t": 984.4,
+  "t850": 824.6
+ },
+ "volume_total_Mo": 3318.7,
+ "duree_telechargement_s": 67,
+ "decodage_cpu_s": 97,
+ "processus": 4,
+ "fils": 12,
+ "manquants": {
+  "2t": 0,
+  "tp": 0,
+  "t850": 0
+ },
+ "octets_recus_Mo": 3446.3,
+ "requetes": 8726,
+ "reponses_503": 490,
+ "autres_erreurs": 0,
+ "miroirs": {
+  "ecmwf-forecasts.s3.eu-central-1.amazonaws.com": {
+   "requetes": 8082,
+   "Mo": 3184.5
+  },
+  "storage.googleapis.com": {
+   "requetes": 644,
+   "Mo": 261.8
+  }
+ },
+ "duree_par_echeance_s": 4.4
+}

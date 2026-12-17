@@ -1,0 +1,42 @@
+[   0.0 s] ifs : run 2026-12-16 12 UTC, 51 membres, 60 échéances (6 à 360 h), champs ['2t', 'tp', 't850'], 4 processus × 12 fils
+[   0.5 s]   ordre des messages (20261216120000-12h-oper-fc) : [('tp', 0, 12035629), ('2t', 0, 21726979), ('t850', 0, 44977593)] … 3 messages ; requêtes regroupées : 3 ; avec trou de 2 Mo : 3 pour 1 Mo au lieu de 1
+[   1.9 s]   ordre des messages (20261216120000-12h-enfo-ef) : [('tp', 10, 11554978), ('tp', 29, 29910904), ('tp', 24, 34884354), ('2t', 26, 40359546), ('tp', 22, 70001561), ('2t', 21, 78110950), ('tp', 31, 79668224), ('tp', 13, 83973789)] … 150 messages ; requêtes regroupées : 141 ; avec trou de 2 Mo : 102 pour 83 Mo au lieu de 45
+[   9.2 s]   6/60 échéances ; 300 Mo, 877 requêtes, 16 réponses 503
+[  13.7 s]   12/60 échéances ; 621 Mo, 1750 requêtes, 47 réponses 503
+[  21.9 s]   18/60 échéances ; 956 Mo, 2617 requêtes, 95 réponses 503
+[  26.5 s]   24/60 échéances ; 1300 Mo, 3490 requêtes, 139 réponses 503
+[  34.8 s]   30/60 échéances ; 1655 Mo, 4359 requêtes, 174 réponses 503
+[  39.2 s]   36/60 échéances ; 2011 Mo, 5224 requêtes, 199 réponses 503
+[  47.3 s]   42/60 échéances ; 2369 Mo, 6109 requêtes, 231 réponses 503
+[  52.1 s]   48/60 échéances ; 2728 Mo, 6986 requêtes, 260 réponses 503
+[  61.2 s]   54/60 échéances ; 3087 Mo, 7846 requêtes, 366 réponses 503
+[  67.0 s]   60/60 échéances ; 3446 Mo, 8726 requêtes, 490 réponses 503
+[  67.0 s] manquants (membre × échéance) : {'2t': 0, 'tp': 0, 't850': 0}
+[  67.0 s] stepRange de tp (exemples) : ['0-102', '0-108', '0-114', '0-12', '0-120', '0-126']
+[  67.0 s] tp cumulé depuis le départ : True
+[  67.1 s] tp : maximum brut 0.437 -> unité m
+[  67.3 s] MESURE {"modele": "ifs", "run": "2026-12-16T12", "volume_messages_Mo": {"tp": 1509.7, "2t": 984.4, "t850": 824.6}, "octets_recus_Mo": 3446.3, "requetes": 8726, "reponses_503": 490, "autres_erreurs": 0, "miroirs": {"ecmwf-forecasts.s3.eu-central-1.amazonaws.com": {"requetes": 8082, "Mo": 3184.5}, "storage.googleapis.com": {"requetes": 644, "Mo": 261.8}}, "duree_telechargement_s": 67, "decodage_cpu_s": 97, "manquants": {"2t": 0, "tp": 0, "t850": 0}}
+[  67.3 s] fin, sortie 1.898144 Mo
+	Command being timed: "python outils/essai_ens_ecmwf.py ifs res/ifs_aws --run 2026121612 --champs 2t,tp,t850"
+	User time (seconds): 118.48
+	System time (seconds): 10.05
+	Percent of CPU this job got: 190%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:07.63
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 363556
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 2
+	Minor (reclaiming a frame) page faults: 181075
+	Voluntary context switches: 191884
+	Involuntary context switches: 37009
+	Swaps: 0
+	File system inputs: 1888
+	File system outputs: 4384
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
