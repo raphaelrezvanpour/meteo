@@ -3170,7 +3170,7 @@ const scPourquoi1 = R => { const V = R.V, M = V.length, k = R.S[0].k, q = (f, p)
 // bouton à la place du bloc mini / maxi de l'en-tête (jours de fiabilité moyenne ou basse, au moins 2 scénarios) : « 2 scénarios › », couleur de la fiabilité
 // Aperçu ?scen=bouton (demande de Raph du 17/12) : bouton « Scénarios › » sur TOUS les jours, pour voir ce que prévoit chaque modèle même quand c'est fiable :
 // contour gris-bleu les jours fiables, couleur de la fiabilité sinon, et une petite pastille avec le nombre de scénarios quand il y en a plusieurs.
-const SCB = QS.get('scen') === 'bouton';
+const SCB = QS.get('scen') !== '0';   // bouton « Scénarios » sur tous les jours (17/12) ; ?scen=0 : ancien affichage
 const ScBt = ({ d, c, i, n }) => { const [o, setO] = useState(false), inc = d.conf === 'Incertain';
   const chev = html`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
   const ouvre = e => { e.stopPropagation(); e.preventDefault(); setO(true); };
@@ -3222,12 +3222,12 @@ function ScMod({ R, G, d }) {
     <div class="scm-r scm-h"><span>Modèle</span><span class="scm-v">Mini</span><span/><span class="scm-v">Maxi</span><span class="scm-p">Pluie</span></div>
     <div class="scm-r scm-nous"><span class="scm-n"><b>Notre prévision</b><small>Embellie</small></span><span class="scm-v">${fr(nous.lo)}°</span>${barre(nous.lo, nous.hi)}<span class="scm-v">${fr(nous.hi)}°</span>
       <span class="scm-p"><em><i style=${`width:${PW(nous.p)}%`}/></em>${nous.s >= 1 && nous.s >= nous.p ? `${cuN(nous.s)}${NB}cm de neige` : pl(nous.p)}</span></div>
-    ${M.map(m => html`<div class=${'scm-r' + (m.v ? '' : ' scm-0')}><span class="scm-n"><b>${m.n}</b><small>${m.sd}</small></span>
+    ${Mv.map(m => html`<div class=${'scm-r' + (m.v ? '' : ' scm-0')}><span class="scm-n"><b>${m.n}</b><small>${m.sd}</small></span>
       ${m.v ? html`<span class="scm-v">${fr(m.v.lo)}°</span>${barre(m.v.lo, m.v.hi)}<span class="scm-v">${fr(m.v.hi)}°</span><span class="scm-p"><em><i style=${`width:${PW(m.v.p)}%`}/></em>${pl(m.v.p)}</span>`
         : html`<span class="scm-v">—</span><span class="scm-b"/><span class="scm-v">—</span><span class="scm-p">—</span>`}</div>`)}
     ${E.map(m => html`<div class="scm-r scm-e"><span class="scm-n"><b>${m.n}</b><small>${m.sd}</small></span><span class="scm-v">${rg(m.e.lo)}</span>${barre(m.e.lo[0], m.e.hi[1])}<span class="scm-v">${rg(m.e.hi)}</span>
       <span class="scm-p"><em><i style=${`width:${PW(m.e.p[1])}%`}/></em>${ple(m.e.p)}<small>pluie pour ${m.e.w} sur ${m.e.n}${m.e.sn ? `, neige pour ${m.e.sn}` : ''}</small></span></div>`)}
-    ${trou && html`<p class="scm-note">— : pas de valeur de ce modèle pour ce jour (les modèles les plus fins, comme AROME, ne voient pas aussi loin).</p>`}
+    ${trou && Mv.length > 0 && html`<p class="scm-note">${M.filter(m => !m.v).map(m => m.n).join(", ")} : pas de valeur pour ce jour (les modèles les plus fins, comme AROME, ne voient pas aussi loin).</p>`}
     ${Mv.length > 1 && html`<p class="sc-pq"><b>${eH && eP ? 'Des écarts sur le maxi et la pluie' : eH ? 'Un écart sur le maxi' : eP ? 'Un écart sur la pluie' : 'Des modèles proches les uns des autres'}</b>Selon les modèles : maxi de ${fr(Math.min(...hx))} à ${fr(Math.max(...hx))}°, pluie ${Math.max(...px) < .5 ? 'nulle' : `de ${pr(Math.min(...px))} à ${pr(Math.max(...px))}${NB}mm`}.</p>`}
   </div>`; }
 // partie détaillée : panache des températures, pluie au fil de la journée (par scénario) ou total version par version, chiffres, accord des modèles
