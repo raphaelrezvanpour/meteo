@@ -1,10 +1,13 @@
 name: Voisins (Belgique, Suisse, Luxembourg)
-# Manuel, une fois (puis une fois par an environ, ou après des fusions de communes) : télécharge les communes, localités, sommets, cols et
-# stations de ski de Belgique, de Suisse et du Luxembourg (sources officielles et ouvertes, licences dans outils/voisins.py et sources.json),
-# les ajoute à la fin de site/communes.json et site/sommets.json (outils/voisins_integrer.py : les lieux français ne bougent pas), refait les
-# adresses, fichiers du serveur et plans du site (outils/seo_lieux.py) et publie le tout sur la branche « voisins-donnees » (sans historique).
-# Rien n'est poussé sur essai : relire d'abord journal.txt et voisins/sources.json (avertissements, comptes), puis reprendre les fichiers :
-#   git fetch origin voisins-donnees && git checkout origin/voisins-donnees -- site/communes.json site/sommets.json site/seo
+# Manuel, une fois (puis une fois par an environ, ou après des fusions de communes) :
+#  - sommets français de 1 000 à 1 500 m (outils/sommets.py, SOMMETS_BAS=1 ; le seuil passe de 1 500 à 1 000 m) ;
+#  - communes, localités (villages et lieux-dits habités, pas de quartiers), sommets, cols et stations de ski de Belgique, de Suisse et du
+#    Luxembourg (outils/voisins.py ; sources officielles et ouvertes, licences dans outils/voisins.py et sources.json) ;
+#  - rangés dans des fichiers À PART, lus par le site seulement à la demande (outils/voisins_integrer.py -> site/complements/ ; communes.json
+#    inchangé ; sommets.json : les mêmes lieux, sans ceux qui étaient en fait à l'étranger, déplacés dans leur canton avec redirection) ;
+#  - adresses, fichiers du serveur et plans du site (outils/seo_lieux.py) ; le tout publié sur la branche « voisins-donnees » (sans historique).
+# Rien n'est poussé sur essai : relire d'abord journal.txt et voisins/sources.json (avertissements, comptes, poids des fichiers), puis :
+#   git fetch origin voisins-donnees && git checkout origin/voisins-donnees -- site/sommets.json site/complements site/seo
 #   (puis relancer python outils/seo_lieux.py sur la branche, pour la date des plans du site, et pousser)
 # Lancement : gh workflow run voisins.yml -f code=voisins     (code : branche qui contient outils/voisins.py ; « essai » une fois fusionnée)
 # Durée attendue : 15 à 40 min (Overpass et tuiles de relief surtout).
@@ -33,18 +36,20 @@ jobs:
         with: { python-version: '3.12' }
       # dbfread : population des communes suisses (swissBOUNDARIES3D, fichier .dbf)
       - run: pip install -q numpy scipy pillow requests dbfread
-      - name: Téléchargement (Statbel, swisstopo, data.public.lu, Wikidata, OpenStreetMap, relief)
-        run: python outils/voisins.py 2>&1 | tee journal.txt
-      - name: Ajout à communes.json et sommets.json, adresses et plans du site
+      - name: Sommets français de 1 000 à 1 500 m (OpenStreetMap, relief)
+        run: SOMMETS_BAS=1 python outils/sommets.py 2>&1 | tee journal.txt
+      - name: Belgique, Suisse, Luxembourg (Statbel, swisstopo, data.public.lu, Wikidata, OpenStreetMap, relief)
+        run: python outils/voisins.py 2>&1 | tee -a journal.txt
+      - name: Fichiers à part (site/complements), adresses et plans du site
         run: |
           python outils/voisins_integrer.py 2>&1 | tee -a journal.txt
           python outils/seo_lieux.py 2>&1 | tee -a journal.txt
       - name: Publication sur la branche voisins-donnees
         if: always()
         run: |
-          mkdir -p pub/site; cp journal.txt pub/ 2>/dev/null || true; cp -r sortie/voisins pub/ 2>/dev/null || true
-          if git diff --quiet -- site/communes.json; then echo "communes.json inchangé : pas de fichiers du site publiés" | tee -a pub/journal.txt
-          else cp site/communes.json site/sommets.json pub/site/ && cp -r site/seo pub/site/; fi
+          mkdir -p pub/site; cp journal.txt pub/ 2>/dev/null || true; cp -r sortie/voisins pub/ 2>/dev/null || true; cp sortie/sommets_bas.json pub/ 2>/dev/null || true
+          if [ -f site/complements/ch.json ]; then cp site/sommets.json pub/site/ && cp -r site/complements site/seo pub/site/
+          else echo "pas de site/complements/ch.json : fichiers du site non publiés (voir le journal)" | tee -a pub/journal.txt; fi
           cd pub && git init -q -b r && git add -A
           git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Voisins : Belgique, Suisse, Luxembourg (code ${{ inputs.code || 'essai' }}, $(date -u +%F))"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:voisins-donnees
