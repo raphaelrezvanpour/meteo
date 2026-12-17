@@ -2817,6 +2817,40 @@ function TrioM({ c, quatre }) {
 
 // couleur de la température (même échelle que l'ancien graphique : chaud ambre → vert → turquoise → bleu → froid indigo)
 const TST = [[25, '#F0A818'], [16, '#7DBB3C'], [8, '#19B09A'], [0, '#2686F0'], [-5, '#4B62D8']];
+// « Plus de données » sous la frise (maquette, seulement avec ?hplus=1 dans l'adresse) : lignes en plus, alignées sur les mêmes colonnes d'heures,
+// rangées par intérêt. Seulement ce que le site a vraiment heure par heure pour le lieu (fichier du département, AROME) ; iso 0 et pression d'AROME,
+// sinon (heure manquante dans la collecte) interpolés entre les pas de 3 h du mélange de modèles, comme dans les cartes des jours.
+// Lignes « Neige dès » et « Orage » : seulement quand elles disent quelque chose (il tombe quelque chose, risque d'orage d'au moins 20 %).
+const HPLUS = (() => { try { return new URLSearchParams(location.search).get('hplus') === '1'; } catch (e) { return false; } })();
+const rosee = (t, h) => { if (t == null || !(h > 0)) return null; const g = Math.log(Math.min(h, 100) / 100) + 17.62 * t / (243.12 + t); return 243.12 * g / (17.62 - g); };   // point de rosée (formule de Magnus)
+const hpLignes = (S, c, ks) => {
+  const q = D.villes[c.i] || {}, z = zde(c), J = D.jours, ir = J ? Date.parse(J.run) : 0, L = [];
+  const melI = (k, cle) => { const A = J && J[cle] && J[cle][c.i]; if (!A) return null; const x = (ms(k) - ir) / 36e5, P = J.pas;
+    for (let i = 0; i < P.length - 1; i++) if (P[i] <= x && x <= P[i + 1] && A[i] != null && A[i + 1] != null) return A[i] + (A[i + 1] - A[i]) * (x - P[i]) / (P[i + 1] - P[i]);
+    return null; };
+  const val = (a, cle, k) => a && a[k] != null ? a[k] : melI(k, cle);
+  const cel = f => ks.map(f);
+  // iso 0 : valeur arrondie à 50 m, « inversion » dessous quand il gèle au lieu et qu'il fait plus doux en altitude (même règle que les cartes des jours)
+  const z0 = cel(k => iso7({ t: S.tt[k], z0: val(S.z0, 'z0', k) }, z));
+  if (z0.some(r => r.v != null)) L.push({ n: 'Iso 0', u: 'm', c: z0.map(r => html`<span title=${r.inv ? 'Inversion : plus doux en altitude qu’au sol' : undefined}>${r.v == null ? '–' : r.v < 50 ? 'sol' : NBm(Math.round(r.v / 50) * 50)}${r.inv && html`<small class="iv">inversion</small>`}</span>`) });
+  // neige dès (altitude où il tombe surtout de la neige, 70 %) : seulement aux heures où il tombe quelque chose, tant qu'AROME ou AROME-PI la donnent
+  const ln = cel(k => (S.r[k] || 0) >= .1 ? lpnK(c, S, ms(k), S.tt[k], z) : null);
+  if (ln.some(v => v != null)) L.push({ n: 'Neige dès', u: 'm', c: ln.map(v => html`<span>${v == null ? '' : v <= 100 ? 'plaine' : NBm(v)}</span>`) });
+  // risque d'orage (AROME, %) : ligne seulement s'il atteint 20 % sur la frise
+  if (ks.some(k => (S.or[k] || 0) >= 20)) L.push({ n: 'Orage', u: 'risque %', c: cel(k => { const v = S.or[k] || 0; return html`<span>${v >= 10 ? html`<b class=${v >= 50 ? 'or2' : 'or1'}>${Math.round(v / 10) * 10}</b>` : ''}</span>`; }) });
+  // ressenti (refroidissement éolien) : en bleu quand il est nettement plus froid que la température (3° ou plus)
+  L.push({ n: 'Ressenti', u: '°C', c: cel(k => html`<span>${S.tt[k] - S.f[k] >= 3 ? html`<b class="fd">${fr(S.f[k])}°</b>` : fr(S.f[k]) + '°'}</span>`) });
+  if (ks.some(k => S.h[k] != null)) {
+    L.push({ n: 'Humidité', u: '%', c: cel(k => html`<span>${S.h[k] == null ? '–' : Math.round(S.h[k])}</span>`) });
+    L.push({ n: 'Point de rosée', u: '°C', c: cel(k => { const d = rosee(S.tt[k], S.h[k]); return html`<span>${d == null ? '–' : fr(Math.round(d)) + '°'}</span>`; }) }); }
+  // pression au niveau de la mer, petite flèche quand elle monte ou baisse d'au moins 1,5 hPa en 3 h (tendance barométrique nette)
+  const pm = k => val(S.pm, 'pm', k);
+  if (ks.some(k => pm(k) != null)) L.push({ n: 'Pression', u: 'hPa', c: cel(k => { const p = pm(k), p3 = pm(k - 3), d = p != null && p3 != null ? p - p3 : 0;
+    return html`<span class="vm-xp">${p == null ? '–' : html`${Math.round(p)}${Math.abs(d) >= 1.5 ? html`<i class="tp" title=${`${d > 0 ? '+' : '−'}${fr(Math.abs(Math.round(d * 2) / 2))} hPa en 3 h`}>${d > 0 ? '↗' : '↘'}</i>` : ''}`}</span>`; }) });
+  // nuages hauts, moyens, bas (%) : trois bandes, plus foncées quand la couche couvre plus le ciel
+  if (q.cm && q.ch) { const nv = (v, n) => html`<i style=${`opacity:${Math.max(.07, Math.min(1, (v || 0) / 100)).toFixed(2)}`} title=${`${n} : ${Math.round(v || 0)} %`}/>`;
+    L.push({ n: 'Nuages', u: 'hauts · moyens · bas', k: 'vm-nu', c: cel(k => html`<span>${nv(q.ch[OFF - 1 + k], 'Nuages hauts')}${nv(q.cm[OFF - 1 + k], 'Nuages moyens')}${nv(S.cl[k], 'Nuages bas')}</span>`) }); }
+  return L; };
 function HeuresV({ S, c, t, setT, grand }) {
   const k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), ks = MH().filter(k => k >= k0), ref = useRef(null), [lw, setLw] = useState(0);
   useEffect(() => { const el = ref.current; if (!el || !window.ResizeObserver) return; const ro = new ResizeObserver(() => setLw(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);
@@ -2827,6 +2861,7 @@ function HeuresV({ S, c, t, setT, grand }) {
   const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) ? ks.indexOf(t) : 0, pp = S.pp && ks.some(k => S.pp[k] != null), cf = pp ? peaConf(S, k0) : null;
   const glisse = dx => ref.current && ref.current.scrollBy({ left: dx, behavior: 'smooth' });
   const choisir = k => setT && setT(k);
+  const [hp, setHp] = useState(() => HPLUS && !!mem('hplus', false)), basc = () => { const v = !hp; setHp(v); keep('hplus', v); }, XL = HPLUS && hp ? hpLignes(S, c, ks) : null;
   return html`<section class="vm-hh"><div class="vm-sh"><h2>Heure par heure</h2><span class="vm-shr">${grand && html`<button type="button" class="vm-fl" aria-label="Heures précédentes" onClick=${() => glisse(-CW * 12)}>‹</button><button type="button" class="vm-fl" aria-label="Heures suivantes" onClick=${() => glisse(CW * 12)}>›</button>`}</span></div>
     <div class="vm-hw">
     <div class="vm-scr" ref=${ref} onPointerDown=${e => { if (e.pointerType !== 'mouse') return; const el = ref.current, x0 = e.clientX, s0 = el.scrollLeft; let bouge = false; const mv = ev => { const dx = ev.clientX - x0; if (Math.abs(dx) > 4) bouge = true; el.scrollLeft = s0 - dx; }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (bouge) addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true }); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); }}><div style=${`width:${W}px;position:relative`}><span class="vm-maint" style=${`width:${CW}px;left:${sel * CW}px`}/>
@@ -2839,8 +2874,9 @@ function HeuresV({ S, c, t, setT, grand }) {
       <div class="vm-row vm-pl" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${pl.map(([r, ne]) => html`<span>${r >= .1 && html`<b class=${ne ? 'ne' : ''}>${fr(Math.round(r * 10) / 10)}</b>`}<i class=${ne ? 'ne' : ''} style=${`height:${r >= .1 ? Math.max(3, Math.round(4 + 24 * Math.min(1, r / rmax))) : 2}px;${r >= .1 ? '' : 'background:#E3E8EF'}`}/></span>`)}</div>
       ${pp && ks.some(k => S.pp[k] != null && S.pp[k] >= 10 && Math.round(S.pp[k] / 10) * 10 <= 80) && html`<div class="vm-row vm-pp" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => { const p = S.pp[k]; return html`<span>${p == null || p < 10 || Math.round(p / 10) * 10 > 80 ? '' : html`<b class=${p >= 60 ? 'p3' : p >= 30 ? 'p2' : 'p1'}>${Math.round(p / 10) * 10}${NB}%</b>`}</span>`; })}</div>`}
       <div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">raf.</i>${S.g[k]}</b>` : html`<small><i class="rafl">raf.</i>${S.g[k]}</small>`}</span>`)}</div>
+      ${XL && html`<div class="vm-plus" id="vm-plus">${XL.map(l => html`<div class="vm-xl"><span class="vm-xn">${l.n}<small>${l.u}</small></span></div><div class=${'vm-row vm-x' + (l.k ? ' ' + l.k : '')} style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${l.c}</div>`)}</div>`}
     </div></div></div>
-    <p class="vm-leg"><span>Pluie (mm)${pp ? ' · risque (%)' : ''} · vent et <b>rafales</b> (km/h)${DH < N ? ` · toutes les 3 h au-delà de ${titre(DH)}` : ''}</span>${!grand && html`<span>Faites glisser →</span>`}</p>
+    <p class=${'vm-leg' + (HPLUS ? ' vm-leg2' : '')}><span>Pluie (mm)${pp ? ' · risque (%)' : ''} · vent et <b>rafales</b> (km/h)${DH < N ? ` · toutes les 3 h au-delà de ${titre(DH)}` : ''}</span>${HPLUS && html`<button type="button" class="vm-hp" aria-expanded=${hp} aria-controls="vm-plus" onClick=${basc}>${hp ? 'Moins de données' : 'Plus de données'}<i aria-hidden="true">${hp ? '▴' : '▾'}</i></button>`}${!grand && !HPLUS && html`<span>Faites glisser →</span>`}</p>
     </section>`;
 }
 

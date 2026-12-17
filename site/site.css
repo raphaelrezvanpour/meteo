@@ -586,6 +586,20 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .vm-vt .fl{width:11px;height:11px;margin-right:1px}.vm-vt small{font-size:10.5px;color:#5D6578;font-weight:400;margin-top:2px}
 .vm-vt b{font-size:10.5px;font-weight:700;color:#fff;background:#E07A2E;border-radius:4px;padding:0 4px;margin-top:2px}.vm-vt b.g2{background:#C9372C}
 .vm-leg{display:flex;justify-content:space-between;padding:8px 12px 0;margin:0;font-size:11px;color:#5D6578}.vm-leg b{color:#E07A2E}
+/* « Plus de données » sous la frise (maquette ?hplus=1) : bouton discret dans la ligne de légende, lignes alignées sur les colonnes d'heures ;
+   libellé au-dessus de chaque ligne, collé à gauche pendant que la frise défile (comme « Vent km/h » des cartes des jours) */
+.vm-leg2{align-items:center;gap:8px}
+.vm-hp{flex:none;display:inline-flex;align-items:center;gap:4px;border:1px solid #DCE2EA;background:#fff;color:#3E5378;font:inherit;font-size:11px;font-weight:600;line-height:1;padding:5px 10px;border-radius:999px;cursor:pointer}
+.vm-hp:hover{border-color:#B9C4D3;color:#13224A}.vm-hp i{font-style:normal;font-size:9px;color:#8A93A3}
+.vm-plus{position:relative;margin-top:8px;border-top:1px solid #E9E4DA;padding-bottom:2px}
+.vm-xl{padding-top:8px;line-height:11px;height:19px;box-sizing:border-box}
+.vm-xn{position:sticky;left:6px;display:inline-block;font-size:10px;font-weight:600;line-height:11px;color:#8A93A3;white-space:nowrap}.vm-xn small{font-size:inherit;font-weight:500;color:#A9B0BC;margin-left:4px}
+.vd-corps .vm-xn{left:26px;font-size:10.5px}
+.vm-x>span{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:16px;padding-top:3px;font-size:11.5px;line-height:16px;font-weight:500;color:#5D6578;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vm-x .iv{font-size:9px;font-weight:600;line-height:10px;color:#A8673A;letter-spacing:-.1px}
+.vm-x b.fd{font-weight:700;color:#2F6FD0}.vm-x b.or1{font-weight:700;color:#B07A12}.vm-x b.or2{font-weight:700;color:#fff;background:#C9372C;border-radius:4px;padding:0 4px}
+.vm-x>span.vm-xp{flex-direction:row;justify-content:center;align-items:baseline}.vm-x .tp{font-style:normal;font-size:10px;line-height:1;color:#8A93A3;margin-left:2px}
+.vm-nu>span{gap:1px;padding:5px 0 3px}.vm-nu i{display:block;align-self:stretch;height:5px;background:#5F6E87}
 .vm-7{margin:18px 0 0}.vm-7 h2{margin-bottom:6px}
 .vm-j{display:grid;grid-template-columns:58px 30px minmax(0,1fr) 24px 54px 26px;gap:6px;align-items:center;width:100%;padding:8px 0;border:0;border-top:1px solid #E9E4DA;background:none;font:inherit;color:#13224A;text-align:left;cursor:pointer}
 .vm-jd{line-height:1.15}.vm-jd b{font-size:13px}.vm-jd small{display:flex;gap:3px;align-items:center;font-size:10.5px;color:#5D6578}.vm-jd small i{width:6px;height:6px;border-radius:50%}
