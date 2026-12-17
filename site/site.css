@@ -2558,3 +2558,51 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 .nv-aussi{padding:10px 18px calc(14px + env(safe-area-inset-bottom));font-size:13px}
 }
 @media (prefers-reduced-motion:reduce){.nv,.nv-pi,.nv-pt i{animation:none;transition:none}}
+/* Maquette ?pd=1 à 4 (17/12) : bouton « Plus de données », effets proposés par ChatGPT (bordure orbitale, halo, reflet sur fond bleu, étincelle) */
+.more-data{--blue:#0B5CF0;--ink:#0C1522;--md-bg:#fff;position:relative;isolation:isolate;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:6px 12px;box-sizing:border-box;border:1px solid #DCE3ED;border-radius:999px;background:var(--md-bg);color:var(--ink);font:500 12px/1.2 Geist,Outfit,sans-serif;white-space:nowrap;cursor:pointer;transition:background-color 150ms,border-color 150ms,color 150ms}
+.more-data:hover{--md-bg:#F4F7FF;border-color:#A7BFF3;color:var(--blue)}
+.more-data:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.md-label,.md-chevron,.md-ico{position:relative;z-index:2}
+.md-chevron,.md-ico{display:inline-flex;align-items:center}
+.md-chevron svg,.md-ico svg{display:block}.md-chevron svg{transition:transform 160ms ease}
+.more-data[aria-expanded="true"] .md-chevron svg{transform:rotate(180deg)}
+/* 1. bordure orbitale, avec l'état de repos recommandé */
+.md-orbit{overflow:hidden;--md-bg:#F4F7FF;color:#0B5CF0;border-color:#D8E4FA}
+.md-orbit:hover{--md-bg:#EAF1FF;border-color:#A7BFF3}
+.md-orbit::before{content:"";position:absolute;z-index:0;top:50%;left:50%;width:145%;aspect-ratio:1;pointer-events:none;opacity:0;background:conic-gradient(from 0deg,transparent 0deg 220deg,#A9CCFF 260deg,#0B5CF0 300deg 325deg,#75B8FF 340deg,transparent 360deg);transform:translate(-50%,-50%) rotate(-90deg)}
+.md-orbit::after{content:"";position:absolute;z-index:1;inset:1.5px;border-radius:inherit;background:var(--md-bg);pointer-events:none}
+.md-orbit.attire::before{animation:md-orbit 2.6s linear 1}
+@keyframes md-orbit{0%{opacity:0;transform:translate(-50%,-50%) rotate(-90deg)}8%,90%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(630deg)}}
+/* 2. halo respirant */
+.md-halo{overflow:visible}
+.md-halo.attire{animation:md-halo 1.25s ease-out 2}
+@keyframes md-halo{0%,100%{box-shadow:0 0 0 0 rgb(11 92 240 / 0)}18%{border-color:#0B5CF0;box-shadow:0 0 0 2px rgb(11 92 240 / .26)}75%{box-shadow:0 0 0 7px rgb(11 92 240 / 0)}}
+/* 3. reflet blanc sur fond bleu */
+.md-shine{--md-bg:#0845B7;color:#fff;border-color:#0845B7;overflow:hidden}
+.md-shine:hover{--md-bg:#073DA2;color:#fff;border-color:#073DA2}
+.md-shine::before{content:"";position:absolute;z-index:1;top:-50%;bottom:-50%;left:-45%;width:32%;transform:skewX(-23deg);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,rgb(255 255 255 / .12) 36%,rgb(255 255 255 / .22) 50%,rgb(255 255 255 / .12) 64%,transparent)}
+.md-shine.attire::before{animation:md-shine 1.1s cubic-bezier(.22,.61,.36,1) 1}
+@keyframes md-shine{0%{left:-45%;opacity:0}12%,85%{opacity:1}100%{left:120%;opacity:0}}
+/* 4. étincelle sur le chevron */
+.md-spark{overflow:visible}
+.md-spark .md-chevron{color:#0B5CF0}
+.md-spark .md-chevron::after{content:"";position:absolute;width:12px;height:12px;top:-7px;right:-5px;background:#0B5CF0;clip-path:polygon(50% 0%,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0% 50%,38% 38%);transform:scale(0) rotate(-18deg);opacity:0;pointer-events:none}
+.md-spark.attire .md-chevron::after{animation:md-spark 1.65s ease-in-out 1}
+.md-spark.attire .md-chevron{animation:md-nudge 1.65s ease-in-out 1}
+@keyframes md-spark{0%,48%,100%{opacity:0;transform:scale(0) rotate(-18deg)}19%{opacity:1;transform:scale(1) rotate(12deg)}32%{opacity:.8;transform:scale(.65) rotate(30deg)}70%{opacity:.9;transform:scale(.75) rotate(15deg)}}
+@keyframes md-nudge{0%,40%,55%,95%,100%{transform:translateY(0)}22%,73%{transform:translateY(2px)}}
+@media (prefers-reduced-motion:reduce){.more-data,.more-data::before,.more-data::after,.more-data .md-chevron,.more-data .md-chevron::after,.more-data .md-chevron svg{animation:none!important;transition:none!important}}
+/* Maquette ?hpm=1 et 2 (17/12), mobile : flèches compactes, colonne de libellés étroite qui part avec le défilement (plus collée), libellés sans pictos */
+.vm-fl.vm-flm{width:30px;height:30px;font-size:19px;box-shadow:0 1px 5px rgba(10,20,45,.12)}
+.vm-hh.hpm .vm-sh{align-items:center}
+.vm-hh.hpm .v2g{position:static}
+.vm-hh.hpm .v2l>.v2g{width:60px;padding:0 2px 0 8px}
+.vm-hh.hpm .v2p{width:60px;padding-left:8px;padding-right:2px}
+.vm-hh.hpm .v2ic{display:none}
+.vm-hh.hpm .v2lb{font-size:10.5px;gap:0}
+/* ?hpm=2 : pastilles pour choisir les familles affichées */
+.hp-ch{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px 0}
+.hp-chl{font-size:11px;font-weight:600;color:#5D6578;margin-right:2px}
+.hp-c{display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:0 11px;border:1px solid #DCE3ED;border-radius:999px;background:#fff;color:#3E4A63;font:500 12px/1 Geist,Outfit,sans-serif;cursor:pointer}
+.hp-c[aria-pressed="true"]{background:#EAF1FF;border-color:#B8CDF6;color:#0B5CF0}
+.hp-c:focus-visible{outline:2px solid #0B5CF0;outline-offset:2px}
