@@ -231,6 +231,8 @@ const NATIF = (() => {
     /* pied de page : « Choix publicitaires » (exigé par Google quand le consentement s'applique) */
     choixPub: () => appel('AdMob', 'showPrivacyOptionsForm').catch(() => {}),
     choixPubDispo: () => pubOptions,
+    /* fenêtre « Quoi de neuf » : pas juste après le lancement, une notification touchée ou une pub (à l'ouverture ou entre deux pages) */
+    calme: () => { const t = Date.now(); return t - debut > 6000 && t - touche > 120e3 && t - pubVue > 90e3 && t - lit('pub-derniere', 0) > 90e3; },
   };
 })();
 /* ---------- adresses (référencement) : /grenoble-38000, /grenoble-38000/jour-1, /sommet/mont-aiguille-38, /carte, /montagne/chamonix… sur embelliemeteo.com ;
@@ -355,7 +357,7 @@ const SUIVI_FAB = (W, o = {}) => {
     garde(); mod = false; poste(JSON.stringify(corps), fin); };
   const ACT = { carte_ouverte: ['couche', 'depuis'], recherche_lieu: ['lieu', 'type', 'zone'], alerte_creee: ['type', 'page'], animation: ['quoi'], noel_commune: [], noel_meteo: [],
     ville_devinee: ['mode', 'ville'], ville_choisie: ['depuis', 'ville'], ville_aucune: [], avis: ['note'],
-    carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'] };   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
+    carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'] };   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
   // ville de l'accueil (voir MESURE.ville) : état gardé pour la page d'accueil, première façon de la trouver et premier choix de la visite
@@ -381,6 +383,9 @@ const SUIVI_FAB = (W, o = {}) => {
   return S; };
 // page d'arrivée en mode chemin avec une ancre (« /?utm…#carte » d'une pub, ancien lien « /#montagne ») : adresse que posa lui donnera (CHEM) ;
 // ancre d'un lieu pas encore connue (null, ou V pas encore défini) : adresse telle quelle, corrigée ensuite par SUIVI.adresse (posa)
+/* « Quoi de neuf » (fenêtre Nouveautes) : ce que ce navigateur savait AVANT cette page — l'identifiant anonyme du traceur et sa date de première
+   visite (embellie-vid, depuis le 16/12), sinon une ville mémorisée (visiteur d'avant le traceur) ; lu avant que SUIVI ne crée l'identifiant */
+const NV_AVANT = (() => { try { const v = JSON.parse(localStorage.getItem('embellie-vid')); return { t: v && v.t ? +v.t : null, ville: !!localStorage.getItem('embellie-ville'), ancien: !!localStorage.getItem('embellie-nv-ancien') }; } catch (e) { return { t: null, ville: false, ancien: false }; } })();
 const SUIVI = (() => { try { return SUIVI_FAB(window, { ap: NATIF ? 'appli-' + NATIF.os : undefined, arrivee: () => { if (!NAVA.chemin || !location.hash) return null; let c = null; try { c = CHEM(NAVA.ancre); } catch (e) {} return c ? { ch: c, h: '' } : null; } }); } catch (e) { return { page() {}, titre() {}, act() {}, envoie() {}, adresse() {}, etat: 'erreur' }; } })();
 /* SUIVI:fin */
 /* ---------- AVIS:debut — « Ton avis » : une bulle propose de noter Embellie (pictos météo, de l'orage au grand soleil) et de laisser une idée ----------
@@ -4484,6 +4489,86 @@ const avisEnvoie = async (note, texte) => {
   if (r.status === 422 && j && j.refus === 'moderation') return 'moderation';
   return r.status === 429 ? 'trop' : 'autre'; };
 const AvisPied = () => html`<button type="button" class="pd-avis" onClick=${() => dispatchEvent(new Event('emb-avis'))}>Donner mon avis<b>nouveau</b></button>`;
+/* ---------- « Quoi de neuf » : les nouveautés de décembre 2026, une fois, pour les visiteurs déjà venus avant ----------
+   Déjà venu : première visite connue du traceur avant NV.depuis (embellie-vid.t), ou ville mémorisée sans identifiant du traceur (visiteur d'avant le
+   16/12, ou traceur refusé), ou déjà reconnu ainsi (embellie-nv-ancien, pour les pages suivantes). Jamais à une première visite, une seule fois
+   (embellie-nouveautes-2026-12, posé à l'affichage), jusqu'à NV.fin ; pas pour les robots, ni sur Alertes / Noël, ni par-dessus le message de
+   consentement, un panneau ou la carte d'accueil « Où veux-tu la météo ? », ni dans l'appli juste après une notification ou une pub ; 2 s après la page.
+   ?nouveautes=1 : aperçu forcé (rien n'est retenu). Images chargées seulement à l'ouverture (img/nouveautes/). Mesure : nouveautes { action, diapo }. */
+const NV = { cle: 'embellie-nouveautes-2026-12', depuis: Date.parse('2026-12-17T00:00:00+01:00'), fin: Date.parse('2027-01-31T23:59:59+01:00'),
+  force: (() => { try { return new URLSearchParams(location.search).get('nouveautes') === '1'; } catch (e) { return false; } })() };
+const NV_DIAPOS = [
+  { img: 'releves', pos: 'center 42%', t: 'Les relevés en direct, station par station', p: 'Près de 1 900 stations : température, mini et maxi du jour, vent moyen, rafales et pluie depuis minuit. Météo-France, MétéoSuisse, l’IRM et MeteoLux.', b: 'Voir les relevés', va: 'obs' },
+  { img: 'cumul', pos: 'center 45%', t: 'Cumul de pluie et neige fraîche', p: 'Deux nouvelles couches sur la carte des prévisions : ce qui va tomber d’ici l’heure choisie, en millimètres et en centimètres.', b: 'Voir la carte', va: 'cumul' },
+  { img: 'scenarios', pos: 'center 55%', t: 'Quand les modèles hésitent, tous les scénarios', p: 'Chaque scénario avec sa probabilité, et ce qui fera pencher la balance. Touche « Scénarios » sur un jour.', b: 'Voir les prochains jours', va: 'jours' },
+  { img: 'depuis', pos: 'center 30%', t: 'Ce qui a changé depuis ta dernière visite', p: 'Plus humide samedi, un peu plus doux dimanche : en une ligne, les écarts nets de la prévision depuis ta dernière visite, puis jour par jour.', b: 'Voir les prochains jours', va: 'jours' },
+  { img: 'versions', pos: 'center center', t: '133 versions des modèles', p: 'Les ensembles européens IFS ENS et AIFS ENS rejoignent l’américain GEFS : 133 versions jusqu’à 15 jours, pour les probabilités, les scénarios et les panaches.', b: 'Voir le panache', va: 'panache' }];
+const nvDejaVenu = () => { const a = NV_AVANT; return a.ancien || (a.t != null ? a.t < NV.depuis : a.ville); };
+const nvClique = (ok, n = 40) => new Promise(res => { const f = k => { const b = [...document.querySelectorAll('button')].find(ok); if (b) { b.click(); res(true); } else if (k > 0) setTimeout(() => f(k - 1), 250); else res(false); }; f(n); });
+const nvTxt = b => (b.textContent || '').trim();
+const nvTitre = () => [...document.querySelectorAll('h2, h3')].find(x => /prochains jours/i.test(x.textContent || ''));
+function Nouveautes({ acc, hash }) {
+  const [o, setO] = useState(false), [i, setI] = useState(0), hr = useRef(hash), dlg = useRef(null), avant = useRef(null), gl = useRef(null), ir = useRef(0), N = NV_DIAPOS.length;
+  hr.current = hash; ir.current = i;
+  useEffect(() => {
+    const t0 = Date.now();
+    if (!NV.force) {
+      let deja = false; try { deja = !!localStorage.getItem(NV.cle); } catch (e) {}
+      if (deja || t0 > NV.fin || SUIVI_ROBOT(window) || !nvDejaVenu()) return;
+      try { localStorage.setItem('embellie-nv-ancien', '1'); } catch (e) {}
+    }
+    let fin = false, id = 0;
+    const essai = () => {
+      if (fin || Date.now() - t0 > 90e3) return;
+      const occupe = !NV.force && (acc || /alertes|noel/.test(hr.current || '') || AVIS_BLOQUE() || document.visibilityState !== 'visible' || CK.ouvert || (NATIF && NATIF.calme && !NATIF.calme()));
+      if (occupe) { id = setTimeout(essai, 1500); return; }
+      if (!NV.force) try { localStorage.setItem(NV.cle, String(Date.now())); } catch (e) {}
+      avant.current = document.activeElement; setO(true); MESURE.ev('nouveautes', { action: 'vue', diapo: 1 });
+    };
+    id = setTimeout(essai, NV.force ? 600 : 2000);
+    return () => { fin = true; clearTimeout(id); };
+  }, []);
+  const kr = useRef(null);
+  useEffect(() => { if (!o) return; const f = () => { if (dlg.current && !dlg.current.contains(document.activeElement)) dlg.current.focus(); }; f(); const t = setTimeout(f, 120);
+    // clavier : écouté sur la fenêtre (le focus peut être repris par la page pendant son chargement) ; Échap, flèches gauche / droite
+    const k = e => { if (kr.current) kr.current(e); }; addEventListener('keydown', k, true); return () => { clearTimeout(t); removeEventListener('keydown', k, true); }; }, [o]);
+  if (!o) return null;
+  const rend = () => { try { avant.current && avant.current.focus && avant.current.focus(); } catch (e) {} };
+  const ferme = () => { MESURE.ev('nouveautes', { action: 'ferme', diapo: i + 1 }); setO(false); rend(); };
+  const va = k => { const j = Math.max(0, Math.min(N - 1, k)); if (j !== ir.current) { ir.current = j; setI(j); MESURE.ev('nouveautes', { action: 'suivant', diapo: j + 1 }); } };
+  const voir = d => {
+    MESURE.ev('nouveautes', { action: 'voir', diapo: i + 1 }); setO(false);
+    if (d.va === 'obs') { go('carte'); nvClique(b => nvTxt(b) === 'Observé').then(ok => ok && nvClique(b => nvTxt(b) === 'Température')); }
+    else if (d.va === 'cumul') { go('carte'); nvClique(b => nvTxt(b) === 'Prévision', 20).then(() => nvClique(b => /^Cumul/.test(nvTxt(b)) && !!b.closest('.lays'))); }
+    else if (d.va === 'panache') {
+      try { localStorage.setItem('emb-modeles-ens', JSON.stringify({ ...(JSON.parse(localStorage.getItem('emb-modeles-ens')) || {}), k: 'panache' })); } catch (e) {}
+      go('modeles'); nvClique(b => /^Ensemble/.test(nvTxt(b)), 60).then(ok => ok && nvClique(b => nvTxt(b) === 'Probabilités')).then(ok => ok && nvClique(b => /^Panache/.test(nvTxt(b))));
+    } else {
+      const desc = () => { const h = nvTitre(); if (h) h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); return !!h; };
+      if (!desc()) { if (hr.current && !/^ville-/.test(hr.current)) { const v = mem('ville', ''); go(v ? 'ville-' + v : ''); } let n = 0; const f = () => { if (!desc() && ++n < 60) setTimeout(f, 250); }; setTimeout(f, 300); }   // page d'une ville ou accueil : on attend la liste ; ailleurs : l'accueil
+    }
+  };
+  const cle = e => { const k = e.key === 'Escape' ? ferme : e.key === 'ArrowRight' ? () => va(ir.current + 1) : e.key === 'ArrowLeft' ? () => va(ir.current - 1) : null; if (k) { e.preventDefault(); e.stopPropagation(); k(); } };
+  kr.current = cle;
+  const pd = e => { if (e.pointerType === 'mouse') return; gl.current = { x: e.clientX, y: e.clientY }; };
+  const pu = e => { const g = gl.current; gl.current = null; if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) va(ir.current + (dx < 0 ? 1 : -1)); };
+  const fl = r => html`<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d=${r ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'} fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return html`<div class="nv-fond" onClick=${e => { if (e.target === e.currentTarget) ferme(); }}>
+    <div class="nv" role="dialog" aria-modal="true" aria-labelledby="nv-t" tabindex="-1" ref=${dlg}>
+      <div class="nv-h"><p class="nv-k">Quoi de neuf sur Embellie</p><button type="button" class="nv-x" aria-label="Fermer" onClick=${ferme}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+      <div class="nv-v" onPointerDown=${pd} onPointerUp=${pu} onPointerCancel=${() => { gl.current = null; }}>
+        <div class="nv-pi" style=${`transform: translateX(${-100 * i}%)`}>
+          ${NV_DIAPOS.map((x, k) => html`<section class="nv-d" aria-hidden=${k !== i ? 'true' : undefined} aria-roledescription="diapositive" aria-label=${`${k + 1} sur ${N}`}>
+            <div class="nv-im"><img src=${'img/nouveautes/' + x.img + '.webp'} alt="" style=${`object-position: ${x.pos}`} draggable="false"/></div>
+            <div class="nv-tx"><h2 id=${k === i ? 'nv-t' : undefined}>${x.t}</h2><p>${x.p}</p>
+              <button type="button" class="nv-b" tabindex=${k === i ? 0 : -1} onClick=${() => voir(x)}>${x.b}</button></div></section>`)}
+        </div></div>
+      <div class="nv-n"><button type="button" class="nv-f" aria-label="Nouveauté précédente" disabled=${i === 0} onClick=${() => va(i - 1)}>${fl(false)}</button>
+        <div class="nv-pts">${NV_DIAPOS.map((x, k) => html`<button type="button" class=${'nv-pt' + (k === i ? ' on' : '')} aria-label=${`Nouveauté ${k + 1} sur ${N}`} aria-current=${k === i ? 'true' : undefined} onClick=${() => va(k)}><i aria-hidden="true"></i></button>`)}</div>
+        ${i < N - 1 ? html`<button type="button" class="nv-f" aria-label="Nouveauté suivante" onClick=${() => va(i + 1)}>${fl(true)}</button>` : html`<button type="button" class="nv-fin" onClick=${ferme}>Terminer</button>`}</div>
+      <p class="nv-aussi"><b>Et aussi :</b> Belgique, Suisse et Luxembourg, Montagne en relief net, page Volcans.</p>
+    </div></div>`;
+}
 function Avis() {
   const mob = useMob(), [, maj] = useState(0), [pan, setPan] = useState(null), [note, setNote] = useState(0), [txt, setTxt] = useState(''), [err, setErr] = useState(''), [env, setEnv] = useState(false);
   const r = useRef(null), retour = useRef(null);
@@ -4890,7 +4975,7 @@ function App() {
   const TP = tempeteEnCours(), PCT = usePresChezToi(cho || !acc ? c : null);
   const PN = usePromoNoel({ c, ville: !acc || !!mv || !!mj || !!mjo, hash });
   return html`${PN && html`<${NoelBandeau} P=${PN}/>`}${TP && !base && !SUIVI_DE(hash) && hash !== 'modeles' && html`<a class="tp-bd" href="#tempete"><i aria-hidden="true"/><span><b>${TP.vg ? 'Vigilance orange vent en cours' : 'Coup de vent attendu'}</b> ${TP.r >= 100 ? `rafales jusqu’à ${Math.round(TP.r)}${NB}km/h prévues d’ici 48${NB}h` : 'suis la tempête heure par heure'}</span><em>Voir la tempête ›</em></a>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} pres=${PCT}/><nav class="nav navm" aria-label="Rubriques">${navOnglets().map(n => n[0] === 'suivis' ? html`<a href="#" role="button" aria-haspopup="dialog" aria-current=${SUIVI_DE(hash) && hash !== 'alertes' ? 'page' : undefined} onClick=${e => { e.preventDefault(); window.dispatchEvent(new CustomEvent('emb-menu', { detail: 'suivis' })); }}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${(TP || PCT.length > 0) && html`<i class="nav-pt" aria-label=${TP ? 'tempête en cours' : 'à signaler près de chez toi'}/>`}${n[1]}</a>` : html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? (n[0] === 'modeles' ? hash === 'modeles' : base === n[0]) : (!base || base === 'jour') && !SUIVI_DE(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${NavAl} base=${base}/><${Find} pick=${pick}/><${MenuM} c=${c} pres=${PCT}/></header>${page}
-  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/><${Avis}/>`;
+  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/><${Avis}/><${Nouveautes} acc=${acc} hash=${hash}/>`;
 }
 const app = document.getElementById('app');
 // démarrage ; prévisions indisponibles (fichier vide, réseau…) : message clair et nouvel essai automatique, sans recharger la page
