@@ -1,69 +1,48 @@
 [     0 s] runs : 22
-[     7 s]   mesures 06 (HOR_departement_06_periode_2025-2026) : jusqu’au 2026121603
-[    10 s]   mesures 13 (HOR_departement_13_periode_2025-2026) : jusqu’au 2026121603
-[    13 s]   mesures 14 (HOR_departement_14_periode_2025-2026) : jusqu’au 2026121603
-[    16 s]   mesures 17 (HOR_departement_17_periode_2025-2026) : jusqu’au 2026121603
-[    20 s]   mesures 18 (HOR_departement_18_periode_2025-2026) : jusqu’au 2026121603
-[    27 s]   mesures 20 (HOR_departement_20_periode_2025-2026) : jusqu’au 2026121603
-[    30 s]   mesures 21 (HOR_departement_21_periode_2025-2026) : jusqu’au 2026121603
-[    34 s]   mesures 25 (HOR_departement_25_periode_2025-2026) : jusqu’au 2026121603
-[    38 s]   mesures 26 (HOR_departement_26_periode_2025-2026) : jusqu’au 2026121603
-[    42 s]   mesures 29 (HOR_departement_29_periode_2025-2026) : jusqu’au 2026121603
-[    46 s]   mesures 30 (HOR_departement_30_periode_2025-2026) : jusqu’au 2026121603
-[    49 s]   mesures 31 (HOR_departement_31_periode_2025-2026) : jusqu’au 2026121603
-[    52 s]   mesures 33 (HOR_departement_33_periode_2025-2026) : jusqu’au 2026121603
-[    57 s]   mesures 34 (HOR_departement_34_periode_2025-2026) : jusqu’au 2026121603
-[    60 s]   mesures 35 (HOR_departement_35_periode_2025-2026) : jusqu’au 2026121603
-[    63 s]   mesures 37 (HOR_departement_37_periode_2025-2026) : jusqu’au 2026121604
-[    68 s]   mesures 38 (HOR_departement_38_periode_2025-2026) : jusqu’au 2026121604
-[    72 s]   mesures 42 (HOR_departement_42_periode_2025-2026) : jusqu’au 2026121604
-[    75 s]   mesures 44 (HOR_departement_44_periode_2025-2026) : jusqu’au 2026121604
-[    78 s]   mesures 49 (HOR_departement_49_periode_2025-2026) : jusqu’au 2026121604
-[    82 s]   mesures 50 (HOR_departement_50_periode_2025-2026) : jusqu’au 2026121604
-[    84 s]   mesures 54 (HOR_departement_54_periode_2025-2026) : jusqu’au 2026121604
-[    87 s]   mesures 56 (HOR_departement_56_periode_2025-2026) : jusqu’au 2026121604
-[    91 s]   mesures 57 (HOR_departement_57_periode_2025-2026) : jusqu’au 2026121604
-[    93 s]   mesures 59 (HOR_departement_59_periode_2025-2026) : jusqu’au 2026121604
-[    97 s]   mesures 63 (HOR_departement_63_periode_2025-2026) : jusqu’au 2026121604
-[   102 s]   mesures 64 (HOR_departement_64_periode_2025-2026) : jusqu’au 2026121604
-[   105 s]   mesures 66 (HOR_departement_66_periode_2025-2026) : jusqu’au 2026121604
-[   108 s]   mesures 67 (HOR_departement_67_periode_2025-2026) : jusqu’au 2026121604
-[   111 s]   mesures 68 (HOR_departement_68_periode_2025-2026) : jusqu’au 2026121604
-[   114 s]   mesures 69 (HOR_departement_69_periode_2025-2026) : jusqu’au 2026121604
-[   117 s]   mesures 72 (HOR_departement_72_periode_2025-2026) : jusqu’au 2026121604
-[   123 s]   mesures 73 (HOR_departement_73_periode_2025-2026) : jusqu’au 2026121604
-[   129 s]   mesures 74 (HOR_departement_74_periode_2025-2026) : jusqu’au 2026121604
-[   130 s]   mesures 75 (HOR_departement_75_periode_2025-2026) : jusqu’au 2026121604
-[   134 s]   mesures 76 (HOR_departement_76_periode_2025-2026) : jusqu’au 2026121604
-[   136 s]   mesures 80 (HOR_departement_80_periode_2025-2026) : jusqu’au 2026121604
-[   142 s]   mesures 83 (HOR_departement_83_periode_2025-2026) : jusqu’au 2026121604
-[   145 s]   mesures 86 (HOR_departement_86_periode_2025-2026) : jusqu’au 2026121604
-[   147 s]   mesures 87 (HOR_departement_87_periode_2025-2026) : jusqu’au 2026121604
-[   149 s] 
-=== pluie : CRPS (plus bas = mieux) ; entre parenthèses, écart en % par rapport à GEFS seul ; n = cas ; disp/err ; biais
-[   149 s]   J+1 n=1156 : gefs 0.701 (+0 %) d/e 0.64 b +0.14 Brier 0.089 | ifs 0.692 (-1 %) d/e 0.58 b +0.31 Brier 0.088 | aifs 1281.922 (+182770 %) d/e 0.38 b +1744.37 Brier 0.344 | gefs+ifs 0.645 (-8 %) d/e 0.69 b +0.25 Brier 0.081 | ifs+aifs 317.826 (+45239 %) d/e 1.14 b +872.34 Brier 0.154 | les 3 186.759 (+26542 %) d/e 1.41 b +669.05 Brier 0.122
-[   149 s]   J+2 n=1158 : gefs 0.702 (+0 %) d/e 0.74 b +0.25 Brier 0.083 | ifs 0.742 (+6 %) d/e 0.67 b +0.44 Brier 0.085 | aifs 1241.113 (+176697 %) d/e 0.47 b +1801.08 Brier 0.341 | gefs+ifs 0.689 (-2 %) d/e 0.75 b +0.37 Brier 0.078 | ifs+aifs 307.804 (+43747 %) d/e 1.20 b +900.76 Brier 0.155 | les 3 180.904 (+25670 %) d/e 1.48 b +690.87 Brier 0.122
-[   149 s]   J+3 n=1105 : gefs 0.617 (+0 %) d/e 0.84 b +0.05 Brier 0.079 | ifs 0.658 (+7 %) d/e 0.85 b +0.43 Brier 0.082 | aifs 1092.535 (+176972 %) d/e 0.55 b +1709.36 Brier 0.329 | gefs+ifs 0.603 (-2 %) d/e 0.94 b +0.29 Brier 0.075 | ifs+aifs 270.993 (+43821 %) d/e 1.26 b +854.89 Brier 0.153 | les 3 159.257 (+25712 %) d/e 1.54 b +655.64 Brier 0.121
-[   149 s]   J+4 n=1053 : gefs 0.516 (+0 %) d/e 0.92 b +0.12 Brier 0.089 | ifs 0.511 (-1 %) d/e 0.84 b +0.25 Brier 0.084 | aifs 712.757 (+138031 %) d/e 0.70 b +1285.17 Brier 0.320 | gefs+ifs 0.483 (-6 %) d/e 0.95 b +0.20 Brier 0.080 | ifs+aifs 176.849 (+34173 %) d/e 1.41 b +642.71 Brier 0.151 | les 3 103.981 (+20051 %) d/e 1.70 b +492.93 Brier 0.122
-[   149 s]   J+5 n=1001 : gefs 0.667 (+0 %) d/e 0.87 b +0.16 Brier 0.112 | ifs 0.571 (-14 %) d/e 0.97 b +0.33 Brier 0.097 | aifs 584.486 (+87529 %) d/e 0.92 b +1256.07 Brier 0.305 | gefs+ifs 0.575 (-14 %) d/e 1.01 b +0.26 Brier 0.097 | ifs+aifs 145.165 (+21664 %) d/e 1.64 b +628.20 Brier 0.156 | les 3 85.437 (+12709 %) d/e 1.95 b +481.81 Brier 0.134
-[   149 s]   J+6 n=949 : gefs 0.656 (+0 %) d/e 1.05 b +0.27 Brier 0.113 | ifs 0.642 (-2 %) d/e 1.00 b +0.34 Brier 0.108 | aifs 526.115 (+80100 %) d/e 1.14 b +1338.29 Brier 0.278 | gefs+ifs 0.630 (-4 %) d/e 1.06 b +0.32 Brier 0.105 | ifs+aifs 130.779 (+19836 %) d/e 1.90 b +669.32 Brier 0.156 | les 3 77.022 (+11641 %) d/e 2.23 b +513.37 Brier 0.137
-[   149 s]   J+7 n=897 : gefs 0.702 (+0 %) d/e 1.07 b +0.22 Brier 0.131 | ifs 0.706 (+1 %) d/e 1.02 b +0.41 Brier 0.116 | aifs 394.331 (+56073 %) d/e 1.58 b +1340.75 Brier 0.271 | gefs+ifs 0.685 (-2 %) d/e 1.08 b +0.34 Brier 0.115 | ifs+aifs 98.220 (+13891 %) d/e 2.44 b +670.58 Brier 0.161 | les 3 57.933 (+8153 %) d/e 2.84 b +514.33 Brier 0.144
-[   149 s]   J+8 n=844 : gefs 0.727 (+0 %) d/e 1.23 b +0.41 Brier 0.139 | ifs 0.670 (-8 %) d/e 1.14 b +0.45 Brier 0.121 | aifs 295.135 (+40496 %) d/e 1.92 b +1250.67 Brier 0.269 | gefs+ifs 0.676 (-7 %) d/e 1.21 b +0.44 Brier 0.122 | ifs+aifs 73.643 (+10030 %) d/e 2.88 b +625.56 Brier 0.161 | les 3 43.526 (+5887 %) d/e 3.33 b +479.85 Brier 0.146
-[   149 s] 
-=== t2m : CRPS (plus bas = mieux) ; entre parenthèses, écart en % par rapport à GEFS seul ; n = cas ; disp/err ; biais
-[   149 s]   J+1 n=4664 : gefs 1.341 (+0 %) d/e 0.27 b +0.42 | ifs 1.043 (-22 %) d/e 0.34 b -0.24 | aifs 0.870 (-35 %) d/e 0.54 b +0.14 | gefs+ifs 0.965 (-28 %) d/e 0.60 b +0.01 | ifs+aifs 0.851 (-37 %) d/e 0.61 b -0.05 | les 3 0.849 (-37 %) d/e 0.69 b +0.06
-[   149 s]   J+2 n=4664 : gefs 1.366 (+0 %) d/e 0.36 b +0.39 | ifs 1.110 (-19 %) d/e 0.42 b -0.27 | aifs 0.923 (-32 %) d/e 0.62 b +0.08 | gefs+ifs 1.032 (-24 %) d/e 0.64 b -0.02 | ifs+aifs 0.908 (-34 %) d/e 0.68 b -0.10 | les 3 0.902 (-34 %) d/e 0.76 b +0.02
-[   149 s]   J+3 n=4558 : gefs 1.369 (+0 %) d/e 0.45 b +0.24 | ifs 1.132 (-17 %) d/e 0.53 b -0.28 | aifs 0.983 (-28 %) d/e 0.67 b +0.20 | gefs+ifs 1.071 (-22 %) d/e 0.69 b -0.08 | ifs+aifs 0.949 (-31 %) d/e 0.75 b -0.04 | les 3 0.945 (-31 %) d/e 0.82 b +0.03
-[   149 s]   J+4 n=4346 : gefs 1.379 (+0 %) d/e 0.55 b +0.03 | ifs 1.154 (-16 %) d/e 0.66 b -0.38 | aifs 1.026 (-26 %) d/e 0.78 b +0.17 | gefs+ifs 1.111 (-19 %) d/e 0.78 b -0.22 | ifs+aifs 0.986 (-28 %) d/e 0.87 b -0.10 | les 3 0.990 (-28 %) d/e 0.91 b -0.07
-[   149 s]   J+5 n=4134 : gefs 1.510 (+0 %) d/e 0.62 b -0.31 | ifs 1.231 (-18 %) d/e 0.77 b -0.56 | aifs 1.135 (-25 %) d/e 0.87 b +0.02 | gefs+ifs 1.220 (-19 %) d/e 0.84 b -0.47 | ifs+aifs 1.088 (-28 %) d/e 0.94 b -0.27 | les 3 1.106 (-27 %) d/e 0.96 b -0.28
-[   149 s]   J+6 n=3922 : gefs 1.711 (+0 %) d/e 0.67 b -0.71 | ifs 1.366 (-20 %) d/e 0.85 b -0.78 | aifs 1.314 (-23 %) d/e 0.91 b -0.17 | gefs+ifs 1.393 (-19 %) d/e 0.87 b -0.75 | ifs+aifs 1.240 (-28 %) d/e 1.00 b -0.47 | les 3 1.273 (-26 %) d/e 0.99 b -0.53
-[   149 s]   J+7 n=3710 : gefs 1.937 (+0 %) d/e 0.66 b -1.18 | ifs 1.608 (-17 %) d/e 0.86 b -1.21 | aifs 1.523 (-21 %) d/e 0.94 b -0.65 | gefs+ifs 1.629 (-16 %) d/e 0.86 b -1.20 | ifs+aifs 1.479 (-24 %) d/e 0.99 b -0.93 | les 3 1.515 (-22 %) d/e 0.97 b -0.99
-[   149 s]   J+8 n=3498 : gefs 2.056 (+0 %) d/e 0.75 b -1.55 | ifs 1.874 (-9 %) d/e 0.83 b -1.59 | aifs 1.706 (-17 %) d/e 0.97 b -1.07 | gefs+ifs 1.850 (-10 %) d/e 0.87 b -1.57 | ifs+aifs 1.717 (-16 %) d/e 0.96 b -1.33 | les 3 1.734 (-16 %) d/e 0.96 b -1.38
-[   149 s]   J+9 n=3286 : gefs 2.088 (+0 %) d/e 0.84 b -1.71 | ifs 2.050 (-2 %) d/e 0.85 b -1.84 | aifs 1.847 (-12 %) d/e 0.99 b -1.28 | gefs+ifs 1.987 (-5 %) d/e 0.90 b -1.79 | ifs+aifs 1.880 (-10 %) d/e 0.97 b -1.56 | les 3 1.881 (-10 %) d/e 0.98 b -1.60
-[   149 s] 
-=== vent : CRPS (plus bas = mieux) ; entre parenthèses, écart en % par rapport à GEFS seul ; n = cas ; disp/err ; biais
-[   149 s]   J+1 n=902 : gefs 0.927 (+0 %) d/e 0.45 b +0.23 | ifs 0.833 (-10 %) d/e 0.43 b -0.23 | aifs 0.761 (-18 %) d/e 0.52 b -0.24 | gefs+ifs 0.743 (-20 %) d/e 0.67 b -0.05 | ifs+aifs 0.749 (-19 %) d/e 0.56 b -0.23 | les 3 0.713 (-23 %) d/e 0.68 b -0.12
-[   149 s]   J+2 n=901 : gefs 0.901 (+0 %) d/e 0.55 b +0.23 | ifs 0.849 (-6 %) d/e 0.49 b -0.26 | aifs 0.782 (-13 %) d/e 0.56 b -0.24 | gefs+ifs 0.753 (-16 %) d/e 0.73 b -0.07 | ifs+aifs 0.769 (-15 %) d/e 0.61 b -0.25 | les 3 0.729 (-19 %) d/e 0.73 b -0.14
-[   149 s]   J+3 n=860 : gefs 0.898 (+0 %) d/e 0.65 b +0.19 | ifs 0.858 (-4 %) d/e 0.58 b -0.24 | aifs 0.802 (-11 %) d/e 0.61 b -0.22 | gefs+ifs 0.772 (-14 %) d/e 0.79 b -0.08 | ifs+aifs 0.791 (-12 %) d/e 0.66 b -0.23 | les 3 0.754 (-16 %) d/e 0.78 b -0.13
-[   149 s]   J+4 n=819 : gefs 0.918 (+0 %) d/e 0.73 b +0.16 | ifs 0.850 (-7 %) d/e 0.69 b -0.17 | aifs 0.810 (-12 %) d/e 0.67 b -0.22 | gefs+ifs 0.784 (-15 %) d/e 0.87 b -0.05 | ifs+aifs 0.796 (-13 %) d/e 0.74 b -0.20 | les 3 0.768 (-16 %) d/e 0.84 b -0.11
-[   149 s]   J+5 n=778 : gefs 1.004 (+0 %) d/e 0.77 b +0.14 | ifs 0.862 (-14 %) d/e 0.77 b -0.15 | aifs 0.825 (-18 %) d/e 0.76 b -0.22 | gefs+ifs 0.843 (-16 %) d/e 0.90 b -0.04 | ifs+aifs 0.812 (-19 %) d/e 0.83 b -0.19 | les 3 0.811 (-19 %) d/e 0.89 b -0.11
+[     6 s]   mesures 06 (HOR_departement_06_periode_2025-2026) : jusqu’au 2026121603
+[     9 s]   mesures 13 (HOR_departement_13_periode_2025-2026) : jusqu’au 2026121603
+[    12 s]   mesures 14 (HOR_departement_14_periode_2025-2026) : jusqu’au 2026121603
+[    15 s]   mesures 17 (HOR_departement_17_periode_2025-2026) : jusqu’au 2026121603
+[    18 s]   mesures 18 (HOR_departement_18_periode_2025-2026) : jusqu’au 2026121603
+[    25 s]   mesures 20 (HOR_departement_20_periode_2025-2026) : jusqu’au 2026121603
+[    29 s]   mesures 21 (HOR_departement_21_periode_2025-2026) : jusqu’au 2026121603
+[    32 s]   mesures 25 (HOR_departement_25_periode_2025-2026) : jusqu’au 2026121603
+[    35 s]   mesures 26 (HOR_departement_26_periode_2025-2026) : jusqu’au 2026121603
+[    38 s]   mesures 29 (HOR_departement_29_periode_2025-2026) : jusqu’au 2026121603
+[    42 s]   mesures 30 (HOR_departement_30_periode_2025-2026) : jusqu’au 2026121603
+[    45 s]   mesures 31 (HOR_departement_31_periode_2025-2026) : jusqu’au 2026121603
+[    48 s]   mesures 33 (HOR_departement_33_periode_2025-2026) : jusqu’au 2026121603
+[    52 s]   mesures 34 (HOR_departement_34_periode_2025-2026) : jusqu’au 2026121603
+[    54 s]   mesures 35 (HOR_departement_35_periode_2025-2026) : jusqu’au 2026121603
+[    57 s]   mesures 37 (HOR_departement_37_periode_2025-2026) : jusqu’au 2026121604
+[    61 s]   mesures 38 (HOR_departement_38_periode_2025-2026) : jusqu’au 2026121604
+[    64 s]   mesures 42 (HOR_departement_42_periode_2025-2026) : jusqu’au 2026121604
+[    67 s]   mesures 44 (HOR_departement_44_periode_2025-2026) : jusqu’au 2026121604
+[    69 s]   mesures 49 (HOR_departement_49_periode_2025-2026) : jusqu’au 2026121604
+[    72 s]   mesures 50 (HOR_departement_50_periode_2025-2026) : jusqu’au 2026121604
+[    75 s]   mesures 54 (HOR_departement_54_periode_2025-2026) : jusqu’au 2026121604
+[    77 s]   mesures 56 (HOR_departement_56_periode_2025-2026) : jusqu’au 2026121604
+[    80 s]   mesures 57 (HOR_departement_57_periode_2025-2026) : jusqu’au 2026121604
+[    82 s]   mesures 59 (HOR_departement_59_periode_2025-2026) : jusqu’au 2026121604
+[    86 s]   mesures 63 (HOR_departement_63_periode_2025-2026) : jusqu’au 2026121604
+[    89 s]   mesures 64 (HOR_departement_64_periode_2025-2026) : jusqu’au 2026121604
+[    92 s]   mesures 66 (HOR_departement_66_periode_2025-2026) : jusqu’au 2026121604
+[    95 s]   mesures 67 (HOR_departement_67_periode_2025-2026) : jusqu’au 2026121604
+[    97 s]   mesures 68 (HOR_departement_68_periode_2025-2026) : jusqu’au 2026121604
+[   100 s]   mesures 69 (HOR_departement_69_periode_2025-2026) : jusqu’au 2026121604
+[   102 s]   mesures 72 (HOR_departement_72_periode_2025-2026) : jusqu’au 2026121604
+[   107 s]   mesures 73 (HOR_departement_73_periode_2025-2026) : jusqu’au 2026121604
+[   111 s]   mesures 74 (HOR_departement_74_periode_2025-2026) : jusqu’au 2026121604
+[   113 s]   mesures 75 (HOR_departement_75_periode_2025-2026) : jusqu’au 2026121604
+[   115 s]   mesures 76 (HOR_departement_76_periode_2025-2026) : jusqu’au 2026121604
+[   118 s]   mesures 80 (HOR_departement_80_periode_2025-2026) : jusqu’au 2026121604
+[   122 s]   mesures 83 (HOR_departement_83_periode_2025-2026) : jusqu’au 2026121604
+[   124 s]   mesures 86 (HOR_departement_86_periode_2025-2026) : jusqu’au 2026121604
+[   127 s]   mesures 87 (HOR_departement_87_periode_2025-2026) : jusqu’au 2026121604
+Traceback (most recent call last):
+  File "/home/runner/work/meteo/meteo/outils/essai_ens_verif.py", line 332, in <module>
+    dict(prev=prev, rapport=rapport)[a.mode](a)
+  File "/home/runner/work/meteo/meteo/outils/essai_ens_verif.py", line 302, in rapport
+    s = dict(n=n, crps=round(float(A[:, 0].mean()), 3), eam_moy=round(float(A[:, 1].mean()), 3), biais=round(float(A[:, 2].mean()), 3),
+                                                                            ~^^^^^^
+IndexError: index 1 is out of bounds for axis 1 with size 1
