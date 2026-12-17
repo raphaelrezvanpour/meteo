@@ -1,7 +1,17 @@
 #!/usr/bin/env python3
-"""Cartes de probabilité et panaches de l'ensemble GEFS (NOAA, 31 membres, 0,5°, domaine public).
+"""Cartes de probabilité et panaches de l'ensemble GEFS (NOAA, 31 membres, 0,5°, domaine public), seul (job gefs, dossier gefs/)
+ou réuni avec les ensembles du CEPMMT IFS ENS et AIFS ENS (51 membres chacun, CC BY 4.0, outils/cartes_ensembles_ecmwf.py) : 133 membres
+(job ens, dossier ens/), chaque membre comptant autant.
 
 Usage : python outils/cartes_ensembles.py pub/gefs [--deja RUN] [--membres 31] [--max 384]
+        python outils/cartes_ensembles.py pub/ens --familles gefs,ifs,aifs [--deja RUN]
+Réunion (--familles) : même run de 00 ou 12 UTC pour les trois ensembles (le plus récent que les trois ont publié en entier, jusqu'à +360 h) ;
+un ensemble du CEPMMT en panne (plus de 5 % de messages manquants) est laissé de côté et le journal le dit ; sans aucun des deux, rien n'est
+écrit (le site garde alors GEFS seul, voir outils/essai_site.sh). Membres : GEFS 0-30 (contrôle 0), IFS ENS 31-81 (contrôle 31), AIFS ENS 82-132
+(contrôle 82) ; AIFS ENS ne publie pas de rafales : la carte des rafales compte les membres qui en ont (GEFS et IFS ENS).
+En plus (réunion seulement) : fiab.npz, ingrédients de la fiabilité de chaque jour UTC sur la boîte 0,5° (lus par ens.py de la collecte) :
+  pg, pe : part des membres GEFS / du CEPMMT avec plus de 1 mm de pluie sur le jour (%) ; st : écart type de la température à 2 m entre
+  tous les membres (moyenne des 4 instants du jour, 0,01 °C).
 
 Source : https://noaa-gefs-pds.s3.amazonaws.com (gefs.AAAAMMJJ/HH/atmos/pgrb2ap5 et pgrb2bp5), lu message par message
 (index .idx + requêtes HTTP Range) : seuls les champs utiles sont téléchargés.
@@ -20,6 +30,8 @@ import json, os, re, sys, time, datetime as dt, threading
 from concurrent.futures import ThreadPoolExecutor
 from math import radians, degrees, log, tan, atan, exp, pi
 import numpy as np, requests, eccodes
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cartes_ensembles_ecmwf as EC
 from PIL import Image
 from scipy.ndimage import map_coordinates
 
@@ -29,9 +41,12 @@ args = sys.argv[1:]
 def opt(nom, d):
     if nom in args: i = args.index(nom); v = args[i + 1]; del args[i:i + 2]; return v
     return d
-DEJA = opt('--deja', ''); NMEM = int(opt('--membres', '31')); HMAX = int(opt('--max', '384')); HPROB = 240
-SORTIE = args[0] if args else 'pub/gefs'
+FAM = [f for f in opt('--familles', 'gefs').split(',') if f]; UNION = FAM != ['gefs']
+DEJA = opt('--deja', ''); NMEM = int(opt('--membres', '31')); HMAX = int(opt('--max', '360' if UNION else '384')); HPROB = 240
+SORTIE = args[0] if args else ('pub/ens' if UNION else 'pub/gefs')
 MEMBRES = ['gec00'] + [f'gep{k:02d}' for k in range(1, NMEM)]
+NEC = 51 if UNION else 0   # membres de chaque ensemble du CEPMMT
+NT = NMEM + NEC * len([f for f in FAM if f != 'gefs'])   # membres en tout (avant d'écarter un ensemble en panne)
 PAS = list(range(6, HMAX + 1, 6))
 # boîte extraite de la grille globale 0,5° (90 -> -90, 0 -> 359,5)
 LAN, LAS, LOW, LOE = 57.0, 36.0, -10.0, 15.0
@@ -61,11 +76,13 @@ def existe(url):
     except requests.RequestException: return False
 
 def dernier_run():
+    """GEFS seul : le run le plus récent (toutes les 6 h) complet jusqu'à HMAX. Réunion : le run de 00 ou 12 UTC le plus récent que GEFS
+    et les deux ensembles du CEPMMT ont publié en entier (le CEPMMT finit ~7 h 50 après l'heure du run, GEFS ~6 h 30, AIFS ENS ~6 h)."""
     t = dt.datetime.utcnow().replace(minute=0, second=0, microsecond=0)
-    t -= dt.timedelta(hours=t.hour % 6)
-    for k in range(10):
-        r = t - dt.timedelta(hours=6 * k)
-        if existe(f'{S3}/gefs.{r:%Y%m%d}/{r:%H}/atmos/pgrb2ap5/gep{NMEM - 1:02d}.t{r:%H}z.pgrb2a.0p50.f{HMAX:03d}.idx'): return r
+    cyc = 12 if UNION else 6; t -= dt.timedelta(hours=t.hour % cyc)
+    for k in range(10 if cyc == 6 else 6):
+        r = t - dt.timedelta(hours=cyc * k)
+        if existe(f'{S3}/gefs.{r:%Y%m%d}/{r:%H}/atmos/pgrb2ap5/gep{NMEM - 1:02d}.t{r:%H}z.pgrb2a.0p50.f{HMAX:03d}.idx') and (not UNION or EC.run_complet(r, HMAX)): return r
     return None
 
 def idx(url):
@@ -90,7 +107,7 @@ def champ(url, I, clef):
 
 # tableau des données : [membre][échéance][champ] ; champs : apcp (cumul tel que publié), csnow, t2m, t850, gust
 CH = ['apcp', 'csnow', 't2m', 't850', 'gust']
-D = np.full((NMEM, len(PAS), len(CH), NY, NX), np.nan, np.float32)
+D = np.full((NT, len(PAS), len(CH), NY, NX), np.nan, np.float32)
 ACC = {}   # (membre, échéance) -> début du cumul de APCP (h)
 VOL = [0, 0]; VL = threading.Lock(); DEC = threading.Lock()
 
@@ -117,11 +134,14 @@ def tache(r, m, k):
 
 def main():
     r = dernier_run()
-    if r is None: log_('aucun run GEFS complet trouvé'); sys.exit(1)
+    if r is None: log_('aucun run complet trouvé' + (' (GEFS et CEPMMT, 00 ou 12 UTC)' if UNION else ' (GEFS)')); open('ens_rien', 'w').close(); sys.exit(0 if UNION else 1)
     run = r.strftime('%Y-%m-%dT%H:00:00Z')
     if run == DEJA:
         log_('rien de neuf', run); open('ens_rien', 'w').close(); return
-    log_('run GEFS', run, f'{NMEM} membres, +6 à +{HMAX} h')
+    ecm = [f for f in FAM if f != 'gefs']
+    log_('run', run, f'GEFS {NMEM} membres' + ''.join(f' + {EC.FAMILLES[f]} {NEC} membres' for f in ecm), f', +6 à +{HMAX} h')
+    # CEPMMT : processus fils lancés d'abord (avant les fils de GEFS), téléchargements en même temps que ceux de GEFS
+    LE = EC.lance(ecm, r, PAS, HPROB, LAN - .5 * np.arange(NY), LOW + .5 * np.arange(NX)) if ecm else None
     # volume : compté sur les réponses
     global get
     get0 = get
@@ -133,21 +153,65 @@ def main():
     with ThreadPoolExecutor(48) as ex:
         n = sum(ex.map(lambda t: tache(r, *t), [(m, k) for k in range(len(PAS)) for m in range(NMEM)]))
     tdl = time.time() - T0
-    log_(f'téléchargé : {n} champs, {VOL[1]} requêtes, {VOL[0] / 1e6:.0f} Mo en {tdl:.0f} s')
+    log_(f'GEFS téléchargé : {n} champs, {VOL[1]} requêtes, {VOL[0] / 1e6:.0f} Mo en {tdl:.0f} s')
 
     # pluie des 6 h à partir des cumuls publiés (6 h en général ; un cumul plus long est différencié)
-    P6 = np.full((NMEM, len(PAS), NY, NX), np.nan, np.float32)
+    P6 = np.full((NT, len(PAS), NY, NX), np.nan, np.float32)
     for m in range(NMEM):
         C = {0: np.zeros((NY, NX), np.float32)}
         for k, s in enumerate(PAS):
             v = D[m, k, 0]; a = ACC.get((m, k))
             if a is not None and a in C and not np.isnan(v).all(): C[s] = C[a] + v
             if s in C and (s - 6) in C: P6[m, k] = np.maximum(0, C[s] - C[s - 6])
+    fams = [dict(id='gefs', nom='GEFS', centre='NOAA', n=NMEM, debut=0)]
+    vol = {'gefs': round(VOL[0] / 1e6)}
+    if LE:
+        R = EC.recolte(LE, log=log_); tdl = time.time() - T0; m0 = NMEM; garde = [*range(NMEM)]
+        for f in ecm:
+            X = R[f]; mq = X['manquants']; tot = NEC * len(PAS)
+            if max(mq['t2m'], mq['t850'], mq['tp']) > .05 * tot:
+                log_(f'::warning::{EC.FAMILLES[f]} laissé de côté : trop de messages manquants {mq}'); continue
+            sl = slice(m0, m0 + NEC)
+            D[sl, :, CH.index('t2m')] = X['t2m'] + 273.15; D[sl, :, CH.index('t850')] = X['t850'] + 273.15
+            D[sl, :, CH.index('csnow')] = X['snow']; D[sl, :, CH.index('gust')] = X['gust']; P6[sl] = X['p6']
+            fams.append(dict(id=f, nom=EC.FAMILLES[f], centre='ECMWF', n=NEC, debut=m0)); garde += [*range(m0, m0 + NEC)]
+            vol[f] = round(X['stats']['octets'] / 1e6); m0 += NEC
+        if len(fams) == 1:
+            log_('::warning::aucun ensemble du CEPMMT utilisable : rien n\'est écrit (le site garde GEFS seul)'); open('ens_rien', 'w').close(); return
+        # un ensemble écarté : ses membres sont retirés (les suivants remontent), les numéros de début suivent
+        if len(garde) < NT:
+            ig = np.array(garde); globals()['D'] = D[ig]; P6 = P6[ig]; d0 = 0
+            for F_ in fams: F_['debut'] = d0; d0 += F_['n']
+        log_(f'téléchargé en tout : {sum(vol.values())} Mo en {tdl:.0f} s ; par ensemble (Mo) {vol}')
+    NM_ = D.shape[0]
     manq = {c: int(np.isnan(D[:, :len([s for s in PAS if s <= (HPROB if c in ('csnow', 'gust') else HMAX)]), i, 0, 0]).sum()) for i, c in enumerate(CH)}
-    log_('manquants (membre × échéance) :', manq)
+    if UNION:
+        manq['apcp'] = int(np.isnan(P6[:, :, 0, 0]).sum())   # CEPMMT : pluie des 6 h calculée directement (pas de cumul brut dans D)
+        manq['gust'] -= sum(F_['n'] for F_ in fams if F_['id'] == 'aifs') * len([s for s in PAS if s <= HPROB])   # AIFS ENS ne publie pas de rafales
+    log_('manquants (membre × échéance) :', manq, f'; {NM_} membres')
 
     os.makedirs(os.path.join(SORTIE, 'panache'), exist_ok=True)
-    rendu(run, P6, manq, tdl)
+    rendu(run, P6, manq, tdl, fams, vol)
+    if UNION: fiab(r, P6, fams)
+
+def fiab(r, P6, fams):
+    """Ingrédients de la fiabilité de chaque jour UTC complet (4 pas de 6 h dont la fin tombe dans ]J 00 h, J+1 00 h]), sur la boîte 0,5° :
+    part des membres GEFS (pg) et du CEPMMT (pe) avec plus de 1 mm, écart type de T 2 m entre tous les membres (st, moyenne des 4 instants)."""
+    g = [F_ for F_ in fams if F_['id'] == 'gefs']; e = [F_ for F_ in fams if F_['id'] != 'gefs']
+    ig = np.r_[[*range(g[0]['debut'], g[0]['debut'] + g[0]['n'])]] if g else np.array([], int)
+    ie = np.r_[[i for F_ in e for i in range(F_['debut'], F_['debut'] + F_['n'])]]
+    jours = sorted({(r + dt.timedelta(hours=s - 1)).date() for s in PAS}); out = dict(dates=[], pg=[], pe=[], st=[])
+    for J in jours:
+        ks = [k for k, s in enumerate(PAS) if (r + dt.timedelta(hours=s - 1)).date() == J]
+        if len(ks) < 4: continue
+        P = P6[:, ks].sum(1); okp = ~np.isnan(P6[:, ks]).any(1); T = D[:, ks, CH.index('t2m')]
+        pr = lambda I: np.where(okp[I].sum(0) > 0, (np.where(okp[I], P[I] >= 1, False)).sum(0) / np.maximum(okp[I].sum(0), 1) * 100, 255) if len(I) else np.full((NY, NX), 255.)
+        st = np.nanstd(T, axis=0).mean(0)
+        out['dates'].append(J.isoformat()); out['pg'].append(np.round(pr(ig)).astype(np.uint8)); out['pe'].append(np.round(pr(ie)).astype(np.uint8))
+        out['st'].append(np.round(np.nan_to_num(st, nan=655.35) * 100).clip(0, 65535).astype(np.uint16))
+    np.savez_compressed(os.path.join(SORTIE, 'fiab.npz'), run=r.strftime('%Y-%m-%dT%H:00:00Z'), dates=np.array(out['dates']), pg=np.array(out['pg']), pe=np.array(out['pe']),
+                        st=np.array(out['st']), grille=np.array([LAN, LOW, .5, NY, NX], np.float64), n=np.array([g[0]['n'] if g else 0, sum(F_['n'] for F_ in e)]))
+    log_(f'fiabilité : {len(out["dates"])} jours ({out["dates"][0] if out["dates"] else "-"} au {out["dates"][-1] if out["dates"] else "-"}), fiab.npz')
 
 # ---------------- rendu (géométrie de cartes_modeles_rendu.py) ----------------
 LO0, LO1, LA0, LA1 = -7.8, 12.2, 38.4, 54.8
@@ -175,10 +239,10 @@ def interp(Z, lon, lat):
     I, J = np.meshgrid(ii, jj, indexing='ij')
     return map_coordinates(np.nan_to_num(Z), [I, J], order=1, mode='nearest')
 
-def rendu(run, P6, manq, tdl):
+def rendu(run, P6, manq, tdl, fams=None, vol=None):
     t1 = time.time(); FOND = fond(); lon, lat = axes()
     LV = np.arange(LA1, LA0 - 1e-6, -.25); OV = np.arange(LO0, LO1 + 1e-6, .25)
-    ECH = list(range(24, HPROB + 1, 12))
+    ECH = list(range(24, min(HPROB, HMAX) + 1, 12))
     kk = lambda s: PAS.index(s)
     seuils = np.array([p for p, _ in PPAL], np.float32); cols = np.array([c for _, c in PPAL], np.float32)
     cartes = []
@@ -220,16 +284,21 @@ def rendu(run, P6, manq, tdl):
             np.where(np.isnan(a), MQ, a).astype('<i2').tofile(os.path.join(SORTIE, 'panache', f'{i - i0}_{j - j0}.bin'))
     npts = (i1 - i0 + 1) * (j1 - j0 + 1)
     log_(f'panaches : {npts} points')
-    ix = {'modele': f'GEFS {NMEM} membres', 'mod': 'gefs', 'run': run, 'echeances': ECH, 'pas': [24] * len(ECH), 'cartes': cartes,
+    NM_ = D.shape[0]; fams = fams or [dict(id='gefs', nom='GEFS', centre='NOAA', n=NM_, debut=0)]
+    ix = {'modele': ' + '.join(F_['nom'] for F_ in fams) + f', {NM_} membres' if UNION else f'GEFS {NM_} membres', 'mod': 'ens' if UNION else 'gefs', 'run': run, 'echeances': ECH, 'pas': [24] * len(ECH), 'cartes': cartes,
           'W': W, 'H': H, 'image': [WI, HI], 'fenetre': [LO0, LO1, LA0, LA1],
           'valeurs': {'pas': .25, 'nlat': len(LV), 'nlon': len(OV)},
-          'ens': {'membres': NMEM, 'fenetre_h': 24, 'seuils': {k: v[1] for k, v in CARTES.items()}, 'prefixes': {k: v[0] for k, v in CARTES.items()},
+          'ens': {'membres': NM_, 'fenetre_h': 24,
+                  # membres comptés par carte (AIFS ENS n'a pas de rafales) ; familles : ensembles réunis, dans l'ordre des membres (chacun commence par son contrôle)
+                  'membres_carte': {k: sum(F_['n'] for F_ in fams if k != 'rafales' or F_['id'] != 'aifs') for k in CARTES},
+                  'familles': fams, 'seuils': {k: v[1] for k, v in CARTES.items()}, 'prefixes': {k: v[0] for k, v in CARTES.items()},
                   'paliers': [p for p, _ in PPAL], 'couleurs': ['#%02X%02X%02X' % c for _, c in PPAL], 'manquants': manq,
                   'champs_val': ['P seuil 1 (%)', 'P seuil 2 (%)', 'P seuil 3 (%)', 'moyenne', 'maximum'], 'val_fac': {'pluie': 10, 'neige': 10, 'rafales': 1}},
-          'panache': {'pas': .5, 'nord': PN, 'ouest': PW, 'ny': i1 - i0 + 1, 'nx': j1 - j0 + 1, 'echeances': PAS, 'membres': NMEM, 'controle': 0,
+          'panache': {'pas': .5, 'nord': PN, 'ouest': PW, 'ny': i1 - i0 + 1, 'nx': j1 - j0 + 1, 'echeances': PAS, 'membres': NM_, 'controle': 0, 'controles': [F_['debut'] for F_ in fams],
                       'champs': ['t850', 't2m', 'pluie6h'], 'echelle': .1, 'manquant': MQ},
-          'source': 'NOAA/NCEP GEFS (ensemble du GFS), 31 membres, 0,5°', 'licence': 'Domaine public (NOAA)', 'res': '0,5° (≈ 50 km)',
-          'duree': {'telechargement_s': round(tdl), 'calcul_s': round(time.time() - t1)}}
+          'source': 'NOAA/NCEP GEFS (ensemble du GFS), 31 membres, 0,5°' + ('' if len(fams) == 1 else ' ; ' + ' et '.join(f"CEPMMT (ECMWF) {F_['nom']}, {F_['n']} membres, 0,25° (pris tous les 0,5°)" for F_ in fams[1:])),
+          'licence': 'Domaine public (NOAA)' + ('' if len(fams) == 1 else ' ; CC BY 4.0, source : ECMWF, données modifiées'), 'res': '0,5° (≈ 50 km)',
+          'duree': {'telechargement_s': round(tdl), 'calcul_s': round(time.time() - t1)}, **({'volume_mo': vol} if vol else {})}
     json.dump(ix, open(os.path.join(SORTIE, 'index.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     tot = sum(os.path.getsize(os.path.join(d, f)) for d, _, F in os.walk(SORTIE) for f in F)
     log_(f'rendu en {time.time() - t1:.0f} s ; sortie {tot / 1e6:.1f} Mo')

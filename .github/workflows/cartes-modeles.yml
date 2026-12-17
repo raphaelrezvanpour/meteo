@@ -7,6 +7,8 @@ name: Cartes des modèles
 # Toutes les 2 h : chaque modèle dont un run plus récent est complet est calculé en parallèle (AROME ≈ 6 min) ; un seul job publie ensuite
 # sur la branche « modeles » (sans historique) : les dossiers recalculés remplacent les anciens, les autres sont gardés.
 # Ensemble GEFS (job gefs) : cartes de probabilité et panaches dans gefs/ (outils/cartes_ensembles.py), seulement quand un run neuf est complet.
+# Réunion des ensembles (job ens) : GEFS + IFS ENS + AIFS ENS (CEPMMT), 133 membres, mêmes sorties dans ens/ (+ fiab.npz pour la fiabilité),
+# runs de 00 et 12 UTC quand les trois sont complets. gefs/ reste le secours : le site ne prend ens/ que s'il n'a pas plus de 12 h de retard sur gefs/.
 # outils/essai_site.sh copie ce rendu dans le site (d/modeles/<mod>/).
 # GitHub ne lance presque jamais les tâches programmées de ce dépôt (1 passage sur 12 le 16/12) : la boucle Radar (toutes les 5 min) regarde
 # si un modèle a un run plus récent complet que celui publié et relance alors ce workflow avec mods=<ces modèles> (les autres jobs sont sautés).
@@ -104,8 +106,31 @@ jobs:
           cp journal.txt pub/journal_gefs.txt
       - uses: actions/upload-artifact@v4
         with: { name: pub-gefs, path: pub, if-no-files-found: ignore, retention-days: 1 }
+  ens:
+    # réunion GEFS (NOAA, 31 membres) + IFS ENS et AIFS ENS (CEPMMT, 2 × 51 membres, CC BY 4.0) : 133 membres, même run de 00 ou 12 UTC pour les trois
+    # (outils/cartes_ensembles.py --familles, ≈ 11 Go lus par morceaux, 6 à 10 min). Un ensemble du CEPMMT en panne est laissé de côté ; sans aucun, rien n'est publié.
+    if: ${{ !inputs.mods || contains(format(',{0},', inputs.mods), ',ens,') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests eccodes eccodeslib
+      - name: Run déjà publié
+        run: |
+          if [ "${{ inputs.forcer }}" != true ] && git fetch -q --depth 1 origin modeles && git show FETCH_HEAD:ens/index.json > ix.json 2>/dev/null; then echo "DEJA=$(python -c 'import json; print(json.load(open("ix.json"))["run"])')" >> $GITHUB_ENV; fi
+      - name: Calcul
+        shell: bash
+        run: |
+          set -o pipefail
+          python outils/cartes_ensembles.py pub/ens --familles gefs,ifs,aifs --deja "$DEJA" 2>&1 | tee journal.txt
+          if [ -f ens_rien ]; then rm -rf pub; exit 0; fi
+          cp journal.txt pub/journal_ens.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: pub-ens, path: pub, if-no-files-found: ignore, retention-days: 1 }
   publier:
-    needs: [arome, autres, gefs]
+    needs: [arome, autres, gefs, ens]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -245,6 +245,8 @@ jobs:
                 'gfs': (6, 3, lambda r: all(la(f'{GFS}/gfs.{r:%Y%m%d}/{r:%H}/atmos/gfs.t{r:%H}z.pgrb2.{s}.f240.idx') for s in ('0p25', '0p50'))),
                 'ifs': (12, 6, lambda r: requests.get(f'https://data.ecmwf.int/forecasts/{r:%Y%m%d}/{r:%H}z/ifs/0p25/oper/{r:%Y%m%d%H}0000-240h-oper-fc.index', timeout=15).status_code == 200),
                 'gefs': (6, 4, lambda r: la(f'https://noaa-gefs-pds.s3.amazonaws.com/gefs.{r:%Y%m%d}/{r:%H}/atmos/pgrb2ap5/gep30.t{r:%H}z.pgrb2a.0p50.f384.idx')),
+                # réunion GEFS + IFS ENS + AIFS ENS (job ens) : runs de 00 et 12 UTC, complète quand les deux ensembles du CEPMMT ont publié +360 h (~7 h 50 après le run)
+                'ens': (12, 7, lambda r: all(la(f'https://data.ecmwf.int/forecasts/{r:%Y%m%d}/{r:%H}z/{c}.index') for c in (f'ifs/0p25/enfo/{r:%Y%m%d%H}0000-360h-enfo-ef', f'aifs-ens/0p25/enfo/{r:%Y%m%d%H}0000-360h-enfo-pf'))),
             }
             REPO, TOK = os.environ['GITHUB_REPOSITORY'], os.environ.get('GH_TOKEN', '')
             def publie(m):
@@ -255,6 +257,7 @@ jobs:
                 except Exception: return None
             def neuf(m):
                 cyc, lag, ok = M[m]; p = publie(m)
+                if p is None and m == 'ens': p = dt.datetime(2000, 1, 1, tzinfo=dt.timezone.utc)   # réunion jamais publiée (premier passage) : tout run complet est neuf
                 if p is None: return m, None, 'run publié illisible'
                 t = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=lag); r = t.replace(hour=t.hour // cyc * cyc, minute=0, second=0, microsecond=0)
                 for _ in range(2):
