@@ -4725,7 +4725,8 @@ const AvisPied = () => html`<button type="button" class="pd-avis" onClick=${() =
    (embellie-nouveautes-2026-12, posé à l'affichage), jusqu'à NV.fin ; pas pour les robots, ni sur Alertes / Noël, ni par-dessus le message de
    consentement, un panneau ou la carte d'accueil « Où veux-tu la météo ? », ni dans l'appli juste après une notification ou une pub ; 2 s après la page.
    ?nouveautes=1 : aperçu forcé (rien n'est retenu). Images chargées seulement à l'ouverture (img/nouveautes/). Mesure : nouveautes { action, diapo }. */
-const NV = { cle: 'embellie-nouveautes-2026-12', depuis: Date.parse('2026-12-17T00:00:00+01:00'), fin: Date.parse('2027-01-31T23:59:59+01:00'),
+// actif : false tant que Raph n'a pas donné son accord pour l'afficher aux visiteurs (17/12) ; ?nouveautes=1 montre l'aperçu
+const NV = { actif: false, cle: 'embellie-nouveautes-2026-12', depuis: Date.parse('2026-12-17T00:00:00+01:00'), fin: Date.parse('2027-01-31T23:59:59+01:00'),
   force: (() => { try { return new URLSearchParams(location.search).get('nouveautes') === '1'; } catch (e) { return false; } })() };
 const NV_DIAPOS = [
   { img: 'releves', pos: 'center 42%', t: 'Les relevés en direct, station par station', p: 'Près de 1 900 stations : température, mini et maxi du jour, vent moyen, rafales et pluie depuis minuit. Météo-France, MétéoSuisse, l’IRM et MeteoLux.', b: 'Voir les relevés', va: 'obs' },
@@ -4742,6 +4743,7 @@ function Nouveautes({ acc, hash }) {
   hr.current = hash; ir.current = i;
   useEffect(() => {
     const t0 = Date.now();
+    if (!NV.force && !NV.actif) return;
     if (!NV.force) {
       let deja = false; try { deja = !!localStorage.getItem(NV.cle); } catch (e) {}
       if (deja || t0 > NV.fin || SUIVI_ROBOT(window) || !nvDejaVenu()) return;
