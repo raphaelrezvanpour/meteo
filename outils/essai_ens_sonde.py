@@ -14,10 +14,10 @@ def liste(prefix, maxk=1000):
         if not tok: break
     return out
 now = dt.datetime.utcnow()
-for j in range(0, 3):
+for j in range(1, 2):
     d = now - dt.timedelta(days=j)
-    L = liste(f'{d:%Y%m%d}/', 1000)
-    print(d.date(), 'objets (1ers 1000 max par page, total)', len(L))
+    L = liste(f'{d:%Y%m%d}/12z/', 1000)
+    print(d.date(), '12z objets', len(L))
     rep = {}
     for k, s in L:
         p = '/'.join(k.split('/')[:5]); rep.setdefault(p, [0, 0]); rep[p][0] += 1; rep[p][1] += s
@@ -38,7 +38,13 @@ for pre in ('ifs/0p25/enfo', 'ifs/0p1/enfo', 'aifs-ens/0p25/enfo', 'aifs-ens/0p2
     for k, s in g[:6] + g[-4:]: print('   ', k, f'{s/1e6:.0f} Mo')
     # index d'une échéance (24 h et 240 h si présents)
     for k, s in ix[:1] + [x for x in ix if re.search(r'-(24|240)h-', x[0])][:3]:
-        t = requests.get(f'{S3}/{k}', timeout=60).text; E = [json.loads(l) for l in t.splitlines() if l.strip()]
+        rr = requests.get(f'{S3}/{k}', timeout=60); t = rr.text
+        print('   ', k, rr.status_code, rr.headers.get('content-type'), rr.headers.get('content-encoding'), len(rr.content), repr(rr.content[:150]))
+        E = []
+        for l in t.splitlines():
+            try: E.append(json.loads(l))
+            except Exception: pass
+        if not E: continue
         par = {}
         for e in E:
             c = (e.get('param'), e.get('levtype'), e.get('type')); par.setdefault(c, [0, 0]); par[c][0] += 1; par[c][1] += e['_length']
