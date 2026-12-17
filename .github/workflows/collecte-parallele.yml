@@ -20,6 +20,9 @@ env:
   PANNE: ${{ inputs.panne }}
   HEURES: ${{ inputs.heures }}
   ZONE: ${{ inputs.zone }}
+  # pluie heure par heure (modeles.melange) : vide = méthode (3b) du 17/12 ; « ancienne » = recette d'avant, pour revenir en arrière sans toucher au code
+  # (variable du dépôt PLUIE_METHODE, réglages > Secrets and variables > Actions > Variables ; prise en compte au passage suivant)
+  PLUIE_METHODE: ${{ vars.PLUIE_METHODE }}
   PYTHONUNBUFFERED: '1'
 jobs:
   # mesures des stations (recalage), biais appris, derniers relevés : seul le mélange en a besoin, les modèles partent sans attendre
@@ -226,6 +229,14 @@ jobs:
         run: |
           mkdir -p precedent
           for b in ${{ inputs.precedent }}; do git fetch -q --depth 1 origin $b && git archive FETCH_HEAD | tar -x -C precedent && break; done || true
+      # risque de pluie PE-AROME du dernier run publié (branche satpi, outils/pearome.py) : gardé dans l'archive de la collecte (modeles.pearome_archive),
+      # aux villes et aux stations archivées, pour vérifier le risque affiché ; rien d'autre ne le lit ici
+      - name: Risque de pluie PE-AROME (pour l'archive)
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          if git fetch -q --depth 1 origin satpi; then git show FETCH_HEAD:pearome.json > pearome.json 2>/dev/null || rm -f pearome.json; fi
+          if [ -f pearome.json ]; then echo "PE-AROME : run $(python3 -c "import json; print(json.load(open('pearome.json')).get('run'))")"; else echo "PE-AROME : pas de fichier, non archivé"; fi
       - uses: actions/download-artifact@v4
         with: { pattern: 'partie-*', path: parties, merge-multiple: true }
       - uses: actions/download-artifact@v4
