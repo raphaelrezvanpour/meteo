@@ -3678,7 +3678,7 @@ function S3Tab({ L, d, nous }) { const det = L.every(m => m.mo), tot = r => r < 
     ${L.map(m => html`<span class="s3-l"><i style=${`background:${S3COL[m.k]}`}/>${s3Nom(m)}</span><span class="s3-tt">${m.r < .05 ? 'sec' : s2mm(m.r) + NB + 'mm'}</span><span class="s3-tt">${fr(Math.round(d.lo + m.dn))}°</span><span class="s3-tt">${fr(Math.round(d.hi + m.dx))}°</span>`)}</div>`; }
 // maquette ?ens=barres (Raph, 17/12 au soir) : chaque version des ensembles en un bâton (pluie du jour, maxi ou mini), rangés du plus petit au plus grand
 // dans chaque ensemble (américain, européen, européen IA) ; trait pointillé : le milieu de l'ensemble ; trait plein : notre prévision
-const ENSB = QS.get('ens') === 'barres';
+const ENSB = QS.get('ens') !== 'v1';   // en bâtons par défaut (Raph, 17/12, 20 h 03) ; ?ens=v1 : tableau « Les ensembles, un par un »
 function S3Ver({ R, G, d }) { const [v, setV] = useState('P');
   const F = (G.fam || []).map(f => ({ f, a: R.V.filter(x => x.m >= f.debut && x.m < f.debut + f.n) })).filter(o => o.a.length >= 3);
   const val = x => v === 'P' ? x.P : v === 'hi' ? x.hi : x.lo, nous = v === 'P' ? (d.R || 0) : v === 'hi' ? d.hi : d.lo;
