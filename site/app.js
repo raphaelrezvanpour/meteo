@@ -3226,10 +3226,11 @@ function resume7(d, L, pv, z) {
 // Bouton seulement s'il y a au moins 2 scénarios ; un seul (toutes les versions donnent le même type de temps) : pas de bouton « Scénarios » qui n'ouvrirait
 // qu'un scénario, mais une ligne sous la phrase qui dit d'où vient le doute (scPourquoi1) : « incertain » avec un seul scénario semblait absurde
 // (Saint-Pierre-de-Chartreuse, vendredi 25/12 : incertain 36 %, maxi de −1 à 3° et mini de −5 à −2° selon les versions, 5 sur 31 avec un peu de neige).
+// 17/12 (Raph) : plus de ligne « raison de la fiabilité » sous le jour ; elle reste en sous-titre de la fenêtre Scénarios
 const J7h = ({ d, c, i, L, p6, pv, z }) => { const r = L && L.length ? resume7(d, L, pv, z) : null, R = useSc(d.conf ? c : null, d, i), n = R ? R.S.length : 0, why = !SCB && n === 1 ? scPourquoi1(R) : '';   // avec le bouton « Scénarios » sur tous les jours, l'explication est dans la feuille (Raph, 17/12)
   return html`<div class="t7jh t7ja"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span>
   ${(SCB || d.conf && n > 1) && html`<span class="t7jm t7jsc"><${ScBt} d=${d} c=${c} i=${i} n=${n}/></span>`}
-  <p class="t7jx">${r ? r.un : d.x}${why && html`<span class="t7ji">${why}</span>`}${d.f3 && html`<span class="t7f3"><i style=${`background:${F3C[d.f3.n]}`}/>${d.f3.r}</span>`}</p></div>`; };
+  <p class="t7jx">${r ? r.un : d.x}${why && html`<span class="t7ji">${why}</span>`}</p></div>`; };
 // ---------- scénarios d'un jour peu sûr (fiabilité moyenne ou basse) ----------
 // Les 133 versions des ensembles américain GEFS (NOAA, 31, domaine public) et européens IFS ENS et AIFS ENS (CEPMMT / ECMWF, 2 × 51, CC BY 4.0),
 // réunies par le job ens de cartes-modeles.yml (d/modeles/ens/), chaque version comptant autant ; à défaut (réunion absente ou de plus de 12 h plus
