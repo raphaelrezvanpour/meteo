@@ -3991,7 +3991,7 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   return html`<${CielM} c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}/>
     <div class="vm-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/><${TrioM} c=${c}/></div>
     <div class="vm-corps" data-nosnippet><div class="vm-vignette"><${CarteVue} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vm-carte vm-vign"/>
-    <a href="#carte" class="vm-vlien"><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
+    <a href="#carte" class="vm-vlien" onClick=${() => carteMes('carte_utilisee', (ANCR() ? 'ville' : 'accueil') + '_mobile', 'plein_ecran', { mode: 'prevision', couche: L === 'pluie' || L === 'nuages' ? 'ciel' : L })}><span>Pluie et radar autour de toi</span><b>Ouvrir la carte</b></a></div>
     <${Sept7} S=${S} c=${c}/><${BasV2} c=${c} S=${S} setL=${setL} mob/><${Autour} c=${c} setCity=${setCity} mob/></div>`;
 }
 
