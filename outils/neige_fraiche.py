@@ -14,15 +14,15 @@ Pour chaque heure du modèle et chaque point de la carte :
   d/neigecm/index.json  { "pas": 3, "k": 29.5, "h": [...], "w", "hh", "run" }
   d/neigecm/nHH.webp    cm en niveaux de gris, n = round(K x log2(1 + cm)), K = 29,5 ; moyenne par blocs de 2 x 2 de la grille 1500 x 938 puis léger lissage.
 Jamais bloquant : sans données lisibles ou sans neige nulle part, pas de dossier neigecm (le site n'affiche alors que « Pas de neige fraîche prévue »).
-Usage : python outils/neige_fraiche.py <dossier public> (le dossier qui contient d/ et img/)
+Usage : python outils/neige_fraiche.py <dossier d> (comme cumul_pluie.py ; img/ est lu à côté de d/)
 """
 import base64, datetime as dt, glob, io, json, math, os, shutil, sys, time
 import numpy as np
 from PIL import Image
 
 PAS, K = 3, 29.5
-P = sys.argv[1] if len(sys.argv) > 1 else 'public'
-D = f'{P}/d'
+D = (sys.argv[1] if len(sys.argv) > 1 else 'public/d').rstrip('/')
+P = os.path.dirname(D) or '.'   # dossier publié : d/ (données) et img/ (relief) côte à côte
 W, H = 1500, 938   # grille de la carte (hypso.webp, images de température)
 
 

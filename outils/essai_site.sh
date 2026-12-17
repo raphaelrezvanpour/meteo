@@ -11,6 +11,8 @@ if git fetch -q --depth 1 "$R" donnees-essai; then git archive FETCH_HEAD | tar 
 (cd "$T" && python outils/assemble.py)
 # couche « Cumul » de la carte : cumul prévu toutes les 3 h à partir des paquets de pluie (d/cumul) ; jamais bloquant
 timeout 300 python outils/cumul_pluie.py "$T/public/d" || echo "cumul : échec, couche Cumul sans images"
+# couche « Neige » de la carte : neige fraîche prévue en cm toutes les 3 h (d/neigecm, outils/neige_fraiche.py) ; jamais bloquant
+timeout 300 python outils/neige_fraiche.py "$T/public/d" || echo "neige fraîche : échec, couche Neige sans images"
 # version dans l'adresse des scripts et feuilles de style (le commit du site) : une mise à jour est prise tout de suite, sans attendre le cache du navigateur (10 min)
 sed -i -E "s#(src|href)=\"([a-z0-9/]+\.(js|css))\"#\1=\"\2?v=$V\"#g" "$T/public/index.html"
 # Cloudflare R2 (donnees.embelliemeteo.com, envoyé par outils/r2.py) : s'il répond et qu'il a été mis à jour il y a moins de 30 min, la page le note
@@ -38,10 +40,6 @@ copie $SP:pearome.json "$T/public/d/pearome.json" || { rm -f "$T/public/d/pearom
 rm -rf "$T/public/d/pi" "$T/public/d/pi.json"
 if copie $SP:pi.json "$T/public/d/pi.json"; then git archive $SP pi 2>/dev/null | tar -x -C "$T/public/d" 2>/dev/null || { rm -rf "$T/public/d/pi.json" "$T/public/d/pi"; echo "pas d'images AROME-PI"; }
 else rm -f "$T/public/d/pi.json"; echo "pas d'AROME-PI"; fi
-# couche Cumul de la carte de prévision (outils/cumul_pluie.py) : images du cumul d'après les paquets d/pluie-XX.json ; jamais bloquant (sans elle, la couche reste vide)
-python3 outils/cumul_pluie.py "$T/public/d" || echo "cumul : échec, pas de couche Cumul"
-# couche Neige (neige fraîche en cm, outils/neige_fraiche.py) : après la copie d'AROME-PI (pi/lpn.json, limite pluie-neige des premières heures) ; jamais bloquant
-python3 outils/neige_fraiche.py "$T/public" || echo "neige fraîche : échec, pas de couche Neige"
 # relevés frais (toutes les 15 min, branche radar) : remplacent ceux du pipeline 3 h s'ils sont plus récents
 if git show FETCH_HEAD:obs.json > "$T/obs_frais.json" 2>/dev/null; then python3 - "$T/obs_frais.json" "$T/public/d/obs.json" <<'PY' || true
 import json, sys
