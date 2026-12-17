@@ -2462,3 +2462,27 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 .map.cumul{background:#0E1621}.map.cumul canvas:first-child{visibility:hidden}.map.cumul .charge{display:none}
 /* couche Neige : message quand la partie visible n'a pas de neige fraîche (au-dessus des boutons de couches, sans cacher la ville) */
 .map .cu-vide{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);z-index:3;width:max-content;max-width:calc(100% - 32px);margin:0;padding:9px 16px;border-radius:18px;background:rgba(6,11,18,.82);color:#E8F0FA;font-size:14px;font-weight:500;line-height:1.35;text-align:center;pointer-events:none}.map .cu-vide[hidden]{display:none}
+/* « Plus de données » v2 (aperçu ?hplus=v2) : trois familles, fonds très légers, courbes fines, chiffres plus petits que la frise */
+.vm-p2{border-top:1px solid #E9E4DA;margin-top:8px;padding:0}
+.vm-fam{padding:2px 0 8px;border-bottom:1px solid #F0ECE4}.vm-fam:last-child{border-bottom:0}
+.vm-fam.f-alt{background:#F6F8FC}.vm-fam.f-air{background:#FCFAF6}.vm-fam.f-ciel{background:#F8F9FA}
+.vm-ft{padding-top:8px;height:21px;box-sizing:border-box;line-height:13px}
+.vm-fn{font-size:11px;font-weight:700;color:#3E5378;letter-spacing:.2px}
+.vm-fleg{font-weight:500;color:#8A93A3;margin-left:10px;font-size:10px}.vm-fleg small{font-size:inherit;color:#A9B0BC;margin-left:6px}
+.vm-fleg i{display:inline-block;width:14px;height:0;vertical-align:middle;margin:0 4px 0 8px}.vm-fleg i:first-child{margin-left:0}
+.vm-fleg .lg-i{border-top:1.6px solid #E08A2E}.vm-fleg .lg-n{border-top:1.6px dashed #7A5BE0}
+.vm-p2 .vm-xl{padding-top:5px;height:15px}
+.vm-alt,.vm-pr{display:block;overflow:visible}
+.vm-ai{fill:none;stroke:#E08A2E;stroke-width:1.6;stroke-linecap:round}.vm-aip{fill:#fff;stroke:#E08A2E;stroke-width:1.4}
+.vm-an{fill:none;stroke:#7A5BE0;stroke-width:1.5;stroke-dasharray:4 3;stroke-linecap:round}.vm-anp{fill:#7A5BE0}
+.vm-at{font-size:10.5px;font-weight:600;fill:#5D6578;text-anchor:middle;font-variant-numeric:tabular-nums}
+.vm-at.inv{fill:#A8673A}.vm-at.sm{font-size:9px;font-weight:600}.vm-at.sol{fill:#2F6FD0;font-weight:700}
+.vm-at.ne{fill:#5B3FC4;font-weight:700}.vm-at.ne.ici{fill:#fff;paint-order:stroke;stroke:#6A4FD8;stroke-width:3.2px;stroke-linejoin:round}
+.vm-pl2{fill:none;stroke:#8C9BB4;stroke-width:1.4}.vm-plp{fill:#fff;stroke:#8C9BB4;stroke-width:1.3}.vm-plp.ch{stroke:#C9372C}
+.vm-at.pr{font-weight:500;fill:#6B7385}.vm-at.pr.ch{fill:#C9372C;font-weight:700}
+.vm-x2>span{display:flex;flex-direction:column;align-items:center;justify-content:center;height:17px;font-size:10.5px;line-height:15px;font-weight:500;color:#6B7385;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vm-x2 b.fd{font-weight:700;color:#2F6FD0}.vm-x2 b.or1{font-weight:700;color:#B07A12}.vm-x2 b.or2{font-weight:700;color:#fff;background:#C9372C;border-radius:4px;padding:0 4px}
+.vm-x2 i.pt{display:block;width:3px;height:3px;border-radius:50%;background:#D5DAE2}
+.vm-nu>span{height:26px;justify-content:flex-start;padding-top:4px;box-sizing:border-box;gap:2px}
+.vm-nu i.jg{display:block;width:62%;max-width:30px;height:5px;border-radius:3px;background:#E6E9EE;overflow:hidden}.vm-nu i.jg>i{display:block;height:100%;background:#9AA3B2;border-radius:3px}
+.vm-nu small{font-size:10px;line-height:12px;color:#6B7385}.vm-nu em{font-style:normal;font-size:9px;color:#7C8AA5}
