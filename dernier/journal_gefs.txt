@@ -1,0 +1,8 @@
+/home/runner/work/meteo/meteo/outils/cartes_ensembles.py:81: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  t = dt.datetime.utcnow().replace(minute=0, second=0, microsecond=0)
+[   0.3 s] run 2026-12-17T00:00:00Z GEFS 31 membres , +6 à +384 h
+[  41.3 s] GEFS téléchargé : 8432 champs, 11656 requêtes, 1215 Mo en 41 s
+[  41.3 s] manquants (membre × échéance) : {'apcp': 0, 'csnow': 0, 't2m': 0, 't850': 0, 'gust': 0} ; 31 membres
+[  63.2 s] cartes : 9 × 19 images
+[  63.2 s] panaches : 704 points
+[  63.2 s] rendu en 22 s ; sortie 14.7 Mo
