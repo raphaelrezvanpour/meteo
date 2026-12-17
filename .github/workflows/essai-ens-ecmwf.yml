@@ -1,0 +1,23 @@
+name: Essai ensembles ECMWF (jetable)
+# Essai seulement : ne publie rien, résultats en artefact. Déclenché par un envoi sur la branche essai-ens-ecmwf-wf.
+on:
+  push:
+    branches: [essai-ens-ecmwf-wf]
+    paths: ['outils/essai_ens*', '.github/workflows/essai-ens-ecmwf.yml']
+permissions:
+  contents: read
+env:
+  PYTHONUNBUFFERED: '1'
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy requests
+      - run: python outils/essai_ens_sonde.py 2>&1 | tee sonde.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sonde, path: sonde.txt, retention-days: 5 }
