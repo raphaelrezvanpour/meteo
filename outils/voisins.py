@@ -10,7 +10,8 @@ Sources (licences relevées le 17/12/2026) :
              à défaut Wikidata (CC0) ; noms français des communes (Bâle, Zurich, Coire…) : Wikidata (CC0), par le numéro OFS (P771)
   Luxembourg communes et population : Registre national des personnes physiques, population par commune (CTIE, data.public.lu, CC0) ;
              coordonnées et codes postaux : Wikidata (CC0)
-  Localités  Belgique et Luxembourg : OpenStreetMap (ODbL), lieux « town » et « village » (sections de communes, villages)
+  Localités  Suisse : swisstopo (ci-dessus) ; Belgique, Luxembourg et compléments suisses : OpenStreetMap (ODbL), lieux « town », « village »
+             et « hamlet » (villages et lieux-dits habités) ; jamais les quartiers (suburb, quarter, neighbourhood, ni une localité collée à une ville)
   Montagne   sommets, cols, stations de ski : OpenStreetMap (ODbL), mêmes règles que outils/sommets.py
   Altitude   tuiles de relief Terrarium (Mapzen, AWS Open Data), comme outils/altitudes.py (communes) et outils/sommets.py (sommets)
 
@@ -27,7 +28,7 @@ Sorties (sortie/voisins/) :
   communes_voisins.json  communes puis localités, dans l'ordre où elles seront ajoutées à la fin de site/communes.json
   sommets_voisins.json   sommets, cols, stations à ajouter à la fin de site/sommets.json (sans ceux qui y sont déjà)
   deja_en_france.json    lieux de site/sommets.json qui sont en fait en Belgique, en Suisse ou au Luxembourg (rangés dans un département français
-                         par la règle des 9 km de sommets.py) : à trancher par Raph, rien n'est changé
+                         par la règle des 9 km de l'ancien sommets.py) : outils/voisins_integrer.py les déplace (bon canton), ancienne adresse redirigée
   sources.json           sources, licences, dates, comptes et avertissements
 """
 import csv, io, json, math, os, re, sys, time, unicodedata, zipfile
@@ -38,6 +39,7 @@ OUT = os.path.join('sortie', 'voisins'); os.makedirs(OUT, exist_ok=True)
 UA = {'User-Agent': 'EmbellieMeteo/1.0 (donnees ouvertes ; github.com)'}
 JOURNAL = {'sources': {}, 'avertissements': [], 'comptes': {}}
 ANNEE = time.gmtime().tm_year
+SEUIL_SOMMET = 1000   # sommets d'au moins 1 000 m (décision de Raph, 17/12 ; avant 1 500 m), comme outils/sommets.py
 # grille de prévision de collecte.py (W, H = 2250, 1406, 100 pixels par degré, Mercator) : 2 pixels de marge
 LON_MAX, LAT_MAX = -12.6 + 2250 / 100 - .02, 51.5 - .02
 
@@ -304,6 +306,7 @@ def suisse():
         o = max(L, key=lambda o: o['part']); c = nomc.get(o['bfs'])
         if not c or slug(re.sub(r'\s*\(.*\)$', '', loc)) in {slug(re.sub(r'\s*\(.*\)$', '', x)) for x in [c['nom']] + c['autres']}: continue
         if re.search(r'\d', loc): continue   # « Lausanne 25 », cases postales
+        if urbain(o['la'], o['lo'], C): continue   # quartiers de ville (Breganzona, Viganello à Lugano)
         Lx.append(dict(nom=loc, id=f'CHL{npa}{int(zz):02d}', dep=c['dep'], la=o['la'], lo=o['lo'], pop=0, autres=[], cps=[npa], parent=c['id']))
     if repli: avert(f'Suisse : {len(repli)} communes placées sur une de leurs localités (ni centre dans Wikidata, ni localité du même nom) : {repli[:30]}')
     sans_pop = sum(1 for c in C if not c['pop'])
@@ -384,24 +387,31 @@ def overpass(q, nom):
 ZONE = {'BE': 'area["ISO3166-1"="BE"][admin_level=2]->.a;', 'CH': 'area["ISO3166-1"="CH"][admin_level=2]->.a;', 'LU': 'area["ISO3166-1"="LU"][admin_level=2]->.a;'}
 
 
-def localites_osm(pays, communes):
-    """Villes et villages (place=town|village) d'OpenStreetMap qui ne sont pas déjà une commune : sections de communes, villages."""
-    E = overpass(ZONE[pays] + 'node["place"~"^(town|village)$"]["name"](area.a);out tags;', f'localités {pays}')
-    C = [c for c in communes if c['id'].startswith(pays)]; out = []
+def urbain(la, lo, C):
+    """Quartier ou section urbaine (Jambes à Namur, Breganzona à Lugano) : à moins de 4 km du centre d'une commune de 30 000 habitants ou plus,
+    ou à moins de 1,2 km du centre de n'importe quelle commune. Décision de Raph (17/12) : des villages et lieux-dits habités, pas de quartiers."""
+    return any(km(la, lo, c['la'], c['lo']) < (4 if (c['pop'] or 0) >= 3e4 else 1.2) for c in C if abs(c['la'] - la) < .05 and abs(c['lo'] - lo) < .07)
+
+
+def localites_osm(pays, communes, deja=()):
+    """Villes, villages et hameaux habités (place=town|village|hamlet) d'OpenStreetMap qui ne sont ni une commune, ni une localité déjà connue
+    (deja : localités officielles de swisstopo), ni un quartier (place=suburb|quarter|neighbourhood : jamais demandés ; voir aussi urbain())."""
+    E = overpass(ZONE[pays] + 'node["place"~"^(town|village|hamlet)$"]["name"](area.a);out tags;', f'localités {pays}')
+    C = [c for c in communes if c['id'].startswith(pays)]; out = []; cla, clo = np.array([c['la'] for c in C]), np.array([c['lo'] for c in C])
     noms = defaultdict(list)
-    for c in C:
+    for c in list(C) + list(deja):
         for x in [c['nom']] + c['autres']: noms[slug(x)].append(c)
     for e in E:
         t = e.get('tags', {}); n = t.get('name:fr') if pays == 'BE' and t.get('name:fr') else t.get('name')
         if not n or not dans_grille(e['lat'], e['lon']): continue
         n = n.split(' - ')[0].strip() if ' - ' in n and pays == 'BE' else n
-        proche = min(C, key=lambda c: km(e['lat'], e['lon'], c['la'], c['lo']))
-        if any(km(e['lat'], e['lon'], c['la'], c['lo']) < 6 for c in noms.get(slug(n), [])): continue   # c'est la commune elle-même
-        if km(e['lat'], e['lon'], proche['la'], proche['lo']) < 1: continue
+        proche = C[int(np.argmin((cla - e['lat']) ** 2 + ((clo - e['lon']) * math.cos(math.radians(e['lat']))) ** 2))]
+        if any(km(e['lat'], e['lon'], c['la'], c['lo']) < 6 for c in noms.get(slug(n), [])): continue   # c'est la commune (ou la localité) elle-même
+        if urbain(e['lat'], e['lon'], C): continue
         autres = [x for x in dict.fromkeys([t.get('name'), t.get('name:nl'), t.get('name:de'), t.get('name:lb')]) if x and x != n and ' - ' not in x]
         cp = [x for x in re.findall(r'\b\d{4}\b', t.get('postal_code') or t.get('addr:postcode') or '')][:1]
         out.append(dict(nom=n, id=f'{pays}N{e["id"]}', dep=proche['dep'], la=round(e['lat'], 4), lo=round(e['lon'], 4), pop=0, autres=autres, cps=cp, parent=proche['id']))
-    source(f'{pays.lower()}_localites', nom=f'OpenStreetMap, villes et villages ({pays})', url='https://www.openstreetmap.org/copyright',
+    source(f'{pays.lower()}_localites_osm', nom=f'OpenStreetMap, villes, villages et hameaux ({pays})', url='https://www.openstreetmap.org/copyright',
            licence='ODbL 1.0 (© les contributeurs d\'OpenStreetMap)', objets=len(E), gardes=len(out))
     return out
 
@@ -470,7 +480,7 @@ def sommets(pays, communes):
         if not dans_grille(la, lo): continue
         ty = 'station' if t.get('landuse') == 'winter_sports' or t.get('tourism') == 'ski_resort' else 'col' if t.get('mountain_pass') == 'yes' or t.get('natural') == 'saddle' else 'sommet'
         z = num(t.get('ele'))
-        if ty == 'sommet' and (z is None or z < 1500): continue
+        if ty == 'sommet' and (z is None or z < SEUIL_SOMMET): continue
         if ty == 'col' and z is not None and z < 300: continue
         nom = t['name']; fr = t.get('name:fr')
         if fr and fr != nom and fr not in nom: nom = f'{fr} / {nom}'   # Cervin / Matterhorn : le nom français d'abord, le nom local reste cherchable
@@ -485,7 +495,7 @@ def sommets(pays, communes):
     for s in S:
         m = 40075016 * math.cos(math.radians(s[3])) / 2 ** 7 / 256; b = bloc(7, s[3], s[4], int(15000 / m) + 2); c = b.shape[0] // 2
         s[7] = int(round(gaussian_filter(b, 15000 / 2.2 / m)[c, c]))
-    source(f'{pays.lower()}_montagne', nom=f'OpenStreetMap, sommets (≥ 1 500 m), cols et stations de ski ({pays})', url='https://www.openstreetmap.org/copyright',
+    source(f'{pays.lower()}_montagne', nom=f'OpenStreetMap, sommets (≥ 1 000 m), cols et stations de ski ({pays})', url='https://www.openstreetmap.org/copyright',
            licence='ODbL 1.0 (© les contributeurs d\'OpenStreetMap)', objets=len(E), gardes=len(S))
     return S
 
@@ -497,7 +507,8 @@ def main():
     hors = [x for x in COM if not dans_grille(x['la'], x['lo'])]
     if hors: avert(f'{len(hors)} communes hors de la grille de prévision (non gardées) : {[x["nom"] for x in hors][:40]}')
     COM = [x for x in COM if dans_grille(x['la'], x['lo'])]
-    LOC = [x for x in CHl if dans_grille(x['la'], x['lo'])] + localites_osm('BE', COM) + localites_osm('LU', COM)
+    CHl = [x for x in CHl if dans_grille(x['la'], x['lo'])]
+    LOC = CHl + localites_osm('CH', COM, CHl) + localites_osm('BE', COM) + localites_osm('LU', COM)
     ids = set()
     for x in COM + LOC:
         if x['id'] in ids: avert('identifiant en double : ' + x['id'])
@@ -517,7 +528,7 @@ def main():
     deja, garde = [], []
     for s in S:
         f = [p for p in FR if p[1] == s[1] and abs(p[3] - s[3]) < .01 and abs(p[4] - s[4]) < .014 and km(p[3], p[4], s[3], s[4]) < (1 if slug(p[0]) == slug(s[0]) else .15)]
-        if f: deja.append({'sommets_json': f[0], 'pays': s[5]}); continue
+        if f: deja.append({'sommets_json': f[0], 'dep': s[5]}); continue   # déjà dans sommets.json, rangé par erreur dans un département français : à déplacer
         garde.append(s)
     garde.sort(key=lambda s: ({'station': 0, 'sommet': 1, 'col': 2}[s[1]], -s[2])); V = []
     for s in garde:

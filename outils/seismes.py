@@ -213,7 +213,7 @@ def communes():
     global COMM
     if COMM is None:
         try:
-            c = [x for x in json.load(open('site/communes.json', encoding='utf-8')) if x[2][:1].isdigit()]   # communes françaises seulement (« hors de France » : None, comme avant)
+            c = json.load(open('site/communes.json', encoding='utf-8'))
             COMM = (np.array([x[3] for x in c]), np.array([x[4] for x in c]), np.array([x[5] or 0 for x in c]), [x[0] for x in c], [x[2] for x in c])
         except Exception as e:
             log('communes.json illisible :', e); COMM = False

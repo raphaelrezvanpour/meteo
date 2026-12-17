@@ -1,0 +1,174 @@
+{
+"note": "Belgique, Suisse, Luxembourg : « département » d'un lieu = code pays + province ou canton (ISO 3166-2), éventuellement suivi d'un morceau de fichier (CH-BE.2 : 2e fichier de prévisions du canton de Berne). [nom court, préposition]. Lu par le site (seulement quand un lieu de ces pays est demandé), outils/voisins_integrer.py et outils/seo_lieux.py.",
+"pays": {
+"BE": [
+"Belgique",
+"en Belgique",
+"belgique"
+],
+"CH": [
+"Suisse",
+"en Suisse",
+"suisse"
+],
+"LU": [
+"Luxembourg",
+"au Luxembourg",
+"luxembourg"
+]
+},
+"provinces": {
+"BE-BRU": [
+"Bruxelles-Capitale",
+"dans la Région de Bruxelles-Capitale"
+],
+"BE-VAN": [
+"Anvers",
+"dans la province d’Anvers"
+],
+"BE-VBR": [
+"Brabant flamand",
+"dans le Brabant flamand"
+],
+"BE-WBR": [
+"Brabant wallon",
+"dans le Brabant wallon"
+],
+"BE-VWV": [
+"Flandre-Occidentale",
+"en Flandre-Occidentale"
+],
+"BE-VOV": [
+"Flandre-Orientale",
+"en Flandre-Orientale"
+],
+"BE-WHT": [
+"Hainaut",
+"dans le Hainaut"
+],
+"BE-WLG": [
+"Liège",
+"dans la province de Liège"
+],
+"BE-VLI": [
+"Limbourg",
+"dans le Limbourg"
+],
+"BE-WLX": [
+"Luxembourg",
+"dans la province de Luxembourg"
+],
+"BE-WNA": [
+"Namur",
+"dans la province de Namur"
+],
+"CH-ZH": [
+"Zurich",
+"dans le canton de Zurich"
+],
+"CH-BE": [
+"Berne",
+"dans le canton de Berne"
+],
+"CH-LU": [
+"Lucerne",
+"dans le canton de Lucerne"
+],
+"CH-UR": [
+"Uri",
+"dans le canton d’Uri"
+],
+"CH-SZ": [
+"Schwytz",
+"dans le canton de Schwytz"
+],
+"CH-OW": [
+"Obwald",
+"dans le canton d’Obwald"
+],
+"CH-NW": [
+"Nidwald",
+"dans le canton de Nidwald"
+],
+"CH-GL": [
+"Glaris",
+"dans le canton de Glaris"
+],
+"CH-ZG": [
+"Zoug",
+"dans le canton de Zoug"
+],
+"CH-FR": [
+"Fribourg",
+"dans le canton de Fribourg"
+],
+"CH-SO": [
+"Soleure",
+"dans le canton de Soleure"
+],
+"CH-BS": [
+"Bâle-Ville",
+"dans le canton de Bâle-Ville"
+],
+"CH-BL": [
+"Bâle-Campagne",
+"dans le canton de Bâle-Campagne"
+],
+"CH-SH": [
+"Schaffhouse",
+"dans le canton de Schaffhouse"
+],
+"CH-AR": [
+"Appenzell Rhodes-Extérieures",
+"dans le canton d’Appenzell Rhodes-Extérieures"
+],
+"CH-AI": [
+"Appenzell Rhodes-Intérieures",
+"dans le canton d’Appenzell Rhodes-Intérieures"
+],
+"CH-SG": [
+"Saint-Gall",
+"dans le canton de Saint-Gall"
+],
+"CH-GR": [
+"Grisons",
+"dans le canton des Grisons"
+],
+"CH-AG": [
+"Argovie",
+"dans le canton d’Argovie"
+],
+"CH-TG": [
+"Thurgovie",
+"dans le canton de Thurgovie"
+],
+"CH-TI": [
+"Tessin",
+"dans le canton du Tessin"
+],
+"CH-VD": [
+"Vaud",
+"dans le canton de Vaud"
+],
+"CH-VS": [
+"Valais",
+"dans le canton du Valais"
+],
+"CH-NE": [
+"Neuchâtel",
+"dans le canton de Neuchâtel"
+],
+"CH-GE": [
+"Genève",
+"dans le canton de Genève"
+],
+"CH-JU": [
+"Jura",
+"dans le canton du Jura"
+],
+"LU": [
+"Luxembourg",
+"au Luxembourg"
+]
+}
+}
