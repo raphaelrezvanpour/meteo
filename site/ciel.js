@@ -429,25 +429,30 @@
   function arbreRond(R, x, y, r, col) { var o = '<path d="M' + f1(x - .9) + ' ' + f1(y) + 'l.5 -' + f1(r * 1.1) + 'h.8l.5 ' + f1(r * 1.1) + 'z"/>', i; for (i = 0; i < 5; i++) o += '<circle cx="' + f1(x + R.u(-r * .55, r * .55)) + '" cy="' + f1(y - r * 1.25 + R.u(-r * .3, r * .3)) + '" r="' + f1(r * R.u(.45, .62)) + '"/>'; return '<g fill="' + col + '">' + o + '</g>'; }
 
   // ---------- plaine : collines à la toscane, champs de blé et de lavande qui ondulent, allée de cyprès, ferme sur la crête, montgolfière ----------
+  // (couleurs discrètes, du même poids que la montagne et la ville : les prévisions au-dessus restent ce qu'on regarde)
   function panoPlaine(kind, lum0, w, hp, gid) {
     var lum = cielLum(kind, lum0), P = palette(kind, lum), a = Math.min(.92, voile(kind, lum) * 1.1);
     var tc = lum === 'aube' ? [40, 22, 52] : [10, 22, 46], C = {};
     ['far', 'mid', 'front', 'snow', 'mist'].forEach(function (x) { C[x] = mixA(rgb(P[x]), tc, a); });
     var sky = rgb(P.sky[2]), R = rng('toscane'), big = w > W, nuit = lum === 'nuit', aube = lum === 'aube', MT = big ? 60 : 0, sc = big ? 1 : .7;
-    function m(hex, t) { return mixA(rgb(hex), tc, a * (t == null ? .75 : t)); }
-    var loin = mixA(rgb(C.far), sky, .35), vert = m(nuit ? '#2A3A5E' : aube ? '#6A5E7E' : '#5E8A6A'), vert2 = m(nuit ? '#223152' : aube ? '#5A4F70' : '#4C7558');
-    var ble = m(nuit ? '#3A4466' : aube ? '#C79A7A' : '#D8B868'), ble2 = m(nuit ? '#333D5E' : aube ? '#B6896F' : '#C9A452'), lav = m(nuit ? '#3A3866' : aube ? '#8E6E9A' : '#8C7BC0'), lav2 = m(nuit ? '#33325C' : aube ? '#7F6290' : '#7A69B0');
+    // couleurs tirées des mêmes plans que la montagne et la ville (C.far, C.mid, C.front, déjà teintés par le ciel), avec juste une pointe
+    // de vert, de lavande et de blé : le décor reste reconnaissable sans attirer l'œil plus que les prévisions au-dessus
+    var K = (nuit ? .12 : aube ? .2 : .23) * (COUVERTS[kind] || kind === 'brouillard' ? .8 : 1);
+    // les grandes surfaces (collines, prairie) à peine teintées ; les deux champs, petits, gardent un peu plus de leur couleur ; la nuit, des champs aussi sombres que la colline
+    var loin = mixA(rgb(C.far), sky, .35), vert = mix(nuit ? mixA(rgb(C.mid), rgb(C.far), .3) : mixA(rgb(C.far), rgb(C.mid), .56), '#6F9563', K), vert2 = mix(mixA(rgb(C.mid), rgb(C.front), nuit ? .7 : .45), '#4F7352', K * .75), colline = mix(mixA(rgb(C.far), sky, .12), '#7C9C72', K * .6);
+    var lav = mix(nuit ? C.mid : mixA(rgb(C.far), rgb(C.mid), .5), '#9A86C6', K * 1.15), lav2 = mix(lav, C.mid, .14), ble = mix(nuit ? mixA(rgb(C.mid), rgb(C.far), .15) : mixA(rgb(C.far), rgb(C.mid), .3), '#D8B464', K * 1.8), ble2 = mix(ble, C.mid, .12);
     var sombre = mixA(rgb(C.front), [6, 12, 24], .3);
+    function m(hex, t) { return mix(C.far, hex, t); }
     var s = '<svg width="' + w + '" height="' + (hp + MT) + '" viewBox="0 0 ' + w + ' ' + (hp + MT) + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + (hp + MT) + 'px;display:block;overflow:hidden"><g transform="translate(0,' + MT + ')">';
     function col(base, bosses) { return function (x) { var y = base; bosses.forEach(function (b) { var d = (x - b[0] * w) / (b[2] * w); y -= b[1] * hp * Math.exp(-d * d); }); return y; }; }
     function rempli(f, c, x0, x1) { x0 = x0 == null ? -10 : x0; x1 = x1 == null ? w + 10 : x1; var d = 'M' + f1(x0) + ' ' + hp, x; for (x = x0; x <= x1; x += 6) d += 'L' + f1(x) + ' ' + f1(f(x)); return '<path d="' + d + 'L' + f1(x1) + ' ' + hp + 'Z" fill="' + c + '"/>'; }
     // montgolfière et oiseaux dans le ciel (de jour et à l'aube)
     if (!nuit && big) { var bx = w * (big ? .4 : .62), by = -MT + (big ? 18 : 8), br = 9 * sc + 3;
-      s += '<g class="mg" fill="' + m(aube ? '#E79A6E' : '#E58A5A', .4) + '"><path d="M' + f1(bx) + ' ' + f1(by + br * 2.3) + 'c' + f1(-br * 1.25) + ' ' + f1(-br * .9) + ' ' + f1(-br * 1.15) + ' ' + f1(-br * 2.4) + ' 0 ' + f1(-br * 2.4) + 'c' + f1(br * 1.15) + ' 0 ' + f1(br * 1.25) + ' ' + f1(br * 1.5) + ' 0 ' + f1(br * 2.4) + 'z"/><path d="M' + f1(bx) + ' ' + f1(by + br * 2.3) + 'c' + f1(-br * .4) + ' ' + f1(-br * .9) + ' ' + f1(-br * .4) + ' ' + f1(-br * 2.4) + ' 0 ' + f1(-br * 2.4) + 'c' + f1(br * .4) + ' 0 ' + f1(br * .4) + ' ' + f1(br * 1.5) + ' 0 ' + f1(br * 2.4) + 'z" fill="' + m('#F6D27A', .4) + '"/><rect x="' + f1(bx - br * .22) + '" y="' + f1(by + br * 2.55) + '" width="' + f1(br * .44) + '" height="' + f1(br * .32) + '" fill="' + sombre + '"/></g>'; }
+      s += '<g class="mg" fill="' + m(aube ? '#E79A6E' : '#E58A5A', .5) + '"><path d="M' + f1(bx) + ' ' + f1(by + br * 2.3) + 'c' + f1(-br * 1.25) + ' ' + f1(-br * .9) + ' ' + f1(-br * 1.15) + ' ' + f1(-br * 2.4) + ' 0 ' + f1(-br * 2.4) + 'c' + f1(br * 1.15) + ' 0 ' + f1(br * 1.25) + ' ' + f1(br * 1.5) + ' 0 ' + f1(br * 2.4) + 'z"/><path d="M' + f1(bx) + ' ' + f1(by + br * 2.3) + 'c' + f1(-br * .4) + ' ' + f1(-br * .9) + ' ' + f1(-br * .4) + ' ' + f1(-br * 2.4) + ' 0 ' + f1(-br * 2.4) + 'c' + f1(br * .4) + ' 0 ' + f1(br * .4) + ' ' + f1(br * 1.5) + ' 0 ' + f1(br * 2.4) + 'z" fill="' + m('#F6D27A', .45) + '"/><rect x="' + f1(bx - br * .22) + '" y="' + f1(by + br * 2.55) + '" width="' + f1(br * .44) + '" height="' + f1(br * .32) + '" fill="' + sombre + '"/></g>'; }
     if (big) s += oiseaux(R, w, -MT * .4 + hp * .06, 5, mixA(rgb(C.front), sky, .2));
     // collines du fond, très douces
     var am = big ? 1 : .7, H1 = col(hp * .58, [[.1, .2 * am, .18], [.38, .14 * am, .2], [.7, .24 * am, .2], [1, .16 * am, .18]]), H2 = col(hp * .68, [[.22, .26 * am, .16], [.55, .2 * am, .2], [.9, .22 * am, .16]]);
-    s += rempli(H1, loin) + rempli(H2, mixA(rgb(vert), sky, .35));
+    s += rempli(H1, loin) + rempli(H2, colline);
     // la colline des champs : bandes de blé et de lavande qui suivent la pente
     var H3 = col(hp * .82, [[.38, .4 * am, .2], [.75, .16 * am, .22]]), i;
     s += rempli(H3, vert);
@@ -467,7 +472,7 @@
     var cy_ = '';
     for (i = 0; i < (big ? 7 : 4); i++) { var t = i / (big ? 6 : 3), x = fx + (1 - t) * w * (big ? .09 : .16) * -1 + t * 0 - 18 * k, y = H3(x) + (1 - t) * 12 * k; cy_ += cypres(R, x, y + 2, (.55 + t * .2) * k, sombre); }
     s += cy_;
-    s += '<g fill="' + mixA(rgb(ble), [20, 14, 10], .45) + '"><path d="M' + f1(fx - 12 * k) + ' ' + f1(fy) + 'v' + f1(-9 * k) + 'l' + f1(12 * k) + ' ' + f1(-5 * k) + 'l' + f1(12 * k) + ' ' + f1(5 * k) + 'v' + f1(9 * k) + 'z"/><path d="M' + f1(fx + 8 * k) + ' ' + f1(fy) + 'v' + f1(-17 * k) + 'l' + f1(4 * k) + ' ' + f1(-3 * k) + 'l' + f1(4 * k) + ' ' + f1(3 * k) + 'v' + f1(17 * k) + 'z"/></g>';
+    s += '<g fill="' + mix(sombre, mixA(rgb(ble), [20, 14, 10], .45), .45) + '"><path d="M' + f1(fx - 12 * k) + ' ' + f1(fy) + 'v' + f1(-9 * k) + 'l' + f1(12 * k) + ' ' + f1(-5 * k) + 'l' + f1(12 * k) + ' ' + f1(5 * k) + 'v' + f1(9 * k) + 'z"/><path d="M' + f1(fx + 8 * k) + ' ' + f1(fy) + 'v' + f1(-17 * k) + 'l' + f1(4 * k) + ' ' + f1(-3 * k) + 'l' + f1(4 * k) + ' ' + f1(3 * k) + 'v' + f1(17 * k) + 'z"/></g>';
     s += fumee(fx - 6 * k, fy - 14 * k, nuit ? '#9FB2D8' : '#FFFFFF');
     if (nuit || aube) s += '<rect class="fe0" x="' + f1(fx - 4 * k) + '" y="' + f1(fy - 6 * k) + '" width="' + f1(2.6 * k) + '" height="' + f1(2.6 * k) + '" fill="#FFD98A"/><rect class="fe1" x="' + f1(fx + 10.5 * k) + '" y="' + f1(fy - 12 * k) + '" width="' + f1(2 * k) + '" height="' + f1(2.6 * k) + '" fill="#FFD98A"/>';
     // premier plan : la prairie et un grand arbre seul
