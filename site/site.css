@@ -2503,7 +2503,7 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 .s2-cp{background:color-mix(in srgb,#E0A11E calc(var(--q,0)*85%),#FBF6EA);font-weight:600}
 .s2-p{font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap}.s2-p small{display:block;color:#7A869E;font-size:11px;white-space:normal}.s2-pn{font-size:11px;color:#7A869E;white-space:normal;grid-column:span 3}
 .s2-nous{background:#F4F7FB;border-radius:8px;border-bottom-color:transparent;padding-left:8px;padding-right:8px;margin:2px -8px}.s2-nous .scm-v,.s2-nous .s2-p{font-weight:700}
-.s2-pe{border-bottom:0;padding-top:9px}
+.s2-pe{border-bottom:0;padding-top:9px}.s2 .scm-n small{white-space:normal;overflow:visible}
 .s2-mq{margin:-4px 0 8px;padding:6px 9px;border:1px dashed #C9D3E3;border-radius:8px;font-size:12px;color:#5B6680}
 .s2-av{margin-top:16px;border:1px solid #D5DCE7;border-radius:12px;overflow:hidden}
 .s2-avb{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:11px 13px;border:0;background:#F7F9FC;color:#13224A;font:500 14px Geist,system-ui,sans-serif;text-align:left;cursor:pointer}

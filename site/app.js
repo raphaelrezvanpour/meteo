@@ -3507,7 +3507,7 @@ function S2Mod({ J, d, nous, pea }) {
     ${det && html`<span class="s2-f">${mo ? mo.map(s2Case) : [0, 1, 2, 3].map(() => s2Case(null))}</span>`}<span class="s2-p">${r < .05 ? 'sec' : s2mm(r) + NB + 'mm'}</span><span class="scm-v">${lo == null ? '—' : fr(Math.round(lo)) + '°'}</span><span class="scm-v">${hi == null ? '—' : fr(Math.round(hi)) + '°'}</span></div>`;
   const ord = ['aro', 'ifs', 'arp', 'icon', 'gfs', 'ens'], L = [...J.mods].sort((a, b) => ord.indexOf(a.k) - ord.indexOf(b.k));
   return html`<div class="s2">
-    <div class=${'s2-r s2-h' + (det ? '' : ' s2-nd')}><span/>${det && html`<span class="s2-f">${S2MOM.map(m => html`<span>${m}</span>`)}</span>`}<span class="s2-p">Pluie</span><span class="scm-v">Mini</span><span class="scm-v">Maxi</span></div>
+    <div class=${'s2-r s2-h' + (det ? '' : ' s2-nd')}><span/>${det && html`<span class="s2-f">${S2MOM.map(m => html`<span>${m}</span>`)}</span>`}<span class="s2-p">${d.sn > 0 ? 'Pluie, neige' : 'Pluie'}</span><span class="scm-v">Mini</span><span class="scm-v">Maxi</span></div>
     ${lig('Notre prévision', '', det ? nous : null, (d.R || 0), d.lo, d.hi, ' s2-nous' + (det ? '' : ' s2-nd'))}
     ${L.map(m => lig(S2N[m.k][0], S2N[m.k][1] + (m.k === 'ens' ? '' : ''), m.mo, m.r, d.lo + m.dn, d.hi + m.dx, det ? '' : ' s2-nd'))}
     ${pea && html`<div class="s2-r s2-pe"><span class="scm-n"><b>Chances de pluie</b><small>ensemble AROME (PE-AROME)</small></span><span class="s2-f">${pea.map(v => html`<span class="s2-c s2-cp" style=${`--q:${(v / 100).toFixed(2)}`}>${v}${NB}%</span>`)}</span><span class="s2-p s2-pn">au moins 1${NB}mm en 3${NB}h</span></div>`}
@@ -3534,7 +3534,7 @@ function ScF2({ d, c, i, x }) {
   const sous = fi != null ? `Fiabilité ${s2Conf(fi)} · ${fi}${NB}% : accord d’AROME, ARPEGE et ICON${pea ? ' et de l’ensemble AROME' : ''}` : !d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')}`;
   const lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
   const liste = () => html`<ul class="sc-l">${R.S.map((s, n) => html`<li class="sc-s" style=${`--sc:${s.col}`}><span class="sc-pc"><b>${s.pc}${NB}%</b><i style=${`width:${s.pc}%`}/></span>
-      <${Ic} n=${s.ic} s=${40}/><span class="sc-tx"><small>${lab(n)}${ensP && s === R.nous ? html` · <em>notre prévision</em>` : ''}</small><b>${s.t}</b><span>${s.mm && html`${s.mm} · `}maxi ${s.hi}° · mini ${s.lo}°</span></span></li>`)}</ul>`;
+      <${Ic} n=${s.ic} s=${40}/><span class="sc-tx"><small>${lab(n)}${ensP && s === R.nous ? html` · <em>notre prévision</em>` : ''}</small><b>${s.t}</b><span>${s.mm && html`${s.mm} · `}maxi ${fr(s.hi)}° · mini ${fr(s.lo)}°</span></span></li>`)}</ul>`;
   const contre = !ensP ? s2Contre(R, d) : null, nV = G ? G.M : 133;
   const ph = J ? s2Phrase(J, d, nous) : '';
   return html`<${FenD} t=${titre} sous=${sous} x=${x}>
