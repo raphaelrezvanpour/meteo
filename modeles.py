@@ -295,6 +295,54 @@ def suit_glisse(Z, dT):
     16/12 sur les 34 746 communes, mêmes pas pluvieux dès J+5 : « neige à +2° ou plus » 990 -> 1 588 pas, « 1° ou plus, iso 0 sous le lieu » 76 -> 145 ;
     avec ce décalage 1 115 et 98). dT NaN : rien ; NaN de Z gardés."""
     return np.asarray(Z, 'f8') + np.nan_to_num(np.asarray(dT, 'f8')) / GR
+# 3) réglage validé par Raph le 17/12 (étude du maxi / mini des jours, rejeu des archives du 10 au 16/12) : lus dans les pas de 3 h des jours, le maxi est
+#    trop bas et le mini trop haut, même après la correction des biais des stations (mélange qui lisse la journée, pas de 3 h qui ratent le pic) :
+#    maxi + 0,5 °C et mini - 0,2 °C pour les jours de Paris lus dans les jours (pas dans les heures AROME) jusqu'à J+5, là où la médiane GEFS ne pèse
+#    pas encore sur le maxi (poids_ens('tx') == 0). Écart moyen du maxi, jeu élargi (~200 stations) : 1,32 -> 1,01 °C à J+2, 1,29 -> 1,00 à J+3,
+#    1,23 -> 1,02 à J+4, 1,39 -> 1,03 à J+5. Décalage posé au pas du maxi et au pas du mini de chaque jour, interpolé entre les deux (comme glisse) :
+#    courbe continue, jamais plus de 0,5 °C sur un pas ; iso 0 et limite pluie-neige suivent (suit_glisse, 77 m au plus).
+CORR_EXT = (.5, -.2)   # (maxi, mini), °C
+def corrige_extremes(jours, R0=None, NH=0, c=None):
+    """Maxi + c[0] et mini + c[1] des jours de Paris (instants de [minuit, minuit[ heure de Paris) lus dans les pas des jours : jours dont l'échéance
+    (jours depuis la date du run IFS, comme glisse_jours) a poids_ens(l, 'tx') == 0, après le jour du run AROME R0, et que les heures AROME (R0 + 1 à
+    R0 + NH h) couvrent sur moins de 18 h (sinon le site et la vérification lisent ces heures-là, pas les jours : J+1 ne bouge pas).
+    Modifie jours['t'] en place ; renvoie (décalage pas x points, dates corrigées) ou (None, [])."""
+    from zoneinfo import ZoneInfo
+    PZ = ZoneInfo('Europe/Paris'); cx, cn = CORR_EXT if c is None else c
+    RI = heure(jours['run']); h = np.asarray(jours['pas'], 'f8'); T = np.array(jours['t'], 'f8').T; n = T.shape[1]   # pas x points
+    cnt = {}
+    for k in range(1, int(NH or 0) + 1):
+        d_ = (R0 + dt.timedelta(hours=k)).astimezone(PZ).date(); cnt[d_] = cnt.get(d_, 0) + 1
+    d0 = (R0 + dt.timedelta(hours=1)).astimezone(PZ).date() if R0 is not None else None
+    J, faits = [], []
+    for d in sorted({(RI + dt.timedelta(hours=float(s))).astimezone(PZ).date() for s in h}):
+        m0 = dt.datetime(d.year, d.month, d.day, tzinfo=PZ); d1 = d + dt.timedelta(days=1); m1 = dt.datetime(d1.year, d1.month, d1.day, tzinfo=PZ)
+        a, b = (m0 - RI).total_seconds() / 3600, (m1 - RI).total_seconds() / 3600; it = (h >= a) & (h < b)
+        if poids_ens((d - RI.date()).days, 'tx') <= 0 and (d0 is None or d > d0) and cnt.get(d, 0) < 18 and it.sum() >= 4:
+            with np.errstate(all='ignore'): mx, mn = np.nanmax(T[it], 0), np.nanmin(T[it], 0)
+            J.append((a, b, (1., 1., 0.), mx + cx, mn + cn, np.full(n, np.nan))); faits.append(d.isoformat())
+        else: J.append((a, b, (0., 0., 0.), np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan)))   # décalage nul à tous ses pas
+    if not faits: return None, []
+    T2, _ = glisse(h, T, np.zeros_like(T), J)
+    jours['t'] = [[round(float(x), 1) for x in r] for r in T2.T]
+    return np.array(jours['t'], 'f8').T - T, faits
+def suit_jours(jours, D):
+    """Iso 0 des jours (z0, et z0mv, iso 0 virtuel du mélange) et limite pluie-neige l7 déplacés de D / GR (D : décalage de température, pas x points ;
+    voir suit_glisse), là où D n'est pas nul. Avec z0mv : z0 = max(0, z0mv) comme dans le mélange ; sans : « sol » (0) gardé. Renvoie le décalage maximal (m)."""
+    D = np.nan_to_num(np.asarray(D, 'f8')); bouge = np.abs(D) > 1e-6
+    if not bouge.any(): return 0.
+    def lit(k):
+        v = jours.get(k)
+        if not v or len(v) != D.shape[1] or len(v[0]) != D.shape[0]: return None
+        return np.array([[np.nan if x is None else x for x in r] for r in v], 'f8').T
+    def ecrit(k, Z): jours[k] = [[None if not np.isfinite(x) else int(round(float(x))) for x in r] for r in Z.T]
+    Zv, Z0, L7 = lit('z0mv'), lit('z0'), lit('l7')
+    if Zv is not None:
+        Zv = np.where(bouge & np.isfinite(Zv), suit_glisse(Zv, D), Zv); ecrit('z0mv', Zv)
+        if Z0 is not None: ecrit('z0', np.where(bouge & np.isfinite(Zv), np.maximum(0., np.round(Zv)), Z0))
+    elif Z0 is not None: ecrit('z0', np.where(bouge & np.isfinite(Z0) & (Z0 > 0), np.maximum(0., suit_glisse(Z0, D)), Z0))
+    if L7 is not None: ecrit('l7', np.where(bouge & np.isfinite(L7), np.maximum(0., suit_glisse(L7, D)), L7))
+    return float(np.abs(D).max() / GR)
 _POIDS = {}
 def poids_appris(partie, param, ech, zA, defaut, f=None):
     """Poids des modèles appris sur les archives par outils/poids.py (biais/poids.json), pour une partie ('horaire' : échéance comptée depuis le run AROME ;
@@ -780,6 +828,24 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             except Exception as e: print('jours au pas de 3 h : impossible, pas de 6 h au-delà de 144 h :', repr(e)[:200], flush=True)
         try: debiaise(None, None, jours, zA, la, lo)
         except Exception as e: print('biais des jours non corrigés :', repr(e)[:150], flush=True)
+        # maxi + 0,5 °C et mini - 0,2 °C des jours lus dans les pas des jours jusqu'à J+5 (réglage du 17/12, voir CORR_EXT), après la correction des biais ;
+        # l'iso 0 et la limite pluie-neige suivent. Version finale archivée (j_mixf_t, j_st_mixf_t : ce que le site affiche, à l'altitude AROME)
+        if os.environ.get('CORR_EXTREMES', '1') != '0':
+            try:
+                t_av = jours['t']; D, faits = corrige_extremes(jours, R0, NH)
+                if D is not None:
+                    try: zmax = suit_jours(jours, D)
+                    except Exception as e: zmax = None; print('maxi / mini des jours : iso 0 et limite non déplacés :', repr(e)[:150], flush=True)
+                    print('maxi / mini des jours corrigés (+', CORR_EXT[0], '/', CORR_EXT[1], '°C) :', ', '.join(x[5:] for x in faits), '; décalage moyen', round(float(np.mean(np.abs(D))), 2),
+                          '°C ; iso 0 et limite pluie-neige déplacées de', 'rien (erreur)' if zmax is None else f'{round(zmax)} m au plus', flush=True)
+                else: print('maxi / mini des jours : aucun jour à corriger', flush=True)
+            except Exception as e: jours['t'] = t_av; print('maxi / mini des jours non corrigés :', repr(e)[:150], flush=True)
+        if nA:
+            try:
+                ip = {int(s): j for j, s in enumerate(jours['pas'])}; kk = [ip[int(s)] for s in AR['j_pas']]; TF = np.array(jours['t'], 'f4')[:, kk].T   # pas d'origine x points
+                AR['j_mixf_t'] = TF[:, :nA]
+                if len(SA): AR['j_st_mixf_t'] = TF[:, SA].astype('f2')
+            except Exception as e: print('historique : version finale des jours non archivée :', repr(e)[:150], flush=True)
         print('mélange des jours :', 'IFS', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', '+ GFS' if G else '', flush=True)
     # 3) tendances au-delà : GFS (toutes les 12 h après 240 h) et run de contrôle GEFS (toutes les 6 h), températures à l'altitude AROME
     tend = None
