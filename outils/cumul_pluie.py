@@ -12,7 +12,7 @@ Le site calcule le cumul « d'ici l'heure choisie » par différence de deux ima
 cumul à maintenant), avec un passage en douceur entre deux paliers.
 Usage : python outils/cumul_pluie.py <dossier d>
 """
-import base64, io, json, os, sys
+import base64, glob, io, json, os, shutil, sys
 import numpy as np
 from PIL import Image
 
@@ -22,12 +22,15 @@ D = sys.argv[1] if len(sys.argv) > 1 else 'public/d'
 
 
 def heures():
-    k = 0
-    while os.path.exists(f'{D}/pluie-{k:02d}.json'):
-        lot = json.load(open(f'{D}/pluie-{k:02d}.json'))
-        for h in sorted(lot, key=int):
-            yield int(h), lot[h]
-        k += 1
+    """heures de pluie disponibles, dans l'ordre : tous les paquets présents (assemble.py ne garde que ceux d'après l'heure courante,
+    pluie-00.json peut donc manquer) ; un paquet illisible est sauté"""
+    H = {}
+    for f in sorted(glob.glob(f'{D}/pluie-[0-9][0-9].json')):
+        try:
+            H.update({int(h): b for h, b in json.load(open(f)).items()})
+        except (ValueError, OSError) as e:
+            print(f'cumul : {os.path.basename(f)} illisible ({e}), sauté')
+    return sorted(H.items())
 
 
 def mm(b64):
@@ -59,27 +62,46 @@ def lisse(a):
 
 
 def main():
-    os.makedirs(f'{D}/cumul', exist_ok=True)
-    tot = None
-    liste = []
+    C = f'{D}/cumul'
+    shutil.rmtree(C, ignore_errors=True)
+    tot, liste, d = None, [], None
     for h, b in heures():
-        v = mm(b)
+        try:
+            v = mm(b)
+        except Exception as e:
+            print(f'cumul : heure {h} illisible ({e}), sautée')
+            continue
         if tot is None:
             tot = np.zeros_like(v)
+            os.makedirs(C, exist_ok=True)
+            # point de départ : cumul nul juste avant la première heure lue (le site calcule des différences entre deux images)
+            if h > 1 and (h - 1) % PAS == 0:
+                z = np.zeros(reduit(tot).shape, np.uint8)
+                Image.fromarray(z, 'L').save(f'{C}/c{h - 1:02d}.webp', quality=90, method=6)
+                liste.append(h - 1)
+        if v.shape != tot.shape:
+            print(f'cumul : heure {h} de taille différente, sautée')
+            continue
         tot += v
         if h % PAS == 0:
             d = np.clip(np.round(K * lisse(reduit(tot))), 0, 255).astype(np.uint8)
-            Image.fromarray(d, 'L').save(f'{D}/cumul/c{h:02d}.webp', quality=90, method=6)
+            Image.fromarray(d, 'L').save(f'{C}/c{h:02d}.webp', quality=90, method=6)
             liste.append(h)
-            hh, w = d.shape
+    if d is None:
+        # pas de pluie prévue lisible : pas de couche Cumul (le site n'affiche alors rien), mais rien ne casse
+        shutil.rmtree(C, ignore_errors=True)
+        print('cumul : aucune heure de pluie lisible, pas de cumul')
+        return
+    hh, w = d.shape
     run = None
     try:
         run = json.load(open(f'{D}/previsions.json')).get('run')
     except Exception:
         pass
-    json.dump({'pas': PAS, 'k': K, 'h': liste, 'w': int(w), 'hh': int(hh), 'run': run}, open(f'{D}/cumul/index.json', 'w'))
-    t = sum(os.path.getsize(f'{D}/cumul/c{h:02d}.webp') for h in liste)
-    print(f'cumul : {len(liste)} images, {t / 1024:.0f} Ko au total ({t / len(liste) / 1024:.0f} Ko par image), grille {w} x {hh}')
+    json.dump({'pas': PAS, 'k': K, 'h': liste, 'w': int(w), 'hh': int(hh), 'run': run}, open(f'{C}/index.json', 'w'))
+    t = sum(os.path.getsize(f'{C}/c{h:02d}.webp') for h in liste)
+    print(f'cumul : {len(liste)} images (heures {liste[0]} à {liste[-1]}), {t / 1024:.0f} Ko au total, grille {w} x {hh}')
 
 
-main()
+if __name__ == '__main__':
+    main()
