@@ -3468,7 +3468,7 @@ const gfs7 = (D8, L) => { const J = D && D.jours; if (!J || !J.pas_gfs || !J.pas
   const n = j.map(d => `${d.p.j} ${d.p.d}`), t = MAJ(n.length === 1 ? n[0] : n.slice(0, -1).join(', ') + ' et ' + n[n.length - 1]);
   return `${t}${NB}: le modèle européen IFS (ECMWF) n’est publié que toutes les 6${NB}h à cette échéance ; les heures intermédiaires suivent l’évolution du modèle américain GFS, publié toutes les 3${NB}h.`; };
 const P37 = 7, T7A = 9, T7m = 2.4;
-/* ---------- ce qui a changé dans la prévision (aperçu, seulement avec ?evol dans l'adresse) ----------
+/* ---------- ce qui a changé dans la prévision depuis la dernière visite (mémoire de ce navigateur, par lieu ; ?evol=0 pour la cacher) ----------
    Sous le titre « Les prochains jours » : une ligne repliée qui résume en une phrase (« plus humide vendredi, un peu plus doux samedi ») et se déroule
    jour par jour (« 6 mm au lieu de 2 mm »). Référence : ce que CE navigateur a vu lors d'une visite précédente du lieu (dernier relevé d'au moins EVT,
    comme le fil des 10 jours), mémorisé pour tous les lieux consultés ; à défaut, plus tard peut-être, la prévision précédente calculée côté serveur.
@@ -3566,7 +3566,7 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
     s.addEventListener('transitionend', fin); t = setTimeout(fin, 900); }, [ouv]);
   const nT = T.map(o => o.n), lT = nT.length === 1 ? `Jour ${nT[0]}` : `Jours ${nT.slice(0, -1).join(', ')} et ${nT[nT.length - 1]}`;
   const tete = html`<div class="t7tete"><h2>Les prochains jours</h2><span class="t7maj">${majL(D.run)}</span><button type="button" class=${'t7gb' + (gr ? ' on' : '')} onClick=${vue} aria-label=${gr ? 'Voir en tableau' : 'Voir en graphique'} title=${gr ? 'Voir en tableau' : 'Voir en graphique'}>${gr ? G10T : G10I}<span>${gr ? 'Tableau' : 'Graphique'}</span></button></div>`;
-  const evo = EVQ && html`<${Evol} D8=${D8} c=${c}/>`;
+  const evo = EVQ !== '0' && html`<${Evol} D8=${D8} c=${c}/>`;
   if (gr) return html`<section class="vm-7 t7 t7j">${tete}${evo}<${Graphe10} S=${S} c=${c}/></section>`;
   return html`<section class="vm-7 t7 t7j">${tete}${evo}
     <div class="t7jg">${W7.slice(0, 3).map(jour)}</div>
