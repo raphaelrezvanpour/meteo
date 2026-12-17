@@ -47,6 +47,9 @@ jobs:
         run: |
           M="${{ github.event.inputs.mode }}"
           if [ -z "$M" ] && [ "${{ github.event_name }}" = push ]; then M=calcul; fi
+          # tâche programmée : d'après la ligne cron qui l'a lancée, pas d'après l'heure (GitHub les lance parfois avec plusieurs heures de retard :
+          # celle de 7 h 17 partie à 23 h se prenait pour une capture, refusée hors créneau, et le calcul ne se faisait plus)
+          if [ -z "$M" ] && [ "${{ github.event_name }}" = schedule ]; then case "${{ github.event.schedule }}" in '17 7 * * *') M=calcul ;; *) M=capture ;; esac; fi
           if [ -z "$M" ]; then if [ "$(date -u +%H)" -ge 12 ]; then M=capture; else M=calcul; fi; fi
           echo "mode=$M" >> $GITHUB_OUTPUT; echo "mode : $M"
       - name: Capture de ce que le site affiche
