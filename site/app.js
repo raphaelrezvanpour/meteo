@@ -1232,30 +1232,40 @@ const rangs = (L, rg = {}) => { L.forEach(o => { const g = o.k + o.dep; o.row = 
 // communes seules (pluie dans l'heure, altitude, position) : lues au démarrage ; sommets, cols et stations (sommets.json, 276 Ko) seulement pour la recherche ou un sommet demandé.
 // communes.json et sommets.json : repris de index.html (EMB_PRE, preF) quand il les a déjà demandés (lieu affiché hors des grandes villes), sinon lus ici
 // CI = communes puis sommets, dans cet ordre : le rang d'une commune dans CI (IXC, fichier pluie1h) ne change pas quand les sommets arrivent
-// CI = communes françaises, puis sommets.json, puis les lieux lus à la demande (site/complements/, outils/voisins_integrer.py) : sommets français de
-// 1 000 à 1 500 m (sommets-bas.json) et Belgique, Suisse, Luxembourg (be.json, ch.json, lu.json). Un visiteur français ne les télécharge jamais, sauf si
-// sa recherche trouve peu de choses ; un lieu de ces pays (adresse, ville retenue, adresse IP) fait lire le fichier de son pays.
-let CIc = null, LC = null, LS = null, LB = null; const LX = {}, RGS = {}, majCI = () => (CI = [...(LC || []), ...(LS || []), ...(LB || []), ...Object.values(LX).flat()]);
+// CI = communes françaises, puis sommets.json, puis les lieux lus à la demande : index de recherche de site/complements/recherche/ (outils/voisins_integrer.py).
+// Communes et localités de Belgique, de Suisse et du Luxembourg (be.json, ch.json, lu.json, ~175 ko compressés pour les trois) : lues en arrière-plan à
+// l'ouverture de la recherche, ou pour un lieu de ces pays (adresse, ville retenue, adresse IP). Montagne (montagne-fr.json : sommets français de 1 000
+// à 1 500 m ; montagne-be, -ch, -lu : sommets, cols, stations) : seulement quand la recherche la demande (voir Find) ou pour un de ses lieux.
+// Un visiteur qui ne cherche rien ne télécharge rien de tout cela (décision de Raph, 17/12 : ne pas alourdir le site).
+let CIc = null, LC = null, LS = null; const LX = {}, LM = {}, RGS = {}, majCI = () => (CI = [...(LC || []), ...(LS || []), ...Object.values(LM).flat(), ...Object.values(LX).flat()]);
 const indexC = () => CIc || (CIc = preF('communes.json').then(r => r.json()).then(C => { LC = rangs(C.map(c => lieu(c, 'c'))); majCI(); return LC; }));
 const index = () => CIp || (CIp = Promise.all([indexC(), preF('sommets.json').then(r => r.json()).catch(() => [])]).then(([Lc, P]) => { LS = rangs(P.map(p => lieu(p, 's')), RGS); return majCI(); }));
-// complements.json (seo_lieux) : noms des provinces et cantons, adresses hors règle simple, emprise des fichiers étrangers ; lu avec le premier complément
+// complements.json (seo_lieux) : noms des provinces et cantons, adresses hors règle simple, emprise des fichiers étrangers ; lu pour un lieu de ces
+// fichiers (page ouverte) ou avec la montagne, jamais pour la seule ouverture de la recherche (les index apportent les noms des provinces et cantons)
 let DEPE = {}, CPLS = null; const CPL = {}, cplSeo = () => CPLS || (CPLS = fetch('seo/complements.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))
-  .then(o => { if (o.provinces) DEPE = o.provinces; for (const k in o.exceptions || {}) apprend(k, o.exceptions[k]); NAVA.cpl = o; return o; }));
-// sommets de 1 000 à 1 500 m (après sommets.json : les rangs d'un même département se suivent, fichier d/s/<dép>.b.webp) ; Belgique, Suisse, Luxembourg
-// lus pendant la frappe, mais décodés (JSON.parse : plusieurs centaines de ko) seulement quand le visiteur marque une pause de 250 ms, puis
-// préparés par tranches de 8 ms : la frappe dans la recherche n'attend jamais la fin (plusieurs milliers de lieux par fichier)
+  .then(o => { if (o.provinces) Object.assign(DEPE, o.provinces); for (const k in o.exceptions || {}) apprend(k, o.exceptions[k]); NAVA.cpl = o; return o; }));
+// index lus pendant la frappe, mais décodés (JSON.parse) seulement quand le visiteur marque une pause de 250 ms, puis préparés par tranches de 8 ms :
+// la frappe dans la recherche n'attend jamais la fin (plusieurs milliers de lieux par fichier). Chaque fichier garde l'ordre de collecte.py : le rang
+// d'un lieu parmi ceux de son « département » (BE-WNA, CH-VS.2, 74.b) est sa ligne dans d/c/<dép>.webp ou d/s/<dép>.webp
 let FRAPPE = 0; const auRepos = () => new Promise(ok => { const f = () => performance.now() - FRAPPE > 250 ? ok() : setTimeout(f, 60); f(); }),
   litRepos = (u, vide) => fetch(u).then(r => r.ok ? r.text() : '').catch(() => '').then(t => auRepos().then(() => { try { return t ? JSON.parse(t) : vide; } catch { return vide; } }));
 const tranches = (A, k, rg) => new Promise(ok => { const out = []; let i = 0; const pas = () => { const t = performance.now(); while (i < A.length && performance.now() - t < 8) { const o = lieu(A[i++], k); o.s = slug(o.n); if (o.al) o.sa = o.al.map(slug); out.push(o); }
   if (i < A.length) setTimeout(pas, 0); else { rangs(out, rg); ok(out); } }; pas(); });
-const indexB = () => CPL.b || (CPL.b = index().then(() => Promise.all([litRepos('complements/sommets-bas.json', []), cplSeo()]))
-  .then(([P]) => tranches(P, 's', RGS)).then(L => { LB = L; majCI(); }));
-const paysV = cc => CPL[cc] || (CPL[cc] = Promise.all([indexC(), litRepos(`complements/${cc.toLowerCase()}.json`, {}), cplSeo()])
-  .then(([, o]) => Promise.all([tranches(o.c || [], 'c', {}), tranches(o.s || [], 's', {})])).then(([a, b]) => { LX[cc] = [...a, ...b]; majCI(); }));
-const tousCompl = () => Promise.all([indexB(), paysV('BE'), paysV('CH'), paysV('LU')]);
-// un lieu d'après son identifiant (et son « département », s'il est connu) : fichier de son pays, ou des sommets de 1 000 à 1 500 m, lu au besoin
-const cherche = (id, dep) => { const f = () => (CI || []).find(x => x.id === id), pc = paysDe(dep) ? dep.slice(0, 2) : /^c[A-Z]{2}/.test(id) ? id.slice(1, 3) : null;
-  return (id[0] === 'p' ? index() : indexC()).then(() => f() || (pc ? paysV(pc).then(f) : id[0] === 'p' ? (/\.b/.test(dep || '') ? indexB() : tousCompl()).then(f) : null)); };
+const prov = o => { if (o && o.pr) Object.assign(DEPE, o.pr); return o || {}; };
+// communes et localités d'un pays (BE, CH, LU)
+const paysV = cc => CPL[cc] || (CPL[cc] = Promise.all([indexC(), litRepos(`complements/recherche/${cc.toLowerCase()}.json`, {})])
+  .then(([, o]) => tranches(prov(o).c || [], 'c', {})).then(L => { LX[cc] = L; majCI(); }));
+const tousPays = () => Promise.all(['BE', 'CH', 'LU'].map(paysV));
+// montagne d'un pays (fr : sommets français de 1 000 à 1 500 m, après sommets.json ; be, ch, lu) ; avec complements.json (adresses hors règle simple)
+const montV = k => CPL['m' + k] || (CPL['m' + k] = Promise.all([index(), litRepos(`complements/recherche/montagne-${k}.json`, {}), cplSeo()])
+  .then(([, o]) => tranches(prov(o).s || [], 's', {})).then(L => { LM[k] = L; majCI(); }));
+const touteMontagne = () => Promise.all(['fr', 'be', 'ch', 'lu'].map(montV));
+// un lieu d'après son identifiant (et son « département », s'il est connu) : index de son pays, ou de la montagne, lu au besoin ; pour un lieu de
+// ces fichiers, complements.json aussi (adresse hors règle simple, emprise des fichiers voisins pour « Autour de… »)
+const cherche = (id, dep) => { const f = () => (CI || []).find(x => x.id === id), pc = paysDe(dep) ? dep.slice(0, 2) : /^c[A-Z]{2}/.test(id) ? id.slice(1, 3) : null, b = /\.b/.test(dep || '');
+  // fichier du lieu demandé tout de suite, en même temps que communes.json ou sommets.json (pas l'un après l'autre)
+  const x = id[0] === 'c' ? pc && paysV(pc) : pc ? montV(pc.toLowerCase()) : b ? montV('fr') : null; if (pc || b) cplSeo();
+  return (id[0] === 'p' ? index() : indexC()).then(() => f() || (x ? Promise.all([x, cplSeo()]).then(f) : id[0] === 'p' ? touteMontagne().then(f) : null)); };
 const enVille = o => o.k === 'c' && V.find(v => slug(v.n) === o.s && DEP(v) === o.dep);
 const mmh = v => v < 5 ? Math.round(v * 2) / 2 : Math.round(v);
 // cumuls sur une période ou une journée : pas de fausse précision, « moins de 1 » puis des nombres entiers
@@ -2265,8 +2275,13 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
 /* ---------- recherche et cadre ---------- */
 const PicR = ({ t }) => html`<svg class="ri" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t === 'sommet' || t === 'mont' ? html`<path d="M3 19L10 6l4 7 2-3 5 9z"/>` : t === 'col' ? html`<path d="M3 18c4-1 5-9 9-9s5 8 9 9"/><path d="M9 14h6"/>` : t === 'station' ? html`<path d="M4 20L20 6M8 8l2 2M3 15l6 6"/><circle cx="17" cy="16" r="2"/>` : html`<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>`}</svg>`;
 const DEPN = Object.fromEntries('01Ain,02Aisne,03Allier,04Alpes-de-Haute-Provence,05Hautes-Alpes,06Alpes-Maritimes,07Ardèche,08Ardennes,09Ariège,10Aube,11Aude,12Aveyron,13Bouches-du-Rhône,14Calvados,15Cantal,16Charente,17Charente-Maritime,18Cher,19Corrèze,2ACorse-du-Sud,2BHaute-Corse,21Côte-d’Or,22Côtes-d’Armor,23Creuse,24Dordogne,25Doubs,26Drôme,27Eure,28Eure-et-Loir,29Finistère,30Gard,31Haute-Garonne,32Gers,33Gironde,34Hérault,35Ille-et-Vilaine,36Indre,37Indre-et-Loire,38Isère,39Jura,40Landes,41Loir-et-Cher,42Loire,43Haute-Loire,44Loire-Atlantique,45Loiret,46Lot,47Lot-et-Garonne,48Lozère,49Maine-et-Loire,50Manche,51Marne,52Haute-Marne,53Mayenne,54Meurthe-et-Moselle,55Meuse,56Morbihan,57Moselle,58Nièvre,59Nord,60Oise,61Orne,62Pas-de-Calais,63Puy-de-Dôme,64Pyrénées-Atlantiques,65Hautes-Pyrénées,66Pyrénées-Orientales,67Bas-Rhin,68Haut-Rhin,69Rhône,70Haute-Saône,71Saône-et-Loire,72Sarthe,73Savoie,74Haute-Savoie,75Paris,76Seine-Maritime,77Seine-et-Marne,78Yvelines,79Deux-Sèvres,80Somme,81Tarn,82Tarn-et-Garonne,83Var,84Vaucluse,85Vendée,86Vienne,87Haute-Vienne,88Vosges,89Yonne,90Territoire de Belfort,91Essonne,92Hauts-de-Seine,93Seine-Saint-Denis,94Val-de-Marne,95Val-d’Oise'.split(',').map(x => [x.slice(0, 2), x.slice(2)]));
+// mots de montagne, sur la recherche normalisée : col, pic, piz, mont, dent, aiguille, pointe… suivis d'un autre mot (« col », « mont » seuls sont aussi
+// le début de Colmar, de Montpellier) ; Matterhorn, Urirotstock, Hohspitz, Oberaarjoch : en fin de mot
+const MOT_MONT = /(?:^|-)(?:col|colle|passo|pass|pic|piz|pizzo|mont|monte|dent|dents|aiguille|aiguilles|pointe|tete|cret|cime|cima|sommet|signal|glacier)-|(?:horn|stock|spitz|spitze|joch|grat|gipfel)(?:-|$)/;
 function Find({ pick, cls = 'find', rid = 'res', ph = 'Ville, col ou sommet', lab = 'Ville, code postal ou station', zone, sansSt }) { const [q, setQ] = useState(''), [i, setI] = useState(0), [open, setOpen] = useState(false), [, up] = useState(0), [att, setAtt] = useState(false), s = slug(q.trim()).replace(/^-|-$/g, '');
-  useEffect(() => { if (open) { index().then(() => up(x => x + 1)).catch(console.warn); tousCompl().then(() => up(x => x + 1)).catch(console.warn); } }, [open]);   // communes déjà là (démarrage) : sommets, cols et stations ajoutés à la première ouverture ; Belgique, Suisse, Luxembourg et sommets de 1 000 à 1 500 m lus en arrière-plan (résultats complétés dès qu'ils arrivent)   // communes déjà là (démarrage) : sommets, cols et stations ajoutés à la première ouverture
+  // communes déjà là (démarrage) : sommets, cols et stations ajoutés à la première ouverture ; communes et localités de Belgique, de Suisse et du
+  // Luxembourg lues en arrière-plan (résultats complétés dès qu'ils arrivent)
+  useEffect(() => { if (open) { index().then(() => up(x => x + 1)).catch(console.warn); tousPays().then(() => up(x => x + 1)).catch(console.warn); } }, [open]);
   // résultats : communes d'abord (les plus peuplées en tête), puis sommets et cols, puis stations de ski ; chaque ligne dit où et à quelle altitude
   const st = !sansSt && 'chamonix'.startsWith(s) ? [{ st: 1, n: 'Chamonix, la neige', d: 'Page Montagne', ic: 'mont', k: 'chamonix' }] : [], rang = x => x.k === 'c' ? 0 : x.ty === 'station' ? 2 : 1,
     // hors de France : autre nom trouvé (Antwerpen -> Anvers), commune d'une localité (Verbier : Val de Bagnes), province ou canton et pays
@@ -2280,9 +2295,15 @@ function Find({ pick, cls = 'find', rid = 'res', ph = 'Ville, col ou sommet', la
       if (x.sa) { const a = x.sa.find(y => y === s) ? -1 : x.sa.some(y => y.startsWith(s)) ? 0 : x.sa.some(y => y.includes('-' + s)) ? 1 : 9; return a; } return 9; },
     R = !s ? [] : CI ? [...st, ...(/^\d/.test(s) ? V.filter(v => !v.com && v.cp.startsWith(s)).map(v => ({ v, n: v.n, d: v.cp, ic: 'pin' })) : []), ...CI.filter(x => !x.cache).map(x => [sc(x), x]).filter(p => p[0] < 9)
       .sort((p, q) => p[0] - q[0] || rang(p[1]) - rang(q[1]) || (q[1].pop || 0) - (p[1].pop || 0) || (ref ? dkm(ref.la, ref.lo, p[1].la, p[1].lo) - dkm(ref.la, ref.lo, q[1].la, q[1].lo) : 0) || (q[1].z || 0) - (p[1].z || 0)).slice(0, 8).map(p => ligne(p[1]))].slice(0, 8) : [...st, ...V.filter(v => slug(v.n).startsWith(s)).map(v => ({ v, n: v.n, d: DEPN[DEP(v)] || v.cp, ic: 'pin' }))].slice(0, 6),
+    // montagne (sommets français de 1 000 à 1 500 m, sommets, cols et stations de Belgique, de Suisse, du Luxembourg : ~170 ko) lue seulement si la
+    // recherche la demande, après une pause de la frappe : un mot de montagne suivi d'un autre mot (« col de… », « mont Rachais », « dent Blanche »),
+    // ou, dès 3 lettres, aucun lieu dont le nom (ou un autre nom, ou un code postal) commence ainsi (Rachais, Grand-Saint-Bernard, Cervin, Säntis).
+    // « Grenoble », « Zermatt », « Montpellier » ou « Colmar » ne la font jamais lire.
+    veut = CI && LS && LX.BE && LX.CH && LX.LU && s.length >= 3 && !/^\d/.test(s) && !LM.ch && (MOT_MONT.test(s + (/[\s'’-]$/.test(q) ? '-' : '')) || !CI.some(x => !x.cache && sc(x) <= 0)),
     ok = r => { if (!r) return; MESURE.ev('recherche_lieu', { lieu: r.n, type: r.st ? 'station' : r.c && r.c.k !== 'c' ? r.c.ty || 'sommet' : 'commune', zone: zone || (cls === 'find' ? 'haut' : 'accueil') }); if (r.c) { setAtt(true); commune(r.c).then(v => { setAtt(false); pick({ v, dep: 'recherche' }); setQ(''); setOpen(false); document.activeElement.blur(); }).catch(e => { console.warn(e); setAtt(false); }); return; } pick({ ...r, dep: 'recherche' }); setQ(''); setOpen(false); document.activeElement.blur(); };
+  useEffect(() => { if (!veut) return; const t = setTimeout(() => touteMontagne().then(() => up(x => x + 1)).catch(console.warn), 300); return () => clearTimeout(t); }, [veut, s]);
   return html`<div class=${cls} onFocusOut=${e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0C1522" stroke-width="2.200" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></svg><input type="text" role="combobox" aria-expanded=${open && !!s} aria-controls=${rid} aria-label=${lab} placeholder=${ph} autocomplete="off" value=${q} onFocus=${() => setOpen(true)} onInput=${e => { FRAPPE = performance.now(); setQ(e.target.value); setI(0); setOpen(true); }} onKeyDown=${e => { if (e.key === 'ArrowDown') { e.preventDefault(); setI(Math.min(R.length - 1, i + 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setI(Math.max(0, i - 1)); } else if (e.key === 'Enter') ok(R[i]); else if (e.key === 'Escape') { setQ(''); setOpen(false); } }}/>
-  ${open && s && html`<div class="res" id=${rid} role="listbox">${R.map((r, j) => html`<button type="button" role="option" aria-selected=${j === i} onClick=${() => ok(r)}><${PicR} t=${r.ic}/><span class="rt"><strong>${r.n}</strong><span class="mu">${r.d}</span></span></button>`)}${att && html`<p>Chargement de la commune…</p>`}${!R.length && html`<p>${CI ? 'Aucun lieu de ce nom en France, en Belgique, en Suisse ou au Luxembourg.' : 'Chargement de la liste des communes…'}</p>`}</div>`}</div>`; }
+  ${open && s && html`<div class="res" id=${rid} role="listbox">${R.map((r, j) => html`<button type="button" role="option" aria-selected=${j === i} onClick=${() => ok(r)}><${PicR} t=${r.ic}/><span class="rt"><strong>${r.n}</strong><span class="mu">${r.d}</span></span></button>`)}${att && html`<p>Chargement de la commune…</p>`}${!R.length && html`<p>${!CI ? 'Chargement de la liste des communes…' : veut || (CPL.mch && !LM.ch) ? 'Recherche parmi les sommets, cols et stations…' : 'Aucun lieu de ce nom en France, en Belgique, en Suisse ou au Luxembourg.'}</p>`}</div>`}</div>`; }
 // tempête en cours ou attendue (même règle que la page Tempêtes) : vigilance vent orange ou rouge en cours, ou rafales d'au moins 100 km/h prévues dans une grande ville d'ici 48 h.
 // Hors tempête, l'onglet du bas « Tempêtes » laisse la place à « Suivis » (la page reste dans Suivis). Essai : ?tempete=1 force le mode tempête, ?tempete=0 l'enlève, ?tempete=auto revient à la règle (retenu dans localStorage emb-tempete).
 const TEMPETE_F = (() => { try { const m = /[?&]tempete=(0|1|auto)\b/.exec(location.search); if (m) m[1] === 'auto' ? localStorage.removeItem('emb-tempete') : localStorage.setItem('emb-tempete', m[1]); return localStorage.getItem('emb-tempete'); } catch { return null; } })();

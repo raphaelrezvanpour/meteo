@@ -40,6 +40,9 @@ UA = {'User-Agent': 'EmbellieMeteo/1.0 (donnees ouvertes ; github.com)'}
 JOURNAL = {'sources': {}, 'avertissements': [], 'comptes': {}}
 ANNEE = time.gmtime().tm_year
 SEUIL_SOMMET = 1000   # sommets d'au moins 1 000 m (décision de Raph, 17/12 ; avant 1 500 m), comme outils/sommets.py
+# Belgique et Luxembourg : aucun sommet n'atteint 1 000 m ; à partir de 550 m, leurs points culminants (signal de Botrange 694 m, Kneiff 560 m)
+# et les autres sommets de l'Ardenne et des Hautes Fagnes sont cherchables (relevé sur le premier téléchargement du 17/12 : « Botrange » ne donnait rien)
+SEUIL_PAYS = {'BE': 550, 'LU': 550}
 # grille de prévision de collecte.py (W, H = 2250, 1406, 100 pixels par degré, Mercator) : 2 pixels de marge
 LON_MAX, LAT_MAX = -12.6 + 2250 / 100 - .02, 51.5 - .02
 
@@ -273,6 +276,10 @@ def suisse():
                           part=float((col(r, 'Adressenanteil', 'Part d adresses') or '100').rstrip('%').replace(',', '.') or 0)))
         except Exception:
             continue
+    # Liechtenstein : présent dans le répertoire suisse des localités, sans canton (« CH- » au premier téléchargement) ; hors du périmètre
+    li = {o['com'] for o in O if not o['kt'] or o['kt'] == 'FL'}
+    if li: dit('Liechtenstein laissé de côté :', len(li), 'communes', sorted(li)[:12])
+    O = [o for o in O if o['kt'] and o['kt'] != 'FL']
     if len(O) < 3000: raise SystemExit(f'répertoire des localités suisses : {len(O)} lignes lues seulement, colonnes {list(R[0].keys()) if R else []}')
     if O and abs(O[0]['la']) > 90: raise SystemExit('coordonnées suisses en LV95, pas en degrés : mauvais fichier')
     W = wikidata_classe('P771', lambda c: re.fullmatch(r'\d{1,4}', c) is not None, ['fr', 'de', 'it', 'rm'], 'Q70208', 2000)
@@ -281,14 +288,14 @@ def suisse():
     P = suisse_population()
     G = defaultdict(list)
     for o in O: G[o['bfs']].append(o)
-    C = []; repli = []
+    C = []; repli = []; repli_id = set()
     for bfs, L in G.items():
         nom = L[0]['com']; kt = Counter(o['kt'] for o in L).most_common(1)[0][0]; w = W.get(bfs, {'labels': {}, 'coord': None, 'pop': None})
         meme = [o for o in L if slug(o['loc']) == slug(re.sub(r'\s*\(.*\)$', '', nom))]
         if w.get('coord') and w['coord'][0] is not None and min(km(*w['coord'], o['la'], o['lo']) for o in L) < 8: la, lo = w['coord']   # centre (Wikidata), s'il est bien dans la commune
         else:
             o = max(meme or L, key=lambda o: o['part']); la, lo = o['la'], o['lo']
-            if not meme: repli.append(nom)
+            if not meme: repli.append(nom); repli_id.add('CH' + bfs)
         cps = sorted({o['npa'] for o in (meme or L)}); cps += sorted({o['npa'] for o in L} - set(cps))
         fr = w['labels'].get('fr')
         aff = nom
@@ -309,6 +316,15 @@ def suisse():
         if urbain(o['la'], o['lo'], C): continue   # quartiers de ville (Breganzona, Viganello à Lugano)
         Lx.append(dict(nom=loc, id=f'CHL{npa}{int(zz):02d}', dep=c['dep'], la=o['la'], lo=o['lo'], pop=0, autres=[], cps=[npa], parent=c['id']))
     if repli: avert(f'Suisse : {len(repli)} communes placées sur une de leurs localités (ni centre dans Wikidata, ni localité du même nom) : {repli[:30]}')
+    # territoires sans commune (forêt domaniale « Staatswald Galm », territoire commun « Comunanza Cadenazzo/Monteceneri ») : un numéro OFS,
+    # mais ni habitants, ni localité du même nom, ni centre dans Wikidata ; ce ne sont pas des lieux où l'on cherche la météo
+    faux = {c['id'] for c in C if not c['pop'] and c['id'] in repli_id}
+    if faux:
+        avert(f'Suisse : {len(faux)} territoires sans habitants ni localité laissés de côté : {[c["nom"] for c in C if c["id"] in faux]}')
+        C = [c for c in C if c['id'] not in faux]
+        for x in Lx:   # localités rattachées à un de ces territoires : commune la plus proche
+            if x['parent'] in faux:
+                p = min(C, key=lambda c: km(x['la'], x['lo'], c['la'], c['lo'])); x['parent'], x['dep'] = p['id'], p['dep']
     sans_pop = sum(1 for c in C if not c['pop'])
     if sans_pop: avert(f'Suisse : {sans_pop} communes sans population')
     return C, Lx
@@ -332,16 +348,21 @@ def luxembourg():
         except Exception: return None
     corps = [r for r in R[1:] if len(r) == len(h)]
     texte = max(range(len(h)), key=lambda j: sum(1 for r in corps if num(r[j]) is None and re.search('[A-Za-z]', r[j])))
-    nums = [j for j in range(len(h)) if sum(1 for r in corps if num(r[j]) is not None) > .9 * len(corps)]
-    jp = max(nums, key=lambda j: sum(num(r[j]) or 0 for r in corps)) if nums else None
+    nums = [j for j in range(len(h)) if sum(1 for r in corps if num(r[j]) is not None) > .9 * len(corps) and not re.search(r'(?i)code|^id|numero', h[j])]
+    # fichier de 2026 : COMMUNE_CODE, COMMUNE_NOM, FEMMES_MINEURES, HOMMES_MINEURS, FEMMES_MAJEURES, HOMMES_MAJEURS : la population est leur SOMME
+    # (au premier téléchargement du 17/12, la plus grande colonne seule avait été prise : les femmes majeures, 57 315 habitants pour Luxembourg-Ville)
+    parts = [j for j in nums if re.search(r'(?i)femme|homme|female|male|frau|mann|mineur|majeur', h[j])]
+    tot = [j for j in nums if re.search(r'(?i)total|population|habitants|einwohner', h[j])]
+    cols = tot[:1] if tot else parts if len(parts) >= 2 else [max(nums, key=lambda j: sum(num(r[j]) or 0 for r in corps))] if nums else []
     P = {}
     for r in corps:
         n = r[texte].strip()
         if not n or re.match(r'(?i)total|grand-duch', n): continue
-        P[n] = int(num(r[jp])) if jp is not None and num(r[jp]) is not None else None
+        vals = [num(r[j]) for j in cols]
+        P[n] = int(sum(vals)) if vals and None not in vals else None
     if not 90 <= len(P) <= 110: avert(f'Luxembourg : {len(P)} communes lues dans le RNPP (attendu : 100)')
     source('lu_population', nom='Registre national des personnes physiques (CTIE), population par commune', url=u, licence='CC0 1.0 (data.public.lu)',
-           communes=len(P), colonnes=h, colonne_nom=h[texte], colonne_population=h[jp] if jp is not None else None)
+           communes=len(P), colonnes=h, colonne_nom=h[texte], colonnes_population=[h[j] for j in cols])
     q = sparql('''SELECT ?item ?coord ?fr ?lb ?de ?cp WHERE { ?item wdt:P17 wd:Q32 ; wdt:P31 ?c . ?c wdt:P279* wd:Q15284 .
       FILTER NOT EXISTS { ?item wdt:P576 ?fin } OPTIONAL { ?item wdt:P625 ?coord } OPTIONAL { ?item wdt:P281 ?cp }
       OPTIONAL { ?item rdfs:label ?fr FILTER(lang(?fr) = "fr") } OPTIONAL { ?item rdfs:label ?lb FILTER(lang(?lb) = "lb") }
@@ -361,11 +382,16 @@ def luxembourg():
     L, sans = [], []
     for n, pop in sorted(P.items(), key=lambda x: -(x[1] or 0)):
         nom = n.strip().title() if n.isupper() else n.strip()
-        es = [e for e in par_nom.get(slug(nom), []) if e['coord'] and e['coord'][0] and 49.4 < e['coord'][0] < 50.2 and 5.7 < e['coord'][1] < 6.6]
+        # nom officiel avec une barre (« Redange/Attert », non retrouvée au premier téléchargement) : « Redange-sur-Attert », puis « Redange »
+        var = list(dict.fromkeys([slug(nom), slug(nom.replace('/', ' sur ')), slug(nom.split('/')[0])]))
+        es = []
+        for k in var:
+            es = [e for e in par_nom.get(k, []) if e['coord'] and e['coord'][0] and 49.4 < e['coord'][0] < 50.2 and 5.7 < e['coord'][1] < 6.6]
+            if es: break
         if not es: sans.append(nom); continue
         e = max(es, key=lambda e: len(e['cps']))
-        if e['labels'].get('fr') and slug(e['labels']['fr']) == slug(nom): nom = e['labels']['fr']   # « ESCH-SUR-ALZETTE » -> « Esch-sur-Alzette »
-        autres = [x for x in dict.fromkeys([e['labels'].get('lb'), e['labels'].get('de')]) if x and x != nom]
+        if e['labels'].get('fr') and slug(e['labels']['fr']) in var: nom = e['labels']['fr']   # « ESCH-SUR-ALZETTE » -> « Esch-sur-Alzette », « Redange/Attert » -> « Redange-sur-Attert »
+        autres = [x for x in dict.fromkeys([e['labels'].get('lb'), e['labels'].get('de'), n.strip() if '/' in n else None]) if x and x != nom]
         L.append(dict(nom=nom, id='LU' + slug(nom).replace('-', '').upper(), dep='LU', la=e['coord'][0], lo=e['coord'][1], pop=pop or 0, autres=autres, cps=sorted(e['cps'])))
     if sans: avert(f'Luxembourg : {len(sans)} communes non retrouvées dans Wikidata (laissées de côté, à rapprocher à la main) : {sans}')
     return L
@@ -481,7 +507,7 @@ def sommets(pays, communes):
         if not dans_grille(la, lo): continue
         ty = 'station' if t.get('landuse') == 'winter_sports' or t.get('tourism') == 'ski_resort' else 'col' if t.get('mountain_pass') == 'yes' or t.get('natural') == 'saddle' else 'sommet'
         z = num(t.get('ele'))
-        if ty == 'sommet' and (z is None or z < SEUIL_SOMMET): continue
+        if ty == 'sommet' and (z is None or z < SEUIL_PAYS.get(pays, SEUIL_SOMMET)): continue
         if ty == 'col' and z is not None and z < 300: continue
         nom = t['name']; fr = t.get('name:fr')
         if fr and fr != nom and fr not in nom: nom = f'{fr} / {nom}'   # Cervin / Matterhorn : le nom français d'abord, le nom local reste cherchable
@@ -496,7 +522,7 @@ def sommets(pays, communes):
     for s in S:
         m = 40075016 * math.cos(math.radians(s[3])) / 2 ** 7 / 256; b = bloc(7, s[3], s[4], int(15000 / m) + 2); c = b.shape[0] // 2
         s[7] = int(round(gaussian_filter(b, 15000 / 2.2 / m)[c, c]))
-    source(f'{pays.lower()}_montagne', nom=f'OpenStreetMap, sommets (≥ 1 000 m), cols et stations de ski ({pays})', url='https://www.openstreetmap.org/copyright',
+    source(f'{pays.lower()}_montagne', nom=f'OpenStreetMap, sommets (≥ {SEUIL_PAYS.get(pays, SEUIL_SOMMET)} m), cols et stations de ski ({pays})', url='https://www.openstreetmap.org/copyright',
            licence='ODbL 1.0 (© les contributeurs d\'OpenStreetMap)', objets=len(E), gardes=len(S))
     return S
 
@@ -532,9 +558,12 @@ def main():
         if f: deja.append({'sommets_json': f[0], 'dep': s[5]}); continue   # déjà dans sommets.json, rangé par erreur dans un département français : à déplacer
         garde.append(s)
     garde.sort(key=lambda s: ({'station': 0, 'sommet': 1, 'col': 2}[s[1]], -s[2])); V = []
+    pos = {(f'{p[3]:.4f}', f'{p[4]:.4f}') for p in FR}   # même position (4 décimales) = même identifiant « p… » sur le site : un seul lieu gardé
     for s in garde:
         if any(x[0] == s[0] and x[1] == s[1] and abs(x[3] - s[3]) < .01 and abs(x[4] - s[4]) < .014 for x in V[-400:]): continue
-        V.append(s)
+        k = (f'{s[3]:.4f}', f'{s[4]:.4f}')
+        if k in pos: continue
+        pos.add(k); V.append(s)
     json.dump(V, open(f'{OUT}/sommets_voisins.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     json.dump(deja, open(f'{OUT}/deja_en_france.json', 'w'), ensure_ascii=False, indent=0)
     JOURNAL['comptes'].update({'sommets': dict(Counter(s[1] for s in V)), 'sommets_par_pays': dict(Counter(s[5][:2] for s in V)), 'deja_dans_sommets_json': len(deja)})

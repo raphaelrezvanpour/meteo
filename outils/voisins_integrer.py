@@ -5,6 +5,17 @@ outils/sommets.py) dans des fichiers À PART, que le site ne lit qu'à la demand
                                                l'adresse IP est dans ce pays, quand on ouvre un de ses lieux, ou quand une recherche trouve peu de
                                                choses en France
   site/complements/sommets-bas.json            sommets français de 1 000 à 1 500 m (même format que sommets.json) ; lus quand une recherche trouve peu
+  site/complements/recherche/                  INDEX DE RECHERCHE, seuls fichiers de complements/ que lit le site (le reste sert à collecte.py et à
+                                               outils/seo_lieux.py) : be.json, ch.json, lu.json {"pr": provinces ou cantons, "c": communes et localités}
+                                               avec ce qu'il faut pour chercher et afficher un lieu (nom, autres noms, identifiant, fichier de prévisions,
+                                               position arrondie au millième de degré, ~100 m, population, altitude, code postal principal, commune
+                                               d'une localité ; sans les autres codes postaux, qui ne servent qu'aux redirections) ; montagne-fr.json
+                                               (sommets de 1 000 à 1 500 m), montagne-be.json, montagne-ch.json, montagne-lu.json [nom, type,
+                                               altitude, lat, lon, fichier] (sans les altitudes du relief des modèles, propres à collecte.py ; position
+                                               au 1/10 000 de degré : elle fait l'identifiant « p… » du lieu). Lus par le site : les communes et
+                                               localités à l'ouverture de la recherche (en arrière-plan) ou pour un lieu de ces pays ; la montagne
+                                               seulement pour une recherche qui le demande (mot de montagne, ou aucun nom qui commence ainsi) ou un
+                                               sommet de ces fichiers (outils/voisins_integrer.py, ~175 ko compressés pour les trois pays)
   site/complements/deplaces.json               lieux retirés de sommets.json parce qu'ils sont en Belgique, en Suisse ou au Luxembourg (col de la Forclaz
                                                suisse, La Dôle…) : ancienne adresse -> redirection (outils/seo_lieux.py) ; gardé d'une fois sur l'autre
   site/communes.json                           inchangé ; site/sommets.json : les mêmes lieux, sans ceux qui ont été déplacés
@@ -81,6 +92,15 @@ def main():
     hors = [x[0] for x in CV if base(x[2]) not in P] + [x[0] for x in SV if base(x[5]) not in P]
     if hors: print('laissés de côté (ni province, ni canton : Liechtenstein…) :', len(hors), hors[:20])
     CV[:] = [x for x in CV if base(x[2]) in P]; SV[:] = [x for x in SV if base(x[5]) in P]
+    # territoires suisses sans habitants ni localité (« Staatswald Galm », « Comunanza Cadenazzo/Monteceneri » : premier téléchargement du 17/12,
+    # outils/voisins.py les écarte désormais) : laissés de côté ; leurs localités (Valcolla) rattachées à la commune la plus proche
+    faux = {c[1] for c in CV if c[1].startswith('CH') and (len(c) < 10 or not c[9]) and not c[5]}
+    if faux:
+        print('territoires sans habitants laissés de côté :', [c[0] for c in CV if c[1] in faux])
+        CV[:] = [c for c in CV if c[1] not in faux]
+        km2 = lambda a, b: (a[3] - b[3]) ** 2 + ((a[4] - b[4]) * .7) ** 2
+        for c in CV:
+            if len(c) > 9 and c[9] in faux: c[9] = min((x for x in CV if x[1][:2] == c[1][:2] and (len(x) < 10 or not x[9])), key=lambda x: km2(x, c))[1]
     ids, err = set(), []
     for c in CV:
         if c[1] in ids: err.append('identifiant en double ' + c[1])
@@ -100,6 +120,17 @@ def main():
                          for a in (-.01, 0, .01) for b in (-.01, 0, .01) for p in cel.get((round(s[3] + a, 2), round(s[4] + b, 2)), ()))
     BAS = [list(s) for s in BAS if s[1] == 'sommet' and not pres(s)]
     for s in BAS: s[5] = base(s[5])
+    # un seul lieu par position : même identifiant « p… » sur le site (Zalhagaina et Salhagaïna, Schonegg Pass et Sinsgäuer Schonegg) ; le premier
+    # dans l'ordre de collecte.complements() (sommets de 1 000 à 1 500 m, puis Belgique, Suisse, Luxembourg) est gardé
+    vus, dbl = {pid(p) for p in garde}, []
+    def unique(L):
+        out = []
+        for x in L:
+            if pid(x) in vus: dbl.append(x[0]); continue
+            vus.add(pid(x)); out.append(x)
+        return out
+    BAS = unique(BAS); SVD = unique([s for s in SV + deplaces if s[5][:2] == 'BE']) + unique([s for s in SV + deplaces if s[5][:2] == 'CH']) + unique([s for s in SV + deplaces if s[5][:2] == 'LU'])
+    if dbl: print('même position qu\'un autre lieu (laissés de côté) :', dbl)
     BAS.sort(key=lambda s: (s[5], -s[2]))
     morceaux(BAS, 5, lambda n: '.b' + (str(n + 1) if n else ''))
     os.makedirs(os.path.join(SITE, 'complements'), exist_ok=True)
@@ -108,7 +139,7 @@ def main():
     dump = lambda o, f: json.dump(o, open(os.path.join(SITE, 'complements', f), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     for pays in ('BE', 'CH', 'LU'):
         cp = [list(c) for c in CV if c[1].startswith(pays)]
-        sp = [list(s) for s in SV + deplaces if s[5].startswith(pays)]
+        sp = [list(s) for s in SVD if s[5].startswith(pays)]
         for c in cp: c[2] = base(c[2])
         for s in sp: s[5] = base(s[5])
         cp.sort(key=lambda c: (len(c) > 9 and c[9] is not None, -(c[5] or 0)))   # communes avant localités : le 1er morceau a les communes
@@ -117,12 +148,29 @@ def main():
             while len(c) > 7 and (c[-1] is None or c[-1] == []): c.pop()
         if cp or sp: dump({'c': cp, 's': sp}, pays.lower() + '.json')
     if BAS: dump(BAS, 'sommets-bas.json')
+    # index de recherche (le site ne lit que ceux-ci) : voir l'en-tête
+    R = os.path.join(SITE, 'complements', 'recherche'); os.makedirs(R, exist_ok=True)
+    for f in os.listdir(R): os.remove(os.path.join(R, f))
+    dumpr = lambda o, f: json.dump(o, open(os.path.join(R, f), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    def leger(c):
+        x = [c[0], c[1], c[2], round(c[3], 3), round(c[4], 3), c[5], c[6] if len(c) > 6 else None, c[7] if len(c) > 7 else [], (c[8] if len(c) > 8 else [])[:1], c[9] if len(c) > 9 else None]
+        while len(x) > 7 and (x[-1] is None or x[-1] == []): x.pop()
+        return x
+    for pays in ('be', 'ch', 'lu'):
+        f = os.path.join(SITE, 'complements', pays + '.json'); o = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {'c': [], 's': []}
+        dumpr({'pr': {k: v for k, v in P.items() if k[:2] == pays.upper()}, 'c': [leger(c) for c in o['c']]}, pays + '.json')
+        dumpr({'pr': {k: v for k, v in P.items() if k[:2] == pays.upper()}, 's': [s[:6] for s in o['s']]}, f'montagne-{pays}.json')
+    dumpr({'s': [s[:6] for s in BAS]}, 'montagne-fr.json')
     json.dump(sorted(DEP.values(), key=lambda x: x['id']), open(fd, 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
     json.dump(garde, open(fs, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     import gzip
     t = lambda f: len(gzip.compress(open(os.path.join(SITE, 'complements', f), 'rb').read(), 9)) / 1e3 if os.path.exists(os.path.join(SITE, 'complements', f)) else 0
     print(f'communes.json inchangé ({len(C)}) ; sommets.json : {len(S)} -> {len(garde)} ({len(deplaces)} lieux déplacés dans leur pays)')
-    print(f'compressés (gzip, ce que télécharge le visiteur) : Belgique {t("be.json"):.0f} ko, Suisse {t("ch.json"):.0f} ko, Luxembourg {t("lu.json"):.0f} ko, sommets de 1 000 à 1 500 m {t("sommets-bas.json"):.0f} ko ({len(BAS)})')
+    print(f'fichiers complets (collecte.py, seo_lieux.py ; jamais lus par le site), compressés : Belgique {t("be.json"):.0f} ko, Suisse {t("ch.json"):.0f} ko, Luxembourg {t("lu.json"):.0f} ko, sommets de 1 000 à 1 500 m {t("sommets-bas.json"):.0f} ko ({len(BAS)})')
+    r = {p: t('recherche/' + p + '.json') for p in ('be', 'ch', 'lu')}; m = {p: t(f'recherche/montagne-{p}.json') for p in ('fr', 'be', 'ch', 'lu')}
+    print(f'index de recherche lus par le site, compressés : communes et localités Belgique {r["be"]:.0f} ko, Suisse {r["ch"]:.0f} ko, Luxembourg {r["lu"]:.0f} ko '
+          f'(ensemble {sum(r.values()):.0f} ko, à l’ouverture de la recherche) ; montagne (seulement si la recherche le demande) : sommets français de 1 000 à 1 500 m '
+          f'{m["fr"]:.0f} ko, Belgique {m["be"]:.0f} ko, Suisse {m["ch"]:.0f} ko, Luxembourg {m["lu"]:.0f} ko')
 
 
 if __name__ == '__main__':
