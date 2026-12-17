@@ -418,7 +418,8 @@ class Carte {
   pi(q) { const P = piActif(), g = this.g; if (!P) { this.piLibere(); return null; } if (this.pG !== P.g) { this.piLibere(); this.pT = {}; this.pG = P.g; } PCARTES.add(this);
     const n = P.t.length, w = piPoids(q), k = piK(P, w > 0 || q < P.t[0] ? q : Math.max(P.t[0], Date.now())), u = k < n - 1 ? Math.max(0, Math.min(1, (q - P.t[k]) / (P.t[k + 1] - P.t[k]))) : 0;
     const A = w > 0 ? this.pTex(k + 1, true) : null, B = w > 0 && k < n - 1 ? this.pTex(k + 2, true) : A;
-    const fen = [], pav = WK && this.pret ? 12 : PAV; for (let i = 0; i <= pav + 1; i++) if (k + i < n) fen.push(k + i + 1);   // avec worker : toute la période AROME-PI (3 h) préparée d'avance, l'envoi par bandes ne coûte presque rien if (k > 0) fen.push(k); if (PVEUT.g === P.g) for (const j of PVEUT.L) if (j >= 1 && j <= n && !fen.includes(j)) fen.push(j);   // images attendues par la lecture
+    const fen = [], pav = WK && this.pret ? 12 : PAV; for (let i = 0; i <= pav + 1; i++) if (k + i < n) fen.push(k + i + 1);   // avec worker : toute la période AROME-PI (3 h) préparée d'avance, l'envoi par bandes ne coûte presque rien
+    if (k > 0) fen.push(k); if (PVEUT.g === P.g) for (const j of PVEUT.L) if (j >= 1 && j <= n && !fen.includes(j)) fen.push(j);   // images attendues par la lecture
     this.pK = k; let up = this.fige ? 0 : 1; for (const j of fen) if (!this.pT[j]) { if (PDEC[j] && PDEC[j].b) { if (PDEC[j].b.px) this.pTex(j, true, false); else if (up-- > 0) this.pTex(j, true); } else pDec(j); }   // au plus une texture d'avance téléversée par image
     for (const j in this.pT) if (!fen.includes(+j)) { g.deleteTexture(this.pT[j].t); delete this.pT[j]; }
     for (const j in PDEC) if (!fen.includes(+j) && PDEC[j].b && PCARTES.size < 2) { PDEC[j].b.close(); delete PDEC[j]; }
