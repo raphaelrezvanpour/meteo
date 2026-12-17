@@ -6,17 +6,29 @@ name: Voisins (Belgique, Suisse, Luxembourg)
 #  - rangés dans des fichiers À PART, lus par le site seulement à la demande (outils/voisins_integrer.py -> site/complements/ ; communes.json
 #    inchangé ; sommets.json : les mêmes lieux, sans ceux qui étaient en fait à l'étranger, déplacés dans leur canton avec redirection) ;
 #  - adresses, fichiers du serveur et plans du site (outils/seo_lieux.py) ; le tout publié sur la branche « voisins-donnees » (sans historique).
-# Rien n'est poussé sur essai : relire d'abord journal.txt et voisins/sources.json (avertissements, comptes, poids des fichiers), puis :
+# Pannes d'Overpass (OpenStreetMap) : chaque réponse réussie est gardée (outils/overpass_cache.py, dossier cache_overpass/ de voisins-donnees,
+#  récupéré au début) ; une requête qui échoue reprend sa dernière copie (avertissement dans le journal) ; échec seulement sans copie.
+# Publication : seulement si TOUT a réussi (etat.json « complet » sur voisins-donnees). Sinon les dernières données publiées sont gardées telles
+#  quelles : seules les copies d'Overpass sont mises à jour (ce qui a réussi servira la fois suivante) et le journal va dans journal-echec.txt.
+# Mode « population » : seulement les populations des communes (Statbel, swisstopo, RNPP ; outils/voisins_population.py), tout le reste repris des
+#  dernières données complètes de voisins-donnees (à défaut, des fichiers du site de la branche du code) ; ni Overpass ni relief.
+# Rien n'est poussé sur essai : relire d'abord journal.txt, etat.json et voisins/sources.json (ou voisins/populations.json), puis :
 #   git fetch origin voisins-donnees && git checkout origin/voisins-donnees -- site/sommets.json site/complements site/seo
 #   (puis relancer python outils/seo_lieux.py sur la branche, pour la date des plans du site, et pousser)
-# Lancement : gh workflow run voisins.yml -f code=voisins     (code : branche qui contient outils/voisins.py ; « essai » une fois fusionnée)
-# Durée attendue : 15 à 40 min (Overpass et tuiles de relief surtout).
+# Lancement : gh workflow run voisins.yml -f code=voisins                    (code : branche qui contient outils/voisins.py ; « essai » une fois fusionnée)
+#             gh workflow run voisins.yml -f code=voisins -f mode=population (populations seulement)
+# Durée attendue : 15 à 40 min (Overpass et tuiles de relief surtout) ; mode population : 5 à 10 min.
 on:
   workflow_dispatch:
     inputs:
       code:
         description: 'Branche du code (outils/voisins.py, outils/voisins_integrer.py, site/app.js)'
         default: 'essai'
+      mode:
+        description: 'complet : tout retélécharger ; population : seulement les populations des communes (le reste repris de voisins-donnees, sans Overpass)'
+        type: choice
+        options: [complet, population]
+        default: complet
 permissions:
   contents: write
 concurrency:
@@ -25,6 +37,10 @@ concurrency:
 defaults:
   run:
     shell: bash   # avec pipefail : une erreur de python passe la commande « | tee » en échec
+env:
+  MODE: ${{ inputs.mode || 'complet' }}
+  CODE: ${{ inputs.code || 'essai' }}
+  OVERPASS_CACHE: cache_overpass
 jobs:
   voisins:
     runs-on: ubuntu-latest
@@ -36,20 +52,92 @@ jobs:
         with: { python-version: '3.12' }
       # dbfread : population des communes suisses (swissBOUNDARIES3D, fichier .dbf)
       - run: pip install -q numpy scipy pillow requests dbfread
+      - name: Dernières données publiées (branche voisins-donnees) et copies des réponses d'Overpass
+        id: prec
+        run: |
+          mkdir -p prec "$OVERPASS_CACHE"
+          if git ls-remote --exit-code --heads origin voisins-donnees > /dev/null; then
+            git fetch -q --depth=1 origin voisins-donnees
+            git archive FETCH_HEAD | tar -x -C prec
+            echo "voisins-donnees reprise : $(git log -1 --format='%s' FETCH_HEAD) ; état : $(cat prec/etat.json 2>/dev/null || echo 'aucun etat.json (données d avant le 17/12 soir)')"
+          else
+            rc=$?
+            # code 2 : la branche n'existe pas encore ; autre code : erreur réseau, on s'arrête pour ne rien écraser
+            if [ $rc -ne 2 ]; then echo "branche voisins-donnees illisible (code $rc) : arrêt, pour ne rien écraser"; exit 1; fi
+            echo "pas encore de branche voisins-donnees"
+          fi
+          if [ -d prec/cache_overpass ]; then cp -r prec/cache_overpass/. "$OVERPASS_CACHE"/; fi
+          echo "$(find "$OVERPASS_CACHE" -name '*.json.gz' | wc -l) réponses d'Overpass gardées"
+      # ---------------------------------------------------------------- mode complet
       - name: Sommets français de 1 000 à 1 500 m (OpenStreetMap, relief)
+        id: sommets
+        if: env.MODE == 'complet'
         run: SOMMETS_BAS=1 python outils/sommets.py 2>&1 | tee journal.txt
+      # lancé même si l'étape des sommets a échoué : ses réponses d'Overpass réussies sont gardées pour la fois suivante (rien n'est publié)
       - name: Belgique, Suisse, Luxembourg (Statbel, swisstopo, data.public.lu, Wikidata, OpenStreetMap, relief)
+        id: voisins
+        if: env.MODE == 'complet' && !cancelled() && steps.prec.outcome == 'success'
         run: python outils/voisins.py 2>&1 | tee -a journal.txt
       - name: Fichiers à part (site/complements), adresses et plans du site
+        id: integrer
+        if: env.MODE == 'complet' && success()
         run: |
           python outils/voisins_integrer.py 2>&1 | tee -a journal.txt
           python outils/seo_lieux.py 2>&1 | tee -a journal.txt
-      - name: Publication sur la branche voisins-donnees
-        if: always()
+      # ---------------------------------------------------------------- mode population
+      - name: Populations seulement (le reste repris des dernières données)
+        id: population
+        if: env.MODE == 'population'
         run: |
-          mkdir -p pub/site; cp journal.txt pub/ 2>/dev/null || true; cp -r sortie/voisins pub/ 2>/dev/null || true; cp sortie/sommets_bas.json pub/ 2>/dev/null || true
-          if [ -f site/complements/ch.json ]; then cp site/sommets.json pub/site/ && cp -r site/complements site/seo pub/site/
-          else echo "pas de site/complements/ch.json : fichiers du site non publiés (voir le journal)" | tee -a pub/journal.txt; fi
+          if [ ! -f outils/voisins_population.py ]; then echo "outils/voisins_population.py absent de la branche $CODE" | tee journal.txt; exit 1; fi
+          if [ -f prec/etat.json ] && python -c "import json, sys; sys.exit(0 if json.load(open('prec/etat.json')).get('complet') else 1)"; then
+            echo "base : dernières données complètes de voisins-donnees $(cat prec/etat.json)" | tee journal.txt
+            rm -rf site/complements site/seo && cp -r prec/site/complements prec/site/seo site/ && cp prec/site/sommets.json site/
+          else
+            echo "base : fichiers du site de la branche $CODE (voisins-donnees n'a pas de données marquées complètes)" | tee journal.txt
+          fi
+          mkdir -p sortie
+          if [ -d prec/voisins ]; then cp -r prec/voisins sortie/; fi
+          if [ -f prec/sommets_bas.json ]; then cp prec/sommets_bas.json sortie/; fi
+          python outils/voisins_population.py 2>&1 | tee -a journal.txt
+          python outils/seo_lieux.py 2>&1 | tee -a journal.txt
+      # ---------------------------------------------------------------- publication
+      # Jamais par-dessus de bonnes données avec un résultat incomplet : avant le 17/12 soir, cette étape tournait aussi après un échec
+      # (if: always()) et publiait site/complements… tels qu'ils étaient dans la branche du code (le test « site/complements/ch.json existe » était
+      # toujours vrai, ces fichiers y étant committés), avec un journal d'échec, sortie/voisins incomplet et sommets_bas.json vide.
+      - name: Publication sur la branche voisins-donnees
+        if: always() && steps.prec.outcome == 'success'
+        env:
+          OK: ${{ (env.MODE == 'complet' && steps.sommets.outcome == 'success' && steps.voisins.outcome == 'success' && steps.integrer.outcome == 'success') || (env.MODE == 'population' && steps.population.outcome == 'success') }}
+        run: |
+          rm -rf pub; mkdir -p pub; touch journal.txt
+          complet=non
+          if [ "$OK" = true ]; then
+            manque=""
+            for f in site/sommets.json site/complements/be.json site/complements/ch.json site/complements/lu.json site/complements/recherche/lu.json site/seo/lieux.json sortie/voisins/communes_voisins.json; do
+              [ -s "$f" ] || manque="$manque $f"
+            done
+            if [ "$MODE" = complet ]; then
+              for f in sortie/voisins/sommets_voisins.json sortie/voisins/sources.json; do [ -s "$f" ] || manque="$manque $f"; done
+              python -c "import json, sys; sys.exit(0 if json.load(open('sortie/sommets_bas.json')) else 1)" 2>/dev/null || manque="$manque sortie/sommets_bas.json(vide)"
+            fi
+            if [ -z "$manque" ]; then complet=oui; else echo "fichiers manquants ou vides :$manque" | tee -a journal.txt; fi
+          fi
+          if [ $complet = oui ]; then
+            mkdir -p pub/site; cp journal.txt pub/; cp -r sortie/voisins pub/; cp sortie/sommets_bas.json pub/ 2>/dev/null || true
+            cp site/sommets.json pub/site/ && cp -r site/complements site/seo pub/site/
+            printf '{"complet": true, "mode": "%s", "code": "%s", "date": "%s", "run": "%s"}\n' "$MODE" "$CODE" "$(date -u +%FT%TZ)" "${{ github.run_id }}" > pub/etat.json
+            msg="Voisins : Belgique, Suisse, Luxembourg (mode $MODE, code $CODE, $(date -u +%F))"
+          else
+            echo "exécution incomplète : dernières données publiées gardées telles quelles ; seules les copies d'Overpass sont mises à jour" | tee -a journal.txt
+            cp -r prec/. pub/
+            cp journal.txt pub/journal-echec.txt
+            msg="Voisins : échec du $(date -u +%F) (mode $MODE, code $CODE) ; données précédentes gardées, copies Overpass mises à jour"
+          fi
+          rm -rf pub/cache_overpass
+          if [ -d "$OVERPASS_CACHE" ]; then cp -r "$OVERPASS_CACHE" pub/cache_overpass; fi
+          echo "publié : $(cd pub && find . -type f | wc -l) fichiers, dont $(find pub -path '*cache_overpass/*.json.gz' | wc -l) réponses d'Overpass gardées ; complet : $complet"
           cd pub && git init -q -b r && git add -A
-          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Voisins : Belgique, Suisse, Luxembourg (code ${{ inputs.code || 'essai' }}, $(date -u +%F))"
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "$msg"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:voisins-donnees
+          if [ $complet != oui ]; then echo "::warning::Voisins : résultat incomplet, rien de nouveau publié (copies d'Overpass seulement)"; fi
