@@ -2937,7 +2937,8 @@ const HpPlus2 = ({ S, c, ks, CW, LW, grand }) => {
     </svg>`; }
   // --- air : ressenti et humidité à chaque heure ---
   const hu = ks.map(k => S.h[k] == null ? null : Math.round(S.h[k]));
-  const AIR = html`<div class="vm-row v2x" style=${cols}>${ks.map(k => html`<span title=${`${HN(k)} h : ressenti ${fr(S.f[k])} °C`}>${S.tt[k] - S.f[k] >= 3 ? html`<b class="fd">${fr(S.f[k])}°</b>` : fr(S.f[k]) + '°'}</span>`)}</div>
+  const rs = ks.some(k => S.tt[k] - S.f[k] >= 3);   // ressenti écrit seulement quand il s'écarte d'au moins 3° de la température (Raph, 17/12) ; sinon la ligne disparaît
+  const AIR = html`${rs && html`<div class="vm-row v2x" style=${cols}>${ks.map(k => html`<span title=${`${HN(k)} h : ressenti ${fr(S.f[k])} °C`}>${S.tt[k] - S.f[k] >= 3 ? html`<b class="fd">${fr(S.f[k])}°</b>` : ''}</span>`)}</div>`}
     ${hu.some(v => v != null) && html`<div class="vm-row v2x" style=${cols}>${hu.map((v, i) => { const d = rosee(S.tt[ks[i]], S.h[ks[i]]); return html`<span title=${v == null ? undefined : `${HN(ks[i])} h : humidité ${v} %${d != null ? `, point de rosée ${fr(Math.round(d))} °C` : ''}`}>${v == null ? '–' : `${v}${NB}%`}</span>`; })}</div>`}`;
   // --- ciel ---
   const f = v => Math.min(1, Math.max(0, (v || 0) / 100)), nu = q.cm && q.ch ? ks.map(k => { const b = S.cl[k], mo = q.cm[OFF - 1 + k], h = q.ch[OFF - 1 + k]; return b == null && mo == null && h == null ? null : { v: Math.round((1 - (1 - f(b)) * (1 - f(mo)) * (1 - f(h))) * 100), vo: f(h) >= .5 && 1 - (1 - f(b)) * (1 - f(mo)) < .3, t: `bas ${Math.round(b || 0)} · moyens ${Math.round(mo || 0)} · hauts ${Math.round(h || 0)}` }; }) : null;
@@ -2955,7 +2956,7 @@ const HpPlus2 = ({ S, c, ks, CW, LW, grand }) => {
   const LA = [[IC2.i, 'Iso 0 (m)', 'Iso 0', 50], ...(neige ? [[IC2.s, 'Neige dès (m)', 'Neige dès', 36]] : [])], LC = [...(nu ? [[IC2.n, 'Couverture nuageuse', 'Nuages', 32]] : []), ...(PR ? [[IC2.b, 'Pression', 'Pression', 44]] : []), ...(orage ? [[IC2.o, 'Risque d’orage', 'Orage', 22]] : [])];
   return html`<div class="vm-p3" id="vm-plus">
     ${ALT && fam('f-alt', 'En altitude', neige ? LA : [[IC2.i, 'Iso 0', 'Iso 0', 54]], ALT)}
-    ${fam('f-air', 'Air', [[IC2.t, 'Ressenti', 'Ressenti', 22], ...(hu.some(v => v != null) ? [[IC2.p, 'Humidité', 'Humidité', 22]] : [])], AIR)}
+    ${(rs || hu.some(v => v != null)) && fam('f-air', 'Air', [...(rs ? [[IC2.t, 'Ressenti', 'Ressenti', 22]] : []), ...(hu.some(v => v != null) ? [[IC2.p, 'Humidité', 'Humidité', 22]] : [])], AIR)}
     ${LC.length > 0 && fam('f-ciel', 'Ciel', LC, html`${nu && html`<div class="vm-row v2x v2nu" style=${cols}>${nu.map((o, i) => html`<span title=${o ? `${HN(ks[i])} h : ${o.v} % (${o.t})` : undefined}>${o && html`<i class="jg"><i style=${`width:${o.v}%`}/></i><small>${o.v}${NB}%${o.vo ? html` <em>voile</em>` : ''}</small>`}</span>`)}</div>`}${PR}
       ${orage && html`<div class="vm-row v2x" style=${cols}>${ks.map(k => { const v = S.or[k] || 0; return html`<span>${v >= 10 ? html`<b class=${v >= 50 ? 'or2' : 'or1'}>${Math.round(v / 10) * 10}${NB}%</b>` : ''}</span>`; })}</div>`}`)}
   </div>`; };
@@ -3247,7 +3248,12 @@ function scGroupes(V, mn) {
   const proches = (a, b) => a.k === b.k ? (scHumide(a) ? !scDiffP(gP(a), gP(b)) && Math.abs(gH(a) - gH(b)) < 3 : Math.abs(gH(a) - gH(b)) < 3)
     : !scHumide(a) && scHumide(b) ? gP(b) < 2.5 : scHumide(a) && !scHumide(b) ? gP(a) < 2.5 : false;
   const fond = (G, i, j) => { G[j].a.push(...G[i].a); if (G[i].a.length > G[j].a.length && G[i].k !== G[j].k && !(scHumide(G[i]) && !scHumide(G[j]))) G[j].k = G[i].k; G.splice(i, 1); };
-  const absorbe = G => { let ch = true; while (ch && G.length > 1) { ch = false; G.sort((a, b) => a.a.length - b.a.length); if (G[0].a.length < mn) { let j = 1; for (let k = 2; k < G.length; k++) if (dist(G[0], G[k]) < dist(G[0], G[j])) j = k; fond(G, 0, j); ch = true; } } };
+  // un petit groupe d'un AUTRE type de temps que le groupe principal (ex. 12 versions pluvieuses parmi 133 sèches) reste un scénario à part dès 5 % des
+  // versions : sinon il était fondu dans « Temps sec · 133 sur 133 » alors que certaines versions voyaient jusqu'à 40 mm (vu par Raph le 17/12)
+  const mnT = Math.max(3, Math.ceil(V.length * .05)), autre = (g, h) => g.k !== h.k && (scHumide(g) !== scHumide(h) || g.k === 'neige' || h.k === 'neige');
+  const absorbe = G => { let ch = true; while (ch && G.length > 1) { ch = false; G.sort((a, b) => a.a.length - b.a.length); const gros = G[G.length - 1];
+    const i = G.findIndex(g => g !== gros && g.a.length < mn && !(g.a.length >= mnT && autre(g, gros))); if (i < 0) break;
+    let j = -1; for (let k = 0; k < G.length; k++) if (k !== i && (j < 0 || dist(G[i], G[k]) < dist(G[i], G[j]))) j = k; fond(G, i, j); ch = true; } };
   let G = ['sec', 'pluie', 'neige', 'mele'].map(k => ({ k, a: V.filter(v => v.k === k) })).filter(g => g.a.length); absorbe(G);
   // coupure naturelle des gros groupes : nettement au-dessus de ce que donnent des versions régulièrement étalées (0,89 en 3 classes, 0,75 en 2),
   // ou versions si étalées qu'un seul chiffre tromperait (de 2 à 40 mm…) : on coupe alors là où elles sont le moins serrées
