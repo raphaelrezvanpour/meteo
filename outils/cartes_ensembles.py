@@ -185,7 +185,9 @@ def main():
         log_(f'téléchargé en tout : {sum(vol.values())} Mo en {tdl:.0f} s ; par ensemble (Mo) {vol}')
     NM_ = D.shape[0]
     manq = {c: int(np.isnan(D[:, :len([s for s in PAS if s <= (HPROB if c in ('csnow', 'gust') else HMAX)]), i, 0, 0]).sum()) for i, c in enumerate(CH)}
-    if UNION: manq['gust'] -= sum(F_['n'] for F_ in fams if F_['id'] == 'aifs') * len([s for s in PAS if s <= HPROB])   # AIFS ENS ne publie pas de rafales
+    if UNION:
+        manq['apcp'] = int(np.isnan(P6[:, :, 0, 0]).sum())   # CEPMMT : pluie des 6 h calculée directement (pas de cumul brut dans D)
+        manq['gust'] -= sum(F_['n'] for F_ in fams if F_['id'] == 'aifs') * len([s for s in PAS if s <= HPROB])   # AIFS ENS ne publie pas de rafales
     log_('manquants (membre × échéance) :', manq, f'; {NM_} membres')
 
     os.makedirs(os.path.join(SORTIE, 'panache'), exist_ok=True)

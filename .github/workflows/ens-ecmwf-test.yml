@@ -27,6 +27,23 @@ jobs:
           mkdir -p pub && cp journal.txt pub/journal_ens.txt; du -sh pub/* || true
       - uses: actions/upload-artifact@v4
         with: { name: res-ens, path: pub, retention-days: 3 }
+  gefs:
+    # non-régression du job gefs en place (GEFS seul, 31 membres) avec le script modifié
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy scipy pillow requests eccodes eccodeslib
+      - name: GEFS seul
+        shell: bash
+        run: |
+          set -o pipefail
+          python outils/cartes_ensembles.py pub/gefs 2>&1 | tee journal.txt
+          cp journal.txt pub/journal_gefs.txt; rm -rf pub/gefs/panache pub/gefs/*.webp pub/gefs/val_*; ls pub/gefs
+      - uses: actions/upload-artifact@v4
+        with: { name: res-gefs, path: pub, retention-days: 3 }
   fiab:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -43,7 +60,7 @@ jobs:
         if: always()
         with: { name: res-fiab, path: res, retention-days: 3 }
   resultats:
-    needs: [ens, fiab]
+    needs: [ens, gefs, fiab]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10

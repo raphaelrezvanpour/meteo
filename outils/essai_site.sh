@@ -61,6 +61,16 @@ fi
 rm -rf "$T/public/d/modeles"; mkdir -p "$T/public/d/modeles"
 if git fetch -q --depth 1 "$R" +modeles:refs/essai/modeles 2>/dev/null; then
   for m in arome arpege ifs gfs icon gefs; do if git cat-file -e "refs/essai/modeles:$m/index.json" 2>/dev/null; then git archive refs/essai/modeles "$m" | tar -x -C "$T/public/d/modeles"; fi; done
+  # réunion des ensembles (ens/ : GEFS + IFS ENS + AIFS ENS, 133 versions ; job ens de cartes-modeles.yml) : publiée seulement si elle n'a pas plus de 12 h
+  # de retard sur GEFS seul (gefs/) ; sinon le site (scénarios, probabilités, panaches) reprend GEFS seul, comme avant (même règle dans app.js, modeles-ens.js, ens.py)
+  if git cat-file -e "refs/essai/modeles:ens/index.json" 2>/dev/null && git show refs/essai/modeles:ens/index.json | python3 -c "
+import datetime as dt, json, subprocess, sys
+e = json.load(sys.stdin)['run']; f = lambda r: dt.datetime.fromisoformat(r.replace('Z', '+00:00'))
+try: g = json.loads(subprocess.run(['git', 'show', 'refs/essai/modeles:gefs/index.json'], capture_output=True, text=True).stdout)['run']
+except Exception: g = None
+ok = g is None or (f(g) - f(e)).total_seconds() <= 12 * 3600
+print('réunion des ensembles', e, '; GEFS', g, '->', 'publiée' if ok else 'trop vieille, GEFS seul', file=sys.stderr)
+sys.exit(0 if ok else 1)"; then git archive refs/essai/modeles ens | tar -x -C "$T/public/d/modeles"; fi
 else echo "pas de cartes des modèles"; fi
 # vigilance officielle de Météo-France : outils/vigilance.py l'écrit dans sortie/ (dossier de l'ancienne page principale),
 # alors que la page publiée est construite ici dans $T et remplace public/ en entier : sans cette copie, d/vigilance.json n'était jamais publié
