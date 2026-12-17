@@ -292,10 +292,6 @@ def rapport(a):
                 C[('pluie', j)][c] += [(crps, abs(ee), ee, sd, (p - oo) ** 2, p, oo) for crps, ee, sd, p, oo in zip(crps_fair(Z, y[ok]), e, Z.std(0, ddof=1), pr, o)]
     S = {}
     for (g, j), dd in sorted(C.items()):
-        if g == 'pluie': continue
-        for c, L in dd.items():
-            A = np.array(L); C[(g + '_sans_biais', j)][c] = [(abs(e - A[:, 2].mean()) * 0 + x, ) for x, e in zip(A[:, 0], A[:, 2])]
-    for (g, j), dd in sorted(C.items()):
         for c, L in dd.items():
             A = np.array(L); n = len(A)
             if not n: continue
