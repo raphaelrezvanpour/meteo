@@ -1623,8 +1623,8 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .t7fv .t7rf{font-size:9.5px;margin-top:1px;font-weight:500;color:#7A8394;white-space:nowrap}
 .t7iv{font-size:9px;margin-top:1px;font-weight:600;color:#A8673A;white-space:nowrap;letter-spacing:-.1px}   /* ligne Iso 0 : « inversion » sous la valeur (iso7) */
 .t7fg .t7c{justify-content:flex-start}   /* valeurs alignées en haut : le libellé « inversion » s'ajoute dessous sans décaler la valeur de sa colonne */
-.t7fv .g1 .t7rf{color:#C2571F;font-weight:800}.t7fv .g2 .t7rf{color:#B3262F;font-weight:800}.t7fv .g1 .nw b{color:#C2571F}.t7fv .g2 .nw b{color:#B3262F}
-.t7fv .g1::before,.t7fv .g2::before{content:'';position:absolute;inset:12px 2px 3px;border-radius:7px;background:#FBEADF;z-index:-1}.t7fv .g2::before{background:#F8DADB}.t7fv .t7c{z-index:0}
+
+.t7fv .t7c{z-index:0}
 /* lignes discrètes : iso 0 (seulement quand il sert), pression, en gris */
 .t7fg .t7c{padding:4px 0;font-size:11.5px;font-weight:500;color:#6B7585;white-space:nowrap;font-variant-numeric:tabular-nums}.t7fg .t7lb{top:3px}
 .t7fv+.t7fg .t7c{padding-top:15px}.t7fg+.t7fg .t7c{padding-top:14px}.t7fz .t7c{padding-bottom:9px}.t7fz .t7nu,.t7fz .t7mt{border-radius:0 0 7px 7px}
@@ -1632,7 +1632,8 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 .vd-b7 .t7fh .t7c{font-size:13px;padding-top:9px}.vd-b7 .t7fi .t7c{height:48px}.vd-b7 .t7fi img,.vd-b7 .t7fi .icv{width:40px!important;height:40px!important}
 .vd-b7 .t7tp b{font-size:15px;bottom:8px}.vd-b7 .t7fs .t7c{padding:13px 0 4px;font-size:12.5px;line-height:15px}
 .vd-b7 .t7fp{height:56px}.vd-b7 .t7fp.pc{height:68px}.vd-b7 .t7fp .t7c b{font-size:12.5px}.vd-b7 .t7fp .t7c small{font-size:10.5px}.vd-b7 .t7fp .t7c>i{width:min(46%,30px)}.vd-b7 .t7sec{font-size:12px}.vd-b7 .t7pq{font-size:10.5px}.vd-b7 .t7fp.pq{height:30px}.vd-b7 .t7fp.nl7{height:72px}.vd-b7 .t7fp.pc.nl7{height:85px}.vd-b7 .t7ln{font-size:10.5px}.vd-b7 .t7fk{width:9px;height:9px}
-.vd-b7 .t7fv .t7c{font-size:14px;padding:16px 0 8px}.vd-b7 .t7fv .g1::before,.vd-b7 .t7fv .g2::before{top:14px}.vd-b7 .t7fv .fl{width:12px;height:12px}.vd-b7 .t7fv .t7rf{font-size:11px}.vd-b7 .t7iv{font-size:10.5px}
+.vd-b7 .t7fv .t7c{font-size:14px;padding:16px 0 8px}.vd-b7 .t7fv .fl{width:12px;height:12px}.vd-b7 .t7fv .t7rf{font-size:11px}
+.t7fv .t7rb{font-size:9.5px;font-weight:700;color:#fff;background:#E07A2E;border-radius:4px;padding:0 4px;margin-top:1px;white-space:nowrap}.t7fv .t7rb.g2{background:#C9372C}.vd-b7 .t7fv .t7rb{font-size:11px}.vd-b7 .t7iv{font-size:10.5px}
 .vd-b7 .t7fg .t7c{font-size:12.5px;padding:5px 0}.vd-b7 .t7fv+.t7fg .t7c{padding-top:18px}.vd-b7 .t7fg+.t7fg .t7c{padding-top:17px}.vd-b7 .t7fz .t7c{padding-bottom:10px}
 /* 7 jours repliés : le haut du 4e jour s'efface vers le fond (masque, donc sans bavure quel que soit le fond), un bouton déroule la suite */
 @property --t7f{syntax:'<length>';inherits:false;initial-value:0px}
