@@ -1,5 +1,5 @@
 """Relevés frais (pas de 6 min) de toutes les stations Météo-France -> radar/obs.json, à chaque passage du radar.
-Même format que outils/obs_export.py : {"t": iso du relevé le plus récent, "s": [[nom, lat, lon, alt, t °C, iso, (visibilité m, humidité %, vent m/s)], ...]} (seulement si la station les mesure ; visibilité null si seule l'humidité est mesurée).
+Même format que outils/obs_export.py : {"t": iso du relevé le plus récent, "s": [[nom, lat, lon, alt, t °C, iso, (visibilité m, humidité %, vent m/s, direction °, rafale m/s, pluie mm, pression hPa)], ...]} (seulement si la station les mesure ; valeur null au milieu si une précédente manque).
 
 Coût en requêtes (limite du portail : 100 par minute pour l'API Package Observations) :
 - d'abord la route nationale « toutes les stations à une date » : 1 à 4 requêtes par passage ;
@@ -79,6 +79,16 @@ def plus(x):
         try: return None if x.get(k) is None else f(float(x[k]))
         except (TypeError, ValueError): return None
     v = [num('vv', int), num('u', lambda a: int(round(a))), num('ff', lambda a: round(a, 1))]
+    # 10e à 13e valeurs (cartes observées, outils/obs_carte.py) : direction du vent (°, d'où il vient), rafale (m/s), pluie de la période (mm), pression au niveau de la mer (hPa).
+    # Noms des champs du paquet 6 min à confirmer sur une vraie réponse de l'API (rafale : fxi10 d'après la documentation ; les autres noms sont essayés à la suite) :
+    # un nom absent donne null, retiré en fin de liste, sans rien changer aux 9 premières valeurs (lues par le site pour le brouillard).
+    def prem(ks, f):
+        for k in ks:
+            r = num(k, f)
+            if r is not None: return r
+        return None
+    v += [prem(('dd',), lambda a: int(round(a)) % 360), prem(('fxi10', 'fxi', 'raf10'), lambda a: round(a, 1)), prem(('rr_per', 'rr6', 'rr1'), lambda a: round(a, 1)),
+          prem(('pmer',), lambda a: round(a / 100 if a > 2000 else a, 1))]
     while v and v[-1] is None: v.pop()
     return v
 
