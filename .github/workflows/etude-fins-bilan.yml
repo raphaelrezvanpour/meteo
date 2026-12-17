@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q numpy requests omfiles fsspec aiohttp
+      - run: pip install -q numpy requests omfiles fsspec s3fs aiohttp
       - name: "Essai hors ligne du lecteur (faux dépôt local)"
         run: cd etude-icon-fin && python test_retro_s3_hors_ligne.py
       - name: "Sonde : accès aux fichiers ouverts et métadonnées"
