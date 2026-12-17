@@ -10,6 +10,16 @@ Une adresse par lieu, sur embelliemeteo.com (décision de Raph, 14/12/2026) :
   - sommet, col, station (ids « p… » de sommets.json, sans code postal) : /sommet/<nom>-<département>, /col/…, /station/…
     homonymes : <nom>-<altitude>-<département> (puis -2, -3… si l'altitude ne suffit pas)
   - fiche d'une station de ski (stations3d.json) : /montagne/<id>
+  - Belgique, Suisse, Luxembourg (lieux de communes.json dont le « département » commence par une lettre : BE-WNA, CH-VS, LU ; voir outils/voisins.py) :
+      commune ou localité : /<pays>/<nom>-<code postal principal>   ex. /belgique/namur-5000, /suisse/geneve-1201, /luxembourg/esch-sur-alzette-4001
+        le pays dans l'adresse : un code postal belge, suisse ou luxembourgeois a 4 chiffres et les mêmes numéros existent dans plusieurs pays
+        (1000 = Bruxelles et Lausanne) ; une adresse française (/<nom>-<5 chiffres>, /<type>/<nom>-<département à 2 chiffres>) ne peut pas
+        être confondue avec elle. Sans code postal connu : /<pays>/<nom> ; même nom et même code : + -<province ou canton> (puis -<id>).
+        Autres codes postaux de la commune : redirections, comme en France (/belgique/namur-5100 -> /belgique/namur-5000).
+      sommet, col, station : /sommet/<nom>-<province ou canton>   ex. /sommet/cervin-matterhorn-ch-vs, /col/col-du-grand-saint-bernard-ch-vs
+      fichiers : lieux/<pays>-<1er chiffre du code>.json (be-5.json…, lu-0.json sans code), lieux/p-ch-vs.json, ids/be-wna.json,
+      dep/be-wna.json (avec « pays ») ; deps.json garde les seuls départements français, les provinces et cantons sont dans « etrangers » ;
+      plans du site à part (etranger-<n>.xml) ; index.json : « pays » et « bornes » (emprise de chaque fichier étranger, pour le bloc « Autour de »)
   - détail d'un jour : /<adresse du lieu>/jour-<n> (n = 0 à 6) ; 10 jours : /<adresse du lieu>/10-jours
 Les pages du site (/carte, /cyclones…) ne finissent jamais par 5 chiffres : un lieu se reconnaît à son code postal final.
 
@@ -38,7 +48,7 @@ import csv, json, math, os, re, sys, unicodedata
 from collections import defaultdict
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SITE = os.path.join(RACINE, 'site')
+SITE = os.path.abspath(sys.argv[sys.argv.index('--site') + 1]) if '--site' in sys.argv else os.path.join(RACINE, 'site')   # --site : copie du site (essais)
 SORTIE = os.path.join(SITE, 'seo')
 CP = os.path.join(RACINE, 'outils', 'codes_postaux.json')
 DOMAINE = 'https://embelliemeteo.com'
@@ -101,7 +111,20 @@ def lit_app():
     m = re.search(r"const DEPN = Object\.fromEntries\('([^']*)'\.split", s)
     if not m:
         sys.exit('const DEPN introuvable dans app.js')
-    return villes, {x[:2]: x[2:] for x in m.group(1).split(',')}
+    e = re.search(r'const DEPE = (\{.*?\});', s)
+    if not e:
+        sys.exit('const DEPE introuvable dans app.js')
+    return villes, {x[:2]: x[2:] for x in m.group(1).split(',')}, json.loads(e.group(1))
+
+
+# lieux hors de France : « département » = code pays (+ province ou canton) ; pays -> segment de l'adresse et nom
+PAYS = {'BE': ('belgique', 'Belgique'), 'CH': ('suisse', 'Suisse'), 'LU': ('luxembourg', 'Luxembourg')}
+etranger = lambda d: bool(re.match(r'[A-Z]{2}', str(d)))
+
+
+def fichier_etr(pays_seg, cp):
+    """Fichier d'un lieu étranger : <pays>-<1er chiffre du code postal>, « 0 » sans code."""
+    return {'belgique': 'be', 'suisse': 'ch', 'luxembourg': 'lu'}[pays_seg] + '-' + (cp[:1] if cp else '0')
 
 
 def dep_de_cp(cp):
@@ -197,7 +220,14 @@ def main():
     P = json.load(open(os.path.join(SITE, 'sommets.json'), encoding='utf-8'))       # [nom, type, alt, lat, lon, dép., …]
     S = json.load(open(os.path.join(RACINE, 'stations3d.json'), encoding='utf-8'))  # [{id, n, m, la, lo, b, h…}]
     CPS = json.load(open(CP, encoding='utf-8'))['codes']
-    V, DEPS = lit_app()
+    V, DEPS, DEPE = lit_app()
+    CE = [c for c in C if etranger(c[2])]            # Belgique, Suisse, Luxembourg (à la fin de communes.json)
+    C = [c for c in C if not etranger(c[2])]
+    inconnus = sorted({c[2] for c in CE} | {p[5] for p in P if etranger(p[5])}) if CE or P else []
+    inconnus = [d for d in inconnus if d not in DEPE]
+    if inconnus:
+        sys.exit(f'provinces ou cantons sans nom (ajouter à DEPE dans app.js) : {inconnus}')
+    DEPS_TOUS = {**DEPS, **{k: v[0] for k, v in DEPE.items()}}
     manque = sorted({c[2] for c in C} - set(DEPS))
     if manque:
         print('départements sans nom (ajouter à DEPN dans app.js) :', manque)
@@ -214,6 +244,17 @@ def main():
         for c in L:
             sl = f'{s}-{cp}' if len(L) == 1 else f'{s}-{cp}-{c[1].lower()}'
             lieux['c' + c[1]] = [sl, c[0], c[2], c[6] if len(c) > 6 else None, c[5], c[3], c[4], 'c', CPS[c[1]]]
+    # --- Belgique, Suisse, Luxembourg : /<pays>/<nom>-<code postal principal> (sans code : /<pays>/<nom>) ; collision : + province, puis + id
+    ge = defaultdict(list)
+    for c in CE:
+        seg = PAYS[c[2][:2]][0]; cp = (c[8] if len(c) > 8 and c[8] else [None])[0]
+        ge[f'{seg}/{slugify(c[0])}' + (f'-{cp}' if cp else '')].append(c)
+    for base, L in ge.items():
+        for c in L:
+            sl = base if len(L) == 1 else f'{base}-{c[2].split("-")[-1].lower()}'
+            if len(L) > 1 and sum(1 for x in L if x[2] == c[2]) > 1:
+                sl += '-' + c[1].lower()
+            lieux['c' + c[1]] = [sl, c[0], c[2], c[6] if len(c) > 6 else None, c[5], c[3], c[4], 'c', list(c[8]) if len(c) > 8 else []]
     # --- grandes villes : l'adresse de leur commune (même nom dans le département, comme enVille() dans app.js ; sinon la plus proche)
     villes_slug = {}
     id_ville = {}    # INSEE -> id des grandes villes (grenoble…), pour les fichiers par département
@@ -263,8 +304,10 @@ def main():
         vu[e[0]] = i
     alias = {}       # adresse avec un autre code postal -> adresse principale
     for i, e in lieux.items():
-        if e[7] in ('c', 'v'):
+        if e[7] in ('c', 'v') and e[8]:
             base = e[0][:-len(e[8][0])] if e[0].endswith('-' + e[8][0]) else None
+            if etranger(e[2]) and base is None:
+                continue          # adresse étrangère hors règle simple (homonymes) : pas de redirection
             for cp in e[8][1:]:
                 a = (base or e[0].rsplit('-', 2)[0] + '-') + cp
                 if a in vu or a in alias:
@@ -276,6 +319,7 @@ def main():
 
     # --- adresses des sommets/cols/stations hors règle simple (calculée aussi par le site, ESLUG) : index.json
     exceptions = {i: e[0] for i, e in lieux.items() if e[7] in TYPES_P and e[0] != f'{e[7]}/{slugify(e[1])}-{e[2].lower()}'}
+    etr = lambda e: etranger(e[2])
 
     os.makedirs(SORTIE, exist_ok=True)
     for dos in ('lieux', 'ids', 'plan'):
@@ -289,7 +333,7 @@ def main():
           'types': {'c': 'commune', 'v': 'grande ville du site (adresse de sa commune)', 'sommet': 'sommet', 'col': 'col', 'station': 'station (lieu de sommets.json)'},
           'image': '/og/<slug>.png (ex. /og/grenoble-38000.png ; sommets : /og/sommet/mont-aiguille-38.png)',
           'source_codes_postaux': json.load(open(CP, encoding='utf-8'))['source'],
-          'deps': DEPS,
+          'deps': DEPS if not CE else DEPS_TOUS,
           'lieux': {i: e[:5] + [r4(e[5]), r4(e[6])] + e[7:] for i, e in lieux.items()},
           'alias': alias,
           'stations': {s['id']: {'nom': s['n'], 'massif': s.get('m'), 'bas': s.get('b'), 'haut': s.get('h'), 'lat': s['la'], 'lon': s['lo'], 'chemin': '/montagne/' + s['id']} for s in S}},
@@ -300,24 +344,25 @@ def main():
     par_dep_p = defaultdict(list)
     for i, e in lieux.items():
         if e[7] in ('c', 'v'):
-            par_cp[prefixe_cp(e[8][0])]['c'].append([i, e[0], e[1], e[3], e[4], r4(e[5]), r4(e[6]), e[2]])
+            k = fichier_etr(e[0].split('/')[0], e[8][0] if e[8] else None) if etr(e) else prefixe_cp(e[8][0])
+            par_cp[k]['c'].append([i, e[0], e[1], e[3], e[4], r4(e[5]), r4(e[6]), e[2]] + ([e[8][0]] if etr(e) and e[8] else []))
             ids_dep[e[2]][i] = e[0]
         else:
             par_dep_p[e[2]].append([i, e[0], e[1], e[3], e[7], r4(e[5]), r4(e[6])] + ([1] if len(e) > 9 else []))
     for a, s in alias.items():
-        par_cp[prefixe_cp(a[-5:])]['alias'][a] = s
+        par_cp[fichier_etr(a.split('/')[0], a[-4:]) if '/' in a else prefixe_cp(a[-5:])]['alias'][a] = s
     tailles = {}
     for k, o in par_cp.items():
         o['c'].sort(key=lambda r: (-(r[4] or 0), r[1]))
-        dump({'pre': k, 'deps': {d: DEPS.get(d, d) for d in sorted({r[7] for r in o['c']})}, 'c': o['c'], 'alias': o['alias']}, f'lieux/{k}.json')
+        dump({'pre': k, 'deps': {d: DEPS_TOUS.get(d, d) for d in sorted({r[7] for r in o['c']})}, 'c': o['c'], 'alias': o['alias']}, f'lieux/{k}.json')
         tailles[k] = os.path.getsize(os.path.join(SORTIE, 'lieux', k + '.json'))
     for d, L in par_dep_p.items():
         L.sort(key=lambda r: (-(r[3] or 0), r[1]))
-        dump({'dep': d, 'nom': DEPS.get(d, d), 'p': L}, f'lieux/p-{d.lower()}.json')
+        dump({'dep': d, 'nom': DEPS_TOUS.get(d, d), 'p': L}, f'lieux/p-{d.lower()}.json')
     for d, o in ids_dep.items():
         dump(o, f'ids/{d.lower()}.json')
     # fiches des stations de ski ; 7e valeur : page /station/… de la même station (sa canonique mène à la fiche)
-    st_p = [[i] + e for i, e in lieux.items() if e[7] == 'station']
+    st_p = [[i] + e for i, e in lieux.items() if e[7] == 'station' and not etr(e)]   # fiches /montagne/ : stations françaises seulement
     st_p = [[x[0], x[2], 0, 0, 0, x[6], x[7]] for x in st_p]   # [id, nom, -, -, -, lat, lon] (forme attendue par station_de_fiche)
     fiche_st = {}
     for s in S:
@@ -328,9 +373,10 @@ def main():
     # --- départements : toutes les communes (ordre de communes.json = ligne de d/c/<dép>.webp), lieux de montagne (ordre de
     #     sommets.json = ligne de d/s/<dép>.webp, comme index() dans app.js), voisins ; deps.json : la liste, par région
     REG = {d: r for r, L in REGIONS.items() for d in L.split()}
-    VOIS = voisins_dep(C)
+    VOIS = voisins_dep(C)                         # départements français : voisins entre eux seulement (pages département inchangées)
+    VOIS_E = voisins_dep(C + CE) if CE else {}    # provinces et cantons : leurs voisins, français compris
     dep_c, dep_p, rang = defaultdict(list), defaultdict(list), defaultdict(int)
-    for c in C:
+    for c in C + CE:
         i = id_ville.get(c[1], 'c' + c[1])
         e = lieux[i]
         dep_c[c[2]].append([i, e[0], e[1], e[3], e[4], r4(e[5]), r4(e[6])])
@@ -345,23 +391,40 @@ def main():
     os.makedirs(os.path.join(SORTIE, 'dep'), exist_ok=True)
     for f in os.listdir(os.path.join(SORTIE, 'dep')):
         os.remove(os.path.join(SORTIE, 'dep', f))
-    slug_dep = lambda d: f'{slugify(DEPS.get(d, d))}-{d.lower()}'
-    liste = {}
-    for d in sorted(dep_c, key=lambda d: (len(d) > 2, d.replace('2A', '20A').replace('2B', '20B'))):
+    slug_dep = lambda d: f'{slugify(DEPS_TOUS.get(d, d))}-{d.lower()}'
+    liste, liste_e = {}, {}
+    for d in sorted(dep_c, key=lambda d: (etranger(d), len(d) > 2, d.replace('2A', '20A').replace('2B', '20B'))):
+        if etranger(d):
+            v = sorted(VOIS_E.get(d, ()), key=lambda x: (etranger(x), x))
+            dump({'dep': d, 'nom': DEPE[d][0], 'pays': PAYS[d[:2]][1], 'slug': slug_dep(d), 'region': None, 'voisins': v, 'c': dep_c[d], 'p': dep_p.get(d, [])}, f'dep/{d.lower()}.json')
+            liste_e[d] = {'nom': DEPE[d][0], 'dans': DEPE[d][1], 'pays': PAYS[d[:2]][1], 'slug': slug_dep(d), 'n': len(dep_c[d]), 'voisins': v}
+            continue
         v = sorted(VOIS.get(d, ()), key=lambda x: x.replace('2A', '20A').replace('2B', '20B'))
         dump({'dep': d, 'nom': DEPS.get(d, d), 'slug': slug_dep(d), 'region': REG.get(d), 'voisins': v, 'c': dep_c[d], 'p': dep_p.get(d, [])}, f'dep/{d.lower()}.json')
         liste[d] = {'nom': DEPS.get(d, d), 'slug': slug_dep(d), 'region': REG.get(d), 'n': len(dep_c[d]), 'voisins': v}
     sans_region = [d for d in liste if not liste[d]['region']]
     if sans_region:
         print('départements sans région (ajouter à REGIONS) :', sans_region)
-    dump({'v': 1, 'deps': liste, 'regions': {r: {'slug': slugify(r), 'deps': [d for d in L.split() if d in liste]} for r, L in REGIONS.items()}}, 'deps.json')
-    dump({'v': 2, 'villes': villes_slug, 'exceptions': exceptions, 'deps': DEPS, 'stations': {s['id']: s['n'] for s in S}}, 'index.json')
+    dump({'v': 1, 'deps': liste, 'regions': {r: {'slug': slugify(r), 'deps': [d for d in L.split() if d in liste]} for r, L in REGIONS.items()}, **({'etrangers': liste_e} if liste_e else {})}, 'deps.json')
+    # emprise de chaque fichier étranger (communes par pays et code, lieux de montagne par province ou canton) : le bloc « Autour de » choisit ses fichiers
+    bornes = {}
+    for k, o in par_cp.items():
+        if re.match(r'[a-z]{2}-\d$', k):
+            la, lo = [r[5] for r in o['c']], [r[6] for r in o['c']]
+            if la: bornes[k] = [round(min(la), 2), round(max(la), 2), round(min(lo), 2), round(max(lo), 2)]
+    for d, L in par_dep_p.items():
+        if etranger(d) and L:
+            bornes['p-' + d.lower()] = [round(min(r[5] for r in L), 2), round(max(r[5] for r in L), 2), round(min(r[6] for r in L), 2), round(max(r[6] for r in L), 2)]
+    dump({'v': 2, 'villes': villes_slug, 'exceptions': exceptions, 'deps': DEPS if not CE else DEPS_TOUS, 'stations': {s['id']: s['n'] for s in S},
+          **({'pays': {k: v[1] for k, v in PAYS.items()}, 'bornes': bornes} if CE else {})}, 'index.json')
 
     # plans du site : communes (par code postal), puis sommets/cols/stations (sans les « Domaine skiable » cachés)
-    adr_c = [r[1] for k in sorted(par_cp) for r in par_cp[k]['c']]
-    adr_p = [r[1] for d in sorted(par_dep_p, key=lambda d: (len(d) > 2, d)) for r in par_dep_p[d] if len(r) < 8]
+    adr_c = [r[1] for k in sorted(par_cp) if not re.match(r'[a-z]{2}-', k) for r in par_cp[k]['c']]
+    adr_p = [r[1] for d in sorted(par_dep_p, key=lambda d: (len(d) > 2, d)) if not etranger(d) for r in par_dep_p[d] if len(r) < 8]
+    adr_e = [r[1] for k in sorted(par_cp) if re.match(r'[a-z]{2}-', k) for r in par_cp[k]['c']] + \
+            [r[1] for d in sorted(par_dep_p) if etranger(d) for r in par_dep_p[d] if len(r) < 8]
     fichiers = []
-    for nom, L in (('communes', adr_c), ('montagne', adr_p)):
+    for nom, L in (('communes', adr_c), ('montagne', adr_p), ('etranger', adr_e)):
         for k in range(0, len(L), PAR_PLAN):
             f = f'{nom}-{k // PAR_PLAN + 1}.xml'
             with open(os.path.join(SORTIE, 'plan', f), 'w', encoding='utf-8') as o:
@@ -375,13 +438,17 @@ def main():
     dump({'v': 2, 'maj': maj, 'plans': fichiers, 'stations': [s['id'] for s in S]}, 'plan.json')
 
     n_c = sum(1 for e in lieux.values() if e[7] in ('c', 'v')); n_p = len(lieux) - n_c
+    if CE:
+        print(f'hors de France : {len(CE)} communes et localités, {sum(1 for e in lieux.values() if e[7] in TYPES_P and etr(e))} sommets/cols/stations, '
+              f'{len(liste_e)} provinces et cantons, {len(adr_e)} adresses (plans etranger-*.xml)')
     print(f'{n_c} communes (dont {len(villes_slug)} grandes villes, {sum(1 for e in lieux.values() if len(e[8]) > 1)} à plusieurs codes postaux -> {len(alias)} redirections),'
           f' {n_p} sommets/cols/stations, {len(S)} fiches de stations de ski')
     print(f'adresses de sommets/cols hors règle simple : {len(exceptions)} ; plans : {[(x["f"], x["n"]) for x in fichiers]}')
     print(f'lieux.json : {os.path.getsize(os.path.join(SORTIE, "lieux.json")) / 1e6:.2f} Mo ; index.json : {os.path.getsize(os.path.join(SORTIE, "index.json")) / 1e3:.1f} ko ;'
           f' fichiers par code postal : {min(tailles.values()) / 1e3:.1f} à {max(tailles.values()) / 1e3:.0f} ko')
-    for t in ('grenoble', 'paris', 'cherbourg', 'ajaccio', 'bastia', 'c38442'):
-        print(' ', t, '->', '/' + lieux[t][0])
+    for t in ('grenoble', 'paris', 'cherbourg', 'ajaccio', 'bastia', 'c38442', 'cBE92094', 'cCH6621', 'cLULUXEMBOURG'):
+        if t in lieux:
+            print(' ', t, '->', '/' + lieux[t][0])
 
 
 if __name__ == '__main__':
