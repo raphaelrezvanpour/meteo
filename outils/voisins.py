@@ -267,7 +267,7 @@ def suisse():
     O = []
     for r in R:
         try:
-            O.append(dict(loc=re.sub(r'\s+[A-Z]{2}$', '', col(r, 'Ortschaftsname', 'Localite', 'Ortschaft')), npa=col(r, 'PLZ', 'NPA'), zz=col(r, 'Zusatzziffer', 'Chiffre complementaire') or '0',
+            O.append(dict(loc=re.sub(r'\s+[A-Z]{2}$', '', col(r, 'Ortschaftsname', 'Localite', 'Ortschaft')), npa=col(r, 'PLZ4', 'PLZ', 'NPA'), zz=col(r, 'Zusatzziffer', 'Chiffre complementaire') or '0',
                           com=col(r, 'Gemeindename', 'Commune'), bfs=str(int(float(col(r, 'BFS-Nr', 'BFS_NR', 'No OFS')))), kt=col(r, 'Kantonskürzel', 'Kantonskuerzel', 'Canton'),
                           lo=float(col(r, 'E', 'Longitude').replace(',', '.')), la=float(col(r, 'N', 'Latitude').replace(',', '.')),
                           part=float((col(r, 'Adressenanteil', 'Part d adresses') or '100').rstrip('%').replace(',', '.') or 0)))
@@ -372,15 +372,16 @@ def luxembourg():
 
 
 # ------------------------------------------------------------------ OpenStreetMap (ODbL) : Overpass
-def overpass(q, nom):
-    for k in range(6):
+def overpass(q, nom, requis=True):
+    for k in range(9):
         u = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'][k % 3]
         try:
             r = requests.post(u, data={'data': f'[out:json][timeout:600];{q}'}, headers=UA, timeout=800); j = r.json()
             if 'elements' not in j or j.get('remark'): raise RuntimeError(str(j.get('remark'))[:200])
             dit('overpass', nom, len(j['elements']), 'via', u); return j['elements']
         except Exception as e:
-            dit('overpass', nom, u, repr(e)[:200]); time.sleep(30)
+            dit('overpass', nom, u, repr(e)[:200]); time.sleep(30 + 15 * k)   # serveurs saturés : on espace les essais
+    if not requis: dit('ATTENTION : Overpass injoignable, laissé vide :', nom); return []
     raise SystemExit('Overpass injoignable : ' + nom)
 
 
@@ -468,7 +469,7 @@ def sommets(pays, communes):
     E = []
     for q in ['node["natural"~"^(peak|volcano)$"]["name"]["ele"](area.a);', 'node["mountain_pass"="yes"]["name"](area.a);', 'node["natural"="saddle"]["name"]["ele"](area.a);',
               'way["landuse"="winter_sports"]["name"](area.a);relation["landuse"="winter_sports"]["name"](area.a);']:
-        E += [dict(e, pays=pays) for e in overpass(ZONE[pays] + f'({q});out center tags;', f'{q[:30]} {pays}')]
+        E += [dict(e, pays=pays) for e in overpass(ZONE[pays] + f'({q});out center tags;', f'{q[:30]} {pays}', requis=pays == 'CH')]   # Belgique, Luxembourg : peu ou pas de cols, une panne d'Overpass n'arrête pas tout
     def num(s):
         try: return float(str(s).replace(',', '.').split()[0].rstrip('m'))
         except Exception: return None
