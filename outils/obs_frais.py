@@ -72,6 +72,21 @@ def age_actuel(now):
     except Exception: return 1e9
 
 
+def diagnostic(L, d):
+    """Diagnostic écrit à chaque passage (RADAR_DIR/obs_champs.json) : pour chaque clé rencontrée dans la réponse de l'API, nombre de valeurs non nulles
+    et un exemple ; dit quels champs le paquet 6 min remplit vraiment (rafale, direction du vent, pression…). Ne fait jamais échouer le script."""
+    try:
+        n, ex = {}, {}
+        for x in L:
+            if not isinstance(x, dict): continue
+            for k, v in x.items():
+                n.setdefault(k, 0)
+                if v is not None and v != '': n[k] += 1; ex.setdefault(k, v)
+        os.makedirs(D, exist_ok=True)
+        json.dump({'t': d.strftime('%Y-%m-%dT%H:%MZ'), 'releves': len(L), 'champs': {k: [n[k], ex.get(k)] for k in sorted(n)}},
+                  open(f'{D}/obs_champs.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), default=str)
+    except Exception as e: print('relevés frais : diagnostic des champs non écrit', repr(e)[:80])
+
 def plus(x):
     """Valeurs facultatives d'un relevé, pour le brouillard : [visibilité m, humidité %, vent moyen m/s], sans les dernières absentes
     (une station sans rien de tout ça garde 6 valeurs, comme avant ; visibilité absente mais humidité présente : null à sa place)."""
@@ -87,7 +102,7 @@ def plus(x):
             r = num(k, f)
             if r is not None: return r
         return None
-    v += [prem(('dd',), lambda a: int(round(a)) % 360), prem(('fxi10', 'fxi', 'raf10'), lambda a: round(a, 1)), prem(('rr_per', 'rr6', 'rr1'), lambda a: round(a, 1)),
+    v += [prem(('dd',), lambda a: int(round(a)) % 360), prem(('fxi10', 'fxi', 'fxy', 'raf10', 'raf'), lambda a: round(a, 1)), prem(('rr_per', 'rr6', 'rr1'), lambda a: round(a, 1)),
           prem(('pmer',), lambda a: round(a / 100 if a > 2000 else a, 1))]
     while v and v[-1] is None: v.pop()
     return v
@@ -100,6 +115,7 @@ def main():
         if age_actuel(now) < 25 * 60: print('relevés frais : route nationale indisponible, fichier encore récent, on attend le prochain passage', LOG[-3:]); return
         L = par_departement()
     if not L: print('relevés frais : aucune donnée', sorted(set(LOG))[:6]); return
+    diagnostic(L, now)
     der = {}
     for x in L:
         if x.get('t') is None or x.get('lat') is None or not x.get('validity_time'): continue

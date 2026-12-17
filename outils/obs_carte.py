@@ -7,15 +7,14 @@ Sorties (dans RADAR_DIR, radar/ par défaut), recopiées dans d/ par la publicat
   - obsc_v.webp : 3 panneaux de 1200 x 750 empilés, même codage que les cartes de vent (vitesse x 1,25 ; composantes est et nord + 128, en km/h), vert du 1er panneau = part mesurée ;
   - obsc.json : heures des relevés (t : paquet 6 min, th : dernier relevé horaire, tv : vent), nombre de stations, erreur constatée entre les stations, méthode,
     st : toutes les stations [nom, lat, lon, alt, principale] (paquet 6 min et relevés horaires réunis), id : leurs identifiants Météo-France,
-    c : valeurs par station, dans l'ordre de st (null = non mesuré) : t, u (humidité %), td (point de rosée, Magnus) du paquet 6 min ; tn (mini 18 h -> 6 h UTC), tx (maxi 6 h -> 18 h UTC),
-        r24 (pluie des 24 relevés horaires), rj (pluie depuis minuit, heure de Paris), ff, dd (vent moyen km/h et direction du dernier relevé horaire) ;
-    per : période de chaque calcul [début, fin, heures lues, heures attendues] ; ski : neige déclarée par les stations de ski (skiradar.json) [nom, lat, lon, alt bas, alt haut, cm bas, cm haut, relevé, fiche, source, poste, altitude du poste] ;
-    tni, txi : aplats du mini et du maxi présents ; film : [largeur, hauteur, colonnes] de la planche des aplats horaires ;
-  - obsc_tn.webp, obsc_tx.webp : aplats du mini de la nuit et du maxi du jour (codage de obsc_t.webp) ;
-  - obsh.json : 24 derniers relevés horaires par station (h : heures ; t °C, r pluie mm, u %, f vent km/h, d direction °), pour la fiche station et le film ;
-  - obsh_t.webp : aplats de température des 24 heures, planche de 4 x 6 images de 480 x 300 (codage de obsc_t.webp).
+    jour : {debut, fin, hier, heures, avec6, dernier_horaire} : journée des mini, maxi, rafales et pluie (depuis minuit, heure de Paris ; avant 1 h, la veille entière),
+    c : valeurs par station, dans l'ordre de st (null = non mesuré) : t (dernier relevé 6 min), tn, tx (mini et maxi du jour : relevés horaires + relevé 6 min),
+        ff, dd (vent moyen km/h et direction du dernier relevé qui donne la direction), fx, dx (rafale maxi du jour km/h et sa direction ; null tant qu'aucune
+        station n'a de rafale), rj (pluie du jour, mm) ; rafales : nombre de stations avec une rafale ; tni, txi : aplats du mini et du maxi présents ;
+  - obsc_tn.webp, obsc_tx.webp : aplats du mini et du maxi du jour (codage de obsc_t.webp) ;
+  - obsh.json : 24 derniers relevés horaires par station (h : heures ; t °C, r pluie de l'heure mm), pour la courbe de la fiche station.
   Fond de relief de la carte « Observé » : python3 outils/obs_carte.py --hypso (site/img/hypso.webp, à refaire seulement si relief_carte.npz change).
-  Entrées facultatives : OBS_HORAIRE (obs/dernieres.json.gz), OBS_STATIONS (obs/stations.csv), OBS_SKI (RADAR_DIR/skiradar.json).
+  Entrées : OBS_FRAIS (RADAR_DIR/obs.json), OBS_HORAIRE (obs/dernieres.json.gz, branche historique), OBS_STATIONS (obs/stations.csv, ou RADAR_DIR/stations.csv).
 Méthode (choisie par validation croisée, chaque station retirée puis prédite par les autres ; voir --verif) :
   chaque point de la carte prend la moyenne des stations voisines, pondérée par la distance (gaussienne, 18 km) ET par l'écart d'altitude (gaussienne, 120 m),
   chaque relevé ramené à l'altitude du point avec −6,5 °C/km. Les fonds de vallée prennent ainsi les stations de fond de vallée, les versants celles des versants :
@@ -115,7 +114,7 @@ def vents_horaires(fobs, fst):
     for k, x in der.items():
         if x['validity_time'] != tmax or k not in alt or nomsta.exclue(brut.get(k)): continue   # un seul instant : pas de mélange d'heures sur la carte
         nom = nomsta.nom_station(brut[k], k, C) or k
-        g = next((x[c] for c in ('fxi10', 'fxi', 'raf10', 'fxy') if x.get(c) is not None), None)
+        g = premier(x, RAFALE)
         out.append([nom, round(x['lat'], 4), round(x['lon'], 4), round(alt[k]), round(float(x['dd'])), round(float(x['ff']) * 3.6), None if g is None else round(float(g) * 3.6)])
     return tmax[:16] + 'Z', out
 
@@ -139,135 +138,112 @@ def vent(V, P=SV):
     pv = np.zeros((h, w, 3), 'u1'); pv[..., 0] = np.clip(np.round(X[..., 2] * cov + 128), 0, 255)
     return [p0, pu, pv], verif(sla, slo, sz, ff, P, 0.)
 
-# ---- relevés de toutes les stations pour la carte « Observé » (étiquettes, fiche station, classement, film des 24 dernières heures)
+# ---- relevés de toutes les stations pour la carte « Observé » (étiquettes, fiche station, classement)
 HEURES = 24
-
-def magnus(t, u):
-    """Point de rosée (°C) d'après la température (°C) et l'humidité relative (%) mesurées (formule de Magnus, coefficients de Sonntag)."""
-    if t is None or u is None or u <= 0: return None
-    g = math.log(min(u, 100) / 100) + 17.62 * t / (243.12 + t)
-    return round(243.12 * g / (17.62 - g), 1)
+# noms possibles de la rafale maxi et de sa direction dans les paquets de l'API (outils/observations.py et obs_frais.py les gardent tous ;
+# le diagnostic obs/champs.json et radar/obs_champs.json dira lesquels sont vraiment remplis) : le premier rempli est pris
+RAFALE = ('fxi', 'fxi10', 'fxy', 'raf', 'raf10', 'fxi3s')
+DIR_RAF = ('dxi', 'dxi10', 'dxy')
+premier = lambda x, ks: next((x[k] for k in ks if x.get(k) is not None), None)
 
 def horaire(fobs):
-    """Relevés horaires (obs/dernieres.json.gz) : {id: {iso: relevé}}, et la liste des 24 dernières heures (iso)."""
+    """Relevés horaires (obs/dernieres.json.gz) : {id: {iso: relevé}} et la liste triée de toutes les heures présentes."""
     L = json.load(gzip.open(fobs, 'rt')); par = {}
     for x in L:
-        if x.get('lat') is None: continue
+        if x.get('lat') is None or not x.get('validity_time'): continue
         par.setdefault(str(x['geo_id_insee']), {})[x['validity_time']] = x
-    hs = sorted({x['validity_time'] for x in L}); tmax = hs[-1] if hs else None
-    if not tmax: return {}, []
-    t1 = dt.datetime.fromisoformat(tmax.replace('Z', '+00:00'))
-    H = [(t1 - dt.timedelta(hours=HEURES - 1 - i)).strftime('%Y-%m-%dT%H:%M:%SZ') for i in range(HEURES)]
-    return par, H
+    return par, sorted({h for r in par.values() for h in r})
 
-def releves(o, fobs, fst, fski=None):
-    """Toutes les stations (paquet 6 min + relevés horaires), valeurs actuelles, mini de la nuit, maxi du jour, pluie, séries des 24 dernières heures.
-    Renvoie (obsc : dict ajouté à obsc.json, obsh : dict écrit dans obsh.json, champs : {nom: (sla, slo, sz, val)} pour les aplats)."""
+def paris(d):
+    try:
+        from zoneinfo import ZoneInfo; return d.astimezone(ZoneInfo('Europe/Paris'))
+    except Exception: return d + dt.timedelta(hours=1)
+
+def releves(o, fobs, fst):
+    """Toutes les stations (paquet 6 min + relevés horaires) et leurs valeurs : température du dernier relevé, mini et maxi depuis minuit,
+    vent moyen (dernier relevé avec direction), rafale maxi depuis minuit, pluie depuis minuit, et les 24 derniers relevés horaires (fiche station).
+    Jour : depuis minuit, heure de Paris, jusqu'au dernier relevé (relevés horaires, puis le relevé 6 min s'il est plus récent).
+    Avant 1 h du matin (un seul relevé horaire depuis minuit), le jour montré est la veille entière (« hier »).
+    Renvoie (obsc : dict ajouté à obsc.json, obsh : dict écrit dans obsh.json, champs : {nom: (sla, slo, sz, val)} pour les aplats du mini et du maxi)."""
     sys.path.insert(0, ICI); import nomsta
+    from scipy.spatial import cKDTree
     meta = {}
     for r in csv.reader(io.StringIO(open(fst, 'rb').read().decode('utf-8', 'replace')), delimiter=';'):
         try: meta[r[0].strip()] = (r[2], float(r[3]), float(r[4]), float(r[5]))
         except (ValueError, IndexError): pass
-    par, H = horaire(fobs) if fobs and os.path.exists(fobs) else ({}, [])
+    par, HS = horaire(fobs) if fobs and os.path.exists(fobs) else ({}, [])
     C = nomsta.communes(os.path.join(ICI, '..', 'site', 'communes.json'))
     # stations du paquet 6 min (nom déjà lisible, pas d'identifiant) rapprochées de la liste Météo-France par la position (moins de 300 m)
-    from scipy.spatial import cKDTree
-    ids = sorted(k for k in meta if not nomsta.exclue(meta[k][0])); P = np.array([[meta[k][1], meta[k][2]] for k in ids]); tr = cKDTree(P)
-    St = {}   # id -> [nom, lat, lon, alt]
-    six = {}  # id -> relevé 6 min
-    for s in o['s']:
-        if s[3] is None or not (41 < s[1] < 51.6 and -5.6 < s[2] < 10.2): continue
-        d, i = tr.query([s[1], s[2]]); k = ids[i] if d < .003 else 'x' + s[0]
-        St[k] = [s[0], s[1], s[2], round(s[3])]; six[k] = s
+    ids = sorted(k for k in meta if not nomsta.exclue(meta[k][0])); tr = cKDTree(np.array([[meta[k][1], meta[k][2]] for k in ids]))
+    St, six = {}, {}
+    for x in o['s']:
+        if x[3] is None or not (41 < x[1] < 51.6 and -5.6 < x[2] < 10.2): continue
+        d, i = tr.query([x[1], x[2]]); k = ids[i] if d < .003 else 'x' + x[0]
+        St[k] = [x[0], x[1], x[2], round(x[3])]; six[k] = x
+    iso = lambda d: d.strftime('%Y-%m-%dT%H:%M:%SZ'); D = lambda s: dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+    t6 = D(o['t']); tH = D(HS[-1]) if HS else None; dern = max(t6, tH) if tH else t6
+    # jour montré : depuis minuit (heure de Paris) jusqu'au dernier relevé ; avant 1 h, la veille entière
+    pa = paris(dern); minuit = pa.replace(hour=0, minute=0, second=0, microsecond=0)
+    hier = pa.hour < 1
+    if hier: minuit = paris(minuit - dt.timedelta(hours=12)).replace(hour=0, minute=0, second=0, microsecond=0)
+    a = minuit.astimezone(dt.timezone.utc); b = paris(a + dt.timedelta(hours=30)).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(dt.timezone.utc) if hier else dern
+    if hier and tH: b = min(b, tH)   # veille : jusqu'au dernier relevé horaire reçu (les relevés horaires arrivent avec 1 à 2 h de retard)
+    HJ = [h for h in HS if a <= D(h) <= b]                     # relevés horaires du jour (instants), bornes comprises
+    HP = [h for h in HS if a < D(h) <= b]                      # pluie et rafale de l'heure finissant à h : heures entièrement dans le jour
+    avec6 = not hier and (tH is None or t6 > tH)               # le relevé 6 min complète la journée s'il est plus récent que le dernier relevé horaire
     for k, rel in par.items():
-        if k in St or k not in meta or nomsta.exclue(meta[k][0]): continue
-        if not any(h in rel for h in H): continue
+        if k in St or k not in meta or nomsta.exclue(meta[k][0]) or not any(h in rel for h in HJ): continue
         n, la, lo, al = meta[k]
-        if not (41 < la < 51.6 and -5.6 < lo < 10.2): continue
-        St[k] = [nomsta.nom_station(n, k, C) or k.title(), round(la, 4), round(lo, 4), round(al)]
+        if 41 < la < 51.6 and -5.6 < lo < 10.2: St[k] = [nomsta.nom_station(n, k, C) or k.title(), round(la, 4), round(lo, 4), round(al)]
     K = sorted(St, key=lambda k: St[k][0]); N = len(K)
-    v6 = lambda k, j: (six[k][j] if k in six and len(six[k]) > j else None)
     hv = lambda k, h, c: (par.get(k, {}).get(h) or {}).get(c)
-    t_now = [v6(k, 4) for k in K]; u_now = [v6(k, 7) for k in K]
-    td_now = [magnus(a, b) for a, b in zip(t_now, u_now)]
-    # séries horaires (24 dernières heures) : température, pluie de l'heure, humidité, vent moyen et direction
-    ser = {c: [[hv(k, h, c) for h in H] for k in K] for c in ('t', 'rr1', 'u', 'ff', 'dd')}
-    T = [[None if x is None else round(x - 273.15, 1) for x in r] for r in ser['t']]
-    R = [[None if x is None else round(x, 1) for x in r] for r in ser['rr1']]
-    U = [[None if x is None else int(round(x)) for x in r] for r in ser['u']]
-    F = [[None if x is None else int(round(x * 3.6)) for x in r] for r in ser['ff']]
-    D = [[None if x is None else int(round(x)) % 360 for x in r] for r in ser['dd']]
-    for i in range(N):   # direction sans vitesse ou l'inverse : rien
-        for j in range(len(H)):
-            if F[i][j] is None or D[i][j] is None: F[i][j] = D[i][j] = None
-    per = {}
-    def fen(a, b):   # heures (UTC) de la série dans [a, b]
-        return [j for j, h in enumerate(H) if a <= h <= b]
-    def ext(a, b, f):   # extrême des relevés horaires de température entre a et b (UTC, bornes comprises), s'il ne manque pas plus d'une heure
-        d0 = dt.datetime.fromisoformat(a.replace('Z', '+00:00')); n = int((dt.datetime.fromisoformat(b.replace('Z', '+00:00')) - d0).total_seconds() // 3600) + 1
-        hh = [(d0 + dt.timedelta(hours=i)).strftime('%Y-%m-%dT%H:%M:%SZ') for i in range(n)]; out = []
-        for k in K:
-            v = [hv(k, h, 't') for h in hh]; v = [x - 273.15 for x in v if x is not None]
-            out.append(round(f(v), 1) if len(v) >= n - 1 else None)
-        return out, n
-    if H:
-        t1 = dt.datetime.fromisoformat(H[-1].replace('Z', '+00:00')); iso = lambda d: d.strftime('%Y-%m-%dT%H:%M:%SZ')
-        # mini de la nuit : 18 h UTC la veille -> 6 h UTC (fenêtre de Météo-France pour le minimum), dernière nuit finie ; maxi du jour : 6 h -> 18 h UTC, journée en cours
-        f6 = t1.replace(hour=6, minute=0, second=0); f6 = f6 if f6 <= t1 else f6 - dt.timedelta(days=1)
-        tn, n = ext(iso(f6 - dt.timedelta(hours=12)), iso(f6), min); per['tn'] = [iso(f6 - dt.timedelta(hours=12)), iso(f6), n, 13]
-        d6 = f6; fx = min(t1, d6 + dt.timedelta(hours=12))
-        tx, n = ext(iso(d6), iso(fx), max); per['tx'] = [iso(d6), iso(fx), n, 13]
-        # pluie : 24 dernières heures (toutes les heures présentes), depuis minuit heure de Paris (l'heure qui finit à 0 h 00 + 1 h, soit 23 h UTC la veille en hiver)
-        def somme(js):
-            return [round(sum(r[j] for j in js), 1) if all(r[j] is not None for j in js) else None for r in R]
-        r24 = somme(range(len(H))); per['r24'] = [H[0], H[-1], len(H), 24]
-        try:
-            from zoneinfo import ZoneInfo; pa = t1.astimezone(ZoneInfo('Europe/Paris'))
-        except Exception: pa = t1 + dt.timedelta(hours=1)
-        minuit = pa.replace(hour=0, minute=0, second=0).astimezone(dt.timezone.utc)
-        jj = [j for j, h in enumerate(H) if h > iso(minuit)]; rj = somme(jj); per['rj'] = [iso(minuit), H[-1], len(jj), len(jj)]
-    else: tn = tx = r24 = rj = [None] * N
-    # vent : dernier relevé horaire avec direction (ou le paquet 6 min, s'il donne la direction)
-    ff = [F[i][-1] if H else None for i in range(N)]; dd = [D[i][-1] if H else None for i in range(N)]; tv = H[-1] if H else None
+    # pluie de l'heure : quelques stations envoient −0,1 mm (code, pas une mesure : traces ou pluviomètre en défaut) ; compté comme 0
+    hr1 = lambda k, h: (lambda x: None if x is None else max(0., float(x)))(hv(k, h, 'rr1'))
+    v6 = lambda k, j: (six[k][j] if k in six and len(six[k]) > j else None)
+    t_now = [v6(k, 4) for k in K]
+    def jour(k, vals, f, n_att):   # extrême sur le jour s'il ne manque pas plus d'un relevé horaire (sinon : non calculé)
+        v = [x for x in vals if x is not None]
+        return round(f(v), 1) if v and len(v) >= n_att - 1 else None
+    tn, tx, rj, fx, dx = [], [], [], [], []
+    for k in K:
+        th = [None if hv(k, h, 't') is None else hv(k, h, 't') - 273.15 for h in HJ]; ok = sum(x is not None for x in th) >= len(HJ) - 1 and HJ
+        extra = [v6(k, 4)] if avec6 and v6(k, 4) is not None else []
+        tn.append(round(min([x for x in th if x is not None] + extra), 1) if ok else None); tx.append(round(max([x for x in th if x is not None] + extra), 1) if ok else None)
+        r = [hr1(k, h) for h in HP]; rj.append(round(sum(r), 1) if HP and all(x is not None for x in r) else None)
+        g = [(premier(par.get(k, {}).get(h) or {}, RAFALE), premier(par.get(k, {}).get(h) or {}, DIR_RAF)) for h in HP]
+        if avec6 and v6(k, 10) is not None: g.append((v6(k, 10), None))
+        g = [x for x in g if x[0] is not None]
+        if g and len(g) >= len(HP) - 1: m = max(g, key=lambda x: x[0]); fx.append(int(round(float(m[0]) * 3.6))); dx.append(None if m[1] is None else int(round(float(m[1]))) % 360)
+        else: fx.append(None); dx.append(None)
+    # vent moyen : dernier relevé horaire avec direction, ou le paquet 6 min s'il donne la direction (10e valeur)
+    tv = HS[-1] if HS else None
+    ff = [None if hv(k, tv, 'ff') is None or hv(k, tv, 'dd') is None else int(round(hv(k, tv, 'ff') * 3.6)) for k in K] if tv else [None] * N
+    dd = [None if f is None else int(round(hv(k, tv, 'dd'))) % 360 for k, f in zip(K, ff)] if tv else [None] * N
     if sum(1 for k in K if v6(k, 9) is not None and v6(k, 8) is not None) >= 100:
         ff = [None if v6(k, 9) is None or v6(k, 8) is None else int(round(v6(k, 8) * 3.6)) for k in K]; dd = [v6(k, 9) for k in K]; tv = o['t']
     prio = [1 if (k in six and len(six[k]) > 6) else 0 for k in K]   # station principale (mesure aussi l'humidité, le vent…), montrée d'abord à faible zoom
-    obsc = {'st': [St[k] + [p] for k, p in zip(K, prio)], 'id': K, 'th': H[-1][:16] + 'Z' if H else None, 'tv': tv[:16] + 'Z' if tv else None,
-            'c': {'t': t_now, 'u': u_now, 'td': td_now, 'tn': tn, 'tx': tx, 'ff': ff, 'dd': dd, 'r24': r24, 'rj': rj},
-            'per': {k: [v[0][:16] + 'Z', v[1][:16] + 'Z', v[2], v[3]] for k, v in per.items()}}
-    # stations de ski : hauteurs de neige déclarées (skiradar.fr), si le fichier est là
-    if fski and os.path.exists(fski):
-        try:
-            sk = json.load(open(fski, encoding='utf-8'))
-            obsc['ski'] = [[s['n'], s['la'], s['lo'], s.get('ab'), s.get('as'), s.get('nb'), s.get('nh'), (s.get('rl') or '')[:16], s.get('u'), s.get('src'), s.get('po2'), s.get('pz')]
-                           for s in sk.get('s', []) if s.get('la') is not None and (s.get('nb') is not None or s.get('nh') is not None)]
-            obsc['ski_t'] = sk.get('t')
-        except Exception as e: print('neige des stations de ski non lue :', repr(e)[:200])
-    obsh = {'h': [h[:16] + 'Z' for h in H], 't': T, 'r': R, 'u': U, 'f': F, 'd': D}
-    # aplats supplémentaires : mini de la nuit et maxi du jour, même méthode que la température
-    arr = lambda col: [i for i, v in enumerate(col) if v is not None]
+    fin = iso(b if hier or not avec6 else t6) if HJ or avec6 else None
+    raf6 = avec6 and any(v6(k, 10) is not None for k in K)   # rafale du paquet 6 min lue : la journée des rafales va jusqu'à lui, sinon jusqu'au dernier relevé horaire
+    jr = {'debut': iso(a), 'fin': fin, 'fin_raf': fin if raf6 or hier else (iso(min(b, tH)) if tH else None), 'hier': hier, 'heures': len(HJ), 'avec6': avec6, 'dernier_horaire': HS[-1] if HS else None}
+    nfx = sum(x is not None for x in fx)
+    obsc = {'st': [St[k] + [p] for k, p in zip(K, prio)], 'id': K, 'th': HS[-1][:16] + 'Z' if HS else None, 'tv': tv[:16] + 'Z' if tv else None, 'jour': jr,
+            'c': {'t': t_now, 'tn': tn, 'tx': tx, 'ff': ff, 'dd': dd, 'fx': fx if nfx else None, 'dx': dx if nfx else None, 'rj': rj},
+            'rafales': nfx}
+    # fiche station : 24 derniers relevés horaires (température, pluie de l'heure)
+    H24 = HS[-HEURES:]
+    obsh = {'h': [h[:16] + 'Z' for h in H24], 't': [[None if hv(k, h, 't') is None else round(hv(k, h, 't') - 273.15, 1) for h in H24] for k in K],
+            'r': [[None if hr1(k, h) is None else round(hr1(k, h), 1) for h in H24] for k in K]}
     champs = {}
     for nom, col in (('tn', tn), ('tx', tx)):
-        ii = arr(col)
-        if len(ii) >= 200: champs[nom] = (np.array([St[K[i]][1] for i in ii]), np.array([St[K[i]][2] for i in ii]), np.array([St[K[i]][3] for i in ii], 'f8'), np.array([col[i] for i in ii], 'f8'))
-    return obsc, obsh, champs, T, K, St
+        ii = [i for i, v in enumerate(col) if v is not None]
+        if len(ii) >= 200: champs[nom] = tuple(np.array([St[K[i]][j] for i in ii], 'f8') for j in (1, 2, 3)) + (np.array([col[i] for i in ii], 'f8'),)
+    return obsc, obsh, champs
 
 def carte_t(sla, slo, sz, val, w=1500, h=938, P=ST):
     lo, la = grille(w, h); z = relief(w, h)
     X, cov = champ(sla, slo, sz, val, la, lo, z, P, GAMMA)
     img = np.zeros((h, w, 3), 'u1'); img[..., 0] = np.clip(np.round((np.nan_to_num(X, nan=0) + 25) * 3.6), 0, 255); img[..., 1] = np.round(cov * 255)
     return img
-
-def film_t(T, K, St, w=480, h=300):
-    """Aplats de température des 24 dernières heures, en planche de 4 colonnes x 6 lignes (480 x 300 chacun), même codage que obsc_t.webp."""
-    n = len(T[0]) if T else 0; cols = 4; rows = (n + cols - 1) // cols
-    out = np.zeros((rows * h, cols * w, 3), 'u1')
-    for j in range(n):
-        ii = [i for i in range(len(K)) if T[i][j] is not None]
-        if len(ii) < 200: continue
-        im = carte_t(np.array([St[K[i]][1] for i in ii]), np.array([St[K[i]][2] for i in ii]), np.array([St[K[i]][3] for i in ii], 'f8'), np.array([T[i][j] for i in ii], 'f8'), w, h)
-        out[(j // cols) * h:(j // cols + 1) * h, (j % cols) * w:(j % cols + 1) * w] = im
-    return out
 
 def hypso(dest):
     """Fond de relief de la carte « Observé » (site/img/hypso.webp) : altitude du terrain (relief_carte.npz) en niveaux de gris, 18,4 m par niveau (0 à 4 700 m), 1500 x 938."""
@@ -277,27 +253,29 @@ def main():
     t0 = time.time(); fo = os.environ.get('OBS_FRAIS', f'{D}/obs.json')
     o = json.load(open(fo, encoding='utf-8'))
     img, ps, vt = temperature(o); ecrit_webp(f'{D}/obsc_t.webp', img); nt = len(ps)
-    res = {'t': o['t'], 'nt': nt, 's': ps, 'verif_t': [round(vt[0], 2), round(vt[1], 2)],
+    res = {'t': o['t'], 'nt': nt, 'verif_t': [round(vt[0], 2), round(vt[1], 2)],
            'methode': 'moyenne des stations voisines pondérée par la distance (18 km) et l’écart d’altitude (120 m), −6,5 °C/km pour ramener chaque relevé à l’altitude du terrain'}
+    fh, fst = os.environ.get('OBS_HORAIRE', 'obs/dernieres.json.gz'), os.environ.get('OBS_STATIONS', 'obs/stations.csv')
+    if not os.path.exists(fst) and os.path.exists(f'{D}/stations.csv'): fst = f'{D}/stations.csv'   # copie gardée par obs_frais.py
     V = vents_frais(o); tv = o['t']
-    if len(V) < 100 and os.path.exists(os.environ.get('OBS_HORAIRE', 'obs/dernieres.json.gz')):
-        tv, V = vents_horaires(os.environ.get('OBS_HORAIRE', 'obs/dernieres.json.gz'), os.environ.get('OBS_STATIONS', 'obs/stations.csv'))
+    if len(V) < 100 and os.path.exists(fh) and os.path.exists(fst): tv, V = vents_horaires(fh, fst)
     if len(V) >= 100:
         pl, vv = vent(V); ecrit_webp(f'{D}/obsc_v.webp', pl)
-        res.update(tv=tv, nv=len(V), verif_v=[round(vv[0], 1), round(vv[1], 1)], v=sorted(V, key=lambda s: s[0]))
-    # toutes les stations et tous les paramètres (étiquettes, fiche, classement, film) ; aplats du mini et du maxi ; film des aplats de température
+        res.update(tv=tv, nv=len(V), verif_v=[round(vv[0], 1), round(vv[1], 1)])
+    # toutes les stations et les six paramètres (étiquettes, fiche, classement) ; aplats du mini et du maxi
     try:
-        fst = os.environ.get('OBS_STATIONS', 'obs/stations.csv')
         if os.path.exists(fst):
-            ob, oh, ch, T, K, St = releves(o, os.environ.get('OBS_HORAIRE', 'obs/dernieres.json.gz'), fst, os.environ.get('OBS_SKI', f'{D}/skiradar.json'))
+            ob, oh, ch = releves(o, fh, fst)
             for k, (a, b, c, d) in ch.items(): ecrit_webp(f'{D}/obsc_{k}.webp', carte_t(a, b, c, d)); ob[k + 'i'] = 1
-            if oh['h']:
-                ab = time.time(); ecrit_webp(f'{D}/obsh_t.webp', film_t(T, K, St)); ob['film'] = [480, 300, 4]; print('film des aplats :', round(time.time() - ab), 's')
-                json.dump(oh, open(f'{D}/obsh.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-            res.update(ob); res.pop('s', None); res.pop('v', None)   # anciennes listes (s, v) remplacées par st et c
+            if oh['h']: json.dump(oh, open(f'{D}/obsh.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+            res.update(ob)
+        else: print('cartes observées : pas de liste des stations', fst)
     except Exception as e: print('relevés détaillés non mis à jour :', repr(e)[:300])
     json.dump(res, open(f'{D}/obsc.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    print('cartes observées :', nt, 'stations de température (', o['t'], ', erreur entre stations', vt, ')', res.get('nv', 0), 'de vent (', res.get('tv'), ')', len(res.get('st', [])), 'stations en tout', round(time.time() - t0), 's')
+    j = res.get('jour', {})
+    print('cartes observées :', nt, 'stations de température (', o['t'], ', erreur entre stations', [round(x, 2) for x in vt], ')', res.get('nv', 0), 'de vent (', res.get('tv'), ')',
+          len(res.get('st', [])), 'stations en tout, jour', j.get('debut'), '->', j.get('fin'), '(hier)' if j.get('hier') else '', j.get('heures'), 'relevés horaires,',
+          res.get('rafales', 0), 'stations avec rafale,', round(time.time() - t0), 's')
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--hypso']: hypso(sys.argv[2] if len(sys.argv) > 2 else os.path.join(ICI, '..', 'site', 'img', 'hypso.webp')); sys.exit(0)
