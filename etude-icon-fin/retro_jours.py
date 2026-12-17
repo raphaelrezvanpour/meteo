@@ -129,6 +129,35 @@ def main():
                     for g in ('toutes', 'Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74)', 'montagne (>= 800 m)'):
                         c = [x for x in cm if groupes[g](x[0])]
                         if c: sc = V.scores(c, ['sans', 'avec']); R['tableaux'][f'J+{n} | {g} | mélange des jours sans / avec ICON-CH2 à {int(part * 100)} %'] = {'sans': sc['sans'], 'avec ICON-CH2': sc['avec']}
+        if 'ch2' in mods and 'icon' in mods and len(base) >= 2:   # question de Raph du 18/12 : ICON-EU et ICON-CH2 trop proches = ICON compté deux fois ?
+            R['tableaux'][f'J+{n} | ressemblance des erreurs (corrélation, même cas)'] = correlations(cas, mods)
+            R['tableaux'][f'J+{n} | Alpes et Préalpes | ressemblance des erreurs'] = correlations([x for x in cas if groupes['Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74)'](x[0])], mods)
+            autres = {k: w for k, w in base.items() if k != 'icon'}; sa = sum(autres.values())
+            def mix(wi, wc):   # ICON-EU wi, ICON-CH2 wc, le reste partagé entre les autres modèles dans les proportions d'Embellie
+                return {**{k: w / sa * (1 - wi - wc) for k, w in autres.items()}, 'icon': wi, 'ch2': wc}
+            var = {'sans ICON-CH2': base, 'en ligne (30 %, pris sur tous)': {**{k: w * .7 for k, w in base.items()}, 'ch2': .3},
+                   'ICON-CH2 30 % pris sur ICON seul': {**base, 'icon': max(0., base['icon'] - .3), 'ch2': .3}, 'ICON + ICON-CH2 = 40 % (20 + 20)': mix(.2, .2)}
+            for wi in (0., .1, .2, .3, .4):
+                for wc in (0., .1, .2, .3, .4):
+                    if wi + wc <= .7: var[f'grille ICON {int(wi * 100)} / CH2 {int(wc * 100)}'] = mix(wi, wc)
+            cv = []
+            for s, d, ob, P in cas:
+                Q = {nm: V.melange(P, {k: w for k, w in pw.items() if w > 0}) for nm, pw in var.items()}
+                if all(Q.values()): cv.append((s, d, ob, Q))
+            for g in ('toutes', 'Alpes et Préalpes (01, 04, 05, 06, 26, 38, 73, 74)'):
+                c = [x for x in cv if groupes[g](x[0])]
+                if c: R['tableaux'][f'J+{n} | {g} | parts ICON-EU / ICON-CH2'] = V.scores(c, list(var))
+
+def correlations(cas, mods):
+    """Corrélation des erreurs (prévision - mesure) entre paires de modèles, sur les cas où tous ont une valeur : maxi, mini, pluie du jour.
+    Proche de 1 : les deux se trompent ensemble (en compter deux revient à donner plus de poids à la même erreur)."""
+    out = {}
+    for nom, idx in (('maxi', 1), ('mini', 0), ('pluie_jour', 2)):
+        C = [(ob, P) for _, _, ob, P in cas if ob[idx] is not None and all(P.get(m) is not None and P[m][idx] is not None for m in mods)]
+        if len(C) < 30: continue
+        E = {m: np.array([P[m][idx] - ob[idx] for ob, P in C], 'f8') for m in mods}
+        out[nom] = {'n': len(C), **{f'{NOMS[a]} ~ {NOMS[b]}': round(float(np.corrcoef(E[a], E[b])[0, 1]), 2) for i, a in enumerate(mods) for b in mods[i + 1:]}}
+    return out
     V.ecrit(R, a.sortie, f"Bilan J+2 à J+4 {j0} -> {j1}, {len(st)} stations ; source : {R['source']}. Voir l'en-tête de retro_jours.py.")
     log('écrit :', os.path.join(a.sortie, 'resultats.md'))
 
