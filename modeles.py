@@ -721,6 +721,31 @@ def pluie_consensus(RA, autres, wA=PLUIE_POIDS[0], bloc=2000):
         qq = v[np.searchsorted(cw, (np.arange(len(h)) + .5) / len(h)).clip(0, len(v) - 1)]
         r = np.empty(len(h)); r[np.argsort(C[h, p], kind='stable')] = qq; out[h, p] = r
     return out
+# Plafond de la pluie (3b) (étude du 18/12, etude-pluie-3b) : l'appariement des probabilités prend les intensités sur TOUT l'horizon et les range dans
+# l'ordre du consensus, si bien qu'une tranche où les modèles s'accordent reçoit les plus fortes heures de tout l'horizon (y compris celles qu'un modèle
+# met un autre jour) : 4,9 % des tranches de 3 h (pluie >= 0,5 mm) et 1,8 % des jours (>= 1 mm) dépassaient 1,1 fois le plus arrosé des trois modèles
+# (jusqu'à +10 mm sur 3 h ; Lyon, samedi 19/12, run 15 h du 17/12 : 12,1 mm contre 9,6 pour AROME). Sur 10/12 -> 17/12 (rejeu, mesures Météo-France),
+# le plafond ci-dessous ne change ni les réussites ni l'ETS, baisse un peu l'écart moyen (jour -0,005 mm, 3 h -0,002 mm) et l'EQM (3 h -1 %),
+# et retire 2 % de la pluie des jours (Σ prévu / Σ mesuré les jours de pluie : 0,756 -> 0,744 ; ancienne recette 0,721).
+# PLUIE_PLAFOND=0 : sans plafond (3b brut, archivé aussi : r_3b_brut).
+PLUIE_PLAFOND = float(os.environ.get('PLUIE_PLAFOND', '1.1') or 0)
+def plafond_pluie(R, RA, autres, TS, k=PLUIE_PLAFOND):
+    """Cumul de chaque tranche de 3 h de Paris (0-3 h, 3-6 h…, comme le site), puis de chaque jour de Paris, au plus k fois le plus grand des cumuls
+    des modèles (AROME RA, autres : [ARPEGE, ICON-EU], heures x points, NaN = absent compté 0) sur les MÊMES heures ; les heures de la tranche
+    sont réduites dans la même proportion (l'heure et la forme de l'averse ne bougent pas). TS : fins des heures (UTC). k <= 0 : R inchangé."""
+    if not k or k <= 0: return R
+    from zoneinfo import ZoneInfo
+    PZ = ZoneInfo('Europe/Paris'); deb = [(T - dt.timedelta(hours=1)).astimezone(PZ) for T in TS]
+    Xs = [X for X in [RA] + list(autres) if X is not None]; out = np.array(R, copy=True)   # même précision que R ; tranches lues une à une (1,7 million de points)
+    for cle in (lambda d: (d.date(), d.hour // 3), lambda d: d.date()):   # tranches de 3 h, puis jours
+        G = {}
+        for i, d in enumerate(deb): G.setdefault(cle(d), []).append(i)
+        for ix in G.values():
+            a, b = ix[0], ix[-1] + 1   # heures consécutives
+            mx = np.max([np.nansum(np.asarray(X[a:b], 'f8'), 0) for X in Xs], 0); s = out[a:b].sum(0, dtype='f8')
+            f = np.where(s > k * mx + 1e-9, k * mx / np.maximum(s, 1e-9), 1.)
+            out[a:b] *= f[None, :].astype(out.dtype)
+    return out
 def tw_stull(T, H):
     """Température du thermomètre mouillé (Stull 2011, °C), comme twb du site ; humidité absente : 90 %."""
     T = np.asarray(T, 'f8'); H = np.clip(np.nan_to_num(np.asarray(H, 'f8'), nan=90.), 5, 100)
@@ -883,6 +908,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     R_OLD, f = pluie_ancienne(RA, [(O[id(s)], w) for s, w in AU])
     try: R_3B = pluie_consensus(RA, [(O[id(s)], w) for s, w in AU]).astype('f4') if AU else RA.copy()
     except Exception as e: print('pluie (3b) impossible, recette d\'avant :', repr(e)[:200], flush=True); R_3B = None; PM = 'ancienne'
+    R_3B_BRUT = R_3B
+    if R_3B is not None and PLUIE_PLAFOND > 0:   # plafond : jamais plus de 1,1 fois le plus arrosé des modèles sur une tranche de 3 h ou un jour (voir plafond_pluie)
+        try:
+            R_3B = plafond_pluie(R_3B_BRUT, RA, [O[id(s)] for s, _ in AU], TS).astype('f4')
+            with np.errstate(all='ignore'):
+                print('pluie (3b) plafonnée à', PLUIE_PLAFOND, 'x le plus arrosé des modèles (3 h, jour) : cumul moyen', round(float(np.nanmean(np.nansum(R_3B_BRUT, 0))), 2), '->',
+                      round(float(np.nanmean(np.nansum(R_3B, 0))), 2), 'mm ; heures réduites', int((R_3B < R_3B_BRUT - 1e-4).sum()), flush=True)
+        except Exception as e: print('pluie (3b) : plafond impossible, 3b brut :', repr(e)[:200], flush=True); R_3B = R_3B_BRUT
     R_NEW = R_OLD if PM == 'ancienne' else R_3B
     with np.errstate(all='ignore'):
         print('pluie heure par heure : méthode', '(3b) consensus 0,6 / 0,2 / 0,2' if PM == '3b' else 'd\'avant (PLUIE_METHODE=ancienne)', '; cumul moyen AROME', round(float(np.nanmean(np.nansum(RA, 0))), 2),
@@ -991,9 +1024,11 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         try:   # pluie (depuis le 17/12) : les deux recettes heure par heure (la vérification les compare chaque jour, outils/verif.py), le risque affiché (pq)
             AR.update(pluie_methode=np.array(PM), r_old=np.asarray(R_OLD, 'f4')[:, :nA], mix_pq=np.array(S['pq'], 'f4')[:, :nA].astype('u1'))
             if R_3B is not None: AR['r_3b'] = np.asarray(R_3B, 'f4')[:, :nA]
+            if R_3B_BRUT is not None and R_3B_BRUT is not R_3B: AR['r_3b_brut'] = np.asarray(R_3B_BRUT, 'f4')[:, :nA]   # 3b sans plafond (depuis le 18/12)
             if len(SA):
                 AR.update(st_r_old=np.asarray(R_OLD, 'f4')[:, SA].astype('f2'), st_mix_pq=np.array(S['pq'], 'f4')[:, SA].astype('u1'))
                 if R_3B is not None: AR['st_r_3b'] = np.asarray(R_3B, 'f4')[:, SA].astype('f2')
+                if R_3B_BRUT is not None and R_3B_BRUT is not R_3B: AR['st_r_3b_brut'] = np.asarray(R_3B_BRUT, 'f4')[:, SA].astype('f2')
         except Exception as e: print('historique : pluie des deux recettes / risque non archivés :', repr(e)[:150], flush=True)
         try: AR.update(pearome_archive(la, lo, nA, SA))   # risque de pluie PE-AROME du dernier run publié (satpi/pearome.json), aux villes et aux stations archivées
         except Exception as e: print('historique : PE-AROME non archivé :', repr(e)[:150], flush=True)
