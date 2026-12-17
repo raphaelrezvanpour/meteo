@@ -2403,3 +2403,6 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 }
 /* mode Observé : étiquettes des stations dessinées dans un canevas, déplacé d'un bloc pendant les gestes ; les gestes passent au travers */
 .map canvas.ob-cv{right:auto;bottom:auto;transform-origin:0 0;will-change:transform;pointer-events:none}
+
+/* couche Cumul (aperçu) : fond sombre uni, sans relief ni jour-nuit ; le canevas du moteur est caché */
+.map.cumul{background:#0E1621}.map.cumul canvas:first-child{visibility:hidden}.map.cumul .charge{display:none}
