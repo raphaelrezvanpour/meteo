@@ -56,6 +56,7 @@ SOURCES = (EMB, *BRUTS_NOMS, *SITES)
 GROUPE = {EMB: 'Embellie', **{b: 'Modèles bruts' for b in BRUTS_NOMS}, **{x: 'Autres sites' for x in SITES}}
 CONV = {'Météociel': 'journee'}   # Météociel : mini / maxi = extrêmes des pas affichés de la journée (relevé de outils/releves_concurrents.py)
 DEBUT = dt.date(2026, 12, 10)          # premières archives de prévisions
+GR = .0065                             # gradient standard (°C / m) : prévision des stations archivées ramenée à leur altitude (comme modeles.GR)
 ICI = os.path.dirname(os.path.abspath(__file__)); RACINE = os.path.dirname(ICI)
 log = lambda *a: print(*a, flush=True)
 r1 = lambda x: None if x is None else round(float(x) + 1e-9, 1)
@@ -241,9 +242,14 @@ def reconstitue(D, E, vers, S, villes, cible=None, idx=None):
         if F: fi = np.load(io.BytesIO(D.lit('prev/' + F[-1])))
     except Exception as e: log('fiabilité illisible', repr(e)[:100])
     ids = [str(x) for x in A['st_id']] if 'st_id' in A.files else []
-    def col(k, j):
+    def col(k, j, dz=0.):
         if j is None or k not in A.files: return None
-        v = np.asarray(A[k], 'f8')[:, j]; return None if not np.isfinite(v).any() else [float(x) for x in v]
+        v = np.asarray(A[k], 'f8')[:, j] + dz; return None if not np.isfinite(v).any() else [float(x) for x in v]
+    # Embellie telle que le site l'affiche : version finale des jours (après correction des biais et du maxi / mini, depuis le 17/12) quand elle est
+    # archivée (j_mixf_t, j_st_mixf_t), sinon le mélange archivé avant ces corrections (j_mix_t) ; aux stations archivées, prévision ramenée du relief
+    # AROME (st_za) à l'altitude de la station (st_z), comme le site ramène chaque commune à l'altitude du village (gradient standard GR)
+    jmix = 'mixf_t' if 'j_mixf_t' in A.files else 'mix_t'; jmix_st = 'mixf_t' if 'j_st_mixf_t' in A.files else 'mix_t'
+    dz_st = (np.asarray(A['st_za'], 'f8') - np.asarray(A['st_z'], 'f8')) * GR if ('st_za' in A.files and 'st_z' in A.files) else None
     jrun = heure(str(A['j_run'])) if 'j_run' in A.files else None; pas = [int(x) for x in A['j_pas']] if 'j_pas' in A.files else None
     heures = int(A['mix_t'].shape[0])
     out = dict(emis=E.isoformat(), origine='reconstitué', run=str(A['run']), collecte=t.strftime('%Y-%m-%dT%H:%MZ'), heure_supposee=sup, fichier=f,
@@ -268,7 +274,10 @@ def reconstitue(D, E, vers, S, villes, cible=None, idx=None):
         if fi is not None and s['id'] in [str(x) for x in fi['ids']]:
             k = [str(x) for x in fi['ids']].index(s['id']); fd = {str(d): float(fi['f'][n, k]) for n, d in enumerate(fi['dates'])}
             FI = [fd.get(jour_paris(jrun + dt.timedelta(hours=p)).isoformat(), np.nan) for p in pas] if pas else None
-        out['st'][s['id']] = jours_site(t, run, heures, X('mix_t'), X('mix_r'), col('mix_g', iv), jrun, pas, XJ('mix_t'), cum(col('j_mix_p', iv), True), None, FI)
+        dz = float(dz_st[ist]) if (ist is not None and dz_st is not None and np.isfinite(dz_st[ist])) else 0.
+        TH = col('st_mix_t', ist, dz) if ist is not None else col('mix_t', iv)
+        TJ = col('j_st_' + jmix_st, ist, dz) if ist is not None else col('j_' + jmix, iv)
+        out['st'][s['id']] = jours_site(t, run, heures, TH, X('mix_r'), col('mix_g', iv), jrun, pas, TJ, cum(col('j_mix_p', iv), True), None, FI)
         for nom, k, hor, jr in BRUTS:
             ht = X(f'{k}_t') if hor else None
             R = jours_site(t, run, heures, ht, X(f'{k}_r') if hor else None, col(f'{k}_g', iv) if hor else None,
