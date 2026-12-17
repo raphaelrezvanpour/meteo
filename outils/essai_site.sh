@@ -9,6 +9,8 @@ copie() { git show "$1" > "$2.tmp" 2>/dev/null && [ -s "$2.tmp" ] && mv "$2.tmp"
 git fetch -q --depth 1 "$R" essai && git archive FETCH_HEAD site outils/assemble.py | tar -x -C "$T"; V=$(git rev-parse --short FETCH_HEAD)
 if git fetch -q --depth 1 "$R" donnees-essai; then git archive FETCH_HEAD | tar -x -C "$T/sortie"; else echo "pas encore de prévisions d'essai : on reprend celles de la page principale"; git fetch -q --depth 1 "$R" donnees && git archive FETCH_HEAD | tar -x -C "$T/sortie"; fi
 (cd "$T" && python outils/assemble.py)
+# couche « Cumul » de la carte : cumul prévu toutes les 3 h à partir des paquets de pluie (d/cumul) ; jamais bloquant
+timeout 300 python outils/cumul_pluie.py "$T/public/d" || echo "cumul : échec, couche Cumul sans images"
 # version dans l'adresse des scripts et feuilles de style (le commit du site) : une mise à jour est prise tout de suite, sans attendre le cache du navigateur (10 min)
 sed -i -E "s#(src|href)=\"([a-z0-9/]+\.(js|css))\"#\1=\"\2?v=$V\"#g" "$T/public/index.html"
 # Cloudflare R2 (donnees.embelliemeteo.com, envoyé par outils/r2.py) : s'il répond et qu'il a été mis à jour il y a moins de 30 min, la page le note
