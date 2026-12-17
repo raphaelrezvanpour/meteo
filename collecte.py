@@ -555,6 +555,8 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
                 print(f'  écart moyen iso 0 mélangé - IFS seul ({dos}) :', round(float(np.nanmean(np.abs(np.array(J2["z0"], "f4") - np.array(jours["z0i"][a:b], "f4"))[:, vis])), 0), 'm', flush=True)
             except Exception as e: print('cohérence iso 0 non mesurée :', repr(e)[:120], flush=True)
         if TT is not None and dos == 's': TT['t'] = TT['t'] + .0065 * (zm - ze); TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * (zm - ze), -40.)
+        if os.environ.get('PLUIE_METHODE', '').strip().lower() not in ('ancienne', 'old', '0'):   # garde-fous à l'altitude du lieu (modeles.part_neige) : pas de pluie à -5 °C, pas de neige à +8 °C
+            H['n'] = np.where(H['t'] <= -5, H['r'], np.where(H['t'] >= 8, 0., H['n']))
         X = np.hstack([octet(k, H[k]) for k in CC] + ([octet(k, J[k]) for k in JC] if J else []) + ([octet({'t': 'tt', 'o': 'tt', 'p': 'tq', 'q': 'tq', 's': 'ts'}[k], TT[k]) for k in TC] if TT else []) + [octet2(k, H2[k]) for k in CC2] + ([octet2(k, J2[k]) for k in JC2] if J2 else [])); dep = np.array([c[2] if dos == 'c' else c[5] for c in L]); n = 0
         sig = signature(X.shape[1], run, NH, jours, tend if TT is not None else None)   # dernière ligne : de quel calcul vient le fichier
         for d in sorted(set(dep)):
@@ -588,6 +590,9 @@ def villes_altitude(S, jours, V, nV, run):
         if MO.ZA is None or not S.get('gam'): return
         zv = altitude_villes(V); dz = np.nan_to_num(np.clip(np.asarray(MO.ZA[:nV], 'f4') - zv, -800, 800)); GH, GJ = gradients(S, 0, nV, len(S['t']), run, jours)
         for i in range(len(S['t'])): S['t'][i] = np.array(S['t'][i], 'f4'); S['t'][i][:nV] += GH[:, i] * dz
+        if os.environ.get('PLUIE_METHODE', '').strip().lower() not in ('ancienne', 'old', '0') and len(S.get('n') or []) == len(S['t']):   # garde-fous (voir communes)
+            for i in range(len(S['t'])):
+                r_, n_, t_ = (np.array(S[k][i], 'f4') for k in ('r', 'n', 't')); n_[:nV] = np.where(t_[:nV] <= -5, r_[:nV], np.where(t_[:nV] >= 8, 0., n_[:nV])); S['n'][i] = n_
         if jours and GJ is not None: T2 = np.array(jours['t'], 'f4'); T2[:nV] += GJ * dz[:, None]; jours['t'] = [[round(float(x), 1) for x in r] for r in T2]
         print('villes ramenées à l\'altitude de la commune (relief AROME, commune, correction à la 1re heure) :', {v['id']: (round(float(MO.ZA[i])), None if np.isnan(zv[i]) else int(zv[i]), round(float(GH[i, 0] * dz[i]), 1)) for i, v in enumerate(V) if v['id'] in ('grenoble', 'lyon', 'paris', 'nice', 'clermont-ferrand')}, flush=True)
     except Exception as e: print('villes non ramenées à leur altitude :', repr(e)[:150], flush=True)

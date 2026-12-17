@@ -693,6 +693,74 @@ def pluie_consensus(RA, autres, wA=PLUIE_POIDS[0], bloc=2000):
         qq = v[np.searchsorted(cw, (np.arange(len(h)) + .5) / len(h)).clip(0, len(v) - 1)]
         r = np.empty(len(h)); r[np.argsort(C[h, p], kind='stable')] = qq; out[h, p] = r
     return out
+def tw_stull(T, H):
+    """Température du thermomètre mouillé (Stull 2011, °C), comme twb du site ; humidité absente : 90 %."""
+    T = np.asarray(T, 'f8'); H = np.clip(np.nan_to_num(np.asarray(H, 'f8'), nan=90.), 5, 100)
+    return T * np.arctan(.151977 * np.sqrt(H + 8.313659)) + np.arctan(T + H) - np.arctan(H - 1.676331) + .00391838 * H ** 1.5 * np.arctan(.023101 * H) - 4.686035
+NEIGE_TMIN, PLUIE_TMAX = -5., 8.   # garde-fous : jamais de pluie à -5 °C ou moins, jamais de neige à +8 °C ou plus
+def part_neige(RA, NA, R, T, H=None, Z0=None, zA=None):
+    """Part de neige (heures x points, 0 à 1) de la pluie R (méthode 3b), là où elle tombe. T : température d'AROME (à son relief zA), H : humidité,
+    Z0 : iso 0 d'AROME (m), RA / NA : pluie et neige d'AROME. Renvoie (part, source) ; source : 0 AROME à l'heure, 1 AROME à l'heure voisine, 2 estimée.
+    - AROME pleut à l'heure (> 0,05 mm) : son propre partage, comme avant ;
+    - sinon, AROME à l'heure voisine au même lieu (1 h, puis 2 h ; dans l'ordre du site, lpnR : +1, -1, +2, -2) : la pluie du consensus est souvent
+      la sienne, décalée d'une heure ;
+    - sinon (pluie vue par ARPEGE / ICON seulement), même règle que le site (typeP, lpnK) : limite des 70 % de neige z70 = iso 0 - 300 m (- 375 m dès
+      1 mm/h, LNE), toujours au moins 150 m sous l'iso 0 (LNI), 30 % de neige 250 m plus bas (PNB) ; part de neige au relief du point, linéaire
+      entre les deux (0,3 à z30, 0,7 à z70) ; sans iso 0 utilisable : thermomètre mouillé (neige = 1,5 - tw, 70 % à 0,8 °C, règle de piFr) ;
+      garde-fous de typeP : thermomètre mouillé <= 0 °C neige, >= 2,5 °C pluie ;
+    - partout : jamais de pluie à -5 °C ou moins, jamais de neige à +8 °C ou plus."""
+    RA, NA, R, T = (np.asarray(x, 'f8') for x in (RA, NA, R, T)); nH = len(RA)
+    with np.errstate(all='ignore'): FA = np.where(RA > .05, np.clip(NA / np.maximum(RA, 1e-3), 0, 1), np.nan)
+    F = FA.copy(); src = np.where(np.isfinite(FA), 0, -1)
+    for d in (1, -1, 2, -2):   # heure voisine d'AROME : FA à i + d
+        V = np.full_like(FA, np.nan)
+        if d > 0: V[:-d] = FA[d:]
+        else: V[-d:] = FA[:d]
+        m = np.isnan(F) & np.isfinite(V); F[m] = V[m]; src[m] = 1
+    est = np.isnan(F)
+    if est.any():
+        tw = tw_stull(T, H if H is not None and len(H) == nH else np.full_like(T, 90.))
+        fw = np.clip(1.5 - tw, 0, 1)
+        fz = np.full_like(T, np.nan)
+        if Z0 is not None and len(Z0) == nH and zA is not None:
+            z0 = np.asarray(Z0, 'f8'); z = np.asarray(zA, 'f8')[None, :]
+            ok = np.isfinite(z0) & ~((T >= 1) & ((z0 < 50) | (z0 < z - 200)))   # iso 0 « incertain » (isoOk du site) : pas utilisé
+            z70 = z0 - np.where(R >= 1, 375., 300.); z70 = np.minimum(z70, z0 - 150.); z30 = z70 - 250.
+            fz = np.where(ok & np.isfinite(z), np.clip(.3 + .4 * (z - z30) / (z70 - z30), 0, 1), np.nan)
+        fe = np.where(np.isfinite(fz), fz, fw); fe = np.where(tw <= 0, 1., np.where(tw >= 2.5, 0., fe))
+        F = np.where(est, fe, F); src = np.where(est, 2, src)
+    F = np.where(T <= NEIGE_TMIN, 1., np.where(T >= PLUIE_TMAX, 0., F))
+    return np.clip(np.nan_to_num(F), 0, 1), src
+def nuages_ref(RN, RA, CA, autres, seuil=.1):
+    """Nuages (par étage) sous lesquels tombe la pluie RN : là où RN >= seuil, le ciel du modèle qui fait cette pluie, pour ne jamais annoncer de
+    pluie sous un ciel clair. CA : {étage: heures x points} d'AROME ; autres : [(pluie, {étage: heures x points ou None})] ARPEGE, ICON-EU.
+    Dans l'ordre : AROME s'il pleut à l'heure ; AROME à l'heure voisine où il pleut (+1, -1, +2, -2) ; ARPEGE / ICON-EU qui pleuvent à l'heure
+    (le plus nuageux) ; sinon le plus nuageux des modèles à l'heure. Renvoie {étage: heures x points} (NaN là où RN < seuil) et la source (0 à 3)."""
+    nH = len(RN); E = ('cl', 'cm', 'ch'); out = {k: np.full(np.shape(RN), np.nan) for k in E}; src = np.full(np.shape(RN), -1)
+    besoin = np.asarray(RN) >= seuil
+    def pose(m, val):
+        m = m & besoin & (src < 0)
+        for k in E: out[k][m] = val[k][m]
+        src[m] = pose.n
+    pose.n = 0; pose(np.asarray(RA) >= seuil, CA)
+    pose.n = 1
+    for d in (1, -1, 2, -2):
+        V = {k: np.full(np.shape(RN), np.nan) for k in E}; M_ = np.zeros(np.shape(RN), bool)
+        if d > 0: M_[:-d] = np.asarray(RA)[d:] >= seuil
+        else: M_[-d:] = np.asarray(RA)[:d] >= seuil
+        for k in E:
+            if d > 0: V[k][:-d] = CA[k][d:]
+            else: V[k][-d:] = CA[k][:d]
+        pose(M_, V)
+    pose.n = 2; mx = {k: np.full(np.shape(RN), np.nan) for k in E}; mm = np.zeros(np.shape(RN), bool)
+    for X, C_ in autres:
+        if C_ is None or any(C_.get(k) is None for k in E): continue
+        p = np.nan_to_num(np.asarray(X, 'f8')) >= seuil; mm |= p
+        for k in E: mx[k] = np.where(p, np.fmax(mx[k], C_[k]), mx[k])
+    pose(mm, mx)
+    pose.n = 3; tout = {k: np.fmax.reduce([CA[k]] + [C_[k] for _, C_ in autres if C_ is not None and C_.get(k) is not None]) for k in E}
+    pose(np.ones(np.shape(RN), bool), tout)
+    return out, src
 def pluie_ancienne(RA, autres, wA=.6):
     """Recette d'avant le 17/12 : heures d'AROME ; quantité corrigée (facteur borné à 0,5-2) par les modèles qui voient la même averse à ±2 h.
     Renvoie (pluie, facteur)."""
@@ -760,6 +828,17 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         print('pluie heure par heure : méthode', '(3b) consensus 0,6 / 0,2 / 0,2' if PM == '3b' else 'd\'avant (PLUIE_METHODE=ancienne)', '; cumul moyen AROME', round(float(np.nanmean(np.nansum(RA, 0))), 2),
               'mm, recette d\'avant', round(float(np.nanmean(np.nansum(R_OLD, 0))), 2), 'mm', ', (3b) ' + str(round(float(np.nanmean(np.nansum(R_3B, 0))), 2)) + ' mm' if R_3B is not None else '',
               '; heures >= 0,1 mm : AROME', int((RA >= .1).sum()), 'avant', int((R_OLD >= .1).sum()), '(3b)', int((R_3B >= .1).sum()) if R_3B is not None else '-', flush=True)
+    # part de neige de la pluie retenue : celle d'AROME là où il pleut à l'heure (comme avant) ; ailleurs (pluie décalée ou vue par ARPEGE / ICON-EU),
+    # celle d'AROME à l'heure voisine, sinon d'après le thermomètre mouillé et la limite pluie-neige du lieu (part_neige : mêmes règles que le site)
+    FRN = None
+    if PM == '3b':
+        try:
+            hh = S.get('h') if S.get('h') and len(S['h']) == nH else None; zz = S.get('z0') if S.get('z0') and len(S['z0']) == nH else None
+            FRN, SRCN = part_neige(RA, np.array(S['n'], 'f4'), R_NEW, np.array(T0, 'f4'), np.array(hh, 'f4') if hh is not None else None, np.array(zz, 'f4') if zz is not None else None, zA)
+            m_ = np.asarray(R_NEW) >= .1
+            print('part de neige (3b) des heures >= 0,1 mm : AROME à l\'heure', int((m_ & (SRCN == 0)).sum()), ', AROME à l\'heure voisine', int((m_ & (SRCN == 1)).sum()),
+                  ', estimée (thermomètre mouillé, iso 0)', int((m_ & (SRCN == 2)).sum()), '; iso 0', 'utilisé' if zz is not None else 'absent', flush=True)
+        except Exception as e: print('part de neige (3b) : calcul impossible, partage d\'AROME seul :', repr(e)[:200], flush=True); FRN = None
     n = 0
     for i, T in enumerate(TS):
         # poids : appris sur les archives par échéance (biais/poids.json, voir outils/poids.py), sinon fixes (AROME 50 %, ARPEGE et ICON-EU 25 %) ;
@@ -772,7 +851,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 L = [(PW[nm], vers(s, k, T)) for s, nm in autres if vers(s, k, T) is not None]
                 if L: S[k][i] = (1 - sum(w for w, _ in L)) * S[k][i] + sum(w * np.nan_to_num(v, nan=0) for w, v in L)
             n += 1
-        fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), 0)
+        fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), 0) if FRN is None else FRN[i]
         S['r'][i] = R_NEW[i]; S['n'][i] = S['r'][i] * fr
     S['pq'] = [np.round(100 * vu[i] / nb[i]) for i in range(nH)]
     # fourchettes (écart entre modèles) : chaque modèle seul, heure par heure, et le mélange retenu
@@ -792,11 +871,20 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     LOG_A = [float(np.asarray(S['cl'][i])[REF]) for i in range(nH)] if REF is not None else None
     try:
         nn = 0
+        # pas de pluie sous un ciel clair : là où la pluie retenue tombe (>= 0,1 mm), jamais moins de nuages que le modèle qui la fait tomber
+        # (AROME à l'heure ou à l'heure voisine, sinon ARPEGE / ICON-EU qui pleuvent, sinon le plus nuageux ; voir nuages_ref). Recette d'avant : AROME à l'heure.
+        RN = np.array(S['r'], 'f4'); CA = {k: np.array(S[k], 'f4') for k in ('cl', 'cm', 'ch')}
+        if PM == '3b':
+            NR, SRC_N = nuages_ref(RN, RA, CA, [(O[id(s_)], {k: (np.array([NAN if x is None else x for x in v], 'f4') if any(x is not None for x in v) else None) for k in ('cl', 'cm', 'ch') for v in [[neb(s_, k, T) for T in TS]]}) for s_, _ in AU])
+            m_ = RN >= .1; print('nuages sous la pluie (3b) : ciel d\'AROME à l\'heure', int((m_ & (SRC_N == 0)).sum()), ', à l\'heure voisine', int((m_ & (SRC_N == 1)).sum()),
+                                  ', ciel d\'ARPEGE / ICON-EU qui pleuvent', int((m_ & (SRC_N == 2)).sum()), ', le plus nuageux', int((m_ & (SRC_N == 3)).sum()), flush=True)
+        else: NR = {k: np.where(RA >= .1, CA[k], np.nan) for k in CA}
         for i, T in enumerate(TS):
             for k in ('cl', 'cm', 'ch'):
                 L = [(np.asarray(S[k][i], 'f4'), .4)] + [(v, w) for s, w in ((A, .25), (I, .25), (G, .1)) if (v := neb(s, k, T)) is not None]
-                if len(L) > 1:
-                    m = avis(np.array([v for v, _ in L]), [w for _, w in L]); m = np.where(np.isfinite(m), m, L[0][0]); S[k][i] = np.where(RA[i] >= .1, np.maximum(m, L[0][0]), m); nn += k == 'cl'   # là où AROME fait pleuvoir, jamais moins de nuages qu'AROME : pas de pluie sous un ciel clair
+                m = L[0][0]
+                if len(L) > 1: m = avis(np.array([v for v, _ in L]), [w for _, w in L]); m = np.where(np.isfinite(m), m, L[0][0]); nn += k == 'cl'
+                S[k][i] = np.where(np.isfinite(NR[k][i]), np.fmax(m, NR[k][i]), m)
         NEB_MIX = [tot(S['cl'][i], S['cm'][i], S['ch'][i]) for i in range(nH)]
         if REF is not None:   # journal : nuages bas vus par chaque modèle au point de référence (Grenoble), pour contrôle
             for i in range(0, min(nH, 24), 2):
@@ -821,6 +909,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         # sauf la pluie qu'AROME fait tomber par air gelé au sol (couche douce au-dessus : pluie verglaçante) : un sol encore plus froid n'en fait pas de la neige
         pv = (sm < .3) & (np.asarray(T0[i]) <= 0) & (r_ > .05)
         S['n'][i] = r_ * np.where(dt_ < -.3, np.where(pv, sm, np.maximum(sm, fT)), np.where(dt_ > .3, np.minimum(sm, fT), sm))
+        if PM == '3b': S['n'][i] = np.where(t_ <= NEIGE_TMIN, r_, np.where(t_ >= PLUIE_TMAX, 0, S['n'][i]))   # garde-fous : pas de pluie à -5 °C, pas de neige à +8 °C
     if nA:
         for s, nom in ((A, 'arp'), (I, 'icon')):
             if s is not None:
