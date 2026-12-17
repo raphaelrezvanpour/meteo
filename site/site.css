@@ -661,7 +661,22 @@ body.cield .find input:focus{background:rgba(14,24,42,.85)}
 .vd-ciel .vm-dl{max-width:520px;font-size:14px;margin-top:16px}
 .vd-c{flex:none;width:min(640px,48%);margin-top:4px}
 .vd-c .vd-carte{height:420px;min-height:0;border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(6,14,32,.35)}
-.vd-c .vd-carte .lays{display:none!important}
+/* accueil ordinateur : les couches en pastilles compactes au bas de la carte (comme la carte en plein écran du téléphone et les paramètres observés d'En direct),
+   en Prévision (4 couches) comme en Observé (radar + 6 paramètres) ; une seule ligne, qui glisse si la carte est étroite ; la légende ouverte passe au-dessus */
+.vd-c .vd-carte .lays,.vd-c .vd-carte .lays.ob-ps{left:12px;right:12px;bottom:60px;max-width:none;gap:6px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.vd-c .vd-carte .lays::-webkit-scrollbar{display:none}
+.vd-c .vd-carte .lays button{flex:none;width:auto;height:32px;padding:0 12px;border-radius:16px;background:rgba(10,26,36,.88);container-type:normal;cursor:pointer}
+.vd-c .vd-carte .lays button:hover:not([aria-pressed=true]):not(:disabled){background:rgba(26,46,60,.95)}
+.vd-c .vd-carte .lays img,.vd-c .vd-carte .lays span{display:none}
+.vd-c .vd-carte .lays .lc{display:block;font-size:13px;font-weight:600;white-space:nowrap}
+.vd-c .vd-carte .lays button::after{border-radius:16px}
+.vd-c .vd-carte .lays button[aria-pressed=true]{background:#fff;color:var(--k)}.vd-c .vd-carte .lays button[aria-pressed=true]::after{box-shadow:none}
+.vd-c .vd-carte .lays.dbd{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}
+.vd-c .vd-carte{container-type:inline-size}
+@container (max-width:600px){.vd-c .vd-carte .lays{gap:4px}.vd-c .vd-carte .lays button{padding:0 9px}.vd-c .vd-carte .lays .lc{font-size:12.5px}}
+@container (max-width:500px){.vd-c .vd-carte .lays button{padding:0 8px}}
+.vd-c .vd-carte .lg.on{bottom:102px}
+.vd-c .vd-carte .ob-pan{max-height:calc(100% - 172px)}.vd-c .vd-carte .ob-o{top:116px}   /* stations observées : Aplat, Altitude et Classement sous le bouton Légende (il était caché dessous) */
 .vd-corps{max-width:1240px;margin:0 auto;padding:0 0 30px;box-sizing:border-box}
 @media(max-width:1300px){.vd-corps{padding-left:28px;padding-right:28px}}
 .vd-corps>.vig,.vd-corps>.geo{margin:22px 0 0}
