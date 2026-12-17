@@ -597,6 +597,7 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .vd-corps .vm-xn{left:26px;font-size:10.5px}
 .vm-x>span{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:16px;padding-top:3px;font-size:11.5px;line-height:16px;font-weight:500;color:#5D6578;white-space:nowrap;font-variant-numeric:tabular-nums}
 .vm-x .iv{font-size:9px;font-weight:600;line-height:10px;color:#A8673A;letter-spacing:-.1px}
+.vm-x .iv.vo{color:#7C8AA5;font-weight:500}   /* « voile » sous Nuages : nuages d’altitude, fins (gris-bleu, moins appuyé que « inversion ») */
 .vm-x b.fd{font-weight:700;color:#2F6FD0}.vm-x b.or1{font-weight:700;color:#B07A12}.vm-x b.or2{font-weight:700;color:#fff;background:#C9372C;border-radius:4px;padding:0 4px}
 .vm-x>span.vm-xp{flex-direction:row;justify-content:center;align-items:baseline}.vm-x .tp{font-style:normal;font-size:10px;line-height:1;color:#8A93A3;margin-left:2px}
 .vm-nu>span{gap:1px;padding:5px 0 3px}.vm-nu i{display:block;align-self:stretch;height:5px;background:#5F6E87}
