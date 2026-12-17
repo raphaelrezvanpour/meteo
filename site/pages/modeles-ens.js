@@ -1,5 +1,6 @@
-// Page Cartes des modèles : groupe « Probabilités » (ensemble GEFS de la NOAA, 31 versions du modèle américain) et panache de la ville choisie.
-// Données : d/modeles/gefs/ (outils/cartes_ensembles.py, job gefs de cartes-modeles.yml) — index.json, <carte><seuil>_hXX.webp,
+// Page Cartes des modèles : groupe « Probabilités » (133 versions : ensembles GEFS de la NOAA, IFS ENS et AIFS ENS du CEPMMT) et panache de la ville choisie.
+// Données : d/modeles/ens/ (outils/cartes_ensembles.py --familles, job ens de cartes-modeles.yml) ; en secours, d/modeles/gefs/ (GEFS seul, job gefs),
+// quand la réunion manque ou a plus de 12 h de retard sur GEFS (même règle que outils/essai_site.sh) — index.json, <carte><seuil>_hXX.webp,
 // val_<carte>_hXX.bin (int16, grille 0,25° : P seuil 1, 2, 3 en %, moyenne, maximum), panache/<i>_<j>.bin (int16 [t850, t2m, pluie 6 h][membre][échéance]).
 // Branché par pages/modeles.js : window.EMB_ENS({ root, ville, villeAuto, recherche, actif }) -> { ouvre, ferme, actif } ; tout est dessiné dans le calque [data-r="ensl"] posé sur la carte.
 // Ville du panache : celle du site, dans l'ordre de l'accueil (EMB.villeAuto : ville courante ou dernière consultée, favoris, position déjà autorisée,
@@ -7,7 +8,12 @@
 // de lieu du site (EMB.rechercheLieu) : le lieu choisi devient la ville du site et le panache se redessine, sans changer de page.
 // Panaches : grille de 0,5° sur la France et la Corse (index.json panache : nord, ouest, ny, nx), valeurs du lieu interpolées entre les 4 points voisins.
 window.EMB_ENS = ({ root, ville, villeAuto, recherche, actif: signale }) => {
-  const $ = k => root.querySelector(`[data-r="${k}"]`), NS = 'http://www.w3.org/2000/svg', BASE = (window.DATA_BASE || '') + 'd/modeles/gefs/';
+  const $ = k => root.querySelector(`[data-r="${k}"]`), NS = 'http://www.w3.org/2000/svg', DM = (window.DATA_BASE || '') + 'd/modeles/'; let BASE = DM + 'gefs/';
+  // ensembles réunis (index.json ens.familles) : couleur de chaque famille dans le panache, noms pour les textes
+  const FCOL = { gefs: '#7FB0E0', ifs: '#6FD3A8', aifs: '#C7A6FF' }, FNOM = { gefs: 'GEFS (NOAA)', ifs: 'IFS ENS (ECMWF)', aifs: 'AIFS ENS (ECMWF, IA)' };
+  const FAMS = () => (IX.ens && IX.ens.familles) || [{ id: 'gefs', nom: 'GEFS', n: IX.ens.membres, debut: 0 }], UNI = () => FAMS().length > 1;
+  const EUR = () => { const e = FAMS().filter(f => f.id !== 'gefs').map(f => f.nom); return e.join(' et '); };
+  const QUI = () => UNI() ? `${IX.ens.membres} versions des modèles américain et européen${FAMS().filter(f => f.id !== 'gefs').length > 1 ? 's' : ''}` : `${IX.ens.membres} versions du modèle américain GEFS`;
   const KINDS = {
     pluie: { t: 'Pluie', u: 'mm', q: s => `plus de ${s} mm de pluie (ou de neige fondue) en 24 h`, i: 'linear-gradient(135deg,#2E84D6,#2FB2DE 55%,#6ED664)', moy: 'cumul moyen', f: x => fr1(x / 10) + ' mm' },
     neige: { t: 'Neige', u: 'cm', q: s => `plus de ${s} cm de neige en 24 h`, i: 'linear-gradient(135deg,#6A30F0,#B7A2FF 60%,#FFFFFF)', moy: 'neige moyenne', f: x => fr1(x / 10) + ' cm' },
@@ -108,10 +114,10 @@ window.EMB_ENS = ({ root, ville, villeAuto, recherche, actif: signale }) => {
   function maj() {
     if (!S.on || S.k === 'panache') return; const K = KINDS[S.k], s = S.s[S.k];
     $('ens-t').textContent = `Chance de ${K.q(s)}`; S.tt = null;
-    const P = IX.ens.paliers, C = IX.ens.couleurs, n = P.length;
-    $('ens-lg').innerHTML = `<span class="mo-dp">Chance (part des ${IX.ens.membres} versions)</span><div class="mo-gb"><div><span class="mo-gr" style="background:linear-gradient(90deg,${C.map((c, i) => `${c} ${(i / n * 100).toFixed(1)}% ${((i + 1) / n * 100).toFixed(1)}%`).join(',')})"></span>
+    const P = IX.ens.paliers, C = IX.ens.couleurs, n = P.length, nk = (IX.ens.membres_carte || {})[S.k] || IX.ens.membres;
+    $('ens-lg').innerHTML = `<span class="mo-dp">Chance (part des ${nk} versions)</span><div class="mo-gb"><div><span class="mo-gr" style="background:linear-gradient(90deg,${C.map((c, i) => `${c} ${(i / n * 100).toFixed(1)}% ${((i + 1) / n * 100).toFixed(1)}%`).join(',')})"></span>
       <span class="mo-tk">${[10, 30, 50, 70, 90].map(p => `<span style="left:${((P.indexOf(p)) / n * 100).toFixed(1)}%;transform:translateX(-50%)">${p}</span>`).join('')}</span></div><span class="mo-u">%</span></div>
-      <p class="mo-nt">Sous 10 % : rien de coloré. ${S.k === 'neige' ? 'Neige estimée : pluie du modèle quand il la donne en neige, 1 mm ≈ 0,6 à 1,5 cm selon le froid. ' : S.k === 'rafales' ? 'Rafales lues toutes les 6 h : un coup de vent bref entre deux peut manquer. ' : ''}Modèle américain GEFS (NOAA), maille de 50 km : le relief y est lissé.</p>`;
+      <p class="mo-nt">Sous 10 % : rien de coloré. ${S.k === 'neige' ? 'Neige estimée : pluie du modèle quand il la donne en neige, 1 mm ≈ 0,6 à 1,5 cm selon le froid. ' : S.k === 'rafales' ? `Rafales lues toutes les 6 h : un coup de vent bref entre deux peut manquer.${UNI() && nk < IX.ens.membres ? ' AIFS ENS ne donne pas de rafales.' : ''} ` : ''}${UNI() ? `Modèles américain GEFS (NOAA) et européens ${EUR()} (ECMWF)` : 'Modèle américain GEFS (NOAA)'}, maille de 50 km : le relief y est lissé.</p>`;
     peint();
   }
   function pointe(e) {
@@ -165,7 +171,7 @@ window.EMB_ENS = ({ root, ville, villeAuto, recherche, actif: signale }) => {
     const vis = ok ? 'hidden' : 'visible'; if (im.getAttribute('visibility') !== vis) { im.setAttribute('visibility', vis); bg.setAttribute('visibility', vis); }
     if (!ok) { const hr = `${BASE}${IX.ens.prefixes[S.k]}${S.s[S.k]}_h${String(E[u < .5 ? a : b]).padStart(2, '0')}.webp${VQ}`; if (im.getAttribute('href') !== hr) im.setAttribute('href', hr); }   // sans WebGL : l'image toute faite la plus proche
     const h = Math.round(S.t); if (S.tt !== h) { S.tt = h; const [jour, per] = quand(h);   // 24 h qui finissent à l'heure affichée (entre deux échéances : mélange des deux fenêtres voisines)
-      $('ens-d').innerHTML = `${jour[0].toUpperCase() + jour.slice(1)} · ${per} · <span class="mo-ck">GEFS · ${runC(run())}</span>`; $('ens-d').parentNode.title = `Heure de Paris. GEFS : ${runL(run())}.`; }
+      $('ens-d').innerHTML = `${jour[0].toUpperCase() + jour.slice(1)} · ${per} · <span class="mo-ck">${UNI() ? 'Ensembles' : 'GEFS'} · ${runC(run())}</span>`; $('ens-d').parentNode.title = `Heure de Paris. ${UNI() ? 'Ensembles GEFS et ' + EUR() : 'GEFS'} : ${runL(run())}.`; }
     const rg = $('ens-rng'); if (document.activeElement !== rg || S.play) rg.value = S.t; rg.style.setProperty('--p', ((S.t - E[0]) / Math.max(1, E[E.length - 1] - E[0]) * 100).toFixed(2) + '%');
     lit_();
   }
@@ -237,8 +243,8 @@ void main(){ vec2 p = vec2(gl_FragCoord.x, C.y - gl_FragCoord.y) / d, m = vb.xy 
   async function panache() {
     if (fermeP) fermeP(); const v = S.v, P = IX.panache; S.pan = null;   // ville pas encore trouvée (position, adresse IP) : en-tête sans nom, le panache vient avec elle
     lay.innerHTML = `<div class="mo-ens-ph"><div class="mo-ens-lieu"><strong>Panache ·</strong>${!v ? '<strong class="mo-ens-vn">…</strong>' : recherche ? `<button type="button" class="mo-ens-ville" data-r="ens-ville" aria-haspopup="dialog" aria-expanded="false" aria-label="${esc(v.nom)}, changer de lieu" title="Changer de lieu"><span>${esc(v.nom)}</span>${CHEV}</button>
-      <div class="mo-ens-pop" data-r="ens-pop" role="dialog" aria-label="Choisir un lieu" hidden><div data-r="ens-find"></div></div>` : `<strong class="mo-ens-vn">${esc(v.nom)}</strong>`}</div><span>${IX.ens.membres} versions du modèle américain GEFS jusqu’à ${Math.round(P.echeances[P.echeances.length - 1] / 24)} jours</span>
-      <span class="mo-ens-cle"><b class="m"></b>chaque version<b class="c"></b>version de contrôle<b class="a"></b>moyenne</span></div><div class="mo-ens-pc" data-r="ens-pc"><p class="mo-wait">Chargement…</p></div>`;
+      <div class="mo-ens-pop" data-r="ens-pop" role="dialog" aria-label="Choisir un lieu" hidden><div data-r="ens-find"></div></div>` : `<strong class="mo-ens-vn">${esc(v.nom)}</strong>`}</div><span>${QUI()} jusqu’à ${Math.round(P.echeances[P.echeances.length - 1] / 24)} jours</span>
+      <span class="mo-ens-cle">${UNI() ? FAMS().map(f => `<span style="white-space:nowrap;margin-right:6px"><b style="border-top-color:${FCOL[f.id] || '#7FB0E0'};margin-right:6px"></b>${FNOM[f.id] || f.nom}</span>`).join('') + '<span style="white-space:nowrap"><b class="a" style="margin-right:6px"></b>moyenne</span>' : '<b class="m"></b>chaque version<b class="c"></b>version de contrôle<b class="a"></b>moyenne'}</span></div><div class="mo-ens-pc" data-r="ens-pc"><p class="mo-wait">Chargement…</p></div>`;
     if (!v) return; branche();
     if (!PANP(v.la, v.lo).ok) { $('ens-pc').innerHTML = `<p class="mo-wait">${esc(v.nom)} est hors de la zone des panaches (France et Corse).</p>`; return; }
     const D = await donneesPan(v.la, v.lo); if (fini || !S.on || S.k !== 'panache' || S.v !== v) return; S.pan = { v, D }; dessinePan();
@@ -259,6 +265,8 @@ void main(){ vec2 p = vec2(gl_FragCoord.x, C.y - gl_FragCoord.y) / d, m = vb.xy 
     const ml = mob ? 34 : 44, mr = mob ? 10 : 18, x0 = ml, x1 = W - mr, X = s => x0 + (E[s] - E[0]) / (E[E.length - 1] - E[0]) * (x1 - x0);
     const pans = [['T 850 hPa (vers 1 500 m)', 0, .38, '°C'], ['T à 2 m (relief du modèle)', 1, .3, '°C'], ['Pluie par 6 h, moyenne', 2, .22, 'mm']];
     const gap = 30, top0 = 24, haut = Hh - top0 - 22 - gap * 2; let y = top0; const out = [];
+    const COLM = [], ORD = []; for (const f of FAMS()) for (let k = 0; k < f.n; k++) COLM[f.debut + k] = FCOL[f.id] || '#7FB0E0';
+    FAMS().flatMap(f => Array.from({ length: f.n }, (_, k) => [f.debut + k, (k + .5) / f.n])).sort((a, b) => a[1] - b[1]).forEach(([m]) => { if (m < M) ORD.push(m); });
     const r = run(), moy = (c, s) => { let a = 0, n = 0; for (let m = 0; m < M; m++) { const x = D[c][m][s]; if (!isNaN(x)) { a += x; n++; } } return n ? a / n : NaN; };
     // fonds jour / nuit : bandes des jours alternées et étiquettes
     let jr = ''; const j0 = new Date(r + E[0] * 36e5);
@@ -277,8 +285,9 @@ void main(){ vec2 p = vec2(gl_FragCoord.x, C.y - gl_FragCoord.y) / d, m = vb.xy 
       if (c === 2) { const bw = Math.max(1.5, (x1 - x0) / E.length - (mob ? 1 : 2)); for (let s = 0; s < E.length; s++) { const v = moy(2, s); if (!(v > .05)) continue; let n = 0, k = 0; for (let m = 0; m < M; m++) { const x = D[2][m][s]; if (!isNaN(x)) { k++; if (x >= 1) n++; } }
         s_ += `<rect x="${(X(s) - bw).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(Y(0) - Y(v)).toFixed(1)}" fill="#3D8BFF" opacity="${(.35 + .65 * (k ? n / k : 0)).toFixed(2)}"/>`; } }
       else { const ln = m => { let d = '', up = false; for (let s = 0; s < E.length; s++) { const v = m < 0 ? moy(c, s) : D[c][m][s]; if (isNaN(v)) { up = false; continue; } d += (up ? 'L' : 'M') + X(s).toFixed(1) + ' ' + Y(v).toFixed(1); up = true; } return d; };
-        for (let m = 1; m < M; m++) s_ += `<path d="${ln(m)}" fill="none" stroke="#7FB0E0" stroke-width="1" opacity=".45"/>`;
-        s_ += `<path d="${ln(0)}" fill="none" stroke="#fff" stroke-width="1.4"/><path d="${ln(-1)}" fill="none" stroke="#FFD66B" stroke-width="2.6"/>`; }
+        if (UNI()) { for (const m of ORD) s_ += `<path d="${ln(m)}" fill="none" stroke="${COLM[m]}" stroke-width="1" opacity=".38"/>`; }   // familles mêlées (pas une couleur par-dessus les autres)
+        else { for (let m = 1; m < M; m++) s_ += `<path d="${ln(m)}" fill="none" stroke="#7FB0E0" stroke-width="1" opacity=".45"/>`; s_ += `<path d="${ln(0)}" fill="none" stroke="#fff" stroke-width="1.4"/>`; }
+        s_ += `<path d="${ln(-1)}" fill="none" stroke="#FFD66B" stroke-width="2.6"/>`; }
       out.push(s_);
     }
     box.innerHTML = `<svg width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Panache des versions du modèle">${jr}${out.join('')}<line data-r="ens-cur" x1="0" x2="0" y1="0" y2="${Hh - 20}" stroke="rgba(255,255,255,.55)" visibility="hidden"/></svg><div class="pn mo-pt" data-r="ens-ppt" hidden></div>`;
@@ -300,9 +309,19 @@ void main(){ vec2 p = vec2(gl_FragCoord.x, C.y - gl_FragCoord.y) / d, m = vb.xy 
   const prend = v => { if (fini || (S.v && S.v.id === v.id)) return; S.v = v; if (!IX) return; boutons(); if (S.on && S.k === 'panache') panache(); };
   const surVille = () => setTimeout(() => { if (!fini) cherche().then(prend); }, 0);
   addEventListener('emb-ville', surVille); cherche().then(prend);
-  Promise.all([fetch(BASE + 'index.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }), fetch('img/modeles-fond.json').then(r => r.json())]).then(([ix, fd]) => {
-    if (fini) return; IX = ix; FD = fd; VQ = '?v=' + IX.run.replace(/\D/g, ''); grp.hidden = false; boutons(); ro.observe(lay); if (root.__ensPret) root.__ensPret();
-    const src = $('ens-src'); if (src) src.innerHTML = `Probabilités et panaches : ${IX.ens.membres} versions du modèle américain GEFS (NOAA, domaine public), run du ${paris(run(), { day: 'numeric', month: 'long' })} à ${String(new Date(run()).getUTCHours()).padStart(2, '0')} UTC, maille 0,5°.`;
+  // index : la réunion (ens/) si elle n'a pas plus de 12 h de retard sur GEFS seul (gefs/), sinon GEFS seul
+  const ixF = m => fetch(DM + m + '/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const ixC = Promise.all([ixF('ens'), ixF('gefs')]).then(([e, g]) => { const ok = x => x && x.run && x.ens && x.panache;
+    if (ok(e) && (!ok(g) || Date.parse(g.run) - Date.parse(e.run) <= 12 * 36e5)) { BASE = DM + 'ens/'; return e; } if (ok(g)) { BASE = DM + 'gefs/'; return g; } throw new Error('index'); });
+  Promise.all([ixC, fetch('img/modeles-fond.json').then(r => r.json())]).then(([ix, fd]) => {
+    if (fini) return; IX = ix; FD = fd; VQ = '?v=' + IX.run.replace(/\D/g, ''); grp.hidden = false;
+    root.__ensInfo = UNI() ? { court: 'GEFS + ECMWF', option: 'Ensembles', titre: `Ensembles américain GEFS et européens ${EUR()} : ${IX.ens.membres} versions, pour les probabilités` }
+      : { court: 'GEFS', option: 'Ensemble GEFS', titre: `Ensemble américain GEFS : ${IX.ens.membres} versions du même modèle, pour les probabilités` };
+    const en = $('ens-n'), ex = $('ens-ex'); if (en) en.textContent = ` · ${IX.ens.membres} versions`;
+    if (ex) ex.textContent = UNI() ? `Modèles américain (GEFS) et européens (${EUR()}) : chacun lancé des dizaines de fois avec de petites différences, ${IX.ens.membres} versions en tout. La couleur dit la chance que ça arrive.`
+      : `Ensemble américain GEFS : le même modèle lancé ${IX.ens.membres} fois avec de petites différences. La couleur dit la chance que ça arrive.`;
+    boutons(); ro.observe(lay); if (root.__ensPret) root.__ensPret();
+    const src = $('ens-src'); if (src) src.innerHTML = `Probabilités et panaches : ${UNI() ? `${IX.ens.membres} versions des modèles américain GEFS (NOAA, domaine public) et européens ${EUR()} (Source : ECMWF, licence CC BY 4.0, données modifiées)` : `${IX.ens.membres} versions du modèle américain GEFS (NOAA, domaine public)`}, run du ${paris(run(), { day: 'numeric', month: 'long' })} à ${String(new Date(run()).getUTCHours()).padStart(2, '0')} UTC, maille 0,5°.`;
     if (L0.k) ouvre(L0.k);
   }).catch(() => { grp.hidden = true; });
   return { ouvre, ferme, actif: () => S.on, fin: () => { fini = true; if (fermeP) fermeP(); removeEventListener('emb-ville', surVille); lecture(false); ro.disconnect(); if (GLX) { const x = GLX.g.getExtension('WEBGL_lose_context'); x && x.loseContext(); } } };

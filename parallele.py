@@ -96,8 +96,8 @@ def sonde_run(nom):
             else: r.append('-')
         return '+'.join(r)
     if nom == 'ens':   # fiabilité par jour : runs des ensembles européen et américain
-        import ens; a, b = ens.runs(now)
-        return f"{a:%Y%m%d%H}+{b:%Y%m%d%H}" if a and b else None   # un ensemble manquant : pas de cache, on recalcule (et on réessaie) à chaque passage
+        import ens; a, b = ens.runs(now); u = ens.run_union()   # réunion des 133 scénarios publiée par cartes-modeles (ens/) : un nouveau run refait la partie
+        return f"{a:%Y%m%d%H}+{b:%Y%m%d%H}+{u:%Y%m%d%H}" if a and b and u else f"{a:%Y%m%d%H}+{b:%Y%m%d%H}" if a and b else None   # un ensemble manquant : pas de cache, on recalcule (et on réessaie) à chaque passage
     raise ValueError(nom)
 def sonde(nom):
     _, _, _, _, _, _, _, meta = points(); p = prefixe(nom, meta); sortie_gh(prefixe=p)
@@ -154,7 +154,7 @@ def partie(nom):
         import ens; r = ens.fiabilite(la, lo, ix_q=np.arange(meta['nfixe'], meta['nfixe'] + len(meta['ids'])) if meta['ids'] else None)
         if r is not None and r.get('gq'): r['gq']['ids'] = list(meta['ids'])   # statistiques GEFS aux stations (étude ensemble, archivées par le mélange)
         if r is None: raise RuntimeError('ensembles indisponibles')
-        d = dict(ens=r); rid = '+'.join(f'{x:%Y%m%d%H}' if x else '-' for x in (r['run_ens'], r['run_gefs'])); rt = iso(r['run_gefs'] or r['run_ens'])
+        d = dict(ens=r); rid = '+'.join(f'{x:%Y%m%d%H}' if x else '-' for x in (r['run_ens'], r['run_gefs']) + ((r['run_union'],) if r.get('run_union') else ())); rt = iso(r['run_gefs'] or r['run_ens'])
         complet = r['run_ens'] is not None and r['run_gefs'] is not None and len(r['dates']) >= 9
     else: raise ValueError(nom)
     meta.update(nom=nom, run=rid, run_t=rt, complet=bool(complet), duree=round(time.time() - t0), cree=dt.datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ'), code=code(), source='calcul')

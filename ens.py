@@ -1,4 +1,8 @@
-"""Fiabilité de chaque jour : accord des scénarios des deux ensembles.
+"""Fiabilité de chaque jour : accord des scénarios des ensembles.
+Depuis l'intégration des ensembles du CEPMMT (décembre 2026) : 133 scénarios, GEFS (NOAA, 31) + IFS ENS (51) + AIFS ENS (modèle IA, 51) du CEPMMT
+(ECMWF, CC BY 4.0), lus dans ens/fiab.npz de la branche modeles (job ens de cartes-modeles.yml, outils/cartes_ensembles.py, grille 0,5°) :
+part des scénarios GEFS et du CEPMMT avec plus de 1 mm sur le jour UTC, écart type de la température à 2 m entre les 133 (note_133).
+Repli (ancienne note, note) : fiab.npz absent, illisible, ou de plus de 12 h plus vieux que le run GEFS lu ici, ou point hors de sa grille :
 - européen (CEPMMT ENS, 51 scénarios, CC BY 4.0) : probabilité de plus de 1 mm de pluie sur 24 h (produit tpg1, fenêtres 00-24 UTC) ;
 - américain (NOAA GEFS, 31 scénarios, domaine public) : pluie de chaque scénario sur la journée et écart type de la température à 2 m.
 Plus les scénarios divergent (pluie à 50 %, températures éclatées, ensembles en désaccord), plus le pourcentage baisse ; il peut remonter
@@ -8,7 +12,7 @@ de J+4 (modeles.glisse_jours, réglage validé par Raph le 16/12). Seul ajout t�
 Archive pour l'étude « glisser vers l'ensemble » (outils/etude_ens.py) : aux points ix_q (les stations), pour chaque jour UTC jusqu'à 240 h,
 moyenne et quantiles (10, 25, 50, 75, 90 %) des 31 scénarios pour le maxi, le mini (°C) et la pluie du jour, plus le relief GEFS aux stations.
 Lecture par maille GEFS (0,5°) : quelques centaines de mailles au lieu de ~50 000 points, mêmes valeurs ramenées aux points à la fin."""
-import datetime as dt, json, time, requests, numpy as np, eccodes as ec
+import datetime as dt, io, json, os, time, requests, numpy as np, eccodes as ec
 from concurrent.futures import ThreadPoolExecutor
 UTC = dt.timezone.utc
 S = requests.Session(); S.mount('https://', requests.adapters.HTTPAdapter(pool_connections=32, pool_maxsize=32))
@@ -76,6 +80,39 @@ def note(pe, pa, st, ech):
     f = 100 - 10 * st - 30 * 4 * p * (1 - p) - 20 * dp - 1.5 * ech
     return np.where((w > 0) & np.isfinite(st), np.clip(f, 15, 97), np.nan)
 
+# réunion des 133 scénarios (job ens de cartes-modeles.yml) : fichiers bruts de la branche modeles
+UNION = os.environ.get('ENS_UNION_URL') or f"https://raw.githubusercontent.com/{os.environ.get('GITHUB_REPOSITORY') or 'raphaelrezvanpour/meteo'}/modeles/ens/"
+UNION_RETARD_H = 12   # même règle que le site (outils/essai_site.sh) : la réunion sert tant qu'elle n'a pas plus de 12 h de retard sur GEFS
+def run_union():
+    """Run de la réunion publiée (datetime UTC) ou None."""
+    try:
+        r = S.get(UNION + 'index.json', timeout=30)
+        return dt.datetime.fromisoformat(r.json()['run'].replace('Z', '+00:00')) if r.status_code == 200 else None
+    except Exception: return None
+def union(rg):
+    """fiab.npz de la réunion : dict(run, dates, pg, pe (0-1, NaN inconnu), st (°C), grille, n) ou None (absent, illisible, trop vieux)."""
+    try:
+        r = S.get(UNION + 'fiab.npz', timeout=60)
+        if r.status_code != 200: log('fiabilité : réunion des ensembles absente', r.status_code); return None
+        z = np.load(io.BytesIO(r.content)); ru = dt.datetime.fromisoformat(str(z['run']).replace('Z', '+00:00'))
+        if rg is not None and (rg - ru).total_seconds() > UNION_RETARD_H * 3600: log('fiabilité : réunion des ensembles trop vieille', ru, '(GEFS', rg, ')'); return None
+        q = lambda a: np.where(a == 255, np.nan, a.astype('f4') / 100)
+        return dict(run=ru, dates=[str(d) for d in z['dates']], pg=q(z['pg']), pe=q(z['pe']), st=np.where(z['st'] == 65535, np.nan, z['st'].astype('f4') / 100),
+                    grille=[float(x) for x in z['grille']], n=[int(x) for x in z['n']])
+    except Exception as e: log('fiabilité : réunion des ensembles illisible :', repr(e)[:150]); return None
+# barème avec les 133 scénarios : l'écart de température entre les 133 est plus grand (GEFS seul sous-estime le doute) ; poids de cet écart et
+# décalage choisis sur la vérification de l'essai (22 runs, 54 stations, outils/ens_fiab_recalage.py) pour garder les mêmes parts de jours
+# fiables et incertains qu'avec l'ancienne note, en séparant mieux les jours réussis des jours ratés
+A_ST, DECAL = 10, 5
+def note_133(pg, pe, ng, ne, st, ech):
+    """Pourcentage de fiabilité d'un jour avec les 133 scénarios. pg, pe : part des scénarios GEFS et du CEPMMT avec plus de 1 mm (0-1) ;
+    ng, ne : leur nombre ; st : écart type de la température à 2 m entre tous les scénarios (°C) ; ech : échéance (jours)."""
+    w = np.where(np.isnan(pg), 0, ng) + np.where(np.isnan(pe), 0, ne)
+    p = (np.nan_to_num(pg) * ng * ~np.isnan(pg) + np.nan_to_num(pe) * ne * ~np.isnan(pe)) / np.maximum(w, 1)
+    dp = np.where(np.isnan(pg) | np.isnan(pe), 0, np.abs(np.nan_to_num(pg) - np.nan_to_num(pe)))
+    f = 100 - A_ST * st - 30 * 4 * p * (1 - p) - 20 * dp - 1.5 * ech + DECAL
+    return np.where((w > 0) & np.isfinite(st), np.clip(f, 15, 97), np.nan)
+
 def fiabilite(la, lo, now=None, ix_q=None):
     t0 = time.time(); now = now or dt.datetime.now(UTC); re_, rg = runs(now)
     GQ, MED = {}, {}; zg = zc = None
@@ -128,8 +165,20 @@ def fiabilite(la, lo, now=None, ix_q=None):
     if not dates: return None
     NN = np.full(len(la), np.nan, 'f4')
     F = np.array([note(PE.get(D, NN), PA.get(D, NN), TA[D], (dt.datetime(D.year, D.month, D.day, 12, tzinfo=UTC) - now).total_seconds() / 86400) for D in dates], 'f4')
+    U = union(rg); ru = None
+    if U:   # 133 scénarios : là où la grille de la réunion couvre le point et le jour (ailleurs, l'ancienne note reste)
+        try:
+            a0, o0, pas, ny, nx = U['grille']; j = np.round((a0 - np.asarray(la, 'f8')) / pas).astype(int); i = np.round((np.asarray(lo, 'f8') - o0) / pas).astype(int)
+            dedans = (j >= 0) & (j < int(ny)) & (i >= 0) & (i < int(nx)); jj, ii = np.clip(j, 0, int(ny) - 1), np.clip(i, 0, int(nx) - 1); pos = {d: k for k, d in enumerate(U['dates'])}; nj = 0
+            for k, D in enumerate(dates):
+                q = pos.get(D.isoformat())
+                if q is None: continue
+                f = note_133(U['pg'][q][jj, ii], U['pe'][q][jj, ii], U['n'][0], U['n'][1], U['st'][q][jj, ii], (dt.datetime(D.year, D.month, D.day, 12, tzinfo=UTC) - now).total_seconds() / 86400)
+                ok = dedans & np.isfinite(f); F[k] = np.where(ok, f, F[k]); nj += 1
+            ru = U['run']; log('fiabilité : 133 scénarios (réunion du', ru.strftime('%d/%m %Hh'), ')', nj, 'jours,', int(dedans.sum()), 'points sur', len(la))
+        except Exception as e: log('fiabilité : réunion des ensembles inutilisable :', repr(e)[:150])
     log('fiabilité :', len(dates), 'jours, du', dates[0], 'au', dates[-1], 'en', round(time.time() - t0), 's')
-    return dict(run_ens=re_, run_gefs=rg, dates=[d.isoformat() for d in dates], f=F,
+    return dict(run_ens=re_, run_gefs=rg, run_union=ru, dates=[d.isoformat() for d in dates], f=F,
                 pe=np.array([PE.get(D, NN) for D in dates], 'f4'), pa=np.array([PA.get(D, NN) for D in dates], 'f4'), st=np.array([TA[D] for D in dates], 'f4'),
                 gq=dict(dates=[d.isoformat() for d in sorted(GQ)], v=np.array([GQ[d] for d in sorted(GQ)], 'f4'), zg=zc[inv[ix_q]] if zc is not None else None) if GQ else None,
                 # médiane des 31 scénarios par jour UTC (maxi, mini en °C au relief GEFS zg, pluie en mm), aux points : glissement de notre prévision vers l'ensemble
