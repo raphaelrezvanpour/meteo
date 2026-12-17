@@ -2817,11 +2817,11 @@ function TrioM({ c, quatre }) {
 
 // couleur de la température (même échelle que l'ancien graphique : chaud ambre → vert → turquoise → bleu → froid indigo)
 const TST = [[25, '#F0A818'], [16, '#7DBB3C'], [8, '#19B09A'], [0, '#2686F0'], [-5, '#4B62D8']];
-// « Plus de données » sous la frise (maquette, seulement avec ?hplus=1 dans l'adresse) : lignes en plus, alignées sur les mêmes colonnes d'heures,
+// « Plus de données » sous la frise (bouton à droite de la légende, fermé par défaut, choix retenu dans le navigateur) : lignes en plus, alignées sur les mêmes colonnes d'heures,
 // rangées par intérêt. Seulement ce que le site a vraiment heure par heure pour le lieu (fichier du département, AROME) ; iso 0 et pression d'AROME,
 // sinon (heure manquante dans la collecte) interpolés entre les pas de 3 h du mélange de modèles, comme dans les cartes des jours.
 // Lignes « Neige dès » et « Orage » : seulement quand elles disent quelque chose (il tombe quelque chose, risque d'orage d'au moins 20 %).
-const HPLUS = (() => { try { return new URLSearchParams(location.search).get('hplus') === '1'; } catch (e) { return false; } })();
+const HPLUS = (() => { try { return new URLSearchParams(location.search).get('hplus') !== '0'; } catch (e) { return true; } })();   // « Plus de données » pour tous (17/12) ; ?hplus=0 : sans
 const rosee = (t, h) => { if (t == null || !(h > 0)) return null; const g = Math.log(Math.min(h, 100) / 100) + 17.62 * t / (243.12 + t); return 243.12 * g / (17.62 - g); };   // point de rosée (formule de Magnus)
 const hpLignes = (S, c, ks) => {
   const q = D.villes[c.i] || {}, z = zde(c), J = D.jours, ir = J ? Date.parse(J.run) : 0, L = [];
