@@ -17,7 +17,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   // Pluie et neige (rendu de l'accueil) en classes franches (« cartes nettes ») : seuils en mm par heure ; chaque classe prend la couleur de la palette au milieu de la classe
   const PRB = [.1, .2, .5, 1, 2, 4, 7, 10, 15, 25, 40, 60], PRX = t => Math.log(t / .06) / 6.9078, PRXC = PRB.map((b, i) => PRX(Math.sqrt(b * (PRB[i + 1] || 90))));
   // MAQUETTE « palettes façon Météociel » (reconstruites de mémoire, approximatives) : couleurs pures et saturées, paliers nets
-  const MCP = ['#B4DCFF', '#78B4FF', '#3C82FF', '#0A46E6', '#00A01E', '#3CD200', '#FFFF00', '#FFB400', '#FF5000', '#E60000', '#FF00FF', '#A000DC'];   // pluie, classes PRB (mm/h)
+  const MCP = ['#9CC6EA', '#5FA2DE', '#3478CC', '#5DBB7A', '#E6D25E', '#F2A453', '#E8735A', '#D24E63', '#B7417D', '#94388E', '#6C338A', '#4C2D78'];   // MAQUETTE pluie contrastée mais douce : paliers nets
   const MCN = ['#FFFFFF', '#FFE6FA', '#FFC8F5', '#FFAAF0', '#FF8CE6', '#F56ED7', '#E650C8', '#D232B4', '#B4149B', '#960A82', '#78006E', '#5A005A'];   // neige, classes PRB (mm/h)
   const MCT = ['#FF96FF', '#E164E1', '#B432C8', '#8C1EB4', '#6400B4', '#3C00C8', '#0000DC', '#0050FF', '#0096FF', '#00C8FF', '#00C850', '#00E600', '#78F000', '#C8FF00', '#FFFF00',
     '#FFDC00', '#FFB400', '#FF8C00', '#FF5A00', '#FF0000', '#DC0000', '#B40000', '#8C0000', '#B4005A', '#DC0096', '#FF00C8', '#FF64E6', '#FFA0F0', '#FFD2FA', '#FFFFFF'];   // température −20 à 40 °C par 2 °C
@@ -32,7 +32,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   const PMER = [[970, '#3B1E73'], [980, '#4A3AA8'], [990, '#3F67D0'], [1000, '#3E95DA'], [1007, '#5CC0D2'], [1013, '#8ED6B0'], [1018, '#CFE08A'], [1023, '#F2D36A'], [1028, '#F4AE55'], [1034, '#EE8448'], [1041, '#D65A40'], [1048, '#A8344A']];
   // palettes communes du site (window.EMB_PAL de carte.js) : température par 2 °C (−20 à 40 °C, aussi la masse d'air 850 hPa), vent et rafales par 10 km/h ;
   // isotherme 0 °C : la palette de la limite pluie-neige (mêmes couleurs aux mêmes altitudes), prolongée jusqu'à 4 400 m
-  const TPAL = EMB_PAL.pts({ a: -20, pas: 2, c: MCT }), VPAL = EMB_PAL.pts({ a: 0, pas: 10, c: MCV }), ISO0 = LPN.concat([[4000, '#8A1A4A'], [4400, '#62164F']]);
+  const TPAL = EMB_PAL.pts(EMB_PAL.t), VPAL = EMB_PAL.pts(EMB_PAL.v), ISO0 = LPN.concat([[4000, '#8A1A4A'], [4400, '#62164F']]);
   const ALT = [[0, '#E8EEF8'], [300, '#B9C8F0'], [600, '#8EA6E8'], [1000, '#6E86D8'], [1500, '#5E9AC8'], [2000, '#6CB89A'], [2500, '#B8C860'], [3000, '#E2B04A'], [3500, '#E07A3A'], [4000, '#C04A4A']];
   const f1 = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toFixed(d).replace('.', ','), mm = x => f1(Math.max(0, x)) + ' mm', DIR = d => ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(((d % 360) + 360) % 360 / 45) % 8];
   const hPa = x => f1(1000 + x) + ' hPa', m100 = x => (Math.round(x / 10) * 10).toLocaleString('fr-FR') + ' m';
@@ -53,13 +53,13 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   // classes franches des cartes de neige (maquette « cartes nettes ») : une teinte bien distincte par classe, du cyan pâle (1 cm) au blanc (200 cm et plus) ; CLF : fond (pas de neige)
   // cumul en classes franches (maquette « cartes nettes ») : seuils en mm, une couleur bien distincte par classe. Toute l'eau réunie (pluie, neige fondue, grésil),
   // sur la seule échelle de la pluie : la neige a sa carte à part, Cumul de neige (décision de Raph du 16/12 : comme Météociel, au lieu d'un mélange illisible)
-  const CUMB = [.5, 1, 2, 4, 6, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200], CUMC = ['#C8E6FF', '#96C8FF', '#5096FF', '#1E5AFF', '#0028B4', '#00A000', '#00DC00', '#A0F000', '#FFFF00', '#FFC800', '#FF8C00', '#FF0000', '#B40000', '#FF00FF', '#9600C8'], CUMC_ANC = ['#9CCBFF', '#5FA8FF', '#2F7DF0', '#1D55C9', '#2FB3A0', '#46C95A', '#9AD93C', '#E5E03A', '#FFC23A', '#FF9330', '#F2582E', '#D62F4D', '#B2207F', '#8B2BB8', '#E0A6FF'];
+  const CUMB = [.5, 1, 2, 4, 6, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200], CUMC = ['#9CCBFF', '#5FA8FF', '#2F7DF0', '#1D55C9', '#2FB3A0', '#46C95A', '#9AD93C', '#E5E03A', '#FFC23A', '#FF9330', '#F2582E', '#D62F4D', '#B2207F', '#8B2BB8', '#E0A6FF'];
   // cumul de neige (cm) : paliers 1 · 2 · 5 · 10 · 20 · 30 · 50 · 75 · 100 cm, blanc bleuté → bleu ciel → bleu → violet → magenta ; jusqu'à 50 cm, les couleurs
   // de Neige au sol aux mêmes paliers (NCL, classes 1 à 50 cm de cartes_modeles_rendu.py), puis deux magentas. Rien sous 1 cm (le fond).
   const CNB = [1, 2, 5, 10, 20, 30, 50, 75, 100], CNC = ['#C6F1FF', '#7FD8FF', '#33AFFF', '#2F7DF6', '#6C5CF0', '#A64CE8', '#E04BC4', '#C2259E', '#F57BDB'], NCB = Math.max(CUMB.length, CNB.length);
   // cm de neige par mm d'eau selon la température (table d'app.js, la même que cartes_modeles_rendu.py : CMM)
   const CMM = t => { const X = [-15, -8, -3, 0, 1], Y = [1.5, 1.25, 1, .75, .6]; if (t <= X[0]) return Y[0]; for (let i = 1; i < X.length; i++) if (t <= X[i]) return Y[i - 1] + (Y[i] - Y[i - 1]) * (t - X[i - 1]) / (X[i] - X[i - 1]); return Y[Y.length - 1]; };
-  const NCL = ['#D2F0FF', '#A0D7FF', '#6EB9FF', '#3C8CFF', '#145AF0', '#0A28C8', '#5A00C8', '#9600DC', '#D200E6', '#FF64FF', '#FFC8FF'], NCL_ANC = ['#C6F1FF', '#7FD8FF', '#33AFFF', '#2F7DF6', '#6C5CF0', '#A64CE8', '#E04BC4', '#FF6F91', '#FF9F5A', '#FFD34E', '#FFFFFF'], CLF = '#1B2B38';
+  const NCL = ['#C6F1FF', '#7FD8FF', '#33AFFF', '#2F7DF6', '#6C5CF0', '#A64CE8', '#E04BC4', '#FF6F91', '#FF9F5A', '#FFD34E', '#FFFFFF'], CLF = '#1B2B38';
   // orages (CAPE, classes 250 · 500 · 750 · 1 000 · 1 500 · 2 000 · 2 500 · 3 000 · 4 000 J/kg) : une teinte franche par classe, du bleu (air peu instable) au magenta ;
   // couleurs rangées par seuil (les classes viennent de l'index du rendu)
   const ORC = { 100: '#3C6FC0', 250: '#2FA9CF', 500: '#3CC48E', 750: '#9AD84A', 1000: '#EEDD3C', 1500: '#F7A833', 2000: '#EE6A2E', 2500: '#D93445', 3000: '#B0207A', 4000: '#E07BE0' };
@@ -232,7 +232,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const mixc = (a, b, f) => a.map((x, i) => x + (b[i] - x) * Math.max(0, Math.min(1, f))), sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const PLJ = x => h3(mcx(MCP, PRXC)(x)), PLJ_ANC = x => { const c = [[.169, .435, .659], [.184, .576, .824], [.302, .714, .918], [.576, .89, .949], [1, .914, .561], [1, .698, .361], [.984, .435, .361], [.851, .216, .431], [.604, .122, .525], [.369, .078, .439]];
       return x < .2 ? mixc(c[0], c[1], (x - .085) / .115) : x < .8 ? (k => mixc(c[k], c[k + 1], (x - .1 * k - .1) * 10))(Math.floor(x * 10) - 1) : x < .92 ? mixc(c[7], c[8], (x - .8) / .12) : mixc(c[8], c[9], (x - .92) / .08); };
-    const PNJ = x => h3(mcx(MCN, PRXC)(x)), PNJ_ANC = x => { const a = [.718, .635, 1], b = [.612, .482, 1], c = [.514, .329, 1], d = [.416, .188, .941], e = [.310, .094, .776];
+    const PNJ_X = x => h3(mcx(MCN, PRXC)(x)), PNJ = x => { const a = [.718, .635, 1], b = [.612, .482, 1], c = [.514, .329, 1], d = [.416, .188, .941], e = [.310, .094, .776];
       return x < .3 ? mixc(a, b, sst(.085, .3, x)) : x < .5 ? mixc(b, c, sst(.3, .5, x)) : x < .7 ? mixc(c, d, sst(.5, .7, x)) : mixc(d, e, sst(.7, .95, x)); };
     const rgbc = c => `rgb(${c.map(v => Math.round(v * 255)).join(',')})`, PRP = t => (PRX(t) - PRX(PRB[0])) / (PRX(90) - PRX(PRB[0])) * 100;   // place d'une intensité sur la barre (%)
     const casesL = f => PRB.map((b, i) => `${rgbc(f(PRXC[i]))} ${PRP(b).toFixed(2)}% ${PRP(PRB[i + 1] || 90).toFixed(2)}%`).join(',');
@@ -422,7 +422,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         float fb(vec2 p){ return vn(p)*.62 + vn(p*2.17+vec2(7.3,1.9))*.38 - .5; }
         vec3 PL(float x){ ${glc(MCP, PRXC)} }   // MAQUETTE Météociel : paliers nets
         float xq(float t){ ${PRB.slice(1).map((b, i) => `if (t < ${b.toFixed(3)}) return ${PRXC[i].toFixed(5)};`).join(' ')} return ${PRXC[PRB.length - 1].toFixed(5)}; }   // classe de l'intensité (paliers nets)
-        vec3 palN(float x){ ${glc(MCN, PRXC)} }
+        vec3 palN(float x){ vec3 a = vec3(.718,.635,1.), b = vec3(.612,.482,1.), c = vec3(.514,.329,1.), d = vec3(.416,.188,.941), e = vec3(.310,.094,.776);
+          return x < .3 ? mix(a,b,smoothstep(.085,.3,x)) : x < .5 ? mix(b,c,smoothstep(.3,.5,x)) : x < .7 ? mix(c,d,smoothstep(.5,.7,x)) : mix(d,e,smoothstep(.7,.95,x)); }
         vec3 palG(float x){ return mix(vec3(.78,.48,.18), vec3(1.,.80,.47), smoothstep(.1,.6,x)); }
         // nuages vus de l'espace (carte.js) : bas = R, moyens = G, hauts = B ; la pluie dessinée épaissit les nuages au-dessus d'elle
         vec3 cl3(vec2 p){ vec3 c = nu(p); if (mode > .5) { float z = xp(p); c.x = max(c.x, smoothstep(.0,.12,z)*.9); c.y = max(c.y, smoothstep(.2,.55,z)*.75); } return c; }   // là où il pleut, toujours un nuage épais (averses : AROME n'y met souvent que 50 % de nuages bas)
