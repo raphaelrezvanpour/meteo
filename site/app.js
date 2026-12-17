@@ -27,11 +27,17 @@ const mem = (k, d) => { try { return JSON.parse(localStorage.getItem('embellie-'
        Neige à Noël), jamais au lancement ; toucher une notification ouvre la ville ;
      • publicité AdMob : consentement RGPD (UMP de Google) puis interstitiels, jamais au lancement, au plus PUB.parJour par jour,
        espacés de PUB.ecart, jamais sur la page Alertes ni par-dessus une fenêtre ouverte. Identifiants de TEST de Google dans la
-       version de test Android (et si localStorage « embellie-pub-essai » = true), vrais identifiants sinon. */
+       version de test Android (et si localStorage « embellie-pub-essai » = true), vrais identifiants sinon.
+       Pub à l'ouverture (comme Entre Potes) : au démarrage de l'appli seulement (pas au retour), jamais à la toute première ouverture,
+       ni quand on arrive par une notification ou sur Alertes / Neige à Noël ; au plus PUB.ouvParJour par jour ; 3 min d'écart avec
+       toute autre pub (même d'un démarrage à l'autre) ; abandonnée si elle n'est pas chargée en PUB.ouvAttente ms. */
 const PUB = {
   android: 'ca-app-pub-6047115060954947/5256958735', ios: 'ca-app-pub-6047115060954947/3257481350',
   essai: { android: 'ca-app-pub-3940256099942544/1033173712', ios: 'ca-app-pub-3940256099942544/4411468910' },
-  ecart: 3 * 60e3, parJour: 2, apresLancement: 3 * 60e3,
+  /* pub à l'ouverture de l'appli (blocs « Annonce à l'ouverture » d'AdMob ; identifiants de TEST de Google dans la version de test) */
+  ouv: { android: 'ca-app-pub-6047115060954947/8908217103', ios: 'ca-app-pub-6047115060954947/8855091267' },
+  ouvEssai: { android: 'ca-app-pub-3940256099942544/9257395921', ios: 'ca-app-pub-3940256099942544/5575463023' },
+  ecart: 3 * 60e3, parJour: 2, apresLancement: 3 * 60e3, ouvParJour: 2, ouvAttente: 4000,
 };
 const NATIF = (() => {
   const C = window.Capacitor;
@@ -181,23 +187,37 @@ const NATIF = (() => {
   const pubEssai = () => firebase().then(i => !!i.essai || lit('pub-essai', false) === true);
   const prepare = () => pubEssai().then(es => appel('AdMob', 'prepareInterstitial', { adId: es ? PUB.essai[OS] : PUB[OS], isTesting: es }))
     .then(() => { pubChargee = true; }, () => { pubChargee = false; setTimeout(() => pubPrete && !pubChargee && prepare(), 120e3); });
+  const jour = () => new Date().toISOString().slice(0, 10);
+  const vue = t => { derniere = pubVue = t; garde('pub-derniere', t); };
+  /* pub à l'ouverture : tentée une fois, au démarrage, juste après le consentement */
+  const ouvTente = () => { const t = Date.now(), j = jour(), c = lit('pub-ouv', {}), n = lit('appli-note', {}), dl = lit('pub-derniere', 0);
+    if ((n.ouv || 0) < 2 || touche || /alertes|noel/.test(location.hash) || (c.d === j ? c.n : 0) >= PUB.ouvParJour || t - dl < PUB.ecart) return Promise.resolve(false);
+    return pubEssai().then(es => Promise.race([appel('AdMob', 'loadAppOpen', { adId: es ? PUB.ouvEssai[OS] : PUB.ouv[OS] }),
+      new Promise((_, ko) => setTimeout(() => ko(new Error('pub à l’ouverture trop lente')), PUB.ouvAttente))]))
+      .then(() => { const v = Date.now();
+        if (v - debut > PUB.ouvAttente + 6000 || touche || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash) || document.querySelector('[aria-modal="true"],dialog[open]')) return false;
+        garde('pub-ouv', { d: j, n: (c.d === j ? c.n : 0) + 1 }); vue(v);
+        return appel('AdMob', 'showAppOpen').then(() => true); })
+      .catch(e => { console.warn('appli : pub à l’ouverture', e); return false; }); };
   const consentement = () => appel('AdMob', 'requestConsentInfo', {})
     .then(c => c && c.status === 'REQUIRED' && c.isConsentFormAvailable ? appel('AdMob', 'showConsentForm') : c)
     .then(c => { pubOptions = !!(c && c.privacyOptionsRequirementStatus === 'REQUIRED');
       if (c && c.canRequestAds === false) return;
-      return appel('AdMob', 'initialize', { initializeForTesting: false }).then(() => { pubPrete = true; prepare(); }); })
+      return appel('AdMob', 'initialize', { initializeForTesting: false }).then(() => { pubPrete = true; return ouvTente().then(() => prepare()); }); })
     .catch(e => console.warn('appli : publicité', e));
   ecoute('AdMob', 'interstitialAdDismissed', () => { derniere = Date.now(); pubChargee = false; setTimeout(prepare, 5000); });
   ecoute('AdMob', 'interstitialAdFailedToShow', () => { pubChargee = false; setTimeout(prepare, 60e3); });
-  setTimeout(consentement, 4000);
+  ecoute('AdMob', 'appOpenAdClosed', () => { derniere = Date.now(); garde('pub-derniere', derniere); });
+  /* première ouverture : le message de consentement attend que la page soit là ; ensuite, tout de suite (pub à l'ouverture) */
+  setTimeout(consentement, (lit('appli-note', {}).ouv || 0) < 2 ? 4000 : 600);
   /* à chaque changement de page : interstitiel si tout le permet */
   setInterval(() => { const a = location.pathname + location.hash; if (a === adresse) return; adresse = a;
     if (noteTente()) return;
-    const t = Date.now(), j = new Date().toISOString().slice(0, 10), c = lit('pub-jour', {});
+    const t = Date.now(), j = jour(), c = lit('pub-jour', {});
     if (!pubPrete || !pubChargee || document.visibilityState !== 'visible' || /alertes|noel/.test(location.hash)) return;
-    if (t - debut < PUB.apresLancement || t - derniere < PUB.ecart || t - touche < 120e3 || (c.d === j ? c.n : 0) >= PUB.parJour) return;
+    if (t - debut < PUB.apresLancement || t - derniere < PUB.ecart || t - lit('pub-derniere', 0) < PUB.ecart || t - touche < 120e3 || (c.d === j ? c.n : 0) >= PUB.parJour) return;
     if (document.querySelector('[aria-modal="true"],dialog[open]')) return;
-    pubChargee = false; derniere = pubVue = t; garde('pub-jour', { d: j, n: (c.d === j ? c.n : 0) + 1 });
+    pubChargee = false; vue(t); garde('pub-jour', { d: j, n: (c.d === j ? c.n : 0) + 1 });
     appel('AdMob', 'showInterstitial').catch(() => setTimeout(prepare, 60e3)); }, 1000);
 
   return {
@@ -1138,6 +1158,8 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     const g = gv.current || { z, pan }, Z0 = Math.max(g.z, zMin), Z = cl(Z0 - cl(e.deltaY * k / (e.ctrlKey ? 100 : 250), -.6, .6), zMin, 5); if (Z === Z0) return; const a = vueDe(Z0, g.pan), v = vueDe(Z, [0, 0]);
     pose(Z, [x - (x - a.px) / a.w * v.w - v.ox, y - (y - a.py) / a.h * v.h - v.oy]); tip.current.style.display = 'none'; GS.current.fin = performance.now() + 250; clearTimeout(roueT.current); roueT.current = setTimeout(valide, 250); };
   useEffect(() => { if (!free) return; const el = box.current, f = e => roue.current(e); el.addEventListener('wheel', f, { passive: false }); return () => { el.removeEventListener('wheel', f); clearTimeout(roueT.current); }; }, [free]);
+  // carte de l'accueil ordinateur : la barre des couches tient sur une ligne ; si la carte est trop étroite elle glisse, et son bord droit s'estompe tant qu'il reste des pastilles à voir
+  const ovd = cls && cls.includes('vd-carte'); useEffect(() => { const l = ovd && box.current && box.current.querySelector('.lays'); if (!l) return; const f = () => l.classList.toggle('dbd', l.scrollLeft + l.clientWidth < l.scrollWidth - 2); f(); l.addEventListener('scroll', f, { passive: true }); return () => l.removeEventListener('scroll', f); }, [ovd, !!(vSt || vRad), sz[0]]);
   const zoom = d => { const g = gv.current || { z, pan }, z0 = Math.max(g.z, zMin); clearTimeout(roueT.current); gv.current = null; const n = cl(z0 + d, zMin, 5), f = Math.pow(1.45, n - z0); setPan([g.pan[0] * f, g.pan[1] * f]); setZ(n); };
   return html`<section ref=${box} class=${`map ${cls} ${free ? 'free' : ''} ${L === 'nuages' || L === 'ciel' ? 'clair' : ''}`} aria-label="Carte météo" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onLostPointerCapture=${up} onPointerLeave=${() => { clearTimeout(tip.current._r); cancelAnimationFrame(sv.current.id); sv.current.id = 0; if (!dr.current) tip.current.style.display = 'none'; }}>
     <canvas key=${'g' + gen} ref=${gl} aria-hidden="true"/><canvas ref=${cv} aria-hidden="true"/><div class="fondu" aria-hidden="true"/><div class="charge" role="status"><span>Chargement des prévisions <b>0 %</b></span><i/></div>${mort && html`<p style="position:absolute;inset:40% 10% auto;text-align:center">Ce navigateur ne peut pas afficher la carte.</p>`}<div class="world wt"><${Traits} L=${vSt ? 'obs' : L}/></div>${vSt && html`<canvas ref=${obc} class="ob-cv" aria-hidden="true"/>`}
