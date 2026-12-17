@@ -655,7 +655,26 @@ def par_modele(FH, FJ, n, glis=None):
             ks = [k for k in gard if k in v3]
             if len(ks) >= 2:
                 dur = np.ones(len(ir)) if mode == 'h' else np.array([float(dts[i]) for i in ir])
-                out['f3'][D] = F3.compact(F3.brut_modeles([v3[k] for k in ks], np.array(hr, 'f8') + .5, dur)); out['f3src'][D] = mode
+                b3 = F3.brut_modeles([v3[k] for k in ks], np.array(hr, 'f8') + .5, dur)
+                # jour heure par heure qu'AROME ne couvre pas en entier : la fin de journée de notre prévision (le site la complète avec le mélange des jours,
+                # pas de 3 h) est comparée entre les modèles de ce mélange, sur ces pas-là ; le jour prend le plus mauvais des deux (fiab_v3.pire)
+                fin = hr[-1] + 1 if mode == 'h' and hr else 24
+                if fin < 24 and FJ:
+                    dj = FJ['dt'] if not np.isscalar(FJ['dt']) else [FJ['dt']] * len(FJ['T'])
+                    deb = [loc(T - dt.timedelta(hours=float(d_))) for T, d_ in zip(FJ['T'], dj)]
+                    sf = [i for i, x in enumerate(deb) if x.date().isoformat() == D and x.hour >= fin]
+                    vf = {}
+                    for k in ('ifs', 'arp', 'icon', 'gfs'):
+                        T_, P_, off = series(FJ, k)
+                        if T_ is None or P_ is None or not sf or np.isfinite(P_[sf]).all(1).sum() < .9 * len(sf): continue
+                        with np.errstate(all='ignore'):   # maxi et mini non comparés sur ces quelques heures (0 pour tous)
+                            okf = np.isfinite(P_[sf]).any(0); Pc = np.clip(np.nan_to_num(P_[sf]), 0, None); Tp = T_[sf] - off; z = np.zeros(n, 'f4')
+                            cmf = np.nansum(Pc * (Tp <= 0) * np.interp(Tp, [-15, -8, -3, 0, 1], [1.5, 1.25, 1., .75, .6]), 0)
+                            vf[k] = dict(r=np.where(okf, Pc.sum(0), np.nan), tx=z, tn=z, h=Pc, cm=np.where(okf, cmf, np.nan))
+                    if len(vf) >= 2:
+                        mf = np.array([deb[i].hour + float(dj[i]) / 2 for i in sf], 'f8'); df = np.array([float(dj[i]) for i in sf], 'f8')
+                        b3 = F3.pire(b3, F3.brut_modeles(list(vf.values()), mf, df), fin)
+                out['f3'][D] = F3.compact(b3); out['f3src'][D] = mode
         except Exception as e: print('fiabilité v3 indisponible pour', D, ':', repr(e)[:150], flush=True)
         if mode == 'h' and all(k in brut for k in ('aro', 'arp', 'icon')):
             import fiab_aro as FA

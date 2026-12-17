@@ -3612,9 +3612,14 @@ const f3Charge = (c, S) => !FIAB3 ? Promise.resolve(false) : (F3L[c.id] || (F3L[
 // fourchette de pluie de la raison (« seule la quantité varie un peu (0,9 à 2,3 mm) ») reprise des totaux des modèles que montre le tableau de la fenêtre
 // Scénarios : le calcul (fiab_v3.py) part des pluies brutes, le tableau de leurs moments arrondis, et peut compter un modèle que le tableau n'a pas
 // (ARPEGE au bout de sa portée) ; écrire deux chiffres différents au même endroit ne se justifie pas (vérification du 17/12)
-const f3Accorde = (t, J) => { if (!t || !J) return t; const L = J.mods.filter(m => m.k !== 'ens' && m.r != null); if (L.length < 2) return t;
+// Jour heure par heure qu'AROME ne couvre pas en entier (J.nh < 24) : la phrase des modèles ne vaut que pour ses heures ; elle commence donc par « Jusqu'à 19 h, »
+// (avant : « Fiable : … seule la quantité varie (3 à 9,7 mm) » à côté de nos 21 mm, dont 15 le soir, audit du 18/12). La collecte compare aussi la fin de
+// journée (fiab_v3.pire) : quand elle décide, sa phrase commence déjà par « Après 19 h, ».
+const f3Accorde = (t, J) => { if (!t || !J) return t; const L = J.mods.filter(m => m.k !== 'ens' && m.r != null);
+  const pre = s => J.mode === 'h' && J.nh < 24 && !/^Après /.test(s) ? `Jusqu’à ${J.nh}${NB}h, ${s.charAt(0).toLowerCase()}${s.slice(1)}` : s;
+  if (L.length < 2) return pre(t);
   const x = Math.min(...L.map(m => m.r)), y = Math.max(...L.map(m => m.r));
-  return t.replace(/\((\d+(?:,\d+)?) à (\d+(?:,\d+)?)(\s|\u00a0)mm\)/, (a, u, v, sp) => s2mm(x) === s2mm(y) ? a : `(${s2mm(x)} à ${s2mm(y)}${sp}mm)`); };
+  return pre(t.replace(/\((\d+(?:,\d+)?) à (\d+(?:,\d+)?)(\s|\u00a0)mm\)/, (a, u, v, sp) => s2mm(x) === s2mm(y) ? a : `(${s2mm(x)} à ${s2mm(y)}${sp}mm)`)); };
 // sous-titre de la fenêtre Scénarios : « Fiable : pluie le soir pour tous les modèles… », « Fiabilité moyenne : les modèles hésitent entre 2,5 et 16 mm. »
 const f3Sous = d => d.f3 ? `${['Fiable', 'Fiabilité moyenne', 'Incertaine'][d.f3.n]} : ${d.f3.r.charAt(0).toLowerCase() + d.f3.r.slice(1)}` : null;
 // début du jour i (minuit, heure de Paris), comme scenarios()

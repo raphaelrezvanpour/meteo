@@ -141,8 +141,36 @@ def _moment(mo):
     if len(k) >= 3: return ' toute la journée'
     if len(k) == 2 and k[1] - k[0] == 1: return f' {MOM[k[0]]} et {MOM[k[1]]}'
     return f' {MOM[int(np.argmax(f))]}'
+def pire(a, b, fin):
+    """Jour « heure par heure » qu'AROME ne couvre que jusqu'à fin (heure locale) : a = écarts sur ses heures (AROME, ARPEGE, ICON), b = écarts sur la
+    fin de la journée, que notre prévision prend au mélange des jours (IFS, ARPEGE, ICON, GFS). Par point, b seulement s'il donne un niveau plus mauvais
+    (avant le 18/12 : fin de journée jamais comparée ; « Fiable : seule la quantité varie (3 à 9,7 mm) » à côté de nos 21 mm, dont 15 le soir).
+    fj = 1 où b décide (phrase « Après fin h, … »), fin gardée pour la phrase."""
+    nva, nvb = notes(a)[2], notes(b)[2]; m = nvb > nva; o = {}
+    for k in set(a) | set(b):
+        x, y = a.get(k), b.get(k)
+        if isinstance(x, np.ndarray) and isinstance(y, np.ndarray) and x.shape == y.shape: o[k] = np.where(m, y, x)
+        else: o[k] = x if x is not None else y
+    o['fj'] = m.astype('i1'); o['fin'] = int(fin)
+    return o
+
+def _phrase_fin(o, N, j, dec):
+    """Fin de journée (après o['fin'] h) plus incertaine que les heures d'AROME : sans chiffres (ceux de ces modèles ne sont montrés nulle part)."""
+    g = lambda k: float(o[k][j]) if o.get(k) is not None else float('nan'); a = f'Après {o["fin"]}\u00a0h, '
+    if dec == 'heures': return a + 'les modèles ne voient pas la pluie aux mêmes heures.'
+    if dec == 'neige': return a + ('pluie ou neige selon les modèles.' if g('nmouil') >= g('n') and g('rmin') >= 1 else 'les modèles hésitent sur la quantité de neige.')
+    if dec == 'vent': return a + 'les modèles hésitent sur la force des rafales.'
+    if dec in ('maxi', 'mini'): return a + 'les modèles hésitent sur la température.'
+    if g('rmax') < 1: return a + 'les modèles hésitent entre un temps sec et quelques gouttes.'
+    return a + ('les modèles hésitent entre un temps sec et de la pluie.' if g('rmin') < .2 else 'les modèles hésitent sur la quantité de pluie.')
+
 def phrase(o, N, j, dec):
-    """Phrase du point j ; dec : composante qui décide (ou celle de la note la plus haute)."""
+    """Phrase du point j ; dec : composante qui décide (ou celle de la note la plus haute). Jour qu'AROME ne couvre pas en entier (o['fin']) : phrase
+    « Après fin h, … » si la fin de journée décide (pire) ; sinon la phrase des heures d'AROME, que le site fait commencer par « Jusqu'à fin h, »."""
+    if o.get('fj') is not None and o['fj'][j]: return _phrase_fin(o, N, j, dec)
+    return _phrase(o, N, j, dec)
+
+def _phrase(o, N, j, dec):
     g = lambda k: float(o[k][j]) if o.get(k) is not None else float('nan')
     qui = 'les scénarios' if o['ens'] else 'les modèles'; Qui = qui.capitalize(); tous = 'presque tous les scénarios' if o['ens'] else 'tous les modèles'
     s = float(N[dec][j]); rmin, rmax = g('rmin'), g('rmax')
