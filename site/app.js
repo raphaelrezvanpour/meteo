@@ -3182,7 +3182,11 @@ function scenarios(G, d, i) {
   // notre prévision (celle de l'en-tête et de la phrase) : dans quel scénario tombe-t-elle ? (même type de temps, pluie dans la fourchette des versions du scénario)
   // la même règle d'arrondi que l'affichage : « 7 mm » ne se range jamais dans un scénario « 8 à 20 mm »
   const eau = d.rn + d.sn, ea = Math.round(eau), dedans = s => s.k === 'sec' ? eau < 1 || (s.P80 >= 1 && ea <= s.ra[1]) : eau >= 1 && ea >= (s.P20 < 1 ? 0 : s.ra[0]) && ea <= s.ra[1];
-  const In = S.filter(dedans), nous = In.length ? In.reduce((b, s) => Math.abs(Math.log1p(s.P) - Math.log1p(eau)) < Math.abs(Math.log1p(b.P) - Math.log1p(eau)) ? s : b, In[0]) : null;
+  // et le même type de temps (sec, pluie, neige, mêlée) : sans lui, « 5 mm de pluie, maxi 5° » se rangeait dans un scénario « pluie et neige mêlées, maxi 2° »
+  // dont la fourchette de pluie était proche ; parmi les scénarios possibles, le plus proche en quantité et en températures
+  const kN = eau < 1 ? 'sec' : (d.sn || 0) >= 1 && (d.rn || 0) < 1 ? 'neige' : (d.sn || 0) >= .5 ? 'mele' : 'pluie';
+  const ecart = s => Math.abs(Math.log1p(s.P) - Math.log1p(eau)) + .15 * (Math.abs(s.hi - d.hi) + Math.abs(s.lo - d.lo));
+  const In = S.filter(s => s.k === kN && dedans(s)), nous = In.length ? In.reduce((b, s) => ecart(s) < ecart(b) ? s : b, In[0]) : null;
   const Pm = S.map(s => s.P), entre = !nous && S.length > 1 && eau > Math.min(...Pm) && eau < Math.max(...Pm);
   return { S, V, N, kp, pourquoi, nous, entre, eau, oH, t0, i, fam: G.fam }; }
 // scénarios d'un jour peu sûr, calculés quand le navigateur a un moment (c : lieu, ou null pour ne rien calculer) : undefined en attendant, null si indisponibles
@@ -3224,7 +3228,7 @@ function ScF({ d, c, i, x }) {
   const sous = !d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}${R && R.S.length === 1 ? ' : les modèles s’accordent sur le temps du jour' : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')} : les prévisions ne sont pas toutes d’accord`;
   return html`<${FenD} t=${titre} sous=${sous} x=${x}>
     ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : !R ? html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>` : html`
-    <p class="sc-np">Notre prévision : <b>${np}</b>, maxi ${fr(d.hi)}°, mini ${fr(d.lo)}°${R.nous ? html` · <span>c’est le scénario « ${R.nous.t.toLowerCase()} »</span>` : R.entre ? html` · <span class="sc-npe">entre les scénarios ci-dessous</span>` : ''}</p>
+    <p class="sc-np">Notre prévision : <b>${np}</b>, maxi ${fr(d.hi)}°, mini ${fr(d.lo)}°${R.nous ? html` · <span>c’est le scénario « ${R.nous.t.toLowerCase()} »</span>${R.nous !== R.S[0] && html`<span class="sc-npe"> : c’est ce que voient nos modèles principaux, les plus précis, même si la plupart des versions des ensembles penchent pour « ${R.S[0].t.toLowerCase()} »</span>`}` : R.entre ? html` · <span class="sc-npe">entre les scénarios ci-dessous</span>` : ''}</p>
     <ul class="sc-l">${R.S.map((s, n) => html`<li class="sc-s" style=${`--sc:${s.col}`}><span class="sc-pc"><b>${s.pc}${NB}%</b><i style=${`width:${s.pc}%`}/></span>
       <${Ic} n=${s.ic} s=${40}/><span class="sc-tx"><small>${lab(n)}${s === R.nous ? html` · <em>notre prévision</em>` : ''}</small><b>${s.t}</b><span>${s.mm && html`${s.mm} · `}maxi ${s.hi}° · mini ${s.lo}°</span></span></li>`)}</ul>
     ${R.S.length === 1 && d.conf && html`<p class="sc-pq"><b>Un seul type de temps pour les ${R.V.length} versions</b>${scPourquoi1(R)}</p>`}
