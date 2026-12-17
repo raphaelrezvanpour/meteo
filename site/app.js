@@ -4272,8 +4272,10 @@ const P37 = 7, T7A = 9, T7m = 2.4;
    simulée ; ?evol=demo-rien : rien de notable. Les valeurs « avant » des démonstrations sont fabriquées à partir de la prévision actuelle.
    Seuls les 7 premiers jours sont comparés (au-delà, la prévision bouge trop d'un calcul à l'autre pour que ce soit une information). */
 const EVQ = (() => { try { return new URLSearchParams(location.search).get('evol'); } catch (e) { return null; } })(), EVK = 'embellie-evol', EVT = 2 * 36e5;
-// par jour : [maxi, mini, pluie mm, neige cm, rafale maxi km/h]
-const evSnap = K => { const j = {}; K.forEach(d => { j[d.p.k] = [d.hi, d.lo, r1(d.rn || 0), r1(d.sn || 0), d.g ?? null]; }); return j; };
+// par jour : [maxi, mini, pluie mm, neige cm, rafale maxi km/h, maxi et mini du tableau du jour]. Le maxi et le mini cités sont ceux du tableau (créneaux de
+// 3 ou 6 h, pasN) : avant, ceux des heures (d.hi, d.lo), parfois 1° au-delà de toutes les cases (« max 12° » au-dessus d'un tableau qui monte à 11°, audit du 18/12)
+const evTab = (d, i) => { const L = pasN(d, i < P37 ? 3 : 6); return L.length ? [Math.max(...L.map(o => o.t)), Math.min(...L.map(o => o.t))] : [d.hi, d.lo]; };
+const evSnap = K => { const j = {}; K.forEach((d, i) => { j[d.p.k] = [d.hi, d.lo, r1(d.rn || 0), r1(d.sn || 0), d.g ?? null, ...evTab(d, i)]; }); return j; };
 // Référence (correction du 17/12, remarque de Raph) : la dernière version de la prévision (D.run) que ce navigateur a montrée pour ce lieu, autre que celle
 // affichée. Avant : le dernier relevé d'au moins 2 h, et une visite moins de 2 h après la précédente n'était pas retenue ; un changement déjà montré
 // (visite de 18 h -> données de 18 h 30) revenait donc à la visite suivante (20 h), comparé de nouveau à 18 h. Chaque relevé garde sa version (r) ;
@@ -4291,9 +4293,9 @@ const evMemo = (id, j) => { let M = {}; try { M = JSON.parse(localStorage.getIte
 const evDemo = (K, q) => { const j = evSnap(K); if (q === 'demo-rien') return j;
   const pris = new Set(), libre = f => K.findIndex((d, i) => !pris.has(i) && f(d, i)), mis = (i, x, v) => { j[K[i].p.k][x] = v; pris.add(i); };
   const ip = K.slice(0, 5).reduce((b, d, i) => (d.rn || 0) > (K[b].rn || 0) ? i : b, 0); mis(ip, 2, (K[ip].rn || 0) >= 4 ? r1(K[ip].rn * .35) : r1((K[ip].rn || 0) + 5));
-  let i = libre((d, i) => i >= 1); if (i >= 0) mis(i, 0, K[i].hi - 2);
+  let i = libre((d, i) => i >= 1); if (i >= 0) mis(i, 5, j[K[i].p.k][5] - 2);
   i = libre(d => d.g != null && d.g >= 45); if (i >= 0) mis(i, 4, K[i].g - 17);
-  i = libre(() => true); if (i >= 0) mis(i, 1, K[i].lo + 3);
+  i = libre(() => true); if (i >= 0) mis(i, 6, j[K[i].p.k][6] + 3);
   return j; };
 // tons : bleu plus humide, sable plus sec, orangé plus doux, bleu-vert plus frais, violet neige, ardoise vent
 const EVC = { hum: ['plus humide', 'p', 1], sec: ['plus sec', 's', -1], nei: ['plus de neige', 'n', 1], nei0: ['moins de neige', 's', -1], dx: ['plus doux', 'c', 1], dx1: ['un peu plus doux', 'c', 1],
@@ -4302,7 +4304,8 @@ const EVC = { hum: ['plus humide', 'p', 1], sec: ['plus sec', 's', -1], nei: ['p
 // pluvieux (moins de 0,5 mm contre au moins 2 mm) ; maxi ±2° ; rafales ±15 km/h quand l'une des deux atteint 40 ; mini ±3° (si le maxi n'a pas bougé). Deux au plus par jour.
 const evDiff = (K, ref) => { const out = [], net = (a, b, s) => Math.abs(b - a) >= s && Math.abs(b - a) >= .5 * Math.max(a, b);
   const mm = v => v < .2 ? 'pas de pluie' : `${cu(v)}${NB}mm`, cm = v => v < .2 ? 'pas de neige' : `${cu(v)}${NB}cm`, dg = v => `${fr(Math.round(v))}°`;
-  K.forEach((d, i) => { const o = ref[d.p.k]; if (!o) return; const [h1, l1, p1, n1, g1] = o, h2 = d.hi, l2 = d.lo, p2 = r1(d.rn || 0), n2 = r1(d.sn || 0), g2 = d.g ?? null, L = [];
+  // maxi et mini : ceux du tableau (evTab) ; relevé d'avant ce changement (5 valeurs, maxi et mini des heures) : températures non comparées
+  K.forEach((d, i) => { const o = ref[d.p.k]; if (!o) return; const [, , p1, n1, g1] = o, tb = o.length >= 7, [h1, l1] = tb ? [o[5], o[6]] : [NaN, NaN], [h2, l2] = evTab(d, i), p2 = r1(d.rn || 0), n2 = r1(d.sn || 0), g2 = d.g ?? null, L = [];
     if (net(n1, n2, 2) || Math.min(n1, n2) < .2 && Math.max(n1, n2) >= 1) L.push({ c: n2 > n1 ? 'nei' : 'nei0', v: `${cm(n2)} au lieu de ${n1 < .2 ? 'rien' : cm(n1)}` });
     if (net(p1, p2, 3) || Math.min(p1, p2) < .5 && Math.max(p1, p2) >= 2) L.push({ c: p2 > p1 ? 'hum' : 'sec', v: `${mm(p2)} au lieu de ${mm(p1)}` });
     const dh = Math.round(h2) - Math.round(h1), dl = Math.round(l2) - Math.round(l1);
