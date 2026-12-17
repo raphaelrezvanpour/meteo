@@ -6,22 +6,22 @@ trouve peu de choses, voir outils/voisins_integrer.py), pour ne pas alourdir le 
 Seulement en France (zone OpenStreetMap du pays, depuis le 17/12) : avant, un lieu à moins de 9 km d'une commune française était gardé, si bien que des
 sommets et cols suisses ou italiens étaient rangés dans un département français (col de la Forclaz suisse, La Dôle) ; outils/voisins.py les range dans
 leur canton.
-SOMMETS_BAS=1 : seulement les sommets de 1 000 à 1 500 m (sortie/sommets_bas.json), sans refaire le reste (workflow « Voisins »)."""
-import io, json, math, os, time, numpy as np, requests
+SOMMETS_BAS=1 : seulement les sommets de 1 000 à 1 500 m (sortie/sommets_bas.json), sans refaire le reste (workflow « Voisins »).
+Overpass : outils/overpass_cache.py (copies gardées dans OVERPASS_CACHE, défaut cache_overpass/)."""
+import io, json, math, os, sys, time, numpy as np, requests
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 BB = '(41.2,-5.6,51.4,9.9)'; SEUIL, HAUT = 1000, 1500; BAS = os.environ.get('SOMMETS_BAS') == '1'
 FR = 'area["ISO3166-1"="FR"][admin_level=2]->.fr;'   # la France seulement
 QS = [f'{FR}node["natural"~"^(peak|volcano)$"]["name"]["ele"](area.fr){BB};'] + ([] if BAS else [f'{FR}node["mountain_pass"="yes"]["name"](area.fr){BB};', f'{FR}node["natural"="saddle"]["name"]["ele"](area.fr){BB};', f'{FR}way["landuse"="winter_sports"]["name"](area.fr){BB};relation["landuse"="winter_sports"]["name"](area.fr){BB};'])
+# Overpass via outils/overpass_cache.py : réponses vides ou tronquées refusées, dernière copie gardée reprise en cas de panne (workflow « Voisins »,
+# branche voisins-donnees) ; sans réponse ni copie, ÉCHEC (avant le 17/12, une panne donnait en silence un fichier vide : sommets_bas.json = [])
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import overpass_cache
 E = []
 for q in QS:
-    for essai in range(6):
-        u = ['https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'][essai % 3]
-        try:
-            r = requests.post(u, data={'data': f'[out:json][timeout:500];{q.split("->.fr;")[0]}->.fr;({q.split("->.fr;")[1]});out center tags;'}, timeout=700); j = r.json()
-            if 'elements' not in j or j.get('remark'): raise RuntimeError(str(j.get('remark'))[:200])
-            E += j['elements']; print(q[:40], len(j['elements']), 'via', u, flush=True); break
-        except Exception as e: print('overpass', u, repr(e)[:200], flush=True); time.sleep(20)
+    a, b = q.split('->.fr;')
+    E += overpass_cache.requete(f'{a}->.fr;({b});out center tags;', 'france ' + b[:30], requis=True, mini=1000 if 'peak' in b else 0, timeout=500)
 print(len(E), 'objets OSM')
 def num(s):
     try: return float(str(s).replace(',', '.').split()[0].rstrip('m'))
@@ -76,6 +76,7 @@ for s in S:
     V.append(s)
 os.makedirs('sortie', exist_ok=True)
 bas = [s for s in V if s[1] == 'sommet' and s[2] < HAUT]
+if not bas: sys.exit('aucun sommet de 1 000 à 1 500 m : données OpenStreetMap manquantes, rien d\'écrit')
 if not BAS: json.dump([s for s in V if not (s[1] == 'sommet' and s[2] < HAUT)], open('sortie/sommets.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 json.dump(bas, open('sortie/sommets_bas.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 print(len(bas), 'sommets de 1 000 à 1 500 m dans sortie/sommets_bas.json')

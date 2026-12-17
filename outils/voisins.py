@@ -13,6 +13,8 @@ Sources (licences relevées le 17/12/2026) :
   Localités  Suisse : swisstopo (ci-dessus) ; Belgique, Luxembourg et compléments suisses : OpenStreetMap (ODbL), lieux « town », « village »
              et « hamlet » (villages et lieux-dits habités) ; jamais les quartiers (suburb, quarter, neighbourhood, ni une localité collée à une ville)
   Montagne   sommets, cols, stations de ski : OpenStreetMap (ODbL), mêmes règles que outils/sommets.py
+  Overpass   outils/overpass_cache.py : réponses vides ou tronquées refusées ; en cas de panne, dernière copie gardée de la même requête
+             (dossier cache_overpass/ de la branche voisins-donnees), avec un avertissement dans sources.json ; échec seulement sans copie
   Altitude   tuiles de relief Terrarium (Mapzen, AWS Open Data), comme outils/altitudes.py (communes) et outils/sommets.py (sommets)
 
 Règles :
@@ -43,6 +45,10 @@ SEUIL_SOMMET = 1000   # sommets d'au moins 1 000 m (décision de Raph, 17/12 ; a
 # Belgique et Luxembourg : aucun sommet n'atteint 1 000 m ; à partir de 550 m, leurs points culminants (signal de Botrange 694 m, Kneiff 560 m)
 # et les autres sommets de l'Ardenne et des Hautes Fagnes sont cherchables (relevé sur le premier téléchargement du 17/12 : « Botrange » ne donnait rien)
 SEUIL_PAYS = {'BE': 550, 'LU': 550}
+# population totale vraisemblable des communes gardées (relevé du 17/12/2026 : Belgique 11,87 millions, Suisse 9,11 millions sans les 14 communes de
+# l'Engadine hors de la grille, Luxembourg 0,70 million) ; en dehors : avertissement (mode complet), populations non remplacées (mode population).
+# Aurait arrêté l'erreur du premier téléchargement (une seule colonne du fichier RNPP : 0,28 million pour le Luxembourg).
+POP_PLAUSIBLE = {'BE': (10.5e6, 13.5e6), 'CH': (8e6, 10.5e6), 'LU': (.55e6, .95e6)}
 # grille de prévision de collecte.py (W, H = 2250, 1406, 100 pixels par degré, Mercator) : 2 pixels de marge
 LON_MAX, LAT_MAX = -12.6 + 2250 / 100 - .02, 51.5 - .02
 
@@ -398,17 +404,15 @@ def luxembourg():
 
 
 # ------------------------------------------------------------------ OpenStreetMap (ODbL) : Overpass
-def overpass(q, nom, requis=True):
-    for k in range(9):
-        u = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'][k % 3]
-        try:
-            r = requests.post(u, data={'data': f'[out:json][timeout:600];{q}'}, headers=UA, timeout=800); j = r.json()
-            if 'elements' not in j or j.get('remark'): raise RuntimeError(str(j.get('remark'))[:200])
-            dit('overpass', nom, len(j['elements']), 'via', u); return j['elements']
-        except Exception as e:
-            dit('overpass', nom, u, repr(e)[:200]); time.sleep(30 + 15 * k)   # serveurs saturés : on espace les essais
-    if not requis: dit('ATTENTION : Overpass injoignable, laissé vide :', nom); return []
-    raise SystemExit('Overpass injoignable : ' + nom)
+def overpass(q, nom, requis=True, mini=0):
+    """Overpass via outils/overpass_cache.py : réponses vides ou tronquées refusées, délais adaptés, serveur qui marche en tête ; en cas de panne,
+    dernière copie gardée (branche voisins-donnees, dossier cache_overpass/), avec un avertissement ; échec seulement sans copie (si requis)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import overpass_cache
+    E = overpass_cache.requete(q, nom, requis=requis, mini=mini, avert=avert)
+    c = overpass_cache.lire_copie(q, nom)
+    JOURNAL.setdefault('overpass', {})[nom] = {'elements': len(E), 'date_reponse': c and c.get('date'), 'base_osm': c and c.get('osm_base')}   # date de la copie si Overpass n'a pas répondu
+    return E
 
 
 ZONE = {'BE': 'area["ISO3166-1"="BE"][admin_level=2]->.a;', 'CH': 'area["ISO3166-1"="CH"][admin_level=2]->.a;', 'LU': 'area["ISO3166-1"="LU"][admin_level=2]->.a;'}
@@ -423,7 +427,7 @@ def urbain(la, lo, C):
 def localites_osm(pays, communes, deja=()):
     """Villes, villages et hameaux habités (place=town|village|hamlet) d'OpenStreetMap qui ne sont ni une commune, ni une localité déjà connue
     (deja : localités officielles de swisstopo), ni un quartier (place=suburb|quarter|neighbourhood : jamais demandés ; voir aussi urbain())."""
-    E = overpass(ZONE[pays] + 'node["place"~"^(town|village)$"]["name"](area.a);out body;', f'localités {pays}')
+    E = overpass(ZONE[pays] + 'node["place"~"^(town|village)$"]["name"](area.a);out body;', f'localités {pays}', mini=100)   # CH 3 669, BE 3 350, LU 473 le 17/12
     C = [c for c in communes if c['id'].startswith(pays)]; out = []; cla, clo = np.array([c['la'] for c in C]), np.array([c['lo'] for c in C])
     noms = defaultdict(list)
     for c in list(C) + list(deja):
@@ -495,7 +499,7 @@ def sommets(pays, communes):
     E = []
     for q in ['node["natural"~"^(peak|volcano)$"]["name"]["ele"](area.a);', 'node["mountain_pass"="yes"]["name"](area.a);', 'node["natural"="saddle"]["name"]["ele"](area.a);',
               'way["landuse"="winter_sports"]["name"](area.a);relation["landuse"="winter_sports"]["name"](area.a);']:
-        E += [dict(e, pays=pays) for e in overpass(ZONE[pays] + f'({q});out center tags;', f'{q[:30]} {pays}', requis=pays == 'CH')]   # Belgique, Luxembourg : peu ou pas de cols, une panne d'Overpass n'arrête pas tout
+        E += [dict(e, pays=pays) for e in overpass(ZONE[pays] + f'({q});out center tags;', f'{q[:30]} {pays}', requis=pays == 'CH', mini=1000 if pays == 'CH' and 'peak' in q else 0)]   # Belgique, Luxembourg : peu ou pas de cols, une panne d'Overpass n'arrête pas tout
     def num(s):
         try: return float(str(s).replace(',', '.').split()[0].rstrip('m'))
         except Exception: return None
@@ -534,6 +538,9 @@ def main():
     hors = [x for x in COM if not dans_grille(x['la'], x['lo'])]
     if hors: avert(f'{len(hors)} communes hors de la grille de prévision (non gardées) : {[x["nom"] for x in hors][:40]}')
     COM = [x for x in COM if dans_grille(x['la'], x['lo'])]
+    for p, (a, b) in POP_PLAUSIBLE.items():
+        t = sum(x['pop'] or 0 for x in COM if x['id'].startswith(p))
+        if not a <= t <= b: avert(f'{p} : population totale {t} invraisemblable (attendu entre {a:.0f} et {b:.0f}) : source à vérifier')
     CHl = [x for x in CHl if dans_grille(x['la'], x['lo'])]
     LOC = CHl + localites_osm('CH', COM, CHl) + localites_osm('BE', COM) + localites_osm('LU', COM)
     ids = set()
