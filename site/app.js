@@ -2926,7 +2926,8 @@ const IC2 = { t: '<path d="M8 2.5a1.6 1.6 0 0 1 1.6 1.6v5.7a3 3 0 1 1-3.2 0V4.1A
 // MAQUETTE ligne Nuages (17/12, rien en ligne) : ?nuages=a (barre en deux teintes : foncé = bas + moyens, clair = voile d'altitude ; « voile » sous le chiffre),
 // ?nuages=b (trois étages à la Météociel : Hauts, Moyens, Bas en %, case grisée d'autant plus foncée que le ciel est couvert) ; sans paramètre : inchangé
 // MAQUETTE ?titres=0 (17/12, demande de Raph) : sans les intertitres En altitude, Air, Ciel (bandeaux colorés gardés, nom de la famille pour les lecteurs d'écran), pour gagner de la hauteur
-const TIT0 = QS.get('titres') === '0', NUV = (q => q === 'a' || q === 'b' ? q : '')(QS.get('nuages')), nuGris = v => { const t = Math.min(1, Math.max(0, (v || 0) / 100)), m = (a, b) => Math.round(a + (b - a) * t); return `rgb(${m(255, 88)},${m(255, 100)},${m(255, 118)})`; };
+// choix de Raph (17/12) : intertitres retirés et nuages en trois étages par défaut ; ?titres=1 et ?nuages=total pour l'ancien affichage, ?nuages=a pour la barre en deux teintes
+const TIT0 = QS.get('titres') !== '1', NUV = (q => q === 'a' || q === 'b' ? q : q === 'total' ? '' : 'b')(QS.get('nuages')), nuGris = v => { const t = Math.min(1, Math.max(0, (v || 0) / 100)), m = (a, b) => Math.round(a + (b - a) * t); return `rgb(${m(255, 88)},${m(255, 100)},${m(255, 118)})`; };
 const HpPlus2 = ({ S, c, ks, CW, LW, grand }) => {
   const z = zde(c), q = D.villes[c.i] || {}, n = ks.length, W = n * CW, X = i => CW * (i + .5), HV = ks.map(k => hpVal(S, c, k)), cols = `grid-template-columns:repeat(${n},${CW}px)`;
   const rep = i => i === 0 || (HN(ks[i]) % 3 === 0 && i > 1 && i < n - 1);   // repères : la première heure, puis toutes les 3 h (pas collées au bord)
