@@ -17,7 +17,7 @@ Les poids sont recalculés à chaque passage : ils suivent d'eux-mêmes l'allong
 
 Usage : python outils/poids.py  (appelé aussi à la fin de outils/apprendre.py). Variables : POIDS_PREV, POIDS_OBS (dossiers ; à défaut,
 lus dans FETCH_HEAD = la branche historique), POIDS_SORTIE (biais/poids.json), POIDS_N0 (20), POIDS_MIN_JOURS (7), POIDS_JOURS (45 : fenêtre)."""
-import csv, datetime as dt, glob, gzip, itertools, json, os, subprocess, sys, tempfile, time
+import csv, datetime as dt, glob, gzip, itertools, json, os, re, subprocess, sys, tempfile, time
 import numpy as np
 
 GR = .0065
@@ -47,9 +47,12 @@ def fichiers(tmp):
     """Renvoie (fichiers prev, fichiers obs à lire), en prenant les dossiers locaux s'ils existent, sinon la branche historique."""
     lim = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=FEN + 10)).strftime('%Y%m%d%H')
     dp = os.environ.get('POIDS_PREV') or ('prev' if os.path.isdir('prev') else None)
-    if dp: P = sorted(glob.glob(f'{dp}/20*.npz'))
+    # prévisions seulement (AAAAMMJJHH.npz) : prev/ contient aussi fiab-*.npz et gefs-*.npz (fiabilité, ensemble GEFS, sans 'run'), qui passaient le filtre
+    # de date (« fiab-20261 » >= « 2026… ») et faisaient tomber tout l'apprentissage (KeyError('run is not a file in the archive'), poids fixes gardés)
+    prevu = lambda n: re.fullmatch(r'\d{10}\.npz', os.path.basename(n)) is not None
+    if dp: P = sorted(f for f in glob.glob(f'{dp}/20*.npz') if prevu(f))
     else:
-        noms = [f'prev/{n}' for n in liste_historique('prev') if n.endswith('.npz') and n[:10] >= lim]; depuis_historique(noms, tmp); P = sorted(f'{tmp}/{n}' for n in noms)
+        noms = [f'prev/{n}' for n in liste_historique('prev') if prevu(n) and n[:10] >= lim]; depuis_historique(noms, tmp); P = sorted(f'{tmp}/{n}' for n in noms)
     P = [f for f in P if os.path.basename(f)[:10] >= lim]
     # observations : chaque fichier contient les 24 h précédentes ; on en lit juste assez pour couvrir toutes les heures
     loc = {os.path.basename(f): f for f in glob.glob(f"{os.environ.get('POIDS_OBS', 'obs')}/20*.json.gz")}
@@ -110,6 +113,7 @@ def paires(P, O, sta, racine='.'):
     for f in P:
         try: z = np.load(f)
         except Exception as e: log('archive illisible', f, repr(e)[:80]); continue
+        if 'run' not in z.files or 'aro_t' not in z.files: log('archive sans prévision horaire, laissée de côté', os.path.basename(f)); continue
         r0 = dt.datetime.fromisoformat(str(z['run']).replace('Z', '+00:00')); nh = z['aro_t'].shape[0]
         za = z['za'] if 'za' in z.files else zc
         pts = [(i, choix[i], za[i], alt[choix[i]][2], f'v{i}') for i in range(len(V)) if choix[i]]   # (indice, station, altitude prévision, altitude station, nom)
