@@ -40,8 +40,8 @@ const decB = (id, b, o, ko) => { const e = DEC.get(id); if (e && e.b === b) { e.
     if (DECO > DECMAX) { const L = [...DEC.entries()].sort((x, y) => x[1].vu - y[1].vu); for (const [k, x] of L) { if (DECO <= DECMAX * .85) break; if (k === id) continue; DEC.delete(k); DECO -= x.px.length; } } dit(); }); return null; };
 const VS = `#version 300 es
 in vec2 a; uniform vec4 vue; out vec2 p; void main(){ p = vue.xy + (a*.5+.5)*vec2(1.,-1.)*vue.zw + vec2(0.,vue.w); gl_Position = vec4(a,0.,1.); }`;
-// maquette du fond de la carte Observé (?fond=A, B ou C) : teintes d'altitude ; sans paramètre, le fond actuel
-const FOBS = (new URLSearchParams(location.search).get('fond') || '').toUpperCase();
+// fond de la carte Observé : teintes d'altitude version C (choix de Raph, 17/12 : vert en plaine, brun en montagne) ; ?fond=0 pour l'ancien fond
+const FOBS = (new URLSearchParams(location.search).get('fond') || 'C').toUpperCase();
 const HYP0 = `  vec3 c = z < 300. ? mix(vec3(.875,.914,.835), vec3(.902,.925,.820), z/300.) : z < 800. ? mix(vec3(.902,.925,.820), vec3(.937,.922,.800), (z-300.)/500.) : z < 1400. ? mix(vec3(.937,.922,.800), vec3(.910,.851,.737), (z-800.)/600.)
     : z < 2100. ? mix(vec3(.910,.851,.737), vec3(.835,.757,.667), (z-1400.)/700.) : z < 2900. ? mix(vec3(.835,.757,.667), vec3(.800,.765,.737), (z-2100.)/800.) : mix(vec3(.800,.765,.737), vec3(.965,.965,.975), clamp((z-2900.)/900.,0.,1.));
   c *= .60+.40*clamp(sh,0.,1.35); return mix(vec3(.812,.871,.910), c, terre); }`;
