@@ -1,0 +1,10 @@
+{
+ "fait": "2026-12-17T19:41Z",
+ "periode": [
+  "2026-10-31",
+  "2026-12-14"
+ ],
+ "source": "fichiers ouverts Open-Meteo sur AWS (CC BY 4.0), previous_day1 / day2 ; mesures data.gouv.fr",
+ "stations": 120,
+ "tableaux": {}
+}
