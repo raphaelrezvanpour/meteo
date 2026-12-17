@@ -3468,6 +3468,70 @@ const gfs7 = (D8, L) => { const J = D && D.jours; if (!J || !J.pas_gfs || !J.pas
   const n = j.map(d => `${d.p.j} ${d.p.d}`), t = MAJ(n.length === 1 ? n[0] : n.slice(0, -1).join(', ') + ' et ' + n[n.length - 1]);
   return `${t}${NB}: le modèle européen IFS (ECMWF) n’est publié que toutes les 6${NB}h à cette échéance ; les heures intermédiaires suivent l’évolution du modèle américain GFS, publié toutes les 3${NB}h.`; };
 const P37 = 7, T7A = 9, T7m = 2.4;
+/* ---------- ce qui a changé dans la prévision (aperçu, seulement avec ?evol dans l'adresse) ----------
+   Sous le titre « Les prochains jours » : une ligne repliée qui résume en une phrase (« plus humide vendredi, un peu plus doux samedi ») et se déroule
+   jour par jour (« 6 mm au lieu de 2 mm »). Référence : ce que CE navigateur a vu lors d'une visite précédente du lieu (dernier relevé d'au moins EVT,
+   comme le fil des 10 jours), mémorisé pour tous les lieux consultés ; à défaut, plus tard peut-être, la prévision précédente calculée côté serveur.
+   ?evol=1 : vraie mémoire du navigateur ; ?evol=demo : visite d'hier soir simulée ; ?evol=demo-run : prévision précédente (modèle 3 h plus tôt)
+   simulée ; ?evol=demo-rien : rien de notable. Les valeurs « avant » des démonstrations sont fabriquées à partir de la prévision actuelle.
+   Seuls les 7 premiers jours sont comparés (au-delà, la prévision bouge trop d'un calcul à l'autre pour que ce soit une information). */
+const EVQ = (() => { try { return new URLSearchParams(location.search).get('evol'); } catch (e) { return null; } })(), EVK = 'embellie-evol', EVT = 2 * 36e5;
+// par jour : [maxi, mini, pluie mm, neige cm, rafale maxi km/h]
+const evSnap = K => { const j = {}; K.forEach(d => { j[d.p.k] = [d.hi, d.lo, r1(d.rn || 0), r1(d.sn || 0), d.g ?? null]; }); return j; };
+const evMemo = (id, j) => { let M = {}; try { M = JSON.parse(localStorage.getItem(EVK)) || {}; } catch { M = {}; } if (!M || typeof M !== 'object') M = {};
+  const now = Date.now(), H = Array.isArray(M[id]) ? M[id].filter(o => o && o.t && o.j && o.t <= now) : [], ref = H.filter(o => now - o.t >= EVT).pop() || null;
+  if (!H.length || now - H[H.length - 1].t >= EVT) H.push({ t: now, j }); M[id] = H.slice(-3);
+  const ks = Object.keys(M).filter(k => Array.isArray(M[k]) && M[k].length).sort((a, b) => M[b][M[b].length - 1].t - M[a][M[a].length - 1].t).slice(0, 20), M2 = {}; ks.forEach(k => { M2[k] = M[k]; });
+  try { localStorage.setItem(EVK, JSON.stringify(M2)); } catch { } return ref; };
+// démonstration : la prévision actuelle, avec quelques valeurs décalées (un jour de pluie, un jour de douceur, un jour de vent, une nuit)
+const evDemo = (K, q) => { const j = evSnap(K); if (q === 'demo-rien') return j;
+  const pris = new Set(), libre = f => K.findIndex((d, i) => !pris.has(i) && f(d, i)), mis = (i, x, v) => { j[K[i].p.k][x] = v; pris.add(i); };
+  const ip = K.slice(0, 5).reduce((b, d, i) => (d.rn || 0) > (K[b].rn || 0) ? i : b, 0); mis(ip, 2, (K[ip].rn || 0) >= 4 ? r1(K[ip].rn * .35) : r1((K[ip].rn || 0) + 5));
+  let i = libre((d, i) => i >= 1); if (i >= 0) mis(i, 0, K[i].hi - 2);
+  i = libre(d => d.g != null && d.g >= 45); if (i >= 0) mis(i, 4, K[i].g - 17);
+  i = libre(() => true); if (i >= 0) mis(i, 1, K[i].lo + 3);
+  return j; };
+// tons : bleu plus humide, sable plus sec, orangé plus doux, bleu-vert plus frais, violet neige, ardoise vent
+const EVC = { hum: ['plus humide', 'p', 1], sec: ['plus sec', 's', -1], nei: ['plus de neige', 'n', 1], nei0: ['moins de neige', 's', -1], dx: ['plus doux', 'c', 1], dx1: ['un peu plus doux', 'c', 1],
+  fr: ['plus frais', 'f', -1], fr1: ['un peu plus frais', 'f', -1], ndx: ['nuit plus douce', 'c', 1], nfr: ['nuit plus froide', 'f', -1], vt: ['plus venté', 'v', 1], vt0: ['moins venté', 's', -1] };
+// écarts « notables » : neige ±2 cm et du simple au double, ou qui apparaît / disparaît (1 cm) ; pluie ±3 mm et du simple au double, ou jour sec qui devient
+// pluvieux (moins de 0,5 mm contre au moins 2 mm) ; maxi ±2° ; rafales ±15 km/h quand l'une des deux atteint 40 ; mini ±3° (si le maxi n'a pas bougé). Deux au plus par jour.
+const evDiff = (K, ref) => { const out = [], net = (a, b, s) => Math.abs(b - a) >= s && Math.abs(b - a) >= .5 * Math.max(a, b);
+  const mm = v => v < .2 ? 'pas de pluie' : `${cu(v)}${NB}mm`, cm = v => v < .2 ? 'pas de neige' : `${cu(v)}${NB}cm`, dg = v => `${fr(Math.round(v))}°`;
+  K.forEach((d, i) => { const o = ref[d.p.k]; if (!o) return; const [h1, l1, p1, n1, g1] = o, h2 = d.hi, l2 = d.lo, p2 = r1(d.rn || 0), n2 = r1(d.sn || 0), g2 = d.g ?? null, L = [];
+    if (net(n1, n2, 2) || Math.min(n1, n2) < .2 && Math.max(n1, n2) >= 1) L.push({ c: n2 > n1 ? 'nei' : 'nei0', v: `${cm(n2)} au lieu de ${n1 < .2 ? 'rien' : cm(n1)}` });
+    if (net(p1, p2, 3) || Math.min(p1, p2) < .5 && Math.max(p1, p2) >= 2) L.push({ c: p2 > p1 ? 'hum' : 'sec', v: `${mm(p2)} au lieu de ${mm(p1)}` });
+    const dh = Math.round(h2) - Math.round(h1), dl = Math.round(l2) - Math.round(l1);
+    if (Math.abs(dh) >= 2) L.push({ c: dh > 0 ? (dh >= 3 ? 'dx' : 'dx1') : (dh <= -3 ? 'fr' : 'fr1'), v: `max ${dg(h2)} au lieu de ${dg(h1)}` });
+    if (g1 != null && g2 != null && Math.abs(g2 - g1) >= 15 && Math.max(g1, g2) >= 40) L.push({ c: g2 > g1 ? 'vt' : 'vt0', v: `rafales à ${g2}${NB}km/h au lieu de ${g1}` });
+    if (Math.abs(dh) < 2 && Math.abs(dl) >= 3) L.push({ c: dl > 0 ? 'ndx' : 'nfr', v: `min ${dg(l2)} au lieu de ${dg(l1)}` });
+    if (L.length) out.push({ d, i, L: L.slice(0, 2) }); }); return out; };
+// le résumé : les deux changements les plus parlants (neige, puis pluie, puis températures, puis vent, puis nuits), remis dans l'ordre des jours ;
+// deux jours voisins au même mot sont réunis (« plus humide vendredi et samedi ») ; les autres jours sont comptés
+const EVR = { nei: 0, nei0: 0, hum: 1, sec: 1, dx: 2, fr: 2, dx1: 3, fr1: 3, vt: 4, vt0: 5, ndx: 6, nfr: 6 };
+const evPhrase = ch => { const top = ch.map((x, k) => ({ ...x, k, r: Math.min(...x.L.map(l => EVR[l.c])) })).sort((a, b) => a.r - b.r || a.k - b.k).slice(0, 2).sort((a, b) => a.k - b.k);
+  const G = []; top.forEach(({ d, i, L }) => { const l = L.reduce((a, b) => EVR[b.c] < EVR[a.c] ? b : a), m = EVC[l.c][0], n = i < 6 ? d.p.j : `${d.p.j} ${d.p.d}`, g = G[G.length - 1];
+    if (g && g.m === m) g.j.push(n); else G.push({ m, j: [n] }); });
+  const s = G.map(g => `${g.m} ${g.j.join(' et ')}`).join(', '), n = ch.length - top.length;
+  return s.charAt(0).toUpperCase() + s.slice(1) + (n > 0 ? ` (et ${n}${NB}autre${n > 1 ? 's' : ''} jour${n > 1 ? 's' : ''})` : ''); };
+const evQuand = t => { const p = paris(t), a = paris(Date.now()), h = p.h + NB + 'h';
+  if (p.k === a.k) return `ta visite de ${h}`;
+  if (p.k === paris(Date.now() - 864e5).k) return `ta visite d’hier ${p.h >= 18 ? 'soir' : p.h >= 12 ? 'après-midi' : 'matin'}`;
+  return Date.now() - t < 6 * 864e5 ? `ta dernière visite (${p.j} ${h})` : `ta dernière visite (${p.j} ${p.d})`; };
+const EVF = { 1: 'M12 19V5M6 11l6-6 6 6', '-1': 'M12 5v14M6 13l6 6 6-6' };
+function Evol({ D8, c }) {
+  const K = D8.slice(0, 7), run = EVQ === 'demo-run', [ouv, setOuv] = useState(false), id = 'ev-' + String(c.id).replace(/\W/g, '');
+  const ref = useMemo(() => { if (/^demo/.test(EVQ)) { const pn = paris(Date.now()); return { t: Date.now() - (pn.h + new Date().getUTCMinutes() / 60 + 3) * 36e5, j: evDemo(K, EVQ) }; }
+    return evMemo(c.id, evSnap(K)); }, [c.id]);
+  if (!ref) return null;   // première visite de ce lieu sur ce navigateur : rien à comparer
+  const ch = evDiff(K, ref.j), hr = (new Date(Date.parse(D.run)).getUTCHours() + 21) % 24, p = paris(ref.t);
+  const quoi = run ? html`la prévision précédente <span class="ev-m">(modèle de ${hr}${NB}h UTC)</span>` : evQuand(ref.t);
+  if (!ch.length) return html`<p class="ev ev0"><i class="ev-pt" aria-hidden="true"/>Rien de notable depuis ${quoi}${NB}: la prévision tient.</p>`;
+  return html`<div class=${'ev' + (ouv ? ' ouv' : '')}>
+    <button type="button" class="ev-b" aria-expanded=${ouv} aria-controls=${id} onClick=${() => setOuv(!ouv)}><span class="ev-t"><i class="ev-pt" aria-hidden="true"/><b>Depuis ${quoi}${NB}:</b> ${evPhrase(ch)}</span><span class="ev-v">${ouv ? 'Replier' : 'Détail'}${CHV}</span></button>
+    ${ouv && html`<div class="ev-l" id=${id}>${ch.map(({ d, L }) => html`<div class="ev-r"><b class="ev-j">${MAJ(d.p.j)} ${d.p.d}</b><span class="ev-x">${L.map(x => { const [m, t, s] = EVC[x.c]; return html`<span class="ev-c"><span class=${'ev-pl evt-' + t}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${EVF[s]}/></svg>${m}</span><span class="ev-val">${x.v}</span></span>`; })}</span></div>`)}
+      <p class="ev-n">${run ? `Comparé à la prévision calculée avec le modèle de ${hr}${NB}h UTC.` : `Comparé à ce que tu as vu ici le ${p.j} ${p.d} à ${p.h}${NB}h, sur cet appareil.`} Seuls les écarts nets sont signalés.</p></div>`}
+  </div>`; }
 function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.filter(o => o.j).map(o => o.j), D8 = [...W7, ...JX], L = D8.map((d, i) => pasN(d, i < P37 ? 3 : 6)), T = A.filter(o => !o.j);
   // échelle de température : un degré a la même hauteur tous les jours (les amplitudes et les pentes se comparent d'un jour à l'autre), mais chaque jour
   // ne réserve que la hauteur de sa propre amplitude (avant : une fenêtre commune à tous les jours laissait du blanc les jours doux et réguliers).
@@ -3502,8 +3566,9 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
     s.addEventListener('transitionend', fin); t = setTimeout(fin, 900); }, [ouv]);
   const nT = T.map(o => o.n), lT = nT.length === 1 ? `Jour ${nT[0]}` : `Jours ${nT.slice(0, -1).join(', ')} et ${nT[nT.length - 1]}`;
   const tete = html`<div class="t7tete"><h2>Les prochains jours</h2><span class="t7maj">${majL(D.run)}</span><button type="button" class=${'t7gb' + (gr ? ' on' : '')} onClick=${vue} aria-label=${gr ? 'Voir en tableau' : 'Voir en graphique'} title=${gr ? 'Voir en tableau' : 'Voir en graphique'}>${gr ? G10T : G10I}<span>${gr ? 'Tableau' : 'Graphique'}</span></button></div>`;
-  if (gr) return html`<section class="vm-7 t7 t7j">${tete}<${Graphe10} S=${S} c=${c}/></section>`;
-  return html`<section class="vm-7 t7 t7j">${tete}
+  const evo = EVQ && html`<${Evol} D8=${D8} c=${c}/>`;
+  if (gr) return html`<section class="vm-7 t7 t7j">${tete}${evo}<${Graphe10} S=${S} c=${c}/></section>`;
+  return html`<section class="vm-7 t7 t7j">${tete}${evo}
     <div class="t7jg">${W7.slice(0, 3).map(jour)}</div>
     <div class=${'t7suite' + (ouv ? '' : ' t7cl')} id=${id} ref=${sRef} onClick=${ouv ? undefined : bascule}><div inert=${!ouv}>${W7.slice(3).map((d, k) => jour(d, k + 3))}
       <p class="t7sep">Au-delà d’une semaine, la prévision est moins sûre</p>${JX.map((d, k) => jour(d, 7 + k))}

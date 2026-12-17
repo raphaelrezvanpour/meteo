@@ -1633,6 +1633,24 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 /* « Actualisé à … · modèle de … h UTC » (majL) sur la ligne du titre, à droite, juste avant le bouton Graphique ; sur téléphone, en petit sous le titre */
 .t7maj .mj2{font-size:12px;color:#5D6578;white-space:nowrap}
 @media(max-width:600px){.t7tete{grid-template-columns:minmax(0,1fr) auto;column-gap:10px}.t7tete h2{grid-column:1;grid-row:1}.t7maj{grid-column:1;grid-row:2;line-height:1.2}.t7maj .mj2{font-size:11px}.t7tete>.t7gb,.t7tete>.fl-bt{grid-column:2;grid-row:1/3}}
+/* ce qui a changé dans la prévision (Evol, aperçu ?evol) : une ligne repliée sous le titre, dans le ton des cartes des jours */
+.ev{margin:10px 0 0;border:1px solid #E6E2DA;border-radius:11px;background:#FBF8F2;color:#13224A;overflow:hidden}
+.ev-b{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:9px 12px;border:0;background:none;font:inherit;font-size:13.5px;line-height:1.35;color:inherit;text-align:left;cursor:pointer}
+.ev-b:hover{background:#F5F1E8}.ev-b:focus-visible{outline:3px solid #3A86E4;outline-offset:-3px;border-radius:11px}
+.ev-t b{font-weight:700}.ev-m{font-weight:500;color:#5D6578}
+.ev-pt{display:inline-block;width:7px;height:7px;border-radius:50%;background:#E0811F;margin-right:7px;vertical-align:1px}
+.ev-v{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;color:#3E4B5A}.ev-v svg{transition:transform .25s}.ev.ouv .ev-v svg{transform:rotate(180deg)}
+.ev-l{border-top:1px solid #EEE9E0;background:#fff}
+.ev-r{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:baseline;gap:4px 10px;padding:8px 12px;border-bottom:1px solid #F1EDE5}
+.ev-j{font-size:13.5px;font-weight:800;white-space:nowrap}.ev-x{display:flex;flex-direction:column;gap:5px}
+.ev-c{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13.5px}.ev-val{color:#3E4B5A}
+.ev-pl{display:inline-flex;align-items:center;gap:3px;padding:1px 8px 1px 6px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.evt-p{background:#E7F0FD;color:#1F6FD1}.evt-s{background:#F3EDDF;color:#86662A}.evt-c{background:#FFF0DF;color:#C0600F}.evt-f{background:#E3F3F5;color:#17788C}.evt-n{background:#EFEAFD;color:#6B4FD6}.evt-v{background:#ECEFF4;color:#3E4B5A}
+p.ev-n{margin:0;padding:8px 12px 9px;font-size:11.5px;color:#5D6578;background:#fff}
+.ev0{display:block;padding:9px 12px;font-size:13.5px;color:#3E4757;background:#F7F5F0}.ev0 .ev-pt{background:#2FA866}
+.vd-b7 .ev-b,.vd-b7 .ev-c,.vd-b7 .ev-j,.vd-b7 .ev0{font-size:14px}
+@media(max-width:600px){.ev-r{grid-template-columns:minmax(0,1fr);gap:3px}.ev-b{align-items:flex-start}.ev-v{padding-top:1px}}
+@media (prefers-reduced-motion:reduce){.ev-v svg{transition:none}}
 .t7gb{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 10px;border-radius:999px;border:1px solid #DCD6CB;background:#fff;font:inherit;font-size:13px;font-weight:700;color:#13224A;cursor:pointer}
 .t7gb:hover{background:#F7F5F0}.t7gb:focus-visible{outline:3px solid #3A86E4;outline-offset:2px}.t7gb.on{background:#13224A;border-color:#13224A;color:#fff}.t7gb svg{flex:none}
 /* le graphique des prochains jours : cases à cocher, panneaux superposés (axe des valeurs fixe à gauche, le temps défile) */
