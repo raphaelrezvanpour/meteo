@@ -761,6 +761,37 @@ def nuages_ref(RN, RA, CA, autres, seuil=.1):
     pose.n = 3; tout = {k: np.fmax.reduce([CA[k]] + [C_[k] for _, C_ in autres if C_ is not None and C_.get(k) is not None]) for k in E}
     pose(np.ones(np.shape(RN), bool), tout)
     return out, src
+def pearome_archive(la, lo, nA, SA, f=None):
+    """Risque de pluie PE-AROME (Météo-France : P(>= 1 mm en 3 h), lissé ~5 km ; outils/pearome.py, branche satpi) pour l'archive de la collecte :
+    pea_v (heures x villes, %, valeur i = fenêtre de 3 h qui finit à pea_t0 + i h, exactement ce que lit le site), pea_g et st_pea (grille du fichier,
+    0,1°, une heure sur 3 (pea_gh) : fenêtres de 3 h qui se suivent sans se recouvrir, interpolées aux villes et aux stations archivées), pea_run,
+    pea_t0, pea_fait. Fichier : PEAROME_JSON, sinon pearome.json (la tâche du mélange le prend sur la branche satpi). Absent ou illisible : rien."""
+    f = f or os.environ.get('PEAROME_JSON') or 'pearome.json'
+    if not os.path.exists(f): print('historique : pas de', f, '(PE-AROME non archivé)', flush=True); return {}
+    o = json.load(open(f)); out = dict(pea_run=np.array(str(o['run'])), pea_t0=np.array(str(o['t0'])), pea_fait=np.array(str(o.get('fait', ''))))
+    try:
+        V = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'villes.json')))
+        if len(V) == nA and o.get('villes'):
+            n = int(o.get('n') or max(len(x) for x in o['villes'].values())); X = np.full((n, nA), np.nan, 'f4')
+            for i, v in enumerate(V):
+                L = o['villes'].get(v['id']) or []
+                X[:len(L), i] = [np.nan if x is None else x for x in L[:n]]
+            out['pea_v'] = X.astype('f2')
+    except Exception as e: print('PE-AROME, villes non archivées :', repr(e)[:120], flush=True)
+    if o.get('m') and o.get('gh'):
+        import base64
+        gh = [int(x) for x in o['gh']]; nj, ni = int(o['nj']), int(o['ni'])
+        G = np.frombuffer(base64.b64decode(o['m']), 'u1').reshape(len(gh), nj, ni).astype('f4'); G[G >= 255] = np.nan
+        def ech(pla, plo):   # interpolation bilinéaire ; NaN hors grille ou si une maille voisine est hors domaine
+            y, x = (float(o['la0']) - np.asarray(pla, 'f8')) / float(o['pas']), (np.asarray(plo, 'f8') - float(o['lo0'])) / float(o['pas'])
+            j0, i0 = np.floor(y).astype(int), np.floor(x).astype(int); fy, fx = y - j0, x - i0
+            ok = (j0 >= 0) & (i0 >= 0) & (j0 + 1 < nj) & (i0 + 1 < ni); j0, i0 = np.clip(j0, 0, nj - 2), np.clip(i0, 0, ni - 2)
+            r = G[:, j0, i0] * (1 - fy) * (1 - fx) + G[:, j0, i0 + 1] * (1 - fy) * fx + G[:, j0 + 1, i0] * fy * (1 - fx) + G[:, j0 + 1, i0 + 1] * fy * fx
+            return np.where(ok[None, :], r, np.nan)
+        out['pea_gh'] = np.array(gh, 'i2'); out['pea_g'] = ech(la[:nA], lo[:nA]).astype('f2')
+        if len(SA): out['st_pea'] = ech(np.asarray(la)[SA], np.asarray(lo)[SA]).astype('f2')
+    print('historique : PE-AROME run', o['run'], '(fenêtres de 3 h à partir de', o['t0'] + ')', ', '.join(f'{k} {out[k].shape}' for k in ('pea_v', 'pea_g', 'st_pea') if k in out), flush=True)
+    return out
 def pluie_ancienne(RA, autres, wA=.6):
     """Recette d'avant le 17/12 : heures d'AROME ; quantité corrigée (facteur borné à 0,5-2) par les modèles qui voient la même averse à ±2 h.
     Renvoie (pluie, facteur)."""
@@ -928,6 +959,15 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 if s is not None: AR[f'{nom}_c'] = np.array([nebt(s, T)[:nA] for T in TS], 'f4')
             if len(SA): AR.update({f'st_mix_{k}': np.array(S[k], 'f4')[:, SA].astype('f2') for k in ('t', 'r', 'w')})
         except Exception as e: print('historique : vent / nuages / stations non archivés :', repr(e)[:150], flush=True)
+        try:   # pluie (depuis le 17/12) : les deux recettes heure par heure (la vérification les compare chaque jour, outils/verif.py), le risque affiché (pq)
+            AR.update(pluie_methode=np.array(PM), r_old=np.asarray(R_OLD, 'f4')[:, :nA], mix_pq=np.array(S['pq'], 'f4')[:, :nA].astype('u1'))
+            if R_3B is not None: AR['r_3b'] = np.asarray(R_3B, 'f4')[:, :nA]
+            if len(SA):
+                AR.update(st_r_old=np.asarray(R_OLD, 'f4')[:, SA].astype('f2'), st_mix_pq=np.array(S['pq'], 'f4')[:, SA].astype('u1'))
+                if R_3B is not None: AR['st_r_3b'] = np.asarray(R_3B, 'f4')[:, SA].astype('f2')
+        except Exception as e: print('historique : pluie des deux recettes / risque non archivés :', repr(e)[:150], flush=True)
+        try: AR.update(pearome_archive(la, lo, nA, SA))   # risque de pluie PE-AROME du dernier run publié (satpi/pearome.json), aux villes et aux stations archivées
+        except Exception as e: print('historique : PE-AROME non archivé :', repr(e)[:150], flush=True)
     print('mélange horaire AROME', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', ':', n, 'heures', flush=True)
     # 2) jours (échéances IFS) : IFS, ARPEGE et GFS, températures à l'altitude AROME, plus la dispersion entre modèles
     if jours:
