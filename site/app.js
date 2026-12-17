@@ -3211,7 +3211,7 @@ const quand7 = P => { const i = P.map(p => PER7.indexOf(p)), suite = i.every((x,
 const cat7 = v => v == null ? null : v < .15 ? 0 : v <= .35 ? 1 : v <= .7 ? 2 : v < .95 ? 3 : 4;
 const MAT7 = ['matinée ensoleillée', 'matinée assez ensoleillée', 'matinée entre soleil et nuages', 'matinée très nuageuse', 'matinée grise'];
 const JOU7 = ['grand soleil toute la journée', 'belle journée, quelques nuages', 'soleil et nuages en alternance', 'ciel très nuageux', 'journée grise'];
-function resume7(d, L, pv, z) {
+function resume7(d, L, pv, z, isoV = true) {
   const g = d.v, moyC = (a, b) => { const v = g.c.filter((_, k) => g.hr[k] >= a && g.hr[k] < b); return v.length ? moy(v) : null; };
   const kM = cat7(moyC(7, 12)), kA = cat7(moyC(12, 18)), kJ = cat7(moyC(7, 18)), egal = kM == null || kA == null || Math.abs(kM - kA) <= 1;
   // le ciel, sans la pluie
@@ -3220,14 +3220,23 @@ function resume7(d, L, pv, z) {
     if (egal) return JOU7[kJ]; return `${MAT7[kM]}, ${kA < kM ? (kA <= 1 ? 'soleil l’après-midi' : 'éclaircies l’après-midi') : kA === 4 ? 'ciel gris l’après-midi' : 'ciel qui se couvre l’après-midi'}`; })();
   // la pluie, la neige : créneaux d'au moins 0,2 mm, comme le tableau
   // pour dire quand : les créneaux qui comptent (un créneau à 0,3 mm ne fait pas dire « en fin de nuit » quand 7 mm tombent le soir)
-  const W = L.filter(o => o.R >= .2), rx = Math.max(0, ...W.map(o => o.R)), Wq = W.filter(o => o.R >= Math.max(.2, rx * .12)), P = PER7.filter(p => Wq.some(o => per7(o) === p)), ln = Math.min(...W.filter(o => !o.ne && o.ln != null).map(o => o.ln));
+  // un créneau d'au moins 1 mm compte toujours (avant : 12 % du plus arrosé seulement ; « pluie en fin de nuit et le matin (41 mm) » à Nice, vendredi 18,
+  // au-dessus d'un créneau de 2 mm à 19 h, audit du 18/12)
+  const W = L.filter(o => o.R >= .2), rx = Math.max(0, ...W.map(o => o.R)), Wq = W.filter(o => o.R >= Math.max(.2, Math.min(1, rx * .12))), P = PER7.filter(p => Wq.some(o => per7(o) === p)), ln = Math.min(...W.filter(o => !o.ne && o.ln != null).map(o => o.ln));
   let eau = '', sec = true;
   if (W.length) { sec = false;
     const q = quand7(P), nN = W.filter(o => o.ne).length, neige = nN * 2 > W.length, og = W.some(o => /orage|grele/.test(o.im)), vg = W.some(o => o.vg);
     const tot = neige ? d.sn : d.rn, u = neige ? 'cm' : 'mm', fq = neige ? d.fsn : d.frn, chif = tot >= 1 ? (neige ? cuN(tot) : cu(tot)) + NB + u : '';
-    const peu = tot < 1, flou = fq && fq[1] > Math.max(1, tot) * 1.5 && fq[1] - tot >= 3, it = W.map(o => int7(d, o)), mx = Math.max(...it), ty = it.slice().sort((a, b) => a - b)[Math.floor((it.length - 1) / 2)];
-    // créneaux pluvieux d'un seul tenant (dans l'ordre du tableau) ou entrecoupés de créneaux secs : pluie ou averses
-    const ix = Wq.map(o => L.indexOf(o)), troue = ix.some((x, j) => j && x > ix[j - 1] + 1);
+    // intensité du jour : celle de la moitié de l'eau (médiane pondérée par les mm de chaque créneau). Avant : médiane des créneaux, si bien que des créneaux
+    // à 0,3 mm faisaient dire « pluie faible du matin au soir (42 mm), forte l'après-midi » sous des pictos de pluie modérée et forte (audit du 18/12, Cauterets)
+    const peu = tot < 1, flou = fq && fq[1] > Math.max(1, tot) * 1.5 && fq[1] - tot >= 3, it = W.map(o => int7(d, o)), mx = Math.max(...it),
+      ty = (() => { const k = W.map((o, j) => j).sort((a, b) => it[a] - it[b]), h = sum(W.map(o => o.R)) / 2; let c = 0; for (const j of k) { c += W[j].R; if (c >= h) return it[j]; } return mx; })();
+    // créneaux pluvieux d'un seul tenant (dans l'ordre du tableau) ou entrecoupés de créneaux secs : pluie ou averses. Entre deux créneaux qui comptent (Wq),
+    // il faut un créneau vraiment sec (moins de 0,2 mm, « sec » dans le tableau) : avant, un créneau à 0,5 mm entre deux créneaux à 4 mm faisait un « trou »,
+    // et « Averses toute la journée (15 mm) » s'écrivait sous huit créneaux de pluie d'affilée (audit du 18/12, Saint-Pierre-de-Chartreuse, dimanche 20).
+    // Pictos d'averse (ciel qui se découvre entre deux passages) sous la moitié de l'eau au moins : « averses » aussi
+    const ix = Wq.map(o => L.indexOf(o)), troue = ix.some((x, j) => j && L.slice(ix[j - 1] + 1, x).some(o => !(o.R >= .2)))
+      || sum(W.filter(o => /^(averse|nuitpluie)$/.test(o.im)).map(o => o.R)) >= sum(W.map(o => o.R)) * .5;
     // jour de neige ET de pluie : chacune avec ses moments et son cumul (ceux de l'en-tête), dans l'ordre du tableau. Signalé par Raph le 16/12 : lundi 21
     // à Saint-Pierre-de-Chartreuse, « Neige jusqu’en fin d’après-midi (2 cm) » alors que le tableau montrait un peu de neige la nuit et le matin, de la
     // pluie l'après-midi et un soir sec (avant : tout le jour nommé d'après le type le plus fréquent, avec les moments des deux réunis)
@@ -3250,7 +3259,9 @@ function resume7(d, L, pv, z) {
       const T7 = SO.map(pt).sort((x, y) => x.a - y.a), fin = o => { const c = [o.c, o.k === kl && isFinite(ln) ? `neige dès ${NBm(ln)}${NB}m` : ''].filter(Boolean).join(' ; '); return ` ${quand7(o.P)}${c ? ` (${c})` : ''}${o.ml || ''}`; };
       const dans = (x, P) => x.P.every(p => P.includes(p));
       // deux sortes aux mêmes moments, sans que l'une contienne l'autre : « pluie et neige mêlées » pour la journée
-      if (T7.length === 2 && T7[0].b >= T7[1].a && dans(T7[0], T7[1].P) === dans(T7[1], T7[0].P) && !mM) return `pluie et neige mêlées ${q}${T7.some(o => o.c) ? ` (${T7.map(o => o.c).filter(Boolean).join(', ')})` : ''}`;
+      // avec la limite pluie-neige des créneaux de pluie, comme ailleurs (avant : rien, alors que la ligne « Neige dès » montrait 1 200 m, audit du 18/12)
+      if (T7.length === 2 && T7[0].b >= T7[1].a && dans(T7[0], T7[1].P) === dans(T7[1], T7[0].P) && !mM) { const c = [T7.map(o => o.c).filter(Boolean).join(', '), isFinite(ln) ? `neige dès ${NBm(ln)}${NB}m` : ''].filter(Boolean).join(' ; ');
+        return `pluie et neige mêlées ${q}${c ? ` (${c})` : ''}`; }
       // dans l'ordre du tableau : « avec » quand elle tombe aux moments des précédentes (« pluie toute la journée, avec quelques flocons le soir »),
       // « puis » quand elle les suit, sinon simple virgule
       let x = T7[0].n + fin(T7[0]), b = T7[0].b, Pv = [...T7[0].P];
@@ -3263,12 +3274,15 @@ function resume7(d, L, pv, z) {
     else if (mix) mot = mix;
     else if (neige) mot = (peu ? 'quelques flocons ' : W.some(o => o.cm * 3 / Math.max(3, o.st) >= 6) ? 'fortes chutes de neige ' : 'neige ') + q;
     else if (tm7) mot = (peu ? 'quelques gouttes et flocons ' : 'pluie et neige mêlées ') + q;
-    else if (peu) mot = (fq ? (W.length <= 1 ? 'une averse possible ' : 'quelques averses possibles ') : 'quelques gouttes ') + q;
+    // « averses » seulement entre des créneaux secs (avant : « quelques averses possibles le soir » sur deux créneaux de pluie d'affilée, audit du 18/12)
+    else if (peu) mot = (fq ? (W.length <= 1 ? 'une averse possible ' : troue ? 'quelques averses possibles ' : 'quelques gouttes possibles ') : 'quelques gouttes ') + q;
     // modèles très partagés sur le cumul (haut de la fourchette > 1,5 fois le cumul central) : pas d'adjectif d'intensité, le chiffre parle
     else mot = (troue ? (flou ? 'averses' : ['quelques averses', 'averses', 'fortes averses'][mx]) : flou ? 'pluie' : ['pluie faible', 'pluie modérée', 'pluie forte'][ty]) + ' ' + q;
     if (chif && !mix && !/prudence/.test(mot)) mot += ` (${chif})`;
     // un créneau plus intense que le reste : on le dit, avec le mot juste (« forte » seulement au seuil de 10 mm sur 3 h)
-    if (!og && !vg && !neige && !tm7 && !mix && !peu && !troue && mx > ty) mot += `, ${mx === 2 ? 'forte' : 'plus soutenue'} ${MOM7[per7(W[it.indexOf(mx)])]}`;
+    // pas quand ce moment est le seul de la pluie (avant : « pluie faible le soir (17 mm), plus soutenue le soir », Brest, audit du 18/12)
+    const pmx = per7(W[it.indexOf(mx)]);
+    if (!og && !vg && !neige && !tm7 && !mix && !peu && !troue && mx > ty && !(P.length === 1 && P[0] === pmx)) mot += `, ${mx === 2 ? 'forte' : 'plus soutenue'} ${MOM7[pmx]}`;
     // limite pluie-neige : celle des créneaux de pluie ; un jour de neige ET de pluie, elle est dite avec la pluie (« pluie l'après-midi (1 mm ; neige dès 1 000 m) ») :
     // la neige du matin, elle, est tombée plus bas (signalé par Raph le 16/12)
     if (isFinite(ln) && !mix) mot += `, neige dès ${NBm(ln)}${NB}m`;
@@ -3288,7 +3302,9 @@ function resume7(d, L, pv, z) {
   // les températures : gel du matin, journée sans dégel, écart avec la veille (3 °C ou plus sur la maxi), ressenti nettement plus bas
   const tm = L.filter(o => per7(o) === 'n' || per7(o) === 'm'), tmin = tm.length ? Math.min(...tm.map(o => o.t)) : d.lo;
   const fmin = Math.min(...L.filter(o => per7(o) !== 'n' && o.f != null).map(o => o.f)), tj = Math.min(...L.filter(o => per7(o) !== 'n').map(o => o.t)), dv = pv ? Math.round(d.hi - pv.hi) : 0;
-  const temp = [d.hi <= 0 ? `pas de dégel (maxi ${fr(Math.round(d.hi))}°)` : tmin <= 0 ? `gel le matin (${fr(Math.round(tmin))}°)` : '',
+  // maxi cité : le plus haut du tableau (avant : d.hi, maxi des heures, parfois 1° au-dessus de toutes les cases ; audit du 18/12)
+  const tmx = L.length ? Math.max(...L.map(o => o.t)) : d.hi;
+  const temp = [d.hi <= 0 ? `pas de dégel (maxi ${fr(Math.round(tmx))}°)` : tmin <= 0 ? `gel le matin (${fr(Math.round(tmin))}°)` : '',
     Math.abs(dv) >= 3 ? `${Math.abs(dv) >= 5 ? 'nettement ' : ''}${dv > 0 ? (d.hi >= 20 ? 'plus chaud' : 'plus doux') : 'plus frais'} que la veille (${dv > 0 ? '+' : '−'}${Math.abs(dv)}°)` : '',
     isFinite(fmin) && fmin <= 0 && tj - fmin >= 4 ? `ressenti ${fr(Math.round(fmin))}° avec le vent` : ''].filter(Boolean);
   // inversion (iso7 : −1° ou moins au lieu, 0 °C au moins 200 m plus haut) pendant au moins 6 h d'affilée dans la journée (deux créneaux de 3 h, ou un de 6 h
@@ -3296,7 +3312,9 @@ function resume7(d, L, pv, z) {
   // rien dans la phrase (le libellé de la ligne Iso 0 suffit)
   const iv = L.map(o => iso7(o, z).inv), Lv = L.filter((o, j) => iv[j]);
   let du = 0, dx = 0; L.forEach((o, j) => { du = iv[j] ? du + Math.max(1, o.st) : 0; dx = Math.max(dx, du); });
-  const inv = dx >= 6 ? `air plus doux en altitude ${quand7(PER7.filter(p => Lv.some(o => per7(o) === p)))} (0${NB}°C vers ${NBm(Math.round(scMed(Lv.map(o => o.z0)) / 100) * 100)}${NB}m)` : '';
+  // seulement si la ligne Iso 0 est affichée (isoV : montagne ou iso 0 à moins de 1 500 m au-dessus du lieu, voir Tab7) : sinon « 0 °C vers 2 500 m »
+  // ne se lisait nulle part (Toulouse, vendredi 25, audit du 18/12)
+  const inv = dx >= 6 && isoV ? `air plus doux en altitude ${quand7(PER7.filter(p => Lv.some(o => per7(o) === p)))} (0${NB}°C vers ${NBm(Math.round(scMed(Lv.map(o => o.z0)) / 100) * 100)}${NB}m)` : '';
   const un = MAJ(eau) + (ventNotable ? ', ' + vent : '') + (temp.length && /^gel|^pas de dégel/.test(temp[0]) ? ', ' + temp[0] : '') + (inv ? ', ' + inv : '') + '.';
   return { un, p1: MAJ(eau) + '.', p2: MAJ([...temp, vent].join(', ')) + '.', sec, gx, wx };
 }
@@ -3306,7 +3324,7 @@ function resume7(d, L, pv, z) {
 // qu'un scénario, mais une ligne sous la phrase qui dit d'où vient le doute (scPourquoi1) : « incertain » avec un seul scénario semblait absurde
 // (Saint-Pierre-de-Chartreuse, vendredi 25/12 : incertain 36 %, maxi de −1 à 3° et mini de −5 à −2° selon les versions, 5 sur 31 avec un peu de neige).
 // 17/12 (Raph) : plus de ligne « raison de la fiabilité » sous le jour ; elle reste en sous-titre de la fenêtre Scénarios
-const J7h = ({ d, c, i, L, p6, pv, z }) => { const r = L && L.length ? resume7(d, L, pv, z) : null, R = useSc(d.conf ? c : null, d, i), n = R ? R.S.length : 0, why = !SCB && n === 1 ? scPourquoi1(R) : '';   // avec le bouton « Scénarios » sur tous les jours, l'explication est dans la feuille (Raph, 17/12)
+const J7h = ({ d, c, i, L, p6, pv, z }) => { const r = L && L.length ? resume7(d, L, pv, z, mont7(c, z) || iso7u(L, z)) : null, R = useSc(d.conf ? c : null, d, i), n = R ? R.S.length : 0, why = !SCB && n === 1 ? scPourquoi1(R) : '';   // avec le bouton « Scénarios » sur tous les jours, l'explication est dans la feuille (Raph, 17/12)
   return html`<div class="t7jh t7ja"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span>
   ${(SCB || d.conf && n > 1) && html`<span class="t7jm t7jsc"><${ScBt} d=${d} c=${c} i=${i} n=${n}/></span>`}
   <p class="t7jx">${r ? r.un : d.x}${why && html`<span class="t7ji">${why}</span>`}</p></div>`; };
