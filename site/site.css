@@ -2629,3 +2629,51 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 .g10-li{font-size:11px;font-weight:700;font-family:Geist,system-ui,sans-serif}.g10-fo{font-size:10.5px;font-weight:600;fill:#1F5FC4;fill-opacity:.8;font-family:Geist,system-ui,sans-serif}
 .g10-tt2{background:transparent;font-size:12px}.g10-tt2 b{font-family:Outfit,Geist,sans-serif;font-weight:700;font-size:13px}
 .g10-rb{font-size:10px;font-weight:700;letter-spacing:.02em;font-family:Geist,system-ui,sans-serif}
+
+/* fenêtre Scénarios v3 (17/12) : version simple pour téléphone, détail des modèles en petits graphiques */
+.s3-np{margin:2px 0 10px;font-size:14px;color:#3D4A66;line-height:1.4}.s3-np b{color:#13224A}
+.s3-g{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,minmax(30px,52px)) 40px;gap:4px 5px;align-items:center;font-size:13px;color:#13224A}
+.s3-gj{grid-template-columns:minmax(0,1fr) 64px 44px 44px}
+.s3-h{font-size:10.5px;font-weight:600;color:#5B6680;text-align:center}.s3-tt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.s3-l{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.s3-l i,.s3-leg i,.s3-id i{flex:none;display:inline-block;width:8px;height:8px;border-radius:50%}
+b.s3-l{font-weight:700}
+.s3-ph{margin:10px 0 0;padding:9px 11px;background:#F4F7FB;border-radius:10px;font-size:13.5px;line-height:1.45;color:#3D4A66}
+.s3-li{margin:8px 0 0;font-size:13.5px;color:#3D4A66}.s3-wa{color:#B4531F;font-weight:600}
+.s3-lk{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;padding:10px 12px;border:1px solid #D5DCE7;border-radius:10px;background:#fff;color:#2E6FD0;font:600 14px Geist,system-ui,sans-serif;text-align:left;cursor:pointer}
+.s3-lk2{margin-top:8px;color:#13224A;background:#F7F9FC}.s3-lk small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:#5B6680}.s3-lk small.s3-ct{color:#B4531F;font-weight:600}
+.s3-av{padding:4px 2px 4px}
+.s3-det{padding:6px 2px 2px}
+.s3-id{list-style:none;margin:8px 0 4px;padding:0;font-size:12.5px;line-height:1.45;color:#3D4A66}.s3-id li{margin:2px 0}.s3-id i{margin-right:7px;position:relative;top:-1px}.s3-id b{color:#13224A}.s3-nw{white-space:nowrap}
+.s3-t{margin:14px 0 6px;font-size:13px;font-weight:600;color:#13224A}.s3-t small{font-weight:400;color:#7A869E;font-size:11.5px;margin-left:4px}
+.s3-bars{display:flex;align-items:flex-end;gap:5px;height:64px;border-bottom:1px solid #D5DCE7}
+.s3-bg{flex:1;display:flex;align-items:flex-end;gap:1px;height:100%}.s3-bg i{flex:1;display:block;border-radius:2px 2px 0 0}
+.s3-ax{display:flex;justify-content:space-between;font-size:10.5px;color:#7A869E;margin-top:3px}
+.s3-sc{margin:2px 0 0;font-size:10.5px;color:#A3AEC2;text-align:right}
+.s3-rg{display:grid;grid-template-columns:74px 1fr 70px;gap:8px;align-items:center;font-size:12.5px;color:#3D4A66;margin:5px 0}.s3-rg>span:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.s3-trk{position:relative;height:8px;border-radius:4px;background:#EEF1F5}.s3-trk span{position:absolute;top:0;height:8px;border-radius:4px}
+.s3-cl{grid-template-columns:74px 1fr}.s3-strip{display:flex;gap:2px}.s3-strip i{flex:1;height:14px;border-radius:3px}
+.s3-axc{margin-left:82px}
+.s3-p{margin:0;font-size:13px;color:#3D4A66}
+.s3-pe{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.s3-axm span{flex:1;text-align:center}
+
+/* avis des ensembles mondiaux, dans le détail des modèles (17/12) */
+.s3-te{margin-top:20px;padding-top:14px;border-top:1px solid #E4E9F1}
+.s3-pe2{font-size:12.5px;color:#5B6680;line-height:1.4}
+.s3-scl{margin-top:8px}.s3-sc2{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 40px;gap:8px;align-items:center;margin:7px 0;font-size:12.5px;color:#13224A}
+.s3-sc2>b{text-align:right;font-variant-numeric:tabular-nums}.s3-sct{min-width:0}.s3-sct b{display:block;font-weight:600;line-height:1.25}.s3-sct small{display:block;color:#7A869E;font-size:11px;line-height:1.3}
+.s3-pq2{margin-top:8px;font-size:12.5px;line-height:1.4}.s3-pq2 b{color:#13224A}
+.s3-sub{margin:12px 0 2px;font-size:12px;font-weight:600;color:#3D4A66}.s3-sub small{font-weight:400;color:#7A869E}
+.s3-rge{grid-template-columns:84px 1fr 86px}
+.s3-leg2{display:flex;flex-direction:column;gap:2px;margin:8px 0 0;font-size:11px;color:#7A869E}.s3-leg2 i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+
+/* maquette ?ens=barres : chaque version des ensembles en un bâton */
+.s3-vt{display:inline-flex;gap:2px;padding:2px;margin:6px 0 8px;border-radius:9px;background:#EEF1F5}.s3-vt button{padding:5px 12px;border:0;border-radius:7px;background:none;color:#46546B;font:600 12.5px Geist,system-ui,sans-serif;cursor:pointer}.s3-vt button.on{background:#fff;color:#13224A;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.s3-vc{--h:120px;display:grid;grid-template-columns:34px 1fr;gap:6px}
+.s3-vy{display:flex;flex-direction:column;justify-content:space-between;height:var(--h);font-size:10px;color:#7A869E;text-align:right}.s3-vy b{font-weight:500}
+.s3-vg{position:relative;display:flex;gap:8px}
+.s3-vf{min-width:0}.s3-vb{position:relative;display:flex;align-items:flex-end;gap:1px;height:var(--h);border-bottom:1px solid #C9D3E3}.s3-vb i{flex:1;display:block;border-radius:1px 1px 0 0;opacity:.85}
+.s3-vm{position:absolute;left:-2px;right:-2px;border-top:2px dashed #13224A}
+.s3-vf small{display:block;margin-top:4px;font-size:10.5px;line-height:1.25;color:#5B6680}.s3-vf small b{display:block;color:#13224A;font-weight:600}
+.s3-vn{position:absolute;left:0;right:0;border-top:2px solid #D9472B;pointer-events:none}.s3-vn em{position:absolute;right:0;bottom:2px;padding:0 4px;border-radius:4px;background:rgba(255,255,255,.85);font:600 10.5px Geist,system-ui,sans-serif;font-style:normal;color:#D9472B}
+.s3-vl{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 0;font-size:10.5px;color:#7A869E}.s3-vl i{display:inline-block;width:14px;margin-right:5px;vertical-align:middle}.s3-vl1{border-top:2px dashed #13224A}.s3-vl2{border-top:2px solid #D9472B}
+.s3-vt2{margin:0 0 8px;font-size:12.5px;color:#3D4A66}.s3-vt2 b{color:#13224A}

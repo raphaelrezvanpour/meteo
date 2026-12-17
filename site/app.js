@@ -357,7 +357,7 @@ const SUIVI_FAB = (W, o = {}) => {
     garde(); mod = false; poste(JSON.stringify(corps), fin); };
   const ACT = { carte_ouverte: ['couche', 'depuis'], recherche_lieu: ['lieu', 'type', 'zone'], alerte_creee: ['type', 'page'], animation: ['quoi'], noel_commune: [], noel_meteo: [],
     ville_devinee: ['mode', 'ville'], ville_choisie: ['depuis', 'ville'], ville_aucune: [], avis: ['note'], plus_donnees: ['action', 'endroit'],
-    carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'] };   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
+    carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'], scenarios: ['action', 'jour', 'fiabilite', 'endroit'] };   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
   // ville de l'accueil (voir MESURE.ville) : état gardé pour la page d'accueil, première façon de la trouver et premier choix de la visite
@@ -3370,14 +3370,17 @@ const SCB = QS.get('scen') !== '0';   // bouton « Scénarios » sur tous les jo
 // maquettes du bouton « Scénarios » plus discret (Raph, 17/12) : ?scb=1 à 4 ; sans paramètre, le bouton actuel
 // choix de Raph (17/12) : variante 4 (petite pastille neutre, point de la couleur de la fiabilité) par défaut ; ?scb=0 : ancien bouton, ?scb=1..3 : autres maquettes
 const SCBV = (q => q === '0' ? '' : /^[1-4]$/.test(q || '') ? ' scv' + q : ' scv4')(QS.get('scb'));
-const ScBt = ({ d, c, i, n }) => { const [o, setO] = useState(false), inc = d.conf === 'Incertain';
+const ScBt = ({ d, c, i, n }) => { const [o, setO] = useState(false), inc = d.conf === 'Incertain', vus = useRef(null);
+  // mesure (Raph, 17/12) : scenarios { action : ouvre | avis | detail | donnees | ferme, jour (0 = aujourd'hui), fiabilite, endroit }, une fois par feuille ouverte et par action
+  const ev = a => { const V = vus.current; if (!V || V.has(a)) return; V.add(a); MESURE.ev('scenarios', { action: a, jour: i, fiabilite: !d.conf ? 'fiable' : inc ? 'incertain' : 'moyen', endroit: MQM.matches ? 'mobile' : 'ordi' }); };
+  const ferme = () => { ev('ferme'); vus.current = null; setO(false); };
   const chev = html`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
-  const ouvre = e => { e.stopPropagation(); e.preventDefault(); setO(true); };
+  const ouvre = e => { e.stopPropagation(); e.preventDefault(); vus.current = new Set(); ev('ouvre'); setO(true); };
   return html`${SCB ? html`<button type="button" class=${'sc-bt sc-b2' + (!d.conf ? ' sc-btf' : inc ? ' sc-bti' : '') + SCBV} aria-label=${`Fiabilité ${!d.conf ? 'bonne' : inc ? 'incertaine' : 'moyenne'} : voir les scénarios et ce que prévoit chaque modèle pour le ${d.p.j} ${d.p.d}${n > 1 ? ` (${n} scénarios)` : ''}`} onClick=${ouvre}>Scénarios${n > 1 && html`<span class="sc-nb" aria-hidden="true">${n}</span>`}${chev}</button>`
     : html`<button type="button" class=${'sc-bt' + (inc ? ' sc-bti' : '')} aria-label=${`Fiabilité ${inc ? 'incertaine' : 'moyenne'} : voir les ${n} scénarios du ${d.p.j} ${d.p.d}`} onClick=${ouvre}>${n} scénarios${chev}</button>`}
-    ${o && html`<span class="sc-fw" onClick=${e => e.stopPropagation()}>${SCV2 ? html`<${ScF2} d=${d} c=${c} i=${i} x=${() => setO(false)}/>` : html`<${ScF} d=${d} c=${c} i=${i} x=${() => setO(false)}/>`}</span>`}`; };
-function ScF({ d, c, i, x }) {
-  const [G, setG] = useState(undefined), [plus, setPlus] = useState(false);
+    ${o && html`<span class="sc-fw" onClick=${e => e.stopPropagation()}>${SCV3 ? html`<${ScF3} d=${d} c=${c} i=${i} x=${ferme} ev=${ev}/>` : SCV2 ? html`<${ScF2} d=${d} c=${c} i=${i} x=${ferme} ev=${ev}/>` : html`<${ScF} d=${d} c=${c} i=${i} x=${ferme} ev=${ev}/>`}</span>`}`; };
+function ScF({ d, c, i, x, ev }) {
+  const [G, setG] = useState(undefined), [plus, setPlus0] = useState(false), setPlus = v => { if (v && ev) ev('donnees'); setPlus0(v); };
   useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); return () => { ok = false; }; }, [c.id]);
   const R = G ? scenarios(G, d, i) : null, lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : SCB && R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
   const titre = `${MAJ(d.p.j)} ${d.p.d} : ${R ? (R.S.length > 1 ? R.S.length + ' scénarios' : 'un seul scénario') : 'scénarios'}`;
@@ -3489,12 +3492,12 @@ const S2C = {}, s2Dep = dep => S2C[dep] || (S2C[dep] = fetch((window.DATA_BASE |
 const s2Lieu = async c => { let dep = null, row = null;
   if (c.com) { dep = c.com.dep; const f = await cherche(c.com.id, dep); row = f ? f.row : null; }
   else { const L = await indexC(), o = L.find(o => o.k === 'c' && o.s === slug(c.n) && o.dep === DEP(c)); if (o) { dep = o.dep; row = o.row; } }
-  if (dep == null || row == null) return null; const M = await s2Dep(dep); return M ? { M, row } : null; };
+  if (dep == null || row == null) return null; const M = await s2Dep(dep); return M ? { M, row, dep } : null; };
 // ce que voit chaque modèle le jour D (AAAA-MM-JJ) : { mode, nh, w (poids maxi, mini, pluie de la médiane GEFS, 0 = n'entre pas), mods, fi, k1 }
 const s2Jour = (L, D) => { if (!L) return null; const { M, row } = L, j = M.jours.indexOf(D); if (j < 0) return null; const [ut, up] = M.u;
   const mods = M.mods[j].map((k, m) => { const X = M.x[j][m], g = f => X[f] && X[f].length ? X[f][row] : null, det = X[3] && X[3].length;
     const mo = det ? [2, 3, 4, 5].map(f => g(f) == null ? null : g(f) / up) : null, r = det ? (mo.every(v => v == null) ? null : mo.reduce((a, v) => a + (v || 0), 0)) : g(2) == null ? null : g(2) / up;
-    return { k, dx: g(0) == null ? null : g(0) / ut, dn: g(1) == null ? null : g(1) / ut, mo, r }; }).filter(m => m.dx != null && m.r != null);
+    return { k, dx: g(0) == null ? null : g(0) / ut, dn: g(1) == null ? null : g(1) / ut, mo, r, g: X[6] ? g(6) : null }; }).filter(m => m.dx != null && m.r != null);
   const F = M.fi[j]; return { mode: M.mode[j], nh: M.nh[j], w: M.ens[j] || [0, 0, 0], mods, fi: F ? F[0][row] : null, k1: F ? F[1][row] : null }; };
 // ---------- fiabilité v3 (aperçu ?fiab=v3, critique de Raph du 17/12) ----------
 // Fondée sur l'impact : écarts entre les modèles qui font notre prévision (J+1, J+2 : AROME, ARPEGE, ICON ; J+3, J+4 : IFS, ARPEGE, ICON, GFS) ou entre
@@ -3573,13 +3576,14 @@ const s2Contre = (R, d) => { if (!R || !R.V || !R.V.length) return null; const e
   if (m >= Math.max(2 * eau, eau + 2) && scQ(P, .2) > eau) return `Les ensembles mondiaux voient plus de pluie : ${fo}.`;
   if (eau >= 2 && m <= eau / 2 && scQ(P, .8) < eau) return `Les ensembles mondiaux voient moins de pluie : ${b < 1 ? 'presque rien' : fo}.`;
   return null; };
-function ScF2({ d, c, i, x }) {
-  const [G, setG] = useState(undefined), [L, setL] = useState(undefined), [av, setAv] = useState(false), [plus, setPlus] = useState(false);
+function ScF2({ d, c, i, x, ev }) {
+  const [G, setG] = useState(undefined), [L, setL] = useState(undefined), [av, setAv0] = useState(false), [plus, setPlus0] = useState(false);
+  const setAv = v => { if (v && ev) ev('avis'); setAv0(v); }, setPlus = v => { if (v && ev) ev('donnees'); setPlus0(v); };
   useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); s2Lieu(c).then(l => ok && setL(l || null)).catch(() => ok && setL(null)); return () => { ok = false; }; }, [c.id]);
   const D_ = isoP(s2T0(i) + 432e5), J = L ? s2Jour(L, D_) : null, R = G ? scenarios(G, d, i) : null, nous = s2Nous(d), pea = J && J.mode === 'h' ? s2Pea(c, i) : null;
   const ensP = J && J.mode === 'j' && Math.max(...J.w) > 0, fi = null;   // nouvelle fiabilité (s2Fi : accord AROME / ARPEGE / ICON) : à afficher seulement quand la liste des jours l'aura aussi, pour ne jamais montrer deux chiffres différents
   // pas encore de détail par modèle pour ce lieu (fichier m/ absent : avant la première collecte qui l'écrit, ou jour hors du fichier) : l'ancienne fenêtre
-  if (L === null || (L && !J)) return html`<${ScF} d=${d} c=${c} i=${i} x=${x}/>`;
+  if (L === null || (L && !J)) return html`<${ScF} d=${d} c=${c} i=${i} x=${x} ev=${ev}/>`;
   const titre = `${MAJ(d.p.j)} ${d.p.d}`, np = (d.R || 0) < .3 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm` : `${s2mm(d.rn)}${NB}mm de pluie`;
   const sous = f3Sous(d) || (fi != null ? `Fiabilité ${s2Conf(fi)} · ${fi}${NB}% : accord d’AROME, ARPEGE et ICON${pea ? ' et de l’ensemble AROME' : ''}` : !d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')}`);
   const lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
@@ -3615,6 +3619,161 @@ function ScF2({ d, c, i, x }) {
             <button type="button" class="sc-plus" aria-expanded=${plus} onClick=${() => setPlus(!plus)}>${plus ? 'Masquer les données' : 'Voir les données'}<span aria-hidden="true">${plus ? '▴' : '▾'}</span></button>${plus && html`<${ScD} R=${R} G=${G} d=${d}/>`}`}
         </div>`}
       </div>`}
+  </${FenD}>`; }
+// ---------- fenêtre Scénarios v3 (ébauche validée par Raph le 17/12 au soir) ----------
+// Par défaut, une version simple qui tient sur un téléphone : notre prévision, la pluie de chaque modèle par moment (« Modèle 1, 2, 3 », sans leurs noms),
+// une phrase, les chances de pluie, et une ligne en plus seulement quand elle compte (rafales d'au moins 60 km/h, gel selon certains modèles seulement).
+// « Voir le détail des modèles » : leurs noms, puis un petit graphique par donnée, une couleur par modèle (pluie par pas de 3 h, températures, rafales,
+// ciel ; pas de 3 h lus dans m/<dép>-h.json à l'ouverture du détail), l'iso 0 de notre prévision, les chances de pluie de l'ensemble AROME, comment on fait.
+// ?scen=v2 : fenêtre précédente ; ?scen=v1 : la première.
+const SCV3 = !['v1', 'v2'].includes(QS.get('scen'));
+const S3COL = { aro: '#185FA5', ifs: '#185FA5', arp: '#7FB2E5', icon: '#1D9E75', gfs: '#C98A2B', ens: '#8D6BB8' };
+const S3MAIL = { aro: '1,3 km', arp: '10 km', icon: '7 km', ifs: '9 km', gfs: '25 km', ens: 'environ 50 km' };
+const S3ORD = ['aro', 'ifs', 'arp', 'icon', 'gfs', 'ens'], S3MOM = ['Nuit', 'Matin', 'Ap.-m.', 'Soir'];
+const S3H = {}, s3Dep = dep => S3H[dep] || (S3H[dep] = fetch((window.DATA_BASE || '') + `d/m/${dep}-h.json?v=${String(D.run).replace(/\D/g, '')}`).then(r => r.ok ? r.json() : null)
+  .then(o => o && o.v === 1 && o.run === D.run ? o : null).catch(() => null));
+// pas de 3 h du lieu pour le jour J (AAAA-MM-JJ) : { k: [pluie mm, écart de température °C, rafale km/h, nuages %] x 8 pas } ; null sans fichier ou sans ce jour
+const s3Pas = (H, row, jour) => { if (!H) return null; const j = H.jours.indexOf(jour); if (j < 0) return null; const o = {};
+  H.mods[j].forEach((k, m) => { const F = H.h3[j][m], u = [10, 2, 1, .1], v = F.map((L, f) => L.map(q => q[row] == null ? null : q[row] / u[f])); if (v[0].some(x => x != null)) o[k] = v; }); return Object.keys(o).length ? o : null; };
+const s3Num = J => { let n = 0; return [...J.mods].sort((a, b) => S3ORD.indexOf(a.k) - S3ORD.indexOf(b.k)).map(m => ({ ...m, num: m.k === 'ens' ? null : ++n })); };
+const s3Nom = m => m.num ? `Modèle ${m.num}` : 'Ensemble';
+const S3NB = ['', 'un', 'deux', 'trois', 'quatre', 'cinq'];
+// phrase de la version simple : accord sur la pluie et son moment, puis les températures (calculée, rien d'écrit à la main)
+function s3Phrase(L, d) {
+  const M = L, n = M.filter(m => m.num).length, W = M.filter(m => m.r >= .3), S = M.filter(m => m.r < .3), eau = d.R || 0, P = [];   // 0,3 mm : seuil du « temps sec » de notre prévision
+  const pl = d.sn > 0 ? 'des précipitations' : 'de la pluie', la = d.sn > 0 ? 'les précipitations' : 'la pluie';
+  const qui = a => { const N = a.filter(m => m.num), e = a.some(m => !m.num) ? 'l’ensemble' : '';
+    const t = N.length === 0 ? '' : N.length === 1 ? `le modèle ${N[0].num}` : `les modèles ${s2Liste(N.map(m => m.num))}`; return t && e ? `${t} et ${e}` : t || e; };
+  const tous = M.length === n ? `Les ${S3NB[n] || n} modèles` : `Les ${S3NB[n] || n} modèles et l’ensemble`, pluriel = a => a.length > 1;
+  if (!W.length) P.push(`${tous} voient un temps ${M.some(m => m.r >= .1) ? 'sec ou presque' : 'sec'}.`);
+  else if (W.length === M.length) {
+    if (M.every(m => m.mo)) {   // moments où la plupart des modèles voient la pluie, puis ceux où un ou deux seulement en voient
+      const vu = x => M.filter(m => (m.mo[x] || 0) >= .2).length, Mj = [0, 1, 2, 3].filter(x => vu(x) > M.length / 2), tj = Mj.every(x => vu(x) === M.length);
+      if (!Mj.length) P.push(`${tous} voient ${pl}, mais pas aux mêmes moments.`);
+      else { P.push(`${tj ? tous : 'La plupart des modèles'} voient ${la} ${s2Liste(Mj.map(x => S2MOML[x]))}.`);
+        const ex = M.filter(m => m.mo.some((v, x) => v >= .5 && !Mj.includes(x)));
+        if (ex.length && ex.length <= 2) { const mo = [...new Set(ex.flatMap(m => m.mo.map((v, x) => v >= .5 && !Mj.includes(x) ? x : -1).filter(x => x >= 0)))].sort(), fort = ex.some(m => mo.some(x => m.mo[x] >= 1));
+          P.push(`${MAJ(qui(ex))} en ${pluriel(ex) ? 'voient' : 'voit'} aussi${fort ? '' : ' un peu'} ${s2Liste(mo.map(x => S2MOML[x]))}.`); } } }
+    else P.push(`${tous} voient ${pl}.`); }
+  else if (W.length > M.length / 2) P.push(`${MAJ(qui(W))} ${pluriel(W) ? 'voient' : 'voit'} ${pl} ; ${qui(S)} ${pluriel(S) ? 'restent' : 'reste'} au sec.`);
+  else P.push(`Seul${pluriel(W) ? 's' : ''} ${qui(W)} ${pluriel(W) ? 'voient' : 'voit'} ${pl}${eau < .3 ? ' : notre prévision reste sèche' : ''}.`);
+  const hx = M.map(m => d.hi + m.dx), lx = M.map(m => d.lo + m.dn), e = Math.max(Math.max(...hx) - Math.min(...hx), Math.max(...lx) - Math.min(...lx));
+  const rg = a => { const x = Math.round(Math.min(...a)), y = Math.round(Math.max(...a)); return x === y ? `${fr(x)}°` : `${fr(x)} à ${fr(y)}°`; };
+  if (M.length > 1) P.push(e < 2 ? `Températures presque identiques (mini ${rg(lx)}, maxi ${rg(hx)}).` : `Les températures varient selon les modèles : mini ${rg(lx)}, maxi ${rg(hx)}.`);
+  return P.join(' '); }
+// lignes en plus, seulement quand elles comptent ce jour-là
+const s3Lignes = (L, d) => { const M = L.filter(m => m.num), o = [], qui = a => a.length === M.length ? (M.length > 1 ? 'tous les modèles' : 'le modèle') : a.length === 1 ? `le modèle ${a[0].num}` : `les modèles ${s2Liste(a.map(m => m.num))}`;
+  const R = M.filter(m => m.g != null && m.g >= 60); if (R.length) o.push(`Rafales jusqu’à ${Math.round(Math.max(...R.map(m => m.g)))}${NB}km/h selon ${qui(R)}`);
+  const lx = M.map(m => d.lo + m.dn); if (M.length > 1 && Math.min(...lx) < .5 && Math.max(...lx) >= .5) o.push(`Gel possible : mini de ${fr(Math.round(Math.min(...lx)))} à ${fr(Math.round(Math.max(...lx)))}° selon les modèles`);
+  return o; };
+// tableau de la version simple : la pluie par moment (ou du jour, au-delà du 4e jour, avec mini et maxi)
+function S3Tab({ L, d, nous }) { const det = L.every(m => m.mo), tot = r => r < .05 ? 'sec' : s2mm(r);
+  if (det) return html`<div class="s3-g">
+    <span/>${S3MOM.map(m => html`<span class="s3-h">${m}</span>`)}<span class="s3-h s3-tt">mm</span>
+    <b class="s3-l">Notre prév.</b>${(nous || [null, null, null, null]).map(s2Case)}<b class="s3-tt">${tot(d.R || 0)}</b>
+    ${L.map(m => html`<span class="s3-l"><i style=${`background:${S3COL[m.k]}`}/>${s3Nom(m)}</span>${m.mo.map(s2Case)}<span class="s3-tt">${tot(m.r)}</span>`)}</div>`;
+  return html`<div class="s3-g s3-gj">
+    <span/><span class="s3-h">Pluie</span><span class="s3-h">Mini</span><span class="s3-h">Maxi</span>
+    <b class="s3-l">Notre prév.</b><b class="s3-tt">${(d.R || 0) < .05 ? 'sec' : s2mm(d.R) + NB + 'mm'}</b><b class="s3-tt">${fr(Math.round(d.lo))}°</b><b class="s3-tt">${fr(Math.round(d.hi))}°</b>
+    ${L.map(m => html`<span class="s3-l"><i style=${`background:${S3COL[m.k]}`}/>${s3Nom(m)}</span><span class="s3-tt">${m.r < .05 ? 'sec' : s2mm(m.r) + NB + 'mm'}</span><span class="s3-tt">${fr(Math.round(d.lo + m.dn))}°</span><span class="s3-tt">${fr(Math.round(d.hi + m.dx))}°</span>`)}</div>`; }
+// maquette ?ens=barres (Raph, 17/12 au soir) : chaque version des ensembles en un bâton (pluie du jour, maxi ou mini), rangés du plus petit au plus grand
+// dans chaque ensemble (américain, européen, européen IA) ; trait pointillé : le milieu de l'ensemble ; trait plein : notre prévision
+const ENSB = QS.get('ens') !== 'v1';   // en bâtons par défaut (Raph, 17/12, 20 h 03) ; ?ens=v1 : tableau « Les ensembles, un par un »
+function S3Ver({ R, G, d }) { const [v, setV] = useState('P');
+  const F = (G.fam || []).map(f => ({ f, a: R.V.filter(x => x.m >= f.debut && x.m < f.debut + f.n) })).filter(o => o.a.length >= 3);
+  const val = x => v === 'P' ? x.P : v === 'hi' ? x.hi : x.lo, nous = v === 'P' ? (d.R || 0) : v === 'hi' ? d.hi : d.lo;
+  const all = F.flatMap(o => o.a.map(val)), lo = v === 'P' ? 0 : Math.floor(Math.min(...all, nous)) - 1, hi = v === 'P' ? Math.max(2, Math.ceil(Math.max(...all, nous))) : Math.ceil(Math.max(...all, nous)) + 1;
+  const y = t => 100 * (t - lo) / (hi - lo), u = v === 'P' ? NB + 'mm' : '°', fmt = t => v === 'P' ? s2mm(t) : fr(Math.round(t));
+  return html`<div class="s3-vt" role="tablist">${[['P', 'Pluie'], ['hi', 'Maxi'], ['lo', 'Mini']].map(([k, t]) => html`<button type="button" role="tab" aria-selected=${v === k} class=${v === k ? 'on' : ''} onClick=${() => setV(k)}>${t}</button>`)}</div>
+    <p class="s3-vt2">Milieu des ${all.length} versions : <b>${fmt(scMed(all))}${u}</b> · notre prévision : <b>${fmt(nous)}${u}</b></p>
+    <div class="s3-vc"><span class="s3-vy"><b>${fmt(hi)}${u}</b><b>${fmt(lo)}${u}</b></span>
+      <div class="s3-vg">${F.map(o => { const a = o.a.map(val).sort((p, q) => p - q), m = scMed(a), col = (S3ENS[o.f.id] || [0, 0, '#7A869E'])[2];
+        return html`<div class="s3-vf" style=${`flex:${a.length}`}><div class="s3-vb">${a.map(t => html`<i style=${`height:${Math.max(.8, y(t))}%;background:${col}`}/>`)}
+          <span class="s3-vm" style=${`bottom:${y(m)}%`}/></div><small><b>${(S3ENS[o.f.id] || [o.f.nom])[0]}</b>milieu ${fmt(m)}${u}</small></div>`; })}
+        <span class="s3-vn" style=${`top:calc(var(--h) * ${(1 - y(nous) / 100).toFixed(3)})`}><em>notre prévision ${fmt(nous)}${u}</em></span></div></div>
+    <p class="s3-vl"><span><i class="s3-vl1"/>milieu de chaque ensemble</span><span><i class="s3-vl2"/>notre prévision</span><span>un bâton = une version</span></p>`; }
+// avis des ensembles mondiaux, dernière partie du détail (jours où ils n'entrent pas dans notre prévision) : scénarios en barres, puis chaque ensemble
+// en deux petits traits (pluie et températures de la moitié centrale de ses versions), comme les modèles plus haut
+const S3ENS = { gefs: ['Américain', 'GEFS, NOAA', '#C98A2B'], ifs: ['Européen', 'IFS ENS, ECMWF', '#5C6BC0'], aifs: ['Européen IA', 'AIFS ENS, ECMWF', '#8D6BB8'] };
+function S3Ens({ R, G, nV }) {
+  if (G === undefined) return html`<p class="sc-att">Chargement des versions…</p>`;
+  if (!R) return html`<p class="sc-att">Avis des ensembles indisponible pour ce jour ou ce lieu.</p>`;
+  const q = (a, p) => scQ(a, p), E = (G.fam || []).map(f => { const a = R.V.filter(v => v.m >= f.debut && v.m < f.debut + f.n); if (a.length < 3) return null; const P = a.map(v => v.P);
+    const N = S3ENS[f.id] || [f.nom, f.centre || '', '#7A869E']; return { n: N[0], sd: `${N[1]}, ${a.length} versions`, col: N[2], p: [q(P, .2), q(P, .8)], lo: q(a.map(v => v.lo), .5), hi: q(a.map(v => v.hi), .5) }; }).filter(Boolean);
+  const pmx = Math.max(1, ...E.map(e => e.p[1])), t0 = Math.floor(Math.min(...E.map(e => e.lo))) - 1, t1 = Math.ceil(Math.max(...E.map(e => e.hi))) + 1;
+  const mm = ([a, b]) => b < 1 ? 'sec' : a < 1 ? `jusqu’à ${Math.max(1, Math.round(b))}${NB}mm` : Math.round(a) === Math.round(b) ? `${Math.round(a)}${NB}mm` : `${Math.round(a)} à ${Math.round(b)}${NB}mm`;
+  const ligne = (e, a, w, txt) => html`<div class="s3-rg s3-rge"><span>${e.n}</span><div class="s3-trk"><span style=${`left:${a}%;width:${Math.max(2, w)}%;background:${e.col}`}/></div><span>${txt}</span></div>`;
+  return html`<p class="s3-p s3-pe2">${nV} versions de modèles mondiaux, à maille plus large (environ 50${NB}km). Elles ne servent pas à notre prévision à cette échéance, mais donnent un autre avis.</p>
+    <div class="s3-scl">${R.S.map(s => html`<div class="s3-sc2"><span class="s3-sct"><b>${s.t}</b><small>${s.mm ? s.mm + ' · ' : ''}${fr(s.lo)} → ${fr(s.hi)}°${s === R.nous ? ' · le plus proche de notre prévision' : ''}</small></span><div class="s3-trk"><span style=${`left:0;width:${s.pc}%;background:${s.col}`}/></div><b>${s.pc}${NB}%</b></div>`)}</div>
+    ${R.pourquoi && html`<p class="s3-p s3-pq2"><b>Ce qui les fait hésiter : </b>${R.pourquoi.charAt(0).toLowerCase() + R.pourquoi.slice(1)}</p>`}
+    ${E.length > 1 && html`<p class="s3-sub">Pluie <small>(moitié centrale des versions)</small></p>${E.map(e => ligne(e, 100 * e.p[0] / pmx, 100 * (e.p[1] - e.p[0]) / pmx, mm(e.p)))}
+      <p class="s3-sub">Températures <small>(mini → maxi, version du milieu)</small></p>${E.map(e => ligne(e, 100 * (e.lo - t0) / (t1 - t0), 100 * (e.hi - e.lo) / (t1 - t0), `${fr(Math.round(e.lo))} → ${fr(Math.round(e.hi))}°`))}
+      <p class="s3-leg2">${E.map(e => html`<span><i style=${`background:${e.col}`}/>${e.n} · ${e.sd}</span>`)}</p>`}`; }
+// détail des modèles : un petit graphique par donnée, une couleur par modèle
+function S3Det({ L, J, d, pea, P3, ens }) {
+  const M = L, leg = html`<p class="s3-leg">${M.map(m => html`<span><i style=${`background:${S3COL[m.k]}`}/>${s3Nom(m)}</span>`)}</p>`;
+  const barres = (G, ax) => { const vx = Math.max(1, ...G.flat().filter(v => v != null)); return html`<div class="s3-bars">${G.map(g => html`<div class="s3-bg">${g.map((v, k) => html`<i style=${`height:${v == null ? 0 : v < .05 ? 0 : Math.max(4, 100 * v / vx)}%;background:${S3COL[M[k].k]}`} title=${v == null ? '' : s2mm(v) + ' mm'}/>`)}</div>`)}</div>
+    <div class=${'s3-ax' + (ax.length === G.length ? ' s3-axm' : '')}>${ax.map(a => html`<span>${a}</span>`)}</div><p class="s3-sc">hauteur maxi : ${s2mm(vx)}${NB}mm</p>`; };
+  // pluie : pas de 3 h si le fichier les donne, sinon les quatre moments, sinon la pluie du jour
+  const p3 = P3 && M.every(m => P3[m.k]), pluie = p3 ? barres([0, 1, 2, 3, 4, 5, 6, 7].map(q => M.map(m => P3[m.k][0][q])), ['0 h', '6 h', '12 h', '18 h', '24 h'])
+    : M.every(m => m.mo) ? barres([0, 1, 2, 3].map(q => M.map(m => m.mo[q])), S3MOM) : null;
+  const hx = M.map(m => d.hi + m.dx), lx = M.map(m => d.lo + m.dn), t0 = Math.floor(Math.min(...lx)) - 1, t1 = Math.ceil(Math.max(...hx)) + 1;
+  const trait = (k, a, w, txt) => html`<div class="s3-rg"><span>${s3Nom(k)}</span><div class="s3-trk"><span style=${`left:${a}%;width:${Math.max(2, w)}%;background:${S3COL[k.k]}`}/></div><span>${txt}</span></div>`;
+  const G = M.filter(m => m.g != null), gx = Math.max(80, ...G.map(m => m.g));
+  const ciel = p3 && M.some(m => P3[m.k][3].some(v => v != null)), gris = v => v == null ? '#F4F6F9' : `color-mix(in srgb,#4E5566 ${Math.round(v * 85 + 5)}%,#EEF1F5)`;
+  const z = d.v && d.v.z0 ? d.v.z0.filter(v => v != null) : [], r50 = v => Math.round(v / 50) * 50, za = z.length ? r50(Math.min(...z)) : null, zb = z.length ? r50(Math.max(...z)) : null;
+  const sm = v => v.toLocaleString('fr-FR');
+  return html`<div class="s3-det">
+    <ul class="s3-id">${M.map(m => html`<li><i style=${`background:${S3COL[m.k]}`}/><b>${s3Nom(m)}</b> · ${S2N[m.k][0]}, ${S2N[m.k][1].replace(/, maille de 1,3 km$/, '')}, ${S3MAIL[m.k]}${J.mode === 'h' && m.k === 'aro' ? ', compte le plus' : ''}</li>`)}</ul>
+    ${pluie && html`<h4 class="s3-t">Pluie ${p3 ? 'toutes les 3 heures' : M.every(m => m.mo) ? 'par moment' : ''}</h4>${pluie}`}
+    ${!pluie && html`<h4 class="s3-t">Pluie du jour</h4>${M.map(m => trait(m, 0, 100 * m.r / Math.max(1, ...M.map(x => x.r)), m.r < .05 ? 'sec' : s2mm(m.r) + NB + 'mm'))}`}
+    <h4 class="s3-t">Températures (mini → maxi)</h4>
+    ${M.map((m, k) => trait(m, 100 * (lx[k] - t0) / (t1 - t0), 100 * (hx[k] - lx[k]) / (t1 - t0), `${fr(Math.round(lx[k]))} → ${fr(Math.round(hx[k]))}°`))}
+    ${G.length > 0 && html`<h4 class="s3-t">Rafales les plus fortes</h4>${G.map(m => trait(m, 0, 100 * m.g / gx, `${Math.round(m.g)}${NB}km/h`))}`}
+    ${ciel && html`<h4 class="s3-t">Ciel toutes les 3 heures <small>plus foncé = plus couvert</small></h4>${M.map(m => html`<div class="s3-rg s3-cl"><span>${s3Nom(m)}</span><div class="s3-strip">${P3[m.k][3].map(v => html`<i style=${`background:${gris(v == null ? null : v / 100)}`} title=${v == null ? '' : Math.round(v) + ' %'}/>`)}</div></div>`)}<div class="s3-ax s3-axc"><span>0 h</span><span>12 h</span><span>24 h</span></div>`}
+    ${za != null && html`<h4 class="s3-t">Iso 0 °C</h4><p class="s3-p">${za === zb ? `Vers ${sm(za)}${NB}m` : `De ${sm(za)} à ${sm(zb)}${NB}m`} dans la journée (notre prévision).</p>`}
+    ${pea && html`<h4 class="s3-t">Chances de pluie <small>ensemble AROME, au moins 1${NB}mm en 3${NB}h</small></h4><div class="s3-pe">${pea.map((v, q) => html`<span class="s2-c s2-cp" style=${`--q:${(v / 100).toFixed(2)}`}>${v}${NB}%</span>`)}</div><div class="s3-ax s3-axm">${S3MOM.map(a => html`<span>${a}</span>`)}</div>`}
+    <p class="sc-pq"><b>Comment on fait</b>${s2Role(J)}</p>
+    ${ens && html`<h4 class="s3-t s3-te">L’avis des ensembles mondiaux</h4>${ens}`}
+  </div>`; }
+function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouverture du détail des modèles (avec l'avis des ensembles), « donnees » pour le tableau brut
+  const [G, setG] = useState(undefined), [L, setL] = useState(undefined), [plus, setPlus0] = useState(false), [det, setDet0] = useState(false), [H, setH] = useState(undefined);
+  const setPlus = v => { if (v && ev) ev('donnees'); setPlus0(v); }, setDet = v => { if (v && ev) ev('detail'); setDet0(v); };
+  useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); s2Lieu(c).then(l => ok && setL(l || null)).catch(() => ok && setL(null)); return () => { ok = false; }; }, [c.id]);
+  useEffect(() => { if (!det || !L || H !== undefined) return; let ok = true; s3Dep(L.dep).then(h => ok && setH(h)); return () => { ok = false; }; }, [det, L]);
+  const jour = isoP(s2T0(i) + 432e5), J = L ? s2Jour(L, jour) : null, R = G ? scenarios(G, d, i) : null, nous = s2Nous(d), pea = J && J.mode === 'h' ? s2Pea(c, i) : null;
+  if (L === null || (L && !J)) return html`<${ScF} d=${d} c=${c} i=${i} x=${x}/>`;
+  const ensP = J && J.mode === 'j' && Math.max(...J.w) > 0, Ln = J ? s3Num(J) : [], eau = d.R || 0;
+  const titre = `${MAJ(d.p.j)} ${d.p.d}`, sous = f3Sous(d) || (!d.conf ? 'Fiabilité bonne' : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')}`);
+  const qm = nous && eau >= .3 ? nous.indexOf(Math.max(...nous)) : -1, surtout = qm >= 0 && nous[qm] >= .6 * eau ? `, surtout ${S2MOML[qm]}` : '';
+  const np = eau < .3 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm${surtout}` : `${s2mm(d.rn)}${NB}mm de pluie${surtout}`;
+  const chance = !pea ? null : qm >= 0 ? `Chances de pluie ${S2MOML[qm]} : ${pea[qm]}${NB}%` : Math.max(...pea) >= 20 ? `Chances de pluie : ${Math.max(...pea)}${NB}% au plus (${S2MOML[pea.indexOf(Math.max(...pea))]})` : null;
+  const lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
+  const liste = () => html`<ul class="sc-l">${R.S.map((s, n) => html`<li class="sc-s" style=${`--sc:${s.col}`}><span class="sc-pc"><b>${s.pc}${NB}%</b><i style=${`width:${s.pc}%`}/></span>
+      <${Ic} n=${s.ic} s=${40}/><span class="sc-tx"><small>${lab(n)}${ensP && s === R.nous ? html` · <em>notre prévision</em>` : ''}</small><b>${s.t}</b><span>${s.mm && html`${s.mm} · `}maxi ${fr(s.hi)}° · mini ${fr(s.lo)}°</span></span></li>`)}</ul>`;
+  const contre = !ensP ? s2Contre(R, d) : null, nV = G ? G.M : 133, P3 = J && det ? s3Pas(H, L.row, jour) : null;
+  // avis des ensembles dans le détail : présentation de la fenêtre précédente (préférée par Raph le 17/12 ; S3Ens, en barres, gardé pour une nouvelle version)
+  const ensB = html`<p class="sc-n">${nV} versions de modèles mondiaux, à maille plus large (environ 50${NB}km) : elles ne servent pas à notre prévision à cette échéance, mais donnent un autre avis.</p>
+    ${contre && html`<p class="s2-contre">${contre}</p>`}
+    ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : !R ? html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>` : html`${liste()}
+      ${R.pourquoi && html`<p class="sc-pq"><b>Ce qui les fait hésiter</b>${R.pourquoi}</p>`}
+      ${ENSB ? html`<h3 class="s2-t">Chaque version, une par une</h3><${S3Ver} R=${R} G=${G} d=${d}/>` : html`<h3 class="s2-t">Les ensembles, un par un</h3><${S2Ens} R=${R} G=${G}/>
+      <button type="button" class="sc-plus" aria-expanded=${plus} onClick=${() => setPlus(!plus)}>${plus ? 'Masquer les données' : 'Voir les données'}<span aria-hidden="true">${plus ? '▴' : '▾'}</span></button>${plus && html`<${ScD} R=${R} G=${G} d=${d}/>`}`}`}`;
+  return html`<${FenD} t=${titre} sous=${sous} x=${x}>
+    ${L === undefined ? html`<p class="sc-att">Chargement…</p>` : html`
+    <p class="s3-np">Notre prévision : <b>${np}</b> · <span class="s3-nw">${fr(Math.round(d.lo))}° → ${fr(Math.round(d.hi))}°</span></p>
+    <${S3Tab} L=${Ln} d=${d} nous=${nous}/>
+    <p class="s3-ph">${s3Phrase(Ln, d)}</p>
+    ${chance && html`<p class="s3-li">${chance}</p>`}
+    ${s3Lignes(Ln, d).map(t => html`<p class="s3-li s3-wa">${t}</p>`)}
+    ${contre && html`<p class="s3-li s3-wa">${contre}</p>`}
+    ${J.mode === 'h' && J.nh < 24 && html`<p class="scm-note">Les modèles couvrent ${J.nh} heures de cette journée ; la fin de soirée vient du mélange des jours.</p>`}
+    ${ensP && html`<h3 class="s2-t">Les scénarios des ensembles</h3><p class="sc-n">À cette échéance, ${nV} versions des ensembles mondiaux entrent aussi dans notre prévision.</p>
+      ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : R ? liste() : html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>`}
+      ${R && R.pourquoi && html`<p class="sc-pq"><b>Ce qui fera pencher la balance</b>${R.pourquoi}</p>`}`}
+    <button type="button" class="s3-lk" aria-expanded=${det} onClick=${() => setDet(!det)}>${det ? 'Masquer le détail des modèles' : 'Voir le détail des modèles'}<span aria-hidden="true">${det ? '▴' : '▾'}</span></button>
+    ${det && html`<${S3Det} L=${Ln} J=${J} d=${d} pea=${pea} P3=${P3} ens=${ensP ? null : ensB}/>`}
+`}
   </${FenD}>`; }
 // la nuit : de l'heure qui suit le coucher du soleil à celle qui précède le lever (lignes légèrement teintées)
 // calculés pour la date même de ce jour (celle de jourS ; avant : aujourd'hui + i + 1 jours en date UTC, un jour de décalage entre 23 h 30 et minuit,

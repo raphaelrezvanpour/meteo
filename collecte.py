@@ -805,6 +805,7 @@ def par_modele_json(P, a, b, run, jrun, j0=None):
     if j0 is None: j0 = (dt.datetime.fromisoformat(run.replace('Z', '+00:00')).astimezone(zoneinfo.ZoneInfo('Europe/Paris')).date() + dt.timedelta(days=1)).isoformat()
     qt = lambda A: [None if not np.isfinite(v) else int(round(float(v) * 2)) for v in A]
     qp = lambda A: [None if not np.isfinite(v) else (lambda x: x if x < 20 else int(round(x / 5)) * 5)(int(round(max(0., float(v)) * 10))) for v in A]
+    qi = lambda A: [None if not np.isfinite(v) else int(round(float(v))) for v in A]
     o = dict(v=1, run=run, jrun=jrun, u=[2, 10], jours=[], mode=[], nh=[], mods=[], ens=[], x=[], fi=[])
     for d, (D, mods) in enumerate(zip(P['jours'], P['mods'])):
         if D < j0: continue
@@ -816,11 +817,27 @@ def par_modele_json(P, a, b, run, jrun, j0=None):
             if k == 'ens' or n >= 4:   # pluie du jour seule
                 r = V[2] if k == 'ens' else np.where(np.isfinite(V[2:6]).any(0), np.nansum(V[2:6], 0), np.nan)
                 X.append([qt(V[0]), qt(V[1]), qp(r), [], [], []])
-            else: X.append([qt(V[0]), qt(V[1])] + [qp(V[j]) for j in range(2, 6)])
+            else: X.append([qt(V[0]), qt(V[1])] + [qp(V[j]) for j in range(2, 6)] + ([qi(V[6])] if len(V) > 6 else []))   # 7e champ : rafale la plus forte (km/h)
         o['x'].append(X)
         F = P['fi'].get(D); o['fi'].append(None if F is None else [[None if not np.isfinite(v) else int(round(float(v))) for v in F[0, a:b]], [None if not np.isfinite(v) else int(v) for v in F[1, a:b]]])
     fiab3_json(o, P, a, b)
     return o
+def par_modele_h3_json(P, a, b, run, jrun, jours_m):
+    """Fichier m/<dép>-h.json (« Voir le détail des modèles » de la fenêtre Scénarios) pour les points a:b : jours heure par heure (AROME, ARPEGE, ICON)
+    de m/<dép>.json, par pas de 3 h (0-3 h, 3-6 h… heure de Paris). h3[jour][modèle] = [pluie (dixièmes de mm), écart de température au mélange (demi-degrés),
+    rafale la plus forte (km/h), nébulosité totale (dizaines de %)], chaque champ étant 8 listes (une par pas) sur les communes. Chargé seulement à l'ouverture
+    du détail."""
+    qt = lambda A: [None if not np.isfinite(v) else int(round(float(v) * 2)) for v in A]
+    qp = lambda A: [None if not np.isfinite(v) else int(round(max(0., float(v)) * 10)) for v in A]
+    qi = lambda A: [None if not np.isfinite(v) else int(round(float(v))) for v in A]
+    qc = lambda A: [None if not np.isfinite(v) else int(round(min(100., max(0., float(v))) / 10)) for v in A]
+    o = dict(v=1, run=run, jrun=jrun, jours=[], mods=[], h3=[])
+    for D in jours_m:
+        ks = [k for k in (P['mods'][P['jours'].index(D)] if D in P['jours'] else []) if (D, k) in P.get('h3', {})]
+        if not ks: continue
+        o['jours'].append(D); o['mods'].append(ks)
+        o['h3'].append([[[f(P['h3'][(D, k)][j, q, a:b]) for q in range(8)] for j, f in enumerate((qp, qt, qi, qc))] for k in ks])
+    return o if o['jours'] else None
 def fiab3_json(o, P, a, b):
     """Fiabilité v3 (aperçu ?fiab=v3 du site) dans m/<dép>.json : jours f3j ; f3[jour] = [niveau de chaque commune (0 fiable, 1 moyenne, 2 incertaine, null),
     rang de sa phrase dans f3t, source : « h » AROME / ARPEGE / ICON, « j » modèles du mélange des jours, « e » ensembles] ; f3t : les phrases (fiab_v3.py)."""
@@ -865,6 +882,12 @@ def par_modele_ecrire(CO, nV, run, jours):
             o = par_modele_json({**P, 'v': {k: v[:, nV + ix] for k, v in P['v'].items()}, 'fi': {k: v[:, nV + ix] for k, v in P['fi'].items()},
                                  'f3': {k: F3.tranche(v, nV + ix) for k, v in (P.get('f3') or {}).items()}}, 0, len(ix), run, jours['run'] if jours else None)
         f = f'{OUT}/m/{d}.json'; json.dump(o, open(f, 'w'), separators=(',', ':')); tot += os.path.getsize(f); n += 1
+        try:   # détail par modèle, pas de 3 h (fichier à part, lu seulement à l'ouverture du détail)
+            if len(ix) and ix[-1] - ix[0] + 1 == len(ix): Q, qa, qb = P, a, b
+            else: Q, qa, qb = {**P, 'h3': {k: v[:, :, nV + ix] for k, v in (P.get('h3') or {}).items()}}, 0, len(ix)
+            h = par_modele_h3_json(Q, qa, qb, run, jours['run'] if jours else None, o['jours'])
+            if h: fh = f'{OUT}/m/{d}-h.json'; json.dump(h, open(fh, 'w'), separators=(',', ':')); tot += os.path.getsize(fh)
+        except Exception as e: print('par modèle : pas de 3 h non écrits pour', d, ':', repr(e)[:150], flush=True)
     print('par modèle :', n, 'départements,', round(tot / 1e6, 1), 'Mo (avant compression) en', round(time.time() - t0), 's', flush=True)
 def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours, t0, info=None, montpre=None):
     """Mélange des modèles, cartes mélangées, page montagne, stabilité, communes et sommets, previsions.json.

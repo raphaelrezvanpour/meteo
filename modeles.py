@@ -516,7 +516,7 @@ def par_modele(FH, FJ, n, glis=None):
     PZ = ZoneInfo('Europe/Paris'); loc = lambda T: T.astimezone(PZ)
     def tab(L):   # liste (pas) de tableaux ou None -> pas x points (NaN)
         return np.array([np.full(n, np.nan, 'f4') if x is None else np.asarray(x, 'f4') for x in L], 'f4')
-    out = dict(jours=[], mode=[], nh=[], mods=[], ens=[], v={}, fi={}, f3={}, f3src={}, ech=[])   # f3 : écarts bruts pour la fiabilité v3 (fiab_v3.py)
+    out = dict(jours=[], mode=[], nh=[], mods=[], ens=[], v={}, fi={}, f3={}, f3src={}, ech=[], h3={})   # f3 : écarts bruts pour la fiabilité v3 (fiab_v3.py)
     blocs = []
     if FH:
         TH = FH['T']; jt = [loc(T).date().isoformat() for T in TH]; jr = [loc(T - dt.timedelta(minutes=30)) for T in TH]
@@ -555,6 +555,23 @@ def par_modele(FH, FJ, n, glis=None):
                 tx, tn = np.nanmax(Tk, 0), np.nanmin(Tk, 0)
                 M4 = np.array([np.nansum(np.clip(Pk[mo == q], 0, None), 0) for q in range(4)])
             V[k] = np.vstack([np.where(ok, (tx - off) - mxm, np.nan), np.where(ok, (tn - off) - mnm, np.nan), np.where(ok, M4, np.nan)])   # 6 x points
+            if mode == 'h':   # détail par modèle (site) : rafale la plus forte du jour (7e ligne), et pas de 3 h (h3 : pluie, écart de température au mélange, rafale, nuages)
+                try:
+                    Gk = tab(F['g'][k])[it] if F.get('g', {}).get(k) is not None else None; Ck = tab(F['c'][k])[it] if F.get('c', {}).get(k) is not None else None
+                    q3t, q3r = np.array([loc(TH[i]).hour // 3 for i in it]), np.array(hr) // 3
+                    import warnings
+                    with np.errstate(all='ignore'), warnings.catch_warnings():
+                        warnings.simplefilter('ignore', RuntimeWarning)
+                        gx = np.nanmax(Gk, 0) if Gk is not None else np.full(n, np.nan, 'f4')
+                        H3 = np.full((4, 8, n), np.nan, 'f4')
+                        for q in range(8):
+                            if (q3r == q).any(): H3[0, q] = np.nansum(np.clip(Pk[q3r == q], 0, None), 0)
+                            if (q3t == q).any():
+                                H3[1, q] = np.nanmean(Tk[q3t == q] - off - TM[q3t == q], 0)
+                                if Gk is not None: H3[2, q] = np.nanmax(Gk[q3t == q], 0)
+                                if Ck is not None: H3[3, q] = np.nanmean(Ck[q3t == q], 0)
+                    V[k] = np.vstack([V[k], np.where(ok, gx, np.nan)]); out['h3'][(D, k)] = np.where(ok, H3, np.nan)
+                except Exception as e: print('par modèle : pas de 3 h indisponibles pour', D, k, ':', repr(e)[:150], flush=True)
             brut[k] = dict(r=M4.sum(0), tx=tx, tn=tn, mo=M4); gard.append(k)
             with np.errstate(all='ignore'):   # fiabilité v3 : pluie de chaque pas, maxi et mini sans l'écart constant du modèle, neige (cm) aux pas à 0 °C ou moins
                 Pc = np.clip(np.nan_to_num(Pk), 0, None); Tp = T_[ir] - off
@@ -841,6 +858,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     #    'pq' = part des modèles qui voient de la pluie dans la fenêtre de ±2 h (sert au « risque d'averse » et à la confiance).
     nH = len(S['t']); TS = [R0 + dt.timedelta(hours=i + 1) for i in range(nH)]; NAN = np.full(len(la), np.nan)
     T0 = [np.array(x, 'f4').copy() for x in S['t']]   # températures AROME d'origine (pour garder pluie et neige cohérentes)
+    G0 = [np.array(x, 'f4').copy() for x in S['g']] if S.get('g') and len(S['g']) == nH else None   # rafales AROME d'origine (détail par modèle du site), avant le mélange du vent
     AR = {}   # historique (premiers nA points : les villes) pour apprendre plus tard les erreurs de chaque modèle
     # stations archivées en plus des villes (prévisions de chaque modèle au point de la station) : vérification sans appariement, zones d'altitude
     SA = (obs['i0'] + stations_archive(obs, int(os.environ.get('ARCHIVE_STATIONS', 200)))) if (obs and nA and archive) else np.zeros(0, int)
@@ -1142,6 +1160,11 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         R1 = lambda X: [[round(float(x), 1) for x in r] for r in np.array(X).T]
         tend = dict(run=iso(E['run']), pas=E['h'], t=R1(TT), o=R1(TO), p=R1(PC), q=R1(PO), s=R1(SS), source='NOAA : GFS et run de contrôle de l’ensemble GEFS')
     global FOUR, PARMOD
+    try:   # détail par modèle du site (fenêtre Scénarios, « Voir le détail des modèles ») : rafales et nébulosité totale (%) de chaque modèle, heure par heure
+        FH['g'] = {k: L for k, L in (('aro', G0), *((n_, [vers(s_, 'g', T) for T in TS]) for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None and s_.get('g'))) if L is not None}
+        nebt = lambda s, T: tot(*(neb(s, k, T) for k in ('cl', 'cm', 'ch'))) * 100 if all(neb(s, k, T) is not None for k in ('cl', 'cm', 'ch')) else None
+        FH['c'] = {'aro': [np.asarray(x, 'f4') * 100 for x in NEB_AROME], **{n_: [nebt(s_, T) for T in TS] for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None}}
+    except Exception as e: print('par modèle : rafales / nuages de chaque modèle indisponibles :', repr(e)[:150], flush=True)
     try: PARMOD = par_modele(FH, FJ if jours else None, len(la), GLIS if jours else None); print('par modèle :', len(PARMOD['jours']), 'jours', ', '.join(f"{D[5:]} {m}" for D, m in zip(PARMOD['jours'], PARMOD['mode'])), flush=True)
     except Exception as e: print('par modèle indisponible :', repr(e)[:200], flush=True); PARMOD = None
     try: FOUR = fourchettes(FH, FJ if jours else None, len(la), info.get('gsp')); print('fourchettes :', len(FOUR['jours']), 'jours', flush=True)
