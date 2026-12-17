@@ -1733,6 +1733,7 @@ const sayR = (S, c, k0) => { const p = pluie1h(c, S, k0), s = S.say; if (!p || p
   if (p.a === 0) return p.fin == null ? `${dbt} en ce moment` : `${dbt} jusqu’à ${hmn(p.fin)}` + (seul ? '' : suite);
   return `${dbt} vers ${hmn(p.at)}` + (seul || p.fin == null ? (seul ? duree : '') : suite); };
 // « Actualisé à 13 h 10 · modèle de 6 h UTC » : l'heure de notre collecte, et celle du calcul AROME (en heure universelle, comme Météociel)
+// page ville : sur la ligne du titre « Les prochains jours » (Tab7J, Fil10), plus dans l'en-tête « Heure par heure » ; page station : en tête du bloc heures
 const majL = run => { const f = D && D.fait, m = D && D.collecte ? Date.parse(D.collecte) : f ? Date.UTC(+f.slice(0, 4), +f.slice(4, 6) - 1, +f.slice(6, 8), +f.slice(8, 10), +f.slice(10, 12)) : null, r = Date.parse(run);
   return m && m >= r ? html`<span class="mj2">Actualisé à ${hmn(m)}<span class="mod"><span class="sep"> · </span>modèle de ${new Date(r).getUTCHours()}${NB}h UTC</span></span>` : html`<span class="mj2">Actualisé à ${paris(r).h}${NB}h</span>`; };
 const GOUTTE = 'M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z';
@@ -2826,7 +2827,7 @@ function HeuresV({ S, c, t, setT, grand }) {
   const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) ? ks.indexOf(t) : 0, pp = S.pp && ks.some(k => S.pp[k] != null), cf = pp ? peaConf(S, k0) : null;
   const glisse = dx => ref.current && ref.current.scrollBy({ left: dx, behavior: 'smooth' });
   const choisir = k => setT && setT(k);
-  return html`<section class="vm-hh"><div class="vm-sh"><h2>Heure par heure</h2><span class="vm-shr">${majL(D.run)}${grand && html`<button type="button" class="vm-fl" aria-label="Heures précédentes" onClick=${() => glisse(-CW * 12)}>‹</button><button type="button" class="vm-fl" aria-label="Heures suivantes" onClick=${() => glisse(CW * 12)}>›</button>`}</span></div>
+  return html`<section class="vm-hh"><div class="vm-sh"><h2>Heure par heure</h2><span class="vm-shr">${grand && html`<button type="button" class="vm-fl" aria-label="Heures précédentes" onClick=${() => glisse(-CW * 12)}>‹</button><button type="button" class="vm-fl" aria-label="Heures suivantes" onClick=${() => glisse(CW * 12)}>›</button>`}</span></div>
     <div class="vm-hw">
     <div class="vm-scr" ref=${ref} onPointerDown=${e => { if (e.pointerType !== 'mouse') return; const el = ref.current, x0 = e.clientX, s0 = el.scrollLeft; let bouge = false; const mv = ev => { const dx = ev.clientX - x0; if (Math.abs(dx) > 4) bouge = true; el.scrollLeft = s0 - dx; }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (bouge) addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true }); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); }}><div style=${`width:${W}px;position:relative`}><span class="vm-maint" style=${`width:${CW}px;left:${sel * CW}px`}/>
       <div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map((k, i) => { const p = paris(ms(k)); return html`<button type="button" class=${'vm-hr' + (i === sel ? ' on' : '') + (p.h === 0 && i ? ' j' : '')} onClick=${() => choisir(k)} aria-label=${`Voir la carte à ${titre(k)}`}>${i === 0 ? 'Maint.' : p.h === 0 ? P(k).j.slice(0, 3) + '.' : p.h + NB + 'h'}</button>`; })}</div>
@@ -3500,7 +3501,7 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
     let t = 0; const fin = e => { if (e && (e.target !== s || e.propertyName !== 'max-height')) return; s.removeEventListener('transitionend', fin); clearTimeout(t); s.classList.remove('t7an'); s.style.maxHeight = ''; s.style.removeProperty('--t7f'); };
     s.addEventListener('transitionend', fin); t = setTimeout(fin, 900); }, [ouv]);
   const nT = T.map(o => o.n), lT = nT.length === 1 ? `Jour ${nT[0]}` : `Jours ${nT.slice(0, -1).join(', ')} et ${nT[nT.length - 1]}`;
-  const tete = html`<div class="t7tete"><h2>Les prochains jours</h2><button type="button" class=${'t7gb' + (gr ? ' on' : '')} onClick=${vue} aria-label=${gr ? 'Voir en tableau' : 'Voir en graphique'} title=${gr ? 'Voir en tableau' : 'Voir en graphique'}>${gr ? G10T : G10I}<span>${gr ? 'Tableau' : 'Graphique'}</span></button></div>`;
+  const tete = html`<div class="t7tete"><h2>Les prochains jours</h2><span class="t7maj">${majL(D.run)}</span><button type="button" class=${'t7gb' + (gr ? ' on' : '')} onClick=${vue} aria-label=${gr ? 'Voir en tableau' : 'Voir en graphique'} title=${gr ? 'Voir en tableau' : 'Voir en graphique'}>${gr ? G10T : G10I}<span>${gr ? 'Tableau' : 'Graphique'}</span></button></div>`;
   if (gr) return html`<section class="vm-7 t7 t7j">${tete}<${Graphe10} S=${S} c=${c}/></section>`;
   return html`<section class="vm-7 t7 t7j">${tete}
     <div class="t7jg">${W7.slice(0, 3).map(jour)}</div>
@@ -3675,7 +3676,7 @@ function Fil10({ S, c }) {
     addEventListener('pointermove', mv); addEventListener('pointerup', up); };
   const trame = useMemo(() => FilTrame(F, g), [F, g]);
   const pas = d => { const k = cur.current, i = F.SL[k] ? F.SL[k].i : 0; va(filJ(F, cl(i + d, 0, F.J.length - 1)), 1); };
-  const tete = html`<div class="t7tete"><h2>Les prochains jours</h2><span class="fl-bt">${!gr && html`<button type="button" class="vm-fl fl-pc" aria-label="Jour précédent" onClick=${() => pas(-1)}>‹</button><button type="button" class="vm-fl fl-pc" aria-label="Jour suivant" onClick=${() => pas(1)}>›</button>`}
+  const tete = html`<div class="t7tete"><h2>Les prochains jours</h2><span class="t7maj">${majL(D.run)}</span><span class="fl-bt">${!gr && html`<button type="button" class="vm-fl fl-pc" aria-label="Jour précédent" onClick=${() => pas(-1)}>‹</button><button type="button" class="vm-fl fl-pc" aria-label="Jour suivant" onClick=${() => pas(1)}>›</button>`}
     <button type="button" class=${'t7gb' + (gr ? ' on' : '')} onClick=${vue} aria-label=${gr ? 'Revenir au fil des jours' : 'Voir en graphique'} title=${gr ? 'Revenir au fil des jours' : 'Voir en graphique'}>${gr ? G10T : G10I}<span>${gr ? 'Le fil' : 'Graphique'}</span></button></span></div>`;
   if (gr) return html`<section class="vm-7 t7 t7j">${tete}<${Graphe10} S=${S} c=${c}/></section>`;
   const sj = Object.entries(ch).map(([k, m]) => { const j = F.J.find(x => x.d.p.k === k); return j && { j, m }; }).filter(Boolean);
