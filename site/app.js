@@ -3368,7 +3368,8 @@ const scPourquoi1 = R => { const V = R.V, M = V.length, k = R.S[0].k, q = (f, p)
 // contour gris-bleu les jours fiables, couleur de la fiabilité sinon, et une petite pastille avec le nombre de scénarios quand il y en a plusieurs.
 const SCB = QS.get('scen') !== '0';   // bouton « Scénarios » sur tous les jours (17/12) ; ?scen=0 : ancien affichage
 // maquettes du bouton « Scénarios » plus discret (Raph, 17/12) : ?scb=1 à 4 ; sans paramètre, le bouton actuel
-const SCBV = (q => /^[1-4]$/.test(q || '') ? ' scv' + q : '')(QS.get('scb'));
+// choix de Raph (17/12) : variante 4 (petite pastille neutre, point de la couleur de la fiabilité) par défaut ; ?scb=0 : ancien bouton, ?scb=1..3 : autres maquettes
+const SCBV = (q => q === '0' ? '' : /^[1-4]$/.test(q || '') ? ' scv' + q : ' scv4')(QS.get('scb'));
 const ScBt = ({ d, c, i, n }) => { const [o, setO] = useState(false), inc = d.conf === 'Incertain';
   const chev = html`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
   const ouvre = e => { e.stopPropagation(); e.preventDefault(); setO(true); };
