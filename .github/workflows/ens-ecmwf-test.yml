@@ -1,0 +1,18 @@
+name: Essai intégration ensembles ECMWF (branche ens-ecmwf-main)
+# Essai seulement : ne touche ni main, ni essai, ni modeles. Lancé par un envoi sur ens-ecmwf-main ; résultats sur la branche ens-ecmwf-resultats.
+on:
+  push:
+    branches: [ens-ecmwf-main]
+    paths: ['outils/cartes_ensembles.py', '.github/workflows/ens-ecmwf-test.yml', 'outils/ens_sonde.py']
+permissions:
+  contents: write
+env:
+  PYTHONUNBUFFERED: '1'
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests
+      - run: python outils/ens_sonde.py
