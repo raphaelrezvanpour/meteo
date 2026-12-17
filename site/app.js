@@ -356,7 +356,7 @@ const SUIVI_FAB = (W, o = {}) => {
     if (P) sale.set(P.i, P);   // la page en cours repart au prochain envoi (son temps continue)
     garde(); mod = false; poste(JSON.stringify(corps), fin); };
   const ACT = { carte_ouverte: ['couche', 'depuis'], recherche_lieu: ['lieu', 'type', 'zone'], alerte_creee: ['type', 'page'], animation: ['quoi'], noel_commune: [], noel_meteo: [],
-    ville_devinee: ['mode', 'ville'], ville_choisie: ['depuis', 'ville'], ville_aucune: [], avis: ['note'],
+    ville_devinee: ['mode', 'ville'], ville_choisie: ['depuis', 'ville'], ville_aucune: [], avis: ['note'], plus_donnees: ['action', 'endroit'],
     carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'] };   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
@@ -2930,7 +2930,8 @@ const IC2 = { t: '<path d="M8 2.5a1.6 1.6 0 0 1 1.6 1.6v5.7a3 3 0 1 1-3.2 0V4.1A
 // maquettes (17/12) : ?pd=1 à 4 effets du bouton « Plus de données » proposés par ChatGPT (1 bordure orbitale, 2 halo, 3 reflet sur fond bleu, 4 étincelle),
 // &rejoue=1 pour les revoir à chaque apparition ; ?hpm=1 : flèches sur mobile, colonne de libellés étroite qui part avec le défilement, famille altitude plus basse ;
 // ?hpm=2 : la même chose, et « Plus de données » ouvre des pastilles pour choisir les familles à afficher (Altitude, Humidité, Nuages, Pression), choix retenu
-const PDV = (q => /^[1-4]$/.test(q || '') ? +q : 0)(QS.get('pd')), PDR = QS.get('rejoue') === '1', HPM = (q => q === '1' || q === '2' ? +q : 0)(QS.get('hpm')), PDC = ['', 'md-orbit', 'md-halo', 'md-shine', 'md-spark'];
+// choix de Raph (17/12) : effet « halo » (2) sur le bouton Plus de données et tableau mobile resserré (1) par défaut ; ?pd=0 / ?hpm=0 : sans ; ?pd=1..4, ?hpm=2 : maquettes
+const PDV = (q => /^[0-4]$/.test(q || '') ? +q : 2)(QS.get('pd')), PDR = QS.get('rejoue') === '1', HPM = (q => q === '0' || q === '1' || q === '2' ? +q : 1)(QS.get('hpm')), PDC = ['', 'md-orbit', 'md-halo', 'md-shine', 'md-spark'];
 const TIT0 = QS.get('titres') !== '1', NUV = (q => q === 'a' || q === 'b' ? q : q === 'total' ? '' : 'b')(QS.get('nuages')), nuGris = v => { const t = Math.min(1, Math.max(0, (v || 0) / 100)), m = (a, b) => Math.round(a + (b - a) * t); return `rgb(${m(255, 88)},${m(255, 100)},${m(255, 118)})`; };
 const HpPlus2 = ({ S, c, ks, CW, LW, grand, SEL }) => {
   const CP = HPM && !grand;   // mobile, maquette ?hpm=1 : famille altitude plus basse
@@ -3000,7 +3001,7 @@ function HeuresV({ S, c, t, setT, grand }) {
   const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) ? ks.indexOf(t) : 0, pp = S.pp && ks.some(k => S.pp[k] != null), cf = pp ? peaConf(S, k0) : null;
   const glisse = dx => ref.current && ref.current.scrollBy({ left: dx, behavior: 'smooth' });
   const choisir = k => setT && setT(k);
-  const basc = () => { const v = !hp; setHp(v); keep('hplus', v); if (v) try { localStorage.setItem('embellie-hplus-vu', '1'); } catch (e) {} setAtt(false); }, XL = HPLUS && hp && !HPV2 ? hpLignes(S, c, ks) : null, V2 = HPV2 && HPLUS && hp;
+  const basc = () => { const v = !hp; setHp(v); keep('hplus', v); if (v) try { localStorage.setItem('embellie-hplus-vu', '1'); } catch (e) {} setAtt(false); MESURE.ev('plus_donnees', { action: v ? 'ouvre' : 'ferme', endroit: MQM.matches ? 'mobile' : 'ordi' }); }, XL = HPLUS && hp && !HPV2 ? hpLignes(S, c, ks) : null, V2 = HPV2 && HPLUS && hp;
   // v2 dépliée : colonne de gauche collée (libellés de la frise et des familles), la frise et les familles commencent à sa droite
   const LG = (ic, t, tc) => html`<span class="v2lb">${ic && html`<svg class="v2ic" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ic }}/>`}<span>${tc || t}</span></span>`;
   const RW = (lb, v) => V2 ? html`<div class="v2l"><div class="v2g">${lb}</div>${v}</div>` : v;
