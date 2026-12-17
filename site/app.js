@@ -3633,7 +3633,7 @@ const SCV3 = !['v1', 'v2'].includes(QS.get('scen'));
 // maquette ?scen=v4 (Raph, 17/12, 22 h) : retour au tableau à vrais noms en tête (AROME, ARPEGE, ICON…, mini, maxi, chances de pluie de l'ensemble AROME),
 // avec le rôle de chacun et la phrase qui explique notre chiffre ; le détail ne garde que ce que le tableau n'a pas (pluie par 3 h, rafales, ciel, iso 0)
 // puis l'avis des ensembles mondiaux ; les graphiques nomment les modèles par leur vrai nom.
-const SCV4 = QS.get('scen') === 'v4';
+const SCV4 = !['v1', 'v2', 'v3'].includes(QS.get('scen'));   // par défaut (Raph, 17/12, 22 h) ; ?scen=v3 : version « Modèle 1, 2, 3 »
 const S3COL = { aro: '#185FA5', ifs: '#185FA5', arp: '#7FB2E5', icon: '#1D9E75', gfs: '#C98A2B', ens: '#8D6BB8' };
 const S3MAIL = { aro: '1,3 km', arp: '10 km', icon: '7 km', ifs: '9 km', gfs: '25 km', ens: 'environ 50 km' };
 const S3ORD = ['aro', 'ifs', 'arp', 'icon', 'gfs', 'ens'], S3MOM = ['Nuit', 'Matin', 'Ap.-m.', 'Soir'];
@@ -3723,7 +3723,7 @@ function S3Det({ L, J, d, pea, P3, ens }) {
     <div class=${'s3-ax' + (ax.length === G.length ? ' s3-axm' : '')}>${ax.map(a => html`<span>${a}</span>`)}</div><p class="s3-sc">hauteur maxi : ${s2mm(vx)}${NB}mm</p>`; };
   // pluie : pas de 3 h si le fichier les donne, sinon les quatre moments, sinon la pluie du jour
   const p3 = P3 && M.every(m => P3[m.k]), pluie = p3 ? barres([0, 1, 2, 3, 4, 5, 6, 7].map(q => M.map(m => P3[m.k][0][q])), ['0 h', '6 h', '12 h', '18 h', '24 h'])
-    : M.every(m => m.mo) ? barres([0, 1, 2, 3].map(q => M.map(m => m.mo[q])), S3MOM) : null;
+    : !SCV4 && M.every(m => m.mo) ? barres([0, 1, 2, 3].map(q => M.map(m => m.mo[q])), S3MOM) : null;   // v4 : la pluie par moment est déjà dans le tableau
   const hx = M.map(m => d.hi + m.dx), lx = M.map(m => d.lo + m.dn), t0 = Math.floor(Math.min(...lx)) - 1, t1 = Math.ceil(Math.max(...hx)) + 1;
   const trait = (k, a, w, txt) => html`<div class="s3-rg"><span>${s3Nom(k)}</span><div class="s3-trk"><span style=${`left:${a}%;width:${Math.max(2, w)}%;background:${S3COL[k.k]}`}/></div><span>${txt}</span></div>`;
   const G = M.filter(m => m.g != null), gx = Math.max(80, ...G.map(m => m.g));
@@ -3731,9 +3731,9 @@ function S3Det({ L, J, d, pea, P3, ens }) {
   const z = d.v && d.v.z0 ? d.v.z0.filter(v => v != null) : [], r50 = v => Math.round(v / 50) * 50, za = z.length ? r50(Math.min(...z)) : null, zb = z.length ? r50(Math.max(...z)) : null;
   const sm = v => v.toLocaleString('fr-FR');
   return html`<div class="s3-det">
-    ${SCV4 ? leg : html`<ul class="s3-id">${M.map(m => html`<li><i style=${`background:${S3COL[m.k]}`}/><b>${s3Nom(m)}</b> · ${S2N[m.k][0]}, ${S2N[m.k][1].replace(/, maille de 1,3 km$/, '')}, ${S3MAIL[m.k]}${J.mode === 'h' && m.k === 'aro' ? ', compte le plus' : ''}</li>`)}</ul>`}
+    ${SCV4 ? (pluie || G.length || ciel) && leg : html`<ul class="s3-id">${M.map(m => html`<li><i style=${`background:${S3COL[m.k]}`}/><b>${s3Nom(m)}</b> · ${S2N[m.k][0]}, ${S2N[m.k][1].replace(/, maille de 1,3 km$/, '')}, ${S3MAIL[m.k]}${J.mode === 'h' && m.k === 'aro' ? ', compte le plus' : ''}</li>`)}</ul>`}
     ${pluie && html`<h4 class="s3-t">Pluie ${p3 ? 'toutes les 3 heures' : M.every(m => m.mo) ? 'par moment' : ''}</h4>${pluie}`}
-    ${!pluie && html`<h4 class="s3-t">Pluie du jour</h4>${M.map(m => trait(m, 0, 100 * m.r / Math.max(1, ...M.map(x => x.r)), m.r < .05 ? 'sec' : s2mm(m.r) + NB + 'mm'))}`}
+    ${!pluie && !SCV4 && html`<h4 class="s3-t">Pluie du jour</h4>${M.map(m => trait(m, 0, 100 * m.r / Math.max(1, ...M.map(x => x.r)), m.r < .05 ? 'sec' : s2mm(m.r) + NB + 'mm'))}`}
     ${!SCV4 && html`<h4 class="s3-t">Températures (mini → maxi)</h4>`}
     ${!SCV4 && M.map((m, k) => trait(m, 100 * (lx[k] - t0) / (t1 - t0), 100 * (hx[k] - lx[k]) / (t1 - t0), `${fr(Math.round(lx[k]))} → ${fr(Math.round(hx[k]))}°`))}
     ${G.length > 0 && html`<h4 class="s3-t">Rafales les plus fortes</h4>${G.map(m => trait(m, 0, 100 * m.g / gx, `${Math.round(m.g)}${NB}km/h`))}`}
