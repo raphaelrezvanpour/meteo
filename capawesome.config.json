@@ -2,7 +2,7 @@
   "cloud": {
     "apps": [
       {
-        "appId": "fbbf57f2-2519-40a0-8f86-3423e7de5d79",
+        "appId": "fbbf67f2-2519-40a0-8f86-3423e7de5d79",
         "baseDir": "app",
         "webBuildCommand": "echo \"Pas de build web : l'appli ouvre embelliemeteo.com\"",
         "hooks": {
