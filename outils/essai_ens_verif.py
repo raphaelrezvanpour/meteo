@@ -249,6 +249,7 @@ def rapport(a):
     obs = lambda s, t, c: (M.get(s, {}).get(t.strftime('%Y-%m-%dT%H')) or (None, None, None))[c]
     MODS = ('gefs', 'ifs', 'aifs'); COMB = {'gefs': ('gefs',), 'ifs': ('ifs',), 'aifs': ('aifs',), 'gefs+ifs': ('gefs', 'ifs'), 'ifs+aifs': ('ifs', 'aifs'), 'les 3': MODS}
     C = collections.defaultdict(lambda: collections.defaultdict(list))   # (grandeur, jour) -> source -> [scores…]
+    ZZ = collections.defaultdict(list)   # (grandeur, jour, source) -> [(membres × cas, mesures)] : pour le CRPS après retrait du biais moyen
     for d, run in zip(D, runs):
         if not all(f'{m}_t' in d for m in MODS): log('  run incomplet', run, [m for m in MODS if f'{m}_t' not in d]); continue
         sT, sP, sV = pas_voulus(run)
@@ -261,7 +262,7 @@ def rapport(a):
             j = (s - 1) // 24 + 1
             for c, ms in COMB.items():
                 Z = np.concatenate([X[m][:, ok] for m in ms]); Z = np.where(np.isfinite(Z), Z, np.nanmean(Z, 0))
-                e = Z.mean(0) - y[ok]
+                e = Z.mean(0) - y[ok]; ZZ[('t2m', j, c)].append((Z, y[ok]))
                 C[('t2m', j)][c] += [(crps, abs(ee), ee, sd) for crps, ee, sd in zip(crps_fair(Z, y[ok]), e, Z.std(0, ddof=1))]
         # vent moyen à 10 m
         for k, s in enumerate(sV):
@@ -271,7 +272,7 @@ def rapport(a):
             if not ok.any(): continue
             j = (s - 1) // 24 + 1
             for c, ms in COMB.items():
-                Z = np.concatenate([X[m][:, ok] for m in ms]); Z = np.where(np.isfinite(Z), Z, np.nanmean(Z, 0)); e = Z.mean(0) - y[ok]
+                Z = np.concatenate([X[m][:, ok] for m in ms]); Z = np.where(np.isfinite(Z), Z, np.nanmean(Z, 0)); e = Z.mean(0) - y[ok]; ZZ[('vent', j, c)].append((Z, y[ok]))
                 C[('vent', j)][c] += [(crps, abs(ee), ee, sd) for crps, ee, sd in zip(crps_fair(Z, y[ok]), e, Z.std(0, ddof=1))]
         # pluie des jours UTC
         for k in range(1, len(sP)):
@@ -281,7 +282,7 @@ def rapport(a):
                 R = [obs(i, d0 + dt.timedelta(hours=h), 1) for h in range(1, 25)]; R = [x for x in R if x is not None]
                 y.append(sum(R) if len(R) >= 22 else np.nan)
             y = np.array(y)
-            X = {m: np.clip((d[f'{m}_tp'][:, k] - d[f'{m}_tp'][:, k - 1]) * 1000, 0, None) for m in MODS}
+            X = {m: np.clip((d[f'{m}_tp'][:, k] - d[f'{m}_tp'][:, k - 1]) * (1. if np.nanmax(d[f'{m}_tp']) > 2 else 1000.), 0, None) for m in MODS}   # AIFS ENS : tp en kg/m² (= mm) ; IFS : en m
             ok = np.isfinite(y) & np.all([np.isfinite(X[m]).sum(0) >= .9 * X[m].shape[0] for m in MODS], 0)
             if not ok.any(): continue
             j = (d0.date() - run.date()).days   # jour UTC J+j après la date du run
@@ -291,12 +292,19 @@ def rapport(a):
                 C[('pluie', j)][c] += [(crps, abs(ee), ee, sd, (p - oo) ** 2, p, oo) for crps, ee, sd, p, oo in zip(crps_fair(Z, y[ok]), e, Z.std(0, ddof=1), pr, o)]
     S = {}
     for (g, j), dd in sorted(C.items()):
+        if g == 'pluie': continue
+        for c, L in dd.items():
+            A = np.array(L); C[(g + '_sans_biais', j)][c] = [(abs(e - A[:, 2].mean()) * 0 + x, ) for x, e in zip(A[:, 0], A[:, 2])]
+    for (g, j), dd in sorted(C.items()):
         for c, L in dd.items():
             A = np.array(L); n = len(A)
             if not n: continue
             s = dict(n=n, crps=round(float(A[:, 0].mean()), 3), eam_moy=round(float(A[:, 1].mean()), 3), biais=round(float(A[:, 2].mean()), 3),
                      disp_sur_err=round(float(np.sqrt((A[:, 3] ** 2).mean()) / np.sqrt((A[:, 2] ** 2).mean())), 2))
             if g == 'pluie': s.update(brier1mm=round(float(A[:, 4].mean()), 4), freq_obs=round(float(A[:, 6].mean()), 3))
+            if (g, j, c) in ZZ:   # biais moyen retiré (appris sur le même échantillon : indicatif, montre ce que donnerait une correction des biais)
+                Z = np.concatenate([z for z, _ in ZZ[(g, j, c)]], 1); y = np.concatenate([y for _, y in ZZ[(g, j, c)]]); bb = float((Z.mean(0) - y).mean())
+                s['crps_sans_biais'] = round(float(crps_fair(Z - bb, y).mean()), 3)
             S.setdefault(g, {}).setdefault(str(j), {})[c] = s
     json.dump(dict(runs=[f'{r:%Y-%m-%d %H}' for r in runs], stations=len(ids), scores=S), open(os.path.join(a.sortie, 'scores.json'), 'w'), ensure_ascii=False, indent=1)
     for g in S:
@@ -305,6 +313,16 @@ def rapport(a):
             ref = S[g][j].get('gefs', {}).get('crps')
             ligne = ' | '.join(f"{c} {v['crps']:.3f} ({100 * (v['crps'] / ref - 1):+.0f} %) d/e {v['disp_sur_err']:.2f} b {v['biais']:+.2f}" + (f" Brier {v['brier1mm']:.3f}" if 'brier1mm' in v else '') for c, v in S[g][j].items() if ref)
             log(f'  J+{j} n={S[g][j]["gefs"]["n"]} : {ligne}')
+        if any('crps_sans_biais' in v for j in S[g] for v in S[g][j].values()):
+            log(f'--- {g} : CRPS après retrait du biais moyen (indicatif)')
+            for j in sorted(S[g], key=int):
+                ref = S[g][j]['gefs'].get('crps_sans_biais')
+                log(f'  J+{j} : ' + ' | '.join(f"{c} {v['crps_sans_biais']:.3f} ({100 * (v['crps_sans_biais'] / ref - 1):+.0f} %)" for c, v in S[g][j].items() if ref and 'crps_sans_biais' in v))
+        if g == 'pluie':
+            log('--- pluie : score de Brier (> 1 mm) et gain par rapport à GEFS (BSS)')
+            for j in sorted(S[g], key=int):
+                ref = S[g][j]['gefs']['brier1mm']
+                log(f'  J+{j} (fréquence mesurée {S[g][j]["gefs"]["freq_obs"]:.0%}) : ' + ' | '.join(f"{c} {v['brier1mm']:.3f} ({100 * (1 - v['brier1mm'] / ref):+.0f} %)" for c, v in S[g][j].items()))
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('mode', choices=('prev', 'rapport'))

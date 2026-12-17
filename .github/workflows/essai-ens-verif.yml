@@ -12,6 +12,7 @@ env:
   FIN: '2026-12-13'
 jobs:
   prev:
+    if: false   # prévisions déjà calculées (branche essai-ens-ecmwf-resultats) : seul le rapport est refait
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -45,8 +46,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy requests
-      - uses: actions/download-artifact@v4
-        with: { pattern: 'verif-*', path: verif, merge-multiple: true }
+      - name: Prévisions déjà calculées (branche de résultats de l'essai)
+        run: git fetch -q origin essai-ens-ecmwf-resultats && git archive FETCH_HEAD verif | tar -x && rm -f verif/rapport.txt verif/scores.json && ls verif
       - run: python outils/essai_ens_verif.py rapport --sortie verif 2>&1 | tee verif/rapport.txt
       - name: Résultats sur la branche essai-ens-ecmwf-resultats (jamais main, essai ni modeles)
         if: always()
