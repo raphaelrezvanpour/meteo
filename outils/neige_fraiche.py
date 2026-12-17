@@ -122,7 +122,9 @@ def lpn_pi():
     """d/pi/lpn.json (AROME-PI) : altitudes de theta'w 0 °C et 1,5 °C ; z70 = theta'w 0,8 °C, z30 = 1,2 °C (règle de piLim / piFr du site)"""
     try:
         L = json.load(open(f'{D}/pi/lpn.json'))
-        b = np.frombuffer(base64.b64decode(L['m']), np.uint8).reshape(len(L['h']), 2, L['nj'], L['ni']).astype(np.float32)
+        # plans theta'w 0 et 1,5 °C de chaque heure d'abord, puis le plan « vg » (verglas) de chaque heure, ajouté à la fin (comme piFr / piVg du site)
+        n = len(L['h']) * 2 * L['nj'] * L['ni']
+        b = np.frombuffer(base64.b64decode(L['m']), np.uint8)[:n].reshape(len(L['h']), 2, L['nj'], L['ni']).astype(np.float32)
     except Exception:
         return None
     t0 = dt.datetime.fromisoformat(L['t0'].replace('Z', '+00:00'))
