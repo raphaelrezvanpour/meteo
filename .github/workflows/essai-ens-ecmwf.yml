@@ -4,7 +4,7 @@ name: Essai ensembles ECMWF (jetable)
 on:
   push:
     branches: [essai-ens-ecmwf-wf]
-    paths: ['outils/essai_ens*', '.github/workflows/essai-ens-ecmwf.yml']
+    paths: ['outils/essai_ens_ecmwf.py', 'outils/essai_ens_synthese.py', 'outils/essai_ens_scenarios.js', '.github/workflows/essai-ens-ecmwf.yml']
 permissions:
   contents: write
 env:
@@ -40,7 +40,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mod: [ifs, aifs, gefs]
+        include:
+          - { mod: ifs,  out: ifs,     mir: 'ecmwf,aws,google', champs: '2t,tp,t850,vent' }
+          - { mod: aifs, out: aifs,    mir: 'ecmwf,aws,google', champs: '2t,tp,t850' }
+          - { mod: ifs,  out: ifs_aws, mir: 'aws,google,ecmwf', champs: '2t,tp,t850' }
+          - { mod: gefs, out: gefs,    mir: '',                 champs: '2t,tp,t850,vent' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -48,12 +52,13 @@ jobs:
       - run: pip install -q numpy requests eccodes eccodeslib
       - name: Téléchargement et sorties (mesuré)
         run: |
-          nproc; free -g | head -2; df -h . | tail -1
-          /usr/bin/time -v python outils/essai_ens_ecmwf.py ${{ matrix.mod }} res/${{ matrix.mod }} --run ${{ needs.choix.outputs.run }} 2>&1 | tee res/journal_${{ matrix.mod }}.txt || true
+          mkdir -p res; nproc; free -g | head -2; df -h . | tail -1
+          export MIROIRS='${{ matrix.mir }}'; [ -z "$MIROIRS" ] && export MIROIRS=aws,google,ecmwf
+          /usr/bin/time -v python outils/essai_ens_ecmwf.py ${{ matrix.mod }} res/${{ matrix.out }} --run ${{ needs.choix.outputs.run }} --champs ${{ matrix.champs }} 2>&1 | tee res/journal_${{ matrix.out }}.txt || true
         shell: bash
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'res-${{ matrix.mod }}', path: res, retention-days: 3 }
+        with: { name: 'res-${{ matrix.out }}', path: res, retention-days: 3 }
   synthese:
     needs: [choix, cout]
     if: always()
@@ -76,7 +81,10 @@ jobs:
         run: |
           mkdir -p /tmp/pub && cp -r res /tmp/pub/cout-${{ needs.choix.outputs.run }}
           git config user.name "essai-ens" && git config user.email "essai-ens@users.noreply.github.com"
-          if git fetch -q origin essai-ens-ecmwf-resultats; then git checkout -q -B resu FETCH_HEAD; else git checkout -q --orphan resu && git rm -rq --cached . && git clean -fdxq; fi
-          rm -rf cout-${{ needs.choix.outputs.run }} && cp -r /tmp/pub/cout-${{ needs.choix.outputs.run }} .
-          find cout-${{ needs.choix.outputs.run }} -name '*.npz' -size +40M -delete
-          git add cout-${{ needs.choix.outputs.run }} && git commit -qm "Essai ensembles ECMWF : run ${{ needs.choix.outputs.run }}" && git push -q origin resu:essai-ens-ecmwf-resultats
+          for k in 1 2 3; do
+            if git fetch -q origin essai-ens-ecmwf-resultats; then git checkout -q -f -B resu FETCH_HEAD; else git checkout -q --orphan resu && git rm -rq --cached . && git clean -fdxq; fi
+            rm -rf cout-${{ needs.choix.outputs.run }} && cp -r /tmp/pub/cout-${{ needs.choix.outputs.run }} .
+            find cout-${{ needs.choix.outputs.run }} -name '*.npz' -size +40M -delete
+            git add cout-${{ needs.choix.outputs.run }} && git commit -qm "Essai ensembles ECMWF : run ${{ needs.choix.outputs.run }}" && git push -q origin resu:essai-ens-ecmwf-resultats && break
+            sleep 10
+          done

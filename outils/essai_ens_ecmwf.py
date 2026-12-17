@@ -28,7 +28,8 @@ RUN = opt('--run', ''); HMAX = int(opt('--max', '360')); CHAMPS = opt('--champs'
 NPROC = int(opt('--proc', '4')); NFIL = int(opt('--fils', '12'))
 MOD, SORTIE = args[0], args[1]
 PAS = list(range(6, HMAX + 1, 6))
-ECM = ['https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com', 'https://storage.googleapis.com/ecmwf-open-data', 'https://data.ecmwf.int/forecasts']
+_M = {'aws': 'https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com', 'google': 'https://storage.googleapis.com/ecmwf-open-data', 'ecmwf': 'https://data.ecmwf.int/forecasts'}
+ECM = [_M[x] for x in os.environ.get('MIROIRS', 'aws,google,ecmwf').split(',')]
 GEFS = 'https://noaa-gefs-pds.s3.amazonaws.com'
 # boîte France (0,25°), nord en haut
 LAN, LAS, LOW, LOE = 52.0, 41.0, -5.5, 10.0
@@ -48,22 +49,26 @@ def ses():
 STAT = dict(octets=0, requetes=0, e503=0, erreurs=0, miroir={})
 SL = threading.Lock()
 def get(chemin, rng=None, miroirs=None, essais=5):
-    """chemin relatif (après la racine du miroir) ; miroirs : liste des racines dans l'ordre ; renvoie (octets, racine) ou (None, None)."""
-    for B in (miroirs or [GEFS]):
-        for k in range(essais):
-            try:
-                r = ses().get(f'{B}/{chemin}', headers={'Range': f'bytes={rng[0]}-{rng[1]}'} if rng else {}, timeout=120)
-                if r.status_code in (200, 206):
-                    with SL:
-                        STAT['octets'] += len(r.content); STAT['requetes'] += 1; m = STAT['miroir'].setdefault(B.split('/')[2], [0, 0]); m[0] += 1; m[1] += len(r.content)
-                    return r.content, B
+    """chemin relatif (après la racine du miroir) ; miroirs : racines dans l'ordre de préférence ; un 503 / 429 (limitation) fait passer
+    tout de suite au miroir suivant (attente courte), les autres erreurs sont réessayées avec une attente croissante. Renvoie (octets, racine)."""
+    mir = list(miroirs or [GEFS]); k = 0; n404 = set()
+    while k < essais * len(mir) and len(n404) < len(mir):
+        B = mir[k % len(mir)]; k += 1
+        if B in n404: continue
+        try:
+            r = ses().get(f'{B}/{chemin}', headers={'Range': f'bytes={rng[0]}-{rng[1]}'} if rng else {}, timeout=120)
+            if r.status_code in (200, 206):
                 with SL:
-                    if r.status_code in (503, 429): STAT['e503'] += 1
-                    else: STAT['erreurs'] += 1
-                if r.status_code in (403, 404): break
-            except requests.RequestException:
-                with SL: STAT['erreurs'] += 1
-            time.sleep(min(30, 1.5 * 2 ** k) * (.5 + random.random()))
+                    STAT['octets'] += len(r.content); STAT['requetes'] += 1; m = STAT['miroir'].setdefault(B.split('/')[2], [0, 0]); m[0] += 1; m[1] += len(r.content)
+                return r.content, B
+            with SL:
+                if r.status_code in (503, 429): STAT['e503'] += 1
+                else: STAT['erreurs'] += 1
+            if r.status_code in (403, 404): n404.add(B); continue
+            time.sleep((.3 if r.status_code in (503, 429) else 1.5) * (1 + k // len(mir)) * (.5 + random.random()))
+        except requests.RequestException:
+            with SL: STAT['erreurs'] += 1
+            time.sleep(1.5 * (1 + k // len(mir)) * (.5 + random.random()))
     return None, None
 
 def existe(chemin, miroirs):
@@ -134,6 +139,10 @@ def tache_ecmwf(a):
                     if e.get('param') == p and e.get('levtype') == lt and (lt != 'pl' or int(e.get('levelist', 0)) == lv) and e.get('type') in ('cf', 'pf', 'fc'):
                         m = 0 if e['type'] in ('cf', 'fc') else int(e['number'])
                         L.append((e['_offset'], e['_length'], (c, m, n)))
+        if s == 12:
+            Ls = sorted(L); log(f'  ordre des messages ({ch.split("/")[-1]}) :', [(k[0], k[1], o) for o, l, k in Ls[:8]], '…', len(Ls), 'messages ;',
+                               'requêtes regroupées :', len(plages(L, trou=int(os.environ.get('TROU', '0')))), '; avec trou de 2 Mo :', len(plages(L, trou=2_000_000)),
+                               'pour', round(sum(b - a + 1 for a, b, _ in plages(L, trou=2_000_000)) / 1e6), 'Mo au lieu de', round(sum(l for _, l, _ in L) / 1e6))
         with ThreadPoolExecutor(NFIL) as ex:
             def un(pl):
                 a0, a1, ms = pl; q, _ = get(ch + '.grib2', (a0, a1), miroirs=mir)
@@ -195,11 +204,14 @@ def main():
     NM = 31 if MOD == 'gefs' else 51
     log(f'{MOD} : run {r:%Y-%m-%d %H} UTC, {NM} membres, {len(PAS)} échéances (6 à {HMAX} h), champs {CHAMPS}, {NPROC} processus × {NFIL} fils')
     taches = [(r, s) for s in PAS]
-    lots = [taches[i::NPROC * 3] for i in range(NPROC * 3)]
     R = {}; ST = []
+    from concurrent.futures import as_completed
     with ProcessPoolExecutor(NPROC) as ex:
-        for res in ex.map(fen, lots):
-            for s, o, st in res: R[s] = o; ST.append((s, st))
+        F = [ex.submit(fen, [t]) for t in taches]
+        for n, f in enumerate(as_completed(F), 1):
+            for s, o, st in f.result(): R[s] = o; ST.append((s, st))
+            if n % 6 == 0 or n == len(F):
+                log(f'  {n}/{len(F)} échéances ; {sum(x["octets"] for _, x in ST) / 1e6:.0f} Mo, {sum(x["requetes"] for _, x in ST)} requêtes, {sum(x["e503"] for _, x in ST)} réponses 503')
     tdl = time.time() - T0
     vol = {}
     for s, st in ST:
@@ -237,7 +249,8 @@ def main():
         else:
             cumul = all(re.match(r'^0-\d+$', str(st['sr'].get('tp', '0-6'))) for _, st in ST)
             log('tp cumulé depuis le départ :', cumul)
-            T = T * 1000.
+            mx = float(np.nanmax(T)); T = T * (1. if mx > 2 else 1000.)   # tp en m (IFS) ; AIFS ENS : en kg/m² = mm (un cumul de plus de 2 m serait absurde)
+            log(f'tp : maximum brut {mx:.3g} -> unité', 'mm' if mx > 2 else 'm')
             P6 = np.clip(np.diff(np.concatenate([np.zeros_like(T[:, :1]), T], 1), axis=1), 0, None) if cumul else np.clip(T, 0, None)
     # villes
     def bil(A, la, lo):
