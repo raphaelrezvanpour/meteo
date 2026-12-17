@@ -356,7 +356,7 @@ const SUIVI_FAB = (W, o = {}) => {
     if (P) sale.set(P.i, P);   // la page en cours repart au prochain envoi (son temps continue)
     garde(); mod = false; poste(JSON.stringify(corps), fin); };
   const ACT = { carte_ouverte: ['couche', 'depuis'], recherche_lieu: ['lieu', 'type', 'zone'], alerte_creee: ['type', 'page'], animation: ['quoi'], noel_commune: [], noel_meteo: [],
-    ville_devinee: ['mode', 'ville'], ville_choisie: ['depuis', 'ville'], ville_aucune: [], avis: ['note'],
+    ville_devinee: ['mode', 'ville'], ville_choisie: ['depuis', 'ville'], ville_aucune: [], avis: ['note'], plus_donnees: ['action', 'endroit'],
     carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'] };   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
@@ -2988,7 +2988,7 @@ function HeuresV({ S, c, t, setT, grand }) {
   const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) ? ks.indexOf(t) : 0, pp = S.pp && ks.some(k => S.pp[k] != null), cf = pp ? peaConf(S, k0) : null;
   const glisse = dx => ref.current && ref.current.scrollBy({ left: dx, behavior: 'smooth' });
   const choisir = k => setT && setT(k);
-  const basc = () => { const v = !hp; setHp(v); keep('hplus', v); }, XL = HPLUS && hp && !HPV2 ? hpLignes(S, c, ks) : null, V2 = HPV2 && HPLUS && hp;
+  const basc = () => { const v = !hp; setHp(v); keep('hplus', v); MESURE.ev('plus_donnees', { action: v ? 'ouvre' : 'ferme', endroit: MQM.matches ? 'mobile' : 'ordi' }); }, XL = HPLUS && hp && !HPV2 ? hpLignes(S, c, ks) : null, V2 = HPV2 && HPLUS && hp;
   // v2 dépliée : colonne de gauche collée (libellés de la frise et des familles), la frise et les familles commencent à sa droite
   const LG = (ic, t, tc) => html`<span class="v2lb">${ic && html`<svg class="v2ic" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ic }}/>`}<span>${tc || t}</span></span>`;
   const RW = (lb, v) => V2 ? html`<div class="v2l"><div class="v2g">${lb}</div>${v}</div>` : v;
