@@ -2462,27 +2462,33 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 .map.cumul{background:#0E1621}.map.cumul canvas:first-child{visibility:hidden}.map.cumul .charge{display:none}
 /* couche Neige : message quand la partie visible n'a pas de neige fraîche (au-dessus des boutons de couches, sans cacher la ville) */
 .map .cu-vide{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);z-index:3;width:max-content;max-width:calc(100% - 32px);margin:0;padding:9px 16px;border-radius:18px;background:rgba(6,11,18,.82);color:#E8F0FA;font-size:14px;font-weight:500;line-height:1.35;text-align:center;pointer-events:none}.map .cu-vide[hidden]{display:none}
-/* « Plus de données » v2 (aperçu ?hplus=v2) : trois familles, fonds très légers, courbes fines, chiffres plus petits que la frise */
-.vm-p2{border-top:1px solid #E9E4DA;margin-top:8px;padding:0}
-.vm-fam{padding:2px 0 8px;border-bottom:1px solid #F0ECE4}.vm-fam:last-child{border-bottom:0}
-.vm-fam.f-alt{background:#F6F8FC}.vm-fam.f-air{background:#FCFAF6}.vm-fam.f-ciel{background:#F8F9FA}
-.vm-ft{padding-top:8px;height:21px;box-sizing:border-box;line-height:13px}
-.vm-fn{font-size:11px;font-weight:700;color:#3E5378;letter-spacing:.2px}
-.vm-fleg{font-weight:500;color:#8A93A3;margin-left:10px;font-size:10px}.vm-fleg small{font-size:inherit;color:#A9B0BC;margin-left:6px}
-.vm-fleg i{display:inline-block;width:14px;height:0;vertical-align:middle;margin:0 4px 0 8px}.vm-fleg i:first-child{margin-left:0}
-.vm-fleg .lg-i{border-top:1.6px solid #E08A2E}.vm-fleg .lg-n{border-top:1.6px dashed #7A5BE0}
-.vm-p2 .vm-xl{padding-top:5px;height:15px}
-.vm-alt,.vm-pr{display:block;overflow:visible}
-.vm-ai{fill:none;stroke:#E08A2E;stroke-width:1.6;stroke-linecap:round}.vm-aip{fill:#fff;stroke:#E08A2E;stroke-width:1.4}
-.vm-an{fill:none;stroke:#7A5BE0;stroke-width:1.5;stroke-dasharray:4 3;stroke-linecap:round}.vm-anp{fill:#7A5BE0}
-.vm-at{font-size:10.5px;font-weight:600;fill:#5D6578;text-anchor:middle;font-variant-numeric:tabular-nums}
-.vm-at.inv{fill:#A8673A}.vm-at.sm{font-size:9px;font-weight:600}.vm-at.sol{fill:#2F6FD0;font-weight:700}
-.vm-at.ne{fill:#5B3FC4;font-weight:700}.vm-at.ne.ici{fill:#fff;paint-order:stroke;stroke:#6A4FD8;stroke-width:3.2px;stroke-linejoin:round}
-.vm-pl2{fill:none;stroke:#8C9BB4;stroke-width:1.4}.vm-plp{fill:#fff;stroke:#8C9BB4;stroke-width:1.3}.vm-plp.ch{stroke:#C9372C}
-.vm-at.pr{font-weight:500;fill:#6B7385}.vm-at.pr.ch{fill:#C9372C;font-weight:700}
-.vm-x2>span{display:flex;flex-direction:column;align-items:center;justify-content:center;height:17px;font-size:10.5px;line-height:15px;font-weight:500;color:#6B7385;white-space:nowrap;font-variant-numeric:tabular-nums}
-.vm-x2 b.fd{font-weight:700;color:#2F6FD0}.vm-x2 b.or1{font-weight:700;color:#B07A12}.vm-x2 b.or2{font-weight:700;color:#fff;background:#C9372C;border-radius:4px;padding:0 4px}
-.vm-x2 i.pt{display:block;width:3px;height:3px;border-radius:50%;background:#D5DAE2}
-.vm-nu>span{height:26px;justify-content:flex-start;padding-top:4px;box-sizing:border-box;gap:2px}
-.vm-nu i.jg{display:block;width:62%;max-width:30px;height:5px;border-radius:3px;background:#E6E9EE;overflow:hidden}.vm-nu i.jg>i{display:block;height:100%;background:#9AA3B2;border-radius:3px}
-.vm-nu small{font-size:10px;line-height:12px;color:#6B7385}.vm-nu em{font-style:normal;font-size:9px;color:#7C8AA5}
+/* « Plus de données » v2 (aperçu ?hplus=v2) : colonne de gauche collée, familles en bandeaux arrondis (crème / gris-bleu très pâle), courbes fines */
+.v2l{display:flex}.v2l>.vm-row,.v2l>svg{flex:none}
+.v2g{position:sticky;left:0;z-index:3;flex:none;box-sizing:border-box;background:#fff;display:flex;align-items:center}
+.v2l>.v2g{width:240px;padding:0 10px 0 12px}.vm-scr.v2on{padding-left:0}
+.v2v.a0{text-anchor:start}.v2v.a1,.v2fl.a1{text-anchor:end}
+.v2lb{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:#3E4A63;white-space:nowrap;line-height:1.15}
+.v2ic{width:15px;height:15px;flex:none;fill:none;stroke:#7E8AA0;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.vm-p3{padding:12px 0 4px}
+.v2f{display:flex;margin-top:10px}.v2f:first-child{margin-top:0}
+.v2p{width:240px;padding:9px 10px 9px 12px;border-radius:14px 0 0 14px;display:grid;grid-template-columns:86px 1fr;align-items:center}
+.v2b{flex:none;padding:9px 0;border-radius:0 14px 14px 0}
+.v2f.f-alt .v2p,.v2f.f-alt .v2b,.v2f.f-ciel .v2p,.v2f.f-ciel .v2b{background:#F3F6FA}.v2f.f-air .v2p,.v2f.f-air .v2b{background:#FBF7F0}
+.v2t{font:700 17px/1.15 Fraunces,Georgia,serif;color:#13224A;letter-spacing:-.1px}
+.v2ls{display:flex;flex-direction:column}.v2p .v2lb{font-size:11.5px;color:#4A5670}
+.v2s{display:block;overflow:visible}
+.v2iso{fill:none;stroke:#E08A2E;stroke-width:1.7;stroke-linecap:round}.v2isp{fill:#fff;stroke:#E08A2E;stroke-width:1.5}
+.v2ne{fill:none;stroke:#7A5BE0;stroke-width:1.5;stroke-dasharray:4 3;stroke-linecap:round}.v2nep{fill:#fff;stroke:#7A5BE0;stroke-width:1.4}
+.v2v{font-size:11px;font-weight:500;fill:#3E4A63;text-anchor:middle;font-variant-numeric:tabular-nums}
+.v2v.inv{fill:#A8673A}.v2v.sm{font-size:9px;font-weight:600}.v2v.sol{fill:#2F6FD0;font-weight:700}.v2v.ti{fill:#B5BCC8}
+.v2v.ne{fill:#5B3FC4;font-weight:600}.v2v.ne.ici{font-weight:800}
+.v2pr{fill:none;stroke:#4F86D9;stroke-width:1.5}.v2prp{fill:#fff;stroke:#4F86D9;stroke-width:1.4}.v2v.pr{fill:#4A5670}
+.v2fl{font-size:15px;font-weight:700}.v2fl.mo{fill:#2FA866}.v2fl.de{fill:#E07A2E}.v2fl.st{fill:#8A93A3}
+.v2x>span{display:flex;align-items:center;justify-content:center;height:22px;font-size:11.5px;font-weight:400;color:#3E4A63;white-space:nowrap;font-variant-numeric:tabular-nums}
+.v2x b.fd{font-weight:700;color:#2F6FD0}.v2x b.or1{font-weight:700;color:#B07A12}.v2x b.or2{font-weight:700;color:#fff;background:#C9372C;border-radius:4px;padding:0 4px}
+.v2nu>span{height:32px;flex-direction:column;justify-content:center;gap:4px}
+.v2nu i.jg{display:block;width:68%;max-width:34px;height:6px;border-radius:3px;background:#DDE2E9;overflow:hidden}.v2nu i.jg>i{display:block;height:100%;background:#7D8696}
+.v2nu small{font-size:10.5px;line-height:11px;color:#4A5670}.v2nu em{font-style:normal;font-size:9px;color:#7C8AA5}
+/* téléphone : colonne de gauche plus étroite, intertitre au-dessus des libellés courts */
+.vm-corps .v2l>.v2g{width:96px;padding:0 6px 0 10px}.vm-corps .v2lb{font-size:11px;gap:5px}.vm-corps .v2ic{width:13px;height:13px}
+.vm-corps .v2p{width:96px;display:block;padding:8px 6px 9px 10px}.vm-corps .v2t{display:block;height:22px;font-size:15px}.vm-corps .v2b{padding-top:31px}

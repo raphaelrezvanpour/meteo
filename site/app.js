@@ -2878,87 +2878,96 @@ const hpLignes = (S, c, ks) => {
   if (q.cm && q.ch) L.push({ n: 'Nuages', u: '%', c: cel(k => { const f = v => Math.min(1, Math.max(0, (v || 0) / 100)), b = S.cl[k], m = q.cm[OFF - 1 + k], h = q.ch[OFF - 1 + k];
     return html`<span title=${`bas ${Math.round(b||0)} · moyens ${Math.round(m||0)} · hauts ${Math.round(h||0)}`}>${b == null && m == null && h == null ? '–' : Math.round((1 - (1 - f(b)) * (1 - f(m)) * (1 - f(h))) * 100)}${f(h) >= .5 && 1 - (1 - f(b)) * (1 - f(m)) < .3 && html`<small class="iv vo">voile</small>`}</span>`; }) });
   return L; };
-// ---------- « Plus de données » v2 (aperçu ?hplus=v2, 17/12) : trois familles au lieu de huit lignes de chiffres ----------
-// Demande de Raph : déplié, le tableau était « indigeste », « perdu au milieu des chiffres ». Mêmes colonnes d'heures, mêmes données, mais :
-// - « En altitude » : l'iso 0 en courbe fine, « neige dès » en pointillés lavande dessous (toujours sous l'iso 0, voir capI) ; valeurs écrites toutes les 3 h,
-//   aux changements nets de l'iso 0 (200 m), et pour la neige à chaque changement, en début et en fin de chute ; « inversion » et iso 0 au sol mis en avant ;
-// - « Ressenti et air » : ressenti à chaque heure (en bleu quand le vent refroidit d'au moins 3°), humidité toutes les 3 h et aux changements d'au moins
-//   10 points, point de rosée seulement quand il change ;
-// - « Ciel » : couverture nuageuse en petites jauges grises (% toutes les 3 h et aux changements d'au moins 25 points), pression en courbe fine (valeur
-//   toutes les 3 h, flèche quand elle bouge d'au moins 1,5 hPa en 3 h, en rouge si elle chute d'au moins 3 hPa en 3 h), risque d'orage s'il y en a.
-// Chaque case garde sa valeur exacte en infobulle. Fonds très légers par famille, chiffres plus petits que la frise principale.
+// ---------- « Plus de données » v2 (aperçu ?hplus=v2, 17/12) ----------
+// Demande de Raph : déplié, le tableau de huit lignes de chiffres était « indigeste ». Deuxième version, au plus près de la maquette qu'il a préférée :
+// - une colonne de gauche collée (elle reste visible quand on fait défiler les heures) : libellés de la frise (Température, Pluie, Vent) puis, pour
+//   chaque famille, un intertitre (En altitude, Air, Ciel) et les libellés de ses lignes avec une petite icône au trait ; frise et familles commencent
+//   à sa droite (colonnes d'heures inchangées, une par heure) ;
+// - familles en bandeaux arrondis, fonds à peine teintés, crème et gris-bleu en alternance, de l'air entre eux ;
+// - En altitude : iso 0 en courbe fine, valeur au-dessus d'un point rond toutes les 3 h ; dessous, « neige dès » en pointillés avec points et valeurs
+//   (toujours sous l'iso 0, voir capI), un tiret discret aux heures sans neige ;
+// - Air : ressenti et humidité à chaque heure (point de rosée en infobulle sur l'humidité) ;
+// - Ciel : couverture nuageuse en petite jauge à chaque heure, % dessous ; pression en courbe fine bleue avec 4 valeurs et une flèche de tendance
+//   colorée à la fin (6 dernières heures) ; risque d'orage s'il y en a.
 const HPV2 = (() => { try { return new URLSearchParams(location.search).get('hplus') === 'v2'; } catch (e) { return false; } })();
-const HpPlus2 = ({ S, c, ks, CW }) => {
+const IC2 = { t: '<path d="M8 2.5a1.6 1.6 0 0 1 1.6 1.6v5.7a3 3 0 1 1-3.2 0V4.1A1.6 1.6 0 0 1 8 2.5z"/><path d="M8 7.5v4"/>', p: '<path d="M8 2.2C10 5 12 7.2 12 9.6a4 4 0 0 1-8 0C4 7.2 6 5 8 2.2z"/>',
+  v: '<path d="M2 6h7.5a2 2 0 1 0-2-2M2 9.5h10a2 2 0 1 1-2 2M2 13h5"/>', n: '<path d="M4.6 12.5h6.9a2.7 2.7 0 0 0 .3-5.4A3.8 3.8 0 0 0 4.7 8a2.3 2.3 0 0 0-.1 4.5z"/>',
+  b: '<path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"/><path d="M8 11.5l2.4-3.2"/>', o: '<path d="M9.2 1.8 4.6 9h3.1l-1 5.2L11.4 7H8.3z"/>',
+  i: '<path d="M1.5 8h13" stroke="#E08A2E" stroke-width="1.8"/>', s: '<path d="M1.5 8h13" stroke="#7A5BE0" stroke-width="1.6" stroke-dasharray="3 2.4"/>' };
+const HpPlus2 = ({ S, c, ks, CW, LW, grand }) => {
   const z = zde(c), q = D.villes[c.i] || {}, n = ks.length, W = n * CW, X = i => CW * (i + .5), HV = ks.map(k => hpVal(S, c, k)), cols = `grid-template-columns:repeat(${n},${CW}px)`;
-  const tr3 = i => i === 0 || i === n - 1 || HN(ks[i]) % 3 === 0;   // colonnes « repères » : toutes les 3 h, plus la première et la dernière
-  // écrit une valeur aux repères et quand elle s'écarte d'au moins d de la dernière écrite (jamais deux colonnes voisines, sauf grand saut : 2 d) ;
-  // même valeur que la dernière écrite : pas répétée avant 6 colonnes
-  const marque = (v, d) => { const m = v.map(() => false); let a = null, ia = -9; v.forEach((x, i) => { if (x == null) { a = null; return; } const sa = a == null || Math.abs(x - a) >= d;
-    if ((tr3(i) && (i - ia >= 2 || sa) && !(x === a && i - ia < 6)) || (sa && (i - ia >= 2 || a == null || Math.abs(x - a) >= 2 * d))) { m[i] = true; a = x; ia = i; } }); return m; };
-  const titre = (nom, leg) => html`<div class="vm-ft"><span class="vm-xn vm-fn">${nom}${leg && html`<span class="vm-fleg">${leg}</span>`}</span></div>`;
-  const lig = (nom, u) => html`<div class="vm-xl"><span class="vm-xn">${nom}<small>${u}</small></span></div>`;
+  const rep = i => i === 0 || (HN(ks[i]) % 3 === 0 && i > 1 && i < n - 1);   // repères : la première heure, puis toutes les 3 h (pas collées au bord)
+  const lb = (ic, t, tc, h) => html`<span class="v2lb" style=${`height:${h}px`}>${ic && html`<svg class="v2ic" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ic }}/>`}<span>${grand ? t : tc}</span></span>`;
+  // bandeau d'une famille : panneau collé à gauche (intertitre + libellés, hauteurs des lignes h) et corps aligné sur les heures
+  const fam = (k, nom, L, corps) => html`<div class=${'v2f ' + k}><div class="v2g v2p"><b class="v2t">${nom}</b><span class="v2ls">${L.map(l => lb(...l))}</span></div><div class="v2b" style=${`width:${W}px`}>${corps}</div></div>`;
+  const m = v => `${NBm(v)}${NB}m`;
   // --- en altitude ---
-  const iv = HV.map(o => o.r.v == null ? null : Math.max(0, o.r.v)), ln = HV.map(o => o.ln), alt = iv.some(v => v != null);
+  const iv = HV.map(o => o.r.v == null ? null : Math.max(0, Math.round(o.r.v / 50) * 50)), ln = HV.map(o => o.ln), neige = ln.some(v => v != null);
   let ALT = null;
-  if (alt) { const tout = [...iv, ...ln].filter(v => v != null), hi = Math.max(...tout), lo = Math.min(...tout), sp = Math.max(400, hi - lo), H = ln.some(v => v != null) ? 74 : 52,
-      Y = v => 16 + (H - (ln.some(x => x != null) ? 34 : 22)) * (hi - v) / sp, seg = a => { const P = []; let cur = []; a.forEach((v, i) => { if (v == null) { if (cur.length) P.push(cur); cur = []; } else cur.push([X(i), Y(v)]); }); if (cur.length) P.push(cur); return P; },
-      chem = P => P.map(p => p.length === 1 ? `M${p[0][0] - 6} ${p[0][1]}h12` : curve(p)).join(''), mi = marque(iv.map(v => v == null ? null : Math.round(v / 50) * 50), 200), ml = ln.map((v, i) => v != null && (ln[i - 1] == null || v !== ln[i - 1] || ln[i + 1] == null || tr3(i)));   // neige dès : écrite à chaque changement, en début et fin de chute
-    const ivR = iv.map(v => v == null ? null : v < 50 ? 'sol' : NBm(Math.round(v / 50) * 50)), lnR = ln.map(v => v == null ? null : v <= 100 ? 'plaine' : NBm(v));
-    ALT = html`<svg class="vm-alt" width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${'Iso 0 et neige dès, heure par heure : ' + ks.map((k, i) => `${HN(k)} h ${ivR[i] || '–'}${lnR[i] ? ', neige dès ' + lnR[i] : ''}`).join(' ; ')}>
-      <path d=${chem(seg(iv))} class="vm-ai"/>${ln.some(v => v != null) && html`<path d=${chem(seg(ln))} class="vm-an"/>`}
-      ${iv.map((v, i) => v != null && html`<g><title>${`${HN(ks[i])} h : iso 0 ${ivR[i]}${ivR[i] === 'sol' ? '' : ' m'}${HV[i].r.inv ? ' (inversion)' : ''}`}</title><rect x=${X(i) - CW / 2} y="0" width=${CW} height=${H} fill="transparent"/>${mi[i] && html`<circle cx=${X(i)} cy=${Y(v)} r="2.2" class="vm-aip"/><text x=${X(i)} y=${Y(v) - 6} class=${'vm-at' + (HV[i].r.inv ? ' inv' : v < 50 ? ' sol' : '')}>${ivR[i]}</text>${HV[i].r.inv && !HV[i - 1]?.r.inv && html`<text x=${X(i)} y=${Y(v) + 11} class="vm-at inv sm">inversion</text>`}`}</g>`)}
-      ${ln.map((v, i) => v != null && html`<g><title>${`${HN(ks[i])} h : neige dès ${lnR[i]}${lnR[i] === 'plaine' ? '' : ' m'}`}</title>${ml[i] ? html`<circle cx=${X(i)} cy=${Y(v)} r="2.2" class="vm-anp"/><text x=${X(i)} y=${Y(v) + 13} class=${'vm-at ne' + (z != null && v <= z ? ' ici' : '')}>${lnR[i]}</text>` : html`<circle cx=${X(i)} cy=${Y(v)} r="1.4" class="vm-anp"/>`}</g>`)}
+  if (iv.some(v => v != null)) {
+    const V = iv.filter(v => v != null), hi = Math.max(...V), lo = Math.min(...V), sp = Math.max(300, hi - lo), Y = v => 22 + 24 * (hi - v) / sp,
+      LV = ln.filter(v => v != null), hl = LV.length ? Math.max(...LV) : 0, sl = Math.max(300, hl - (LV.length ? Math.min(...LV) : 0)), Y2 = v => 60 + 8 * (hl - v) / sl, H = neige ? 86 : 54,
+      seg = (a, f) => { const P = []; let cur = []; a.forEach((v, i) => { if (v == null) { if (cur.length) P.push(cur); cur = []; } else cur.push([X(i), f(v)]); }); if (cur.length) P.push(cur); return P; },
+      chem = P => P.map(p => p.length === 1 ? `M${p[0][0] - 7} ${p[0][1]}h14` : curve(p)).join(''),
+      ml = ln.map((v, i) => v != null && (ln[i - 1] == null || v !== ln[i - 1] || ln[i + 1] == null || rep(i))), ivT = v => v < 50 ? 'sol' : m(v), lnT = v => v <= 100 ? 'plaine' : m(v);
+    ALT = html`<svg class="v2s" width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${'Iso 0' + (neige ? ' et neige dès' : '') + ', heure par heure : ' + ks.map((k, i) => `${HN(k)} h ${iv[i] == null ? '–' : ivT(iv[i])}${ln[i] != null ? ', neige dès ' + lnT(ln[i]) : ''}`).join(' ; ')}>
+      <path d=${chem(seg(iv, Y))} class="v2iso"/>${neige && html`<path d=${chem(seg(ln, Y2))} class="v2ne"/>`}
+      ${iv.map((v, i) => v != null && html`<g><title>${`${HN(ks[i])} h : iso 0 ${ivT(v)}${HV[i].r.inv ? ' (inversion : plus doux en altitude qu’au sol)' : ''}${ln[i] != null ? ` ; neige dès ${lnT(ln[i])}` : ''}`}</title><rect x=${X(i) - CW / 2} y="0" width=${CW} height=${H} fill="transparent"/>
+        ${rep(i) && html`<circle cx=${X(i)} cy=${Y(v)} r="2.6" class="v2isp"/><text x=${X(i)} y=${Y(v) - 7} class=${'v2v' + (HV[i].r.inv ? ' inv' : v < 50 ? ' sol' : '')}>${ivT(v)}</text>`}${HV[i].r.inv && !HV[i - 1]?.r.inv && html`<text x=${X(i)} y=${Y(v) + 12} class="v2v inv sm">inversion</text>`}
+        ${neige && (ln[i] == null ? html`<text x=${X(i)} y="72" class="v2v ti">–</text>` : html`<circle cx=${X(i)} cy=${Y2(ln[i])} r=${ml[i] ? 2.4 : 1.6} class="v2nep"/>${ml[i] && html`<text x=${X(i)} y="82" class=${'v2v ne' + (z != null && ln[i] <= z ? ' ici' : '')}>${lnT(ln[i])}</text>`}`)}</g>`)}
     </svg>`; }
-  // --- ressenti et air ---
-  const hu = ks.map(k => S.h[k] == null ? null : Math.round(S.h[k])), mh = marque(hu, 10), dp = ks.map(k => { const d = rosee(S.tt[k], S.h[k]); return d == null ? null : Math.round(d); });
+  // --- air : ressenti et humidité à chaque heure ---
+  const hu = ks.map(k => S.h[k] == null ? null : Math.round(S.h[k]));
+  const AIR = html`<div class="vm-row v2x" style=${cols}>${ks.map(k => html`<span title=${`${HN(k)} h : ressenti ${fr(S.f[k])} °C`}>${S.tt[k] - S.f[k] >= 3 ? html`<b class="fd">${fr(S.f[k])}°</b>` : fr(S.f[k]) + '°'}</span>`)}</div>
+    ${hu.some(v => v != null) && html`<div class="vm-row v2x" style=${cols}>${hu.map((v, i) => { const d = rosee(S.tt[ks[i]], S.h[ks[i]]); return html`<span title=${v == null ? undefined : `${HN(ks[i])} h : humidité ${v} %${d != null ? `, point de rosée ${fr(Math.round(d))} °C` : ''}`}>${v == null ? '–' : `${v}${NB}%`}</span>`; })}</div>`}`;
   // --- ciel ---
-  const f = v => Math.min(1, Math.max(0, (v || 0) / 100)), nu = q.cm && q.ch ? ks.map(k => { const b = S.cl[k], m = q.cm[OFF - 1 + k], h = q.ch[OFF - 1 + k]; return b == null && m == null && h == null ? null : { v: Math.round((1 - (1 - f(b)) * (1 - f(m)) * (1 - f(h))) * 100), vo: f(h) >= .5 && 1 - (1 - f(b)) * (1 - f(m)) < .3, t: `bas ${Math.round(b || 0)} · moyens ${Math.round(m || 0)} · hauts ${Math.round(h || 0)}` }; }) : null, mn = nu ? marque(nu.map(o => o && o.v), 25) : null;
-  const pmv = k => { const a = S.pm; return a && a[k] != null ? a[k] : melI(c, ms(k), 'pm'); }, pm = ks.map(pmv), pd = ks.map((k, i) => pm[i] != null && pmv(k - 3) != null ? pm[i] - pmv(k - 3) : 0);
+  const f = v => Math.min(1, Math.max(0, (v || 0) / 100)), nu = q.cm && q.ch ? ks.map(k => { const b = S.cl[k], mo = q.cm[OFF - 1 + k], h = q.ch[OFF - 1 + k]; return b == null && mo == null && h == null ? null : { v: Math.round((1 - (1 - f(b)) * (1 - f(mo)) * (1 - f(h))) * 100), vo: f(h) >= .5 && 1 - (1 - f(b)) * (1 - f(mo)) < .3, t: `bas ${Math.round(b || 0)} · moyens ${Math.round(mo || 0)} · hauts ${Math.round(h || 0)}` }; }) : null;
+  const pmv = k => { const a = S.pm; return a && a[k] != null ? a[k] : melI(c, ms(k), 'pm'); }, pm = ks.map(pmv);
   let PR = null;
-  if (pm.some(v => v != null)) { const V = pm.filter(v => v != null), lo = Math.min(...V), hi = Math.max(...V), sp = Math.max(4, hi - lo), H = 40, Y = v => 17 + (H - 22) * (hi - v) / sp;
-    const P = pm.map((v, i) => v == null ? null : [X(i), Y(v)]).filter(Boolean), mp = marque(pm.map(v => v == null ? null : Math.round(v)), 3);
-    pd.forEach((d, i) => { if (d <= -3 && pm[i] != null && !mp[i - 1] && !mp[i + 1]) mp[i] = true; });   // chute nette : toujours écrite
-    PR = html`<svg class="vm-pr" width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${'Pression : ' + ks.map((k, i) => `${HN(k)} h ${pm[i] == null ? '–' : Math.round(pm[i])}`).join(', ') + ' hPa'}>
-      <path d=${P.length > 1 ? curve(P) : ''} class="vm-pl2"/>
-      ${pm.map((v, i) => v != null && html`<g><title>${`${HN(ks[i])} h : ${Math.round(v)} hPa${Math.abs(pd[i]) >= 1.5 ? ` (${pd[i] > 0 ? '+' : '−'}${fr(Math.abs(Math.round(pd[i] * 2) / 2))} hPa en 3 h)` : ''}`}</title><rect x=${X(i) - CW / 2} y="0" width=${CW} height=${H} fill="transparent"/>${mp[i] && html`<circle cx=${X(i)} cy=${Y(v)} r="2" class=${'vm-plp' + (pd[i] <= -3 ? ' ch' : '')}/><text x=${X(i)} y=${Y(v) - 6} class=${'vm-at pr' + (pd[i] <= -3 ? ' ch' : '')}>${Math.round(v)}${Math.abs(pd[i]) >= 1.5 ? (pd[i] > 0 ? ' ↗' : ' ↘') : ''}</text>`}</g>`)}
+  if (pm.some(v => v != null)) { const V = pm.filter(v => v != null), lo = Math.min(...V), hi = Math.max(...V), sp = Math.max(4, hi - lo), H = 44, Y = v => 10 + 14 * (hi - v) / sp,
+      P = pm.map((v, i) => v == null ? null : [X(i), Y(v)]).filter(Boolean), iL = [...new Set([0, Math.round((n - 1) / 3), Math.round(2 * (n - 1) / 3), n - 1])].filter(i => pm[i] != null),
+      kN = ks[n - 1], d6 = pm[n - 1] != null && pmv(kN - 6) != null ? pm[n - 1] - pmv(kN - 6) : 0, fl = d6 >= 1 ? ['↗', 'mo'] : d6 <= -1 ? ['↘', 'de'] : ['→', 'st'];
+    PR = html`<svg class="v2s" width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${'Pression : ' + ks.map((k, i) => `${HN(k)} h ${pm[i] == null ? '–' : Math.round(pm[i])}`).join(', ') + ' hPa'}>
+      <path d=${P.length > 1 ? curve(P) : ''} class="v2pr"/>
+      ${pm.map((v, i) => v != null && html`<g><title>${`${HN(ks[i])} h : ${Math.round(v)} hPa`}</title><rect x=${X(i) - CW / 2} y="0" width=${CW} height=${H} fill="transparent"/></g>`)}
+      ${iL.map(i => { const fin = i === n - 1, x = fin ? X(i) + CW / 2 - 18 : i === 0 ? X(i) - CW / 2 + 4 : X(i); return html`<circle cx=${X(i)} cy=${Y(pm[i])} r="2.4" class="v2prp"/><text x=${x} y=${Y(pm[i]) + 17} class=${'v2v pr' + (fin ? ' a1' : i === 0 ? ' a0' : '')}>${NBm(Math.round(pm[i]))}${NB}hPa</text>${fin && html`<text x=${X(i) + CW / 2 - 4} y=${Y(pm[i]) + 18} class=${'v2fl a1 ' + fl[1]}><title>${`${d6 > 0 ? '+' : d6 < 0 ? '−' : ''}${fr(Math.abs(Math.round(d6 * 2) / 2))} hPa en 6 h`}</title>${fl[0]}</text>`}`; })}
     </svg>`; }
   const orage = ks.some(k => (S.or[k] || 0) >= 20);
-  return html`<div class="vm-plus vm-p2" id="vm-plus">
-    ${alt && html`<div class="vm-fam f-alt">${titre('En altitude', html`<i class="lg-i"/>iso 0${ln.some(v => v != null) && html`<i class="lg-n"/>neige dès`}<small>m</small>`)}${ALT}</div>`}
-    <div class="vm-fam f-air">${titre('Ressenti et air')}
-      ${lig('Ressenti', '°C')}<div class="vm-row vm-x2" style=${cols}>${ks.map(k => html`<span title=${`${HN(k)} h : ressenti ${fr(S.f[k])} °C`}>${S.tt[k] - S.f[k] >= 3 ? html`<b class="fd">${fr(S.f[k])}°</b>` : fr(S.f[k]) + '°'}</span>`)}</div>
-      ${hu.some(v => v != null) && html`${lig('Humidité', '%')}<div class="vm-row vm-x2" style=${cols}>${hu.map((v, i) => html`<span title=${v == null ? undefined : `${HN(ks[i])} h : humidité ${v} %`}>${v == null ? '' : mh[i] ? v : html`<i class="pt"/>`}</span>`)}</div>
-        ${lig('Point de rosée', '°C')}<div class="vm-row vm-x2" style=${cols}>${dp.map((v, i) => html`<span title=${v == null ? undefined : `${HN(ks[i])} h : point de rosée ${fr(v)} °C`}>${v == null ? '' : i === 0 || v !== dp[i - 1] ? fr(v) + '°' : html`<i class="pt"/>`}</span>`)}</div>`}
-    </div>
-    <div class="vm-fam f-ciel">${titre('Ciel')}
-      ${nu && html`${lig('Nuages', '%')}<div class="vm-row vm-x2 vm-nu" style=${cols}>${nu.map((o, i) => html`<span title=${o ? `${HN(ks[i])} h : ${o.v} % (${o.t})` : undefined}>${o && html`<i class="jg"><i style=${`width:${o.v}%`}/></i>${mn[i] ? html`<small>${o.v}${o.vo ? html` <em>voile</em>` : ''}</small>` : html`<small> </small>`}`}</span>`)}</div>`}
-      ${PR && html`${lig('Pression', 'hPa')}${PR}`}
-      ${orage && html`${lig('Orage', 'risque %')}<div class="vm-row vm-x2" style=${cols}>${ks.map(k => { const v = S.or[k] || 0; return html`<span>${v >= 10 ? html`<b class=${v >= 50 ? 'or2' : 'or1'}>${Math.round(v / 10) * 10}</b>` : ''}</span>`; })}</div>`}
-    </div></div>`; };
+  const LA = [[IC2.i, 'Iso 0', 'Iso 0', 50], ...(neige ? [[IC2.s, 'Neige dès', 'Neige dès', 36]] : [])], LC = [...(nu ? [[IC2.n, 'Couverture nuageuse', 'Nuages', 32]] : []), ...(PR ? [[IC2.b, 'Pression', 'Pression', 44]] : []), ...(orage ? [[IC2.o, 'Risque d’orage', 'Orage', 22]] : [])];
+  return html`<div class="vm-p3" id="vm-plus">
+    ${ALT && fam('f-alt', 'En altitude', neige ? LA : [[IC2.i, 'Iso 0', 'Iso 0', 54]], ALT)}
+    ${fam('f-air', 'Air', [[IC2.t, 'Ressenti', 'Ressenti', 22], ...(hu.some(v => v != null) ? [[IC2.p, 'Humidité', 'Humidité', 22]] : [])], AIR)}
+    ${LC.length > 0 && fam('f-ciel', 'Ciel', LC, html`${nu && html`<div class="vm-row v2x v2nu" style=${cols}>${nu.map((o, i) => html`<span title=${o ? `${HN(ks[i])} h : ${o.v} % (${o.t})` : undefined}>${o && html`<i class="jg"><i style=${`width:${o.v}%`}/></i><small>${o.v}${NB}%${o.vo ? html` <em>voile</em>` : ''}</small>`}</span>`)}</div>`}${PR}
+      ${orage && html`<div class="vm-row v2x" style=${cols}>${ks.map(k => { const v = S.or[k] || 0; return html`<span>${v >= 10 ? html`<b class=${v >= 50 ? 'or2' : 'or1'}>${Math.round(v / 10) * 10}${NB}%</b>` : ''}</span>`; })}</div>`}`)}
+  </div>`; };
 function HeuresV({ S, c, t, setT, grand }) {
   const k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), ks = MH().filter(k => k >= k0), ref = useRef(null), [lw, setLw] = useState(0);
   useEffect(() => { const el = ref.current; if (!el || !window.ResizeObserver) return; const ro = new ResizeObserver(() => setLw(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);
-  const CW = Math.max(grand ? 50 : 46, lw ? Math.floor((lw - 2) / ks.length * 10) / 10 : 0), W = ks.length * CW, H = 78, ts = ks.map(k => S.tt[k]), lo = Math.min(...ts), hi = Math.max(...ts), sp = Math.max(4, hi - lo), Y = v => 26 + (H - 34) * (hi - v) / sp;
+  const [hp, setHp] = useState(() => HPLUS && !!mem('hplus', false)), LW = HPV2 && HPLUS && hp ? (grand ? 240 : 96) : 0;
+  const CW = Math.max(grand ? 50 : 46, lw ? Math.floor((lw - 2 - LW) / ks.length * 10) / 10 : 0), W = ks.length * CW, H = 78, ts = ks.map(k => S.tt[k]), lo = Math.min(...ts), hi = Math.max(...ts), sp = Math.max(4, hi - lo), Y = v => 26 + (H - 34) * (hi - v) / sp;
   const pts = ks.map((k, i) => [CW * (i + .5), Y(S.tt[k])]), d = curve(pts);
   // pluie de chaque colonne : l'heure, ou le total des 3 h qui précèdent quand on passe en pas de 3 h
   const pl = ks.map((k, i) => { let r = 0, n = 0; for (let x = i && ks[i - 1] >= k0 ? ks[i - 1] + 1 : k; x <= k; x++) { r += S.r[x] || 0; n += S.n[x] || 0; } return [r, n > r * .5]; }), rmax = Math.max(1.5, ...pl.map(p => p[0]));
   const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) ? ks.indexOf(t) : 0, pp = S.pp && ks.some(k => S.pp[k] != null), cf = pp ? peaConf(S, k0) : null;
   const glisse = dx => ref.current && ref.current.scrollBy({ left: dx, behavior: 'smooth' });
   const choisir = k => setT && setT(k);
-  const [hp, setHp] = useState(() => HPLUS && !!mem('hplus', false)), basc = () => { const v = !hp; setHp(v); keep('hplus', v); }, XL = HPLUS && hp && !HPV2 ? hpLignes(S, c, ks) : null;
+  const basc = () => { const v = !hp; setHp(v); keep('hplus', v); }, XL = HPLUS && hp && !HPV2 ? hpLignes(S, c, ks) : null, V2 = HPV2 && HPLUS && hp;
+  // v2 dépliée : colonne de gauche collée (libellés de la frise et des familles), la frise et les familles commencent à sa droite
+  const LG = (ic, t, tc) => html`<span class="v2lb">${ic && html`<svg class="v2ic" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ic }}/>`}<span>${grand || !tc ? t : tc}</span></span>`;
+  const RW = (lb, v) => V2 ? html`<div class="v2l"><div class="v2g">${lb}</div>${v}</div>` : v;
   return html`<section class="vm-hh"><div class="vm-sh"><h2>Heure par heure</h2><span class="vm-shr">${grand && html`<button type="button" class="vm-fl" aria-label="Heures précédentes" onClick=${() => glisse(-CW * 12)}>‹</button><button type="button" class="vm-fl" aria-label="Heures suivantes" onClick=${() => glisse(CW * 12)}>›</button>`}</span></div>
     <div class="vm-hw">
-    <div class="vm-scr" ref=${ref} onPointerDown=${e => { if (e.pointerType !== 'mouse') return; const el = ref.current, x0 = e.clientX, s0 = el.scrollLeft; let bouge = false; const mv = ev => { const dx = ev.clientX - x0; if (Math.abs(dx) > 4) bouge = true; el.scrollLeft = s0 - dx; }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (bouge) addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true }); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); }}><div style=${`width:${W}px;position:relative`}><span class="vm-maint" style=${`width:${CW}px;left:${sel * CW}px`}/>
-      <div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map((k, i) => { const p = paris(ms(k)); return html`<button type="button" class=${'vm-hr' + (i === sel ? ' on' : '') + (p.h === 0 && i ? ' j' : '')} onClick=${() => choisir(k)} aria-label=${`Voir la carte à ${titre(k)}`}>${i === 0 ? 'Maint.' : p.h === 0 ? P(k).j.slice(0, 3) + '.' : p.h + NB + 'h'}</button>`; })}</div>
-      <div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span class="vm-ic" onClick=${() => choisir(k)}>${!VIVE && k - k0 < 7 ? html`<span class="ic-att" style="display:block;width:28px;height:28px;margin:0 auto"/>` : html`<${Ic} n=${S.i[k]} s=${28} v=${S.g[k] >= VF}/>`}</span>`)}</div>
-      <svg width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} aria-hidden="true" class="vm-courbe"><defs><linearGradient id="vmtg" gradientUnits="userSpaceOnUse" x1="0" y1=${y25} x2="0" y2=${y5}>${TST.map(([v, col]) => html`<stop offset=${(Y(v) - y25) / (y5 - y25)} stop-color=${col}/>`)}</linearGradient>
+    <div class=${'vm-scr' + (LW ? ' v2on' : '')} ref=${ref} onPointerDown=${e => { if (e.pointerType !== 'mouse') return; const el = ref.current, x0 = e.clientX, s0 = el.scrollLeft; let bouge = false; const mv = ev => { const dx = ev.clientX - x0; if (Math.abs(dx) > 4) bouge = true; el.scrollLeft = s0 - dx; }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (bouge) addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true }); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); }}><div style=${`width:${W + LW}px;position:relative`}><div style="position:relative"><span class="vm-maint" style=${`width:${CW}px;left:${LW + sel * CW}px`}/>
+      ${RW(null, html`<div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map((k, i) => { const p = paris(ms(k)); return html`<button type="button" class=${'vm-hr' + (i === sel ? ' on' : '') + (p.h === 0 && i ? ' j' : '')} onClick=${() => choisir(k)} aria-label=${`Voir la carte à ${titre(k)}`}>${i === 0 ? 'Maint.' : p.h === 0 ? P(k).j.slice(0, 3) + '.' : p.h + NB + 'h'}</button>`; })}</div>`)}
+      ${RW(null, html`<div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span class="vm-ic" onClick=${() => choisir(k)}>${!VIVE && k - k0 < 7 ? html`<span class="ic-att" style="display:block;width:28px;height:28px;margin:0 auto"/>` : html`<${Ic} n=${S.i[k]} s=${28} v=${S.g[k] >= VF}/>`}</span>`)}</div>`)}
+      ${RW(LG(IC2.t, 'Température', 'Temp.'), html`<svg width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} aria-hidden="true" class="vm-courbe"><defs><linearGradient id="vmtg" gradientUnits="userSpaceOnUse" x1="0" y1=${y25} x2="0" y2=${y5}>${TST.map(([v, col]) => html`<stop offset=${(Y(v) - y25) / (y5 - y25)} stop-color=${col}/>`)}</linearGradient>
         <linearGradient id="vmfa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="vmfm" maskUnits="userSpaceOnUse" x="0" y="0" width=${W} height=${H}><rect x=${0} y=${Math.min(...pts.map(p => p[1]))} width=${W} height=${H - Math.min(...pts.map(p => p[1]))} fill="url(#vmfa)"/></mask></defs>
         <path d=${d + `L${W} ${pts[pts.length - 1][1]}L${W} ${H}L0 ${H}L0 ${pts[0][1]}Z`} fill="url(#vmtg)" fill-opacity=".22" mask="url(#vmfm)"/><path d=${d} fill="none" stroke="url(#vmtg)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-        ${pts.map((p, i) => html`<circle cx=${p[0]} cy=${p[1]} r="3" fill="#fff" stroke="url(#vmtg)" stroke-width="2"/><text x=${p[0]} y=${p[1] - 9} text-anchor="middle" font-size="14" font-weight="700" fill="#13224A">${fr(S.t[ks[i]])}°</text>`)}</svg>
-      <div class="vm-row vm-pl" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${pl.map(([r, ne]) => html`<span>${r >= .1 && html`<b class=${ne ? 'ne' : ''}>${fr(Math.round(r * 10) / 10)}</b>`}<i class=${ne ? 'ne' : ''} style=${`height:${r >= .1 ? Math.max(3, Math.round(4 + 24 * Math.min(1, r / rmax))) : 2}px;${r >= .1 ? '' : 'background:#E3E8EF'}`}/></span>`)}</div>
-      ${pp && ks.some(k => S.pp[k] != null && S.pp[k] >= 10 && Math.round(S.pp[k] / 10) * 10 <= 80) && html`<div class="vm-row vm-pp" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => { const p = S.pp[k]; return html`<span>${p == null || p < 10 || Math.round(p / 10) * 10 > 80 ? '' : html`<b class=${p >= 60 ? 'p3' : p >= 30 ? 'p2' : 'p1'}>${Math.round(p / 10) * 10}${NB}%</b>`}</span>`; })}</div>`}
-      <div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">raf.</i>${S.g[k]}</b>` : html`<small><i class="rafl">raf.</i>${S.g[k]}</small>`}</span>`)}</div>
-      ${HPV2 && HPLUS && hp ? html`<${HpPlus2} S=${S} c=${c} ks=${ks} CW=${CW}/>` : XL && html`<div class="vm-plus" id="vm-plus">${XL.map(l => html`<div class="vm-xl"><span class="vm-xn">${l.n}<small>${l.u}</small></span></div><div class=${'vm-row vm-x' + (l.k ? ' ' + l.k : '')} style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${l.c}</div>`)}</div>`}
+        ${pts.map((p, i) => html`<circle cx=${p[0]} cy=${p[1]} r="3" fill="#fff" stroke="url(#vmtg)" stroke-width="2"/><text x=${p[0]} y=${p[1] - 9} text-anchor="middle" font-size="14" font-weight="700" fill="#13224A">${fr(S.t[ks[i]])}°</text>`)}</svg>`)}
+      ${RW(LG(IC2.p, 'Pluie (mm)', 'Pluie'), html`<div class="vm-row vm-pl" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${pl.map(([r, ne]) => html`<span>${r >= .1 && html`<b class=${ne ? 'ne' : ''}>${fr(Math.round(r * 10) / 10)}</b>`}<i class=${ne ? 'ne' : ''} style=${`height:${r >= .1 ? Math.max(3, Math.round(4 + 24 * Math.min(1, r / rmax))) : 2}px;${r >= .1 ? '' : 'background:#E3E8EF'}`}/></span>`)}</div>`)}
+      ${(x => x && RW(LG(null, 'Risque de pluie', 'Risque'), x))(pp && ks.some(k => S.pp[k] != null && S.pp[k] >= 10 && Math.round(S.pp[k] / 10) * 10 <= 80) && html`<div class="vm-row vm-pp" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => { const p = S.pp[k]; return html`<span>${p == null || p < 10 || Math.round(p / 10) * 10 > 80 ? '' : html`<b class=${p >= 60 ? 'p3' : p >= 30 ? 'p2' : 'p1'}>${Math.round(p / 10) * 10}${NB}%</b>`}</span>`; })}</div>`)}
+      ${RW(LG(IC2.v, 'Vent et rafales', 'Vent'), html`<div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">raf.</i>${S.g[k]}</b>` : html`<small><i class="rafl">raf.</i>${S.g[k]}</small>`}</span>`)}</div>`)}</div>
+      ${HPV2 && HPLUS && hp ? html`<${HpPlus2} S=${S} c=${c} ks=${ks} CW=${CW} LW=${LW} grand=${grand}/>` : XL && html`<div class="vm-plus" id="vm-plus">${XL.map(l => html`<div class="vm-xl"><span class="vm-xn">${l.n}<small>${l.u}</small></span></div><div class=${'vm-row vm-x' + (l.k ? ' ' + l.k : '')} style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${l.c}</div>`)}</div>`}
     </div></div></div>
     <p class=${'vm-leg' + (HPLUS ? ' vm-leg2' : '')}><span>Pluie (mm)${pp ? ' · risque (%)' : ''} · vent et <b>rafales</b> (km/h)${DH < N ? ` · toutes les 3 h au-delà de ${titre(DH)}` : ''}</span>${HPLUS && html`<button type="button" class="vm-hp" aria-expanded=${hp} aria-controls="vm-plus" onClick=${basc}>${hp ? 'Moins de données' : 'Plus de données'}<i aria-hidden="true">${hp ? '▴' : '▾'}</i></button>`}${!grand && !HPLUS && html`<span>Faites glisser →</span>`}</p>
     </section>`;
