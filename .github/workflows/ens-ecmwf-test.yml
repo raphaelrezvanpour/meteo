@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy requests
-      - name: Recalage de la fiabilité (vérification de l'essai : 22 runs, 54 stations)
+      - name: "Recalage de la fiabilité (vérification de l'essai, 22 runs, 54 stations)"
         run: |
           git fetch -q --depth 1 origin essai-ens-ecmwf-resultats && mkdir -p v && git archive FETCH_HEAD verif | tar -x -C v
           mkdir -p res && python outils/ens_fiab_recalage.py v/verif res/recalage.json 2>&1 | tee res/recalage.txt
