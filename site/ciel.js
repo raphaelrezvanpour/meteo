@@ -435,12 +435,13 @@
     var tc = lum === 'aube' ? [40, 22, 52] : [10, 22, 46], C = {};
     ['far', 'mid', 'front', 'snow', 'mist'].forEach(function (x) { C[x] = mixA(rgb(P[x]), tc, a); });
     var sky = rgb(P.sky[2]), R = rng('toscane'), big = w > W, nuit = lum === 'nuit', aube = lum === 'aube', MT = big ? 60 : 0, sc = big ? 1 : .7;
-    // couleurs tirées des mêmes plans que la montagne et la ville (C.far, C.mid, C.front, déjà teintés par le ciel), avec juste une pointe
-    // de vert, de lavande et de blé : le décor reste reconnaissable sans attirer l'œil plus que les prévisions au-dessus
-    var K = (nuit ? .12 : aube ? .2 : .23) * (COUVERTS[kind] || kind === 'brouillard' ? .8 : 1);
-    // les grandes surfaces (collines, prairie) à peine teintées ; les deux champs, petits, gardent un peu plus de leur couleur ; la nuit, des champs aussi sombres que la colline
-    var loin = mixA(rgb(C.far), sky, .35), vert = mix(nuit ? mixA(rgb(C.mid), rgb(C.far), .3) : mixA(rgb(C.far), rgb(C.mid), .56), '#6F9563', K), vert2 = mix(mixA(rgb(C.mid), rgb(C.front), nuit ? .7 : .45), '#4F7352', K * .75), colline = mix(mixA(rgb(C.far), sky, .12), '#7C9C72', K * .6);
-    var lav = mix(nuit ? C.mid : mixA(rgb(C.far), rgb(C.mid), .5), '#9A86C6', K * 1.15), lav2 = mix(lav, C.mid, .14), ble = mix(nuit ? mixA(rgb(C.mid), rgb(C.far), .15) : mixA(rgb(C.far), rgb(C.mid), .3), '#D8B464', K * 1.8), ble2 = mix(ble, C.mid, .12);
+    // mêmes plans et mêmes valeurs que la montagne : lointain clair et bleuté, plans de plus en plus sombres vers l'avant (pas de voile gris) ;
+    // les champs gardent les teintes du plan, en rangs plus clairs et plus sombres, avec juste une pointe de lavande et de blé
+    var K = (nuit ? .1 : aube ? .16 : .2) * (COUVERTS[kind] || kind === 'brouillard' ? .7 : 1);
+    var loin = mixA(rgb(C.far), sky, .45), colline = C.far, mid2 = mixA(rgb(C.far), rgb(C.mid), .5);
+    var vert = mix(mid2, '#5F8C6A', K * .8), vert2 = mix(C.front, '#3F6650', K * .6);
+    var clair = function (c, t) { return mixA(rgb(c), [255, 255, 255], t); };
+    var lav = mix(clair(mid2, nuit ? .04 : .1), '#8F7CC4', K * 1.3), lav2 = mix(mid2, '#7A68B4', K), ble = mix(clair(mid2, nuit ? .05 : .14), '#D9B868', K * 1.5), ble2 = mix(mid2, '#C49F52', K * 1.1);
     var sombre = mixA(rgb(C.front), [6, 12, 24], .3);
     function m(hex, t) { return mix(C.far, hex, t); }
     var s = '<svg width="' + w + '" height="' + (hp + MT) + '" viewBox="0 0 ' + w + ' ' + (hp + MT) + '" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:' + (hp + MT) + 'px;display:block;overflow:hidden"><g transform="translate(0,' + MT + ')">';
