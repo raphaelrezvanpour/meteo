@@ -3516,7 +3516,13 @@ const FIAB3 = QS.get('fiab') !== 'v2', F3N = ['fiable', 'moyenne', 'incertaine']
 const f3Charge = (c, S) => !FIAB3 ? Promise.resolve(false) : (F3L[c.id] || (F3L[c.id] = s2Lieu(c).catch(() => null))).then(L => { if (!L || !L.M.f3 || !L.M.f3t) return false; const { M, row } = L; let n = 0;
   [...S.week, ...(S.jx || [])].forEach((d, i) => { if (d.f3) return; const j = (M.f3j || M.jours).indexOf(isoP(s2T0(i) + 432e5)), f = j >= 0 ? M.f3[j] : null, v = f ? f[0][row] : null;
     if (v == null || f[1][row] == null) { if (i >= 7 && d.fi != null) { d.conf = ''; d.fi = null; n++; } return; }   // jour sans fiabilité v3 : pas d'ancien pourcentage à côté des nouveaux mots
-    d.f3 = { n: v, r: M.f3t[f[1][row]], s: f[2] }; d.conf = F3CONF[v]; d.fi = null; n++; }); return n > 0; }).catch(() => false);
+    d.f3 = { n: v, r: f3Accorde(M.f3t[f[1][row]], s2Jour(L, isoP(s2T0(i) + 432e5))), s: f[2] }; d.conf = F3CONF[v]; d.fi = null; n++; }); return n > 0; }).catch(() => false);
+// fourchette de pluie de la raison (« seule la quantité varie un peu (0,9 à 2,3 mm) ») reprise des totaux des modèles que montre le tableau de la fenêtre
+// Scénarios : le calcul (fiab_v3.py) part des pluies brutes, le tableau de leurs moments arrondis, et peut compter un modèle que le tableau n'a pas
+// (ARPEGE au bout de sa portée) ; écrire deux chiffres différents au même endroit ne se justifie pas (vérification du 17/12)
+const f3Accorde = (t, J) => { if (!t || !J) return t; const L = J.mods.filter(m => m.k !== 'ens' && m.r != null); if (L.length < 2) return t;
+  const x = Math.min(...L.map(m => m.r)), y = Math.max(...L.map(m => m.r));
+  return t.replace(/\((\d+(?:,\d+)?) à (\d+(?:,\d+)?)(\s|\u00a0)mm\)/, (a, u, v, sp) => s2mm(x) === s2mm(y) ? a : `(${s2mm(x)} à ${s2mm(y)}${sp}mm)`); };
 // sous-titre de la fenêtre Scénarios : « Fiable : pluie le soir pour tous les modèles… », « Fiabilité moyenne : les modèles hésitent entre 2,5 et 16 mm. »
 const f3Sous = d => d.f3 ? `${['Fiable', 'Fiabilité moyenne', 'Incertaine'][d.f3.n]} : ${d.f3.r.charAt(0).toLowerCase() + d.f3.r.slice(1)}` : null;
 // début du jour i (minuit, heure de Paris), comme scenarios()
@@ -3534,28 +3540,57 @@ const s2Liste = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' e
 const s2Noms = L => s2Liste(L.map(m => S2N[m.k][0]));
 // phrase qui explique notre chiffre quand les modèles divergent (calculée, rien d'écrit à la main)
 function s2Phrase(J, d, nous) {
-  const by = k => J.mods.find(m => m.k === k), P = [], eau = (d.R || 0), pl = d.sn > 0 ? 'des précipitations' : 'de la pluie';
-  if (J.mode === 'h') { const A = by('aro'), O = ['arp', 'icon'].map(by).filter(Boolean); if (!A) return '';
-    const hum = (mo, s) => mo ? mo.map((v, q) => v >= s ? q : -1).filter(q => q >= 0) : [];
-    if (A.r < .3) { const W = O.filter(m => m.r >= 1);
-      P.push(W.length ? `AROME ne voit pas de pluie ; ${s2Noms(W)} en ${W.length > 1 ? 'voient' : 'voit'} (${s2Liste(W.map(m => s2mm(m.r) + NB + 'mm'))}), mais c’est AROME qui place les heures de pluie : notre prévision reste ${eau < .3 ? 'sèche' : 'presque sèche'}.` : 'Les trois modèles voient un temps sec.'); }
-    else { const ha = hum(A.mo, .2), ex = O.map(m => [m, hum(m.mo, .5).filter(q => (A.mo[q] || 0) < .2)]).filter(x => x[1].length);
-      const s1 = `AROME voit la pluie ${ha.length >= 3 ? 'sur presque toute la journée' : 'seulement ' + s2Liste(ha.map(q => S2MOML[q]))}`;
-      P.push(ex.length ? `${s1} ; ${ex.map(([m, q]) => `${S2N[m.k][0]} en voit aussi ${s2Liste(q.map(x => S2MOML[x]))} (${s2mm(q.reduce((a, x) => a + m.mo[x], 0))}${NB}mm)`).join(', ')}, ce qui n’entre pas dans notre prévision.` : `${s1}, comme ${s2Noms(O)}.`);
-      const plus = O.filter(m => m.r > A.r * 1.15 + .2), moins = O.filter(m => m.r < A.r * .85 - .2);
-      if (eau > A.r * 1.15 + .15 && plus.length) P.push(`${s2Noms(plus)}, plus arrosé${plus.length > 1 ? 's' : ''} aux mêmes heures, ${plus.length > 1 ? 'font' : 'fait'} monter la quantité d’AROME : ${s2mm(A.r)} → ${s2mm(eau)}${NB}mm.`);
-      else if (eau < A.r * .85 - .15 && moins.length) P.push(`${s2Noms(moins)}, moins arrosé${moins.length > 1 ? 's' : ''}, ${moins.length > 1 ? 'font' : 'fait'} baisser la quantité d’AROME : ${s2mm(A.r)} → ${s2mm(eau)}${NB}mm.`); } }
-  else { const L = J.mods.filter(m => m.k !== 'ens'), W = L.filter(m => m.r >= 1), S = L.filter(m => m.r < 1), n = L.length;
-    if (!W.length) P.push('Les modèles voient un temps sec.');
-    else if (W.length === n) P.push(`Tous les modèles voient ${pl} (${s2Liste([...new Set([Math.min(...W.map(m => m.r)), Math.max(...W.map(m => m.r))].map(v => s2mm(v)))]).replace(' et ', ' à ')}${NB}mm) : notre prévision prend, heure par heure, la valeur du milieu, soit ${s2mm(eau)}${NB}mm sur la journée.`);
-    else if (W.length > n / 2) P.push(`${W.length} modèles sur ${n} voient ${pl} : notre prévision suit la majorité, même si ${s2Noms(S)} ${S.length > 1 ? 'restent' : 'reste'} au sec.`);
-    else if (W.length < n / 2) P.push(`Seul${W.length > 1 ? 's' : ''} ${s2Noms(W)} ${W.length > 1 ? 'voient' : 'voit'} ${pl} (${s2Liste(W.map(m => s2mm(m.r) + NB + 'mm'))}) : ${eau < 1 ? 'la majorité reste au sec, notre prévision aussi.' : `notre prévision n’en garde que les heures où la majorité voit aussi ${pl}.`}`);
-    else P.push(`Les modèles sont partagés : ${s2Noms(W)} ${W.length > 1 ? 'voient' : 'voit'} ${pl}, ${s2Noms(S)} non ; notre prévision prend la valeur médiane.`);
-    const e = by('ens'); if (e && J.w[2] > 0) P.push(`L’ensemble GEFS, qui entre dans notre prévision à cette échéance, donne ${e.r >= .5 ? s2mm(e.r) + NB + 'mm' : 'un temps sec'}.`); }
-  const hx = J.mods.map(m => d.hi + m.dx); if (hx.length > 1 && Math.max(...hx) - Math.min(...hx) >= 3) P.push(`Écart de ${Math.round(Math.max(...hx) - Math.min(...hx))}° sur le maxi selon les modèles.`);
+  // Réécrite le 17/12 (remarque de Raph : « soit 15 mm, la valeur du milieu » alors que les modèles donnaient 16 à 24 mm) : la phrase ne décrit plus
+  // la recette, elle constate ce que montre le tableau. Chaque chiffre cité est celui d'une ligne du tableau ; chaque mot (« entre », « moins que »,
+  // « ne retient pas ») est vérifié sur ces chiffres avant d'être écrit.
+  const L = J.mods.filter(m => m.k !== 'ens'), E = J.mods.find(m => m.k === 'ens'), n = L.length, eau = d.R || 0, P = [];
+  const pl = d.sn > 0 ? 'des précipitations' : 'de la pluie', la = d.sn > 0 ? 'les précipitations' : 'la pluie', nom = m => S2N[m.k][0];
+  const W = L.filter(m => m.r >= .3), S = L.filter(m => m.r < .3), tous = `Les ${['', 'un', 'deux', 'trois', 'quatre', 'cinq'][n] || n} modèles`;
+  const mm = v => s2mm(v) + NB + 'mm', fourch = a => { const x = Math.min(...a.map(m => m.r)), y = Math.max(...a.map(m => m.r)); return s2mm(x) === s2mm(y) ? mm(x) : `${s2mm(x)} à ${mm(y)}`; };
+  const det = L.every(m => m.mo) && nous;
+  if (!W.length) P.push(`${tous} voient un temps sec${L.some(m => m.r >= .1) ? ' ou presque' : ''}.`);
+  else if (det) {
+    // moments où la pluie est vue par tous, par la plupart, par un seul ; et ce qu'en garde notre prévision (sa propre ligne du tableau)
+    const vu = q => L.filter(m => (m.mo[q] || 0) >= .2), Tq = [0, 1, 2, 3].filter(q => vu(q).length === n), Mq = [0, 1, 2, 3].filter(q => vu(q).length > n / 2 && vu(q).length < n);
+    if (Tq.length) P.push(`${tous} voient ${la} ${s2Liste(Tq.map(q => S2MOML[q]))}${Mq.length ? `, la plupart aussi ${s2Liste(Mq.map(q => S2MOML[q]))}` : ''}.`);
+    else if (Mq.length) P.push(`La plupart des modèles voient ${la} ${s2Liste(Mq.map(q => S2MOML[q]))}.`);
+    else P.push(`${MAJ(s2Liste(W.map(nom)))} ${W.length > 1 ? 'voient' : 'voit'} ${pl}, mais pas aux mêmes moments.`);
+    // moments vus par une minorité, regroupés par modèle (« ICON en voit aussi l'après-midi (0,8 mm) et le soir (0,4 mm) »)
+    const Q = [0, 1, 2, 3].filter(q => vu(q).length && vu(q).length <= n / 2 && (Tq.length || Mq.length)), G = {};
+    Q.forEach(q => { const c = vu(q).map(m => m.k).join('+'); (G[c] = G[c] || []).push(q); });
+    Object.entries(G).forEach(([c, qs]) => { const V_ = vu(qs[0]), g = qs.reduce((a, q) => a + (nous[q] || 0), 0);
+      const moy = q => V_.reduce((a, m) => a + m.mo[q], 0) / V_.length;
+      P.push(`${s2Liste(V_.map(nom))} en ${V_.length > 1 ? 'voient' : 'voit'} aussi ${s2Liste(qs.map(q => `${S2MOML[q]} (${mm(moy(q))})`))} : ${g < .1 ? `notre prévision ne ${qs.length > 1 ? 'les' : 'le'} retient pas` : `notre prévision en garde ${mm(g)}`}.`); });
+  } else if (W.length === n) P.push(`${tous} voient ${pl} (${fourch(L)}).`);
+  else if (W.length > n / 2) P.push(`${MAJ(s2Liste(W.map(nom)))} ${W.length > 1 ? 'voient' : 'voit'} ${pl} (${fourch(W)}), ${s2Liste(S.map(nom))} ${S.length > 1 ? 'restent' : 'reste'} au sec.`);
+  else P.push(`Seul${W.length > 1 ? 's' : ''} ${s2Liste(W.map(nom))} ${W.length > 1 ? 'voient' : 'voit'} ${pl} (${fourch(W)}).`);
+  // la quantité : notre chiffre situé par rapport à ceux des modèles, sans affirmer de recette
+  // jour heure par heure que les modèles ne couvrent pas en entier (AROME s'arrête dans la journée) : leurs totaux ne valent que pour les nh premières
+  // heures ; on compare à notre prévision sur ces mêmes heures et on donne le total à part (avant : « 21 mm, plus que chacun des modèles » à côté
+  // d'un AROME à 3 mm qui ne couvrait que le début de la journée)
+  const part = J.mode === 'h' && J.nh < 24 && d.v && d.v.r;
+  const eauJ = part ? d.v.r.reduce((a, r, k) => a + (d.v.hr[k] < J.nh ? r || 0 : 0), 0) : eau;
+  if (part && (W.length || eau >= .3)) {
+    const x = Math.min(...L.map(m => m.r)), y = Math.max(...L.map(m => m.r)), af = v => +s2mm(v).replace(',', '.');
+    const pos = eauJ < .3 ? '' : af(eauJ) < af(x) ? ', moins que chacun' : af(eauJ) > af(y) ? ', plus que chacun' : n > 1 && af(x) !== af(y) ? ', entre les modèles' : '';
+    P.push(`Les modèles ne couvrent que jusqu’à ${J.nh}${NB}h : sur ces heures, notre prévision donne ${eauJ < .3 ? 'un temps sec' : mm(eauJ)}${pos} ; sur toute la journée, ${eau < .3 ? 'un temps sec' : mm(eau)}.`); }
+  else if (W.length || eau >= .3) {
+    // tolérance : les chiffres affichés sont arrondis (0,1 mm sous 2 mm, puis 0,5 mm, puis 1 mm) ; « plus » ou « moins que chacun » seulement si ça se voit
+    const x = Math.min(...L.map(m => m.r)), y = Math.max(...L.map(m => m.r)), tol = v => Math.max(.15, .08 * v), lab = eau < .3 ? 'temps sec' : mm(eau);
+    const af = v => +s2mm(v).replace(',', '.'), E_ = af(eau), X_ = af(x), Y_ = af(y);   // comparaisons sur les chiffres affichés
+    const pos = eau < .3 ? (W.length > n / 2 ? 'malgré la plupart des modèles' : '') : E_ < X_ ? (eau < x - tol(x) ? 'moins que chacun des modèles' : 'un peu moins que chacun des modèles')
+      : E_ > Y_ ? (eau > y + tol(y) ? 'plus que chacun des modèles' : 'un peu plus que chacun des modèles') : n > 1 && X_ !== Y_ ? 'entre les modèles' : '';
+    if (E && J.w[2] > 0) { const md = [...L.map(m => m.r)].sort((a, b) => a - b), mi = md.length % 2 ? md[(md.length - 1) / 2] : (md[md.length / 2 - 1] + md[md.length / 2]) / 2;
+      const entre = Math.min(mi, E.r) - tol(Math.min(mi, E.r)) <= eau && eau <= Math.max(mi, E.r) + tol(Math.max(mi, E.r)) && Math.abs(mi - E.r) > tol(Math.max(mi, E.r));
+      P.push(`L’ensemble GEFS, qui compte beaucoup pour la pluie à cette échéance, donne ${E.r < .3 ? 'un temps sec' : mm(E.r)} : ${eau < .3 ? 'notre prévision reste sèche' : `notre prévision arrive à ${lab}${entre ? ', entre les modèles et lui' : ''}`}.`); }
+    else if (eau >= .3 || W.length) P.push(`Notre prévision : ${lab}${pos ? `, ${pos}` : ''}.`);
+  }
+  const hx = L.map(m => d.hi + m.dx), lx = L.map(m => d.lo + m.dn), r = a => Math.round(Math.max(...a)) - Math.round(Math.min(...a));
+  if (n > 1 && r(hx) >= 3) P.push(`Écart de ${r(hx)}° sur le maxi selon les modèles.`);
+  else if (n > 1 && r(lx) >= 3) P.push(`Écart de ${r(lx)}° sur le mini selon les modèles.`);
   return P.join(' '); }
 // rôle de chacun, en clair (pas de pourcentages)
-const s2Role = J => J.mode === 'h' ? 'AROME, le plus précis, compte le plus et place les heures de pluie ; ARPEGE et ICON ajustent la quantité et la température.'
+const s2Role = J => J.mode === 'h' ? 'AROME, le plus précis, compte le plus ; ARPEGE et ICON comptent aussi, pour l’heure et la quantité de pluie comme pour la température.'
   : `Au-delà de la portée d’AROME, notre prévision mélange ces modèles : ${J.mods.some(m => m.k === 'icon') ? 'ICON et IFS comptent le plus pour la température' : 'IFS compte le plus pour la température'} ; pour la pluie, elle suit ce que voit la majorité.${J.w[2] > 0 || J.w[0] > 0 ? ` À cette échéance, elle tient aussi compte de l’ensemble américain GEFS, ${J.w[2] >= Math.max(J.w[0], J.w[1]) ? 'surtout pour la pluie' : 'surtout pour la température'}.` : ''}`;
 // frise des 4 moments : une case par moment, teinte selon la pluie
 const s2Case = v => v == null ? html`<span class="s2-c s2-cv">—</span>` : html`<span class="s2-c" style=${`--p:${Math.min(1, Math.sqrt(v / 6)).toFixed(2)}`}>${v >= .1 ? s2mm(v) : ''}</span>`;
@@ -3756,7 +3791,10 @@ function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouver
   const ensP = J && J.mode === 'j' && Math.max(...J.w) > 0, Ln = J ? s3Num(J) : [], eau = d.R || 0;
   const titre = `${MAJ(d.p.j)} ${d.p.d}`, sous = f3Sous(d) || (!d.conf ? 'Fiabilité bonne' : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')}`);
   const qm = nous && eau >= .3 ? nous.indexOf(Math.max(...nous)) : -1, surtout = qm >= 0 && nous[qm] >= .6 * eau ? `, surtout ${S2MOML[qm]}` : '';
-  const np = eau < .3 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm${surtout}` : `${s2mm(d.rn)}${NB}mm de pluie${surtout}`;
+  // ce qui tombe, avec les mêmes chiffres que la ligne « Notre prévision » du tableau (eau totale d.R) : pluie et neige nommées chacune quand elles comptent
+  // (avant : « 0 mm de pluie » un jour de neige faible, « 2,1 mm de pluie » quand le tableau disait 4,2 mm d'eau, pluie et neige mêlées)
+  const rn = d.rn || 0, sn = d.sn || 0, pa = [rn >= .2 && `${s2mm(rn)}${NB}mm de pluie`, sn >= .5 ? `${cuN(sn)}${NB}cm de neige` : sn > 0 && eau - rn >= .2 ? 'quelques flocons' : null].filter(Boolean);
+  const np = eau < .3 ? 'temps sec' : (pa.length ? pa.join(' et ') : `${s2mm(eau)}${NB}mm de précipitations`) + (pa.length === 2 ? ` (${s2mm(eau)}${NB}mm d’eau en tout)` : '') + surtout;
   const chance = !pea ? null : qm >= 0 ? `Chances de pluie ${S2MOML[qm]} : ${pea[qm]}${NB}%` : Math.max(...pea) >= 20 ? `Chances de pluie : ${Math.max(...pea)}${NB}% au plus (${S2MOML[pea.indexOf(Math.max(...pea))]})` : null;
   const lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
   const liste = () => html`<ul class="sc-l">${R.S.map((s, n) => html`<li class="sc-s" style=${`--sc:${s.col}`}><span class="sc-pc"><b>${s.pc}${NB}%</b><i style=${`width:${s.pc}%`}/></span>
@@ -3777,7 +3815,7 @@ function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouver
     ${chance && html`<p class="s3-li">${chance}</p>`}`}
     ${s3Lignes(Ln, d).map(t => html`<p class="s3-li s3-wa">${t}</p>`)}
     ${contre && html`<p class="s3-li s3-wa">${contre}</p>`}
-    ${J.mode === 'h' && J.nh < 24 && html`<p class="scm-note">Les modèles couvrent ${J.nh} heures de cette journée ; la fin de soirée vient du mélange des jours.</p>`}
+    ${!SCV4 && J.mode === 'h' && J.nh < 24 && html`<p class="scm-note">Les modèles couvrent ${J.nh} heures de cette journée ; la fin de soirée vient du mélange des jours.</p>`}
     ${ensP && html`<h3 class="s2-t">Les scénarios des ensembles</h3><p class="sc-n">À cette échéance, ${nV} versions des ensembles mondiaux entrent aussi dans notre prévision.</p>
       ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : R ? liste() : html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>`}
       ${R && R.pourquoi && html`<p class="sc-pq"><b>Ce qui fera pencher la balance</b>${R.pourquoi}</p>`}`}
