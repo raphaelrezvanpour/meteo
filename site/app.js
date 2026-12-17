@@ -3676,6 +3676,22 @@ function S3Tab({ L, d, nous }) { const det = L.every(m => m.mo), tot = r => r < 
     <span/><span class="s3-h">Pluie</span><span class="s3-h">Mini</span><span class="s3-h">Maxi</span>
     <b class="s3-l">Notre prév.</b><b class="s3-tt">${(d.R || 0) < .05 ? 'sec' : s2mm(d.R) + NB + 'mm'}</b><b class="s3-tt">${fr(Math.round(d.lo))}°</b><b class="s3-tt">${fr(Math.round(d.hi))}°</b>
     ${L.map(m => html`<span class="s3-l"><i style=${`background:${S3COL[m.k]}`}/>${s3Nom(m)}</span><span class="s3-tt">${m.r < .05 ? 'sec' : s2mm(m.r) + NB + 'mm'}</span><span class="s3-tt">${fr(Math.round(d.lo + m.dn))}°</span><span class="s3-tt">${fr(Math.round(d.hi + m.dx))}°</span>`)}</div>`; }
+// maquette ?ens=barres (Raph, 17/12 au soir) : chaque version des ensembles en un bâton (pluie du jour, maxi ou mini), rangés du plus petit au plus grand
+// dans chaque ensemble (américain, européen, européen IA) ; trait pointillé : le milieu de l'ensemble ; trait plein : notre prévision
+const ENSB = QS.get('ens') === 'barres';
+function S3Ver({ R, G, d }) { const [v, setV] = useState('P');
+  const F = (G.fam || []).map(f => ({ f, a: R.V.filter(x => x.m >= f.debut && x.m < f.debut + f.n) })).filter(o => o.a.length >= 3);
+  const val = x => v === 'P' ? x.P : v === 'hi' ? x.hi : x.lo, nous = v === 'P' ? (d.R || 0) : v === 'hi' ? d.hi : d.lo;
+  const all = F.flatMap(o => o.a.map(val)), lo = v === 'P' ? 0 : Math.floor(Math.min(...all, nous)) - 1, hi = v === 'P' ? Math.max(2, Math.ceil(Math.max(...all, nous))) : Math.ceil(Math.max(...all, nous)) + 1;
+  const y = t => 100 * (t - lo) / (hi - lo), u = v === 'P' ? NB + 'mm' : '°', fmt = t => v === 'P' ? s2mm(t) : fr(Math.round(t));
+  return html`<div class="s3-vt" role="tablist">${[['P', 'Pluie'], ['hi', 'Maxi'], ['lo', 'Mini']].map(([k, t]) => html`<button type="button" role="tab" aria-selected=${v === k} class=${v === k ? 'on' : ''} onClick=${() => setV(k)}>${t}</button>`)}</div>
+    <p class="s3-vt2">Milieu des ${all.length} versions : <b>${fmt(scMed(all))}${u}</b> · notre prévision : <b>${fmt(nous)}${u}</b></p>
+    <div class="s3-vc"><span class="s3-vy"><b>${fmt(hi)}${u}</b><b>${fmt(lo)}${u}</b></span>
+      <div class="s3-vg">${F.map(o => { const a = o.a.map(val).sort((p, q) => p - q), m = scMed(a), col = (S3ENS[o.f.id] || [0, 0, '#7A869E'])[2];
+        return html`<div class="s3-vf" style=${`flex:${a.length}`}><div class="s3-vb">${a.map(t => html`<i style=${`height:${Math.max(.8, y(t))}%;background:${col}`}/>`)}
+          <span class="s3-vm" style=${`bottom:${y(m)}%`}/></div><small><b>${(S3ENS[o.f.id] || [o.f.nom])[0]}</b>milieu ${fmt(m)}${u}</small></div>`; })}
+        <span class="s3-vn" style=${`top:calc(var(--h) * ${(1 - y(nous) / 100).toFixed(3)})`}><em>notre prévision ${fmt(nous)}${u}</em></span></div></div>
+    <p class="s3-vl"><span><i class="s3-vl1"/>milieu de chaque ensemble</span><span><i class="s3-vl2"/>notre prévision</span><span>un bâton = une version</span></p>`; }
 // avis des ensembles mondiaux, dernière partie du détail (jours où ils n'entrent pas dans notre prévision) : scénarios en barres, puis chaque ensemble
 // en deux petits traits (pluie et températures de la moitié centrale de ses versions), comme les modèles plus haut
 const S3ENS = { gefs: ['Américain', 'GEFS, NOAA', '#C98A2B'], ifs: ['Européen', 'IFS ENS, ECMWF', '#5C6BC0'], aifs: ['Européen IA', 'AIFS ENS, ECMWF', '#8D6BB8'] };
@@ -3741,8 +3757,8 @@ function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouver
     ${contre && html`<p class="s2-contre">${contre}</p>`}
     ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : !R ? html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>` : html`${liste()}
       ${R.pourquoi && html`<p class="sc-pq"><b>Ce qui les fait hésiter</b>${R.pourquoi}</p>`}
-      <h3 class="s2-t">Les ensembles, un par un</h3><${S2Ens} R=${R} G=${G}/>
-      <button type="button" class="sc-plus" aria-expanded=${plus} onClick=${() => setPlus(!plus)}>${plus ? 'Masquer les données' : 'Voir les données'}<span aria-hidden="true">${plus ? '▴' : '▾'}</span></button>${plus && html`<${ScD} R=${R} G=${G} d=${d}/>`}`}`;
+      ${ENSB ? html`<h3 class="s2-t">Chaque version, une par une</h3><${S3Ver} R=${R} G=${G} d=${d}/>` : html`<h3 class="s2-t">Les ensembles, un par un</h3><${S2Ens} R=${R} G=${G}/>
+      <button type="button" class="sc-plus" aria-expanded=${plus} onClick=${() => setPlus(!plus)}>${plus ? 'Masquer les données' : 'Voir les données'}<span aria-hidden="true">${plus ? '▴' : '▾'}</span></button>${plus && html`<${ScD} R=${R} G=${G} d=${d}/>`}`}`}`;
   return html`<${FenD} t=${titre} sous=${sous} x=${x}>
     ${L === undefined ? html`<p class="sc-att">Chargement…</p>` : html`
     <p class="s3-np">Notre prévision : <b>${np}</b> · <span class="s3-nw">${fr(Math.round(d.lo))}° → ${fr(Math.round(d.hi))}°</span></p>
