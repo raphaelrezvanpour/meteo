@@ -1054,7 +1054,8 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   const avL = useRef(null), versObs = () => { if (!vSt && !vRad) avL.current = L; if (L !== 'ciel' && L !== 'pluie') setL('ciel'); bascule('radar'); MOTEUR.chargeObsC().then(() => rel(x => x + 1)).catch(() => {}); };
   useEffect(() => { if (vSt && op === 'fx' && !obRaf(OC)) setOp0('v'); });   // rafales disparues des données : retour au vent moyen
   if (vSt) { const V = MOTEUR.obv; V.k = op === 't' || op === 'tn' || op === 'tx' ? op : op === 'v' ? 'v' : ''; V.ap = apl && OBK[op][5] ? 1 : 0; V.h = -1; }
-  useEffect(() => { if (rad && !obs && !(rad === 'st' && stOk) && !(rok && rok[1] === 'ch')) { setRad(false); setT(TNOW()); } }, [L]);   // (passage radar ↔ stations en cours : la couche change avant la fin du chargement) useEffect(() => () => { RM.on = false; RM.k = 'radar'; RM.pl = false; }, []); useEffect(() => { if (radOk) MOTEUR.chargePi().then(p => p && rel(x => x + 1)); }, [radOk]);
+  useEffect(() => { if (rad && !obs && !(rad === 'st' && stOk) && !(rok && rok[1] === 'ch')) { setRad(false); setT(TNOW()); } }, [L]);   // (passage radar ↔ stations en cours : la couche change avant la fin du chargement)
+  useEffect(() => () => { RM.on = false; RM.k = 'radar'; RM.pl = false; }, []); useEffect(() => { if (radOk) MOTEUR.chargePi().then(p => p && rel(x => x + 1)); }, [radOk]);
   // radar rechargé en arrière-plan (nouvelle image) : si on regardait la dernière image, on suit la nouvelle
   useEffect(() => MOTEUR.surRadar(() => rel(x => x + 1)), []);
   // nuages observés : comme le radar, on suit les nouvelles images satellite sans recharger la page (sat.json vérifié toutes les minutes)
