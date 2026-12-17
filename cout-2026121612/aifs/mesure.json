@@ -1,0 +1,48 @@
+{
+ "modele": "aifs",
+ "run": "2026-12-16T12",
+ "membres": 51,
+ "echeances": 60,
+ "hmax": 360,
+ "champs": [
+  "2t",
+  "tp",
+  "t850",
+  "msl",
+  "vent"
+ ],
+ "volume_messages_Mo": {
+  "t850": 766.5,
+  "msl": 1536.8,
+  "vent": 4166.6,
+  "2t": 879.1,
+  "tp": 1607.4
+ },
+ "volume_total_Mo": 8956.4,
+ "duree_telechargement_s": 1146,
+ "decodage_cpu_s": 317,
+ "processus": 4,
+ "fils": 12,
+ "manquants": {
+  "2t": 0,
+  "tp": 0,
+  "t850": 0,
+  "msl": 0,
+  "vent": 0
+ },
+ "octets_recus_Mo": 9041.2,
+ "requetes": 16879,
+ "reponses_503": 1575,
+ "autres_erreurs": 1,
+ "miroirs": {
+  "ecmwf-forecasts.s3.eu-central-1.amazonaws.com": {
+   "requetes": 14277,
+   "Mo": 7643.3
+  },
+  "storage.googleapis.com": {
+   "requetes": 2602,
+   "Mo": 1398.0
+  }
+ },
+ "duree_par_echeance_s": 66.4
+}
