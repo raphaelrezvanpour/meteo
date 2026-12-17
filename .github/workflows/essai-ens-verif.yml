@@ -1,0 +1,60 @@
+name: Essai ensembles ECMWF - vérification (jetable)
+# Essai seulement (branche essai-ens-ecmwf-verif) : vérification rétroactive GEFS / IFS ENS / AIFS ENS contre les mesures Météo-France. Ne publie rien ailleurs que sur essai-ens-ecmwf-resultats.
+on:
+  push:
+    branches: [essai-ens-ecmwf-verif]
+    paths: ['outils/essai_ens_verif.py', '.github/workflows/essai-ens-verif.yml']
+permissions:
+  contents: write
+env:
+  PYTHONUNBUFFERED: '1'
+  DEBUT: '2026-11-22'
+  FIN: '2026-12-13'
+jobs:
+  prev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        t: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy requests eccodes eccodeslib
+      - name: Stations (lecture seule des branches historique et essai)
+        run: |
+          mkdir -p obs
+          git fetch -q --depth 1 --filter=blob:none origin historique && git show FETCH_HEAD:obs/stations.csv > obs/stations.csv
+          git show origin/essai:outils/verif_stations.json > outils/verif_stations.json
+          git show origin/essai:villes.json > villes.json
+      - run: python outils/essai_ens_verif.py prev --sortie verif/t${{ matrix.t }} --debut $DEBUT --fin $FIN --tranche ${{ matrix.t }}/8 --proc 3 2>&1 | tee journal.txt; cp journal.txt verif/t${{ matrix.t }}/ || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'verif-${{ matrix.t }}', path: verif, retention-days: 3 }
+  rapport:
+    needs: prev
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy requests
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'verif-*', path: verif, merge-multiple: true }
+      - run: python outils/essai_ens_verif.py rapport --sortie verif 2>&1 | tee verif/rapport.txt
+      - name: Résultats sur la branche essai-ens-ecmwf-resultats (jamais main, essai ni modeles)
+        if: always()
+        run: |
+          mkdir -p /tmp/pub && cp -r verif /tmp/pub/verif
+          git config user.name "essai-ens" && git config user.email "essai-ens@users.noreply.github.com"
+          for k in 1 2 3; do
+            if git fetch -q origin essai-ens-ecmwf-resultats; then git checkout -q -f -B resu FETCH_HEAD; else git checkout -q --orphan resu && git rm -rq --cached . && git clean -fdxq; fi
+            rm -rf verif && cp -r /tmp/pub/verif . && git add verif && git commit -qm "Essai ensembles ECMWF : vérification $DEBUT - $FIN" && git push -q origin resu:essai-ens-ecmwf-resultats && break
+            sleep 10
+          done
