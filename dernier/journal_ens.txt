@@ -1,0 +1,39 @@
+/home/runner/work/meteo/meteo/outils/cartes_ensembles.py:81: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  t = dt.datetime.utcnow().replace(minute=0, second=0, microsecond=0)
+[   2.8 s] run 2026-12-16T12:00:00Z GEFS 31 membres + IFS ENS 51 membres + AIFS ENS 51 membres , +6 à +360 h
+[  40.9 s] GEFS téléchargé : 8060 champs, 11160 requêtes, 1156 Mo en 41 s
+[  67.6 s]   CEPMMT : 30/120 échéances ; IFS ENS 1586 Mo, 3532 requêtes, 327 réponses 503 ; AIFS ENS 1088 Mo, 2867 requêtes, 258 réponses 503 ; 65 s
+[ 124.6 s]   CEPMMT : 60/120 échéances ; IFS ENS 3405 Mo, 7296 requêtes, 635 réponses 503 ; AIFS ENS 2210 Mo, 5532 requêtes, 434 réponses 503 ; 122 s
+[ 171.8 s]   CEPMMT : 90/120 échéances ; IFS ENS 4742 Mo, 10154 requêtes, 787 réponses 503 ; AIFS ENS 3379 Mo, 8374 requêtes, 654 réponses 503 ; 169 s
+[ 222.9 s]   CEPMMT : 120/120 échéances ; IFS ENS 5640 Mo, 12332 requêtes, 1001 réponses 503 ; AIFS ENS 4248 Mo, 10579 requêtes, 957 réponses 503 ; 220 s
+[ 223.0 s]   IFS ENS : manquants (membre × échéance) {'t2m': 0, 't850': 0, 'tp': 0, 'sf': 0, 'gust': 0} ; unités {'gust': 'm s**-1', 'tp': 'm', 't2m': 'K', 'sf': 'm of water equivalent', 't850': 'K'} ; 5640 Mo, 12332 requêtes, 1001 réponses 503, 2 autres erreurs, décodage 163 s
+[ 223.1 s]   AIFS ENS : manquants (membre × échéance) {'t2m': 0, 't850': 0, 'tp': 0, 'sf': 0, 'gust': 2040} ; unités {'t850': 'K', 't2m': 'K', 'sf': 'kg m**-2', 'tp': 'kg m**-2'} ; 4248 Mo, 10579 requêtes, 957 réponses 503, 4 autres erreurs, décodage 134 s
+[ 223.1 s] téléchargé en tout : 11044 Mo en 223 s ; par ensemble (Mo) {'gefs': 1156, 'ifs': 5640, 'aifs': 4248}
+[ 223.1 s] manquants (membre × échéance) : {'apcp': 6120, 'csnow': 0, 't2m': 0, 't850': 0, 'gust': 0} ; 133 membres
+[ 248.1 s] cartes : 9 × 19 images
+[ 248.3 s] panaches : 704 points
+[ 248.3 s] rendu en 25 s ; sortie 40.0 Mo
+[ 248.4 s] fiabilité : 14 jours (2026-12-17 au 2026-12-30), fiab.npz
+	Command being timed: "python outils/cartes_ensembles.py pub/ens --familles gefs,ifs,aifs"
+	User time (seconds): 419.21
+	System time (seconds): 27.72
+	Percent of CPU this job got: 179%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:09.52
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1570244
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 5
+	Minor (reclaiming a frame) page faults: 3517191
+	Voluntary context switches: 1172344
+	Involuntary context switches: 152608
+	Swaps: 0
+	File system inputs: 4600
+	File system outputs: 82488
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

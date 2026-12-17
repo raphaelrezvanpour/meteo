@@ -1,0 +1,18 @@
+runs : 22 ; stations : 54
+mesures : 32697 heures
+/home/runner/work/meteo/meteo/outils/ens_fiab_recalage.py:85: RuntimeWarning: Mean of empty slice
+  eT = np.nanmean(np.abs(fT - yT), 0); okR = ((fR >= 1) == (yR >= 1)) | (np.abs(fR - yR) < 1)
+
+=== proxy de notre prévision : IFS ; 8481 cas, 56% de jours réussis ; écart type moyen de T : GEFS 1.42 °C, 133 membres 1.88 °C
+  actuelle      : note moyenne 66.7 ; parts fiable / incertain 42% / 24% ; AUC 0.690 ; réussite fiable / moyen / incertain 72% / 55% / 32%
+  133 sans recalage : a = 10, c = +0 ; note moyenne 61.6 ; parts 32% / 28% ; AUC 0.713 ; réussite 77% / 57% / 32%
+  133 recalée   : a = 10, c = +5 ; note moyenne 66.5 ; parts 41% / 22% ; AUC 0.713 ; réussite 74% / 53% / 30%
+  par jour (actuelle -> 133 brute -> 133 recalée ; part réussie) : J+1 85->80->85 (77%) | J+2 81->76->81 (73%) | J+3 75->71->76 (67%) | J+4 70->65->70 (61%) | J+5 63->58->63 (56%) | J+6 57->52->57 (43%) | J+7 49->44->49 (33%) | J+8 42->37->42 (29%)
+  meilleurs candidats : a=10 c=+5 écart parts 0.035 AUC 0.713 ; a=10 c=+6 écart parts 0.036 AUC 0.713 ; a=9 c=+4 écart parts 0.039 AUC 0.711 ; a=10 c=+4 écart parts 0.041 AUC 0.713 ; a=9 c=+3 écart parts 0.045 AUC 0.711 ; a=8 c=+2 écart parts 0.046 AUC 0.709 ; a=9 c=+2 écart parts 0.047 AUC 0.711 ; a=10 c=+3 écart parts 0.051 AUC 0.713
+
+=== proxy de notre prévision : médiane ; 8481 cas, 67% de jours réussis ; écart type moyen de T : GEFS 1.42 °C, 133 membres 1.88 °C
+  actuelle      : note moyenne 66.7 ; parts fiable / incertain 42% / 24% ; AUC 0.678 ; réussite fiable / moyen / incertain 81% / 66% / 47%
+  133 sans recalage : a = 10, c = +0 ; note moyenne 61.6 ; parts 32% / 28% ; AUC 0.692 ; réussite 83% / 69% / 48%
+  133 recalée   : a = 10, c = +5 ; note moyenne 66.5 ; parts 41% / 22% ; AUC 0.692 ; réussite 81% / 66% / 45%
+  par jour (actuelle -> 133 brute -> 133 recalée ; part réussie) : J+1 85->80->85 (83%) | J+2 81->76->81 (81%) | J+3 75->71->76 (79%) | J+4 70->65->70 (74%) | J+5 63->58->63 (63%) | J+6 57->52->57 (58%) | J+7 49->44->49 (48%) | J+8 42->37->42 (43%)
+  meilleurs candidats : a=10 c=+5 écart parts 0.035 AUC 0.692 ; a=10 c=+6 écart parts 0.036 AUC 0.692 ; a=9 c=+4 écart parts 0.039 AUC 0.691 ; a=10 c=+4 écart parts 0.041 AUC 0.692 ; a=9 c=+3 écart parts 0.045 AUC 0.691 ; a=8 c=+2 écart parts 0.046 AUC 0.689 ; a=9 c=+2 écart parts 0.047 AUC 0.691 ; a=10 c=+3 écart parts 0.051 AUC 0.692
