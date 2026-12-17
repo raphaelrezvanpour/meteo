@@ -115,7 +115,7 @@ def note_133(pg, pe, ng, ne, st, ech):
 
 def fiabilite(la, lo, now=None, ix_q=None):
     t0 = time.time(); now = now or dt.datetime.now(UTC); re_, rg = runs(now)
-    GQ, MED = {}, {}; zg = zc = None
+    GQ, MED, Q3 = {}, {}, {}; zg = zc = None
     if re_ is None and rg is None: log('fiabilité : aucun ensemble disponible'); return None
     PE, PA, TA = {}, {}, {}
     if re_:
@@ -149,6 +149,7 @@ def fiabilite(la, lo, now=None, ix_q=None):
                         X = lambda c, f: np.array([f([R[(k, s)][c] if c in R[(k, s)] else R[(k, s)]['t'] for s in ss], axis=0) for k in MEMBRES]) - 273.15
                         V = dict(tx=X('x', np.max), tn=X('n', np.min), rr=np.clip(P, 0, None))
                         MED[D] = np.array([np.median(V[g], axis=0) for g in ('tx', 'tn', 'rr')], 'f4')   # médiane par maille (mélangée à notre prévision, modeles.glisse_jours)
+                        Q3[D] = np.array([np.quantile(V[g], (.1, .25, .75, .9), axis=0) for g in ('rr', 'tx', 'tn')], 'f2')   # fiabilité v3 (fiab_v3.ens_brut) : écart entre les versions
                         if iq is not None and ss[-1] <= 240:   # archive de l'étude, aux stations : moyenne et quantiles
                             GQ[D] = np.array([[V[g][:, iq].mean(axis=0) if q is None else np.quantile(V[g][:, iq], q, axis=0) for q in Q] for g in ('tx', 'tn', 'rr')], 'f4')
                     except Exception as e: log('ensemble américain : maxi, mini et pluie du jour indisponibles pour', D, repr(e)[:120])
@@ -183,4 +184,6 @@ def fiabilite(la, lo, now=None, ix_q=None):
                 gq=dict(dates=[d.isoformat() for d in sorted(GQ)], v=np.array([GQ[d] for d in sorted(GQ)], 'f4'), zg=zc[inv[ix_q]] if zc is not None else None) if GQ else None,
                 # médiane des 31 scénarios par jour UTC (maxi, mini en °C au relief GEFS zg, pluie en mm), aux points : glissement de notre prévision vers l'ensemble
                 med=dict(dates=[d.isoformat() for d in sorted(MED)], tx=np.array([MED[d][0] for d in sorted(MED)], 'f4')[:, inv], tn=np.array([MED[d][1] for d in sorted(MED)], 'f4')[:, inv],
-                         rr=np.array([MED[d][2] for d in sorted(MED)], 'f4')[:, inv], zg=zg, run=rg) if MED else None)
+                         rr=np.array([MED[d][2] for d in sorted(MED)], 'f4')[:, inv], zg=zg, run=rg) if MED else None,
+                # quantiles 10, 25, 75, 90 % des 31 versions (pluie, maxi, mini) par jour UTC, aux points : fiabilité v3 des jours J+5 et au-delà (collecte.fiab3_ens)
+                v3=dict(dates=[d.isoformat() for d in sorted(Q3)], q=np.array([Q3[d] for d in sorted(Q3)], 'f2')[..., inv]) if Q3 else None)

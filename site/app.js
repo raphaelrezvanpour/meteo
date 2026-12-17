@@ -3010,7 +3010,8 @@ function HeuresV({ S, c, t, setT, grand }) {
     </section>`;
 }
 
-const FIA = d => { const f = d.conf === 'Incertain' ? ['#D9653B', 'incertain'] : d.conf ? ['#E9A21C', 'moyen'] : ['#2FA866', 'fiable']; return d.fi != null ? [f[0], `${f[1]} · ${d.fi}${NB}%`, `${d.fi}${NB}%`] : [...f, f[1]]; };
+// fiabilité v3 (aperçu ?fiab=v3, 17/12) : trois mots et une raison, sans pourcentage (fiab_v3.py, m/<dép>.json « f3 », voir f3Charge)
+const FIA = d => { if (d.f3) return [F3C[d.f3.n], F3N[d.f3.n], F3N[d.f3.n]]; const f = d.conf === 'Incertain' ? ['#D9653B', 'incertain'] : d.conf ? ['#E9A21C', 'moyen'] : ['#2FA866', 'fiable']; return d.fi != null ? [f[0], `${f[1]} · ${d.fi}${NB}%`, `${d.fi}${NB}%`] : [...f, f[1]]; };
 function SeptM({ S, c }) {
   const W7 = S.week.slice(0, 7), lo = Math.min(...W7.map(d => d.lo)) - 1, hi = Math.max(...W7.map(d => d.hi)) + 1, Q = v => (v - lo) / (hi - lo) * 100;
   return html`<section class="vm-7"><h2>Les 7 prochains jours</h2>${W7.map((d, i) => { const f = FIA(d); return html`<button type="button" class="vm-j" onClick=${() => go(`jour-${c.id}-${i}`)} aria-label=${`Détail du ${d.p.j} ${d.p.d}`}>
@@ -3214,7 +3215,7 @@ function resume7(d, L, pv, z) {
 const J7h = ({ d, c, i, L, p6, pv, z }) => { const r = L && L.length ? resume7(d, L, pv, z) : null, R = useSc(d.conf ? c : null, d, i), n = R ? R.S.length : 0, why = !SCB && n === 1 ? scPourquoi1(R) : '';   // avec le bouton « Scénarios » sur tous les jours, l'explication est dans la feuille (Raph, 17/12)
   return html`<div class="t7jh t7ja"><span class="t7jd"><b>${MAJ(d.p.j)} ${d.p.d}</b>${(i < 7 || d.conf) && html`<${Fia7} d=${d}/>`}</span>
   ${(SCB || d.conf && n > 1) && html`<span class="t7jm t7jsc"><${ScBt} d=${d} c=${c} i=${i} n=${n}/></span>`}
-  <p class="t7jx">${r ? r.un : d.x}${why && html`<span class="t7ji">${why}</span>`}</p></div>`; };
+  <p class="t7jx">${r ? r.un : d.x}${why && html`<span class="t7ji">${why}</span>`}${d.f3 && html`<span class="t7f3"><i style=${`background:${F3C[d.f3.n]}`}/>${d.f3.r}</span>`}</p></div>`; };
 // ---------- scénarios d'un jour peu sûr (fiabilité moyenne ou basse) ----------
 // Les 133 versions des ensembles américain GEFS (NOAA, 31, domaine public) et européens IFS ENS et AIFS ENS (CEPMMT / ECMWF, 2 × 51, CC BY 4.0),
 // réunies par le job ens de cartes-modeles.yml (d/modeles/ens/), chaque version comptant autant ; à défaut (réunion absente ou de plus de 12 h plus
@@ -3364,7 +3365,7 @@ function ScF({ d, c, i, x }) {
   const R = G ? scenarios(G, d, i) : null, lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : SCB && R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
   const titre = `${MAJ(d.p.j)} ${d.p.d} : ${R ? (R.S.length > 1 ? R.S.length + ' scénarios' : 'un seul scénario') : 'scénarios'}`;
   const np = R ? (R.eau < 1 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm` : `${cu(d.rn)}${NB}mm de pluie`) : '';
-  const sous = !d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}${R && R.S.length === 1 ? ' : les modèles s’accordent sur le temps du jour' : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')} : les prévisions ne sont pas toutes d’accord`;
+  const sous = f3Sous(d) || (!d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}${R && R.S.length === 1 ? ' : les modèles s’accordent sur le temps du jour' : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')} : les prévisions ne sont pas toutes d’accord`);
   return html`<${FenD} t=${titre} sous=${sous} x=${x}>
     ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : !R ? html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>` : html`
     <p class="sc-np">Notre prévision : <b>${np}</b>, maxi ${fr(d.hi)}°, mini ${fr(d.lo)}°${R.nous ? html` · <span>c’est le scénario « ${R.nous.t.toLowerCase()} »</span>${R.nous !== R.S[0] && html`<span class="sc-npe"> : c’est ce que voient nos modèles principaux, les plus précis, même si la plupart des versions des ensembles penchent pour « ${R.S[0].t.toLowerCase()} »</span>`}` : R.entre ? html` · <span class="sc-npe">entre les scénarios ci-dessous</span>` : ''}</p>
@@ -3478,6 +3479,20 @@ const s2Jour = (L, D) => { if (!L) return null; const { M, row } = L, j = M.jour
     const mo = det ? [2, 3, 4, 5].map(f => g(f) == null ? null : g(f) / up) : null, r = det ? (mo.every(v => v == null) ? null : mo.reduce((a, v) => a + (v || 0), 0)) : g(2) == null ? null : g(2) / up;
     return { k, dx: g(0) == null ? null : g(0) / ut, dn: g(1) == null ? null : g(1) / ut, mo, r }; }).filter(m => m.dx != null && m.r != null);
   const F = M.fi[j]; return { mode: M.mode[j], nh: M.nh[j], w: M.ens[j] || [0, 0, 0], mods, fi: F ? F[0][row] : null, k1: F ? F[1][row] : null }; };
+// ---------- fiabilité v3 (aperçu ?fiab=v3, critique de Raph du 17/12) ----------
+// Fondée sur l'impact : écarts entre les modèles qui font notre prévision (J+1, J+2 : AROME, ARPEGE, ICON ; J+3, J+4 : IFS, ARPEGE, ICON, GFS) ou entre
+// les versions des ensembles (au-delà), comptés en catégories ressenties (sec, quelques gouttes, faible, modérée, forte), en degrés, en cm de neige,
+// en rafales, avec une tolérance de 2 h sur l'heure de la pluie (fiab_v3.py, collecte.fiab3_json). Trois mots (fiable, moyenne, incertaine) et UNE raison,
+// sans pourcentage : sur les jours archivés, aucun taux « juste X fois sur 10 » n'est encore assez sûr (outils/fiab_v3_cale.py, relancé chaque semaine).
+// Lue dans le même fichier que la fenêtre Scénarios (d/m/<dép>.json) ; posée sur les jours (d.f3, d.conf), si bien que la liste des jours, son bouton
+// Scénarios et la fenêtre montrent toujours la même chose. Sans ?fiab=v3 : rien ne change.
+const FIAB3 = QS.get('fiab') === 'v3', F3N = ['fiable', 'moyenne', 'incertaine'], F3C = ['#2FA866', '#E9A21C', '#D9653B'], F3CONF = ['', 'Assez incertain', 'Incertain'], F3L = {};
+const f3Charge = (c, S) => !FIAB3 ? Promise.resolve(false) : (F3L[c.id] || (F3L[c.id] = s2Lieu(c).catch(() => null))).then(L => { if (!L || !L.M.f3 || !L.M.f3t) return false; const { M, row } = L; let n = 0;
+  [...S.week, ...(S.jx || [])].forEach((d, i) => { if (d.f3) return; const j = (M.f3j || M.jours).indexOf(isoP(s2T0(i) + 432e5)), f = j >= 0 ? M.f3[j] : null, v = f ? f[0][row] : null;
+    if (v == null || f[1][row] == null) { if (i >= 7 && d.fi != null) { d.conf = ''; d.fi = null; n++; } return; }   // jour sans fiabilité v3 : pas d'ancien pourcentage à côté des nouveaux mots
+    d.f3 = { n: v, r: M.f3t[f[1][row]], s: f[2] }; d.conf = F3CONF[v]; d.fi = null; n++; }); return n > 0; }).catch(() => false);
+// sous-titre de la fenêtre Scénarios : « Fiable : pluie le soir pour tous les modèles… », « Fiabilité moyenne : les modèles hésitent entre 2,5 et 16 mm. »
+const f3Sous = d => d.f3 ? `${['Fiable', 'Fiabilité moyenne', 'Incertaine'][d.f3.n]} : ${d.f3.r.charAt(0).toLowerCase() + d.f3.r.slice(1)}` : null;
 // début du jour i (minuit, heure de Paris), comme scenarios()
 const s2T0 = i => Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T00:00:00Z') - (paris(Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T12:00:00Z')).h - 12) * 36e5;
 // notre prévision par moment (pluie des heures ou des pas du jour, rangés selon leur milieu)
@@ -3549,7 +3564,7 @@ function ScF2({ d, c, i, x }) {
   // pas encore de détail par modèle pour ce lieu (fichier m/ absent : avant la première collecte qui l'écrit, ou jour hors du fichier) : l'ancienne fenêtre
   if (L === null || (L && !J)) return html`<${ScF} d=${d} c=${c} i=${i} x=${x}/>`;
   const titre = `${MAJ(d.p.j)} ${d.p.d}`, np = (d.R || 0) < .3 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm` : `${s2mm(d.rn)}${NB}mm de pluie`;
-  const sous = fi != null ? `Fiabilité ${s2Conf(fi)} · ${fi}${NB}% : accord d’AROME, ARPEGE et ICON${pea ? ' et de l’ensemble AROME' : ''}` : !d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')}`;
+  const sous = f3Sous(d) || (fi != null ? `Fiabilité ${s2Conf(fi)} · ${fi}${NB}% : accord d’AROME, ARPEGE et ICON${pea ? ' et de l’ensemble AROME' : ''}` : !d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')}`);
   const lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
   const liste = () => html`<ul class="sc-l">${R.S.map((s, n) => html`<li class="sc-s" style=${`--sc:${s.col}`}><span class="sc-pc"><b>${s.pc}${NB}%</b><i style=${`width:${s.pc}%`}/></span>
       <${Ic} n=${s.ic} s=${40}/><span class="sc-tx"><small>${lab(n)}${ensP && s === R.nous ? html` · <em>notre prévision</em>` : ''}</small><b>${s.t}</b><span>${s.mm && html`${s.mm} · `}maxi ${fr(s.hi)}° · mini ${fr(s.lo)}°</span></span></li>`)}</ul>`;
@@ -3897,6 +3912,7 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   const tr = L.map((l, i) => { const v = [...l.map(o => o.t), ...(BD[i] || []).flat()], t1 = v.length ? Math.min(...v) : 0, t2 = v.length ? Math.max(...v) : 1, sp = Math.max(T7m, (t2 - t1) * e7), w = sp / e7, m = (t1 + t2) / 2; return { lo: m - w / 2, hi: m + w / 2, sp }; });
   // altitude du lieu (iso 0) : commune ou sommet, sinon la commune de même nom dans l'index (comme l'en-tête) ; aujourd'hui : heure actuelle (frise du jour en cours)
   const [, maj] = useState(0); useEffect(() => { if (!CI && !(c.com && c.com.z != null)) indexC().then(() => maj(x => x + 1)).catch(() => {}); }, [c]);
+  useEffect(() => { if (FIAB3) f3Charge(c, S).then(ok => ok && maj(x => x + 1)); }, [c, S]);   // fiabilité v3 (aperçu ?fiab=v3)
   const zl = c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z ?? null : null, pn = paris(Date.now()), hn = pn.h + new Date().getUTCMinutes() / 60;
   // limite pluie-neige de chaque créneau (o.ln, voir lim7) : en région de montagne seulement
   if (mont7(c, zl)) L.forEach((l, i) => l.forEach(o => { o.ln = lim7(c, S, D8[i], o, zl); }));
@@ -4068,6 +4084,7 @@ const FilA11y = ({ F }) => html`<div class="vh">${F.J.map(j => { const d = j.d;
 
 function Fil10({ S, c }) {
   const [, maj] = useState(0); useEffect(() => { if (!CI && !(c.com && c.com.z != null)) indexC().then(() => maj(x => x + 1)).catch(() => {}); }, [c]);
+  useEffect(() => { if (FIAB3) f3Charge(c, S).then(ok => ok && maj(x => x + 1)); }, [c, S]);   // fiabilité v3 (aperçu ?fiab=v3)
   const zl = c.com && c.com.z != null ? c.com.z : CI ? (CI.find(x => x.k === 'c' && x.s === slug(c.n) && x.dep === DEP(c)) || {}).z ?? null : null;
   const F = useMemo(() => { const f = filPrep(S, c, zl); f.z = zl; f.id = String(c.id).replace(/\W/g, ''); return f; }, [S, c, zl, !!CI]), [vw, setVw] = useState(0), big = vw >= 640, g = useMemo(() => filY(F, big), [F, big]);
   const ref = useMemo(() => filMemo(c.id, filSnap(F)), [c.id]), ch = useMemo(() => filDiff(F, ref), [F, ref]), nch = Object.keys(ch).length;

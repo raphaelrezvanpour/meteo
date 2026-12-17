@@ -516,7 +516,7 @@ def par_modele(FH, FJ, n, glis=None):
     PZ = ZoneInfo('Europe/Paris'); loc = lambda T: T.astimezone(PZ)
     def tab(L):   # liste (pas) de tableaux ou None -> pas x points (NaN)
         return np.array([np.full(n, np.nan, 'f4') if x is None else np.asarray(x, 'f4') for x in L], 'f4')
-    out = dict(jours=[], mode=[], nh=[], mods=[], ens=[], v={}, fi={})
+    out = dict(jours=[], mode=[], nh=[], mods=[], ens=[], v={}, fi={}, f3={}, f3src={}, ech=[])   # f3 : écarts bruts pour la fiabilité v3 (fiab_v3.py)
     blocs = []
     if FH:
         TH = FH['T']; jt = [loc(T).date().isoformat() for T in TH]; jr = [loc(T - dt.timedelta(minutes=30)) for T in TH]
@@ -544,7 +544,7 @@ def par_modele(FH, FJ, n, glis=None):
     for D, mode, nh, it, ir, hr in blocs:
         F = FH if mode == 'h' else FJ; mods = ['aro', 'arp', 'icon'] if mode == 'h' else ['ifs', 'arp', 'icon', 'gfs']
         TM = tab(F['tm'])[it]; PM = np.asarray(F['pm'], 'f4')[ir]; mxm, mnm = np.nanmax(TM, 0), np.nanmin(TM, 0)
-        mo = np.array(hr) // 6; V, brut, gard = {}, {}, []
+        mo = np.array(hr) // 6; V, brut, gard, v3 = {}, {}, [], {}
         for k in mods:
             T_, P_, off = series(F, k)
             if T_ is None or P_ is None: continue
@@ -556,14 +556,25 @@ def par_modele(FH, FJ, n, glis=None):
                 M4 = np.array([np.nansum(np.clip(Pk[mo == q], 0, None), 0) for q in range(4)])
             V[k] = np.vstack([np.where(ok, (tx - off) - mxm, np.nan), np.where(ok, (tn - off) - mnm, np.nan), np.where(ok, M4, np.nan)])   # 6 x points
             brut[k] = dict(r=M4.sum(0), tx=tx, tn=tn, mo=M4); gard.append(k)
+            with np.errstate(all='ignore'):   # fiabilité v3 : pluie de chaque pas, maxi et mini sans l'écart constant du modèle, neige (cm) aux pas à 0 °C ou moins
+                Pc = np.clip(np.nan_to_num(Pk), 0, None); Tp = T_[ir] - off
+                cm = np.nansum(Pc * (Tp <= 0) * np.interp(Tp, [-15, -8, -3, 0, 1], [1.5, 1.25, 1., .75, .6]), 0)   # cm par mm : table CMM du site
+            v3[k] = dict(r=np.where(ok, Pc.sum(0), np.nan), tx=np.where(ok, tx - off, np.nan), tn=np.where(ok, tn - off, np.nan), h=Pc, cm=np.where(ok, cm, np.nan))
         if not gard: continue
         w3 = [0., 0., 0.]; ech = (dt.date.fromisoformat(D) - loc((FH or FJ)['T'][0] - dt.timedelta(hours=1)).date()).days
         if mode == 'j' and glis and D in gi and float(np.max(glis['w'][gi[D]])) > 0:
             g = gi[D]; w3 = [round(float(x), 2) for x in (glis.get('w3') or [[glis['w'][g]] * 3] * len(glis['dates']))[g]]   # poids (maxi, mini, pluie) : le site n'en dit que l'ordre de grandeur
             r = np.asarray(glis['rr'][g], 'f4'); mo4 = np.full((4, n), np.nan, 'f4'); mo4[0] = r   # médiane GEFS : pluie du jour seule, dans la 1re case (pas de moments)
             V['ens'] = np.vstack([np.asarray(glis['tx'][g], 'f4') - mxm, np.asarray(glis['tn'][g], 'f4') - mnm, mo4]); gard.append('ens')
-        out['jours'].append(D); out['mode'].append(mode); out['nh'].append(nh); out['mods'].append(gard); out['ens'].append(w3)
+        out['jours'].append(D); out['mode'].append(mode); out['nh'].append(nh); out['mods'].append(gard); out['ens'].append(w3); out['ech'].append(ech)
         for k in gard: out['v'][(D, k)] = V[k]
+        try:   # fiabilité v3 (aperçu ?fiab=v3 du site) : écarts entre les modèles qui font la prévision de ce jour, en catégories ressenties (fiab_v3.py)
+            import fiab_v3 as F3
+            ks = [k for k in gard if k in v3]
+            if len(ks) >= 2:
+                dur = np.ones(len(ir)) if mode == 'h' else np.array([float(dts[i]) for i in ir])
+                out['f3'][D] = F3.compact(F3.brut_modeles([v3[k] for k in ks], np.array(hr, 'f8') + .5, dur)); out['f3src'][D] = mode
+        except Exception as e: print('fiabilité v3 indisponible pour', D, ':', repr(e)[:150], flush=True)
         if mode == 'h' and all(k in brut for k in ('aro', 'arp', 'icon')):
             import fiab_aro as FA
             x = FA.entrees([brut[k] for k in ('aro', 'arp', 'icon')]); k0 = dict(FA.K)

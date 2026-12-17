@@ -1,0 +1,192 @@
+"""Fiabilité « v3 » d'un jour : fondée sur l'IMPACT pour la personne, pas sur des rapports (critique de Raph du 17/12/2026).
+
+Principe : on compare ce que voient les modèles (ou les versions des ensembles) en catégories ressenties et en écarts absolus, puis on donne
+trois niveaux (fiable, moyenne, incertaine) et UNE phrase qui dit pourquoi. Pas de pourcentage affiché tant qu'il ne veut pas dire « juste X fois
+sur 10 dans des cas semblables » (voir outils/fiab_v3_cale.py, qui le mesure sur les jours archivés).
+
+Échelle continue de la pluie (et de la neige, en cm) : indice ip(mm) = 0 sec, 1 quelques gouttes, 2 faible, 3 modérée, 4 forte, linéaire entre les
+milieux des catégories (0 ; 0,5 ; 2,5 ; 9 ; 25 mm). Limites des catégories : 0,2 / 1 / 5 / 15 mm. Pas d'effet de seuil : 0,9 et 1,1 mm sont voisins
+(0,1 d'écart), 0,4 et 0,8 mm aussi (0,35), alors que 5 et 20 mm sont loin (1,3) et « quelques gouttes contre 15 mm » très loin (2,4).
+
+Ce qui compte (écart entre le plus haut et le plus bas des modèles ; pour les ensembles, écart entre les versions du bas et du haut, voir ens_brut) :
+  - pluie : écart d'indice ip (moyenne dès 1,3 : sec contre 2 mm, 5 contre 20 mm ; incertaine dès 2,0 : sec contre 4 mm, gouttes contre 15 mm) ;
+  - heures : seulement si au moins deux modèles voient 1 mm ; part de la pluie qui tombe à plus de 2 h de celle des autres (un décalage d'une
+    heure ne compte pas) ; au plus « moyenne » (le temps du jour est le même, seule l'heure change) ;
+  - neige (cm, d'après la température de chaque modèle, écart constant retiré, aux heures de précipitation : 0 °C ou moins) : même échelle que
+    la pluie, dès qu'un modèle voit 1 cm ; « pluie ou neige selon les modèles » quand tous voient des précipitations ;
+  - maxi et mini : écart en °C entre modèles (écart constant de chaque modèle retiré), rien en dessous de 1,5° ;
+  - rafales : seulement si un modèle dépasse 60 km/h (indice 0 sous 45, 1 à 60, 2 à 80, 3 à 100, 4 à 120 km/h).
+Chaque composante donne une note s (0 à 1 : fiable ; 1 à 2 : moyenne ; 2 et plus : incertaine) ; le jour prend la plus mauvaise, et la phrase
+vient de celle-là. Seuils : SEUILS, calés sur les jours archivés (outils/fiab_v3_cale.py ; voir son rapport).
+Échéances : J+1 et J+2 (jours « heure par heure ») : AROME, ARPEGE, ICON ; J+3 et J+4 : IFS, ARPEGE, ICON, GFS (mélange des jours) ;
+J+5 et au-delà : versions de l'ensemble américain GEFS (31) et probabilité de pluie de l'ensemble européen (51 versions)."""
+import numpy as np
+
+# --- échelles
+XP, YP = np.array([0, .5, 2.5, 9, 25, 60], 'f8'), np.arange(6, dtype='f8')          # pluie (mm) ou neige (cm) -> indice continu
+XV, YV = np.array([45, 60, 80, 100, 120], 'f8'), np.arange(5, dtype='f8')           # rafales (km/h) -> indice continu
+CAT_P = (.2, 1, 5, 15)                                                               # limites des catégories de pluie (mm)
+NOM_P = ('sec', 'quelques gouttes', 'pluie faible', 'pluie modérée', 'forte pluie')
+def ip(x): return np.interp(np.clip(np.asarray(x, 'f8'), 0, None), XP, YP, right=YP[-1])
+def iv(x): return np.interp(np.asarray(x, 'f8'), XV, YV, left=0, right=YV[-1])
+def cat(x): return np.searchsorted(CAT_P, np.asarray(x, 'f8'), side='right')
+
+# --- seuils de chaque composante : (début de « moyenne », début d'« incertaine ») ; heures : jamais plus que « moyenne »
+SEUILS = dict(pluie=(1.3, 2.0), heures=(.5, None), neige=(1.3, 2.0), maxi=(3.0, 5.0), mini=(3.5, 6.0), vent=(1.0, 1.75))
+COMPOS = ('pluie', 'heures', 'neige', 'maxi', 'mini', 'vent')
+NIVEAUX = ('fiable', 'moyenne', 'incertaine')
+DEC = 1.5   # écart de température en dessous duquel rien ne compte (°C)
+
+def _note(x, t1, t2):
+    """Note 0-3 d'une composante (0-1 fiable, 1-2 moyenne, 2+ incertaine), continue."""
+    x = np.nan_to_num(np.asarray(x, 'f8'))
+    if t2 is None: return np.minimum(np.interp(x, [0, t1, 2 * t1], [0, 1, 1.99]), 1.99)
+    return np.interp(x, [0, t1, t2, 2 * t2 - t1], [0, 1, 2, 3], right=3)
+
+def _proche(mid, dur, tol=2.):
+    """Matrice pas x pas : deux pas sont « à la même heure » si leurs milieux sont à moins de tol heures, pas compris (heure : +-2 h ; 3 h : pas voisins)."""
+    mid, dur = np.asarray(mid, 'f8'), np.asarray(dur, 'f8')
+    return np.abs(mid[:, None] - mid[None, :]) <= tol + np.maximum(dur[:, None], dur[None, :]) / 2 - .5
+
+def brut_modeles(M, mid=None, dur=None):
+    """Écarts bruts entre modèles, point par point.
+    M : liste de modèles, chacun dict(r : pluie du jour (mm), tx, tn (°C, écart constant au mélange déjà retiré), et facultatifs :
+        h : pluie de chaque pas (pas x points, mm), cm : neige du jour (cm), g : rafale maxi (km/h)). Valeurs NaN = absent.
+    mid, dur : milieu (heure locale) et durée (h) de chaque pas de h. Renvoie un dict de tableaux (points)."""
+    R = np.array([np.asarray(m['r'], 'f8') for m in M]); ok = np.isfinite(R)
+    with np.errstate(all='ignore'):
+        rmin, rmax = np.nanmin(R, 0), np.nanmax(R, 0)
+        TX = np.array([np.asarray(m['tx'], 'f8') for m in M]); TN = np.array([np.asarray(m['tn'], 'f8') for m in M])
+        o = dict(n=ok.sum(0), rmin=rmin, rmax=rmax, pluie=ip(rmax) - ip(rmin), nmouil=(R >= 1).sum(0), nsec=(R < .2).sum(0),
+                 maxi=np.nanmax(TX, 0) - np.nanmin(TX, 0), mini=np.nanmax(TN, 0) - np.nanmin(TN, 0), txmin=np.nanmin(TX, 0), txmax=np.nanmax(TX, 0),
+                 tnmin=np.nanmin(TN, 0), tnmax=np.nanmax(TN, 0))
+    n = R.shape[1]
+    # heures : part de la pluie d'un modèle qui tombe à plus de 2 h de toute pluie (>= 0,1 mm au pas) d'un autre modèle, entre modèles qui voient 1 mm
+    o['heures'] = np.zeros(n); o['heures0'] = np.zeros(n); o['mo'] = None
+    if mid is not None and all(m.get('h') is not None for m in M):
+        H = np.array([np.clip(np.nan_to_num(np.asarray(m['h'], 'f8')), 0, None) for m in M])   # modèles x pas x points
+        P2, P0 = _proche(mid, dur).astype('f8'), _proche(mid, dur, tol=.5).astype('f8')
+        vu = (H >= .1).astype('f8'); pres2 = np.einsum('ij,mjp->mip', P2, vu) > 0; pres0 = np.einsum('ij,mjp->mip', P0, vu) > 0
+        tot = H.sum(1); mo = R >= 1; acc2 = np.zeros(n); acc0 = np.zeros(n); nb = np.zeros(n)
+        for a in range(len(M)):
+            for b in range(len(M)):
+                if a == b: continue
+                w = mo[a] & mo[b]
+                with np.errstate(all='ignore'):
+                    f2 = (H[a] * pres2[b]).sum(0) / np.maximum(tot[a], 1e-9); f0 = (H[a] * pres0[b]).sum(0) / np.maximum(tot[a], 1e-9)
+                acc2 += np.where(w, 1 - f2, 0); acc0 += np.where(w, 1 - f0, 0); nb += w
+        o['heures'] = np.where(nb > 0, acc2 / np.maximum(nb, 1), 0); o['heures0'] = np.where(nb > 0, acc0 / np.maximum(nb, 1), 0)
+        # pluie de chaque moment (nuit, matin, après-midi, soir), moyenne des modèles : pour la phrase
+        q = np.clip((np.asarray(mid, 'f8') // 6).astype(int), 0, 3); M4 = np.array([H[:, q == k].sum(1) for k in range(4)])   # 4 x modèles x points
+        o['mo'] = M4.mean(1); o['mom'] = np.where(mo, M4.argmax(0), -1)   # moment le plus arrosé de chaque modèle qui voit 1 mm (-1 sinon)
+    # neige (cm) : dès qu'un modèle voit 1 cm
+    if all(m.get('cm') is not None for m in M):
+        CM = np.array([np.asarray(m['cm'], 'f8') for m in M])
+        with np.errstate(all='ignore'): cmin, cmax = np.nanmin(CM, 0), np.nanmax(CM, 0)
+        o.update(neige=np.where(cmax >= 1, ip(cmax) - ip(cmin), 0), cmmin=cmin, cmmax=cmax)
+    else: o.update(neige=np.zeros(n), cmmin=np.full(n, np.nan), cmmax=np.full(n, np.nan))
+    if all(m.get('g') is not None for m in M):
+        G = np.array([np.asarray(m['g'], 'f8') for m in M])
+        with np.errstate(all='ignore'): gmin, gmax = np.nanmin(G, 0), np.nanmax(G, 0)
+        o.update(vent=np.where(gmax >= 60, iv(gmax) - iv(gmin), 0), gmin=gmin, gmax=gmax)
+    else: o.update(vent=np.zeros(n), gmin=np.full(n, np.nan), gmax=np.full(n, np.nan))
+    o['ens'] = False
+    return o
+
+def ens_brut(Q, pe=None, pa=None):
+    """Mêmes écarts pour les ensembles (J+5 et au-delà), d'après les quantiles des versions GEFS au point.
+    Q : dict rr, tx, tn -> tableau (4 x points) des quantiles 10, 25, 75, 90 %. Écart retenu : moyenne de l'écart 10-90 % et de l'écart 25-75 %,
+    soit environ 2 écarts types : c'est l'écart attendu entre le plus haut et le plus bas de 3 ou 4 modèles tirés au hasard dans la même
+    incertitude (2 écarts types en moyenne pour 4 tirages), ce qui garde les mêmes seuils qu'entre modèles.
+    pe, pa : probabilité d'au moins 1 mm des ensembles européen et américain : s'ils se contredisent (écart de 0,4 ou plus), « moyenne » au moins."""
+    rr, tx, tn = (np.asarray(Q[k], 'f8') for k in ('rr', 'tx', 'tn'))
+    sp = lambda X, f=lambda v: v: ((f(X[3]) - f(X[0])) + (f(X[2]) - f(X[1]))) / 2
+    n = rr.shape[1]
+    # bornes de la phrase (rmin, rmax) : environ 17 et 83 % des versions, comme la note
+    o = dict(n=np.full(n, 31), rmin=(rr[0] + rr[1]) / 2, rmax=(rr[2] + rr[3]) / 2, pluie=sp(rr, ip),
+             maxi=sp(tx), mini=sp(tn), txmin=tx[0], txmax=tx[3], tnmin=tn[0], tnmax=tn[3],
+             heures=np.zeros(n), heures0=np.zeros(n), mo=None, neige=np.zeros(n), cmmin=np.full(n, np.nan), cmmax=np.full(n, np.nan),
+             vent=np.zeros(n), gmin=np.full(n, np.nan), gmax=np.full(n, np.nan), nmouil=(rr >= 1).sum(0), nsec=(rr < .2).sum(0), ens=True)
+    if pe is not None and pa is not None:
+        d = np.abs(np.asarray(pe, 'f8') - np.asarray(pa, 'f8')); o['contra'] = np.where(np.isfinite(d), d, 0)
+    return o
+
+def notes(o, S=None):
+    """Notes des composantes (dict), note du jour (la plus mauvaise), niveau (0 fiable, 1 moyenne, 2 incertaine), composante qui décide."""
+    S = S or SEUILS; N = {}
+    for k in COMPOS:
+        x = o[k]
+        if k in ('maxi', 'mini'): x = np.maximum(0, np.nan_to_num(x))   # les seuils comptent déjà la marge de 1,5°
+        if k == 'heures': x = np.where(o['nmouil'] >= 2, x, 0)
+        N[k] = _note(x, *S[k])
+    if 'contra' in o: N['contra'] = np.where(o['contra'] >= .4, 1.5, 0.)
+    A = np.array([N[k] for k in N]); s = A.max(0); i = A.argmax(0)
+    nv = np.where(s >= 2, 2, np.where(s >= 1, 1, 0))
+    return N, s, nv, np.array(list(N))[i]
+
+# --- phrase (une, courte, concrète)
+MOM = ('la nuit', 'le matin', 'l’après-midi', 'le soir')
+def _mm(v):
+    v = float(v)
+    return '0' if v < .05 else (f'{v:.1f}'.replace('.', ',').replace(',0', '') if v < 10 else str(int(round(v))))
+def _de(a, b, u):
+    a, b = _mm(a), _mm(b)
+    return f'{a}\u00a0{u}' if a == b else f'{a} à {b}\u00a0{u}'
+def _bas(v):
+    return 'un temps sec' if v < .2 else 'quelques gouttes' if v < 1 else f'{_mm(v)}\u00a0mm'
+def _moment(mo):
+    if mo is None or not np.isfinite(mo).all() or mo.sum() <= 0: return ''
+    f = mo / mo.sum(); k = [i for i in range(4) if f[i] >= .25]
+    if len(k) >= 3: return ' toute la journée'
+    if len(k) == 2 and k[1] - k[0] == 1: return f' {MOM[k[0]]} et {MOM[k[1]]}'
+    return f' {MOM[int(np.argmax(f))]}'
+def phrase(o, N, j, dec):
+    """Phrase du point j ; dec : composante qui décide (ou celle de la note la plus haute)."""
+    g = lambda k: float(o[k][j]) if o.get(k) is not None else float('nan')
+    qui = 'les scénarios' if o['ens'] else 'les modèles'; Qui = qui.capitalize(); tous = 'presque tous les scénarios' if o['ens'] else 'tous les modèles'
+    s = float(N[dec][j]); rmin, rmax = g('rmin'), g('rmax')
+    mo = o['mo'][:, j] if o.get('mo') is not None else None
+    if s >= 1:
+        if dec == 'pluie':
+            if rmax < 1: return f'{Qui} hésitent entre un temps sec et quelques gouttes.'
+            u = '\u00a0mm d’eau' if o['ens'] or g('cmmax') >= 1 else '\u00a0mm'   # ensembles (pas de type de précipitation) ou jour de neige : de l'eau, pluie ou neige
+            return f'{Qui} hésitent entre {_mm(rmin)} et {_mm(rmax)}{u}.' if rmin >= 1 else f'{Qui} hésitent entre {_bas(rmin)} et {_mm(rmax)}{u}.'
+        if dec == 'heures':
+            q = sorted(set(int(x) for x in o['mom'][:, j] if x >= 0)) if o.get('mom') is not None else []
+            return f'Pluie pour {tous}, mais pas aux mêmes heures ({" ou ".join(MOM[x] for x in q)} selon les modèles).' if len(q) >= 2 else f'Pluie pour {tous}, mais pas aux mêmes heures.'
+        if dec == 'neige':
+            a, b = int(round(g('cmmin'))), int(round(g('cmmax')))
+            if a >= 1: return f'{Qui} hésitent entre {a} et {b}\u00a0cm de neige.'
+            if g('nmouil') >= g('n') and rmin >= 1: return f'Pluie ou neige selon {qui} (jusqu’à {b}\u00a0cm).'
+            return f'{Qui} hésitent entre pas de neige et {b}\u00a0cm.'
+        if dec == 'maxi': return f'Écart de {int(round(g("maxi")))}° sur le maxi selon {qui}.'
+        if dec == 'mini': return f'Écart de {int(round(g("mini")))}° sur le mini selon {qui}.'
+        if dec == 'vent': return f'Rafales de {int(round(g("gmin") / 5) * 5)} à {int(round(g("gmax") / 5) * 5)}\u00a0km/h selon {qui}.'
+        if dec == 'contra': return 'Les ensembles européen et américain se contredisent sur la pluie.'
+    # fiable : ce sur quoi tous s'accordent
+    if rmax < .2: base = f'Temps sec pour {tous}'
+    elif rmin >= .5 and rmax >= 1:
+        m = _moment(mo); base = f'Pluie{m} pour {tous}'
+        d = ip(rmax) - ip(rmin)
+        if d >= 1 or rmax - rmin >= 5: return base + f' ; seule la quantité varie ({_de(rmin, rmax, "mm")}).'
+        if d >= .3: return base + f' ; seule la quantité varie un peu ({_de(rmin, rmax, "mm")}).'
+        return base + f' ({_de(rmin, rmax, "mm")}).'
+    elif rmax < 1: base = f'Tout au plus quelques gouttes selon {qui}'
+    else: base = f'Un peu de pluie possible ({_de(rmin, rmax, "mm")}) selon {qui}'
+    if not o['ens'] and g('nmouil') >= 2 and g('heures0') >= .3 and g('heures') < .2: return f'Tous voient le même temps, à une heure près.'
+    if max(g('maxi'), g('mini')) >= 2.5: return base + f', à {int(round(max(g("maxi"), g("mini"))))}° près.'
+    return base + '.'
+
+def compact(o):
+    """Même dict, en float32 et int8 (mémoire de la collecte : tous les points, une dizaine de jours)."""
+    c = lambda v: v.astype('f4') if isinstance(v, np.ndarray) and v.dtype.kind == 'f' else v.astype('i1') if isinstance(v, np.ndarray) and v.dtype.kind in 'iub' else v
+    return {k: c(v) for k, v in o.items()}
+def tranche(o, a, b=None):
+    """Écarts bruts des points a:b (ou d'une liste d'indices a), pour écrire un département."""
+    n = len(o['pluie']); sel = slice(a, b) if b is not None else a
+    return {k: (v[..., sel] if isinstance(v, np.ndarray) and v.ndim and v.shape[-1] == n else v) for k, v in o.items()}
+
+def evalue(o, S=None):
+    """Niveau (0, 1, 2), note continue et phrase de chaque point."""
+    N, s, nv, dec = notes(o, S)
+    return nv, s, [phrase(o, N, j, dec[j]) for j in range(len(s))]

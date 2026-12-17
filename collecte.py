@@ -819,7 +819,37 @@ def par_modele_json(P, a, b, run, jrun, j0=None):
             else: X.append([qt(V[0]), qt(V[1])] + [qp(V[j]) for j in range(2, 6)])
         o['x'].append(X)
         F = P['fi'].get(D); o['fi'].append(None if F is None else [[None if not np.isfinite(v) else int(round(float(v))) for v in F[0, a:b]], [None if not np.isfinite(v) else int(v) for v in F[1, a:b]]])
+    fiab3_json(o, P, a, b)
     return o
+def fiab3_json(o, P, a, b):
+    """Fiabilité v3 (aperçu ?fiab=v3 du site) dans m/<dép>.json : jours f3j ; f3[jour] = [niveau de chaque commune (0 fiable, 1 moyenne, 2 incertaine, null),
+    rang de sa phrase dans f3t, source : « h » AROME / ARPEGE / ICON, « j » modèles du mélange des jours, « e » ensembles] ; f3t : les phrases (fiab_v3.py)."""
+    try:
+        import fiab_v3 as F3
+        T, f3 = {}, []
+        o['f3j'] = sorted(D for D in (P.get('f3') or {}) if D >= o['jours'][0]) if o['jours'] else []   # jours de la fiabilité v3 (au-delà du détail par modèle : ensembles)
+        for D in o['f3j']:
+            R = (P.get('f3') or {}).get(D)
+            if R is None: f3.append(None); continue
+            r = F3.tranche(R, a, b); nv, s, ph = F3.evalue(r); ok = (np.asarray(r['n']) >= 2) & np.isfinite(np.asarray(r['pluie'], 'f8'))
+            f3.append([[int(x) if k else None for x, k in zip(nv, ok)], [T.setdefault(p, len(T)) if k else None for p, k in zip(ph, ok)], (P.get('f3src') or {}).get(D, 'j')])
+        o['f3'], o['f3t'] = f3, list(T)
+    except Exception as e: print('fiabilité v3 non écrite :', repr(e)[:150], flush=True)
+def fiab3_ens(P, E):
+    """Fiabilité v3 des jours J+5 et au-delà : écart entre les versions de l'ensemble américain (quantiles, ens.py « v3 ») et désaccord des deux
+    ensembles sur la pluie, à la place de l'écart entre modèles (fiab_v3.ens_brut), et pour les jours suivants (tendance) tant que les quantiles existent.
+    Jours de date UTC = jour de Paris (une heure d'écart)."""
+    if not P or not E or not E.get('v3'): return
+    import fiab_v3 as F3
+    Q, de, dt_ = E['v3'], list(E['v3']['dates']), list(E['dates']); n = 0
+    if not P.get('jours'): return
+    j0 = dt.date.fromisoformat(P['jours'][0]); ech = lambda D: P['ech'][0] + (dt.date.fromisoformat(D) - j0).days   # échéance, aussi pour les jours au-delà du mélange
+    for D in de:
+        if ech(D) < 5 or D < P['jours'][0]: continue
+        q = np.asarray(Q['q'][de.index(D)], 'f4'); i = dt_.index(D) if D in dt_ else None
+        pe = np.asarray(E['pe'][i], 'f4') if i is not None else None; pa = np.asarray(E['pa'][i], 'f4') if i is not None else None
+        P['f3'][D] = F3.compact(F3.ens_brut(dict(rr=q[0], tx=q[1], tn=q[2]), pe, pa)); P['f3src'][D] = 'e'; n += 1
+    print('fiabilité v3 : ensembles pour', n, 'jours', flush=True)
 def par_modele_ecrire(CO, nV, run, jours):
     """m/<dép>.json pour toutes les communes (voir par_modele_json) ; rien si le mélange n'a pas pu le calculer."""
     import modeles as MO
@@ -831,7 +861,9 @@ def par_modele_ecrire(CO, nV, run, jours):
         # les communes d'un département se suivent dans CO (même ordre que les lignes de c/<dép>.webp) : un seul morceau a:b
         if len(ix) and ix[-1] - ix[0] + 1 == len(ix): a, b = nV + int(ix[0]), nV + int(ix[-1]) + 1; o = par_modele_json(P, a, b, run, jours['run'] if jours else None)
         else:
-            o = par_modele_json({**P, 'v': {k: v[:, nV + ix] for k, v in P['v'].items()}, 'fi': {k: v[:, nV + ix] for k, v in P['fi'].items()}}, 0, len(ix), run, jours['run'] if jours else None)
+            import fiab_v3 as F3
+            o = par_modele_json({**P, 'v': {k: v[:, nV + ix] for k, v in P['v'].items()}, 'fi': {k: v[:, nV + ix] for k, v in P['fi'].items()},
+                                 'f3': {k: F3.tranche(v, nV + ix) for k, v in (P.get('f3') or {}).items()}}, 0, len(ix), run, jours['run'] if jours else None)
         f = f'{OUT}/m/{d}.json'; json.dump(o, open(f, 'w'), separators=(',', ':')); tot += os.path.getsize(f); n += 1
     print('par modèle :', n, 'départements,', round(tot / 1e6, 1), 'Mo (avant compression) en', round(time.time() - t0), 's', flush=True)
 def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours, t0, info=None, montpre=None):
@@ -880,6 +912,9 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     villes_altitude(S, jours, V, nV, run)
     try: communes(S, jours, CO, nV, NH, SO, run, tend)
     except Exception as e: print('communes indisponibles :', repr(e), flush=True)
+    try:   # fiabilité v3 des jours J+5 et au-delà : versions des ensembles (les jours plus proches : écart entre modèles, modeles.par_modele)
+        import modeles as MO; fiab3_ens(MO.PARMOD, (info or {}).get('ens'))
+    except Exception as e: print('fiabilité v3 (ensembles) indisponible :', repr(e)[:150], flush=True)
     try: par_modele_ecrire(CO, nV, run, jours)   # fenêtre « Scénarios » (aperçu ?scen=v2) : ce que voit chaque modèle, toutes les communes
     except Exception as e: print('par modèle non écrit :', repr(e)[:200], flush=True)
     if jours: jours = {k: (v[:nV] if (k in JC or k in JC2) and v is not None else v) for k, v in jours.items() if k not in PRIVES}   # champs internes (sommets, mélange de l'iso 0), pas publiés

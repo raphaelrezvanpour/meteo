@@ -1549,6 +1549,8 @@ body .navd .nd-p .nd-lg a{display:inline;white-space:nowrap;height:auto;padding:
 /* ---------- les 7 prochains jours : un tableau par jour, de haut en bas (toutes les 3 h, puis 6 h), cases colorées selon la valeur ---------- */
 .t7{color:#13224A}.t7 .mu{color:#5D6578}
 .t7f{display:inline-flex;gap:3px;align-items:center;font-size:10.5px;font-weight:500;color:#5D6578}.t7f i{width:6px;height:6px;border-radius:50%}
+/* fiabilité v3 (aperçu ?fiab=v3) : la raison, sous la phrase du jour */
+.t7f3{display:flex;gap:6px;align-items:baseline;margin-top:3px;font-size:12px;font-weight:500;color:#5D6578;line-height:1.35}.t7f3 i{flex:none;width:6px;height:6px;border-radius:50%;transform:translateY(-1px)}
 .t7p6{font-size:10.5px;font-weight:600;color:#8A6A2E;background:#F6EBD3;border-radius:4px;padding:0 5px}
 .t7leg{margin:8px 0 0;font-size:11px;line-height:1.4;color:#5D6578}
 /* légende du tableau repliée : « Comment lire ce tableau ? » puis une courte liste */
