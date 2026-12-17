@@ -3446,7 +3446,7 @@ function ScD({ R, G, d }) { const [vp, setVp] = useState('jour');
 //  - jour du mélange des jours : les modèles de ce mélange (IFS, ARPEGE, ICON, GFS, là où ils existent) ;
 //  - quand la médiane GEFS entre dans le mélange (au-delà de J+4) : les scénarios des ensembles redeviennent le bloc principal.
 // Avant cela, les ensembles mondiaux (133 versions) restent dans un repli fermé « Deuxième avis », présentés comme un autre avis.
-const SCV2 = QS.get('scen') === 'v2';
+const SCV2 = QS.get('scen') !== 'v1';   // fenêtre Scénarios v2 pour tous (17/12) ; ?scen=v1 : ancienne fenêtre
 const S2N = { aro: ['AROME', 'Météo-France, maille de 1,3 km'], arp: ['ARPEGE', 'Météo-France'], icon: ['ICON', 'Service météo allemand'], ifs: ['IFS', 'Centre européen (ECMWF)'], gfs: ['GFS', 'NOAA, américain'], ens: ['Ensemble GEFS', 'NOAA, valeur médiane de ses versions'] };
 const S2MOM = ['Nuit', 'Matin', 'Après-midi', 'Soir'], S2MOML = ['la nuit', 'le matin', 'l’après-midi', 'le soir'], S2PF = 20;   // S2PF : poids de la pluie à pile ou face (fiab_aro.K['pf'])
 const S2C = {}, s2Dep = dep => S2C[dep] || (S2C[dep] = fetch((window.DATA_BASE || '') + `d/m/${dep}.json?v=${String(D.run).replace(/\D/g, '')}`).then(r => r.ok ? r.json() : null)
@@ -3490,7 +3490,7 @@ function s2Phrase(J, d, nous) {
       else if (eau < A.r * .85 - .15 && moins.length) P.push(`${s2Noms(moins)}, moins arrosé${moins.length > 1 ? 's' : ''}, ${moins.length > 1 ? 'font' : 'fait'} baisser la quantité d’AROME : ${s2mm(A.r)} → ${s2mm(eau)}${NB}mm.`); } }
   else { const L = J.mods.filter(m => m.k !== 'ens'), W = L.filter(m => m.r >= 1), S = L.filter(m => m.r < 1), n = L.length;
     if (!W.length) P.push('Les modèles voient un temps sec.');
-    else if (W.length === n) P.push(`Tous les modèles voient ${pl} (${s2Liste([...new Set([Math.min(...W.map(m => m.r)), Math.max(...W.map(m => m.r))].map(v => s2mm(v)))]).replace(' et ', ' à ')}${NB}mm) : notre prévision retient, pas à pas, la valeur médiane.`);
+    else if (W.length === n) P.push(`Tous les modèles voient ${pl} (${s2Liste([...new Set([Math.min(...W.map(m => m.r)), Math.max(...W.map(m => m.r))].map(v => s2mm(v)))]).replace(' et ', ' à ')}${NB}mm) : notre prévision prend, heure par heure, la valeur du milieu, soit ${s2mm(eau)}${NB}mm sur la journée.`);
     else if (W.length > n / 2) P.push(`${W.length} modèles sur ${n} voient ${pl} : notre prévision suit la majorité, même si ${s2Noms(S)} ${S.length > 1 ? 'restent' : 'reste'} au sec.`);
     else if (W.length < n / 2) P.push(`Seul${W.length > 1 ? 's' : ''} ${s2Noms(W)} ${W.length > 1 ? 'voient' : 'voit'} ${pl} (${s2Liste(W.map(m => s2mm(m.r) + NB + 'mm'))}) : ${eau < 1 ? 'la majorité reste au sec, notre prévision aussi.' : `notre prévision n’en garde que les heures où la majorité voit aussi ${pl}.`}`);
     else P.push(`Les modèles sont partagés : ${s2Noms(W)} ${W.length > 1 ? 'voient' : 'voit'} ${pl}, ${s2Noms(S)} non ; notre prévision prend la valeur médiane.`);
@@ -3529,7 +3529,7 @@ function ScF2({ d, c, i, x }) {
   const [G, setG] = useState(undefined), [L, setL] = useState(undefined), [av, setAv] = useState(false), [plus, setPlus] = useState(false);
   useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); s2Lieu(c).then(l => ok && setL(l || null)).catch(() => ok && setL(null)); return () => { ok = false; }; }, [c.id]);
   const D_ = isoP(s2T0(i) + 432e5), J = L ? s2Jour(L, D_) : null, R = G ? scenarios(G, d, i) : null, nous = s2Nous(d), pea = J && J.mode === 'h' ? s2Pea(c, i) : null;
-  const ensP = J && J.mode === 'j' && Math.max(...J.w) > 0, fi = J && J.mode === 'h' ? s2Fi(J, pea) : null;
+  const ensP = J && J.mode === 'j' && Math.max(...J.w) > 0, fi = null;   // nouvelle fiabilité (s2Fi : accord AROME / ARPEGE / ICON) : à afficher seulement quand la liste des jours l'aura aussi, pour ne jamais montrer deux chiffres différents
   const titre = `${MAJ(d.p.j)} ${d.p.d}`, np = (d.R || 0) < .3 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm` : `${s2mm(d.rn)}${NB}mm de pluie`;
   const sous = fi != null ? `Fiabilité ${s2Conf(fi)} · ${fi}${NB}% : accord d’AROME, ARPEGE et ICON${pea ? ' et de l’ensemble AROME' : ''}` : !d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')}`;
   const lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
@@ -3539,7 +3539,7 @@ function ScF2({ d, c, i, x }) {
   const ph = J ? s2Phrase(J, d, nous) : '';
   return html`<${FenD} t=${titre} sous=${sous} x=${x}>
     <p class="sc-np">Notre prévision : <b>${np}</b>, maxi ${fr(Math.round(d.hi))}°, mini ${fr(Math.round(d.lo))}°</p>
-    ${J && J.mode === 'h' && d.fi != null && html`<p class="s2-mq">Maquette · ancienne fiabilité (ensembles mondiaux) : ${d.fi}${NB}% · nouvelle (modèles de la prévision) : ${fi}${NB}%</p>`}
+
     ${L === undefined ? html`<p class="sc-att">Chargement…</p>` : !J ? html`<p class="sc-att">Le détail par modèle n’est pas disponible pour ce jour.</p>` : ensP ? html`
       <h3 class="s2-t">Ce qui fait notre prévision</h3>
       <p class="sc-n">${s2Role(J)} Les scénarios ci-dessous viennent des ${nV} versions des ensembles mondiaux.</p>
