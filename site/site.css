@@ -2690,3 +2690,4 @@ b.s3-l{font-weight:700}
 .t7nc{display:inline-block;width:12px;height:1.5px;border-radius:1px;background:currentColor;opacity:.45}
 .vd-b7 .t7fn .t7nb{min-height:19px;line-height:19px}.vd-b7 .t7fn .t7nb .t7fk{width:9px;height:9px}
 @media (max-width:400px){.t7fn .t7nb .t7fk{width:7px;height:7px;margin-right:0}.t7fn .t7nb{letter-spacing:-.2px}}
+.s3-leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 2px;font-size:12px;color:#3D4A66}.s3-leg i{margin-right:6px}

@@ -3630,6 +3630,10 @@ function ScF2({ d, c, i, x, ev }) {
 // ciel ; pas de 3 h lus dans m/<dép>-h.json à l'ouverture du détail), l'iso 0 de notre prévision, les chances de pluie de l'ensemble AROME, comment on fait.
 // ?scen=v2 : fenêtre précédente ; ?scen=v1 : la première.
 const SCV3 = !['v1', 'v2'].includes(QS.get('scen'));
+// maquette ?scen=v4 (Raph, 17/12, 22 h) : retour au tableau à vrais noms en tête (AROME, ARPEGE, ICON…, mini, maxi, chances de pluie de l'ensemble AROME),
+// avec le rôle de chacun et la phrase qui explique notre chiffre ; le détail ne garde que ce que le tableau n'a pas (pluie par 3 h, rafales, ciel, iso 0)
+// puis l'avis des ensembles mondiaux ; les graphiques nomment les modèles par leur vrai nom.
+const SCV4 = QS.get('scen') === 'v4';
 const S3COL = { aro: '#185FA5', ifs: '#185FA5', arp: '#7FB2E5', icon: '#1D9E75', gfs: '#C98A2B', ens: '#8D6BB8' };
 const S3MAIL = { aro: '1,3 km', arp: '10 km', icon: '7 km', ifs: '9 km', gfs: '25 km', ens: 'environ 50 km' };
 const S3ORD = ['aro', 'ifs', 'arp', 'icon', 'gfs', 'ens'], S3MOM = ['Nuit', 'Matin', 'Ap.-m.', 'Soir'];
@@ -3639,7 +3643,7 @@ const S3H = {}, s3Dep = dep => S3H[dep] || (S3H[dep] = fetch((window.DATA_BASE |
 const s3Pas = (H, row, jour) => { if (!H) return null; const j = H.jours.indexOf(jour); if (j < 0) return null; const o = {};
   H.mods[j].forEach((k, m) => { const F = H.h3[j][m], u = [10, 2, 1, .1], v = F.map((L, f) => L.map(q => q[row] == null ? null : q[row] / u[f])); if (v[0].some(x => x != null)) o[k] = v; }); return Object.keys(o).length ? o : null; };
 const s3Num = J => { let n = 0; return [...J.mods].sort((a, b) => S3ORD.indexOf(a.k) - S3ORD.indexOf(b.k)).map(m => ({ ...m, num: m.k === 'ens' ? null : ++n })); };
-const s3Nom = m => m.num ? `Modèle ${m.num}` : 'Ensemble';
+const s3Nom = m => SCV4 ? (m.k === 'ens' ? 'GEFS' : S2N[m.k][0]) : m.num ? `Modèle ${m.num}` : 'Ensemble';
 const S3NB = ['', 'un', 'deux', 'trois', 'quatre', 'cinq'];
 // phrase de la version simple : accord sur la pluie et son moment, puis les températures (calculée, rien d'écrit à la main)
 function s3Phrase(L, d) {
@@ -3665,7 +3669,7 @@ function s3Phrase(L, d) {
   if (M.length > 1) P.push(e < 2 ? `Températures presque identiques (mini ${rg(lx)}, maxi ${rg(hx)}).` : `Les températures varient selon les modèles : mini ${rg(lx)}, maxi ${rg(hx)}.`);
   return P.join(' '); }
 // lignes en plus, seulement quand elles comptent ce jour-là
-const s3Lignes = (L, d) => { const M = L.filter(m => m.num), o = [], qui = a => a.length === M.length ? (M.length > 1 ? 'tous les modèles' : 'le modèle') : a.length === 1 ? `le modèle ${a[0].num}` : `les modèles ${s2Liste(a.map(m => m.num))}`;
+const s3Lignes = (L, d) => { const M = L.filter(m => m.num), o = [], qui = a => a.length === M.length ? (M.length > 1 ? 'tous les modèles' : 'le modèle') : SCV4 ? s2Liste(a.map(m => S2N[m.k][0])) : a.length === 1 ? `le modèle ${a[0].num}` : `les modèles ${s2Liste(a.map(m => m.num))}`;
   const R = M.filter(m => m.g != null && m.g >= 60); if (R.length) o.push(`Rafales jusqu’à ${Math.round(Math.max(...R.map(m => m.g)))}${NB}km/h selon ${qui(R)}`);
   const lx = M.map(m => d.lo + m.dn); if (M.length > 1 && Math.min(...lx) < .5 && Math.max(...lx) >= .5) o.push(`Gel possible : mini de ${fr(Math.round(Math.min(...lx)))} à ${fr(Math.round(Math.max(...lx)))}° selon les modèles`);
   return o; };
@@ -3727,16 +3731,16 @@ function S3Det({ L, J, d, pea, P3, ens }) {
   const z = d.v && d.v.z0 ? d.v.z0.filter(v => v != null) : [], r50 = v => Math.round(v / 50) * 50, za = z.length ? r50(Math.min(...z)) : null, zb = z.length ? r50(Math.max(...z)) : null;
   const sm = v => v.toLocaleString('fr-FR');
   return html`<div class="s3-det">
-    <ul class="s3-id">${M.map(m => html`<li><i style=${`background:${S3COL[m.k]}`}/><b>${s3Nom(m)}</b> · ${S2N[m.k][0]}, ${S2N[m.k][1].replace(/, maille de 1,3 km$/, '')}, ${S3MAIL[m.k]}${J.mode === 'h' && m.k === 'aro' ? ', compte le plus' : ''}</li>`)}</ul>
+    ${SCV4 ? leg : html`<ul class="s3-id">${M.map(m => html`<li><i style=${`background:${S3COL[m.k]}`}/><b>${s3Nom(m)}</b> · ${S2N[m.k][0]}, ${S2N[m.k][1].replace(/, maille de 1,3 km$/, '')}, ${S3MAIL[m.k]}${J.mode === 'h' && m.k === 'aro' ? ', compte le plus' : ''}</li>`)}</ul>`}
     ${pluie && html`<h4 class="s3-t">Pluie ${p3 ? 'toutes les 3 heures' : M.every(m => m.mo) ? 'par moment' : ''}</h4>${pluie}`}
     ${!pluie && html`<h4 class="s3-t">Pluie du jour</h4>${M.map(m => trait(m, 0, 100 * m.r / Math.max(1, ...M.map(x => x.r)), m.r < .05 ? 'sec' : s2mm(m.r) + NB + 'mm'))}`}
-    <h4 class="s3-t">Températures (mini → maxi)</h4>
-    ${M.map((m, k) => trait(m, 100 * (lx[k] - t0) / (t1 - t0), 100 * (hx[k] - lx[k]) / (t1 - t0), `${fr(Math.round(lx[k]))} → ${fr(Math.round(hx[k]))}°`))}
+    ${!SCV4 && html`<h4 class="s3-t">Températures (mini → maxi)</h4>`}
+    ${!SCV4 && M.map((m, k) => trait(m, 100 * (lx[k] - t0) / (t1 - t0), 100 * (hx[k] - lx[k]) / (t1 - t0), `${fr(Math.round(lx[k]))} → ${fr(Math.round(hx[k]))}°`))}
     ${G.length > 0 && html`<h4 class="s3-t">Rafales les plus fortes</h4>${G.map(m => trait(m, 0, 100 * m.g / gx, `${Math.round(m.g)}${NB}km/h`))}`}
     ${ciel && html`<h4 class="s3-t">Ciel toutes les 3 heures <small>plus foncé = plus couvert</small></h4>${M.map(m => html`<div class="s3-rg s3-cl"><span>${s3Nom(m)}</span><div class="s3-strip">${P3[m.k][3].map(v => html`<i style=${`background:${gris(v == null ? null : v / 100)}`} title=${v == null ? '' : Math.round(v) + ' %'}/>`)}</div></div>`)}<div class="s3-ax s3-axc"><span>0 h</span><span>12 h</span><span>24 h</span></div>`}
     ${za != null && html`<h4 class="s3-t">Iso 0 °C</h4><p class="s3-p">${za === zb ? `Vers ${sm(za)}${NB}m` : `De ${sm(za)} à ${sm(zb)}${NB}m`} dans la journée (notre prévision).</p>`}
-    ${pea && html`<h4 class="s3-t">Chances de pluie <small>ensemble AROME, au moins 1${NB}mm en 3${NB}h</small></h4><div class="s3-pe">${pea.map((v, q) => html`<span class="s2-c s2-cp" style=${`--q:${(v / 100).toFixed(2)}`}>${v}${NB}%</span>`)}</div><div class="s3-ax s3-axm">${S3MOM.map(a => html`<span>${a}</span>`)}</div>`}
-    <p class="sc-pq"><b>Comment on fait</b>${s2Role(J)}</p>
+    ${pea && !SCV4 && html`<h4 class="s3-t">Chances de pluie <small>ensemble AROME, au moins 1${NB}mm en 3${NB}h</small></h4><div class="s3-pe">${pea.map((v, q) => html`<span class="s2-c s2-cp" style=${`--q:${(v / 100).toFixed(2)}`}>${v}${NB}%</span>`)}</div><div class="s3-ax s3-axm">${S3MOM.map(a => html`<span>${a}</span>`)}</div>`}
+    ${!SCV4 && html`<p class="sc-pq"><b>Comment on fait</b>${s2Role(J)}</p>`}
     ${ens && html`<h4 class="s3-t s3-te">L’avis des ensembles mondiaux</h4>${ens}`}
   </div>`; }
 function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouverture du détail des modèles (avec l'avis des ensembles), « donnees » pour le tableau brut
@@ -3757,7 +3761,6 @@ function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouver
   const contre = !ensP ? s2Contre(R, d) : null, nV = G ? G.M : 133, P3 = J && det ? s3Pas(H, L.row, jour) : null;
   // avis des ensembles dans le détail : présentation de la fenêtre précédente (préférée par Raph le 17/12 ; S3Ens, en barres, gardé pour une nouvelle version)
   const ensB = html`<p class="sc-n">${nV} versions de modèles mondiaux, à maille plus large (environ 50${NB}km) : elles ne servent pas à notre prévision à cette échéance, mais donnent un autre avis.</p>
-    ${contre && html`<p class="s2-contre">${contre}</p>`}
     ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : !R ? html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>` : html`${liste()}
       ${R.pourquoi && html`<p class="sc-pq"><b>Ce qui les fait hésiter</b>${R.pourquoi}</p>`}
       ${ENSB ? html`<h3 class="s2-t">Chaque version, une par une</h3><${S3Ver} R=${R} G=${G} d=${d}/>` : html`<h3 class="s2-t">Les ensembles, un par un</h3><${S2Ens} R=${R} G=${G}/>
@@ -3765,9 +3768,10 @@ function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouver
   return html`<${FenD} t=${titre} sous=${sous} x=${x}>
     ${L === undefined ? html`<p class="sc-att">Chargement…</p>` : html`
     <p class="s3-np">Notre prévision : <b>${np}</b> · <span class="s3-nw">${fr(Math.round(d.lo))}° → ${fr(Math.round(d.hi))}°</span></p>
-    <${S3Tab} L=${Ln} d=${d} nous=${nous}/>
+    ${SCV4 ? html`<h3 class="s2-t">Ce qui fait notre prévision</h3><p class="sc-n">${s2Role(J)}</p><${S2Mod} J=${J} d=${d} nous=${nous} pea=${pea}/>
+      <p class="s3-ph">${s2Phrase(J, d, nous) || s3Phrase(Ln, d)}</p>` : html`<${S3Tab} L=${Ln} d=${d} nous=${nous}/>
     <p class="s3-ph">${s3Phrase(Ln, d)}</p>
-    ${chance && html`<p class="s3-li">${chance}</p>`}
+    ${chance && html`<p class="s3-li">${chance}</p>`}`}
     ${s3Lignes(Ln, d).map(t => html`<p class="s3-li s3-wa">${t}</p>`)}
     ${contre && html`<p class="s3-li s3-wa">${contre}</p>`}
     ${J.mode === 'h' && J.nh < 24 && html`<p class="scm-note">Les modèles couvrent ${J.nh} heures de cette journée ; la fin de soirée vient du mélange des jours.</p>`}
