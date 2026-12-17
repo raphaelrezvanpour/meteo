@@ -34,6 +34,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Embellie utilise ta position, seulement quand l’appli est ouverte, pour afficher la météo de l’endroit où tu te trouves. Elle ne la suit jamais en arrière-plan.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Embellie utilise ta position, seulement quand l’appli est ouverte, pour afficher la météo de l’endroit où tu te trouves.</string>
 	<key>SKAdNetworkItems</key>
