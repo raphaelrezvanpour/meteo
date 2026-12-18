@@ -526,6 +526,14 @@ def hameaux(C, CX, CPS, DEPS, PROV, PAYS, lieux, alias, vu, dump):
     nomc = {c[1]: c[0] for c in list(C) + list(CX)}
     cpc = {c[1]: (list(c[8]) if len(c) > 8 else []) for c in CX}
     pris = set(vu) | set(alias) | {e[0] for e in lieux.values()}
+    # indexé par Google (décision de Raph du 18/12) : seulement les lieux-dits qui ont LEUR propre ligne de prévision (≈ 29 000, vrais villages et stations
+    # comme le Chinaillon) ; les autres (≈ 786 000, souvent quelques maisons) restent cherchables et ont leur page, mais hors du plan du site et en noindex
+    # vrais villages (sorte « village » : village d'OpenStreetMap retrouvé dans l'IGN, outils/hameaux.py) : seuls indexés ; sans cette information
+    # (ancienne sortie), ceux qui ont leur propre ligne de prévision
+    VIL = {x[1] for x in (json.load(open(os.path.join(SITE, 'complements', 'hameaux', 'villages.json'), encoding='utf-8'))
+                          if os.path.exists(os.path.join(SITE, 'complements', 'hameaux', 'villages.json')) else [])}
+    try: OWN = VIL or {r[1] for r in json.load(open(os.path.join(SITE, 'complements', 'hameaux.json'), encoding='utf-8'))['c']}
+    except Exception: OWN = VIL
     G, sans = defaultdict(list), []
     for h in H:
         nom, i, la, lo, z, par, src, dep = h[:8]
@@ -537,7 +545,7 @@ def hameaux(C, CX, CPS, DEPS, PROV, PAYS, lieux, alias, vu, dump):
             pre = f'{dep[:2].lower()}-{cp[:1] if cp else "0"}'; tete = pays + '/'
         else:
             cp = CPS[par][0]; pre = prefixe_cp(cp); tete = ''
-        G[(tete, slugify(nom), cp)].append(dict(nom=nom, id='c' + i, la=la, lo=lo, z=z, par=par, dep=dep, f=f, cp=cp, pre=pre, tete=tete))
+        G[(tete, slugify(nom), cp)].append(dict(nom=nom, id='c' + i, la=la, lo=lo, z=z, par=par, dep=dep, f=f, cp=cp, pre=pre, tete=tete, ix=i in OWN))
     if sans: print(len(sans), 'lieux-dits sans prévision retrouvée (commune absente), laissés de côté :', sans[:10])
     fin = lambda cp: f'-{cp}' if cp else ''
     out = []
@@ -553,7 +561,7 @@ def hameaux(C, CX, CPS, DEPS, PROV, PAYS, lieux, alias, vu, dump):
     par_f, ids = defaultdict(lambda: {'c': []}), defaultdict(dict)
     for h in out:
         k = f'h-{h["pre"]}-{h["slug"][len(h["tete"]):][:1]}'
-        par_f[k]['c'].append([h['id'], h['slug'], h['nom'], h['z'], 0, round(h['la'], 4), round(h['lo'], 4), h['f'][0], h['f'][1], base(h['dep']), 'c' + h['par'], nomc[h['par']]])
+        par_f[k]['c'].append([h['id'], h['slug'], h['nom'], h['z'], 0, round(h['la'], 4), round(h['lo'], 4), h['f'][0], h['f'][1], base(h['dep']), 'c' + h['par'], nomc[h['par']], 1 if h['ix'] else 0])
         ids[base(h['dep']).lower()][h['id']] = h['slug']
     for k, o in par_f.items():
         o['c'].sort(key=lambda r: r[1])
@@ -566,7 +574,8 @@ def hameaux(C, CX, CPS, DEPS, PROV, PAYS, lieux, alias, vu, dump):
           f'{sum(1 for h in out if h["slug"] != h["tete"] + slugify(h["nom"]) + fin(h["cp"]))}' if t else 'villages et lieux-dits : aucun')
     for h in out:
         if slugify(h['nom']) in ('le-chinaillon', 'lachenal', 'saint-hugues', 'ferpecle'): print('  ', h['nom'], '->', '/' + h['slug'], h['f'])
-    return [h['slug'] for h in sorted(out, key=lambda h: h['slug'])]
+    print(f"indexés par Google (propre ligne de prévision) : {sum(1 for h in out if h['ix'])} sur {len(out)} ; les autres : page en noindex, hors du plan du site")
+    return [h['slug'] for h in sorted(out, key=lambda h: h['slug']) if h['ix']]
 
 
 if __name__ == '__main__':
