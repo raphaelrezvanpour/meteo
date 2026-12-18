@@ -3760,7 +3760,7 @@ function ScD({ R, G, d }) { const [vp, setVp] = useState('jour');
 const SCV2 = QS.get('scen') !== 'v1';   // fenêtre Scénarios v2 pour tous (17/12) ; ?scen=v1 : ancienne fenêtre
 const S2N = { aro: ['AROME', 'Météo-France, maille de 1,3 km'], arp: ['ARPEGE', 'Météo-France'], icon: ['ICON', 'Service météo allemand'], ch2: ['ICON-CH2', 'Service météo suisse, 2 km'], ifs: ['IFS', 'Centre européen (ECMWF)'], gfs: ['GFS', 'NOAA, américain'], ens: ['Ensemble GEFS', 'NOAA, valeur médiane de ses versions'] };
 const S2MOM = ['Nuit', 'Matin', 'Après-midi', 'Soir'], S2MOML = ['la nuit', 'le matin', 'l’après-midi', 'le soir'], S2PF = 20;   // S2PF : poids de la pluie à pile ou face (fiab_aro.K['pf'])
-const S2C = {}, s2Dep = dep => S2C[dep] || (S2C[dep] = fetch((window.DATA_BASE || '') + `d/m/${dep}.json?v=${String(D.run).replace(/\D/g, '')}`).then(r => r.ok ? r.json() : null)
+const S2C = {}, s2Dep = dep => S2C[dep] || (S2C[dep] = fetch((window.DATA_BASE || '') + `d/m/${dep}.json?v=${String(D.collecte || D.run).replace(/\D/g, '')}`).then(r => r.ok ? r.json() : null)
   .then(o => o && o.v === 1 && o.run === D.run && (!D.jours || o.jrun === D.jours.run) ? o : null).catch(() => null));
 // ligne du lieu dans le fichier de son département (même rang que dans c/<dép>.webp) ; grande ville : sa commune
 const s2Lieu = async c => { let dep = null, row = null;
@@ -3973,7 +3973,7 @@ const SCV4 = !['v1', 'v2', 'v3'].includes(QS.get('scen'));   // par défaut (Rap
 const S3COL = { aro: '#185FA5', ifs: '#185FA5', arp: '#7FB2E5', icon: '#1D9E75', ch2: '#C8453C', gfs: '#C98A2B', ens: '#8D6BB8' };
 const S3MAIL = { aro: '1,3 km', arp: '10 km', icon: '7 km', ch2: '2 km', ifs: '9 km', gfs: '25 km', ens: 'environ 50 km' };
 const S3ORD = ['aro', 'ifs', 'arp', 'icon', 'ch2', 'gfs', 'ens'], S3MOM = ['Nuit', 'Matin', 'Ap.-m.', 'Soir'];
-const S3H = {}, s3Dep = dep => S3H[dep] || (S3H[dep] = fetch((window.DATA_BASE || '') + `d/m/${dep}-h.json?v=${String(D.run).replace(/\D/g, '')}`).then(r => r.ok ? r.json() : null)
+const S3H = {}, s3Dep = dep => S3H[dep] || (S3H[dep] = fetch((window.DATA_BASE || '') + `d/m/${dep}-h.json?v=${String(D.collecte || D.run).replace(/\D/g, '')}`).then(r => r.ok ? r.json() : null)
   .then(o => o && o.v === 1 && o.run === D.run ? o : null).catch(() => null));
 // pas de 3 h du lieu pour le jour J (AAAA-MM-JJ) : { k: [pluie mm, écart de température °C, rafale km/h, nuages %] x 8 pas } ; null sans fichier ou sans ce jour
 const s3Pas = (H, row, jour) => { if (!H) return null; const j = H.jours.indexOf(jour); if (j < 0) return null; const o = {};
