@@ -906,6 +906,15 @@ const parCl = (C, v) => (C.find(c => v < c[0]) || C[C.length - 1])[1];
 const obCoul = (k, v) => k === 'v' || k === 'fx' || k === 'ff' ? EMB_PAL.v.c[cl(Math.floor(v / 10), 0, 17)] : k === 'rj' ? parCl(OBC_R, v) : EMB_PAL.t.c[cl(Math.floor((v + 20) / 2), 0, 29)];
 const clairC = c => { const n = parseInt(c.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255; return .299 * r + .587 * g + .114 * b > 150; };
 const obVent = k => k === 'v' || k === 'fx';
+// pastilles de température (t, mini, maxi ; demande de Raph du 18/12, revue à 11 h 29) : valeur au dixième (« 4,2° », « −0,3° ») sur la couleur franche de la prévision (EMB_PAL.t,
+// paliers de 2 °C) ; chiffre sombre sur les tons clairs (bleus pâles, verts, jaunes, orangés), blanc sur les tons foncés : le plus contrasté des deux (WCAG), 4,4:1 au moins
+const obPast = k => k === 't' || k === 'tn' || k === 'tx';
+const obDix = v => { const r = Math.round(v * 10) / 10; return r === 0 ? 0 : r; };   // valeur écrite (au dixième, jamais « −0,0 »)
+const obPTxt = v => { const r = obDix(v); return (r < 0 ? '−' : '') + fr(Math.abs(r).toFixed(1)) + '°'; };
+const obLin = c => { c /= 255; return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }, obLum = c => { const [r, g, b] = [1, 3, 5].map(j => obLin(parseInt(c.substr(j, 2), 16))); return .2126 * r + .7152 * g + .0722 * b; };
+const OBSOMBRE = '#14202C', obCtr = (a, b) => { const x = obLum(a) + .05, y = obLum(b) + .05; return Math.max(x, y) / Math.min(x, y); };   // contraste WCAG entre deux couleurs
+const obPCoul = v => EMB_PAL.t.c[cl(Math.floor((obDix(v) + 20) / 2), 0, 29)];   // la couleur suit la valeur écrite
+const OBPT = new Map(), obPTC = c => { let t = OBPT.get(c); if (!t) OBPT.set(c, t = obCtr(c, '#FFFFFF') >= obCtr(c, OBSOMBRE) ? '#FFFFFF' : OBSOMBRE); return t; };   // couleur du chiffre
 const obTxt = (k, v) => obVent(k) ? (k === 'v' && v[0] < 2 ? 'calme' : String(v[0])) : k === 'rj' ? fr(v === 0 ? 0 : v < 10 ? v.toFixed(1) : Math.round(v)) : fr(v.toFixed(1));
 const obUnit = (k, v) => obVent(k) ? (k === 'v' && v[0] < 2 ? 'calme' : v[0] + NB + 'km/h') : k === 'rj' ? obTxt(k, v) + NB + 'mm' : obTxt(k, v) + NB + '°C';
 const DIR16 = ['nord', 'nord-nord-est', 'nord-est', 'est-nord-est', 'est', 'est-sud-est', 'sud-est', 'sud-sud-est', 'sud', 'sud-sud-ouest', 'sud-ouest', 'ouest-sud-ouest', 'ouest', 'ouest-nord-ouest', 'nord-ouest', 'nord-nord-ouest'], dirTxt = d => DIR16[Math.round(d / 22.5) % 16];
@@ -958,17 +967,84 @@ const obPlace = ({ O, k, alt, w, h, px, py, sz, vil, fort, cache, m }) => {
     if (ok < 0) { if (pts.length < 1400 && libre(X - 2, Y - 2, X + 2, Y + 2)) { prend(X - 2, Y - 2, X + 2, Y + 2); pts.push([i, X, Y]); } continue; }
     prend(X - 4 * OBE, Y - 4 * OBE, X + 4 * OBE, Y + 4 * OBE); out.push([i, X, Y, x0, y0, lw, tx, al, fl, v]); if (pres && c[0] === pres[0]) nomV(); if (out.length >= 1100) break; }
   return { lab: out, pts }; };
+// placement des pastilles de température (v3, retours de Raph de 11 h 54) : chaque pastille est centrée sur sa station (pas de triangle ni de décalage) ; dans
+// l'ordre de priorité (commune choisie, la plus chaude et la plus froide de la vue, stations principales…), une pastille n'est gardée que si elle ne chevauche
+// aucune pastille déjà posée (léger contact permis : OBCONT px), ni un encart, ni le nom de la commune. Toutes les autres stations : un petit point de leur couleur,
+// à tous les niveaux de zoom, toujours visible : s'il tomberait sous une pastille (ou le nom de la commune), il est posé juste au bord de celle-ci ; sous un encart
+// (heure, boutons, légende), la carte elle-même est cachée : pas de point. Au zoom serré (carte de 6 000 px et plus), une pastille gênée par une voisine s'écarte en
+// éventail (15 à 30 px), reliée à sa vraie place par un petit trait : toutes les stations y ont leur chiffre. En zoomant, les stations s'écartent et les points deviennent des pastilles.
+// Rend { pil : [i, X, Y, x0, y0, lw, tx, al, coul, v, 1, vraie place [X, Y] si décalée] du dessus vers le dessous, pts : [i, X, Y, coul, décalé (1/0)], hh : hauteur des pastilles }, en pixels de l'écran
+const OBH_P = 18, OBCONT = 2, OBSERRE = 6000;   // hauteur d'une pastille (px) ; chevauchement toléré entre deux pastilles (px de chaque côté) ; largeur de carte du zoom serré
+const obPlaceP = ({ O, k, alt, w, h, px, py, sz, vil, fort, cache, m, q0 }) => {
+  const S = O.j.st, C = 32, corps = new Map(), enc = new Map(), H = OBH_P, out = [], pts = [];
+  const grille = (G, r) => { for (let a = Math.floor(r[0] / C); a <= Math.floor(r[2] / C); a++) for (let b = Math.floor(r[1] / C); b <= Math.floor(r[3] / C); b++) { const q = a * 4096 + b; (G.get(q) || G.set(q, []).get(q)).push(r); } };
+  const touche = (G, x0, y0, x1, y1) => { for (let a = Math.floor(x0 / C); a <= Math.floor(x1 / C); a++) for (let b = Math.floor(y0 / C); b <= Math.floor(y1 / C); b++) { const L = G.get(a * 4096 + b); if (L) for (const r of L) if (x0 < r[2] && x1 > r[0] && y0 < r[3] && y1 > r[1]) return r; } return null; };
+  for (const r of cache || []) grille(enc, [r[0] - 2, r[1] - 2, r[2] + 2, r[3] + 2]);   // encarts posés sur la carte : ni pastille ni point dessous
+  const F = `700 12px ` + FONTE(), FA = `600 10px ` + FONTE(), cand = [], vue = [];
+  for (let i = 0; i < S.length; i++) { const s = S[i]; if (!(alt & altB(s[3]))) continue; const v = obVal(O, k, i); if (v == null) continue;
+    const X = px + (s[2] + 12.6) / 22.5 * w, Y = py + (Y1 - my(s[1])) / 14.0625 * h; if (X < -m[0] - 30 || Y < -m[1] - 12 || X > sz[0] + m[0] + 30 || Y > sz[1] + m[1] + 12) continue; const c = [i, s, v, X, Y]; cand.push(c); if (X >= 0 && Y >= 0 && X <= sz[0] && Y <= sz[1]) vue.push(c); }
+  // ordre : station la plus proche de la ville choisie, extrêmes de la vue (la plus chaude et la plus froide, puis les 2e et 3e), stations principales, relevés récents, puis un ordre fixe mêlé
+  const srt = vue.sort((a, b) => b[2] - a[2]), ext = new Map([...srt.slice(0, 3).map((c, r) => [c[0], r]), ...srt.slice(-3).reverse().map((c, r) => [c[0], r])]);
+  const vx = vil ? px + vil.x * w : -1e9, vy = vil ? py + vil.y * h : -1e9, pres = cand.reduce((r, c) => { const d = Math.hypot(c[3] - vx, c[4] - vy); return d < 60 && (!r || d < r[1]) ? [c[0], d] : r; }, null);
+  const vieux = i => { const q = O.j.c.q && O.j.c.q[i]; return q && q0 && q0 - Date.parse(q) > 45 * 6e4 ? 1 : 0; };   // relevé d'un pays voisin en retard de plus de 45 min
+  const rang = c => (pres && c[0] === pres[0] ? -7 : 0) + (ext.has(c[0]) ? -4 + ext.get(c[0]) : 0) - c[1][4] + vieux(c[0]) * 1.5 + (((c[0] + 1) * 2654435761) % 4093) / 4093 * .9;
+  for (const c of cand) c[5] = rang(c); cand.sort((a, b) => a[5] - b[5]);
+  // nom de la ville choisie (bouton posé au-dessus du canevas) : ni pastille ni point dessous ; la pastille de la station la plus proche passe au-dessus du nom si elle le touche
+  const nom = vil ? [vx - 9, vy - 11, vx + larg(vil.n, '500 15px ' + FONTE()) + 16, vy + 11] : null; if (nom) grille(corps, nom);
+  const serre = w >= OBSERRE, reste = [];
+  for (const c of cand) { const [i, s, v, X] = c; let Y = c[4]; const tx = obPTxt(v), tw = larg(tx, F), al = fort ? ' ' + s[3].toLocaleString('fr-FR') + NB + 'm' : '', aw = al ? larg(al, FA) + 2 : 0, lw = Math.max(H + 6, tw + aw + 10);
+    if (nom && pres && i === pres[0] && X + lw / 2 > nom[0] && X - lw / 2 < nom[2] && Y + H / 2 > nom[1] && Y - H / 2 < nom[3]) Y = nom[1] - H / 2 - 2;   // au-dessus du nom de la ville
+    const essai = (dy, dx) => { const x0 = X + dx - lw / 2, y0 = Y + dy - H / 2; return !touche(enc, x0 - 1, y0 - 1, x0 + lw + 1, y0 + H + 1) && !touche(corps, x0 + OBCONT, y0 + OBCONT, x0 + lw - OBCONT, y0 + H - OBCONT); };
+    let ok = out.length < 1500 && essai(0, 0), dy = 0, dx = 0;
+    if (!ok && serre && out.length < 1500 && !touche(enc, X - lw / 2 - 1, Y - H / 2 - 1, X + lw / 2 + 1, Y + H / 2 + 1)) {   // zoom serré : éventail (pas pour une station sous un encart)
+      const dl = lw * .8; for (const d of [[15, 0], [-15, 0], [0, dl], [0, -dl], [15, dl * .6], [15, -dl * .6], [-15, dl * .6], [-15, -dl * .6], [24, 0], [-24, 0], [0, dl * 1.4], [0, -dl * 1.4]]) if ((ok = essai(d[0], d[1]))) { [dy, dx] = d; break; } }
+    if (!ok) { reste.push(c); continue; } const x0 = X + dx - lw / 2, y0 = Y + dy - H / 2;
+    grille(corps, [x0, y0, x0 + lw, y0 + H]); out.push([i, X + dx, Y + dy, x0, y0, lw, tx, al, obPCoul(v), v, 1, dy || dx ? [X, Y] : null]); }
+  // toutes les autres stations : petit point de leur couleur (rayon 3,6 px avec son liseré). Sous une pastille ou le nom de la commune : posé juste au bord, du côté
+  // le plus proche (30 px au plus) ; sous un encart : pas de point (la carte y est cachée). Un point déjà posé à moins de 6 px suffit (vue large : un point pour un petit groupe de
+  // stations, pas de chapelets le long des pastilles). rep : [station, indice du point qui la montre]
+  const RP = 4.5, PE = 6, ptsG = new Map(), rep = [], libreP = (x, y) => !touche(corps, x - RP + 1, y - RP + 1, x + RP - 1, y + RP - 1) && !touche(enc, x - 3, y - 3, x + 3, y + 3);
+  const proche = (x, y, d) => { let b = -1, bd = d; for (let a = Math.floor((x - d) / C); a <= Math.floor((x + d) / C); a++) for (let c = Math.floor((y - d) / C); c <= Math.floor((y + d) / C); c++) { const L = ptsG.get(a * 4096 + c); if (L) for (const r of L) { const e = Math.hypot(r[0] - x, r[1] - y); if (e <= bd) { bd = e; b = r[4]; } } } return b; };   // point déjà posé le plus proche, à d px au plus
+  const pose = (i, x, y, v, dec) => { const n = pts.length; pts.push([i, x, y, obPCoul(v), dec]); grille(ptsG, [x, y, x, y, n]); rep.push([i, n]); };
+  for (const c of reste) { const [i, , v, X, Y] = c; if (pts.length >= 2500 || touche(enc, X - 1, Y - 1, X + 1, Y + 1)) continue;
+    if (libreP(X, Y)) { const q = proche(X, Y, 2.5); if (q >= 0) rep.push([i, q]); else pose(i, X, Y, v, 0); continue; }
+    const r = touche(corps, X - .5, Y - .5, X + .5, Y + .5) || touche(corps, X - RP, Y - RP, X + RP, Y + RP) || touche(enc, X - 3, Y - 3, X + 3, Y + 3), cx = cl(X, r[0] + RP, r[2] - RP), cy = cl(Y, r[1], r[3]);
+    const pl = [[X, r[1] - RP - .5], [X, r[3] + RP + .5], [r[0] - RP - .5, Y], [r[2] + RP + .5, Y], [cx, r[1] - RP - .5], [cx, r[3] + RP + .5], [r[0] - RP - .5, cy], [r[2] + RP + .5, cy]];
+    const tri = L => L.map(q => [q[0], q[1], Math.hypot(q[0] - X, q[1] - Y)]).filter(q => q[2] <= 30).sort((a, b) => a[2] - b[2]);
+    let q = tri(pl).find(q => libreP(q[0], q[1]));
+    for (let d = 6; !q && d <= 30; d += 4) q = tri([...Array(12)].map((_, a) => [X + d * Math.cos(a * Math.PI / 6), Y + d * Math.sin(a * Math.PI / 6)])).find(q => libreP(q[0], q[1]));   // coin entre plusieurs pastilles : petite spirale
+    const n = q ? proche(q[0], q[1], PE) : -1; if (q && n < 0) { pose(i, q[0], q[1], v, 1); continue; }
+    if (n >= 0 && Math.hypot(pts[n][1] - X, pts[n][2] - Y) <= 30) { rep.push([i, n]); continue; }
+    const m2 = proche(X, Y, 30); if (m2 >= 0) { rep.push([i, m2]); continue; } if (q) { pose(i, q[0], q[1], v, 1); continue; }
+    for (let d = 34; !q && d <= 46; d += 4) for (let a = 0; a < 16 && !q; a++) { const z = [X + d * Math.cos(a * Math.PI / 8), Y + d * Math.sin(a * Math.PI / 8)]; if (libreP(z[0], z[1])) q = z; }   // amas de pastilles (rare, vue large)
+    if (q) pose(i, q[0], q[1], v, 1); }   // pas de place libre : le point voisin le plus proche la montre
+  return { pil: out, lab: [], pts, rep, hh: H }; };
 // dessin des étiquettes dans un canevas (au lieu de centaines de boutons : la carte glisse et se pince d'un bloc, comme en mode Prévision) ;
 // mêmes formes qu'avant : triangle blanc au point exact, étiquette arrondie colorée selon la valeur, flèche du vent, altitude au zoom fort, petit point pour les autres
 const OBFL = typeof Path2D !== 'undefined' ? new Path2D('M5 .6 8.6 8.8 5 6.9 1.4 8.8z') : null;
 // dessin fait hors de l'écran (OffscreenCanvas) puis posé d'un coup en image (contexte « bitmaprenderer ») : un canevas 2D ordinaire déplacé à chaque image est recopié
 // à chaque image quand le navigateur dessine les canevas sans la carte graphique (vu en mesure : 13 ms par image) ; l'image posée, elle, ne l'est pas
+// pastilles : points des stations sans pastille d'abord, puis les pastilles de la moins prioritaire à la plus prioritaire (celle du dessus, dessinée en dernier) ;
+// chacune : ombre légère (qui marque la pile), fond coloré, liseré blanc, chiffre gras sombre ou blanc (le blanc avec un fin ombré), s'il est entièrement visible
+const obPastilles = (g, P, rr) => { const H = P.hh, R = H / 2;
+  const A = new Path2D(); for (const [, X, Y] of P.pts) { A.moveTo(X + 3.6, Y); A.arc(X, Y, 3.6, 0, 6.2832); } g.fillStyle = 'rgba(255,255,255,.95)'; g.fill(A); g.lineWidth = .6; g.strokeStyle = 'rgba(12,21,34,.35)'; g.stroke(A);
+  const parC = new Map(); for (const e of P.pts) { const q = parC.get(e[3]) || parC.set(e[3], new Path2D()).get(e[3]); q.moveTo(e[1] + 2.5, e[2]); q.arc(e[1], e[2], 2.5, 0, 6.2832); } for (const [c, p] of parC) { g.fillStyle = c; g.fill(p); }
+  const F = '700 12px ' + FONTE(), FA = '600 10px ' + FONTE(); g.textBaseline = 'middle'; g.textAlign = 'left'; g.lineJoin = 'round';
+  for (let j = P.pil.length - 1; j >= 0; j--) { const [, X0, Y, x0, y0, lw, tx, al, col, , ch, ys] = P.pil[j], tc = obPTC(col);
+    if (ys) { g.beginPath(); g.moveTo(ys[0], ys[1]); g.lineTo(X0, Y); g.lineWidth = 2.5; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke(); g.lineWidth = 1; g.strokeStyle = col; g.stroke();   // trait vers la vraie place (le bout est sous la pastille)
+      g.beginPath(); g.arc(ys[0], ys[1], 3.4, 0, 6.2832); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(ys[0], ys[1], 2.3, 0, 6.2832); g.fillStyle = col; g.fill(); }   // vraie place d'une pastille décalée
+    g.beginPath(); rr(g, x0 - .5, y0 + .7, lw + 1, H + 1, R + .5); g.fillStyle = 'rgba(12,21,34,.32)'; g.fill();   // ombre
+    g.beginPath(); rr(g, x0, y0, lw, H, R); g.fillStyle = col; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.beginPath(); rr(g, x0 + .75, y0 + .75, lw - 1.5, H - 1.5, R - .75); g.stroke();
+    if (!ch) continue; g.font = F; const tw = larg(tx, F), aw = al ? larg(al, FA) + 2 : 0, xt = x0 + (lw - tw - aw) / 2;
+    if (tc === '#FFFFFF') { g.fillStyle = 'rgba(0,0,0,.32)'; g.fillText(tx, xt, Y + 1.5); } g.fillStyle = tc; g.fillText(tx, xt, Y + .5);
+    if (al) { g.font = FA; g.globalAlpha = .8; g.fillText(al, xt + tw + 2, Y + .5); g.globalAlpha = 1; } } };
 let OBOFF = null; const obDessine = (cv, P, k, m, sz, dpr) => { const W = sz[0] + 2 * m[0], H = sz[1] + 2 * m[1], cw = Math.round(W * dpr), ch = Math.round(H * dpr);
   if (cv._br == null) { cv._br = 0; try { if (typeof OffscreenCanvas !== 'undefined' && (OBOFF = OBOFF || new OffscreenCanvas(cw, ch)).getContext('2d') && cv.getContext('bitmaprenderer')) cv._br = 1; } catch (e) { /* ancien navigateur : canevas 2D ordinaire */ } }
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } cv.style.width = W + 'px'; cv.style.height = H + 'px';
   const C = cv._br ? OBOFF : cv; if (C.width !== cw || C.height !== ch) { C.width = cw; C.height = ch; }
   const g = C.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch); g.setTransform(dpr, 0, 0, dpr, m[0] * dpr, m[1] * dpr);
   const rr = (p, x, y, w, h, r) => { if (p.roundRect) p.roundRect(x, y, w, h, r); else p.rect(x, y, w, h); };
+  if (P.pil) { obPastilles(g, P, rr); if (cv._br) cv.getContext('bitmaprenderer').transferFromImageBitmap(OBOFF.transferToImageBitmap()); return; }
   // petits points (stations sans place pour une étiquette)
   let A = new Path2D(), B = new Path2D(); for (const [, X, Y] of P.pts) { A.moveTo(X + 2.5, Y); A.arc(X, Y, 2.5, 0, 6.2832); B.moveTo(X + 1.5, Y); B.arc(X, Y, 1.5, 0, 6.2832); }
   g.fillStyle = 'rgba(20,14,8,.45)'; g.fill(A); g.fillStyle = 'rgba(255,255,255,.92)'; g.fill(B);
@@ -1023,8 +1099,8 @@ const Classement = ({ O, alt, city, ferme, setFi }) => { const [o, setO] = useSt
     <ol>${L.map(([i, s, v], j) => { const bg = obCoul(kc, v); return html`<li><button type="button" onClick=${() => setFi(i)}><b>${j + 1}</b><span>${s[0]}<small>${s[3].toLocaleString('fr-FR')}${NB}m</small></span><em style=${`background:${bg};color:${clairC(bg) ? '#0C1522' : '#fff'}`}>${kc === 'ff' || kc === 'fx' ? Math.round(v) : kc === 'rj' ? obTxt('rj', v) : fr(v.toFixed(1))}${NB}${u}</em></button></li>`; })}</ol>${!L.length && html`<p class="ob-fm">Aucune station ne mesure cela ici.</p>`}</div>`; };
 // légende du mode Observé : classes de couleur, ce qui est mesuré et ce qui est estimé
 const LegObs = ({ k, apl, on, vo }) => { const srcs = ['Météo-France', ...['ch', 'be', 'lu'].filter(p => vo && vo[p]).map(p => OBSRCL[p])], srcT = srcs.length > 1 ? 'de ' + srcs.slice(0, -1).join(', ') + ' et ' + srcs[srcs.length - 1] : 'Météo-France'; const st = obVent(k) ? [0, 10, 20, 30, 40, 50, 70, 100] : k === 'rj' ? [0, .1, 1, 5, 10, 20, 40, 80] : [-10, -6, -2, 0, 2, 6, 10, 14, 18, 24, 30], ap = apl && OBK[k][5];
-  return html`<div class=${'pn lg ob-lg' + (on ? ' on' : '')}><p class="ob-lt">${OBK[k][2]} (${OBK[k][3]})</p><div class="ob-cs">${st.map(v => { const bg = obCoul(k, obVent(k) ? v + .01 : v); return html`<span style=${`background:${bg};color:${clairC(bg) ? '#0C1522' : '#fff'}`}>${k === 'rj' ? (v === 0 ? '0' : v === .1 ? '0,1' : v) : (v < 0 ? '−' + -v : v)}</span>`; })}</div>
-    <p class="lgs"><b class="ob-lm" aria-hidden="true"/>Étiquettes : valeurs mesurées par les stations ${srcT}. Fond : relief (vert en plaine, brun en montagne).${ap ? ' Aplat : estimé entre les stations (atténué).' : ''} Gris hachuré : aucune station${ap && k === 'v' ? ' de vent' : ''} à moins de ${ap && k === 'v' ? 40 : 50}${NB}km.</p></div>`; };
+  return html`<div class=${'pn lg ob-lg' + (on ? ' on' : '')}><p class="ob-lt">${OBK[k][2]} (${OBK[k][3]})</p><div class="ob-cs">${st.map(v => { const bg = obPast(k) ? obPCoul(v) : obCoul(k, obVent(k) ? v + .01 : v); return html`<span style=${`background:${bg};color:${obPast(k) ? obPTC(bg) : clairC(bg) ? '#0C1522' : '#fff'}`}>${k === 'rj' ? (v === 0 ? '0' : v === .1 ? '0,1' : v) : (v < 0 ? '−' + -v : v)}</span>`; })}</div>
+    <p class="lgs">${obPast(k) ? html`<b class="ob-lp" style=${`background:${obPCoul(4.2)};color:${obPTC(obPCoul(4.2))}`} aria-hidden="true">4,2°</b>Pastilles : températures mesurées par les stations ${srcT}. Les plus importantes d’abord (votre commune, la plus chaude, la plus froide). Point coloré : une autre station, zoomez pour lire sa valeur (ou touchez-la). De près, une pastille écartée de sa station y est reliée par un petit trait. Touchez ou cliquez une pastille pour la fiche de la station.` : html`<b class="ob-lm" aria-hidden="true"/>Étiquettes : valeurs mesurées par les stations ${srcT}.`} Fond : relief (vert en plaine, brun en montagne).${ap ? ' Aplat : estimé entre les stations (atténué).' : ''} Gris hachuré : aucune station${ap && k === 'v' ? ' de vent' : ''} à moins de ${ap && k === 'v' ? 40 : 50}${NB}km.</p></div>`; };
 // barre du bas en mode Observé : nombre de stations et période
 const BarreObs = ({ O, k, n }) => html`<div class="pn lec obsl"><p><b>${n.toLocaleString('fr-FR')} stations</b><span> · ${k === 't' ? 'mesuré à ' + hObs(Date.parse(O.j.t)) : k === 'v' ? 'relevé de ' + hObs(Date.parse(O.j.tv)) + ', flèche : sens où il souffle' : obTitre(O, k).toLowerCase() + ' · ' + obFin(O, k)}</span></p></div>`;
 /* ---------- couche « Cumul » de la carte (aperçu, demande de Raph du 17/12) ----------
@@ -1138,7 +1214,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
   // déplacé et agrandi par transformation dans la boucle de dessin, comme les contours) ; marge de 20 % autour du cadre pour les petits déplacements
   useEffect(() => { const c = obc.current; if (!vSt || !c) { obP.current = null; return; } if (gv.current) return; const m = [Math.round(sz[0] * .2), Math.round(sz[1] * .2)], dpr = Math.min(devicePixelRatio || 1, 3), vil = towns[0],
     cle = [OC.g, op, alt, w, h, px, py, sz.join(), vil ? vil.id : '', obR.k, dpr, FONTE.ok].join('|'); if (c._cle === cle) return; c._cle = cle;
-    const P = obPlace({ O: OC, k: op, alt, w, h, px, py, sz, vil, fort: w >= 9500, cache: obR.current, m }); obDessine(c, P, op, m, sz, dpr); obP.current = { P, D: { w, px, py }, m };
+    const t0 = performance.now(), P = (obPast(op) ? obPlaceP : obPlace)({ O: OC, k: op, alt, w, h, px, py, sz, vil, fort: w >= 9500, cache: obR.current, m, q0: Date.parse(OC.j.t) }); const t1 = performance.now(); obDessine(c, P, op, m, sz, dpr); obP.current = { P, D: { w, px, py }, m }; c._n = [(P.pil || P.lab).length, P.pts.length, Math.round(t1 - t0), Math.round(performance.now() - t1), Math.round(w)]; c._P = P;   // pour les essais (captures, toucher) : étiquettes, points, temps de placement puis de dessin (ms), largeur de la carte
     const l = live.current, s = l.w / w, t = `translate3d(${l.px - s * (px + m[0])}px,${l.py - s * (py + m[1])}px,0) scale(${s})`; c._t = t; c.style.transform = t; reveil(); });
   useEffect(() => { if (document.fonts && !FONTE.ok) document.fonts.ready.then(() => { if (FONTE.ok) return; FONTE.ok = 1; LARG.clear(); rel(x => x + 1); }); }, [vSt]);   // largeurs mesurées avec la vraie police
   useEffect(() => { const G = GR.current = new MOTEUR.Carte(gl.current, { leger: auto && !free ? APERCU + 1 : 0, mob: !free && matchMedia('(max-width: 900px)').matches }), calme = matchMedia('(prefers-reduced-motion: reduce)').matches; if (G.mort) { setMort(true); return; } let id = 0, dirty = false, V = null;
@@ -1234,7 +1310,7 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     T.textContent = L === 'temp' ? fr(v.toFixed(1)) + '°' : L === 'vent' ? (g => `Vent ${Math.min(g, Math.round(Math.hypot(v[1], v[2])))}${NB}km/h, rafales ${g}${NB}km/h`)(Math.round(v[0])) : L === 'pluie' || L === 'ciel' ? (v < .1 ? (L === 'ciel' ? `Pas de pluie, ${Math.round(nv)} % de nuages` : 'Pas de pluie') : fr(v < 10 ? v.toFixed(1) : Math.round(v)) + ' mm/h') + orx : `${Math.round(v)} % de nuages`; T.style.display = 'block'; bulleCarte(T, x, y, b.width); };
   // station sous un point (px dans la carte) : étiquette touchée, sinon station (étiquette ou petit point) la plus proche à moins de 22 px ; null si aucune
   const obTouche = (x, y) => { const o = obP.current; if (!o) return null; const l = live.current, s = l.w / o.D.w, X = q => l.px + (q - o.D.px) * s, Y = q => l.py + (q - o.D.py) * s; let b = null, bd = 22;
-    for (const e of o.P.lab) { const sx = X(e[1]), sy = Y(e[2]), x0 = sx + e[3] - e[1], y0 = sy + e[4] - e[2], dx = Math.max(x0 - x, 0, x - x0 - e[5]), dy = Math.max(y0 - y, 0, y - y0 - 16 * OBE), d = Math.min(Math.hypot(dx, dy) * 1.5, Math.hypot(x - sx, y - sy)); if (d < bd) { bd = d; b = e[0]; } }
+    const hh = o.P.hh || 16 * OBE; for (const e of o.P.pil || o.P.lab) { const sx = X(e[1]), sy = Y(e[2]), x0 = sx + e[3] - e[1], y0 = sy + e[4] - e[2], dx = Math.max(x0 - x, 0, x - x0 - e[5]), dy = Math.max(y0 - y, 0, y - y0 - hh), d = Math.min(Math.hypot(dx, dy) * 1.5, Math.hypot(x - sx, y - sy)); if (d < bd) { bd = d; b = e[0]; } }
     for (const e of o.P.pts) { const d = Math.hypot(x - X(e[1]), y - Y(e[2])); if (d < bd) { bd = d; b = e[0]; } } return b; };
   const ouvreFi = f => { tip.current.style.display = 'none'; setAltO(false); setFi(f); };
   // bulle pendant un déplacement : la carte suit le doigt, la valeur sous le doigt ne change pas ; on ne fait que déplacer la bulle
