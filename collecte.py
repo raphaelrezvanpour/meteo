@@ -432,7 +432,7 @@ def semaine_run(la, lo, d, pas, zt=None):
     if all('2d' in o for _, o in R):
         es = lambda t: np.exp(17.625 * t / (243.04 + t)); hr = col([[int(round(float(x))) for x in np.clip(100 * es(o['2d'] - 273.15) / es(o['2t'] - 273.15), 1, 100)] for _, o in R]); print('IFS : humidité', flush=True)
     else: print('IFS : pas de point de rosée, humidité indisponible au-delà d\'AROME', flush=True)
-    return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', **({'pm': pm} if pm else {}), **({'z0': z0} if z0 else {}), **({'l7': l7} if l7 else {}), **({'tl': tl} if tl else {}), **({'z0v': z0v} if z0v else {}), a=a, **({'h': hr} if hr else {}), t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F(cle, lambda x: x * (1 if cle == 'c3' else tc))), **({'so': so} if so else {}))
+    return dict(run=f'{d:%Y-%m-%d}T{z:02d}:00:00Z', pas=pas, source='CEPMMT (ECMWF), modèle IFS, CC BY 4.0', **({'pm': pm} if pm else {}), **({'z0': z0} if z0 else {}), **({'l7': l7} if l7 else {}), **({'tl': tl} if tl else {}), **({'z0v': z0v} if z0v else {}), **({'sf': col(F('sf', lambda x: x * 1000))} if all('sf' in o for _, o in R) else {}), a=a, **({'h': hr} if hr else {}), t=col(F('2t', lambda x: x - 273.15)), tp=col(F('tp', lambda x: x * 1000)), w=col(w), g=col([[round(float(x) * 3.6) for x in (l if l is not None else np.zeros(len(la)))] for l in gs]), c=col(F(cle, lambda x: x * (1 if cle == 'c3' else tc))), **({'so': so} if so else {}))
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
 CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq', 'or', 'gl', 'so'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq', 'so'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
 # colonnes ajoutées après les tendances (pression mer, isotherme 0 °C) : un site plus ancien lit cles, jcles, tcles dans l'ordre et ignore la suite
@@ -454,7 +454,7 @@ def pluie_pas(jours, a, b):
     dernier pas : 0 (rien après lui). Cumul inconnu : NaN (octet 255, le site garde alors tp)."""
     tp = np.array(jours['tp'][a:b], 'f4') if jours.get('tp') is not None else np.full((b - a, len(jours['pas'])), np.nan, 'f4')
     r = np.full_like(tp, np.nan); r[:, :-1] = np.maximum(tp[:, 1:] - tp[:, :-1], 0); r[:, -1] = np.where(np.isfinite(tp[:, -1]), 0, np.nan); return r
-PRIVES = ('tl', 'z0v', 'z0mv', 'z0i')   # champs internes des jours : air libre d'IFS aux lieux, iso 0 virtuels (IFS, mélange), iso 0 d'IFS seul
+PRIVES = ('tl', 'z0v', 'z0mv', 'z0i', 'sf')   # sf : neige d'IFS (cumul, mm d'eau ; neige d'IFS de la fenêtre Scénarios, retirée par modeles.melange)   # champs internes des jours : air libre d'IFS aux lieux, iso 0 virtuels (IFS, mélange), iso 0 d'IFS seul
 def signature(W, run, NH, jours, tend):
     """Dernière ligne de chaque fichier c/ et s/ (une ligne de plus que de lieux) : runs et disposition des colonnes, pour que le site vérifie qu'il lit
     le fichier avec le previsions.json du MÊME calcul. Sans elle, juste après une publication (caches de GitHub Pages et du navigateur), un fichier d'un
@@ -818,7 +818,7 @@ def par_modele_json(P, a, b, run, jrun, j0=None):
     fi[jour] (jours heure par heure) = [fiabilité d'après l'accord AROME / ARPEGE / ICON (%, non bornée, sans PE-AROME), modèles voyant 1 mm (0-3)].
     ICON-CH2 (« ch2 », J+2 à J+4, une partie de la France) : seulement dans les fichiers des départements où il a une valeur (ailleurs, fichier comme avant),
     et alors c2 = sa part dans notre prévision à chaque commune (%, 0 = n'entre pas), pour le texte du rôle des modèles.
-    ne : neige de chaque modèle par moment, seulement si un modèle en voit dans le département (voir ne_json)."""
+    ne : neige de chaque modèle par moment, seulement si un modèle en voit dans le département ; me : eau de sa pluie et neige mêlées (voir ne_json)."""
     import zoneinfo
     if j0 is None: j0 = (dt.datetime.fromisoformat(run.replace('Z', '+00:00')).astimezone(zoneinfo.ZoneInfo('Europe/Paris')).date() + dt.timedelta(days=1)).isoformat()
     qt = lambda A: [None if not np.isfinite(v) else int(round(float(v) * 2)) for v in A]
@@ -845,21 +845,23 @@ def par_modele_json(P, a, b, run, jrun, j0=None):
     fiab3_json(o, P, a, b)
     return o
 def ne_json(o, P, a, b):
-    """Neige de chaque modèle (fenêtre Scénarios : « 4 cm » en lavande dans la case du moment, et dans la colonne Pluie), d'après la température
-    du modèle ramenée à l'altitude du village aux pas de précipitation (modeles.par_modele, même calcul que la fiabilité v3).
+    """Neige de chaque modèle (fenêtre Scénarios : « 4 cm » en lavande dans la case du moment, et dans la colonne Pluie), avec la même règle que notre
+    prévision (iso 0 et limite pluie-neige de chaque modèle, sa température au village ; modeles.type_precip, même calcul que la fiabilité v3).
     ne[jour] : null si aucun modèle ne voit de neige dans le département ce jour-là ; sinon une liste alignée sur mods[jour], chaque élément null
     (pas de neige pour ce modèle) ou [nuit, matin, après-midi, soir] (dixièmes de cm, liste sur les communes) ;
-    à partir du 5e jour, comme la pluie de x, un seul champ : la neige du jour. Fichiers sans neige : rien de plus (« ne » absent)."""
+    à partir du 5e jour, comme la pluie de x, un seul champ : la neige du jour. Fichiers sans neige : rien de plus (« ne » absent).
+    me : même forme, eau tombée en pluie et neige mêlées (dixièmes de mm ; le site la compte en mm, jamais en cm : elle tient peu). Absent sans mêlée."""
     qp = lambda A: [None if not np.isfinite(v) else int(round(max(0., float(v)) * 10)) for v in A]   # dixièmes de cm, sans paliers : cases et total s'accordent
-    NE = P.get('ne') or {}; L = []
-    for n, D in enumerate(o['jours']):
-        J = []
-        for k in o['mods'][n]:
-            C = NE.get((D, k)); C = None if C is None else np.asarray(C, 'f4')[:, a:b]
-            if C is None or not (np.nan_to_num(C) >= .05).any(): J.append(None); continue
-            J.append([qp(np.where(np.isfinite(C).any(0), np.nansum(C, 0), np.nan))] if n >= 4 else [qp(C[q]) for q in range(4)])
-        L.append(J if any(x is not None for x in J) else None)
-    if any(x is not None for x in L): o['ne'] = L
+    for cle in ('ne', 'me'):
+        NE = P.get(cle) or {}; L = []
+        for n, D in enumerate(o['jours']):
+            J = []
+            for k in o['mods'][n]:
+                C = NE.get((D, k)); C = None if C is None else np.asarray(C, 'f4')[:, a:b]
+                if C is None or not (np.nan_to_num(C) >= .05).any(): J.append(None); continue
+                J.append([qp(np.where(np.isfinite(C).any(0), np.nansum(C, 0), np.nan))] if n >= 4 else [qp(C[q]) for q in range(4)])
+            L.append(J if any(x is not None for x in J) else None)
+        if any(x is not None for x in L): o[cle] = L
 def par_modele_h3_json(P, a, b, run, jrun, jours_m):
     """Fichier m/<dép>-h.json (« Voir le détail des modèles » de la fenêtre Scénarios) pour les points a:b : jours heure par heure (AROME, ARPEGE, ICON)
     de m/<dép>.json, par pas de 3 h (0-3 h, 3-6 h… heure de Paris). h3[jour][modèle] = [pluie (dixièmes de mm), écart de température au mélange (demi-degrés),
@@ -918,7 +920,7 @@ def par_modele_ecrire(CO, nV, run, jours):
         else:
             import fiab_v3 as F3
             o = par_modele_json({**P, 'v': {k: v[:, nV + ix] for k, v in P['v'].items()}, 'fi': {k: v[:, nV + ix] for k, v in P['fi'].items()},
-                                 'ne': {k: v[:, nV + ix] for k, v in (P.get('ne') or {}).items()},
+                                 'ne': {k: v[:, nV + ix] for k, v in (P.get('ne') or {}).items()}, 'me': {k: v[:, nV + ix] for k, v in (P.get('me') or {}).items()},
                                  **({'w2': np.asarray(P['w2'])[nV + ix]} if P.get('w2') is not None else {}),
                                  'f3': {k: F3.tranche(v, nV + ix) for k, v in (P.get('f3') or {}).items()}}, 0, len(ix), run, jours['run'] if jours else None)
         f = f'{OUT}/m/{d}.json'; json.dump(o, open(f, 'w'), separators=(',', ':')); tot += os.path.getsize(f); n += 1

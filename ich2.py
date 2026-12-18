@@ -29,6 +29,7 @@ GRILLE = (545, 353, -4.06, -6.46, .02, .02, 43., 190.)
 PORTEE = 120          # h
 PAS_MIN = 97          # pas horaires au moins (jusqu'à 96 h) pour qu'un run compte comme complet
 VARS = ('temperature_2m', 'precipitation')
+NEIGE = 'snowfall_water_equivalent.om'   # neige du modèle (mm d'eau de l'heure), lue seulement si le run la publie (non vérifié au 18/12 : voir RAPPORT neige-iso0)
 log = lambda *a: print(*a, flush=True)
 def maintenant():
     """Heure actuelle (UTC) ; ICH2_MAINTENANT (ISO) la remplace dans les essais hors ligne."""
@@ -170,8 +171,24 @@ def lire(la, lo, now=None, D=None):
             if h != hprec + 1: break   # trou dans les pas : cumul arrêté (pas de pluie fausse)
             v = np.full(n, np.nan, 'f4'); v[dedans] = B[jy, jx, j]; c = c + v; out_tp[h] = c.copy(); hprec = h
         del B
+    out_sn = {}   # neige (mm d'eau de l'heure, cumulée comme la pluie), si le run en a une (snowfall_water_equivalent.om) ; facultative : fenêtre Scénarios
+    try:
+        if NEIGE in D.ls(dos) and out_tp:
+            Rs = D.lecteur(f'{dos}/{NEIGE}'); nts = Rs.shape[-1]
+            Ts = instants(M, r, nt)[1:] if nts == nt - 1 else instants(M, r, nts)
+            hn = [int(round((T - r).total_seconds() / 3600)) for T in Ts]; kn = [k for k, h in enumerate(hn) if hs < h <= PORTEE]
+            if kn:
+                B = bloc(Rs, y0, y1, x0, x1, kn[0], kn[-1] + 1); B = np.where((B >= 0) & (B < 500), B, np.nan)
+                c = np.zeros(n, 'f4'); c[~dedans] = np.nan; out_sn[hs] = c.copy(); hprec = hs
+                for j, k in enumerate(range(kn[0], kn[-1] + 1)):
+                    h = hn[k]
+                    if h != hprec + 1: break
+                    v = np.full(n, np.nan, 'f4'); v[dedans] = B[jy, jx, j]; c = c + v; out_sn[h] = c.copy(); hprec = h
+                del B
+            log('ICON-CH2 neige :', len(out_sn), 'cumuls')
+    except Exception as e: log('ICON-CH2 neige illisible :', repr(e)[:150]); out_sn = {}
     H = sorted(out_t)
     ndans = int(dedans.sum()); nval = int(np.isfinite(out_t[H[0]]).sum()) if H else 0
     log('ICON-CH2', r.strftime('%Y-%m-%d %H UTC'), ':', len(H), 'heures (', H[0] if H else '-', 'à', H[-1] if H else '-', 'h ),', len(out_tp), 'cumuls de pluie ;',
         ndans, 'points dans la grille,', nval, 'avec une valeur ; bloc', y1 - y0, 'x', x1 - x0, 'mailles ;', round(time.time() - t0), 's')
-    return dict(run=r, oro=oro, h=H, t=out_t, tp=out_tp, bord=bord, dossier=dos)
+    return dict(run=r, oro=oro, h=H, t=out_t, tp=out_tp, bord=bord, dossier=dos, **({'sn': out_sn} if len(out_sn) == len(out_tp) else {}))

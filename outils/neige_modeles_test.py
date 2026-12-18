@@ -65,18 +65,21 @@ print('Collecte : modeles.par_modele (altitude du village), collecte.ne_json')
 import modeles as MO, collecte as C
 U = dt.timezone.utc; n = 3; RI = dt.datetime(2026, 12, 17, 12, tzinfo=U)
 PAS = list(range(3, 145, 3)); TJ = [RI + dt.timedelta(hours=s) for s in PAS]; dts = np.diff([0] + PAS)
-# lieu 0 : -0,5 °C au relief AROME (1 200 m), village à 900 m (+1,95 °C : pluie au village) ; lieu 1 : -0,5 °C, village au relief (neige) ;
-# lieu 2 : +3 °C, pluie. GFS 2,5 °C plus froid que le mélange le 20/12 seulement ; pluie 3 mm par pas pour tous, le 20/12 de 18 à 24 h
+# lieu 0 : -0,5 °C au relief AROME (1 200 m), village à 900 m (+1,45 °C : mêlée au village sous un iso 0 de 1 500 m) ; lieu 1 : -0,5 °C, village
+# au relief (neige) ; lieu 2 : +4 °C, pluie. GFS 2,5 °C plus froid que le mélange le 20/12 seulement ; pluie 3 mm par pas pour tous, le 20/12 de 18 à 24 h
 loc = lambda T: T.astimezone(MO.ZoneInfo('Europe/Paris')) if hasattr(MO, 'ZoneInfo') else T
 from zoneinfo import ZoneInfo
 PZ = ZoneInfo('Europe/Paris')
-def tm(T): return np.array([-.5, -.5, 3.]) + (0 if (T.astimezone(PZ) - dt.timedelta(hours=1.5)).date() == dt.date(2026, 12, 20) else 2.)
+def tm(T): return np.array([-.5, -.5, 4.]) + (0 if (T.astimezone(PZ) - dt.timedelta(hours=1.5)).date() == dt.date(2026, 12, 20) else 2.)
 def pl(T): h = (T.astimezone(PZ) - dt.timedelta(hours=1.5)); return np.full(n, 3.) if h.date() == dt.date(2026, 12, 20) and h.hour >= 18 else np.zeros(n)
 def tk(k, T): return tm(T) - (2.5 if k == 'gfs' and (T.astimezone(PZ) - dt.timedelta(hours=1.5)).date() == dt.date(2026, 12, 20) else 0.) + (.6 if k == 'arp' else 0.)
 fin = {'ifs': 144, 'arp': 102, 'icon': 126, 'gfs': 144}
 FJ = dict(T=TJ, t={k: [tk(k, T) if s <= fin[k] else None for T, s in zip(TJ, PAS)] for k in fin}, tm=[tm(T) for T in TJ],
           p={k: [pl(T) if s <= fin[k] else None for T, s in zip(TJ, PAS)] for k in fin}, pm=np.array([pl(T) for T in TJ]), dt=dts)
 MO.ZA = np.array([1200., 900., 300.]); MO.ZV = np.array([900., 900., 300.])
+# 18/12 (neige-iso0) : la neige de chaque modèle suit la règle du site (iso 0, limite pluie-neige) : iso 0 de notre prévision 1 500 m aux lieux 0 et 1
+# (mêlée au village du lieu 0 à +1,45 °C), 2 000 m au lieu 2 ; GFS, sans iso 0 propre, le sien déplacé de son écart de température (-385 m)
+FJ['z0b'] = np.array([[1500., 1500., 2000.]] * len(PAS)); FJ['h'] = np.full((len(PAS), n), 95.)
 P = MO.par_modele(None, FJ, n)
 D = '2026-12-20'; verifie(f'20/12 : mélange des jours, IFS, ARPEGE, ICON, GFS ({P["mods"][P["jours"].index(D)]})', P['mods'][P['jours'].index(D)] == ['ifs', 'arp', 'icon', 'gfs'])
 ne = P['ne'].get((D, 'gfs')); verifie(f'neige de GFS le soir aux lieux 0 et 1, moins au lieu 0 (village 300 m plus bas que le relief, +1,95 °C), rien au lieu 2 ({None if ne is None else ne[3].round(1)})',
