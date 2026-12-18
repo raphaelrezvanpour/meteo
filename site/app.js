@@ -761,7 +761,12 @@ function serie(c) {
   // ty : pluie, mêlée ou neige de chaque pas (typeP) : altitude du lieu et bande pluie-neige (AROME tant qu'il la donne, sinon z70 = iso 0 − 300 m, − 375 m dès 1 mm/h (LNE),
   // comme le ✱ du tableau, lim7), sinon thermomètre mouillé ; avant : neige sous 0,8 °C, pluie au-dessus, jamais mêlée
   const zM = zde(c), tyM = (i, r) => { if (!(r > 0)) return null; const du = J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, h = J.h && J.h[c.i] ? J.h[c.i][i] : null, z0 = J.z0 && J.z0[c.i] ? J.z0[c.i][i] : null;
-    let L = zM != null && typeof lpnB === 'function' ? lpnB(c, s, it[i], z0, T[i], zM, { r: r / du, h }) : null; if (L == null) { const hi = l7J(i, z0, r / du); if (hi != null) L = bandeF({ lo: hi - PNB, hi }, z0, T[i], zM, { r: r / du, h, ...bornJ(i) }); } return typeP(T[i], h, zM, L); };
+    let L = zM != null && typeof lpnB === 'function' ? lpnB(c, s, it[i], z0, T[i], zM, { r: r / du, h }) : null;
+    // jours « au lieu » (collecte du 18/12 et après, colonne pn) : part de neige au lieu de l'eau du pas (eau de neige / eau des modèles, chacun ramené à
+    // l'altitude du lieu par son iso 0) : neige dès 70 %, mêlée de 30 à 70 %, pluie en dessous ; garde-fous : neige à −5 °C ou moins, pluie à +8 °C ou plus
+    if (L == null && PNJ && PNJ[i] != null) return T[i] <= -5 ? 2 : T[i] >= 8 ? 0 : PNJ[i] >= 70 ? 2 : PNJ[i] >= 30 ? 1 : 0;
+    if (L == null) { const hi = l7J(i, z0, r / du); if (hi != null) L = bandeF({ lo: hi - PNB, hi }, z0, T[i], zM, { r: r / du, h, ...bornJ(i) }); } return typeP(T[i], h, zM, L); };
+  const PNJ = J.pn && J.pn[c.i] ? J.pn[c.i] : null;   // part de neige au lieu (%) de chaque pas des jours (collecte.octet2 'pn')
   const bornJ = i => ({ lb: J.lb && J.lb[c.i] ? J.lb[c.i][i] : null, lh: J.lh && J.lh[c.i] ? J.lh[c.i][i] : null });   // bornes des parts de neige des modèles (bornP)
   // neige à 70 % d'un pas du mélange (m) : celle de la collecte (l7, profil IFS : thermomètre mouillé et intensité, voir collecte.limite_neige), sinon
   // l'estimation iso 0 − 300 m (− 375 m dès 1 mm/h, LNE ; avant le 17/12 : − 175 / − 275 m)
@@ -1549,7 +1554,7 @@ DEC.n = DEC.gl = DEC.r; DEC.cl = DEC.cm = DEC.ch = DEC.c = b => Math.round(b / 2
 // (~0,01 mm près sous 0,5 mm, 3 % au-delà). Avant, seul le cumul tp existait : vers 30 à 45 mm de cumul, un octet valait ~1 mm et un pas de 3 h ne pouvait
 // valoir que 0 ou ~1 mm (Saint-Pierre-de-Chartreuse, lundi 21/12). Prévision plus ancienne (pas de rp) : tp comme avant.
 const DEC2 = { l7: b => b == null || b >= 255 ? null : b * 20, lb: b => b == null || b >= 255 ? null : b * 20, lh: b => b == null || b >= 255 ? null : b * 20, rp: b => b == null || b >= 255 ? null : (Math.exp(b / 255 * Math.log(2001)) - 1) / 10, pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5), fi: b => b == null || b >= 255 ? null : Math.round(b / 2.5),
-  p3: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };   // p3 (cles2, collecte du 18/12 et après) : part des modèles qui voient >= 0,2 mm sur [t − 1 h, t + 2 h] (voir s.pr)
+  p3: b => b == null || b >= 255 ? null : Math.round(b / 2.5), pn: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };   // pn (jcles2, collecte du 18/12 et après) : part de neige au lieu (%) de l'eau du pas des jours   // p3 (cles2, collecte du 18/12 et après) : part des modèles qui voient >= 0,2 mm sur [t − 1 h, t + 2 h] (voir s.pr)
 // Le fichier d'un département doit venir du MÊME calcul que previsions.json : sinon toutes les colonnes glissent (températures d'une autre heure,
 // iso 0 « sol » et pression 997 hPa lus dans les tendances : La Scia, 14/12 vers 20 h, juste après une publication). Dernière ligne du fichier
 // (collecte.signature) : runs et nombre de colonnes ; fichier plus ancien sans elle : on vérifie au moins sa largeur.
