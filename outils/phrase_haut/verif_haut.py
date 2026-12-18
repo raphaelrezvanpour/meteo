@@ -216,7 +216,7 @@ for o in R:
     if m2:
         g48 = [S['g'][k] for k in K[:48]]; v = int(m2.group(2)); kp = K[g48.index(max(g48))]; w = fen(m2.group(3))
         if v != max(g48): err('rafales 48 h', f"« jusqu’à {v} km/h » mais rafale maxi sur 48 h : {max(g48)}")
-        if v <= int(m2.group(1)): err('rafales 48 h', f"pic des 48 h ({v}) pas plus fort que la rafale citée ({m2.group(1)})")
+        if v < int(m2.group(1)) + 5: err('rafales 48 h', f"pic des 48 h ({v}) pas 5 km/h au-dessus de la rafale citée ({m2.group(1)})")
         if w is None: err('moment non vérifiable', f"« {m2.group(3)} »")
         elif kp not in w: err('heure des rafales 48 h', f"« {m2.group(3)} » mais rafale maxi des 48 h à {hh(kp)} h ({day(kp)})")
     ksn = [k for k in K[:24] if r(k) >= .2 and ne(k)]

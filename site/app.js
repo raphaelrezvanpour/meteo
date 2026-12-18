@@ -2837,8 +2837,9 @@ function phrase(S, c, k0) {
   const jourSuivant = k1 => { const d = []; for (let k = k1; k < Math.min(N, k1 + 30); k++) { const h = HN(k); if (h >= 9 && h <= 17 && P(k).k !== P(k0).k) d.push(S.c[k]); } return d.length ? moy(d) : null; };
   const rafale = Math.max(...S.g.slice(k0, k0 + 24)), kr = k0 + S.g.slice(k0, k0 + 24).indexOf(rafale);
   // bandeau de vent affiché au lieu (tempeteIci) et pic des 48 h plus fort que la rafale des 24 h citée : la phrase le rapproche, même valeur et même moment
-  // que le bandeau (Raph, 18/12, Saint-Nazaire : « rafales jusqu’à 79 km/h » cette nuit sous un bandeau « Vent fort demain après-midi, 95 km/h »)
-  const rafT = (() => { try { const T = tempeteIci(c); return T && T.niv > 0 && T.m > rafale ? `, jusqu’à ${T.m}${NB}km/h ${T.q}` : ''; } catch (e) { return ''; } })();
+  // que le bandeau (Raph, 18/12, Saint-Nazaire : « rafales jusqu’à 79 km/h » cette nuit sous un bandeau « Vent fort demain après-midi, 95 km/h ») ;
+  // seulement à 5 km/h de plus au moins (Nantes : « 83 km/h, jusqu’à 84 km/h » n'apprenait rien)
+  const rafT = (() => { try { const T = tempeteIci(c); return T && T.niv > 0 && T.m >= rafale + 5 ? `, jusqu’à ${T.m}${NB}km/h ${T.q}` : ''; } catch (e) { return ''; } })();
   // en cours : le radar décide quand il est là (pluie maintenant, ou rien dans l'heure : bruine seule, qu'il ne voit pas) ; sinon le modèle
   const A0 = ks.find(wet), A = A0 == null ? null : deb(A0), enCours = p1 ? rNow || (p1.sec && wet(k0)) : wet(k0);
   // risque de pluie de l'ensemble PE-AROME (%) : remplace « possible » ou « la pluie arrive » quand l'ensemble est partagé (20 à 60 %) ; arrondi à 10 %

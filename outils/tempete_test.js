@@ -91,6 +91,8 @@ if (fs.existsSync(path.join(DON, 'previsions.json'))) {
     // phrase du haut : le pic des 48 h, même valeur et même moment que le bandeau, quand il dépasse la rafale des 24 h citée
     { const v = vil('saint-nazaire'), S = A.serie(v); eq(A.phrase(S, v, A.k0()), 'Ça va souffler fort cette nuit, rafales jusqu’à 79\u00a0km/h, jusqu’à 95\u00a0km/h demain après-midi', 'phrase du haut de Saint-Nazaire'); }
     { const v = vil('brest'), ph = A.phrase(A.serie(v), v, A.k0()); eq(/, jusqu’à \d+\u00a0km\/h (demain|cette|ce|samedi|dimanche)/.test(ph), false, 'Brest (pas de bandeau) : phrase sans ajout'); }
+    { const v = vil('nantes'), ph = A.phrase(A.serie(v), v, A.k0()); eq(ph, 'Ça va souffler fort cette nuit, rafales jusqu’à 83\u00a0km/h', 'Nantes : pic des 48 h à 84, 1 km/h de plus seulement : phrase sans ajout'); }
+    { const v = vil('la-rochelle'), ph = A.phrase(A.serie(v), v, A.k0()); eq(ph, 'Ça va souffler fort cette nuit, rafales jusqu’à 83\u00a0km/h, jusqu’à 92\u00a0km/h demain soir', 'La Rochelle : même valeur et même moment que son bandeau'); eq(T('la-rochelle').titre, 'Vent fort demain soir', 'bandeau de La Rochelle'); }
     eq(T('grenoble'), null, 'Grenoble : pas de bandeau');
     eq(T('marseille'), null, 'Marseille : pas de bandeau');
     eq(T('paris'), null, 'Paris : pas de bandeau');
