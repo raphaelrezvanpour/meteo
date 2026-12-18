@@ -1,0 +1,258 @@
+"""Vérifie que chaque chiffre et chaque mot des phrases de « Les prochains jours » correspond au tableau affiché du jour (sortie de audit_jours.js).
+python3 verif_jours.py res/r*.json [--ev res/ev*.json] [--detail]"""
+import json, re, sys, glob, statistics, collections
+args = sys.argv[1:]; det = '--detail' in args; args = [a for a in args if a != '--detail']
+evf = args[args.index('--ev') + 1:] if '--ev' in args else []; fs = args[:args.index('--ev')] if '--ev' in args else args
+pb = []; vus = 0
+num = lambda s: float(s.replace(' ', '').replace('\u202f', '').replace('\xa0', '').replace(',', '.').replace('−', '-'))
+def deg(s):
+    m = re.match(r'\s*([−-]?\d+)', s or ''); return int(num(m.group(1))) if m else None
+NEIGE, VERG = 'rgb(91, 63, 196)', 'rgb(163, 36, 90)'
+# catégorie de ciel des pictos (0 soleil … 4 couvert) ; pictos de pluie ou de neige : inconnue
+CAT = {'averse': 2, 'nuitpluie': 2, 'soleil': 0, 'nuit': 0, 'passages': 1, 'nuitpassages': 1, 'voile': 1, 'nuitvoile': 1, 'eclaircies': 2, 'nuitnuages': 2, 'tresnuageux': 3, 'nuittresnuageux': 3, 'nuages': 4}
+NIV = {'pluie1': 0, 'pluie2': 1, 'pluie3': 2, 'nuitpluie': 0, 'bruine': 0, 'averse': None, 'neige1': 0, 'neige': 1, 'neige3': 2}
+MOM = {'en fin de nuit': 'n', 'le matin': 'm', 'l’après-midi': 'a', 'le soir': 's'}
+QFIX = {'toute la journée': 'nmas', 'du matin au soir': 'mas', 'jusqu’en fin d’après-midi': 'nma', 'en journée': 'ma', 'de l’après-midi au soir': 'as'}
+RM = r'(?:en fin de nuit|le matin|l’après-midi|le soir)'
+RQ = r'(toute la journée|du matin au soir|jusqu’en fin d’après-midi|en journée|de l’après-midi au soir|' + RM + r'(?:, ' + RM + r')*(?: et ' + RM + r')?)'
+def qset(q):
+    if q in QFIX: return set(QFIX[q])
+    return {MOM[x] for x in re.split(r', | et ', q)}
+PREC = [('pluie verglaçante', 'v'), ('risque d’orage', 'p'), ('fortes chutes de neige', 'n'), ('de la pluie et de la neige mêlées', 'm'), ('un peu de pluie et neige mêlées', 'm'),
+        ('quelques gouttes et flocons', 'm'), ('quelques gouttes possibles', 'p'), ('pluie et neige mêlées', 'm'), ('quelques averses possibles', 'p'), ('une averse possible', 'p'), ('quelques averses', 'p'), ('fortes averses', 'p'),
+        ('averses', 'p'), ('quelques gouttes', 'p'), ('pluie faible', 'p'), ('pluie modérée', 'p'), ('pluie forte', 'p'), ('un peu de pluie', 'p'), ('de la pluie', 'p'), ('pluie', 'p'),
+        ('quelques flocons', 'n'), ('un peu de neige', 'n'), ('de la neige', 'n'), ('neige', 'n')]
+RP = r'(?:^|, |avec |puis )(' + '|'.join(re.escape(w) for w, _ in PREC) + r') ' + RQ + r'(?: \(([^)]*)\))?'
+TYP = dict(PREC)
+
+def creneaux(j):
+    R = j['rows']; H = [deg(x['t']) for x in R['h']]; n = len(H); out = []
+    for i in range(n):
+        st = (H[i + 1] - H[i]) % 24 if i < n - 1 else ((H[i] - H[i - 1]) % 24 if n > 1 else 24)
+        m = (H[i] + st / 2) % 24; per = 'n' if m < 6 else 'm' if m < 12 else 'a' if m < 18 else 's'
+        pl = R['pl'][i]; v = pl.get('v'); q = None; u = None
+        if v:
+            mm = re.match(r'([\d,]+)\s*(mm|cm)', v); q = num(mm.group(1)); u = mm.group(2)
+        ty = None
+        if q is not None:
+            ty = 'v' if pl.get('col') == VERG else 'n' if pl.get('col') == NEIGE else 'p'
+            nd = R.get('nd', [{}] * n)[i]
+            if ty == 'p' and (R['ciel'][i]['ic'] == 'mele' or 't7nm' in (nd.get('cls') or '')): ty = 'm'
+        pq = pl.get('pq'); rq = pl.get('rq')
+        o = dict(h=H[i], st=st, per=per, ic=R['ciel'][i]['ic'], t=deg(R['tp'][i]['v']), q=q, u=u, ty=ty,
+                 pq=int(pq.replace('%', '').strip()) if pq else None, rq=int(rq.replace('%', '').strip()) if rq else None,
+                 w=int(R['vent'][i]['w']), g=int(R['vent'][i]['g']), dir=R['vent'][i].get('dir'),
+                 f=deg(R['rs'][i]['v']) if 'rs' in R and R['rs'][i].get('v') else None)
+        if 'nd' in R:
+            nd = R['nd'][i]; o['nd'] = (nd.get('nd') or '').replace('\xa0', ' ').replace('\u202f', ' '); o['ndc'] = nd.get('cls')
+            m2 = re.search(r'neige dès ([\d ]+) m', o['nd'] or ''); o['ndv'] = num(m2.group(1)) if m2 else None
+            m3 = re.search(r'\(([\d ]+) m\)', o['nd'] or ''); o['z'] = num(m3.group(1)) if m3 else None
+        if 'iso' in R:
+            iv = R['iso'][i]; o['inv'] = iv.get('inv'); s = (iv.get('v') or '').strip(); o['iso'] = 0 if s == 'sol' else num(s) if re.match(r'^[\d ]+$', s) else None
+        out.append(o)
+    return out
+
+def bornes(L, u):
+    """intervalle du cumul vrai d'après les valeurs affichées (arrondies) de l'unité u"""
+    lo = hi = 0.
+    for o in L:
+        if o['u'] != u: continue
+        v = o['q']
+        if u == 'mm': a, b = (v - .05, v + .05) if v < 1 else (v - .5, v + .5)
+        else: a, b = (v - .05, v + .05) if (v < 2 and v != int(v)) else (v - .5, v + .5)
+        if u == 'mm' and v == .2: a = .2
+        lo += max(0, a); hi += b
+    return lo, hi
+
+def verifie(lieu, nom, heure, jours):
+    global vus
+    prev = None
+    for j in jours:
+        if not j.get('rows') or 'h' not in j['rows']: continue
+        vus += 1; L = creneaux(j); ph = (j['ph'] or '').replace('\xa0', ' ').replace('\u202f', ' '); ph = ph[:1].lower() + ph[1:]; cle = f"{nom} ({lieu}) · {j['jour']}"
+        err = lambda code, t: pb.append(dict(lieu=nom, id=lieu, heure=heure, jour=j['jour'], code=code, ph=j['ph'], t=t))
+        W = [o for o in L if o['q'] is not None]; z = next((o['z'] for o in L if o.get('z')), None)
+        mm_ = [o for o in W if o['u'] == 'mm']; cm_ = [o for o in W if o['u'] == 'cm']
+        # parties de précipitations de la phrase
+        parts = [(m.group(1), qset(m.group(2)), m.group(3), m.start(1)) for m in re.finditer(RP, ph)]
+        mentionne = set()
+        if W and not parts: err('pluie-absente', f"le tableau montre {', '.join(f'{o['h']} h {o['q']} {o['u']}' for o in W)} mais la phrase ne parle d'aucune pluie ni neige")
+        if not W and parts: err('pluie-inventee', f"« {parts[0][0]} » mais aucun créneau ne montre de pluie ni de neige")
+        for w, P, par, pos in parts:
+            ty = TYP[w]
+            cand = [o for o in W if (o['ty'] == 'n') == (ty == 'n')] if ty in 'np' else [o for o in W if o['ty'] in ('m', 'p', 'n')] if ty == 'm' else [o for o in W if o['ty'] == 'v']
+            Pt = {o['per'] for o in cand}
+            for p in P - Pt: err('moment-sans-pluie', f"« {w} … {[k for k, v in MOM.items() if v == p][0]} » mais aucun créneau {'de neige' if ty == 'n' else 'de pluie'} à ce moment (créneaux : {', '.join(f'{o['h']} h {o['q']} {o['u']}' for o in cand) or 'aucun'})")
+            mentionne |= {(ty if ty in 'nv' else 'p', p) for p in P}
+            # cumul entre parenthèses
+            if par:
+                for a, b, u in re.findall(r'(?:([\d,]+) à |jusqu’à )?([\d,]+) (mm|cm)', par):
+                    lo, hi = bornes(W, u) if u == 'cm' else bornes([o for o in W if o['u'] == 'mm'], u)
+                    c = num(b) if not a else None
+                    if c is not None and not (lo - .5 <= c + .5 and c - .5 <= hi + .19 * sum(1 for o in L if o['q'] is None)):
+                        err('cumul', f"« ({par}) » mais les créneaux affichés font {lo:.1f} à {hi:.1f} {u} ({' + '.join(f'{o['q']:g}' for o in W if o['u'] == u)})")
+                    if a and not (num(a) - .5 <= hi and lo <= num(b) + .5): err('cumul', f"« ({par}) » mais les créneaux affichés font {lo:.1f} à {hi:.1f} {u}")
+                m = re.search(r'neige dès ([\d ]+) m', par)
+                if m: ph_nd = num(m.group(1))
+            # intensité
+            niv = [NIV.get(o['ic']) for o in cand if NIV.get(o['ic']) is not None]
+            if w in ('pluie faible', 'pluie modérée', 'pluie forte') and niv:
+                # niveau de la moitié de l'eau : pictos des créneaux de pluie, pondérés par leurs mm (créneau sans picto de pluie : faible)
+                k = ['pluie faible', 'pluie modérée', 'pluie forte'].index(w); lv = sorted(((NIV.get(o['ic']) or 0), o['q']) for o in cand); h2 = sum(q for _, q in lv) / 2; c = 0
+                for med, q in lv:
+                    c += q
+                    if c >= h2: break
+                if k != med: err('intensite', f"« {w} » mais pictos {[(o['ic'], o['q']) for o in cand]} (niveau de la moitié de l'eau : {['faible', 'modérée', 'forte'][med]})")
+                if max(niv) > k and not re.search(r', (plus soutenue|forte) ', ph) and len(P) > 1: err('intensite', f"« {w} » sans « plus soutenue » mais un picto {['faible', 'modérée', 'forte'][max(niv)]}")
+            if w in ('averses', 'quelques averses', 'fortes averses') and niv:
+                k = {'quelques averses': 0, 'averses': 1, 'fortes averses': 2}[w]
+                if k != max(niv) and not ('flou' and w == 'averses'): err('intensite', f"« {w} » mais pictos {[o['ic'] for o in cand]}")
+            if w in ('averses', 'quelques averses', 'fortes averses', 'quelques averses possibles'):
+                ix = [i for i, o in enumerate(L) if o['q'] is not None]
+                if ix and all(b == a + 1 for a, b in zip(ix, ix[1:])) and not any(L[i]['ic'] in ('averse', 'nuitpluie') for i in ix): err('averses-continues', f"« {w} » mais la pluie est continue dans le tableau ({', '.join(f'{L[i]['h']} h {L[i]['q']:g} mm' for i in ix)}) : aucun créneau sec entre deux")
+            if w in ('quelques gouttes', 'une averse possible', 'quelques averses possibles', 'quelques flocons', 'quelques gouttes et flocons'):
+                lo, hi = bornes(cand, 'cm' if ty == 'n' else 'mm')
+                if lo >= 1: err('peu-mais-beaucoup', f"« {w} » mais {lo:.1f} à {hi:.1f} dans le tableau")
+            if w in ('une averse possible',) and len(cand) > 1: err('nombre', f"« une averse possible » mais {len(cand)} créneaux de pluie")
+        # moments importants non dits (créneau d'au moins 1 mm ou 1 cm)
+        for o in W:
+            t = 'n' if o['ty'] == 'n' else 'v' if o['ty'] == 'v' else 'p'
+            if o['q'] >= 1 and (t, o['per']) not in mentionne and not (t == 'p' and ('m', o['per']) in mentionne) and parts and not re.search(r'mêlées? de neige', ph):
+                if not any(TYP[w] == 'm' and o['per'] in P for w, P, _, _ in parts):
+                    err('moment-oublie', f"{o['h']} h : {o['q']:g} {o['u']} ({'neige' if t == 'n' else 'pluie'}) mais ce moment n'est pas dit")
+        # plus soutenue / forte <moment>
+        m = re.search(r', (plus soutenue|forte) (en fin de nuit|le matin|l’après-midi|le soir)', ph)
+        if m:
+            p = MOM[m.group(2)]; nv = [NIV.get(o['ic']) or 0 for o in W if o['per'] == p]
+            if not nv or max(nv) < (2 if m.group(1) == 'forte' else 1): err('intensite', f"« {m.group(0)[2:]} » mais pictos {[o['ic'] for o in W if o['per'] == p]} à ce moment")
+        # neige dès X m (phrase) : plus basse des limites affichées des créneaux de pluie (ou mêlée) au-dessus du lieu
+        for m in re.finditer(r'neige dès ([\d ]+) m', ph):
+            X = num(m.group(1)); vals = [o['ndv'] for o in L if o.get('ndv') is not None and o['ty'] in ('p', 'm') and (z is None or o['ndv'] > z)]
+            allv = [o['ndv'] for o in L if o.get('ndv') is not None]
+            if 'nd' not in j['rows']: err('limite', f"« {m.group(0)} » mais pas de ligne « Neige dès » dans le tableau")
+            elif X not in allv: err('limite', f"« {m.group(0)} » absent de la ligne Neige dès ({allv})")
+            elif vals and X != min(vals): err('limite', f"« {m.group(0)} » mais la plus basse limite des créneaux de pluie est {min(vals):g} m ({vals})")
+        if 'neige dès' not in ph and any(o.get('ndv') and o['ty'] == 'p' for o in L): err('limite-non-dite', f"ligne Neige dès {[o['ndv'] for o in L if o.get('ndv') and o['ty'] == 'p']} sur des créneaux de pluie, rien dans la phrase")
+        # vent
+        gx = max(o['g'] for o in L); wx = max(o['w'] for o in L)
+        m = re.search(r'rafales jusqu’à (\d+) km/h', ph)
+        if m and int(m.group(1)) != gx: err('rafales', f"« {m.group(0)} » mais rafale maxi du tableau {gx}")
+        if not m and gx >= 50: err('rafales', f"rafales de {gx} km/h dans le tableau, rien dans la phrase")
+        mv = re.search(r'vent (violent|fort|assez fort|modéré|faible)', ph)
+        att = 'violent' if gx >= 90 else 'fort' if gx >= 70 or wx >= 50 else 'assez fort' if wx >= 30 else 'modéré' if wx >= 15 else 'faible'
+        if mv and mv.group(1) != att: err('vent', f"« vent {mv.group(1)} » mais vent maxi {wx}, rafales {gx} (attendu « vent {att} »)")
+        md = re.search(r'vent (?:violent|fort|assez fort|modéré|faible) (du nord|de nord-est|d’est|de sud-est|du sud|de sud-ouest|d’ouest|de nord-ouest)', ph)
+        if md:
+            ow = max(L, key=lambda o: o['w']); D = {'du nord': 'N', 'de nord-est': 'NE', 'd’est': 'E', 'de sud-est': 'SE', 'du sud': 'S', 'de sud-ouest': 'SO', 'd’ouest': 'O', 'de nord-ouest': 'NO'}[md.group(1)]
+            D = dict(N='nord', NE='nord-est', E='est', SE='sud-est', S='sud', SO='sud-ouest', O='ouest', NO='nord-ouest')[D]
+            if ow['dir'] and not ow['dir'].endswith(' ' + D): err('vent', f"« {md.group(0)} » mais flèche du créneau le plus venté ({ow['h']} h) : {ow['dir']}")
+        # températures
+        tm = [o['t'] for o in L if o['per'] in 'nm']; T = [o['t'] for o in L]
+        m = re.search(r'gel le matin \(([−-]?\d+)°\)', ph)
+        if m and tm and deg(m.group(1)) != min(tm): err('gel', f"« {m.group(0)} » mais mini du matin affiché {min(tm)}° ({tm})")
+        if m and deg(m.group(1)) > 0: err('gel', f"« {m.group(0)} » au-dessus de 0")
+        if not m and 'pas de dégel' not in ph and tm and min(tm) <= 0: err('gel', f"mini du matin {min(tm)}° dans le tableau, pas de « gel » dans la phrase")
+        m = re.search(r'pas de dégel \(maxi ([−-]?\d+)°\)', ph)
+        if m:
+            if max(T) > 0: err('degel', f"« {m.group(0)} » mais le tableau montre {max(T)}°")
+            elif deg(m.group(1)) != max(T): err('degel-maxi', f"« {m.group(0)} » mais la plus haute température du tableau est {max(T)}° ({T})")
+        elif max(T) <= 0: err('degel', f"aucun créneau au-dessus de 0 ({T}) mais pas de « pas de dégel »")
+        m = re.search(r'(nettement )?(plus doux|plus chaud|plus frais) que la veille \(([+−])(\d+)°\)', ph)
+        if m and prev:
+            d = (1 if m.group(3) == '+' else -1) * int(m.group(4)); dd = max(T) - max(o['t'] for o in prev)
+            if d != dd: err('veille', f"« {m.group(0)} » mais maxi du tableau {max(T)}° contre {max(o['t'] for o in prev)}° la veille ({dd:+d}°)")
+        m = re.search(r'ressenti ([−-]?\d+)° avec le vent', ph)
+        if m:
+            fv = [o['f'] for o in L if o['f'] is not None]
+            if deg(m.group(1)) not in fv: err('ressenti', f"« {m.group(0)} » mais ligne Ressenti {fv}")
+        # inversion
+        Iv = [o for o in L if o.get('inv')]
+        run = mx = 0
+        for o in L: run = run + max(1, o['st']) if o.get('inv') else 0; mx = max(mx, run)
+        m = re.search(r'air plus doux en altitude ' + RQ + r' \(0 °C vers ([\d ]+) m\)', ph)
+        if m:
+            P = qset(m.group(1)); Pi = {o['per'] for o in Iv}
+            if P != Pi: err('inversion', f"« air plus doux en altitude {m.group(1)} » mais « inversion » affichée aux créneaux {[o['h'] for o in Iv]} ({''.join(sorted(Pi))})")
+            X = num(m.group(2)); iso = [o['iso'] for o in Iv if o['iso'] is not None]
+            if iso and abs(X - statistics.median(iso)) > 50: err('inversion', f"« 0 °C vers {m.group(2)} m » mais iso 0 des créneaux à inversion {iso}")
+            if mx < 6: err('inversion', f"« air plus doux en altitude » mais inversion affichée sur {mx} h d'affilée seulement")
+        elif mx >= 6: err('inversion', f"inversion affichée sur {mx} h d'affilée ({[o['h'] for o in Iv]}), rien dans la phrase")
+        # ciel
+        def cats(p, h0, h1):
+            return [CAT[o['ic']] for o in L if h0 <= (o['h'] + o['st'] / 2) % 24 < h1 and o['ic'] in CAT]
+        JOU = {'grand soleil toute la journée': 0, 'belle journée, quelques nuages': 1, 'soleil et nuages en alternance': 2, 'ciel très nuageux': 3, 'journée grise': 4}
+        MAT = {'matinée ensoleillée': 0, 'matinée assez ensoleillée': 1, 'matinée entre soleil et nuages': 2, 'matinée très nuageuse': 3, 'matinée grise': 4}
+        cm, ca = cats('m', 6, 12), cats('a', 12, 18); cj = cm + ca
+        for k, v in JOU.items():
+            if re.search(r'(^|, )' + re.escape(k) + r'( en journée| mais|,|\.|$)', ph) and cj and all(abs(c - v) >= 2 for c in cj): err('ciel', f"« {k} » mais pictos du jour {[o['ic'] for o in L if 6 <= (o['h'] + o['st'] / 2) % 24 < 18]}")
+        for k, v in MAT.items():
+            if k in ph and cm and all(abs(c - v) >= 2 for c in cm): err('ciel', f"« {k} » mais pictos du matin {[o['ic'] for o in L if 6 <= (o['h'] + o['st'] / 2) % 24 < 12]}")
+        for k, v in {'soleil l’après-midi': 0, 'éclaircies l’après-midi': 2, 'ciel très nuageux l’après-midi': 3, 'ciel gris l’après-midi': 4, 'ciel qui se couvre l’après-midi': 3}.items():
+            if k in ph and ca and all(abs(c - v) >= 2 for c in ca): err('ciel', f"« {k} » mais pictos de l'après-midi {[o['ic'] for o in L if 12 <= (o['h'] + o['st'] / 2) % 24 < 18]}")
+        if re.search(r'mais s[eè]c', ph) and W: err('sec', f"« sec » mais pluie au tableau")
+        # une averse n'est pas exclue
+        m = re.search(r'une averse n’est pas exclue(?: ' + RQ + r')?', ph)
+        if m:
+            if W: err('averse-exclue', "« une averse n’est pas exclue » alors que le tableau montre de la pluie")
+            Pq = {o['per'] for o in L if (o['pq'] or 0) >= 30}
+            if m.group(1):
+                P = qset(m.group(1))
+                if not P <= Pq: err('averse-exclue', f"« {m.group(0)} » mais risque affiché ≥ 30 % seulement {sorted(Pq)} ({[(o['h'], o['pq']) for o in L if o['pq']]})")
+                P4 = {o['per'] for o in L if (o['pq'] or 0) >= 40}
+                if not P4 <= P: err('averse-exclue', f"« {m.group(0)} » mais risque ≥ 40 % aussi {sorted(P4 - P)} ({[(o['h'], o['pq']) for o in L if o['pq']]})")
+            elif not any(o['pq'] for o in L): err('averse-exclue', f"« {m.group(0)} » sans moment et aucun risque affiché dans le tableau")
+        elif not W and any((o['pq'] or 0) >= 40 for o in L): err('averse-exclue', f"risque affiché {[(o['h'], o['pq']) for o in L if o['pq']]} sans rien dans la phrase")
+        # fiabilité : mot et raison
+        sc = j.get('scen') or {}; sous = (sc.get('sous') or '').replace('\xa0', ' ')
+        if sous:
+            mot = {'fiable': 'Fiable', 'moyenne': 'Fiabilité moyenne', 'incertaine': 'Incertaine'}.get(j['fia'])
+            if j['jour'] not in (sc.get('titre') or ''): err('extraction', f"fenêtre Scénarios d'un autre jour ({sc.get('titre')})")
+            elif mot and not sous.startswith(mot): err('fiab-mot', f"mot « {j['fia']} » mais sous-titre « {sous} »")
+            # fourchette de la raison et notre prévision sur les mêmes heures (« Jusqu'à 19 h, … » : créneaux finissant à 19 h au plus)
+            mH = re.search(r'[Jj]usqu’à (\d+) h, ', sous); H = int(mH.group(1)) if mH else None
+            Ws = [o for o in W if H is None or o['h'] + o['st'] <= H]; neigeS = any(o['u'] == 'cm' for o in Ws)
+            mr = re.search(r'\(([\d,]+) à ([\d,]+) mm\)|entre ([\d,]+) et ([\d,]+) mm|entre (un temps sec|quelques gouttes) et ([\d,]+) mm', sous)
+            if mr and not neigeS and not re.search(r'[Aa]près \d+ h', sous):
+                A = num(mr.group(1) or mr.group(3)) if (mr.group(1) or mr.group(3)) else (0 if mr.group(5) == 'un temps sec' else .2)
+                B = num(mr.group(2) or mr.group(4) or mr.group(6)); lo, hi = bornes([o for o in Ws if o['u'] == 'mm'], 'mm'); tol = max(.5, .1 * B)
+                if hi < A - tol or lo > B + tol: err('fiab-fourchette', f"raison « {sous} » mais notre tableau fait {lo:.1f}–{hi:.1f} mm{f' jusqu’à {H} h' if H else ''} (phrase : {ph})")
+            if re.search(r'[Tt]emps sec pour (presque )?tous', sous) and [o for o in Ws if o['u'] == 'mm' and o['q'] >= 1]: err('fiab-sec', f"raison « {sous} » mais pluie d'au moins 1 mm dans le tableau")
+            if re.search(r'[Pp]luie pour (presque )?tous', sous) and not Ws: err('fiab-sec', f"raison « {sous} » mais tableau sec")
+        # chiffres de la phrase non couverts par une règle
+        reste = re.sub(r'\([^)]*\)|rafales jusqu’à \d+ km/h|neige dès [\d ]+ m|\(maxi [−-]?\d+°\)|\([+−]\d+°\)', '', ph)
+        if re.search(r'\d', reste): err('chiffre-inconnu', f"chiffre non vérifié dans « {reste} »")
+        prev = L
+
+def verifie_ev(lieu, nom, jours, evl):
+    J = {j['jour']: creneaux(j) for j in jours if j.get('rows') and 'h' in j['rows']}
+    for r in evl or []:
+        m = re.match(r'(\S+ \d+)\s*(.*)', r.replace('\n', ' ')); jour, s = m.group(1), m.group(2); L = J.get(jour)
+        if not L: continue
+        err = lambda code, t: pb.append(dict(lieu=nom, id=lieu, heure='evol=demo', jour=jour, code=code, ph='Depuis ta visite : ' + s, t=t))
+        T = [o['t'] for o in L]
+        for a in re.finditer(r'max ([−-]?\d+)° au lieu', s):
+            if deg(a.group(1)) != max(T): err('depuis-max', f"« {a.group(0)} » mais la plus haute température du tableau est {max(T)}°")
+        for a in re.finditer(r'min ([−-]?\d+)° au lieu', s):
+            if deg(a.group(1)) != min(T): err('depuis-min', f"« {a.group(0)} » mais la plus basse température du tableau est {min(T)}°")
+        for a in re.finditer(r'(\d+|< 1) (mm|cm) au lieu', s):
+            lo, hi = bornes([o for o in L if o['u'] == a.group(2)], a.group(2)); c = 0.5 if a.group(1) == '< 1' else num(a.group(1))
+            if not (lo - .5 <= c + .5 and c - .5 <= hi + .5): err('depuis-pluie', f"« {a.group(0)} » mais les créneaux affichés font {lo:.1f} à {hi:.1f} {a.group(2)}")
+        for a in re.finditer(r'pas de (pluie|neige) au lieu', s):
+            lo, hi = bornes([o for o in L if o['u'] == ('mm' if a.group(1) == 'pluie' else 'cm')], 'mm' if a.group(1) == 'pluie' else 'cm')
+            if lo >= .2: err('depuis-pluie', f"« {a.group(0)} » mais le tableau montre {lo:.1f} à {hi:.1f}")
+        for a in re.finditer(r'rafales à (\d+) km/h', s):
+            if int(a.group(1)) != max(o['g'] for o in L): err('depuis-rafales', f"« {a.group(0)} » mais rafale maxi du tableau {max(o['g'] for o in L)}")
+
+for f in sorted(sum([glob.glob(x) for x in fs], [])):
+    for R in json.load(open(f)):
+        if not R.get('jours'): print('SANS JOURS', R['lieu'], R.get('err')); continue
+        verifie(R['lieu'], (R.get('nom') or R['lieu']).replace('Météo\n', ''), R['heure'][:16], R['jours'])
+nev = 0
+for f in sorted(sum([glob.glob(x) for x in evf], [])):
+    for R in json.load(open(f)):
+        if R.get('jours'): verifie_ev(R['lieu'], (R.get('nom') or R['lieu']).replace('Météo\n', ''), R['jours'], R.get('evl')); nev += len(R.get('evl') or [])
+C = collections.Counter(p['code'] for p in pb)
+print(vus, 'jours vérifiés ;', nev, 'lignes « Depuis ta visite » ;', len(pb), 'problèmes', dict(C))
+if det:
+    for p in pb: print(f"- [{p['code']}] {p['lieu']} · {p['jour']} ({p['heure']}) : {p['t']}\n    « {p['ph']} »")
+json.dump(pb, open('/tmp/verif_jours_pb.json', 'w'), ensure_ascii=False, indent=1)
