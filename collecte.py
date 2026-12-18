@@ -738,7 +738,7 @@ def zt_points(ZT, la):
     return np.r_[np.asarray(ZT, 'f4'), np.full(len(la) - len(ZT), np.nan, 'f4')]
 def complements():
     """Lieux que le site ne lit qu'à la demande (site/complements/, outils/voisins_integrer.py) : sommets français de 1 000 à 1 500 m (« département »
-    74.b…), Belgique, Suisse, Luxembourg (BE-WNA, CH-VS, LU…). Ajoutés après communes.json et sommets.json : chaque « département » est le nom de
+    74.b…), Belgique, Suisse, Luxembourg (BE-WNA, CH-VS, LU…), villages et lieux-dits habités (74.h, CH-VS.h…, outils/hameaux_integrer.py). Ajoutés après communes.json et sommets.json : chaque « département » est le nom de
     son fichier de prévisions (d/c/BE-WNA.webp, d/s/74.b.webp), qui ne mêle jamais deux fichiers de lieux ; les rangs des lieux français ne bougent pas."""
     co, so, d = [], [], 'site/complements'
     try:
@@ -746,13 +746,18 @@ def complements():
         for p in ('be', 'ch', 'lu'):
             if os.path.exists(f'{d}/{p}.json'): o = json.load(open(f'{d}/{p}.json')); co += o.get('c', []); so += o.get('s', [])
     except Exception as e: print('lieux complémentaires illisibles :', repr(e)[:150], flush=True); return [], []
+    # villages et lieux-dits habités qui ont leur propre ligne (outils/hameaux_integrer.py) : fichiers d/c/74.h.webp, CH-VS.h.webp…, après tout le reste ;
+    # illisibles : la collecte continue sans eux (le site leur donne alors « prévision indisponible », comme à un lieu dont le fichier manque)
+    try:
+        if os.path.exists(f'{d}/hameaux.json'): h = json.load(open(f'{d}/hameaux.json')).get('c', []); co += h; print('villages et lieux-dits avec leur ligne :', len(h), flush=True)
+    except Exception as e: print('villages et lieux-dits illisibles :', repr(e)[:150], flush=True)
     return co, so
 def lieux_base():
     """Villes, communes et sommets (mode rapide ZONE : quelques départements seulement), puis les lieux complémentaires."""
     V = json.load(open('villes.json')); CO = json.load(open('site/communes.json')); SO = json.load(open('site/sommets.json')) if os.path.exists('site/sommets.json') else []
     co, so = complements(); CO, SO = CO + co, SO + so
     ZONE = [z for z in os.environ.get('ZONE', '').split(',') if z]   # mode test rapide : quelques départements seulement
-    if ZONE: CO = [x for x in CO if x[2] in ZONE]; SO = [x for x in SO if x[5] in ZONE]; print('mode rapide : départements', ZONE, '-', len(CO), 'communes,', len(SO), 'sommets', flush=True)
+    if ZONE: CO = [x for x in CO if x[2].split('.')[0] in ZONE]; SO = [x for x in SO if x[5].split('.')[0] in ZONE]; print('mode rapide : départements', ZONE, '-', len(CO), 'communes,', len(SO), 'sommets', flush=True)
     return V, CO, SO
 def lieux(V, CO, SO, OB):
     """Tous les points, dans l'ordre utilisé partout : villes, communes, sommets, stations (OB, en fin de liste, jamais publiées), grille grossière des cartes.
