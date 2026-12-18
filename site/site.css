@@ -574,7 +574,7 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .vm-sh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 12px;flex-wrap:wrap}
 .vm-sh h2,.vm-7 h2{margin:0;font-size:17px;font-weight:800;color:#13224A}
 .vm-sh .mj2{font-size:11px;color:#5D6578}
-.vm-scr{overflow-x:auto;margin-top:10px;padding-left:4px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+.vm-scr{--fg:0px;--fd:36px;overflow-x:auto;margin-top:10px;padding-left:4px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fg),#000 calc(100% - var(--fd)),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 var(--fg),#000 calc(100% - var(--fd)),transparent)}
 .vm-scr::-webkit-scrollbar{display:none}
 .vm-maint{position:absolute;left:0;top:0;bottom:0;background:#FFF3DD;border-radius:10px}
 .vm-row{display:grid;position:relative}
@@ -714,7 +714,7 @@ body.cield .find input:focus{background:rgba(14,24,42,.85)}
 .vm-ic{cursor:pointer}
 .vm-maint{transition:left .2s}
 .vm-shr{display:flex;align-items:center;gap:8px}.vm-sht{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.vm-fl{width:34px;height:34px;border-radius:50%;border:1px solid #E9E4DA;background:#fff;color:#13224A;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(10,20,45,.12)}
-.vd-corps .vm-scr{scroll-behavior:auto;user-select:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 36px),transparent);scroll-behavior:smooth}
+.vd-corps .vm-scr{--fg:24px;scroll-behavior:auto;user-select:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fg),#000 calc(100% - var(--fd)),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 var(--fg),#000 calc(100% - var(--fd)),transparent);scroll-behavior:smooth}
 .vd-corps .vm-leg span:last-child{display:inline}
 
 .vm-row>.vm-hr:hover,.vm-ic:hover{color:#13224A}
@@ -2764,3 +2764,10 @@ b.s3-l{font-weight:700}
 .ap-al strong{display:block;font-size:16px;margin-bottom:4px}.ap-al p{margin:0 0 10px;font-size:13.5px;line-height:1.4;color:#C3CDD8}.ap-al .ap-go{height:36px;font-size:14px}
 @media(max-width:900px){.ap-bulle{left:10px;right:10px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom))}.ap-t strong{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.ap-bulle{animation:none}}
+
+/* Heure par heure : fondu et flèches seulement du côté où il reste des heures à voir (18/12) ; jamais de fondu à gauche quand la colonne
+   des libellés (Plus de données) est collée à gauche : les heures glissent dessous, le fondu brouillait les libellés */
+.vm-hh[data-deb] .vm-scr,.vm-scr.v2on{--fg:0px}
+.vm-hh[data-fin] .vm-scr{--fd:0px}
+.vm-hh .vm-fl{transition:opacity .15s}
+.vm-hh[data-deb] .vm-fl.fg,.vm-hh[data-fin] .vm-fl.fd{opacity:0;visibility:hidden;pointer-events:none}
