@@ -168,5 +168,67 @@ if P is not None and D in P['jours']:
             s4(ne('aro'), 0) > 5 and s4(ne('icon'), 0) == 0 and s4(me('icon'), 0) > 5)
     verifie(f'ARPEGE (0 % de neige à son relief 891 m) : pluie, ni neige ni mêlée ({s4(ne("arp"), 0)} cm, {s4(me("arp"), 0)} mm)', s4(ne('arp'), 0) == 0 and s4(me('arp'), 0) == 0)
     verifie('aucune erreur « indisponible » pour le détail par modèle', 'par modèle indisponible' not in log and 'fiabilité v3 indisponible' not in log and 'affichées indisponibles' not in log)
+print('5. Même règle que le site (app.js : l7J, bandeF, bornP, typeP), cas tirés au hasard, avec et sans bornes de parts de neige')
+import json, subprocess, shutil
+rg = np.random.default_rng(1); N = 4000; cas = []
+for i in range(N):
+    R = float(np.round(rg.uniform(.1, 15), 1)); T = float(np.round(rg.uniform(-3, 4), 1)); Z0 = None if rg.random() < .08 else float(rg.uniform(300, 2200))
+    L7 = None if rg.random() < .4 else float(rg.uniform(200, 2000)); H = None if rg.random() < .1 else float(rg.uniform(50, 100)); z = None if rg.random() < .05 else float(rg.uniform(150, 2000))
+    du = float(rg.choice([3., 6.])); lb = lh = None
+    if rg.random() < .6:
+        fr = float(rg.choice([0., 1., rg.uniform(0, 1)])); zm = float(rg.uniform(100, 2200)); b0, b1 = MO.borne_part(fr, zm, z if z is not None else np.nan)
+        lb = None if not np.isfinite(b0) else float(b0); lh = None if not np.isfinite(b1) else float(b1)
+    nan = lambda v: np.nan if v is None else v
+    ty, _ = MO.type_precip(R, T, nan(Z0), nan(L7), nan(H), nan(z), du, borne=(nan(lb), nan(lh)))
+    cas.append([R, T, Z0, L7, H, z, du, lb, lh, int(ty)])
+fj = os.path.join(tempfile.mkdtemp(), 'cas.json'); json.dump(cas, open(fj, 'w'))
+if shutil.which('node'):
+    r = subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'neige_parts_site_test.js'), fj], capture_output=True, text=True)
+    verifie(f'{N} cas : même type au site et à la collecte ({(r.stdout or r.stderr).strip()[:300]})', r.returncode == 0)
+else: print('   (node absent : comparaison au site sautée)')
+
+print('6. Notre prévision des jours en isothermie (iso 0 1 650 m, modèles à 100 % de neige à leur relief de 800 m) : neige à 800 m, pluie à 300 m')
+n = 3; LA = np.array([45.34, 45.2, 45.5]); LO = np.array([5.82, 5.7, 6.05]); ZVi = np.array([800., 300., 290.])
+PLUIE_T = [RIx + dt.timedelta(hours=h) for h in range(81, 91)]
+def source2(run, heures, oro):
+    o = source(run, heures, 0., sn=np.array([1., 1., 1.]), oro=oro); o['t'] = {h: np.array([1., 3., 3.]) for h in o['t']}; return o
+def jours_iso():
+    J_ = jours_ifs(); J_['t'] = np.array([[[1., 3., 3.][i]] * len(pas) for i in range(n)]).tolist(); J_['z0'] = J_['z0v'] = np.full((n, len(pas)), 1650.).tolist()
+    J_['sf'] = J_['tp']; return J_   # IFS : toute son eau en neige
+M8 = np.array([800., 800., 800.])   # maille des modèles à 800 m partout, même au-dessus de Montmélian (290 m)
+info = dict(za=ZVi.copy(), arp=source2(RIx, range(1, 103), M8), icon=dict(source2(RIx, range(1, 121), M8), z0={h: np.full(n, 1650., 'f4') for h in range(24, 121)}),
+            gfs=dict(source2(RIx, range(3, 241, 3), M8), fz={h: np.ones(n, 'f4') for h in range(3, 241, 3)}, z0={h: np.full(n, 1650., 'f4') for h in range(3, 241, 3)}),
+            gefs=None, gsp=None, zi=M8.copy(), ens=None, ch2=None)
+S = {k: [np.zeros(n, 'f4') for _ in range(2)] for k in ('t', 'r', 'n', 'w', 'g', 'cl', 'cm', 'ch')}; jours = jours_iso(); MO.ZV = ZVi.copy()
+vieux = {k: os.environ.get(k) for k in ('CORR_EXTREMES', 'GLISSE_ENS', 'ICH2')}; os.environ.update(CORR_EXTREMES='0', GLISSE_ENS='0', ICH2='0')
+d0 = os.getcwd(); os.chdir(tempfile.mkdtemp()); os.makedirs('sortie', exist_ok=True)
+try:
+    with contextlib.redirect_stdout(io.StringIO()) as out: MO.melange(R0s, 2, S, jours, LA, LO, info=info)
+finally:
+    os.chdir(d0)
+    for k, v in vieux.items():
+        if v is None: os.environ.pop(k, None)
+        else: os.environ[k] = v
+log = out.getvalue(); P = MO.PARMOD; D = '2026-12-21'
+print('   ', [l for l in log.splitlines() if 'bornes tirées' in l or 'parts de neige' in l][:2])
+LH = np.array([[np.nan if x is None else x for x in r] for r in jours.get('lh', [[None]] * n)], 'f8')
+with np.errstate(all='ignore'): lhm = np.array([np.nanmin(r) if np.isfinite(r).any() else np.nan for r in LH])
+verifie(f'bornes publiées (lh, au plus) : {lhm.round().tolist()} m : 100 % à 800 m -> 612 m à 800 et 300 m ; rien à Montmélian (290 m, 510 m sous la maille : garde-fou de 500 m)',
+        'lh' in jours and np.allclose(lhm[:2], 612.5, atol=1) and np.isnan(lhm[2]))
+# notre prévision : règle du site sur les jours publiés (type_precip, état au début du pas)
+J_ = {k: np.array([[np.nan if x is None else x for x in r] for r in jours[k]], 'f8') for k in ('t', 'tp', 'z0', 'l7', 'h', 'lb', 'lh') if jours.get(k)}
+rp = np.diff(J_['tp'], axis=1); du_ = np.diff(np.array(jours['pas'], 'f8'))[None]
+tyN, cmN = MO.type_precip(rp, J_['t'][:, :-1] + .0065 * 0, J_['z0'][:, :-1], J_.get('l7', np.full(rp.shape, np.nan))[:, :-1] if 'l7' in J_ else np.nan, J_['h'][:, :-1], ZVi[:, None], du_,
+                          borne=(J_['lb'][:, :-1], J_['lh'][:, :-1]))
+cmj = np.nansum(cmN, 1); tyw = [sorted(set(int(x) for x in r if x >= 0)) for r in tyN]
+verifie(f'notre prévision : neige au village de 800 m ({cmj[0]:.1f} cm, types {tyw[0]}), pluie à 300 m ({tyw[1]}) et à Montmélian, 290 m, sous une maille à 800 m ({tyw[2]})',
+        cmj[0] > 5 and tyw[1] == [0] and tyw[2] == [0])
+if P and D in P['jours']:
+    cn = P['f3'][D]['cmnous'] if 'cmnous' in P['f3'][D] else None; ne = lambda k: P['ne'].get((D, k)); s4 = lambda X, i: 0 if X is None else round(float(np.nansum(X[:, i])), 1)
+    verifie(f'fenêtre Scénarios : chaque modèle voit la neige à 800 m ({[s4(ne(k), 0) for k in ("ifs", "arp", "icon", "gfs")]} cm), aucun à 300 et 290 m ({[s4(ne(k), 1) + s4(ne(k), 2) for k in ("ifs", "arp", "icon", "gfs")]})',
+            all(s4(ne(k), 0) > 3 for k in ('ifs', 'arp', 'icon', 'gfs')) and all(s4(ne(k), 1) + s4(ne(k), 2) == 0 for k in ('ifs', 'arp', 'icon', 'gfs')))
+    verifie(f'même neige pour notre prévision dans la fiabilité v3 (cmnous {None if cn is None else np.round(cn, 1).tolist()})', cn is not None and cn[0] > 5 and cn[1] == 0 and cn[2] == 0)
+    nv, _, ph = __import__('fiab_v3').evalue(P['f3'][D]); verifie(f'fiabilité v3 à 800 m : neige pour tous, pas « incertaine » ({ph[0]})', nv[0] < 2 and ph[0].startswith('Neige pour tous'))
+else: verifie('21/12 dans le détail par modèle', False)
 print(f'{len(OK) - sum(OK)} échec(s) sur {len(OK)}' if not all(OK) else f'tout est bon ({len(OK)}/{len(OK)})')
 sys.exit(0 if all(OK) else 1)

@@ -704,13 +704,15 @@ function serie(c) {
   // ty : pluie, mêlée ou neige de chaque pas (typeP) : altitude du lieu et bande pluie-neige (AROME tant qu'il la donne, sinon z70 = iso 0 − 300 m, − 375 m dès 1 mm/h (LNE),
   // comme le ✱ du tableau, lim7), sinon thermomètre mouillé ; avant : neige sous 0,8 °C, pluie au-dessus, jamais mêlée
   const zM = zde(c), tyM = (i, r) => { if (!(r > 0)) return null; const du = J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, h = J.h && J.h[c.i] ? J.h[c.i][i] : null, z0 = J.z0 && J.z0[c.i] ? J.z0[c.i][i] : null;
-    let L = zM != null && typeof lpnB === 'function' ? lpnB(c, s, it[i], z0, T[i], zM, { r: r / du, h }) : null; if (L == null) { const hi = l7J(i, z0, r / du); if (hi != null) L = bandeF({ lo: hi - PNB, hi }, z0, T[i], zM, { r: r / du, h }); } return typeP(T[i], h, zM, L); };
+    let L = zM != null && typeof lpnB === 'function' ? lpnB(c, s, it[i], z0, T[i], zM, { r: r / du, h }) : null; if (L == null) { const hi = l7J(i, z0, r / du); if (hi != null) L = bandeF({ lo: hi - PNB, hi }, z0, T[i], zM, { r: r / du, h, ...bornJ(i) }); } return typeP(T[i], h, zM, L); };
+  const bornJ = i => ({ lb: J.lb && J.lb[c.i] ? J.lb[c.i][i] : null, lh: J.lh && J.lh[c.i] ? J.lh[c.i][i] : null });   // bornes des parts de neige des modèles (bornP)
   // neige à 70 % d'un pas du mélange (m) : celle de la collecte (l7, profil IFS : thermomètre mouillé et intensité, voir collecte.limite_neige), sinon
   // l'estimation iso 0 − 300 m (− 375 m dès 1 mm/h, LNE ; avant le 17/12 : − 175 / − 275 m)
   // l7 vient du profil d'IFS seul, l'iso 0 affiché du mélange : gardé entre GXI et LNI sous cet iso 0 (basI, capI)
   const L7 = J.l7 && J.l7[c.i] ? J.l7[c.i] : null, l7J = (i, z0, rh) => L7 && L7[i] != null ? capI(basI(L7[i], z0, T[i], zM, { r: rh, h: J.h && J.h[c.i] ? J.h[c.i][i] : null }), z0, T[i], zM) : z0 != null ? z0 - LNE(rh) : null;
   const mel = x => { const R = x.map(i => r1(Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]))), cv = x.map(i => J.c[c.i][i] / 100), ty = x.map((i, k) => tyM(i, R[k])); return { ty, sn: R.map((r, k) => ty[k] === 2 ? r : 0), hr: x.map(i => paris(it[i]).h), t: x.map(i => Math.round(T[i])), r: R, w: x.map(i => Math.round(J.w[c.i][i])), g: x.map(i => J.g[c.i][i + 1] ?? J.g[c.i][i]), c: cv, i: x.map((i, k) => ico(R[k], R[k] * [0, .5, 1][ty[k] ?? 0], cv[k], jour(c, it[i]), 3, { du: J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, av: .5, ca: (J.c[c.i][i] + (J.c[c.i][i + 1] ?? J.c[c.i][i])) / 200 })), tp: x.map(i => T[i]), ra: J.pq ? Math.max(0, ...x.map(i => J.pq[c.i][i + 1] ?? 0)) >= 25 : false, pq: J.pq ? x.map(i => J.pq[c.i][i + 1] ?? null) : null,
       l7: x.map(i => { const du = J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, rr = Math.max(0, (TP[i + 1] ?? TP[i]) - TP[i]) / du; return l7J(i, J.z0 && J.z0[c.i] ? J.z0[c.i][i] : null, rr); }),
+      lb: x.map(i => bornJ(i).lb), lh: x.map(i => bornJ(i).lh),
       // pression, isotherme 0 °C, direction du vent et humidité du mélange de modèles (IFS) : seulement si la série du jour est complète
       ...Object.fromEntries(['pm', 'z0', 'a', 'h'].map(k => [k, J[k] && J[k][c.i] && x.every(i => J[k][c.i][i] != null) ? x.map(i => J[k][c.i][i]) : (k === 'pm' || k === 'z0') && J[k] && J[k][c.i] ? x.map(i => J[k][c.i][i]) : null]).filter(([, v]) => v)),
       so: J.so && J.so[c.i] ? x.map(i => { const v = J.so[c.i][i + 1]; return v == null || v < 0 ? -1 : v * (J.pas[i + 1] - J.pas[i]); }) : null,
@@ -724,7 +726,7 @@ function serie(c) {
       for (const k of ['hr', 't', 'r', 'w', 'g', 'c', 'i', 'tp', 'ts', 'ty']) g[k] = [...g[k], ...m[k]];
       const mn = m.r.map((r, k) => r * [0, .5, 1][m.ty[k] ?? 0]);
       g.f = [...g.f, ...m.t.map((t, k) => RES7(t, m.w[k]))]; g.n = [...g.n, ...mn]; g.vg = [...g.vg, ...Array(nq).fill(false)];
-      ajoute('a', m.a); ajoute('h', m.h); ajoute('cl', null); ajoute('pq', m.pq); ajoute('pp', null); ajoute('pm', m.pm); ajoute('z0', m.z0); ajoute('l7', m.l7);
+      ajoute('a', m.a); ajoute('h', m.h); ajoute('cl', null); ajoute('pq', m.pq); ajoute('pp', null); ajoute('pm', m.pm); ajoute('z0', m.z0); ajoute('l7', m.l7); ajoute('lb', m.lb); ajoute('lh', m.lh);
       if (g.so) g.so = [...g.so, ...(m.so || Array(nq).fill(-1))];
       g.dt = [...Array(nA).fill(1), ...m.dt]; src = `Météo-France, AROME jusqu’à ${g.hr[nA - 1] + 1}${NB}h, puis mélange de modèles`; } }
     else { g = mel(melX(p)); src = 'Mélange de modèles'; }
@@ -1489,7 +1491,7 @@ DEC.n = DEC.gl = DEC.r; DEC.cl = DEC.cm = DEC.ch = DEC.c = b => Math.round(b / 2
 // rp (jcles2, collecte du 16/12 et après) : pluie de chaque pas des jours (mm), de l'échéance i à i + 1, même échelle logarithmique que tp mais pour le pas seul
 // (~0,01 mm près sous 0,5 mm, 3 % au-delà). Avant, seul le cumul tp existait : vers 30 à 45 mm de cumul, un octet valait ~1 mm et un pas de 3 h ne pouvait
 // valoir que 0 ou ~1 mm (Saint-Pierre-de-Chartreuse, lundi 21/12). Prévision plus ancienne (pas de rp) : tp comme avant.
-const DEC2 = { l7: b => b == null || b >= 255 ? null : b * 20, rp: b => b == null || b >= 255 ? null : (Math.exp(b / 255 * Math.log(2001)) - 1) / 10, pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5), fi: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };
+const DEC2 = { l7: b => b == null || b >= 255 ? null : b * 20, lb: b => b == null || b >= 255 ? null : b * 20, lh: b => b == null || b >= 255 ? null : b * 20, rp: b => b == null || b >= 255 ? null : (Math.exp(b / 255 * Math.log(2001)) - 1) / 10, pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5), fi: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };
 // Le fichier d'un département doit venir du MÊME calcul que previsions.json : sinon toutes les colonnes glissent (températures d'une autre heure,
 // iso 0 « sol » et pression 997 hPa lus dans les tendances : La Scia, 14/12 vers 20 h, juste après une publication). Dernière ligne du fichier
 // (collecte.signature) : runs et nombre de colonnes ; fichier plus ancien sans elle : on vérifie au moins sa largeur.
@@ -1730,7 +1732,14 @@ const lpnB = (c, S, t, iso, tl, z, o) => { const R = lpnR(c, S, t); if (!R) retu
 // Mêmes corrections, dans le même ordre, que le chiffre affiché (lpnK, lim7) : le type et la limite ne peuvent plus se contredire.
 const bandeF = (B, iso, tl, z, o) => { const u = basI(B.hi, iso, tl, z, o) - B.hi; if (u > 0) B = { lo: B.lo + u, hi: B.hi + u };
   const g = gelS(B.hi, z, tl); if (g < B.hi) B = { lo: B.lo - (B.hi - g), hi: g };
-  const d = B.hi - capI(B.hi, iso, tl, z); return d > 0 ? { lo: B.lo - d, hi: B.hi - d } : B; };
+  const d = B.hi - capI(B.hi, iso, tl, z); if (d > 0) B = { lo: B.lo - d, hi: B.hi - d };
+  const v = bornP(B.hi, o); return v !== B.hi ? { lo: B.lo + v - B.hi, hi: v } : B; };
+// ---------- part de neige des modèles (18/12, validé par Raph) ----------
+// Jours du mélange : la collecte tire des parts de neige que les modèles donnent eux-mêmes à leur relief (IFS, ARPEGE, ICON-EU, GFS, ICON-CH2) des
+// bornes de la limite des 70 % (lb : au moins, lh : au plus ; modeles.bornes_melange, même règle que la neige de chaque modèle de la fenêtre Scénarios).
+// Elles passent après le plancher, l'air froid au sol et le plafond : en isothermie (iso 0 à 1 650 m, les modèles à 100 % de neige vers 800 m), la
+// limite descend sous le plancher iso 0 − 500 m. o : { lb, lh } (null : pas de borne).
+const bornP = (v, o) => v == null || !o ? v : Math.min(Math.max(v, o.lb ?? -Infinity), o.lh ?? Infinity);
 const lpn = (c, S, k0) => { if (!((S.r[k0] || 0) >= .1)) return null;  // seulement quand il tombe quelque chose maintenant
   if (piLim(c, ms(k0)) == null && !LPN) return lpnMG(c, S, k0); const z = zde(c), z30 = lpnK(c, S, ms(k0), S.tt[k0], z, isoT(c, S, ms(k0)), { r: S.r[k0], h: S.h[k0] });   // (nom ancien : c'est l'altitude de la neige à 70 %, voir typeP)
   if (z == null || z30 == null || Math.abs(z30 - z) > 1000) return null; const m = `${NBm(z30)}${NB}m`;   // on n'affiche que l'altitude où il tombe surtout de la neige (70 %, voir typeP)
@@ -3455,7 +3464,8 @@ const LN7M = 1500, lim7 = (c, S, d, o, z, b) => { if (z == null || !(o.R >= .2) 
     // z70 du pas : celle de la collecte (g.l7, profil IFS), sinon iso 0 − 300 m (− 375 m dès 1 mm/h, LNE)
     // gardée entre GXI et LNI sous l'iso 0 (basI, capI ; arrondi sans repasser sous le plancher, rndI, comme lpnK)
     const i0 = g.l7 && g.l7[k] != null ? g.l7[k] : z0 != null ? z0 - LNE(rh) : null; if (i0 == null) return null; const f = basI(-Infinity, ic, tl, z, { r: rh, h: g.h ? g.h[k] : null }), iz = Math.max(i0, f);
-    v = Math.max(0, rndI(capI(gelS(iz, z, tl), ic, tl, z), f, 100)); }
+    const vb = bornP(capI(gelS(iz, z, tl), ic, tl, z), { lb: g.lb ? g.lb[k] : null, lh: g.lh ? g.lh[k] : null });   // parts de neige des modèles (bornP) : peuvent passer sous le plancher
+    v = Math.max(0, rndI(vb, vb < f ? -Infinity : f, 100)); }
   // arrondi à 100 m du même côté du lieu que le type du créneau (18/12) : neige au lieu -> chiffre au plus à l'altitude du lieu ; pluie ou mêlée -> au-dessus
   // (avant : 880 m arrondi à « 900 » au-dessus d'un village de 891 m enneigé, ou 860 m arrondi à « 900 » sous un créneau de pluie)
   const s7 = o.ne ? 2 : o.me ? 1 : 0; if (s7 === 2 && v > z && v - z < 100) v = Math.floor(z / 100) * 100; else if (s7 < 2 && v <= z && z - v < 100) v = Math.floor(z / 100) * 100 + 100;
@@ -4461,8 +4471,9 @@ function g10v2(S, c, pts, E) {
   // limite pluie-neige : même source que « Neige dès » (heures AROME : hpVal ; pas du mélange : l7 de la collecte, sinon iso 0 − 300 / 375 m), quand il tombe quelque chose
   const J = D.jours, L7 = J && J.l7 && J.l7[c.i] ? J.l7[c.i] : null;
   out.ln = pts.map(q => { if (out.z == null) return null; if (q.k != null) { if (!(q.R >= .1)) return null; const v = hpVal(S, c, q.k).ln; return v == null ? null : v; }
-    if (!(q.R >= .2)) return null; const rh = q.R / q.dt, f = basI(-Infinity, q.Z, q.T, out.z, { r: rh, h: q.H }), v = L7 && L7[q.ji] != null ? capI(Math.max(L7[q.ji], f), q.Z, q.T, out.z) : q.Z != null ? q.Z - LNE(rh) : null;
-    return v == null ? null : Math.max(0, rndI(v, f, 50)); });
+    if (!(q.R >= .2)) return null; const rh = q.R / q.dt, f = basI(-Infinity, q.Z, q.T, out.z, { r: rh, h: q.H }), v0 = L7 && L7[q.ji] != null ? capI(Math.max(L7[q.ji], f), q.Z, q.T, out.z) : q.Z != null ? q.Z - LNE(rh) : null;
+    const v = bornP(v0, { lb: J.lb && J.lb[c.i] ? J.lb[c.i][q.ji] : null, lh: J.lh && J.lh[c.i] ? J.lh[c.i][q.ji] : null });   // parts de neige des modèles (bornP)
+    return v == null ? null : Math.max(0, rndI(v, v < f ? -Infinity : f, 50)); });
   if (!E) return out;
   const M = E.M, T2 = Array.from({ length: M }, (_, m) => E.t2(m)), P6 = Array.from({ length: M }, (_, m) => E.p6(m));
   out.M = M; out.src = E.fam.map(f => f.nom).join(', ');
