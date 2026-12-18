@@ -707,6 +707,13 @@ def soleil_haut(la, lo, t0, h):
         t = t0 + dt.timedelta(minutes=float(m)); jj = t.timetuple().tm_yday; de = math.radians(-23.44 * math.cos(2 * math.pi * (jj + 10) / 365))
         ha = np.radians((t.hour + t.minute / 60 - 12) * 15 + lo); cz.append(np.sin(la) * math.sin(de) + np.cos(la) * math.cos(de) * np.cos(ha))
     return (np.array(cz) > math.sin(math.radians(4))).mean(0)
+# Iso 0 (et limite pluie-neige l7, qui suit la forme de l'iso 0 de GFS) des pas de 3 h ajoutés : avant le 18/12, moyenne des deux voisins + écart de GFS
+# à la moyenne de ses propres voisins, sans limite. Or l'iso 0 de GFS (plus haut passage à 0 °C) saute de plus de 1 000 m d'un pas de 3 h à l'autre quand
+# une couche douce en altitude frôle 0 °C (elle existe à un pas : 0 °C vers 2 500-3 000 m ; plus au suivant : 0 °C bas ou sous le sol). Cas vu par Raph
+# le 18/12 (Saint-Pierre-de-Chartreuse, jeudi 24) : 680, 2 400, 1 460, 2 240, 3 060 m de 1 h à 13 h, les pas ajoutés (4 h, 10 h) ~1 300 m au-dessus
+# de leurs deux voisins. Aux pas natifs d'IFS (3 h jusqu'à 144 h, 16 départements, 253 000 cas), l'iso 0 ne sort de l'intervalle de ses deux voisins
+# que de 140 m au plus dans 99 % des cas (260 m dans 99,9 %) ; aux pas ajoutés, 760 m (p99) et jusqu'à 1 340 m. D'où la borne de 150 m.
+ISO3, ISO3_MARGE = ('z0', 'z0i', 'z0v', 'z0mv', 'l7'), 150.
 def densifie3(jours, src, la, lo, fin=None):
     """Ajoute aux jours les échéances de 3 h manquantes (au-delà de 144 h) jusqu'à fin (défaut : fin_j7) là où GFS les donne. Modifie jours en place.
     src : {champ: fonction(T) -> valeurs aux points ou None} pour GFS ('t', 'w', 'c', 'g', 'a', 'pm', 'rh', 'z0', 'tp' cumulé). Renvoie les échéances ajoutées."""
@@ -756,6 +763,8 @@ def densifie3(jours, src, la, lo, fin=None):
                 Z3 = tous(GFS[k], (s - 3, s, s + 3)) if k in GFS else None
                 dv = Z3[1] - (Z3[0] + Z3[2]) / 2 if Z3 is not None else 0
                 y = (a + b) / 2 + np.nan_to_num(dv); lo_, hi_ = BORNE.get(k, (None, None))
+                # iso 0 et limite pluie-neige : la forme de GFS, au plus ISO3_MARGE mètres hors de l'intervalle des deux voisins (voir ISO3_MARGE)
+                if k in ISO3: y = np.where(np.isfinite(a) & np.isfinite(b), np.clip(y, np.minimum(a, b) - ISO3_MARGE, np.maximum(a, b) + ISO3_MARGE), y)
                 Y[:, m] = np.clip(y, lo_, hi_) if (lo_ is not None or hi_ is not None) else y
         fi = np.isfinite(Y); Z = np.rint(np.where(fi, Y, 0)).astype(int) if k in ENT else np.round(np.where(fi, Y, 0), 1)
         if fi.all(): out[k] = Z.tolist()
