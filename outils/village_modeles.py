@@ -104,6 +104,23 @@ def ch2():
     tableau('ICON-CH2 (MeteoSwiss)', r['run'], r['oro'], r['t'], r['tp'], Z0, r.get('sn'))
 
 
+def liste():
+    """Runs ICON-CH2 présents dans le dépôt Open-Meteo (S3) et dans la collection STAC de MeteoSwiss (source d'origine)."""
+    subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'omfiles', 's3fs'], check=False)
+    import ich2, requests
+    D = ich2.Depot(); now = dt.datetime.now(UTC); print('maintenant', now.isoformat())
+    for k in range(2):
+        d = (now - dt.timedelta(days=k)).date(); dos = f'data_run/{ich2.MODELE}/{d:%Y/%m/%d}'
+        for x in D.ls(dos):
+            fs = D.ls(f'{dos}/{x}'); M = D.json(f'{dos}/{x}/meta.json') if 'meta.json' in fs else None
+            vt = (M or {}).get('valid_times') or []
+            print(f'Open-Meteo {dos}/{x} : {len(fs)} fichiers, meta {"oui" if M else "non"}, créé {(M or {}).get("created_at")}, {len(vt)} pas', flush=True)
+    try:
+        r = requests.post('https://data.geo.admin.ch/api/stac/v1/search', json={'collections': ['ch.meteoschweiz.ogd-forecasting-icon-ch2'], 'limit': 200}, timeout=60).json()
+        ref = sorted({f.get('properties', {}).get('forecast:reference_datetime') for f in r.get('features', [])} - {None})
+        print('MeteoSwiss STAC : runs vus', ref[-6:])
+    except Exception as e: print('STAC illisible', repr(e)[:200])
+
 if __name__ == '__main__':
     for m in (sys.argv[1:] or ['ch2', 'gfs', 'arpege', 'icon', 'ifs']):
         try: globals()[m]()
