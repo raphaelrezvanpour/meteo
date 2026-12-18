@@ -24,7 +24,7 @@ PARTIES = ('arome', 'ifs', 'arpege', 'icon', 'noaa', 'montagne', 'ens', 'ch2')
 FORMAT = 1                                    # à changer si le contenu d'une partie change de forme (les reprises d'un autre format sont écartées)
 DOS = os.environ.get('PARTIES', 'parties')
 AGE_MAX = dict(arome=15, ifs=48, arpege=36, icon=36, noaa=42, montagne=48, ens=36, ch2=30)   # âge maximal (h, depuis l'heure du run) d'une partie reprise ; ch2 : un run de 30 h couvre encore J+2 et J+3 (120 h)
-CODE = ('collecte.py', 'modeles.py', 'ens.py', 'ich2.py', 'montagne.py', 'gradient.py', 'lpn.py', 'parallele.py', 'villes.json', 'site/communes.json', 'site/sommets.json', 'stations3d.json', 'grilles.json',
+CODE = ('collecte.py', 'modeles.py', 'ens.py', 'ich2.py', 'sondes.py', 'montagne.py', 'gradient.py', 'lpn.py', 'parallele.py', 'villes.json', 'site/communes.json', 'site/sommets.json', 'stations3d.json', 'grilles.json',
         'site/complements/sommets-bas.json', 'site/complements/be.json', 'site/complements/ch.json', 'site/complements/lu.json')   # lieux lus à la demande (collecte.complements)
 ENVS = ('HEURES', 'ZONE', 'ISO0', 'ISO0_IFS', 'GRADIENT', 'ARCHIVE_STATIONS')
 log = lambda *a: print(*a, flush=True)
@@ -82,18 +82,8 @@ def sonde_run(nom):
             if requests.get(f'https://data.ecmwf.int/forecasts/{d:%Y%m%d}/{z:02d}z/ifs/0p25/oper/{d:%Y%m%d}{z:02d}0000-{fin}h-oper-fc.index', timeout=30).status_code == 200:
                 return f'{d:%Y-%m-%d}T{z:02d}:00:00Z' if nom == 'ifs' else f'{d:%Y%m%d}{z:02d}+{now:%Y%m%d}'   # montagne : neige au sol vue la veille, change chaque jour
         return None
-    if nom == 'arpege':
-        import modeles as MO
-        for i in range(1, 6):
-            d = now - dt.timedelta(hours=6 * i - 2); z = d.hour // 6 * 6; run = f'{d:%Y-%m-%d}T{z:02d}:00:00Z'
-            if C.existe(f'{run}/arpege/01/SP1/arpege__01__SP1__{MO.GA[3]}__{run}.grib2'): return run
-        return None
-    if nom == 'icon':
-        import modeles as MO
-        for i in range(1, 6):
-            d = now - dt.timedelta(hours=6 * i - 2); z = d.hour // 6 * 6; run = f'{d:%Y-%m-%d}T{z:02d}:00'
-            if requests.head(f'{MO.DW}/T_2M/r/{run}/s/PT120H00M.grib2', timeout=30).status_code == 200: return run + ':00Z'   # même forme que le run de la partie
-        return None
+    if nom in ('arpege', 'icon'):   # 18/12 : même recherche que modeles.arpege / icon_eu (sondes.py : dernier run COMPLET, depuis le cycle en cours)
+        import sondes; r = getattr(sondes, nom)(now); return iso(r) if r else None   # même forme que le run de la partie (2026-12-18T12:00:00Z)
     if nom == 'noaa':
         r = []
         for B, dec, k, fin in (('https://noaa-gfs-bdp-pds.s3.amazonaws.com', 4, None, 384), ('https://noaa-gefs-pds.s3.amazonaws.com', 6, 'gec00', 384), ('https://noaa-gefs-pds.s3.amazonaws.com', 6, 'gespr', 204)):
@@ -230,8 +220,8 @@ def melange():
         d = choix(d, ix, m['n'], ix[:g0], m['g0'])
         if manque and d.get('ch2'):
             r = d['ch2']; k = nfixe + np.array(manque, int); r['bord'] = np.array(r['bord'], 'f4'); r['bord'][k] = 0.; r['oro'] = np.array(r['oro'], 'f4'); r['oro'][k] = np.nan
-            for c in ('t', 'tp'):
-                for h in r[c]: r[c][h] = np.array(r[c][h], 'f4'); r[c][h][k] = np.nan
+            for c in ('t', 'tp', 'sn', 'z0'):   # 'sn', 'z0' : lecture directe chez MeteoSwiss (18/12), quand elle les donne
+                for h in r.get(c) or {}: r[c][h] = np.array(r[c][h], 'f4'); r[c][h][k] = np.nan
             log(f'partie ch2 : {len(manque)} stations mesurées absentes de sa liste, sans ICON-CH2')
         return d
     P = {}
