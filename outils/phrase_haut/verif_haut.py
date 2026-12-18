@@ -39,7 +39,9 @@ for o in R:
     cle = (o['lieu'], o['quand'][5:16].replace('T', ' '), o['phrase'])
     def err(cat, t): pb.append((*cle, cat, t))
     r = lambda k: S['r'][k] or 0
-    ne = lambda k: (S['n'][k] or 0) > r(k) * .5           # neige affichée (cm) dans la bande horaire
+    # type de l'heure, règle du site (typH) : s.ty, pluie verglaçante = pluie ; sans type (heure sèche) : neige du modèle > moitié (comme avant)
+    typ = lambda k: 0 if (S.get('vg') and S['vg'][k]) else S['ty'][k] if S.get('ty') and S['ty'][k] is not None else (2 if (S['n'][k] or 0) > r(k) * .5 else 0)
+    ne = lambda k: typ(k) == 2                            # neige affichée (violet) dans la bande horaire ; la mêlée (1) est en bleu, en mm d'eau
     aff = lambda k: r(k) >= .1                            # pluie ou neige écrite dans la bande horaire
     ic = lambda k: S['i'][k]
     hh = lambda k: hk[k][1]
@@ -75,7 +77,7 @@ for o in R:
             return c[:1]
         return None
     vus[re.sub(r'\d+', 'N', ph)[:60]] += 1
-    phm = norm(o['phm']); radar_now = bool(re.match(r'^(Pluie|Neige) \S+ (jusqu|sans arrêt)', phm)); radar_vient = bool(re.search(r' dans \d+ min', phm))
+    phm = norm(o['phm']); radar_now = bool(re.match(r'^(Pluie et neige mêlées( \S+)?|Pluie \S+|Neige \S+),? (jusqu|sans arrêt)', phm)); radar_vient = bool(re.search(r' dans \d+ min', phm))
 
     # ---------- 1. début de phrase = picto de l'heure en cours ----------
     tete = next(((p, s) for p, s in TETE if re.search(p, ph)), None)
@@ -229,18 +231,23 @@ for o in R:
     kt = [k for k in K if day(k) == today]; tot = sum(r(k) for k in kt); vis = [k for k in kt if aff(k)]
     if 'Sec d’ici ce soir' in dl and vis: err('« Sec d’ici ce soir » mais pluie affichée', f"{', '.join(H[k-k0]['p'] + ' mm à ' + str(hh(k)) + ' h' for k in vis[:4])}")
     if 'Sec d’ici ce soir' in dl and radar_now: err('« Sec d’ici ce soir » mais pluie dans l’heure', f"encart « {phm[:45]} »")
-    if re.search(r'Pluie (< 1|\d+) mm', dl) and not vis and not (phm and not phm.startswith('Neige')): err('« Pluie » dans la ligne du dessous sans pluie affichée', f"« {re.search(r'Pluie (< 1|\d+) mm', dl).group(0)} » mais aucune heure avec de la pluie dans la bande d’ici minuit (cumul brut {round(tot, 2)} mm)")
+    if re.search(r'Pluie(?: et neige)? (< 1|\d+) mm', dl) and not vis and not (phm and not phm.startswith('Neige')): err('« Pluie » dans la ligne du dessous sans pluie affichée', f"« {re.search(r'Pluie(?: et neige)? (< 1|\d+) mm', dl).group(0)} » mais aucune heure avec de la pluie dans la bande d’ici minuit (cumul brut {round(tot, 2)} mm)")
     if 'Sec d’ici ce soir' in dl and re.search(r'(gouttes|pluie|averse|neige|flocons)[^,]*(ce soir|cet après-midi|vers \d+ h)', ph) and not re.search(r'demain vers|cette nuit vers', ph):
         mm_ = re.search(r'vers (\d+) h', ph)
         if not mm_ or any(day(k) == today and hh(k) == int(mm_.group(1)) for k in K[:13]): err('phrase ≠ ligne du dessous', f"la phrase annonce de la pluie aujourd’hui, la ligne dit « Sec d’ici ce soir »")
     if re.search(r'Pluie (< 1|\d+) mm', dl) and re.search(r'(jusqu’au soir|pas de pluie en vue)$', ph) and 'pluie jusqu’au soir' not in ph: err('phrase ≠ ligne du dessous', f"phrase « sec » mais ligne « {re.search(r'Pluie (< 1|\d+) mm', dl).group(0)} »")
     # ---------- 8. encart « pluie dans l'heure » ----------
     if phm:
-        m1 = re.search(r'arrive dans (\d+) min', ph); m2 = re.search(r'dans (\d+) min', phm)
+        m1 = re.search(r'(?:arrive|mêlées) dans (\d+) min', ph); m2 = re.search(r'dans (\d+) min', phm)
         if m1 and m2 and m1.group(1) != m2.group(1): err('phrase ≠ pluie dans l’heure', f"« {m1.group(0)} » / encart « {m2.group(0)} »")
         if m1 and not m2: err('phrase ≠ pluie dans l’heure', f"« {m1.group(0)} » / encart « {phm[:50]} »")
         if re.search(r'^Neige', phm) and re.search(r'^(Quelques gouttes|Il pleut)', ph): err('pluie/neige', f"phrase pluie, encart « {phm[:40]} »")
         if re.search(r'^Pluie', phm) and re.search(r'^(Quelques flocons|Il neige)', ph): err('pluie/neige', f"phrase neige, encart « {phm[:40]} »")
+        # pluie et neige mêlées : l'encart, la bande (heure en cours) et la phrase suivent le même type (typH)
+        tE = 1 if phm.startswith('Pluie et neige mêlées') else 2 if phm.startswith('Neige') else 0
+        if aff(k0) and tE != typ(k0): err('encart ≠ bande (pluie, mêlée, neige)', f"encart « {phm[:40]} », heure en cours {H[0]['p']} de type {typ(k0)} ({['pluie', 'mêlée', 'neige'][typ(k0)]})")
+        if m2 and tE == 1 and re.search(r'^(Sec pour l’instant, )?(La pluie|La neige|la pluie|la neige) arrive dans', ph): err('phrase ≠ pluie dans l’heure', f"« {ph.split(',')[0]} » / encart « {phm[:50]} »")
+        if m2 and tE != 1 and 'mêlées dans' in ph: err('phrase ≠ pluie dans l’heure', f"« mêlées » / encart « {phm[:50]} »")
     # ---------- 9. liste des prochains jours ----------
     if jv and re.search(r'demain', ph):
         jl = next((j for j in o['jours'] if j['j'] and str(int(jv[:2])) in j['j'].split()[1:2]), None)

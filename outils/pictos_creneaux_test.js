@@ -2,9 +2,10 @@
 // comme outils/ich2_site_test.js) :
 // 1. ciel d'un créneau de plusieurs pas = moyenne de ses nuages, avec les bornes de la phrase du jour (ciel7, grp7)
 // 2. picto de pluie si et seulement si la ligne pluie écrit un chiffre (0,2 mm sur le créneau) : jamais de picto de pluie sur « sec », jamais de ciel sur « 0,2 mm »
+// 3. pluie et neige mêlées : une règle (typH) pour la bande heure par heure (colH), l'encart « pluie dans l'heure » (pluie1h) et la phrase du haut (phrase)
 // Lancer : node outils/pictos_creneaux_test.js
 const fs = require('fs'), path = require('path');
-const EXP = ['grp7', 'ciel7', 'cat7', 'ico', 'CIEL', 'JN7'];
+const EXP = ['grp7', 'ciel7', 'cat7', 'ico', 'CIEL', 'JN7', 'typH', 'colH', 'titPH', 'pluie1h', 'phrase', 'prepare', 'IXC', 'ms', 'setP1H: q => { P1H = q; }'];
 const charge = f => {
   const src = fs.readFileSync(f, 'utf8');
   const mk = () => { const g = function () { return P; }; const P = new Proxy(g, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : P, apply: () => P, construct: () => P, has: () => true }); return P; };
@@ -77,5 +78,36 @@ const PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas/, ecrit = o => o
     const g = jourG([7, 8], [.5, 1], [a / 100, b / 100], [ic(a / 100, ia, 'eclaircies'), ic(b / 100, ib, 'nuages')]), o = A.grp7(g, [0, 1], 7, 3); n++;
     if (PRE.test(o.im) === ecrit(o)) bon++; else if (n - bon < 4) console.log('    écart', g.r, g.i, o.R, o.im); }
   vrai(bon === n, `balayage de ${n} créneaux : picto de pluie si et seulement si chiffre écrit ${bon}/${n}`); }
+
+console.log('3. pluie et neige mêlées : bande, encart et phrase du haut disent la même chose (typH)');
+{ // Font-Romeu, 18/12 à 2 h (données du 17/12) : heures de 2 h à 5 h, r = 0,2 / 0,3 / 0,1 / 0,1 mm, neige 0,1 / 0,2 / 0,1 / 0,05, type 1 / 1 / 2 / 1
+  const S = { r: [.2, .3, .1, .1, 0, 0], n: [.1, .2, .1, .05, 0, 0], ty: [1, 1, 2, 1, null, null], vg: Array(6).fill(false), pf: Array(6).fill(null), tt: Array(6).fill(.3), h: Array(6).fill(95) };
+  vrai([0, 1, 2, 3].map(k => A.typH(S, k)).join() === '1,1,2,1', 'type de chaque heure = s.ty (1 mêlée, 2 neige)');
+  const c3 = A.colH(S, 1, 1), c4 = A.colH(S, 2, 2);
+  vrai(c3[1] === false && c4[1] === true, `bande : 3 h mêlée (2/3 de neige) en bleu, mm d'eau (avant : violet) ; 4 h neige en violet`);
+  const c34 = A.colH(S, 1, 3), c23 = A.colH(S, 2, 3), W = { r: [.3, .1], n: [.3, .05], ty: [2, 1] }, cW = A.colH(W, 0, 1);
+  vrai(c34[1] === false && c23[1] === false && cW[1] === true, 'colonnes de plusieurs heures : violet seulement si les heures de neige font plus de la moitié de l’eau (0,1 sur 0,5 : bleu ; moitié : bleu ; 0,3 sur 0,4 : violet)');
+  const V = { vg: [true], ty: [1], r: [1], n: [.5] };
+  vrai(A.typH(V, 0) === 0, 'pluie verglaçante : comptée en pluie');
+  const X = { r: [0], n: [0], ty: [null], pf: [null], tt: [-1], h: [90] }, Y = { r: [0], n: [0], ty: [null], pf: [.8], tt: [3], h: [90] }, Z = { r: [0], n: [0], ty: [null], pf: [null], tt: [4], h: [90] };
+  vrai(A.typH(X, 0) === 2 && A.typH(Y, 0) === 2 && A.typH(Z, 0) === 0, 'heure sans type (modèle sec) : thermomètre mouillé ou AROME-PI, comme avant'); }
+{ // titres de l'encart
+  vrai(A.titPH({ me: true, it: 'faible' }) === 'Pluie et neige mêlées' && A.titPH({ me: true, it: 'modérée' }) === 'Pluie et neige mêlées modérées' && A.titPH({ me: false, mot: 'Pluie', it: 'faible' }) === 'Pluie faible' && A.titPH({ mot: 'Neige', it: 'forte' }) === 'Neige forte',
+    'titres : « Pluie et neige mêlées », « … mêlées modérées », « Pluie faible », « Neige forte »'); }
+{ // encart et phrase sur une série fabriquée : radar « pluie dans 20 min », heure en cours mêlée, neige ou pluie
+  const h0 = Math.floor(Date.now() / 36e5) * 36e5; A.prepare({ run: new Date(h0 - 36e5).toISOString(), heures: 60 });
+  const k0 = Math.round((Date.now() - A.ms(0)) / 36e5), M = [0, 0, 0, 0, 5, 10, 15, 10, 5, 5, 0, 0], u = new Uint8Array(12); M.forEach((x, j) => { u[j] = x; });
+  A.setP1H({ t: new Date(Date.now() - 15 * 6e4).toISOString(), pas: 5, n: 12, debut: 5, u }); A.IXC.essai = 0;
+  const c = { id: 'essai', n: 'Essai', la: 42.5, lo: 2, com: { z: 1800 } }, N0 = 59, Z = v => Array(N0).fill(v);
+  const serie = ty => { const S = { r: Z(0), n: Z(0), ty: Z(null), vg: Z(false), pf: Z(null), tt: Z(.3), h: Z(95), c: Z(1), g: Z(20), w: Z(10), or: Z(0), pp: Z(null), i: Z('nuages'), ra: Z(false), t: Z(0) };
+    [[0, .2], [1, .3], [2, .1], [3, .1]].forEach(([d, r]) => { const k = k0 + d; S.r[k] = r; S.ty[k] = ty; S.n[k] = r * [0, .5, 1][ty]; S.i[k] = ['pluie1', 'mele', 'neige1'][ty]; }); return S; };
+  const res = [0, 1, 2].map(ty => { const S = serie(ty), p = A.pluie1h(c, S, k0); let ph = ''; try { ph = A.phrase(S, c, k0); } catch (e) { ph = 'ERREUR ' + e.message; } return { p, ph, col: A.colH(S, k0 + 1, k0 + 1)[1] }; });
+  res.forEach((x, ty) => console.log(`    type ${ty} : encart « ${x.p && x.p.tx} … », phrase « ${x.ph} », bande ${x.col ? 'violet' : 'bleu'}`));
+  const [P0, P1, P2] = res;
+  vrai(P1.p && P1.p.me && !P1.p.ne && P1.p.tx === 'Pluie et neige mêlées', 'mêlée : encart « Pluie et neige mêlées » (avant : « Pluie faible »)');
+  vrai(/^Pluie et neige mêlées dans \d+\s?min/.test(P1.ph.replace(/\u202f/g, ' ')), 'mêlée : phrase « Pluie et neige mêlées dans N min » (avant : « La pluie arrive dans 20 min »)');
+  vrai(!P1.col, 'mêlée : bande en bleu (mm d’eau)');
+  vrai(P0.p.tx === 'Pluie faible' && /^La pluie arrive dans/.test(P0.ph) && !P0.col, 'pluie : « Pluie faible », « La pluie arrive dans … », bleu (inchangé)');
+  vrai(P2.p.tx === 'Neige faible' && P2.p.ne && P2.col, 'neige : encart « Neige faible », bande violette (inchangé)'); }
 
 console.log(ko ? `${ko} ÉCHEC(S), ${ok} ok` : `tout est bon (${ok})`); process.exit(ko ? 1 : 0);
