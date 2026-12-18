@@ -3682,7 +3682,7 @@ function ScMod({ R, G, d }) {
       ${m.v ? html`<span class="scm-v">${fr(m.v.lo)}°</span>${barre(m.v.lo, m.v.hi)}<span class="scm-v">${fr(m.v.hi)}°</span><span class="scm-p"><em><i style=${`width:${PW(m.v.p)}%`}/></em>${pl(m.v.p)}</span>`
         : html`<span class="scm-v">—</span><span class="scm-b"/><span class="scm-v">—</span><span class="scm-p">—</span>`}</div>`)}
     ${E.map(m => html`<div class="scm-r scm-e"><span class="scm-n"><b>${m.n}</b><small>${m.sd}</small></span><span class="scm-v">${rg(m.e.lo)}</span>${barre(m.e.lo[0], m.e.hi[1])}<span class="scm-v">${rg(m.e.hi)}</span>
-      <span class="scm-p"><em><i style=${`width:${PW(m.e.p[1])}%`}/></em>${ple(m.e.p)}<small>pluie pour ${m.e.w} sur ${m.e.n}${m.e.sn ? `, neige pour ${m.e.sn}` : ''}</small></span></div>`)}
+      <span class="scm-p"><em><i style=${`width:${PW(m.e.p[1])}%`}/></em>${ple(m.e.p)}<small>${m.e.sn ? `précipitations pour ${m.e.w} sur ${m.e.n}, dont neige pour ${Math.min(m.e.sn, m.e.w)}` : `pluie pour ${m.e.w} sur ${m.e.n}`}</small></span></div>`)}
     ${trou && Mv.length > 0 && html`<p class="scm-note">${M.filter(m => !m.v).map(m => m.n).join(", ")} : pas de valeur pour ce jour (les modèles les plus fins, comme AROME, ne voient pas aussi loin).</p>`}
     ${Mv.length > 1 && html`<p class="sc-pq"><b>${eH && eP ? 'Des écarts sur le maxi et la pluie' : eH ? 'Un écart sur le maxi' : eP ? 'Un écart sur la pluie' : 'Des modèles proches les uns des autres'}</b>Selon les modèles : maxi de ${fr(Math.min(...hx))} à ${fr(Math.max(...hx))}°, pluie ${Math.max(...px) < .5 ? 'nulle' : `de ${pr(Math.min(...px))} à ${pr(Math.max(...px))}${NB}mm`}.</p>`}
   </div>`; }
