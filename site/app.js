@@ -277,7 +277,7 @@ const H = h => { if (!NAVA.chemin) return '#' + h; const c = CHEM(h); if (!c) re
 /* ---------- SUIVI:debut — mesure d'audience d'Embellie, à nous (embelliemeteo.com seulement), sans cookie ni consentement ----------
    Exemption CNIL des mesures d'audience : finalité audience seule, données propres (jamais transmises ni croisées : ni Google, ni Meta), identifiant
    anonyme tiré au hasard dans le stockage local (même appareil seulement, renouvelé après 13 mois), adresse IP jamais enregistrée (le serveur ne garde
-   que pays et ville approximative, d'après l'IP : en-têtes de l'hébergeur ou GeoJS côté serveur), conservation 13 mois, opposition possible (?suivi=non, bouton de la page
+   que pays, ville approximative et opérateur, d'après l'IP : en-têtes de l'hébergeur ou GeoJS côté serveur), conservation 13 mois, opposition possible (?suivi=non, bouton de la page
    Confidentialité). Envoi groupé vers /api/suivi (serveur Lovable, même adresse que le site) : toutes les 20 s s'il y a du nouveau, un signe de vie par
    minute tant que la page est visible (le « en direct » de la page Visiteurs), et navigator.sendBeacon quand la page est cachée ou fermée.
    Rien n'est envoyé pour les robots (agent, webdriver, navigateur sans langue ni écran ; un navigateur sans JavaScript n'envoie jamais rien),
@@ -356,13 +356,13 @@ const SUIVI_FAB = (W, o = {}) => {
     if (P) sale.set(P.i, P);   // la page en cours repart au prochain envoi (son temps continue)
     garde(); mod = false; poste(JSON.stringify(corps), fin); };
   const ACT = { carte_ouverte: ['couche', 'depuis'], recherche_lieu: ['lieu', 'type', 'zone'], alerte_creee: ['type', 'page'], animation: ['quoi'], noel_commune: [], noel_meteo: [],
-    ville_devinee: ['mode', 'ville'], ville_choisie: ['depuis', 'ville'], ville_aucune: [], avis: ['note'], plus_donnees: ['action', 'endroit'],
+    ville_devinee: ['mode', 'ville', 'co', 'pr'], ville_choisie: ['depuis', 'ville', 'km', 'co', 'pr'], ville_aucune: ['res', 'co', 'pr'], avis: ['note'], plus_donnees: ['action', 'endroit'],
     carte_vue: ['surface', 'mode', 'couche'], carte_utilisee: ['surface', 'action', 'mode', 'couche'], nouveautes: ['action', 'diapo'], scenarios: ['action', 'jour', 'fiabilite', 'endroit'] };   // cartes (MESURE.carteVue / carteUtil) : liste blanche aussi côté serveur (/api/suivi)
   const act = (nom, p) => { if (!(nom in ACT) || E.length > 200) return; const x = {}; for (const k of ACT[nom]) if (p && p[k] != null && p[k] !== '') x[k] = String(p[k]).slice(0, 60);
     E.push({ i: P ? P.i : Math.max(0, s.i - 1), t: now(), n: nom, x }); if (nom === 'alerte_creee') s.al += 1; mod = true; };
   // ville de l'accueil (voir MESURE.ville) : état gardé pour la page d'accueil, première façon de la trouver et premier choix de la visite
   W.addEventListener('emb-ville', e => { const d = e.detail || {}; const nom = d.type === 'aucune' ? 'ville_aucune' : 'ville_' + d.type;
-    act(nom, d.type === 'choisie' ? { depuis: d.mode, ville: d.ville } : { mode: d.mode, ville: d.ville });
+    act(nom, Object.assign({}, d.x, d.type === 'choisie' ? { depuis: d.mode, ville: d.ville } : { mode: d.mode, ville: d.ville }));   // x : co, pr, km, res (voir ipMes)
     if (d.type !== 'choisie') { villeEtat = (d.type === 'aucune' ? 'aucune' : d.mode) + (d.ville ? '|' + String(d.ville).slice(0, 60) : ''); if (!s.va) s.va = villeEtat; if (P && P.ch === '/') { P.ac = villeEtat; sale.set(P.i, P); } }
     else if (!s.vc) s.vc = d.mode + (d.ville ? '|' + String(d.ville).slice(0, 60) : ''); });
   const g = () => { const t = now(); if (t - geste > 1000) { geste = t; if (t - s.d > 5e3) { if (t - s.d >= 30 * 6e4) ouvre(P ? P.ch : (L.pathname || '/')); else { s.d = t; garde(); } } } }; for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'mousemove']) W.addEventListener(ev, g, { passive: true, capture: true });
@@ -457,9 +457,11 @@ const MESURE = { rempl: false, att: null, prec: location.href,
   /* ville de l'accueil : comment elle a été obtenue. type 'devinee' (mode : ip, position, derniere) → événement Google ville_devinee { mode } ;
      type 'choisie' (depuis : recherche, carte, position, liste, mes-villes, autour, noel, modeles) → ville_choisie { depuis } ; type 'aucune' : carte d'accueil
      « Où veux-tu la météo ? » sans ville (rien chez Google). Jamais le nom de la ville chez Google ni chez Meta ; relayé à la page (événement emb-ville)
-     pour la mesure d'audience d'Embellie. */
-  ville(type, mode, v) { if (type !== 'aucune') MESURE.ga('event', 'ville_' + type, type === 'devinee' ? { mode } : { depuis: mode });
-    try { dispatchEvent(new CustomEvent('emb-ville', { detail: { type, mode, ville: (v && v.n) || '' } })); } catch (e) {} },
+     pour la mesure d'audience d'Embellie, avec x (type de connexion, précision de l'IP, raison de ne pas deviner ; pour une ville choisie, sa distance
+     au point de l'IP : ipMes), jamais chez Google ni chez Meta. */
+  ville(type, mode, v, x) { if (type !== 'aucune') MESURE.ga('event', 'ville_' + type, type === 'devinee' ? { mode } : { depuis: mode });
+    let d = x || {}; try { if (type === 'choisie') d = ipMes(v); } catch (e) {}
+    try { dispatchEvent(new CustomEvent('emb-ville', { detail: { type, mode, ville: (v && v.n) || '', x: d } })); } catch (e) {} },
   /* utm_* : Google rattache la campagne à la visite dès la page vue d'arrivée. Une fois cette page vue lue par Google (gtag.js chargé : réponse à
      gtag('get')) et par le pixel Meta (fbevents.js chargé, file d'attente vidée : PageView parti avec l'adresse d'arrivée), puis 1,5 s de marge,
      les utm_* quittent l'adresse affichée : les liens partagés n'emportent plus la campagne. replaceState d'origine (History.prototype) : le pixel,
@@ -1959,24 +1961,38 @@ const Auj = ({ c }) => { const s = soleil(c), x = plus(c), l = lune(), g = gain(
   const K = (cl, t, v, sub) => html`<div class=${'aj ' + cl}><span class="ajt">${t}</span><strong>${v}</strong>${sub && html`<span class="ajs">${sub}</span>`}</div>`;
   return html`<div class="auj">${s && K('so', html`${SVL.lev}Soleil`, html`${s[0]} – ${s[1]}`, g && `jour ${g}`)}${K('lu', html`${l.svg}Lune`, l.n, `éclairée à ${l.f} %`)}${x.air && K('ai', html`${SVL.air}Air`, html`${jauge(x.aq <= 20 ? 1 : x.aq <= 40 ? 2 : x.aq <= 60 ? 3 : x.aq <= 80 ? 4 : 5)} ${x.air}`)}${x.uv && K('uv', html`${SVL.uv}UV${x.uv.dem ? ' demain' : ''}`, html`${jauge(x.uv.v < 3 ? 1 : x.uv.v < 6 ? 2 : x.uv.v < 8 ? 3 : x.uv.v < 11 ? 4 : 5)} ${x.uv.v}`, x.uv.m)}${f && K('fe', 'Fête du jour', f, fete(1) && `demain ${fete(1)}`)}</div>`; };
 const Plus = ({ c }) => { const s = soleil(c), x = plus(c); return html`<div class="plus2">${s && html`<span title="Lever du soleil">${SVL.lev}<i class="pw0">Lever</i>${s[0]}</span><span title="Coucher du soleil">${SVL.cou}<i class="pw0">Coucher</i>${s[1]}</span>`}${x.uv && html`<span class=${x.uv.dem ? 'uvd' : ''} title=${x.uv.dem ? 'Indice UV maximal demain' : 'Indice UV maximal aujourd’hui'}>${SVL.uv}UV${x.uv.dem ? ' demain' : ''} ${x.uv.v}${jauge(x.uv.v < 3 ? 1 : x.uv.v < 6 ? 2 : x.uv.v < 8 ? 3 : x.uv.v < 11 ? 4 : 5)}<i>${x.uv.m}</i></span>`}${x.air && html`<span title="Qualité de l’air (indice européen)">${SVL.air}Air${jauge(x.aq <= 20 ? 1 : x.aq <= 40 ? 2 : x.aq <= 60 ? 3 : x.aq <= 80 ? 4 : 5)}<i>${x.air}</i></span>`}</div>`; };
-/* première visite : la ville n'est devinée d'après l'adresse IP (GeoJS) que sur une box ou un Wi-Fi. Sur un réseau mobile, l'adresse sort chez l'opérateur, parfois à des centaines
-   de kilomètres (Saint-Pierre-de-Chartreuse donnait Avignon) : on ne devine rien et on demande « Où veux-tu la météo ? ».
-   - Chrome sur Android dit le type de connexion (navigator.connection.type) : « cellular » = mobile, « wifi »/« ethernet » = box. C'est sûr, et GeoJS n'est même pas appelé sur mobile.
-   - Sinon (iPhone, Firefox…), le numéro de réseau (ASN) que renvoie GeoJS : Free Mobile (AS51207), Orange Belgium (AS47377), Salt (AS15796) ne font que du mobile.
-   - Orange (AS3215), SFR (AS15557), Bouygues Telecom (AS5410), Proximus, Telenet/BASE, Swisscom, Sunrise, POST, Monaco Telecom mettent box et mobile sous le même numéro : impossible de les
-     séparer. Règle la plus sûre : sur un téléphone ou une tablette, on les traite comme du mobile (au pire une question de plus) ; sur un ordinateur, comme une box (presque jamais en 4G).
-   - Position trop vague (précision ≥ 500 km), hors de France, ou GeoJS muet : même carte d'accueil. */
-const ASN_MOB = [51207, 47377, 15796], ASN_MIX = [3215, 15557, 5410, 5432, 6848, 3303, 6730, 6661, 6758];
+/* première visite : la ville n'est devinée d'après l'adresse IP (GeoJS) que sur un ordinateur relié à une box. Sur un réseau mobile, l'adresse sort chez l'opérateur, parfois à des centaines
+   de kilomètres (Saint-Pierre-de-Chartreuse donnait Avignon ; le 18/12, un téléphone à Périers, Manche, a eu Nancy) : on ne devine rien et on demande « Où veux-tu la météo ? ».
+   Règle (IP_REGLE, essai hors ligne : node outils/ville_ip_test.js) — raison de ne pas deviner, '' si on devine :
+   - « cellulaire » : Chrome sur Android dit le type de connexion (navigator.connection.type) ; GeoJS n'est alors même pas appelé.
+   - « reseau-mobile » : numéro de réseau (ASN) que renvoie GeoJS qui ne fait que du mobile (Free Mobile AS51207, Orange Belgium AS47377, Salt AS15796, nom « …mobil… »),
+     même si l'appareil dit Wi-Fi : partage de connexion d'un téléphone, box 4G.
+   - « telephone » : tout téléphone ou tablette, quel que soit le réseau. Orange, SFR, Bouygues, Proximus, Swisscom… mettent box et mobile sous le même numéro, l'iPhone ne dit pas
+     son type de connexion, et un « Wi-Fi » d'Android peut être une box 4G ou un partage de connexion : impossible de savoir si l'adresse est près. Sur un téléphone, « Utiliser ma
+     position » donne la vraie commune en un geste ; la carte d'accueil coûte au pire une question de plus, une ville fausse coûte la confiance.
+   - « hors-zone », « vague » (précision ≥ 500 km), « muet » (GeoJS injoignable), « loin » (aucune grande ville à 150 km) : même carte d'accueil.
+   Sur un ordinateur (presque toujours sur une box), la ville reste devinée, avec le bandeau « ville devinée d'après ta connexion · Me localiser ».
+   Mesure (page /visiteurs, « La ville d'après l'IP tombe-t-elle juste ? ») : le point de l'IP reste en mémoire (IPPT, jamais envoyé) ; quand une ville est choisie ensuite,
+   seule sa distance arrondie à 5 km part avec l'événement ville_choisie (km), avec le type de connexion (co) ; le serveur y ajoute l'opérateur (fai). */
+const ASN_MOB = [51207, 47377, 15796];
 const TEL = () => matchMedia('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad/.test(navigator.userAgent);
-const typeCo = () => { const t = navigator.connection && navigator.connection.type; return t === 'cellular' ? 'mob' : t === 'wifi' || t === 'ethernet' ? 'box' : ''; };
-const reseau = g => { const t = typeCo(); if (t) return t; const a = +g.asn, o = String(g.organization_name || ''); return ASN_MOB.includes(a) || /mobil/i.test(o) || (ASN_MIX.includes(a) && TEL()) ? 'mob' : 'box'; };
-// ville devinée par l'adresse IP (GeoJS) : grande ville (50 000 hab.) à moins de 150 km, jamais sur un réseau mobile ; une seule demande par visite, partagée par l'accueil et le panache (pages/modeles-ens.js)
-let VIP = null; const villeIP = () => VIP || (VIP = typeCo() === 'mob' ? Promise.resolve(null) : new Promise(ok => { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 2500);
-  fetch('https://get.geojs.io/v1/ip/geo.json', { signal: ac.signal }).then(r => r.json()).then(g => { clearTimeout(tm); const la = +g.latitude, lo = +g.longitude, pc = g.country_code; if (!/^(FR|BE|CH|LU)$/.test(pc) || !isFinite(la) || !isFinite(lo) || +g.accuracy >= 500 || reseau(g) === 'mob') return null;
+const coType = () => String((navigator.connection && navigator.connection.type) || '').slice(0, 12);
+const typeCo = () => { const t = coType(); return t === 'cellular' || t === 'bluetooth' ? 'mob' : t === 'wifi' || t === 'ethernet' ? 'box' : ''; };
+const IP_REGLE = (g, co, tel) => { if (co === 'cellular' || co === 'bluetooth') return 'cellulaire'; if (!g || g.latitude == null || g.longitude == null) return 'muet';
+  const la = +g.latitude, lo = +g.longitude; if (!isFinite(la) || !isFinite(lo)) return 'muet'; if (!/^(FR|BE|CH|LU)$/.test(g.country_code)) return 'hors-zone'; if (+g.accuracy >= 500) return 'vague';
+  if (ASN_MOB.includes(+g.asn) || /mobil/i.test(String(g.organization_name || ''))) return 'reseau-mobile'; return tel ? 'telephone' : ''; };
+// ville devinée par l'adresse IP (GeoJS) : grande ville (50 000 hab.) à moins de 150 km, sur un ordinateur seulement (IP_REGLE) ; une seule demande par visite, partagée par l'accueil et le panache (pages/modeles-ens.js)
+// IPPT : point de l'IP { la, lo, pr } gardé en mémoire pour la mesure ; IPRES : raison de ne pas deviner
+let VIP = null, IPPT = null, IPRES = ''; const villeIP = () => VIP || (VIP = typeCo() === 'mob' ? (IPRES = 'cellulaire', Promise.resolve(null)) : new Promise(ok => { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 2500);
+  fetch('https://get.geojs.io/v1/ip/geo.json', { signal: ac.signal }).then(r => r.json()).then(g => { clearTimeout(tm); const la = +g.latitude, lo = +g.longitude, pc = g.country_code;
+    if (g.latitude != null && isFinite(la) && isFinite(lo)) IPPT = { la, lo, pr: Math.round(+g.accuracy) || 0 };
+    IPRES = IP_REGLE(g, coType(), TEL()); if (IPRES) return null;
     // France : grande ville française (50 000 hab.) à moins de 150 km, comme avant ; Belgique, Suisse, Luxembourg : commune de 20 000 hab. du même pays à moins de 100 km, sinon la plus proche du pays à moins de 30 km
     const fr = x => !paysDe(x.dep), du = x => x.dep.slice(0, 2) === pc;
-    return (pc === 'FR' ? indexC() : paysV(pc)).then(() => pc === 'FR' ? proche(la, lo, 5e4, 150, fr) : proche(la, lo, 2e4, 100, du) || proche(la, lo, 1, 30, du)).then(o => o && commune(o)); })
-    .then(v => ok(v || null), () => { clearTimeout(tm); ok(null); }); }));
+    return (pc === 'FR' ? indexC() : paysV(pc)).then(() => pc === 'FR' ? proche(la, lo, 5e4, 150, fr) : proche(la, lo, 2e4, 100, du) || proche(la, lo, 1, 30, du)).then(o => { if (!o) IPRES = 'loin'; return o && commune(o); }); })
+    .then(v => ok(v || null), () => { clearTimeout(tm); IPRES = IPRES || 'muet'; ok(null); }); }));
+// détails de mesure (page /visiteurs) : type de connexion, précision de GeoJS, et pour une ville choisie sa distance au point de l'IP (arrondie à 5 km)
+const ipMes = v => { const x = { co: coType() || 'inconnu' }; if (IPPT) { x.pr = IPPT.pr; if (v && v.la != null && v.lo != null) x.km = Math.min(2000, Math.round(dkm(IPPT.la, IPPT.lo, +v.la, +v.lo) / 5) * 5); } return x; };
 // position déjà autorisée par le navigateur (rien n'est demandé) : commune la plus proche à moins de 30 km, comme l'accueil ; null sinon
 let VPOS = null; const villePos = () => VPOS || (VPOS = (navigator.geolocation && navigator.permissions && navigator.permissions.query ? navigator.permissions.query({ name: 'geolocation' }) : Promise.reject(0))
   .then(st => st.state !== 'granted' ? null : new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(ok, ko, { timeout: 10000, maximumAge: 6e5 }))
@@ -2046,8 +2062,8 @@ function Accueil({ pick, geo, mob, t, setT, setL }) {
   return html`<main class="acc acc-B"><div class="acc-ciel"><div class="acc-in"><div class="acc-g1">${titre}<p class="acc-st">Ta commune, heure par heure.</p>${choix}${!mob && vg}</div><div class="acc-c">${carte}${leg}</div></div></div>
     <div class="acc-corps">${villes}${mob && vg}${bas}</div></main>`;
 }
-// bandeau de première visite (box) : ville devinée d'après la connexion, ou position exacte sur demande
-const Geo = ({ c, geo }) => !geo || !geo.aff ? null : html`<div class="geo"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg><div><strong>Météo à ${c.n}. Pas tout à fait chez toi ?</strong><span>${geo.msg || 'Ou cherche une ville, un col ou un sommet en haut.'}</span></div><button type="button" disabled=${geo.busy} onClick=${geo.loc}>${geo.busy ? 'Un instant…' : 'Me localiser'}</button></div>`;
+// bandeau de première visite (ordinateur sur une box) : ville devinée d'après la connexion, dite comme telle, ou position exacte sur demande
+const Geo = ({ c, geo }) => !geo || !geo.aff ? null : html`<div class="geo"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg><div><strong>Météo à ${c.n} : ville devinée d’après ta connexion.</strong><span>${geo.msg || 'Pas chez toi ? Localise-toi, ou cherche ta ville en haut.'}</span></div><button type="button" disabled=${geo.busy} onClick=${geo.loc}>${geo.busy ? 'Un instant…' : 'Me localiser'}</button></div>`;
 
 function Ville({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
   const S = serie(c), [tab, setTab] = useState(false), [ong, setOng0] = useState(() => mem('onglet', 'per')), setOng = v => { setOng0(v); try { localStorage.setItem('embellie-onglet', JSON.stringify(v)); } catch {} }, mv = v => { TM.t = v; setT(v); }, ck = clock(t), k = Math.round(t), rr = S.r[Math.min(N - 1, Math.floor(t))], fav = favs.includes(c.id), p0 = P(0), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
@@ -5843,7 +5859,7 @@ const JUR = {
     ['La mesure d’audience d’Embellie (embelliemeteo.com)', [
       ['•', html`<b>Qui</b> : Happy Tribe seulement, pour Embellie. Ces statistiques ne sont transmises à personne, ni recoupées avec d’autres données (ni Google, ni Meta). Hébergement : Supabase, chez notre hébergeur (voir les mentions légales), comme les alertes.`],
       ['•', html`<b>Pourquoi</b> : uniquement compter les visites et comprendre comment le site est utilisé, pour l’améliorer : pages vues et dans quel ordre, temps passé sur chacune, provenance de la visite, type d’appareil. Pas de publicité, pas de profil.`],
-      ['•', html`<b>Ce qui est enregistré</b> : les pages vues et le temps passé sur chacune (page affichée, page utilisée) ; d’où vient la visite (le nom du site, jamais l’adresse exacte de la page, et le nom de la campagne si tu arrives par une de nos publicités) ; mobile, tablette ou ordinateur et la taille de l’écran ; le pays et la ville approximative déduits de ton adresse IP au moment de la visite (par notre hébergeur, ou en la soumettant au service GeoJS depuis notre serveur), ton adresse IP elle-même n’étant jamais enregistrée ; la façon dont la ville de l’accueil a été trouvée (devinée, dernière ville, choisie) ; quelques actions (ouvrir la carte, voir une carte et s’en servir — animation, heure, couche, zoom, déplacement, fiche d’une station —, chercher un lieu, créer une alerte, jamais ton adresse e-mail).`],
+      ['•', html`<b>Ce qui est enregistré</b> : les pages vues et le temps passé sur chacune (page affichée, page utilisée) ; d’où vient la visite (le nom du site, jamais l’adresse exacte de la page, et le nom de la campagne si tu arrives par une de nos publicités) ; mobile, tablette ou ordinateur et la taille de l’écran ; le pays et la ville approximative déduits de ton adresse IP au moment de la visite (par notre hébergeur, ou en la soumettant au service GeoJS depuis notre serveur), ton adresse IP elle-même n’étant jamais enregistrée ; la façon dont la ville de l’accueil a été trouvée (devinée, dernière ville, choisie) et, à la première visite, le type de connexion (Wi-Fi, mobile), le nom de ton opérateur (Orange, SFR…) et la distance arrondie entre la position approximative de ton adresse IP et la ville que tu choisis, pour savoir si deviner la ville est fiable ; quelques actions (ouvrir la carte, voir une carte et s’en servir — animation, heure, couche, zoom, déplacement, fiche d’une station —, chercher un lieu, créer une alerte, jamais ton adresse e-mail).`],
       ['•', html`<b>Identifiant</b> : un numéro tiré au hasard, gardé dans la mémoire de ton navigateur (stockage local, pas un cookie), seulement pour savoir si tu reviens sur le même appareil. Il est renouvelé au plus tard après 13 mois et ne permet de te reconnaître ni sur un autre appareil ni sur un autre site.`],
       ['•', html`<b>Sans consentement</b> : cette mesure respecte les conditions de la CNIL pour les mesures d’audience dispensées de consentement (finalité limitée à l’audience, données anonymes, ni recoupement ni transfert, conservation limitée).`],
       ['•', html`<b>Conservation</b> : 13 mois au plus, puis effacement automatique.`],
@@ -5854,7 +5870,7 @@ const JUR = {
     ['Les alertes', ['Par email : seulement si tu saisis ton adresse sur la page Alertes ou dans « M’alerter » de Neige à Noël. Embellie enregistre ton adresse, la ville et les alertes choisies, et les alertes sont actives tout de suite ; un email de bienvenue part aussitôt, avec un lien pour te désabonner (utile si quelqu’un a saisi ton adresse à ta place). Ton navigateur garde une clé tirée au hasard qui permet à cet appareil de voir et changer tes réglages. Chaque email contient un lien pour gérer tes alertes ou te désabonner ; une fois désabonné, ton adresse est effacée sous 30 jours. Envoi des emails : Amazon Web Services (Amazon SES).',
       'Par notification : seulement si tu touches « Activer les alertes » et que tu acceptes les notifications : ton navigateur crée une adresse de notification propre à ton appareil (chez Google, Mozilla, Apple ou Microsoft selon ton navigateur), qu’Embellie enregistre avec la ville et les alertes choisies, pour savoir qui prévenir. Rien d’autre : ni nom, ni adresse e-mail, ni position. Le contenu des notifications est chiffré de bout en bout jusqu’à ton appareil.',
       'Ces données sont gardées tant que les alertes sont actives et effacées dès que tu touches « Désactiver », que tu bloques les notifications ou que ton navigateur supprime l’adresse. Hébergement : Supabase, chez notre hébergeur (voir les mentions légales) ; envoi des notifications depuis GitHub Actions.']],
-    ['Ta position', ['À ta première visite seulement, pour te proposer la grande ville la plus proche, ton navigateur demande au service GeoJS (geojs.io) une position approximative déduite de ton adresse IP, avec le nom de ton fournisseur d’accès. Ce nom sert seulement à savoir si tu es sur un réseau mobile : l’adresse IP y est souvent loin de toi, alors aucune ville n’est devinée et le site te demande où tu veux la météo. Si ton navigateur indique déjà une connexion mobile, GeoJS n’est pas appelé. Seule la ville retenue est gardée, sur ton appareil.',
+    ['Ta position', ['À ta première visite seulement, ton navigateur demande au service GeoJS (geojs.io) une position approximative déduite de ton adresse IP, avec le nom de ton fournisseur d’accès. Sur un ordinateur, elle sert à te proposer la grande ville la plus proche, sauf si ce fournisseur ne fait que du mobile. Sur un téléphone ou une tablette, aucune ville n’est devinée : l’adresse IP y est trop souvent loin de toi (réseau mobile, box 4G, partage de connexion), alors le site te demande où tu veux la météo. Si ton navigateur indique déjà une connexion mobile, GeoJS n’est pas appelé. Cette position approximative reste dans la page : seule sa distance à la ville que tu choisis ensuite, arrondie à 5 km, est comptée par la mesure d’audience, pour savoir si deviner la ville est fiable. Seule la ville retenue est gardée, sur ton appareil.',
       'Le bouton « Utiliser ma position » (ou « Me localiser ») utilise la position de ton appareil, seulement si tu le touches et que tu l’autorises. Si tu l’as déjà autorisée, Embellie s’en sert à chaque visite pour ouvrir ta commune, sans te redemander ; tu peux retirer cette autorisation à tout moment dans les réglages de ton navigateur. Elle sert, dans ton navigateur, à trouver la commune la plus proche ; elle n’est ni envoyée à Embellie, ni à Meta, ni conservée.']],
     ['Les applications mobiles (Android et iPhone)', [
       'L’appli Embellie affiche le site embelliemeteo.com et y ajoute quelques fonctions du téléphone. Tout ce qui est décrit plus haut pour embelliemeteo.com vaut aussi dans l’appli, sauf les différences ci-dessous. Elle ne demande ni compte ni inscription.',
@@ -5987,8 +6003,8 @@ function App() {
     // mesure : l'accueil s'ouvre sur la dernière ville retenue, ou sur la carte « Où veux-tu la météo ? » (réseau mobile ou GeoJS muet à la 1re visite)
     if (!URL0 && !ANCR()) { if (!ACC0) MESURE.ville('devinee', 'derniere', V.find(v => v.id === mem('ville', '')) || null); else if (mem('premiere', '') === 'carte') MESURE.ville('aucune', ''); }
     const ip = () => { if (ipFait || CHO0 || URL0 || mem('premiere', '')) return; ipFait = true;
-      const fin = v => { keep('premiere', v ? 'ville' : 'carte'); keep('devinee', true); if (touche.current) return; if (v) { retiens(v); setCid(v.id); keep('ville', v.id); MESURE.ville('devinee', 'ip', v); } else MESURE.ville('aucune', ''); setAcc(!v); };
-      if (typeCo() === 'mob') return fin(null);
+      const fin = v => { keep('premiere', v ? 'ville' : 'carte'); keep('devinee', true); if (touche.current) return; if (v) { retiens(v); setCid(v.id); keep('ville', v.id); MESURE.ville('devinee', 'ip', v, ipMes(null)); } else MESURE.ville('aucune', '', null, Object.assign({ res: IPRES || 'autre' }, ipMes(null))); setAcc(!v); };
+      if (typeCo() === 'mob') { IPRES = 'cellulaire'; return fin(null); }
       villeIP().then(fin); };
     if (URL0 || !navigator.geolocation || !navigator.permissions || !navigator.permissions.query) return ip();
     const t0 = setTimeout(ip, 12000);   // position trop lente : la carte d'accueil ou la dernière ville restent, la position pourra encore arriver
