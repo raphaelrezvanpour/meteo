@@ -55,6 +55,7 @@ def ch2():
         hc = [h for h in M['h'] if h in O['t'] and h in O['tp']]
         dT = np.array([M['t'][h] - O['t'][h] for h in hc]); ok = np.isfinite(dT) & (M['bord'] > 80)[None, :] & (O['bord'] > 80)[None, :]
         dz = M['oro'] - O['oro']; okz = np.isfinite(dz) & (M['bord'] > 80) & (O['bord'] > 80)
+        log(f"  points avec une part d'ICON-CH2 (bord > 30 km) : MeteoSwiss {int((M['bord'] > 30).sum())}, Open-Meteo {int((O['bord'] > 30).sum())} ; pleine (> 80 km) : {int((M['bord'] > 80).sum())} / {int((O['bord'] > 80).sum())}")
         log(f'  {len(hc)} heures communes ; relief : écart moyen {np.nanmean(dz[okz]):+.0f} m, absolu moyen {np.nanmean(np.abs(dz[okz])):.0f} m')
         log(f'  température : écart moyen {np.nanmean(dT[ok]):+.2f} °C, absolu moyen {np.nanmean(np.abs(dT[ok])):.2f} °C, |écart| > 2 °C : {100 * np.mean(np.abs(dT[ok]) > 2):.1f} %')
         dTz = np.array([(M['t'][h] + .0065 * M['oro']) - (O['t'][h] + .0065 * O['oro']) for h in hc]); log(f'  température ramenée au niveau de la mer : absolu moyen {np.nanmean(np.abs(dTz[ok])):.2f} °C')

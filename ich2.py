@@ -198,6 +198,11 @@ def lire_meteoswiss(la, lo, now=None, r=None, fils=16):
     d, idx = cKDTree(X(cla, clo)).query(X(la, lo)); dedans = d * 6371. < 2.   # maille la plus proche (centres à ~1,3 km au plus dans le domaine)
     if not dedans.any(): log('ICON-CH2 MeteoSwiss : aucun point dans le domaine'); return None
     oro = np.where(dedans, hs_[idx], np.nan).astype('f4'); bord = np.where(dedans, ms_bord(cla, clo, la, lo), 0.).astype('f4')
+    # domaine : celui de la copie Open-Meteo (rectangle de la grille tournée), sur lequel l'étude du 17/12 a validé ICON-CH2 et sa part dans le mélange.
+    # La grille native de MeteoSwiss va plus loin (essai du 18/12 : 33 136 villes et communes dedans contre 27 967 ; Paris à 151 km de son bord) :
+    # ICH2_DOMAINE=natif pour la prendre en entier (à valider d'abord, comme pour l'étude du 17/12)
+    if os.environ.get('ICH2_DOMAINE', '').strip().lower() != 'natif':
+        _, _, dr, br = points(la, lo); bord = np.where(dr, np.minimum(bord, br), 0.).astype('f4')
     hs = max(0, int(math.ceil((now + dt.timedelta(hours=12) - r).total_seconds() / 3600)))   # même règle que lire_openmeteo : J+2 au plus tôt ~21 h après
     L = {k: ms_liens(r, v) for k, v in MS_VARS.items()}
     H = [h for h in range(hs, PORTEE + 1) if h in L['t'] and h in L['tp']]
