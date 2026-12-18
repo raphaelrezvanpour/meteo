@@ -32,6 +32,7 @@ const H = [1, 4, 7, 10, 13, 16, 19, 22];
 const jour = (spec, o = {}) => {
   const L = H.map((h, i) => { const x = spec[i] || [0, 'p'], [R, ty] = x, v = (o.vent || [])[i] || [10, 25];
     return { h, st: 3, ks: [h, h + 1, h + 2], R, ln: null, ne: ty === 'n', me: ty === 'm', vg: false, im: R >= .2 ? (ty === 'n' ? 'neige' : 'pluie2') : 'tresnuageux', t: 4, f: 3, w: v[0], gu: v[1], a: o.dir == null ? 225 : o.dir, cm: ty === 'n' ? R : 0, rq: (o.rq || [])[i] == null ? null : o.rq[i] }; });
+  L.forEach(x => { x.vp = x.R * (x.rq == null ? 1 : x.rq / 100) >= .5 - 1e-9; if (!x.vp && x.R >= .2) x.im = 'nuages'; });
   const g = { hr: Array.from({ length: 24 }, (_, k) => k), c: Array(24).fill(o.c == null ? .97 : o.c), r: Array(24).fill(0), dt: Array(24).fill(1) };
   L.forEach(o => o.ks.forEach(k => { g.r[k] = o.R / 3; }));
   const rn = L.filter(o => !o.ne).reduce((s, o) => s + o.R, 0), sn = L.filter(o => o.ne).reduce((s, o) => s + o.R, 0);
@@ -53,25 +54,28 @@ ordre(s, 'samedi 19, vent de nuit');
 
 // 2. pluie surtout en fin de nuit, puis toute la journée d'un seul tenant (avant : « Pluie faible toute la journée (15 mm), plus soutenue en fin de nuit »)
 s = phrase([[6], [2], [1], [1], [1], [1], [1], [1]], { vent: calme });
-eq(s, 'Pluie modérée en fin de nuit, puis faible du matin au soir (14 mm en tout).', 'pluie plus forte en fin de nuit, puis faible tout le jour');
+eq(s, 'Pluie modérée en fin de nuit, faible du matin au soir (14 mm en tout).', 'pluie plus forte en fin de nuit, puis faible tout le jour');
 ordre(s, 'd’un seul tenant');
 s = phrase([[5], [2], [2], [2]], { vent: calme, c: .97 });
-eq(s, 'Pluie modérée en fin de nuit, puis faible le matin (11 mm en tout), ciel gris l’après-midi.', 'fin de nuit et matin, plus forte la nuit');
-// d'un seul tenant, même mot des deux côtés (ici : cumul trop incertain pour un adjectif) : « soutenue », puis « plus faible » (Grenoble, mardi 22)
+eq(s, 'Pluie modérée en fin de nuit, faible le matin (11 mm en tout), ciel gris l’après-midi.', 'fin de nuit et matin, plus forte la nuit');
+// cumul trop incertain pour un adjectif (Grenoble, mardi 22) : « pluie » sans intensité, comme avant ; plus de « plus soutenue en fin de nuit » en fin de phrase
 { const { d, L } = jour([[.5], [5], [3.8], [3], [2], [.8], null, null]); d.frn = [8, 40]; s = A.resume7(d, L, null, 200).un; }
-eq(s, 'Pluie soutenue en fin de nuit, puis plus faible en journée (15 mm en tout).', 'même mot, plus forte la nuit (Grenoble, mardi 22)');
+eq(s, 'Pluie jusqu’en fin d’après-midi (15 mm).', 'même mot, plus forte la nuit (Grenoble, mardi 22)');
 ordre(s, 'Grenoble mardi 22');
 // même pluie la nuit et l'après-midi : « de nouveau »
 s = phrase([[2], [1], null, null, [2], [1], null, null], { vent: calme });
 eq(s, 'Pluie faible en fin de nuit, puis matinée grise ; de nouveau de la pluie l’après-midi (6 mm en tout).', 'même pluie : de nouveau');
 ordre(s, 'de nouveau');
+// même pluie la nuit et l'après-midi, mais plus faible le soir (Rennes, samedi 19) : pas de « de nouveau » qui cacherait l'intensité de l'après-midi
+s = phrase([[9], [1], null, null, [1], [5], [1.5], [.5]], { vent: calme });
+eq(s, 'Pluie modérée en fin de nuit, puis matinée grise ; pluie modérée l’après-midi, faible le soir (18 mm en tout).', 'même pluie puis plus faible le soir');
 // le soir seulement après la nuit : ciel de la journée au milieu
 s = phrase([[2], [1], null, null, null, null, [2], null], { vent: calme, c: .5 });
 eq(s, 'Pluie faible en fin de nuit, puis soleil et nuages en alternance ; de nouveau de la pluie le soir (5 mm en tout).', 'fin de nuit et soir');
 ordre(s, 'fin de nuit et soir');
 // quelques gouttes la nuit, vraie pluie l'après-midi
-s = phrase([[.4], null, null, null, [3], [2], null, null], { vent: calme });
-eq(s, 'Quelques gouttes en fin de nuit, puis matinée grise ; pluie faible l’après-midi (5 mm en tout).', 'quelques gouttes la nuit');
+s = phrase([[1.2], null, null, null, [3], [2], null, null], { vent: calme, rq: [30, null, null, null, null, null, null, null] });
+eq(s, 'Quelques gouttes en fin de nuit, puis matinée grise ; pluie faible l’après-midi (6 mm en tout).', 'quelques gouttes la nuit (1,2 mm à 30 %)');
 
 // 3. pluie seulement en fin de nuit : la phrase commence par elle (inchangé)
 s = phrase([[3], [1], null, null, null, null, null, null], { vent: calme, c: .97 });
@@ -80,14 +84,40 @@ ordre(s, 'seulement la nuit');
 s = phrase([[3], [1], null, null, null, null, null, null], { vent: [[35, 70], [30, 60], [15, 30], [10, 25], [10, 25], [10, 25], [10, 25], [10, 25]], c: .97 });
 eq(s, 'Pluie faible en fin de nuit (4 mm), avec un vent fort de sud-ouest et des rafales jusqu’à 70 km/h, puis journée grise.', 'pluie et vent fort seulement en fin de nuit');
 
-// 4. pluie soutenue l'après-midi : ordre inchangé
+// 4. pluie plus forte l'après-midi ou le matin : chaque moment son intensité, dans l'ordre (avant : « Pluie faible en journée (11 mm), plus soutenue l’après-midi »)
 s = phrase([null, null, [2], [2], [5], [2], null, null], { vent: calme });
-eq(s, 'Pluie faible en journée (11 mm), plus soutenue l’après-midi.', 'pluie plus soutenue l’après-midi (inchangé)');
+eq(s, 'Pluie faible le matin, modérée l’après-midi (11 mm en tout).', 'pluie plus soutenue l’après-midi');
 s = phrase([null, null, null, null, [12], [3], [1], null], { vent: calme });
-eq(s, 'Matinée grise, pluie forte de l’après-midi au soir (16 mm).', 'pluie forte l’après-midi (inchangé)');
+eq(s, 'Matinée grise, pluie forte l’après-midi, faible le soir (16 mm en tout).', 'pluie forte l’après-midi, faible le soir');
 // la nuit et le matin, plus soutenue le matin : inchangé (la fin de nuit est déjà en tête)
 s = phrase([[2], [3], [5], null, null, null, null, null], { vent: calme });
-eq(s, 'Pluie faible en fin de nuit et le matin (10 mm), plus soutenue le matin, ciel gris l’après-midi.', 'plus soutenue le matin (inchangé)');
+eq(s, 'Pluie faible en fin de nuit, modérée le matin (10 mm en tout), ciel gris l’après-midi.', 'plus soutenue le matin');
+
+// 4 bis. intensité moment par moment (demande de Raph du 18/12, Saint-Pierre-de-Chartreuse, samedi 19 : « Pluie forte du matin au soir (22 mm) ») :
+// 4 h 0,5 mm (30 %), 7 h 1 mm (40 %), 10 h 0,2 mm (40 %), 13 h 0,2 mm (60 %), 16 h 3 mm, 19 h 14 mm, 22 h 2 mm : pas de vraie pluie avant 16 h
+s = phrase([null, [.5], [1], [.2], [.2], [3], [14], [2]], { vent: calme, rq: [null, 30, 40, 40, 60, null, null, null] });
+eq(s, 'Quelques gouttes le matin, pluie faible l’après-midi, forte le soir (21 mm en tout).', 'samedi 19 à Saint-Pierre : intensité moment par moment');
+pas(s, 'du matin au soir', '« du matin au soir » sans vraie pluie le matin');
+ordre(s, 'samedi 19 Saint-Pierre');
+// même jour, vraie pluie le matin (1 mm sûr) : faible du matin à l'après-midi, forte le soir
+s = phrase([null, [.5], [1], [.2], [.2], [3], [14], [2]], { vent: calme, rq: [null, 30, null, 40, 60, null, null, null] });
+eq(s, 'Pluie faible en journée, forte le soir (21 mm en tout).', 'samedi 19, vraie pluie le matin');
+// une seule intensité : un seul mot, sans « en tout » (inchangé)
+s = phrase([[2], [2], [2], [2], [2], [2], [2], [2]], { vent: calme });
+eq(s, 'Pluie faible toute la journée (16 mm).', 'même intensité toute la journée (inchangé)');
+// averses (créneaux secs entre deux) : leur intensité moment par moment
+s = phrase([null, [3], null, [12], null, [2], null, null], { vent: calme });
+eq(s, 'Quelques averses en fin de nuit, fortes averses le matin, quelques averses l’après-midi (17 mm en tout).', 'averses moment par moment');
+// pluie plus forte la nuit, vent assez fort seulement la nuit (Bordeaux, dimanche 20) : le vent juste après la fin de nuit, puis la pluie avec son mot entier
+s = phrase([[6], [2], [1], [1], [1], [1], [1], [1]], { vent: [[35, 58], [30, 50], [20, 45], [15, 40], [15, 35], [15, 35], [15, 30], [15, 30]] });
+eq(s, 'Pluie modérée en fin de nuit, avec un vent assez fort de sud-ouest et des rafales jusqu’à 58 km/h, puis pluie faible du matin au soir (14 mm en tout).', 'vent de nuit, pluie plus forte la nuit');
+ordre(s, 'Bordeaux dimanche 20');
+// quelques dixièmes sans vraie pluie : rien (pas de « quelques gouttes » pour 0,3 mm)
+s = phrase([[3], null, [.4], null, [.3], null, null, null], { vent: calme, rq: [null, null, 50, null, 50, null, null, null], c: .97 });
+eq(s, 'Pluie faible en fin de nuit (4 mm), puis journée grise.', 'quelques dixièmes ensuite : rien');
+// pluie forte au milieu de la nuit seulement, puis faible : forte d'abord
+s = phrase([[12], [1], [1], [1], [1], [1], [1], [1]], { vent: calme });
+eq(s, 'Pluie forte en fin de nuit, faible du matin au soir (19 mm en tout).', 'forte la nuit, faible ensuite');
 
 // 5. neige en fin de nuit
 s = phrase([[2, 'n'], [1, 'n'], null, null, null, null, [1, 'n'], null], { vent: calme });
