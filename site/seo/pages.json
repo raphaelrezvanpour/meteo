@@ -1,0 +1,612 @@
+{
+ "version": 1,
+ "site": {
+  "nom": "Embellie",
+  "url": "https://embelliemeteo.com",
+  "image": "/og/accueil.png",
+  "locale": "fr_FR",
+  "longueur_max_titre": 60,
+  "regle_titres": "Pour un modèle qui a « titres_repli », prendre « titre » s'il fait au plus longueur_max_titre caractères une fois rempli, sinon le premier de « titres_repli » qui tient. Même règle pour « description » / « description_repli » avec 160 caractères. Champs vides ({altitude} absent) : utiliser les variantes « _sans_altitude ».",
+  "maj": "2026-12-17",
+  "note_maj": "Date (AAAA-MM-JJ) de la dernière modification réelle des textes de ce fichier : à changer avec les textes. Le serveur s'en sert pour les <lastmod> des plans du site (jamais l'heure de la prévision)."
+ },
+ "pages": {
+  "accueil": {
+   "chemin": "/",
+   "titre": "Météo heure par heure, radar et 10 jours | Embellie",
+   "description": "La météo de près de 35 000 communes et 12 000 sommets et cols : pluie dans l’heure, heure par heure, 10 jours, radar et vigilance. Gratuit, sans compte.",
+   "h1": "La météo de chez toi, heure par heure",
+   "intro": "Embellie est un site météo gratuit et sans compte. Cherche ta commune, un col ou un sommet : une phrase résume la journée, la pluie dans l’heure est suivie au radar, puis viennent l’heure par heure (température, ressenti, pluie ou neige, vent et rafales) et les 10 prochains jours. Les prévisions mêlent les modèles de Météo-France (AROME, ARPÈGE), le modèle européen IFS (ECMWF) et ceux d’autres services publics, ramenés à l’altitude de chaque lieu, et sont recalculées toutes les 3 heures. La carte montre le radar de pluie, les nuages vus par satellite, le vent et les températures. Tu trouveras aussi la montagne et le ski (enneigement, pistes ouvertes, risque d’avalanche), les tempêtes et la vigilance de Météo-France, des alertes sur ton téléphone, et des pages de suivi pour toute la francophonie : cyclones, crues, feux de forêt, séismes, température des océans, marées, vagues, aurores, pollens, sable du Sahara, ciel de nuit et température de la planète.",
+   "image": "/og/accueil.png"
+  },
+  "carte": {
+   "chemin": "/carte",
+   "titre": "Radar de pluie en direct et carte météo | Embellie",
+   "description": "Radar de pluie de Météo-France puis prévision heure par heure sur une carte : pluie et neige, nuages vus par satellite, vent, rafales et températures.",
+   "h1": "Radar de pluie et carte météo",
+   "intro": "La carte d’Embellie montre la pluie observée par le radar de Météo-France, qui se met à jour sans recharger la page, puis la prévision des heures qui viennent : appuie sur lecture pour voir les averses avancer, ou fais glisser le curseur. Quatre fonds au choix : pluie et nuages, nuages seuls (avec les images des satellites Meteosat pour l’heure en cours), vent et rafales, températures. La carte signale aussi le risque d’orage et la pluie verglaçante possible. Zoome jusqu’à ta commune ou touche n’importe quel point pour lire la valeur prévue. Les prévisions viennent surtout du modèle AROME de Météo-France, mêlé à d’autres modèles et recalculé toutes les 3 heures.",
+   "image": "/og/carte.png"
+  },
+  "carte-vent": {
+   "chemin": "/carte/vent",
+   "facultatif": "seulement si l'agent « adresses » crée une adresse par couche de la carte (#carte avec la couche « vent »)",
+   "titre": "Carte du vent et des rafales en France | Embellie",
+   "description": "Vent et rafales prévus heure par heure sur une carte animée de la France, d’après AROME (Météo-France). Repère les coups de vent avant qu’ils arrivent.",
+   "h1": "Carte du vent et des rafales",
+   "intro": "Cette carte montre le vent prévu heure par heure sur la France : sa direction, sa force et les rafales, en kilomètres par heure. Appuie sur lecture pour voir passer les coups de vent, ou fais glisser le curseur jusqu’à l’heure qui t’intéresse, puis touche un point de la carte pour lire la valeur prévue. Les couleurs marquent des paliers nets : rafales fortes à partir de 50 km/h, vent fort à partir de 70 km/h. Les prévisions viennent surtout du modèle AROME de Météo-France et sont recalculées toutes les 3 heures. Pour une tempête en cours, la page Tempêtes rassemble les rafales les plus fortes prévues et la vigilance de Météo-France.",
+   "image": "/og/carte-vent.png"
+  },
+  "carte-temperatures": {
+   "chemin": "/carte/temperatures",
+   "facultatif": "seulement si l'agent « adresses » crée une adresse par couche de la carte (#carte avec la couche « temp »)",
+   "titre": "Carte des températures en France, heure par heure | Embellie",
+   "description": "Températures prévues heure par heure sur une carte de la France, relief compris : où il gèlera cette nuit, où il fera le plus doux demain après-midi.",
+   "h1": "Carte des températures",
+   "intro": "Cette carte montre la température prévue heure par heure sur toute la France, avec le relief : les vallées froides au petit matin, les sommets sous zéro, la douceur du littoral. Fais glisser le curseur pour voir la nuit puis la journée, et touche un point pour lire la température prévue à cet endroit. C’est la façon la plus simple de repérer le gel avant de sortir la voiture ou de rentrer les plantes. Les prévisions viennent surtout du modèle AROME de Météo-France, mêlé à d’autres modèles et recalculé toutes les 3 heures ; pour le détail de ta commune, cherche-la en haut de la page.",
+   "image": "/og/carte-temperatures.png"
+  },
+  "carte-nuages": {
+   "chemin": "/carte/nuages",
+   "facultatif": "seulement si l'agent « adresses » crée une adresse par couche de la carte (#carte avec la couche « nuages »)",
+   "titre": "Carte des nuages : satellite et prévision | Embellie",
+   "description": "Les nuages vus par les satellites Meteosat pour l’heure en cours, puis la couverture nuageuse prévue heure par heure : où trouver le soleil en France.",
+   "h1": "Carte des nuages et image satellite",
+   "intro": "Cette carte montre les nuages : pour l’heure en cours, tels que les voient les satellites Meteosat d’EUMETSAT, puis tels que les prévoient les modèles pour les heures suivantes. Fais glisser le curseur pour savoir quand le ciel se dégagera chez toi, ou repérer la grisaille coincée dans les vallées pendant que le soleil brille plus haut. Touche un point pour lire la couverture prévue. Les prévisions viennent surtout du modèle AROME de Météo-France et sont recalculées toutes les 3 heures. Pour observer les étoiles, la page Ciel de nuit donne en plus le meilleur créneau de la nuit, la Lune et les planètes.",
+   "image": "/og/carte-nuages.png"
+  },
+  "modeles": {
+   "chemin": "/modeles",
+   "titre": "Cartes du modèle AROME : pression, pluie, neige | Embellie",
+   "description": "Les cartes brutes du modèle AROME de Météo-France jusqu’à 48 h : pression, limite pluie-neige, isotherme 0 °C, orages, rafales, nuages et cumuls.",
+   "h1": "Cartes des modèles météo",
+   "intro": "Pour les passionnés, cette page montre la prévision brute du modèle AROME de Météo-France, sans mélange ni correction, de l’heure en cours jusqu’à 48 heures, par pas de 3 heures. Au choix : pression au niveau de la mer avec ses isobares, géopotentiel à 500 hPa, température vers 1 500 m (850 hPa), isotherme 0 °C, limite pluie-neige, précipitations par type et cumul depuis maintenant, pluie sur sol gelé, rafales, nuages bas, moyens et hauts, énergie disponible pour les orages (CAPE). Touche la carte pour lire la valeur en un point. C’est l’outil pour comprendre pourquoi il va neiger à telle altitude ou d’où vient un orage ; pour la prévision de ta commune, la page de ta ville reste plus simple et plus juste, car elle mêle plusieurs modèles.",
+   "image": "/og/modeles.png"
+  },
+  "montagne": {
+   "chemin": "/montagne",
+   "titre": "Météo montagne et ski : enneigement des stations | Embellie",
+   "description": "Hauteurs de neige, pistes ouvertes, neige à venir, mer de nuages et risque d’avalanche : la carte des stations de ski des Alpes, Pyrénées, Jura et Vosges.",
+   "h1": "Montagne et ski : où est la neige ?",
+   "intro": "Cette page est faite pour choisir où skier. La carte des massifs français montre l’épaisseur de neige estimée par les modèles sur le relief, et chaque station avec ses hauteurs de neige et ses pistes ouvertes, telles que les stations les déclarent (relevées par skiradar.fr). Tu y vois où il reste le plus de neige, où il va en tomber, où la pluie se change en neige, et où trouver le soleil quand une mer de nuages couvre les vallées. Le risque d’avalanche vient des bulletins de Météo-France, massif par massif : lis toujours le bulletin officiel avant une sortie hors piste. Une quarantaine de stations ont leur propre page, avec la météo en haut, au milieu et en bas des pistes. Quand une station n’a rien publié récemment, la page le dit au lieu d’inventer.",
+   "image": "/og/montagne.png"
+  },
+  "tempete": {
+   "chemin": "/tempete",
+   "titre": "Tempête et rafales de vent : vigilance en cours | Embellie",
+   "description": "Coup de vent prévu ? Les rafales les plus fortes attendues d’ici 48 h dans les grandes villes, la vigilance Météo-France en cours et la carte du vent.",
+   "h1": "Tempêtes et coups de vent",
+   "intro": "Cette page dit d’abord s’il y a une tempête en vue : les rafales les plus fortes prévues d’ici 48 heures dans les grandes villes, et la vigilance de Météo-France en cours, département par département, avec sa carte. Un jour de tempête, l’accueil du site bascule d’ailleurs sur cette page. Plus bas, tu peux revoir une tempête passée, heure par heure, avec les prévisions de Météo-France et les fronts tracés par le calcul. En cas de vigilance orange ou rouge, seuls la vigilance officielle de Météo-France et les consignes des autorités font foi. Pour être prévenu à temps, active les alertes vent fort ou vigilance d’Embellie sur ton téléphone.",
+   "image": "/og/tempete.png"
+  },
+  "alertes": {
+   "chemin": "/alertes",
+   "titre": "Alertes météo sur téléphone : pluie, gel, vent | Embellie",
+   "description": "Sois prévenu juste avant l’averse, la veille du gel ou de la neige, avant le vent fort et dès qu’une vigilance change de couleur. Sans appli à télécharger.",
+   "h1": "Alertes météo : préviens-moi seulement quand ça compte",
+   "intro": "Choisis ta ville et ce qui t’intéresse, Embellie t’envoie une notification seulement quand ça compte : pluie dans l’heure juste avant l’averse, neige et gel la veille au soir, vent fort douze heures avant, vigilance de Météo-France dès qu’elle change de couleur. Pour chaque alerte, tu règles le seuil (forte pluie seulement, dès 70 ou dès 100 km/h…). Pas de notification entre 22 h et 7 h, sauf vigilance rouge. Les alertes passent par ton navigateur, sans appli à télécharger ni compte à créer ; sur iPhone, il faut d’abord ajouter Embellie à l’écran d’accueil (iOS 16.4 ou plus récent). Seuls ta ville et tes choix sont enregistrés pour te prévenir : ni nom, ni e-mail, ni position.",
+   "image": "/og/alertes.png"
+  },
+  "cyclones": {
+   "chemin": "/cyclones",
+   "titre": "Cyclones en cours : carte et trajectoires | Embellie",
+   "description": "Y a-t-il un cyclone en ce moment ? Carte des cyclones, ouragans et typhons du monde, trajectoire et force prévues, cône d’incertitude et bilan de la saison.",
+   "h1": "Cyclones, ouragans et typhons en cours",
+   "intro": "Cette page suit les cyclones tropicaux du monde entier : ouragans de l’Atlantique et des Antilles, cyclones de l’océan Indien autour de La Réunion et de Mayotte, du Pacifique sud vers la Nouvelle-Calédonie et la Polynésie, typhons du Pacifique nord-ouest. Pour chaque système en cours, la carte montre sa trajectoire passée, sa force prévue et le cône où son centre devrait passer. Les avis viennent du GDACS (Commission européenne et ONU) et des centres officiels comme le NHC et le JTWC ; les centres en publient normalement toutes les 6 heures. Plus bas : le bilan de la saison dans les sept bassins, comparé à la moyenne 1991-2020, et les systèmes récemment terminés. Les consignes de sécurité restent celles du service météo et des autorités de ton pays.",
+   "image": "/og/cyclones.png"
+  },
+  "banquise": {
+   "chemin": "/banquise",
+   "titre": "Banquise Arctique et Antarctique aujourd’hui | Embellie",
+   "description": "L’étendue de la banquise arctique et antarctique au jour le jour, comparée à la moyenne 1981-2010 et aux records, avec la carte et le détail mer par mer.",
+   "h1": "La banquise de l’Arctique et de l’Antarctique",
+   "intro": "La banquise, c’est l’eau de mer gelée qui flotte sur les océans polaires. Elle grandit pendant l’hiver de chaque pôle et fond pendant l’été : en Arctique, le maximum arrive en général en mars et le minimum en septembre ; autour de l’Antarctique, c’est l’inverse. Cette page donne l’étendue du jour aux deux pôles, la compare à la moyenne 1981-2010 et au record bas de chaque date, et montre la carte de la glace avec son bord habituel. Tu y trouves aussi la situation mer par mer et le maximum et le minimum de chaque année depuis le début des mesures par satellite. Les chiffres viennent du Sea Ice Index du NSIDC (National Snow and Ice Data Center), qui les publie avec un jour de décalage.",
+   "image": "/og/banquise.png"
+  },
+  "feux": {
+   "chemin": "/feux",
+   "titre": "Feux de forêt en cours : carte et risque incendie | Embellie",
+   "description": "Les feux repérés par satellite ces dernières 24 h, le danger d’incendie jour par jour en France, Belgique, Suisse et Luxembourg, et la surface brûlée.",
+   "h1": "Feux de forêt : carte et danger d’incendie",
+   "intro": "Cette page montre les feux en cours vus d’en haut : chaque point est un endroit anormalement chaud repéré ces dernières 24 heures par les satellites VIIRS de la NASA et de la NOAA, en Europe et dans le monde. Elle donne aussi le danger d’incendie des prochains jours, calculé par Embellie pour la France, la Belgique, le Luxembourg et la Suisse à partir des prévisions météo (indice forêt-météo), et la surface brûlée depuis le 1er janvier, comparée à la moyenne, d’après EFFIS et GWIS (Copernicus). Si tu as choisi ta ville, la page commence par les feux et le danger près de chez toi. Si tu vois des flammes ou de la fumée, appelle les pompiers : 18 ou 112 en France.",
+   "image": "/og/feux.png"
+  },
+  "crues": {
+   "chemin": "/crues",
+   "titre": "Crues et niveau des rivières : vigilance crues | Embellie",
+   "description": "Vigilance crues, hauteur et débit des rivières près de chez toi, tendance sur 6 h, niveau des nappes et restrictions d’eau. Mis à jour toutes les 3 heures.",
+   "h1": "Crues et rivières",
+   "intro": "Cette page suit les rivières de France métropolitaine. La carte montre la vigilance crues de Vigicrues, tronçon par tronçon (vert, jaune, orange, rouge), et les stations de mesure : celles dont l’eau monte, baisse ou reste stable. Choisis ta ville pour voir les stations à moins de 30 km, avec la hauteur ou le débit, la tendance sur 6 heures, la courbe des derniers jours et la prévision de Vigicrues quand elle en publie une. Tu y trouves aussi le niveau des nappes souterraines comparé aux mêmes mois depuis 1990, et les restrictions d’eau par département. Les mesures viennent de Hub’Eau et Vigicrues et sont relues toutes les 3 heures. En cas de crue, seules la vigilance de vigicrues.gouv.fr et les consignes des autorités font foi.",
+   "image": "/og/crues.png"
+  },
+  "aurores": {
+   "chemin": "/aurores",
+   "titre": "Aurores boréales : prévision et indice Kp | Embellie",
+   "description": "Peut-on voir une aurore boréale ce soir ? L’ovale prévu par la NOAA, l’indice Kp heure par heure, ta chance selon ta ville et les nuages de la nuit.",
+   "h1": "Aurores boréales : les voir ce soir ?",
+   "intro": "Cette page répond à une question simple : peut-on voir une aurore cette nuit, et d’où ? La carte montre l’ovale des aurores prévu par la NOAA (modèle OVATION) pour la demi-heure à venir, et jusqu’où une aurore peut se voir bas sur l’horizon. L’indice Kp, qui mesure l’agitation magnétique, est donné toutes les 3 heures, observé puis prévu, avec le seuil qu’il faudrait atteindre pour ta ville. Comme les nuages comptent autant que le Soleil, la page les ajoute pour la nuit. Plus bas : les alertes du centre de météo de l’espace de la NOAA expliquées simplement, le vent solaire mesuré par la sonde DSCOVR et les tempêtes magnétiques de l’année. Au Québec, les aurores sont fréquentes ; en France, il faut une forte tempête magnétique.",
+   "image": "/og/aurores.png"
+  },
+  "neige": {
+   "chemin": "/neige",
+   "titre": "Enneigement : carte de la neige et hauteurs | Embellie",
+   "description": "Où y a-t-il de la neige ? La neige au sol vue par satellite dans le monde, les hauteurs mesurées en montagne et la limite d’enneigement, comparées à d’habitude.",
+   "h1": "Enneigement : la neige au sol",
+   "intro": "Cette page montre où il y a de la neige au sol. La carte de l’hémisphère Nord vient du produit IMS de la NOAA, dessiné chaque jour à partir des images satellites et des stations ; celle de l’hémisphère Sud, de la carte GMASI. La surface enneigée est comparée à la moyenne 1991-2020 du Rutgers Global Snow Lab. En montagne, la page donne les hauteurs de neige mesurées par Météo-France (Alpes, Pyrénées, Corse, Jura, Vosges, Massif central), le SLF en Suisse et Environnement Canada au Québec, ainsi que la limite d’enneigement des bulletins d’avalanche. Choisis ta ville pour voir la neige près de chez toi. Pour skier, la page Montagne et ski donne en plus les pistes ouvertes et les prévisions des stations.",
+   "image": "/og/neige.png"
+  },
+  "ciel": {
+   "chemin": "/ciel",
+   "titre": "Ciel de nuit ce soir : étoiles, planètes et ISS | Embellie",
+   "description": "Ce soir, le ciel sera-t-il dégagé ? Nuages heure par heure, meilleur créneau pour observer, Lune, planètes, passages de la Station spatiale et étoiles filantes.",
+   "h1": "Le ciel de cette nuit",
+   "intro": "Cette page te dit si la nuit sera bonne pour regarder le ciel, et quand. La carte montre les nuages prévus en moyenne pendant la nuit noire, ville par ville, et la page choisit le meilleur créneau : le moins nuageux, de préférence quand la Lune est couchée. Pour ta ville, elle calcule les heures du Soleil, de la Lune et des planètes, les passages visibles de la Station spatiale internationale, les prochaines éclipses et une carte du ciel vers le sud. Les pluies d’étoiles filantes sont annoncées à l’approche de leur pic, avec le nombre qu’on peut espérer dans un ciel parfait. Les positions viennent des éphémérides du JPL (NASA) et du catalogue Hipparcos ; l’orbite de la Station, de CelesTrak.",
+   "image": "/og/ciel.png"
+  },
+  "pollens": {
+   "chemin": "/pollens",
+   "titre": "Pollens aujourd’hui : niveaux et prévisions | Embellie",
+   "description": "Quels pollens dans l’air aujourd’hui et les prochains jours ? Graminées, bouleau, ambroisie… niveau par plante chez toi et en Europe, d’après Copernicus.",
+   "h1": "Pollens : les niveaux du jour",
+   "intro": "Cette page donne les pollens prévus dans l’air, plante par plante, aujourd’hui et les jours suivants. La carte de l’Europe vient du service européen Copernicus (CAMS), qui prévoit six pollens : aulne, bouleau, graminées, armoise, olivier et ambroisie. Choisis ta ville pour voir le niveau chez toi, jour par jour ; la page suit aussi les villes de France, de Belgique, de Suisse, du Luxembourg et de Monaco. Un calendrier rappelle quand chaque plante est en saison, et la page signale à part les pollens que le modèle ne prévoit pas, comme le cyprès et le noisetier. Les prévisions sont relues toutes les 6 heures. Ce sont des prévisions de modèle : pour les comptages mesurés, vois le RNSA en France ; en cas de gêne, demande conseil à un médecin ou à un pharmacien.",
+   "image": "/og/pollens.png"
+  },
+  "vagues": {
+   "chemin": "/vagues",
+   "titre": "Vagues et houle : prévisions à 5 jours | Embellie",
+   "description": "Hauteur des vagues, houle et période sur les côtes de la francophonie, état des spots de surf et meilleur créneau des 3 prochains jours. Prévisions à 5 jours.",
+   "h1": "Vagues et houle",
+   "intro": "Cette page prévoit la mer sur les côtes de la francophonie : de la Belgique à la Méditerranée, Maroc et Afrique de l’Ouest, golfe du Saint-Laurent, Antilles, Guyane, océan Indien et Pacifique. La carte montre la hauteur des vagues toutes les 3 heures pour les 5 prochains jours, le sens de la houle et les tempêtes au large. Pour chaque spot, tu lis l’état de la mer (calme, belle houle, mer agitée, grosse mer, dangereux), la hauteur, la période et le meilleur créneau de la journée sur les 3 prochains jours. Les valeurs viennent des modèles de vagues (NOAA GFS-Wave, Météo-France MFWAM, ECMWF et DWD via Open-Meteo), lus au large : dans une baie abritée ou un lagon, les vagues sont souvent plus petites. Les avis de vagues-submersion des services officiels font foi.",
+   "image": "/og/vagues.png"
+  },
+  "seismes": {
+   "chemin": "/seismes",
+   "titre": "Séismes aujourd’hui et tremblements de terre | Embellie",
+   "description": "La terre a-t-elle tremblé ? Les séismes du monde des 30 derniers jours, ceux ressentis près de chez toi et les grands séismes de France.",
+   "h1": "Séismes",
+   "intro": "Cette page montre les tremblements de terre récents sur une carte du monde, avec les limites des plaques tectoniques. Elle recense les séismes de magnitude 4,5 et plus dans le monde, d’après l’USGS, avec leur nombre jour par jour sur 30 jours et le bilan de l’année comparé aux années 2001 à 2025. Choisis ta ville : la page dit si la terre a tremblé autour de chez toi et quel a été le dernier séisme notable de ta région, grâce aux réseaux français (RéNaSS, BCSF) et européen (EMSC). Elle estime aussi s’il a pu être ressenti, selon la magnitude, la distance et la profondeur. Une section rappelle les grands séismes de l’histoire en France et outre-mer. Les données sont relues toutes les heures. Les volcans en éruption ont leur propre page.",
+   "image": "/og/seismes.png"
+  },
+  "volcans": {
+   "chemin": "/volcans",
+   "titre": "Volcans en éruption aujourd’hui : carte du monde | Embellie",
+   "description": "Quels volcans sont en éruption ? Carte du monde des éruptions en cours et des regains d’activité, nouveautés de la semaine et volcans français.",
+   "h1": "Volcans",
+   "intro": "Cette page montre sur une carte du monde les volcans en éruption et ceux en agitation (regain d’activité sans éruption), d’après le Global Volcanism Program du Smithsonian et son rapport hebdomadaire publié avec l’USGS. Les volcans qui ont une nouvelle activité cette semaine sont mis en avant. Pour chaque volcan : le pays, l’état et depuis quand dure l’éruption. Les volcans français d’outre-mer (Piton de la Fournaise, Soufrière de Guadeloupe, Montagne Pelée, Fani Maoré) sont toujours listés. Les données sont relues toutes les heures.",
+   "image": "/og/seismes.png"
+  },
+  "sable": {
+   "chemin": "/sable",
+   "titre": "Sable du Sahara : prévision des poussières | Embellie",
+   "description": "Du sable du Sahara arrive-t-il chez toi ? Épisodes en cours et prévus, poussières près du sol toutes les 3 heures et risque de pluie salissante sur ta ville.",
+   "h1": "Sable du Sahara",
+   "intro": "Quand le vent soulève les poussières du Sahara, elles peuvent traverser la Méditerranée et voiler le ciel jusqu’en France, en Belgique ou en Suisse. Cette page dit s’il y a un épisode en cours ou prévu dans la francophonie, et montre sur la carte où passe le nuage de poussière. Pour ta ville, elle donne la poussière prévue près du sol toutes les 3 heures et prévient quand la pluie risque de tomber dans un air chargé : c’est la pluie salissante, ou « pluie de boue », qui couvre voitures et vitres d’une fine couche orangée. Tu y trouves aussi les jours de sable de chaque région depuis le 1er janvier et sur les 12 derniers mois. Les prévisions viennent du service européen Copernicus (CAMS) et sont relues toutes les 6 heures.",
+   "image": "/og/sable.png"
+  },
+  "oceans": {
+   "chemin": "/oceans",
+   "titre": "Température de la mer et des océans aujourd’hui | Embellie",
+   "description": "Quelle est la température de la mer ? La carte des océans du monde, l’écart à d’habitude, les vagues de chaleur marines et l’eau près de chez toi.",
+   "h1": "Température des océans",
+   "intro": "Cette page montre la température de la mer en surface sur tous les océans, et ce qui sort de l’ordinaire. Deux cartes au choix : la température réelle de l’eau, ou l’écart à la moyenne 1991-2020 pour la même date, qui révèle les vagues de chaleur marines et les records. Tu y trouves la température moyenne de tous les océans jour par jour, chaque année depuis 1982, les mers de la francophonie (Manche, Atlantique, Méditerranée, Antilles, océan Indien, Pacifique), ainsi que des plages et des ports. Choisis ta ville pour voir la mer la plus proche. Les données viennent de NOAA OISST v2.1, publiées avec un ou deux jours de décalage. C’est la température au large : au bord d’une plage, celle de la baignade peut différer de quelques degrés.",
+   "image": "/og/oceans.png"
+  },
+  "marees": {
+   "chemin": "/marees",
+   "titre": "Horaires des marées et coefficients | Embellie",
+   "description": "Heures de pleine et basse mer, hauteurs et coefficients de marée pour les ports de France et de la francophonie, calendrier des grandes marées sur 8 jours.",
+   "h1": "Marées : horaires et coefficients",
+   "intro": "Cette page donne les horaires des marées des ports de la francophonie : Manche, Atlantique, mer du Nord, Méditerranée, Québec, Antilles, Afrique, océan Indien et Pacifique. Chaque port a sa page, liée ci-dessous : touche un port pour voir ses heures de pleine mer et de basse mer, les hauteurs d’eau et la marée des 8 prochains jours, à l’heure locale du port. Sur les côtes de la Manche, de l’Atlantique et de la mer du Nord, la page donne aussi le coefficient de chaque jour (référence Brest), un calendrier des coefficients et les prochaines grandes marées. Les horaires sont calculés chaque jour par Embellie à partir des constantes harmoniques TICON-3, tirées des mesures des marégraphes. Ce sont des prédictions astronomiques : le vent et la pression peuvent décaler un peu la hauteur réelle.",
+   "image": "/og/marees.png"
+  },
+  "planete": {
+   "chemin": "/planete",
+   "titre": "Température mondiale : records et réchauffement | Embellie",
+   "description": "La température moyenne de la Terre au jour le jour, comparée à 1991-2020 et à l’ère préindustrielle, la carte des écarts et le réchauffement près de chez toi.",
+   "h1": "Température de la planète",
+   "intro": "Cette page suit la température moyenne de la Terre au jour le jour, d’après la réanalyse ERA5 de Copernicus (Climate Pulse), qui arrive avec environ deux jours de retard. Elle la compare à deux références : la moyenne 1991-2020 et l’ère préindustrielle, et dit si l’on est près d’un record pour la date. Une carte du monde, tirée du modèle GFS de la NOAA, montre où il fait plus chaud ou plus froid que d’habitude. Les courbes retracent chaque année jour par jour et la moyenne de chaque décennie. Choisis ta ville : la page calcule, depuis 1940, comment la température a évolué près de chez toi, sur une maille d’environ 25 km.",
+   "image": "/og/planete.png"
+  },
+  "noel": {
+   "chemin": "/noel",
+   "titre": "Neige à Noël {annee} : les chances commune par commune",
+   "description": "Aura-t-on un Noël blanc en {annee} ? La chance de neige à Noël pour chaque commune de France, Belgique, Suisse et Luxembourg, recalculée chaque jour.",
+   "h1": "Neige à Noël {annee} : les chances commune par commune",
+   "intro": "Cette page donne, pour chaque commune de France, de Belgique, de Suisse et du Luxembourg, la chance d’avoir de la neige à Noël et au Nouvel An, sur une carte et par recherche. La méthode change à mesure que la date approche. Loin de Noël, on part de ce qui s’est passé lors des 30 derniers hivers (réanalyse ERA5). Plus près, les scénarios des prévisions d’ensemble américaine (GEFS) et européenne (ECMWF) prennent le relais. À cinq jours, les modèles fins de Météo-France (AROME, ARPÈGE) donnent les centimètres et l’heure. La chance est recalculée chaque jour : elle bouge d’un jour à l’autre, c’est normal. Tu peux aussi voir les années blanches de ton département et partager ta carte.",
+   "image": "/og/noel.png",
+   "note_annee": "{annee} et les clés nouvel_an_* sont remplies par le serveur (rendu.server.ts) : jusqu'au 25/12 « Noël <année> », du 26/12 au 1/1 « Nouvel An <année suivante> » (nouvel_an_*), puis de nouveau Noël. Le site (TETE) ne connaît pas {annee} : il garde alors le titre servi.",
+   "titres_repli": [
+    "Neige à Noël {annee} : quelles chances chez toi ?",
+    "Neige à Noël : quelles chances chez toi ? | Embellie"
+   ],
+   "description_repli": [
+    "Aura-t-on un Noël blanc ? Les chances de neige à Noël et au Nouvel An pour chaque commune de France, Belgique, Suisse et Luxembourg, mises à jour chaque jour."
+   ],
+   "nouvel_an_titre": "Neige au Nouvel An {annee} : les chances commune par commune",
+   "nouvel_an_titres_repli": [
+    "Neige au Nouvel An {annee} : quelles chances chez toi ?"
+   ],
+   "nouvel_an_description": "Neige pour le Nouvel An {annee} ? La chance de neige le 1er janvier pour chaque commune de France, Belgique, Suisse et Luxembourg, recalculée chaque jour.",
+   "nouvel_an_h1": "Neige au Nouvel An {annee} : les chances commune par commune"
+  },
+  "a-propos": {
+   "chemin": "/a-propos",
+   "titre": "Qui fait Embellie : éditeur, fondateur, contact",
+   "description": "Embellie, site météo gratuit, est édité par Happy Tribe à Saint-Pierre-de-Chartreuse (Isère) et fondé par Raphaël Rezvanpour. Qui nous sommes, nous joindre.",
+   "h1": "Qui fait Embellie",
+   "intro": "Embellie est un site météo gratuit et sans compte. Il est édité par la société Happy Tribe, à Saint-Pierre-de-Chartreuse, dans le massif de la Chartreuse (Isère), et a été fondé par Raphaël Rezvanpour.",
+   "corps": [
+    [
+     "L’histoire",
+     [
+      "Je suis passionné de météo depuis tout petit. Dès que j’ai eu accès à un ordinateur, j’ai commencé à analyser les modèles et à faire des prévisions pour ma famille, sur papier.",
+      "Quelques années plus tard, j’ai lancé **Météo Léman** : j’y publiais mes prévisions pour le Chablais et le bord du Léman, avec des alertes, et je suivais en temps réel les tempêtes et l’arrivée de la neige. En 2013, Le Dauphiné libéré lui a même consacré [un article](https://www.ledauphine.com/haute-savoie/2013/08/21/une-meteo-exclusivement-chablaisienne). Bien plus tard, il y a eu aussi, un temps, **Météo Grenobloise**.",
+      "Avec les années, j’ai laissé ces projets de côté, mais cette passion ne m’a jamais quitté. J’ai toujours voulu créer le site qui réponde vraiment à ce dont on a besoin quand on regarde la météo, et à tout ce qui va avec : les suivis, les cartes, l’enneigement…",
+      "C’est ainsi qu’est né Embellie.",
+      "— **Raphaël Rezvanpour**, fondateur"
+     ]
+    ],
+    [
+     "L’éditeur",
+     [
+      "**Happy Tribe**, société par actions simplifiée (SAS) au capital de 79 000 €, immatriculée au registre du commerce et des sociétés de Grenoble sous le numéro 827 959 115. TVA intracommunautaire : FR06827959115.",
+      "Siège : 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France.",
+      "Fondateur et directeur de la publication : **Raphaël Rezvanpour**."
+     ]
+    ],
+    [
+     "Ce que fait Embellie",
+     [
+      "Embellie donne la météo de chaque commune de France métropolitaine et de plus de 12 000 sommets, cols et stations de ski : pluie dans l’heure, heure par heure, 10 jours, radar et vigilance, ainsi que des pages de suivi (tempêtes, crues, marées, cyclones…).",
+      "Embellie ne fait pas tourner ses propres simulations de l’atmosphère : il part des prévisions publiques des services météorologiques (Météo-France, Centre européen, service météo allemand, NOAA), les mélange et les ramène à chaque lieu. La [méthode](/methode) explique comment, la page [Fiabilité](/fiabilite) publie les erreurs mesurées, et [Sources et crédits](/sources) liste chaque source et sa licence."
+     ]
+    ],
+    [
+     "Publicité et mesure d’audience",
+     [
+      "Embellie est gratuit grâce à la publicité de Google (AdSense) sur embelliemeteo.com. Pour se faire connaître, il publie des annonces sur Facebook et Instagram, et mesure ses visites avec le traceur de Meta, Google Analytics et sa propre mesure d’audience, anonyme : la page [Confidentialité et cookies](/confidentialite) explique ce qui est collecté et comment t’y opposer."
+     ]
+    ],
+    [
+     "Nous écrire",
+     [
+      "Une question, une prévision qui t’a semblé fausse, une idée : écris à [contact@embelliemeteo.com](mailto:contact@embelliemeteo.com). Toutes les façons de nous joindre sont sur la page [Contact](/contact), et les informations légales dans les [mentions légales](/mentions)."
+     ]
+    ]
+   ]
+  },
+  "methode": {
+   "chemin": "/methode",
+   "titre": "Méthode : comment Embellie calcule ses prévisions",
+   "description": "Comment Embellie calcule ses prévisions : cinq modèles des grands services météorologiques (AROME, ARPEGE, ICON-EU, IFS (ECMWF), GFS) combinés, ramenés à l’altitude du lieu et corrigés par les mesures des stations.",
+   "h1": "Comment Embellie calcule ses prévisions",
+   "intro": "Embellie ne fait pas tourner ses propres simulations de l’atmosphère. Il part des modèles numériques des services météorologiques publics, les combine, ramène le résultat à l’altitude de chaque lieu et le corrige grâce aux mesures des stations de Météo-France et, près des frontières et dans les pays voisins, de MétéoSuisse, de l’IRM et de MeteoLux. Le calcul est refait plusieurs fois par jour.",
+   "corps": [
+    [
+     "Cinq modèles, choisis selon l’échéance",
+     [
+      "Embellie s’appuie sur cinq modèles : **AROME** et **ARPEGE** (Météo-France), **ICON-EU** (service météo allemand, DWD), **IFS (ECMWF)** du Centre européen (ECMWF, ou CEP) et **GFS** (NOAA, États-Unis), ainsi que sur trois prévisions d’ensemble : **GEFS** de la NOAA, **IFS ENS** et **AIFS ENS** du Centre européen (AIFS est son modèle fondé sur l’intelligence artificielle).",
+      "• **Les deux premiers jours, heure par heure** : nous nous appuyons surtout sur les modèles à maille fine, AROME en tête, qui voient le mieux le relief, les orages et les averses. Les autres modèles servent à confirmer ou à nuancer ce qu’ils prévoient.",
+      "• **Du 3ᵉ au 10ᵉ jour** : les modèles mondiaux (IFS (ECMWF), ICON-EU, ARPEGE, GFS) prennent le relais. La pluie n’est annoncée que lorsque les modèles s’accordent à la voir.",
+      "• **Au-delà** : la tendance vient de l’ensemble GEFS, et elle est signalée comme « tendance moins fiable ».",
+      "Pour les nuages, nous suivons l’avis majoritaire des modèles plutôt que leur moyenne, qui fabriquerait un ciel « moyen » que personne ne prévoit."
+     ]
+    ],
+    [
+     "Ramenées à l’altitude de chaque lieu",
+     [
+      "Un modèle voit un relief lissé : un village de fond de vallée peut s’y trouver des centaines de mètres trop haut, un sommet bien trop bas. La température de chaque commune est ramenée à l’altitude réelle du lieu, et la limite pluie-neige est revue en conséquence.",
+      "Les sommets, les cols et les stations de ski reçoivent le même soin, avec une température adaptée à leur altitude vraie."
+     ]
+    ],
+    [
+     "Corrigées par les mesures",
+     [
+      "• **Erreurs habituelles** : nos prévisions sont comparées en continu aux mesures de centaines de stations de Météo-France, et les erreurs qui reviennent régulièrement sont corrigées.",
+      "• **Premières heures** : elles sont recalées sur les dernières mesures des stations proches.",
+      "• **Pluie dans l’heure** : la carte montre le radar de pluie de Météo-France et le déplacement des averses, puis la prévision immédiate AROME-PI de Météo-France.",
+      "• **Nuages observés** : les images des satellites Meteosat (EUMETSAT)."
+     ]
+    ],
+    [
+     "Des études de fiabilité régulières",
+     [
+      "Chaque prévision d’Embellie est archivée, puis comparée à ce qui s’est réellement passé. Ces études de fiabilité, refaites régulièrement, nous permettent de mesurer nos erreurs, de voir quel modèle se trompe le moins selon la situation et l’échéance, et d’améliorer pas à pas la qualité des prévisions."
+     ]
+    ],
+    [
+     "L’indice « fiable, moyen, incertain »",
+     [
+      "Chaque jour des prévisions porte un indice de fiabilité. Il s’appuie sur 133 scénarios : les prévisions d’ensemble des modèles américain (GEFS) et européens (IFS ENS et AIFS ENS), chacun relancé des dizaines de fois en partant d’un état de l’atmosphère très légèrement différent. L’indice dit à quel point ces scénarios sont d’accord entre eux, sur la température et la pluie :",
+      "• **fiable** : les scénarios prévoient à peu près la même chose ;",
+      "• **moyen** : ils divergent sur certains points ;",
+      "• **incertain** : ils dessinent des issues nettement différentes.",
+      "Les jours moyens ou incertains, le bouton « scénarios » montre ces issues possibles et leur part. Un jour « fiable » peut quand même se tromper si tous les modèles se trompent ensemble."
+     ]
+    ],
+    [
+     "Ce que ces prévisions ne sont pas",
+     [
+      "Ce sont des prévisions calculées automatiquement, données à titre indicatif. En cas de phénomène dangereux, seules font foi la [vigilance de Météo-France](https://vigilance.meteofrance.fr) et les consignes des autorités. Chaque source et sa licence sont listées dans [Sources et crédits](/sources)."
+     ]
+    ]
+   ]
+  },
+  "fiabilite": {
+   "facultatif": true,
+   "note_facultatif": "Retenue jusqu’à avoir 2 à 3 semaines de mesures (choix de Raph, 14/12/2026) : retirer « facultatif » et remettre Fiabilité dans CONF (app.js) et PIED (rendu.server.ts), et le lien de Méthode.",
+   "chemin": "/fiabilite",
+   "titre": "Fiabilité d’Embellie : nos erreurs mesurées",
+   "description": "Les erreurs de nos prévisions, mesurées sur les relevés des stations de Météo-France : température et vent selon le délai, recalculées à chaque mise à jour.",
+   "h1": "Fiabilité : nos erreurs, mesurées",
+   "intro": "Embellie archive ses prévisions et les compare aux mesures des stations de Météo-France. Cette page publie les écarts mesurés, tels quels : l’erreur moyenne sur la température et sur le vent, selon le délai de la prévision, pour le mélange d’Embellie et pour chaque modèle seul. Les chiffres sont recalculés à chaque mise à jour."
+  },
+  "contact": {
+   "chemin": "/contact",
+   "titre": "Contacter Embellie",
+   "description": "Écrire à Embellie : contact@embelliemeteo.com. Une question, une prévision qui semble fausse, une suggestion ou une demande sur tes données personnelles.",
+   "h1": "Contact",
+   "intro": "Pour toute question sur Embellie, écris à contact@embelliemeteo.com.",
+   "corps": [
+    [
+     "Par e-mail",
+     [
+      "[contact@embelliemeteo.com](mailto:contact@embelliemeteo.com)",
+      "Pour signaler une prévision qui t’a semblé fausse, précise la commune, le jour et l’heure de la prévision, et ce que tu as observé : ça nous aide à trouver la cause."
+     ]
+    ],
+    [
+     "Par courrier",
+     [
+      "Happy Tribe, 1588 chemin du Grand Logis, 38380 Saint-Pierre-de-Chartreuse, France."
+     ]
+    ],
+    [
+     "Tes données personnelles",
+     [
+      "Pour exercer tes droits sur tes données (accès, effacement, opposition), la même adresse e-mail ou le courrier conviennent. Ce que le site collecte est détaillé dans [Confidentialité et cookies](/confidentialite)."
+     ]
+    ],
+    [
+     "En cas de danger",
+     [
+      "Embellie ne peut pas répondre à une urgence. Suis la [vigilance de Météo-France](https://vigilance.meteofrance.fr) et les consignes des autorités."
+     ]
+    ]
+   ]
+  },
+  "mentions": {
+   "chemin": "/mentions",
+   "titre": "Mentions légales | Embellie",
+   "description": "Mentions légales d’Embellie : éditeur Happy Tribe (SAS au capital de 79 000 €, RCS Grenoble 827 959 115), contact, hébergeurs, responsabilité et propriété.",
+   "h1": "Mentions légales",
+   "intro": "Embellie (embelliemeteo.com) est édité par la société Happy Tribe, SAS au capital de 79 000 €, immatriculée au registre du commerce et des sociétés de Grenoble sous le numéro 827 959 115, dont le siège est à Saint-Pierre-de-Chartreuse, en Isère. Cette page réunit les informations légales du site : l’éditeur et le directeur de la publication, le moyen de nous contacter ou de signaler un contenu illicite, les hébergeurs (GitHub Pages et Lovable), la responsabilité attachée aux prévisions, la propriété intellectuelle et la loi applicable. Les prévisions d’Embellie sont calculées automatiquement à partir de données publiques ; elles sont données à titre indicatif. En cas de phénomène dangereux, seules font foi la vigilance de Météo-France et les consignes des autorités.",
+   "image": "/og/mentions.png"
+  },
+  "sources": {
+   "chemin": "/sources",
+   "titre": "Sources des données et crédits | Embellie",
+   "description": "D’où viennent les prévisions et les pages d’Embellie : Météo-France, ECMWF, DWD, NOAA, Copernicus, EUMETSAT, NASA… et les licences de chaque source.",
+   "h1": "Sources et crédits",
+   "intro": "Embellie calcule ses prévisions et ses pages à partir de données publiques. Cette page liste chacune de ces sources et les mentions que leurs licences demandent : les modèles de Météo-France (AROME, AROME-PI, PE-AROME, ARPÈGE), son radar, ses stations, sa vigilance et ses bulletins d’avalanche ; le modèle IFS, les prévisions d’ensemble IFS ENS et AIFS ENS et la réanalyse ERA5 du Centre européen (ECMWF, Copernicus) ; ICON-EU du service météo allemand (DWD) ; GFS et GEFS de la NOAA ; les satellites Meteosat d’EUMETSAT et les données de la NASA. Elle cite aussi les sources de chaque page de suivi : Vigicrues et Hub’Eau pour les crues, NASA FIRMS et EFFIS pour les feux, GDACS pour les cyclones, USGS et RéNaSS pour les séismes, NSIDC pour la banquise, CAMS pour les pollens et le sable, et bien d’autres.",
+   "image": "/og/sources.png"
+  },
+  "confidentialite": {
+   "chemin": "/confidentialite",
+   "titre": "Confidentialité et cookies | Embellie",
+   "description": "Embellie n’a ni compte ni publicité : tes réglages restent sur ton appareil. Les mesures d’audience (Meta, Google Analytics, la nôtre) et comment t’y opposer.",
+   "h1": "Confidentialité et cookies",
+   "intro": "Embellie n’a pas de compte ni d’inscription : tes villes et tes réglages restent sur ton appareil. Sur embelliemeteo.com, le site est financé par la publicité de Google (AdSense), avec ton accord demandé par un message de Google, et deux outils mesurent les visites : le traceur de Meta (le « pixel » de Facebook et Instagram), pour les visites venues de nos publicités, que tu peux refuser à tout moment (il s’arrête aussitôt et ses cookies sont effacés), Google Analytics, qui compte les visites et les pages vues pour améliorer le site, et la mesure d’audience d’Embellie, anonyme, sans cookie et gardée chez nous. Cette page explique qui reçoit quelles données et pourquoi, combien de temps elles sont gardées, comment t’opposer à chacun de ces outils, ce qui est enregistré si tu actives les alertes, et quels sont tes droits. Embellie n’utilise aucun autre cookie ni outil de mesure d’audience.",
+   "image": "/og/confidentialite.png"
+  }
+ },
+ "lieu": {
+  "variables": {
+   "{nom}": "nom du lieu tel qu'affiché (Grenoble, Saint-Pierre-de-Chartreuse, Col du Galibier)",
+   "{dep}": "code du département (38, 2A, 971)",
+   "{dep_nom}": "nom du département (Isère)",
+   "{pays}": "nom du pays en français (France, Belgique, Suisse, Canada)",
+   "{altitude}": "altitude en mètres, entier, espace fine insécable pour les milliers (1 003)",
+   "{jour}": "libellé du jour, calculé à la demande, heure de Paris : « demain », sinon « mardi 16 décembre »",
+   "{nom_court}": "pour les sommets, cols et stations : le nom avant le premier « / » (« Mont Blanc / Monte Bianco » → « Mont Blanc ») ; sinon identique à {nom}"
+  },
+  "titre": "Météo {nom} ({dep}) : demain, heure par heure et 10 jours",
+  "titres_repli": [
+   "Météo {nom} ({dep}) : demain et 10 jours",
+   "Météo {nom} ({dep}) demain",
+   "Météo {nom} ({dep})",
+   "Météo {nom}"
+  ],
+  "description": "Quel temps demain à {nom} ({dep_nom}) ? Pluie dans l’heure au radar, heure par heure et 10 jours, calculés pour {altitude} m d’altitude.",
+  "description_repli": [
+   "Quel temps demain à {nom} ? Pluie dans l’heure au radar, heure par heure et 10 jours, calculés pour {altitude} m d’altitude.",
+   "Quel temps demain à {nom} ({dep_nom}) ? Pluie dans l’heure au radar, prévisions heure par heure et à 10 jours, vent et neige.",
+   "Quel temps demain à {nom} ? Pluie dans l’heure au radar, prévisions heure par heure et à 10 jours, vent et neige.",
+   "Météo {nom} demain : pluie dans l’heure, heure par heure et 10 jours."
+  ],
+  "h1": "Météo {nom} : demain, heure par heure et 10 jours",
+  "intro": "Embellie calcule la météo de {nom} ({dep_nom}, {altitude} m d’altitude) à partir des modèles de Météo-France (AROME, ARPÈGE), du modèle européen IFS (ECMWF) et de ceux d’autres services publics, ramenés à l’altitude de la commune et recalculés toutes les 3 heures. En haut, une phrase résume la journée et la pluie dans l’heure est suivie d’après le radar. Viennent ensuite l’heure par heure, avec la température et le ressenti, la pluie ou la neige en millimètres, le vent et les rafales, puis les 10 prochains jours avec les minimales, les maximales, le soleil et les cumuls. Quand Météo-France place le département en vigilance, elle s’affiche en tête de page. Pour voir arriver les averses, ouvre la carte autour de {nom} : radar de pluie, nuages vus par satellite, vent et températures.",
+  "intro_sans_altitude": "Embellie calcule la météo de {nom} ({dep_nom}) à partir des modèles de Météo-France (AROME, ARPÈGE), du modèle européen IFS (ECMWF) et de ceux d’autres services publics, ramenés à l’altitude de la commune et recalculés toutes les 3 heures. En haut, une phrase résume la journée et la pluie dans l’heure est suivie d’après le radar. Viennent ensuite l’heure par heure, avec la température et le ressenti, la pluie ou la neige en millimètres, le vent et les rafales, puis les 10 prochains jours avec les minimales, les maximales, le soleil et les cumuls. Quand Météo-France place le département en vigilance, elle s’affiche en tête de page. Pour voir arriver les averses, ouvre la carte autour de {nom} : radar de pluie, nuages vus par satellite, vent et températures.",
+  "image": "/og/{slug}.png",
+  "jour_titre": "Météo {nom} {jour} : heure par heure | Embellie",
+  "jour_titres_repli": [
+   "Météo {nom} {jour} : heure par heure",
+   "Météo {nom} {jour}",
+   "Météo {nom} ({dep}) : détail du jour"
+  ],
+  "jour_description": "Météo {nom} {jour}, heure par heure : température et ressenti, pluie ou neige, vent et rafales, humidité et pression. Prévision mise à jour toutes les 3 h.",
+  "jour_h1": "Météo {nom} {jour}, heure par heure",
+  "jours10_titre": "Météo {nom} ({dep}) à 10 jours | Embellie",
+  "jours10_titres_repli": [
+   "Météo {nom} ({dep}) à 10 jours",
+   "Météo {nom} 10 jours"
+  ],
+  "jours10_description": "Météo {nom} ({dep_nom}) pour les 10 prochains jours : minimales et maximales, pluie et neige, soleil, rafales, et la fiabilité de la prévision jour après jour.",
+  "jours10_h1": "Les 10 prochains jours : {nom}",
+  "jours10_note": "pour #jours-<id> (« Voir les 10 prochains jours »), si l'agent « adresses » lui donne une adresse, par exemple /meteo/<slug>/10-jours ; canonical = /meteo/<slug> conseillé",
+  "note_titres": "14/12/2026 : « demain » dans le titre (2e requête météo de France) ; 10 jours, pas 15 (choix de Raph). Simulé sur les 34 746 communes : 20 682 titres complets, 13 934 « demain et 10 jours », 128 « demain », 2 « Météo {nom} ({dep}) » ; 60 caractères au plus, aucun doublon ; descriptions de 160 caractères au plus, aucun doublon."
+ },
+ "lieu_etranger": {
+  "note": "lieux hors de France (slug nom-<code pays>) : aucun aujourd'hui dans communes.json et sommets.json, modèle prêt pour plus tard",
+  "titre": "Météo {nom} ({pays}) : heure par heure et 10 jours | Embellie",
+  "titres_repli": [
+   "Météo {nom} ({pays}) : heure par heure et 10 jours",
+   "Météo {nom} ({pays}) : prévisions à 10 jours",
+   "Météo {nom} ({pays}) | Embellie",
+   "Météo {nom} ({pays})"
+  ],
+  "description": "Météo {nom} ({pays}) : prévisions heure par heure et à 10 jours, pluie, vent, neige et températures, sur un site gratuit et sans compte. Mises à jour toutes les 3 h.",
+  "description_repli": [
+   "Météo {nom} : prévisions heure par heure et à 10 jours, pluie, vent, neige et températures. Mises à jour toutes les 3 h."
+  ],
+  "h1": "Météo {nom} : heure par heure et 10 jours",
+  "intro": "Embellie calcule la météo de {nom} ({pays}, {altitude} m d’altitude) à partir du modèle européen IFS (ECMWF) et des modèles de Météo-France et d’autres services publics, ramenés à l’altitude du lieu et recalculés toutes les 3 heures. En haut, une phrase résume la journée. Viennent ensuite l’heure par heure, avec la température et le ressenti, la pluie ou la neige, le vent et les rafales, puis les 10 prochains jours avec les minimales, les maximales et les cumuls. Pour voir arriver les averses, ouvre la carte : nuages, vent et températures autour de {nom}. En cas de phénomène dangereux, suis les avis du service météo officiel du pays.",
+  "intro_sans_altitude": "Embellie calcule la météo de {nom} ({pays}) à partir du modèle européen IFS (ECMWF) et des modèles de Météo-France et d’autres services publics, ramenés à l’altitude du lieu et recalculés toutes les 3 heures. En haut, une phrase résume la journée. Viennent ensuite l’heure par heure, avec la température et le ressenti, la pluie ou la neige, le vent et les rafales, puis les 10 prochains jours avec les minimales, les maximales et les cumuls. Pour voir arriver les averses, ouvre la carte : nuages, vent et températures autour de {nom}. En cas de phénomène dangereux, suis les avis du service météo officiel du pays.",
+  "jour_titre": "Météo {nom} {jour} : heure par heure | Embellie",
+  "image": "/og/{slug}.png"
+ },
+ "lieu_sommet": {
+  "note": "sommets.json, type « sommet » (ids p…)",
+  "titre": "Météo {nom_court} ({altitude} m) : vent, neige, 10 jours | Embellie",
+  "titres_repli": [
+   "Météo {nom_court} ({altitude} m) : vent, neige, 10 jours",
+   "Météo {nom_court} ({altitude} m) : 10 jours",
+   "Météo {nom_court} ({altitude} m) | Embellie",
+   "Météo {nom_court} ({altitude} m)",
+   "Météo {nom_court}"
+  ],
+  "description": "Météo au sommet {nom_court} ({altitude} m, {dep_nom}) : température, ressenti, vent, rafales et neige heure par heure et à 10 jours, ramenés à son altitude.",
+  "description_repli": [
+   "Météo au sommet {nom_court} ({altitude} m, {dep_nom}) : température, vent, rafales et neige heure par heure et à 10 jours, ramenés à son altitude.",
+   "Météo au sommet {nom_court} ({altitude} m) : température, vent, rafales et neige heure par heure et à 10 jours, ramenés à son altitude.",
+   "Météo {nom_court} ({altitude} m) : température, vent, rafales et neige heure par heure et à 10 jours, à son altitude.",
+   "Météo {nom_court} ({altitude} m) : vent, neige et température heure par heure, et 10 jours."
+  ],
+  "h1": "Météo {nom} ({altitude} m)",
+  "intro": "Prévisions pour le sommet {nom}, à {altitude} m d’altitude ({dep_nom}). Embellie ramène les modèles de Météo-France (AROME, ARPÈGE) et le modèle européen IFS (ECMWF) à l’altitude réelle du sommet, plus haut que le relief lissé des modèles : la température y est donc plus proche de ce que tu trouveras là-haut que celle de la vallée. Tu y lis l’heure par heure, avec la température et le ressenti, le vent et les rafales, la pluie ou la neige, puis les 10 prochains jours. Les prévisions sont recalculées toutes les 3 heures. En montagne, la météo change vite : vérifie aussi le bulletin d’estimation du risque d’avalanche de Météo-France avant une sortie en neige, et la page Montagne et ski pour l’enneigement.",
+  "jour_titre": "Météo {nom_court} {jour} : heure par heure | Embellie",
+  "image": "/og/sommet/{slug}.png"
+ },
+ "lieu_col": {
+  "note": "sommets.json, type « col » (ids p…) ; le nom contient déjà « Col de… » le plus souvent",
+  "titre": "Météo {nom_court} ({altitude} m) : neige, vent, 10 jours | Embellie",
+  "titres_repli": [
+   "Météo {nom_court} ({altitude} m) : neige, vent, 10 jours",
+   "Météo {nom_court} ({altitude} m) : 10 jours",
+   "Météo {nom_court} ({altitude} m) | Embellie",
+   "Météo {nom_court} ({altitude} m)",
+   "Météo {nom_court}"
+  ],
+  "description": "Météo {nom_court} ({altitude} m, {dep_nom}) : neige ou pluie, gel, vent et rafales heure par heure et à 10 jours, ramenés à l’altitude du col. À voir avant de passer.",
+  "description_repli": [
+   "Météo {nom_court} ({altitude} m, {dep_nom}) : neige ou pluie, gel, vent et rafales heure par heure et à 10 jours, ramenés à l’altitude du col.",
+   "Météo {nom_court} ({altitude} m) : neige ou pluie, gel, vent et rafales heure par heure et à 10 jours, ramenés à l’altitude du col.",
+   "Météo {nom_court} ({altitude} m) : neige ou pluie, gel, vent et rafales heure par heure et à 10 jours, à l’altitude du col.",
+   "Météo {nom_court} ({altitude} m) : neige, vent et température heure par heure, et 10 jours."
+  ],
+  "h1": "Météo {nom} ({altitude} m)",
+  "intro": "Prévisions pour {nom}, à {altitude} m d’altitude ({dep_nom}). Embellie ramène les modèles de Météo-France (AROME, ARPÈGE) et le modèle européen IFS (ECMWF) à l’altitude du col : tu vois s’il y tombera de la pluie ou de la neige, s’il gèlera et à quelle heure, et la force du vent et des rafales. L’heure par heure couvre les prochains jours, puis viennent les 10 prochains jours. Les prévisions sont recalculées toutes les 3 heures. Embellie ne dit pas si la route est ouverte : avant de passer à vélo, à moto ou en voiture, vérifie l’état des routes auprès du département ou des services de viabilité hivernale.",
+  "jour_titre": "Météo {nom_court} {jour} : heure par heure | Embellie",
+  "image": "/og/col/{slug}.png"
+ },
+ "lieu_station": {
+  "note": "sommets.json, type « station » (stations de ski vues comme des lieux, ids p…), à ne pas confondre avec les 43 fiches /montagne/<id>",
+  "titre": "Météo {nom_court} ({altitude} m) : neige et 10 jours | Embellie",
+  "titres_repli": [
+   "Météo {nom_court} ({altitude} m) : neige et 10 jours",
+   "Météo {nom_court} : neige et 10 jours | Embellie",
+   "Météo {nom_court} ({altitude} m) | Embellie",
+   "Météo {nom_court} | Embellie",
+   "Météo {nom_court}"
+  ],
+  "description": "Météo {nom_court} ({altitude} m, {dep_nom}) : neige ou pluie, température, vent et rafales heure par heure et à 10 jours, ramenés à l’altitude de la station de ski.",
+  "description_repli": [
+   "Météo {nom_court} ({altitude} m, {dep_nom}) : neige, température et vent heure par heure, prévisions à 10 jours ramenées à l’altitude de la station.",
+   "Météo {nom_court} ({altitude} m) : neige ou pluie, température, vent et rafales heure par heure et à 10 jours, ramenés à l’altitude de la station.",
+   "Météo {nom_court} ({altitude} m) : neige, température et vent heure par heure, et prévisions à 10 jours.",
+   "Météo {nom_court} : neige, température et vent heure par heure, et 10 jours."
+  ],
+  "h1": "Météo {nom} ({altitude} m)",
+  "intro": "Prévisions pour la station {nom}, à {altitude} m d’altitude ({dep_nom}). Embellie ramène les modèles de Météo-France (AROME, ARPÈGE) et le modèle européen IFS (ECMWF) à cette altitude : tu vois s’il neigera ou s’il pleuvra sur la station, la température et le ressenti, le vent et les rafales, heure par heure puis sur 10 jours. Les prévisions sont recalculées toutes les 3 heures. Pour l’enneigement, les pistes ouvertes déclarées par les stations, le risque d’avalanche et la mer de nuages, ouvre la page Montagne et ski.",
+  "jour_titre": "Météo {nom_court} {jour} : heure par heure | Embellie",
+  "image": "/og/station/{slug}.png"
+ },
+ "montagne_station": {
+  "note": "fiches des 43 stations suivies (#montagne-<id> → /montagne/<id>) ; variables : {nom}, {massif}, {haut} (altitude du haut des pistes, m), {bas} (altitude du bas, m) lues dans d/montagne.json (z = [haut, milieu, bas], m = massif)",
+  "titre": "Météo {nom} : enneigement et pistes ouvertes | Embellie",
+  "titres_repli": [
+   "Météo {nom} : enneigement et pistes ouvertes",
+   "Météo et enneigement {nom} | Embellie",
+   "Météo {nom} | Embellie"
+  ],
+  "description": "Météo {nom} ({massif}) : neige fraîche, températures et vent en haut et en bas des pistes, hauteurs de neige, pistes ouvertes et risque d’avalanche.",
+  "description_repli": [
+   "Météo {nom} : neige fraîche, températures et vent en haut et en bas des pistes, hauteurs de neige, pistes ouvertes et risque d’avalanche."
+  ],
+  "h1": "Météo et enneigement {nom}",
+  "intro": "La météo de {nom} ({massif}), prévue à trois altitudes : en haut des pistes ({haut} m), au milieu et en bas ({bas} m). Tu y lis la neige fraîche attendue, les températures minimales et maximales, le vent au sommet et les remontées exposées, d’après AROME (Météo-France) et le modèle européen IFS (ECMWF). La page dit aussi à partir de quelle altitude le sol est blanc, s’il y aura une mer de nuages avec du soleil au-dessus, et donne le risque d’avalanche du bulletin de Météo-France pour le massif. Les hauteurs de neige et les pistes ouvertes sont celles que la station déclare, relevées par skiradar.fr : le bulletin officiel de la station fait foi. Un lien mène au plan des pistes et aux forfaits sur son site.",
+  "image": "/og/montagne/{id}.png",
+  "note_neige": "neige_titre / neige_description (et leurs replis) : servis par le serveur quand d/skiradar.json donne une hauteur de neige déclarée par la station depuis moins de 14 jours ({neige_haut}, {neige_bas} en cm, {date_neige} = date du relevé, « 14 déc. »). Sans donnée : titre et description ci-dessus, sans chiffre.",
+  "neige_titre": "Enneigement {nom} le {date_neige} : {neige_haut} cm en haut",
+  "neige_titres_repli": [
+   "{nom} : {neige_haut} cm de neige en haut le {date_neige}"
+  ],
+  "neige_description": "Enneigement à {nom} le {date_neige} : {neige_haut} cm en haut, {neige_bas} cm en bas, selon la station. Neige fraîche, vent et risque d’avalanche ({massif}).",
+  "neige_description_repli": [
+   "Enneigement à {nom} le {date_neige} : {neige_haut} cm en haut des pistes, selon la station. Neige fraîche, vent et risque d’avalanche à venir."
+  ]
+ },
+ "departement": {
+  "note": "Pages /departement/<nom>-<n°> (ex. /departement/isere-38), écrites par le serveur seul (rendu.server.ts) d'après seo/dep/<dép>.json. Variables : {dep}, {dep_nom}, {en_dep} (« en Isère », « dans le Var »), {n} (nombre de communes), {grande} (commune la plus peuplée), {alt_min}, {alt_max} (altitudes des communes, m), {n_montagne} (sommets, cols et stations), {region}.",
+  "titre": "Météo {dep_nom} ({dep}) : demain et 10 jours, {n} communes",
+  "titres_repli": [
+   "Météo {dep_nom} ({dep}) : les {n} communes",
+   "Météo {dep_nom} ({dep})"
+  ],
+  "description": "Météo {en_dep} : vigilance, prévisions de demain et à 10 jours pour les {n} communes, de {grande} aux villages, et pour les sommets, cols et stations.",
+  "description_repli": [
+   "Météo {en_dep} : vigilance et prévisions de demain et à 10 jours pour les {n} communes du département, sommets, cols et stations.",
+   "Météo {en_dep} : vigilance et prévisions à 10 jours pour les {n} communes du département."
+  ],
+  "h1": "Météo {en_dep} ({dep})",
+  "intro": "Choisis ta commune parmi les {n} communes {du_dep} ({region}), de {alt_min} m à {alt_max} m d’altitude : chacune a sa prévision heure par heure et à 10 jours, ramenée à son altitude et recalculée toutes les 3 heures. La vigilance de Météo-France pour le département s’affiche ci-dessous quand elle est en cours.",
+  "intro_montagne": "Choisis ta commune parmi les {n} communes {du_dep} ({region}), de {alt_min} m à {alt_max} m d’altitude : chacune a sa prévision heure par heure et à 10 jours, ramenée à son altitude et recalculée toutes les 3 heures. Le département compte aussi {n_montagne} sommets, cols et stations de ski, chacun avec sa météo à son altitude. La vigilance de Météo-France s’affiche ci-dessous quand elle est en cours."
+ },
+ "departements": {
+  "note": "Page /departements : la liste des départements, par région (serveur seul).",
+  "titre": "Météo par département : les {n} départements de métropole",
+  "description": "La météo de chaque département de France métropolitaine, région par région : vigilance, prévisions de demain et à 10 jours pour toutes les communes.",
+  "h1": "La météo par département",
+  "intro": "Choisis ton département pour voir toutes ses communes, ses stations de ski, ses sommets et ses cols, avec la vigilance de Météo-France quand elle est en cours. Chaque lieu a sa prévision heure par heure et à 10 jours, ramenée à son altitude."
+ },
+ "marees_port": {
+  "aide": "Page d’un port (/marees/<id>). Variables : {nom} (nom court), {nom_long}, {pays}, {jour} (« lundi 14 décembre »), {pm} et {bm} (heures du jour, « 9 h 47 et 22 h 09 »), {coef} (« 59 puis 57 »). Ports sans coefficient : clés « sans_coef_… », à défaut les clés ordinaires.",
+  "titre": "Marées {nom} : horaires et coefficients aujourd’hui",
+  "titres_repli": [
+   "Marées {nom} : horaires et coefficients",
+   "Marées {nom} aujourd’hui",
+   "Marées {nom}"
+  ],
+  "sans_coef_titre": "Marées {nom} : horaires et hauteurs aujourd’hui",
+  "sans_coef_titres_repli": [
+   "Marées {nom} : horaires et hauteurs",
+   "Marées {nom} aujourd’hui",
+   "Marées {nom}"
+  ],
+  "description": "Marées à {nom} {jour} : pleine mer à {pm} (coef. {coef}), basse mer à {bm}. Horaires et coefficients des jours suivants.",
+  "description_repli": [
+   "Marées à {nom} {jour} : pleine mer à {pm} (coef. {coef}), basse mer à {bm}.",
+   "Marées à {nom} {jour} : pleine mer à {pm}, coefficient {coef}. Horaires et hauteurs des jours suivants.",
+   "Horaires des marées à {nom} : pleines et basses mers, hauteurs d’eau et coefficients d’aujourd’hui et des jours suivants."
+  ],
+  "sans_coef_description": "Marées à {nom} {jour} : pleine mer à {pm}, basse mer à {bm}. Horaires et hauteurs d’eau des jours suivants, à l’heure locale du port.",
+  "sans_coef_description_repli": [
+   "Marées à {nom} {jour} : pleine mer à {pm}, basse mer à {bm}. Horaires et hauteurs des jours suivants.",
+   "Horaires des marées à {nom} : pleines et basses mers et hauteurs d’eau d’aujourd’hui et des jours suivants, à l’heure locale du port."
+  ],
+  "h1": "Marées {nom} : horaires et coefficients",
+  "sans_coef_h1": "Marées {nom} : horaires et hauteurs",
+  "intro": "Horaires des marées à {nom_long} ({pays}) pour aujourd’hui et les jours suivants, à l’heure locale du port : heures et hauteurs des pleines et basses mers, marnage et coefficient de chaque marée (référence Brest), puis les prochaines grandes marées. Prédictions calculées par Embellie à partir des constantes harmoniques TICON-3 ; pour la navigation, utilise les annuaires officiels du SHOM.",
+  "sans_coef_intro": "Horaires des marées à {nom_long} ({pays}) pour aujourd’hui et les jours suivants, à l’heure locale du port : heures et hauteurs des pleines et basses mers, et marnage de chaque jour. Prédictions calculées par Embellie à partir des constantes harmoniques TICON-3, tirées des mesures des marégraphes ; pour la navigation, utilise les annuaires officiels.",
+  "image": "/og/marees.png"
+ }
+}

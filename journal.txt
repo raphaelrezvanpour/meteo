@@ -1,0 +1,242 @@
+source fr_contours : Contours des communes (geo.api.gouv.fr, Admin Express, IGN) | https://geo.api.gouv.fr/ | Licence Ouverte 2.0 (Etalab)
+IGN : champs ['cleabs', 'commune', 'date_creation', 'date_d_apparition', 'date_de_confirmation', 'date_modification', 'etat_de_l_objet', 'fictif', 'id_ban_odonyme', 'identifiant_voie_ban', 'identifiants_sources', 'importance', 'insee_commune', 'methode_d_acquisition_planimetrique', 'nature', 'nature_detaillee', 'precision_planimetrique', 'sources', 'statut_du_toponyme', 'toponyme'] ; géométrie geometrie ; exemple {'cleabs': 'PAIHABIT0000000000148209', 'nature': 'Quartier', 'nature_detaillee': 'Quartier urbain', 'toponyme': 'Pont de Flandre', 'statut_du_toponyme': 'Validé', 'importance': '3', 'fictif': False, 'etat_de_l_objet': 'En service', 'date_creation': '2006-05-22T11:18:11.781Z', 'date_modification': '2023-09-05T15:42:55.607Z', 'date_d_apparition': None, 'date_de_confirmation': None}
+  filtre d'emprise BBOX(geometrie,5,45,6,46,'EPSG:4326') : 50 lieux
+  tuile -5,41 : 0 lieux au total (2 s)
+  tuile -5,42 : 0 lieux au total (3 s)
+  tuile -5,43 : 0 lieux au total (3 s)
+  tuile -5,44 : 0 lieux au total (4 s)
+  tuile -5,45 : 0 lieux au total (4 s)
+  tuile -5,46 : 0 lieux au total (5 s)
+  tuile -5,47 : 2865 lieux au total (6 s)
+  tuile -5,48 : 15588 lieux au total (10 s)
+  tuile -5,49 : 15588 lieux au total (11 s)
+  tuile -5,50 : 15588 lieux au total (11 s)
+  tuile -5,51 : 15588 lieux au total (11 s)
+  tuile -4,41 : 15588 lieux au total (12 s)
+  tuile -4,42 : 15588 lieux au total (12 s)
+  tuile -4,43 : 15588 lieux au total (13 s)
+  tuile -4,44 : 15588 lieux au total (13 s)
+  tuile -4,45 : 15588 lieux au total (14 s)
+  tuile -4,46 : 15588 lieux au total (14 s)
+  tuile -4,47 : 23357 lieux au total (17 s)
+  tuile -4,48 : 46789 lieux au total (25 s)
+  tuile -4,49 : 46789 lieux au total (26 s)
+  tuile -4,50 : 46789 lieux au total (27 s)
+  tuile -4,51 : 46789 lieux au total (27 s)
+  tuile -3,41 : 46789 lieux au total (28 s)
+  tuile -3,42 : 46789 lieux au total (28 s)
+  tuile -3,43 : 46789 lieux au total (29 s)
+  tuile -3,44 : 46789 lieux au total (30 s)
+  tuile -3,45 : 46789 lieux au total (30 s)
+  tuile -3,46 : 47819 lieux au total (31 s)
+  tuile -3,47 : 62689 lieux au total (36 s)
+  tuile -3,48 : 82336 lieux au total (43 s)
+  tuile -3,49 : 82336 lieux au total (44 s)
+  tuile -3,50 : 82336 lieux au total (44 s)
+  tuile -3,51 : 82336 lieux au total (44 s)
+  tuile -2,41 : 82336 lieux au total (45 s)
+  tuile -2,42 : 82336 lieux au total (45 s)
+  tuile -2,43 : 94241 lieux au total (49 s)
+  tuile -2,44 : 95398 lieux au total (50 s)
+  tuile -2,45 : 97043 lieux au total (51 s)
+  tuile -2,46 : 108997 lieux au total (55 s)
+  tuile -2,47 : 134395 lieux au total (65 s)
+  tuile -2,48 : 166042 lieux au total (76 s)
+  tuile -2,49 : 177251 lieux au total (79 s)
+  tuile -2,50 : 177251 lieux au total (80 s)
+  tuile -2,51 : 177251 lieux au total (80 s)
+  tuile -1,41 : 177251 lieux au total (81 s)
+  tuile -1,42 : 178268 lieux au total (82 s)
+  tuile -1,43 : 207709 lieux au total (92 s)
+  tuile -1,44 : 224456 lieux au total (97 s)
+  tuile -1,45 : 244239 lieux au total (103 s)
+  tuile -1,46 : 261227 lieux au total (109 s)
+  tuile -1,47 : 296131 lieux au total (121 s)
+  tuile -1,48 : 328758 lieux au total (132 s)
+  tuile -1,49 : 334442 lieux au total (134 s)
+  tuile -1,50 : 334442 lieux au total (134 s)
+  tuile -1,51 : 334442 lieux au total (135 s)
+  tuile 0,41 : 334442 lieux au total (135 s)
+  tuile 0,42 : 336239 lieux au total (136 s)
+  tuile 0,43 : 367545 lieux au total (147 s)
+  tuile 0,44 : 406518 lieux au total (160 s)
+  tuile 0,45 : 427641 lieux au total (167 s)
+  tuile 0,46 : 442860 lieux au total (173 s)
+  tuile 0,47 : 470561 lieux au total (182 s)
+  tuile 0,48 : 501853 lieux au total (192 s)
+  tuile 0,49 : 511896 lieux au total (197 s)
+  tuile 0,50 : 511896 lieux au total (197 s)
+  tuile 0,51 : 511896 lieux au total (197 s)
+  tuile 1,41 : 511896 lieux au total (198 s)
+  tuile 1,42 : 515812 lieux au total (199 s)
+  tuile 1,43 : 546593 lieux au total (209 s)
+  tuile 1,44 : 574090 lieux au total (218 s)
+  tuile 1,45 : 592986 lieux au total (224 s)
+  tuile 1,46 : 604140 lieux au total (228 s)
+  tuile 1,47 : 618031 lieux au total (232 s)
+  tuile 1,48 : 626265 lieux au total (235 s)
+  tuile 1,49 : 632146 lieux au total (238 s)
+  tuile 1,50 : 634400 lieux au total (239 s)
+  tuile 1,51 : 634400 lieux au total (239 s)
+  tuile 2,41 : 634400 lieux au total (239 s)
+  tuile 2,42 : 640216 lieux au total (241 s)
+  tuile 2,43 : 658849 lieux au total (247 s)
+  tuile 2,44 : 677863 lieux au total (252 s)
+  tuile 2,45 : 688228 lieux au total (256 s)
+  tuile 2,46 : 701478 lieux au total (260 s)
+  tuile 2,47 : 716048 lieux au total (264 s)
+  tuile 2,48 : 722192 lieux au total (267 s)
+  tuile 2,49 : 725584 lieux au total (269 s)
+  tuile 2,50 : 729438 lieux au total (271 s)
+  tuile 2,51 : 729537 lieux au total (272 s)
+  tuile 3,41 : 729537 lieux au total (272 s)
+  tuile 3,42 : 729879 lieux au total (273 s)
+  tuile 3,43 : 737112 lieux au total (275 s)
+  tuile 3,44 : 745637 lieux au total (278 s)
+  tuile 3,45 : 757462 lieux au total (282 s)
+  tuile 3,46 : 773951 lieux au total (288 s)
+  tuile 3,47 : 781611 lieux au total (291 s)
+  tuile 3,48 : 786862 lieux au total (293 s)
+  tuile 3,49 : 790946 lieux au total (295 s)
+  tuile 3,50 : 793929 lieux au total (296 s)
+  tuile 3,51 : 793929 lieux au total (297 s)
+  tuile 4,41 : 793929 lieux au total (297 s)
+  tuile 4,42 : 793929 lieux au total (298 s)
+  tuile 4,43 : 801125 lieux au total (300 s)
+  tuile 4,44 : 820792 lieux au total (307 s)
+  tuile 4,45 : 843094 lieux au total (316 s)
+  tuile 4,46 : 858566 lieux au total (322 s)
+  tuile 4,47 : 862067 lieux au total (323 s)
+  tuile 4,48 : 864647 lieux au total (324 s)
+  tuile 4,49 : 868728 lieux au total (325 s)
+  tuile 4,50 : 869317 lieux au total (326 s)
+  tuile 4,51 : 869317 lieux au total (327 s)
+  tuile 5,41 : 869317 lieux au total (327 s)
+  tuile 5,42 : 869317 lieux au total (328 s)
+  tuile 5,43 : 881332 lieux au total (332 s)
+  tuile 5,44 : 891133 lieux au total (335 s)
+  tuile 5,45 : 906787 lieux au total (341 s)
+  tuile 5,46 : 915841 lieux au total (344 s)
+  tuile 5,47 : 918560 lieux au total (346 s)
+  tuile 5,48 : 921363 lieux au total (347 s)
+  tuile 5,49 : 923677 lieux au total (348 s)
+  tuile 5,50 : 923677 lieux au total (348 s)
+  tuile 5,51 : 923677 lieux au total (348 s)
+  tuile 6,41 : 923677 lieux au total (349 s)
+  tuile 6,42 : 923686 lieux au total (349 s)
+  tuile 6,43 : 932181 lieux au total (352 s)
+  tuile 6,44 : 938548 lieux au total (354 s)
+  tuile 6,45 : 949581 lieux au total (358 s)
+  tuile 6,46 : 956083 lieux au total (360 s)
+  tuile 6,47 : 961232 lieux au total (363 s)
+  tuile 6,48 : 966334 lieux au total (365 s)
+  tuile 6,49 : 968180 lieux au total (367 s)
+  tuile 6,50 : 968180 lieux au total (367 s)
+  tuile 6,51 : 968180 lieux au total (368 s)
+  tuile 7,41 : 968180 lieux au total (368 s)
+  tuile 7,42 : 968180 lieux au total (368 s)
+  tuile 7,43 : 971095 lieux au total (369 s)
+  tuile 7,44 : 971609 lieux au total (370 s)
+  tuile 7,45 : 971679 lieux au total (370 s)
+  tuile 7,46 : 971679 lieux au total (371 s)
+  tuile 7,47 : 973484 lieux au total (372 s)
+  tuile 7,48 : 977116 lieux au total (373 s)
+  tuile 7,49 : 977455 lieux au total (374 s)
+  tuile 7,50 : 977455 lieux au total (374 s)
+  tuile 7,51 : 977455 lieux au total (374 s)
+  tuile 8,41 : 979030 lieux au total (375 s)
+  tuile 8,42 : 980155 lieux au total (376 s)
+  tuile 8,43 : 980155 lieux au total (376 s)
+  tuile 8,44 : 980155 lieux au total (377 s)
+  tuile 8,45 : 980155 lieux au total (377 s)
+  tuile 8,46 : 980155 lieux au total (377 s)
+  tuile 8,47 : 980155 lieux au total (378 s)
+  tuile 8,48 : 980207 lieux au total (378 s)
+  tuile 8,49 : 980207 lieux au total (379 s)
+  tuile 8,50 : 980207 lieux au total (379 s)
+  tuile 8,51 : 980207 lieux au total (380 s)
+  tuile 9,41 : 981554 lieux au total (380 s)
+  tuile 9,42 : 984247 lieux au total (381 s)
+  tuile 9,43 : 984250 lieux au total (382 s)
+  tuile 9,44 : 984250 lieux au total (382 s)
+  tuile 9,45 : 984250 lieux au total (383 s)
+  tuile 9,46 : 984250 lieux au total (383 s)
+  tuile 9,47 : 984250 lieux au total (383 s)
+  tuile 9,48 : 984250 lieux au total (384 s)
+  tuile 9,49 : 984250 lieux au total (384 s)
+  tuile 9,50 : 984250 lieux au total (384 s)
+  tuile 9,51 : 984250 lieux au total (385 s)
+source fr_ign : IGN, BD TOPO, BDTOPO_V3:zone_d_habitation (WFS Géoplateforme), filtre : nature='Lieu-dit habité' AND toponyme IS NOT NULL | https://data.geopf.fr/wfs/ows | Licence Ouverte 2.0 (Etalab) — mention « IGN – BD TOPO »
+IGN : 984250 lieux-dits habités en 385 s ; natures détaillées [(('Lieu-dit habité', None), 984238), (('Lieu-dit habité', 'Village détruit'), 12)] ; importances [('4', 366093), ('5', 222929), ('6', 188581), ('3', 144166), ('2', 52212), ('1', 10269)]
+overpass France 41,-5.5 https://overpass-api.de/api/interpreter JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+overpass France 41,-5.5 14878 via https://maps.mail.ru/osm/tools/overpass/api/interpreter
+overpass France 41,3 8485 via https://overpass-api.de/api/interpreter
+overpass France 44.5,-5.5 75089 via https://overpass-api.de/api/interpreter
+overpass France 44.5,3 46413 via https://overpass-api.de/api/interpreter
+overpass France 47.5,-5.5 109240 via https://overpass-api.de/api/interpreter
+overpass France 47.5,3 https://overpass-api.de/api/interpreter JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+overpass France 47.5,3 https://maps.mail.ru/osm/tools/overpass/api/interpreter JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+overpass France 47.5,3 https://overpass.private.coffee/api/interpreter JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+overpass France 47.5,3 14470 via https://overpass-api.de/api/interpreter
+source fr_osm : OpenStreetMap, villages et hameaux (place=village|hamlet), France | https://www.openstreetmap.org/copyright | ODbL 1.0 (© les contributeurs d'OpenStreetMap)
+comparaison : {"ign": 807583, "osm": 210577, "ign_seulement": 638700, "osm_seulement": 41860, "exemples_ign_seulement": ["Kerziouret", "Kergroas", "Kerglogay", "Kersandy Vihan", "Lespernou", "Kerfréost", "Kerfendal", "Flibéré", "Porsmellec", "Ty Garde Kervastal", "Ar Porzh", "Pontulas", "Kergorentin", "Gwaremm Vras", "Ty Natur Bihan", "Kervignol", "Toul Réo", "Keréon", "Kerfioret Huella", "Briec Braz", "Pen Allé", "Ker Anna", "Ponticou", "Pen ar Hoat", "Coumoullec", "Kermaria", "Kerénal", "Langas", "Kerverret Vian", "Ménez Braz", "Queldren", "Kervon", "Cosquer Ty Varlen", "Kerandraon Gourret", "Kerascoët", "Lanrien", "Kernevez Vian", "Poull ar Markiz", "Ménez Kerlaéron", "Kervélaouet"], "exemples_osm_seulement": ["Flassa", "Joncet", "Le Margnès", "Ronel", "Saint-Lieux-Lafenasse", "Terre-Clapier", "Bois-Vert Pradie", "Zone d'Activité Les Pousses", "Lamartine", "Estevillon", "Les Marrots", "Moureau", "Comes", "Thorrent", "Via", "Bajanda", "Les Hostalets", "Politg", "Angoustrine", "Mas Bedos", "Villalbe", "La Forge", "Montquiers", "Grèzes", "Les Pindats", "Port-Lauragais", "Mas de Larcher", "Odeillo de Réal", "Villeneuve", "Garrieux", "Rappy", "Condat", "Mas Telna", "Rivaltes", "Fleuri", "La Capelle", "Vaxergues-le-Bas", "Seigneurix", "Laumière", "Bouniols"]}
+vrais villages (village d'OpenStreetMap) : 3282 lieux-dits de l'IGN sur 807583
+overpass hameaux BE https://overpass-api.de/api/interpreter JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+overpass hameaux BE https://maps.mail.ru/osm/tools/overpass/api/interpreter JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+overpass hameaux BE https://overpass.private.coffee/api/interpreter JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+overpass hameaux BE https://overpass-api.de/api/interpreter JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+overpass hameaux BE https://maps.mail.ru/osm/tools/overpass/api/interpreter JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+overpass hameaux BE https://overpass.private.coffee/api/interpreter JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+overpass hameaux BE https://overpass-api.de/api/interpreter JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+overpass hameaux BE 2695 via https://maps.mail.ru/osm/tools/overpass/api/interpreter
+source be_hameaux : OpenStreetMap, hameaux (place=hamlet), BE | https://www.openstreetmap.org/copyright | ODbL 1.0 (© les contributeurs d'OpenStreetMap)
+overpass hameaux CH 6863 via https://overpass-api.de/api/interpreter
+source ch_hameaux : OpenStreetMap, hameaux (place=hamlet), CH | https://www.openstreetmap.org/copyright | ODbL 1.0 (© les contributeurs d'OpenStreetMap)
+overpass hameaux LU 207 via https://overpass-api.de/api/interpreter
+source lu_hameaux : OpenStreetMap, hameaux (place=hamlet), LU | https://www.openstreetmap.org/copyright | ODbL 1.0 (© les contributeurs d'OpenStreetMap)
+815200 altitudes sur 815200
+{"comptes": {"ign_champs": ["cleabs", "commune", "date_creation", "date_d_apparition", "date_de_confirmation", "date_modification", "etat_de_l_objet", "fictif", "id_ban_odonyme", "identifiant_voie_ban", "identifiants_sources", "importance", "insee_commune", "methode_d_acquisition_planimetrique", "nature", "nature_detaillee", "precision_planimetrique", "sources", "statut_du_toponyme", "toponyme"], "ign_natures": {"Lieu-dit habité / None": 984238, "Lieu-dit habité / Village détruit": 12}, "ign_importances": {"4": 366093, "5": 222929, "6": 188581, "3": 144166, "2": 52212, "1": 10269}, "fr_villages_osm": 3282, "gardes": {"FR": 807583, "BE": 1939, "CH": 5479, "LU": 199}, "source_france": "IGN", "par_departement": {"72": 28843, "22": 26055, "35": 25111, "49": 24949, "29": 24005, "24": 22938, "47": 22921, "32": 22705, "53": 21720, "50": 20194, "64": 18142, "61": 17917, "56": 17627, "33": 16914, "40": 16907, "44": 16583, "81": 15343, "31": 14957, "12": 14416, "85": 14118, "03": 13357, "37": 12507, "82": 12323, "17": 12101, "07": 11817, "16": 11808, "46": 11741, "14": 11251, "79": 10747, "71": 10639, "86": 10385, "45": 10031, "19": 9936, "41": 9836, "63": 9329, "18": 9121, "38": 8838, "42": 8723, "26": 8581, "87": 8564, "36": 8345, "74": 7787, "73": 7720, "30": 7319, "11": 7042, "15": 6814, "69": 6546, "01": 6514, "23": 6489, "83": 6369, "09": 6342, "58": 6334, "28": 6293, "13": 5901, "84": 5522, "43": 5454, "34": 5393, "27": 5313, "04": 4792, "89": 4730, "76": 4436, "05": 4269, "65": 3603, "48": 3380, "66": 3337, "06": 3240, "88": 3143, "59": 3012, "77": 2609, "2A": 2558, "02": 2426, "62": 2364, "68": 2221, "25": 2143, "39": 2058, "2B": 2046, "08": 2009, "21": 1899, "57": 1752, "60": 1553, "70": 1505, "55": 1425, "51": 1421, "54": 1325, "10": 1246, "80": 1187, "52": 1158, "78": 1156, "CH-BE": 1046, "67": 946, "91": 639, "CH-SG": 563, "CH-TI": 544, "CH-VS": 506, "CH-TG": 491, "CH-ZH": 459, "BE-WLG": 447, "CH-GR": 392, "95": 389, "CH-LU": 350, "BE-WHT": 278, "BE-WNA": 274, "BE-WLX": 247, "CH-FR": 216, "CH-VD": 203, "LU": 199, "BE-VOV": 172, "CH-AG": 145, "BE-VWV": 133, "BE-VLI": 132, "90": 107, "BE-VBR": 99, "CH-JU": 89, "BE-WBR": 82, "BE-VAN": 75, "CH-NE": 68, "CH-AR": 66, "CH-GE": 54, "CH-SZ": 51, "CH-UR": 49, "CH-NW": 32, "CH-OW": 31, "CH-GL": 28, "CH-SO": 27, "CH-ZG": 22, "CH-SH": 21, "CH-AI": 13, "CH-BL": 13, "94": 2}}, "ecartes": {"fr_quartier_ou_bourg": 134452, "fr_meme_nom_qu_une_commune": 32767, "fr_doublon": 7812, "fr_nom_generique_du_bourg": 1635, "fr_nom_avec_chiffres": 1, "osm_fr_comparaison_meme_nom_qu_une_commune": 32484, "osm_fr_comparaison_quartier_ou_bourg": 23387, "osm_fr_comparaison_nom_avec_chiffres": 86, "osm_fr_comparaison_nom_generique_du_bourg": 752, "osm_fr_comparaison_doublon": 1287, "be_quartier_ou_bourg": 748, "be_nom_avec_chiffres": 4, "be_nom_generique_du_bourg": 1, "be_doublon": 3, "ch_quartier_ou_bourg": 930, "ch_meme_nom_qu_une_commune": 316, "ch_hors_grille": 93, "ch_nom_generique_du_bourg": 3, "ch_nom_avec_chiffres": 3, "ch_doublon": 39, "lu_quartier_ou_bourg": 8}}
+ témoin Chinaillon [['Le Chinaillon', '74136h67383472', '74', 45.9735, 6.4552, 1275, '74136', 'village']]
+ témoin Lachenal [['Lachenal', '19263h97102825', '19', 45.44, 2.0639, 617, '19263', ''], ['Lachenal', '24010h49513420', '24', 45.1685, 0.579, 86, '24010', ''], ['Lachenal', '63281h119953258', '63', 46.1052, 2.6805, 537, '63281', ''], ['Lachenal', '69214h13230215', '69', 46.0117, 4.3414, 571, '69214', ''], ['Lachenal', '73055h12602479', '73', 45.4539, 6.645, 1276, '73055', ''], ['Lachenal', '73230h12608456', '73', 45.3007, 6.2397, 1131, '73230', ''], ['Lachenal', '73303h220728400', '73', 45.7498, 6.3979, 465, '73303', ''], ['Lachenal', '74160h67386016', '74', 45.8485, 6.402, 985, '74160', '']]
+ témoin Saint-Hugues [['Saint-Hugues', '30209h95081732', '30', 44.0092, 4.7608, 52, '30209', ''], ['Saint-Hugues', '82148h25708193', '82', 44.2372, 1.5967, 166, '82148', '']]
+ témoin Arolla []
+ témoin Ovifat []
+fini en 2140 s ; 0 avertissements
+R = 2.5 km, DZ = 100 m : 29085 lieux avec leur propre ligne de prévision, 786115 prennent celle d'un point équivalent
+lieux qui prennent une prévision voisine : écart d'altitude médian 11 m (max 100), distance médiane 1.3 km (max 2.5)
+vrais villages (indexés) : 3282
+815200 lieux cherchables {'FR': 807583, 'BE': 1939, 'CH': 5479, 'LU': 199} ; 29085 avec leur propre ligne de prévision {'FR': 28012, 'BE': 160, 'CH': 902, 'LU': 11} en 138 fichiers
+index de recherche : 13723 morceaux, compressés : médiane 0.4 ko, max 42.2 ko ; index.json 31.2 ko ; site/complements/hameaux.json (collecte) 2.20 Mo
+  Chinaillon [['Le Chinaillon', '74136h67383472', '74', 1275, 'Le Grand-Bornand', '74.h:458']]
+  Lachenal [['Lachenal', '19263h97102825', '19', 617, 'Soudeilles', 'c19263'], ['Lachenal', '24010h49513420', '24', 86, 'Annesse-et-Beaulieu', 'c24010'], ['Lachenal', '63281h119953258', '63', 537, 'Pionsat', 'c63281'], ['Lachenal', '69214h13230215', '69', 571, 'Saint-Jean-la-Bussière', '69.h:124'], ['Lachenal', '73055h12602479', '73', 1276, 'Bozel', '73.h2:76'], ['Lachenal', '73230h12608456', '73', 1131, 'Saint-Colomban-des-Villards', 'c73221']]
+  Saint-Hugues [['Saint-Hugues', '30209h95081732', '30', 52, 'Pujaut', '30.h:66'], ['Saint-Hugues', '82148h25708193', '82', 166, 'Puylaroque', '82.h:157']]
+  Arolla []
+  Ovifat []
+grande ville Cherbourg : pas de commune du même nom, commune la plus proche : Cherbourg-en-Cotentin (1.4 km)
+3 lieux de sommets.json au même id (mêmes coordonnées) ignorés
+lieux complémentaires : 7344 communes et localités étrangères, 7956 sommets/cols/stations étrangers, 2426 sommets français de 1 000 à 1 500 m, 205 redirections ; complements.json 41.5 ko
+villages et lieux-dits : 815200 adresses (7617 hors de France), 2480 fichiers lieux/h-*.json (0.1 à 3048 ko), 129 fichiers ids/h-*.json ; homonymes avec le nom de leur commune : 68737
+   Lachenal -> /lachenal-19300 ('19', 145)
+   Lachenal -> /lachenal-24430 ('24', 54)
+   Lachenal -> /lachenal-63330 ('63', 106)
+   Lachenal -> /lachenal-69550 ('69.h', 124)
+   Lachenal -> /lachenal-73130 ('73', 267)
+   Lachenal -> /lachenal-73350 ('73.h2', 76)
+   Lachenal -> /lachenal-73400 ('73', 7)
+   Lachenal -> /lachenal-74230 ('74.h2', 97)
+   Le Chinaillon -> /le-chinaillon-74450 ('74.h', 458)
+   Saint-Hugues -> /saint-hugues-30131 ('30.h', 66)
+   Saint-Hugues -> /saint-hugues-82240 ('82.h', 157)
+indexés par Google (propre ligne de prévision) : 3282 sur 815200 ; les autres : page en noindex, hors du plan du site
+42090 communes (dont 49 grandes villes, 1790 à plusieurs codes postaux -> 4021 redirections), 22906 sommets/cols/stations, 43 fiches de stations de ski
+adresses de sommets/cols hors règle simple : 405 ; plans : [('communes-1.xml', 10000), ('communes-2.xml', 10000), ('communes-3.xml', 10000), ('communes-4.xml', 4746), ('montagne-1.xml', 10000), ('montagne-2.xml', 4946), ('etranger-1.xml', 10000), ('etranger-2.xml', 5300), ('hameaux-1.xml', 3282)]
+lieux.json : 6.34 Mo ; index.json : 22.5 ko ; fichiers par code postal : 0.7 à 65 ko
+  grenoble -> /grenoble-38000
+  paris -> /paris-75001
+  cherbourg -> /cherbourg-en-cotentin-50100
+  ajaccio -> /ajaccio-20000
+  bastia -> /bastia-20200
+  c38442 -> /saint-pierre-de-chartreuse-38380
+  cBE92094 -> /belgique/namur-5000
+  cCH6621 -> /suisse/geneve-1201
+  cLULUXEMBOURG -> /luxembourg/luxembourg

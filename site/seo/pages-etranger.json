@@ -1,0 +1,103 @@
+{
+ "version": 1,
+ "note": "Modèles des lieux hors de France (Belgique, Suisse, Luxembourg), à part de pages.json pour ne rien ajouter au chargement d'un visiteur français : le site ne lit ce fichier que pour un lieu de ces pays ; le serveur s'en sert aussi pour eux. Mêmes règles que pages.json (titre ≤ 60 caractères, sinon le premier repli qui tient). Variables en plus : {en_pays} (« en Belgique », « au Luxembourg »), {dans} (« dans la province de Namur », « dans le canton du Valais »), {dep_nom} (« Namur, Belgique », « Valais, Suisse »), {pays} (vide quand le lieu porte le nom du pays : Luxembourg).",
+ "lieu_etranger": {
+  "note": "communes et localités de Belgique, de Suisse et du Luxembourg (site/complements/be.json, ch.json, lu.json) ; adresse /<pays>/<nom>-<code postal> (/belgique/namur-5000). Pas de vigilance de Météo-France ni de pluie dans l’heure au radar hors de France : les textes n’en parlent pas.",
+  "titre": "Météo {nom} ({pays}) : demain, heure par heure et 10 jours",
+  "titres_repli": [
+   "Météo {nom} ({pays}) : demain et 10 jours",
+   "Météo {nom} ({pays}) demain",
+   "Météo {nom} ({pays})",
+   "Météo {nom} : demain, heure par heure et 10 jours",
+   "Météo {nom} : demain et 10 jours",
+   "Météo {nom}"
+  ],
+  "description": "Quel temps demain à {nom}, {en_pays} ? Prévisions heure par heure et à 10 jours, pluie, neige et vent, calculées pour {altitude} m d’altitude.",
+  "description_repli": [
+   "Quel temps demain à {nom} ? Prévisions heure par heure et à 10 jours, pluie, neige et vent, calculées pour {altitude} m d’altitude.",
+   "Quel temps demain à {nom}, {en_pays} ? Prévisions heure par heure et à 10 jours, pluie, neige, vent et températures.",
+   "Météo {nom} demain : heure par heure et 10 jours, pluie, neige et vent."
+  ],
+  "h1": "Météo {nom} : demain, heure par heure et 10 jours",
+  "intro": "Embellie calcule la météo de {nom} ({dans}, {altitude} m d’altitude) à partir des modèles de Météo-France (AROME, ARPÈGE), du modèle européen IFS (ECMWF) et de ceux d’autres services publics, ramenés à l’altitude du lieu et recalculés toutes les 3 heures. En haut, une phrase résume la journée. Viennent ensuite l’heure par heure, avec la température et le ressenti, la pluie ou la neige en millimètres, le vent et les rafales, puis les 10 prochains jours avec les minimales, les maximales, le soleil et les cumuls. Pour voir arriver les averses, ouvre la carte autour de {nom} : nuages, vent et températures. En cas de phénomène dangereux, suis les avertissements du service météo officiel {en_pays}.",
+  "intro_sans_altitude": "Embellie calcule la météo de {nom} ({dans}) à partir des modèles de Météo-France (AROME, ARPÈGE), du modèle européen IFS (ECMWF) et de ceux d’autres services publics, recalculés toutes les 3 heures. En haut, une phrase résume la journée. Viennent ensuite l’heure par heure, avec la température et le ressenti, la pluie ou la neige en millimètres, le vent et les rafales, puis les 10 prochains jours avec les minimales, les maximales, le soleil et les cumuls. Pour voir arriver les averses, ouvre la carte autour de {nom} : nuages, vent et températures. En cas de phénomène dangereux, suis les avertissements du service météo officiel {en_pays}.",
+  "jour_titre": "Météo {nom} {jour} : heure par heure | Embellie",
+  "jour_titres_repli": [
+   "Météo {nom} {jour} : heure par heure",
+   "Météo {nom} {jour}",
+   "Météo {nom} ({pays}) : détail du jour"
+  ],
+  "jours10_titre": "Météo {nom} ({pays}) à 10 jours | Embellie",
+  "jours10_titres_repli": [
+   "Météo {nom} ({pays}) à 10 jours",
+   "Météo {nom} à 10 jours"
+  ],
+  "image": "/og/{slug}.png"
+ },
+ "lieu_sommet": {
+  "note": "sommets.json, type « sommet » (ids p…) ; hors de France : {dep_nom} = « Valais, Suisse », {en_pays} = « en Suisse »",
+  "titre": "Météo {nom_court} ({altitude} m) : vent, neige, 10 jours | Embellie",
+  "titres_repli": [
+   "Météo {nom_court} ({altitude} m) : vent, neige, 10 jours",
+   "Météo {nom_court} ({altitude} m) : 10 jours",
+   "Météo {nom_court} ({altitude} m) | Embellie",
+   "Météo {nom_court} ({altitude} m)",
+   "Météo {nom_court}"
+  ],
+  "description": "Météo au sommet {nom_court} ({altitude} m, {dep_nom}) : température, ressenti, vent, rafales et neige heure par heure et à 10 jours, ramenés à son altitude.",
+  "description_repli": [
+   "Météo au sommet {nom_court} ({altitude} m, {dep_nom}) : température, vent, rafales et neige heure par heure et à 10 jours, ramenés à son altitude.",
+   "Météo au sommet {nom_court} ({altitude} m) : température, vent, rafales et neige heure par heure et à 10 jours, ramenés à son altitude.",
+   "Météo {nom_court} ({altitude} m) : température, vent, rafales et neige heure par heure et à 10 jours, à son altitude.",
+   "Météo {nom_court} ({altitude} m) : vent, neige et température heure par heure, et 10 jours."
+  ],
+  "h1": "Météo {nom} ({altitude} m)",
+  "intro": "Prévisions pour le sommet {nom}, à {altitude} m d’altitude ({dep_nom}). Embellie ramène les modèles de Météo-France (AROME, ARPÈGE) et le modèle européen IFS (ECMWF) à l’altitude réelle du sommet, plus haut que le relief lissé des modèles : la température y est donc plus proche de ce que tu trouveras là-haut que celle de la vallée. Tu y lis l’heure par heure, avec la température et le ressenti, le vent et les rafales, la pluie ou la neige, puis les 10 prochains jours. Les prévisions sont recalculées toutes les 3 heures. En montagne, la météo change vite : vérifie aussi le bulletin d’avalanches officiel {en_pays} (en Suisse, celui du SLF) avant une sortie en neige.",
+  "jour_titre": "Météo {nom_court} {jour} : heure par heure | Embellie",
+  "image": "/og/sommet/{slug}.png"
+ },
+ "lieu_col": {
+  "note": "sommets.json, type « col » (ids p…) ; le nom contient déjà « Col de… » le plus souvent ; hors de France : {dep_nom} = « Valais, Suisse », {en_pays} = « en Suisse »",
+  "titre": "Météo {nom_court} ({altitude} m) : neige, vent, 10 jours | Embellie",
+  "titres_repli": [
+   "Météo {nom_court} ({altitude} m) : neige, vent, 10 jours",
+   "Météo {nom_court} ({altitude} m) : 10 jours",
+   "Météo {nom_court} ({altitude} m) | Embellie",
+   "Météo {nom_court} ({altitude} m)",
+   "Météo {nom_court}"
+  ],
+  "description": "Météo {nom_court} ({altitude} m, {dep_nom}) : neige ou pluie, gel, vent et rafales heure par heure et à 10 jours, ramenés à l’altitude du col. À voir avant de passer.",
+  "description_repli": [
+   "Météo {nom_court} ({altitude} m, {dep_nom}) : neige ou pluie, gel, vent et rafales heure par heure et à 10 jours, ramenés à l’altitude du col.",
+   "Météo {nom_court} ({altitude} m) : neige ou pluie, gel, vent et rafales heure par heure et à 10 jours, ramenés à l’altitude du col.",
+   "Météo {nom_court} ({altitude} m) : neige ou pluie, gel, vent et rafales heure par heure et à 10 jours, à l’altitude du col.",
+   "Météo {nom_court} ({altitude} m) : neige, vent et température heure par heure, et 10 jours."
+  ],
+  "h1": "Météo {nom} ({altitude} m)",
+  "intro": "Prévisions pour {nom}, à {altitude} m d’altitude ({dep_nom}). Embellie ramène les modèles de Météo-France (AROME, ARPÈGE) et le modèle européen IFS (ECMWF) à l’altitude du col : tu vois s’il y tombera de la pluie ou de la neige, s’il gèlera et à quelle heure, et la force du vent et des rafales. L’heure par heure couvre les prochains jours, puis viennent les 10 prochains jours. Les prévisions sont recalculées toutes les 3 heures. Embellie ne dit pas si la route est ouverte : avant de passer à vélo, à moto ou en voiture, vérifie l’état des routes et l’ouverture du col auprès des services routiers {en_pays}.",
+  "jour_titre": "Météo {nom_court} {jour} : heure par heure | Embellie",
+  "image": "/og/col/{slug}.png"
+ },
+ "lieu_station": {
+  "note": "sommets.json, type « station » (stations de ski vues comme des lieux, ids p…), à ne pas confondre avec les 43 fiches /montagne/<id> ; hors de France : {dep_nom} = « Valais, Suisse », {en_pays} = « en Suisse »",
+  "titre": "Météo {nom_court} ({altitude} m) : neige et 10 jours | Embellie",
+  "titres_repli": [
+   "Météo {nom_court} ({altitude} m) : neige et 10 jours",
+   "Météo {nom_court} : neige et 10 jours | Embellie",
+   "Météo {nom_court} ({altitude} m) | Embellie",
+   "Météo {nom_court} | Embellie",
+   "Météo {nom_court}"
+  ],
+  "description": "Météo {nom_court} ({altitude} m, {dep_nom}) : neige ou pluie, température, vent et rafales heure par heure et à 10 jours, ramenés à l’altitude de la station de ski.",
+  "description_repli": [
+   "Météo {nom_court} ({altitude} m, {dep_nom}) : neige, température et vent heure par heure, prévisions à 10 jours ramenées à l’altitude de la station.",
+   "Météo {nom_court} ({altitude} m) : neige ou pluie, température, vent et rafales heure par heure et à 10 jours, ramenés à l’altitude de la station.",
+   "Météo {nom_court} ({altitude} m) : neige, température et vent heure par heure, et prévisions à 10 jours.",
+   "Météo {nom_court} : neige, température et vent heure par heure, et 10 jours."
+  ],
+  "h1": "Météo {nom} ({altitude} m)",
+  "intro": "Prévisions pour la station {nom}, à {altitude} m d’altitude ({dep_nom}). Embellie ramène les modèles de Météo-France (AROME, ARPÈGE) et le modèle européen IFS (ECMWF) à cette altitude : tu vois s’il neigera ou s’il pleuvra sur la station, la température et le ressenti, le vent et les rafales, heure par heure puis sur 10 jours. Les prévisions sont recalculées toutes les 3 heures. Pour l’enneigement et les pistes ouvertes, renseigne-toi auprès de la station.",
+  "jour_titre": "Météo {nom_court} {jour} : heure par heure | Embellie",
+  "image": "/og/station/{slug}.png"
+ }
+}
