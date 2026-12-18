@@ -738,10 +738,41 @@ def soleil_haut(la, lo, t0, h):
 # le 18/12 (Saint-Pierre-de-Chartreuse, jeudi 24) : 680, 2 400, 1 460, 2 240, 3 060 m de 1 h à 13 h, les pas ajoutés (4 h, 10 h) ~1 300 m au-dessus
 # de leurs deux voisins. Aux pas natifs d'IFS (3 h jusqu'à 144 h, 16 départements, 253 000 cas), l'iso 0 ne sort de l'intervalle de ses deux voisins
 # que de 140 m au plus dans 99 % des cas (260 m dans 99,9 %) ; aux pas ajoutés, 760 m (p99) et jusqu'à 1 340 m. D'où la borne de 150 m.
+# Révisé le 18/12 (audit de cohérence de 11 h 51 : 2 001 sauts de plus de 800 m en 3 h le jeudi 24 entre 1 h et 7 h, Lyon 1 037 -> 2 024 m, Clermont
+# 1 078 -> 2 452 m) : la borne [min - 150, max + 150] laissait toute la montée des 6 h (et 150 m de plus) dans la première moitié dès que GFS y avait son pic
+# (13 % des pas ajoutés étaient collés à la borne). Avant 144 h, entre deux échéances de 6 h, le mélange fait déjà : milieu des voisins + part de GFS dans
+# le mélange de l'iso 0 (1/3 : IFS 0,30, GFS 0,15) x écart de GFS (l'iso 0 d'IFS n'y est qu'interpolé, ses niveaux n'étant lus que toutes les 6 h au-delà
+# de 78 h). Les pas ajoutés suivent maintenant la même règle (parts, voir melange), et cet apport de GFS reste à ISO3_MARGE m au plus du milieu des deux
+# voisins : un vrai redoux d'une échéance de 6 h à l'autre est gardé en entier, partagé entre les deux moitiés au lieu de tomber d'un coup.
 ISO3, ISO3_MARGE = ('z0', 'z0i', 'z0v', 'z0mv', 'l7'), 150.
-def densifie3(jours, src, la, lo, fin=None):
+# Risque de pluie (pq) d'un pas des jours : part des modèles qui font tomber au moins PQ_SEUIL mm sur le pas lui-même (le site écrit une quantité dès 0,2 mm).
+# Avant le 18/12 : part des modèles qui voyaient au moins 0,3 mm dans la fenêtre du pas ± 1 pas (9 h au pas de 3 h, 18 h au pas de 6 h), recopiée sur les deux
+# moitiés des pas ajoutés au-delà de 144 h : « risque 100 % » sur des créneaux à 0 mm (9 502 créneaux à l'audit du 18/12, 11 h 51). Décision de Raph :
+# le risque porte sur le créneau seul, comme la quantité. La quantité (vote des modèles, fenêtre ± 1 pas) ne change pas. PQ_PAS=0 : règle d'avant.
+PQ_SEUIL = .2
+PQ_PAS = os.environ.get('PQ_PAS', '1') != '0'
+def risque_pas(X, seuil=PQ_SEUIL):
+    """Risque (%) de chaque pas : part des modèles disponibles qui font tomber au moins seuil mm sur ce pas. X : modèles x ... (pluie du pas, NaN = absent)."""
+    X = np.asarray(X, 'f8'); d = ~np.isnan(X)
+    with np.errstate(invalid='ignore'): v = (X >= seuil - 1e-9) & d
+    return np.round(100 * v.sum(0) / np.maximum(d.sum(0), 1))
+def borne_rafales(jours):
+    """Rafale de chaque pas des jours (maxi sur l'intervalle qui finit à l'échéance) jamais sous le vent moyen à ses deux bouts (le site montre, pour un
+    créneau, le vent du début et la rafale du pas). Modifie jours en place ; renvoie le nombre de valeurs relevées."""
+    if not jours.get('g') or not jours.get('w'): return 0
+    G = np.array([[np.nan if x is None else x for x in r] for r in jours['g']], 'f8'); W = np.array([[np.nan if x is None else x for x in r] for r in jours['w']], 'f8')
+    if G.shape != W.shape: return 0
+    Wp = np.concatenate([W[:, :1], W[:, :-1]], axis=1)   # vent au début du pas (le premier pas : son vent seul)
+    with np.errstate(invalid='ignore'): B = np.fmax(W, Wp); up = np.isfinite(G) & np.isfinite(B) & (B > G)
+    if not up.any(): return 0
+    G = np.where(up, np.ceil(B - 1e-9), G); jours['g'] = [[None if not np.isfinite(x) else int(round(float(x))) for x in r] for r in G]
+    return int(up.sum())
+def densifie3(jours, src, la, lo, fin=None, parts=None, pluies=None, seuil=PQ_SEUIL):
     """Ajoute aux jours les échéances de 3 h manquantes (au-delà de 144 h) jusqu'à fin (défaut : fin_j7) là où GFS les donne. Modifie jours en place.
-    src : {champ: fonction(T) -> valeurs aux points ou None} pour GFS ('t', 'w', 'c', 'g', 'a', 'pm', 'rh', 'z0', 'tp' cumulé). Renvoie les échéances ajoutées."""
+    src : {champ: fonction(T) -> valeurs aux points ou None} pour GFS ('t', 'w', 'c', 'g', 'a', 'pm', 'rh', 'z0', 'tp' cumulé). Renvoie les échéances ajoutées.
+    parts : {champ de ISO3: part de GFS dans son mélange, nombre ou tableau (pas d'origine x points)} : la forme de GFS compte à proportion (défaut 1).
+    pluies : pluie de chaque modèle à chaque pas d'origine (modèles x pas x points, NaN = absent) : risque pq de chaque moitié = part des modèles qui y
+    font tomber au moins seuil mm, leur pluie de 6 h partagée comme GFS partage la sienne (même partage que la quantité) ; sans : pq de 6 h recopié."""
     pas = list(jours['pas']); RI = heure(jours['run']); fin = fin or fin_j7(jours['run']); T = lambda s: RI + dt.timedelta(hours=s); n = len(la)
     def tous(k, ss):
         f = src.get(k); v = [f(T(s)) if f else None for s in ss]
@@ -753,20 +784,33 @@ def densifie3(jours, src, la, lo, fin=None):
         aj.append(s)
     if not aj: return []
     neuf = sorted(pas + aj); ix = {s: i for i, s in enumerate(pas)}
+    def part_gfs(s):   # part de la pluie de 6 h (s - 3 -> s + 3) que GFS fait tomber dans la première moitié (0,5 s'il ne pleut pas)
+        g0, gm, g1 = tous('tp', (s - 3, s, s + 3)); d6 = g1 - g0
+        return np.where(d6 >= .1, np.clip((gm - g0) / np.maximum(d6, 1e-6), 0, 1), .5)
+    def part_iso(k, s):   # part de GFS dans le mélange du champ k au pas ajouté s (moyenne de ses deux voisins), 1 par défaut
+        p = (parts or {}).get(k, 1.)
+        if np.ndim(p) == 2: p = (np.asarray(p, 'f8')[ix[s - 3]] + np.asarray(p, 'f8')[ix[s + 3]]) / 2
+        return np.nan_to_num(np.asarray(p, 'f8'), nan=1.)
     ENT = ('z0', 'z0i', 'z0v', 'z0mv', 'l7', 'a', 'h', 'so', 'w', 'g', 'c', 'pq')   # valeurs entières (comme les colonnes d'origine) ; les autres à 0,1 près
     TRAN = ('t', 'w', 'c', 'pm', 'z0', 'a', 'h', 'u', 'tl', 'z0i', 'z0v', 'z0mv', 'l7')   # valeurs à l'instant de l'échéance ; tp cumulé ; pq, g, so : sur le pas qui finit à l'échéance
     GFS = {'t': 't', 'w': 'w', 'c': 'c', 'pm': 'pm', 'z0': 'z0', 'l7': 'z0', 'h': 'rh'}   # l7 (limite pluie-neige) : suit l'iso 0 de GFS   # champ du mélange -> champ GFS qui donne la forme à 3 h
     BORNE = {'w': (0, None), 'c': (0, 100), 'h': (1, 100), 'z0': (0, None), 'l7': (0, None), 'g': (0, None)}
     cles = [k for k, v in jours.items() if isinstance(v, list) and len(v) == n and v and isinstance(v[0], list) and len(v[0]) == len(pas)]
     out = {}
+    def entier(k, Y):
+        fi = np.isfinite(Y); Z = np.rint(np.where(fi, Y, 0)).astype(int) if k in ENT else np.round(np.where(fi, Y, 0), 1)
+        if fi.all(): return Z.tolist()
+        Z = Z.astype(object); Z[~fi] = None; return Z.tolist()   # valeur inconnue : None, comme à l'origine
     for k in cles:
         X = np.array(jours[k], 'f8'); Y = np.full((n, len(neuf)), np.nan); Y[:, [neuf.index(s) for s in pas]] = X
         for s in aj:
             a, b, m, jb = X[:, ix[s - 3]], X[:, ix[s + 3]], neuf.index(s), neuf.index(s + 3)
             if k == 'tp':   # cumul : partage du cumul de 6 h comme GFS le partage
-                g0, gm, g1 = tous('tp', (s - 3, s, s + 3)); d6 = g1 - g0; f = np.where(d6 >= .1, np.clip((gm - g0) / np.maximum(d6, 1e-6), 0, 1), .5)
-                Y[:, m] = a + f * np.clip(b - a, 0, None)
-            elif k == 'pq': Y[:, m] = b   # part des modèles qui voient la pluie : celle de la fenêtre de 6 h, pour les deux moitiés
+                Y[:, m] = a + part_gfs(s) * np.clip(b - a, 0, None)
+            elif k == 'pq':   # risque de chaque moitié : pluie de 6 h de chaque modèle partagée comme la quantité (part_gfs), sinon celui des 6 h recopié
+                X6 = np.asarray(pluies[:, ix[s + 3]], 'f8') if pluies is not None else None
+                if X6 is None or X6.shape[-1] != n: Y[:, m] = b
+                else: f = part_gfs(s); Y[:, m], Y[:, jb] = risque_pas(f * X6, seuil), risque_pas((1 - f) * X6, seuil)
             elif k == 'g':   # rafale maxi : la valeur de 6 h va à la moitié où GFS souffle le plus, l'autre au prorata de GFS
                 G3 = tous('g', (s - 3, s, s + 3))
                 if G3 is None: Y[:, m] = b
@@ -786,14 +830,21 @@ def densifie3(jours, src, la, lo, fin=None):
                 Y[:, m] = (lin + dv) % 360
             else:   # valeur à l'instant : moyenne des voisins + écart de GFS à la moyenne de ses voisins (sinon moyenne seule)
                 Z3 = tous(GFS[k], (s - 3, s, s + 3)) if k in GFS else None
-                dv = Z3[1] - (Z3[0] + Z3[2]) / 2 if Z3 is not None else 0
-                y = (a + b) / 2 + np.nan_to_num(dv); lo_, hi_ = BORNE.get(k, (None, None))
-                # iso 0 et limite pluie-neige : la forme de GFS, au plus ISO3_MARGE mètres hors de l'intervalle des deux voisins (voir ISO3_MARGE)
-                if k in ISO3: y = np.where(np.isfinite(a) & np.isfinite(b), np.clip(y, np.minimum(a, b) - ISO3_MARGE, np.maximum(a, b) + ISO3_MARGE), y)
+                dv = np.nan_to_num(Z3[1] - (Z3[0] + Z3[2]) / 2) if Z3 is not None else 0
+                # iso 0 et limite pluie-neige : la forme de GFS à proportion de sa part dans leur mélange, à ISO3_MARGE mètres au plus du milieu des deux voisins
+                if k in ISO3: dv = np.clip(part_iso(k, s) * dv, -ISO3_MARGE, ISO3_MARGE)
+                y = (a + b) / 2 + dv; lo_, hi_ = BORNE.get(k, (None, None))
                 Y[:, m] = np.clip(y, lo_, hi_) if (lo_ is not None or hi_ is not None) else y
-        fi = np.isfinite(Y); Z = np.rint(np.where(fi, Y, 0)).astype(int) if k in ENT else np.round(np.where(fi, Y, 0), 1)
-        if fi.all(): out[k] = Z.tolist()
-        else: Z = Z.astype(object); Z[~fi] = None; out[k] = Z.tolist()   # valeur inconnue : None, comme à l'origine
+        out[k] = Y if k in ('g', 'w') else entier(k, Y)   # rafale et vent gardés en réels jusqu'à la borne ci-dessous (les autres : convertis tout de suite, mémoire)
+    # rafale des deux moitiés jamais sous le vent moyen à leurs bouts (la rafale est partagée selon GFS, le vent interpolé à part : jeudi 24 et vendredi 25
+    # à 22 h, « vent 10 km/h, rafales 4 » à l'audit du 18/12)
+    if 'g' in out and 'w' in out:
+        Wn = out['w']
+        for s in aj:
+            for j in (neuf.index(s), neuf.index(s + 3)):
+                with np.errstate(invalid='ignore'): B = np.fmax(Wn[:, j], Wn[:, j - 1]); out['g'][:, j] = np.where(np.isfinite(B) & (B > out['g'][:, j]), np.ceil(B - 1e-9), out['g'][:, j])
+    for k in ('g', 'w'):
+        if k in out: out[k] = entier(k, out[k])
     jours.update(out, pas=neuf, pas_gfs=aj)   # tout d'un coup (une erreur en route laisse les jours intacts) ; pas_gfs : échéances ajoutées, le site peut le dire
     return aj
 # ---------- pluie heure par heure : méthode (3b) de l'étude du 17/12 (« l'heure vient du consensus, les intensités des trois modèles ») ----------
@@ -1156,7 +1207,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         # iso 0 des jours : mélangé comme la température (mêmes modèles à chaque échéance, mêmes poids PJ), chaque modèle avec la même définition
         # (plus haut passage à 0 °C, au-dessus de la mer ; « pas de 0 °C » : altitude virtuelle sous son relief, voir collecte.croise_v et z0m).
         # ARPEGE n'a pas d'iso 0 léger (il faudrait tout son profil) : il n'entre pas dans ce mélange (comme au-delà de 96 h pour la température).
-        ZvI = np.array(jours['z0v'], 'f4').T if jours.get('z0v') and os.environ.get('ISO0_MELANGE', '1') != '0' else None; Z2, NZ = [], []
+        ZvI = np.array(jours['z0v'], 'f4').T if jours.get('z0v') and os.environ.get('ISO0_MELANGE', '1') != '0' else None; Z2, NZ, ZG = [], [], []   # ZG : part de GFS dans ce mélange (pas x points)
         def z0m(src, T):
             if src is None or not src.get('z0'): return None
             h = int(round((T - src['run']).total_seconds() / 3600)); v = src['z0'].get(h); t2 = src['t'].get(h)
@@ -1220,6 +1271,8 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             if ZvI is not None:
                 zl = [(PJ['ifs'], ZvI[j])] + [(PJ[nom], z) for src, nom, _ in srcs if (z := z0m(src, T)) is not None]
                 Z2.append(moyn(zl)); NZ.append(len(zl))
+                zg = [(PJ[nom], z) for src, nom, _ in srcs if nom == 'gfs' and (z := z0m(src, T)) is not None]   # part de GFS, point par point (modèles sans valeur ignorés, comme moyn)
+                dz = sum(np.asarray(w, 'f4') * np.isfinite(v) for w, v in zl); ZG.append(np.where(dz > 0, sum(np.asarray(w, 'f4') * np.isfinite(v) for w, v in zg) / np.maximum(dz, 1e-9), 0.) if zg else np.zeros(len(la), 'f4'))
             # nuages : avis de la majorité pondérée (médiane : IFS 40 %, ARPEGE, ICON-EU et GFS 20 % chacun) ; un seul modèle qui voit le beau
             # face aux autres ne suffit plus pour annoncer un ciel dégagé. Un fort désaccord compte dans l'incertitude.
             if len(vc) > 1: V_ = np.array([v for _, v in vc]); ec = np.nanmax(V_, axis=0) - np.nanmin(V_, axis=0); md = avis(V_, [w for w, _ in vc]); C2.append(np.where(np.isfinite(md), md, vc[0][1])); CD.append(ec > 50)
@@ -1253,7 +1306,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         vu = (Wf >= .3) & dispo; part = vu.sum(axis=0) / np.maximum(dispo.sum(axis=0), 1); Xv = np.where(vu, X, np.nan)
         with np.errstate(all='ignore'): med = np.nan_to_num(np.nanmedian(Xv, axis=0)); med_tous = np.nan_to_num(np.nanmedian(X, axis=0))
         # majorité -> médiane de ceux qui la voient ; moitié pile -> médiane de tous (les modèles secs comptent) ; minorité -> sec
-        P2 = np.where(part > .5, med, np.where(part == .5, med_tous, 0)); PQ = np.round(100 * part)
+        P2 = np.where(part > .5, med, np.where(part == .5, med_tous, 0)); PQ = risque_pas(X) if PQ_PAS else np.round(100 * part)   # risque : le pas seul (voir PQ_SEUIL)
         # ICON-CH2 dans le vote (J+2 à J+4, là où sa part wc n'est pas nulle) : un modèle de plus, avec sa part wc ; les autres modèles disponibles se
         # partagent le reste à parts égales (comme dans le vote d'avant, où ils comptent tous pareil). Part qui voit la pluie = (1 - wc) x part d'avant
         # + wc x (ICON-CH2 la voit) ; même règle ensuite (majorité -> médiane pondérée des quantités de ceux qui la voient ; moitié pile -> médiane
@@ -1268,11 +1321,12 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 Xs, Ds, Vs = X[:, js][:, :, ks], dispo[:, js][:, :, ks], vu[:, js][:, :, ks]   # modèles x pas x points
                 nd = Ds.sum(axis=0); wo = np.where(Ds, ((1 - Wc) / np.maximum(nd, 1))[None], 0.)
                 wc = np.where(dc, Wc, 0.); totw = wo.sum(0) + wc; partW = ((wo * Vs).sum(0) + wc * vuc) / np.maximum(totw, 1e-9)   # totw : ne pas écraser tot (nébulosité du détail par modèle)
+                with np.errstate(invalid='ignore'): partQ = ((wo * ((Xs >= PQ_SEUIL - 1e-9) & Ds)).sum(0) + wc * ((Xc >= PQ_SEUIL - 1e-9) & dc)) / np.maximum(totw, 1e-9) if PQ_PAS else partW   # risque : le pas seul
                 Va, Wa, Ua = np.concatenate([Xs, Xc[None]]), np.concatenate([wo, wc[None]]), np.concatenate([Vs, vuc[None]])
                 with np.errstate(all='ignore'): medW = np.nan_to_num(wmedp(np.where(Ua, Va, np.nan), Wa)); medWt = np.nan_to_num(wmedp(Va, Wa))
                 PW = np.where(partW > .5 + 1e-9, medW, np.where(np.abs(partW - .5) <= 1e-9, medWt, 0)); mk = wc > 0
                 m_ = np.zeros(P2.shape, bool); m_[np.ix_(js, ks)] = mk; P2 = np.array(P2); PQ = np.array(PQ)
-                P2[np.ix_(js, ks)] = np.where(mk, PW, P2[np.ix_(js, ks)]); PQ[np.ix_(js, ks)] = np.where(mk, np.round(100 * partW), PQ[np.ix_(js, ks)]); CH2_P = m_
+                P2[np.ix_(js, ks)] = np.where(mk, PW, P2[np.ix_(js, ks)]); PQ[np.ix_(js, ks)] = np.where(mk, np.round(100 * partQ), PQ[np.ix_(js, ks)]); CH2_P = m_
                 print('ICON-CH2 dans le vote de la pluie :', int(m_.any(0).sum()), 'points,', int(m_.any(1).sum()), 'pas ; pas pluvieux (>= 0,1 mm) sans / avec :',
                       int(((PS >= .1) & m_).sum()), '/', int(((P2 >= .1) & m_).sum()), '; cumul moyen là où il compte', round(float(PS[m_].mean()), 3), '->', round(float(P2[m_].mean()), 3), 'mm par pas', flush=True)
             except Exception as e: print('ICON-CH2 : pluie non mêlée (vote d\'avant) :', repr(e)[:200], flush=True); P2 = PS.copy(); CH2_P = None
@@ -1351,10 +1405,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                         l_, m_, h_ = (np.nan_to_num(vers(G, k, T)) / 100 for k in ('cl', 'cm', 'ch')); c_ = 100 * (1 - (1 - l_) * (1 - m_) * (1 - .45 * h_))
                         return np.maximum(np.minimum(c_, ct), 100 * l_) if ct is not None else c_
                     return ct
-                aj = densifie3(jours, {**{k: gv(k) for k in ('t', 'w', 'g', 'a', 'pm', 'rh')}, 'c': nebG, 'z0': lambda T: z0m(G, T), 'tp': lambda T: cumul(G, T)}, la, lo)
+                pz = np.array(ZG, 'f4') if (ZvI is not None and len(ZG) == len(pas)) else 0.   # part de GFS dans l'iso 0 mélangé (sans mélange : IFS seul, forme linéaire)
+                aj = densifie3(jours, {**{k: gv(k) for k in ('t', 'w', 'g', 'a', 'pm', 'rh')}, 'c': nebG, 'z0': lambda T: z0m(G, T), 'tp': lambda T: cumul(G, T)}, la, lo,
+                               parts={'z0': pz, 'l7': pz}, pluies=X if PQ_PAS else None)
                 if aj: jours['source'] += ' ; de 144 à ' + str(aj[-1] + 3) + ' h, heures intermédiaires selon l’évolution de GFS'
                 print('jours au pas de 3 h :', len(aj), 'échéances ajoutées (forme GFS)', aj[:1], '…', aj[-1:], '; fin visée', fin_j7(jours['run']), 'h', flush=True)
             except Exception as e: print('jours au pas de 3 h : impossible, pas de 6 h au-delà de 144 h :', repr(e)[:200], flush=True)
+        try: nb_ = borne_rafales(jours); print('rafales des jours relevées au vent moyen :', nb_, 'valeurs', flush=True)
+        except Exception as e: print('rafales des jours non bornées :', repr(e)[:150], flush=True)
         try: debiaise(None, None, jours, zA, la, lo)
         except Exception as e: print('biais des jours non corrigés :', repr(e)[:150], flush=True)
         # maxi + 0,5 °C et mini - 0,2 °C des jours lus dans les pas des jours jusqu'à J+5 (réglage du 17/12, voir CORR_EXT), après la correction des biais ;

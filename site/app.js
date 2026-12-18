@@ -3383,7 +3383,12 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
     c0 = moy(ks.map(k => g.c[k])), kr = ks.reduce((a, k) => (g.r[k] || 0) > (g.r[a] || 0) ? k : a, ks[0]), k0 = ks[0];
   let u = 0, v = 0; const ka = g.a ? ks.filter(k => g.a[k] != null) : []; for (const k of ka) { const r = g.a[k] * Math.PI / 180; u += g.w[k] * Math.sin(r); v += g.w[k] * Math.cos(r); }
   const vu = a => { const x = ks.map(k => a[k]).filter(v => v != null); return x.length ? Math.round(moy(x)) : null; };   // moyenne des valeurs connues (fin de jour complétée par le mélange : nuages bas, humidité parfois vides)
-  const rk = ks.map(k => g.pp && g.pp[k] != null ? g.pp[k] : g.pq && g.pq[k] != null ? g.pq[k] : null).filter(x => x != null), t = g.t[k0], w = Math.round(moy(ks.map(k => g.w[k])));
+  // risque du créneau (décision de Raph du 18/12 : sur le créneau seul, comme la quantité). Heures AROME : le risque PE-AROME de l'heure t porte sur la
+  // fenêtre [t − 1 h, t + 2 h] ; on ne lit que les fenêtres contenues dans le créneau (2e heure, 5e…, et l'avant-dernière : [h, h + 3] pour un créneau
+  // de 3 h). Avant : le maximum des fenêtres de toutes ses heures, qui débordaient d'une heure de chaque côté (« 70 % » sur un créneau sec juste
+  // avant ou après l'averse, samedi 19 à l'audit de 11 h 51). Jours du mélange : pq est déjà le risque du pas seul (collecte, modeles.risque_pas)
+  const rq1 = k => g.pp && g.pp[k] != null ? g.pp[k] : g.pq && g.pq[k] != null ? g.pq[k] : null, kp = ks.length >= 3 && (!g.dt || ks.every(k => g.dt[k] === 1)) ? ks.filter((_, j) => (j % 3 === 1 && j <= ks.length - 2) || j === ks.length - 2) : ks;
+  const rk0 = kp.map(rq1).filter(x => x != null), rk = rk0.length ? rk0 : ks.map(rq1).filter(x => x != null), t = g.t[k0], w = Math.round(moy(ks.map(k => g.w[k])));
   // picto de pluie remis au niveau du créneau (nivP : son cumul sur st heures, et son heure ou son pas le plus arrosé) : avant, celui de l'heure la plus
   // arrosée, au barème horaire (« Pluie forte » dès 4 mm/h, à côté d'un cumul de 5 mm sur 3 h)
   // VRAIE PLUIE seulement (demande de Raph du 18/12 : « un picto Pluie faible pour 0,2 mm à 50 % de chance n'a aucun sens ») : picto de pluie ou de neige
