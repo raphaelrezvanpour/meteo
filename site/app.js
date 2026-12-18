@@ -3634,7 +3634,7 @@ const J7h = ({ d, c, i, L, p6, pv, z, Lp, Ln }) => { const vu = l => l && (mont7
 // Les 133 versions des ensembles américain GEFS (NOAA, 31, domaine public) et européens IFS ENS et AIFS ENS (CEPMMT / ECMWF, 2 × 51, CC BY 4.0),
 // réunies par le job ens de cartes-modeles.yml (d/modeles/ens/), chaque version comptant autant ; à défaut (réunion absente ou de plus de 12 h plus
 // vieille que GEFS : même règle que outils/essai_site.sh), les 31 versions GEFS seules (d/modeles/gefs/). Panaches publiés pour la page Cartes des modèles :
-// <dossier>/panache/<i>_<j>.bin, int16 [t850, t2m, pluie 6 h][membre][échéance], grille de 0,5°), interpolées au lieu, puis regroupées par type de temps
+// <dossier>/panache/<i>_<j>.bin, int16 [t850, t2m, pluie 6 h(, neige 6 h)][membre][échéance], grille de 0,5°), interpolées au lieu, puis regroupées par type de temps
 // du jour (sec, pluie, neige, mêlée). Les températures sont recalées sur notre prévision (médiane des versions = maxi et mini du tableau) : les ensembles
 // sont trop grossiers pour la valeur absolue.
 // Les fourchettes « 1 à 3 mm » de l'en-tête (écart entre modèles, D.four) passent dans la partie détaillée.
@@ -3648,12 +3648,14 @@ async function scLieu(la, lo) {
   const IX = await scIx(), P = IX && IX.panache; if (!P) return null;
   const fi = (P.nord - la) / P.pas, fj = (lo - P.ouest) / P.pas; if (fi < 0 || fj < 0 || fi > P.ny - 1 || fj > P.nx - 1) return null;
   const i0 = Math.min(P.ny - 2, Math.floor(fi)), j0 = Math.min(P.nx - 2, Math.floor(fj)), a = fi - i0, b = fj - j0;
-  const C = await Promise.all([[i0, j0], [i0, j0 + 1], [i0 + 1, j0], [i0 + 1, j0 + 1]].map(([i, j]) => scCase(IX, i, j))); if (C.some(x => !x || x.length !== 3 * P.membres * P.echeances.length)) return null;
+  // 3 champs (fichiers d'avant le 18/12) ou 4 (+ neige des 6 h, équivalent en eau, voir scPart) : les quatre cases doivent avoir le même nombre
+  const C = await Promise.all([[i0, j0], [i0, j0 + 1], [i0 + 1, j0], [i0 + 1, j0 + 1]].map(([i, j]) => scCase(IX, i, j))), n1 = P.membres * P.echeances.length, NC = C[0] ? C[0].length / n1 : 0;
+  if ((NC !== 3 && NC !== 4) || C.some(x => !x || x.length !== NC * n1)) return null;
   const w = [(1 - a) * (1 - b), (1 - a) * b, a * (1 - b), a * b], E = P.echeances.length, M = P.membres;
   const v = (c, m, e) => { let t = 0, ws = 0; for (let k = 0; k < 4; k++) { const x = C[k][(c * M + m) * E + e]; if (x !== P.manquant) { t += x * w[k]; ws += w[k]; } } return ws ? t / ws * P.echelle : NaN; };
   const run = Date.parse(IX.run), T = P.echeances.map(h => run + h * 36e5);
   const fam = (IX.ens && IX.ens.familles) || [{ id: 'gefs', nom: 'GEFS', n: M, debut: 0 }];
-  return { run, T, M, fam, t850: m => T.map((_, e) => v(0, m, e)), t2: m => T.map((_, e) => v(1, m, e)), p6: m => T.map((_, e) => v(2, m, e)) };
+  return { run, T, M, fam, t850: m => T.map((_, e) => v(0, m, e)), t2: m => T.map((_, e) => v(1, m, e)), p6: m => T.map((_, e) => v(2, m, e)), ...(NC === 4 ? { sf6: m => T.map((_, e) => v(3, m, e)) } : {}) };
 }
 const SC_LC = {}, scLieuM = (la, lo) => SC_LC[la + ',' + lo] || (SC_LC[la + ',' + lo] = scLieu(la, lo).catch(() => null));
 // scénarios : 1, 2 ou 3 selon ce que disent vraiment les versions (jamais plus), chacun avec au moins 15 % des versions (20 sur 133, 5 sur 31).
@@ -3701,7 +3703,31 @@ function scGroupes(V, mn) {
 const scTranches = (G, t0, t1) => G.T.map((t, e) => t - 108e5 >= t0 && t - 108e5 < t1 ? e : -1).filter(e => e >= 0);
 const scNomT = (G, e) => { const a = paris(G.T[e] - 216e5).h, b = paris(G.T[e]).h, m = (a + 3) % 24; return { n: m < 6 ? 'Nuit' : m < 12 ? 'Matin' : m < 18 ? 'Après-midi' : 'Soir', h: `${a} h–${b} h` }; };
 const scMoment = (q, N) => { const t = q.reduce((a, b) => a + b, 0), mx = Math.max(...q), i = q.indexOf(mx); if (t < 1 || mx < t * .45) return 'sur la journée'; const n = N[i].n; return n === 'Nuit' ? 'la nuit' : n === 'Matin' ? 'le matin' : n === 'Après-midi' ? 'l’après-midi' : 'le soir'; };
-function scenarios(G, d, i) {
+// ---------- pluie ou neige de chaque version (18/12) ----------
+// Vu par Raph le 18/12 (Le Grand-Bornand, point à 1 800 m, mercredi 23) : « 15 % Pluie le soir, 2 à 12 mm, maxi −4°, mini −10° ». Cause : une version ne
+// comptait de la neige que si t850 <= −2 °C ET la température recalée <= 1,5 °C. Or 850 hPa (~1 450 m) est SOUS ce lieu : l'air doux du soir à 850 hPa
+// (t850 de −1 à +3 °C chez 22 versions IFS ENS / AIFS ENS, grille de 0,5°) suffisait à dire « pluie » par −4 °C au lieu.
+// Règle : celle du reste du site (typeP, bandeF) avec l'iso 0 de chaque version estimé au lieu :
+//  - lieu au-dessus de ~1 250 m (près ou au-dessus de 850 hPa) : d'après la seule température au lieu tz (t2 recalée sur notre prévision, avec l'altitude
+//    du lieu) : iso 0 = z + tz / 6,5 °C/km ;
+//  - lieu sous ~850 m (nettement sous 850 hPa) : profil entre le lieu (z, tz) et 850 hPa (1 450 m, t850) ; t850 > 0 : iso 0 = 1 450 m + t850 / 6,5 °C/km ;
+//  - entre les deux, mélange linéaire des deux estimations ;
+// puis limite à 70 % de neige = iso 0 − 300 m (− 375 m dès 1 mm/h, LNE), mêlée 250 m plus bas (PNB), plancher GXI, « il gèle presque sur place » (gelS),
+// plafond LNI : bandeF, comme Heure par heure. Exception : lieu bas sous une couche douce (t850 > 1 °C) : pas de gelS (la neige fond en tombant ; pluie,
+// verglaçante si le sol gèle), comme l'ancienne règle.
+// Quand le panache a le 4e champ (neige des 6 h du modèle lui-même : sf / tp pour IFS ENS et AIFS ENS, CSNOW pour GEFS, jusqu'à +240 h), c'est la donnée
+// la plus pertinente (isothermie : neige bien sous l'iso 0 par forte chute) ; mais elle vaut à l'altitude du modèle, pas du lieu. On la ramène au lieu en
+// température : 0 à 100 % de neige sur ~4 °C (bande 30-70 % de 250 m à 6,5 °C/km), décalée de l'écart oT entre le lieu et le modèle. Part du modèle entre
+// 2 et 98 % : elle seule, décalée ; 0 % (pluie au modèle) : au plus ce que permet le décalage, la règle ci-dessus décide en dessous ; 100 % : au moins.
+const SC_Z8 = 1450, SC_GR = .0065;
+const scPart = (tz, t8, p, z) => { if (!isFinite(tz)) return 0;
+  if (z == null) return isFinite(t8) && t8 > 1 ? 0 : [0, .5, 1][typeP(tz, 90, null, null)];   // altitude inconnue : thermomètre mouillé au lieu, et couche douce
+  const w = isFinite(t8) ? cl((SC_Z8 - 200 - z) / 400, 0, 1) : 0, iL = z + tz / SC_GR;
+  const iP = !w ? iL : t8 > 0 ? SC_Z8 + t8 / SC_GR : tz > 0 ? z + (SC_Z8 - z) * tz / (tz - t8) : iL, iso = w * iP + (1 - w) * iL, o = { r: p / 6, h: 90 };
+  const chaud = w >= .5 && t8 > 1, hi = iso - LNE(o.r), B = bandeF({ lo: hi - PNB, hi }, iso, chaud ? Math.max(tz, TFS + .1) : tz, z, o);
+  return [0, .5, 1][typeP(tz, 90, z, B)]; };
+const scPartM = (fm, regle, oT) => fm > .02 && fm < .98 ? cl(fm - oT / 4, 0, 1) : fm <= .02 ? Math.min(regle, cl(-oT / 4, 0, 1)) : Math.max(regle, cl(1 - oT / 4, 0, 1));
+function scenarios(G, d, i, z = null) {
   const t0 = Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T00:00:00Z') - (paris(Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T12:00:00Z')).h - 12) * 36e5, t1 = t0 + 864e5;
   const kp = scTranches(G, t0, t1), kt = G.T.map((t, e) => t >= t0 && t <= t1 ? e : -1).filter(e => e >= 0);
   if (kp.length < 3 || kt.length < 3) return null;
@@ -3709,9 +3735,14 @@ function scenarios(G, d, i) {
   // écart entre la case du modèle (relief lissé) et notre prévision du lieu : appliqué aux températures avant de dire pluie ou neige
   const hiR = m => Math.max(...kt.map(e => G.t2(m)[e])), loR = m => Math.min(...kt.map(e => G.t2(m)[e]));
   const oH = d.hi - scMed(MM.map(hiR)), oL = d.lo - scMed(MM.map(loR)), oT = (oH + oL) / 2;
-  let V = MM.map(m => { const t2 = G.t2(m), t8 = G.t850(m), p6 = G.p6(m), q = kp.map(e => Math.max(0, p6[e] || 0)), P = q.reduce((a, b) => a + b, 0);
-    const S = kp.reduce((a, e, k) => a + (t8[e] <= -2 && t2[e] + oT <= 1.5 ? q[k] : 0), 0);
-    return { m, P, S, q, hi: hiR(m) + oH, lo: loR(m) + oL, t8: kt.reduce((a, e) => a + t8[e], 0) / kt.length, k: P < 1 ? 'sec' : S / P >= .6 ? 'neige' : S / P >= .2 ? 'mele' : 'pluie' }; });
+  // pluie ou neige de chaque tranche de 6 h (scPart, scPartM) : températures au milieu de la tranche (moyenne de son début et de sa fin)
+  const mi = (a, e) => e > 0 && isFinite(a[e - 1]) ? (a[e - 1] + a[e]) / 2 : a[e], w8 = z == null ? 1 : cl((SC_Z8 - 200 - z) / 400, 0, 1);
+  let V = MM.map(m => { const t2 = G.t2(m), t8 = G.t850(m), p6 = G.p6(m), sf = G.sf6 ? G.sf6(m) : null, q = kp.map(e => Math.max(0, p6[e] || 0)), P = q.reduce((a, b) => a + b, 0);
+    const f = kp.map((e, k) => { if (!(q[k] > 0)) return 0; const r = scPart(mi(t2, e) + oT, mi(t8, e), q[k], z);
+      return sf && isFinite(sf[e]) && p6[e] >= .1 ? scPartM(cl(sf[e] / p6[e], 0, 1), r, oT) : r; });
+    const S = kp.reduce((a, e, k) => a + q[k] * f[k], 0);
+    // t8 : air qui décide du type (« l'arrivée de l'air froid en altitude ») : t850 pour un lieu bas, température au lieu pour un lieu au-dessus de 850 hPa
+    return { m, P, S, q, f, hi: hiR(m) + oH, lo: loR(m) + oL, t8: kt.reduce((a, e) => a + w8 * t8[e] + (1 - w8) * (t2[e] + oT), 0) / kt.length, k: P < 1 ? 'sec' : S / P >= .6 ? 'neige' : S / P >= .2 ? 'mele' : 'pluie' }; });
   const mn = Math.max(3, Math.ceil(G.M * .15));
   const Gr = scGroupes(V, mn);
   Gr.sort((a, b) => b.a.length - a.a.length);
@@ -3729,7 +3760,8 @@ function scenarios(G, d, i) {
   // quantité affichée : la fourchette de la moitié centrale des versions (du 20e au 80e centile), plus parlante qu'une seule valeur
   S.forEach(s => { const a = Math.round(s.P20), b = Math.round(s.P80); s.ra = [a, b]; s.mm = s.P80 < 1 ? '' : s.P20 < 1 ? `jusqu’à ${Math.max(1, b)}${NB}mm` : a === b ? `${a}${NB}mm` : `${a} à ${b}${NB}mm`; });
   const ks = S.map(x => x.k), dt8 = Math.max(...S.map(x => x.t8)) - Math.min(...S.map(x => x.t8));
-  const pourquoi = S.length < 2 ? '' : (ks.includes('neige') || ks.includes('mele')) && dt8 >= 1.5 ? 'Tout se joue sur l’arrivée de l’air froid en altitude : plus il arrive tôt, plus la neige l’emporte sur la pluie.'
+  // « air froid » seulement s'il y a vraiment à choisir entre pluie et neige (avant : aussi pour « sec » contre « neige », sans aucun scénario de pluie)
+  const pourquoi = S.length < 2 ? '' : (ks.includes('neige') || ks.includes('mele')) && (ks.includes('pluie') || ks.includes('mele') && ks.includes('neige')) && dt8 >= 1.5 ?'Tout se joue sur l’arrivée de l’air froid en altitude : plus il arrive tôt, plus la neige l’emporte sur la pluie.'
     : ks.includes('sec') && ks.some(k => k !== 'sec') ? 'Tout dépend de la trajectoire de la perturbation : si elle passe un peu plus loin, la journée reste sèche.'
     : ks.every(k => k === 'sec') ? 'Les versions hésitent sur la masse d’air : douce si le flux du sud-ouest tient, plus fraîche s’il tourne au nord.'
     : 'Les versions sont d’accord sur la pluie, moins sur sa quantité : tout dépend de la vigueur de la perturbation.';
@@ -3742,11 +3774,11 @@ function scenarios(G, d, i) {
   const ecart = s => Math.abs(Math.log1p(s.P) - Math.log1p(eau)) + .15 * (Math.abs(s.hi - d.hi) + Math.abs(s.lo - d.lo));
   const In = S.filter(s => s.k === kN && dedans(s)), nous = In.length ? In.reduce((b, s) => ecart(s) < ecart(b) ? s : b, In[0]) : null;
   const Pm = S.map(s => s.P), entre = !nous && S.length > 1 && eau > Math.min(...Pm) && eau < Math.max(...Pm);
-  return { S, V, N, kp, pourquoi, nous, entre, eau, oH, t0, i, fam: G.fam }; }
+  return { S, V, N, kp, pourquoi, nous, entre, eau, oH, oT, z, mod: !!G.sf6, t0, i, fam: G.fam }; }
 // scénarios d'un jour peu sûr, calculés quand le navigateur a un moment (c : lieu, ou null pour ne rien calculer) : undefined en attendant, null si indisponibles
 const useSc = (c, d, i) => { const [R, setR] = useState(undefined);
   useEffect(() => { if (!c) { setR(undefined); return; } let ok = true; setR(undefined);
-    const go = () => scLieuM(c.la, c.lo).then(G => { if (!ok) return; let r = null; try { r = G ? scenarios(G, d, i) : null; } catch { r = null; } setR(r); });
+    const go = () => scLieuM(c.la, c.lo).then(G => { if (!ok) return; let r = null; try { r = G ? scenarios(G, d, i, zde(c)) : null; } catch { r = null; } setR(r); });
     const ri = window.requestIdleCallback, id = ri ? ri(go, { timeout: 2500 }) : setTimeout(go, 1200); return () => { ok = false; ri ? cancelIdleCallback(id) : clearTimeout(id); }; }, [c ? c.id : '', i]);
   return R; };
 // un seul scénario (tous les types de temps des versions regroupés) alors que la fiabilité est moyenne ou basse : d'où vient le doute ?
@@ -3782,7 +3814,7 @@ const ScBt = ({ d, c, i, n }) => { const [o, setO] = useState(false), inc = d.co
 function ScF({ d, c, i, x, ev }) {
   const [G, setG] = useState(undefined), [plus, setPlus0] = useState(false), setPlus = v => { if (v && ev) ev('donnees'); setPlus0(v); };
   useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); return () => { ok = false; }; }, [c.id]);
-  const R = G ? scenarios(G, d, i) : null, lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : SCB && R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
+  const R = G ? scenarios(G, d, i, zde(c)) : null, lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : SCB && R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
   const titre = `${MAJ(d.p.j)} ${d.p.d} : ${R ? (R.S.length > 1 ? R.S.length + ' scénarios' : 'un seul scénario') : 'scénarios'}`;
   const np = R ? (R.eau < 1 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm` : `${cu(d.rn)}${NB}mm de pluie`) : '';
   const sous = f3Sous(d) || (!d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}${R && R.S.length === 1 ? ' : les modèles s’accordent sur le temps du jour' : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')} : les prévisions ne sont pas toutes d’accord`);
@@ -4018,14 +4050,24 @@ const s2cm = n => `${Math.max(1, Math.round(n))}${NB}cm`;
 // moments de la neige des modèles qui la voient : ceux où elle fait au moins 1 cm, sinon le plus enneigé (même règle que la raison, fiab_v3._moment_n)
 const s2MomN = a => { const k = [0, 1, 2, 3].filter(q => a[q] >= 1); return k.length ? k : a.some(v => v > 0) ? [a.indexOf(Math.max(...a))] : []; };
 const s2CaseN = n => html`<span class="s2-c s2-cn" style=${`--p:${Math.min(1, Math.sqrt(n / 8)).toFixed(2)}`} title=${`neige, ${s2cm(n)}`}>${s2cm(n)}</span>`;
-function S2Mod({ J, d, nous, pea }) {
+// ligne « Ensemble GEFS » (médiane des 31 versions, collecte) : la collecte ne donne pas sa neige ; on la tire des versions GEFS du panache, avec la règle
+// pluie / neige des scénarios (scPart) : part de neige de leur eau, par moment (tranches de 6 h) et sur le jour, appliquée à la pluie de la ligne.
+// Montrée comme pour les autres modèles : dès 1 cm dans la journée (18/12 ; avant, toujours des mm, même par −5 °C à 1 800 m)
+const scEnsNe = (R, m, d) => { const f = R && (R.fam || []).find(x => x.id === 'gefs'); if (!f || m.r == null) return null;
+  const V = R.V.filter(v => v.m >= f.debut && v.m < f.debut + f.n && v.P >= 1); if (V.length < 3) return null;
+  const fr_ = ks => { let a = 0, b = 0; for (const v of V) for (const k of ks) { a += v.q[k] * (v.f ? v.f[k] : 0); b += v.q[k]; } return b > 0 ? a / b : 0; };
+  const r = CMM((d.lo + (m.dn || 0)) + 1), cm = m.r * fr_(R.kp.map((_, k) => k)) * r; if (!(cm >= 1)) return null;
+  const ne = m.mo ? S2MOM.map((n, q) => { const ks = R.N.map((x, k) => x.n === n ? k : -1).filter(k => k >= 0); return ks.length && m.mo[q] != null ? m.mo[q] * fr_(ks) * r : 0; }) : null;
+  return { cm, ne }; };
+function S2Mod({ J, d, nous, pea, R }) {
   const det = J.mods.some(m => m.mo), lig = (n, sd, mo, r, lo, hi, cls = '', ne = null, cm = 0) => html`<div class=${'s2-r' + cls}><span class="scm-n"><b>${n}</b>${sd && html`<small>${sd}</small>`}</span>
     ${det && html`<span class="s2-f">${mo ? mo.map((v, q) => s2Case(v, ne ? ne[q] : 0)) : [0, 1, 2, 3].map(() => s2Case(null))}</span>`}<span class="s2-p">${r < .05 ? 'sec' : s2mm(r) + NB + 'mm'}${cm >= 1 ? html`<small class="s2-pcm">${s2cm(cm)}</small>` : ''}</span><span class="scm-v">${lo == null ? '—' : fr(Math.round(lo)) + '°'}</span><span class="scm-v">${hi == null ? '—' : fr(Math.round(hi)) + '°'}</span></div>`;
   const ord = ['aro', 'ifs', 'arp', 'icon', 'ch2', 'gfs', 'ens'], L = [...J.mods].sort((a, b) => ord.indexOf(a.k) - ord.indexOf(b.k));
+  const me = J.mods.find(m => m.k === 'ens'), EN = me ? scEnsNe(R, me, d) : null;
   return html`<div class="s2">
-    <div class=${'s2-r s2-h' + (det ? '' : ' s2-nd')}><span/>${det && html`<span class="s2-f">${S2MOM.map(m => html`<span>${m}</span>`)}</span>`}<span class="s2-p">${d.sn > 0 || J.mods.some(m => m.cm >= 1) ? 'Pluie, neige' : 'Pluie'}</span><span class="scm-v">Mini</span><span class="scm-v">Maxi</span></div>
+    <div class=${'s2-r s2-h' + (det ? '' : ' s2-nd')}><span/>${det && html`<span class="s2-f">${S2MOM.map(m => html`<span>${m}</span>`)}</span>`}<span class="s2-p">${d.sn > 0 || EN || J.mods.some(m => m.cm >= 1) ? 'Pluie, neige' : 'Pluie'}</span><span class="scm-v">Mini</span><span class="scm-v">Maxi</span></div>
     ${lig('Notre prévision', '', det ? nous : null, (d.R || 0), d.lo, d.hi, ' s2-nous' + (det ? '' : ' s2-nd'))}
-    ${L.map(m => lig(S2N[m.k][0], S2N[m.k][1] + (m.k === 'ens' ? '' : ''), m.mo, m.r, d.lo + m.dn, d.hi + m.dx, det ? '' : ' s2-nd', m.ne, m.cm))}
+    ${L.map(m => { const e = m.k === 'ens' ? EN : null; return lig(S2N[m.k][0], S2N[m.k][1] + (m.k === 'ens' ? '' : ''), m.mo, m.r, d.lo + m.dn, d.hi + m.dx, det ? '' : ' s2-nd', e ? e.ne : m.ne, e ? e.cm : m.cm); })}
     ${pea && html`<div class="s2-r s2-pe"><span class="scm-n"><b>Chances de pluie</b><small>ensemble AROME (PE-AROME)</small></span><span class="s2-f">${pea.map(v => html`<span class="s2-c s2-cp" style=${`--q:${(v / 100).toFixed(2)}`}>${v}${NB}%</span>`)}</span><span class="s2-p s2-pn">au moins 1${NB}mm en 3${NB}h</span></div>`}
   </div>`; }
 // tableau des ensembles mondiaux (repris de ScMod : une ligne par ensemble, fourchette de la moitié centrale de ses versions)
@@ -4045,7 +4087,7 @@ function ScF2({ d, c, i, x, ev }) {
   const [G, setG] = useState(undefined), [L, setL] = useState(undefined), [av, setAv0] = useState(false), [plus, setPlus0] = useState(false);
   const setAv = v => { if (v && ev) ev('avis'); setAv0(v); }, setPlus = v => { if (v && ev) ev('donnees'); setPlus0(v); };
   useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); s2Lieu(c).then(l => ok && setL(l || null)).catch(() => ok && setL(null)); return () => { ok = false; }; }, [c.id]);
-  const D_ = isoP(s2T0(i) + 432e5), J = L ? s2Jour(L, D_) : null, R = G ? scenarios(G, d, i) : null, nous = s2Nous(d), pea = J && J.mode === 'h' ? s2Pea(c, i) : null;
+  const D_ = isoP(s2T0(i) + 432e5), J = L ? s2Jour(L, D_) : null, R = G ? scenarios(G, d, i, zde(c)) : null, nous = s2Nous(d), pea = J && J.mode === 'h' ? s2Pea(c, i) : null;
   const ensP = J && J.mode === 'j' && Math.max(...J.w) > 0, fi = null;   // nouvelle fiabilité (s2Fi : accord AROME / ARPEGE / ICON) : à afficher seulement quand la liste des jours l'aura aussi, pour ne jamais montrer deux chiffres différents
   // pas encore de détail par modèle pour ce lieu (fichier m/ absent : avant la première collecte qui l'écrit, ou jour hors du fichier) : l'ancienne fenêtre
   if (L === null || (L && !J)) return html`<${ScF} d=${d} c=${c} i=${i} x=${x} ev=${ev}/>`;
@@ -4064,13 +4106,13 @@ function ScF2({ d, c, i, x, ev }) {
       <p class="sc-n">${s2Role(J)} Les scénarios ci-dessous viennent des ${nV} versions des ensembles mondiaux.</p>
       ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : R ? liste() : html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>`}
       ${R && R.pourquoi && html`<p class="sc-pq"><b>Ce qui fera pencher la balance</b>${R.pourquoi}</p>`}
-      <h3 class="s2-t">Les modèles de notre mélange</h3><${S2Mod} J=${J} d=${d} nous=${nous}/>
+      <h3 class="s2-t">Les modèles de notre mélange</h3><${S2Mod} J=${J} d=${d} nous=${nous} R=${R}/>
       ${ph && html`<p class="sc-pq">${ph}</p>`}
       ${R && html`<h3 class="s2-t">Les ensembles, un par un</h3><${S2Ens} R=${R} G=${G}/>`}
       ${R && html`<button type="button" class="sc-plus" aria-expanded=${plus} onClick=${() => setPlus(!plus)}>${plus ? 'Masquer les données' : 'Voir les données'}<span aria-hidden="true">${plus ? '▴' : '▾'}</span></button>${plus && html`<${ScD} R=${R} G=${G} d=${d}/>`}`}` : html`
       <h3 class="s2-t">Ce qui fait notre prévision</h3>
       <p class="sc-n">${s2Role(J)}</p>
-      <${S2Mod} J=${J} d=${d} nous=${nous} pea=${pea}/>
+      <${S2Mod} J=${J} d=${d} nous=${nous} pea=${pea} R=${R}/>
       ${ph && html`<p class="sc-pq">${ph}</p>`}
       ${J.mode === 'h' && J.nh < 24 && html`<p class="scm-note">AROME couvre ${J.nh} heures de cette journée ; la fin de soirée vient du mélange des jours.</p>`}
       <div class="s2-av">
@@ -4210,7 +4252,7 @@ function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouver
   const setPlus = v => { if (v && ev) ev('donnees'); setPlus0(v); }, setDet = v => { if (v && ev) ev('detail'); setDet0(v); };
   useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); s2Lieu(c).then(l => ok && setL(l || null)).catch(() => ok && setL(null)); return () => { ok = false; }; }, [c.id]);
   useEffect(() => { if (!det || !L || H !== undefined) return; let ok = true; s3Dep(L.dep).then(h => ok && setH(h)); return () => { ok = false; }; }, [det, L]);
-  const jour = isoP(s2T0(i) + 432e5), J = L ? s2Jour(L, jour) : null, R = G ? scenarios(G, d, i) : null, nous = s2Nous(d), pea = J && J.mode === 'h' ? s2Pea(c, i) : null;
+  const jour = isoP(s2T0(i) + 432e5), J = L ? s2Jour(L, jour) : null, R = G ? scenarios(G, d, i, zde(c)) : null, nous = s2Nous(d), pea = J && J.mode === 'h' ? s2Pea(c, i) : null;
   if (L === null || (L && !J)) return html`<${ScF} d=${d} c=${c} i=${i} x=${x}/>`;
   const ensP = J && J.mode === 'j' && Math.max(...J.w) > 0, Ln = J ? s3Num(J) : [], eau = d.R || 0;
   const titre = `${MAJ(d.p.j)} ${d.p.d}`, sous = f3Sous(d) || (!d.conf ? 'Fiabilité bonne' : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')}`);
@@ -4233,7 +4275,7 @@ function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouver
   return html`<${FenD} t=${titre} sous=${sous} x=${x}>
     ${L === undefined ? html`<p class="sc-att">Chargement…</p>` : html`
     <p class="s3-np">Notre prévision : <b>${np}</b> · <span class="s3-nw">${fr(Math.round(d.lo))}° → ${fr(Math.round(d.hi))}°</span></p>
-    ${SCV4 ? html`<h3 class="s2-t">Ce qui fait notre prévision</h3><p class="sc-n">${s2Role(J)}</p><${S2Mod} J=${J} d=${d} nous=${nous} pea=${pea}/>
+    ${SCV4 ? html`<h3 class="s2-t">Ce qui fait notre prévision</h3><p class="sc-n">${s2Role(J)}</p><${S2Mod} J=${J} d=${d} nous=${nous} pea=${pea} R=${R}/>
       <p class="s3-ph">${s2Phrase(J, d, nous) || s3Phrase(Ln, d)}</p>` : html`<${S3Tab} L=${Ln} d=${d} nous=${nous}/>
     <p class="s3-ph">${s3Phrase(Ln, d)}</p>
     ${chance && html`<p class="s3-li">${chance}</p>`}`}

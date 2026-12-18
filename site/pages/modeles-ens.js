@@ -1,7 +1,7 @@
 // Page Cartes des modèles : groupe « Probabilités » (133 versions : ensembles GEFS de la NOAA, IFS ENS et AIFS ENS du CEPMMT) et panache de la ville choisie.
 // Données : d/modeles/ens/ (outils/cartes_ensembles.py --familles, job ens de cartes-modeles.yml) ; en secours, d/modeles/gefs/ (GEFS seul, job gefs),
 // quand la réunion manque ou a plus de 12 h de retard sur GEFS (même règle que outils/essai_site.sh) — index.json, <carte><seuil>_hXX.webp,
-// val_<carte>_hXX.bin (int16, grille 0,25° : P seuil 1, 2, 3 en %, moyenne, maximum), panache/<i>_<j>.bin (int16 [t850, t2m, pluie 6 h][membre][échéance]).
+// val_<carte>_hXX.bin (int16, grille 0,25° : P seuil 1, 2, 3 en %, moyenne, maximum), panache/<i>_<j>.bin (int16 [t850, t2m, pluie 6 h(, neige 6 h depuis le 18/12 : ignorée ici)][membre][échéance]).
 // Branché par pages/modeles.js : window.EMB_ENS({ root, ville, villeAuto, recherche, actif }) -> { ouvre, ferme, actif } ; tout est dessiné dans le calque [data-r="ensl"] posé sur la carte.
 // Ville du panache : celle du site, dans l'ordre de l'accueil (EMB.villeAuto : ville courante ou dernière consultée, favoris, position déjà autorisée,
 // ville devinée par l'adresse IP), Paris en dernier recours ; suivie quand elle change (événement emb-ville). Le nom, avec un chevron, ouvre la recherche
