@@ -1,0 +1,56 @@
+name: Hameaux (villages et lieux-dits habités)
+# Manuel, une fois (puis une fois par an environ, ou après outils/voisins.py ou une mise à jour de communes.json) :
+#  - villages et lieux-dits habités qui ne sont pas des communes (Chinaillon, Lachenal, Saint-Hugues…) : France d'après l'IGN (BD TOPO, Licence
+#    Ouverte), Belgique, Suisse, Luxembourg d'après OpenStreetMap (hameaux, ODbL) ; quartiers de ville écartés (outils/hameaux.py) ;
+#  - fichiers à part, lus par le site seulement pendant une recherche (outils/hameaux_integrer.py -> site/complements/hameaux/ et
+#    site/complements/hameaux.json pour la collecte ; communes.json et les fichiers du démarrage inchangés) ;
+#  - adresses /<nom>-<code postal> et plan du site (outils/seo_lieux.py) ; le tout publié sur la branche « hameaux-donnees » (sans historique).
+# Rien n'est poussé sur essai : relire d'abord journal.txt et hameaux/sources.json (comptes, écartés par règle, lieux témoins, comparaison IGN /
+# OpenStreetMap, nombre de lignes de prévision ajoutées), puis :
+#   git fetch origin hameaux-donnees && git checkout origin/hameaux-donnees -- site/complements/hameaux site/complements/hameaux.json site/seo
+# Lancement : gh workflow run hameaux.yml -f code=recherche-hameaux   (code : branche qui contient outils/hameaux.py ; « essai » une fois fusionnée)
+# Durée attendue : 30 à 90 min (WFS de l'IGN tuile par tuile, contours des communes, Overpass, tuiles de relief).
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: 'Branche du code (outils/hameaux.py, outils/hameaux_integrer.py, outils/seo_lieux.py)'
+        default: 'recherche-hameaux'
+      source_france:
+        description: 'Source des lieux français : ign (BD TOPO, par défaut) ou osm (OpenStreetMap)'
+        default: 'ign'
+permissions:
+  contents: write
+concurrency:
+  group: hameaux
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash   # avec pipefail : une erreur de python passe la commande « | tee » en échec
+jobs:
+  hameaux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.code || 'recherche-hameaux' }}" }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      # shapely : commune de chaque lieu-dit (point dans les contours des communes)
+      - run: pip install -q numpy scipy pillow requests shapely
+      - name: Villages et lieux-dits (IGN BD TOPO, contours des communes, OpenStreetMap, relief)
+        env: { FR_SOURCE: "${{ inputs.source_france || 'ign' }}", FR_COMPARE: '1' }
+        run: python outils/hameaux.py 2>&1 | tee journal.txt
+      - name: Fichiers à part (site/complements/hameaux), adresses et plan du site
+        run: |
+          python outils/hameaux_integrer.py 2>&1 | tee -a journal.txt
+          python outils/seo_lieux.py 2>&1 | tee -a journal.txt
+      - name: Publication sur la branche hameaux-donnees
+        if: always()
+        run: |
+          mkdir -p pub/site/complements; cp journal.txt pub/ 2>/dev/null || true; cp -r sortie/hameaux pub/ 2>/dev/null || true
+          if [ -f site/complements/hameaux/index.json ]; then cp -r site/complements/hameaux site/complements/hameaux.json pub/site/complements/ && cp -r site/seo pub/site/
+          else echo "pas de site/complements/hameaux/index.json : fichiers du site non publiés (voir le journal)" | tee -a pub/journal.txt; fi
+          cd pub && git init -q -b r && git add -A
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Hameaux : villages et lieux-dits (code ${{ inputs.code || 'recherche-hameaux' }}, $(date -u +%F))"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:hameaux-donnees
