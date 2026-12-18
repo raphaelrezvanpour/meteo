@@ -3379,7 +3379,7 @@ function HeuresV({ S, c, t, setT, grand }) {
   const pl = ks.map((k, i) => colH(S, i && ks[i - 1] >= k0 ? ks[i - 1] + 1 : k, k)), rmax = Math.max(1.5, ...pl.map(p => p[0]));
   const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) ? ks.indexOf(t) : 0, pp = S.pp && ks.some(k => S.pp[k] != null), cf = pp ? peaConf(S, k0) : null, PR = S.pr || S.pp;
   const glisse = dx => ref.current && ref.current.scrollBy({ left: dx, behavior: 'smooth' });
-  /* bords de la frise (demande de Raph, 18/12) : tout à gauche, pas de flèche ‹ ni de fondu à gauche ; tout à droite, pas de flèche › ni de fondu à droite.
+  /* bords de la frise (demande de Raph, 18/12) : tout à gauche, pas de fondu à gauche ; tout à droite, pas de fondu à droite (les flèches restent affichées).
      Attributs data-deb / data-fin posés sur la section (Preact n'y touche pas), recalculés au défilement, au redimensionnement et quand la frise change. */
   const bords = () => { const el = ref.current, h = el && el.closest('.vm-hh'); if (!h) return; const g = el.scrollLeft <= 2, d = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
     if (g) h.dataset.deb = '1'; else delete h.dataset.deb; if (d) h.dataset.fin = '1'; else delete h.dataset.fin; };

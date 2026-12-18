@@ -2765,9 +2765,7 @@ b.s3-l{font-weight:700}
 @media(max-width:900px){.ap-bulle{left:10px;right:10px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom))}.ap-t strong{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.ap-bulle{animation:none}}
 
-/* Heure par heure : fondu et flèches seulement du côté où il reste des heures à voir (18/12) ; jamais de fondu à gauche quand la colonne
+/* Heure par heure : fondu seulement du côté où il reste des heures à voir (18/12 ; les deux flèches restent toujours affichées, choix de Raph) ; jamais de fondu à gauche quand la colonne
    des libellés (Plus de données) est collée à gauche : les heures glissent dessous, le fondu brouillait les libellés */
 .vm-hh[data-deb] .vm-scr,.vm-scr.v2on{--fg:0px}
 .vm-hh[data-fin] .vm-scr{--fd:0px}
-.vm-hh .vm-fl{transition:opacity .15s}
-.vm-hh[data-deb] .vm-fl.fg,.vm-hh[data-fin] .vm-fl.fd{opacity:0;visibility:hidden;pointer-events:none}
