@@ -218,6 +218,16 @@ def verifie(lieu, nom, heure, jours):
                 if hi < A - tol or lo > B + tol: err('fiab-fourchette', f"raison « {sous} » mais notre tableau fait {lo:.1f}–{hi:.1f} mm{f' jusqu’à {H} h' if H else ''} (phrase : {ph})")
             if re.search(r'[Tt]emps sec pour (presque )?tous', sous) and [o for o in Ws if o['u'] == 'mm' and o['q'] >= 1]: err('fiab-sec', f"raison « {sous} » mais pluie d'au moins 1 mm dans le tableau")
             if re.search(r'[Pp]luie pour (presque )?tous', sous) and not Ws: err('fiab-sec', f"raison « {sous} » mais tableau sec")
+            if re.search(r'[Tt]out au plus quelques gouttes', sous) and [o for o in Ws if o['u'] == 'mm' and o['q'] >= 1]: err('fiab-sec', f"raison « {sous} » mais pluie d'au moins 1 mm dans le tableau")
+            # fourchette de température des ensembles (« maxi entre 1 et 9° », fiab_v3._phrase_ens, site f3Temp) : centrée sur le maxi (mini) de « Notre
+            # prévision » de la fenêtre, et encadre le plus haut (bas) des températures du tableau
+            for mt in re.finditer(r'(maxi|mini) entre ([−-]?\d+) et ([−-]?\d+)°', sous):
+                a, b = deg(mt.group(2)), deg(mt.group(3)); T = [o['t'] for o in L if o.get('t') is not None]
+                mn = re.search(r'([−-]?\d+)° → ([−-]?\d+)°', (sc.get('np') or '')); v = (deg(mn.group(2)) if mt.group(1) == 'maxi' else deg(mn.group(1))) if mn else None
+                if v is not None and abs((a + b) / 2 - v) > .5: err('fiab-temp', f"« {mt.group(0)} » mais notre prévision {sc.get('np')}")
+                x = max(T) if mt.group(1) == 'maxi' else min(T) if T else None
+                if x is not None and not a - .5 <= x <= b + .5: err('fiab-temp', f"« {mt.group(0)} » mais {mt.group(1)} du tableau {x}° ({T})")
+            if re.search(r'à ±\d+° près', sous): err('fiab-temp', f"fourchette de température non écrite par le site : « {sous} »")
         # chiffres de la phrase non couverts par une règle
         reste = re.sub(r'\([^)]*\)|rafales jusqu’à \d+ km/h|neige dès [\d ]+ m|\(maxi [−-]?\d+°\)|\([+−]\d+°\)', '', ph)
         if re.search(r'\d', reste): err('chiffre-inconnu', f"chiffre non vérifié dans « {reste} »")

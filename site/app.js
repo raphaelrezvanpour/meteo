@@ -3608,14 +3608,19 @@ const FIAB3 = QS.get('fiab') !== 'v2', F3N = ['fiable', 'moyenne', 'incertaine']
 const f3Charge = (c, S) => !FIAB3 ? Promise.resolve(false) : (F3L[c.id] || (F3L[c.id] = s2Lieu(c).catch(() => null))).then(L => { if (!L || !L.M.f3 || !L.M.f3t) return false; const { M, row } = L; let n = 0;
   [...S.week, ...(S.jx || [])].forEach((d, i) => { if (d.f3) return; const j = (M.f3j || M.jours).indexOf(isoP(s2T0(i) + 432e5)), f = j >= 0 ? M.f3[j] : null, v = f ? f[0][row] : null;
     if (v == null || f[1][row] == null) { if (i >= 7 && d.fi != null) { d.conf = ''; d.fi = null; n++; } return; }   // jour sans fiabilité v3 : pas d'ancien pourcentage à côté des nouveaux mots
-    d.f3 = { n: v, r: f3Accorde(M.f3t[f[1][row]], s2Jour(L, isoP(s2T0(i) + 432e5))), s: f[2] }; d.conf = F3CONF[v]; d.fi = null; n++; }); return n > 0; }).catch(() => false);
+    d.f3 = { n: v, r: f3Accorde(M.f3t[f[1][row]], s2Jour(L, isoP(s2T0(i) + 432e5)), d, f[2]), s: f[2] }; d.conf = F3CONF[v]; d.fi = null; n++; }); return n > 0; }).catch(() => false);
 // fourchette de pluie de la raison (« seule la quantité varie un peu (0,9 à 2,3 mm) ») reprise des totaux des modèles que montre le tableau de la fenêtre
 // Scénarios : le calcul (fiab_v3.py) part des pluies brutes, le tableau de leurs moments arrondis, et peut compter un modèle que le tableau n'a pas
 // (ARPEGE au bout de sa portée) ; écrire deux chiffres différents au même endroit ne se justifie pas (vérification du 17/12)
 // Jour heure par heure qu'AROME ne couvre pas en entier (J.nh < 24) : la phrase des modèles ne vaut que pour ses heures ; elle commence donc par « Jusqu'à 19 h, »
 // (avant : « Fiable : … seule la quantité varie (3 à 9,7 mm) » à côté de nos 21 mm, dont 15 le soir, audit du 18/12). La collecte compare aussi la fin de
 // journée (fiab_v3.pire) : quand elle décide, sa phrase commence déjà par « Après 19 h, ».
-const f3Accorde = (t, J) => { if (!t || !J) return t; const L = J.mods.filter(m => m.k !== 'ens' && m.r != null);
+// Au-delà de J+4 (ensembles), la fourchette de température vient de la collecte en écart (« maxi à ±4° près ») : écrite ici autour du maxi ou du mini
+// que montre le jour (« maxi entre 1 et 9° »), si bien que les deux chiffres ne contredisent jamais le tableau (fiab_v3._phrase_ens, critique du 18/12).
+const f3Temp = (t, d) => !t || !d ? t : t.replace(/(maxi|mini) à ±(\d+)° près/, (a, k, h) => { const x = k === 'maxi' ? d.hi : d.lo, v = typeof x === 'number' ? Math.round(x) : NaN; return Number.isFinite(v) ? `${k} entre ${fr(v - +h)} et ${fr(v + +h)}°` : a; });
+// Jours des ensembles (s = 'e') : la fourchette de pluie est celle des scénarios ; la remplacer par les totaux d'IFS et de GFS donnait
+// « pluie pour presque tous les scénarios ; seule la quantité varie (0,2 à 0,3 mm) » ou « un peu de pluie possible (0 à 0,1 mm) » (audit du 18/12)
+const f3Accorde = (t, J, d, s) => { t = f3Temp(t, d); if (!t || !J || s === 'e') return t; const L = J.mods.filter(m => m.k !== 'ens' && m.r != null);
   const pre = s => J.mode === 'h' && J.nh < 24 && !/^Après /.test(s) ? `Jusqu’à ${J.nh}${NB}h, ${s.charAt(0).toLowerCase()}${s.slice(1)}` : s;
   if (L.length < 2) return pre(t);
   const x = Math.min(...L.map(m => m.r)), y = Math.max(...L.map(m => m.r));
