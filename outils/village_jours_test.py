@@ -88,8 +88,8 @@ def variante(cal=(.03, .97), ech=(1 / 3., 3.), est=None, tw=False, debut=False):
     return dict(pn=100 * pn, l7=l7, pk=P_['pk'])
 VAR = dict(V0=dict(), V1=dict(est=200.), V2=dict(est=200., tw=True, debut=True), V2m=dict(est=200., tw=True), V3=dict(est=200., tw=True, ech=(1 / 3., 1.5)), V4=dict(est=200., tw=True, cal=(.1, .9)),
            V5=dict(est=200., tw=True, ech=(1 / 3., 1.5), cal=(.1, .9)))
-NV = dict(V0='version précédente (part brute, ARPEGE estimé compté)', V1='+ iso 0 estimé : part au relief si proche, sinon hors neige', V2='V1 + borne du thermomètre mouillé (température du début du pas)',
-          V2m='V2, température moyenne du pas (retenue)',
+NV = dict(V0='version précédente (part brute, ARPEGE estimé compté)', V1='+ iso 0 estimé : part au relief si proche, sinon hors neige', V2='V1 + plafond large, température du début du pas',
+          V2m='V2, température moyenne du pas, plafond large (Tw 1,5 / 2 / 2,5 / 3 °C : 100 / 70 / 30 / 0 %, retenue)',
           V3='V2m + échelle <= 1,5', V4='V2m + échelle seulement si part au relief 10-90 %', V5='V2m + échelle <= 1,5 et part 10-90 %')
 RV = {k: variante(**v) for k, v in VAR.items()}
 
@@ -158,6 +158,7 @@ if MODE == 'communes':
         t = ty_(R_['pn']); m = pl_ & np.isfinite(R_['pn'])
         inc = m & (((ZLl >= R_['l7']) & (R_['pn'] < 70)) | ((ZLl < R_['l7']) & (R_['pn'] >= 70)))
         print(f'{k} {NV[k]} : pluie / mêlée / neige {[int((m & (t == x)).sum()) for x in range(3)]} ; neige à +2 °C ou plus {int((m & (t == 2) & (TL_ >= 2)).sum())} (moyenne du pas >= 2 °C : {int((m & (t == 2) & (TM_ >= 2)).sum())}) ; '
+              f'neige par Tw (moyenne du pas) > 2 °C {int((m & (t == 2) & (MO.tw_stull(TM_, HM_) > 2)).sum())}, entre 1,5 et 2 °C {int((m & (t == 2) & (MO.tw_stull(TM_, HM_) > 1.5) & (MO.tw_stull(TM_, HM_) <= 2)).sum())} ; '
               f'pluie -> mêlée {int((m & (tyA == 0) & (t == 1)).sum())}, pluie -> neige {int((m & (tyA == 0) & (t == 2)).sum())} ; incohérences limite / part {int(inc.sum())}')
     # 1) neige à +2 °C ou plus, version précédente (V0)
     R0 = RV['V0']; t0_ = ty_(R0['pn']); A1 = pl_ & (t0_ == 2) & (TL_ >= 2)
