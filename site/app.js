@@ -623,8 +623,10 @@ const twb = (T, H) => { if (T == null) return 9; if (H == null) return T; const 
 // Lieu au-dessus de z70 : neige ; entre z30 et z70 : mêlée ; sous z30 : pluie. Sans altitude ou sans limite : thermomètre mouillé au lieu (température et
 // humidité), même règle qu'AROME-PI : neige sous 0,8 °C, mêlée de 0,8 à 1,2 °C, pluie au-delà. Garde-fous : thermomètre mouillé ≤ 0 °C neige, ≥ 2,5 °C pluie.
 // La neige mêlée tient peu : elle compte en mm d'eau, jamais en cm (en-tête, créneaux, phrase).
-const PNB = 250, typeP = (t, h, z, B) => { const tw = twb(t, h ?? 90); if (tw <= 0) return 2; if (tw >= 2.5) return 0;
-  if (z != null && B) return z >= B.hi ? 2 : z >= B.lo ? 1 : 0; return tw < .8 ? 2 : tw <= 1.2 ? 1 : 0; };
+// 18/12 : avec une bande, c'est elle seule qui décide (elle porte déjà l'air froid au sol, voir bandeF) ; garde-fou gardé : pluie dès un thermomètre
+// mouillé de 2,5 °C. Avant, « thermomètre mouillé <= 0 °C : neige » passait avant la bande : neige au lieu sous une limite affichée plus haut.
+const PNB = 250, typeP = (t, h, z, B) => { const tw = twb(t, h ?? 90); if (tw >= 2.5) return 0;
+  if (z != null && B) return z >= B.hi ? 2 : z >= B.lo ? 1 : 0; if (tw <= 0) return 2; return tw < .8 ? 2 : tw <= 1.2 ? 1 : 0; };
 const moy = a => sum(a) / a.length, r1 = x => Math.round(x * 10) / 10, CAT = v => v >= .95 ? 'Gris' : v > .7 ? 'Très nuageux' : v > .35 ? 'Éclaircies' : v >= .15 ? 'Passages nuageux' : 'Dégagé';
 function serie(c) {
   if (CACHE[c.id]) return CACHE[c.id];
@@ -700,7 +702,7 @@ function serie(c) {
   // ty : pluie, mêlée ou neige de chaque pas (typeP) : altitude du lieu et bande pluie-neige (AROME tant qu'il la donne, sinon z70 = iso 0 − 300 m, − 375 m dès 1 mm/h (LNE),
   // comme le ✱ du tableau, lim7), sinon thermomètre mouillé ; avant : neige sous 0,8 °C, pluie au-dessus, jamais mêlée
   const zM = zde(c), tyM = (i, r) => { if (!(r > 0)) return null; const du = J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : 3, h = J.h && J.h[c.i] ? J.h[c.i][i] : null, z0 = J.z0 && J.z0[c.i] ? J.z0[c.i][i] : null;
-    let L = zM != null && typeof lpnB === 'function' ? lpnB(c, s, it[i], z0, T[i], zM, { r: r / du, h }) : null; if (L == null) { const hi = l7J(i, z0, r / du); if (hi != null) L = { lo: hi - PNB, hi }; } return typeP(T[i], h, zM, L); };
+    let L = zM != null && typeof lpnB === 'function' ? lpnB(c, s, it[i], z0, T[i], zM, { r: r / du, h }) : null; if (L == null) { const hi = l7J(i, z0, r / du); if (hi != null) L = bandeF({ lo: hi - PNB, hi }, z0, T[i], zM, { r: r / du, h }); } return typeP(T[i], h, zM, L); };
   // neige à 70 % d'un pas du mélange (m) : celle de la collecte (l7, profil IFS : thermomètre mouillé et intensité, voir collecte.limite_neige), sinon
   // l'estimation iso 0 − 300 m (− 375 m dès 1 mm/h, LNE ; avant le 17/12 : − 175 / − 275 m)
   // l7 vient du profil d'IFS seul, l'iso 0 affiché du mélange : gardé entre GXI et LNI sous cet iso 0 (basI, capI)
@@ -1670,7 +1672,7 @@ const LNS = .75, lpnR = (c, S, t, q = .7) => { const p = piLim(c, t, q); if (p !
 // Arrondie à 100 m sans repasser sous le plancher (rndI). Le plancher ne joue jamais quand il gèle presque sur place (basI), seul cas où la règle
 // « il gèle presque sur place » ci-dessous abaisse la limite.
 const lpnK = (c, S, t, tl, z, iso, o) => { const R = lpnR(c, S, t), v0 = R ? R.v : isoOk(iso, tl, z) ? iso - LNE(o && o.r) : null; if (v0 == null) return null;
-  const f = basI(-Infinity, iso, tl, z, o), v = Math.max(v0, f), vz = capI(z != null && tl != null && tl <= 1 ? Math.min(v, z + (tl - 1) / .0065) : v, iso, tl, z);
+  const f = basI(-Infinity, iso, tl, z, o), v = Math.max(v0, f), vz = capI(gelS(v, z, tl), iso, tl, z);
   return Math.max(0, rndI(vz, f, 100)); };
 // ---------- limite pluie-neige toujours sous l'iso 0 (17/12) ----------
 // Bug vu par Raph le 17/12 (lieu de montagne) : « Neige dès 1 700 m » à 19 h et 20 h sous un iso 0 de 1 650 m. Cause : les deux ne sont pas calculés de la
@@ -1693,8 +1695,19 @@ const capI = (v, iso, t, z) => v == null || !isoOk(iso, t, z) ? v : Math.min(v, 
 // relief du modèle à ~10-20 km, iso 0 au lieu) ou d'heure, pas de la physique. Donc limite au moins iso 0 − 500 m, − 600 m dès 4 mm/h ou sous 70 %
 // d'humidité (o : { r: pluie mm/h, h: humidité % }, sans o : 600 m). Pas quand il fait 1 °C ou moins au lieu (air froid en bas, inversion : la neige
 // peut tomber bien plus bas que l'iso 0 du haut ; règle « il gèle presque sur place » de lpnK), ni avec un iso 0 incertain (isoOk).
+// ---------- air froid au sol : une seule règle pour la limite affichée ET le type pluie / mêlée / neige (18/12) ----------
+// Vu par Raph le 18/12 (Saint-Pierre-de-Chartreuse, mardi 22) : « Neige dès 800 m » sous le village (891 m) mais créneau « pluie et neige mêlées » en mm ;
+// 0,9 cm de neige au village avec l'iso 0 à 1 600 m. Causes : 1) la règle « il gèle presque sur place » (limite abaissée à l'altitude où l'air passe
+// à +1 °C) n'agissait que sur le chiffre affiché, pas sur la bande qui décide du type (tyM, lpnB) ; 2) le garde-fou « thermomètre mouillé <= 0 °C :
+// neige » passait avant la limite (et la formule de Stull sous-estime d'environ 0,3 °C le thermomètre mouillé près de 0 °C : -0,2 °C pour 1 °C et 87 %,
+// +0,2 °C en vrai) ; 3) dès 1 °C au lieu, plus de plancher sous l'iso 0 (neige 700 m sous l'iso 0).
+// Règle : « air froid au sol » (inversion, cuvette froide) = 0,5 °C ou moins au lieu (TFS). Alors seulement la limite peut descendre à plus de
+// GXI sous l'iso 0, et la règle « il gèle presque sur place » l'abaisse (gelS). Entre 0,5 et 1 °C, le lieu est au point 50/50 de la règle du thermomètre
+// mouillé : c'est la colonne d'air (iso 0, profil du modèle) qui tranche, plancher compris.
+const TFS = .5, froidS = t => t != null && t <= TFS;
+const gelS = (v, z, t) => v == null || z == null || !froidS(t) ? v : Math.min(v, z + (t - 1) / .0065);
 const GXI = o => o && !(o.r >= 4) && !(o.h != null && o.h < 70) ? 500 : 600;
-const basI = (v, iso, t, z, o) => v == null || !isoOk(iso, t, z) || (t != null && t <= 1) ? v : Math.max(v, iso - GXI(o));
+const basI = (v, iso, t, z, o) => v == null || !isoOk(iso, t, z) || froidS(t) ? v : Math.max(v, iso - GXI(o));
 // arrondi au pas p (m) qui ne repasse jamais sous le plancher f (iso 0 − GXI, -Infinity sans plancher : voir basI) : l'écart affiché (iso 0 à 50 m près)
 // ne dépasse alors jamais GXI ; f = basI(-Infinity, …) donne le plancher seul
 const rndI = (v, f, p) => Math.max(Math.round(v / p) * p, Math.ceil(f / p) * p);
@@ -1710,7 +1723,11 @@ const isoT = (c, S, t) => { const k = Math.round((t - ms(0)) / 36e5); return S &
 // (données d'AROME seulement, même heure ou voisine comme lpnK : sans elles, le type vient de la part de neige d'AROME au lieu ou du thermomètre mouillé)
 const lpnB = (c, S, t, iso, tl, z, o) => { const R = lpnR(c, S, t); if (!R) return null; let B;
   if (R.pi) B = { lo: piLim(c, t, .3), hi: R.v }; else { const lo = lpnT(c.la, c.lo, t + (1 + R.d) * 36e5, .3); B = { lo: lo == null ? R.v - PNB : lo + lpnSh(S, t) + (R.s || 0), hi: R.v }; }
-  const u = basI(B.hi, iso, tl, z, o) - B.hi; if (u > 0) return { lo: B.lo + u, hi: B.hi + u };
+  return bandeF(B, iso, tl, z, o); };
+// bande finale : plancher (basI), « il gèle presque sur place » (gelS, air froid au sol seulement), plafond (capI) ; la bande entière se déplace.
+// Mêmes corrections, dans le même ordre, que le chiffre affiché (lpnK, lim7) : le type et la limite ne peuvent plus se contredire.
+const bandeF = (B, iso, tl, z, o) => { const u = basI(B.hi, iso, tl, z, o) - B.hi; if (u > 0) B = { lo: B.lo + u, hi: B.hi + u };
+  const g = gelS(B.hi, z, tl); if (g < B.hi) B = { lo: B.lo - (B.hi - g), hi: g };
   const d = B.hi - capI(B.hi, iso, tl, z); return d > 0 ? { lo: B.lo - d, hi: B.hi - d } : B; };
 const lpn = (c, S, k0) => { if (!((S.r[k0] || 0) >= .1)) return null;  // seulement quand il tombe quelque chose maintenant
   if (piLim(c, ms(k0)) == null && !LPN) return lpnMG(c, S, k0); const z = zde(c), z30 = lpnK(c, S, ms(k0), S.tt[k0], z, isoT(c, S, ms(k0)), { r: S.r[k0], h: S.h[k0] });   // (nom ancien : c'est l'altitude de la neige à 70 %, voir typeP)
@@ -3312,7 +3329,10 @@ const LN7M = 1500, lim7 = (c, S, d, o, z, b) => { if (z == null || !(o.R >= .2) 
     // z70 du pas : celle de la collecte (g.l7, profil IFS), sinon iso 0 − 300 m (− 375 m dès 1 mm/h, LNE)
     // gardée entre GXI et LNI sous l'iso 0 (basI, capI ; arrondi sans repasser sous le plancher, rndI, comme lpnK)
     const i0 = g.l7 && g.l7[k] != null ? g.l7[k] : z0 != null ? z0 - LNE(rh) : null; if (i0 == null) return null; const f = basI(-Infinity, ic, tl, z, { r: rh, h: g.h ? g.h[k] : null }), iz = Math.max(i0, f);
-    v = Math.max(0, rndI(capI(tl != null && tl <= 1 ? Math.min(iz, z + (tl - 1) / .0065) : iz, ic, tl, z), f, 100)); }
+    v = Math.max(0, rndI(capI(gelS(iz, z, tl), ic, tl, z), f, 100)); }
+  // arrondi à 100 m du même côté du lieu que le type du créneau (18/12) : neige au lieu -> chiffre au plus à l'altitude du lieu ; pluie ou mêlée -> au-dessus
+  // (avant : 880 m arrondi à « 900 » au-dessus d'un village de 891 m enneigé, ou 860 m arrondi à « 900 » sous un créneau de pluie)
+  const s7 = o.ne ? 2 : o.me ? 1 : 0; if (s7 === 2 && v > z && v - z < 100) v = Math.floor(z / 100) * 100; else if (s7 < 2 && v <= z && z - v < 100) v = Math.floor(z / 100) * 100 + 100;
   return b ? v : v > z && v - z <= LN7M ? v : null; };   // b (maquette ?lpn=1) : valeur brute, même sous le lieu ou quand il y neige déjà
 const FLK7 = html`<svg class="t7fk" width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .6v8.8M1.2 2.8l7.6 4.4M1.2 7.2l7.6-4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
 // ---------- le résumé d'un jour, en une ou deux phrases (bandeau de chaque tableau jour par jour) ----------
