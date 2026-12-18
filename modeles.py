@@ -1274,6 +1274,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     WA = fen(RA); SEUIL = .2; vu = (WA >= SEUIL).astype('f4'); nb = np.ones_like(WA)
     for s, w in AU:
         X = O[id(s)]; W = fen(np.nan_to_num(X)); dispo = ~np.isnan(X); nb += dispo; vu += dispo & (W >= SEUIL)
+    # p3 (depuis le 18/12) : part des modèles (AROME, ARPEGE, ICON-EU) qui font tomber au moins 0,2 mm sur l'heure d'avant, l'heure et la suivante,
+    # c'est-à-dire la fenêtre exacte du risque PE-AROME que le site lit pour cette heure ([t − 1 h, t + 2 h], peaP). Le site affiche la moyenne des deux
+    # (grp7 et texte du jour) : mesure sur les relevés du 17/12 12 h au 18/12 9 h UTC (outils/pearome_moyenne_test.py), score de Brier (pluie
+    # >= 0,2 mm en 3 h) 0,135 avec PE-AROME seul, 0,118 avec la moyenne, sur les créneaux secs comme sur les pluvieux. pq (±2 h) reste pour le reste.
+    f3 = lambda X: np.array([np.nansum(X[max(0, i - 1): i + 2], axis=0) for i in range(nH)])
+    v3 = (f3(RA) >= SEUIL).astype('f4'); n3 = np.ones_like(v3)
+    for s, w in AU:
+        X = O[id(s)]; dispo = ~np.isnan(X); n3 += dispo; v3 += dispo & (f3(np.nan_to_num(X)) >= SEUIL)
     # pluie : méthode (3b) (l'heure du consensus, les intensités des trois modèles) ; la recette d'avant est calculée aussi (archivée, PLUIE_METHODE=ancienne)
     PM = 'ancienne' if os.environ.get('PLUIE_METHODE', '').strip().lower() in ('ancienne', 'old', '0') else '3b'
     R_OLD, f = pluie_ancienne(RA, [(O[id(s)], w) for s, w in AU])
@@ -1318,6 +1326,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         fr = np.where(S['r'][i] > .05, np.clip(S['n'][i] / np.maximum(S['r'][i], 1e-3), 0, 1), 0) if FRN is None else FRN[i]
         S['r'][i] = R_NEW[i]; S['n'][i] = S['r'][i] * fr
     S['pq'] = [np.round(100 * vu[i] / nb[i]) for i in range(nH)]
+    S['p3'] = [np.round(100 * v3[i] / n3[i]) for i in range(nH)]
     # fourchettes (écart entre modèles) : chaque modèle seul, heure par heure, et le mélange retenu
     FH = dict(T=TS, t={'aro': T0, **{n_: [vers(s_, 't', T) for T in TS] for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None}}, tm=[np.array(x, 'f4') for x in S['t']],
               p={'aro': RA, **{n_: O[id(s_)] for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None}}, pm=np.array(S['r'], 'f4'), dt=1)
@@ -1399,11 +1408,11 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             if len(SA): AR.update({f'st_mix_{k}': np.array(S[k], 'f4')[:, SA].astype('f2') for k in ('t', 'r', 'w')})
         except Exception as e: print('historique : vent / nuages / stations non archivés :', repr(e)[:150], flush=True)
         try:   # pluie (depuis le 17/12) : les deux recettes heure par heure (la vérification les compare chaque jour, outils/verif.py), le risque affiché (pq)
-            AR.update(pluie_methode=np.array(PM), r_old=np.asarray(R_OLD, 'f4')[:, :nA], mix_pq=np.array(S['pq'], 'f4')[:, :nA].astype('u1'))
+            AR.update(pluie_methode=np.array(PM), r_old=np.asarray(R_OLD, 'f4')[:, :nA], mix_pq=np.array(S['pq'], 'f4')[:, :nA].astype('u1'), mix_p3=np.array(S['p3'], 'f4')[:, :nA].astype('u1'))
             if R_3B is not None: AR['r_3b'] = np.asarray(R_3B, 'f4')[:, :nA]
             if R_3B_BRUT is not None and R_3B_BRUT is not R_3B: AR['r_3b_brut'] = np.asarray(R_3B_BRUT, 'f4')[:, :nA]   # 3b sans plafond (depuis le 18/12)
             if len(SA):
-                AR.update(st_r_old=np.asarray(R_OLD, 'f4')[:, SA].astype('f2'), st_mix_pq=np.array(S['pq'], 'f4')[:, SA].astype('u1'))
+                AR.update(st_r_old=np.asarray(R_OLD, 'f4')[:, SA].astype('f2'), st_mix_pq=np.array(S['pq'], 'f4')[:, SA].astype('u1'), st_mix_p3=np.array(S['p3'], 'f4')[:, SA].astype('u1'))
                 if R_3B is not None: AR['st_r_3b'] = np.asarray(R_3B, 'f4')[:, SA].astype('f2')
                 if R_3B_BRUT is not None and R_3B_BRUT is not R_3B: AR['st_r_3b_brut'] = np.asarray(R_3B_BRUT, 'f4')[:, SA].astype('f2')
         except Exception as e: print('historique : pluie des deux recettes / risque non archivés :', repr(e)[:150], flush=True)

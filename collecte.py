@@ -436,7 +436,7 @@ def semaine_run(la, lo, d, pas, zt=None):
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
 CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq', 'or', 'gl', 'so'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq', 'so'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
 # colonnes ajoutées après les tendances (pression mer, isotherme 0 °C) : un site plus ancien lit cles, jcles, tcles dans l'ordre et ignore la suite
-CC2, JC2 = ['pm', 'z0'], ['pm', 'z0', 'a', 'h', 'fi', 'rp', 'l7', 'lb', 'lh']   # jours : aussi la direction du vent, l'humidité (absentes des colonnes jcles), la fiabilité du jour (%, ens.py)
+CC2, JC2 = ['pm', 'z0', 'p3'], ['pm', 'z0', 'a', 'h', 'fi', 'rp', 'l7', 'lb', 'lh']   # jours : aussi la direction du vent, l'humidité (absentes des colonnes jcles), la fiabilité du jour (%, ens.py)
 # et la pluie de chaque pas (rp). Pourquoi rp : « tp » (jcles) est le cumul depuis le début du run, sur un octet à l'échelle logarithmique ; vers 30 à 45 mm de cumul,
 # un octet vaut ~1 mm, si bien que la pluie d'un pas de 3 h (différence de deux cumuls) ne pouvait valoir que 0 ou ~1 mm (Saint-Pierre-de-Chartreuse, lundi 21/12 :
 # créneaux à 0 ou 1 mm, risques de 100 % sur des créneaux « secs »). rp code la pluie du pas elle-même (de l'échéance i à i + 1, comme le site la calcule) sur la
@@ -445,8 +445,9 @@ CC2, JC2 = ['pm', 'z0'], ['pm', 'z0', 'a', 'h', 'fi', 'rp', 'l7', 'lb', 'lh']   
 # l7 : altitude où il tombe surtout de la neige (70 %), pas par pas, d'après le profil IFS (limite_neige), décalée comme l'iso 0 mélangé (modeles.melange) ;
 # le site s'en sert au-delà d'AROME (sinon iso 0 − 175 m comme avant).
 def octet2(k, x):
-    """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité et fiabilité % (par 0,4)."""
-    x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5, 'fi': lambda v: v * 2.5,
+    """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité et fiabilité % (par 0,4) ;
+    p3 (heures, depuis le 18/12) : part des modèles qui font tomber au moins 0,2 mm sur [t − 1 h, t + 2 h] (%, par 0,4 ; modeles.melange), moyennée par le site avec PE-AROME."""
+    x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'p3': lambda v: v * 2.5, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5, 'fi': lambda v: v * 2.5,
          'rp': lambda v: np.log1p(np.clip(v, 0, None) * 10) / np.log(2001) * 255, 'l7': lambda v: v / 20, 'lb': lambda v: v / 20, 'lh': lambda v: v / 20}[k](x)   # rp : pluie du pas (mm), 0 à ~196 mm (254)
     return np.where(np.isfinite(y), np.clip(np.round(np.nan_to_num(y)), 0, 254), 255).astype('uint8')
 def pluie_pas(jours, a, b):

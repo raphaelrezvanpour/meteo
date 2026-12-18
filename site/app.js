@@ -632,7 +632,7 @@ const PNB = 250, typeP = (t, h, z, B) => { const tw = twb(t, h ?? 90); if (tw >=
 const moy = a => sum(a) / a.length, r1 = x => Math.round(x * 10) / 10, CAT = v => v >= .95 ? 'Gris' : v > .7 ? 'Très nuageux' : v > .35 ? 'Éclaircies' : v >= .15 ? 'Passages nuageux' : 'Dégagé';
 function serie(c) {
   if (CACHE[c.id]) return CACHE[c.id];
-  const q = D.villes[c.i], w = a => a.slice(OFF - 1, OFF - 1 + N), w2 = a => a.slice(OFF, OFF + N), s = { t: w(q.t).map(Math.round), tt: w(q.t), r: w2(q.r), n: w2(q.n), g: w2(q.g), w: w(q.w), a: w(q.a), h: w(q.h), pq: q.pq ? w2(q.pq) : [], or: q.or ? w2(q.or) : [], gx: q.gl ? w2(q.gl) : [], cl: w(q.cl), so: q.so ? w2(q.so) : null, pm: q.pm ? w(q.pm) : null, z0: q.z0 ? w(q.z0) : null };
+  const q = D.villes[c.i], w = a => a.slice(OFF - 1, OFF - 1 + N), w2 = a => a.slice(OFF, OFF + N), s = { t: w(q.t).map(Math.round), tt: w(q.t), r: w2(q.r), n: w2(q.n), g: w2(q.g), w: w(q.w), a: w(q.a), h: w(q.h), pq: q.pq ? w2(q.pq) : [], or: q.or ? w2(q.or) : [], gx: q.gl ? w2(q.gl) : [], cl: w(q.cl), so: q.so ? w2(q.so) : null, pm: q.pm ? w(q.pm) : null, z0: q.z0 ? w(q.z0) : null, p3: q.p3 ? w2(q.p3) : null };
   // recalage sur les relevés voisins (recal : plusieurs stations, l'âge des relevés y est déjà pris en compte, d'où o.k sans limite de 90 min)
   { const r0 = typeof releve === 'function' ? releve(c) : null, o = (typeof recal === 'function' && recal(c)) || (r0 && r0.m <= 90 ? r0 : (typeof ecart === 'function' && ecart(c)) || r0), h0 = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1);
     if (o && (o.m <= 90 || o.k)) { const d = cl(o.tr ? o.d : o.t - s.tt[h0], -6, 6); s.rec = { d, o }; s.tt = s.tt.map((v, k) => k < h0 ? v : v + d * Math.exp(-(k - h0) / 5)); s.t = s.tt.map(Math.round); } }
@@ -651,6 +651,12 @@ function serie(c) {
     if (p1 && p1.sec && (s.r[hN] || 0) > 0 && !bru) { s.r[hN] = 0; s.n[hN] = 0; s.secRadar = true; }
     // l'ensemble PE-AROME a plusieurs heures de retard : quand le radar ne voit rien venir dans l'heure, on ne montre pas son risque pour maintenant et l'heure suivante
     if (p1 && p1.sec && !bru) for (const k of [hN, hN + 1]) if (s.pp[k] != null) s.pp[k] = null; }
+  // risque de pluie AFFICHÉ (s.pr : tableau des jours, ligne « Risque » et texte du jour) : moyenne du risque PE-AROME (s.pp, au moins 1 mm en 3 h) et de la
+  // part de nos modèles (AROME, ARPEGE, ICON-EU) qui font tomber au moins 0,2 mm sur la même fenêtre de 3 h (s.p3, collecte). Mesure du 18/12 sur les
+  // relevés (157 stations, 17/12 12 h → 18/12 9 h UTC) : quand PE-AROME dit 50 % ou plus et que notre quantité est sous 0,2 mm, il a plu (0,2 mm) 46 %
+  // des fois et 1 mm 9 % des fois, pour 71 % annoncés ; la moyenne colle aux fréquences réelles (score de Brier 0,135 → 0,118, créneaux secs comme pluvieux).
+  // PE-AROME brut reste pour l'indice de confiance (peaConf) et la fenêtre Scénarios, où il est nommé. Sans p3 (prévision plus ancienne) : PE-AROME seul.
+  s.pr = s.pp.map((p, k) => p == null ? null : s.p3 && s.p3[k] != null ? Math.round((p + s.p3[k]) / 2) : p);
   // pluie verglaçante : il pleut (au moins 70 % de liquide) alors que l'air est à 0 °C ou moins au sol. AROME ne fait tomber de la pluie
   // par air gelé au sol que s'il y a une couche douce au-dessus (la neige y fond) : c'est la signature « air doux en altitude, froid au sol ».
   // Les 6 premières heures, AROME-PI le dit aussi directement (types de précipitation 3 et 12, pi/lpn.json plan « vg ») : il suffit alors que le lieu
@@ -722,7 +728,7 @@ function serie(c) {
       so: J.so && J.so[c.i] ? x.map(i => { const v = J.so[c.i][i + 1]; return v == null || v < 0 ? -1 : v * (J.pas[i + 1] - J.pas[i]); }) : null,
       dt: x.map(i => J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : null), ts: x.map(i => it[i]) }; };   // dt : durée réelle de chaque pas (h), jusqu'à l'échéance suivante ; ts : son heure (ms)
   const jourS = (_, n) => { const p = paris(ms(0) + (n + 1) * 864e5), hs = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === p.k); let g, src;
-    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cl: z(s.cl), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), ty: z(s.ty), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pm: s.pm ? z(s.pm) : null, z0: s.z0 ? z(s.z0) : null, ts: hs.map(ms) }; src = 'Météo-France, AROME'; }
+    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cl: z(s.cl), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), ty: z(s.ty), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pr: z(s.pr), p3: s.p3 ? z(s.p3) : null, pm: s.pm ? z(s.pm) : null, z0: s.z0 ? z(s.z0) : null, ts: hs.map(ms) }; src = 'Météo-France, AROME'; }
     // fin de journée que la prévision AROME n'atteint pas encore (signalé par Raph le 16/12 à 5 h 25 : le tableau du lendemain s'arrêtait à 16 h, AROME 00 h
     // finissant à 18 h) : les pas suivants du mélange de modèles (19 h, 22 h) complètent le jour, chacun avec sa durée (g.dt : 1 h pour AROME, 3 h ensuite).
     // Valeurs que le mélange ne donne pas (nuages bas, pluie verglaçante, risque PE-AROME…) : vides. Pluie, mêlée ou neige : règle du mélange (typeP).
@@ -730,7 +736,7 @@ function serie(c) {
       for (const k of ['hr', 't', 'r', 'w', 'g', 'c', 'i', 'tp', 'ts', 'ty']) g[k] = [...g[k], ...m[k]];
       const mn = m.r.map((r, k) => r * [0, .5, 1][m.ty[k] ?? 0]);
       g.f = [...g.f, ...m.t.map((t, k) => RES7(t, m.w[k]))]; g.n = [...g.n, ...mn]; g.vg = [...g.vg, ...Array(nq).fill(false)];
-      ajoute('a', m.a); ajoute('h', m.h); ajoute('cl', null); ajoute('pq', m.pq); ajoute('pp', null); ajoute('pm', m.pm); ajoute('z0', m.z0); ajoute('l7', m.l7); ajoute('lb', m.lb); ajoute('lh', m.lh);
+      ajoute('a', m.a); ajoute('h', m.h); ajoute('cl', null); ajoute('pq', m.pq); ajoute('pp', null); ajoute('pr', null); ajoute('p3', null); ajoute('pm', m.pm); ajoute('z0', m.z0); ajoute('l7', m.l7); ajoute('lb', m.lb); ajoute('lh', m.lh);
       if (g.so) g.so = [...g.so, ...(m.so || Array(nq).fill(-1))];
       g.dt = [...Array(nA).fill(1), ...m.dt]; src = `Météo-France, AROME jusqu’à ${g.hr[nA - 1] + 1}${NB}h, puis mélange de modèles`; } }
     else { g = mel(melX(p)); src = 'Mélange de modèles'; }
@@ -1495,7 +1501,8 @@ DEC.n = DEC.gl = DEC.r; DEC.cl = DEC.cm = DEC.ch = DEC.c = b => Math.round(b / 2
 // rp (jcles2, collecte du 16/12 et après) : pluie de chaque pas des jours (mm), de l'échéance i à i + 1, même échelle logarithmique que tp mais pour le pas seul
 // (~0,01 mm près sous 0,5 mm, 3 % au-delà). Avant, seul le cumul tp existait : vers 30 à 45 mm de cumul, un octet valait ~1 mm et un pas de 3 h ne pouvait
 // valoir que 0 ou ~1 mm (Saint-Pierre-de-Chartreuse, lundi 21/12). Prévision plus ancienne (pas de rp) : tp comme avant.
-const DEC2 = { l7: b => b == null || b >= 255 ? null : b * 20, lb: b => b == null || b >= 255 ? null : b * 20, lh: b => b == null || b >= 255 ? null : b * 20, rp: b => b == null || b >= 255 ? null : (Math.exp(b / 255 * Math.log(2001)) - 1) / 10, pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5), fi: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };
+const DEC2 = { l7: b => b == null || b >= 255 ? null : b * 20, lb: b => b == null || b >= 255 ? null : b * 20, lh: b => b == null || b >= 255 ? null : b * 20, rp: b => b == null || b >= 255 ? null : (Math.exp(b / 255 * Math.log(2001)) - 1) / 10, pm: b => b == null || b >= 255 ? null : 950 + b / 2, z0: b => b == null || b >= 255 ? null : b * 20, a: b => b == null || b >= 255 ? null : Math.round(b / 254 * 360) % 360, h: b => b == null || b >= 255 ? null : Math.round(b / 2.5), fi: b => b == null || b >= 255 ? null : Math.round(b / 2.5),
+  p3: b => b == null || b >= 255 ? null : Math.round(b / 2.5) };   // p3 (cles2, collecte du 18/12 et après) : part des modèles qui voient >= 0,2 mm sur [t − 1 h, t + 2 h] (voir s.pr)
 // Le fichier d'un département doit venir du MÊME calcul que previsions.json : sinon toutes les colonnes glissent (températures d'une autre heure,
 // iso 0 « sol » et pression 997 hPa lus dans les tendances : La Scia, 14/12 vers 20 h, juste après une publication). Dernière ligne du fichier
 // (collecte.signature) : runs et nombre de colonnes ; fichier plus ancien sans elle : on vérifie au moins sa largeur.
@@ -2871,11 +2878,11 @@ function phrase(S, c, k0) {
   const rafT = (() => { try { const T = tempeteIci(c); return T && T.niv > 0 && T.m >= rafale + 5 ? `, jusqu’à ${T.m}${NB}km/h ${T.q}` : ''; } catch (e) { return ''; } })();
   // en cours : le radar décide quand il est là (pluie maintenant, ou rien dans l'heure : bruine seule, qu'il ne voit pas) ; sinon le modèle
   const A0 = ks.find(wet), A = A0 == null ? null : deb(A0), enCours = p1 ? rNow || (p1.sec && wet(k0)) : wet(k0);
-  // risque de pluie de l'ensemble PE-AROME (%) : remplace « possible » ou « la pluie arrive » quand l'ensemble est partagé (20 à 60 %) ; arrondi à 10 %
-  const pMax = l => { const v = l.map(k => S.pp && S.pp[k]).filter(x => x != null); return v.length ? Math.max(...v) : null; };
+  // risque de pluie affiché (S.pr : PE-AROME moyenné avec la part de nos modèles, %) : remplace « possible » ou « la pluie arrive » quand l'ensemble est partagé (20 à 60 %) ; arrondi à 10 %
+  const pMax = l => { const v = l.map(k => S.pr && S.pr[k]).filter(x => x != null); return v.length ? Math.max(...v) : null; };
   // AROME sec mais l'ensemble voit de la pluie : la plus forte valeur écrite dans la bande (30 à 80 %) et son heure (avant : « très nuageux mais sec » au-dessus de 80 % affichés,
   // Grenoble 17/12 à 23 h, alors que la liste des jours dit « une averse n’est pas exclue du matin au soir »)
-  const pAff = l => { let b = null; for (const k of l) { const v = S.pp && S.pp[k]; if (v != null && v >= 25 && Math.round(v / 10) * 10 <= 80 && (!b || v > b.p)) b = { k, p: v }; } return b; };
+  const pAff = l => { let b = null; for (const k of l) { const v = S.pr && S.pr[k]; if (v != null && v >= 25 && Math.round(v / 10) * 10 <= 80 && (!b || v > b.p)) b = { k, p: v }; } return b; };
   const risque = (p, mom) => `${Math.round(p / 10) * 10}${NB}% de risque de pluie ${mom}`, rOk = p => p != null && p >= 20 && Math.round(p / 10) * 10 <= 80;
   // 1. neige
   const kn = ks.slice(0, 36).find(k => wet(k) && ne(k));
@@ -3329,7 +3336,7 @@ function HeuresV({ S, c, t, setT, grand }) {
   const pts = ks.map((k, i) => [CW * (i + .5), Y(S.tt[k])]), d = curve(pts);
   // pluie de chaque colonne : l'heure, ou le total des 3 h qui précèdent quand on passe en pas de 3 h
   const pl = ks.map((k, i) => colH(S, i && ks[i - 1] >= k0 ? ks[i - 1] + 1 : k, k)), rmax = Math.max(1.5, ...pl.map(p => p[0]));
-  const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) ? ks.indexOf(t) : 0, pp = S.pp && ks.some(k => S.pp[k] != null), cf = pp ? peaConf(S, k0) : null;
+  const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) ? ks.indexOf(t) : 0, pp = S.pp && ks.some(k => S.pp[k] != null), cf = pp ? peaConf(S, k0) : null, PR = S.pr || S.pp;
   const glisse = dx => ref.current && ref.current.scrollBy({ left: dx, behavior: 'smooth' });
   const choisir = k => setT && setT(k);
   const basc = () => { const v = !hp; setHp(v); keep('hplus', v); if (v) try { localStorage.setItem('embellie-hplus-vu', '1'); } catch (e) {} setAtt(false); MESURE.ev('plus_donnees', { action: v ? 'ouvre' : 'ferme', endroit: MQM.matches ? 'mobile' : 'ordi' }); }, XL = HPLUS && hp && !HPV2 ? hpLignes(S, c, ks) : null, V2 = HPV2 && HPLUS && hp;
@@ -3348,7 +3355,7 @@ function HeuresV({ S, c, t, setT, grand }) {
         <path d=${d + `L${W} ${pts[pts.length - 1][1]}L${W} ${H}L0 ${H}L0 ${pts[0][1]}Z`} fill="url(#vmtg)" fill-opacity=".22" mask="url(#vmfm)"/><path d=${d} fill="none" stroke="url(#vmtg)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
         ${pts.map((p, i) => html`<circle cx=${p[0]} cy=${p[1]} r="3" fill="#fff" stroke="url(#vmtg)" stroke-width="2"/><text x=${p[0]} y=${p[1] - 9} text-anchor="middle" font-size="14" font-weight="700" fill="#13224A">${fr(S.t[ks[i]])}°</text>`)}</svg>`)}
       ${RW(LG(IC2.p, 'Pluie (mm)', 'Pluie'), html`<div class="vm-row vm-pl" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${pl.map(([r, ne]) => html`<span>${r >= .1 && html`<b class=${ne ? 'ne' : ''}>${fr(Math.round(r * 10) / 10)}</b>`}<i class=${ne ? 'ne' : ''} style=${`height:${r >= .1 ? Math.max(3, Math.round(4 + 24 * Math.min(1, r / rmax))) : 2}px;${r >= .1 ? '' : 'background:#E3E8EF'}`}/></span>`)}</div>`)}
-      ${(x => x && RW(LG(null, 'Risque de pluie', 'Risque'), x))(pp && ks.some(k => S.pp[k] != null && S.pp[k] >= 10 && Math.round(S.pp[k] / 10) * 10 <= 80) && html`<div class="vm-row vm-pp" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => { const p = S.pp[k]; return html`<span>${p == null || p < 10 || Math.round(p / 10) * 10 > 80 ? '' : html`<b class=${p >= 60 ? 'p3' : p >= 30 ? 'p2' : 'p1'}>${Math.round(p / 10) * 10}${NB}%</b>`}</span>`; })}</div>`)}
+      ${(x => x && RW(LG(null, 'Risque de pluie', 'Risque'), x))(pp && ks.some(k => PR[k] != null && PR[k] >= 10 && Math.round(PR[k] / 10) * 10 <= 80) && html`<div class="vm-row vm-pp" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => { const p = PR[k]; return html`<span>${p == null || p < 10 || Math.round(p / 10) * 10 > 80 ? '' : html`<b class=${p >= 60 ? 'p3' : p >= 30 ? 'p2' : 'p1'}>${Math.round(p / 10) * 10}${NB}%</b>`}</span>`; })}</div>`)}
       ${RW(LG(IC2.v, 'Vent et rafales', 'Vent'), html`<div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">raf.</i>${S.g[k]}</b>` : html`<small><i class="rafl">raf.</i>${S.g[k]}</small>`}</span>`)}</div>`)}</div>
       ${HPV2 && HPLUS && hp ? html`<${HpPlus2} S=${S} c=${c} ks=${ks} CW=${CW} LW=${LW} grand=${grand} SEL=${HPM === 2 ? fch : null}/>` : XL && html`<div class="vm-plus" id="vm-plus">${XL.map(l => html`<div class="vm-xl"><span class="vm-xn">${l.n}<small>${l.u}</small></span></div><div class=${'vm-row vm-x' + (l.k ? ' ' + l.k : '')} style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${l.c}</div>`)}</div>`}
     </div></div></div>
@@ -3411,7 +3418,9 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   // fenêtre [t − 1 h, t + 2 h] ; on ne lit que les fenêtres contenues dans le créneau (2e heure, 5e…, et l'avant-dernière : [h, h + 3] pour un créneau
   // de 3 h). Avant : le maximum des fenêtres de toutes ses heures, qui débordaient d'une heure de chaque côté (« 70 % » sur un créneau sec juste
   // avant ou après l'averse, samedi 19 à l'audit de 11 h 51). Jours du mélange : pq est déjà le risque du pas seul (collecte, modeles.risque_pas)
-  const rq1 = k => g.pp && g.pp[k] != null ? g.pp[k] : g.pq && g.pq[k] != null ? g.pq[k] : null, kp = ks.length >= 3 && (!g.dt || ks.every(k => g.dt[k] === 1)) ? ks.filter((_, j) => (j % 3 === 1 && j <= ks.length - 2) || j === ks.length - 2) : ks;
+  // Heures AROME : risque affiché s.pr (moyenne PE-AROME et part des modèles sur la même fenêtre, voir s.pr) ; sans PE-AROME (au-delà de sa portée, radar
+  // sec maintenant), la part des modèles sur la fenêtre (p3), sinon pq (±2 h, prévision plus ancienne)
+  const v7 = (a, k) => a && a[k] != null ? a[k] : null, rq1 = k => v7(g.pr, k) ?? v7(g.pp, k) ?? v7(g.p3, k) ?? v7(g.pq, k), kp = ks.length >= 3 && (!g.dt || ks.every(k => g.dt[k] === 1)) ? ks.filter((_, j) => (j % 3 === 1 && j <= ks.length - 2) || j === ks.length - 2) : ks;
   const rk0 = kp.map(rq1).filter(x => x != null), rk = rk0.length ? rk0 : ks.map(rq1).filter(x => x != null), t = g.t[k0], w = Math.round(moy(ks.map(k => g.w[k])));
   // picto de pluie remis au niveau du créneau (nivP : son cumul sur st heures, et son heure ou son pas le plus arrosé) : avant, celui de l'heure la plus
   // arrosée, au barème horaire (« Pluie forte » dès 4 mm/h, à côté d'un cumul de 5 mm sur 3 h)
