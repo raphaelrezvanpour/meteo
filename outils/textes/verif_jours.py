@@ -130,14 +130,41 @@ def verifie(lieu, nom, heure, jours):
         if m:
             p = MOM[m.group(2)]; nv = [NIV.get(o['ic']) or 0 for o in W if o['per'] == p]
             if not nv or max(nv) < (2 if m.group(1) == 'forte' else 1): err('intensite', f"« {m.group(0)[2:]} » mais pictos {[o['ic'] for o in W if o['per'] == p]} à ce moment")
-        # neige dès X m (phrase) : plus basse des limites affichées des créneaux de pluie (ou mêlée) au-dessus du lieu
-        for m in re.finditer(r'neige dès ([\d ]+) m', ph):
-            X = num(m.group(1)); vals = [o['ndv'] for o in L if o.get('ndv') is not None and o['ty'] in ('p', 'm') and (z is None or o['ndv'] > z)]
-            allv = [o['ndv'] for o in L if o.get('ndv') is not None]
-            if 'nd' not in j['rows']: err('limite', f"« {m.group(0)} » mais pas de ligne « Neige dès » dans le tableau")
-            elif X not in allv: err('limite', f"« {m.group(0)} » absent de la ligne Neige dès ({allv})")
-            elif vals and X != min(vals): err('limite', f"« {m.group(0)} » mais la plus basse limite des créneaux de pluie est {min(vals):g} m ({vals})")
-        if 'neige dès' not in ph and any(o.get('ndv') and o['ty'] == 'p' for o in L): err('limite-non-dite', f"ligne Neige dès {[o['ndv'] for o in L if o.get('ndv') and o['ty'] == 'p']} sur des créneaux de pluie, rien dans la phrase")
+        # limite pluie-neige de la phrase (18/12, demande de Raph : plus de « dès 1 200 m » seul quand le tableau monte à 1 600 m) : elle doit dire les
+        # valeurs de la ligne Neige dès des créneaux de pluie (ou mêlée) au-dessus du lieu, dans l'ordre du tableau (vals) :
+        # « neige dès X m » seul : écart de 100 m au plus, X l'une d'elles ; « neige dès X m, s’abaissant à Y m <moment> » ou « neige dès X m puis Y m »
+        # (Y < X) : X le plus haut, Y le plus bas, vraie baisse (voir baisse), moment = celui du premier créneau à Y ;
+        # « remontant à » (ou « puis » vers le haut) : l'inverse ; « neige entre X et Y m selon les heures » : X le plus bas, Y le plus haut, sans tendance nette
+        RL = r'neige (?:dès ([\d ]+) m(?:, (s’abaissant|remontant) à ([\d ]+) m (en fin de nuit|dans la matinée|l’après-midi|en soirée)| puis ([\d ]+) m)?|entre ([\d ]+) et ([\d ]+) m selon les heures)'
+        MLN = {'en fin de nuit': 'n', 'dans la matinée': 'm', 'l’après-midi': 'a', 'en soirée': 's'}
+        Lv = [o for o in L if o.get('ndv') is not None and o['ty'] in ('p', 'm') and (z is None or o['ndv'] > z)]; vals = [o['ndv'] for o in Lv]
+        allv = [o['ndv'] for o in L if o.get('ndv') is not None]
+        for m in re.finditer(RL, ph):
+            t = m.group(0); cite = [num(x) for x in m.groups() if x and re.match(r'^[\d ]+$', x)]
+            if 'nd' not in j['rows']: err('limite', f"« {t} » mais pas de ligne « Neige dès » dans le tableau"); continue
+            if any(x not in allv for x in cite): err('limite', f"« {t} » : chiffre absent de la ligne Neige dès ({allv})"); continue
+            if not vals: err('limite', f"« {t} » mais aucune limite affichée sur un créneau de pluie au-dessus du lieu ({allv})"); continue
+            mn, mx, a, b = min(vals), max(vals), vals[0], vals[-1]
+            # tendance : début et fin à 100 m près des extrêmes, 200 m d'écart au moins entre début et fin, rebond de 200 m au plus (voir lnTx7 dans app.js)
+            reb = lambda sg: max(sg * (y - (min if sg > 0 else max)(vals[:i + 1])) for i, y in enumerate(vals))
+            baisse = a >= mx - 100 and b <= mn + 100 and a - b >= 200 and reb(1) <= 200
+            hausse = a <= mn + 100 and b >= mx - 100 and b - a >= 200 and reb(-1) <= 200
+            X, sens, Y, mom, Yp, E1, E2 = m.groups()
+            if E1:
+                if (num(E1), num(E2)) != (mn, mx): err('limite', f"« {t} » mais les limites des créneaux de pluie vont de {mn:g} à {mx:g} m ({vals})")
+                elif baisse or hausse or mx - mn <= 100: err('limite', f"« {t} » mais la limite {'baisse' if baisse else 'monte' if hausse else 'est constante'} ({vals})")
+            elif sens or Yp:
+                Xv, Yv = num(X), num(Yp or Y); bas = Yv < Xv
+                if (sens == 's’abaissant') != bas and sens: err('limite', f"« {t} » : le sens ne va pas avec les chiffres")
+                if (Xv, Yv) != ((mx, mn) if bas else (mn, mx)): err('limite', f"« {t} » mais les limites des créneaux de pluie vont de {mn:g} à {mx:g} m ({vals})")
+                elif not (baisse if bas else hausse): err('limite', f"« {t} » mais la ligne Neige dès ne {'baisse' if bas else 'monte'} pas ainsi ({vals})")
+                elif mom:
+                    o = next(o for o in Lv if o['ndv'] == Yv)
+                    if o['per'] != MLN[mom]: err('limite', f"« {t} » mais {Yv:g} m est atteint au créneau de {o['h']} h ({vals})")
+            else:
+                if mx - mn > 100: err('limite', f"« {t} » seul mais la ligne Neige dès des créneaux de pluie va de {mn:g} à {mx:g} m ({vals})")
+                elif num(X) not in vals: err('limite', f"« {t} » absent des limites des créneaux de pluie ({vals})")
+        if not re.search(RL, ph) and any(o.get('ndv') and o['ty'] == 'p' for o in L): err('limite-non-dite', f"ligne Neige dès {[o['ndv'] for o in L if o.get('ndv') and o['ty'] == 'p']} sur des créneaux de pluie, rien dans la phrase")
         # vent
         gx = max(o['g'] for o in L); wx = max(o['w'] for o in L)
         m = re.search(r'rafales jusqu’à (\d+) km/h', ph)
@@ -244,7 +271,7 @@ def verifie(lieu, nom, heure, jours):
                 if x is not None and not a - .5 <= x <= b + .5: err('fiab-temp', f"« {mt.group(0)} » mais {mt.group(1)} du tableau {x}° ({T})")
             if re.search(r'à ±\d+° près', sous): err('fiab-temp', f"fourchette de température non écrite par le site : « {sous} »")
         # chiffres de la phrase non couverts par une règle
-        reste = re.sub(r'\([^)]*\)|rafales jusqu’à \d+ km/h|neige dès [\d ]+ m|\(maxi [−-]?\d+°\)|\([+−]\d+°\)', '', ph)
+        reste = re.sub(r'\([^)]*\)|rafales jusqu’à \d+ km/h|' + RL + r'|\(maxi [−-]?\d+°\)|\([+−]\d+°\)', '', ph)
         if re.search(r'\d', reste): err('chiffre-inconnu', f"chiffre non vérifié dans « {reste} »")
         prev = L
 
