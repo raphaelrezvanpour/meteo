@@ -283,7 +283,7 @@ const H = h => { if (!NAVA.chemin) return '#' + h; const c = CHEM(h); if (!c) re
    Exemption CNIL des mesures d'audience : finalité audience seule, données propres (jamais transmises ni croisées : ni Google, ni Meta), identifiant
    anonyme tiré au hasard dans le stockage local (même appareil seulement, renouvelé après 13 mois), adresse IP jamais enregistrée (le serveur ne garde
    que pays, ville approximative et opérateur, d'après l'IP : en-têtes de l'hébergeur ou GeoJS côté serveur), conservation 13 mois, opposition possible (?suivi=non, bouton de la page
-   Confidentialité). Envoi groupé vers /api/suivi (serveur Lovable, même adresse que le site) : toutes les 20 s s'il y a du nouveau, un signe de vie par
+   Confidentialité). Envoi groupé vers /api/suivi (serveur Lovable, même adresse que le site) : toutes les 60 s s'il y a du nouveau (20 s avant le 19/12 : moins d'écritures en base avec beaucoup de visiteurs), un signe de vie par
    minute tant que la page est visible (le « en direct » de la page Visiteurs), et navigator.sendBeacon quand la page est cachée ou fermée.
    Rien n'est envoyé pour les robots (agent, webdriver, navigateur sans langue ni écran ; un navigateur sans JavaScript n'envoie jamais rien),
    ni pour Raph : ?moi=1 une fois sur chaque appareil (ou connexion à la page /visiteurs) ; ?moi=0 pour annuler.
@@ -376,7 +376,7 @@ const SUIVI_FAB = (W, o = {}) => {
   const g = () => { const t = now(); if (t - geste > 1000) { geste = t; if (t - s.d > 5e3) { if (t - s.d >= 30 * 6e4) ouvre(P ? P.ch : (L.pathname || '/')); else { s.d = t; garde(); } } } }; for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'mousemove']) W.addEventListener(ev, g, { passive: true, capture: true });
   D.addEventListener('visibilitychange', () => { compte(); if (D.visibilityState === 'hidden') envoie(true); else { dern = now(); geste = now(); if (P && now() - s.d >= 30 * 6e4) { const ti = P.ti; ouvre(P.ch); S.titre(ti); } } });
   W.addEventListener('pagehide', () => { ferme(); envoie(true); }); W.addEventListener('pageshow', e => { if (e.persisted && !P) { ouvre(L.pathname || '/'); S.titre(D.title); } });
-  const it = W.setInterval(() => { compte(); if (D.visibilityState !== 'visible') return; const t = now(); if ((mod && t - envoiDern > 20e3) || (t - envoiDern > 60e3 && t - geste < 5 * 6e4)) envoie(false); }, 1000);
+  const it = W.setInterval(() => { compte(); if (D.visibilityState !== 'visible') return; const t = now(); if ((mod && t - envoiDern > 60e3) || (t - envoiDern > 60e3 && t - geste < 5 * 6e4)) envoie(false); }, 1000);
   /* même écran, adresse réécrite (replaceState : « /#carte » devenu « /carte », adresse d'un lieu résolue, port des marées) : la page en cours prend
      la nouvelle adresse, sans en ouvrir une autre ; la ville de l'accueil ne s'attache qu'à « / » */
   const adresse = (ch, h) => { if (!P) return; const c = String(ch || '/').slice(0, 200), k = c + String(h || '').slice(0, 100); if (P.k === k) return;
