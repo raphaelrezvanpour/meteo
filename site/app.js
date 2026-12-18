@@ -2593,7 +2593,9 @@ const MOM = (k, k0) => { const p = P(k), a = paris(Date.now()), dm = paris(Date.
   if (k - k0 <= 12) { const vh = h === 0 ? 'vers minuit' : `vers ${h}${NB}h`; return p.k === a.k || h === 0 ? vh : h < 6 ? `cette nuit ${vh}` : `demain ${vh}`; }
   const quoi = h < 6 ? 'nuit' : h < 12 ? 'matin' : h < 18 ? 'après-midi' : 'soir';
   if (p.k === a.k) return quoi === 'soir' ? 'ce soir' : quoi === 'après-midi' ? 'cet après-midi' : 'ce matin';
-  if (p.k === dm.k) return quoi === 'nuit' ? 'cette nuit' : 'demain ' + quoi;
+  // avant 7 h, « cette nuit » est celle qui se termine : la suivante se dit « dans la nuit de vendredi à samedi » ; avant 4 h, « demain » est la journée
+  // qui commence (comme dans le reste de la phrase) : le jour d'après se dit par son nom (Brest, 18/12 à 2 h : « cette nuit » pour les rafales de la nuit suivante)
+  if (p.k === dm.k) return quoi === 'nuit' ? (a.h < 7 ? `dans la nuit de ${a.j} à ${p.j}` : 'cette nuit') : a.h < 4 ? `${p.j} ${quoi}` : 'demain ' + quoi;
   if (quoi === 'nuit') { const v = paris(ms(k) - 864e5); return v.k === a.k ? 'cette nuit' : `dans la nuit de ${v.j} à ${p.j}`; }
   return `${p.j} ${quoi}`; };
 const JOUR = k => { const p = P(k), a = paris(Date.now()), dm = paris(Date.now() + 864e5); return p.k === a.k ? 'ce soir' : p.k === dm.k ? 'demain' : p.j; };
@@ -2605,43 +2607,60 @@ function phrase(S, c, k0) {
   // un thermomètre mouillé <= 1 °C suffisait et l'air sec du début de pluie annonçait « la neige arrive » 700 m sous l'iso 0
   const ne = k => S.vg && S.vg[k] ? false : S.ty && S.ty[k] != null ? S.ty[k] === 2 : S.pf && S.pf[k] != null ? S.pf[k] >= .5 : (S.n[k] || 0) > (S.r[k] || 0) * .5 || twb(S.tt[k], S.h[k]) <= 0, wet = k => (S.r[k] || 0) >= .2 || ((S.r[k] || 0) >= .1 && (S.r[k + 1] || 0) >= .2);
   const ic = S.i[k0], nuit = /^nuit|^nuitnuages/.test(ic) || ic === 'nuit', cc = S.c[k0];
-  const p1 = typeof pluie1h === 'function' ? pluie1h(c, S, k0) : null, radar = p1 && !p1.sec;
+  const p1 = typeof pluie1h === 'function' ? pluie1h(c, S, k0) : null, radar = p1 && !p1.sec, rNow = radar && p1.a === 0;
+  // pluie faible (>= 0,1 mm, le seuil des pictos) : une heure annoncée avec un picto de pluie ne doit jamais être dite « sèche »
+  const gt = k => (S.r[k] || 0) >= .1;
+  // début d'un épisode : on remonte les heures affichées juste avant (0,1 mm), sans revenir sur l'heure en cours (la bande montre la pluie dès la première heure)
+  const deb = (k, f = gt, lo = k0) => { while (k - 1 > lo && f(k - 1)) k--; return k; }, finP = k => { while (k < N && gt(k)) k++; return k; };
   // ce qu'on voit maintenant (doit coller au picto)
-  const maintenant = () => ic === 'bruine' ? 'Bruine pour l’instant' : ic === 'verglas' || ic === 'bruinev' ? `${CIEL[ic]} pour l’instant, attention au verglas` : /pluie|averse/.test(ic) ? (ne(k0) ? 'Quelques flocons pour l’instant' : 'Quelques gouttes pour l’instant') : /neige/.test(ic) ? 'Quelques flocons pour l’instant' : /brouillard/.test(ic) ? (ic === 'brouillardg' ? 'Brouillard givrant pour l’instant' : 'Brouillard pour l’instant') : /voile/.test(ic) ? (nuit ? 'Ciel voilé' + ' pour l’instant' : 'Soleil voilé pour l’instant') : /orage|grele/.test(ic) ? 'Ciel d’orage' : cc < .15 ? (nuit ? 'Belle nuit étoilée' : 'Beau soleil') : cc <= .35 ? (nuit ? 'Nuit étoilée, quelques nuages' : 'Peu nuageux') : cc <= .7 ? (nuit ? 'Nuit entre nuages et étoiles' : 'Soleil et nuages') : cc < .95 ? (nuit ? 'Nuit très nuageuse' : 'Très nuageux') : (nuit ? 'Nuit grise mais sèche' : 'Temps gris mais sec');
+  const maintenant = () => ic === 'bruine' ? 'Bruine pour l’instant' : ic === 'verglas' || ic === 'bruinev' ? `${CIEL[ic]} pour l’instant, attention au verglas` : /pluie|averse/.test(ic) ? (ne(k0) ? 'Quelques flocons pour l’instant' : 'Quelques gouttes pour l’instant') : /neige/.test(ic) ? 'Quelques flocons pour l’instant' : /brouillard/.test(ic) ? (ic === 'brouillardg' ? 'Brouillard givrant pour l’instant' : 'Brouillard pour l’instant') : /voile/.test(ic) ? (nuit ? 'Ciel voilé' + ' pour l’instant' : 'Soleil voilé pour l’instant') : /orage|grele/.test(ic) ? 'Ciel d’orage' : cc < .15 ? (nuit ? 'Belle nuit étoilée' : 'Beau soleil') : cc <= .35 ? (nuit ? 'Nuit étoilée et quelques nuages' : 'Peu nuageux') : cc <= .7 ? (nuit ? 'Nuit entre nuages et étoiles' : 'Soleil et nuages') : cc < .95 ? (nuit ? 'Nuit très nuageuse' : 'Très nuageux') : (nuit ? 'Nuit grise mais sèche' : 'Temps gris mais sec');
   // le ciel de la prochaine journée (9 h–17 h)
   const jourSuivant = k1 => { const d = []; for (let k = k1; k < Math.min(N, k1 + 30); k++) { const h = HN(k); if (h >= 9 && h <= 17 && P(k).k !== P(k0).k) d.push(S.c[k]); } return d.length ? moy(d) : null; };
   const rafale = Math.max(...S.g.slice(k0, k0 + 24)), kr = k0 + S.g.slice(k0, k0 + 24).indexOf(rafale);
-  const A = ks.find(wet), enCours = wet(k0) || (radar && p1.a === 0);
+  // en cours : le radar décide quand il est là (pluie maintenant, ou rien dans l'heure : bruine seule, qu'il ne voit pas) ; sinon le modèle
+  const A0 = ks.find(wet), A = A0 == null ? null : deb(A0), enCours = p1 ? rNow || (p1.sec && wet(k0)) : wet(k0);
   // risque de pluie de l'ensemble PE-AROME (%) : remplace « possible » ou « la pluie arrive » quand l'ensemble est partagé (20 à 60 %) ; arrondi à 10 %
   const pMax = l => { const v = l.map(k => S.pp && S.pp[k]).filter(x => x != null); return v.length ? Math.max(...v) : null; };
-  const risque = (p, mom) => `${Math.round(p / 10) * 10}${NB}% de risque de pluie ${mom}`;
+  // AROME sec mais l'ensemble voit de la pluie : la plus forte valeur écrite dans la bande (30 à 80 %) et son heure (avant : « très nuageux mais sec » au-dessus de 80 % affichés,
+  // Grenoble 17/12 à 23 h, alors que la liste des jours dit « une averse n’est pas exclue du matin au soir »)
+  const pAff = l => { let b = null; for (const k of l) { const v = S.pp && S.pp[k]; if (v != null && v >= 25 && Math.round(v / 10) * 10 <= 80 && (!b || v > b.p)) b = { k, p: v }; } return b; };
+  const risque = (p, mom) => `${Math.round(p / 10) * 10}${NB}% de risque de pluie ${mom}`, rOk = p => p != null && p >= 20 && Math.round(p / 10) * 10 <= 80;
   // 1. neige
   const kn = ks.slice(0, 36).find(k => wet(k) && ne(k));
   // 1 bis. pluie verglaçante dans les 24 h : passe avant la neige qui suivrait
   const kv = S.vg ? ks.slice(0, 24).find(k => wet(k) && S.vg[k]) : null;
   if (kv != null && (kn == null || kv <= kn)) return kv === k0 ? 'Pluie verglaçante en ce moment, attention aux routes et aux trottoirs' : `Pluie verglaçante possible ${MOM(kv, k0)}, attention aux routes et aux trottoirs`;
-  if (kn != null) { let cm = 0, k = kn; while (k < N && (wet(k) || wet(k + 1))) { cm += (S.n[k] || 0) * CMM(S.tt[k]); k++; } cm = Math.round(cm);
-    return kn === k0 ? `Il neige${cm >= 1 ? `, ${cm}${NB}cm attendus` : ''}, ça se calme ${MOM(k, k0)}` : `La neige arrive ${MOM(kn, k0)}, ${cm >= 2 ? `environ ${cm}${NB}cm au sol` : 'quelques flocons au programme'}`; }
+  if (kn != null) { const kd = deb(kn, k => gt(k) && (ne(k) || (S.n[k] || 0) > S.r[k] * .5));   /* remonte sur les heures écrites en cm dans la bande (règle de la bande : neige > moitié) */ let cm = 0, k = kd; while (k < N && (wet(k) || wet(k + 1) || gt(k))) { cm += (S.n[k] || 0) * CMM(S.tt[k]); k++; } cm = Math.round(cm);
+    return kd === k0 ? `Il neige${cm >= 1 ? `, ${cm}${NB}cm attendus` : ''}, ça se calme ${MOM(k, k0)}` : `La neige arrive ${MOM(kd, k0)}, ${cm >= 2 ? `environ ${cm}${NB}cm au sol` : 'quelques flocons au programme'}`; }
   // 2. orage
   const ko = ks.slice(0, 24).find(k => (S.or[k] || 0) >= 50 && wet(k));
   if (ko != null) return `${ko === k0 ? 'L’orage gronde' : 'Ambiance orageuse ' + MOM(ko, k0)}, mieux vaut rester à l’abri`;
   // 3. vent fort
   if (rafale >= VF) return `Ça va souffler fort ${MOM(kr, k0)}, rafales jusqu’à ${rafale}${NB}km/h`;
   // 4. la pluie arrive dans l'heure : le radar le voit
-  if (radar && !enCours) return `Sec pour l’instant, la pluie arrive dans ${Math.max(5, Math.round((p1.at - Date.now()) / 3e5) * 5)}${NB}min`;
+  if (radar && !enCours) { const q = `${p1.ne ? 'neige' : 'pluie'} arrive dans ${Math.max(5, Math.round((p1.at - Date.now()) / 3e5) * 5)}${NB}min`;
+    return gt(k0) || /pluie|averse|bruine|neige|mele|verglas/.test(ic) ? MAJ(`la ${q}`) : `Sec pour l’instant, la ${q}`; }
+  // 4 bis. le radar voit tomber quelque chose maintenant alors que le modèle est sec à cette heure : le radar d'abord (mots de l'encart), puis le modèle
+  if (rNow && !wet(k0)) { const f = p1.it === 'faible' ? (p1.ne ? 'Quelques flocons' : 'Quelques gouttes') : `${p1.mot} ${p1.it}`, k2 = ks.slice(1, 25).find(wet), kg = ks.slice(1, 25).find(gt);
+    const suite = k2 != null ? (kg < deb(k2) ? `encore quelques gouttes possibles ${MOM(kg, k0)}` : `${ne(k2) ? 'la neige' : 'la pluie'} revient ${MOM(deb(k2), k0)}`) : kg != null ? `quelques gouttes possibles ${MOM(kg, k0)}` : 'puis au sec';
+    return `${f} ${p1.fin == null ? 'pour l’instant' : `jusqu’à ${hmn(p1.fin)}`}, ${suite}`; }
   // 5. sinon : maintenant, puis la journée à venir (le reste d'aujourd'hui avant 16 h, demain ensuite)
   const hNow = paris(Date.now()).h, demain = hNow >= 16 || hNow < 4;
   // « demain » = la prochaine journée : le lendemain si on est le soir, mais la journée qui commence si on est après minuit (avant 4 h)
-  const apMin = demain && hNow < 4, jourVise = k => apMin ? P(k).k === P(k0).k : P(k).k !== P(k0).k;
+  const apMin = demain && hNow < 4, kDem = paris(ms(k0) + 864e5).k, jourVise = k => apMin ? P(k).k === P(k0).k : P(k).k === kDem;   // 17/12 23 h, Grenoble : « demain … quelques averses le matin » venait du samedi 7 h
   const kj = ks.filter(k => { const h = HN(k); return demain ? jourVise(k) && h >= 7 && h <= 21 && k - k0 < 40 : P(k).k === P(k0).k && h <= 21; });
   const mn = Math.min(...S.tt.slice(k0, k0 + 12));
-  // pluie faible (>= 0,1 mm, le seuil des pictos) : une heure annoncée avec un picto de pluie ne doit jamais être dite « sèche »
-  const gt = k => (S.r[k] || 0) >= .1, catC = v => v < .15 ? 0 : v <= .35 ? 1 : v <= .7 ? 2 : v < .95 ? 3 : 4;
+  const catC = v => v < .15 ? 0 : v <= .35 ? 1 : v <= .7 ? 2 : v < .95 ? 3 : 4;
   const kNuit = demain ? ks.filter(k => k - k0 < 16 && (apMin ? P(k).k === P(k0).k && HN(k) < 7 : P(k).k === P(k0).k ? HN(k) >= hNow : HN(k) < 7)) : [], nG = kNuit.filter(gt), nMax = nG.length ? Math.max(...nG.map(k => S.r[k] || 0)) : 0;
-  const avant = enCours ? (ne(k0) ? 'Quelques flocons pour l’instant' : ic === 'bruine' ? 'Bruine pour l’instant' : ic === 'verglas' || ic === 'bruinev' ? `${CIEL[ic]} pour l’instant` : (S.r[k0] || 0) >= 1 ? 'Il pleut pour l’instant' : 'Quelques gouttes pour l’instant')
-    : demain && nG.length ? (nG.some(ne) ? 'Quelques flocons cette nuit' : (pn => pn != null && pn >= 20 && pn < 60 ? MAJ(risque(pn, 'cette nuit')) : nMax >= 1 ? 'De la pluie cette nuit' : 'Quelques gouttes cette nuit')(pMax(nG)))
+  // avant 22 h le même jour : « ce soir » (Paris, 18/12 à 16 h : « de la pluie cette nuit » pour 16 h–17 h)
+  const soirN = l => apMin || l.every(k => P(k).k !== P(k0).k || HN(k) >= 22) ? 'cette nuit' : l.every(k => P(k).k === P(k0).k && HN(k) < 22) ? 'ce soir' : 'ce soir et cette nuit';
+  const pluieMaint = () => rNow && p1.it !== 'faible' ? `${p1.mot} ${p1.it} pour l’instant` : ne(k0) || (rNow && p1.ne) ? 'Quelques flocons pour l’instant' : ic === 'bruine' ? 'Bruine pour l’instant' : ic === 'verglas' || ic === 'bruinev' ? `${CIEL[ic]} pour l’instant` : (S.r[k0] || 0) >= 1 ? 'Il pleut pour l’instant' : 'Quelques gouttes pour l’instant';
+  const avant = enCours ? pluieMaint()
+    : demain && nG.length && !gt(k0) ? (m => nG.some(ne) ? `Quelques flocons ${m}` : (pn => pn != null && pn >= 20 && pn < 60 ? MAJ(risque(pn, m)) : nMax >= 1 ? `De la pluie ${m}` : `Quelques gouttes ${m}`)(pMax(nG)))(soirN(nG))
     : demain && mn <= -3 ? 'Nuit glaciale' : maintenant();
   if (!kj.length) return `${avant}, ${A == null ? 'pas de pluie en vue' : 'la pluie arrive ' + MOM(A, k0)}`;
+  // fin d'un épisode de pluie : première heure sans pluie affichée ; « le soleil revient » seulement de jour (Raph : pas de soleil à 19 h en décembre)
+  const calme = (k, l) => moy(l.map(x => S.c[x])) <= .6 && jour(c, ms(k)) ? 'le soleil revient' : 'ça se calme';
   const part = k => { const h = HN(k); return h < 12 ? 'le matin' : h < 18 ? 'l’après-midi' : 'en soirée'; };
   const ciel = v => v < .15 ? 'du soleil' : v <= .35 ? 'du soleil et quelques nuages' : v <= .7 ? 'soleil et nuages' : v < .95 ? 'un ciel très nuageux' : 'un ciel gris';
   const jourC = kj.filter(k => HN(k) >= 9 && HN(k) <= 17), cm = moy((jourC.length ? jourC : kj).map(k => S.c[k]));
@@ -2655,24 +2674,34 @@ function phrase(S, c, k0) {
   if (!demain && hNow >= 8) { const fin = '', mt = maintenant().replace(' pour l’instant', '').replace(/^(Brouillard( givrant)?)$/, (_, b) => hNow < 12 ? b + ' ce matin' + (kDis != null && HN(kDis) <= 15 ? `, dissipation vers ${HN(kDis)}${NB}h` : '') : b), cat = v => v < .15 ? 0 : v <= .35 ? 1 : v <= .7 ? 2 : v < .95 ? 3 : 4;
     const jG2 = kj.filter(gt);
     const pj = pMax(jG2), pi_ = /Brouillard/.test(mt) ? '' : ' pour l’instant';
-    if (!pl.length && jG2.length) return `${mt}${pi_}, ${pj != null && pj >= 20 ? risque(pj, MOM(jG2[0], k0)) : 'quelques gouttes possibles ' + MOM(jG2[0], k0)}`;
+    if (!pl.length && jG2.length) return `${mt}${pi_}, ${rOk(pj) ? risque(pj, MOM(jG2[0], k0)) : 'quelques gouttes possibles ' + MOM(jG2[0], k0)}`;
     // AROME sec : on garde la phrase d'AROME (cohérente avec les pictos), le risque de l'ensemble reste visible heure par heure
+    const prJ = !pl.length && !jG2.length ? pAff(kj.filter(k => k > k0)) : null;
+    if (prJ) return `${mt}${pi_}, ${risque(prJ.p, MOM(prJ.k, k0))}`;
     if (!pl.length) { const tard = kj.filter(k => HN(k) >= Math.max(hNow + 2, 12) && HN(k) <= 17), ct = tard.length ? moy(tard.map(k => S.c[k])) : cc;
       return cat(ct) === cat(cc) && !/Brouillard/.test(mt) ? `${mt} jusqu’au soir${fin}` : `${mt}${/Brouillard/.test(mt) ? '' : ' pour l’instant'}, ${ct < .15 ? 'grand soleil' : ct <= .35 ? 'quelques passages nuageux' : ct <= .7 ? 'des éclaircies' : ct < .95 && cat(cc) >= 4 ? 'quelques éclaircies' : /Brouillard/.test(mt) ? 'un ciel gris' : 'ça se couvre'} ${hNow < 12 ? 'cet après-midi' : 'en fin de journée'}${fin}`; }
-    const a1 = pl[0], b1 = pl[pl.length - 1], pp_ = pl.some(ne) ? null : pMax(pl), hj = !enCours && pp_ != null && pp_ >= 20 && pp_ < 60;   // AROME fait pleuvoir, l'ensemble hésite
-    if (pl.length >= kj.length * .6) return `${enCours ? avant : mt + (/Brouillard/.test(mt) ? '' : ' pour l’instant')}, ${enCours ? (pl.filter(ne).length >= pl.length * .6 ? 'de la neige' : pl.some(ne) ? 'de la pluie et de la neige' : 'de la pluie') + ' jusqu’au soir' : hj ? risque(pp_, MOM(a1, k0)) : (pl.filter(ne).length >= pl.length * .6 ? 'la neige' : 'la pluie') + ' arrive ' + MOM(a1, k0) + ' et s’installe'}${fin}`;
-    if (enCours && b1 < kj[kj.length - 1]) return `${avant}, ${moy(kj.filter(k => k > b1).map(k => S.c[k])) <= .6 ? 'le soleil revient' : 'ça se calme'} ${MOM(b1 + 1, k0)}${fin}`;
-    return `${mt}, ${hj || (pl.length <= 2 && pp_ != null && pp_ >= 20) ? risque(pp_, MOM(a1, k0)) : (pl.length <= 2 ? 'une averse possible' : 'la pluie arrive') + ' ' + MOM(a1, k0)}${fin}`; }
+    const a1 = deb(pl[0]), pp_ = pl.some(ne) ? null : pMax(pl), hj = !enCours && pp_ != null && pp_ >= 20 && pp_ < 60;   // AROME fait pleuvoir, l'ensemble hésite
+    // il pleut maintenant : jusqu'à quand (première heure sans pluie affichée), et si elle revient ensuite (Barcelonnette, 18/12 à 13 h : « ça se calme vers 21 h »
+    // alors que la pluie s'arrêtait à 14 h et reprenait à 17 h)
+    if (enCours) { const e0 = finP(k0), k2 = kj.find(k => k > e0 && wet(k)), kg2 = kj.find(k => k > e0 && gt(k));
+      if (e0 > kj[kj.length - 1]) return `${avant}, ${pl.filter(ne).length >= pl.length * .6 ? 'de la neige' : pl.some(ne) ? 'de la pluie et de la neige' : 'de la pluie'} jusqu’au soir${fin}`;
+      if (k2 != null) return `${avant}, ${kg2 < deb(k2, gt, e0) ? `encore quelques gouttes possibles ${MOM(kg2, k0)}` : `${ne(k2) ? 'la neige' : 'la pluie'} revient ${MOM(deb(k2, gt, e0), k0)}`}${fin}`;
+      return `${avant}, ${calme(e0, kj.filter(k => k >= e0))} ${MOM(e0, k0)}${fin}`; }
+    if (pl.length >= kj.length * .6) return `${mt + (/Brouillard/.test(mt) ? '' : ' pour l’instant')}, ${hj ? risque(pp_, MOM(a1, k0)) : (pl.filter(ne).length >= pl.length * .6 ? 'la neige' : 'la pluie') + ' arrive ' + MOM(a1, k0) + ' et s’installe'}${fin}`;
+    return `${mt}, ${hj || (pl.length <= 2 && rOk(pp_)) ? risque(pp_, MOM(a1, k0)) : (pl.length <= 2 ? 'une averse possible' : 'la pluie arrive') + ' ' + MOM(a1, k0)}${fin}`; }
   let d;
   const jG = kj.filter(gt);
   // nuit et demain sous le même ciel gris (ou partagé) : une seule phrase au lieu de deux qui se répètent
-  if (demain && !enCours && !pl.length && mn > -3 && catC(cc) >= 2 && catC(cm) === catC(cc)) { const base = catC(cm) === 4 ? 'Ciel gris' : catC(cm) === 3 ? 'Très nuageux' : 'Entre nuages et éclaircies', g = [nG.length && 'cette nuit', jG.length && (part(jG[0]) === 'le matin' ? 'demain matin' : part(jG[0]) === 'l’après-midi' ? 'demain après-midi' : 'demain soir')].filter(Boolean);
+  // (seulement si la nuit n'a que des gouttes : pas « quelques gouttes possibles » sur 2 mm)
+  const prD = !pl.length && !jG.length ? pAff(kj) : null;
+  if (demain && !enCours && !pl.length && !prD && !nG.some(wet) && mn > -3 && catC(cc) >= 2 && catC(cm) === catC(cc)) { const base = catC(cm) === 4 ? 'Ciel gris' : catC(cm) === 3 ? 'Très nuageux' : 'Entre nuages et éclaircies', g = [nG.length && soirN(nG), jG.length && (part(jG[0]) === 'le matin' ? 'demain matin' : part(jG[0]) === 'l’après-midi' ? 'demain après-midi' : 'demain soir')].filter(Boolean);
     return g.length ? `${base} jusqu’à demain soir, quelques gouttes possibles ${g.join(' et ')}` : `${base}, temps sec jusqu’à demain soir`; }
   const pd = pMax(jG);
-  if (!pl.length && jG.length) d = `${ciel(cm).replace(/^un /, '')}, ${pd != null && pd >= 20 ? risque(pd, part(jG[0])) : 'quelques gouttes possibles ' + part(jG[0])}`;
+  if (!pl.length && jG.length) d = `${ciel(cm).replace(/^un /, '')}, ${rOk(pd) ? risque(pd, part(jG[0])) : 'quelques gouttes possibles ' + part(jG[0])}`;
+  else if (prD) d = `${ciel(cm).replace(/^un /, '')}, ${risque(prD.p, part(prD.k))}`;
   else if (!pl.length) d = cm < .15 ? 'grand soleil' : cm <= .35 ? 'du soleil et quelques nuages' : cm <= .7 ? 'soleil et nuages, au sec' : cm < .95 ? 'très nuageux mais sec' : 'ciel gris mais sec';
   else if (pl.length >= kj.length * .6) d = pl.some(ne) ? 'de la neige presque toute la journée' : 'de la pluie presque toute la journée';
-  else { const a1 = pl[0], b1 = pl[pl.length - 1], av = kj.filter(k => k < a1), ap = kj.filter(k => k > b1), mot = pl.some(ne) ? 'de la neige' : pl.length <= 2 && Math.max(...pl.map(k => S.r[k] || 0)) < 1 ? 'quelques averses' : 'de la pluie';
+  else { const a1 = deb(pl[0], gt, kj[0] - 1), b1 = pl[pl.length - 1], av = kj.filter(k => k < a1), ap = kj.filter(k => k >= finP(b1)), mot = pl.some(ne) ? 'de la neige' : pl.length <= 2 && Math.max(...pl.map(k => S.r[k] || 0)) < 1 ? 'quelques averses' : 'de la pluie';
     const pq_ = pl.some(ne) ? null : pMax(pl), hes = pq_ != null && pq_ >= 20 && pq_ < 60, mp = hes ? risque(pq_, part(a1)) : `${mot} ${part(a1)}`;   // l'ensemble hésite : on donne le risque
     if ((av.length < 3 || (demain && HN(a1) < 12)) && ap.length >= 3) d = `${mp}, puis ${moy(ap.map(k => S.c[k])) <= .6 ? 'des éclaircies' : 'ça se calme'}`;
     else if (av.length >= 3 && ap.length < 3 && (!demain || HN(a1) >= 12)) d = `${ciel(moy(av.map(k => S.c[k])))} puis ${mp}`;
@@ -2696,6 +2725,11 @@ function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
   // décor posé avant que l'affichage soit fluide (classe anim-ok pas encore là) : affiché d'emblée, sans fondu (le fondu, figé à son début, le laissait invisible jusqu'à anim-ok, plusieurs secondes) ; un décor qui change ensuite garde son fondu
   const fq = useRef({}); if (fq.current.s !== fond) fq.current = { s: fond, f: !document.documentElement.classList.contains('anim-ok') };
   const o = S.rec ? S.rec.o : releve(c), lp = lpn(c, S, k0); const kt = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === P(k0).k), MM = { tx: Math.max(...kt.map(k => S.t[k])), tn: Math.min(...kt.map(k => S.t[k])), rr: kt.filter(k => k >= k0).reduce((a, k) => a + (S.r[k] || 0), 0) };
+  // « Sec d’ici ce soir » seulement si la bande horaire n'affiche aucune pluie d'ici minuit et que le radar ne voit rien (avant : cumul brut >= 0,2 mm, d'où « Sec » sous 0,1 mm à 17 h,
+  // ou « Pluie < 1 mm » sans aucune heure affichée) ; neige (heures en cm) : « Neige … cm » quand elle domine
+  { const kr = kt.filter(k => k >= k0 && (S.r[k] || 0) >= .1), sn = kr.filter(k => (S.n[k] || 0) > S.r[k] * .5), p = DBG.ph ? null : pluie1h(c, S, k0), rad = p && !p.sec && !kr.includes(k0) ? p.v.reduce((a, x) => a + x, 0) * p.pas / 36e5 : 0;
+    MM.pl = kr.filter(k => !sn.includes(k)).reduce((a, k) => a + S.r[k], 0) + (p && p.ne ? 0 : rad); MM.cm = sn.reduce((a, k) => a + S.n[k] * CMM(S.tt[k]), 0) + (p && p.ne ? rad : 0);
+    MM.mot = MM.cm > 0 && (MM.pl < .05 || sn.length >= kr.length - sn.length) ? 'Neige' : MM.pl >= .05 ? 'Pluie' : null; MM.v = MM.mot === 'Neige' ? MM.cm : MM.pl; }
   const temp = !VIVE ? html`<b class="att" aria-label="Chargement"><i/></b>` : S.rec && S.rec.o.m <= 45 ? (v => html`${v < 0 ? html`<span class="vm-moins">−</span>` : ''}${Math.abs(Math.trunc(v))}<small class="vm-dec">,${Math.abs(Math.round(v * 10)) % 10}</small>`)(Math.round((S.rec.o.tr ? tNow(S) : S.rec.o.t) * 10) / 10) : fr(S.t[k0]);
   return html`<div class=${'vm-ciel vm-' + kind + (large ? ' vd-ciel' : '')} data-nosnippet><div class=${'vm-fond' + (fq.current.f ? ' vm-fige' : '')} dangerouslySetInnerHTML=${{ __html: fond }}/>
     <div class=${large ? 'vd-in' : ''}><div class="vm-in">
@@ -2720,11 +2754,6 @@ const AIRN = [['bon', '0 à 20', 'Bon : profitez des activités en plein air.', 
   ['moyen', '40 à 60', 'Moyen : pas de restriction pour la plupart des gens, mais gare aux efforts intenses et prolongés en cas de gêne (toux, gorge irritée).', 'Les personnes sensibles réduisent les efforts intenses en plein air.'],
   ['médiocre', '60 à 80', 'Médiocre : réduisez les efforts physiques intenses en plein air, surtout si vous ressentez une gêne.', 'Les personnes sensibles réduisent les activités en plein air.'],
   ['mauvais', '80 à 100', 'Mauvais : évitez les efforts physiques intenses en plein air.', 'Les personnes sensibles restent de préférence à l’intérieur.'],
-  // « Sec d’ici ce soir » seulement si la bande horaire n'affiche aucune pluie d'ici minuit et que le radar ne voit rien (avant : cumul brut >= 0,2 mm, d'où « Sec » sous 0,1 mm à 17 h,
-  // ou « Pluie < 1 mm » sans aucune heure affichée) ; neige (heures en cm) : « Neige … cm » quand elle domine
-  { const kr = kt.filter(k => k >= k0 && (S.r[k] || 0) >= .1), sn = kr.filter(k => (S.n[k] || 0) > S.r[k] * .5), p = DBG.ph ? null : pluie1h(c, S, k0), rad = p && !p.sec && !kr.includes(k0) ? p.v.reduce((a, x) => a + x, 0) * p.pas / 36e5 : 0;
-    MM.pl = kr.filter(k => !sn.includes(k)).reduce((a, k) => a + S.r[k], 0) + (p && p.ne ? 0 : rad); MM.cm = sn.reduce((a, k) => a + S.n[k] * CMM(S.tt[k]), 0) + (p && p.ne ? rad : 0);
-    MM.mot = MM.cm > 0 && (MM.pl < .05 || sn.length >= kr.length - sn.length) ? 'Neige' : MM.pl >= .05 ? 'Pluie' : null; MM.v = MM.mot === 'Neige' ? MM.cm : MM.pl; }
   ['très mauvais', 'plus de 100', 'Très mauvais : évitez les activités physiques en plein air.', 'Les personnes sensibles restent à l’intérieur.']];
 let POLJ = null, AIRJ = null;
 // détail de l'air (air.json, écrit par outils/plus.py) : polluants du moment et indice heure par heure sur 3 jours, case de 0,5° la plus proche ; null si absent ou trop vieux
