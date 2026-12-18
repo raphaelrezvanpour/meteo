@@ -41,6 +41,7 @@ GRILLE = (545, 353, -4.06, -6.46, .02, .02, 43., 190.)
 PORTEE = 120          # h
 PAS_MIN = 97          # pas horaires au moins (jusqu'à 96 h) pour qu'un run compte comme complet
 VARS = ('temperature_2m', 'precipitation')
+ISO0 = 'freezing_level_height.om'   # iso 0 (m), lu s'il est publié (vu dans les runs du 18/12, outils/village_modeles.py de la branche etude-village)
 NEIGE = 'snowfall_water_equivalent.om'   # neige du modèle (mm d'eau de l'heure), lue seulement si le run la publie (non vérifié au 18/12 : voir RAPPORT neige-iso0)
 log = lambda *a: print(*a, flush=True)
 def maintenant():
@@ -322,8 +323,20 @@ def lire_openmeteo(la, lo, now=None, D=None):
                 del B
             log('ICON-CH2 neige :', len(out_sn), 'cumuls')
     except Exception as e: log('ICON-CH2 neige illisible :', repr(e)[:150]); out_sn = {}
+    out_z0 = {}   # iso 0 du modèle (freezing_level_height, m au-dessus de la mer, aux instants de la température) : jours « au lieu » (modeles.lieu_jours) ; facultatif
+    try:
+        if ISO0 in D.ls(dos):
+            Rz = D.lecteur(f'{dos}/{ISO0}'); ntz = Rz.shape[-1]; Tz = instants(M, r, ntz); hz = [int(round((T - r).total_seconds() / 3600)) for T in Tz]
+            kz = [k for k, h in enumerate(hz) if hs <= h <= PORTEE]
+            if kz:
+                B = bloc(Rz, y0, y1, x0, x1, kz[0], kz[-1] + 1); B = np.where((B > -500) & (B < 9000), B, np.nan)   # pas de 0 °C : NaN (comme HZEROCL d'ICON-EU)
+                for j, k in enumerate(range(kz[0], kz[-1] + 1)):
+                    v = np.full(n, np.nan, 'f4'); v[dedans] = B[jy, jx, j]; out_z0[hz[k]] = v
+                del B
+            log('ICON-CH2 iso 0 :', len(out_z0), 'heures')
+    except Exception as e: log('ICON-CH2 iso 0 illisible :', repr(e)[:150]); out_z0 = {}
     H = sorted(out_t)
     ndans = int(dedans.sum()); nval = int(np.isfinite(out_t[H[0]]).sum()) if H else 0
     log('ICON-CH2', r.strftime('%Y-%m-%d %H UTC'), ':', len(H), 'heures (', H[0] if H else '-', 'à', H[-1] if H else '-', 'h ),', len(out_tp), 'cumuls de pluie ;',
         ndans, 'points dans la grille,', nval, 'avec une valeur ; bloc', y1 - y0, 'x', x1 - x0, 'mailles ;', round(time.time() - t0), 's')
-    return dict(run=r, oro=oro, h=H, t=out_t, tp=out_tp, bord=bord, dossier=dos, source='openmeteo', **({'sn': out_sn} if len(out_sn) == len(out_tp) else {}))
+    return dict(run=r, oro=oro, h=H, t=out_t, tp=out_tp, bord=bord, dossier=dos, source='openmeteo', **({'sn': out_sn} if len(out_sn) == len(out_tp) else {}), **({'z0': out_z0} if out_z0 else {}))

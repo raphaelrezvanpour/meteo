@@ -462,7 +462,7 @@ def semaine_run(la, lo, d, pas, zt=None):
 # prévisions de toutes les communes : une image sans perte par département, une ligne par commune, un octet par valeur
 CC, JC, TC = ['r', 'n', 't', 'h', 'w', 'g', 'a', 'cl', 'cm', 'ch', 'pq', 'or', 'gl', 'so'], ['t', 'tp', 'w', 'g', 'c', 'u', 'pq', 'so'], ['t', 'o', 'p', 'q', 's']   # TC : tendances (contrôle GEFS, GFS, pluies sur 6 h, dispersion)
 # colonnes ajoutées après les tendances (pression mer, isotherme 0 °C) : un site plus ancien lit cles, jcles, tcles dans l'ordre et ignore la suite
-CC2, JC2 = ['pm', 'z0', 'p3'], ['pm', 'z0', 'a', 'h', 'fi', 'rp', 'l7', 'lb', 'lh']   # jours : aussi la direction du vent, l'humidité (absentes des colonnes jcles), la fiabilité du jour (%, ens.py)
+CC2, JC2 = ['pm', 'z0', 'p3'], ['pm', 'z0', 'a', 'h', 'fi', 'rp', 'l7', 'lb', 'lh', 'pn']   # jours : aussi la direction du vent, l'humidité (absentes des colonnes jcles), la fiabilité du jour (%, ens.py)
 # et la pluie de chaque pas (rp). Pourquoi rp : « tp » (jcles) est le cumul depuis le début du run, sur un octet à l'échelle logarithmique ; vers 30 à 45 mm de cumul,
 # un octet vaut ~1 mm, si bien que la pluie d'un pas de 3 h (différence de deux cumuls) ne pouvait valoir que 0 ou ~1 mm (Saint-Pierre-de-Chartreuse, lundi 21/12 :
 # créneaux à 0 ou 1 mm, risques de 100 % sur des créneaux « secs »). rp code la pluie du pas elle-même (de l'échéance i à i + 1, comme le site la calcule) sur la
@@ -470,18 +470,21 @@ CC2, JC2 = ['pm', 'z0', 'p3'], ['pm', 'z0', 'a', 'h', 'fi', 'rp', 'l7', 'lb', 'l
 # récent refait le cumul à partir de rp quand jcles2 le contient (et lit tp comme avant sur une prévision plus ancienne).
 # l7 : altitude où il tombe surtout de la neige (70 %), pas par pas, d'après le profil IFS (limite_neige), décalée comme l'iso 0 mélangé (modeles.melange) ;
 # le site s'en sert au-delà d'AROME (sinon iso 0 − 175 m comme avant).
+# pn (depuis le 18/12, jours « au lieu », modeles.lieu_jours / parts_lieu) : part de neige au lieu (%, par 0,4) de l'eau du pas qui commence à l'échéance
+# (eau de neige / eau des modèles, poids de la pluie) ; le site en tire pluie (< 30 %), mêlée (30-70 %) ou neige (>= 70 %). Ajoutée en dernier : un site plus
+# ancien l'ignore (il lit les colonnes par leur nom et saute celles qu'il ne connaît pas).
 def octet2(k, x):
     """Colonnes cles2 / jcles2 : 255 = inconnu ; pression 950 à 1077 hPa par demi-hPa ; isotherme 0 °C 0 à 5 080 m par 20 m ; direction 0 à 359° (254 pas) ; humidité et fiabilité % (par 0,4) ;
     p3 (heures, depuis le 18/12) : part des modèles qui font tomber au moins 0,2 mm sur [t − 1 h, t + 2 h] (%, par 0,4 ; modeles.melange), moyennée par le site avec PE-AROME."""
     x = np.asarray(x, 'f4'); y = {'pm': lambda v: (v - 950) * 2, 'z0': lambda v: v / 20, 'p3': lambda v: v * 2.5, 'a': lambda v: (v % 360) / 360 * 254, 'h': lambda v: v * 2.5, 'fi': lambda v: v * 2.5,
-         'rp': lambda v: np.log1p(np.clip(v, 0, None) * 10) / np.log(2001) * 255, 'l7': lambda v: v / 20, 'lb': lambda v: v / 20, 'lh': lambda v: v / 20}[k](x)   # rp : pluie du pas (mm), 0 à ~196 mm (254)
+         'rp': lambda v: np.log1p(np.clip(v, 0, None) * 10) / np.log(2001) * 255, 'l7': lambda v: v / 20, 'lb': lambda v: v / 20, 'lh': lambda v: v / 20, 'pn': lambda v: np.clip(v, 0, 100) * 2.5}[k](x)   # rp : pluie du pas (mm), 0 à ~196 mm (254)
     return np.where(np.isfinite(y), np.clip(np.round(np.nan_to_num(y)), 0, 254), 255).astype('uint8')
 def pluie_pas(jours, a, b):
     """Pluie de chaque pas des jours (mm) pour les points a:b : de l'échéance i à l'échéance i + 1 (cumul tp), comme le site la lit (TP[i + 1] - TP[i]) ;
     dernier pas : 0 (rien après lui). Cumul inconnu : NaN (octet 255, le site garde alors tp)."""
     tp = np.array(jours['tp'][a:b], 'f4') if jours.get('tp') is not None else np.full((b - a, len(jours['pas'])), np.nan, 'f4')
     r = np.full_like(tp, np.nan); r[:, :-1] = np.maximum(tp[:, 1:] - tp[:, :-1], 0); r[:, -1] = np.where(np.isfinite(tp[:, -1]), 0, np.nan); return r
-PRIVES = ('tl', 'z0v', 'z0mv', 'z0i', 'sf')   # sf : neige d'IFS (cumul, mm d'eau ; neige d'IFS de la fenêtre Scénarios, retirée par modeles.melange)   # champs internes des jours : air libre d'IFS aux lieux, iso 0 virtuels (IFS, mélange), iso 0 d'IFS seul
+PRIVES = ('tl', 'z0v', 'z0mv', 'z0i', 'sf', 'dtv')   # dtv : correction de température des jours au village en air saturé (modeles.lieu_jours), appliquée par communes()   # sf : neige d'IFS (cumul, mm d'eau ; neige d'IFS de la fenêtre Scénarios, retirée par modeles.melange)   # champs internes des jours : air libre d'IFS aux lieux, iso 0 virtuels (IFS, mélange), iso 0 d'IFS seul
 def signature(W, run, NH, jours, tend):
     """Dernière ligne de chaque fichier c/ et s/ (une ligne de plus que de lieux) : runs et disposition des colonnes, pour que le site vérifie qu'il lit
     le fichier avec le previsions.json du MÊME calcul. Sans elle, juste après une publication (caches de GitHub Pages et du navigateur), un fichier d'un
@@ -548,6 +551,9 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
                 pv = (sm < .3) & (H['t'] - GH * dz <= 0) & (H['r'] > .05)   # pluie d'AROME par air gelé au sol (pluie verglaçante) : la garder telle quelle
                 H['n'] = H['r'] * np.where(dz < -30, np.where(pv, sm, np.maximum(sm, fT)), np.where(dz > 30, np.minimum(sm, fT), sm))   # village plus haut : plus de neige ; plus bas : moins
                 if J: J['t'] = J['t'] + GJ * dz
+                if J and jours.get('dtv') is not None and len(jours['dtv']) >= b:   # jours « au lieu » (18/12) : en air saturé, température de chaque modèle au village (profil
+                    DV = np.nan_to_num(np.array([[np.nan if x is None else x for x in r] for r in jours['dtv'][a:b]], 'f4'))   # d'IFS, 0,5 °C / 100 m), au lieu du chemin −0,65 °C / 100 m
+                    if DV.shape == J['t'].shape: J['t'] = J['t'] + DV; print('communes : température des jours au village en air saturé sur', int((np.abs(DV) >= .05).sum()), 'pas x communes (écart moyen', round(float(np.abs(DV[np.abs(DV) >= .05]).mean()), 2) if (np.abs(DV) >= .05).any() else 0, '°C)', flush=True)
                 if TT is not None: TT['t'] = TT['t'] + .0065 * dz; TT['o'] = np.where(TT['o'] > -39.9, TT['o'] + .0065 * dz, -40.)   # tendances (au-delà de 9 jours) : gradient standard
                 print('communes ramenées à l\'altitude du village : écart moyen', round(float(np.mean(np.abs(dz))), 0), 'm, max', round(float(np.max(np.abs(dz))), 0), 'm ; correction moyenne',
                       round(float(np.mean(np.abs(GH * dz))), 2), '°C (gradient fixe :', round(float(np.mean(np.abs(.0065 * dz))), 2), '°C)', flush=True)
@@ -970,6 +976,8 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     except Exception: pass
     try:   # altitude de chaque village (communes), pour la neige de chaque modèle au lieu affiché (modeles.dt_village) ; le reste : relief AROME
         import modeles; zv = np.full(len(la), np.nan, 'f4'); zv[nV:nV + len(CO)] = [c[6] if len(c) > 6 and c[6] is not None else np.nan for c in CO]; modeles.ZV = zv
+        # jours « au lieu » (modeles.lieu_jours) : altitude des lieux publiés (villes : commune, communes : village, sommets : sommet), NaN ailleurs
+        zl = zv.copy(); zl[:nV] = altitude_villes(V); zl[nV + len(CO):nV + len(CO) + len(SO)] = [p[2] if p[2] is not None else np.nan for p in SO]; modeles.ZL = zl
     except Exception as e: print('altitude des villages (neige par modèle) indisponible :', repr(e)[:150], flush=True)
     try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, obs=OB, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz', info=info)
     except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None; alerte('bloquant', 'mélange des modèles impossible (' + repr(e)[:120] + ') : heures AROME seul, jours non mélangés')
