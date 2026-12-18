@@ -870,7 +870,7 @@ def fiab3_ens(P, E):
         if ech(D) < 5 or D < P['jours'][0]: continue
         q = np.asarray(Q['q'][de.index(D)], 'f4'); i = dt_.index(D) if D in dt_ else None
         pe = np.asarray(E['pe'][i], 'f4') if i is not None else None; pa = np.asarray(E['pa'][i], 'f4') if i is not None else None
-        P['f3'][D] = F3.compact(F3.ens_brut(dict(rr=q[0], tx=q[1], tn=q[2]), pe, pa)); P['f3src'][D] = 'e'; n += 1
+        P['f3'][D] = F3.compact(F3.ens_brut(dict(rr=q[0], tx=q[1], tn=q[2]), pe, pa, ech=ech(D))); P['f3src'][D] = 'e'; n += 1   # échéance : seuils de température, « au-delà d'une semaine »
     print('fiabilité v3 : ensembles pour', n, 'jours', flush=True)
 def par_modele_ecrire(CO, nV, run, jours):
     """m/<dép>.json pour toutes les communes (voir par_modele_json) ; rien si le mélange n'a pas pu le calculer."""

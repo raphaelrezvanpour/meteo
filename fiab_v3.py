@@ -19,7 +19,16 @@ Ce qui compte (écart entre le plus haut et le plus bas des modèles ; pour les 
 Chaque composante donne une note s (0 à 1 : fiable ; 1 à 2 : moyenne ; 2 et plus : incertaine) ; le jour prend la plus mauvaise, et la phrase
 vient de celle-là. Seuils : SEUILS, calés sur les jours archivés (outils/fiab_v3_cale.py ; voir son rapport).
 Échéances : J+1 et J+2 (jours « heure par heure ») : AROME, ARPEGE, ICON ; J+3 et J+4 : IFS, ARPEGE, ICON, GFS (mélange des jours ; ICON-CH2 en plus dans sa zone, voir modeles.ICH2_POIDS) ;
-J+5 et au-delà : versions de l'ensemble américain GEFS (31) et probabilité de pluie de l'ensemble européen (51 versions)."""
+J+5 et au-delà : versions de l'ensemble américain GEFS (31) et probabilité de pluie de l'ensemble européen (51 versions).
+
+Au-delà de J+4 (ensembles ; critique de Raph du 18/12 : « incertaine : écart de 7° sur le maxi » un samedi sec pour tous les modèles et 85 % des
+scénarios) : l'écart des versions sur la température grandit avec l'échéance pour tous les jours (avec les seuils fixes, 85 à 95 % des points
+« incertaine » dès J+7) ; il disait donc l'échéance et faisait croire que le TEMPS était incertain. Désormais :
+  - la note du jour vient du temps (pluie, désaccord des deux ensembles) ; la température ne fait au plus que « moyenne », avec des seuils qui
+    suivent l'échéance comme l'erreur réelle de notre maxi et de notre mini (ECH_T, mesurée), et la phrase dit sa fourchette (« maxi à ±4° près »,
+    que le site écrit « maxi entre 1 et 9° » autour de son maxi) ;
+  - au-delà d'une semaine (LOIN) jamais « fiable » : même quand tous les modèles voient un temps sec, la pluie n'est juste que 3 fois sur 4
+    (74-76 % à J+8 et J+9, comme une « moyenne » à J+4 : 76 %), contre 81-83 % de J+5 à J+7 (« fiable » à J+4 : 85 %)."""
 import numpy as np
 
 # --- échelles
@@ -36,6 +45,15 @@ SEUILS = dict(pluie=(1.3, 2.0), heures=(.5, None), neige=(1.3, 2.0), maxi=(3.0, 
 COMPOS = ('pluie', 'heures', 'neige', 'maxi', 'mini', 'vent')
 NIVEAUX = ('fiable', 'moyenne', 'incertaine')
 DEC = 1.5   # écart de température en dessous duquel rien ne compte (°C)
+# ensembles : erreur absolue moyenne du maxi et du mini de notre prévision à J+k, rapportée à J+4 (base rétroactive de 54 stations, 33 runs du
+# 10/11 au 15/12 : maxi 1,46 / 1,57 / 2,05 / 2,30 / 2,54 / 2,68 °C, mini 1,49 / 1,68 / 1,95 / 2,11 / 2,38 / 2,70 °C de J+4 à J+9) ; au-delà de J+9,
+# prolongée de 0,15 par jour (non mesuré)
+ECH_T = (np.array([4, 5, 6, 7, 8, 9], 'f8'), np.array([1., 1.1, 1.35, 1.5, 1.67, 1.82]))
+LOIN = 8    # à partir de J+8 (« Au-delà d'une semaine » du site) : au mieux « moyenne »
+def fact_t(ech):
+    """Facteur des seuils de température des ensembles à l'échéance ech (jours)."""
+    x, y = ECH_T; e = float(ech)
+    return float(np.interp(e, x, y)) if e <= x[-1] else float(min(y[-1] + .15 * (e - x[-1]), 2.3))
 
 def _note(x, t1, t2):
     """Note 0-3 d'une composante (0-1 fiable, 1-2 moyenne, 2+ incertaine), continue."""
@@ -94,12 +112,13 @@ def brut_modeles(M, mid=None, dur=None):
     o['ens'] = False
     return o
 
-def ens_brut(Q, pe=None, pa=None):
+def ens_brut(Q, pe=None, pa=None, ech=None):
     """Mêmes écarts pour les ensembles (J+5 et au-delà), d'après les quantiles des versions GEFS au point.
     Q : dict rr, tx, tn -> tableau (4 x points) des quantiles 10, 25, 75, 90 %. Écart retenu : moyenne de l'écart 10-90 % et de l'écart 25-75 %,
     soit environ 2 écarts types : c'est l'écart attendu entre le plus haut et le plus bas de 3 ou 4 modèles tirés au hasard dans la même
     incertitude (2 écarts types en moyenne pour 4 tirages), ce qui garde les mêmes seuils qu'entre modèles.
-    pe, pa : probabilité d'au moins 1 mm des ensembles européen et américain : s'ils se contredisent (écart de 0,4 ou plus), « moyenne » au moins."""
+    pe, pa : probabilité d'au moins 1 mm des ensembles européen et américain : s'ils se contredisent (écart de 0,4 ou plus), « moyenne » au moins.
+    ech : échéance du jour (J+ech) : seuils de température (fact_t) et « jamais fiable » au-delà d'une semaine (LOIN)."""
     rr, tx, tn = (np.asarray(Q[k], 'f8') for k in ('rr', 'tx', 'tn'))
     sp = lambda X, f=lambda v: v: ((f(X[3]) - f(X[0])) + (f(X[2]) - f(X[1]))) / 2
     n = rr.shape[1]
@@ -107,20 +126,26 @@ def ens_brut(Q, pe=None, pa=None):
     o = dict(n=np.full(n, 31), rmin=(rr[0] + rr[1]) / 2, rmax=(rr[2] + rr[3]) / 2, pluie=sp(rr, ip),
              maxi=sp(tx), mini=sp(tn), txmin=tx[0], txmax=tx[3], tnmin=tn[0], tnmax=tn[3],
              heures=np.zeros(n), heures0=np.zeros(n), mo=None, neige=np.zeros(n), cmmin=np.full(n, np.nan), cmmax=np.full(n, np.nan),
-             vent=np.zeros(n), gmin=np.full(n, np.nan), gmax=np.full(n, np.nan), nmouil=(rr >= 1).sum(0), nsec=(rr < .2).sum(0), ens=True)
+             vent=np.zeros(n), gmin=np.full(n, np.nan), gmax=np.full(n, np.nan), nmouil=(rr >= 1).sum(0), nsec=(rr < .2).sum(0), ens=True, ech=ech)
     if pe is not None and pa is not None:
         d = np.abs(np.asarray(pe, 'f8') - np.asarray(pa, 'f8')); o['contra'] = np.where(np.isfinite(d), d, 0)
     return o
 
 def notes(o, S=None):
-    """Notes des composantes (dict), note du jour (la plus mauvaise), niveau (0 fiable, 1 moyenne, 2 incertaine), composante qui décide."""
-    S = S or SEUILS; N = {}
+    """Notes des composantes (dict), note du jour (la plus mauvaise), niveau (0 fiable, 1 moyenne, 2 incertaine), composante qui décide.
+    Ensembles (o['ens']) : seuils de température multipliés par fact_t(échéance), température au plus « moyenne » ; au-delà d'une semaine,
+    « loin » (1,0) : au mieux « moyenne »."""
+    S = S or SEUILS; N = {}; ech = o.get('ech') if o.get('ens') else None
     for k in COMPOS:
-        x = o[k]
-        if k in ('maxi', 'mini'): x = np.maximum(0, np.nan_to_num(x))   # les seuils comptent déjà la marge de 1,5°
+        x, t = o[k], S[k]
+        if k in ('maxi', 'mini'):
+            x = np.maximum(0, np.nan_to_num(x))   # les seuils comptent déjà la marge de 1,5°
+            if ech is not None: f = fact_t(ech); t = (t[0] * f, t[1] * f)
         if k == 'heures': x = np.where(o['nmouil'] >= 2, x, 0)
-        N[k] = _note(x, *S[k])
+        N[k] = _note(x, *t)
+        if o.get('ens') and k in ('maxi', 'mini'): N[k] = np.minimum(N[k], 1.99)   # la température seule ne rend jamais le jour « incertain »
     if 'contra' in o: N['contra'] = np.where(o['contra'] >= .4, 1.5, 0.)
+    if ech is not None and ech >= LOIN: N['loin'] = np.full(len(np.asarray(o['pluie'])), 1.)
     A = np.array([N[k] for k in N]); s = A.max(0); i = A.argmax(0)
     nv = np.where(s >= 2, 2, np.where(s >= 1, 1, 0))
     return N, s, nv, np.array(list(N))[i]
@@ -188,23 +213,53 @@ def _phrase(o, N, j, dec):
             if a >= 1: return f'{Qui} hésitent entre {a} et {b}\u00a0cm de neige.'
             if g('nmouil') >= g('n') and rmin >= 1: return f'Pluie ou neige selon {qui} (jusqu’à {b}\u00a0cm).'
             return f'{Qui} hésitent entre pas de neige et {b}\u00a0cm.'
+        if o['ens'] and dec in ('maxi', 'mini', 'loin'): return _phrase_ens(o, N, j, dec)
         if dec == 'maxi': return f'Écart de {int(round(g("maxi")))}° sur le maxi selon {qui}.'
         if dec == 'mini': return f'Écart de {int(round(g("mini")))}° sur le mini selon {qui}.'
         if dec == 'vent': return f'Rafales de {int(round(g("gmin") / 5) * 5)} à {int(round(g("gmax") / 5) * 5)}\u00a0km/h selon {qui}.'
         if dec == 'contra': return 'Les ensembles européen et américain se contredisent sur la pluie.'
     # fiable : ce sur quoi tous s'accordent
-    if rmax < .2: base = f'Temps sec pour {tous}'
-    elif rmin >= .5 and rmax >= 1:
-        base = f'Pluie pour {tous}'   # sans le moment : il venait de la moyenne des modèles et pouvait contredire la phrase du jour (« averses du matin au soir » / « pluie le soir »)
+    base = _base(o, j)
+    if base is None:   # pluie pour tous
+        base = f'Pluie pour {tous}'
+        # sans le moment : il venait de la moyenne des modèles et pouvait contredire la phrase du jour (« averses du matin au soir » / « pluie le soir »)
         d = ip(rmax) - ip(rmin)
-        if d >= 1 or rmax - rmin >= 5: return base + f' ; seule la quantité varie ({_de(rmin, rmax, "mm")}).'
-        if d >= .3: return base + f' ; seule la quantité varie un peu ({_de(rmin, rmax, "mm")}).'
-        return base + f' ({_de(rmin, rmax, "mm")}).'
-    elif rmax < 1: base = f'Tout au plus quelques gouttes selon {qui}'
-    else: base = f'Un peu de pluie possible ({_de(rmin, rmax, "mm")}) selon {qui}'
+        if d >= 1 or rmax - rmin >= 5: base += f' ; seule la quantité varie ({_de(rmin, rmax, "mm")})'
+        elif d >= .3: base += f' ; seule la quantité varie un peu ({_de(rmin, rmax, "mm")})'
+        else: base += f' ({_de(rmin, rmax, "mm")})'
+        return _phrase_ens(o, N, j, dec, base) if o['ens'] else base + '.'
+    if o['ens']: return _phrase_ens(o, N, j, dec, base)
     if not o['ens'] and g('nmouil') >= 2 and g('heures0') >= .3 and g('heures') < .2: return f'Tous voient le même temps, à une heure près.'
     if max(g('maxi'), g('mini')) >= 2.5: return base + f', à {int(round(max(g("maxi"), g("mini"))))}° près.'
     return base + '.'
+
+def _base(o, j):
+    """Début de la phrase « fiable » : ce sur quoi tous s'accordent (None : pluie pour tous, que _phrase complète par la quantité)."""
+    g = lambda k: float(o[k][j]); rmin, rmax = g('rmin'), g('rmax')
+    qui = 'les scénarios' if o['ens'] else 'les modèles'; tous = 'presque tous les scénarios' if o['ens'] else 'tous les modèles'
+    if rmax < .2: return f'Temps sec pour {tous}'
+    if rmin >= .5 and rmax >= 1: return None
+    if rmax < 1: return f'Tout au plus quelques gouttes selon {qui}'
+    return f'Un peu de pluie possible ({_de(rmin, rmax, "mm")}) selon {qui}'
+
+def _phrase_ens(o, N, j, dec, base=None):
+    """Ensembles, quand le temps ne fait pas hésiter : ce que voient presque tous les scénarios, la fourchette de température quand elle compte
+    (« maxi à ±4° près » : moitié de l'écart des versions, environ un écart type ; le site l'écrit « maxi entre 1 et 9° » autour de son maxi),
+    et, au-delà d'une semaine, que cela peut encore changer. Ex. « Temps sec pour presque tous les scénarios, mais maxi à ±4° près. »"""
+    if base is None:
+        base = _base(o, j)
+        if base is None:
+            rmin, rmax = float(o['rmin'][j]), float(o['rmax'][j]); d = ip(rmax) - ip(rmin)
+            base = 'Pluie pour presque tous les scénarios' + (f' ; seule la quantité varie ({_de(rmin, rmax, "mm")})' if d >= 1 or rmax - rmin >= 5 else
+                                                              f' ; seule la quantité varie un peu ({_de(rmin, rmax, "mm")})' if d >= .3 else f' ({_de(rmin, rmax, "mm")})')
+    # température : celle qui décide, sinon la plus écartée par rapport à son seuil ; dite dès que sa note dépasse 0,5 (écart de 1,5° à J+5, 2,5° à J+8)
+    k = dec if dec in ('maxi', 'mini') else ('maxi' if float(N['maxi'][j]) >= float(N['mini'][j]) else 'mini')
+    h = int(float(o[k][j]) / 2 + .5); t = ''
+    if float(N[k][j]) >= .5 and h >= 1: t = f'{k} à ±{h}° près'
+    loin = 'loin' in N and float(N['loin'][j]) >= 1
+    if loin: return base + (f' ({t})' if t else '') + ', mais à plus d’une semaine, cela peut encore changer.'
+    if t and float(N[k][j]) >= 1: return base + f', mais {t}.'
+    return base + (f' ; {t}.' if t else '.')
 
 def compact(o):
     """Même dict, en float32 et int8 (mémoire de la collecte : tous les points, une dizaine de jours)."""
