@@ -3130,12 +3130,11 @@ const ciel7 = (g, ks) => { if (ks.length < 2) return g.i[ks[0]];
   if (br.length * 2 >= ks.length) return br.filter(x => x === 'brouillardg').length * 2 > br.length ? 'brouillardg' : 'brouillard';
   return ico(0, 0, moy(ks.map(k => g.c[k])), true, 1, { vo: im.filter(x => /voile/.test(x)).length * 2 >= ks.length }); };
 // une ligne du tableau : les pas ks du jour regroupés ; températures, pression et iso 0 à l'heure de la ligne (comme Météociel), pluie et rafales sur tout le créneau
-const grp7 =(g, ks, h, st) => { if (!ks.length) return null;
+const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   // neige (ne) : plus de la moitié de l'eau en neige (g.sn) ; pluie et neige mêlées (me) : sinon, neige et mêlée (typeP : 1) font la moitié au moins
   const R = sum(ks.map(k => g.r[k] || 0)), nw = g.sn ? sum(ks.map(k => g.sn[k] || 0)) : g.n ? sum(ks.map(k => g.n[k] || 0)) : sum(ks.map(k => /neige/.test(g.i[k]) ? g.r[k] || 0 : 0)), ne = R >= .2 && nw > R * .5,
     me = R >= .2 && !ne && !!g.ty && nw + sum(ks.map(k => g.ty[k] === 1 ? g.r[k] || 0 : 0)) >= R * .5,
-    c0 = moy(ks.map(k => g.c[k])), mid = ks[Math.floor(ks.length / 2)], e = k => Math.abs(g.c[k] - c0) + Math.abs(k - mid) * .01,
-    kr = ks.reduce((a, k) => (g.r[k] || 0) > (g.r[a] || 0) ? k : a, ks[0]), kc = ks.reduce((a, k) => e(k) < e(a) ? k : a, ks[0]), k0 = ks[0];
+    c0 = moy(ks.map(k => g.c[k])), kr = ks.reduce((a, k) => (g.r[k] || 0) > (g.r[a] || 0) ? k : a, ks[0]), k0 = ks[0];
   let u = 0, v = 0; const ka = g.a ? ks.filter(k => g.a[k] != null) : []; for (const k of ka) { const r = g.a[k] * Math.PI / 180; u += g.w[k] * Math.sin(r); v += g.w[k] * Math.cos(r); }
   const vu = a => { const x = ks.map(k => a[k]).filter(v => v != null); return x.length ? Math.round(moy(x)) : null; };   // moyenne des valeurs connues (fin de jour complétée par le mélange : nuages bas, humidité parfois vides)
   const rk = ks.map(k => g.pp && g.pp[k] != null ? g.pp[k] : g.pq && g.pq[k] != null ? g.pq[k] : null).filter(x => x != null), t = g.t[k0], w = Math.round(moy(ks.map(k => g.w[k])));
@@ -3143,8 +3142,13 @@ const grp7 =(g, ks, h, st) => { if (!ks.length) return null;
   // arrosée, au barème horaire (« Pluie forte » dès 4 mm/h, à côté d'un cumul de 5 mm sur 3 h)
   // neige ou mêlée affichée (0,2 mm d'eau ou plus) mais picto du ciel (pas de 3 h sous 0,3 mm, seuil des pictos) : picto de neige ou de mêlée, comme la barre
   // (avant : soleil au-dessus de « 0,2 cm » de neige, lundi 21/12 10 h à Saint-Pierre-de-Chartreuse)
-  // créneau sans pluie : ciel moyen du créneau (ciel7)
-  const ip = R >= .3 ? relP(g.i[kr], nivP(g, ks, st)) : /neige|mele|pluie|averse|bruine|orage|grele|verglas/.test(g.i[kc]) ? g.i[kc] : ciel7(g, ks), i0 =R >= .2 && (ne || me) && !/neige|mele|pluie|averse|bruine|orage|grele|verglas/.test(ip) ? (ne ? 'neige1' : 'mele') : ip;
+  // picto de pluie (ou de neige) dès 0,2 mm sur le créneau, le seuil de la ligne pluie (« sec » en dessous, chiffre au-dessus), du cumul et de la phrase du jour ;
+  // sinon le ciel moyen du créneau (ciel7). Avant : seuil 0,3 mm, et sous ce seuil le picto d'un des pas, pluie comprise : « Averses » au-dessus d'une case
+  // « sec » (Cherbourg, vendredi 18, 13 h : 0,1 mm à 15 h), ou soleil au-dessus de « 0,2 mm » (pas de 3 h du mélange, picto de pluie dès 0,3 mm seulement).
+  // Pas le plus arrosé sans picto de pluie (heures toutes sous 0,1 mm, pas du mélange sous 0,3 mm) : neige, mêlée, ou pluie faible du créneau entier
+  // (ico : averses si le ciel se découvre, bruine sous des nuages bas épais, pluie verglaçante)
+  const PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas/, ip = R < .2 ? ciel7(g, ks) : PRE.test(g.i[kr]) ? relP(g.i[kr], nivP(g, ks, st)) : ne || me ? (ne ? 'neige1' : 'mele')
+    : ico(R, 0, c0, true, 1, { cl: g.cl ? vu(g.cl) : null, h: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k]), du: st, av: g.dt && ks.some(k => g.dt[k] > 1) ? .5 : undefined }), i0 = R >= .2 && (ne || me) && !/neige|mele|pluie|averse|bruine|orage|grele|verglas/.test(ip) ? (ne ? 'neige1' : 'mele') : ip;
   return { h, st, R, ne, me, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: me && R >= .3 && !/orage|grele|verglas/.test(i0) ? 'mele' : i0, t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(...ks.map(k => g.g[k])),
     a: ka.length ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null, rq: rk.length ? Math.max(...rk) : null, hu: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k] && (g.r[k] || 0) >= .1),
     pm: val7(g.pm, k0), z0: val7(g.z0, k0),
