@@ -2510,7 +2510,16 @@ body.cield .navd .nd-p .nd-pres a:hover{background:#FCE5E0}body.cield .navd .nd-
 /* neige d'un modèle (fenêtre Scénarios) : lavande, comme les barres de neige des prochains jours ; chiffre violet foncé, blanc sur lavande soutenue */
 .s2-c.s2-cn{background:color-mix(in srgb,#9C7BFF calc(var(--p,0)*100%),#F1EDFF);color:#5B3FC4;font-weight:600;white-space:nowrap;letter-spacing:-.2px}
 .s2-c.s2-cn[style*="--p:0.7"],.s2-c.s2-cn[style*="--p:0.8"],.s2-c.s2-cn[style*="--p:0.9"],.s2-c.s2-cn[style*="--p:1"]{color:#fff}
-.s2-p small.s2-pcm{color:#5B3FC4;font-weight:600;font-size:11px}
+/* moment mélangé (pluie et neige) : case partagée, pluie en haut (bleu), neige en bas (lavande, cm) */
+.s2-c.s2-cm{background:none;padding:0;overflow:hidden;gap:1px;align-items:stretch;flex-direction:column;height:auto}
+.s2-cm i{display:flex;align-items:center;justify-content:center;font-style:normal;white-space:nowrap;letter-spacing:-.2px;background:color-mix(in srgb,#2E6FD0 calc(var(--p,0)*100%),#F1F4F9);color:#13224A}
+.s2-cm i{height:17px}
+.s2-cm i.s2-cn{background:color-mix(in srgb,#9C7BFF calc(var(--p,0)*100%),#F1EDFF);color:#5B3FC4;font-weight:600}
+.s2-cm i[style*="--p:0.6"],.s2-cm i[style*="--p:0.7"],.s2-cm i[style*="--p:0.8"],.s2-cm i[style*="--p:0.9"],.s2-cm i[style*="--p:1"]{color:#fff}
+.s2-cm i.s2-cn[style*="--p:0.6"]{color:#5B3FC4}
+/* colonne « Pluie, neige » : neige en lavande (« 5 cm », « + 7 cm »), pluie en bleu quand elle est à côté de la neige */
+.s2-p .s2-pn2{color:#5B3FC4;font-weight:600}.s2-p b.s2-pn2{font-weight:700}.s2-nous .s2-p .s2-pn2{font-weight:700}
+.s2-p .s2-pm{white-space:normal}.s2-pm>span{display:inline-block;white-space:nowrap}.s2-p .s2-pp{color:#2560C0}
 .s2-h .s2-p{white-space:normal}   /* « Pluie, neige » sur deux lignes plutôt que sous « Mini » (colonne de 44 px sur téléphone) */
 .s2-cv{color:#A3AEC2;background:#F7F9FC}
 .s2-cp{background:color-mix(in srgb,#E0A11E calc(var(--q,0)*85%),#FBF6EA);font-weight:600}
