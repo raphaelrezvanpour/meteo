@@ -111,6 +111,9 @@ for j, s in enumerate(Jap['pas'][:-1]):
             if RL['w'][k][jo, q] <= 0 and RL['wp'][k][jo, q] <= 0: continue
             iso = float(RL['iso'][k][jo, q]) + sh; tl = float(RL['tlieu'][k][jo, q]) if k in RL.get('tlieu', {}) else np.nan
             print(f'   {NOMS[k]:9s} | {RL["w"][k][jo, q]:5.2f}   | {f1(tl)} °C  | {f1(MO.GS * (iso - ZT[p]))} °C          | {f1(iso, 0)} m | {f1(RL["pe"][k][jo, q])} mm   | {RL["wp"][k][jo, q]:5.2f}       | {f1(100 * RL["pr"][k][jo, q], 0)} %         | {RL["oro"][k][q]:5.0f} m | {f1(100 * PLF["pk"][k][jo, q], 0)} %')
+        if 'tlieu' in RL:   # contrôle : température affichée contre mélange des températures des modèles au lieu (mêmes poids)
+            sw = sum(float(RL['w'][k][jo, q]) for k in RL['tlieu']); st = sum(float(RL['w'][k][jo, q]) * float(np.nan_to_num(RL['tlieu'][k][jo, q])) for k in RL['tlieu'])
+            print(f'   contrôle   : mélange des modèles au lieu {st / max(sw, 1e-9):.2f} °C (poids {sw:.2f}) ; affichée {Tap[p, j]:.2f} = jours au relief AROME {M(Jap, "t")[p, j]:.2f} (avant correction maxi / mini {M(Jav, "t")[p, j]:.2f} dans le calcul d\'avant) + {.0065 * np.clip(za[p] - zv[p], -800, 800):.2f} + dtv {np.nan_to_num(M(Jap, "dtv")[p, j]):.2f}')
     pn = M(Jap, 'pn')[p, j]; l7 = M(Jap, 'l7')[p, j]; z0 = M(Jap, 'z0')[p, j]
     print(f'   MÉLANGE    : T {Tap[p, j]:.1f} °C (affichée ; moyenne du pas {(Tap[p, j] + Tap[p, j + 1]) / 2:.1f} °C, thermomètre mouillé {float(MO.tw_stull((Tap[p, j] + Tap[p, j + 1]) / 2, (M(Jap, "h")[p, j] + M(Jap, "h")[p, j + 1]) / 2)):.1f} °C ; correction air saturé {np.nan_to_num(M(Jap, "dtv")[p, j]):+.2f}) ; iso 0 {z0:.0f} m ; part de neige {pn:.0f} % ; limite des 70 % {l7:.0f} m ;',
           f'lieu {"au-dessus de" if ZT[p] >= l7 else "sous"} la limite -> {TXT[int(TYap[p, j])]}' + (f', {r:.1f} mm d\'eau' if r >= .05 else ''))
