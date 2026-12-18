@@ -1728,7 +1728,7 @@ const LNS = .75, lpnR = (c, S, t, q = .7) => { const p = piLim(c, t, q); if (p !
 // « il gèle presque sur place » ci-dessous abaisse la limite.
 const lpnK = (c, S, t, tl, z, iso, o) => { const R = lpnR(c, S, t), v0 = R ? R.v : isoOk(iso, tl, z) ? iso - LNE(o && o.r) : null; if (v0 == null) return null;
   const f = basI(-Infinity, iso, tl, z, o), v = Math.max(v0, f), vz = capI(gelS(v, z, tl), iso, tl, z);
-  return Math.max(0, rndI(vz, f, 100)); };
+  return Math.max(0, capR(rndI(vz, f, 100), iso, tl, z, 100)); };
 // ---------- limite pluie-neige toujours sous l'iso 0 (17/12) ----------
 // Bug vu par Raph le 17/12 (lieu de montagne) : « Neige dès 1 700 m » à 19 h et 20 h sous un iso 0 de 1 650 m. Cause : les deux ne sont pas calculés de la
 // même façon. L'iso 0 est lu dans la colonne d'air au lieu (AROME, niveaux de pression ; sinon le mélange de modèles toutes les 3 h), la limite vient de
@@ -1742,6 +1742,13 @@ const lpnK = (c, S, t, tl, z, iso, o) => { const R = lpnR(c, S, t), v0 = R ? R.v
 // Iso 0 « incertain » (il fait au moins 1 °C au lieu mais l'iso 0 serait sous le lieu : modèles en désaccord, voir iso7) : on n'y touche pas.
 const LNI = 150, isoOk = (iso, t, z) => iso != null && isFinite(iso) && !(t != null && t >= 1 && (iso < 50 || (z != null && iso < z - 200)));
 const capI = (v, iso, t, z) => v == null || !isoOk(iso, t, z) ? v : Math.min(v, iso - LNI);
+// arrondi au pas p qui ne repasse jamais au-dessus du plafond (iso 0 − LNI, capI) : 850 m sous un iso 0 de 1 000 m s'écrivait « 900 » (18/12)
+const capR = (v, iso, t, z, p) => v == null || !isoOk(iso, t, z) ? v : Math.min(v, Math.floor((iso - LNI) / p) * p);
+// ---------- bornes des modèles, puis plafond (18/12, vu par Raph : Saint-Pierre-de-Chartreuse, mardi 22) ----------
+// « Neige dès » remontait de 800 à 1 000 m pendant que l'iso 0 descendait de 1 300 à 900 m, jusqu'à passer AU-DESSUS (1 000 m sous 950 m à 19 h).
+// Cause : la borne basse des parts de neige des modèles (lb, bornP) s'appliquait APRÈS le plafond iso 0 − LNI et pouvait le défaire. Les bornes gardent
+// leur rôle (descendre sous le plancher en isothermie, monter quand les modèles voient de la pluie plus haut), mais jamais au-dessus du plafond.
+const bornC = (v, o, iso, t, z) => capI(bornP(v, o), iso, t, z);
 // ---------- plancher : limite au plus GXI sous l'iso 0 (18/12) ----------
 // Écart physique iso 0 − limite (70 % de neige) : ~150 m par air saturé (voir LNI), 200 à 400 m le plus souvent, jusqu'à 500-600 m par forte pluie
 // (la fonte refroidit l'air) ou par air sec (évaporation). Mesuré aux heures où AROME donne lui-même la limite (38, 73, 74, prévision du 17/12 15 h,
@@ -1784,7 +1791,7 @@ const lpnB = (c, S, t, iso, tl, z, o) => { const R = lpnR(c, S, t); if (!R) retu
 const bandeF = (B, iso, tl, z, o) => { const u = basI(B.hi, iso, tl, z, o) - B.hi; if (u > 0) B = { lo: B.lo + u, hi: B.hi + u };
   const g = gelS(B.hi, z, tl); if (g < B.hi) B = { lo: B.lo - (B.hi - g), hi: g };
   const d = B.hi - capI(B.hi, iso, tl, z); if (d > 0) B = { lo: B.lo - d, hi: B.hi - d };
-  const v = bornP(B.hi, o); return v !== B.hi ? { lo: B.lo + v - B.hi, hi: v } : B; };
+  const v = bornC(B.hi, o, iso, tl, z); return v !== B.hi ? { lo: B.lo + v - B.hi, hi: v } : B; };
 // ---------- part de neige des modèles (18/12, validé par Raph) ----------
 // Jours du mélange : la collecte tire des parts de neige que les modèles donnent eux-mêmes à leur relief (IFS, ARPEGE, ICON-EU, GFS, ICON-CH2) des
 // bornes de la limite des 70 % (lb : au moins, lh : au plus ; modeles.bornes_melange, même règle que la neige de chaque modèle de la fenêtre Scénarios).
@@ -3539,8 +3546,8 @@ const LN7M = 1500, lim7 = (c, S, d, o, z, b) => { if (z == null || !(o.R >= .2) 
     // z70 du pas : celle de la collecte (g.l7, profil IFS), sinon iso 0 − 300 m (− 375 m dès 1 mm/h, LNE)
     // gardée entre GXI et LNI sous l'iso 0 (basI, capI ; arrondi sans repasser sous le plancher, rndI, comme lpnK)
     const i0 = g.l7 && g.l7[k] != null ? g.l7[k] : z0 != null ? z0 - LNE(rh) : null; if (i0 == null) return null; const f = basI(-Infinity, ic, tl, z, { r: rh, h: g.h ? g.h[k] : null }), iz = Math.max(i0, f);
-    const vb = bornP(capI(gelS(iz, z, tl), ic, tl, z), { lb: g.lb ? g.lb[k] : null, lh: g.lh ? g.lh[k] : null });   // parts de neige des modèles (bornP) : peuvent passer sous le plancher
-    v = Math.max(0, rndI(vb, vb < f ? -Infinity : f, 100)); }
+    const vb = bornC(capI(gelS(iz, z, tl), ic, tl, z), { lb: g.lb ? g.lb[k] : null, lh: g.lh ? g.lh[k] : null }, ic, tl, z);   // parts de neige des modèles (bornP) : peuvent passer sous le plancher
+    v = Math.max(0, capR(rndI(vb, vb < f ? -Infinity : f, 100), ic, tl, z, 100)); }
   // arrondi à 100 m du même côté du lieu que le type du créneau (18/12) : neige au lieu -> chiffre au plus à l'altitude du lieu ; pluie ou mêlée -> au-dessus
   // (avant : 880 m arrondi à « 900 » au-dessus d'un village de 891 m enneigé, ou 860 m arrondi à « 900 » sous un créneau de pluie)
   const s7 = o.ne ? 2 : o.me ? 1 : 0; if (s7 === 2 && v > z && v - z < 100) v = Math.floor(z / 100) * 100; else if (s7 < 2 && v <= z && z - v < 100) v = Math.floor(z / 100) * 100 + 100;
@@ -4770,8 +4777,8 @@ function g10v2(S, c, pts, E) {
   const J = D.jours, L7 = J && J.l7 && J.l7[c.i] ? J.l7[c.i] : null;
   out.ln = pts.map(q => { if (out.z == null) return null; if (q.k != null) { if (!(q.R >= .1)) return null; const v = hpVal(S, c, q.k).ln; return v == null ? null : v; }
     if (!(q.R >= .2)) return null; const rh = q.R / q.dt, f = basI(-Infinity, q.Z, q.T, out.z, { r: rh, h: q.H }), v0 = L7 && L7[q.ji] != null ? capI(Math.max(L7[q.ji], f), q.Z, q.T, out.z) : q.Z != null ? q.Z - LNE(rh) : null;
-    const v = bornP(v0, { lb: J.lb && J.lb[c.i] ? J.lb[c.i][q.ji] : null, lh: J.lh && J.lh[c.i] ? J.lh[c.i][q.ji] : null });   // parts de neige des modèles (bornP)
-    return v == null ? null : Math.max(0, rndI(v, v < f ? -Infinity : f, 50)); });
+    const v = bornC(v0, { lb: J.lb && J.lb[c.i] ? J.lb[c.i][q.ji] : null, lh: J.lh && J.lh[c.i] ? J.lh[c.i][q.ji] : null }, q.Z, q.T, out.z);   // parts de neige des modèles, puis plafond (bornC)
+    return v == null ? null : Math.max(0, capR(rndI(v, v < f ? -Infinity : f, 50), q.Z, q.T, out.z, 50)); });
   if (!E) return out;
   const M = E.M, T2 = Array.from({ length: M }, (_, m) => E.t2(m)), P6 = Array.from({ length: M }, (_, m) => E.p6(m));
   out.M = M; out.src = E.fam.map(f => f.nom).join(', ');
