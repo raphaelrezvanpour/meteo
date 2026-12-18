@@ -1173,6 +1173,7 @@ def l7_modele(L7, dz, Rk, Rm, du):
 #    poids que la température des jours (poids fixes ou appris, part d'ICON-EU l'après-midi, part d'ICON-CH2) : la limite reste sous l'iso 0 par
 #    construction. La part mélangée est publiée (colonne 'pn' des jours, %) : le site en tire pluie (< 30 %), mêlée (30-70 %), neige (>= 70 %).
 GS = .005          # °C par mètre : gradient de l'air saturé (température au lieu, iso 0 estimé)
+TL_ECART = 1.5     # °C : écart maximal de l'air libre d'IFS à sa température à 2 m ramenée en air saturé (voir lieu_jours)
 SAT_MMH = .2       # mm/h : eau du modèle à partir de laquelle l'air est compté saturé (part pleine ; linéaire en dessous)
 COURBE_NEIGE = ((100., 300., 550., 800.), (1., .7, .3, 0.))   # (d = iso 0 − lieu en m, part de neige)
 ECH_NEIGE = (1 / 3., 3.)   # échelle de la courbe d'un modèle : bornée (une part de 96 % avec l'iso 0 à 1 500 m du relief ne peut pas tout étirer)
@@ -1224,7 +1225,11 @@ def lieu_jours(M, ZL, zA, du, GJ=None, TV=None):
             sat = np.clip(np.fmax(np.nan_to_num(r), np.nan_to_num(r1)) / SAT_MMH, 0, 1)   # eau sur le pas qui finit ou qui commence à l'instant
             told = T + GR * (oro - zA[None, :]) + GJ * dz[None, :]   # chemin d'avant : relief du modèle -> relief AROME -> lieu
             tnew = T + GS * (oro - ZL[None, :])
-            if m.get('tl') is not None: tl = np.asarray(m['tl'], 'f8'); tnew = np.where(np.isfinite(tl), tl, tnew)   # IFS : son profil
+            if m.get('tl') is not None:   # IFS : son profil, seulement au-dessus de son relief (dessous, ses niveaux de pression sont extrapolés sous son sol),
+                # et à TL_ECART au plus de sa température à 2 m ramenée en air saturé (essai du 18/12 sur les 34 746 communes : sans borne, jusqu'à 8,6 °C
+                # d'écart, air libre doux au-dessus d'un lac d'air froid où la pluie tombe sur un sol gelé)
+                tl = np.asarray(m['tl'], 'f8'); ok_ = np.isfinite(tl) & (ZL[None, :] >= oro)
+                tnew = np.where(ok_, tnew + np.clip(tl - tnew, -TL_ECART, TL_ECART), tnew)
             dtv += W * sat * np.nan_to_num(tnew - told)
             if os.environ.get('LIEU_GARDE'): R.setdefault('tlieu', {})[k] = (told + sat * (tnew - told)).astype('f4')   # essais : température du modèle au lieu
             z0ok = np.asarray(m.get('z0ok', np.zeros(nP, bool)), bool)
