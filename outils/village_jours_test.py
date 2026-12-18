@@ -79,16 +79,18 @@ for j, s in enumerate(Jap['pas'][:-1]):
     T_ = (RI + dt.timedelta(hours=s)).astimezone(PZ)
     if T_.date().isoformat() != JOUR: continue
     du = Jap['pas'][j + 1] - s; r = Rap[p, j]; print(f'\n--- {T_:%H} h (pas de {du} h, eau du mélange {r:.1f} mm)')
-    jo = ipo.get(s)
+    jo = ipo.get(s); sh = 0.
     if jo is not None:
+        sh = float(M(Jap, 'z0mv')[p, j] - RL['z0'][jo, q]) if np.isfinite(M(Jap, 'z0mv')[p, j]) else 0.
+        if abs(sh) >= 1: print(f'   (colonne déplacée de {sh:+.0f} m par la correction du maxi / mini ou le glissement GEFS : iso 0 des modèles ci-dessous compris)')
         print('   modèle    | poids T | T au lieu | (0,5°×(iso0−lieu)) | iso 0 | eau du pas | poids pluie | neige au relief | relief | neige au lieu')
         for k in RL['iso']:
             if RL['w'][k][jo, q] <= 0 and RL['wp'][k][jo, q] <= 0: continue
-            iso = float(RL['iso'][k][jo, q]); tl = float(RL['tlieu'][k][jo, q]) if k in RL.get('tlieu', {}) else np.nan
+            iso = float(RL['iso'][k][jo, q]) + sh; tl = float(RL['tlieu'][k][jo, q]) if k in RL.get('tlieu', {}) else np.nan
             print(f'   {NOMS[k]:9s} | {RL["w"][k][jo, q]:5.2f}   | {f1(tl)} °C  | {f1(MO.GS * (iso - ZT[p]))} °C          | {f1(iso, 0)} m | {f1(RL["pe"][k][jo, q])} mm   | {RL["wp"][k][jo, q]:5.2f}       | {f1(100 * RL["pr"][k][jo, q], 0)} %         | {RL["oro"][k][q]:5.0f} m | {f1(100 * PLF["pk"][k][jo, q], 0)} %')
     pn = M(Jap, 'pn')[p, j]; l7 = M(Jap, 'l7')[p, j]; z0 = M(Jap, 'z0')[p, j]
     print(f'   MÉLANGE    : T {Tap[p, j]:.1f} °C (correction air saturé {np.nan_to_num(M(Jap, "dtv")[p, j]):+.2f}) ; iso 0 {z0:.0f} m ; part de neige {pn:.0f} % ; limite des 70 % {l7:.0f} m ;',
-          f'lieu {"au-dessus" if ZT[p] >= l7 else "sous"} la limite -> {TXT[int(TYap[p, j])]}' + (f', {r:.1f} mm d\'eau' if r >= .05 else ''))
+          f'lieu {"au-dessus de" if ZT[p] >= l7 else "sous"} la limite -> {TXT[int(TYap[p, j])]}' + (f', {r:.1f} mm d\'eau' if r >= .05 else ''))
     print(f'   AVANT      : T {Tav[p, j]:.1f} °C ; iso 0 {M(Jav, "z0")[p, j]:.0f} m ; limite l7 {M(Jav, "l7")[p, j]:.0f} m, bornes {M(Jav, "lb")[p, j]:.0f} / {M(Jav, "lh")[p, j]:.0f} m -> {TXT[int(TYav[p, j])]}')
     if r >= .05: tot[int(TYap[p, j])] = tot.get(int(TYap[p, j]), 0) + r; tot[10 + int(TYav[p, j])] = tot.get(10 + int(TYav[p, j]), 0) + Rav[p, j]
 print(f'\n{JOUR} au village : ' + ', '.join(f'{TXT[k]} {v:.1f} mm' for k, v in sorted(tot.items()) if k < 10) + ' (avant : ' + ', '.join(f'{TXT[k - 10]} {v:.1f} mm' for k, v in sorted(tot.items()) if k >= 10) + ')')
