@@ -713,7 +713,7 @@ body.cield .find input:focus{background:rgba(14,24,42,.85)}
 .vm-hr.on{font-weight:800;color:#13224A}.vm-hr.j{font-weight:700;color:#13224A}
 .vm-ic{cursor:pointer}
 .vm-maint{transition:left .2s}
-.vm-shr{display:flex;align-items:center;gap:8px}.vm-fl{width:34px;height:34px;border-radius:50%;border:1px solid #E9E4DA;background:#fff;color:#13224A;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(10,20,45,.12)}
+.vm-shr{display:flex;align-items:center;gap:8px}.vm-sht{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.vm-fl{width:34px;height:34px;border-radius:50%;border:1px solid #E9E4DA;background:#fff;color:#13224A;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(10,20,45,.12)}
 .vd-corps .vm-scr{scroll-behavior:auto;user-select:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 36px),transparent);scroll-behavior:smooth}
 .vd-corps .vm-leg span:last-child{display:inline}
 
