@@ -39,7 +39,9 @@ def creneaux(j):
             nd = R.get('nd', [{}] * n)[i]
             if ty == 'p' and (R['ciel'][i]['ic'] == 'mele' or 't7nm' in (nd.get('cls') or '')): ty = 'm'
         pq = pl.get('pq'); rq = pl.get('rq')
-        o = dict(h=H[i], st=st, per=per, ic=R['ciel'][i]['ic'], t=deg(R['tp'][i]['v']), q=q, u=u, ty=ty,
+        # vraie pluie (règle du 18/12, vrai7 dans app.js) : le créneau a un picto de pluie ou de neige
+        vp = bool(re.search(r'neige|mele|pluie|averse|bruine|orage|grele|verglas', R['ciel'][i]['ic']))
+        o = dict(h=H[i], st=st, per=per, vp=vp, ic=R['ciel'][i]['ic'], t=deg(R['tp'][i]['v']), q=q, u=u, ty=ty,
                  pq=int(pq.replace('%', '').strip()) if pq else None, rq=int(rq.replace('%', '').strip()) if rq else None,
                  w=int(R['vent'][i]['w']), g=int(R['vent'][i]['g']), dir=R['vent'][i].get('dir'),
                  f=deg(R['rs'][i]['v']) if 'rs' in R and R['rs'][i].get('v') else None)
@@ -112,12 +114,13 @@ def verifie(lieu, nom, heure, jours):
                 if ix and all(b == a + 1 for a, b in zip(ix, ix[1:])) and not any(L[i]['ic'] in ('averse', 'nuitpluie') for i in ix): err('averses-continues', f"« {w} » mais la pluie est continue dans le tableau ({', '.join(f'{L[i]['h']} h {L[i]['q']:g} mm' for i in ix)}) : aucun créneau sec entre deux")
             if w in ('quelques gouttes', 'une averse possible', 'quelques averses possibles', 'quelques flocons', 'quelques gouttes et flocons'):
                 lo, hi = bornes(cand, 'cm' if ty == 'n' else 'mm')
-                if lo >= 1: err('peu-mais-beaucoup', f"« {w} » mais {lo:.1f} à {hi:.1f} dans le tableau")
+                # aucun créneau de vraie pluie (pictos de ciel seulement) : « quelques gouttes » quel que soit le cumul
+                if lo >= 1 and any(o['vp'] for o in cand): err('peu-mais-beaucoup', f"« {w} » mais {lo:.1f} à {hi:.1f} dans le tableau")
             if w in ('une averse possible',) and len(cand) > 1: err('nombre', f"« une averse possible » mais {len(cand)} créneaux de pluie")
-        # moments importants non dits (créneau d'au moins 1 mm ou 1 cm)
+        # moments importants non dits (créneau d'au moins 1 mm ou 1 cm, avec un picto de pluie ou de neige : vraie pluie)
         for o in W:
             t = 'n' if o['ty'] == 'n' else 'v' if o['ty'] == 'v' else 'p'
-            if o['q'] >= 1 and (t, o['per']) not in mentionne and not (t == 'p' and ('m', o['per']) in mentionne) and parts and not re.search(r'mêlées? de neige', ph):
+            if o['q'] >= 1 and o['vp'] and (t, o['per']) not in mentionne and not (t == 'p' and ('m', o['per']) in mentionne) and parts and not re.search(r'mêlées? de neige', ph):
                 if not any(TYP[w] == 'm' and o['per'] in P for w, P, _, _ in parts):
                     err('moment-oublie', f"{o['h']} h : {o['q']:g} {o['u']} ({'neige' if t == 'n' else 'pluie'}) mais ce moment n'est pas dit")
         # plus soutenue / forte <moment>

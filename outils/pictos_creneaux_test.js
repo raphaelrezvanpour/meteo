@@ -1,11 +1,11 @@
 // Essai des pictos de « Les prochains jours » et de la pluie dans l'heure (app.js chargé tel quel dans Node, bouchons pour le navigateur,
 // comme outils/ich2_site_test.js) :
 // 1. ciel d'un créneau de plusieurs pas = moyenne de ses nuages, avec les bornes de la phrase du jour (ciel7, grp7)
-// 2. picto de pluie si et seulement si la ligne pluie écrit un chiffre (0,2 mm sur le créneau) : jamais de picto de pluie sur « sec », jamais de ciel sur « 0,2 mm »
-// 3. pluie et neige mêlées : une règle (typH) pour la bande heure par heure (colH), l'encart « pluie dans l'heure » (pluie1h) et la phrase du haut (phrase)
+// 2. picto de pluie seulement pour une vraie pluie (quantité x probabilité >= 0,5 mm, vrai7) : jamais sur « sec », plus de goutte de risque sous le ciel
+// 4. pluie et neige mêlées : une règle (typH) pour la bande heure par heure (colH), l'encart « pluie dans l'heure » (pluie1h) et la phrase du haut (phrase)
 // Lancer : node outils/pictos_creneaux_test.js
 const fs = require('fs'), path = require('path');
-const EXP = ['grp7', 'ciel7', 'cat7', 'ico', 'CIEL', 'JN7', 'typH', 'colH', 'titPH', 'pluie1h', 'phrase', 'prepare', 'IXC', 'ms', 'setP1H: q => { P1H = q; }'];
+const EXP = ['grp7', 'ciel7', 'cat7', 'ico', 'CIEL', 'JN7', 'vrai7', 'rk7', 'pasK', 'typH', 'colH', 'titPH', 'pluie1h', 'phrase', 'prepare', 'IXC', 'ms', 'setP1H: q => { P1H = q; }'];
 const charge = f => {
   const src = fs.readFileSync(f, 'utf8');
   const mk = () => { const g = function () { return P; }; const P = new Proxy(g, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : P, apply: () => P, construct: () => P, has: () => true }); return P; };
@@ -55,31 +55,39 @@ console.log('1. ciel d’un créneau de plusieurs pas : moyenne des nuages (born
 { // la nuit : la ligne prend la lune d'après son heure (JN7), le picto de jour du créneau se convertit
   vrai(A.JN7('eclaircies', true) === 'nuitnuages' && A.JN7('nuages', true) === 'nuages', 'nuit : « Éclaircies » devient « Nuageux » (lune), « Couvert » reste « Couvert »'); }
 
-console.log('2. picto de pluie <=> chiffre dans la ligne pluie (0,2 mm)');
-const PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas/, ecrit = o => o.R >= .2;   // ligne pluie du tableau (Tab7J) : chiffre dès 0,2 mm, « sec » en dessous
-{ // Cherbourg, vendredi 18, 13 h (données du 17/12) : 16 %, 6 %, 7 % de nuages, 0,1 mm à 15 h (picto « Averses »)
-  const o = A.grp7(jourG([13, 14, 15], [.16, .06, .07], [0, 0, .1], ['passages', 'soleil', 'averse']), [0, 1, 2], 13, 3);
-  vrai(!ecrit(o) && o.im === 'soleil', `Cherbourg, ven. 18, 13 h (0,1 mm, « sec ») : « ${A.CIEL[o.im]} » ; avant : « Averses »`); }
-{ // pas de 6 h du mélange à 0,2 mm : picto du ciel avant (pas de 3 h : pluie dès 0,3 mm) -> pluie faible
-  const o = A.grp7(jourG([13], [1], [.2], ['nuages'], { dt: [6] }), [0], 13, 6);
-  vrai(ecrit(o) && o.im === 'pluie1', `Rennes, sam. 26, 13 h (pas de 6 h, 0,2 mm écrit) : « ${A.CIEL[o.im]} » ; avant : « Couvert »`);
-  const o2 = A.grp7(jourG([7, 10], [.4, .45], [.1, .15], ['eclaircies', 'eclaircies'], { dt: [3, 3] }), [0, 1], 7, 6);
-  vrai(ecrit(o2) && o2.im === 'averse', `deux pas de 3 h (0,1 + 0,15 mm) sous un ciel qui se découvre : « ${A.CIEL[o2.im]} »`); }
-{ // heures AROME toutes sous 0,1 mm mais 0,2 mm sur le créneau : bruine sous des nuages bas épais et un air saturé, sinon pluie faible
-  const b = A.grp7(jourG([7, 8, 9], [1, 1, 1], [.07, .07, .08], ['nuages', 'nuages', 'nuages'], { cl: [95, 95, 95], h: [98, 98, 98] }), [0, 1, 2], 7, 3).im,
-    p = A.grp7(jourG([7, 8, 9], [1, 1, 1], [.07, .07, .08], ['nuages', 'nuages', 'nuages'], { cl: [40, 40, 40], h: [80, 80, 80] }), [0, 1, 2], 7, 3).im;
-  vrai(b === 'bruine' && p === 'pluie1', `3 heures à 0,07-0,08 mm (0,22 mm écrits) : « ${A.CIEL[b]} » (nuages bas 95 %, air à 98 %), « ${A.CIEL[p]} » sinon`); }
-{ // neige ou mêlée sous 0,3 mm : picto de neige ou de mêlée (comme avant)
-  const n = A.grp7(jourG([10], [.7], [.2], ['tresnuageux'], { dt: [3], sn: [.2], ty: [2] }), [0], 10, 3).im, m = A.grp7(jourG([10], [.9], [.25], ['tresnuageux'], { dt: [3], sn: [0], ty: [1] }), [0], 10, 3).im;
-  vrai(n === 'neige1' && m === 'mele', `0,2 mm de neige : « ${A.CIEL[n]} » ; 0,25 mm de mêlée : « ${A.CIEL[m]} »`); }
-{ // balayage : picto de pluie ou de neige exactement quand un chiffre est écrit (deux heures de 0 à 0,5 mm ; picto de l'heure : du ciel sous 0,1 mm, comme ico)
-  let n = 0, bon = 0; const pl = ['averse', 'pluie1', 'bruine', 'neige1', 'mele', 'orage'], ic = (r, x, ciel) => r >= .1 ? x : ciel;
-  for (let a = 0; a <= 50; a += 2.5) for (let b = 0; b <= 30; b += 2.5) for (const ia of pl) for (const ib of pl) {
-    const g = jourG([7, 8], [.5, 1], [a / 100, b / 100], [ic(a / 100, ia, 'eclaircies'), ic(b / 100, ib, 'nuages')]), o = A.grp7(g, [0, 1], 7, 3); n++;
-    if (PRE.test(o.im) === ecrit(o)) bon++; else if (n - bon < 4) console.log('    écart', g.r, g.i, o.R, o.im); }
-  vrai(bon === n, `balayage de ${n} créneaux : picto de pluie si et seulement si chiffre écrit ${bon}/${n}`); }
+console.log('2. picto de pluie seulement pour une vraie pluie : quantité x probabilité >= 0,5 mm ; jamais sur « sec », jamais de goutte sous le ciel');
+const PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas/;
+{ // Cherbourg, vendredi 18, 13 h (données du 17/12) : 16 %, 6 %, 7 % de nuages, 0,1 mm à 15 h (picto « Averses »), risque 50 %
+  const o = A.grp7(jourG([13, 14, 15], [.16, .06, .07], [0, 0, .1], ['passages', 'soleil', 'averse'], { pp: [50, 50, 50] }), [0, 1, 2], 13, 3);
+  vrai(o.R < .2 && o.im === 'soleil' && !A.rk7(o), `Cherbourg, ven. 18, 13 h (0,1 mm, « sec », 50 %) : « ${A.CIEL[o.im]} », sans goutte ; avant : « Averses »`); }
+{ // Rennes, samedi 26, 13 h : pas de 6 h du mélange, 0,2 mm à 50 % -> ciel (« Couvert »), pas « Pluie faible »
+  const o = A.grp7(jourG([13], [1], [.2], ['nuages'], { dt: [6], pq: [50] }), [0], 13, 6);
+  vrai(!o.vp && o.im === 'nuages', `Rennes, sam. 26, 13 h (0,2 mm, 50 %) : « ${A.CIEL[o.im]} » (version précédente : « Pluie faible »)`); }
+{ // le seuil : quantité x probabilité >= 0,5 mm (probabilité inconnue : 100 %)
+  const T = [[.4, null, false], [.5, null, true], [.6, 80, false], [.7, 80, true], [.9, 50, false], [1, 50, true], [1.9, 25, false], [2, 25, true], [5, 30, true], [.3, 100, false]];
+  vrai(T.every(([R, q, v]) => A.vrai7(R, q) === v), 'seuil : ' + T.map(([R, q, v]) => `${String(R).replace('.', ',')} mm à ${q ?? '?'} % ${v ? 'pluie' : 'ciel'}`).join(' ; '));
+  const o = A.grp7(jourG([7, 8, 9], [1, 1, 1], [.3, .5, .4], ['pluie1', 'pluie1', 'pluie1'], { pp: [90, 90, 90] }), [0, 1, 2], 7, 3);
+  vrai(o.vp && o.im === 'pluie1', `vraie pluie (1,2 mm à 90 %) : garde son picto « ${A.CIEL[o.im]} »`);
+  const f = A.grp7(jourG([16, 17, 18], [1, 1, 1], [4, 5, 3], ['pluie2', 'pluie3', 'pluie2'], { pp: [40, 40, 40] }), [0, 1, 2], 16, 3);
+  vrai(f.vp && f.im === 'pluie3', `forte pluie peu probable (12 mm à 40 %) : garde « ${A.CIEL[f.im]} »`); }
+{ // sous le seuil : ciel moyen, même avec neige ou mêlée ; au-dessus : neige ou mêlée même si les pas n'ont pas de picto de précipitation
+  const n = A.grp7(jourG([10], [.7], [.3], ['tresnuageux'], { dt: [3], sn: [.3], ty: [2], pq: [50] }), [0], 10, 3).im, m = A.grp7(jourG([10], [.9], [.6], ['tresnuageux'], { dt: [3], sn: [0], ty: [1] }), [0], 10, 3).im;
+  vrai(n === 'tresnuageux' && m === 'mele', `0,3 mm de neige à 50 % : « ${A.CIEL[n]} » ; 0,6 mm de mêlée (probabilité inconnue) : « ${A.CIEL[m]} »`); }
+{ // bruine et averses quand aucun pas n'a de picto de pluie mais que le créneau atteint le seuil
+  const b = A.grp7(jourG([7, 8, 9], [1, 1, 1], [.09, .09, .09], ['nuages', 'nuages', 'nuages'], { cl: [95, 95, 95], h: [98, 98, 98] }), [0, 1, 2], 7, 3).im;
+  vrai(b === 'nuages', `3 heures à 0,09 mm (0,27 mm) sous des nuages bas : « ${A.CIEL[b]} » (sous le seuil)`);
+  const a = A.grp7(jourG([7, 10], [.4, .45], [.25, .3], ['eclaircies', 'eclaircies'], { dt: [3, 3] }), [0, 1], 7, 6).im;
+  vrai(a === 'averse', `deux pas de 3 h (0,25 + 0,3 mm, ciel qui se découvre) : « ${A.CIEL[a]} »`); }
+{ // balayage : jamais de picto de pluie sur « sec » ; picto de pluie exactement quand quantité x probabilité >= 0,5
+  let n = 0, bon = 0; const pl = ['averse', 'pluie1', 'bruine', 'neige1', 'mele'], ic = (r, x, ciel) => r >= .1 ? x : ciel;
+  for (let a = 0; a <= 100; a += 5) for (let b = 0; b <= 60; b += 5) for (const q of [null, 20, 50, 80, 100]) for (const ia of pl) {
+    const g = jourG([7, 8], [.5, 1], [a / 100, b / 100], [ic(a / 100, ia, 'eclaircies'), ic(b / 100, ia, 'nuages')], { pp: [q, q] }), o = A.grp7(g, [0, 1], 7, 3); n++;
+    const att = o.R >= .2 && A.vrai7(o.R, q); if (PRE.test(o.im) === att && !(o.R < .2 && PRE.test(o.im))) bon++; else if (n - bon < 4) console.log('    écart', g.r, q, g.i, o.R, o.im); }
+  vrai(bon === n, `balayage de ${n} créneaux : picto de pluie <=> vraie pluie, jamais sur « sec » ${bon}/${n}`); }
+{ // plus de goutte de risque sous le picto du ciel (Rennes, samedi 26 : nuage + goutte à 7 h, lune + goutte à 19 h)
+  vrai(A.rk7({ R: 0, rq: 80, t: 5 }) === null && A.rk7({ R: .1, rq: 50, t: 0 }) === null, 'risque sans pluie prévue : plus de petite goutte ni de flocon sous le picto (le % reste écrit dans la ligne pluie)'); }
 
-console.log('3. pluie et neige mêlées : bande, encart et phrase du haut disent la même chose (typH)');
+console.log('4. pluie et neige mêlées : bande, encart et phrase du haut disent la même chose (typH)');
 { // Font-Romeu, 18/12 à 2 h (données du 17/12) : heures de 2 h à 5 h, r = 0,2 / 0,3 / 0,1 / 0,1 mm, neige 0,1 / 0,2 / 0,1 / 0,05, type 1 / 1 / 2 / 1
   const S = { r: [.2, .3, .1, .1, 0, 0], n: [.1, .2, .1, .05, 0, 0], ty: [1, 1, 2, 1, null, null], vg: Array(6).fill(false), pf: Array(6).fill(null), tt: Array(6).fill(.3), h: Array(6).fill(95) };
   vrai([0, 1, 2, 3].map(k => A.typH(S, k)).join() === '1,1,2,1', 'type de chaque heure = s.ty (1 mêlée, 2 neige)');

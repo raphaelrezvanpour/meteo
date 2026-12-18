@@ -3147,6 +3147,10 @@ const ciel7 = (g, ks) => { if (ks.length < 2) return g.i[ks[0]];
   const im = ks.map(k => g.i[k]), br = im.filter(x => /brouillard/.test(x));
   if (br.length * 2 >= ks.length) return br.filter(x => x === 'brouillardg').length * 2 > br.length ? 'brouillardg' : 'brouillard';
   return ico(0, 0, moy(ks.map(k => g.c[k])), true, 1, { vo: im.filter(x => /voile/.test(x)).length * 2 >= ks.length }); };
+// vraie pluie (ou neige) d'un créneau : sa quantité (mm d'eau) pondérée par sa probabilité (risque de l'ensemble PE-AROME ou accord des modèles, le « % »
+// de la ligne pluie ; inconnue : 100 %) atteint 0,5 mm. 0,5 mm sûr, 0,7 mm à 70 %, 1 mm à 50 %, 2 mm à 25 % ; pas 0,2 mm à 50 % ni 0,4 mm sûr.
+// Audit du 18/12 (620 jours, 4 216 créneaux) : 992 pictos de pluie ou de neige au lieu de 1 482 (site du 17/12), plus aucun au-dessus de « sec ».
+const PLU7 = .5, vrai7 = (R, rq) => R * (rq == null ? 1 : rq / 100) >= PLU7 - 1e-9;
 // une ligne du tableau : les pas ks du jour regroupés ; températures, pression et iso 0 à l'heure de la ligne (comme Météociel), pluie et rafales sur tout le créneau
 const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   // neige (ne) : plus de la moitié de l'eau en neige (g.sn) ; pluie et neige mêlées (me) : sinon, neige et mêlée (typeP : 1) font la moitié au moins
@@ -3158,17 +3162,16 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   const rk = ks.map(k => g.pp && g.pp[k] != null ? g.pp[k] : g.pq && g.pq[k] != null ? g.pq[k] : null).filter(x => x != null), t = g.t[k0], w = Math.round(moy(ks.map(k => g.w[k])));
   // picto de pluie remis au niveau du créneau (nivP : son cumul sur st heures, et son heure ou son pas le plus arrosé) : avant, celui de l'heure la plus
   // arrosée, au barème horaire (« Pluie forte » dès 4 mm/h, à côté d'un cumul de 5 mm sur 3 h)
-  // neige ou mêlée affichée (0,2 mm d'eau ou plus) mais picto du ciel (pas de 3 h sous 0,3 mm, seuil des pictos) : picto de neige ou de mêlée, comme la barre
-  // (avant : soleil au-dessus de « 0,2 cm » de neige, lundi 21/12 10 h à Saint-Pierre-de-Chartreuse)
-  // picto de pluie (ou de neige) dès 0,2 mm sur le créneau, le seuil de la ligne pluie (« sec » en dessous, chiffre au-dessus), du cumul et de la phrase du jour ;
-  // sinon le ciel moyen du créneau (ciel7). Avant : seuil 0,3 mm, et sous ce seuil le picto d'un des pas, pluie comprise : « Averses » au-dessus d'une case
-  // « sec » (Cherbourg, vendredi 18, 13 h : 0,1 mm à 15 h), ou soleil au-dessus de « 0,2 mm » (pas de 3 h du mélange, picto de pluie dès 0,3 mm seulement).
-  // Pas le plus arrosé sans picto de pluie (heures toutes sous 0,1 mm, pas du mélange sous 0,3 mm) : neige, mêlée, ou pluie faible du créneau entier
-  // (ico : averses si le ciel se découvre, bruine sous des nuages bas épais, pluie verglaçante)
-  const PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas/, ip = R < .2 ? ciel7(g, ks) : PRE.test(g.i[kr]) ? relP(g.i[kr], nivP(g, ks, st)) : ne || me ? (ne ? 'neige1' : 'mele')
-    : ico(R, 0, c0, true, 1, { cl: g.cl ? vu(g.cl) : null, h: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k]), du: st, av: g.dt && ks.some(k => g.dt[k] > 1) ? .5 : undefined }), i0 = R >= .2 && (ne || me) && !/neige|mele|pluie|averse|bruine|orage|grele|verglas/.test(ip) ? (ne ? 'neige1' : 'mele') : ip;
-  return { h, st, R, ne, me, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: me && R >= .3 && !/orage|grele|verglas/.test(i0) ? 'mele' : i0, t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(...ks.map(k => g.g[k])),
-    a: ka.length ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null, rq: rk.length ? Math.max(...rk) : null, hu: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k] && (g.r[k] || 0) >= .1),
+  // VRAIE PLUIE seulement (demande de Raph du 18/12 : « un picto Pluie faible pour 0,2 mm à 50 % de chance n'a aucun sens ») : picto de pluie ou de neige
+  // quand la quantité du créneau, pondérée par sa probabilité, atteint 0,5 mm d'eau (vrai7) ; sinon le ciel moyen du créneau (ciel7), sans goutte, même
+  // au-dessus d'un « 0,3 mm » (la phrase du jour dit alors « quelques gouttes »). Jamais de picto de pluie au-dessus de « sec » (0,1 mm à Cherbourg,
+  // vendredi 18, 13 h : « Averses » avant). Pas le plus arrosé sans picto de pluie (heures toutes sous 0,1 mm, pas du mélange sous 0,3 mm) : neige,
+  // mêlée, ou pluie faible du créneau entier (ico : averses si le ciel se découvre, bruine sous des nuages bas épais, pluie verglaçante)
+  const rq = rk.length ? Math.max(...rk) : null, vp = vrai7(R, rq), PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas/;
+  const ip = !vp ? ciel7(g, ks) : PRE.test(g.i[kr]) ? relP(g.i[kr], nivP(g, ks, st)) : ne || me ? (ne ? 'neige1' : 'mele')
+    : ico(R, 0, c0, true, 1, { cl: g.cl ? vu(g.cl) : null, h: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k]), du: st, av: g.dt && ks.some(k => g.dt[k] > 1) ? .5 : undefined });
+  return { h, st, R, ne, me, vp, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: vp && me && !/orage|grele|verglas/.test(ip) ? 'mele' : ip, t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(...ks.map(k => g.g[k])),
+    a: ka.length ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null, rq, hu: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k] && (g.r[k] || 0) >= .1),
     pm: val7(g.pm, k0), z0: val7(g.z0, k0),
     nb: g.cl ? vu(g.cl) : null }; };   // nuages bas (%), jours heure par heure (AROME) seulement : détail du créneau
 // lignes toutes les n heures (1 h, 4 h, 7 h… ou 1 h, 7 h, 13 h, 19 h, les heures du mélange de modèles) ; un pas déjà plus long reste tel quel
@@ -3191,7 +3194,8 @@ const rq7 = o => o.rq != null && o.rq >= 20 && o.rq <= 80 ? Math.round(o.rq / 10
 const rq7s = o => o.rq != null && o.rq >= 20 ? Math.round(o.rq / 10) * 10 : null;
 // risque notable (50 % ou plus) sans pluie prévue : petit flocon (moins de 1 °C) ou petite goutte, pâles, sous le picto du ciel (demande de Raph du 16/12 :
 // « manque pictos pluie neige ? » devant des créneaux à 50 % sans picto de pluie ni de neige)
-const rk7 = o => o.R < .2 && o.rq != null && o.rq >= 50 ? (o.t < 1 ? 'n' : 'p') : null;
+// retirée le 18/12 (Raph n'aime pas la goutte sous un soleil ou une lune ; le risque est écrit dans la ligne pluie) : plus aucune goutte sous le picto du ciel
+const rk7 = () => null;
 const RK7 = { n: html`<svg class="t7rk n" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .8v8.4M1.4 2.9l7.2 4.2M1.4 7.1l7.2-4.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
   p: html`<svg class="t7rk p" viewBox="0 0 7 10" aria-hidden="true"><path d="M3.5.5C5 2.9 6.6 4.8 6.6 6.7a3.1 3.1 0 0 1-6.2 0C.4 4.8 2 2.9 3.5.5z" fill="currentColor"/></svg>` };
 const Fia7 = ({ d }) => { const f = FIA(d); return html`<small class="t7f"><i style=${`background:${f[0]}`}/>${f[1]}</small>`; };
@@ -3257,14 +3261,15 @@ function resume7(d, L, pv, z, isoV = true) {
   // pour dire quand : les créneaux qui comptent (un créneau à 0,3 mm ne fait pas dire « en fin de nuit » quand 7 mm tombent le soir)
   // un créneau d'au moins 1 mm compte toujours (avant : 12 % du plus arrosé seulement ; « pluie en fin de nuit et le matin (41 mm) » à Nice, vendredi 18,
   // au-dessus d'un créneau de 2 mm à 19 h, audit du 18/12)
-  const W = L.filter(o => o.R >= .2), rx = Math.max(0, ...W.map(o => o.R)), Wq = W.filter(o => o.R >= Math.max(.2, Math.min(1, rx * .12))), P = PER7.filter(p => Wq.some(o => per7(o) === p)), ln = Math.min(...W.filter(o => !o.ne && o.ln != null).map(o => o.ln));
+  // vraie pluie (vp, picto de pluie, voir vrai7) : seuls ces créneaux donnent les moments ; s'il n'y en a aucun, « quelques gouttes » (sous des pictos de ciel)
+  const W = L.filter(o => o.R >= .2), Wv = W.filter(o => o.vp !== false), W0 = Wv.length ? Wv : W, rx = Math.max(0, ...W0.map(o => o.R)), Wq = W0.filter(o => o.R >= Math.max(.2, Math.min(1, rx * .12))), P = PER7.filter(p => Wq.some(o => per7(o) === p)), ln = Math.min(...W.filter(o => !o.ne && o.ln != null).map(o => o.ln));
   let eau = '', sec = true;
   if (W.length) { sec = false;
     const q = quand7(P), nN = W.filter(o => o.ne).length, neige = nN * 2 > W.length, og = W.some(o => /orage|grele/.test(o.im)), vg = W.some(o => o.vg);
     const tot = neige ? d.sn : d.rn, u = neige ? 'cm' : 'mm', fq = neige ? d.fsn : d.frn, chif = tot >= 1 ? (neige ? cuN(tot) : cu(tot)) + NB + u : '';
     // intensité du jour : celle de la moitié de l'eau (médiane pondérée par les mm de chaque créneau). Avant : médiane des créneaux, si bien que des créneaux
     // à 0,3 mm faisaient dire « pluie faible du matin au soir (42 mm), forte l'après-midi » sous des pictos de pluie modérée et forte (audit du 18/12, Cauterets)
-    const peu = tot < 1, flou = fq && fq[1] > Math.max(1, tot) * 1.5 && fq[1] - tot >= 3, it = W.map(o => int7(d, o)), mx = Math.max(...it),
+    const peu = tot < 1 || !Wv.length, flou = fq && fq[1] > Math.max(1, tot) * 1.5 && fq[1] - tot >= 3, it = W.map(o => int7(d, o)), mx = Math.max(...it),
       ty = (() => { const k = W.map((o, j) => j).sort((a, b) => it[a] - it[b]), h = sum(W.map(o => o.R)) / 2; let c = 0; for (const j of k) { c += W[j].R; if (c >= h) return it[j]; } return mx; })();
     // créneaux pluvieux d'un seul tenant (dans l'ordre du tableau) ou entrecoupés de créneaux secs : pluie ou averses. Entre deux créneaux qui comptent (Wq),
     // il faut un créneau vraiment sec (moins de 0,2 mm, « sec » dans le tableau) : avant, un créneau à 0,5 mm entre deux créneaux à 4 mm faisait un « trou »,
@@ -3285,7 +3290,7 @@ function resume7(d, L, pv, z, isoV = true) {
       const kl = SO.includes('w') ? 'w' : SO.includes('p') ? 'p' : 'm';
       const pt = k => { const w = W.filter(o => so(o) === k), wq = Wq.filter(o => so(o) === k), Pp = PER7.filter(p => (wq.length ? wq : w).some(o => per7(o) === p)), i = w.map(o => L.indexOf(o)),
           // cumuls : neige = celui de l'en-tête (cm) ; pluie seule = celui de l'en-tête (mm) ; pluie et mêlée = somme de leurs créneaux
-          t = k === 'n' ? d.sn : (k === 'p' && !mM) || k === 'w' ? d.rn : r1(sum(w.map(o => o.R))), f = k === 'n' ? d.fsn : (k === 'p' && !mM) || k === 'w' ? d.frn : null, u = k === 'n' ? 'cm' : 'mm', n = t < 1 ? 0 : t < 3 ? 1 : 2;
+          t = k === 'n' ? d.sn : (k === 'p' && !mM) || k === 'w' ? d.rn : r1(sum(w.map(o => o.R))), f = k === 'n' ? d.fsn : (k === 'p' && !mM) || k === 'w' ? d.frn : null, u = k === 'n' ? 'cm' : 'mm', n = t < 1 || !Wv.length ? 0 : t < 3 ? 1 : 2;
         // w (pluie et mêlée) : mots de la pluie, puis « mêlée(s) de neige », avec ses moments s'ils ne sont pas tous ceux de la pluie
         // surtout de la mêlée (la moitié de l'eau au moins) : « un peu de pluie et neige mêlées l'après-midi » (demande de Raph du 16/12), sinon la pluie d'abord
         const wM = k === 'w' && sum(w.filter(o => o.me).map(o => o.R)) >= sum(w.map(o => o.R)) * .5, kn = k === 'w' ? (wM ? 'm' : 'p') : k;
@@ -4099,7 +4104,7 @@ const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?
   <li><b>Courbe</b> : température à l’heure indiquée, à la même échelle tous les jours (un degré a partout la même hauteur).</li>
   <li><b>Ressenti</b> (ligne sous la courbe) : température ressentie avec le vent, quand elle est d’au moins 3° plus froide.</li>
   <li>${LEG7SW('#4E8FEA')}${LEG7SW('#B7A2FF')}<b>Barres</b> : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable ; risque en % quand il est incertain.</li>
-  <li><b>Petite goutte</b> : risque de pluie alors que rien n’est prévu (dès 50${NB}%, aussi une petite goutte ou un petit flocon pâles sous le picto du ciel).</li>
+  <li><b>Petite goutte</b> : risque de pluie alors que rien n’est prévu (dès 50${NB}%, écrit dans la ligne pluie).</li>
   ${LPN1 ? html`<li><b>Neige dès</b> (régions de montagne) : altitude à partir de laquelle il tombe surtout de la neige, écrite à chaque créneau où il tombe quelque chose ; <b>case lavande avec un flocon</b> : il neige au niveau du lieu (plus pâle : pluie et neige mêlées).</li>` : html`<li><b>Flocon</b> (régions de montagne) : « neige dès », en mètres, altitude à partir de laquelle il tombe surtout de la neige ; pluie et neige mêlées sur environ 250${NB}m en dessous, pluie plus bas (d’après AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 375${NB}m sous l’iso 0).</li>`}
   <li><b>Vent</b> : moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales.</li>
   <li><b>Iso 0</b> : altitude où l’air passe sous 0${NB}°C, montrée seulement quand elle passe à moins de 1${NB}500${NB}m au-dessus du lieu ; « inversion » dessous : il gèle au lieu mais il fait plus doux en altitude (air froid piégé au sol).</li>
