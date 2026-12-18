@@ -2746,3 +2746,21 @@ b.s3-l{font-weight:700}
 .tpp .tp-dl{display:block;font-size:12.5px;margin-top:2px;white-space:normal}
 .tpp .st-tab td{vertical-align:top}
 .tp-rv{padding:0 4px;text-align:left}
+
+/* appli Android (bulle, menu, pied de page, page Alertes) — maquettes validées par Raph le 18/12 */
+.ap-ico{flex:none;width:48px;height:48px;border-radius:12px;object-fit:cover}
+.ap-bulle{position:fixed;z-index:58;right:24px;bottom:24px;width:380px;display:flex;align-items:center;gap:12px;padding:12px;border-radius:20px;background:#0F2333;color:#fff;box-shadow:0 16px 40px rgba(12,21,34,.3);animation:ck-in .5s cubic-bezier(.2,.8,.2,1) both}
+.ap-t{flex:1;min-width:0}.ap-t strong{display:block;font-size:15.5px;font-weight:600;line-height:1.2}.ap-t span{display:block;margin-top:3px;font-size:12.5px;line-height:1.3;color:#C3CDD8}
+.ap-go{flex:none;display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:999px;background:#F6C343;color:#0F2333;font-weight:700;font-size:14.5px;text-decoration:none;white-space:nowrap}.ap-go:hover{background:#FFD25C}
+.ap-x{flex:none;width:32px;height:32px;margin-left:-4px;border:0;border-radius:50%;background:none;color:#fff;opacity:.6;font-size:15px}.ap-x:hover{opacity:1;background:rgba(255,255,255,.08)}
+.vm-ap{display:flex;align-items:center;gap:12px;margin:8px 0;padding:12px;border-radius:14px;background:#FFF6DC;color:#0F2333;text-decoration:none}
+.vm-ap .ap-ico{width:40px;height:40px;border-radius:10px}.vm-ap b{display:block;font-size:15px}.vm-ap span{font-size:12.5px;color:#55606B}
+.ap-pied{margin-top:16px;padding:14px;border-radius:14px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;gap:10px;max-width:340px}
+.ap-pied p{margin:0;font-size:13.5px}.ap-pr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ap-badge{display:inline-flex;align-items:center;gap:9px;background:#000;color:#fff;border-radius:9px;padding:6px 14px 6px 11px;border:1px solid #5A5A5A;text-decoration:none}
+.ap-badge span{display:flex;flex-direction:column;font-size:17px;font-weight:600;line-height:1.05}.ap-badge small{font-size:9px;font-weight:500;letter-spacing:.3px}
+.ap-ios{font-size:12px;color:#8A97A3;border:1px dashed #56636E;border-radius:9px;padding:6px 10px}
+.ap-al{display:flex;gap:12px;align-items:flex-start;margin:0 0 18px;padding:14px;border-radius:16px;background:#0F2333;color:#fff;max-width:560px}
+.ap-al strong{display:block;font-size:16px;margin-bottom:4px}.ap-al p{margin:0 0 10px;font-size:13.5px;line-height:1.4;color:#C3CDD8}.ap-al .ap-go{height:36px;font-size:14px}
+@media(max-width:900px){.ap-bulle{left:10px;right:10px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom))}.ap-t strong{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.ap-bulle{animation:none}}

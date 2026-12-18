@@ -435,8 +435,42 @@ const AVIS_BLOQUE = () => { try { return [...document.querySelectorAll('section.
 // cache (téléphone) : la barre de lecture et la frise d'une carte sont dans le bas de l'écran, là où se pose la bulle (au-dessus de la barre d'onglets) ;
 // pas celle de la vignette de l'accueil, coupée par son cadre (invisible)
 const AVIS_CACHE = () => { try { if (!MQM.matches) return false; const h = innerHeight; return [...document.querySelectorAll('.lec')].some(n => { if (n.closest('.vm-vign')) return false; const r = n.getBoundingClientRect(); return r.height > 0 && r.bottom > h - 200 && r.top < h; }); } catch (e) { return false; } };
-const AVIS = (() => { try { return AVIS_FAB(window, { suivi: SUIVI, bloque: AVIS_BLOQUE, cache: AVIS_CACHE }); } catch (e) { return { montre: () => false, abonne: () => () => {}, maj() {}, page() {}, ouvre() {}, ferme() {}, envoye() {}, etat: () => 'erreur' }; } })();
+const AVIS = (() => { try { return AVIS_FAB(window, { suivi: SUIVI, bloque: () => AVIS_BLOQUE() || !!window.EMB_APPLI_VU, cache: AVIS_CACHE }); } catch (e) { return { montre: () => false, abonne: () => () => {}, maj() {}, page() {}, ouvre() {}, ferme() {}, envoye() {}, etat: () => 'erreur' }; } })();
 /* AVIS:fin */
+/* ---------- APPLI:debut — faire connaître l'appli Android (choix de Raph, 18/12 : propositions 1 à 4 de la planche) ----------
+   1 bulle en bas d'écran, 2 lien dans le menu ☰, 3 bloc du pied de page (badge Google Play + « iPhone : bientôt » grisé), 4 encart de la page Alertes.
+   Visible seulement sur le site (jamais dans l'appli : NATIF) ; bulle, menu et Alertes : appareils Android seulement ; pied de page : aussi sur ordinateur,
+   jamais sur iPhone/iPad (rien à proposer pour l'instant).
+   Bulle : une seule à la fois avec « Ton avis » (l'avis attend une autre visite si la bulle de l'appli s'est montrée : window.EMB_APPLI_VU) ;
+   dès la 2e page vue ou après 15 s d'utilisation active, jamais avant 8 s, ni pendant le bandeau cookies / le message de Google / un menu plein écran,
+   ni quand la frise d'une carte est en bas de l'écran ; croix = plus rien pendant 30 jours ; clic sur Installer = plus jamais (embellie-appli).
+   Mesure (MESURE.ev : traceur maison + Google + Meta) : appli_vue { source: 'bulle' }, appli_fermee { source: 'bulle' }, appli_clic { source } ;
+   le lien Google Play porte la source (referrer utm_source=site, utm_medium=<source>) : la Play Console compte les installations par source. */
+const APPLI_PKG = 'com.embelliemeteo.app';
+const APPLI_IOS = (() => { try { return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch (e) { return false; } })();
+const APPLI_ANDROID = (() => { try { return !NATIF && /Android/i.test(navigator.userAgent); } catch (e) { return false; } })();
+const appliLien = src => 'https://play.google.com/store/apps/details?id=' + APPLI_PKG + '&referrer=' + encodeURIComponent('utm_source=site&utm_medium=' + src + '&utm_campaign=appli_android');
+const appliClic = src => { try { MESURE.ev('appli_clic', { source: src }); } catch (e) {} try { localStorage.setItem('embellie-appli', JSON.stringify({ fin: 'clic', t: Date.now() })); } catch (e) {} if (typeof APB !== 'undefined' && APB) APB.finit(); };
+const APPLI_FAB = (W, o = {}) => {
+  const D = W.document, now = () => Date.now(), S = o.suivi || {}, FN = new Set(), dit = () => FN.forEach(f => f());
+  let e = null; try { e = JSON.parse(W.localStorage.getItem('embellie-appli')); } catch (x) {}
+  const t0 = now(), hote = /(^|\.)embelliemeteo\.com$/.test(W.location.hostname || '') || /[?&]appli=1/.test(W.location.search || '');
+  let fin = !APPLI_ANDROID || !hote || SUIVI_ROBOT(W) || !!(e && (e.fin === 'clic' || (e.fin === 'croix' && now() - e.t < 30 * 864e5))), vue = false, vis = false, pages = 1, actif = 0, geste = t0, dern = t0;
+  const duTraceur = S.etat === 'on' && typeof S.actif === 'function';
+  if (!duTraceur && !fin) for (const ev of ['pointerdown', 'keydown', 'touchstart', 'scroll']) W.addEventListener(ev, () => { geste = now(); }, { passive: true, capture: true });
+  const tempsActif = () => { if (duTraceur) return S.actif(); const t = now(), dt = Math.min(Math.max(t - dern, 0), 2000); dern = t; if (D.visibilityState === 'visible' && t - geste <= 6e4) actif += dt; return actif; };
+  const avis = () => { try { return AVIS.montre() || AVIS.etat() === 'ouvert'; } catch (x) { return false; } };
+  const montre = () => vue && !fin && !(o.bloque && o.bloque()) && !(o.cache && o.cache()) && !avis();
+  const maj = () => { const v = montre(); if (v !== vis) { vis = v; dit(); } };
+  const tick = () => { if (fin || vue) return maj(); const ta = tempsActif();
+    if (now() - t0 < 8e3 || !(ta >= 15e3 || pages >= 2) || (o.bloque && o.bloque()) || (o.cache && o.cache()) || avis()) return;
+    vue = true; W.EMB_APPLI_VU = true; try { MESURE.ev('appli_vue', { source: 'bulle' }); } catch (x) {} maj(); };
+  const it = fin ? 0 : W.setInterval(tick, 1000);
+  const finit = () => { fin = true; if (it) W.clearInterval(it); maj(); };
+  return { montre: () => vis, abonne: f => { FN.add(f); return () => FN.delete(f); }, maj, page: () => { pages += 1; tick(); }, finit,
+    ferme: () => { try { W.localStorage.setItem('embellie-appli', JSON.stringify({ fin: 'croix', t: now() })); } catch (x) {} try { MESURE.ev('appli_fermee', { source: 'bulle' }); } catch (x) {} finit(); } }; };
+const APB = (() => { try { return APPLI_FAB(window, { suivi: SUIVI, bloque: AVIS_BLOQUE, cache: AVIS_CACHE }); } catch (e) { return null; } })();
+/* APPLI:fin */
 /* ---------- mesure du parcours : pages vues et événements (Google Analytics ; pixel Meta s'il est chargé et pas refusé) ----------
    Google ne voit pas seul les changements de page du site (history.pushState puis hashchange) : une page vue part à chaque vraie navigation
    (go() sans remplacement, retour ou avance du navigateur, ancre tapée), dès que TETE a posé le titre de la nouvelle page, au plus tard 2,5 s après.
@@ -451,7 +485,7 @@ const MESURE = { rempl: false, att: null, prec: location.href,
   ga(...a) { try { if (typeof window.gtag === 'function') window.gtag(...a); } catch (e) {} },
   ev(nom, p) { SUIVI.act(nom, p); MESURE.ga('event', nom, p); try { if (window.fbq && CK.etat() !== 'non') window.fbq('trackCustom', nom, p); } catch (e) {} },
   // nouvelle page : la précédente encore en attente part d'abord (avec son adresse) ; celle-ci attend son titre
-  vue() { CARTE_MES.n++; CARTE_MES.vu.clear(); CARTE_MES.nv = 0; MESURE.part(true); const a = { h: ANCR(), u: location.href }; a.t = setTimeout(() => MESURE.part(), 2500); MESURE.att = a; SUIVI.page(location.pathname); AVIS.page(); },
+  vue() { CARTE_MES.n++; CARTE_MES.vu.clear(); CARTE_MES.nv = 0; MESURE.part(true); const a = { h: ANCR(), u: location.href }; a.t = setTimeout(() => MESURE.part(), 2500); MESURE.att = a; SUIVI.page(location.pathname); AVIS.page(); if (APB) APB.page(); },
   titre(h) { SUIVI.titre(document.title); const a = MESURE.att; if (a && a.h === h) MESURE.part(); },
   part(vieille) { const a = MESURE.att; if (!a) return; MESURE.att = null; clearTimeout(a.t); const u = vieille ? a.u : location.href;
     MESURE.ga('event', 'page_view', { page_location: u, page_title: document.title, page_path: new URL(u).pathname, page_referrer: MESURE.prec }); MESURE.prec = u;
@@ -2696,9 +2730,10 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
     return () => clearTimeout(t); }, [e, v.id, JSON.stringify(a)]);
   const choisit = x => { if (!x) return; const o = alrVille(x); setV(o); keep('alertes-ville', o); }, andro = /Android/.test(navigator.userAgent) && !APPLI();
   return html`<main class="pg"><h1>Préviens‑moi seulement quand ça compte</h1><p class="in">Choisis ta ville et ce qui t’intéresse. Le reste du temps, silence.</p>
+  <${AppliAlertes}/>
   <${AlrCanal} cn=${cn} set=${setCn}/>
   ${cn === 'email' ? html`<${AlrMailCase} em=${em} m=${m} c=${v} a=${a} adr=${adr} setAdr=${setAdr} msg=${msg} inscrire=${inscrire} arreter=${arreter} sync=${syncM} hp=${hp}/>` : html`<${AlrCase} e=${e} c=${v} a=${a} act=${act} desact=${desact} sync=${sync} versEmail=${() => setCn('email')}/>`}
-  ${cn === 'push' && andro && html`<section class="inst"><strong>Installe Embellie sur ton téléphone</strong><p class="mu">Pas obligatoire pour les alertes, mais Embellie s’ouvre alors comme une appli. Aucun téléchargement.</p><${Installer}/></section>`}
+  ${cn === 'push' && andro && !APPLI_ANDROID && html`<section class="inst"><strong>Installe Embellie sur ton téléphone</strong><p class="mu">Pas obligatoire pour les alertes, mais Embellie s’ouvre alors comme une appli. Aucun téléchargement.</p><${Installer}/></section>`}
   <h2 class="alh">Mes alertes</h2><label for="av" style="font-weight:600;display:block;margin-bottom:6px">Ma ville</label><select id="av" class="pick" style="max-width:340px;margin-bottom:${c.id !== v.id ? 8 : 20}px" value=${v.id} onChange=${e => choisit(V.find(x => x.id === e.target.value))}>${[...V.filter(x => x.id !== v.id), v].sort((x, y) => x.n.localeCompare(y.n)).map(x => html`<option value=${x.id} selected=${x.id === v.id}>${x.n}</option>`)}</select>${c.id !== v.id && html`<p class="sm" style="margin:0 0 20px"><button type="button" class="lnk" onClick=${() => choisit(c)}>Choisir plutôt ${c.n}</button></p>`}
   ${ALR.map(x => html`<div class="sw"><span><strong>${x[1]}</strong><br/><span class="mu">${x[2]}</span></span><select aria-label=${'Seuil, ' + x[1]} disabled=${!a[x[0]]} value=${a[x[0]] || 1} onChange=${e => up(x[0], +e.target.value)}>${x[3].map((o, i) => html`<option value=${i + 1} selected=${a[x[0]] === i + 1}>${o}</option>`)}</select><button type="button" class="tg" role="switch" aria-checked=${!!a[x[0]]} aria-label=${x[1]} onClick=${() => up(x[0], a[x[0]] ? 0 : 1)}/></div>`)}
   <p class="sm mu" style="margin-top:12px">${ALR_NUIT} Une seule alerte par épisode${cn === 'email' ? ', et par email au plus une par jour.' : '.'}</p>
@@ -5411,6 +5446,7 @@ function MenuM({ c, pres = [] }) { const [o, set] = useState(false);
       ${o !== 'suivis' && html`<div class="vm-mr">${[['#ville-' + c.id, 'Prévisions'], ['#jours-' + c.id, '10 jours'], ['#montagne', 'Montagne']].map(([h, t]) => html`<a href=${h} onClick=${f}>${t}</a>`)}</div>`}
       ${pres.length > 0 && html`<div class="vm-pres"><p>Près de chez toi</p>${pres.map(e => html`<a href=${e.h} onClick=${f} target=${/^http/.test(e.h) ? '_blank' : undefined} rel=${/^http/.test(e.h) ? 'noopener' : undefined}><i style=${`background:${e.col}`} aria-hidden="true"/><span><b>${e.t}</b>${e.s}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></a>`)}</div>`}
       ${o !== 'suivis' && html`<a class="vm-al" href="#alertes" onClick=${f}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1h-15zM10.500 20.500h3"/></svg><span><b>Alertes</b>pluie, orage, neige : reçois une alerte pour ta ville</span></a>`}
+      ${o !== 'suivis' && APPLI_ANDROID && html`<a class="vm-ap" href=${appliLien('menu')} target="_blank" rel="noopener" onClick=${() => { appliClic('menu'); f(); }}>${APPLI_ICO}<span><b>Télécharger l’appli</b>Gratuite sur Google Play · alertes en notification</span></a>`}
       ${(T => T && html`<a class="vm-tp" href="#tempete" onClick=${f}><i aria-hidden="true" style=${`background:${T.col}`}/><span><b>${T.titre}</b>${T.sous}</span></a>`)(tempeteIci(c))}
       ${noelSaison() && html`<div class="vm-mg"><p style="color:#5B8DC9">En ce moment</p><${SvItem} k="sapin" t=${noelCle() === 'noel' ? 'Neige à Noël' : 'Neige au Nouvel An'} h="#noel" c="#5B8DC9" onClick=${f}/></div>`}
       ${[...(o === 'suivis' ? [] : [['Cartes météo', '#2563C9', CARTES_M.map(([k, t, h]) => [k, t, h.slice(1)])]]), ...SUIVIS].map(([g, col, its]) => html`<div class="vm-mg"><p style=${`color:${col}`}>${g}</p>${its.map(([k, t, id]) => html`<${SvItem} k=${k} t=${t} h=${'#' + id} c=${col} onClick=${f}/>`)}</div>`)}<div class="vm-ml">${o !== 'suivis' && [...CONF, ...LEGAL].map(([id, t]) => html`<a href=${'#' + id} onClick=${f} aria-current=${ANCR() === id ? 'page' : undefined}>${t}</a>`)}</div></nav>`}</div>`; }
@@ -5921,6 +5957,26 @@ function Avis() {
     <div class="avis-h">${AVIS_ICO}<div class="avis-t"><strong>Embellie vient d’être lancé</strong><span>Une idée, une suggestion${NB}? <span class="nw">Dis-nous</span> ce que tu en penses.</span></div></div>
     <button type="button" class="avis-go" onClick=${() => ouvre('bulle')}>Donner mon avis</button></aside>`;
 }
+/* ---------- appli Android : bulle, badge Google Play, encart Alertes (moteur APPLI en haut du fichier) ---------- */
+const APPLI_ICO = html`<img class="ap-ico" src="img/icone-192.png" alt="" width="48" height="48"/>`;
+const PLAY_ICO = html`<svg aria-hidden="true" width="20" height="22" viewBox="0 0 20 22"><path d="M1 1l11 10L1 21z" fill="#34A853"/><path d="M1 1l11 10 3-3L3 .5z" fill="#4285F4"/><path d="M1 21l11-10 3 3L3 21.5z" fill="#EA4335"/><path d="M15 8l4 2.300c.800.500.800 1 0 1.400L15 14l-3-3z" fill="#FBBC04"/></svg>`;
+const AppliBadge = ({ src }) => html`<a class="ap-badge" href=${appliLien(src)} target="_blank" rel="noopener" onClick=${() => appliClic(src)} aria-label="Télécharger l’appli Embellie sur Google Play">${PLAY_ICO}<span><small>DISPONIBLE SUR</small>Google Play</span></a>`;
+function AppliBulle() {
+  const [, maj] = useState(0);
+  useEffect(() => APB ? APB.abonne(() => maj(x => x + 1)) : undefined, []);
+  useEffect(() => { if (!APB) return; let a = 0; const f = () => { if (!a) a = requestAnimationFrame(() => { a = 0; APB.maj(); }); };
+    addEventListener('scroll', f, { passive: true, capture: true }); return () => removeEventListener('scroll', f, { capture: true }); }, []);
+  if (!APB || !APB.montre()) return null;
+  return html`<aside class="ap-bulle" aria-label="Appli Embellie pour Android">${APPLI_ICO}
+    <div class="ap-t"><strong>Embellie sur ton téléphone</strong><span>Appli gratuite · alertes en notification, radar, 10 jours</span></div>
+    <a class="ap-go" href=${appliLien('bulle')} target="_blank" rel="noopener" onClick=${() => appliClic('bulle')}>Installer</a>
+    <button type="button" class="ap-x" aria-label="Fermer" onClick=${() => APB.ferme()}>✕</button></aside>`;
+}
+const AppliAlertes = () => APPLI_ANDROID && html`<section class="ap-al">${APPLI_ICO}<div><strong>Les alertes en notification, avec l’appli</strong>
+  <p>Sur Android, installe l’appli Embellie${NB}: pluie dans l’heure, neige, gel, vent et vigilance, directement sur ton téléphone.</p>
+  <a class="ap-go" href=${appliLien('alertes')} target="_blank" rel="noopener" onClick=${() => appliClic('alertes')}>Installer l’appli</a></div></section>`;
+const AppliPied = () => !NATIF && !APPLI_IOS && html`<div class="ap-pied"><p><b>L’appli Embellie</b>${NB}: ta météo et tes alertes en notification.</p>
+  <div class="ap-pr"><${AppliBadge} src="pied"/><span class="ap-ios">iPhone${NB}: bientôt</span></div></div>`;
 function Cookies() {
   useCk(); const r = useRef(null);
   const lu = ckLu(), vis = !(GFC && GFC_OK) && CK.pixel() && (CK.ouvert || (!lu && !CK.vu()));   // embelliemeteo.com : le message de Google remplace ce bandeau
@@ -5949,7 +6005,7 @@ const LK = (h, t) => html`<a href=${h} target="_blank" rel="noopener">${t}</a>`;
 const CREDITS = () => html`Prévisions Météo-France (Licence Ouverte), NOAA et CEPMMT/ECMWF (Source : ECMWF, CC BY 4.0, données modifiées) · Contient des données Meteosat modifiées © EUMETSAT ${new Date().getFullYear()} · Fond Sentinel-2 cloudless 2016 par EOX (CC BY 4.0), Terrain Tiles, NASA · <a href="#sources">Sources et crédits</a>`;
 function Pied({ c, vh = 'ville-' + c.id }) {
   const col = (t, its, cls, plus) => html`<nav class=${'pd-col' + (cls ? ' ' + cls : '')} aria-label=${t}><p>${t}</p>${its.map(([h, x]) => html`<a href=${h}>${x}</a>`)}${plus}</nav>`;
-  return html`<footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#' + vh} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de chez toi, du village au sommet.</p><${PiedNoel}/></div>
+  return html`<footer class="pd"><div class="pd-in"><div class="pd-h"><div class="pd-m"><a class="pd-logo" href=${'#' + vh} aria-label="Embellie, accueil">${LOGO_E}<span class="lgt">embellie</span></a><p>La météo de chez toi, du village au sommet.</p><${PiedNoel}/><${AppliPied}/></div>
     ${col('Embellie', [['#' + vh, 'Prévisions'], ['#jours-' + c.id, '10 jours'], ['#carte', 'Carte'], ['#modeles', 'Cartes des modèles'], ['#montagne', 'Montagne et ski']])}
     ${col('Suivis', [['#alertes', 'Alertes pluie'], ['#tempete', 'Tempêtes'], ['#crues', 'Crues et rivières'], ['#oceans', 'Température des océans'], ['#ciel', 'Ciel de nuit']], 'pd-sv')}
     ${col('À propos', CONF.map(([k, t]) => ['#' + k, t]), '', html`<${AvisPied}/>`)}
@@ -6294,7 +6350,7 @@ function App() {
   const TP = tempeteIci(c), PCT = usePresChezToi(cho || !acc ? c : null);
   const PN = usePromoNoel({ c, ville: !acc || !!mv || !!mj || !!mjo, hash });
   return html`${PN && html`<${NoelBandeau} P=${PN}/>`}${TP && !base && !SUIVI_DE(hash) && hash !== 'modeles' && html`<a class="tp-bd" href="#tempete"><i aria-hidden="true" style=${`background:${TP.col};box-shadow:0 0 0 3px ${TP.col}2E`}/><span><b>${TP.titre}</b> ${TP.sous}</span><em>Voir la carte ›</em></a>`}<header class="top"><a class="logo" href=${'#' + vh} aria-label="Embellie, accueil"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.500h24M4 19.500h18M9 23.500h8" stroke="#0B5CF0" stroke-width="2.400"/></svg><span class="lgt">embellie</span></a><${NavD} c=${c} vh=${vh} base=${base} hash=${hash} pres=${PCT}/><nav class="nav navm" aria-label="Rubriques">${navOnglets().map(n => n[0] === 'suivis' ? html`<a href="#" role="button" aria-haspopup="dialog" aria-current=${SUIVI_DE(hash) && hash !== 'alertes' ? 'page' : undefined} onClick=${e => { e.preventDefault(); window.dispatchEvent(new CustomEvent('emb-menu', { detail: 'suivis' })); }}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${(TP || PCT.length > 0) && html`<i class="nav-pt" aria-label=${TP ? TP.titre.toLowerCase() : 'à signaler près de chez toi'}/>`}${n[1]}</a>` : html`<a href=${'#' + (n[0] || vh)} aria-current=${(n[0] ? (n[0] === 'modeles' ? hash === 'modeles' : base === n[0]) : (!base || base === 'jour') && !SUIVI_DE(hash) && hash !== 'modeles') ? 'page' : undefined}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d=${n[2]}/></svg>${n[1]}</a>`)}</nav><${NavAl} base=${base}/><${Find} pick=${pick}/><${MenuM} c=${c} pres=${PCT}/></header>${page}
-  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/><${Avis}/><${Nouveautes} acc=${acc} hash=${hash}/>`;
+  ${base !== 'carte' && hash !== 'modeles' && html`<${Pied} c=${c} vh=${vh}/>`}<${Cookies}/><${Avis}/><${AppliBulle}/><${Nouveautes} acc=${acc} hash=${hash}/>`;
 }
 const app = document.getElementById('app');
 // démarrage ; prévisions indisponibles (fichier vide, réseau…) : message clair et nouvel essai automatique, sans recharger la page
