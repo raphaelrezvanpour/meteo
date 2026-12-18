@@ -255,7 +255,10 @@ ISO0_IFS = os.environ.get('ISO0_IFS', '1') != '0'; NIVI = (1000, 925, 850, 700, 
 # le début d'IFS, plus de requête d'humidité (le site retombe sur iso 0 − 175 / 275 m). L7_IFS=0 : désactivé.
 L7_IFS = os.environ.get('L7_IFS', '1') != '0'; NIVR = (925, 850, 700); L7_S = (48, 180); L7_BUDGET = int(os.environ.get('L7_BUDGET') or 330)
 SFCI = ('2t', 'tp', '10u', '10v', 'tcc', '10fg', '10fg3', 'max_10fg3', 'sf', 'lcc', 'mcc', 'hcc', 'ssrd', 'msl', '2d')
-MIROIRS_IFS = ['https://data.ecmwf.int/forecasts']   # le miroir AWS (ecmwf-forecasts.s3.eu-central-1.amazonaws.com) a les mêmes chemins mais retarde de plusieurs heures (essai du 13/12) : pas utilisé
+# le miroir AWS (ecmwf-forecasts.s3.eu-central-1.amazonaws.com) a les mêmes chemins ; il retardait de plusieurs heures le 13/12, mais le 18/12 au soir
+# data.ecmwf.int a coupé nos connexions pendant 3 h (« Remote end closed », IFS 12 UTC jamais pris) alors que le miroir avait le run : il sert de
+# secours aux nouvelles tentatives d'une échéance (essai % len), jamais pour choisir le run (run_ifs lit le serveur principal)
+MIROIRS_IFS = ['https://data.ecmwf.int/forecasts', 'https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com']
 def plages(E, trou=1 << 20):
     """Regroupe les messages voulus (entrées d'index triées par position) en quelques requêtes Range : moins de requêtes, donc moins de risque d'être freiné par le serveur."""
     E = sorted(E, key=lambda e: e['_offset']); G = []
