@@ -20,7 +20,7 @@ h2{font-weight:600;font-size:22px;line-height:1.15;letter-spacing:-.025em}
 .find input::placeholder{color:var(--mu)}.find>svg{position:absolute;left:13px;top:12px;pointer-events:none;z-index:1}
 .res{position:absolute;left:0;right:0;top:48px;background:#fff;border:1px solid #8A97A5;border-radius:6px;overflow:hidden;box-shadow:0 12px 30px rgba(12,21,34,.16)}
 .res button{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:46px;align-items:center;padding:6px 14px;border:0;background:#fff;text-align:left}
-.res button[aria-selected=true],.res button:hover{background:#EAF1FE}.res p{padding:13px 14px}
+.res button[aria-selected=true],.res button:hover{background:#EAF1FE}.res p{padding:13px 14px;color:#4A5868;text-shadow:none;font-weight:500}
 .favs{display:flex;gap:22px;padding:0 32px;border-top:1px solid var(--li);overflow-x:auto;scrollbar-width:none}
 .favs button{flex:none;height:46px;padding:0;border:0;background:none;color:var(--mu)}
 .favs button[aria-pressed=true]{color:var(--k);font-weight:600;box-shadow:inset 0 -2px 0 var(--k)}
