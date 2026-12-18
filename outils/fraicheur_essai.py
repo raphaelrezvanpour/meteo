@@ -85,12 +85,24 @@ def retard():
 def relance():
     subprocess.run([sys.executable, 'outils/relance_collecte.py'])
 
+def tests():
+    """Essais hors ligne existants qui passent par le mélange (modeles.melange) : avec RETARD_PENTE=0 (doivent passer comme avant), puis réglage par défaut."""
+    for pente in ('0', ''):
+        for t in ('ich2_test.py --vite', 'neige_iso0_test.py', 'glisse_test.py', 'coherence_jours_test.py'):
+            e = dict(os.environ, RETARD_PENTE=pente) if pente else dict(os.environ)
+            if not pente: e.pop('RETARD_PENTE', None)
+            t0 = time.time(); q = subprocess.run([sys.executable, *(['outils/' + t.split()[0]] + t.split()[1:])], env=e, capture_output=True, text=True)
+            L = (q.stdout + q.stderr).splitlines(); ech = [l for l in L if 'ÉCHEC' in l or 'Traceback' in l or 'Error' in l]
+            log(f"RETARD_PENTE={pente or 'défaut'} {t} : code {q.returncode}, {time.time() - t0:.0f} s, {sum('ok ' in l for l in L)} ok, {len(ech)} échecs")
+            for l in ech[:8]: log('    ', l[:250])
+            if q.returncode and not ech: log('    fin :', ' / '.join(L[-4:])[:600])
+
 if __name__ == '__main__':
     subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'omfiles', 's3fs', 'fsspec'])
     os.makedirs('obs', exist_ok=True)
     for a in sys.argv[1:] or sys.exit(__doc__):
         log(f'\n========== {a}'); t0 = time.time()
-        try: dict(sondes=sondes_, ch2=ch2, icon=icon, retard=retard, relance=relance)[a]()
+        try: dict(sondes=sondes_, ch2=ch2, icon=icon, retard=retard, relance=relance, tests=tests)[a]()
         except Exception as e:
             import traceback; traceback.print_exc(); log(a, 'en échec :', repr(e)[:300])
         log(f'========== {a} : {time.time() - t0:.0f} s')
