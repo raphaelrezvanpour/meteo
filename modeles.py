@@ -567,12 +567,31 @@ def fourchettes(FH, FJ, n, GS=None):
 # Jours heure par heure : aussi la fiabilité d'après l'accord de ces trois modèles (fiab_aro.py, sans PE-AROME : le site l'ajoute) et le nombre de
 # modèles qui voient au moins 1 mm. Repris par collecte.par_modele_ecrire (fichiers m/<dép>.json).
 PARMOD = None
+NOMS3 = dict(aro='AROME', arp='ARPEGE', icon='ICON', ch2='ICON-CH2', ifs='IFS', gfs='GFS')   # noms écrits dans la raison (fiab_v3)
+ZV = None   # altitude du village de chaque point (m, NaN si inconnue), posée par collecte.phase_fin avant le mélange
+CMM = lambda t: np.interp(t, [-15, -8, -3, 0, 1], [1.5, 1.25, 1., .75, .6])   # cm de neige par mm d'eau (table CMM du site)
+def dt_village(n):
+    """Correction de température (°C, points) des modèles, pris au relief AROME, vers l'altitude du village : +0,65 °C par 100 m quand le relief du
+    modèle est plus haut que le village (même sens que collecte.communes, écart borné à 800 m). Sans altitude connue : 0 (relief AROME, comme avant).
+    Pour que la neige de chaque modèle (fiabilité v3, fenêtre Scénarios) soit celle du lieu affiché, pas celle du relief lissé du modèle
+    (Saint-Pierre-de-Chartreuse, 891 m : relief AROME plusieurs centaines de mètres plus haut selon les jours, critique de Raph du 18/12)."""
+    if ZV is None or ZA is None: return np.zeros(n, 'f4')
+    za, zv = np.asarray(ZA, 'f4'), np.asarray(ZV, 'f4')
+    if len(za) < n or len(zv) < n: return np.zeros(n, 'f4')
+    d = np.clip(za[:n] - zv[:n], -800, 800); return np.where(np.isfinite(d), GR * d, 0).astype('f4')
+def poids_t(k, mode, w2=None):
+    """Poids du modèle k dans la température du mélange (poids fixes ; ICON-CH2 : sa part w2 à chaque point, les autres réduits d'autant) :
+    sert à peser la part de neige (fiab_v3.minorite)."""
+    P = POIDS_FIXES['h_t2' if mode == 'h' else 'j_t']
+    if k == 'ch2': return np.asarray(w2, 'f8') if w2 is not None else 0.
+    return P.get(k, 0.) * (1 - np.asarray(w2, 'f8')) if w2 is not None else P.get(k, 0.)
 def par_modele(FH, FJ, n, glis=None):
     from zoneinfo import ZoneInfo
     PZ = ZoneInfo('Europe/Paris'); loc = lambda T: T.astimezone(PZ)
     def tab(L):   # liste (pas) de tableaux ou None -> pas x points (NaN)
         return np.array([np.full(n, np.nan, 'f4') if x is None else np.asarray(x, 'f4') for x in L], 'f4')
-    out = dict(jours=[], mode=[], nh=[], mods=[], ens=[], v={}, fi={}, f3={}, f3src={}, ech=[], h3={})   # f3 : écarts bruts pour la fiabilité v3 (fiab_v3.py)
+    out = dict(jours=[], mode=[], nh=[], mods=[], ens=[], v={}, fi={}, f3={}, f3src={}, ech=[], h3={}, ne={})   # f3 : écarts bruts pour la fiabilité v3 (fiab_v3.py) ; ne : neige par moment
+    DZ = dt_village(n); W2 = np.asarray(FJ['w2'], 'f8') if FJ and FJ.get('w2') is not None else None
     if FJ and FJ.get('w2') is not None: out['w2'] = np.asarray(FJ['w2'], 'f4')   # part d'ICON-CH2 à chaque point (texte du rôle des modèles)
     blocs = []
     if FH:
@@ -639,9 +658,11 @@ def par_modele(FH, FJ, n, glis=None):
                 except Exception as e: print('par modèle : pas de 3 h indisponibles pour', D, k, ':', repr(e)[:150], flush=True)
             brut[k] = dict(r=M4.sum(0), tx=tx, tn=tn, mo=M4); gard.append(k)
             with np.errstate(all='ignore'):   # fiabilité v3 : pluie de chaque pas, maxi et mini sans l'écart constant du modèle, neige (cm) aux pas à 0 °C ou moins
-                Pc = np.clip(np.nan_to_num(Pk), 0, None); Tp = T_[ir] - off
-                cm = np.nansum(Pc * (Tp <= 0) * np.interp(Tp, [-15, -8, -3, 0, 1], [1.5, 1.25, 1., .75, .6]), 0)   # cm par mm : table CMM du site
-            v3[k] = dict(r=np.where(ok, Pc.sum(0), np.nan), tx=np.where(ok, tx - off, np.nan), tn=np.where(ok, tn - off, np.nan), h=Pc, cm=np.where(ok, cm, np.nan))
+                Pc = np.clip(np.nan_to_num(Pk), 0, None); Tp = T_[ir] - off + DZ   # température du modèle à l'altitude du village
+                CH = Pc * (Tp <= 0) * CMM(Tp); cm = np.nansum(CH, 0); c4 = np.array([np.nansum(CH[mo == q], 0) for q in range(4)])   # cm par mm : table CMM du site
+            v3[k] = dict(r=np.where(ok, Pc.sum(0), np.nan), tx=np.where(ok, tx - off, np.nan), tn=np.where(ok, tn - off, np.nan), h=Pc, cm=np.where(ok, cm, np.nan),
+                         cm4=np.where(ok, c4, np.nan), nom=NOMS3.get(k, k), w=poids_t(k, mode, W2 if mode == 'j' else None))
+            if (c4 >= .05).any(): out['ne'][(D, k)] = np.where(ok, c4, np.nan).astype('f4')   # fenêtre Scénarios : neige de chaque moment (rien si aucune)
         if not gard: continue
         w3 = [0., 0., 0.]; ech = (dt.date.fromisoformat(D) - loc((FH or FJ)['T'][0] - dt.timedelta(hours=1)).date()).days
         if mode == 'j' and glis and D in gi and float(np.max(glis['w'][gi[D]])) > 0:
@@ -655,7 +676,9 @@ def par_modele(FH, FJ, n, glis=None):
             ks = [k for k in gard if k in v3]
             if len(ks) >= 2:
                 dur = np.ones(len(ir)) if mode == 'h' else np.array([float(dts[i]) for i in ir])
-                b3 = F3.brut_modeles([v3[k] for k in ks], np.array(hr, 'f8') + .5, dur)
+                with np.errstate(all='ignore'):   # notre prévision, même calcul (mélange, altitude du village) : de quel côté elle est quand les modèles hésitent
+                    TMr = tab(F['tm'])[ir] + DZ; cmn = np.nansum(np.clip(np.nan_to_num(PM), 0, None) * (TMr <= 0) * CMM(TMr), 0)
+                b3 = F3.brut_modeles([v3[k] for k in ks], np.array(hr, 'f8') + .5, dur, nous=dict(cm=cmn))
                 # jour heure par heure qu'AROME ne couvre pas en entier : la fin de journée de notre prévision (le site la complète avec le mélange des jours,
                 # pas de 3 h) est comparée entre les modèles de ce mélange, sur ces pas-là ; le jour prend le plus mauvais des deux (fiab_v3.pire)
                 fin = hr[-1] + 1 if mode == 'h' and hr else 24
@@ -668,12 +691,15 @@ def par_modele(FH, FJ, n, glis=None):
                         T_, P_, off = series(FJ, k)
                         if T_ is None or P_ is None or not sf or np.isfinite(P_[sf]).all(1).sum() < .9 * len(sf): continue
                         with np.errstate(all='ignore'):   # maxi et mini non comparés sur ces quelques heures (0 pour tous)
-                            okf = np.isfinite(P_[sf]).any(0); Pc = np.clip(np.nan_to_num(P_[sf]), 0, None); Tp = T_[sf] - off; z = np.zeros(n, 'f4')
-                            cmf = np.nansum(Pc * (Tp <= 0) * np.interp(Tp, [-15, -8, -3, 0, 1], [1.5, 1.25, 1., .75, .6]), 0)
-                            vf[k] = dict(r=np.where(okf, Pc.sum(0), np.nan), tx=z, tn=z, h=Pc, cm=np.where(okf, cmf, np.nan))
+                            okf = np.isfinite(P_[sf]).any(0); Pc = np.clip(np.nan_to_num(P_[sf]), 0, None); Tp = T_[sf] - off + DZ; z = np.zeros(n, 'f4')
+                            CH = Pc * (Tp <= 0) * CMM(Tp); cmf = np.nansum(CH, 0); qf = np.array([int((deb[i].hour + float(dj[i]) / 2) // 6) for i in sf]).clip(0, 3)
+                            vf[k] = dict(r=np.where(okf, Pc.sum(0), np.nan), tx=z, tn=z, h=Pc, cm=np.where(okf, cmf, np.nan),
+                                         cm4=np.array([np.nansum(CH[qf == q], 0) for q in range(4)]), nom=NOMS3.get(k, k), w=poids_t(k, 'j', W2))
                     if len(vf) >= 2:
                         mf = np.array([deb[i].hour + float(dj[i]) / 2 for i in sf], 'f8'); df = np.array([float(dj[i]) for i in sf], 'f8')
-                        b3 = F3.pire(b3, F3.brut_modeles(list(vf.values()), mf, df), fin)
+                        with np.errstate(all='ignore'):
+                            TMf = tab(FJ['tm'])[sf] + DZ; cnf = np.nansum(np.clip(np.nan_to_num(np.asarray(FJ['pm'], 'f4')[sf]), 0, None) * (TMf <= 0) * CMM(TMf), 0)
+                        b3 = F3.pire(b3, F3.brut_modeles(list(vf.values()), mf, df, nous=dict(cm=cnf)), fin)
                 out['f3'][D] = F3.compact(b3); out['f3src'][D] = mode
         except Exception as e: print('fiabilité v3 indisponible pour', D, ':', repr(e)[:150], flush=True)
         if mode == 'h' and all(k in brut for k in ('aro', 'arp', 'icon')):

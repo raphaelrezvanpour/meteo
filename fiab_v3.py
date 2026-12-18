@@ -12,8 +12,12 @@ Ce qui compte (écart entre le plus haut et le plus bas des modèles ; pour les 
   - pluie : écart d'indice ip (moyenne dès 1,3 : sec contre 2 mm, 5 contre 20 mm ; incertaine dès 2,0 : sec contre 4 mm, gouttes contre 15 mm) ;
   - heures : seulement si au moins deux modèles voient 1 mm ; part de la pluie qui tombe à plus de 2 h de celle des autres (un décalage d'une
     heure ne compte pas) ; au plus « moyenne » (le temps du jour est le même, seule l'heure change) ;
-  - neige (cm, d'après la température de chaque modèle, écart constant retiré, aux heures de précipitation : 0 °C ou moins) : même échelle que
-    la pluie, dès qu'un modèle voit 1 cm ; « pluie ou neige selon les modèles » quand tous voient des précipitations ;
+  - neige (cm, d'après la température de chaque modèle, écart constant retiré, ramenée à l'altitude du village, aux heures de précipitation :
+    0 °C ou moins) : même échelle que la pluie, dès qu'un modèle voit 1 cm ; « pluie ou neige selon les modèles » quand tous voient des
+    précipitations. Quand les modèles s'accordent sur l'eau et ne se partagent que sur sa forme (critique de Raph du 18/12 : Saint-Pierre-de-
+    Chartreuse, dimanche 20, « incertaine » alors que tous voyaient 10 à 16 mm et que notre prévision disait pluie), voir PARTAGE et notes() :
+    « incertaine » seulement si les modèles se partagent vraiment (part de neige, pondérée comme la température du mélange, entre 35 et 65 %, ou
+    notre prévision du côté de la minorité) ; sinon au plus « moyenne », et « fiable » tant que la minorité voit moins de 1,5 cm ;
   - maxi et mini : écart en °C entre modèles (écart constant de chaque modèle retiré), rien en dessous de 1,5° ;
   - rafales : seulement si un modèle dépasse 60 km/h (indice 0 sous 45, 1 à 60, 2 à 80, 3 à 100, 4 à 120 km/h).
 Chaque composante donne une note s (0 à 1 : fiable ; 1 à 2 : moyenne ; 2 et plus : incertaine) ; le jour prend la plus mauvaise, et la phrase
@@ -42,6 +46,13 @@ def cat(x): return np.searchsorted(CAT_P, np.asarray(x, 'f8'), side='right')
 
 # --- seuils de chaque composante : (début de « moyenne », début d'« incertaine ») ; heures : jamais plus que « moyenne »
 SEUILS = dict(pluie=(1.3, 2.0), heures=(.5, None), neige=(1.3, 2.0), maxi=(3.0, 5.0), mini=(3.5, 6.0), vent=(1.0, 1.75))
+# neige vue par une minorité de modèles alors que les autres voient de la pluie (même quantité d'eau) : la forme de ce qui tombe est un détail
+# d'un seul scénario, pas un désaccord du jour. PARTAGE : part de neige (poids des modèles qui voient au moins 1 cm parmi ceux qui voient de l'eau,
+# pondérés comme la température du mélange) entre laquelle les modèles se partagent vraiment ; NEIGE_MIN : début de « moyenne » pour une minorité
+# (indice ip de 1,5 = 1,5 cm, que le site arrondit à 2 cm ; en dessous, « fiable », la neige est dite dans la phrase), jamais « incertaine ».
+# Non calé : aucun jour de l'archive (6 jours heure par heure, du 10 au 17/12) n'a de modèle à 1 cm de neige aux stations ; choix raisonné.
+PARTAGE, NEIGE_MIN = (.35, .65), 1.5
+NOMS = dict(aro='AROME', arp='ARPEGE', icon='ICON', ch2='ICON-CH2', ifs='IFS', gfs='GFS')
 COMPOS = ('pluie', 'heures', 'neige', 'maxi', 'mini', 'vent')
 NIVEAUX = ('fiable', 'moyenne', 'incertaine')
 DEC = 1.5   # écart de température en dessous duquel rien ne compte (°C)
@@ -66,11 +77,13 @@ def _proche(mid, dur, tol=2.):
     mid, dur = np.asarray(mid, 'f8'), np.asarray(dur, 'f8')
     return np.abs(mid[:, None] - mid[None, :]) <= tol + np.maximum(dur[:, None], dur[None, :]) / 2 - .5
 
-def brut_modeles(M, mid=None, dur=None):
+def brut_modeles(M, mid=None, dur=None, nous=None):
     """Écarts bruts entre modèles, point par point.
     M : liste de modèles, chacun dict(r : pluie du jour (mm), tx, tn (°C, écart constant au mélange déjà retiré), et facultatifs :
-        h : pluie de chaque pas (pas x points, mm), cm : neige du jour (cm), g : rafale maxi (km/h)). Valeurs NaN = absent.
-    mid, dur : milieu (heure locale) et durée (h) de chaque pas de h. Renvoie un dict de tableaux (points)."""
+        h : pluie de chaque pas (pas x points, mm), cm : neige du jour (cm), cm4 : neige de chaque moment (4 x points, cm), g : rafale maxi (km/h),
+        nom : nom du modèle (phrase), w : son poids dans la température du mélange (nombre ou points)). Valeurs NaN = absent.
+    mid, dur : milieu (heure locale) et durée (h) de chaque pas de h. nous : dict(cm=neige de notre prévision, même calcul) ou None.
+    Renvoie un dict de tableaux (points)."""
     R = np.array([np.asarray(m['r'], 'f8') for m in M]); ok = np.isfinite(R)
     with np.errstate(all='ignore'):
         rmin, rmax = np.nanmin(R, 0), np.nanmax(R, 0)
@@ -103,6 +116,17 @@ def brut_modeles(M, mid=None, dur=None):
         CM = np.array([np.asarray(m['cm'], 'f8') for m in M])
         with np.errstate(all='ignore'): cmin, cmax = np.nanmin(CM, 0), np.nanmax(CM, 0)
         o.update(neige=np.where(cmax >= 1, ip(cmax) - ip(cmin), 0), cmmin=cmin, cmmax=cmax)
+        # pluie ou neige : modèles qui voient au moins 1 cm (qn : un bit par modèle, dans l'ordre de M, noms dans « noms ») contre ceux qui voient
+        # 1 mm d'eau ou plus et moins de 1 cm ; part de neige pondérée comme la température du mélange (w) ; moments de la neige de ces modèles
+        sn = np.nan_to_num(CM) >= 1; pl = (np.nan_to_num(R) >= 1) & ~sn & np.isfinite(CM)
+        W = np.array([np.broadcast_to(np.asarray(m.get('w', 1.), 'f8'), (n,)) for m in M]); W = np.where(ok & np.isfinite(CM), np.nan_to_num(W), 0)
+        with np.errstate(all='ignore'): pn = (W * sn).sum(0) / (W * (sn | pl)).sum(0)
+        bit = (1 << np.arange(len(M)))[:, None]; o.update(nneige=sn.sum(0), npl=pl.sum(0), pneige=pn, qn=(sn * bit).sum(0), qpl=(pl * bit).sum(0))
+        o['noms'] = [m.get('nom') or f'modèle {i + 1}' for i, m in enumerate(M)]
+        if all(m.get('cm4') is not None for m in M):
+            C4 = np.array([np.nan_to_num(np.asarray(m['cm4'], 'f8')) for m in M])   # modèles x 4 x points
+            o['mon'] = (C4 * sn[:, None]).sum(0)   # neige de chaque moment, modèles qui voient la neige
+        o['cmnous'] = np.broadcast_to(np.asarray(nous['cm'], 'f8'), (n,)).copy() if nous is not None and nous.get('cm') is not None else np.full(n, np.nan)
     else: o.update(neige=np.zeros(n), cmmin=np.full(n, np.nan), cmmax=np.full(n, np.nan))
     if all(m.get('g') is not None for m in M):
         G = np.array([np.asarray(m['g'], 'f8') for m in M])
@@ -131,6 +155,16 @@ def ens_brut(Q, pe=None, pa=None, ech=None):
         d = np.abs(np.asarray(pe, 'f8') - np.asarray(pa, 'f8')); o['contra'] = np.where(np.isfinite(d), d, 0)
     return o
 
+def minorite(o):
+    """Points où les modèles voient la même eau mais pas sous la même forme, sans se partager vraiment : quelques modèles voient de la neige (au moins
+    1 cm), les autres de la pluie (1 mm ou plus), la part de neige (pondérée) est hors de PARTAGE, et notre prévision est du côté de la majorité
+    (inconnue : on suit la part pondérée, qui est ce que suit la température du mélange). Ex. Saint-Pierre-de-Chartreuse, dimanche 20 : un modèle
+    sur cinq voit de la neige, notre prévision de la pluie."""
+    ns, npl = np.asarray(o['nneige']), np.asarray(o['npl']); p = np.nan_to_num(np.asarray(o['pneige'], 'f8'), nan=.5)
+    cn = np.asarray(o.get('cmnous', np.full(ns.shape, np.nan)), 'f8')
+    avec = (p < PARTAGE[0]) & ~(cn >= 1) | (p > PARTAGE[1]) & ~(cn < 1)   # notre prévision (NaN : inconnue) n'est pas du côté de la minorité
+    return (ns >= 1) & (npl >= 1) & avec
+
 def notes(o, S=None):
     """Notes des composantes (dict), note du jour (la plus mauvaise), niveau (0 fiable, 1 moyenne, 2 incertaine), composante qui décide.
     Ensembles (o['ens']) : seuils de température multipliés par fact_t(échéance), température au plus « moyenne » ; au-delà d'une semaine,
@@ -144,6 +178,8 @@ def notes(o, S=None):
         if k == 'heures': x = np.where(o['nmouil'] >= 2, x, 0)
         N[k] = _note(x, *t)
         if o.get('ens') and k in ('maxi', 'mini'): N[k] = np.minimum(N[k], 1.99)   # la température seule ne rend jamais le jour « incertain »
+        if k == 'neige' and 'nneige' in o:   # pluie ou neige selon les modèles : seulement « incertaine » si les modèles se partagent vraiment
+            N[k] = np.where(minorite(o), np.minimum(_note(x, NEIGE_MIN, None), 1.99), N[k])
     if 'contra' in o: N['contra'] = np.where(o['contra'] >= .4, 1.5, 0.)
     if ech is not None and ech >= LOIN: N['loin'] = np.full(len(np.asarray(o['pluie'])), 1.)
     A = np.array([N[k] for k in N]); s = A.max(0); i = A.argmax(0)
@@ -177,13 +213,17 @@ def pire(a, b, fin):
         if isinstance(x, np.ndarray) and isinstance(y, np.ndarray) and x.shape == y.shape: o[k] = np.where(m, y, x)
         else: o[k] = x if x is not None else y
     o['fj'] = m.astype('i1'); o['fin'] = int(fin)
+    if b.get('noms'): o['nomsf'] = b['noms']   # modèles de la fin de journée (bits qn, qpl des points où elle décide)
     return o
 
 def _phrase_fin(o, N, j, dec):
     """Fin de journée (après o['fin'] h) plus incertaine que les heures d'AROME : sans chiffres (ceux de ces modèles ne sont montrés nulle part)."""
     g = lambda k: float(o[k][j]) if o.get(k) is not None else float('nan'); a = f'Après {o["fin"]}\u00a0h, '
     if dec == 'heures': return a + 'les modèles ne voient pas la pluie aux mêmes heures.'
-    if dec == 'neige': return a + ('pluie ou neige selon les modèles.' if g('nmouil') >= g('n') and g('rmin') >= 1 else 'les modèles hésitent sur la quantité de neige.')
+    if dec == 'neige':
+        t = _neige_partage(o, j, float(N[dec][j]), noms=o.get('nomsf'))
+        if t: return a + t[0].lower() + t[1:]
+        return a + ('pluie ou neige selon les modèles.' if g('nmouil') >= g('n') and g('rmin') >= 1 else 'les modèles hésitent sur la quantité de neige.')
     if dec == 'vent': return a + 'les modèles hésitent sur la force des rafales.'
     if dec in ('maxi', 'mini'): return a + 'les modèles hésitent sur la température.'
     if g('rmax') < 1: return a + 'les modèles hésitent entre un temps sec et quelques gouttes.'
@@ -210,6 +250,8 @@ def _phrase(o, N, j, dec):
             return f'Pluie pour {tous}, mais pas aux mêmes heures ({" ou ".join(MOM[x] for x in q)} selon les modèles).' if len(q) >= 2 else f'Pluie pour {tous}, mais pas aux mêmes heures.'
         if dec == 'neige':
             a, b = int(round(g('cmmin'))), int(round(g('cmmax')))
+            t = _neige_partage(o, j, s)
+            if t: return t
             if a >= 1: return f'{Qui} hésitent entre {a} et {b}\u00a0cm de neige.'
             if g('nmouil') >= g('n') and rmin >= 1: return f'Pluie ou neige selon {qui} (jusqu’à {b}\u00a0cm).'
             return f'{Qui} hésitent entre pas de neige et {b}\u00a0cm.'
@@ -218,7 +260,17 @@ def _phrase(o, N, j, dec):
         if dec == 'mini': return f'Écart de {int(round(g("mini")))}° sur le mini selon {qui}.'
         if dec == 'vent': return f'Rafales de {int(round(g("gmin") / 5) * 5)} à {int(round(g("gmax") / 5) * 5)}\u00a0km/h selon {qui}.'
         if dec == 'contra': return 'Les ensembles européen et américain se contredisent sur la pluie.'
-    # fiable : ce sur quoi tous s'accordent
+    # fiable : ce sur quoi tous s'accordent (et, si une minorité voit un peu de neige, qui et combien : le tableau de la fenêtre Scénarios la montre)
+    t = _fiable(o, N, j, dec)
+    pn = _neige_peu(o, j)
+    return t if not pn else t[:-1] + pn + '.'
+
+def _fiable(o, N, j, dec):
+    g = lambda k: float(o[k][j]) if o.get(k) is not None else float('nan')
+    tous = 'presque tous les scénarios' if o['ens'] else 'tous les modèles'; rmin, rmax = g('rmin'), g('rmax')
+    if not o['ens'] and np.isfinite(g('cmmin')) and g('cmmin') >= 1 and rmin >= 1:   # neige pour tous (avant : « Pluie pour tous les modèles »)
+        a, b = int(round(g('cmmin'))), int(round(g('cmmax')))
+        return f'Neige pour {tous} ({a}\u00a0cm).' if a == b else f'Neige pour {tous} ({a} à {b}\u00a0cm).'
     base = _base(o, j)
     if base is None:   # pluie pour tous
         base = f'Pluie pour {tous}'
@@ -232,6 +284,34 @@ def _phrase(o, N, j, dec):
     if not o['ens'] and g('nmouil') >= 2 and g('heures0') >= .3 and g('heures') < .2: return f'Tous voient le même temps, à une heure près.'
     if max(g('maxi'), g('mini')) >= 2.5: return base + f', à {int(round(max(g("maxi"), g("mini"))))}° près.'
     return base + '.'
+
+def _qui(noms, q):
+    """Noms des modèles du masque q (« GFS », « IFS et GFS », « IFS, ICON et GFS »)."""
+    L = [nm for i, nm in enumerate(noms) if int(q) >> i & 1]
+    return L, (L[0] if len(L) == 1 else ', '.join(L[:-1]) + ' et ' + L[-1]) if L else ''
+
+def _neige_partage(o, j, s, noms=None):
+    """Phrase du jour où les modèles voient la même eau mais pas sous la même forme (note s de la neige) : qui voit la neige, combien, quand, et qui
+    voit de la pluie. Ex. « Neige possible la nuit selon GFS (jusqu’à 4 cm), pluie pour les autres modèles. » None si ce n'est pas ce cas."""
+    noms = noms or o.get('noms')
+    if not noms or 'nneige' not in o: return None
+    g = lambda k: float(o[k][j])
+    if int(g('nneige')) < 1 or int(g('npl')) < 1: return None
+    qs = _qui(noms, g('qn'))[1]; b = max(1, int(round(g('cmmax'))))
+    mom = _moment(o['mon'][:, j]) if o.get('mon') is not None else ''
+    Lr, qr = _qui(noms, g('qpl'))
+    autres = 'les autres modèles' if len(Lr) > 1 and int(g('nneige')) + len(Lr) == len(noms) else qr   # « les autres » seulement si aucun n'est au sec
+    if s >= 2: return f'Pluie ou neige selon les modèles : neige{mom} pour {qs} (jusqu’à {b}\u00a0cm), pluie pour {qr}.'   # partage vrai : les deux camps
+    if g('pneige') <= .5: return f'Neige possible{mom} selon {qs} (jusqu’à {b}\u00a0cm), pluie pour {autres}.'
+    return f'Neige{mom} pour {qs} (jusqu’à {b}\u00a0cm), pluie selon {qr}.'
+
+def _neige_peu(o, j):
+    """Jour « fiable » où une minorité voit un peu de neige (moins de 1,5 cm, NEIGE_MIN) : « ; un peu de neige possible la nuit selon GFS (1 cm) »."""
+    if 'nneige' not in o or not o.get('noms'): return ''
+    g = lambda k: float(o[k][j])
+    if int(g('nneige')) < 1 or int(g('npl')) < 1: return ''
+    S, qs = _qui(o['noms'], g('qn')); mom = _moment(o['mon'][:, j]) if o.get('mon') is not None else ''
+    return f' ; un peu de neige possible{mom} selon {qs} ({max(1, int(round(g("cmmax"))))}\u00a0cm)'
 
 def _base(o, j):
     """Début de la phrase « fiable » : ce sur quoi tous s'accordent (None : pluie pour tous, que _phrase complète par la quantité)."""

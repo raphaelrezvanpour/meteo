@@ -802,7 +802,8 @@ def par_modele_json(P, a, b, run, jrun, j0=None):
     liste sur les communes ; à partir du 5e jour, et pour « ens » (médiane GEFS), la 3e liste est la pluie du jour et les 3 suivantes sont vides.
     fi[jour] (jours heure par heure) = [fiabilité d'après l'accord AROME / ARPEGE / ICON (%, non bornée, sans PE-AROME), modèles voyant 1 mm (0-3)].
     ICON-CH2 (« ch2 », J+2 à J+4, une partie de la France) : seulement dans les fichiers des départements où il a une valeur (ailleurs, fichier comme avant),
-    et alors c2 = sa part dans notre prévision à chaque commune (%, 0 = n'entre pas), pour le texte du rôle des modèles."""
+    et alors c2 = sa part dans notre prévision à chaque commune (%, 0 = n'entre pas), pour le texte du rôle des modèles.
+    ne : neige de chaque modèle par moment, seulement si un modèle en voit dans le département (voir ne_json)."""
     import zoneinfo
     if j0 is None: j0 = (dt.datetime.fromisoformat(run.replace('Z', '+00:00')).astimezone(zoneinfo.ZoneInfo('Europe/Paris')).date() + dt.timedelta(days=1)).isoformat()
     qt = lambda A: [None if not np.isfinite(v) else int(round(float(v) * 2)) for v in A]
@@ -824,9 +825,26 @@ def par_modele_json(P, a, b, run, jrun, j0=None):
             else: X.append([qt(V[0]), qt(V[1])] + [qp(V[j]) for j in range(2, 6)] + ([qi(V[6])] if len(V) > 6 else []))   # 7e champ : rafale la plus forte (km/h)
         o['x'].append(X)
         F = P['fi'].get(D); o['fi'].append(None if F is None else [[None if not np.isfinite(v) else int(round(float(v))) for v in F[0, a:b]], [None if not np.isfinite(v) else int(v) for v in F[1, a:b]]])
+    ne_json(o, P, a, b)
     if any('ch2' in m for m in o['mods']) and P.get('w2') is not None: o['c2'] = [int(round(100 * float(x))) for x in np.nan_to_num(np.asarray(P['w2'], 'f8')[a:b])]
     fiab3_json(o, P, a, b)
     return o
+def ne_json(o, P, a, b):
+    """Neige de chaque modèle (fenêtre Scénarios : « 4 cm » en lavande dans la case du moment, et dans la colonne Pluie), d'après la température
+    du modèle ramenée à l'altitude du village aux pas de précipitation (modeles.par_modele, même calcul que la fiabilité v3).
+    ne[jour] : null si aucun modèle ne voit de neige dans le département ce jour-là ; sinon une liste alignée sur mods[jour], chaque élément null
+    (pas de neige pour ce modèle) ou [nuit, matin, après-midi, soir] (dixièmes de cm, au demi-cm dès 2 cm, comme la pluie ; liste sur les communes) ;
+    à partir du 5e jour, comme la pluie de x, un seul champ : la neige du jour. Fichiers sans neige : rien de plus (« ne » absent)."""
+    qp = lambda A: [None if not np.isfinite(v) else (lambda x: x if x < 20 else int(round(x / 5)) * 5)(int(round(max(0., float(v)) * 10))) for v in A]
+    NE = P.get('ne') or {}; L = []
+    for n, D in enumerate(o['jours']):
+        J = []
+        for k in o['mods'][n]:
+            C = NE.get((D, k)); C = None if C is None else np.asarray(C, 'f4')[:, a:b]
+            if C is None or not (np.nan_to_num(C) >= .05).any(): J.append(None); continue
+            J.append([qp(np.where(np.isfinite(C).any(0), np.nansum(C, 0), np.nan))] if n >= 4 else [qp(C[q]) for q in range(4)])
+        L.append(J if any(x is not None for x in J) else None)
+    if any(x is not None for x in L): o['ne'] = L
 def par_modele_h3_json(P, a, b, run, jrun, jours_m):
     """Fichier m/<dép>-h.json (« Voir le détail des modèles » de la fenêtre Scénarios) pour les points a:b : jours heure par heure (AROME, ARPEGE, ICON)
     de m/<dép>.json, par pas de 3 h (0-3 h, 3-6 h… heure de Paris). h3[jour][modèle] = [pluie (dixièmes de mm), écart de température au mélange (demi-degrés),
@@ -885,6 +903,7 @@ def par_modele_ecrire(CO, nV, run, jours):
         else:
             import fiab_v3 as F3
             o = par_modele_json({**P, 'v': {k: v[:, nV + ix] for k, v in P['v'].items()}, 'fi': {k: v[:, nV + ix] for k, v in P['fi'].items()},
+                                 'ne': {k: v[:, nV + ix] for k, v in (P.get('ne') or {}).items()},
                                  **({'w2': np.asarray(P['w2'])[nV + ix]} if P.get('w2') is not None else {}),
                                  'f3': {k: F3.tranche(v, nV + ix) for k, v in (P.get('f3') or {}).items()}}, 0, len(ix), run, jours['run'] if jours else None)
         f = f'{OUT}/m/{d}.json'; json.dump(o, open(f, 'w'), separators=(',', ':')); tot += os.path.getsize(f); n += 1
@@ -904,6 +923,9 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     try:
         import modeles; modeles.REF = next((i for i, v in enumerate(V) if v['id'] == 'grenoble'), None)
     except Exception: pass
+    try:   # altitude de chaque village (communes), pour la neige de chaque modèle au lieu affiché (modeles.dt_village) ; le reste : relief AROME
+        import modeles; zv = np.full(len(la), np.nan, 'f4'); zv[nV:nV + len(CO)] = [c[6] if len(c) > 6 and c[6] is not None else np.nan for c in CO]; modeles.ZV = zv
+    except Exception as e: print('altitude des villages (neige par modèle) indisponible :', repr(e)[:150], flush=True)
     try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, obs=OB, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz', info=info)
     except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None
     try: cartes_melangees(S, GA, g0, GRr, GRc, bord, sortie='')   # validé par Raph : les cartes mélangées remplacent celles d'AROME seul
