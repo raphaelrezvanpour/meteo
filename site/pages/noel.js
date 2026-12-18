@@ -136,7 +136,9 @@
     const p = x.p, k = cl(p)[1];
     const l1 = p >= 75 ? `Neige très probable à ${n} : ${p}${NB}% de chances pour ${blanc}.` : p >= 10 ? `${p}${NB}% de chances pour ${blanc} à ${n}.` : `Peu de chances pour ${blanc} à ${n} (${p}${NB}%).`;
     let l2 = `D’habitude : ${hab}.`;
-    if (ev.phase === 'detail' && ok(x.d)) l2 = x.d >= 1 ? `La prévision détaillée du site annonce environ ${Math.round(x.d)}${NB}cm${ok(x.dh) ? `, dès ${heureF(ev, x.dh)}` : ''}. ${l2}` : `La prévision détaillée du site ne voit pas de neige qui tombe. ${l2}`;
+    // 18/12 (demande de Raph) : plus de cm de neige tombée sur le site, l'eau en mm (x.dm, outils/noel.py) ; « neige qui tombe » toujours dès 1 cm (x.d).
+    // Données d'avant (sans x.dm) : la phrase garde les cm le temps que noel.py republie.
+    if (ev.phase === 'detail' && ok(x.d)) l2 = x.d >= 1 ? `La prévision détaillée du site annonce de la neige, ${ok(x.dm) ? `environ ${Math.max(1, Math.round(x.dm))}${NB}mm d’eau` : `environ ${Math.round(x.d)}${NB}cm`}${ok(x.dh) ? `, dès ${heureF(ev, x.dh)}` : ''}. ${l2}` : `La prévision détaillée du site ne voit pas de neige qui tombe. ${l2}`;
     else if (ok(x.e) && ev.ens) { const k_ = Math.round(x.e * ev.ens.n / 100); l2 = `${k_ ? k_ + (k_ > 1 ? ' scénarios sur ' : ' scénario sur ') + ev.ens.n + (k_ > 1 ? ' voient' : ' voit') : 'Aucun des ' + ev.ens.n + ' scénarios ne voit'} de la neige. ${l2}${ev.poids_ensemble < 1 ? ' La chance tient compte des deux.' : ''}`; }
     return [l1, l2, k];
   }
@@ -267,7 +269,7 @@
       [cn, setCn] = useState(() => E.alrCanal0 ? E.alrCanal0() : 'push'), [mel, setMel] = useState(() => { const m = E.alrEmail && E.alrEmail(); return m && m.a || ''; });
     if (!l || !V) return null;
     const i = l.i, g = k => { const a = V[ev.cle + k]; return a ? a[i] : null; }, nn = v => v === 255 || v == null ? null : v;
-    const x = { p: g(''), c: g('_c'), e: g('_e'), s: g('_s'), f: g('_f'), d: nn(g('_d')) != null ? g('_d') / 2 : null, dh: nn(g('_dh')), cm: [nn(g('_cm_bas')), nn(g('_cm_med')), nn(g('_cm_haut'))] };
+    const x = { p: g(''), c: g('_c'), e: g('_e'), s: g('_s'), f: g('_f'), d: nn(g('_d')) != null ? g('_d') / 2 : null, dh: nn(g('_dh')), cm: [nn(g('_cm_bas')), nn(g('_cm_med')), nn(g('_cm_haut'))], dm: nn(g('_dmm')) != null ? g('_dmm') / 2 : null, mm: [nn(g('_mm_bas')), nn(g('_mm_med')), nn(g('_mm_haut'))] };
     const [l1, l2] = phrase(ev, l, x, J.evenements[ev.cle]);
     const hh = h && h[ev.cle], serie = hh ? hh.dates.map((d, k) => [d, hh.p[k] && hh.p[k][l.r]]).filter(z => ok(z[1])) : [];
     const ans = hh ? hexAns(hh.ans[l.r], J.ans) : [], recents = ans.slice(-3).reverse();
@@ -289,7 +291,9 @@
         try { E.mesure && E.mesure('noel_meteo', { commune: l.n }); } catch (x) {} E.ouvreCommune(l).catch(() => { location.href = h; }); }}>
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#E58A0C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
       <span><b>Et d’ici là, la météo à ${l.n}</b><small>Aujourd’hui, heure par heure et sur 10 jours</small></span><i aria-hidden="true">›</i></a>` : null;
-    const cmTxt = x.cm[1] != null ? (x.cm[0] !== x.cm[2] ? `${x.cm[0]} à ${x.cm[2]}${NB}cm` : `${x.cm[1]}${NB}cm`) : '—';
+    // « Si elle tombe » : l'eau de la neige des scénarios en mm (18/12), sinon (données d'avant) leurs cm
+    const cmTxt = x.mm[1] != null ? (x.mm[0] !== x.mm[2] ? `${Math.max(1, x.mm[0])} à ${Math.max(1, x.mm[2])}${NB}mm d’eau` : `${Math.max(1, x.mm[1])}${NB}mm d’eau`)
+      : x.cm[1] != null ? (x.cm[0] !== x.cm[2] ? `${x.cm[0]} à ${x.cm[2]}${NB}cm` : `${x.cm[1]}${NB}cm`) : '—';
     return html`<div class="nl-card" aria-live="polite">
       <div class="nl-cn nl-cnh"><h2>${l.n}</h2><small>${lieuNom(l)}${ok(l.z) ? ` · ${l.z}${NB}m` : ''}</small>${chg && html`<button type="button" class="nl-chg" onClick=${chg}>Changer</button>`}</div>
       <div class="nl-gz"><${Jauge} p=${pv} sur=${ev.phase === 'clim' || mode === 'habitude' ? 'd’habitude' : 'de chances'}/><div><p class="nl-ph">${l1}</p><p class="nl-ph2">${l2}</p></div></div>${note}

@@ -665,7 +665,7 @@ const twb = (T, H) => { if (T == null) return 9; if (H == null) return T; const 
 //   et la limite 50/50 à 300 m sous l'iso 0 sur 1 311 heures des profils IFS (voir lim7), plus ~125 m de 50 à 70 % chez AROME : ~175 m.
 // Lieu au-dessus de z70 : neige ; entre z30 et z70 : mêlée ; sous z30 : pluie. Sans altitude ou sans limite : thermomètre mouillé au lieu (température et
 // humidité), même règle qu'AROME-PI : neige sous 0,8 °C, mêlée de 0,8 à 1,2 °C, pluie au-delà. Garde-fous : thermomètre mouillé ≤ 0 °C neige, ≥ 2,5 °C pluie.
-// La neige mêlée tient peu : elle compte en mm d'eau, jamais en cm (en-tête, créneaux, phrase).
+// La neige mêlée tient peu : elle compte en pluie (bleu), jamais en neige (violet). 18/12 : plus aucun cm de neige tombée (voir CM1), tout en mm d'eau.
 // 18/12 : avec une bande, c'est elle seule qui décide (elle porte déjà l'air froid au sol, voir bandeF) ; garde-fou gardé : pluie dès un thermomètre
 // mouillé de 2,5 °C. Avant, « thermomètre mouillé <= 0 °C : neige » passait avant la bande : neige au lieu sous une limite affichée plus haut.
 const PNB = 250, typeP = (t, h, z, B) => { const tw = twb(t, h ?? 90); if (tw >= 2.5) return 0;
@@ -775,7 +775,7 @@ function serie(c) {
       so: J.so && J.so[c.i] ? x.map(i => { const v = J.so[c.i][i + 1]; return v == null || v < 0 ? -1 : v * (J.pas[i + 1] - J.pas[i]); }) : null,
       dt: x.map(i => J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : null), ts: x.map(i => it[i]) }; };   // dt : durée réelle de chaque pas (h), jusqu'à l'échéance suivante ; ts : son heure (ms)
   const jourS = (_, n) => { const p = paris(J0() + (n + 1) * 864e5), hs = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === p.k); let g, src;
-    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cl: z(s.cl), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), ty: z(s.ty), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pr: z(s.pr), p3: s.p3 ? z(s.p3) : null, pm: s.pm ? z(s.pm) : null, z0: s.z0 ? hs.map(k => { const v = isoT(c, s, ms(k)); return v == null ? null : Math.round(v / 10) * 10; }) : null, ts: hs.map(ms) }; src = 'Météo-France, AROME'; }
+    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cl: z(s.cl), ra: hs.some(k => s.ra[k]), ty: z(s.ty), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pr: z(s.pr), p3: s.p3 ? z(s.p3) : null, pm: s.pm ? z(s.pm) : null, z0: s.z0 ? hs.map(k => { const v = isoT(c, s, ms(k)); return v == null ? null : Math.round(v / 10) * 10; }) : null, ts: hs.map(ms) }; src = 'Météo-France, AROME'; }
     // fin de journée que la prévision AROME n'atteint pas encore (signalé par Raph le 16/12 à 5 h 25 : le tableau du lendemain s'arrêtait à 16 h, AROME 00 h
     // finissant à 18 h) : les pas suivants du mélange de modèles (19 h, 22 h) complètent le jour, chacun avec sa durée (g.dt : 1 h pour AROME, 3 h ensuite).
     // Valeurs que le mélange ne donne pas (nuages bas, pluie verglaçante, risque PE-AROME…) : vides. Pluie, mêlée ou neige : règle du mélange (typeP).
@@ -787,10 +787,9 @@ function serie(c) {
       if (g.so) g.so = [...g.so, ...(m.so || Array(nq).fill(-1))];
       g.dt = [...Array(nA).fill(1), ...m.dt]; src = `Météo-France, AROME jusqu’à ${g.hr[nA - 1] + 1}${NB}h, puis mélange de modèles`; } }
     else { g = mel(melX(p)); src = 'Mélange de modèles'; }
-    // neige comptée (g.sn, mm d'eau) : seulement les heures ou pas de neige (typeP : 2) ; la neige mêlée (1) compte en pluie, jamais en cm (elle tient peu)
+    // neige comptée (g.sn, mm d'eau) : seulement les heures ou pas de neige (typeP : 2) ; la neige mêlée (1) compte en pluie (elle tient peu)
     if (!g.ty) g.ty = g.r.map(() => null);
     g.sn = g.r.map((r, k) => g.ty[k] === 2 ? (g.n ? Math.min(r, g.n[k] || 0) : r) : 0);
-    g.cm = g.sn.map((v, k) => v * CMM(g.tp ? g.tp[k] : 0));
     const R = r1(sum(g.r)), de = g.c.filter((_, k) => g.hr[k] > 7 && g.hr[k] < 18), m = moy(de.length ? de : g.c), am = sum(g.r.filter((_, k) => g.hr[k] < 12)), gel = Math.min(...g.t) < 0, nei = g.i.filter(x => /neige/.test(x)).length > g.i.filter(x => /pluie|averse/.test(x)).length, ns = g.sn, fn = sum(ns) / Math.max(.1, R), fme = sum(g.r.filter((_, k) => g.ty[k] === 1)) / Math.max(.1, R), mi = ns.findIndex(v => v > .1), ordre = mi > 0 && g.r.slice(0, mi).some(v => v >= .2) ? 'Pluie puis neige' : 'Neige puis pluie';
     // part de neige : l'eau tombée pendant les heures (AROME) ou les pas (mélange de modèles) où il neige, et non plus « tout ou rien » selon le picto le plus fréquent (les jours mêlés perdaient leur neige)
     // brouillard (jours heure par heure seulement) : « le matin » si au moins 2 heures entre 6 h et 11 h, « persistant » si au moins 7 heures entre 8 h et 17 h
@@ -800,18 +799,21 @@ function serie(c) {
     const soj = g.so && g.so.length && g.so.every(v => v >= 0) ? sum(g.so) / 100 : null;
     // intensité de la pluie du jour (intP) : la plus forte des lignes du tableau du jour (mêmes créneaux de 3 ou 6 h que pasK, et chacun de leurs pas),
     // et le cumul de la journée (forte dès 25 mm). Avant : « Forte pluie » dès 8 mm sur la journée, même en créneaux de 2-3 mm/3 h.
-    const lvJ = R >= 1 ? Math.max(intP(R, 24), ...pasK(g, n < P37 ? 3 : 6).map(o => nivP(g, o.ks, o.st))) : 0;
+    const K7 = pasK(g, n < P37 ? 3 : 6), lvJ = R >= 1 ? Math.max(intP(R, 24), ...K7.map(o => nivP(g, o.ks, o.st))) : 0;
     // jour surtout de pluie et neige mêlées : la moitié de l'eau au moins, ou plus de mêlée que de neige quand les deux font la moitié
     const mlj = fn < .7 && (fme >= .5 || (fn + fme >= .5 && fme >= fn));
     const og = (g.o || 0) >= 50, im = R >= 1 ? (og ? 'orage' : fn >= .7 ? (R >= 10 ? 'neige3' : R >= 3 ? 'neige' : 'neige1') : mlj || fn > .3 ? 'mele' : 'pluie' + (1 + lvJ)) : ico(0, 0, m, true), part = am > R * .75 ? ' le matin' : am < R * .25 ? ' l’après-midi' : '';
     const uu = U ? it.map((x, i) => paris(x).k === p.k ? U[i] : null).filter(v => v !== null) : [], uj = uu.length ? moy(uu) : 0;
     // fiabilité du jour (%) : accord des scénarios des ensembles européen et américain (ens.py) ; à défaut, l'ancien écart entre modèles (uj)
     const FI = J.fi ? J.fi[c.i] : null, fv = FI ? it.map((x, i) => paris(x).k === p.k ? FI[i] : null).filter(v => v != null) : [], fi = fv.length ? Math.round(moy(fv)) : null;
-    // eau tombée en neige (mm) puis épaisseur de neige fraîche (cm, table CMM heure par heure ou pas par pas, comme les créneaux du tableau)
-    const sw = R >= .2 ? r1(R * cl(fn, 0, 1)) : 0, rn = R >= .2 ? r1(R - sw) : 0;
-    // épaisseur du jour = somme de celles des créneaux (g.cm), pour le mélange aussi : avant, eau de neige du jour × CMM(température moyenne), qui ne
-    // retombait pas sur les créneaux (lundi 21/12 à Saint-Pierre-de-Chartreuse : « 2 cm » en tête, deux créneaux à « < 1 cm » faisant 1,4 cm)
-    const sn = sw <= 0 ? 0 : r1(sum(g.cm));
+    // neige et pluie du jour, en mm d'eau (demande de Raph du 18/12 : plus de cm de neige tombée, « vous avez dit 4 cm, ça n'a pas tenu » ; comme Météociel,
+    // les millimètres qui tombent, en violet quand c'est de la neige). d.sn : l'eau des créneaux de neige du tableau des jours (cases violettes : grp7, plus
+    // de la moitié de l'eau en neige ; mêmes créneaux de 3 ou 6 h, K7), d.rn : le reste (pluie, pluie et neige mêlées : cases bleues). Ainsi l'en-tête, la
+    // phrase et la somme des cases disent le même chiffre (d.rn + d.sn = d.R). g.ns : pas du jour rangés dans un créneau de neige (fenêtre Scénarios, s2NousN).
+    // Écartés : l'eau des seules heures de neige (g.sn, typeP : 2), qui ne retombait pas sur les cases (une case violette compte aussi l'heure de mêlée
+    // voisine) ; garder des cm (épaisseur incertaine entre 0 et +1,5 °C : neige mouillée qui tasse, fond ou ne tient pas).
+    g.ns = g.r.map(() => false); K7.forEach(o => { if (ne7(g, o.ks)) o.ks.forEach(k => { g.ns[k] = true; }); });
+    const sn = R >= .2 ? r1(sum(g.r.filter((_, k) => g.ns[k]).map(v => v || 0))) : 0, rn = R >= .2 ? r1(Math.max(0, R - sn)) : 0;
     const vgw = g.vg ? sum(g.r.filter((_, k) => g.vg[k])) : 0, vgM = vgw >= .2 && vgw >= R * .5, imv = vgM && !og ? 'verglas' : brj === 'jour' ? (fgi ? 'brouillardg' : 'brouillard') : im;
     const APR = { nuages: 'ciel gris', tresnuageux: 'très nuageux', eclaircies: 'éclaircies', passages: 'peu nuageux', soleil: 'soleil', voile: 'soleil voilé' }, av = g.ra ? (Math.max(...g.t) <= 1 ? ', quelques flocons possibles' : ', une averse possible') : '';
     return { p, d: court(p), im: imv, uj, sn, rn, so: soj, br: brj ? { t: brj, h: bdis, g: fgi } : null, fi, conf: fi != null ? (fi < 50 ? 'Incertain' : fi < 75 ? 'Assez incertain' : '') : uj >= 2.6 ? 'Incertain' : uj >= 1.7 ? 'Assez incertain' : '', x: (vgM && !og ? (R >= 1 ? 'Pluie verglaçante' + part : 'Un peu de pluie verglaçante') : R >= 1 ? (og ? 'Orages' + part : fn >= .7 ? 'Neige' + part : mlj ? 'Pluie et neige mêlées' + part : fn > .3 ? ordre : (lvJ === 2 ? 'Forte pluie' : R > 3 || lvJ ? 'Pluie' : 'Un peu de pluie') + part)
@@ -1464,12 +1466,12 @@ const DH = 99, XU = x => x <= DH ? x * 3 : DH * 3 + (x - DH), XI = u => u <= DH 
 /* heure par heure sur téléphone : une colonne par heure, température en pastille colorée, pluie ou neige écrite dessous (colonne teintée) */
 const HeuresM = ({ S: S0 }) => { const ks = MH(), k0 = KN(), S = vueMaint(S0, k0);
   const tc = t => t < -5 ? '#DCD9F7' : t < 0 ? '#D6E3FB' : t < 4 ? '#D2EEF5' : t < 8 ? '#D5F0DE' : t < 12 ? '#E2F2C6' : t < 17 ? '#F4EFBF' : t < 22 ? '#FBE2B6' : '#FBCFB4';
-  return html`<div class="hm"><div class="hmi">${ks.map(k => { const r = S.r[k] || 0, ne = (S.n[k] || 0) > r * .5, g = ne ? (S.n[k] || 0) * CMM(S.tt[k]) : r, d0 = !HN(k), wet = r >= .1;
+  return html`<div class="hm"><div class="hmi">${ks.map(k => { const r = S.r[k] || 0, ne = (S.n[k] || 0) > r * .5, g = r, d0 = !HN(k), wet = r >= .1;   // neige : l'eau de l'heure en mm, en violet (18/12 ; avant, des cm)
       return html`<div class=${'hc' + (d0 ? ' d0' : '') + (k === k0 ? ' now' : '') + (wet ? (ne ? ' wn' : ' wr') : '')}><span class="hh2">${k === k0 ? html`<span title=${`Heure en cours, ${jqM(k)}`}>Maint.</span>` : d0 ? court(P(k)) : HN(k) + NB + 'h'}</span>${!VIVE && k - k0 < 7 ? html`<span class="ic-att" style="display:block;width:30px;height:30px;margin:0 auto"/>` : html`<img src=${`img/${S.i[k]}.svg`} alt="" width="30" height="30"/>`}<strong class="ht" style=${`background:${tc(S.tt[k])}`}>${fr(S.t[k])}°</strong>
-        <span class=${'hv' + (ne ? ' n' : '')}>${wet ? (g < 1 ? fr(Math.max(.1, Math.round(g * 10) / 10)) : fr(mmh(g))) + NB + (ne ? 'cm' : 'mm') : S.ra[k] ? html`<span class="mu">averse ?</span>` : ''}</span>
+        <span class=${'hv' + (ne ? ' n' : '')}>${wet ? (g < 1 ? fr(Math.max(.1, Math.round(g * 10) / 10)) : fr(mmh(g))) + NB + 'mm' : S.ra[k] ? html`<span class="mu">averse ?</span>` : ''}</span>
         <span class="hw"><svg width="11" height="11" viewBox="0 0 14 14" aria-hidden="true" style=${`transform:rotate(${S.a[k] + 180}deg)`}><path d="M7 1.5l4 10-4-2.4-4 2.4z" fill="currentColor"/></svg>${S.w[k]}</span><span class=${'rf' + (S.g[k] >= 70 ? ' r2' : S.g[k] >= 50 ? ' r1' : '')}><i class="rafl">raf.</i>${S.g[k]}</span></div>`; })}
   </div></div><p class="hleg2">Vent et rafales en km/h</p>`; };
-const Heures = ({ S, t, setT, c }) => { const ks = MH(), PL = { p: ks.some(k => (S.r[k] || 0) >= .1 && !((S.n[k] || 0) > S.r[k] * .5)), n: ks.some(k => (S.r[k] || 0) >= .1 && (S.n[k] || 0) > S.r[k] * .5) }, nu = [], VW = XU(N) * 10; for (let k = 1, a = 0, j = 0; k <= N; k++) if (k === N || HN(k) === 0) { if (j % 2) nu.push([a, k]); a = k; j++; } return html`<div class="ch"><div class="lab"><span style="top:47px">Ciel</span><span style="top:122px">Temp.</span><span style="top:206px">${PL.p && PL.n ? html`Pluie, neige<i><b class="lp">mm</b> · <b class="ln2">cm</b></i>` : PL.n ? html`Neige<i><b class="ln2">cm</b></i>` : html`Pluie<i><b class="lp">mm</b></i>`}</span><span style="top:268px">Vent<i>km/h, rafales</i></span></div>
+const Heures = ({ S, t, setT, c }) => { const ks = MH(), PL = { p: ks.some(k => (S.r[k] || 0) >= .1 && !((S.n[k] || 0) > S.r[k] * .5)), n: ks.some(k => (S.r[k] || 0) >= .1 && (S.n[k] || 0) > S.r[k] * .5) }, nu = [], VW = XU(N) * 10; for (let k = 1, a = 0, j = 0; k <= N; k++) if (k === N || HN(k) === 0) { if (j % 2) nu.push([a, k]); a = k; j++; } return html`<div class="ch"><div class="lab"><span style="top:47px">Ciel</span><span style="top:122px">Temp.</span><span style="top:206px">${PL.p && PL.n ? html`Pluie, neige<i><b class="lp">pluie</b> · <b class="ln2">neige</b>, mm</i>` : PL.n ? html`Neige<i><b class="ln2">mm d’eau</b></i>` : html`Pluie<i><b class="lp">mm</b></i>`}</span><span style="top:268px">Vent<i>km/h, rafales</i></span></div>
   <div class="sx"><div class="plot" style=${`min-width:${N * 54}px`}>
   ${nu.map(([a, b]) => html`<span style=${`top:0;bottom:0;left:${XP(a)}%;width:${XP(b) - XP(a)}%;background:#F0F3F7`}/>`)}${ks.filter(k => !HN(k)).map(x => html`<span style=${`top:24px;bottom:0;left:${pc(x)};width:1px;background:#C3CCD5`}/>`)}
   ${ks.map(k => html`<span class="ctr" style=${`left:${pc(k)};top:4px;line-height:20px;${HN(k) ? 'color:var(--mu)' : 'font-weight:700'}`}>${titre(k)}</span><img src=${`img/${S.i[k]}.svg`} alt="" width="36" height="36" class="ctr" style=${`left:${pc(k)};top:28px`}/>`)}
@@ -1477,9 +1479,9 @@ const Heures = ({ S, t, setT, c }) => { const ks = MH(), PL = { p: ks.some(k => 
   ${ks.map(k => html`<strong class="ctr" style=${`left:${pc(k)};top:${68 + S.tyG[k] * 1.08 - 30}px;font-size:17px;line-height:22px`}>${fr(S.t[k])}°</strong>`)}
   <span style="left:0;right:0;top:236px;height:1px;background:#B9C4CF"/>${ks.map((k, i) => { /* une barre par colonne : heure par heure au début, puis le total des 3 h qui précèdent ; même largeur partout */
     const J = []; for (let x = i ? ks[i - 1] + 1 : k; x <= k; x++) J.push(x); const v = sum(J.map(x => S.r[x] || 0)), sn = sum(J.map(x => S.n[x] || 0)), ne = sn > v * .5, n3 = J.length,
-      g = ne ? sum(J.map(x => (S.n[x] || 0) * CMM(S.tt[x]))) : v, hb = v / n3 / S.rx * 36, rq = J.some(x => S.ra[x]);
+      g = v, hb = v / n3 / S.rx * 36, rq = J.some(x => S.ra[x]);
     if (rq && v < .1) return html`<span title="Risque d’averse : d’autres modèles en voient une" style=${`left:${pc(k)};bottom:66px;width:6px;height:9px;transform:translateX(-50%);border:1.5px dashed #6FA3F0;border-bottom:0;border-radius:2px 2px 0 0`}/>`;
-    return v >= .1 ? html`<span title=${n3 > 1 ? `${fr(mmh(g))} ${ne ? 'cm' : 'mm'} en ${n3} h` : ''} style=${`left:${pc(k)};bottom:66px;width:${3 / XU(N) * 79}%;transform:translateX(-50%);height:${Math.max(2, hb)}px;background:${ne ? '#9B87E8' : '#1F74F0'};border-radius:2px 2px 0 0`}/>${g >= .25 && html`<b class="ctr" style=${`left:${pc(k)};bottom:${67 + hb}px;font-size:13px;font-weight:600;line-height:17px;color:${ne ? '#5B3FC4' : '#0A4BC4'};background:rgba(246,248,250,.85)`}>${fr(mmh(g))}</b>`}` : ''; })}
+    return v >= .1 ? html`<span title=${n3 > 1 ? `${fr(mmh(g))} mm${ne ? ' d’eau, en neige,' : ''} en ${n3} h` : ''} style=${`left:${pc(k)};bottom:66px;width:${3 / XU(N) * 79}%;transform:translateX(-50%);height:${Math.max(2, hb)}px;background:${ne ? '#9B87E8' : '#1F74F0'};border-radius:2px 2px 0 0`}/>${g >= .25 && html`<b class="ctr" style=${`left:${pc(k)};bottom:${67 + hb}px;font-size:13px;font-weight:600;line-height:17px;color:${ne ? '#5B3FC4' : '#0A4BC4'};background:rgba(246,248,250,.85)`}>${fr(mmh(g))}</b>`}` : ''; })}
   ${ks.map(k => html`<span class="ctr vt" style=${`left:${pc(k)};top:246px`}><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true" style=${`transform:rotate(${S.a[k] + 180}deg)`}><path d="M7 1.5l4 10-4-2.4-4 2.4z" fill="currentColor"/></svg>${S.w[k]}</span><span class=${'ctr rf' + (S.g[k] >= 70 ? ' r2' : S.g[k] >= 50 ? ' r1' : '')} style=${`left:${pc(k)};top:270px`}>${S.g[k]}</span>`)}
   </div></div></div>`; };
 const Tableau = ({ ks, g, head, pl = 'Pluie, mm/h' }) => { const R = (l, f, st = () => '') => html`<tr><th scope="row">${l}</th>${ks.map(k => html`<td style=${st(k)}>${f(k)}</td>`)}</tr>`;
@@ -1532,12 +1534,17 @@ const enVille = o => o.k === 'c' && V.find(v => slug(v.n) === o.s && DEP(v) === 
 const mmh = v => v < 5 ? Math.round(v * 2) / 2 : Math.round(v);
 // cumuls sur une période ou une journée : pas de fausse précision, « moins de 1 » puis des nombres entiers
 const cu = v => v < .2 ? '0' : v < 1 ? `<${NB}1` : String(Math.round(v));
-// neige (cm) : au dixième sous 2 cm (« 0,8 cm », « 1,5 cm »), comme la pluie sous 1 mm ; avant « < 1 cm » à chaque créneau et « 2 cm » pour le jour (0,8 + 0,7),
-// incohérence signalée par Raph le 16/12 (lundi 21 à Saint-Pierre-de-Chartreuse)
-const cuN = v => v < .05 ? '0' : v < 2 && Math.abs(v - Math.round(v)) >= .05 ? fr(r1(v)) : String(Math.round(v));
+// (cuN, cumuls de neige en cm au dixième sous 2 cm : retiré le 18/12, la neige s'écrit en mm d'eau comme la pluie, avec cu)
 // neige fraîche : cm de neige par mm d'eau selon la température de l'air pendant la chute (même table que la page Montagne, montagne.py « cmmm ») :
 // neige mouillée vers 0 °C (0,75 cm/mm, 0,6 au-dessus de +1 °C), neige plus légère par grand froid (1 cm/mm à −3 °C, 1,25 à −8 °C, 1,5 à −15 °C)
 const CMM = t => { const X = [-15, -8, -3, 0, 1], Y = [1.5, 1.25, 1, .75, .6]; if (t == null || !isFinite(t)) return .75; if (t <= X[0]) return Y[0]; if (t >= X[4]) return Y[4]; let i = 1; while (t > X[i]) i++; return Y[i - 1] + (Y[i] - Y[i - 1]) * (t - X[i - 1]) / (X[i] - X[i - 1]); };
+// 18/12 (demande de Raph) : le site n'écrit plus de cm de neige TOMBÉE pour un lieu (tableau, phrases, en-têtes, heure par heure, graphique, fil,
+// fenêtre Scénarios, cartes « Neige … ici ») : entre 0 et +1,5 °C, ce qui tient au sol est trop incertain (« vous avez dit 4 cm, ça n'a pas tenu »).
+// Comme Météociel : les millimètres d'eau qui tombent, en violet quand c'est de la neige, en bleu pour la pluie. Restent en cm : la page Montagne (neige
+// au sol des stations, neige fraîche de montagne.py), la neige au sol observée, la page Neige et les cartes (couche Neige, cartes des modèles).
+// CM1 : mm d'eau pour 1 cm de neige fraîche à 0 °C (table CMM, 0,75 cm par mm) ; sert à garder les seuils qui étaient en cm sans changer le comportement
+// (« voit la neige dès 1 cm » -> 1,3 mm d'eau). Par grand froid (−3 °C : 1 cm par mm), le seuil en eau est un peu plus haut qu'avant : écart accepté.
+const CM1 = 4 / 3;
 // part de neige selon la température au sol : tout en neige sous −0,5°, moitié à +1°, plus de neige au-dessus de +2,5°
 const NEI = t => Math.min(1, Math.max(0, (2.5 - t) / 3));
 const DEC = { t: b => Math.round((b / 3 - 40) * 10) / 10, r: b => Math.round(Math.exp(b / 255 * Math.log(501)) - 1) / 10, tp: b => Math.round(Math.exp(b / 255 * Math.log(2001)) - 1) / 10, h: b => Math.round(b / 2.5), pq: b => Math.round(b / 2.55), or: b => Math.round(b / 2.55), a: b => Math.round(b / 255 * 360), w: b => b, g: b => b };
@@ -2165,9 +2172,9 @@ function Ville({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
     <div class="v"><span class="nw"><span class="mu">Ressenti</span> <strong>${fr(S.f[k])}°</strong></span>${rr >= .1 && html`<span class="nw"><span class="mu">Pluie</span> <strong>${fr(rr)}</strong> mm/h</span>`}<span><span class="mu">Vent de</span> <strong>${CARD[Math.round(S.a[k] / 45) % 8]} ${S.w[k]}</strong>, rafales ${S.g[k]} km/h</span><span class="nw"><span class="mu">Humidité</span> <strong>${S.h[k]}</strong> %</span></div>`}
     </div>
     
-    <section class="sj" style="margin-top:40px" data-nosnippet><h2 style="margin-bottom:14px">Les 10 prochains jours à ${c.n}</h2>${S.week.map((d, i) => html`<button type="button" class="wk" onClick=${() => go(`jour-${c.id}-${i}`)} aria-label=${`Détail du ${d.p.j} ${d.p.d}`}><strong>${d.d}</strong><${Ic} n=${d.im} s=${38} v=${d.g >= VF}/><span class="x">${d.x}${d.so != null && d.so >= .5 && html`<span class="sol"> · ${Math.round(d.so)}${NB}h de soleil</span>`}${d.rn >= .2 && html`<span class="xm qp"> · ${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + ' mm'}</span>`}${d.sn >= .2 && html`<span class="xm qn"> · ${d.fsn ? txQ(d.fsn, 'cm') : cuN(d.sn) + ' cm'}</span>`}${d.fx && html`<span class="xm fq"> · max ${fr(d.fx[0])} à ${fr(d.fx[1])}°</span>`}${d.g >= 50 && html`<span class="xm"> · <span class=${d.g >= 70 ? 'gs g2' : 'gs g1'}>rafales ${d.g}</span></span>`}${d.conf && html` <em class="inc">${d.conf}</em>`}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.rn >= .2 && html`<span class="qp">${cu(d.rn)} mm</span>`}${d.sn >= .2 && html`<span class="qn">${cuN(d.sn)} cm</span>`}</span><span class="r q"><span class=${d.g >= 70 ? 'gs g2' : d.g >= 50 ? 'gs g1' : 'gs'}>rafales ${d.g}</span></span></button>`)}
+    <section class="sj" style="margin-top:40px" data-nosnippet><h2 style="margin-bottom:14px">Les 10 prochains jours à ${c.n}</h2>${S.week.map((d, i) => html`<button type="button" class="wk" onClick=${() => go(`jour-${c.id}-${i}`)} aria-label=${`Détail du ${d.p.j} ${d.p.d}`}><strong>${d.d}</strong><${Ic} n=${d.im} s=${38} v=${d.g >= VF}/><span class="x">${d.x}${d.so != null && d.so >= .5 && html`<span class="sol"> · ${Math.round(d.so)}${NB}h de soleil</span>`}${d.rn >= .2 && html`<span class="xm qp"> · ${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + ' mm'}</span>`}${d.sn >= .2 && html`<span class="xm qn"> · ${d.fsn ? txQ(d.fsn, 'mm') : cu(d.sn) + ' mm'}</span>`}${d.fx && html`<span class="xm fq"> · max ${fr(d.fx[0])} à ${fr(d.fx[1])}°</span>`}${d.g >= 50 && html`<span class="xm"> · <span class=${d.g >= 70 ? 'gs g2' : 'gs g1'}>rafales ${d.g}</span></span>`}${d.conf && html` <em class="inc">${d.conf}</em>`}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.rn >= .2 && html`<span class="qp">${cu(d.rn)} mm</span>`}${d.sn >= .2 && html`<span class="qn">${cu(d.sn)} mm</span>`}</span><span class="r q"><span class=${d.g >= 70 ? 'gs g2' : d.g >= 50 ? 'gs g1' : 'gs'}>rafales ${d.g}</span></span></button>`)}
     ${S.tend.length > 0 && (() => { const T = S.tend, mh = moy(T.map(d => d.hi)), wh = moy(S.week.map(d => d.hi)), nw = T.filter(d => d.R >= 1).length, ne = T.some(d => d.ne && d.R >= 1), te = mh - wh >= 3 ? 'plus doux' : wh - mh >= 3 ? 'plus frais' : 'températures sans grand changement', pl = ne ? 'de la neige par moments' : nw >= 5 ? 'souvent de la pluie' : nw >= 2 ? 'quelques jours de pluie' : 'plutôt sec';
-      return html`<p class="tsep"><strong>Ensuite, tendance moins fiable</strong> : ${pl}, ${te}.</p>${T.map(d => html`<div class="wk wt"><strong>${d.d}</strong><${Ic} n=${d.im} s=${32}/><span class="x">${d.R >= 1 ? html`<span class=${d.ne ? 'xm qn' : 'xm qp'}>${d.mx ? 'jusqu’à ' : ''}${cu(d.R)} ${d.ne ? 'cm' : 'mm'}</span>` : ''}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.R >= 1 ? html`${d.mx ? html`<small class="jq">jusqu’à </small>` : ''}<span class=${d.ne ? 'qn' : 'qp'}>${cu(d.R)} ${d.ne ? 'cm' : 'mm'}</span>` : ''}</span><span class="r q"></span></div>`)}`; })()}
+      return html`<p class="tsep"><strong>Ensuite, tendance moins fiable</strong> : ${pl}, ${te}.</p>${T.map(d => html`<div class="wk wt"><strong>${d.d}</strong><${Ic} n=${d.im} s=${32}/><span class="x">${d.R >= 1 ? html`<span class=${d.ne ? 'xm qn' : 'xm qp'}>${d.mx ? 'jusqu’à ' : ''}${cu(d.R)} mm</span>` : ''}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.R >= 1 ? html`${d.mx ? html`<small class="jq">jusqu’à </small>` : ''}<span class=${d.ne ? 'qn' : 'qp'}>${cu(d.R)} mm</span>` : ''}</span><span class="r q"></span></div>`)}`; })()}
     <details class="src"><summary>D’où viennent ces prévisions ?</summary><p class="sm mu">Deux premiers jours : Météo-France, AROME (un point tous les kilomètres) mélangé à ARPEGE et ICON-EU. Ensuite : mélange du modèle européen IFS (ECMWF), d’ARPEGE, du modèle allemand ICON-EU et du modèle américain GFS, avec, pour après-demain et les deux jours suivants, sur la moitié est de la France, le modèle suisse ICON-CH2 (MeteoSwiss, un point tous les 2 km). « Incertain » signale un jour où les scénarios des modèles américain et européens ne sont pas d’accord. Au-delà de 7 jours : tendance du modèle américain GFS et de son ensemble de 30 versions.</p></details></section>
     <div class="une"><a href="#carte"><span class="im"><img src="img/gt_w.jpg" alt="" style="width:100%;height:100%;object-fit:cover"/></span><strong>La carte en grand</strong><span class="mu">Pluie, vent et températures, heure par heure</span></a><a href="#montagne"><span class="im"><img src="img/th_neige.jpg" alt="" style="width:100%;height:100%;object-fit:cover"/></span><strong>Montagne et ski</strong><span class="mu">La neige par station et par altitude</span></a><a href="#alertes"><span class="im"><img src="img/th_pluie.jpg" alt="" style="width:100%;height:100%;object-fit:cover"/></span><strong>Me prévenir avant la pluie</strong><span class="mu">Pluie, neige, gel ou vent fort chez moi</span></a></div></main>`;
 }
@@ -2176,15 +2183,15 @@ const CartePage = p => html`<${Carte} city=${p.c} setCity=${p.setCity} t=${p.t} 
 /* ---------- détail d'un jour ---------- */
 const TC = t => t < -5 ? '#DCD9F7' : t < 0 ? '#D6E3FB' : t < 4 ? '#D2EEF5' : t < 8 ? '#D5F0DE' : t < 12 ? '#E2F2C6' : t < 17 ? '#F4EFBF' : t < 22 ? '#FBE2B6' : '#FBCFB4';
 const JourM = ({ c, i, S, d }) => { const g = d.v, nv = j => S.week[j], pj = i > 0 ? nv(i - 1) : null, sj = i < 6 ? nv(i + 1) : null;
-  const cols = g.hr.map((h, k) => { const r = g.r[k] || 0, sn = g.sn ? g.sn[k] || 0 : g.n ? (g.n[k] || 0) : (/neige/.test(g.i[k]) ? r : 0), ne = sn > r * .5; return { h, k, r, ne, q: ne ? (g.cm ? g.cm[k] : sn) : r }; });
+  const cols = g.hr.map((h, k) => { const r = g.r[k] || 0, sn = g.sn ? g.sn[k] || 0 : g.n ? (g.n[k] || 0) : (/neige/.test(g.i[k]) ? r : 0), ne = sn > r * .5; return { h, k, r, ne, q: r }; });   // neige : toute l'eau de l'heure, en mm, en violet (18/12)
   return html`<div class="jm"><nav class="jnav" aria-label="Autres jours">${pj ? html`<a href=${`#jour-${c.id}-${i - 1}`}><span aria-hidden="true">‹</span> ${pj.d}</a>` : html`<a href=${'#ville-' + c.id}><span aria-hidden="true">‹</span> Aujourd’hui</a>`}<strong>${MAJ(d.p.j)} ${d.p.d}</strong>${sj ? html`<a href=${`#jour-${c.id}-${i + 1}`}>${sj.d} <span aria-hidden="true">›</span></a>` : html`<span/>`}</nav>
     <p class="jlieu"><a href=${'#ville-' + c.id}>${c.n}</a></p>
-    <div class="jsum"><${Ic} n=${d.im} s=${64}/><div><strong class="jx">${d.x}</strong>${d.conf && html` <em class="inc">${d.conf}</em>`}<div class="jch"><span class="nw"><span class="mu">${fr(d.lo)}°</span> à <strong>${fr(d.hi)}°</strong></span>${d.rn >= .2 && html`<span class="nw qp">${cu(d.rn)} mm de pluie</span>`}${d.sn >= .2 && html`<span class="nw qn">${cuN(d.sn)} cm de neige</span>`}${d.R < .2 && html`<span class="nw mu">sec</span>`}${d.so != null && html`<span class="nw sol">${d.so < .5 ? 'pas de soleil' : Math.round(d.so) + NB + 'h de soleil'}</span>`}${d.br && d.br.t === 'matin' && d.br.h && html`<span class="nw mu">${d.br.g ? 'brouillard givrant' : 'brouillard'} jusque vers ${d.br.h}${NB}h</span>`}<span class=${'nw ' + (d.g >= 70 ? 'gs g2' : d.g >= 50 ? 'gs g1' : 'gs')}>rafales ${d.g} km/h</span></div></div></div>
+    <div class="jsum"><${Ic} n=${d.im} s=${64}/><div><strong class="jx">${d.x}</strong>${d.conf && html` <em class="inc">${d.conf}</em>`}<div class="jch"><span class="nw"><span class="mu">${fr(d.lo)}°</span> à <strong>${fr(d.hi)}°</strong></span>${d.rn >= .2 && html`<span class="nw qp">${cu(d.rn)} mm de pluie</span>`}${d.sn >= .2 && html`<span class="nw qn">neige : ${cu(d.sn)} mm d’eau</span>`}${d.R < .2 && html`<span class="nw mu">sec</span>`}${d.so != null && html`<span class="nw sol">${d.so < .5 ? 'pas de soleil' : Math.round(d.so) + NB + 'h de soleil'}</span>`}${d.br && d.br.t === 'matin' && d.br.h && html`<span class="nw mu">${d.br.g ? 'brouillard givrant' : 'brouillard'} jusque vers ${d.br.h}${NB}h</span>`}<span class=${'nw ' + (d.g >= 70 ? 'gs g2' : d.g >= 50 ? 'gs g1' : 'gs')}>rafales ${d.g} km/h</span></div></div></div>
     <h2 class="jh">${g.hr.length < 20 ? 'Toutes les 3 heures' : g.dt ? 'Heure par heure, puis toutes les 3 heures' : 'Heure par heure'}</h2>
     <div class="hm jhm"><div class="hmi">${cols.map(({ h, k, r, ne, q }) => html`<div class=${'hc' + (r >= .1 ? (ne ? ' wn' : ' wr') : '')}><span class="hh2">${h}${NB}h</span><img src=${`img/${g.i[k]}.svg`} alt="" width="30" height="30"/><strong class="ht" style=${`background:${TC(g.t[k])}`}>${fr(g.t[k])}°</strong>
-      <span class=${'hv' + (ne ? ' n' : '')}>${q >= .1 ? (q < 1 ? fr(Math.max(.1, Math.round(q * 10) / 10)) : fr(mmh(q))) + NB + (ne ? 'cm' : 'mm') : ''}</span>
+      <span class=${'hv' + (ne ? ' n' : '')}>${q >= .1 ? (q < 1 ? fr(Math.max(.1, Math.round(q * 10) / 10)) : fr(mmh(q))) + NB + 'mm' : ''}</span>
       <span class="hw">${g.a && html`<svg width="11" height="11" viewBox="0 0 14 14" aria-hidden="true" style=${`transform:rotate(${g.a[k] + 180}deg)`}><path d="M7 1.5l4 10-4-2.4-4 2.4z" fill="currentColor"/></svg>`}${g.w[k]}</span><span class=${'rf' + (g.g[k] >= 70 ? ' r2' : g.g[k] >= 50 ? ' r1' : '')}>${g.g[k]}</span></div>`)}</div></div>
-    <p class="hleg2">Vent et rafales en km/h${g.hr.length < 20 ? ' ; pluie sur les 3 heures' : g.dt ? ` ; à partir de ${g.hr[g.dt.indexOf(3)] ?? ''}${NB}h, pluie sur les 3 heures` : ''}</p>
+    <p class="hleg2">Vent et rafales en km/h${cols.some(o => o.ne && o.r >= .1) ? ' ; pluie et neige (violet) en mm d’eau' : ''}${g.hr.length < 20 ? ' ; pluie sur les 3 heures' : g.dt ? ` ; à partir de ${g.hr[g.dt.indexOf(3)] ?? ''}${NB}h, pluie sur les 3 heures` : ''}</p>
     <p class="sm mu" style="margin-top:14px">Source : ${d.src}.${i > 3 ? ' À cette distance, retiens surtout la tendance : l’heure exacte peut encore changer.' : ''}</p></div>`; };
 function Jour({ c, i }) { const S = serie(c), d = S.week[i], g = d.v, ks = g.hr.map((_, k) => k).filter(k => g.hr.length < 20 || k % 2 === 0), b = j => html`<a href=${`#jour-${c.id}-${j}`} class="back">${S.week[j].d}</a>`;
   return html`<main class="pg j"><${JourM} c=${c} i=${i} S=${S} d=${d}/></main>`;
@@ -2561,7 +2568,7 @@ function Tempete({ jourJ }) {
 }
 
 /* ---------- alertes et fiabilité ---------- */
-const ALR = [['pluie', 'Pluie dans l’heure', 'Juste avant l’averse', ['faible ou plus', 'forte seulement'], c => `Pluie à ${c.n} dans 20 minutes`], ['neige', 'Neige', 'La veille au soir', ['dès les premiers flocons', 'à partir de 5 cm'], c => `Neige demain matin à ${c.n}`], ['gel', 'Gel', 'La veille, pour gratter le pare-brise ou rentrer les plantes', ['sous 0°', 'sous −5°'], c => `Gel cette nuit à ${c.n}`], ['vent', 'Vent fort', '12 heures avant', ['dès 70 km/h', 'dès 100 km/h'], c => `Rafales de 75 km/h ce soir à ${c.n}`], ['vigi', 'Vigilance Météo-France', 'Dès qu’elle change de couleur', ['orange et rouge', 'jaune aussi'], c => `Vigilance orange pour ${c.n}`]];
+const ALR = [['pluie', 'Pluie dans l’heure', 'Juste avant l’averse', ['faible ou plus', 'forte seulement'], c => `Pluie à ${c.n} dans 20 minutes`], ['neige', 'Neige', 'La veille au soir', ['dès les premiers flocons', 'à partir de 7 mm d’eau'], c => `Neige demain matin à ${c.n}`], ['gel', 'Gel', 'La veille, pour gratter le pare-brise ou rentrer les plantes', ['sous 0°', 'sous −5°'], c => `Gel cette nuit à ${c.n}`], ['vent', 'Vent fort', '12 heures avant', ['dès 70 km/h', 'dès 100 km/h'], c => `Rafales de 75 km/h ce soir à ${c.n}`], ['vigi', 'Vigilance Météo-France', 'Dès qu’elle change de couleur', ['orange et rouge', 'jaune aussi'], c => `Vigilance orange pour ${c.n}`]];
 /* installation sur l'écran d'accueil : Android propose sa fenêtre (beforeinstallprompt), sinon on explique où toucher */
 let DIP = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); DIP = e; });
 const Installer = () => { const [aide, setAide] = useState(false), [ok, setOk] = useState(false);
@@ -2764,7 +2771,7 @@ function Alertes({ c }) { const [a, setA] = useState(() => mem('alertes', { plui
   <h2 class="alh">Mes alertes</h2><label for="av" style="font-weight:600;display:block;margin-bottom:6px">Ma ville</label><select id="av" class="pick" style="max-width:340px;margin-bottom:${c.id !== v.id ? 8 : 20}px" value=${v.id} onChange=${e => choisit(V.find(x => x.id === e.target.value))}>${[...V.filter(x => x.id !== v.id), v].sort((x, y) => x.n.localeCompare(y.n)).map(x => html`<option value=${x.id} selected=${x.id === v.id}>${x.n}</option>`)}</select>${c.id !== v.id && html`<p class="sm" style="margin:0 0 20px"><button type="button" class="lnk" onClick=${() => choisit(c)}>Choisir plutôt ${c.n}</button></p>`}
   ${ALR.map(x => html`<div class="sw"><span><strong>${x[1]}</strong><br/><span class="mu">${x[2]}</span></span><select aria-label=${'Seuil, ' + x[1]} disabled=${!a[x[0]]} value=${a[x[0]] || 1} onChange=${e => up(x[0], +e.target.value)}>${x[3].map((o, i) => html`<option value=${i + 1} selected=${a[x[0]] === i + 1}>${o}</option>`)}</select><button type="button" class="tg" role="switch" aria-checked=${!!a[x[0]]} aria-label=${x[1]} onClick=${() => up(x[0], a[x[0]] ? 0 : 1)}/></div>`)}
   <p class="sm mu" style="margin-top:12px">${ALR_NUIT} Une seule alerte par épisode${cn === 'email' ? ', et par email au plus une par jour.' : '.'}</p>
-  ${ex && cn === 'email' ? html`<p class="alh2">Ce que tu recevras</p><${AlrApercuMail} ex=${ex} v=${v} txt=${({ pluie: 'Jusqu’à 15 h environ. Prends un parapluie si tu sors.', neige: 'Environ 3 cm à partir de demain 6 h. Prévois un peu plus de temps sur la route.', gel: 'Jusqu’à −3° vers 7 h. Pense à gratter le pare-brise et à rentrer les plantes.', vent: 'À partir de 18 h, jusqu’à demain 2 h environ. Rentre ce qui peut s’envoler sur le balcon.', vigi: 'En cours, jusqu’à demain 6 h. Les détails sont sur le site de Météo-France.' })[ex[0]]}/><p class="sm mu" style="margin-top:10px">Exemple d’email d’alerte.</p>` : ex ? html`<p class="alh2">Ce que tu recevras</p><div class="lock" aria-live="polite"><span class="lh">${paris(Date.now()).h}:${String(new Date().getMinutes()).padStart(2, "0")}</span><span class="ld">${MAJ(paris(Date.now()).j)} ${paris(Date.now()).d} ${paris(Date.now()).m}</span><div class="nt"><span class="na"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.5h24M4 19.5h18M9 23.5h8" stroke="#0B5CF0" stroke-width="2.4"/></svg></span><span class="nb"><span class="nhd"><b>EMBELLIE</b><span>maintenant</span></span><strong>${ex[4](v)}</strong><span>${({ pluie: 'Prends un parapluie si tu sors.', neige: 'Prévois un peu plus de temps sur la route.', gel: 'Pense à gratter le pare-brise et à rentrer les plantes.', vent: 'Rentre ce qui peut s’envoler sur le balcon.', vigi: 'Les détails sont sur le site de Météo-France.' })[ex[0]] || ''}</span></span></div></div><p class="sm mu" style="margin-top:10px">Exemple de notification sur l’écran verrouillé.</p>` : html`<p style="margin-top:24px">Aucune alerte choisie. Tu ne recevras rien.</p>`}</main>`; }
+  ${ex && cn === 'email' ? html`<p class="alh2">Ce que tu recevras</p><${AlrApercuMail} ex=${ex} v=${v} txt=${({ pluie: 'Jusqu’à 15 h environ. Prends un parapluie si tu sors.', neige: 'Environ 4 mm d’eau à partir de demain 6 h. Prévois un peu plus de temps sur la route.', gel: 'Jusqu’à −3° vers 7 h. Pense à gratter le pare-brise et à rentrer les plantes.', vent: 'À partir de 18 h, jusqu’à demain 2 h environ. Rentre ce qui peut s’envoler sur le balcon.', vigi: 'En cours, jusqu’à demain 6 h. Les détails sont sur le site de Météo-France.' })[ex[0]]}/><p class="sm mu" style="margin-top:10px">Exemple d’email d’alerte.</p>` : ex ? html`<p class="alh2">Ce que tu recevras</p><div class="lock" aria-live="polite"><span class="lh">${paris(Date.now()).h}:${String(new Date().getMinutes()).padStart(2, "0")}</span><span class="ld">${MAJ(paris(Date.now()).j)} ${paris(Date.now()).d} ${paris(Date.now()).m}</span><div class="nt"><span class="na"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 26 26"><path d="M1 13a12 12 0 0 1 24 0z" fill="#F5A400"/><path d="M1 15.5h24M4 19.5h18M9 23.5h8" stroke="#0B5CF0" stroke-width="2.4"/></svg></span><span class="nb"><span class="nhd"><b>EMBELLIE</b><span>maintenant</span></span><strong>${ex[4](v)}</strong><span>${({ pluie: 'Prends un parapluie si tu sors.', neige: 'Prévois un peu plus de temps sur la route.', gel: 'Pense à gratter le pare-brise et à rentrer les plantes.', vent: 'Rentre ce qui peut s’envoler sur le balcon.', vigi: 'Les détails sont sur le site de Météo-France.' })[ex[0]] || ''}</span></span></div></div><p class="sm mu" style="margin-top:10px">Exemple de notification sur l’écran verrouillé.</p>` : html`<p style="margin-top:24px">Aucune alerte choisie. Tu ne recevras rien.</p>`}</main>`; }
 
 /* ---------- recherche et cadre ---------- */
 const PicR = ({ t }) => html`<svg class="ri" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t === 'sommet' || t === 'mont' ? html`<path d="M3 19L10 6l4 7 2-3 5 9z"/>` : t === 'col' ? html`<path d="M3 18c4-1 5-9 9-9s5 8 9 9"/><path d="M9 14h6"/>` : t === 'station' ? html`<path d="M4 20L20 6M8 8l2 2M3 15l6 6"/><circle cx="17" cy="16" r="2"/>` : html`<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>`}</svg>`;
@@ -2962,9 +2969,12 @@ function phrase(S, c, k0) {
     // vent fort dans les 24 h : dit aussi (avant, la phrase du vent passait devant) ; pluie qui suit de la neige (ou l'inverse) : « puis de la pluie », pas « revient »
     const suite = rafale >= VF ? `ça va souffler fort ${MOM(kr, k0)}, rafales jusqu’à ${rafale}${NB}km/h${rafT}` : k2 != null ? (kg < deb(k2) ? `encore quelques gouttes possibles ${MOM(kg, k0)}` : !!ne(k2) === !!p1.ne ? `${ne(k2) ? 'la neige' : 'la pluie'} revient ${MOM(deb(k2), k0)}` : `puis ${ne(k2) ? 'de la neige' : 'de la pluie'} ${MOM(deb(k2), k0)}`) : kg != null ? `quelques gouttes possibles ${MOM(kg, k0)}` : 'puis au sec';
     return `${f} ${p1.fin == null ? 'pour l’instant' : `jusqu’à ${hmn(p1.fin)}`}, ${suite}`; }
-  // remonte sur les heures de neige de la bande (violet, typH) ; cm : ceux des heures de neige seulement (la mêlée compte en mm d'eau, jamais en cm)
-  if (kn != null) { const kd = deb(kn, k => gt(k) && ne(k)); let cm = 0, k = kd; while (k < N && (wet(k) || wet(k + 1) || gt(k))) { if (ne(k)) cm += (S.n[k] || 0) * CMM(S.tt[k]); k++; } cm = Math.round(cm);
-    return kd === k0 ? `Il neige${cm >= 1 ? `, ${cm}${NB}cm attendus` : ''}, ça se calme ${MOM(k, k0)}` : `La neige arrive ${MOM(kd, k0)}, ${cm >= 2 ? `environ ${cm}${NB}cm au sol` : 'quelques flocons au programme'}`; }
+  // remonte sur les heures de neige de la bande (violet, typH) ; quantité : l'eau des heures de neige seulement (la mêlée compte en pluie), en mm d'eau
+  // depuis le 18/12 (demande de Raph : plus de cm de neige ; avant « environ 5 cm au sol », que la neige mouillée ne tient pas toujours). Seuils d'avant
+  // gardés en eau : 1 cm pour un chiffre, 2 cm pour « environ … » (× CM1 : 1,3 et 2,7 mm)
+  if (kn != null) { const kd = deb(kn, k => gt(k) && ne(k)); let mm = 0, k = kd; while (k < N && (wet(k) || wet(k + 1) || gt(k))) { if (ne(k)) mm += S.n[k] || 0; k++; }
+    const t = `${Math.round(mm)}${NB}mm d’eau`;
+    return kd === k0 ? `Il neige${mm >= CM1 ? `, ${t} attendus` : ''}, ça se calme ${MOM(k, k0)}` : `La neige arrive ${MOM(kd, k0)}, ${mm >= 2 * CM1 ? `environ ${t}` : 'quelques flocons au programme'}`; }
   // 2. orage
   const ko = ks.slice(0, 24).find(k => (S.or[k] || 0) >= 50 && wet(k));
   if (ko != null) return `${ko === k0 ? 'L’orage gronde' : 'Ambiance orageuse ' + MOM(ko, k0)}, mieux vaut rester à l’abri`;
@@ -3057,12 +3067,12 @@ function CielM({ c, S: S0, k0, fav, setFavs, favs, setCity, large, children }) {
   const fq = useRef({}); if (fq.current.s !== fond) fq.current = { s: fond, f: !document.documentElement.classList.contains('anim-ok') };
   const o = S.rec ? S.rec.o : releve(c), lp = lpn(c, S, k0); const kt = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === P(k0).k), MM = { tx: Math.max(...kt.map(k => S.t[k])), tn: Math.min(...kt.map(k => S.t[k])), rr: kt.filter(k => k >= k0).reduce((a, k) => a + (S.r[k] || 0), 0) };
   // « Sec d’ici ce soir » seulement si la bande horaire n'affiche aucune pluie d'ici minuit et que le radar ne voit rien (avant : cumul brut >= 0,2 mm, d'où « Sec » sous 0,1 mm à 17 h,
-  // ou « Pluie < 1 mm » sans aucune heure affichée) ; neige (heures en cm) : « Neige … cm » quand elle domine
+  // ou « Pluie < 1 mm » sans aucune heure affichée) ; neige : « Neige … mm » quand elle domine (en mm d'eau depuis le 18/12, en violet comme la bande ; avant, des cm)
   { const kr = kt.filter(k => k >= k0 && (S.r[k] || 0) >= .1), sn = kr.filter(k => typH(S, k) === 2), p = DBG.ph ? null : pluie1h(c, S, k0), rad = p && !p.sec && !kr.includes(k0) ? p.v.reduce((a, x) => a + x, 0) * p.pas / 36e5 : 0;
-    MM.pl = kr.filter(k => !sn.includes(k)).reduce((a, k) => a + S.r[k], 0) + (p && p.ne ? 0 : rad); MM.cm = sn.reduce((a, k) => a + S.n[k] * CMM(S.tt[k]), 0) + (p && p.ne ? rad : 0);
+    MM.pl = kr.filter(k => !sn.includes(k)).reduce((a, k) => a + S.r[k], 0) + (p && p.ne ? 0 : rad); MM.nm = sn.reduce((a, k) => a + S.n[k], 0) + (p && p.ne ? rad : 0);
     // pluie et neige mêlées (typH : 1) pour la moitié au moins des mm : « Pluie et neige … mm »
     const mm = kr.filter(k => typH(S, k) === 1).reduce((a, k) => a + S.r[k], 0) + (p && p.me ? rad : 0);
-    MM.mot = MM.cm > 0 && (MM.pl < .05 || sn.length >= kr.length - sn.length) ? 'Neige' : MM.pl >= .05 ? (mm >= MM.pl * .5 ? 'Pluie et neige' : 'Pluie') : null; MM.v = MM.mot === 'Neige' ? MM.cm : MM.pl; }
+    MM.mot = MM.nm > 0 && (MM.pl < .05 || sn.length >= kr.length - sn.length) ? 'Neige' : MM.pl >= .05 ? (mm >= MM.pl * .5 ? 'Pluie et neige' : 'Pluie') : null; MM.v = MM.mot === 'Neige' ? MM.nm : MM.pl; }
   const temp = !VIVE ? html`<b class="att" aria-label="Chargement"><i/></b>` : S.rec && S.rec.o.m <= 45 ? (v => html`${v < 0 ? html`<span class="vm-moins">−</span>` : ''}${Math.abs(Math.trunc(v))}<small class="vm-dec">,${Math.abs(Math.round(v * 10)) % 10}</small>`)(Math.round((S.rec.o.tr ? tNow(S) : S.rec.o.t) * 10) / 10) : fr(S.t[k0]);
   return html`<div class=${'vm-ciel vm-' + kind + (large ? ' vd-ciel' : '')} data-nosnippet><div class=${'vm-fond' + (fq.current.f ? ' vm-fige' : '')} dangerouslySetInnerHTML=${{ __html: fond }}/>
     <div class=${large ? 'vd-in' : ''}><div class="vm-in">
@@ -3071,7 +3081,7 @@ function CielM({ c, S: S0, k0, fav, setFavs, favs, setCity, large, children }) {
       <${ObsL} o=${o} cls="vm-obs"/>
       <p class="vm-h1">${pret ? html`<${Phrase} s=${phrase(S, c, k0)}/>` : html`<span class="vm-skp" aria-label="Chargement"><i/><i/></span>`}</p>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
-      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${MM.mot ? html`${MM.mot} <b>${MM.v < 1 ? `<${NB}1` : Math.round(MM.v)}</b>${NB}${MM.mot === 'Neige' ? 'cm' : 'mm'}` : html`<b>Sec</b> d’ici ce soir`}</span>${false && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
+      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${MM.mot ? html`${MM.mot} <b>${MM.v < 1 ? `<${NB}1` : Math.round(MM.v)}</b>${NB}mm` : html`<b>Sec</b> d’ici ce soir`}</span>${false && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
 }
 
@@ -3406,6 +3416,8 @@ function HeuresV({ S: S0, c, t, setT, grand }) {
   const pts = ks.map((k, i) => [CW * (i + .5), Y(S.tt[k])]), d = curve(pts);
   // pluie de chaque colonne : l'heure, ou le total des 3 h qui précèdent quand on passe en pas de 3 h
   const pl = ks.map((k, i) => colH(S, i && ks[i - 1] >= k0 ? ks[i - 1] + 1 : k, k)), rmax = Math.max(1.5, ...pl.map(p => p[0]));
+  // neige dans la bande : déjà en mm d'eau, en violet ; la légende le dit (18/12, plus de cm de neige nulle part sur la page)
+  const plN = pl.some(([r, ne]) => ne && r >= .1);
   const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) && (t !== TNOW() || clic.current === t) ? ks.indexOf(t) : 0, pp = S.pp && ks.some(k => S.pp[k] != null), cf = pp ? peaConf(S, k0) : null, PR = S.pr || S.pp;
   const glisse = dx => ref.current && ref.current.scrollBy({ left: dx, behavior: 'smooth' });
   /* bords de la frise (demande de Raph, 18/12) : tout à gauche, pas de fondu à gauche ; tout à droite, pas de fondu à droite (les flèches restent affichées).
@@ -3432,13 +3444,13 @@ function HeuresV({ S: S0, c, t, setT, grand }) {
         <linearGradient id="vmfa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="vmfm" maskUnits="userSpaceOnUse" x="0" y="0" width=${W} height=${H}><rect x=${0} y=${Math.min(...pts.map(p => p[1]))} width=${W} height=${H - Math.min(...pts.map(p => p[1]))} fill="url(#vmfa)"/></mask></defs>
         <path d=${d + `L${W} ${pts[pts.length - 1][1]}L${W} ${H}L0 ${H}L0 ${pts[0][1]}Z`} fill="url(#vmtg)" fill-opacity=".22" mask="url(#vmfm)"/><path d=${d} fill="none" stroke="url(#vmtg)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
         ${pts.map((p, i) => html`<circle cx=${p[0]} cy=${p[1]} r="3" fill="#fff" stroke="url(#vmtg)" stroke-width="2"/><text x=${p[0]} y=${p[1] - 9} text-anchor="middle" font-size="14" font-weight="700" fill="#13224A">${fr(S.t[ks[i]])}°</text>`)}</svg>`)}
-      ${RW(LG(IC2.p, 'Pluie (mm)', 'Pluie'), html`<div class="vm-row vm-pl" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${pl.map(([r, ne]) => html`<span>${r >= .1 && html`<b class=${ne ? 'ne' : ''}>${fr(Math.round(r * 10) / 10)}</b>`}<i class=${ne ? 'ne' : ''} style=${`height:${r >= .1 ? Math.max(3, Math.round(4 + 24 * Math.min(1, r / rmax))) : 2}px;${r >= .1 ? '' : 'background:#E3E8EF'}`}/></span>`)}</div>`)}
+      ${RW(LG(IC2.p, plN ? 'Pluie, neige (mm)' : 'Pluie (mm)', plN ? 'Pluie, neige' : 'Pluie'), html`<div class="vm-row vm-pl" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${pl.map(([r, ne]) => html`<span>${r >= .1 && html`<b class=${ne ? 'ne' : ''}>${fr(Math.round(r * 10) / 10)}</b>`}<i class=${ne ? 'ne' : ''} style=${`height:${r >= .1 ? Math.max(3, Math.round(4 + 24 * Math.min(1, r / rmax))) : 2}px;${r >= .1 ? '' : 'background:#E3E8EF'}`}/></span>`)}</div>`)}
       ${(x => x && RW(LG(null, 'Risque de pluie', 'Risque'), x))(pp && ks.some(k => PR[k] != null && PR[k] >= 10 && Math.round(PR[k] / 10) * 10 <= 80) && html`<div class="vm-row vm-pp" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => { const p = PR[k]; return html`<span>${p == null || p < 10 || Math.round(p / 10) * 10 > 80 ? '' : html`<b class=${p >= 60 ? 'p3' : p >= 30 ? 'p2' : 'p1'}>${Math.round(p / 10) * 10}${NB}%</b>`}</span>`; })}</div>`)}
       ${RW(LG(IC2.v, 'Vent et rafales', 'Vent'), html`<div class="vm-row vm-vt" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span><span class="nw"><${Fl} a=${S.a[k]}/>${S.w[k]}</span>${S.g[k] >= 40 ? html`<b class=${S.g[k] >= 70 ? 'g2' : ''}><i class="rafl">raf.</i>${S.g[k]}</b>` : html`<small><i class="rafl">raf.</i>${S.g[k]}</small>`}</span>`)}</div>`)}</div>
       ${HPV2 && HPLUS && hp ? html`<${HpPlus2} S=${S} c=${c} ks=${ks} CW=${CW} LW=${LW} grand=${grand} SEL=${HPM === 2 ? fch : null}/>` : XL && html`<div class="vm-plus" id="vm-plus">${XL.map(l => html`<div class="vm-xl"><span class="vm-xn">${l.n}<small>${l.u}</small></span></div><div class=${'vm-row vm-x' + (l.k ? ' ' + l.k : '')} style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${l.c}</div>`)}</div>`}
     </div></div></div>
     ${HPM === 2 && HPLUS && hp && html`<div class="hp-ch" role="group" aria-label="Données à afficher">${FAMS.map(([k, t]) => html`<button type="button" class="hp-c" aria-pressed=${!!fch[k]} onClick=${() => choix(k)}>${fch[k] && html`<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.2 4.2 7.4 8 2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`}${t}</button>`)}</div>`}
-    <p class=${'vm-leg' + (HPLUS ? ' vm-leg2' : '')}><span>Pluie (mm)${pp ? ' · risque (%)' : ''} · vent et <b>rafales</b> (km/h)${DH < N ? ` · toutes les 3 h au-delà de ${titre(DH)}` : ''}</span>${HPLUS && (PDV ? html`<button type="button" ref=${hpb} class=${'more-data ' + PDC[PDV] + (att ? ' attire' : '')} aria-expanded=${hp} aria-controls="vm-plus" onClick=${basc}>${PDV === 1 && html`<span class="md-ico" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 14 14" fill="none"><path d="M2 11.5h10M3.5 9V6.5M7 9V3M10.5 9V5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>`}<span class="md-label">${hp ? 'Moins de données' : 'Plus de données'}</span><span class="md-chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>` : html`<button type="button" class="vm-hp" aria-expanded=${hp} aria-controls="vm-plus" onClick=${basc}>${hp ? 'Moins de données' : 'Plus de données'}<i aria-hidden="true">${hp ? '▴' : '▾'}</i></button>`)}${!grand && !HPLUS && html`<span>Faites glisser →</span>`}</p>
+    <p class=${'vm-leg' + (HPLUS ? ' vm-leg2' : '')}><span>${plN ? html`Pluie, <b class="vm-legn">neige</b> (mm d’eau)` : 'Pluie (mm)'}${pp ? ' · risque (%)' : ''} · vent et <b>rafales</b> (km/h)${DH < N ? ` · toutes les 3 h au-delà de ${titre(DH)}` : ''}</span>${HPLUS && (PDV ? html`<button type="button" ref=${hpb} class=${'more-data ' + PDC[PDV] + (att ? ' attire' : '')} aria-expanded=${hp} aria-controls="vm-plus" onClick=${basc}>${PDV === 1 && html`<span class="md-ico" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 14 14" fill="none"><path d="M2 11.5h10M3.5 9V6.5M7 9V3M10.5 9V5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>`}<span class="md-label">${hp ? 'Moins de données' : 'Plus de données'}</span><span class="md-chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>` : html`<button type="button" class="vm-hp" aria-expanded=${hp} aria-controls="vm-plus" onClick=${basc}>${hp ? 'Moins de données' : 'Plus de données'}<i aria-hidden="true">${hp ? '▴' : '▾'}</i></button>`)}${!grand && !HPLUS && html`<span>Faites glisser →</span>`}</p>
     </section>`;
 }
 
@@ -3448,7 +3460,7 @@ function SeptM({ S, c }) {
   const W7 = S.week.slice(0, 7), lo = Math.min(...W7.map(d => d.lo)) - 1, hi = Math.max(...W7.map(d => d.hi)) + 1, Q = v => (v - lo) / (hi - lo) * 100;
   return html`<section class="vm-7"><h2>Les 7 prochains jours</h2>${W7.map((d, i) => { const f = FIA(d); return html`<button type="button" class="vm-j" onClick=${() => go(`jour-${c.id}-${i}`)} aria-label=${`Détail du ${d.p.j} ${d.p.d}`}>
       <span class="vm-jd"><b class="nw">${d.d}</b><small><i style=${`background:${f[0]}`}/>${f[2]}</small></span><${Ic} n=${d.im} s=${30} v=${d.g >= VF}/>
-      <span class="vm-jx">${d.x}${d.so != null && d.so >= .5 && html`<span class="sol"> · ${Math.round(d.so)}${NB}h de soleil</span>`}${d.rn >= .2 && html`<b class="qp"> ${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${d.sn >= .2 && html`<b class="qn"> ${d.fsn ? txQ(d.fsn, 'cm') : cuN(d.sn) + NB + 'cm'}</b>`}${d.fx && html`<small class="fq">max ${fr(d.fx[0])} à ${fr(d.fx[1])}°</small>`}${d.g >= 50 && html`<small class=${d.g >= 70 ? 'g2' : 'g1'}>rafales ${d.g}</small>`}</span>
+      <span class="vm-jx">${d.x}${d.so != null && d.so >= .5 && html`<span class="sol"> · ${Math.round(d.so)}${NB}h de soleil</span>`}${d.rn >= .2 && html`<b class="qp"> ${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + NB + 'mm'}</b>`}${d.sn >= .2 && html`<b class="qn"> ${d.fsn ? txQ(d.fsn, 'mm') : cu(d.sn) + NB + 'mm'}</b>`}${d.fx && html`<small class="fq">max ${fr(d.fx[0])} à ${fr(d.fx[1])}°</small>`}${d.g >= 50 && html`<small class=${d.g >= 70 ? 'g2' : 'g1'}>rafales ${d.g}</small>`}</span>
       <span class="vm-lo">${fr(d.lo)}°</span><span class="vm-bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(6, Q(d.hi) - Q(d.lo))}%`}/></span><b class="vm-hi">${fr(d.hi)}°</b></button>`; })}
     <a class="vm-btn" href=${'#jours-' + c.id}>Voir les 10 prochains jours ${FLE}</a></section>`;
 }
@@ -3477,9 +3489,12 @@ const ciel7 = (g, ks) => { if (ks.length < 2 && !/neige|mele|pluie|averse|bruine
 const PLU7 = .5, vrai7 = (R, rq) => R * (rq == null ? 1 : rq / 100) >= PLU7 - 1e-9;
 // une ligne du tableau : les pas ks du jour regroupés ; températures et pression à l'heure de la ligne (comme Météociel), iso 0 aussi sauf s'il pleut
 // (heure la plus arrosée, voir kz), pluie et rafales sur tout le créneau
+// eau du créneau et eau tombée en neige ; ne7 : créneau de neige (case violette), même règle que grp7 (sert aussi à la neige du jour, jourS)
+const eau7 = (g, ks) => [sum(ks.map(k => g.r[k] || 0)), g.sn ? sum(ks.map(k => g.sn[k] || 0)) : g.n ? sum(ks.map(k => g.n[k] || 0)) : sum(ks.map(k => /neige/.test(g.i[k]) ? g.r[k] || 0 : 0))];
+const ne7 = (g, ks) => { const [R, nw] = eau7(g, ks); return R >= .2 && nw > R * .5; };
 const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   // neige (ne) : plus de la moitié de l'eau en neige (g.sn) ; pluie et neige mêlées (me) : sinon, neige et mêlée (typeP : 1) font la moitié au moins
-  const R = sum(ks.map(k => g.r[k] || 0)), nw = g.sn ? sum(ks.map(k => g.sn[k] || 0)) : g.n ? sum(ks.map(k => g.n[k] || 0)) : sum(ks.map(k => /neige/.test(g.i[k]) ? g.r[k] || 0 : 0)), ne = R >= .2 && nw > R * .5,
+  const [R, nw] = eau7(g, ks), ne = R >= .2 && nw > R * .5,
     // ou des pas de neige ET des pas de pluie, chacun au moins 30 % de l'eau : mêlée (audit de cohérence du 18/12 : samedi 26 à 7 h, créneau de 6 h, neige à 7 h
     // à −3 °C puis pluie à 10 h à 1 °C ; avant : « pluie » sous −3 °C à Aussois et Abriès-Ristolas)
     me = R >= .2 && !ne && (!!g.ty && nw + sum(ks.map(k => g.ty[k] === 1 ? g.r[k] || 0 : 0)) >= R * .5 || ks.length > 1 && nw >= R * .3 && R - nw - sum(ks.map(k => g.ty && g.ty[k] === 1 ? g.r[k] || 0 : 0)) >= R * .3),
@@ -3511,7 +3526,9 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   const rq = rk.length ? Math.max(...rk) : null, vp = vrai7(R, rq), PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas/;
   const ip = !vp ? ciel7(g, ks) : PRE.test(g.i[kr]) ? relP(g.i[kr], nivP(g, ks, st)) : ne || me ? (ne ? 'neige1' : 'mele')
     : ico(R, 0, c0, true, 1, { cl: g.cl ? vu(g.cl) : null, h: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k]), du: st, av: g.dt && ks.some(k => g.dt[k] > 1) ? .5 : undefined });
-  return { h, st, R, ne, me, vp, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: vp && me && !/orage|grele|verglas/.test(ip) ? 'mele' : ip, t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(w, ...ks.map(k => g.g[k])),   // rafale jamais sous le vent moyen (audit du 18/12 : « vent 10, raf. 4 » jeudi 24 et vendredi 25, pas de 3 h du mélange densifié : rafale du pas partagée au prorata de GFS, vent moyen interpolé à part)
+  // cmE : épaisseur estimée de la neige du créneau (table CMM heure par heure, comme les cm affichés jusqu'au 18/12), jamais affichée : elle ne sert qu'au
+  // mot « fortes chutes de neige » (6 cm en 3 h), pour qu'il ne change pas avec le passage aux mm d'eau (par −3 °C, 6 cm ne font que 6 mm d'eau)
+  return { h, st, R, ne, me, vp, cmE: ne && g.sn ? sum(ks.map(k => (g.sn[k] || 0) * CMM(g.tp ? g.tp[k] : 0))) : 0, im: vp && me && !/orage|grele|verglas/.test(ip) ? 'mele' : ip, t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(w, ...ks.map(k => g.g[k])),   // rafale jamais sous le vent moyen (audit du 18/12 : « vent 10, raf. 4 » jeudi 24 et vendredi 25, pas de 3 h du mélange densifié : rafale du pas partagée au prorata de GFS, vent moyen interpolé à part)
     a: ka.length ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null, rq, hu: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k] && (g.r[k] || 0) >= .1),
     pm: val7(g.pm, k0), z0: val7(g.z0, kz), tz: g.t[kz],
     nb: g.cl ? vu(g.cl) : null }; };   // nuages bas (%), jours heure par heure (AROME) seulement : détail du créneau
@@ -3529,7 +3546,9 @@ const pasK = (g, n) => { if (n < 6 && !tr3(g)) n = 6; const st = g.dt && g.dt.ev
   return Array.from({ length: 24 / n }, (_, j) => 1 + j * n).map((h, j) => { const ks = g.hr.map((x, k) => (j === 0 || x >= h) && x < h + n ? k : -1).filter(k => k >= 0);
     const h0 = Math.min(h, ...ks.map(k => g.hr[k])); return { ks, h, st: n + h - h0, m: (h0 + n + h) / 2 }; }).filter(o => o.ks.length); };   // m : milieu du créneau (heure)
 const pasN = (d, n) => pasK(d.v, n).map(o => { const r = grp7(d.v, o.ks, o.h, o.st); if (r) { r.ks = o.ks; r.m = o.m; } return r; }).filter(Boolean);
-const mm7 = o => o.ne ? cuN(o.cm) + NB + 'cm' : (o.R < 1 ? fr(r1(Math.max(.2, o.R))) : Math.round(o.R)) + NB + 'mm';
+// quantité d'un créneau : toujours en mm d'eau, pluie comme neige (18/12, demande de Raph, comme Météociel) ; la couleur dit la neige (violet, PLF).
+// Avant : la neige en cm (table CMM), « 4 cm » sur une case de 5,3 mm d'eau.
+const mm7 = o => (o.R < 1 ? fr(r1(Math.max(.2, o.R))) : Math.round(o.R)) + NB + 'mm';
 const rq7 = o => o.rq != null && o.rq >= 20 && o.rq <= 80 ? Math.round(o.rq / 10) * 10 : null;   // risque montré seulement quand il est incertain
 // créneau sans pluie prévue (moins de 0,2 mm) : risque montré dès 20 %, même au-delà de 80 % (avant : rien sous un risque de 100 %, lundi 21/12 19 h et 22 h)
 const rq7s = o => o.rq != null && o.rq >= 20 ? Math.round(o.rq / 10) * 10 : null;
@@ -3660,14 +3679,19 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
     // jour de neige ET de pluie : chacune avec ses moments et son cumul (ceux de l'en-tête), dans l'ordre du tableau. Signalé par Raph le 16/12 : lundi 21
     // à Saint-Pierre-de-Chartreuse, « Neige jusqu’en fin d’après-midi (2 cm) » alors que le tableau montrait un peu de neige la nuit et le matin, de la
     // pluie l'après-midi et un soir sec (avant : tout le jour nommé d'après le type le plus fréquent, avec les moments des deux réunis)
-    // trois sortes de créneaux : neige (o.ne, cumul en cm), pluie et neige mêlées (o.me, en mm : elle tient peu) et pluie (demande de Raph du 16/12)
+    // trois sortes de créneaux : neige (o.ne), pluie et neige mêlées (o.me : elle tient peu) et pluie (demande de Raph du 16/12). Toutes en mm d'eau depuis
+    // le 18/12 (plus de cm de neige) ; la sorte reste distincte : code 'n' (neige, écrite « mm d’eau » : « neige l’après-midi (10 mm d’eau) », pour ne pas
+    // lire 10 mm d'épaisseur) ou 'mm' (pluie, mêlée). Seuils de la neige : ceux de la pluie (chiffre dès 1 mm, « un peu de » sous 3 mm), et non plus 1 et 3 cm
+    // (1,3 et 4 mm d'eau) : une case violette à « 1 mm » sous « quelques flocons le matin » sans chiffre, alors que la pluie l'écrit dès 1 mm, ne se comprenait
+    // pas (Saint-Pierre-de-Chartreuse, lundi 28 : 1,1 mm de neige par −3 °C, « (1,1 cm) » avant).
     // pluie et mêlée le même jour : une seule partie, « pluie …, mêlée de neige … » (avant : « quelques gouttes l'après-midi, puis quelques gouttes et flocons »)
     const so0 = o => o.ne ? 'n' : o.me ? 'm' : 'p', S0 = new Set(W.map(so0)), pm = S0.has('p') && S0.has('m'), so = o => pm && !o.ne ? 'w' : so0(o), mM = S0.has('m') && !pm;
     // modèles très partagés sur le cumul (haut de la fourchette > 1,5 fois le cumul central) : pas d'adjectif d'intensité, le chiffre parle (jour entier)
     const neigeJ = W.filter(o => o.ne).length * 2 > W.length, totJ = neigeJ ? d.sn : d.rn, fqJ = neigeJ ? d.fsn : d.frn, flou = fqJ && fqJ[1] > Math.max(1, totJ) * 1.5 && fqJ[1] - totJ >= 3;
     // cumul du jour d'une unité, tel que l'en-tête le donne (f : avec la fourchette des ensembles, comme les jours mêlés) ; mm sans pluie (mêlée seule) : somme des créneaux
-    const uo = o => o.ne ? 'cm' : 'mm', cumJ = (u, f) => { const fq = u === 'cm' ? d.fsn : S0.has('p') ? d.frn : null, t = u === 'cm' ? d.sn : S0.has('p') ? d.rn : r1(sum(W.filter(o => !o.ne).map(o => o.R)));
-      return f && fq ? txQ(fq, u) : t >= 1 ? (u === 'cm' ? cuN(t) : cu(t)) + NB + u : ''; };
+    const UE = u => u === 'n' ? 'mm d’eau' : 'mm';
+    const uo = o => o.ne ? 'n' : 'mm', cumJ = (u, f) => { const fq = u === 'n' ? d.fsn : S0.has('p') ? d.frn : null, t = u === 'n' ? d.sn : S0.has('p') ? d.rn : r1(sum(W.filter(o => !o.ne).map(o => o.R)));
+      return f && fq ? txQ(fq, UE(u)) : t >= 1 ? cu(t) + NB + UE(u) : ''; };
     // la pluie (ou la neige) d'une partie de la journée : Ws, ses créneaux ; ct : 0 pour le jour entier (cumuls de l'en-tête, comme toujours), sinon
     // ct(unité, fourchette) donne le cumul à écrire dans cette partie ('' : rien) ; lim : la limite pluie-neige est dite dans cette partie.
     // Rend { mot, w : le mot de tête (« pluie faible »), P : ses moments, sout : « plus soutenue … » ajouté, pmx : moment du créneau le plus intense }
@@ -3679,8 +3703,8 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
     const mot7 = (Ws, ct, lim) => {
       const j0 = !ct, S = new Set(Ws), Wqs = Wq.filter(o => S.has(o)), Wvs = Ws.filter(o => o.vp !== false), P = PER7.filter(p => (Wqs.length ? Wqs : Ws).some(o => per7(o) === p)), q = quand7(P);
       const nN = Ws.filter(o => o.ne).length, neige = nN * 2 > Ws.length, og = Ws.some(o => /orage|grele/.test(o.im)), vg = Ws.some(o => o.vg);
-      const tot = j0 ? (neige ? d.sn : d.rn) : neige ? sum(Ws.map(o => o.cm || 0)) : sum(Ws.filter(o => !o.ne).map(o => o.R)), u = neige ? 'cm' : 'mm', fq = neige ? d.fsn : d.frn,
-        chif0 = j0 ? (tot >= 1 ? (neige ? cuN(tot) : cu(tot)) + NB + u : '') : ct(u);
+      const tot = j0 ? (neige ? d.sn : d.rn) : neige ? sum(Ws.filter(o => o.ne).map(o => o.R)) : sum(Ws.filter(o => !o.ne).map(o => o.R)), u = neige ? 'n' : 'mm', fq = neige ? d.fsn : d.frn,
+        chif0 = j0 ? (tot >= 1 ? cu(tot) + NB + UE(u) : '') : ct(u);
       let chif = chif0, Pd = P, g0 = '', r2 = '', gl = 0, ng = 1;
       // intensité : celle de la moitié de l'eau (médiane pondérée par les mm de chaque créneau). Avant : médiane des créneaux, si bien que des créneaux
       // à 0,3 mm faisaient dire « pluie faible du matin au soir (42 mm), forte l'après-midi » sous des pictos de pluie modérée et forte (audit du 18/12, Cauterets)
@@ -3704,16 +3728,16 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
         // a, b : premier et dernier créneau qui comptent (ceux des moments dits) : l'ordre des sortes est celui où on les lit (avant : premier créneau
         // d'au moins 0,2 mm, si bien qu'un créneau de 0,2 mm à 1 h faisait passer « pluie et neige mêlées en journée » avant « quelques flocons en fin de nuit »)
         const pt = k => { const w = Ws.filter(o => so(o) === k), wq = Wqs.filter(o => so(o) === k), Pp = PER7.filter(p => (wq.length ? wq : w).some(o => per7(o) === p)), i = (wq.length ? wq : w).map(o => L.indexOf(o)),
-            // cumuls : neige = celui de l'en-tête (cm) ; pluie seule = celui de l'en-tête (mm) ; pluie et mêlée = somme de leurs créneaux
+            // cumuls : neige = celui de l'en-tête (eau des cases violettes) ; pluie seule = celui de l'en-tête ; pluie et mêlée = somme de leurs créneaux
             // cumul de l'en-tête, sauf s'il s'écarte de la somme des cases de cette sorte (type par créneau et type par heure ne coïncident pas toujours :
             // Chamrousse, samedi 19, « avec de la neige le soir (4 cm) » au-dessus d'une seule case de neige à 1,1 cm, le reste en mêlée, audit du 18/12)
-            sw = sum(w.map(o => k === 'n' ? o.cm || 0 : o.R)), hd = k === 'n' ? d.sn : (k === 'p' && !mM) || k === 'w' ? d.rn : null, hok = hd != null && Math.abs(hd - sw) <= Math.max(.5, sw * .1),
-            t = !j0 ? sw : hok ? hd : r1(sw), f = !hok ? null : k === 'n' ? d.fsn : (k === 'p' && !mM) || k === 'w' ? d.frn : null, u = k === 'n' ? 'cm' : 'mm', n = t < 1 || !Wvs.length ? 0 : t < 3 ? 1 : 2;
+            sw = sum(w.map(o => o.R)), hd = k === 'n' ? d.sn : (k === 'p' && !mM) || k === 'w' ? d.rn : null, hok = hd != null && Math.abs(hd - sw) <= Math.max(.5, sw * .1),
+            t = !j0 ? sw : hok ? hd : r1(sw), f = !hok ? null : k === 'n' ? d.fsn : (k === 'p' && !mM) || k === 'w' ? d.frn : null, u = k === 'n' ? 'n' : 'mm', n = t < 1 || !Wvs.length ? 0 : t < 3 ? 1 : 2;
           // w (pluie et mêlée) : mots de la pluie, puis « mêlée(s) de neige », avec ses moments s'ils ne sont pas tous ceux de la pluie
           // surtout de la mêlée (la moitié de l'eau au moins) : « un peu de pluie et neige mêlées l'après-midi » (demande de Raph du 16/12), sinon la pluie d'abord
           const wM = k === 'w' && sum(w.filter(o => o.me).map(o => o.R)) >= sum(w.map(o => o.R)) * .5, kn = k === 'w' ? (wM ? 'm' : 'p') : k;
           const Pm = k === 'w' && !wM ? PER7.filter(p => w.some(o => o.me && per7(o) === p)) : [], ml = Pm.length ? `, ${n ? 'mêlée' : 'mêlées'} de neige${Pm.length < Pp.length ? ' ' + quand7(Pm) : ''}` : '';
-          return { P: Pp, a: Math.min(...i), b: Math.max(...i), k, ml, c: !j0 ? ct(u, 1) : f ? txQ(f, u) : t >= 1 ? (k === 'n' ? cuN(t) : cu(t)) + NB + u : '', n: N7[kn][n], av: A7[kn][n] }; };
+          return { P: Pp, a: Math.min(...i), b: Math.max(...i), k, ml, c: !j0 ? ct(u, 1) : f ? txQ(f, UE(u)) : t >= 1 ? cu(t) + NB + UE(u) : '', n: N7[kn][n], av: A7[kn][n] }; };
         const T7 = SO.map(pt).sort((x, y) => x.a - y.a), fin = o => { const c = [o.c, o.k === kl && ln ? lnTx7(VL, 1) : ''].filter(Boolean).join(' ; '); return ` ${quand7(o.P)}${c ? ` (${c})` : ''}${o.ml || ''}`; };
         const dans = (x, P) => x.P.every(p => P.includes(p));
         // deux sortes aux mêmes moments, sans que l'une contienne l'autre : « pluie et neige mêlées » pour la journée
@@ -3731,7 +3755,7 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
       if (vg) w0 = 'pluie verglaçante', mot = w0 + ' ' + q + ', prudence sur les routes';
       else if (og) w0 = 'risque d’orage';
       else if (mix) mot = mix;
-      else if (neige) w0 = peu ? 'quelques flocons' : Ws.some(o => o.cm * 3 / Math.max(3, o.st) >= 6) ? 'fortes chutes de neige' : 'neige';
+      else if (neige) w0 = peu ? 'quelques flocons' : Ws.some(o => o.cmE * 3 / Math.max(3, o.st) >= 6) ? 'fortes chutes de neige' : 'neige';   // seuil d'avant, en épaisseur estimée (cmE)
       else if (tm7) w0 = peu ? 'quelques gouttes et flocons' : 'pluie et neige mêlées';
       // « averses » seulement entre des créneaux secs (avant : « quelques averses possibles le soir » sur deux créneaux de pluie d'affilée, audit du 18/12)
       else if (peu) w0 = fq ? (Ws.length <= 1 ? 'une averse possible' : troue ? 'quelques averses possibles' : 'quelques gouttes possibles') : 'quelques gouttes';
@@ -3990,7 +4014,7 @@ function scenarios(G, d, i, z = null) {
     const mo = scMoment(qm, N), ih = humides.indexOf(g), is = secs.indexOf(g);
     const col = g.k === 'pluie' ? SC_BLEU[humides.length === 1 ? 1 : humides.length === 2 ? [0, 2][ih] : ih] : g.k === 'sec' && secs.length > 1 ? (is ? SC_COL.doux : SC_COL.frais) : SC_COL[g.k];
     const ic = g.k === 'sec' ? 'eclaircies' : g.k === 'neige' ? 'neige' : g.k === 'mele' ? 'mele' : P >= 10 ? 'pluie3' : 'pluie2';
-    let t = g.k === 'sec' ? (secs.length > 1 ? (is ? 'Sec et plus doux' : 'Sec et plus frais') : scQ(a.map(x => x.P), .8) >= 1 ? 'Sec ou quelques gouttes' : 'Temps sec') : g.k === 'neige' ? `Neige ${mo}, environ ${Math.max(1, Math.round(Sn * CMM(lo + 1)))}${NB}cm` : g.k === 'mele' ? `Pluie et neige mêlées ${mo}`
+    let t = g.k === 'sec' ? (secs.length > 1 ? (is ? 'Sec et plus doux' : 'Sec et plus frais') : scQ(a.map(x => x.P), .8) >= 1 ? 'Sec ou quelques gouttes' : 'Temps sec') : g.k === 'neige' ? `Neige ${mo}` : g.k === 'mele' ? `Pluie et neige mêlées ${mo}`
       : `${P >= 10 ? 'Pluie soutenue' : P < 2 ? 'Quelques gouttes' : P < 5 ? 'Pluie faible' : 'Pluie'} ${mo}`;
     return { k: g.k, n: a.length, pc: Math.round(a.length / G.M * 20) * 5, P, Sn, hi, lo, t, col, ic, qm, a, t8: scMed(a.map(x => x.t8)), P20: scQ(a.map(x => x.P), .2), P80: scQ(a.map(x => x.P), .8), mm: P >= 1 ? `${cu(P)}${NB}mm` : '', M: new Set(a.map(x => x.m)) }; });
   // deux scénarios au même nom : on les distingue
@@ -4055,7 +4079,7 @@ function ScF({ d, c, i, x, ev }) {
   useEffect(() => { let ok = true; scLieuM(c.la, c.lo).then(g => ok && setG(g || null)); return () => { ok = false; }; }, [c.id]);
   const R = G ? scenarios(G, d, i, zde(c)) : null, lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : SCB && R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
   const titre = `${MAJ(d.p.j)} ${d.p.d} : ${R ? (R.S.length > 1 ? R.S.length + ' scénarios' : 'un seul scénario') : 'scénarios'}`;
-  const np = R ? (R.eau < 1 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm` : `${cu(d.rn)}${NB}mm de pluie`) : '';
+  const np = R ? (R.eau < 1 ? 'temps sec' : d.sn >= CM1 && d.sn >= d.rn ? `neige, ${cu(d.sn)}${NB}mm d’eau` : `${cu(d.rn)}${NB}mm de pluie`) : '';
   const sous = f3Sous(d) || (!d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}${R && R.S.length === 1 ? ' : les modèles s’accordent sur le temps du jour' : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')} : les prévisions ne sont pas toutes d’accord`);
   return html`<${FenD} t=${titre} sous=${sous} x=${x}>
     ${G === undefined ? html`<p class="sc-att">Chargement des versions…</p>` : !R ? html`<p class="sc-att">Scénarios indisponibles pour ce jour ou ce lieu.</p>` : html`
@@ -4094,7 +4118,7 @@ function ScMod({ R, G, d }) {
     <p class="sc-n">${fm.length ? 'Mini, maxi et pluie du jour selon chaque modèle de notre prévision, puis selon les ensembles (fourchette de la majorité de leurs versions).' : 'Le détail modèle par modèle existe pour les grandes villes ; ici, la fourchette de la majorité des versions de chaque ensemble.'}</p>
     <div class="scm-r scm-h"><span>Modèle</span><span class="scm-v">Mini</span><span/><span class="scm-v">Maxi</span><span class="scm-p">Pluie</span></div>
     <div class="scm-r scm-nous"><span class="scm-n"><b>Notre prévision</b><small>Embellie</small></span><span class="scm-v">${fr(nous.lo)}°</span>${barre(nous.lo, nous.hi)}<span class="scm-v">${fr(nous.hi)}°</span>
-      <span class="scm-p"><em><i style=${`width:${PW(nous.p)}%`}/></em>${nous.s >= 1 && nous.s >= nous.p ? `${cuN(nous.s)}${NB}cm de neige` : pl(nous.p)}</span></div>
+      <span class="scm-p"><em><i style=${`width:${PW(nous.p)}%`}/></em>${nous.s >= CM1 && nous.s >= nous.p ? `${cu(nous.s)}${NB}mm en neige` : pl(nous.p)}</span></div>
     ${Mv.map(m => html`<div class=${'scm-r' + (m.v ? '' : ' scm-0')}><span class="scm-n"><b>${m.n}</b><small>${m.sd}</small></span>
       ${m.v ? html`<span class="scm-v">${fr(m.v.lo)}°</span>${barre(m.v.lo, m.v.hi)}<span class="scm-v">${fr(m.v.hi)}°</span><span class="scm-p"><em><i style=${`width:${PW(m.v.p)}%`}/></em>${pl(m.v.p)}</span>`
         : html`<span class="scm-v">—</span><span class="scm-b"/><span class="scm-v">—</span><span class="scm-p">—</span>`}</div>`)}
@@ -4202,7 +4226,19 @@ const f3Charge = (c, S) => !FIAB3 ? Promise.resolve(false) : (F3L[c.id] || (F3L[
 const f3Temp = (t, d) => !t || !d ? t : t.replace(/(maxi|mini) à ±(\d+)° près/, (a, k, h) => { const x = k === 'maxi' ? d.hi : d.lo, v = typeof x === 'number' ? Math.round(x) : NaN; return Number.isFinite(v) ? `${k} entre ${fr(v - +h)} et ${fr(v + +h)}°` : a; });
 // Jours des ensembles (s = 'e') : la fourchette de pluie est celle des scénarios ; la remplacer par les totaux d'IFS et de GFS donnait
 // « pluie pour presque tous les scénarios ; seule la quantité varie (0,2 à 0,3 mm) » ou « un peu de pluie possible (0 à 0,1 mm) » (audit du 18/12)
-const f3Accorde = (t, J, d, s) => { t = f3Temp(t, d); if (!t || !J || s === 'e') return t; const L = J.mods.filter(m => m.k !== 'ens' && m.r != null);
+// neige de la raison en mm d'eau (18/12, plus de cm sur le site) : fiab_v3.py écrit ses phrases en cm (« neige le soir pour ICON (jusqu’à 8 cm) »,
+// « Neige pour tous les modèles (7 à 10 cm) », « un peu de neige possible selon GFS (1 cm) », « hésitent entre 2 et 6 cm de neige ») ; chaque chiffre est
+// remplacé par l'eau de neige des modèles telle que la montre le tableau de la fenêtre Scénarios (s2Sep : colonne « Pluie, neige ») : le plus haut des
+// modèles qui voient la neige pour un chiffre seul ou le haut d'une fourchette, le plus bas de tous pour le bas d'une fourchette. Sans détail par modèle :
+// le chiffre en cm × CM1. Écarté : réécrire les phrases dans fiab_v3.py (il faudrait y faire passer l'eau de neige de chaque modèle, et les chiffres
+// pourraient s'écarter de ceux du tableau, arrondis autrement).
+const f3Neige = (t, J, d) => { if (!t || !/\d(\s|\u00a0)cm/.test(t)) return t;
+  const L = J ? J.mods.filter(m => m.k !== 'ens' && m.r != null) : [], V = L.map(m => m.cm > 0 ? s2Sep(m, d).sn : 0), S = V.filter(v => v > 0);
+  const hi = x => S.length ? Math.max(...S) : +x * CM1, lo = x => S.length && S.length === L.length ? Math.min(...V) : +x * CM1, E = v => `${s2mm(v)}${NB}mm d’eau`;
+  return t.replace(/entre (\d+) et (\d+)(?:\s|\u00a0)cm de neige/, (a, u, v) => s2mm(lo(u)) === s2mm(hi(v)) ? `environ ${E(hi(v))} en neige` : `entre ${s2mm(lo(u))} et ${E(hi(v))} en neige`)
+    .replace(/(\d+) à (\d+)(?:\s|\u00a0)cm/, (a, u, v) => s2mm(lo(u)) === s2mm(hi(v)) ? E(hi(v)) : `${s2mm(lo(u))} à ${E(hi(v))}`)
+    .replace(/(\d+)(?:\s|\u00a0)cm/g, (a, u) => E(hi(u))); };
+const f3Accorde = (t, J, d, s) => { t = f3Neige(f3Temp(t, d), J, d); if (!t || !J || s === 'e') return t; const L = J.mods.filter(m => m.k !== 'ens' && m.r != null);
   const pre = s => J.mode === 'h' && J.nh < 24 && !/^Après /.test(s) ? `Jusqu’à ${J.nh}${NB}h, ${s.charAt(0).toLowerCase()}${s.slice(1)}` : s;
   if (L.length < 2) return pre(t);
   const x = Math.min(...L.map(m => m.r)), y = Math.max(...L.map(m => m.r));
@@ -4232,7 +4268,9 @@ function s2Phrase(J, d, nous) {
   const pl = pr ? 'des précipitations' : 'de la pluie', la = pr ? 'les précipitations' : 'la pluie', nom = m => S2N[m.k][0];
   const W = L.filter(m => m.r >= .3), S = L.filter(m => m.r < .3), tous = `Les ${['', 'un', 'deux', 'trois', 'quatre', 'cinq'][n] || n} modèles`;
   const mm = v => s2mm(v) + NB + 'mm', fourch = a => { const x = Math.min(...a.map(m => m.r)), y = Math.max(...a.map(m => m.r)); return s2mm(x) === s2mm(y) ? mm(x) : `${s2mm(x)} à ${mm(y)}`; };
-  const det = L.every(m => m.mo) && nous, NN = s2NousN(d), qtN = (p, c) => [p >= .1 && mm(p), c >= .5 && `${c < 1 ? '<' + NB + '1' : cuN(c)}${NB}cm`].filter(Boolean).join(' et ') || mm(p);
+  // quantité d'un moment : pluie et neige séparées, en mm d'eau (18/12 : plus de cm) ; « 3 mm de pluie et 7 mm en neige », « 7 mm d’eau » (neige seule :
+  // la phrase dit déjà « de la neige »)
+  const det = L.every(m => m.mo) && nous, NN = s2NousN(d), qtN = (p, c) => { const n = c >= .5 * CM1; return p >= .1 && n ? `${mm(p)} de pluie et ${mm(c)} en neige` : n ? `${mm(c)} d’eau` : mm(p); };
   if (!W.length) P.push(`${tous} voient un temps sec${L.some(m => m.r >= .1) ? ' ou presque' : ''}.`);
   else if (det) {
     // moments où la pluie est vue par tous, par la plupart, par un seul ; et ce qu'en garde notre prévision (sa propre ligne du tableau)
@@ -4243,8 +4281,8 @@ function s2Phrase(J, d, nous) {
     // moments vus par une minorité, regroupés par modèle (« ICON en voit aussi l'après-midi (0,8 mm) et le soir (0,4 mm) »)
     const Q = [0, 1, 2, 3].filter(q => vu(q).length && vu(q).length <= n / 2 && (Tq.length || Mq.length)), G = {};
     Q.forEach(q => { const c = vu(q).map(m => m.k).join('+'); (G[c] = G[c] || []).push(q); });
-    // quantités écrites comme dans les cases : « 3 mm et 2 cm » quand le moment est mélangé, « 2 cm » quand il neige (avant : l'eau seule, « 9 mm »
-    // à côté d'une case « 7 cm »)
+    // quantités écrites comme dans les cases : pluie et neige chacune la sienne quand le moment est mélangé (avant : l'eau seule, « 9 mm » à côté d'une
+    // case de neige ; en cm jusqu'au 18/12)
     Object.entries(G).forEach(([c, qs]) => { const V_ = vu(qs[0]), g = qs.reduce((a, q) => a + (nous[q] || 0), 0);
       const moy = q => V_.reduce((a, m) => a + m.mo[q], 0) / V_.length, Sq = q => V_.map(m => s2Sep(m, d)).filter(s => s.ne && s2NeV(s.pl[q], s.ne[q]));
       const qm = q => { const S = Sq(q); if (!S.length) return ` (${mm(moy(q))})`; if (V_.length > 1) return ''; const s = s2Sep(V_[0], d); return ` (${qtN(s.pl[q], s.ne[q])})`; };
@@ -4263,16 +4301,16 @@ function s2Phrase(J, d, nous) {
   // pluie) ») : réunir leurs moments faisait dire « toute la journée » à un modèle qui n'en voyait que l'après-midi
   if (Sn.length) { const SS = Sn.map(m => s2Sep(m, d)), mqm = s => s.ne ? [0, 1, 2, 3].filter(q => s2NeV(s.pl[q], s.ne[q])) : [], GR = [];
     Sn.forEach((m, k) => { const q = mqm(SS[k]), c = q.join(''), g = GR.find(x => x.c === c); if (g) { g.M.push(m); g.S.push(SS[k]); } else GR.push({ c, q, M: [m], S: [SS[k]] }); });
-    const frag = (g, i) => { const un = g.M.length === 1, s = g.S[0], mq = g.q, cx = Math.max(...g.M.map(m => m.cm));
-      const qx = un && mq.length >= 3 ? mq.reduce((a, q) => s.ne[q] > s.ne[a] ? q : a, mq[0]) : -1, su = qx >= 0 && s.ne[qx] >= .5 * s.cm ? `, surtout ${S2MOML[qx]}` : '';
+    const frag = (g, i) => { const un = g.M.length === 1, s = g.S[0], mq = g.q, cx = Math.max(...g.S.map(x => x.sn));
+      const qx = un && mq.length >= 3 ? mq.reduce((a, q) => s.ne[q] > s.ne[a] ? q : a, mq[0]) : -1, su = qx >= 0 && s.ne[qx] >= .5 * s.sn ? `, surtout ${S2MOML[qx]}` : '';
       const Rn = g.M.filter((m, k) => g.S[k].r >= .2), plu = !Rn.length ? '' : un ? `, et ${mm(s.r)} de pluie` : Rn.length === g.M.length ? ', et de la pluie' : `, et de la pluie pour ${s2Liste(Rn.map(nom))}`;
-      return `${s2Liste(g.M.map(nom))}${i ? '' : ` ${un ? 'voit' : 'voient'} de la neige`}${mq.length === 4 ? ' toute la journée' : mq.length ? ' ' + s2Liste(mq.map(q => S2MOML[q])) : ''}${su} (${un ? '' : 'jusqu’à '}${s2cmP(cx)}${mq.length >= 2 ? ' en tout' : ''}${plu})`; };
+      return `${s2Liste(g.M.map(nom))}${i ? '' : ` ${un ? 'voit' : 'voient'} de la neige`}${mq.length === 4 ? ' toute la journée' : mq.length ? ' ' + s2Liste(mq.map(q => S2MOML[q])) : ''}${su} (${un ? '' : 'jusqu’à '}${s2nP(cx)}${mq.length >= 2 ? ' en tout' : ''}${plu})`; };
     const Rs = Sn.filter((m, k) => SS[k].r >= .2), seul = Rs.length ? 'seulement ' : '';   // « les autres seulement de la pluie » quand ceux qui voient la neige ont aussi de la pluie
     const Rp = L.filter(m => !(m.cm > 0) && m.r >= .3), autres = Sn.length < n && Sn.length + Rp.length === n ? `, les autres ${seul}de la pluie` : Rp.length ? `, ${s2Liste(Rp.map(nom))} ${seul}de la pluie` : '';
-    const nt = eau < .3 ? '' : d.sn >= .5 ? ` : notre prévision en garde ${cuN(d.sn)}${NB}cm` : ' : notre prévision reste en pluie';
+    const nt = eau < .3 ? '' : d.sn >= .5 * CM1 ? ` : notre prévision en garde ${mm(d.sn)} en neige` : ' : notre prévision reste en pluie';
     // trois sortes de moments ou plus : la phrase les résume, le tableau les montre (avant : quatre groupes de moments et de chiffres à la suite)
-    const xs = Sn.map(m => m.cm), x0 = Math.min(...xs), x1 = Math.max(...xs), X0 = Math.round(x0), X1 = Math.round(x1);
-    const res = () => `${Sn.length === n ? tous : MAJ(s2Liste(Sn.map(nom)))} voient de la neige, à des moments différents (${X0 === X1 || x0 < 1 ? `${X0 === X1 ? '' : 'jusqu’à '}${s2cmP(x1)}` : `${X0} à ${s2cm(x1)}`}${Rs.length ? `, et de la pluie${Rs.length === Sn.length ? '' : ` pour ${s2Liste(Rs.map(nom))}`}` : ''})`;
+    const xs = SS.map(x => x.sn), x0 = Math.min(...xs), x1 = Math.max(...xs), X0 = s2mm(x0), X1 = s2mm(x1);
+    const res = () => `${Sn.length === n ? tous : MAJ(s2Liste(Sn.map(nom)))} voient de la neige, à des moments différents (${X0 === X1 || x0 < 1 ? `${X0 === X1 ? '' : 'jusqu’à '}${s2nP(x1)}` : `${X0} à ${s2n(x1)}`}${Rs.length ? `, et de la pluie${Rs.length === Sn.length ? '' : ` pour ${s2Liste(Rs.map(nom))}`}` : ''})`;
     P.push(`${GR.length > 2 ? res() : GR.map(frag).join(', ')}${autres}${nt}.`); }
   // la quantité : notre chiffre situé par rapport à ceux des modèles, sans affirmer de recette
   // jour heure par heure que les modèles ne couvrent pas en entier (AROME s'arrête dans la journée) : leurs totaux ne valent que pour les nh premières
@@ -4287,7 +4325,7 @@ function s2Phrase(J, d, nous) {
   else if (W.length || eau >= .3) {
     // tolérance : les chiffres affichés sont arrondis (0,1 mm sous 2 mm, puis 0,5 mm, puis 1 mm) ; « plus » ou « moins que chacun » seulement si ça se voit
     // jour où le tableau montre de la neige : la comparaison porte sur l'eau (pluie + neige fondue), dite comme dans l'en-tête (« 30 mm d'eau en tout »)
-    const x = Math.min(...L.map(m => m.r)), y = Math.max(...L.map(m => m.r)), tol = v => Math.max(.15, .08 * v), lab = eau < .3 ? 'temps sec' : mm(eau) + (NN || Sn.length ? ' d’eau en tout' : '');
+    const x = Math.min(...L.map(m => m.r)), y = Math.max(...L.map(m => m.r)), tol = v => Math.max(.15, .08 * v), lab = eau < .3 ? 'temps sec' : mm(NN && d.rn >= .2 ? s2Som(d.rn, d.sn) : eau) + (NN || Sn.length ? ' d’eau en tout' : '');
     const af = v => +s2mm(v).replace(',', '.'), E_ = af(eau), X_ = af(x), Y_ = af(y);   // comparaisons sur les chiffres affichés
     const pos = eau < .3 ? (W.length > n / 2 ? 'malgré la plupart des modèles' : '') : E_ < X_ ? (eau < x - tol(x) ? 'moins que chacun des modèles' : 'un peu moins que chacun des modèles')
       : E_ > Y_ ? (eau > y + tol(y) ? 'plus que chacun des modèles' : 'un peu plus que chacun des modèles') : n > 1 && X_ !== Y_ ? 'entre les modèles' : '';
@@ -4309,50 +4347,57 @@ const s2Temp = J => { const ic = J.mods.some(m => m.k === 'icon'), c2 = J.mods.s
 const s2Role = J => J.mode === 'h' ? 'AROME, le plus précis, compte le plus ; ARPEGE et ICON comptent aussi, pour l’heure et la quantité de pluie comme pour la température.'
   : `Au-delà de la portée d’AROME, notre prévision mélange ces modèles : ${s2Temp(J)} ; pour la pluie, elle suit ce que voit la majorité.${J.w[2] > 0 || J.w[0] > 0 ? ` À cette échéance, elle tient aussi compte de l’ensemble américain GEFS, ${J.w[2] >= Math.max(J.w[0], J.w[1]) ? 'surtout pour la pluie' : 'surtout pour la température'}.` : ''}`;
 // pluie et neige séparées (demande de Raph du 18/12 : « 11 mm » au-dessus de « 5 cm » se lisait 11 mm de pluie ET 5 cm de neige, alors que les 11 mm
-// étaient l'eau de toute la précipitation). Pour un modèle, x[j][m][2..5] est l'eau du moment (pluie + neige fondue) et ne ses cm de neige ; la collecte
+// étaient l'eau de toute la précipitation). Depuis le 18/12 (plus de cm), la neige est dite en mm d'eau : ne (par moment) et sn (jour) = l'eau du moment
+// qui n'est pas de la pluie, si bien que pluie + neige = eau du moment (e). Pour un modèle, x[j][m][2..5] est l'eau du moment (pluie + neige fondue) et ne ses cm de neige ; la collecte
 // compte cm = mm × CMM(t) aux pas où le modèle est à 0 °C ou moins (modeles.par_modele, table CMM : 0,75 cm par mm à 0 °C, 1 à −3 °C, 1,25 à −8 °C).
 // L'eau de la neige vient du champ nw de la collecte s'il existe (eau tombée en neige, même forme que ne) ; sinon elle est estimée par cette table, à
 // mi-chemin entre 0 °C et le mini du modèle (la température de ses pas de neige n'est pas publiée : estimation à ±25 % près). Un reste de pluie de moins
 // de 0,2 mm (ou de 15 % de l'eau du moment) est le bruit de cette estimation : compté en neige.
 const s2Sep = (m, d) => { if (m._s && m._s.d === d) return m._s;
-  if (!(m.cm > 0)) return (m._s = { d, pl: m.mo, ne: null, r: m.r, cm: 0, e: m.r });
+  if (!(m.cm > 0)) return (m._s = { d, pl: m.mo, ne: null, r: m.r, sn: 0, e: m.r });
   const c = CMM(Math.min(0, (d.lo || 0) + (m.dn || 0)) / 2), en = (w, n, nw) => Math.min(w, nw != null ? nw : (n || 0) / c), re = (w, x) => w - x < Math.max(.2, .15 * w) ? 0 : w - x;
   const pl = m.mo && m.ne ? m.mo.map((w, q) => w == null ? null : re(w, en(w, m.ne[q], m.nw ? m.nw[q] : null))) : m.mo;
-  return (m._s = { d, pl, ne: m.ne, r: pl && m.ne ? pl.reduce((a, v) => a + (v || 0), 0) : re(m.r, en(m.r, m.cm, m.nwj)), cm: m.cm, e: m.r }); };
-// notre prévision, pluie et neige par moment : exactement les heures ou pas du jour qui font l'en-tête et la liste des jours (g.sn : eau des pas de neige,
-// g.cm : leurs cm, table CMM pas par pas ; d.rn : pluie, d.sn : neige), rangés comme s2Nous. Neige de moins de 0,5 cm dans la journée (l'en-tête dit
-// alors « quelques flocons » ou rien) : null, la ligne reste en eau.
-const s2NousN = d => { const g = d.v; if (!g || !g.r || !g.sn || !g.cm || !(d.sn >= .5)) return null; const pl = [0, 0, 0, 0], ne = [0, 0, 0, 0];
-  g.r.forEach((r, k) => { const dt = g.dt ? g.dt[k] || 1 : 1, q = Math.min(3, Math.max(0, Math.floor((g.hr[k] + dt / 2 - .5) / 6))); pl[q] += Math.max(0, (r || 0) - (g.sn[k] || 0)); ne[q] += g.cm[k] || 0; });
-  return { pl, ne, r: d.rn || 0, cm: d.sn, e: d.R || 0 }; };
-// neige montrée dans une case : dès 0,2 cm (« <1 cm »), à côté de la pluie s'il y en a ; avant : dès 0,5 cm, si bien que des moments à 0,3 ou 0,4 cm
-// cachés dans la pluie faisaient un total de « 2 cm » au bout de cases qui n'en montraient qu'un (Les Deux Alpes, dimanche 20, ARPEGE)
-const s2NeV = (v, n) => n >= .2;
+  const ne = pl && m.ne ? m.mo.map((w, q) => w == null ? 0 : Math.max(0, w - (pl[q] || 0))) : null, r = pl && m.ne ? pl.reduce((a, v) => a + (v || 0), 0) : re(m.r, en(m.r, m.cm, m.nwj));
+  return (m._s = { d, pl, ne, r, sn: Math.max(0, m.r - r), e: m.r }); };
+// notre prévision, pluie et neige par moment : exactement les heures ou pas du jour qui font l'en-tête et la liste des jours (g.ns : pas rangés dans un
+// créneau de neige du tableau, voir jourS ; d.rn : pluie, d.sn : neige, en mm d'eau depuis le 18/12), rangés comme s2Nous : la ligne « Notre prévision »
+// retombe sur l'en-tête et sur les cases violettes. Neige de moins de 0,7 mm d'eau dans la journée (0,5 cm avant le 18/12 ; l'en-tête dit alors
+// « quelques flocons » ou rien) : null, la ligne reste en eau.
+const s2NousN = d => { const g = d.v; if (!g || !g.r || !g.ns || !(d.sn >= .5 * CM1)) return null; const pl = [0, 0, 0, 0], ne = [0, 0, 0, 0];
+  g.r.forEach((r, k) => { const dt = g.dt ? g.dt[k] || 1 : 1, q = Math.min(3, Math.max(0, Math.floor((g.hr[k] + dt / 2 - .5) / 6))); if (g.ns[k]) ne[q] += r || 0; else pl[q] += r || 0; });
+  return { pl, ne, r: d.rn || 0, sn: d.sn, e: d.R || 0 }; };
+// neige montrée dans une case : dès 0,2 cm, soit 0,27 mm d'eau depuis le 18/12 (× CM1), à côté de la pluie s'il y en a ; avant : dès 0,5 cm, si bien que
+// des moments à 0,3 ou 0,4 cm cachés dans la pluie faisaient un total de « 2 cm » au bout de cases qui n'en montraient qu'un (Les Deux Alpes, dimanche 20, ARPEGE)
+const s2NeV = (v, n) => n >= .2 * CM1;
 // frise des 4 moments : une case par moment, teinte selon la pluie ; neige en lavande ; les deux quand le moment est mélangé
 const s2Case = (v, n = 0) => v == null ? html`<span class="s2-c s2-cv">—</span>` : s2NeV(v, n) ? (v >= .2 ? s2CaseM(v, n) : s2CaseN(n)) : html`<span class="s2-c" style=${`--p:${Math.min(1, Math.sqrt(v / 6)).toFixed(2)}`}>${v >= .1 ? s2mm(v) : ''}</span>`;
-// neige d'un modèle dans une case (« 4 cm » en lavande, comme les barres de neige des prochains jours) ; teinte selon la quantité
-const s2cm = n => `${Math.max(1, Math.round(n))}${NB}cm`, s2cmP = n => n < 1 ? `moins de 1${NB}cm` : s2cm(n);
-// dans une case : « <1 cm » sous 1 cm (avant : « 1 cm » dès 0,5 cm, et quatre cases à 1, 3, 1, 1 cm sous un total de 5 cm)
-const s2cmC = n => n < 1 ? `<1${NB}cm` : `${Math.round(n)}${NB}cm`;
+// neige d'un modèle dans une case (lavande, comme les barres de neige des prochains jours ; teinte selon la quantité) : en mm d'eau depuis le 18/12,
+// chiffre seul comme les cases bleues de la pluie (« 5,3 » ; avant « 4 cm ») ; dans les phrases, « 7 mm d’eau » (s2n, s2nP)
+const s2n = n => `${s2mm(n)}${NB}mm d’eau`, s2nP = n => n < 1 ? `moins de 1${NB}mm d’eau` : s2n(n);
 // moments de la neige des modèles qui la voient : ceux où elle fait au moins 1 cm, sinon le plus enneigé (même règle que la raison, fiab_v3._moment_n)
 const s2MomN = a => { const k = [0, 1, 2, 3].filter(q => a[q] >= 1); return k.length ? k : a.some(v => v > 0) ? [a.indexOf(Math.max(...a))] : []; };
-const s2CaseN = n => html`<span class="s2-c s2-cn" style=${`--p:${Math.min(1, Math.sqrt(n / 8)).toFixed(2)}`} title=${`neige, ${s2cmC(n)}`}>${s2cmC(n)}</span>`;
-// moment mélangé : la case partagée, pluie en haut (bleu, mm sans unité comme les autres cases bleues), neige en bas (lavande, cm) ; essayée aussi
+const s2CaseN = n => html`<span class="s2-c s2-cn" style=${`--p:${Math.min(1, Math.sqrt(n / (8 * CM1))).toFixed(2)}`} title=${`neige, ${s2n(n)}`}>${s2mm(n)}</span>`;
+// moment mélangé : la case partagée, pluie en haut (bleu, mm sans unité comme les autres cases bleues), neige en bas (lavande, mm d'eau sans unité) ; essayée aussi
 // côte à côte (« 3,3 | 3 ») : illisible dans les 30 px d'une case sur téléphone
-const s2CaseM = (v, n) => html`<span class="s2-c s2-cm" title=${`pluie ${s2mm(v)} mm et neige ${s2cmC(n)}`}><i style=${`--p:${Math.min(1, Math.sqrt(v / 6)).toFixed(2)}`}>${s2mm(v)}</i><i class="s2-cn" style=${`--p:${Math.min(1, Math.sqrt(n / 8)).toFixed(2)}`}>${s2cmC(n)}</i></span>`;
-// colonne « Pluie, neige » : pluie seule « 24 mm » ; neige seule « 5 cm » (lavande) avec « 11 mm d'eau » dessous ; les deux « 20 mm + 7 cm »
-const s2Tot = (r, cm, e) => cm == null ? (r < .05 ? 'sec' : s2mm(r) + NB + 'mm')
-  : r < .2 ? html`<b class="s2-pn2">${cm}${NB}cm</b><small>${s2mm(e)}${NB}mm d’eau</small>`
-  : html`<span class="s2-pm" title=${`${s2mm(e)} mm d’eau en tout`}><span class="s2-pp">${s2mm(r)}${NB}mm</span> <span class="s2-pn2">+${NB}${cm}${NB}cm</span></span>`;
+const s2CaseM = (v, n) => html`<span class="s2-c s2-cm" title=${`pluie ${s2mm(v)} mm et neige ${s2n(n)}`}><i style=${`--p:${Math.min(1, Math.sqrt(v / 6)).toFixed(2)}`}>${s2mm(v)}</i><i class="s2-cn" style=${`--p:${Math.min(1, Math.sqrt(n / (8 * CM1))).toFixed(2)}`}>${s2mm(n)}</i></span>`;
+// colonne « Pluie, neige » : pluie seule « 24 mm » ; neige seule « 11 mm » (lavande) avec « en neige » dessous ; les deux « 20 mm + 7 mm » (bleu, lavande).
+// En mm d'eau depuis le 18/12 (avant : « 5 cm » avec « 11 mm d'eau » dessous, « 20 mm + 7 cm ») : pluie + neige = l'eau du jour (e)
+// s2Som : l'eau en tout écrite à côté de « 23 mm de pluie et 12 mm en neige » = la somme des deux chiffres affichés (35), et non l'eau arrondie à part
+// (34 : 22,6 + 11,5 = 34,1), que Raph relèverait comme une erreur d'addition (18/12)
+const s2Num = v => +s2mm(v).replace(',', '.'), s2Som = (r, sn) => r1(s2Num(r) + s2Num(sn));
+const s2Tot = (r, sn, e) => !(sn > 0) ? (r < .05 ? 'sec' : s2mm(r) + NB + 'mm')
+  : r < .2 ? html`<b class="s2-pn2">${s2mm(e)}${NB}mm</b><small>en neige</small>`
+  : html`<span class="s2-pm" title=${`${s2mm(s2Som(r, sn))} mm d’eau en tout : ${s2mm(r)} mm de pluie, ${s2mm(sn)} mm en neige`}><span class="s2-pp">${s2mm(r)}${NB}mm</span> <span class="s2-pn2">+${NB}${s2mm(sn)}${NB}mm</span></span>`;
 // ligne « Ensemble GEFS » (médiane des 31 versions, collecte) : la collecte ne donne pas sa neige ; on la tire des versions GEFS du panache, avec la règle
 // pluie / neige des scénarios (scPart) : part de neige de leur eau, par moment (tranches de 6 h) et sur le jour, appliquée à la pluie de la ligne.
-// Montrée comme pour les autres modèles : dès 1 cm dans la journée (18/12 ; avant, toujours des mm, même par −5 °C à 1 800 m)
+// Montrée comme pour les autres modèles : dès 1 cm dans la journée (18/12 ; avant, toujours des mm, même par −5 °C à 1 800 m) ; cm pour ce seuil seulement
+// (même règle que s2Jour), l'eau de cette neige (nw, nwj) pour les cases et la colonne, en mm comme partout depuis le 18/12
 const scEnsNe = (R, m, d) => { const f = R && (R.fam || []).find(x => x.id === 'gefs'); if (!f || m.r == null) return null;
   const V = R.V.filter(v => v.m >= f.debut && v.m < f.debut + f.n && v.P >= 1); if (V.length < 3) return null;
   const fr_ = ks => { let a = 0, b = 0; for (const v of V) for (const k of ks) { a += v.q[k] * (v.f ? v.f[k] : 0); b += v.q[k]; } return b > 0 ? a / b : 0; };
-  const r = CMM((d.lo + (m.dn || 0)) + 1), cm = m.r * fr_(R.kp.map((_, k) => k)) * r; if (!(cm >= 1)) return null;
+  const r = CMM((d.lo + (m.dn || 0)) + 1), nwj = m.r * fr_(R.kp.map((_, k) => k)), cm = nwj * r; if (!(cm >= 1)) return null;
   const ne = m.mo ? S2MOM.map((n, q) => { const ks = R.N.map((x, k) => x.n === n ? k : -1).filter(k => k >= 0); return ks.length && m.mo[q] != null ? m.mo[q] * fr_(ks) * r : 0; }) : null;
-  return { cm, ne }; };
+  return { cm, ne, nwj, nw: ne ? ne.map(v => v / r) : null }; };
 function S2Mod({ J, d, nous, pea, R }) {
   const det = J.mods.some(m => m.mo), NN = s2NousN(d);
   const lig = (n, sd, mo, ne, tot, lo, hi, cls = '') => html`<div class=${'s2-r' + cls}><span class="scm-n"><b>${n}</b>${sd && html`<small>${sd}</small>`}</span>
@@ -4360,10 +4405,10 @@ function S2Mod({ J, d, nous, pea, R }) {
   const ord = ['aro', 'ifs', 'arp', 'icon', 'ch2', 'gfs', 'ens'], L = [...J.mods].sort((a, b) => ord.indexOf(a.k) - ord.indexOf(b.k));
   const me = J.mods.find(m => m.k === 'ens'), EN = me ? scEnsNe(R, me, d) : null;
   return html`<div class="s2">
-    <div class=${'s2-r s2-h' + (det ? '' : ' s2-nd')}><span/>${det && html`<span class="s2-f">${S2MOM.map(m => html`<span>${m}</span>`)}</span>`}<span class="s2-p">${d.sn > 0 || EN || J.mods.some(m => m.cm > 0) ? 'Pluie, neige' : 'Pluie'}</span><span class="scm-v">Mini</span><span class="scm-v">Maxi</span></div>
-    ${NN ? lig('Notre prévision', '', det ? NN.pl : null, NN.ne, s2Tot(NN.r, cuN(NN.cm), NN.e), d.lo, d.hi, ' s2-nous' + (det ? '' : ' s2-nd'))
+    <div class=${'s2-r s2-h' + (det ? '' : ' s2-nd')}><span/>${det && html`<span class="s2-f">${S2MOM.map(m => html`<span>${m}</span>`)}</span>`}<span class="s2-p">${d.sn > 0 || EN || J.mods.some(m => m.cm > 0) ? 'Pluie, neige (mm)' : 'Pluie'}</span><span class="scm-v">Mini</span><span class="scm-v">Maxi</span></div>
+    ${NN ? lig('Notre prévision', '', det ? NN.pl : null, NN.ne, s2Tot(NN.r, NN.sn, NN.e), d.lo, d.hi, ' s2-nous' + (det ? '' : ' s2-nd'))
       : lig('Notre prévision', '', det ? nous : null, null, s2Tot(d.R || 0), d.lo, d.hi, ' s2-nous' + (det ? '' : ' s2-nd'))}
-    ${L.map(m0 => { const m = m0.k === 'ens' && EN ? { ...m0, ne: EN.ne, cm: EN.cm } : m0, S = s2Sep(m, d); return lig(S2N[m.k][0], S2N[m.k][1], S.pl, S.ne, s2Tot(S.r, S.cm > 0 ? (S.cm < 1 ? '<1' : Math.round(S.cm)) : null, S.e), d.lo + m.dn, d.hi + m.dx, det ? '' : ' s2-nd'); })}
+    ${L.map(m0 => { const m = m0.k === 'ens' && EN ? { ...m0, ne: EN.ne, cm: EN.cm, nw: EN.nw, nwj: EN.nwj } : m0, S = s2Sep(m, d); return lig(S2N[m.k][0], S2N[m.k][1], S.pl, S.ne, s2Tot(S.r, S.sn, S.e), d.lo + m.dn, d.hi + m.dx, det ? '' : ' s2-nd'); })}
     ${pea && html`<div class="s2-r s2-pe"><span class="scm-n"><b>Chances de pluie</b><small>ensemble AROME (PE-AROME)</small></span><span class="s2-f">${pea.map(v => html`<span class="s2-c s2-cp" style=${`--q:${(v / 100).toFixed(2)}`}>${v}${NB}%</span>`)}</span><span class="s2-p s2-pn">au moins 1${NB}mm en 3${NB}h</span></div>`}
   </div>`; }
 // tableau des ensembles mondiaux (repris de ScMod : une ligne par ensemble, fourchette de la moitié centrale de ses versions)
@@ -4387,7 +4432,7 @@ function ScF2({ d, c, i, x, ev }) {
   const ensP = J && J.mode === 'j' && Math.max(...J.w) > 0, fi = null;   // nouvelle fiabilité (s2Fi : accord AROME / ARPEGE / ICON) : à afficher seulement quand la liste des jours l'aura aussi, pour ne jamais montrer deux chiffres différents
   // pas encore de détail par modèle pour ce lieu (fichier m/ absent : avant la première collecte qui l'écrit, ou jour hors du fichier) : l'ancienne fenêtre
   if (L === null || (L && !J)) return html`<${ScF} d=${d} c=${c} i=${i} x=${x} ev=${ev}/>`;
-  const titre = `${MAJ(d.p.j)} ${d.p.d}`, np = (d.R || 0) < .3 ? 'temps sec' : d.sn >= 1 && d.sn >= d.rn ? `neige, ${cuN(d.sn)}${NB}cm` : `${s2mm(d.rn)}${NB}mm de pluie`;
+  const titre = `${MAJ(d.p.j)} ${d.p.d}`, np = (d.R || 0) < .3 ? 'temps sec' : d.sn >= CM1 && d.sn >= d.rn ? `neige, ${s2mm(d.sn)}${NB}mm d’eau` : `${s2mm(d.rn)}${NB}mm de pluie`;
   const sous = f3Sous(d) || (fi != null ? `Fiabilité ${s2Conf(fi)} · ${fi}${NB}% : accord d’AROME, ARPEGE et ICON${pea ? ' et de l’ensemble AROME' : ''}` : !d.conf ? `Fiabilité bonne${d.fi != null ? ` · ${d.fi}${NB}%` : ''}` : `Fiabilité ${FIA(d)[1].replace(/^moyen/, 'moyenne').replace(/^incertain/, 'incertaine')}`);
   const lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
   const liste = () => html`<ul class="sc-l">${R.S.map((s, n) => html`<li class="sc-s" style=${`--sc:${s.col}`}><span class="sc-pc"><b>${s.pc}${NB}%</b><i style=${`width:${s.pc}%`}/></span>
@@ -4555,8 +4600,8 @@ function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouver
   const qm = nous && eau >= .3 ? nous.indexOf(Math.max(...nous)) : -1, surtout = qm >= 0 && nous[qm] >= .6 * eau ? `, surtout ${S2MOML[qm]}` : '';
   // ce qui tombe, avec les mêmes chiffres que la ligne « Notre prévision » du tableau (eau totale d.R) : pluie et neige nommées chacune quand elles comptent
   // (avant : « 0 mm de pluie » un jour de neige faible, « 2,1 mm de pluie » quand le tableau disait 4,2 mm d'eau, pluie et neige mêlées)
-  const rn = d.rn || 0, sn = d.sn || 0, pa = [rn >= .2 && `${s2mm(rn)}${NB}mm de pluie`, sn >= .5 ? `${cuN(sn)}${NB}cm de neige` : sn > 0 && eau - rn >= .2 ? 'quelques flocons' : null].filter(Boolean);
-  const np = eau < .3 ? 'temps sec' : (pa.length ? pa.join(' et ') : `${s2mm(eau)}${NB}mm de précipitations`) + (pa.length === 2 ? ` (${s2mm(eau)}${NB}mm d’eau en tout)` : '') + surtout;
+  const rn = d.rn || 0, sn = d.sn || 0, pa = [rn >= .2 && `${s2mm(rn)}${NB}mm de pluie`, sn >= .5 * CM1 ? `${s2mm(sn)}${NB}mm en neige` : sn > 0 && eau - rn >= .2 ? 'quelques flocons' : null].filter(Boolean);
+  const np = eau < .3 ? 'temps sec' : (pa.length ? pa.join(' et ') : `${s2mm(eau)}${NB}mm de précipitations`) + (pa.length === 2 ? ` (${s2mm(sn >= .5 * CM1 ? s2Som(rn, sn) : eau)}${NB}mm d’eau en tout)` : '') + surtout;
   const chance = !pea ? null : qm >= 0 ? `Chances de pluie ${S2MOML[qm]} : ${pea[qm]}${NB}%` : Math.max(...pea) >= 20 ? `Chances de pluie : ${Math.max(...pea)}${NB}% au plus (${S2MOML[pea.indexOf(Math.max(...pea))]})` : null;
   const lab = n => { const s = R.S[n], a = R.S[0]; return n === 0 ? (R.S[1] && R.S[1].pc === a.pc ? 'Aussi probable' : R.S.length === 1 ? 'Toutes les versions' : 'Le plus probable') : a.pc === s.pc ? 'Aussi probable' : a.pc - s.pc <= 10 ? 'Presque aussi probable' : s.pc >= 25 ? 'Possible' : 'Moins probable'; };
   const liste = () => html`<ul class="sc-l">${R.S.map((s, n) => html`<li class="sc-s" style=${`--sc:${s.col}`}><span class="sc-pc"><b>${s.pc}${NB}%</b><i style=${`width:${s.pc}%`}/></span>
@@ -4735,7 +4780,7 @@ const LEG7SW = c => html`<i class="t7lsw" style=${`background:${c}`} aria-hidden
 const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?</summary><ul>
   <li><b>Courbe</b> : température à l’heure indiquée, à la même échelle tous les jours (un degré a partout la même hauteur).</li>
   <li><b>Ressenti</b> (ligne sous la courbe) : température ressentie avec le vent, quand elle est d’au moins 3° plus froide.</li>
-  <li>${LEG7SW('#4E8FEA')}${LEG7SW('#B7A2FF')}<b>Barres</b> : pluie sur le créneau (bleu) ou neige en cm (lavande), plus pâles quand elle est peu probable ; risque en % quand il est incertain.</li>
+  <li>${LEG7SW('#4E8FEA')}${LEG7SW('#B7A2FF')}<b>Barres</b> : pluie (bleu) ou neige (lavande) sur le créneau, en mm d’eau, plus pâles quand elle est peu probable ; risque en % quand il est incertain.</li>
   <li><b>Petite goutte</b> : risque de pluie alors que rien n’est prévu (dès 50${NB}%, écrit dans la ligne pluie).</li>
   ${LPN1 ? html`<li><b>Neige dès</b> (régions de montagne) : altitude à partir de laquelle il tombe surtout de la neige, écrite à chaque créneau où il tombe quelque chose ; <b>case lavande avec un flocon</b> : il neige au niveau du lieu (plus pâle : pluie et neige mêlées).</li>` : html`<li><b>Flocon</b> (régions de montagne) : « neige dès », en mètres, altitude à partir de laquelle il tombe surtout de la neige ; pluie et neige mêlées sur environ 250${NB}m en dessous, pluie plus bas (d’après AROME tant qu’il la donne, environ deux jours, puis estimée 300 à 375${NB}m sous l’iso 0).</li>`}
   <li><b>Vent</b> : moyen et rafales en km/h (flèche : vers où il souffle), en couleur dès 40${NB}km/h de rafales.</li>
@@ -4748,7 +4793,7 @@ const LEG7 = html`<details class="t7leg t7lg"><summary>Comment lire ce tableau ?
 // jours 8 à 10 que le mélange de modèles ne couvre pas (collecte ancienne ou échéance manquante) : une ligne par jour, tendance seulement (mini, maxi, cumul, écart entre les scénarios de l'ensemble)
 const TendJ = ({ T }) => html`<div class="t7d t7td">${T.map(o => { const t = o.t; return html`<div class="t7jh t7th"><span class="t7jd"><b>${MAJ(o.p.j)} ${o.p.d}</b><small class="t7f"><i style="background:#D9653B"/>tendance</small></span>
   <span class="t7jx">${t ? html`${t.x}${t.sp != null && isFinite(t.sp) && html` <span class="t7sp">· écart entre scénarios ±${NB}${t.sp}°</span>`}` : 'Pas de prévision disponible pour ce jour'}</span>
-  <span class="t7ti">${t ? html`<${Ic} n=${t.im} s=${32}/>` : ''}</span><span class="t7jm">${t ? html`<span class="mu">${fr(t.lo)}°</span> / <b>${fr(t.hi)}°</b>${t.R >= 1 ? html`<br/><b class=${t.ne ? 'qn' : 'qp'}>${t.mx ? 'jusqu’à ' : ''}${cu(t.R)}${NB}${t.ne ? 'cm' : 'mm'}</b>` : ''}` : '–'}</span></div>`; })}</div>`;
+  <span class="t7ti">${t ? html`<${Ic} n=${t.im} s=${32}/>` : ''}</span><span class="t7jm">${t ? html`<span class="mu">${fr(t.lo)}°</span> / <b>${fr(t.hi)}°</b>${t.R >= 1 ? html`<br/><b class=${t.ne ? 'qn' : 'qp'}>${t.mx ? 'jusqu’à ' : ''}${cu(t.R)}${NB}mm</b>` : ''}` : '–'}</span></div>`; })}</div>`;
 /* ---------- les prochains jours en graphique (bouton à droite du titre) : panneaux superposés sur le même axe du temps, comme un météogramme ----------
    De maintenant à la fin du 10e jour, avec les mêmes données que le tableau : heure par heure (AROME) tant que le tableau l'utilise, puis le mélange
    de modèles toutes les 3 h et 6 h. Rien au-delà du dernier jour du tableau. Une courbe par série, une échelle par panneau (jamais deux échelles sur un panneau). */
@@ -4793,8 +4838,8 @@ const G10T = html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" st
 const g10interp = (pts, t, f) => { for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (t >= a.t && t <= b.t) { const u = f(a), v = f(b); return u == null || v == null ? null : u + (v - u) * (t - a.t) / (b.t - a.t); } } return null; };
 function g10v2(S, c, pts, E) {
   const t0 = pts[0].t, l = pts[pts.length - 1], tN = l.t + l.dt * 36e5, h1 = pts.find(q => q.dt > 1), tS = h1 ? h1.t : t0 + 24 * 36e5, out = { bt: [], bq: [], M: 0, src: '', qs: [], ln: [], pas: [], z: zde(c) };
-  // pluie et neige : cumul de neige (eau) et centimètres, pas à pas
-  let qs = 0, qc = 0; out.cm = []; pts.forEach(q => { qs += q.Sn || 0; qc += (q.Sn || 0) * CMM(q.T); out.qs.push(r1(qs)); out.cm.push(qc); });
+  // pluie et neige : cumul de neige (eau), pas à pas
+  let qs = 0; pts.forEach(q => { qs += q.Sn || 0; out.qs.push(r1(qs)); });   // cumul de l'eau tombée en neige (mm ; plus de cm depuis le 18/12)
   // changements de pas de la prévision (1 h → 3 h → 6 h)
   pts.forEach((q, j) => { if (j && Math.round(q.dt) !== Math.round(pts[j - 1].dt) && q.dt > 1 && j < pts.length - 1) out.pas.push([q.t, Math.round(q.dt)]); });
   // limite pluie-neige : même source que « Neige dès » (heures AROME : hpVal ; pas du mélange : l7 de la collecte, sinon iso 0 − 300 / 375 m), quand il tombe quelque chose
@@ -4821,8 +4866,8 @@ const g10bande = (B, X, Y, col) => { if (B.length < 2) return null; const z = (i
 const g10op = q => q.Rq == null || q.Rq >= 70 ? 1 : q.Rq >= 40 ? .6 : .35;   // barre plus pâle quand la pluie est peu probable (risque PE-AROME, heures AROME seulement)
 const g10at = (B, t) => { if (!B.length || t < B[0].t || t > B[B.length - 1].t) return null; for (let i = 0; i < B.length - 1; i++) if (t <= B[i + 1].t) { const a = B[i], b = B[i + 1], u = (t - a.t) / (b.t - a.t || 1); return a.q.map((v, j) => v + (b.q[j] - v) * u); } return B[B.length - 1].q; };
 const G10V2V = {
-  r: (o, j, V) => { const ps = o.dt > 1 ? ` en ${o.dt}${NB}h` : ''; if (!(o.R >= .05)) return 'pas de pluie' + ps; if (o.Sn > o.R * .5) { const cm = (o.Sn || 0) * CMM(o.T); return `${cm >= 1 ? fr(Math.round(cm)) : fr(r1(cm))}${NB}cm de neige${ps}`; } return fr(r1(o.R)) + NB + 'mm' + ps; },
-  q: (o, j, V) => { const cm = V.cm[j]; return fr(o.Q) + NB + 'mm' + (cm >= .5 ? `, dont ${fr(Math.round(cm))}${NB}cm de neige` : ''); },
+  r: (o, j, V) => { const ps = o.dt > 1 ? ` en ${o.dt}${NB}h` : ''; if (!(o.R >= .05)) return 'pas de pluie' + ps; if (o.Sn > o.R * .5) return `${fr(r1(o.R))}${NB}mm, en neige${ps}`; return fr(r1(o.R)) + NB + 'mm' + ps; },   // neige : l'eau du pas, en mm (18/12 ; avant, des cm)
+  q: (o, j, V) => { const n = V.qs[j]; return fr(o.Q) + NB + 'mm' + (n >= .5 * CM1 ? `, dont ${fr(n < 10 ? r1(n) : Math.round(n))}${NB}mm en neige` : ''); },
   z: (o, j, V) => G10V.z(o) + (V.ln[j] != null ? ` · neige dès ${NBm(V.ln[j])}${NB}m` : '') };
 const g10bul = (q, j, V) => { const t = q.t + (q.dt > 1 ? q.dt * 18e5 : 0), bt = g10at(V.bt, q.t), bq = g10at(V.bq, q.t + q.dt * 36e5); if (!bt && !bq) return null;
   return html`<small class="g10-ve">Selon les ${V.M} versions${bt ? html`<br/>température : ${fr(Math.round(bt[0]))} à ${fr(Math.round(bt[3]))}${NB}°C` : ''}${bq ? html`<br/>cumul : ${fr(Math.round(bq[0]))} à ${fr(Math.round(bq[3]))}${NB}mm` : ''}</small>`; };
@@ -4955,10 +5000,11 @@ const P37 = 7, T7A = 9, T7m = 2.4;
    simulée ; ?evol=demo-rien : rien de notable. Les valeurs « avant » des démonstrations sont fabriquées à partir de la prévision actuelle.
    Seuls les 7 premiers jours sont comparés (au-delà, la prévision bouge trop d'un calcul à l'autre pour que ce soit une information). */
 const EVQ = (() => { try { return new URLSearchParams(location.search).get('evol'); } catch (e) { return null; } })(), EVK = 'embellie-evol', EVT = 2 * 36e5;
-// par jour : [maxi, mini, pluie mm, neige cm, rafale maxi km/h, maxi et mini du tableau du jour]. Le maxi et le mini cités sont ceux du tableau (créneaux de
+// par jour : [maxi, mini, pluie mm, neige (mm d'eau), rafale maxi km/h, maxi et mini du tableau du jour, 1 = neige en mm]. Neige en cm jusqu'au 18/12 :
+// un relevé sans le 1 final la garde en cm, convertie à la lecture (× CM1) pour ne pas annoncer un faux changement. Le maxi et le mini cités sont ceux du tableau (créneaux de
 // 3 ou 6 h, pasN) : avant, ceux des heures (d.hi, d.lo), parfois 1° au-delà de toutes les cases (« max 12° » au-dessus d'un tableau qui monte à 11°, audit du 18/12)
 const evTab = (d, i) => { const L = pasN(d, i < P37 ? 3 : 6); return L.length ? [Math.max(...L.map(o => o.t)), Math.min(...L.map(o => o.t))] : [d.hi, d.lo]; };
-const evSnap = K => { const j = {}; K.forEach((d, i) => { j[d.p.k] = [d.hi, d.lo, r1(d.rn || 0), r1(d.sn || 0), d.g ?? null, ...evTab(d, i)]; }); return j; };
+const evSnap = K => { const j = {}; K.forEach((d, i) => { j[d.p.k] = [d.hi, d.lo, r1(d.rn || 0), r1(d.sn || 0), d.g ?? null, ...evTab(d, i), 1]; }); return j; };
 // Référence (correction du 17/12, remarque de Raph) : la dernière version de la prévision (D.run) que ce navigateur a montrée pour ce lieu, autre que celle
 // affichée. Avant : le dernier relevé d'au moins 2 h, et une visite moins de 2 h après la précédente n'était pas retenue ; un changement déjà montré
 // (visite de 18 h -> données de 18 h 30) revenait donc à la visite suivante (20 h), comparé de nouveau à 18 h. Chaque relevé garde sa version (r) ;
@@ -4983,13 +5029,13 @@ const evDemo = (K, q) => { const j = evSnap(K); if (q === 'demo-rien') return j;
 // tons : bleu plus humide, sable plus sec, orangé plus doux, bleu-vert plus frais, violet neige, ardoise vent
 const EVC = { hum: ['plus humide', 'p', 1], sec: ['plus sec', 's', -1], nei: ['plus de neige', 'n', 1], nei0: ['moins de neige', 's', -1], dx: ['plus doux', 'c', 1], dx1: ['un peu plus doux', 'c', 1],
   fr: ['plus frais', 'f', -1], fr1: ['un peu plus frais', 'f', -1], ndx: ['nuit plus douce', 'c', 1], nfr: ['nuit plus froide', 'f', -1], vt: ['plus venté', 'v', 1], vt0: ['moins venté', 's', -1] };
-// écarts « notables » : neige ±2 cm et du simple au double, ou qui apparaît / disparaît (1 cm) ; pluie ±3 mm et du simple au double, ou jour sec qui devient
+// écarts « notables » : neige ±2,7 mm d'eau (2 cm avant le 18/12) et du simple au double, ou qui apparaît / disparaît (1,3 mm, 1 cm avant) ; pluie ±3 mm et du simple au double, ou jour sec qui devient
 // pluvieux (moins de 0,5 mm contre au moins 2 mm) ; maxi ±2° ; rafales ±15 km/h quand l'une des deux atteint 40 ; mini ±3° (si le maxi n'a pas bougé). Deux au plus par jour.
 const evDiff = (K, ref) => { const out = [], net = (a, b, s) => Math.abs(b - a) >= s && Math.abs(b - a) >= .5 * Math.max(a, b);
-  const mm = v => v < .2 ? 'pas de pluie' : `${cu(v)}${NB}mm`, cm = v => v < .2 ? 'pas de neige' : `${cu(v)}${NB}cm`, dg = v => `${fr(Math.round(v))}°`;
+  const mm = v => v < .2 ? 'pas de pluie' : `${cu(v)}${NB}mm`, cm = v => v < .2 ? 'pas de neige' : `${cu(v)}${NB}mm`, dg = v => `${fr(Math.round(v))}°`;
   // maxi et mini : ceux du tableau (evTab) ; relevé d'avant ce changement (5 valeurs, maxi et mini des heures) : températures non comparées
-  K.forEach((d, i) => { const o = ref[d.p.k]; if (!o) return; const [, , p1, n1, g1] = o, tb = o.length >= 7, [h1, l1] = tb ? [o[5], o[6]] : [NaN, NaN], [h2, l2] = evTab(d, i), p2 = r1(d.rn || 0), n2 = r1(d.sn || 0), g2 = d.g ?? null, L = [];
-    if (net(n1, n2, 2) || Math.min(n1, n2) < .2 && Math.max(n1, n2) >= 1) L.push({ c: n2 > n1 ? 'nei' : 'nei0', v: `${cm(n2)} au lieu de ${n1 < .2 ? 'rien' : cm(n1)}` });
+  K.forEach((d, i) => { const o = ref[d.p.k]; if (!o) return; const [, , p1, n0, g1] = o, n1 = o[7] === 1 ? n0 : r1(n0 * CM1), tb = o.length >= 7, [h1, l1] = tb ? [o[5], o[6]] : [NaN, NaN], [h2, l2] = evTab(d, i), p2 = r1(d.rn || 0), n2 = r1(d.sn || 0), g2 = d.g ?? null, L = [];
+    if (net(n1, n2, 2 * CM1) || Math.min(n1, n2) < .2 && Math.max(n1, n2) >= CM1) L.push({ c: n2 > n1 ? 'nei' : 'nei0', v: `${cm(n2)} au lieu de ${n1 < .2 ? 'rien' : cm(n1)}` });
     if (net(p1, p2, 3) || Math.min(p1, p2) < .5 && Math.max(p1, p2) >= 2) L.push({ c: p2 > p1 ? 'hum' : 'sec', v: `${mm(p2)} au lieu de ${mm(p1)}` });
     const dh = Math.round(h2) - Math.round(h1), dl = Math.round(l2) - Math.round(l1);
     if (Math.abs(dh) >= 2) L.push({ c: dh > 0 ? (dh >= 3 ? 'dx' : 'dx1') : (dh <= -3 ? 'fr' : 'fr1'), v: `max ${dg(h2)} au lieu de ${dg(h1)}` });
@@ -5148,17 +5194,18 @@ const FilTrame = (F, g) => { const { SL, J, W } = F, P = SL.filter(s => s.o), X7
   </svg>`; };
 
 // ce qui a changé depuis la dernière visite (mémorisé dans ce navigateur, par lieu) : le dernier relevé d'au moins FILT (2 h) sert de référence
-const filSnap = F => { const j = {}; F.D8.forEach(d => { j[d.p.k] = [d.hi, d.lo, r1(d.rn || 0), r1(d.sn || 0)]; }); F.T.forEach(t => { j[t.p.k] = [t.hi, t.lo, t.ne ? 0 : r1(t.R || 0), t.ne ? r1(t.R || 0) : 0]; }); return j; };
+// neige en mm d'eau depuis le 18/12 (5e valeur 1) ; relevé plus ancien : la neige des jours détaillés était en cm, convertie à la lecture (filDiff)
+const filSnap = F => { const j = {}; F.D8.forEach(d => { j[d.p.k] = [d.hi, d.lo, r1(d.rn || 0), r1(d.sn || 0), 1]; }); F.T.forEach(t => { j[t.p.k] = [t.hi, t.lo, t.ne ? 0 : r1(t.R || 0), t.ne ? r1(t.R || 0) : 0, 1]; }); return j; };
 const filMemo = (id, j) => { let M = {}; try { M = JSON.parse(localStorage.getItem(FILK)) || {}; } catch { M = {}; } if (!M || typeof M !== 'object') M = {};
   const now = Date.now(), H = Array.isArray(M[id]) ? M[id].filter(o => o && o.t && o.j && o.t <= now) : [], ref = H.filter(o => now - o.t >= FILT).pop() || null;
   if (!H.length || now - H[H.length - 1].t >= FILT) H.push({ t: now, j }); M[id] = H.slice(-3);
   const ks = Object.keys(M).filter(k => Array.isArray(M[k]) && M[k].length).sort((a, b) => M[b][M[b].length - 1].t - M[a][M[a].length - 1].t).slice(0, 12), M2 = {}; ks.forEach(k => { M2[k] = M[k]; });
   try { localStorage.setItem(FILK, JSON.stringify(M2)); } catch { } return ref; };
-const filDiff = (F, ref) => { const out = {}; if (!ref) return out; const mmT = v => v < .2 ? 'sec' : cu(v) + NB + 'mm', cmT = v => v < .2 ? '0' + NB + 'cm' : cu(v) + NB + 'cm';
-  [...F.D8, ...F.T].forEach(d => { const o = ref.j[d.p.k]; if (!o) return; const [h1, l1, p1, n1] = o, h2 = d.hi, l2 = d.lo, p2 = r1(d.rn != null ? d.rn : d.ne ? 0 : d.R || 0), n2 = r1(d.sn != null ? d.sn : d.ne ? d.R || 0 : 0);
+const filDiff = (F, ref) => { const out = {}; if (!ref) return out; const mmT = v => v < .2 ? 'sec' : cu(v) + NB + 'mm', cmT = v => v < .2 ? '0' + NB + 'mm' : cu(v) + NB + 'mm';
+  [...F.D8, ...F.T].forEach(d => { const o = ref.j[d.p.k]; if (!o) return; const [h1, l1, p1, n0] = o, n1 = o[4] === 1 || !F.D8.includes(d) ? n0 : r1(n0 * CM1), h2 = d.hi, l2 = d.lo, p2 = r1(d.rn != null ? d.rn : d.ne ? 0 : d.R || 0), n2 = r1(d.sn != null ? d.sn : d.ne ? d.R || 0 : 0);
     const net = (a, b, s) => Math.abs(b - a) >= s && Math.abs(b - a) >= .5 * Math.max(a, b);
     let m = null;
-    if (net(n1, n2, 2)) m = { u: n2 > n1 ? 1 : -1, t: n2 > n1 ? 'plus de neige' : 'moins de neige', v: `${cmT(n1)} → ${cmT(n2)}` };
+    if (net(n1, n2, 2 * CM1)) m = { u: n2 > n1 ? 1 : -1, t: n2 > n1 ? 'plus de neige' : 'moins de neige', v: `${cmT(n1)} → ${cmT(n2)}` };   // 2 cm avant le 18/12 : 2,7 mm d'eau
     else if (net(p1, p2, 3)) m = { u: p2 > p1 ? 1 : -1, t: p2 > p1 ? 'plus de pluie' : 'moins de pluie', v: `${mmT(p1)} → ${mmT(p2)}` };
     else if (Math.abs(h2 - h1) >= 3) m = { u: h2 > h1 ? 1 : -1, t: h2 > h1 ? 'plus doux' : 'plus frais', v: `max ${fr(h1)} → ${fr(h2)}°` };
     else if (Math.abs(l2 - l1) >= 3) m = { u: l2 > l1 ? 1 : -1, t: l2 > l1 ? 'nuit plus douce' : 'nuit plus froide', v: `min ${fr(l1)} → ${fr(l2)}°` };
@@ -5172,7 +5219,7 @@ const useBus = bus => { const [k, setK] = useState(bus.k ?? -1); useEffect(() =>
 function FilJours({ F, bus, va, ch }) { const k = useBus(bus);
   const cur = k >= 0 && F.SL[k] ? F.SL[k].i : -1;
   return html`<div class="fl-js" style=${`--n:${F.J.length}`}>${F.J.map(j => { const d = j.d, m = ch[d.p.k], R = j.tend ? (d.ne ? 0 : d.R) : d.rn, N = j.tend ? (d.ne ? d.R : 0) : d.sn;
-    const lab = `${MAJ(d.p.j)} ${d.p.d} : ${j.tend ? 'tendance, ' : ''}${CIEL[d.im] || d.x || ''}, de ${fr(d.lo)} à ${fr(d.hi)}°${N >= .2 ? `, ${cu(N)} cm de neige` : R >= .2 ? `, ${cu(R)} mm de pluie` : ''}${m ? `, a changé depuis ta visite : ${m.t}` : ''}`;
+    const lab = `${MAJ(d.p.j)} ${d.p.d} : ${j.tend ? 'tendance, ' : ''}${CIEL[d.im] || d.x || ''}, de ${fr(d.lo)} à ${fr(d.hi)}°${N >= .2 ? `, neige : ${cu(N)} mm d’eau` : R >= .2 ? `, ${cu(R)} mm de pluie` : ''}${m ? `, a changé depuis ta visite : ${m.t}` : ''}`;
     return html`<button type="button" class=${'fl-j' + (j.i === cur ? ' on' : '') + (j.sur ? ' sur' : '') + (j.i === 7 ? ' s7' : '') + (m ? ' fl-chg' : '')} aria-current=${j.i === cur ? 'true' : undefined} aria-label=${lab} onClick=${() => va(filJ(F, j.i), 1)}>
       <span class="fl-jn">${d.p.j.slice(0, 3)}.</span><b class="fl-jd">${d.p.d}</b>${m && html`<i class="fl-jc" aria-hidden="true"/>`}
       <img src=${'img/' + d.im + '.svg'} alt="" width="26" height="26"/><b class="fl-jh">${fr(d.hi)}°</b><span class="fl-jl">${fr(d.lo)}°</span>
@@ -5189,7 +5236,7 @@ function FilLect({ F, bus, PH, c }) { const k = useBus(bus);
     ${fa && html`<span class="fl-fi"><i style=${`background:${fa[0]}`}/>${fa[1]}</span>`}${s.i < 7 && !J.tend && html`<a class="fl-dj" href=${`#jour-${c.id}-${s.i}`} onClick=${e => { e.preventDefault(); go(`jour-${c.id}-${s.i}`); }}>Détail du jour</a>`}</p>`;
   if (!s.o) { const t = s.t; return html`<div class="fl-lc" style=${`--ph:${PH}px`}>${tete}<div class="fl-l1"><img src=${'img/' + t.im + '.svg'} alt="" width="40" height="40"/><b class="fl-t">${fr(t.lo)} à ${fr(t.hi)}°</b>
     <span class="fl-c">${t.x}<small>Simple tendance (modèle américain GFS et son ensemble)${t.sp != null && isFinite(t.sp) ? `, écart entre scénarios ±${NB}${t.sp}°` : ''}</small></span></div>
-    <dl class="fl-f"><div><dt>${t.ne ? 'Neige' : 'Pluie'}</dt><dd>${t.R >= 1 ? `${t.mx ? 'jusqu’à ' : ''}${cu(t.R)}${NB}${t.ne ? 'cm' : 'mm'}` : 'peu ou pas'}<small>sur la journée</small></dd></div></dl></div>`; }
+    <dl class="fl-f"><div><dt>${t.ne ? 'Neige' : 'Pluie'}</dt><dd>${t.R >= 1 ? `${t.mx ? 'jusqu’à ' : ''}${cu(t.R)}${NB}mm` : 'peu ou pas'}<small>sur la journée</small></dd></div></dl></div>`; }
   const o = s.o, n = JN7(o.im, s.nt), r = iso7(o, F.z), y = o.R >= .2, q = y ? rq7(o) : rq7s(o), rs = o.f != null && o.t - o.f >= 3, b = s.b;
   const fx = [[o.vg ? 'Pluie verglaçante' : o.ne ? 'Neige' : 'Pluie', y ? html`<span style=${`color:${PLF(o)[1]}`}>${mm7(o)}</span>` : o.R >= .05 ? 'gouttes' : 'sec', q != null ? `risque ${q}${NB}%` : ''],
     ['Vent', o.w < 2 ? 'calme' : html`${o.a != null && FLF(o.a)}${o.w}${NB}km/h`, html`<span class=${o.gu >= 70 ? 'g2' : o.gu >= FILV ? 'g1' : ''}>rafales ${o.gu}</span>`],
@@ -5202,7 +5249,7 @@ function FilLect({ F, bus, PH, c }) { const k = useBus(bus);
 
 // version lisible par les lecteurs d'écran : un résumé par jour et ses créneaux, en phrases
 const FilA11y = ({ F }) => html`<div class="vh">${F.J.map(j => { const d = j.d;
-  if (j.tend) return html`<p>${MAJ(d.p.j)} ${d.p.d}, tendance : ${d.x}, de ${fr(d.lo)} à ${fr(d.hi)}°${d.R >= 1 ? `, ${cu(d.R)} ${d.ne ? 'cm de neige' : 'mm de pluie'}` : ''}.</p>`;
+  if (j.tend) return html`<p>${MAJ(d.p.j)} ${d.p.d}, tendance : ${d.x}, de ${fr(d.lo)} à ${fr(d.hi)}°${d.R >= 1 ? `, ${d.ne ? `neige : ${cu(d.R)} mm d’eau` : `${cu(d.R)} mm de pluie`}` : ''}.</p>`;
   const l = F.SL.filter(s => s.i === j.i && s.o);
   return html`<h3>${MAJ(d.p.j)} ${d.p.d}${j.sur ? ', prévision moins sûre' : ''} : ${d.x}, de ${fr(d.lo)} à ${fr(d.hi)}°</h3><ul>${l.map(s => { const o = s.o, r = iso7(o, F.z), n = JN7(o.im, s.nt);
     return html`<li>${hh7(o.h)} : ${CIEL[n] || ''}, ${fr(Math.round(o.t))}°${o.f != null && o.t - o.f >= 3 ? `, ressenti ${fr(Math.round(o.f))}°` : ''}, ${o.R >= .2 ? `${o.ne ? 'neige' : 'pluie'} ${mm7(o)}` : 'sec'}, vent ${o.w}${NB}km/h${o.a != null ? ' ' + DE7[Math.round(o.a / 45) % 8] : ''}, rafales ${o.gu}${r.v != null ? `, iso 0 ${z07(r.v)}` : ''}${o.ln != null ? `, neige dès ${NBm(o.ln)} m` : ''}${o.pm != null ? `, ${Math.round(o.pm)} hPa` : ''}.</li>`; })}</ul>`; })}</div>`;
@@ -5401,9 +5448,9 @@ function autour(c, S, J) {
   const cr = J.crues; if (cr && cr.rivieres && cr.bbox) { const b = cr.bbox; let m = null, md = 35; for (const r of cr.rivieres) { const d = dkm(c.la, c.lo, b[3] - r.y * (b[3] - b[1]), b[0] + r.x * (b[2] - b[0])); if (d < md) { md = d; m = r; } }
     const vg = cr.vigilance; if (m) A.push({ k: 'crue', t: 'Rivière', f: `${MAJ(m.art === 'l’' ? 'l’' : m.art + ' ')}${m.riviere} à ${m.ville} ${Math.abs(m.h24) < .05 ? 'stable' : (m.h24 > 0 ? 'monte' : 'baisse') + ` de ${Math.round(Math.abs(m.h24) * 100)}${NB}cm en 24${NB}h`}`, s: m.mot, h: '#crues', img: 'crues/vigilance.webp', b, n: m.h24 >= .5 ? 1 : 0 });
     else calme.push(['crues', 'crues', vg && vg.niveau_max !== 'vert' ? vg.phrase : 'pas de vigilance crues']); }
-  const m = typeof massifDe === 'function' && c.la != null ? massifDe(c.la, c.lo) : null, sn = W.find(d => d.sn >= .5);
-  if (m && m.rmax) A.push({ k: 'neige', t: 'Montagne', f: `Avalanche ${m.n} : ${m.rmax} sur 5, ${AVN[m.rmax].toLowerCase()}`, s: sn ? `Neige ${sn.p.j} ici (${cu(sn.sn)}${NB}cm)` : 'Enneigement et prévisions des stations', h: '#montagne', ph: 'neigeski', n: m.rmax >= 3 ? 1 : 0 });
-  else if (sn) A.push({ k: 'neige', t: 'Neige', f: `Neige ${sn.p.j} (${cu(sn.sn)}${NB}cm)`, h: '#montagne', ph: 'neigeski' });
+  const m = typeof massifDe === 'function' && c.la != null ? massifDe(c.la, c.lo) : null, sn = W.find(d => d.sn >= .5 * CM1);   // neige en mm d'eau depuis le 18/12 (0,5 cm avant : 0,7 mm)
+  if (m && m.rmax) A.push({ k: 'neige', t: 'Montagne', f: `Avalanche ${m.n} : ${m.rmax} sur 5, ${AVN[m.rmax].toLowerCase()}`, s: sn ? `Neige ${sn.p.j} ici (${cu(sn.sn)}${NB}mm d’eau)` : 'Enneigement et prévisions des stations', h: '#montagne', ph: 'neigeski', n: m.rmax >= 3 ? 1 : 0 });
+  else if (sn) A.push({ k: 'neige', t: 'Neige', f: `Neige ${sn.p.j} (${cu(sn.sn)}${NB}mm d’eau)`, h: '#montagne', ph: 'neigeski' });
   const ci = J.ciel; if (ci) { const ks = []; for (let k = h0; k < N; k++) { const p = P(k); if ((p.k === pk && p.h >= 20) || (p.k !== pk && p.h <= 2 && k - h0 < 14)) ks.push(k); } const cc = ks.length ? moy(ks.map(k => S.c[k])) : null, es = (ci.essaims || []).find(e => e.actif && e.jours_avant_pic != null && Math.abs(Math.round((Date.parse(e.pic) - Date.parse(oj)) / 864e5)) <= 2);
     const ici = cc == null ? '' : cc < .35 ? 'ciel dégagé ici' : cc < .75 ? 'ciel partagé ici' : 'ciel couvert ici', jp = es ? Math.round((Date.parse(es.pic) - Date.parse(oj)) / 864e5) : 0;
     A.push({ k: 'lune', t: 'Ciel de nuit', f: es ? `${es.nom} : pic ${jp <= 0 ? 'cette nuit' : jp === 1 ? 'demain soir' : 'dans ' + jp + ' jours'}` : (ci.titre || 'Ciel de nuit'), s: (ici ? MAJ(ici) + ' ce soir' : '') + (es && es.conseil ? (ici ? ' · ' : '') + es.conseil.split(':')[0].toLowerCase() : ''), h: '#ciel', ph: es ? 'meteores' : 'ciel' }); }
@@ -5568,10 +5615,10 @@ function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
 function Jours10({ c }) {
   const S = serie(c), A = apres7(S), JX = A.filter(o => o.j).map(o => o.j), TD = A.filter(o => !o.j && o.t).map(o => o.t), tous = [...S.week, ...JX, ...TD], lo = Math.min(...tous.map(d => d.lo)), hi = Math.max(...tous.map(d => d.hi)), SC = [lo - 1, hi + 1], Q = v => (v - SC[0]) / (SC[1] - SC[0]) * 100;
   // contenu d'une ligne : les 7 jours (cliquables, vers le détail du jour) et les jours 8 à 10 du mélange de modèles
-  const L = d => html`<strong>${d.d}</strong><${Ic} n=${d.im} s=${38} v=${d.g >= VF}/><span class="x">${d.x}${d.so != null && d.so >= .5 && html`<span class="sol"> · ${Math.round(d.so)}${NB}h de soleil</span>`}${d.rn >= .2 && html`<span class="xm qp"> · ${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + ' mm'}</span>`}${d.sn >= .2 && html`<span class="xm qn"> · ${d.fsn ? txQ(d.fsn, 'cm') : cuN(d.sn) + ' cm'}</span>`}${d.fx && html`<span class="xm fq"> · max ${fr(d.fx[0])} à ${fr(d.fx[1])}°</span>`}${d.g >= 50 && html`<span class="xm"> · <span class=${d.g >= 70 ? 'gs g2' : 'gs g1'}>rafales ${d.g}</span></span>`}${d.conf && html` <em class="inc">${d.conf}</em>`}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.rn >= .2 && html`<span class="qp">${cu(d.rn)} mm</span>`}${d.sn >= .2 && html`<span class="qn">${cuN(d.sn)} cm</span>`}</span><span class="r q"><span class=${d.g >= 70 ? 'gs g2' : d.g >= 50 ? 'gs g1' : 'gs'}>rafales ${d.g}</span></span>`;
+  const L = d => html`<strong>${d.d}</strong><${Ic} n=${d.im} s=${38} v=${d.g >= VF}/><span class="x">${d.x}${d.so != null && d.so >= .5 && html`<span class="sol"> · ${Math.round(d.so)}${NB}h de soleil</span>`}${d.rn >= .2 && html`<span class="xm qp"> · ${d.frn ? txQ(d.frn, 'mm') : cu(d.rn) + ' mm'}</span>`}${d.sn >= .2 && html`<span class="xm qn"> · ${d.fsn ? txQ(d.fsn, 'mm') : cu(d.sn) + ' mm'}</span>`}${d.fx && html`<span class="xm fq"> · max ${fr(d.fx[0])} à ${fr(d.fx[1])}°</span>`}${d.g >= 50 && html`<span class="xm"> · <span class=${d.g >= 70 ? 'gs g2' : 'gs g1'}>rafales ${d.g}</span></span>`}${d.conf && html` <em class="inc">${d.conf}</em>`}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.rn >= .2 && html`<span class="qp">${cu(d.rn)} mm</span>`}${d.sn >= .2 && html`<span class="qn">${cu(d.sn)} mm</span>`}</span><span class="r q"><span class=${d.g >= 70 ? 'gs g2' : d.g >= 50 ? 'gs g1' : 'gs'}>rafales ${d.g}</span></span>`;
   return html`<main class="wrap"><section class="sj" style="margin-top:18px" data-nosnippet><p class="jnav2"><a href=${'#ville-' + c.id}>‹ ${c.n}</a></p><h2 style="margin-bottom:14px">Les 10 prochains jours à ${c.n}</h2>${S.week.map((d, i) => html`<button type="button" class="wk" onClick=${() => go(`jour-${c.id}-${i}`)} aria-label=${`Détail du ${d.p.j} ${d.p.d}`}>${L(d)}</button>`)}
     ${JX.length > 0 && html`<p class="tsep"><strong>Au-delà d’une semaine, la prévision est moins sûre</strong></p>${JX.map(d => html`<div class="wk">${L(d)}</div>`)}`}
-    ${TD.length > 0 && html`<p class="tsep"><strong>Ensuite, tendance moins fiable</strong></p>${TD.map(d => html`<div class="wk wt"><strong>${d.d}</strong><${Ic} n=${d.im} s=${32}/><span class="x">${d.R >= 1 ? html`<span class=${d.ne ? 'xm qn' : 'xm qp'}>${d.mx ? 'jusqu’à ' : ''}${cu(d.R)} ${d.ne ? 'cm' : 'mm'}</span>` : ''}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.R >= 1 ? html`<span class=${d.ne ? 'qn' : 'qp'}>${cu(d.R)} ${d.ne ? 'cm' : 'mm'}</span>` : ''}</span><span class="r q"></span></div>`)}`}
+    ${TD.length > 0 && html`<p class="tsep"><strong>Ensuite, tendance moins fiable</strong></p>${TD.map(d => html`<div class="wk wt"><strong>${d.d}</strong><${Ic} n=${d.im} s=${32}/><span class="x">${d.R >= 1 ? html`<span class=${d.ne ? 'xm qn' : 'xm qp'}>${d.mx ? 'jusqu’à ' : ''}${cu(d.R)} mm</span>` : ''}</span><span class="r">${fr(d.lo)}°</span><span class="bar"><i style=${`left:${Q(d.lo)}%;width:${Math.max(2, Q(d.hi) - Q(d.lo))}%;background-size:${2800 / Math.max(1, d.hi - d.lo)}% 100%;background-position:${cl((d.lo + 5) / Math.max(1, 28 - d.hi + d.lo) * 100, 0, 100)}% 0`}/></span><strong>${fr(d.hi)}°</strong><span class="r q pq2">${d.R >= 1 ? html`<span class=${d.ne ? 'qn' : 'qp'}>${cu(d.R)} mm</span>` : ''}</span><span class="r q"></span></div>`)}`}
   </section></main>`;
 }
 

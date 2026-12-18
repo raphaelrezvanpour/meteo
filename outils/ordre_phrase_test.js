@@ -133,12 +133,12 @@ eq(s, 'Pluie faible en fin de nuit (4 mm), puis journée grise.', 'quelques dixi
 s = phrase([[12], [1], [1], [1], [1], [1], [1], [1]], { vent: calme });
 eq(s, 'Pluie forte en fin de nuit, faible du matin au soir (19 mm en tout).', 'forte la nuit, faible ensuite');
 
-// 5. neige en fin de nuit
+// 5. neige en fin de nuit (18/12 : la neige s'écrit en mm d'eau, « (4 mm d’eau) » ; avant, des cm)
 s = phrase([[2, 'n'], [1, 'n'], null, null, null, null, [1, 'n'], null], { vent: calme });
-eq(s, 'Neige en fin de nuit, puis journée grise ; de nouveau de la neige le soir (4 cm en tout).', 'neige en fin de nuit, puis le soir');
+eq(s, 'Neige en fin de nuit, puis journée grise ; de nouveau de la neige le soir (4 mm d’eau en tout).', 'neige en fin de nuit, puis le soir');
 ordre(s, 'neige');
 s = phrase([[3, 'n'], [1, 'n'], null, null, [2], [1], null, null], { vent: calme });
-eq(s, 'Neige en fin de nuit (4 cm), puis matinée grise ; pluie faible l’après-midi (3 mm).', 'neige la nuit, pluie l’après-midi : chacune son cumul');
+eq(s, 'Neige en fin de nuit (4 mm d’eau), puis matinée grise ; pluie faible l’après-midi (3 mm).', 'neige la nuit, pluie l’après-midi : chacune son cumul');
 ordre(s, 'neige puis pluie');
 s = phrase([[.4, 'n'], null, null, null, null, null, [.3, 'n'], null], { vent: calme });
 ordre(s, 'quelques flocons');
@@ -149,18 +149,18 @@ has(s, 'Quelques flocons en fin de nuit', 'quelques flocons d’abord');
 // Avant : « Neige l’après-midi (7 cm), pluie et neige mêlées en fin de nuit et le matin (20 mm ; neige dès 1 000 m) »
 const M22 = [[.2, 'n'], [6, 'm'], [8, 'm'], [7, 'm'], [4, 'n'], [1.8, 'n'], [.5, 'n'], null], L22 = [800, 1000, 1000, 1000, 800, 800, 800, null];
 s = phrase(M22, { vent: calme, lim: L22, z: 900 });
-eq(s, 'Pluie et neige mêlées en fin de nuit et le matin (21 mm), puis neige de l’après-midi au soir (7 cm), la limite s’abaissant de 1 000 à 800 m.', 'mardi 22 : mêlée puis neige, limite qui s’abaisse');
+eq(s, 'Pluie et neige mêlées en fin de nuit et le matin (21 mm), puis neige de l’après-midi au soir (7 mm d’eau), la limite s’abaissant de 1 000 à 800 m.', 'mardi 22 : mêlée puis neige, limite qui s’abaisse');
 ordre(s, 'mardi 22');
 // l'inverse : neige le matin, pluie l'après-midi, limite qui remonte
 s = phrase([null, [2, 'n'], [3, 'n'], null, [3], [4], null, null], { vent: calme, lim: [null, 700, 800, null, 1100, 1200, null, null], z: 900 });
-eq(s, 'Neige en fin de nuit et le matin (5 cm), puis pluie l’après-midi (7 mm), la limite remontant de 700 à 1 200 m.', 'neige puis pluie, limite qui remonte');
+eq(s, 'Neige en fin de nuit et le matin (5 mm d’eau), puis pluie l’après-midi (7 mm), la limite remontant de 700 à 1 200 m.', 'neige puis pluie, limite qui remonte');
 // neige la nuit, matin sec, pluie l'après-midi : la limite de la journée à la fin de la seconde partie
 s = phrase([[2, 'n'], [3, 'n'], null, null, [3], [4], null, null], { vent: calme, lim: [700, 800, null, null, 1100, 1200, null, null], z: 900 });
-eq(s, 'Neige en fin de nuit (5 cm), puis matinée grise ; pluie modérée l’après-midi (7 mm), la limite remontant de 700 à 1 200 m.', 'neige la nuit, pluie l’après-midi, limite qui remonte');
+eq(s, 'Neige en fin de nuit (5 mm d’eau), puis matinée grise ; pluie modérée l’après-midi (7 mm), la limite remontant de 700 à 1 200 m.', 'neige la nuit, pluie l’après-midi, limite qui remonte');
 ordre(s, 'neige nuit pluie après-midi');
 // cumul de l'en-tête qui ne retombe pas sur les cases (Chamrousse, samedi 19 : « de la neige le soir (4 cm) » au-dessus d'une case à 1,1 cm) : celui des cases
 { const { d, L } = jour([null, null, [1, 'm'], [.7, 'm'], [2, 'm'], [17, 'm'], [1.1, 'n'], null], { vent: calme }); d.sn = 4; d.rn = 16; s = A.resume7(d, L, null, 200).un; }
-has(s, '(1,1 cm)', 'cumul de neige : celui des cases');
+has(s, '(1 mm d’eau)', 'cumul de neige : celui des cases (en mm d’eau depuis le 18/12, comme la case : « 1 mm »)');
 has(s, '(21 mm)', 'cumul de mêlée : celui des cases');
 // même limite (100 m d'écart au plus) : comme avant, avec la pluie
 s = phrase([null, [2, 'n'], [3, 'n'], null, [3], [4], null, null], { vent: calme, lim: [null, 900, 900, null, 1000, 1000, null, null], z: 950 });

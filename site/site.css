@@ -586,7 +586,7 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 .vm-vt>span{display:flex;flex-direction:column;align-items:center;margin-top:7px;line-height:1.25;font-size:12px;font-weight:600;color:#13224A}
 .vm-vt .fl{width:11px;height:11px;margin-right:1px}.vm-vt small{font-size:10.5px;color:#5D6578;font-weight:400;margin-top:2px}
 .vm-vt b{font-size:10.5px;font-weight:700;color:#fff;background:#E07A2E;border-radius:4px;padding:0 4px;margin-top:2px}.vm-vt b.g2{background:#C9372C}
-.vm-leg{display:flex;justify-content:space-between;padding:8px 12px 0;margin:0;font-size:11px;color:#5D6578}.vm-leg b{color:#E07A2E}
+.vm-leg{display:flex;justify-content:space-between;padding:8px 12px 0;margin:0;font-size:11px;color:#5D6578}.vm-leg b{color:#E07A2E}.vm-leg b.vm-legn{color:#6A30F0}
 /* « Plus de données » sous la frise (maquette ?hplus=1) : bouton discret dans la ligne de légende, lignes alignées sur les colonnes d'heures ;
    libellé au-dessus de chaque ligne, collé à gauche pendant que la frise défile (comme « Vent km/h » des cartes des jours) */
 .vm-leg2{align-items:center;gap:8px}
