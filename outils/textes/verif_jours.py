@@ -69,8 +69,10 @@ def bornes(L, u):
 def verifie(lieu, nom, heure, jours):
     global vus
     prev = None
+    JL = [j for j in jours if j.get('rows') and 'h' in j['rows']]; CR = [creneaux(j) for j in JL]   # lendemain (épisode d'inversion)
     for j in jours:
         if not j.get('rows') or 'h' not in j['rows']: continue
+        nxt = CR[JL.index(j) + 1] if JL.index(j) + 1 < len(JL) else None
         vus += 1; L = creneaux(j); ph = (j['ph'] or '').replace('\xa0', ' ').replace('\u202f', ' '); ph = ph[:1].lower() + ph[1:]; cle = f"{nom} ({lieu}) · {j['jour']}"
         err = lambda code, t: pb.append(dict(lieu=nom, id=lieu, heure=heure, jour=j['jour'], code=code, ph=j['ph'], t=t))
         W = [o for o in L if o['q'] is not None]; z = next((o['z'] for o in L if o.get('z')), None)
@@ -168,18 +170,28 @@ def verifie(lieu, nom, heure, jours):
         if m:
             fv = [o['f'] for o in L if o['f'] is not None]
             if deg(m.group(1)) not in fv: err('ressenti', f"« {m.group(0)} » mais ligne Ressenti {fv}")
-        # inversion
-        Iv = [o for o in L if o.get('inv')]
-        run = mx = 0
-        for o in L: run = run + max(1, o['st']) if o.get('inv') else 0; mx = max(mx, run)
-        m = re.search(r'air plus doux en altitude ' + RQ + r' \(0 °C vers ([\d ]+) m\)', ph)
+        # inversion : la phrase la dit le premier jour d'un épisode seulement (au moins 6 h d'affilée ; veille aussi en inversion au moins 6 h
+        # d'affilée : rien) ; « , début d'un épisode d'inversion » quand l'épisode continue le lendemain, « , pour plusieurs jours » le premier
+        # jour de la liste (veille inconnue)
+        def dur(C):
+            run = mx = 0
+            for o in C: run = run + max(1, o['st']) if o.get('inv') else 0; mx = max(mx, run)
+            return mx
+        Iv = [o for o in L if o.get('inv')]; mx = dur(L)
+        vInv = prev is not None and dur(prev) >= 6
+        lInv = nxt is not None and dur(nxt) >= 6
+        m = re.search(r'air plus doux en altitude ' + RQ + r' \(0 °C vers ([\d ]+) m\)(, début d’un épisode d’inversion|, pour plusieurs jours)?', ph)
         if m:
             P = qset(m.group(1)); Pi = {o['per'] for o in Iv}
             if P != Pi: err('inversion', f"« air plus doux en altitude {m.group(1)} » mais « inversion » affichée aux créneaux {[o['h'] for o in Iv]} ({''.join(sorted(Pi))})")
             X = num(m.group(2)); iso = [o['iso'] for o in Iv if o['iso'] is not None]
             if iso and abs(X - statistics.median(iso)) > 50: err('inversion', f"« 0 °C vers {m.group(2)} m » mais iso 0 des créneaux à inversion {iso}")
             if mx < 6: err('inversion', f"« air plus doux en altitude » mais inversion affichée sur {mx} h d'affilée seulement")
-        elif mx >= 6: err('inversion', f"inversion affichée sur {mx} h d'affilée ({[o['h'] for o in Iv]}), rien dans la phrase")
+            if vInv: err('inversion', "« air plus doux en altitude » alors que l'inversion continue depuis la veille")
+            att = (', pour plusieurs jours' if prev is None else ', début d’un épisode d’inversion') if lInv else None
+            if m.group(3) != att: err('inversion', f"suite « {m.group(3)} » attendue « {att} » (veille {'?' if prev is None else dur(prev)} h, lendemain {'?' if nxt is None else dur(nxt)} h)")
+        elif mx >= 6 and not vInv: err('inversion', f"inversion affichée sur {mx} h d'affilée ({[o['h'] for o in Iv]}), début d'épisode, rien dans la phrase")
+        elif 'inversion' in ph or 'plus doux en altitude' in ph: err('inversion', 'mention d’inversion non reconnue')
         # ciel
         def cats(p, h0, h1):
             return [CAT[o['ic']] for o in L if h0 <= (o['h'] + o['st'] / 2) % 24 < h1 and o['ic'] in CAT]
