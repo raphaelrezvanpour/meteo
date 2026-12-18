@@ -11,6 +11,8 @@ on:
   workflow_dispatch:
   push:
     tags: ['app-cle-envoi*']
+    branches: [app]
+    paths: ['.github/workflows/app-android-cle.yml']
 permissions:
   contents: read
 concurrency:
