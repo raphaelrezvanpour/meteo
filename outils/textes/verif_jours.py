@@ -187,7 +187,23 @@ def verifie(lieu, nom, heure, jours):
             else:
                 if mx - mn > 100: err('limite', f"« {t} » seul mais la ligne Neige dès des créneaux de pluie va de {mn:g} à {mx:g} m ({vals})")
                 elif num(X) not in vals: err('limite', f"« {t} » absent des limites des créneaux de pluie ({vals})")
-        if not re.search(RL, ph) and any(o.get('ndv') and o['ty'] == 'p' for o in L): err('limite-non-dite', f"ligne Neige dès {[o['ndv'] for o in L if o.get('ndv') and o['ty'] == 'p']} sur des créneaux de pluie, rien dans la phrase")
+        # limite d'un jour qui passe de la pluie (ou mêlée) à la neige, ou l'inverse (Raph, 18/12, Saint-Pierre-de-Chartreuse, mardi 22) : « la limite s’abaissant
+        # de 1 000 à 800 m » : chiffres de la ligne Neige dès (plus haut, plus bas, de toute la journée), ordre du tableau, neige ET pluie (ou mêlée) au tableau
+        RT = r'la limite (?:(s’abaissant|remontant) de ([\d ]+) à ([\d ]+) m|entre ([\d ]+) et ([\d ]+) m selon les heures)'
+        for m in re.finditer(RT, ph):
+            Pv = [(i, o['ndv']) for i, o in enumerate(L) if o.get('ndv') is not None and o['q'] is not None]; vv = [v for _, v in Pv]
+            if not (cm_ and [o for o in W if o['ty'] in ('p', 'm')]): err('limite', f"« {m.group(0)} » mais le tableau n'a pas neige et pluie le même jour")
+            elif not vv: err('limite', f"« {m.group(0)} » mais aucune valeur dans la ligne Neige dès")
+            elif m.group(1):
+                X, Y = num(m.group(2)), num(m.group(3)); hi_, lo_ = (X, Y) if m.group(1) == 's’abaissant' else (Y, X)
+                if (hi_, lo_) != (max(vv), min(vv)): err('limite', f"« {m.group(0)} » mais la ligne Neige dès va de {min(vv):g} à {max(vv):g} m ({vv})")
+                else:
+                    iX = min(i for i, v in Pv if v == X); iY = max(i for i, v in Pv if v == Y)
+                    if iX >= iY: err('limite', f"« {m.group(0)} » mais {X:g} m ne vient pas avant {Y:g} m dans le tableau ({vv})")
+            elif (num(m.group(4)), num(m.group(5))) != (min(vv), max(vv)): err('limite', f"« {m.group(0)} » mais la ligne Neige dès va de {min(vv):g} à {max(vv):g} m ({vv})")
+        Vn = [o['ndv'] for o in W if o['q'] >= 1 and o.get('ndv') is not None and o['ty'] == 'n']; Vp = [o['ndv'] for o in W if o['q'] >= 1 and o.get('ndv') is not None and o['ty'] in ('p', 'm')]
+        if Vn and Vp and max(Vn + Vp) - min(Vn + Vp) > 100 and not re.search(RT, ph): err('limite-transition', f"neige sous {Vn} m et pluie ou mêlée sous {Vp} m le même jour : la phrase doit dire l'évolution de la limite (« la limite s’abaissant de … à … m »)")
+        if not re.search(RL, ph) and not re.search(RT, ph) and any(o.get('ndv') and o['ty'] == 'p' for o in L): err('limite-non-dite', f"ligne Neige dès {[o['ndv'] for o in L if o.get('ndv') and o['ty'] == 'p']} sur des créneaux de pluie, rien dans la phrase")
         # vent
         gx = max(o['g'] for o in L); wx = max(o['w'] for o in L)
         m = re.search(r'rafales jusqu’à (\d+) km/h', ph)
@@ -294,7 +310,7 @@ def verifie(lieu, nom, heure, jours):
                 if x is not None and not a - .5 <= x <= b + .5: err('fiab-temp', f"« {mt.group(0)} » mais {mt.group(1)} du tableau {x}° ({T})")
             if re.search(r'à ±\d+° près', sous): err('fiab-temp', f"fourchette de température non écrite par le site : « {sous} »")
         # chiffres de la phrase non couverts par une règle
-        reste = re.sub(r'\([^)]*\)|rafales jusqu’à \d+ km/h|' + RL + r'|\(maxi [−-]?\d+°\)|\([+−]\d+°\)', '', ph)
+        reste = re.sub(r'\([^)]*\)|rafales jusqu’à \d+ km/h|' + RL + r'|la limite (?:(?:s’abaissant|remontant) de [\d ]+ à [\d ]+ m|entre [\d ]+ et [\d ]+ m selon les heures)|\(maxi [−-]?\d+°\)|\([+−]\d+°\)', '', ph)
         if re.search(r'\d', reste): err('chiffre-inconnu', f"chiffre non vérifié dans « {reste} »")
         prev = L
 

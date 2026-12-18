@@ -3508,6 +3508,19 @@ const lnTx7 = (V, court) => { if (!V.length) return ''; const v = V.map(o => o.l
   if (a >= mx - LNT7 && b <= mn + LNT7 && a - b >= 2 * LNT7 && r(1) <= 2 * LNT7) return court ? `neige dès ${m(mx)} puis ${m(mn)}` : `neige dès ${m(mx)}, s’abaissant à ${m(mn)} ${q(mn)}`;
   if (a <= mn + LNT7 && b >= mx - LNT7 && b - a >= 2 * LNT7 && r(-1) <= 2 * LNT7) return court ? `neige dès ${m(mn)} puis ${m(mx)}` : `neige dès ${m(mn)}, remontant à ${m(mx)} ${q(mx)}`;
   return `neige entre ${NBm(mn)} et ${m(mx)} selon les heures`; };
+// ---------- limite d'un jour qui passe de la pluie (ou mêlée) à la neige au village, ou l'inverse (demande de Raph du 18/12) ----------
+// Saint-Pierre-de-Chartreuse, mardi 22 : « Neige l’après-midi (7 cm), pluie et neige mêlées en fin de nuit et le matin (20 mm ; neige dès 1 000 m) », alors
+// que la ligne Neige dès valait 1 000 m sur la mêlée du matin et 800 m sur la neige de l'après-midi : « pourquoi pas neige entre 800 et 1 000 m ? ». La limite
+// n'était dite qu'avec les créneaux de pluie ou de mêlée. Maintenant, un jour de neige ET de pluie (ou mêlée), V = les créneaux qui comptent avec leur chiffre
+// de la ligne Neige dès (pluie, mêlée : o.ln ; neige : o.lb, sous le lieu), dans l'ordre du tableau ; plus de LNT7 d'écart : dite à la fin, mêmes règles de
+// tendance que lnTx7 : « …, puis neige l’après-midi (7 cm), la limite s’abaissant de 1 000 à 800 m » (« remontant de … à … », « la limite entre … et … m
+// selon les heures »). Chiffres : ceux de la ligne (plus haut, plus bas). 100 m d'écart au plus : comme avant (limite des créneaux de pluie).
+const lnTr7 = V => { const v = V.map(o => o.ln), mn = Math.min(...v), mx = Math.max(...v), a = v[0], b = v[v.length - 1], m = x => `${NBm(x)}${NB}m`;
+  if (mx - mn <= LNT7) return '';
+  const r = sg => v.reduce((x, y, i) => Math.max(x, sg * (y - (sg > 0 ? Math.min : Math.max)(...v.slice(0, i + 1)))), 0);
+  if (a >= mx - LNT7 && b <= mn + LNT7 && a - b >= 2 * LNT7 && r(1) <= 2 * LNT7) return `la limite s’abaissant de ${NBm(mx)} à ${m(mn)}`;
+  if (a <= mn + LNT7 && b >= mx - LNT7 && b - a >= 2 * LNT7 && r(-1) <= 2 * LNT7) return `la limite remontant de ${NBm(mn)} à ${m(mx)}`;
+  return `la limite entre ${NBm(mn)} et ${m(mx)} selon les heures`; };
 // heures d'inversion d'affilée la plus longue d'un jour (créneaux L, voir resume7)
 const inv7J = (L, z) => { let du = 0, dx = 0; L.forEach(o => { du = iso7(o, z).inv ? du + Math.max(1, o.st) : 0; dx = Math.max(dx, du); }); return dx; };
 function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
@@ -3540,6 +3553,10 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
     // la pluie (ou la neige) d'une partie de la journée : Ws, ses créneaux ; ct : 0 pour le jour entier (cumuls de l'en-tête, comme toujours), sinon
     // ct(unité, fourchette) donne le cumul à écrire dans cette partie ('' : rien) ; lim : la limite pluie-neige est dite dans cette partie.
     // Rend { mot, w : le mot de tête (« pluie faible »), P : ses moments, sout : « plus soutenue … » ajouté, pmx : moment du créneau le plus intense }
+    // neige et pluie (ou mêlée) le même jour, limites différentes : la limite de toute la journée, à la fin (lnTr7), plutôt que celle de la pluie seule ;
+    // seulement avec un chiffre de la neige et un de la pluie (créneaux qui comptent, valeurs de la ligne Neige dès)
+    const Vt = !W.some(o => o.vg || /orage|grele/.test(o.im)) ? Wq.map(o => ({ ne: o.ne, ln: o.ne ? (o.lb != null && z != null && o.lb <= z ? o.lb : null) : o.ln })).filter(o => o.ln != null) : [],
+      trJ = Vt.some(o => o.ne) && Vt.some(o => !o.ne) ? lnTr7(Vt) : '';
     const mot7 = (Ws, ct, lim) => {
       const j0 = !ct, S = new Set(Ws), Wqs = Wq.filter(o => S.has(o)), Wvs = Ws.filter(o => o.vp !== false), P = PER7.filter(p => (Wqs.length ? Wqs : Ws).some(o => per7(o) === p)), q = quand7(P);
       const nN = Ws.filter(o => o.ne).length, neige = nN * 2 > Ws.length, og = Ws.some(o => /orage|grele/.test(o.im)), vg = Ws.some(o => o.vg);
@@ -3562,7 +3579,9 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
         const N7 = { n: ['quelques flocons', 'un peu de neige', 'neige'], m: ['quelques gouttes et flocons', 'un peu de pluie et neige mêlées', 'pluie et neige mêlées'], p: ['quelques gouttes', 'un peu de pluie', 'pluie'] },
           A7 = { n: ['quelques flocons', 'un peu de neige', 'de la neige'], m: ['quelques gouttes et flocons', 'un peu de pluie et neige mêlées', 'de la pluie et de la neige mêlées'], p: ['quelques gouttes', 'un peu de pluie', 'de la pluie'] };
         // limite pluie-neige : dite avec la pluie (ou, sans pluie, avec la mêlée) ; la neige, elle, tombe plus haut ou est tombée plus tôt
-        const kl = SO.includes('w') ? 'w' : SO.includes('p') ? 'p' : 'm', ln = lim && VL.length;
+        // neige et pluie (ou mêlée) le même jour, limites différentes : la limite de toute la journée, à la fin (lnTr7), plutôt que celle de la pluie seule
+        const tr = j0 ? trJ : '';
+        const kl = SO.includes('w') ? 'w' : SO.includes('p') ? 'p' : 'm', ln = lim && VL.length && !tr;
         // a, b : premier et dernier créneau qui comptent (ceux des moments dits) : l'ordre des sortes est celui où on les lit (avant : premier créneau
         // d'au moins 0,2 mm, si bien qu'un créneau de 0,2 mm à 1 h faisait passer « pluie et neige mêlées en journée » avant « quelques flocons en fin de nuit »)
         const pt = k => { const w = Ws.filter(o => so(o) === k), wq = Wqs.filter(o => so(o) === k), Pp = PER7.filter(p => (wq.length ? wq : w).some(o => per7(o) === p)), i = (wq.length ? wq : w).map(o => L.indexOf(o)),
@@ -3578,13 +3597,13 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
         // deux sortes aux mêmes moments, sans que l'une contienne l'autre : « pluie et neige mêlées » pour la journée
         // avec la limite pluie-neige des créneaux de pluie, comme ailleurs (avant : rien, alors que la ligne « Neige dès » montrait 1 200 m, audit du 18/12)
         if (T7.length === 2 && T7[0].b >= T7[1].a && dans(T7[0], T7[1].P) === dans(T7[1], T7[0].P) && !mM) { const c = [T7.map(o => o.c).filter(Boolean).join(', '), ln ? lnTx7(VL, 1) : ''].filter(Boolean).join(' ; ');
-          w0 = 'pluie et neige mêlées'; return `pluie et neige mêlées ${q}${c ? ` (${c})` : ''}`; }
+          w0 = 'pluie et neige mêlées'; return `pluie et neige mêlées ${q}${c ? ` (${c})` : ''}${tr ? ', ' + tr : ''}`; }
         // dans l'ordre du tableau : « avec » quand elle tombe aux moments des précédentes (« pluie toute la journée, avec quelques flocons le soir »),
         // « puis » quand elle les suit, sinon simple virgule
         let x = T7[0].n + fin(T7[0]), b = T7[0].b, Pv = [...T7[0].P];
         if (T7.length === 1) w0 = T7[0].n;
         for (const o of T7.slice(1)) { x += dans(o, Pv) ? `, avec ${o.av}${fin(o)}` : o.a > b ? `, puis ${o.n}${fin(o)}` : `, ${o.n}${fin(o)}`; b = Math.max(b, o.b); Pv.push(...o.P); }
-        return x; })() : null;
+        return x + (tr ? ', ' + tr : ''); })() : null;
       const tm7 = !vg && !og && SO.length === 1 && SO[0] === 'm';   // seulement de la pluie et neige mêlées
       let mot;
       if (vg) w0 = 'pluie verglaçante', mot = w0 + ' ' + q + ', prudence sur les routes';
@@ -3655,8 +3674,9 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
     const Pr = PJ.filter(p => p !== 'n');
     if (pN && Pr.length && !jM) {
       const Wn = W.filter(o => per7(o) === 'n'), Wr = W.filter(o => per7(o) !== 'n'), vr = VL.some(o => per7(o) !== 'n');
-      const A = mot7(Wn, (u, f) => Wr.some(o => uo(o) === u) ? '' : cumJ(u, f), !vr),
-        B = mot7(Wr, (u, f) => { const c = cumJ(u, f); return c && Wn.some(o => uo(o) === u) ? c + ' en tout' : c; }, vr);
+      const A = mot7(Wn, (u, f) => Wr.some(o => uo(o) === u) ? '' : cumJ(u, f), !vr && !trJ),
+        B = mot7(Wr, (u, f) => { const c = cumJ(u, f); return c && Wn.some(o => uo(o) === u) ? c + ' en tout' : c; }, vr && !trJ);
+      if (trJ) B.mot += ', ' + trJ;   // limite de toute la journée (neige la nuit, pluie ensuite, ou l'inverse), à la fin
       // la prudence (pluie verglaçante) une seule fois, à la fin
       if (/prudence/.test(B.mot)) A.mot = A.mot.replace(', prudence sur les routes', '');
       // « de nouveau » seulement si la suite n'a qu'un mot (sinon « de nouveau de la pluie l’après-midi, faible le soir » cachait l'intensité de l'après-midi)

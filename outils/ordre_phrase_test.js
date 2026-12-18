@@ -31,14 +31,15 @@ const ordre = (v, txt) => { const s = sp(v), i = s.indexOf('en fin de nuit'); if
 const H = [1, 4, 7, 10, 13, 16, 19, 22];
 const jour = (spec, o = {}) => {
   const L = H.map((h, i) => { const x = spec[i] || [0, 'p'], [R, ty] = x, v = (o.vent || [])[i] || [10, 25];
-    return { h, st: 3, ks: [h, h + 1, h + 2], R, ln: null, ne: ty === 'n', me: ty === 'm', vg: false, im: R >= .2 ? (ty === 'n' ? 'neige' : 'pluie2') : 'tresnuageux', t: 4, f: 3, w: v[0], gu: v[1], a: o.dir == null ? 225 : o.dir, cm: ty === 'n' ? R : 0, rq: (o.rq || [])[i] == null ? null : o.rq[i] }; });
+    const lb = (o.lim || [])[i] == null ? null : o.lim[i];
+    return { h, st: 3, ks: [h, h + 1, h + 2], R, ln: ty !== 'n' && lb != null && lb > (o.z || 200) ? lb : null, lb, ne: ty === 'n', me: ty === 'm', vg: false, im: R >= .2 ? (ty === 'n' ? 'neige' : 'pluie2') : 'tresnuageux', t: 4, f: 3, w: v[0], gu: v[1], a: o.dir == null ? 225 : o.dir, cm: ty === 'n' ? R : 0, rq: (o.rq || [])[i] == null ? null : o.rq[i] }; });
   L.forEach(x => { x.vp = x.R * (x.rq == null ? 1 : x.rq / 100) >= .5 - 1e-9; if (!x.vp && x.R >= .2) x.im = 'nuages'; });
   const g = { hr: Array.from({ length: 24 }, (_, k) => k), c: Array(24).fill(o.c == null ? .97 : o.c), r: Array(24).fill(0), dt: Array(24).fill(1) };
   L.forEach(o => o.ks.forEach(k => { g.r[k] = o.R / 3; }));
   const rn = L.filter(o => !o.ne).reduce((s, o) => s + o.R, 0), sn = L.filter(o => o.ne).reduce((s, o) => s + o.R, 0);
   return { d: { v: g, rn, sn, frn: null, fsn: null, br: null, hi: 5, lo: 2 }, L };
 };
-const phrase = (spec, o) => { const { d, L } = jour(spec, o); return A.resume7(d, L, null, 200).un; };
+const phrase = (spec, o = {}) => { const { d, L } = jour(spec, o); return A.resume7(d, L, null, o.z || 200).un; };
 const calme = H.map(() => [10, 25]);
 
 // 1. le cas de Raph : 9 mm à 1 h (modérée), 1 ; 0,3 ; 0,2 ; 0,8 ; 3,7 (affiché 4) ; 2 ; 1 mm. Vent violent l'après-midi (le reste de la journée venté)
@@ -129,6 +130,24 @@ ordre(s, 'neige puis pluie');
 s = phrase([[.4, 'n'], null, null, null, null, null, [.3, 'n'], null], { vent: calme });
 ordre(s, 'quelques flocons');
 has(s, 'Quelques flocons en fin de nuit', 'quelques flocons d’abord');
+
+// 5 bis. journée qui passe de la mêlée à la neige au village (demande de Raph du 18/12, Saint-Pierre-de-Chartreuse, mardi 22, village à 900 m) :
+// 1 h 0,2 cm (neige, 800), 4 h 6 mm, 7 h 8 mm, 10 h 7 mm (mêlée, 1 000), 13 h 4 cm, 16 h 1,8 cm, 19 h 0,5 cm (neige, 800), 22 h sec.
+// Avant : « Neige l’après-midi (7 cm), pluie et neige mêlées en fin de nuit et le matin (20 mm ; neige dès 1 000 m) »
+const M22 = [[.2, 'n'], [6, 'm'], [8, 'm'], [7, 'm'], [4, 'n'], [1.8, 'n'], [.5, 'n'], null], L22 = [800, 1000, 1000, 1000, 800, 800, 800, null];
+s = phrase(M22, { vent: calme, lim: L22, z: 900 });
+eq(s, 'Pluie et neige mêlées en fin de nuit et le matin (21 mm), puis neige l’après-midi (7 cm), la limite s’abaissant de 1 000 à 800 m.', 'mardi 22 : mêlée puis neige, limite qui s’abaisse');
+ordre(s, 'mardi 22');
+// l'inverse : neige le matin, pluie l'après-midi, limite qui remonte
+s = phrase([null, [2, 'n'], [3, 'n'], null, [3], [4], null, null], { vent: calme, lim: [null, 700, 800, null, 1100, 1200, null, null], z: 900 });
+eq(s, 'Neige en fin de nuit et le matin (5 cm), puis pluie l’après-midi (7 mm), la limite remontant de 700 à 1 200 m.', 'neige puis pluie, limite qui remonte');
+// neige la nuit, matin sec, pluie l'après-midi : la limite de la journée à la fin de la seconde partie
+s = phrase([[2, 'n'], [3, 'n'], null, null, [3], [4], null, null], { vent: calme, lim: [700, 800, null, null, 1100, 1200, null, null], z: 900 });
+eq(s, 'Neige en fin de nuit (5 cm), puis matinée grise ; pluie modérée l’après-midi (7 mm), la limite remontant de 700 à 1 200 m.', 'neige la nuit, pluie l’après-midi, limite qui remonte');
+ordre(s, 'neige nuit pluie après-midi');
+// même limite (100 m d'écart au plus) : comme avant, avec la pluie
+s = phrase([null, [2, 'n'], [3, 'n'], null, [3], [4], null, null], { vent: calme, lim: [null, 900, 900, null, 1000, 1000, null, null], z: 950 });
+has(s, '(7 mm ; neige dès 1 000 m)', 'limite presque constante : avec la pluie, comme avant');
 
 // 6. vent fort la nuit, journée sèche
 s = phrase([], { vent: [[35, 75], [30, 60], [15, 35], [10, 30], [10, 25], [10, 25], [10, 25], [10, 25]], c: .5 });
