@@ -2836,6 +2836,9 @@ function phrase(S, c, k0) {
   // le ciel de la prochaine journée (9 h–17 h)
   const jourSuivant = k1 => { const d = []; for (let k = k1; k < Math.min(N, k1 + 30); k++) { const h = HN(k); if (h >= 9 && h <= 17 && P(k).k !== P(k0).k) d.push(S.c[k]); } return d.length ? moy(d) : null; };
   const rafale = Math.max(...S.g.slice(k0, k0 + 24)), kr = k0 + S.g.slice(k0, k0 + 24).indexOf(rafale);
+  // bandeau de vent affiché au lieu (tempeteIci) et pic des 48 h plus fort que la rafale des 24 h citée : la phrase le rapproche, même valeur et même moment
+  // que le bandeau (Raph, 18/12, Saint-Nazaire : « rafales jusqu’à 79 km/h » cette nuit sous un bandeau « Vent fort demain après-midi, 95 km/h »)
+  const rafT = (() => { try { const T = tempeteIci(c); return T && T.niv > 0 && T.m > rafale ? `, jusqu’à ${T.m}${NB}km/h ${T.q}` : ''; } catch (e) { return ''; } })();
   // en cours : le radar décide quand il est là (pluie maintenant, ou rien dans l'heure : bruine seule, qu'il ne voit pas) ; sinon le modèle
   const A0 = ks.find(wet), A = A0 == null ? null : deb(A0), enCours = p1 ? rNow || (p1.sec && wet(k0)) : wet(k0);
   // risque de pluie de l'ensemble PE-AROME (%) : remplace « possible » ou « la pluie arrive » quand l'ensemble est partagé (20 à 60 %) ; arrondi à 10 %
@@ -2852,7 +2855,7 @@ function phrase(S, c, k0) {
   // 1 ter (avant la neige du modèle : Val-d'Isère, radar « Neige faible sans arrêt en vue » et phrase « La neige arrive demain matin »). Le radar voit tomber quelque chose maintenant alors que le modèle est sec à cette heure : le radar d'abord (mots de l'encart), puis le modèle
   if (rNow && !wet(k0)) { const f = p1.it === 'faible' ? (p1.ne ? 'Quelques flocons' : p1.me ? 'Quelques gouttes et flocons' : 'Quelques gouttes') : p1.tx, k2 = ks.slice(1, 25).find(wet), kg = ks.slice(1, 25).find(gt);
     // vent fort dans les 24 h : dit aussi (avant, la phrase du vent passait devant) ; pluie qui suit de la neige (ou l'inverse) : « puis de la pluie », pas « revient »
-    const suite = rafale >= VF ? `ça va souffler fort ${MOM(kr, k0)}, rafales jusqu’à ${rafale}${NB}km/h` : k2 != null ? (kg < deb(k2) ? `encore quelques gouttes possibles ${MOM(kg, k0)}` : !!ne(k2) === !!p1.ne ? `${ne(k2) ? 'la neige' : 'la pluie'} revient ${MOM(deb(k2), k0)}` : `puis ${ne(k2) ? 'de la neige' : 'de la pluie'} ${MOM(deb(k2), k0)}`) : kg != null ? `quelques gouttes possibles ${MOM(kg, k0)}` : 'puis au sec';
+    const suite = rafale >= VF ? `ça va souffler fort ${MOM(kr, k0)}, rafales jusqu’à ${rafale}${NB}km/h${rafT}` : k2 != null ? (kg < deb(k2) ? `encore quelques gouttes possibles ${MOM(kg, k0)}` : !!ne(k2) === !!p1.ne ? `${ne(k2) ? 'la neige' : 'la pluie'} revient ${MOM(deb(k2), k0)}` : `puis ${ne(k2) ? 'de la neige' : 'de la pluie'} ${MOM(deb(k2), k0)}`) : kg != null ? `quelques gouttes possibles ${MOM(kg, k0)}` : 'puis au sec';
     return `${f} ${p1.fin == null ? 'pour l’instant' : `jusqu’à ${hmn(p1.fin)}`}, ${suite}`; }
   // remonte sur les heures de neige de la bande (violet, typH) ; cm : ceux des heures de neige seulement (la mêlée compte en mm d'eau, jamais en cm)
   if (kn != null) { const kd = deb(kn, k => gt(k) && ne(k)); let cm = 0, k = kd; while (k < N && (wet(k) || wet(k + 1) || gt(k))) { if (ne(k)) cm += (S.n[k] || 0) * CMM(S.tt[k]); k++; } cm = Math.round(cm);
@@ -2861,7 +2864,7 @@ function phrase(S, c, k0) {
   const ko = ks.slice(0, 24).find(k => (S.or[k] || 0) >= 50 && wet(k));
   if (ko != null) return `${ko === k0 ? 'L’orage gronde' : 'Ambiance orageuse ' + MOM(ko, k0)}, mieux vaut rester à l’abri`;
   // 3. vent fort
-  if (rafale >= VF) return `Ça va souffler fort ${MOM(kr, k0)}, rafales jusqu’à ${rafale}${NB}km/h`;
+  if (rafale >= VF) return `Ça va souffler fort ${MOM(kr, k0)}, rafales jusqu’à ${rafale}${NB}km/h${rafT}`;
   // 4. la pluie arrive dans l'heure : le radar le voit
   // pluie et neige mêlées : les mots de l'encart (« Pluie et neige mêlées dans 20 min »)
   if (radar && !enCours) { const dn = `dans ${Math.max(5, Math.round((p1.at - Date.now()) / 3e5) * 5)}${NB}min`, q = p1.me ? `pluie et neige mêlées ${dn}` : `la ${p1.ne ? 'neige' : 'pluie'} arrive ${dn}`;

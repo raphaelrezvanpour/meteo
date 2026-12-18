@@ -211,6 +211,14 @@ for o in R:
     else:
         g = max(S['g'][k] for k in K[:24])
         if g >= 70 and not re.search(r'neige|Neige|orag|verglaçante|flocons', ph): err('vent fort non dit', f"rafales jusqu’à {g} km/h dans les 24 h affichées, phrase muette")
+    # pic des 48 h ajouté quand le bandeau de vent est affiché (« rafales jusqu’à 79 km/h, jusqu’à 95 km/h demain après-midi ») : maximum des 48 h, à ce moment, plus fort que la rafale des 24 h
+    m2 = re.search(r'rafales jusqu’à (\d+) km/h, jusqu’à (\d+) km/h (.+)$', ph)
+    if m2:
+        g48 = [S['g'][k] for k in K[:48]]; v = int(m2.group(2)); kp = K[g48.index(max(g48))]; w = fen(m2.group(3))
+        if v != max(g48): err('rafales 48 h', f"« jusqu’à {v} km/h » mais rafale maxi sur 48 h : {max(g48)}")
+        if v <= int(m2.group(1)): err('rafales 48 h', f"pic des 48 h ({v}) pas plus fort que la rafale citée ({m2.group(1)})")
+        if w is None: err('moment non vérifiable', f"« {m2.group(3)} »")
+        elif kp not in w: err('heure des rafales 48 h', f"« {m2.group(3)} » mais rafale maxi des 48 h à {hh(kp)} h ({day(kp)})")
     ksn = [k for k in K[:24] if r(k) >= .2 and ne(k)]
     if ksn and not re.search(r'neige|Neige|flocons|Ça va souffler|orag|verglaçante', ph) and re.search(r'pluie|averse|gouttes|pluvieux', ph):
         err('neige affichée, phrase « pluie »', f"{', '.join(H[k-k0]['p'].lstrip('n') + ' cm à ' + str(hh(k)) + ' h' for k in ksn[:3])}")

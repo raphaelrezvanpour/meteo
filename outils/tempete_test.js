@@ -15,7 +15,7 @@ const charge = f => {
   const m = '\ndemarre(0);\n}', i = src.indexOf(m); if (i < 0) throw new Error('fin du bloc principal introuvable dans app.js');
   const p = i + m.length - 1;
   globalThis.__PF = {};
-  new Function('__G', 'with (__G) {\n' + src.slice(0, p) + '\n;__PF.v = { TP_SEUIL, TP_SUD, TP_H, tpType, tpNiv, tpRegle, tpVigi, tempeteIci, tpResume, prepare, V, serie, ms, '
+  new Function('__G', 'with (__G) {\n' + src.slice(0, p) + '\n;__PF.v = { TP_SEUIL, TP_SUD, TP_H, tpType, tpNiv, tpRegle, tpVigi, tempeteIci, tpResume, prepare, V, serie, ms, phrase, '
     + 'setVigi: x => { VIGI = x; }, setLitt: x => { LITT = x; }, k0: () => cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), off: () => OFF };\n' + src.slice(p) + '\n}')(G);
   return globalThis.__PF.v;
 };
@@ -88,6 +88,9 @@ if (fs.existsSync(path.join(DON, 'previsions.json'))) {
       eq(S.g[sn.kp], sn.m, 'la valeur du bandeau est celle du tableau heure par heure, au créneau du pic');
       eq(Math.max(...g), sn.m, 'et c’est la plus forte des 48 h');
       eq(new Date(A.ms(sn.kp)).toISOString(), '2026-12-19T14:00:00.000Z', 'pic : samedi 15 h, heure de Paris (« après-midi »)'); }
+    // phrase du haut : le pic des 48 h, même valeur et même moment que le bandeau, quand il dépasse la rafale des 24 h citée
+    { const v = vil('saint-nazaire'), S = A.serie(v); eq(A.phrase(S, v, A.k0()), 'Ça va souffler fort cette nuit, rafales jusqu’à 79\u00a0km/h, jusqu’à 95\u00a0km/h demain après-midi', 'phrase du haut de Saint-Nazaire'); }
+    { const v = vil('brest'), ph = A.phrase(A.serie(v), v, A.k0()); eq(/, jusqu’à \d+\u00a0km\/h (demain|cette|ce|samedi|dimanche)/.test(ph), false, 'Brest (pas de bandeau) : phrase sans ajout'); }
     eq(T('grenoble'), null, 'Grenoble : pas de bandeau');
     eq(T('marseille'), null, 'Marseille : pas de bandeau');
     eq(T('paris'), null, 'Paris : pas de bandeau');
