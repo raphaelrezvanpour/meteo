@@ -131,11 +131,17 @@ def dernier_run(D, now=None, bavard=False):
 def sonde(now=None):
     """Pour parallele.py sonde : run que lire() prendrait (clé du cache) : le plus récent de MeteoSwiss et de la copie Open-Meteo (voir lire)."""
     src = os.environ.get('ICH2_SOURCE', '').strip().lower(); rm = ro = None
+    if os.environ.get('ICH2_DEPOT'): src = 'openmeteo'   # essais hors ligne (faux dépôt) : copie Open-Meteo seulement, comme lire()
     if src != 'openmeteo':
         try: import sondes; rm = sondes.ch2_meteoswiss(now)
         except Exception as e: log('ICON-CH2 MeteoSwiss : sonde en échec :', repr(e)[:150])
     if src != 'meteoswiss':
-        R = dernier_run(Depot(), now, bavard=True); ro = R[0] if R else None
+        D = Depot(); R = dernier_run(D, now, bavard=True); ro = R[0] if R else None
+        if R:   # forme des fichiers du run (journal du premier vrai passage, et essai hors ligne)
+            r, dos, M = R; log('ICON-CH2 : run retenu', dos, '; meta.json :', {k: (v if not isinstance(v, list) else f'liste de {len(v)}') for k, v in M.items()})
+            for v in VARS:
+                try: L = D.lecteur(f'{dos}/{v}.om', entier=False); log('  ', v, 'forme', L.shape, 'blocs', getattr(L, 'chunks', None), 'taille', round((D.taille(f'{dos}/{v}.om') or 0) / 1e6, 1), 'Mo')
+                except Exception as e: log('  ', v, 'illisible :', repr(e)[:150])
     log('ICON-CH2 : MeteoSwiss', rm.strftime('%d/%m %H UTC') if rm else '—', '; copie Open-Meteo', ro.strftime('%d/%m %H UTC') if ro else '—')
     L = [r for r in (rm, ro) if r]
     if not L: log('ICON-CH2 : aucun run complet trouvé'); return None
