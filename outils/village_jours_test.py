@@ -73,14 +73,14 @@ TYav, TYap = type_avant(Jav, Tav, Rav), type_neuf(M(Jap, 'pn'), Tap, Rap)
 # ---------------- variantes de réglage (vérifications du 18/12 au soir), refaites hors du mélange à partir du relevé (parts_lieu), mêmes températures
 ipf = {int(x): j for j, x in enumerate(Jap['pas'])}; kk = [ipf[int(x)] for x in pasO]; iLa = np.array(iL)
 ZF = M(Jap, 'z0mv')[iLa][:, kk].T; SH = np.where(np.isfinite(ZF) & np.isfinite(RL['z0']), ZF - RL['z0'], 0.)
-TL_ = Tap[iLa][:, kk].T; HL_ = M(Jap, 'h')[iLa][:, kk].T; RL_ = Rap[iLa][:, kk].T; ZLl = ZT[iLa][None, :]
+TL_ = Tap[iLa][:, kk].T; Z0L_ = M(Jap, 'z0')[iLa][:, kk].T; HL_ = M(Jap, 'h')[iLa][:, kk].T; RL_ = Rap[iLa][:, kk].T; ZLl = ZT[iLa][None, :]
 def variante(cal=(.03, .97), ech=(1 / 3., 3.), est=None, tw=False):
     MO.CAL_PART, MO.ECH_NEIGE, MO.EST_DZ = cal, ech, est
     P_ = MO.parts_lieu(RL, SH); pn = P_['pn']; l7 = P_['l7'].astype('f8')
     if tw:
         pn = MO.borne_tw(pn, TL_, HL_); tw70 = float(np.interp(-.7, [-x for x in MO.TW_NEIGE[1]], MO.TW_NEIGE[0]))
         with np.errstate(invalid='ignore'): zmin = ZLl + (MO.tw_stull(TL_, HL_) - tw70) / MO.GS
-        l7 = np.where(np.isfinite(l7) & np.isfinite(zmin) & (zmin > l7), zmin, l7)
+        zmin = np.where(np.isfinite(Z0L_), np.minimum(zmin, Z0L_ - MO.LNI_P), zmin); l7 = np.where(np.isfinite(l7) & np.isfinite(zmin) & (zmin > l7), zmin, l7)
     MO.CAL_PART, MO.ECH_NEIGE, MO.EST_DZ = (.03, .97), (1 / 3., 3.), 200.
     return dict(pn=100 * pn, l7=l7, pk=P_['pk'])
 VAR = dict(V0=dict(), V1=dict(est=200.), V2=dict(est=200., tw=True), V3=dict(est=200., tw=True, ech=(1 / 3., 1.5)), V4=dict(est=200., tw=True, cal=(.1, .9)),

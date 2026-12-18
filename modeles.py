@@ -1989,6 +1989,10 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 tw70 = float(np.interp(-.7, [-x for x in TW_NEIGE[1]], TW_NEIGE[0]))
                 with np.errstate(invalid='ignore'): zmin = np.asarray(ZL, 'f8')[iL][None, :] + (tw_stull(TJ, HJ) - tw70) / GS
                 L7a = np.array([[np.nan if x is None else x for x in r] for r in jours['l7']], 'f8'); l7o = L7a[np.ix_(iL, kk)].T
+                # jamais au-dessus de iso 0 − LNI (le site la plafonne là, capI) : dans ces cas (air affiché plus doux que l'iso 0 des modèles), la limite
+                # reste sous l'iso 0 et le lieu peut être au-dessus d'elle avec une part < 70 % (compté dans le journal ci-dessous)
+                Z0f = np.array([[np.nan if x is None else x for x in jours['z0'][i]] for i in iL], 'f8')[:, kk].T
+                zmin = np.where(np.isfinite(Z0f), np.minimum(zmin, Z0f - LNI_P), zmin)
                 l7n = np.where(np.isfinite(l7o) & np.isfinite(zmin) & (zmin > l7o), np.ceil(zmin), l7o); L7a[np.ix_(iL, kk)] = l7n.T
                 ecl = lambda X: [[None if not np.isfinite(x) else int(round(float(x))) for x in r] for r in X]
                 jours['l7'] = ecl(L7a); BLa = np.array([[np.nan if x is None else x for x in r] for r in jours['lb']], 'f8'); BLa[np.ix_(iL, kk)] = l7n.T; jours['lb'] = ecl(BLa); jours['lh'] = ecl(BLa)
