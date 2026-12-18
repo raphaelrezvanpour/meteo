@@ -664,7 +664,11 @@ function serie(c) {
   // correction « il gèle sur place », voir typeP) : s'ils ne disent pas la même chose, pluie et neige mêlées (sauf garde-fous de typeP et pluie verglaçante)
   { const z = zde(c); s.ty = s.r.map((r, k) => { if (!(r >= .1)) return null; const f = (s.n[k] || 0) / r, ca = f >= .7 ? 2 : f > .3 ? 1 : 0; if (s.vg[k] || z == null) return ca;
       const L = typeof lpnB === 'function' ? lpnB(c, s, ms(k), isoT(c, s, ms(k)), s.tt[k], z, { r, h: s.h[k] }) : null; if (L == null) return ca; const cz = typeP(s.tt[k], s.h[k], z, L), tw = twb(s.tt[k], s.h[k] ?? 90);
-      const v = ca === cz || (tw <= 0 && ca === 2) || (tw >= 2.5 && ca === 0) ? ca : 1; if (v === 1 && ca !== 1) s.n[k] = r * .5; return v; }); }
+      // garde-fou de typeP aussi contre la part d'AROME (audit de cohérence du 18/12, validé par Raph : Plateau-des-Petites-Roches, samedi 19 à 16 h,
+      // « mêlée » à 7 °C sous une limite de 1 900 m, parce qu'AROME voyait 30 % de neige à 18 h) : thermomètre mouillé >= 2,5 °C, pluie (la bande dit
+      // alors pluie aussi). Avant, ces deux indices d'accord perdaient contre la part d'AROME seule (« mêlée »). Côté neige, rien de changé (essayé :
+      // « <= 0 °C et bande neige : neige » faisait de la neige sous une limite affichée 250 m plus haut, Abriès, samedi 19 à 13 h).
+      const v = ca === cz || (tw <= 0 && ca === 2) || (tw >= 2.5 && ca === 0) ? ca : tw >= 2.5 ? 0 : 1; if (v !== ca) s.n[k] = r * [0, .5, 1][v]; return v; }); }
   s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k], t: s.tt[k], vo: s.vo[k], vg: s.vg[k] }));
   // brouillard mesuré : une station proche le voit maintenant (visibilité < 1 000 m, ou air saturé et calme avec du brouillard mesuré dans la région, voir brHum)
   // -> brouillard pour l'heure en cours, quoi que dise le modèle (l'observation prime : avant, un modèle à moins de 95 % d'humidité l'effaçait, soit 146 des
@@ -3381,7 +3385,9 @@ const PLU7 = .5, vrai7 = (R, rq) => R * (rq == null ? 1 : rq / 100) >= PLU7 - 1e
 const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   // neige (ne) : plus de la moitié de l'eau en neige (g.sn) ; pluie et neige mêlées (me) : sinon, neige et mêlée (typeP : 1) font la moitié au moins
   const R = sum(ks.map(k => g.r[k] || 0)), nw = g.sn ? sum(ks.map(k => g.sn[k] || 0)) : g.n ? sum(ks.map(k => g.n[k] || 0)) : sum(ks.map(k => /neige/.test(g.i[k]) ? g.r[k] || 0 : 0)), ne = R >= .2 && nw > R * .5,
-    me = R >= .2 && !ne && !!g.ty && nw + sum(ks.map(k => g.ty[k] === 1 ? g.r[k] || 0 : 0)) >= R * .5,
+    // ou des pas de neige ET des pas de pluie, chacun au moins 30 % de l'eau : mêlée (audit de cohérence du 18/12 : samedi 26 à 7 h, créneau de 6 h, neige à 7 h
+    // à −3 °C puis pluie à 10 h à 1 °C ; avant : « pluie » sous −3 °C à Aussois et Abriès-Ristolas)
+    me = R >= .2 && !ne && (!!g.ty && nw + sum(ks.map(k => g.ty[k] === 1 ? g.r[k] || 0 : 0)) >= R * .5 || ks.length > 1 && nw >= R * .3 && R - nw - sum(ks.map(k => g.ty && g.ty[k] === 1 ? g.r[k] || 0 : 0)) >= R * .3),
     c0 = moy(ks.map(k => g.c[k])), kr = ks.reduce((a, k) => (g.r[k] || 0) > (g.r[a] || 0) ? k : a, ks[0]), k0 = ks[0];
   let u = 0, v = 0; const ka = g.a ? ks.filter(k => g.a[k] != null) : []; for (const k of ka) { const r = g.a[k] * Math.PI / 180; u += g.w[k] * Math.sin(r); v += g.w[k] * Math.cos(r); }
   const vu = a => { const x = ks.map(k => a[k]).filter(v => v != null); return x.length ? Math.round(moy(x)) : null; };   // moyenne des valeurs connues (fin de jour complétée par le mélange : nuages bas, humidité parfois vides)
@@ -3554,8 +3560,9 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
     // ct(unité, fourchette) donne le cumul à écrire dans cette partie ('' : rien) ; lim : la limite pluie-neige est dite dans cette partie.
     // Rend { mot, w : le mot de tête (« pluie faible »), P : ses moments, sout : « plus soutenue … » ajouté, pmx : moment du créneau le plus intense }
     // neige et pluie (ou mêlée) le même jour, limites différentes : la limite de toute la journée, à la fin (lnTr7), plutôt que celle de la pluie seule ;
-    // seulement avec un chiffre de la neige et un de la pluie (créneaux qui comptent, valeurs de la ligne Neige dès)
-    const Vt = !W.some(o => o.vg || /orage|grele/.test(o.im)) ? Wq.map(o => ({ ne: o.ne, ln: o.ne ? (o.lb != null && z != null && o.lb <= z ? o.lb : null) : o.ln })).filter(o => o.ln != null) : [],
+    // seulement avec un chiffre de la neige et un de la pluie (créneaux de vraie pluie ou neige, ceux qui ont un picto de pluie ou de neige ; valeurs de la
+    // ligne Neige dès)
+    const Vt = !W.some(o => o.vg || /orage|grele/.test(o.im)) ? W0.map(o => ({ ne: o.ne, ln: o.ne ? (o.lb != null && z != null && o.lb <= z ? o.lb : null) : o.ln })).filter(o => o.ln != null) : [],
       trJ = Vt.some(o => o.ne) && Vt.some(o => !o.ne) ? lnTr7(Vt) : '';
     const mot7 = (Ws, ct, lim) => {
       const j0 = !ct, S = new Set(Ws), Wqs = Wq.filter(o => S.has(o)), Wvs = Ws.filter(o => o.vp !== false), P = PER7.filter(p => (Wqs.length ? Wqs : Ws).some(o => per7(o) === p)), q = quand7(P);
@@ -3586,7 +3593,10 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
         // d'au moins 0,2 mm, si bien qu'un créneau de 0,2 mm à 1 h faisait passer « pluie et neige mêlées en journée » avant « quelques flocons en fin de nuit »)
         const pt = k => { const w = Ws.filter(o => so(o) === k), wq = Wqs.filter(o => so(o) === k), Pp = PER7.filter(p => (wq.length ? wq : w).some(o => per7(o) === p)), i = (wq.length ? wq : w).map(o => L.indexOf(o)),
             // cumuls : neige = celui de l'en-tête (cm) ; pluie seule = celui de l'en-tête (mm) ; pluie et mêlée = somme de leurs créneaux
-            t = !j0 ? sum(w.map(o => k === 'n' ? o.cm || 0 : o.R)) : k === 'n' ? d.sn : (k === 'p' && !mM) || k === 'w' ? d.rn : r1(sum(w.map(o => o.R))), f = k === 'n' ? d.fsn : (k === 'p' && !mM) || k === 'w' ? d.frn : null, u = k === 'n' ? 'cm' : 'mm', n = t < 1 || !Wvs.length ? 0 : t < 3 ? 1 : 2;
+            // cumul de l'en-tête, sauf s'il s'écarte de la somme des cases de cette sorte (type par créneau et type par heure ne coïncident pas toujours :
+            // Chamrousse, samedi 19, « avec de la neige le soir (4 cm) » au-dessus d'une seule case de neige à 1,1 cm, le reste en mêlée, audit du 18/12)
+            sw = sum(w.map(o => k === 'n' ? o.cm || 0 : o.R)), hd = k === 'n' ? d.sn : (k === 'p' && !mM) || k === 'w' ? d.rn : null, hok = hd != null && Math.abs(hd - sw) <= Math.max(.5, sw * .1),
+            t = !j0 ? sw : hok ? hd : r1(sw), f = !hok ? null : k === 'n' ? d.fsn : (k === 'p' && !mM) || k === 'w' ? d.frn : null, u = k === 'n' ? 'cm' : 'mm', n = t < 1 || !Wvs.length ? 0 : t < 3 ? 1 : 2;
           // w (pluie et mêlée) : mots de la pluie, puis « mêlée(s) de neige », avec ses moments s'ils ne sont pas tous ceux de la pluie
           // surtout de la mêlée (la moitié de l'eau au moins) : « un peu de pluie et neige mêlées l'après-midi » (demande de Raph du 16/12), sinon la pluie d'abord
           const wM = k === 'w' && sum(w.filter(o => o.me).map(o => o.R)) >= sum(w.map(o => o.R)) * .5, kn = k === 'w' ? (wM ? 'm' : 'p') : k;

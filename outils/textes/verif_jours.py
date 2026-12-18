@@ -191,7 +191,7 @@ def verifie(lieu, nom, heure, jours):
         # de 1 000 à 800 m » : chiffres de la ligne Neige dès (plus haut, plus bas, de toute la journée), ordre du tableau, neige ET pluie (ou mêlée) au tableau
         RT = r'la limite (?:(s’abaissant|remontant) de ([\d ]+) à ([\d ]+) m|entre ([\d ]+) et ([\d ]+) m selon les heures)'
         for m in re.finditer(RT, ph):
-            Pv = [(i, o['ndv']) for i, o in enumerate(L) if o.get('ndv') is not None and o['q'] is not None]; vv = [v for _, v in Pv]
+            Pv = [(i, o['ndv']) for i, o in enumerate(L) if o.get('ndv') is not None and o['q'] is not None and o['vp']]; vv = [v for _, v in Pv]   # cases à picto de pluie ou de neige
             if not (cm_ and [o for o in W if o['ty'] in ('p', 'm')]): err('limite', f"« {m.group(0)} » mais le tableau n'a pas neige et pluie le même jour")
             elif not vv: err('limite', f"« {m.group(0)} » mais aucune valeur dans la ligne Neige dès")
             elif m.group(1):
@@ -201,7 +201,7 @@ def verifie(lieu, nom, heure, jours):
                     iX = min(i for i, v in Pv if v == X); iY = max(i for i, v in Pv if v == Y)
                     if iX >= iY: err('limite', f"« {m.group(0)} » mais {X:g} m ne vient pas avant {Y:g} m dans le tableau ({vv})")
             elif (num(m.group(4)), num(m.group(5))) != (min(vv), max(vv)): err('limite', f"« {m.group(0)} » mais la ligne Neige dès va de {min(vv):g} à {max(vv):g} m ({vv})")
-        Vn = [o['ndv'] for o in W if o['q'] >= 1 and o.get('ndv') is not None and o['ty'] == 'n']; Vp = [o['ndv'] for o in W if o['q'] >= 1 and o.get('ndv') is not None and o['ty'] in ('p', 'm')]
+        Vn = [o['ndv'] for o in W if o['vp'] and o.get('ndv') is not None and o['ty'] == 'n']; Vp = [o['ndv'] for o in W if o['vp'] and o.get('ndv') is not None and o['ty'] in ('p', 'm')]
         if Vn and Vp and max(Vn + Vp) - min(Vn + Vp) > 100 and not re.search(RT, ph): err('limite-transition', f"neige sous {Vn} m et pluie ou mêlée sous {Vp} m le même jour : la phrase doit dire l'évolution de la limite (« la limite s’abaissant de … à … m »)")
         if not re.search(RL, ph) and not re.search(RT, ph) and any(o.get('ndv') and o['ty'] == 'p' for o in L): err('limite-non-dite', f"ligne Neige dès {[o['ndv'] for o in L if o.get('ndv') and o['ty'] == 'p']} sur des créneaux de pluie, rien dans la phrase")
         # vent

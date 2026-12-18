@@ -15,7 +15,7 @@ const charge = f => {
   const m = '\ndemarre(0);\n}', i = src.indexOf(m); if (i < 0) throw new Error('fin du bloc principal introuvable dans app.js');
   const p = i + m.length - 1;
   globalThis.__PF = {};
-  new Function('__G', 'with (__G) {\n' + src.slice(0, p) + '\n;__PF.v = { lnTx7, resume7 };\n' + src.slice(p) + '\n}')(G);
+  new Function('__G', 'with (__G) {\n' + src.slice(0, p) + '\n;__PF.v = { lnTx7, resume7, grp7 };\n' + src.slice(p) + '\n}')(G);
   return globalThis.__PF.v;
 };
 const A = charge(path.join(__dirname, '..', 'site', 'app.js'));
@@ -145,6 +145,10 @@ eq(s, 'Neige en fin de nuit et le matin (5 cm), puis pluie l’après-midi (7 mm
 s = phrase([[2, 'n'], [3, 'n'], null, null, [3], [4], null, null], { vent: calme, lim: [700, 800, null, null, 1100, 1200, null, null], z: 900 });
 eq(s, 'Neige en fin de nuit (5 cm), puis matinée grise ; pluie modérée l’après-midi (7 mm), la limite remontant de 700 à 1 200 m.', 'neige la nuit, pluie l’après-midi, limite qui remonte');
 ordre(s, 'neige nuit pluie après-midi');
+// cumul de l'en-tête qui ne retombe pas sur les cases (Chamrousse, samedi 19 : « de la neige le soir (4 cm) » au-dessus d'une case à 1,1 cm) : celui des cases
+{ const { d, L } = jour([null, null, [1, 'm'], [.7, 'm'], [2, 'm'], [17, 'm'], [1.1, 'n'], null], { vent: calme }); d.sn = 4; d.rn = 16; s = A.resume7(d, L, null, 200).un; }
+has(s, '(1,1 cm)', 'cumul de neige : celui des cases');
+has(s, '(21 mm)', 'cumul de mêlée : celui des cases');
 // même limite (100 m d'écart au plus) : comme avant, avec la pluie
 s = phrase([null, [2, 'n'], [3, 'n'], null, [3], [4], null, null], { vent: calme, lim: [null, 900, 900, null, 1000, 1000, null, null], z: 950 });
 has(s, '(7 mm ; neige dès 1 000 m)', 'limite presque constante : avec la pluie, comme avant');
@@ -167,5 +171,11 @@ s = phrase([], { vent: calme, c: .5, rq: [40, null, 30, null, null, null, null, 
 eq(s, 'Une averse n’est pas exclue en fin de nuit et le matin, sinon soleil et nuages en alternance.', 'risque en fin de nuit et le matin');
 s = phrase([], { vent: calme, c: .5, rq: [null, null, null, null, 40, null, null, null] });
 eq(s, 'Soleil et nuages en alternance, une averse n’est pas exclue l’après-midi.', 'risque l’après-midi (inchangé)');
+
+// 8. type d'un créneau de 6 h fait d'un pas de neige et d'un pas de pluie (audit de cohérence du 18/12, samedi 26 à 7 h, Aussois : 0,1 mm de neige à 7 h à −3 °C,
+// 0,2 mm de pluie à 10 h à 1 °C) : mêlée, et non plus « pluie » sous −3 °C
+{ const g = { hr: [7, 10], r: [.1, .2], sn: [.1, 0], ty: [2, 0], i: ['nuages', 'nuages'], c: [.9, .9], t: [-3, 1], w: [10, 10], g: [20, 20], a: [180, 180], vg: [false, false], dt: [3, 3], z0: [2000, 2160] };
+  const o = A.grp7(g, [0, 1], 7, 6); if (o.me && !o.ne) ok++; else { ko++; console.log('ÉCHEC créneau de 6 h neige puis pluie : mêlée attendue', o.ne, o.me); }
+  const g2 = { ...g, r: [.05, .25], sn: [.05, 0] }, o2 = A.grp7(g2, [0, 1], 7, 6); if (!o2.me && !o2.ne) ok++; else { ko++; console.log('ÉCHEC presque toute la pluie au second pas : pluie attendue'); } }
 
 console.log(`\n${ok} réussis, ${ko} échecs`); process.exit(ko ? 1 : 0);
