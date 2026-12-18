@@ -1267,7 +1267,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 Wc, Xc = Wc0[np.ix_(js, ks)], Xc0[np.ix_(js, ks)]; dc = np.isfinite(Xc); vuc = (Wfc >= .3) & dc
                 Xs, Ds, Vs = X[:, js][:, :, ks], dispo[:, js][:, :, ks], vu[:, js][:, :, ks]   # modèles x pas x points
                 nd = Ds.sum(axis=0); wo = np.where(Ds, ((1 - Wc) / np.maximum(nd, 1))[None], 0.)
-                wc = np.where(dc, Wc, 0.); tot = wo.sum(0) + wc; partW = ((wo * Vs).sum(0) + wc * vuc) / np.maximum(tot, 1e-9)
+                wc = np.where(dc, Wc, 0.); totw = wo.sum(0) + wc; partW = ((wo * Vs).sum(0) + wc * vuc) / np.maximum(totw, 1e-9)   # totw : ne pas écraser tot (nébulosité du détail par modèle)
                 Va, Wa, Ua = np.concatenate([Xs, Xc[None]]), np.concatenate([wo, wc[None]]), np.concatenate([Vs, vuc[None]])
                 with np.errstate(all='ignore'): medW = np.nan_to_num(wmedp(np.where(Ua, Va, np.nan), Wa)); medWt = np.nan_to_num(wmedp(Va, Wa))
                 PW = np.where(partW > .5 + 1e-9, medW, np.where(np.abs(partW - .5) <= 1e-9, medWt, 0)); mk = wc > 0
