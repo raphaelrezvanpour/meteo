@@ -15,7 +15,7 @@ les stations qui ont mesuré, dans l'ordre de stations_obs() : mêmes points, m�
 Une partie absente (panne, budget de temps dépassé) est reprise du passage précédent (cache), si elle n'est pas trop vieille, sinon laissée de côté :
 le mélange se fait sans elle, comme modeles.melange le fait déjà quand une source manque. Sans AROME, la prévision précédente est republiée.
 Essai : PANNE=icon (échec forcé), PANNE=icon:lent (dépasse son budget), plusieurs séparées par des virgules."""
-import csv, datetime as dt, hashlib, json, os, pickle, re, shutil, sys, time, types
+import subprocess, csv, datetime as dt, hashlib, json, os, pickle, re, shutil, sys, time, types
 import numpy as np, requests
 import collecte as C
 
@@ -199,7 +199,21 @@ def choix(x, ix, N, ixg, Ng):
         if len(x) == Ng: return [x[i] for i in ixg]
         return [choix(v, ix, N, ixg, Ng) for v in x]
     return x
+def memoire_secours():
+    """19/12 0 h 30 : le mélange a été tué trois fois de suite (« runner has received a shutdown signal », code 143, très probablement la mémoire :
+    16 Go sur les machines GitHub) juste après « iso 0 des jours mélangé », dès que l'IFS de 12 UTC était frais, même calcul « au lieu » coupé.
+    En attendant de trouver ce qui gonfle : 12 Go d'échange sur le disque /mnt (machines GitHub : sudo sans mot de passe) et la mémoire notée au journal."""
+    try:
+        if os.path.exists('/mnt') and not os.path.exists('/mnt/echange'):
+            for c in (['sudo', 'fallocate', '-l', '12G', '/mnt/echange'], ['sudo', 'chmod', '600', '/mnt/echange'], ['sudo', 'mkswap', '/mnt/echange'], ['sudo', 'swapon', '/mnt/echange']):
+                subprocess.run(c, check=True, capture_output=True, timeout=120)
+        log('mémoire : ' + ' '.join(open('/proc/meminfo').read().split('\n')[:3]).replace('  ', '') + ' ; échange : ' + ' '.join(l for l in open('/proc/meminfo').read().split('\n') if l.startswith('SwapTotal')))
+    except Exception as e: log(f'mémoire : échange de secours impossible ({repr(e)[:120]})')
+def rss():
+    try: return round(int([l for l in open('/proc/self/status') if l.startswith('VmRSS')][0].split()[1]) / 1e6, 1)
+    except Exception: return None
 def melange():
+    memoire_secours()
     t0 = time.time(); V, CO, SO = C.lieux_base(); nfixe = len(V) + len(CO) + len(SO); M = {}
     annexes_notees()
     for nom in PARTIES:
