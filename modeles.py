@@ -1228,7 +1228,11 @@ TL_ECART = 1.5     # °C : écart maximal de l'air libre d'IFS à sa températur
 SAT_MMH = .2       # mm/h : eau du modèle à partir de laquelle l'air est compté saturé (part pleine ; linéaire en dessous)
 COURBE_NEIGE = ((100., 300., 550., 800.), (1., .7, .3, 0.))   # (d = iso 0 − lieu en m, part de neige)
 ECH_NEIGE = (1 / 3., 3.)   # échelle de la courbe d'un modèle : bornée (une part de 96 % avec l'iso 0 à 1 500 m du relief ne peut pas tout étirer)
-LIEU_JOURS = os.environ.get('LIEU_JOURS', '1') != '0'   # LIEU_JOURS=0 : calcul d'avant (température −0,65 °C / 100 m, iso 0 IFS + ICON-EU + GFS, bornes lb / lh)
+# 18/12 23 h 50 : COUPÉ PAR DÉFAUT (LIEU_JOURS=1 pour le remettre). Avec l'IFS de 12 UTC frais, le calcul « au lieu » porte sur 93 311 lieux (64 226 avec
+# l'IFS repris) et le mélange a été tué deux fois de suite (« runner has received a shutdown signal », code 143 : très probablement la mémoire) juste
+# après « iso 0 des jours mélangé » : plus aucune prévision publiée. À reprendre : mesurer la mémoire du mélange, alléger les relevés (float32 → par
+# morceaux, seulement les lieux publiés), puis remettre '1'.
+LIEU_JOURS = os.environ.get('LIEU_JOURS', '0') != '0'   # LIEU_JOURS=0 : calcul d'avant (température −0,65 °C / 100 m, iso 0 IFS + ICON-EU + GFS, bornes lb / lh)
 LIEU = None   # essais (LIEU_GARDE=1) : dernier calcul « au lieu » (RL, PLF, iL, pas), lu par outils/village_jours_test.py
 ZL = None   # altitude de chaque point pour les jours « au lieu » (villes : commune, communes : village, sommets : sommet ; NaN ailleurs), posée par collecte.phase_fin
 # Vérifications du 18/12 au soir (essai sur les 34 746 communes, outils/village_jours_test.py) :
