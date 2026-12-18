@@ -201,8 +201,13 @@ jobs:
             done; echo ---
           done
       # GitHub ne lance presque jamais les tâches programmées de ce dépôt : c'est cette boucle qui relance les collectes
-      - name: "Nouveau run AROME publié (ou prévisions de plus de 2 h 30) : relancer les collectes"
+      # Collecte d'essai (historique.yml -> donnees-essai), depuis le 18/12 : dès qu'un modèle important (AROME, ARPEGE, ICON-EU, GFS, IFS, ICON-CH2) a un run
+      # complet plus récent que celui de la dernière collecte, en attendant au plus 30 min un modèle attendu dans les 20 min, jamais deux départs à moins de
+      # 30 min, rien si une collecte tourne (outils/relance_collecte.py et sondes.py, branche essai). Script absent ou en échec : règle d'avant (AROME, 2 h 30).
+      # Collecte du site (meteo.yml -> donnees) : règle d'avant.
+      - name: "Nouveau run d'un modèle (ou prévisions de plus de 2 h 30) : relancer les collectes"
         if: always()
+        timeout-minutes: 3
         run: |
           relance() { # $1 = branche de données, $2 = workflow
             git fetch -q --depth 1 origin "$1" && T=$(git log -1 --format=%ct FETCH_HEAD) || T=0
@@ -211,7 +216,15 @@ jobs:
             NV=$(git show FETCH_HEAD:previsions.json 2>/dev/null | python3 -c "$NOUVEAU" 2>/dev/null || true)
             if [ "${EN_COURS:-0}" = "0" ] && { [ -n "$NV" ] || [ $(( $(date +%s) - T )) -gt 9000 ]; }; then gh workflow run "$2" --ref main --repo ${{ github.repository }}; echo "$2 relancé ($1 date de $(( ($(date +%s) - T) / 60 )) min${NV:+, nouveau run AROME $NV})"; else echo "$2 : rien à faire"; fi
           }
-          relance donnees-essai historique.yml
+          if [ -f outils/relance_collecte.py ] && [ -f sondes.py ] && git fetch -q --depth 1 origin donnees-essai \
+             && git show FETCH_HEAD:journal.txt > /tmp/journal.txt && git show FETCH_HEAD:previsions.json > /tmp/previsions.json \
+             && timeout 100 python3 outils/relance_collecte.py /tmp/journal.txt /tmp/previsions.json > /tmp/relance.txt 2>&1; then
+            cat /tmp/relance.txt
+            if tail -1 /tmp/relance.txt | grep -q '^RELANCE'; then gh workflow run historique.yml --ref main --repo ${{ github.repository }} && echo "historique.yml relancé"; fi
+          else
+            cat /tmp/relance.txt 2>/dev/null; echo "relance par modèle impossible : règle d'avant (nouveau run AROME ou 2 h 30)"
+            relance donnees-essai historique.yml
+          fi
           relance donnees meteo.yml
         env:
           GH_TOKEN: ${{ github.token }}
