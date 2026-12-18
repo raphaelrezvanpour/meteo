@@ -1240,14 +1240,16 @@ ZL = None   # altitude de chaque point pour les jours « au lieu » (villes : co
 #  - TW_NEIGE : part de neige au plus TW_NEIGE[1] selon le thermomètre mouillé du lieu (température affichée, humidité des jours ; voir borne_tw).
 EST_DZ = 200.
 CAL_PART = (.03, .97)
-TW_NEIGE = ((1.2, 2., 3.), (1., .3, 0.))   # (thermomètre mouillé au lieu en °C, part de neige au plus)
+TW_NEIGE = ((1.5, 2., 2.5, 3.), (1., .7, .3, 0.))   # (thermomètre mouillé au lieu en °C, part de neige au plus) : plafond large, n'écarte que l'impossible (Raph, 18/12)
 def est_loin(est, oro, ZL):
     """Iso 0 estimé avec un relief à plus de EST_DZ m du lieu (EST_DZ None : règle coupée)."""
     if EST_DZ is None: return np.zeros(np.shape(est), bool)
     with np.errstate(invalid='ignore'): return np.asarray(est, bool) & ~(np.abs(np.asarray(oro, 'f8') - np.asarray(ZL, 'f8')) <= EST_DZ)[None, :]
 def borne_tw(pn, T, H):
-    """Part de neige (0 à 1) bornée par le thermomètre mouillé du lieu (Stull, température affichée T, humidité H ; 90 % si inconnue) : neige seule
-    possible jusqu'à 1,2 °C (air saturé : Raph, « par 1,1 ou 1,3 °C il peut tomber de la neige seule »), au plus 30 % à 2 °C, rien à 3 °C."""
+    """Part de neige (0 à 1) bornée par le thermomètre mouillé du lieu (Stull, température T et humidité H représentatives du pas ; 90 % si inconnue).
+    Plafond LARGE (Raph, 18/12 : « en air sec, la neige peut arriver à 3 ou 4 °C ; en air humide, il ne faut pas se dire qu'à 2 °C il ne peut pas
+    neiger, au pire de la neige humide ») : le thermomètre mouillé couvre déjà l'air sec (4 °C à 50 % d'humidité : ~1 °C) ; part au plus 100 % jusqu'à
+    1,5 °C, 70 % à 2 °C, 30 % à 2,5 °C, 0 à 3 °C (linéaire entre) ; en dessous du plafond, c'est la part des modèles qui décide."""
     with np.errstate(invalid='ignore'):
         cap = np.interp(tw_stull(T, H), *TW_NEIGE); return np.where(np.isfinite(pn) & np.isfinite(np.asarray(T, 'f8')), np.minimum(pn, cap), pn)
 def courbe_neige(d):
