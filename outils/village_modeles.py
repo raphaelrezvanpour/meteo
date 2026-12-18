@@ -60,7 +60,8 @@ def icon():
 def gfs():
     import modeles as MO
     r = MO.gfs(la, lo)
-    tableau('GFS (NOAA)', r['run'], r['oro'], r['t'], r['tp'], r.get('z0'), r.get('sn'))
+    fz = r.get('fz') or {}; print('GFS : part gelée (CPOFP) lue sur', len(fz), 'pas', flush=True)
+    tableau('GFS (NOAA)', r['run'], r['oro'], r['t'], r['tp'], r.get('z0'), r.get('sn'), extra={'part gelée %': {h: 100 * v0(x) for h, x in fz.items()}} if fz else None)
 
 
 def arpege():
