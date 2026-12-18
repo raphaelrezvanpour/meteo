@@ -11,6 +11,43 @@ from scipy.ndimage import map_coordinates
 import collecte as C
 
 UTC = dt.timezone.utc
+# ---------- mémoire (19/12) : les jours sont des listes Python (lieux x pas), un réel y coûte 32 octets ; 93 311 lieux (villages et lieux-dits) x 68 pas
+# x une vingtaine de champs = 4 à 6 Go, doublés le temps de densifie3 : le mélange était tué (code 143). Les valeurs égales (arrondies : peu de valeurs
+# différentes) pointent vers un seul objet : 8 octets au lieu de 32, mêmes nombres, même JSON. 0.0 et -0.0, réels et entiers jamais confondus.
+import math
+_PF, _PI, _PMAX, _Z0, _ZN = {}, {}, 300000, 0.0, -0.0   # au-delà de _PMAX valeurs distinctes (champ non arrondi), on ne garde plus de nouvelles valeurs
+def partage(v):
+    t = type(v)
+    if t is float:
+        if v == 0.: return _Z0 if math.copysign(1., v) > 0 else _ZN
+        r = _PF.get(v)
+        if r is not None: return r
+        if v == v and len(_PF) < _PMAX: _PF[v] = v
+        return v
+    if t is int:
+        r = _PI.get(v)
+        if r is not None: return r
+        if len(_PI) < _PMAX: _PI[v] = v
+        return v
+    return v
+def _partage_liste(L):   # en place, listes imbriquées
+    for i, x in enumerate(L):
+        t = type(x)
+        if t is list: _partage_liste(x)
+        elif t is float or t is int: L[i] = partage(x)
+    return L
+def compacte(jours):
+    """Partage les valeurs égales de toutes les listes des jours (en place, mêmes nombres)."""
+    if not jours: return jours
+    for v in jours.values():
+        if type(v) is list: _partage_liste(v)
+    return jours
+def memoire(etape):   # mémoire du processus au journal : maintenant et au plus haut depuis le départ (Go)
+    try:
+        st = open('/proc/self/status').read(); g = lambda k: round(int(st.split(k + ':')[1].split()[0]) / 1e6, 2)
+        mi = open('/proc/meminfo').read(); d = lambda k: round(int(mi.split(k + ':')[1].split()[0]) / 1e6, 1)
+        print(f'mémoire ({etape}) : {g("VmRSS")} Go, au plus haut {g("VmHWM")} Go ; machine : {d("MemAvailable")} Go libres, échange utilisé {round(d("SwapTotal") - d("SwapFree"), 1)} Go', flush=True)
+    except Exception: pass
 NEB_AROME = NEB_MIX = JN_IFS = JN_MIX = JN_T = REF = FOUR = None   # REF : indice du point de référence (Grenoble) pour le journal   # nuages aux points avant / après mélange (repris par la page montagne)
 def heure(s): return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
 def iso(d): return d.strftime('%Y-%m-%dT%H:00:00Z')
@@ -946,8 +983,8 @@ def densifie3(jours, src, la, lo, fin=None, parts=None, pluies=None, seuil=PQ_SE
     out = {}
     def entier(k, Y):
         fi = np.isfinite(Y); Z = np.rint(np.where(fi, Y, 0)).astype(int) if k in ENT else np.round(np.where(fi, Y, 0), 1)
-        if fi.all(): return Z.tolist()
-        Z = Z.astype(object); Z[~fi] = None; return Z.tolist()   # valeur inconnue : None, comme à l'origine
+        if not fi.all(): Z = Z.astype(object); Z[~fi] = None   # valeur inconnue : None, comme à l'origine
+        return [_partage_liste(Z[i].tolist()) for i in range(len(Z))]   # ligne par ligne, valeurs partagées (mémoire)   # valeur inconnue : None, comme à l'origine
     for k in cles:
         X = np.array(jours[k], 'f8'); Y = np.full((n, len(neuf)), np.nan); Y[:, [neuf.index(s) for s in pas]] = X
         for s in aj:
@@ -1426,6 +1463,7 @@ def pluie_ancienne(RA, autres, wA=.6):
 def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None, info=None):
     """Modifie S (horaire AROME) et jours (IFS) en place. Renvoie les tendances GEFS (ou None).
     info : sources déjà lues aux points (collecte en parallèle : za, arp, icon, gfs, gefs, gsp, zi ; None = absente) ; sinon téléchargées ici."""
+    memoire('début du mélange'); compacte(jours); memoire('jours IFS partagés')
     t0 = time.time(); R0 = heure(run); zA = None; info = {k: (info or {}).get(k) for k in ('za', 'arp', 'icon', 'gfs', 'gefs', 'gsp', 'zi', 'ens', 'ch2')} if info is not None else {}
     if os.environ.get('REJOUER'):   # test local : on reprend les modèles déjà téléchargés (instantané) au lieu de tout retélécharger
         import pickle, gzip; info = pickle.load(gzip.open(os.environ['REJOUER']))['info']
@@ -1907,7 +1945,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         if len(ZRL) == len(pas):
             FJ['zr'] = {k: [x.get(k) for x in ZRL] for k in ('ifs', 'icon', 'gfs') if any(x.get(k) is not None for x in ZRL)}
             FJ['zref'] = [x.get('ifs') for x in ZRL]
-        P2 = np.cumsum(np.array(P2), axis=0); col = lambda X, d=1: [[round(float(x), d) for x in r] for r in np.array(X).T]
+        P2 = np.cumsum(np.array(P2), axis=0); col = lambda X, d=1: [[partage(round(float(x), d)) for x in r] for r in np.array(X).T]
         if ZvI is not None and len(Z2) == len(pas):
             try:
                 Zm = np.array(Z2, 'f4'); Zm = np.where(np.isfinite(Zm), Zm, ZvI)
@@ -1944,7 +1982,9 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                         Z = np.where(np.isfinite(Z) & (Z > 0), np.maximum(0., suit_glisse(Z, DG)), Z)
                         jours[k] = [[None if not np.isfinite(x) else int(round(float(x))) for x in r] for r in Z.T]
             except Exception as e: print('iso 0 des jours : glissement non suivi :', repr(e)[:150], flush=True)
+        memoire('iso 0 des jours'); compacte(jours)
         jours.update(t=col(T2), tp=col(P2), w=col(W2, 0), g=col(G2, 0), c=col(C2, 0), u=col(U2), pq=col(PQ, 0), source='Mélange IFS (CEPMMT, CC BY 4.0), ARPEGE (Météo-France), ICON-EU (DWD, CC BY 4.0), GFS (NOAA)')
+        memoire('jours mélangés')
         if 'ch2' in MJ: jours['source'] += ' ; de J+2 à J+4, sur la moitié est de la France, ICON-CH2 (MeteoSwiss, via les données ouvertes d’Open-Meteo, CC BY 4.0)'
         if GLIS and any(w > 0 for w in GLIS['w']): jours['source'] += ' ; au-delà de 4 jours, médiane des 31 scénarios de l’ensemble GEFS (NOAA)'
         # jours 6 à 8 au pas de 3 h : échéances intermédiaires d'après l'évolution de GFS (voir densifie3) ; avant la correction des biais, qui va par tranche de 3 h
@@ -1960,6 +2000,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 pz = np.array(ZG, 'f4') if (ZvI is not None and len(ZG) == len(pas)) else 0.   # part de GFS dans l'iso 0 mélangé (sans mélange : IFS seul, forme linéaire)
                 aj = densifie3(jours, {**{k: gv(k) for k in ('t', 'w', 'g', 'a', 'pm', 'rh')}, 'c': nebG, 'z0': lambda T: z0m(G, T), 'tp': lambda T: cumul(G, T)}, la, lo,
                                parts={'z0': pz, 'l7': pz}, pluies=X if PQ_PAS else None)
+                memoire('jours au pas de 3 h')
                 if aj: jours['source'] += ' ; de 144 à ' + str(aj[-1] + 3) + ' h, heures intermédiaires selon l’évolution de GFS'
                 print('jours au pas de 3 h :', len(aj), 'échéances ajoutées (forme GFS)', aj[:1], '…', aj[-1:], '; fin visée', fin_j7(jours['run']), 'h', flush=True)
             except Exception as e: print('jours au pas de 3 h : impossible, pas de 6 h au-delà de 144 h :', repr(e)[:200], flush=True)

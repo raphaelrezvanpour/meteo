@@ -164,6 +164,8 @@ def partie(nom):
     else: raise ValueError(nom)
     meta.update(nom=nom, run=rid, run_t=rt, complet=bool(complet), duree=round(time.time() - t0), cree=dt.datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ'), code=code(), source='calcul',
                 alertes=list(C.ALERTES))   # éléments manquants de la partie (ex. lpn.json sans relief), repris par le contrôle avant publication
+    if isinstance(d.get('jours'), dict):   # valeurs égales partagées (mémoire, voir modeles.partage) : pickle garde ce partage, le mélange les relit compactes
+        import modeles as MO_; MO_.compacte(d['jours'])
     with open(f'{D}/partie.pkl', 'wb') as o: pickle.dump(d, o, protocol=5)
     json.dump(meta, open(f'{D}/meta.json', 'w'))
     log(f'partie {nom} : run {rid}, {"complète" if complet else "incomplète (pas gardée en cache)"}, {meta["duree"]} s, {round(os.path.getsize(f"{D}/partie.pkl") / 1e6, 1)} Mo')
@@ -262,6 +264,8 @@ def melange():
     info = dict(za=A['za'], arp=(P.get('arpege') or {}).get('arp'), icon=(P.get('icon') or {}).get('icon'), gfs=N_.get('gfs'), gefs=N_.get('gefs'), gsp=N_.get('gsp'), zi=I.get('zi'), ens=(P.get('ens') or {}).get('ens'),
                 ch2=(P.get('ch2') or {}).get('ch2'))
     jours = I.get('jours')
+    try: import modeles as MO_; MO_.memoire('parties chargées')
+    except Exception: pass
     if jours is None: log('7 jours indisponibles : partie IFS absente')
     montpre = P.get('montagne') or dict(ifs=None, sol={})
     E = info.get('ens')

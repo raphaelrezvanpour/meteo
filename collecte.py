@@ -992,6 +992,8 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     except Exception as e: print('altitude des villages (neige par modèle) indisponible :', repr(e)[:150], flush=True)
     try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, obs=OB, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz', info=info)
     except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None; alerte('bloquant', 'mélange des modèles impossible (' + repr(e)[:120] + ') : heures AROME seul, jours non mélangés')
+    try: import modeles; modeles.compacte(jours); modeles.memoire('après le mélange')
+    except Exception: pass
     try: cartes_melangees(S, GA, g0, GRr, GRc, bord, sortie='')   # validé par Raph : les cartes mélangées remplacent celles d'AROME seul
     except Exception as e: print('cartes mélangées indisponibles :', repr(e)[:200], flush=True); alerte('degrade', 'cartes mélangées indisponibles : cartes d\'AROME seul')
     # page montagne (après le mélange) : les nuages d'AROME autour de chaque station reçoivent la correction des autres modèles,
@@ -1023,6 +1025,8 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
         try: jours['fi'] = fiab_jours(info['ens'], jours); print('fiabilité : pourcentages ajoutés pour', len(info['ens']['dates']), 'jours', flush=True)
         except Exception as e: print('fiabilité indisponible :', repr(e)[:150], flush=True); alerte('bloquant', 'fiabilité des jours non calculée')
     if not jours: alerte('bloquant', 'jours (IFS) absents : pas de prévision des prochains jours')
+    try: import modeles; modeles.memoire('avant communes')
+    except Exception: pass
     try: stabilite(jours, CO, SO, nV)
     except Exception as e: print('stabilité indisponible :', repr(e)[:200], flush=True)
     villes_altitude(S, jours, V, nV, run)
@@ -1033,6 +1037,8 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     except Exception as e: print('fiabilité v3 (ensembles) indisponible :', repr(e)[:150], flush=True)
     try: par_modele_ecrire(CO, nV, run, jours)   # fenêtre « Scénarios » (aperçu ?scen=v2) : ce que voit chaque modèle, toutes les communes
     except Exception as e: print('par modèle non écrit :', repr(e)[:200], flush=True); alerte('bloquant', 'détail par modèle (m/, fenêtre Scénarios) non écrit')
+    try: import modeles; modeles.memoire('avant previsions.json')
+    except Exception: pass
     if jours: jours = {k: (v[:nV] if (k in JC or k in JC2) and v is not None else v) for k, v in jours.items() if k not in PRIVES}   # champs internes (sommets, mélange de l'iso 0), pas publiés
     if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
     json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else [], cles2=CC2, jcles2=JC2 if jours else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
