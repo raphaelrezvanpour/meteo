@@ -11,9 +11,15 @@ Règles :
 - seuls les fichiers changés partent (empreinte MD5 comparée à celle du stockage) ;
 - ordre : images et fichiers de détail d'abord, puis scripts et styles, puis les fichiers qui les citent (JSON d'index, prévisions), la page en dernier :
   un visiteur ne reçoit jamais une page ou un index qui cite un fichier pas encore arrivé ;
-- durée de cache (Cache-Control) selon le type : radar et données rapides 60 s, prévisions 5 min, page 60 s, scripts 5 min, images fixes 1 jour, polices 1 an ;
+- durée de cache (Cache-Control) selon le type : radar et pluie dans l'heure revalidés à chaque lecture (10 s au plus chez Cloudflare), autres données rapides 60 s, prévisions 5 min, page 60 s, scripts 5 min, images fixes 1 jour, polices 1 an ;
 - un fichier qui a disparu du site n'est effacé qu'après R2_GARDE_H heures (une page déjà ouverte peut encore le demander),
-  et jamais plus de 30 % du stockage d'un coup (assemblage incomplet = rien d'effacé).
+  et jamais plus de 30 % du stockage d'un coup (assemblage incomplet = rien d'effacé) ;
+- radar et pluie dans l'heure (PROTEGES) : écrits par deux circuits (outils/radar_direct.py, toutes les 5 min dès la sortie de l'image, et ce
+  passage-ci) : jamais de retour en arrière. Chacun n'est envoyé que si son heure (dernière image) est plus récente que celle en ligne
+  (métadonnée « t » de l'objet, sinon lue dans ses 4 premiers ko), et l'envoi est conditionnel (If-Match sur l'empreinte lue) : si l'autre
+  circuit a écrit entre la lecture et l'envoi, R2 refuse (412) et on recompare.
+
+Usage partiel : python outils/r2.py fichiers <racine> <chemin> [<chemin>…] — n'envoie que ces fichiers (mêmes règles), sans liste ni ménage.
 """
 import base64, concurrent.futures as cf, datetime as dt, hashlib, json, mimetypes, os, re, sys, time
 
@@ -21,10 +27,15 @@ REGLES = 'r2-v1'          # à changer si les durées de cache ci-dessous change
 ETAT = '_r2/etat.json'    # petit fichier d'état dans le stockage (version des règles, dernier envoi)
 
 # ---------- durées de cache ----------
+# radar et pluie dans l'heure : changent toutes les 5 min et sont suivis par la page toutes les 30 s (HEAD, last-modified) : le navigateur revalide
+# à chaque fois (max-age=0, réponse 304 sans contenu si rien n'a changé), le cache de Cloudflare garde au plus 10 s (s-maxage), jamais 60
+PROTEGES = ('d/radar.json', 'd/pluie1h.json')
+CACHE_PROTEGES = 'public, max-age=0, s-maxage=10, stale-if-error=3600'
 RAPIDE = re.compile(r'^d/(radar\.json|pluie1h\.json|obs\.json|obsc\.json|obsc_\w+\.webp|obsh\.json|skiradar\.json|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json|(?:sat|satn|pi|suite)/.+)$')
 FIXE = re.compile(r'^(img|st)/|^(communes|decors|sommets|littoral|fetes)\.json$|^favicon')
 def cache(p):
     if p.startswith('fonts/'): return 'public, max-age=31536000, immutable'
+    if p in PROTEGES: return CACHE_PROTEGES
     if RAPIDE.match(p): return 'public, max-age=30, s-maxage=60, stale-if-error=3600'
     if p.endswith('.html') or p in ('sw.js', 'manifest.webmanifest'): return 'public, max-age=60, stale-if-error=86400'
     if p.startswith('d/'): return 'public, max-age=300, stale-if-error=86400'
@@ -58,13 +69,13 @@ def rang(p):
     if p.endswith(('.js', '.css', '.html')): return 1
     return 0
 
-def client():
+def client(read_timeout=60, essais=5):
     import boto3
     from botocore.config import Config
     ep = os.environ.get('R2_ENDPOINT') or f"https://{os.environ['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com"
     return boto3.client('s3', endpoint_url=ep, region_name='auto', aws_access_key_id=os.environ['R2_ACCESS_KEY_ID'],
                         aws_secret_access_key=os.environ['R2_SECRET_ACCESS_KEY'],
-                        config=Config(retries={'max_attempts': 5, 'mode': 'standard'}, max_pool_connections=32, connect_timeout=10, read_timeout=60,
+                        config=Config(retries={'max_attempts': essais, 'mode': 'standard'}, max_pool_connections=32, connect_timeout=10, read_timeout=read_timeout,
                                       request_checksum_calculation='when_required', response_checksum_validation='when_required'))
 
 def liste(s3, B):
@@ -90,6 +101,62 @@ def envoie(s3, B, racine, p, md5):
             print(f'{p} : {e} — nouvel essai'); time.sleep(2 * (k + 1))
     raise RuntimeError(f'{p} : envoi non vérifié')
 
+# ---------- radar et pluie dans l'heure : jamais de retour en arrière ----------
+def t_donnee(b):
+    """heure de la donnée, lue dans les 4 premiers ko (même règle que la garde du site, site/index.html, cle()) :
+    radar.json -> dernière image observée (t[obs-1]) ; pluie1h.json -> son champ t. '' si illisible."""
+    x = b[:4096].decode('utf-8', 'replace')
+    m = re.search(r'"t"\s*:\s*\[([^\]]*)\]\s*,\s*"obs"\s*:\s*(\d+)', x)
+    if m:
+        try: L = json.loads('[' + m.group(1) + ']'); return L[min(len(L), int(m.group(2))) - 1] if L else ''
+        except (ValueError, IndexError): return ''
+    m = re.search(r'"t"\s*:\s*(?:"([^"]*)"|\[[^\]]*"([^"]*)"\s*\])', x)
+    return (m.group(1) or m.group(2) or '') if m else ''
+
+def _code(e): return getattr(e, 'response', {}).get('ResponseMetadata', {}).get('HTTPStatusCode') or 0
+
+def en_ligne(s3, B, p):
+    """(heure de la donnée en ligne, empreinte) ; ('', None) si le fichier n'existe pas."""
+    try: h = s3.head_object(Bucket=B, Key=p)
+    except Exception as e:
+        if _code(e) == 404: return '', None
+        raise
+    t = (h.get('Metadata') or {}).get('t')
+    if not t:   # envoyé avant cette règle (sans métadonnée) : début du fichier
+        t = t_donnee(s3.get_object(Bucket=B, Key=p, Range='bytes=0-4095', IfMatch=h['ETag'])['Body'].read())
+    return t, h['ETag']
+
+def envoie_si_plus_recent(s3, B, p, b):
+    """Envoie b sous p seulement si sa donnée est plus récente que celle en ligne. -> (envoyé ?, heure en ligne avant, heure envoyée)."""
+    t = t_donnee(b); md5 = hashlib.md5(b).hexdigest()
+    if not t: raise RuntimeError(f'{p} : heure de la donnée illisible, pas envoyé')
+    for k in range(4):
+        tl, et = en_ligne(s3, B, p)
+        if tl and tl >= t: return False, tl, t
+        cond = {'IfMatch': et} if et else {'IfNoneMatch': '*'}
+        try:
+            r = s3.put_object(Bucket=B, Key=p, Body=b, ContentType=type_de(p), CacheControl=cache(p), Metadata={'t': t},
+                              ContentMD5=base64.b64encode(bytes.fromhex(md5)).decode(), **cond)
+            if r['ETag'].strip('"') == md5: return True, tl, t
+            print(f'::warning::{p} : empreinte reçue différente ({r["ETag"]}), nouvel essai')
+        except Exception as e:
+            if _code(e) == 412: print(f'{p} : écrit par l’autre circuit pendant l’envoi, on recompare', flush=True); continue
+            if k == 3: raise
+            print(f'{p} : {repr(e)[:150]} — nouvel essai', flush=True); time.sleep(1 + k)
+    raise RuntimeError(f'{p} : envoi non vérifié')
+
+def fichiers(racine, chemins, s3=None):
+    """Envoi de quelques fichiers seulement (circuit radar direct) ; radar et pluie dans l'heure avec la garde ci-dessus."""
+    s3 = s3 or client(); B = os.environ.get('R2_BUCKET') or 'embellie'; ok = True
+    for p in chemins:
+        b = open(os.path.join(racine, p), 'rb').read()
+        if not sain(p, b): print(f'::warning::R2 : {p} vide ou illisible, pas envoyé'); ok = False; continue
+        if p in PROTEGES:
+            e, tl, t = envoie_si_plus_recent(s3, B, p, b)
+            print(f'R2 : {p} {t} ' + ('envoyé' if e else f'pas envoyé, en ligne aussi récent ou plus ({tl})'), flush=True)
+        else: envoie(s3, B, racine, p, hashlib.md5(b).hexdigest())
+    return ok
+
 def main(racine):
     t0 = time.time(); B = os.environ.get('R2_BUCKET') or 'embellie'; garde = float(os.environ.get('R2_GARDE_H', '48'))
     # 1. fichiers du site, contrôlés
@@ -114,12 +181,19 @@ def main(racine):
     if tout and R: print(f'R2 : règles de cache changées ({etat.get("regles")} -> {REGLES}) : tout est renvoyé')
     A = sorted((p for p, m in L.items() if tout or p not in R or R[p][0] != m), key=lambda p: (rang(p), p))
     # 3. envoi par groupes, dans l'ordre
-    n = o = 0
+    n = o = 0; P = [p for p in A if p in PROTEGES]; A = [p for p in A if p not in PROTEGES]
     with cf.ThreadPoolExecutor(16) as ex:
         for g in range(5):
             G = [p for p in A if rang(p) == g]
             for p, f in [(p, ex.submit(envoie, s3, B, racine, p, L[p])) for p in G]:
                 o += f.result(); n += 1
+    # radar et pluie dans l'heure : seulement s'ils sont plus récents que ceux en ligne (le circuit radar direct les envoie d'habitude avant nous)
+    for p in P:
+        b = open(os.path.join(racine, p), 'rb').read()
+        try: e, tl, t = envoie_si_plus_recent(s3, B, p, b)
+        except Exception as x: print(f'::warning::R2 : {p} : {repr(x)[:200]}'); continue
+        if e: n += 1; o += len(b); print(f'R2 : {p} envoyé ({t}, en ligne avant : {tl or "rien"})')
+        else: print(f'R2 : {p} pas envoyé, en ligne aussi récent ou plus ({tl} ≥ {t})')
     # 4. fichiers disparus du site : effacés après R2_GARDE_H heures, jamais plus de 30 % d'un coup
     lim = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=garde)
     vieux = [k for k, v in R.items() if k not in L and k not in refus and not k.startswith('_r2/') and v[2] < lim]
@@ -144,4 +218,5 @@ def main(racine):
     return 0
 
 if __name__ == '__main__':
+    if len(sys.argv) > 3 and sys.argv[1] == 'fichiers': sys.exit(0 if fichiers(sys.argv[2], sys.argv[3:]) else 1)
     sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else 'public'))

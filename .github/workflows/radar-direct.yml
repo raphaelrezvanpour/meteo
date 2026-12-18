@@ -1,0 +1,86 @@
+name: Radar direct
+# Circuit radar à part (outils/radar_direct.py) : l'image radar de Météo-France sur Cloudflare R2 moins d'une minute après sa sortie,
+# quoi que fasse radar.yml (prévisions, 63 Mo vers R2, GitHub Pages…). Une boucle d'environ 5 h 30 regarde chez Météo-France quand une
+# image peut sortir (toutes les 10 s dans la fenêtre), calcule radar.json et pluie1h.json (radar.py, seulement le nouveau) et les envoie
+# seuls vers R2 (jamais plus vieux que l'en ligne), puis publie la branche radar et lance les alertes.
+#
+# Qui lance une boucle ?
+#  - la boucle elle-même, à 5 h 30 (relais : -f relais=<son run>) ; elle s'arrête quand le nouveau run a pris la main (bail dans R2) ;
+#  - cette tâche programmée toutes les 15 min (garde-fou) et radar.yml à chaque passage (GitHub lance mal les tâches programmées de ce dépôt) :
+#    s'il n'y a pas de boucle vivante (bail _r2/radar-direct.json battu il y a moins de 150 s), sinon rien.
+# Concurrence :
+#  - job « garde » : groupe radar-direct-garde, en file (cancel-in-progress: false) : les gardes passent un par un, le premier qui lance
+#    écrit une réservation (8 min) que les suivants voient : pas deux lancements pour la même panne ;
+#  - job « boucle » : AUCUN groupe, exprès : au relais, le nouveau run doit pouvoir démarrer pendant que l'ancien tourne encore
+#    (un groupe le mettrait en attente jusqu'à la fin de l'ancien = trou de plusieurs minutes). Deux boucles en même temps ne s'abîment pas :
+#    la plus récente garde la main, l'autre s'arrête au battement suivant, et R2 refuse tout fichier plus vieux que celui en ligne.
+on:
+  workflow_dispatch:
+    inputs:
+      relais:
+        description: 'Run de la boucle qui passe la main (rempli par la boucle elle-même) ; vide = lancement normal (seulement si aucune boucle ne tourne)'
+        required: false
+        default: ''
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+permissions:
+  contents: write
+  actions: write
+jobs:
+  garde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency:
+      group: radar-direct-garde
+      cancel-in-progress: false
+    outputs:
+      lancer: ${{ steps.reserve.outputs.lancer || '0' }}
+    env:
+      R2_ACTIF: ${{ secrets.R2_ACCOUNT_ID != '' && secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' }}
+      R2_DOMAINE: ${{ vars.R2_DOMAINE || 'https://donnees.embelliemeteo.com' }}
+      RD_RELAIS_DE: ${{ inputs.relais }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: outils, sparse-checkout-cone-mode: true }
+      # coup d'œil sans dépendance (adresse publique du bail) : boucle vivante -> fin en quelques secondes
+      - name: Une boucle tourne-t-elle ?
+        id: oeil
+        run: python3 outils/radar_direct.py garde
+      - name: Réserver le lancement (bail et réservation relus dans R2)
+        id: reserve
+        if: steps.oeil.outputs.lancer == '1' && env.R2_ACTIF == 'true'
+        run: pip install -q boto3 && python3 outils/radar_direct.py garde --reserver
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET || 'embellie' }}
+  boucle:
+    needs: garde
+    if: needs.garde.outputs.lancer == '1'
+    runs-on: ubuntu-latest
+    # limite de GitHub : 360 min ; la boucle lance son relais à 5 h 30 et s'arrête d'elle-même à 5 h 48 au plus tard
+    timeout-minutes: 355
+    steps:
+      # radar.py, mouvement.py et communes.json : branche essai (comme radar.yml) ; la boucle, r2.py et branche_radar.py : branche main
+      - uses: actions/checkout@v4
+        with: { ref: essai }
+      - name: Scripts du circuit (branche main)
+        run: git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- outils/radar_direct.py outils/r2.py outils/branche_radar.py
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy h5py pyproj pillow opencv-python-headless requests boto3
+      # état de départ : images des 4 dernières heures et cache du mouvement (branche radar) ; radar.json de R2 complète au démarrage
+      - name: Reprendre les images déjà gardées
+        run: mkdir -p radar && (git fetch -q --depth 1 origin radar && git archive FETCH_HEAD | tar -x -C radar) || true
+      - name: Boucle radar direct
+        run: python outils/radar_direct.py boucle
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET || 'embellie' }}
+          R2_DOMAINE: ${{ vars.R2_DOMAINE || 'https://donnees.embelliemeteo.com' }}
+          GH_TOKEN: ${{ github.token }}
+          RADAR_DIR: radar
