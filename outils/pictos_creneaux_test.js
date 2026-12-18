@@ -2,10 +2,11 @@
 // comme outils/ich2_site_test.js) :
 // 1. ciel d'un créneau de plusieurs pas = moyenne de ses nuages, avec les bornes de la phrase du jour (ciel7, grp7)
 // 2. picto de pluie seulement pour une vraie pluie (quantité x probabilité >= 0,5 mm, vrai7) : jamais sur « sec », plus de goutte de risque sous le ciel
+// 3. jour ou nuit d'une ligne (teinte et lune ou soleil) : milieu du créneau (nt7)
 // 4. pluie et neige mêlées : une règle (typH) pour la bande heure par heure (colH), l'encart « pluie dans l'heure » (pluie1h) et la phrase du haut (phrase)
 // Lancer : node outils/pictos_creneaux_test.js
 const fs = require('fs'), path = require('path');
-const EXP = ['grp7', 'ciel7', 'cat7', 'ico', 'CIEL', 'JN7', 'vrai7', 'rk7', 'pasK', 'typH', 'colH', 'titPH', 'pluie1h', 'phrase', 'prepare', 'IXC', 'ms', 'setP1H: q => { P1H = q; }'];
+const EXP = ['grp7', 'ciel7', 'cat7', 'ico', 'CIEL', 'JN7', 'vrai7', 'rk7', 'nt7', 'pasK', 'typH', 'colH', 'titPH', 'pluie1h', 'phrase', 'prepare', 'IXC', 'ms', 'setP1H: q => { P1H = q; }'];
 const charge = f => {
   const src = fs.readFileSync(f, 'utf8');
   const mk = () => { const g = function () { return P; }; const P = new Proxy(g, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : P, apply: () => P, construct: () => P, has: () => true }); return P; };
@@ -86,6 +87,16 @@ const PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas/;
   vrai(bon === n, `balayage de ${n} créneaux : picto de pluie <=> vraie pluie, jamais sur « sec » ${bon}/${n}`); }
 { // plus de goutte de risque sous le picto du ciel (Rennes, samedi 26 : nuage + goutte à 7 h, lune + goutte à 19 h)
   vrai(A.rk7({ R: 0, rq: 80, t: 5 }) === null && A.rk7({ R: .1, rq: 50, t: 0 }) === null, 'risque sans pluie prévue : plus de petite goutte ni de flocon sous le picto (le % reste écrit dans la ligne pluie)'); }
+
+console.log('3. jour ou nuit d’une ligne : milieu du créneau (teinte et picto)');
+{ const nu = [8.9, 17.1];   // Rennes en décembre : lever 8 h 54, coucher 17 h 06
+  const L = [{ h: 1, st: 6, m: 4 }, { h: 7, st: 6, m: 10 }, { h: 13, st: 6, m: 16 }, { h: 19, st: 6, m: 22 }], n = L.map(o => A.nt7(o, nu));
+  vrai(n.join() === 'true,false,false,true', `créneaux de 6 h (1, 7, 13, 19 h) : ${n.map(x => x ? 'nuit' : 'jour').join(', ')} (7 h–13 h : milieu 10 h, jour)`);
+  const L3 = [7, 10, 13, 16].map(h => ({ h, st: 3, m: h + 1.5 })), n3 = L3.map(o => A.nt7(o, nu));
+  vrai(n3.join() === 'true,false,false,true', `créneaux de 3 h (7, 10, 13, 16 h) : ${n3.map(x => x ? 'nuit' : 'jour').join(', ')} (7 h–10 h : milieu 8 h 30, avant le lever ; 16 h–19 h : milieu 17 h 30, après le coucher)`);
+  vrai(A.JN7('eclaircies', A.nt7({ h: 7, st: 6, m: 10 }, nu)) === 'eclaircies', 'Rennes, ven. 25, 7 h (7 h–13 h) : « Éclaircies » avec le soleil (avant : la lune)');
+  const P = A.pasK({ hr: Array.from({ length: 24 }, (_, k) => k), dt: null }, 3);
+  vrai(P[0].h === 1 && P[0].m === 2 && P[1].m === 5.5 && P[7].m === 23.5, `milieu des créneaux AROME : 1 h (0 h–4 h) -> ${P[0].m} h, 4 h -> ${P[1].m} h, 22 h -> ${P[7].m} h`); }
 
 console.log('4. pluie et neige mêlées : bande, encart et phrase du haut disent la même chose (typH)');
 { // Font-Romeu, 18/12 à 2 h (données du 17/12) : heures de 2 h à 5 h, r = 0,2 / 0,3 / 0,1 / 0,1 mm, neige 0,1 / 0,2 / 0,1 / 0,05, type 1 / 1 / 2 / 1

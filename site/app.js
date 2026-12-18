@@ -3182,12 +3182,12 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
 const tr3 = g => !g.dt || (g.hr.length >= 8 && g.dt.every(v => v != null && v <= 3));
 // pasK : les créneaux (pas ks du jour, heure h, durée st) ; pasN : les lignes. pasK sert aussi à l'intensité de la pluie du jour (jourS, lvJ)
 const pasK = (g, n) => { if (n < 6 && !tr3(g)) n = 6; const st = g.dt && g.dt.every(v => v != null) ? g.dt : pas7(g);
-  if (st[0] >= n) return g.hr.map((h, k) => ({ ks: [k], h, st: st[k] }));
+  if (st[0] >= n) return g.hr.map((h, k) => ({ ks: [k], h, st: st[k], m: h + st[k] / 2 }));
   // le 1er créneau prend aussi les heures d'avant 1 h (minuit à 1 h des jours AROME, heure par heure) : avant, la pluie de minuit à 1 h n'était dans
   // aucune case, mais comptée dans le cumul du jour (Marseille, vendredi 18 : 2 mm de 0 à 1 h, « (8 mm) » au-dessus de cases qui font 5,8 mm ; audit du 18/12)
   return Array.from({ length: 24 / n }, (_, j) => 1 + j * n).map((h, j) => { const ks = g.hr.map((x, k) => (j === 0 || x >= h) && x < h + n ? k : -1).filter(k => k >= 0);
-    return { ks, h, st: n + h - Math.min(h, ...ks.map(k => g.hr[k])) }; }).filter(o => o.ks.length); };
-const pasN = (d, n) => pasK(d.v, n).map(o => { const r = grp7(d.v, o.ks, o.h, o.st); if (r) r.ks = o.ks; return r; }).filter(Boolean);
+    const h0 = Math.min(h, ...ks.map(k => g.hr[k])); return { ks, h, st: n + h - h0, m: (h0 + n + h) / 2 }; }).filter(o => o.ks.length); };   // m : milieu du créneau (heure)
+const pasN = (d, n) => pasK(d.v, n).map(o => { const r = grp7(d.v, o.ks, o.h, o.st); if (r) { r.ks = o.ks; r.m = o.m; } return r; }).filter(Boolean);
 const mm7 = o => o.ne ? cuN(o.cm) + NB + 'cm' : (o.R < 1 ? fr(r1(Math.max(.2, o.R))) : Math.round(o.R)) + NB + 'mm';
 const rq7 = o => o.rq != null && o.rq >= 20 && o.rq <= 80 ? Math.round(o.rq / 10) * 10 : null;   // risque montré seulement quand il est incertain
 // créneau sans pluie prévue (moins de 0,2 mm) : risque montré dès 20 %, même au-delà de 80 % (avant : rien sous un risque de 100 %, lundi 21/12 19 h et 22 h)
@@ -3975,8 +3975,12 @@ function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouver
 // soit une minute ou deux d'écart). Nuit ou jour polaire : 7 h–17 h.
 const nuit7 = (c, i) => { const t = Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T12:00:00Z'), s = isNaN(t) ? null : soleil(c, (t - Date.now()) / 864e5); if (!s) return [7, 17];
   const hd = t => paris(t).h + new Date(t).getUTCMinutes() / 60; return [hd(s.ms[0]), hd(s.ms[1])]; };
-// jour ou nuit d'une ligne : d'après SON heure (« 16 h » en décembre : le soleil est encore levé), comme la teinte de la ligne ; l'icône suit (soleil ou lune),
-// même si le temps de la ligne a été pris à une autre heure du créneau (avant : 16 h affichait une lune un jour et un soleil le lendemain)
+// jour ou nuit d'une ligne : la même règle pour la teinte de la ligne et l'icône (soleil ou lune), identique d'un jour à l'autre (avant le 16/12 :
+// 16 h affichait une lune un jour et un soleil le lendemain)
+// nuit d'une ligne (teinte de la colonne et lune ou soleil du picto) : d'après le MILIEU du créneau (demande de Raph du 18/12 : Rennes, vendredi 25,
+// créneau de 7 h à 13 h, milieu à 10 h, en journée : colonne claire et soleil ; avant : d'après l'heure de la ligne, 7 h, donc nuit et lune).
+// nu : [lever, coucher] en heures (nuit7)
+const nt7 = (o, nu) => { const m = (o.m ?? o.h + o.st / 2) % 24; return m < nu[0] || m >= nu[1]; };
 const JN7D = { nuit: 'soleil', nuitpassages: 'passages', nuitnuages: 'eclaircies', nuittresnuageux: 'tresnuageux', nuitvoile: 'voile', nuitpluie: 'averse', nuitneige: 'averseneige' };
 const JN7N = Object.fromEntries(Object.entries(JN7D).map(([a, b]) => [b, a]));
 const JN7 = (im, n) => (n ? JN7N[im] : JN7D[im]) || im;
@@ -4049,7 +4053,7 @@ const nlC7 = x => x.k === 'x' ? html`<span class="t7nd" aria-hidden="true">–</
   : html`<span class="t7nb" title=${x.t}><span aria-hidden="true">${x.k !== 'p' && FLK7}${x.w ? NBm(x.v) : x.v != null && x.k === 'p' && html`<i class="t7nc"/>`}</span><span class="vh">${x.t}</span></span>`;
 const Tab7 = ({ L, nu, z, tr, k, al, mt, mo, bd, jn, nm }) => { const N = L.length, { lo, hi, sp } = tr, F = t => cl((hi - t) / (hi - lo), 0, 1);
   // pc : un risque en % sous une barre de pluie ; pq : un risque sans pluie prévue (petite goutte) ; sec : ni l'un ni l'autre
-  const nt = L.map(o => o.h < nu[0] || o.h >= nu[1]), rs = L.some(o => o.f != null && o.t - o.f >= 3), pl = L.some(o => o.R >= .2), pc = L.some(o => o.R >= .2 && rq7(o) != null), pq = L.some(o => o.R < .2 && rq7s(o) != null), sec = !pl && !pq, iso = mo || iso7u(L, z), ln = L.some(o => o.ln != null);
+  const nt = L.map(o => nt7(o, nu)), rs = L.some(o => o.f != null && o.t - o.f >= 3), pl = L.some(o => o.R >= .2), pc = L.some(o => o.R >= .2 && rq7(o) != null), pq = L.some(o => o.R < .2 && rq7s(o) != null), sec = !pl && !pq, iso = mo || iso7u(L, z), ln = L.some(o => o.ln != null);
   // créneau en cours (aujourd'hui seulement) : le dernier qui commence avant l'heure actuelle
   const NL = LPN1 && mo ? nl7(L, z, nm) : null;   // maquette ?lpn=1 : ligne « Neige dès » (voir nl7)
   const im = mt == null ? -1 : Math.max(0, L.reduce((a, o, j) => o.h <= mt ? j : a, -1));
@@ -4450,7 +4454,7 @@ const filPrep = (S, c, zl) => { const W7 = S.week.slice(0, 7), A = apres7(S), JX
   const J = [], SL = []; let x = 0;
   D8.forEach((d, i) => { const l = L[i], six = !!(l.length && l[0].st >= 6), px = six ? FIL6 : FIL3, w = 24 * px, nu = nuit7(c, i);
     J.push({ d, i, x0: x, w, px, nu, six, sur: i >= 7 });
-    l.forEach((o, j) => SL.push({ o, i, j, x: x + o.h * px, x1: x + Math.min(25, o.h + o.st) * px, b: BD[i] && BD[i][j], nt: o.h < nu[0] || o.h >= nu[1] }));
+    l.forEach((o, j) => SL.push({ o, i, j, x: x + o.h * px, x1: x + Math.min(25, o.h + o.st) * px, b: BD[i] && BD[i][j], nt: nt7(o, nu) }));
     x += w; });
   T.forEach((t, k) => { const i = D8.length + k, w = 24 * FIL6; J.push({ t, d: t, i, x0: x, w, px: FIL6, tend: 1, sur: 1 }); SL.push({ t, i, j: 0, x: x + 12 * FIL6, x1: x + 12 * FIL6 }); x += w; });
   const tv = [...SL.filter(s => s.o).flatMap(s => [s.o.t, ...(s.b || [])]), ...T.flatMap(t => [t.lo, t.hi])], lo = Math.min(...tv), hi = Math.max(...tv);
