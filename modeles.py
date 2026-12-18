@@ -417,20 +417,19 @@ def wmedp(V, W):
     bj = np.take_along_axis(Ws, j, 0)[0]
     egal = (np.abs(ci - half) < 1e-9) & np.isfinite(b) & (bj > 0) & (j[0] != i[0])
     return np.where(c[-1] > 0, np.where(egal, (a + b) / 2, a), np.nan)
-# ---------------- poids d'un modèle selon le RETARD de son run (18/12)
+# ---------------- poids d'un modèle selon le RETARD de son run (18/12, réglage de Raph)
 # Avant : une partie reprise d'un passage précédent (modèle en panne ou trop lent, parallele.py) gardait tout son poids jusqu'à AGE_MAX (30 à 48 h),
 # et un run en retard d'un cycle pesait autant qu'un run frais. Maintenant son poids est multiplié par
-#     f = max(RETARD_PLANCHER, 1 / (1 + RETARD_PENTE x retard / 12 h)²)
+#     f = 0,5 ^ (retard / 6 h)   : 6 h de retard -> 0,5 ; 12 h -> 0,25 ; au-delà de RETARD_MAX = 12 h, le modèle est retiré (parallele.etat)
 # où retard = écart (h) entre le run utilisé et le run le plus récent qui devrait être complet à cette heure (heures typiques mesurées, sondes.DELAI) :
 # 0 en temps normal (l'IFS de 00 UTC utilisé à 17 h n'est PAS en retard : celui de 12 UTC n'est complet que vers 19 h 35), 6 h pour un cycle manqué
-# d'ARPEGE / ICON-EU / GFS / ICON-CH2, 12 h pour IFS. Le modèle reste dans le mélange (jamais retiré avant AGE_MAX), sa part revient aux autres
+# d'ARPEGE / ICON-EU / GFS / ICON-CH2, 12 h pour un cycle manqué d'IFS (deux runs par jour en données ouvertes). Sa part revient aux autres
 # (à AROME pour les heures : sa part est le reste).
-# Justification : 1/σ² (poids d'un avis d'autant plus faible qu'il est imprécis) et croissance de l'erreur avec l'échéance mesurée sur nos archives
-# (biais/poids.json, journal du 18/12 : EAM horaire ARPEGE 1,22 °C à 0-6 h -> 1,31 à 6-12 h -> 1,47 à 36-60 h ; jours IFS 1,29 à 0-48 h -> 1,46 à 48-72 h
-# -> 1,67 à 72-96 h) : +5 à +12 % d'erreur par 12 h d'échéance en plus ; RETARD_PENTE = 0,10 par 12 h, d'où f = 0,91 pour 6 h de retard, 0,83 pour
-# 12 h, 0,69 pour 24 h, 0,59 pour 36 h ; plancher 0,4. RETARD_PENTE=0 : comme avant.
-RETARD_PENTE = float(os.environ.get('RETARD_PENTE', '0.10') or 0)
-RETARD_PLANCHER = .4
+# Décision de Raph du 18/12 : « le poids gardé doit diminuer beaucoup plus vite, et pas de run plus vieux de plus de 12 heures » (1re version : pente
+# 0,10 par 12 h tirée de la croissance de l'erreur avec l'échéance, f = 0,91 à 6 h, 0,83 à 12 h, plancher 0,4). RETARD_PENTE=0 : comme avant le 18/12.
+RETARD_PENTE = float(os.environ.get('RETARD_PENTE', '1') or 0)   # 0 : pas de baisse (comme avant) ; sinon facteur 0,5 par RETARD_DEMI heures
+RETARD_DEMI = 6.
+RETARD_MAX = 12.
 RETARD_NOMS = dict(arp='arpege', icon='icon', gfs='gfs', ifs='ifs', ch2='ch2')
 AGE_F = {}   # facteur par modèle (arp, icon, gfs, ifs, ch2) du mélange en cours (fixé au début de melange ; absent = 1)
 def retard_run(m, run, now):
@@ -440,7 +439,8 @@ def retard_run(m, run, now):
     att = next((r for r in sondes.cycles(k, now, 8) if r + dt.timedelta(hours=sondes.delai(k, r)) <= now), None)
     return max(0., (att - run).total_seconds() / 3600) if att else 0.
 def facteur_retard(rt):
-    return 1. if RETARD_PENTE <= 0 else max(RETARD_PLANCHER, (1 + RETARD_PENTE * rt / 12) ** -2)
+    """Facteur du poids pour un retard rt (h) ; au-delà de RETARD_MAX, la partie est retirée avant le mélange (parallele.etat) : ici, le plus petit facteur."""
+    return 1. if RETARD_PENTE <= 0 else .5 ** (min(rt, RETARD_MAX) / RETARD_DEMI)
 def fa(m): return AGE_F.get(m, 1.)
 def fixe_retards(runs, now):
     """runs : {modèle: heure du run ou None} -> AGE_F, et une ligne de journal."""

@@ -174,6 +174,14 @@ def etat(nom, source):
     m = json.load(open(f)); age = (dt.datetime.now(UTC) - heure(m['run_t'])).total_seconds() / 3600
     if source == 'repris' and (m.get('format') != FORMAT or age > AGE_MAX[nom]):
         log(f'partie {nom} : la reprise du passage précédent (run {m["run"]}, {age:.0f} h) est trop vieille ou d\'un autre format : écartée'); shutil.rmtree(D, ignore_errors=True); return
+    # retard de plus de 12 h sur le run qui devrait être complet (décision de Raph du 18/12, modeles.RETARD_MAX) : partie retirée plutôt que gardée
+    if source == 'repris' and nom in ('arpege', 'icon', 'noaa', 'ifs', 'ch2'):
+        try:
+            import modeles as MO
+            rt = MO.retard_run({'arpege': 'arp', 'noaa': 'gfs'}.get(nom, nom), heure(m['run_t']), dt.datetime.now(UTC))
+            if MO.RETARD_PENTE > 0 and rt > MO.RETARD_MAX:
+                log(f'partie {nom} : la reprise du passage précédent (run {m["run"]}) a {rt:.0f} h de retard (plus de {MO.RETARD_MAX:.0f} h) : écartée'); shutil.rmtree(D, ignore_errors=True); return
+        except Exception as e: log(f'partie {nom} : retard incalculable ({repr(e)[:100]}), reprise gardée')
     m['source'] = source; m['age'] = round(age, 1); json.dump(m, open(f, 'w'))
     log(f'partie {nom} : {dict(calcul="calculée", cache="reprise du cache (même run, même code)", repris="REPRISE DU PASSAGE PRÉCÉDENT (modèle en panne ou trop lent)")[source]}, run {m["run"]}, âge {age:.1f} h, calcul {m["duree"]} s')
 
