@@ -19,7 +19,19 @@ puis le BLOC de la grille qui contient les points (la France de l'est), lu d'un 
 
 Sortie (même forme que modeles.icon_eu, pour que vers() et cumul() du mélange servent telles quelles) :
   dict(run, oro, h, t={h: °C}, tp={h: pluie cumulée depuis la première heure lue}, bord=distance au bord du domaine utile (km), fichiers)
-  valeurs NaN hors du domaine. Essais hors ligne : ICH2_DEPOT=<dossier local> (faux dépôt, même arborescence), voir outils/ich2_test.py."""
+  valeurs NaN hors du domaine. Essais hors ligne : ICH2_DEPOT=<dossier local> (faux dépôt, même arborescence), voir outils/ich2_test.py.
+
+Lecture directe chez MeteoSwiss (18/12) : le 18/12, le run de 12 UTC n'était toujours pas dans la copie Open-Meteo à 17 h 39 UTC (la veille : 15 h 04),
+alors que MeteoSwiss l'avait publié en entier vers 15 h 11 (heures mesurées : outils/fraicheur_mesure.py heures). MeteoSwiss publie ICON-CH2-EPS en
+données ouvertes (STAC https://data.geo.admin.ch/api/stac/v1, collection ch.meteoschweiz.ogd-forecasting-icon-ch2 ; licence « CC-BY », MeteoSwiss
+producteur et concédant ; mention : « Source : MétéoSuisse (MeteoSwiss), données ouvertes, CC BY 4.0 ») : un fichier GRIB2 par variable, par échéance
+horaire (0 à 120 h) et par run, membre de contrôle (forecast:perturbed = false) à part des 20 membres perturbés ; grille NATIVE d'ICON (283 876
+triangles, ~2,2 km), coordonnées et relief dans le fichier de constantes horizontales de la collection (tlat, tlon, h au sol) ; liens signés
+(rgw.cscs.ch), valables quelques heures, éléments gardés 24 h. lire_meteoswiss() lit T_2M, TOT_PREC (cumul depuis le run), HZEROCL (iso 0, m)
+et SNOW_GSP (neige de grande échelle, cumul ; ICON-CH2 n'a pas de neige convective publiée), maille la plus proche de chaque point (~550 fichiers de
+0,57 Mo, session gardée, 16 à la fois). Mêmes sorties que lire() + 'z0' (iso 0 par pas, m au-dessus de la mer ; NaN = pas de 0 °C) et 'sn'.
+lire() prend la source la plus RÉCENTE : MeteoSwiss si son run est plus récent que celui de la copie Open-Meteo (ou si celle-ci manque), sinon la copie
+Open-Meteo (validée par l'étude du 17/12) ; MeteoSwiss en échec -> copie Open-Meteo. ICH2_SOURCE=meteoswiss / openmeteo : une seule des deux."""
 import datetime as dt, json, math, os, tempfile, time
 import numpy as np
 UTC = dt.timezone.utc
@@ -118,14 +130,116 @@ def dernier_run(D, now=None, bavard=False):
     return None
 
 def sonde(now=None):
-    """Pour parallele.py sonde : run disponible (clé du cache) ; liste les fichiers du run et leur forme (journal du premier vrai passage)."""
-    D = Depot(); R = dernier_run(D, now, bavard=True)
-    if R is None: log('ICON-CH2 : aucun run complet trouvé'); return None
-    r, dos, M = R; log('ICON-CH2 : run retenu', dos, '; meta.json :', {k: (v if not isinstance(v, list) else f'liste de {len(v)}') for k, v in M.items()})
-    for v in VARS:
-        try: L = D.lecteur(f'{dos}/{v}.om', entier=False); log('  ', v, 'forme', L.shape, 'blocs', getattr(L, 'chunks', None), 'taille', round((D.taille(f'{dos}/{v}.om') or 0) / 1e6, 1), 'Mo')
-        except Exception as e: log('  ', v, 'illisible :', repr(e)[:150])
-    return r
+    """Pour parallele.py sonde : run que lire() prendrait (clé du cache) : le plus récent de MeteoSwiss et de la copie Open-Meteo (voir lire)."""
+    src = os.environ.get('ICH2_SOURCE', '').strip().lower(); rm = ro = None
+    if os.environ.get('ICH2_DEPOT'): src = 'openmeteo'   # essais hors ligne (faux dépôt) : copie Open-Meteo seulement, comme lire()
+    if src != 'openmeteo':
+        try: import sondes; rm = sondes.ch2_meteoswiss(now)
+        except Exception as e: log('ICON-CH2 MeteoSwiss : sonde en échec :', repr(e)[:150])
+    if src != 'meteoswiss':
+        D = Depot(); R = dernier_run(D, now, bavard=True); ro = R[0] if R else None
+        if R:   # forme des fichiers du run (journal du premier vrai passage, et essai hors ligne)
+            r, dos, M = R; log('ICON-CH2 : run retenu', dos, '; meta.json :', {k: (v if not isinstance(v, list) else f'liste de {len(v)}') for k, v in M.items()})
+            for v in VARS:
+                try: L = D.lecteur(f'{dos}/{v}.om', entier=False); log('  ', v, 'forme', L.shape, 'blocs', getattr(L, 'chunks', None), 'taille', round((D.taille(f'{dos}/{v}.om') or 0) / 1e6, 1), 'Mo')
+                except Exception as e: log('  ', v, 'illisible :', repr(e)[:150])
+    log('ICON-CH2 : MeteoSwiss', rm.strftime('%d/%m %H UTC') if rm else '—', '; copie Open-Meteo', ro.strftime('%d/%m %H UTC') if ro else '—')
+    L = [r for r in (rm, ro) if r]
+    if not L: log('ICON-CH2 : aucun run complet trouvé'); return None
+    return max(L)
+
+# ---------------- lecture directe chez MeteoSwiss (STAC data.geo.admin.ch), voir l'en-tête
+MS_VARS = dict(t='T_2M', tp='TOT_PREC', z0='HZEROCL', sn='SNOW_GSP')
+def ms_liens(r, v):
+    """Liens (signés) des fichiers du membre de contrôle d'une variable pour le run r : {échéance (h): lien}. Pages suivantes : corps fusionné (merge)."""
+    import sondes, re as _re
+    q = {'collections': [sondes.COL_CH2], 'limit': 100, 'forecast:reference_datetime': r.strftime('%Y-%m-%dT%H:00:00Z'), 'forecast:variable': v, 'forecast:perturbed': False}
+    S = sondes.session(); J = S.post(f'{sondes.STAC}/search', json=q, timeout=30).json(); L = {}
+    for _ in range(10):
+        for x in J.get('features') or []:
+            m = _re.match(r'P(\d+)DT(\d+)H', x['properties'].get('forecast:horizon', ''))
+            a = next(iter(x.get('assets', {}).values()), None)
+            if m and a: L[int(m.group(1)) * 24 + int(m.group(2))] = a['href']
+        nx = [l for l in J.get('links', []) if l.get('rel') == 'next']
+        if not nx: break
+        l = nx[0]; body = {**q, **(l.get('body') or {})} if l.get('merge') else l.get('body')
+        J = S.request(l.get('method', 'GET'), l['href'], json=body, timeout=30).json()
+    return L
+def ms_grille():
+    """Constantes horizontales de la collection : latitudes, longitudes (centres des triangles, °) et relief (m), en float64 / float32."""
+    import sondes, eccodes as ec
+    c = sondes.session().get(f'{sondes.STAC}/collections/{sondes.COL_CH2}', timeout=30).json()
+    u = next(a['href'] for k, a in c['assets'].items() if k.startswith('horizontal_constants') and k.endswith('.grib2'))
+    b = sondes.session().get(u, timeout=120).content; o = {}; f = tempfile.NamedTemporaryFile(suffix='.grib2', delete=False); f.write(b); f.close()
+    with open(f.name, 'rb') as fh:
+        while (g := ec.codes_grib_new_from_file(fh)) is not None:
+            k = ec.codes_get(g, 'shortName'); s_ = ec.codes_get(g, 'typeOfFirstFixedSurface')
+            if k in ('tlat', 'tlon') or (k == 'h' and str(s_) == 'sfc'): o[k] = ec.codes_get_values(g)
+            ec.codes_release(g)
+    os.remove(f.name)
+    if not all(k in o for k in ('tlat', 'tlon', 'h')): raise RuntimeError(f'ICON-CH2 MeteoSwiss : constantes incomplètes {sorted(o)}')
+    return o['tlat'], o['tlon'], o['h'].astype('f4')
+def ms_bord(cla, clo, la, lo, pas=.02):
+    """Distance (km) de chaque point au bord du domaine d'ICON-CH2 (grille native) : trame de 0,02° sur l'emprise du domaine, case « dedans » si un
+    triangle est à moins de 2 km de son centre, puis distance au plus proche « dehors » (scipy distance_transform_edt, pas en km)."""
+    from scipy.spatial import cKDTree
+    from scipy.ndimage import distance_transform_edt
+    X = lambda a, o: np.c_[np.cos(np.radians(a)) * np.cos(np.radians(o)), np.cos(np.radians(a)) * np.sin(np.radians(o)), np.sin(np.radians(a))]
+    a0, a1, o0, o1 = cla.min() - .1, cla.max() + .1, clo.min() - .1, clo.max() + .1
+    ya, xo = np.arange(a0, a1, pas), np.arange(o0, o1, pas); G = np.meshgrid(ya, xo, indexing='ij')
+    d, _ = cKDTree(X(cla, clo)).query(X(G[0].ravel(), G[1].ravel())); ok = (d * 6371. < 2.).reshape(G[0].shape)
+    E = distance_transform_edt(np.pad(ok, 1, constant_values=False), sampling=(pas * 111.2, pas * 111.2 * math.cos(math.radians((a0 + a1) / 2))))[1:-1, 1:-1]
+    iy, ix = np.round((la - a0) / pas).astype(int), np.round((lo - o0) / pas).astype(int)
+    dans = (iy >= 0) & (iy < len(ya)) & (ix >= 0) & (ix < len(xo)); b = np.zeros(len(la), 'f4'); b[dans] = E[iy[dans], ix[dans]]
+    return b
+def lire_meteoswiss(la, lo, now=None, r=None, fils=16):
+    """ICON-CH2 aux points (la, lo), lu chez MeteoSwiss (voir l'en-tête). r : run (sinon sondes.ch2_meteoswiss). None si aucun run complet."""
+    import sondes, eccodes as ec
+    from scipy.spatial import cKDTree
+    from concurrent.futures import ThreadPoolExecutor
+    t0 = time.time(); now = now or maintenant(); la, lo = np.asarray(la, 'f8'), np.asarray(lo, 'f8'); n = len(la)
+    r = r or sondes.ch2_meteoswiss(now)
+    if r is None: log('ICON-CH2 MeteoSwiss : aucun run complet'); return None
+    cla, clo, hs_ = ms_grille()
+    X = lambda a, o: np.c_[np.cos(np.radians(a)) * np.cos(np.radians(o)), np.cos(np.radians(a)) * np.sin(np.radians(o)), np.sin(np.radians(a))]
+    d, idx = cKDTree(X(cla, clo)).query(X(la, lo)); dedans = d * 6371. < 2.   # maille la plus proche (centres à ~1,3 km au plus dans le domaine)
+    if not dedans.any(): log('ICON-CH2 MeteoSwiss : aucun point dans le domaine'); return None
+    oro = np.where(dedans, hs_[idx], np.nan).astype('f4'); bord = np.where(dedans, ms_bord(cla, clo, la, lo), 0.).astype('f4')
+    # domaine : celui de la copie Open-Meteo (rectangle de la grille tournée), sur lequel l'étude du 17/12 a validé ICON-CH2 et sa part dans le mélange.
+    # La grille native de MeteoSwiss va plus loin (essai du 18/12 : 33 136 villes et communes dedans contre 27 967 ; Paris à 151 km de son bord) :
+    # ICH2_DOMAINE=natif pour la prendre en entier (à valider d'abord, comme pour l'étude du 17/12)
+    if os.environ.get('ICH2_DOMAINE', '').strip().lower() != 'natif':
+        _, _, dr, br = points(la, lo); bord = np.where(dr, np.minimum(bord, br), 0.).astype('f4')
+    hs = max(0, int(math.ceil((now + dt.timedelta(hours=12) - r).total_seconds() / 3600)))   # même règle que lire_openmeteo : J+2 au plus tôt ~21 h après
+    L = {k: ms_liens(r, v) for k, v in MS_VARS.items()}
+    H = [h for h in range(hs, PORTEE + 1) if h in L['t'] and h in L['tp']]
+    if not H or H[-1] < PAS_MIN - 1: raise RuntimeError(f'ICON-CH2 MeteoSwiss : échéances incomplètes ({len(L["t"])} T_2M, {len(L["tp"])} TOT_PREC)')
+    S = sondes.session()
+    def un(kh):
+        k, h = kh
+        for essai in range(4):
+            try:
+                q = S.get(L[k][h], timeout=(15, 60)); q.raise_for_status(); g = ec.codes_new_from_message(q.content)
+                v = ec.codes_get_values(g); ec.codes_release(g); return kh, v[idx].astype('f4')
+            except Exception as e: err = e; time.sleep(2 * (essai + 1))
+        raise RuntimeError(f'ICON-CH2 MeteoSwiss {k} {h} {err!r}'[:160])
+    taches = [(k, h) for k in MS_VARS for h in H if h in L[k]]
+    with ThreadPoolExecutor(fils) as ex: V = dict(ex.map(un, taches))
+    NAN = np.full(n, np.nan, 'f4'); m = lambda v: np.where(dedans, v, np.nan).astype('f4')
+    out_t = {h: m(V[('t', h)] - 273.15) for h in H}
+    def cumul(k):   # cumul depuis la première heure lue (hs), comme lire_openmeteo ; trou dans les échéances : cumul arrêté
+        o = {}; c0 = V.get((k, H[0]))
+        if c0 is None: return o
+        for h in H:
+            if (k, h) not in V: break
+            o[h] = m(np.clip(V[(k, h)] - c0, 0, None))
+        return o
+    out_tp, out_sn = cumul('tp'), cumul('sn')
+    z0 = {h: m(np.where((V[('z0', h)] > -500) & (V[('z0', h)] < 9000), V[('z0', h)], np.nan)) for h in H if ('z0', h) in V}
+    log('ICON-CH2 MeteoSwiss', r.strftime('%Y-%m-%d %H UTC'), ':', len(H), 'heures (', H[0], 'à', H[-1], 'h ),', len(taches), 'fichiers ;', int(dedans.sum()), 'points dans le domaine sur', n,
+        '; neige', len(out_sn), '; iso 0', len(z0), ';', round(time.time() - t0), 's')
+    return dict(run=r, oro=oro, h=H, t=out_t, tp=out_tp, bord=bord, dossier='meteoswiss:' + r.strftime('%Y-%m-%dT%H'), source='meteoswiss', z0=z0,
+                **({'sn': out_sn} if len(out_sn) == len(out_tp) else {}))
 
 def bloc(R, y0, y1, x0, x1, k0, k1, g=GRILLE):
     """Bloc [y0:y1, x0:x1] de la grille, pas k0:k1 : fichier [ny, nx, nt], ou [ny * nx, nt] (lignes de la grille à la suite)."""
@@ -135,7 +249,28 @@ def bloc(R, y0, y1, x0, x1, k0, k1, g=GRILLE):
     raise RuntimeError(f'ICON-CH2 : dimensions inattendues {sh}')
 
 def lire(la, lo, now=None, D=None):
-    """ICON-CH2 aux points (la, lo) : voir l'en-tête. None si aucun run complet ou aucun point dans le domaine."""
+    """ICON-CH2 aux points (la, lo) : source la plus récente (MeteoSwiss direct ou copie Open-Meteo, voir l'en-tête). None si aucun run complet."""
+    now = now or maintenant(); src = os.environ.get('ICH2_SOURCE', '').strip().lower()
+    if D is not None or os.environ.get('ICH2_DEPOT'): src = 'openmeteo'   # essais hors ligne (faux dépôt) : copie Open-Meteo seulement
+    rm = ro = None
+    if src != 'openmeteo':
+        try: import sondes; rm = sondes.ch2_meteoswiss(now)
+        except Exception as e: log('ICON-CH2 MeteoSwiss : sonde en échec :', repr(e)[:150])
+    if src != 'meteoswiss':
+        D = D or Depot()
+        try: R = dernier_run(D, now); ro = R[0] if R else None
+        except Exception as e: log('ICON-CH2 Open-Meteo : liste illisible :', repr(e)[:150])
+    log('ICON-CH2 : dernier run complet chez MeteoSwiss', rm.strftime('%d/%m %H UTC') if rm else '—', '; copie Open-Meteo', ro.strftime('%d/%m %H UTC') if ro else '—')
+    if rm and (ro is None or rm > ro):
+        try:
+            r = lire_meteoswiss(la, lo, now, rm)
+            if r is not None: return r
+        except Exception as e: log('ICON-CH2 MeteoSwiss : lecture en échec, copie Open-Meteo :', repr(e)[:200])
+    if src == 'meteoswiss' or ro is None: return None
+    return lire_openmeteo(la, lo, now, D)
+
+def lire_openmeteo(la, lo, now=None, D=None):
+    """ICON-CH2 aux points (la, lo), copie Open-Meteo : voir l'en-tête. None si aucun run complet ou aucun point dans le domaine."""
     t0 = time.time(); now = now or maintenant(); D = D or Depot(); la, lo = np.asarray(la, 'f8'), np.asarray(lo, 'f8'); n = len(la)
     R = dernier_run(D, now)
     if R is None: log('ICON-CH2 : aucun run complet'); return None
@@ -204,4 +339,4 @@ def lire(la, lo, now=None, D=None):
     ndans = int(dedans.sum()); nval = int(np.isfinite(out_t[H[0]]).sum()) if H else 0
     log('ICON-CH2', r.strftime('%Y-%m-%d %H UTC'), ':', len(H), 'heures (', H[0] if H else '-', 'à', H[-1] if H else '-', 'h ),', len(out_tp), 'cumuls de pluie ;',
         ndans, 'points dans la grille,', nval, 'avec une valeur ; bloc', y1 - y0, 'x', x1 - x0, 'mailles ;', round(time.time() - t0), 's')
-    return dict(run=r, oro=oro, h=H, t=out_t, tp=out_tp, bord=bord, dossier=dos, **({'sn': out_sn} if len(out_sn) == len(out_tp) else {}), **({'z0': out_z0} if out_z0 else {}))
+    return dict(run=r, oro=oro, h=H, t=out_t, tp=out_tp, bord=bord, dossier=dos, source='openmeteo', **({'sn': out_sn} if len(out_sn) == len(out_tp) else {}), **({'z0': out_z0} if out_z0 else {}))

@@ -12,6 +12,7 @@ Vérifie :
   4. partie ch2 de parallele.py aux vrais points (communes, sommets, stations, grille des cartes) : bloc lu, durée."""
 import os, sys, json, time, shutil, tempfile, subprocess, pickle, io, contextlib, datetime as dt
 import numpy as np, omfiles
+os.environ.setdefault('RETARD_PENTE', '0')   # 18/12 : poids exacts attendus ; la baisse du poids selon le retard du run (modeles.RETARD_PENTE) est essayée à part (outils/retard_test.py)
 ICI = os.path.dirname(os.path.abspath(__file__)); RAC = os.path.dirname(ICI); sys.path.insert(0, RAC)
 import ich2, modeles as MO, collecte as C
 UTC = dt.timezone.utc; ok = []
