@@ -67,8 +67,17 @@ def decision(journal, prev, now, collectes):
     if not U and prev.get('run'): U['arome'] = (date(prev['run']), 'calcul')
     try: pub = dt.datetime.fromisoformat(prev['collecte'].replace('Z', '+00:00'))
     except Exception: pub = None
-    D = sondes.toutes(now, ['arpege', 'icon', 'gfs', 'ifs', 'ch2'])
-    D['arome'] = sondes.arome_nouveau(U['arome'][0], now) if U.get('arome') and U['arome'][0] else None
+    # on ne sonde un fournisseur que si un run plus récent que celui utilisé PEUT déjà être complet (heure typique - 45 min) : pas de requêtes inutiles
+    # toutes les 5 min (MétéoSuisse demande de limiter l'usage de son infrastructure au nécessaire)
+    def possible(m):
+        u = U.get(m, (None,))[0]
+        if u is None: return False
+        r = u + dt.timedelta(hours=sondes.CYCLE[m]); return now >= r + dt.timedelta(hours=sondes.delai(m, r)) - dt.timedelta(minutes=45)
+    A = [m for m in ('arpege', 'icon', 'gfs', 'ifs', 'ch2') if possible(m)]
+    D = sondes.toutes(now, A) if A else {}
+    D['arome'] = sondes.arome_nouveau(U['arome'][0], now) if possible('arome') else None
+    for m in IMPORTANTS:
+        if m not in D or (m == 'arome' and not possible('arome')): D.setdefault(m, U.get(m, (None,))[0] if U.get(m) else None)
     nouveaux, notes = [], []
     for m in IMPORTANTS:
         u, src = U.get(m, (None, None)); d = D.get(m)
@@ -76,7 +85,8 @@ def decision(journal, prev, now, collectes):
         if neuf and src == 'repris' and derniere and (now - derniere).total_seconds() < REPRISE_MIN * 60:
             notes.append(f'{NOMS[m]} : partie reprise (en panne ou trop lente) au dernier passage, pas de relance pour lui seul avant {REPRISE_MIN:.0f} min'); neuf = False
         if neuf: nouveaux.append(m)
-        log(f"  {NOMS[m]:9s} utilisé {rr(u)} ({src or 'absent'}) | disponible {rr(d) if m != 'arome' else (rr(d) if d else 'rien de plus récent')}{'  <- NOUVEAU' if neuf else ''}")
+        vu = '' if (m in A or (m == 'arome' and possible('arome'))) else ' (pas sondé : le run suivant ne peut pas encore être complet)'
+        log(f"  {NOMS[m]:9s} utilisé {rr(u)} ({src or 'absent'}) | disponible {rr(d) if m != 'arome' else (rr(d) if d else 'rien de plus récent')}{vu}{'  <- NOUVEAU' if neuf else ''}")
     for n in notes: log('  ' + n)
     age = (now - pub).total_seconds() / 60 if pub else 1e9
     if derniere and (now - derniere).total_seconds() < DELAI_MIN * 60:
