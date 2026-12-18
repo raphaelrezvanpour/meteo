@@ -1234,7 +1234,8 @@ def lieu_jours(M, ZL, zA, du, GJ=None, TV=None):
             wi = np.where(np.isfinite(iso) & np.isfinite(T), W * np.where(est, sat, 1.), 0.)
             S_ = np.asarray(m['s'], 'f8') if m.get('s') is not None else np.full_like(P, np.nan)
             pr0 = np.where(P >= .1, np.clip(S_ / np.maximum(P, 1e-6), 0, 1), np.nan); pr = np.full_like(pr0, np.nan); pr[:-1] = pr0[1:]   # début du pas
-            R['sat'][k], R['iso'][k], R['wi'][k], R['pr'][k], R['oro'][k], R['w'][k] = sat.astype('f4'), iso.astype('f4'), wi.astype('f4'), pr.astype('f4'), oro[0].astype('f4'), W.astype('f4')
+            R['iso'][k], R['wi'][k], R['pr'][k], R['oro'][k] = iso.astype('f4'), wi.astype('f4'), pr.astype('f4'), oro[0].astype('f4')
+            if os.environ.get('LIEU_GARDE'): R['sat'][k], R['w'][k] = sat.astype('f4'), W.astype('f4')   # essais seulement (mémoire)
             # eau du pas qui commence à l'échéance et poids du modèle dans la PLUIE de ce pas (rangés au début du pas) : la part de neige mélangée
             # est l'eau de neige / l'eau totale (parts_lieu), pas une moyenne de parts
             pe = np.full_like(P, np.nan); pe[:-1] = P[1:]; wp0 = np.nan_to_num(np.asarray(m['wp'], 'f8')) if m.get('wp') is not None else np.zeros_like(P); wp = np.zeros_like(wp0); wp[:-1] = wp0[1:]
@@ -1643,9 +1644,10 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                             v_ = brut(src, 't', T); t_ = v_[iL] if v_ is not None else NL
                             w_ = (np.broadcast_to(np.asarray(PX[k_], 'f8'), (len(la),))[iL] / tw if k_ in pres else np.zeros(len(iL))) if k_ != 'ch2' else np.zeros(len(iL))   # ch2 : C2W après la boucle
                             z_i = brut(src, 'z0', T) if (src is not None and k_ in ('icon', 'gfs', 'ch2')) else None
-                        L_['t'].append(t_); L_['w'].append(w_); L_['z0ok'].append(z_i is not None); L_['z0'].append(np.asarray(z_i, 'f8')[iL] if z_i is not None else NL)
-                        p_ = (p2r if k_ == 'ch2' else pd.get(k_)); L_['p'].append(np.asarray(p_, 'f8')[iL] if p_ is not None else NL)
-                        L_['s'].append(np.asarray(sp_[k_], 'f8')[iL] if sp_.get(k_) is not None else NL)
+                        f4 = lambda x: np.asarray(x, 'f4')   # mémoire : ~36 000 lieux x 75 pas x 5 modèles x 6 champs
+                        L_['t'].append(f4(t_)); L_['w'].append(f4(w_)); L_['z0ok'].append(z_i is not None); L_['z0'].append(f4(np.asarray(z_i, 'f8')[iL]) if z_i is not None else f4(NL))
+                        p_ = (p2r if k_ == 'ch2' else pd.get(k_)); L_['p'].append(f4(np.asarray(p_, 'f8')[iL]) if p_ is not None else f4(NL))
+                        L_['s'].append(f4(np.asarray(sp_[k_], 'f8')[iL]) if sp_.get(k_) is not None else f4(NL))
                 except Exception as e: LJ_ko = repr(e)[:200]
             try:
                 zi_ = ZvI[j] if ZvI is not None else (Z0I[j] if Z0I is not None and j < len(Z0I) else None)
@@ -1730,16 +1732,17 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         if LJ is not None and LJ_ko is None and ZvI is not None:
             try:
                 t_ = time.time(); wc_ = np.array(C2W, 'f8')[:, iL]; wq_ = np.array(C2WP, 'f8')[:, iL]   # parts d'ICON-CH2 (température, pluie ; 0 après une erreur d'ICON-CH2)
-                nd_ = sum(np.isfinite(np.array(LJ[k_]['p'], 'f8')) for k_ in ('ifs', 'arp', 'icon', 'gfs'))   # modèles du vote de la pluie disponibles
-                M_ = {}
-                for k_, L_ in LJ.items():
+                nd_ = sum(np.isfinite(np.array(LJ[k_]['p'], 'f4')) for k_ in ('ifs', 'arp', 'icon', 'gfs'))   # modèles du vote de la pluie disponibles
+                c2ok = np.isfinite(np.array(LJ['ch2']['p'], 'f4')); M_ = {}
+                for k_ in list(LJ):
+                    L_ = LJ.pop(k_)   # mémoire : chaque relevé libéré dès qu'il est converti
                     W_ = wc_ if k_ == 'ch2' else np.array(L_['w'], 'f8') * (1 - wc_)
                     if not (W_ > 0).any(): continue
                     oro_ = {'ifs': zI, 'arp': A.get('oro') if A else None, 'icon': I.get('oro') if I else None, 'gfs': G.get('oro') if G else None, 'ch2': CH2r.get('oro') if CH2r is not None else None}[k_]
                     if oro_ is None: continue
-                    P_ = np.array(L_['p'], 'f8')
-                    WP_ = np.where(np.isfinite(P_), wq_, 0.) if k_ == 'ch2' else np.where(np.isfinite(P_), (1 - np.where(np.isfinite(np.array(LJ['ch2']['p'], 'f8')), wq_, 0.)) / np.maximum(nd_, 1), 0.)
-                    M_[k_] = dict(t=np.array(L_['t'], 'f8'), oro=np.asarray(oro_, 'f8')[iL], z0=np.array(L_['z0'], 'f8'), z0ok=np.array(L_['z0ok'], bool), w=W_, p=P_, s=np.array(L_['s'], 'f8'), wp=WP_)
+                    P_ = np.array(L_['p'], 'f4')
+                    WP_ = np.where(np.isfinite(P_), wq_, 0.) if k_ == 'ch2' else np.where(np.isfinite(P_), (1 - np.where(c2ok, wq_, 0.)) / np.maximum(nd_, 1), 0.)
+                    M_[k_] = dict(t=np.array(L_['t'], 'f4'), oro=np.asarray(oro_, 'f8')[iL], z0=np.array(L_['z0'], 'f4'), z0ok=np.array(L_['z0ok'], bool), w=W_.astype('f4'), p=P_, s=np.array(L_['s'], 'f4'), wp=WP_.astype('f4'))
                 if 'ifs' in M_ and jours.get('tl') and len(jours['tl']) == len(la):
                     M_['ifs']['tl'] = np.array([[np.nan if x is None else x for x in jours['tl'][i]] for i in iL], 'f8').T
                 GJL = None
