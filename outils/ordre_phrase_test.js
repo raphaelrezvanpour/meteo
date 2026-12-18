@@ -100,6 +100,10 @@ s = phrase([null, [.5], [1], [.2], [.2], [3], [14], [2]], { vent: calme, rq: [nu
 eq(s, 'Quelques gouttes le matin, pluie faible l’après-midi, forte le soir (21 mm en tout).', 'samedi 19 à Saint-Pierre : intensité moment par moment');
 pas(s, 'du matin au soir', '« du matin au soir » sans vraie pluie le matin');
 ordre(s, 'samedi 19 Saint-Pierre');
+// picto de pluie en fin de nuit, même petit (0,9 mm sûr, sous le seuil de 12 % du créneau de 17 mm) : dit à ce moment (Raph, 18/12, samedi 19)
+s = phrase([null, [.9], [2], [.5], null, [6], [17], [2]], { vent: calme });
+has(s, 'en fin de nuit', 'picto de pluie à 4 h (0,9 mm) : la fin de nuit est dite');
+ordre(s, 'picto à 4 h');
 // même jour, vraie pluie le matin (1 mm sûr) : faible du matin à l'après-midi, forte le soir
 s = phrase([null, [.5], [1], [.2], [.2], [3], [14], [2]], { vent: calme, rq: [null, 30, null, 40, 60, null, null, null] });
 eq(s, 'Pluie faible en journée, forte le soir (21 mm en tout).', 'samedi 19, vraie pluie le matin');
@@ -136,7 +140,7 @@ has(s, 'Quelques flocons en fin de nuit', 'quelques flocons d’abord');
 // Avant : « Neige l’après-midi (7 cm), pluie et neige mêlées en fin de nuit et le matin (20 mm ; neige dès 1 000 m) »
 const M22 = [[.2, 'n'], [6, 'm'], [8, 'm'], [7, 'm'], [4, 'n'], [1.8, 'n'], [.5, 'n'], null], L22 = [800, 1000, 1000, 1000, 800, 800, 800, null];
 s = phrase(M22, { vent: calme, lim: L22, z: 900 });
-eq(s, 'Pluie et neige mêlées en fin de nuit et le matin (21 mm), puis neige l’après-midi (7 cm), la limite s’abaissant de 1 000 à 800 m.', 'mardi 22 : mêlée puis neige, limite qui s’abaisse');
+eq(s, 'Pluie et neige mêlées en fin de nuit et le matin (21 mm), puis neige de l’après-midi au soir (7 cm), la limite s’abaissant de 1 000 à 800 m.', 'mardi 22 : mêlée puis neige, limite qui s’abaisse');
 ordre(s, 'mardi 22');
 // l'inverse : neige le matin, pluie l'après-midi, limite qui remonte
 s = phrase([null, [2, 'n'], [3, 'n'], null, [3], [4], null, null], { vent: calme, lim: [null, 700, 800, null, 1100, 1200, null, null], z: 900 });

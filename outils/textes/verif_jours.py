@@ -136,6 +136,14 @@ def verifie(lieu, nom, heure, jours):
             if o['q'] >= 1 and o['vp'] and (t, o['per']) not in mentionne and not (t == 'p' and ('m', o['per']) in mentionne) and parts and not re.search(r'mêlées? de neige', ph):
                 if not any(TYP[w] == 'm' and o['per'] in P for w, P, _, _ in parts):
                     err('moment-oublie', f"{o['h']} h : {o['q']:g} {o['u']} ({'neige' if t == 'n' else 'pluie'}) mais ce moment n'est pas dit")
+        # picto de pluie ou de neige (vraie pluie : quantité × probabilité >= 0,5 mm, la règle des pictos) : la phrase en parle à ce moment-là, quelle que
+        # soit la quantité (Raph, 18/12 : Saint-Pierre, samedi 19, 0,9 mm et picto de pluie à 4 h, phrase qui commençait au matin)
+        for o in W:
+            if not o['vp'] or not parts: continue
+            t = 'n' if o['ty'] == 'n' else 'v' if o['ty'] == 'v' else 'p'
+            ok_ = {'n': 'nm', 'p': 'pm', 'v': 'vp'}[t] + ('n' if o['ty'] == 'm' else '')
+            if not any(TYP[w] in ok_ and o['per'] in P for w, P, _, _ in parts):
+                err('picto-non-dit', f"{o['h']} h : picto {o['ic']}, {o['q']:g} {o['u']} ({'neige' if t == 'n' else 'pluie'}) mais la phrase n'en parle pas à ce moment ({[k for k, v in MOM.items() if v == o['per']][0]})")
         # ordre chronologique (Raph, 18/12) : la fin de nuit vient en premier dans la journée ; citée après la matinée (ou après un autre moment, le ciel
         # du jour…), on croit que c'est la nuit suivante. Hors limite pluie-neige (« s’abaissant à 1 200 m en fin de nuit ») et mention d'inversion.
         # Seule exception : la nuit déjà dite en tête (« toute la journée », « jusqu’en fin d’après-midi ») ; « plus soutenue en fin de nuit » : toujours une erreur

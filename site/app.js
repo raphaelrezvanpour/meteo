@@ -3541,7 +3541,9 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
   // un créneau d'au moins 1 mm compte toujours (avant : 12 % du plus arrosé seulement ; « pluie en fin de nuit et le matin (41 mm) » à Nice, vendredi 18,
   // au-dessus d'un créneau de 2 mm à 19 h, audit du 18/12)
   // vraie pluie (vp, picto de pluie, voir vrai7) : seuls ces créneaux donnent les moments ; s'il n'y en a aucun, « quelques gouttes » (sous des pictos de ciel)
-  const W = L.filter(o => o.R >= .2), Wv = W.filter(o => o.vp !== false), W0 = Wv.length ? Wv : W, rx = Math.max(0, ...W0.map(o => o.R)), Wq = W0.filter(o => o.R >= Math.max(.2, Math.min(1, rx * .12))), P = PER7.filter(p => Wq.some(o => per7(o) === p)), VL = W.filter(o => !o.ne && o.ln != null);   // créneaux de pluie (ou mêlée) avec leur limite : voir lnTx7
+  // 18/12 (Raph) : TOUT créneau à picto de pluie ou de neige compte, quelle que soit sa quantité (avant : 1 mm, ou 12 % du plus arrosé ; Saint-Pierre,
+  // samedi 19, picto de pluie et 0,9 mm à 4 h sous une phrase qui commençait au matin). Le seuil ne sert plus que les jours sans aucun picto de pluie.
+  const W = L.filter(o => o.R >= .2), Wv = W.filter(o => o.vp !== false), W0 = Wv.length ? Wv : W, rx = Math.max(0, ...W0.map(o => o.R)), Wq = W0.filter(o => (Wv.length && o.vp !== false) || o.R >= Math.max(.2, Math.min(1, rx * .12))), P = PER7.filter(p => Wq.some(o => per7(o) === p)), VL = W.filter(o => !o.ne && o.ln != null);   // créneaux de pluie (ou mêlée) avec leur limite : voir lnTx7
   // eN : la fin de nuit, quand la phrase commence par elle ; eR : la suite (eR2 : la même, sans ellipse, si le vent de la nuit s'intercale : voir plus bas)
   let eau = '', sec = true, eN = '', eR = '', eR2 = '', pN = false;
   if (W.length) { sec = false;
