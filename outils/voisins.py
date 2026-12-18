@@ -10,8 +10,9 @@ Sources (licences relevées le 17/12/2026) :
              à défaut Wikidata (CC0) ; noms français des communes (Bâle, Zurich, Coire…) : Wikidata (CC0), par le numéro OFS (P771)
   Luxembourg communes et population : Registre national des personnes physiques, population par commune (CTIE, data.public.lu, CC0) ;
              coordonnées et codes postaux : Wikidata (CC0)
-  Localités  Suisse : swisstopo (ci-dessus) ; Belgique, Luxembourg et compléments suisses : OpenStreetMap (ODbL), lieux « town », « village »
-             et « hamlet » (villages et lieux-dits habités) ; jamais les quartiers (suburb, quarter, neighbourhood, ni une localité collée à une ville)
+  Localités  Suisse : swisstopo (ci-dessus) ; Belgique, Luxembourg et compléments suisses : OpenStreetMap (ODbL), lieux « town » et « village »
+             (la requête n'a jamais demandé « hamlet » : les hameaux viennent de outils/hameaux.py, dans un index à part lu à la demande) ;
+             jamais les quartiers (suburb, quarter, neighbourhood, ni une localité collée à une ville)
   Montagne   sommets, cols, stations de ski : OpenStreetMap (ODbL), mêmes règles que outils/sommets.py
   Altitude   tuiles de relief Terrarium (Mapzen, AWS Open Data), comme outils/altitudes.py (communes) et outils/sommets.py (sommets)
 
@@ -421,7 +422,7 @@ def urbain(la, lo, C):
 
 
 def localites_osm(pays, communes, deja=()):
-    """Villes, villages et hameaux habités (place=town|village|hamlet) d'OpenStreetMap qui ne sont ni une commune, ni une localité déjà connue
+    """Villes et villages (place=town|village ; les hameaux, place=hamlet, sont dans outils/hameaux.py) d'OpenStreetMap qui ne sont ni une commune, ni une localité déjà connue
     (deja : localités officielles de swisstopo), ni un quartier (place=suburb|quarter|neighbourhood : jamais demandés ; voir aussi urbain())."""
     E = overpass(ZONE[pays] + 'node["place"~"^(town|village)$"]["name"](area.a);out body;', f'localités {pays}')
     C = [c for c in communes if c['id'].startswith(pays)]; out = []; cla, clo = np.array([c['la'] for c in C]), np.array([c['lo'] for c in C])
@@ -438,7 +439,7 @@ def localites_osm(pays, communes, deja=()):
         autres = [x for x in dict.fromkeys([t.get('name'), t.get('name:nl'), t.get('name:de'), t.get('name:lb')]) if x and x != n and ' - ' not in x]
         cp = [x for x in re.findall(r'\b\d{4}\b', t.get('postal_code') or t.get('addr:postcode') or '')][:1]
         out.append(dict(nom=n, id=f'{pays}N{e["id"]}', dep=proche['dep'], la=round(e['lat'], 4), lo=round(e['lon'], 4), pop=0, autres=autres, cps=cp, parent=proche['id']))
-    source(f'{pays.lower()}_localites_osm', nom=f'OpenStreetMap, villes, villages et hameaux ({pays})', url='https://www.openstreetmap.org/copyright',
+    source(f'{pays.lower()}_localites_osm', nom=f'OpenStreetMap, villes et villages ({pays})', url='https://www.openstreetmap.org/copyright',
            licence='ODbL 1.0 (© les contributeurs d\'OpenStreetMap)', objets=len(E), gardes=len(out))
     return out
 

@@ -473,11 +473,13 @@ def main():
         adr_xb = [r[1] for k in sorted(xp) if not k[:2].isalpha() for r in xp[k]]
         print(f'lieux complémentaires : {sum(1 for e in lx.values() if e[7] == "c")} communes et localités étrangères, {len(adr_xp)} sommets/cols/stations étrangers, '
               f'{len(adr_xb)} sommets français de 1 000 à 1 500 m, {len(redir)} redirections ; complements.json {os.path.getsize(os.path.join(SORTIE, "complements.json")) / 1e3:.1f} ko')
+    # ===== villages et lieux-dits habités (site/complements/hameaux/, outils/hameaux_integrer.py) =====
+    adr_h = hameaux(C, CX, CPS, DEPS, PROV, PAYS, lieux, alias, vu, dump)
     # plans du site : communes (par code postal), puis sommets/cols/stations (sans les « Domaine skiable » cachés), puis Belgique, Suisse, Luxembourg
     adr_c = [r[1] for k in sorted(par_cp) for r in par_cp[k]['c']]
     adr_p = [r[1] for d in sorted(par_dep_p, key=lambda d: (len(d) > 2, d)) for r in par_dep_p[d] if len(r) < 8] + adr_xb
     fichiers = []
-    for nom, L in (('communes', adr_c), ('montagne', adr_p), ('etranger', adr_xc + adr_xp)):
+    for nom, L in (('communes', adr_c), ('montagne', adr_p), ('etranger', adr_xc + adr_xp), ('hameaux', adr_h)):
         for k in range(0, len(L), PAR_PLAN):
             f = f'{nom}-{k // PAR_PLAN + 1}.xml'
             with open(os.path.join(SORTIE, 'plan', f), 'w', encoding='utf-8') as o:
@@ -487,7 +489,7 @@ def main():
                 o.write('</urlset>\n')
             fichiers.append({'f': f, 'n': len(L[k:k + PAR_PLAN])})
     # maj : dernière vraie modification des données des lieux (fichiers d'entrée), pour les <lastmod> des plans du site
-    maj = date_git('site/communes.json', 'site/sommets.json', 'stations3d.json', 'outils/codes_postaux.json', 'outils/seo_lieux.py')
+    maj = date_git('site/communes.json', 'site/sommets.json', 'stations3d.json', 'outils/codes_postaux.json', 'outils/seo_lieux.py', 'site/complements/hameaux/index.json')
     dump({'v': 2, 'maj': maj, 'plans': fichiers, 'stations': [s['id'] for s in S]}, 'plan.json')
 
     n_c = sum(1 for e in lieux.values() if e[7] in ('c', 'v')); n_p = len(lieux) - n_c
@@ -499,6 +501,72 @@ def main():
     for t in ('grenoble', 'paris', 'cherbourg', 'ajaccio', 'bastia', 'c38442', 'cBE92094', 'cCH6621', 'cLULUXEMBOURG'):
         if t in lieux:
             print(' ', t, '->', '/' + lieux[t][0])
+
+
+def hameaux(C, CX, CPS, DEPS, PROV, PAYS, lieux, alias, vu, dump):
+    """Adresses des villages et lieux-dits habités (index de recherche site/complements/hameaux/<préfixe>.json, outils/hameaux_integrer.py).
+    Adresse : comme une commune, nom + code postal principal de SA commune : /le-chinaillon-74450 ; Belgique, Suisse, Luxembourg : /suisse/ferpecle-1983.
+    Homonymes sous le même code postal (ou adresse déjà prise par une commune, une redirection, un autre lieu) : tous reçoivent le nom de leur
+    commune, /lachenal-la-clusaz-74220, puis un numéro (/les-granges-le-grand-bornand-2-74450) : l'adresse finit toujours par le code postal
+    (COMMUNE_RE du serveur, LIEU_RE du site). Fichiers :
+      lieux/h-<préfixe du code>-<1re lettre de l'adresse>.json   lus par le serveur (une page) et par le site (adresse que le serveur n'a pas pu
+            résoudre) : {pre, deps, c: [[id, adresse, nom, altitude, 0, lat, lon, fichier de prévisions, ligne, département, commune, nom de la commune]]}
+            préfixe : 74, 20, be-5, ch-1… (comme les communes) ; « fichier, ligne » : d/c/<fichier>.webp (la ligne de sa commune s'il prend sa prévision)
+      ids/h-<département>.json   id -> adresse, lu par le site pour écrire l'adresse d'un lieu-dit (h-74, h-ch-vs)
+    Renvoie les adresses (plan du site hameaux-*.xml)."""
+    D = os.path.join(SITE, 'complements', 'hameaux')
+    if not os.path.exists(os.path.join(D, 'index.json')): return []
+    I = json.load(open(os.path.join(D, 'index.json'), encoding='utf-8'))
+    H = [x for b in I['b'] for x in json.load(open(os.path.join(D, b + '.json'), encoding='utf-8'))['h']]
+    base = lambda d: str(d).split('.')[0]
+    # ligne de chaque commune dans son fichier de prévisions (ordre de collecte.py : communes.json, puis Belgique, Suisse, Luxembourg)
+    rg, ligne = defaultdict(int), {}
+    for c in list(C) + list(CX):
+        ligne['c' + c[1]] = (c[2], rg[c[2]]); rg[c[2]] += 1
+    nomc = {c[1]: c[0] for c in list(C) + list(CX)}
+    cpc = {c[1]: (list(c[8]) if len(c) > 8 else []) for c in CX}
+    pris = set(vu) | set(alias) | {e[0] for e in lieux.values()}
+    G, sans = defaultdict(list), []
+    for h in H:
+        nom, i, la, lo, z, par, src, dep = h[:8]
+        if src[0] == 'c': f = ligne.get(src)
+        else: f = (src.rsplit(':', 1)[0], int(src.rsplit(':', 1)[1]))
+        if not f or par not in nomc: sans.append(nom); continue
+        if dep[:2].isalpha():
+            cps = cpc.get(par) or []; cp = cps[0] if cps else None; pays = PAYS[dep[:2]][2]
+            pre = f'{dep[:2].lower()}-{cp[:1] if cp else "0"}'; tete = pays + '/'
+        else:
+            cp = CPS[par][0]; pre = prefixe_cp(cp); tete = ''
+        G[(tete, slugify(nom), cp)].append(dict(nom=nom, id='c' + i, la=la, lo=lo, z=z, par=par, dep=dep, f=f, cp=cp, pre=pre, tete=tete))
+    if sans: print(len(sans), 'lieux-dits sans prévision retrouvée (commune absente), laissés de côté :', sans[:10])
+    fin = lambda cp: f'-{cp}' if cp else ''
+    out = []
+    for (tete, s, cp), L in sorted(G.items(), key=lambda x: (x[0][0], x[0][1], x[0][2] or '')):
+        simple = tete + s + fin(cp)
+        if len(L) == 1 and simple not in pris:
+            L[0]['slug'] = simple; pris.add(simple); out += L; continue
+        for h in sorted(L, key=lambda h: h['id']):
+            k, b = 1, tete + s + '-' + slugify(nomc[h['par']])
+            sl = b + fin(cp)
+            while sl in pris: k += 1; sl = f'{b}-{k}{fin(cp)}'
+            h['slug'] = sl; pris.add(sl); out.append(h)
+    par_f, ids = defaultdict(lambda: {'c': []}), defaultdict(dict)
+    for h in out:
+        k = f'h-{h["pre"]}-{h["slug"][len(h["tete"]):][:1]}'
+        par_f[k]['c'].append([h['id'], h['slug'], h['nom'], h['z'], 0, round(h['la'], 4), round(h['lo'], 4), h['f'][0], h['f'][1], base(h['dep']), 'c' + h['par'], nomc[h['par']]])
+        ids[base(h['dep']).lower()][h['id']] = h['slug']
+    for k, o in par_f.items():
+        o['c'].sort(key=lambda r: r[1])
+        dump({'pre': k, 'deps': {d: (PROV.get(d, [d])[0] if d[:2].isalpha() else DEPS.get(d, d)) for d in sorted({r[9] for r in o['c']})}, 'c': o['c']}, f'lieux/{k}.json')
+    for d, o in ids.items():
+        dump(o, f'ids/h-{d}.json')
+    t = sorted(os.path.getsize(os.path.join(SORTIE, 'lieux', k + '.json')) for k in par_f)
+    print(f'villages et lieux-dits : {len(out)} adresses ({sum(1 for h in out if h["tete"])} hors de France), {len(par_f)} fichiers lieux/h-*.json '
+          f'({t[0] / 1e3:.1f} à {t[-1] / 1e3:.0f} ko), {len(ids)} fichiers ids/h-*.json ; homonymes avec le nom de leur commune : '
+          f'{sum(1 for h in out if h["slug"] != h["tete"] + slugify(h["nom"]) + fin(h["cp"]))}' if t else 'villages et lieux-dits : aucun')
+    for h in out:
+        if slugify(h['nom']) in ('le-chinaillon', 'lachenal', 'saint-hugues', 'ferpecle'): print('  ', h['nom'], '->', '/' + h['slug'], h['f'])
+    return [h['slug'] for h in sorted(out, key=lambda h: h['slug'])]
 
 
 if __name__ == '__main__':
