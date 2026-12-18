@@ -3257,6 +3257,32 @@ const quand7 = P => { const i = P.map(p => PER7.indexOf(p)), suite = i.every((x,
 const cat7 = v => v == null ? null : v < .15 ? 0 : v <= .35 ? 1 : v <= .7 ? 2 : v < .95 ? 3 : 4;
 const MAT7 = ['matinée ensoleillée', 'matinée assez ensoleillée', 'matinée entre soleil et nuages', 'matinée très nuageuse', 'matinée grise'];
 const JOU7 = ['grand soleil toute la journée', 'belle journée, quelques nuages', 'soleil et nuages en alternance', 'ciel très nuageux', 'journée grise'];
+// ---------- limite pluie-neige de plusieurs créneaux, dite comme la ligne « Neige dès » la montre (18/12) ----------
+// Signalé par Raph le 18/12 (Saint-Pierre-de-Chartreuse, dimanche 20) : « Quelques averses toute la journée (11 mm), neige dès 1 200 m », alors que
+// la ligne Neige dès des créneaux de pluie valait 1 600, 1 600, 1 300, 1 500, 1 400, 1 300, 1 200 m (iso 0 de 1 800 à 1 300 m). Avant : le plus bas de
+// la journée, qui laissait croire qu'il neigeait dès 1 200 m toute la journée.
+// V : les créneaux où il tombe de la pluie (ou de la pluie et neige mêlées) et dont la limite est montrée (o.ln, la valeur même de la ligne Neige dès),
+// dans l'ordre du tableau. La limite n'a de sens que là où il tombe quelque chose : les créneaux secs n'en ont pas.
+// - Écart de LNT7 au plus (100 m, un cran d'arrondi du tableau) : une seule valeur, celle sous laquelle tombe le plus d'eau (somme des créneaux ; à
+//   égalité, la plus basse) : lundi 21, 1 200 m à 1 h puis 1 100 m sur cinq créneaux → « neige dès 1 100 m ».
+// - Baisse : début à LNT7 près du plus haut, fin à LNT7 près du plus bas, au moins 2 × LNT7 de moins à la fin qu'au début, et jamais plus de 2 × LNT7
+//   au-dessus du plus bas atteint jusque-là (le 1 300 → 1 500 m de Raph passe, un vrai aller-retour non) : « neige dès 1 600 m, s’abaissant à 1 200 m
+//   en soirée » (moment du premier créneau au plus bas) ; hausse, de même : « neige dès 1 200 m, remontant à 1 600 m l’après-midi ».
+// - Sinon (elle monte et descend sans tendance nette) : « neige entre 1 200 et 1 600 m selon les heures ».
+// Les chiffres écrits sont toujours des valeurs de la ligne (plus haut, plus bas, ou celle sous laquelle tombe le plus d'eau), jamais une moyenne.
+// court (entre parenthèses, après un cumul : jours de pluie et de neige) : sans le moment, « neige dès 1 600 m puis 1 200 m ».
+// Règles étudiées et écartées : le plus bas (le défaut signalé) ; la médiane ou la moyenne (chiffre parfois absent du tableau, évolution cachée) ;
+// la limite du créneau le plus arrosé seule (cache aussi l'évolution ; et, pour une limite presque constante, un seul créneau un peu plus arrosé
+// l'emportait sur cinq autres) ; une tolérance de 200 m (1 400 → 1 200 m dit « constant », alors que
+// l'écart compte en montagne : col de Porte à 1 326 m) ; la première et la dernière valeur seules (fausses quand le plus bas tombe au milieu).
+const LNT7 = 100, MLN7 = { n: 'en fin de nuit', m: 'dans la matinée', a: 'l’après-midi', s: 'en soirée' };
+const lnTx7 = (V, court) => { if (!V.length) return ''; const v = V.map(o => o.ln), mn = Math.min(...v), mx = Math.max(...v), a = v[0], b = v[v.length - 1], m = x => `${NBm(x)}${NB}m`, q = x => MLN7[per7(V[v.indexOf(x)])];
+  if (mx - mn <= LNT7) { const w = {}; V.forEach(o => { w[o.ln] = (w[o.ln] || 0) + o.R; }); return `neige dès ${m(+Object.keys(w).reduce((x, y) => w[y] > w[x] + 1e-9 || (Math.abs(w[y] - w[x]) <= 1e-9 && +y < +x) ? y : x))}`; }
+  // r : le plus grand rebond (au-dessus du plus bas atteint jusque-là, pour une baisse ; sous le plus haut, pour une hausse)
+  const r = sg => v.reduce((x, y, i) => Math.max(x, sg * (y - (sg > 0 ? Math.min : Math.max)(...v.slice(0, i + 1)))), 0);
+  if (a >= mx - LNT7 && b <= mn + LNT7 && a - b >= 2 * LNT7 && r(1) <= 2 * LNT7) return court ? `neige dès ${m(mx)} puis ${m(mn)}` : `neige dès ${m(mx)}, s’abaissant à ${m(mn)} ${q(mn)}`;
+  if (a <= mn + LNT7 && b >= mx - LNT7 && b - a >= 2 * LNT7 && r(-1) <= 2 * LNT7) return court ? `neige dès ${m(mn)} puis ${m(mx)}` : `neige dès ${m(mn)}, remontant à ${m(mx)} ${q(mx)}`;
+  return `neige entre ${NBm(mn)} et ${m(mx)} selon les heures`; };
 // heures d'inversion d'affilée la plus longue d'un jour (créneaux L, voir resume7)
 const inv7J = (L, z) => { let du = 0, dx = 0; L.forEach(o => { du = iso7(o, z).inv ? du + Math.max(1, o.st) : 0; dx = Math.max(dx, du); }); return dx; };
 function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
@@ -3271,7 +3297,7 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
   // un créneau d'au moins 1 mm compte toujours (avant : 12 % du plus arrosé seulement ; « pluie en fin de nuit et le matin (41 mm) » à Nice, vendredi 18,
   // au-dessus d'un créneau de 2 mm à 19 h, audit du 18/12)
   // vraie pluie (vp, picto de pluie, voir vrai7) : seuls ces créneaux donnent les moments ; s'il n'y en a aucun, « quelques gouttes » (sous des pictos de ciel)
-  const W = L.filter(o => o.R >= .2), Wv = W.filter(o => o.vp !== false), W0 = Wv.length ? Wv : W, rx = Math.max(0, ...W0.map(o => o.R)), Wq = W0.filter(o => o.R >= Math.max(.2, Math.min(1, rx * .12))), P = PER7.filter(p => Wq.some(o => per7(o) === p)), ln = Math.min(...W.filter(o => !o.ne && o.ln != null).map(o => o.ln));
+  const W = L.filter(o => o.R >= .2), Wv = W.filter(o => o.vp !== false), W0 = Wv.length ? Wv : W, rx = Math.max(0, ...W0.map(o => o.R)), Wq = W0.filter(o => o.R >= Math.max(.2, Math.min(1, rx * .12))), P = PER7.filter(p => Wq.some(o => per7(o) === p)), VL = W.filter(o => !o.ne && o.ln != null);   // créneaux de pluie (ou mêlée) avec leur limite : voir lnTx7
   let eau = '', sec = true;
   if (W.length) { sec = false;
     const q = quand7(P), nN = W.filter(o => o.ne).length, neige = nN * 2 > W.length, og = W.some(o => /orage|grele/.test(o.im)), vg = W.some(o => o.vg);
@@ -3305,11 +3331,11 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
         const wM = k === 'w' && sum(w.filter(o => o.me).map(o => o.R)) >= sum(w.map(o => o.R)) * .5, kn = k === 'w' ? (wM ? 'm' : 'p') : k;
         const Pm = k === 'w' && !wM ? PER7.filter(p => w.some(o => o.me && per7(o) === p)) : [], ml = Pm.length ? `, ${n ? 'mêlée' : 'mêlées'} de neige${Pm.length < Pp.length ? ' ' + quand7(Pm) : ''}` : '';
         return { P: Pp, a: Math.min(...i), b: Math.max(...i), k, ml, c: f ? txQ(f, u) : t >= 1 ? (k === 'n' ? cuN(t) : cu(t)) + NB + u : '', n: N7[kn][n], av: A7[kn][n] }; };
-      const T7 = SO.map(pt).sort((x, y) => x.a - y.a), fin = o => { const c = [o.c, o.k === kl && isFinite(ln) ? `neige dès ${NBm(ln)}${NB}m` : ''].filter(Boolean).join(' ; '); return ` ${quand7(o.P)}${c ? ` (${c})` : ''}${o.ml || ''}`; };
+      const T7 = SO.map(pt).sort((x, y) => x.a - y.a), fin = o => { const c = [o.c, o.k === kl && VL.length ? lnTx7(VL, 1) : ''].filter(Boolean).join(' ; '); return ` ${quand7(o.P)}${c ? ` (${c})` : ''}${o.ml || ''}`; };
       const dans = (x, P) => x.P.every(p => P.includes(p));
       // deux sortes aux mêmes moments, sans que l'une contienne l'autre : « pluie et neige mêlées » pour la journée
       // avec la limite pluie-neige des créneaux de pluie, comme ailleurs (avant : rien, alors que la ligne « Neige dès » montrait 1 200 m, audit du 18/12)
-      if (T7.length === 2 && T7[0].b >= T7[1].a && dans(T7[0], T7[1].P) === dans(T7[1], T7[0].P) && !mM) { const c = [T7.map(o => o.c).filter(Boolean).join(', '), isFinite(ln) ? `neige dès ${NBm(ln)}${NB}m` : ''].filter(Boolean).join(' ; ');
+      if (T7.length === 2 && T7[0].b >= T7[1].a && dans(T7[0], T7[1].P) === dans(T7[1], T7[0].P) && !mM) { const c = [T7.map(o => o.c).filter(Boolean).join(', '), VL.length ? lnTx7(VL, 1) : ''].filter(Boolean).join(' ; ');
         return `pluie et neige mêlées ${q}${c ? ` (${c})` : ''}`; }
       // dans l'ordre du tableau : « avec » quand elle tombe aux moments des précédentes (« pluie toute la journée, avec quelques flocons le soir »),
       // « puis » quand elle les suit, sinon simple virgule
@@ -3333,8 +3359,8 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
     const pmx = per7(W[it.indexOf(mx)]);
     if (!og && !vg && !neige && !tm7 && !mix && !peu && !troue && mx > ty && !(P.length === 1 && P[0] === pmx)) mot += `, ${mx === 2 ? 'forte' : 'plus soutenue'} ${MOM7[pmx]}`;
     // limite pluie-neige : celle des créneaux de pluie ; un jour de neige ET de pluie, elle est dite avec la pluie (« pluie l'après-midi (1 mm ; neige dès 1 000 m) ») :
-    // la neige du matin, elle, est tombée plus bas (signalé par Raph le 16/12)
-    if (isFinite(ln) && !mix) mot += `, neige dès ${NBm(ln)}${NB}m`;
+    // la neige du matin, elle, est tombée plus bas (signalé par Raph le 16/12). Son évolution dans la journée : lnTx7 (18/12)
+    if (VL.length && !mix) mot += ', ' + lnTx7(VL);
     // le ciel des moments secs de la journée, quand la pluie ne prend pas toute la journée
     const jM = P.includes('m'), jA = P.includes('a');
     const cj = ciel.replace(' toute la journée', ' en journée');
