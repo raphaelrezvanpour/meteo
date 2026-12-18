@@ -3386,12 +3386,19 @@ const ciel7 = (g, ks) => { if (ks.length < 2 && !/neige|mele|pluie|averse|bruine
 // de la ligne pluie ; inconnue : 100 %) atteint 0,5 mm. 0,5 mm sûr, 0,7 mm à 70 %, 1 mm à 50 %, 2 mm à 25 % ; pas 0,2 mm à 50 % ni 0,4 mm sûr.
 // Audit du 18/12 (620 jours, 4 216 créneaux) : 992 pictos de pluie ou de neige au lieu de 1 482 (site du 17/12), plus aucun au-dessus de « sec ».
 const PLU7 = .5, vrai7 = (R, rq) => R * (rq == null ? 1 : rq / 100) >= PLU7 - 1e-9;
-// une ligne du tableau : les pas ks du jour regroupés ; températures, pression et iso 0 à l'heure de la ligne (comme Météociel), pluie et rafales sur tout le créneau
+// une ligne du tableau : les pas ks du jour regroupés ; températures et pression à l'heure de la ligne (comme Météociel), iso 0 aussi sauf s'il pleut
+// (heure la plus arrosée, voir kz), pluie et rafales sur tout le créneau
 const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   // neige (ne) : plus de la moitié de l'eau en neige (g.sn) ; pluie et neige mêlées (me) : sinon, neige et mêlée (typeP : 1) font la moitié au moins
   const R = sum(ks.map(k => g.r[k] || 0)), nw = g.sn ? sum(ks.map(k => g.sn[k] || 0)) : g.n ? sum(ks.map(k => g.n[k] || 0)) : sum(ks.map(k => /neige/.test(g.i[k]) ? g.r[k] || 0 : 0)), ne = R >= .2 && nw > R * .5,
     me = R >= .2 && !ne && !!g.ty && nw + sum(ks.map(k => g.ty[k] === 1 ? g.r[k] || 0 : 0)) >= R * .5,
-    c0 = moy(ks.map(k => g.c[k])), kr = ks.reduce((a, k) => (g.r[k] || 0) > (g.r[a] || 0) ? k : a, ks[0]), k0 = ks[0];
+    c0 = moy(ks.map(k => g.c[k])), kr = ks.reduce((a, k) => (g.r[k] || 0) > (g.r[a] || 0) ? k : a, ks[0]), k0 = ks[0],
+    // iso 0 du créneau (décision de Raph du 18/12) : celui de l'heure (ou du pas) la plus arrosée kr dès qu'il tombe au moins 0,2 mm, la même heure que la
+    // limite pluie-neige (lim7) ; celui du début du créneau seulement quand il ne pleut pas. Avant : toujours le début. Baillestavy (66), samedi 19, créneau
+    // de 16 h : iso 0 de 2 880 m à 16 h, pluie à 18 h avec l'iso 0 à 2 120 m, « Neige dès 1 800 m » 1 080 m sous l'iso 0 affiché (audit du 18/12 :
+    // 212 créneaux à plus de 600 m sous l'iso 0, 66 et 73). tz : température de cette même heure, pour lire l'iso 0 (inversion, incertain : iso7).
+    // Écartés : moyenne pondérée par la pluie (iso 0 d'aucune heure, la limite vient d'une heure précise), minimum du créneau (pris aussi à des heures sèches).
+    kz = R >= .2 && val7(g.z0, kr) != null ? kr : k0;
   let u = 0, v = 0; const ka = g.a ? ks.filter(k => g.a[k] != null) : []; for (const k of ka) { const r = g.a[k] * Math.PI / 180; u += g.w[k] * Math.sin(r); v += g.w[k] * Math.cos(r); }
   const vu = a => { const x = ks.map(k => a[k]).filter(v => v != null); return x.length ? Math.round(moy(x)) : null; };   // moyenne des valeurs connues (fin de jour complétée par le mélange : nuages bas, humidité parfois vides)
   const rk = ks.map(k => g.pp && g.pp[k] != null ? g.pp[k] : g.pq && g.pq[k] != null ? g.pq[k] : null).filter(x => x != null), t = g.t[k0], w = Math.round(moy(ks.map(k => g.w[k])));
@@ -3407,7 +3414,7 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
     : ico(R, 0, c0, true, 1, { cl: g.cl ? vu(g.cl) : null, h: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k]), du: st, av: g.dt && ks.some(k => g.dt[k] > 1) ? .5 : undefined });
   return { h, st, R, ne, me, vp, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: vp && me && !/orage|grele|verglas/.test(ip) ? 'mele' : ip, t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(...ks.map(k => g.g[k])),
     a: ka.length ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null, rq, hu: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k] && (g.r[k] || 0) >= .1),
-    pm: val7(g.pm, k0), z0: val7(g.z0, k0),
+    pm: val7(g.pm, k0), z0: val7(g.z0, kz), tz: g.t[kz],
     nb: g.cl ? vu(g.cl) : null }; };   // nuages bas (%), jours heure par heure (AROME) seulement : détail du créneau
 // lignes toutes les n heures (1 h, 4 h, 7 h… ou 1 h, 7 h, 13 h, 19 h, les heures du mélange de modèles) ; un pas déjà plus long reste tel quel
 // n = 3 demandé mais le jour n'est pas couvert en entier au pas de 3 h (mélange de modèles : 3 h jusqu'au 7e jour quand la collecte a pu compléter
@@ -3453,8 +3460,8 @@ const ks7 = (g, o) => o.ks || g.hr.map((x, k) => x >= o.h && x < o.h + o.st ? k 
 // Chartreuse ; Saint-Pierre-de-Chartreuse : jusqu'à ~2 400 m, tous les sommets du massif). Plus haut, elle ne concerne que la haute montagne.
 const LN7M = 1500, lim7 = (c, S, d, o, z, b) => { if (z == null || !(o.R >= .2) || (o.ne && !b) || o.vg) return null; const g = d.v, ks = ks7(g, o); if (!ks.length) return null;
   const k = ks.reduce((a, j) => (g.r[j] || 0) > (g.r[a] || 0) ? j : a, ks[0]), tl = g.tp ? g.tp[k] : o.t;
-  // iso 0 de référence (capI : limite au moins LNI dessous) : le plus bas de celui de l'heure prise (k) et de celui affiché sur la ligne (o.z0, début du
-  // créneau) ; à défaut, celui du lieu à cette heure (isoT)
+  // iso 0 de référence (capI : limite au moins LNI dessous) : le plus bas de celui de l'heure prise (k) et de celui affiché sur la ligne (o.z0, pris à
+  // cette même heure k depuis le 18/12, voir grp7 : les deux valent pareil) ; à défaut, celui du lieu à cette heure (isoT)
   const zi = [g.z0 && g.z0[k], o.z0].filter(v => v != null && isFinite(v)), ic = zi.length ? Math.min(...zi) : g.ts && g.ts[k] != null ? isoT(c, S, g.ts[k]) : null;
   const du = (g.dt && g.dt[k]) || pas7(g)[k] || 1, rh = (g.r[k] || 0) / du;
   // heures AROME (pas d'une heure) : lpnK, données d'AROME à l'heure ou voisine, sinon estimation par l'iso 0 ; pas du mélange : IFS (l7) d'abord
@@ -4334,9 +4341,10 @@ const JN7 = (im, n) => (n ? JN7N[im] : JN7D[im]) || im;
 // - « inversion » (air plus doux en altitude qu'au lieu, air froid piégé au sol) : voir inv7. L'iso 0 affiché est bien celui du haut (le 0 °C « libre »,
 //   celui qui compte pour la neige et le gel en altitude), avec la mention « inversion » (détail du créneau, petit libellé sous la valeur de la ligne
 //   Iso 0, « Plus de données » d'Heure par heure ; phrase du jour : voir resume7).
-const iso7 = (o, z) => { const t = Math.round(o.t), v = o.z0; if (v == null) return { v: null };
+// Température lue à la même heure que l'iso 0 (o.tz : heure la plus arrosée d'un créneau pluvieux, voir grp7 ; sinon o.t).
+const iso7 = (o, z) => { const tz = o.tz ?? o.t, t = Math.round(tz), v = o.z0; if (v == null) return { v: null };
   if (t >= 1 && (v < 50 || (z != null && v < z - 200))) return { v: null, inc: 1 };
-  return { v, inv: inv7(o.t, v, z) }; };
+  return { v, inv: inv7(tz, v, z) }; };
 // inversion d'après la température au lieu (t, °C) et l'iso 0 (v, m) :
 // - il gèle franchement au lieu (−1 °C ou moins, arrondi) et le 0 °C est au moins 200 m au-dessus : forcément plus doux entre les deux (règle d'avant,
 //   seuil de 200 m demandé par Raph le 16/12 : Saint-Pierre-de-Chartreuse, 891 m, lundi 21 à 22 h, −1° au lieu et 0 °C vers 1 200 m) ;
