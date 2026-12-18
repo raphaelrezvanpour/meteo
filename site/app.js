@@ -2704,7 +2704,7 @@ function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
       <${ObsL} o=${o} cls="vm-obs"/>
       <p class="vm-h1">${pret ? html`<${Phrase} s=${phrase(S, c, k0)}/>` : html`<span class="vm-skp" aria-label="Chargement"><i/><i/></span>`}</p>
       <${PHM} c=${c} S=${S} k0=${k0} kind=${kind}/>
-      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${MM.rr >= .2 ? html`Pluie <b>${cu(MM.rr)}</b>${NB}mm` : html`<b>Sec</b> d’ici ce soir`}</span>${false && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
+      <div class="vm-dl"><span>${LI(P_VENT)}Vent <b>${S.w[k0]}</b>${NB}km/h</span><i/><span>${LI(P_RAF)}Rafales <b>${S.g[k0]}</b></span><i/><span>${LI(P_HUM)}${MM.mot ? html`${MM.mot} <b>${MM.v < 1 ? `<${NB}1` : Math.round(MM.v)}</b>${NB}${MM.mot === 'Neige' ? 'cm' : 'mm'}` : html`<b>Sec</b> d’ici ce soir`}</span>${false && html`<i/><span>${LI(P_NEI)}${lp.replace(/\s*(\d[\d\s\u202f\u00a0]*\s*m)$/, '\u00a0')}<b class="vm-lp">${(lp.match(/(\d[\d\s\u202f\u00a0]*\s*m)$/) || [''])[0]}</b></span>`}</div>
     </div>${large && html`<div class="vd-c">${children}</div>`}</div></div>`;
 }
 
@@ -2720,6 +2720,11 @@ const AIRN = [['bon', '0 à 20', 'Bon : profitez des activités en plein air.', 
   ['moyen', '40 à 60', 'Moyen : pas de restriction pour la plupart des gens, mais gare aux efforts intenses et prolongés en cas de gêne (toux, gorge irritée).', 'Les personnes sensibles réduisent les efforts intenses en plein air.'],
   ['médiocre', '60 à 80', 'Médiocre : réduisez les efforts physiques intenses en plein air, surtout si vous ressentez une gêne.', 'Les personnes sensibles réduisent les activités en plein air.'],
   ['mauvais', '80 à 100', 'Mauvais : évitez les efforts physiques intenses en plein air.', 'Les personnes sensibles restent de préférence à l’intérieur.'],
+  // « Sec d’ici ce soir » seulement si la bande horaire n'affiche aucune pluie d'ici minuit et que le radar ne voit rien (avant : cumul brut >= 0,2 mm, d'où « Sec » sous 0,1 mm à 17 h,
+  // ou « Pluie < 1 mm » sans aucune heure affichée) ; neige (heures en cm) : « Neige … cm » quand elle domine
+  { const kr = kt.filter(k => k >= k0 && (S.r[k] || 0) >= .1), sn = kr.filter(k => (S.n[k] || 0) > S.r[k] * .5), p = DBG.ph ? null : pluie1h(c, S, k0), rad = p && !p.sec && !kr.includes(k0) ? p.v.reduce((a, x) => a + x, 0) * p.pas / 36e5 : 0;
+    MM.pl = kr.filter(k => !sn.includes(k)).reduce((a, k) => a + S.r[k], 0) + (p && p.ne ? 0 : rad); MM.cm = sn.reduce((a, k) => a + S.n[k] * CMM(S.tt[k]), 0) + (p && p.ne ? rad : 0);
+    MM.mot = MM.cm > 0 && (MM.pl < .05 || sn.length >= kr.length - sn.length) ? 'Neige' : MM.pl >= .05 ? 'Pluie' : null; MM.v = MM.mot === 'Neige' ? MM.cm : MM.pl; }
   ['très mauvais', 'plus de 100', 'Très mauvais : évitez les activités physiques en plein air.', 'Les personnes sensibles restent à l’intérieur.']];
 let POLJ = null, AIRJ = null;
 // détail de l'air (air.json, écrit par outils/plus.py) : polluants du moment et indice heure par heure sur 3 jours, case de 0,5° la plus proche ; null si absent ou trop vieux
