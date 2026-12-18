@@ -122,9 +122,14 @@ def verifie(lieu, nom, heure, jours):
                 for p in P:
                     vs = [o for o in W if o['per'] == p and o['vp'] and o['ty'] in ('p', 'm') and o['q'] >= 1]
                     if vs: err('intensite-moment', f"« quelques gouttes {[k for k, v in MOM.items() if v == p][0]} » mais picto de pluie {[(o['h'], o['ic'], o['q']) for o in vs]}")
-            if w in ('averses', 'quelques averses', 'fortes averses', 'quelques averses possibles'):
-                ix = [i for i, o in enumerate(L) if o['q'] is not None]
-                if ix and all(b == a + 1 for a, b in zip(ix, ix[1:])) and not any(L[i]['ic'] in ('averse', 'nuitpluie') for i in ix): err('averses-continues', f"« {w} » mais la pluie est continue dans le tableau ({', '.join(f'{L[i]['h']} h {L[i]['q']:g} mm' for i in ix)}) : aucun créneau sec entre deux")
+            # « averses » moment par moment (Raph, 18/12) : à chaque moment dit, pictos d'averse (averse, nuitpluie) pour la moitié de son eau au moins, ou un créneau
+            # sec entre deux créneaux de pluie de ce moment (avant : un créneau sec n'importe où dans la journée suffisait)
+            if w in ('averses', 'quelques averses', 'fortes averses', 'des averses', 'de fortes averses'):
+                for p in sorted(P):
+                    lp = [o for o in L if o['per'] == p]; iw = [j for j, o in enumerate(lp) if o['q'] is not None]; wq = sum(o['q'] for o in lp if o['q'] is not None and o['u'] == 'mm')
+                    avq = sum(o['q'] for o in lp if o['q'] is not None and o['u'] == 'mm' and o['ic'] in ('averse', 'nuitpluie'))
+                    trou = len(iw) > 1 and any(lp[j]['q'] is None for j in range(iw[0], iw[-1]))
+                    if not (avq >= wq * .5 or trou): err('averses-continues', f"« {w} … {[k for k, v in MOM.items() if v == p][0]} » mais pluie continue à ce moment ({[(o['h'], o['ic'], o['q']) for o in lp]})")
             if w in ('quelques gouttes', 'une averse possible', 'quelques averses possibles', 'quelques flocons', 'quelques gouttes et flocons'):
                 lo, hi = bornes(cand, 'cm' if ty == 'n' else 'mm')
                 # aucun créneau de vraie pluie (pictos de ciel seulement) : « quelques gouttes » quel que soit le cumul
@@ -144,6 +149,10 @@ def verifie(lieu, nom, heure, jours):
             ok_ = {'n': 'nm', 'p': 'pm', 'v': 'vp'}[t] + ('n' if o['ty'] == 'm' else '')
             if not any(TYP[w] in ok_ and o['per'] in P for w, P, _, _ in parts):
                 err('picto-non-dit', f"{o['h']} h : picto {o['ic']}, {o['q']:g} {o['u']} ({'neige' if t == 'n' else 'pluie'}) mais la phrase n'en parle pas à ce moment ({[k for k, v in MOM.items() if v == o['per']][0]})")
+        # ligne Iso 0 : jamais « – » sous une limite « Neige dès » affichée (Raph, 18/12, Saint-Pierre, samedi 19 à 19 h)
+        if 'iso' in j['rows']:
+            for o in L:
+                if o.get('ndv') is not None and o.get('iso') is None: err('iso-manquant', f"{o['h']} h : « Neige dès {o['ndv']:g} m » mais Iso 0 « – »")
         # ordre chronologique (Raph, 18/12) : la fin de nuit vient en premier dans la journée ; citée après la matinée (ou après un autre moment, le ciel
         # du jour…), on croit que c'est la nuit suivante. Hors limite pluie-neige (« s’abaissant à 1 200 m en fin de nuit ») et mention d'inversion.
         # Seule exception : la nuit déjà dite en tête (« toute la journée », « jusqu’en fin d’après-midi ») ; « plus soutenue en fin de nuit » : toujours une erreur

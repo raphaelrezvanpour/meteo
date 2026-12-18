@@ -111,8 +111,17 @@ eq(s, 'Pluie faible en journée, forte le soir (21 mm en tout).', 'samedi 19, vr
 s = phrase([[2], [2], [2], [2], [2], [2], [2], [2]], { vent: calme });
 eq(s, 'Pluie faible toute la journée (16 mm).', 'même intensité toute la journée (inchangé)');
 // averses (créneaux secs entre deux) : leur intensité moment par moment
+// « averses » moment par moment (Raph, 18/12, Saint-Pierre, samedi 19, publication de 13 h 18) : un créneau sec entre deux moments ne fait plus dire
+// « averses » pour toute la journée ; chaque moment de pluie continue (pictos de pluie) garde « pluie » et son intensité
 s = phrase([null, [3], null, [12], null, [2], null, null], { vent: calme });
-eq(s, 'Quelques averses en fin de nuit, fortes averses le matin, quelques averses l’après-midi (17 mm en tout).', 'averses moment par moment');
+eq(s, 'Pluie faible en fin de nuit, forte le matin, faible l’après-midi (17 mm en tout).', 'créneaux secs entre les moments : pas d’averses');
+// samedi 19 : 1 h sec, 4 h 1 mm (picto nuage, 40 %), 7 h 3 mm (40 %), 10 h 0,4 mm (40 %), 13 h sec, 16 h 4 mm, 19 h 20 mm, 22 h 1 mm
+s = phrase([null, [1], [3], [.4], null, [4], [20], [1]], { vent: calme, rq: [null, 40, 40, 40, null, null, null, null] });
+eq(s, 'Quelques gouttes en fin de nuit, pluie faible le matin, modérée l’après-midi, forte le soir (29 mm en tout).', 'samedi 19 (13 h 18) : pluie moment par moment, pas d’averses');
+pas(s, 'averses', 'samedi 19 : pas d’averses sous des pictos de pluie');
+// pictos d'averse sur la moitié de l'eau d'un moment : averses pour ce moment seulement
+{ const { d, L } = jour([null, null, [3], [2], [5], [4], null, null], { vent: calme }); L[2].im = L[3].im = 'averse'; s = A.resume7(d, L, null, 200).un; }
+eq(s, 'Quelques averses le matin, pluie modérée l’après-midi (14 mm en tout).', 'pictos d’averse le matin seulement');
 // pluie plus forte la nuit, vent assez fort seulement la nuit (Bordeaux, dimanche 20) : le vent juste après la fin de nuit, puis la pluie avec son mot entier
 s = phrase([[6], [2], [1], [1], [1], [1], [1], [1]], { vent: [[35, 58], [30, 50], [20, 45], [15, 40], [15, 35], [15, 35], [15, 30], [15, 30]] });
 eq(s, 'Pluie modérée en fin de nuit, avec un vent assez fort de sud-ouest et des rafales jusqu’à 58 km/h, puis pluie faible du matin au soir (14 mm en tout).', 'vent de nuit, pluie plus forte la nuit');

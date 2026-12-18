@@ -710,6 +710,9 @@ function serie(c) {
   const lot = (i0, i1, f, jf) => { const r = s.r.slice(i0, i1), R = r1(sum(r)), m = s.c.slice(i0, i1), j = jf ?? jour(c, ms((i0 + i1) / 2)), mx = Math.max(...r), sl = a => a.slice(i0, i1), im = R >= .3 ? relP(ico(mx, sum(sl(s.n)) / Math.max(R, .01) * mx, moy(m), j, 1, { o: Math.max(0, ...sl(s.or)), gl: Math.max(0, ...sl(s.gx)), vg: sum(r.filter((_, k) => s.vg[i0 + k])) >= R * .5 }), Math.max(intP(mx, 1), intP(R, i1 - i0))) : (() => { const ib = sl(s.i).filter(x => /brouillard/.test(x)), ic0 = ico(0, 0, moy(m), j, 1, { h: moy(sl(s.h)), w: moy(sl(s.w)), cl: moy(sl(s.cl)), t: moy(sl(s.tt)), vo: sl(s.vo).filter(Boolean).length * 2 > i1 - i0 }); const g = ib.filter(x => x === 'brouillardg').length * 2 > ib.length ? 'brouillardg' : 'brouillard';
       return /brouillard/.test(ic0) ? (ib.length && g === 'brouillardg' ? g : ic0) : ib.length * 2 >= i1 - i0 ? g : ic0; })(); let u = 0, v = 0; for (let k = i0; k < i1; k++) { const r = (s.a[k] || 0) * Math.PI / 180; u += s.w[k] * Math.sin(r); v += s.w[k] * Math.cos(r); } return { im, d: CIEL[im], R, ne: sum(s.n.slice(i0, i1)) > R * .5, a: (Math.atan2(u, v) * 180 / Math.PI + 360) % 360, w: Math.round(moy(s.w.slice(i0, i1))), g: Math.max(...s.g.slice(i0, i1)), lo: Math.min(...s.t.slice(i0, i1)), hi: Math.max(...s.t.slice(i0, i1)) }; };
   s.per = []; for (let k = 0; s.per.length < 6 && k < N;) { const h = HN(k), e = h < 6 ? 6 : h < 12 ? 12 : h < 18 ? 18 : 24, k1 = Math.min(N, k + e - h), dm = P(k).k !== P(0).k && h >= 6, nm = ['Nuit', 'Matin', 'Après-midi', 'Soirée'][e / 6 - 1]; if (k1 - k > 1 || !s.per.length) { const l = lot(k, k1, 0, e === 12 || e === 18 ? true : e === 6 ? false : undefined); s.per.push({ n: dm ? 'Demain ' + nm.toLowerCase().replace('soirée', 'soir') : nm, ...l, t: e === 6 || e === 24 ? l.lo : l.hi }); } k = k1; }
+  // iso 0 des heures AROME (g.z0) : celui d'AROME, sinon celui du mélange à cette heure (isoT, comme la limite lim7). Saint-Pierre-de-Chartreuse,
+  // samedi 19 (publication de 13 h 18 UTC) : pas d'iso 0 d'AROME de 17 h à 21 h, la ligne Iso 0 montrait « – » à 19 h sous « Neige dès 1 300 m »
+  // (la limite, elle, prenait déjà l'iso 0 du mélange)
   // les 7 jours : AROME quand il couvre toute la journée, IFS ensuite
   const J = D.jours || { run: D.run, pas: [], t: [], tp: [], c: [] }, ir = Date.parse(J.run),   /* jours absents (collecte en panne) : seulement les jours couverts heure par heure */ it = J.pas.map(p => ir + p * 36e5), T = J.t[c.i], TP = J.tp[c.i], U = J.u ? J.u[c.i] : null;
   // pas du mélange de modèles (IFS, complété par GFS) d'un jour p, après l'heure t0 (ms) ; mel : la série du jour faite de ces pas
@@ -731,7 +734,7 @@ function serie(c) {
       so: J.so && J.so[c.i] ? x.map(i => { const v = J.so[c.i][i + 1]; return v == null || v < 0 ? -1 : v * (J.pas[i + 1] - J.pas[i]); }) : null,
       dt: x.map(i => J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : null), ts: x.map(i => it[i]) }; };   // dt : durée réelle de chaque pas (h), jusqu'à l'échéance suivante ; ts : son heure (ms)
   const jourS = (_, n) => { const p = paris(ms(0) + (n + 1) * 864e5), hs = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === p.k); let g, src;
-    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cl: z(s.cl), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), ty: z(s.ty), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pr: z(s.pr), p3: s.p3 ? z(s.p3) : null, pm: s.pm ? z(s.pm) : null, z0: s.z0 ? z(s.z0) : null, ts: hs.map(ms) }; src = 'Météo-France, AROME'; }
+    if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cl: z(s.cl), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), ty: z(s.ty), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pr: z(s.pr), p3: s.p3 ? z(s.p3) : null, pm: s.pm ? z(s.pm) : null, z0: s.z0 ? hs.map(k => { const v = isoT(c, s, ms(k)); return v == null ? null : Math.round(v / 10) * 10; }) : null, ts: hs.map(ms) }; src = 'Météo-France, AROME'; }
     // fin de journée que la prévision AROME n'atteint pas encore (signalé par Raph le 16/12 à 5 h 25 : le tableau du lendemain s'arrêtait à 16 h, AROME 00 h
     // finissant à 18 h) : les pas suivants du mélange de modèles (19 h, 22 h) complètent le jour, chacun avec sa durée (g.dt : 1 h pour AROME, 3 h ensuite).
     // Valeurs que le mélange ne donne pas (nuages bas, pluie verglaçante, risque PE-AROME…) : vides. Pluie, mêlée ou neige : règle du mélange (typeP).
@@ -3414,7 +3417,8 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
     // de 16 h : iso 0 de 2 880 m à 16 h, pluie à 18 h avec l'iso 0 à 2 120 m, « Neige dès 1 800 m » 1 080 m sous l'iso 0 affiché (audit du 18/12 :
     // 212 créneaux à plus de 600 m sous l'iso 0, 66 et 73). tz : température de cette même heure, pour lire l'iso 0 (inversion, incertain : iso7).
     // Écartés : moyenne pondérée par la pluie (iso 0 d'aucune heure, la limite vient d'une heure précise), minimum du créneau (pris aussi à des heures sèches).
-    kz = R >= .2 && val7(g.z0, kr) != null ? kr : k0;
+    // heure la plus arrosée sans iso 0 : l'heure du créneau la plus proche qui en a un (jamais « – » sous une limite affichée quand une heure en a un)
+    kz = R >= .2 ? (val7(g.z0, kr) != null ? kr : ks.filter(k => val7(g.z0, k) != null).sort((a, b) => Math.abs(a - kr) - Math.abs(b - kr))[0] ?? k0) : k0;
   let u = 0, v = 0; const ka = g.a ? ks.filter(k => g.a[k] != null) : []; for (const k of ka) { const r = g.a[k] * Math.PI / 180; u += g.w[k] * Math.sin(r); v += g.w[k] * Math.cos(r); }
   const vu = a => { const x = ks.map(k => a[k]).filter(v => v != null); return x.length ? Math.round(moy(x)) : null; };   // moyenne des valeurs connues (fin de jour complétée par le mélange : nuages bas, humidité parfois vides)
   // risque du créneau (décision de Raph du 18/12 : sur le créneau seul, comme la quantité). Heures AROME : le risque PE-AROME de l'heure t porte sur la
@@ -3673,16 +3677,24 @@ function resume7(d, L, pv, z, isoV = true, Lp, Ln) {
       // sans adjectif, comme avant. Plusieurs mots : le cumul du jour suivi de « en tout » (il ne vaut pas pour le dernier moment seul).
       // Écartés : garder un mot pour la journée et ajouter « plus soutenue le soir » (le mot du début se lisait pour toute la période) ; l'intensité de la
       // moitié de l'eau de chaque moment (un créneau à 14 mm et un à 2 mm le soir : « forte » est ce que montrent les pictos) ; un cumul par moment (trop long).
+      // « averses » moment par moment (demande de Raph du 18/12, Saint-Pierre-de-Chartreuse, samedi 19 : « fortes averses le soir » sous des pictos de pluie
+      // continue, parce qu'un seul créneau sec à 13 h faisait dire « averses » pour toute la journée) : un moment est en averses seulement si ses pictos
+      // d'averse (ciel qui se découvre) portent la moitié de son eau au moins, ou s'il est lui-même entrecoupé d'un créneau sec ; sinon pluie faible,
+      // modérée ou forte. Avant : troue, sur toute la journée.
       else { const th = Math.max(.2, Math.min(1, rx * .12)), G = [];
         PER7.forEach(p => { const w = Ws.filter(o => per7(o) === p), v = w.filter(o => o.vp !== false);
           const k = v.some(o => Wqs.includes(o)) ? (flou ? 0 : Math.max(...v.map(o => int7(d, o)))) : sum(w.filter(o => o.vp === false).map(o => o.R)) >= 1 && w.some(o => o.vp === false && o.R >= th) ? -1 : null;
-          if (k == null) return; const z = G[G.length - 1]; if (z && z.k === k) z.P.push(p); else G.push({ k, P: [p] }); });
-        if (!G.length) G.push({ k: flou ? 0 : ty, P });
+          if (k == null) return;
+          const lp = L.filter(o => per7(o) === p), iw = lp.map((o, j) => o.R >= .2 ? j : -1).filter(j => j >= 0),
+            av = k >= 0 && (sum(w.filter(o => /^(averse|nuitpluie)$/.test(o.im)).map(o => o.R)) >= sum(w.map(o => o.R)) * .5 || iw.length > 1 && lp.slice(iw[0], iw[iw.length - 1]).some(o => !(o.R >= .2)));
+          const z = G[G.length - 1]; if (z && z.k === k && z.av === av) z.P.push(p); else G.push({ k, av, P: [p] }); });
+        if (!G.length) G.push({ k: flou ? 0 : ty, av: troue, P });
         const AV = ['quelques averses', 'averses', 'fortes averses'], PL = ['pluie faible', 'pluie modérée', 'pluie forte'], AD = ['faible', 'modérée', 'forte'],
-          mt = (x, i) => x.k < 0 ? 'quelques gouttes' : troue ? (flou ? 'averses' : AV[x.k]) : flou ? 'pluie' : i && G[i - 1].k >= 0 ? AD[x.k] : PL[x.k];
+          pl = x => x.av ? (flou ? 'averses' : AV[x.k]) : flou ? 'pluie' : PL[x.k],
+          mt = (x, i) => x.k < 0 ? 'quelques gouttes' : !x.av && i && G[i - 1].k >= 0 && !G[i - 1].av && !flou ? AD[x.k] : pl(x);
         w0 = mt(G[0], 0); ng = G.length; mot = G.map((x, i) => mt(x, i) + ' ' + quand7(x.P)).join(', '); gl = mot.length; Pd = PER7.filter(p => G.some(x => x.P.includes(p)));
         // première partie seule en fin de nuit : de quoi glisser le vent de la nuit juste après elle (voir resume7), la suite avec son mot entier
-        if (G.length > 1 && G[0].P.join('') === 'n') { g0 = mt(G[0], 0) + ' en fin de nuit'; r2 = ', puis ' + G.slice(1).map((x, i) => (i ? mt(x, i + 1) : x.k < 0 ? 'quelques gouttes' : troue ? (flou ? 'averses' : AV[x.k]) : flou ? 'pluie' : PL[x.k]) + ' ' + quand7(x.P)).join(', '); }
+        if (G.length > 1 && G[0].P.join('') === 'n') { g0 = mt(G[0], 0) + ' en fin de nuit'; r2 = ', puis ' + G.slice(1).map((x, i) => (i ? mt(x, i + 1) : x.k < 0 ? 'quelques gouttes' : pl(x)) + ' ' + quand7(x.P)).join(', '); }
         if (G.length > 1 && chif && !/en tout/.test(chif)) chif += ' en tout'; }
       if (mot == null) mot = w0 + ' ' + q;
       if (chif && !mix && !/prudence/.test(mot)) mot += ` (${chif})`;
