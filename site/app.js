@@ -586,13 +586,13 @@ const V = [['Nantes',-1.553,47.218,10,5,1,'44000'],['Paris',2.352,48.857,7,3,.8,
   .map((c, i) => ({ n: c[0], id: slug(c[0]), i, lo: c[1], la: c[2], x: (c[1] + 12.6) * 64 / 1440, y: (Y1 - my(c[2])) * 64 / 900, cp: c[6] }));
 const ONMAP = 15, CARD = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
 /* ---------- vraies prévisions : AROME (Météo-France) heure par heure, puis IFS (CEPMMT) ---------- */
-let D, T0, OFF, N, H0, ANC = false; const CACHE = {};
+let D, T0, OFF, N, H0, ANC = false, DT0 = 0; const CACHE = {};
 // modèles de la feuille « scénarios » (clés de previsions.json four.m), dans l'ordre d'affichage
 const SC_MOD = [['aro', 'AROME', 'Météo-France, 1,3 km'], ['arp', 'ARPEGE', 'Météo-France'], ['ifs', 'IFS', 'ECMWF, Centre européen'], ['icon', 'ICON', 'Service allemand'], ['ch2', 'ICON-CH2', 'MeteoSwiss, 2 km'], ['gfs', 'GFS', 'NOAA, américain']];
 const PZ = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', hourCycle: 'h23' }), MAJ = s => s[0].toUpperCase() + s.slice(1);
 // heure de Paris d'un instant : formatToParts est lent (des centaines d'appels au premier affichage) -> résultat gardé par instant, rendu en copie (même valeur qu'avant)
 const PZC = new Map(), paris = ms => { let r = PZC.get(ms); if (!r) { const o = {}; for (const p of PZ.formatToParts(new Date(ms))) o[p.type] = p.value; r = { h: +o.hour % 24, j: o.weekday, d: +o.day, m: o.month, k: o.day + o.month }; if (PZC.size > 5000) PZC.clear(); PZC.set(ms, r); } return { ...r }; };
-const hm = () => { const d = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()), g = n => d.find(x => x.type === n).value; return g('hour') + NB + 'h' + NB + g('minute'); }, ms = k => T0 + k * 36e5, P = k => paris(ms(k)), HN = k => P(k).h, court = p => MAJ(p.j.slice(0, 3)) + '. ' + p.d, NMAP = 14;
+const hm = () => { const d = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()), g = n => d.find(x => x.type === n).value; return g('hour') + NB + 'h' + NB + g('minute'); }, ms = k => T0 + k * 36e5, J0 = () => T0 + DT0 * 36e5, P = k => paris(ms(k)), HN = k => P(k).h, court = p => MAJ(p.j.slice(0, 3)) + '. ' + p.d, NMAP = 14;
 // fourchettes d'après l'écart entre modèles (previsions.json « four », montagne.json « f ») : affichées seulement quand elles disent quelque chose
 // date de Paris AAAA-MM-JJ : même format que toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }), sans recréer le format à chaque appel
 const ISOF = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }), isoP = t => { const d = new Date(t); return isNaN(d) ? 'Invalid Date' : ISOF.format(d); };
@@ -600,7 +600,7 @@ const plT = (v, a, b) => { const lo = Math.round(v + a), hi = Math.round(v + b);
 const plQ = (v, ra, rb) => { if (!(v >= .5) || ra == null || rb == null) return null; const lo = v * ra, hi = v * rb, R = x => x < 10 ? Math.round(x) : Math.round(x / 5) * 5; return R(hi) - R(lo) >= 2 && hi >= 1.5 * Math.max(lo, .5) ? [lo < .5 ? 0 : R(lo), R(hi)] : null; };   // quantité : 2 mm (ou cm) et 50 % d'écart au moins
 const txQ = (q, u) => q[0] ? `${q[0]} à ${q[1]}${NB}${u}` : `jusqu’à ${q[1]}${NB}${u}`;
 function fourV(s, c) { const F = D.four; if (!F || !F.v || !D.villes[c.i] || D.villes[c.i].id !== c.id || !F.v[c.i]) return;
-  [...s.week, ...(s.jx || [])].forEach((d, n) => { const j = F.jours.indexOf(isoP(ms(0) + (n + 1) * 864e5)), f = j >= 0 ? F.v[c.i][j] : null; if (!f || f[0] == null) return;
+  [...s.week, ...(s.jx || [])].forEach((d, n) => { const j = F.jours.indexOf(isoP(J0() + (n + 1) * 864e5)), f = j >= 0 ? F.v[c.i][j] : null; if (!f || f[0] == null) return;
     const ra = f[4] >= .5 ? f[5] / f[4] : null, rb = f[4] >= .5 ? f[6] / f[4] : null; d.f4 = f; d.fm = F.m ? Object.entries(F.m).map(([k, v]) => [k, v[c.i] && v[c.i][j]]).filter(x => x[1] && x[1][0] != null) : null; d.fx = plT(d.hi, f[0], f[1]); if (d.fx) d.fx[0] = Math.max(d.fx[0], Math.round(d.lo)); if (d.fx && d.fx[1] - d.fx[0] < 3) d.fx = null; d.fn = plT(d.lo, f[2], f[3]); d.frn = plQ(d.rn, ra, rb); d.fsn = plQ(d.sn, ra, rb); }); }
 // iso 0 et limite pluie-neige (jours) des pas de 3 h ajoutés d'après GFS (jours.pas_gfs, voir modeles.densifie3 et ISO3_MARGE) : au plus 150 m hors de
 // l'intervalle de leurs deux voisins. Données publiées avant la borne de la collecte (18/12) : l'iso 0 de GFS sautait de plus de 1 000 m d'un pas à l'autre
@@ -608,7 +608,11 @@ function fourV(s, c) { const F = D.four; if (!F || !F.v || !D.villes[c.i] || D.v
 const ISO3M = 150, iso3B = (J, r) => { if (!r || !J.pas_gfs || !J.pas_gfs.length) return r; const P = J.pas;
   for (const s of J.pas_gfs) { const k = P.indexOf(s), a = r[k - 1], b = r[k + 1]; if (k < 1 || k >= P.length - 1 || r[k] == null || a == null || b == null) continue;
     r[k] = Math.min(Math.max(r[k], Math.min(a, b) - ISO3M), Math.max(a, b) + ISO3M); } return r; };
-function prepare(d) { D = d; if (d.jours) for (const k of ['z0', 'l7']) (d.jours[k] || []).forEach(r => iso3B(d.jours, r)); const run = Date.parse(d.run), now = Math.round(Date.now() / 36e5) * 36e5, v = DEMO ? 1 : Math.round((now - run) / 36e5); OFF = cl(v, 1, d.heures - 18); /* prototype (données figées) : toute la prévision AROME, comme juste après sa sortie */ ANC = v > OFF + 1; T0 = run + OFF * 36e5; N = d.heures - OFF; }
+function prepare(d) { D = d; if (d.jours) for (const k of ['z0', 'l7']) (d.jours[k] || []).forEach(r => iso3B(d.jours, r)); const run = Date.parse(d.run), now = Math.round(Date.now() / 36e5) * 36e5, v = DEMO ? 1 : Math.round((now - run) / 36e5), vh = DEMO ? 1 : Math.floor((Date.now() - run) / 36e5), o = cl(v, 1, d.heures - 18); /* prototype (données figées) : toute la prévision AROME, comme juste après sa sortie */
+  // la série commence à l'heure EN COURS (heure ronde passée : 17 h à 17 h 05 comme à 17 h 39), pas à l'heure ronde la plus proche : à 17 h 39, la pluie
+  // qui tombe de 17 h à 18 h (S.r de 17 h) n'existait plus dans la série et « Maint. » montrait celle de 18 h à 19 h (signalé par Raph le 18/12).
+  // DT0 : écart (0 ou 1 h) avec l'ancienne origine (heure ronde la plus proche), gardée pour la frise des cartes (TNOW, clock) et les jours (J0), inchangés.
+  OFF = cl(vh, 1, d.heures - 18); ANC = v > o + 1; T0 = run + OFF * 36e5; N = d.heures - OFF; DT0 = o - OFF; }
 const quand = k => { const a = paris(Date.now()), b = P(k), dm = paris(Date.now() + 864e5), h = b.h === 0 ? 'minuit' : b.h + NB + 'h'; return b.k === a.k ? h : b.k === dm.k ? (b.h === 0 ? 'minuit' : b.h < 6 ? h + ' cette nuit' : 'demain ' + h) : b.j + ' ' + h; };
 const jour = (c, t) => { const d = new Date(t), n = (t - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5, de = -23.44 * Math.cos(2 * Math.PI * (n + 10) / 365) * Math.PI / 180, la = c.la * Math.PI / 180, ha = ((d.getUTCHours() + d.getUTCMinutes() / 60 - 12) * 15 + c.lo) * Math.PI / 180; return Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha) > -.01; };
 // x : risque d'orage (o, %), grésil (gl, mm/h), humidité (h, %), vent (w, km/h), nuages bas (cl, %), température (t, °C), voile de nuages hauts seuls (vo)
@@ -672,7 +676,10 @@ function serie(c) {
   const q = D.villes[c.i], w = a => a.slice(OFF - 1, OFF - 1 + N), w2 = a => a.slice(OFF, OFF + N), s = { t: w(q.t).map(Math.round), tt: w(q.t), r: w2(q.r), n: w2(q.n), g: w2(q.g), w: w(q.w), a: w(q.a), h: w(q.h), pq: q.pq ? w2(q.pq) : [], or: q.or ? w2(q.or) : [], gx: q.gl ? w2(q.gl) : [], cl: w(q.cl), so: q.so ? w2(q.so) : null, pm: q.pm ? w(q.pm) : null, z0: q.z0 ? w(q.z0) : null, p3: q.p3 ? w2(q.p3) : null };
   // recalage sur les relevés voisins (recal : plusieurs stations, l'âge des relevés y est déjà pris en compte, d'où o.k sans limite de 90 min)
   { const r0 = typeof releve === 'function' ? releve(c) : null, o = (typeof recal === 'function' && recal(c)) || (r0 && r0.m <= 90 ? r0 : (typeof ecart === 'function' && ecart(c)) || r0), h0 = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1);
-    if (o && (o.m <= 90 || o.k)) { const d = cl(o.tr ? o.d : o.t - s.tt[h0], -6, 6); s.rec = { d, o }; s.tt = s.tt.map((v, k) => k < h0 ? v : v + d * Math.exp(-(k - h0) / 5)); s.t = s.tt.map(Math.round); } }
+    if (o && (o.m <= 90 || o.k)) { const d = cl(o.tr ? o.d : o.t - s.tt[h0], -6, 6), kn = Math.min(h0, cl(Math.floor((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1)); s.rec = { d, o };
+    // aussi l'heure en cours quand le relevé est rangé à l'heure suivante (17 h 39 : relevé à 18 h, l'heure de 17 h décalée du même écart) : la température
+    // du moment de « Maint. » (interpolée entre 17 h et 18 h, vueMaint) part alors du relevé, comme l'en-tête
+    s.tt = s.tt.map((v, k) => k < kn ? v : v + d * Math.exp(-Math.max(0, k - h0) / 5)); s.t = s.tt.map(Math.round); } }
   // risque d'averse : AROME est sec à ±2 h, mais au moins 2 modèles sur 3 voient de la pluie
   s.ra = s.r.map((_, k) => (s.pq[k] || 0) >= 60 && s.r.slice(Math.max(0, k - 2), k + 3).every(v => v < .1));
   s.c = w(q.cl).map((l, k) => 1 - (1 - l / 100) * (1 - q.cm[OFF - 1 + k] / 100) * (1 - .45 * q.ch[OFF - 1 + k] / 100));
@@ -682,7 +689,7 @@ function serie(c) {
   s.pf = s.r.map((_, k) => typeof piFr === 'function' ? piFr(c, ms(k)) : null); s.n = s.n.map((n, k) => s.pf[k] == null ? n : (s.r[k] || 0) * s.pf[k]);
   s.pp = s.r.map((_, k) => peaP(c, ms(k)));   // risque de pluie (%) de l'ensemble PE-AROME, null au-delà de sa portée
   // l'heure en cours : si le radar ne voit rien tomber ici ni dans l'heure qui vient (pluie dans l'heure), le modèle ne fait pas pleuvoir « maintenant »
-  { const hN = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), p1 = typeof pluie1h === 'function' ? pluie1h(c, s, hN) : null;
+  { const hN = KN(), p1 = typeof pluie1h === 'function' ? pluie1h(c, s, hN) : null;
     // sauf la bruine, que le radar ne voit pas : peu d'eau prévue sous des nuages bas épais et un air saturé (règle du Met Office : nuages bas > 85 %)
     const bru = (s.r[hN] || 0) < .4 && (s.cl[hN] || 0) >= 85 && (s.h[hN] || 0) >= 95;
     if (p1 && p1.sec && (s.r[hN] || 0) > 0 && !bru) { s.r[hN] = 0; s.n[hN] = 0; s.secRadar = true; }
@@ -719,7 +726,7 @@ function serie(c) {
   // Les 2 heures suivantes : seulement si le modèle garde ici un air très humide (>= 95 %) et un vent faible (<= 15 km/h). Pluie prévue : on n'y touche pas.
   // Pourquoi ce garde-fou pour la suite (stations de visibilité, 8-13/12) : le brouillard est très local (station voisine à moins de 30 km : aussi dans le
   // brouillard 1 fois sur 5, 2 fois sur 5 si le modèle donne >= 97 % d'humidité) et il dure (encore là 1 h après : 69 %, 2 h : 55 %, 3 h : 46 %). N'ajoute que du brouillard.
-  { const hB = cl(Math.round((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1), bo = (typeof brObs === 'function' ? brObs(c) : null) || (typeof brHum === 'function' ? brHum(c, s.h[hB]) : null);
+  { const hB = cl(Math.floor((MAINT(OBS && OBS.t, 6e5) - ms(0)) / 36e5), 0, N - 1), bo = (typeof brObs === 'function' ? brObs(c) : null) || (typeof brHum === 'function' ? brHum(c, s.h[hB]) : null);
     // brouillard seulement déduit de l'humidité (brHum : juste moins d'une fois sur deux) : on garde la prévision (ciel, picto, phrase) et on signale
     // un « risque de brouillard » à l'heure en cours (s.brR, affiché sous le ciel) ; seul le brouillard mesuré (visibilité < 1 000 m à moins de 10 km) s'impose.
     // Demande de Raph du 15/12 (Saint-Pierre-de-Chartreuse au soleil et Grenoble en partie dans le brouillard, tous deux affichés « Brouillard »).
@@ -728,7 +735,7 @@ function serie(c) {
   const tp = smooth(s.tt), mn = Math.min(...tp), mx = Math.max(...tp), hh = Math.max(3.5, mx - mn), TY = t => 94 - (t - mn) / hh * 70, gx = Math.max(70, ...s.g), GY = g => 59 - g / gx * 55;
   s.tyG = tp.map(TY); /* hauteur de la courbe des températures (graphique 48 h) : surtout pas s.ty, le type de précipitation (pluie, mêlée, neige) calculé plus haut */ s.tl = curve(tp.map((v, k) => [XU(k + .5) * 10, TY(v)])); s.gl = curve(smooth(s.g).map((v, k) => [XU(k + .5) * 10, GY(v)])); s.g1 = TY(16); s.g2 = TY(-3); s.rx = Math.max(2.5, ...s.r); s.gy1 = GY(90); s.gy2 = GY(20); s.zero = mn < 2.5 && mx > -2.5 ? TY(0) : null;
   // la phrase du jour
-  const h0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), wet = s.r.map((r, k) => r >= .2 || (r >= .1 && (s.r[k + 1] >= .2))), a = wet.indexOf(true, h0), nom = k => sum(s.n.slice(k, k + 4)) > sum(s.r.slice(k, k + 4)) * .5 ? 'neige' : sum(s.r.slice(k, k + 4).filter((_, j) => s.vg[k + j])) > sum(s.r.slice(k, k + 4)) * .5 ? 'pluie verglaçante' : 'pluie'; let z = a; while (z >= 0 && z < N && (wet[z] || wet[z + 1] || wet[z + 2])) z++;
+  const h0 = KN(), wet = s.r.map((r, k) => r >= .2 || (r >= .1 && (s.r[k + 1] >= .2))), a = wet.indexOf(true, h0), nom = k => sum(s.n.slice(k, k + 4)) > sum(s.r.slice(k, k + 4)) * .5 ? 'neige' : sum(s.r.slice(k, k + 4).filter((_, j) => s.vg[k + j])) > sum(s.r.slice(k, k + 4)) * .5 ? 'pluie verglaçante' : 'pluie'; let z = a; while (z >= 0 && z < N && (wet[z] || wet[z + 1] || wet[z + 2])) z++;
   const cc = moy(s.c.slice(h0, h0 + 12)), c0 = moy(s.c.slice(h0, h0 + 2)), adj = CAT(cc), adj0 = adj === 'Dégagé' && c0 > .4 ? 'Nuageux puis dégagé' : adj === 'Gris' && c0 <= .4 ? 'Ciel qui se couvre' : adj;
   const fai = a > h0 && s.r.slice(h0, a).some(r => r >= .05); s.say = fai ? `${nom(h0) === 'neige' ? 'Quelques flocons' : 'Quelques gouttes'}, ${nom(a)} plus marquée à partir de ${quand(a)}`.replace('pluie plus marquée', 'vraie pluie') : a < 0 ? (s.ra.slice(h0, h0 + 12).some(Boolean) ? `${adj0}, une averse n’est pas exclue` : `${adj0}, §SEC§`) : a === h0 ? (z >= N ? `${MAJ(nom(h0))} jusqu’à ${P(N - 1).j}` : `${MAJ(nom(h0))} jusqu’à ${quand(z)}`) : (() => {
     // si la pluie est loin, le ciel peut changer d'ici là : on décrit d'abord maintenant, puis la journée qui suit (9 h–17 h)
@@ -767,7 +774,7 @@ function serie(c) {
       ...Object.fromEntries(['pm', 'z0', 'a', 'h'].map(k => [k, J[k] && J[k][c.i] && x.every(i => J[k][c.i][i] != null) ? x.map(i => J[k][c.i][i]) : (k === 'pm' || k === 'z0') && J[k] && J[k][c.i] ? x.map(i => J[k][c.i][i]) : null]).filter(([, v]) => v)),
       so: J.so && J.so[c.i] ? x.map(i => { const v = J.so[c.i][i + 1]; return v == null || v < 0 ? -1 : v * (J.pas[i + 1] - J.pas[i]); }) : null,
       dt: x.map(i => J.pas[i + 1] != null ? J.pas[i + 1] - J.pas[i] : null), ts: x.map(i => it[i]) }; };   // dt : durée réelle de chaque pas (h), jusqu'à l'échéance suivante ; ts : son heure (ms)
-  const jourS = (_, n) => { const p = paris(ms(0) + (n + 1) * 864e5), hs = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === p.k); let g, src;
+  const jourS = (_, n) => { const p = paris(J0() + (n + 1) * 864e5), hs = Array.from({ length: N }, (_, k) => k).filter(k => P(k).k === p.k); let g, src;
     if (hs.length >= 18) { const z = a => hs.map(k => a[k]); g = { hr: hs.map(HN), a: z(s.a), t: z(s.t), f: z(s.f), r: z(s.r), n: z(s.n), w: z(s.w), g: z(s.g), h: z(s.h), i: z(s.i), c: z(s.c), vg: z(s.vg), tp: z(s.tt), cl: z(s.cl), cm: hs.map(k => (s.n[k] || 0) * CMM(s.tt[k])), ra: hs.some(k => s.ra[k]), ty: z(s.ty), o: Math.max(0, ...z(s.or).map(v => v || 0)), so: s.so ? z(s.so) : null, pq: z(s.pq), pp: z(s.pp), pr: z(s.pr), p3: s.p3 ? z(s.p3) : null, pm: s.pm ? z(s.pm) : null, z0: s.z0 ? hs.map(k => { const v = isoT(c, s, ms(k)); return v == null ? null : Math.round(v / 10) * 10; }) : null, ts: hs.map(ms) }; src = 'Météo-France, AROME'; }
     // fin de journée que la prévision AROME n'atteint pas encore (signalé par Raph le 16/12 à 5 h 25 : le tableau du lendemain s'arrêtait à 16 h, AROME 00 h
     // finissant à 18 h) : les pas suivants du mélange de modèles (19 h, 22 h) complètent le jour, chacun avec sa durée (g.dt : 1 h pour AROME, 3 h ensuite).
@@ -813,13 +820,13 @@ function serie(c) {
   s.week = Array.from({ length: 7 }, jourS);
   // 8e jour : mélange de modèles toutes les 6 h, seulement s'il couvre toute la journée (une échéance au moins le lendemain, pour la pluie du dernier créneau)
   // jours 8 à 10 : pareil, chacun seulement s'il est couvert en entier ; on s'arrête au premier qui ne l'est pas (la tendance prend le relais)
-  s.jx = []; for (let n = 7; n <= 9; n++) { const pn = paris(ms(0) + (n + 2) * 864e5); let d = null; if (it.some(t => paris(t).k === pn.k)) { try { d = jourS(0, n); if (!(d.v.hr.length >= 4 && d.v.t.every(isFinite))) d = null; } catch { d = null; } } if (!d) break; s.jx.push(d); }
+  s.jx = []; for (let n = 7; n <= 9; n++) { const pn = paris(J0() + (n + 2) * 864e5); let d = null; if (it.some(t => paris(t).k === pn.k)) { try { d = jourS(0, n); if (!(d.v.hr.length >= 4 && d.v.t.every(isFinite))) d = null; } catch { d = null; } } if (!d) break; s.jx.push(d); }
   s.j8 = s.jx[0] || null;
   fourV(s, c);
   // tendances au-delà : moyenne de l'ensemble GEFS (30 versions du modèle américain), par jour
   s.tend = []; const E = D.tend;
   if (E && E.t[c.i]) { const er = Date.parse(E.run), et = E.pas.map(p => er + p * 36e5), fin = s.week.length ? s.week[s.week.length - 1].p.k : '';
-    for (let n = 1; n <= 15 && s.tend.length < 7; n++) { const p = paris(ms(0) + n * 864e5); if (fin && p.k <= fin) continue; const ix = et.map((x, i) => paris(x).k === p.k ? i : -1).filter(i => i >= 0); if (ix.length < 3) continue;
+    for (let n = 1; n <= 15 && s.tend.length < 7; n++) { const p = paris(J0() + n * 864e5); if (fin && p.k <= fin) continue; const ix = et.map((x, i) => paris(x).k === p.k ? i : -1).filter(i => i >= 0); if (ix.length < 3) continue;
       // deux vraies prévisions, non lissées : le run de contrôle de l'ensemble (toutes les 6 h) et GFS (toutes les 12 h) ; on fait la moyenne de leurs mini, maxi et pluies
       const tc = ix.map(i => E.t[c.i][i]), to = E.o ? ix.map(i => E.o[c.i][i]).filter(v => v > -39.9) : [], deux = to.length >= 3;   // au moins 3 heures GFS dans la journée, sinon le contrôle seul
       const lo = deux ? (Math.min(...tc) + Math.min(...to)) / 2 : Math.min(...tc), hi = deux ? (Math.max(...tc) + Math.max(...to)) / 2 : Math.max(...tc);
@@ -833,10 +840,10 @@ function serie(c) {
   return (CACHE[c.id] = s);
 }
 // jours 8 à 10 : le mélange de modèles (toutes les 6 h) quand il couvre la journée, sinon la tendance (contrôle de l'ensemble GEFS et GFS) ; jour sans données : null
-const apres7 = S => [8, 9, 10].map(n => { const p = paris(ms(0) + n * 864e5), j = (S.jx || [])[n - 8]; if (j) return { n, p, j }; const t = S.tend.find(x => x.p.k === p.k); return { n, p, t: t || null }; });
-// TNOW : instant présent sur la frise (au quart d'heure suivant) ; t = 0 est l'heure ronde la plus proche (T0), la carte de prévision démarre donc à l'heure qu'il est vraiment
-const TNOW = () => T0 == null ? 0 : cl(Math.ceil((Date.now() - T0) / 9e5 - .02) / 4, -.75, .75);   // quart d'heure suivant (10 h 40 -> 10 h 45 ; choix de Raph)
-const clock = t => { const m = RADV(t) ? (RM.k === 'sat' ? satProche(t) - T0 : Math.round(t * 12) * 3e5) : PIQ(t) || t < 1 ? Math.round(t * 4) * 9e5 : Math.round(t * 2) * 18e5, q = new Date(T0 + m), p = paris(+q); return [MAJ(p.j), p.h + NB + 'h' + NB + String(q.getUTCMinutes()).padStart(2, '0')]; };
+const apres7 = S => [8, 9, 10].map(n => { const p = paris(J0() + n * 864e5), j = (S.jx || [])[n - 8]; if (j) return { n, p, j }; const t = S.tend.find(x => x.p.k === p.k); return { n, p, t: t || null }; });
+// TNOW : instant présent sur la frise (au quart d'heure suivant) ; t = 0 est l'heure en cours (T0) et t = DT0 l'heure ronde la plus proche, la carte de prévision démarre donc à l'heure qu'il est vraiment
+const TNOW = () => T0 == null ? 0 : cl(Math.ceil((Date.now() - T0) / 9e5 - .02) / 4, DT0 - .75, DT0 + .75);   // quart d'heure suivant (10 h 40 -> 10 h 45 ; choix de Raph)
+const clock = t => { const m = RADV(t) ? (RM.k === 'sat' ? satProche(t) - T0 : Math.round(t * 12) * 3e5) : PIQ(t) || t < 1 + DT0 ? Math.round(t * 4) * 9e5 : Math.round(t * 2) * 18e5, q = new Date(T0 + m), p = paris(+q); return [MAJ(p.j), p.h + NB + 'h' + NB + String(q.getUTCMinutes()).padStart(2, '0')]; };
 
 /* ---------- petits outils ---------- */
 const Play = ({ on, go }) => html`<button type="button" class="play" onClick=${e => { if (!on) SUIVI.act('animation', { quoi: 'carte' }); go(e); }} aria-label=${on ? 'Mettre en pause' : 'Lire l’animation'}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d=${on ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8l-13 8z'}/></svg></button>`;
@@ -1455,10 +1462,10 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
 /* ---------- courbes 48 h ---------- */
 const DH = 99, XU = x => x <= DH ? x * 3 : DH * 3 + (x - DH), XI = u => u <= DH * 3 ? u / 3 : DH + u - DH * 3, XP = x => XU(x) / XU(N) * 100, pc = k => XP(k + .5) + '%', M3 = () => Array.from({ length: N }, (_, k) => k).filter(k => HN(k) % 3 === 0), MH = () => Array.from({ length: N }, (_, k) => k).filter(k => k < DH || (k > DH && HN(k) % 3 === 0)), titre = k => HN(k) ? HN(k) + NB + 'h' : court(P(k));
 /* heure par heure sur téléphone : une colonne par heure, température en pastille colorée, pluie ou neige écrite dessous (colonne teintée) */
-const HeuresM = ({ S }) => { const ks = MH(), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
+const HeuresM = ({ S: S0 }) => { const ks = MH(), k0 = KN(), S = vueMaint(S0, k0);
   const tc = t => t < -5 ? '#DCD9F7' : t < 0 ? '#D6E3FB' : t < 4 ? '#D2EEF5' : t < 8 ? '#D5F0DE' : t < 12 ? '#E2F2C6' : t < 17 ? '#F4EFBF' : t < 22 ? '#FBE2B6' : '#FBCFB4';
   return html`<div class="hm"><div class="hmi">${ks.map(k => { const r = S.r[k] || 0, ne = (S.n[k] || 0) > r * .5, g = ne ? (S.n[k] || 0) * CMM(S.tt[k]) : r, d0 = !HN(k), wet = r >= .1;
-      return html`<div class=${'hc' + (d0 ? ' d0' : '') + (k === k0 ? ' now' : '') + (wet ? (ne ? ' wn' : ' wr') : '')}><span class="hh2">${k === k0 ? 'Maint.' : d0 ? court(P(k)) : HN(k) + NB + 'h'}</span>${!VIVE && k - k0 < 7 ? html`<span class="ic-att" style="display:block;width:30px;height:30px;margin:0 auto"/>` : html`<img src=${`img/${S.i[k]}.svg`} alt="" width="30" height="30"/>`}<strong class="ht" style=${`background:${tc(S.tt[k])}`}>${fr(S.t[k])}°</strong>
+      return html`<div class=${'hc' + (d0 ? ' d0' : '') + (k === k0 ? ' now' : '') + (wet ? (ne ? ' wn' : ' wr') : '')}><span class="hh2">${k === k0 ? html`Maint.<small class="vm-jq">${jqM(k)}</small>` : d0 ? court(P(k)) : HN(k) + NB + 'h'}</span>${!VIVE && k - k0 < 7 ? html`<span class="ic-att" style="display:block;width:30px;height:30px;margin:0 auto"/>` : html`<img src=${`img/${S.i[k]}.svg`} alt="" width="30" height="30"/>`}<strong class="ht" style=${`background:${tc(S.tt[k])}`}>${fr(S.t[k])}°</strong>
         <span class=${'hv' + (ne ? ' n' : '')}>${wet ? (g < 1 ? fr(Math.max(.1, Math.round(g * 10) / 10)) : fr(mmh(g))) + NB + (ne ? 'cm' : 'mm') : S.ra[k] ? html`<span class="mu">averse ?</span>` : ''}</span>
         <span class="hw"><svg width="11" height="11" viewBox="0 0 14 14" aria-hidden="true" style=${`transform:rotate(${S.a[k] + 180}deg)`}><path d="M7 1.5l4 10-4-2.4-4 2.4z" fill="currentColor"/></svg>${S.w[k]}</span><span class=${'rf' + (S.g[k] >= 70 ? ' r2' : S.g[k] >= 50 ? ' r1' : '')}><i class="rafl">raf.</i>${S.g[k]}</span></div>`; })}
   </div></div><p class="hleg2">Vent et rafales en km/h</p>`; };
@@ -1829,7 +1836,7 @@ const satAt = (la, lo) => { const S = SATG; if (!S) return null; const [x0, y0, 
 const satCorr = (c, s) => { const S = SATG; if (!S) return null; const now = Date.now(), ag = now - S.t; if (!(ag < 36e5 && ag > -6e5)) return null; const o = satAt(c.la, c.lo); if (!o) return null;
   // nébulosité observée, dans la même échelle que la prévision (les voiles d'altitude y comptent moins) : bas + 80 % des autres nuages
   // nuages bas inconnus (canal G vide) : 85 % des nuages vus, et on ne touche pas aux nuages bas de la prévision
-  const bas = S.gok ? Math.min(o.b, o.r) : null, co = bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1), h0 = cl(Math.round((now - ms(0)) / 36e5), 0, N - 1);
+  const bas = S.gok ? Math.min(o.b, o.r) : null, co = bas == null ? cl(.85 * o.r, 0, 1) : cl(bas + .8 * (Math.max(o.r, bas) - bas), 0, 1), h0 = cl(Math.floor((now - ms(0)) / 36e5), 0, N - 1);   // dès l'heure en cours (picto de « Maint. »)
   for (let k = h0; k <= Math.min(N - 1, h0 + 6); k++) { if ((s.r[k] || 0) >= .1) continue;   // pluie prévue : on n'y touche pas
     // la nuit, le satellite rate une bonne partie des nuages bas (vérifié contre la nébulosité des stations) : il peut alors ajouter des nuages, jamais en retirer
     // de jour, l'observation prime sur la prévision (la Chartreuse « claire » du 13/12 au matin venait d'un bug de traitement, corrigé) ; la nuit, le satellite rate des nuages bas : il peut seulement en ajouter
@@ -1937,6 +1944,19 @@ const smDe = s => { if (!SM) return null; if (!SM._ix) { SM._ix = new Map(); for
   const a = Math.round(s[1] * 10), b = Math.round(s[2] * 10); let m = null, md = .5; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const x of SM._ix.get((a + i) + ':' + (b + j)) || []) { const e = dkm(s[1], s[2], x[0], x[1]); if (e < md) { md = e; m = x; } } return m; };
 // température « maintenant » d'une série recalée : entre les deux heures qui encadrent l'instant (l'écart aux stations est mesuré à l'heure du relevé, pas à l'heure pleine)
 const tNow = S => { const x = (Date.now() - ms(0)) / 36e5, k = cl(Math.floor(x), 0, N - 2), f = cl(x - k, 0, 1); return S.tt[k] + (S.tt[k + 1] - S.tt[k]) * f; };
+// ---------- « Maint. » : l'heure EN COURS (18/12, proposition validée par Raph) ----------
+// Convention des données (collecte.py, serie) : S.r, S.n, S.g, S.or (pluie, neige, rafale, orage) de l'heure k = ce qui tombe ou souffle de ms(k) à ms(k) + 1 h ;
+// S.tt, S.w, S.h, S.cl… = valeur instantanée à ms(k). KN : l'heure en cours, l'heure ronde passée (17 h 05 comme 17 h 39 : 17 h, pluie de 17 h à 18 h).
+// Avant : l'heure ronde la plus proche ; à 17 h 39, « Maint. » montrait la pluie de 18 h à 19 h et celle qui tombait (17-18 h) n'était nulle part.
+const KN = () => T0 == null ? 0 : cl(Math.floor((Date.now() - ms(0)) / 36e5), 0, N - 1);
+// vue de S pour la colonne « Maint. » (heure k0 = KN()) : pluie, rafales, picto, risque, nuages restent ceux de l'heure k0 ; température, ressenti, vent moyen
+// et humidité sont ceux du moment, interpolés entre ms(k0) et ms(k0 + 1) (comme tNow) ; direction du vent : celle de l'heure ronde la plus proche. Copie : seule la case k0 change.
+const vueMaint = (S, k0) => { const f = (Date.now() - ms(k0)) / 36e5; if (!(f > 0) || k0 + 1 >= N) return S;
+  const x = Math.min(1, f), V = { ...S }, I = (n, r) => { const a = S[n]; if (!a || a[k0] == null || a[k0 + 1] == null) return; const b = a.slice(), v = a[k0] + (a[k0 + 1] - a[k0]) * x; b[k0] = r ? Math.round(v) : v; V[n] = b; };
+  I('tt'); I('w', true); I('h'); V.t = S.t.slice(); V.t[k0] = Math.round(V.tt[k0]); V.f = S.f.slice(); V.f[k0] = Math.round(V.tt[k0] <= 10 && V.w[k0] > 4.8 ? Math.min(V.tt[k0], 13.12 + .6215 * V.tt[k0] + (.3965 * V.tt[k0] - 11.37) * Math.pow(V.w[k0], .16)) : V.tt[k0]);
+  if (x >= .5 && S.a[k0 + 1] != null) { V.a = S.a.slice(); V.a[k0] = S.a[k0 + 1]; } return V; };
+// petit texte sous « Maint. » : l'heure ronde où se termine l'heure en cours
+const jqM = k0 => { const h = HN(k0 + 1); return `jusqu’à ${h === 0 ? 'minuit' : h + NB + 'h'}`; };
 // ligne sous la température : « Mesuré à X il y a … » seulement pour une station sur place au relevé récent ; corrigé d'après les stations voisines : rien
 const ilDe = m => m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${m % 60 ? NB + String(m % 60).padStart(2, '0') : ''}`, stCourt = n => { const m = /\(([^)]+)\)$/.exec(n); return !m || /^[A-ZÉ0-9 .-]+$/.test(m[1]) || /^[a-zé]/.test(m[1]) ? n : m[1]; };   // « X (Saint-Pierre-les-Egaux) » → le lieu-dit ; sigle ou nom commun (« Grenoble (CEA) », « Paris (jardin du Luxembourg) ») : nom complet
 const ObsL = ({ o, cls }) => { if (!o) return null;
@@ -2096,8 +2116,8 @@ function CarteVue(p) { const r = useRef(), [go, setGo] = useState(() => !('Inter
 const CarteFR = ({ pick, t, setT, setL, cls = '' }) => html`<${Carte} city=${FRC} fra=${true} setCity=${v => pick({ v, dep: 'carte' })} t=${t} setT=${setT} L="ciel" setL=${setL} auto=${true} cls=${'mapa acc-carte ' + cls}/>`;
 // les grandes villes : maintenant, ce soir (21 h ; après 20 h, cette nuit à 3 h) ou demain
 function VillesFR({ pick }) {
-  const [m, setM] = useState('now'), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), nuit = paris(Date.now()).h >= 20, hS = nuit ? 3 : 21, kS = (() => { for (let k = k0 + 1; k < N; k++) if (P(k).h === hS) return k; return k0; })(), dm = paris(Date.now() + 864e5).k;
-  const L = VFR.map(id => V.find(v => v.id === id)).filter(Boolean).map(v => { const S = serie(v);
+  const [m, setM] = useState('now'), k0 = KN(), nuit = paris(Date.now()).h >= 20, hS = nuit ? 3 : 21, kS = (() => { for (let k = k0 + 1; k < N; k++) if (P(k).h === hS) return k; return k0; })(), dm = paris(Date.now() + 864e5).k;
+  const L = VFR.map(id => V.find(v => v.id === id)).filter(Boolean).map(v => { const S = vueMaint(serie(v), k0);
     if (m === 'dem') { const d = S.week.find(d => d.p.k === dm); return d && { v, i: d.im, g: d.g >= VF, x: d.x, t: html`<b>${fr(d.hi)}°</b><span class="acc-lo">${fr(d.lo)}°</span>` }; }
     const k = m === 'soir' ? kS : k0; return { v, i: S.i[k], g: S.g[k] >= VF, x: CIEL[S.i[k]], t: html`<b>${fr(S.t[k])}°</b>` }; }).filter(Boolean);
   const T = [['now', 'Maintenant'], ['soir', nuit ? 'Cette nuit' : 'Ce soir'], ['dem', 'Demain']];
@@ -2133,7 +2153,7 @@ function Accueil({ pick, geo, mob, t, setT, setL }) {
 const Geo = ({ c, geo }) => !geo || !geo.aff ? null : html`<div class="geo"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg><div><strong>Météo à ${c.n} : ville devinée d’après ta connexion.</strong><span>${geo.msg || 'Pas chez toi ? Localise-toi, ou cherche ta ville en haut.'}</span></div><button type="button" disabled=${geo.busy} onClick=${geo.loc}>${geo.busy ? 'Un instant…' : 'Me localiser'}</button></div>`;
 
 function Ville({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
-  const S = serie(c), [tab, setTab] = useState(false), [ong, setOng0] = useState(() => mem('onglet', 'per')), setOng = v => { setOng0(v); try { localStorage.setItem('embellie-onglet', JSON.stringify(v)); } catch {} }, mv = v => { TM.t = v; setT(v); }, ck = clock(t), k = Math.round(t), rr = S.r[Math.min(N - 1, Math.floor(t))], fav = favs.includes(c.id), p0 = P(0), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
+  const S = serie(c), [tab, setTab] = useState(false), [ong, setOng0] = useState(() => mem('onglet', 'per')), setOng = v => { setOng0(v); try { localStorage.setItem('embellie-onglet', JSON.stringify(v)); } catch {} }, mv = v => { TM.t = v; setT(v); }, ck = clock(t), k = Math.round(t), rr = S.r[Math.min(N - 1, Math.floor(t))], fav = favs.includes(c.id), p0 = P(0), k0 = KN();
   const tous = [...S.week, ...S.tend], lo = Math.min(...tous.map(d => d.lo)), hi = Math.max(...tous.map(d => d.hi)), SC = [lo - 1, hi + 1], Q = v => (v - SC[0]) / (SC[1] - SC[0]) * 100, gm = Math.max(...S.g.slice(0, 24)), gk = S.g.indexOf(gm);
   return html`
   <${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="hero" data-nosnippet><section class="now"><button type="button" class="star" aria-pressed=${fav} aria-label=${fav ? `Retirer ${c.n} de mes villes` : `Ajouter ${c.n} à mes villes`} onClick=${() => setFavs(fav ? favs.filter(i => i !== c.id) : [...favs, c.id])}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill=${fav ? '#F5A400' : 'none'} stroke=${fav ? '#F5A400' : '#536070'} stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.900-4.300-4.100 5.900-.800z"/></svg></button>
@@ -2471,7 +2491,7 @@ const tpResume = J => { const run = Date.parse(J.run), NH = J.heures, i0 = cl(Ma
   const vgm = Math.max(0, ...vgx.flatMap(([, Lv]) => Lv.map(x => x[1]))), niv = Math.max(0, ...conc.map(x => x.niv)), gmL = top.find(x => x.m === gm && x.i === igm) || top.find(x => x.m === gm) || null;
   return { i0, i1, t, L, conc, top, deps, nC, fn, pk, ipk, gm, igm, gmL, deb, fin, regs, vgx, vgm, niv, on: nC >= (J.villes ? 1 : TP_EPI) || vgm >= 3, villes: !!J.villes, n: J.n }; };
 // le lieu choisi, même hors épisode (la page montre toujours sa valeur)
-const tpIci = c => { if (!c || c.la == null) return null; try { const ty = tpTypeLieu(c) || tpType(DEP(c), zde(c), false), S = serie(c), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), vx = tpVigi(DEP(c)), R = tpRegle(S.g.slice(k0, k0 + TP_FEN), ty, vx ? vx[1] : 0);
+const tpIci = c => { if (!c || c.la == null) return null; try { const ty = tpTypeLieu(c) || tpType(DEP(c), zde(c), false), S = serie(c), k0 = KN(), vx = tpVigi(DEP(c)), R = tpRegle(S.g.slice(k0, k0 + TP_FEN), ty, vx ? vx[1] : 0);
   return { ...R, ty, kp: k0 + R.k, vx, vl: vigi(c) }; } catch (e) { return null; } };
 const tpLien = x => html`<button type="button" class="st-lk tp-lk" onClick=${() => EMB.ouvreCommune({ n: x.n, id: x.id, dep: x.dep })}>${x.n}</button>`;
 // heure par heure en France : nombre de lieux où les rafales atteignent le seuil, une barre par heure
@@ -2804,7 +2824,7 @@ const tpVigi = (dep, now = Date.now()) => !VIGI ? null : (VIGI.dep[dep] || []).f
 const tpTypeLieu = c => LITT ? tpType(DEP(c), zde(c), surMer(c)) : null;
 // le lieu choisi est-il concerné ? null sinon ; sinon { titre, sous, niv, m (km/h), k (créneau du pic), s (seuil), type, vg }
 const tempeteIci = c => { if (TEMPETE_F === '0' || !c || c.la == null) return null; let S, k0, ty;
-  try { ty = tpTypeLieu(c); if (!ty) return null; S = serie(c); k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1); } catch (e) { return null; }
+  try { ty = tpTypeLieu(c); if (!ty) return null; S = serie(c); k0 = KN(); } catch (e) { return null; }
   const vx = tpVigi(DEP(c)), R = tpRegle(S.g.slice(k0, k0 + TP_FEN), ty, vx ? vx[1] : 0); if (!R.on && TEMPETE_F !== '1') return null;
   const kp = k0 + R.k, q = kp <= k0 ? 'en ce moment' : MOM(kp, k0), raf = `rafales jusqu’à ${R.m}${NB}km/h ${R.vg && R.niv ? q + ' ' : ''}à ${c.n}`;
   return { ...R, ty, kp, q, c, titre: R.vg ? `Vigilance ${COUL[R.vg]} vent` : `${TP_MOT[R.niv]} ${q}`, sous: raf, col: R.vg ? VCOL[R.vg] : TP_COL[R.niv] }; };
@@ -3022,9 +3042,10 @@ function phrase(S, c, k0) {
   if (!demain && !enCours && /brouillard/.test(ic) && kDis != null && HN(kDis) <= 15 && hNow < 12) return `${ic === 'brouillardg' ? 'Brouillard givrant' : 'Brouillard'} ce matin, dissipation vers ${HN(kDis)}${NB}h, puis ${d}`;
   return `${avant}, ${quand} ${d}`.replace(' cet après-midi', ' cet après-midi').replace('aujourd’hui de la pluie cet après-midi', 'de la pluie cet après-midi');
 }
-window.PHRASE_TEST = () => V.map(c => { try { const S = serie(c), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1); return [c.n, CIEL[S.i[k0]], phrase(S, c, k0), S.say]; } catch (e) { return [c.n, 'err', String(e)]; } });
+window.PHRASE_TEST = () => V.map(c => { try { const S = serie(c), k0 = KN(); return [c.n, CIEL[S.i[k0]], phrase(S, c, k0), S.say]; } catch (e) { return [c.n, 'err', String(e)]; } });
 
-function CielM({ c, S, k0, fav, setFavs, favs, setCity, large, children }) {
+function CielM({ c, S: S0, k0, fav, setFavs, favs, setCity, large, children }) {
+  const S = vueMaint(S0, k0);   // l'heure en cours : température, ressenti, vent et humidité du moment, comme la colonne « Maint. » (vueMaint)
   // décor (mer, plaine, ville ou montagne) : attend littoral.json et decors.json (petits, arrivés bien avant d'habitude) plutôt que d'afficher la montagne puis de la remplacer ; 2,5 s au plus
   const [lt, setL] = useState(0); useEffect(() => { if (!LITT || !DECO) { const tm = setTimeout(() => setL(x => x || 1), 2500); Promise.all([LITTP, DECOP]).then(() => { clearTimeout(tm); setL(2); }); } }, []);
   const decoPret = !!(LITT && DECO) || lt > 0;
@@ -3369,8 +3390,9 @@ const HpPlus2 = ({ S, c, ks, CW, LW, grand, SEL }) => {
     ${LC.length > 0 && fam('f-ciel', 'Ciel', LC, html`${nuS && NUV === 'b' ? html`${['hauts', 'moyens', 'bas'].map((et, j) => html`<div class="vm-row v2x v2nb" style=${cols}>${nuS.map((o, i) => { const v = o ? o.e[j] : null; return html`<span title=${o ? `${HN(ks[i])} h : nuages ${et} ${v} % (${o.t})` : undefined}>${o ? html`<b class=${v >= 55 ? 'fo' : ''} style=${`background:${nuGris(v)}`}>${v}</b>` : '–'}</span>`; })}</div>`)}` : nuS && html`<div class=${'vm-row v2x v2nu' + (NUV === 'a' ? ' v2na' : '')} style=${cols}>${nuS.map((o, i) => html`<span title=${o ? `${HN(ks[i])} h : ${o.v} %${NUV === 'a' ? `, dont ${o.bm} % qui cachent le soleil` : ''} (${o.t})` : undefined}>${o && html`<i class="jg">${NUV === 'a' ? html`<i class="bm" style=${`width:${o.bm}%`}/><i class="vh" style=${`width:${Math.max(0, o.v - o.bm)}%`}/>` : html`<i style=${`width:${o.v}%`}/>`}</i><small>${o.v}${NB}%${o.vo ? html` <em>voile</em>` : ''}</small>`}</span>`)}</div>`}${PRS}
       ${orS && html`<div class="vm-row v2x" style=${cols}>${ks.map(k => { const v = S.or[k] || 0; return html`<span>${v >= 10 ? html`<b class=${v >= 50 ? 'or2' : 'or1'}>${Math.round(v / 10) * 10}${NB}%</b>` : ''}</span>`; })}</div>`}`)}
   </div>`; };
-function HeuresV({ S, c, t, setT, grand }) {
-  const k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), ks = MH().filter(k => k >= k0), ref = useRef(null), [lw, setLw] = useState(0);
+function HeuresV({ S: S0, c, t, setT, grand }) {
+  // première colonne « Maint. » : l'heure en cours (pluie jusqu'à l'heure ronde suivante, température du moment : vueMaint), puis les heures suivantes
+  const k0 = KN(), S = vueMaint(S0, k0), ks = MH().filter(k => k >= k0), ref = useRef(null), clic = useRef(null), [lw, setLw] = useState(0);
   useEffect(() => { const el = ref.current; if (!el || !window.ResizeObserver) return; const ro = new ResizeObserver(() => setLw(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);
   const [hp, setHp] = useState(() => HPLUS && !!mem('hplus', false)), LW = HPV2 && HPLUS && hp ? (HPM && !grand ? 60 : 92) : 0, hpb = useRef(null), [att, setAtt] = useState(false), [fch, setFch] = useState(() => { const m = mem('hplus-sel', null); return m && typeof m === 'object' ? m : {}; });
   const FAMS = [['alt', 'Altitude'], ['air', 'Humidité'], ['nu', 'Nuages'], ['pr', 'Pression']], choix = k => { const v = { ...fch, [k]: !fch[k] }; setFch(v); keep('hplus-sel', v); };
@@ -3384,7 +3406,7 @@ function HeuresV({ S, c, t, setT, grand }) {
   const pts = ks.map((k, i) => [CW * (i + .5), Y(S.tt[k])]), d = curve(pts);
   // pluie de chaque colonne : l'heure, ou le total des 3 h qui précèdent quand on passe en pas de 3 h
   const pl = ks.map((k, i) => colH(S, i && ks[i - 1] >= k0 ? ks[i - 1] + 1 : k, k)), rmax = Math.max(1.5, ...pl.map(p => p[0]));
-  const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) ? ks.indexOf(t) : 0, pp = S.pp && ks.some(k => S.pp[k] != null), cf = pp ? peaConf(S, k0) : null, PR = S.pr || S.pp;
+  const y25 = Y(25), y5 = Y(-5), sel = t != null && ks.includes(t) && (t !== TNOW() || clic.current === t) ? ks.indexOf(t) : 0, pp = S.pp && ks.some(k => S.pp[k] != null), cf = pp ? peaConf(S, k0) : null, PR = S.pr || S.pp;
   const glisse = dx => ref.current && ref.current.scrollBy({ left: dx, behavior: 'smooth' });
   /* bords de la frise (demande de Raph, 18/12) : tout à gauche, pas de fondu à gauche ; tout à droite, pas de fondu à droite (les flèches restent affichées).
      Attributs data-deb / data-fin posés sur la section (Preact n'y touche pas), recalculés au défilement, au redimensionnement et quand la frise change. */
@@ -3392,7 +3414,9 @@ function HeuresV({ S, c, t, setT, grand }) {
     if (g) h.dataset.deb = '1'; else delete h.dataset.deb; if (d) h.dataset.fin = '1'; else delete h.dataset.fin; };
   useEffect(() => { const el = ref.current; if (!el) return; bords(); const t = setTimeout(bords, 300); el.addEventListener('scroll', bords, { passive: true }); addEventListener('resize', bords);
     return () => { clearTimeout(t); el.removeEventListener('scroll', bords); removeEventListener('resize', bords); }; }, [ks.length, CW, LW, lw]);
-  const choisir = k => setT && setT(k);
+  // « Maint. » : la carte à l'instant présent (pas à l'heure ronde passée). La carte à l'instant présent (TNOW, quart d'heure suivant : l'heure ronde suivante
+  // de xx h 45 à xx h 59) garde « Maint. » en surbrillance, sauf si l'on a cliqué sur la colonne de cette heure-là
+  const choisir = k => { clic.current = k; if (setT) setT(k === k0 ? TNOW() : k); };
   const basc = () => { const v = !hp; setHp(v); keep('hplus', v); if (v) try { localStorage.setItem('embellie-hplus-vu', '1'); } catch (e) {} setAtt(false); MESURE.ev('plus_donnees', { action: v ? 'ouvre' : 'ferme', endroit: MQM.matches ? 'mobile' : 'ordi' }); }, XL = HPLUS && hp && !HPV2 ? hpLignes(S, c, ks) : null, V2 = HPV2 && HPLUS && hp;
   // v2 dépliée : colonne de gauche collée (libellés de la frise et des familles), la frise et les familles commencent à sa droite
   const LG = (ic, t, tc) => html`<span class="v2lb">${ic && html`<svg class="v2ic" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ic }}/>`}<span>${tc || t}</span></span>`;
@@ -3402,7 +3426,7 @@ function HeuresV({ S, c, t, setT, grand }) {
   return html`<section class=${'vm-hh' + (HPM && !grand ? ' hpm' : '')}><div class="vm-sh"><span class="vm-sht"><h2>Heure par heure</h2>${mjH && html`<span class="mj2">Actualisé à ${hmn(mjH)}</span>`}</span><span class="vm-shr">${(grand || HPM) && html`<button type="button" class=${'vm-fl fg' + (grand ? '' : ' vm-flm')} aria-label="Heures précédentes" onClick=${() => glisse(grand ? -CW * 12 : -Math.max(CW * 3, Math.round((lw - LW) * .8)))}>‹</button><button type="button" class=${'vm-fl fd' + (grand ? '' : ' vm-flm')} aria-label="Heures suivantes" onClick=${() => glisse(grand ? CW * 12 : Math.max(CW * 3, Math.round((lw - LW) * .8)))}>›</button>`}</span></div>
     <div class="vm-hw">
     <div class=${'vm-scr' + (LW ? ' v2on' : '')} ref=${ref} onPointerDown=${e => { if (e.pointerType !== 'mouse') return; const el = ref.current, x0 = e.clientX, s0 = el.scrollLeft; let bouge = false; const mv = ev => { const dx = ev.clientX - x0; if (Math.abs(dx) > 4) bouge = true; el.scrollLeft = s0 - dx; }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (bouge) addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true }); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); }}><div style=${`width:${W + LW}px;position:relative`}><div style="position:relative"><span class="vm-maint" style=${`width:${CW}px;left:${LW + sel * CW}px`}/>
-      ${RW(null, html`<div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map((k, i) => { const p = paris(ms(k)); return html`<button type="button" class=${'vm-hr' + (i === sel ? ' on' : '') + (p.h === 0 && i ? ' j' : '')} onClick=${() => choisir(k)} aria-label=${`Voir la carte à ${titre(k)}`}>${i === 0 ? 'Maint.' : p.h === 0 ? P(k).j.slice(0, 3) + '.' : p.h + NB + 'h'}</button>`; })}</div>`)}
+      ${RW(null, html`<div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map((k, i) => { const p = paris(ms(k)); return html`<button type="button" class=${'vm-hr' + (i === sel ? ' on' : '') + (p.h === 0 && i ? ' j' : '')} onClick=${() => choisir(k)} aria-label=${i === 0 ? `Voir la carte maintenant (heure en cours, ${jqM(k)})` : `Voir la carte à ${titre(k)}`}>${i === 0 ? html`Maint.<small class="vm-jq">${jqM(k)}</small>` : p.h === 0 ? P(k).j.slice(0, 3) + '.' : p.h + NB + 'h'}</button>`; })}</div>`)}
       ${RW(null, html`<div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map(k => html`<span class="vm-ic" onClick=${() => choisir(k)}>${!VIVE && k - k0 < 7 ? html`<span class="ic-att" style="display:block;width:28px;height:28px;margin:0 auto"/>` : html`<${Ic} n=${S.i[k]} s=${28} v=${S.g[k] >= VF}/>`}</span>`)}</div>`)}
       ${RW(LG(IC2.t, 'Température', 'Temp.'), html`<svg width=${W} height=${H} viewBox=${`0 0 ${W} ${H}`} aria-hidden="true" class="vm-courbe"><defs><linearGradient id="vmtg" gradientUnits="userSpaceOnUse" x1="0" y1=${y25} x2="0" y2=${y5}>${TST.map(([v, col]) => html`<stop offset=${(Y(v) - y25) / (y5 - y25)} stop-color=${col}/>`)}</linearGradient>
         <linearGradient id="vmfa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="vmfm" maskUnits="userSpaceOnUse" x="0" y="0" width=${W} height=${H}><rect x=${0} y=${Math.min(...pts.map(p => p[1]))} width=${W} height=${H - Math.min(...pts.map(p => p[1]))} fill="url(#vmfa)"/></mask></defs>
@@ -3943,7 +3967,7 @@ const scPart = (tz, t8, p, z) => { if (!isFinite(tz)) return 0;
   return [0, .5, 1][typeP(tz, 90, z, B)]; };
 const scPartM = (fm, regle, oT) => fm > .02 && fm < .98 ? cl(fm - oT / 4, 0, 1) : fm <= .02 ? Math.min(regle, cl(-oT / 4, 0, 1)) : Math.max(regle, cl(1 - oT / 4, 0, 1));
 function scenarios(G, d, i, z = null) {
-  const t0 = Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T00:00:00Z') - (paris(Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T12:00:00Z')).h - 12) * 36e5, t1 = t0 + 864e5;
+  const t0 = Date.parse(isoP(J0() + (i + 1) * 864e5) + 'T00:00:00Z') - (paris(Date.parse(isoP(J0() + (i + 1) * 864e5) + 'T12:00:00Z')).h - 12) * 36e5, t1 = t0 + 864e5;
   const kp = scTranches(G, t0, t1), kt = G.T.map((t, e) => t >= t0 && t <= t1 ? e : -1).filter(e => e >= 0);
   if (kp.length < 3 || kt.length < 3) return null;
   const N = kp.map(e => scNomT(G, e)), MM = Array.from({ length: G.M }, (_, m) => m);
@@ -4186,7 +4210,7 @@ const f3Accorde = (t, J, d, s) => { t = f3Temp(t, d); if (!t || !J || s === 'e')
 // sous-titre de la fenêtre Scénarios : « Fiable : pluie le soir pour tous les modèles… », « Fiabilité moyenne : les modèles hésitent entre 2,5 et 16 mm. »
 const f3Sous = d => d.f3 ? `${['Fiable', 'Fiabilité moyenne', 'Incertaine'][d.f3.n]} : ${d.f3.r.charAt(0).toLowerCase() + d.f3.r.slice(1)}` : null;
 // début du jour i (minuit, heure de Paris), comme scenarios()
-const s2T0 = i => Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T00:00:00Z') - (paris(Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T12:00:00Z')).h - 12) * 36e5;
+const s2T0 = i => Date.parse(isoP(J0() + (i + 1) * 864e5) + 'T00:00:00Z') - (paris(Date.parse(isoP(J0() + (i + 1) * 864e5) + 'T12:00:00Z')).h - 12) * 36e5;
 // notre prévision par moment (pluie des heures ou des pas du jour, rangés selon leur milieu)
 const s2Nous = d => { const g = d.v, q = [0, 0, 0, 0]; if (!g || !g.r) return null; g.r.forEach((r, k) => { const dt = g.dt ? g.dt[k] || 1 : 1, m = Math.min(3, Math.max(0, Math.floor((g.hr[k] + dt / 2 - .5) / 6))); q[m] += r || 0; }); return q; };
 // chances de pluie PE-AROME par moment : la plus forte des deux fenêtres de 3 h du moment (probabilité d'au moins 1 mm en 3 h)
@@ -4564,7 +4588,7 @@ function ScF3({ d, c, i, x, ev }) {   // mesure : action « detail » à l'ouver
 // la nuit : de l'heure qui suit le coucher du soleil à celle qui précède le lever (lignes légèrement teintées)
 // calculés pour la date même de ce jour (celle de jourS ; avant : aujourd'hui + i + 1 jours en date UTC, un jour de décalage entre 23 h 30 et minuit,
 // soit une minute ou deux d'écart). Nuit ou jour polaire : 7 h–17 h.
-const nuit7 = (c, i) => { const t = Date.parse(isoP(ms(0) + (i + 1) * 864e5) + 'T12:00:00Z'), s = isNaN(t) ? null : soleil(c, (t - Date.now()) / 864e5); if (!s) return [7, 17];
+const nuit7 = (c, i) => { const t = Date.parse(isoP(J0() + (i + 1) * 864e5) + 'T12:00:00Z'), s = isNaN(t) ? null : soleil(c, (t - Date.now()) / 864e5); if (!s) return [7, 17];
   const hd = t => paris(t).h + new Date(t).getUTCMinutes() / 60; return [hd(s.ms[0]), hd(s.ms[1])]; };
 // jour ou nuit d'une ligne : la même règle pour la teinte de la ligne et l'icône (soleil ou lune), identique d'un jour à l'autre (avant le 16/12 :
 // 16 h affichait une lune un jour et un soleil le lendemain)
@@ -5367,7 +5391,7 @@ function BasAccueil({ setL, mob }) {
 const LOIN = ['cyclones', 'seismes', 'oceans', 'banquise', 'neige', 'aurores', 'planete'];   // pages de suivi « ailleurs » (le monde)
 // ce qui se passe près de la ville : pluie, vent, températures (prévisions), rivière la plus proche, risque d'avalanche du massif, ciel de nuit, feux, pollens, sable, mer
 function autour(c, S, J) {
-  const h0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1), W = S.week, A = [], calme = [], pk = paris(Date.now()).k, oj = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(Date.now());
+  const h0 = KN(), W = S.week, A = [], calme = [], pk = paris(Date.now()).k, oj = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(Date.now());
   { let f; if ((S.r[h0] || 0) >= .1) { const k = S.r.findIndex((r, k) => k > h0 && r < .1 && (S.r[k + 1] || 0) < .1); f = 'Il pleut en ce moment' + (k > 0 ? `, jusque vers ${quand(k)}` : ''); }
     else { const k = S.r.findIndex((r, k) => k > h0 && r >= .2), d = W.find(d => d.R >= 1); f = k > 0 ? `Pluie à partir de ${quand(k)}` : d ? `Pas de pluie avant ${d.p.j} (${cu(d.R)}${NB}mm)` : 'Pas de pluie en vue cette semaine'; }
     A.push({ k: 'radar', t: 'Pluie et radar', f, h: '#carte', l: 'ciel', ph: 'pluie' }); }
@@ -5521,7 +5545,7 @@ function Autour({ c, setCity, mob }) { const ref = useRef(null), A = useAutourDe
   </section>`; }
 
 function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
-  const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
+  const S = serie(c), fav = favs.includes(c.id), k0 = KN();
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cielm'); return () => document.body.classList.remove('cielm'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}/>
     <div class="vm-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><${HeuresV} S=${S} c=${c} t=${t} setT=${setT}/><${TrioM} c=${c}/></div>
@@ -5532,7 +5556,7 @@ function VilleM({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
 
 // accueil sur ordinateur : le même ciel vivant, la carte posée dedans à droite (version A validée)
 function VilleD({ c, setCity, t, setT, L, setL, favs, setFavs, geo }) {
-  const S = serie(c), fav = favs.includes(c.id), k0 = cl(Math.round((Date.now() - ms(0)) / 36e5), 0, N - 1);
+  const S = serie(c), fav = favs.includes(c.id), k0 = KN();
   htmPreact.useLayoutEffect(() => { document.body.classList.add('cield'); return () => document.body.classList.remove('cield'); }, []);   // avant l'affichage : pas d'image avec l'en-tête blanc au premier rendu
   return html`<${CielM} large c=${c} S=${S} k0=${k0} fav=${fav} favs=${favs} setFavs=${setFavs} setCity=${setCity}><${Carte} city=${c} setCity=${setCity} t=${t} setT=${setT} L=${L === 'pluie' || L === 'nuages' ? 'ciel' : L} setL=${setL} auto=${true} cls="mapa vd-carte"/></${CielM}>
     <div class="vd-corps" data-nosnippet><${Vigi} c=${c}/><${Geo} c=${c} geo=${geo}/><div class="vd-duo"><${HeuresV} S=${S} c=${c} t=${t} setT=${setT} grand/>

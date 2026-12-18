@@ -712,6 +712,9 @@ body.cield .find input:focus{background:rgba(14,24,42,.85)}
 .vm-hr{border:0;background:none;font:inherit;font-size:11.5px;color:#5D6578;padding:2px 0;cursor:pointer;text-align:center}
 .vm-hr.on{font-weight:800;color:#13224A}.vm-hr.j{font-weight:700;color:#13224A}
 .vm-ic{cursor:pointer}
+/* sous « Maint. » : l'heure ronde où se termine l'heure en cours (« jusqu’à 18 h », 18/12) ; sur deux lignes quand la colonne est trop étroite (46-50 px) */
+.vm-row>.vm-hr{align-self:start}   /* heures alignées sur la première ligne de « Maint. » */
+.vm-jq{display:block;font-size:9.5px;font-weight:600;line-height:10.5px;color:#8A6D3B;white-space:normal;text-wrap:balance;margin-top:1px}.hh2 .vm-jq{font-size:10px;line-height:12px;color:var(--mu)}
 .vm-maint{transition:left .2s}
 .vm-shr{display:flex;align-items:center;gap:8px}.vm-sht{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.vm-fl{width:34px;height:34px;border-radius:50%;border:1px solid #E9E4DA;background:#fff;color:#13224A;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(10,20,45,.12)}
 .vd-corps .vm-scr{--fg:24px;scroll-behavior:auto;user-select:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fg),#000 calc(100% - var(--fd)),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 var(--fg),#000 calc(100% - var(--fd)),transparent);scroll-behavior:smooth}
