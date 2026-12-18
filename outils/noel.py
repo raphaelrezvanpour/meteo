@@ -391,22 +391,24 @@ def scenarios(S, grille=True):
     src, zs = S['src'], S['z']
     zp = src.points(zs); dzp = PZ - zp
     if grille: dzg = GZ - src.grille(zs)
-    nb = dict(g=np.zeros((3, GH, GW), 'u2') if grille else 0, p=np.zeros((3, NP), 'u2')); cmp_ = []
+    # 18/12 (demande de Raph) : le site n'écrit plus de cm de neige tombée ; eau (mm) de la neige de chaque scénario, à côté de ses cm (les cm
+    # décident toujours de « neige qui tombe », dès 1 cm, comme avant ; l'eau est ce que la page affiche)
+    nb = dict(g=np.zeros((3, GH, GW), 'u2') if grille else 0, p=np.zeros((3, NP), 'u2')); cmp_ = []; eau_ = []
     for m in S['mem']:
         for ou, f, dz in ((('g', src.grille, dzg),) if grille else ()) + (('p', src.points, dzp),):
-            chute = 0
+            chute = 0; eau = 0
             for q in m['per']:
                 P, Sn, Tt = f(q['p']), f(q['s']), f(q['t']) - .0065 * dz
                 pn = P * NEI(Tt)
                 s = np.where(dz >= 0, np.maximum(Sn, pn), np.minimum(Sn, pn))
-                chute = chute + s * CMM(Tt)
+                chute = chute + s * CMM(Tt); eau = eau + s
             # hauteur au sol interpolée en log (plafond 2 m) : un glacier du modèle (des mètres de neige) ne déborde pas sur les mailles voisines
             if 'ld' not in m: m['ld'] = np.log1p(np.clip(m['d'], 0, 200))
             sol = np.expm1(f(m['ld'])) * np.clip(1 + dz / 600, 0, 4)
             a, b = sol >= (SSG_ if ou == 'g' else SSP_), chute >= 1   # même seuil au sol que la climatologie (même famille de modèles)
             nb[ou][0] += a | b; nb[ou][1] += a; nb[ou][2] += b
-            if ou == 'p': cmp_.append(chute.astype('f4'))
-    return nb, len(S['mem']), np.array(cmp_)
+            if ou == 'p': cmp_.append(chute.astype('f4')); eau_.append(eau.astype('f4'))
+    return nb, len(S['mem']), np.array(cmp_), np.array(eau_)
 
 # ================================================================ 3. détail : prévision du site (branche donnees-essai)
 DEPOT = os.environ.get('GITHUB_REPOSITORY', 'raphaelrezvanpour/meteo')
@@ -418,13 +420,13 @@ def gh(branche, chemin):
 DEC = {'t': lambda b: b / 3 - 40, 'r': lambda b: (np.exp(b / 255 * math.log(501)) - 1) / 10, 'tp': lambda b: (np.exp(b / 255 * math.log(2001)) - 1) / 10}
 DEC['n'] = DEC['r']
 def detail_site(e):
-    """neige prévue (cm) par commune dans la fenêtre, d'après la prévision du site (mêmes formules que outils/alertes.py) ; None si indisponible."""
+    """neige prévue (cm, et son eau en mm depuis le 18/12) par commune dans la fenêtre, d'après la prévision du site (mêmes formules que outils/alertes.py) ; None si indisponible."""
     try:
         P = json.loads(gh('donnees-essai', 'previsions.json'))
     except Exception as er: log('détail : previsions.json illisible', repr(er)[:100]); return None
     run = dt.datetime.fromisoformat(P['run'].replace('Z', '+00:00')); NH = P['heures']; J = P.get('jours') or {}
     jt = [dt.datetime.fromisoformat(J['run'].replace('Z', '+00:00')) + dt.timedelta(hours=h) for h in J.get('pas', [])] if J.get('run') else []
-    cm = P['communes']; out = np.full(NC, np.nan, 'f4'); deb = np.full(NC, np.nan, 'f4')
+    cm = P['communes']; out = np.full(NC, np.nan, 'f4'); outm = np.full(NC, np.nan, 'f4'); deb = np.full(NC, np.nan, 'f4')
     rang = {}; rg = {}
     for i, c in enumerate(COM): r_ = rg[c[2]] = rg.get(c[2], -1) + 1; rang.setdefault(c[2], []).append((i, r_))
     def dep(d):
@@ -445,19 +447,19 @@ def detail_site(e):
             for k in cm['jcles']:
                 if k in ('t', 'tp'): o['j' + k] = DEC[k](px[p:p + np_])
                 p += np_
-            tot, t1 = 0., None; der = run + dt.timedelta(hours=NH)
+            tot, totm, t1 = 0., 0., None; der = run + dt.timedelta(hours=NH)
             for j, a in enumerate(hh):
                 if a < e['deb'] or a >= e['fin']: continue
-                c_ = float(o['n'][j]) * float(CMM(o['t'][j])); tot += c_
+                w_ = float(o['n'][j]); c_ = w_ * float(CMM(o['t'][j])); tot += c_; totm += w_
                 if c_ >= .2 and t1 is None: t1 = a
             for k, tk in enumerate(jt):
                 a = tk - dt.timedelta(hours=3)
                 if tk <= der or a < e['deb'] or a >= e['fin'] or 'jt' not in o: continue
-                t = float(o['jt'][k]); c_ = float(o['jtp'][k]) * float(NEI(t)) * float(CMM(t)); tot += c_
+                t = float(o['jt'][k]); w_ = float(o['jtp'][k]) * float(NEI(t)); c_ = w_ * float(CMM(t)); tot += c_; totm += w_
                 if c_ >= .2 and t1 is None: t1 = a
-            out[i] = tot; deb[i] = (t1 - e['deb']).total_seconds() / 3600 if t1 else np.nan
+            out[i] = tot; outm[i] = totm; deb[i] = (t1 - e['deb']).total_seconds() / 3600 if t1 else np.nan
     log('détail du site : run', P['run'], ':', int(np.isfinite(out).sum()), 'communes')
-    return dict(run=P['run'], cm=out, deb=deb)
+    return dict(run=P['run'], cm=out, mm=outm, deb=deb)
 
 # ================================================================ images
 PAL = [(0, None), (10, (46, 84, 140, 150)), (25, (78, 134, 205, 200)), (50, (150, 196, 245, 225)), (75, (238, 246, 255, 240))]   # seuils (%) -> couleur
@@ -544,10 +546,10 @@ def calcule(now, C, CI, grille=True):
                     if s: S.append(s)
                 except Exception: log('source en échec :'); traceback.print_exc()
         if S:
-            nb = dict(g=0, p=0); n = 0; CM = []
+            nb = dict(g=0, p=0); n = 0; CM = []; MM = []
             for s in S:
-                b, m, cm = scenarios(s, grille); nb['g'] = nb['g'] + b['g']; nb['p'] = nb['p'] + b['p']; n += m; CM.append(cm)
-            CM = np.concatenate(CM)
+                b, m, cm, mm = scenarios(s, grille); nb['g'] = nb['g'] + b['g']; nb['p'] = nb['p'] + b['p']; n += m; CM.append(cm); MM.append(mm)
+            CM = np.concatenate(CM); MM = np.concatenate(MM)
             r['ens'] = dict(n=n, sources=[dict(nom=s['nom'], run=s['run'].strftime('%Y-%m-%dT%H:%MZ'), n=len(s['mem'])) for s in S])
             pe_g, pe_p = (nb['g'][0] / n if grille else None), nb['p'][0] / n
             r['ens_g'], r['ens_p'], r['sol_p'], r['chute_p'] = pe_g, pe_p, nb['p'][1] / n, nb['p'][2] / n
@@ -555,6 +557,9 @@ def calcule(now, C, CI, grille=True):
             q = np.where(CM >= 1, CM, np.nan)
             with np.errstate(all='ignore'):
                 r['cm_bas'], r['cm_med'], r['cm_haut'] = np.nanpercentile(q, 20, 0), np.nanmedian(q, 0), np.nanpercentile(q, 80, 0)
+                # la même chose en eau (mm), sur les mêmes scénarios (ceux qui voient au moins 1 cm) : ce que la page affiche depuis le 18/12
+                q = np.where(CM >= 1, MM, np.nan)
+                r['mm_bas'], r['mm_med'], r['mm_haut'] = np.nanpercentile(q, 20, 0), np.nanmedian(q, 0), np.nanpercentile(q, 80, 0)
             r['poids'] = w
             r['phase'] = 'detail' if av <= 5 else 'ensemble'
             r['p_g'] = w * pe_g + (1 - w) * cl_g if grille else cl_g; r['p_p'] = w * pe_p + (1 - w) * cl_p
@@ -600,8 +605,10 @@ def ecrit(now, E, res, C, CI, H):
         V[k] = b64(pct(r['p_p'])); V[k + '_c'] = b64(pct(r['clim_p']))
         if 'ens_p' in r: V[k + '_e'] = b64(pct(r['ens_p'])); V[k + '_s'] = b64(pct(r['sol_p'])); V[k + '_f'] = b64(pct(r['chute_p']))
         if 'cm_med' in r:
-            for q in ('cm_bas', 'cm_med', 'cm_haut'): V[k + '_' + q] = b64(np.where(np.isfinite(r[q]), np.clip(np.round(r[q]), 0, 254), 255))
+            for q in ('cm_bas', 'cm_med', 'cm_haut', 'mm_bas', 'mm_med', 'mm_haut'):
+                if q in r: V[k + '_' + q] = b64(np.where(np.isfinite(r[q]), np.clip(np.round(r[q]), 0, 254), 255))
         if r.get('detail'): V[k + '_d'] = b64(np.where(np.isfinite(r['detail']['cm']), np.clip(np.round(r['detail']['cm'] * 2), 0, 254), 255)); V[k + '_dh'] = b64(np.where(np.isfinite(r['detail']['deb']), np.clip(r['detail']['deb'], 0, 254), 255))
+        if r.get('detail') and 'mm' in r['detail']: V[k + '_dmm'] = b64(np.where(np.isfinite(r['detail']['mm']), np.clip(np.round(r['detail']['mm'] * 2), 0, 254), 255))   # eau, demi-mm
         couche(pct(r['p_g']), f'carte-{k}.webp'); couche(pct(r['clim_g']), f'clim-{k}.webp')
     json.dump(V, open(os.path.join(SORTIE, 'v.json'), 'w'), separators=(',', ':'))
     # évolution et années blanches, par département (et « etr » pour les villes voisines et les stations)
@@ -625,6 +632,7 @@ def ecrit(now, E, res, C, CI, H):
         elif i < NC + NE: d['pays'] = ETR[i - NC][1]
         else: d['st'] = ST3[i - NC - NE]['id']
         if 'cm_med' in r and np.isfinite(r['cm_med'][i]): d['cm'] = [int(round(r['cm_bas'][i])), int(round(r['cm_med'][i])), int(round(r['cm_haut'][i]))]
+        if 'mm_med' in r and np.isfinite(r['mm_med'][i]): d['mm'] = [int(round(r['mm_bas'][i])), int(round(r['mm_med'][i])), int(round(r['mm_haut'][i]))]
         h = H.get(k + str(saison(now)), {}); dd = sorted(h)
         if len(dd) >= 2:
             b = np.frombuffer(base64.b64decode(h[dd[-2]]['p']), 'u1')
