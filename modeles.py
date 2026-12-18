@@ -38,8 +38,7 @@ def mondial(v, la, lo, pas):   # grille mondiale régulière, latitude 90 -> -90
 
 # ---------------- AROME : relief du modèle
 def relief_arome(run, la, lo):
-    o = C.lire(C.telecharge(C.chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'})
-    return C.en(next(iter(o.values())), la, lo)
+    return C.en(C.oro_arome(run), la, lo)   # relief d'un run précédent si celui du run manque (voir collecte.oro_arome)
 
 # ---------------- ARPEGE 0,1°
 GA = ['000H012H', '013H024H', '025H036H', '037H048H', '049H060H', '061H072H', '073H084H', '085H096H']

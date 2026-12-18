@@ -11,6 +11,21 @@ OUT, TMP = 'sortie', 'grib'; os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, e
 W, H = 2250, 1406                                  # la maille d'AROME : un pixel par centième de degré
 
 def chemin(run, res, pkg, ech): return f'{run}/arome/{res}/{pkg}/arome__{res}__{pkg}__{ech}__{run}.grib2'
+
+def oro_arome(run):
+    """Relief d'AROME 0,025° (champ « h » du paquet SP2). Il ne change pas d'un run à l'autre : si le fichier du run n'est pas (encore) publié par
+    Météo-France, on reprend celui d'un run précédent (pas de 3 h, jusqu'à 2 jours). Le 18/12 (run de 6 h), son absence a fait sauter tout le mélange
+    (prévision publiée AROME seul, sans jours mélangés ni détail par modèle) et la limite pluie-neige."""
+    r0 = dt.datetime.fromisoformat(str(run).replace('Z', '+00:00')) if isinstance(run, str) else run; err = None
+    for k in range(17):
+        r = r0 - dt.timedelta(hours=3 * k); rs = r.strftime('%Y-%m-%dT%H:%M:%SZ') if isinstance(run, str) else r
+        try:
+            o = lire(telecharge(chemin(rs, '0025', 'SP2', '00H06H')), {'h': 'oro'})
+            if k: print('relief AROME : fichier du run', rs, 'repris (celui du run', run, 'manque)', flush=True)
+            return next(iter(o.values()))
+        except Exception as e: err = err or e
+    raise err
+
 def existe(p):
     for b in BASE[::-1]:
         try:
@@ -514,7 +529,7 @@ def communes(S, jours, CO, nV, NH, SO=(), run=None, tend=None):
             ze, zm, zi = (np.array([p[i] or p[2] for p in L], 'f4')[:, None] for i in (2, 6, 7))
             try:   # relief réel du modèle AROME (champ « h » du paquet SP2 à 0,025°), à défaut le relief lissé calculé à part
                 if os.environ.get('REJOUER'): raise RuntimeError('rejeu local : relief lissé')
-                oro = RELIEF if RELIEF is not None else next(iter(lire(telecharge(chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'}).values()))   # RELIEF : déjà lu par la partie AROME (collecte en parallèle)
+                oro = RELIEF if RELIEF is not None else oro_arome(run)   # RELIEF : déjà lu par la partie AROME (collecte en parallèle)
                 za = en(oro, np.array([p[3] for p in L]), np.array([p[4] for p in L]))[:, None]
                 print('relief AROME : max', round(float(np.nanmax(oro))), 'm ; Croix de Chamrousse', [round(float(za[i, 0])) for i, p in enumerate(L) if p[0] == 'Croix de Chamrousse'], 'contre', [p[6] for p in L if p[0] == 'Croix de Chamrousse'], flush=True)
                 if np.nanmax(oro) > 2500: zm = za
@@ -730,7 +745,7 @@ def phase_arome(run, NH, V, la, lo, g0, ZT, t0):
     bord, S, prec, av, zav, rav, gav, oav, FP, FN = None, {k: [] for k in 'r n t h w g a cl cm ch or gl gam pm z0'.split()}, {}, None, None, None, None, None, [], []
     import montagne; mont, ntot = montagne.Arome(), 0
     try:   # limite pluie-neige locale : relief du modèle en grille (0,025°)
-        oro = lire(telecharge(chemin(run, '0025', 'SP2', '00H06H')), {'h': 'oro'}); Zo = next(iter(oro.values())); g0a, g0b, gdj, gdi, gsg = GRILLE[Zo.shape]
+        Zo = oro_arome(run); g0a, g0b, gdj, gdi, gsg = GRILLE[Zo.shape]
         import lpn; LP = lpn.LPN(Zo, g0a + gsg * gdj * np.arange(Zo.shape[0]), g0b + gdi * np.arange(Zo.shape[1]), en); print('limite pluie-neige : relief', Zo.shape, flush=True)
     except Exception as e: print('limite pluie-neige : relief indisponible', repr(e)[:150], flush=True); LP = None
     def heure(h): return h, [telecharge(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2', 'SP3')]
