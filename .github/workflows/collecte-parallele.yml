@@ -1,7 +1,10 @@
 name: Collecte en parallèle
 # Modèle réutilisable (appelé par historique.yml, et par les essais) : une tâche par modèle, en même temps, chacune avec son budget de temps
-# et son cache par run ; puis le mélange, qui assemble et publie toujours. Un modèle en panne ou trop lent est repris du passage précédent
+# et son cache par run ; puis le mélange, qui assemble. Un modèle en panne ou trop lent est repris du passage précédent
 # (s'il n'est pas trop vieux) ou laissé de côté, et le journal le dit. Mêmes calculs et mêmes sorties que `python collecte.py` (voir parallele.py).
+# Avant de publier, un contrôle (parallele.controle) vérifie les éléments essentiels (jours mélangés, m/ de tous les départements, lpn.json, communes,
+# cartes…) et l'absence de recul : sinon PUBLICATION BLOQUÉE, la publication précédente reste en ligne (avec les relevés, UV et neige du jour), au plus
+# BLOCAGE_MAX_H heures (12 par défaut), puis le meilleur disponible est publié (MODE DÉGRADÉ). Verdict dans le résumé de l'exécution ; bloquée = exécution en échec.
 on:
   workflow_call:
     inputs:
@@ -27,6 +30,10 @@ env:
   # sans toucher au code (ICON-CH2 reste lu et archivé pour la vérification) ; un nombre entre 0 et 1 (ex. 0.35) = autre part. Variable du dépôt ICH2,
   # même endroit que PLUIE_METHODE, prise en compte au passage suivant
   ICH2: ${{ vars.ICH2 }}
+  # contrôle avant publication : BLOCAGE_MAX_H = heures au-delà desquelles on publie quand même (vide = 12) ; CONTROLE_PUBLICATION=off = contrôle
+  # indicatif seulement (rien n'est bloqué), pour revenir en arrière sans toucher au code. Variables du dépôt, même endroit que PLUIE_METHODE
+  BLOCAGE_MAX_H: ${{ vars.BLOCAGE_MAX_H }}
+  CONTROLE_PUBLICATION: ${{ vars.CONTROLE_PUBLICATION }}
   PYTHONUNBUFFERED: '1'
 jobs:
   # mesures des stations (recalage), biais appris, derniers relevés : seul le mélange en a besoin, les modèles partent sans attendre
@@ -166,6 +173,13 @@ jobs:
           git fetch -q --depth 1 --filter=blob:none origin historique && git show FETCH_HEAD:obs/stations.csv > obs/stations.csv || rm -f obs/stations.csv
           # stations des pays voisins (liste stable, même version de la branche historique que obs/stations.csv : mêmes points dans toutes les tâches)
           [ -f obs/stations.csv ] && git show FETCH_HEAD:obs/voisins_stations.json > obs/voisins_stations.json 2>/dev/null || rm -f obs/voisins_stations.json
+      # relief d'AROME (il ne change pas) : copie gardée d'un passage à l'autre, reprise si le fichier du run manque chez Météo-France (collecte.oro_arome)
+      - name: Relief AROME de secours (cache)
+        id: relief
+        if: matrix.p == 'arome'
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with: { path: relief, key: relief-arome-0025-v1 }
       - name: Run disponible (clé du cache)
         id: sonde
         continue-on-error: true
@@ -198,6 +212,11 @@ jobs:
         with:
           path: parties/${{ matrix.p }}
           key: ${{ steps.calcul.outputs.cle }}
+      - name: Garder le relief AROME (une fois)
+        if: matrix.p == 'arome' && steps.relief.outputs.cache-hit != 'true' && hashFiles('relief/arome_0025.npz') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with: { path: relief, key: relief-arome-0025-v1 }
       - name: Reprise du passage précédent (modèle en panne ou trop lent)
         if: steps.cache.outputs.cache-hit != 'true' && steps.calcul.outcome != 'success' && steps.sonde.outputs.prefixe != ''
         continue-on-error: true
@@ -246,6 +265,10 @@ jobs:
           if [ -f pearome.json ]; then echo "PE-AROME : run $(python3 -c "import json; print(json.load(open('pearome.json')).get('run'))")"; else echo "PE-AROME : pas de fichier, non archivé"; fi
       - uses: actions/download-artifact@v4
         with: { pattern: 'partie-*', path: parties, merge-multiple: true }
+      - name: Relief AROME de secours (cache)
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with: { path: relief, key: relief-arome-0025-v1 }
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with: { name: prep, path: . }
@@ -262,6 +285,12 @@ jobs:
         if: steps.melange.outcome != 'success'
         continue-on-error: true
         run: python parallele.py republier 2>&1 | tee -a journal_melange.txt
+      # le mélange et la republication font eux-mêmes le contrôle (controle.json) ; ici seulement s'ils n'ont pas pu aller jusqu'au bout
+      - name: Contrôle avant publication (secours)
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: '[ -f controle.json ] || python parallele.py controle 2>&1 | tee -a journal_melange.txt'
       - name: Journal complet (toutes les tâches)
         if: always()
         shell: bash
@@ -269,7 +298,7 @@ jobs:
           mkdir -p sortie
           { for f in journal_prep.txt parties/arome/journal.txt parties/ifs/journal.txt parties/montagne/journal.txt parties/arpege/journal.txt parties/icon/journal.txt parties/noaa/journal.txt parties/ens/journal.txt parties/ch2/journal.txt journal_annexes.txt journal_melange.txt; do
               echo "===== $f"; cat "$f" 2>/dev/null || echo "(absent)"; done; } > sortie/journal.txt
-          grep -h "^résumé des durées\|^parties :" journal_melange.txt || true
+          grep -h "^résumé des durées\|^parties :\|^PUBLICATION\|^MODE DÉGRADÉ\|^ÉLÉMENT MANQUANT" journal_melange.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: journal, path: sortie/journal.txt, retention-days: 14 }
@@ -278,7 +307,8 @@ jobs:
         run: |
           [ -f sortie/previsions.json ] || { echo "aucune prévision : la branche ${{ inputs.sortie }} garde le passage précédent"; exit 0; }
           cd sortie && rm -f instantane.pkl.gz && git init -q -b ${{ inputs.sortie }} && git add -A
-          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Essai $(date -u +%FT%H:%MZ)"
+          V=$(python3 -c "import json; print(json.load(open('../controle.json'))['verdict'])" 2>/dev/null || echo inconnu)
+          git -c user.name=meteo -c user.email=meteo@users.noreply.github.com commit -qm "Essai $(date -u +%FT%H:%MZ) ($V)"
           for i in 1 2 3; do git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ inputs.sortie }}:${{ inputs.sortie }} && break; sleep 5; done
       - name: Archiver (branche historique)
         if: always() && inputs.archiver
@@ -302,3 +332,8 @@ jobs:
       - name: Signaler l'échec du mélange
         if: steps.melange.outcome != 'success'
         run: exit 1
+      - name: Signaler une publication bloquée
+        if: always()
+        run: |
+          [ -f controle.json ] || exit 0
+          python3 -c "import json,sys; c=json.load(open('controle.json')); print(c['ligne']); sys.exit(1 if c['verdict'] == 'bloquee' else 0)"

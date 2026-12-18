@@ -2,7 +2,8 @@ name: Historique des prévisions
 # Fait tourner la version en cours de mise au point (branche essai) toutes les 3 h, sans toucher au site,
 # et garde ses prévisions pour les villes : il faut un historique pour mesurer puis corriger les erreurs des modèles.
 # Collecte en parallèle (collecte-parallele.yml, code : parallele.py sur essai) : un modèle par tâche, chacune avec son budget de temps
-# et son cache par run ; un modèle en panne ou trop lent est repris du passage précédent ; le mélange publie toujours donnees-essai.
+# et son cache par run ; un modèle en panne ou trop lent est repris du passage précédent ; donnees-essai n'est remplacée qu'après le contrôle
+# des éléments essentiels (sinon PUBLICATION BLOQUÉE : la précédente reste, au plus 12 h ; voir collecte-parallele.yml).
 on:
   workflow_dispatch:
   schedule:
