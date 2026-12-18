@@ -3119,8 +3119,18 @@ const pas7 = g => { const n = g.hr.length, d = (a, b) => ((g.hr[b] - g.hr[a]) + 
 // ressenti (refroidissement éolien, même formule que l'heure par heure) quand le modèle ne le donne pas
 const RES7 = (t, v) => Math.round(t <= 10 && v > 4.8 ? Math.min(t, 13.12 + .6215 * t + (.3965 * t - 11.37) * Math.pow(v, .16)) : t);
 const val7 = (a, k) => a && a[k] != null && isFinite(a[k]) ? a[k] : null;
+// ciel d'un créneau de plusieurs pas (heures AROME, ou pas de 3 h du mélange réunis en 6 h) : la MOYENNE de ses nuages, avec les bornes de la phrase
+// du jour (cat7 : < 15 % soleil, 15-35 % peu nuageux, 35-70 % éclaircies, 70-95 % très nuageux, >= 95 % couvert), comme le picto « Par période » (lot).
+// Avant : le picto du pas le plus proche de la moyenne, et pour deux pas (créneau de 6 h) le second, toujours à égalité ; Rennes, vendredi 25, 7 h : pas de
+// 7 h à 26 %, pas de 10 h à 100 %, picto « Couvert » sous la phrase « Matinée entre soleil et nuages » (moyenne 63 %) ; audit du 18/12.
+// Brouillard : seulement s'il couvre la moitié des pas au moins (givrant si la plupart le sont) ; voile de nuages hauts : la moitié des pas au moins et
+// moyenne <= 35 %. Toujours un picto de jour : la ligne prend la lune ou le soleil d'après son heure (JN7).
+const ciel7 = (g, ks) => { if (ks.length < 2) return g.i[ks[0]];
+  const im = ks.map(k => g.i[k]), br = im.filter(x => /brouillard/.test(x));
+  if (br.length * 2 >= ks.length) return br.filter(x => x === 'brouillardg').length * 2 > br.length ? 'brouillardg' : 'brouillard';
+  return ico(0, 0, moy(ks.map(k => g.c[k])), true, 1, { vo: im.filter(x => /voile/.test(x)).length * 2 >= ks.length }); };
 // une ligne du tableau : les pas ks du jour regroupés ; températures, pression et iso 0 à l'heure de la ligne (comme Météociel), pluie et rafales sur tout le créneau
-const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
+const grp7 =(g, ks, h, st) => { if (!ks.length) return null;
   // neige (ne) : plus de la moitié de l'eau en neige (g.sn) ; pluie et neige mêlées (me) : sinon, neige et mêlée (typeP : 1) font la moitié au moins
   const R = sum(ks.map(k => g.r[k] || 0)), nw = g.sn ? sum(ks.map(k => g.sn[k] || 0)) : g.n ? sum(ks.map(k => g.n[k] || 0)) : sum(ks.map(k => /neige/.test(g.i[k]) ? g.r[k] || 0 : 0)), ne = R >= .2 && nw > R * .5,
     me = R >= .2 && !ne && !!g.ty && nw + sum(ks.map(k => g.ty[k] === 1 ? g.r[k] || 0 : 0)) >= R * .5,
@@ -3133,7 +3143,8 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   // arrosée, au barème horaire (« Pluie forte » dès 4 mm/h, à côté d'un cumul de 5 mm sur 3 h)
   // neige ou mêlée affichée (0,2 mm d'eau ou plus) mais picto du ciel (pas de 3 h sous 0,3 mm, seuil des pictos) : picto de neige ou de mêlée, comme la barre
   // (avant : soleil au-dessus de « 0,2 cm » de neige, lundi 21/12 10 h à Saint-Pierre-de-Chartreuse)
-  const ip = R >= .3 ? relP(g.i[kr], nivP(g, ks, st)) : g.i[kc], i0 = R >= .2 && (ne || me) && !/neige|mele|pluie|averse|bruine|orage|grele|verglas/.test(ip) ? (ne ? 'neige1' : 'mele') : ip;
+  // créneau sans pluie : ciel moyen du créneau (ciel7)
+  const ip = R >= .3 ? relP(g.i[kr], nivP(g, ks, st)) : /neige|mele|pluie|averse|bruine|orage|grele|verglas/.test(g.i[kc]) ? g.i[kc] : ciel7(g, ks), i0 =R >= .2 && (ne || me) && !/neige|mele|pluie|averse|bruine|orage|grele|verglas/.test(ip) ? (ne ? 'neige1' : 'mele') : ip;
   return { h, st, R, ne, me, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: me && R >= .3 && !/orage|grele|verglas/.test(i0) ? 'mele' : i0, t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(...ks.map(k => g.g[k])),
     a: ka.length ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null, rq: rk.length ? Math.max(...rk) : null, hu: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k] && (g.r[k] || 0) >= .1),
     pm: val7(g.pm, k0), z0: val7(g.z0, k0),
