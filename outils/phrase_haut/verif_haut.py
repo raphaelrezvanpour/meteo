@@ -83,6 +83,7 @@ for o in R:
         err('phrase ≠ pluie dans l’heure', f"encart « {phm[:45]} » mais la phrase commence par « {ph.split(',')[0]} »")
     if radar_now and (re.search(r'(mais sec|Sec pour l’instant)', ph.split(', ')[0]) or re.search(r'jusqu’au soir$', ph)) and 'pluie jusqu’au soir' not in ph and 'neige jusqu’au soir' not in ph:
         err('phrase ≠ pluie dans l’heure', f"« sec » alors que l’encart dit « {phm[:45]} »")
+    if radar_now and re.match(r'^(La neige|La pluie) arrive (?!dans)', ph): err('phrase ≠ pluie dans l’heure', f"« {ph.split(',')[0]} » alors que l’encart dit « {phm[:45]} »")
     if radar_vient and re.match(r'^(Quelques gouttes|Il pleut|Quelques flocons) pour l’instant', ph):
         err('phrase ≠ pluie dans l’heure', f"pluie « pour l’instant » alors que l’encart dit « {phm[:45]} »")
     if tete and not radar_now and not ph.startswith(('Quelques gouttes cette nuit', 'De la pluie cette nuit', 'Quelques flocons cette nuit')) and not re.match(r'^\d+ % de risque', ph):
@@ -104,14 +105,14 @@ for o in R:
     # ---------- 2. « vers X h » et les moments : l'événement doit y être ----------
     def premier(cond, ks):
         return next((k for k in ks if cond(k)), None)
-    for m in re.finditer(r'(encore quelques gouttes possibles|quelques gouttes possibles|une averse possible|la pluie arrive|la pluie revient|la neige revient|la neige arrive|La neige arrive|Ambiance orageuse|Pluie verglaçante possible|de risque de pluie|ça se calme|le soleil revient|Ça va souffler fort) ((?:demain |cette nuit )?vers (?:\d+ h|minuit)|ce matin|cet après-midi|ce soir et cette nuit|ce soir|cette nuit|dans la nuit de \w+ à \w+|demain (?:matin|après-midi|soir)|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) (?:matin|après-midi|soir))', ph):
+    for m in re.finditer(r'(encore quelques gouttes possibles|quelques gouttes possibles|une averse possible|la pluie arrive|la pluie revient|la neige revient|puis de la pluie|puis de la neige|la neige arrive|La neige arrive|Ambiance orageuse|Pluie verglaçante possible|de risque de pluie|ça se calme|le soleil revient|Ça va souffler fort) ((?:demain |cette nuit )?vers (?:\d+ h|minuit)|ce matin|cet après-midi|ce soir et cette nuit|ce soir|cette nuit|dans la nuit de \w+ à \w+|demain (?:matin|après-midi|soir)|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) (?:matin|après-midi|soir))', ph):
         quoi, mom = m.group(1), m.group(2); w = fen(mom)
         if w is None: err('moment non vérifiable', f"« {mom} »"); continue
         if not w: err('moment hors des heures affichées', f"« {quoi} {mom} » : aucune heure correspondante (maintenant {hNow} h)"); continue
         exact = 'vers' in mom
         if quoi == 'encore quelques gouttes possibles': quoi = 'la pluie revient'
-        if quoi in ('quelques gouttes possibles', 'une averse possible', 'la pluie arrive', 'de risque de pluie', 'la pluie revient', 'la neige revient'):
-            if quoi.endswith('revient'):   # après la fin de l'épisode en cours
+        if quoi in ('quelques gouttes possibles', 'une averse possible', 'la pluie arrive', 'de risque de pluie', 'la pluie revient', 'la neige revient', 'puis de la pluie', 'puis de la neige'):
+            if quoi.endswith('revient') or quoi.startswith('puis'):   # après la fin de l'épisode en cours
                 e = next((k for k in K if not aff(k)), None); k1 = premier(aff, [k for k in K if e is not None and k > e])
             else: k1 = premier(aff, K[1:] if radar_now else K)
             if quoi in ('la pluie arrive', 'une averse possible', 'quelques gouttes possibles') and w and w[0] == k0: err('arrivée « maintenant »', f"« {quoi} {mom} » : c’est l’heure en cours")

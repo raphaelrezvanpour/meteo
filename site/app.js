@@ -2630,6 +2630,11 @@ function phrase(S, c, k0) {
   // 1 bis. pluie verglaçante dans les 24 h : passe avant la neige qui suivrait
   const kv = S.vg ? ks.slice(0, 24).find(k => wet(k) && S.vg[k]) : null;
   if (kv != null && (kn == null || kv <= kn)) return kv === k0 ? 'Pluie verglaçante en ce moment, attention aux routes et aux trottoirs' : `Pluie verglaçante possible ${MOM(kv, k0)}, attention aux routes et aux trottoirs`;
+  // 1 ter (avant la neige du modèle : Val-d'Isère, radar « Neige faible sans arrêt en vue » et phrase « La neige arrive demain matin »). Le radar voit tomber quelque chose maintenant alors que le modèle est sec à cette heure : le radar d'abord (mots de l'encart), puis le modèle
+  if (rNow && !wet(k0)) { const f = p1.it === 'faible' ? (p1.ne ? 'Quelques flocons' : 'Quelques gouttes') : `${p1.mot} ${p1.it}`, k2 = ks.slice(1, 25).find(wet), kg = ks.slice(1, 25).find(gt);
+    // vent fort dans les 24 h : dit aussi (avant, la phrase du vent passait devant) ; pluie qui suit de la neige (ou l'inverse) : « puis de la pluie », pas « revient »
+    const suite = rafale >= VF ? `ça va souffler fort ${MOM(kr, k0)}, rafales jusqu’à ${rafale}${NB}km/h` : k2 != null ? (kg < deb(k2) ? `encore quelques gouttes possibles ${MOM(kg, k0)}` : !!ne(k2) === !!p1.ne ? `${ne(k2) ? 'la neige' : 'la pluie'} revient ${MOM(deb(k2), k0)}` : `puis ${ne(k2) ? 'de la neige' : 'de la pluie'} ${MOM(deb(k2), k0)}`) : kg != null ? `quelques gouttes possibles ${MOM(kg, k0)}` : 'puis au sec';
+    return `${f} ${p1.fin == null ? 'pour l’instant' : `jusqu’à ${hmn(p1.fin)}`}, ${suite}`; }
   if (kn != null) { const kd = deb(kn, k => gt(k) && (ne(k) || (S.n[k] || 0) > S.r[k] * .5));   /* remonte sur les heures écrites en cm dans la bande (règle de la bande : neige > moitié) */ let cm = 0, k = kd; while (k < N && (wet(k) || wet(k + 1) || gt(k))) { cm += (S.n[k] || 0) * CMM(S.tt[k]); k++; } cm = Math.round(cm);
     return kd === k0 ? `Il neige${cm >= 1 ? `, ${cm}${NB}cm attendus` : ''}, ça se calme ${MOM(k, k0)}` : `La neige arrive ${MOM(kd, k0)}, ${cm >= 2 ? `environ ${cm}${NB}cm au sol` : 'quelques flocons au programme'}`; }
   // 2. orage
@@ -2640,10 +2645,6 @@ function phrase(S, c, k0) {
   // 4. la pluie arrive dans l'heure : le radar le voit
   if (radar && !enCours) { const q = `${p1.ne ? 'neige' : 'pluie'} arrive dans ${Math.max(5, Math.round((p1.at - Date.now()) / 3e5) * 5)}${NB}min`;
     return gt(k0) || /pluie|averse|bruine|neige|mele|verglas/.test(ic) ? MAJ(`la ${q}`) : `Sec pour l’instant, la ${q}`; }
-  // 4 bis. le radar voit tomber quelque chose maintenant alors que le modèle est sec à cette heure : le radar d'abord (mots de l'encart), puis le modèle
-  if (rNow && !wet(k0)) { const f = p1.it === 'faible' ? (p1.ne ? 'Quelques flocons' : 'Quelques gouttes') : `${p1.mot} ${p1.it}`, k2 = ks.slice(1, 25).find(wet), kg = ks.slice(1, 25).find(gt);
-    const suite = k2 != null ? (kg < deb(k2) ? `encore quelques gouttes possibles ${MOM(kg, k0)}` : `${ne(k2) ? 'la neige' : 'la pluie'} revient ${MOM(deb(k2), k0)}`) : kg != null ? `quelques gouttes possibles ${MOM(kg, k0)}` : 'puis au sec';
-    return `${f} ${p1.fin == null ? 'pour l’instant' : `jusqu’à ${hmn(p1.fin)}`}, ${suite}`; }
   // 5. sinon : maintenant, puis la journée à venir (le reste d'aujourd'hui avant 16 h, demain ensuite)
   const hNow = paris(Date.now()).h, demain = hNow >= 16 || hNow < 4;
   // « demain » = la prochaine journée : le lendemain si on est le soir, mais la journée qui commence si on est après minuit (avant 4 h)
