@@ -123,6 +123,44 @@ def vitesse():
             for q in ex.map(get, U): n += len(q.content)
         log(f'ICON-EU {run} : {len(U)} fichiers, {n / 1e6:.0f} Mo, {nom} : {time.time() - t0:.1f} s')
 
+
+def grib_infos(u, n=12):
+    """Messages d'un fichier GRIB (shortName, nombre de valeurs, type de grille…) : téléchargé en entier."""
+    import eccodes as ec, tempfile
+    t0 = time.time(); q = S.get(u, timeout=120); q.raise_for_status(); f = tempfile.mktemp(suffix='.grib2'); open(f, 'wb').write(q.content)
+    log(f'   {len(q.content) / 1e6:.2f} Mo en {time.time() - t0:.1f} s')
+    with open(f, 'rb') as o:
+        for k in range(400):
+            g = ec.codes_grib_new_from_file(o)
+            if g is None: break
+            if k < n or k % 20 == 0:
+                d = {}
+                for c in ('shortName', 'name', 'units', 'numberOfValues', 'gridType', 'typeOfLevel', 'level', 'perturbationNumber', 'stepRange', 'dataDate', 'dataTime', 'typeOfFirstFixedSurface', 'numberOfGridUsed', 'numberOfGridInReference', 'uuidOfHGrid'):
+                    try: d[c] = ec.codes_get(g, c)
+                    except Exception: pass
+                try: v = ec.codes_get_values(g); d['min/max'] = (float(v.min()), float(v.max()))
+                except Exception: pass
+                log('   message', k, d)
+            ec.codes_release(g)
+        log('   messages :', k)
+def stac2():
+    c = S.get(f'{STAC}/collections/{COL}', timeout=30).json()
+    for nom, a in (c.get('assets') or {}).items():
+        if nom.endswith('.grib2'): log('constantes :', nom); grib_infos(a['href'], 40)
+        else: log(nom, ':'); log(S.get(a['href'], timeout=30).text[:4000])
+    for v in ('T_2M', 'TOT_PREC', 'HZEROCL', 'SNOW_GSP'):
+        for r in runs(6, 1):
+            J = cherche(**{'forecast:reference_datetime': I(r), 'forecast:variable': v, 'forecast:perturbed': False, 'forecast:horizon': 'P2DT01H00M00S'}); F = J.get('features') or []
+            if F:
+                x = F[0]; a = next(iter(x['assets'].values())); log(v, x['id'], 'fichiers :', list(x['assets']), a.get('type')); grib_infos(a['href'], 3); break
+    # page suivante d'une recherche (POST avec corps) et nombre d'éléments par variable pour le run complet le plus récent
+    for r in runs(6, 1):
+        J = cherche(**{'forecast:reference_datetime': I(r), 'forecast:variable': 'T_2M', 'forecast:perturbed': False}); n = len(J.get('features') or [])
+        if not n: continue
+        nxt = [l for l in J.get('links', []) if l.get('rel') == 'next']; log('page suivante :', json.dumps(nxt)[:600])
+        while nxt:
+            l = nxt[0]; q = S.request(l.get('method', 'GET'), l['href'], json=l.get('body'), timeout=30).json(); n += len(q.get('features') or []); nxt = [l for l in q.get('links', []) if l.get('rel') == 'next']
+        log(f'run {I(r)} : T_2M contrôle, {n} échéances'); break
 if __name__ == '__main__':
-    {'heures': heures, 'stac': stac, 'vitesse': vitesse}[sys.argv[1]]() if len(sys.argv) > 1 else sys.exit(__doc__)
-    for a in sys.argv[2:]: {'heures': heures, 'stac': stac, 'vitesse': vitesse}[a]()
+    if len(sys.argv) < 2: sys.exit(__doc__)
+    for a in sys.argv[1:]: {'heures': heures, 'stac': stac, 'stac2': stac2, 'vitesse': vitesse}[a]()
