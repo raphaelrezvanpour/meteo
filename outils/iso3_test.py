@@ -1,4 +1,6 @@
 """Essai hors ligne (aucun téléchargement) : iso 0 et limite pluie-neige des pas de 3 h ajoutés d'après GFS (modeles.densifie3, borne ISO3_MARGE).
+Règle du 18/12 (soir) : milieu des deux voisins + part de GFS dans le mélange de l'iso 0 (ici 1/3, comme IFS 0,30 / GFS 0,15) x écart de GFS,
+cet apport borné à ±150 m (avant : forme de GFS entière, bornée à 150 m hors de l'intervalle des voisins).
 
   python outils/iso3_test.py
 
@@ -29,7 +31,8 @@ def gz(T):   # « iso 0 » de GFS : seul l'écart à la moyenne de ses voisins c
     return v
 src = {'t': lambda T: np.full(n, -2.), 'tp': lambda T: np.full(n, (T - RI).total_seconds() / 36000), 'z0': gz}
 MO.fin_j7 = lambda r: fin
-aj = MO.densifie3(jours, src, np.zeros(n) + 45, np.zeros(n) + 5.8, fin=fin)
+PG = np.full((len(pas), n), 1 / 3)   # part de GFS dans le mélange, à chaque pas d'origine
+aj = MO.densifie3(jours, src, np.zeros(n) + 45, np.zeros(n) + 5.8, fin=fin, parts={'z0': PG, 'l7': PG})
 P = jours['pas']; k = P.index(159); ok = True
 def verif(c, m):
     global ok
@@ -37,10 +40,11 @@ def verif(c, m):
 z, l = [r[k] for r in jours['z0']], [r[k] for r in jours['l7']]
 print('pas ajoutés', aj, '; iso 0 à 159 h :', z, '; limite :', l)
 verif(159 in aj and 153 in aj, 'pas de 3 h ajoutés (153, 159 h)')
-verif(z[0] == 1460 + 150, f"Saint-Pierre : 1 610 m au plus (voisins 680 / 1 460 m), avant : {(680 + 1460) // 2 + 1500} m")
-verif(z[1] == round((1520 + 1560) / 2 + (1480 - 1540)), 'iso 0 régulier : creux de GFS gardé (1 480 m)')
-verif(z[2] == 3000 - 150, f"plongée de GFS bornée : 2 850 m (voisins 3 000 / 3 040 m), avant : {(3000 + 3040) // 2 - 3400} m")
-verif(l[0] == 1160 + 150 and l[2] == 2700 - 150, 'limite pluie-neige bornée de même (1 310 m, 2 550 m)')
+verif(z[0] == 1070 + 150, f"Saint-Pierre : 1 220 m (milieu 1 070 m + 150 m ; voisins 680 / 1 460 m), avant le 18/12 : 1 610 m, à l'origine {(680 + 1460) // 2 + 1500} m")
+verif(z[1] == round((1520 + 1560) / 2 + (1480 - 1540) / 3), 'iso 0 régulier : creux de GFS gardé au tiers (1 520 m)')
+verif(z[2] == 3020 - 150, f"plongée de GFS bornée : 2 870 m (voisins 3 000 / 3 040 m), avant : {(3000 + 3040) // 2 - 3400} m")
+verif(l[0] == 770 + 150 and l[2] == 2720 - 150, 'limite pluie-neige bornée de même (920 m, 2 570 m)')
+verif(all(abs(z[i] - (Z[i][156] + Z[i][162]) / 2) <= 150 for i in range(3)), 'jamais plus de 150 m du milieu des deux voisins')
 verif(l[3] is None, 'limite dont un voisin est inconnu : inconnue, comme avant')
 verif(all(jours['z0'][i][P.index(s)] == Z[i][s] for i in range(n) for s in (150, 156, 162, 168)), 'pas d\'origine inchangés')
 print('TOUT BON' if ok else 'IL Y A DES ÉCHECS'); sys.exit(0 if ok else 1)

@@ -49,7 +49,10 @@ if 'so' in J:
     verif(np.allclose(h0, h1, atol=.05 * len(aj) + .01), f'heures de soleil conservées (écart max {np.abs(h0 - h1).max():.2f} h)')
     verif((So <= 100.5).all(), 'ensoleillement <= 100 %')
 G0, G1 = np.array(avant['g'], 'f8'), A('g')
-verif(all(np.allclose(np.maximum(G1[:, P.index(s)], G1[:, P.index(s + 3)]), G0[:, pas.index(s + 3)], atol=1.01) for s in aj), 'rafale maxi de chaque fenêtre de 6 h conservée')
+W1 = A('w'); Wb = lambda s: np.max([W1[:, P.index(x)] for x in (s - 3, s, s + 3)], axis=0)   # vent moyen aux bouts des deux moitiés
+verif(all(np.allclose(np.maximum(G1[:, P.index(s)], G1[:, P.index(s + 3)]), np.maximum(G0[:, pas.index(s + 3)], np.ceil(Wb(s))), atol=1.01) for s in aj),
+      'rafale maxi de chaque fenêtre de 6 h conservée (ou relevée au vent moyen, borne du 18/12 : ' + str(sum(int((np.ceil(Wb(s)) > G0[:, pas.index(s + 3)] + 1).sum()) for s in aj)) + ' cas)')
+verif(all((G1[:, P.index(x)] >= np.maximum(W1[:, P.index(x)], W1[:, P.index(x) - 1]) - .01).all() for s in aj for x in (s, s + 3)), 'rafale des deux moitiés >= vent moyen à leurs bouts')
 verif(((A('c') >= 0) & (A('c') <= 100)).all() and (A('w') >= 0).all(), 'nuages 0-100 %, vent >= 0')
 T = A('t'); i0 = 0; print('  Ville 0, températures 138 -> 222 h :', [(s, T[i0, P.index(s)]) for s in P if 138 <= s <= 222])
 print('TOUT BON' if ok else 'IL Y A DES ÉCHECS')
