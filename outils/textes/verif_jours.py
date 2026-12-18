@@ -18,13 +18,16 @@ RQ = r'(toute la journée|du matin au soir|jusqu’en fin d’après-midi|en jou
 def qset(q):
     if q in QFIX: return set(QFIX[q])
     return {MOM[x] for x in re.split(r', | et ', q)}
-PREC = [('pluie verglaçante', 'v'), ('risque d’orage', 'p'), ('fortes chutes de neige', 'n'), ('de la pluie et de la neige mêlées', 'm'), ('un peu de pluie et neige mêlées', 'm'),
+PREC = [('de la pluie verglaçante', 'v'), ('pluie verglaçante', 'v'), ('un risque d’orage', 'p'), ('risque d’orage', 'p'), ('de fortes chutes de neige', 'n'), ('fortes chutes de neige', 'n'),
+        ('des averses', 'p'), ('de fortes averses', 'p'), ('de la pluie et de la neige mêlées', 'm'), ('un peu de pluie et neige mêlées', 'm'),
         ('quelques gouttes et flocons', 'm'), ('quelques gouttes possibles', 'p'), ('pluie et neige mêlées', 'm'), ('quelques averses possibles', 'p'), ('une averse possible', 'p'), ('quelques averses', 'p'), ('fortes averses', 'p'),
         ('averses', 'p'), ('quelques gouttes', 'p'), ('pluie faible', 'p'), ('pluie modérée', 'p'), ('pluie forte', 'p'), ('un peu de pluie', 'p'), ('de la pluie', 'p'), ('pluie', 'p'),
         ('quelques flocons', 'n'), ('un peu de neige', 'n'), ('de la neige', 'n'), ('neige', 'n')]
-RP = r'(?:^|, |avec |puis )(' + '|'.join(re.escape(w) for w, _ in PREC) + r') ' + RQ + r'(?: \(([^)]*)\))?'
-TYP = dict(PREC)
+# « ; » et « de nouveau » : phrase coupée par un moment sec, la fin de nuit d'abord (18/12) ; « …, forte le soir » : même pluie, autre intensité (moment par moment)
+RP = r'(?:^|, |avec |puis |; |de nouveau )(' + '|'.join(re.escape(w) for w, _ in PREC) + r'|(?:(?<=puis )|(?<=, ))(?:faible|modérée|forte)) ' + RQ + r'(?: \(([^)]*)\))?'
+TYP = dict(PREC); TYP.update({'faible': 'p', 'modérée': 'p', 'forte': 'p'})
 
+RLc = r'neige (?:dès [\d ]+ m(?:, (?:s’abaissant|remontant) à [\d ]+ m (?:en fin de nuit|dans la matinée|l’après-midi|en soirée)| puis [\d ]+ m)?|entre [\d ]+ et [\d ]+ m selon les heures)'
 def creneaux(j):
     R = j['rows']; H = [deg(x['t']) for x in R['h']]; n = len(H); out = []
     for i in range(n):
@@ -78,7 +81,8 @@ def verifie(lieu, nom, heure, jours):
         W = [o for o in L if o['q'] is not None]; z = next((o['z'] for o in L if o.get('z')), None)
         mm_ = [o for o in W if o['u'] == 'mm']; cm_ = [o for o in W if o['u'] == 'cm']
         # parties de précipitations de la phrase
-        parts = [(m.group(1), qset(m.group(2)), m.group(3), m.start(1)) for m in re.finditer(RP, ph)]
+        parts = [(('pluie ' + m.group(1)) if m.group(1) in ('faible', 'modérée', 'forte') else m.group(1), qset(m.group(2)), m.group(3), m.start(1)) for m in re.finditer(RP, ph)]
+        nty = collections.Counter(TYP[w] for w, _, _, _ in parts)
         mentionne = set()
         if W and not parts: err('pluie-absente', f"le tableau montre {', '.join(f'{o['h']} h {o['q']} {o['u']}' for o in W)} mais la phrase ne parle d'aucune pluie ni neige")
         if not W and parts: err('pluie-inventee', f"« {parts[0][0]} » mais aucun créneau ne montre de pluie ni de neige")
@@ -86,6 +90,8 @@ def verifie(lieu, nom, heure, jours):
             ty = TYP[w]
             cand = [o for o in W if (o['ty'] == 'n') == (ty == 'n')] if ty in 'np' else [o for o in W if o['ty'] in ('m', 'p', 'n')] if ty == 'm' else [o for o in W if o['ty'] == 'v']
             Pt = {o['per'] for o in cand}
+            # phrase en deux parties de même sorte (fin de nuit, puis le reste) : intensité et « quelques gouttes » jugés sur les créneaux de la partie
+            if nty[ty] > 1: cand = [o for o in cand if o['per'] in P]
             for p in P - Pt: err('moment-sans-pluie', f"« {w} … {[k for k, v in MOM.items() if v == p][0]} » mais aucun créneau {'de neige' if ty == 'n' else 'de pluie'} à ce moment (créneaux : {', '.join(f'{o['h']} h {o['q']} {o['u']}' for o in cand) or 'aucun'})")
             mentionne |= {(ty if ty in 'nv' else 'p', p) for p in P}
             # cumul entre parenthèses
@@ -100,17 +106,22 @@ def verifie(lieu, nom, heure, jours):
                 if m: ph_nd = num(m.group(1))
             # intensité
             niv = [NIV.get(o['ic']) for o in cand if NIV.get(o['ic']) is not None]
-            if w in ('pluie faible', 'pluie modérée', 'pluie forte') and niv:
-                # niveau de la moitié de l'eau : pictos des créneaux de pluie, pondérés par leurs mm (créneau sans picto de pluie : faible)
-                k = ['pluie faible', 'pluie modérée', 'pluie forte'].index(w); lv = sorted(((NIV.get(o['ic']) or 0), o['q']) for o in cand); h2 = sum(q for _, q in lv) / 2; c = 0
-                for med, q in lv:
-                    c += q
-                    if c >= h2: break
-                if k != med: err('intensite', f"« {w} » mais pictos {[(o['ic'], o['q']) for o in cand]} (niveau de la moitié de l'eau : {['faible', 'modérée', 'forte'][med]})")
-                if max(niv) > k and not re.search(r', (plus soutenue|forte) ', ph) and len(P) > 1: err('intensite', f"« {w} » sans « plus soutenue » mais un picto {['faible', 'modérée', 'forte'][max(niv)]}")
-            if w in ('averses', 'quelques averses', 'fortes averses') and niv:
-                k = {'quelques averses': 0, 'averses': 1, 'fortes averses': 2}[w]
-                if k != max(niv) and not ('flou' and w == 'averses'): err('intensite', f"« {w} » mais pictos {[o['ic'] for o in cand]}")
+            # intensité moment par moment (demande de Raph du 18/12 : « Pluie forte du matin au soir » sous quelques gouttes jusqu'à 13 h) : pour chaque moment
+            # dit, le mot doit être l'intensité de ses pictos de pluie (le plus fort du moment), à un cran près ; et un mot de pluie (pas « quelques gouttes »)
+            # seulement sur un moment de vraie pluie (picto de pluie : quantité × probabilité >= 0,5 mm) ; « quelques gouttes » : aucun picto de pluie d'au moins 1 mm.
+            # (Avant : intensité de la moitié de l'eau de toute la période, et « plus soutenue » exigé pour un picto plus fort.)
+            KW = {'pluie faible': 0, 'pluie modérée': 1, 'pluie forte': 2, 'quelques averses': 0, 'fortes averses': 2}
+            if w in KW or w in ('pluie', 'de la pluie', 'averses', 'des averses', 'de fortes averses'):
+                for p in sorted(P):
+                    vs = [o for o in W if o['per'] == p and o['vp'] and o['ty'] in ('p', 'm')]
+                    mo = [k for k, v in MOM.items() if v == p][0]
+                    if not vs: err('moment-sans-vraie-pluie', f"« {w} … {mo} » mais aucun picto de pluie à ce moment ({[(o['h'], o['ic'], o['q']) for o in W if o['per'] == p]})"); continue
+                    nv = [NIV.get(o['ic']) for o in vs if NIV.get(o['ic']) is not None]
+                    if w in KW and nv and abs(KW[w] - max(nv)) > 1: err('intensite-moment', f"« {w} … {mo} » mais pictos {[(o['h'], o['ic'], o['q']) for o in vs]} ({['faible', 'modérée', 'forte'][max(nv)]})")
+            if w == 'quelques gouttes':
+                for p in P:
+                    vs = [o for o in W if o['per'] == p and o['vp'] and o['ty'] in ('p', 'm') and o['q'] >= 1]
+                    if vs: err('intensite-moment', f"« quelques gouttes {[k for k, v in MOM.items() if v == p][0]} » mais picto de pluie {[(o['h'], o['ic'], o['q']) for o in vs]}")
             if w in ('averses', 'quelques averses', 'fortes averses', 'quelques averses possibles'):
                 ix = [i for i, o in enumerate(L) if o['q'] is not None]
                 if ix and all(b == a + 1 for a, b in zip(ix, ix[1:])) and not any(L[i]['ic'] in ('averse', 'nuitpluie') for i in ix): err('averses-continues', f"« {w} » mais la pluie est continue dans le tableau ({', '.join(f'{L[i]['h']} h {L[i]['q']:g} mm' for i in ix)}) : aucun créneau sec entre deux")
@@ -125,6 +136,18 @@ def verifie(lieu, nom, heure, jours):
             if o['q'] >= 1 and o['vp'] and (t, o['per']) not in mentionne and not (t == 'p' and ('m', o['per']) in mentionne) and parts and not re.search(r'mêlées? de neige', ph):
                 if not any(TYP[w] == 'm' and o['per'] in P for w, P, _, _ in parts):
                     err('moment-oublie', f"{o['h']} h : {o['q']:g} {o['u']} ({'neige' if t == 'n' else 'pluie'}) mais ce moment n'est pas dit")
+        # ordre chronologique (Raph, 18/12) : la fin de nuit vient en premier dans la journée ; citée après la matinée (ou après un autre moment, le ciel
+        # du jour…), on croit que c'est la nuit suivante. Hors limite pluie-neige (« s’abaissant à 1 200 m en fin de nuit ») et mention d'inversion.
+        # Seule exception : la nuit déjà dite en tête (« toute la journée », « jusqu’en fin d’après-midi ») ; « plus soutenue en fin de nuit » : toujours une erreur
+        po = re.sub(r'air plus doux en altitude .*', '', re.sub(RLc, '', ph)); i = po.find('en fin de nuit')
+        if i >= 0 and re.search(r'matin|journée|après-midi|soir|soleil|nuag|ciel|gris|brouillard|éclaircies', po[:i]) and not re.search(r'toute la journée|jusqu’en fin d’après-midi', po[:i]):
+            err('ordre', f"« en fin de nuit » après « {po[:i].strip()} » : la fin de nuit doit venir en premier")
+        if re.search(r', (plus soutenue|forte) en fin de nuit', po): err('ordre', "« plus soutenue / forte en fin de nuit » après d'autres moments")
+        # vent fort seulement en fin de nuit : dit en tête avec la fin de nuit (« avec un vent … », « Vent … en fin de nuit ») ; sinon en fin de phrase, sans moment
+        Lj = [o for o in L if o['per'] != 'n']; vn = bool(re.search(r'avec un vent |vent [^,;(]*en fin de nuit', ph))
+        nuitV = (max(o['g'] for o in L) >= 50 or max(o['w'] for o in L) >= 30) and Lj and len(Lj) < len(L) and max(o['g'] for o in Lj) < 50 and max(o['w'] for o in Lj) < 30
+        if vn and not nuitV: err('vent-nuit', f"vent dit en fin de nuit mais le reste de la journée a des rafales de {max(o['g'] for o in Lj) if Lj else '?'} km/h, vent {max(o['w'] for o in Lj) if Lj else '?'} km/h")
+        if nuitV and not vn: err('vent-nuit', f"vent notable seulement en fin de nuit ({[(o['h'], o['w'], o['g']) for o in L if o['per'] == 'n']}) mais la phrase ne le dit pas")
         # plus soutenue / forte <moment>
         m = re.search(r', (plus soutenue|forte) (en fin de nuit|le matin|l’après-midi|le soir)', ph)
         if m:
