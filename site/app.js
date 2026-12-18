@@ -1530,7 +1530,9 @@ const cu = v => v < .2 ? '0' : v < 1 ? `<${NB}1` : String(Math.round(v));
 const cuN = v => v < .05 ? '0' : v < 2 && Math.abs(v - Math.round(v)) >= .05 ? fr(r1(v)) : String(Math.round(v));
 // neige fraîche : cm de neige par mm d'eau selon la température de l'air pendant la chute (même table que la page Montagne, montagne.py « cmmm ») :
 // neige mouillée vers 0 °C (0,75 cm/mm, 0,6 au-dessus de +1 °C), neige plus légère par grand froid (1 cm/mm à −3 °C, 1,25 à −8 °C, 1,5 à −15 °C)
-const CMM = t => { const X = [-15, -8, -3, 0, 1], Y = [1.5, 1.25, 1, .75, .6]; if (t == null || !isFinite(t)) return .75; if (t <= X[0]) return Y[0]; if (t >= X[4]) return Y[4]; let i = 1; while (t > X[i]) i++; return Y[i - 1] + (Y[i] - Y[i - 1]) * (t - X[i - 1]) / (X[i] - X[i - 1]); };
+// 18/12 (Raph : « 3 cm par 2 °C, ça ne cumule pas ») : au-dessus de +1 °C, une partie fond en touchant le sol ; 0,3 cm/mm à +2 °C, plus rien à +3 °C
+// (avant : 0,6 cm/mm partout au-dessus de +1 °C, soit 1,8 cm pour 3 mm d'eau à +2 °C)
+const CMM = t => { const X = [-15, -8, -3, 0, 1, 2, 3], Y = [1.5, 1.25, 1, .75, .6, .3, 0]; if (t == null || !isFinite(t)) return .75; if (t <= X[0]) return Y[0]; if (t >= X[6]) return Y[6]; let i = 1; while (t > X[i]) i++; return Y[i - 1] + (Y[i] - Y[i - 1]) * (t - X[i - 1]) / (X[i] - X[i - 1]); };
 // part de neige selon la température au sol : tout en neige sous −0,5°, moitié à +1°, plus de neige au-dessus de +2,5°
 const NEI = t => Math.min(1, Math.max(0, (2.5 - t) / 3));
 const DEC = { t: b => Math.round((b / 3 - 40) * 10) / 10, r: b => Math.round(Math.exp(b / 255 * Math.log(501)) - 1) / 10, tp: b => Math.round(Math.exp(b / 255 * Math.log(2001)) - 1) / 10, h: b => Math.round(b / 2.5), pq: b => Math.round(b / 2.55), or: b => Math.round(b / 2.55), a: b => Math.round(b / 255 * 360), w: b => b, g: b => b };
@@ -1744,11 +1746,17 @@ const LNI = 150, isoOk = (iso, t, z) => iso != null && isFinite(iso) && !(t != n
 const capI = (v, iso, t, z) => v == null || !isoOk(iso, t, z) ? v : Math.min(v, iso - LNI);
 // arrondi au pas p qui ne repasse jamais au-dessus du plafond (iso 0 − LNI, capI) : 850 m sous un iso 0 de 1 000 m s'écrivait « 900 » (18/12)
 const capR = (v, iso, t, z, p) => v == null || !isoOk(iso, t, z) ? v : Math.min(v, Math.floor((iso - LNI) / p) * p);
-// ---------- bornes des modèles, puis plafond (18/12, vu par Raph : Saint-Pierre-de-Chartreuse, mardi 22) ----------
+// ---------- bornes des modèles contre iso 0 affiché (18/12, vu par Raph : Saint-Pierre-de-Chartreuse, mardi 22) ----------
 // « Neige dès » remontait de 800 à 1 000 m pendant que l'iso 0 descendait de 1 300 à 900 m, jusqu'à passer AU-DESSUS (1 000 m sous 950 m à 19 h).
-// Cause : la borne basse des parts de neige des modèles (lb, bornP) s'appliquait APRÈS le plafond iso 0 − LNI et pouvait le défaire. Les bornes gardent
-// leur rôle (descendre sous le plancher en isothermie, monter quand les modèles voient de la pluie plus haut), mais jamais au-dessus du plafond.
-const bornC = (v, o, iso, t, z) => capI(bornP(v, o), iso, t, z);
+// Cause : la limite suit les parts de neige de 5 modèles (lb / lh : IFS, ARPEGE, ICON, GFS et ICON-CH2, qui pèse lourd en montagne), l'iso 0 des
+// jours n'est mélangé que de 3 (IFS, ICON, GFS). 1er essai (plafonner la limite sous l'iso 0) : 19 cm de neige mardi, plus que n'importe quel modèle
+// (3 à 14 cm ; ICON et ICON-CH2 voyaient surtout de la pluie l'après-midi). Décision de Raph : la pluie ou la neige suit les modèles (bornes gardées
+// après le plafond, comme avant) et c'est l'iso 0 AFFICHÉ du créneau qui remonte à au moins LNI au-dessus de la limite (iso7, isoL).
+const bornC = (v, o) => bornP(v, o);
+// arrondi sous le plafond seulement quand la valeur brute y était déjà (v0 : avant arrondi) : une limite que les bornes ont placée plus haut reste telle quelle
+const capR2 = (r, v0, iso, t, z, p) => v0 == null || !isoOk(iso, t, z) || v0 > iso - LNI ? r : capR(r, iso, t, z, p);
+// iso 0 affiché à côté d'une limite (m) : au moins LNI au-dessus d'elle, arrondi aux 50 m au-dessus (jamais « neige dès 1 000 m » sous « iso 0 950 m »)
+const isoL = (v, L) => v == null || L == null || !isFinite(v) || v >= L + LNI ? v : Math.ceil((L + LNI) / 50) * 50;
 // ---------- plancher : limite au plus GXI sous l'iso 0 (18/12) ----------
 // Écart physique iso 0 − limite (70 % de neige) : ~150 m par air saturé (voir LNI), 200 à 400 m le plus souvent, jusqu'à 500-600 m par forte pluie
 // (la fonte refroidit l'air) ou par air sec (évaporation). Mesuré aux heures où AROME donne lui-même la limite (38, 73, 74, prévision du 17/12 15 h,
@@ -1791,7 +1799,7 @@ const lpnB = (c, S, t, iso, tl, z, o) => { const R = lpnR(c, S, t); if (!R) retu
 const bandeF = (B, iso, tl, z, o) => { const u = basI(B.hi, iso, tl, z, o) - B.hi; if (u > 0) B = { lo: B.lo + u, hi: B.hi + u };
   const g = gelS(B.hi, z, tl); if (g < B.hi) B = { lo: B.lo - (B.hi - g), hi: g };
   const d = B.hi - capI(B.hi, iso, tl, z); if (d > 0) B = { lo: B.lo - d, hi: B.hi - d };
-  const v = bornC(B.hi, o, iso, tl, z); return v !== B.hi ? { lo: B.lo + v - B.hi, hi: v } : B; };
+  const v = bornC(B.hi, o); return v !== B.hi ? { lo: B.lo + v - B.hi, hi: v } : B; };
 // ---------- part de neige des modèles (18/12, validé par Raph) ----------
 // Jours du mélange : la collecte tire des parts de neige que les modèles donnent eux-mêmes à leur relief (IFS, ARPEGE, ICON-EU, GFS, ICON-CH2) des
 // bornes de la limite des 70 % (lb : au moins, lh : au plus ; modeles.bornes_melange, même règle que la neige de chaque modèle de la fenêtre Scénarios).
@@ -3546,8 +3554,8 @@ const LN7M = 1500, lim7 = (c, S, d, o, z, b) => { if (z == null || !(o.R >= .2) 
     // z70 du pas : celle de la collecte (g.l7, profil IFS), sinon iso 0 − 300 m (− 375 m dès 1 mm/h, LNE)
     // gardée entre GXI et LNI sous l'iso 0 (basI, capI ; arrondi sans repasser sous le plancher, rndI, comme lpnK)
     const i0 = g.l7 && g.l7[k] != null ? g.l7[k] : z0 != null ? z0 - LNE(rh) : null; if (i0 == null) return null; const f = basI(-Infinity, ic, tl, z, { r: rh, h: g.h ? g.h[k] : null }), iz = Math.max(i0, f);
-    const vb = bornC(capI(gelS(iz, z, tl), ic, tl, z), { lb: g.lb ? g.lb[k] : null, lh: g.lh ? g.lh[k] : null }, ic, tl, z);   // parts de neige des modèles (bornP) : peuvent passer sous le plancher
-    v = Math.max(0, capR(rndI(vb, vb < f ? -Infinity : f, 100), ic, tl, z, 100)); }
+    const vb = bornC(capI(gelS(iz, z, tl), ic, tl, z), { lb: g.lb ? g.lb[k] : null, lh: g.lh ? g.lh[k] : null });   // parts de neige des modèles (bornP) : peuvent passer sous le plancher
+    v = Math.max(0, capR2(rndI(vb, vb < f ? -Infinity : f, 100), vb, ic, tl, z, 100)); }
   // arrondi à 100 m du même côté du lieu que le type du créneau (18/12) : neige au lieu -> chiffre au plus à l'altitude du lieu ; pluie ou mêlée -> au-dessus
   // (avant : 880 m arrondi à « 900 » au-dessus d'un village de 891 m enneigé, ou 860 m arrondi à « 900 » sous un créneau de pluie)
   const s7 = o.ne ? 2 : o.me ? 1 : 0; if (s7 === 2 && v > z && v - z < 100) v = Math.floor(z / 100) * 100; else if (s7 < 2 && v <= z && z - v < 100) v = Math.floor(z / 100) * 100 + 100;
@@ -4582,8 +4590,9 @@ const JN7 = (im, n) => (n ? JN7N[im] : JN7D[im]) || im;
 //   celui qui compte pour la neige et le gel en altitude), avec la mention « inversion » (détail du créneau, petit libellé sous la valeur de la ligne
 //   Iso 0, « Plus de données » d'Heure par heure ; phrase du jour : voir resume7).
 // Température lue à la même heure que l'iso 0 (o.tz : heure la plus arrosée d'un créneau pluvieux, voir grp7 ; sinon o.t).
-const iso7 = (o, z) => { const tz = o.tz ?? o.t, t = Math.round(tz), v = o.z0; if (v == null) return { v: null };
-  if (t >= 1 && (v < 50 || (z != null && v < z - 200))) return { v: null, inc: 1 };
+const iso7 = (o, z) => { const tz = o.tz ?? o.t, t = Math.round(tz); if (o.z0 == null) return { v: null };
+  if (t >= 1 && (o.z0 < 50 || (z != null && o.z0 < z - 200))) return { v: null, inc: 1 };
+  const v = isoL(o.z0, o.ln ?? o.lb ?? null);   // jamais sous la limite pluie-neige affichée du créneau (isoL)
   return { v, inv: inv7(tz, v, z) }; };
 // inversion d'après la température au lieu (t, °C) et l'iso 0 (v, m) :
 // - il gèle franchement au lieu (−1 °C ou moins, arrondi) et le 0 °C est au moins 200 m au-dessus : forcément plus doux entre les deux (règle d'avant,
@@ -4777,8 +4786,10 @@ function g10v2(S, c, pts, E) {
   const J = D.jours, L7 = J && J.l7 && J.l7[c.i] ? J.l7[c.i] : null;
   out.ln = pts.map(q => { if (out.z == null) return null; if (q.k != null) { if (!(q.R >= .1)) return null; const v = hpVal(S, c, q.k).ln; return v == null ? null : v; }
     if (!(q.R >= .2)) return null; const rh = q.R / q.dt, f = basI(-Infinity, q.Z, q.T, out.z, { r: rh, h: q.H }), v0 = L7 && L7[q.ji] != null ? capI(Math.max(L7[q.ji], f), q.Z, q.T, out.z) : q.Z != null ? q.Z - LNE(rh) : null;
-    const v = bornC(v0, { lb: J.lb && J.lb[c.i] ? J.lb[c.i][q.ji] : null, lh: J.lh && J.lh[c.i] ? J.lh[c.i][q.ji] : null }, q.Z, q.T, out.z);   // parts de neige des modèles, puis plafond (bornC)
-    return v == null ? null : Math.max(0, capR(rndI(v, v < f ? -Infinity : f, 50), q.Z, q.T, out.z, 50)); });
+    const v = bornC(v0, { lb: J.lb && J.lb[c.i] ? J.lb[c.i][q.ji] : null, lh: J.lh && J.lh[c.i] ? J.lh[c.i][q.ji] : null });   // parts de neige des modèles (bornP)
+    return v == null ? null : Math.max(0, capR2(rndI(v, v < f ? -Infinity : f, 50), v, q.Z, q.T, out.z, 50)); });
+  // iso 0 du graphique remonté au-dessus de la limite du même point (isoL)
+  pts.forEach((q, j) => { if (out.ln[j] != null && isoOk(q.Z, q.T, out.z)) q.Z = isoL(q.Z, out.ln[j]); });
   if (!E) return out;
   const M = E.M, T2 = Array.from({ length: M }, (_, m) => E.t2(m)), P6 = Array.from({ length: M }, (_, m) => E.p6(m));
   out.M = M; out.src = E.fam.map(f => f.nom).join(', ');
