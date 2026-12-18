@@ -1180,6 +1180,25 @@ ECH_NEIGE = (1 / 3., 3.)   # échelle de la courbe d'un modèle : bornée (une p
 LIEU_JOURS = os.environ.get('LIEU_JOURS', '1') != '0'   # LIEU_JOURS=0 : calcul d'avant (température −0,65 °C / 100 m, iso 0 IFS + ICON-EU + GFS, bornes lb / lh)
 LIEU = None   # essais (LIEU_GARDE=1) : dernier calcul « au lieu » (RL, PLF, iL, pas), lu par outils/village_jours_test.py
 ZL = None   # altitude de chaque point pour les jours « au lieu » (villes : commune, communes : village, sommets : sommet ; NaN ailleurs), posée par collecte.phase_fin
+# Vérifications du 18/12 au soir (essai sur les 34 746 communes, outils/village_jours_test.py) :
+#  - EST_DZ : un iso 0 ESTIMÉ (relief + T / GS : ARPEGE toujours, ou une échéance sans champ) est trop fragile pour voter : ARPEGE, relief 1 362 m,
+#    +2,2 °C et 48 à 97 % de neige à son relief, donnait 4,5 °C et 0 % de neige à Saint-Pierre (891 m). Relief à EST_DZ m au plus du lieu : sa propre
+#    part au relief vaut pour le lieu ; plus loin : il ne compte ni dans la neige (son eau reste comptée, partagée selon les autres modèles), ni dans
+#    l'iso 0 et la limite, ni dans la correction de température au lieu ;
+#  - CAL_PART : la courbe ne prend l'échelle d'un modèle que si sa part au relief est entre ces bornes (voir part_au_lieu) ;
+#  - TW_NEIGE : part de neige au plus TW_NEIGE[1] selon le thermomètre mouillé du lieu (température affichée, humidité des jours ; voir borne_tw).
+EST_DZ = 200.
+CAL_PART = (.03, .97)
+TW_NEIGE = ((1.2, 2., 3.), (1., .3, 0.))   # (thermomètre mouillé au lieu en °C, part de neige au plus)
+def est_loin(est, oro, ZL):
+    """Iso 0 estimé avec un relief à plus de EST_DZ m du lieu (EST_DZ None : règle coupée)."""
+    if EST_DZ is None: return np.zeros(np.shape(est), bool)
+    with np.errstate(invalid='ignore'): return np.asarray(est, bool) & ~(np.abs(np.asarray(oro, 'f8') - np.asarray(ZL, 'f8')) <= EST_DZ)[None, :]
+def borne_tw(pn, T, H):
+    """Part de neige (0 à 1) bornée par le thermomètre mouillé du lieu (Stull, température affichée T, humidité H ; 90 % si inconnue) : neige seule
+    possible jusqu'à 1,2 °C (air saturé : Raph, « par 1,1 ou 1,3 °C il peut tomber de la neige seule »), au plus 30 % à 2 °C, rien à 3 °C."""
+    with np.errstate(invalid='ignore'):
+        cap = np.interp(tw_stull(T, H), *TW_NEIGE); return np.where(np.isfinite(pn) & np.isfinite(np.asarray(T, 'f8')), np.minimum(pn, cap), pn)
 def courbe_neige(d):
     """Part de neige (0 à 1) selon d = iso 0 − lieu (m), COURBE_NEIGE ; NaN -> NaN."""
     return np.interp(np.asarray(d, 'f8'), *COURBE_NEIGE)
@@ -1191,7 +1210,7 @@ def part_au_lieu(d_lieu, p_r, d_rel, sous):
     neige que le modèle donne à son relief (0 à 1, NaN sans eau ou sans champ) ; sous : relief du modèle plus bas que le lieu (au moins p_r)."""
     p_r, d_rel = np.asarray(p_r, 'f8'), np.asarray(d_rel, 'f8')
     with np.errstate(invalid='ignore', divide='ignore'):
-        ok = np.isfinite(p_r) & (p_r > .03) & (p_r < .97) & (d_rel >= 150)
+        ok = np.isfinite(p_r) & (p_r > CAL_PART[0]) & (p_r < CAL_PART[1]) & (d_rel >= 150)
         e = np.where(ok, np.clip(d_rel / courbe_neige_inv(np.where(ok, p_r, .5)), *ECH_NEIGE), 1.)
         p = courbe_neige(np.asarray(d_lieu, 'f8') / e)
         p = np.where(np.asarray(sous, bool) & np.isfinite(p_r) & np.isfinite(p), np.fmax(p, p_r), p)
@@ -1230,13 +1249,15 @@ def lieu_jours(M, ZL, zA, du, GJ=None, TV=None):
                 # d'écart, air libre doux au-dessus d'un lac d'air froid où la pluie tombe sur un sol gelé)
                 tl = np.asarray(m['tl'], 'f8'); ok_ = np.isfinite(tl) & (ZL[None, :] >= oro)
                 tnew = np.where(ok_, tnew + np.clip(tl - tnew, -TL_ECART, TL_ECART), tnew)
-            dtv += W * sat * np.nan_to_num(tnew - told)
-            if os.environ.get('LIEU_GARDE'): R.setdefault('tlieu', {})[k] = (told + sat * (tnew - told)).astype('f4')   # essais : température du modèle au lieu
             z0ok = np.asarray(m.get('z0ok', np.zeros(nP, bool)), bool)
             iso = np.full_like(T, np.nan); est = np.zeros(T.shape, bool)
             for j in range(nP):
                 iso[j], est[j] = iso0_modele(m['z0'][j] if m.get('z0') is not None else None, T[j], oro[0], bool(z0ok[j]))
+            loin = est_loin(est, oro[0], ZL)   # iso 0 estimé et relief loin du lieu : ni correction de température, ni iso 0, ni neige (voir EST_DZ)
+            dtv += W * np.where(loin, 0., sat) * np.nan_to_num(tnew - told)
+            if os.environ.get('LIEU_GARDE'): R.setdefault('tlieu', {})[k] = (told + np.where(loin, 0., sat) * (tnew - told)).astype('f4')   # essais : température du modèle au lieu
             wi = np.where(np.isfinite(iso) & np.isfinite(T), W * np.where(est, sat, 1.), 0.)
+            R.setdefault('est', {})[k] = est
             S_ = np.asarray(m['s'], 'f8') if m.get('s') is not None else np.full_like(P, np.nan)
             pr0 = np.where(P >= .1, np.clip(S_ / np.maximum(P, 1e-6), 0, 1), np.nan); pr = np.full_like(pr0, np.nan); pr[:-1] = pr0[1:]   # début du pas
             R['iso'][k], R['wi'][k], R['pr'][k], R['oro'][k] = iso.astype('f4'), wi.astype('f4'), pr.astype('f4'), oro[0].astype('f4')
@@ -1245,7 +1266,7 @@ def lieu_jours(M, ZL, zA, du, GJ=None, TV=None):
             # est l'eau de neige / l'eau totale (parts_lieu), pas une moyenne de parts
             pe = np.full_like(P, np.nan); pe[:-1] = P[1:]; wp0 = np.nan_to_num(np.asarray(m['wp'], 'f8')) if m.get('wp') is not None else np.zeros_like(P); wp = np.zeros_like(wp0); wp[:-1] = wp0[1:]
             R.setdefault('pe', {})[k], R.setdefault('wp', {})[k] = pe.astype('f4'), wp.astype('f4')
-            num += wi * np.nan_to_num(iso); den += wi
+            wz = np.where(loin, 0., wi); num += wz * np.nan_to_num(iso); den += wz
     tv = np.ones(len(ZL), bool) if TV is None else np.asarray(TV, bool)
     R['dtv'] = np.where(tv[None, :] & np.isfinite(ZL)[None, :], dtv, np.nan).astype('f4'); R['z0'] = np.where(den > 0, num / np.maximum(den, 1e-9), np.nan).astype('f4')
     R['zl'] = ZL; return R
@@ -1262,7 +1283,10 @@ def parts_lieu(R, s=None):
     pk, n7, nz, den, ne, ee, nf, df, nw = {}, 0., 0., 0., 0., 0., 0., 0., 0.
     for k, iso in R['iso'].items():
         z = np.asarray(iso, 'f8') + s; oro = np.asarray(R['oro'][k], 'f8')[None, :]; w = np.asarray(R['wi'][k], 'f8')
-        p, e = part_au_lieu(z - ZL, R['pr'][k], z - oro, oro < ZL); pk[k] = np.where(w > 0, p, np.nan).astype('f4')
+        p, e = part_au_lieu(z - ZL, R['pr'][k], z - oro, oro < ZL)
+        es = np.asarray(R.get('est', {}).get(k, np.zeros(p.shape, bool)), bool); lo_ = est_loin(es, oro[0], ZL[0]); pr_ = np.asarray(R['pr'][k], 'f8')
+        p = np.where(es & ~lo_ & np.isfinite(pr_), pr_, p); w = np.where(lo_, 0., w)   # iso 0 estimé : sa part au relief s'il est proche du lieu, sinon il ne compte pas
+        pk[k] = np.where(w > 0, p, np.nan).astype('f4')
         ok = (w > 0) & np.isfinite(p); w = np.where(ok, w, 0.)
         n7 = n7 + w * np.nan_to_num(z - 300. * e); nz = nz + w * np.nan_to_num(z); den = den + w; nw = nw + w * np.nan_to_num(p)
         wp = np.where(ok, np.asarray(R['wp'][k], 'f8'), 0.); eau = wp * np.clip(np.nan_to_num(np.asarray(R['pe'][k], 'f8')), 0, None)
@@ -1733,7 +1757,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         # jours « au lieu » (voir lieu_jours) : température au lieu en air saturé, iso 0, part de neige et limite des 70 % de chaque modèle, mélangés
         # (température, iso 0, limite : poids de la température ; neige : eau de neige / eau, poids de la pluie) ; RL : relevé, PLF : parts (provisoires :
         # avec le glissement GEFS ; refaites après la correction du maxi / mini)
-        RL = PLF = None
+        RL = PLF = GJL = None
         if LJ is not None and LJ_ko is None and ZvI is not None:
             try:
                 t_ = time.time(); wc_ = np.array(C2W, 'f8')[:, iL]; wq_ = np.array(C2WP, 'f8')[:, iL]   # parts d'ICON-CH2 (température, pluie ; 0 après une erreur d'ICON-CH2)
@@ -1750,7 +1774,6 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                     M_[k_] = dict(t=np.array(L_['t'], 'f4'), oro=np.asarray(oro_, 'f8')[iL], z0=np.array(L_['z0'], 'f4'), z0ok=np.array(L_['z0ok'], bool), w=W_.astype('f4'), p=P_, s=np.array(L_['s'], 'f4'), wp=WP_.astype('f4'))
                 if 'ifs' in M_ and jours.get('tl') and len(jours['tl']) == len(la):
                     M_['ifs']['tl'] = np.array([[np.nan if x is None else x for x in jours['tl'][i]] for i in iL], 'f8').T
-                GJL = None
                 try:   # gradient du chemin d'avant (relief AROME -> village, collecte.communes) : le même, pour que la correction soit exacte
                     b_ = int(iL.max()) + 1; GJL = np.asarray(C.gradients(S, 0, b_, len(S['t']), run, jours)[1], 'f8')[iL].T
                 except Exception as e: print('jours au lieu : gradient local indisponible (GR) :', repr(e)[:120], flush=True)
@@ -1897,7 +1920,24 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 ZF = np.array([[np.nan if x is None else x for x in jours['z0mv'][i]] for i in iL], 'f8')[:, kk].T
                 PLF = parts_lieu(RL, np.where(np.isfinite(ZF) & np.isfinite(RL['z0']), ZF - RL['z0'], 0.))
                 PNa = np.array([[np.nan if x is None else x for x in r] for r in jours['pn']], 'f8')
-                PNa[np.ix_(iL, kk)] = np.where(np.isfinite(PLF['pn']), np.round(100 * PLF['pn']), np.nan).T
+                # thermomètre mouillé du lieu (borne_tw) : température telle que le site l'affichera (jours après biais et maxi / mini, ramenés au lieu
+                # comme collecte.communes, plus la correction en air saturé) et humidité des jours ; la part ne peut pas dire « neige » par un air trop doux
+                TJ = np.array([[np.nan if x is None else x for x in jours['t'][i]] for i in iL], 'f8')[:, kk].T
+                GJ_ = GJL if (GJL is not None and np.shape(GJL) == TJ.shape) else GR
+                TJ = TJ + GJ_ * np.nan_to_num(np.clip(np.asarray(zA, 'f8')[iL] - np.asarray(ZL, 'f8')[iL], -800, 800))[None, :] + np.nan_to_num(RL['dtv'])
+                HJ = np.array([[np.nan if x is None else x for x in jours['h'][i]] for i in iL], 'f8')[:, kk].T if (jours.get('h') and len(jours['h']) == len(la)) else np.full(TJ.shape, np.nan)
+                PNc = borne_tw(PLF['pn'], TJ, HJ)
+                print('jours au lieu : part de neige bornée par le thermomètre mouillé du lieu sur', int((np.nan_to_num(PNc) < np.nan_to_num(PLF['pn']) - .005).sum()), 'pas x lieux', flush=True)
+                PNa[np.ix_(iL, kk)] = np.where(np.isfinite(PNc), np.round(100 * PNc), np.nan).T
+                # même borne pour la limite publiée (lieu au-dessus de la limite <=> part >= 70 %) : la limite ne descend pas sous l'altitude où le thermomètre
+                # mouillé du lieu, refroidi de GS par mètre en montant, retombe à la valeur où la borne vaut 70 %
+                tw70 = float(np.interp(-.7, [-x for x in TW_NEIGE[1]], TW_NEIGE[0]))
+                with np.errstate(invalid='ignore'): zmin = np.asarray(ZL, 'f8')[iL][None, :] + (tw_stull(TJ, HJ) - tw70) / GS
+                L7a = np.array([[np.nan if x is None else x for x in r] for r in jours['l7']], 'f8'); l7o = L7a[np.ix_(iL, kk)].T
+                l7n = np.where(np.isfinite(l7o) & np.isfinite(zmin) & (zmin > l7o), np.ceil(zmin), l7o); L7a[np.ix_(iL, kk)] = l7n.T
+                ecl = lambda X: [[None if not np.isfinite(x) else int(round(float(x))) for x in r] for r in X]
+                jours['l7'] = ecl(L7a); BLa = np.array([[np.nan if x is None else x for x in r] for r in jours['lb']], 'f8'); BLa[np.ix_(iL, kk)] = l7n.T; jours['lb'] = ecl(BLa); jours['lh'] = ecl(BLa)
+                PLF = dict(PLF, pn_brut=PLF['pn'], pn=PNc.astype('f4'))
                 jours['pn'] = [[None if not np.isfinite(x) else int(x) for x in r] for r in PNa]
                 if os.environ.get('LIEU_GARDE') and LIEU is not None: LIEU['PLF'] = PLF
                 FJ['pk'] = {}

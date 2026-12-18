@@ -70,6 +70,25 @@ def type_neuf(PN, T, R):
 Tav, Tap = village(Jav, False), village(Jap, True); Rav, Rap = eau(Jav), eau(Jap)
 TYav, TYap = type_avant(Jav, Tav, Rav), type_neuf(M(Jap, 'pn'), Tap, Rap)
 
+# ---------------- variantes de réglage (vérifications du 18/12 au soir), refaites hors du mélange à partir du relevé (parts_lieu), mêmes températures
+ipf = {int(x): j for j, x in enumerate(Jap['pas'])}; kk = [ipf[int(x)] for x in pasO]; iLa = np.array(iL)
+ZF = M(Jap, 'z0mv')[iLa][:, kk].T; SH = np.where(np.isfinite(ZF) & np.isfinite(RL['z0']), ZF - RL['z0'], 0.)
+TL_ = Tap[iLa][:, kk].T; HL_ = M(Jap, 'h')[iLa][:, kk].T; RL_ = Rap[iLa][:, kk].T; ZLl = ZT[iLa][None, :]
+def variante(cal=(.03, .97), ech=(1 / 3., 3.), est=None, tw=False):
+    MO.CAL_PART, MO.ECH_NEIGE, MO.EST_DZ = cal, ech, est
+    P_ = MO.parts_lieu(RL, SH); pn = P_['pn']; l7 = P_['l7'].astype('f8')
+    if tw:
+        pn = MO.borne_tw(pn, TL_, HL_); tw70 = float(np.interp(-.7, [-x for x in MO.TW_NEIGE[1]], MO.TW_NEIGE[0]))
+        with np.errstate(invalid='ignore'): zmin = ZLl + (MO.tw_stull(TL_, HL_) - tw70) / MO.GS
+        l7 = np.where(np.isfinite(l7) & np.isfinite(zmin) & (zmin > l7), zmin, l7)
+    MO.CAL_PART, MO.ECH_NEIGE, MO.EST_DZ = (.03, .97), (1 / 3., 3.), 200.
+    return dict(pn=100 * pn, l7=l7, pk=P_['pk'])
+VAR = dict(V0=dict(), V1=dict(est=200.), V2=dict(est=200., tw=True), V3=dict(est=200., tw=True, ech=(1 / 3., 1.5)), V4=dict(est=200., tw=True, cal=(.1, .9)),
+           V5=dict(est=200., tw=True, ech=(1 / 3., 1.5), cal=(.1, .9)))
+NV = dict(V0='version précédente (part brute, ARPEGE estimé compté)', V1='+ iso 0 estimé : part au relief si proche, sinon hors neige', V2='V1 + borne du thermomètre mouillé',
+          V3='V2 + échelle <= 1,5', V4='V2 + échelle seulement si part au relief 10-90 %', V5='V2 + échelle <= 1,5 et part 10-90 %')
+RV = {k: variante(**v) for k, v in VAR.items()}
+
 # ---------------- Saint-Pierre-de-Chartreuse, pas par pas
 p = iS; q = iL.index(p); ipo = {s: j for j, s in enumerate(pasO)}
 print(f'\n===== {NOM} (village {ZT[p]:.0f} m, relief AROME {za[p]:.0f} m) ; jours du run IFS {Jap["run"]} ; {JOUR}, heure de Paris', flush=True)
@@ -91,6 +110,7 @@ for j, s in enumerate(Jap['pas'][:-1]):
     pn = M(Jap, 'pn')[p, j]; l7 = M(Jap, 'l7')[p, j]; z0 = M(Jap, 'z0')[p, j]
     print(f'   MÉLANGE    : T {Tap[p, j]:.1f} °C (correction air saturé {np.nan_to_num(M(Jap, "dtv")[p, j]):+.2f}) ; iso 0 {z0:.0f} m ; part de neige {pn:.0f} % ; limite des 70 % {l7:.0f} m ;',
           f'lieu {"au-dessus de" if ZT[p] >= l7 else "sous"} la limite -> {TXT[int(TYap[p, j])]}' + (f', {r:.1f} mm d\'eau' if r >= .05 else ''))
+    if jo is not None: print('   variantes  : ' + ' ; '.join(f'{k} {RV[k]["pn"][jo, q]:.0f} %' for k in RV) + f' (V0 = version précédente ; retenue : V2)')
     print(f'   AVANT      : T {Tav[p, j]:.1f} °C ; iso 0 {M(Jav, "z0")[p, j]:.0f} m ; limite l7 {M(Jav, "l7")[p, j]:.0f} m, bornes {M(Jav, "lb")[p, j]:.0f} / {M(Jav, "lh")[p, j]:.0f} m -> {TXT[int(TYav[p, j])]}')
     if r >= .05: tot[int(TYap[p, j])] = tot.get(int(TYap[p, j]), 0) + r; tot[10 + int(TYav[p, j])] = tot.get(10 + int(TYav[p, j]), 0) + Rav[p, j]
 print(f'\n{JOUR} au village : ' + ', '.join(f'{TXT[k]} {v:.1f} mm' for k, v in sorted(tot.items()) if k < 10) + ' (avant : ' + ', '.join(f'{TXT[k - 10]} {v:.1f} mm' for k, v in sorted(tot.items()) if k >= 10) + ')')
@@ -121,4 +141,38 @@ if MODE == 'communes':
         # « neige à +2 °C ou plus » et « pluie à 0 °C ou moins » (pas pluvieux), avant / après
         for nom_, T_, Y_ in (('avant', Tav, A_), ('après', Tap, B_)):
             T2 = T_[c][:, vis]; print(f'  {nom_} : neige à +2 °C ou plus {int(((Y_ == 2) & (T2 >= 2)).sum())} ; pluie à 0 °C ou moins {int(((Y_ == 0) & (T2 <= 0)).sum())} ; mêlée {int((Y_ == 1).sum())}')
+if MODE == 'communes':
+    # pas « visibles » (au-delà d'AROME, jusqu'à 168 h), communes seulement, aux pas d'origine
+    visO = np.array([(RI + dt.timedelta(hours=float(x))) > now + dt.timedelta(hours=42) and x <= 168 for x in pasO]); cm_ = np.array([i >= nV for i in iL])
+    pl_ = (np.nan_to_num(RL_) >= .1) & visO[:, None] & cm_[None, :]; tyA = TYav[iLa][:, kk].T; Tw_ = MO.tw_stull(TL_, HL_)
+    def ty_(pn): t = np.where(pn >= 70, 2, np.where(pn >= 30, 1, 0)); return np.where(TL_ <= -5, 2, np.where(TL_ >= 8, 0, t))
+    print('\n===== variantes (communes, pas pluvieux visibles :', int(pl_.sum()), ')')
+    for k, R_ in RV.items():
+        t = ty_(R_['pn']); m = pl_ & np.isfinite(R_['pn'])
+        inc = m & (((ZLl >= R_['l7']) & (R_['pn'] < 70)) | ((ZLl < R_['l7']) & (R_['pn'] >= 70)))
+        print(f'{k} {NV[k]} : pluie / mêlée / neige {[int((m & (t == x)).sum()) for x in range(3)]} ; neige à +2 °C ou plus {int((m & (t == 2) & (TL_ >= 2)).sum())} ; '
+              f'pluie -> mêlée {int((m & (tyA == 0) & (t == 1)).sum())}, pluie -> neige {int((m & (tyA == 0) & (t == 2)).sum())} ; incohérences limite / part {int(inc.sum())}')
+    # 1) neige à +2 °C ou plus, version précédente (V0)
+    R0 = RV['V0']; t0_ = ty_(R0['pn']); A1 = pl_ & (t0_ == 2) & (TL_ >= 2)
+    def q(x): x = x[np.isfinite(x)]; return np.round(np.percentile(x, [10, 50, 90]), 1) if x.size else '-'
+    print(f'\n[1] neige à +2 °C ou plus (V0) : {int(A1.sum())} cas ; T {q(TL_[A1])} ; humidité {q(HL_[A1])} ; thermomètre mouillé {q(Tw_[A1])} ; '
+          f'dont Tw <= 1 °C (air sec : physique) {int((A1 & (Tw_ <= 1)).sum())}, Tw >= 1,5 °C {int((A1 & (Tw_ >= 1.5)).sum())}')
+    z0m = M(Jap, 'z0')[iLa][:, kk].T; print(f'    iso 0 − lieu {q((z0m - ZLl)[A1])} m ; lieu − limite {q((ZLl - R0["l7"])[A1])} m ; part {q(R0["pn"][A1])} % ; altitude du lieu {q(np.broadcast_to(ZLl, A1.shape)[A1])} m')
+    def porteur(R_, m):   # modèle qui apporte le plus d'eau de neige (eau x poids de la pluie x part au lieu)
+        ks = list(R_['pk']); X = np.array([np.nan_to_num(RL['wp'][k] * np.clip(np.nan_to_num(RL['pe'][k]), 0, None) * R_['pk'][k] / 100 * 100) for k in ks])
+        i = np.argmax(X, 0); return {NOMS[k]: int((m & (i == j)).sum()) for j, k in enumerate(ks)}
+    print('    modèle qui porte le plus de neige :', porteur(R0, A1))
+    dep = np.array([CO[i - nV][2] if i >= nV else 'ville' for i in iL]); u, c = np.unique(np.broadcast_to(dep[None, :], A1.shape)[A1], return_counts=True)
+    print('    départements :', ', '.join(f'{a} {b}' for a, b in sorted(zip(u, c), key=lambda x: -x[1])[:10]))
+    # 2) pluie -> mêlée (V0)
+    A2 = pl_ & (tyA == 0) & (t0_ == 1)
+    print(f'\n[2] pluie -> mêlée (V0) : {int(A2.sum())} cas ; part {q(R0["pn"][A2])} % (30-40 % : {int((A2 & (R0["pn"] < 40)).sum())}) ; T {q(TL_[A2])} (2 à 4 °C : {int((A2 & (TL_ >= 2) & (TL_ <= 4)).sum())}) ; Tw {q(Tw_[A2])}')
+    print('    modèle qui porte le plus de neige :', porteur(R0, A2))
+    if 'ifs' in RL['iso']:
+        zi = RL['iso']['ifs'].astype('f8') + SH; _, e = MO.part_au_lieu(zi - ZLl, RL['pr']['ifs'], zi - RL['oro']['ifs'][None, :], RL['oro']['ifs'][None, :] < ZLl)
+        print(f'    échelle de la courbe d\'IFS dans ces cas {q(e[A2])} ; > 1,5 : {int((A2 & (e > 1.5)).sum())} ; IFS part au lieu {q(R0["pk"]["ifs"][A2] * 100)} % contre ICON-EU {q(R0["pk"]["icon"][A2] * 100) if "icon" in R0["pk"] else "-"} %')
+    # 3) ARPEGE (iso 0 estimé)
+    if 'arp' in RL['iso']:
+        loin = MO.est_loin(RL['est']['arp'], RL['oro']['arp'], ZT[iLa]); eA = pl_ & (np.nan_to_num(RL['pe']['arp']) >= .1)
+        print(f'\n[3] ARPEGE : pas pluvieux où il fait tomber de l\'eau {int(eA.sum())} ; iso 0 estimé et relief à plus de 200 m du lieu (hors neige) {int((eA & loin).sum())} ; relief proche (sa part au relief) {int((eA & ~loin).sum())}')
 print('\nfini en', round(time.time() - t0), 's', flush=True)
