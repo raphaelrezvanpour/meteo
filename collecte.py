@@ -850,9 +850,10 @@ def ne_json(o, P, a, b):
     ne[jour] : null si aucun modèle ne voit de neige dans le département ce jour-là ; sinon une liste alignée sur mods[jour], chaque élément null
     (pas de neige pour ce modèle) ou [nuit, matin, après-midi, soir] (dixièmes de cm, liste sur les communes) ;
     à partir du 5e jour, comme la pluie de x, un seul champ : la neige du jour. Fichiers sans neige : rien de plus (« ne » absent).
-    me : même forme, eau tombée en pluie et neige mêlées (dixièmes de mm ; le site la compte en mm, jamais en cm : elle tient peu). Absent sans mêlée."""
+    me : même forme, eau tombée en pluie et neige mêlées (dixièmes de mm ; le site la compte en mm, jamais en cm : elle tient peu). Absent sans mêlée.
+    nw : même forme que ne (mêmes modèles), eau tombée en neige (dixièmes de mm) : eau du moment (x) = nw + me + pluie, à l'arrondi près."""
     qp = lambda A: [None if not np.isfinite(v) else int(round(max(0., float(v)) * 10)) for v in A]   # dixièmes de cm, sans paliers : cases et total s'accordent
-    for cle in ('ne', 'me'):
+    for cle in ('ne', 'me', 'nw'):
         NE = P.get(cle) or {}; L = []
         for n, D in enumerate(o['jours']):
             J = []
@@ -920,7 +921,7 @@ def par_modele_ecrire(CO, nV, run, jours):
         else:
             import fiab_v3 as F3
             o = par_modele_json({**P, 'v': {k: v[:, nV + ix] for k, v in P['v'].items()}, 'fi': {k: v[:, nV + ix] for k, v in P['fi'].items()},
-                                 'ne': {k: v[:, nV + ix] for k, v in (P.get('ne') or {}).items()}, 'me': {k: v[:, nV + ix] for k, v in (P.get('me') or {}).items()},
+                                 'ne': {k: v[:, nV + ix] for k, v in (P.get('ne') or {}).items()}, 'me': {k: v[:, nV + ix] for k, v in (P.get('me') or {}).items()}, 'nw': {k: v[:, nV + ix] for k, v in (P.get('nw') or {}).items()},
                                  **({'w2': np.asarray(P['w2'])[nV + ix]} if P.get('w2') is not None else {}),
                                  'f3': {k: F3.tranche(v, nV + ix) for k, v in (P.get('f3') or {}).items()}}, 0, len(ix), run, jours['run'] if jours else None)
         f = f'{OUT}/m/{d}.json'; json.dump(o, open(f, 'w'), separators=(',', ':')); tot += os.path.getsize(f); n += 1

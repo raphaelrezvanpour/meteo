@@ -631,7 +631,7 @@ def par_modele(FH, FJ, n, glis=None):
     PZ = ZoneInfo('Europe/Paris'); loc = lambda T: T.astimezone(PZ)
     def tab(L):   # liste (pas) de tableaux ou None -> pas x points (NaN)
         return np.array([np.full(n, np.nan, 'f4') if x is None else np.asarray(x, 'f4') for x in L], 'f4')
-    out = dict(jours=[], mode=[], nh=[], mods=[], ens=[], v={}, fi={}, f3={}, f3src={}, ech=[], h3={}, ne={}, me={})   # f3 : écarts bruts pour la fiabilité v3 (fiab_v3.py) ; ne : neige par moment
+    out = dict(jours=[], mode=[], nh=[], mods=[], ens=[], v={}, fi={}, f3={}, f3src={}, ech=[], h3={}, ne={}, me={}, nw={})   # f3 : écarts bruts pour la fiabilité v3 (fiab_v3.py) ; ne : neige par moment
     DZ = dt_village(n); W2 = np.asarray(FJ['w2'], 'f8') if FJ and FJ.get('w2') is not None else None
     if FJ and FJ.get('w2') is not None: out['w2'] = np.asarray(FJ['w2'], 'f4')   # part d'ICON-CH2 à chaque point (texte du rôle des modèles)
     blocs = []
@@ -743,11 +743,12 @@ def par_modele(FH, FJ, n, glis=None):
                 except Exception as e: print('par modèle : pas de 3 h indisponibles pour', D, k, ':', repr(e)[:150], flush=True)
             brut[k] = dict(r=M4.sum(0), tx=tx, tn=tn, mo=M4); gard.append(k)
             with np.errstate(all='ignore'):   # fiabilité v3 : pluie de chaque pas, maxi et mini sans l'écart constant du modèle, neige (cm) selon l'iso 0 (règle du site)
-                Pc = np.clip(np.nan_to_num(Pk), 0, None); _, CH, ME = neige(F, k, ir, Pc, dur)   # cm par mm : table CMM du site ; mêlée : 0 cm (elle tient peu)
+                Pc = np.clip(np.nan_to_num(Pk), 0, None); TY, CH, ME = neige(F, k, ir, Pc, dur); NW = np.where(TY == 2, Pc, 0.)   # NW : eau tombée en neige (mm)   # cm par mm : table CMM du site ; mêlée : 0 cm (elle tient peu)
                 cm = np.nansum(CH, 0); c4 = np.array([np.nansum(CH[mo == q], 0) for q in range(4)]); m4 = np.array([np.nansum(ME[mo == q], 0) for q in range(4)])
             v3[k] = dict(r=np.where(ok, Pc.sum(0), np.nan), tx=np.where(ok, tx - off, np.nan), tn=np.where(ok, tn - off, np.nan), h=Pc, cm=np.where(ok, cm, np.nan),
                          cm4=np.where(ok, c4, np.nan), me=np.where(ok, m4.sum(0), np.nan), nom=NOMS3.get(k, k), w=poids_t(k, mode, W2 if mode == 'j' else None))
             if (c4 >= .05).any(): out['ne'][(D, k)] = np.where(ok, c4, np.nan).astype('f4')   # fenêtre Scénarios : neige de chaque moment (rien si aucune)
+            if (c4 >= .05).any(): out['nw'][(D, k)] = np.where(ok, np.array([np.nansum(NW[mo == q], 0) for q in range(4)]), np.nan).astype('f4')   # eau de cette neige (fenêtre Scénarios : « 5 cm / 6 mm d'eau »)
             if (m4 >= .05).any(): out['me'][(D, k)] = np.where(ok, m4, np.nan).astype('f4')   # et eau de la pluie et neige mêlées de chaque moment (mm)
         if not gard: continue
         w3 = [0., 0., 0.]; ech = (dt.date.fromisoformat(D) - loc((FH or FJ)['T'][0] - dt.timedelta(hours=1)).date()).days

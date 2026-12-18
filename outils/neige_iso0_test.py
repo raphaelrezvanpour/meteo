@@ -88,6 +88,10 @@ import collecte as C
 o = dict(jours=P['jours'], mods=P['mods']); C.ne_json(o, P, 0, n); j = o['jours'].index(D); m = o['mods'][j].index('icon')
 verifie(f'ne_json : ICON, 22/12 (5e jour : neige du jour seule) en dixièmes de cm ({o["ne"][j][m][0]}) ; champ « me » écrit (mêlée en dixièmes de mm)', o['ne'][j][m][0][0] > 50 and 'me' in o and o['me'][j] is not None)
 
+o2 = dict(jours=P['jours'], mods=P['mods']); C.ne_json(o2, P, 0, n); j2 = o2['jours'].index(D); m2 = o2['mods'][j2].index('icon')
+ew = P['v'][(D, 'icon')][2:6, 0].sum(); nw_ = o2['nw'][j2][m2][0][0] / 10; me_ = (o2['me'][j2][m2][0][0] / 10) if o2.get('me') and o2['me'][j2] and o2['me'][j2][m2] else 0
+verifie(f'nw (eau tombée en neige, fenêtre Scénarios) : ICON point 0 : neige {nw_} mm + mêlée {me_} mm <= eau {ew:.1f} mm ; cm / eau de neige = table CMM ({o2["ne"][j2][m2][0][0] / 10} cm)',
+        'nw' in o2 and 0 < nw_ <= ew + .05 and abs(o2['ne'][j2][m2][0][0] / 10 - nw_ * float(MO.CMM(1.0 - 1.5 * 0))) < 1.5)
 print('3. Mélange de bout en bout (sources synthétiques) : les champs arrivent jusqu\'à par_modele')
 RIs = '2026-12-18T00:00:00Z'; R0s = '2026-12-18T06:00:00Z'; RIx = MO.heure(RIs)
 pas = list(range(3, 145, 3)) + list(range(150, 241, 6)); n = 3; LA = np.array([45.34, 45.2, 45.1]); LO = np.array([5.82, 5.7, 5.6])
