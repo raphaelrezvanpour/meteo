@@ -43,11 +43,12 @@ def relief_arome(run, la, lo):
 # ---------------- ARPEGE 0,1°
 GA = ['000H012H', '013H024H', '025H036H', '037H048H', '049H060H', '061H072H', '073H084H', '085H096H']
 def arpege(la, lo):
-    t0 = time.time(); now = dt.datetime.now(UTC)
-    for i in range(1, 6):
-        d = now - dt.timedelta(hours=6 * i - 2); z = d.hour // 6 * 6; run = f'{d:%Y-%m-%d}T{z:02d}:00:00Z'
-        if C.existe(f'{run}/arpege/01/SP1/arpege__01__SP1__{GA[3]}__{run}.grib2'): break
-    else: print('ARPEGE : aucun run', flush=True); return None
+    # run : le plus récent COMPLET (paquet 085H096H publié), en partant du cycle en cours (sondes.arpege, 18/12). Avant : seulement les runs d'au moins
+    # 4 h (now − 4 h) et complets jusqu'à 48 h : le run de 12 UTC, complet vers 15 h 16 UTC, n'était jamais pris avant 16 h (collecte de 15 h 48 du 18/12)
+    import sondes
+    t0 = time.time(); r = sondes.arpege()
+    if r is None: print('ARPEGE : aucun run complet', flush=True); return None
+    run = iso(r)
     R0 = heure(run); out = {k: {} for k in ('t', 'tp', 'sn', 'g', 'w', 'cl', 'cm', 'ch')}; NEB = {'lcc': 'cl', 'mcc': 'cm', 'hcc': 'ch'}; sp2 = False
     for gr in GA:
         p = f'{run}/arpege/01/SP1/arpege__01__SP1__{gr}__{run}.grib2'
@@ -150,19 +151,29 @@ def gefs_dispersion(la, lo, de=6, fin=204):
 
 # ---------------- ICON-EU (DWD, CC BY 4.0) : nouvelle arborescence v1, grille native (icosaèdre) -> point le plus proche
 DW = 'https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p'
+# ICON-EU, 18/12 : la partie a dépassé son budget de 9 min à 15 h 48 UTC (run de 06 UTC, ~1 000 fichiers entiers chez le DWD, une connexion TLS neuve
+# par fichier, pendant que le DWD publiait le run de 12 UTC : 85 à 134 s d'habitude, 222 à 443 s certains passages, plus de 9 min ce jour-là). Essai du
+# 18/12 (outils/fraicheur_mesure.py vitesse) : 120 fichiers en 13,5 s avec une connexion par fichier, 2,2 s avec une session gardée. Donc :
+#  - session HTTP gardée (sondes.session : connexions réutilisées, 32 au plus) et délais plus courts (connexion 15 s, lecture 60 s) ;
+#  - run : le plus récent COMPLET (T_2M à +120 h), en partant du cycle en cours (sondes.icon ; avant : runs d'au moins 4 h seulement) ;
+#  - budget interne ICON_BUDGET (s, défaut 390) : les champs facultatifs (nuages, iso 0, neige) sont sautés s'il est dépassé, plutôt que de perdre
+#    toute la partie (reprise du passage précédent, plus vieille) ; la partie est alors « incomplète » (pas gardée en cache) mais utilisée.
+ICON_BUDGET = float(os.environ.get('ICON_BUDGET', 390))
 def icon_eu(la, lo):
-    t0 = time.time(); now = dt.datetime.now(UTC); from scipy.spatial import cKDTree
-    for i in range(1, 6):
-        d = now - dt.timedelta(hours=6 * i - 2); z = d.hour // 6 * 6; run = f'{d:%Y-%m-%d}T{z:02d}:00'
-        if requests.head(f'{DW}/T_2M/r/{run}/s/PT120H00M.grib2', timeout=30).status_code == 200: break
-    else: print('ICON-EU : aucun run', flush=True); return None
+    t0 = time.time(); from scipy.spatial import cKDTree; import sondes
+    r0 = sondes.icon()
+    if r0 is None: print('ICON-EU : aucun run complet', flush=True); return None
+    run = f'{r0:%Y-%m-%dT%H}:00'; S_ = sondes.session(); reste = lambda: ICON_BUDGET - (time.time() - t0)
     def champ(p, h):
         for essai in range(4):
             try:
-                q = requests.get(f'{DW}/{p}/r/{run}/s/PT{h:03d}H00M.grib2', timeout=90); q.raise_for_status(); g = ec.codes_new_from_message(q.content)
+                q = S_.get(f'{DW}/{p}/r/{run}/s/PT{h:03d}H00M.grib2', timeout=(15, 60)); q.raise_for_status(); g = ec.codes_new_from_message(q.content)
                 v = ec.codes_get_values(g).astype('f4'); typ = ec.codes_get(g, 'gridType'); ec.codes_release(g); return v, typ
             except Exception as e: err = e; time.sleep(3 * (essai + 1))
         raise RuntimeError(f'ICON-EU {p} {h} {err!r}'[:160])
+    def facultatif(nom):   # assez de temps pour un champ facultatif ? (sinon : sauté, dit dans le journal)
+        if reste() > 0: return True
+        print(f'ICON-EU {nom} : sauté (budget interne de {ICON_BUDGET:.0f} s dépassé : {time.time() - t0:.0f} s)', flush=True); return False
     v, typ = champ('T_2M', 0)
     if typ == 'unstructured_grid':
         cla, _ = champ('CLAT', 0); clo, _ = champ('CLON', 0); cl = np.radians(cla)
@@ -172,9 +183,11 @@ def icon_eu(la, lo):
     pas = list(range(1, 79)) + list(range(81, 121, 3))
     if os.environ.get('HEURES'): pas = [h for h in pas if h <= int(os.environ['HEURES']) + 6]   # mode rapide
     def un(h): return h, {k: pt(champ(p, h)[0]) for k, p in (('t', 'T_2M'), ('tp', 'TOT_PREC'), ('g', 'VMAX_10M'), ('u', 'U_10M'), ('v', 'V_10M'))}
-    with ThreadPoolExecutor(10) as ex: R = dict(ex.map(un, pas))
+    with ThreadPoolExecutor(12) as ex: R = dict(ex.map(un, pas))
+    print('ICON-EU', run, ': température, pluie, vent en', round(time.time() - t0), 's', flush=True)
     neb = {'cl': {}, 'cm': {}, 'ch': {}}
     try:
+        if not facultatif('nuages'): raise RuntimeError('budget')
         hn = [h for h in pas if h <= 72]
         def nb(h): return h, {k: pct(pt(champ(p, h)[0])) for k, p in (('cl', 'CLCL'), ('cm', 'CLCM'), ('ch', 'CLCH'))}
         with ThreadPoolExecutor(10) as ex:
@@ -185,14 +198,14 @@ def icon_eu(la, lo):
     try: oro = pt(champ('HSURF', 0)[0])
     except Exception: oro = None
     z0 = {}   # iso 0 d'ICON-EU (HZEROCL, m au-dessus de la mer, cherché depuis le haut : même définition que le nôtre) ; facultatif ; « pas de 0 °C » -> NaN
-    if os.environ.get('ISO0_MELANGE', '1') != '0':
+    if os.environ.get('ISO0_MELANGE', '1') != '0' and facultatif('iso 0'):
         try:
             def hz(h): v = pt(champ('HZEROCL', h)[0]).astype('f4'); return h, np.where((v > -500) & (v < 9000), v, np.nan)
             with ThreadPoolExecutor(10) as ex: z0 = dict(ex.map(hz, [h for h in pas if h >= 24]))
             print('ICON-EU iso 0 :', len(z0), 'échéances', flush=True)
         except Exception as e: print('ICON-EU iso 0 indisponible :', repr(e)[:150], flush=True); z0 = {}
     sn = {}   # neige d'ICON-EU (SNOW_GSP + SNOW_CON : neige de grande échelle et convective, cumul depuis le début du run, mm d'eau), comme TOT_PREC ; facultatif
-    if os.environ.get('NEIGE_ICON', '1') != '0':
+    if os.environ.get('NEIGE_ICON', '1') != '0' and facultatif('neige'):
         try:
             def nz(h): return h, pt(champ('SNOW_GSP', h)[0]) + pt(champ('SNOW_CON', h)[0])
             with ThreadPoolExecutor(10) as ex: sn = dict(ex.map(nz, [h for h in pas if h >= 6]))
@@ -404,8 +417,46 @@ def wmedp(V, W):
     bj = np.take_along_axis(Ws, j, 0)[0]
     egal = (np.abs(ci - half) < 1e-9) & np.isfinite(b) & (bj > 0) & (j[0] != i[0])
     return np.where(c[-1] > 0, np.where(egal, (a + b) / 2, a), np.nan)
+# ---------------- poids d'un modèle selon le RETARD de son run (18/12, réglage de Raph)
+# Avant : une partie reprise d'un passage précédent (modèle en panne ou trop lent, parallele.py) gardait tout son poids jusqu'à AGE_MAX (30 à 48 h),
+# et un run en retard d'un cycle pesait autant qu'un run frais. Maintenant son poids est multiplié par
+#     f = 0,5 ^ (retard / 6 h)   : 6 h de retard -> 0,5 ; 12 h -> 0,25 ; au-delà de RETARD_MAX = 12 h, le modèle est retiré (parallele.etat)
+# où retard = écart (h) entre le run utilisé et le run le plus récent qui devrait être complet à cette heure (heures typiques mesurées, sondes.DELAI) :
+# 0 en temps normal (l'IFS de 00 UTC utilisé à 17 h n'est PAS en retard : celui de 12 UTC n'est complet que vers 19 h 35), 6 h pour un cycle manqué
+# d'ARPEGE / ICON-EU / GFS / ICON-CH2, 12 h pour un cycle manqué d'IFS (deux runs par jour en données ouvertes). Sa part revient aux autres
+# (à AROME pour les heures : sa part est le reste).
+# Décision de Raph du 18/12 : « le poids gardé doit diminuer beaucoup plus vite, et pas de run plus vieux de plus de 12 heures » (1re version : pente
+# 0,10 par 12 h tirée de la croissance de l'erreur avec l'échéance, f = 0,91 à 6 h, 0,83 à 12 h, plancher 0,4). RETARD_PENTE=0 : comme avant le 18/12.
+RETARD_PENTE = float(os.environ.get('RETARD_PENTE', '1') or 0)   # 0 : pas de baisse (comme avant) ; sinon facteur 0,5 par RETARD_DEMI heures
+RETARD_DEMI = 6.
+RETARD_MAX = 12.
+RETARD_NOMS = dict(arp='arpege', icon='icon', gfs='gfs', ifs='ifs', ch2='ch2')
+AGE_F = {}   # facteur par modèle (arp, icon, gfs, ifs, ch2) du mélange en cours (fixé au début de melange ; absent = 1)
+def retard_run(m, run, now):
+    """Retard (h) du run d'un modèle (nom de modeles : arp, icon…) : run le plus récent attendu complet à 'now' (sondes.DELAI) moins le run utilisé."""
+    import sondes
+    k = RETARD_NOMS[m]; run = heure(run) if isinstance(run, str) else run
+    att = next((r for r in sondes.cycles(k, now, 8) if r + dt.timedelta(hours=sondes.delai(k, r)) <= now), None)
+    return max(0., (att - run).total_seconds() / 3600) if att else 0.
+def facteur_retard(rt):
+    """Facteur du poids pour un retard rt (h) ; au-delà de RETARD_MAX, la partie est retirée avant le mélange (parallele.etat) : ici, le plus petit facteur."""
+    return 1. if RETARD_PENTE <= 0 else .5 ** (min(rt, RETARD_MAX) / RETARD_DEMI)
+def fa(m): return AGE_F.get(m, 1.)
+def fixe_retards(runs, now):
+    """runs : {modèle: heure du run ou None} -> AGE_F, et une ligne de journal."""
+    AGE_F.clear(); L = []
+    for m, r in runs.items():
+        if r is None: continue
+        try: rt = retard_run(m, r, now)
+        except Exception as e: print('retard', m, 'incalculable :', repr(e)[:100], flush=True); continue
+        AGE_F[m] = facteur_retard(rt); L.append(f'{m} {rt:.0f} h (x {AGE_F[m]:.2f})')
+    print('retard des runs (poids multiplié, voir RETARD_PENTE) :', ' | '.join(L) or '-', flush=True)
 _POIDS = {}
 def poids_appris(partie, param, ech, zA, defaut, f=None):
+    """Poids appris (_poids_appris), multipliés par le facteur de retard de chaque modèle (AGE_F, 18/12)."""
+    w = _poids_appris(partie, param, ech, zA, defaut, f)
+    return {m: (v * fa(m) if m in AGE_F else v) for m, v in w.items()}
+def _poids_appris(partie, param, ech, zA, defaut, f=None):
     """Poids des modèles appris sur les archives par outils/poids.py (biais/poids.json), pour une partie ('horaire' : échéance comptée depuis le run AROME ;
     'jours' : depuis le run IFS), un paramètre et une échéance (h). Renvoie {modèle: poids}, un nombre ou un tableau par point
     (poids propres à une zone d'altitude, d'après le relief AROME zA, quand ils ont été appris). Sans fichier, ou échéance non apprise : les poids fixes 'defaut'."""
@@ -1231,6 +1282,10 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             print('relief AROME introuvable :', repr(e)[:150], flush=True)
             info['za'] = C.relief_approche(la, lo); C.alerte('degrade', 'relief AROME introuvable : relief approché (terrain lissé) pour le mélange')
         ZA = info['za']
+    # poids selon le retard de chaque run (18/12, voir RETARD_PENTE) ; rejeu (REJOUER) : heure de référence = run AROME + 4 h
+    try: fixe_retards(dict(arp=(info.get('arp') or {}).get('run'), icon=(info.get('icon') or {}).get('run'), gfs=(info.get('gfs') or {}).get('run'),
+                           ifs=jours['run'] if jours else None, ch2=(info.get('ch2') or {}).get('run')), R0 + dt.timedelta(hours=4) if os.environ.get('REJOUER') else dt.datetime.now(UTC))
+    except Exception as e: AGE_F.clear(); print('retard des runs incalculable, poids d\'avant :', repr(e)[:150], flush=True)
     zA, A, I, G, E, zI = info['za'], info['arp'], info['icon'], info['gfs'], info['gefs'], info['zi']
     if zA is None: raise RuntimeError('relief AROME absent : mélange impossible')
     def vers(src, k, T, oro=None):   # valeur d'une source à l'instant T (heure entière UTC), ramenée à l'altitude AROME pour la température
@@ -1272,7 +1327,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     def pluie_h(s, T):
         c1, c0 = cumul(s, T), cumul(s, T - dt.timedelta(hours=1))
         return np.clip(c1 - c0, 0, None) if (c1 is not None and c0 is not None) else NAN
-    AU = [(s, w) for s, w in ((A, .2), (I, .2)) if s is not None]
+    AU = [(s, w * fa(n)) for s, w, n in ((A, .2, 'arp'), (I, .2, 'icon')) if s is not None]   # x facteur de retard du run (18/12)
     O = {id(s): np.array([pluie_h(s, T) for T in TS]) for s, _ in AU}   # heures x points, NaN si pas de valeur
     NA0 = np.array(S['n'], 'f4') if S.get('n') and len(S['n']) == nH else None   # neige d'AROME lui-même (avant le mélange) : fenêtre Scénarios
     RA = np.array(S['r'], 'f4'); fen = lambda X: np.array([np.nansum(X[max(0, i - 2): i + 3], axis=0) for i in range(nH)])
@@ -1443,7 +1498,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         # ICON-CH2 (réglage 4, voir ICH2_POIDS) : CH2r = partie lue (archivée même si coupée), CH2 = celle qui entre dans le mélange ; WC = part par point
         from zoneinfo import ZoneInfo
         CH2r = info.get('ch2'); CH2 = CH2r if (CH2r is not None and ich2_part() > 0) else None; d0 = R0.astimezone(ZoneInfo('Europe/Paris')).date()
-        WC = ich2_poids_points(CH2) if CH2 is not None else None
+        WC = ich2_poids_points(CH2) * fa('ch2') if CH2 is not None else None   # x facteur de retard du run (18/12)
         if WC is not None and not (WC > 0).any(): WC = CH2 = None
         C2T, C2P, C2W, C2WP, TS0, PLV = [], [], [], [], [], {}   # ICON-CH2 brut (température, pluie du pas), parts appliquées (température, pluie), mélange sans ICON-CH2
         ch2_ko = None   # erreur pendant le mélange d'ICON-CH2 : tout est défait après la boucle (mélange d'avant), jamais d'échec de la collecte
@@ -1453,10 +1508,10 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             except Exception as e: print('ICON-CH2 : partie illisible, laissée de côté :', repr(e)[:150], flush=True); CH2r = CH2 = WC = None
         for j, s in enumerate(pas):
             T = RI + dt.timedelta(hours=s); Tp = RI + dt.timedelta(hours=pas[j - 1] if j else 0)
-            mt = {'ifs': tI[j]}; srcs = [(s, n, w) for s, n, w in ((A, 'arp', .2), (I, 'icon', .2), (G, 'gfs', .25)) if vers(s, 't', T) is not None]; wi = .35
+            mt = {'ifs': tI[j]}; srcs = [(s, n, w * fa(n)) for s, n, w in ((A, 'arp', .2), (I, 'icon', .2), (G, 'gfs', .25)) if vers(s, 't', T) is not None]; wi = .35 * fa('ifs')   # x retard (18/12)
             PJ = poids_appris('jours', 't', s, zA, POIDS_FIXES['j_t'])   # température : poids appris par échéance (biais/poids.json), sinon fixes
             PX = poids_maxi(PJ, part_apres_midi(T)) if vers(I, 't', T) is not None else PJ   # l'après-midi (le maxi), ICON-EU pèse plus là où il est (réglage du 16/12, voir ICON_MAXI)
-            temps = [(PX['ifs'], tI[j])]; temps0 = [(PJ['ifs'], tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.4, cI[j])]
+            temps = [(PX['ifs'], tI[j])]; temps0 = [(PJ['ifs'], tI[j])]; pl = [(wi, tpI[j] - (tpI[j - 1] if j else 0))]; pd = {'ifs': np.clip(pl[0][1], 0, None)}; vw = [(wi, wI[j])]; vg = [(wi, gI[j])]; vc = [(.4 * fa('ifs'), cI[j])]
             for src, nom, wt in srcs:
                 ts = vers(src, 't', T); temps.append((PX[nom], ts)); temps0.append((PJ[nom], ts)); mt[nom] = ts; c1, c0 = cumul(src, T), cumul(src, Tp)
                 if c1 is not None and c0 is not None: pl.append((wt, np.clip(c1 - c0, 0, None))); pd[nom] = pl[-1][1]
@@ -1470,8 +1525,8 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 ct = pct(np.nan_to_num(vers(G, 'c', T))) if (src is G and G.get('c') and vers(G, 'c', T) is not None) else None
                 if etages:
                     l_, m_, h_ = (np.nan_to_num(vers(src, k, T)) / 100 for k in ('cl', 'cm', 'ch')); c_ = 100 * (1 - (1 - l_) * (1 - m_) * (1 - .45 * h_))
-                    vc.append((.2, np.maximum(np.minimum(c_, ct), 100 * l_) if ct is not None else c_))
-                elif ct is not None: vc.append((.2, ct))
+                    vc.append((.2 * fa(nom), np.maximum(np.minimum(c_, ct), 100 * l_) if ct is not None else c_))
+                elif ct is not None: vc.append((.2 * fa(nom), ct))
             moy = lambda L: sum(w * v for w, v in L) / sum(w for w, _ in L)
             Tsans = moy(temps); Tj = Tsans; NC = np.full(len(la), np.nan, 'f4'); z_ = np.zeros(len(la), 'f4'); t2r = p2r = None; wt_ = wp_ = z_
             if CH2r is not None and ch2_ko is None:

@@ -8,6 +8,7 @@
                                                                          # branche historique, prev/AAAAMMJJHH.npz) : créneaux « risque >= 70 % mais sec » avant / après"""
 import datetime as dt, json, os, sys, types
 import numpy as np
+os.environ.setdefault('RETARD_PENTE', '0')   # 18/12 : poids exacts attendus ; la baisse du poids selon le retard du run (modeles.RETARD_PENTE) est essayée à part (outils/retard_test.py)
 sys.modules.setdefault('eccodes', types.ModuleType('eccodes')); sys.modules.setdefault('cv2', types.ModuleType('cv2'))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import modeles as MO
