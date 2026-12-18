@@ -148,6 +148,9 @@ def main():
                 c = [x for x in cv if groupes[g](x[0])]
                 if c: R['tableaux'][f'J+{n} | {g} | parts ICON-EU / ICON-CH2'] = V.scores(c, list(var))
 
+    V.ecrit(R, a.sortie, f"Bilan J+2 à J+4 {j0} -> {j1}, {len(st)} stations ; source : {R['source']}. Voir l'en-tête de retro_jours.py.")
+    log('écrit :', os.path.join(a.sortie, 'resultats.md'))
+
 def correlations(cas, mods):
     """Corrélation des erreurs (prévision - mesure) entre paires de modèles, sur les cas où tous ont une valeur : maxi, mini, pluie du jour.
     Proche de 1 : les deux se trompent ensemble (en compter deux revient à donner plus de poids à la même erreur)."""
@@ -158,8 +161,6 @@ def correlations(cas, mods):
         E = {m: np.array([P[m][idx] - ob[idx] for ob, P in C], 'f8') for m in mods}
         out[nom] = {'n': len(C), **{f'{NOMS[a]} ~ {NOMS[b]}': round(float(np.corrcoef(E[a], E[b])[0, 1]), 2) for i, a in enumerate(mods) for b in mods[i + 1:]}}
     return out
-    V.ecrit(R, a.sortie, f"Bilan J+2 à J+4 {j0} -> {j1}, {len(st)} stations ; source : {R['source']}. Voir l'en-tête de retro_jours.py.")
-    log('écrit :', os.path.join(a.sortie, 'resultats.md'))
 
 if __name__ == '__main__':
     if '--sonde' in sys.argv: sonde(); sys.exit(0)
