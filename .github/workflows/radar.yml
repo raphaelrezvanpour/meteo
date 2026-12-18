@@ -145,10 +145,10 @@ jobs:
           try: en = json.loads(lit(P + 'd/previsions.json'))
           except ValueError: en = {}
           v = lambda b: (re.search(rb'app\.js\?v=(\w+)', b) or [None, None])[1]
-          vl, ve = v(open('public/index.html', 'rb').read()), v(lit(P + 'index.html'))
+          ie = lit(P + 'index.html'); vl, ve = v(open('public/index.html', 'rb').read()), v(ie)
           try: age = (dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - dt.datetime.strptime(en['fait'], '%Y%m%d%H%M')).total_seconds() / 60
           except Exception: age = 1e9
-          R = [x for x, c in (('nouvelles prévisions', en.get('run') != loc.get('run')), ('nouvelle version du site', not ve or ve != vl), (f'copie en ligne de {age:.0f} min', age >= 55)) if c]
+          R = [x for x, c in (('nouvelles prévisions', en.get('run') != loc.get('run')), ('nouvelle version du site', not ve or ve != vl), (f'copie en ligne de {age:.0f} min', age >= 55), ('la copie en ligne ne lit pas encore R2', not ie or b'emb-donnees' not in ie)) if c]
           print('oui=' + ('1' if R else '')); print('GitHub Pages : ' + (', '.join(R) if R else 'à jour, pas de republication'), file=sys.stderr)
           PY
       - uses: actions/upload-pages-artifact@v3
