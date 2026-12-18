@@ -280,7 +280,19 @@ def main():
     depc = {c['id']: c['dep'] for c in CF}
     FR = [dict(x, dep=depc.get(x['par'])) for x in FR if depc.get(x['par'])]
     if os.environ.get('FR_COMPARE', '1') == '1' and prefixe == 'h':
-        try: compare(FR, filtre(osm_fr(), CF, CF, 'osm_fr_comparaison', T), 'ign', 'osm')
+        try:
+            O = filtre(osm_fr(), CF, CF, 'osm_fr_comparaison', T); compare(FR, O, 'ign', 'osm')
+            # vrais villages : lieu-dit de l'IGN qui est un « village » d'OpenStreetMap (même nom sans article à moins de 1,5 km). Ils servent de
+            # points de référence (leur propre prévision, hameaux_integrer.py) et sont les seuls indexés par Google (seo_lieux.py) : le Chinaillon
+            # prenait la prévision de La Bouvardière et n'était pas indexé (18/12)
+            V = defaultdict(list)
+            for y in O:
+                if (y.get('sorte') or '').lower() == 'village': V[sans_article(VZ.slug(y['nom']))].append(y)
+            nv = 0
+            for x in FR:
+                if any(VZ.km(x['la'], x['lo'], y['la'], y['lo']) < 1.5 for y in V.get(sans_article(VZ.slug(x['nom'])), [])):
+                    x['sorte'] = 'village'; nv += 1
+            J['comptes']['fr_villages_osm'] = nv; dit(f'vrais villages (village d\'OpenStreetMap) : {nv} lieux-dits de l\'IGN sur {len(FR)}')
         except Exception as e: avert('comparaison IGN / OSM impossible : ' + repr(e)[:160])
     # Belgique, Suisse, Luxembourg : hameaux d'OpenStreetMap ; communes et localités déjà connues (site/complements/<pays>.json)
     ETR = []
