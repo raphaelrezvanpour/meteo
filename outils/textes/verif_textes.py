@@ -78,5 +78,22 @@ for o in R:
     if m and nous['mo']:
         idx = ['la nuit', 'le matin', 'l’après-midi', 'le soir'].index(m.group(1)); v = [mm(x) or 0 for x in nous['mo']]
         if v[idx] < max(v): err(f"« {m.group(0)} » mais moments {v}")
+    # 9. neige par modèle (depuis le 18/12) : cm de la colonne Pluie (ligne lavande) ; la phrase et le sous-titre citent ces modèles et ce chiffre
+    cmr = {}
+    for r in mods:
+        mc = re.search(r'\n\s*(\d+)\s*cm', (r['p'] or '').replace('\xa0', ' '))
+        if mc: cmr[r['n']] = int(mc.group(1))
+    sous = o['sous'].replace('\xa0', ' ')
+    for txt, ou in ((ph, 'phrase'), (sous, 'sous-titre')):
+        for qui, n_ in re.findall(r'(?:^|[.:] )([A-Z][\w-]*(?:(?:, | et )[A-Z][\w-]*)*) voi(?:t|ent) de la neige[^(]*\((?:jusqu’à )?(\d+) cm\)', txt):
+            L = re.split(r', | et ', qui)
+            if sorted(L) != sorted(cmr): err(f"{ou} : « {qui} voi(en)t de la neige » mais neige au tableau pour {sorted(cmr)}")
+            if cmr and int(n_) != max(cmr.values()): err(f"{ou} : « {n_} cm » mais tableau {cmr}")
+        m = re.search(r'neige(?: [^()]*?)? (?:pour|selon) ([A-Z][\w-]*(?:(?:, | et )[A-Z][\w-]*)*) \((?:jusqu’à )?(\d+) cm\)', txt)
+        if m and ou == 'sous-titre':
+            L = re.split(r', | et ', m.group(1))
+            if sorted(L) != sorted(cmr): err(f"sous-titre : neige pour {L} mais tableau {sorted(cmr)}")
+            if cmr and int(m.group(2)) != max(cmr.values()): err(f"sous-titre : « {m.group(2)} cm » mais tableau {cmr}")
+    if 'Les ' in ph and re.search(r'modèles voient la pluie', ph) and cmr: err(f"« voient la pluie » alors que {sorted(cmr)} voient de la neige")
 print(len(R), 'fenêtres vérifiées ;', len(pb), 'problèmes')
 for x in pb: print(' -', x)

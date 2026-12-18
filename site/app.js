@@ -3649,7 +3649,10 @@ const s2Lieu = async c => { let dep = null, row = null;
 const s2Jour = (L, D) => { if (!L) return null; const { M, row } = L, j = M.jours.indexOf(D); if (j < 0) return null; const [ut, up] = M.u;
   const mods = M.mods[j].map((k, m) => { const X = M.x[j][m], g = f => X[f] && X[f].length ? X[f][row] : null, det = X[3] && X[3].length;
     const mo = det ? [2, 3, 4, 5].map(f => g(f) == null ? null : g(f) / up) : null, r = det ? (mo.every(v => v == null) ? null : mo.reduce((a, v) => a + (v || 0), 0)) : g(2) == null ? null : g(2) / up;
-    return { k, dx: g(0) == null ? null : g(0) / ut, dn: g(1) == null ? null : g(1) / ut, mo, r, g: X[6] ? g(6) : null }; }).filter(m => m.dx != null && m.r != null);
+    // neige du modèle (collecte.ne_json, depuis le 18/12) : par moment les jours détaillés, du jour sinon ; « voit la neige » dès 1 cm dans la
+    // journée, comme la fiabilité (fiab_v3) : sinon rien n'est montré (quelques millimètres de neige dans la pluie ne changent rien au tableau)
+    const N = M.ne && M.ne[j] && M.ne[j][m], nv = N ? N.map(L => L && L[row] != null ? L[row] / up : 0) : null, cm = nv ? nv.reduce((a, v) => a + v, 0) : 0;
+    return { k, dx: g(0) == null ? null : g(0) / ut, dn: g(1) == null ? null : g(1) / ut, mo, r, g: X[6] ? g(6) : null, cm: cm >= 1 ? cm : 0, ne: cm >= 1 && det && nv.length === 4 ? nv : null }; }).filter(m => m.dx != null && m.r != null);
   const F = M.fi[j]; return { mode: M.mode[j], nh: M.nh[j], w: M.ens[j] || [0, 0, 0], mods, fi: F ? F[0][row] : null, k1: F ? F[1][row] : null, c2: M.c2 ? M.c2[row] : null }; };
 // ---------- fiabilité v3 (aperçu ?fiab=v3, critique de Raph du 17/12) ----------
 // Fondée sur l'impact : écarts entre les modèles qui font notre prévision (J+1, J+2 : AROME, ARPEGE, ICON ; J+3, J+4 : IFS, ARPEGE, ICON, GFS) ou entre
@@ -3700,7 +3703,8 @@ function s2Phrase(J, d, nous) {
   // la recette, elle constate ce que montre le tableau. Chaque chiffre cité est celui d'une ligne du tableau ; chaque mot (« entre », « moins que »,
   // « ne retient pas ») est vérifié sur ces chiffres avant d'être écrit.
   const L = J.mods.filter(m => m.k !== 'ens'), E = J.mods.find(m => m.k === 'ens'), n = L.length, eau = d.R || 0, P = [];
-  const pl = d.sn > 0 ? 'des précipitations' : 'de la pluie', la = d.sn > 0 ? 'les précipitations' : 'la pluie', nom = m => S2N[m.k][0];
+  const Sn = L.filter(m => m.cm >= 1), pr = d.sn > 0 || Sn.length > 0;   // modèles qui voient de la neige (au moins 1 cm dans la journée, comme le tableau)
+  const pl = pr ? 'des précipitations' : 'de la pluie', la = pr ? 'les précipitations' : 'la pluie', nom = m => S2N[m.k][0];
   const W = L.filter(m => m.r >= .3), S = L.filter(m => m.r < .3), tous = `Les ${['', 'un', 'deux', 'trois', 'quatre', 'cinq'][n] || n} modèles`;
   const mm = v => s2mm(v) + NB + 'mm', fourch = a => { const x = Math.min(...a.map(m => m.r)), y = Math.max(...a.map(m => m.r)); return s2mm(x) === s2mm(y) ? mm(x) : `${s2mm(x)} à ${mm(y)}`; };
   const det = L.every(m => m.mo) && nous;
@@ -3720,6 +3724,12 @@ function s2Phrase(J, d, nous) {
   } else if (W.length === n) P.push(`${tous} voient ${pl} (${fourch(L)}).`);
   else if (W.length > n / 2) P.push(`${MAJ(s2Liste(W.map(nom)))} ${W.length > 1 ? 'voient' : 'voit'} ${pl} (${fourch(W)}), ${s2Liste(S.map(nom))} ${S.length > 1 ? 'restent' : 'reste'} au sec.`);
   else P.push(`Seul${W.length > 1 ? 's' : ''} ${s2Liste(W.map(nom))} ${W.length > 1 ? 'voient' : 'voit'} ${pl} (${fourch(W)}).`);
+  // neige : qui la voit, quand et combien (mêmes chiffres que les cases lavande du tableau), et ce qu'en garde notre prévision (critique du 18/12 :
+  // « les cinq modèles voient la pluie » un jour noté incertain pour « pluie ou neige selon les modèles » ; le tableau ne montrait pas la neige)
+  if (Sn.length) { const cx = Math.max(...Sn.map(m => m.cm)), mq = Sn.every(m => m.ne) ? s2MomN([0, 1, 2, 3].map(q => Sn.reduce((a, m) => a + m.ne[q], 0))) : [];
+    const Rp = L.filter(m => m.cm < 1 && m.r >= .3), autres = Sn.length < n && Sn.length + Rp.length === n ? ', les autres de la pluie' : Rp.length ? `, ${s2Liste(Rp.map(nom))} de la pluie` : '';
+    const nt = eau < .3 ? '' : d.sn >= .5 ? ` : notre prévision en garde ${cuN(d.sn)}${NB}cm` : ' : notre prévision reste en pluie';
+    P.push(`${MAJ(s2Liste(Sn.map(nom)))} ${Sn.length > 1 ? 'voient' : 'voit'} de la neige${mq.length >= 3 ? ' toute la journée' : mq.length ? ' ' + s2Liste(mq.map(q => S2MOML[q])) : ''} (${Sn.length > 1 ? 'jusqu’à ' : ''}${s2cm(cx)})${autres}${nt}.`); }
   // la quantité : notre chiffre situé par rapport à ceux des modèles, sans affirmer de recette
   // jour heure par heure que les modèles ne couvrent pas en entier (AROME s'arrête dans la journée) : leurs totaux ne valent que pour les nh premières
   // heures ; on compare à notre prévision sur ces mêmes heures et on donne le total à part (avant : « 21 mm, plus que chacun des modèles » à côté
@@ -3754,15 +3764,20 @@ const s2Temp = J => { const ic = J.mods.some(m => m.k === 'icon'), c2 = J.mods.s
 const s2Role = J => J.mode === 'h' ? 'AROME, le plus précis, compte le plus ; ARPEGE et ICON comptent aussi, pour l’heure et la quantité de pluie comme pour la température.'
   : `Au-delà de la portée d’AROME, notre prévision mélange ces modèles : ${s2Temp(J)} ; pour la pluie, elle suit ce que voit la majorité.${J.w[2] > 0 || J.w[0] > 0 ? ` À cette échéance, elle tient aussi compte de l’ensemble américain GEFS, ${J.w[2] >= Math.max(J.w[0], J.w[1]) ? 'surtout pour la pluie' : 'surtout pour la température'}.` : ''}`;
 // frise des 4 moments : une case par moment, teinte selon la pluie
-const s2Case = v => v == null ? html`<span class="s2-c s2-cv">—</span>` : html`<span class="s2-c" style=${`--p:${Math.min(1, Math.sqrt(v / 6)).toFixed(2)}`}>${v >= .1 ? s2mm(v) : ''}</span>`;
+const s2Case = (v, n) => v == null ? html`<span class="s2-c s2-cv">—</span>` : n >= .5 ? s2CaseN(n) : html`<span class="s2-c" style=${`--p:${Math.min(1, Math.sqrt(v / 6)).toFixed(2)}`}>${v >= .1 ? s2mm(v) : ''}</span>`;
+// neige d'un modèle dans une case (« 4 cm » en lavande, comme les barres de neige des prochains jours) ; teinte selon la quantité
+const s2cm = n => `${Math.max(1, Math.round(n))}${NB}cm`;
+// moments de la neige des modèles qui la voient : ceux où elle fait au moins 1 cm, sinon le plus enneigé (même règle que la raison, fiab_v3._moment_n)
+const s2MomN = a => { const k = [0, 1, 2, 3].filter(q => a[q] >= 1); return k.length ? k : a.some(v => v > 0) ? [a.indexOf(Math.max(...a))] : []; };
+const s2CaseN = n => html`<span class="s2-c s2-cn" style=${`--p:${Math.min(1, Math.sqrt(n / 8)).toFixed(2)}`} title=${`neige, ${s2cm(n)}`}>${s2cm(n)}</span>`;
 function S2Mod({ J, d, nous, pea }) {
-  const det = J.mods.some(m => m.mo), lig = (n, sd, mo, r, lo, hi, cls = '') => html`<div class=${'s2-r' + cls}><span class="scm-n"><b>${n}</b>${sd && html`<small>${sd}</small>`}</span>
-    ${det && html`<span class="s2-f">${mo ? mo.map(s2Case) : [0, 1, 2, 3].map(() => s2Case(null))}</span>`}<span class="s2-p">${r < .05 ? 'sec' : s2mm(r) + NB + 'mm'}</span><span class="scm-v">${lo == null ? '—' : fr(Math.round(lo)) + '°'}</span><span class="scm-v">${hi == null ? '—' : fr(Math.round(hi)) + '°'}</span></div>`;
+  const det = J.mods.some(m => m.mo), lig = (n, sd, mo, r, lo, hi, cls = '', ne = null, cm = 0) => html`<div class=${'s2-r' + cls}><span class="scm-n"><b>${n}</b>${sd && html`<small>${sd}</small>`}</span>
+    ${det && html`<span class="s2-f">${mo ? mo.map((v, q) => s2Case(v, ne ? ne[q] : 0)) : [0, 1, 2, 3].map(() => s2Case(null))}</span>`}<span class="s2-p">${r < .05 ? 'sec' : s2mm(r) + NB + 'mm'}${cm >= 1 ? html`<small class="s2-pcm">${s2cm(cm)}</small>` : ''}</span><span class="scm-v">${lo == null ? '—' : fr(Math.round(lo)) + '°'}</span><span class="scm-v">${hi == null ? '—' : fr(Math.round(hi)) + '°'}</span></div>`;
   const ord = ['aro', 'ifs', 'arp', 'icon', 'ch2', 'gfs', 'ens'], L = [...J.mods].sort((a, b) => ord.indexOf(a.k) - ord.indexOf(b.k));
   return html`<div class="s2">
-    <div class=${'s2-r s2-h' + (det ? '' : ' s2-nd')}><span/>${det && html`<span class="s2-f">${S2MOM.map(m => html`<span>${m}</span>`)}</span>`}<span class="s2-p">${d.sn > 0 ? 'Pluie, neige' : 'Pluie'}</span><span class="scm-v">Mini</span><span class="scm-v">Maxi</span></div>
+    <div class=${'s2-r s2-h' + (det ? '' : ' s2-nd')}><span/>${det && html`<span class="s2-f">${S2MOM.map(m => html`<span>${m}</span>`)}</span>`}<span class="s2-p">${d.sn > 0 || J.mods.some(m => m.cm >= 1) ? 'Pluie, neige' : 'Pluie'}</span><span class="scm-v">Mini</span><span class="scm-v">Maxi</span></div>
     ${lig('Notre prévision', '', det ? nous : null, (d.R || 0), d.lo, d.hi, ' s2-nous' + (det ? '' : ' s2-nd'))}
-    ${L.map(m => lig(S2N[m.k][0], S2N[m.k][1] + (m.k === 'ens' ? '' : ''), m.mo, m.r, d.lo + m.dn, d.hi + m.dx, det ? '' : ' s2-nd'))}
+    ${L.map(m => lig(S2N[m.k][0], S2N[m.k][1] + (m.k === 'ens' ? '' : ''), m.mo, m.r, d.lo + m.dn, d.hi + m.dx, det ? '' : ' s2-nd', m.ne, m.cm))}
     ${pea && html`<div class="s2-r s2-pe"><span class="scm-n"><b>Chances de pluie</b><small>ensemble AROME (PE-AROME)</small></span><span class="s2-f">${pea.map(v => html`<span class="s2-c s2-cp" style=${`--q:${(v / 100).toFixed(2)}`}>${v}${NB}%</span>`)}</span><span class="s2-p s2-pn">au moins 1${NB}mm en 3${NB}h</span></div>`}
   </div>`; }
 // tableau des ensembles mondiaux (repris de ScMod : une ligne par ensemble, fourchette de la moitié centrale de ses versions)

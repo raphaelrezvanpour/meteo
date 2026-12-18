@@ -833,9 +833,9 @@ def ne_json(o, P, a, b):
     """Neige de chaque modèle (fenêtre Scénarios : « 4 cm » en lavande dans la case du moment, et dans la colonne Pluie), d'après la température
     du modèle ramenée à l'altitude du village aux pas de précipitation (modeles.par_modele, même calcul que la fiabilité v3).
     ne[jour] : null si aucun modèle ne voit de neige dans le département ce jour-là ; sinon une liste alignée sur mods[jour], chaque élément null
-    (pas de neige pour ce modèle) ou [nuit, matin, après-midi, soir] (dixièmes de cm, au demi-cm dès 2 cm, comme la pluie ; liste sur les communes) ;
+    (pas de neige pour ce modèle) ou [nuit, matin, après-midi, soir] (dixièmes de cm, liste sur les communes) ;
     à partir du 5e jour, comme la pluie de x, un seul champ : la neige du jour. Fichiers sans neige : rien de plus (« ne » absent)."""
-    qp = lambda A: [None if not np.isfinite(v) else (lambda x: x if x < 20 else int(round(x / 5)) * 5)(int(round(max(0., float(v)) * 10))) for v in A]
+    qp = lambda A: [None if not np.isfinite(v) else int(round(max(0., float(v)) * 10)) for v in A]   # dixièmes de cm, sans paliers : cases et total s'accordent
     NE = P.get('ne') or {}; L = []
     for n, D in enumerate(o['jours']):
         J = []

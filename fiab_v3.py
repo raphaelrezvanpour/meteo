@@ -202,6 +202,12 @@ def _moment(mo):
     if len(k) >= 3: return ' toute la journée'
     if len(k) == 2 and k[1] - k[0] == 1: return f' {MOM[k[0]]} et {MOM[k[1]]}'
     return f' {MOM[int(np.argmax(f))]}'
+def _moment_n(mon):
+    """Moments de la neige (mon : neige de chaque moment, modèles qui la voient) : ceux où elle fait au moins 1 cm (sinon le plus enneigé), comme la
+    phrase et les cases lavande de la fenêtre Scénarios (s2MomN) ; trois moments ou plus : « toute la journée »."""
+    if mon is None or not np.isfinite(mon).all() or mon.sum() <= 0: return ''
+    k = [i for i in range(4) if mon[i] >= 1] or [int(np.argmax(mon))]
+    return ' toute la journée' if len(k) >= 3 else ' ' + ' et '.join(MOM[i] for i in k)
 def pire(a, b, fin):
     """Jour « heure par heure » qu'AROME ne couvre que jusqu'à fin (heure locale) : a = écarts sur ses heures (AROME, ARPEGE, ICON), b = écarts sur la
     fin de la journée, que notre prévision prend au mélange des jours (IFS, ARPEGE, ICON, GFS). Par point, b seulement s'il donne un niveau plus mauvais
@@ -298,7 +304,7 @@ def _neige_partage(o, j, s, noms=None):
     g = lambda k: float(o[k][j])
     if int(g('nneige')) < 1 or int(g('npl')) < 1: return None
     qs = _qui(noms, g('qn'))[1]; b = max(1, int(round(g('cmmax'))))
-    mom = _moment(o['mon'][:, j]) if o.get('mon') is not None else ''
+    mom = _moment_n(o['mon'][:, j]) if o.get('mon') is not None else ''
     Lr, qr = _qui(noms, g('qpl'))
     autres = 'les autres modèles' if len(Lr) > 1 and int(g('nneige')) + len(Lr) == len(noms) else qr   # « les autres » seulement si aucun n'est au sec
     if s >= 2: return f'Pluie ou neige selon les modèles : neige{mom} pour {qs} (jusqu’à {b}\u00a0cm), pluie pour {qr}.'   # partage vrai : les deux camps
@@ -310,7 +316,7 @@ def _neige_peu(o, j):
     if 'nneige' not in o or not o.get('noms'): return ''
     g = lambda k: float(o[k][j])
     if int(g('nneige')) < 1 or int(g('npl')) < 1: return ''
-    S, qs = _qui(o['noms'], g('qn')); mom = _moment(o['mon'][:, j]) if o.get('mon') is not None else ''
+    S, qs = _qui(o['noms'], g('qn')); mom = _moment_n(o['mon'][:, j]) if o.get('mon') is not None else ''
     return f' ; un peu de neige possible{mom} selon {qs} ({max(1, int(round(g("cmmax"))))}\u00a0cm)'
 
 def _base(o, j):
