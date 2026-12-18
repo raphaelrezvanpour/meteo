@@ -172,7 +172,8 @@ def partie(nom):
         d = dict(ens=r); rid = '+'.join(f'{x:%Y%m%d%H}' if x else '-' for x in (r['run_ens'], r['run_gefs']) + ((r['run_union'],) if r.get('run_union') else ())); rt = iso(r['run_gefs'] or r['run_ens'])
         complet = r['run_ens'] is not None and r['run_gefs'] is not None and len(r['dates']) >= 9
     else: raise ValueError(nom)
-    meta.update(nom=nom, run=rid, run_t=rt, complet=bool(complet), duree=round(time.time() - t0), cree=dt.datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ'), code=code(), source='calcul')
+    meta.update(nom=nom, run=rid, run_t=rt, complet=bool(complet), duree=round(time.time() - t0), cree=dt.datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ'), code=code(), source='calcul',
+                alertes=list(C.ALERTES))   # éléments manquants de la partie (ex. lpn.json sans relief), repris par le contrôle avant publication
     with open(f'{D}/partie.pkl', 'wb') as o: pickle.dump(d, o, protocol=5)
     json.dump(meta, open(f'{D}/meta.json', 'w'))
     log(f'partie {nom} : run {rid}, {"complète" if complet else "incomplète (pas gardée en cache)"}, {meta["duree"]} s, {round(os.path.getsize(f"{D}/partie.pkl") / 1e6, 1)} Mo')
@@ -202,6 +203,7 @@ def choix(x, ix, N, ixg, Ng):
     return x
 def melange():
     t0 = time.time(); V, CO, SO = C.lieux_base(); nfixe = len(V) + len(CO) + len(SO); M = {}
+    annexes_notees()
     for nom in PARTIES:
         f = f'{DOS}/{nom}/meta.json'
         if not (os.path.exists(f) and os.path.exists(f'{DOS}/{nom}/partie.pkl')): continue
@@ -210,6 +212,8 @@ def melange():
         M[nom] = m
     res = ' | '.join(f"{n} " + (f"{M[n]['duree']} s ({M[n]['source']}, run {M[n]['run']}" + (f", âge {M[n]['age']} h" if M[n]['source'] == 'repris' else '') + ')' if n in M else 'ABSENT') for n in PARTIES)
     log('parties :', res)
+    for n, m in M.items():
+        for g, t in m.get('alertes') or []: C.alerte(g, f'partie {n} : {t}')
     if 'arome' not in M: return republier(M, t0)
     try: OB = C.stations_obs()
     except Exception as e: log('mesures indisponibles :', repr(e)[:150]); OB = None
@@ -239,6 +243,7 @@ def melange():
         try: P[nom] = charge(nom)
         except Exception as e: log(f'partie {nom} illisible, laissée de côté :', repr(e)[:200])
     if 'arome' not in P: M.pop('arome', None); return republier(M, t0)
+    PM.update(M)
     A = P['arome']; C.GRILLE.update(A['GRILLE']); C.RELIEF = A['Zo']
     if os.path.isdir(f'{DOS}/arome/sortie'): shutil.copytree(f'{DOS}/arome/sortie', C.OUT, dirs_exist_ok=True)   # cartes d'AROME (corrigées ensuite par le mélange)
     I, N_ = P.get('ifs') or {}, P.get('noaa') or {}
@@ -267,16 +272,132 @@ def melange():
     C.phase_fin(A['run'], A['NH'], V, CO, SO, la, lo, g0, GRr, GRc, OB, A['S'], types.SimpleNamespace(ok=A['ok']), A['mont'], jours, t0, info=info, montpre=montpre)
     if not os.path.exists(f'{C.OUT}/montagne.json') and os.path.exists('precedent/montagne.json'):
         shutil.copy2('precedent/montagne.json', f'{C.OUT}/montagne.json'); log('montagne : page du passage précédent gardée')
-    resume(M, t0)
-def republier(M, t0):
-    """Sans AROME (ni calcul, ni reprise) : la prévision précédente est republiée telle quelle, avec les annexes fraîches (obs, UV, neige)."""
-    log('AROME absent : la prévision précédente est republiée telle quelle, avec les annexes du jour (obs, UV, neige)')
-    if os.path.exists('precedent/previsions.json'):
-        for r, _, fs in os.walk('precedent'):
-            for x in fs:
-                s = os.path.join(r, x); t = os.path.join(C.OUT, os.path.relpath(s, 'precedent'))
-                if not os.path.exists(t) and x != 'journal.txt': os.makedirs(os.path.dirname(t), exist_ok=True); shutil.copy2(s, t)
-    resume(M, t0)
+    resume(M, t0); controle(M)
+def republier(M, t0, raison='AROME absent (ni calcul, ni reprise du passage précédent)'):
+    """Sans AROME (ni calcul, ni reprise) : la prévision précédente est republiée telle quelle, avec les annexes fraîches (obs, UV, neige).
+    Jamais de mélange de fichiers neufs et anciens : sortie/ = publication précédente + annexes du jour (voir garder_precedente)."""
+    log(raison, ': la prévision précédente est republiée telle quelle, avec les annexes du jour (obs, UV, neige)')
+    C.alerte('bloquant', raison)
+    resume(M, t0); controle(M)
+
+# ---------------- contrôle avant publication : jamais de prévision incomplète publiée en silence
+BLOCAGE_MAX_H = float(os.environ.get('BLOCAGE_MAX_H') or 12)   # au-delà (âge de la prévision gardée), on publie quand même le meilleur disponible
+RATTRAPABLES = ('montagne.json', 'plus.json', 'skiradar.json', 'obs.json')   # annexes : reprises de la publication précédente si absentes
+CARTES = ('nuages', 'temp', 'pluie', 'vent')
+PM = {}   # parties chargées par le mélange (pour l'état publié)
+NOMS_SITE = dict(arome='arome', arpege='arpege', icon='icon', ifs='ifs', noaa='gfs', ens='ens')
+def annexes_notees(d=None):
+    """Fichiers déjà dans sortie/ avant le mélange (relevés, UV, neige : tâches prep et annexes) : gardés frais même si la publication est bloquée."""
+    d = d or C.OUT; L = sorted(os.path.relpath(os.path.join(r, x), d) for r, _, fs in os.walk(d) for x in fs) if os.path.isdir(d) else []
+    json.dump(L, open('annexes.json', 'w')); return L
+def _json(f):
+    try: return json.load(open(f))
+    except Exception: return None
+def _n(d, ext=None): return len([x for x in os.listdir(d) if ext is None or x.endswith(ext)]) if os.path.isdir(d) else 0
+def verifie(d=None, p='precedent'):
+    """Éléments essentiels de la prévision (d) et recul par rapport à la publication précédente (p). Renvoie (bloquants, dégradés, minimum vital)."""
+    d = d or C.OUT; B, D = [], []
+    P, Q = _json(f'{d}/previsions.json'), _json(f'{p}/previsions.json')
+    if not isinstance(P, dict): return ['previsions.json absent ou illisible'], D, False
+    V = P.get('villes') or []; nh = len((V[0] or {}).get('t') or []) if V else 0
+    if nh < 24: B.append(f'heure par heure : {nh} heures seulement')
+    J = P.get('jours')
+    if not J: B.append('prochains jours absents')
+    else:
+        if not str(J.get('source', '')).startswith('Mélange'): B.append('prochains jours non mélangés (IFS seul)')
+        if Q and (Q.get('jours') or {}).get('fi') and not J.get('fi'): B.append('fiabilité des jours absente')
+    if Q:
+        if Q.get('run') and P.get('run') and P['run'] < Q['run']: B.append(f"run AROME {P['run']} plus ancien que celui déjà publié ({Q['run']})")
+        if Q.get('tend') and not P.get('tend'): D.append('tendances au-delà de 10 jours absentes')
+    for k in ('c', 's'):
+        n, n0 = _n(f'{d}/{k}', '.webp'), _n(f'{p}/{k}', '.webp')
+        if n == 0 or n < .95 * n0: B.append(f'{k}/ : {n} départements (publication précédente : {n0})')
+    deps = {x[:-5] for x in os.listdir(f'{d}/c') if x.endswith('.webp')} if os.path.isdir(f'{d}/c') else set()
+    sans_m = sorted(x for x in deps if not os.path.exists(f'{d}/m/{x}.json'))
+    deps0 = {x[:-5] for x in os.listdir(f'{p}/c') if x.endswith('.webp')} if os.path.isdir(f'{p}/c') else set()
+    sans_m0 = [x for x in deps0 if not os.path.exists(f'{p}/m/{x}.json')] if deps0 else []
+    if sans_m and len(sans_m) > len(sans_m0): B.append(f'm/ (fenêtre Scénarios) absent pour {len(sans_m)} départements sur {len(deps)}')
+    if not os.path.exists(f'{d}/lpn.json'): B.append('lpn.json (limite pluie-neige) absent')
+    for k in CARTES:
+        if _n(f'{d}/{k}') == 0 and _n(f'{p}/{k}') > 0: B.append(f'cartes {k}/ absentes')
+    if os.path.exists(f'{p}/stmod.json') and not os.path.exists(f'{d}/stmod.json'): D.append('stmod.json (prévision aux stations) absent')
+    if os.path.isdir(p):
+        for x in sorted(os.listdir(p)):
+            if x in ('journal.txt', '.git', 'previsions.json', 'stmod.json', 'lpn.json', 'c', 's', 'm', *CARTES) or os.path.exists(f'{d}/{x}'): continue
+            D.append(f'{x} absent (présent dans la publication précédente)')
+    return B, D, nh >= 24 and _n(f'{d}/c', '.webp') > 0 and _n(f'{d}/s', '.webp') > 0
+def garder_precedente(d=None, p='precedent'):
+    """Publication bloquée : sortie/ = la publication précédente (complète) + les annexes fraîches de ce passage ; la sortie incomplète va dans sortie_bloquee/."""
+    d = d or C.OUT; ann = _json('annexes.json') or []
+    shutil.rmtree(f'{d}_bloquee', ignore_errors=True)
+    if os.path.isdir(d): shutil.move(d, f'{d}_bloquee')
+    shutil.copytree(p, d, ignore=shutil.ignore_patterns('.git', 'journal.txt'))
+    for f in ann:
+        s_ = f'{d}_bloquee/{f}'
+        if os.path.exists(s_): os.makedirs(os.path.dirname(f'{d}/{f}') or d, exist_ok=True); shutil.copy2(s_, f'{d}/{f}')
+    log('publication précédente gardée, avec', len(ann), 'fichiers frais (relevés, UV, neige)')
+def etat_parties(M):
+    """Modèles pas à jour (reprise d'un run précédent) ou absents, pour les heures (AROME, ARPEGE, ICON) et les jours (IFS, ARPEGE, ICON, GFS)."""
+    def un(n):
+        m = M.get(n)
+        if m is None: return dict(m=NOMS_SITE[n], s='absent')
+        if m.get('source') == 'repris': return dict(m=NOMS_SITE[n], s='ancien', run=str(m.get('run_t') or '')[:13] + ':00Z')
+        return None
+    h = [x for x in (un(n) for n in ('arome', 'arpege', 'icon')) if x]; j = [x for x in (un(n) for n in ('ifs', 'arpege', 'icon', 'noaa')) if x]
+    return h, j
+def parties_meta():
+    """Parties présentes (parties/<nom>/meta.json), pour le contrôle lancé seul (étape de secours du workflow)."""
+    M = {}
+    for n in PARTIES:
+        m = _json(f'{DOS}/{n}/meta.json')
+        if isinstance(m, dict) and os.path.exists(f'{DOS}/{n}/partie.pkl'): M[n] = m
+    return M
+def controle(M=None, d=None, p='precedent', now=None):
+    """Dernière étape avant la publication : vérifie les éléments essentiels et l'absence de recul (verifie) ; sinon PUBLICATION BLOQUÉE (la précédente
+    est gardée, annexes fraîches) — sauf si elle a plus de BLOCAGE_MAX_H heures : on publie alors le meilleur disponible (minimum vital : heures, communes,
+    sommets), en le disant. Écrit l'état publié (previsions.json « etat », lu par le site), le journal, le résumé de l'exécution et controle.json."""
+    d = d or C.OUT; M = M or PM or parties_meta(); now = now or dt.datetime.now(UTC); B, D, mini = verifie(d, p)
+    for g, t in C.ALERTES:
+        if g == 'bloquant' and t not in B: B.append(t)
+        elif g != 'bloquant' and t not in D: D.append(t)
+    for n in PARTIES:
+        m = M.get(n)
+        if m is None and n not in ('ch2',): D.append(f'partie {n} absente')
+        elif m is not None and m.get('source') == 'repris': D.append(f"partie {n} reprise du passage précédent (run {m.get('run')})")
+    Q = _json(f'{p}/previsions.json') if os.path.exists(f'{p}/previsions.json') else None
+    try: age = (now - heure(Q['collecte'])).total_seconds() / 3600 if Q else None
+    except Exception: age = None
+    indicatif = bool(os.environ.get('ZONE') or os.environ.get('HEURES')) or os.environ.get('CONTROLE_PUBLICATION', '').strip().lower() in ('0', 'non', 'off')
+    if not B: verdict = 'degrade' if D else 'complete'
+    elif indicatif: verdict = 'degrade'; log('contrôle indicatif (essai rapide ou CONTROLE_PUBLICATION=off) : rien n\'est bloqué')
+    elif Q is None: verdict = 'forcee'; D.insert(0, 'pas de publication précédente lisible à garder')
+    elif age is not None and age >= BLOCAGE_MAX_H and mini: verdict = 'forcee'; D.insert(0, f'publication forcée : la prévision gardée a {age:.0f} h (plus de {BLOCAGE_MAX_H:.0f} h)')
+    else: verdict = 'bloquee'
+    if verdict == 'bloquee':
+        ligne = 'PUBLICATION BLOQUÉE : ' + ' ; '.join(B) + f" — la prévision précédente (collecte {Q.get('collecte')}, run {Q.get('run')}) reste en ligne" + (f', publication forcée dans {max(0, BLOCAGE_MAX_H - age):.0f} h si la panne dure' if age is not None and mini else '')
+        garder_precedente(d, p); P = _json(f'{d}/previsions.json')
+        if isinstance(P, dict):
+            e0 = P.get('etat') or {}
+            P['etat'] = dict(v=1, mode='garde', prevision=e0.get('prevision') or P.get('collecte'), essai=now.strftime('%Y-%m-%dT%H:%M:00Z'), h=e0.get('h') or [], j=e0.get('j') or [],
+                             complete=e0.get('complete') or P.get('collecte'))
+            json.dump(P, open(f'{d}/previsions.json', 'w'), separators=(',', ':'))
+    else:
+        ligne = ('PUBLICATION COMPLÈTE' if verdict == 'complete' else 'MODE DÉGRADÉ : ' + ' ; '.join((B if verdict != 'complete' else []) + D))
+        P = _json(f'{d}/previsions.json')
+        if isinstance(P, dict):
+            h, j = etat_parties(M) if M else ([], [])
+            e0 = (Q or {}).get('etat') or {}
+            comp = P.get('collecte') if (verdict == 'complete' or (not B and not h and not j)) else (e0.get('complete') or (Q or {}).get('collecte'))
+            P['etat'] = dict(v=1, mode='normal' if not (h or j or B) else 'degrade', prevision=P.get('collecte'), h=h, j=j, complete=comp)
+            json.dump(P, open(f'{d}/previsions.json', 'w'), separators=(',', ':'))
+    log(ligne)
+    json.dump(dict(verdict=verdict, bloquants=B, degrades=D, age_precedente=None if age is None else round(age, 1), ligne=ligne), open('controle.json', 'w'), ensure_ascii=False, indent=1)
+    if os.environ.get('GITHUB_ACTIONS'): print(('::error title=PUBLICATION BLOQUÉE::' if verdict == 'bloquee' else '::warning title=MODE DÉGRADÉ::' if verdict != 'complete' else '::notice title=Publication::') + ligne[:900], flush=True)
+    f = os.environ.get('GITHUB_STEP_SUMMARY')
+    if f:
+        with open(f, 'a') as o: o.write(f"\n### {'⛔ ' if verdict == 'bloquee' else '⚠️ ' if verdict != 'complete' else '✅ '}{ligne}\n\n")
+    return verdict
+
 def resume(M, t0):
     L = [(n, M[n]) if n in M else (n, None) for n in PARTIES]
     log('résumé des durées : ' + ' | '.join(f"{n} {m['duree']} s ({m['source']})" if m and m['source'] == 'calcul' else f"{n} {m['source']} ({m['duree']} s au calcul, âge {m.get('age')} h)" if m else f'{n} ABSENT' for n, m in L) + f' | mélange {round(time.time() - t0)} s')
@@ -293,5 +414,6 @@ if __name__ == '__main__':
     elif a[:1] == ['partie']: partie(a[1])
     elif a[:1] == ['etat']: etat(a[1], a[2])
     elif a[:1] == ['melange']: melange()
-    elif a[:1] == ['republier']: republier({}, time.time())
+    elif a[:1] == ['republier']: annexes_notees() if not os.path.exists('annexes.json') else None; republier({}, time.time(), 'mélange interrompu (erreur ou temps dépassé)')
+    elif a[:1] == ['controle']: controle()
     else: sys.exit(__doc__)

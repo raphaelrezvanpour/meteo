@@ -2030,6 +2030,20 @@ const sayR = (S, c, k0) => { const p = pluie1h(c, S, k0), s = S.say; if (!p || p
 // page ville : sur la ligne du titre « Les prochains jours » (Tab7J, Fil10), plus dans l'en-tête « Heure par heure » ; page station : en tête du bloc heures
 const majL = run => { const f = D && D.fait, m = D && D.collecte ? Date.parse(D.collecte) : f ? Date.UTC(+f.slice(0, 4), +f.slice(4, 6) - 1, +f.slice(6, 8), +f.slice(8, 10), +f.slice(10, 12)) : null, r = Date.parse(run);
   return m && m >= r ? html`<span class="mj2">Actualisé à ${hmn(m)}<span class="mod"><span class="sep"> · </span>modèle de ${new Date(r).getUTCHours()}${NB}h UTC</span></span>` : html`<span class="mj2">Actualisé à ${paris(r).h}${NB}h</span>`; };
+// mise à jour incomplète de la collecte (previsions.json « etat », écrit par parallele.controle) : un petit mot au-dessus de la partie touchée,
+// « Heure par heure » (AROME pas à jour, ou prévision précédente gardée parce que la mise à jour a été bloquée) ou « Les prochains jours » (IFS, ARPEGE, ICON, GFS)
+const ETAT_NOMS = { ifs: 'IFS du Centre européen', arpege: 'ARPEGE de Météo-France', icon: 'ICON du service météo allemand', gfs: 'GFS américain' };
+const etatTxt = (z, E) => { const t = s => { const v = Date.parse(s); return isNaN(v) ? null : hmn(v); }, FIN = 'Retour à la normale à la prochaine mise à jour.';
+  if (!E || !E.mode || E.mode === 'normal') return null;
+  if (E.mode === 'garde') return z === 'h' && t(E.prevision) ? `Prévision de ${t(E.prevision)}${t(E.essai) ? ` : la mise à jour de ${t(E.essai)} n’a pas pu se faire` : ''}. ${FIN}` : null;
+  const L = (E[z] || []).filter(o => o && o.m);
+  if (z === 'h') { const a = L.find(o => o.m === 'arome'); if (!a) return null;
+    return a.s === 'ancien' ? `Le modèle AROME de Météo-France n’a pas pu être mis à jour : ces heures s’appuient sur sa prévision précédente, complétée par les modèles ARPEGE et ICON. ${FIN}`
+      : `Le modèle AROME de Météo-France n’a pas pu être mis à jour : ces heures viennent des modèles ARPEGE et ICON, un peu moins précis. ${FIN}`; }
+  const N = L.map(o => ETAT_NOMS[o.m]).filter(Boolean); if (!N.length) return null;
+  const pl = N.length > 1, liste = pl ? N.slice(0, -1).join(', ') + ' et ' + N[N.length - 1] : N[0], anc = L.every(o => o.s === 'ancien');
+  return `${pl ? 'Les modèles' : 'Le modèle'} ${liste} n’${pl ? 'ont' : 'a'} pas pu être mis à jour : ces jours s’appuient ${anc ? `sur ${pl ? 'leur' : 'sa'} prévision précédente, complétée par les autres modèles` : 'sur les autres modèles'}. ${FIN}`; };
+const EtatMaj = ({ z }) => { const x = etatTxt(z, D && D.etat); return x && html`<p class="etat-maj" role="note"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6M12 16.5v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>${x}</span></p>`; };
 const GOUTTE = 'M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z';
 const QS = new URLSearchParams(location.search), DBG = { ciel: QS.get('ciel'), ph: QS.get('ph') };
 const fauxPH = ne => ({ v: [1.4, 1.6, 1.8, 2, 1.9, 2.1, 1.5, 1.2, .9, .8, .6, .5], ne, deb: Date.now(), pas: 3e5, a: 0, f: -1, mot: ne ? 'Neige' : 'Pluie', it: 'modérée', tx: ne ? 'Neige modérée' : 'Pluie modérée', txt: html`<strong>${ne ? 'Neige modérée' : 'Pluie modérée'}</strong>, sans arrêt en vue` });
@@ -3423,7 +3437,7 @@ function HeuresV({ S: S0, c, t, setT, grand }) {
   const RW = (lb, v) => V2 ? html`<div class="v2l"><div class="v2g">${lb}</div>${v}</div>` : v;
   // heure de la donnée la plus récente utilisée ici (relevés, radar, satellite, AROME-PI ; sinon la collecte) : plus fréquente que « Les prochains jours »
   const mjH = (() => { const n = MAINT(OBS && OBS.t, 6e5), tm = v => typeof v === 'number' ? v : v ? Date.parse(v) : NaN, T = [OBS && OBS.t, P1H && P1H.t, SATJ && SATJ.t, LPI && LPI.t, D && D.collecte].map(tm).filter(x => x > 0 && x <= n + 6e5 && n - x < 108e5); return T.length ? Math.max(...T) : null; })();
-  return html`<section class=${'vm-hh' + (HPM && !grand ? ' hpm' : '')}><div class="vm-sh"><span class="vm-sht"><h2>Heure par heure</h2>${mjH && html`<span class="mj2">Actualisé à ${hmn(mjH)}</span>`}</span><span class="vm-shr">${(grand || HPM) && html`<button type="button" class=${'vm-fl fg' + (grand ? '' : ' vm-flm')} aria-label="Heures précédentes" onClick=${() => glisse(grand ? -CW * 12 : -Math.max(CW * 3, Math.round((lw - LW) * .8)))}>‹</button><button type="button" class=${'vm-fl fd' + (grand ? '' : ' vm-flm')} aria-label="Heures suivantes" onClick=${() => glisse(grand ? CW * 12 : Math.max(CW * 3, Math.round((lw - LW) * .8)))}>›</button>`}</span></div>
+  return html`<section class=${'vm-hh' + (HPM && !grand ? ' hpm' : '')}><${EtatMaj} z="h"/><div class="vm-sh"><span class="vm-sht"><h2>Heure par heure</h2>${mjH && html`<span class="mj2">Actualisé à ${hmn(mjH)}</span>`}</span><span class="vm-shr">${(grand || HPM) && html`<button type="button" class=${'vm-fl fg' + (grand ? '' : ' vm-flm')} aria-label="Heures précédentes" onClick=${() => glisse(grand ? -CW * 12 : -Math.max(CW * 3, Math.round((lw - LW) * .8)))}>‹</button><button type="button" class=${'vm-fl fd' + (grand ? '' : ' vm-flm')} aria-label="Heures suivantes" onClick=${() => glisse(grand ? CW * 12 : Math.max(CW * 3, Math.round((lw - LW) * .8)))}>›</button>`}</span></div>
     <div class="vm-hw">
     <div class=${'vm-scr' + (LW ? ' v2on' : '')} ref=${ref} onPointerDown=${e => { if (e.pointerType !== 'mouse') return; const el = ref.current, x0 = e.clientX, s0 = el.scrollLeft; let bouge = false; const mv = ev => { const dx = ev.clientX - x0; if (Math.abs(dx) > 4) bouge = true; el.scrollLeft = s0 - dx; }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (bouge) addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true }); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); }}><div style=${`width:${W + LW}px;position:relative`}><div style="position:relative"><span class="vm-maint" style=${`width:${CW}px;left:${LW + sel * CW}px`}/>
       ${RW(null, html`<div class="vm-row" style=${`grid-template-columns:repeat(${ks.length},${CW}px)`}>${ks.map((k, i) => { const p = paris(ms(k)); return html`<button type="button" class=${'vm-hr' + (i === sel ? ' on' : '') + (p.h === 0 && i ? ' j' : '')} onClick=${() => choisir(k)} aria-label=${i === 0 ? `Voir la carte maintenant (heure en cours, ${jqM(k)})` : `Voir la carte à ${titre(k)}`}>${i === 0 ? 'Maint.' : p.h === 0 ? P(k).j.slice(0, 3) + '.' : p.h + NB + 'h'}</button>`; })}</div>`)}
@@ -5058,8 +5072,8 @@ function Tab7J({ S, c }) { const W7 = S.week.slice(0, 7), A = apres7(S), JX = A.
   const nT = T.map(o => o.n), lT = nT.length === 1 ? `Jour ${nT[0]}` : `Jours ${nT.slice(0, -1).join(', ')} et ${nT[nT.length - 1]}`;
   const tete = html`<div class="t7tete"><h2>Les prochains jours</h2><span class="t7maj">${majL(D.run)}</span><button type="button" class=${'t7gb' + (gr ? ' on' : '')} onClick=${vue} aria-label=${gr ? 'Voir en tableau' : 'Voir en graphique'} title=${gr ? 'Voir en tableau' : 'Voir en graphique'}>${gr ? G10T : G10I}<span>${gr ? 'Tableau' : 'Graphique'}</span></button></div>`;
   const evo = EVQ !== '0' && html`<${Evol} D8=${D8} c=${c}/>`;
-  if (gr) return html`<section class="vm-7 t7 t7j">${tete}${evo}<${Graphe10} S=${S} c=${c}/></section>`;
-  return html`<section class="vm-7 t7 t7j">${tete}${evo}
+  if (gr) return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${evo}<${Graphe10} S=${S} c=${c}/></section>`;
+  return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}${evo}
     <div class="t7jg">${W7.slice(0, 3).map(jour)}</div>
     <div class=${'t7suite' + (ouv ? '' : ' t7cl')} id=${id} ref=${sRef} onClick=${ouv ? undefined : bascule}><div inert=${!ouv}>${W7.slice(3).map((d, k) => jour(d, k + 3))}
       <p class="t7sep">Au-delà d’une semaine, la prévision est moins sûre</p>${JX.map((d, k) => jour(d, 7 + k))}
@@ -5235,9 +5249,9 @@ function Fil10({ S, c }) {
   const pas = d => { const k = cur.current, i = F.SL[k] ? F.SL[k].i : 0; va(filJ(F, cl(i + d, 0, F.J.length - 1)), 1); };
   const tete = html`<div class="t7tete"><h2>Les prochains jours</h2><span class="t7maj">${majL(D.run)}</span><span class="fl-bt">${!gr && html`<button type="button" class="vm-fl fl-pc" aria-label="Jour précédent" onClick=${() => pas(-1)}>‹</button><button type="button" class="vm-fl fl-pc" aria-label="Jour suivant" onClick=${() => pas(1)}>›</button>`}
     <button type="button" class=${'t7gb' + (gr ? ' on' : '')} onClick=${vue} aria-label=${gr ? 'Revenir au fil des jours' : 'Voir en graphique'} title=${gr ? 'Revenir au fil des jours' : 'Voir en graphique'}>${gr ? G10T : G10I}<span>${gr ? 'Le fil' : 'Graphique'}</span></button></span></div>`;
-  if (gr) return html`<section class="vm-7 t7 t7j">${tete}<${Graphe10} S=${S} c=${c}/></section>`;
+  if (gr) return html`<section class="vm-7 t7 t7j"><${EtatMaj} z="j"/>${tete}<${Graphe10} S=${S} c=${c}/></section>`;
   const sj = Object.entries(ch).map(([k, m]) => { const j = F.J.find(x => x.d.p.k === k); return j && { j, m }; }).filter(Boolean);
-  return html`<section class="vm-7 t7 fil" aria-label="Les prochains jours">${tete}
+  return html`<section class="vm-7 t7 fil" aria-label="Les prochains jours"><${EtatMaj} z="j"/>${tete}
     <div class="fl-cad">
       <${FilJours} F=${F} bus=${bus} va=${va} ch=${ch}/>
       ${ref && html`<p class=${'fl-rv' + (nch ? ' on' : '')}>${nch ? html`<b>Depuis ta visite ${filQuand(ref.t)}${NB}:</b> ${sj.slice(0, 3).map(({ j, m }, x) => html`${x ? ' ; ' : ''}<button type="button" class="fl-rl" onClick=${() => va(filJ(F, j.i), 1)}>${j.d.p.j} ${j.d.p.d}</button> ${m.t} <span class="nw">(${m.v})</span>`)}${sj.length > 3 ? ` ; et ${sj.length - 3} autre${sj.length > 4 ? 's' : ''} jour${sj.length > 4 ? 's' : ''}` : ''}.`

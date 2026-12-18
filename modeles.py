@@ -1225,8 +1225,14 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     if os.environ.get('INSTANTANE'):
         import pickle, gzip, copy; pickle.dump(dict(run=run, NH=NH, S=copy.deepcopy(S), jours=copy.deepcopy(jours), la=la, lo=lo, nA=nA, obs=obs, info=info), gzip.open(os.environ['INSTANTANE'], 'wb')); print('instantané :', os.environ['INSTANTANE'], round(os.path.getsize(os.environ['INSTANTANE']) / 1e6, 1), 'Mo', flush=True)
     global ZA; ZA = info.get('za')   # relief AROME aux points, repris pour ramener chaque commune à l'altitude de son village
+    if info.get('za') is None:   # relief AROME aux points absent : jamais de mélange sauté en silence (18/12 : prévision AROME seul publiée)
+        try: info['za'] = C.en(C.oro_arome(run), la, lo); print('relief AROME aux points : relu (fichier du run, copie en cache ou run précédent)', flush=True)
+        except Exception as e:
+            print('relief AROME introuvable :', repr(e)[:150], flush=True)
+            info['za'] = C.relief_approche(la, lo); C.alerte('degrade', 'relief AROME introuvable : relief approché (terrain lissé) pour le mélange')
+        ZA = info['za']
     zA, A, I, G, E, zI = info['za'], info['arp'], info['icon'], info['gfs'], info['gefs'], info['zi']
-    if zA is None: return None
+    if zA is None: raise RuntimeError('relief AROME absent : mélange impossible')
     def vers(src, k, T, oro=None):   # valeur d'une source à l'instant T (heure entière UTC), ramenée à l'altitude AROME pour la température
         if src is None: return None
         h = int(round((T - src['run']).total_seconds() / 3600)); v = src[k].get(h)

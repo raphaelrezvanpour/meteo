@@ -12,19 +12,45 @@ W, H = 2250, 1406                                  # la maille d'AROME : un pixe
 
 def chemin(run, res, pkg, ech): return f'{run}/arome/{res}/{pkg}/arome__{res}__{pkg}__{ech}__{run}.grib2'
 
+RELIEF_FIXE = os.environ.get('RELIEF_AROME', 'relief/arome_0025.npz')   # copie du relief AROME (il ne change pas), gardée en cache par la collecte (actions/cache)
+ALERTES = []   # éléments manquants ou de secours de ce passage : (gravité, texte) ; gravité « bloquant » = la publication est bloquée (parallele.controle)
+def alerte(gravite, texte):
+    """Note un élément manquant ou pris en secours, en clair dans le journal ; le contrôle avant publication (parallele.controle) les reprend."""
+    ALERTES.append((gravite, texte)); print(('ÉLÉMENT MANQUANT : ' if gravite == 'bloquant' else 'MODE DÉGRADÉ : ') + texte, flush=True)
+def relief_fixe_lit(f=None):
+    f = f or RELIEF_FIXE; z = np.load(f); h = z['h'].astype('f4'); GRILLE[h.shape] = tuple(float(x) for x in z['g'][:4]) + (int(z['g'][4]),); return h
+def relief_fixe_ecrit(h, f=None):
+    f = f or RELIEF_FIXE
+    try:
+        if os.path.exists(f): return
+        os.makedirs(os.path.dirname(f) or '.', exist_ok=True); np.savez_compressed(f, h=np.asarray(h, 'f4'), g=np.array(GRILLE[h.shape], 'f8')); print('relief AROME : copie gardée dans', f, flush=True)
+    except Exception as e: print('relief AROME : copie non gardée :', repr(e)[:120], flush=True)
 def oro_arome(run):
-    """Relief d'AROME 0,025° (champ « h » du paquet SP2). Il ne change pas d'un run à l'autre : si le fichier du run n'est pas (encore) publié par
-    Météo-France, on reprend celui d'un run précédent (pas de 3 h, jusqu'à 2 jours). Le 18/12 (run de 6 h), son absence a fait sauter tout le mélange
-    (prévision publiée AROME seul, sans jours mélangés ni détail par modèle) et la limite pluie-neige."""
+    """Relief d'AROME 0,025° (champ « h » du paquet SP2). Il ne change pas d'un run à l'autre. Ordre : fichier du run ; sinon la copie gardée en cache
+    (RELIEF_FIXE, écrite à chaque lecture réussie) ; sinon le fichier d'un run précédent (pas de 3 h, jusqu'à 2 jours, seulement ceux qui existent :
+    un fichier absent coûte 1 min 30 de nouvelles tentatives). Le 18/12 (run de 6 h), son absence a fait sauter tout le mélange (prévision publiée
+    AROME seul, sans jours mélangés ni détail par modèle) et la limite pluie-neige."""
     r0 = dt.datetime.fromisoformat(str(run).replace('Z', '+00:00')) if isinstance(run, str) else run; err = None
+    rs_ = lambda r: r.strftime('%Y-%m-%dT%H:%M:%SZ') if isinstance(run, str) else r
     for k in range(17):
-        r = r0 - dt.timedelta(hours=3 * k); rs = r.strftime('%Y-%m-%dT%H:%M:%SZ') if isinstance(run, str) else r
+        rs = rs_(r0 - dt.timedelta(hours=3 * k))
+        if k == 1 and os.path.exists(RELIEF_FIXE):
+            try: h = relief_fixe_lit(); print('relief AROME : fichier du run', run, 'absent, copie gardée en cache reprise', flush=True); return h
+            except Exception as e: print('relief AROME : copie en cache illisible :', repr(e)[:120], flush=True)
+        if k and not existe(chemin(rs, '0025', 'SP2', '00H06H')): continue
         try:
-            o = lire(telecharge(chemin(rs, '0025', 'SP2', '00H06H')), {'h': 'oro'})
+            o = lire(telecharge(chemin(rs, '0025', 'SP2', '00H06H')), {'h': 'oro'}); h = next(iter(o.values()))
             if k: print('relief AROME : fichier du run', rs, 'repris (celui du run', run, 'manque)', flush=True)
-            return next(iter(o.values()))
+            relief_fixe_ecrit(h); return h
         except Exception as e: err = err or e
-    raise err
+    raise err or RuntimeError('relief AROME introuvable (run, copie en cache, runs précédents)')
+def relief_approche(la, lo, f=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outils', 'relief_carte.npz'), sig=2.5):
+    """Dernier secours du relief AROME aux points, si ni le fichier du run, ni la copie en cache, ni un run précédent ne sont lisibles : relief réel
+    de la grille des cartes (outils/relief_carte.npz, 0,01°) lissé à la maille d'AROME (~2,5 km). Approché (quelques dizaines de mètres d'écart,
+    davantage en montagne) : la collecte le signale (MODE DÉGRADÉ)."""
+    e = gaussian_filter(np.load(f)['e'].astype('f4'), sig)
+    i = (my(51.5) - my(np.asarray(la, 'f8'))) * K - .5; j = (np.asarray(lo, 'f8') + 12.6) * K - .5
+    return map_coordinates(e, [np.ravel(i), np.ravel(j)], order=1, mode='nearest').reshape(np.shape(la)).astype('f4')
 
 def existe(p):
     for b in BASE[::-1]:
@@ -748,7 +774,7 @@ def phase_arome(run, NH, V, la, lo, g0, ZT, t0):
     try:   # limite pluie-neige locale : relief du modèle en grille (0,025°)
         Zo = oro_arome(run); g0a, g0b, gdj, gdi, gsg = GRILLE[Zo.shape]
         import lpn; LP = lpn.LPN(Zo, g0a + gsg * gdj * np.arange(Zo.shape[0]), g0b + gdi * np.arange(Zo.shape[1]), en); print('limite pluie-neige : relief', Zo.shape, flush=True)
-    except Exception as e: print('limite pluie-neige : relief indisponible', repr(e)[:150], flush=True); LP = None
+    except Exception as e: print('limite pluie-neige : relief indisponible', repr(e)[:150], flush=True); LP = None; alerte('bloquant', 'limite pluie-neige (lpn.json) : relief AROME indisponible')
     def heure(h): return h, [telecharge(chemin(run, '001', p, f'{h:02d}H')) for p in ('SP1', 'SP2', 'SP3')]
     with ThreadPoolExecutor(4) as ex:
         for h, fs in ex.map(heure, range(1, NH + 1)):
@@ -801,7 +827,7 @@ def phase_arome(run, NH, V, la, lo, g0, ZT, t0):
         except Exception as e: print('iso 0 °C et pression indisponibles :', repr(e)[:200], flush=True); S['z0'], S['pm'] = [], []
     if LP is not None:
         try: LP.ecrit(f'{OUT}/lpn.json', (dt.datetime.fromisoformat(run.replace('Z', '+00:00')) + dt.timedelta(hours=1)).strftime('%Y-%m-%dT%H:00:00Z'))
-        except Exception as e: print('limite pluie-neige : écriture impossible', repr(e)[:150], flush=True)
+        except Exception as e: print('limite pluie-neige : écriture impossible', repr(e)[:150], flush=True); alerte('bloquant', 'limite pluie-neige (lpn.json) non écrite')
     return dict(S=S, bord=bord, mont=mont, Zo=Zo)
 def fiab_jours(E, jours):
     """Fiabilité (%) de chaque pas des jours : celle de sa date à Paris (E : sortie de ens.fiabilite, points dans l'ordre des jours)."""
@@ -913,7 +939,7 @@ def par_modele_ecrire(CO, nV, run, jours):
     """m/<dép>.json pour toutes les communes (voir par_modele_json) ; rien si le mélange n'a pas pu le calculer."""
     import modeles as MO
     P = MO.PARMOD
-    if not P or not P['jours']: print('par modèle : rien à écrire', flush=True); return
+    if not P or not P['jours']: print('par modèle : rien à écrire', flush=True); alerte('bloquant', 'détail par modèle (m/, fenêtre Scénarios) : rien à écrire (mélange incomplet)'); return
     t0 = time.time(); os.makedirs(f'{OUT}/m', exist_ok=True); dep = np.array([c[2] for c in CO]); tot = 0; n = 0
     for d in sorted(set(dep)):
         ix = np.where(dep == d)[0]
@@ -946,9 +972,9 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
         import modeles; zv = np.full(len(la), np.nan, 'f4'); zv[nV:nV + len(CO)] = [c[6] if len(c) > 6 and c[6] is not None else np.nan for c in CO]; modeles.ZV = zv
     except Exception as e: print('altitude des villages (neige par modèle) indisponible :', repr(e)[:150], flush=True)
     try: import modeles; tend = modeles.melange(run, NH, S, jours, la, lo, nA=nV, obs=OB, archive=f'archive/{run[:13].replace("-", "").replace("T", "")}.npz', info=info)
-    except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None
+    except Exception as e: print('mélange indisponible :', repr(e)[:300], flush=True); tend = None; alerte('bloquant', 'mélange des modèles impossible (' + repr(e)[:120] + ') : heures AROME seul, jours non mélangés')
     try: cartes_melangees(S, GA, g0, GRr, GRc, bord, sortie='')   # validé par Raph : les cartes mélangées remplacent celles d'AROME seul
-    except Exception as e: print('cartes mélangées indisponibles :', repr(e)[:200], flush=True)
+    except Exception as e: print('cartes mélangées indisponibles :', repr(e)[:200], flush=True); alerte('degrade', 'cartes mélangées indisponibles : cartes d\'AROME seul')
     # page montagne (après le mélange) : les nuages d'AROME autour de chaque station reçoivent la correction des autres modèles,
     # lue au point publié le plus proche (écart entre nuages mélangés et nuages d'AROME, ou d'IFS au-delà d'AROME)
     corr = None
@@ -973,20 +999,21 @@ def phase_fin(run, NH, V, CO, SO, la, lo, g0, GRr, GRc, OB, S, bord, mont, jours
     except Exception as e: print('montagne : fourchettes indisponibles', repr(e)[:150], flush=True)
     import montagne
     try: json.dump(montagne.calcule(run, NH, mont, corr, four, pre=montpre), open(f'{OUT}/montagne.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('montagne faite', flush=True)
-    except Exception as e: print('montagne indisponible :', repr(e), flush=True)
+    except Exception as e: print('montagne indisponible :', repr(e), flush=True); alerte('degrade', 'page montagne non calculée')
     if jours and (info or {}).get('ens'):   # fiabilité de chaque jour (%), d'après l'accord des scénarios des ensembles (ens.py) ; même valeur pour tous les pas d'un jour
         try: jours['fi'] = fiab_jours(info['ens'], jours); print('fiabilité : pourcentages ajoutés pour', len(info['ens']['dates']), 'jours', flush=True)
-        except Exception as e: print('fiabilité indisponible :', repr(e)[:150], flush=True)
+        except Exception as e: print('fiabilité indisponible :', repr(e)[:150], flush=True); alerte('bloquant', 'fiabilité des jours non calculée')
+    if not jours: alerte('bloquant', 'jours (IFS) absents : pas de prévision des prochains jours')
     try: stabilite(jours, CO, SO, nV)
     except Exception as e: print('stabilité indisponible :', repr(e)[:200], flush=True)
     villes_altitude(S, jours, V, nV, run)
     try: communes(S, jours, CO, nV, NH, SO, run, tend)
-    except Exception as e: print('communes indisponibles :', repr(e), flush=True)
+    except Exception as e: print('communes indisponibles :', repr(e), flush=True); alerte('bloquant', 'communes et sommets (c/, s/) non écrits : ' + repr(e)[:120])
     try:   # fiabilité v3 des jours J+5 et au-delà : versions des ensembles (les jours plus proches : écart entre modèles, modeles.par_modele)
         import modeles as MO; fiab3_ens(MO.PARMOD, (info or {}).get('ens'))
     except Exception as e: print('fiabilité v3 (ensembles) indisponible :', repr(e)[:150], flush=True)
     try: par_modele_ecrire(CO, nV, run, jours)   # fenêtre « Scénarios » (aperçu ?scen=v2) : ce que voit chaque modèle, toutes les communes
-    except Exception as e: print('par modèle non écrit :', repr(e)[:200], flush=True)
+    except Exception as e: print('par modèle non écrit :', repr(e)[:200], flush=True); alerte('bloquant', 'détail par modèle (m/, fenêtre Scénarios) non écrit')
     if jours: jours = {k: (v[:nV] if (k in JC or k in JC2) and v is not None else v) for k, v in jours.items() if k not in PRIVES}   # champs internes (sommets, mélange de l'iso 0), pas publiés
     if tend: tend = {k: (v[:nV] if k in TC else v) for k, v in tend.items()}
     json.dump(dict(run=run, collecte=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:00Z'), heures=NH, jours=jours, tend=tend, communes=dict(cles=CC, jcles=JC, tcles=TC if tend else [], cles2=CC2, jcles2=JC2 if jours else []), source='Météo-France, modèle AROME, Licence Ouverte 2.0', four=four_villes(nV), villes=[dict(id=v['id'], **{k: arr(k, i) for k in S if S[k] and k != 'gam'}) for i, v in enumerate(V)]), open(f'{OUT}/previsions.json', 'w'), separators=(',', ':'))
