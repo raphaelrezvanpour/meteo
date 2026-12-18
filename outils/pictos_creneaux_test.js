@@ -64,6 +64,9 @@ const PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas/;
 { // Rennes, samedi 26, 13 h : pas de 6 h du mélange, 0,2 mm à 50 % -> ciel (« Couvert »), pas « Pluie faible »
   const o = A.grp7(jourG([13], [1], [.2], ['nuages'], { dt: [6], pq: [50] }), [0], 13, 6);
   vrai(!o.vp && o.im === 'nuages', `Rennes, sam. 26, 13 h (0,2 mm, 50 %) : « ${A.CIEL[o.im]} » (version précédente : « Pluie faible »)`); }
+{ // Rennes, dimanche 20, 19 h : un seul pas du mélange, 0,6 mm à 70 % (0,42 mm pondérés) : picto du pas « Pluie faible » remplacé par le ciel
+  const o = A.grp7(jourG([19], [.73], [.6], ['pluie1'], { dt: [3], pq: [70] }), [0], 19, 3);
+  vrai(!o.vp && o.im === 'tresnuageux', `un seul pas sous le seuil (0,6 mm à 70 %) : « ${A.CIEL[o.im]} » (pas le « Pluie faible » du pas)`); }
 { // le seuil : quantité x probabilité >= 0,5 mm (probabilité inconnue : 100 %)
   const T = [[.4, null, false], [.5, null, true], [.6, 80, false], [.7, 80, true], [.9, 50, false], [1, 50, true], [1.9, 25, false], [2, 25, true], [5, 30, true], [.3, 100, false]];
   vrai(T.every(([R, q, v]) => A.vrai7(R, q) === v), 'seuil : ' + T.map(([R, q, v]) => `${String(R).replace('.', ',')} mm à ${q ?? '?'} % ${v ? 'pluie' : 'ciel'}`).join(' ; '));
@@ -84,6 +87,9 @@ const PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas/;
   for (let a = 0; a <= 100; a += 5) for (let b = 0; b <= 60; b += 5) for (const q of [null, 20, 50, 80, 100]) for (const ia of pl) {
     const g = jourG([7, 8], [.5, 1], [a / 100, b / 100], [ic(a / 100, ia, 'eclaircies'), ic(b / 100, ia, 'nuages')], { pp: [q, q] }), o = A.grp7(g, [0, 1], 7, 3); n++;
     const att = o.R >= .2 && A.vrai7(o.R, q); if (PRE.test(o.im) === att && !(o.R < .2 && PRE.test(o.im))) bon++; else if (n - bon < 4) console.log('    écart', g.r, q, g.i, o.R, o.im); }
+  for (let a = 0; a <= 150; a += 5) for (const q of [null, 30, 50, 70, 90]) for (const ia of pl) {
+    const o = A.grp7(jourG([19], [.9], [a / 100], [ic(a / 300, ia, 'nuages')], { dt: [3], pq: [q] }), [0], 19, 3); n++;   // pas de 3 h : picto de pluie dès 0,3 mm (ico, f = 3)
+    if (PRE.test(o.im) === (o.R >= .2 && A.vrai7(o.R, q))) bon++; else if (n - bon < 4) console.log('    écart (un pas)', a / 100, q, o.im); }
   vrai(bon === n, `balayage de ${n} créneaux : picto de pluie <=> vraie pluie, jamais sur « sec » ${bon}/${n}`); }
 { // plus de goutte de risque sous le picto du ciel (Rennes, samedi 26 : nuage + goutte à 7 h, lune + goutte à 19 h)
   vrai(A.rk7({ R: 0, rq: 80, t: 5 }) === null && A.rk7({ R: .1, rq: 50, t: 0 }) === null, 'risque sans pluie prévue : plus de petite goutte ni de flocon sous le picto (le % reste écrit dans la ligne pluie)'); }

@@ -3143,7 +3143,8 @@ const val7 = (a, k) => a && a[k] != null && isFinite(a[k]) ? a[k] : null;
 // 7 h à 26 %, pas de 10 h à 100 %, picto « Couvert » sous la phrase « Matinée entre soleil et nuages » (moyenne 63 %) ; audit du 18/12.
 // Brouillard : seulement s'il couvre la moitié des pas au moins (givrant si la plupart le sont) ; voile de nuages hauts : la moitié des pas au moins et
 // moyenne <= 35 %. Toujours un picto de jour : la ligne prend la lune ou le soleil d'après son heure (JN7).
-const ciel7 = (g, ks) => { if (ks.length < 2) return g.i[ks[0]];
+// Un seul pas : son picto, sauf s'il montre de la pluie ou de la neige (créneau sous le seuil de vraie pluie, voir vrai7) : ciel de ses nuages.
+const ciel7 = (g, ks) => { if (ks.length < 2 && !/neige|mele|pluie|averse|bruine|orage|grele|verglas/.test(g.i[ks[0]])) return g.i[ks[0]];
   const im = ks.map(k => g.i[k]), br = im.filter(x => /brouillard/.test(x));
   if (br.length * 2 >= ks.length) return br.filter(x => x === 'brouillardg').length * 2 > br.length ? 'brouillardg' : 'brouillard';
   return ico(0, 0, moy(ks.map(k => g.c[k])), true, 1, { vo: im.filter(x => /voile/.test(x)).length * 2 >= ks.length }); };
