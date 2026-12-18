@@ -74,19 +74,23 @@ TYav, TYap = type_avant(Jav, Tav, Rav), type_neuf(M(Jap, 'pn'), Tap, Rap)
 ipf = {int(x): j for j, x in enumerate(Jap['pas'])}; kk = [ipf[int(x)] for x in pasO]; iLa = np.array(iL)
 ZF = M(Jap, 'z0mv')[iLa][:, kk].T; SH = np.where(np.isfinite(ZF) & np.isfinite(RL['z0']), ZF - RL['z0'], 0.)
 TL_ = Tap[iLa][:, kk].T; Z0L_ = M(Jap, 'z0')[iLa][:, kk].T; HL_ = M(Jap, 'h')[iLa][:, kk].T; RL_ = Rap[iLa][:, kk].T; ZLl = ZT[iLa][None, :]
-def variante(cal=(.03, .97), ech=(1 / 3., 3.), est=None, tw=False):
+moy2 = lambda X: np.concatenate([(X[:-1] + np.where(np.isfinite(X[1:]), X[1:], X[:-1])) / 2, X[-1:]], 0)
+TM_, HM_ = moy2(TL_), moy2(HL_)   # température et humidité représentatives du pas (moyenne début / fin), comme le mélange
+def variante(cal=(.03, .97), ech=(1 / 3., 3.), est=None, tw=False, debut=False):
+    Tb, Hb = (TL_, HL_) if debut else (TM_, HM_)
     MO.CAL_PART, MO.ECH_NEIGE, MO.EST_DZ = cal, ech, est
     P_ = MO.parts_lieu(RL, SH); pn = P_['pn']; l7 = P_['l7'].astype('f8')
     if tw:
-        pn = MO.borne_tw(pn, TL_, HL_); tw70 = float(np.interp(-.7, [-x for x in MO.TW_NEIGE[1]], MO.TW_NEIGE[0]))
-        with np.errstate(invalid='ignore'): zmin = ZLl + (MO.tw_stull(TL_, HL_) - tw70) / MO.GS
+        pn = MO.borne_tw(pn, Tb, Hb); tw70 = float(np.interp(-.7, [-x for x in MO.TW_NEIGE[1]], MO.TW_NEIGE[0]))
+        with np.errstate(invalid='ignore'): zmin = ZLl + (MO.tw_stull(Tb, Hb) - tw70) / MO.GS
         zmin = np.where(np.isfinite(Z0L_), np.minimum(zmin, Z0L_ - MO.LNI_P), zmin); l7 = np.where(np.isfinite(l7) & np.isfinite(zmin) & (zmin > l7), zmin, l7)
     MO.CAL_PART, MO.ECH_NEIGE, MO.EST_DZ = (.03, .97), (1 / 3., 3.), 200.
     return dict(pn=100 * pn, l7=l7, pk=P_['pk'])
-VAR = dict(V0=dict(), V1=dict(est=200.), V2=dict(est=200., tw=True), V3=dict(est=200., tw=True, ech=(1 / 3., 1.5)), V4=dict(est=200., tw=True, cal=(.1, .9)),
+VAR = dict(V0=dict(), V1=dict(est=200.), V2=dict(est=200., tw=True, debut=True), V2m=dict(est=200., tw=True), V3=dict(est=200., tw=True, ech=(1 / 3., 1.5)), V4=dict(est=200., tw=True, cal=(.1, .9)),
            V5=dict(est=200., tw=True, ech=(1 / 3., 1.5), cal=(.1, .9)))
-NV = dict(V0='version précédente (part brute, ARPEGE estimé compté)', V1='+ iso 0 estimé : part au relief si proche, sinon hors neige', V2='V1 + borne du thermomètre mouillé',
-          V3='V2 + échelle <= 1,5', V4='V2 + échelle seulement si part au relief 10-90 %', V5='V2 + échelle <= 1,5 et part 10-90 %')
+NV = dict(V0='version précédente (part brute, ARPEGE estimé compté)', V1='+ iso 0 estimé : part au relief si proche, sinon hors neige', V2='V1 + borne du thermomètre mouillé (température du début du pas)',
+          V2m='V2, température moyenne du pas (retenue)',
+          V3='V2m + échelle <= 1,5', V4='V2m + échelle seulement si part au relief 10-90 %', V5='V2m + échelle <= 1,5 et part 10-90 %')
 RV = {k: variante(**v) for k, v in VAR.items()}
 
 # ---------------- Saint-Pierre-de-Chartreuse, pas par pas
@@ -108,9 +112,9 @@ for j, s in enumerate(Jap['pas'][:-1]):
             iso = float(RL['iso'][k][jo, q]) + sh; tl = float(RL['tlieu'][k][jo, q]) if k in RL.get('tlieu', {}) else np.nan
             print(f'   {NOMS[k]:9s} | {RL["w"][k][jo, q]:5.2f}   | {f1(tl)} °C  | {f1(MO.GS * (iso - ZT[p]))} °C          | {f1(iso, 0)} m | {f1(RL["pe"][k][jo, q])} mm   | {RL["wp"][k][jo, q]:5.2f}       | {f1(100 * RL["pr"][k][jo, q], 0)} %         | {RL["oro"][k][q]:5.0f} m | {f1(100 * PLF["pk"][k][jo, q], 0)} %')
     pn = M(Jap, 'pn')[p, j]; l7 = M(Jap, 'l7')[p, j]; z0 = M(Jap, 'z0')[p, j]
-    print(f'   MÉLANGE    : T {Tap[p, j]:.1f} °C (correction air saturé {np.nan_to_num(M(Jap, "dtv")[p, j]):+.2f}) ; iso 0 {z0:.0f} m ; part de neige {pn:.0f} % ; limite des 70 % {l7:.0f} m ;',
+    print(f'   MÉLANGE    : T {Tap[p, j]:.1f} °C (affichée ; moyenne du pas {(Tap[p, j] + Tap[p, j + 1]) / 2:.1f} °C, thermomètre mouillé {float(MO.tw_stull((Tap[p, j] + Tap[p, j + 1]) / 2, (M(Jap, "h")[p, j] + M(Jap, "h")[p, j + 1]) / 2)):.1f} °C ; correction air saturé {np.nan_to_num(M(Jap, "dtv")[p, j]):+.2f}) ; iso 0 {z0:.0f} m ; part de neige {pn:.0f} % ; limite des 70 % {l7:.0f} m ;',
           f'lieu {"au-dessus de" if ZT[p] >= l7 else "sous"} la limite -> {TXT[int(TYap[p, j])]}' + (f', {r:.1f} mm d\'eau' if r >= .05 else ''))
-    if jo is not None: print('   variantes  : ' + ' ; '.join(f'{k} {RV[k]["pn"][jo, q]:.0f} %' for k in RV) + f' (V0 = version précédente ; retenue : V2)')
+    if jo is not None: print('   variantes  : ' + ' ; '.join(f'{k} {RV[k]["pn"][jo, q]:.0f} %' for k in RV) + f' (V0 = version précédente ; retenue : V2m)')
     print(f'   AVANT      : T {Tav[p, j]:.1f} °C ; iso 0 {M(Jav, "z0")[p, j]:.0f} m ; limite l7 {M(Jav, "l7")[p, j]:.0f} m, bornes {M(Jav, "lb")[p, j]:.0f} / {M(Jav, "lh")[p, j]:.0f} m -> {TXT[int(TYav[p, j])]}')
     if r >= .05: tot[int(TYap[p, j])] = tot.get(int(TYap[p, j]), 0) + r; tot[10 + int(TYav[p, j])] = tot.get(10 + int(TYav[p, j]), 0) + Rav[p, j]
 print(f'\n{JOUR} au village : ' + ', '.join(f'{TXT[k]} {v:.1f} mm' for k, v in sorted(tot.items()) if k < 10) + ' (avant : ' + ', '.join(f'{TXT[k - 10]} {v:.1f} mm' for k, v in sorted(tot.items()) if k >= 10) + ')')
@@ -150,7 +154,7 @@ if MODE == 'communes':
     for k, R_ in RV.items():
         t = ty_(R_['pn']); m = pl_ & np.isfinite(R_['pn'])
         inc = m & (((ZLl >= R_['l7']) & (R_['pn'] < 70)) | ((ZLl < R_['l7']) & (R_['pn'] >= 70)))
-        print(f'{k} {NV[k]} : pluie / mêlée / neige {[int((m & (t == x)).sum()) for x in range(3)]} ; neige à +2 °C ou plus {int((m & (t == 2) & (TL_ >= 2)).sum())} ; '
+        print(f'{k} {NV[k]} : pluie / mêlée / neige {[int((m & (t == x)).sum()) for x in range(3)]} ; neige à +2 °C ou plus {int((m & (t == 2) & (TL_ >= 2)).sum())} (moyenne du pas >= 2 °C : {int((m & (t == 2) & (TM_ >= 2)).sum())}) ; '
               f'pluie -> mêlée {int((m & (tyA == 0) & (t == 1)).sum())}, pluie -> neige {int((m & (tyA == 0) & (t == 2)).sum())} ; incohérences limite / part {int(inc.sum())}')
     # 1) neige à +2 °C ou plus, version précédente (V0)
     R0 = RV['V0']; t0_ = ty_(R0['pn']); A1 = pl_ & (t0_ == 2) & (TL_ >= 2)

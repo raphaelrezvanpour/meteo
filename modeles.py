@@ -1981,6 +1981,12 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 GJ_ = GJL if (GJL is not None and np.shape(GJL) == TJ.shape) else GR
                 TJ = TJ + GJ_ * np.nan_to_num(np.clip(np.asarray(zA, 'f8')[iL] - np.asarray(ZL, 'f8')[iL], -800, 800))[None, :] + np.nan_to_num(RL['dtv'])
                 HJ = np.array([[np.nan if x is None else x for x in jours['h'][i]] for i in iL], 'f8')[:, kk].T if (jours.get('h') and len(jours['h']) == len(la)) else np.full(TJ.shape, np.nan)
+                # température et humidité REPRÉSENTATIVES du pas (de l'échéance i à i + 1, celui dont pn décrit l'eau) : moyenne du début et de la fin.
+                # Avec celle du seul début, la pluie de 4-7 h de mardi 22 (tombée surtout vers 7 h, déjà plus froid) était jugée à 2,9 °C : 19 % de neige
+                # au lieu de ~45-95 % chez les modèles. Correction en air saturé (dtv) comprise aux deux bouts (elle compte dès que l'eau tombe sur le pas
+                # qui commence ou finit à l'instant). La température affichée de chaque créneau ne change pas (celle de son heure).
+                moy2 = lambda X: np.concatenate([(X[:-1] + np.where(np.isfinite(X[1:]), X[1:], X[:-1])) / 2, X[-1:]], 0)
+                TJ, HJ = moy2(TJ), moy2(HJ)
                 PNc = borne_tw(PLF['pn'], TJ, HJ)
                 print('jours au lieu : part de neige bornée par le thermomètre mouillé du lieu sur', int((np.nan_to_num(PNc) < np.nan_to_num(PLF['pn']) - .005).sum()), 'pas x lieux', flush=True)
                 PNa[np.ix_(iL, kk)] = np.where(np.isfinite(PNc), np.round(100 * PNc), np.nan).T
