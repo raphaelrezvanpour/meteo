@@ -152,7 +152,7 @@ def main():
     json.dump({'c': lignes}, open(os.path.join(SITE, 'complements', 'hameaux.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     # vrais villages (sorte « village ») : liste pour seo_lieux.py (seuls indexés par Google)
     os.makedirs(os.path.join(SITE, 'complements', 'hameaux'), exist_ok=True)
-    json.dump([[h['nom'], h['id']] for h in H if h['sorte'].lower() in ('village', 'bourg')], open(os.path.join(SITE, 'complements', 'hameaux', 'villages.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    json.dump([[h['nom'], h['id']] for h in H if h['sorte'].lower() in ('village', 'bourg')], open(os.path.join(SITE, 'complements', 'hameaux-villages.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print('vrais villages (indexés) :', sum(1 for h in H if h['sorte'].lower() in ('village', 'bourg')))
     # index de recherche, par préfixe
     D = os.path.join(SITE, 'complements', 'hameaux'); os.makedirs(D, exist_ok=True)

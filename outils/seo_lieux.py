@@ -530,8 +530,8 @@ def hameaux(C, CX, CPS, DEPS, PROV, PAYS, lieux, alias, vu, dump):
     # comme le Chinaillon) ; les autres (≈ 786 000, souvent quelques maisons) restent cherchables et ont leur page, mais hors du plan du site et en noindex
     # vrais villages (sorte « village » : village d'OpenStreetMap retrouvé dans l'IGN, outils/hameaux.py) : seuls indexés ; sans cette information
     # (ancienne sortie), ceux qui ont leur propre ligne de prévision
-    VIL = {x[1] for x in (json.load(open(os.path.join(SITE, 'complements', 'hameaux', 'villages.json'), encoding='utf-8'))
-                          if os.path.exists(os.path.join(SITE, 'complements', 'hameaux', 'villages.json')) else [])}
+    VIL = {x[1] for x in (json.load(open(os.path.join(SITE, 'complements', 'hameaux-villages.json'), encoding='utf-8'))
+                          if os.path.exists(os.path.join(SITE, 'complements', 'hameaux-villages.json')) else [])}
     try: OWN = VIL or {r[1] for r in json.load(open(os.path.join(SITE, 'complements', 'hameaux.json'), encoding='utf-8'))['c']}
     except Exception: OWN = VIL
     G, sans = defaultdict(list), []
