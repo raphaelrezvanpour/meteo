@@ -107,7 +107,7 @@ def _voulu(e, s, hprob, fam):
 def echeance(a):
     """Une échéance d'un ensemble (exécuté dans un processus fils) -> (fam, s, {(champ, membre): valeurs}, {champ: (unités, début du cumul)}, stats)."""
     fam, r, s, hprob, la, lo = a
-    av = dict(STAT); out = {}; meta = {}; t0 = time.time(); td = 0.
+    av = dict(STAT); out = {}; meta = {}; t0 = time.time(); td = 0.; PAR = set()
     for ch in fichiers(fam, r, s):
         b, B = get(ch + '.index')
         if b is None: continue
@@ -115,6 +115,7 @@ def echeance(a):
         for l in b.decode().splitlines():
             try: e = json.loads(l)
             except ValueError: continue
+            if s == 24: PAR.add(f"{e.get('param')}:{e.get('levtype')}" + (f":{e.get('levelist')}" if e.get('levelist') else ''))
             c = _voulu(e, s, hprob, fam)
             if c is None or e.get('type') not in ('cf', 'pf', 'fc'): continue
             m = 0 if e['type'] in ('cf', 'fc') else int(e['number'])
@@ -131,6 +132,7 @@ def echeance(a):
                     except Exception: continue
                     td += time.time() - t1; out[k] = z; meta.setdefault(k[0], (u, deb))
     st = {k: STAT[k] - av[k] for k in STAT}; st.update(t=time.time() - t0, td=td)
+    if s == 24: st['params'] = sorted(PAR)   # inventaire des champs publiés à +24 h (journal)
     return fam, s, out, meta, st
 
 def lance(familles, r, pas, hprob, la, lo, nproc=4):
@@ -153,6 +155,7 @@ def recolte(L, log=print):
             for (c, m), z in out.items(): A[f][c][m, i] = z
             for c, (u, deb) in meta.items(): U[f].setdefault(c, u); DEB[f][(c, s)] = deb
             for q in ST[f]: ST[f][q] += st.get(q, 0)
+            if st.get('params'): log(f'  {FAMILLES[f]} +24 h, champs publiés ({len(st["params"])}) : ' + ' ; '.join(st['params']))
             if k % 30 == 0 or k == len(F):
                 log(f'  CEPMMT : {k}/{len(F)} échéances ; ' + ' ; '.join(f'{FAMILLES[x]} {ST[x]["octets"] / 1e6:.0f} Mo, {ST[x]["requetes"]} requêtes, {ST[x]["e503"]} réponses 503' for x in familles)
                     + f' ; {time.time() - t0:.0f} s')

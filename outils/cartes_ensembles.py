@@ -21,8 +21,10 @@ Sorties (même géométrie que les autres cartes des modèles, voir cartes_model
   <carte><seuil>_hXX.webp : probabilité (en %) sur les 24 h qui finissent à l'échéance XX (24 à 240 h, toutes les 12 h)
       ppluie1/10/30 : plus de 1, 10, 30 mm ; pneige1/5/15 : plus de 1, 5, 15 cm de neige ; praf50/70/100 : rafales de plus de 50, 70, 100 km/h
   val_<carte>_hXX.bin : int16, grille 0,25° de la fenêtre ; champs [P seuil 1, P seuil 2, P seuil 3, moyenne, maximum des membres]
-  panache/<i>_<j>.bin : int16 [3 champs][membres][échéances] au point de grille 0,5° (i depuis le nord, j depuis l'ouest),
-      champs t850 et t2m en 0,1 °C, pluie des 6 h en 0,1 mm ; membre 0 = contrôle (gec00)
+  panache/<i>_<j>.bin : int16 [4 champs][membres][échéances] au point de grille 0,5° (i depuis le nord, j depuis l'ouest),
+      champs t850 et t2m en 0,1 °C, pluie des 6 h en 0,1 mm, neige des 6 h (équivalent en eau, 0,1 mm ; jusqu'à +240 h, manquant au-delà)
+      membre 0 = contrôle (gec00). Neige : pluie des 6 h × part de neige du modèle lui-même : GEFS CSNOW (catégoriel, tel que publié), IFS ENS et
+      AIFS ENS sf / tp (neige / précipitation des 6 h). Avant le 18/12 : 3 champs seulement (le site lit les deux formats)
   index.json
 Rien n'est inventé : un message manquant (téléchargement raté) laisse le membre de côté pour cette échéance (compté dans « manquants »).
 """
@@ -109,24 +111,29 @@ def champ(url, I, clef):
 CH = ['apcp', 'csnow', 't2m', 't850', 'gust']
 D = np.full((NT, len(PAS), len(CH), NY, NX), np.nan, np.float32)
 ACC = {}   # (membre, échéance) -> début du cumul de APCP (h)
+QUAND = {}   # champ -> descriptions de l'intervalle telles que publiées (« 120-126 hour ave fcst » ou « 126 hour fcst ») : CSNOW moyenné ou instantané ?
+INV = {}     # inventaire des champs publiés (un fichier a et b du membre 0 à +24 h), écrit dans le journal
 VOL = [0, 0]; VL = threading.Lock(); DEC = threading.Lock()
 
 def tache(r, m, k):
     s = PAS[k]; base = f'{S3}/gefs.{r:%Y%m%d}/{r:%H}/atmos'
     ua = f'{base}/pgrb2ap5/{MEMBRES[m]}.t{r:%H}z.pgrb2a.0p50.f{s:03d}'
     I = idx(ua); n = 0
+    if I and m == 0 and s == 24: INV['pgrb2a'] = sorted({f'{k}:{q}' for _, k, q, _ in I})
     if I:
         voulus = [('apcp', 'APCP:surface'), ('t2m', 'TMP:2 m above ground'), ('t850', 'TMP:850 mb')] + ([('csnow', 'CSNOW:surface')] if s <= HPROB else [])
         for c, cl in voulus:
             v, quand = champ(ua, I, cl)
             if v is None: continue
             D[m, k, CH.index(c)] = v; n += 1
+            if c == 'csnow': QUAND.setdefault(c, set()).add(re.sub(r'\d+', 'N', quand or ''))
             if c == 'apcp':
                 q = re.match(r'(\d+)-(\d+) hour acc', quand or '')
                 ACC[(m, k)] = int(q.group(1)) if q else s - 6
     if s <= HPROB:
         ub = f'{base}/pgrb2bp5/{MEMBRES[m]}.t{r:%H}z.pgrb2b.0p50.f{s:03d}'
         Ib = idx(ub)
+        if Ib and m == 0 and s == 24: INV['pgrb2b'] = sorted({f'{k}:{q}' for _, k, q, _ in Ib})
         if Ib:
             v, _ = champ(ub, Ib, 'GUST:surface')
             if v is not None: D[m, k, CH.index('gust')] = v; n += 1
@@ -154,6 +161,8 @@ def main():
         n = sum(ex.map(lambda t: tache(r, *t), [(m, k) for k in range(len(PAS)) for m in range(NMEM)]))
     tdl = time.time() - T0
     log_(f'GEFS téléchargé : {n} champs, {VOL[1]} requêtes, {VOL[0] / 1e6:.0f} Mo en {tdl:.0f} s')
+    log_('GEFS CSNOW publié comme :', sorted(QUAND.get('csnow', [])))
+    for f_, L_ in INV.items(): log_(f'GEFS {f_} +24 h, champs publiés ({len(L_)}) :', ' ; '.join(L_))
 
     # pluie des 6 h à partir des cumuls publiés (6 h en général ; un cumul plus long est différencié)
     P6 = np.full((NT, len(PAS), NY, NX), np.nan, np.float32)
@@ -277,10 +286,11 @@ def rendu(run, P6, manq, tdl, fams=None, vol=None):
     # panaches
     i0, i1 = int((LAN - PN) / .5), int((LAN - PS) / .5); j0, j1 = int((PW - LOW) / .5), int((PE - LOW) / .5)
     T85 = np.round((D[:, :, 3] - 273.15) * 10); T2 = np.round((D[:, :, 2] - 273.15) * 10); PP = np.round(P6 * 10)
+    SN = np.round(P6 * np.clip(D[:, :, 1], 0, 1) * 10)   # neige des 6 h (NaN au-delà de +240 h ou sans CSNOW / sf : « manquant »)
     MQ = -32768
     for i in range(i0, i1 + 1):
         for j in range(j0, j1 + 1):
-            a = np.stack([T85[:, :, i, j], T2[:, :, i, j], PP[:, :, i, j]])
+            a = np.stack([T85[:, :, i, j], T2[:, :, i, j], PP[:, :, i, j], SN[:, :, i, j]])
             np.where(np.isnan(a), MQ, a).astype('<i2').tofile(os.path.join(SORTIE, 'panache', f'{i - i0}_{j - j0}.bin'))
     npts = (i1 - i0 + 1) * (j1 - j0 + 1)
     log_(f'panaches : {npts} points')
@@ -295,7 +305,8 @@ def rendu(run, P6, manq, tdl, fams=None, vol=None):
                   'paliers': [p for p, _ in PPAL], 'couleurs': ['#%02X%02X%02X' % c for _, c in PPAL], 'manquants': manq,
                   'champs_val': ['P seuil 1 (%)', 'P seuil 2 (%)', 'P seuil 3 (%)', 'moyenne', 'maximum'], 'val_fac': {'pluie': 10, 'neige': 10, 'rafales': 1}},
           'panache': {'pas': .5, 'nord': PN, 'ouest': PW, 'ny': i1 - i0 + 1, 'nx': j1 - j0 + 1, 'echeances': PAS, 'membres': NM_, 'controle': 0, 'controles': [F_['debut'] for F_ in fams],
-                      'champs': ['t850', 't2m', 'pluie6h'], 'echelle': .1, 'manquant': MQ},
+                      'champs': ['t850', 't2m', 'pluie6h', 'neige6h'], 'echelle': .1, 'manquant': MQ,
+                      'neige6h': {F_['id']: ('CSNOW ' + '/'.join(sorted(QUAND.get('csnow', []))) if F_['id'] == 'gefs' else 'sf/tp') for F_ in fams}},
           'source': 'NOAA/NCEP GEFS (ensemble du GFS), 31 membres, 0,5°' + ('' if len(fams) == 1 else ' ; ' + ' et '.join(f"CEPMMT (ECMWF) {F_['nom']}, {F_['n']} membres, 0,25° (pris tous les 0,5°)" for F_ in fams[1:])),
           'licence': 'Domaine public (NOAA)' + ('' if len(fams) == 1 else ' ; CC BY 4.0, source : ECMWF, données modifiées'), 'res': '0,5° (≈ 50 km)',
           'duree': {'telechargement_s': round(tdl), 'calcul_s': round(time.time() - t1)}, **({'volume_mo': vol} if vol else {})}
