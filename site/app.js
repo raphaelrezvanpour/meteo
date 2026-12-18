@@ -4160,7 +4160,7 @@ function Graphe10({ S, c }) {
   const coche1 = k => { setUn(k); try { localStorage.setItem(G10MK, k); } catch { } };
   const coche = k => { const a = on.includes(k) ? on.filter(x => x !== k) : G10S.map(s => s[0]).filter(x => x === k || on.includes(x)); setOn(a); try { localStorage.setItem(G10K, JSON.stringify(a)); } catch { } };
   if (pts.length < 2) return html`<p class="g10-vide">Pas de données à mettre en graphique pour le moment.</p>`;
-  const t0 = pts[0].t, tN = pts[pts.length - 1].t + pts[pts.length - 1].dt * 36e5, nh = (tN - t0) / 36e5, AX = 40, mob = W < 700, vis = Math.max(120, W - AX), one = G10M && mob;
+  const t0 = pts[0].t, tN = pts[pts.length - 1].t + pts[pts.length - 1].dt * 36e5, nh = (tN - t0) / 36e5, AX = 40, mob = W < 700, vis = Math.max(120, W - AX), one = G10M && mob && QS.get('g10un') === '1';   // une courbe à la fois sur mobile : seulement en maquette ?g10un=1 (Raph, 18/12 : plusieurs courbes à la fois, comme avant)
   const ph = Math.max(mob ? 4.2 : 2.6, vis / nh), PW = Math.round(nh * ph), X = t => (t - t0) / 36e5 * ph;
   // panneaux affichés : ceux dont au moins une série est cochée (et disponible)
   const dispo = k => k === 'p' ? pts.some(o => o.P != null) : k === 'z' ? pts.some(o => o.Z != null) : k === 'h' ? pts.some(o => o.H != null) : true, un1 = dispo(un) && G10S.some(s => s[0] === un) ? un : 't', SV = G10S.filter(s => (one ? s[0] === un1 : on.includes(s[0])) && dispo(s[0]));
