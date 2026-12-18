@@ -85,6 +85,20 @@ def retard():
 def relance():
     subprocess.run([sys.executable, 'outils/relance_collecte.py'])
 
+def parties():
+    """Comme une tâche de collecte-parallele.yml (sans cache) : sonde puis partie, pour ch2, icon et arpege ; durées et méta."""
+    import json
+    if os.path.exists('/tmp/stations.csv'): import shutil; shutil.copy('/tmp/stations.csv', 'obs/stations.csv')
+    for m in ('ch2', 'icon', 'arpege'):
+        t0 = time.time(); q = subprocess.run([sys.executable, 'parallele.py', 'sonde', m], capture_output=True, text=True); L = q.stdout.splitlines()
+        log(f'sonde {m} ({time.time() - t0:.0f} s) :', [l for l in L if l.startswith('cle=')], [l for l in L if 'ICON-CH2 :' in l][-1:])
+        t0 = time.time(); q = subprocess.run(['timeout', '9m', sys.executable, 'parallele.py', 'partie', m], capture_output=True, text=True)
+        log(f'partie {m} : code {q.returncode}, {time.time() - t0:.0f} s')
+        for l in (q.stdout + q.stderr).splitlines():
+            if any(k in l for k in ('partie ', 'ICON', 'ARPEGE', 'Traceback', 'Error')): log('    ', l[:250])
+        try: M = json.load(open(f'parties/{m}/meta.json')); log('    méta :', {k: M.get(k) for k in ('run', 'complet', 'duree', 'n')})
+        except Exception as e: log('    méta illisible', e)
+
 def tests():
     """Essais hors ligne qui passent par le mélange (modeles.melange) ou par ich2 ; ceux qui vérifient des poids exacts fixent RETARD_PENTE=0 eux-mêmes."""
     for t in ('retard_test.py', 'ich2_test.py --vite', 'neige_iso0_test.py', 'glisse_test.py', 'coherence_jours_test.py'):
@@ -100,7 +114,7 @@ if __name__ == '__main__':
     os.makedirs('obs', exist_ok=True)
     for a in sys.argv[1:] or sys.exit(__doc__):
         log(f'\n========== {a}'); t0 = time.time()
-        try: dict(sondes=sondes_, ch2=ch2, icon=icon, retard=retard, relance=relance, tests=tests)[a]()
+        try: dict(sondes=sondes_, ch2=ch2, icon=icon, retard=retard, relance=relance, tests=tests, parties=parties)[a]()
         except Exception as e:
             import traceback; traceback.print_exc(); log(a, 'en échec :', repr(e)[:300])
         log(f'========== {a} : {time.time() - t0:.0f} s')
