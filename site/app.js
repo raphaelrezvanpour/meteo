@@ -203,7 +203,10 @@ const NATIF = (() => {
     .then(c => c && c.status === 'REQUIRED' && c.isConsentFormAvailable ? appel('AdMob', 'showConsentForm') : c)
     .then(c => { pubOptions = !!(c && c.privacyOptionsRequirementStatus === 'REQUIRED');
       if (c && c.canRequestAds === false) return;
-      return appel('AdMob', 'initialize', { initializeForTesting: false }).then(() => { pubPrete = true; return ouvTente().then(() => prepare()); }); })
+      return appel('AdMob', 'initialize', { initializeForTesting: false })
+        /* pubs vidéo sans le son au départ (demande de Raph, 18/12) : la personne peut toujours le remettre dans la pub */
+        .then(() => appel('AdMob', 'setApplicationMuted', { muted: true }).catch(e => console.warn('appli : pub sans son', e)))
+        .then(() => { pubPrete = true; return ouvTente().then(() => prepare()); }); })
     .catch(e => console.warn('appli : publicité', e));
   ecoute('AdMob', 'interstitialAdDismissed', () => { derniere = Date.now(); pubChargee = false; setTimeout(prepare, 5000); });
   ecoute('AdMob', 'interstitialAdFailedToShow', () => { pubChargee = false; setTimeout(prepare, 60e3); });
