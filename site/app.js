@@ -3394,7 +3394,7 @@ const grp7 = (g, ks, h, st) => { if (!ks.length) return null;
   const rq = rk.length ? Math.max(...rk) : null, vp = vrai7(R, rq), PRE = /neige|mele|pluie|averse|bruine|orage|grele|verglas/;
   const ip = !vp ? ciel7(g, ks) : PRE.test(g.i[kr]) ? relP(g.i[kr], nivP(g, ks, st)) : ne || me ? (ne ? 'neige1' : 'mele')
     : ico(R, 0, c0, true, 1, { cl: g.cl ? vu(g.cl) : null, h: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k]), du: st, av: g.dt && ks.some(k => g.dt[k] > 1) ? .5 : undefined });
-  return { h, st, R, ne, me, vp, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: vp && me && !/orage|grele|verglas/.test(ip) ? 'mele' : ip, t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(...ks.map(k => g.g[k])),
+  return { h, st, R, ne, me, vp, cm: ne ? sum(ks.map(k => g.cm ? g.cm[k] || 0 : 0)) : 0, im: vp && me && !/orage|grele|verglas/.test(ip) ? 'mele' : ip, t, f: g.f ? g.f[k0] : RES7(t, w), w, gu: Math.max(w, ...ks.map(k => g.g[k])),   // rafale jamais sous le vent moyen (audit du 18/12 : « vent 10, raf. 4 » jeudi 24 et vendredi 25, pas de 3 h du mélange densifié : rafale du pas partagée au prorata de GFS, vent moyen interpolé à part)
     a: ka.length ? (Math.atan2(u, v) * 180 / Math.PI + 360) % 360 : null, rq, hu: g.h ? vu(g.h) : null, vg: !!g.vg && ks.some(k => g.vg[k] && (g.r[k] || 0) >= .1),
     pm: val7(g.pm, k0), z0: val7(g.z0, k0),
     nb: g.cl ? vu(g.cl) : null }; };   // nuages bas (%), jours heure par heure (AROME) seulement : détail du créneau
