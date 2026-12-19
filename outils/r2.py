@@ -31,7 +31,7 @@ ETAT = '_r2/etat.json'    # petit fichier d'état dans le stockage (version des 
 # à chaque fois (max-age=0, réponse 304 sans contenu si rien n'a changé), le cache de Cloudflare garde au plus 10 s (s-maxage), jamais 60
 PROTEGES = ('d/radar.json', 'd/pluie1h.json')
 CACHE_PROTEGES = 'public, max-age=0, s-maxage=10, stale-if-error=3600'
-RAPIDE = re.compile(r'^d/(radar\.json|pluie1h\.json|obs\.json|obsc\.json|obsc_\w+\.webp|obsh\.json|skiradar\.json|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json|(?:sat|satn|pi|suite)/.+)$')
+RAPIDE = re.compile(r'^d/(radar\.json|pluie1h\.json|obs\.json|obsc\.json|obsc_\w+\.webp|obsc_ne\.json|obsh\.json|skiradar\.json|sat\.json|sat\.webp|bra\.json|pearome\.json|pi\.json|(?:sat|satn|pi|suite)/.+)$')
 FIXE = re.compile(r'^(img|st)/|^(communes|decors|sommets|littoral|fetes)\.json$|^favicon')
 def cache(p):
     if p.startswith('fonts/'): return 'public, max-age=31536000, immutable'
