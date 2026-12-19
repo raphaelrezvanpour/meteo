@@ -1,0 +1,200 @@
+GFS RUN 2026-12-19T12:00:00Z
+GFS + 0 h 3.3 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 17 Mo au total
++0 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 4 s
+GFS + 3 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 34 Mo au total
++3 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 8 s
+GFS + 6 h 4.0 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 50 Mo au total
++6 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 12 s
+GFS + 9 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 68 Mo au total
++9 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 16 s
+GFS + 12 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 85 Mo au total
++12 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 21 s
+GFS + 15 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 103 Mo au total
++15 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 25 s
+GFS + 18 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 120 Mo au total
++18 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 29 s
+GFS + 21 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 138 Mo au total
++21 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 33 s
+GFS + 24 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 155 Mo au total
++24 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 37 s
+GFS + 27 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 172 Mo au total
++27 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 41 s
+GFS + 30 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 190 Mo au total
++30 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 46 s
+GFS + 33 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 207 Mo au total
++33 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 50 s
+GFS + 36 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 225 Mo au total
++36 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 54 s
+GFS + 39 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 242 Mo au total
++39 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 58 s
+GFS + 42 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 260 Mo au total
++42 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 62 s
+GFS + 45 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 277 Mo au total
++45 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 67 s
+GFS + 48 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 294 Mo au total
++48 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 71 s
+GFS + 54 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 311 Mo au total
++54 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 75 s
+GFS + 60 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 329 Mo au total
++60 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 79 s
+GFS + 66 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 347 Mo au total
++66 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 83 s
+GFS + 72 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 364 Mo au total
++72 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 87 s
+GFS + 78 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 381 Mo au total
++78 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 92 s
+GFS + 84 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 399 Mo au total
++84 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 96 s
+GFS + 90 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 417 Mo au total
++90 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 100 s
+GFS + 96 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 435 Mo au total
++96 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 104 s
+GFS + 102 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 453 Mo au total
++102 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 108 s
+GFS + 108 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 471 Mo au total
++108 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 112 s
+GFS + 114 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 489 Mo au total
++114 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 117 s
+GFS + 120 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 506 Mo au total
++120 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 121 s
+GFS + 126 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 524 Mo au total
++126 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 125 s
+GFS + 132 h 4.3 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 542 Mo au total
++132 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 129 s
+GFS + 138 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 560 Mo au total
++138 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 133 s
+GFS + 144 h 4.0 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 577 Mo au total
++144 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 138 s
+GFS + 150 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 595 Mo au total
++150 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 142 s
+GFS + 156 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 612 Mo au total
++156 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 146 s
+GFS + 162 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 631 Mo au total
++162 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 150 s
+GFS + 168 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 648 Mo au total
++168 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 154 s
+GFS + 174 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 666 Mo au total
++174 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 159 s
+GFS + 180 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 684 Mo au total
++180 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 163 s
+GFS + 186 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 702 Mo au total
++186 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 167 s
+GFS + 192 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 719 Mo au total
++192 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 171 s
+GFS + 198 h 4.3 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 737 Mo au total
++198 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 176 s
+GFS + 204 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 755 Mo au total
++204 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 180 s
+GFS + 210 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 773 Mo au total
++210 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 184 s
+GFS + 216 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 790 Mo au total
++216 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 188 s
+GFS + 222 h 4.3 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 808 Mo au total
++222 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 193 s
+GFS + 228 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 826 Mo au total
++228 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 197 s
+GFS + 234 h 4.2 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 844 Mo au total
++234 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 201 s
+GFS + 240 h 4.1 s ['cape', 'ch', 'cl', 'cm', 'europe', 'gr', 'niv', 'pmer', 'raf', 'sd', 'sn', 't2', 'tp', 'u', 'u300', 'v', 'v300', 'z300'] 861 Mo au total
++240 h ['cape', 'cgr', 'ch', 'cl', 'cm', 'csn', 'ctp', 'hgr', 'hsn', 'htp', 'iso0', 'lpn', 'nt', 'nz', 'pmer', 'raf', 'sd', 't2', 't850', 'u', 'u300', 'v', 'v300', 'z300', 'z500'] 205 s
+FINI gfs 49 échéances en 205 s
+h 0 2.7 s
+h 3 5.7 s
+h 6 8.8 s
+h 9 12.0 s
+h 12 15.1 s
+h 15 18.2 s
+h 18 21.4 s
+h 21 24.4 s
+h 24 27.5 s
+h 27 30.5 s
+h 30 33.6 s
+h 33 36.6 s
+h 36 39.6 s
+h 39 42.6 s
+h 42 45.7 s
+h 45 48.7 s
+h 48 51.8 s
+h 54 54.8 s
+h 60 57.8 s
+h 66 60.8 s
+h 72 63.8 s
+h 78 66.8 s
+h 84 69.8 s
+h 90 72.7 s
+h 96 75.6 s
+h 102 78.5 s
+h 108 81.4 s
+h 114 84.4 s
+h 120 87.2 s
+h 126 90.0 s
+h 132 92.9 s
+h 138 95.7 s
+h 144 98.4 s
+h 150 101.1 s
+h 156 103.9 s
+h 162 106.6 s
+h 168 109.3 s
+h 174 112.1 s
+h 180 114.8 s
+h 186 117.7 s
+h 192 120.5 s
+h 198 123.4 s
+h 204 126.2 s
+h 210 129.1 s
+h 216 132.1 s
+h 222 135.0 s
+h 228 137.9 s
+h 234 140.9 s
+h 240 143.8 s
+h 0 0.3 s
+h 3 0.6 s
+h 6 0.8 s
+h 9 1.1 s
+h 12 1.3 s
+h 15 1.6 s
+h 18 1.8 s
+h 21 2.1 s
+h 24 2.3 s
+h 27 2.6 s
+h 30 2.8 s
+h 33 3.1 s
+h 36 3.4 s
+h 39 3.6 s
+h 42 3.9 s
+h 45 4.1 s
+h 48 4.4 s
+h 54 4.6 s
+h 60 4.9 s
+h 66 5.1 s
+h 72 5.4 s
+h 78 5.6 s
+h 84 5.9 s
+h 90 6.1 s
+h 96 6.3 s
+h 102 6.6 s
+h 108 6.9 s
+h 114 7.1 s
+h 120 7.4 s
+h 126 7.6 s
+h 132 7.9 s
+h 138 8.1 s
+h 144 8.4 s
+h 150 8.6 s
+h 156 8.9 s
+h 162 9.1 s
+h 168 9.4 s
+h 174 9.6 s
+h 180 9.9 s
+h 186 10.1 s
+h 192 10.4 s
+h 198 10.6 s
+h 204 10.9 s
+h 210 11.1 s
+h 216 11.4 s
+h 222 11.6 s
+h 228 11.9 s
+h 234 12.1 s
+h 240 12.4 s
+rendu 49 échéances en 12.4 s ; poids (Mo) : {'iso_pmer': 0.83, 'iso_u300': 0.83, 'iso_v300': 0.83, 'iso_vj': 0.83, 'iso_z300': 0.83, 'iso_z500': 0.83, 'lignes': 0.01, 'pmer': 0.32, 'val_jet': 1.43, 'val_pmer': 0.95, 'val_z500': 0.95} total 8.6
+rendu 49 échéances en 157.9 s ; poids (Mo) : {'ciel': 1.01, 'cumul': 1.59, 'fin_neigefr': 0.31, 'fin_neigesol': 0.51, 'fin_orages': 0.49, 'fin_rafales': 1.71, 'fin_t2m': 3.73, 'flux_nuages.webp': 0.44, 'flux_precip.webp': 0.34, 'flux_rafales.webp': 0.41, 'fond_base.webp': 0.01, 'iso0': 0.97, 'iso_iso0': 0.82, 'iso_lpn': 0.82, 'iso_pmer': 0.82, 'iso_t2m': 0.82, 'iso_t850': 0.82, 'iso_u10': 0.82, 'iso_u300': 0.82, 'iso_v10': 0.82, 'iso_v300': 0.82, 'iso_vj': 0.82, 'iso_z300': 0.82, 'iso_z500': 0.82, 'lignes': 0.0, 'neige': 0.69, 'nuages': 1.19, 'pcum': 1.92, 'pmer': 0.76, 'precip': 0.76, 'rafales': 1.55, 't2m': 3.63, 't850': 1.31, 'val_cumul': 2.62, 'val_iso0': 0.52, 'val_jet': 1.57, 'val_neige': 1.57, 'val_neigefr': 1.05, 'val_neigesol': 1.05, 'val_nuages': 1.57, 'val_orages': 0.52, 'val_pmer': 1.05, 'val_precip': 2.05, 'val_rafales': 1.57, 'val_t2m': 0.52, 'val_t850': 1.05, 'val_z500': 1.05, 'vent': 1.46} total 52.4
