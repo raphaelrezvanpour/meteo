@@ -2127,12 +2127,12 @@ const sayR = (S, c, k0) => { const p = pluie1h(c, S, k0), s = S.say; if (!p || p
   const reste = (s.includes(', ') ? s.slice(s.indexOf(', ') + 2) : s.charAt(0).toLowerCase() + s.slice(1)).replace(/^puis\s+/i, ''), dbt = p.tx;
   const seul = /^(de la |la )?(neige|pluie|averses?|flocons?|bruine|orages?)$/i.test(reste.trim()), meme = /^(de la |la |quelques )?(neige|pluie|averse|flocon|bruine|orage)/i.test(reste);
   const suite = seul ? '' : meme ? `, ${reste}` : `, puis ${reste}`;
-  // accalmie seulement (le modèle refait pleuvoir juste après) : « puis pluie jusqu’à 1 h cette nuit » (ou « sans arrêt cette nuit »), puis ce que le modèle
-  // dit de demain si la suite en parle
-  if (p.rep) { const fr_ = p.rep.k < 0 ? 'toute la nuit' : `jusqu’à ${quand(p.rep.k)}`, dem = /^demain\b/i.test(reste.trim()) && !seul ? `, ${reste}` : '';
-    return `${dbt}, ${p.q}, puis de nouveau de la ${p.mot.toLowerCase()} ${fr_}${dem}`; }
-  // les mots de l'encart (p.q : « jusqu’à 8 h 15 », « par intermittence jusqu’à 8 h 45 », « dans 20 min, pendant 15 min »…), puis la suite du modèle
-  return `${dbt} ${p.q}` + (seul || p.fin == null ? '' : suite); };
+  // phrase courte (19/12, Raph : « Pluie faible par intermittence dans l’heure qui vient, demain… » trop long, l'encart juste dessous dit déjà le détail de
+  // l'heure) : le titre de l'encart seul (« Pluie faible », « Pluie modérée dans 10 min »), puis, si le modèle continue de faire pleuvoir après la fenêtre
+  // du radar (ou après une accalmie), jusqu'à quand ; puis ce que le modèle dit de demain
+  const dem = /^demain\b/i.test(reste.trim()) && !seul ? `, ${reste}` : '', r2 = p.rep || reprise(S, p.fin == null ? p.hz : p.fin), tete = p.a > 0 ? `${dbt} ${p.q.split(',')[0]}` : dbt;
+  if (r2) return `${tete} ${r2.k < 0 ? 'toute la nuit' : `jusqu’à ${quand(r2.k)}`}${dem}`;
+  return tete + (seul ? '' : dem || suite); };   // « Pluie faible, demain… » (pas « puis demain »)
 // « Actualisé à 13 h 10 · modèle de 6 h UTC » : l'heure de notre collecte, et celle du calcul AROME (en heure universelle, comme Météociel)
 // page ville : sur la ligne du titre « Les prochains jours » (Tab7J, Fil10), plus dans l'en-tête « Heure par heure » ; page station : en tête du bloc heures
 // icône de mise à jour au lieu de « Actualisé à » (19/12, Raph : plus léger) ; « Actualisé à … » reste au survol (title) et pour les lecteurs d'écran (vh)
