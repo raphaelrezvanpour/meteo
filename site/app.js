@@ -706,6 +706,11 @@ function serie(c) {
     // sauf la bruine, que le radar ne voit pas : peu d'eau prévue sous des nuages bas épais et un air saturé (règle du Met Office : nuages bas > 85 %)
     const bru = (s.r[hN] || 0) < .4 && (s.cl[hN] || 0) >= 85 && (s.h[hN] || 0) >= 95;
     if (p1 && p1.sec && (s.r[hN] || 0) > 0 && !bru) { s.r[hN] = 0; s.n[hN] = 0; s.secRadar = true; }
+    // et dans l'autre sens : le radar voit tomber plus fort que le modèle maintenant -> l'heure en cours prend l'intensité du radar (moyenne de l'averse
+    // en cours, le même calcul que le mot de l'encart « Pluie forte ») ; picto, mot sous la température et colonne « Maint. » suivent. Raph, 19/12 à 19 h 53,
+    // Saint-Pierre-de-Chartreuse : « Pluie faible » à côté de la température sous un encart « Pluie forte sans arrêt en vue » (et il pleuvait fort)
+    if (p1 && !p1.sec && p1.a === 0) { const ep = p1.v.slice(0, p1.f < 0 ? undefined : p1.f), m = r1(ep.reduce((a, x) => a + x, 0) / ep.length), r0 = s.r[hN] || 0;
+      if (m > r0) { s.n[hN] = r0 > 0 ? (s.n[hN] || 0) * m / r0 : 0; s.r[hN] = m; s.rRadar = true; } }
     // l'ensemble PE-AROME a plusieurs heures de retard : quand le radar ne voit rien venir dans l'heure, on ne montre pas son risque pour maintenant et l'heure suivante
     if (p1 && p1.sec && !bru) for (const k of [hN, hN + 1]) if (s.pp[k] != null) s.pp[k] = null; }
   // risque de pluie AFFICHÉ (s.pr : tableau des jours, ligne « Risque » et texte du jour) : moyenne du risque PE-AROME (s.pp, au moins 1 mm en 3 h) et de la
