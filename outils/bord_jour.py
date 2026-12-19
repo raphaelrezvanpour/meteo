@@ -78,6 +78,10 @@ def fichier_existe(an, mois, j):
         if fichier(d): return True
     return False
 
+def sortie(tete, txt, n=1500):   # lignes courtes : « tete k/total morceau »
+    m = [txt[i:i + n] for i in range(0, len(txt), n)]
+    for k, x in enumerate(m): print(f'{tete} {k + 1}/{len(m)} {x}', flush=True)
+
 def b64(m): return base64.b64encode(zlib.compress(np.packbits(m.astype(np.uint8)).tobytes(), 9)).decode()
 
 
@@ -155,10 +159,10 @@ for mois in (PLAGE if TOUT else [MOIS]):
         BORDS[f'{mois:02d}-{j:02d}'] = BM[f'{mois:02d}-{j:02d}'] = traits(frq, ter, geo)
         if not TOUT: print(f'MASQUE {H} {mois:02d}-{j:02d} {frq.shape[0]}x{frq.shape[1]} {b64((frq >= .5) & ~ter)}', flush=True)
     # chaque mois tout de suite au journal : une panne plus loin ne fait pas perdre les mois déjà faits
-    print(f'BORDSMOIS {H} {mois:02d} {base64.b64encode(gzip.compress(json.dumps(BM, separators=(",", ":")).encode(), 9)).decode()}', flush=True)
+    sortie(f'BORDSMOIS {H} {mois:02d}', base64.b64encode(gzip.compress(json.dumps(BM, separators=(",", ":")).encode(), 9)).decode())
     if not TOUT: print(f'TERRE {H} {ter.shape[0]}x{ter.shape[1]} {b64(ter)}', flush=True)
 n = sum(len(v) for v in BORDS.values()); pts = sum(len(l) // 2 for v in BORDS.values() for l in v)
 z = gzip.compress(json.dumps({'pole': H, 'unite': 'hm', 'proj': 'NSIDC', 'jours': BORDS}, separators=(',', ':')).encode(), 9)
 log(f'{len(BORDS)} jours, {n} traits, {pts} points ; {len(z) // 1024} Ko compressés')
-print(f'BORDS {H} {base64.b64encode(z).decode()}', flush=True)
+# (le total n'est plus écrit d'un bloc : les journaux de GitHub coupent les lignes trop longues ; on recolle les mois)
 log('fini')
