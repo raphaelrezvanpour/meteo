@@ -167,10 +167,20 @@ def gefs(la, lo, de=210, fin=384):
         if requests.head(u('gec00', fin) + '.idx', timeout=30).status_code == 200: break
     else: print('GEFS : aucun run', flush=True); return None
     pas = list(range(de, fin + 1, 6)); V = {'t': lambda l: ':TMP:2 m above ground:' in l, 'p': lambda l: ':APCP:surface:' in l}
+    # tolérance (19/12) : un fichier d'échéance incomplet chez la NOAA (gespr f354 du 19/12 00 UTC : IndexError à la lecture) faisait tomber TOUT
+    # le GEFS, donc les tendances au-delà de 10 jours (mode dégradé). Dispersion illisible : échéance gardée sans dispersion (comme sans 't') ;
+    # run de contrôle illisible : échéance sautée ; plus de 3 échéances sautées : GEFS indisponible comme avant.
+    manques = []
     def un(s):
-        c = morceaux(u('gec00', s), V); sp = morceaux(u('gespr', s), {'t': V['t']})
+        try: c = morceaux(u('gec00', s), V); assert 't' in c, 'pas de température'
+        except Exception as e: manques.append(f'f{s:03d} contrôle ({repr(e)[:80]})'); return s, None
+        try: sp = morceaux(u('gespr', s), {'t': V['t']})
+        except Exception as e: sp = {}; manques.append(f'f{s:03d} dispersion ({repr(e)[:80]})')
         return s, dict(t=mondial(c['t'], la, lo, .5), p=mondial(c['p'], la, lo, .5) if 'p' in c else np.zeros(len(la)), ts=mondial(sp['t'], la, lo, .5) if 't' in sp else np.full(len(la), np.nan))
-    with ThreadPoolExecutor(8) as ex: R = dict(ex.map(un, pas))
+    with ThreadPoolExecutor(8) as ex: R = {s: r for s, r in ex.map(un, pas) if r is not None}
+    if manques: print('GEFS : échéances incomplètes chez la NOAA :', '; '.join(sorted(manques)), flush=True)
+    if len(pas) - len(R) > 3: raise RuntimeError(f'GEFS : {len(pas) - len(R)} échéances du run de contrôle illisibles')
+    pas = [s for s in pas if s in R]
     R0 = dt.datetime(d.year, d.month, d.day, z, tzinfo=UTC); print('GEFS contrôle', iso(R0), de, '->', fin, 'h en', round(time.time() - t0), 's', flush=True)
     return dict(run=R0, h=pas, t={s: R[s]['t'] - 273.15 for s in pas}, ts={s: R[s]['ts'] for s in pas}, p={s: R[s]['p'] for s in pas})
 
