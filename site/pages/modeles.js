@@ -459,6 +459,9 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         float pan(sampler2D C, vec2 p, float k){ return texture2D(C, vec2(clamp(p.x,.0014,.9986), (k + clamp(p.y,.0012,.9988))*.25)).r; }
         vec4 P1(sampler2D T, sampler2D C, vec2 p){ vec3 h = texture2D(T, cl2(p)).rgb; return vec4(dl(h.r), dl(h.g), dl(h.b), dl(pan(C, p, 3.))); }
         vec4 pr(vec2 p){ return mix(P1(PA, CA, p - EP.xy), P1(PB, CB, p + EP.zw), u); }
+        // types (neige, grésil, verglas) sans le déplacement : liés au relief et au froid, ils restent en place et passent en fondu d'une échéance à l'autre ;
+        // sinon, sur les pas de 3 ou 6 h (GFS, IFS…), la neige du Massif central glissait avec la pluie jusqu'à Marseille (Raph, 19/12)
+        vec4 prF(vec2 p){ return mix(P1(PA, CA, p), P1(PB, CB, p), u); }
         float xr(vec4 v){ float t = v.r + v.g + v.b; return t < .02 ? 0. : clamp(log(t/.06)/6.9078, 0., 1.); }
         float xp(vec2 p){ return mode > .5 ? xr(pr(p)) : 0.; }
         vec3 N1(sampler2D C, vec2 p){ return vec3(pan(C, p, 0.), pan(C, p, 1.), pan(C, p, 2.)); }
@@ -512,7 +515,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
           fo = mix(fo, k, cn.a);
           if (mode > .5) { vec2 r1 = vec2(.0005, .0005*RWH); vec4 v0 = pr(q); float x0 = xr(v0), xb = x0*2., xw = 0.;
             for (int i=0;i<4;i++){ float an = float(i)*1.5708+.7854; vec2 o = vec2(cos(an),sin(an))*r1; xb += xp(q+o*1.4); xw += xp(q+o*3.6); } xb /= 6.; xw /= 4.;
-            float tt = max(v0.r+v0.g+v0.b, 1e-5), x = xq(tt), sf = v0.g/tt, gf = v0.b/tt, vf = v0.a/tt; vec3 r = PL(x);   // couleur de la classe (cartes nettes)
+            vec4 vt = prF(q); float tt = max(v0.r+v0.g+v0.b, 1e-5), tf = max(vt.r+vt.g+vt.b, 1e-5), x = xq(tt), sf = vt.g/tf, gf = vt.b/tf, vf = vt.a/tf; vec3 r = PL(x);   // couleur de la classe (cartes nettes)
             r = mix(r, palN(x), smoothstep(.25,.75,sf)); if (acc < .5) r = mix(r, palG(x), smoothstep(.25,.75,gf));
             float e0 = max(fwidth(x0), 1e-4), x1 = ${PRX(PRB[0]).toFixed(5)}, a = smoothstep(x1-e0, x1+e0, x0)*mix(mix(.62,.8,sf),.95,smoothstep(.15,.27,x)), rim = 0.;   // bord net dès 0,1 mm/h
             fo *= 1.-.12*smoothstep(.045,.13,max(xw,xb))*(1.-a); fo *= 1.-.1*a; fo = mix(fo, r, a);
