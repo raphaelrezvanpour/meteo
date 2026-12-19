@@ -1734,7 +1734,7 @@ function Lieu({ c, favs, setCity, suivie, h1 }) { const [o, setO] = useState(fal
   // h1 : le nom affiché devient le titre de la page (« Météo Grenoble » pour les robots et les lecteurs d'écran, « Météo » masqué à l'écran)
   const bt = html`<button type="button" class="ln" aria-expanded=${o} aria-haspopup="true" onClick=${() => setO(!o)}><strong>${c.n}</strong>${html`<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`}</button>`;
   return html`<div class="lieu" ref=${r}>${h1 ? html`<h1 class="ln-h1"><span class="vh">Météo </span>${bt}</h1>` : bt}${z != null && html`<span class="mu">${NBm(Math.round(z))}${NB}m</span>`}
-    ${o && html`<div class="pop">${L.length ? html`<p class="pt">Mes villes</p><ul>${L.map(v => html`<li><button type="button" onClick=${() => { setO(false); setCity(v, false, 'mes-villes'); }}><span>${v.n}</span><span class="mu">${fr(serie(v).t[0])}°</span></button></li>`)}</ul>` : html`<p class="pv"><strong>Aucune autre ville suivie pour l’instant.</strong> Cherchez une ville en haut de la page, puis touchez l’étoile <svg width="14" height="14" viewBox="0 0 24 24" aria-label="étoile" role="img" style="vertical-align:-2px"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> pour la retrouver ici.</p>`}${!suivie && L.length ? html`<p class="pv">Touchez l’étoile pour ajouter ${c.n}.</p>` : ''}</div>`}</div>`; }
+    ${o && html`<div class="pop">${L.length ? html`<p class="pt">Mes villes</p><ul>${L.map(v => html`<li><button type="button" onClick=${() => { setO(false); setCity(v, false, 'mes-villes'); }}><span>${v.n}</span><span class="mu">${tMaintTxt(v)}°</span></button></li>`)}</ul>` : html`<p class="pv"><strong>Aucune autre ville suivie pour l’instant.</strong> Cherchez une ville en haut de la page, puis touchez l’étoile <svg width="14" height="14" viewBox="0 0 24 24" aria-label="étoile" role="img" style="vertical-align:-2px"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> pour la retrouver ici.</p>`}${!suivie && L.length ? html`<p class="pv">Touchez l’étoile pour ajouter ${c.n}.</p>` : ''}</div>`}</div>`; }
 /* ---------- en direct : relevés des stations, UV et air, pluie dans l'heure (fichiers facultatifs : absents = rien d'affiché) ---------- */
 let OBS = null, PLUS = null, P1H = null; const IXC = {};
 let FETES = null, SM = null, LPN = null, LPI = null, PEA = null, VIVE = false;   // VIVE : relevés chargés (avant, on n'affiche pas une température qui va changer)
@@ -1959,7 +1959,7 @@ const dkm = (a1, o1, a2, o2) => Math.hypot((o2 - o1) * Math.cos((a1 + a2) * Math
 // neige vue par les stations au point (la, lo, altitude z) : le même calcul que la carte radar (outils/obs_carte.py, neige_obs ; garder les deux pareils).
 // Stations humides (>= 90 %, ou pluie sans humidité mesurée), relevé de moins de 75 min ; neige à la station : thermomètre mouillé <= 0,3 °C, ou <= 0,7 °C
 // avec une station 150 à 700 m plus haut (15 km) <= 0,3 °C ; pluie : >= 1,4 °C. Limite = plus basse station en neige à moins de 15 km − 100 m, jamais sous
-// l'altitude + 100 m d'une station sous la pluie à moins de 4 km (effet effacé vers 9 km) ; poids gaussiens de 6 km, les stations en pluie situées au niveau
+// l'altitude + 100 à 600 m (150 m par degré au-delà de 0,7 °C) d'une station sous la pluie à moins de 4 km (puis 300 m plus bas par km) ; poids gaussiens de 6 km, les stations en pluie situées au niveau
 // de la limite ou au-dessus pèsent contre. Renvoie { L, part } (part de neige au lieu, 0 à 1) ou null (rien de sûr).
 const neObsPt = (la, lo, z) => { if (!OBS || !OBS.s || z == null) return null; const t0 = Date.parse(OBS.t), S = [];
   for (const x of OBS.s) { if (!x || x[1] == null || x[3] == null || x[4] == null || !x[5]) continue; const d = dkm(la, lo, x[1], x[2]); if (d >= 30) continue;
@@ -1968,7 +1968,7 @@ const neObsPt = (la, lo, z) => { if (!OBS || !OBS.s || z == null) return null; c
   const fro = S.filter(q => q.tw <= .3); for (const q of S) q.ne = q.tw <= .3 || (q.tw <= .7 && fro.some(a => a.z - q.z >= 150 && a.z - q.z <= 700 && dkm(a.la, a.lo, q.la, q.lo) < 15));
   const N = S.filter(q => q.ne && q.d < 15); if (!N.length) return null; const g = d => Math.exp(-((d / 6) ** 2));
   let L = Math.min(...N.map(q => q.z - 100)); const Ws = N.reduce((a, q) => a + g(q.d), 0), P = S.filter(q => q.tw >= 1.4 && q.d < 15);
-  for (const q of P) if (q.d < 12) L = Math.max(L, q.z + 100 - Math.max(0, q.d - 4) * 200);
+  for (const q of P) if (q.d < 12) L = Math.max(L, q.z + Math.min(600, Math.max(100, (q.tw - .7) * 150)) - Math.max(0, q.d - 4) * 300);
   const Wr = P.filter(q => q.z >= L - 50).reduce((a, q) => a + g(q.d), 0), k = Math.min(1, Math.max(0, (Ws / Math.max(Ws + Wr, 1e-9) - .4) / .2)) * Math.min(1, Ws / .2);
   if (k < .5) return null; return { L, part: k * Math.min(1, Math.max(0, (z - L) / 100 + .5)) }; };
 // commune la plus proche (pop mini, distance maxi en km) ; CI doit être chargé
@@ -2070,6 +2070,9 @@ const ecart = c => { if (!OBS || !SM) return null; const z = zde(c), now = MAINT
 const smDe = s => { if (!SM) return null; if (!SM._ix) { SM._ix = new Map(); for (const x of SM.s) { const k = Math.round(x[0] * 10) + ':' + Math.round(x[1] * 10); if (!SM._ix.has(k)) SM._ix.set(k, []); SM._ix.get(k).push(x); } }
   const a = Math.round(s[1] * 10), b = Math.round(s[2] * 10); let m = null, md = .5; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const x of SM._ix.get((a + i) + ':' + (b + j)) || []) { const e = dkm(s[1], s[2], x[0], x[1]); if (e < md) { md = e; m = x; } } return m; };
 // température « maintenant » d'une série recalée : entre les deux heures qui encadrent l'instant (l'écart aux stations est mesuré à l'heure du relevé, pas à l'heure pleine)
+// température « maintenant » d'un lieu, écrite comme l'en-tête de sa page (20/12, Raph : « Mes villes » donnait 2° pour Saint-Pierre-de-Chartreuse, l'en-tête
+// 1,2 °C) : au dixième quand un relevé de station de moins de 45 min la donne, sinon la prévision de l'heure en cours arrondie
+const tMaintTxt = c => { const S = serie(c), k0 = KN(); if (S.rec && S.rec.o.m <= 45) { const v = Math.round((S.rec.o.tr ? tNow(S) : S.rec.o.t) * 10) / 10; return (v < 0 ? '−' : '') + fr(Math.abs(v).toFixed(1)); } const t = vueMaint(S, k0).t[k0]; return (t < 0 ? '−' : '') + fr(Math.abs(t)); };
 const tNow = S => { const x = (Date.now() - ms(0)) / 36e5, k = cl(Math.floor(x), 0, N - 2), f = cl(x - k, 0, 1); return S.tt[k] + (S.tt[k + 1] - S.tt[k]) * f; };
 // ---------- « Maint. » : l'heure EN COURS (18/12, proposition validée par Raph) ----------
 // Convention des données (collecte.py, serie) : S.r, S.n, S.g, S.or (pluie, neige, rafale, orage) de l'heure k = ce qui tombe ou souffle de ms(k) à ms(k) + 1 h ;
@@ -2155,7 +2158,7 @@ const pluie1h = (c, S, k0) => { if (!P1H) return null; const t0 = Date.parse(P1H
   // (19/12, Raph, Saint-Pierre-de-Chartreuse à 19 h 15 : « Pluie faible jusqu’à 19 h 40 » alors que la bande de pluie arrivait de l'ouest et que le modèle
   // ne voyait pas d'arrêt avant 1 h) : le radar ne voit qu'une heure ; quand le modèle refait pleuvoir dans les 2 h qui suivent la fin vue au radar, ce n'est
   // qu'une accalmie : « accalmie vers 19 h 40 », et la phrase dit jusqu'à quand le modèle fait pleuvoir (rep : heure du modèle où ça s'arrête, ou -1 : pas d'arrêt)
-  const rep = fin == null ? null : reprise(S, fin);
+  const rep = fin == null ? null : reprise(S, hz - fin >= 18e5 ? hz : fin);   // radar sec sur au moins 30 min jusqu'au bout de sa fenêtre : reprise cherchée après elle (20/12, Col de Porte)
   const q = a === 0 ? (rep ? `accalmie vers ${hmn(fin)}` : it_ ? (fin == null ? 'par intermittence dans l’heure qui vient' : `par intermittence jusqu’à ${hmn(fin)}`) : fin == null ? 'sans arrêt en vue' : `jusqu’à ${hmn(fin)}`)
     : dn + (it_ ? (fin == null ? ', par intermittence' : `, par intermittence jusqu’à ${hmn(fin)}`) : fin == null ? '' : `, pendant ${(z + 1 - a) * pas / 6e4}${NB}min`);
   return { v, ne, me, deb, pas, a, f, z, it_, it, mot, tx, q, fin, at, hz, rep, txt: html`<strong>${tx}</strong> ${q}` }; };
@@ -3119,8 +3122,11 @@ function phrase(S, c, k0) {
   // à partir de l'heure qui commence après la fenêtre (kB : pas « ça se calme vers 9 h » sous une barre pleine jusqu'à 9 h 10)
   const radT = radar ? `${p1.tx} ${p1.q}` : null, kH = radar ? Math.max(k0 + 1, Math.round((p1.hz - ms(0)) / 36e5)) : k0 + 1, kB = radar ? Math.max(k0 + 1, Math.ceil((p1.hz - ms(0)) / 36e5)) : k0 + 1;
   const suiteR = (L, soir) => { let M = L.filter(k => k >= kH); const lpl = l => l.filter(ne).length >= l.length * .6 ? 'de la neige' : l.some(ne) ? 'de la pluie et de la neige' : 'de la pluie';
-    const retour = (k2, kg, lo) => { const d2 = deb(k2, gt, lo); return kg != null && kg < d2 ? `encore quelques gouttes possibles ${MOM(kg, k0)}` : !!ne(k2) === !!p1.ne ? `retour de ${ne(k2) ? 'la neige' : 'la pluie'} ${MOM(d2, k0)}` : `puis ${ne(k2) ? 'de la neige' : 'de la pluie'} ${MOM(d2, k0)}`; };
-    if (p1.fin != null) { const kR = Math.max(kH, Math.ceil((p1.fin - ms(0)) / 36e5)), R = M.filter(k => k >= kR), k2 = R.find(wet), kg = R.find(gt);
+    // reprise faible au modèle (moins de 0,5 mm/h sur tout l'épisode) : « quelques flocons (gouttes) possibles », pas « retour de la neige » (20/12, Raph, Col de Porte :
+    // « retour de la neige vers 1 h » alors que le radar se vidait)
+    const retour = (k2, kg, lo) => { const d2 = deb(k2, gt, lo), fa = Math.max(...S.r.slice(d2, Math.max(d2 + 1, finP(d2)))) < .5; return kg != null && kg < d2 ? `encore quelques gouttes possibles ${MOM(kg, k0)}` : fa ? `quelques ${ne(k2) ? 'flocons' : 'gouttes'} possibles ${MOM(d2, k0)}` : !!ne(k2) === !!p1.ne ? `retour de ${ne(k2) ? 'la neige' : 'la pluie'} ${MOM(d2, k0)}` : `puis ${ne(k2) ? 'de la neige' : 'de la pluie'} ${MOM(d2, k0)}`; };
+    // fin vue au radar et plus rien jusqu'au bout de sa fenêtre : une reprise du modèle ne peut commencer qu'après cette fenêtre (heure qui commence après hz)
+    if (p1.fin != null) { const kR = Math.max(kH, Math.ceil((p1.fin - ms(0)) / 36e5), p1.hz - p1.fin >= 18e5 ? Math.ceil((p1.hz - ms(0)) / 36e5) : 0), R = M.filter(k => k >= kR), k2 = R.find(wet), kg = R.find(gt);
       if (k2 != null) return retour(k2, kg, kR - 1); if (kg != null) return `encore quelques gouttes possibles ${MOM(kg, k0)}`;
       if (M.some(gt)) return '';   // heure de pluie du modèle à cheval sur la fin dite : rien de plus (ni « retour » avant la fin, ni « au sec » sous un picto de pluie)
       const kf = Math.floor((p1.fin - ms(0)) / 36e5); return calme(kf, M.length ? M.slice(0, 6) : [kf]) === 'le soleil revient' && jour(c, p1.fin) ? 'puis le soleil revient' : 'puis au sec'; }

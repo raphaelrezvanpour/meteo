@@ -50,7 +50,7 @@ const HYP0 = `  vec3 c = z < 300. ? mix(vec3(.875,.914,.835), vec3(.902,.925,.82
 const HYPF = { C: `const int NH = 10; float ZH[10] = float[10](0.0,150.0,400.0,700.0,1000.0,1400.0,1900.0,2500.0,3100.0,3800.0); vec3 CH[10] = vec3[10](vec3(0.651,0.800,0.569),vec3(0.725,0.831,0.616),vec3(0.827,0.875,0.671),vec3(0.918,0.894,0.702),vec3(0.902,0.820,0.643),vec3(0.839,0.714,0.576),vec3(0.753,0.631,0.533),vec3(0.702,0.643,0.604),vec3(0.824,0.808,0.792),vec3(0.965,0.965,0.965)); vec3 c = CH[0]; for (int i = 1; i < NH; i++) c = mix(c, CH[i], clamp((z-ZH[i-1])/(ZH[i]-ZH[i-1]), 0., 1.)); c *= .56+.44*clamp(sh,0.,1.38); return mix(vec3(0.702,0.816,0.894), c, terre); }`, A: `const int NH = 10; float ZH[10] = float[10](0.0,150.0,400.0,700.0,1000.0,1400.0,1900.0,2500.0,3100.0,3800.0); vec3 CH[10] = vec3[10](vec3(0.553,0.749,0.451),vec3(0.651,0.796,0.514),vec3(0.788,0.851,0.584),vec3(0.910,0.875,0.627),vec3(0.886,0.776,0.549),vec3(0.804,0.635,0.459),vec3(0.690,0.525,0.404),vec3(0.620,0.545,0.498),vec3(0.784,0.765,0.749),vec3(0.969,0.969,0.976)); vec3 c = CH[0]; for (int i = 1; i < NH; i++) c = mix(c, CH[i], clamp((z-ZH[i-1])/(ZH[i]-ZH[i-1]), 0., 1.)); c *= .52+.48*clamp(sh,0.,1.4); return mix(vec3(0.663,0.800,0.890), c, terre); }`, B: `const int NH = 10; float ZH[10] = float[10](0.0,150.0,400.0,700.0,1000.0,1400.0,1900.0,2500.0,3100.0,3800.0); vec3 CH[10] = vec3[10](vec3(0.729,0.839,0.663),vec3(0.784,0.863,0.698),vec3(0.859,0.894,0.737),vec3(0.925,0.906,0.761),vec3(0.914,0.851,0.718),vec3(0.871,0.776,0.671),vec3(0.808,0.714,0.639),vec3(0.769,0.725,0.690),vec3(0.859,0.847,0.827),vec3(0.961,0.957,0.953)); vec3 c = CH[0]; for (int i = 1; i < NH; i++) c = mix(c, CH[i], clamp((z-ZH[i-1])/(ZH[i]-ZH[i-1]), 0., 1.)); c *= .60+.40*clamp(sh,0.,1.35); return mix(vec3(0.749,0.839,0.902), c, terre); }` };
 const FS = `#version 300 es
 precision highp float; in vec2 p; out vec4 o;
-uniform sampler2D A,B,F,T,J,N,P,C,D,Q,TA,TB,PA,PB,FP; uniform float u,uv,n,n2,cs,ox,ut,nt,tm,px,wp,up,fpo,fph; uniform int L; uniform float rc, pn, ty, ob, oc, ap, ng; uniform sampler2D TY; uniform vec2 fl,sol;
+uniform sampler2D A,B,F,T,J,N,P,C,D,Q,TA,TB,PA,PB,FP; uniform float u,uv,n,n2,cs,ox,ut,nt,tm,px,wp,up,fpo,fph; uniform int L; uniform float rc, pn, ty, ob, oc, ap, ng, no, uo; uniform sampler2D TY; uniform vec2 fl,sol;
 #define VAR 1
 
 const float GRC = 3., GRD = .62, GRR = .3, GR = .7;   // grain de la neige : case (px d'écran), part des cases sans point, rayon du point (en case), force du blanc
@@ -90,7 +90,9 @@ vec4 EP; vec4 fpi(){ vec2 m = vec2(.5/224.,.5/70.), q = clamp(vec2(p.x*.5, p.y),
 float gp(sampler2D s, vec2 q){ return texture(s, clamp(q, vec2(.0006), vec2(.9994))).r; }
 float pis(vec2 q){ return mix(gp(PA,q-EP.xy), gp(PB,q+EP.zw), up); }
 // part de neige donnée par AROME-PI (canal vert) : remplace la règle des températures, en proportion du poids d'AROME-PI
-float sfx(float terre){ if (ty > .5) return texture(TY, clamp(p, vec2(.0006), vec2(.9994))).g; float a = neigeF(terre); if (pn < .5 || wp <= 0.) return a; float b = mix(texture(PA, clamp(p-EP.xy, vec2(.0006), vec2(.9994))).g, texture(PB, clamp(p+EP.zw, vec2(.0006), vec2(.9994))).g, up); return mix(a, b, wp); }
+float sfx0(float terre){ if (ty > .5) return texture(TY, clamp(p, vec2(.0006), vec2(.9994))).g; float a = neigeF(terre); if (pn < .5 || wp <= 0.) return a; float b = mix(texture(PA, clamp(p-EP.xy, vec2(.0006), vec2(.9994))).g, texture(PB, clamp(p+EP.zw, vec2(.0006), vec2(.9994))).g, up); return mix(a, b, wp); }
+// neige vue par les stations (mode Observé, images radar : PA et PB sont alors libres) : deux heures de l'historique (obsc_ne_hHH.webp), fondues (uo)
+float sfx(float terre){ float a = sfx0(terre); if (no > .5) { vec2 q = clamp(p, vec2(.0006), vec2(.9994)); a = max(a, mix(texture(PA, q).g, texture(PB, q).g, uo)); } return a; }
 // pluie verglaçante possible (canal bleu d'AROME-PI ; mode Observé : carte « type partout » du run le plus proche), en proportion du poids d'AROME-PI
 float vgx(){ vec2 m = vec2(.0006), M = vec2(.9994); if (ty > .5) return texture(TY, clamp(p, m, M)).b; if (pn < .5 || wp <= 0.) return 0.; return mix(texture(PA, clamp(p-EP.xy, m, M)).b, texture(PB, clamp(p+EP.zw, m, M)).b, up)*wp; }
 // rendu discret : voile rose et fines hachures obliques, seulement là où la pluie est dessinée (a : opacité de la pluie)
@@ -376,18 +378,17 @@ const fluxObs = (b, n) => !b ? Promise.resolve(null) : createImageBitmap(b, { co
 let PI = null, PIG = 0, PENC = 0, PGET = 0, PATT = 0; const PDEC = {}, PBLOB = {}, PCARTES = new Set(), PAV = 8, PKO = {};
 const TYC = {};
 // neige vue par les stations (outils/obs_carte.py, neige_obs ; 19/12, Raph : neige à Saint-Pierre-de-Chartreuse et au Col de Porte, carte radar en pluie
-// parce qu'AROME-PI ne la voyait pas) : d/obsc_ne.json (heure du relevé) puis d/obsc_ne.webp (vert = part de neige, grille des cartes), relus toutes les
-// 5 min au plus ; superposés (maximum) à la part de neige d'AROME-PI des images radar à moins de 75 min du relevé (tyTex). N'enlève jamais de neige.
-let NEO = null, NEOP = null, NEOL = 0;
+// parce qu'AROME-PI ne la voyait pas) : d/obsc_ne.json, h = [[heure du relevé, fichier ou null]] des 5 dernières heures (un calcul par heure), relu toutes
+// les 5 min au plus ; chaque image radar prend les deux heures qui l'encadrent, fondues (20/12, Raph : avant, une seule image figée sur 75 min) ; part de
+// neige des stations superposée (maximum) à celle d'AROME-PI dans le shader (sfx). N'enlève jamais de neige. Images 750 x 469, vert = part de neige.
+let NEO = null, NEOP = null, NEOL = 0; const NEB = {};
 function chargeNeo() { if (NEOP || Date.now() - NEOL < 3e5) return; NEOL = Date.now();
-  NEOP = prendre('d/obsc_ne.json', { cache: 'no-cache', est: 300, lire: jsonDe }).then(j => { const t = j && j.t && j.ne ? Date.parse(j.t) : NaN;
-    if (!(t > 0)) { if (NEO) { NEO = null; dit(); } return; } if (NEO && NEO.t === t) return;
-    return prendre('d/obsc_ne.webp?' + encodeURIComponent(j.t), { est: 3e4, lire: bmp }).then(b => { NEO = { t, b, g: (NEO ? NEO.g : 0) + 1 };
-      for (const k in TYC) if (k.includes('|') && !k.endsWith('|' + NEO.g)) { const o = TYC[k]; if (o.t && o.g && o.g.deleteTexture) o.g.deleteTexture(o.t); delete TYC[k]; } dit(); }); })
+  NEOP = prendre('d/obsc_ne.json', { cache: 'no-cache', est: 600, lire: jsonDe }).then(j => { const h = j && Array.isArray(j.h) ? j.h.filter(x => Array.isArray(x) && Date.parse(x[0]) > 0).map(x => ({ t: Date.parse(x[0]), f: typeof x[1] === 'string' ? x[1] : null })).sort((a, b) => a.t - b.t) : [];
+    const cle = h.map(x => x.t + (x.f || '')).join(','); if (NEO && NEO.cle === cle) return; NEO = h.length && h.some(x => x.f) ? { h, cle } : null; dit(); })
     .catch(() => {}).finally(() => { NEOP = null; }); }
-// type de précipitation AROME-PI (b) avec la neige des stations par-dessus (n) : maximum canal par canal (seul le vert de n est rempli)
-const tyNeo = (b, n) => { const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const x = c.getContext('2d'); x.drawImage(b, 0, 0);
-  x.globalCompositeOperation = 'lighten'; x.drawImage(n, 0, 0, b.width, b.height); return c; };
+function neoBmp(x) { const k = x.f + '?' + x.t; if (NEB[k]) return NEB[k].b || null; const o = NEB[k] = { b: null };
+  prendre('d/' + x.f + '?' + encodeURIComponent(new Date(x.t).toISOString().slice(0, 16)), { est: 8e3, lire: bmp }).then(b => { o.b = b; dit(); }, () => { setTimeout(() => { if (NEB[k] === o) delete NEB[k]; }, REPOS); });
+  const L = Object.keys(NEB); if (L.length > 8) for (const z of L.slice(0, L.length - 8)) { if (NEB[z].b) NEB[z].b.close(); delete NEB[z]; } return null; }
 const piActif = () => PI && Date.now() - PI.run <= 108e5 && PI.run - Date.now() < 36e5 ? PI : null;   // run de moins de 3 h (et pas dans le futur : horloge de l'appareil fausse)
 const piPoids = q => { const P = piActif(); if (!P) return 0; const T = P.t, n = T.length; if (q < T[0] || q > T[n - 1]) return 0;
   // AROME-PI ne fait mieux que la prévision classique que sur ses 2 premières heures (vérifié contre les pluviomètres, déc. 2026) :
@@ -511,9 +512,15 @@ class Carte {
     if (e.px && now) this.finit(e); return e.px ? null : t; }
   // mode Observé : part de neige partout (canal vert), d'après AROME-PI (theta'w au niveau du terrain) ; carte du run le plus proche de l'image radar
   tyTex(q) { const L = PI && PI.ty; if (!L || !L.length) return null; let e = L[0]; for (const x of L) if (Math.abs(x.t - q) < Math.abs(e.t - q)) e = x; if (Math.abs(e.t - q) > 3 * 36e5) return null;
-    chargeNeo(); const ne = NEO && Math.abs(q - NEO.t) <= 45e5 ? NEO : null, k = e.i + (ne ? '|' + ne.g : '');
-    const c = TYC[k]; if (c && c.g === this.g && c.t) return c.t; if (c && c.g === this.g) return ne && TYC[e.i] && TYC[e.i].g === this.g ? TYC[e.i].t : null;   // composition en cours : le type seul en attendant
-    const o = TYC[k] = { g: this.g, t: null }; prendre(e.i, { lire: bmp }).then(b => { if (TYC[k] !== o || o.g !== this.g || this.mort) { b.close(); return; } let src = b; try { if (ne && ne.b) src = tyNeo(b, ne.b); } catch { } o.t = this.tex(src, 'rgba'); b.close(); dit(); }, () => { setTimeout(() => { if (TYC[k] === o) delete TYC[k]; }, REPOS); }); return null; }
+    const c = TYC[e.i]; if (c && c.g === this.g && c.t) return c.t; if (c && c.g === this.g) return null;
+    const o = TYC[e.i] = { g: this.g, t: null }; prendre(e.i, { lire: bmp }).then(b => { if (TYC[e.i] !== o || o.g !== this.g || this.mort) { b.close(); return; } o.t = this.tex(b, 'rgba'); b.close(); dit(); }, () => { setTimeout(() => { if (TYC[e.i] === o) delete TYC[e.i]; }, REPOS); }); return null; }
+  // neige des stations pour l'instant q (images radar) : [texture de l'heure d'avant, de l'heure d'après, part de la seconde] ou null
+  neoPaire(q) { chargeNeo(); if (!NEO) return null; const H = NEO.h, n = H.length; if (q < H[0].t - 18e5 || q > H[n - 1].t + 45e5) return null;
+    let a = H[0], b = H[0], u = 0; if (q >= H[n - 1].t) a = b = H[n - 1]; else for (let i = 0; i + 1 < n; i++) if (q >= H[i].t && q < H[i + 1].t) { a = H[i]; b = H[i + 1]; u = (q - a.t) / (b.t - a.t); break; }
+    const ta = this.neoTex(a), tb = this.neoTex(b); return ta && tb ? [ta, tb, u] : null; }
+  neoTex(x) { if (!x.f) return this.zeroT || (this.zeroT = this.tex(null, 0, new Uint8Array([0, 0, 0, 255]))); const k = x.f + '?' + x.t, T = this.neT || (this.neT = new Map());
+    if (T.has(k)) { const t = T.get(k); T.delete(k); T.set(k, t); return t; } const b = neoBmp(x); if (!b) return null; const t = this.tex(b, 'rgba'); T.set(k, t);
+    while (T.size > 4) { const [z, v] = T.entries().next().value; this.g.deleteTexture(v); T.delete(z); } return t; }
   piLibere() { if (!this.pT) return; for (const j in this.pT) this.g.deleteTexture(this.pT[j].t); this.pT = null; this.pG = null; PCARTES.delete(this); }
   // AROME-PI pour l'instant q (ms) : [A, B, fraction, tuile de mouvement (k) ou -1, poids] ou null (hors période, pas de données, ou images pas encore prêtes) ;
   // les PAV images qui suivent sont préparées d'avance ; hors période, la fenêtre reste calée sur le début de la lecture (maintenant)
@@ -580,7 +587,9 @@ class Carte {
     const TT = (l === 0 || l === 4) ? this.paire('temp', Math.max(1, Math.min(DB.nh, x))) : [null, null, -9, 0, 0]; [TT[0] || this.vide, TT[1] || this.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE10 + i); g.bindTexture(g.TEXTURE_2D, t); }); g.uniform1f(this.U('ut'), TT[3]);
     // mode Prévision, couches pluie : AROME-PI au quart d'heure sur les premières heures (voir Carte.pi), mêlé à la pluie de la prévision dans le shader (pm)
     const pp = !rd && !vs && !rad && (l === 0 || l === 4) ? (chargePi(), this.pi(quand)) : (this.piLibere(), null);
-    [pp ? pp[0] : this.vide, pp ? pp[1] : this.vide, pp && pp[3] >= 0 ? this.fpTex(pp[3]) : this.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE12 + i); g.bindTexture(g.TEXTURE_2D, t); });
+    const nep = !pp && rd && (l === 0 || l === 4) ? this.neoPaire(quand) : null;   // images radar : neige des stations (PA et PB sont libres sans la prévision AROME-PI)
+    [pp ? pp[0] : nep ? nep[0] : this.vide, pp ? pp[1] : nep ? nep[1] : this.vide, pp && pp[3] >= 0 ? this.fpTex(pp[3]) : this.vide].forEach((t, i) => { g.activeTexture(g.TEXTURE12 + i); g.bindTexture(g.TEXTURE_2D, t); });
+    g.uniform1f(this.U('no'), nep ? 1 : 0); g.uniform1f(this.U('uo'), nep ? nep[2] : 0);
     g.uniform1f(this.U('wp'), pp ? pp[4] : 0); g.uniform1f(this.U('pn'), pp && PI && PI.ne ? 1 : 0); const tyT = rd && (l === 0 || l === 4) ? this.tyTex(quand) : null; g.uniform1f(this.U('ty'), tyT ? 1 : 0); g.uniform1f(this.U('up'), pp ? pp[2] : 0); g.uniform1f(this.U('fpo'), pp && pp[3] >= 0 ? 1 : 0); g.uniform1f(this.U('fph'), pp && pp[3] >= 0 && PI && PI.fp ? 1 : 0); if (window.MESP && !rad) MESUREP(quand, pp);
     g.uniform1f(this.U('nt'), TT[0] ? TT[4] : 0); g.uniform1f(this.U('tm'), this.tm = fige && this.tm != null ? this.tm : (window.ANIM_T != null ? window.ANIM_T : (window.ANIM || window.ANIMJEU) ? performance.now() / 1000 : quand / 6e4 % 1e4)); g.uniform1f(this.U('px'), vue[2] / w);
     const dt = new Date(quand), hu = dt.getUTCHours() + dt.getUTCMinutes() / 60, an = (quand - Date.UTC(dt.getUTCFullYear(), 0, 0)) / 864e5, de = -23.44 * Math.cos(2 * Math.PI * (an + 10) / 365) * Math.PI / 180;

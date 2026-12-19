@@ -390,9 +390,9 @@ def neige_obs(o):
         q, d = fen(i); g = np.where(d < 15, np.exp(-(d / 6) ** 2), 0); Ws[q] += g; Ls[q] = np.where(d < 15, np.minimum(Ls[q], A[i, 2] - 100), Ls[q])
     L = Ls
     # plancher des stations sous la pluie (19/12, Raph : Saint-Hilaire, 990 m, pluie à 2,9 °C, passait en neige à 6 km de Saint-Pierre-les-Egaux) : près d'une
-    # station où il pleut, la limite ne descend pas sous son altitude + 100 m ; plancher plein jusqu’à 4 km, puis 200 m plus bas par km (sans effet vers 9 km)
+    # station où il pleut, la limite ne descend pas sous son altitude + 100 m, plus 150 m par degré de thermomètre mouillé au-delà de 0,7 °C (600 m au plus ; 20/12, Raph : Saint-Hilaire à 2,9 °C -> limite vers 1 300 m) ; plancher plein jusqu’à 4 km, puis 300 m plus bas par km
     for i in np.nonzero(pluie)[0]:
-        q, d = fen(i); L[q] = np.maximum(L[q], np.where(d < 12, A[i, 2] + 100 - np.maximum(0, d - 4) * 200, -9e9))
+        q, d = fen(i); L[q] = np.maximum(L[q], np.where(d < 12, A[i, 2] + min(600., max(100., (A[i, 3] - .7) * 150)) - np.maximum(0, d - 4) * 300, -9e9))
     for i in np.nonzero(pluie)[0]:
         q, d = fen(i); Wr[q] += np.where((d < 15) & (A[i, 2] >= L[q] - 50), np.exp(-(d / 6) ** 2), 0)
     fr = Ws / np.maximum(Ws + Wr, 1e-9); part = np.clip((fr - .4) / .2, 0, 1) * np.clip(Ws / .2, 0, 1) * np.clip((z - L) / 100 + .5, 0, 1)
@@ -409,7 +409,18 @@ def main():
         ne, nn = neige_obs(o)
         ok = ne is not None and bool(ne[..., 1].any())
         if ok: ecrit_webp(f'{D}/obsc_ne.webp', ne); res['ne'] = {'t': o['t'], 'n': nn}
-        json.dump({'t': o['t'], 'ne': nn if ok else 0}, open(f'{D}/obsc_ne.json', 'w'), separators=(',', ':'))   # lu par site/carte.js (chargeNeo) ; ne = 0 : rien
+        # historique heure par heure (20/12, Raph : la neige des stations restait figée sur les 75 dernières minutes de l'animation) : pour chaque heure UTC,
+        # le dernier calcul de l'heure, en demi-résolution (750 x 469, vert seul), obsc_ne_hHH.webp (24 noms fixes, réécrits en boucle) ; obsc_ne.json garde
+        # les 5 dernières heures (h : [[heure du relevé, fichier ou null s'il ne neigeait nulle part]]). La page fond d'une heure à l'autre.
+        hh = o['t'][11:13]; nom = f'obsc_ne_h{hh}.webp'
+        if ok:
+            from PIL import Image
+            Image.fromarray(ne).resize((750, 469), Image.BOX).save(f'{D}/{nom}', 'WEBP', lossless=True, quality=100, method=4)
+        try: H = json.load(open(f'{D}/obsc_ne.json', encoding='utf-8')).get('h') or []
+        except Exception: H = []
+        H = [x for x in H if isinstance(x, list) and len(x) == 2 and x[0][:13] != o['t'][:13]] + [[o['t'], nom if ok else None]]
+        t0 = dt.datetime.fromisoformat(o['t'].replace('Z', '+00:00')); H = sorted(x for x in H if (t0 - dt.datetime.fromisoformat(x[0].replace('Z', '+00:00'))).total_seconds() < 5.5 * 3600)[-6:]
+        json.dump({'t': o['t'], 'ne': nn if ok else 0, 'h': H}, open(f'{D}/obsc_ne.json', 'w'), separators=(',', ':'))   # lu par site/carte.js (chargeNeo)
     except Exception as e: print('neige des stations non calculée :', repr(e)[:200])
     fh, fst = os.environ.get('OBS_HORAIRE', 'obs/dernieres.json.gz'), os.environ.get('OBS_STATIONS', 'obs/stations.csv')
     if not os.path.exists(fst) and os.path.exists(f'{D}/stations.csv'): fst = f'{D}/stations.csv'   # copie gardée par obs_frais.py
