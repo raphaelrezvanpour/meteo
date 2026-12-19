@@ -1527,6 +1527,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         return np.clip(c1 - c0, 0, None) if (c1 is not None and c0 is not None) else NAN
     AU = [(s, w * fa(n)) for s, w, n in ((A, .2, 'arp'), (I, .2, 'icon')) if s is not None]   # x facteur de retard du run (18/12)
     O = {id(s): np.array([pluie_h(s, T) for T in TS]) for s, _ in AU}   # heures x points, NaN si pas de valeur
+    memoire('heures : pluie des modèles lue')
     NA0 = np.array(S['n'], 'f4') if S.get('n') and len(S['n']) == nH else None   # neige d'AROME lui-même (avant le mélange) : fenêtre Scénarios
     RA = np.array(S['r'], 'f4'); fen = lambda X: np.array([np.nansum(X[max(0, i - 2): i + 3], axis=0) for i in range(nH)])
     # risque affiché (pq) : part des modèles qui voient de la pluie dans la fenêtre de ±2 h (inchangé)
@@ -1570,6 +1571,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             print('part de neige (3b) des heures >= 0,1 mm : AROME à l\'heure', int((m_ & (SRCN == 0)).sum()), ', AROME à l\'heure voisine', int((m_ & (SRCN == 1)).sum()),
                   ', estimée (thermomètre mouillé, iso 0)', int((m_ & (SRCN == 2)).sum()), '; iso 0', 'utilisé' if zz is not None else 'absent', flush=True)
         except Exception as e: print('part de neige (3b) : calcul impossible, partage d\'AROME seul :', repr(e)[:200], flush=True); FRN = None
+    memoire('heures : pluie mélangée')
     n = 0
     for i, T in enumerate(TS):
         # poids : appris sur les archives par échéance (biais/poids.json, voir outils/poids.py), sinon fixes (AROME 50 %, ARPEGE et ICON-EU 25 %) ;
@@ -1587,6 +1589,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
     S['pq'] = [np.round(100 * vu[i] / nb[i]) for i in range(nH)]
     S['p3'] = [np.round(100 * v3[i] / n3[i]) for i in range(nH)]
     # fourchettes (écart entre modèles) : chaque modèle seul, heure par heure, et le mélange retenu
+    memoire('heures : avant fourchettes')
     FH = dict(T=TS, t={'aro': T0, **{n_: [vers(s_, 't', T) for T in TS] for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None}}, tm=[np.array(x, 'f4') for x in S['t']],
               p={'aro': RA, **{n_: O[id(s_)] for s_, n_ in ((A, 'arp'), (I, 'icon')) if s_ is not None}}, pm=np.array(S['r'], 'f4'), dt=1)
     try:   # neige donnée par chaque modèle lui-même (mm d'eau de l'heure) et son relief : fenêtre Scénarios (par_modele, borne_part)
@@ -1630,6 +1633,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                 print('  nuages bas', iso(T), ' '.join(f'{n_} {"-" if v is None else round(float(v))}' for n_, v in L_), '-> retenu', round(float(S['cl'][i][REF])), flush=True)
         print('nuages : avis de la majorité des modèles sur', nn, 'heures sur', nH, flush=True)
     except Exception as e: print('nuages non mélangés :', repr(e)[:150], flush=True)
+    memoire('heures : nuages mélangés')
     try: debiaise(S, TS, None, zA, la, lo)
     except Exception as e: print('biais non corrigés :', repr(e)[:150], flush=True)
     if obs: recale(S, TS, obs, zA, la, lo)
@@ -1677,6 +1681,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         except Exception as e: print('historique : pluie des deux recettes / risque non archivés :', repr(e)[:150], flush=True)
         try: AR.update(pearome_archive(la, lo, nA, SA))   # risque de pluie PE-AROME du dernier run publié (satpi/pearome.json), aux villes et aux stations archivées
         except Exception as e: print('historique : PE-AROME non archivé :', repr(e)[:150], flush=True)
+    memoire('heures AROME mélangées')
     print('mélange horaire AROME', '+ ARPEGE' if A else '', '+ ICON-EU' if I else '', ':', n, 'heures', flush=True)
     # 2) jours (échéances IFS) : IFS, ARPEGE et GFS, températures à l'altitude AROME, plus la dispersion entre modèles
     if jours:
@@ -1713,6 +1718,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             try:   # partie lisible : mêmes points, valeurs par heure
                 assert len(CH2r['bord']) == len(la) and len(CH2r['oro']) == len(la) and CH2r['h'] and all(len(CH2r['t'][h]) == len(la) for h in CH2r['h'][:1])
             except Exception as e: print('ICON-CH2 : partie illisible, laissée de côté :', repr(e)[:150], flush=True); CH2r = CH2 = WC = None
+        memoire('jours : modèles prêts')
         for j, s in enumerate(pas):
             T = RI + dt.timedelta(hours=s); Tp = RI + dt.timedelta(hours=pas[j - 1] if j else 0)
             mt = {'ifs': tI[j]}; srcs = [(s, n, w * fa(n)) for s, n, w in ((A, 'arp', .2), (I, 'icon', .2), (G, 'gfs', .25)) if vers(s, 't', T) is not None]; wi = .35 * fa('ifs')   # x retard (18/12)
@@ -1793,6 +1799,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             else: C2.append(vc[0][1]); CD.append(np.zeros(len(la), bool))
             # dispersion : écart entre modèles (température) et désaccord sur la pluie, ramenés à « degrés d'incertitude »
             MT.append(mt); MP.append(np.std([v for _, v in pl], axis=0) if len(pl) > 1 else np.zeros(len(la)))
+        memoire('jours : boucle des pas faite')
         if ch2_ko is not None:   # erreur : mélange d'avant partout (aucune trace d'ICON-CH2 dans la prévision), ICON-CH2 non archivé
             print('ICON-CH2 : erreur pendant le mélange, laissé de côté :', ch2_ko, flush=True); T2 = list(TS0); CH2r = CH2 = WC = None; PLV = {}
             for x in MT + PL: x.pop('ch2', None)
@@ -1815,6 +1822,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             U2.append(ec_t + .5 * np.minimum(MP[j], 6) + .8 * CD[j])
         # pluie : pour chaque modèle, la pluie du pas et celle de la fenêtre ±1 pas (même perturbation un peu décalée) ;
         # au moins la moitié des modèles la voient -> médiane des quantités de ceux qui la voient ; sinon 0 (mais la part 'pq' le signale)
+        memoire('jours : avant la pluie')
         NN = np.full(len(la), np.nan); X = np.array([[x.get(k, NN) for x in PL] for k in ('ifs', 'arp', 'icon', 'gfs')])   # modèles x pas x points (NaN : pas de valeur)
         dispo = ~np.isnan(X); Wf = np.stack([np.nansum(X[:, max(0, j - 1): j + 2], axis=1) for j in range(X.shape[1])], axis=1)
         vu = (Wf >= .3) & dispo; part = vu.sum(axis=0) / np.maximum(dispo.sum(axis=0), 1); Xv = np.where(vu, X, np.nan)
@@ -1847,6 +1855,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         P20 = PS.copy()   # recette d'avant le 16/12 : sans ICON-CH2 non plus (comme T20)
         # au-delà de J+4 : glissement vers la médiane GEFS du jour (maxi, mini, pluie ; réglage du 16/12, voir GLISSE_ENS), avant l'archive, les fourchettes,
         # les pas de 3 h (densifie3) et la correction des biais : tout ce qui suit part de la prévision glissée
+        memoire('jours : pluie mélangée')
         T20b = np.array(T2, 'f4') if CH2 is not None else None   # avec ICON-CH2, avant le glissement (mélange sans ICON-CH2 archivé = TS0 + glissement)
         global GLIS, LIEU; GLIS = None; EN = info.get('ens'); DG = None   # DG : décalage de température du glissement (pas x points), repris par l'iso 0 et la limite pluie-neige
         if EN is not None and EN.get('med') and os.environ.get('GLISSE_ENS', '1') != '0':
@@ -1862,6 +1871,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         # jours « au lieu » (voir lieu_jours) : température au lieu en air saturé, iso 0, part de neige et limite des 70 % de chaque modèle, mélangés
         # (température, iso 0, limite : poids de la température ; neige : eau de neige / eau, poids de la pluie) ; RL : relevé, PLF : parts (provisoires :
         # avec le glissement GEFS ; refaites après la correction du maxi / mini)
+        memoire('jours : glissement GEFS')
         RL = PLF = GJL = None
         if LJ is not None and LJ_ko is None and ZvI is not None:
             try:
@@ -1894,6 +1904,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             except Exception as e: print('jours au lieu : calcul impossible, calcul d\'avant :', repr(e)[:200], flush=True); RL = PLF = None
         elif LJ is not None and LJ_ko is not None: print('jours au lieu : relevé impossible, calcul d\'avant :', LJ_ko, flush=True)
         LJ = None   # mémoire
+        memoire('jours : au lieu fait')
         if nA:
             NN2 = np.full(len(la), np.nan); AR['j_pas'] = np.array(pas)
             for k in ('ifs', 'arp', 'icon', 'gfs'):
@@ -1912,6 +1923,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                         TSs = np.array(TS0, 'f4') + DT; AR.update(j_mixs_t=TSs[:, :nA], j_mixs_p=(np.where(CH2_P, PS, P2) if CH2_P is not None else np.array(P2))[:, :nA].astype('f4'))
                         if len(SA): AR['j_st_mixs_t'] = TSs[:, SA].astype('f2')
                 except Exception as e: print('historique : ICON-CH2 non archivé :', repr(e)[:150], flush=True)
+        memoire('jours : archive')
         global JN_IFS, JN_MIX, JN_T; JN_IFS = cI / 100; JN_MIX = np.array(C2, 'f4') / 100; JN_T = [RI + dt.timedelta(hours=s) for s in pas]
         MJ = ('ifs', 'arp', 'icon', 'gfs') + (('ch2',) if any('ch2' in mt for mt in MT) else ())   # ICON-CH2 : aux pas et aux points où il compte (NaN ailleurs)
         FJ = dict(T=[RI + dt.timedelta(hours=x) for x in pas], t={k: [mt.get(k) for mt in MT] for k in MJ}, tm=T2, p={k: [x.get(k) for x in PL] for k in MJ}, pm=np.array(P2), dt=np.diff([0] + list(pas)))
