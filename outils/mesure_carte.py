@@ -45,7 +45,7 @@ with sync_playwright() as p:
     try: pg.wait_for_selector('button.play', timeout=60000)
     except Exception: print('bouton de lecture introuvable');
     pg.wait_for_timeout(8000)   # fin du chargement initial
-    pg.evaluate(COMPTE)
+    pg.evaluate('window.__img = 0')   # pas de compteur d'images : il forçait le navigateur à redessiner sans arrêt
     try: print('carte :', pg.evaluate("(() => { const c = [...document.querySelectorAll('canvas')].filter(c => c.width * c.height > 1e5).map(c => c.width + 'x' + c.height + ' (affiché ' + Math.round(c.getBoundingClientRect().width) + 'x' + Math.round(c.getBoundingClientRect().height) + ')'); return c.join(', ') + ' ; devicePixelRatio ' + devicePixelRatio; })()"))
     except Exception as e: print('carte ?', e)
 
