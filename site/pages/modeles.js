@@ -325,7 +325,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       return px; };
     // réglages du mouvement par carte (voir prepMvt) : {} = méthode de la carte Prévision ; fixe : fondu sans mouvement sur les pas de 3 et 6 h ;
     // att : déplacement réduit sur ces pas ; lis : fenêtre de lissage dans le temps multipliée ; sens : sens imposé par le mouvement d'ensemble (rayon en mailles)
-    const MVT_OP = { precip: {}, nuages: {}, rafales: {} };
+    const MVT_OP = { precip: { sens: 20, lis: 2 }, nuages: { sens: 20, lis: 2 }, rafales: {} };   // variante F : pluie et nuages, sens imposé par le mouvement d'ensemble (rayon 20 mailles, ~200 px) et lissage deux fois plus long sur les pas de 3 et 6 h
     // flux_*.webp -> canevas préparé (he : vert et bleu = vitesses aux échéances, lus par MVT) ; en cas d'échec, l'image brute (vitesse constante, comme avant)
     async function prepF(im, c) { const nx = IX.flux.nx, ny = IX.flux.ny, n = Math.floor(im.naturalHeight / ny); if (im.naturalWidth !== 2 * nx || n < 1) return im;
       const cv = Object.assign(document.createElement('canvas'), { width: 2 * nx, height: n * ny }), x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
