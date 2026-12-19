@@ -217,6 +217,16 @@ def en_f4(x, _vu=None):
             if isinstance(v, (np.ndarray, dict, list)): x[i] = en_f4(v)
         return x
     return x
+GFS_TOUT = 288   # h depuis le run GFS : au-delà, le mélange ne lit plus que t et tp, aux heures du GEFS (multiples de 6 h ; tendances au-delà de 10 jours)
+def elague_gfs(G):
+    """Mémoire (19/12) : au-delà de GFS_TOUT (jours de l'IFS : 264 h, plus l'écart entre les runs), seules la température et le cumul de pluie de GFS
+    servent (tendances, aux heures du GEFS et 12 h avant : multiples de 6 h). Le reste est retiré à la lecture (GFS_ELAGUE=0 pour tout garder)."""
+    if not isinstance(G, dict): return
+    n = 0
+    for k, v in G.items():
+        if not isinstance(v, dict) or not v or not all(isinstance(h, (int, np.integer)) for h in v): continue
+        for h in [h for h in v if h > GFS_TOUT and (k not in ('t', 'tp') or h % 6)]: del v[h]; n += 1
+    log(f'GFS : {n} champs retirés au-delà de {GFS_TOUT} h (inutiles au mélange)')
 def memoire_secours():
     """19/12 0 h 30 : le mélange a été tué trois fois de suite (« runner has received a shutdown signal », code 143, très probablement la mémoire :
     16 Go sur les machines GitHub) juste après « iso 0 des jours mélangé », dès que l'IFS de 12 UTC était frais, même calcul « au lieu » coupé.
@@ -276,6 +286,7 @@ def melange():
             if F4 and nom not in ('montagne', 'ens'):   # mémoire : modèles en 4 octets (PARTIES_F4=0 pour revenir à 8)
                 d_ = P[nom]; jo = d_.pop('jours', None) if isinstance(d_, dict) else None; en_f4(d_)
                 if jo is not None: d_['jours'] = jo   # jours IFS : listes Python (voir modeles.partage), pas des tableaux
+            if nom == 'noaa' and os.environ.get('GFS_ELAGUE', '1') != '0': elague_gfs(P[nom].get('gfs'))
             MO_.memoire(f'partie {nom} chargée')
         except Exception as e: log(f'partie {nom} illisible, laissée de côté :', repr(e)[:200])
     if 'arome' not in P: M.pop('arome', None); return republier(M, t0)
