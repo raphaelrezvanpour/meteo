@@ -15,9 +15,10 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
   const DISPO = {};   // index.json de chaque modèle (null : pas de données), lu une fois par visite de la page
   // les cartes, dans l'ordre du menu. fonce : fond sombre (lignes claires) ; lignes : [clé du json, ton, suffixe] ; v : lecture au point (champs de val_<carte>_hXX.bin)
   // Pluie et neige (rendu de l'accueil) en classes franches (« cartes nettes ») : seuils en mm par heure ; chaque classe prend la couleur de la palette au milieu de la classe
-  const PRB = [.1, .2, .5, 1, 2, 4, 7, 10, 15, 25, 40, 60], PRX = t => Math.log(t / .06) / 6.9078, PRXC = PRB.map((b, i) => PRX(Math.sqrt(b * (PRB[i + 1] || 90))));
-  // pluie en paliers nets, couleurs douces (choix de Raph, 17/12) : bleus pour la bruine, vert doux dès 1 mm/h, puis jaune, orange, corail, framboise, prune ; une couleur par classe PRB (mm/h)
-  const PLC = ['#9CC6EA', '#5FA2DE', '#3478CC', '#5DBB7A', '#E6D25E', '#F2A453', '#E8735A', '#D24E63', '#B7417D', '#94388E', '#6C338A', '#4C2D78'];
+  const PRB = [.1, .2, .5, 1, 2.5, 5, 10, 15, 25, 40, 60], PRX = t => Math.log(t / .06) / 6.9078, PRXC = PRB.map((b, i) => PRX(Math.sqrt(b * (PRB[i + 1] || 90))));
+  // pluie en paliers nets, une couleur par classe PRB (mm/h) : la palette de l'accueil (carte.js : PL, 19/12 : couleurs d'origine, intensités étalées), prise au milieu de chaque classe.
+  // Bleus et cyan jusqu'à 2,5 mm/h, jaune vers 5, orange vers 10, rouge corail vers 25, puis rouge et bordeaux. Avant (17/12) : vert dès 1 mm/h, jaune dès 2, orange dès 4.
+  const PLC = ['#2C76B1', '#2E8DCA', '#42A9E1', '#70CCEE', '#C9E6C1', '#FFCD75', '#FEA35C', '#FC825C', '#EE544E', '#BE2A38', '#9B1B30'];
   const clx = (C, B) => { const T = B.slice(0, -1).map((b, i) => (b + B[i + 1]) / 2); return x => { let i = 0; while (i < T.length && x >= T[i]) i++; return C[i]; }; };
   const h3 = c => [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16) / 255);
   const glc = (C, B) => { const T = B.slice(0, -1).map((b, i) => (b + B[i + 1]) / 2), v = c => `vec3(${h3(c).map(x => x.toFixed(4)).join(',')})`; return T.map(t => `if (x < ${t.toFixed(5)}) return ${v(C[T.indexOf(t)])};`).join(' ') + ` return ${v(C[C.length - 1])};`; };
@@ -75,7 +76,7 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       gr: [[0, CLF], [1, CLF]].concat(CNC.flatMap((c, i) => [[i + 1.0001, c], [i + 2, c]])), log: 0, lg0: 1, tk: CNB.map((_, i) => i + 1), tkf: i => String(CNB[i - 1]), cls: CNB,   // légende : une case égale par palier, comme Neige au sol
       note: 'Neige en eau des modèles convertie selon la température : de 0,6 cm par mm vers 0 °C à 1,5 cm par mm à −15 °C. Rien de dessiné sous 1 cm.',
       v: x => [['Neige', x[2] < .5 ? '0 cm' : cmv(x[3] / 10)]].concat(x[2] >= .5 ? [['', `(${mm(x[2] / 10)} d’eau)`]] : []) },   // ligne sans nom : suite de la ligne du dessus
-    precip: { t: 'Pluie et neige', s: 'Précipitations de l’heure écoulée, par type', fonce: 1, lignes: [], gr: PL, log: 1, u: 'mm/h', tk: [.1, 1, 4, 16, 32],
+    precip: { t: 'Pluie et neige', s: 'Précipitations de l’heure écoulée, par type', fonce: 1, lignes: [], gr: PL, log: 1, u: 'mm/h', tk: [.1, 1, 2.5, 10, 25],
       types: [['Neige', 'linear-gradient(90deg,#7F50F5,#B7A2FF,#FFFFFF)'], ['Grésil', 'linear-gradient(90deg,#C87A2E,#FFC977)'], ['Pluie sur sol gelé', '#FF3D7F']], note: 'Pluie sur sol gelé : pluie par température à 2 m sous 0 °C, risque de verglas.',
       v: x => [['Précip. de l’heure', mm(x[0] / 10)], ['dont neige', mm(x[1] / 10)], ['grésil', mm(x[2] / 10)], ['pluie sur sol gelé', mm(x[3] / 10)]] },
     t2m: { t: 'Température', s: 'Température de l’air à 2 m, par paliers de 2 °C ; isotherme 0 °C', lignes: [['t2m', 'b', 0, '', 1]], champ: { c: 't2m', fin: 1, pas: 2, omb: 1, mer: .95 }, gr: TPAL, u: '°C', tk: [-20, -10, 0, 10, 20, 30, 40], ch: CH10,
@@ -106,8 +107,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
       v: x => [['Vent à 300 hPa', Math.round(x[0]) + ' km/h'], ['Venant du', `${DIR(x[1])} (${Math.round(x[1])}°)`], ['Altitude 300 hPa', Math.round(x[2] / 10) * 10 + ' m']] } };
   // carte « ciel » de Pluie et neige (rendu de la carte Prévision ; la carte Nuages a son propre rendu, initNeb) : légende de la pluie (palette de carte.js, en mm/h), de la neige, du grésil et de la pluie sur sol gelé
   const CIEL = {
-    precip: { s: 'Précipitations de l’heure écoulée, sous les nuages : le rendu de la carte de l’accueil', acc: 1, gr: [[.1, '#2B6FA8'], [.24, '#2F93D2'], [.48, '#4DB6EA'], [.95, '#93E3F2'], [1.9, '#FFE98F'], [3.8, '#FFB25C'], [7.5, '#FB6F5C'], [15, '#D9376E'], [34, '#9A1F86'], [60, '#5E1470']], tk: [.1, 1, 4, 15, 60],
-      types: [['Neige', 'linear-gradient(90deg,#B7A2FF,#9C7BFF,#8354FF,#6A30F0,#4F18C6)'], ['Grésil', 'radial-gradient(circle,#FFEFC7 .8px,transparent 1.2px) 0 0/4px 4px,linear-gradient(90deg,#C77A2E,#FFCC78)'], ['Pluie sur sol gelé', 'repeating-linear-gradient(135deg,#F5458F 0 2px,rgba(245,69,143,.3) 2px 5px)']],
+    precip: { s: 'Précipitations de l’heure écoulée, sous les nuages : le rendu de la carte de l’accueil', acc: 1, gr: [[.1, '#2B6FA8'], [.4, '#2F93D2'], [1, '#4DB6EA'], [2.5, '#93E3F2'], [5, '#FFE98F'], [10, '#FFB25C'], [25, '#FB6F5C'], [40, '#E0393F'], [60, '#9B1B30']], tk: [.1, 1, 2.5, 10, 25],
+      types: [['Neige', 'linear-gradient(90deg,#F3BCD9,#F09ACB,#EA78B8,#DC4A9B,#B81F72)'], ['Grésil', 'radial-gradient(circle,#FFEFC7 .8px,transparent 1.2px) 0 0/4px 4px,linear-gradient(90deg,#C77A2E,#FFCC78)'], ['Pluie sur sol gelé', 'repeating-linear-gradient(135deg,#F5458F 0 2px,rgba(245,69,143,.3) 2px 5px)']],
       note: 'Pluie sur sol gelé : pluie par température à 2 m sous 0 °C, risque de verglas. Nuages et nuit comme sur la carte Prévision.' } };
   const LN = { w: 'isobares 5\u00A0hPa', d: { z500: 'isohypses 4\u00A0dam', lpn: 'limite tous les 500\u00A0m', iso0: 'courbes tous les 500\u00A0m' }, b: 'isotherme 0\u00A0°C', j: 'isohypses 8\u00A0dam' };   // j : isohypses claires sur fond sombre (courant-jet)
   // cartes rangées par familles (comme les rubriques de Météociel ou de Ventusky) : l'ordre des boutons suit cette liste, une étiquette par famille
@@ -227,13 +228,13 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     const mixc = (a, b, f) => a.map((x, i) => x + (b[i] - x) * Math.max(0, Math.min(1, f))), sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const PLJ = x => h3(clx(PLC, PRXC)(x)), PLJ_DEGRADE = x => { const c = [[.169, .435, .659], [.184, .576, .824], [.302, .714, .918], [.576, .89, .949], [1, .914, .561], [1, .698, .361], [.984, .435, .361], [.851, .216, .431], [.604, .122, .525], [.369, .078, .439]];
       return x < .2 ? mixc(c[0], c[1], (x - .085) / .115) : x < .8 ? (k => mixc(c[k], c[k + 1], (x - .1 * k - .1) * 10))(Math.floor(x * 10) - 1) : x < .92 ? mixc(c[7], c[8], (x - .8) / .12) : mixc(c[8], c[9], (x - .92) / .08); };
-    const PNJ = x => { const a = [.718, .635, 1], b = [.612, .482, 1], c = [.514, .329, 1], d = [.416, .188, .941], e = [.310, .094, .776];
-      return x < .3 ? mixc(a, b, sst(.085, .3, x)) : x < .5 ? mixc(b, c, sst(.3, .5, x)) : x < .7 ? mixc(c, d, sst(.5, .7, x)) : mixc(d, e, sst(.7, .95, x)); };
+    const NSP = [[0.085, [0.953, 0.737, 0.851]], [0.307, [0.941, 0.604, 0.796]], [0.407, [0.918, 0.471, 0.722]], [0.508, [0.863, 0.29, 0.608]], [0.64, [0.722, 0.122, 0.447]], [0.799, [0.557, 0.078, 0.341]], [1, [0.369, 0.055, 0.227]]];   // neige : arrêts de palN (carte.js), [x, rgb]
+    const PNJ = x => { let i = 1; while (i < NSP.length - 1 && x >= NSP[i][0]) i++; return mixc(NSP[i - 1][1], NSP[i][1], sst(NSP[i - 1][0], NSP[i][0], x)); };
     const rgbc = c => `rgb(${c.map(v => Math.round(v * 255)).join(',')})`, PRP = t => (PRX(t) - PRX(PRB[0])) / (PRX(90) - PRX(PRB[0])) * 100;   // place d'une intensité sur la barre (%)
     const casesL = f => PRB.map((b, i) => `${rgbc(f(PRXC[i]))} ${PRP(b).toFixed(2)}% ${PRP(PRB[i + 1] || 90).toFixed(2)}%`).join(',');
     const LEGACC = casesL(PLJ), LEGNEI = casesL(PNJ);
     // intensités en mm/h sous la barre, à leur place réelle sur la palette
-    const MMH = [['0,1', PRP(.1)], ['1', PRP(1)], ['4', PRP(4)], ['15', PRP(15)]].map(([v, q]) => [v, +q.toFixed(1)]);
+    const MMH = [['0,1', PRP(.1)], ['1', PRP(1)], ['2,5', PRP(2.5)], ['10', PRP(10)]].map(([v, q]) => [v, +q.toFixed(1)]);
     const legAcc = () => `<div class="lgr"><span>Pluie</span><i style="background:linear-gradient(90deg,${LEGACC})"></i><span>Neige</span><i class="nsw" style="background:linear-gradient(90deg,${LEGNEI})"></i><span></span><p class="lmm">${MMH.map(([v, q]) => `<span style="left:${q}%">${v}</span>`).join('')}<span class="lmu">mm/h</span></p><span></span><div>${['bruine', 'faible', 'modérée', 'forte', 'très forte'].map(x => `<span>${x}</span>`).join('')}</div></div><p class="orx vgl" data-r="vgl" hidden><b aria-hidden="true"></b>Pluie verglaçante possible</p>`;
     // période exacte des cartes de cumul et de neige, en vraies dates (heure de Paris) : titre de la légende (l: 1) et 1re ligne de la bulle ; « Neige à venir » de l'heure
     // de départ (maintenant) à l'heure affichée, « Neige en 24 h » sur les 24 h avant l'heure affichée (depuis le début du run avant +24 h), « Neige au sol » à l'heure affichée
@@ -470,8 +471,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
         float fb(vec2 p){ return vn(p)*.62 + vn(p*2.17+vec2(7.3,1.9))*.38 - .5; }
         vec3 PL(float x){ ${glc(PLC, PRXC)} }   // pluie : paliers nets (PLC)
         float xq(float t){ ${PRB.slice(1).map((b, i) => `if (t < ${b.toFixed(3)}) return ${PRXC[i].toFixed(5)};`).join(' ')} return ${PRXC[PRB.length - 1].toFixed(5)}; }   // classe de l'intensité (paliers nets)
-        vec3 palN(float x){ vec3 a = vec3(.718,.635,1.), b = vec3(.612,.482,1.), c = vec3(.514,.329,1.), d = vec3(.416,.188,.941), e = vec3(.310,.094,.776);
-          return x < .3 ? mix(a,b,smoothstep(.085,.3,x)) : x < .5 ? mix(b,c,smoothstep(.3,.5,x)) : x < .7 ? mix(c,d,smoothstep(.5,.7,x)) : mix(d,e,smoothstep(.7,.95,x)); }
+        vec3 palN(float x){ vec3 a = vec3(.953,.737,.851), b = vec3(.941,.604,.796), c = vec3(.918,.471,.722), d = vec3(.863,.29,.608), e = vec3(.722,.122,.447), f = vec3(.557,.078,.341), g = vec3(.369,.055,.227);
+          return x < .307 ? mix(a,b,smoothstep(.085,.307,x)) : x < .407 ? mix(b,c,smoothstep(.307,.407,x)) : x < .508 ? mix(c,d,smoothstep(.407,.508,x)) : x < .64 ? mix(d,e,smoothstep(.508,.64,x)) : x < .799 ? mix(e,f,smoothstep(.64,.799,x)) : mix(f,g,smoothstep(.799,1.,x)); }   // neige : même palette que carte.js
         vec3 palG(float x){ return mix(vec3(.78,.48,.18), vec3(1.,.80,.47), smoothstep(.1,.6,x)); }
         // nuages vus de l'espace (carte.js) : bas = R, moyens = G, hauts = B ; la pluie dessinée épaissit les nuages au-dessus d'elle
         vec3 cl3(vec2 p){ vec3 c = nu(p); if (mode > .5) { float z = xp(p); c.x = max(c.x, smoothstep(.0,.12,z)*.9); c.y = max(c.y, smoothstep(.2,.55,z)*.75); } return c; }   // là où il pleut, toujours un nuage épais (averses : AROME n'y met souvent que 50 % de nuages bas)

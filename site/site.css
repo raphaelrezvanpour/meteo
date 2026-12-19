@@ -503,7 +503,7 @@ body{padding-bottom:58px}.favs{padding:0 18px}
 
 /* légende pluie + neige (seulement quand la neige descend sous 1 000 m quelque part) */
 .lg .lgr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:6px;align-items:center}
-.lg .lgr i{display:block;width:auto;height:7px;border-radius:2px}.lg .lgr i.nsw{background:linear-gradient(90deg,rgba(183,162,255,.35),#B7A2FF 20%,#9C7BFF 45%,#8354FF 70%,#6A30F0)}
+.lg .lgr i{display:block;width:auto;height:7px;border-radius:2px}.lg .lgr i.nsw{background:linear-gradient(90deg,rgba(243,188,217,.45),#F3BCD9 8%,#F09ACB 24.3%,#EA78B8 35.2%,#DC4A9B 46.2%,#B81F72 60.7%,#8E1457 78.1%,#5E0E3A 100.0%)}
 .lg .lgr>div{margin-top:0}
 .lg div.lgx{display:block;position:relative;height:16px}.lg .lgx span{position:absolute;top:0;white-space:nowrap}
 

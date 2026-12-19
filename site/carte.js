@@ -57,9 +57,10 @@ vec2 hs2(vec2 q){ return vec2(hs(q), hs(q+17.3)); }
 float tC(float terre){ float x = mix(texture(TA, vec2(clamp(p.x,.0006,.9994), clamp(p.y,.0006,.9994)/nt)).r, texture(TB, vec2(clamp(p.x,.0006,.9994), clamp(p.y,.0006,.9994)/nt)).r, ut)*255./3.6-25.; return x - (texture(T,p).g*255.-128.)*6.*.0065*terre; }
 // part de neige (même règle que le site : tout en neige sous -0,5 °C, moitié à +1 °C)
 float neigeF(float terre){ if (nt < .5) return 0.; return clamp((2.5 - tC(terre))/3., 0., 1.); }
-// neige : violet vif, du lavande soutenu (faible) au violet profond (forte) ; distinct de la pluie (bleus), des nuages blancs et du verglas (rose)
-vec3 palN(float x){ vec3 a = vec3(.718,.635,1.), b = vec3(.612,.482,1.), c = vec3(.514,.329,1.), d = vec3(.416,.188,.941), e = vec3(.310,.094,.776);
-  return x < .3 ? mix(a,b,smoothstep(.085,.3,x)) : x < .5 ? mix(b,c,smoothstep(.3,.5,x)) : x < .7 ? mix(c,d,smoothstep(.5,.7,x)) : mix(d,e,smoothstep(.7,.95,x)); }
+// neige façon Météociel (Raph, 19/12 : on ne distinguait pas les nuances du violet) : rose clair (faible, < 0,5 mm d'eau/h ≈ 0,5 cm/h), rose franc (modérée, 0,5 à 2),
+// fuchsia (forte, dès 2 : seuil du picto « Forte neige »), framboise puis pourpre (très forte, dès 5) ; même échelle x que la pluie. Légende : .nsw (site.css), Modèles : PNJ
+vec3 palN(float x){ vec3 a = vec3(.953,.737,.851), b = vec3(.941,.604,.796), c = vec3(.918,.471,.722), d = vec3(.863,.29,.608), e = vec3(.722,.122,.447), f = vec3(.557,.078,.341), g = vec3(.369,.055,.227);
+  return x < .307 ? mix(a,b,smoothstep(.085,.307,x)) : x < .407 ? mix(b,c,smoothstep(.307,.407,x)) : x < .508 ? mix(c,d,smoothstep(.407,.508,x)) : x < .64 ? mix(d,e,smoothstep(.508,.64,x)) : x < .799 ? mix(e,f,smoothstep(.64,.799,x)) : mix(f,g,smoothstep(.799,1.,x)); }
 // scintillement : quelques points brillants fixes à l'écran, qui respirent
 float paillette(){ return 0.; vec2 c = floor(gl_FragCoord.xy/3.); float h = hs(c); if (h < .965) return 0.; return (.55+.45*sin(tm*2.3+h*40.)) * (1.-smoothstep(.0,1.6,length(fract(gl_FragCoord.xy/3.)-.5)*3.)); }
 float grain(){ return 0.; vec2 c = floor(gl_FragCoord.xy/4.); vec2 o = hs2(c)*.6+.2; float h = hs(c+9.); return step(.55,h)*(1.-smoothstep(.12,.3,length(fract(gl_FragCoord.xy/4.)-o))); }
@@ -184,7 +185,11 @@ void main(){
 }`;
 const VARIANTE = 2;
 const hex = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), NOMS = ['pluie', 'nuages', 'temp', 'vent', 'ciel'], PAN = { pluie: 1, nuages: 4, temp: 1, vent: 3, ciel: 4 };
-const PL = [[.085, '2B6FA8'], [.2, '2F93D2'], [.3, '4DB6EA'], [.4, '93E3F2'], [.5, 'FFE98F'], [.6, 'FFB25C'], [.7, 'FB6F5C'], [.8, 'D9376E'], [.92, '9A1F86'], [1, '5E1470']];
+// pluie (position x dans l'image : mm/h = 0,06 × 1000^x) : couleurs d'origine, intensités étalées (Raph, 19/12 : il faut beaucoup plus de pluie pour monter au rouge).
+// Bleu foncé -> cyan jusqu'à 2,5 mm/h (fin de « faible »), jaune vers 5, orange vers 10, rouge corail vers 25, puis rouge et bordeaux jusqu'au plafond (60) ;
+// plus de framboise ni de violet côté pluie : la neige est rose (palN). Avant : jaune vers 1,9 mm/h, orange vers 3,8, rouge vers 7,6, framboise et violet au-delà.
+// Opacité inchangée (shader). Mêmes positions : légende (app.js : LEG.pluie, LEGMM), page Modèles (PRB, PLC), carte-n2.js, vignette (outils/vignettes_modeles.py).
+const PL = [[.085, '2B6FA8'], [.2746, '2F93D2'], [.4073, '4DB6EA'], [.5399, '93E3F2'], [.6403, 'FFE98F'], [.7406, 'FFB25C'], [.8733, 'FB6F5C'], [.9413, 'E0393F'], [1, '9B1B30']];
 const pc = P => EMB_PAL.pts(P).map(([v, c]) => [(v - P.a) / (P.pas * P.c.length), c.slice(1)]), TP = pc(EMB_PAL.t), VT = pc(EMB_PAL.v);   // palettes communes (en haut du fichier)
 const rampe = S => { const a = new Uint8Array(256 * 4); for (let i = 0; i < 256; i++) { const x = i / 255; let k = 1; while (k < S.length - 1 && S[k][0] < x) k++; const f = Math.max(0, Math.min(1, (x - S[k - 1][0]) / (S[k][0] - S[k - 1][0]))), c = hex(S[k - 1][1]), d = hex(S[k][1]); for (let j = 0; j < 3; j++) a[i * 4 + j] = c[j] + (d[j] - c[j]) * f; a[i * 4 + 3] = 255; } return a; };
 // ---- données partagées entre les cartes de la page

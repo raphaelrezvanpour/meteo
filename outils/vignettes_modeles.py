@@ -168,7 +168,7 @@ col, ok = bins_pal(Cu, CU); rgb = np.where(ok[..., None], col, np.where(TERRE[..
 s, c = ctx_from(rgb); fond(c, (.75, .82, .9, .45), .9); sortie(s, 'cumul')
 
 # ---------- 9. Pluie et neige (accueil) : nuages gris, pluie en bleu, neige en blanc sur les Alpes
-CI = [[.1, '#2B6FA8'], [.24, '#2F93D2'], [.48, '#4DB6EA'], [.95, '#93E3F2'], [1.9, '#FFE98F'], [3.8, '#FFB25C'], [7.5, '#FB6F5C'], [15, '#D9376E'], [34, '#9A1F86'], [60, '#5E1470']]
+CI = [[.1, '#2C76B1'], [.2, '#2E8DCA'], [.5, '#42A9E1'], [1, '#70CCEE'], [2.5, '#C9E6C1'], [5, '#FFCD75'], [10, '#FEA35C'], [15, '#FC825C'], [25, '#EE544E'], [40, '#BE2A38'], [60, '#9B1B30']]   # classes et couleurs de la page Modèles (PRB, PLC de site/pages/modeles.js)
 base = np.where(TERRE[..., None] > 0, np.array([58, 70, 84], np.float32), np.array([28, 40, 56], np.float32))
 neb = np.clip(bruit(.07, .35, 91) + 1.25 * np.exp(-((yy - (.2 + .5 * xx)) ** 2) / .045) - .35, 0, 1)
 rgb = base * (1 - neb[..., None] * .7) + np.array([200, 206, 214], np.float32) * neb[..., None] * .7

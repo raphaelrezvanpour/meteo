@@ -13,9 +13,9 @@ vec2 hs2(vec2 q){ return vec2(hs(q), hs(q+17.3)); }
 float tC(float terre){ float x = mix(texture(TA, vec2(clamp(p.x,.0006,.9994), clamp(p.y,.0006,.9994)/nt)).r, texture(TB, vec2(clamp(p.x,.0006,.9994), clamp(p.y,.0006,.9994)/nt)).r, ut)*255./3.6-25.; return x - (texture(T,p).g*255.-128.)*6.*.0065*terre; }
 // part de neige (même règle que le site : tout en neige sous -0,5 °C, moitié à +1 °C)
 float neigeF(float terre){ if (nt < .5) return 0.; return clamp((2.5 - tC(terre))/3., 0., 1.); }
-// neige : nacre -> lavande -> violet, plus soutenu quand ça tombe fort
-vec3 palN(float x){ vec3 a = vec3(.80,.79,1.), b = vec3(.70,.64,.99), c = vec3(.58,.46,.96), d = vec3(.47,.30,.89), e = vec3(.36,.17,.74);
-  return x < .3 ? mix(a,b,smoothstep(.085,.3,x)) : x < .5 ? mix(b,c,smoothstep(.3,.5,x)) : x < .7 ? mix(c,d,smoothstep(.5,.7,x)) : mix(d,e,smoothstep(.7,.95,x)); }
+// neige : même palette que carte.js (voir là-bas)
+vec3 palN(float x){ vec3 a = vec3(.953,.737,.851), b = vec3(.941,.604,.796), c = vec3(.918,.471,.722), d = vec3(.863,.29,.608), e = vec3(.722,.122,.447), f = vec3(.557,.078,.341), g = vec3(.369,.055,.227);
+  return x < .307 ? mix(a,b,smoothstep(.085,.307,x)) : x < .407 ? mix(b,c,smoothstep(.307,.407,x)) : x < .508 ? mix(c,d,smoothstep(.407,.508,x)) : x < .64 ? mix(d,e,smoothstep(.508,.64,x)) : x < .799 ? mix(e,f,smoothstep(.64,.799,x)) : mix(f,g,smoothstep(.799,1.,x)); }
 // scintillement : quelques points brillants fixes à l'écran, qui respirent
 float paillette(){ return 0.; vec2 c = floor(gl_FragCoord.xy/3.); float h = hs(c); if (h < .965) return 0.; return (.55+.45*sin(tm*2.3+h*40.)) * (1.-smoothstep(.0,1.6,length(fract(gl_FragCoord.xy/3.)-.5)*3.)); }
 float grain(){ return 0.; vec2 c = floor(gl_FragCoord.xy/4.); vec2 o = hs2(c)*.6+.2; float h = hs(c+9.); return step(.55,h)*(1.-smoothstep(.12,.3,length(fract(gl_FragCoord.xy/4.)-o))); }
@@ -89,7 +89,8 @@ void main(){
 }`;
 const VARIANTE = 2;
 const hex = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), NOMS = ['pluie', 'nuages', 'temp', 'vent', 'ciel'], PAN = { pluie: 1, nuages: 4, temp: 1, vent: 3, ciel: 4 };
-const PL = [[.085, '2B6FA8'], [.2, '2F93D2'], [.3, '4DB6EA'], [.4, '93E3F2'], [.5, 'FFE98F'], [.6, 'FFB25C'], [.7, 'FB6F5C'], [.8, 'D9376E'], [.92, '9A1F86'], [1, '5E1470']];
+// pluie : même palette que carte.js (voir là-bas)
+const PL = [[.085, '2B6FA8'], [.2746, '2F93D2'], [.4073, '4DB6EA'], [.5399, '93E3F2'], [.6403, 'FFE98F'], [.7406, 'FFB25C'], [.8733, 'FB6F5C'], [.9413, 'E0393F'], [1, '9B1B30']];
 const TP = [[-20, '5A2E8A'], [-14, '5B3C9E'], [-6, '5566D6'], [0, '3C8CEB'], [5, '33B6CF'], [10, '3FBF83'], [15, 'A3CF50'], [20, 'F2C640'], [26, 'F08A2C'], [33, 'DB4232'], [40, '8E1F3C']].map(s => [(s[0] + 20) / 60, s[1]]), VT = [[0, '1D4F72'], [20, '26788E'], [35, '2B9A98'], [50, '6CC27C'], [65, 'EAD45A'], [85, 'F28C3C'], [110, 'E4465E'], [140, 'A32A8E'], [180, '5A1A6E']].map(s => [s[0] / 180, s[1]]);
 const rampe = S => { const a = new Uint8Array(256 * 4); for (let i = 0; i < 256; i++) { const x = i / 255; let k = 1; while (k < S.length - 1 && S[k][0] < x) k++; const f = Math.max(0, Math.min(1, (x - S[k - 1][0]) / (S[k][0] - S[k - 1][0]))), c = hex(S[k - 1][1]), d = hex(S[k][1]); for (let j = 0; j < 3; j++) a[i * 4 + j] = c[j] + (d[j] - c[j]) * f; a[i * 4 + 3] = 255; } return a; };
 // ---- données partagées entre les cartes de la page
