@@ -1,0 +1,33 @@
+[   0.0 s] maintenant (UTC) : 2026-12-19T17:00:00+00:00
+[   0.0 s] grille 43×84 = 3612 points au pas de 1.5° ; 49 villes de France, 31 villes repères ; pluie : 210 points au pas de 3.0°
+[   0.0 s] CAMS (Open-Meteo) : villes de France et villes repères
+[   1.0 s]   air-quality-api.open-meteo.com : 80/80 points
+[   1.0 s] CAMS (Open-Meteo) : grille
+[   1.2 s]   air-quality-api.open-meteo.com : 12/12 points
+[   1.2 s] grille : prévision CAMS inchangée (12 points témoins), reprise de la grille lue il y a 4.0 h
+[   1.2 s] pluie : prévisions Embellie (AROME 2026-12-19T12:00:00Z, IFS 2026-12-19T00:00:00Z), 83 % des heures couvertes
+[   1.2 s] pluie prévue (Open-Meteo Forecast) : grille de pluie et villes repères
+[   1.3 s]   api.open-meteo.com : 100/241 points
+[  12.5 s]   api.open-meteo.com : 200/241 points
+[  23.6 s]   api.open-meteo.com : 241/241 points
+[  23.6 s] cases sans valeur sur la grille (maintenant) : 0.0 %
+[  23.6 s] 144 heures, maintenant = 19/12 17 h UTC (indice 41), prévision utile jusqu’au 23/12 23 h (grille : 23/12 23 h)
+[  23.6 s] France maintenant : moyenne 0, max 0 µg/m³ (Nantes), 0 villes ≥ 50 ; 0 épisode(s)
+[  23.6 s]   France : maintenant 0 µg/m³ (Nantes), pic à venir 0 (Nantes, en ce moment), calme
+[  23.6 s]   Belgique, Luxembourg, Suisse : maintenant 0 µg/m³ (Bruxelles), pic à venir 0 (Bruxelles, en ce moment), calme
+[  23.6 s]   Maghreb : maintenant 69 µg/m³ (Oran), pic à venir 77 (Marrakech, mercredi matin), calme
+[  23.6 s]   Sahel : maintenant 806 µg/m³ (Ouagadougou), pic à venir 1044 (Ouagadougou, demain après-midi), à venir
+[  23.6 s]   Golfe de Guinée et Afrique centrale : maintenant 251 µg/m³ (Cotonou), pic à venir 271 (Cotonou, demain après-midi), en cours
+[  23.6 s]   Antilles, Guyane, Haïti : maintenant 4 µg/m³ (Cayenne), pic à venir 4 (Cayenne, en ce moment), calme
+[  23.6 s]   Égypte et Liban : maintenant 9 µg/m³ (Le Caire), pic à venir 77 (Beyrouth, mercredi matin), calme
+[  23.6 s]   Belgique, Luxembourg, Suisse 2026 : 27 jours de sable sur 353 connus (seuil 40) ; jours au-dessus de 50 / 100 / 200 / 300 µg/m³ : 16 / 4 / 0 / 0
+[  23.6 s]   Maghreb 2026 : 29 jours de sable sur 353 connus (seuil 300) ; jours au-dessus de 50 / 100 / 200 / 300 µg/m³ : 293 / 176 / 68 / 29
+[  23.6 s]   Sahel 2026 : 45 jours de sable sur 353 connus (seuil 1000) ; jours au-dessus de 50 / 100 / 200 / 300 µg/m³ : 353 / 348 / 310 / 256
+[  23.6 s]   Golfe de Guinée et Afrique centrale 2026 : 30 jours de sable sur 353 connus (seuil 200) ; jours au-dessus de 50 / 100 / 200 / 300 µg/m³ : 176 / 100 / 30 / 12
+[  23.6 s]   Antilles, Guyane, Haïti 2026 : 35 jours de sable sur 353 connus (seuil 70) ; jours au-dessus de 50 / 100 / 200 / 300 µg/m³ : 60 / 16 / 0 / 0
+[  23.6 s]   Égypte et Liban 2026 : 40 jours de sable sur 353 connus (seuil 300) ; jours au-dessus de 50 / 100 / 200 / 300 µg/m³ : 181 / 124 / 66 / 40
+[  26.1 s] cartes « maintenant » et fond : {'maintenant': (1000, 591), 'hd': (2000, 1182)} (3000, 1774)
+[  31.5 s] calques : 35 images, 0.88 Mo
+[  33.4 s] grille.png : 35 × 3612, 131 ko
+[  33.5 s] jour.json écrit : « Épisode de poussières sur le golfe de Guinée et en Afrique centrale jusqu’à en ce moment » — état calme, 35 calques, 31 villes repères, erreurs [], appels Open-Meteo ≈ 333, 49 villes, 0 épisode(s), jours de sable 2026 : 36
+[  33.5 s] fini en 33 s
