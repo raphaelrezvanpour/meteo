@@ -739,6 +739,22 @@ function serie(c) {
       // (19/12, validé par Raph : Saint-Pierre-de-Chartreuse, 891 m, lundi 21 à 6 h, picto « mêlée » sous « Neige dès 800 m » en gras, 0 °C et air saturé) :
       // la bande dit neige au lieu (le lieu est au-dessus de la limite), AROME dit mêlée (pas pluie) et le thermomètre mouillé est à 0,5 °C ou moins : neige
       const v = ca === cz || (tw <= 0 && ca === 2) || (tw >= 2.5 && ca === 0) ? ca : cz === 2 && ca === 1 && tw <= .5 ? 2 : tw >= 2.5 ? 0 : 1; if (v !== ca) s.n[k] = r * [0, .5, 1][v]; return v; }); }
+  // neige vue par les stations (19/12, Raph, Saint-Pierre-de-Chartreuse à 22 h : 0,8 °C et 99 % au village, 0,2 °C et 100 % au Col de Porte 434 m plus haut,
+  // il neigeait ; AROME, AROME-PI et la limite affichée, 1 500 m, disaient pluie : la neige qui fond en tombant refroidit l'air jusqu'à 0 °C, les modèles le ratent).
+  // Heure en cours seulement, quand le radar voit tomber quelque chose ici. Prudente, à la demande de Raph (pas de neige qui n'existe pas ; au pire « mêlée ») :
+  // neige seulement si 1) thermomètre mouillé mesuré au village (station à moins de 8 km et de 150 m d'altitude, relevé de moins de 75 min ; humidité absente :
+  // 100 %, le cas le plus doux) <= 0,7 °C sous une pluie faible, 1 °C modérée ou forte (la neige fond moins vite et refroidit l'air) ; 2) ET la colonne
+  // au-dessus est à 0 °C : une station 150 à 700 m plus haut (15 km, moins de 90 min) au thermomètre mouillé <= 0,3 °C (une couche à +0,5 °C sur des centaines de mètres peut fondre la neige : Raph), ou à défaut l'iso 0 à moins de 300 m
+  // au-dessus du lieu (couche douce trop mince pour fondre la neige). Sinon, village jusqu'à 0,4 °C au-dessus du seuil et colonne froide ou iso 0 à moins de
+  // 600 m au-dessus : pluie et neige mêlées. Ne fait jamais moins de neige que le modèle. La limite affichée de l'heure suit (lpnK : s.neObs).
+  { const hN = KN(), r = s.r[hN] || 0, p = OBS && r >= .1 && !s.vg[hN] && s.ty[hN] != null && s.ty[hN] < 2 && typeof pluie1h === 'function' ? pluie1h(c, s, hN) : null;
+    if (p && !p.sec && p.a === 0) { const z = zde(c), now = MAINT(OBS.t, 6e5), fr = (x, a) => { const g = now - Date.parse(x[5]); return g > -6e5 && g < a; };
+      let V = null, dv = 8, A = null, da = 15;
+      if (z != null) for (const x of OBS.s) { if (!x || x[4] == null || x[1] == null || x[3] == null || !x[5]) continue; const d = dkm(c.la, c.lo, x[1], x[2]);
+        if (d < dv && Math.abs(x[3] - z) < 150 && fr(x, 45e5)) { V = x; dv = d; } else if (d < da && x[3] - z >= 150 && x[3] - z <= 700 && fr(x, 54e5)) { A = x; da = d; } }
+      if (V) { const twV = twb(V[4], V[7] ?? 100), sl = p.it === 'faible' ? .7 : 1, iso = isoT(c, s, ms(hN)),
+          froid = A ? twb(A[4], A[7] ?? 100) <= .3 : iso != null && iso - z <= 300, tiede = froid || (iso != null && iso - z <= 600), v = twV <= sl && froid ? 2 : twV <= sl + .4 && tiede ? 1 : s.ty[hN];
+        if (v > s.ty[hN]) { s.ty[hN] = v; s.n[hN] = r * [0, .5, 1][v]; s.neObs = { k: hN, v, z }; } } } }
   s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k], t: s.tt[k], vo: s.vo[k], vg: s.vg[k] }));
   // brouillard mesuré : une station proche le voit maintenant (visibilité < 1 000 m, ou air saturé et calme avec du brouillard mesuré dans la région, voir brHum)
   // -> brouillard pour l'heure en cours, quoi que dise le modèle (l'observation prime : avant, un modèle à moins de 95 % d'humidité l'effaçait, soit 146 des
@@ -1825,7 +1841,10 @@ const LNS = .75, lpnR = (c, S, t, q = .7) => { const p = piLim(c, t, q); if (p !
 // « il gèle presque sur place » ci-dessous abaisse la limite.
 const lpnK = (c, S, t, tl, z, iso, o) => { const R = lpnR(c, S, t), v0 = R ? R.v : isoOk(iso, tl, z) ? iso - LNE(o && o.r) : null; if (v0 == null) return null;
   const f = basI(-Infinity, iso, tl, z, o), v = Math.max(v0, f), vz = capI(gelS(v, z, tl), iso, tl, z);
-  return Math.max(0, capR(rndI(vz, f, 100), iso, tl, z, 100)); };
+  const L = Math.max(0, capR(rndI(vz, f, 100), iso, tl, z, 100)), o2 = S && S.neObs;
+  // heure où les stations voient la neige (s.neObs) : la limite affichée descend sous le lieu (neige) ou juste au-dessus (mêlée)
+  if (o2 && o2.z != null && Math.round((t - ms(0)) / 36e5) === o2.k) return Math.min(L, o2.v === 2 ? Math.floor((o2.z - 50) / 100) * 100 : Math.ceil((o2.z + 150) / 100) * 100);
+  return L; };
 // ---------- limite pluie-neige toujours sous l'iso 0 (17/12) ----------
 // Bug vu par Raph le 17/12 (lieu de montagne) : « Neige dès 1 700 m » à 19 h et 20 h sous un iso 0 de 1 650 m. Cause : les deux ne sont pas calculés de la
 // même façon. L'iso 0 est lu dans la colonne d'air au lieu (AROME, niveaux de pression ; sinon le mélange de modèles toutes les 3 h), la limite vient de
