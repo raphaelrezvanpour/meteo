@@ -30,8 +30,7 @@ else:
 # 2) stations proches (dernier relevé de l'historique)
 try:
     O = json.load(gzip.open('/tmp/obs.json.gz', 'rt'))
-    print('OBS cles', list(O)[:6] if isinstance(O, dict) else type(O))
-    st = O.get('s') if isinstance(O, dict) else None
+    st = O if isinstance(O, list) else O.get('s'); print('OBS ex', str(st[0])[:150])
     if st:
         for s in st:
             try:
@@ -41,7 +40,10 @@ try:
 except Exception as e: print('OBS erreur', repr(e)[:80])
 # 3) ICON-D2-RUC et ICON-D2 (opendata DWD)
 D = 'https://opendata.dwd.de/weather/nwp/'
-r = get(D); noms = sorted(set(re.findall(r'href="([^"/]+)/"', r.text))) if r else []
+try: r0 = requests.get(D, timeout=60); print('DWD statut', r0.status_code, r0.text[:120].replace(chr(10), ' '))
+except Exception as e: print('DWD erreur', repr(e)[:100]); r0 = None
+noms = sorted(set(re.findall(r'href="([^"/]+)/"', r0.text))) if r0 is not None and r0.ok else []
+noms = noms or ['icon-d2', 'icon-d2-ruc']
 print('DWD', ' '.join(n for n in noms if 'icon' in n))
 def pt(url):
     r = get(url)
@@ -55,7 +57,7 @@ def pt(url):
     finally: eccodes.codes_release(g)
 for mod in [n for n in noms if n.startswith('icon-d2')]:
     for sous in ('grib/', ''):
-        r = get(D + mod + '/' + sous)
+        r = get(D + mod + '/' + sous); print(mod, sous, 'statut', None if r is None else r.status_code)
         if r and 'href' in r.text: break
     hh = sorted(set(re.findall(r'href="(\d\d)/"', r.text))) if r else []
     print(mod, 'runs', ' '.join(hh))
