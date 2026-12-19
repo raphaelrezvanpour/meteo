@@ -30,19 +30,16 @@ else:
 # 2) stations proches (dernier relevé de l'historique)
 try:
     O = json.load(gzip.open('/tmp/obs.json.gz', 'rt'))
-    st = O if isinstance(O, list) else O.get('s'); print('OBS ex', str(st[0])[:150])
-    if st:
-        for s in st:
-            try:
-                d = math.hypot((s[1] - LA) * 111, (s[2] - LO) * 78)
-                if d < 15: print('OBS', str(s[0])[:28], s[3], 'm', s[4], 'C', s[5][11:16] if isinstance(s[5], str) else s[5], 'hum', s[7] if len(s) > 7 else None, '%.0fkm' % d)
-            except Exception: pass
+    st = O if isinstance(O, list) else O.get('s'); print('OBS cles', ' '.join(st[0].keys()))
+    for x in st:
+        d = math.hypot((x['lat'] - LA) * 111, (x['lon'] - LO) * 78)
+        if d < 12: print('OBS', x.get('geo_id_insee'), '%.0fkm' % d, x.get('validity_time', '')[11:16], 'T', None if x.get('t') is None else round(x['t'] - 273.15, 1), 'U', x.get('u'), 'rr1', x.get('rr1'), 'td', None if x.get('td') is None else round(x['td'] - 273.15, 1))
 except Exception as e: print('OBS erreur', repr(e)[:80])
 # 3) ICON-D2-RUC et ICON-D2 (opendata DWD)
 D = 'https://opendata.dwd.de/weather/nwp/'
 try: r0 = requests.get(D, timeout=60); print('DWD statut', r0.status_code, r0.text[:120].replace(chr(10), ' '))
 except Exception as e: print('DWD erreur', repr(e)[:100]); r0 = None
-noms = sorted(set(re.findall(r'href="([^"/]+)/"', r0.text))) if r0 is not None and r0.ok else []
+noms = sorted(set(x.strip('/').split('/')[-1] for x in re.findall(r'href="([^"]+)"', r0.text) if x.endswith('/'))) if r0 is not None and r0.ok else []; print('DWD tout', ' '.join(noms)[:300])
 noms = noms or ['icon-d2', 'icon-d2-ruc']
 print('DWD', ' '.join(n for n in noms if 'icon' in n))
 def pt(url):
