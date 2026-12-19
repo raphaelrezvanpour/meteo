@@ -122,6 +122,11 @@ def fincl(carte, h, Z, terre=True):
     v = np.clip(gaussian_filter(v, max(.5, .3 * k)), 0, None)
     t = np.interp(v, [0] + B + [2 * B[-1]], np.arange(len(B) + 2)) * ((TERF > .45) if terre else 1)
     Image.fromarray(np.clip(np.floor(t * 20), 0, 255).astype('u1'), 'L').save(f'{OUT}/fin_{carte}_h{h:02d}.webp', lossless=True, quality=80, method=4)
+def fincl_img(carte, h, v):
+    """Comme fincl, pour un champ déjà sur une grille d'image (la part de neige au relief réel, voir NREL) : ramené à la grille fine, mêmes classes."""
+    B = CLS[carte]; FIN[carte] = (20, 0); v = np.clip(cv2.resize(v.astype('f4'), (WF, HF), interpolation=cv2.INTER_AREA), 0, None)
+    t = np.interp(v, [0] + B + [2 * B[-1]], np.arange(len(B) + 2)) * (TERF > .45)
+    Image.fromarray(np.clip(np.floor(t * 20), 0, 255).astype('u1'), 'L').save(f'{OUT}/fin_{carte}_h{h:02d}.webp', lossless=True, quality=80, method=4)
 PAS_I = .75 if EU else .2; LI, OI = np.arange(LA1, LA0 - 1e-6, -PAS_I), np.arange(LO0, LO1 + 1e-6, PAS_I)
 ISO = {'vj': (1, 0, 1), 'u300': (10, 0, 1), 'v300': (10, 0, 1), 'z300': (10, 0, 4), 'u10': (10, 0, 1), 'v10': (10, 0, 1), 'pmer': (10, 1000, 3), 'z500': (1, 0, 2), 't850': (10, 0, 3), 't2m': (10, 0, 3), 'lpn': (1, 0, 2), 'iso0': (1, 0, 2)}   # facteur, décalage, lissage (mailles de 0,05°)
 def iso(nom, h, Z, hors):
@@ -147,7 +152,7 @@ def point(Z, hors):
     return map_coordinates(comble(Z, hors), [R, C], order=1, mode='nearest')
 def valeurs(carte, h, champs):
     """champs : [(champ, masque, facteur)] → val_<carte>_hXX.bin (int16, champs à la suite)."""
-    np.stack([np.round(np.clip(point(Z, m) * f, -32767, 32767)).astype('<i2') for Z, m, f in champs]).tofile(f'{OUT}/val_{carte}_h{h:02d}.bin')
+    np.stack([np.round(np.clip((point(Z, m) if m is not None else Z) * f, -32767, 32767)).astype('<i2') for Z, m, f in champs]).tofile(f'{OUT}/val_{carte}_h{h:02d}.bin')   # m = None : champ déjà sur la grille des valeurs
 def fleches(u, v, hors):
     """Vent à 10 m tous les 0,5° : [x, y, direction vers laquelle il souffle (° écran), km/h, ligne, colonne]."""
     o = []; la, lo = axes(u)
@@ -159,21 +164,49 @@ def fleches(u, v, hors):
     return o
 
 run = dt.datetime.fromisoformat(M['run'].replace('Z', '+00:00')); ECH, CARTES = [], set(); cm_av = None; sn_av = t2_av = None
+# NREL (19/12, Raph) : modèles à maille grossière (ARPEGE, ICON, IFS, GFS) : pluie ou neige décidée au RELIEF RÉEL (AROME, 0,05°) et non sur la case
+# du modèle (GFS et IFS : 25 km, relief lissé ; GFS : type « tout ou rien » par case). Part de neige = rampe de 300 m autour de la limite pluie-neige du
+# modèle (température humide 1 °C, sur les niveaux) : neige 150 m au-dessus, pluie 150 m en dessous. Couche douce en altitude au-dessus d'air froid :
+# la limite est le haut de la couche douce, donc pluie, et pluie verglaçante si T 2 m <= 0 °C. Sans limite (IFS : pas d'humidité en altitude) : la part
+# de neige du modèle, décalée de 1/300 par mètre d'écart entre le relief réel et le sien (relief réel lissé à sa maille ; plus haut : plus de neige).
+# La neige « catégorielle » de GFS n'est pas suivie quand la limite existe : essai du 19/12, 24 mm sans neige par −12 °C près de Chamonix.
+# Le grésil du modèle est gardé tel quel ; pluie verglaçante : pluie par T 2 m <= 0 °C, T 2 m du modèle ramenée au relief réel (6,5 °C par km). Cartes et valeurs : pluie et neige de l'heure,
+# pcum (cumul « depuis maintenant » et carte Pluie et neige du navigateur), neige de l'heure de la carte limite pluie-neige, neige fraîche 24 h,
+# valeurs du cumul (neige en eau et en cm). AROME (1,3 km) garde sa propre neige.
+NREL = not AROME and not EU
+if NREL:
+    ZI = relief(LAT, LON); ZI2 = ZI[::2, ::2]; ZV = relief(LV, OV); FS = lambda Z, L: np.clip((Z - L + 150) / 300, 0, 1); ZIm = None
+    def PART(Zr, Zm, L, liq, sn):
+        """Part de neige au relief réel Zr (relief du modèle Zm, limite pluie-neige L ou None, pluie + neige liq et neige sn du modèle, même grille)."""
+        fm = np.where(liq > 1e-3, np.clip(sn / np.maximum(liq, 1e-6), 0, 1), 0.); fd = np.clip(fm + (Zr - Zm) / 300, 0, 1)
+        return fd if L is None else FS(Zr, L)
+    CSV = CMV = None; CMVH, CMIH = {}, {}; CMI = None; t2i_av = t2v_av = None
 for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('.npz')), key=lambda x: int(x[1:-4])):
     h = int(f[1:-4]); d = dict(np.load(f'{SRC}/{f}')); J = {'h': h, 'manque': []}; PAS = 1 if AROME or not ECH else h - ECH[-1]
     if not AROME: J['pas'] = PAS   # pas : heures couvertes par les précipitations « h »
     H2 = d['pmer'] == 0 if 'pmer' in d else d['z500'] == 0               # hors domaine, grille 0,05°
     H1 = ~np.isfinite(d['ctp'].astype('f4')) if 'ctp' in d else np.zeros((G['nj'], G['ni']), bool)   # hors domaine, grille 0,025°
     f32 = lambda k: d[k].astype('f4')
+    LM, NR = None, False   # NR : part de neige recalculée au relief réel à cette échéance (NREL) ; LM : limite pluie-neige lissée du modèle
     P = f32('pmer') / 100 + 1000; iso('pmer', h, P, H2); J['centres'] = centres(P, H2)
     t2 = f32('t2') / 100 if 't2' in d else None
     # précipitations de l'heure (pluie, neige, grésil ; pluie par T 2 m <= 0 °C = risque de pluie verglaçante)
     if 'htp' in d:
         tp1, sn1, gr1 = (np.nan_to_num(f32(k)) for k in ('htp', 'hsn', 'hgr')); pl1 = np.clip(tp1 - sn1 - gr1, 0, None); vg1 = pl1 * (t2 <= 0); pl1 = pl1 - vg1
-        E = [ech(x) / PAS for x in (pl1, sn1, gr1, vg1)]; tot = sum(E)
+        E = [ech(x) / PAS for x in (pl1, sn1, gr1, vg1)]
+        if NREL:   # part de neige au relief réel (voir NREL)
+            NR = True; LM = gaussian_filter(comble(f32('lpn'), H2), 1) if 'lpn' in d else None
+            if ZIm is None:   # relief vu par le modèle : le relief réel lissé à sa maille ; aux points des valeurs, lu sur cette image
+                ZIm = gaussian_filter(ZI, .5 * res(tp1) / ((LO1 - LO0) / WI)); ZIm2 = ZIm[::2, ::2]
+                rj, ci = np.interp(LV, LAT[::-1], np.arange(len(LAT))[::-1]), np.interp(OV, LON, np.arange(len(LON))); ZVm = map_coordinates(ZIm, np.meshgrid(rj, ci, indexing='ij'), order=1, mode='nearest')
+            Ti, Gi, Ni = (np.clip(ech(x), 0, None) / PAS for x in (tp1, gr1, sn1)); li = np.clip(Ti - Gi, 0, None); Si = li * PART(ZI, ZIm, None if LM is None else ech(LM), li, Ni); Ri = li - Si
+            Vi = Ri * (ech(comble(t2, H1)) - .0065 * (ZI - ZIm) <= 0); E = [Ri - Vi, Si, Gi, Vi]   # T 2 m ramenée au relief réel (6,5 °C par km)
+            tv, gv, nv_ = (np.clip(point(x, H1), 0, None) for x in (tp1, gr1, sn1)); lv_ = np.clip(tv - gv, 0, None); snv = lv_ * PART(ZV, ZVm, None if LM is None else point(LM, H2), lv_, nv_); t2v = point(t2, H1) - .0065 * (ZV - ZVm)
+            rv = np.clip(tv - gv - snv, 0, None); vgv = rv * (t2v <= 0)
+        tot = sum(E)
         rgb, a = types(tot, E, [PL_H, NE_H, GRE, lambda x: np.broadcast_to(VERG, x.shape + (3,))], lambda x: np.clip((x - .08) / .35, 0, 1) * .92)
         webp(sur(FOND, rgb, a), f'precip_h{h:02d}'); CARTES.add('precip'); mouvement('precip', h, np.log1p(tot * 4) / np.log1p(64))
-        valeurs('precip', h, [(tp1, H1, 10), (sn1, H1, 10), (gr1, H1, 10), (vg1, H1, 10)])
+        valeurs('precip', h, [(tp1, H1, 10), (sn1, H1, 10), (gr1, H1, 10), (vg1, H1, 10)] if not NR else [(tv, None, 10), (snv, None, 10), (gv, None, 10), (vgv, None, 10)])
         tr = ech(tp1) / PAS; webp(sur(FOND, PL_H(np.clip(tr, .1, 32)), np.clip((tr - .08) / .35, 0, 1) * .92), f'pmer_h{h:02d}')
         valeurs('pmer', h, [(P - 1000, H2, 10), (tp1, H1, 10)])
     else:
@@ -187,12 +220,19 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
         E = [ech(x) for x in (cp, cs, cg)]; tot = sum(E)
         rgb, a = types(tot, E, [PL_C, NE_C, GRE], lambda x: np.clip((x - .2) / 1.2, 0, 1) * .95)
         webp(sur(FOND, rgb, a), f'cumul_h{h:02d}'); CARTES.add('cumul')
-        valeurs('cumul', h, [(ct, H1, 10), (cp, H1, 10), (cs, H1, 10), (cm, H1, 10), (cg, H1, 10)])
+        if NR:   # neige du cumul au relief réel : somme des neiges de l'heure corrigées (grille des valeurs)
+            CSV = snv if CSV is None else CSV + snv; CMV = (np.zeros_like(snv) if CMV is None else CMV + snv * CMM((t2v + t2v_av) / 2)) ; t2v_av = t2v; CMVH[h] = CMV
+            ctv, cgv = point(ct, H1), point(cg, H1)
+            valeurs('cumul', h, [(ctv, None, 10), (np.clip(ctv - CSV - cgv, 0, None), None, 10), (CSV, None, 10), (CMV, None, 10), (cgv, None, 10)])
+        else: valeurs('cumul', h, [(ct, H1, 10), (cp, H1, 10), (cs, H1, 10), (cm, H1, 10), (cg, H1, 10)])
     # pluie, neige et grésil de l'heure en valeurs (pour le cumul « depuis maintenant » calculé par le navigateur) : image sans perte, demi-résolution,
     # un canal par type, codage logarithmique v = 255 · ln(1 + 4 mm) / ln(401) (0 à 100 mm en une heure, pas de 3 % environ)
     if 'htp' in d:
         q = lambda x: ech(x, 2)
         t1, s1, g1 = (np.clip(np.nan_to_num(f32(k)), 0, None) for k in ('htp', 'hsn', 'hgr')); r1 = np.clip(t1 - s1 - g1, 0, None)
+        if NR:   # demi-résolution, part de neige au relief réel ; les trois canaux déjà sur la grille (q = identité)
+            T2_, G2_, N2_ = (np.clip(q(x), 0, None) for x in (t1, g1, s1)); l2 = np.clip(T2_ - G2_, 0, None); s2 = l2 * PART(ZI2, ZIm2, None if LM is None else q(LM), l2, N2_); r1, s1, g1 = l2 - s2, s2, G2_; q = lambda x: x
+            t2i = ech(comble(t2, H1), 2) - .0065 * (ZI2 - ZIm2); CMI = np.zeros_like(s2) if CMI is None else CMI + s2 * CMM((t2i + t2i_av) / 2); t2i_av = t2i; CMIH[h] = CMI
         Image.fromarray(np.dstack([np.round(255 * np.log1p(4 * np.clip(q(x), 0, None)) / np.log(401)).clip(0, 255) for x in (r1, s1, g1)]).astype('u1')).save(f'{OUT}/pcum_h{h:02d}.webp', lossless=True, quality=70, method=4)
     else: J['manque'].append('cumul'); webp(FOND, f'cumul_h{h:02d}')
     # température à 2 m, isotherme 0 °C
@@ -223,9 +263,9 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
     # limite pluie-neige (température humide 1 °C) + neige qui tombe dans l'heure ; altitude de l'isotherme 0 °C
     if 'lpn' in d:
         L = f32('lpn'); img = aplat(ALT(gaussian_filter(ech(comble(L, H2)), 1)))
-        if 'hsn' in d: s1 = ech(np.nan_to_num(f32('hsn'))); img = sur(img, np.array([255, 255, 255], 'f4'), np.clip((s1 - .05) / .5, 0, 1) * .8)
+        if 'hsn' in d: s1 = ech(np.nan_to_num(f32('hsn'))) if not NR else E[1] * PAS; img = sur(img, np.array([255, 255, 255], 'f4'), np.clip((s1 - .05) / .5, 0, 1) * .8)
         webp(img, f'neige_h{h:02d}'); CARTES.add('neige'); iso('lpn', h, L, H2)
-        valeurs('neige', h, [(L, H2, 1), (f32('iso0'), H2, 1), (np.nan_to_num(f32('hsn')) if 'hsn' in d else np.zeros_like(t2), H1, 10)])
+        valeurs('neige', h, [(L, H2, 1), (f32('iso0'), H2, 1), (np.nan_to_num(f32('hsn')) if 'hsn' in d else np.zeros_like(t2), H1, 10)] if not NR else [(point(L, H2), None, 1), (point(f32('iso0'), H2), None, 1), (snv, None, 10)])
     if 'iso0' in d:
         I0 = f32('iso0'); webp(aplat(ISO0(gaussian_filter(ech(comble(I0, H2)), 1))), f'iso0_h{h:02d}'); CARTES.add('iso0')
         iso('iso0', h, I0, H2); valeurs('iso0', h, [(I0, H2, 1)])
@@ -234,13 +274,19 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
     fr = None
     if 'ctp' in d:
         CMH[h] = cm; av = [k for k in CMH if k <= h - 24]; fr = np.clip(cm - (CMH[max(av)] if av else 0), 0, None)
-        CARTES.add('neigefr'); fincl('neigefr', h, fr)   # cartes nettes : seulement les valeurs (fin_neigefr), coloriées par la page
+        CARTES.add('neigefr')
+        if NREL and h in CMIH and h in CMVH:   # au relief réel (voir NREL) : carte fine et valeurs ; fr reste celle du modèle pour la neige au sol
+            ai = [k for k in CMIH if k <= h - 24]; fincl_img('neigefr', h, CMIH[h] - (CMIH[max(ai)] if ai else 0))
+            av2 = [k for k in CMVH if k <= h - 24]; frv = np.clip(CMVH[h] - (CMVH[max(av2)] if av2 else 0), 0, None)
+            for k in [k for k in CMIH if k < h - 30]: CMIH.pop(k); CMVH.pop(k, None)
+        else: fincl('neigefr', h, fr); frv = None   # cartes nettes : seulement les valeurs (fin_neigefr), coloriées par la page
     if 'sd' in d:
         sdc = np.clip(np.nan_to_num(f32('sd')), 0, None); CARTES.add('neigesol'); fincl('neigesol', h, sdc)
-        valeurs('neigesol', h, [(sdc, H2, 10), (fr if fr is not None and fr.shape == sdc.shape else np.zeros_like(sdc), H2, 10)])
+        valeurs('neigesol', h, [(sdc, H2, 10), (fr if fr is not None and fr.shape == sdc.shape else np.zeros_like(sdc), H2, 10)] if not (NREL and fr is not None and frv is not None) else [(point(sdc, H2), None, 10), (frv, None, 10)])
     elif 'neigesol' in CARTES: J['manque'].append('neigesol')
     if fr is not None:
-        valeurs('neigefr', h, [(fr, H1, 10), (np.clip(np.nan_to_num(f32('sd')), 0, None) if 'sd' in d and d['sd'].shape == fr.shape else np.zeros_like(fr), H1, 10)])
+        if NREL and frv is not None: valeurs('neigefr', h, [(frv, None, 10), (point(np.clip(np.nan_to_num(f32('sd')), 0, None), H1) if 'sd' in d and d['sd'].shape == fr.shape else np.zeros_like(frv), None, 10)])
+        else: valeurs('neigefr', h, [(fr, H1, 10), (np.clip(np.nan_to_num(f32('sd')), 0, None) if 'sd' in d and d['sd'].shape == fr.shape else np.zeros_like(fr), H1, 10)])
     # instabilité (CAPE)
     if 'cape' in d:
         c = np.clip(np.nan_to_num(f32('cape')), 0, None); fincl('orages', h, c, terre=False); CARTES.add('orages')   # cartes nettes : valeurs en classes (fin_orages)
