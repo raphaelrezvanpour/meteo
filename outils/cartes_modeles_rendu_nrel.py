@@ -170,7 +170,7 @@ run = dt.datetime.fromisoformat(M['run'].replace('Z', '+00:00')); ECH, CARTES = 
 # la limite est le haut de la couche douce, donc pluie, et pluie verglaçante si T 2 m <= 0 °C. Sans limite (IFS : pas d'humidité en altitude) : la part
 # de neige du modèle, décalée de 1/300 par mètre d'écart entre le relief réel et le sien (relief réel lissé à sa maille ; plus haut : plus de neige).
 # La neige « catégorielle » de GFS n'est pas suivie quand la limite existe : essai du 19/12, 24 mm sans neige par −12 °C près de Chamonix.
-# Le grésil du modèle est gardé tel quel ; pluie par T 2 m <= 0 °C = pluie verglaçante, comme avant. Cartes et valeurs : pluie et neige de l'heure,
+# Le grésil du modèle est gardé tel quel ; pluie verglaçante : pluie par T 2 m <= 0 °C, T 2 m du modèle ramenée au relief réel (6,5 °C par km). Cartes et valeurs : pluie et neige de l'heure,
 # pcum (cumul « depuis maintenant » et carte Pluie et neige du navigateur), neige de l'heure de la carte limite pluie-neige, neige fraîche 24 h,
 # valeurs du cumul (neige en eau et en cm). AROME (1,3 km) garde sa propre neige.
 NREL = not AROME and not EU
@@ -200,8 +200,8 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
                 ZIm = gaussian_filter(ZI, .5 * res(tp1) / ((LO1 - LO0) / WI)); ZIm2 = ZIm[::2, ::2]
                 rj, ci = np.interp(LV, LAT[::-1], np.arange(len(LAT))[::-1]), np.interp(OV, LON, np.arange(len(LON))); ZVm = map_coordinates(ZIm, np.meshgrid(rj, ci, indexing='ij'), order=1, mode='nearest')
             Ti, Gi, Ni = (np.clip(ech(x), 0, None) / PAS for x in (tp1, gr1, sn1)); li = np.clip(Ti - Gi, 0, None); Si = li * PART(ZI, ZIm, None if LM is None else ech(LM), li, Ni); Ri = li - Si
-            Vi = Ri * (ech(comble(t2, H1)) <= 0); E = [Ri - Vi, Si, Gi, Vi]
-            tv, gv, nv_ = (np.clip(point(x, H1), 0, None) for x in (tp1, gr1, sn1)); lv_ = np.clip(tv - gv, 0, None); snv = lv_ * PART(ZV, ZVm, None if LM is None else point(LM, H2), lv_, nv_); t2v = point(t2, H1)
+            Vi = Ri * (ech(comble(t2, H1)) - .0065 * (ZI - ZIm) <= 0); E = [Ri - Vi, Si, Gi, Vi]   # T 2 m ramenée au relief réel (6,5 °C par km)
+            tv, gv, nv_ = (np.clip(point(x, H1), 0, None) for x in (tp1, gr1, sn1)); lv_ = np.clip(tv - gv, 0, None); snv = lv_ * PART(ZV, ZVm, None if LM is None else point(LM, H2), lv_, nv_); t2v = point(t2, H1) - .0065 * (ZV - ZVm)
             rv = np.clip(tv - gv - snv, 0, None); vgv = rv * (t2v <= 0)
         tot = sum(E)
         rgb, a = types(tot, E, [PL_H, NE_H, GRE, lambda x: np.broadcast_to(VERG, x.shape + (3,))], lambda x: np.clip((x - .08) / .35, 0, 1) * .92)
@@ -232,7 +232,7 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
         t1, s1, g1 = (np.clip(np.nan_to_num(f32(k)), 0, None) for k in ('htp', 'hsn', 'hgr')); r1 = np.clip(t1 - s1 - g1, 0, None)
         if NR:   # demi-résolution, part de neige au relief réel ; les trois canaux déjà sur la grille (q = identité)
             T2_, G2_, N2_ = (np.clip(q(x), 0, None) for x in (t1, g1, s1)); l2 = np.clip(T2_ - G2_, 0, None); s2 = l2 * PART(ZI2, ZIm2, None if LM is None else q(LM), l2, N2_); r1, s1, g1 = l2 - s2, s2, G2_; q = lambda x: x
-            t2i = ech(comble(t2, H1), 2); CMI = np.zeros_like(s2) if CMI is None else CMI + s2 * CMM((t2i + t2i_av) / 2); t2i_av = t2i; CMIH[h] = CMI
+            t2i = ech(comble(t2, H1), 2) - .0065 * (ZI2 - ZIm2); CMI = np.zeros_like(s2) if CMI is None else CMI + s2 * CMM((t2i + t2i_av) / 2); t2i_av = t2i; CMIH[h] = CMI
         Image.fromarray(np.dstack([np.round(255 * np.log1p(4 * np.clip(q(x), 0, None)) / np.log(401)).clip(0, 255) for x in (r1, s1, g1)]).astype('u1')).save(f'{OUT}/pcum_h{h:02d}.webp', lossless=True, quality=70, method=4)
     else: J['manque'].append('cumul'); webp(FOND, f'cumul_h{h:02d}')
     # température à 2 m, isotherme 0 °C
