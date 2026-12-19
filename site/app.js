@@ -742,22 +742,15 @@ function serie(c) {
       // (19/12, validé par Raph : Saint-Pierre-de-Chartreuse, 891 m, lundi 21 à 6 h, picto « mêlée » sous « Neige dès 800 m » en gras, 0 °C et air saturé) :
       // la bande dit neige au lieu (le lieu est au-dessus de la limite), AROME dit mêlée (pas pluie) et le thermomètre mouillé est à 0,5 °C ou moins : neige
       const v = ca === cz || (tw <= 0 && ca === 2) || (tw >= 2.5 && ca === 0) ? ca : cz === 2 && ca === 1 && tw <= .5 ? 2 : tw >= 2.5 ? 0 : 1; if (v !== ca) s.n[k] = r * [0, .5, 1][v]; return v; }); }
-  // neige vue par les stations (19/12, Raph, Saint-Pierre-de-Chartreuse à 22 h : 0,8 °C et 99 % au village, 0,2 °C et 100 % au Col de Porte 434 m plus haut,
-  // il neigeait ; AROME, AROME-PI et la limite affichée, 1 500 m, disaient pluie : la neige qui fond en tombant refroidit l'air jusqu'à 0 °C, les modèles le ratent).
-  // Heure en cours seulement, quand le radar voit tomber quelque chose ici. Prudente, à la demande de Raph (pas de neige qui n'existe pas ; au pire « mêlée ») :
-  // neige seulement si 1) thermomètre mouillé mesuré au village (station à moins de 8 km et de 150 m d'altitude, relevé de moins de 75 min ; humidité absente :
-  // 100 %, le cas le plus doux) <= 0,7 °C sous une pluie faible, 1 °C modérée ou forte (la neige fond moins vite et refroidit l'air) ; 2) ET la colonne
-  // au-dessus est à 0 °C : une station 150 à 700 m plus haut (15 km, moins de 90 min) au thermomètre mouillé <= 0,3 °C (une couche à +0,5 °C sur des centaines de mètres peut fondre la neige : Raph), ou à défaut l'iso 0 à moins de 300 m
-  // au-dessus du lieu (couche douce trop mince pour fondre la neige). Sinon, village jusqu'à 0,4 °C au-dessus du seuil et colonne froide ou iso 0 à moins de
-  // 600 m au-dessus : pluie et neige mêlées. Ne fait jamais moins de neige que le modèle. La limite affichée de l'heure suit (lpnK : s.neObs).
-  { const hN = KN(), r = s.r[hN] || 0, p = OBS && r >= .1 && !s.vg[hN] && s.ty[hN] != null && s.ty[hN] < 2 && typeof pluie1h === 'function' ? pluie1h(c, s, hN) : null;
-    if (p && !p.sec && p.a === 0) { const z = zde(c), now = MAINT(OBS.t, 6e5), fr = (x, a) => { const g = now - Date.parse(x[5]); return g > -6e5 && g < a; };
-      let V = null, dv = 8, A = null, da = 15;
-      if (z != null) for (const x of OBS.s) { if (!x || x[4] == null || x[1] == null || x[3] == null || !x[5]) continue; const d = dkm(c.la, c.lo, x[1], x[2]);
-        if (d < dv && Math.abs(x[3] - z) < 150 && fr(x, 45e5)) { V = x; dv = d; } else if (d < da && x[3] - z >= 150 && x[3] - z <= 700 && fr(x, 54e5)) { A = x; da = d; } }
-      if (V) { const twV = twb(V[4], V[7] ?? 100), sl = p.it === 'faible' ? .7 : 1, iso = isoT(c, s, ms(hN)),
-          froid = A ? twb(A[4], A[7] ?? 100) <= .3 : iso != null && iso - z <= 300, tiede = froid || (iso != null && iso - z <= 600), v = twV <= sl && froid ? 2 : twV <= sl + .4 && tiede ? 1 : s.ty[hN];
-        if (v > s.ty[hN]) { s.ty[hN] = v; s.n[hN] = r * [0, .5, 1][v]; s.neObs = { k: hN, v, z }; } } } }
+  // neige vue par les stations (19/12, Raph, Saint-Pierre-de-Chartreuse à 22 h : 0,8 °C et 99 % au village, 0,2 °C et 100 % au Col de Porte, il neigeait ;
+  // AROME, AROME-PI et la limite affichée, 1 500 m, disaient pluie : la neige qui fond en tombant refroidit l'air jusqu'à 0 °C, les modèles le ratent).
+  // Heure en cours, quand le radar voit tomber quelque chose ici. Même calcul que la carte radar (neObsPt, outils/obs_carte.py neige_obs) : une seule limite
+  // observée pour tout le secteur (avant, le Col de Porte gardait « jusqu'à 1 200 m » du modèle pendant que Saint-Pierre, à 5 km, affichait 850 m).
+  // Neige si la part des stations au lieu atteint 50 %, pluie et neige mêlées dès 20 % ; ne fait jamais moins de neige que le modèle. La limite affichée de
+  // l'heure prend la plus basse des deux, modèle ou stations (lpnK : s.neObs).
+  { const hN = KN(), r = s.r[hN] || 0, p = OBS && r >= .1 && !s.vg[hN] && s.ty[hN] != null && typeof pluie1h === 'function' ? pluie1h(c, s, hN) : null;
+    if (p && !p.sec && p.a === 0) { const o = neObsPt(c.la, c.lo, zde(c));
+      if (o) { s.neObs = { k: hN, L: o.L }; const v = o.part >= .5 ? 2 : o.part >= .2 ? 1 : 0; if (v > s.ty[hN]) { s.ty[hN] = v; s.n[hN] = r * [0, .5, 1][v]; } } } }
   s.i = s.r.map((r, k) => ico(r, s.n[k], s.c[k], jour(c, ms(k)), 1, { o: s.or[k], gl: s.gx[k], h: s.h[k], w: s.w[k], cl: s.cl[k], t: s.tt[k], vo: s.vo[k], vg: s.vg[k], gs: s.gs[k] }));
   // brouillard mesuré : une station proche le voit maintenant (visibilité < 1 000 m, ou air saturé et calme avec du brouillard mesuré dans la région, voir brHum)
   // -> brouillard pour l'heure en cours, quoi que dise le modèle (l'observation prime : avant, un modèle à moins de 95 % d'humidité l'effaçait, soit 146 des
@@ -1851,8 +1844,8 @@ const LNS = .75, lpnR = (c, S, t, q = .7) => { const p = piLim(c, t, q); if (p !
 const lpnK = (c, S, t, tl, z, iso, o) => { const R = lpnR(c, S, t), v0 = R ? R.v : isoOk(iso, tl, z) ? iso - LNE(o && o.r) : null; if (v0 == null) return null;
   const f = basI(-Infinity, iso, tl, z, o), v = Math.max(v0, f), vz = capI(gelS(v, z, tl), iso, tl, z);
   const L = Math.max(0, capR(rndI(vz, f, 100), iso, tl, z, 100)), o2 = S && S.neObs;
-  // heure où les stations voient la neige (s.neObs) : la limite affichée descend sous le lieu (neige) ou juste au-dessus (mêlée)
-  if (o2 && o2.z != null && Math.round((t - ms(0)) / 36e5) === o2.k) return Math.min(L, o2.v === 2 ? Math.floor((o2.z - 50) / 100) * 100 : Math.ceil((o2.z + 150) / 100) * 100);
+  // heure où les stations voient la neige dans le secteur (s.neObs, neObsPt) : la plus basse des deux limites, modèle ou stations
+  if (o2 && o2.L != null && Math.round((t - ms(0)) / 36e5) === o2.k) return Math.min(L, Math.max(0, Math.round(o2.L / 50) * 50));
   return L; };
 // ---------- limite pluie-neige toujours sous l'iso 0 (17/12) ----------
 // Bug vu par Raph le 17/12 (lieu de montagne) : « Neige dès 1 700 m » à 19 h et 20 h sous un iso 0 de 1 650 m. Cause : les deux ne sont pas calculés de la
@@ -1963,6 +1956,21 @@ const satCorr = (c, s) => { const S = SATG; if (!S) return null; const now = Dat
   return { t: S.t, c: co, b: bas }; };
 const DEMO = !(window.DATA_BASE || /github\.io$/.test(location.hostname)), MAINT = (src, d) => DEMO && src ? Date.parse(src) + d : Date.now();
 const dkm = (a1, o1, a2, o2) => Math.hypot((o2 - o1) * Math.cos((a1 + a2) * Math.PI / 360), a2 - a1) * 111.2;
+// neige vue par les stations au point (la, lo, altitude z) : le même calcul que la carte radar (outils/obs_carte.py, neige_obs ; garder les deux pareils).
+// Stations humides (>= 90 %, ou pluie sans humidité mesurée), relevé de moins de 75 min ; neige à la station : thermomètre mouillé <= 0,3 °C, ou <= 0,7 °C
+// avec une station 150 à 700 m plus haut (15 km) <= 0,3 °C ; pluie : >= 1,4 °C. Limite = plus basse station en neige à moins de 15 km − 100 m, jamais sous
+// l'altitude + 100 m d'une station sous la pluie à moins de 4 km (effet effacé vers 9 km) ; poids gaussiens de 6 km, les stations en pluie situées au niveau
+// de la limite ou au-dessus pèsent contre. Renvoie { L, part } (part de neige au lieu, 0 à 1) ou null (rien de sûr).
+const neObsPt = (la, lo, z) => { if (!OBS || !OBS.s || z == null) return null; const t0 = Date.parse(OBS.t), S = [];
+  for (const x of OBS.s) { if (!x || x[1] == null || x[3] == null || x[4] == null || !x[5]) continue; const d = dkm(la, lo, x[1], x[2]); if (d >= 30) continue;
+    const ag = t0 - Date.parse(x[5]); if (!(ag > -6e5 && ag < 45e5)) continue; const h = x[7], rr = x[11];
+    if (!((h != null && h >= 90) || (h == null && rr != null && rr > 0))) continue; S.push({ la: x[1], lo: x[2], z: x[3], tw: twb(x[4], h ?? 100), d }); }
+  const fro = S.filter(q => q.tw <= .3); for (const q of S) q.ne = q.tw <= .3 || (q.tw <= .7 && fro.some(a => a.z - q.z >= 150 && a.z - q.z <= 700 && dkm(a.la, a.lo, q.la, q.lo) < 15));
+  const N = S.filter(q => q.ne && q.d < 15); if (!N.length) return null; const g = d => Math.exp(-((d / 6) ** 2));
+  let L = Math.min(...N.map(q => q.z - 100)); const Ws = N.reduce((a, q) => a + g(q.d), 0), P = S.filter(q => q.tw >= 1.4 && q.d < 15);
+  for (const q of P) if (q.d < 12) L = Math.max(L, q.z + 100 - Math.max(0, q.d - 4) * 200);
+  const Wr = P.filter(q => q.z >= L - 50).reduce((a, q) => a + g(q.d), 0), k = Math.min(1, Math.max(0, (Ws / Math.max(Ws + Wr, 1e-9) - .4) / .2)) * Math.min(1, Ws / .2);
+  if (k < .5) return null; return { L, part: k * Math.min(1, Math.max(0, (z - L) / 100 + .5)) }; };
 // commune la plus proche (pop mini, distance maxi en km) ; CI doit être chargé
 const proche = (la, lo, pm = 0, dmax = 30, f) => { let b = null, bd = dmax; for (const x of CI || []) { if (x.k !== 'c' || x.h || (x.pop || 0) < pm || (f && !f(x))) continue; const d = dkm(la, lo, x.la, x.lo); if (d < bd) { bd = d; b = x; } } return b; };
 /* altitude des grandes villes (V) : mêmes valeurs que communes.json, connues d'emblée. Sans elles, tant que communes.json (1,8 Mo) n'était pas arrivé, le premier calcul
@@ -2142,7 +2150,7 @@ const P1S = .2;
 const pluie1h = (c, S, k0) => { if (!P1H) return null; const t0 = Date.parse(P1H.t), now = MAINT(P1H.t, 9e5), pas = (P1H.pas || 5) * 6e4, n = P1H.n || 12, i = ixc(c); if (!(now - t0 < 3e6 && now - t0 > -6e5) || i == null || (i + 1) * n > P1H.u.length) return null;
   const d0 = (P1H.debut ?? 0) * 6e4, o = Math.max(0, Math.ceil((now - t0 - d0) / pas - .5)), v = Array.from(P1H.u.subarray(i * n + o, i * n + n), x => x / 10), deb = t0 + d0 + o * pas, ty = typH(S, k0), ne = ty === 2, me = ty === 1, mot = ne ? 'Neige' : 'Pluie', w = v.map(x => x >= P1S), a = w.indexOf(true), hz = deb + v.length * pas;
   if (v.length < 4) return null; if (a < 0) return { sec: true, ne, me, hz, fin: v.length >= 11 ? '' : hmn(deb + (v.length - 1) * pas) };
-  const f = w.indexOf(false, a), z = w.lastIndexOf(true), it_ = f >= 0 && z > f, ep = v.slice(a, f < 0 ? undefined : f), mx = ep.reduce((s, x) => s + x, 0) / ep.length, it = MOTP[intP(mx, 1)];   // intensité de l'averse en cours (ou de la prochaine), même barème horaire que les pictos (intP)
+  const f = w.indexOf(false, a), z = w.lastIndexOf(true), it_ = f >= 0 && z > f, ep = v.slice(a, f < 0 ? undefined : f), mx = ep.reduce((s, x) => s + x, 0) / ep.length, it = ne ? (mx >= 2 ? 'forte' : mx >= .5 ? 'modérée' : 'faible') : MOTP[intP(mx, 1)];   // neige : échelle des pictos de neige (0,5 et 2 mm d'eau par heure, ≈ 1 et 2-3 cm/h ; Raph, 20/12 : « Neige faible » sous un picto « Forte neige »)   // intensité de l'averse en cours (ou de la prochaine), même barème horaire que les pictos (intP)
   const tx = titPH({ me, mot, it }), fin = z === v.length - 1 ? null : deb + (z + 1) * pas, at = deb + a * pas, dn = `dans ${Math.max(5, Math.round((at - now) / 3e5) * 5)}${NB}min`;
   // (19/12, Raph, Saint-Pierre-de-Chartreuse à 19 h 15 : « Pluie faible jusqu’à 19 h 40 » alors que la bande de pluie arrivait de l'ouest et que le modèle
   // ne voyait pas d'arrêt avant 1 h) : le radar ne voit qu'une heure ; quand le modèle refait pleuvoir dans les 2 h qui suivent la fin vue au radar, ce n'est

@@ -389,6 +389,10 @@ def neige_obs(o):
         # Chartreuse, 891 m, restait en pluie parce que le Col de Porte (1 325 m) et Saint-Hilaire Nivose (1 756 m) tiraient la limite au-dessus du village)
         q, d = fen(i); g = np.where(d < 15, np.exp(-(d / 6) ** 2), 0); Ws[q] += g; Ls[q] = np.where(d < 15, np.minimum(Ls[q], A[i, 2] - 100), Ls[q])
     L = Ls
+    # plancher des stations sous la pluie (19/12, Raph : Saint-Hilaire, 990 m, pluie à 2,9 °C, passait en neige à 6 km de Saint-Pierre-les-Egaux) : près d'une
+    # station où il pleut, la limite ne descend pas sous son altitude + 100 m ; plancher plein jusqu’à 4 km, puis 200 m plus bas par km (sans effet vers 9 km)
+    for i in np.nonzero(pluie)[0]:
+        q, d = fen(i); L[q] = np.maximum(L[q], np.where(d < 12, A[i, 2] + 100 - np.maximum(0, d - 4) * 200, -9e9))
     for i in np.nonzero(pluie)[0]:
         q, d = fen(i); Wr[q] += np.where((d < 15) & (A[i, 2] >= L[q] - 50), np.exp(-(d / 6) ** 2), 0)
     fr = Ws / np.maximum(Ws + Wr, 1e-9); part = np.clip((fr - .4) / .2, 0, 1) * np.clip(Ws / .2, 0, 1) * np.clip((z - L) / 100 + .5, 0, 1)
