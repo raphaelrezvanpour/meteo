@@ -210,10 +210,22 @@ const prendre = (u, o = {}) => { let k = 0; const essai = () => new Promise((ok,
     fetch(u, { signal: ctl.signal, cache: k ? 'no-cache' : o.cache || 'default' }).then(async r => { if (!r.ok) throw r.status; C.vu = ACT = performance.now(); C.ent = 1; if (o.entetes) o.entetes(r.headers); const tot = +r.headers.get('content-length') || 0, rd = r.body && r.body.getReader(); if (tot) PR[u] = [0, tot];
       let b; if (!rd) b = await r.blob(); else { const L = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); n += value.length; C.vu = ACT = performance.now(); PR[u][0] = Math.min(n, PR[u][1] * .98); } b = new Blob(L, { type: r.headers.get('content-type') || '' }); }
       const v = o.lire ? await o.lire(b) : b; fin(); PR[u][0] = PR[u][1]; ok(v); }).catch(e => { fin(); ko(ctl.signal.aborted ? 'muet' : e); }); });
-  const go = () => essai().catch(e => { if (++k >= ESSAIS.length) { delete PR[u]; console.warn('Embellie : ' + u + ' manquant (' + e + ')'); throw e; } return new Promise(r => setTimeout(r, ESSAIS[k])).then(go); });
+  const go = () => essai().catch(e => { if (++k >= (o.n || ESSAIS.length)) { delete PR[u]; if (!o.muet) console.warn('Embellie : ' + u + ' manquant (' + e + ')'); throw e; } return new Promise(r => setTimeout(r, ESSAIS[k])).then(go); });
   return go(); };
 // json entier ou erreur (fichier vide ou tronqué : nouvel essai)
 const jsonDe = b => b.text().then(JSON.parse);
+// paquet binaire des cartes animées (d/<couche>-NN.bin, écrit par outils/assemble.py à côté du paquet JSON) : « EMB1 », longueur de l'en-tête (4 octets,
+// petit-boutiste), en-tête JSON { v : version du calcul (comme ?v=), h : [[heure, longueur], …] }, puis les images WebP bout à bout. Découpé sans copie
+// (Blob.slice) : ni base64 (+33 % sans compression), ni JSON de 2 à 3 Mo à lire et décoder ; mêmes images, mêmes octets que le paquet JSON.
+// Refusé si : pas un paquet (« format » : on n'en redemande plus de la session), fichier incomplet (« tronqué »), calcul plus ancien que celui de la page
+// (« vieux » : paquet resté en ligne après un retour en arrière ; deux fois -> plus de paquets binaires de la session). Dans tous les cas, le paquet JSON prend le relais.
+const BIN = { ok: !/[?&]sansbin=1(&|$)/.test(location.search), vieux: 0 };
+const binDe = async b => { const a = new DataView(await b.slice(0, 8).arrayBuffer());
+  if (a.byteLength < 8 || a.getUint32(0) !== 0x454D4231) throw 'format'; const n = a.getUint32(4, true); if (n > 65536 || 8 + n > b.size) throw 'tronqué';
+  const e = JSON.parse(await b.slice(8, 8 + n).text()), v = VER.startsWith('?v=') ? VER.slice(3) : '';
+  if (!e || !Array.isArray(e.h)) throw 'format'; if (v && e.v !== v && !(typeof e.v === 'string' && e.v.length === v.length && e.v > v)) throw 'vieux';
+  let p = 8 + n; const L = e.h.map(([h, l]) => { const x = [+h, b.slice(p, p + l, 'image/webp')]; p += l; return x; });
+  if (p !== b.size) throw 'tronqué'; return L; };
 // couches de données dessinées pour la couche L (la pluie et « pluie et nuages » lisent aussi la température : pluie ou neige)
 const dirsL = L => L === 'ciel' ? ['nuages', 'pluie', 'temp'] : L === 'pluie' || L === 'neige' ? ['pluie', 'temp'] : ['nuages', 'temp', 'vent'].includes(L) ? [L] : [];
 // texture de l'image id entièrement envoyée à la carte graphique par l'une des cartes de la page ?
@@ -253,7 +265,11 @@ function lot(dir, c) { const id = dir + c; if (c < 0 || c * LOT + 1 > DB.nh) ret
   const o = DB.ask[id] = {}, H = []; for (let h = c * LOT + 1; h <= c * LOT + LOT; h++) H.push(dir + h);
   // avec worker : JSON et base64 lus hors du fil principal (46 à 98 ms par paquet sur le fil principal à CPU x4 avant) ; paquet illisible : nouvel essai, comme un JSON tronqué
   const lire = WK ? b => wEnvoie({ op: 'lot', b }).then(m => { if (m.err) throw m.err; return m.L; }) : b => jsonDe(b).then(j => Object.keys(j).map(k => [+k, new Blob([b64o(j[k])], { type: 'image/webp' })]));
-  return (o.p = prendre(`d/${dir}-${String(c).padStart(2, '0')}.json${VER}`, { est: { nuages: 15e5, pluie: 6e5, temp: 2e5, vent: 5e5 }[dir] || 5e5, lire }).then(L => { if (DB.ask[id] !== o) return; o.fini = 1; H.forEach(k => { delete DB.mq[k]; }); for (const [k, b] of L) brut[dir + k] = b; dit(); },
+  // paquet binaire d'abord (un seul essai), sinon le paquet JSON comme avant (avec ses nouveaux essais) ; absent (404, assemblage pas encore à jour) : plus demandé de la session
+  const nom = `d/${dir}-${String(c).padStart(2, '0')}`, est = { nuages: 15e5, pluie: 6e5, temp: 2e5, vent: 5e5 }[dir] || 5e5, json = () => prendre(nom + '.json' + VER, { est, lire });
+  const pq = !BIN.ok ? json() : prendre(nom + '.bin' + VER, { est, lire: binDe, n: 1, muet: 1 }).catch(e => {
+    if (BIN.ok && (e === 404 || e === 'format' || (e === 'vieux' && ++BIN.vieux >= 2))) { BIN.ok = false; console.info('Embellie : paquets binaires des cartes indisponibles (' + e + '), paquets JSON'); } return json(); });
+  return (o.p = pq.then(L => { if (DB.ask[id] !== o) return; o.fini = 1; H.forEach(k => { delete DB.mq[k]; }); for (const [k, b] of L) brut[dir + k] = b; dit(); },
     () => { if (DB.ask[id] !== o) return; o.manque = Date.now(); H.forEach(k => { if (!brut[k]) DB.mq[k] = 1; }); dit(); setTimeout(dit, REPOS + 100); })); }
 // image décodée (ImageBitmap) de l'heure h, ou null en attendant ; image illisible : nouveaux essais, puis paquet rechargé une fois, puis heure manquante
 function image(dir, h) { const id = dir + h, q = DB.im[id]; if (q) { q.vu = performance.now(); return q.b; } if (!brut[id] || DB.mq[id]) return null; const o = DB.im[id] = { b: null, vu: performance.now() };

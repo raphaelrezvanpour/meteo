@@ -32,12 +32,24 @@ else:     # en cas de panne, on garde la dernière prévision de neige publiée
     try: json.loads(q.content); q.ok and len(q.content) > 1000 and open('public/d/montagne.json', 'wb').write(q.content)   # jamais de copie vide (GitHub Pages en sert parfois juste après une publication)
     except ValueError: print('montagne.json : copie en ligne illisible, pas reprise')
 off = max(1, int((now - dt.datetime.fromisoformat(m['run'].replace('Z', '+00:00'))).total_seconds() // 3600)); off = min(off, m['heures'] - 18)
+# paquets de 6 heures des cartes animées, en deux formats (mêmes images WebP, mêmes octets) :
+# - d/<couche>-NN.bin (lu en priorité par site/carte.js) : « EMB1 », longueur de l'en-tête (4 octets, petit-boutiste), en-tête JSON
+#   {"v": version du calcul, comme ?v= de la page, "h": [[heure, longueur], …]}, puis les images WebP bout à bout, dans l'ordre de h.
+#   Pas de base64 : rien à décoder (le site découpe le fichier sans le copier), 25 % de moins à télécharger quand le serveur ne compresse pas le JSON
+#   (à peu près autant quand il le compresse : gzip rattrape le base64, mais le navigateur doit alors le décompresser) ; taille totale exacte = fichier entier.
+# - d/<couche>-NN.json (ancien format, images en base64) : gardé pour les pages déjà ouvertes ou en cache avec l'ancien carte.js,
+#   le secours du site (carte.js y revient si le .bin manque ou est douteux) et outils/cumul_pluie.py
+import re, struct
+VPQ = re.sub(r'\W', '', m.get('collecte') or m.get('fait') or m['run'], flags=re.ASCII)   # même calcul que VQ dans site/app.js
 for k in ('pluie', 'nuages', 'temp', 'vent'):
     c = collections.defaultdict(dict)
     for f in sorted(glob.glob(f'sortie/{k}/*.webp')):
         n = int(f[-7:-5]); i = (n - 1) // 6
-        if n and i >= (off - 1) // 6: c[i][n] = base64.b64encode(open(f, 'rb').read()).decode()
-    for i, o in c.items(): json.dump(o, open(f'public/d/{k}-{i:02d}.json', 'w'), separators=(',', ':'))
+        if n and i >= (off - 1) // 6: c[i][n] = open(f, 'rb').read()
+    for i, o in c.items():
+        json.dump({h: base64.b64encode(b).decode() for h, b in o.items()}, open(f'public/d/{k}-{i:02d}.json', 'w'), separators=(',', ':'))
+        H = sorted(o); t = json.dumps({'v': VPQ, 'h': [[h, len(o[h])] for h in H]}, separators=(',', ':')).encode()
+        open(f'public/d/{k}-{i:02d}.bin', 'wb').write(b'EMB1' + struct.pack('<I', len(t)) + t + b''.join(o[h] for h in H))
 # températures des océans : branche « oceans », mise à jour une fois par jour par le workflow Océans (outils/oceans.py)
 if os.environ.get('GH_TOKEN') and os.environ.get('GITHUB_REPOSITORY'):
     import subprocess, tempfile
