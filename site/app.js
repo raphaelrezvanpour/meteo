@@ -1330,7 +1330,10 @@ function Carte({ city, setCity, t, setT, L, setL, cls, free, auto, fra }) {   //
     let tmo = 0, nCalme = 0, vu = true; const reveille = () => { if (G.fini) return; clearTimeout(tmo); tmo = 0; nCalme = 0; if (!id && vu && !document.hidden) id = requestAnimationFrame(loop); };
     rv.current = G.reveil = reveille;
     const io = new IntersectionObserver(([e]) => { vu = e.isIntersecting; if (vu) reveille(); }); io.observe(box.current); const vis = () => { if (!document.hidden) reveille(); }; document.addEventListener('visibilitychange', vis);
-    const loop = () => { id = 0; let act = true; try { act = pas(); } finally { if (G.fini || !vu || document.hidden) { /* rien : l'observateur ou le retour sur l'onglet relancent */ } else if (act || ++nCalme < 30) { if (act) nCalme = 0; id = requestAnimationFrame(loop); } else tmo = setTimeout(() => { tmo = 0; if (!id) id = requestAnimationFrame(loop); }, 400); } };
+    // lecture (manuelle ou automatique) sans geste : 30 images par seconde au plus (au lieu d'une par rafraîchissement d'écran, 60 à 120 par seconde) : même animation
+    // (l'heure avance au temps réel), carte graphique 2 à 4 fois moins sollicitée (ordinateurs qui chauffaient, 19/12) ; gestes et vue qui glisse : à pleine cadence
+    let tDes = 0;
+    const loop = n => { id = 0; if ((TM.on || AU.current.t != null) && !GS.current.p.size && n >= GESTE.t && n - tDes < 31 && !G.fini && vu && !document.hidden) { id = requestAnimationFrame(loop); return; } tDes = n; let act = true; try { act = pas(); } finally { if (G.fini || !vu || document.hidden) { /* rien : l'observateur ou le retour sur l'onglet relancent */ } else if (act || ++nCalme < 30) { if (act) nCalme = 0; id = requestAnimationFrame(loop); } else tmo = setTimeout(() => { tmo = 0; if (!id) id = requestAnimationFrame(loop); }, 400); } };
     const pas = () => { const m = live.current, [W, H] = m.sz, n0 = performance.now(), S = GS.current, doigt = S.p.size > 0, dV = Math.min(100, n0 - (nV || n0)); nV = n0;
       // la vue glisse vers sa cible au même rythme quelle que soit la cadence d'images (16 % par image à 60 images/s), et s'y pose au plus tard 0,6 s après le dernier changement :
       // sur un appareil lent (moins d'images par seconde), la glissade ne dure plus des secondes en tenant la lecture en pause
