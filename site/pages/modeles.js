@@ -359,7 +359,8 @@ const imgX = () => { const i = new Image(); i.crossOrigin = 'anonymous'; return 
     // CEN : textures reçues du fil de calcul (échéance -> { C : cumul jusqu'à elle, H : son intervalle }) ; CTX : les mêmes, déjà dans la carte graphique (quelques échéances autour de l'instant)
     let CW = null, CWm = null, CWid = 0; const CEN = new Map(), CTX = new Map(), CWQ = new Map();
     function cumW() {
-      if (!CW) { try { CW = new Worker(URL.createObjectURL(new Blob([`const CMM = ${CMM}, flou = ${flou};\n(${CUMW})();`], { type: 'text/javascript' }))); } catch (e) { console.warn('cumul', e); return; }
+      // le fil de calcul reçoit CMM et flou en texte : une fois le site minifié, CUMW les appelle sous leur nom raccourci (ex. Nn), d'où les alias (19/12 : « Nn is not defined », Neige à venir vide)
+      if (!CW) { try { CW = new Worker(URL.createObjectURL(new Blob([`const CMM = ${CMM}, flou = ${flou};${[[CMM, 'CMM'], [flou, 'flou']].map(([f, n]) => f.name && f.name !== n ? ` const ${f.name} = ${n};` : '').join('')}\n(${CUMW})();`], { type: 'text/javascript' }))); } catch (e) { console.warn('cumul', e); return; }
         CW.onmessage = ({ data: m }) => {
           if (m.dec) { const im = imgX(); im.src = m.dec.u; im.decode().then(() => { const r = lirePx(im, m.dec.k); CW.postMessage({ dec: { id: m.dec.id, r } }, [r.a.buffer]); }, () => CW.postMessage({ dec: { id: m.dec.id, r: null } })); return; }   // navigateur sans OffscreenCanvas : décodage ici
           if (m.id != null) { const f = CWQ.get(m.id); CWQ.delete(m.id); if (f) f(m.v); return; }
