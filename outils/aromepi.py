@@ -155,7 +155,7 @@ def fabrique(run, P0=None):
             except Exception as e: print('  CAPE', h, 'h indisponible :', repr(e)[:100], flush=True); capes[h] = None
         return capes[h]
     with ThreadPoolExecutor(7) as ex: list(ex.map(cape, range(7)))
-    TYP, VGH = {}, {}
+    TYP, VGH, GSH = {}, {}, {}
     try:   # type de précipitation partout (theta'w au niveau du terrain), une échéance par heure
         Zc = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'relief_carte.npz'))['e'].astype('f4')
         if Zc.shape != (H, len(LON)): raise RuntimeError(f'relief {Zc.shape} au lieu de {(H, len(LON))}')
@@ -182,15 +182,17 @@ def fabrique(run, P0=None):
             fr = np.where(np.nan_to_num(to) > .005, np.clip(np.nan_to_num(ne) / np.maximum(np.nan_to_num(to), 1e-6), 0, 1), 0.)
             try:   # là où il tombe trop peu pour le cumul : les codes neige du type de précipitation (5 neige, 6 neige mouillée, 7 pluie et neige)
                 ty, *_ = grille(cid(PTYPE, run), t)
-                if ty.shape == fr.shape: fr = np.where(np.nan_to_num(to) > .005, fr, np.select([ty == 5, ty == 6, ty == 7], [1., .8, .5], 0.)); vg = np.isin(ty, (3, 12))
-                else: vg = None
-            except Exception: vg = None
+                if ty.shape == fr.shape: fr = np.where(np.nan_to_num(to) > .005, fr, np.select([ty == 5, ty == 6, ty == 7], [1., .8, .5], 0.)); vg = np.isin(ty, (3, 12)); gs = np.isin(ty, (8, 9))   # 8 : granules de glace, 9 : neige roulée (le « grésil »)
+                else: vg = gs = None
+            except Exception: vg = gs = None
             fm = np.clip(carte(fr.astype('f4'), *gn), 0, 1); vm = np.clip(carte(vg.astype('f4'), *gn), 0, 1) if vg is not None else np.zeros_like(fm)
             tp_ = TYP.get(min(6, round(t / 3600)))
             if tp_ is not None:   # hors des zones où AROME-PI fait tomber quelque chose : part de neige d'après theta'w au terrain
                 pm = carte((np.nan_to_num(to) > .005).astype('f4'), *gt) > .5; fm = np.where(pm, fm, tp_[0]); vm = np.maximum(vm, tp_[1])
             a3[:H, :, 1] = np.round(fm * 255); a3[:H, :, 2] = np.round(vm * 255)   # vert : part de neige ; bleu : pluie verglaçante
-            if t % 3600 == 0: VGH[t // 3600] = vm   # pour les villes (pi/lpn.json, plan « vg »)
+            if t % 3600 == 0:
+                VGH[t // 3600] = vm   # pour les villes (pi/lpn.json, plan « vg »)
+                if gs is not None: GSH[t // 3600] = np.clip(carte(gs.astype('f4'), *gn), 0, 1)   # grésil (plan « gr », après les plans « vg »)
             neig[0] += 1
         except Exception as e: print('  neige', t // 60, 'min :', repr(e)[:100], flush=True)
         o_ = io.BytesIO(); Image.fromarray(a3).save(o_, 'webp', lossless=True, quality=70, method=4)
@@ -212,9 +214,13 @@ def fabrique(run, P0=None):
         try:   # puis, à la suite (les anciennes versions du site lisent seulement le début), un plan par heure : part des alentours où la pluie peut geler
             vp = [vg_grille(VGH[h] if h in VGH else TYP[h][1]) for h in hs]; b = np.concatenate([b] + [v.ravel() for v in vp]); ex = dict(vg=True)
             print('  pluie verglaçante possible (villes) :', [int((v >= 128).sum()) for v in vp], 'cases de 0,1° par heure', flush=True)
+            if any(h in GSH for h in hs):   # grésil (19/12, Raph) : un plan par heure de plus, à la suite des plans « vg » (rien à l'heure du run : pas d'image à +0)
+                gp = [vg_grille(GSH[h] if h in GSH else np.zeros_like(np.asarray(TYP[h][1], 'f4'))) for h in hs]; b = np.concatenate([b] + [v.ravel() for v in gp]); ex['gr'] = True
+                print('  grésil possible (villes) :', [int((v >= 128).sum()) for v in gp], 'cases de 0,1° par heure', flush=True)
         except Exception as e: print('  plan verglas des villes : échec', repr(e)[:150], flush=True)
         json.dump(dict(t0=iso(run), h=hs, la0=GLA0, lo0=GLO0, pas=GPAS, nj=GNJ, ni=GNI, code='(altitude + 1000 m) / 25 m ; plan 0 : theta\'w 0 °C, plan 1 : 1,5 °C, par heure de h'
-                       + (' ; puis, si vg, un plan par heure de h : part (0-255) des alentours (~5 km) où la pluie peut geler (types 3 et 12, ou thermomètre mouillé < 0 °C sous une couche douce)' if ex else ''),
+                       + (' ; puis, si vg, un plan par heure de h : part (0-255) des alentours (~5 km) où la pluie peut geler (types 3 et 12, ou thermomètre mouillé < 0 °C sous une couche douce)' if ex else '')
+                       + (' ; puis, si gr, un plan par heure de h : part (0-255) des alentours où AROME-PI fait tomber du grésil (types 8 et 9)' if ex.get('gr') else ''),
                        m=base64.b64encode(b.tobytes()).decode(), **ex), open(f'{D}/pi/lpn.json', 'w'), separators=(',', ':'))
     ty = [x for x in ((P0 or {}).get('ty') or []) if isinstance(x, dict) and x.get('t') != iso(run) and os.path.exists(f"{D}/{x.get('i')}")]
     if 0 in TYP:   # carte « type partout » à l'heure du run, pour colorer en neige les images radar (mode Observé)
