@@ -42,7 +42,7 @@ def liste(an, mois):
     if k not in LIST:
         u = f'{BASE}/{HEMI[H]}/daily/geotiff/{an}/{MOISC[mois - 1]}/'
         try: t = get(u).text; LIST[k] = (u, sorted(set(re.findall(rf'{H}_(\d{{8}})_concentration_v[\d.]+\.tif', t))), t)
-        except Exception as e: log('liste', an, mois, e); LIST[k] = (u, [], '')
+        except Exception as e: log('liste', an, mois, e); return (u, [], '')   # pas gardée : nouvel essai au prochain appel
     return LIST[k]
 
 def fichier(d):
@@ -95,8 +95,8 @@ def masques_mois(mois):
     nj = (dt.date(2001 + (mois == 12), mois % 12 + 1, 1) - dt.date(2001, mois, 1)).days; out = {}; ter = []
     for j in range(1, nj + 1):
         with ThreadPoolExecutor(4) as ex: R_ = dict(zip(ANS, ex.map(lambda an: jour_an(an, mois, j), ANS)))
-        for tour in range(4):   # NSIDC débordé : on repasse sur les années manquantes après une pause, plutôt que d'abandonner
-            manq = [a for a in ANS if R_[a] is None and fichier_existe(a, mois, j)]
+        for tour in range(6):   # NSIDC débordé : on repasse sur les années manquantes après une pause (liste du dossier comprise), plutôt que d'abandonner
+            manq = [a for a in ANS if R_[a] is None and (fichier_existe(a, mois, j) or (a, mois) not in LIST)]
             if not manq or len([v for v in R_.values() if v is not None]) >= 28: break
             time.sleep(20 * (tour + 1)); log(f'  {mois:02d}-{j:02d} : nouvel essai pour', manq)
             for a in manq: R_[a] = jour_an(a, mois, j)
