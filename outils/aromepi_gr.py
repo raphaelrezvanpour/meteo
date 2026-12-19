@@ -214,8 +214,8 @@ def fabrique(run, P0=None):
         try:   # puis, à la suite (les anciennes versions du site lisent seulement le début), un plan par heure : part des alentours où la pluie peut geler
             vp = [vg_grille(VGH[h] if h in VGH else TYP[h][1]) for h in hs]; b = np.concatenate([b] + [v.ravel() for v in vp]); ex = dict(vg=True)
             print('  pluie verglaçante possible (villes) :', [int((v >= 128).sum()) for v in vp], 'cases de 0,1° par heure', flush=True)
-            if all(h in GSH for h in hs):   # grésil (19/12, Raph) : un plan par heure de plus, à la suite des plans « vg »
-                gp = [vg_grille(GSH[h]) for h in hs]; b = np.concatenate([b] + [v.ravel() for v in gp]); ex['gr'] = True
+            if any(h in GSH for h in hs):   # grésil (19/12, Raph) : un plan par heure de plus, à la suite des plans « vg » (rien à l'heure du run : pas d'image à +0)
+                gp = [vg_grille(GSH[h] if h in GSH else np.zeros_like(np.asarray(TYP[h][1], 'f4'))) for h in hs]; b = np.concatenate([b] + [v.ravel() for v in gp]); ex['gr'] = True
                 print('  grésil possible (villes) :', [int((v >= 128).sum()) for v in gp], 'cases de 0,1° par heure', flush=True)
         except Exception as e: print('  plan verglas des villes : échec', repr(e)[:150], flush=True)
         json.dump(dict(t0=iso(run), h=hs, la0=GLA0, lo0=GLO0, pas=GPAS, nj=GNJ, ni=GNI, code='(altitude + 1000 m) / 25 m ; plan 0 : theta\'w 0 °C, plan 1 : 1,5 °C, par heure de h'
