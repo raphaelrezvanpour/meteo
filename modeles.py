@@ -1186,16 +1186,17 @@ def bornes_melange(F, R, ZM, W, z):
     Pour chaque modèle qui voit de l'eau (0,1 mm), ses bornes (borne_part, même correction d'altitude et même garde-fou que la neige par modèle) ;
     bornes du mélange = médiane pondérée des bornes de ces modèles (si tous s'accordent : exactement les leurs ; un seul modèle à large maille ne
     décide pas contre les autres). Aucun modèle : pas de borne (-inf, +inf)."""
-    B0, B1, WW = [], [], []
-    for k in F:
-        if k not in R or k not in ZM or ZM[k] is None: continue
+    ks = [k for k in F if k in R and k in ZM and ZM[k] is not None]
+    if not ks: return None, None
+    B0 = B1 = WW = None   # mémoire (19/12) : rangés directement dans les tableaux modèles x pas x points (plus de liste puis copie : deux fois moins au plus haut)
+    for i, k in enumerate(ks):
         P = np.clip(np.nan_to_num(np.asarray(R[k], 'f8')), 0, None); S = np.asarray(F[k], 'f8')
         with np.errstate(invalid='ignore', divide='ignore'): fr = np.where(P >= .1, np.clip(S / np.maximum(P, 1e-6), 0, 1), np.nan)
         b0, b1 = borne_part(fr, np.asarray(ZM[k], 'f8')[None, :], np.asarray(z, 'f8')[None, :] if z is not None else np.nan)
-        info = np.isfinite(b0) | np.isfinite(b1)
-        B0.append(b0); B1.append(b1); WW.append(np.where(info, np.broadcast_to(np.asarray(W.get(k, 1.), 'f8'), P.shape), 0.))
-    if not B0: return None, None
-    B0, B1, WW = np.array(B0), np.array(B1), np.array(WW); vu = WW.sum(0) > 0
+        info = np.isfinite(b0) | np.isfinite(b1); fr = S = None
+        if B0 is None: B0, B1, WW = (np.empty((len(ks),) + np.shape(b0), 'f8') for _ in range(3))
+        B0[i], B1[i] = b0, b1; WW[i] = np.where(info, np.broadcast_to(np.asarray(W.get(k, 1.), 'f8'), P.shape), 0.); b0 = b1 = info = P = None
+    vu = WW.sum(0) > 0
     with np.errstate(invalid='ignore'): return np.where(vu, wmed_inf(B0, WW), -np.inf), np.where(vu, wmed_inf(B1, WW), np.inf)
 def type_precip(R, T, Z0, L7, H, z, du, borne=None):
     """Pluie (0), mêlée (1) ou neige (2) de chaque pas, et neige (cm) : même règle que le site pour notre prévision des jours (app.js tyM / typeP,
@@ -1855,6 +1856,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
         P20 = PS.copy()   # recette d'avant le 16/12 : sans ICON-CH2 non plus (comme T20)
         # au-delà de J+4 : glissement vers la médiane GEFS du jour (maxi, mini, pluie ; réglage du 16/12, voir GLISSE_ENS), avant l'archive, les fourchettes,
         # les pas de 3 h (densifie3) et la correction des biais : tout ce qui suit part de la prévision glissée
+        Wf = Xv = med = med_tous = Xc0 = Wc0 = Wfc = Wc = Xc = dc = vuc = Xs = Ds = Vs = nd = wo = wc = totw = partW = partQ = Va = Wa = Ua = medW = medWt = mk = None   # mémoire (19/12) : tableaux de travail du vote de la pluie, libérés (sinon gardés jusqu'à la fin du mélange)
         memoire('jours : pluie mélangée')
         T20b = np.array(T2, 'f4') if CH2 is not None else None   # avec ICON-CH2, avant le glissement (mélange sans ICON-CH2 archivé = TS0 + glissement)
         global GLIS, LIEU; GLIS = None; EN = info.get('ens'); DG = None   # DG : décalage de température du glissement (pas x points), repris par l'iso 0 et la limite pluie-neige
@@ -1943,7 +1945,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                     Rk = {k: np.array([x.get(k, NNa) for x in PL], 'f8') for k in ('ifs', 'arp', 'icon', 'gfs')}; Rk['ch2'] = np.array(C2P, 'f8')
                     Fk = {k: np.array([NNa if v is None else v for v in L_], 'f8') for k, L_ in FJ['sp'].items()}
                     wc_ = np.array(C2WP, 'f8'); no_ = sum(np.isfinite(Rk[k]) for k in ('ifs', 'arp', 'icon', 'gfs'))
-                    Wk = {k: (1 - wc_) / np.maximum(no_, 1) for k in ('ifs', 'arp', 'icon', 'gfs')}; Wk['ch2'] = wc_
+                    w_ = (1 - wc_) / np.maximum(no_, 1); Wk = {k: w_ for k in ('ifs', 'arp', 'icon', 'gfs')}; Wk['ch2'] = wc_; w_ = None   # un seul tableau pour les quatre (mêmes valeurs, mémoire)
                     b0, b1 = bornes_melange(Fk, Rk, FJ['zm'], Wk, ZV)
                     if b0 is not None:
                         LB = np.full((nP, len(la)), -np.inf); LH = np.full((nP, len(la)), np.inf); LB[:-1], LH[:-1] = b0[1:], b1[1:]   # début du pas
@@ -1954,6 +1956,7 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
                         print('limite pluie-neige des jours : bornes tirées des parts de neige des modèles sur', int(m_.sum()), 'pas x points (haut seul', int((np.isfinite(LH) & ~np.isfinite(LB)).sum()),
                               ', bas seul', int((np.isfinite(LB) & ~np.isfinite(LH)).sum()), ', limite connue', int((LB == LH).sum()), ')', flush=True)
                 except Exception as e: print('limite pluie-neige des jours : parts de neige des modèles non prises en compte :', repr(e)[:200], flush=True); jours.pop('lb', None); jours.pop('lh', None)
+        Rk = Fk = Wk = no_ = b0 = b1 = LB = LH = None   # mémoire (19/12) : tableaux de travail des bornes, libérés (sinon gardés jusqu'à la fin du mélange)
         if len(ZRL) == len(pas):
             FJ['zr'] = {k: [x.get(k) for x in ZRL] for k in ('ifs', 'icon', 'gfs') if any(x.get(k) is not None for x in ZRL)}
             FJ['zref'] = [x.get('ifs') for x in ZRL]
