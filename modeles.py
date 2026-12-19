@@ -42,6 +42,8 @@ def compacte(jours):
     for v in jours.values():
         if type(v) is list: _partage_liste(v)
     return jours
+def en4(x):   # mémoire (19/12) : tableau réel en 8 octets -> 4 octets (le reste inchangé)
+    return x.astype('f4') if isinstance(x, np.ndarray) and x.dtype == np.float64 else x
 def memoire(etape):   # mémoire du processus au journal : maintenant et au plus haut depuis le départ (Go)
     try:
         st = open('/proc/self/status').read(); g = lambda k: round(int(st.split(k + ':')[1].split()[0]) / 1e6, 2)
@@ -1800,6 +1802,11 @@ def melange(run, NH, S, jours, la, lo, ifs_ok=True, nA=0, archive=None, obs=None
             else: C2.append(vc[0][1]); CD.append(np.zeros(len(la), bool))
             # dispersion : écart entre modèles (température) et désaccord sur la pluie, ramenés à « degrés d'incertitude »
             MT.append(mt); MP.append(np.std([v for _, v in pl], axis=0) if len(pl) > 1 else np.zeros(len(la)))
+            if os.environ.get('PARTIES_F4', '1') != '0':   # mémoire (19/12) : ce que la boucle garde pour chaque pas, en 4 octets
+                for L in (T2, T20, TS0, W2, G2, MP, C2, C2T, C2P): L[-1] = en4(L[-1])
+                if ZvI is not None and Z2: Z2[-1] = en4(Z2[-1])
+                for dd in (MT[-1], PL[-1], SPL[-1], ZRL[-1]):
+                    for k_ in dd: dd[k_] = en4(dd[k_])
         memoire('jours : boucle des pas faite')
         if ch2_ko is not None:   # erreur : mélange d'avant partout (aucune trace d'ICON-CH2 dans la prévision), ICON-CH2 non archivé
             print('ICON-CH2 : erreur pendant le mélange, laissé de côté :', ch2_ko, flush=True); T2 = list(TS0); CH2r = CH2 = WC = None; PLV = {}

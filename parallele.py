@@ -201,6 +201,22 @@ def choix(x, ix, N, ixg, Ng):
         if len(x) == Ng: return [x[i] for i in ixg]
         return [choix(v, ix, N, ixg, Ng) for v in x]
     return x
+def en_f4(x, _vu=None):
+    """Mémoire (19/12) : tableaux réels en 8 octets des parties ramenés à 4 octets (7 chiffres significatifs : millionième de degré, de mm), en place
+    dans les dictionnaires et listes. Tableaux de grandes valeurs (|x| >= 1e5 : pression en Pa, temps) laissés en 8 octets."""
+    if isinstance(x, np.ndarray):
+        if x.dtype == np.float64 and x.size:
+            with np.errstate(all='ignore'): m = np.nanmax(np.abs(x)) if np.isfinite(x).any() else 0.
+            if m < 1e5: return x.astype('f4')
+        return x
+    if isinstance(x, dict):
+        for k in list(x): x[k] = en_f4(x[k])
+        return x
+    if isinstance(x, list):
+        for i, v in enumerate(x):
+            if isinstance(v, (np.ndarray, dict, list)): x[i] = en_f4(v)
+        return x
+    return x
 def memoire_secours():
     """19/12 0 h 30 : le mélange a été tué trois fois de suite (« runner has received a shutdown signal », code 143, très probablement la mémoire :
     16 Go sur les machines GitHub) juste après « iso 0 des jours mélangé », dès que l'IFS de 12 UTC était frais, même calcul « au lieu » coupé.
@@ -252,9 +268,15 @@ def melange():
                 for h in r.get(c) or {}: r[c][h] = np.array(r[c][h], 'f4'); r[c][h][k] = np.nan
             log(f'partie ch2 : {len(manque)} stations mesurées absentes de sa liste, sans ICON-CH2')
         return d
+    import modeles as MO_; MO_.memoire('avant le chargement des parties'); F4 = os.environ.get('PARTIES_F4', '1') != '0'
     P = {}
     for nom in M:
-        try: P[nom] = charge(nom)
+        try:
+            P[nom] = charge(nom)
+            if F4 and nom not in ('montagne', 'ens'):   # mémoire : modèles en 4 octets (PARTIES_F4=0 pour revenir à 8)
+                d_ = P[nom]; jo = d_.pop('jours', None) if isinstance(d_, dict) else None; en_f4(d_)
+                if jo is not None: d_['jours'] = jo   # jours IFS : listes Python (voir modeles.partage), pas des tableaux
+            MO_.memoire(f'partie {nom} chargée')
         except Exception as e: log(f'partie {nom} illisible, laissée de côté :', repr(e)[:200])
     if 'arome' not in P: M.pop('arome', None); return republier(M, t0)
     PM.update(M)
