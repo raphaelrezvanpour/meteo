@@ -1270,7 +1270,7 @@ ECH_NEIGE = (1 / 3., 3.)   # échelle de la courbe d'un modèle : bornée (une p
 # l'IFS repris) et le mélange a été tué deux fois de suite (« runner has received a shutdown signal », code 143 : très probablement la mémoire) juste
 # après « iso 0 des jours mélangé » : plus aucune prévision publiée. À reprendre : mesurer la mémoire du mélange, alléger les relevés (float32 → par
 # morceaux, seulement les lieux publiés), puis remettre '1'.
-LIEU_JOURS = os.environ.get('LIEU_JOURS', '0') != '0'   # LIEU_JOURS=0 : calcul d'avant (température −0,65 °C / 100 m, iso 0 IFS + ICON-EU + GFS, bornes lb / lh)
+LIEU_JOURS = os.environ.get('LIEU_JOURS', '1') != '0'   # LIEU_JOURS=0 : calcul d'avant (température −0,65 °C / 100 m, iso 0 IFS + ICON-EU + GFS, bornes lb / lh)
 LIEU = None   # essais (LIEU_GARDE=1) : dernier calcul « au lieu » (RL, PLF, iL, pas), lu par outils/village_jours_test.py
 ZL = None   # altitude de chaque point pour les jours « au lieu » (villes : commune, communes : village, sommets : sommet ; NaN ailleurs), posée par collecte.phase_fin
 # Vérifications du 18/12 au soir (essai sur les 34 746 communes, outils/village_jours_test.py) :
