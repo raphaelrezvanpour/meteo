@@ -57,14 +57,16 @@ PL_C = rampe([(.5, '#1E4FB8'), (2, '#2F7DF0'), (5, '#2FC3E8'), (10, '#3DDC97'), 
 NE_C = rampe([(.5, '#5626D8'), (2, '#6A36F2'), (5, '#7E4FFF'), (10, '#9068FF'), (20, '#A283FF'), (40, '#B49DFF'), (80, '#C4B3FF'), (200, '#D2C5FF')])   # même palette que NEIGE_C de site/pages/modeles.js (violette jusqu'au bout, plus de blanc)
 GRE = rampe([(.1, '#C87A2E'), (1, '#F0A048'), (5, '#FFC977')]); VERG = np.array([255, 61, 127], 'f4')
 # palettes communes du site, une couleur par palier (les mêmes classes que window.EMB_PAL de site/carte.js : accueil et Cartes des modèles)
-TCL = ['#3D1159', '#521A79', '#672696', '#6E3DB4', '#5C55CB', '#476DDA', '#3A85E5', '#3E9DEE', '#5DB5F3', '#93CFF6', '#3AAE95', '#55BA74', '#7CC65B', '#A4D04D', '#CAD947',
-       '#EBDB46', '#F5C842', '#F6B23C', '#F49B37', '#F08433', '#EA6D30', '#E1572F', '#D44331', '#C33236', '#B0263F', '#9B1F49', '#861A53', '#721659', '#5E135A', '#4A1052']   # température, −20 à 40 °C par 2 °C
+TCL = ['#40125E', '#461569', '#4C1874', '#521B7F', '#581E8A', '#592193', '#55269B', '#502AA4', '#4C2FAC', '#4834B4', '#433CBC', '#3D46C4', '#3852CC', '#325CD4', '#2F6ADB',
+       '#2F78E1', '#2F88E7', '#3A99EC', '#52AEF0', '#83CAF4', '#A9DDF7', '#1FA08A', '#2EAC79', '#3DB868', '#5CC25B', '#7BCB4E', '#9ED246', '#C2DA3E', '#DBDC3C', '#F4DE3A',
+       '#F6D036', '#F8C232', '#F8B230', '#F7A22E', '#F4922C', '#F2812B', '#EF732B', '#EB662B', '#E8582B', '#E24E2D', '#DC442F', '#D63A31', '#CE3534', '#C73037', '#C02B3A',
+       '#B8263D', '#B12440', '#AA2243', '#A32046', '#9C1E49', '#951C4C', '#8E1B4F', '#861A51', '#7F1854', '#771756', '#701659', '#681558', '#611456', '#591255', '#521153']   # température, −20 à 40 °C par 1 °C (19/12, Raph : couleurs plus franches, bleus et cyan sous 0 °C, vert franc dès 0 °C)
 VCL = ['#E6EDF3', '#D0DEEB', '#B6CDE5', '#97B8DD', '#769DD2', '#45B48E', '#8DCB55', '#F6D23E', '#F6AC3A', '#EF8333', '#D8333A', '#B92241', '#9C1B4F', '#83205F', '#6E2774',
        '#8A40A2', '#A75CC2', '#C27BDE']   # vent et rafales, 0 à 180 km/h par 10 km/h (cassures à 50, 70 et 100 km/h)
 def paliers(a, pas, cl):
     C = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in cl], 'f4')
     return lambda x: C[np.clip(np.floor((x - a) / pas), 0, len(cl) - 1).astype(int)]
-T2 = T8 = paliers(-20, 2, TCL); RAF = paliers(0, 10, VCL)
+T2 = T8 = paliers(-20, 1, TCL); RAF = paliers(0, 10, VCL)
 # isotherme 0 °C : palette et paliers de 200 m de la limite pluie-neige (LPN de site/pages/modeles.js, prolongée au-delà de 3 600 m)
 LPN = rampe([(0, '#3A1C7A'), (300, '#3F33B8'), (600, '#2F5FE0'), (900, '#2E8BEA'), (1200, '#2DB7E0'), (1500, '#34CDB0'), (1800, '#5BCF72'), (2100, '#A6D84E'), (2400, '#EAD94A'), (2700, '#F6B13C'), (3000, '#F27A36'), (3300, '#E04436'), (3600, '#B5243F'), (4000, '#8A1A4A'), (4400, '#62164F')])
 ISO0 = lambda x: LPN((np.floor(np.clip(x, 0, 4399) / 200) + .5) * 200)
@@ -103,6 +105,39 @@ def centres(P, hors):
 # une limite de palier, 2 °C ou 10 km/h, ne tombe jamais pile sur une valeur codée)
 WF = WI // 2; HF = round(HI * WF / WI); FIN = {'t2m': (4, -24), 'rafales': (.5, 0)}
 LONF = LO0 + (np.arange(WF) + .5) / WF * (LO1 - LO0); LATF = iy(my(LA1) - (np.arange(HF) + .5) / HF * H / SC)
+# Température 2 m corrigée par le relief (19/12, demande de Raph : « tempé plus précises » sur les cartes des modèles autres qu'AROME, dont les
+# montagnes sont des bosses lissées à leur maille). Chaque point prend la température de SON altitude dans le profil vertical du modèle (T 2 m au relief
+# du modèle, puis les niveaux 1000 à 500 hPa au-dessus) : en inversion, plus doux en altitude puis de nouveau plus froid au-dessus (le Mont Blanc reste à
+# la valeur du modèle vers 4 800 m). Sous le relief du modèle (fond de vallée) : prolongement de la première couche (au moins 300 m), entre −8 et
+# +9,8 °C par km. Écart au modèle borné à ±10 °C. Relief réel : outils/relief_carte.npz (0,01°, France et alentours), ailleurs celui d'AROME (0,05°) ;
+# relief vu par le modèle : ce relief lissé à sa maille (gaussienne de 0,44 maille, ≈ la boîte de la maille).
+RREL = {}
+def releve(la, lo, lisse=0.):
+    """Relief réel (lisse = 0) ou lissé à l'échelle lisse (degrés) aux points (la, lo) (tableaux de même forme), en m."""
+    if lisse not in RREL:
+        e = np.load(f'{RAC}/outils/relief_carte.npz')['e'].astype('f4'); e[e < -100] = 0; a = HA.copy()
+        RREL[lisse] = (gaussian_filter(e, lisse * 100) if lisse else e, gaussian_filter(a, lisse * 20) if lisse else a)
+    e, a = RREL[lisse]; i = (my(51.5) - my(la)) * 100 - .5; j = (lo + 12.6) * 100 - .5
+    v = map_coordinates(e, [i, j], order=1, mode='nearest'); dans = (i >= 2) & (i <= e.shape[0] - 3) & (j >= 2) & (j <= e.shape[1] - 3)
+    w = map_coordinates(a, [(55.4 - la) / .05, (lo + 12) / .05], order=1, mode='constant', cval=0)
+    return np.where(dans, v, w)
+def t2_relief(la, lo, t2, NT, NZ):
+    """T 2 m du modèle (°C, grille native) ramenée à l'altitude réelle des points (la, lo) avec le profil NT (°C) / NZ (m) (niveaux du bas vers le haut)."""
+    gl, go = axes(t2); R, C = (la - gl[0]) / (gl[1] - gl[0]), (lo - go[0]) / (go[1] - go[0])
+    s = lambda Z: map_coordinates(np.nan_to_num(Z.astype('f4')), [R, C], order=1, mode='nearest')
+    T0 = s(t2); hr = releve(la, lo); hs = releve(la, lo, .44 * res(t2))
+    out = np.full(T0.shape, np.nan, 'f4'); ph, pt = hs.copy(), T0.copy(); Lb = np.full(T0.shape, np.nan, 'f4')
+    for k in range(NT.shape[0]):
+        zk, tk = s(NZ[k]), s(NT[k]); ok = zk > ph + 50
+        m = ok & np.isnan(out) & (hr >= ph) & (hr <= zk); out = np.where(m, pt + (tk - pt) * (hr - ph) / np.maximum(zk - ph, 1), out)
+        nb = np.isnan(Lb) & (zk >= hs + 300); Lb = np.where(nb, (T0 - tk) / np.maximum(zk - hs, 1), Lb)
+        ph, pt = np.where(ok, zk, ph), np.where(ok, tk, pt)
+    out = np.where(np.isnan(out) & (hr > ph), pt, out)
+    Lb = np.clip(np.nan_to_num(Lb, nan=.0065), -.008, .0098); out = np.where(hr < hs, T0 + Lb * (hs - hr), out)
+    return T0 + np.clip(np.nan_to_num(out - T0), -10, 10)
+def fin_v(carte, h, v):
+    """Comme fin, avec le champ déjà sur la grille fine (LATF × LONF)."""
+    f, o = FIN[carte]; Image.fromarray(np.clip(np.floor((v - o) * f), 0, 255).astype('u1'), 'L').save(f'{OUT}/fin_{carte}_h{h:02d}.webp', lossless=True, quality=80, method=4)
 def fin(carte, h, Z):
     la, lo = axes(Z); R, C = np.meshgrid((LATF - la[0]) / (la[1] - la[0]), (LONF - lo[0]) / (lo[1] - lo[0]), indexing='ij'); f, o = FIN[carte]
     v = gaussian_filter(map_coordinates(np.nan_to_num(Z.astype('f4')), [R, C], order=1, mode='nearest'), .5)
@@ -197,8 +232,14 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
     else: J['manque'].append('cumul'); webp(FOND, f'cumul_h{h:02d}')
     # température à 2 m, isotherme 0 °C
     if t2 is not None:
-        webp(aplat(T2(gaussian_filter(ech(comble(t2, H1)), .6))), f't2m_h{h:02d}'); CARTES.add('t2m')
-        iso('t2m', h, t2, H1); valeurs('t2m', h, [(t2, H1, 10)]); fin('t2m', h, comble(t2, H1))   # 0 °C lissé : il suit le relief à grande échelle
+        if not AROME and 'nt' in d and 'nz' in d:   # autres modèles : corrigée par le relief (t2_relief) ; image, valeurs au point et champ fin
+            NT, NZ, tc = f32('nt') / 100, f32('nz'), comble(t2, H1); LAF, LOF = np.meshgrid(LATF, LONF, indexing='ij'); vf = t2_relief(LAF, LOF, tc, NT, NZ)
+            webp(aplat(T2(cv2.resize(vf, (WI, HI), interpolation=cv2.INTER_LINEAR))), f't2m_h{h:02d}'); CARTES.add('t2m'); fin_v('t2m', h, gaussian_filter(vf, .3))
+            LVV, OVV = np.meshgrid(LV, OV, indexing='ij'); np.round(np.clip(t2_relief(LVV, OVV, tc, NT, NZ) * 10, -32767, 32767)).astype('<i2')[None].tofile(f'{OUT}/val_t2m_h{h:02d}.bin')
+            iso('t2m', h, t2, H1)
+        else:
+            webp(aplat(T2(gaussian_filter(ech(comble(t2, H1)), .6))), f't2m_h{h:02d}'); CARTES.add('t2m')
+            iso('t2m', h, t2, H1); valeurs('t2m', h, [(t2, H1, 10)]); fin('t2m', h, comble(t2, H1))   # 0 °C lissé : il suit le relief à grande échelle
     # rafales (max de l'heure) et flèches du vent
     if 'raf' in d:
         r = f32('raf') * 3.6; re = gaussian_filter(ech(comble(r, H2)), 1); webp(aplat(RAF(re)), f'rafales_h{h:02d}'); fin('rafales', h, comble(r, H2)); CARTES.add('rafales'); mouvement('rafales', h, re / 150)
