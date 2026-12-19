@@ -1968,7 +1968,7 @@ const neObsPt = (la, lo, z) => { if (!OBS || !OBS.s || z == null) return null; c
   const fro = S.filter(q => q.tw <= .3); for (const q of S) q.ne = q.tw <= .3 || (q.tw <= .7 && fro.some(a => a.z - q.z >= 150 && a.z - q.z <= 700 && dkm(a.la, a.lo, q.la, q.lo) < 15));
   const N = S.filter(q => q.ne && q.d < 15); if (!N.length) return null; const g = d => Math.exp(-((d / 6) ** 2));
   let L = Math.min(...N.map(q => q.z - 100)); const Ws = N.reduce((a, q) => a + g(q.d), 0), P = S.filter(q => q.tw >= 1.4 && q.d < 15);
-  for (const q of P) if (q.d < 12) L = Math.max(L, q.z + Math.min(600, Math.max(100, (q.tw - .7) * 150)) - Math.max(0, q.d - 4) * 300);
+  for (const q of S) if (!q.ne && q.tw > .7 && q.d < 12) L = Math.max(L, q.z + Math.min(600, Math.max(50, (q.tw - .7) * 150)) - Math.max(0, q.d - 4) * 300);   // plancher : stations en pluie ou « entre deux » (Saint-Pancrasse, 20/12)
   const Wr = P.filter(q => q.z >= L - 50).reduce((a, q) => a + g(q.d), 0), k = Math.min(1, Math.max(0, (Ws / Math.max(Ws + Wr, 1e-9) - .4) / .2)) * Math.min(1, Ws / .2);
   if (k < .5) return null; return { L, part: k * Math.min(1, Math.max(0, (z - L) / 100 + .5)) }; };
 // commune la plus proche (pop mini, distance maxi en km) ; CI doit être chargé

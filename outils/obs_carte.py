@@ -391,8 +391,10 @@ def neige_obs(o):
     L = Ls
     # plancher des stations sous la pluie (19/12, Raph : Saint-Hilaire, 990 m, pluie à 2,9 °C, passait en neige à 6 km de Saint-Pierre-les-Egaux) : près d'une
     # station où il pleut, la limite ne descend pas sous son altitude + 100 m, plus 150 m par degré de thermomètre mouillé au-delà de 0,7 °C (600 m au plus ; 20/12, Raph : Saint-Hilaire à 2,9 °C -> limite vers 1 300 m) ; plancher plein jusqu’à 4 km, puis 300 m plus bas par km
-    for i in np.nonzero(pluie)[0]:
-        q, d = fen(i); L[q] = np.maximum(L[q], np.where(d < 12, A[i, 2] + min(600., max(100., (A[i, 3] - .7) * 150)) - np.maximum(0, d - 4) * 300, -9e9))
+    # aussi les stations « entre deux » (thermomètre mouillé au-dessus de 0,7 °C sans être en neige : pluie et neige mêlées probables ; 20/12, Raph : Saint-Pancrasse,
+    # 992 m, en neige à côté de Saint-Hilaire à 1,4 °C) : la neige franche n'y descend pas, plancher à leur altitude + 50 m au moins
+    for i in np.nonzero(~neige & (A[:, 3] > .7))[0]:
+        q, d = fen(i); L[q] = np.maximum(L[q], np.where(d < 12, A[i, 2] + min(600., max(50., (A[i, 3] - .7) * 150)) - np.maximum(0, d - 4) * 300, -9e9))
     for i in np.nonzero(pluie)[0]:
         q, d = fen(i); Wr[q] += np.where((d < 15) & (A[i, 2] >= L[q] - 50), np.exp(-(d / 6) ** 2), 0)
     fr = Ws / np.maximum(Ws + Wr, 1e-9); part = np.clip((fr - .4) / .2, 0, 1) * np.clip(Ws / .2, 0, 1) * np.clip((z - L) / 100 + .5, 0, 1)
