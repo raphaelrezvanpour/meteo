@@ -180,13 +180,13 @@ for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith(
     H2 = d['pmer'] == 0 if 'pmer' in d else d['z500'] == 0               # hors domaine, grille 0,05°
     H1 = ~np.isfinite(d['ctp'].astype('f4')) if 'ctp' in d else np.zeros((G['nj'], G['ni']), bool)   # hors domaine, grille 0,025°
     f32 = lambda k: d[k].astype('f4')
+    LM = None   # limite pluie-neige lissée du modèle, quand la part de neige est recalculée au relief réel (NREL)
     P = f32('pmer') / 100 + 1000; iso('pmer', h, P, H2); J['centres'] = centres(P, H2)
     t2 = f32('t2') / 100 if 't2' in d else None
     # précipitations de l'heure (pluie, neige, grésil ; pluie par T 2 m <= 0 °C = risque de pluie verglaçante)
     if 'htp' in d:
         tp1, sn1, gr1 = (np.nan_to_num(f32(k)) for k in ('htp', 'hsn', 'hgr')); pl1 = np.clip(tp1 - sn1 - gr1, 0, None); vg1 = pl1 * (t2 <= 0); pl1 = pl1 - vg1
         E = [ech(x) / PAS for x in (pl1, sn1, gr1, vg1)]
-        LM = None
         if NREL and ('lpn' in d or 'iso0' in d):   # part de neige au relief réel (voir NREL)
             LM = gaussian_filter(comble(f32('lpn') if 'lpn' in d else f32('iso0') - 300, H2), 1)
             Ti, Gi = np.clip(ech(tp1), 0, None) / PAS, np.clip(ech(gr1), 0, None) / PAS; li = np.clip(Ti - Gi, 0, None); fi = FS(ZI, ech(LM)); Si = li * fi; Ri = li - Si
