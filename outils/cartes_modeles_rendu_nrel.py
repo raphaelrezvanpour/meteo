@@ -166,9 +166,10 @@ def fleches(u, v, hors):
 run = dt.datetime.fromisoformat(M['run'].replace('Z', '+00:00')); ECH, CARTES = [], set(); cm_av = None; sn_av = t2_av = None
 # NREL (19/12, Raph) : modèles à maille grossière (ARPEGE, ICON, IFS, GFS) : pluie ou neige décidée au RELIEF RÉEL (AROME, 0,05°) et non sur la case
 # du modèle (GFS et IFS : 25 km, relief lissé ; GFS : type « tout ou rien » par case). Part de neige = rampe de 300 m autour de la limite pluie-neige du
-# modèle (température humide 1 °C, sur les niveaux) : neige 150 m au-dessus, pluie 150 m en dessous — quand cette limite est d'accord avec le type du
-# modèle sur son propre relief (relief réel lissé à sa maille). Sinon (couche douce en altitude, air froid piégé, IFS sans humidité en altitude) : la part
-# du modèle, décalée de 1/300 par mètre d'écart entre le relief réel et le sien (plus haut : plus de neige ; plus bas : moins).
+# modèle (température humide 1 °C, sur les niveaux) : neige 150 m au-dessus, pluie 150 m en dessous. Couche douce en altitude au-dessus d'air froid :
+# la limite est le haut de la couche douce, donc pluie, et pluie verglaçante si T 2 m <= 0 °C. Sans limite (IFS : pas d'humidité en altitude) : la part
+# de neige du modèle, décalée de 1/300 par mètre d'écart entre le relief réel et le sien (relief réel lissé à sa maille ; plus haut : plus de neige).
+# La neige « catégorielle » de GFS n'est pas suivie quand la limite existe : essai du 19/12, 24 mm sans neige par −12 °C près de Chamonix.
 # Le grésil du modèle est gardé tel quel ; pluie par T 2 m <= 0 °C = pluie verglaçante, comme avant. Cartes et valeurs : pluie et neige de l'heure,
 # pcum (cumul « depuis maintenant » et carte Pluie et neige du navigateur), neige de l'heure de la carte limite pluie-neige, neige fraîche 24 h,
 # valeurs du cumul (neige en eau et en cm). AROME (1,3 km) garde sa propre neige.
@@ -178,7 +179,7 @@ if NREL:
     def PART(Zr, Zm, L, liq, sn):
         """Part de neige au relief réel Zr (relief du modèle Zm, limite pluie-neige L ou None, pluie + neige liq et neige sn du modèle, même grille)."""
         fm = np.where(liq > 1e-3, np.clip(sn / np.maximum(liq, 1e-6), 0, 1), 0.); fd = np.clip(fm + (Zr - Zm) / 300, 0, 1)
-        return fd if L is None else np.where(np.abs(FS(Zm, L) - fm) < .5, FS(Zr, L), fd)
+        return fd if L is None else FS(Zr, L)
     CSV = CMV = None; CMVH, CMIH = {}, {}; CMI = None; t2i_av = t2v_av = None
 for f in sorted((x for x in os.listdir(SRC) if x.startswith('h') and x.endswith('.npz')), key=lambda x: int(x[1:-4])):
     h = int(f[1:-4]); d = dict(np.load(f'{SRC}/{f}')); J = {'h': h, 'manque': []}; PAS = 1 if AROME or not ECH else h - ECH[-1]
