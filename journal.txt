@@ -1,0 +1,28 @@
+[   1.1 s] Climate Pulse : colonnes ['date', '2t', 'clim_91-20', 'ano_91-20', 'status'] ; 31763 jours, du 1940-01-01 au 2026-12-17
+[   1.1 s] température mondiale : https://sites.ecmwf.int/data/climatepulse/data/series/era5_daily_series_2t_global.csv
+[   1.7 s] monde : 2026-12-17 13.39 °C, écart +0.76 (préindustriel +1.64), rang 1/87, année +1.58 rang 2
+[ 423.1 s] GFS indisponible NCEP_Global_Best coastwatch.pfeg.noaa.gov https://coastwatch.pfeg.noaa.gov/erddap/griddap/NCEP_Global_Best.nc?tmp2m[(2026-12-18T00:00:00Z):1:(2026-12-18T18:00:00Z)][(-90.0):2:(90.0)][(0.0):2:(359.5)] : ConnectTimeout(MaxRetryError("HTTPSConnectionPool(host='pae-paha.pacioos.hawaii.edu', port=443): Max retries exceeded with url: /erddap/griddap/ncep_global.nc?tmp2m%5B(2026-12-18T00:00:00Z):1:(2026-12
+[ 423.1 s] écart du 2026-12-18 : pas de GFS pour le 2026-12-18
+[ 430.3 s] carte WebGL : 240×121, terre_monde.webp 233 Ko
+[ 430.3 s] carte : 2026-12-18, extrêmes [('l’Extrême-Orient russe', -14.6), ('l’océan Arctique', 14.2), ('le Canada', 12.8), ('la mer de Kara', 11.6)], France {'date': '2026-12-18', 'a': 3.1, 'd': 0.3, 'a7': 2.5, 'approche': True}
+[ 431.2 s] CO₂ : {'nom': 'novembre 2026', 'ppm': 429.18, 'il_y_a_un_an': 426.46, 'hausse': 2.72}, jour {'date': '2026-12-18', 'ppm': 431.32}, hausse/an 2.634000000000003
+[ 453.3 s] Open-Meteo ERA5 bastia : 1940-1949 (3653 jours, point (42.75, 9.25, 20.0)) ; ≈ 300 appels
+[ 489.7 s] Open-Meteo ERA5 bastia : 1950-1959 (3652 jours, point (42.75, 9.25, 20.0)) ; ≈ 561 appels
+[ 522.9 s] Open-Meteo ERA5 bastia : 1960-1969 (3653 jours, point (42.75, 9.25, 20.0)) ; ≈ 822 appels
+[ 556.0 s] Open-Meteo ERA5 bastia : 1970-1979 (3652 jours, point (42.75, 9.25, 20.0)) ; ≈ 1083 appels
+[ 595.4 s] Open-Meteo ERA5 bastia : 1980-1989 (3653 jours, point (42.75, 9.25, 20.0)) ; ≈ 1344 appels
+[ 627.5 s] Open-Meteo ERA5 bastia : 1990-1999 (3652 jours, point (42.75, 9.25, 20.0)) ; ≈ 1604 appels
+[ 661.7 s] Open-Meteo ERA5 bastia : 2000-2009 (3653 jours, point (42.75, 9.25, 20.0)) ; ≈ 1865 appels
+[ 693.2 s] Open-Meteo ERA5 bastia : 2010-2019 (3652 jours, point (42.75, 9.25, 20.0)) ; ≈ 2126 appels
+[ 724.4 s] Open-Meteo ERA5 bastia : 2020-2026 (2545 jours, point (42.75, 9.25, 20.0)) ; ≈ 2308 appels
+[ 727.2 s] Open-Meteo ERA5 vannes : 1940-1949 (3653 jours, point (47.75, -2.75, 10.0)) ; ≈ 2569 appels
+[ 766.1 s] Open-Meteo ERA5 vannes : 1950-1959 (3652 jours, point (47.75, -2.75, 10.0)) ; ≈ 2830 appels
+[ 799.8 s] Open-Meteo ERA5 vannes : 1960-1969 (3653 jours, point (47.75, -2.75, 10.0)) ; ≈ 3091 appels
+[ 832.4 s] Open-Meteo ERA5 vannes : 1970-1979 (3652 jours, point (47.75, -2.75, 10.0)) ; ≈ 3351 appels
+[ 865.9 s] Open-Meteo ERA5 vannes : 1980-1989 (3653 jours, point (47.75, -2.75, 10.0)) ; ≈ 3612 appels
+[ 897.0 s] Open-Meteo ERA5 vannes : 1990-1999 (3652 jours, point (47.75, -2.75, 10.0)) ; ≈ 3873 appels
+[ 928.2 s] Open-Meteo ERA5 vannes : 2000-2009 (3653 jours, point (47.75, -2.75, 10.0)) ; ≈ 4134 appels
+[ 959.3 s] Open-Meteo ERA5 vannes : 2010-2019 (3652 jours, point (47.75, -2.75, 10.0)) ; ≈ 4395 appels
+[ 990.5 s] Open-Meteo ERA5 vannes : 2020-2026 (2545 jours, point (47.75, -2.75, 10.0)) ; ≈ 4577 appels
+[ 990.7 s] villes ERA5 : 28/49 prêtes ; ≈ 4577 appels Open-Meteo
+[ 990.7 s] jour.json écrit : titre = La planète bat un record de chaleur pour un 17 décembre
