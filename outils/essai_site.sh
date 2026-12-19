@@ -65,7 +65,7 @@ fi
 # copiés ensemble (obsc.json cite ses images) ; sans obsc.json, aucun (le bouton Observé dit « indisponible »)
 rm -f "$T"/public/d/obsc*.* "$T/public/d/obsh.json"
 if copie refs/essai/radar:obsc.json "$T/public/d/obsc.json"; then
-  for f in obsc_t.webp obsc_v.webp obsc_tn.webp obsc_tx.webp obsh.json obsc_ne.webp obsc_ne.json; do copie refs/essai/radar:$f "$T/public/d/$f" || echo "cartes des stations : pas de $f"; done
+  for f in obsc_t.webp obsc_v.webp obsc_tn.webp obsc_tx.webp obsh.json obsc_ne.webp obsc_ne.json $(for h in 00 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23; do echo obsc_ne_h$h.webp; done); do copie refs/essai/radar:$f "$T/public/d/$f" || echo "cartes des stations : pas de $f"; done
 else echo "pas de cartes des stations"; fi
 # cartes des modèles (workflow cartes-modeles.yml, branche modeles) : d/modeles/<mod>/ (arome, arpege, ifs, gfs, icon, et gefs : probabilités et panaches de l'ensemble ; images, lignes, valeurs au point, index.json)
 rm -rf "$T/public/d/modeles"; mkdir -p "$T/public/d/modeles"
