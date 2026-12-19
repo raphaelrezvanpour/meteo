@@ -4,16 +4,19 @@
 # Vérification : comparaison au bord médian MENSUEL publié par le NSIDC pour le même mois (écart en km).
 # Sortie : le journal seulement (ne publie rien). Lignes « MASQUE <pôle> <MM-JJ> <base64 zlib> » (masques 0/1 de la grille NSIDC),
 # « TERRE », « GLACE <date> » (carte d'un jour récent) et « NSIDC <lignes en pixels> » pour l'avant/après fait ailleurs.
-# Lancer : workflow « Essai brouillard et soleil (agent) », script=bord_jour.py, args="N 12" (pôle, mois).
+# Lancer : workflow « Essai brouillard et soleil (agent) », script=bord_jour.py, args="N 12" (pôle, mois) ou "N tout" (les 365 jours :
+# ligne « BORDS <pôle> <base64 gzip json> » = traits de chaque jour, en mètres de la projection NSIDC, prêts pour outils/banquise.py).
 import subprocess, sys
 subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'tifffile', 'pyshp'], check=False)
 import base64, datetime as dt, io, json, re, time, zipfile, zlib
-import numpy as np, requests, tifffile, shapefile
+import numpy as np, requests, tifffile, shapefile, gzip, cv2
 from concurrent.futures import ThreadPoolExecutor
 from scipy import ndimage
 
 H = sys.argv[1] if len(sys.argv) > 1 else 'N'
-MOIS = int(sys.argv[2]) if len(sys.argv) > 2 else 12
+TOUT = len(sys.argv) > 2 and (sys.argv[2] == 'tout' or '-' in sys.argv[2])
+PLAGE = range(int(sys.argv[2].split('-')[0]), int(sys.argv[2].split('-')[1]) + 1) if len(sys.argv) > 2 and '-' in sys.argv[2] else range(1, 13)
+MOIS = 12 if TOUT or len(sys.argv) <= 2 else int(sys.argv[2])
 BASE = 'https://noaadata.apps.nsidc.org/NOAA/G02135'
 HEMI = {'N': 'north', 'S': 'south'}
 MOISC = ['01_Jan', '02_Feb', '03_Mar', '04_Apr', '05_May', '06_Jun', '07_Jul', '08_Aug', '09_Sep', '10_Oct', '11_Nov', '12_Dec']
@@ -21,7 +24,7 @@ ANS = range(1981, 2011)
 T0 = time.time(); SES = requests.Session()
 def log(*a): print(f'[{time.time() - T0:6.0f} s]', *a, flush=True)
 
-def get(url, essais=5):
+def get(url, essais=7):
     err = None
     for i in range(essais):
         try:
@@ -30,7 +33,7 @@ def get(url, essais=5):
             err = f'HTTP {r.status_code}'
             if r.status_code == 404: break
         except Exception as e: err = repr(e)[:150]
-        time.sleep(3 * (i + 1))
+        time.sleep(4 * (i + 1))
     raise RuntimeError(f'{url} : {err}')
 
 LIST = {}
@@ -63,67 +66,83 @@ def jour_an(an, mois, j):
         try: d = dt.date(an, mois, j) + dt.timedelta(dj)
         except ValueError: continue
         u = fichier(d)
-        if u: return lit(u)
+        if u:
+            try: return lit(u)
+            except Exception as e: log('  carte illisible, année laissée de côté pour ce jour :', str(e)[:120]); return None   # 29 ans au lieu de 30 : la médiane tient
     return None
 
 def b64(m): return base64.b64encode(zlib.compress(np.packbits(m.astype(np.uint8)).tobytes(), 9)).decode()
 
-log(f'bord habituel jour par jour : pôle {H}, mois {MOIS}, années {ANS.start}-{ANS.stop - 1}')
-with ThreadPoolExecutor(8) as ex: list(ex.map(lambda k: liste(*k), [(a, m) for a in ANS for m in {MOIS, (MOIS % 12) + 1, ((MOIS - 2) % 12) + 1}]))
-log('listes lues :', sum(len(v[1]) for v in LIST.values()), 'cartes disponibles')
-nj = (dt.date(2001 + (MOIS == 12), MOIS % 12 + 1, 1) - dt.date(2001, MOIS, 1)).days
-terre = None; masques = {}
-for j in range(1, nj + 1):
-    with ThreadPoolExecutor(10) as ex: C = [c for c in ex.map(lambda an: jour_an(an, MOIS, j), ANS) if c is not None]
-    G = [glace(c) for c in C]; n = len(G)
-    frq = np.mean([g for g, _ in G], 0); t_ = np.mean([t for _, t in G], 0) > .5
-    terre = t_ if terre is None else terre
-    m = (frq >= .5) & ~t_; masques[j] = m
-    log(f'{MOIS:02d}-{j:02d} : {n} années, étendue habituelle {m.sum() * 625 / 1e6:.2f} M km² (cases de 25 km)')
-    print(f'MASQUE {H} {MOIS:02d}-{j:02d} {m.shape[0]}x{m.shape[1]} {b64(m)}', flush=True)
-print(f'TERRE {H} {terre.shape[0]}x{terre.shape[1]} {b64(terre)}', flush=True)
 
-# carte d'un jour récent (fond de l'avant/après)
-for k in range(1, 8):
-    d = dt.date.today() - dt.timedelta(k)
-    u = None
-    try:
-        b = f'{BASE}/{HEMI[H]}/daily/geotiff/{d.year}/{MOISC[d.month - 1]}/'; t = get(b).text
-        n = sorted(re.findall(rf'{H}_{d:%Y%m%d}_concentration_v[\d.]+\.tif', t)); u = b + n[-1] if n else None
-    except Exception: pass
-    if u:
-        a = lit(u).astype(np.int32); vmax = 1000 if a[a <= 1000].max() > 100 else 100
-        c = np.where(a <= vmax, np.round(a / vmax * 100), np.where(a == (251 if vmax == 100 else 2510), 100, 255)).astype(np.uint8)
-        print(f'GLACE {H} {d.isoformat()} {c.shape[0]}x{c.shape[1]} {base64.b64encode(zlib.compress(c.tobytes(), 9)).decode()}', flush=True)
-        break
+def georef(url):
+    with tifffile.TiffFile(io.BytesIO(get(url).content)) as f:
+        p = f.pages[0]; tags = {x.name: x.value for x in p.tags.values()}
+    sc, tp = tags['ModelPixelScaleTag'], tags['ModelTiepointTag']; return tp[3] - tp[0] * sc[0], tp[4] + tp[1] * sc[1], sc[0], sc[1]
 
-# bord médian mensuel du NSIDC (polyligne), en pixels de la grille (géoréférencement d'une carte quotidienne)
-url0 = fichier(dt.date(2000, MOIS, 15))
-with tifffile.TiffFile(io.BytesIO(get(url0).content)) as f:
-    p = f.pages[0]; tags = {x.name: x.value for x in p.tags.values()}
-sc, tp = tags['ModelPixelScaleTag'], tags['ModelTiepointTag']; x0, y0 = tp[3] - tp[0] * sc[0], tp[4] + tp[1] * sc[1]
-b = f'{BASE}/{HEMI[H]}/monthly/shapefiles/shp_median/'
-nz = sorted(re.findall(rf'median_extent_{H}_{MOIS:02d}_1981-2010_polyline_v[\d.]+\.zip', get(b).text))[-1]
-z = zipfile.ZipFile(io.BytesIO(get(b + nz).content)); fn = lambda e: next(f for f in z.namelist() if f.lower().endswith(e))
-sf = shapefile.Reader(shp=io.BytesIO(z.read(fn('.shp'))), shx=io.BytesIO(z.read(fn('.shx'))), dbf=io.BytesIO(z.read(fn('.dbf'))))
-prj = z.read(fn('.prj')).decode('utf-8', 'replace') if any(f.lower().endswith('.prj') for f in z.namelist()) else ''
-log('projection du bord NSIDC :', prj[:120])
-L = []
-for s in sf.shapes():
-    pts = np.array(s.points, float); parts = list(s.parts) + [len(pts)]
-    for i in range(len(parts) - 1):
-        q = pts[parts[i]:parts[i + 1]]
-        if len(q) > 1: L.append([[round((x - x0) / sc[0], 2), round((y0 - y) / sc[1], 2)] for x, y in q])
-print('NSIDC', json.dumps(L, separators=(',', ':')), flush=True)
+def masques_mois(mois):
+    with ThreadPoolExecutor(8) as ex: list(ex.map(lambda k: liste(*k), [(a, m) for a in ANS for m in {mois, (mois % 12) + 1, ((mois - 2) % 12) + 1}]))
+    nj = (dt.date(2001 + (mois == 12), mois % 12 + 1, 1) - dt.date(2001, mois, 1)).days; out = {}; ter = []
+    for j in range(1, nj + 1):
+        with ThreadPoolExecutor(6) as ex: C = [c for c in ex.map(lambda an: jour_an(an, mois, j), ANS) if c is not None]
+        if len(C) < 20: raise RuntimeError(f'{mois:02d}-{j:02d} : seulement {len(C)} années lisibles')
+        G = [glace(c) for c in C]; frq = np.mean([g for g, _ in G], 0); t_ = np.mean([t for _, t in G], 0) > .5; ter.append(t_)
+        out[j] = (frq, t_); 
+    log(f'mois {mois:02d} : {nj} jours, {len(C)} années le dernier jour')
+    return out
 
-# écart entre le bord NSIDC du mois et nos bords quotidiens (distance de chaque point du trait NSIDC au bord de notre masque, km)
-P = np.array([p for l in L for p in l]);
-def ecart(m):
-    bord = m & ~ndimage.binary_erosion(m); d = ndimage.distance_transform_edt(~bord) * 25
-    i = np.clip(np.round(P[:, 1] - .5).astype(int), 0, m.shape[0] - 1); jx = np.clip(np.round(P[:, 0] - .5).astype(int), 0, m.shape[1] - 1)
+def traits(frq, ter, geo, S=4):
+    """traits du bord habituel (fréquence >= 50 %) en mètres NSIDC : lissés (grille x4), coupés près des terres, simplifiés (~3 km)"""
+    x0, y0, sx, sy = geo
+    f = ndimage.zoom(np.where(ter, 1., frq), S, order=1); f = ndimage.gaussian_filter(f, S * .5)
+    cs, _ = cv2.findContours((f >= .5).astype(np.uint8), cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+    pres = ndimage.binary_dilation(ter, iterations=1); L = []
+    for c in cs:
+        c = c[:, 0, :].astype(float); seg = []
+        for u, v in c:
+            i_, j_ = int(v / S), int(u / S)
+            if pres[min(i_, pres.shape[0] - 1), min(j_, pres.shape[1] - 1)]:
+                if len(seg) > 2: L.append(seg)
+                seg = []
+            else: seg.append((u, v))
+        if len(seg) > 2: L.append(seg)
+    out = []
+    for seg in L:
+        a = cv2.approxPolyDP(np.array(seg, np.float32).reshape(-1, 1, 2), .45, False)[:, 0, :]
+        if len(a) < 2: continue
+        X = x0 + (a[:, 0] + .5) / S * sx; Y = y0 - (a[:, 1] + .5) / S * sy
+        out.append([int(round(v / 100)) for xy in zip(X, Y) for v in xy])   # hectomètres
+    return out
+
+def ecart_ns(frq, ter, NSp):
+    m = (frq >= .5) & ~ter; bord = m & ~ndimage.binary_erosion(m); d = ndimage.distance_transform_edt(~bord) * 25
+    i = np.clip(np.round(NSp[:, 1] - .5).astype(int), 0, m.shape[0] - 1); jx = np.clip(np.round(NSp[:, 0] - .5).astype(int), 0, m.shape[1] - 1)
     v = d[i, jx]; return np.median(v), np.percentile(v, 90)
-for j in (1, 8, 15, 22, nj):
-    me, p9 = ecart(masques[j]); log(f'écart NSIDC mensuel / notre {MOIS:02d}-{j:02d} : médian {me:.0f} km, 90 % sous {p9:.0f} km')
-mm = np.mean([masques[j] for j in masques], 0) >= .5
-me, p9 = ecart(mm); log(f'écart NSIDC mensuel / notre moyenne du mois : médian {me:.0f} km, 90 % sous {p9:.0f} km (cases de 25 km)')
+
+def nsidc_mois(mois, geo):
+    x0, y0, sx, sy = geo
+    b = f'{BASE}/{HEMI[H]}/monthly/shapefiles/shp_median/'
+    nz = sorted(re.findall(rf'median_extent_{H}_{mois:02d}_1981-2010_polyline_v[\d.]+\.zip', get(b).text))[-1]
+    z = zipfile.ZipFile(io.BytesIO(get(b + nz).content)); fn = lambda e: next(f for f in z.namelist() if f.lower().endswith(e))
+    sf = shapefile.Reader(shp=io.BytesIO(z.read(fn('.shp'))), shx=io.BytesIO(z.read(fn('.shx'))), dbf=io.BytesIO(z.read(fn('.dbf'))))
+    P = [((x - x0) / sx, (y0 - y) / sy) for s in sf.shapes() for x, y in s.points]
+    return np.array(P)
+
+log(f'bord habituel jour par jour : pôle {H}, {"toute l’année" if TOUT else f"mois {MOIS}"}, années {ANS.start}-{ANS.stop - 1}')
+geo = georef(fichier(dt.date(2000, 1, 15)) or fichier(dt.date(2000, 1, 16)))
+log('géoréférencement de la grille :', geo)
+BORDS = {}
+for mois in (PLAGE if TOUT else [MOIS]):
+    M = masques_mois(mois)
+    try:
+        NSp = nsidc_mois(mois, geo); mm = np.mean([f for f, _ in M.values()], 0); t0_ = M[1][1]
+        me, p9 = ecart_ns(mm, t0_, NSp); log(f'  contrôle : bord du NSIDC pour le mois / notre moyenne : écart médian {me:.0f} km, 90 % sous {p9:.0f} km')
+    except Exception as e: log('  contrôle impossible :', repr(e)[:150])
+    for j, (frq, ter) in M.items():
+        BORDS[f'{mois:02d}-{j:02d}'] = traits(frq, ter, geo)
+        if not TOUT: print(f'MASQUE {H} {mois:02d}-{j:02d} {frq.shape[0]}x{frq.shape[1]} {b64((frq >= .5) & ~ter)}', flush=True)
+    if not TOUT: print(f'TERRE {H} {ter.shape[0]}x{ter.shape[1]} {b64(ter)}', flush=True)
+n = sum(len(v) for v in BORDS.values()); pts = sum(len(l) // 2 for v in BORDS.values() for l in v)
+z = gzip.compress(json.dumps({'pole': H, 'unite': 'hm', 'proj': 'NSIDC', 'jours': BORDS}, separators=(',', ':')).encode(), 9)
+log(f'{len(BORDS)} jours, {n} traits, {pts} points ; {len(z) // 1024} Ko compressés')
+print(f'BORDS {H} {base64.b64encode(z).decode()}', flush=True)
 log('fini')

@@ -273,6 +273,20 @@ def concentration(h, d, essais=4):
     a, geo = lit_tif(get(tif_url(h, d), 120, essais).content)
     return a, geo
 
+_BJ = {}
+def bord_jour(h, d):
+    """bord habituel DU JOUR (médiane 1981-2010 des cartes quotidiennes, même méthode que le bord mensuel du NSIDC ; calculé une fois par
+    outils/bord_jour.py, rangé dans outils/banquise_bords/<pôle>.json.gz), même forme que bord_median : (lignes en mètres NSIDC, None), ou None"""
+    if SYNTH: return None
+    if h not in _BJ:
+        try:
+            import gzip
+            with gzip.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'banquise_bords', f'{h}.json.gz'), 'rt') as f: _BJ[h] = json.load(f)['jours']
+        except Exception as e: log('  bords quotidiens', h, ': absents', str(e)[:150]); _BJ[h] = None
+    J = _BJ[h]; k = f'{d.month:02d}-{min(d.day, 28) if d.month == 2 and d.day == 29 else d.day:02d}'
+    if not J or k not in J: return None
+    return [np.array(l, float).reshape(-1, 2) * 100 for l in J[k] if len(l) >= 4], None
+
 def bord_median(h, mois):
     """polylignes du bord médian 1981-2010 pour le mois (coordonnées projetées NSIDC), ou None"""
     if SYNTH: return None
@@ -457,8 +471,8 @@ def sauve_gl(h, o, jours, a, geo, med):
     Image.fromarray(np.clip(np.round(rel * 255), 0, 255).astype(np.uint8), 'RGB').save(os.path.join(SORTIE, f'{h}_relief.webp'), 'WEBP', quality=85); f.append(f'{h}_relief.webp')
     o['gl'] = dict(glace=f[0], terre=f'{h}_terre.webp', terre_z=f'{h}_terre_z.webp', relief=f'{h}_relief.webp', px=n, cols=cols, rows=rows, jours=[d.isoformat() for d, _ in jours])
     # bord habituel : polylignes coupées sur les terres, coordonnées 0-1 (x vers la droite, y vers le bas), 4 décimales (moins de 1 km)
-    o['bord'] = None
-    if med:
+    def vers_page(med):
+        if not med: return None
         lignes, prj = med; T = tr(prj if prj else NSIDC[h], AFF[h]); D = DOM[h]; N4 = m4.shape[0]; out = []
         for L in lignes:
             x, y = T.transform(L[:, 0], L[:, 1]); u = (x + D) / (2 * D); v = (D - y) / (2 * D); seg = []
@@ -469,7 +483,11 @@ def sauve_gl(h, o, jours, a, geo, med):
                     seg = []
                 else: seg.append((round(float(uu), 4), round(float(vv), 4)))
             if len(seg) > 1: out.append(seg)
-        o['bord'] = [[c for q in s_ for c in q] for s_ in out]
+        return [[c for q in s_ for c in q] for s_ in out]
+    o['bord'] = vers_page(med)
+    # bord habituel de CHAQUE jour de l'animation (19/12, demande d'un lecteur relayée par Raph) : la page suit le jour affiché ; None si absent
+    bj = [vers_page(bord_jour(h, d)) for d, _ in jours]
+    o['bords'] = bj if any(bj) else None
     # sujet de la carte, pour le cadrage de départ de la page : cases d'une grille 32 × 32 où il y a eu de la glace (au moins 15 %) un des jours
     # de l'animation, ou par où passe le bord habituel ; la page cadre la carte pour que toutes ces cases tiennent dans la zone libre (hors titre, fiche, légende)
     G = 32; occ = np.zeros((n, n), bool)
@@ -950,6 +968,8 @@ for h in 'NS':
         if dc.month != P['date'].month:
             try: med = bord_median(h, dc.month)
             except Exception as e: log('bord médian', h, ': échec', e)
+        mj = bord_jour(h, dc); o['bord_jour'] = None
+        if mj: med = mj; o['bord_jour'] = dc.isoformat()   # bord habituel du jour de la carte (sinon : celui du mois, publié par le NSIDC)
         o['carte_date'] = dc.isoformat(); o['bord_mois'] = dc.month if med else None
         im, c, terre = rendu(h, 1400, a, geo, med, lw=3.2)
         t1 = sauve(im, f'{h}_hd.webp', 80); t2 = sauve(im, f'{h}.webp', 84, 760)
@@ -978,7 +998,7 @@ for h in 'NS':
             try:
                 if k == 0: im_, a_, g_ = im, a, geo
                 else:
-                    a_, g_ = concentration(h, d, essais=2); im_, _, _ = rendu(h, 680, a_, g_, med, lw=1.6)
+                    a_, g_ = concentration(h, d, essais=2); im_, _, _ = rendu(h, 680, a_, g_, bord_jour(h, d) or med, lw=1.6)
                 tot += sauve(im_, nom, 58, 340); o['anim'].append(nom); FICHIERS.append(nom)
                 try: jours.append((d, conc_sur(h, GL_PX, a_, g_)[0]))
                 except Exception as e: log('  concentration pour la page', d, ':', str(e)[:200])
