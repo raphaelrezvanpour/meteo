@@ -71,6 +71,13 @@ def jour_an(an, mois, j):
             except Exception as e: log('  carte illisible, année laissée de côté pour ce jour :', str(e)[:120]); return None   # 29 ans au lieu de 30 : la médiane tient
     return None
 
+def fichier_existe(an, mois, j):
+    for dj in (0, -1, 1, -2, 2):
+        try: d = dt.date(an, mois, j) + dt.timedelta(dj)
+        except ValueError: continue
+        if fichier(d): return True
+    return False
+
 def b64(m): return base64.b64encode(zlib.compress(np.packbits(m.astype(np.uint8)).tobytes(), 9)).decode()
 
 
@@ -83,7 +90,13 @@ def masques_mois(mois):
     with ThreadPoolExecutor(8) as ex: list(ex.map(lambda k: liste(*k), [(a, m) for a in ANS for m in {mois, (mois % 12) + 1, ((mois - 2) % 12) + 1}]))
     nj = (dt.date(2001 + (mois == 12), mois % 12 + 1, 1) - dt.date(2001, mois, 1)).days; out = {}; ter = []
     for j in range(1, nj + 1):
-        with ThreadPoolExecutor(6) as ex: C = [c for c in ex.map(lambda an: jour_an(an, mois, j), ANS) if c is not None]
+        with ThreadPoolExecutor(4) as ex: R_ = dict(zip(ANS, ex.map(lambda an: jour_an(an, mois, j), ANS)))
+        for tour in range(4):   # NSIDC débordé : on repasse sur les années manquantes après une pause, plutôt que d'abandonner
+            manq = [a for a in ANS if R_[a] is None and fichier_existe(a, mois, j)]
+            if not manq or len([v for v in R_.values() if v is not None]) >= 28: break
+            time.sleep(20 * (tour + 1)); log(f'  {mois:02d}-{j:02d} : nouvel essai pour', manq)
+            for a in manq: R_[a] = jour_an(a, mois, j)
+        C = [c for c in R_.values() if c is not None]
         if len(C) < 20: raise RuntimeError(f'{mois:02d}-{j:02d} : seulement {len(C)} années lisibles')
         G = [glace(c) for c in C]; frq = np.mean([g for g, _ in G], 0); t_ = np.mean([t for _, t in G], 0) > .5; ter.append(t_)
         out[j] = (frq, t_); 
@@ -137,9 +150,12 @@ for mois in (PLAGE if TOUT else [MOIS]):
         NSp = nsidc_mois(mois, geo); mm = np.mean([f for f, _ in M.values()], 0); t0_ = M[1][1]
         me, p9 = ecart_ns(mm, t0_, NSp); log(f'  contrôle : bord du NSIDC pour le mois / notre moyenne : écart médian {me:.0f} km, 90 % sous {p9:.0f} km')
     except Exception as e: log('  contrôle impossible :', repr(e)[:150])
+    BM = {}
     for j, (frq, ter) in M.items():
-        BORDS[f'{mois:02d}-{j:02d}'] = traits(frq, ter, geo)
+        BORDS[f'{mois:02d}-{j:02d}'] = BM[f'{mois:02d}-{j:02d}'] = traits(frq, ter, geo)
         if not TOUT: print(f'MASQUE {H} {mois:02d}-{j:02d} {frq.shape[0]}x{frq.shape[1]} {b64((frq >= .5) & ~ter)}', flush=True)
+    # chaque mois tout de suite au journal : une panne plus loin ne fait pas perdre les mois déjà faits
+    print(f'BORDSMOIS {H} {mois:02d} {base64.b64encode(gzip.compress(json.dumps(BM, separators=(",", ":")).encode(), 9)).decode()}', flush=True)
     if not TOUT: print(f'TERRE {H} {ter.shape[0]}x{ter.shape[1]} {b64(ter)}', flush=True)
 n = sum(len(v) for v in BORDS.values()); pts = sum(len(l) // 2 for v in BORDS.values() for l in v)
 z = gzip.compress(json.dumps({'pole': H, 'unite': 'hm', 'proj': 'NSIDC', 'jours': BORDS}, separators=(',', ':')).encode(), 9)
